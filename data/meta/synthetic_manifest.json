@@ -74,8 +74,8 @@
  "param_ranges": {
   "tilt": "rate 5-20 µm/100 layers, random direction",
   "bow": "mid-layer amplitude 3-8 µm, random direction",
-  "waist": "isotropic scale minimum -20..-50 ppm at middle layer",
-  "barrel": "isotropic scale maximum +20..+50 ppm at middle layer",
+  "waist": "s_x = s_y = -amp_ppm·(1-(2u-1)²), u = layer/(N-1): mid-layer minus end layers = -amp (20-50 ppm); same definition as index scale_profile_ppm",
+  "barrel": "s_x = s_y = +amp_ppm·(1-(2u-1)²): mid-layer minus end layers = +amp (20-50 ppm)",
   "zigzag": "odd/even peak-to-peak offset 2-5 µm (±offset/2), random direction",
   "twist": "theta rate ±0.5-2 µrad/layer",
   "periodic": "3.0 µm sine, period 31.4 layers (314 mm / 10 mm)",

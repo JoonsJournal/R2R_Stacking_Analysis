@@ -45,7 +45,7 @@
 | Zigzag ρ₁ | `zigzag_rho1` | 같은 s_k 의 lag-1 자기상관 (백색잡음 ≈ −0.5, 지그재그 → −1) | — |
 | Periodicity | `period_layers`, `period_wavelength_mm`, `period_amp_um`, `period_power_ratio` | **중심 궤적 c(z)** 에서 2차 추세와 지그재그 성분을 뺀 뒤 x,y FFT 파워를 합한다(16배 zero-pad). 탐색 대역은 주기 4층 ~ N/3층. 피크 주파수 f 에서 사인을 최소자승 적합해 진폭을 구하고, 파장 = layer_pitch_mm / f, power_ratio = 피크 ±1.5/N 의 파워 / 대역 전체 파워 | 층, mm, µm, — |
 | Envelope | `envelope_rms_um`, `envelope_p99_um` | 추세·지그재그·주 주기 성분을 뺀 c 잔차 크기의 RMS / p99 | µm |
-| Scale-profile | `scale_profile_ppm` (+ `_x_ppm`, `_y_ppm`) | s̄=(s_x+s_y)/2 를 u 에 대해 2차 적합(c₀+c₁u+c₂u²), 값 = −c₂ = 중간층 − 양끝 층. **waist < 0, barrel > 0** | ppm |
+| Scale-profile | `scale_profile_ppm` (+ `_x_ppm`, `_y_ppm`) | s̄=(s_x+s_y)/2 를 u 에 대해 2차 적합(c₀+c₁u+c₂u²), 값 = −c₂ = 중간층 − 양끝 층. **waist < 0, barrel > 0**. 합성 manifest 의 `amp_ppm` 과 같은 정의(s_x = s_y = ∓amp·(1−u²) → 값 = ∓amp; `test_scale_profile_matches_manifest_definition`) | ppm |
 | Scale-drift | `scale_drift_ppm_per_layer` | s̄ 의 1차 기울기 | ppm/층 |
 | Twist | `twist_urad_per_layer` | θ 의 1차 기울기 (부호 있음) | µrad/층 |
 | Anisotropy 기울기 | `anisotropy_drift_ppm_per_layer` | (s_x−s_y)(z) 의 1차 기울기 | ppm/층 |

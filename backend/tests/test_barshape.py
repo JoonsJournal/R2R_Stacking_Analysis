@@ -317,3 +317,25 @@ def test_ci_fields_present(dataset):
             assert np.isfinite(f[k + suf]), k + suf
         assert f[k + "_ci95_lo"] <= f[k] <= f[k + "_ci95_hi"]
     assert f.tilt_um_per_layer_t > 3 and f.scale_profile_ppm_t < -3
+
+
+@pytest.mark.parametrize("kind,amp", [("waist", 45.0), ("barrel", 23.0)])
+def test_scale_profile_matches_manifest_definition(gen, kind, amp):
+    """Noise-free: index scale_profile_ppm (−c₂ of s̄ = mid − ends) equals the manifest amp_ppm (signed),
+    for R0 and R0', with tilt mixed in (EQ03 Bar 44 layout)."""
+    comps = [("tilt", {"rate_um_per_100": 15.0, "dir_deg": 35.0}), (kind, {"amp_ppm": amp})]
+    L = gen.project_to_corners(gen.layer_params(comps, 600), gen.corner_arms(5000, 5000))
+    L = L - np.median(L, axis=0, keepdims=True)
+    z = np.arange(1, 601)
+    for d in (L, L - np.median(L[:20], axis=0)):
+        p = decompose.closed_form(d, 5000, 5000)
+        f = indices.scale_indices(z, p["sx"], p["sy"], p["theta"], p["gamma"])
+        expected = -amp if kind == "waist" else amp
+        for k in ("scale_profile_ppm", "scale_profile_x_ppm", "scale_profile_y_ppm"):
+            assert f[k] == pytest.approx(expected, abs=1e-6), k
+
+
+def test_eq03_bar44_scale_within_ci(dataset, truth):
+    f = _feat(dataset, "EQ03", 44)
+    amp = _components(truth[("EQ03", 44)], "waist")[0]["amp_ppm"]
+    assert f.scale_profile_ppm_ci95_lo <= -amp <= f.scale_profile_ppm_ci95_hi
