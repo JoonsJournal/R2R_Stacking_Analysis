@@ -6,7 +6,7 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from barshape import pipeline
+from barshape import indices, pipeline
 
 from . import models as m
 from .store import bar_detail, feature_dict, store
@@ -24,6 +24,7 @@ METRICS = {
     "BSI": ("bsi", 1.0, ""),
     "Placement": ("b_rel_norm_um", 1.0, "µm"),
 }
+FEATURE_NOTES = {k: indices.UNOBSERVABLE_NOTE for k in indices.UNOBSERVABLE}
 HEATMAP_PARAMS = {"t": "µm", "tx": "µm", "ty": "µm", "s": "ppm", "theta": "µrad", "residual": "µm"}
 
 
@@ -69,7 +70,8 @@ def _summary(row) -> m.BarSummary:
     return m.BarSummary(
         equip_id=row.equip_id, bar_id=int(row.bar_id), roll_id=row.roll_id, epoch_id=row.epoch_id,
         shape_label=row.shape_label, shape_kinds=[k for k in row.shape_kinds.split(",") if k],
-        bsi=float(row.bsi), measurement_suspect=bool(row.measurement_suspect), features=feature_dict(row))
+        bsi=float(row.bsi), measurement_suspect=bool(row.measurement_suspect), features=feature_dict(row),
+        feature_notes=FEATURE_NOTES)
 
 
 @app.get("/health")
@@ -116,6 +118,7 @@ def bar(eq: str, bar: int, ref: str = Query("median", pattern="^(median|early)$"
         equip_id=eq, bar_id=bar, roll_id=row.roll_id, epoch_id=row.epoch_id, reference=ref_info,
         nominal={"a_um": store.meta.a, "b_um": store.meta.b, "layer_pitch_mm": store.meta.layer_pitch_mm},
         shape_label=s.shape_label, shape_kinds=s.shape_kinds, bsi=s.bsi, features=s.features,
+        feature_notes=s.feature_notes,
         quality=json.loads(row.quality), measurement_suspect=s.measurement_suspect, layers=layers)
 
 

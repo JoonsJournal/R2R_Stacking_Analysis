@@ -245,3 +245,30 @@ def test_pipeline_cache(synth, tmp_path):
     assert ds1.key == ds2.key
     pd.testing.assert_frame_equal(ds1.bar_features, ds2.bar_features)
     assert len(ds2.layer_disp) == 240 * 600 - 2
+
+
+# ---------- unobservable mean levels (design §4.5) ----------
+
+def test_mean_levels_unobservable_and_shape_terms_invariant(synth, meta, truth):
+    """Anisotropy/shear: only z-shape terms are indices; mean levels are null (camera offset C unknown)."""
+    assert {c["kind"] for c in truth[("EQ03", 44)]["components"]} == {"tilt", "waist"}
+    bar = io.read_bar(synth["raw"] / "EQ03_BAR0044.csv")
+    fp = bar.fp[:, meta.corner_order()]
+    base = pipeline.analyze_fp(bar.layer_idx, fp, meta)[4]
+    for k in indices.UNOBSERVABLE:
+        assert base[k] is None, k
+    rng = np.random.default_rng(7)
+    variants = [
+        pipeline.analyze_fp(bar.layer_idx, fp + rng.uniform(-300, 300, (4, 2)), meta)[4],
+        pipeline.analyze_fp(bar.layer_idx, fp, meta, ref=reference.r0_early(fp, 20))[4],
+        pipeline.analyze_fp(bar.layer_idx, fp, meta, ref=reference.r0_early(fp, 20) + rng.uniform(-50, 50, (4, 2)))[4],
+    ]
+    for v in variants:
+        for k in ("anisotropy_drift_ppm_per_layer", "anisotropy_profile_ppm", "shear_drift_urad_per_layer"):
+            assert v[k] == pytest.approx(base[k], rel=1e-6, abs=1e-9), k
+
+
+def test_api_reports_unobservable_as_null(dataset):
+    row = dataset.bar_features.iloc[0]
+    for k in indices.UNOBSERVABLE:
+        assert np.isnan(row[k])

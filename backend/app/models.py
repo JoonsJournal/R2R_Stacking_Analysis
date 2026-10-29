@@ -37,6 +37,7 @@ class BarSummary(BaseModel):
     bsi: float
     measurement_suspect: bool
     features: dict[str, float | int | str | bool | None]
+    feature_notes: dict[str, str] = {}
 
 
 class BarList(BaseModel):
@@ -75,6 +76,7 @@ class BarDetail(BaseModel):
     shape_kinds: list[str]
     bsi: float
     features: dict[str, float | int | str | bool | None]
+    feature_notes: dict[str, str] = {}
     quality: dict
     measurement_suspect: bool
     layers: LayerSeries

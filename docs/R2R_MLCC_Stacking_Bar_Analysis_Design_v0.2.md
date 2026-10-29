@@ -221,7 +221,9 @@ d_i = t + E · p_i + e_i ,   E = [[ε_xx, ε_xy], [ε_yx, ε_yy]]
 v0.1 의 정의를 그대로 유지하되, 입력이 L_i(k) 와 그 분해 파라미터 t(z), θ(z), s(z), γ(z) 라는 점만 다르다.
 
 #### 4.3.1 중심 궤적 기반 — Tilt, Bow, Zigzag, Periodicity, Random-walk, Envelope (v0.1 4.3.1 과 동일)
-#### 4.3.2 배율·회전 프로파일 기반 — Scale-profile(호리병/배럴), Scale-drift, Twist, Anisotropy (v0.1 4.3.2 와 동일)
+#### 4.3.2 배율·회전 프로파일 기반 — Scale-profile(호리병/배럴), Scale-drift, Twist, Anisotropy (v0.1 4.3.2 기반, v0.2.2 수정)
+
+- Anisotropy 는 (s_x − s_y)(z) 의 **기울기·2차 계수만**, 전단은 γ(z) 의 **기울기만** 지수로 쓴다. θ, s, s_x − s_y, γ 의 **평균 수준**은 R0 에 남은 카메라 오프셋 C 로 정해지는 임의 상수이므로 캘리브레이션 전에는 관측 불가 → 계산하지 않는다(4.5).
 #### 4.3.3 기둥(corner column) 기반
 
 각 모서리 기둥 {(L_ix(k), L_iy(k), z_k)} 는 **자기 카메라 기준의 변위 기둥**이다. 직진도·기울기·4 기둥 간 차이(=전단·비틀림)는 그대로 계산 가능. 단 **4 기둥을 한 공간에 놓아 측면 평면도를 계산하는 것**은 카메라 간 상대 위치가 필요하므로 **설계 레버 암 위에 변위를 얹은 "가상 복원 기둥" p_i + d_i(k)** 로 계산하고, UI 에 "가상 복원(설계 레버 암 기준)" 이라고 표시한다.
@@ -239,8 +241,8 @@ Overlap ratio, Union-to-nominal, Convex-hull ratio 도 가상 복원 사각형 Q
 | 지수 | R0(bar 중심)에 불변 | C(카메라 오프셋)에 불변 | 카메라 축 회전/배율 오차에 둔감 | 비교 가능 범위 |
 |---|---|---|---|---|
 | Tilt, Bow, Zigzag, Periodicity, Twist, Scale-profile, Scale-drift | ● | ● | △ (작은 축 회전이면 영향 미소) | bar · 롤 · epoch · 설비 전부 |
-| Anisotropy (s_x − s_y) | ● | ● | ✕ (카메라 배율 차에 직접 영향) | 같은 설비·epoch 안에서만 신뢰 |
-| γ (전단) | ● | ● | ✕ (카메라 축 회전과 구분 안 됨) | 같은 설비·epoch 안에서만 |
+| Anisotropy 기울기·2차 계수, γ 기울기 | ● | ● | ✕ (카메라 배율 차·축 회전에 영향) | 같은 설비·epoch 안에서만 신뢰 |
+| θ·s·Anisotropy·γ 의 **평균 수준** | ✕ (R0 선택이 정함) | ✕ | ✕ | **관측 불가** — 캘리브레이션 확보 후 |
 | Overlap/Union/Hull (가상 복원) | ● | ● | △ | 전부 (단 "상대 어긋남" 해석) |
 | B_i (bar 배치) | — | ✕ | — | 같은 설비·epoch 안에서만 |
 | 절대 위치 오차 | — | ✕ | ✕ | 캘리브레이션 확보 후 |
@@ -637,3 +639,4 @@ equip_id,roll_id,epoch_id,bar_id,layer_idx,ts,fp1_x,fp1_y,fp2_x,fp2_y,fp3_x,fp3_
 | v0.1 | 2026-10-29 | 전체 초안. 방향 합의용. |
 | v0.2 | 2026-10-29 | 실제 카메라 데이터 형식 반영. (1) 3장 전면 교체: 입력 형식, 제약, C+B+L 분해 모델, Reference 계층 R0~R3, epoch 개념, 보조 파일(roll_map, maintenance, pattern_nominal). (2) 4장: 변위 기반 재정식화, 설계 레버 암만 쓰는 소변위 닫힌 해, 가상 복원 3D 정의, 4.5 Reference 불변성 표, 4.6 카메라 자가 점검 신설. (3) 5장: epoch 계층 추가, 설비 간 비교는 불변 지수만. (4) 6.2: 카메라 캘리브레이션·타임스탬프·롤 매핑을 최우선 파라미터로. (5) 8장: 기준 선택기, 카메라·epoch 뷰 추가. (6) 9장 Phase 0/1/3 조정. (7) 10장 질문 재정리. (8) 부록 A/B 갱신. |
 | v0.2.1 | 2026-10-29 | D2 형상 지수 정의서 v0.1 신설(`docs/D2_shape_index_spec.md`): 지수 수식·단위·임계값 확정, Scale-profile 부호 규약(waist<0), Zigzag 진폭(홀짝 peak-to-peak), Periodicity 는 중심 궤적 c(z) 기준, epoch 분할은 PELT 대신 지속 계단 판정(5-bar 중앙값 차, >50 µm 채널 ≥2), LOO 마크 오검출 규칙. |
+| v0.2.2 | 2026-10-29 | 4.3.2·4.5: θ·s·Anisotropy·γ 의 평균 수준은 카메라 오프셋 C 미지로 관측 불가 → 지수에서 제외(null), Anisotropy 는 기울기·2차 계수, 전단은 기울기만 사용. |

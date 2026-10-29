@@ -48,8 +48,10 @@
 | Scale-profile | `scale_profile_ppm` (+ `_se_ppm`, `_x_ppm`, `_y_ppm`) | s̄=(s_x+s_y)/2 를 u 에 대해 2차 적합(c₀+c₁u+c₂u²), 값 = −c₂ = 중간층 − 양끝 층. **waist < 0, barrel > 0** | ppm |
 | Scale-drift | `scale_drift_ppm_per_layer` | s̄ 의 1차 기울기 | ppm/층 |
 | Twist | `twist_urad_per_layer` | θ 의 1차 기울기 | µrad/층 |
-| Anisotropy | `anisotropy_ppm`, `anisotropy_drift_ppm_per_layer` | mean(s_x−s_y), 그 기울기 | ppm, ppm/층 |
-| Shear | `shear_mean_urad` | mean(γ) | µrad |
+| Anisotropy 기울기 | `anisotropy_drift_ppm_per_layer` | (s_x−s_y)(z) 의 1차 기울기 | ppm/층 |
+| Anisotropy 프로파일 | `anisotropy_profile_ppm` | (s_x−s_y)(z) 를 u 에 2차 적합, −c₂ (중간층 − 양끝) | ppm |
+| Shear 기울기 | `shear_drift_urad_per_layer` | γ(z) 의 1차 기울기 | µrad/층 |
+| (평균 수준) | `anisotropy_mean_ppm`, `shear_mean_urad`, `theta_mean_urad`, `scale_mean_ppm` | **계산하지 않음 → null**, note "캘리브레이션 전 관측 불가" (6절) | — |
 | Overlap ratio | `overlap_ratio` | 가상 복원 사각형 Q_k = {p_i + d_i(k)} (과장 없음) 전 층 교집합 면적 / 4ab (shapely) | — |
 | Union-to-nominal | `union_to_nominal` | 전 층 모서리점의 볼록껍질 면적 / 4ab (볼록 근사) | — |
 | Residual | `residual_rms_um` | 층 residual 의 RMS | µm |
@@ -86,5 +88,6 @@
 
 ## 6. Reference 불변성 (설계서 4.5) — 테스트 `test_invariant_under_camera_offsets`
 
-`indices.REFERENCE_INVARIANT` 에 속한 지수는 두 경우 모두 값이 같아야 한다. (1) FP 에 모서리별 임의 상수(±500 µm)를 더했을 때: 상대 1e-9 이내. (2) 기준을 R0 → R0' 로 바꾸고 임의 상수를 더 얹었을 때: 상대 1e-6 이내, overlap/union 은 2e-3 이내(상수의 비강체 성분이 사각형 모양을 미세하게 바꾸기 때문). `anisotropy_ppm`, `shear_mean_urad`, `residual_rms_um` 은 기준에 따라 달라지므로 같은 설비·epoch 안에서만 비교한다.
-참고: R0 = 중앙값이므로 tilt 가 큰 bar 는 모서리별 중앙값이 한두 점의 잡음에 좌우되어 평균형 지수(anisotropy, shear)에 수십 ppm/µrad 의 편향이 생길 수 있다.
+`indices.REFERENCE_INVARIANT` 에 속한 지수는 두 경우 모두 값이 같아야 한다. (1) FP 에 모서리별 임의 상수(±500 µm)를 더했을 때: 상대 1e-9 이내. (2) 기준을 R0 → R0' 로 바꾸고 임의 상수를 더 얹었을 때: 상대 1e-6 이내, overlap/union 은 2e-3 이내(상수의 비강체 성분이 사각형 모양을 미세하게 바꾸기 때문). `residual_rms_um` 은 기준에 따라 달라지므로 같은 설비·epoch 안에서만 비교한다.
+
+**관측 불가능한 양 (v0.2)**: 회전 θ·배율 s·anisotropy (s_x−s_y)·전단 γ 의 **평균 수준**은 d_i = FP_i − R0_i 에서 R0 가 모서리별 임의 상수이므로, R0 에 남은 카메라 오프셋 C 의 비강체 성분이 그대로 평균값이 된다. 즉 R0 선택에 따라 정해지는 임의 상수이고 캘리브레이션(C_i 의 설계 좌표) 없이는 관측 불가능하다. (R0 = 중앙값일 때 tilt bar 에서 수십 ppm 이 나오던 현상이 이것이다.) 따라서 평균은 지수로 내지 않고 null 로 반환하며, z 에 대한 기울기·곡률(R0·C 에 불변)만 지수로 쓴다. 테스트 `test_mean_levels_unobservable_and_shape_terms_invariant` (EQ03 Bar 44 tilt+waist, 상수 오프셋·R0/R0′).

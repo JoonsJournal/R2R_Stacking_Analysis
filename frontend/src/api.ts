@@ -11,6 +11,7 @@ export interface EquipmentSummary {
 export interface BarSummary {
   equip_id: string; bar_id: number; roll_id: string; epoch_id: string; shape_label: string;
   shape_kinds: string[]; bsi: number; measurement_suspect: boolean; features: Features;
+  feature_notes: Record<string, string>;
 }
 export interface LayerSeries {
   layer_idx: number[]; d: Record<string, number[]>;
@@ -22,6 +23,7 @@ export interface BarDetail {
   reference: { kind: 'median' | 'early'; n_layers: number | null; label: string };
   nominal: { a_um: number; b_um: number; layer_pitch_mm: number };
   shape_label: string; shape_kinds: string[]; bsi: number; features: Features;
+  feature_notes: Record<string, string>;
   quality: Record<string, unknown>; measurement_suspect: boolean; layers: LayerSeries;
 }
 export interface RibbonBar { bar_id: number; roll_id: string; epoch_id: string; value: number | null; shape_label: string; measurement_suspect: boolean }

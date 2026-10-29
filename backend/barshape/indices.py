@@ -149,10 +149,13 @@ def scale_indices(z: np.ndarray, sx: np.ndarray, sy: np.ndarray, theta: np.ndarr
     zz = zc @ zc
     out["scale_drift_ppm_per_layer"] = float((zc @ (s - s.mean())) / zz)
     out["twist_urad_per_layer"] = float((zc @ (theta - theta.mean())) / zz)
+    # Anisotropy / shear: only z-shape (slope, curvature) is observable. Their mean levels
+    # (and those of θ, s) are set by the unknown camera offsets C via the R0 choice.
     aniso = sx - sy
-    out["anisotropy_ppm"] = float(np.mean(aniso))
     out["anisotropy_drift_ppm_per_layer"] = float((zc @ (aniso - aniso.mean())) / zz)
-    out["shear_mean_urad"] = float(np.mean(gamma))
+    out["anisotropy_profile_ppm"] = float(-_fit(u, aniso, 2)[0][2])  # mid − ends
+    out["shear_drift_urad_per_layer"] = float((zc @ (gamma - gamma.mean())) / zz)
+    out.update({k: None for k in UNOBSERVABLE})
     return out
 
 
@@ -233,9 +236,14 @@ def bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, 
     return f
 
 
+# Mean levels that cannot be observed before camera calibration (design §4.5).
+UNOBSERVABLE_NOTE = "캘리브레이션 전 관측 불가"
+UNOBSERVABLE = ["anisotropy_mean_ppm", "shear_mean_urad", "theta_mean_urad", "scale_mean_ppm"]
+
 # Indices that must not change under any constant per-corner offset (design §4.5).
 REFERENCE_INVARIANT = [
     "tilt_um_per_layer", "tilt_dir_deg", "bow_um", "zigzag_amp_um", "zigzag_sign_rate", "zigzag_rho1",
     "period_layers", "period_amp_um", "envelope_rms_um", "scale_profile_ppm", "scale_drift_ppm_per_layer",
-    "twist_urad_per_layer", "anisotropy_drift_ppm_per_layer", "overlap_ratio", "union_to_nominal",
+    "twist_urad_per_layer", "anisotropy_drift_ppm_per_layer", "anisotropy_profile_ppm",
+    "shear_drift_urad_per_layer", "overlap_ratio", "union_to_nominal",
 ]

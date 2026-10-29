@@ -116,7 +116,10 @@ def build(raw_dir: Path, meta_dir: Path) -> Dataset:
             lf["outlier_corner"] = r.outlier_corner.astype(np.int8)
             layer_frames.append(lf)
 
-    bf = pd.DataFrame(feat_rows).sort_values(["equip_id", "bar_id"]).reset_index(drop=True)
+    bf = pd.DataFrame(feat_rows)
+    for c in indices.UNOBSERVABLE:
+        bf[c] = bf[c].astype(float)
+    bf = bf.sort_values(["equip_id", "bar_id"]).reset_index(drop=True)
     ld = pd.concat(layer_frames, ignore_index=True) if layer_frames else pd.DataFrame()
     et = pd.DataFrame(epoch_rows, columns=["equip_id", "epoch_id", "bar_after", "source",
                                            "confirmed_by_detection", "jump_um"])

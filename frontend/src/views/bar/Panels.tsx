@@ -70,7 +70,9 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
           <tr><td>Twist</td><td>{fmt(num(f, 'twist_urad_per_layer'), 3)} µrad/층</td></tr>
           <tr><td>Periodicity</td><td>{fmt(num(f, 'period_amp_um'), 2)} µm @ {fmt(num(f, 'period_wavelength_mm'), 0)} mm</td></tr>
           <tr><td>Scale-drift</td><td>{fmt(num(f, 'scale_drift_ppm_per_layer'), 3)} ppm/층</td></tr>
-          <tr><td>Anisotropy (같은 epoch 내 비교)</td><td>{fmt(num(f, 'anisotropy_ppm'), 1)} ppm</td></tr>
+          <tr><td>Anisotropy 기울기 · 프로파일</td><td>{fmt(num(f, 'anisotropy_drift_ppm_per_layer'), 3)} ppm/층 · {fmt(num(f, 'anisotropy_profile_ppm'), 0)} ppm</td></tr>
+          <tr><td>Shear 기울기</td><td>{fmt(num(f, 'shear_drift_urad_per_layer'), 3)} µrad/층</td></tr>
+          <tr title={detail.feature_notes.anisotropy_mean_ppm}><td>Anisotropy·Shear 평균</td><td className="muted">관측 불가 (캘리브레이션 전)</td></tr>
           <tr><td>Envelope RMS</td><td>{fmt(num(f, 'envelope_rms_um'), 2)} µm</td></tr>
           <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
         </tbody>
