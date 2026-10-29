@@ -1,0 +1,30 @@
+/* Colour tokens from docs/wire_03_roll (design v0.2 §8.1: same colour = same meaning). */
+:root {
+  --accent: #1F5FBF;
+  --accent-dark: #174A97;
+  --accent-bg: #E8EFFB;
+
+  --c-tilt: #C25E00;
+  --c-bow: #6B3FA0;
+  --c-zigzag: #0F766E;
+  --c-scale: #2E7D32;
+  --c-suspect: #6B7280;
+
+  --st-ok: #2E7D32;
+  --st-ok-bg: #CDE8CF;
+  --st-caution: #B45309;
+  --st-caution-bg: #FFD4A3;
+  --st-warning: #B91C1C;
+  --st-warning-bg: #F2A48C;
+
+  --text: #1C1F24;
+  --muted: #5B6470;
+  --border: #D9DCE1;
+  --bg: #F4F5F7;
+  --panel: #FFFFFF;
+  --chip: #EEF0F3;
+  --epoch: #6B3FA0;
+
+  --radius: 8px;
+  --font: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+}

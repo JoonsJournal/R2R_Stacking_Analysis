@@ -1,0 +1,57 @@
+// Virtual reconstruction (design v0.2 §4.3.3): corner = design lever arm p_i + exaggerated displacement d_i.
+// Scene units: mm. x = MD, y = stacking height, z = −CD.
+import type { LayerSeries } from '../api';
+import type { Pt } from './stats';
+
+export const CORNERS = ['l1', 'l2', 'l3', 'l4'] as const; // TL, TR, BR, BL
+export const CORNER_NAMES = ['TL', 'TR', 'BR', 'BL'];
+export const CORNER_COLORS = ['#1F5FBF', '#C25E00', '#0F766E', '#6B3FA0'];
+export const BAR_HEIGHT_MM = 12;
+export const TRIS_PER_LAYER = 12;
+
+export function leverArms(a: number, b: number): Pt[] {
+  return [[-a, b], [a, b], [a, -b], [-a, -b]];
+}
+
+/** Exaggerated corner positions in µm (plan view), per layer: [layer][corner] -> [x, y]. */
+export function planCorners(L: LayerSeries, a: number, b: number, X: number): Pt[][] {
+  const arms = leverArms(a, b);
+  const n = L.layer_idx.length;
+  const out: Pt[][] = new Array(n);
+  for (let k = 0; k < n; k++) {
+    out[k] = arms.map(([px, py], i) => [px + X * L.d[`${CORNERS[i]}_x`][k], py + X * L.d[`${CORNERS[i]}_y`][k]] as Pt);
+  }
+  return out;
+}
+
+export function layerPitchMm(L: LayerSeries): number {
+  const maxLayer = L.layer_idx[L.layer_idx.length - 1] || 1;
+  return BAR_HEIGHT_MM / maxLayer;
+}
+
+export function layerY(L: LayerSeries, k: number): number {
+  return (L.layer_idx[k] - 1) * layerPitchMm(L);
+}
+
+/** Non-indexed slab geometry: 12 triangles (36 vertices) per layer. */
+export function buildSlabPositions(L: LayerSeries, plan: Pt[][], out?: Float32Array): Float32Array {
+  const n = plan.length;
+  const pos = out && out.length === n * 108 ? out : new Float32Array(n * 108);
+  const h = layerPitchMm(L);
+  let o = 0;
+  const push = (x: number, y: number, z: number) => { pos[o++] = x; pos[o++] = y; pos[o++] = z; };
+  for (let k = 0; k < n; k++) {
+    const y0 = (L.layer_idx[k] - 1) * h;
+    const y1 = y0 + h * 0.8;
+    const c = plan[k].map(([x, y]) => [x / 1000, -y / 1000]); // mm, world x/z
+    const v = (i: number, y: number) => push(c[i][0], y, c[i][1]);
+    // top (y1) and bottom (y0)
+    v(0, y1); v(3, y1); v(2, y1); v(0, y1); v(2, y1); v(1, y1);
+    v(0, y0); v(1, y0); v(2, y0); v(0, y0); v(2, y0); v(3, y0);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      v(i, y0); v(j, y0); v(j, y1); v(i, y0); v(j, y1); v(i, y1);
+    }
+  }
+  return pos;
+}

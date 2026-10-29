@@ -1,0 +1,173 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { api } from '../api';
+import { Shell } from '../components/Shell';
+import { useAsync } from '../hooks';
+import { colorAt, colorValues, cssColor } from '../lib/colors';
+import { fmt, shapeName } from '../lib/format';
+import { planCorners } from '../lib/geometry';
+import { cumulativeIndices } from '../lib/stats';
+import { type LayerColor, useUI, type ViewPreset } from '../store';
+import Bar3D from './bar/Bar3D';
+import { IndexCards, LayerDetail, Profiles, TopOverlap } from './bar/Panels';
+
+const PRESET_LABELS: [ViewPreset, string][] = [['front', '정면'], ['side', '측면'], ['top', '상면'], ['iso', '등각']];
+const COLOR_LABELS: [LayerColor, string][] = [['s', '배율 s̄'], ['t', '중심 |t|'], ['theta', '회전 θ'], ['residual', '잔차']];
+
+export default function BarView() {
+  const params = useParams();
+  const eq = params.eq ?? 'EQ03';
+  const barId = Number(params.bar ?? 44);
+  const nav = useNavigate();
+  const ui = useUI();
+  const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
+
+  const [eqs] = useAsync(() => api.equipments(), []);
+  const [list] = useAsync(() => api.bars(eq), [eq]);
+  const [detail, err, loading] = useAsync(() => api.bar(eq, barId, ui.ref, ui.refN), [eq, barId, ui.ref, ui.refN]);
+
+  useEffect(() => {
+    ui.set({ selectedLayer: null, hoverLayer: null, playing: false, playLayer: null, layerRange: [0, 100000] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eq, barId]);
+
+  const n = detail?.layers.layer_idx.length ?? 0;
+  const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor) : null), [detail, ui.layerColor]);
+  const cum = useMemo(() => {
+    if (!detail) return null;
+    const L = detail.layers;
+    const quads = planCorners(L, detail.nominal.a_um, detail.nominal.b_um, 1);
+    return cumulativeIndices(L.layer_idx, L.tx, L.ty, L.sx.map((x, i) => (x + L.sy[i]) / 2), quads, 4 * detail.nominal.a_um * detail.nominal.b_um);
+  }, [detail]);
+
+  const [lo, hi] = [Math.max(0, ui.layerRange[0]), Math.min(Math.max(0, n - 1), ui.layerRange[1])];
+  const hover = ui.hoverLayer;
+  const L = detail?.layers;
+
+  const crumbs = (
+    <>
+      <label htmlFor="eq">설비</label>
+      <select id="eq" className="select" value={eq} onChange={(e) => nav(`/bar/${e.target.value}/${barId}`)}>
+        {(eqs ?? [{ equip_id: eq }]).map((e) => <option key={e.equip_id}>{e.equip_id}</option>)}
+      </select>
+      <span className="muted">›</span>
+      <label htmlFor="bar">Bar</label>
+      <select id="bar" className="select" value={barId} onChange={(e) => nav(`/bar/${eq}/${e.target.value}`)}>
+        {(list?.bars ?? []).map((b) => (
+          <option key={b.bar_id} value={b.bar_id}>
+            #{b.bar_id} · {b.roll_id} · {shapeName(b.shape_label, b.shape_kinds)}{b.measurement_suspect ? ' · 측정의심' : ''}
+          </option>
+        ))}
+      </select>
+      {detail && <span className="chip">{detail.roll_id} · {detail.epoch_id}</span>}
+      <button className="btn sm" onClick={() => nav(`/roll/${eq}`)}>③ 롤 뷰로</button>
+    </>
+  );
+
+  return (
+    <Shell crumbs={crumbs}>
+      {err && <div className="panel">불러오기 실패: {err}</div>}
+      {!detail && !err && <div className="panel empty">bar 데이터를 불러오는 중…</div>}
+      {detail && colorSpec && cum && L && (
+        <>
+          <div className="grid-bar">
+            <section className="panel" aria-label="Bar 3D 뷰">
+              <div className="row">
+                <span className="panel-title">Bar 3D · {eq} › Bar {barId}</span>
+                <span className="muted">{shapeName(detail.shape_label, detail.shape_kinds)} · {n}층{loading ? ' · 갱신 중…' : ''}</span>
+                <div className="row" style={{ marginLeft: 'auto' }}>
+                  <label className="muted" htmlFor="ref">기준</label>
+                  <select id="ref" className="select sm" value={ui.ref} onChange={(e) => ui.set({ ref: e.target.value as 'median' | 'early' })}>
+                    <option value="median">bar 중앙값 (R0)</option>
+                    <option value="early">초반 N층 중앙값 (R0′)</option>
+                  </select>
+                  {ui.ref === 'early' && (
+                    <input type="number" min={1} max={200} value={ui.refN} className="select sm" style={{ width: 64 }}
+                      onChange={(e) => ui.set({ refN: Math.max(1, Math.min(200, Number(e.target.value) || 20)) })} aria-label="N층" />
+                  )}
+                  <label className="muted" htmlFor="col">색</label>
+                  <select id="col" className="select sm" value={ui.layerColor} onChange={(e) => ui.set({ layerColor: e.target.value as LayerColor })}>
+                    {COLOR_LABELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="viewport">
+                <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} interactive onHoverXY={setHoverXY} />
+                <div className="overlay tl">
+                  <span className="badge accent">가상 복원 (설계 레버 암 기준)</span>
+                  <span className="badge">×{ui.exaggeration} 과장 (XY)</span>
+                  <span className="badge">{detail.reference.label}</span>
+                  {detail.measurement_suspect && <span className="badge suspect">측정의심 층 포함</span>}
+                </div>
+                <div className="overlay tr">
+                  {PRESET_LABELS.map(([k, l]) => (
+                    <button key={k} className="btn sm" onClick={() => ui.setPreset(k)}>{l}</button>
+                  ))}
+                </div>
+                <div className="overlay bl">
+                  <Legend spec={colorSpec} />
+                </div>
+                {hoverXY && hover != null && hover < n && (
+                  <div className="tooltip" style={{ left: hoverXY[0], top: hoverXY[1] }}>
+                    <b>층 {L.layer_idx[hover]}</b><br />
+                    t = ({fmt(L.tx[hover], 2)}, {fmt(L.ty[hover], 2)}) µm<br />
+                    θ = {fmt(L.theta[hover], 0)} µrad · s = ({fmt(L.sx[hover], 0)}, {fmt(L.sy[hover], 0)}) ppm<br />
+                    시각: – (타임스탬프 없음)
+                    {L.outlier_corner[hover] >= 0 && <><br />측정의심: FP{L.outlier_corner[hover] + 1}</>}
+                  </div>
+                )}
+              </div>
+              <div className="row">
+                <button className="btn primary sm" onClick={() => {
+                  if (ui.playing) ui.set({ playing: false });
+                  else ui.set({ playing: true, playLayer: ui.playLayer == null || ui.playLayer >= n - 1 ? 0 : ui.playLayer });
+                }}>{ui.playing ? '❚❚ 일시정지' : '▶ 적층 애니메이션'}</button>
+                <button className="btn sm" onClick={() => ui.set({ playing: false, playLayer: null })} disabled={ui.playLayer == null}>■ 전체</button>
+                <label className="muted small">속도</label>
+                <select className="select sm" value={ui.playSpeed} onChange={(e) => ui.set({ playSpeed: Number(e.target.value) })}>
+                  {[30, 60, 120, 300].map((v) => <option key={v} value={v}>{v} 층/초</option>)}
+                </select>
+                <label className="muted small" htmlFor="exg">과장</label>
+                <input id="exg" type="range" min={50} max={500} step={10} value={ui.exaggeration}
+                  onChange={(e) => ui.set({ exaggeration: Number(e.target.value) })} />
+                <span className="small">×{ui.exaggeration}</span>
+              </div>
+              <div className="row">
+                <label className="muted small">단면 (층 범위)</label>
+                <input type="range" min={0} max={n - 1} value={lo} aria-label="시작 층"
+                  onChange={(e) => ui.set({ layerRange: [Math.min(Number(e.target.value), hi), hi] })} />
+                <input type="range" min={0} max={n - 1} value={hi} aria-label="끝 층"
+                  onChange={(e) => ui.set({ layerRange: [lo, Math.max(Number(e.target.value), lo)] })} />
+                <span className="small">층 {L.layer_idx[lo]} – {L.layer_idx[hi]}</span>
+                {ui.playLayer != null && <span className="badge accent">재생 위치: 층 {L.layer_idx[ui.playLayer]}</span>}
+              </div>
+            </section>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <IndexCards detail={detail} cum={cum} head={ui.playLayer} />
+              <LayerDetail detail={detail} />
+            </div>
+          </div>
+          <div className="grid-3">
+            <Profiles detail={detail} />
+            <TopOverlap detail={detail} exaggeration={ui.exaggeration} />
+          </div>
+        </>
+      )}
+    </Shell>
+  );
+}
+
+function Legend({ spec }: { spec: ReturnType<typeof colorValues> }) {
+  const stops = Array.from({ length: 11 }, (_, i) => {
+    const v = spec.diverging ? -spec.vmax + (2 * spec.vmax * i) / 10 : (spec.vmax * i) / 10;
+    return cssColor(colorAt(spec, v));
+  });
+  return (
+    <span className="badge" style={{ gap: 8 }}>
+      색 = {spec.label} ({spec.note})
+      <span style={{ display: 'inline-block', width: 120, height: 10, borderRadius: 3, background: `linear-gradient(90deg, ${stops.join(',')})` }} />
+      {spec.diverging ? `${spec.negLabel} −${fmt(spec.vmax, 0)} … +${fmt(spec.vmax, 0)} ${spec.posLabel} ${spec.unit}` : `0 … ${fmt(spec.vmax, 1)} ${spec.unit}`}
+      <span style={{ color: 'var(--c-suspect)' }}>■ 측정의심</span>
+    </span>
+  );
+}

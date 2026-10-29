@@ -1,0 +1,247 @@
+import { useMemo } from 'react';
+import {
+  CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from 'recharts';
+import type { BarDetail } from '../../api';
+import { ShapeIcon } from '../../components/ShapeIcon';
+import { SMOOTH_WINDOW } from '../../lib/colors';
+import { fmt, num, shapeName } from '../../lib/format';
+import { CORNER_COLORS, CORNER_NAMES, CORNERS, leverArms, planCorners } from '../../lib/geometry';
+import { clipConvex, type Cumulative, linfit, movingAvg, polyArea, type Pt, quadfit } from '../../lib/stats';
+import { useUI } from '../../store';
+import thresholds from '../../../../backend/barshape/thresholds.json';
+
+const LAB = thresholds.labels;
+
+// ---------------------------------------------------------------- index cards
+
+interface CardDef { key: string; title: string; color: string; unit: string; value: number; sub: string; hit: boolean }
+
+export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumulative; head: number | null }) {
+  const f = detail.features;
+  const live = head != null;
+  const k = head ?? 0;
+  const tilt = live ? cum.tilt100[k] : num(f, 'tilt_um_per_layer') * 100;
+  const bow = live ? cum.bow[k] : num(f, 'bow_um');
+  const zz = live ? cum.zigzag[k] : num(f, 'zigzag_amp_um');
+  const sp = live ? cum.scaleProfile[k] : num(f, 'scale_profile_ppm');
+  const ov = (live ? cum.overlap[k] : num(f, 'overlap_ratio')) * 100;
+  const kinds = detail.shape_kinds;
+  const cards: CardDef[] = [
+    { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt,
+      sub: `방향 ${fmt(num(f, 'tilt_dir_deg'), 0)}° (0°=+MD)`, hit: tilt >= LAB.tilt_um_per_100 },
+    { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow,
+      sub: `중간층 처짐 · 방향 ${fmt(num(f, 'bow_dir_deg'), 0)}°`, hit: bow >= LAB.bow_um },
+    { key: 'zigzag', title: 'Zigzag', color: 'var(--c-zigzag)', unit: 'µm', value: zz,
+      sub: `홀짝 p-p · ρ₁ ${fmt(num(f, 'zigzag_rho1'), 2)}`, hit: zz >= LAB.zigzag_amp_um },
+    { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'ppm', value: sp,
+      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · SE ${fmt(num(f, 'scale_profile_se_ppm'), 0)} ppm`,
+      hit: Math.abs(sp) >= LAB.scale_profile_ppm },
+    { key: 'overlap', title: 'Overlap', color: 'var(--accent)', unit: '%', value: ov,
+      sub: '전 층 교집합 / 설계 면적', hit: ov < 99 },
+    { key: 'bsi', title: 'BSI', color: 'var(--st-warning)', unit: '', value: detail.bsi,
+      sub: '가중합 (TODO: Mahalanobis)', hit: detail.bsi >= 1 },
+  ];
+  return (
+    <div className="panel">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span className="panel-title">지수 카드</span>
+        {live ? <span className="badge accent">누적 {detail.layers.layer_idx[k]}층까지</span> : <span className="badge">전체 {detail.layers.layer_idx.length}층</span>}
+      </div>
+      <div className="row" style={{ gap: 10 }}>
+        <ShapeIcon kind={detail.shape_label === 'mixed' ? kinds[0] : detail.shape_label} size={44} />
+        {detail.shape_label === 'mixed' && kinds.slice(1).map((kk) => <ShapeIcon key={kk} kind={kk} size={44} />)}
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>{shapeName(detail.shape_label, kinds)}</div>
+          <div className="small muted">규칙 기반 형상 유형 라벨</div>
+        </div>
+      </div>
+      <div className="cards">
+        {cards.map((c) => (
+          <div key={c.key} className={`card${c.hit ? ' hit' : ''}`} style={{ borderLeftColor: c.color }}>
+            <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
+            <div className="v">{fmt(c.value, c.key === 'overlap' ? 2 : c.key === 'scale' ? 0 : 2)}<span className="u">{c.unit}</span></div>
+            <div className="s">{c.sub}</div>
+          </div>
+        ))}
+      </div>
+      <table className="kv">
+        <tbody>
+          <tr><td>Twist</td><td>{fmt(num(f, 'twist_urad_per_layer'), 3)} µrad/층</td></tr>
+          <tr><td>Periodicity</td><td>{fmt(num(f, 'period_amp_um'), 2)} µm @ {fmt(num(f, 'period_wavelength_mm'), 0)} mm</td></tr>
+          <tr><td>Scale-drift</td><td>{fmt(num(f, 'scale_drift_ppm_per_layer'), 3)} ppm/층</td></tr>
+          <tr><td>Anisotropy (같은 epoch 내 비교)</td><td>{fmt(num(f, 'anisotropy_ppm'), 1)} ppm</td></tr>
+          <tr><td>Envelope RMS</td><td>{fmt(num(f, 'envelope_rms_um'), 2)} µm</td></tr>
+          <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- layer detail (4-point 2D)
+
+export function LayerDetail({ detail }: { detail: BarDetail }) {
+  const sel = useUI((s) => s.selectedLayer);
+  const hover = useUI((s) => s.hoverLayer);
+  const k = sel ?? hover;
+  const L = detail.layers;
+  if (k == null || k >= L.layer_idx.length) {
+    return (
+      <div className="panel">
+        <div className="panel-title">층 상세</div>
+        <div className="small muted">3D 에서 층을 클릭하면 4점 변위와 분해 파라미터가 여기에 표시됩니다.</div>
+      </div>
+    );
+  }
+  const d = CORNERS.map((c) => [L.d[`${c}_x`][k], L.d[`${c}_y`][k]] as Pt);
+  const maxD = Math.max(2, ...d.map(([x, y]) => Math.hypot(x, y)));
+  const S = 70; // half box in px
+  const arrowScale = (S * 0.55) / maxD;
+  const pos: Pt[] = [[-S, -S], [S, -S], [S, S], [-S, S]]; // TL, TR, BR, BL in SVG (y down)
+  const oc = L.outlier_corner[k];
+  return (
+    <div className="panel">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span className="panel-title">층 {L.layer_idx[k]} 상세</span>
+        <span className="badge">{sel != null ? '선택' : '호버'}</span>
+      </div>
+      <svg viewBox="-165 -110 330 225" style={{ width: "100%", maxWidth: 300, alignSelf: 'center' }} role="img" aria-label="층 4점 변위 확대">
+        <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
+        {pos.map(([x, y], i) => {
+          const [dx, dy] = d[i];
+          const ex = x + dx * arrowScale, ey = y - dy * arrowScale;
+          return (
+            <g key={i}>
+              <circle cx={x} cy={y} r={3} fill="#9AA3AF" />
+              <line x1={x} y1={y} x2={ex} y2={ey} stroke={i === oc ? '#6B7280' : CORNER_COLORS[i]} strokeWidth={2} />
+              <circle cx={ex} cy={ey} r={4} fill={i === oc ? '#6B7280' : CORNER_COLORS[i]} />
+              <text x={x + (x < 0 ? -6 : 6)} y={y + (y < 0 ? -8 : 14)} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#5B6470">
+                FP{i + 1} {CORNER_NAMES[i]} ({fmt(dx, 1)}, {fmt(dy, 1)})
+              </text>
+            </g>
+          );
+        })}
+        <text x={0} y={104} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>
+      </svg>
+      {oc >= 0 && <span className="badge suspect">측정의심: FP{oc + 1} 마크 오검출 → LOO 예측값으로 대체</span>}
+      <table className="kv">
+        <tbody>
+          <tr><td>t_x, t_y</td><td>{fmt(L.tx[k], 2)}, {fmt(L.ty[k], 2)} µm</td></tr>
+          <tr><td>θ 회전</td><td>{fmt(L.theta[k], 1)} µrad</td></tr>
+          <tr><td>s_x, s_y 배율</td><td>{fmt(L.sx[k], 0)}, {fmt(L.sy[k], 0)} ppm</td></tr>
+          <tr><td>γ 전단</td><td>{fmt(L.gamma[k], 1)} µrad</td></tr>
+          <tr><td>잔차</td><td>{fmt(L.residual[k], 2)} µm</td></tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- 2D profiles (synced cursor)
+
+function useChartRows(detail: BarDetail) {
+  return useMemo(() => {
+    const L = detail.layers;
+    const z = L.layer_idx;
+    const tfx = linfit(z, L.tx), tfy = linfit(z, L.ty);
+    const s = L.sx.map((x, i) => (x + L.sy[i]) / 2);
+    const sxs = movingAvg(L.sx, SMOOTH_WINDOW), sys = movingAvg(L.sy, SMOOTH_WINDOW), ths = movingAvg(L.theta, SMOOTH_WINDOW);
+    const zc = (z[0] + z[z.length - 1]) / 2;
+    const q = quadfit(z.map((v) => v - zc), s);
+    return z.map((zz, i) => ({
+      i, z: zz, tx: L.tx[i], ty: L.ty[i],
+      txFit: tfx.intercept + tfx.slope * zz, tyFit: tfy.intercept + tfy.slope * zz,
+      sx: sxs[i], sy: sys[i], sFit: q[0] + q[1] * (zz - zc) + q[2] * (zz - zc) ** 2, theta: ths[i],
+    }));
+  }, [detail]);
+}
+
+type Row = ReturnType<typeof useChartRows>[number];
+
+function SyncedChart({ rows, title, sub, children, yLabel, right }: {
+  rows: Row[]; title: string; sub: string; yLabel: string; right?: string; children: React.ReactNode;
+}) {
+  const hover = useUI((s) => s.hoverLayer);
+  const set = useUI((s) => s.set);
+  const hz = hover != null && rows[hover] ? rows[hover].z : null;
+  return (
+    <div className="panel">
+      <span className="panel-title">{title}</span>
+      <span className="panel-sub">{sub}</span>
+      <div style={{ height: 200 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={rows} margin={{ top: 6, right: right ? 4 : 12, bottom: 0, left: -8 }}
+            onMouseMove={(e) => { const idx = e?.activeTooltipIndex; if (idx != null) set({ hoverLayer: Number(idx) }); }}
+            onMouseLeave={() => set({ hoverLayer: null })}>
+            <CartesianGrid stroke="#EEF0F3" />
+            <XAxis dataKey="z" type="number" domain={['dataMin', 'dataMax']} tick={{ fontSize: 10 }} />
+            <YAxis yAxisId="l" tick={{ fontSize: 10 }} width={46} label={{ value: yLabel, angle: -90, position: 'insideLeft', fontSize: 10, dx: 14 }} />
+            {right && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 10 }} width={40} label={{ value: right, angle: 90, position: 'insideRight', fontSize: 10, dx: -6 }} />}
+            <Tooltip content={() => null} />
+            {children}
+            {hz != null && <ReferenceLine yAxisId="l" x={hz} stroke="#1C1F24" strokeDasharray="3 3" />}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+export function Profiles({ detail }: { detail: BarDetail }) {
+  const rows = useChartRows(detail);
+  const hover = useUI((s) => s.hoverLayer);
+  const r = hover != null ? rows[hover] : null;
+  return (
+    <>
+      <SyncedChart rows={rows} title="중심 궤적 t(z)" yLabel="µm"
+        sub={r ? `층 ${r.z}: t_x ${fmt(r.tx, 2)} · t_y ${fmt(r.ty, 2)} µm` : 't_x(MD), t_y(CD) + 1차 적합 (Tilt)'}>
+        <Line yAxisId="l" dataKey="tx" stroke="#C25E00" dot={false} strokeWidth={1} isAnimationActive={false} name="t_x" />
+        <Line yAxisId="l" dataKey="ty" stroke="#6B3FA0" dot={false} strokeWidth={1} isAnimationActive={false} name="t_y" />
+        <Line yAxisId="l" dataKey="txFit" stroke="#C25E00" dot={false} strokeDasharray="5 3" strokeWidth={1.5} isAnimationActive={false} />
+        <Line yAxisId="l" dataKey="tyFit" stroke="#6B3FA0" dot={false} strokeDasharray="5 3" strokeWidth={1.5} isAnimationActive={false} />
+      </SyncedChart>
+      <SyncedChart rows={rows} title="배율·회전 프로파일 s(z), θ(z)" yLabel="ppm" right="µrad"
+        sub={r ? `층 ${r.z}: s_x ${fmt(r.sx, 0)} · s_y ${fmt(r.sy, 0)} ppm · θ ${fmt(r.theta, 0)} µrad` : `${SMOOTH_WINDOW}층 이동평균 · 점선 = s̄ 2차 적합 (호리병/배럴)`}>
+        <Line yAxisId="l" dataKey="sx" stroke="#2E7D32" dot={false} strokeWidth={1.2} isAnimationActive={false} />
+        <Line yAxisId="l" dataKey="sy" stroke="#86B98A" dot={false} strokeWidth={1.2} isAnimationActive={false} />
+        <Line yAxisId="l" dataKey="sFit" stroke="#1B5E20" dot={false} strokeDasharray="5 3" strokeWidth={2} isAnimationActive={false} />
+        <Line yAxisId="r" dataKey="theta" stroke="#1F5FBF" dot={false} strokeWidth={1} isAnimationActive={false} />
+      </SyncedChart>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- top-view overlap
+
+export function TopOverlap({ detail, exaggeration }: { detail: BarDetail; exaggeration: number }) {
+  const hover = useUI((s) => s.hoverLayer);
+  const { a_um: a, b_um: b } = detail.nominal;
+  const { plan, inter, step } = useMemo(() => {
+    const plan = planCorners(detail.layers, a, b, exaggeration);
+    let inter: Pt[] = plan[0];
+    for (let k = 1; k < plan.length && inter.length; k++) inter = clipConvex(inter, plan[k]);
+    return { plan, inter, step: Math.max(1, Math.floor(plan.length / 150)) };
+  }, [detail, a, b, exaggeration]);
+  // view box in µm (plan coords, y up → SVG y down)
+  let m = Math.max(a, b);
+  for (const q of plan) for (const [x, y] of q) m = Math.max(m, Math.abs(x), Math.abs(y));
+  m *= 1.08;
+  const path = (q: Pt[]) => q.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${-y}`).join(' ') + 'Z';
+  const nominal = leverArms(a, b);
+  const ratio = polyArea(inter) / (4 * a * b);
+  return (
+    <div className="panel">
+      <span className="panel-title">상면 겹침 (×{exaggeration} 과장)</span>
+      <span className="panel-sub">반투명 = 각 층 · 진한 영역 = 전 층 교집합 (과장 좌표 {fmt(ratio * 100, 1)}%, 실제 Overlap {fmt(num(detail.features, 'overlap_ratio') * 100, 2)}%)</span>
+      <svg viewBox={`${-m} ${-m} ${2 * m} ${2 * m}`} style={{ width: '100%', height: 200 }} role="img" aria-label="층 사각형 상면 겹침">
+        {plan.filter((_, k) => k % step === 0).map((q, i) => (
+          <path key={i} d={path(q)} fill="#1F5FBF" fillOpacity={0.012} stroke="#1F5FBF" strokeOpacity={0.08} strokeWidth={m / 400} />
+        ))}
+        {inter.length > 2 && <path d={path(inter)} fill="#1F5FBF" fillOpacity={0.35} stroke="#174A97" strokeWidth={m / 250} />}
+        <path d={path(nominal)} fill="none" stroke="#9AA3AF" strokeDasharray={`${m / 60} ${m / 80}`} strokeWidth={m / 300} />
+        {hover != null && plan[hover] && <path d={path(plan[hover])} fill="none" stroke="#1C1F24" strokeWidth={m / 150} />}
+      </svg>
+    </div>
+  );
+}

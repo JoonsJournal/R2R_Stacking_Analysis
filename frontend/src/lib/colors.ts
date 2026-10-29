@@ -1,0 +1,90 @@
+import type { LayerSeries } from '../api';
+import type { LayerColor } from '../store';
+import { movingAvg } from './stats';
+
+type RGB = [number, number, number];
+const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
+const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+const NEG = hex('#1F5FBF');
+const MID = hex('#E6E8EC');
+const POS = hex('#C2410C');
+const SEQ_LO = hex('#E6E8EC');
+const SEQ_HI = hex('#C25E00');
+export const SUSPECT = hex('#6B7280');
+
+export const SMOOTH_WINDOW = 31;
+
+export interface ColorSpec {
+  label: string;
+  unit: string;
+  diverging: boolean;
+  values: Float64Array;
+  vmax: number;
+  note: string;
+  negLabel?: string;
+  posLabel?: string;
+}
+
+export function colorValues(L: LayerSeries, kind: LayerColor): ColorSpec {
+  const n = L.layer_idx.length;
+  if (kind === 't') {
+    const v = new Float64Array(n);
+    for (let k = 0; k < n; k++) v[k] = Math.hypot(L.tx[k], L.ty[k]);
+    return { label: '중심 이동 |t|', unit: 'µm', diverging: false, values: v, vmax: Math.max(5, max(v)), note: '층별 값' };
+  }
+  if (kind === 'residual') {
+    const v = Float64Array.from(L.residual);
+    return { label: '분해 잔차', unit: 'µm', diverging: false, values: v, vmax: Math.max(3, quantile(v, 0.99)), note: '층별 값' };
+  }
+  const raw = kind === 's' ? L.sx.map((x, k) => (x + L.sy[k]) / 2) : L.theta;
+  const v = movingAvg(raw, SMOOTH_WINDOW);
+  const vmax = Math.max(kind === 's' ? 40 : 100, max(v.map(Math.abs)));
+  return kind === 's'
+    ? { label: '배율 s̄', unit: 'ppm', diverging: true, values: v, vmax, note: `${SMOOTH_WINDOW}층 이동평균`, negLabel: '수축(호리병)', posLabel: '팽창(배럴)' }
+    : { label: '회전 θ', unit: 'µrad', diverging: true, values: v, vmax, note: `${SMOOTH_WINDOW}층 이동평균`, negLabel: '시계', posLabel: '반시계' };
+}
+
+export function colorAt(spec: ColorSpec, v: number): RGB {
+  if (spec.diverging) {
+    const t = Math.max(-1, Math.min(1, v / spec.vmax));
+    return t < 0 ? mix(MID, NEG, -t) : mix(MID, POS, t);
+  }
+  return mix(SEQ_LO, SEQ_HI, Math.max(0, Math.min(1, v / spec.vmax)));
+}
+
+export function cssColor(c: RGB): string {
+  return `rgb(${c.map((x) => Math.round(x * 255)).join(',')})`;
+}
+
+function max(a: ArrayLike<number>): number {
+  let m = -Infinity;
+  for (let i = 0; i < a.length; i++) if (a[i] > m) m = a[i];
+  return m;
+}
+function quantile(a: Float64Array, q: number): number {
+  const s = Float64Array.from(a).sort();
+  return s[Math.min(s.length - 1, Math.floor(q * s.length))];
+}
+
+// Ribbon tile colours (wire_03): ok → caution → warning
+const OK_BG = hex('#CDE8CF'), CA_BG = hex('#FFD4A3'), WA_BG = hex('#F2A48C'), WA_DEEP = hex('#E07A5F');
+export type Status = 'ok' | 'caution' | 'warning' | 'na';
+export interface Limits { caution: number; warning: number; abs?: boolean; lower?: boolean }
+
+export function status(v: number | null, lim: Limits): Status {
+  if (v == null || !isFinite(v)) return 'na';
+  const x = lim.abs ? Math.abs(v) : v;
+  if (lim.lower) return x <= lim.warning ? 'warning' : x <= lim.caution ? 'caution' : 'ok';
+  return x >= lim.warning ? 'warning' : x >= lim.caution ? 'caution' : 'ok';
+}
+
+export function tileColor(v: number | null, lim: Limits): string {
+  if (v == null || !isFinite(v)) return '#EEF0F3';
+  let x = lim.abs ? Math.abs(v) : v;
+  let { caution, warning } = lim;
+  if (lim.lower) { x = -x; caution = -caution; warning = -warning; }
+  if (x < caution) return cssColor(mix(mix(OK_BG, hex('#E4F2E5'), 0.5), OK_BG, Math.max(0, x / caution)));
+  if (x < warning) return cssColor(mix(CA_BG, mix(CA_BG, WA_BG, 0.4), (x - caution) / (warning - caution)));
+  return cssColor(mix(WA_BG, WA_DEEP, Math.min(1, (x - warning) / Math.max(1e-9, Math.abs(warning)))));
+}
