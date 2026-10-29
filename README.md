@@ -24,11 +24,11 @@ make build     # 프론트 프로덕션 빌드
 
 ## 스크린샷
 
-**② Bar 3D 뷰 — EQ03 › Bar 44** (가상 복원 ×200, 색 = 배율 s̄ 31층 이동평균: 중간층 파란 띠 = 호리병, 층 호버 툴팁·클릭 상세)
+**② Bar 3D 뷰 — EQ03 › Bar 44** (가상 복원 ×200, 색 = 배율 s̄ 31층 이동평균: 중간층 파란 띠 = 호리병. 지수 카드 = 값 ± 95% CI (HAC), 확정 |t|>3 은 색·유의하지 않으면 회색(Bow), 약한 신호 2<|t|≤3 은 빗금)
 ![Bar 3D](docs/screenshots/01_bar3d_EQ03_BAR0044.jpg)
 
-**③ 롤 뷰 — EQ03 리본·추세** (타일 색 = Tilt, ▼ EQ03-E1 = bar 31 epoch 경계, 롤별 추세선, 롤 요약)
-![Roll ribbon](docs/screenshots/02_roll_ribbon_EQ03.jpg)
+**③ 롤 뷰 — EQ03 리본·풀링 추세** (지수 = Scale-profile: 타일 색은 확정만 반영, ○ = 약한 신호. ▼ EQ03-E1 = bar 31 epoch 경계. 풀링 추세 = 연속 10 bar 평균 프로파일의 waist 진폭과 95% CI — bar 46–55 의 20–30 ppm 호리병 에피소드는 단일 bar 로는 0/10 확정, 풀링하면 −16.5 ppm, t=−3.8 로 확정 ●)
+![Roll ribbon and pooled trend](docs/screenshots/02_roll_ribbon_pooled_EQ03.jpg)
 
 **③ 롤 뷰 — 층×bar 히트맵·small multiples** (bar #3·#31·#44 미니 3D)
 ![Heatmap and small multiples](docs/screenshots/03_roll_heatmap_small_multiples.jpg)
@@ -36,8 +36,8 @@ make build     # 프론트 프로덕션 빌드
 ## 구성
 
 ```
-backend/barshape/   순수 분석 엔진 (io, reference, decompose, indices, pipeline, thresholds.json)
-backend/app/        FastAPI (GET /equipments, /equipments/{eq}/bars, /bars/{eq}/{bar}, /equipments/{eq}/ribbon, /equipments/{eq}/heatmap, POST /datasets/scan)
+backend/barshape/   순수 분석 엔진 (io, reference, decompose, indices, pooling, pipeline, thresholds.json)
+backend/app/        FastAPI (GET /equipments, /equipments/{eq}/bars, /bars/{eq}/{bar}, /equipments/{eq}/ribbon, /equipments/{eq}/heatmap, /equipments/{eq}/pooled, POST /datasets/scan)
 backend/tests/      정답 복원·reference 불변성·이상치·epoch·API 테스트
 frontend/src/       React 18 + r3f + Recharts + Zustand (② BarView, ③ RollView, ①④⑤⑥ 자리표시)
 scripts/gen_synthetic.py   FP = C + B + L + ε 합성 데이터 생성기 (seed → data/meta/synthetic_manifest.json)
@@ -46,6 +46,6 @@ data/meta/          pattern_nominal.json ([확인필요] 자리표시자), roll_
 
 ## 알려진 한계 (MVP)
 - 설계 상수(a=b=5000 µm, 마크↔모서리, 카메라 축, 층 피치 10 mm)는 전부 자리표시자 — 설계서 10장 질문.
-- waist/barrel(±20~50 ppm)은 층 잡음(σ=1.5 µm → 층별 s ~106 ppm) 대비 작아 3D 형태로는 거의 안 보이고, 층 색(이동평균)·배율 프로파일·지수 카드로 확인한다. 라벨 recall 23/31.
+- waist/barrel(±20~50 ppm)은 층 잡음(σ=1.5 µm → 층별 s ~106 ppm) 대비 작아 3D 형태로는 거의 안 보인다. 단일 bar 확정 한계는 ~44 ppm(|t|>3, HAC) — 그 아래는 ③ 풀링 추세로 본다(D2 4·5a절).
 - BSI 는 가중합 (TODO: Mahalanobis BSI-M). 애니메이션 중 누적 지수는 프론트 근사식.
 - 웹 길이 축(m)은 롤 길이·인덱스 피치 확보 후.

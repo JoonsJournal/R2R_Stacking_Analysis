@@ -38,7 +38,7 @@ button, select, input { font: inherit; color: inherit; }
 .badge.accent { border-color: var(--accent); color: var(--accent-dark); background: var(--accent-bg); }
 .badge.suspect { border-color: var(--c-suspect); color: var(--c-suspect); }
 
-.grid-bar { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+.grid-bar { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1200px) { .grid-bar, .grid-3, .grid-2 { grid-template-columns: minmax(0, 1fr); } }
@@ -53,7 +53,7 @@ button, select, input { font: inherit; color: inherit; }
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .card { background: var(--bg); border-radius: 6px; padding: 8px; border-left: 3px solid transparent; }
 .card .k { color: var(--muted); font-size: 11px; display: flex; justify-content: space-between; gap: 4px; }
-.card .v { font-weight: 700; font-size: 18px; }
+.card .v { font-weight: 700; font-size: 17px; white-space: nowrap; }
 .card .u { font-weight: 400; font-size: 11px; color: var(--muted); margin-left: 2px; }
 .card .s { font-size: 11px; color: var(--muted); }
 .card.hit { background: #FFF6EC; }

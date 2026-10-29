@@ -374,8 +374,9 @@ function PooledPanel({ eq, metric, first, last, epochs, rollStarts }: {
   const wins = (pooled?.windows ?? []).filter((w) => w.center >= first && w.center <= last);
   const segs = [...new Set(wins.map((w) => `${w.epoch_id}|${w.roll_id}`))];
   const data = wins.map((w) => ({
-    x: w.center, ci: [w.ci95_lo, w.ci95_hi] as [number, number], v: w.value, tier: w.tier,
-    [`v_${w.epoch_id}|${w.roll_id}`]: w.value, label: `bar ${w.bar_from}–${w.bar_to} (n=${w.n_bars}) · t=${w.t.toFixed(1)}`,
+    x: w.center, v: w.value, tier: w.tier,
+    [`v_${w.epoch_id}|${w.roll_id}`]: w.value,
+    [`ci_${w.epoch_id}|${w.roll_id}`]: [w.ci95_lo, w.ci95_hi] as [number, number], label: `bar ${w.bar_from}–${w.bar_to} (n=${w.n_bars}) · t=${w.t.toFixed(1)}`,
   }));
   const nConf = wins.filter((w) => w.tier === 'confirmed').length;
   const best = wins.reduce<PooledWindow | null>((b, w) => (!b || Math.abs(w.t) > Math.abs(b.t) ? w : b), null);
@@ -409,7 +410,7 @@ function PooledPanel({ eq, metric, first, last, epochs, rollStarts }: {
             <ReferenceLine y={0} stroke="#9AA3AF" />
             {rollStarts.map((b) => <ReferenceLine key={`r${b}`} x={b - 0.5} stroke="#9AA3AF" />)}
             {epochs.map((b) => <ReferenceLine key={`e${b}`} x={b - 0.5} stroke="var(--epoch)" strokeWidth={2} strokeDasharray="3 3" />)}
-            <Area dataKey="ci" stroke="none" fill="#2E7D32" fillOpacity={0.15} isAnimationActive={false} connectNulls={false} />
+            {segs.map((sg) => <Area key={`ci${sg}`} dataKey={`ci_${sg}`} stroke="none" fill="#2E7D32" fillOpacity={0.15} isAnimationActive={false} connectNulls={false} />)}
             {segs.map((sg) => <Line key={sg} dataKey={`v_${sg}`} stroke="#2E7D32" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />)}
             <Scatter dataKey="v" isAnimationActive={false}>
               {data.map((d, i) => (
