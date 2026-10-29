@@ -15,7 +15,17 @@ const LAB = thresholds.labels;
 
 // ---------------------------------------------------------------- index cards
 
-interface CardDef { key: string; title: string; color: string; unit: string; value: number; sub: string; hit: boolean }
+interface CardDef {
+  key: string; title: string; color: string; unit: string; value: number; sub: string; hit: boolean;
+  ci?: number; // 95% CI half-width (display units)
+  significant?: boolean; // |t| > t_min; false → greyed out
+}
+
+/** Significance of an engine index: |t| > t_min, and its 95% CI half-width scaled to display units. */
+function sig(f: Record<string, unknown>, key: string, scale = 1): { ci: number; significant: boolean; t: number } {
+  const t = num(f, `${key}_t`);
+  return { ci: 1.96 * num(f, `${key}_se`) * scale, significant: Math.abs(t) > LAB.t_min, t };
+}
 
 export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumulative; head: number | null }) {
   const f = detail.features;
@@ -27,16 +37,21 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
   const sp = live ? cum.scaleProfile[k] : num(f, 'scale_profile_ppm');
   const ov = (live ? cum.overlap[k] : num(f, 'overlap_ratio')) * 100;
   const kinds = detail.shape_kinds;
+  // CI / significance are for the full bar; during the animation only the cumulative value is shown.
+  const sT = sig(f, 'tilt_um_per_layer', 100), sB = sig(f, 'bow_um'), sS = sig(f, 'scale_profile_ppm');
+  const st = (s: ReturnType<typeof sig>) => (live ? {} : { ci: s.ci, significant: s.significant });
   const cards: CardDef[] = [
-    { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt,
-      sub: `방향 ${fmt(num(f, 'tilt_dir_deg'), 0)}° (0°=+MD)`, hit: tilt >= LAB.tilt_um_per_100 },
-    { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow,
-      sub: `중간층 처짐 · 방향 ${fmt(num(f, 'bow_dir_deg'), 0)}°`, hit: bow >= LAB.bow_um },
+    { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt, ...st(sT),
+      sub: `방향 ${fmt(num(f, 'tilt_dir_deg'), 0)}° (0°=+MD) · t ${fmt(sT.t, 0)}`,
+      hit: tilt >= LAB.tilt_um_per_100 && (live || sT.significant) },
+    { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...st(sB),
+      sub: `중간층 처짐 · 방향 ${fmt(num(f, 'bow_dir_deg'), 0)}° · t ${fmt(sB.t, 1)}`,
+      hit: bow >= LAB.bow_um && (live || sB.significant) },
     { key: 'zigzag', title: 'Zigzag', color: 'var(--c-zigzag)', unit: 'µm', value: zz,
       sub: `홀짝 p-p · ρ₁ ${fmt(num(f, 'zigzag_rho1'), 2)}`, hit: zz >= LAB.zigzag_amp_um },
-    { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'ppm', value: sp,
-      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · SE ${fmt(num(f, 'scale_profile_se_ppm'), 0)} ppm`,
-      hit: Math.abs(sp) >= LAB.scale_profile_ppm },
+    { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'ppm', value: sp, ...st(sS),
+      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · t ${fmt(sS.t, 1)} (|t|>${LAB.t_min} 유의)`,
+      hit: !live && sS.significant },
     { key: 'overlap', title: 'Overlap', color: 'var(--accent)', unit: '%', value: ov,
       sub: '전 층 교집합 / 설계 면적', hit: ov < 99 },
     { key: 'bsi', title: 'BSI', color: 'var(--st-warning)', unit: '', value: detail.bsi,
@@ -57,17 +72,28 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
         </div>
       </div>
       <div className="cards">
-        {cards.map((c) => (
-          <div key={c.key} className={`card${c.hit ? ' hit' : ''}`} style={{ borderLeftColor: c.color }}>
-            <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
-            <div className="v">{fmt(c.value, c.key === 'overlap' ? 2 : c.key === 'scale' ? 0 : 2)}<span className="u">{c.unit}</span></div>
-            <div className="s">{c.sub}</div>
-          </div>
-        ))}
+        {cards.map((c) => {
+          const ns = c.significant === false;
+          const d = c.key === 'overlap' ? 2 : c.key === 'scale' ? 0 : 2;
+          return (
+            <div key={c.key} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}`} style={{ borderLeftColor: ns ? 'var(--border)' : c.color }}
+              title={ns ? '통계적으로 유의하지 않음 (|t| ≤ ' + LAB.t_min + ')' : undefined}>
+              <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
+              <div className="v">
+                {fmt(c.value, d)}
+                {c.ci != null && isFinite(c.ci) && <span className="ci"> ± {fmt(c.ci, d)}</span>}
+                <span className="u">{c.unit}</span>
+              </div>
+              <div className="s">{c.sub}{ns ? ' · 유의하지 않음' : ''}</div>
+            </div>
+          );
+        })}
       </div>
       <table className="kv">
         <tbody>
-          <tr><td>Twist</td><td>{fmt(num(f, 'twist_urad_per_layer'), 3)} µrad/층</td></tr>
+          <tr className={sig(f, 'twist_urad_per_layer').significant ? '' : 'muted'}>
+            <td>Twist</td><td>{fmt(num(f, 'twist_urad_per_layer'), 3)} ± {fmt(sig(f, 'twist_urad_per_layer').ci, 3)} µrad/층</td>
+          </tr>
           <tr><td>Periodicity</td><td>{fmt(num(f, 'period_amp_um'), 2)} µm @ {fmt(num(f, 'period_wavelength_mm'), 0)} mm</td></tr>
           <tr><td>Scale-drift</td><td>{fmt(num(f, 'scale_drift_ppm_per_layer'), 3)} ppm/층</td></tr>
           <tr><td>Anisotropy 기울기 · 프로파일</td><td>{fmt(num(f, 'anisotropy_drift_ppm_per_layer'), 3)} ppm/층 · {fmt(num(f, 'anisotropy_profile_ppm'), 0)} ppm</td></tr>

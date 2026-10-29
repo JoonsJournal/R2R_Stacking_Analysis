@@ -45,9 +45,9 @@
 | Zigzag ρ₁ | `zigzag_rho1` | 같은 s_k 의 lag-1 자기상관 (백색잡음 ≈ −0.5, 지그재그 → −1) | — |
 | Periodicity | `period_layers`, `period_wavelength_mm`, `period_amp_um`, `period_power_ratio` | **중심 궤적 c(z)** 에서 2차 추세와 지그재그 성분을 뺀 뒤 x,y FFT 파워를 합한다(16배 zero-pad). 탐색 대역은 주기 4층 ~ N/3층. 피크 주파수 f 에서 사인을 최소자승 적합해 진폭을 구하고, 파장 = layer_pitch_mm / f, power_ratio = 피크 ±1.5/N 의 파워 / 대역 전체 파워 | 층, mm, µm, — |
 | Envelope | `envelope_rms_um`, `envelope_p99_um` | 추세·지그재그·주 주기 성분을 뺀 c 잔차 크기의 RMS / p99 | µm |
-| Scale-profile | `scale_profile_ppm` (+ `_se_ppm`, `_x_ppm`, `_y_ppm`) | s̄=(s_x+s_y)/2 를 u 에 대해 2차 적합(c₀+c₁u+c₂u²), 값 = −c₂ = 중간층 − 양끝 층. **waist < 0, barrel > 0** | ppm |
+| Scale-profile | `scale_profile_ppm` (+ `_x_ppm`, `_y_ppm`) | s̄=(s_x+s_y)/2 를 u 에 대해 2차 적합(c₀+c₁u+c₂u²), 값 = −c₂ = 중간층 − 양끝 층. **waist < 0, barrel > 0** | ppm |
 | Scale-drift | `scale_drift_ppm_per_layer` | s̄ 의 1차 기울기 | ppm/층 |
-| Twist | `twist_urad_per_layer` | θ 의 1차 기울기 | µrad/층 |
+| Twist | `twist_urad_per_layer` | θ 의 1차 기울기 (부호 있음) | µrad/층 |
 | Anisotropy 기울기 | `anisotropy_drift_ppm_per_layer` | (s_x−s_y)(z) 의 1차 기울기 | ppm/층 |
 | Anisotropy 프로파일 | `anisotropy_profile_ppm` | (s_x−s_y)(z) 를 u 에 2차 적합, −c₂ (중간층 − 양끝) | ppm |
 | Shear 기울기 | `shear_drift_urad_per_layer` | γ(z) 의 1차 기울기 | µrad/층 |
@@ -57,21 +57,48 @@
 | Residual | `residual_rms_um` | 층 residual 의 RMS | µm |
 | BSI | `bsi` | Σ w_j·(|f_j| / 라벨 임계_j) / Σ w_j, 대상 f = {tilt, bow, zigzag, |scale|, |twist|, (1−overlap)/0.01}. **TODO: Mahalanobis BSI-M** | 임계 단위 |
 
-## 4. 형상 유형 라벨 (규칙 기반, `indices.classify`)
+## 4. 불확도(SE·CI)와 형상 유형 라벨 (`indices._with_ci`, `indices.classify`)
 
-초기 임계값은 합성 생성기 범위의 **최소 진폭의 절반**으로 역산했다. 단 scale 은 잡음 때문에 별도로 정했다.
+### 4.1 SE·t·95% CI
+Tilt, Bow, Twist, Scale-profile 은 값과 함께 `{key}_se`, `{key}_t` (= 값/SE), `{key}_ci95_lo`, `{key}_ci95_hi` (= 값 ± 1.96·SE) 를 반환한다. SE 는 해당 최소자승 적합의 **잔차 분산**으로 구한다: cov = (VᵀV)⁻¹·RSS/(n−p).
 
-| 라벨 | 조건 | 임계 | 근거 (합성 범위) |
+| 지수 | 적합 | SE |
+|---|---|---|
+| Tilt | t_x(z), t_y(z) 각각 1차 | 크기 ‖g‖ 의 델타법: √((g_x·se_x)² + (g_y·se_y)²)/‖g‖. CI 하한은 0 에서 자름 |
+| Bow | t_x, t_y 각각 u 에 2차 | c₂ 벡터 크기의 델타법 × (N/2)²/half². CI 하한은 0 에서 자름 |
+| Twist | θ(z) 1차 | 기울기 SE |
+| Scale-profile | s̄(z) = (s_x+s_y)/2 를 u 에 2차 | c₂ 의 SE (값 = −c₂) |
+
+잔차에 자기상관(지그재그, 주기)이 있으면 SE 는 과소추정되지 않고 신호 때문에 오히려 커지므로 판정은 보수적이 된다. 크기형(Tilt, Bow) t 는 귀무가설에서 Rayleigh 분포라서, |t|>3 의 거짓 양성률은 약 1.1% 이다.
+
+### 4.2 라벨 규칙
+tilt/bow/twist/waist/barrel 은 **통계적 유의성(|t| > t_min = 3)** 과 **실무 하한**(합성 최소 진폭의 절반)을 **둘 다** 만족할 때 붙인다. waist/barrel 은 하한 없이 유의성과 부호만으로 판정한다.
+
+| 라벨 | 조건 | 실무 하한 | 근거 (합성 범위) |
 |---|---|---|---|
-| tilt | tilt × 100 ≥ | 2.5 µm/100층 | 5–20 |
-| bow | bow_um ≥ | 1.5 µm | 3–8 |
-| waist / barrel | scale_profile ≤ −T / ≥ +T | T = 30 ppm | 20–50. 층별 s 잡음 ~106 ppm(σ=1.5 µm, a=5000) → 600층 SE ≈ 14.5 ppm, 30 ppm ≈ 2 SE |
-| zigzag | zigzag_amp ≥ | 1.0 µm | 2–5 |
-| twist | \|twist\| ≥ | 0.25 µrad/층 | 0.5–2 |
-| periodic | period_amp ≥ 1.5 µm 이고 power_ratio ≥ 0.2 | | 3 µm, 31.4층 |
+| tilt | t > 3 이고 tilt × 100 ≥ 하한 | 2.5 µm/100층 | 5–20 |
+| bow | t > 3 이고 bow_um ≥ 하한 | 1.5 µm | 3–8 |
+| waist / barrel | scale_profile 의 t < −3 → waist, t > +3 → barrel | 0 (없음) | 20–50. 층별 s 잡음 ~106 ppm(σ=1.5 µm, a=5000) → 600층 SE ≈ 14.5 ppm → 유의 진폭 ≈ 44 ppm |
+| twist | \|t\| > 3 이고 \|twist\| ≥ 하한 | 0.25 µrad/층 | 0.5–2 |
+| zigzag | zigzag_amp ≥ 1.0 µm | — | 2–5 (진폭 추정 SE ≈ 0.03 µm) |
+| periodic | period_amp ≥ 1.5 µm 이고 power_ratio ≥ 0.2 | — | 3 µm, 31.4층 |
 
-해당 라벨이 없으면 `normal`, 하나면 그 이름, 둘 이상이면 `mixed`(`shape_kinds` 에 목록)로 둔다.
-합성 데이터 성능(seed 20261029): scale 을 뺀 라벨은 240/240 이 정답과 일치한다. waist/barrel recall 은 23/31 이고, 정상 bar 의 거짓 waist/barrel 은 잡음 한계로 일부 생긴다.
+해당 라벨이 없으면 `normal`, 하나면 그 이름, 둘 이상이면 `mixed`(`shape_kinds` 에 목록)로 둔다. BSI 의 scale 항은 `bsi.scale_ref_ppm` = 30 ppm 으로 정규화한다.
+
+### 4.3 합성 데이터 성능 (seed 20261029, `test_scale_significance`)
+scale 을 뺀 라벨은 240/240 이 정답과 일치한다. waist/barrel 은 아래와 같다(t_min=3 이 채택값, 나머지 열은 참고).
+
+| 구간 | n | \|t\|>2.0 | \|t\|>2.5 | \|t\|>3.0 |
+|---|---|---|---|---|
+| waist 20–30 ppm | 6 | 67% | 50% | 33% |
+| waist 30–40 ppm | 5 | 80% | 60% | 40% |
+| waist 40–50 ppm | 8 | 100% | 100% | 88% |
+| barrel 20–30 ppm | 5 | 40% | 20% | 20% |
+| barrel 30–40 ppm | 3 | 67% | 67% | 33% |
+| barrel 40–50 ppm | 4 | 75% | 75% | 50% |
+| 정상(waist/barrel 없음) 오검출 | 209 | 4% | 1% | 1% |
+
+구간별 n 이 작아서 비율의 불확도가 크다(±20%p 수준). 이 데이터 조건(σ=1.5 µm, a=5000 µm, 600층)에서 50 ppm 미만의 호리병은 bar 1개만으로는 안정적으로 판정하기 어렵다. 같은 롤·epoch 의 bar 들을 모아서 보는 것이 필요하다.
 
 ## 5. Epoch 분할 (`reference.detect_epochs`)
 

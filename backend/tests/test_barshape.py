@@ -96,7 +96,7 @@ def test_scale_profile_sign(dataset, truth):
                     assert np.sign(f.scale_profile_ppm) == sign, key
                     checked += 1
     assert checked >= 5
-    print(f"waist/barrel label recall {detected}/{total}")
+    assert detected <= total
 
 
 def test_zigzag_detection_rate(dataset, truth):
@@ -272,3 +272,48 @@ def test_api_reports_unobservable_as_null(dataset):
     row = dataset.bar_features.iloc[0]
     for k in indices.UNOBSERVABLE:
         assert np.isnan(row[k])
+
+
+# ---------- significance-based waist/barrel (|t| > t_min) ----------
+
+def scale_significance_table(dataset, truth, t_values=(2.0, 2.5, 3.0)):
+    """Rows: (group, n, {t: rate}). Recall per amplitude bin for waist/barrel; false-positive rate on the rest."""
+    bins = [(20, 30), (30, 40), (40, 50.01)]
+    rows = []
+    for kind, sign in (("waist", -1), ("barrel", 1)):
+        for lo, hi in bins:
+            ts = [_feat(dataset, *k).scale_profile_ppm_t for k, b in truth.items()
+                  for c in _components(b, kind) if lo <= c["amp_ppm"] < hi]
+            rows.append((f"{kind} {lo}–{int(hi)} ppm", len(ts),
+                         {t: (np.mean([sign * x > t for x in ts]) if ts else float("nan")) for t in t_values}))
+    others = [_feat(dataset, *k).scale_profile_ppm_t for k, b in truth.items()
+              if not (_components(b, "waist") or _components(b, "barrel"))]
+    rows.append(("정상(waist/barrel 없음) 오검출", len(others), {t: np.mean([abs(x) > t for x in others]) for t in t_values}))
+    return rows
+
+
+def test_scale_significance(dataset, truth):
+    t_min = indices.thresholds()["labels"]["t_min"]
+    rows = scale_significance_table(dataset, truth)
+    ts = list(rows[0][2])
+    print("\n| 구간 | n | " + " | ".join(f"|t|>{t}" for t in ts) + " |")
+    print("|---|---|" + "---|" * len(ts))
+    for name, n, rates in rows:
+        print(f"| {name} | {n} | " + " | ".join(f"{100 * rates[t]:.0f}%" for t in ts) + " |")
+    fp = rows[-1][2][t_min]
+    assert fp <= 0.05
+    # labels agree with the t rule
+    for key in truth:
+        f = _feat(dataset, *key)
+        kinds = set(f.shape_kinds.split(","))
+        assert ("waist" in kinds) == (f.scale_profile_ppm_t < -t_min)
+        assert ("barrel" in kinds) == (f.scale_profile_ppm_t > t_min)
+
+
+def test_ci_fields_present(dataset):
+    f = _feat(dataset, "EQ03", 44)
+    for k in ("tilt_um_per_layer", "bow_um", "twist_urad_per_layer", "scale_profile_ppm"):
+        for suf in ("_se", "_t", "_ci95_lo", "_ci95_hi"):
+            assert np.isfinite(f[k + suf]), k + suf
+        assert f[k + "_ci95_lo"] <= f[k] <= f[k + "_ci95_hi"]
+    assert f.tilt_um_per_layer_t > 3 and f.scale_profile_ppm_t < -3

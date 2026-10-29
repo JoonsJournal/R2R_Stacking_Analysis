@@ -46,6 +46,24 @@ def _fit_se(u: np.ndarray, y: np.ndarray, deg: int) -> tuple[np.ndarray, np.ndar
     return coef, np.sqrt(np.diag(cov))
 
 
+def _with_ci(out: dict, key: str, value: float, se: float, magnitude: bool = False) -> None:
+    """Store value, SE, t = value/SE and 95% CI (value ± 1.96 SE; magnitudes clipped at 0)."""
+    t = value / se if se > 0 else float("inf") * np.sign(value)
+    lo, hi = value - 1.96 * se, value + 1.96 * se
+    out[key] = float(value)
+    out[f"{key}_se"] = float(se)
+    out[f"{key}_t"] = float(t)
+    out[f"{key}_ci95_lo"] = float(max(lo, 0.0) if magnitude else lo)
+    out[f"{key}_ci95_hi"] = float(hi)
+
+
+def _vec_magnitude_se(vx: float, vy: float, sx: float, sy: float) -> tuple[float, float]:
+    """|v| and its delta-method SE for independent component estimates."""
+    m = float(np.hypot(vx, vy))
+    se = float(np.sqrt((vx * sx) ** 2 + (vy * sy) ** 2) / m) if m > 0 else float(np.hypot(sx, sy) / np.sqrt(2))
+    return m, se
+
+
 def _on_grid(z: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Linear interpolation onto the full integer layer grid (fills missing layers)."""
     grid = np.arange(int(z.min()), int(z.max()) + 1)
@@ -56,11 +74,11 @@ def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: floa
     """Tilt, Bow, Zigzag, Periodicity, Envelope from the centre trajectory c(z) = (t_x, t_y)."""
     z = np.asarray(z, dtype=float)
     out: dict = {}
-    # Tilt: linear slope in µm/layer (fit on raw z)
+    # Tilt: linear slope in µm/layer (fit on raw z), SE from fit residuals
     zc = z - z.mean()
-    gx = (zc @ (tx - tx.mean())) / (zc @ zc)
-    gy = (zc @ (ty - ty.mean())) / (zc @ zc)
-    out["tilt_um_per_layer"] = float(np.hypot(gx, gy))
+    (_, gx), (_, sgx) = _fit_se(zc, tx, 1)
+    (_, gy), (_, sgy) = _fit_se(zc, ty, 1)
+    _with_ci(out, "tilt_um_per_layer", *_vec_magnitude_se(gx, gy, sgx, sgy), magnitude=True)
     out["tilt_dir_deg"] = float(np.degrees(np.arctan2(gy, gx)) % 360)
     out["tilt_x_um_per_layer"], out["tilt_y_um_per_layer"] = float(gx), float(gy)
 
@@ -68,9 +86,10 @@ def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: floa
     u, _, half = _centered(z)
     cx, rx = _fit(u, tx, 2)
     cy, ry = _fit(u, ty, 2)
+    sex, sey = _fit_se(u, tx, 2)[1][2], _fit_se(u, ty, 2)[1][2]
+    k_bow = (z.max() - z.min() + 1) ** 2 / 4.0 / half**2
     hx, hy = cx[2] / half**2, cy[2] / half**2
-    n_span = z.max() - z.min() + 1
-    out["bow_um"] = float(np.hypot(hx, hy) * (n_span / 2.0) ** 2)
+    _with_ci(out, "bow_um", *(k_bow * v for v in _vec_magnitude_se(cx[2], cy[2], sex, sey)), magnitude=True)
     # sign convention: direction the middle bulges towards (opposite of h)
     out["bow_dir_deg"] = float(np.degrees(np.arctan2(-hy, -hx)) % 360)
 
@@ -138,17 +157,16 @@ def scale_indices(z: np.ndarray, sx: np.ndarray, sy: np.ndarray, theta: np.ndarr
     u, _, half = _centered(z)
     s = (sx + sy) / 2.0
     coef, se = _fit_se(u, s, 2)
-    out = {
-        # mid-layer scale minus end-layer scale (ppm): waist < 0, barrel > 0
-        "scale_profile_ppm": float(-coef[2]),
-        "scale_profile_se_ppm": float(se[2]),
-        "scale_profile_x_ppm": float(-_fit(u, sx, 2)[0][2]),
-        "scale_profile_y_ppm": float(-_fit(u, sy, 2)[0][2]),
-    }
+    out: dict = {}
+    # mid-layer scale minus end-layer scale (ppm): waist < 0, barrel > 0
+    _with_ci(out, "scale_profile_ppm", float(-coef[2]), float(se[2]))
+    out["scale_profile_x_ppm"] = float(-_fit(u, sx, 2)[0][2])
+    out["scale_profile_y_ppm"] = float(-_fit(u, sy, 2)[0][2])
     zc = z - z.mean()
     zz = zc @ zc
     out["scale_drift_ppm_per_layer"] = float((zc @ (s - s.mean())) / zz)
-    out["twist_urad_per_layer"] = float((zc @ (theta - theta.mean())) / zz)
+    (_, w), (_, sw) = _fit_se(zc, theta, 1)
+    _with_ci(out, "twist_urad_per_layer", float(w), float(sw))
     # Anisotropy / shear: only z-shape (slope, curvature) is observable. Their mean levels
     # (and those of θ, s) are set by the unknown camera offsets C via the R0 choice.
     aniso = sx - sy
@@ -185,18 +203,18 @@ def overlap_indices(d: np.ndarray, a: float, b: float) -> dict:
 def classify(f: dict, th: dict | None = None) -> tuple[str, list[str]]:
     """Rule-based shape label. Returns (label, triggered kinds)."""
     th = (th or thresholds())["labels"]
+    tmin = th["t_min"]
     hits = []
-    if f["tilt_um_per_layer"] * 100 >= th["tilt_um_per_100"]:
+    # tilt / bow / twist / scale: statistically significant (|t| > t_min) AND above a practical floor
+    if f["tilt_um_per_layer_t"] > tmin and f["tilt_um_per_layer"] * 100 >= th["tilt_um_per_100"]:
         hits.append("tilt")
-    if f["bow_um"] >= th["bow_um"]:
+    if f["bow_um_t"] > tmin and f["bow_um"] >= th["bow_um"]:
         hits.append("bow")
-    if f["scale_profile_ppm"] <= -th["scale_profile_ppm"]:
-        hits.append("waist")
-    elif f["scale_profile_ppm"] >= th["scale_profile_ppm"]:
-        hits.append("barrel")
+    if abs(f["scale_profile_ppm_t"]) > tmin and abs(f["scale_profile_ppm"]) >= th["scale_profile_ppm"]:
+        hits.append("waist" if f["scale_profile_ppm"] < 0 else "barrel")
     if f["zigzag_amp_um"] >= th["zigzag_amp_um"]:
         hits.append("zigzag")
-    if abs(f["twist_urad_per_layer"]) >= th["twist_urad_per_layer"]:
+    if abs(f["twist_urad_per_layer_t"]) > tmin and abs(f["twist_urad_per_layer"]) >= th["twist_urad_per_layer"]:
         hits.append("twist")
     if f["period_amp_um"] >= th["periodic_amp_um"] and f["period_power_ratio"] >= th["periodic_power_ratio"]:
         hits.append("periodic")
@@ -216,7 +234,7 @@ def bsi(f: dict, th: dict | None = None) -> float:
         "tilt": f["tilt_um_per_layer"] * 100 / lab["tilt_um_per_100"],
         "bow": f["bow_um"] / lab["bow_um"],
         "zigzag": f["zigzag_amp_um"] / lab["zigzag_amp_um"],
-        "scale": abs(f["scale_profile_ppm"]) / lab["scale_profile_ppm"],
+        "scale": abs(f["scale_profile_ppm"]) / th["bsi"]["scale_ref_ppm"],
         "twist": abs(f["twist_urad_per_layer"]) / lab["twist_urad_per_layer"],
         "overlap": (1.0 - f["overlap_ratio"]) / th["bsi"]["overlap_loss_scale"],
     }
