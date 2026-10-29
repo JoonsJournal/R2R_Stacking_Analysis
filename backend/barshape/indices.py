@@ -1,4 +1,4 @@
-"""Bar-level z-profile shape indices (design v0.2 §4.3-4.4, spec docs/D2_shape_index_spec.md).
+"""Bar-level z-profile shape indices (design v0.3 §4.3-4.4, spec docs/D2_shape_index_spec.md).
 
 Inputs are per-layer decomposition parameters from `decompose.closed_form` and the
 layer numbers z (Stacking_num, may have gaps). Units: µm, ppm, µrad, layers.

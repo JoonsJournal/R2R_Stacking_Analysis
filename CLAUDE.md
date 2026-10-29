@@ -3,7 +3,7 @@
 ## 무엇을 만드는가
 R2R MLCC 적층 설비의 피듀셜 마크 4점 좌표로 bar(N층 적층물)의 3D 형상을 재구성·정량화하고,
 롤 내/롤 간/설비 간 경향을 비교하며, 추후 원인계 연결·실시간 모니터링·디지털 트윈으로
-확장하는 Web 분석 시스템. 상위 설계서: `docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.2.md` (항상 먼저 읽을 것).
+확장하는 Web 분석 시스템. 상위 설계서: `docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md` (항상 먼저 읽을 것).
 UI 와이어프레임: `docs/wire_0*/` (정적 HTML — 레이아웃·색·구성의 기준. 그대로 재사용하지 말고 React 로 재구현).
 
 ## 데이터 사실 (설계서 3장) — 절대 어기지 말 것

@@ -1,4 +1,4 @@
-"""Layer-level small-displacement affine decomposition (design v0.2 §4.2, appendix A).
+"""Layer-level small-displacement affine decomposition (design v0.3 §4.2, appendix A).
 
 Only the design lever arms (a, b) are used — never camera positions.
 Corner order everywhere is canonical TL, TR, BR, BL  (p1..p4 of the design doc).

@@ -1,4 +1,4 @@
-"""Raw camera CSV I/O and metadata joins (design v0.2 §3.1, §3.5)."""
+"""Raw camera CSV I/O and metadata joins (design v0.3 §3.1, §3.5)."""
 
 from __future__ import annotations
 

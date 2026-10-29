@@ -1,4 +1,4 @@
-"""Reference hierarchy R0 / R0' / R1 and epoch segmentation (design v0.2 §3.4)."""
+"""Reference hierarchy R0 / R0' / R1 and epoch segmentation (design v0.3 §3.4)."""
 
 from __future__ import annotations
 

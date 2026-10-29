@@ -1,7 +1,7 @@
 # R2R_Stacking_Analysis
 
 R2R MLCC 적층 설비의 피듀셜 마크 4점 좌표(카메라별 상대좌표, 9컬럼 CSV)로 bar 의 3D 형상을 **변위 기반**으로 재구성·정량화하는 Web 분석 시스템 — Phase 1 MVP.
-설계: [`docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.2.md`](docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.2.md) · 지수 정의: [`docs/D2_shape_index_spec.md`](docs/D2_shape_index_spec.md)
+설계: [`docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md`](docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md) · 지수 정의: [`docs/D2_shape_index_spec.md`](docs/D2_shape_index_spec.md)
 
 ## 실행
 

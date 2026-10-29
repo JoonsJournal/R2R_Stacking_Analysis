@@ -1,4 +1,4 @@
-"""Synthetic camera data generator (design v0.2 §3.3).
+"""Synthetic camera data generator (design v0.3 §3.3).
 
 Simulates  FP_i(e, m, n, k) = C_i(e, m) + B_i(e, m, n) + L_i(e, m, n, k) + eps
 for 4 equipments × 60 bars × 600 layers and writes one CSV per bar

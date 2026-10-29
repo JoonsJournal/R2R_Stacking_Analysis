@@ -1,4 +1,4 @@
-"""Directory → cached bar_features / layer_disp / epoch_table parquet (design v0.2 §3.6)."""
+"""Directory → cached bar_features / layer_disp / epoch_table parquet (design v0.3 §3.6)."""
 
 from __future__ import annotations
 

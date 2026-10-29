@@ -1,4 +1,4 @@
-"""Moving-window pooled profiles across consecutive bars (design v0.2 §5.2).
+"""Moving-window pooled profiles across consecutive bars (design v0.3 §5.2).
 
 Single-bar detection of a waist is noise-limited (~44 ppm at |t|>3 for σ=1.5 µm, a=5000,
 600 layers). Averaging the layer profiles s̄(z), c(z) of k consecutive bars — only within
