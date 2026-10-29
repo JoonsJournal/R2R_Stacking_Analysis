@@ -122,10 +122,11 @@ function RollBody({ ribbon, bars, roll, metric, lim, selection, onMetric, onTile
                 return (
                   <button key={t.bar_id} type="button"
                     className={`tile${selection.includes(t.bar_id) ? ' sel' : ''}${t.measurement_suspect ? ' suspect' : ''}`}
-                    style={{ background: tileColor(t.value, lim), borderLeft: ep ? '3px solid var(--epoch)' : undefined }}
-                    title={`bar #${t.bar_id} · ${t.roll_id} · ${t.epoch_id}\n${metric} = ${fmt(t.value, 2)} ${ribbon.unit}\n${b ? shapeName(b.shape_label, b.shape_kinds) : ''}${t.measurement_suspect ? '\n측정의심' : ''}`}
+                    style={{ background: tileColor(t.significance && t.significance !== 'confirmed' ? 0 : t.value, lim), borderLeft: ep ? '3px solid var(--epoch)' : undefined }}
+                    title={`bar #${t.bar_id} · ${t.roll_id} · ${t.epoch_id}\n${metric} = ${fmt(t.value, 2)} ${ribbon.unit}\n${b ? shapeName(b.shape_label, b.shape_kinds) : ''}${t.significance === 'weak' ? '\n약한 신호 (2<|t|≤3) — 색 미반영' : t.significance === 'none' ? '\n유의하지 않음 — 색 미반영' : ''}${t.measurement_suspect ? '\n측정의심' : ''}`}
                     onClick={(e) => onTile(t.bar_id, multi || e.shiftKey || e.metaKey || e.ctrlKey)}>
                     <span className="lab">{t.bar_id}</span>
+                    {t.significance === 'weak' && <span className="weak-dot" />}
                     <span style={{ color: SHAPE_COLOR[t.shape_label] }}>{t.shape_label === 'normal' ? '' : (SHAPE_KO[t.shape_label] ?? '').slice(0, 2)}</span>
                   </button>
                 );
@@ -145,6 +146,7 @@ function RollBody({ ribbon, bars, roll, metric, lim, selection, onMetric, onTile
           <span><span className="sw" style={{ background: 'var(--st-caution-bg)' }} />주의 ({lim.lower ? '≤' : '≥'}{lim.caution})</span>
           <span><span className="sw" style={{ background: 'var(--st-warning-bg)' }} />경고 ({lim.lower ? '≤' : '≥'}{lim.warning})</span>
           <span><span className="sw" style={{ background: '#fff', boxShadow: 'inset 0 0 0 2px var(--c-suspect)' }} />측정의심</span>
+          {ribbon.bars.some((b) => b.significance) && <span><span className="sw" style={{ borderRadius: '50%', border: '1.5px solid var(--st-caution)', background: '#fff', width: 9, height: 9 }} />약한 신호 (색은 확정 |t|&gt;3 만 반영)</span>}
           <span>· 타일 클릭 → Bar 3D 뷰 · Shift/⌘+클릭 또는 "다중 선택" → 나란히 비교 (최대 3)</span>
           {visibleEpochs.map((e) => (
             <span key={e.epoch_id} style={{ marginLeft: 'auto', color: 'var(--epoch)', fontWeight: 700 }}>
@@ -205,7 +207,7 @@ function RollSummaryCard({ tiles, bars, ribbon, lim, metric, roll }: {
   tiles: Ribbon['bars']; bars: BarSummary[]; ribbon: Ribbon; lim: Limits; metric: string; roll: string;
 }) {
   const st = { ok: 0, caution: 0, warning: 0, na: 0 };
-  tiles.forEach((t) => { st[status(t.value, lim)]++; });
+  tiles.forEach((t) => { st[status(t.significance && t.significance !== 'confirmed' ? 0 : t.value, lim)]++; });
   const vals = tiles.map((t) => t.value).filter((v): v is number => v != null);
   const mean = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
   const summaries = ribbon.roll_summary.filter((s) => roll === 'ALL' || s.roll_id === roll);

@@ -339,3 +339,22 @@ def test_eq03_bar44_scale_within_ci(dataset, truth):
     f = _feat(dataset, "EQ03", 44)
     amp = _components(truth[("EQ03", 44)], "waist")[0]["amp_ppm"]
     assert f.scale_profile_ppm_ci95_lo <= -amp <= f.scale_profile_ppm_ci95_hi
+
+
+# ---------- two-tier labels ----------
+
+def test_normal_bar_any_label_rate(dataset, truth):
+    """Normal bars (no shape components): fraction with ANY confirmed label (target ≤ 5%),
+    plus the rate a single |t|>2 rule would give (= confirmed ∪ weak)."""
+    normals = [k for k, b in truth.items() if b["case"] == "normal"]
+    conf = [bool(_feat(dataset, *k).shape_kinds) for k in normals]
+    weak = [bool(_feat(dataset, *k).weak_kinds) for k in normals]
+    either = [c or w for c, w in zip(conf, weak)]
+    print(f"\n정상 bar n={len(normals)}: 확정 라벨 ≥1 {100 * np.mean(conf):.1f}% · "
+          f"약한 신호 ≥1 {100 * np.mean(weak):.1f}% · (|t|>2 단일 기준이면 {100 * np.mean(either):.1f}%)")
+    assert np.mean(conf) <= 0.05
+
+
+def test_weak_and_confirmed_disjoint(dataset):
+    for _, f in dataset.bar_features.iterrows():
+        assert not set(filter(None, f.shape_kinds.split(","))) & set(filter(None, f.weak_kinds.split(",")))

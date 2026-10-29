@@ -71,7 +71,7 @@ def bar_detail(eq: str, bar: int, ref: str, n: int, key: str) -> dict:
 
 
 def feature_dict(row: pd.Series) -> dict:
-    skip = {"equip_id", "bar_id", "roll_id", "epoch_id", "shape_label", "shape_kinds", "quality",
+    skip = {"equip_id", "bar_id", "roll_id", "epoch_id", "shape_label", "shape_kinds", "weak_kinds", "quality",
             "measurement_suspect"}
     out = {}
     for k, v in row.items():

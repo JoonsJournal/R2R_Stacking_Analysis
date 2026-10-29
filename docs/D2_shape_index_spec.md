@@ -83,7 +83,10 @@ tilt/bow/twist/waist/barrel 은 **통계적 유의성(|t| > t_min = 3)** 과 **�
 | zigzag | zigzag_amp ≥ 1.0 µm | — | 2–5 (진폭 추정 SE ≈ 0.03 µm) |
 | periodic | period_amp ≥ 1.5 µm 이고 power_ratio ≥ 0.2 | — | 3 µm, 31.4층 |
 
-해당 라벨이 없으면 `normal`, 하나면 그 이름, 둘 이상이면 `mixed`(`shape_kinds` 에 목록)로 둔다. BSI 의 scale 항은 `bsi.scale_ref_ppm` = 30 ppm 으로 정규화한다.
+**2단계 판정**: 위 조건(|t| > 3 + 실무 하한)을 만족하면 **확정**(`shape_kinds`)이다. 실무 하한은 만족하지만 2 < |t| ≤ 3 이면 **약한 신호**(`weak_kinds`)다. 약한 신호는 표시만 하고 라벨·BSI·리본 타일 색에는 넣지 않는다. bar 하나에서 판정하는 항목이 5개 이상이라, |t| > 2 하나로 확정하면 정상 bar 전체의 오검출률이 판정 수만큼 커진다(하한이 없을 때 최대 약 20%).
+UI 표시: ② 카드에서 확정은 색, 약한 신호는 빗금 + "약한 신호" 툴팁, 그 외는 회색이다. ③ 리본은 t 통계가 있는 지수(Tilt·Bow·Scale·Twist)일 때 확정만 타일 색에 반영하고, 약한 신호는 타일 모서리에 점으로 표시한다.
+
+확정 라벨이 없으면 `normal`, 하나면 그 이름, 둘 이상이면 `mixed`(`shape_kinds` 에 목록)로 둔다. BSI 의 scale 항은 `bsi.scale_ref_ppm` = 30 ppm 으로 정규화한다.
 
 ### 4.3 합성 데이터 성능 (seed 20261029, `test_scale_significance`)
 scale 을 뺀 라벨은 240/240 이 정답과 일치한다. waist/barrel 은 아래와 같다(t_min=3 이 채택값, 나머지 열은 참고).

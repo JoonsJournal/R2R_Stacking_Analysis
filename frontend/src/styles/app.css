@@ -60,6 +60,9 @@ button, select, input { font: inherit; color: inherit; }
 .card .ci { font-weight: 400; font-size: 12px; color: var(--muted); }
 .card.ns .v, .card.ns .k { color: var(--c-suspect); }
 .card.ns { background: #F7F8F9; }
+.card.weak { background: repeating-linear-gradient(135deg, #FFFFFF 0 6px, #F1F2F4 6px 12px); border-left-style: dashed; }
+.card.weak .v { color: color-mix(in srgb, var(--tier) 55%, #9AA3AF); }
+.tile .weak-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--st-caution); background: #fff; }
 tr.muted td { color: var(--c-suspect); }
 
 table.kv { border-collapse: collapse; width: 100%; font-size: 12px; }

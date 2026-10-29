@@ -34,6 +34,7 @@ class BarSummary(BaseModel):
     epoch_id: str
     shape_label: str
     shape_kinds: list[str]
+    weak_kinds: list[str] = []
     bsi: float
     measurement_suspect: bool
     features: dict[str, float | int | str | bool | None]
@@ -74,6 +75,7 @@ class BarDetail(BaseModel):
     nominal: dict[str, float]
     shape_label: str
     shape_kinds: list[str]
+    weak_kinds: list[str] = []
     bsi: float
     features: dict[str, float | int | str | bool | None]
     feature_notes: dict[str, str] = {}
@@ -89,6 +91,7 @@ class RibbonBar(BaseModel):
     value: float | None
     shape_label: str
     measurement_suspect: bool
+    significance: str | None = None  # metric with a t statistic: "confirmed" | "weak" | "none"
 
 
 class RollSummary(BaseModel):

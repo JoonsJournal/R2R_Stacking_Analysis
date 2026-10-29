@@ -200,26 +200,40 @@ def overlap_indices(d: np.ndarray, a: float, b: float) -> dict:
     }
 
 
-def classify(f: dict, th: dict | None = None) -> tuple[str, list[str]]:
-    """Rule-based shape label. Returns (label, triggered kinds)."""
+def classify(f: dict, th: dict | None = None) -> tuple[str, list[str], list[str]]:
+    """Two-tier rule-based shape label.
+
+    Returns (label, confirmed kinds, weak kinds). For tilt/bow/twist/waist/barrel:
+    confirmed = |t| > t_min (3) and above the practical floor; weak = t_weak (2) < |t| <= t_min
+    and above the floor. Weak signals never enter `label`.
+    """
     th = (th or thresholds())["labels"]
-    tmin = th["t_min"]
-    hits = []
-    # tilt / bow / twist / scale: statistically significant (|t| > t_min) AND above a practical floor
-    if f["tilt_um_per_layer_t"] > tmin and f["tilt_um_per_layer"] * 100 >= th["tilt_um_per_100"]:
-        hits.append("tilt")
-    if f["bow_um_t"] > tmin and f["bow_um"] >= th["bow_um"]:
-        hits.append("bow")
-    if abs(f["scale_profile_ppm_t"]) > tmin and abs(f["scale_profile_ppm"]) >= th["scale_profile_ppm"]:
-        hits.append("waist" if f["scale_profile_ppm"] < 0 else "barrel")
+    t_min, t_weak = th["t_min"], th["t_weak"]
+    confirmed: list[str] = []
+    weak: list[str] = []
+
+    def tier(kind: str, t: float, floor_ok: bool) -> None:
+        if not floor_ok:
+            return
+        if abs(t) > t_min:
+            confirmed.append(kind)
+        elif abs(t) > t_weak:
+            weak.append(kind)
+
+    tier("tilt", f["tilt_um_per_layer_t"], f["tilt_um_per_layer"] * 100 >= th["tilt_um_per_100"])
+    tier("bow", f["bow_um_t"], f["bow_um"] >= th["bow_um"])
+    sp = f["scale_profile_ppm"]
+    tier("waist" if sp < 0 else "barrel", f["scale_profile_ppm_t"], abs(sp) >= th["scale_profile_ppm"])
     if f["zigzag_amp_um"] >= th["zigzag_amp_um"]:
-        hits.append("zigzag")
-    if abs(f["twist_urad_per_layer_t"]) > tmin and abs(f["twist_urad_per_layer"]) >= th["twist_urad_per_layer"]:
-        hits.append("twist")
+        confirmed.append("zigzag")
+    tier("twist", f["twist_urad_per_layer_t"], abs(f["twist_urad_per_layer"]) >= th["twist_urad_per_layer"])
     if f["period_amp_um"] >= th["periodic_amp_um"] and f["period_power_ratio"] >= th["periodic_power_ratio"]:
-        hits.append("periodic")
-    label = "normal" if not hits else hits[0] if len(hits) == 1 else "mixed"
-    return label, hits
+        confirmed.append("periodic")
+    order = {k: i for i, k in enumerate(SHAPE_KINDS)}
+    confirmed.sort(key=order.get)
+    weak.sort(key=order.get)
+    label = "normal" if not confirmed else confirmed[0] if len(confirmed) == 1 else "mixed"
+    return label, confirmed, weak
 
 
 def bsi(f: dict, th: dict | None = None) -> float:
@@ -247,9 +261,10 @@ def bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, 
     f.update(scale_indices(z, params["sx"], params["sy"], params["theta"], params["gamma"]))
     f.update(overlap_indices(d, a, b))
     f["residual_rms_um"] = float(np.sqrt(np.mean(params["residual"] ** 2)))
-    label, hits = classify(f)
+    label, hits, weak = classify(f)
     f["shape_label"] = label
     f["shape_kinds"] = ",".join(hits)
+    f["weak_kinds"] = ",".join(weak)
     f["bsi"] = bsi(f)
     return f
 

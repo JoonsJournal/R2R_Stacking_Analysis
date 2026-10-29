@@ -24,6 +24,8 @@ METRICS = {
     "BSI": ("bsi", 1.0, ""),
     "Placement": ("b_rel_norm_um", 1.0, "µm"),
 }
+# Ribbon metrics backed by a t statistic → label kinds (two-tier significance)
+METRIC_KINDS = {"Tilt": {"tilt"}, "Bow": {"bow"}, "Scale": {"waist", "barrel"}, "Twist": {"twist"}}
 FEATURE_NOTES = {k: indices.UNOBSERVABLE_NOTE for k in indices.UNOBSERVABLE}
 HEATMAP_PARAMS = {"t": "µm", "tx": "µm", "ty": "µm", "s": "ppm", "theta": "µrad", "residual": "µm"}
 
@@ -66,10 +68,25 @@ def _epochs(eq: str) -> list[m.EpochInfo]:
             for r in et[et.equip_id == eq].itertuples()]
 
 
+def _kinds(v) -> list[str]:
+    return [k for k in (v or "").split(",") if k]
+
+
+def _significance(metric: str, row) -> str | None:
+    kinds = METRIC_KINDS.get(metric)
+    if not kinds:
+        return None
+    if kinds & set(_kinds(row.shape_kinds)):
+        return "confirmed"
+    if kinds & set(_kinds(row.weak_kinds)):
+        return "weak"
+    return "none"
+
+
 def _summary(row) -> m.BarSummary:
     return m.BarSummary(
         equip_id=row.equip_id, bar_id=int(row.bar_id), roll_id=row.roll_id, epoch_id=row.epoch_id,
-        shape_label=row.shape_label, shape_kinds=[k for k in row.shape_kinds.split(",") if k],
+        shape_label=row.shape_label, shape_kinds=_kinds(row.shape_kinds), weak_kinds=_kinds(row.weak_kinds),
         bsi=float(row.bsi), measurement_suspect=bool(row.measurement_suspect), features=feature_dict(row),
         feature_notes=FEATURE_NOTES)
 
@@ -117,7 +134,7 @@ def bar(eq: str, bar: int, ref: str = Query("median", pattern="^(median|early)$"
     return m.BarDetail(
         equip_id=eq, bar_id=bar, roll_id=row.roll_id, epoch_id=row.epoch_id, reference=ref_info,
         nominal={"a_um": store.meta.a, "b_um": store.meta.b, "layer_pitch_mm": store.meta.layer_pitch_mm},
-        shape_label=s.shape_label, shape_kinds=s.shape_kinds, bsi=s.bsi, features=s.features,
+        shape_label=s.shape_label, shape_kinds=s.shape_kinds, weak_kinds=s.weak_kinds, bsi=s.bsi, features=s.features,
         feature_notes=s.feature_notes,
         quality=json.loads(row.quality), measurement_suspect=s.measurement_suspect, layers=layers)
 
@@ -150,7 +167,8 @@ def ribbon(eq: str, metric: str = "Tilt"):
     return m.Ribbon(
         equip_id=eq, metric=metric, column=col, unit=unit,
         bars=[m.RibbonBar(bar_id=int(r.bar_id), roll_id=r.roll_id, epoch_id=r.epoch_id, value=_f(v),
-                          shape_label=r.shape_label, measurement_suspect=bool(r.measurement_suspect))
+                          shape_label=r.shape_label, measurement_suspect=bool(r.measurement_suspect),
+                          significance=_significance(metric, r))
               for r, v in zip(g.itertuples(), vals)],
         trend=[_f(t) for t in trend], rolls=rolls, roll_summary=summaries, epochs=_epochs(eq))
 

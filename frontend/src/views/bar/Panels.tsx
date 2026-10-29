@@ -5,7 +5,7 @@ import {
 import type { BarDetail } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { SMOOTH_WINDOW } from '../../lib/colors';
-import { fmt, num, shapeName } from '../../lib/format';
+import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
 import { CORNER_COLORS, CORNER_NAMES, CORNERS, leverArms, planCorners } from '../../lib/geometry';
 import { clipConvex, type Cumulative, linfit, movingAvg, polyArea, type Pt, quadfit } from '../../lib/stats';
 import { useUI } from '../../store';
@@ -18,7 +18,7 @@ const LAB = thresholds.labels;
 interface CardDef {
   key: string; title: string; color: string; unit: string; value: number; sub: string; hit: boolean;
   ci?: number; // 95% CI half-width (display units)
-  significant?: boolean; // |t| > t_min; false → greyed out
+  tier?: 'confirmed' | 'weak' | 'none'; // two-tier label state; 'none' → greyed out
 }
 
 /** Significance of an engine index: |t| > t_min, and its 95% CI half-width scaled to display units. */
@@ -39,19 +39,21 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
   const kinds = detail.shape_kinds;
   // CI / significance are for the full bar; during the animation only the cumulative value is shown.
   const sT = sig(f, 'tilt_um_per_layer', 100), sB = sig(f, 'bow_um'), sS = sig(f, 'scale_profile_ppm');
-  const st = (s: ReturnType<typeof sig>) => (live ? {} : { ci: s.ci, significant: s.significant });
+  const tierOf = (...ks: string[]): CardDef['tier'] =>
+    ks.some((k) => kinds.includes(k)) ? 'confirmed' : ks.some((k) => detail.weak_kinds.includes(k)) ? 'weak' : 'none';
+  const st = (s: ReturnType<typeof sig>, ...ks: string[]) => (live ? {} : { ci: s.ci, tier: tierOf(...ks) });
   const cards: CardDef[] = [
-    { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt, ...st(sT),
+    { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt, ...st(sT, 'tilt'),
       sub: `방향 ${fmt(num(f, 'tilt_dir_deg'), 0)}° (0°=+MD) · t ${fmt(sT.t, 0)}`,
-      hit: tilt >= LAB.tilt_um_per_100 && (live || sT.significant) },
-    { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...st(sB),
+      hit: live ? tilt >= LAB.tilt_um_per_100 : kinds.includes('tilt') },
+    { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...st(sB, 'bow'),
       sub: `중간층 처짐 · 방향 ${fmt(num(f, 'bow_dir_deg'), 0)}° · t ${fmt(sB.t, 1)}`,
-      hit: bow >= LAB.bow_um && (live || sB.significant) },
+      hit: live ? bow >= LAB.bow_um : kinds.includes('bow') },
     { key: 'zigzag', title: 'Zigzag', color: 'var(--c-zigzag)', unit: 'µm', value: zz,
       sub: `홀짝 p-p · ρ₁ ${fmt(num(f, 'zigzag_rho1'), 2)}`, hit: zz >= LAB.zigzag_amp_um },
-    { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'ppm', value: sp, ...st(sS),
-      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · t ${fmt(sS.t, 1)} (|t|>${LAB.t_min} 유의)`,
-      hit: !live && sS.significant },
+    { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'ppm', value: sp, ...st(sS, 'waist', 'barrel'),
+      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · t ${fmt(sS.t, 1)}`,
+      hit: !live && (kinds.includes('waist') || kinds.includes('barrel')) },
     { key: 'overlap', title: 'Overlap', color: 'var(--accent)', unit: '%', value: ov,
       sub: '전 층 교집합 / 설계 면적', hit: ov < 99 },
     { key: 'bsi', title: 'BSI', color: 'var(--st-warning)', unit: '', value: detail.bsi,
@@ -68,30 +70,37 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
         {detail.shape_label === 'mixed' && kinds.slice(1).map((kk) => <ShapeIcon key={kk} kind={kk} size={44} />)}
         <div>
           <div style={{ fontWeight: 700, fontSize: 15 }}>{shapeName(detail.shape_label, kinds)}</div>
-          <div className="small muted">규칙 기반 형상 유형 라벨</div>
+          <div className="small muted">규칙 기반 형상 유형 라벨 (확정: |t|&gt;{LAB.t_min})</div>
+          {detail.weak_kinds.length > 0 && (
+            <div className="small" style={{ color: 'var(--muted)' }} title={`${LAB.t_weak} < |t| ≤ ${LAB.t_min}`}>
+              약한 신호: {detail.weak_kinds.map((k) => SHAPE_KO[k] ?? k).join(', ')}
+            </div>
+          )}
         </div>
       </div>
       <div className="cards">
         {cards.map((c) => {
-          const ns = c.significant === false;
+          const ns = c.tier === 'none';
+          const weak = c.tier === 'weak';
           const d = c.key === 'overlap' ? 2 : c.key === 'scale' ? 0 : 2;
+          const tip = weak ? `약한 신호: ${LAB.t_weak} < |t| ≤ ${LAB.t_min} — 확정 라벨 아님` : ns ? `유의하지 않음 (|t| ≤ ${LAB.t_weak}) 또는 실무 하한 미만` : undefined;
           return (
-            <div key={c.key} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}`} style={{ borderLeftColor: ns ? 'var(--border)' : c.color }}
-              title={ns ? '통계적으로 유의하지 않음 (|t| ≤ ' + LAB.t_min + ')' : undefined}>
+            <div key={c.key} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}`}
+              style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }} title={tip}>
               <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">
                 {fmt(c.value, d)}
                 {c.ci != null && isFinite(c.ci) && <span className="ci"> ± {fmt(c.ci, d)}</span>}
                 <span className="u">{c.unit}</span>
               </div>
-              <div className="s">{c.sub}{ns ? ' · 유의하지 않음' : ''}</div>
+              <div className="s">{c.sub}{weak ? ' · 약한 신호' : ns ? ' · 유의하지 않음' : ''}</div>
             </div>
           );
         })}
       </div>
       <table className="kv">
         <tbody>
-          <tr className={sig(f, 'twist_urad_per_layer').significant ? '' : 'muted'}>
+          <tr className={kinds.includes('twist') ? '' : 'muted'} title={detail.weak_kinds.includes('twist') ? '약한 신호' : undefined}>
             <td>Twist</td><td>{fmt(num(f, 'twist_urad_per_layer'), 3)} ± {fmt(sig(f, 'twist_urad_per_layer').ci, 3)} µrad/층</td>
           </tr>
           <tr><td>Periodicity</td><td>{fmt(num(f, 'period_amp_um'), 2)} µm @ {fmt(num(f, 'period_wavelength_mm'), 0)} mm</td></tr>

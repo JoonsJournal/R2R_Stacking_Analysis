@@ -236,6 +236,8 @@ Overlap ratio, Union-to-nominal, Convex-hull ratio 도 가상 복원 사각형 Q
 
 ### 4.4 복합 지수 BSI — v0.1 과 동일 (입력만 변위 기반 지수)
 
+- **형상 유형 라벨은 2단계 (v0.2.4)**: 확정 = |t| > 3 + 실무 하한, 약한 신호 = 2 < |t| ≤ 3 (표시만 하고 라벨·BSI·리본 색에서 제외). bar 하나에서 여러 지수를 동시에 판정하므로, 단일 |t| > 2 기준이면 정상 bar 의 전체 오검출률이 판정 수만큼 커진다. 수식과 임계값은 D2 4절.
+
 ### 4.5 Reference 불변성 표 (어떤 지수를 어디까지 비교해도 되는가)
 
 | 지수 | R0(bar 중심)에 불변 | C(카메라 오프셋)에 불변 | 카메라 축 회전/배율 오차에 둔감 | 비교 가능 범위 |
@@ -641,3 +643,4 @@ equip_id,roll_id,epoch_id,bar_id,layer_idx,ts,fp1_x,fp1_y,fp2_x,fp2_y,fp3_x,fp3_
 | v0.2.1 | 2026-10-29 | D2 형상 지수 정의서 v0.1 신설(`docs/D2_shape_index_spec.md`): 지수 수식·단위·임계값 확정, Scale-profile 부호 규약(waist<0), Zigzag 진폭(홀짝 peak-to-peak), Periodicity 는 중심 궤적 c(z) 기준, epoch 분할은 PELT 대신 지속 계단 판정(5-bar 중앙값 차, >50 µm 채널 ≥2), LOO 마크 오검출 규칙. |
 | v0.2.2 | 2026-10-29 | 4.3.2·4.5: θ·s·Anisotropy·γ 의 평균 수준은 카메라 오프셋 C 미지로 관측 불가 → 지수에서 제외(null), Anisotropy 는 기울기·2차 계수, 전단은 기울기만 사용. |
 | v0.2.3 | 2026-10-29 | 4.4 형상 라벨: Tilt·Bow·Twist·Scale-profile 에 잔차 기반 SE·t·95% CI 도입. waist/barrel 은 고정 ppm 임계 대신 \|t\|>3 유의성으로 판정(D2 4절). |
+| v0.2.4 | 2026-10-29 | 4.4: 형상 라벨 2단계(확정 \|t\|>3 + 실무 하한 / 약한 신호 2<\|t\|≤3). ② 카드 빗금, ③ 리본은 확정만 색에 반영하고 약한 신호는 점으로 표시. |

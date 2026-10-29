@@ -2,7 +2,8 @@
   "_comment": "Initial thresholds back-derived from synthetic generator ranges (half of the minimum generated amplitude unless noted). Recalibrate on real data.",
   "labels": {
     "t_min": 3.0,
-    "_t_note": "tilt/bow/twist/waist/barrel require |t| = |value/SE| > t_min (SE from fit residuals) AND value >= practical floor below",
+    "t_weak": 2.0,
+    "_t_note": "confirmed: |t| > t_min AND value >= practical floor; weak signal: t_weak < |t| <= t_min AND floor (shown, never labelled). SE: see 'se'.",
     "tilt_um_per_100": 2.5,
     "bow_um": 1.5,
     "twist_urad_per_layer": 0.25,
