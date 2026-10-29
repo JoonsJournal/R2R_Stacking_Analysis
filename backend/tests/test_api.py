@@ -69,3 +69,14 @@ def test_cached_latency(client):
 def test_scan_uses_cache(client):
     r = client.post("/datasets/scan").json()
     assert r["n_bars"] == 240 and r["elapsed_s"] < 2.0
+
+
+def test_pooled(client):
+    r = client.get("/equipments/EQ03/pooled?metric=scale_profile&k=10").json()
+    assert r["unit"] == "ppm" and r["windows"]
+    w = next(w for w in r["windows"] if (w["bar_from"], w["bar_to"]) == (46, 55))
+    assert w["tier"] == "confirmed"
+    assert client.get("/equipments/EQ03/pooled?metric=nope").status_code == 422
+    t = time.perf_counter()
+    client.get("/equipments/EQ03/pooled?metric=scale_profile&k=10")
+    assert time.perf_counter() - t < 0.1

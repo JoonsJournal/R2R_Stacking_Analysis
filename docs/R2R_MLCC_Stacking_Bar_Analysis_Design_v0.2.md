@@ -281,6 +281,7 @@ Overlap ratio, Union-to-nominal, Convex-hull ratio 도 가상 복원 사각형 Q
 - **변화점 탐지**: PELT/Binary segmentation (Python `ruptures`) — 롤 중간에서 갑자기 바뀌는 지점(접합, 장력 재설정, 온도 변화)을 자동 표시.
 - **CUSUM / EWMA**: 서서히 드리프트하는 지수 포착.
 - **층-bar 히트맵**: 행 = bar, 열 = 층, 색 = t_x (또는 s_x) → 롤 전체에서 "어느 층 구간에서, 어느 bar부터" 문제인지 한눈에.
+- **이동창 풀링 프로파일 (v0.2.6)**: 연속 k개 bar(기본 10, 같은 epoch·롤 안에서만)의 층 프로파일 s̄(z), c(z) 를 평균한 뒤 2차 계수·기울기와 HAC CI 를 계산하고, 창 중심 bar 에 대한 추세선으로 그린다. 잡음이 약 √k 배 줄어 단일 bar 검출 한계(waist ~44 ppm) 아래의 경향을 본다. 2차 적합이 선형이라 풀링 값은 개별 bar 계수의 평균과 같다. API `GET /equipments/{eq}/pooled?metric=&k=`, 정의는 D2 5a절.
 
 ### 5.3 롤 간(Between-roll) 및 설비 간(Between-equipment) — 분산 분해
 
@@ -645,3 +646,4 @@ equip_id,roll_id,epoch_id,bar_id,layer_idx,ts,fp1_x,fp1_y,fp2_x,fp2_y,fp3_x,fp3_
 | v0.2.3 | 2026-10-29 | 4.4 형상 라벨: Tilt·Bow·Twist·Scale-profile 에 잔차 기반 SE·t·95% CI 도입. waist/barrel 은 고정 ppm 임계 대신 \|t\|>3 유의성으로 판정(D2 4절). |
 | v0.2.4 | 2026-10-29 | 4.4: 형상 라벨 2단계(확정 \|t\|>3 + 실무 하한 / 약한 신호 2<\|t\|≤3). ② 카드 빗금, ③ 리본은 확정만 색에 반영하고 약한 신호는 점으로 표시. |
 | v0.2.5 | 2026-10-29 | 4.4: 지수 SE 를 Newey–West HAC(lag=floor(4(N/100)^(2/9)))로 교체. 장주기 잔차(80~150층)가 있으면 iid SE 는 tilt/bow 를 36~59% 거짓 유의로 만든다(D2 4.1). |
+| v0.2.6 | 2026-10-29 | 5.2: 이동창 풀링 프로파일(연속 k bar, epoch·롤 경계 비교차, HAC CI) 추가. 합성 생성기 0.2.0 에 EQ03 bar 46–55 waist 20–30 ppm 에피소드 추가(별도 RNG). |

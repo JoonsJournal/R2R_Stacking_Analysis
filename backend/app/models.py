@@ -129,3 +129,27 @@ class ScanResult(BaseModel):
     n_bars: int
     key: str
     elapsed_s: float
+
+
+class PooledWindow(BaseModel):
+    bar_from: int
+    bar_to: int
+    n_bars: int
+    center: float
+    epoch_id: str
+    roll_id: str
+    value: float
+    se: float
+    t: float
+    ci95_lo: float
+    ci95_hi: float
+    tier: str  # "confirmed" (|t|>3) | "weak" (2<|t|≤3) | "none"
+
+
+class Pooled(BaseModel):
+    equip_id: str
+    metric: str
+    unit: str
+    k: int
+    note: str
+    windows: list[PooledWindow]

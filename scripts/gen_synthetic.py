@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "0.2.0"
 DEFAULT_SEED = 20261029
 
 EQUIPMENTS = ["EQ01", "EQ02", "EQ03", "EQ04"]
@@ -62,6 +62,11 @@ CASE_PROBS = {
              "waist": 0.04, "barrel": 0.04, "twist": 0.04, "periodic": 0.04},
 }
 # Fixed bars (acceptance criterion: EQ03 › Bar 44 shows tilt+waist).
+# Sub-threshold waist episode (pooled-profile validation): a run of consecutive bars in one
+# roll/epoch gets an extra waist of 20-30 ppm, below the single-bar detection limit (~44 ppm).
+# Drawn from a separate RNG so the main stream (all other bars) is unchanged.
+WAIST_EPISODES = {"EQ03": {"bar_from": 46, "bar_to": 55, "amp_ppm": (20.0, 30.0)}}
+
 FORCED = {
     ("EQ03", 44): [("tilt", {"rate_um_per_100": 15.0, "dir_deg": 35.0}),
                    ("waist", {"amp_ppm": 45.0})],
@@ -158,6 +163,7 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
         old.unlink()
 
     rolls = [(r, lo, min(hi, n_bars)) for r, lo, hi in ROLLS if lo <= n_bars]
+    episode_rng = np.random.default_rng(seed + 1)
     eq_meta: dict[str, dict] = {}
     bars: list[dict] = []
     fp_all: dict[tuple[str, int], np.ndarray] = {}
@@ -193,6 +199,12 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
                 case = "mixed"
             else:
                 case, components = draw_case(rng, eq)
+            episode = WAIST_EPISODES.get(eq)
+            in_episode = bool(episode) and episode["bar_from"] <= n <= episode["bar_to"] and (eq, n) not in FORCED
+            if in_episode:
+                components = [c for c in components if c[0] not in ("waist", "barrel")]
+                components.append(("waist", {"amp_ppm": float(episode_rng.uniform(*episode["amp_ppm"]))}))
+                case = "waist" if len(components) == 1 else "mixed"
             lp = layer_params(components, n_layers)
             L = project_to_corners(lp, arms)
             L = L - np.median(L, axis=0, keepdims=True)  # centre: per corner/axis layer median = 0
@@ -205,6 +217,7 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
                 "case": case,
                 "components": [{"kind": k_, **p} for k_, p in components],
                 "B_um": B.round(3).tolist(),
+                "waist_episode": in_episode,
                 "disturbances": [],
             })
 
@@ -274,6 +287,7 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
             "B": f"linear drift {B_SLOPE_RANGE} µm/bar + per-roll reset U(±{B_ROLL_RESET_MAX}) + jitter σ={B_JITTER_SIGMA}",
         },
         "epoch_jumps": EPOCH_JUMPS,
+        "waist_episodes": WAIST_EPISODES,
         "equipments": eq_meta,
         "bars": bars,
     }

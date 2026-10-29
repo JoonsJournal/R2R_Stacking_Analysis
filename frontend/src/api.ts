@@ -35,6 +35,11 @@ export interface Ribbon {
   equip_id: string; metric: string; column: string; unit: string; bars: RibbonBar[]; trend: (number | null)[];
   rolls: RollInfo[]; roll_summary: RollSummary[]; epochs: EpochInfo[];
 }
+export interface PooledWindow {
+  bar_from: number; bar_to: number; n_bars: number; center: number; epoch_id: string; roll_id: string;
+  value: number; se: number; t: number; ci95_lo: number; ci95_hi: number; tier: 'confirmed' | 'weak' | 'none';
+}
+export interface Pooled { equip_id: string; metric: string; unit: string; k: number; note: string; windows: PooledWindow[] }
 export interface Heatmap { equip_id: string; param: string; unit: string; bar_ids: number[]; layer_bins: number[]; values: (number | null)[][] }
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
@@ -60,6 +65,7 @@ export const api = {
   bar: (eq: string, bar: number, ref: 'median' | 'early', n: number) =>
     get<BarDetail>(`/bars/${eq}/${bar}?ref=${ref}&n=${n}`),
   ribbon: (eq: string, metric: string) => get<Ribbon>(`/equipments/${eq}/ribbon?metric=${metric}`),
+  pooled: (eq: string, metric: string, k: number) => get<Pooled>(`/equipments/${eq}/pooled?metric=${metric}&k=${k}`),
   heatmap: (eq: string, param: string) => get<Heatmap>(`/equipments/${eq}/heatmap?param=${param}`),
   scan: async () => {
     const r = await fetch(BASE + '/datasets/scan', { method: 'POST' });

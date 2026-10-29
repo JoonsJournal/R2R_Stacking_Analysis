@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from barshape import decompose, indices, io, pipeline, reference
+from barshape import decompose, indices, io, pipeline, pooling, reference
 
 
 @pytest.fixture(scope="session")
@@ -423,3 +423,49 @@ def test_hac_off_label_table(gen, monkeypatch):
     # HAC is what keeps long-wavelength residuals from inflating tilt/bow t
     for name in ("periodic 80층", "periodic 150층"):
         assert by[name]["iid"][1] >= 0.2 and by[name]["hac"][1] <= 0.05, name
+
+
+# ---------- pooled moving-window profiles (design §5.2) ----------
+
+def _bar_series(dataset):
+    out = {}
+    ld = dataset.layer_disp
+    for (eq, bar), g in ld.groupby(["equip_id", "bar_id"]):
+        row = _feat(dataset, eq, int(bar))
+        out.setdefault(eq, []).append(pooling.BarSeries(int(bar), (row.epoch_id, row.roll_id), g.layer_idx.to_numpy(),
+                                                        {n: g[n].to_numpy() for n in pooling.SERIES}))
+    return out
+
+
+def test_pooled_detects_subthreshold_waist_episode(dataset, truth):
+    ep = [b for k, b in truth.items() if b.get("waist_episode")]
+    assert len(ep) == 10 and all(20 <= _components(b, "waist")[0]["amp_ppm"] <= 30 for b in ep)
+    single = [_feat(dataset, b["equip_id"], b["bar_id"]) for b in ep]
+    n_single = sum("waist" in f.shape_kinds.split(",") for f in single)
+    series = _bar_series(dataset)["EQ03"]
+    wins = pooling.pooled_windows(series, "scale_profile", k=10)
+    w = next(w for w in wins if (w["bar_from"], w["bar_to"]) == (46, 55))
+    true_mean = -np.mean([_components(b, "waist")[0]["amp_ppm"] for b in ep])
+    print(f"\nEQ03 bar 46–55 waist 에피소드: 단일 bar 확정 {n_single}/10 · 풀링(k=10) {w['value']:.1f} ppm "
+          f"(95% CI {w['ci95_lo']:.1f}…{w['ci95_hi']:.1f}, t={w['t']:.1f}) · 정답 평균 {true_mean:.1f} ppm")
+    assert w["t"] < -3 and w["tier"] == "confirmed"
+    assert abs(w["value"] - true_mean) < 3 * w["se"]  # pooled mean = mean of single-bar fits; noise only
+    assert all(w_["epoch_id"] == w_["epoch_id"] and w_["n_bars"] <= 10 for w_ in wins)
+    # windows never cross roll/epoch segments
+    seg = {b.bar_id: b.segment for b in series}
+    assert all(seg[w_["bar_from"]] == seg[w_["bar_to"]] for w_ in wins)
+
+
+def test_pooled_false_positive_rate(dataset, truth):
+    """Windows whose bars contain no waist/barrel: fraction with confirmed |t|>3 (overlapping windows)."""
+    series = _bar_series(dataset)
+    clean = hits = 0
+    for eq, ss in series.items():
+        for w in pooling.pooled_windows(ss, "scale_profile", k=10):
+            bars_ = range(w["bar_from"], w["bar_to"] + 1)
+            if any(_components(truth[(eq, b)], "waist") or _components(truth[(eq, b)], "barrel") for b in bars_):
+                continue
+            clean += 1
+            hits += w["tier"] == "confirmed"
+    print(f"\n풀링 창 (waist/barrel 없는 창) n={clean}: |t|>3 {100 * hits / max(clean, 1):.1f}%")
+    assert clean >= 10 and hits / clean <= 0.05

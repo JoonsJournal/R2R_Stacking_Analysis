@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis,
+  Area, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { api, type BarSummary, type EquipmentSummary, type Ribbon } from '../api';
+import { api, type BarSummary, type EquipmentSummary, type PooledWindow, type Ribbon } from '../api';
 import { ShapeIcon } from '../components/ShapeIcon';
 import { Shell } from '../components/Shell';
 import thresholds from '../config/thresholds.json';
@@ -155,6 +155,9 @@ function RollBody({ ribbon, bars, roll, metric, lim, selection, onMetric, onTile
           ))}
         </div>
       </section>
+
+      <PooledPanel eq={ribbon.equip_id} metric={metric} first={first} last={last}
+        epochs={visibleEpochs.map((e) => e.bar_after)} rollStarts={[...rollStarts]} />
 
       <section className="grid-3">
         <div className="panel" style={{ gridColumn: 'span 2' }}>
@@ -355,5 +358,67 @@ function SmallMultiples({ eq, selection, bars }: { eq: string; selection: number
         {selection.map((b) => <MiniBar key={b} eq={eq} bar={b} summary={bars.get(b)} />)}
       </div>
     </div>
+  );
+}
+
+const POOLED_FOR: Record<string, string> = { Tilt: 'tilt', Bow: 'bow', Scale: 'scale_profile', Twist: 'twist' };
+const POOLED_LABEL: Record<string, string> = { scale_profile: 'Scale-profile (호리병 −/배럴 +)', tilt: 'Tilt (평균 형상)', bow: 'Bow (평균 형상)', twist: 'Twist' };
+
+function PooledPanel({ eq, metric, first, last, epochs, rollStarts }: {
+  eq: string; metric: string; first: number; last: number; epochs: number[]; rollStarts: number[];
+}) {
+  const [pm, setPm] = useState(POOLED_FOR[metric] ?? 'scale_profile');
+  const [k, setK] = useState(10);
+  useEffect(() => { if (POOLED_FOR[metric]) setPm(POOLED_FOR[metric]); }, [metric]);
+  const [pooled] = useAsync(() => api.pooled(eq, pm, k), [eq, pm, k]);
+  const wins = (pooled?.windows ?? []).filter((w) => w.center >= first && w.center <= last);
+  const segs = [...new Set(wins.map((w) => `${w.epoch_id}|${w.roll_id}`))];
+  const data = wins.map((w) => ({
+    x: w.center, ci: [w.ci95_lo, w.ci95_hi] as [number, number], v: w.value, tier: w.tier,
+    [`v_${w.epoch_id}|${w.roll_id}`]: w.value, label: `bar ${w.bar_from}–${w.bar_to} (n=${w.n_bars}) · t=${w.t.toFixed(1)}`,
+  }));
+  const nConf = wins.filter((w) => w.tier === 'confirmed').length;
+  const best = wins.reduce<PooledWindow | null>((b, w) => (!b || Math.abs(w.t) > Math.abs(b.t) ? w : b), null);
+  return (
+    <section className="panel" aria-label="풀링 프로파일 추세">
+      <div className="row">
+        <span className="panel-title">풀링 프로파일 추세 · 연속 {k}개 bar 이동창</span>
+        <span className="panel-sub">같은 epoch·롤 안의 bar 층 프로파일을 평균해 단일 bar 검출 한계(~44 ppm) 아래의 경향을 본다 · 띠 = 95% CI (HAC) · ● 확정 |t|&gt;3 · ○ 약한 신호</span>
+        <div className="row" style={{ marginLeft: 'auto' }}>
+          <select className="select sm" value={pm} onChange={(e) => setPm(e.target.value)} aria-label="풀링 지수">
+            {Object.entries(POOLED_LABEL).map(([key, l]) => <option key={key} value={key}>{l}</option>)}
+          </select>
+          <label className="small muted" htmlFor="pk">k</label>
+          <select id="pk" className="select sm" value={k} onChange={(e) => setK(Number(e.target.value))}>
+            {[5, 10, 15, 20].map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="row small">
+        <span className="chip">확정 창 {nConf}/{wins.length}</span>
+        {best && <span className="chip">최대 |t|: bar {best.bar_from}–{best.bar_to} → {fmt(best.value, 1)} {pooled?.unit} (95% CI {fmt(best.ci95_lo, 1)}…{fmt(best.ci95_hi, 1)}, t={fmt(best.t, 1)})</span>}
+      </div>
+      <div style={{ height: 200 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -4 }}>
+            <CartesianGrid stroke="#EEF0F3" />
+            <XAxis dataKey="x" type="number" domain={[first, last]} tick={{ fontSize: 10 }} allowDecimals={false} label={{ value: '창 중심 bar', fontSize: 10, position: 'insideBottomRight', dy: 8 }} />
+            <YAxis tick={{ fontSize: 10 }} width={48} label={{ value: pooled?.unit ?? '', angle: -90, position: 'insideLeft', fontSize: 10, dx: 12 }} />
+            <Tooltip formatter={(v) => (Array.isArray(v) ? v.map((x) => fmt(Number(x), 1)).join(' … ') : fmt(Number(v), 1))}
+              labelFormatter={(_, p) => (p?.[0]?.payload?.label as string) ?? ''} />
+            <ReferenceLine y={0} stroke="#9AA3AF" />
+            {rollStarts.map((b) => <ReferenceLine key={`r${b}`} x={b - 0.5} stroke="#9AA3AF" />)}
+            {epochs.map((b) => <ReferenceLine key={`e${b}`} x={b - 0.5} stroke="var(--epoch)" strokeWidth={2} strokeDasharray="3 3" />)}
+            <Area dataKey="ci" stroke="none" fill="#2E7D32" fillOpacity={0.15} isAnimationActive={false} connectNulls={false} />
+            {segs.map((sg) => <Line key={sg} dataKey={`v_${sg}`} stroke="#2E7D32" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />)}
+            <Scatter dataKey="v" isAnimationActive={false}>
+              {data.map((d, i) => (
+                <Cell key={i} fill={d.tier === 'confirmed' ? '#1B5E20' : '#FFFFFF'} stroke={d.tier === 'none' ? '#C8CDD3' : '#1B5E20'} r={3} />
+              ))}
+            </Scatter>
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </section>
   );
 }

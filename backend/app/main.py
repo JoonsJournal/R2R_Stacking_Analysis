@@ -1,12 +1,13 @@
 import json
 import time
 from contextlib import asynccontextmanager
+from functools import lru_cache
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from barshape import indices, pipeline
+from barshape import indices, pipeline, pooling
 
 from . import models as m
 from .store import bar_detail, feature_dict, store
@@ -200,8 +201,28 @@ def heatmap(eq: str, param: str = "t", bin_layers: int = Query(20, ge=1, le=200)
                      values=[[_f(round(x, 3)) if np.isfinite(x) else None for x in row] for row in values])
 
 
+@lru_cache(maxsize=64)
+def _pooled(eq: str, metric: str, k: int, key: str) -> list[dict]:
+    g = _eq_frame(eq)
+    bars = [pooling.BarSeries(int(r.bar_id), (r.epoch_id, r.roll_id), store.layers[(eq, int(r.bar_id))]["layer_idx"],
+                              {n: store.layers[(eq, int(r.bar_id))][n] for n in pooling.SERIES})
+            for r in g.itertuples()]
+    return pooling.pooled_windows(bars, metric, k, store.meta.layer_pitch_mm)
+
+
+@app.get("/equipments/{eq}/pooled", response_model=m.Pooled)
+def pooled(eq: str, metric: str = "scale_profile", k: int = Query(10, ge=2, le=60)):
+    if metric not in pooling.POOLED_METRICS:
+        raise HTTPException(422, f"metric must be one of {list(pooling.POOLED_METRICS)}")
+    wins = _pooled(eq, metric, k, store.ds.key)
+    return m.Pooled(equip_id=eq, metric=metric, unit=pooling.POOLED_METRICS[metric][2], k=k,
+                    note="연속 k개 bar 의 층 프로파일 평균(같은 epoch·롤 안), HAC SE · 확정 |t|>3",
+                    windows=[m.PooledWindow(**w) for w in wins])
+
+
 @app.post("/datasets/scan", response_model=m.ScanResult)
 def scan(force: bool = False):
     t0 = time.perf_counter()
     ds = store.load(force=force)
+    _pooled.cache_clear()
     return m.ScanResult(n_bars=len(ds.bar_features), key=ds.key, elapsed_s=round(time.perf_counter() - t0, 3))
