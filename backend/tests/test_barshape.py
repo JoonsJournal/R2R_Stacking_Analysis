@@ -358,3 +358,68 @@ def test_normal_bar_any_label_rate(dataset, truth):
 def test_weak_and_confirmed_disjoint(dataset):
     for _, f in dataset.bar_features.iterrows():
         assert not set(filter(None, f.shape_kinds.split(","))) & set(filter(None, f.weak_kinds.split(",")))
+
+
+# ---------- Newey–West HAC SE: off-label false positives per case (Monte Carlo) ----------
+
+T_KEYS = {"tilt": "tilt_um_per_layer_t", "bow": "bow_um_t", "scale": "scale_profile_ppm_t", "twist": "twist_urad_per_layer_t"}
+OWN = {"tilt": {"tilt"}, "bow": {"bow"}, "waist": {"scale"}, "barrel": {"scale"}, "twist": {"twist"}}
+
+
+def _mc_features(gen, comps, rng):
+    arms_ = gen.corner_arms(5000, 5000)
+    L = gen.project_to_corners(gen.layer_params(comps, 600), arms_)
+    L = L - np.median(L, axis=0, keepdims=True)
+    fp = L + rng.normal(0, 1.5, L.shape)
+    d = fp - np.median(fp, axis=0)
+    p = decompose.closed_form(d, 5000, 5000)
+    z = np.arange(1, 601)
+    f = indices.centre_indices(z, p["tx"], p["ty"], 10.0)
+    f.update(indices.scale_indices(z, p["sx"], p["sy"], p["theta"], p["gamma"]))
+    return f
+
+
+def _mc_cases(gen):
+    def periodic(period):
+        return lambda r: [("periodic", {"amp_um": 3.0, "period_layers": period, "phase_rad": r.uniform(0, 2 * np.pi),
+                                        "dir_deg": r.uniform(0, 360)})]
+    cases = {c: (lambda c: (lambda r: [] if c == "normal" else [(c, gen.draw_primitive(r, c))]))(c)
+             for c in ["normal", "tilt", "bow", "waist", "barrel", "zigzag", "twist", "periodic"]}
+    cases["periodic 80층"] = periodic(80.0)
+    cases["periodic 150층"] = periodic(150.0)
+    return cases
+
+
+def test_hac_off_label_table(gen, monkeypatch):
+    n = 100
+    rows = []
+    for name, make in _mc_cases(gen).items():
+        kind = name.split()[0]
+        own_t = OWN.get(kind, set())
+        res = {}
+        for method in ("iid", "hac"):
+            monkeypatch.setattr(indices, "SE_METHOD_OVERRIDE", method)
+            rng = np.random.default_rng(11)
+            lab, tonly, which = 0, 0, {}
+            for _ in range(n):
+                f = _mc_features(gen, make(rng), rng)
+                _, conf, _ = indices.classify(f)
+                lab += bool(set(conf) - {kind})
+                hits = [q for q, k in T_KEYS.items() if q not in own_t and abs(f[k]) > 3]
+                tonly += bool(hits)
+                for q in hits:
+                    which[q] = which.get(q, 0) + 1
+            res[method] = (lab / n, tonly / n, which)
+        rows.append((name, res))
+    print("\n| 진짜 케이스 | 확정 라벨 오검출 iid | 확정 라벨 오검출 HAC | t만 |t|>3 iid | t만 |t|>3 HAC (항목) |")
+    print("|---|---|---|---|---|")
+    for name, r in rows:
+        w = ", ".join(f"{k} {v}" for k, v in r["hac"][2].items()) or "–"
+        wi = ", ".join(f"{k} {v}" for k, v in r["iid"][2].items()) or "–"
+        print(f"| {name} | {100 * r['iid'][0]:.0f}% | {100 * r['hac'][0]:.0f}% | {100 * r['iid'][1]:.0f}% ({wi}) | {100 * r['hac'][1]:.0f}% ({w}) |")
+    by = dict(rows)
+    for name, r in rows:
+        assert r["hac"][0] <= 0.05, name
+    # HAC is what keeps long-wavelength residuals from inflating tilt/bow t
+    for name in ("periodic 80층", "periodic 150층"):
+        assert by[name]["iid"][1] >= 0.2 and by[name]["hac"][1] <= 0.05, name

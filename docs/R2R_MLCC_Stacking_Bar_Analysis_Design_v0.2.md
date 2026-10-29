@@ -644,3 +644,4 @@ equip_id,roll_id,epoch_id,bar_id,layer_idx,ts,fp1_x,fp1_y,fp2_x,fp2_y,fp3_x,fp3_
 | v0.2.2 | 2026-10-29 | 4.3.2·4.5: θ·s·Anisotropy·γ 의 평균 수준은 카메라 오프셋 C 미지로 관측 불가 → 지수에서 제외(null), Anisotropy 는 기울기·2차 계수, 전단은 기울기만 사용. |
 | v0.2.3 | 2026-10-29 | 4.4 형상 라벨: Tilt·Bow·Twist·Scale-profile 에 잔차 기반 SE·t·95% CI 도입. waist/barrel 은 고정 ppm 임계 대신 \|t\|>3 유의성으로 판정(D2 4절). |
 | v0.2.4 | 2026-10-29 | 4.4: 형상 라벨 2단계(확정 \|t\|>3 + 실무 하한 / 약한 신호 2<\|t\|≤3). ② 카드 빗금, ③ 리본은 확정만 색에 반영하고 약한 신호는 점으로 표시. |
+| v0.2.5 | 2026-10-29 | 4.4: 지수 SE 를 Newey–West HAC(lag=floor(4(N/100)^(2/9)))로 교체. 장주기 잔차(80~150층)가 있으면 iid SE 는 tilt/bow 를 36~59% 거짓 유의로 만든다(D2 4.1). |

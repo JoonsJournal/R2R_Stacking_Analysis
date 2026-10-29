@@ -36,5 +36,10 @@
     "abs_um": 15.0,
     "rel": 6.0
   },
-  "early_ref_layers": 20
+  "early_ref_layers": 20,
+  "se": {
+    "method": "hac",
+    "lag": "auto",
+    "_note": "Newey–West HAC SE (Bartlett kernel), lag = floor(4 (N/100)^(2/9)) = 5 for 600 layers; 'iid' for plain OLS SE"
+  }
 }

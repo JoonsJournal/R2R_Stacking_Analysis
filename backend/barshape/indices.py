@@ -37,13 +37,39 @@ def _fit(u: np.ndarray, y: np.ndarray, deg: int) -> tuple[np.ndarray, np.ndarray
     return coef, y - V @ coef
 
 
+# SE method override for comparisons in tests: None → thresholds()["se"]["method"]
+SE_METHOD_OVERRIDE: str | None = None
+
+
+def nw_lag(n: int) -> int:
+    """Newey–West automatic bandwidth floor(4 (n/100)^(2/9))."""
+    return int(np.floor(4.0 * (n / 100.0) ** (2.0 / 9.0)))
+
+
 def _fit_se(u: np.ndarray, y: np.ndarray, deg: int) -> tuple[np.ndarray, np.ndarray]:
+    """Polynomial LS fit; SE from residuals — Newey–West HAC (Bartlett kernel) or iid.
+
+    Rows must be in layer order (residual autocorrelation is taken along the stack).
+    """
     V = np.vander(u, deg + 1, increasing=True)
     coef, *_ = np.linalg.lstsq(V, y, rcond=None)
     r = y - V @ coef
-    dof = max(len(y) - deg - 1, 1)
-    cov = np.linalg.inv(V.T @ V) * (r @ r) / dof
-    return coef, np.sqrt(np.diag(cov))
+    n, p = V.shape
+    inv = np.linalg.inv(V.T @ V)
+    cfg = thresholds().get("se", {})
+    method = SE_METHOD_OVERRIDE or cfg.get("method", "hac")
+    if method == "iid":
+        cov = inv * (r @ r) / max(n - p, 1)
+    else:
+        lag = cfg.get("lag", "auto")
+        L = nw_lag(n) if lag == "auto" else int(lag)
+        g = V * r[:, None]  # score contributions e_t x_t
+        S = g.T @ g
+        for l in range(1, min(L, n - 1) + 1):
+            G = g[l:].T @ g[:-l]
+            S += (1.0 - l / (L + 1.0)) * (G + G.T)
+        cov = inv @ S @ inv * n / max(n - p, 1)
+    return coef, np.sqrt(np.clip(np.diag(cov), 0, None))
 
 
 def _with_ci(out: dict, key: str, value: float, se: float, magnitude: bool = False) -> None:
