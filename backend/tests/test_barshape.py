@@ -420,9 +420,9 @@ def test_hac_off_label_table(gen, monkeypatch):
     by = dict(rows)
     for name, r in rows:
         assert r["hac"][0] <= 0.05, name
-    # HAC is what keeps long-wavelength residuals from inflating tilt/bow t
-    for name in ("periodic 80층", "periodic 150층"):
-        assert by[name]["iid"][1] >= 0.2 and by[name]["hac"][1] <= 0.05, name
+    # HAC is what keeps long-wavelength residuals from inflating tilt/bow significance
+    for name, item in (("periodic 80층", "bow"), ("periodic 150층", "tilt")):
+        assert by[name]["iid"][2].get(item, 0) >= 5 and by[name]["hac"][2].get(item, 0) <= 2, name
 
 
 # ---------- pooled moving-window profiles (design §5.2) ----------
@@ -469,3 +469,38 @@ def test_pooled_false_positive_rate(dataset, truth):
             hits += w["tier"] == "confirmed"
     print(f"\n풀링 창 (waist/barrel 없는 창) n={clean}: |t|>3 {100 * hits / max(clean, 1):.1f}%")
     assert clean >= 10 and hits / clean <= 0.05
+
+
+# ---------- vector-magnitude indices: Wald χ²(2) calibration ----------
+
+def test_wald_calibration_normal_bars(gen):
+    """Normal bars (noise only), n=1000: significance rates of Tilt/Bow vs nominal tails
+    (|t|>3 ↔ 0.27%, 2<|t|≤3 ↔ 4.28%), the old ‖v‖/SE rule, and labels incl. practical floor."""
+    rng = np.random.default_rng(2026)
+    n = 1000
+    lab = indices.thresholds()["labels"]
+    keys = {"Tilt": ("tilt_um_per_layer", "tilt"), "Bow": ("bow_um", "bow")}
+    cnt = {k: {"conf": 0, "weak": 0, "old_conf": 0, "old_weak": 0, "lab_conf": 0, "lab_weak": 0} for k in keys}
+    for _ in range(n):
+        f = _mc_features(gen, [], rng)
+        _, conf, weak = indices.classify(f)
+        for name, (key, kind) in keys.items():
+            t = f[f"{key}_t"]
+            old = f[key] / f[f"{key}_se"]
+            c = cnt[name]
+            c["conf"] += t > lab["t_min"]
+            c["weak"] += lab["t_weak"] < t <= lab["t_min"]
+            c["old_conf"] += old > 3
+            c["old_weak"] += 2 < old <= 3
+            c["lab_conf"] += kind in conf
+            c["lab_weak"] += kind in weak
+    pct = lambda x: f"{100 * x / n:.2f}%"
+    print(f"\n정상 bar 몬테카를로 n={n} (HAC, lag={indices.nw_lag(600)})")
+    print("| 지수 | Wald 확정 (명목 0.27%) | Wald 약한 신호 (명목 4.28%) | 기존 ‖v‖/SE >3 | 기존 2<‖v‖/SE≤3 | 라벨 확정 (실무 하한 포함) | 라벨 약한 신호 |")
+    print("|---|---|---|---|---|---|---|")
+    for name, c in cnt.items():
+        print(f"| {name} | {pct(c['conf'])} | {pct(c['weak'])} | {pct(c['old_conf'])} | {pct(c['old_weak'])} | "
+              f"{pct(c['lab_conf'])} | {pct(c['lab_weak'])} |")
+    for name, c in cnt.items():
+        assert c["conf"] / n <= 0.010, name  # nominal 0.27%; binomial SD 0.16%
+        assert 0.025 <= c["weak"] / n <= 0.070, name  # nominal 4.28%; SD 0.64%

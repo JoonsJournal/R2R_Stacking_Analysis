@@ -17,7 +17,8 @@ const LAB = thresholds.labels;
 
 interface CardDef {
   key: string; title: string; color: string; unit: string; value: number; sub: string; hit: boolean;
-  ci?: number; // 95% CI half-width (display units)
+  ci?: number; // 95% CI half-width (display units), symmetric scalar indices
+  ciRange?: [number, number]; // asymmetric 95% CI (profile likelihood) for vector magnitudes
   tier?: 'confirmed' | 'weak' | 'none'; // two-tier label state; 'none' → greyed out
 }
 
@@ -38,16 +39,21 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
   const ov = (live ? cum.overlap[k] : num(f, 'overlap_ratio')) * 100;
   const kinds = detail.shape_kinds;
   // CI / significance are for the full bar; during the animation only the cumulative value is shown.
-  const sT = sig(f, 'tilt_um_per_layer', 100), sB = sig(f, 'bow_um'), sS = sig(f, 'scale_profile_ppm');
+  const sS = sig(f, 'scale_profile_ppm');
   const tierOf = (...ks: string[]): CardDef['tier'] =>
     ks.some((k) => kinds.includes(k)) ? 'confirmed' : ks.some((k) => detail.weak_kinds.includes(k)) ? 'weak' : 'none';
   const st = (s: ReturnType<typeof sig>, ...ks: string[]) => (live ? {} : { ci: s.ci, tier: tierOf(...ks) });
+  // vector magnitudes (Tilt, Bow): asymmetric CI, Wald χ²(2) significance, direction ± or "불확실"
+  const vec = (key: string, scale: number, ...ks: string[]) =>
+    live ? {} : { ciRange: [num(f, `${key}_ci95_lo`) * scale, num(f, `${key}_ci95_hi`) * scale] as [number, number], tier: tierOf(...ks) };
+  const dir = (key: string) =>
+    f[`${key}_uncertain`] ? '방향 불확실' : `방향 ${fmt(num(f, key), 0)}° ± ${fmt(num(f, `${key}_ci95`), num(f, `${key}_ci95`) < 1 ? 1 : 0)}°`;
   const cards: CardDef[] = [
-    { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt, ...st(sT, 'tilt'),
-      sub: `방향 ${fmt(num(f, 'tilt_dir_deg'), 0)}° (0°=+MD) · t ${fmt(sT.t, 0)}`,
+    { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt, ...vec('tilt_um_per_layer', 100, 'tilt'),
+      sub: `${dir('tilt_dir_deg')} (0°=+MD) · W ${fmt(num(f, 'tilt_um_per_layer_wald'), 0)}`,
       hit: live ? tilt >= LAB.tilt_um_per_100 : kinds.includes('tilt') },
-    { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...st(sB, 'bow'),
-      sub: `중간층 처짐 · 방향 ${fmt(num(f, 'bow_dir_deg'), 0)}° · t ${fmt(sB.t, 1)}`,
+    { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...vec('bow_um', 1, 'bow'),
+      sub: `중간층 처짐 · ${dir('bow_dir_deg')} · W ${fmt(num(f, 'bow_um_wald'), 1)}`,
       hit: live ? bow >= LAB.bow_um : kinds.includes('bow') },
     { key: 'zigzag', title: 'Zigzag', color: 'var(--c-zigzag)', unit: 'µm', value: zz,
       sub: `홀짝 p-p · ρ₁ ${fmt(num(f, 'zigzag_rho1'), 2)}`, hit: zz >= LAB.zigzag_amp_um },
@@ -83,14 +89,15 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
           const ns = c.tier === 'none';
           const weak = c.tier === 'weak';
           const d = c.key === 'overlap' ? 2 : c.key === 'scale' ? 0 : 2;
-          const tip = weak ? `약한 신호: ${LAB.t_weak} < |t| ≤ ${LAB.t_min} — 확정 라벨 아님` : ns ? `유의하지 않음 (|t| ≤ ${LAB.t_weak}) 또는 실무 하한 미만` : undefined;
+          const tip = weak ? `약한 신호: ${LAB.t_weak} < |t| ≤ ${LAB.t_min} (Tilt·Bow 는 같은 꼬리확률의 χ²(2) Wald) — 확정 라벨 아님` : ns ? `유의하지 않음 (|t| ≤ ${LAB.t_weak}) 또는 실무 하한 미만` : undefined;
           return (
             <div key={c.key} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}`}
               style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }} title={tip}>
               <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">
                 {fmt(c.value, d)}
-                {c.ci != null && isFinite(c.ci) && <span className="ci"> ± {fmt(c.ci, d)}</span>}
+                {c.ciRange ? <span className="ci"> [{fmt(c.ciRange[0], d)}, {fmt(c.ciRange[1], d)}]</span>
+                  : c.ci != null && isFinite(c.ci) && <span className="ci"> ± {fmt(c.ci, d)}</span>}
                 <span className="u">{c.unit}</span>
               </div>
               <div className="s">{c.sub}{weak ? ' · 약한 신호' : ns ? ' · 유의하지 않음' : ''}</div>

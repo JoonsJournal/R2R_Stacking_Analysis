@@ -11,6 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+from scipy.stats import norm
 from shapely.geometry import Polygon
 
 from .decompose import arms
@@ -46,48 +47,131 @@ def nw_lag(n: int) -> int:
     return int(np.floor(4.0 * (n / 100.0) ** (2.0 / 9.0)))
 
 
-def _fit_se(u: np.ndarray, y: np.ndarray, deg: int) -> tuple[np.ndarray, np.ndarray]:
-    """Polynomial LS fit; SE from residuals — Newey–West HAC (Bartlett kernel) or iid.
+def _coef_cov(V: np.ndarray, Y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """LS fit of each column of Y on V; joint covariance of all coefficients.
 
-    Rows must be in layer order (residual autocorrelation is taken along the stack).
+    Returns (coef (p, m), cov (m·p, m·p), coefficient blocks ordered by column of Y).
+    Newey–West HAC (Bartlett kernel) on the stacked scores, or iid. Rows must be in layer
+    order (residual autocorrelation is taken along the stack).
     """
-    V = np.vander(u, deg + 1, increasing=True)
-    coef, *_ = np.linalg.lstsq(V, y, rcond=None)
-    r = y - V @ coef
+    Y = Y.reshape(len(Y), -1)
+    coef, *_ = np.linalg.lstsq(V, Y, rcond=None)
+    R = Y - V @ coef
     n, p = V.shape
+    m = Y.shape[1]
     inv = np.linalg.inv(V.T @ V)
     cfg = thresholds().get("se", {})
     method = SE_METHOD_OVERRIDE or cfg.get("method", "hac")
     if method == "iid":
-        cov = inv * (r @ r) / max(n - p, 1)
+        cov = np.kron(R.T @ R / max(n - p, 1), inv)
     else:
         lag = cfg.get("lag", "auto")
         L = nw_lag(n) if lag == "auto" else int(lag)
-        g = V * r[:, None]  # score contributions e_t x_t
+        g = np.concatenate([V * R[:, [j]] for j in range(m)], axis=1)  # scores e_t x_t, per series
         S = g.T @ g
         for l in range(1, min(L, n - 1) + 1):
             G = g[l:].T @ g[:-l]
             S += (1.0 - l / (L + 1.0)) * (G + G.T)
-        cov = inv @ S @ inv * n / max(n - p, 1)
-    return coef, np.sqrt(np.clip(np.diag(cov), 0, None))
+        B = np.kron(np.eye(m), inv)
+        cov = B @ S @ B * n / max(n - p, 1)
+    return coef, cov
 
 
-def _with_ci(out: dict, key: str, value: float, se: float, magnitude: bool = False) -> None:
-    """Store value, SE, t = value/SE and 95% CI (value ± 1.96 SE; magnitudes clipped at 0)."""
+def _fit_se(u: np.ndarray, y: np.ndarray, deg: int) -> tuple[np.ndarray, np.ndarray]:
+    """Polynomial LS fit of one series; coefficient SEs (HAC or iid, see `_coef_cov`)."""
+    V = np.vander(u, deg + 1, increasing=True)
+    coef, cov = _coef_cov(V, y)
+    return coef[:, 0], np.sqrt(np.clip(np.diag(cov), 0, None))
+
+
+def _vector_coef(V: np.ndarray, tx: np.ndarray, ty: np.ndarray, idx: int) -> tuple[np.ndarray, np.ndarray]:
+    """2-vector (coef idx of t_x, coef idx of t_y) and its joint 2×2 covariance."""
+    coef, cov = _coef_cov(V, np.stack([tx, ty], axis=1))
+    p = V.shape[1]
+    sel = [idx, p + idx]
+    return coef[idx, :], cov[np.ix_(sel, sel)]
+
+
+def _with_ci(out: dict, key: str, value: float, se: float) -> None:
+    """Signed scalar index: value, SE, t = value/SE and symmetric 95% CI (value ± 1.96 SE)."""
     t = value / se if se > 0 else float("inf") * np.sign(value)
-    lo, hi = value - 1.96 * se, value + 1.96 * se
     out[key] = float(value)
     out[f"{key}_se"] = float(se)
     out[f"{key}_t"] = float(t)
-    out[f"{key}_ci95_lo"] = float(max(lo, 0.0) if magnitude else lo)
+    out[f"{key}_ci95_lo"] = float(value - 1.96 * se)
+    out[f"{key}_ci95_hi"] = float(value + 1.96 * se)
+
+
+CHI2_1_95 = 3.841458820694124  # χ²(1) 95% — profile-likelihood CI of the magnitude
+
+
+def equivalent_t(p: float, wald: float) -> float:
+    """Scalar |t| with the same two-sided tail probability as p (so t_min / t_weak apply unchanged)."""
+    if p > 1e-300:
+        return float(norm.isf(p / 2.0))
+    return float(np.sqrt(wald))  # asymptotically equal; only for display of huge statistics
+
+
+def _profile_ci(v: np.ndarray, P: np.ndarray, level: float = CHI2_1_95) -> tuple[float, float]:
+    """Profile-likelihood CI of r = ‖v‖: {r ≥ 0 : min_φ (v − r u_φ)ᵀ Σ⁻¹ (v − r u_φ) ≤ χ²₁(0.95)}."""
+    r_hat = float(np.linalg.norm(v))
+    phi = np.linspace(0.0, 2 * np.pi, 720, endpoint=False)
+    phi = np.append(phi, np.arctan2(v[1], v[0]))  # include φ̂ so prof(r̂) = 0 exactly
+    U = np.stack([np.cos(phi), np.sin(phi)], axis=1)
+
+    def prof(r: float) -> float:
+        D = v[None, :] - r * U
+        return float(np.einsum("ij,jk,ik->i", D, P, D).min())
+
+    smax = float(np.sqrt(1.0 / np.linalg.eigvalsh(P).min()))  # largest component SD
+    r_far = r_hat + 8.0 * smax  # ‖d‖ ≥ 8 smax ⇒ dᵀΣ⁻¹d ≥ 64 > level
+
+    def crossing(a: float, b: float) -> float:
+        """Boundary of {prof ≤ level} between a and b (one inside, one outside)."""
+        a_in = prof(a) <= level
+        for _ in range(60):
+            mid = 0.5 * (a + b)
+            if (prof(mid) <= level) == a_in:
+                a = mid
+            else:
+                b = mid
+        return 0.5 * (a + b)
+
+    lo = 0.0 if prof(0.0) <= level else crossing(0.0, r_hat)
+    hi = crossing(r_hat, r_far)
+    return lo, hi
+
+
+def _with_vector(out: dict, key: str, dir_key: str, v: np.ndarray, cov: np.ndarray, scale: float = 1.0,
+                 flip_dir: bool = False) -> None:
+    """Magnitude index of a 2-vector with a joint Wald test (χ²(2)).
+
+    Stores: key (‖v‖), _wald (vᵀΣ⁻¹v), _p (χ²₂ tail = exp(−W/2)), _t (equivalent scalar |t|),
+    _se (radial SE), _ci95_lo/_hi (profile-likelihood, asymmetric), dir_key (deg),
+    {dir_key}_ci95 (± deg, delta method), {dir_key}_uncertain (‖v‖ < 3 radial SE).
+    """
+    v = np.asarray(v, dtype=float) * scale
+    cov = np.asarray(cov, dtype=float) * scale**2
+    r = float(np.linalg.norm(v))
+    P = np.linalg.pinv(cov)
+    wald = float(v @ P @ v)
+    p = float(np.exp(-wald / 2.0))
+    u = v / r if r > 0 else np.array([1.0, 0.0])
+    se_r = float(np.sqrt(max(u @ cov @ u, 0.0)))
+    lo, hi = _profile_ci(v, P)
+    d = -v if flip_dir else v
+    grad = np.array([-v[1], v[0]]) / max(r * r, 1e-300)
+    se_phi = float(np.sqrt(max(grad @ cov @ grad, 0.0)))
+    out[key] = r
+    out[f"{key}_wald"] = wald
+    out[f"{key}_p"] = p
+    out[f"{key}_t"] = equivalent_t(p, wald)
+    out[f"{key}_se"] = se_r
+    out[f"{key}_ci95_lo"] = float(lo)
     out[f"{key}_ci95_hi"] = float(hi)
-
-
-def _vec_magnitude_se(vx: float, vy: float, sx: float, sy: float) -> tuple[float, float]:
-    """|v| and its delta-method SE for independent component estimates."""
-    m = float(np.hypot(vx, vy))
-    se = float(np.sqrt((vx * sx) ** 2 + (vy * sy) ** 2) / m) if m > 0 else float(np.hypot(sx, sy) / np.sqrt(2))
-    return m, se
+    out[dir_key] = float(np.degrees(np.arctan2(d[1], d[0])) % 360)
+    out[f"{dir_key}_ci95"] = float(min(np.degrees(1.96 * se_phi), 180.0))
+    out[f"{dir_key}_uncertain"] = bool(r < 3.0 * se_r)
 
 
 def _on_grid(z: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -101,23 +185,20 @@ def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: floa
     z = np.asarray(z, dtype=float)
     out: dict = {}
     # Tilt: linear slope in µm/layer (fit on raw z), SE from fit residuals
+    # Joint Wald test on (g_x, g_y) with HAC covariance (magnitude is χ(2), not t, under H0)
     zc = z - z.mean()
-    (_, gx), (_, sgx) = _fit_se(zc, tx, 1)
-    (_, gy), (_, sgy) = _fit_se(zc, ty, 1)
-    _with_ci(out, "tilt_um_per_layer", *_vec_magnitude_se(gx, gy, sgx, sgy), magnitude=True)
-    out["tilt_dir_deg"] = float(np.degrees(np.arctan2(gy, gx)) % 360)
-    out["tilt_x_um_per_layer"], out["tilt_y_um_per_layer"] = float(gx), float(gy)
+    g, cov_g = _vector_coef(np.vander(zc, 2, increasing=True), tx, ty, 1)
+    _with_vector(out, "tilt_um_per_layer", "tilt_dir_deg", g, cov_g)
+    out["tilt_x_um_per_layer"], out["tilt_y_um_per_layer"] = float(g[0]), float(g[1])
 
     # Bow: quadratic coefficient h (per layer²) × (N/2)²  = mid-layer sag
     u, _, half = _centered(z)
     cx, rx = _fit(u, tx, 2)
     cy, ry = _fit(u, ty, 2)
-    sex, sey = _fit_se(u, tx, 2)[1][2], _fit_se(u, ty, 2)[1][2]
     k_bow = (z.max() - z.min() + 1) ** 2 / 4.0 / half**2
-    hx, hy = cx[2] / half**2, cy[2] / half**2
-    _with_ci(out, "bow_um", *(k_bow * v for v in _vec_magnitude_se(cx[2], cy[2], sex, sey)), magnitude=True)
-    # sign convention: direction the middle bulges towards (opposite of h)
-    out["bow_dir_deg"] = float(np.degrees(np.arctan2(-hy, -hx)) % 360)
+    h, cov_h = _vector_coef(np.vander(u, 3, increasing=True), tx, ty, 2)
+    # bow direction: where the middle bulges towards (opposite of h)
+    _with_vector(out, "bow_um", "bow_dir_deg", h, cov_h, scale=k_bow, flip_dir=True)
 
     # detrended trajectory on full grid
     grid, gx_det = _on_grid(z, rx)
