@@ -55,6 +55,8 @@ def analyze_bar(bar: io.BarData, meta: io.Meta) -> BarResult:
 def cache_key(raw_dir: Path, meta_dir: Path) -> str:
     h = hashlib.sha256(f"barshape {__version__}".encode())
     h.update(indices.THRESHOLDS_PATH.read_bytes())
+    for src in sorted(Path(__file__).parent.glob("*.py")):  # engine code changes invalidate the cache
+        h.update(src.read_bytes())
     for _, _, p in io.scan_dir(raw_dir):
         st = p.stat()
         h.update(f"{p.name}:{st.st_size}:{st.st_mtime_ns}".encode())
