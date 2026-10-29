@@ -1,0 +1,7743 @@
+{
+ "_comment": "Ground truth for synthetic data. Component params are the pre-centring generative parameters.",
+ "generator": "scripts/gen_synthetic.py",
+ "generator_version": "0.1.0",
+ "seed": 20261029,
+ "n_bars_per_equipment": 60,
+ "n_layers": 600,
+ "model": "FP_i = C_i(e,m) + B_i(n) + L_i(k) + eps; L from (t, theta, s_x, s_y, gamma) on lever arms, median-centred per bar",
+ "noise_sigma_um": 1.5,
+ "lever_arms_um": [
+  [
+   -5000.0,
+   5000.0
+  ],
+  [
+   5000.0,
+   5000.0
+  ],
+  [
+   5000.0,
+   -5000.0
+  ],
+  [
+   -5000.0,
+   -5000.0
+  ]
+ ],
+ "case_probs": {
+  "EQ01": {
+   "normal": 0.7,
+   "tilt": 0.0375,
+   "bow": 0.0375,
+   "waist": 0.0375,
+   "barrel": 0.0375,
+   "zigzag": 0.0375,
+   "twist": 0.0375,
+   "periodic": 0.0375,
+   "mixed": 0.0375
+  },
+  "EQ02": {
+   "normal": 0.7,
+   "tilt": 0.0375,
+   "bow": 0.0375,
+   "waist": 0.0375,
+   "barrel": 0.0375,
+   "zigzag": 0.0375,
+   "twist": 0.0375,
+   "periodic": 0.0375,
+   "mixed": 0.0375
+  },
+  "EQ03": {
+   "normal": 0.25,
+   "tilt": 0.4,
+   "mixed": 0.15,
+   "bow": 0.04,
+   "waist": 0.04,
+   "barrel": 0.03,
+   "zigzag": 0.03,
+   "twist": 0.03,
+   "periodic": 0.03
+  },
+  "EQ04": {
+   "normal": 0.25,
+   "zigzag": 0.4,
+   "mixed": 0.1,
+   "tilt": 0.05,
+   "bow": 0.04,
+   "waist": 0.04,
+   "barrel": 0.04,
+   "twist": 0.04,
+   "periodic": 0.04
+  }
+ },
+ "param_ranges": {
+  "tilt": "rate 5-20 µm/100 layers, random direction",
+  "bow": "mid-layer amplitude 3-8 µm, random direction",
+  "waist": "isotropic scale minimum -20..-50 ppm at middle layer",
+  "barrel": "isotropic scale maximum +20..+50 ppm at middle layer",
+  "zigzag": "odd/even peak-to-peak offset 2-5 µm (±offset/2), random direction",
+  "twist": "theta rate ±0.5-2 µrad/layer",
+  "periodic": "3.0 µm sine, period 31.4 layers (314 mm / 10 mm)",
+  "mixed": "two primitives combined (EQ03: tilt + one other)",
+  "C": "U(±300.0) µm per equipment/corner/axis",
+  "B": "linear drift (0.1, 0.6) µm/bar + per-roll reset U(±10.0) + jitter σ=2.0"
+ },
+ "epoch_jumps": {
+  "EQ03": {
+   "bar_after": 31,
+   "date": "2026-09-15",
+   "jump_um": {
+    "FP1": [
+     120.0,
+     -80.0
+    ],
+    "FP2": [
+     3.0,
+     -2.0
+    ],
+    "FP3": [
+     -95.0,
+     110.0
+    ],
+    "FP4": [
+     -4.0,
+     5.0
+    ]
+   }
+  }
+ },
+ "equipments": {
+  "EQ01": {
+   "C_epoch0_um": [
+    [
+     -44.685,
+     276.382
+    ],
+    [
+     286.769,
+     217.116
+    ],
+    [
+     182.178,
+     -3.547
+    ],
+    [
+     -186.592,
+     163.944
+    ]
+   ],
+   "C_epoch1_um": null,
+   "epoch_bar_after": null,
+   "B_slope_um_per_bar": [
+    -0.248,
+    0.1104
+   ],
+   "B_roll_reset_um": {
+    "R1": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ]
+    ],
+    "R2": [
+     [
+      0.878,
+      -9.799
+     ],
+     [
+      6.071,
+      0.551
+     ],
+     [
+      9.65,
+      1.882
+     ],
+     [
+      -8.434,
+      2.114
+     ]
+    ]
+   }
+  },
+  "EQ02": {
+   "C_epoch0_um": [
+    [
+     -259.128,
+     -20.274
+    ],
+    [
+     -112.578,
+     98.851
+    ],
+    [
+     112.019,
+     264.932
+    ],
+    [
+     138.856,
+     291.424
+    ]
+   ],
+   "C_epoch1_um": null,
+   "epoch_bar_after": null,
+   "B_slope_um_per_bar": [
+    -0.3911,
+    0.0475
+   ],
+   "B_roll_reset_um": {
+    "R1": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ]
+    ],
+    "R2": [
+     [
+      0.247,
+      -0.816
+     ],
+     [
+      -3.067,
+      8.141
+     ],
+     [
+      4.808,
+      -1.323
+     ],
+     [
+      -4.571,
+      2.863
+     ]
+    ]
+   }
+  },
+  "EQ03": {
+   "C_epoch0_um": [
+    [
+     256.723,
+     -69.394
+    ],
+    [
+     -119.5,
+     -165.488
+    ],
+    [
+     106.599,
+     157.744
+    ],
+    [
+     -114.653,
+     -171.774
+    ]
+   ],
+   "C_epoch1_um": [
+    [
+     376.723,
+     -149.394
+    ],
+    [
+     -116.5,
+     -167.488
+    ],
+    [
+     11.599,
+     267.744
+    ],
+    [
+     -118.653,
+     -166.774
+    ]
+   ],
+   "epoch_bar_after": 31,
+   "B_slope_um_per_bar": [
+    -0.3034,
+    0.2049
+   ],
+   "B_roll_reset_um": {
+    "R1": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ]
+    ],
+    "R2": [
+     [
+      6.729,
+      -7.51
+     ],
+     [
+      -0.883,
+      -3.783
+     ],
+     [
+      -9.01,
+      -6.038
+     ],
+     [
+      2.494,
+      0.108
+     ]
+    ]
+   }
+  },
+  "EQ04": {
+   "C_epoch0_um": [
+    [
+     -136.454,
+     -292.594
+    ],
+    [
+     -290.385,
+     214.94
+    ],
+    [
+     246.351,
+     -155.113
+    ],
+    [
+     -118.887,
+     -58.317
+    ]
+   ],
+   "C_epoch1_um": null,
+   "epoch_bar_after": null,
+   "B_slope_um_per_bar": [
+    0.2092,
+    -0.0561
+   ],
+   "B_roll_reset_um": {
+    "R1": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ]
+    ],
+    "R2": [
+     [
+      -3.774,
+      1.335
+     ],
+     [
+      1.86,
+      1.997
+     ],
+     [
+      9.802,
+      5.093
+     ],
+     [
+      2.123,
+      -3.043
+     ]
+    ]
+   }
+  }
+ },
+ "bars": [
+  {
+   "equip_id": "EQ01",
+   "bar_id": 1,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -0.603,
+     1.239
+    ],
+    [
+     2.596,
+     0.723
+    ],
+    [
+     -2.709,
+     -3.906
+    ],
+    [
+     -0.434,
+     1.512
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 2,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "barrel",
+   "components": [
+    {
+     "kind": "barrel",
+     "amp_ppm": 40.67986856973658
+    }
+   ],
+   "B_um": [
+    [
+     -2.817,
+     1.186
+    ],
+    [
+     1.732,
+     1.177
+    ],
+    [
+     -0.45,
+     0.084
+    ],
+    [
+     -1.166,
+     -1.54
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 3,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -0.297,
+     -1.095
+    ],
+    [
+     2.452,
+     -2.002
+    ],
+    [
+     1.882,
+     0.766
+    ],
+    [
+     -0.461,
+     6.18
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 4,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     0.72,
+     -3.308
+    ],
+    [
+     -0.903,
+     -0.648
+    ],
+    [
+     -2.655,
+     -0.219
+    ],
+    [
+     0.466,
+     1.902
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 5,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -3.372,
+     -1.297
+    ],
+    [
+     -1.519,
+     -2.287
+    ],
+    [
+     -1.375,
+     1.436
+    ],
+    [
+     -1.911,
+     1.832
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 6,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 27.231152015054914
+    }
+   ],
+   "B_um": [
+    [
+     -0.447,
+     -5.58
+    ],
+    [
+     -5.861,
+     1.383
+    ],
+    [
+     -2.534,
+     5.512
+    ],
+    [
+     -0.89,
+     1.018
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 7,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     0.499,
+     2.406
+    ],
+    [
+     -2.689,
+     3.235
+    ],
+    [
+     -0.285,
+     4.688
+    ],
+    [
+     -0.608,
+     2.837
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 8,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -0.291,
+     3.073
+    ],
+    [
+     -4.869,
+     -3.083
+    ],
+    [
+     -3.681,
+     -1.566
+    ],
+    [
+     -0.53,
+     -2.531
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 9,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -1.318,
+     -1.769
+    ],
+    [
+     -1.566,
+     1.449
+    ],
+    [
+     -5.113,
+     0.312
+    ],
+    [
+     -2.825,
+     -2.811
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 10,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -1.381,
+     -0.859
+    ],
+    [
+     -4.863,
+     1.091
+    ],
+    [
+     -3.418,
+     -1.919
+    ],
+    [
+     -3.222,
+     3.923
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 11,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -1.24,
+     -0.939
+    ],
+    [
+     -4.713,
+     1.094
+    ],
+    [
+     -3.681,
+     0.606
+    ],
+    [
+     -1.83,
+     1.185
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 12,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.2817101411123435,
+     "dir_deg": 133.24543882279005
+    }
+   ],
+   "B_um": [
+    [
+     -1.572,
+     3.955
+    ],
+    [
+     -3.399,
+     3.362
+    ],
+    [
+     -0.783,
+     0.576
+    ],
+    [
+     -4.714,
+     0.156
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 13,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -3.891,
+     1.023
+    ],
+    [
+     -6.068,
+     2.146
+    ],
+    [
+     -2.946,
+     0.739
+    ],
+    [
+     -6.344,
+     -2.909
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 14,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -6.444,
+     1.907
+    ],
+    [
+     -2.455,
+     1.131
+    ],
+    [
+     -1.327,
+     3.525
+    ],
+    [
+     -5.361,
+     1.837
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 15,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -1.354,
+     2.531
+    ],
+    [
+     -3.951,
+     2.702
+    ],
+    [
+     -3.497,
+     0.545
+    ],
+    [
+     -0.625,
+     -0.807
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 16,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -2.919,
+     2.484
+    ],
+    [
+     -6.174,
+     2.277
+    ],
+    [
+     -3.715,
+     2.876
+    ],
+    [
+     -3.681,
+     0.125
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 17,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -2.082,
+     0.336
+    ],
+    [
+     -6.92,
+     2.966
+    ],
+    [
+     -3.525,
+     1.038
+    ],
+    [
+     -3.028,
+     -0.982
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 18,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -1.977,
+     2.557
+    ],
+    [
+     -3.937,
+     1.563
+    ],
+    [
+     -5.009,
+     -1.294
+    ],
+    [
+     -4.288,
+     4.282
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 19,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -4.873,
+     4.818
+    ],
+    [
+     -4.961,
+     1.904
+    ],
+    [
+     -6.48,
+     2.364
+    ],
+    [
+     -3.904,
+     3.729
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 20,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 22.570490511296473
+    }
+   ],
+   "B_um": [
+    [
+     -1.165,
+     -0.051
+    ],
+    [
+     -5.938,
+     -0.816
+    ],
+    [
+     -3.575,
+     -1.413
+    ],
+    [
+     -2.77,
+     1.408
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 21,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 40.63611921546164
+    }
+   ],
+   "B_um": [
+    [
+     -6.056,
+     6.862
+    ],
+    [
+     -8.526,
+     1.748
+    ],
+    [
+     -6.24,
+     2.234
+    ],
+    [
+     -4.927,
+     -0.942
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 22,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -7.655,
+     4.016
+    ],
+    [
+     -5.59,
+     1.643
+    ],
+    [
+     -5.029,
+     1.029
+    ],
+    [
+     -6.907,
+     0.518
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 23,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -5.174,
+     2.315
+    ],
+    [
+     -4.767,
+     1.615
+    ],
+    [
+     -5.842,
+     2.196
+    ],
+    [
+     -7.788,
+     1.193
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 24,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "bow",
+   "components": [
+    {
+     "kind": "bow",
+     "amp_um": 7.53210165774527,
+     "dir_deg": 163.43952406049087
+    }
+   ],
+   "B_um": [
+    [
+     -4.528,
+     -0.041
+    ],
+    [
+     -5.125,
+     2.093
+    ],
+    [
+     -5.474,
+     3.992
+    ],
+    [
+     -0.79,
+     3.869
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 25,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -3.983,
+     2.61
+    ],
+    [
+     -4.731,
+     -2.172
+    ],
+    [
+     -4.42,
+     3.359
+    ],
+    [
+     -7.223,
+     7.214
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 26,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -6.295,
+     3.602
+    ],
+    [
+     -8.095,
+     2.661
+    ],
+    [
+     -7.646,
+     -2.36
+    ],
+    [
+     -4.955,
+     1.935
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 27,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -3.704,
+     2.392
+    ],
+    [
+     -9.458,
+     4.365
+    ],
+    [
+     -4.411,
+     4.416
+    ],
+    [
+     -4.616,
+     0.414
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 28,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 22.905342850335323
+    }
+   ],
+   "B_um": [
+    [
+     -6.868,
+     0.867
+    ],
+    [
+     -8.762,
+     3.346
+    ],
+    [
+     -7.964,
+     3.379
+    ],
+    [
+     -6.631,
+     3.253
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 29,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -6.631,
+     5.695
+    ],
+    [
+     -11.297,
+     1.034
+    ],
+    [
+     -5.445,
+     3.321
+    ],
+    [
+     -7.173,
+     5.211
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 30,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "twist",
+   "components": [
+    {
+     "kind": "twist",
+     "rate_urad_per_layer": 0.7323301900921583
+    }
+   ],
+   "B_um": [
+    [
+     -4.619,
+     2.665
+    ],
+    [
+     -7.207,
+     1.349
+    ],
+    [
+     -9.872,
+     1.019
+    ],
+    [
+     -8.114,
+     2.812
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 31,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -7.847,
+     -7.853
+    ],
+    [
+     1.448,
+     2.688
+    ],
+    [
+     4.841,
+     5.983
+    ],
+    [
+     -15.815,
+     6.019
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 32,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -4.079,
+     -8.017
+    ],
+    [
+     2.015,
+     2.779
+    ],
+    [
+     5.443,
+     6.162
+    ],
+    [
+     -13.17,
+     2.401
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 33,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -10.266,
+     -7.448
+    ],
+    [
+     -2.243,
+     3.67
+    ],
+    [
+     -0.065,
+     7.634
+    ],
+    [
+     -18.352,
+     6.108
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 34,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -7.232,
+     -7.727
+    ],
+    [
+     -1.056,
+     5.101
+    ],
+    [
+     1.614,
+     4.615
+    ],
+    [
+     -18.565,
+     7.103
+    ]
+   ],
+   "disturbances": [
+    {
+     "kind": "missing_layers",
+     "stacking_num": [
+      36,
+      574
+     ]
+    }
+   ]
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 35,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -8.723,
+     -7.146
+    ],
+    [
+     -7.263,
+     1.357
+    ],
+    [
+     1.399,
+     2.531
+    ],
+    [
+     -15.306,
+     9.523
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 36,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -4.243,
+     -4.427
+    ],
+    [
+     -0.361,
+     4.731
+    ],
+    [
+     -0.857,
+     1.169
+    ],
+    [
+     -15.829,
+     2.947
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 37,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -7.72,
+     -6.767
+    ],
+    [
+     -3.689,
+     5.611
+    ],
+    [
+     -1.705,
+     3.42
+    ],
+    [
+     -16.188,
+     6.891
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 38,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -7.61,
+     -5.624
+    ],
+    [
+     -1.05,
+     8.913
+    ],
+    [
+     -1.446,
+     5.604
+    ],
+    [
+     -20.394,
+     3.345
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 39,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -9.398,
+     -4.951
+    ],
+    [
+     -4.475,
+     3.589
+    ],
+    [
+     0.358,
+     6.463
+    ],
+    [
+     -17.304,
+     10.362
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 40,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -9.379,
+     -6.169
+    ],
+    [
+     -2.269,
+     6.451
+    ],
+    [
+     1.038,
+     2.868
+    ],
+    [
+     -18.62,
+     5.43
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 41,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -6.33,
+     -8.594
+    ],
+    [
+     -4.778,
+     7.692
+    ],
+    [
+     3.43,
+     3.373
+    ],
+    [
+     -18.196,
+     4.171
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 42,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -10.065,
+     -6.189
+    ],
+    [
+     -5.313,
+     3.649
+    ],
+    [
+     3.385,
+     8.095
+    ],
+    [
+     -16.636,
+     2.847
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 43,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -12.237,
+     -3.53
+    ],
+    [
+     -4.195,
+     1.396
+    ],
+    [
+     -3.359,
+     6.735
+    ],
+    [
+     -20.655,
+     4.834
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 44,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -9.136,
+     -3.229
+    ],
+    [
+     -8.928,
+     5.592
+    ],
+    [
+     -3.996,
+     7.817
+    ],
+    [
+     -22.539,
+     7.646
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 45,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -9.971,
+     -3.584
+    ],
+    [
+     -0.82,
+     4.84
+    ],
+    [
+     -0.471,
+     4.588
+    ],
+    [
+     -17.966,
+     6.672
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 46,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 49.627743735577546
+    }
+   ],
+   "B_um": [
+    [
+     -12.215,
+     -1.843
+    ],
+    [
+     -3.594,
+     3.911
+    ],
+    [
+     -1.713,
+     5.831
+    ],
+    [
+     -21.981,
+     5.58
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 47,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -8.849,
+     -5.729
+    ],
+    [
+     -4.97,
+     3.041
+    ],
+    [
+     -0.406,
+     9.789
+    ],
+    [
+     -21.577,
+     6.904
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 48,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.14685507329947,
+     "dir_deg": 107.09368441394172
+    }
+   ],
+   "B_um": [
+    [
+     -10.306,
+     -4.882
+    ],
+    [
+     -6.205,
+     5.343
+    ],
+    [
+     -2.12,
+     6.439
+    ],
+    [
+     -20.496,
+     5.143
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 49,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -9.873,
+     -5.094
+    ],
+    [
+     -8.527,
+     4.57
+    ],
+    [
+     -4.806,
+     6.825
+    ],
+    [
+     -20.077,
+     8.949
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 50,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -11.698,
+     -7.531
+    ],
+    [
+     -8.92,
+     4.59
+    ],
+    [
+     -3.271,
+     11.507
+    ],
+    [
+     -21.547,
+     4.338
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 51,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -11.235,
+     -4.29
+    ],
+    [
+     -3.739,
+     10.28
+    ],
+    [
+     -4.206,
+     5.178
+    ],
+    [
+     -19.342,
+     8.513
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 52,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 21.75049032043881
+    }
+   ],
+   "B_um": [
+    [
+     -12.892,
+     -5.278
+    ],
+    [
+     -3.946,
+     5.826
+    ],
+    [
+     -3.191,
+     4.272
+    ],
+    [
+     -23.867,
+     7.768
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 53,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -14.209,
+     -4.667
+    ],
+    [
+     -9.112,
+     10.351
+    ],
+    [
+     -3.87,
+     7.086
+    ],
+    [
+     -16.681,
+     8.228
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 54,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -10.792,
+     -4.197
+    ],
+    [
+     -7.347,
+     2.955
+    ],
+    [
+     -6.507,
+     10.183
+    ],
+    [
+     -18.173,
+     5.186
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 55,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -13.674,
+     -2.756
+    ],
+    [
+     -7.122,
+     6.418
+    ],
+    [
+     -4.915,
+     6.799
+    ],
+    [
+     -22.761,
+     7.014
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 56,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -10.498,
+     -5.846
+    ],
+    [
+     -7.251,
+     8.192
+    ],
+    [
+     -2.906,
+     8.873
+    ],
+    [
+     -25.886,
+     10.786
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 57,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "bow",
+   "components": [
+    {
+     "kind": "bow",
+     "amp_um": 7.512775979205575,
+     "dir_deg": 278.9741416089898
+    }
+   ],
+   "B_um": [
+    [
+     -14.815,
+     -6.095
+    ],
+    [
+     -7.977,
+     3.197
+    ],
+    [
+     -6.531,
+     11.765
+    ],
+    [
+     -19.269,
+     7.768
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 58,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -13.218,
+     -4.902
+    ],
+    [
+     -7.253,
+     5.515
+    ],
+    [
+     -4.759,
+     5.921
+    ],
+    [
+     -23.793,
+     9.214
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 59,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 6.113464345788819,
+     "dir_deg": 359.14913029181247
+    }
+   ],
+   "B_um": [
+    [
+     -12.362,
+     -5.491
+    ],
+    [
+     -7.947,
+     5.876
+    ],
+    [
+     -4.708,
+     5.054
+    ],
+    [
+     -21.508,
+     6.65
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ01",
+   "bar_id": 60,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -14.364,
+     -2.196
+    ],
+    [
+     -6.043,
+     8.904
+    ],
+    [
+     -4.302,
+     6.909
+    ],
+    [
+     -21.159,
+     9.138
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 1,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -1.667,
+     -1.283
+    ],
+    [
+     -0.946,
+     -0.602
+    ],
+    [
+     3.66,
+     2.682
+    ],
+    [
+     1.673,
+     -1.878
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 2,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 1.8911267658112787,
+     "dir_deg": 297.91038047493913
+    }
+   ],
+   "B_um": [
+    [
+     0.202,
+     -0.697
+    ],
+    [
+     -1.851,
+     0.599
+    ],
+    [
+     0.649,
+     -2.718
+    ],
+    [
+     2.726,
+     1.993
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 3,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "bow",
+   "components": [
+    {
+     "kind": "bow",
+     "amp_um": 3.8224090660270997,
+     "dir_deg": 108.0910362670541
+    }
+   ],
+   "B_um": [
+    [
+     -1.939,
+     -1.957
+    ],
+    [
+     -2.654,
+     0.55
+    ],
+    [
+     0.272,
+     2.635
+    ],
+    [
+     -1.101,
+     -1.776
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 4,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 46.712094491194165
+    }
+   ],
+   "B_um": [
+    [
+     -2.684,
+     -0.617
+    ],
+    [
+     -1.867,
+     0.989
+    ],
+    [
+     0.826,
+     -0.528
+    ],
+    [
+     -0.36,
+     1.878
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 5,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -1.945,
+     -3.786
+    ],
+    [
+     -4.416,
+     0.404
+    ],
+    [
+     -3.27,
+     2.151
+    ],
+    [
+     -2.914,
+     3.194
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 6,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -3.178,
+     0.356
+    ],
+    [
+     -1.046,
+     3.138
+    ],
+    [
+     -2.426,
+     -1.771
+    ],
+    [
+     -3.279,
+     -2.658
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 7,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -1.556,
+     0.945
+    ],
+    [
+     -0.02,
+     2.25
+    ],
+    [
+     -0.894,
+     -0.83
+    ],
+    [
+     -2.051,
+     -0.202
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 8,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -5.285,
+     0.576
+    ],
+    [
+     -2.263,
+     -0.697
+    ],
+    [
+     -0.751,
+     0.303
+    ],
+    [
+     -5.917,
+     0.953
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 9,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -2.747,
+     -1.706
+    ],
+    [
+     -4.099,
+     1.033
+    ],
+    [
+     -4.801,
+     -1.203
+    ],
+    [
+     1.376,
+     1.909
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 10,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -4.516,
+     0.298
+    ],
+    [
+     -3.905,
+     2.526
+    ],
+    [
+     -3.649,
+     1.036
+    ],
+    [
+     -4.669,
+     0.14
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 11,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -3.98,
+     0.863
+    ],
+    [
+     -4.632,
+     -1.503
+    ],
+    [
+     -1.023,
+     -0.45
+    ],
+    [
+     -3.229,
+     0.183
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 12,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 8.421065360918998,
+     "dir_deg": 101.66929609015938
+    }
+   ],
+   "B_um": [
+    [
+     -7.373,
+     0.389
+    ],
+    [
+     -6.416,
+     1.945
+    ],
+    [
+     -4.456,
+     0.037
+    ],
+    [
+     1.042,
+     2.164
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 13,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -7.132,
+     -0.026
+    ],
+    [
+     -5.475,
+     2.094
+    ],
+    [
+     -4.227,
+     -2.333
+    ],
+    [
+     -6.124,
+     -0.357
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 14,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.6007716282557194,
+     "dir_deg": 311.9455839918524
+    },
+    {
+     "kind": "bow",
+     "amp_um": 7.455259378012358,
+     "dir_deg": 89.09010805984079
+    }
+   ],
+   "B_um": [
+    [
+     -8.249,
+     1.695
+    ],
+    [
+     -1.875,
+     -2.482
+    ],
+    [
+     -5.537,
+     -2.848
+    ],
+    [
+     -5.195,
+     -0.834
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 15,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 4.944041051184184,
+     "dir_deg": 3.5094211765730643
+    },
+    {
+     "kind": "barrel",
+     "amp_ppm": 39.96038773016318
+    }
+   ],
+   "B_um": [
+    [
+     -2.483,
+     0.377
+    ],
+    [
+     -8.452,
+     6.153
+    ],
+    [
+     -3.675,
+     1.262
+    ],
+    [
+     -1.903,
+     1.301
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 16,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -6.942,
+     2.135
+    ],
+    [
+     -7.172,
+     -0.614
+    ],
+    [
+     -8.345,
+     -4.173
+    ],
+    [
+     -8.345,
+     1.853
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 17,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -6.883,
+     -3.462
+    ],
+    [
+     -2.126,
+     -2.567
+    ],
+    [
+     -6.034,
+     4.163
+    ],
+    [
+     -4.998,
+     0.612
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 18,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -6.278,
+     2.405
+    ],
+    [
+     -7.07,
+     0.915
+    ],
+    [
+     -9.25,
+     1.981
+    ],
+    [
+     -5.552,
+     1.776
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 19,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 1.7563696227717134,
+     "dir_deg": 161.71233418987362
+    }
+   ],
+   "B_um": [
+    [
+     -7.488,
+     2.1
+    ],
+    [
+     -10.904,
+     1.613
+    ],
+    [
+     -8.337,
+     0.224
+    ],
+    [
+     -7.616,
+     1.267
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 20,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -2.546,
+     2.607
+    ],
+    [
+     -8.402,
+     0.369
+    ],
+    [
+     -7.614,
+     -0.401
+    ],
+    [
+     -7.345,
+     2.004
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 21,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -5.328,
+     -1.664
+    ],
+    [
+     -9.229,
+     3.308
+    ],
+    [
+     -9.644,
+     -0.551
+    ],
+    [
+     -8.803,
+     -0.157
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 22,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 0.09239369973983003,
+     "dir_deg": 55.328788825662784
+    }
+   ],
+   "B_um": [
+    [
+     -5.87,
+     0.799
+    ],
+    [
+     -6.272,
+     -0.992
+    ],
+    [
+     -4.575,
+     -0.123
+    ],
+    [
+     -8.438,
+     -0.113
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 23,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "bow",
+   "components": [
+    {
+     "kind": "bow",
+     "amp_um": 3.2488931420860814,
+     "dir_deg": 191.41546887559275
+    }
+   ],
+   "B_um": [
+    [
+     -6.899,
+     1.899
+    ],
+    [
+     -6.28,
+     0.312
+    ],
+    [
+     -8.073,
+     3.992
+    ],
+    [
+     -10.095,
+     0.432
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 24,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "bow",
+   "components": [
+    {
+     "kind": "bow",
+     "amp_um": 7.588433537220055,
+     "dir_deg": 327.22213574440167
+    }
+   ],
+   "B_um": [
+    [
+     -4.466,
+     -0.721
+    ],
+    [
+     -7.164,
+     -0.966
+    ],
+    [
+     -8.577,
+     0.546
+    ],
+    [
+     -8.325,
+     2.428
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 25,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "bow",
+   "components": [
+    {
+     "kind": "bow",
+     "amp_um": 6.851964352891906,
+     "dir_deg": 331.3756249502444
+    }
+   ],
+   "B_um": [
+    [
+     -7.581,
+     0.41
+    ],
+    [
+     -10.099,
+     -2.008
+    ],
+    [
+     -8.274,
+     0.892
+    ],
+    [
+     -9.16,
+     -0.847
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 26,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -7.686,
+     0.554
+    ],
+    [
+     -10.886,
+     1.093
+    ],
+    [
+     -9.175,
+     1.251
+    ],
+    [
+     -9.991,
+     3.626
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 27,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "bow",
+     "amp_um": 4.117993214390578,
+     "dir_deg": 16.183046667563595
+    },
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 9.085390491628733,
+     "dir_deg": 230.82269463603268
+    }
+   ],
+   "B_um": [
+    [
+     -9.381,
+     2.061
+    ],
+    [
+     -10.549,
+     3.372
+    ],
+    [
+     -12.089,
+     -0.292
+    ],
+    [
+     -10.605,
+     1.174
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 28,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "barrel",
+     "amp_ppm": 39.58425897563237
+    },
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 1.999229466287563,
+     "dir_deg": 232.7544517110197
+    }
+   ],
+   "B_um": [
+    [
+     -10.027,
+     0.305
+    ],
+    [
+     -10.669,
+     3.872
+    ],
+    [
+     -10.549,
+     -0.261
+    ],
+    [
+     -14.465,
+     -0.985
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 29,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -11.216,
+     -1.216
+    ],
+    [
+     -11.124,
+     -0.389
+    ],
+    [
+     -11.884,
+     -1.033
+    ],
+    [
+     -13.666,
+     -0.181
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 30,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -14.701,
+     3.159
+    ],
+    [
+     -16.092,
+     3.647
+    ],
+    [
+     -9.329,
+     6.289
+    ],
+    [
+     -10.683,
+     0.077
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 31,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "twist",
+   "components": [
+    {
+     "kind": "twist",
+     "rate_urad_per_layer": 0.8430251125568353
+    }
+   ],
+   "B_um": [
+    [
+     -12.914,
+     2.398
+    ],
+    [
+     -13.322,
+     6.507
+    ],
+    [
+     -2.893,
+     -0.135
+    ],
+    [
+     -16.406,
+     3.266
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 32,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -13.024,
+     -1.259
+    ],
+    [
+     -16.19,
+     12.743
+    ],
+    [
+     -4.941,
+     1.676
+    ],
+    [
+     -15.764,
+     6.233
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 33,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -8.77,
+     -3.044
+    ],
+    [
+     -17.982,
+     7.954
+    ],
+    [
+     -5.688,
+     -1.573
+    ],
+    [
+     -18.342,
+     5.76
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 34,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -13.922,
+     -4.027
+    ],
+    [
+     -14.776,
+     8.664
+    ],
+    [
+     -10.549,
+     0.596
+    ],
+    [
+     -15.514,
+     3.309
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 35,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -17.026,
+     4.555
+    ],
+    [
+     -15.497,
+     13.454
+    ],
+    [
+     -4.766,
+     -2.076
+    ],
+    [
+     -15.88,
+     6.976
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 36,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -11.587,
+     1.716
+    ],
+    [
+     -17.479,
+     10.125
+    ],
+    [
+     -8.907,
+     0.283
+    ],
+    [
+     -19.029,
+     6.563
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 37,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -12.478,
+     0.539
+    ],
+    [
+     -18.169,
+     10.387
+    ],
+    [
+     -9.851,
+     1.019
+    ],
+    [
+     -19.524,
+     3.929
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 38,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -13.645,
+     -1.301
+    ],
+    [
+     -17.879,
+     9.017
+    ],
+    [
+     -9.6,
+     2.2
+    ],
+    [
+     -15.223,
+     3.649
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 39,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.1297038376313315,
+     "dir_deg": 192.56322192985235
+    }
+   ],
+   "B_um": [
+    [
+     -17.981,
+     -2.166
+    ],
+    [
+     -20.086,
+     14.009
+    ],
+    [
+     -7.255,
+     -0.811
+    ],
+    [
+     -19.528,
+     8.496
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 40,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -14.81,
+     -1.378
+    ],
+    [
+     -17.822,
+     8.371
+    ],
+    [
+     -12.328,
+     2.681
+    ],
+    [
+     -19.0,
+     3.604
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 41,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 2.922318774782812,
+     "dir_deg": 167.73380309046257
+    }
+   ],
+   "B_um": [
+    [
+     -16.277,
+     -0.361
+    ],
+    [
+     -18.555,
+     7.861
+    ],
+    [
+     -11.408,
+     -2.806
+    ],
+    [
+     -21.542,
+     6.967
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 42,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -13.817,
+     -2.455
+    ],
+    [
+     -19.042,
+     8.94
+    ],
+    [
+     -8.981,
+     3.333
+    ],
+    [
+     -17.522,
+     4.954
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 43,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -18.574,
+     -1.052
+    ],
+    [
+     -21.227,
+     8.451
+    ],
+    [
+     -9.538,
+     0.251
+    ],
+    [
+     -19.849,
+     4.598
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 44,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -16.753,
+     3.17
+    ],
+    [
+     -21.072,
+     8.636
+    ],
+    [
+     -15.775,
+     0.434
+    ],
+    [
+     -23.555,
+     8.235
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 45,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -18.988,
+     1.708
+    ],
+    [
+     -24.21,
+     12.954
+    ],
+    [
+     -11.811,
+     0.827
+    ],
+    [
+     -21.397,
+     3.447
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 46,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.033117023485113,
+     "dir_deg": 325.7374127978607
+    }
+   ],
+   "B_um": [
+    [
+     -15.406,
+     -3.259
+    ],
+    [
+     -21.24,
+     10.296
+    ],
+    [
+     -13.356,
+     -7.164
+    ],
+    [
+     -27.974,
+     3.871
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 47,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -16.178,
+     -0.182
+    ],
+    [
+     -23.185,
+     10.591
+    ],
+    [
+     -12.313,
+     -1.807
+    ],
+    [
+     -21.936,
+     3.129
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 48,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -18.704,
+     -0.408
+    ],
+    [
+     -19.221,
+     12.651
+    ],
+    [
+     -12.292,
+     1.113
+    ],
+    [
+     -19.816,
+     4.104
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 49,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -19.864,
+     1.538
+    ],
+    [
+     -21.6,
+     11.845
+    ],
+    [
+     -10.574,
+     3.261
+    ],
+    [
+     -21.368,
+     5.885
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 50,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -18.169,
+     5.396
+    ],
+    [
+     -19.289,
+     11.687
+    ],
+    [
+     -12.106,
+     0.236
+    ],
+    [
+     -23.172,
+     9.015
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 51,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -18.37,
+     2.995
+    ],
+    [
+     -19.84,
+     11.469
+    ],
+    [
+     -17.613,
+     0.69
+    ],
+    [
+     -22.257,
+     2.307
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 52,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -21.796,
+     -0.387
+    ],
+    [
+     -21.698,
+     9.396
+    ],
+    [
+     -13.332,
+     -1.269
+    ],
+    [
+     -22.58,
+     4.708
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 53,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "barrel",
+     "amp_ppm": 26.170665279444442
+    },
+    {
+     "kind": "twist",
+     "rate_urad_per_layer": 1.9452997967968955
+    }
+   ],
+   "B_um": [
+    [
+     -23.874,
+     0.907
+    ],
+    [
+     -24.517,
+     11.131
+    ],
+    [
+     -14.271,
+     1.019
+    ],
+    [
+     -22.012,
+     5.483
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 54,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -19.281,
+     4.55
+    ],
+    [
+     -29.091,
+     11.468
+    ],
+    [
+     -16.835,
+     3.013
+    ],
+    [
+     -26.059,
+     5.687
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 55,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 41.54903907781572
+    }
+   ],
+   "B_um": [
+    [
+     -20.844,
+     2.585
+    ],
+    [
+     -26.387,
+     10.21
+    ],
+    [
+     -15.253,
+     2.898
+    ],
+    [
+     -26.418,
+     2.276
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 56,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.0800308792056272,
+     "dir_deg": 288.3131918811315
+    },
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 9.600959872883742,
+     "dir_deg": 64.07862647584261
+    }
+   ],
+   "B_um": [
+    [
+     -22.142,
+     1.159
+    ],
+    [
+     -24.859,
+     10.618
+    ],
+    [
+     -14.521,
+     1.89
+    ],
+    [
+     -27.431,
+     9.148
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 57,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -24.792,
+     3.181
+    ],
+    [
+     -29.888,
+     9.282
+    ],
+    [
+     -16.206,
+     1.315
+    ],
+    [
+     -26.814,
+     6.654
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 58,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -20.482,
+     4.262
+    ],
+    [
+     -27.37,
+     9.634
+    ],
+    [
+     -18.196,
+     2.661
+    ],
+    [
+     -27.714,
+     6.221
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 59,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -23.821,
+     4.706
+    ],
+    [
+     -25.722,
+     12.065
+    ],
+    [
+     -19.376,
+     3.919
+    ],
+    [
+     -26.231,
+     9.25
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ02",
+   "bar_id": 60,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.5337502175352054,
+     "dir_deg": 41.99442581105243
+    }
+   ],
+   "B_um": [
+    [
+     -23.856,
+     2.188
+    ],
+    [
+     -28.195,
+     8.889
+    ],
+    [
+     -19.292,
+     3.278
+    ],
+    [
+     -29.687,
+     4.272
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 1,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 5.4204222598333445,
+     "dir_deg": 9.588962687972963
+    }
+   ],
+   "B_um": [
+    [
+     -1.541,
+     0.269
+    ],
+    [
+     0.977,
+     -1.962
+    ],
+    [
+     0.85,
+     -1.022
+    ],
+    [
+     -2.739,
+     -0.247
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 2,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 19.991625172419422,
+     "dir_deg": 108.35260667816479
+    }
+   ],
+   "B_um": [
+    [
+     -2.566,
+     -2.518
+    ],
+    [
+     1.039,
+     -0.238
+    ],
+    [
+     3.812,
+     -2.455
+    ],
+    [
+     -0.438,
+     0.805
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 3,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 6.042264449211949,
+     "dir_deg": 7.870666258957244
+    },
+    {
+     "kind": "barrel",
+     "amp_ppm": 44.50036275083337
+    }
+   ],
+   "B_um": [
+    [
+     -3.203,
+     -0.775
+    ],
+    [
+     0.935,
+     2.303
+    ],
+    [
+     -0.806,
+     -0.974
+    ],
+    [
+     -1.194,
+     1.372
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 4,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 18.972223595404984,
+     "dir_deg": 148.15141277139253
+    }
+   ],
+   "B_um": [
+    [
+     0.938,
+     0.881
+    ],
+    [
+     -3.212,
+     -2.53
+    ],
+    [
+     -0.77,
+     -1.657
+    ],
+    [
+     -1.946,
+     0.045
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 5,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 14.400028500656186,
+     "dir_deg": 347.8514115366886
+    },
+    {
+     "kind": "barrel",
+     "amp_ppm": 33.02287124675511
+    }
+   ],
+   "B_um": [
+    [
+     1.089,
+     -1.299
+    ],
+    [
+     3.115,
+     0.966
+    ],
+    [
+     -2.846,
+     2.369
+    ],
+    [
+     -2.962,
+     0.99
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 6,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 31.75273153123888
+    }
+   ],
+   "B_um": [
+    [
+     -1.702,
+     2.904
+    ],
+    [
+     -0.083,
+     1.52
+    ],
+    [
+     -2.097,
+     0.081
+    ],
+    [
+     -2.727,
+     1.388
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 7,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 17.277100105495364,
+     "dir_deg": 303.4927961559464
+    },
+    {
+     "kind": "twist",
+     "rate_urad_per_layer": -0.8952601461040595
+    }
+   ],
+   "B_um": [
+    [
+     3.425,
+     0.999
+    ],
+    [
+     -4.504,
+     1.221
+    ],
+    [
+     3.39,
+     0.92
+    ],
+    [
+     0.816,
+     4.95
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 8,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     1.48,
+     1.015
+    ],
+    [
+     -1.688,
+     0.704
+    ],
+    [
+     -2.079,
+     6.48
+    ],
+    [
+     -0.631,
+     3.425
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 9,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 5.045268357546793,
+     "dir_deg": 205.11410263118924
+    }
+   ],
+   "B_um": [
+    [
+     -3.442,
+     2.671
+    ],
+    [
+     -2.719,
+     2.736
+    ],
+    [
+     -6.242,
+     0.457
+    ],
+    [
+     -3.267,
+     2.763
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 10,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 10.496785187123498,
+     "dir_deg": 127.95148214703073
+    },
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 4.747361758982723,
+     "dir_deg": 227.68717075512617
+    }
+   ],
+   "B_um": [
+    [
+     0.227,
+     0.641
+    ],
+    [
+     -4.656,
+     -2.444
+    ],
+    [
+     -5.164,
+     0.615
+    ],
+    [
+     -0.298,
+     4.08
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 11,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "barrel",
+   "components": [
+    {
+     "kind": "barrel",
+     "amp_ppm": 28.751446633345
+    }
+   ],
+   "B_um": [
+    [
+     -3.399,
+     3.978
+    ],
+    [
+     -0.256,
+     3.076
+    ],
+    [
+     -2.593,
+     3.702
+    ],
+    [
+     -3.045,
+     1.08
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 12,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 12.124292403449425,
+     "dir_deg": 243.3186551558761
+    }
+   ],
+   "B_um": [
+    [
+     -6.238,
+     7.443
+    ],
+    [
+     -2.669,
+     2.243
+    ],
+    [
+     -2.053,
+     2.152
+    ],
+    [
+     -8.001,
+     -1.469
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 13,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -4.593,
+     3.076
+    ],
+    [
+     -2.756,
+     3.072
+    ],
+    [
+     -4.889,
+     -1.145
+    ],
+    [
+     -2.813,
+     -0.505
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 14,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -7.439,
+     6.06
+    ],
+    [
+     -6.879,
+     0.385
+    ],
+    [
+     -4.711,
+     3.962
+    ],
+    [
+     -3.269,
+     3.628
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 15,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 14.888700170419899,
+     "dir_deg": 257.1088085829279
+    },
+    {
+     "kind": "waist",
+     "amp_ppm": 33.50601684052661
+    }
+   ],
+   "B_um": [
+    [
+     -5.756,
+     1.968
+    ],
+    [
+     -4.659,
+     3.912
+    ],
+    [
+     -6.913,
+     2.864
+    ],
+    [
+     -2.684,
+     3.352
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 16,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 14.315405057347352,
+     "dir_deg": 149.43885954974857
+    }
+   ],
+   "B_um": [
+    [
+     -3.426,
+     4.46
+    ],
+    [
+     -3.7,
+     2.747
+    ],
+    [
+     -1.122,
+     2.44
+    ],
+    [
+     -3.01,
+     6.552
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 17,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 17.83002250255061,
+     "dir_deg": 161.9142423049799
+    }
+   ],
+   "B_um": [
+    [
+     -3.025,
+     0.171
+    ],
+    [
+     -5.685,
+     6.58
+    ],
+    [
+     -3.329,
+     5.873
+    ],
+    [
+     -9.496,
+     2.843
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 18,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 17.09017342929868,
+     "dir_deg": 200.49936957426684
+    }
+   ],
+   "B_um": [
+    [
+     -5.442,
+     3.861
+    ],
+    [
+     -3.336,
+     7.578
+    ],
+    [
+     -6.901,
+     3.327
+    ],
+    [
+     -7.341,
+     3.289
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 19,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 12.755319349050065,
+     "dir_deg": 130.0341429734435
+    }
+   ],
+   "B_um": [
+    [
+     -4.088,
+     2.194
+    ],
+    [
+     -4.575,
+     4.858
+    ],
+    [
+     0.533,
+     3.694
+    ],
+    [
+     -5.018,
+     4.984
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 20,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 5.4219660681908595,
+     "dir_deg": 97.37867435518311
+    }
+   ],
+   "B_um": [
+    [
+     0.071,
+     5.967
+    ],
+    [
+     -4.584,
+     3.785
+    ],
+    [
+     -7.947,
+     3.289
+    ],
+    [
+     -5.89,
+     0.231
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 21,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 13.25179305688345,
+     "dir_deg": 0.40545251978326036
+    }
+   ],
+   "B_um": [
+    [
+     0.602,
+     4.337
+    ],
+    [
+     -7.498,
+     4.144
+    ],
+    [
+     -7.847,
+     4.045
+    ],
+    [
+     -11.199,
+     3.011
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 22,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 11.98783226018449,
+     "dir_deg": 137.72916492053247
+    }
+   ],
+   "B_um": [
+    [
+     -9.895,
+     3.301
+    ],
+    [
+     -5.667,
+     1.673
+    ],
+    [
+     -6.156,
+     2.518
+    ],
+    [
+     -6.876,
+     5.547
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 23,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 12.172410543587894,
+     "dir_deg": 183.11619542040748
+    },
+    {
+     "kind": "zigzag",
+     "offset_um": 3.8040171932780877,
+     "dir_deg": 110.01968834356752
+    }
+   ],
+   "B_um": [
+    [
+     -5.932,
+     6.36
+    ],
+    [
+     -10.098,
+     5.893
+    ],
+    [
+     -5.596,
+     5.371
+    ],
+    [
+     -6.303,
+     6.958
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 24,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 12.640345773575213,
+     "dir_deg": 254.1230936227211
+    }
+   ],
+   "B_um": [
+    [
+     -8.739,
+     4.444
+    ],
+    [
+     -6.978,
+     4.042
+    ],
+    [
+     -6.567,
+     2.051
+    ],
+    [
+     -7.38,
+     5.054
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 25,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -7.37,
+     4.284
+    ],
+    [
+     -7.196,
+     6.375
+    ],
+    [
+     -9.099,
+     3.649
+    ],
+    [
+     -5.015,
+     3.55
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 26,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 14.691356716640998,
+     "dir_deg": 331.9484657291519
+    }
+   ],
+   "B_um": [
+    [
+     -9.068,
+     4.918
+    ],
+    [
+     -9.774,
+     3.542
+    ],
+    [
+     -7.235,
+     3.12
+    ],
+    [
+     -7.642,
+     3.802
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 27,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 5.39472282699928,
+     "dir_deg": 240.82274428199938
+    }
+   ],
+   "B_um": [
+    [
+     -8.087,
+     2.787
+    ],
+    [
+     -7.469,
+     4.565
+    ],
+    [
+     -6.899,
+     5.472
+    ],
+    [
+     -9.22,
+     6.049
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 28,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 26.316765995380507
+    }
+   ],
+   "B_um": [
+    [
+     -7.922,
+     7.325
+    ],
+    [
+     -8.09,
+     4.484
+    ],
+    [
+     -13.078,
+     6.309
+    ],
+    [
+     -5.172,
+     4.436
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 29,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 18.66987933382328,
+     "dir_deg": 358.98979960447184
+    }
+   ],
+   "B_um": [
+    [
+     -10.543,
+     6.236
+    ],
+    [
+     -7.576,
+     1.14
+    ],
+    [
+     -6.522,
+     5.909
+    ],
+    [
+     -12.098,
+     7.041
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 30,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -8.617,
+     2.466
+    ],
+    [
+     -7.884,
+     2.959
+    ],
+    [
+     -2.108,
+     7.053
+    ],
+    [
+     -9.682,
+     6.746
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 31,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 15.468531897802833,
+     "dir_deg": 105.67554811275555
+    },
+    {
+     "kind": "waist",
+     "amp_ppm": 48.83224705200028
+    }
+   ],
+   "B_um": [
+    [
+     -4.528,
+     -0.693
+    ],
+    [
+     -7.141,
+     1.146
+    ],
+    [
+     -16.263,
+     -0.435
+    ],
+    [
+     -8.668,
+     5.514
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 32,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -1.981,
+     -1.314
+    ],
+    [
+     -10.582,
+     1.7
+    ],
+    [
+     -17.117,
+     -0.644
+    ],
+    [
+     -1.697,
+     5.236
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 33,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -2.235,
+     0.728
+    ],
+    [
+     -10.219,
+     2.054
+    ],
+    [
+     -18.585,
+     2.923
+    ],
+    [
+     -5.013,
+     6.054
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 34,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 3.2661942835085336,
+     "dir_deg": 43.08884225165029
+    }
+   ],
+   "B_um": [
+    [
+     1.793,
+     1.288
+    ],
+    [
+     -13.056,
+     1.828
+    ],
+    [
+     -17.738,
+     -0.427
+    ],
+    [
+     -6.813,
+     6.054
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 35,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 18.30634217180221,
+     "dir_deg": 74.26376413618759
+    }
+   ],
+   "B_um": [
+    [
+     -1.957,
+     0.259
+    ],
+    [
+     -15.111,
+     2.854
+    ],
+    [
+     -20.217,
+     2.308
+    ],
+    [
+     -6.052,
+     6.624
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 36,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -2.153,
+     1.099
+    ],
+    [
+     -9.061,
+     2.939
+    ],
+    [
+     -18.716,
+     1.656
+    ],
+    [
+     -9.831,
+     7.299
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 37,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -1.937,
+     4.056
+    ],
+    [
+     -11.2,
+     7.408
+    ],
+    [
+     -17.905,
+     -2.593
+    ],
+    [
+     -10.66,
+     9.236
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 38,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -5.909,
+     2.093
+    ],
+    [
+     -9.704,
+     6.839
+    ],
+    [
+     -22.09,
+     1.975
+    ],
+    [
+     -4.661,
+     10.672
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 39,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -4.176,
+     -0.856
+    ],
+    [
+     -13.893,
+     1.64
+    ],
+    [
+     -17.508,
+     1.626
+    ],
+    [
+     -7.619,
+     9.757
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 40,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 6.543081687276408,
+     "dir_deg": 176.3437280521412
+    }
+   ],
+   "B_um": [
+    [
+     0.287,
+     -0.406
+    ],
+    [
+     -11.254,
+     5.582
+    ],
+    [
+     -21.55,
+     1.487
+    ],
+    [
+     -8.215,
+     9.323
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 41,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -3.555,
+     1.569
+    ],
+    [
+     -13.923,
+     9.095
+    ],
+    [
+     -21.67,
+     4.378
+    ],
+    [
+     -10.116,
+     7.264
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 42,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 19.861268047867846,
+     "dir_deg": 19.35877351401472
+    }
+   ],
+   "B_um": [
+    [
+     -6.188,
+     0.301
+    ],
+    [
+     -11.974,
+     8.018
+    ],
+    [
+     -20.148,
+     0.402
+    ],
+    [
+     -9.071,
+     10.749
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 43,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 11.604181995652592,
+     "dir_deg": 27.998913818390566
+    },
+    {
+     "kind": "bow",
+     "amp_um": 6.382715747046724,
+     "dir_deg": 267.74306905903507
+    }
+   ],
+   "B_um": [
+    [
+     -8.051,
+     0.898
+    ],
+    [
+     -14.566,
+     3.364
+    ],
+    [
+     -19.292,
+     -1.944
+    ],
+    [
+     -9.587,
+     9.216
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 44,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 15.0,
+     "dir_deg": 35.0
+    },
+    {
+     "kind": "waist",
+     "amp_ppm": 45.0
+    }
+   ],
+   "B_um": [
+    [
+     -6.896,
+     1.558
+    ],
+    [
+     -12.429,
+     5.561
+    ],
+    [
+     -25.089,
+     2.82
+    ],
+    [
+     -9.403,
+     9.078
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 45,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 15.492817248661533,
+     "dir_deg": 204.9847559411599
+    }
+   ],
+   "B_um": [
+    [
+     -6.533,
+     1.127
+    ],
+    [
+     -10.686,
+     7.371
+    ],
+    [
+     -21.831,
+     4.546
+    ],
+    [
+     -11.087,
+     10.307
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 46,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "barrel",
+   "components": [
+    {
+     "kind": "barrel",
+     "amp_ppm": 43.790629095052196
+    }
+   ],
+   "B_um": [
+    [
+     -9.217,
+     -2.618
+    ],
+    [
+     -15.861,
+     3.481
+    ],
+    [
+     -20.708,
+     1.152
+    ],
+    [
+     -6.989,
+     9.781
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 47,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.778194239858627,
+     "dir_deg": 351.5118607852175
+    }
+   ],
+   "B_um": [
+    [
+     -6.448,
+     2.6
+    ],
+    [
+     -14.774,
+     7.455
+    ],
+    [
+     -20.878,
+     2.475
+    ],
+    [
+     -10.775,
+     11.84
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 48,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 15.193557637771706,
+     "dir_deg": 129.39545479150348
+    }
+   ],
+   "B_um": [
+    [
+     -6.848,
+     0.035
+    ],
+    [
+     -13.971,
+     5.078
+    ],
+    [
+     -22.674,
+     4.609
+    ],
+    [
+     -13.525,
+     10.899
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 49,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -10.085,
+     2.79
+    ],
+    [
+     -12.386,
+     4.084
+    ],
+    [
+     -21.011,
+     6.342
+    ],
+    [
+     -10.424,
+     10.179
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 50,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 7.27121947376286,
+     "dir_deg": 0.5504049291679625
+    },
+    {
+     "kind": "bow",
+     "amp_um": 5.795453418977425,
+     "dir_deg": 38.243927622219374
+    }
+   ],
+   "B_um": [
+    [
+     -7.077,
+     3.519
+    ],
+    [
+     -11.932,
+     4.493
+    ],
+    [
+     -24.156,
+     7.99
+    ],
+    [
+     -14.641,
+     11.944
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 51,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 18.843880425329843,
+     "dir_deg": 5.650009481081004
+    }
+   ],
+   "B_um": [
+    [
+     -3.993,
+     3.149
+    ],
+    [
+     -15.703,
+     4.706
+    ],
+    [
+     -25.183,
+     7.534
+    ],
+    [
+     -12.399,
+     9.145
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 52,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -5.427,
+     2.542
+    ],
+    [
+     -20.284,
+     6.302
+    ],
+    [
+     -24.253,
+     4.348
+    ],
+    [
+     -14.404,
+     10.054
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 53,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -10.784,
+     4.315
+    ],
+    [
+     -14.018,
+     4.637
+    ],
+    [
+     -25.05,
+     5.729
+    ],
+    [
+     -13.645,
+     10.505
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 54,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 10.09846591466126,
+     "dir_deg": 28.021955129844454
+    }
+   ],
+   "B_um": [
+    [
+     -6.996,
+     3.117
+    ],
+    [
+     -14.941,
+     6.996
+    ],
+    [
+     -25.869,
+     5.808
+    ],
+    [
+     -10.18,
+     9.032
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 55,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -10.429,
+     1.289
+    ],
+    [
+     -17.366,
+     5.232
+    ],
+    [
+     -25.484,
+     6.761
+    ],
+    [
+     -13.701,
+     13.088
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 56,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 18.765217607683763,
+     "dir_deg": 269.7049409547826
+    },
+    {
+     "kind": "bow",
+     "amp_um": 5.418429930405512,
+     "dir_deg": 251.51596433633608
+    }
+   ],
+   "B_um": [
+    [
+     -11.01,
+     7.942
+    ],
+    [
+     -15.795,
+     10.489
+    ],
+    [
+     -25.658,
+     2.714
+    ],
+    [
+     -16.058,
+     12.189
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 57,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 1.6374678567054988,
+     "dir_deg": 292.59796908157324
+    }
+   ],
+   "B_um": [
+    [
+     -12.547,
+     0.776
+    ],
+    [
+     -16.071,
+     5.308
+    ],
+    [
+     -26.728,
+     5.534
+    ],
+    [
+     -15.083,
+     15.02
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 58,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 14.408516654990864,
+     "dir_deg": 196.40337944823597
+    }
+   ],
+   "B_um": [
+    [
+     -7.857,
+     8.583
+    ],
+    [
+     -18.048,
+     6.461
+    ],
+    [
+     -25.546,
+     9.171
+    ],
+    [
+     -12.782,
+     10.372
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 59,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -10.058,
+     7.236
+    ],
+    [
+     -17.577,
+     9.618
+    ],
+    [
+     -26.231,
+     6.764
+    ],
+    [
+     -13.69,
+     13.627
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ03",
+   "bar_id": 60,
+   "roll_id": "R2",
+   "epoch": 1,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 17.783473059578778,
+     "dir_deg": 332.99145394495184
+    },
+    {
+     "kind": "bow",
+     "amp_um": 3.301038076343798,
+     "dir_deg": 326.14760845383097
+    }
+   ],
+   "B_um": [
+    [
+     -9.946,
+     3.383
+    ],
+    [
+     -17.513,
+     8.553
+    ],
+    [
+     -27.291,
+     1.753
+    ],
+    [
+     -12.273,
+     13.596
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 1,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 13.354942148870492,
+     "dir_deg": 148.78664977373046
+    }
+   ],
+   "B_um": [
+    [
+     3.978,
+     -4.231
+    ],
+    [
+     0.516,
+     -2.213
+    ],
+    [
+     1.937,
+     -0.92
+    ],
+    [
+     0.664,
+     0.127
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 2,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     -2.688,
+     4.976
+    ],
+    [
+     -0.556,
+     -0.192
+    ],
+    [
+     1.296,
+     -2.489
+    ],
+    [
+     -2.719,
+     1.221
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 3,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 39.64299155657773
+    }
+   ],
+   "B_um": [
+    [
+     3.987,
+     -1.824
+    ],
+    [
+     1.106,
+     1.91
+    ],
+    [
+     -1.643,
+     0.178
+    ],
+    [
+     1.084,
+     0.918
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 4,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 2.4466552271730313,
+     "dir_deg": 222.887372784205
+    }
+   ],
+   "B_um": [
+    [
+     2.147,
+     3.675
+    ],
+    [
+     -0.663,
+     -1.12
+    ],
+    [
+     2.577,
+     0.929
+    ],
+    [
+     1.127,
+     -0.019
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 5,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.1500194944921684,
+     "dir_deg": 159.2326597147732
+    }
+   ],
+   "B_um": [
+    [
+     -0.682,
+     1.035
+    ],
+    [
+     2.294,
+     0.236
+    ],
+    [
+     1.417,
+     -2.005
+    ],
+    [
+     0.466,
+     -0.999
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 6,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 6.34099823372649,
+     "dir_deg": 101.60892857043349
+    },
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 1.834727027498822,
+     "dir_deg": 105.42608942165438
+    }
+   ],
+   "B_um": [
+    [
+     1.408,
+     0.505
+    ],
+    [
+     3.083,
+     -7.09
+    ],
+    [
+     1.773,
+     -1.343
+    ],
+    [
+     0.38,
+     -1.953
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 7,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.88773329955829,
+     "dir_deg": 243.8863232190054
+    }
+   ],
+   "B_um": [
+    [
+     0.745,
+     1.317
+    ],
+    [
+     -0.665,
+     2.037
+    ],
+    [
+     1.94,
+     -0.941
+    ],
+    [
+     2.084,
+     -1.353
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 8,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.859422783727717,
+     "dir_deg": 41.43625078684752
+    }
+   ],
+   "B_um": [
+    [
+     -1.342,
+     2.621
+    ],
+    [
+     2.023,
+     1.445
+    ],
+    [
+     0.115,
+     1.751
+    ],
+    [
+     0.825,
+     0.973
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 9,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     2.111,
+     -5.209
+    ],
+    [
+     2.975,
+     0.49
+    ],
+    [
+     2.888,
+     0.08
+    ],
+    [
+     0.958,
+     -1.736
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 10,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "barrel",
+   "components": [
+    {
+     "kind": "barrel",
+     "amp_ppm": 41.17128132507998
+    }
+   ],
+   "B_um": [
+    [
+     2.299,
+     0.059
+    ],
+    [
+     3.847,
+     -0.13
+    ],
+    [
+     2.522,
+     -3.785
+    ],
+    [
+     -3.908,
+     -0.566
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 11,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.761842715585691,
+     "dir_deg": 209.26110120263743
+    }
+   ],
+   "B_um": [
+    [
+     2.207,
+     -2.162
+    ],
+    [
+     3.002,
+     -1.295
+    ],
+    [
+     0.581,
+     -1.556
+    ],
+    [
+     -1.108,
+     -1.633
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 12,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     1.203,
+     -1.444
+    ],
+    [
+     0.451,
+     2.316
+    ],
+    [
+     2.512,
+     0.19
+    ],
+    [
+     1.858,
+     -2.022
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 13,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 42.16628931749642
+    }
+   ],
+   "B_um": [
+    [
+     5.771,
+     -0.779
+    ],
+    [
+     0.821,
+     -5.61
+    ],
+    [
+     3.233,
+     -0.126
+    ],
+    [
+     2.855,
+     2.456
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 14,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 2.16470402333743,
+     "dir_deg": 268.5366891156361
+    }
+   ],
+   "B_um": [
+    [
+     1.141,
+     -2.378
+    ],
+    [
+     2.115,
+     -1.129
+    ],
+    [
+     5.01,
+     -1.007
+    ],
+    [
+     3.856,
+     -0.218
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 15,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 6.445373389130359,
+     "dir_deg": 217.89196761667745
+    }
+   ],
+   "B_um": [
+    [
+     0.877,
+     2.293
+    ],
+    [
+     2.498,
+     -2.746
+    ],
+    [
+     1.498,
+     -2.126
+    ],
+    [
+     2.321,
+     -1.308
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 16,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 2.225372807806687,
+     "dir_deg": 349.38797983030594
+    }
+   ],
+   "B_um": [
+    [
+     4.152,
+     -0.592
+    ],
+    [
+     -0.114,
+     -0.249
+    ],
+    [
+     1.499,
+     -0.108
+    ],
+    [
+     3.175,
+     0.002
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 17,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     4.873,
+     -5.383
+    ],
+    [
+     5.12,
+     -2.718
+    ],
+    [
+     4.197,
+     1.55
+    ],
+    [
+     1.772,
+     0.644
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 18,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     2.587,
+     -2.285
+    ],
+    [
+     2.124,
+     -1.356
+    ],
+    [
+     3.738,
+     -1.467
+    ],
+    [
+     4.142,
+     -1.067
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 19,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     3.071,
+     -1.599
+    ],
+    [
+     2.567,
+     0.301
+    ],
+    [
+     2.611,
+     -3.938
+    ],
+    [
+     6.945,
+     -0.89
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 20,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     4.953,
+     -1.468
+    ],
+    [
+     5.418,
+     -1.079
+    ],
+    [
+     5.599,
+     -2.627
+    ],
+    [
+     5.897,
+     2.302
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 21,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 2.8355356368630114,
+     "dir_deg": 318.7612199505372
+    },
+    {
+     "kind": "twist",
+     "rate_urad_per_layer": -0.9992640131130502
+    }
+   ],
+   "B_um": [
+    [
+     1.44,
+     0.261
+    ],
+    [
+     5.284,
+     1.437
+    ],
+    [
+     3.992,
+     -0.627
+    ],
+    [
+     5.44,
+     -1.164
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 22,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 4.966787203146062,
+     "dir_deg": 147.47327157745167
+    }
+   ],
+   "B_um": [
+    [
+     7.283,
+     0.371
+    ],
+    [
+     8.427,
+     -3.527
+    ],
+    [
+     8.015,
+     -2.993
+    ],
+    [
+     5.608,
+     -4.495
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 23,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     3.446,
+     0.913
+    ],
+    [
+     6.009,
+     -1.788
+    ],
+    [
+     4.378,
+     -1.389
+    ],
+    [
+     4.299,
+     -0.025
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 24,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "barrel",
+   "components": [
+    {
+     "kind": "barrel",
+     "amp_ppm": 23.25607584922288
+    }
+   ],
+   "B_um": [
+    [
+     3.696,
+     -4.153
+    ],
+    [
+     6.02,
+     -1.716
+    ],
+    [
+     7.421,
+     0.793
+    ],
+    [
+     6.441,
+     1.171
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 25,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "twist",
+   "components": [
+    {
+     "kind": "twist",
+     "rate_urad_per_layer": 1.3767864338118538
+    }
+   ],
+   "B_um": [
+    [
+     5.432,
+     -1.15
+    ],
+    [
+     6.052,
+     -0.587
+    ],
+    [
+     3.303,
+     -3.206
+    ],
+    [
+     4.652,
+     -1.932
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 26,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 5.318593013571268,
+     "dir_deg": 241.77293887260436
+    }
+   ],
+   "B_um": [
+    [
+     4.68,
+     -3.569
+    ],
+    [
+     2.912,
+     -4.077
+    ],
+    [
+     3.549,
+     -0.813
+    ],
+    [
+     5.272,
+     4.373
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 27,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.68969020987775,
+     "dir_deg": 355.8083870789209
+    }
+   ],
+   "B_um": [
+    [
+     5.432,
+     1.327
+    ],
+    [
+     0.42,
+     -2.783
+    ],
+    [
+     5.226,
+     0.296
+    ],
+    [
+     6.005,
+     -1.31
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 28,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "twist",
+   "components": [
+    {
+     "kind": "twist",
+     "rate_urad_per_layer": 0.6153361131857489
+    }
+   ],
+   "B_um": [
+    [
+     6.474,
+     -1.848
+    ],
+    [
+     2.041,
+     -2.127
+    ],
+    [
+     4.009,
+     -1.452
+    ],
+    [
+     3.048,
+     -2.421
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 29,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 38.36150741923123
+    },
+    {
+     "kind": "bow",
+     "amp_um": 6.276921896443304,
+     "dir_deg": 129.4140945592668
+    }
+   ],
+   "B_um": [
+    [
+     4.231,
+     -0.67
+    ],
+    [
+     2.552,
+     -0.514
+    ],
+    [
+     5.228,
+     -6.148
+    ],
+    [
+     5.564,
+     -3.875
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 30,
+   "roll_id": "R1",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     6.005,
+     -0.02
+    ],
+    [
+     5.036,
+     -4.688
+    ],
+    [
+     7.722,
+     1.378
+    ],
+    [
+     4.99,
+     -1.441
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 31,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     5.059,
+     -1.791
+    ],
+    [
+     10.64,
+     4.268
+    ],
+    [
+     18.734,
+     2.201
+    ],
+    [
+     10.072,
+     -5.51
+    ]
+   ],
+   "disturbances": [
+    {
+     "kind": "mark_misdetect",
+     "stacking_num": 234,
+     "fp": "FP3_Y",
+     "delta_um": 200.0
+    }
+   ]
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 32,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 2.9278053763530516,
+     "dir_deg": 62.869122154223895
+    }
+   ],
+   "B_um": [
+    [
+     2.943,
+     -0.727
+    ],
+    [
+     4.004,
+     -2.566
+    ],
+    [
+     16.761,
+     5.096
+    ],
+    [
+     11.691,
+     -3.693
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 33,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.6726747777810917,
+     "dir_deg": 5.372816815857453
+    }
+   ],
+   "B_um": [
+    [
+     4.835,
+     2.299
+    ],
+    [
+     10.558,
+     -0.015
+    ],
+    [
+     13.2,
+     0.807
+    ],
+    [
+     10.615,
+     -4.244
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 34,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 2.4610504313975996,
+     "dir_deg": 225.34813745133064
+    }
+   ],
+   "B_um": [
+    [
+     6.518,
+     0.882
+    ],
+    [
+     5.728,
+     -0.325
+    ],
+    [
+     12.57,
+     6.907
+    ],
+    [
+     5.828,
+     -5.32
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 35,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 2.836784930728885,
+     "dir_deg": 297.8634108477865
+    }
+   ],
+   "B_um": [
+    [
+     6.991,
+     -1.654
+    ],
+    [
+     8.931,
+     1.421
+    ],
+    [
+     13.761,
+     -0.205
+    ],
+    [
+     11.167,
+     -6.677
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 36,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "bow",
+   "components": [
+    {
+     "kind": "bow",
+     "amp_um": 7.163065538131746,
+     "dir_deg": 130.35654116931732
+    }
+   ],
+   "B_um": [
+    [
+     4.39,
+     -4.033
+    ],
+    [
+     8.563,
+     -0.787
+    ],
+    [
+     16.093,
+     4.564
+    ],
+    [
+     9.483,
+     -3.998
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 37,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "tilt",
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 8.168376451450625,
+     "dir_deg": 179.62392907135566
+    }
+   ],
+   "B_um": [
+    [
+     4.425,
+     -0.955
+    ],
+    [
+     8.938,
+     -2.091
+    ],
+    [
+     18.341,
+     2.972
+    ],
+    [
+     10.475,
+     -8.129
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 38,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 0.6683268438181411,
+     "dir_deg": 22.188621213313624
+    },
+    {
+     "kind": "bow",
+     "amp_um": 5.298998126681612,
+     "dir_deg": 25.84662759330978
+    }
+   ],
+   "B_um": [
+    [
+     3.658,
+     -3.129
+    ],
+    [
+     7.501,
+     -1.76
+    ],
+    [
+     19.649,
+     3.981
+    ],
+    [
+     12.831,
+     -4.772
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 39,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.605831053342484,
+     "dir_deg": 41.246239434796976
+    }
+   ],
+   "B_um": [
+    [
+     2.856,
+     -1.454
+    ],
+    [
+     10.83,
+     0.331
+    ],
+    [
+     18.323,
+     2.881
+    ],
+    [
+     9.981,
+     -6.662
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 40,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.5313394470041963,
+     "dir_deg": 278.2904908385194
+    }
+   ],
+   "B_um": [
+    [
+     5.637,
+     -0.763
+    ],
+    [
+     10.097,
+     0.668
+    ],
+    [
+     16.628,
+     4.519
+    ],
+    [
+     9.399,
+     -7.124
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 41,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.2661177063967055,
+     "dir_deg": 164.37529260878216
+    }
+   ],
+   "B_um": [
+    [
+     5.963,
+     -2.32
+    ],
+    [
+     9.73,
+     -3.337
+    ],
+    [
+     20.023,
+     1.533
+    ],
+    [
+     10.852,
+     -7.777
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 42,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.806087125122514,
+     "dir_deg": 155.1488791635778
+    }
+   ],
+   "B_um": [
+    [
+     4.564,
+     -1.527
+    ],
+    [
+     13.274,
+     -2.276
+    ],
+    [
+     19.392,
+     2.553
+    ],
+    [
+     13.198,
+     -4.751
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 43,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 3.0958009196796796,
+     "dir_deg": 216.09275645129344
+    }
+   ],
+   "B_um": [
+    [
+     4.316,
+     0.395
+    ],
+    [
+     12.592,
+     -1.179
+    ],
+    [
+     19.462,
+     2.973
+    ],
+    [
+     10.842,
+     -3.947
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 44,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 43.82854723608969
+    }
+   ],
+   "B_um": [
+    [
+     8.489,
+     0.935
+    ],
+    [
+     9.708,
+     -1.915
+    ],
+    [
+     18.907,
+     -2.688
+    ],
+    [
+     7.015,
+     -7.207
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 45,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 36.718401746581506
+    }
+   ],
+   "B_um": [
+    [
+     4.113,
+     -0.266
+    ],
+    [
+     11.722,
+     -1.791
+    ],
+    [
+     20.95,
+     1.335
+    ],
+    [
+     10.755,
+     -6.841
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 46,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.4414582987867677,
+     "dir_deg": 132.7524995157475
+    }
+   ],
+   "B_um": [
+    [
+     7.876,
+     -1.056
+    ],
+    [
+     10.003,
+     1.977
+    ],
+    [
+     16.757,
+     2.738
+    ],
+    [
+     12.779,
+     -5.09
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 47,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     8.568,
+     -0.16
+    ],
+    [
+     13.219,
+     -2.947
+    ],
+    [
+     19.756,
+     -1.764
+    ],
+    [
+     12.798,
+     -3.748
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 48,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "periodic",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 1.9259993522927266,
+     "dir_deg": 273.59293296629477
+    }
+   ],
+   "B_um": [
+    [
+     6.044,
+     -3.18
+    ],
+    [
+     10.067,
+     -2.904
+    ],
+    [
+     21.376,
+     2.358
+    ],
+    [
+     11.291,
+     -6.167
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 49,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     10.226,
+     -1.273
+    ],
+    [
+     13.09,
+     -6.512
+    ],
+    [
+     20.785,
+     2.002
+    ],
+    [
+     7.635,
+     -4.812
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 50,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.0282870346929633,
+     "dir_deg": 17.49545767466971
+    }
+   ],
+   "B_um": [
+    [
+     4.657,
+     -0.832
+    ],
+    [
+     12.713,
+     -1.347
+    ],
+    [
+     21.706,
+     6.028
+    ],
+    [
+     10.483,
+     -1.207
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 51,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "waist",
+   "components": [
+    {
+     "kind": "waist",
+     "amp_ppm": 27.230250168369952
+    }
+   ],
+   "B_um": [
+    [
+     3.78,
+     -0.866
+    ],
+    [
+     10.354,
+     -0.27
+    ],
+    [
+     24.196,
+     3.543
+    ],
+    [
+     12.998,
+     -4.643
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 52,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.976555583320106,
+     "dir_deg": 185.06534411672
+    }
+   ],
+   "B_um": [
+    [
+     4.78,
+     -2.735
+    ],
+    [
+     11.024,
+     -2.132
+    ],
+    [
+     17.488,
+     3.049
+    ],
+    [
+     15.124,
+     -3.107
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 53,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "bow",
+   "components": [
+    {
+     "kind": "bow",
+     "amp_um": 6.9341016316816955,
+     "dir_deg": 22.458729589816848
+    }
+   ],
+   "B_um": [
+    [
+     6.531,
+     0.091
+    ],
+    [
+     12.972,
+     -3.01
+    ],
+    [
+     23.526,
+     -1.267
+    ],
+    [
+     13.279,
+     -4.621
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 54,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.5224932798086765,
+     "dir_deg": 121.32238279021661
+    }
+   ],
+   "B_um": [
+    [
+     8.109,
+     -3.584
+    ],
+    [
+     16.944,
+     -4.68
+    ],
+    [
+     20.593,
+     5.044
+    ],
+    [
+     12.873,
+     -5.28
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 55,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "barrel",
+   "components": [
+    {
+     "kind": "barrel",
+     "amp_ppm": 28.688302348533767
+    }
+   ],
+   "B_um": [
+    [
+     7.994,
+     -0.433
+    ],
+    [
+     13.756,
+     2.796
+    ],
+    [
+     23.041,
+     3.401
+    ],
+    [
+     13.514,
+     -9.099
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 56,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "periodic",
+     "amp_um": 3.0,
+     "period_layers": 31.4,
+     "phase_rad": 3.353640998193426,
+     "dir_deg": 116.09854917407385
+    },
+    {
+     "kind": "bow",
+     "amp_um": 5.969401625577376,
+     "dir_deg": 47.267018266967725
+    }
+   ],
+   "B_um": [
+    [
+     3.312,
+     -2.618
+    ],
+    [
+     13.158,
+     -3.398
+    ],
+    [
+     18.782,
+     3.242
+    ],
+    [
+     13.48,
+     -6.167
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 57,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 4.472155375120345,
+     "dir_deg": 214.42128198279562
+    }
+   ],
+   "B_um": [
+    [
+     9.626,
+     -3.525
+    ],
+    [
+     13.301,
+     1.756
+    ],
+    [
+     24.412,
+     1.253
+    ],
+    [
+     11.673,
+     -5.748
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 58,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "mixed",
+   "components": [
+    {
+     "kind": "twist",
+     "rate_urad_per_layer": 1.5981790279799943
+    },
+    {
+     "kind": "barrel",
+     "amp_ppm": 22.93024662378048
+    }
+   ],
+   "B_um": [
+    [
+     8.229,
+     -1.393
+    ],
+    [
+     11.709,
+     1.972
+    ],
+    [
+     21.379,
+     2.539
+    ],
+    [
+     14.052,
+     -5.247
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 59,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "zigzag",
+   "components": [
+    {
+     "kind": "zigzag",
+     "offset_um": 3.722980775622216,
+     "dir_deg": 270.1190829192108
+    }
+   ],
+   "B_um": [
+    [
+     13.693,
+     -3.041
+    ],
+    [
+     11.669,
+     -1.606
+    ],
+    [
+     22.327,
+     3.377
+    ],
+    [
+     13.391,
+     -6.594
+    ]
+   ],
+   "disturbances": []
+  },
+  {
+   "equip_id": "EQ04",
+   "bar_id": 60,
+   "roll_id": "R2",
+   "epoch": 0,
+   "case": "normal",
+   "components": [],
+   "B_um": [
+    [
+     9.521,
+     -2.245
+    ],
+    [
+     16.387,
+     0.442
+    ],
+    [
+     22.15,
+     0.789
+    ],
+    [
+     15.113,
+     -5.755
+    ]
+   ],
+   "disturbances": []
+  }
+ ]
+}
