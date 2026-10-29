@@ -1,0 +1,247 @@
+"""Engine validation against the synthetic manifest (ground truth), reference invariance
+(design §4.5) and outlier robustness."""
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from barshape import decompose, indices, io, pipeline, reference
+
+
+@pytest.fixture(scope="session")
+def meta(synth):
+    return io.load_meta(synth["meta"])
+
+
+@pytest.fixture(scope="session")
+def dataset(synth):
+    return pipeline.build(synth["raw"], synth["meta"])
+
+
+@pytest.fixture(scope="session")
+def truth(synth):
+    return {(b["equip_id"], b["bar_id"]): b for b in synth["manifest"]["bars"]}
+
+
+def _feat(dataset, eq, bar):
+    bf = dataset.bar_features
+    return bf[(bf.equip_id == eq) & (bf.bar_id == bar)].iloc[0]
+
+
+def _components(b, kind):
+    return [c for c in b["components"] if c["kind"] == kind]
+
+
+# ---------- io ----------
+
+def test_parse_filename():
+    assert io.parse_filename("EQ03_BAR0044.csv") == ("EQ03", 44)
+    with pytest.raises(io.RawFormatError):
+        io.parse_filename("EQ3_BAR44.csv")
+
+
+def test_read_bar_rejects_wrong_columns(tmp_path):
+    p = tmp_path / "EQ01_BAR0001.csv"
+    p.write_text("Stacking_num,FP1_X\n1,0.0\n")
+    with pytest.raises(io.RawFormatError):
+        io.read_bar(p)
+
+
+def test_missing_layers_flagged(synth, truth):
+    key, b = next((k, b) for k, b in truth.items() if any(d["kind"] == "missing_layers" for d in b["disturbances"]))
+    bar = io.read_bar(synth["raw"] / f"{key[0]}_BAR{key[1]:04d}.csv")
+    assert bar.flags["missing_layers"] == b["disturbances"][0]["stacking_num"]
+
+
+# ---------- decomposition: exact recovery without noise ----------
+
+def test_closed_form_recovers_affine(gen):
+    a = b = 5000.0
+    p = decompose.arms(a, b)
+    lp = {"tx": np.array([3.0]), "ty": np.array([-2.0]), "theta": np.array([40.0]),
+          "sx": np.array([25.0]), "sy": np.array([-15.0]), "gamma": np.array([7.0])}
+    d = gen.project_to_corners(lp, p)
+    out = decompose.closed_form(d, a, b)
+    for k in lp:
+        assert out[k][0] == pytest.approx(lp[k][0], abs=1e-9)
+    assert out["residual"][0] == pytest.approx(0, abs=1e-9)
+
+
+# ---------- (a) ground-truth recovery ----------
+
+def test_tilt_magnitude_and_direction(dataset, truth):
+    n = 0
+    for key, b in truth.items():
+        for c in _components(b, "tilt"):
+            f = _feat(dataset, *key)
+            true = c["rate_um_per_100"] / 100
+            assert f.tilt_um_per_layer == pytest.approx(true, rel=0.15), key
+            ddir = (f.tilt_dir_deg - c["dir_deg"] + 180) % 360 - 180
+            assert abs(ddir) < 0.15 * 90, key
+            n += 1
+    assert n >= 20
+
+
+def test_scale_profile_sign(dataset, truth):
+    checked = detected = total = 0
+    for key, b in truth.items():
+        for kind, sign in (("waist", -1), ("barrel", 1)):
+            for c in _components(b, kind):
+                f = _feat(dataset, *key)
+                total += 1
+                detected += kind in f.shape_kinds.split(",")
+                if c["amp_ppm"] >= 30:
+                    assert np.sign(f.scale_profile_ppm) == sign, key
+                    checked += 1
+    assert checked >= 5
+    print(f"waist/barrel label recall {detected}/{total}")
+
+
+def test_zigzag_detection_rate(dataset, truth):
+    keys = [k for k, b in truth.items() if _components(b, "zigzag")]
+    hit = sum("zigzag" in _feat(dataset, *k).shape_kinds.split(",") for k in keys)
+    assert len(keys) >= 10
+    assert hit / len(keys) >= 0.9
+    for k in keys:
+        f = _feat(dataset, *k)
+        assert f.zigzag_rho1 < -0.6 and f.zigzag_sign_rate > 0.8, k
+    normals = [k for k, b in truth.items() if b["case"] == "normal"]
+    false = sum("zigzag" in _feat(dataset, *k).shape_kinds.split(",") for k in normals)
+    assert false == 0
+
+
+def test_twist_rate(dataset, truth):
+    for key, b in truth.items():
+        for c in _components(b, "twist"):
+            f = _feat(dataset, *key)
+            assert f.twist_urad_per_layer == pytest.approx(c["rate_urad_per_layer"], rel=0.15), key
+
+
+def test_periodic_wavelength(dataset, truth):
+    keys = [k for k, b in truth.items() if _components(b, "periodic")]
+    assert keys
+    for k in keys:
+        f = _feat(dataset, *k)
+        assert f.period_wavelength_mm == pytest.approx(314.0, rel=0.05), k
+        assert f.period_amp_um == pytest.approx(3.0, rel=0.15), k
+
+
+def test_eq03_bar44_acceptance(dataset):
+    f = _feat(dataset, "EQ03", 44)
+    assert f.shape_label == "mixed"
+    assert set(f.shape_kinds.split(",")) == {"tilt", "waist"}
+
+
+def test_label_accuracy_excluding_scale_noise(dataset, truth):
+    """Non-scale shape kinds must match the manifest exactly on every bar."""
+    scale = {"waist", "barrel"}
+    for key, b in truth.items():
+        true = {c["kind"] for c in b["components"]} - scale
+        got = set(filter(None, _feat(dataset, *key).shape_kinds.split(","))) - scale
+        assert got == true, (key, true, got)
+
+
+# ---------- epochs ----------
+
+def test_epochs_detected_only_eq03(dataset, synth, meta):
+    # detection alone (maintenance log ignored)
+    bf = dataset.bar_features
+    for eq, g in bf.groupby("equip_id"):
+        g = g.sort_values("bar_id")
+        B = g[[c for c in g.columns if c.startswith("r0_")]].to_numpy()
+        ev = reference.detect_epochs(B, g.bar_id.to_numpy())
+        assert [e["bar_after"] for e in ev] == ([31] if eq == "EQ03" else []), eq
+    eq03 = bf[bf.equip_id == "EQ03"]
+    assert (eq03[eq03.bar_id >= 31].epoch_id == "EQ03-E1").all()
+    assert (eq03[eq03.bar_id < 31].epoch_id == "EQ03-E0").all()
+
+
+def test_roll_reset_not_detected():
+    rng = np.random.default_rng(0)
+    bars = np.arange(1, 61)
+    B = 0.6 * (bars - 1)[:, None] * np.ones(8) + rng.normal(0, 2, (60, 8))
+    B[30:] += 10.0  # roll reset at bar 31, every channel
+    assert reference.detect_epochs(B, bars) == []
+
+
+def test_uncentred_tilt_bar_not_detected(synth, meta):
+    """A bar whose L is not centred (tilt 20 µm/100 layers → ~60 µm median shift) must not
+    create an epoch, even right at the roll boundary."""
+    rows = []
+    for n in range(1, 61):
+        bar = io.read_bar(synth["raw"] / f"EQ01_BAR{n:04d}.csv")
+        fp = bar.fp[:, meta.corner_order()]
+        if n in (20, 30):
+            ramp = 0.20 * (bar.layer_idx - 1)
+            dirv = np.array([np.cos(0.7), np.sin(0.7)])
+            fp = fp + ramp[:, None, None] * dirv[None, None, :]
+        rows.append(reference.r0_median(fp).reshape(-1))
+    assert reference.detect_epochs(np.array(rows), np.arange(1, 61)) == []
+
+
+def test_step_window_truncation():
+    bars = np.arange(1, 11)
+    d = reference.step_statistic(np.zeros((10, 2)), window=5, min_side=3)
+    assert np.isnan(d[:3]).all() and np.isnan(d[8:]).all() and not np.isnan(d[3:8]).any()
+    assert bars.size == 10
+
+
+# ---------- (b) reference invariance (design §4.5) ----------
+
+def test_invariant_under_camera_offsets(synth, meta):
+    bar = io.read_bar(synth["raw"] / "EQ03_BAR0044.csv")
+    fp = bar.fp[:, meta.corner_order()]
+    rng = np.random.default_rng(1)
+    base = pipeline.analyze_fp(bar.layer_idx, fp, meta)[4]
+    # C-offset: arbitrary constant per corner/axis added to raw FP
+    shifted = pipeline.analyze_fp(bar.layer_idx, fp + rng.uniform(-500, 500, (4, 2)), meta)[4]
+    # reference switch: R0' (early layers) instead of R0, plus extra arbitrary constants
+    ref = reference.r0_early(fp, 20) + rng.uniform(-30, 30, (4, 2))
+    reref = pipeline.analyze_fp(bar.layer_idx, fp, meta, ref=ref)[4]
+    for k in indices.REFERENCE_INVARIANT:
+        assert shifted[k] == pytest.approx(base[k], rel=1e-9, abs=1e-9), k
+        tol = 2e-3 if k in ("overlap_ratio", "union_to_nominal") else 1e-6
+        if k == "tilt_dir_deg":
+            assert abs((reref[k] - base[k] + 180) % 360 - 180) < 1e-6
+        else:
+            assert reref[k] == pytest.approx(base[k], rel=tol, abs=tol), k
+
+
+# ---------- (c) mark mis-detection robustness ----------
+
+@pytest.mark.parametrize("bar_key", [("EQ03", 44), ("EQ01", 1)])
+def test_injected_spike_is_flagged_and_harmless(synth, meta, bar_key):
+    eq, n = bar_key
+    bar = io.read_bar(synth["raw"] / f"{eq}_BAR{n:04d}.csv")
+    fp = bar.fp[:, meta.corner_order()]
+    _, _, oc0, _, base = pipeline.analyze_fp(bar.layer_idx, fp, meta)
+    spiked = fp.copy()
+    spiked[250, 2, 1] += 200.0
+    _, _, oc1, _, after = pipeline.analyze_fp(bar.layer_idx, spiked, meta)
+    assert oc1[250] == 2 and (oc0 < 0).all()
+    assert (oc1 >= 0).sum() == 1
+    for k, tol in [("tilt_um_per_layer", 0.01), ("bow_um", 0.05), ("scale_profile_ppm", 2.0),
+                   ("twist_urad_per_layer", 0.01), ("zigzag_amp_um", 0.05), ("overlap_ratio", 1e-3)]:
+        assert after[k] == pytest.approx(base[k], abs=tol), k
+    assert after["shape_kinds"] == base["shape_kinds"]
+
+
+def test_generated_spike_flagged(dataset, truth):
+    key, b = next((k, b) for k, b in truth.items() if any(d["kind"] == "mark_misdetect" for d in b["disturbances"]))
+    f = _feat(dataset, *key)
+    q = json.loads(f.quality)
+    assert q["outlier_layers"] == [b["disturbances"][0]["stacking_num"]]
+    assert bool(f.measurement_suspect)
+    assert dataset.bar_features.n_outlier_layers.sum() == 1
+
+
+# ---------- pipeline cache ----------
+
+def test_pipeline_cache(synth, tmp_path):
+    ds1 = pipeline.run(synth["raw"], synth["meta"], tmp_path)
+    ds2 = pipeline.run(synth["raw"], synth["meta"], tmp_path)
+    assert ds1.key == ds2.key
+    pd.testing.assert_frame_equal(ds1.bar_features, ds2.bar_features)
+    assert len(ds2.layer_disp) == 240 * 600 - 2

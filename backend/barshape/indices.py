@@ -1,0 +1,241 @@
+"""Bar-level z-profile shape indices (design v0.2 §4.3-4.4, spec docs/D2_shape_index_spec.md).
+
+Inputs are per-layer decomposition parameters from `decompose.closed_form` and the
+layer numbers z (Stacking_num, may have gaps). Units: µm, ppm, µrad, layers.
+"""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+from shapely.geometry import Polygon
+
+from .decompose import arms
+
+THRESHOLDS_PATH = Path(__file__).with_name("thresholds.json")
+SHAPE_KINDS = ["tilt", "bow", "waist", "barrel", "zigzag", "twist", "periodic"]
+
+
+@lru_cache(maxsize=1)
+def thresholds() -> dict:
+    return json.loads(THRESHOLDS_PATH.read_text())
+
+
+def _centered(z: np.ndarray) -> tuple[np.ndarray, float, float]:
+    zc = (z.min() + z.max()) / 2.0
+    half = max((z.max() - z.min()) / 2.0, 1.0)
+    return (z - zc) / half, zc, half
+
+
+def _fit(u: np.ndarray, y: np.ndarray, deg: int) -> tuple[np.ndarray, np.ndarray]:
+    """Least squares polynomial in u; returns (coef low→high, residual)."""
+    V = np.vander(u, deg + 1, increasing=True)
+    coef, *_ = np.linalg.lstsq(V, y, rcond=None)
+    return coef, y - V @ coef
+
+
+def _fit_se(u: np.ndarray, y: np.ndarray, deg: int) -> tuple[np.ndarray, np.ndarray]:
+    V = np.vander(u, deg + 1, increasing=True)
+    coef, *_ = np.linalg.lstsq(V, y, rcond=None)
+    r = y - V @ coef
+    dof = max(len(y) - deg - 1, 1)
+    cov = np.linalg.inv(V.T @ V) * (r @ r) / dof
+    return coef, np.sqrt(np.diag(cov))
+
+
+def _on_grid(z: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Linear interpolation onto the full integer layer grid (fills missing layers)."""
+    grid = np.arange(int(z.min()), int(z.max()) + 1)
+    return grid, np.interp(grid, z, y)
+
+
+def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: float) -> dict:
+    """Tilt, Bow, Zigzag, Periodicity, Envelope from the centre trajectory c(z) = (t_x, t_y)."""
+    z = np.asarray(z, dtype=float)
+    out: dict = {}
+    # Tilt: linear slope in µm/layer (fit on raw z)
+    zc = z - z.mean()
+    gx = (zc @ (tx - tx.mean())) / (zc @ zc)
+    gy = (zc @ (ty - ty.mean())) / (zc @ zc)
+    out["tilt_um_per_layer"] = float(np.hypot(gx, gy))
+    out["tilt_dir_deg"] = float(np.degrees(np.arctan2(gy, gx)) % 360)
+    out["tilt_x_um_per_layer"], out["tilt_y_um_per_layer"] = float(gx), float(gy)
+
+    # Bow: quadratic coefficient h (per layer²) × (N/2)²  = mid-layer sag
+    u, _, half = _centered(z)
+    cx, rx = _fit(u, tx, 2)
+    cy, ry = _fit(u, ty, 2)
+    hx, hy = cx[2] / half**2, cy[2] / half**2
+    n_span = z.max() - z.min() + 1
+    out["bow_um"] = float(np.hypot(hx, hy) * (n_span / 2.0) ** 2)
+    # sign convention: direction the middle bulges towards (opposite of h)
+    out["bow_dir_deg"] = float(np.degrees(np.arctan2(-hy, -hx)) % 360)
+
+    # detrended trajectory on full grid
+    grid, gx_det = _on_grid(z, rx)
+    _, gy_det = _on_grid(z, ry)
+    parity = np.where(grid % 2 == 0, 1.0, -1.0)
+
+    # Zigzag
+    zz = np.array([np.mean(parity * gx_det), np.mean(parity * gy_det)])
+    out["zigzag_amp_um"] = float(2 * np.linalg.norm(zz))  # odd/even peak-to-peak offset
+    dc = np.stack([np.diff(gx_det), np.diff(gy_det)], axis=1)
+    if len(dc) > 3:
+        w, v = np.linalg.eigh(np.cov(dc.T))
+        s = dc @ v[:, -1]
+        sg = np.sign(s)
+        out["zigzag_sign_rate"] = float(np.mean(sg[1:] != sg[:-1]))
+        s0 = s - s.mean()
+        out["zigzag_rho1"] = float((s0[1:] @ s0[:-1]) / (s0 @ s0)) if s0 @ s0 > 0 else 0.0
+    else:
+        out["zigzag_sign_rate"], out["zigzag_rho1"] = 0.0, 0.0
+
+    # Periodicity on c(z) after quadratic detrend and zigzag removal
+    px = gx_det - parity * zz[0]
+    py = gy_det - parity * zz[1]
+    n = len(grid)
+    nfft = 1 << int(np.ceil(np.log2(n * 16)))
+    freqs = np.fft.rfftfreq(nfft)
+    power = np.abs(np.fft.rfft(px, nfft)) ** 2 + np.abs(np.fft.rfft(py, nfft)) ** 2
+    band = (freqs >= 1.0 / max(n / 3.0, 4.0)) & (freqs <= 1.0 / 4.0)
+    if band.any():
+        fpk = freqs[band][np.argmax(power[band])]
+        k = np.arange(n)
+        S = np.stack([np.sin(2 * np.pi * fpk * k), np.cos(2 * np.pi * fpk * k)], axis=1)
+        ax, *_ = np.linalg.lstsq(S, px, rcond=None)
+        ay, *_ = np.linalg.lstsq(S, py, rcond=None)
+        amp = float(np.sqrt(ax @ ax + ay @ ay))
+        f0 = np.fft.rfftfreq(n)
+        p0 = np.abs(np.fft.rfft(px)) ** 2 + np.abs(np.fft.rfft(py)) ** 2
+        b0 = (f0 >= 1.0 / max(n / 3.0, 4.0)) & (f0 <= 1.0 / 4.0)
+        near = b0 & (np.abs(f0 - fpk) <= 1.5 / n)
+        ratio = float(p0[near].sum() / p0[b0].sum()) if p0[b0].sum() > 0 else 0.0
+        out["period_layers"] = float(1.0 / fpk)
+        out["period_wavelength_mm"] = float(pitch_mm / fpk)
+        out["period_amp_um"] = amp
+        out["period_power_ratio"] = ratio
+        rx_env = px - S @ ax
+        ry_env = py - S @ ay
+    else:
+        out.update(period_layers=float("nan"), period_wavelength_mm=float("nan"),
+                   period_amp_um=0.0, period_power_ratio=0.0)
+        rx_env, ry_env = px, py
+
+    # Envelope: residual after trend, zigzag and dominant periodic removal
+    rn = np.hypot(rx_env, ry_env)
+    out["envelope_rms_um"] = float(np.sqrt(np.mean(rn**2)))
+    out["envelope_p99_um"] = float(np.percentile(rn, 99))
+    return out
+
+
+def scale_indices(z: np.ndarray, sx: np.ndarray, sy: np.ndarray, theta: np.ndarray,
+                  gamma: np.ndarray) -> dict:
+    """Scale-profile (waist/barrel), Scale-drift, Twist, Anisotropy, shear."""
+    z = np.asarray(z, dtype=float)
+    u, _, half = _centered(z)
+    s = (sx + sy) / 2.0
+    coef, se = _fit_se(u, s, 2)
+    out = {
+        # mid-layer scale minus end-layer scale (ppm): waist < 0, barrel > 0
+        "scale_profile_ppm": float(-coef[2]),
+        "scale_profile_se_ppm": float(se[2]),
+        "scale_profile_x_ppm": float(-_fit(u, sx, 2)[0][2]),
+        "scale_profile_y_ppm": float(-_fit(u, sy, 2)[0][2]),
+    }
+    zc = z - z.mean()
+    zz = zc @ zc
+    out["scale_drift_ppm_per_layer"] = float((zc @ (s - s.mean())) / zz)
+    out["twist_urad_per_layer"] = float((zc @ (theta - theta.mean())) / zz)
+    aniso = sx - sy
+    out["anisotropy_ppm"] = float(np.mean(aniso))
+    out["anisotropy_drift_ppm_per_layer"] = float((zc @ (aniso - aniso.mean())) / zz)
+    out["shear_mean_urad"] = float(np.mean(gamma))
+    return out
+
+
+def overlap_indices(d: np.ndarray, a: float, b: float) -> dict:
+    """Overlap / Union-to-nominal on the virtual reconstruction Q_k = p_i + d_i(k) (µm, no exaggeration)."""
+    p = arms(a, b)
+    nominal = 4 * a * b
+    inter = None
+    xs = p[None, :, 0] + d[:, :, 0]
+    ys = p[None, :, 1] + d[:, :, 1]
+    for k in range(len(d)):
+        q = Polygon(np.stack([xs[k], ys[k]], axis=1))
+        if not q.is_valid:
+            q = q.buffer(0)
+        inter = q if inter is None else inter.intersection(q)
+        if inter.is_empty:
+            break
+    # Union of near-identical quads: bounded by the hull of all corners (exact for convex drift).
+    from shapely.geometry import MultiPoint
+    hull = MultiPoint(np.stack([xs.ravel(), ys.ravel()], axis=1)).convex_hull
+    return {
+        "overlap_ratio": float(inter.area / nominal) if inter is not None else 0.0,
+        "union_to_nominal": float(hull.area / nominal),
+    }
+
+
+def classify(f: dict, th: dict | None = None) -> tuple[str, list[str]]:
+    """Rule-based shape label. Returns (label, triggered kinds)."""
+    th = (th or thresholds())["labels"]
+    hits = []
+    if f["tilt_um_per_layer"] * 100 >= th["tilt_um_per_100"]:
+        hits.append("tilt")
+    if f["bow_um"] >= th["bow_um"]:
+        hits.append("bow")
+    if f["scale_profile_ppm"] <= -th["scale_profile_ppm"]:
+        hits.append("waist")
+    elif f["scale_profile_ppm"] >= th["scale_profile_ppm"]:
+        hits.append("barrel")
+    if f["zigzag_amp_um"] >= th["zigzag_amp_um"]:
+        hits.append("zigzag")
+    if abs(f["twist_urad_per_layer"]) >= th["twist_urad_per_layer"]:
+        hits.append("twist")
+    if f["period_amp_um"] >= th["periodic_amp_um"] and f["period_power_ratio"] >= th["periodic_power_ratio"]:
+        hits.append("periodic")
+    label = "normal" if not hits else hits[0] if len(hits) == 1 else "mixed"
+    return label, hits
+
+
+def bsi(f: dict, th: dict | None = None) -> float:
+    """Simple weighted-sum Bar Shape Index in 'label threshold units'.
+
+    TODO: replace with Mahalanobis BSI-M against a golden-bar set (design §4.4).
+    """
+    th = th or thresholds()
+    w = th["bsi"]["weights"]
+    lab = th["labels"]
+    terms = {
+        "tilt": f["tilt_um_per_layer"] * 100 / lab["tilt_um_per_100"],
+        "bow": f["bow_um"] / lab["bow_um"],
+        "zigzag": f["zigzag_amp_um"] / lab["zigzag_amp_um"],
+        "scale": abs(f["scale_profile_ppm"]) / lab["scale_profile_ppm"],
+        "twist": abs(f["twist_urad_per_layer"]) / lab["twist_urad_per_layer"],
+        "overlap": (1.0 - f["overlap_ratio"]) / th["bsi"]["overlap_loss_scale"],
+    }
+    return float(sum(w[k] * v for k, v in terms.items()) / sum(w.values()))
+
+
+def bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float) -> dict:
+    f = {}
+    f.update(centre_indices(z, params["tx"], params["ty"], pitch_mm))
+    f.update(scale_indices(z, params["sx"], params["sy"], params["theta"], params["gamma"]))
+    f.update(overlap_indices(d, a, b))
+    f["residual_rms_um"] = float(np.sqrt(np.mean(params["residual"] ** 2)))
+    label, hits = classify(f)
+    f["shape_label"] = label
+    f["shape_kinds"] = ",".join(hits)
+    f["bsi"] = bsi(f)
+    return f
+
+
+# Indices that must not change under any constant per-corner offset (design §4.5).
+REFERENCE_INVARIANT = [
+    "tilt_um_per_layer", "tilt_dir_deg", "bow_um", "zigzag_amp_um", "zigzag_sign_rate", "zigzag_rho1",
+    "period_layers", "period_amp_um", "envelope_rms_um", "scale_profile_ppm", "scale_drift_ppm_per_layer",
+    "twist_urad_per_layer", "anisotropy_drift_ppm_per_layer", "overlap_ratio", "union_to_nominal",
+]

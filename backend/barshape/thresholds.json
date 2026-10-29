@@ -1,1 +1,21 @@
-{}
+{
+  "_comment": "Initial thresholds back-derived from synthetic generator ranges (half of the minimum generated amplitude unless noted). Recalibrate on real data.",
+  "labels": {
+    "tilt_um_per_100": 2.5,
+    "bow_um": 1.5,
+    "zigzag_amp_um": 1.0,
+    "twist_urad_per_layer": 0.25,
+    "periodic_amp_um": 1.5,
+    "periodic_power_ratio": 0.2,
+    "scale_profile_ppm": 30.0,
+    "_scale_note": "noise-limited: per-layer s noise ~106 ppm (σ=1.5 µm, a=5000) → profile SE ~14.5 ppm over 600 layers; 30 ppm ≈ 2 SE"
+  },
+  "bsi": {
+    "weights": {"tilt": 1.0, "bow": 1.0, "zigzag": 1.0, "scale": 1.0, "twist": 1.0, "overlap": 1.0},
+    "overlap_loss_scale": 0.01,
+    "_note": "TODO: Mahalanobis BSI-M (design §4.4). Weighted sum in label-threshold units."
+  },
+  "epoch": {"jump_um": 50.0, "min_channels": 2, "window": 5, "min_side": 3},
+  "loo": {"abs_um": 15.0, "rel": 6.0},
+  "early_ref_layers": 20
+}
