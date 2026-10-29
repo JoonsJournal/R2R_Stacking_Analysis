@@ -117,6 +117,35 @@
    ]
   }
  },
+ "acceptance_bars": [
+  {
+   "equip_id": "EQ03",
+   "bar_id": 44,
+   "components": [
+    {
+     "kind": "tilt",
+     "rate_um_per_100": 15.0,
+     "dir_deg": 35.0
+    },
+    {
+     "kind": "waist",
+     "amp_ppm": 45.0
+    }
+   ]
+  }
+ ],
+ "rolls": [
+  {
+   "roll_id": "R1",
+   "bar_from": 1,
+   "bar_to": 30
+  },
+  {
+   "roll_id": "R2",
+   "bar_from": 31,
+   "bar_to": 60
+  }
+ ],
  "equipments": {
   "EQ01": {
    "C_epoch0_um": [

@@ -128,10 +128,11 @@ def test_periodic_wavelength(dataset, truth):
         assert f.period_amp_um == pytest.approx(3.0, rel=0.15), k
 
 
-def test_eq03_bar44_acceptance(dataset):
-    f = _feat(dataset, "EQ03", 44)
+def test_acceptance_bar(dataset, acceptance):
+    eq, bar, kinds = acceptance
+    f = _feat(dataset, eq, bar)
     assert f.shape_label == "mixed"
-    assert set(f.shape_kinds.split(",")) == {"tilt", "waist"}
+    assert set(f.shape_kinds.split(",")) == kinds
 
 
 def test_label_accuracy_excluding_scale_noise(dataset, truth):
@@ -145,17 +146,19 @@ def test_label_accuracy_excluding_scale_noise(dataset, truth):
 
 # ---------- epochs ----------
 
-def test_epochs_detected_only_eq03(dataset, synth, meta):
+def test_epochs_detected_as_in_manifest(dataset, epoch_bars):
     # detection alone (maintenance log ignored)
     bf = dataset.bar_features
     for eq, g in bf.groupby("equip_id"):
         g = g.sort_values("bar_id")
         B = g[[c for c in g.columns if c.startswith("r0_")]].to_numpy()
         ev = reference.detect_epochs(B, g.bar_id.to_numpy())
-        assert [e["bar_after"] for e in ev] == ([31] if eq == "EQ03" else []), eq
-    eq03 = bf[bf.equip_id == "EQ03"]
-    assert (eq03[eq03.bar_id >= 31].epoch_id == "EQ03-E1").all()
-    assert (eq03[eq03.bar_id < 31].epoch_id == "EQ03-E0").all()
+        assert [e["bar_after"] for e in ev] == epoch_bars[eq], eq
+    for eq, starts in epoch_bars.items():
+        g = bf[bf.equip_id == eq]
+        for i, b in enumerate(starts):
+            assert (g[g.bar_id >= b].epoch_id == f"{eq}-E{i + 1}").all()
+            assert (g[g.bar_id < b].epoch_id == f"{eq}-E{i}").all()
 
 
 def test_roll_reset_not_detected():
@@ -166,19 +169,23 @@ def test_roll_reset_not_detected():
     assert reference.detect_epochs(B, bars) == []
 
 
-def test_uncentred_tilt_bar_not_detected(synth, meta):
+def test_uncentred_tilt_bar_not_detected(synth, meta, manifest, epoch_bars):
     """A bar whose L is not centred (tilt 20 µm/100 layers → ~60 µm median shift) must not
     create an epoch, even right at the roll boundary."""
+    eq = next(e for e, s in epoch_bars.items() if not s)
+    r1 = manifest["rolls"][0]
+    targets = {(r1["bar_from"] + r1["bar_to"]) // 2, r1["bar_to"]}  # mid-roll and last bar before the roll boundary
+    bar_ids = sorted(b["bar_id"] for b in manifest["bars"] if b["equip_id"] == eq)
     rows = []
-    for n in range(1, 61):
-        bar = io.read_bar(synth["raw"] / f"EQ01_BAR{n:04d}.csv")
+    for n in bar_ids:
+        bar = io.read_bar(synth["raw"] / f"{eq}_BAR{n:04d}.csv")
         fp = bar.fp[:, meta.corner_order()]
-        if n in (20, 30):
+        if n in targets:
             ramp = 0.20 * (bar.layer_idx - 1)
             dirv = np.array([np.cos(0.7), np.sin(0.7)])
             fp = fp + ramp[:, None, None] * dirv[None, None, :]
         rows.append(reference.r0_median(fp).reshape(-1))
-    assert reference.detect_epochs(np.array(rows), np.arange(1, 61)) == []
+    assert reference.detect_epochs(np.array(rows), np.array(bar_ids)) == []
 
 
 def test_step_window_truncation():
@@ -190,8 +197,8 @@ def test_step_window_truncation():
 
 # ---------- (b) reference invariance (design §4.5) ----------
 
-def test_invariant_under_camera_offsets(synth, meta):
-    bar = io.read_bar(synth["raw"] / "EQ03_BAR0044.csv")
+def test_invariant_under_camera_offsets(synth, meta, acceptance):
+    bar = io.read_bar(synth["raw"] / f"{acceptance[0]}_BAR{acceptance[1]:04d}.csv")
     fp = bar.fp[:, meta.corner_order()]
     rng = np.random.default_rng(1)
     base = pipeline.analyze_fp(bar.layer_idx, fp, meta)[4]
@@ -211,9 +218,9 @@ def test_invariant_under_camera_offsets(synth, meta):
 
 # ---------- (c) mark mis-detection robustness ----------
 
-@pytest.mark.parametrize("bar_key", [("EQ03", 44), ("EQ01", 1)])
-def test_injected_spike_is_flagged_and_harmless(synth, meta, bar_key):
-    eq, n = bar_key
+@pytest.mark.parametrize("which", ["acceptance", "clean_bar"])
+def test_injected_spike_is_flagged_and_harmless(synth, meta, which, request):
+    eq, n = request.getfixturevalue(which)[:2]
     bar = io.read_bar(synth["raw"] / f"{eq}_BAR{n:04d}.csv")
     fp = bar.fp[:, meta.corner_order()]
     _, _, oc0, _, base = pipeline.analyze_fp(bar.layer_idx, fp, meta)
@@ -249,10 +256,11 @@ def test_pipeline_cache(synth, tmp_path):
 
 # ---------- unobservable mean levels (design §4.5) ----------
 
-def test_mean_levels_unobservable_and_shape_terms_invariant(synth, meta, truth):
+def test_mean_levels_unobservable_and_shape_terms_invariant(synth, meta, truth, acceptance):
     """Anisotropy/shear: only z-shape terms are indices; mean levels are null (camera offset C unknown)."""
-    assert {c["kind"] for c in truth[("EQ03", 44)]["components"]} == {"tilt", "waist"}
-    bar = io.read_bar(synth["raw"] / "EQ03_BAR0044.csv")
+    eq, bar_id, kinds = acceptance
+    assert {c["kind"] for c in truth[(eq, bar_id)]["components"]} == kinds == {"tilt", "waist"}
+    bar = io.read_bar(synth["raw"] / f"{eq}_BAR{bar_id:04d}.csv")
     fp = bar.fp[:, meta.corner_order()]
     base = pipeline.analyze_fp(bar.layer_idx, fp, meta)[4]
     for k in indices.UNOBSERVABLE:
@@ -310,8 +318,8 @@ def test_scale_significance(dataset, truth):
         assert ("barrel" in kinds) == (f.scale_profile_ppm_t > t_min)
 
 
-def test_ci_fields_present(dataset):
-    f = _feat(dataset, "EQ03", 44)
+def test_ci_fields_present(dataset, acceptance):
+    f = _feat(dataset, *acceptance[:2])
     for k in ("tilt_um_per_layer", "bow_um", "twist_urad_per_layer", "scale_profile_ppm"):
         for suf in ("_se", "_t", "_ci95_lo", "_ci95_hi"):
             assert np.isfinite(f[k + suf]), k + suf
@@ -320,10 +328,11 @@ def test_ci_fields_present(dataset):
 
 
 @pytest.mark.parametrize("kind,amp", [("waist", 45.0), ("barrel", 23.0)])
-def test_scale_profile_matches_manifest_definition(gen, kind, amp):
+def test_scale_profile_matches_manifest_definition(gen, manifest, kind, amp):
     """Noise-free: index scale_profile_ppm (−c₂ of s̄ = mid − ends) equals the manifest amp_ppm (signed),
-    for R0 and R0', with tilt mixed in (EQ03 Bar 44 layout)."""
-    comps = [("tilt", {"rate_um_per_100": 15.0, "dir_deg": 35.0}), (kind, {"amp_ppm": amp})]
+    for R0 and R0', with the acceptance bar's tilt mixed in."""
+    tilt = next(c for c in manifest["acceptance_bars"][0]["components"] if c["kind"] == "tilt")
+    comps = [("tilt", {k: v for k, v in tilt.items() if k != "kind"}), (kind, {"amp_ppm": amp})]
     L = gen.project_to_corners(gen.layer_params(comps, 600), gen.corner_arms(5000, 5000))
     L = L - np.median(L, axis=0, keepdims=True)
     z = np.arange(1, 601)
@@ -335,9 +344,9 @@ def test_scale_profile_matches_manifest_definition(gen, kind, amp):
             assert f[k] == pytest.approx(expected, abs=1e-6), k
 
 
-def test_eq03_bar44_scale_within_ci(dataset, truth):
-    f = _feat(dataset, "EQ03", 44)
-    amp = _components(truth[("EQ03", 44)], "waist")[0]["amp_ppm"]
+def test_acceptance_bar_scale_within_ci(dataset, truth, acceptance):
+    f = _feat(dataset, *acceptance[:2])
+    amp = _components(truth[acceptance[:2]], "waist")[0]["amp_ppm"]
     assert f.scale_profile_ppm_ci95_lo <= -amp <= f.scale_profile_ppm_ci95_hi
 
 
@@ -437,20 +446,24 @@ def _bar_series(dataset):
     return out
 
 
-def test_pooled_detects_subthreshold_waist_episode(dataset, truth):
+def test_pooled_detects_subthreshold_waist_episode(dataset, truth, manifest, episode):
+    eq, b_from, b_to = episode
+    lo_amp, hi_amp = manifest["waist_episodes"][eq]["amp_ppm"]
     ep = [b for k, b in truth.items() if b.get("waist_episode")]
-    assert len(ep) == 10 and all(20 <= _components(b, "waist")[0]["amp_ppm"] <= 30 for b in ep)
+    assert sorted(b["bar_id"] for b in ep) == list(range(b_from, b_to + 1))
+    assert all(lo_amp <= _components(b, "waist")[0]["amp_ppm"] <= hi_amp for b in ep)
     single = [_feat(dataset, b["equip_id"], b["bar_id"]) for b in ep]
     n_single = sum("waist" in f.shape_kinds.split(",") for f in single)
-    series = _bar_series(dataset)["EQ03"]
-    wins = pooling.pooled_windows(series, "scale_profile", k=10)
-    w = next(w for w in wins if (w["bar_from"], w["bar_to"]) == (46, 55))
+    k = len(ep)
+    series = _bar_series(dataset)[eq]
+    wins = pooling.pooled_windows(series, "scale_profile", k=k)
+    w = next(w for w in wins if (w["bar_from"], w["bar_to"]) == (b_from, b_to))
     true_mean = -np.mean([_components(b, "waist")[0]["amp_ppm"] for b in ep])
-    print(f"\nEQ03 bar 46–55 waist 에피소드: 단일 bar 확정 {n_single}/10 · 풀링(k=10) {w['value']:.1f} ppm "
+    print(f"\n{eq} bar {b_from}–{b_to} waist 에피소드: 단일 bar 확정 {n_single}/{k} · 풀링(k={k}) {w['value']:.1f} ppm "
           f"(95% CI {w['ci95_lo']:.1f}…{w['ci95_hi']:.1f}, t={w['t']:.1f}) · 정답 평균 {true_mean:.1f} ppm")
     assert w["t"] < -3 and w["tier"] == "confirmed"
     assert abs(w["value"] - true_mean) < 3 * w["se"]  # pooled mean = mean of single-bar fits; noise only
-    assert all(w_["epoch_id"] == w_["epoch_id"] and w_["n_bars"] <= 10 for w_ in wins)
+    assert all(w_["n_bars"] <= k for w_ in wins)
     # windows never cross roll/epoch segments
     seg = {b.bar_id: b.segment for b in series}
     assert all(seg[w_["bar_from"]] == seg[w_["bar_to"]] for w_ in wins)

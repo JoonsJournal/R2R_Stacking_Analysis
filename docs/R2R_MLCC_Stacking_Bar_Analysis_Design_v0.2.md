@@ -648,3 +648,4 @@ equip_id,roll_id,epoch_id,bar_id,layer_idx,ts,fp1_x,fp1_y,fp2_x,fp2_y,fp3_x,fp3_
 | v0.2.5 | 2026-10-29 | 4.4: 지수 SE 를 Newey–West HAC(lag=floor(4(N/100)^(2/9)))로 교체. 장주기 잔차(80~150층)가 있으면 iid SE 는 tilt/bow 를 36~59% 거짓 유의로 만든다(D2 4.1). |
 | v0.2.6 | 2026-10-29 | 5.2: 이동창 풀링 프로파일(연속 k bar, epoch·롤 경계 비교차, HAC CI) 추가. 합성 생성기 0.2.0 에 EQ03 bar 46–55 waist 20–30 ppm 에피소드 추가(별도 RNG). |
 | v0.2.7 | 2026-10-29 | 4.4: 크기형 지수(Tilt, Bow) 유의성을 ‖v‖/SE 에서 결합 HAC 공분산의 Wald χ²(2)(등가 \|t\| 3/2 ↔ 꼬리 0.27%/4.55%)로 교체. 크기 CI 는 프로파일 우도(비대칭), 방향은 ±deg, ‖v‖<3·SE 이면 "방향 불확실". |
+| v0.2.8 | 2026-10-29 | 합성 manifest 에 `acceptance_bars`·`rolls` 추가. 테스트는 bar 번호를 하드코딩하지 않고 manifest(`acceptance_bars`, `epoch_jumps`, `waist_episodes`, `disturbances`)에서 읽는다. |

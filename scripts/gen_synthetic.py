@@ -288,6 +288,9 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
         },
         "epoch_jumps": EPOCH_JUMPS,
         "waist_episodes": WAIST_EPISODES,
+        "acceptance_bars": [{"equip_id": eq, "bar_id": n, "components": [{"kind": k_, **p} for k_, p in comps]}
+                            for (eq, n), comps in FORCED.items()],
+        "rolls": [{"roll_id": r, "bar_from": lo, "bar_to": hi} for r, lo, hi in rolls],
         "equipments": eq_meta,
         "bars": bars,
     }

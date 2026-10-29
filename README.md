@@ -16,7 +16,7 @@ make test      # pytest (생성기·지수 엔진·API)
 make build     # 프론트 프로덕션 빌드
 ```
 
-브라우저에서:
+브라우저에서 (bar 번호는 seed 20261029 의 현재값 — 기준은 `data/meta/synthetic_manifest.json` 의 `acceptance_bars`, `epoch_jumps`, `waist_episodes`):
 - **② Bar 3D** `http://localhost:5173/bar/EQ03/44` — 합성 정답 tilt(15 µm/100층, 35°) + waist(−45 ppm).
 - **③ 롤 뷰** `http://localhost:5173/roll/EQ03` — bar 31 의 epoch 경계(카메라 재조정) 표시.
 
