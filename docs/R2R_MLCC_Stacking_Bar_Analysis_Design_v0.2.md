@@ -636,3 +636,4 @@ equip_id,roll_id,epoch_id,bar_id,layer_idx,ts,fp1_x,fp1_y,fp2_x,fp2_y,fp3_x,fp3_
 |---|---|---|
 | v0.1 | 2026-10-29 | 전체 초안. 방향 합의용. |
 | v0.2 | 2026-10-29 | 실제 카메라 데이터 형식 반영. (1) 3장 전면 교체: 입력 형식, 제약, C+B+L 분해 모델, Reference 계층 R0~R3, epoch 개념, 보조 파일(roll_map, maintenance, pattern_nominal). (2) 4장: 변위 기반 재정식화, 설계 레버 암만 쓰는 소변위 닫힌 해, 가상 복원 3D 정의, 4.5 Reference 불변성 표, 4.6 카메라 자가 점검 신설. (3) 5장: epoch 계층 추가, 설비 간 비교는 불변 지수만. (4) 6.2: 카메라 캘리브레이션·타임스탬프·롤 매핑을 최우선 파라미터로. (5) 8장: 기준 선택기, 카메라·epoch 뷰 추가. (6) 9장 Phase 0/1/3 조정. (7) 10장 질문 재정리. (8) 부록 A/B 갱신. |
+| v0.2.1 | 2026-10-29 | D2 형상 지수 정의서 v0.1 신설(`docs/D2_shape_index_spec.md`): 지수 수식·단위·임계값 확정, Scale-profile 부호 규약(waist<0), Zigzag 진폭(홀짝 peak-to-peak), Periodicity 는 중심 궤적 c(z) 기준, epoch 분할은 PELT 대신 지속 계단 판정(5-bar 중앙값 차, >50 µm 채널 ≥2), LOO 마크 오검출 규칙. |

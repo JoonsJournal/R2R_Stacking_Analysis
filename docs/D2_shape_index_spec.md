@@ -1,0 +1,90 @@
+# D2 형상 지수 정의서 (변위 기반) — v0.1
+
+구현: `backend/barshape/` (engine 0.1.0). 상위 문서: 설계서 v0.2 3·4장.
+임계값 파일: `backend/barshape/thresholds.json`. 설계 상수: `data/meta/pattern_nominal.json` (전부 `[확인필요]` 자리표시자).
+
+## 1. 좌표·기호
+
+| 기호 | 정의 | 단위 |
+|---|---|---|
+| p_i | 설계 레버 암. 정규 모서리 순서 TL,TR,BR,BL = p1..p4 = (−a,+b),(+a,+b),(+a,−b),(−a,−b). FP 번호 ↔ 모서리는 `fp_corner` 로 재정렬 | µm |
+| x / y | MD / CD (모든 카메라 축 = +MD/+CD 가정 `[확인필요]`) | — |
+| z | 층 번호 = Stacking_num (결측 층은 그대로 비워 두고, 균일 격자가 필요한 계산만 선형 보간) | 층 |
+| FP_i(k) | 카메라 i 이미지 중심 기준 측정값 | µm |
+| R0_i | median_k FP_i(k) (bar 내부 모서리·축별 중앙값, 기본 기준) | µm |
+| R0'_i | 초반 N=20층 중앙값 (`early_ref_layers`) | µm |
+| d_i(k) = L_i(k) | FP_i(k) − R0_i, 마크 오검출로 판정된 점은 LOO 예측값으로 대체 | µm |
+
+## 2. 층 분해 (설계서 4.2 / 부록 A 닫힌 해) — `decompose.closed_form`
+
+| 파라미터 | 수식 | 단위 |
+|---|---|---|
+| t_x, t_y | mean_i d_i | µm |
+| s_x = ε_xx | (d2x+d3x−d1x−d4x)/(4a) | ppm |
+| s_y = ε_yy | (d1y+d2y−d3y−d4y)/(4b) | ppm |
+| ε_yx | (d2y+d3y−d1y−d4y)/(4a) | µrad |
+| ε_xy | (d1x+d2x−d3x−d4x)/(4b) | µrad |
+| θ | (ε_yx − ε_xy)/2 | µrad |
+| γ | (ε_yx + ε_xy)/2 | µrad |
+| residual | √(Σ_i ‖d_i − (t + E p_i)‖² / 2) (자유도 2) | µm |
+| diag13, diag24 | ‖d1−d3‖, ‖d2−d4‖ | µm |
+| area_ppm | ε_xx + ε_yy ≈ ΔA/A | ppm |
+
+**마크 오검출 (leave-one-out)** — `decompose.flag_outliers`: 모서리 j 를 빼고 나머지 3점에 (t, 등방 s, θ) 4-파라미터 모델을 최소자승 적합한 뒤 j 를 예측한다. 예측오차 e_j 가 가장 큰 모서리 j* 를 이상으로 판정하려면 두 조건을 모두 만족해야 한다: e_j* > max(15 µm, 6 × bar 내 층별 max_j e_j 의 중앙값), 그리고 j* 를 뺀 3점 적합의 내부 RMS < 0.5·e_j*. 판정된 점은 예측값으로 대체하고 `outlier_corner` 에 기록한다(측정의심).
+
+## 3. bar 지수 — `indices.bar_indices`
+
+| 지수 | 컬럼 | 정의 | 단위 |
+|---|---|---|---|
+| Tilt 크기 | `tilt_um_per_layer` | c(z)=(t_x,t_y) 의 1차 최소자승 기울기 ‖g‖. **UI 는 ×100 해서 µm/100층으로 표기** | µm/층 |
+| Tilt 방향 | `tilt_dir_deg` | atan2(g_y, g_x), 0°=+MD, 반시계 | deg |
+| Bow | `bow_um` | u=(z−z_mid)/half 로 2차 적합, h = c₂/half², Bow = ‖h‖·(N/2)², N = z 범위 층수 (중간층 처짐) | µm |
+| Bow 방향 | `bow_dir_deg` | 중간층이 볼록하게 나간 방향 = atan2(−h_y, −h_x) | deg |
+| Zigzag 진폭 | `zigzag_amp_um` | 2차 추세를 뺀 c 를 균일 격자에 놓고 2·‖mean((−1)^z c)‖ (홀짝 층의 peak-to-peak 오프셋) | µm |
+| Zigzag 부호교대율 | `zigzag_sign_rate` | Δc 를 주성분 축에 투영한 s_k 의 부호가 바뀌는 비율 (백색잡음 ≈ 0.67, 순수 지그재그 = 1) | — |
+| Zigzag ρ₁ | `zigzag_rho1` | 같은 s_k 의 lag-1 자기상관 (백색잡음 ≈ −0.5, 지그재그 → −1) | — |
+| Periodicity | `period_layers`, `period_wavelength_mm`, `period_amp_um`, `period_power_ratio` | **중심 궤적 c(z)** 에서 2차 추세와 지그재그 성분을 뺀 뒤 x,y FFT 파워를 합한다(16배 zero-pad). 탐색 대역은 주기 4층 ~ N/3층. 피크 주파수 f 에서 사인을 최소자승 적합해 진폭을 구하고, 파장 = layer_pitch_mm / f, power_ratio = 피크 ±1.5/N 의 파워 / 대역 전체 파워 | 층, mm, µm, — |
+| Envelope | `envelope_rms_um`, `envelope_p99_um` | 추세·지그재그·주 주기 성분을 뺀 c 잔차 크기의 RMS / p99 | µm |
+| Scale-profile | `scale_profile_ppm` (+ `_se_ppm`, `_x_ppm`, `_y_ppm`) | s̄=(s_x+s_y)/2 를 u 에 대해 2차 적합(c₀+c₁u+c₂u²), 값 = −c₂ = 중간층 − 양끝 층. **waist < 0, barrel > 0** | ppm |
+| Scale-drift | `scale_drift_ppm_per_layer` | s̄ 의 1차 기울기 | ppm/층 |
+| Twist | `twist_urad_per_layer` | θ 의 1차 기울기 | µrad/층 |
+| Anisotropy | `anisotropy_ppm`, `anisotropy_drift_ppm_per_layer` | mean(s_x−s_y), 그 기울기 | ppm, ppm/층 |
+| Shear | `shear_mean_urad` | mean(γ) | µrad |
+| Overlap ratio | `overlap_ratio` | 가상 복원 사각형 Q_k = {p_i + d_i(k)} (과장 없음) 전 층 교집합 면적 / 4ab (shapely) | — |
+| Union-to-nominal | `union_to_nominal` | 전 층 모서리점의 볼록껍질 면적 / 4ab (볼록 근사) | — |
+| Residual | `residual_rms_um` | 층 residual 의 RMS | µm |
+| BSI | `bsi` | Σ w_j·(|f_j| / 라벨 임계_j) / Σ w_j, 대상 f = {tilt, bow, zigzag, |scale|, |twist|, (1−overlap)/0.01}. **TODO: Mahalanobis BSI-M** | 임계 단위 |
+
+## 4. 형상 유형 라벨 (규칙 기반, `indices.classify`)
+
+초기 임계값은 합성 생성기 범위의 **최소 진폭의 절반**으로 역산했다. 단 scale 은 잡음 때문에 별도로 정했다.
+
+| 라벨 | 조건 | 임계 | 근거 (합성 범위) |
+|---|---|---|---|
+| tilt | tilt × 100 ≥ | 2.5 µm/100층 | 5–20 |
+| bow | bow_um ≥ | 1.5 µm | 3–8 |
+| waist / barrel | scale_profile ≤ −T / ≥ +T | T = 30 ppm | 20–50. 층별 s 잡음 ~106 ppm(σ=1.5 µm, a=5000) → 600층 SE ≈ 14.5 ppm, 30 ppm ≈ 2 SE |
+| zigzag | zigzag_amp ≥ | 1.0 µm | 2–5 |
+| twist | \|twist\| ≥ | 0.25 µrad/층 | 0.5–2 |
+| periodic | period_amp ≥ 1.5 µm 이고 power_ratio ≥ 0.2 | | 3 µm, 31.4층 |
+
+해당 라벨이 없으면 `normal`, 하나면 그 이름, 둘 이상이면 `mixed`(`shape_kinds` 에 목록)로 둔다.
+합성 데이터 성능(seed 20261029): scale 을 뺀 라벨은 240/240 이 정답과 일치한다. waist/barrel recall 은 23/31 이고, 정상 bar 의 거짓 waist/barrel 은 잡음 한계로 일부 생긴다.
+
+## 5. Epoch 분할 (`reference.detect_epochs`)
+
+| 항목 | 정의 |
+|---|---|
+| 신호 | bar 순 B_i(n) = R0_i(n), 8채널 |
+| 계단 통계 | ΔB_i(n) = median(B_i[n..n+4]) − median(B_i[n−5..n−1]). 양 끝에서는 창을 가능한 만큼 줄이되 양쪽이 각각 ≥3 bar 일 때만 계산 |
+| 후보 | \|ΔB_i(n)\| > 50 µm 인 채널이 ≥ 2 |
+| 국소 최대 | 중앙값 창 때문에 깨끗한 계단 주변 ±2 bar 에서 ΔB 가 평평하므로, 연속 후보 구간마다 **두 구간 L1 비용(각 구간 중앙값 기준 절대편차 합)이 최소인 분할점** 하나를 고른다 |
+| 병합 | `maintenance.csv` 의 bar_after 를 우선 사용. ±2 bar 안의 검출은 확인(confirmed)으로 병합, 나머지는 `auto` |
+| R1 | 설비·epoch 별 B 의 중앙값. b_rel = B − R1 |
+
+검증한 경우: 롤 경계 ≤10 µm 리셋은 검출하지 않음, 중심화하지 않은 tilt 20 µm/100층 bar(중앙값이 ~60 µm 이동)도 검출하지 않음, EQ03 bar 31 은 검출됨.
+
+## 6. Reference 불변성 (설계서 4.5) — 테스트 `test_invariant_under_camera_offsets`
+
+`indices.REFERENCE_INVARIANT` 에 속한 지수는 두 경우 모두 값이 같아야 한다. (1) FP 에 모서리별 임의 상수(±500 µm)를 더했을 때: 상대 1e-9 이내. (2) 기준을 R0 → R0' 로 바꾸고 임의 상수를 더 얹었을 때: 상대 1e-6 이내, overlap/union 은 2e-3 이내(상수의 비강체 성분이 사각형 모양을 미세하게 바꾸기 때문). `anisotropy_ppm`, `shear_mean_urad`, `residual_rms_um` 은 기준에 따라 달라지므로 같은 설비·epoch 안에서만 비교한다.
+참고: R0 = 중앙값이므로 tilt 가 큰 bar 는 모서리별 중앙값이 한두 점의 잡음에 좌우되어 평균형 지수(anisotropy, shear)에 수십 ppm/µrad 의 편향이 생길 수 있다.
