@@ -9,6 +9,7 @@ import { cornerArms, cornerLabel, planCorners } from '../lib/geometry';
 import { cumulativeIndices } from '../lib/stats';
 import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
+import LayerControl from './bar/LayerControl';
 import { IndexCards, LayerDetail, Profiles } from './bar/Panels';
 
 const PRESET_LABELS: [ViewPreset, string][] = [['front', '정면'], ['side', '측면'], ['top', '상면'], ['iso', '등각']];
@@ -19,7 +20,7 @@ export default function BarView() {
   const params = useParams();
   const uid = params.uid ?? null; // /bar/u/:uid (segment uid) or legacy /bar/:eq/:bar
   const nav = useNavigate();
-  const [sp] = useSearchParams();
+  const [sp, setSp] = useSearchParams();
   const ui = useUI();
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
 
@@ -37,14 +38,24 @@ export default function BarView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, params.eq, params.bar]);
 
-  // ?layer=N (from the ② layer heatmap): select that layer number once the bar is loaded
+  // ?layer=N ↔ selected layer k (also from the ② layer heatmap)
   const wantLayer = sp.get('layer');
   useEffect(() => {
     if (!detail || wantLayer == null) return;
     const i = detail.layers.layer_idx.indexOf(Number(wantLayer));
-    if (i >= 0) ui.set({ selectedLayer: i, hoverLayer: i });
+    if (i >= 0 && i !== useUI.getState().selectedLayer) ui.set({ selectedLayer: i });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail, wantLayer]);
+  const k = ui.selectedLayer;
+  useEffect(() => {
+    if (!detail || (uid && detail.uid !== uid)) return; // wait for the new bar before touching ?layer
+    const num = k != null && k < detail.layers.layer_idx.length ? String(detail.layers.layer_idx[k]) : null;
+    if (num === sp.get('layer')) return;
+    const next = new URLSearchParams(sp);
+    if (num == null) next.delete('layer'); else next.set('layer', num);
+    setSp(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [k, detail]);
 
   const n = detail?.layers.layer_idx.length ?? 0;
   const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor) : null), [detail, ui.layerColor]);
@@ -55,7 +66,6 @@ export default function BarView() {
     return cumulativeIndices(L.layer_idx, L.tx, L.ty, L.sx.map((x, i) => (x + L.sy[i]) / 2), quads, 4 * detail.nominal.a_um * detail.nominal.b_um);
   }, [detail]);
 
-  const [lo, hi] = [Math.max(0, ui.layerRange[0]), Math.min(Math.max(0, n - 1), ui.layerRange[1])];
   const hover = ui.hoverLayer;
   const L = detail?.layers;
 
@@ -159,15 +169,8 @@ export default function BarView() {
                   onChange={(e) => ui.set({ exaggeration: Number(e.target.value) })} />
                 <span className="small">×{ui.exaggeration}</span>
               </div>
-              <div className="row">
-                <label className="muted small">단면 (층 범위)</label>
-                <input type="range" min={0} max={n - 1} value={lo} aria-label="시작 층"
-                  onChange={(e) => ui.set({ layerRange: [Math.min(Number(e.target.value), hi), hi] })} />
-                <input type="range" min={0} max={n - 1} value={hi} aria-label="끝 층"
-                  onChange={(e) => ui.set({ layerRange: [lo, Math.max(Number(e.target.value), lo)] })} />
-                <span className="small">층 {L.layer_idx[lo]} – {L.layer_idx[hi]}</span>
-                {ui.playLayer != null && <span className="badge accent">재생 위치: 층 {L.layer_idx[ui.playLayer]}</span>}
-              </div>
+              <LayerControl L={L} />
+              {ui.playLayer != null && <span className="badge accent">재생 위치: 층 {L.layer_idx[ui.playLayer]}</span>}
             </section>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <IndexCards detail={detail} cum={cum} head={ui.playLayer} />

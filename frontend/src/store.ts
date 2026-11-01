@@ -5,6 +5,7 @@ export type RefKind = 'median' | 'early';
 export type LayerColor = 't' | 's' | 'theta' | 'residual';
 export type ViewPreset = 'front' | 'side' | 'top' | 'iso';
 export type ViewMode = 'all' | 'odd' | 'even';
+export type SectionMode = 'section' | 'full' | 'range';
 
 interface UIState {
   ref: RefKind;
@@ -13,9 +14,10 @@ interface UIState {
   viewMode: ViewMode; // ③ index subset: all layers / odd only / even only
   stagger: boolean; // ③ 3D: draw the design odd/even offset at true scale (deviations stay exaggerated)
   layerColor: LayerColor;
-  layerRange: [number, number]; // inclusive layer indices into the bar arrays (0-based)
+  layerRange: [number, number]; // inclusive layer indices into the bar arrays (0-based), range mode
+  sectionMode: SectionMode; // ③ 3D: section at k (layers 1…k) | full bar with k highlighted | layer range
   hoverLayer: number | null; // 0-based index into arrays
-  selectedLayer: number | null;
+  selectedLayer: number | null; // ③ layer k (0-based index): section, detail, profile line, URL ?layer=
   playing: boolean;
   playLayer: number | null; // animation head (0-based), null = full bar shown
   playSpeed: number; // layers per second
@@ -38,6 +40,7 @@ export const useUI = create<UIState>((set) => ({
   stagger: false,
   layerColor: 's',
   layerRange: [0, 100000],
+  sectionMode: 'section',
   hoverLayer: null,
   selectedLayer: null,
   playing: false,

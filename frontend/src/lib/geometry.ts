@@ -1,9 +1,8 @@
 // Virtual reconstruction (design v0.2 §4.3.3): corner = design lever arm p_i + exaggerated displacement d_i.
 // Scene units: mm. x = MD, y = stacking height, z = −CD.
-import type { LayerSeries } from '../api';
+import type { LayerSeries, Nominal } from '../api';
 import type { Pt } from './stats';
 
-import type { Nominal } from '../api';
 
 export const CORNERS = ['l1', 'l2', 'l3', 'l4'] as const; // engine displacement columns: TL, TR, BR, BL
 export const CORNER_COLORS = ['#1F5FBF', '#C25E00', '#0F766E', '#6B3FA0'];
@@ -71,4 +70,11 @@ export function buildSlabPositions(L: LayerSeries, plan: Pt[][], out?: Float32Ar
     }
   }
   return pos;
+}
+
+/** Index of the layer number nearest to `num` (layer numbers may have gaps). */
+export function indexOfLayer(L: LayerSeries, num: number): number {
+  let best = 0;
+  for (let i = 0; i < L.layer_idx.length; i++) if (Math.abs(L.layer_idx[i] - num) < Math.abs(L.layer_idx[best] - num)) best = i;
+  return best;
 }

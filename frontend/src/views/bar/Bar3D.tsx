@@ -109,10 +109,13 @@ function Stack({ detail, colorSpec, exaggeration, interactive, onHoverXY, range,
   const plan = useMemo(() => planCorners(L, arms, exaggeration, stagger ? po : null), [L, arms, exaggeration, stagger, po]);
   const meshRef = useRef<THREE.Mesh>(null);
   const layerRange = useUI((s) => s.layerRange);
+  const sectionMode = useUI((s) => s.sectionMode);
   const hover = useUI((s) => s.hoverLayer);
   const selected = useUI((s) => s.selectedLayer);
   const set = useUI((s) => s.set);
-  const [lo, hi] = range ?? [Math.max(0, layerRange[0]), Math.min(n - 1, layerRange[1])];
+  // drawn layers: section → 1…k, full → all, range → [lo, hi]
+  const [lo, hi] = range ?? (sectionMode === 'range' ? [Math.max(0, layerRange[0]), Math.min(n - 1, layerRange[1])]
+    : sectionMode === 'section' && selected != null && selected < n ? [0, selected] : [0, n - 1]);
 
   const geom = useMemo(() => {
     const g = new THREE.BufferGeometry();
