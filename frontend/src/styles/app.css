@@ -142,3 +142,8 @@ details.fold summary { cursor: pointer; font-size: 12px; font-weight: 700; paddi
 .seg .btn:first-child { border-radius: 6px 0 0 6px; }
 .seg .btn:last-child { border-radius: 0 6px 6px 0; }
 tr.diff-hit td { color: var(--st-warning); font-weight: 700; }
+/* index cards: value + unit on one line, CI on its own line so narrow screens never clip it */
+.card { min-width: 0; }
+.card .v { overflow: hidden; text-overflow: ellipsis; }
+.card .ci { font-weight: 400; font-size: 11px; color: var(--muted); white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+.card .s { overflow-wrap: anywhere; }

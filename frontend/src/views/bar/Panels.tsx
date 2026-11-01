@@ -106,10 +106,10 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
               <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">
                 {fmt(c.value, d)}
-                {c.ciRange ? <span className="ci"> [{fmt(c.ciRange[0], d)}, {fmt(c.ciRange[1], d)}]</span>
-                  : c.ci != null && isFinite(c.ci) && <span className="ci"> ± {fmt(c.ci, d)}</span>}
                 <span className="u">{c.unit}</span>
               </div>
+              {c.ciRange ? <div className="ci" title="95% CI (프로파일 우도)">95% CI [{fmt(c.ciRange[0], d)}, {fmt(c.ciRange[1], d)}]</div>
+                : c.ci != null && isFinite(c.ci) && <div className="ci" title="95% CI (HAC)">± {fmt(c.ci, d)} (95%)</div>}
               <div className="s">{c.sub}{weak ? ' · 약한 신호' : ns ? ' · 유의하지 않음' : ''}</div>
             </div>
           );
