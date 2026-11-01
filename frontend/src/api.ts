@@ -9,6 +9,7 @@ export interface RollInfo {
 export interface EpochInfo {
   epoch_id: string; bar_after: number; index: number; source: string; confirmed_by_detection: boolean; jump_um: number[];
   detected_in: string[]; boundary_time: string | null; propagated: boolean;
+  evidence: 'detected' | 'self' | 'propagated' | 'maintenance'; interval: string[] | null; n_uncertain: number;
 }
 export interface ProductSummary {
   product: string; n_bars: number; n_ng: number; n_layer_mismatch: number; period: string[] | null;
@@ -22,7 +23,7 @@ export interface BarSummary {
   uid: string; label: string; status: 'valid' | 'ng'; product: string;
   equip_id: string; bar_id: number; roll_id: string; epoch_id: string; start_time: string | null;
   n_layers: number; ref_layers: number | null; layer_mismatch: boolean; restarts: number; usable: boolean;
-  shape_label: string; shape_kinds: string[]; weak_kinds: string[]; bsi: number | null; measurement_suspect: boolean;
+  epoch_uncertain: boolean; shape_label: string; shape_kinds: string[]; weak_kinds: string[]; bsi: number | null; measurement_suspect: boolean;
   features: Features; feature_notes: Record<string, string>;
 }
 export interface LayerSeries {
@@ -49,7 +50,7 @@ export interface RibbonBar {
   bar_id: number; roll_id: string; epoch_id: string; value: number | null; shape_label: string; measurement_suspect: boolean;
   significance: 'confirmed' | 'weak' | 'none' | null;
   n_layers: number; ref_layers: number | null; layer_mismatch: boolean; restarts: number; bar_reset: boolean; usable: boolean;
-  start_time: string | null;
+  epoch_uncertain: boolean; start_time: string | null;
 }
 export interface RollSummary {
   roll_id: string; n_bars: number; n_ng: number; n_layer_mismatch: number;

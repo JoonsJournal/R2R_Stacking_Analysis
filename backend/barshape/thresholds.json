@@ -36,7 +36,9 @@
     "jump_um": 50.0,
     "min_channels": 2,
     "window": 5,
-    "min_side": 3
+    "min_side": 3,
+    "self_jump_um": 25.0,
+    "_self_note": "a product that did not detect a boundary itself decides it with its own L1 split around the interval when ≥ min_side bars lie on both sides and the split step exceeds this in ≥ min_channels channels; otherwise bars inside the interval are 'epoch 불확실'"
   },
   "loo": {
     "abs_um": 15.0,

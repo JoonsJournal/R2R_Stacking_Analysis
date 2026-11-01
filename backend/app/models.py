@@ -25,7 +25,10 @@ class EpochInfo(BaseModel):
     jump_um: list[float]
     detected_in: list[str] = []
     boundary_time: str | None = None
-    propagated: bool = False  # boundary detected in another product of the same equipment
+    propagated: bool = False  # boundary from another product; bars inside `interval` are epoch-uncertain
+    evidence: str = "detected"  # detected | self | propagated | maintenance (for this product)
+    interval: list[str] | None = None  # [last old bar end, first new bar start] of the detection
+    n_uncertain: int = 0
 
 
 class ProductSummary(BaseModel):
@@ -64,6 +67,7 @@ class BarSummary(BaseModel):
     layer_mismatch: bool = False
     restarts: int = 0
     usable: bool = True
+    epoch_uncertain: bool = False
     shape_label: str
     shape_kinds: list[str]
     weak_kinds: list[str] = []
@@ -142,6 +146,7 @@ class RibbonBar(BaseModel):
     restarts: int = 0
     bar_reset: bool = False
     usable: bool = True
+    epoch_uncertain: bool = False
     start_time: str | None = None
 
 

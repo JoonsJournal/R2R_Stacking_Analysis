@@ -52,6 +52,7 @@ def _summary(row) -> m.BarSummary:
         bar_id=int(row.bar_id), roll_id=str(row.roll_id), epoch_id=str(row.epoch_id), start_time=_iso(row.start_time),
         n_layers=int(row.n_layers), ref_layers=agg._f(row.ref_layers), layer_mismatch=bool(row.layer_mismatch),
         restarts=int(fl.get("restarts", 0)), usable=bool(row.usable),
+        epoch_uncertain=bool(row.get("epoch_uncertain", False)),
         shape_label=row.shape_label if isinstance(row.shape_label, str) else "unusable",
         shape_kinds=agg.kinds(row.shape_kinds), weak_kinds=agg.kinds(row.weak_kinds),
         bsi=agg._f(row.bsi), measurement_suspect=bool(row.measurement_suspect), features=feature_dict(row),

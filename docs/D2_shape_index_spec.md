@@ -144,7 +144,7 @@ scale 을 뺀 라벨은 240/240 이 정답과 일치한다. waist/barrel 은 아
 
 구간별 n 이 작아서 비율의 불확도가 크다(±20%p 수준). 이 데이터 조건(σ=1.5 µm, a=5000 µm, 600층)에서 50 ppm 미만의 호리병은 bar 1개만으로는 안정적으로 판정하기 어렵다. 같은 롤·epoch 의 bar 들을 모아서 보는 것이 필요하다.
 
-## 5. Epoch 분할 (`reference.detect_epochs`)
+## 5. Epoch 분할 (`reference.detect_epochs`, `equipment_epochs`, `label_product`)
 
 | 항목 | 정의 |
 |---|---|
@@ -152,8 +152,12 @@ scale 을 뺀 라벨은 240/240 이 정답과 일치한다. waist/barrel 은 아
 | 계단 통계 | ΔB_i(n) = median(B_i[n..n+4]) − median(B_i[n−5..n−1]). 양 끝에서는 창을 가능한 만큼 줄이되 양쪽이 각각 ≥3 bar 일 때만 계산 |
 | 후보 | \|ΔB_i(n)\| > 50 µm 인 채널이 ≥ 2 |
 | 국소 최대 | 중앙값 창 때문에 깨끗한 계단 주변 ±2 bar 에서 ΔB 가 평평하므로, 연속 후보 구간마다 **두 구간 L1 비용(각 구간 중앙값 기준 절대편차 합)이 최소인 분할점** 하나를 고른다 |
-| 병합 | `maintenance.csv` 의 bar_after 를 우선 사용. ±2 bar 안의 검출은 확인(confirmed)으로 병합, 나머지는 `auto` |
-| R1 | 설비·epoch 별 B 의 중앙값. b_rel = B − R1 |
+| 검출 단위 | (설비, 품번) 시계열마다 위 판정. 시각이 있으면 세그먼트 시작 시각 순, 없으면 bar 번호 순. NG·지수 계산 불가 세그먼트 제외 |
+| 경계 구간 | 검출마다 [그 품번의 이전 epoch 마지막 bar 끝 시각, 새 epoch 첫 bar 시작 시각] — 재조정은 이 구간 안에서 일어났다 |
+| 병합 | `maintenance.csv`(date 또는 bar_after)를 우선 사용, 허용 범위 안의 검출은 확인(confirmed). 같은 설비의 여러 품번 검출이 24 h(`loader.json` epoch_merge_hours, 시각 없으면 ±2 bar) 안이면 하나의 경계로 병합하고 구간은 교집합(겹치지 않으면 합집합) |
+| 품번별 적용 (`reference.label_product`) | 근거 `evidence`: **detected** = 그 품번에서 검출(자기 첫 새 bar 부터 새 epoch) · **maintenance** = 기록 시각 · **self** = 그 품번에서는 검출되지 않았지만 구간 앞뒤에 사용 가능한 bar 가 각 ≥3개이고, 앞 3개 + 구간 안 + 뒤 3개의 두 구간 L1 분할에서 계단이 `self_jump_um`(25 µm) 을 넘는 채널이 ≥2 → 그 분할점이 경계 · **propagated** = 그 외: 구간 중점 기준으로 나누고 구간에 걸치는 bar 에 `epoch_uncertain` |
+| epoch 불확실 bar | 지수·리본 표시는 유지, R1 기준선·기준 층수(최빈값)·풀링에서 제외 (층수 불일치 검사는 받음) |
+| R1 | (설비, 품번, epoch) 별 B 의 중앙값 (NG·불확실 제외). b_rel = B − R1 |
 
 검증한 경우: 롤 경계 ≤10 µm 리셋은 검출하지 않음, 중심화하지 않은 tilt 20 µm/100층 bar(중앙값이 ~60 µm 이동)를 롤 중간과 롤 경계 직전에 넣어도 검출하지 않음, manifest `epoch_jumps` 의 bar(현재 EQ03 bar 31)는 검출됨.
 

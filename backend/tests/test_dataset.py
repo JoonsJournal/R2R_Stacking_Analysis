@@ -105,7 +105,10 @@ def test_epoch_detected_in_one_product_propagates(meta):
     assert json.loads(et.iloc[0].detected_in) == ["P1"] and et.iloc[0].source == "auto"
     bf = d.bar_features
     t_b = pd.Timestamp(et.iloc[0].boundary_time)
-    for _, r in bf[bf.equip_id == "EQA"].iterrows():
+    # P2 shows no step of its own → propagated; only the bar overlapping the interval is uncertain
+    assert json.loads(et.iloc[0].evidence) == {"P1": "detected", "P2": "propagated"}
+    assert bf[bf["product"] == "P2"].epoch_uncertain.sum() == 1
+    for _, r in bf[(bf.equip_id == "EQA") & ~bf.epoch_uncertain].iterrows():
         assert r.epoch_id == ("EQA-E1" if pd.Timestamp(r.start_time) >= t_b else "EQA-E0")
     assert (bf[bf.equip_id == "EQB"].epoch_id == "EQB-E0").all()
     # R1 / placement drift is computed inside (product, epoch): no 100 µm residual after the jump
@@ -213,3 +216,47 @@ def test_inactive_corner_is_unusable(meta):
     r = bf[bf.bar_id == 1].iloc[0]
     assert not r.usable and r.shape_label == "unusable" and not r.in_stats
     assert json.loads(r["quality"])["inactive_corner"] == ["FP2"]
+
+
+# ---------------------------------------------------------------- epoch boundary intervals
+
+JUMP = np.array([[120, -80], [3, -2], [-95, 110], [-4, 5]], float)
+
+
+def _p1_with_pause():
+    """P1: 6 bars, 4 h pause (re-alignment somewhere inside), 6 bars with the camera jump."""
+    a = _series("EQA", "P1", 6)
+    b = _series("EQA", "P1", 6, start=T0 + timedelta(hours=5), first_bar=7, cam_fn=lambda i: JUMP)
+    return a + b
+
+
+def test_propagated_boundary_marks_bars_in_interval_uncertain(meta):
+    # P2 only stacks inside P1's pause: too few bars on either side to decide itself
+    p2 = _series("EQA", "P2", 5, start=T0 + timedelta(hours=1, minutes=30), every_min=30,
+                 cam_fn=lambda i: JUMP if i >= 2 else np.zeros((4, 2)))
+    d = _ingest(_p1_with_pause() + p2, meta)
+    et = d.epoch_table.iloc[0]
+    # [end of P1's last old bar (6th, 60 min + 100 layers), first layer of its first new bar]
+    assert abs(pd.Timestamp(et.interval_lo) - (T0 + timedelta(minutes=70))) < timedelta(seconds=10)
+    assert abs(pd.Timestamp(et.interval_hi) - (T0 + timedelta(hours=5))) < timedelta(seconds=10)
+    assert json.loads(et.evidence) == {"P1": "detected", "P2": "propagated"}
+    bf = d.bar_features
+    g2 = bf[bf["product"] == "P2"]
+    assert g2.epoch_uncertain.all() and not g2.in_pooling.any() and g2.in_stats.all()
+    assert not bf[bf["product"] == "P1"].epoch_uncertain.any()
+    # uncertain bars never define R1: P1's placement residuals stay small
+    assert bf[bf["product"] == "P1"].b_rel_norm_um.max() < 10
+
+
+def test_self_decided_boundary_when_both_sides_have_bars(meta):
+    # P2: 4 bars before P1's pause, 4 inside (small jump from the 3rd: below the 50 µm detector),
+    # 4 after → its own L1 split places the boundary, no uncertain bars
+    before = _series("EQA", "P2", 4, start=T0 - timedelta(hours=3), every_min=30)
+    inside = _series("EQA", "P2", 4, start=T0 + timedelta(hours=1, minutes=30), every_min=30, first_bar=5,
+                     cam_fn=lambda i: 0.35 * JUMP if i >= 2 else np.zeros((4, 2)))
+    after = _series("EQA", "P2", 4, start=T0 + timedelta(hours=6, minutes=30), first_bar=9, cam_fn=lambda i: 0.35 * JUMP)
+    d = _ingest(_p1_with_pause() + before + inside + after, meta)
+    assert json.loads(d.epoch_table.iloc[0].evidence)["P2"] == "self"
+    g2 = d.bar_features[d.bar_features["product"] == "P2"].sort_values("start_time")
+    assert not g2.epoch_uncertain.any()
+    assert list(g2.epoch_id.str[-1].astype(int)) == [0] * 6 + [1] * 6

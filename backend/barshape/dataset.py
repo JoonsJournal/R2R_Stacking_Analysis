@@ -150,11 +150,14 @@ def analyze_all(jobs: list[tuple], n_workers: int = 0, progress: Callable[[int, 
 
 # ---------------------------------------------------------------- grouping (equipment × product)
 
-def _positions(bf: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+def _positions(bf: pd.DataFrame) -> tuple[pd.Series, pd.Series, pd.Series]:
+    """Ordering positions: epoch seconds of segment start / end, or the bar number without times."""
     st = pd.to_datetime(bf["start_time"])
-    time_pos = st.map(lambda t: t.timestamp() if pd.notna(t) else np.nan)
-    pos = time_pos.where(time_pos.notna(), bf["bar_id"].astype(float))
-    return pos, st
+    en = pd.to_datetime(bf["end_time"])
+    sec = lambda s: s.map(lambda t: t.timestamp() if pd.notna(t) else np.nan)  # noqa: E731
+    pos = sec(st).where(st.notna(), bf["bar_id"].astype(float))
+    end = sec(en).where(en.notna(), pos)
+    return pos, end, st
 
 
 def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
@@ -167,7 +170,7 @@ def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
     cfg = loader_settings()
     th = indices.thresholds()
     bf = bf.copy()
-    bf["pos"], st = _positions(bf)
+    bf["pos"], bf["end_pos"], st = _positions(bf)
     bf["pos_sort"] = bf["pos"]
     bf["too_short"] = bf["flags"].map(lambda s: bool(json.loads(s).get("too_short")))
     r0_cols = [f"r0_{c}" for c in pipeline.CH_NAMES]
@@ -177,6 +180,7 @@ def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
     usable = bf["usable"].fillna(False).astype(bool)
     equips = sorted(bf["equip_id"].unique()) if equips is None else equips
     epoch_rows = [] if old_epochs is None else [r for r in old_epochs.to_dict("records") if r["equip_id"] not in equips]
+    bf["epoch_uncertain"] = False
     for col, default in (("roll_id", None), ("roll_estimated", False), ("bar_reset", False), ("epoch_id", None),
                          ("ref_layers", np.nan), ("layer_mismatch", False)):
         if col not in bf:
@@ -193,20 +197,30 @@ def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
         tol = cfg["epoch_merge_hours"] * 3600.0 if time_based else float(cfg["epoch_merge_bars"])
         mt = meta.maintenance[meta.maintenance["equip_id"] == eq]
         g_ep = ge.assign(status=np.where(usable[ge.index], ge["status"], "unusable"))
-        bounds, lab = reference.equipment_epochs(g_ep, r0_cols, mt, tol, time_based, th["epoch"])
-        bf.loc[ge.index, "epoch_id"] = [f"{eq}-E{int(i)}" for i in lab]
+        bounds = reference.equipment_epochs(g_ep, r0_cols, mt, tol, time_based, th["epoch"])
+        evid: dict[str, list[str]] = {}
+        for product, gp in g_ep.groupby("product"):
+            ep_cfg = th["epoch"]
+            lab, unc, ev = reference.label_product(gp, bounds, r0_cols, ep_cfg.get("min_side", 3),
+                                                   ep_cfg.get("self_jump_um", ep_cfg["jump_um"] / 2),
+                                                   ep_cfg.get("min_channels", 2))
+            bf.loc[gp.index, "epoch_id"] = [f"{eq}-E{int(i)}" for i in lab]
+            bf.loc[gp.index, "epoch_uncertain"] = unc
+            evid[str(product)] = ev
+        iso = (lambda v: pd.Timestamp(v, unit="s").isoformat()) if time_based else (lambda v: None)  # noqa: E731
         for i, b in enumerate(bounds):
             epoch_rows.append({
                 "equip_id": eq, "epoch_id": f"{eq}-E{i + 1}", "bar_after": int(b.get("bar_after", -1)),
-                "boundary_time": (pd.Timestamp(b["pos"], unit="s").isoformat() if time_based else None),
+                "boundary_time": iso(b["pos"]), "interval_lo": iso(b["lo"]), "interval_hi": iso(b["hi"]),
                 "source": b["source"], "confirmed_by_detection": bool(b["confirmed_by_detection"]),
                 "detected_in": json.dumps(b["detected_in"]),
+                "evidence": json.dumps({p: ev[i] for p, ev in evid.items()}),
                 "jump_um": json.dumps([round(v, 2) for v in b.get("jump_um", [])])})
         for product, gp in bf[bf["equip_id"] == eq].groupby("product"):
             r = rolls.assign_rolls(gp, meta.roll_map, cfg)
             bf.loc[gp.index, ["roll_id", "roll_estimated", "bar_reset"]] = r[["roll_id", "roll_estimated", "bar_reset"]].values
         for (product, ep), gp in bf[bf["equip_id"] == eq].groupby(["product", "epoch_id"]):
-            use = gp[(gp["status"] == "valid") & usable[gp.index]]
+            use = gp[(gp["status"] == "valid") & usable[gp.index] & ~gp["epoch_uncertain"].astype(bool)]
             if use.empty:
                 continue
             R1 = np.median(use[r0_cols].to_numpy(dtype=float), axis=0)
@@ -214,14 +228,16 @@ def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
             bf.loc[gp.index, b_cols] = rel
             bf.loc[gp.index, "b_rel_norm_um"] = np.linalg.norm(rel.reshape(-1, 4, 2), axis=2).mean(axis=1)
         for product, gp in bf[bf["equip_id"] == eq].groupby("product"):
-            lc = rolls.layer_consistency(gp.assign(too_short=gp["too_short"] | ~usable[gp.index]))
+            lc = rolls.layer_consistency(gp.assign(too_short=gp["too_short"] | ~usable[gp.index],
+                                                   exclude_ref=gp["epoch_uncertain"].astype(bool)))
             bf.loc[gp.index, ["ref_layers", "layer_mismatch"]] = lc[["ref_layers", "layer_mismatch"]].values
     bf["layer_mismatch"] = bf["layer_mismatch"].fillna(False).astype(bool)
     bf["roll_estimated"] = bf["roll_estimated"].fillna(False).astype(bool)
     bf["bar_reset"] = bf["bar_reset"].fillna(False).astype(bool)
     bf["ng"] = bf["status"] == "ng"
     bf["in_stats"] = (bf["status"] == "valid") & usable
-    bf["in_pooling"] = bf["in_stats"] & ~bf["layer_mismatch"]
+    bf["epoch_uncertain"] = bf["epoch_uncertain"].fillna(False).astype(bool)
+    bf["in_pooling"] = bf["in_stats"] & ~bf["layer_mismatch"] & ~bf["epoch_uncertain"]
     nm = bf["n_missing_layers"].fillna(0) if "n_missing_layers" in bf else 0
     no = bf["n_outlier_layers"].fillna(0) if "n_outlier_layers" in bf else 0
     bf["measurement_suspect"] = (nm > 0) | (no > 0)
@@ -233,9 +249,10 @@ def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
         if c in bf:
             bf[c] = bf[c].astype(float)
     bf = bf.infer_objects()
-    bf = bf.sort_values(["equip_id", "product", "pos", "seg_no"]).drop(columns=["pos_sort", "too_short"]).reset_index(drop=True)
-    et = pd.DataFrame(epoch_rows, columns=["equip_id", "epoch_id", "bar_after", "boundary_time", "source",
-                                           "confirmed_by_detection", "detected_in", "jump_um"])
+    bf = bf.sort_values(["equip_id", "product", "pos", "seg_no"]).drop(columns=["pos_sort", "too_short", "end_pos"]).reset_index(drop=True)
+    et = pd.DataFrame(epoch_rows, columns=["equip_id", "epoch_id", "bar_after", "boundary_time", "interval_lo",
+                                           "interval_hi", "source", "confirmed_by_detection", "detected_in",
+                                           "evidence", "jump_um"])
     return bf, et.sort_values(["equip_id", "epoch_id"]).reset_index(drop=True)
 
 

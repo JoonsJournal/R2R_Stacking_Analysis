@@ -95,9 +95,17 @@ export default function RollView() {
 
 type Tile = Ribbon['bars'][number] & { trend: number | null };
 
+const hm = (t: string) => t.replace('T', ' ').slice(5, 16);
+
 function epochTitle(e: EpochInfo): string {
-  const src = e.source === 'maintenance' ? '유지보수 기록' : e.propagated ? `다른 품번(${e.detected_in.join(', ')})에서 검출됨` : '자동 검출';
-  return `${e.epoch_id} 시작 · ${src}${e.confirmed_by_detection && e.source === 'maintenance' ? ' · 배치 점프 검출 확인' : ''}${e.boundary_time ? ` · ${e.boundary_time.replace('T', ' ').slice(0, 16)}` : ''}`;
+  const src = {
+    maintenance: '유지보수 기록', detected: '이 품번에서 자동 검출',
+    self: `다른 품번(${e.detected_in.join(', ')})에서 검출 → 이 품번의 계단으로 위치 결정(자체 검출)`,
+    propagated: `다른 품번(${e.detected_in.join(', ')})에서 검출됨`,
+  }[e.evidence] ?? e.source;
+  const iv = e.interval && e.interval[0] !== e.interval[1] ? ` · 경계 구간 ${hm(e.interval[0])} ~ ${hm(e.interval[1])}` : '';
+  const unc = e.n_uncertain ? ` · epoch 불확실 bar ${e.n_uncertain}개` : '';
+  return `${e.epoch_id} 시작 · ${src}${e.confirmed_by_detection && e.source === 'maintenance' ? ' · 배치 점프 검출 확인' : ''}${iv}${unc}`;
 }
 
 function RollBody({ ribbon, bars, roll, metric, lim, selection, onMetric, onTile }: {
@@ -168,6 +176,7 @@ function RollBody({ ribbon, bars, roll, metric, lim, selection, onMetric, onTile
                   t.layer_mismatch ? `층수 불일치 ${t.n_layers}/${t.ref_layers ?? '?'} — 풀링 제외` : '',
                   t.restarts ? `재시작 ${t.restarts}회 후 완주` : '',
                   t.bar_reset ? 'bar 번호 리셋' : '',
+                  t.epoch_uncertain ? 'epoch 불확실 — 다른 품번에서 검출된 경계 구간 안에 적층됨: R1·풀링·층수 기준에서 제외 (지수는 유지)' : '',
                   !ng && t.significance === 'weak' ? '약한 신호 (2<|t|≤3) — 색 미반영' : !ng && t.significance === 'none' ? '유의하지 않음 — 색 미반영' : '',
                   t.measurement_suspect ? '측정의심' : '',
                   !t.usable ? '지수 계산 불가 (층 부족 또는 모서리 채널 비활성)' : '',
@@ -181,6 +190,7 @@ function RollBody({ ribbon, bars, roll, metric, lim, selection, onMetric, onTile
                     <span className="lab">{ng ? 'NG' : t.bar_id}</span>
                     {!ng && t.significance === 'weak' && <span className="weak-dot" />}
                     {t.restarts > 0 && <span className="rs" aria-label="재시작">↻</span>}
+                    {t.epoch_uncertain && <span className="uq" aria-label="epoch 불확실">?</span>}
                     {t.layer_mismatch && <span className="nl">{t.n_layers}층</span>}
                     {!ng && <span style={{ color: SHAPE_COLOR[t.shape_label] }}>{t.shape_label === 'normal' ? '' : (SHAPE_KO[t.shape_label] ?? '').slice(0, 2)}</span>}
                   </button>
@@ -204,6 +214,7 @@ function RollBody({ ribbon, bars, roll, metric, lim, selection, onMetric, onTile
           <span><span className="sw" style={{ background: 'var(--ng-bg)' }} />NG 세그먼트 (중단분)</span>
           <span><span className="sw" style={{ background: '#fff', outline: '2px dashed var(--st-caution)', outlineOffset: -2 }} />층수 불일치</span>
           <span>↻ 재시작 후 완주</span>
+          {ribbon.bars.some((b) => b.epoch_uncertain) && <span><b style={{ color: 'var(--epoch)' }}>?</b> epoch 불확실 (경계 구간 안 — R1·풀링 제외)</span>}
           {ribbon.bars.some((b) => b.significance) && <span><span className="sw" style={{ borderRadius: '50%', border: '1.5px solid var(--st-caution)', background: '#fff', width: 9, height: 9 }} />약한 신호 (색은 확정 |t|&gt;3 만 반영)</span>}
           <span>· 타일 클릭 → Bar 3D 뷰 · Shift/⌘+클릭 또는 "다중 선택" → 나란히 비교 (최대 3)</span>
           {visibleEpochs.map((e) => (

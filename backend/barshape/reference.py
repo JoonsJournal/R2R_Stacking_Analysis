@@ -117,17 +117,19 @@ def r1_baseline(B: np.ndarray, epochs: np.ndarray) -> np.ndarray:
 
 
 def equipment_epochs(g: pd.DataFrame, r0_cols: list[str], maintenance: pd.DataFrame, tol: float,
-                     time_based: bool, th: dict | None = None) -> tuple[list[dict], np.ndarray]:
-    """Epoch boundaries of one equipment shared by all its products (D1 §7).
+                     time_based: bool, th: dict | None = None) -> list[dict]:
+    """Epoch boundaries of one equipment, shared by all its products (D1 §7).
 
     Candidates are detected per product on its own ordered series of usable valid bars (camera
-    re-alignment is an equipment event, but mark positions differ per product). maintenance.csv
-    boundaries come first; detections within `tol` of a maintenance entry confirm it, detections
-    within `tol` of each other (any product) merge into one boundary at the earliest position.
-    Every row of g is then labelled by position, so boundaries propagate to all products.
+    re-alignment is an equipment event, but mark positions differ per product). Each detection
+    carries its boundary interval [end of the product's last old bar, start of its first new bar]:
+    the re-alignment happened somewhere inside. maintenance.csv entries come first (point
+    interval); detections within `tol` confirm them; detections within `tol` of each other merge
+    into one boundary whose interval is the intersection of the products' intervals (the union if
+    they do not overlap). `own[product]` keeps each detecting product's first new bar.
 
-    g: rows of one equipment with columns product, pos (float: epoch seconds or bar number),
-       bar_id, status, too_short and r0_cols. Returns (boundaries, epoch index per row of g).
+    g: rows of one equipment with columns product, pos / end_pos (float: epoch seconds or bar
+    number), bar_id, status, too_short and r0_cols. Products are labelled by `label_product`.
     """
     th = th or {}
     events: list[dict] = []
@@ -136,10 +138,12 @@ def equipment_epochs(g: pd.DataFrame, r0_cols: list[str], maintenance: pd.DataFr
         if len(use) < 2:
             continue
         B = use[r0_cols].to_numpy(dtype=float)
-        for ev in detect_epochs(B, np.arange(len(use)), **th):
-            row = use.iloc[ev["bar_after"]]
-            events.append({"pos": float(row["pos"]), "product": str(product), "bar_after": int(row["bar_id"]),
-                           "jump_um": ev["jump_um"], "channels": ev["channels"]})
+        det = {k: th[k] for k in ("jump_um", "min_channels", "window", "min_side") if k in th}
+        for ev in detect_epochs(B, np.arange(len(use)), **det):
+            k = ev["bar_after"]
+            row = use.iloc[k]
+            events.append({"pos": float(row["pos"]), "lo": float(use.iloc[k - 1]["end_pos"]), "hi": float(row["pos"]),
+                           "product": str(product), "bar_after": int(row["bar_id"]), "jump_um": ev["jump_um"]})
     bounds: list[dict] = []
     for _, r in maintenance.iterrows():
         if time_based:
@@ -150,8 +154,9 @@ def equipment_epochs(g: pd.DataFrame, r0_cols: list[str], maintenance: pd.DataFr
             if pd.isna(r.get("bar_after")):
                 continue
             pos = float(r["bar_after"])
-        bounds.append({"pos": pos, "source": "maintenance", "confirmed_by_detection": False, "detected_in": [],
-                       "jump_um": [], "bar_after": int(r["bar_after"]) if not pd.isna(r.get("bar_after", np.nan)) else -1})
+        bounds.append({"pos": pos, "lo": pos, "hi": pos, "source": "maintenance", "confirmed_by_detection": False,
+                       "detected_in": [], "own": {}, "jump_um": [],
+                       "bar_after": int(r["bar_after"]) if not pd.isna(r.get("bar_after", np.nan)) else -1})
     for ev in sorted(events, key=lambda e: e["pos"]):
         near = [b for b in bounds if abs(b["pos"] - ev["pos"]) <= tol]
         if near:
@@ -159,14 +164,78 @@ def equipment_epochs(g: pd.DataFrame, r0_cols: list[str], maintenance: pd.DataFr
             b["confirmed_by_detection"] = True
             if ev["product"] not in b["detected_in"]:
                 b["detected_in"].append(ev["product"])
+            b["own"][ev["product"]] = ev["pos"]
             if not b["jump_um"]:
                 b["jump_um"] = ev["jump_um"]
-            if b["source"] == "auto" and ev["pos"] < b["pos"]:
-                b["pos"], b["bar_after"] = ev["pos"], ev["bar_after"]
-            b.setdefault("detected_bar_after", ev["bar_after"])
+            if b["source"] == "auto":
+                lo, hi = max(b["lo"], ev["lo"]), min(b["hi"], ev["hi"])
+                b["lo"], b["hi"] = (lo, hi) if lo <= hi else (min(b["lo"], ev["lo"]), max(b["hi"], ev["hi"]))
+                if ev["pos"] < b["pos"]:
+                    b["pos"], b["bar_after"] = ev["pos"], ev["bar_after"]
         else:
-            bounds.append({"pos": ev["pos"], "source": "auto", "confirmed_by_detection": True,
-                           "detected_in": [ev["product"]], "jump_um": ev["jump_um"], "bar_after": ev["bar_after"]})
-    bounds.sort(key=lambda b: b["pos"])
-    labels = np.searchsorted(np.array([b["pos"] for b in bounds]), g["pos"].to_numpy(dtype=float), side="right")
-    return bounds, labels
+            bounds.append({"pos": ev["pos"], "lo": ev["lo"], "hi": ev["hi"], "source": "auto",
+                           "confirmed_by_detection": True, "detected_in": [ev["product"]], "own": {ev["product"]: ev["pos"]},
+                           "jump_um": ev["jump_um"], "bar_after": ev["bar_after"]})
+    return sorted(bounds, key=lambda b: b["pos"])
+
+
+def _l1_split(B: np.ndarray) -> int:
+    """Index of the first row of the second segment minimising the two-segment L1 cost."""
+    best, cost = 1, np.inf
+    for s in range(1, len(B)):
+        c = (np.abs(B[:s] - np.median(B[:s], axis=0)).sum() + np.abs(B[s:] - np.median(B[s:], axis=0)).sum())
+        if c < cost:
+            best, cost = s, c
+    return best
+
+
+def _self_split(gp, pos, end, usable, lo, hi, r0_cols, min_side, self_jump_um, min_channels) -> float | None:
+    """Own boundary of a product around [lo, hi]: L1 split over the last/first min_side usable bars
+    outside the interval plus the bars inside, accepted if the step is visible in this product."""
+    order = np.argsort(pos)
+    before = [i for i in order if usable[i] and end[i] <= lo]
+    after = [i for i in order if usable[i] and pos[i] >= hi]
+    if len(before) < min_side or len(after) < min_side:
+        return None
+    inside = [i for i in order if usable[i] and end[i] > lo and pos[i] < hi]
+    win = before[-min_side:] + inside + after[:min_side]
+    W = gp.iloc[win][r0_cols].to_numpy(dtype=float)
+    s = _l1_split(W)
+    step = np.abs(np.median(W[s:], axis=0) - np.median(W[:s], axis=0))
+    return float(pos[win[s]]) if (step > self_jump_um).sum() >= min_channels else None
+
+
+def label_product(gp: pd.DataFrame, bounds: list[dict], r0_cols: list[str], min_side: int = EPOCH_MIN_SIDE,
+                  self_jump_um: float = EPOCH_JUMP_UM / 2, min_channels: int = EPOCH_MIN_CHANNELS
+                  ) -> tuple[np.ndarray, np.ndarray, list[str]]:
+    """Epoch index per row of one product, 'epoch uncertain' flags and the evidence per boundary.
+
+    evidence: detected (this product's own step) | maintenance (point in time) | self (not
+    detected here, but ≥ min_side usable bars on both sides of the interval and the product's own
+    two-segment L1 split shows a step > self_jump_um in ≥ min_channels channels: that split decides)
+    | propagated (boundary from another product: rows overlapping the interval [lo, hi] get the
+    flag 'epoch 불확실').
+    """
+    product = gp["product"].iloc[0]
+    pos, end = gp["pos"].to_numpy(float), gp["end_pos"].to_numpy(float)
+    usable = ((gp["status"] == "valid") & ~gp["too_short"]).to_numpy()
+    labels = np.zeros(len(gp), int)
+    uncertain = np.zeros(len(gp), bool)
+    evidence = []
+    for b in bounds:
+        if product in b["own"]:
+            new, kind = pos >= b["own"][product], "detected"
+        elif b["source"] == "maintenance":
+            new, kind = pos >= b["pos"], "maintenance"
+        else:
+            lo, hi = b["lo"], b["hi"]
+            mid = (end > lo) & (pos < hi)
+            cut = _self_split(gp, pos, end, usable, lo, hi, r0_cols, min_side, self_jump_um, min_channels)
+            if cut is not None:
+                new, kind = pos >= cut, "self"
+            else:
+                new, kind = pos >= (lo + hi) / 2.0, "propagated"
+                uncertain |= mid
+        labels += new.astype(int)
+        evidence.append(kind)
+    return labels, uncertain, evidence

@@ -67,24 +67,31 @@ def rolls(g: pd.DataFrame) -> list[dict]:
 
 
 def epochs(eq: str, g: pd.DataFrame) -> list[dict]:
+    """Boundaries of this equipment as seen by one product (g = its ordered rows).
+
+    index = first row of the new epoch in this product; evidence = detected | self | propagated |
+    maintenance (D1 §7); interval = [last old bar end, first new bar start] of the detection.
+    """
     et = store.data.epoch_table
     if et is None or et.empty:
         return []
     out = []
-    pos = g["pos"].to_numpy(dtype=float)
     product = g["product"].iloc[0] if len(g) else None
-    for r in et[et.equip_id == eq].itertuples():
-        if r.boundary_time is not None and isinstance(r.boundary_time, str):
-            bpos = pd.Timestamp(r.boundary_time).timestamp()
-        else:
-            bpos = float(r.bar_after)
-        idx = int(np.searchsorted(pos, bpos, side="left")) if len(pos) else 0
+    ep_idx = g["epoch_id"].map(lambda e: int(str(e).rsplit("-E", 1)[-1])).to_numpy() if len(g) else np.array([])
+    for k, r in enumerate(et[et.equip_id == eq].itertuples(), 1):
+        hit = np.nonzero(ep_idx >= k)[0]
+        idx = int(hit[0]) if len(hit) else len(g)
         bar_after = int(g.bar_id.iloc[idx]) if idx < len(g) else int(r.bar_after)
-        detected = json.loads(r.detected_in) if r.detected_in else []
+        detected = json.loads(r.detected_in) if isinstance(r.detected_in, str) else []
+        ev = json.loads(r.evidence).get(product, "propagated") if isinstance(getattr(r, "evidence", None), str) else (
+            "detected" if product in detected else r.source)
         out.append({"epoch_id": r.epoch_id, "bar_after": bar_after, "index": idx, "source": r.source,
                     "confirmed_by_detection": bool(r.confirmed_by_detection), "jump_um": json.loads(r.jump_um),
                     "detected_in": detected, "boundary_time": r.boundary_time if isinstance(r.boundary_time, str) else None,
-                    "propagated": bool(r.source == "auto" and product not in detected)})
+                    "interval": [r.interval_lo, r.interval_hi] if isinstance(getattr(r, "interval_lo", None), str) else None,
+                    "evidence": ev, "propagated": ev == "propagated",
+                    "n_uncertain": int((g["epoch_uncertain"] & (ep_idx >= k - 1) & (ep_idx <= k)).sum())
+                    if "epoch_uncertain" in g else 0})
     return out
 
 
@@ -140,6 +147,7 @@ def ribbon(eq: str, product: str, metric: str) -> dict:
             "measurement_suspect": bool(r.measurement_suspect), "significance": significance(metric, r),
             "n_layers": int(r.n_layers), "ref_layers": _f(r.ref_layers), "layer_mismatch": bool(r.layer_mismatch),
             "restarts": int(fl.get("restarts", 0)), "bar_reset": bool(r.bar_reset), "usable": bool(r.usable),
+            "epoch_uncertain": bool(getattr(r, "epoch_uncertain", False)),
             "start_time": pd.Timestamp(r.start_time).isoformat() if pd.notna(r.start_time) else None})
     out = {"equip_id": eq, "product": product, "metric": metric, "column": col, "unit": unit, "bars": bars,
            "trend": [_f(t) for t in trend], "rolls": rl, "roll_summary": summaries, "epochs": epochs(eq, g)}

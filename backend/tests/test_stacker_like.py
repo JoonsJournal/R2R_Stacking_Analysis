@@ -73,13 +73,23 @@ def test_epoch_detected_in_one_product_and_propagated(loaded):
                 continue
             ep, = r["epochs"]
             assert ep["detected_in"] == ex["detected_in"] and ep["source"] == "auto"
-            assert ep["propagated"] == (p in ex["propagated_to"])
+            assert ep["propagated"] == (p in ex["propagated_to"]) and ep["interval"]
+            assert ep["evidence"] == ("propagated" if p in ex["propagated_to"] else "detected")
+            unc = [b for b in r["bars"] if b["epoch_uncertain"]]
+            if p in ex["propagated_to"]:
+                # product 2 stacked between product 1's last old and first new bar (its day-2 block)
+                lo, hi = (pd.Timestamp(x) for x in ep["interval"])
+                inside = [b for b in r["bars"] if lo < pd.Timestamp(b["start_time"]) < hi]
+                assert unc and {b["uid"] for b in unc} == {b["uid"] for b in inside}
+            else:
+                assert not unc
             truth = {b["file"]: b["epoch"] for b in manifest["bars"] if b["equip"] == eq and b["product"] == p}
             bf = _bf()
             rows = bf[(bf.equip_id == eq) & (bf["product"] == p) & (bf.status == "valid")]
             assert len(rows) == len(truth)
             for r in rows.itertuples():
-                assert int(r.epoch_id.endswith("E1")) == truth[Path(r.source).name], (p, r.label)
+                if not r.epoch_uncertain:
+                    assert int(r.epoch_id.endswith("E1")) == truth[Path(r.source).name], (p, r.label)
 
 
 def _bf():

@@ -65,16 +65,18 @@ def assign_rolls(g: pd.DataFrame, roll_map: pd.DataFrame, cfg: dict) -> pd.DataF
 def layer_consistency(g: pd.DataFrame) -> pd.DataFrame:
     """Reference layer count = mode of n_layers over usable valid bars per (epoch, roll).
 
-    Returns DataFrame[ref_layers, layer_mismatch] for the rows of g (NG rows: ref only, never mismatch).
+    Rows with `exclude_ref` (e.g. epoch uncertain) are checked against the reference but do not
+    define it. Returns DataFrame[ref_layers, layer_mismatch] (NG rows: ref only, never mismatch).
     """
     out = pd.DataFrame(index=g.index, columns=["ref_layers", "layer_mismatch"])
     out["layer_mismatch"] = False
     for _, h in g.groupby(["epoch_id", "roll_id"], sort=False):
-        use = h[(h["status"] == "valid") & ~h["too_short"]]
+        check = h[(h["status"] == "valid") & ~h["too_short"]]
+        use = check[~check["exclude_ref"]] if "exclude_ref" in check else check
         if use.empty:
             continue
         counts = use["n_layers"].value_counts()
         ref = int(counts[counts == counts.max()].index.max())  # ties → larger count
         out.loc[h.index, "ref_layers"] = ref
-        out.loc[use.index, "layer_mismatch"] = use["n_layers"] != ref
+        out.loc[check.index, "layer_mismatch"] = check["n_layers"] != ref
     return out
