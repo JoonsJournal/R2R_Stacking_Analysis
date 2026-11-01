@@ -7,11 +7,12 @@ import { colorAt, colorValues, cssColor } from '../lib/colors';
 import { barHref, fmt, shapeName } from '../lib/format';
 import { planCorners } from '../lib/geometry';
 import { cumulativeIndices } from '../lib/stats';
-import { type LayerColor, useUI, type ViewPreset } from '../store';
+import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
 import { IndexCards, LayerDetail, Profiles, TopOverlap } from './bar/Panels';
 
 const PRESET_LABELS: [ViewPreset, string][] = [['front', '정면'], ['side', '측면'], ['top', '상면'], ['iso', '등각']];
+const MODE_LABELS: [ViewMode, string][] = [['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']];
 const COLOR_LABELS: [LayerColor, string][] = [['s', '배율 s̄'], ['t', '중심 |t|'], ['theta', '회전 θ'], ['residual', '잔차']];
 
 export default function BarView() {
@@ -23,8 +24,9 @@ export default function BarView() {
 
   const [eqs] = useAsync(() => api.equipments(), []);
   const [detail, err, loading] = useAsync(
-    () => (uid ? api.barByUid(uid, ui.ref, ui.refN) : api.bar(params.eq ?? '', Number(params.bar), ui.ref, ui.refN)),
-    [uid, params.eq, params.bar, ui.ref, ui.refN]);
+    () => (uid ? api.barByUid(uid, ui.ref, ui.refN, ui.viewMode)
+      : api.bar(params.eq ?? '', Number(params.bar), ui.ref, ui.refN, null, ui.viewMode)),
+    [uid, params.eq, params.bar, ui.ref, ui.refN, ui.viewMode]);
   const eq = detail?.equip_id ?? params.eq ?? '';
   const product = detail?.product ?? null;
   const [list] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
@@ -39,7 +41,7 @@ export default function BarView() {
   const cum = useMemo(() => {
     if (!detail) return null;
     const L = detail.layers;
-    const quads = planCorners(L, detail.nominal.a_um, detail.nominal.b_um, 1);
+    const quads = planCorners(L, detail.nominal.a_um, detail.nominal.b_um, 1);  // overlap: offset removed
     return cumulativeIndices(L.layer_idx, L.tx, L.ty, L.sx.map((x, i) => (x + L.sy[i]) / 2), quads, 4 * detail.nominal.a_um * detail.nominal.b_um);
   }, [detail]);
 
@@ -80,6 +82,12 @@ export default function BarView() {
                 <span className="panel-title">Bar 3D · {eq} › {detail.label}{detail.status === 'ng' ? ' (NG 세그먼트 — 진단용)' : ''}</span>
                 <span className="muted">{shapeName(detail.shape_label, detail.shape_kinds)} · {n}층{loading ? ' · 갱신 중…' : ''}</span>
                 <div className="row" style={{ marginLeft: 'auto' }}>
+                  <span className="seg" role="group" aria-label="보기 모드">
+                    {MODE_LABELS.map(([k, l]) => (
+                      <button key={k} className={`btn sm${ui.viewMode === k ? ' primary' : ''}`} aria-pressed={ui.viewMode === k}
+                        onClick={() => ui.set({ viewMode: k })}>{l}</button>
+                    ))}
+                  </span>
                   <label className="muted" htmlFor="ref">기준</label>
                   <select id="ref" className="select sm" value={ui.ref} onChange={(e) => ui.set({ ref: e.target.value as 'median' | 'early' })}>
                     <option value="median">bar 중앙값 (R0)</option>
@@ -96,10 +104,11 @@ export default function BarView() {
                 </div>
               </div>
               <div className="viewport">
-                <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} interactive onHoverXY={setHoverXY} />
+                <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} interactive onHoverXY={setHoverXY} stagger={ui.stagger} />
                 <div className="overlay tl">
                   <span className="badge accent">가상 복원 (설계 레버 암 기준)</span>
-                  <span className="badge">×{ui.exaggeration} 과장 (XY)</span>
+                  <span className="badge">{ui.stagger ? `설계 홀짝 오프셋 실척 (짝수층 ${fmt(detail.nominal.parity_offset_um.even[0], 0)}, ${fmt(detail.nominal.parity_offset_um.even[1], 0)} µm) + 편차 ×${ui.exaggeration}` : `×${ui.exaggeration} 과장 (XY) · 설계 홀짝 오프셋 제거`}</span>
+                  {ui.viewMode !== 'all' && <span className="badge accent">{ui.viewMode === 'odd' ? '홀수층만' : '짝수층만'}</span>}
                   <span className="badge">{detail.reference.label}</span>
                   {detail.measurement_suspect && <span className="badge suspect">측정의심 층 포함</span>}
                   {detail.nominal.is_default && <span className="badge warn" title="pattern_nominal/default.json">기본 설계값 사용 중</span>}
@@ -117,7 +126,7 @@ export default function BarView() {
                     <b>층 {L.layer_idx[hover]}</b><br />
                     t = ({fmt(L.tx[hover], 2)}, {fmt(L.ty[hover], 2)}) µm<br />
                     θ = {fmt(L.theta[hover], 0)} µrad · s = ({fmt(L.sx[hover], 0)}, {fmt(L.sy[hover], 0)}) ppm<br />
-                    시각: – (타임스탬프 없음)
+                    {L.layer_idx[hover] % 2 === 0 ? '짝수층' : '홀수층'}{L.grade ? ` · LayerGrad ${L.grade[hover]}` : ''}
                     {L.outlier_corner[hover] >= 0 && <><br />측정의심: FP{L.outlier_corner[hover] + 1}</>}
                   </div>
                 )}
@@ -132,6 +141,9 @@ export default function BarView() {
                 <select className="select sm" value={ui.playSpeed} onChange={(e) => ui.set({ playSpeed: Number(e.target.value) })}>
                   {[30, 60, 120, 300].map((v) => <option key={v} value={v}>{v} 층/초</option>)}
                 </select>
+                <label className="small row" style={{ gap: 4 }} title="설계 홀짝 오프셋을 실척으로 더해 엇갈린 적층 구조를 그린다 (편차만 과장)">
+                  <input type="checkbox" checked={ui.stagger} onChange={(e) => ui.set({ stagger: e.target.checked })} /> 실제 엇갈림 표시
+                </label>
                 <label className="muted small" htmlFor="exg">과장</label>
                 <input id="exg" type="range" min={50} max={500} step={10} value={ui.exaggeration}
                   onChange={(e) => ui.set({ exaggeration: Number(e.target.value) })} />
@@ -154,7 +166,7 @@ export default function BarView() {
           </div>
           <div className="grid-3">
             <Profiles detail={detail} />
-            <TopOverlap detail={detail} exaggeration={ui.exaggeration} />
+            <TopOverlap detail={detail} exaggeration={ui.exaggeration} stagger={ui.stagger} />
           </div>
         </>
       )}

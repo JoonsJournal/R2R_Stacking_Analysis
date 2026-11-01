@@ -18,6 +18,7 @@ interface Props {
   interactive?: boolean;
   onHoverXY?: (xy: [number, number] | null) => void;
   range?: [number, number];
+  stagger?: boolean; // design odd/even offset drawn at true scale
 }
 
 const CENTER = new THREE.Vector3(0, BAR_HEIGHT_MM / 2, 0);
@@ -100,11 +101,11 @@ function LayerRing({ detail, plan, k, color }: { detail: BarDetail; plan: Pt[][]
   return <Line points={pts} color={color} lineWidth={3} />;
 }
 
-function Stack({ detail, colorSpec, exaggeration, interactive, onHoverXY, range }: Props) {
+function Stack({ detail, colorSpec, exaggeration, interactive, onHoverXY, range, stagger }: Props) {
   const L = detail.layers;
   const n = L.layer_idx.length;
-  const { a_um: a, b_um: b } = detail.nominal;
-  const plan = useMemo(() => planCorners(L, a, b, exaggeration), [L, a, b, exaggeration]);
+  const { a_um: a, b_um: b, parity_offset_um: po } = detail.nominal;
+  const plan = useMemo(() => planCorners(L, a, b, exaggeration, stagger ? po : null), [L, a, b, exaggeration, stagger, po]);
   const meshRef = useRef<THREE.Mesh>(null);
   const layerRange = useUI((s) => s.layerRange);
   const hover = useUI((s) => s.hoverLayer);

@@ -3,11 +3,14 @@ import { create } from 'zustand';
 export type RefKind = 'median' | 'early';
 export type LayerColor = 't' | 's' | 'theta' | 'residual';
 export type ViewPreset = 'front' | 'side' | 'top' | 'iso';
+export type ViewMode = 'all' | 'odd' | 'even';
 
 interface UIState {
   ref: RefKind;
   refN: number;
   exaggeration: number;
+  viewMode: ViewMode; // ② index subset: all layers / odd only / even only
+  stagger: boolean; // ② 3D: draw the design odd/even offset at true scale (deviations stay exaggerated)
   layerColor: LayerColor;
   layerRange: [number, number]; // inclusive layer indices into the bar arrays (0-based)
   hoverLayer: number | null; // 0-based index into arrays
@@ -30,6 +33,8 @@ export const useUI = create<UIState>((set) => ({
   ref: 'median',
   refN: 20,
   exaggeration: 200,
+  viewMode: 'all',
+  stagger: false,
   layerColor: 's',
   layerRange: [0, 100000],
   hoverLayer: null,

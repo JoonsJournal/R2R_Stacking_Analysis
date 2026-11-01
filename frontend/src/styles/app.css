@@ -137,3 +137,8 @@ details.fold summary { cursor: pointer; font-size: 12px; font-weight: 700; paddi
 .topbar .crumbs { flex-wrap: wrap; row-gap: 6px; }
 .topbar .crumbs label { white-space: nowrap; }
 .tile .uq { position: absolute; top: -1px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; color: var(--epoch); background: #fff; border-radius: 0 0 4px 4px; padding: 0 3px; line-height: 12px; }
+.seg { display: inline-flex; gap: 0; }
+.seg .btn { border-radius: 0; margin-left: -1px; }
+.seg .btn:first-child { border-radius: 6px 0 0 6px; }
+.seg .btn:last-child { border-radius: 0 6px 6px 0; }
+tr.diff-hit td { color: var(--st-warning); font-weight: 700; }

@@ -13,13 +13,19 @@ export function leverArms(a: number, b: number): Pt[] {
   return [[-a, b], [a, b], [a, -b], [-a, -b]];
 }
 
-/** Exaggerated corner positions in µm (plan view), per layer: [layer][corner] -> [x, y]. */
-export function planCorners(L: LayerSeries, a: number, b: number, X: number): Pt[][] {
+/** Design odd/even offset of a layer number (µm, true scale). */
+export type ParityOffset = { even: number[]; odd: number[] };
+
+/** Exaggerated corner positions in µm (plan view), per layer: [layer][corner] -> [x, y].
+ *  With `parity`, the designed odd/even stagger is added at true scale ("실제 엇갈림 표시");
+ *  only the deviations d (design offset already removed by the engine) are exaggerated ×X. */
+export function planCorners(L: LayerSeries, a: number, b: number, X: number, parity?: ParityOffset | null): Pt[][] {
   const arms = leverArms(a, b);
   const n = L.layer_idx.length;
   const out: Pt[][] = new Array(n);
   for (let k = 0; k < n; k++) {
-    out[k] = arms.map(([px, py], i) => [px + X * L.d[`${CORNERS[i]}_x`][k], py + X * L.d[`${CORNERS[i]}_y`][k]] as Pt);
+    const o = parity ? (L.layer_idx[k] % 2 === 0 ? parity.even : parity.odd) : [0, 0];
+    out[k] = arms.map(([px, py], i) => [px + o[0] + X * L.d[`${CORNERS[i]}_x`][k], py + o[1] + X * L.d[`${CORNERS[i]}_y`][k]] as Pt);
   }
   return out;
 }

@@ -58,11 +58,13 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
       hit: live ? bow >= LAB.bow_um : kinds.includes('bow') },
     { key: 'parity', title: 'Parity 엇갈림 오차', color: 'var(--c-zigzag)', unit: 'µm', value: par,
       ...vec('parity_offset_error_um', 1, 'parity'),
-      sub: `짝−홀 (설계 오프셋 제거 후) Δx ${fmt(num(f, 'parity_offset_error_x_um'), 2)} · Δy ${fmt(num(f, 'parity_offset_error_y_um'), 2)}`,
+      sub: detail.mode !== 'all' ? '전체 모드에서만 계산 (홀/짝 한쪽만으로는 정의 안 됨)'
+        : `짝−홀 (설계 오프셋 제거 후) Δx ${fmt(num(f, 'parity_offset_error_x_um'), 2)} · Δy ${fmt(num(f, 'parity_offset_error_y_um'), 2)}`,
       hit: live ? par >= LAB.parity_offset_um : kinds.includes('parity') },
     { key: 'zigzag', title: 'Zigzag 엇갈림 드리프트', color: 'var(--c-zigzag)', unit: 'µm/100층', value: zz,
       ...vec('zigzag_um_per_100', 1, 'zigzag'),
-      sub: live ? '애니메이션 중 미표시' : `짝−홀 차의 층 방향 변화 · ${dir('zigzag_dir_deg')}`,
+      sub: live ? '애니메이션 중 미표시' : detail.mode !== 'all' ? '전체 모드에서만 계산'
+        : `짝−홀 차의 층 방향 변화 · ${dir('zigzag_dir_deg')}`,
       hit: !live && kinds.includes('zigzag') },
     { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'ppm', value: sp, ...st(sS, 'waist', 'barrel'),
       sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · t ${fmt(sS.t, 1)}`,
@@ -76,7 +78,8 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
     <div className="panel">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="panel-title">지수 카드</span>
-        {live ? <span className="badge accent">누적 {detail.layers.layer_idx[k]}층까지</span> : <span className="badge">전체 {detail.layers.layer_idx.length}층</span>}
+        {live ? <span className="badge accent">누적 {detail.layers.layer_idx[k]}층까지</span>
+          : <span className={`badge${detail.mode !== 'all' ? ' accent' : ''}`}>{detail.mode === 'odd' ? '홀수층만' : detail.mode === 'even' ? '짝수층만' : '전체'} {detail.layers.layer_idx.length}층</span>}
       </div>
       <div className="row" style={{ gap: 10 }}>
         <ShapeIcon kind={detail.shape_label === 'mixed' ? kinds[0] : detail.shape_label} size={44} />
@@ -126,7 +129,37 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
           <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
         </tbody>
       </table>
+      <ParityDiff detail={detail} />
     </div>
+  );
+}
+
+const DIFF_ROWS: [string, string, string, number, number][] = [
+  ['tilt', 'Tilt', 'tilt_um_per_layer', 100, 2], ['bow', 'Bow', 'bow_um', 1, 2],
+  ['waist_barrel', 'Scale-profile', 'scale_profile_ppm', 1, 0], ['twist', 'Twist', 'twist_urad_per_layer', 1, 3],
+];
+const DIFF_UNIT: Record<string, string> = { tilt: 'µm/100층', bow: 'µm', waist_barrel: 'ppm', twist: 'µrad/층' };
+
+/** Even − odd layer differences (D2 §3): a one-sided defect (e.g. only even layers tilt) shows here. */
+function ParityDiff({ detail }: { detail: BarDetail }) {
+  const d = detail.diff;
+  if (!d || d.tilt_um_per_layer == null) return null;
+  const hits = String(d.kinds ?? '').split(',').filter(Boolean);
+  return (
+    <>
+      <span className="panel-title" style={{ marginTop: 4 }}>홀/짝 분리 진단 (짝수층 − 홀수층)</span>
+      <span className="panel-sub">한쪽 층만의 이상(예: 짝수층만 기울어짐 → 한쪽 인쇄·헤드 문제 의심). 확정 = 등가 |t|&gt;3 + 실무 하한{hits.length ? '' : ' · 현재 확정된 차이 없음'}</span>
+      <table className="kv">
+        <tbody>
+          {DIFF_ROWS.map(([kind, title, key, scale, dg]) => (
+            <tr key={kind} className={hits.includes(kind) ? 'diff-hit' : 'muted'}>
+              <td>{title} 차</td>
+              <td>{fmt(num(d, key) * scale, dg)} {DIFF_UNIT[kind]} · |t| {fmt(Math.abs(num(d, `${key}_t`)), 1)}{hits.includes(kind) ? ' · 확정' : ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 
@@ -202,6 +235,8 @@ function useChartRows(detail: BarDetail) {
     const q = quadfit(z.map((v) => v - zc), s);
     return z.map((zz, i) => ({
       i, z: zz, tx: L.tx[i], ty: L.ty[i],
+      txOdd: zz % 2 ? L.tx[i] : null, txEven: zz % 2 ? null : L.tx[i],
+      tyOdd: zz % 2 ? L.ty[i] : null, tyEven: zz % 2 ? null : L.ty[i],
       txFit: tfx.intercept + tfx.slope * zz, tyFit: tfy.intercept + tfy.slope * zz,
       sx: sxs[i], sy: sys[i], sFit: q[0] + q[1] * (zz - zc) + q[2] * (zz - zc) ** 2, theta: ths[i],
     }));
@@ -246,9 +281,13 @@ export function Profiles({ detail }: { detail: BarDetail }) {
   return (
     <>
       <SyncedChart rows={rows} title="중심 궤적 t(z)" yLabel="µm"
-        sub={r ? `층 ${r.z}: t_x ${fmt(r.tx, 2)} · t_y ${fmt(r.ty, 2)} µm` : 't_x(MD), t_y(CD) + 1차 적합 (Tilt)'}>
-        <Line yAxisId="l" dataKey="tx" stroke="#C25E00" dot={false} strokeWidth={1} isAnimationActive={false} name="t_x" />
-        <Line yAxisId="l" dataKey="ty" stroke="#6B3FA0" dot={false} strokeWidth={1} isAnimationActive={false} name="t_y" />
+        sub={r ? `층 ${r.z} (${r.z % 2 ? '홀' : '짝'}): t_x ${fmt(r.tx, 2)} · t_y ${fmt(r.ty, 2)} µm` : 't_x(MD) 주황, t_y(CD) 보라 · ● 홀수층 ○ 짝수층 · 점선 = 1차 적합 (Tilt)'}>
+        <Line yAxisId="l" dataKey="tx" stroke="#C25E00" strokeOpacity={0.25} dot={false} strokeWidth={1} isAnimationActive={false} name="t_x" />
+        <Line yAxisId="l" dataKey="ty" stroke="#6B3FA0" strokeOpacity={0.25} dot={false} strokeWidth={1} isAnimationActive={false} name="t_y" />
+        <Line yAxisId="l" dataKey="txOdd" stroke="none" dot={{ r: 1.4, fill: '#C25E00', strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
+        <Line yAxisId="l" dataKey="txEven" stroke="none" dot={{ r: 1.6, fill: '#FFFFFF', stroke: '#C25E00', strokeWidth: 0.8 }} isAnimationActive={false} connectNulls={false} />
+        <Line yAxisId="l" dataKey="tyOdd" stroke="none" dot={{ r: 1.4, fill: '#6B3FA0', strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
+        <Line yAxisId="l" dataKey="tyEven" stroke="none" dot={{ r: 1.6, fill: '#FFFFFF', stroke: '#6B3FA0', strokeWidth: 0.8 }} isAnimationActive={false} connectNulls={false} />
         <Line yAxisId="l" dataKey="txFit" stroke="#C25E00" dot={false} strokeDasharray="5 3" strokeWidth={1.5} isAnimationActive={false} />
         <Line yAxisId="l" dataKey="tyFit" stroke="#6B3FA0" dot={false} strokeDasharray="5 3" strokeWidth={1.5} isAnimationActive={false} />
       </SyncedChart>
@@ -265,15 +304,15 @@ export function Profiles({ detail }: { detail: BarDetail }) {
 
 // ---------------------------------------------------------------- top-view overlap
 
-export function TopOverlap({ detail, exaggeration }: { detail: BarDetail; exaggeration: number }) {
+export function TopOverlap({ detail, exaggeration, stagger }: { detail: BarDetail; exaggeration: number; stagger?: boolean }) {
   const hover = useUI((s) => s.hoverLayer);
-  const { a_um: a, b_um: b } = detail.nominal;
+  const { a_um: a, b_um: b, parity_offset_um: po } = detail.nominal;
   const { plan, inter, step } = useMemo(() => {
-    const plan = planCorners(detail.layers, a, b, exaggeration);
+    const plan = planCorners(detail.layers, a, b, exaggeration, stagger ? po : null);
     let inter: Pt[] = plan[0];
     for (let k = 1; k < plan.length && inter.length; k++) inter = clipConvex(inter, plan[k]);
     return { plan, inter, step: Math.max(1, Math.floor(plan.length / 150)) };
-  }, [detail, a, b, exaggeration]);
+  }, [detail, a, b, exaggeration, stagger, po]);
   // view box in µm (plan coords, y up → SVG y down)
   let m = Math.max(a, b);
   for (const q of plan) for (const [x, y] of q) m = Math.max(m, Math.abs(x), Math.abs(y));
@@ -283,7 +322,7 @@ export function TopOverlap({ detail, exaggeration }: { detail: BarDetail; exagge
   const ratio = polyArea(inter) / (4 * a * b);
   return (
     <div className="panel">
-      <span className="panel-title">상면 겹침 (×{exaggeration} 과장)</span>
+      <span className="panel-title">상면 겹침 (×{exaggeration} 과장{stagger ? ' · 설계 홀짝 오프셋 실척' : ''})</span>
       <span className="panel-sub">반투명 = 각 층 · 진한 영역 = 전 층 교집합 (과장 좌표 {fmt(ratio * 100, 1)}%, 실제 Overlap {fmt(num(detail.features, 'overlap_ratio') * 100, 2)}%)</span>
       <svg viewBox={`${-m} ${-m} ${2 * m} ${2 * m}`} style={{ width: '100%', height: 200 }} role="img" aria-label="층 사각형 상면 겹침">
         {plan.filter((_, k) => k % step === 0).map((q, i) => (
