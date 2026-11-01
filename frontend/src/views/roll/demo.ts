@@ -1,5 +1,6 @@
 // Dev-only synthetic matrix (?demo=200x50) for rendering-performance checks of the canvas.
 import type { RollMatrix } from '../../api';
+import { formatLocal } from '../../lib/brush';
 
 export function demoMatrix(spec: string, colMode: 'bar' | 'norm' | 'cum'): RollMatrix {
   const [nr, nc] = spec.split('x').map((v) => Math.max(1, Number(v) || 0));
@@ -22,7 +23,7 @@ export function demoMatrix(spec: string, colMode: 'bar' | 'norm' | 'cum'): RollM
       cells.x0.push(a); cells.x1.push(b);
       cum += lay;
       cells.uid.push(`D|${r}|${p}`); cells.label.push(`Bar${p + 1}`);
-      cells.time.push(new Date(t0 + (r * 100 + p * 2) * 60000).toISOString().slice(0, 19));
+      cells.time.push(formatLocal(t0 + (r * 100 + p * 2) * 60000));
       cells.value.push(v); cells.lo.push(v - 0.6); cells.hi.push(v + 0.6);
       cells.sig.push(v > 3 ? 2 : v > 2 ? 1 : 0); cells.shape.push(v > 5 ? 'tilt' : 'normal');
       cells.flags.push((lay !== 600 ? 2 : 0) | (rnd() < 0.02 ? 8 : 0) | (rnd() < 0.01 ? 4 : 0));
@@ -30,7 +31,7 @@ export function demoMatrix(spec: string, colMode: 'bar' | 'norm' | 'cum'): RollM
     }
     xMax = Math.max(xMax, colMode === 'bar' ? n : colMode === 'norm' ? 1 : cum);
     const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-    rows.push({ roll_id: `R${r + 1}`, start: new Date(t0 + r * 100 * 60000).toISOString().slice(0, 19), end: null, epoch_id: 'D-E0', epoch_ids: ['D-E0'],
+    rows.push({ roll_id: `R${r + 1}`, start: formatLocal(t0 + r * 100 * 60000), end: null, epoch_id: 'D-E0', epoch_ids: ['D-E0'],
       n_valid: n, n_ng: 0, x_max: colMode === 'bar' ? n : colMode === 'norm' ? 1 : cum, manual: [], n_cells: n, n,
       mean, ci_lo: mean - 0.5, ci_hi: mean + 0.5, label_counts: {} });
   }

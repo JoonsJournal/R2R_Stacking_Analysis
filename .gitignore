@@ -28,3 +28,7 @@ dist/
 
 # generated stacker-like samples (scripts/gen_stacker_like.py)
 data/stacker_like/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/

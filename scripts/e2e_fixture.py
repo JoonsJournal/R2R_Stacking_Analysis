@@ -1,0 +1,51 @@
+"""Build the small, fixed dataset the Playwright e2e tests run against (frontend/e2e).
+
+Equipment E2E, product P1, stacker_fpvalue_v1 format, naive local times:
+  R1  2026-10-23 08:00 + 12 min × 6 bars   (bar 3 restarted once → 1 NG segment)
+  R2  2026-10-23 11:00 + 12 min × 6 bars
+  R3  2026-10-24 08:00 + 12 min × 6 bars
+Usage: uv run python ../scripts/e2e_fixture.py <datasets_dir>   (run from backend/)
+"""
+
+from __future__ import annotations
+
+import shutil
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "backend" / "tests")]
+
+from barshape import dataset, formats, io  # noqa: E402
+from stacker_fixtures import fname, stacker_csv  # noqa: E402
+
+ROLL_STARTS = [datetime(2026, 10, 23, 8), datetime(2026, 10, 23, 11), datetime(2026, 10, 24, 8)]
+
+
+def raws():
+    out, bar = [], 0
+    for start in ROLL_STARTS:
+        for i in range(6):
+            bar += 1
+            t = start + timedelta(minutes=12 * i)
+            runs = (40, 120) if bar == 3 else (120,)
+            name = fname(equip="E2E", product="P1", ts=t, bar=bar)
+            # first layer exactly at the bar start: StackTime of layer 1 = t
+            data = stacker_csv(runs=runs, start=t - timedelta(seconds=2), seed=bar, dt_s=2.0)
+            out.append(formats.read_bytes(name, data, source=name))
+    return out
+
+
+def main(out_dir: str) -> None:
+    root = Path(out_dir)
+    shutil.rmtree(root, ignore_errors=True)
+    meta = io.load_meta(ROOT / "data" / "meta")
+    data = dataset.ingest(dataset.empty("e2e", "stacker_fpvalue_v1"), raws(), meta, n_workers=1)
+    dataset.save(data, root)
+    dataset.Registry(root).activate(data.info["id"])
+    print(f"e2e dataset {data.info['id']}: {len(data.bar_features)} segments → {root}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

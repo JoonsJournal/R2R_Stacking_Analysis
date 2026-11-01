@@ -71,12 +71,6 @@ export function epochTitle(e: EpochInfo): string {
 
 export const POOLED_FOR: Record<string, string> = { Tilt: 'tilt', Bow: 'bow', Scale: 'scale_profile', Twist: 'twist' };
 
-export const pad = (n: number) => String(n).padStart(2, '0');
-
-/** Date → 'YYYY-MM-DDTHH:mm:ss' (local wall clock, no zone). */
-export function localIso(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
 
 export const MAX_COL_PX = 72;
 

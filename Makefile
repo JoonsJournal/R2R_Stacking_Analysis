@@ -3,7 +3,7 @@ UV ?= uv
 BACKEND := backend
 FRONTEND := frontend
 
-.PHONY: gen gen-stacker inspect api web serve test build install hooks
+.PHONY: gen gen-stacker inspect api web serve test build install hooks e2e
 
 install: hooks
 	cd $(BACKEND) && $(UV) sync
@@ -34,6 +34,11 @@ web:
 
 test:
 	cd $(BACKEND) && $(UV) run pytest -q
+	cd $(FRONTEND) && npm test
+
+# browser tests (Playwright, local Chrome): fixture dataset + API :8011 + Vite :5181
+e2e:
+	cd $(FRONTEND) && npm run e2e
 
 build:
 	cd $(FRONTEND) && npm run build
