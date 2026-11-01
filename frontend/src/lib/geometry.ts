@@ -5,8 +5,9 @@ import type { Pt } from './stats';
 
 
 export const CORNERS = ['l1', 'l2', 'l3', 'l4'] as const; // engine displacement columns: TL, TR, BR, BL
+/** Highlight colour of the selected layer k (3D ring and profile lines); distinct from data colours. */
+export const K_COLOR = '#00A3FF';
 export const CORNER_COLORS = ['#1F5FBF', '#C25E00', '#0F766E', '#6B3FA0'];
-export const BAR_HEIGHT_MM = 12;
 export const TRIS_PER_LAYER = 12;
 
 export function leverArms(a: number, b: number): Pt[] {
@@ -40,20 +41,36 @@ export function planCorners(L: LayerSeries, arms: Pt[], X: number, parity?: Pari
   return out;
 }
 
-export function layerPitchMm(L: LayerSeries): number {
+/** Display default bar height (µm) when the layer thickness is unknown: 3 × the design width, so the
+ *  stack (not its width) limits the auto-fit in a tall 3D panel. */
+export const DEFAULT_HEIGHT_PER_WIDTH = 3;
+
+/** Z ×1 layer pitch in µm: the true layer thickness when pattern_nominal knows it, otherwise the
+ *  display default (bar height = DEFAULT_HEIGHT_PER_WIDTH × design width 2a). */
+export function basePitchUm(L: LayerSeries, nom: Nominal): number {
   const maxLayer = L.layer_idx[L.layer_idx.length - 1] || 1;
-  return BAR_HEIGHT_MM / maxLayer;
+  return nom.layer_thickness_um ?? (DEFAULT_HEIGHT_PER_WIDTH * 2 * nom.a_um) / maxLayer;
 }
 
-export function layerY(L: LayerSeries, k: number): number {
-  return (L.layer_idx[k] - 1) * layerPitchMm(L);
+/** Scene layer pitch (mm) for a Z exaggeration. */
+export function layerPitchMm(L: LayerSeries, nom: Nominal, zScale: number): number {
+  return (basePitchUm(L, nom) * zScale) / 1000;
+}
+
+/** Bottom of layer index k in scene mm. */
+export function layerY(L: LayerSeries, k: number, pitch: number): number {
+  return (L.layer_idx[k] - 1) * pitch;
+}
+
+/** Scene height (mm) of the full bar. */
+export function stackHeight(L: LayerSeries, pitch: number): number {
+  return (L.layer_idx[L.layer_idx.length - 1] || 1) * pitch;
 }
 
 /** Non-indexed slab geometry: 12 triangles (36 vertices) per layer. */
-export function buildSlabPositions(L: LayerSeries, plan: Pt[][], out?: Float32Array): Float32Array {
+export function buildSlabPositions(L: LayerSeries, plan: Pt[][], h: number, out?: Float32Array): Float32Array {
   const n = plan.length;
   const pos = out && out.length === n * 108 ? out : new Float32Array(n * 108);
-  const h = layerPitchMm(L);
   let o = 0;
   const push = (x: number, y: number, z: number) => { pos[o++] = x; pos[o++] = y; pos[o++] = z; };
   for (let k = 0; k < n; k++) {

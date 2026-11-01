@@ -61,7 +61,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
         <nav className="nav" aria-label="분석 단계">
           <div className="title">분석 단계</div>
           {STEPS.map((s) => (
-            <NavLink key={s.n} to={s.to} className={() => (loc.pathname.startsWith(s.to) ? 'active' : '')}>
+            <NavLink key={s.n} to={s.to} title={s.label} className={() => (loc.pathname.startsWith(s.to) ? 'active' : '')}>
               <span className="num">{s.n}</span>
               {s.label}
             </NavLink>

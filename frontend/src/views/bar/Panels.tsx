@@ -66,22 +66,20 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
       hit: !live && (kinds.includes('waist') || kinds.includes('barrel')) },
     { key: 'overlap', title: 'Overlap', color: 'var(--accent)', unit: '%', value: ov,
       sub: '전 층 교집합 / 설계 면적', hit: ov < 99 },
-    { key: 'bsi', title: 'BSI', color: 'var(--st-warning)', unit: '', value: detail.bsi ?? NaN,
-      sub: '가중합 (TODO: Mahalanobis)', hit: (detail.bsi ?? 0) >= 1 },
   ];
   return (
-    <div className="panel">
+    <div className="panel side-cards">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="panel-title">지수 카드</span>
+        <span className="panel-title">형상 · 핵심 지수</span>
         {live ? <span className="badge accent">누적 {detail.layers.layer_idx[k]}층까지</span>
           : <span className={`badge${detail.mode !== 'all' ? ' accent' : ''}`}>{detail.mode === 'odd' ? '홀수층만' : detail.mode === 'even' ? '짝수층만' : '전체'} {detail.layers.layer_idx.length}층</span>}
       </div>
-      <div className="row" style={{ gap: 10 }}>
-        <ShapeIcon kind={detail.shape_label === 'mixed' ? kinds[0] : detail.shape_label} size={44} />
-        {detail.shape_label === 'mixed' && kinds.slice(1).map((kk) => <ShapeIcon key={kk} kind={kk} size={44} />)}
-        <div>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>{shapeName(detail.shape_label, kinds)}</div>
-          <div className="small muted">규칙 기반 형상 유형 라벨 (확정: |t|&gt;{LAB.t_min})</div>
+      <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+        <ShapeIcon kind={detail.shape_label === 'mixed' ? kinds[0] : detail.shape_label} size={34} />
+        {detail.shape_label === 'mixed' && kinds.slice(1, 3).map((kk) => <ShapeIcon key={kk} kind={kk} size={34} />)}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: 14 }}>{shapeName(detail.shape_label, kinds)} <span className="small muted" title="가중합 (TODO: Mahalanobis)">· BSI {fmt(detail.bsi, 2)}</span></div>
+          <div className="small muted">규칙 기반 라벨 (확정: |t|&gt;{LAB.t_min})</div>
           {detail.weak_kinds.length > 0 && (
             <div className="small" style={{ color: 'var(--muted)' }} title={`${LAB.t_weak} < |t| ≤ ${LAB.t_min}`}>
               약한 신호: {detail.weak_kinds.map((k) => SHAPE_KO[k] ?? k).join(', ')}
@@ -89,7 +87,7 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
           )}
         </div>
       </div>
-      <div className="cards">
+      <div className="cards cards-2">
         {cards.map((c) => {
           const ns = c.tier === 'none';
           const weak = c.tier === 'weak';
@@ -103,14 +101,23 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
                 {fmt(c.value, d)}
                 <span className="u">{c.unit}</span>
               </div>
-              {c.ciRange ? <div className="ci" title="95% CI (프로파일 우도)">95% CI [{fmt(c.ciRange[0], d)}, {fmt(c.ciRange[1], d)}]</div>
-                : c.ci != null && isFinite(c.ci) && <div className="ci" title="95% CI (HAC)">± {fmt(c.ci, d)} (95%)</div>}
-              <div className="s">{c.sub}{weak ? ' · 약한 신호' : ns ? ' · 유의하지 않음' : ''}</div>
+              {c.ciRange ? <div className="ci" title="95% CI (프로파일 우도)">CI [{fmt(c.ciRange[0], d)}, {fmt(c.ciRange[1], d)}]</div>
+                : c.ci != null && isFinite(c.ci) ? <div className="ci" title="95% CI (HAC)">± {fmt(c.ci, d)} (95%)</div> : <div className="ci">&nbsp;</div>}
+              <div className="s" title={c.sub}>{c.sub}{weak ? ' · 약한 신호' : ns ? ' · 유의하지 않음' : ''}</div>
             </div>
           );
         })}
       </div>
-      <table className="kv">
+    </div>
+  );
+}
+
+/** Secondary indices (collapsible "상세 지수"). */
+export function DetailIndices({ detail }: { detail: BarDetail }) {
+  const f = detail.features;
+  const kinds = detail.shape_kinds;
+  return (
+    <table className="kv">
         <tbody>
           <tr className={kinds.includes('twist') ? '' : 'muted'} title={detail.weak_kinds.includes('twist') ? '약한 신호' : undefined}>
             <td>Twist</td><td>{fmt(num(f, 'twist_urad_per_layer'), 3)} ± {fmt(sig(f, 'twist_urad_per_layer').ci, 3)} µrad/층</td>
@@ -124,8 +131,19 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
           <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
         </tbody>
       </table>
-      <ParityDiff detail={detail} />
-    </div>
+  );
+}
+
+/** Collapsible sidebar section; open state remembered per key (localStorage). */
+export function Fold({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  const key = `r2r.fold.${id}`;
+  const init = (() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } })();
+  return (
+    <details className="panel fold" open={init}
+      onToggle={(e) => { try { localStorage.setItem(key, (e.currentTarget as HTMLDetailsElement).open ? '1' : '0'); } catch { /* private mode */ } }}>
+      <summary className="panel-title">{title}</summary>
+      {children}
+    </details>
   );
 }
 
@@ -136,13 +154,12 @@ const DIFF_ROWS: [string, string, string, number, number][] = [
 const DIFF_UNIT: Record<string, string> = { tilt: 'µm/100층', bow: 'µm', waist_barrel: 'ppm', twist: 'µrad/층' };
 
 /** Even − odd layer differences (D2 §3): a one-sided defect (e.g. only even layers tilt) shows here. */
-function ParityDiff({ detail }: { detail: BarDetail }) {
+export function ParityDiff({ detail }: { detail: BarDetail }) {
   const d = detail.diff;
   if (!d || d.tilt_um_per_layer == null) return null;
   const hits = String(d.kinds ?? '').split(',').filter(Boolean);
   return (
     <>
-      <span className="panel-title" style={{ marginTop: 4 }}>홀/짝 분리 진단 (짝수층 − 홀수층)</span>
       <span className="panel-sub">한쪽 층만의 이상(예: 짝수층만 기울어짐 → 한쪽 인쇄·헤드 문제 의심). 확정 = 등가 |t|&gt;3 + 실무 하한{hits.length ? '' : ' · 현재 확정된 차이 없음'}</span>
       <table className="kv">
         <tbody>

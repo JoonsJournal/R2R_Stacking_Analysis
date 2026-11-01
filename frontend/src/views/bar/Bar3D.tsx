@@ -6,41 +6,96 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { BarDetail } from '../../api';
 import { colorAt, type ColorSpec, SUSPECT } from '../../lib/colors';
 import {
-  BAR_HEIGHT_MM, buildSlabPositions, CORNER_COLORS, cornerArms, layerPitchMm, layerY, planCorners, TRIS_PER_LAYER,
+  buildSlabPositions, CORNER_COLORS, cornerArms, K_COLOR, layerPitchMm, layerY, planCorners, stackHeight, TRIS_PER_LAYER,
 } from '../../lib/geometry';
 import type { Pt } from '../../lib/stats';
 import { useUI, type ViewPreset } from '../../store';
+import type { LayerYMap } from './LayerProfiles';
 
 interface Props {
   detail: BarDetail;
   colorSpec: ColorSpec;
   exaggeration: number;
+  zScale?: number;
   interactive?: boolean;
   onHoverXY?: (xy: [number, number] | null) => void;
   range?: [number, number];
   stagger?: boolean; // design odd/even offset drawn at true scale
+  onYMap?: (m: LayerYMap) => void; // screen y (px) of the first / last layer centre on the stack axis + box
+  fitNonce?: number; // bump to re-fit the camera ([맞춤])
+  padPx?: [number, number]; // vertical fit margins (top, bottom) in px; default 8 % each
 }
 
-const CENTER = new THREE.Vector3(0, BAR_HEIGHT_MM / 2, 0);
-const PRESETS: Record<ViewPreset, [number, number, number]> = {
-  front: [0, BAR_HEIGHT_MM / 2, 46],
-  side: [46, BAR_HEIGHT_MM / 2, 0],
-  top: [0, 52, 0.001],
-  iso: [30, 24, 34],
+export const FIT_MARGIN = 0.08;
+const DIRS: Record<ViewPreset, [number, number, number]> = {
+  front: [0, 0, 1], side: [1, 0, 0], top: [0, 1, 0.0001], iso: [30, 24, 34],
 };
 
-function CameraRig({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {
+/** Orthographic camera fitted to the bar's bounding box (8 % margin) along the current view direction;
+ * re-fits on preset, panel size, Z scale, XY exaggeration, section mode and [맞춤]. */
+function FitRig({ box, controls, nonce, onYMap, yAxis, padPx }: {
+  box: THREE.Box3; controls: React.RefObject<OrbitControlsImpl | null>; nonce: string;
+  onYMap?: (m: LayerYMap) => void; yAxis: [number, number]; padPx?: [number, number];
+}) {
   const preset = useUI((s) => s.preset);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  const lastPreset = useRef<number>(-1);
   useEffect(() => {
-    const [x, y, z] = PRESETS[preset.name];
-    camera.position.set(x, y, z);
-    camera.up.set(0, 1, 0);
-    if (preset.name === 'top') camera.up.set(0, 0, -1);
-    camera.lookAt(CENTER);
-    controls.current?.target.copy(CENTER);
-    controls.current?.update();
-  }, [preset, camera, controls]);
+    const cam = camera as THREE.OrthographicCamera;
+    const ctl = controls.current;
+    const target = box.getCenter(new THREE.Vector3());
+    let dir: THREE.Vector3;
+    if (lastPreset.current !== preset.nonce || !ctl) {
+      dir = new THREE.Vector3(...DIRS[preset.name]).normalize();
+      lastPreset.current = preset.nonce;
+    } else {
+      dir = cam.position.clone().sub(ctl.target).normalize(); // keep the user's orientation
+    }
+    cam.up.set(0, 1, 0);
+    if (Math.abs(dir.y) > 0.99) cam.up.set(0, 0, -1);
+    cam.position.copy(target).addScaledVector(dir, 200);
+    cam.lookAt(target);
+    cam.updateMatrixWorld();
+    // extents of the box corners in camera space
+    const inv = cam.matrixWorldInverse;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+      const p = new THREE.Vector3(x, y, z).applyMatrix4(inv);
+      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+    }
+    // centre the projected box
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    const shift = right.multiplyScalar((x0 + x1) / 2).add(up.multiplyScalar((y0 + y1) / 2));
+    target.add(shift);
+    cam.position.add(shift);
+    const [top, bottom] = padPx ?? [size.height * FIT_MARGIN, size.height * FIT_MARGIN];
+    cam.zoom = Math.min(size.width / ((x1 - x0) * (1 + 2 * FIT_MARGIN)), Math.max(10, size.height - top - bottom) / (y1 - y0));
+    // asymmetric margins: centre the box in the band [top, height − bottom]
+    const lift = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).multiplyScalar((top - bottom) / 2 / cam.zoom);
+    target.add(lift);
+    cam.position.add(lift);
+    cam.updateProjectionMatrix();
+    if (ctl) { ctl.target.copy(target); ctl.update(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset, size.width, size.height, nonce, camera, controls, padPx?.[0], padPx?.[1]]);
+
+  // publish the layer → screen-y mapping of the stack axis (x = z = 0) for the profile columns
+  const last = useRef<LayerYMap>({ y1: NaN, yN: NaN });
+  useFrame(() => {
+    if (!onYMap) return;
+    const proj = (y: number) => ((1 - new THREE.Vector3(0, y, 0).project(camera).y) / 2) * size.height;
+    let top = Infinity, bottom = -Infinity;
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+      const sy = ((1 - new THREE.Vector3(x, y, z).project(camera).y) / 2) * size.height;
+      top = Math.min(top, sy); bottom = Math.max(bottom, sy);
+    }
+    const m = { y1: proj(yAxis[0]), yN: proj(yAxis[1]), boxTop: top, boxBottom: bottom };
+    if (!Number.isFinite(last.current.y1) || Math.abs(m.y1 - last.current.y1) > 0.5 || Math.abs(m.yN - last.current.yN) > 0.5) {
+      last.current = m;
+      onYMap(m);
+    }
+  });
   return null;
 }
 
@@ -61,12 +116,11 @@ function Player({ n }: { n: number }) {
   return null;
 }
 
-function Ghost({ a, b }: { a: number; b: number }) {
-  const x = a / 1000, z = b / 1000, H = BAR_HEIGHT_MM;
-  const edges: [number, number, number][][] = [];
-  const ring = (y: number): [number, number, number][] => [[-x, y, -z], [x, y, -z], [x, y, z], [-x, y, z], [-x, y, -z]];
-  edges.push(ring(0), ring(H));
-  for (const [px, pz] of [[-x, -z], [x, -z], [x, z], [-x, z]]) edges.push([[px, 0, pz], [px, H, pz]]);
+/** Design frame (dashed) at true positions, full stack height. */
+function Ghost({ arms, H }: { arms: Pt[]; H: number }) {
+  const ring = (y: number): [number, number, number][] => [...arms, arms[0]].map(([x, z]) => [x / 1000, y, -z / 1000]);
+  const edges: [number, number, number][][] = [ring(0), ring(H)];
+  for (const [x, z] of arms) edges.push([[x / 1000, 0, -z / 1000], [x / 1000, H, -z / 1000]]);
   return (
     <group>
       {edges.map((pts, i) => (
@@ -76,14 +130,13 @@ function Ghost({ a, b }: { a: number; b: number }) {
   );
 }
 
-function Columns({ detail, plan, lo, hi }: { detail: BarDetail; plan: Pt[][]; lo: number; hi: number }) {
+function Columns({ detail, plan, lo, hi, h }: { detail: BarDetail; plan: Pt[][]; lo: number; hi: number; h: number }) {
   const L = detail.layers;
-  const h = layerPitchMm(L);
   const pts = useMemo(() => {
     const out: [number, number, number][][] = [[], [], [], []];
     const stride = Math.max(1, Math.floor((hi - lo + 1) / 300));
     for (let k = lo; k <= hi; k += stride) {
-      const y = layerY(L, k) + h * 0.8;
+      const y = layerY(L, k, h) + h * 0.8;
       for (let i = 0; i < 4; i++) out[i].push([plan[k][i][0] / 1000, y, -plan[k][i][1] / 1000]);
     }
     return out;
@@ -95,19 +148,16 @@ function Columns({ detail, plan, lo, hi }: { detail: BarDetail; plan: Pt[][]; lo
   );
 }
 
-function LayerRing({ detail, plan, k, color }: { detail: BarDetail; plan: Pt[][]; k: number; color: string }) {
-  const y = layerY(detail.layers, k) + layerPitchMm(detail.layers) * 0.9;
+function LayerRing({ detail, plan, k, color, h, width = 3 }: { detail: BarDetail; plan: Pt[][]; k: number; color: string; h: number; width?: number }) {
+  const y = layerY(detail.layers, k, h) + h * 0.4;
   const pts = [0, 1, 2, 3, 0].map((i) => [plan[k][i][0] / 1000, y, -plan[k][i][1] / 1000] as [number, number, number]);
-  return <Line points={pts} color={color} lineWidth={3} />;
+  // drawn over the slabs (an edge-on ring would hide inside its own layer in front / side views)
+  return <Line points={pts} color={color} lineWidth={width} depthTest={false} renderOrder={10} />;
 }
 
-function Stack({ detail, colorSpec, exaggeration, interactive, onHoverXY, range, stagger }: Props) {
+function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h }: Props & { plan: Pt[][]; h: number }) {
   const L = detail.layers;
   const n = L.layer_idx.length;
-  const { a_um: a, b_um: b, parity_offset_um: po } = detail.nominal;
-  const arms = useMemo(() => cornerArms(detail.nominal), [detail.nominal]);
-  const plan = useMemo(() => planCorners(L, arms, exaggeration, stagger ? po : null), [L, arms, exaggeration, stagger, po]);
-  const meshRef = useRef<THREE.Mesh>(null);
   const layerRange = useUI((s) => s.layerRange);
   const sectionMode = useUI((s) => s.sectionMode);
   const hover = useUI((s) => s.hoverLayer);
@@ -127,12 +177,12 @@ function Stack({ detail, colorSpec, exaggeration, interactive, onHoverXY, range,
 
   useLayoutEffect(() => {
     const attr = geom.getAttribute('position') as THREE.BufferAttribute;
-    buildSlabPositions(L, plan, attr.array as Float32Array);
+    buildSlabPositions(L, plan, h, attr.array as Float32Array);
     attr.needsUpdate = true;
     geom.computeVertexNormals();
     geom.computeBoundingSphere();
     geom.computeBoundingBox();
-  }, [geom, L, plan]);
+  }, [geom, L, plan, h]);
 
   useLayoutEffect(() => {
     const attr = geom.getAttribute('color') as THREE.BufferAttribute;
@@ -144,7 +194,7 @@ function Stack({ detail, colorSpec, exaggeration, interactive, onHoverXY, range,
     attr.needsUpdate = true;
   }, [geom, L, colorSpec, n]);
 
-  // drawRange: section slider ∩ animation head (read every frame to avoid re-render)
+  // drawRange: section ∩ animation head (read every frame to avoid re-render)
   useFrame(() => {
     const head = range ? null : useUI.getState().playLayer;
     const top = head == null ? hi : Math.min(hi, head);
@@ -156,7 +206,6 @@ function Stack({ detail, colorSpec, exaggeration, interactive, onHoverXY, range,
   return (
     <group>
       <mesh
-        ref={meshRef}
         geometry={geom}
         onPointerMove={interactive ? (e) => {
           e.stopPropagation();
@@ -169,16 +218,15 @@ function Stack({ detail, colorSpec, exaggeration, interactive, onHoverXY, range,
       >
         <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.85} metalness={0} flatShading />
       </mesh>
-      <Ghost a={a} b={b} />
-      <Columns detail={detail} plan={plan} lo={lo} hi={hi} />
-      {interactive && hover != null && hover <= n - 1 && <LayerRing detail={detail} plan={plan} k={hover} color="#1C1F24" />}
-      {interactive && selected != null && selected <= n - 1 && <LayerRing detail={detail} plan={plan} k={selected} color="#1F5FBF" />}
+      <Columns detail={detail} plan={plan} lo={lo} hi={hi} h={h} />
+      {interactive && hover != null && hover <= n - 1 && <LayerRing detail={detail} plan={plan} k={hover} color="#1C1F24" h={h} width={2} />}
+      {interactive && selected != null && selected <= n - 1 && <LayerRing detail={detail} plan={plan} k={selected} color={K_COLOR} h={h} width={4} />}
     </group>
   );
 }
 
-function Axes({ a, b }: { a: number; b: number }) {
-  const x = a / 1000 + 1.5, z = b / 1000 + 1.5;
+function Axes({ ext }: { ext: [number, number] }) {
+  const [x, z] = [ext[0] + 1.2, ext[1] + 1.2];
   return (
     <group>
       <Line points={[[-x, 0, z], [x, 0, z]]} color="#5B6470" lineWidth={1} />
@@ -191,16 +239,33 @@ function Axes({ a, b }: { a: number; b: number }) {
 
 export default function Bar3D(props: Props & { mini?: boolean }) {
   const controls = useRef<OrbitControlsImpl | null>(null);
-  const n = props.detail.layers.layer_idx.length;
+  const { detail, exaggeration, zScale = 1, stagger } = props;
+  const L = detail.layers;
+  const n = L.layer_idx.length;
+  const po = detail.nominal.parity_offset_um;
+  const arms = useMemo(() => cornerArms(detail.nominal), [detail.nominal]);
+  const plan = useMemo(() => planCorners(L, arms, exaggeration, stagger ? po : null), [L, arms, exaggeration, stagger, po]);
+  const h = layerPitchMm(L, detail.nominal, zScale);
+  const H = stackHeight(L, h);
+  const sectionMode = useUI((s) => s.sectionMode);
+  // bounding box: the exaggerated plan of every layer ∪ the design frame, full stack height
+  const box = useMemo(() => {
+    let mx = 0, mz = 0;
+    for (const q of [arms, ...plan]) for (const [x, y] of q) { mx = Math.max(mx, Math.abs(x)); mz = Math.max(mz, Math.abs(y)); }
+    return new THREE.Box3(new THREE.Vector3(-mx / 1000, 0, -mz / 1000), new THREE.Vector3(mx / 1000, H, mz / 1000));
+  }, [arms, plan, H]);
+  const nonce = `${zScale}|${exaggeration}|${stagger}|${sectionMode}|${props.fitNonce ?? 0}|${detail.uid}`;
+  const yAxis: [number, number] = [layerY(L, 0, h) + h * 0.4, layerY(L, n - 1, h) + h * 0.4];
   return (
-    <Canvas camera={{ position: PRESETS.iso, fov: 35, near: 0.1, far: 500 }} dpr={[1, 2]} frameloop={props.mini ? 'demand' : 'always'}>
+    <Canvas data-testid="bar-canvas" orthographic camera={{ position: [30, 24, 34], zoom: 20, near: -1000, far: 1000 }} dpr={[1, 2]} frameloop={props.mini ? 'demand' : 'always'}>
       <ambientLight intensity={0.75} />
       <directionalLight position={[20, 30, 15]} intensity={0.9} />
       <directionalLight position={[-15, 10, -20]} intensity={0.35} />
-      <Stack {...props} />
-      {!props.mini && <Axes a={props.detail.nominal.a_um} b={props.detail.nominal.b_um} />}
-      <OrbitControls ref={controls} target={CENTER} enableDamping={!props.mini} makeDefault />
-      {!props.mini && <CameraRig controls={controls} />}
+      <Stack {...props} plan={plan} h={h} />
+      <Ghost arms={arms} H={H} />
+      {!props.mini && <Axes ext={[box.max.x, box.max.z]} />}
+      <OrbitControls ref={controls} enableDamping={!props.mini} makeDefault />
+      <FitRig box={box} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />
       {!props.mini && <Player n={n} />}
     </Canvas>
   );

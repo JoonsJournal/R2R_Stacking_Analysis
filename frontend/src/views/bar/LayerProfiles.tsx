@@ -6,16 +6,22 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BarDetail } from '../../api';
 import { SMOOTH_WINDOW } from '../../lib/colors';
 import { fmt } from '../../lib/format';
+import { K_COLOR } from '../../lib/geometry';
 import { linfit, movingAvg, quadfit } from '../../lib/stats';
 import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
+const BAR_H = 22, HEAD = 34, FOOT = 18;
+/** Plot area top / bottom offsets inside the component: the 3D fit keeps its layers inside them. */
+export const PROFILE_PLOT_TOP = BAR_H + HEAD;
+export const PROFILE_PLOT_BOTTOM = FOOT;
 
 interface Series { v: ArrayLike<number>; color: string; kind: 'points' | 'line' | 'dash'; faint?: boolean }
 interface Col { key: string; title: string; unit: string; series: Series[]; at: (k: number) => string }
 
-/** Pixel y of the first (y1) and last (yN) layer centre in the plot area; from the 3D view when aligned. */
-export interface LayerYMap { y1: number; yN: number }
+/** Pixel y of the first (y1) and last (yN) layer centre, measured from the top of the 3D canvas,
+ * which shares its top edge with this component. */
+export interface LayerYMap { y1: number; yN: number; boxTop?: number; boxBottom?: number }
 
 function domain(series: Series[]): [number, number] {
   const all: number[] = [];
@@ -73,11 +79,10 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
     ];
   }, [L, n, ma]);
 
-  // layer number → plot y (px)
-  const HEAD = 34, FOOT = 18;
+  // layer number → plot y (px): the 3D mapping shifted into the plot area, or an 8 % margin
   const plotH = Math.max(40, size.h - HEAD - FOOT);
   const ym = yMap && Number.isFinite(yMap.y1) && Number.isFinite(yMap.yN) && Math.abs(yMap.y1 - yMap.yN) > 10
-    ? yMap : { y1: plotH * (1 - PROFILE_PAD), yN: plotH * PROFILE_PAD };
+    ? { y1: yMap.y1 - PROFILE_PLOT_TOP, yN: yMap.yN - PROFILE_PLOT_TOP } : { y1: plotH * (1 - PROFILE_PAD), yN: plotH * PROFILE_PAD };
   const l1 = L.layer_idx[0], lN = L.layer_idx[n - 1];
   const yOf = (layer: number) => ym.y1 + ((layer - l1) / Math.max(1, lN - l1)) * (ym.yN - ym.y1);
   const layerAt = (y: number) => l1 + ((y - ym.y1) / (ym.yN - ym.y1)) * (lN - l1);
@@ -98,8 +103,8 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
   }, [l1, lN, plotH]);
 
   return (
-    <div className="lp" data-testid="layer-profiles">
-      <div className="lp-bar">
+    <div className="lp" data-testid="layer-profiles" data-k-y={k != null && k < n ? (yOf(L.layer_idx[k]) + PROFILE_PLOT_TOP).toFixed(1) : undefined}>
+      <div className="lp-bar" style={{ height: BAR_H }}>
         <label className="small row" style={{ gap: 4 }}><input type="checkbox" checked={ma} onChange={(e) => setMa(e.target.checked)} /> {SMOOTH_WINDOW}층 이동평균</label>
         <span className="small muted">● 홀 ○ 짝 · 점선 = 적합</span>
       </div>
@@ -190,7 +195,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, onLayer, onLeave }: {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.setLineDash([]);
     }
     if (k != null && k < n) {
-      ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2;
+      ctx.strokeStyle = K_COLOR; ctx.lineWidth = 2;
       const y = Math.round(yOf(L.layer_idx[k]));
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
     }

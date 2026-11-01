@@ -205,3 +205,38 @@ tr.diff-hit td { color: var(--st-warning); font-weight: 700; }
 .lp-col { flex: 0 0 auto; border-left: 1px solid var(--chip); }
 .lp-head { padding: 2px 4px; font-size: 11px; line-height: 1.25; overflow: hidden; white-space: nowrap; }
 .lp-foot { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); padding: 0 4px; height: 18px; }
+
+/* ③ Bar view: fills the viewport, each area scrolls on its own (no page scroll) */
+.app:has(.bar-page:not(.narrow)) { height: 100vh; overflow: hidden; }
+.app:has(.bar-page:not(.narrow)) .main { min-height: 0; overflow: hidden; }
+.bar-page { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 22vw, 400px); gap: 12px; }
+.bar-work { min-height: 0; padding: 10px; gap: 6px; }
+.bar-head { gap: 6px; }
+.bar-head .panel-title { white-space: nowrap; }
+.bar-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(514px, 31vw, 634px); gap: 8px; }
+.viewport.bar-3d { height: auto; min-height: 0; }
+.bar-prof { min-height: 0; overflow: hidden; }
+.bar-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.bar-ctl .layer-ctl { gap: 4px; }
+.bar-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+.bar-side .panel { padding: 10px; gap: 6px; }
+.side-cards .cards-2 { gap: 6px; }
+.side-cards .card { padding: 5px 8px; }
+.side-cards .card .v { font-size: 15px; }
+.side-cards .card .ci { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-cards .card .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-detail svg { max-width: 260px !important; }
+details.fold > summary { cursor: pointer; list-style: revert; }
+/* narrow (< 1200 px): profiles below the 3D view, page scrolls */
+.bar-page.narrow { grid-template-columns: minmax(0, 1fr); }
+.bar-page.narrow .bar-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 460px 420px; }
+.bar-page.narrow .bar-side { overflow: visible; }
+/* bar page below 1500 px: the step nav collapses to numbers (room for 3D + four profile columns) */
+@media (max-width: 1499px) {
+  .app:has(.bar-page) .nav { width: 60px; flex-basis: 60px; padding: 16px 8px; }
+  .app:has(.bar-page) .nav .title, .app:has(.bar-page) .nav .nav-foot { display: none; }
+  .app:has(.bar-page) .nav a { font-size: 0; justify-content: center; padding: 8px 0; }
+  .app:has(.bar-page) .nav a .num { font-size: 11px; }
+}
+.layer-detail svg { max-width: 220px !important; }
+.layer-detail .kv td { padding: 2px 4px; }

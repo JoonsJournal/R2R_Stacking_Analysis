@@ -10,7 +10,8 @@ export type SectionMode = 'section' | 'full' | 'range';
 interface UIState {
   ref: RefKind;
   refN: number;
-  exaggeration: number;
+  exaggeration: number; // ③ XY deviation exaggeration ×1…×500
+  zScale: number; // ③ layer pitch exaggeration ×0.1…×20 (×1 = true thickness when known, else display default)
   viewMode: ViewMode; // ③ index subset: all layers / odd only / even only
   stagger: boolean; // ③ 3D: draw the design odd/even offset at true scale (deviations stay exaggerated)
   layerColor: LayerColor;
@@ -36,6 +37,7 @@ export const useUI = create<UIState>((set) => ({
   ref: 'median',
   refN: 20,
   exaggeration: 200,
+  zScale: 1,
   viewMode: 'all',
   stagger: false,
   layerColor: 's',

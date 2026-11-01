@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+// ③ Bar 보기: [work area | sidebar] filling the viewport (no page scroll). Work area = 3D (auto-fit,
+// variable width) beside four layer-profile columns sharing the 3D layer heights, controls below.
+// Sidebar (own scroll) = shape + key index cards, layer k detail, collapsible detail indices and
+// odd/even diagnostics.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
@@ -10,12 +14,26 @@ import { cumulativeIndices } from '../lib/stats';
 import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
 import LayerControl from './bar/LayerControl';
-import LayerProfiles from './bar/LayerProfiles';
-import { IndexCards, LayerDetail } from './bar/Panels';
+import LayerProfiles, { type LayerYMap, PROFILE_PLOT_BOTTOM, PROFILE_PLOT_TOP } from './bar/LayerProfiles';
+import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff } from './bar/Panels';
+import ScaleControl from './bar/ScaleControl';
 
 const PRESET_LABELS: [ViewPreset, string][] = [['front', '정면'], ['side', '측면'], ['top', '상면'], ['iso', '등각']];
 const MODE_LABELS: [ViewMode, string][] = [['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']];
 const COLOR_LABELS: [LayerColor, string][] = [['s', '배율 s̄'], ['t', '중심 |t|'], ['theta', '회전 θ'], ['residual', '잔차']];
+
+/** True while the window is wide enough for 3D | profiles side by side (else profiles go below). */
+function useWide(min = 1200): boolean {
+  const q = `(min-width: ${min}px)`;
+  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setWide(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, [q]);
+  return wide;
+}
 
 export default function BarView() {
   const params = useParams();
@@ -24,6 +42,18 @@ export default function BarView() {
   const [sp, setSp] = useSearchParams();
   const ui = useUI();
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
+  const [yMap, setYMap] = useState<LayerYMap | null>(null);
+  const [fitNonce, setFitNonce] = useState(0);
+  const wide = useWide();
+  const vp = useRef<HTMLDivElement>(null);
+  const [vpH, setVpH] = useState(600);
+  useEffect(() => {
+    const el = vp.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setVpH(el.clientHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 
   const [eqs] = useAsync(() => api.equipments(), []);
   const [detail, err, loading] = useAsync(
@@ -70,9 +100,12 @@ export default function BarView() {
     const quads = planCorners(L, cornerArms(detail.nominal), 1);  // overlap: offset removed
     return cumulativeIndices(L.layer_idx, L.tx, L.ty, L.sx.map((x, i) => (x + L.sy[i]) / 2), quads, 4 * detail.nominal.a_um * detail.nominal.b_um);
   }, [detail]);
+  const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
 
   const hover = ui.hoverLayer;
   const L = detail?.layers;
+  // vertical fit margins: keep every layer inside the profiles' plot band (3D and profiles share layer heights)
+  const padPx: [number, number] = [Math.max(vpH * 0.08, PROFILE_PLOT_TOP + 6), Math.max(vpH * 0.08, PROFILE_PLOT_BOTTOM + 8)];
 
   const crumbs = (
     <>
@@ -80,10 +113,9 @@ export default function BarView() {
       <select id="eq" className="select" value={eq} onChange={(e) => nav(`/roll/${encodeURIComponent(e.target.value)}`)}>
         {(eqs ?? [{ equip_id: eq }]).map((e) => <option key={e.equip_id}>{e.equip_id}</option>)}
       </select>
-      {product && <><span className="muted">›</span><span className="chip">{product}</span></>}
-      <span className="muted">›</span>
+      {product && <span className="chip">{product}</span>}
       <label htmlFor="bar">Bar</label>
-      <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(barHref(e.target.value))}>
+      <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(barHref(e.target.value))} style={{ maxWidth: 360 }}>
         {(list?.bars ?? []).filter((b) => b.usable).map((b) => (
           <option key={b.uid} value={b.uid}>
             {b.label}{b.start_time ? ` · ${b.start_time.slice(5, 16).replace('T', ' ')}` : ''} · {b.roll_id} · {b.status === 'ng' ? 'NG' : shapeName(b.shape_label, b.shape_kinds)}{b.layer_mismatch ? ` · ${b.n_layers}층` : ''}{b.measurement_suspect ? ' · 측정의심' : ''}
@@ -100,92 +132,86 @@ export default function BarView() {
       {err && <div className="panel">불러오기 실패: {err}</div>}
       {!detail && !err && <div className="panel empty">bar 데이터를 불러오는 중…</div>}
       {detail && colorSpec && cum && L && (
-        <>
-          <div className="grid-bar">
-            <section className="panel" aria-label="Bar 3D 뷰">
-              <div className="row">
-                <span className="panel-title">Bar 3D · {eq} › {detail.label}{detail.status === 'ng' ? ' (NG 세그먼트 — 진단용)' : ''}</span>
-                <span className="muted">{shapeName(detail.shape_label, detail.shape_kinds)} · {n}층{loading ? ' · 갱신 중…' : ''}</span>
-                <div className="row" style={{ marginLeft: 'auto' }}>
-                  <span className="seg" role="group" aria-label="보기 모드">
-                    {MODE_LABELS.map(([k, l]) => (
-                      <button key={k} className={`btn sm${ui.viewMode === k ? ' primary' : ''}`} aria-pressed={ui.viewMode === k}
-                        onClick={() => ui.set({ viewMode: k })}>{l}</button>
-                    ))}
-                  </span>
-                  <label className="muted" htmlFor="ref">기준</label>
-                  <select id="ref" className="select sm" value={ui.ref} onChange={(e) => ui.set({ ref: e.target.value as 'median' | 'early' })}>
-                    <option value="median">bar 중앙값 (R0)</option>
-                    <option value="early">초반 N층 중앙값 (R0′)</option>
-                  </select>
-                  {ui.ref === 'early' && (
-                    <input type="number" min={1} max={200} value={ui.refN} className="select sm" style={{ width: 64 }}
-                      onChange={(e) => ui.set({ refN: Math.max(1, Math.min(200, Number(e.target.value) || 20)) })} aria-label="N층" />
-                  )}
-                  <label className="muted" htmlFor="col">색</label>
-                  <select id="col" className="select sm" value={ui.layerColor} onChange={(e) => ui.set({ layerColor: e.target.value as LayerColor })}>
-                    {COLOR_LABELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="viewport">
-                <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} interactive onHoverXY={setHoverXY} stagger={ui.stagger} />
+        <div className={`bar-page${wide ? '' : ' narrow'}`} data-testid="bar-page">
+          <section className="panel bar-work" aria-label="Bar 3D 뷰">
+            <div className="row bar-head">
+              <span className="panel-title">{detail.label}{detail.status === 'ng' ? ' (NG — 진단용)' : ''}</span>
+              <span className="muted small">{shapeName(detail.shape_label, detail.shape_kinds)} · {n}층{loading ? ' · 갱신 중…' : ''}</span>
+              <span className="seg" role="group" aria-label="층 선택" style={{ marginLeft: 'auto' }}>
+                {MODE_LABELS.map(([m, l]) => <button key={m} type="button" className={ui.viewMode === m ? 'on' : ''} onClick={() => ui.set({ viewMode: m })}>{l}</button>)}
+              </span>
+              <select className="select sm" aria-label="기준" value={ui.ref} onChange={(e) => ui.set({ ref: e.target.value as 'median' | 'early' })}>
+                <option value="median">기준 R0 (bar 중앙값)</option>
+                <option value="early">기준 R0′ (초반 N층)</option>
+              </select>
+              {ui.ref === 'early' && (
+                <input type="number" min={1} max={200} value={ui.refN} className="select sm" style={{ width: 56 }}
+                  onChange={(e) => ui.set({ refN: Math.max(1, Math.min(200, Number(e.target.value) || 20)) })} aria-label="N층" />
+              )}
+              <select className="select sm" aria-label="색" value={ui.layerColor} onChange={(e) => ui.set({ layerColor: e.target.value as LayerColor })}>
+                {COLOR_LABELS.map(([c, l]) => <option key={c} value={c}>색 = {l}</option>)}
+              </select>
+              <span className="seg" role="group" aria-label="시점">
+                {PRESET_LABELS.map(([p, l]) => <button key={p} type="button" className={ui.preset.name === p ? 'on' : ''} onClick={() => ui.setPreset(p)}>{l}</button>)}
+                <button type="button" onClick={() => setFitNonce((v) => v + 1)} title="적층 바운딩 박스에 다시 맞춤">맞춤</button>
+              </span>
+            </div>
+
+            <div className="bar-main">
+              <div ref={vp} className="viewport bar-3d" data-testid="bar-3d" data-y1={yMap?.y1.toFixed(1)} data-yn={yMap?.yN.toFixed(1)}
+                data-box-top={yMap?.boxTop?.toFixed(1)} data-box-bottom={yMap?.boxBottom?.toFixed(1)}>
+                <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
+                  onHoverXY={setHoverXY} stagger={ui.stagger} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} />
                 <div className="overlay tl">
-                  <span className="badge accent">가상 복원 (설계 레버 암 기준)</span>
-                  <span className="badge">{ui.stagger ? `설계 홀짝 오프셋 실척 (짝수층 ${fmt(detail.nominal.parity_offset_um.even[0], 0)}, ${fmt(detail.nominal.parity_offset_um.even[1], 0)} µm) + 편차 ×${ui.exaggeration}` : `×${ui.exaggeration} 과장 (XY) · 설계 홀짝 오프셋 제거`}</span>
+                  <span className="badge accent" data-testid="scale-badge">XY ×{ui.exaggeration} · Z ×{ui.zScale}</span>
+                  {ui.stagger && <span className="badge">홀짝 오프셋 실척 (짝수층 {fmt(detail.nominal.parity_offset_um.even[0], 0)}, {fmt(detail.nominal.parity_offset_um.even[1], 0)} µm)</span>}
                   {ui.viewMode !== 'all' && <span className="badge accent">{ui.viewMode === 'odd' ? '홀수층만' : '짝수층만'}</span>}
                   <span className="badge">{detail.reference.label}</span>
                   {detail.measurement_suspect && <span className="badge suspect">측정의심 층 포함</span>}
-                  {detail.nominal.is_default && <span className="badge warn" title="pattern_nominal/default.json">기본 설계값 사용 중</span>}
+                  {detail.nominal.is_default && <span className="badge warn" title="pattern_nominal/default.json">기본 설계값</span>}
                 </div>
-                <div className="overlay tr">
-                  {PRESET_LABELS.map(([k, l]) => (
-                    <button key={k} className="btn sm" onClick={() => ui.setPreset(k)}>{l}</button>
-                  ))}
-                </div>
-                <div className="overlay bl">
-                  <Legend spec={colorSpec} />
-                </div>
+                <div className="overlay bl"><Legend spec={colorSpec} /></div>
                 {hoverXY && hover != null && hover < n && (
                   <div className="tooltip" style={{ left: hoverXY[0], top: hoverXY[1] }}>
-                    <b>층 {L.layer_idx[hover]}</b><br />
+                    <b>층 {L.layer_idx[hover]}</b> ({L.layer_idx[hover] % 2 === 0 ? '짝수층' : '홀수층'}{L.grade ? ` · LayerGrad ${L.grade[hover]}` : ''})<br />
                     t = ({fmt(L.tx[hover], 2)}, {fmt(L.ty[hover], 2)}) µm<br />
-                    θ = {fmt(L.theta[hover], 0)} µrad · s = ({fmt(L.sx[hover], 0)}, {fmt(L.sy[hover], 0)}) ppm<br />
-                    {L.layer_idx[hover] % 2 === 0 ? '짝수층' : '홀수층'}{L.grade ? ` · LayerGrad ${L.grade[hover]}` : ''}
+                    θ = {fmt(L.theta[hover], 0)} µrad · s = ({fmt(L.sx[hover], 0)}, {fmt(L.sy[hover], 0)}) ppm
                     {L.outlier_corner[hover] >= 0 && <><br />측정의심: {cornerLabel(detail.nominal, L.outlier_corner[hover])}</>}
                   </div>
                 )}
               </div>
-              <div className="row">
+              <div className="bar-prof">
+                <LayerProfiles detail={detail} yMap={wide ? yMap : null} />
+              </div>
+            </div>
+
+            <div className="bar-ctl">
+              <LayerControl L={L} />
+              <ScaleControl thickness={detail.nominal.layer_thickness_um} />
+              <span className="row" style={{ gap: 6 }}>
                 <button className="btn primary sm" onClick={() => {
                   if (ui.playing) ui.set({ playing: false });
                   else ui.set({ playing: true, playLayer: ui.playLayer == null || ui.playLayer >= n - 1 ? 0 : ui.playLayer });
-                }}>{ui.playing ? '❚❚ 일시정지' : '▶ 적층 애니메이션'}</button>
-                <button className="btn sm" onClick={() => ui.set({ playing: false, playLayer: null })} disabled={ui.playLayer == null}>■ 전체</button>
-                <label className="muted small">속도</label>
-                <select className="select sm" value={ui.playSpeed} onChange={(e) => ui.set({ playSpeed: Number(e.target.value) })}>
+                }}>{ui.playing ? '❚❚' : '▶ 적층'}</button>
+                <button className="btn sm" onClick={() => ui.set({ playing: false, playLayer: null })} disabled={ui.playLayer == null}>■</button>
+                <select className="select sm" aria-label="재생 속도" value={ui.playSpeed} onChange={(e) => ui.set({ playSpeed: Number(e.target.value) })}>
                   {[30, 60, 120, 300].map((v) => <option key={v} value={v}>{v} 층/초</option>)}
                 </select>
-                <label className="small row" style={{ gap: 4 }} title="설계 홀짝 오프셋을 실척으로 더해 엇갈린 적층 구조를 그린다 (편차만 과장)">
-                  <input type="checkbox" checked={ui.stagger} onChange={(e) => ui.set({ stagger: e.target.checked })} /> 실제 엇갈림 표시
-                </label>
-                <label className="muted small" htmlFor="exg">과장</label>
-                <input id="exg" type="range" min={50} max={500} step={10} value={ui.exaggeration}
-                  onChange={(e) => ui.set({ exaggeration: Number(e.target.value) })} />
-                <span className="small">×{ui.exaggeration}</span>
-              </div>
-              <LayerControl L={L} />
-              {ui.playLayer != null && <span className="badge accent">재생 위치: 층 {L.layer_idx[ui.playLayer]}</span>}
-            </section>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <IndexCards detail={detail} cum={cum} head={ui.playLayer} />
-              <LayerDetail detail={detail} />
+                {ui.playLayer != null && <span className="badge accent">재생 {L.layer_idx[ui.playLayer]}층</span>}
+              </span>
+              <label className="small row" style={{ gap: 4 }} title="설계 홀짝 오프셋을 실척으로 더해 엇갈린 적층 구조를 그린다 (편차만 과장)">
+                <input type="checkbox" checked={ui.stagger} onChange={(e) => ui.set({ stagger: e.target.checked })} /> 실제 엇갈림
+              </label>
             </div>
-          </div>
-          <section className="panel" aria-label="층 프로파일" style={{ height: 520 }}>
-            <LayerProfiles detail={detail} yMap={null} />
           </section>
-        </>
+
+          <aside className="bar-side" aria-label="지수와 층 상세">
+            <IndexCards detail={detail} cum={cum} head={ui.playLayer} />
+            <LayerDetail detail={detail} />
+            <Fold id="detail-indices" title="상세 지수"><DetailIndices detail={detail} /></Fold>
+            <Fold id="parity-diff" title="홀/짝 분리 진단 (짝수층 − 홀수층)"><ParityDiff detail={detail} /></Fold>
+          </aside>
+        </div>
       )}
     </Shell>
   );
@@ -197,11 +223,10 @@ function Legend({ spec }: { spec: ReturnType<typeof colorValues> }) {
     return cssColor(colorAt(spec, v));
   });
   return (
-    <span className="badge" style={{ gap: 8 }}>
-      색 = {spec.label} ({spec.note})
-      <span style={{ display: 'inline-block', width: 120, height: 10, borderRadius: 3, background: `linear-gradient(90deg, ${stops.join(',')})` }} />
-      {spec.diverging ? `${spec.negLabel} −${fmt(spec.vmax, 0)} … +${fmt(spec.vmax, 0)} ${spec.posLabel} ${spec.unit}` : `0 … ${fmt(spec.vmax, 1)} ${spec.unit}`}
-      <span style={{ color: 'var(--c-suspect)' }}>■ 측정의심</span>
+    <span className="badge" style={{ gap: 6 }}>
+      {spec.label}
+      <span style={{ display: 'inline-block', width: 80, height: 8, borderRadius: 3, background: `linear-gradient(90deg, ${stops.join(',')})` }} />
+      {spec.diverging ? `−${fmt(spec.vmax, 0)}…+${fmt(spec.vmax, 0)} ${spec.unit}` : `0…${fmt(spec.vmax, 1)} ${spec.unit}`}
     </span>
   );
 }

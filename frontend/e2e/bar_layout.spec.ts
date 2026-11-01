@@ -1,0 +1,120 @@
+// ③ Bar view layout at fixed viewports (fixture: scripts/e2e_fixture.py, stacker format, 120 layers):
+// no page scroll, 3D stack ≥ 80 % of the panel height, 3D and profile layer heights aligned
+// (front view: the blue k ring in the 3D image sits on the profiles' k line), FP labels from the
+// stacker mapping, k from keys / number input, Z extremes.
+import { expect, type Page, test } from '@playwright/test';
+
+const UID = encodeURIComponent('E2E|P1|20261023T080000|Bar1|S1');
+
+async function open(page: Page, layer = 60) {
+  await page.goto(`/bar/u/${UID}?layer=${layer}`);
+  await expect(page.getByTestId('bar-3d')).toHaveAttribute('data-y1', /\d/);
+  await page.waitForTimeout(400);
+}
+
+const num = async (page: Page, testid: string, attr: string) => Number(await page.getByTestId(testid).getAttribute(attr));
+
+/** y (px, page) of the k ring (K_COLOR #00A3FF) in the 3D panel image (overlays excluded). */
+async function ringY(page: Page): Promise<number | null> {
+  const box = (await page.getByTestId('bar-3d').boundingBox())!;
+  const png = await page.screenshot({ clip: box });
+  return page.evaluate(async ({ b64, w, h }) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const sx = img.width / w, sy = img.height / h;
+    const ys: number[] = [];
+    const data = ctx.getImageData(0, 0, img.width, img.height).data;
+    for (let x = Math.round(w * 0.2); x < w * 0.8; x += 2) {
+      for (let y = Math.round(h * 0.05); y < h * 0.95; y++) {
+        const o = (Math.round(y * sy) * img.width + Math.round(x * sx)) * 4;
+        const [r, g, bl] = [data[o], data[o + 1], data[o + 2]];
+        if (r < 120 && g > 140 && g < 215 && bl > 200 && bl - r > 110) ys.push(y);
+      }
+    }
+    if (!ys.length) return null;
+    ys.sort((a, b) => a - b);
+    return ys[Math.floor(ys.length / 2)];
+  }, { b64: png.toString('base64'), w: box.width, h: box.height }).then((y) => (y == null ? null : y + box.y));
+}
+
+for (const [w, h, sidebarScroll] of [[1920, 1080, false], [1440, 900, false], [1280, 800, true]] as const) {
+  test.describe(`${w}×${h}`, () => {
+    test.use({ viewport: { width: w, height: h } });
+
+    test('fills the viewport without page scroll; 3D stack fills ≥ 80 % of the panel height', async ({ page }) => {
+      await open(page);
+      const doc = await page.evaluate(() => [document.documentElement.scrollHeight, window.innerHeight]);
+      expect(doc[0]).toBeLessThanOrEqual(doc[1]);
+      const side = await page.locator('.bar-side').evaluate((e) => [e.scrollHeight, e.clientHeight]);
+      if (!sidebarScroll) expect(side[0]).toBeLessThanOrEqual(side[1] + 1); // everything visible at once
+      for (const view of ['등각', '정면']) {
+        await page.getByRole('group', { name: '시점' }).getByRole('button', { name: view }).click();
+        await page.waitForTimeout(300);
+        const panel = (await page.getByTestId('bar-3d').boundingBox())!;
+        const fill = ((await num(page, 'bar-3d', 'data-box-bottom')) - (await num(page, 'bar-3d', 'data-box-top'))) / panel.height;
+        expect(fill, `${view} fill`).toBeGreaterThanOrEqual(0.8);
+      }
+    });
+
+    test('front view: the 3D k ring and the profile k line are at the same height', async ({ page }) => {
+      await open(page, 60);
+      await page.getByRole('group', { name: '시점' }).getByRole('button', { name: '정면' }).click();
+      await page.waitForTimeout(400);
+      const prof = (await page.getByTestId('layer-profiles').boundingBox())!;
+      const lineY = prof.y + (await num(page, 'layer-profiles', 'data-k-y'));
+      const ring = await ringY(page);
+      expect(ring).not.toBeNull();
+      expect(Math.abs(ring! - lineY), `ring ${ring} vs line ${lineY}`).toBeLessThanOrEqual(3);
+    });
+  });
+}
+
+test.describe('interaction', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('FP labels follow the stacker mapping; empty detail without a layer', async ({ page }) => {
+    await open(page, 60);
+    const labels = await page.getByTestId('layer-detail').getByTestId('fp-label').allTextContents();
+    expect(labels.map((t) => t.split(' ').slice(0, 2).join(' '))).toEqual(['FP1 TL', 'FP3 TR', 'FP4 BR', 'FP2 BL']);
+    await page.getByTitle(/선택 해제/).click();
+    await expect(page.getByTestId('layer-detail').getByTestId('fp-point')).toHaveCount(0);
+    await expect(page.getByTestId('layer-detail')).toContainText('층을 선택하세요');
+    expect(new URL(page.url()).searchParams.get('layer')).toBeNull();
+  });
+
+  test('k from keys, number input and slider moves detail, profile line and URL together', async ({ page }) => {
+    await open(page, 60);
+    const ky = () => num(page, 'layer-profiles', 'data-k-y');
+    const y60 = await ky();
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByTestId('layer-detail')).toContainText('층 61 상세');
+    await page.keyboard.press('Shift+ArrowUp');
+    await expect(page.getByTestId('layer-detail')).toContainText('층 71 상세');
+    expect(await ky()).toBeLessThan(y60); // higher layer = higher on screen
+    await page.getByLabel('층 번호 (Enter)').fill('30');
+    await page.getByLabel('층 번호 (Enter)').press('Enter');
+    await expect(page.getByTestId('layer-detail')).toContainText('층 30 상세');
+    expect(new URL(page.url()).searchParams.get('layer')).toBe('30');
+    await page.getByLabel('층 k 슬라이더').fill('99'); // index → layer 100
+    await expect(page.getByTestId('layer-detail')).toContainText('층 100 상세');
+  });
+
+  test('Z ×0.1 and ×20 render without errors', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await open(page);
+    for (const z of ['0.1', '20']) {
+      await page.locator('#zs').fill(z);
+      await page.locator('#zs').press('Enter');
+      await expect(page.getByTestId('scale-badge')).toContainText(`Z ×${z}`);
+      await page.waitForTimeout(300);
+      expect(Number.isFinite(await num(page, 'bar-3d', 'data-y1'))).toBe(true);
+    }
+    expect(errors).toEqual([]);
+  });
+});
