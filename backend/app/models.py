@@ -230,3 +230,11 @@ class DatasetInfo(BaseModel):
     updated: str | None = None
     active: bool = False
     n_files: int = 0
+
+
+class RollsUpdate(BaseModel):
+    gap_minutes: float | None = None
+    split_before: str | None = None  # segment uid: a new roll starts here
+    merge_before: str | None = None  # segment uid (first of a roll): merge with the previous roll
+    undo: str | None = None  # remove the correction at this uid
+    reset: bool = False  # drop all corrections and the gap override

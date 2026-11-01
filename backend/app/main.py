@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import PurePosixPath
 
 import numpy as np
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse, StreamingResponse
@@ -14,6 +15,7 @@ from barshape import pipeline, pooling
 
 from . import aggregate as agg
 from . import jobs as jobmod
+from . import matrix as mx
 from . import models as m
 from .store import bar_detail, diff_dict, feature_dict, store
 
@@ -189,6 +191,66 @@ def pooled(eq: str, metric: str = "scale_profile", k: int = Query(10, ge=2, le=6
     return m.Pooled(equip_id=eq, product=p, metric=metric, unit=pooling.POOLED_METRICS[metric][2], k=k,
                     note="연속 k개 bar 의 층 프로파일 평균(같은 품번·epoch·롤, NG·층수 불일치 제외), HAC SE · 확정 |t|>3",
                     windows=[m.PooledWindow(**w) for w in wins])
+
+
+def _ts(v: str | None, name: str):
+    if not v:
+        return None
+    try:
+        return pd.Timestamp(v).tz_localize(None) if pd.Timestamp(v).tzinfo else pd.Timestamp(v)
+    except ValueError:
+        raise HTTPException(422, f"{name}: not a datetime ({v})") from None
+
+
+@app.get("/equipments/{eq}/matrix")
+def roll_matrix(eq: str, product: str | None = None, metric: str = "Tilt",
+                col_mode: str = Query("bar", pattern="^(bar|norm|cum)$"),
+                from_: str | None = Query(None, alias="from"), to: str | None = None):
+    """② roll matrix: cells (one per segment), roll rows, column-mean profile, colour ranges,
+    period histogram and roll-override status in one response (columnar cells)."""
+    if metric not in mx.MATRIX_METRICS:
+        raise HTTPException(422, f"metric must be one of {list(mx.MATRIX_METRICS)}")
+    return mx.matrix(eq, _product(eq, product), metric, col_mode, _ts(from_, "from"), _ts(to, "to"))
+
+
+@app.post("/datasets/{ds_id}/rolls")
+def set_rolls(ds_id: str, body: m.RollsUpdate):
+    """Roll re-estimation / manual correction of the active dataset (saved to rolls_override.json).
+    Only the grouping is recomputed (roll ids → layer-count reference → pooling flags → aggregates)."""
+    from barshape import dataset
+    if store.data is None or store.data.info["id"] != ds_id:
+        raise HTTPException(409, "롤 보정은 활성 데이터셋에만 할 수 있습니다")
+    t0 = time.perf_counter()
+    timings = {}
+    with store.lock:
+        ov = {k: list(v) if isinstance(v, list) else v for k, v in store.data.rolls_override.items()}
+        if body.reset:
+            ov = {}
+        if body.gap_minutes is not None:
+            ov["gap_minutes"] = None if body.gap_minutes == dataset.loader_settings()["roll_gap_minutes"] else float(body.gap_minutes)
+        for key, uid in (("split_before", body.split_before), ("merge_before", body.merge_before)):
+            if uid:
+                if uid not in set(store.bf.uid):
+                    raise HTTPException(404, f"unknown segment {uid}")
+                other = "merge_before" if key == "split_before" else "split_before"
+                ov[other] = [u for u in ov.get(other, []) if u != uid]
+                ov[key] = [*[u for u in ov.get(key, []) if u != uid], uid]
+        if body.undo:
+            for key in ("split_before", "merge_before"):
+                ov[key] = [u for u in ov.get(key, []) if u != body.undo]
+        new = dataset.regroup(store.data, store.meta or store.load_meta(), ov)
+        timings["rolls_s"] = round(time.perf_counter() - t0, 3)
+        dataset.save(new, store.registry.root)
+        timings["save_s"] = round(time.perf_counter() - t0 - timings["rolls_s"], 3)
+        store.data = new
+        store.agg = {}
+        t1 = time.perf_counter()
+        agg.precompute()
+        timings["aggregate_s"] = round(time.perf_counter() - t1, 3)
+    bf = store.bf
+    return {"rolls_override": new.rolls_override, "n_rolls": int(bf.groupby(["equip_id", "product"])["roll_id"].nunique().sum()),
+            "status": mx.rolls.override_status(bf, new.rolls_override),
+            "elapsed_s": round(time.perf_counter() - t0, 3), "timings": timings}
 
 
 # ---------------------------------------------------------------- datasets

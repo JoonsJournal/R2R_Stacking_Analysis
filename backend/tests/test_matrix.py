@@ -1,0 +1,197 @@
+"""② roll matrix API: column alignment, normalisation, cumulative layers, period-filter bounds, roll
+re-estimation and persistent overrides (D1 §11)."""
+
+import time
+from datetime import timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from app import matrix as mx
+from app.main import app
+from app.store import Settings, store
+from barshape import dataset, io
+from test_dataset import T0, _ingest, _raw, _series
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _raws():
+    r1 = _series("EQM", "P1", 6)  # roll 1: 6 files, 12 min apart
+    r1[2] = _raw("EQM", "P1", 3, T0 + timedelta(minutes=24), runs=(37, 100))  # restart: NG(37) + valid(100)
+    r2 = _series("EQM", "P1", 4, start=T0 + timedelta(hours=4), first_bar=7)
+    r3 = _series("EQM", "P1", 3, start=T0 + timedelta(hours=8), first_bar=11)
+    return r1 + r2 + r3
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    meta_dir = ROOT / "data" / "meta"
+    ds_dir = tmp_path_factory.mktemp("ds")
+    store.settings = Settings(raw_dir=tmp_path_factory.mktemp("raw_empty"), meta_dir=meta_dir, datasets_dir=ds_dir,
+                              incoming_dir=tmp_path_factory.mktemp("inc"), n_workers=1)
+    data = _ingest(_raws(), io.load_meta(meta_dir))
+    dataset.save(data, ds_dir)
+    dataset.Registry(ds_dir).activate(data.info["id"])
+    store.data = None
+    with TestClient(app) as c:
+        yield c
+
+
+def _m(client, **kw):
+    r = client.get("/equipments/EQM/matrix", params={"product": "P1", **kw})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _row_cells(res, row):
+    c = res["cells"]
+    idx = [i for i, r in enumerate(c["row"]) if r == row]
+    return {k: [c[k][i] for i in idx] for k in c}
+
+
+def test_bar_mode_alignment_and_ng_attachment(client):
+    res = _m(client, col_mode="bar")
+    assert [r["roll_id"] for r in res["rows"]] == ["R1", "R2", "R3"] and res["roll_source"] == "estimated"
+    assert [r["n_valid"] for r in res["rows"]] == [6, 4, 3] and res["rows"][0]["n_ng"] == 1
+    c = _row_cells(res, 0)
+    # roll start at x0 = 0 (drawn on the right by the client), positions in time order, NG takes no slot
+    assert c["x0"] == [0, 1, 2, 3, 4, 5] and all(x1 - x0 == 1 for x0, x1 in zip(c["x0"], c["x1"]))
+    assert c["time"] == sorted(c["time"]) and not any(f & mx.NG for f in c["flags"])
+    host = c["label"].index("Bar3")
+    assert c["flags"][host] & mx.RESTARTS and c["aborted"][host] >= 0
+    ab = res["aborted"][c["aborted"][host]]
+    assert ab == [{"label": "Bar3-NG1", "n_layers": 37, "end_time": ab[0]["end_time"]}] and ab[0]["end_time"]
+    assert sum(1 for a in c["aborted"] if a >= 0) == 1
+    assert res["axis"]["unit"] == "bar" and res["n_bars"] == 13
+
+
+def _patch_settings(monkeypatch, **kw):
+    base = mx.settings()
+    monkeypatch.setattr(mx, "settings", lambda: {**base, **kw})
+
+
+def test_norm_mode(client, monkeypatch):
+    _patch_settings(monkeypatch, norm_bins=4)
+    res = _m(client, col_mode="norm")
+    for k, row in enumerate(res["rows"]):
+        c = _row_cells(res, k)
+        n = row["n_valid"]
+        assert c["x0"] == pytest.approx([p / n for p in range(n)]) and c["x1"][-1] == pytest.approx(1.0)
+    assert res["axis"]["unit"] == "frac" and all(p["n"] >= 3 for p in res["profile"])
+    assert all(0 <= p["x0"] < p["x1"] <= 1 for p in res["profile"])
+    assert res["profile"] and {round(p["x1"] - p["x0"], 9) for p in res["profile"]} == {0.25}
+
+
+def test_cum_mode_widths_ng_and_pitch(client, monkeypatch):
+    res = _m(client, col_mode="cum")
+    c = _row_cells(res, 0)
+    widths = [x1 - x0 for x0, x1 in zip(c["x0"], c["x1"])]
+    assert widths == c["n_layers"] and c["x0"][0] == 0
+    assert all(b == a for a, b in zip(c["x1"], c["x0"][1:]))  # contiguous
+    ng = [i for i, f in enumerate(c["flags"]) if f & mx.NG]
+    assert len(ng) == 1 and c["n_layers"][ng[0]] == 37 and c["value"][ng[0]] is None and not c["use"][ng[0]]
+    assert res["rows"][0]["x_max"] == 5 * 100 + 37 + 100 and res["axis"]["unit"] == "layers"
+    assert all(p["x1"] - p["x0"] == 2000 for p in res["profile"])
+    # NG sheets not counted as consumed web: no NG cell, shorter axis, marker on the host bar
+    _patch_settings(monkeypatch, count_ng_layers_as_consumed=False)
+    res2 = _m(client, col_mode="cum")
+    c2 = _row_cells(res2, 0)
+    assert not any(f & mx.NG for f in c2["flags"]) and res2["rows"][0]["x_max"] == 600
+    assert sum(1 for a in c2["aborted"] if a >= 0) == 1
+    monkeypatch.undo()
+    # pattern pitch → axis in metres (display only)
+    nom = store.nominal_for("P1")
+    monkeypatch.setitem(nom.raw, "pattern_pitch_mm", 2.5)
+    res3 = _m(client, col_mode="cum")
+    assert res3["axis"]["unit"] == "m" and res3["axis"]["pitch_mm"] == 2.5
+
+
+def test_period_filter_bounds_keep_positions(client):
+    full = _m(client, col_mode="bar")
+    first_r2 = full["rows"][1]["start"]
+    res = _m(client, col_mode="bar", **{"from": first_r2})
+    assert [r["roll_id"] for r in res["rows"]] == ["R2", "R3"]
+    before = (pd.Timestamp(first_r2) - pd.Timedelta(seconds=1)).isoformat()
+    res = _m(client, col_mode="bar", to=before)
+    assert [r["roll_id"] for r in res["rows"]] == ["R1"]
+    # from = time of bar 4 of R1: earlier cells drop, the rest keeps its position
+    t4 = _row_cells(full, 0)["time"][3]
+    res = _m(client, col_mode="bar", **{"from": t4})
+    assert _row_cells(res, 0)["x0"] == [3, 4, 5]
+    assert res["ranges"]["all"] == full["ranges"]["all"] and res["hist"] == full["hist"]
+    # only rolls that are displayed enter the column means; n < 3 columns are omitted
+    assert all(p["n"] >= 3 for p in res["profile"]) and not any(p["x0"] >= 4 for p in res["profile"])
+    r = client.get("/equipments/EQM/matrix", params={"product": "P1", "from": "yesterday"})
+    assert r.status_code == 422
+
+
+def test_filter_response_time(client):
+    mx.cell_table("EQM", "P1", "Tilt", "bar")
+    key = next(k for k in store.agg if k[0] == "matrix-cells" and k[4] == "bar")
+    tab = store.agg[key]
+    # 200 rolls × 50 cells: replicate the cell table in place, then time filtered requests
+    base = tab["cells"]
+    rng = np.random.default_rng(0)
+    big = pd.concat([base.assign(row=r, x0=base["x0"] + 0, t=base["t"] + pd.Timedelta(hours=8 * r))
+                     for r in range(200)] * 4, ignore_index=True)
+    big["value"] = rng.normal(5, 2, len(big))
+    big["time"] = big["t"].map(pd.Timestamp.isoformat)
+    tab_big = {**tab, "cells": big, "rows": [dict(tab["rows"][0], roll_id=f"R{r + 1}") for r in range(200)]}
+    store.agg[key] = tab_big
+    try:
+        t_from = big["t"].min() + pd.Timedelta(days=10)
+        t0 = time.perf_counter()
+        res = mx.matrix("EQM", "P1", "Tilt", "bar", t_from, t_from + pd.Timedelta(days=30))
+        dt = time.perf_counter() - t0
+        assert len(big) >= 10000 and res["n_rolls"] > 50
+        assert dt < 0.2, f"{dt:.3f} s"
+    finally:
+        store.agg.pop(key)
+
+
+def test_component_significance_matches_t(client):
+    res = _m(client, metric="Tilt_MD")
+    bf = store.bf.set_index("uid")
+    c = res["cells"]
+    for u, s, v in zip(c["uid"], c["sig"], c["value"]):
+        t = bf.loc[u, "tilt_x_um_per_layer_t"]
+        assert s == (2 if abs(t) > 3 else 1 if abs(t) > 2 else 0)
+        assert v == pytest.approx(bf.loc[u, "tilt_x_um_per_layer"] * 100)
+    assert res["kind"] == "diverging" and res["floor"] == 2.5
+    assert _m(client, metric="Shape")["kind"] == "categorical"
+
+
+def test_post_rolls_gap_split_merge_persist(client):
+    ds = store.data.info["id"]
+    r = client.post(f"/datasets/{ds}/rolls", json={"gap_minutes": 300})
+    assert r.status_code == 200, r.text
+    res = _m(client)
+    assert [x["roll_id"] for x in res["rows"]] == ["R1"] and res["gap_minutes"] == 300 and res["gap_overridden"]
+    uid_r2 = _row_cells(res, 0)["uid"][6]
+    client.post(f"/datasets/{ds}/rolls", json={"split_before": uid_r2})
+    res = _m(client)
+    assert [x["n_valid"] for x in res["rows"]] == [6, 7]
+    assert [(s["kind"], s["applied"]) for s in res["overrides"]] == [("split", True)]
+    # back to 60 min: the split is now an automatic boundary → listed as not applied
+    client.post(f"/datasets/{ds}/rolls", json={"gap_minutes": 60})
+    res = _m(client)
+    assert [x["n_valid"] for x in res["rows"]] == [6, 4, 3] and not res["gap_overridden"]
+    assert res["overrides"][0]["applied"] is False and res["overrides"][0]["reason"] == "이미 경계"
+    # merge R3 into R2, reload the dataset from disk (server restart) → kept
+    uid_r3 = _row_cells(res, 2)["uid"][0]
+    client.post(f"/datasets/{ds}/rolls", json={"merge_before": uid_r3})
+    store.data = None
+    store.startup()
+    res = _m(client)
+    assert [x["n_valid"] for x in res["rows"]] == [6, 7]
+    assert dataset.load(store.registry.path(ds)).rolls_override["merge_before"] == [uid_r3]
+    client.post(f"/datasets/{ds}/rolls", json={"undo": uid_r3})
+    assert [x["n_valid"] for x in _m(client)["rows"]] == [6, 4, 3]
+    r = client.post(f"/datasets/{ds}/rolls", json={"reset": True})
+    assert r.json()["rolls_override"] == {}
+    assert client.post(f"/datasets/{ds}/rolls", json={"split_before": "nope"}).status_code == 404
+    assert client.post("/datasets/other/rolls", json={"reset": True}).status_code == 409

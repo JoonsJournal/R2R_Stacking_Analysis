@@ -223,6 +223,8 @@ def precompute(equips: list[str] | None = None, progress=None) -> int:
         for metric, k in PREFETCH_POOLED:
             pooled(eq, product, metric, k)
         heatmap(eq, product, "t", 20)
+        from . import matrix  # noqa: PLC0415  (matrix imports this module)
+        matrix.precompute(eq, product)
         n += 1
         if progress:
             progress(i + 1, len(pairs), f"{eq} · {product}")
