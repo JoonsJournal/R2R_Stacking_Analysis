@@ -17,7 +17,8 @@ make web       # Vite     http://localhost:5173  (/api → :8000 프록시)
 make test      # pytest (생성기·지수 엔진·API) + vitest (브러시 로직, TZ=Asia/Seoul)
 make e2e       # Playwright (로컬 Chrome): 고정 fixture 데이터셋으로 기간 브러시 — 서울·UTC 브라우저 시간대
 make build     # 프론트 프로덕션 빌드
-make serve     # 한 포트(8000)로 API(/api) + 빌드된 프론트 — 실행 시 Node 불필요
+make serve     # 한 포트(8000)로 API(/api) + 빌드된 프론트 — 실행 시 Node 불필요 (= uv run python -m app.serve)
+make bundle    # 릴리스 묶음 zip → release/ (소스 + frontend/dist + run.bat/run.sh + .vscode)
 make gen-stacker   # 실설비 형식 합성 파일 → data/stacker_like/upload (함정 포함, 정답 manifest)
 make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 ```
@@ -33,24 +34,36 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 실설비 파일(`StackerLayerData_{설비}_{품번}_{YYYYMMDD}_FPValue.zip`, 안에 bar 별 csv)을 처음 넣어 보는 절차다. 형식에서 아직 확정되지 않은 값(FP5/6, 단위, 시각 문자열, 인코딩, 품번별 a·b 와 홀짝 오프셋, bar 번호 리셋, 롤 구분)은 전부 설정 파일에 있고, 코드를 고치지 않고 바꿀 수 있다.
 
-### 0단계 — PC 준비
+### 0단계 — 받기 · 압축 풀기 · VS Code 로 실행 (Node·git 불필요)
 
-| 필요 | 확인 | 설치 |
-|---|---|---|
-| uv (Python 3.12 를 알아서 받음) | `uv --version` | macOS `brew install uv` · Windows `powershell -c "irm https://astral.sh/uv/install.ps1 \| iex"` |
-| Node 18 이상 + npm (프론트를 그 PC 에서 빌드·개발 서버로 띄울 때만) | `node -v` | https://nodejs.org LTS |
-| git | `git --version` | |
+1. **받기**: GitHub 저장소의 **Releases** 에서 최신 `R2R_Stacking_Analysis_bundle_<버전>.zip` 을 받는다.
+   - 시험판은 `v0.4.0-rc1`(롤 매트릭스·Bar 화면 재구성), 백업은 `v0.3.1`(그 전 기준).
+   - "Source code (zip)" 이 아니라 **bundle zip** 을 받는다. 빌드된 화면(`frontend/dist`)과 실행 스크립트가 들어 있다.
+2. **압축 풀기**: 공백·한글이 없는 경로가 무난하다(예: `C:\work\R2R_Stacking_Analysis`). 클라우드 동기화 폴더(OneDrive 등)는 피한다.
+3. **uv 설치(처음 한 번)**: PowerShell 에서 `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"` 를 실행하고 터미널을 다시 연다. macOS 는 `brew install uv` 를 쓴다. Python 3.12 는 uv 가 알아서 받는다.
+4. **VS Code** 로 압축을 푼 `R2R_Stacking_Analysis` 폴더를 연다(파일 → 폴더 열기). 추천 확장(Python)이 뜨면 설치한다.
+5. **실행**: `Ctrl+Shift+P` → **Tasks: Run Task** 에서 다음 중 하나를 고른다.
+   - **R2R: 실행(이 PC만)**: http://127.0.0.1:8000 에서 이 PC 만 접속한다. 기본은 이것.
+   - **R2R: 실행(다른 PC 접속 허용)**: 0.0.0.0:8000 으로 띄우고, 터미널에 이 PC 의 IP 주소들을 출력한다. 같은 네트워크의 다른 PC 가 접속할 수 있으니 실데이터 반출 규정을 확인한다. Windows 방화벽 허용 창이 뜰 수 있다.
+   - **R2R: 파일 점검(inspect)**: 경로를 물으면 zip·csv·폴더 경로를 붙여 넣는다. 요약만 출력한다(1단계).
+6. 첫 실행은 `uv sync` 가 패키지를 받느라 1~2분 걸린다. 터미널에 **`열 주소: http://127.0.0.1:8000`** 이 나오면 브라우저로 연다. 종료는 터미널에서 `Ctrl+C`.
 
-```bash
-git clone https://github.com/JoonsJournal/R2R_Stacking_Analysis.git && cd R2R_Stacking_Analysis
-make install         # backend: uv sync · frontend: npm install · git 훅(core.hooksPath) 연결
-make test            # 100여 개 테스트 통과 확인 (약 1분)
+터미널로 직접 실행할 수도 있다(프로젝트 폴더에서):
+
+```bat
+run.bat                 :: http://127.0.0.1:8000
+run.bat 8080            :: 포트 8080 (8000 을 다른 프로그램이 쓰고 있을 때)
+run.bat 8080 0.0.0.0    :: 다른 PC 접속 허용
 ```
-Windows 에 `make` 가 없으면 Makefile 의 명령을 그대로 친다: `git config core.hooksPath scripts/hooks` · `cd backend && uv sync` · `cd frontend && npm install` · `cd backend && uv run pytest -q`.
 
-**사내망에서 pip / npm 이 막혀 있을 때** (위에서부터 쉬운 순서):
+- macOS·Linux 는 `./run.sh [포트] [호스트]` 로 같다.
+- 환경변수 `R2R_PORT` / `R2R_HOST` 도 쓸 수 있다. 내부적으로는 `cd backend && uv run python -m app.serve --host … --port …` 이다.
+- 포트를 바꿔도 화면은 그대로 동작한다(화면은 API 를 상대 경로 `/api` 로 부른다).
+- 이미 쓰는 포트면 "포트 8000 을 이미 다른 프로그램이 쓰고 있습니다" 라고 알려 준다.
+
+**사내망에서 uv 가 패키지를 못 받을 때** (위에서부터 쉬운 순서):
 1. 데이터 반출이 허용되면 **맥북(개발 PC)에서 그대로 실행**하는 것이 가장 간단하다. 파일은 로컬 디스크에서만 다루고 업로드·클라우드 동기화 폴더에 두지 않는다.
-2. 회사 PC 에 **Python 만** 두는 방법: 인터넷 되는 PC 에서 프론트를 빌드(`make build` → `frontend/dist/`)해서 함께 복사하고, 회사 PC 에서는 `make serve`(= `uv run uvicorn app.web:app --port 8000`)로 http://localhost:8000 을 연다. Node 가 필요 없다.
+2. 인터넷 되는 PC 에서 같은 bundle 을 풀고 `run.bat` 을 한 번 실행해 `backend\.venv` 를 만든 뒤, 폴더째 옮긴다. 같은 Windows·같은 경로일 때만 확실하다.
 3. Python 패키지도 못 받으면, 인터넷 되는 PC 에서 회사 PC 플랫폼용 wheel 을 받아 옮긴다:
    ```bash
    cd backend && uv export --no-dev --no-hashes --no-emit-project -o requirements.txt
@@ -61,9 +74,14 @@ Windows 에 `make` 가 없으면 Makefile 의 명령을 그대로 친다: `git c
    ```
    Python 3.12 자체도 막혀 있으면 python.org 설치본을 함께 옮기고 `uv venv --python <경로>` 로 지정한다.
 
+
+**개발용(소스에서)**: `git clone` → `make install`(uv sync · npm install · git 훅) → `make test` → `make api` + `make web`. 묶음 만들기는 `make bundle`(현재 커밋)과 `make bundle REF=v0.3.1 VERSION=v0.3.1` 이고, 결과는 `release/` 에 생긴다.
+
 ### 1단계 — 파일 점검 (`inspect`, 읽기 전용)
 
 웹에 올리기 전에 파일이 예상한 형식인지 본다. 화면에 표만 출력하고 아무것도 저장·전송하지 않는다.
+
+VS Code 에서는 태스크 **R2R: 파일 점검(inspect)** 을 실행하고, 경로를 물으면 붙여 넣는다(`--summary-only`). 탐색기에서 파일·폴더를 Shift+우클릭 → "경로로 복사" 하면 된다. 터미널에서는 아래와 같고, Windows 는 `cd backend` 다음 `uv run python -m barshape.inspect "C:\경로\폴더" --summary-only` 로 친다.
 
 ```bash
 make inspect FILES="$HOME/Desktop/StackerLayerData_XXXX_CL05A405MA5EU9B_20261023_FPValue.zip"
@@ -153,7 +171,7 @@ nominal         : default (기본값)
 
 ### 3단계 — 웹 로드 → 요약 확인 → ② → ③
 
-1. `make api` + `make web` → http://localhost:5173 (또는 `make serve` → http://localhost:8000).
+1. VS Code 태스크 **R2R: 실행(이 PC만)**(또는 `run.bat`) → 터미널의 `열 주소` 를 연다. 개발 PC 에서는 `make api` + `make web` → http://localhost:5173 도 된다.
 2. **① 데이터 로드**: zip/csv 파일이나 폴더를 끌어다 놓고 [로드 시작]. 진행 모달에서 9단계와 로그(노랑 경고, 빨강 오류, 회색 중복, 보라 NG 분할)를 본다. 최소화해도 계속 진행되고, [취소] 해도 이전 데이터셋은 그대로다.
 3. **완료 요약**에서 확인: 유효 bar 수 · NG 세그먼트 · 층수 불일치 · 중복/충돌/격리 건수, 설비×품번 표(기간, 활성 FP, 기준 층수, **사용 설계값** — "기본 설계값 사용 중" 이면 2단계). 격리·중복은 펼쳐서 이유를 보고, 충돌은 버전을 골라 [선택 적용]. 리포트 JSON/CSV 를 받아 둔다(파일명·사유만, 좌표값 없음).
 4. **② 롤 보기 (롤 매트릭스)**: 품번을 고르고 확인한다.
