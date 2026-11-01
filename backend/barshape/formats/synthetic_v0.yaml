@@ -1,0 +1,30 @@
+# Synthetic generator format (scripts/gen_synthetic.py): EQnn_BARnnnn.csv, 9 columns, ascending rows.
+name: synthetic_v0
+description: "합성 9컬럼 (Stacking_num, FP1_X … FP4_Y)"
+
+container_regex: null
+file_regex: '^(?P<equip>EQ\d{2})_BAR(?P<bar>\d{4})\.csv$'
+file_ts_format: null
+
+columns:
+  layer: Stacking_num
+  grade: null
+  time: null              # no timestamps: bars are ordered by bar number
+  channels:
+    FP1: [FP1_X, FP1_Y]
+    FP2: [FP2_X, FP2_Y]
+    FP3: [FP3_X, FP3_Y]
+    FP4: [FP4_X, FP4_Y]
+header: [Stacking_num, FP1_X, FP1_Y, FP2_X, FP2_Y, FP3_X, FP3_Y, FP4_X, FP4_Y]
+
+row_order: asc
+encodings: [utf-8-sig, cp949, euc-kr]
+time_formats: []
+time_warn_minutes: null
+
+product_from: constant
+product: SYN
+nominal_fallback: synthetic_v0
+
+restart_policy: last_valid
+min_segment_layers: 20

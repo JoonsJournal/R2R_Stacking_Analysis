@@ -28,6 +28,8 @@ packages = ["barshape", "app"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "barshape/thresholds.json" = "barshape/thresholds.json"
+"barshape/formats/stacker_fpvalue_v1.yaml" = "barshape/formats/stacker_fpvalue_v1.yaml"
+"barshape/formats/synthetic_v0.yaml" = "barshape/formats/synthetic_v0.yaml"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

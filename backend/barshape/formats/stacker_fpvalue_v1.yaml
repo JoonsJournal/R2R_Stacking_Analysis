@@ -1,0 +1,44 @@
+# Real equipment export: StackerLayerData *_FPValue (D1 §2). Unconfirmed items are marked [확인필요].
+name: stacker_fpvalue_v1
+description: "StackerLayerData FPValue (15 columns, rows newest layer first)"
+
+# Day archive: StackerLayerData_{EQUIP}_{PRODUCT}_{YYYYMMDD}_FPValue.zip (several csv inside)
+container_regex: '^StackerLayerData_(?P<equip>.+?)_(?P<product>[^_]+)_(?P<date>\d{8})_FPValue\.zip$'
+# One bar per csv. EQUIP is free text, Bar number is not zero-padded, the time has a space.
+file_regex: '^StackerLayerData_(?P<equip>.+?)_(?P<product>[^_]+)_(?P<ts>\d{4}-\d{2}-\d{2} \d{2}_\d{2}_\d{2})_Bar(?P<bar>\d+)_FPValue\.csv$'
+file_ts_format: '%Y-%m-%d %H_%M_%S'
+
+columns:
+  layer: LayerNum
+  grade: LayerGrad      # A/B/C/D layer state: preserved as text, ignored by the analysis
+  time: StackTime       # present on every row
+  channels:             # FP channel -> (x column, y column); FP5/FP6 use [확인필요]
+    FP1: [FP1_DX, FP1_DY]
+    FP2: [FP2_DX, FP2_DY]
+    FP3: [FP3_DX, FP3_DY]
+    FP4: [FP4_DX, FP4_DY]
+    FP5: [FP5_DX, FP5_DY]
+    FP6: [FP6_DX, FP6_DY]
+header: [LayerNum, LayerGrad, FP1_DX, FP1_DY, FP2_DX, FP2_DY, FP3_DX, FP3_DY, FP4_DX, FP4_DY, FP5_DX, FP5_DY, FP6_DX, FP6_DY, StackTime]
+
+row_order: desc          # header is followed by the last layer; LayerNum 1 is the bottom row
+encodings: [utf-8-sig, cp949, euc-kr]   # tried in order [확인필요]
+
+# StackTime string format [확인필요]: tried in order; a group's formats may be mixed within one file.
+time_formats:
+  - name: "YYYY-MM-DD HH:mm:ss(.fff)"
+    formats: ['%Y-%m-%d %H:%M:%S.%f', '%Y-%m-%d %H:%M:%S']
+  - name: "YYYY-MM-DD HH:mm"
+    formats: ['%Y-%m-%d %H:%M']
+  - name: "YYYY-MM-DD 오전/오후 h:mm:ss"
+    ampm: true
+    formats: ['%Y-%m-%d %p %I:%M:%S', '%Y-%m-%d %p %I:%M:%S.%f']
+  - name: "YYYY/MM/DD HH:mm:ss"
+    formats: ['%Y/%m/%d %H:%M:%S', '%Y/%m/%d %H:%M:%S.%f']
+time_warn_minutes: 30    # warn when file-name time and first-layer StackTime differ by more
+
+product_from: filename   # PRODUCT group of file_regex
+nominal_fallback: default   # pattern_nominal/{PRODUCT}.json, else default.json (UI: 기본 설계값 사용 중)
+
+restart_policy: last_valid  # last_valid: aborted segments are NG, the last one is the bar | all_ng
+min_segment_layers: 20      # shorter segments get no indices ("너무 짧음")
