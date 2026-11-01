@@ -219,6 +219,52 @@ def _hist(t: pd.Series, cfg: dict) -> dict:
     return {"start": t0.isoformat(), "bin_minutes": bm, "counts": counts.astype(int).tolist()}
 
 
+def _roll_bin_values(du: pd.DataFrame, col_mode: str, edges: np.ndarray) -> dict[int, np.ndarray]:
+    """Per roll (row): its value in each bin (NaN = no contribution), one value per roll and bin.
+
+    bar:  mean of the cells whose centre lies in the column
+    norm: cell values linearly interpolated at the bin centres (ends: nearest cell), so every roll
+          contributes to every bin whatever its bar count
+    cum:  overlap-weighted mean of the cells overlapping the bin (weight = overlap length)
+    """
+    nb = len(edges) - 1
+    out = {}
+    for row, h in du.groupby("row"):
+        x0, x1, v = h["x0"].to_numpy(float), h["x1"].to_numpy(float), h["value"].to_numpy(float)
+        c = (x0 + x1) / 2
+        vals = np.full(nb, np.nan)
+        if col_mode == "norm":
+            o = np.argsort(c)
+            vals = np.interp((edges[:-1] + edges[1:]) / 2, c[o], v[o])
+        elif col_mode == "cum":
+            ov = np.clip(np.minimum(x1[:, None], edges[None, 1:]) - np.maximum(x0[:, None], edges[None, :-1]), 0, None)
+            w = ov.sum(axis=0)
+            with np.errstate(invalid="ignore"):
+                vals = np.where(w > 0, (ov * v[:, None]).sum(axis=0) / w, np.nan)
+        else:
+            b = np.clip(np.searchsorted(edges, c, side="right") - 1, 0, nb - 1)
+            for k in np.unique(b):
+                vals[k] = v[b == k].mean()
+        out[int(row)] = vals
+    return out
+
+
+def column_profile(du: pd.DataFrame, col_mode: str, edges: np.ndarray, min_n: int) -> list[dict]:
+    """Column-mean ± 95% CI per bin over rolls (n = contributing rolls; bins with n < min_n omitted)."""
+    per = _roll_bin_values(du, col_mode, edges)
+    if not per:
+        return []
+    m = np.vstack(list(per.values()))
+    out = []
+    for k in range(len(edges) - 1):
+        v = m[:, k][np.isfinite(m[:, k])]
+        if len(v) < min_n:
+            continue
+        mval, lo, hi = _mean_ci(v)
+        out.append({"x0": float(edges[k]), "x1": float(edges[k + 1]), "mean": mval, "lo": lo, "hi": hi, "n": int(len(v))})
+    return out
+
+
 def roll_source(g: pd.DataFrame) -> str:
     if not len(g):
         return "none"
@@ -252,21 +298,12 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
         info["mean"], info["ci_lo"], info["ci_hi"] = _mean_ci(cu["value"].to_numpy(float)) if num else (None, None, None)
         info["label_counts"] = {k: int(v) for k, v in cu["shape"].value_counts().items()}
         rows.append(info)
-    # column-mean profile across displayed rolls (each roll averaged within a bin first)
+    # column-mean profile across displayed rolls: one value per roll and bin, then mean ± t CI over rolls
     profile = []
     if num and len(d):
         du = d[d["use"] & np.isfinite(d["value"])]
         x_max = max((r["x_max"] for r in rows), default=1.0)
-        edges = _bins(col_mode, x_max, cfg)
-        centre = ((du["x0"] + du["x1"]) / 2).to_numpy()
-        b = np.clip(np.searchsorted(edges, centre, side="right") - 1, 0, len(edges) - 2)
-        per = du.assign(bin=b).groupby(["bin", "row"])["value"].mean().reset_index()
-        for k, h in per.groupby("bin"):
-            if len(h) < cfg["min_profile_n"]:
-                continue
-            mval, lo, hi = _mean_ci(h["value"].to_numpy(float))
-            profile.append({"x0": float(edges[k]), "x1": float(edges[k + 1]), "mean": mval, "lo": lo, "hi": hi,
-                            "n": int(len(h))})
+        profile = column_profile(du, col_mode, _bins(col_mode, x_max, cfg), int(cfg["min_profile_n"]))
     use_all = df["use"].to_numpy(bool)
     th = indices.thresholds()["labels"]
     floor = th.get(spec["floor"]) if spec.get("floor") else None

@@ -212,3 +212,45 @@ def test_split_on_restarted_bar_keeps_aborted_attempt_with_it(client):
     client.post(f"/datasets/{ds}/rolls", json={"merge_before": later})
     assert [x["n_valid"] for x in _m(client)["rows"]] == [6, 4, 3]
     client.post(f"/datasets/{ds}/rolls", json={"reset": True})
+
+
+def _cells(counts, value=None, mode="norm"):
+    """Synthetic displayed cells: one roll per entry of `counts` (number of valid bars)."""
+    rng = np.random.default_rng(1)
+    rows = []
+    for r, n in enumerate(counts):
+        for p in range(n):
+            x0, x1 = (p / n, (p + 1) / n) if mode == "norm" else (p * 600, (p + 1) * 600)
+            v = value if value is not None else 2 + 6 * (x0 + x1) / 2 + rng.normal(0, 0.1)
+            rows.append({"row": r, "x0": x0, "x1": x1, "value": v})
+    return pd.DataFrame(rows)
+
+
+def test_norm_profile_counts_every_roll_in_every_bin():
+    du = _cells([19, 20, 21])
+    edges = np.linspace(0, 1, 21)
+    prof = mx.column_profile(du, "norm", edges, 3)
+    assert len(prof) == 20 and all(p["n"] == 3 for p in prof)
+    # rising profile is preserved (interpolated, ends = nearest cell)
+    assert prof[0]["mean"] < prof[10]["mean"] < prof[-1]["mean"]
+
+
+def test_constant_roll_interpolates_to_the_constant():
+    du = _cells([7, 13, 20], value=4.25)
+    for mode, edges in (("norm", np.linspace(0, 1, 21)), ("cum", np.arange(0, 13000, 2000.0))):
+        d = _cells([7, 13, 20], value=4.25, mode=mode) if mode == "cum" else du
+        per = mx._roll_bin_values(d, mode, edges)
+        vals = np.concatenate(list(per.values()))
+        assert np.allclose(vals[np.isfinite(vals)], 4.25)
+        prof = mx.column_profile(d, mode, edges, 1)
+        assert all(p["mean"] == pytest.approx(4.25) for p in prof)
+
+
+def test_cum_profile_overlap_weighting_one_contribution_per_roll():
+    # one roll: cells [0,600)=1, [600,1200)=3, [1200,1800)=5 ; bin [0,1000) → (600·1 + 400·3)/1000 = 1.8
+    du = pd.DataFrame({"row": [0, 0, 0], "x0": [0, 600, 1200], "x1": [600, 1200, 1800], "value": [1.0, 3.0, 5.0]})
+    per = mx._roll_bin_values(du, "cum", np.array([0.0, 1000.0, 2000.0]))[0]
+    assert per[0] == pytest.approx(1.8) and per[1] == pytest.approx((200 * 3 + 600 * 5) / 800)
+    du3 = pd.concat([du.assign(row=r) for r in range(3)])
+    prof = mx.column_profile(du3, "cum", np.array([0.0, 1000.0, 2000.0]), 3)
+    assert [p["n"] for p in prof] == [3, 3]
