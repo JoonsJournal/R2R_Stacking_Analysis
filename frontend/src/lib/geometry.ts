@@ -3,8 +3,9 @@
 import type { LayerSeries } from '../api';
 import type { Pt } from './stats';
 
-export const CORNERS = ['l1', 'l2', 'l3', 'l4'] as const; // TL, TR, BR, BL
-export const CORNER_NAMES = ['TL', 'TR', 'BR', 'BL'];
+import type { Nominal } from '../api';
+
+export const CORNERS = ['l1', 'l2', 'l3', 'l4'] as const; // engine displacement columns: TL, TR, BR, BL
 export const CORNER_COLORS = ['#1F5FBF', '#C25E00', '#0F766E', '#6B3FA0'];
 export const BAR_HEIGHT_MM = 12;
 export const TRIS_PER_LAYER = 12;
@@ -13,14 +14,24 @@ export function leverArms(a: number, b: number): Pt[] {
   return [[-a, b], [a, b], [a, -b], [-a, -b]];
 }
 
+/** Design coordinates (µm) of the engine corners l1..l4 from the bar API (pattern_nominal mapping). */
+export function cornerArms(nom: Nominal): Pt[] {
+  return nom.corners?.length === 4 ? nom.corners.map((c) => c.xy_um as Pt) : leverArms(nom.a_um, nom.b_um);
+}
+
+/** "FP2 BL" label of engine corner i (never assume FP i+1 — the camera layout differs per format). */
+export function cornerLabel(nom: Nominal, i: number): string {
+  const c = nom.corners?.[i];
+  return c ? `${c.channel} ${c.corner}` : `corner ${i + 1}`;
+}
+
 /** Design odd/even offset of a layer number (µm, true scale). */
 export type ParityOffset = { even: number[]; odd: number[] };
 
 /** Exaggerated corner positions in µm (plan view), per layer: [layer][corner] -> [x, y].
  *  With `parity`, the designed odd/even stagger is added at true scale ("실제 엇갈림 표시");
  *  only the deviations d (design offset already removed by the engine) are exaggerated ×X. */
-export function planCorners(L: LayerSeries, a: number, b: number, X: number, parity?: ParityOffset | null): Pt[][] {
-  const arms = leverArms(a, b);
+export function planCorners(L: LayerSeries, arms: Pt[], X: number, parity?: ParityOffset | null): Pt[][] {
   const n = L.layer_idx.length;
   const out: Pt[][] = new Array(n);
   for (let k = 0; k < n; k++) {

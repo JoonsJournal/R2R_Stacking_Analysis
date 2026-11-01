@@ -6,7 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { BarDetail } from '../../api';
 import { colorAt, type ColorSpec, SUSPECT } from '../../lib/colors';
 import {
-  BAR_HEIGHT_MM, buildSlabPositions, CORNER_COLORS, layerPitchMm, layerY, planCorners, TRIS_PER_LAYER,
+  BAR_HEIGHT_MM, buildSlabPositions, CORNER_COLORS, cornerArms, layerPitchMm, layerY, planCorners, TRIS_PER_LAYER,
 } from '../../lib/geometry';
 import type { Pt } from '../../lib/stats';
 import { useUI, type ViewPreset } from '../../store';
@@ -105,7 +105,8 @@ function Stack({ detail, colorSpec, exaggeration, interactive, onHoverXY, range,
   const L = detail.layers;
   const n = L.layer_idx.length;
   const { a_um: a, b_um: b, parity_offset_um: po } = detail.nominal;
-  const plan = useMemo(() => planCorners(L, a, b, exaggeration, stagger ? po : null), [L, a, b, exaggeration, stagger, po]);
+  const arms = useMemo(() => cornerArms(detail.nominal), [detail.nominal]);
+  const plan = useMemo(() => planCorners(L, arms, exaggeration, stagger ? po : null), [L, arms, exaggeration, stagger, po]);
   const meshRef = useRef<THREE.Mesh>(null);
   const layerRange = useUI((s) => s.layerRange);
   const hover = useUI((s) => s.hoverLayer);

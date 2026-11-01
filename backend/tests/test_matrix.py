@@ -275,3 +275,10 @@ def test_roll_layers_positions_parity_and_restart(client):
     assert v[0] is not None and v[1] is None and v[2] is not None  # layer 1, 3 kept; 2 blank
     assert client.get("/equipments/EQM/roll_layers", params={"product": "P1", "roll": "R9"}).status_code == 404
     assert client.get("/equipments/EQM/roll_layers", params={"product": "P1", "roll": "R1", "param": "x"}).status_code == 422
+
+
+def test_bar_detail_carries_the_fp_corner_mapping(client):
+    uid = _m(client)["cells"]["uid"][0]
+    nom = client.get("/bar", params={"uid": uid}).json()["nominal"]
+    assert [(c["channel"], c["corner"]) for c in nom["corners"]] == [("FP1", "TL"), ("FP3", "TR"), ("FP4", "BR"), ("FP2", "BL")]
+    assert nom["corners"][0]["xy_um"] == [-nom["a_um"], nom["b_um"]] and nom["layer_thickness_um"] is None

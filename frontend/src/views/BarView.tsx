@@ -5,7 +5,7 @@ import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { colorAt, colorValues, cssColor } from '../lib/colors';
 import { barHref, fmt, shapeName } from '../lib/format';
-import { planCorners } from '../lib/geometry';
+import { cornerArms, cornerLabel, planCorners } from '../lib/geometry';
 import { cumulativeIndices } from '../lib/stats';
 import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
@@ -51,7 +51,7 @@ export default function BarView() {
   const cum = useMemo(() => {
     if (!detail) return null;
     const L = detail.layers;
-    const quads = planCorners(L, detail.nominal.a_um, detail.nominal.b_um, 1);  // overlap: offset removed
+    const quads = planCorners(L, cornerArms(detail.nominal), 1);  // overlap: offset removed
     return cumulativeIndices(L.layer_idx, L.tx, L.ty, L.sx.map((x, i) => (x + L.sy[i]) / 2), quads, 4 * detail.nominal.a_um * detail.nominal.b_um);
   }, [detail]);
 
@@ -137,7 +137,7 @@ export default function BarView() {
                     t = ({fmt(L.tx[hover], 2)}, {fmt(L.ty[hover], 2)}) µm<br />
                     θ = {fmt(L.theta[hover], 0)} µrad · s = ({fmt(L.sx[hover], 0)}, {fmt(L.sy[hover], 0)}) ppm<br />
                     {L.layer_idx[hover] % 2 === 0 ? '짝수층' : '홀수층'}{L.grade ? ` · LayerGrad ${L.grade[hover]}` : ''}
-                    {L.outlier_corner[hover] >= 0 && <><br />측정의심: FP{L.outlier_corner[hover] + 1}</>}
+                    {L.outlier_corner[hover] >= 0 && <><br />측정의심: {cornerLabel(detail.nominal, L.outlier_corner[hover])}</>}
                   </div>
                 )}
               </div>

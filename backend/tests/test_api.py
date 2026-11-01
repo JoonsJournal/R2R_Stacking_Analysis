@@ -41,6 +41,8 @@ def test_bar_detail_and_reference(client, acceptance, manifest):
     early = client.get(f"/bars/{eq}/{bar}?ref=early&n=20").json()
     assert len(med["layers"]["layer_idx"]) == manifest["n_layers"]
     assert med["reference"]["label"] == "기준 = bar 중앙값"
+    # synthetic_v0 layout: FP1..FP4 = TL, TR, BR, BL (engine order l1..l4)
+    assert [(c["channel"], c["corner"]) for c in med["nominal"]["corners"]] == [("FP1", "TL"), ("FP2", "TR"), ("FP3", "BR"), ("FP4", "BL")]
     assert early["reference"]["label"] == "기준 = 초반 20층 중앙값"
     # reference change shifts t by a constant only
     dx = [a - b for a, b in zip(early["layers"]["tx"], med["layers"]["tx"])]

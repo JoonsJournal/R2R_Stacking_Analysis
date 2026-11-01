@@ -6,7 +6,7 @@ import type { BarDetail } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { SMOOTH_WINDOW } from '../../lib/colors';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
-import { CORNER_COLORS, CORNER_NAMES, CORNERS, leverArms, planCorners } from '../../lib/geometry';
+import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS, planCorners } from '../../lib/geometry';
 import { clipConvex, type Cumulative, linfit, movingAvg, polyArea, type Pt, quadfit } from '../../lib/stats';
 import { useUI } from '../../store';
 import thresholds from '../../../../backend/barshape/thresholds.json';
@@ -182,7 +182,9 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
   const maxD = Math.max(2, ...d.map(([x, y]) => Math.hypot(x, y)));
   const S = 70; // half box in px
   const arrowScale = (S * 0.55) / maxD;
-  const pos: Pt[] = [[-S, -S], [S, -S], [S, S], [-S, S]]; // TL, TR, BR, BL in SVG (y down)
+  // design positions of the engine corners (pattern_nominal mapping), SVG y down
+  const nom = detail.nominal;
+  const pos: Pt[] = cornerArms(nom).map(([x, y]) => [(x / nom.a_um) * S, (-y / nom.b_um) * S]);
   const oc = L.outlier_corner[k];
   return (
     <div className="panel">
@@ -201,14 +203,14 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
               <line x1={x} y1={y} x2={ex} y2={ey} stroke={i === oc ? '#6B7280' : CORNER_COLORS[i]} strokeWidth={2} />
               <circle cx={ex} cy={ey} r={4} fill={i === oc ? '#6B7280' : CORNER_COLORS[i]} />
               <text x={x + (x < 0 ? -6 : 6)} y={y + (y < 0 ? -8 : 14)} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#5B6470">
-                FP{i + 1} {CORNER_NAMES[i]} ({fmt(dx, 1)}, {fmt(dy, 1)})
+                {cornerLabel(nom, i)} ({fmt(dx, 1)}, {fmt(dy, 1)})
               </text>
             </g>
           );
         })}
         <text x={0} y={104} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>
       </svg>
-      {oc >= 0 && <span className="badge suspect">측정의심: FP{oc + 1} 마크 오검출 → LOO 예측값으로 대체</span>}
+      {oc >= 0 && <span className="badge suspect">측정의심: {cornerLabel(nom, oc)} 마크 오검출 → LOO 예측값으로 대체</span>}
       <table className="kv">
         <tbody>
           <tr><td>t_x, t_y</td><td>{fmt(L.tx[k], 2)}, {fmt(L.ty[k], 2)} µm</td></tr>
@@ -308,17 +310,17 @@ export function TopOverlap({ detail, exaggeration, stagger }: { detail: BarDetai
   const hover = useUI((s) => s.hoverLayer);
   const { a_um: a, b_um: b, parity_offset_um: po } = detail.nominal;
   const { plan, inter, step } = useMemo(() => {
-    const plan = planCorners(detail.layers, a, b, exaggeration, stagger ? po : null);
+    const plan = planCorners(detail.layers, cornerArms(detail.nominal), exaggeration, stagger ? po : null);
     let inter: Pt[] = plan[0];
     for (let k = 1; k < plan.length && inter.length; k++) inter = clipConvex(inter, plan[k]);
     return { plan, inter, step: Math.max(1, Math.floor(plan.length / 150)) };
-  }, [detail, a, b, exaggeration, stagger, po]);
+  }, [detail, exaggeration, stagger, po]);
   // view box in µm (plan coords, y up → SVG y down)
   let m = Math.max(a, b);
   for (const q of plan) for (const [x, y] of q) m = Math.max(m, Math.abs(x), Math.abs(y));
   m *= 1.08;
   const path = (q: Pt[]) => q.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${-y}`).join(' ') + 'Z';
-  const nominal = leverArms(a, b);
+  const nominal = cornerArms(detail.nominal);
   const ratio = polyArea(inter) / (4 * a * b);
   return (
     <div className="panel">

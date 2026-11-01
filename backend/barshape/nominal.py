@@ -16,7 +16,7 @@ import numpy as np
 CANONICAL_CORNERS = ["TL", "TR", "BR", "BL"]
 CORNER_SIGNS = {"TL": (-1, 1), "TR": (1, 1), "BR": (1, -1), "BL": (-1, -1)}
 LEGACY_FP_CORNER = {"FP1": "TL", "FP2": "TR", "FP3": "BR", "FP4": "BL"}
-DISPLAY_ONLY_KEYS = {"pattern_pitch_mm", "_pattern_pitch_note"}
+DISPLAY_ONLY_KEYS = {"pattern_pitch_mm", "_pattern_pitch_note", "layer_thickness_um", "_layer_thickness_note"}
 
 
 @dataclass
@@ -86,6 +86,18 @@ class Nominal:
         """Web length per stacked layer for display axes only (None = unknown) [확인필요]."""
         v = self.raw.get("pattern_pitch_mm")
         return float(v) if isinstance(v, (int, float)) and v > 0 else None
+
+    @property
+    def layer_thickness_um(self) -> float | None:
+        """Stacked layer thickness (µm) for the 3D Z scale only (None = unknown) [확인필요]."""
+        v = self.raw.get("layer_thickness_um")
+        return float(v) if isinstance(v, (int, float)) and v > 0 else None
+
+    def corners(self) -> list[dict]:
+        """Canonical corners in engine order (displacement columns l1..l4 = TL, TR, BR, BL) with the
+        FP channel mapped to each and its design coordinate (µm)."""
+        chans = self.corner_channels()
+        return [{"corner": c, "channel": ch, "xy_um": self.corner_xy(c).tolist()} for c, ch in zip(CANONICAL_CORNERS, chans)]
 
     def digest(self) -> str:
         # display-only keys never invalidate computed indices

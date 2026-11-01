@@ -31,8 +31,12 @@ export interface LayerSeries {
   tx: number[]; ty: number[]; theta: number[]; gamma: number[]; sx: number[]; sy: number[];
   residual: number[]; outlier_corner: number[]; grade: string[] | null;
 }
+export interface CornerMap { corner: 'TL' | 'TR' | 'BR' | 'BL'; channel: string; xy_um: [number, number] }
 export interface Nominal {
   name: string; is_default: boolean; a_um: number; b_um: number; layer_pitch_mm: number;
+  layer_thickness_um: number | null;
+  /** engine corner order l1..l4 (TL, TR, BR, BL) with the FP channel of the dataset's pattern_nominal */
+  corners: CornerMap[];
   parity_offset_um: { even: number[]; odd: number[] };
 }
 export type ViewMode = 'all' | 'odd' | 'even';
