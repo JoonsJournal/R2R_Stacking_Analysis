@@ -24,6 +24,7 @@ button, select, input { font: inherit; color: inherit; }
 .nav a .num { width: 24px; height: 24px; border-radius: 999px; background: var(--chip); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
 .nav a.active { background: var(--accent-bg); color: var(--accent-dark); font-weight: 700; }
 .nav a.active .num { background: var(--accent); color: #fff; }
+.nav .nav-foot { margin-top: auto; padding: 12px 8px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
 .main { flex: 1 1 auto; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -123,7 +124,7 @@ tr.active-row td { background: var(--accent-bg); }
 details.fold summary { cursor: pointer; font-size: 12px; font-weight: 700; padding: 4px 0; }
 .conflict { border-left: 3px solid var(--st-caution); padding: 4px 8px; margin: 4px 0; }
 
-/* ③ NG / layer-count tiles */
+/* ② NG / layer-count tiles */
 .tile.ng { background: var(--ng-bg) !important; opacity: .85; color: #3F3F46; }
 .tile.ng .lab { color: var(--ng); }
 .tile.mismatch { outline: 2px dashed var(--st-caution); outline-offset: -2px; }

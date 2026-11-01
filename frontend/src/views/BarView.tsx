@@ -66,7 +66,7 @@ export default function BarView() {
         ))}
       </select>
       {detail && <span className="chip">{detail.roll_id} · {detail.epoch_id}</span>}
-      <button className="btn sm" onClick={() => nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`)}>③ 롤 뷰로</button>
+      <button className="btn sm" onClick={() => nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`)}>② 롤 보기로</button>
     </>
   );
 

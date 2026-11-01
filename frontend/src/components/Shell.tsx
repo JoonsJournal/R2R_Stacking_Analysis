@@ -6,8 +6,8 @@ import { useUI } from '../store';
 
 const STEPS = [
   { n: 1, label: '데이터 로드', to: '/data' },
-  { n: 2, label: 'Bar 보기 (3D)', to: '/bar' },
-  { n: 3, label: '롤 보기', to: '/roll' },
+  { n: 2, label: '롤 보기', to: '/roll' },
+  { n: 3, label: 'Bar 보기 (3D)', to: '/bar' },
   { n: 4, label: '설비 비교', to: '/compare' },
   { n: 5, label: '원인 탐색', to: '/cause' },
   { n: 6, label: '모니터링', to: '/monitor' },
@@ -66,6 +66,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
               {s.label}
             </NavLink>
           ))}
+          <div className="nav-foot">② 롤 보기 = 로드 완료 후 기본 진입 화면</div>
         </nav>
         <main className="main">{children}</main>
       </div>

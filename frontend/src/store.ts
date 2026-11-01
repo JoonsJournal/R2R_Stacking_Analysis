@@ -9,8 +9,8 @@ interface UIState {
   ref: RefKind;
   refN: number;
   exaggeration: number;
-  viewMode: ViewMode; // ② index subset: all layers / odd only / even only
-  stagger: boolean; // ② 3D: draw the design odd/even offset at true scale (deviations stay exaggerated)
+  viewMode: ViewMode; // ③ index subset: all layers / odd only / even only
+  stagger: boolean; // ③ 3D: draw the design odd/even offset at true scale (deviations stay exaggerated)
   layerColor: LayerColor;
   layerRange: [number, number]; // inclusive layer indices into the bar arrays (0-based)
   hoverLayer: number | null; // 0-based index into arrays

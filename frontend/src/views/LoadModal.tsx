@@ -150,7 +150,7 @@ function Summary({ jobId, s, onRoll }: { jobId: string; s: LoadSummary; onRoll: 
       <div className="row">
         <a className="btn sm" href={api.reportUrl(jobId, 'json')} download>리포트 JSON</a>
         <a className="btn sm" href={api.reportUrl(jobId, 'csv')} download>리포트 CSV</a>
-        {first && <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 뷰로 이동 →</button>}
+        {first && <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>② 롤 보기로 이동 →</button>}
       </div>
     </div>
   );
