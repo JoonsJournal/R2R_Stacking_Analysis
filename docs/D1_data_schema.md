@@ -38,6 +38,8 @@
 
 위에서 본 평면, MD 기준: **FP1 = 좌상(TL), FP2 = 좌하(BL), FP3 = 우상(TR), FP4 = 우하(BR)**. 좌표축은 MD 방향 = +X, 위쪽 = +Y 이고, 모든 카메라의 DX/DY 가 이 축을 따른다고 가정한다.
 설계 좌표는 TL = (−a, +b), BL = (−a, −b), TR = (+a, +b), BR = (+a, −b) 이다(a, b 는 품번별 `[확인필요]`). 분해는 채널→모서리 매핑에서 설계 좌표를 받아 계산한다(D2 2절). 그래서 합성(TL/TR/BR/BL)과 실설비(TL/BL/TR/BR)는 같은 물리 변형에서 같은 θ, s, γ 를 낸다.
+엔진은 채널을 표준 모서리 순서(TL, TR, BR, BL)로 다시 정렬해 변위 열 `l1…l4` 에 저장한다. bar API 는 데이터셋 pattern_nominal 의 매핑을 `nominal.corners = [{corner, channel, xy_um}]`(l1…l4 순)로 함께 보내고, 화면의 FP 라벨·위치(③ 층 상세, 3D 모서리 선, 툴팁)는 이것만 쓴다. 실형식 기본값은 l1…l4 = FP1 TL, FP3 TR, FP4 BR, FP2 BL 이다.
+`layer_thickness_um`(층 두께, `[확인필요]`, 표시 전용·캐시 키 제외)이 있으면 ③ 3D 의 Z ×1 이 실제 두께이고 [실제 비율] 버튼이 켜진다.
 
 ## 4. 재시작 분할과 NG (`segments.split`)
 
