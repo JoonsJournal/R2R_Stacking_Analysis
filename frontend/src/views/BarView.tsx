@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
@@ -10,7 +10,8 @@ import { cumulativeIndices } from '../lib/stats';
 import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
 import LayerControl from './bar/LayerControl';
-import { IndexCards, LayerDetail, Profiles } from './bar/Panels';
+import LayerProfiles from './bar/LayerProfiles';
+import { IndexCards, LayerDetail } from './bar/Panels';
 
 const PRESET_LABELS: [ViewPreset, string][] = [['front', '정면'], ['side', '측면'], ['top', '상면'], ['iso', '등각']];
 const MODE_LABELS: [ViewMode, string][] = [['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']];
@@ -38,22 +39,26 @@ export default function BarView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, params.eq, params.bar]);
 
-  // ?layer=N ↔ selected layer k (also from the ② layer heatmap)
+  // ?layer=N ↔ selected layer k (also from the ② layer heatmap). The URL is applied once per bar
+  // (synced = uid it was applied for); only after that does k write back to the URL.
   const wantLayer = sp.get('layer');
+  const synced = useRef<string | null>(null);
   useEffect(() => {
-    if (!detail || wantLayer == null) return;
+    if (!detail || (uid && detail.uid !== uid) || synced.current === detail.uid) return;
+    synced.current = detail.uid;
+    if (wantLayer == null) return;
     const i = detail.layers.layer_idx.indexOf(Number(wantLayer));
-    if (i >= 0 && i !== useUI.getState().selectedLayer) ui.set({ selectedLayer: i });
+    if (i >= 0) ui.set({ selectedLayer: i });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail, wantLayer]);
   const k = ui.selectedLayer;
   useEffect(() => {
-    if (!detail || (uid && detail.uid !== uid)) return; // wait for the new bar before touching ?layer
+    if (!detail || synced.current !== detail.uid) return;
     const num = k != null && k < detail.layers.layer_idx.length ? String(detail.layers.layer_idx[k]) : null;
-    if (num === sp.get('layer')) return;
-    const next = new URLSearchParams(sp);
-    if (num == null) next.delete('layer'); else next.set('layer', num);
-    setSp(next, { replace: true });
+    const cur = new URLSearchParams(window.location.search);
+    if (num === cur.get('layer')) return;
+    if (num == null) cur.delete('layer'); else cur.set('layer', num);
+    setSp(cur, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [k, detail]);
 
@@ -177,9 +182,9 @@ export default function BarView() {
               <LayerDetail detail={detail} />
             </div>
           </div>
-          <div className="grid-3">
-            <Profiles detail={detail} />
-          </div>
+          <section className="panel" aria-label="층 프로파일" style={{ height: 520 }}>
+            <LayerProfiles detail={detail} yMap={null} />
+          </section>
         </>
       )}
     </Shell>

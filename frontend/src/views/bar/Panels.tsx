@@ -1,13 +1,8 @@
-import { useMemo } from 'react';
-import {
-  CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from 'recharts';
 import type { BarDetail } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
-import { SMOOTH_WINDOW } from '../../lib/colors';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
 import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geometry';
-import { type Cumulative, linfit, movingAvg, type Pt, quadfit } from '../../lib/stats';
+import type { Cumulative, Pt } from '../../lib/stats';
 import { useUI } from '../../store';
 import thresholds from '../../../../backend/barshape/thresholds.json';
 
@@ -221,85 +216,5 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
         </table>
       )}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------- 2D profiles (synced cursor)
-
-function useChartRows(detail: BarDetail) {
-  return useMemo(() => {
-    const L = detail.layers;
-    const z = L.layer_idx;
-    const tfx = linfit(z, L.tx), tfy = linfit(z, L.ty);
-    const s = L.sx.map((x, i) => (x + L.sy[i]) / 2);
-    const sxs = movingAvg(L.sx, SMOOTH_WINDOW), sys = movingAvg(L.sy, SMOOTH_WINDOW), ths = movingAvg(L.theta, SMOOTH_WINDOW);
-    const zc = (z[0] + z[z.length - 1]) / 2;
-    const q = quadfit(z.map((v) => v - zc), s);
-    return z.map((zz, i) => ({
-      i, z: zz, tx: L.tx[i], ty: L.ty[i],
-      txOdd: zz % 2 ? L.tx[i] : null, txEven: zz % 2 ? null : L.tx[i],
-      tyOdd: zz % 2 ? L.ty[i] : null, tyEven: zz % 2 ? null : L.ty[i],
-      txFit: tfx.intercept + tfx.slope * zz, tyFit: tfy.intercept + tfy.slope * zz,
-      sx: sxs[i], sy: sys[i], sFit: q[0] + q[1] * (zz - zc) + q[2] * (zz - zc) ** 2, theta: ths[i],
-    }));
-  }, [detail]);
-}
-
-type Row = ReturnType<typeof useChartRows>[number];
-
-function SyncedChart({ rows, title, sub, children, yLabel, right }: {
-  rows: Row[]; title: string; sub: string; yLabel: string; right?: string; children: React.ReactNode;
-}) {
-  const hover = useUI((s) => s.hoverLayer);
-  const set = useUI((s) => s.set);
-  const hz = hover != null && rows[hover] ? rows[hover].z : null;
-  return (
-    <div className="panel">
-      <span className="panel-title">{title}</span>
-      <span className="panel-sub">{sub}</span>
-      <div style={{ height: 200 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 6, right: right ? 4 : 12, bottom: 0, left: -8 }}
-            onMouseMove={(e) => { const idx = e?.activeTooltipIndex; if (idx != null) set({ hoverLayer: Number(idx) }); }}
-            onMouseLeave={() => set({ hoverLayer: null })}>
-            <CartesianGrid stroke="#EEF0F3" />
-            <XAxis dataKey="z" type="number" domain={['dataMin', 'dataMax']} tick={{ fontSize: 10 }} />
-            <YAxis yAxisId="l" tick={{ fontSize: 10 }} width={46} label={{ value: yLabel, angle: -90, position: 'insideLeft', fontSize: 10, dx: 14 }} />
-            {right && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 10 }} width={40} label={{ value: right, angle: 90, position: 'insideRight', fontSize: 10, dx: -6 }} />}
-            <Tooltip content={() => null} />
-            {children}
-            {hz != null && <ReferenceLine yAxisId="l" x={hz} stroke="#1C1F24" strokeDasharray="3 3" />}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
-
-export function Profiles({ detail }: { detail: BarDetail }) {
-  const rows = useChartRows(detail);
-  const hover = useUI((s) => s.hoverLayer);
-  const r = hover != null ? rows[hover] : null;
-  return (
-    <>
-      <SyncedChart rows={rows} title="중심 궤적 t(z)" yLabel="µm"
-        sub={r ? `층 ${r.z} (${r.z % 2 ? '홀' : '짝'}): t_x ${fmt(r.tx, 2)} · t_y ${fmt(r.ty, 2)} µm` : 't_x(MD) 주황, t_y(CD) 보라 · ● 홀수층 ○ 짝수층 · 점선 = 1차 적합 (Tilt)'}>
-        <Line yAxisId="l" dataKey="tx" stroke="#C25E00" strokeOpacity={0.25} dot={false} strokeWidth={1} isAnimationActive={false} name="t_x" />
-        <Line yAxisId="l" dataKey="ty" stroke="#6B3FA0" strokeOpacity={0.25} dot={false} strokeWidth={1} isAnimationActive={false} name="t_y" />
-        <Line yAxisId="l" dataKey="txOdd" stroke="none" dot={{ r: 1.4, fill: '#C25E00', strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
-        <Line yAxisId="l" dataKey="txEven" stroke="none" dot={{ r: 1.6, fill: '#FFFFFF', stroke: '#C25E00', strokeWidth: 0.8 }} isAnimationActive={false} connectNulls={false} />
-        <Line yAxisId="l" dataKey="tyOdd" stroke="none" dot={{ r: 1.4, fill: '#6B3FA0', strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
-        <Line yAxisId="l" dataKey="tyEven" stroke="none" dot={{ r: 1.6, fill: '#FFFFFF', stroke: '#6B3FA0', strokeWidth: 0.8 }} isAnimationActive={false} connectNulls={false} />
-        <Line yAxisId="l" dataKey="txFit" stroke="#C25E00" dot={false} strokeDasharray="5 3" strokeWidth={1.5} isAnimationActive={false} />
-        <Line yAxisId="l" dataKey="tyFit" stroke="#6B3FA0" dot={false} strokeDasharray="5 3" strokeWidth={1.5} isAnimationActive={false} />
-      </SyncedChart>
-      <SyncedChart rows={rows} title="배율·회전 프로파일 s(z), θ(z)" yLabel="ppm" right="µrad"
-        sub={r ? `층 ${r.z}: s_x ${fmt(r.sx, 0)} · s_y ${fmt(r.sy, 0)} ppm · θ ${fmt(r.theta, 0)} µrad` : `${SMOOTH_WINDOW}층 이동평균 · 점선 = s̄ 2차 적합 (호리병/배럴)`}>
-        <Line yAxisId="l" dataKey="sx" stroke="#2E7D32" dot={false} strokeWidth={1.2} isAnimationActive={false} />
-        <Line yAxisId="l" dataKey="sy" stroke="#86B98A" dot={false} strokeWidth={1.2} isAnimationActive={false} />
-        <Line yAxisId="l" dataKey="sFit" stroke="#1B5E20" dot={false} strokeDasharray="5 3" strokeWidth={2} isAnimationActive={false} />
-        <Line yAxisId="r" dataKey="theta" stroke="#1F5FBF" dot={false} strokeWidth={1} isAnimationActive={false} />
-      </SyncedChart>
-    </>
   );
 }
