@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
@@ -19,6 +19,7 @@ export default function BarView() {
   const params = useParams();
   const uid = params.uid ?? null; // /bar/u/:uid (segment uid) or legacy /bar/:eq/:bar
   const nav = useNavigate();
+  const [sp] = useSearchParams();
   const ui = useUI();
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
 
@@ -35,6 +36,15 @@ export default function BarView() {
     ui.set({ selectedLayer: null, hoverLayer: null, playing: false, playLayer: null, layerRange: [0, 100000] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, params.eq, params.bar]);
+
+  // ?layer=N (from the ② layer heatmap): select that layer number once the bar is loaded
+  const wantLayer = sp.get('layer');
+  useEffect(() => {
+    if (!detail || wantLayer == null) return;
+    const i = detail.layers.layer_idx.indexOf(Number(wantLayer));
+    if (i >= 0) ui.set({ selectedLayer: i, hoverLayer: i });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail, wantLayer]);
 
   const n = detail?.layers.layer_idx.length ?? 0;
   const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor) : null), [detail, ui.layerColor]);

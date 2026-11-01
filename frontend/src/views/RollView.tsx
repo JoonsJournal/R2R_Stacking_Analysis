@@ -9,7 +9,8 @@ import { barHref } from '../lib/format';
 import { limitsFor, type RangeMode, scaleFor } from '../lib/matrixColor';
 import { useUI } from '../store';
 import { CellLegend, Legend, RollCompare } from './roll/Cards';
-import { HeatmapPanel, PooledPanel } from './roll/LayerPanels';
+import LayerHeatmaps from './roll/LayerHeatmaps';
+import { PooledPanel } from './roll/LayerPanels';
 import MatrixPanel, { type Selection } from './roll/MatrixPanel';
 import { FLAG, POOLED_FOR } from './roll/matrixUtil';
 import PeriodFilter from './roll/PeriodFilter';
@@ -45,7 +46,7 @@ export default function RollView() {
   const [editMode, setEditMode] = useState(false);
   const [busy, setBusy] = useState<{ label: string; done: Record<string, number> | null } | null>(null);
   const [, setSel] = useState<Selection | null>(null);
-  const [tab, setTab] = useState<'heat' | 'pooled'>('heat');
+  const [tab, setTab] = useState<'layers' | 'pooled'>('layers');
 
   const [eqs] = useAsync(() => api.equipments(), [rev]);
   const eqInfo = eqs?.find((e) => e.equip_id === eq);
@@ -85,6 +86,14 @@ export default function RollView() {
     };
     return idx.sort((a, b) => key(b) - key(a));
   }, [m, sort]);
+
+  // layer heatmap: selected rolls in production order (matrix rows are in time order), else the first shown roll
+  const heatRolls = useMemo(() => {
+    if (!m) return [];
+    if (!selected.length) return m.rows.length ? [m.rows[0].roll_id] : [];
+    const at = new Map(m.rows.map((r, i) => [r.roll_id, i]));
+    return [...selected].sort((a, b) => (at.get(a) ?? 1e9) - (at.get(b) ?? 1e9) || a.localeCompare(b, undefined, { numeric: true }));
+  }, [m, selected]);
 
   const rolls = async (body: Parameters<typeof api.setRolls>[1], label: string) => {
     const ds = (await api.datasets()).find((d) => d.active);
@@ -195,11 +204,12 @@ export default function RollView() {
           {!demo && product && (
             <section className="panel">
               <div className="tabs" role="tablist">
-                <button type="button" role="tab" aria-selected={tab === 'heat'} className={tab === 'heat' ? 'on' : ''} onClick={() => setTab('heat')}>층 × bar 히트맵</button>
+                <button type="button" role="tab" aria-selected={tab === 'layers'} className={tab === 'layers' ? 'on' : ''} onClick={() => setTab('layers')}>선택 롤 층 히트맵</button>
                 <button type="button" role="tab" aria-selected={tab === 'pooled'} className={tab === 'pooled' ? 'on' : ''} onClick={() => setTab('pooled')}>롤 내 풀링 추세</button>
-                <span className="small muted" style={{ marginLeft: 'auto' }}>기간 필터 적용 · 적층 순서 기준</span>
               </div>
-              <BottomTab tab={tab} eq={eq} product={product} metric={metric} from={from} to={to} rev={rev} />
+              {tab === 'layers'
+                ? (heatRolls.length ? <LayerHeatmaps eq={eq} product={product} rolls={heatRolls} fallback={!selected.length} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
+                : <BottomTab eq={eq} product={product} metric={metric} from={from} to={to} rev={rev} />}
             </section>
           )}
         </>
@@ -209,9 +219,9 @@ export default function RollView() {
   );
 }
 
-/** Layer × bar heatmap and in-roll pooled trend over the bars of the filtered period (ribbon order). */
-function BottomTab({ tab, eq, product, metric, from, to, rev }: {
-  tab: 'heat' | 'pooled'; eq: string; product: string; metric: string; from: string | null; to: string | null; rev: number;
+/** In-roll pooled trend over the bars of the filtered period (ribbon order). */
+function BottomTab({ eq, product, metric, from, to, rev }: {
+  eq: string; product: string; metric: string; from: string | null; to: string | null; rev: number;
 }) {
   const [ribbon] = useAsync(() => api.ribbon(eq, 'Tilt', product), [eq, product, rev]);
   const view = useMemo(() => {
@@ -222,15 +232,13 @@ function BottomTab({ tab, eq, product, metric, from, to, rev }: {
     const last = bars[bars.length - 1]?.index ?? 0;
     const epochs = ribbon.epochs.filter((e) => e.index >= first && e.index <= last);
     return {
-      uids: new Set(bars.map((b) => b.uid)), first, last, epochs,
+      first, last, epochs,
       rollStarts: ribbon.rolls.slice(1).map((r) => r.index_from).filter((i) => i >= first && i <= last),
       label: (i: number) => ribbon.bars[i]?.label ?? '',
     };
   }, [ribbon, from, to]);
   if (!ribbon || !view) return <div className="empty">불러오는 중…</div>;
   const pooledMetric = POOLED_FOR[metric.replace(/_(MD|CD)$/, '')] ? metric.replace(/_(MD|CD)$/, '') : 'Scale';
-  return tab === 'heat'
-    ? <HeatmapPanel eq={eq} product={product} uids={view.uids} epochUids={view.epochs.map((e) => ribbon.bars[e.index]?.uid).filter(Boolean) as string[]} />
-    : <PooledPanel eq={eq} product={product} metric={pooledMetric} first={view.first} last={view.last}
+  return <PooledPanel eq={eq} product={product} metric={pooledMetric} first={view.first} last={view.last}
       epochs={view.epochs.map((e) => e.index)} rollStarts={view.rollStarts} label={view.label} />;
 }

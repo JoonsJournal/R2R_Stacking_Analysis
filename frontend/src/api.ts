@@ -105,6 +105,15 @@ export interface RollMatrix {
   epochs: EpochInfo[]; hist: { start: string | null; bin_minutes: number; counts: number[] };
   period: string[] | null; n_rolls: number; n_bars: number; n_rolls_total: number;
 }
+export type LayerParam = 'tx' | 'ty' | 't' | 's' | 'theta' | 'residual';
+export interface RollLayerBar {
+  uid: string; label: string; pos: number; time: string | null; n_layers: number; ref_layers: number | null;
+  layer_mismatch: boolean; restarts: boolean; aborted: AbortedSegment[]; usable: boolean;
+}
+export interface RollLayers {
+  equip_id: string; product: string; roll_id: string; start: string | null; param: LayerParam; unit: string; mode: ViewMode;
+  n_cols: number; max_layer: number; bars: RollLayerBar[]; values: (number | null)[][];
+}
 export interface RollsUpdate { gap_minutes?: number; split_before?: string; merge_before?: string; undo?: string; reset?: boolean }
 export interface RollsResult { rolls_override: Record<string, unknown>; n_rolls: number; status: RollOverride[]; elapsed_s: number; timings: Record<string, number> }
 
@@ -187,6 +196,8 @@ export const api = {
   heatmap: (eq: string, param: string, product?: string | null) => get<Heatmap>(`/equipments/${encodeURIComponent(eq)}/heatmap${q({ param, product })}`),
   matrix: (eq: string, p: { product?: string | null; metric: string; col_mode: ColMode; from?: string | null; to?: string | null }) =>
     get<RollMatrix>(`/equipments/${encodeURIComponent(eq)}/matrix${q({ product: p.product, metric: p.metric, col_mode: p.col_mode, from: p.from, to: p.to })}`),
+  rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode) =>
+    get<RollLayers>(`/equipments/${encodeURIComponent(eq)}/roll_layers${q({ roll, product, param, mode })}`),
   setRolls: async (ds: string, body: RollsUpdate) => { const r = await send<RollsResult>('POST', `/datasets/${ds}/rolls`, body); clearCache(); return r; },
   datasets: () => fetch(BASE + '/datasets').then((r) => r.json() as Promise<DatasetInfo[]>),
   activate: async (id: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${id}/activate`); clearCache(); return r; },

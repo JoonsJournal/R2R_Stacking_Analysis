@@ -227,6 +227,17 @@ def _boundary_uid(uid: str, key: str) -> str:
     return str(same.sort_values(["pos", "seg_no"]).uid.iloc[0])
 
 
+@app.get("/equipments/{eq}/roll_layers")
+def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE):
+    """Layer × bar values of one roll for the ② layer heatmap (bar positions as in the matrix)."""
+    if param not in mx.LAYER_PARAMS:
+        raise HTTPException(422, f"param must be one of {list(mx.LAYER_PARAMS)}")
+    try:
+        return mx.roll_layers(eq, _product(eq, product), roll, param, mode)
+    except KeyError:
+        raise HTTPException(404, f"unknown roll {roll}") from None
+
+
 @app.post("/datasets/{ds_id}/rolls")
 def set_rolls(ds_id: str, body: m.RollsUpdate):
     """Roll re-estimation / manual correction of the active dataset (saved to rolls_override.json).

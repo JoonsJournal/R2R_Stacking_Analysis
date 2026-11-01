@@ -258,3 +258,20 @@ def test_cum_profile_overlap_weighting_one_contribution_per_roll():
     du3 = pd.concat([du.assign(row=r) for r in range(3)])
     prof = mx.column_profile(du3, "cum", np.array([0.0, 1000.0, 2000.0]), 3)
     assert [p["n"] for p in prof] == [3, 3]
+
+
+def test_roll_layers_positions_parity_and_restart(client):
+    r = client.get("/equipments/EQM/roll_layers", params={"product": "P1", "roll": "R1", "param": "tx"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert [b["pos"] for b in d["bars"]] == list(range(6)) and d["n_cols"] == 6
+    assert [b["label"] for b in d["bars"]][2] == "Bar3" and d["bars"][2]["restarts"]
+    assert d["bars"][2]["aborted"][0]["label"] == "Bar3-NG1"
+    assert all(len(v) == 100 for v in d["values"]) and d["max_layer"] == 100
+    lay = store.layers[d["bars"][0]["uid"]]
+    assert d["values"][0][0] == pytest.approx(float(lay["tx"][0]), abs=1e-3)
+    odd = client.get("/equipments/EQM/roll_layers", params={"product": "P1", "roll": "R1", "param": "t", "mode": "odd"}).json()
+    v = odd["values"][0]
+    assert v[0] is not None and v[1] is None and v[2] is not None  # layer 1, 3 kept; 2 blank
+    assert client.get("/equipments/EQM/roll_layers", params={"product": "P1", "roll": "R9"}).status_code == 404
+    assert client.get("/equipments/EQM/roll_layers", params={"product": "P1", "roll": "R1", "param": "x"}).status_code == 422

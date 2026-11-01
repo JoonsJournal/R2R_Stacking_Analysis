@@ -1,0 +1,352 @@
+// ② selected-roll layer heatmap: x = bar position in the roll (bar 1 right, same columns as the
+// matrix), y = layer number (layer 1 at the bottom, stacking direction). Views for several rolls:
+// side by side (stacked panels, synchronised crosshair) | one at a time (◀ ▶, ←/→, play) |
+// difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api, type LayerParam, type RollLayers, type ViewMode } from '../../api';
+import cfgJson from '../../config/layer_heatmap.json';
+import { useAsync } from '../../hooks';
+import { barHref, fmt } from '../../lib/format';
+import { DIV_STOPS, rgbAt, type Scale, SEQ_STOPS } from '../../lib/matrixColor';
+import { fitKx } from './matrixUtil';
+
+type ParamCfg = { label: string; unit: string; kind: 'diverging' | 'sequential'; max: number };
+const CFG = cfgJson as unknown as Record<LayerParam, ParamCfg>;
+const PARAMS = Object.keys(CFG).filter((k) => !k.startsWith('_')) as LayerParam[];
+type HeatView = 'side' | 'single' | 'diff';
+type RangeMode = 'auto' | 'fixed';
+interface Hover { pos: number; layer: number }
+
+/** Dense grid: value of position p at layer l (1-based) = v[p * L + l − 1] (NaN = none). */
+interface Grid { nCols: number; L: number; v: Float32Array; bars: (RollLayers['bars'][number] | null)[]; title: string; sub: string }
+
+function toGrid(d: RollLayers, nCols: number, L: number): Grid {
+  const v = new Float32Array(nCols * L).fill(NaN);
+  const bars: Grid['bars'] = new Array(nCols).fill(null);
+  d.bars.forEach((b, k) => {
+    if (b.pos >= nCols) return;
+    bars[b.pos] = b;
+    d.values[k].forEach((x, j) => { if (x != null && j < L) v[b.pos * L + j] = x; });
+  });
+  return { nCols, L, v, bars, title: d.roll_id, sub: d.start ? d.start.replace('T', ' ').slice(5, 16) : '' };
+}
+
+function pct(vals: Float32Array[], q: number[], abs = false): number[] {
+  const all: number[] = [];
+  vals.forEach((a) => a.forEach((x) => { if (Number.isFinite(x)) all.push(abs ? Math.abs(x) : x); }));
+  if (!all.length) return q.map(() => 0);
+  all.sort((a, b) => a - b);
+  return q.map((p) => all[Math.min(all.length - 1, Math.floor(p * all.length))]);
+}
+
+export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
+  eq: string; product: string; rolls: string[]; fallback: boolean;
+}) {
+  const nav = useNavigate();
+  const [param, setParam] = useState<LayerParam>('tx');
+  const [mode, setMode] = useState<ViewMode>('all');
+  const [rangeMode, setRangeMode] = useState<RangeMode>('auto');
+  const [view, setView] = useState<HeatView>('side');
+  const [hover, setHover] = useState<Hover | null>(null);
+  const [zoom, setZoom] = useState<[number, number] | null>(null);
+  const [idx, setIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [data, err] = useAsync(() => Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, mode))),
+    [eq, product, rolls.join('|'), param, mode]);
+  useEffect(() => { setIdx((i) => Math.min(i, Math.max(0, rolls.length - 1))); }, [rolls.length]);
+  useEffect(() => { if (view === 'diff' && rolls.length !== 2) setView('side'); }, [rolls.length, view]);
+
+  const nCols = data?.[0]?.n_cols ?? 1;
+  const L = Math.max(1, ...(data ?? []).map((d) => d.max_layer));
+  const grids = useMemo(() => (data ? data.map((d) => toGrid(d, nCols, L)) : []), [data, nCols, L]);
+  const diff = useMemo<Grid | null>(() => {
+    if (grids.length !== 2) return null;
+    const [a, b] = grids; // production order: b is the later roll
+    const v = new Float32Array(a.v.length).fill(NaN);
+    for (let i = 0; i < v.length; i++) if (Number.isFinite(a.v[i]) && Number.isFinite(b.v[i])) v[i] = b.v[i] - a.v[i];
+    return { nCols, L, v, bars: b.bars.map((x, p) => (x && a.bars[p] ? x : null)), title: `${b.title} − ${a.title}`, sub: '같은 위치·같은 층의 차' };
+  }, [grids, nCols, L]);
+
+  const c = CFG[param];
+  // one colour range for every selected roll (never per roll)
+  const scale = useMemo<Scale>(() => {
+    if (view === 'diff' && diff) {
+      const m = rangeMode === 'fixed' ? c.max : pct([diff.v], [0.98], true)[0] || 1;
+      return { kind: 'diverging', lo: -m, hi: m, invert: false };
+    }
+    if (rangeMode === 'fixed') return c.kind === 'diverging' ? { kind: 'diverging', lo: -c.max, hi: c.max, invert: false } : { kind: 'sequential', lo: 0, hi: c.max, invert: false };
+    const [p2, p98] = pct(grids.map((g) => g.v), [0.02, 0.98]);
+    if (c.kind === 'diverging') { const m = Math.max(Math.abs(p2), Math.abs(p98)) || 1; return { kind: 'diverging', lo: -m, hi: m, invert: false }; }
+    return { kind: 'sequential', lo: 0, hi: p98 || 1, invert: false };
+  }, [grids, diff, view, rangeMode, c]);
+
+  // keyboard ←/→ and play in the one-at-a-time view
+  useEffect(() => {
+    if (view !== 'single') return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+      if (e.key === 'ArrowRight') { setIdx((i) => (i + 1) % Math.max(1, rolls.length)); e.preventDefault(); }
+      if (e.key === 'ArrowLeft') { setIdx((i) => (i - 1 + rolls.length) % Math.max(1, rolls.length)); e.preventDefault(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [view, rolls.length]);
+  useEffect(() => {
+    if (!playing || view !== 'single') return;
+    const id = window.setInterval(() => setIdx((i) => (i + 1) % Math.max(1, rolls.length)), speed * 1000);
+    return () => window.clearInterval(id);
+  }, [playing, speed, view, rolls.length]);
+
+  const open = (g: Grid, h: Hover) => {
+    const b = g.bars[h.pos];
+    if (b && view !== 'diff') nav(`${barHref(b.uid)}?layer=${h.layer}`);
+  };
+  const panelProps = { scale, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open };
+  const H_AVAIL = 560;
+  const sideH = Math.max(160, Math.floor(H_AVAIL / Math.max(1, grids.length)));
+
+  return (
+    <div className="lh" data-testid="layer-heatmaps">
+      <div className="row lh-bar">
+        <span className="panel-title">선택 롤 층 히트맵</span>
+        <span className="small muted">x = 롤 안 bar 위치(bar 1 오른쪽, 매트릭스와 같은 열) · y = 층(1층 아래) · 설계 홀짝 오프셋 제거 후 R0 기준</span>
+        <div className="seg" role="group" aria-label="보기 방식" style={{ marginLeft: 'auto' }}>
+          {([['side', '나란히'], ['single', '한 장씩'], ['diff', '차이']] as [HeatView, string][]).map(([k, l]) => (
+            <button key={k} type="button" className={view === k ? 'on' : ''} disabled={k === 'diff' && rolls.length !== 2}
+              title={k === 'diff' && rolls.length !== 2 ? '롤을 정확히 2개 선택하면 쓸 수 있습니다' : undefined} onClick={() => setView(k)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <div className="row lh-bar">
+        <label className="small muted" htmlFor="lhp">값</label>
+        <select id="lhp" className="select sm" value={param} onChange={(e) => setParam(e.target.value as LayerParam)}>
+          {PARAMS.map((k) => <option key={k} value={k}>{CFG[k].label}</option>)}
+        </select>
+        <div className="seg" role="group" aria-label="층 선택">
+          {([['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']] as [ViewMode, string][]).map(([k, l]) => (
+            <button key={k} type="button" className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>
+          ))}
+        </div>
+        <label className="small muted" htmlFor="lhr">색 범위</label>
+        <select id="lhr" className="select sm" value={rangeMode} onChange={(e) => setRangeMode(e.target.value as RangeMode)}>
+          <option value="auto">자동 (p2–p98, 선택 롤 전체)</option>
+          <option value="fixed">기준값 고정 (±{c.max} {c.unit})</option>
+        </select>
+        <ColorBar scale={scale} unit={view === 'diff' ? `Δ ${c.unit}` : c.unit} />
+        {zoom && <button type="button" className="btn sm" onClick={() => setZoom(null)}>층 확대 해제 ({zoom[0]}–{zoom[1]}층)</button>}
+        <span className="small muted">Ctrl+휠 = 층 확대 · 더블클릭 = 해제 · 클릭 → ③ Bar 뷰(그 층 선택)</span>
+      </div>
+      {fallback && <div className="small warn-txt">행 머리글을 클릭해 롤 선택 — 지금은 첫 롤 {rolls[0]} 을 보여 줍니다</div>}
+      {err && <div className="small">불러오기 실패: {err}</div>}
+      {!data && !err && <div className="small muted" style={{ padding: 20 }}>불러오는 중…</div>}
+
+      {data && view === 'side' && (
+        <div className="lh-stack" style={{ maxHeight: H_AVAIL + 40 }}>
+          {grids.map((g) => <HeatPanel key={g.title} g={g} height={sideH} {...panelProps} />)}
+        </div>
+      )}
+      {data && view === 'single' && grids[idx] && (
+        <>
+          <div className="row lh-bar">
+            <button type="button" className="btn sm" aria-label="이전 롤" onClick={() => setIdx((i) => (i - 1 + grids.length) % grids.length)}>◀</button>
+            <span className="panel-title" data-testid="lh-index">{grids[idx].title} ({idx + 1}/{grids.length})</span>
+            <button type="button" className="btn sm" aria-label="다음 롤" onClick={() => setIdx((i) => (i + 1) % grids.length)}>▶</button>
+            <button type="button" className={`btn sm${playing ? ' primary' : ''}`} onClick={() => setPlaying(!playing)}>{playing ? '■ 정지' : '▶ 재생'}</button>
+            <select className="select sm" aria-label="재생 간격" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+              {[0.5, 1, 2].map((s) => <option key={s} value={s}>{s} s</option>)}
+            </select>
+            <span className="small muted">←/→ 키로 넘기기 · 생산 순서</span>
+          </div>
+          <div className="lh-thumbs">
+            {grids.map((g, i) => (
+              <button key={g.title} type="button" className={i === idx ? 'on' : ''} onClick={() => setIdx(i)} title={g.sub}>
+                <Thumb g={g} scale={scale} /><span>{g.title}</span>
+              </button>
+            ))}
+          </div>
+          <HeatPanel g={grids[idx]} height={H_AVAIL - 80} {...panelProps} />
+        </>
+      )}
+      {data && view === 'diff' && diff && <HeatPanel g={diff} height={H_AVAIL - 60} {...panelProps} />}
+    </div>
+  );
+}
+
+function ColorBar({ scale, unit }: { scale: Scale; unit: string }) {
+  const stops = scale.kind === 'diverging' ? DIV_STOPS : SEQ_STOPS;
+  return (
+    <span className="row small" style={{ gap: 4 }} data-testid="lh-range" data-lo={scale.lo} data-hi={scale.hi}>
+      <span className="muted">{fmt(scale.lo, 1)}</span>
+      <span style={{ width: 90, height: 10, borderRadius: 3, background: `linear-gradient(90deg, ${stops.join(', ')})`, border: '1px solid var(--border)' }} />
+      <span className="muted">{fmt(scale.hi, 1)} {unit}</span>
+    </span>
+  );
+}
+
+/** Offscreen image: one pixel per (column, layer) in the visible layer range; bar 1 rightmost. */
+function gridImage(g: Grid, scale: Scale, l0: number, l1: number): HTMLCanvasElement {
+  const rows = l1 - l0 + 1;
+  const img = document.createElement('canvas');
+  img.width = g.nCols; img.height = rows;
+  const ctx = img.getContext('2d')!;
+  const id = ctx.createImageData(g.nCols, rows);
+  for (let p = 0; p < g.nCols; p++) {
+    const xi = g.nCols - 1 - p;
+    for (let l = l0; l <= l1; l++) {
+      const v = g.v[p * g.L + l - 1];
+      const o = ((l1 - l) * g.nCols + xi) * 4; // top row = highest layer
+      if (!Number.isFinite(v)) { id.data[o + 3] = 0; continue; }
+      const [r, gg, b] = rgbAt(scale, v);
+      id.data[o] = r; id.data[o + 1] = gg; id.data[o + 2] = b; id.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(id, 0, 0);
+  return img;
+}
+
+function Thumb({ g, scale }: { g: Grid; scale: Scale }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(gridImage(g, scale, 1, g.L), 0, 0, c.width, c.height);
+  }, [g, scale]);
+  return <canvas ref={ref} width={96} height={48} />;
+}
+
+function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols, unit, onOpen }: {
+  g: Grid; height: number; scale: Scale; hover: Hover | null; setHover: (h: Hover | null) => void;
+  zoom: [number, number] | null; setZoom: (z: [number, number] | null) => void; L: number; nCols: number; unit: string;
+  onOpen: (g: Grid, h: Hover) => void;
+}) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [W, setW] = useState(800);
+  const [local, setLocal] = useState<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(200, el.clientWidth)));
+    ro.observe(el);
+    setW(Math.max(200, el.clientWidth));
+    return () => ro.disconnect();
+  }, []);
+  const [l0, l1] = zoom ?? [1, L];
+  const kx = fitKx('bar', W, nCols);
+  const ky = height / (l1 - l0 + 1);
+  const img = useMemo(() => gridImage(g, scale, l0, l1), [g, scale, l0, l1]);
+  const colX = (p: number) => W - (p + 1) * kx;
+  const layerY = (l: number) => height - (l - l0 + 1) * ky; // top of layer l's row
+
+  useEffect(() => {
+    const c = cv.current;
+    if (!c) return;
+    const dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(W * dpr); c.height = Math.round(height * dpr);
+    c.style.width = `${W}px`; c.style.height = `${height}px`;
+    const ctx = c.getContext('2d')!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, height);
+    ctx.fillStyle = '#F4F5F7';
+    ctx.fillRect(colX(nCols - 1), 0, nCols * kx, height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, colX(nCols - 1), 0, nCols * kx, height);
+    if (kx >= 6) {
+      ctx.fillStyle = '#FFFFFF';
+      for (let p = 0; p < nCols; p++) ctx.fillRect(colX(p) - 0.5, 0, 1, height);
+    }
+    g.bars.forEach((b, p) => {
+      if (!b?.restarts) return;
+      const s = Math.min(9, kx / 2);
+      ctx.fillStyle = '#5B6470';
+      ctx.beginPath();
+      ctx.moveTo(colX(p) + 1, 0); ctx.lineTo(colX(p) + 1 + s, 0); ctx.lineTo(colX(p) + 1, s); ctx.closePath();
+      ctx.fill();
+    });
+    if (hover) {
+      ctx.strokeStyle = 'rgba(28,31,36,.75)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 2]);
+      const x = colX(hover.pos) + kx / 2, y = layerY(hover.layer) + ky / 2;
+      ctx.beginPath();
+      ctx.moveTo(x, 0); ctx.lineTo(x, height);
+      if (hover.layer >= l0 && hover.layer <= l1) { ctx.moveTo(colX(nCols - 1), y); ctx.lineTo(W, y); }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }); // cheap: redraw on every render (hover is shared across panels)
+
+  useEffect(() => {
+    const c = cv.current;
+    if (!c) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return; // plain wheel scrolls the page / panel stack
+      e.preventDefault();
+      const r = c.getBoundingClientRect();
+      const at = l0 + (height - (e.clientY - r.top)) / ky;
+      const f = Math.exp(e.deltaY * 0.003);
+      const span = Math.max(10, Math.min(L, (l1 - l0 + 1) * f));
+      let a = Math.round(at - (at - l0) * (span / (l1 - l0 + 1)));
+      a = Math.max(1, Math.min(L - Math.round(span) + 1, a));
+      const b = Math.min(L, a + Math.round(span) - 1);
+      setZoom(a <= 1 && b >= L ? null : [a, b]);
+    };
+    c.addEventListener('wheel', onWheel, { passive: false });
+    return () => c.removeEventListener('wheel', onWheel);
+  }, [l0, l1, ky, height, L, setZoom]);
+
+  const at = (e: React.MouseEvent): Hover | null => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const pos = Math.floor((W - x) / kx);
+    const layer = Math.floor(l0 + (height - y) / ky);
+    if (pos < 0 || pos >= nCols || layer < l0 || layer > l1) return null;
+    return { pos, layer };
+  };
+  const tip = (() => {
+    if (!hover || !local) return null;
+    const b = g.bars[hover.pos];
+    const v = g.v[hover.pos * g.L + hover.layer - 1];
+    return `${b?.label ?? `위치 ${hover.pos + 1}`} · ${hover.layer}층 · ${Number.isFinite(v) ? `${fmt(v, 2)} ${unit}` : '값 없음'}${b?.layer_mismatch ? ` · 층수 불일치 ${b.n_layers}/${b.ref_layers ?? '?'}` : ''}${b?.restarts ? ` · 재시작(중단 ${b.aborted.map((a) => `${a.label} ${a.n_layers}층`).join(', ')})` : ''}`;
+  })();
+
+  return (
+    <div className="lh-panel" data-testid="lh-panel" data-roll={g.title}>
+      <div className="lh-head">
+        <b>{g.title}</b><span className="small muted">{g.sub}</span>
+        <span className="small muted">{g.bars.filter(Boolean).length} bar</span>
+      </div>
+      <div ref={wrap} style={{ position: 'relative', minWidth: 0 }}>
+        <canvas ref={cv} style={{ display: 'block', cursor: 'crosshair' }}
+          onPointerMove={(e) => {
+            const h = at(e);
+            setHover(h);
+            const r = e.currentTarget.getBoundingClientRect();
+            setLocal(h ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
+          }}
+          onPointerLeave={() => { setHover(null); setLocal(null); }}
+          onClick={(e) => { const h = at(e); if (h) onOpen(g, h); }}
+          onDoubleClick={() => setZoom(null)} />
+        {tip && local && <div className="mx-tip" style={{ left: Math.min(local.x + 12, W - 300), top: local.y + 12 }}>{tip}</div>}
+      </div>
+      <div className="lh-axis small muted">
+        <span>{l1}층</span>
+        <span>{Math.round((l0 + l1) / 2)}층</span>
+        <span>{l0}층</span>
+      </div>
+      <div />
+      <div className="lh-ticks small muted" style={{ position: 'relative', height: 14 }}>
+        {Array.from({ length: nCols }, (_, p) => p).filter((p) => kx >= 22 || p % Math.ceil(22 / kx) === 0).map((p) => (
+          <span key={p} style={{ position: 'absolute', left: colX(p) + kx / 2, transform: 'translateX(-50%)' }}>{p + 1}</span>
+        ))}
+      </div>
+      <div className="small" style={{ fontWeight: 700, fontSize: 10 }}>bar 1 ▸ MD +</div>
+    </div>
+  );
+}

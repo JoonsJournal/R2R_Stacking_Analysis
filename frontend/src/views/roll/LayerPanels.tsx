@@ -1,95 +1,12 @@
-// ② roll view: layer × bar heatmap and in-roll pooled trend (bottom tabs), kept from the ribbon view.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// ② roll view: in-roll pooled trend (bottom tab), kept from the ribbon view.
+import { useEffect, useState } from 'react';
 import {
   Area, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { api, type PooledWindow } from '../../api';
 import { useAsync } from '../../hooks';
-import { colorValues } from '../../lib/colors';
 import { fmt } from '../../lib/format';
 import { POOLED_FOR } from './matrixUtil';
-
-
-
-const HEAT_PARAMS: [string, string][] = [['tx', 't_x (MD)'], ['ty', 't_y (CD)'], ['t', '|t|'], ['s', '배율 s̄'], ['theta', '회전 θ'], ['residual', '잔차']];
-
-export function HeatmapPanel({ eq, product, uids, epochUids }: { eq: string; product: string; uids: Set<string>; epochUids: string[] }) {
-  const [param, setParam] = useState('tx');
-  const [hm] = useAsync(() => api.heatmap(eq, param, product), [eq, param, product]);
-  const filter = (j: number) => !!hm && uids.has(hm.uids[j]);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [hover, setHover] = useState<string | null>(null);
-  const view = useMemo(() => {
-    if (!hm) return null;
-    const cols = hm.bar_ids.map((b, j) => [b, j] as const).filter(([, j]) => filter(j));
-    const diverging = !['t', 'residual'].includes(param);
-    let vmax = 0;
-    for (const row of hm.values) for (const [, j] of cols) { const v = row[j]; if (v != null) vmax = Math.max(vmax, Math.abs(v)); }
-    return { cols, diverging, vmax: vmax || 1 };
-  }, [hm, uids, param]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const c = canvas.current;
-    if (!c || !hm || !view) return;
-    const rows = view.cols.length, cols = hm.layer_bins.length;
-    c.width = cols; c.height = rows;
-    const ctx = c.getContext('2d')!;
-    const img = ctx.createImageData(cols, rows);
-    const spec = { diverging: view.diverging, vmax: view.vmax } as ReturnType<typeof colorValues>;
-    view.cols.forEach(([, j], r) => {
-      for (let i = 0; i < cols; i++) {
-        const v = hm.values[i][j];
-        const o = (r * cols + i) * 4;
-        if (v == null) { img.data.set([238, 240, 243, 255], o); continue; }
-        const t = Math.max(-1, Math.min(1, v / view.vmax));
-        const rgb = spec.diverging
-          ? (t < 0 ? lerp([230, 232, 236], [31, 95, 191], -t) : lerp([230, 232, 236], [194, 94, 0], t))
-          : lerp([230, 232, 236], [194, 94, 0], Math.abs(t));
-        img.data.set([...rgb, 255], o);
-      }
-    });
-    ctx.putImageData(img, 0, 0);
-  }, [hm, view]);
-
-  return (
-    <div className="panel">
-      <div className="row">
-        <span className="panel-title">층 × bar 히트맵</span>
-        <select className="select sm" value={param} onChange={(e) => setParam(e.target.value)} style={{ marginLeft: 'auto' }}>
-          {HEAT_PARAMS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
-      </div>
-      <span className="panel-sub">행 = bar (위 = 롤 시작), 열 = 층 구간({hm ? hm.layer_bins[1] - hm.layer_bins[0] : 20}층 평균) · 보라 선 = epoch 경계 · {hover ?? '셀에 마우스를 올리면 값 표시'}</span>
-      {hm && view && (
-        <div style={{ position: 'relative' }}>
-          <canvas ref={canvas} style={{ width: '100%', height: 260, imageRendering: 'pixelated', borderRadius: 4, display: 'block' }}
-            onMouseMove={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              const i = Math.floor(((e.clientX - r.left) / r.width) * hm.layer_bins.length);
-              const row = Math.floor(((e.clientY - r.top) / r.height) * view.cols.length);
-              const col = view.cols[row];
-              if (!col || i < 0 || i >= hm.layer_bins.length) return;
-              setHover(`${hm.labels[col[1]]} · 층 ${hm.layer_bins[i]}~ : ${fmt(hm.values[i][col[1]], 2)} ${hm.unit}`);
-            }}
-            onMouseLeave={() => setHover(null)} />
-          {epochUids.map((u) => {
-            const row = view.cols.findIndex(([, j]) => hm.uids[j] === u);
-            return row >= 0 ? <div key={u} style={{ position: 'absolute', left: 0, right: 0, top: `${(row / view.cols.length) * 100}%`, borderTop: '2px dashed var(--epoch)', pointerEvents: 'none' }} /> : null;
-          })}
-          <div className="row small muted" style={{ justifyContent: 'space-between' }}>
-            <span>1층</span>
-            <span>색 범위 ±{fmt(view.vmax, 1)} {hm.unit}{view.diverging ? ' (파랑 − / 주황 +)' : ''}</span>
-            <span>{hm.layer_bins[hm.layer_bins.length - 1] + (hm.layer_bins[1] - hm.layer_bins[0]) - 1}층</span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function lerp(a: number[], b: number[], t: number): number[] {
-  return a.map((x, i) => Math.round(x + (b[i] - x) * t));
-}
 
 const POOLED_LABEL: Record<string, string> = { scale_profile: 'Scale-profile (호리병 −/배럴 +)', tilt: 'Tilt (평균 형상)', bow: 'Bow (평균 형상)', twist: 'Twist' };
 
