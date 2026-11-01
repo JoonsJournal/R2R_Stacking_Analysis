@@ -1,0 +1,97 @@
+# 작업 상태 (인수인계용)
+
+다른 PC·다른 세션에서 이어서 작업할 때 먼저 읽는다. 실데이터 관련 내용(파일·설비·데이터셋 정보)은 여기에 적지 않는다.
+
+기준 시점: 2026-11-01
+
+## 브랜치·태그·릴리스
+
+- 작업 브랜치는 `feat/roll-matrix` 이다.
+  - main 보다 24커밋 앞서 있고, 모두 push 되어 있다.
+  - **main 에는 아직 병합하지 않았다.** 회사 실데이터 테스트를 마친 뒤 사용자가 병합한다.
+- 태그(모두 annotated)
+
+  | 태그 | 가리키는 곳 | 내용 |
+  |---|---|---|
+  | `v0.4.0-rc1` | `feat/roll-matrix` 의 `99181d2` | 시험판(prerelease) |
+  | `v0.3.1` | main `3818a6c` | 회사 실데이터 테스트 기준(백업) |
+  | `v0.3-loader` | — | 실설비 형식 로더 완성 시점 |
+  | `v0.2-engine` | — | 사용자가 의도적으로 옮긴 것. 그대로 둔다 |
+
+- GitHub Releases
+  - `v0.4.0-rc1`(prerelease)와 `v0.3.1` 에 `R2R_Stacking_Analysis_bundle_<버전>.zip` 이 올라가 있다.
+  - 묶음 안에는 소스, 빌드된 화면, run.bat/run.sh, .vscode 가 들어 있다. 실데이터는 없다.
+  - `v0.3.1` 은 시험판이 아닌 유일한 릴리스라서 GitHub 에 "Latest" 로 표시된다.
+  - 묶음 만들기: `make bundle REF=<태그> VERSION=<태그>`. 결과는 `release/` 에 생기고 git 에서 제외된다.
+
+## feat/roll-matrix 에서 끝난 것
+
+**② 롤 매트릭스**
+
+- 화면 구성
+  - canvas 매트릭스: 행 = 롤, 열 = 롤 안 위치, bar 1 이 오른쪽이다.
+  - 열 기준 [bar 순번 | 누적 층수 | 정규화]. x축은 필터 전 가장 긴 롤을 기준으로 하고, 셀 폭은 200 px 이하다.
+  - 위쪽 열 평균 ± CI, 오른쪽 롤 평균·미니맵, 아래쪽 색 범례·셀 표시·롤 비교·선택 롤 요약 카드.
+- 기간 필터
+  - datetime 입력 + 히스토그램 브러시.
+  - 순수 로직은 `lib/brush.ts` 에 있고 vitest 로 시험한다. 시간대 없는 현지 시각만 쓴다.
+  - Playwright e2e 는 서울·UTC 두 시간대에서 돈다.
+- 롤 구분
+  - "정지 ≥ N분" 재추정과 [롤 분할/병합] 보정.
+  - 보정은 데이터셋별 `rolls_override.json` 에 저장한다. 맞지 않게 된 보정은 "적용 안 됨" 으로 표시한다.
+- 선택 롤 층 히트맵
+  - [나란히 | 한 장씩 | 차이] 세 가지 보기.
+  - 색 범위는 선택한 롤 전체가 공유한다. 계산은 `lib/layerScale.ts` 이고 vitest 로 시험한다.
+- API: `GET /equipments/{eq}/matrix`, `GET /equipments/{eq}/roll_layers`, `POST /datasets/{id}/rolls`.
+
+**③ Bar 보기 재구성**
+
+- FP 라벨·위치는 데이터셋 pattern_nominal 매핑에서 온다(bar API `nominal.corners`). 하드코딩하던 버그를 고쳤다.
+- 층 k 하나로 단면·선택·상세를 통합했다. URL `?layer=k` 와 연동된다.
+- 층 프로파일은 4칸 t_x · t_y · 배율 · θ 이다. y = 층이고, 직교 3D 의 층 높이와 같은 높이에 그린다.
+- 배율 조작
+  - XY 편차 ×1–500, 층 간격 Z ×0.1–20 을 따로 조절한다.
+  - Z ×1 은 `layer_thickness_um` 이 있으면 실제 두께, 없으면 표시 기본값(높이 = 설계 폭의 3배)이다.
+  - [XY 맞춤] 은 실제 투영으로 한 번 계산한다. bar 를 넘겨도 배율은 유지된다.
+  - [원근] 은 등각 보기에서만 켤 수 있다.
+- 배치
+  - 뷰포트를 채우고, 페이지 스크롤 없이 영역마다 자체 스크롤한다.
+  - 1500 px 미만에서는 왼쪽 내비가 번호만 남고, 1200 px 미만에서는 프로파일이 3D 아래로 내려간다.
+  - Playwright 로 1920 / 1440 / 1280 세 크기를 검증한다.
+
+**실행**
+
+- `uv run python -m app.serve [--host] [--port]` 로 API 와 화면을 한 포트에 띄운다. 환경변수 `R2R_HOST` / `R2R_PORT` 도 쓸 수 있다.
+- `run.bat` / `run.sh [포트] [호스트]` 로도 실행한다.
+- `.vscode/tasks.json` 에 태스크 세 개가 있다: 실행(이 PC만), 실행(다른 PC 접속 허용), 파일 점검.
+
+**설정·문서**
+
+- 표시 전용 설정
+  - `backend/app/roll_matrix.json`
+  - pattern_nominal 의 `pattern_pitch_mm`, `layer_thickness_um`
+  - 둘 다 엔진 캐시 키에 들어가지 않는다.
+- 문서 갱신: D1, D2, 설계서 8장과 부록 D(v0.3.4·v0.3.5), README.
+
+## 남은 일 / 다음에 할 것
+
+1. 회사 실데이터 테스트 결과를 반영한다.
+   - inspect 출력을 확인한다.
+   - 롤 정지 기준을 정한다.
+   - D1 10절의 미확인 설정값을 채운다: FP5/6, 단위, StackTime 형식, 품번별 a·b, 홀짝 오프셋, `layer_thickness_um`, `pattern_pitch_mm`, `count_ng_layers_as_consumed`.
+2. `run.bat` 과 릴리스 묶음은 Windows 에서 실행해 본 적이 없다. macOS 에서 압축을 새로 풀어 실행하는 것만 확인했다.
+3. 1280×800 에서 기울기가 큰 bar 는 XY ×200 일 때 3D 높이를 약 57% 만 채운다. [XY 맞춤] 을 누르면 80% 가 된다.
+4. 테스트가 끝나면 `feat/roll-matrix` 를 main 에 병합하고 annotated 태그를 단 뒤 `git push origin --tags` 한다. 사용자 승인을 받은 뒤에만 한다.
+
+## 다시 시작할 때
+
+```bash
+git fetch && git checkout feat/roll-matrix && git log --oneline main..feat/roll-matrix
+make install          # uv sync + npm install + git 훅
+make test             # pytest + vitest
+make e2e              # Playwright (로컬 Chrome, 고정 fixture 데이터셋)
+make api   # :8000
+make web   # :5173
+```
+
+작업 규칙은 `CLAUDE.md` 를 따른다. 단계마다 테스트·build·lint 를 통과시킨 뒤 커밋하고 push 한다. 태그는 annotated 로 만든다.
