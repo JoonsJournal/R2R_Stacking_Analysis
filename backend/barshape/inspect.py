@@ -16,14 +16,15 @@ from . import formats, nominal, segments
 
 DEFAULT_META = Path(__file__).resolve().parents[2] / "data" / "meta"
 
-COLUMNS = ["file", "format", "encoding", "time_format", "row_order", "active_fp", "segments",
+COLUMNS = ["file", "container", "format", "encoding", "time_format", "row_order", "active_fp", "segments",
            "layers", "dx_range", "dy_range", "even_odd_dx", "even_odd_dy", "design_dx", "design_dy",
            "nominal", "note"]
 
 
 def _rows_for(name: str, data: bytes | None, note: str, noms: dict) -> dict:
     row = {c: "" for c in COLUMNS}
-    row["file"] = name
+    row["file"] = name.rsplit("/", 1)[-1]
+    row["container"] = name.split("!/")[0] if "!/" in name else ""
     if data is None:
         row["note"] = note
         return row

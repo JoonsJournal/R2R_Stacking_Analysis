@@ -137,7 +137,8 @@ def test_inspect_cli(tmp_path, capsys):
     out = capsys.readouterr().out
     assert sorted(p.name for p in tmp_path.iterdir()) == before  # nothing written
     rows = inspect.inspect_paths([z, c], ROOT / "data" / "meta")
-    r1 = next(r for r in rows if r["file"].endswith(fname(bar=1)))
+    r1 = next(r for r in rows if r["file"] == fname(bar=1))
+    assert r1["container"] == z.name
     assert r1["format"] == "stacker_fpvalue_v1" and r1["segments"] == "2" and r1["layers"] == "137+600"
     assert r1["active_fp"] == "FP1+FP2+FP3+FP4" and r1["row_order"] == "desc"
     assert abs(float(r1["even_odd_dx"]) + 1100) < 1 and abs(float(r1["even_odd_dy"])) < 1

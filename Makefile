@@ -3,7 +3,7 @@ UV ?= uv
 BACKEND := backend
 FRONTEND := frontend
 
-.PHONY: gen api web test build install hooks
+.PHONY: gen gen-stacker inspect api web test build install hooks
 
 install: hooks
 	cd $(BACKEND) && $(UV) sync
@@ -14,6 +14,13 @@ hooks:
 
 gen:
 	cd $(BACKEND) && $(UV) run python ../scripts/gen_synthetic.py
+
+gen-stacker:
+	cd $(BACKEND) && $(UV) run python ../scripts/gen_stacker_like.py
+
+# read-only check of real files: make inspect FILES="path/a.zip path/b.csv"
+inspect:
+	cd $(BACKEND) && $(UV) run python -m barshape.inspect $(abspath $(FILES))
 
 api:
 	cd $(BACKEND) && $(UV) run uvicorn app.main:app --reload --port 8000
