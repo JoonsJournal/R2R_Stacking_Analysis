@@ -1,0 +1,79 @@
+// Shared helpers of the ② roll matrix view (flags, statistics, axis labels, tooltips, time strings).
+import type { EpochInfo, RollMatrix } from '../../api';
+import { fmt, SHAPE_KO } from '../../lib/format';
+
+export const FLAG = { NG: 1, MISMATCH: 2, UNCERTAIN: 4, RESTARTS: 8, SUSPECT: 16, UNUSABLE: 32 };
+
+/** t quantile 0.975 (Cornish–Fisher, good to ~1e-3 for df ≥ 2). */
+export function t975(df: number): number {
+  const z = 1.959964;
+  if (df < 1) return NaN;
+  if (df === 1) return 12.706;
+  return z + (z ** 3 + z) / (4 * df) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df * df);
+}
+
+export function meanCi(v: number[]): { mean: number | null; lo: number | null; hi: number | null } {
+  if (!v.length) return { mean: null, lo: null, hi: null };
+  const m = v.reduce((a, b) => a + b, 0) / v.length;
+  if (v.length < 2) return { mean: m, lo: null, hi: null };
+  const sd = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1));
+  const h = t975(v.length - 1) * sd / Math.sqrt(v.length);
+  return { mean: m, lo: m - h, hi: m + h };
+}
+
+export function axisLabel(m: RollMatrix, x: number): string {
+  if (m.col_mode === 'bar') return String(Math.round(x) + 1);
+  if (m.col_mode === 'norm') return `${Math.round(x * 100)}%`;
+  if (m.axis.pitch_mm) return `${fmt((x * m.axis.pitch_mm) / 1000, x * m.axis.pitch_mm >= 10000 ? 0 : 1)} m`;
+  return `${Math.round(x).toLocaleString()}층`;
+}
+
+const SIG_KO = ['유의하지 않음', '약한 신호 (2<|t|≤3)', '확정 (|t|>3)'];
+
+export function cellTip(m: RollMatrix, i: number): string[] {
+  const c = m.cells;
+  const f = c.flags[i];
+  const row = m.rows[c.row[i]];
+  const ng = (f & FLAG.NG) !== 0;
+  const out = [`${c.label[i]} · ${row.roll_id} · ${c.time[i] ? c.time[i]!.replace('T', ' ').slice(0, 19) : '시각 없음'}`];
+  if (ng) out.push(`NG 세그먼트 (적층 중단) — ${c.n_layers[i]}층 · 집계 제외`);
+  else if (m.kind === 'categorical') out.push(`형상 유형: ${SHAPE_KO[c.shape[i]] ?? c.shape[i]}`);
+  else {
+    const ci = c.lo[i] != null && c.hi[i] != null ? ` (95% CI ${fmt(c.lo[i], 2)} … ${fmt(c.hi[i], 2)})` : '';
+    out.push(`${m.label} = ${fmt(c.value[i], 2)} ${m.unit}${ci}`);
+    if (c.sig[i] >= 0) out.push(`· ${SIG_KO[c.sig[i]]}`);
+    out.push(`· 형상 유형 ${SHAPE_KO[c.shape[i]] ?? c.shape[i]} · 위치 ${axisLabel(m, c.x0[i])}${m.col_mode === 'cum' ? ` ~ ${axisLabel(m, c.x1[i])}` : ''}`);
+  }
+  if (f & FLAG.MISMATCH) out.push(`층수 불일치 ${c.n_layers[i]}/${c.ref_layers[i] ?? '?'}층 — 풀링 제외 (매트릭스 집계에는 포함)`);
+  if (f & FLAG.UNCERTAIN) out.push(m.metric === 'Placement' ? 'epoch 불확실 — 배치 B 집계(열·롤 평균, 색 범위)에서 제외' : 'epoch 불확실 — 경계 구간 안에 적층 (형상 지수 집계에는 포함)');
+  if (f & FLAG.SUSPECT) out.push('측정의심 (결측·이상치 층 있음)');
+  if (f & FLAG.UNUSABLE) out.push('지수 계산 불가 — 집계 제외');
+  if (c.aborted[i] >= 0) {
+    out.push('재시작 전 중단분:');
+    m.aborted[c.aborted[i]].forEach((a) => out.push(`· ${a.label} — ${a.n_layers}층, 중단 ${a.end_time ? a.end_time.replace('T', ' ').slice(5, 19) : '?'}`));
+  }
+  if (c.epoch_id[i]) out.push(`· ${c.epoch_id[i]}`);
+  return out;
+}
+
+const hm = (t: string) => t.replace('T', ' ').slice(5, 16);
+
+export function epochTitle(e: EpochInfo): string {
+  const src = e.source === 'maintenance' ? '유지보수 기록' : {
+    maintenance: '유지보수 기록', detected: '이 품번에서 자동 검출',
+    self: `다른 품번(${e.detected_in.join(', ')})에서 검출 → 이 품번의 계단으로 위치 결정(자체 검출)`,
+    propagated: `다른 품번(${e.detected_in.join(', ')})에서 검출됨`,
+  }[e.evidence] ?? e.source;
+  const iv = e.interval && e.interval[0] !== e.interval[1] ? ` · 경계 구간 ${hm(e.interval[0])} ~ ${hm(e.interval[1])}` : '';
+  const unc = e.n_uncertain ? ` · epoch 불확실 bar ${e.n_uncertain}개` : '';
+  return `${e.epoch_id} 시작 · ${src}${e.confirmed_by_detection && e.source === 'maintenance' ? ' · 배치 점프 검출 확인' : ''}${iv}${unc}`;
+}
+
+export const POOLED_FOR: Record<string, string> = { Tilt: 'tilt', Bow: 'bow', Scale: 'scale_profile', Twist: 'twist' };
+
+export const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Date → 'YYYY-MM-DDTHH:mm:ss' (local wall clock, no zone). */
+export function localIso(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}

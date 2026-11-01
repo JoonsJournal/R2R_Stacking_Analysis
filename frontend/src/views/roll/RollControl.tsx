@@ -1,0 +1,93 @@
+// Roll split control: "정지 ≥ N분" re-estimation, manual split/merge mode, list of corrections
+// (rolls_override.json of the dataset) with "적용 안 됨" status, progress overlay.
+import { useEffect, useRef, useState } from 'react';
+import type { RollMatrix } from '../../api';
+
+export function RollBadge({ m }: { m: RollMatrix }) {
+  const nApplied = m.overrides.filter((o) => o.applied).length;
+  const txt = m.roll_source === 'roll_map' ? '롤 구분 = roll_map.csv'
+    : m.roll_source === 'none' ? '롤 구분 없음 (시각 없음)'
+      : `롤 구분 = 추정(정지 ≥ ${m.gap_minutes}분${m.gap_overridden ? ', 이 데이터셋 설정' : ''})${m.n_overrides ? ` · 수동 보정 ${nApplied}/${m.n_overrides}건` : ''}`;
+  return <span className={m.roll_source === 'estimated' ? 'chip est' : 'chip'} title="롤 경계는 정지 시간으로 추정한 값입니다 (D1 §5). 수동 보정은 데이터셋 폴더의 rolls_override.json 에 저장됩니다.">{txt}</span>;
+}
+
+export function GapInput({ m, busy, onGap, editMode, setEditMode }: {
+  m: RollMatrix; busy: boolean; onGap: (minutes: number) => void; editMode: boolean; setEditMode: (v: boolean) => void;
+}) {
+  const [v, setV] = useState(String(m.gap_minutes));
+  useEffect(() => setV(String(m.gap_minutes)), [m.gap_minutes]);
+  const disabled = busy || m.roll_source !== 'estimated';
+  const apply = () => {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0 && n !== m.gap_minutes) onGap(n);
+    else setV(String(m.gap_minutes));
+  };
+  return (
+    <div className="row" style={{ marginLeft: 'auto', gap: 6 }}>
+      <label htmlFor="gapm" className="muted">롤 구분: 정지 ≥</label>
+      <input id="gapm" type="number" min={1} className="select sm" style={{ width: 64 }} value={v} disabled={disabled}
+        onChange={(e) => setV(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === 'Enter' && apply()} />
+      <span className="muted">분</span>
+      <button type="button" className={`btn sm${editMode ? ' primary' : ''}`} disabled={disabled} onClick={() => setEditMode(!editMode)}>
+        {editMode ? '분할/병합 끝내기' : '롤 분할/병합…'}
+      </button>
+    </div>
+  );
+}
+
+export function OverridePanel({ m, busy, onUndo, onReset }: {
+  m: RollMatrix; busy: boolean; onUndo: (uid: string) => void; onReset: () => void;
+}) {
+  return (
+    <section className="panel mx-edit">
+      <div className="row">
+        <span className="panel-title">롤 분할/병합 (수동 보정)</span>
+        <span className="small muted">셀 클릭 = 이 bar 에서 새 롤 시작 · 행 머리글 클릭 = 위 롤과 병합 · 데이터셋별 rolls_override.json 에 저장, 재로드에도 유지</span>
+        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} disabled={busy || (!m.n_overrides && !m.gap_overridden)} onClick={onReset}>
+          모두 초기화 (정지 {m.gap_default}분)
+        </button>
+      </div>
+      {m.overrides.length ? (
+        <table className="tbl small">
+          <thead><tr><th>보정</th><th>bar</th><th>시작 시각</th><th>상태</th><th /></tr></thead>
+          <tbody>
+            {m.overrides.map((o) => (
+              <tr key={o.uid} className={o.applied ? '' : 'muted'}>
+                <td>{o.kind === 'split' ? '분할 (새 롤 시작)' : '병합 (앞 롤과)'}</td>
+                <td>{o.label ?? o.uid}</td>
+                <td>{o.start_time?.replace('T', ' ').slice(0, 16) ?? '–'}</td>
+                <td>{o.applied ? '적용됨' : `적용 안 됨 — ${o.reason}`}</td>
+                <td><button type="button" className="btn sm" disabled={busy} onClick={() => onUndo(o.uid)}>취소</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <span className="small muted">보정 없음</span>}
+    </section>
+  );
+}
+
+const STEPS = ['롤 재추정', '층수 기준 · 풀링 대상 재계산', '사전 집계 갱신'];
+
+export function ProgressOverlay({ label, done }: { label: string; done: Record<string, number> | null }) {
+  const [t, setT] = useState(0);
+  const t0 = useRef(performance.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setT((performance.now() - t0.current) / 1000), 100);
+    return () => window.clearInterval(id);
+  }, []);
+  const k = done ? STEPS.length : Math.min(STEPS.length - 1, Math.floor(t / 0.6));
+  return (
+    <div className="mx-overlay" role="status" aria-live="polite">
+      <div className="panel" style={{ minWidth: 320 }}>
+        <span className="panel-title">{label}</span>
+        {STEPS.map((s, i) => (
+          <div key={s} className="row small">
+            <span style={{ width: 16 }}>{i < k ? '✓' : i === k ? '…' : '·'}</span>{s}
+          </div>
+        ))}
+        <span className="small muted">{done ? `완료 · ${Object.entries(done).map(([a, b]) => `${a.replace('_s', '')} ${b}s`).join(' · ')}` : `${t.toFixed(1)} s`}</span>
+      </div>
+    </div>
+  );
+}

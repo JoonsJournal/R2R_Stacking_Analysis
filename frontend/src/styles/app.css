@@ -148,3 +148,33 @@ tr.diff-hit td { color: var(--st-warning); font-weight: 700; }
 .card .v { overflow: hidden; text-overflow: ellipsis; }
 .card .ci { font-weight: 400; font-size: 11px; color: var(--muted); white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 .card .s { overflow-wrap: anywhere; }
+
+/* ② roll matrix (wire_02_roll) */
+.mx-period { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; }
+.mx-settings { gap: 10px; }
+.mx-settings .select.sm { height: 30px; }
+.mx-settings select#metric { border-color: var(--c-tilt); }
+.chip.est { background: #FFF4E5; color: #8A4B00; border: 1px solid #F0C88A; }
+.mx { display: flex; flex-direction: column; gap: 6px; }
+.mx-grid { display: grid; grid-template-columns: 150px minmax(0, 1fr) 110px; column-gap: 8px; row-gap: 4px; }
+.mx-canvas { display: block; }
+.mx-headcols { font-size: 10px; color: var(--muted); align-self: end; display: grid; grid-template-columns: 40px 72px 38px; padding-bottom: 2px; }
+.mx-headcols span:last-child { text-align: right; }
+.mx-proflab { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: var(--muted); }
+.mx-proftitle { color: var(--text); font-weight: 500; text-align: center; }
+.mx-mini { display: flex; flex-direction: column; gap: 2px; align-self: end; font-size: 10px; color: var(--muted); }
+.mx-minimap { border: 1px solid var(--border); border-radius: 4px; cursor: grab; touch-action: none; }
+.mx-tip { position: absolute; z-index: 5; pointer-events: none; background: #fff; border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.12); padding: 6px 8px; font-size: 11px; line-height: 1.45; max-width: 280px; white-space: nowrap; }
+.mx-tip .b { font-weight: 700; }
+.mx-tip .muted { color: var(--muted); }
+.mx-celllegend { display: grid; grid-template-columns: 30px 1fr; gap: 6px; align-items: center; font-size: 12px; }
+.mx-celllegend svg { width: 26px; height: 20px; }
+.mx-edit { border-color: #F0C88A; background: #FFFCF6; }
+.mx-overlay { position: fixed; inset: 0; background: rgba(28,31,36,.18); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.tabs { display: flex; gap: 4px; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.tabs button { border: 1px solid transparent; background: none; padding: 4px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.tabs button.on { background: var(--accent-bg); color: var(--accent-dark); font-weight: 700; }
+.panel > .panel { border: none; padding: 0; }
+.mx-cardempty { padding: 24px 0; text-align: center; }
+.mx-cards { align-items: start; }

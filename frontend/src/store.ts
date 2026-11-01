@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { RangeMode } from './lib/matrixColor';
 
 export type RefKind = 'median' | 'early';
 export type LayerColor = 't' | 's' | 'theta' | 'residual';
@@ -19,13 +20,13 @@ interface UIState {
   playLayer: number | null; // animation head (0-based), null = full bar shown
   playSpeed: number; // layers per second
   preset: { name: ViewPreset; nonce: number };
-  rollMetric: string;
-  rollSelection: string[]; // segment uids
+  matrixRange: RangeMode; // ② colour range: auto p2–p98 (shown) | fixed limits | whole equipment × product
+  matrixDim: boolean; // ② wash out weak / non-significant cells
+  matrixRolls: string[]; // ② selected roll ids for the profile comparison (≤ 5)
   dsVersion: number; // bumped when the active dataset changes → views remount and refetch
   loadJob: { id: string; minimized: boolean } | null; // running / last load job (modal lives outside the routes)
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
-  toggleRollSelection: (uid: string) => void;
   bumpDataset: () => void;
 }
 
@@ -43,17 +44,12 @@ export const useUI = create<UIState>((set) => ({
   playLayer: null,
   playSpeed: 120,
   preset: { name: 'iso', nonce: 0 },
-  rollMetric: 'Tilt',
-  rollSelection: [],
+  matrixRange: 'auto',
+  matrixDim: true,
+  matrixRolls: [],
   dsVersion: 0,
   loadJob: null,
   set: (p) => set(p),
-  bumpDataset: () => set((s) => ({ dsVersion: s.dsVersion + 1, rollSelection: [] })),
+  bumpDataset: () => set((s) => ({ dsVersion: s.dsVersion + 1, matrixRolls: [] })),
   setPreset: (name) => set((s) => ({ preset: { name, nonce: s.preset.nonce + 1 } })),
-  toggleRollSelection: (uid) =>
-    set((s) => {
-      const has = s.rollSelection.includes(uid);
-      const next = has ? s.rollSelection.filter((b) => b !== uid) : [...s.rollSelection, uid].slice(-3);
-      return { rollSelection: next };
-    }),
 }));

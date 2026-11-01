@@ -75,6 +75,39 @@ export interface DatasetInfo {
   created: string | null; updated: string | null; active: boolean; n_files: number;
 }
 
+// ---- ② roll matrix
+export type ColMode = 'bar' | 'norm' | 'cum';
+export type MatrixKind = 'categorical' | 'sequential' | 'diverging';
+export interface MatrixRow {
+  roll_id: string; start: string | null; end: string | null; epoch_id: string; epoch_ids: string[];
+  n_valid: number; n_ng: number; x_max: number; manual: string[]; n_cells: number; n: number;
+  mean: number | null; ci_lo: number | null; ci_hi: number | null; label_counts: Record<string, number>;
+}
+export interface MatrixCells {
+  row: number[]; x0: number[]; x1: number[]; uid: string[]; label: string[]; time: (string | null)[];
+  value: (number | null)[]; lo: (number | null)[]; hi: (number | null)[]; sig: number[]; shape: string[];
+  flags: number[]; n_layers: number[]; ref_layers: (number | null)[]; aborted: number[]; use: boolean[]; epoch_id: string[];
+}
+export interface AbortedSegment { label: string; n_layers: number; end_time: string | null }
+export interface ProfileBin { x0: number; x1: number; mean: number | null; lo: number | null; hi: number | null; n: number }
+export interface RollOverride {
+  kind: 'split' | 'merge'; uid: string; label: string | null; equip_id: string | null; product: string | null;
+  start_time: string | null; applied: boolean; reason: string;
+}
+export interface RollMatrix {
+  equip_id: string; product: string; metric: string; label: string; unit: string; kind: MatrixKind;
+  lower_is_worse: boolean; col_mode: ColMode;
+  axis: { unit: 'bar' | 'frac' | 'layers' | 'm'; max: number; pitch_mm: number | null; bin: number | null; ng_consumed: boolean };
+  roll_source: 'estimated' | 'roll_map' | 'none'; gap_minutes: number; gap_default: number; gap_overridden: boolean;
+  overrides: RollOverride[]; n_overrides: number;
+  rows: MatrixRow[]; cells: MatrixCells; aborted: AbortedSegment[][]; profile: ProfileBin[];
+  ranges: { auto: [number, number] | null; all: [number, number] | null }; floor: number | null;
+  epochs: EpochInfo[]; hist: { start: string | null; bin_minutes: number; counts: number[] };
+  period: string[] | null; n_rolls: number; n_bars: number; n_rolls_total: number;
+}
+export interface RollsUpdate { gap_minutes?: number; split_before?: string; merge_before?: string; undo?: string; reset?: boolean }
+export interface RollsResult { rolls_override: Record<string, unknown>; n_rolls: number; status: RollOverride[]; elapsed_s: number; timings: Record<string, number> }
+
 // ---- load jobs
 export type StageState = 'pending' | 'running' | 'done' | 'warn';
 export interface JobLog { t: number; level: 'info' | 'warn' | 'error' | 'dup' | 'ng'; msg: string; file: string | null }
@@ -152,6 +185,9 @@ export const api = {
   pooled: (eq: string, metric: string, k: number, product?: string | null) =>
     get<Pooled>(`/equipments/${encodeURIComponent(eq)}/pooled${q({ metric, k, product })}`),
   heatmap: (eq: string, param: string, product?: string | null) => get<Heatmap>(`/equipments/${encodeURIComponent(eq)}/heatmap${q({ param, product })}`),
+  matrix: (eq: string, p: { product?: string | null; metric: string; col_mode: ColMode; from?: string | null; to?: string | null }) =>
+    get<RollMatrix>(`/equipments/${encodeURIComponent(eq)}/matrix${q({ product: p.product, metric: p.metric, col_mode: p.col_mode, from: p.from, to: p.to })}`),
+  setRolls: async (ds: string, body: RollsUpdate) => { const r = await send<RollsResult>('POST', `/datasets/${ds}/rolls`, body); clearCache(); return r; },
   datasets: () => fetch(BASE + '/datasets').then((r) => r.json() as Promise<DatasetInfo[]>),
   activate: async (id: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${id}/activate`); clearCache(); return r; },
   renameDataset: (id: string, name: string) => send<DatasetInfo>('PATCH', `/datasets/${id}${q({ name })}`),
