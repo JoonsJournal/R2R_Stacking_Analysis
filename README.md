@@ -65,32 +65,72 @@ Windows 에 `make` 가 없으면 Makefile 의 명령을 그대로 친다: `git c
 
 ```bash
 make inspect FILES="$HOME/Desktop/StackerLayerData_XXXX_CL05A405MA5EU9B_20261023_FPValue.zip"
+cd backend && uv run python -m barshape.inspect "$HOME/Desktop/오늘 받은 폴더" --summary-only   # 폴더 전체 요약만
 # 이름에 공백이 있는 csv·폴더는 make 대신 직접 (따옴표로 감싸기):
 cd backend && uv run python -m barshape.inspect "$HOME/Desktop/StackerLayerData_XXXX_CL05A405MA5EU9B_2026-10-23 03_31_30_Bar8_FPValue.csv" "$HOME/Desktop/export 폴더"
 ```
 
-예 (합성 실형식 파일, 열 일부):
+옵션: `--summary-only` (파일별 표 없이 끝의 요약만), `--long` (파일마다 "열 : 값" 세로 출력 — 열이 많아 표가 넓을 때). 폴더를 주면 안의 zip/csv 를 모두 본다.
+
+예 (합성 실형식 파일, `--long` 한 파일):
 ```
-file                                        format              encoding  time_format                 row_order active_fp        segments layers     even_odd_dx even_odd_dy design_dx design_dy nominal
-…_2026-10-24 13_20_00_Bar21_FPValue.csv     stacker_fpvalue_v1  cp949     YYYY-MM-DD 오전/오후 h:mm:ss  desc      FP1+FP2+FP3+FP4  1        600        -1100.0     -0.0        -1100.0   0.0       default (기본값)
-…_2026-10-24 15_05_00_Bar27_FPValue.csv     stacker_fpvalue_v1  cp949     YYYY-MM-DD 오전/오후 h:mm:ss  desc      FP1+FP2+FP3+FP4  3        40+85+600  -1100.1     0.0         -1100.0   0.0       default (기본값)
+file            : StackerLayerData_R2R01_CL10B106KP8NNNC_2026-10-23 14_51_25_Bar6_FPValue.csv
+equip           : R2R01
+product         : CL10B106KP8NNNC
+file_ts         : 2026-10-23 14:51:25
+bar_no          : 6
+format          : stacker_fpvalue_v1
+encoding        : utf-8-sig
+time_format     : YYYY-MM-DD HH:mm:ss(.fff)
+row_order       : desc
+active_fp       : FP1+FP2+FP3+FP4
+segments        : 1
+layers          : 590
+even_odd_dx     : -1100.0
+even_odd_dy     : 0.0
+design_dx       : -1100.0
+sigma_resid     : 1.53
+sigma_diff      : 0.77
+scale_limit_ppm : 45
+cycle_s         : 1.50
+nominal         : default (기본값)
 ```
 
 | 열 | 읽는 법 | 기대값 / 다르면 |
 |---|---|---|
-| `format` | 파일명·헤더로 판별한 포맷 | `stacker_fpvalue_v1`. 비어 있고 note 가 "격리: 파일명 규칙 불일치/헤더 불일치" 면 → 2단계 yaml 의 `file_regex` · `header` |
+| `equip` `product` `file_ts` `bar_no` | 파일명 파싱 결과. 품번 = **날짜 바로 앞 토큰**, 설비 = 그 앞 전부(밑줄 포함 가능) | 설비·품번이 뒤바뀌거나 잘리면 → 2단계 yaml `file_regex` |
+| `format` | 파일명·헤더로 판별한 포맷 | `stacker_fpvalue_v1`. 비어 있고 note 가 "격리: 파일명 규칙 불일치/헤더 불일치" 면 → yaml `file_regex` · `header` |
 | `encoding` | 성공한 디코딩 | `utf-8-sig` 또는 `cp949`. "인코딩 판별 실패" 면 → yaml `encodings` 에 추가 |
-| `time_format` | StackTime 이 맞은 형식 후보 | 하나로 나와야 함. "StackTime 형식 판별 실패 (예: '…')" 면 그 예시 문자열을 보고 yaml `time_formats` 에 후보 추가 |
-| `row_order` | 파일 안 LayerNum 순서 | `desc`(헤더 다음이 마지막 층). `asc`/`mixed` 면 note 경고 — 재시작 파일이면 `mixed` 가 정상일 수 있음 |
-| `active_fp` | 값이 0/빈칸이 아닌 채널 | `FP1+FP2+FP3+FP4`. **FP5/FP6 이 나오면** 그 채널이 실제로 쓰인다는 뜻 → 설계 좌표를 2단계 `channel_xy_um` 에 넣어야 분해에 쓰인다(없으면 무시하고 플래그) |
+| `time_format` | StackTime 이 맞은 형식 후보 | 하나로 나와야 함. "StackTime 형식 판별 실패 (예: '…')" 면 그 예시를 보고 yaml `time_formats` 에 후보 추가 |
+| `row_order` | 파일 안 LayerNum 순서 | `desc`(헤더 다음이 마지막 층). 재시작 파일은 `mixed` 가 정상일 수 있음 |
+| `active_fp` | 값이 0/빈칸이 아닌 채널 | `FP1+FP2+FP3+FP4`. **FP5/FP6 이 나오면** 실제로 쓰이는 채널 → 설계 좌표를 `channel_xy_um` 에 넣어야 분해에 쓰인다 |
 | `segments` / `layers` | 재시작으로 나뉜 세그먼트 수와 각 층수 | 보통 `1` / `600`. `3` / `40+85+600` 이면 앞 두 개가 NG(중단분), 마지막이 유효 bar |
-| `dx_range` / `dy_range` | 유효 세그먼트의 DX/DY 범위(µm 가정) | 수백 µm 범위면 µm 로 보인다. 수만이면 단위(nm/px) 의심 → `pattern_nominal` `unit` 메모 후 질문 목록 |
-| `even_odd_dx` / `even_odd_dy` | 짝수층 − 홀수층 중앙값 차 (모서리 채널 평균) | **≈ −1100 / 0** 이면 홀짝 오프셋 사양과 일치. 다른 값(예: −1250)이면 품번 설계값이 다른 것 → 2단계 `parity_offset_um` |
+| `dx_range` / `dy_range` | 유효 세그먼트의 DX/DY 범위(µm 가정) | 수백 µm 범위면 µm 로 보인다. 수만이면 단위(nm/px) 의심 |
+| `even_odd_dx` / `even_odd_dy` | 짝수층 − 홀수층 중앙값 차 (모서리 채널 평균) | **≈ −1100 / 0** 이면 사양과 일치. 다르면(예: −1250) 품번 설계값이 다름 → `parity_offset_um` |
 | `design_dx` / `design_dy` | 지금 적용될 설계 홀짝 오프셋 | even_odd 와 비슷해야 함. 차이는 웹에서 Parity offset error 로 나온다 |
-| `nominal` | 사용될 설계값 파일 | `default (기본값)` 이면 그 품번 파일이 없다는 뜻 → 2단계에서 `{품번}.json` 생성 |
+| `sigma_resid` | 4점 아핀 분해 잔차 RMS ≈ **좌표 하나의 측정 잡음 σ** (µm) | 합성은 1.5. 크면 카메라 잡음 또는 축 불일치(설계서 4.6) |
+| `sigma_diff` | 중심 t 의 1차 차분 MAD×1.4826/√2 ≈ **층 중심의 잡음** (µm, 4점 평균이라 이상적으로 σ/2) | sigma_resid 의 약 절반이면 잡음이 층마다 독립. 훨씬 크면 층 간 실제 흔들림(랜덤 오차)이 있다 |
+| `scale_limit_ppm` | 그 σ·a·b·층수에서 단일 bar 로 호리병/배럴을 확정(\|t\|>3)할 수 있는 최소 진폭(백색 잡음 가정) | 합성 σ=1.5 µm, a=b=5 mm, 600층 ≈ 44 ppm. 실데이터 값이 기준이 된다 — 더 작은 변화는 ③ 풀링으로 |
+| `cycle_s` | 층당 적층 시간 = (마지막 − 첫 StackTime)/(층수 − 1) | 장비 사이클과 비교. 초 단위 기록이어도 정확 |
+| `nominal` | 사용될 설계값 파일 | `default (기본값)` 이면 그 품번 파일이 없다 → 2단계에서 `{품번}.json` 생성 |
 | `note` | 경고 | "파일명 시각과 첫 층 시각 차이 N분" → 시계 차이 또는 시각 형식 해석 오류 |
 
-체크리스트: ☐ 모든 csv 가 `stacker_fpvalue_v1` ☐ 시각 형식 하나로 판별 ☐ 인코딩 판별 ☐ FP5/6 사용 여부 ☐ 짝−홀 차 ≈ −1100 µm(품번별) ☐ 층수(대부분 같은 값) ☐ 재시작 파일의 세그먼트 분할이 기대와 같음.
+**끝의 요약 블록** (설비 × 품번마다, 중복 판정 전 파일 기준):
+```
+[R2R01 · CL05A405MA5EU9B] 파일 61 · 유효 bar 61 · 재시작 파일 1
+  인코딩      : utf-8-sig ×61
+  시각 형식   : YYYY-MM-DD HH:mm:ss(.fff) ×61
+  활성 FP     : FP1+FP2+FP3+FP4 ×61
+  층수 분포   : 600 ×61
+  짝−홀 중앙값: DX -1100.0 · DY 0.0 µm
+  잡음 σ      : σ_resid 1.50 µm · σ_diff 0.75 µm → 단일 bar Scale-profile 검출 한계 ≈ 43 ppm (|t|>3)
+  사이클 타임 : 층당 1.50 s
+  bar 사이 빈 시간: 중앙값 2.5분 · 최대 1092.5분 · ≥60분 2회 (롤 경계 후보) · 분포 0–10분 ×57, …, 120–inf분 ×2
+```
+- **층수 분포** 의 최빈값이 기준 층수가 된다. 소수의 다른 값은 층수 불일치 bar 다.
+- **bar 사이 빈 시간** 은 같은 설비·품번에서 한 bar 의 마지막 층과 다음 bar 의 첫 층 사이 시간이다. 롤 교체(또는 야간 정지)가 이 분포에서 뚜렷이 떨어진 큰 값으로 보이면, 그 사이에 `loader.json` `roll_gap_minutes`(기본 60)를 둔다. 60분 근처에 값이 몰려 있으면 기준을 옮겨야 롤이 잘못 쪼개지지 않는다.
+
+체크리스트: ☐ 설비·품번 파싱이 맞음 ☐ 모든 csv 가 `stacker_fpvalue_v1` ☐ 시각 형식 하나로 판별 ☐ 인코딩 판별 ☐ FP5/6 사용 여부 ☐ 짝−홀 차 ≈ −1100 µm(품번별) ☐ 층수(대부분 같은 값) ☐ 재시작 파일의 세그먼트 분할이 기대와 같음 ☐ σ 와 검출 한계 기록(임계값 재보정의 출발점) ☐ bar 사이 빈 시간 분포로 롤 경계 기준 확인.
 
 ### 2단계 — 설정 수정 (필요할 때만)
 

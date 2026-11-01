@@ -3,9 +3,11 @@ name: stacker_fpvalue_v1
 description: "StackerLayerData FPValue (15 columns, rows newest layer first)"
 
 # Day archive: StackerLayerData_{EQUIP}_{PRODUCT}_{YYYYMMDD}_FPValue.zip (several csv inside)
-container_regex: '^StackerLayerData_(?P<equip>.+?)_(?P<product>[^_]+)_(?P<date>\d{8})_FPValue\.zip$'
-# One bar per csv. EQUIP is free text, Bar number is not zero-padded, the time has a space.
-file_regex: '^StackerLayerData_(?P<equip>.+?)_(?P<product>[^_]+)_(?P<ts>\d{4}-\d{2}-\d{2} \d{2}_\d{2}_\d{2})_Bar(?P<bar>\d+)_FPValue\.csv$'
+# PRODUCT is fixed as the single token right before the date; EQUIP is everything before it
+# (greedy, so equipment codes may contain underscores, e.g. STK_02_A).
+container_regex: '^StackerLayerData_(?P<equip>.+)_(?P<product>[^_]+)_(?P<date>\d{8})_FPValue\.zip$'
+# One bar per csv. Bar number is not zero-padded, the time has a space.
+file_regex: '^StackerLayerData_(?P<equip>.+)_(?P<product>[^_]+)_(?P<ts>\d{4}-\d{2}-\d{2} \d{2}_\d{2}_\d{2})_Bar(?P<bar>\d+)_FPValue\.csv$'
 file_ts_format: '%Y-%m-%d %H_%M_%S'
 
 columns:

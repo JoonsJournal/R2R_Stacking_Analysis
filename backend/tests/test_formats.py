@@ -2,7 +2,7 @@
 
 import io
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +12,17 @@ from barshape import formats, inspect, segments
 from stacker_fixtures import fname, stacker_csv
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize("equip", ["XXXX", "STK_02", "R2R 01_A_B", "A_B_C_D"])
+def test_equipment_codes_with_underscores(equip):
+    spec, g = formats.match_name(fname(equip=equip, product="CL05A405MA5EU9B", bar=12))
+    assert (g["equip"], g["product"], g["bar"]) == (equip, "CL05A405MA5EU9B", "12")
+    zg = formats.formats()["stacker_fpvalue_v1"].container_re.match(
+        f"StackerLayerData_{equip}_CL05A405MA5EU9B_20261023_FPValue.zip").groupdict()
+    assert (zg["equip"], zg["product"], zg["date"]) == (equip, "CL05A405MA5EU9B", "20261023")
+    raw = formats.read_bytes(fname(equip=equip), stacker_csv(runs=(30,)))
+    assert raw.equip == equip and raw.product == "CL05A405MA5EU9B"
 
 
 def test_filename_patterns():
@@ -139,6 +150,7 @@ def test_inspect_cli(tmp_path, capsys):
     rows = inspect.inspect_paths([z, c], ROOT / "data" / "meta")
     r1 = next(r for r in rows if r["file"] == fname(bar=1))
     assert r1["container"] == z.name
+    assert (r1["equip"], r1["product"], r1["file_ts"], r1["bar_no"]) == ("XXXX", "CL05A405MA5EU9B", "2026-10-23 03:31:30", "1")
     assert r1["format"] == "stacker_fpvalue_v1" and r1["segments"] == "2" and r1["layers"] == "137+600"
     assert r1["active_fp"] == "FP1+FP2+FP3+FP4" and r1["row_order"] == "desc"
     assert abs(float(r1["even_odd_dx"]) + 1100) < 1 and abs(float(r1["even_odd_dy"])) < 1
@@ -148,3 +160,31 @@ def test_inspect_cli(tmp_path, capsys):
     assert next(r for r in rows if r["file"].endswith("broken.csv"))["note"].startswith("격리")
     for col in inspect.COLUMNS:
         assert col in out.splitlines()[0]
+    assert "== 요약" in out and "[XXXX · CL05A405MA5EU9B] 파일 2 · 유효 bar 2 · 재시작 파일 1" in out
+    assert "층수 분포   : 100 ×1, 600 ×1" in out
+
+
+def test_inspect_noise_and_summary(tmp_path, capsys):
+    """σ=1.5 µm per coordinate in the fixture: σ_resid ≈ 1.5, σ_diff (t = mean of 4) ≈ 0.75,
+    Scale-profile limit at 600 layers, a=b=5000 µm ≈ 44 ppm (D2 4.3); cycle time and gaps."""
+    t0 = datetime(2026, 10, 23, 8, 0, 0)
+    for i, (start, runs) in enumerate([(t0, (600,)), (t0 + timedelta(minutes=70), (600,)),
+                                        (t0 + timedelta(hours=4), (600,))]):
+        (tmp_path / fname(ts=start, bar=i + 1)).write_bytes(stacker_csv(runs=runs, start=start, seed=i, dt_s=6.0))
+    rows = inspect.inspect_paths([tmp_path], ROOT / "data" / "meta")
+    for r in rows:
+        assert abs(float(r["sigma_resid"]) - 1.5) < 0.1
+        assert abs(float(r["sigma_diff"]) - 0.75) < 0.08
+        assert abs(float(r["scale_limit_ppm"]) - 44) < 4
+        assert float(r["cycle_s"]) == pytest.approx(6.0)
+    g, = inspect.summarize(rows)
+    assert g["files"] == 3 and g["valid_bars"] == 3 and g["layers"] == {600: 3}
+    assert g["gaps_over_60"] == 1 and g["gap_min_median"] == pytest.approx((10 + 110) / 2, abs=0.5)  # bars last 60 min
+    assert abs(g["even_odd_dx"] + 1100) < 1
+    inspect.main([str(tmp_path), "--summary-only", "--meta", str(ROOT / "data" / "meta")])
+    out = capsys.readouterr().out
+    assert "file " not in out.splitlines()[0] and "≥60분 1회" in out and "층당 6.00 s" in out
+    inspect.main([str(tmp_path), "--long", "--meta", str(ROOT / "data" / "meta")])
+    out = capsys.readouterr().out
+    first = out.split("\n\n")[0].splitlines()
+    assert first[0].startswith("file") and any(l.startswith("sigma_resid") and ": 1." in l for l in first)

@@ -1,6 +1,6 @@
 # D1 데이터 스키마·로드 규칙 — v0.1
 
-구현: `backend/barshape/formats/`, `segments.py`, `dedup.py`, `rolls.py`, `reference.py`, `dataset.py`, `backend/app/jobs/` (engine 0.3.0, git tag `v0.3-loader`).
+구현: `backend/barshape/formats/`, `inspect.py`, `segments.py`, `dedup.py`, `rolls.py`, `reference.py`, `dataset.py`, `backend/app/jobs/` (engine 0.3.0, git tag `v0.3-loader`).
 상위 문서: 설계서 v0.3 3장(데이터 모델). 지수 정의는 [D2](D2_shape_index_spec.md). 회사 PC 에서의 점검 절차는 README "회사에서 테스트하는 방법".
 
 > 이 문서의 "확정" 항목은 사용자가 확인한 설비 사실이다. `[확인필요]` 는 설정 파일의 값으로만 두고 코드에 넣지 않았다(10절).
@@ -13,7 +13,7 @@
 |---|---|---|
 | 묶음 | 일 단위 zip `StackerLayerData_{EQUIP}_{PRODUCT}_{YYYYMMDD}_FPValue.zip` (안에 csv 여러 개) | 없음 |
 | 파일 1개 | bar 1개: `StackerLayerData_{EQUIP}_{PRODUCT}_{YYYY-MM-DD HH_mm_ss}_Bar{N}_FPValue.csv` | `EQnn_BARnnnn.csv` |
-| 파일명 정규식 | `^StackerLayerData_(?P<equip>.+?)_(?P<product>[^_]+)_(?P<ts>\d{4}-\d{2}-\d{2} \d{2}_\d{2}_\d{2})_Bar(?P<bar>\d+)_FPValue\.csv$` — EQUIP 자유 문자열(밑줄 가능), PRODUCT=품번(밑줄 없음), Bar 0패딩 없음, 공백 포함 | `^(?P<equip>EQ\d{2})_BAR(?P<bar>\d{4})\.csv$` |
+| 파일명 정규식 | `^StackerLayerData_(?P<equip>.+)_(?P<product>[^_]+)_(?P<ts>\d{4}-\d{2}-\d{2} \d{2}_\d{2}_\d{2})_Bar(?P<bar>\d+)_FPValue\.csv$` — PRODUCT = **날짜 바로 앞 토큰**(밑줄 없음), EQUIP = 그 앞 전부(greedy, 밑줄 가능), Bar 0패딩 없음, 공백 포함 | `^(?P<equip>EQ\d{2})_BAR(?P<bar>\d{4})\.csv$` |
 | 컬럼 | 15: `LayerNum, LayerGrad, FP1_DX, FP1_DY, …, FP6_DX, FP6_DY, StackTime` | 9: `Stacking_num, FP1_X, …, FP4_Y` |
 | 행 순서 | 헤더 다음이 **마지막 층**, 맨 아래가 LayerNum 1 (내림차순). 끝에 빈 행 가능 | 오름차순 |
 | LayerGrad | 층 상태 A/B/C/D — 문자열로 보존만, 분석에 쓰지 않음 | 없음 |
