@@ -9,6 +9,7 @@ import cfgJson from '../../config/layer_heatmap.json';
 import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
 import { DIV_STOPS, rgbAt, type Scale, SEQ_STOPS } from '../../lib/matrixColor';
+import { layerScale } from '../../lib/layerScale';
 import { fitKx } from './matrixUtil';
 
 type ParamCfg = { label: string; unit: string; kind: 'diverging' | 'sequential'; max: number };
@@ -32,13 +33,6 @@ function toGrid(d: RollLayers, nCols: number, L: number): Grid {
   return { nCols, L, v, bars, title: d.roll_id, sub: d.start ? d.start.replace('T', ' ').slice(5, 16) : '' };
 }
 
-function pct(vals: Float32Array[], q: number[], abs = false): number[] {
-  const all: number[] = [];
-  vals.forEach((a) => a.forEach((x) => { if (Number.isFinite(x)) all.push(abs ? Math.abs(x) : x); }));
-  if (!all.length) return q.map(() => 0);
-  all.sort((a, b) => a - b);
-  return q.map((p) => all[Math.min(all.length - 1, Math.floor(p * all.length))]);
-}
 
 export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   eq: string; product: string; rolls: string[]; fallback: boolean;
@@ -71,16 +65,8 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
 
   const c = CFG[param];
   // one colour range for every selected roll (never per roll)
-  const scale = useMemo<Scale>(() => {
-    if (view === 'diff' && diff) {
-      const m = rangeMode === 'fixed' ? c.max : pct([diff.v], [0.98], true)[0] || 1;
-      return { kind: 'diverging', lo: -m, hi: m, invert: false };
-    }
-    if (rangeMode === 'fixed') return c.kind === 'diverging' ? { kind: 'diverging', lo: -c.max, hi: c.max, invert: false } : { kind: 'sequential', lo: 0, hi: c.max, invert: false };
-    const [p2, p98] = pct(grids.map((g) => g.v), [0.02, 0.98]);
-    if (c.kind === 'diverging') { const m = Math.max(Math.abs(p2), Math.abs(p98)) || 1; return { kind: 'diverging', lo: -m, hi: m, invert: false }; }
-    return { kind: 'sequential', lo: 0, hi: p98 || 1, invert: false };
-  }, [grids, diff, view, rangeMode, c]);
+  const scale = useMemo<Scale>(() => layerScale(grids.map((g) => g.v), c.kind, rangeMode, c.max, view === 'diff' && diff ? diff.v : null),
+    [grids, diff, view, rangeMode, c]);
 
   // keyboard ←/→ and play in the one-at-a-time view
   useEffect(() => {

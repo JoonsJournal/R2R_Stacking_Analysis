@@ -408,7 +408,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   // a drag selection refers to cells of one response: drop it when the data changes
   useEffect(() => { sel.current = null; setSelInfo(null); onSelect(null); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // [맞춤] = initial view: all columns of the longest roll in the width (bar cells ≤ 72 px,
+  // [맞춤] = initial view: all columns of the longest roll in the width (bar cells ≤ 200 px,
   // bar 1 at the right edge, spare width left), 24 px rows from the first roll
   const fit = useCallback(() => {
     view.current = clamp({ vx: 0, vy: 0, kx: fitKx(m.col_mode, W, xMax), ky: ROW_PX });

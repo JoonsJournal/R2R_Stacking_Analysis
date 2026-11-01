@@ -72,7 +72,7 @@ export function epochTitle(e: EpochInfo): string {
 export const POOLED_FOR: Record<string, string> = { Tilt: 'tilt', Bow: 'bow', Scale: 'scale_profile', Twist: 'twist' };
 
 
-export const MAX_COL_PX = 72;
+export const MAX_COL_PX = 200;
 
 /** px per axis unit that fits the whole x range into W (bar mode: cells capped at MAX_COL_PX). */
 export function fitKx(colMode: 'bar' | 'norm' | 'cum', W: number, xMax: number): number {
