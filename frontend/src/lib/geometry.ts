@@ -95,3 +95,83 @@ export function indexOfLayer(L: LayerSeries, num: number): number {
   for (let i = 0; i < L.layer_idx.length; i++) if (Math.abs(L.layer_idx[i] - num) < Math.abs(L.layer_idx[best] - num)) best = i;
   return best;
 }
+
+// ---------------------------------------------------------------- views and fits (pure, unit-tested)
+
+export type ViewName = 'front' | 'side' | 'top' | 'iso';
+/** Direction from the target to the camera per preset (scene: x = MD, y = height, z = −CD). */
+export const VIEW_DIRS: Record<ViewName, [number, number, number]> = {
+  front: [0, 0, 1], side: [1, 0, 0], top: [0, 1, 0.0001], iso: [30, 24, 34],
+};
+type V3 = [number, number, number];
+const norm = (v: V3): V3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** Screen right / up unit vectors of an orthographic camera looking along −dir (three.js lookAt). */
+export function viewBasis(view: ViewName): { right: V3; up: V3 } {
+  const z = norm(VIEW_DIRS[view]);
+  const worldUp: V3 = Math.abs(z[1]) > 0.99 ? [0, 0, -1] : [0, 1, 0];
+  const right = norm(cross(worldUp, z));
+  return { right, up: cross(z, right) };
+}
+
+/** Scene points (mm) of a bar at exaggeration X: every layer's four corners at slab bottom and top
+ *  (design arms + optional true-scale parity offset + X·d) and the design frame at 0 and full height. */
+export function stackPoints(L: LayerSeries, arms: Pt[], X: number, pitch: number, parity?: ParityOffset | null, maxLayers = 600): V3[] {
+  const n = L.layer_idx.length;
+  const stride = Math.max(1, Math.ceil(n / maxLayers));
+  const out: V3[] = [];
+  const H = stackHeight(L, pitch);
+  for (const [x, y] of arms) { out.push([x / 1000, 0, -y / 1000], [x / 1000, H, -y / 1000]); }
+  for (let k = 0; k < n; k += stride) {
+    const o = parity ? (L.layer_idx[k] % 2 === 0 ? parity.even : parity.odd) : [0, 0];
+    const y0 = (L.layer_idx[k] - 1) * pitch;
+    for (let i = 0; i < 4; i++) {
+      const px = (arms[i][0] + o[0] + X * L.d[`${CORNERS[i]}_x`][k]) / 1000;
+      const pz = -(arms[i][1] + o[1] + X * L.d[`${CORNERS[i]}_y`][k]) / 1000;
+      out.push([px, y0, pz], [px, y0 + pitch * 0.8, pz]);
+    }
+  }
+  return out;
+}
+
+/** Projected width / height (scene mm) of points seen from a preset view. */
+export function projectedExtent(points: V3[], view: ViewName): { w: number; h: number } {
+  const { right, up } = viewBasis(view);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of points) {
+    const x = p[0] * right[0] + p[1] * right[1] + p[2] * right[2];
+    const y = p[0] * up[0] + p[1] * up[1] + p[2] * up[2];
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return { w: x1 - x0, h: y1 - y0 };
+}
+
+export interface FitPanel { W: number; H: number; padTop: number; padBottom: number; margin: number }
+
+/** True when, at exaggeration X, the auto-fit is limited by height (the stack still fills the panel). */
+export function heightLimited(L: LayerSeries, arms: Pt[], X: number, pitch: number, parity: ParityOffset | null, view: ViewName, p: FitPanel): boolean {
+  const { w, h } = projectedExtent(stackPoints(L, arms, X, pitch, parity), view);
+  return p.W / (w * (1 + 2 * p.margin)) >= Math.max(10, p.H - p.padTop - p.padBottom) / h;
+}
+
+/** Largest X in [1, 500] that keeps the fit height-limited (unrounded); null when the bar has no deviation. */
+export function solveExaggeration(L: LayerSeries, arms: Pt[], pitch: number, parity: ParityOffset | null, view: ViewName, p: FitPanel): number | null {
+  let dmax = 0;
+  for (const c of CORNERS) for (const ax of ['x', 'y']) for (const v of L.d[`${c}_${ax}`]) dmax = Math.max(dmax, Math.abs(v));
+  if (!(dmax > 0)) return null;
+  const ok = (X: number) => heightLimited(L, arms, X, pitch, parity, view, p);
+  if (!ok(1)) return 1;
+  if (ok(500)) return 500;
+  let lo = 1, hi = 500;
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; }
+  return lo;
+}
+
+/** [XY 맞춤]: solveExaggeration rounded down to two significant digits; 200 when there is no deviation. */
+export function fitExaggeration(L: LayerSeries, arms: Pt[], pitch: number, parity: ParityOffset | null, view: ViewName, p: FitPanel): number {
+  const x = solveExaggeration(L, arms, pitch, parity, view, p);
+  if (x == null) return 200;
+  const e = 10 ** (Math.floor(Math.log10(x)) - 1);
+  return Math.max(1, Math.min(500, Math.floor(x / e) * e));
+}

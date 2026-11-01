@@ -1,4 +1,4 @@
-import { Html, Line, OrbitControls } from '@react-three/drei';
+import { Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -6,7 +6,8 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { BarDetail } from '../../api';
 import { colorAt, type ColorSpec, SUSPECT } from '../../lib/colors';
 import {
-  buildSlabPositions, CORNER_COLORS, cornerArms, K_COLOR, layerPitchMm, layerY, planCorners, stackHeight, TRIS_PER_LAYER,
+  buildSlabPositions, CORNER_COLORS, cornerArms, K_COLOR, layerPitchMm, layerY, planCorners, stackHeight, stackPoints,
+  TRIS_PER_LAYER, VIEW_DIRS,
 } from '../../lib/geometry';
 import type { Pt } from '../../lib/stats';
 import { useUI, type ViewPreset } from '../../store';
@@ -27,23 +28,22 @@ interface Props {
 }
 
 export const FIT_MARGIN = 0.08;
-const DIRS: Record<ViewPreset, [number, number, number]> = {
-  front: [0, 0, 1], side: [1, 0, 0], top: [0, 1, 0.0001], iso: [30, 24, 34],
-};
+const DIRS: Record<ViewPreset, [number, number, number]> = VIEW_DIRS;
 
-/** Orthographic camera fitted to the bar's bounding box (8 % margin) along the current view direction;
- * re-fits on preset, panel size, Z scale, XY exaggeration, section mode and [맞춤]. */
-function FitRig({ box, controls, nonce, onYMap, yAxis, padPx }: {
-  box: THREE.Box3; controls: React.RefObject<OrbitControlsImpl | null>; nonce: string;
+/** Camera fitted to the bar's actual points (every layer corner + design frame, 8 % margin) along the
+ * current view direction — orthographic, or perspective in the iso view when enabled; re-fits on
+ * preset, panel size, Z scale, XY exaggeration, section mode, projection and [맞춤]. */
+function FitRig({ pts, controls, nonce, onYMap, yAxis, padPx }: {
+  pts: THREE.Vector3[]; controls: React.RefObject<OrbitControlsImpl | null>; nonce: string;
   onYMap?: (m: LayerYMap) => void; yAxis: [number, number]; padPx?: [number, number];
 }) {
   const preset = useUI((s) => s.preset);
   const { camera, size } = useThree();
   const lastPreset = useRef<number>(-1);
   useEffect(() => {
-    const cam = camera as THREE.OrthographicCamera;
+    const cam = camera as THREE.OrthographicCamera | THREE.PerspectiveCamera;
     const ctl = controls.current;
-    const target = box.getCenter(new THREE.Vector3());
+    const target = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
     let dir: THREE.Vector3;
     if (lastPreset.current !== preset.nonce || !ctl) {
       dir = new THREE.Vector3(...DIRS[preset.name]).normalize();
@@ -53,14 +53,30 @@ function FitRig({ box, controls, nonce, onYMap, yAxis, padPx }: {
     }
     cam.up.set(0, 1, 0);
     if (Math.abs(dir.y) > 0.99) cam.up.set(0, 0, -1);
+    if ((cam as THREE.PerspectiveCamera).isPerspectiveCamera) {
+      // perspective (iso only): distance from the bounding sphere, symmetric margins
+      const pc = cam as THREE.PerspectiveCamera;
+      const sphere = new THREE.Sphere();
+      new THREE.Box3().setFromPoints(pts).getBoundingSphere(sphere);
+      const fovV = THREE.MathUtils.degToRad(pc.fov);
+      const fovH = 2 * Math.atan(Math.tan(fovV / 2) * (size.width / size.height));
+      const dist = (sphere.radius * (1 + FIT_MARGIN)) / Math.sin(Math.min(fovV, fovH) / 2);
+      pc.position.copy(sphere.center).addScaledVector(dir, dist);
+      pc.up.copy(cam.up);
+      pc.lookAt(sphere.center);
+      pc.near = Math.max(0.01, dist - sphere.radius * 3); pc.far = dist + sphere.radius * 3;
+      pc.updateProjectionMatrix();
+      if (ctl) { ctl.target.copy(sphere.center); ctl.update(); }
+      return;
+    }
     cam.position.copy(target).addScaledVector(dir, 200);
     cam.lookAt(target);
     cam.updateMatrixWorld();
-    // extents of the box corners in camera space
+    // extents of the actual points in camera space
     const inv = cam.matrixWorldInverse;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
-      const p = new THREE.Vector3(x, y, z).applyMatrix4(inv);
+    for (const q of pts) {
+      const p = q.clone().applyMatrix4(inv);
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
     }
     // centre the projected box
@@ -69,10 +85,11 @@ function FitRig({ box, controls, nonce, onYMap, yAxis, padPx }: {
     const shift = right.multiplyScalar((x0 + x1) / 2).add(up.multiplyScalar((y0 + y1) / 2));
     target.add(shift);
     cam.position.add(shift);
+    const oc = cam as THREE.OrthographicCamera;
     const [top, bottom] = padPx ?? [size.height * FIT_MARGIN, size.height * FIT_MARGIN];
-    cam.zoom = Math.min(size.width / ((x1 - x0) * (1 + 2 * FIT_MARGIN)), Math.max(10, size.height - top - bottom) / (y1 - y0));
+    oc.zoom = Math.min(size.width / ((x1 - x0) * (1 + 2 * FIT_MARGIN)), Math.max(10, size.height - top - bottom) / (y1 - y0));
     // asymmetric margins: centre the box in the band [top, height − bottom]
-    const lift = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).multiplyScalar((top - bottom) / 2 / cam.zoom);
+    const lift = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).multiplyScalar((top - bottom) / 2 / oc.zoom);
     target.add(lift);
     cam.position.add(lift);
     cam.updateProjectionMatrix();
@@ -86,8 +103,8 @@ function FitRig({ box, controls, nonce, onYMap, yAxis, padPx }: {
     if (!onYMap) return;
     const proj = (y: number) => ((1 - new THREE.Vector3(0, y, 0).project(camera).y) / 2) * size.height;
     let top = Infinity, bottom = -Infinity;
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
-      const sy = ((1 - new THREE.Vector3(x, y, z).project(camera).y) / 2) * size.height;
+    for (const q of pts) {
+      const sy = ((1 - q.clone().project(camera).y) / 2) * size.height;
       top = Math.min(top, sy); bottom = Math.max(bottom, sy);
     }
     const m = { y1: proj(yAxis[0]), yN: proj(yAxis[1]), boxTop: top, boxBottom: bottom };
@@ -248,24 +265,31 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
   const h = layerPitchMm(L, detail.nominal, zScale);
   const H = stackHeight(L, h);
   const sectionMode = useUI((s) => s.sectionMode);
-  // bounding box: the exaggerated plan of every layer ∪ the design frame, full stack height
-  const box = useMemo(() => {
+  const preset = useUI((s) => s.preset.name);
+  const persp = useUI((s) => s.perspective) && preset === 'iso'; // front / side / top stay orthographic
+  // fit set: every layer's corners (bottom + top of the slab) ∪ the design frame — the same points as fitExaggeration
+  const pts = useMemo(() => stackPoints(L, arms, exaggeration, h, stagger ? po : null).map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    [L, arms, exaggeration, h, stagger, po]);
+  const ext = useMemo(() => {
     let mx = 0, mz = 0;
-    for (const q of [arms, ...plan]) for (const [x, y] of q) { mx = Math.max(mx, Math.abs(x)); mz = Math.max(mz, Math.abs(y)); }
-    return new THREE.Box3(new THREE.Vector3(-mx / 1000, 0, -mz / 1000), new THREE.Vector3(mx / 1000, H, mz / 1000));
-  }, [arms, plan, H]);
-  const nonce = `${zScale}|${exaggeration}|${stagger}|${sectionMode}|${props.fitNonce ?? 0}|${detail.uid}`;
+    for (const p of pts) { mx = Math.max(mx, Math.abs(p.x)); mz = Math.max(mz, Math.abs(p.z)); }
+    return [mx, mz] as [number, number];
+  }, [pts]);
+  const nonce = `${zScale}|${exaggeration}|${stagger}|${sectionMode}|${props.fitNonce ?? 0}|${detail.uid}|${persp}`;
   const yAxis: [number, number] = [layerY(L, 0, h) + h * 0.4, layerY(L, n - 1, h) + h * 0.4];
   return (
-    <Canvas data-testid="bar-canvas" orthographic camera={{ position: [30, 24, 34], zoom: 20, near: -1000, far: 1000 }} dpr={[1, 2]} frameloop={props.mini ? 'demand' : 'always'}>
+    <Canvas data-testid="bar-canvas" data-projection={persp ? 'perspective' : 'orthographic'} dpr={[1, 2]} frameloop={props.mini ? 'demand' : 'always'}>
+      {persp
+        ? <PerspectiveCamera key="p" makeDefault fov={35} position={[30, 24, 34]} near={0.1} far={2000} />
+        : <OrthographicCamera key="o" makeDefault zoom={20} position={[30, 24, 34]} near={-1000} far={1000} />}
       <ambientLight intensity={0.75} />
       <directionalLight position={[20, 30, 15]} intensity={0.9} />
       <directionalLight position={[-15, 10, -20]} intensity={0.35} />
       <Stack {...props} plan={plan} h={h} />
       <Ghost arms={arms} H={H} />
-      {!props.mini && <Axes ext={[box.max.x, box.max.z]} />}
-      <OrbitControls ref={controls} enableDamping={!props.mini} makeDefault />
-      <FitRig box={box} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />
+      {!props.mini && <Axes ext={ext} />}
+      <OrbitControls key={persp ? 'p' : 'o'} ref={controls} enableDamping={!props.mini} makeDefault />
+      <FitRig key={persp ? 'fp' : 'fo'} pts={pts} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />
       {!props.mini && <Player n={n} />}
     </Canvas>
   );

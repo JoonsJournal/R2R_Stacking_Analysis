@@ -118,3 +118,45 @@ test.describe('interaction', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('XY fit and perspective', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('[XY 맞춤] fits once, keeps the scale across bars, [×200 기본값으로] restores', async ({ page }) => {
+    await open(page, 60);
+    await page.getByRole('button', { name: 'XY 맞춤' }).click();
+    const badge = page.getByTestId('scale-badge');
+    await expect(badge).toContainText('(Bar1 기준 맞춤)');
+    const fitted = (await badge.textContent())!.match(/XY ×([\d.]+)/)![1];
+    await page.waitForTimeout(400);
+    const panel = (await page.getByTestId('bar-3d').boundingBox())!;
+    const fill = ((await num(page, 'bar-3d', 'data-box-bottom')) - (await num(page, 'bar-3d', 'data-box-top'))) / panel.height;
+    expect(fill).toBeGreaterThanOrEqual(0.8);
+    // next bar (in-app bar selector): same scale, same reference label
+    await page.locator('#bar').selectOption('E2E|P1|20261023T081200|Bar2|S1');
+    await expect(page.getByTestId('layer-detail')).toBeVisible();
+    await expect(page.locator('.bar-head .panel-title')).toHaveText('Bar2');
+    await expect(badge).toContainText(`XY ×${fitted} (Bar1 기준 맞춤)`);
+    await page.getByRole('button', { name: '×200 기본값으로' }).click();
+    await expect(badge).toHaveText(/^XY ×200 · Z ×1$/);
+    // manual change drops the "(맞춤)" note
+    await page.getByRole('button', { name: 'XY 맞춤' }).click();
+    await page.locator('#xy').fill('150');
+    await page.locator('#xy').press('Enter');
+    await expect(badge).toHaveText(/^XY ×150 · Z ×1$/);
+  });
+
+  test('[원근] only in the iso view; front stays orthographic', async ({ page }) => {
+    await open(page, 60);
+    const box = page.getByRole('checkbox', { name: '원근' });
+    const views = page.getByRole('group', { name: '시점' });
+    await expect(box).toBeEnabled(); // iso is the default view
+    await box.check();
+    await expect(page.getByTestId('bar-canvas')).toHaveAttribute('data-projection', 'perspective');
+    await views.getByRole('button', { name: '정면' }).click();
+    await expect(box).toBeDisabled();
+    await expect(page.getByTestId('bar-canvas')).toHaveAttribute('data-projection', 'orthographic');
+    await views.getByRole('button', { name: '등각' }).click();
+    await expect(page.getByTestId('bar-canvas')).toHaveAttribute('data-projection', 'perspective');
+  });
+});

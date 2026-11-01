@@ -35,7 +35,7 @@ export default function ScaleControl({ thickness }: { thickness: number | null }
   const set = useUI((s) => s.set);
   return (
     <span className="row" style={{ gap: 10 }}>
-      <LogInput id="xy" label="XY 편차" value={xy} range={XY} onChange={(v) => set({ exaggeration: v })} title="모서리 변위(편차)만 과장, 설계 레버 암·홀짝 오프셋은 실척" />
+      <LogInput id="xy" label="XY 편차" value={xy} range={XY} onChange={(v) => set({ exaggeration: v, xyFitBar: null })} title="모서리 변위(편차)만 과장, 설계 레버 암·홀짝 오프셋은 실척" />
       <LogInput id="zs" label="층 간격 Z" value={z} range={Z} onChange={(v) => set({ zScale: v })}
         title={thickness ? `×1 = 실제 층 두께 ${thickness} µm` : '×1 = 표시 기본값(bar 높이 = 설계 폭의 3배) — 실제 층 두께 미확인 [확인필요]'} />
       <button type="button" className="btn sm" disabled={!thickness} onClick={() => set({ zScale: 1 })}

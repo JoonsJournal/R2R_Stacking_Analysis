@@ -9,7 +9,7 @@ import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { colorAt, colorValues, cssColor } from '../lib/colors';
 import { barHref, fmt, shapeName } from '../lib/format';
-import { cornerArms, cornerLabel, planCorners } from '../lib/geometry';
+import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm, planCorners } from '../lib/geometry';
 import { cumulativeIndices } from '../lib/stats';
 import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
@@ -46,11 +46,12 @@ export default function BarView() {
   const [fitNonce, setFitNonce] = useState(0);
   const wide = useWide();
   const vp = useRef<HTMLDivElement>(null);
+  const [vpW, setVpW] = useState(600);
   const [vpH, setVpH] = useState(600);
   useEffect(() => {
     const el = vp.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setVpH(el.clientHeight));
+    const ro = new ResizeObserver(() => { setVpH(el.clientHeight); setVpW(el.clientWidth); });
     ro.observe(el);
     return () => ro.disconnect();
   });
@@ -106,6 +107,15 @@ export default function BarView() {
   const L = detail?.layers;
   // vertical fit margins: keep every layer inside the profiles' plot band (3D and profiles share layer heights)
   const padPx: [number, number] = [Math.max(vpH * 0.08, PROFILE_PLOT_TOP + 6), Math.max(vpH * 0.08, PROFILE_PLOT_BOTTOM + 8)];
+  // [XY 맞춤]: one-off X from the actual projection of this bar in the current view; kept across bars
+  const fitXY = () => {
+    if (!detail) return;
+    const pad = wide ? padPx : [vpH * 0.08, vpH * 0.08] as [number, number];
+    const X = fitExaggeration(detail.layers, cornerArms(detail.nominal), layerPitchMm(detail.layers, detail.nominal, ui.zScale),
+      ui.stagger ? detail.nominal.parity_offset_um : null, ui.preset.name,
+      { W: vpW, H: vpH, padTop: pad[0], padBottom: pad[1], margin: 0.08 });
+    ui.set({ exaggeration: X, xyFitBar: detail.label });
+  };
 
   const crumbs = (
     <>
@@ -155,6 +165,9 @@ export default function BarView() {
                 {PRESET_LABELS.map(([p, l]) => <button key={p} type="button" className={ui.preset.name === p ? 'on' : ''} onClick={() => ui.setPreset(p)}>{l}</button>)}
                 <button type="button" onClick={() => setFitNonce((v) => v + 1)} title="적층 바운딩 박스에 다시 맞춤">맞춤</button>
               </span>
+              <label className="small row" style={{ gap: 4 }} title={ui.preset.name === 'iso' ? '등각 보기 원근 투영' : '정면·측면·상면은 높이 정렬을 위해 항상 직교'}>
+                <input type="checkbox" checked={ui.perspective} disabled={ui.preset.name !== 'iso'} onChange={(e) => ui.set({ perspective: e.target.checked })} /> 원근
+              </label>
             </div>
 
             <div className="bar-main">
@@ -163,7 +176,8 @@ export default function BarView() {
                 <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
                   onHoverXY={setHoverXY} stagger={ui.stagger} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} />
                 <div className="overlay tl">
-                  <span className="badge accent" data-testid="scale-badge">XY ×{ui.exaggeration} · Z ×{ui.zScale}</span>
+                  <span className="badge accent" data-testid="scale-badge">XY ×{ui.exaggeration}{ui.xyFitBar ? ` (${ui.xyFitBar} 기준 맞춤)` : ''} · Z ×{ui.zScale}</span>
+                  {ui.perspective && ui.preset.name === 'iso' && <span className="badge" title="정면·측면은 항상 직교 — 층 높이 정렬은 직교에서만 정확">원근 (높이 정렬 근사)</span>}
                   {ui.stagger && <span className="badge">홀짝 오프셋 실척 (짝수층 {fmt(detail.nominal.parity_offset_um.even[0], 0)}, {fmt(detail.nominal.parity_offset_um.even[1], 0)} µm)</span>}
                   {ui.viewMode !== 'all' && <span className="badge accent">{ui.viewMode === 'odd' ? '홀수층만' : '짝수층만'}</span>}
                   <span className="badge">{detail.reference.label}</span>
@@ -188,6 +202,10 @@ export default function BarView() {
             <div className="bar-ctl">
               <LayerControl L={L} />
               <ScaleControl thickness={detail.nominal.layer_thickness_um} />
+              <span className="row" style={{ gap: 4 }}>
+                <button type="button" className="btn sm" onClick={fitXY} title="이 bar 의 최대 XY 편차(과장 후)가 현재 보기에서 3D 패널 폭 안에 들도록 XY 배율을 한 번 계산 — bar 를 넘겨도 유지">XY 맞춤</button>
+                <button type="button" className="btn sm" disabled={ui.exaggeration === 200 && !ui.xyFitBar} onClick={() => ui.set({ exaggeration: 200, xyFitBar: null })}>×200 기본값으로</button>
+              </span>
               <span className="row" style={{ gap: 6 }}>
                 <button className="btn primary sm" onClick={() => {
                   if (ui.playing) ui.set({ playing: false });

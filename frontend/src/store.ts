@@ -11,6 +11,8 @@ interface UIState {
   ref: RefKind;
   refN: number;
   exaggeration: number; // ③ XY deviation exaggeration ×1…×500
+  xyFitBar: string | null; // ③ label of the bar [XY 맞춤] was computed for (null = manual / default)
+  perspective: boolean; // ③ iso view only: perspective camera (front / side / top always orthographic)
   zScale: number; // ③ layer pitch exaggeration ×0.1…×20 (×1 = true thickness when known, else display default)
   viewMode: ViewMode; // ③ index subset: all layers / odd only / even only
   stagger: boolean; // ③ 3D: draw the design odd/even offset at true scale (deviations stay exaggerated)
@@ -38,6 +40,8 @@ export const useUI = create<UIState>((set) => ({
   refN: 20,
   exaggeration: 200,
   zScale: 1,
+  xyFitBar: null,
+  perspective: false,
   viewMode: 'all',
   stagger: false,
   layerColor: 's',
