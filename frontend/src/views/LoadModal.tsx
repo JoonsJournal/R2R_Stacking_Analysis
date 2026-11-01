@@ -1,0 +1,206 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
+import { useUI } from '../store';
+import { period } from '../lib/format';
+
+const STATE_ICON: Record<string, string> = { pending: '○', running: '◐', done: '●', warn: '▲' };
+const LEVEL_KO: Record<JobLog['level'], string> = { info: '정보', warn: '경고', error: '오류', dup: '중복', ng: 'NG 분할' };
+
+function dur(s: number | null | undefined): string {
+  if (s == null || !isFinite(s)) return '–';
+  const m = Math.floor(s / 60);
+  return m ? `${m}분 ${Math.round(s % 60)}초` : `${s.toFixed(1)}초`;
+}
+
+/** Load progress modal: cannot be closed while running (only minimised); summary when done. */
+export function LoadModal() {
+  const job = useUI((s) => s.loadJob);
+  const set = useUI((s) => s.set);
+  const bump = useUI((s) => s.bumpDataset);
+  const nav = useNavigate();
+  const [snap, setSnap] = useState<JobSnapshot | null>(null);
+  const [logs, setLogs] = useState<JobLog[]>([]);
+  const logBox = useRef<HTMLDivElement>(null);
+  const finished = snap != null && ['done', 'failed', 'cancelled'].includes(snap.status);
+
+  useEffect(() => {
+    if (!job) return;
+    setSnap(null);
+    setLogs([]);
+    const es = api.loadEvents(job.id);
+    es.onmessage = (ev) => {
+      const s = JSON.parse(ev.data) as JobSnapshot;
+      setSnap(s);
+      if (s.logs.length) setLogs((l) => [...l, ...s.logs]);
+      if (['done', 'failed', 'cancelled'].includes(s.status)) {
+        es.close();
+        if (s.status === 'done') bump(); // new dataset version → views refetch
+      }
+    };
+    es.onerror = () => es.close();
+    return () => es.close();
+  }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { logBox.current?.scrollTo({ top: logBox.current.scrollHeight }); }, [logs.length]);
+
+  if (!job) return null;
+  const pct = Math.round(100 * (snap?.progress ?? 0));
+  const stage = snap?.stages.find((s) => s.key === snap.stage);
+
+  if (job.minimized) {
+    return (
+      <div className="load-pill" role="status">
+        <div className="progress"><div style={{ width: `${pct}%` }} /></div>
+        <span>{finished ? (snap?.status === 'done' ? '로드 완료' : snap?.status === 'cancelled' ? '취소됨' : '실패') : `로드 중 ${pct}% · ${stage?.title ?? ''}`}</span>
+        <button className="btn sm" onClick={() => set({ loadJob: { ...job, minimized: false } })}>열기</button>
+      </div>
+    );
+  }
+  return (
+    <div className="modal-back" role="dialog" aria-modal="true" aria-label="데이터 로드 진행">
+      <div className="modal">
+        <div className="row">
+          <span className="panel-title">데이터 로드 {finished ? `— ${snap?.status === 'done' ? '완료' : snap?.status === 'cancelled' ? '취소됨' : '실패'}` : '진행 중'}</span>
+          <span className="muted small">작업 {job.id}</span>
+          <div className="row" style={{ marginLeft: 'auto' }}>
+            <button className="btn sm" onClick={() => set({ loadJob: { ...job, minimized: true } })}>최소화</button>
+            {finished && <button className="btn sm" onClick={() => set({ loadJob: null })}>닫기</button>}
+          </div>
+        </div>
+        <div className="progress big"><div style={{ width: `${pct}%` }} /></div>
+        <div className="row small muted">
+          <span>전체 {pct}%</span>
+          <span>경과 {dur(snap?.elapsed_s)}</span>
+          {!finished && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
+          {snap?.error && <span style={{ color: 'var(--st-warning)' }}>{snap.error}</span>}
+        </div>
+        <div className="load-grid">
+          <ol className="steps">
+            {(snap?.stages ?? []).map((s, i) => (
+              <li key={s.key} className={`step ${s.state}`}>
+                <span className="ic">{STATE_ICON[s.state]}</span>
+                <span className="t">{i + 1}) {s.title}</span>
+                {s.state === 'running' && s.total ? <span className="n">{s.n}/{s.total}</span> : null}
+                {s.state === 'running' && snap?.current ? <span className="cur" title={snap.current}>{snap.current}</span> : null}
+              </li>
+            ))}
+          </ol>
+          <div className="log" ref={logBox} aria-label="실시간 로그">
+            {logs.map((l, i) => (
+              <div key={i} className={`log-${l.level}`}>
+                <span className="lt">{l.t.toFixed(1)}s</span> <span className="ll">[{LEVEL_KO[l.level]}]</span> {l.msg}
+                {l.file && <span className="lf"> — {l.file}</span>}
+              </div>
+            ))}
+          </div>
+        </div>
+        {!finished && (
+          <div className="row">
+            <button className="btn" onClick={() => api.cancelLoad(job.id)}>취소</button>
+            <span className="small muted">취소해도 이전 데이터셋은 그대로 유지됩니다.</span>
+          </div>
+        )}
+        {finished && snap?.summary && snap.status === 'done' && (
+          <Summary jobId={job.id} s={snap.summary} onRoll={(eq, product) => {
+            set({ loadJob: null });
+            nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`);
+          }} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Summary({ jobId, s, onRoll }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void }) {
+  const first = s.equip_products[0];
+  return (
+    <div className="summary">
+      <div className="cards six">
+        <div className="card"><div className="k">유효 bar</div><div className="v">{s.n_valid_bars}</div></div>
+        <div className="card"><div className="k">NG 세그먼트</div><div className="v" style={{ color: 'var(--ng)' }}>{s.n_ng_segments}</div></div>
+        <div className="card"><div className="k">층수 불일치</div><div className="v">{s.n_layer_mismatch}</div></div>
+        <div className="card"><div className="k">중복 · 이미 로드됨</div><div className="v">{s.n_duplicates} · {s.n_already_loaded}</div></div>
+        <div className="card"><div className="k">충돌</div><div className="v">{s.n_conflicts}</div></div>
+        <div className="card"><div className="k">격리</div><div className="v" style={{ color: s.n_quarantined ? 'var(--st-warning)' : undefined }}>{s.n_quarantined}</div></div>
+      </div>
+      <div className="small muted">소요 {dur(s.elapsed_s)} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
+      <table className="tbl">
+        <thead>
+          <tr><th>설비</th><th>품번</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>기준 층수</th><th>롤</th><th>사용 설계값</th></tr>
+        </thead>
+        <tbody>
+          {s.equip_products.map((r) => (
+            <tr key={`${r.dataset}|${r.equip_id}|${r.product}`}>
+              <td>{r.equip_id}</td><td>{r.product}</td><td>{r.n_bars}</td><td>{r.n_ng}</td><td>{r.n_layer_mismatch}</td>
+              <td>{period(r.period)}</td>
+              <td>{r.active_fp.join('+')}{r.active_fp_varies && <span className="warn-txt"> (파일마다 다름)</span>}</td>
+              <td>{r.ref_layers.join(', ')}</td>
+              <td>{r.n_rolls}{r.rolls_estimated ? ' (추정)' : ''}</td>
+              <td>{r.nominal.join(', ')}{r.nominal_default && <span className="warn-txt"> — 기본 설계값 사용 중</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {s.also_in_other.length > 0 && (
+        <div className="small">다른 데이터셋에도 있음: {s.also_in_other.map((l) => `${l.file} (${l.msg.replace(/^다른 데이터셋\((.*)\)에도 있음$/, '$1')})`).join(', ')}</div>
+      )}
+      <Fold title={`중복 · 이미 로드됨 (${s.duplicates.length})`} rows={s.duplicates} />
+      {s.conflicts.length > 0 && <Conflicts jobId={jobId} conflicts={s.conflicts} />}
+      <Fold title={`격리 (${s.quarantined.length})`} rows={s.quarantined} />
+      <Fold title={`무시한 파일 (${s.ignored.length})`} rows={s.ignored} />
+      <div className="row">
+        <a className="btn sm" href={api.reportUrl(jobId, 'json')} download>리포트 JSON</a>
+        <a className="btn sm" href={api.reportUrl(jobId, 'csv')} download>리포트 CSV</a>
+        {first && <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 뷰로 이동 →</button>}
+      </div>
+    </div>
+  );
+}
+
+function Fold({ title, rows }: { title: string; rows: FileRow[] }) {
+  if (!rows.length) return null;
+  return (
+    <details className="fold">
+      <summary>{title}</summary>
+      <table className="tbl small">
+        <tbody>
+          {rows.map((r, i) => <tr key={i}><td className="src">{r.source}</td><td>{r.reason}</td></tr>)}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
+function Conflicts({ jobId, conflicts }: { jobId: string; conflicts: Conflict[] }) {
+  const [choice, setChoice] = useState<Record<string, string>>(() => Object.fromEntries(conflicts.map((c) => [c.identity, c.chosen])));
+  const [msg, setMsg] = useState<string | null>(null);
+  const bump = useUI((s) => s.bumpDataset);
+  const dirty = useMemo(() => conflicts.some((c) => choice[c.identity] !== c.chosen), [choice, conflicts]);
+  return (
+    <details className="fold" open>
+      <summary>충돌 ({conflicts.length}) — 같은 설비·품번·시각·bar 번호, 다른 내용. 기본: 행 수 많은 쪽</summary>
+      {conflicts.map((c) => (
+        <div key={c.identity} className="conflict">
+          <div className="small"><b>{c.identity}</b></div>
+          {c.options.map((o) => (
+            <label key={o.content_hash} className="small row" style={{ gap: 6 }}>
+              <input type="radio" name={c.identity} checked={choice[c.identity] === o.content_hash}
+                onChange={() => setChoice({ ...choice, [c.identity]: o.content_hash })} />
+              {o.n_rows}행 · {o.in_dataset ? '기존 데이터셋' : o.source}{o.content_hash === c.default ? ' (기본)' : ''}
+            </label>
+          ))}
+        </div>
+      ))}
+      <div className="row">
+        <button className="btn sm primary" disabled={!dirty} onClick={async () => {
+          setMsg('적용 중…');
+          const r = await api.resolve(jobId, choice);
+          setMsg(`${r.changed}건 변경 — 재계산 완료`);
+          bump();
+        }}>선택 적용</button>
+        {msg && <span className="small muted">{msg}</span>}
+      </div>
+    </details>
+  );
+}

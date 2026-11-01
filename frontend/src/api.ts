@@ -1,56 +1,117 @@
-// Typed client for backend/app (JSON). Responses are memoised per URL.
+// Typed client for backend/app (JSON). GET responses are memoised per URL until the dataset changes.
 
 export type Features = Record<string, number | string | boolean | null>;
 
-export interface RollInfo { roll_id: string; bar_from: number; bar_to: number }
-export interface EpochInfo { epoch_id: string; bar_after: number; source: string; confirmed_by_detection: boolean; jump_um: number[] }
+export interface RollInfo {
+  roll_id: string; bar_from: number; bar_to: number; index_from: number; index_to: number;
+  estimated: boolean; n_bars: number; n_ng: number; n_layer_mismatch: number; ref_layers: number | null;
+}
+export interface EpochInfo {
+  epoch_id: string; bar_after: number; index: number; source: string; confirmed_by_detection: boolean; jump_um: number[];
+  detected_in: string[]; boundary_time: string | null; propagated: boolean;
+}
+export interface ProductSummary {
+  product: string; n_bars: number; n_ng: number; n_layer_mismatch: number; period: string[] | null;
+  nominal: string; nominal_default: boolean;
+}
 export interface EquipmentSummary {
   equip_id: string; n_bars: number; bar_from: number; bar_to: number;
-  rolls: RollInfo[]; epochs: EpochInfo[]; label_counts: Record<string, number>;
+  rolls: RollInfo[]; epochs: EpochInfo[]; label_counts: Record<string, number>; products: ProductSummary[];
 }
 export interface BarSummary {
-  equip_id: string; bar_id: number; roll_id: string; epoch_id: string; shape_label: string;
-  shape_kinds: string[]; weak_kinds: string[]; bsi: number; measurement_suspect: boolean; features: Features;
-  feature_notes: Record<string, string>;
+  uid: string; label: string; status: 'valid' | 'ng'; product: string;
+  equip_id: string; bar_id: number; roll_id: string; epoch_id: string; start_time: string | null;
+  n_layers: number; ref_layers: number | null; layer_mismatch: boolean; restarts: number; usable: boolean;
+  shape_label: string; shape_kinds: string[]; weak_kinds: string[]; bsi: number | null; measurement_suspect: boolean;
+  features: Features; feature_notes: Record<string, string>;
 }
 export interface LayerSeries {
   layer_idx: number[]; d: Record<string, number[]>;
   tx: number[]; ty: number[]; theta: number[]; gamma: number[]; sx: number[]; sy: number[];
-  residual: number[]; outlier_corner: number[];
+  residual: number[]; outlier_corner: number[]; grade: string[] | null;
 }
+export interface Nominal {
+  name: string; is_default: boolean; a_um: number; b_um: number; layer_pitch_mm: number;
+  parity_offset_um: { even: number[]; odd: number[] };
+}
+export type ViewMode = 'all' | 'odd' | 'even';
 export interface BarDetail {
-  equip_id: string; bar_id: number; roll_id: string; epoch_id: string;
+  uid: string; label: string; status: string; product: string;
+  equip_id: string; bar_id: number; roll_id: string; epoch_id: string; mode: ViewMode;
   reference: { kind: 'median' | 'early'; n_layers: number | null; label: string };
-  nominal: { a_um: number; b_um: number; layer_pitch_mm: number };
-  shape_label: string; shape_kinds: string[]; weak_kinds: string[]; bsi: number; features: Features;
-  feature_notes: Record<string, string>;
+  nominal: Nominal;
+  shape_label: string; shape_kinds: string[]; weak_kinds: string[]; bsi: number | null; features: Features;
+  diff: Features; feature_notes: Record<string, string>;
   quality: Record<string, unknown>; measurement_suspect: boolean; layers: LayerSeries;
 }
 export interface RibbonBar {
+  uid: string; label: string; status: 'valid' | 'ng'; index: number;
   bar_id: number; roll_id: string; epoch_id: string; value: number | null; shape_label: string; measurement_suspect: boolean;
   significance: 'confirmed' | 'weak' | 'none' | null;
+  n_layers: number; ref_layers: number | null; layer_mismatch: boolean; restarts: number; bar_reset: boolean; usable: boolean;
+  start_time: string | null;
 }
-export interface RollSummary { roll_id: string; n_bars: number; mean: number | null; median: number | null; p90: number | null; slope_per_bar: number | null; label_counts: Record<string, number> }
+export interface RollSummary {
+  roll_id: string; n_bars: number; n_ng: number; n_layer_mismatch: number;
+  mean: number | null; median: number | null; p90: number | null; slope_per_bar: number | null; label_counts: Record<string, number>;
+}
 export interface Ribbon {
-  equip_id: string; metric: string; column: string; unit: string; bars: RibbonBar[]; trend: (number | null)[];
+  equip_id: string; product: string; metric: string; column: string; unit: string; bars: RibbonBar[]; trend: (number | null)[];
   rolls: RollInfo[]; roll_summary: RollSummary[]; epochs: EpochInfo[];
 }
 export interface PooledWindow {
-  bar_from: number; bar_to: number; n_bars: number; center: number; epoch_id: string; roll_id: string;
+  bar_from: number; bar_to: number; index_from: number; index_to: number; n_bars: number; center: number;
+  epoch_id: string; roll_id: string;
   value: number; se: number; t: number; ci95_lo: number; ci95_hi: number; tier: 'confirmed' | 'weak' | 'none';
 }
-export interface Pooled { equip_id: string; metric: string; unit: string; k: number; note: string; windows: PooledWindow[] }
-export interface Heatmap { equip_id: string; param: string; unit: string; bar_ids: number[]; layer_bins: number[]; values: (number | null)[][] }
+export interface Pooled { equip_id: string; product: string; metric: string; unit: string; k: number; note: string; windows: PooledWindow[] }
+export interface Heatmap {
+  equip_id: string; product: string; param: string; unit: string; bar_ids: number[]; uids: string[]; labels: string[];
+  layer_bins: number[]; values: (number | null)[][];
+}
+export interface DatasetInfo {
+  id: string; name: string; format: string; n_bars: number; period: string[] | null;
+  created: string | null; updated: string | null; active: boolean; n_files: number;
+}
 
-const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
+// ---- load jobs
+export type StageState = 'pending' | 'running' | 'done' | 'warn';
+export interface JobLog { t: number; level: 'info' | 'warn' | 'error' | 'dup' | 'ng'; msg: string; file: string | null }
+export interface FileRow {
+  source: string; status: string; reason: string; format: string; equip: string; product: string; bar: string | number;
+  segments: string | number; ng: string | number; layers: string; encoding: string; active_fp: string;
+}
+export interface ConflictOption { source: string; content_hash: string; n_rows: number; in_dataset: boolean }
+export interface Conflict { identity: string; options: ConflictOption[]; chosen: string; default: string; dataset_id: string }
+export interface EquipProductRow {
+  dataset: string; equip_id: string; product: string; n_bars: number; n_ng: number; n_layer_mismatch: number;
+  period: string[] | null; active_fp: string[]; active_fp_varies: boolean; ref_layers: number[]; nominal: string[];
+  nominal_default: boolean; n_rolls: number; rolls_estimated: boolean; n_epochs: number;
+}
+export interface LoadSummary {
+  elapsed_s: number; files: Record<string, number>; n_valid_bars: number; n_ng_segments: number; n_layer_mismatch: number;
+  n_quarantined: number; n_duplicates: number; n_already_loaded: number; n_conflicts: number;
+  also_in_other: JobLog[]; datasets: { id: string; name: string; format: string; n_bars: number; period: string[] | null }[];
+  equip_products: EquipProductRow[]; conflicts: Conflict[]; quarantined: FileRow[]; duplicates: FileRow[]; ignored: FileRow[];
+  cancelled?: boolean;
+}
+export interface JobSnapshot {
+  job_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; stage: string;
+  stages: { key: string; title: string; state: StageState; n: number | null; total: number | null }[];
+  progress: number; stage_progress: number | null; current: string; n: number; total: number;
+  elapsed_s: number; eta_s: number | null; logs: JobLog[]; log_count: number; error: string | null;
+  summary: LoadSummary | null;
+}
+
+export const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 const cache = new Map<string, Promise<unknown>>();
 
 export function get<T>(path: string): Promise<T> {
   const url = BASE + path;
   let p = cache.get(url) as Promise<T> | undefined;
   if (!p) {
-    p = fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`${r.status} ${url}`);
+    p = fetch(url).then(async (r) => {
+      if (!r.ok) throw new Error(`${r.status} ${(await r.text().catch(() => '')).slice(0, 200) || url}`);
       return r.json() as Promise<T>;
     });
     p.catch(() => cache.delete(url));
@@ -59,17 +120,61 @@ export function get<T>(path: string): Promise<T> {
   return p;
 }
 
+export function clearCache() {
+  cache.clear();
+}
+
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await fetch(BASE + path, {
+    method, headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  return r.json() as Promise<T>;
+}
+
+const q = (params: Record<string, string | number | null | undefined>) => {
+  const s = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') s.set(k, String(v)); });
+  const t = s.toString();
+  return t ? `?${t}` : '';
+};
+
 export const api = {
   equipments: () => get<EquipmentSummary[]>('/equipments'),
-  bars: (eq: string) => get<{ equip_id: string; bars: BarSummary[] }>(`/equipments/${eq}/bars`),
-  bar: (eq: string, bar: number, ref: 'median' | 'early', n: number) =>
-    get<BarDetail>(`/bars/${eq}/${bar}?ref=${ref}&n=${n}`),
-  ribbon: (eq: string, metric: string) => get<Ribbon>(`/equipments/${eq}/ribbon?metric=${metric}`),
-  pooled: (eq: string, metric: string, k: number) => get<Pooled>(`/equipments/${eq}/pooled?metric=${metric}&k=${k}`),
-  heatmap: (eq: string, param: string) => get<Heatmap>(`/equipments/${eq}/heatmap?param=${param}`),
+  bars: (eq: string, product?: string | null) => get<{ equip_id: string; product: string; bars: BarSummary[] }>(`/equipments/${encodeURIComponent(eq)}/bars${q({ product })}`),
+  bar: (eq: string, bar: number, ref: 'median' | 'early', n: number, product?: string | null, mode: ViewMode = 'all') =>
+    get<BarDetail>(`/bars/${encodeURIComponent(eq)}/${bar}${q({ ref, n, product, mode })}`),
+  barByUid: (uid: string, ref: 'median' | 'early', n: number, mode: ViewMode = 'all') =>
+    get<BarDetail>(`/bar${q({ uid, ref, n, mode })}`),
+  ribbon: (eq: string, metric: string, product?: string | null) => get<Ribbon>(`/equipments/${encodeURIComponent(eq)}/ribbon${q({ metric, product })}`),
+  pooled: (eq: string, metric: string, k: number, product?: string | null) =>
+    get<Pooled>(`/equipments/${encodeURIComponent(eq)}/pooled${q({ metric, k, product })}`),
+  heatmap: (eq: string, param: string, product?: string | null) => get<Heatmap>(`/equipments/${encodeURIComponent(eq)}/heatmap${q({ param, product })}`),
+  datasets: () => fetch(BASE + '/datasets').then((r) => r.json() as Promise<DatasetInfo[]>),
+  activate: async (id: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${id}/activate`); clearCache(); return r; },
+  renameDataset: (id: string, name: string) => send<DatasetInfo>('PATCH', `/datasets/${id}${q({ name })}`),
+  deleteDataset: async (id: string) => { const r = await send<{ deleted: string; active: string | null }>('DELETE', `/datasets/${id}`); clearCache(); return r; },
+  startLoad: async (files: { file: File; path: string }[], opts: { newDataset: boolean; name?: string }) => {
+    const fd = new FormData();
+    files.forEach(({ file, path }) => fd.append('files', file, path));
+    if (opts.newDataset) fd.append('new_dataset', 'true');
+    if (opts.name) fd.append('new_dataset_name', opts.name);
+    const r = await fetch(BASE + '/load', { method: 'POST', body: fd });
+    if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+    return r.json() as Promise<{ job_id: string; n_files: number }>;
+  },
+  loadEvents: (job: string) => new EventSource(`${BASE}/load/${job}/events`),
+  cancelLoad: (job: string) => send<{ status: string }>('POST', `/load/${job}/cancel`),
+  resolve: async (job: string, choices: Record<string, string>) => {
+    const r = await send<{ changed: number; conflicts: Conflict[] }>('POST', `/load/${job}/resolve`, { choices });
+    clearCache();
+    return r;
+  },
+  reportUrl: (job: string, fmt: 'json' | 'csv') => `${BASE}/load/${job}/report?fmt=${fmt}`,
   scan: async () => {
     const r = await fetch(BASE + '/datasets/scan', { method: 'POST' });
-    cache.clear();
+    clearCache();
     return r.json();
   },
 };

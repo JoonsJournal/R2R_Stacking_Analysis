@@ -17,10 +17,13 @@ interface UIState {
   playSpeed: number; // layers per second
   preset: { name: ViewPreset; nonce: number };
   rollMetric: string;
-  rollSelection: number[];
+  rollSelection: string[]; // segment uids
+  dsVersion: number; // bumped when the active dataset changes → views remount and refetch
+  loadJob: { id: string; minimized: boolean } | null; // running / last load job (modal lives outside the routes)
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
-  toggleRollSelection: (bar: number) => void;
+  toggleRollSelection: (uid: string) => void;
+  bumpDataset: () => void;
 }
 
 export const useUI = create<UIState>((set) => ({
@@ -37,12 +40,15 @@ export const useUI = create<UIState>((set) => ({
   preset: { name: 'iso', nonce: 0 },
   rollMetric: 'Tilt',
   rollSelection: [],
+  dsVersion: 0,
+  loadJob: null,
   set: (p) => set(p),
+  bumpDataset: () => set((s) => ({ dsVersion: s.dsVersion + 1, rollSelection: [] })),
   setPreset: (name) => set((s) => ({ preset: { name, nonce: s.preset.nonce + 1 } })),
-  toggleRollSelection: (bar) =>
+  toggleRollSelection: (uid) =>
     set((s) => {
-      const has = s.rollSelection.includes(bar);
-      const next = has ? s.rollSelection.filter((b) => b !== bar) : [...s.rollSelection, bar].slice(-3);
+      const has = s.rollSelection.includes(uid);
+      const next = has ? s.rollSelection.filter((b) => b !== uid) : [...s.rollSelection, uid].slice(-3);
       return { rollSelection: next };
     }),
 }));

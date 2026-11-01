@@ -69,8 +69,8 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
       hit: !live && (kinds.includes('waist') || kinds.includes('barrel')) },
     { key: 'overlap', title: 'Overlap', color: 'var(--accent)', unit: '%', value: ov,
       sub: '전 층 교집합 / 설계 면적', hit: ov < 99 },
-    { key: 'bsi', title: 'BSI', color: 'var(--st-warning)', unit: '', value: detail.bsi,
-      sub: '가중합 (TODO: Mahalanobis)', hit: detail.bsi >= 1 },
+    { key: 'bsi', title: 'BSI', color: 'var(--st-warning)', unit: '', value: detail.bsi ?? NaN,
+      sub: '가중합 (TODO: Mahalanobis)', hit: (detail.bsi ?? 0) >= 1 },
   ];
   return (
     <div className="panel">

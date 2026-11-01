@@ -4,7 +4,7 @@ import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { colorAt, colorValues, cssColor } from '../lib/colors';
-import { fmt, shapeName } from '../lib/format';
+import { barHref, fmt, shapeName } from '../lib/format';
 import { planCorners } from '../lib/geometry';
 import { cumulativeIndices } from '../lib/stats';
 import { type LayerColor, useUI, type ViewPreset } from '../store';
@@ -16,20 +16,23 @@ const COLOR_LABELS: [LayerColor, string][] = [['s', '배율 s̄'], ['t', '중심
 
 export default function BarView() {
   const params = useParams();
-  const eq = params.eq ?? 'EQ03';
-  const barId = Number(params.bar ?? 44);
+  const uid = params.uid ?? null; // /bar/u/:uid (segment uid) or legacy /bar/:eq/:bar
   const nav = useNavigate();
   const ui = useUI();
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
 
   const [eqs] = useAsync(() => api.equipments(), []);
-  const [list] = useAsync(() => api.bars(eq), [eq]);
-  const [detail, err, loading] = useAsync(() => api.bar(eq, barId, ui.ref, ui.refN), [eq, barId, ui.ref, ui.refN]);
+  const [detail, err, loading] = useAsync(
+    () => (uid ? api.barByUid(uid, ui.ref, ui.refN) : api.bar(params.eq ?? '', Number(params.bar), ui.ref, ui.refN)),
+    [uid, params.eq, params.bar, ui.ref, ui.refN]);
+  const eq = detail?.equip_id ?? params.eq ?? '';
+  const product = detail?.product ?? null;
+  const [list] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
 
   useEffect(() => {
     ui.set({ selectedLayer: null, hoverLayer: null, playing: false, playLayer: null, layerRange: [0, 100000] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eq, barId]);
+  }, [uid, params.eq, params.bar]);
 
   const n = detail?.layers.layer_idx.length ?? 0;
   const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor) : null), [detail, ui.layerColor]);
@@ -47,20 +50,21 @@ export default function BarView() {
   const crumbs = (
     <>
       <label htmlFor="eq">설비</label>
-      <select id="eq" className="select" value={eq} onChange={(e) => nav(`/bar/${e.target.value}/${barId}`)}>
+      <select id="eq" className="select" value={eq} onChange={(e) => nav(`/roll/${encodeURIComponent(e.target.value)}`)}>
         {(eqs ?? [{ equip_id: eq }]).map((e) => <option key={e.equip_id}>{e.equip_id}</option>)}
       </select>
+      {product && <><span className="muted">›</span><span className="chip">{product}</span></>}
       <span className="muted">›</span>
       <label htmlFor="bar">Bar</label>
-      <select id="bar" className="select" value={barId} onChange={(e) => nav(`/bar/${eq}/${e.target.value}`)}>
-        {(list?.bars ?? []).map((b) => (
-          <option key={b.bar_id} value={b.bar_id}>
-            #{b.bar_id} · {b.roll_id} · {shapeName(b.shape_label, b.shape_kinds)}{b.measurement_suspect ? ' · 측정의심' : ''}
+      <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(barHref(e.target.value))}>
+        {(list?.bars ?? []).filter((b) => b.usable).map((b) => (
+          <option key={b.uid} value={b.uid}>
+            {b.label}{b.start_time ? ` · ${b.start_time.slice(5, 16).replace('T', ' ')}` : ''} · {b.roll_id} · {b.status === 'ng' ? 'NG' : shapeName(b.shape_label, b.shape_kinds)}{b.layer_mismatch ? ` · ${b.n_layers}층` : ''}{b.measurement_suspect ? ' · 측정의심' : ''}
           </option>
         ))}
       </select>
       {detail && <span className="chip">{detail.roll_id} · {detail.epoch_id}</span>}
-      <button className="btn sm" onClick={() => nav(`/roll/${eq}`)}>③ 롤 뷰로</button>
+      <button className="btn sm" onClick={() => nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`)}>③ 롤 뷰로</button>
     </>
   );
 
@@ -73,7 +77,7 @@ export default function BarView() {
           <div className="grid-bar">
             <section className="panel" aria-label="Bar 3D 뷰">
               <div className="row">
-                <span className="panel-title">Bar 3D · {eq} › Bar {barId}</span>
+                <span className="panel-title">Bar 3D · {eq} › {detail.label}{detail.status === 'ng' ? ' (NG 세그먼트 — 진단용)' : ''}</span>
                 <span className="muted">{shapeName(detail.shape_label, detail.shape_kinds)} · {n}층{loading ? ' · 갱신 중…' : ''}</span>
                 <div className="row" style={{ marginLeft: 'auto' }}>
                   <label className="muted" htmlFor="ref">기준</label>
@@ -98,6 +102,7 @@ export default function BarView() {
                   <span className="badge">×{ui.exaggeration} 과장 (XY)</span>
                   <span className="badge">{detail.reference.label}</span>
                   {detail.measurement_suspect && <span className="badge suspect">측정의심 층 포함</span>}
+                  {detail.nominal.is_default && <span className="badge warn" title="pattern_nominal/default.json">기본 설계값 사용 중</span>}
                 </div>
                 <div className="overlay tr">
                   {PRESET_LABELS.map(([k, l]) => (

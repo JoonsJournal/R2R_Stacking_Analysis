@@ -1,5 +1,8 @@
-import type { ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { type ReactNode, useEffect, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { api, type DatasetInfo } from '../api';
+import { FORMAT_KO, period } from '../lib/format';
+import { useUI } from '../store';
 
 const STEPS = [
   { n: 1, label: '데이터 로드', to: '/data' },
@@ -10,6 +13,40 @@ const STEPS = [
   { n: 6, label: '모니터링', to: '/monitor' },
 ];
 
+/** Active dataset (name · format · bars · period) with a switcher. */
+function DatasetSwitch() {
+  const version = useUI((s) => s.dsVersion);
+  const bump = useUI((s) => s.bumpDataset);
+  const nav = useNavigate();
+  const [list, setList] = useState<DatasetInfo[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.datasets().then(setList, () => setList([])); }, [version]);
+  const active = list?.find((d) => d.active);
+  if (!list) return <span className="chip">데이터셋 …</span>;
+  if (!list.length) return <span className="chip">데이터셋 없음 · ① 에서 로드</span>;
+  return (
+    <span className="row" style={{ gap: 6 }} title={active ? `${FORMAT_KO[active.format] ?? active.format} · 파일 ${active.n_files}개` : ''}>
+      <label htmlFor="ds" className="small">데이터셋</label>
+      <select id="ds" className="select sm" value={active?.id ?? ''} disabled={busy} style={{ maxWidth: 360 }}
+        onChange={async (e) => {
+          setBusy(true);
+          try {
+            await api.activate(e.target.value);
+            bump();
+            nav('/roll');
+          } finally { setBusy(false); }
+        }}>
+        {list.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.name} · {FORMAT_KO[d.format] ?? d.format} · bar {d.n_bars} · {period(d.period)}
+          </option>
+        ))}
+      </select>
+      {busy && <span className="small muted">전환 중…</span>}
+    </span>
+  );
+}
+
 export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?: ReactNode; children: ReactNode }) {
   const loc = useLocation();
   return (
@@ -18,7 +55,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
         <div className="brand">R2R Bar Shape Analyzer</div>
         <div className="crumbs">{crumbs}</div>
         {right}
-        <span className="chip">합성 데이터</span>
+        <DatasetSwitch />
       </header>
       <div className="body">
         <nav className="nav" aria-label="분석 단계">

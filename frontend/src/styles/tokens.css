@@ -28,3 +28,4 @@
   --radius: 8px;
   --font: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
 }
+:root { --ng: #7C3AED; --ng-bg: rgba(156, 163, 175, .45); }
