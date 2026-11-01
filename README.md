@@ -125,14 +125,23 @@ file                                        format              encoding  time_f
 
 ## 스크린샷
 
-**② Bar 3D 뷰 — EQ03 › Bar 44** (가상 복원 ×200, 색 = 배율 s̄ 31층 이동평균: 중간층 파란 띠 = 호리병. 지수 카드 = 값 ± 95% CI (HAC), 확정 |t|>3 은 색·유의하지 않으면 회색(Bow), 약한 신호 2<|t|≤3 은 빗금)
+**② Bar 3D 뷰 — EQ03 › Bar 44** (가상 복원 ×200, 색 = 배율 s̄ 31층 이동평균: 중간층 파란 띠 = 호리병. 지수 카드 = 값 ± 95% CI (HAC), 확정 |t|>3 은 색·유의하지 않으면 회색(Bow·Parity·Zigzag), 약한 신호 2<|t|≤3 은 빗금. 보기 모드 [전체|홀수층|짝수층], 아래 홀/짝 분리 진단)
 ![Bar 3D](docs/screenshots/01_bar3d_EQ03_BAR0044.jpg)
 
-**③ 롤 뷰 — EQ03 리본·풀링 추세** (지수 = Scale-profile: 타일 색은 확정만 반영, ○ = 약한 신호. ▼ EQ03-E1 = bar 31 epoch 경계. 풀링 추세 = 연속 10 bar 평균 프로파일의 waist 진폭과 95% CI — bar 46–55 의 20–30 ppm 호리병 에피소드는 단일 bar 로는 0/10 확정, 풀링하면 −16.5 ppm, t=−3.8 로 확정 ●)
+**③ 롤 뷰 — EQ03 리본·풀링 추세** (지수 = Scale-profile: 타일 색은 확정만 반영, ○ = 약한 신호. ▼ EQ03-E1 = bar 31 epoch 경계. 풀링 추세 = 연속 10 bar 평균 프로파일의 waist 진폭과 95% CI — bar 46–55 의 20–30 ppm 호리병 에피소드는 단일 bar 로는 1/10 확정, 풀링하면 −17.5 ppm, t=−4.0 으로 확정 ●)
 ![Roll ribbon and pooled trend](docs/screenshots/02_roll_ribbon_pooled_EQ03.jpg)
 
 **③ 롤 뷰 — 층×bar 히트맵·small multiples** (bar #3·#31·#44 미니 3D)
 ![Heatmap and small multiples](docs/screenshots/03_roll_heatmap_small_multiples.jpg)
+
+**① 데이터 로드 — 실설비 형식 합성 파일 15개 완료 요약** (`gen_stacker_like.py`: 9단계 진행, 로그 색 구분, 유효 bar 221 · NG 3 · 층수 불일치 1 · 중복 1 · 충돌 1(기본 600행 채택, 선택 변경 가능) · 격리 1, 설비×품번 표의 "기본 설계값 사용 중")
+![Load summary](docs/screenshots/04_load_summary_stacker.jpg)
+
+**③ 롤 뷰 — 실설비 형식 R2R_02 › CL10B106KP8NNNC** (세그먼트 시작 시각 순, 추정 롤 R1–R3, 회색 좁은 NG 타일, ↻ 재시작, ? epoch 불확실(다른 품번 경계 구간 안의 2일차 bar), ▽ 다른 품번에서 검출된 epoch 경계와 구간)
+![Stacker roll view](docs/screenshots/05_roll_stacker_ng_epoch.jpg)
+
+**② 실제 엇갈림 표시 — 짝수층만 기울어진 bar** (설계 홀짝 오프셋 −1100 µm 실척 + 편차 ×200, Parity offset error·Zigzag 카드, 홀/짝 분리 진단에서 Tilt 차 확정)
+![Stagger and odd/even diagnostics](docs/screenshots/06_bar_stagger_parity_diff.jpg)
 
 ## 구성
 
