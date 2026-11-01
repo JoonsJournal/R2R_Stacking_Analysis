@@ -14,7 +14,8 @@ make install   # backend uv sync + frontend npm install
 make gen       # 합성 CSV 240개 → data/raw/, meta → data/meta/
 make api       # FastAPI  http://localhost:8000  (최초 기동 시 지수 계산 ~5 s, 이후 parquet 캐시)
 make web       # Vite     http://localhost:5173  (/api → :8000 프록시)
-make test      # pytest (생성기·지수 엔진·API)
+make test      # pytest (생성기·지수 엔진·API) + vitest (브러시 로직, TZ=Asia/Seoul)
+make e2e       # Playwright (로컬 Chrome): 고정 fixture 데이터셋으로 기간 브러시 — 서울·UTC 브라우저 시간대
 make build     # 프론트 프로덕션 빌드
 make serve     # 한 포트(8000)로 API(/api) + 빌드된 프론트 — 실행 시 Node 불필요
 make gen-stacker   # 실설비 형식 합성 파일 → data/stacker_like/upload (함정 포함, 정답 manifest)
@@ -172,8 +173,18 @@ nominal         : default (기본값)
 **③ Bar 3D 뷰 — EQ03 › Bar 44** (가상 복원 ×200, 색 = 배율 s̄ 31층 이동평균: 중간층 파란 띠 = 호리병. 지수 카드 = 값 ± 95% CI (HAC), 확정 |t|>3 은 색·유의하지 않으면 회색(Bow·Parity·Zigzag), 약한 신호 2<|t|≤3 은 빗금. 보기 모드 [전체|홀수층|짝수층], 아래 홀/짝 분리 진단)
 ![Bar 3D](docs/screenshots/01_bar3d_EQ03_BAR0044.jpg)
 
-**② 롤 매트릭스 — 실설비 형식 R2R_02 › CL05A405MA5EU9B** (행 = 추정 롤 R1–R3, 열 = 롤 안 bar 위치(bar 1 오른쪽), 색 = Tilt 크기(순차, 유의하지 않은 값 흐리게), 위 = 열 평균 ± 95% CI, 오른쪽 = 롤 평균·미니맵, 보라 점선 = epoch 변경, 행 머리글로 고른 롤 2개의 프로파일 비교)
+**② 롤 매트릭스 — 샘플 실형식 SK07 › CL05A405MA5EU9B** (행 = 추정 롤 R1–R5, 열 = 롤 안 bar 위치 6열(가장 긴 롤 기준, 셀 ≤ 72 px, bar 1 오른쪽), 색 = Tilt 크기(순차, 유의하지 않은 값 흐리게), 위 = 열 평균 ± 95% CI, 오른쪽 = 롤 평균·미니맵, 좌상단 삼각형 = 재시작, 점선 = 층수 불일치, 아래 = 표시 중 롤 요약 카드)
 ![Roll matrix](docs/screenshots/02_roll_matrix_stacker.jpg)
+
+**② 기간 브러시 — 10/23 하루** (히스토그램을 드래그하면 bin 경계에 스냅, 입력칸이 같이 바뀌고 매트릭스·요약이 150 ms 뒤 갱신: 롤 2/5 · bar 12)
+![Period brush](docs/screenshots/07_period_brush_1023.jpg)
+
+**② 선택 롤 층 히트맵 — 나란히** (R1·R3·R4, x = bar 위치(매트릭스와 같은 열), y = 층(1층 아래), t_x 공통 색 범위, 십자선이 모든 패널에 동기화)
+![Layer heatmap side by side](docs/screenshots/08_layer_heatmap_side.jpg)
+
+**한 장씩** (◀ ▶ · ←/→ · 썸네일 · 재생 0.5/1/2 s) / **차이** (정확히 2개 선택: R3 − R1, 0 중심 발산형)
+![Layer heatmap one at a time](docs/screenshots/09_layer_heatmap_single.jpg)
+![Layer heatmap difference](docs/screenshots/10_layer_heatmap_diff.jpg)
 
 예전 리본 화면(v0.3-loader 까지)의 스크린샷은 `docs/screenshots/archive/` 에 있다.
 
