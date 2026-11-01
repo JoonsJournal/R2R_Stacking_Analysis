@@ -302,7 +302,7 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
     profile = []
     if num and len(d):
         du = d[d["use"] & np.isfinite(d["value"])]
-        x_max = max((r["x_max"] for r in rows), default=1.0)
+        x_max = max((r["x_max"] for r in rows_all), default=1.0)
         profile = column_profile(du, col_mode, _bins(col_mode, x_max, cfg), int(cfg["min_profile_n"]))
     use_all = df["use"].to_numpy(bool)
     th = indices.thresholds()["labels"]
@@ -319,7 +319,7 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
         "equip_id": eq, "product": product, "metric": metric, "label": spec["label"], "unit": spec["unit"],
         "kind": spec["kind"], "lower_is_worse": bool(spec.get("lower")), "col_mode": col_mode,
         "axis": {"unit": {"bar": "bar", "norm": "frac", "cum": "m" if tab["pitch_mm"] else "layers"}[col_mode],
-                 "max": max((r["x_max"] for r in rows), default=0.0), "pitch_mm": tab["pitch_mm"],
+                 "max": max((r["x_max"] for r in rows_all), default=0.0), "pitch_mm": tab["pitch_mm"],
                  "bin": cfg["cum_layer_bin"] if col_mode == "cum" else None,
                  "ng_consumed": bool(cfg["count_ng_layers_as_consumed"])},
         "roll_source": src, "gap_minutes": float(dataset.loader_settings()["roll_gap_minutes"] if gap is None else gap),

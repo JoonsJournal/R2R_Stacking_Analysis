@@ -77,3 +77,17 @@ export const pad = (n: number) => String(n).padStart(2, '0');
 export function localIso(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
+
+export const MAX_COL_PX = 72;
+
+/** px per axis unit that fits the whole x range into W (bar mode: cells capped at MAX_COL_PX). */
+export function fitKx(colMode: 'bar' | 'norm' | 'cum', W: number, xMax: number): number {
+  const k = W / Math.max(1e-9, xMax);
+  return colMode === 'bar' ? Math.min(k, MAX_COL_PX) : k;
+}
+
+/** Column label step in bar mode: 1 when a label fits in a cell (≥ 22 px), else 2, 5, 10, … */
+export function colStep(kx: number): number {
+  for (const s of [1, 2, 5, 10, 20, 50, 100, 200, 500]) if (s * kx >= 22) return s;
+  return 1000;
+}

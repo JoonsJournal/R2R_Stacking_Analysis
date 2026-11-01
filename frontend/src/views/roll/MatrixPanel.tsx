@@ -5,14 +5,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { RollMatrix } from '../../api';
 import type { Limits } from '../../lib/colors';
 import { fmt, SHAPE_KO } from '../../lib/format';
-import { axisLabel, cellTip, FLAG, meanCi } from './matrixUtil';
+import { axisLabel, cellTip, colStep, fitKx, FLAG, meanCi } from './matrixUtil';
 import { cellColors, colorOf, NG_FILL, type Scale, shapeCss } from '../../lib/matrixColor';
 
 const ROW_PX = 24; // 22 px cell + 2 px gap (wireframe)
-const COL_PX = 27; // 25 px cell + 2 px gap
 const MAX_H = 480;
 const PROFILE_H = 62;
-const AXIS_H = 20;
+const AXIS_H = 30;
 const MINI_W = 96;
 const MINI_H = 66;
 
@@ -58,7 +57,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const axis = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
   const miniImg = useRef<HTMLCanvasElement | null>(null);
-  const view = useRef<View>({ vx: 0, vy: 0, kx: COL_PX, ky: ROW_PX });
+  const view = useRef<View>({ vx: 0, vy: 0, kx: 27, ky: ROW_PX });
   const sel = useRef<Sel | null>(null);
   const hoverCell = useRef<number>(-1);
   const frame = useRef<number>(0);
@@ -80,7 +79,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   }, [m]);
   const selSet = useMemo(() => new Set(selectedRolls), [selectedRolls]);
   const lims = useCallback(() => {
-    const kxMin = m.col_mode === 'bar' ? Math.min(W / xMax, COL_PX) : W / xMax;
+    const kxMin = fitKx(m.col_mode, W, xMax);
     const kxMax = m.col_mode === 'bar' ? Math.max(kxMin, 120) : kxMin * 200;
     const kyMin = Math.min(ROW_PX, H / Math.max(1, nRows));
     return { kxMin, kxMax, kyMin, kyMax: 60 };
@@ -328,20 +327,26 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     const actx = setup(axis.current, W, AXIS_H);
     if (actx) {
       const span = W / kx;
-      const step = m.col_mode === 'bar' ? Math.max(1, niceStep(span, W / 70)) : niceStep(span, W / 90);
+      // bar mode: one label per column when they fit (6 columns → 1…6), else every 2/5/10…
+      const step = m.col_mode === 'bar' ? colStep(kx) : niceStep(span, W / 90);
       actx.font = '10px system-ui';
       actx.fillStyle = '#5B6470';
       actx.textAlign = 'center';
       const first = Math.ceil(vx / step) * step;
       for (let x = first; x <= vx + span + 1e-9; x += step) {
+        if (m.col_mode === 'bar' && x >= xMax) break;
         const px = m.col_mode === 'bar' ? sx(x + 0.5) : sx(x);
-        if (px < 24 || px > W - 70) continue;
-        actx.fillText(axisLabel(m, x), px, 13);
+        if (px < 10 || px > W - (m.col_mode === 'bar' ? 4 : 18)) continue;
+        actx.fillText(axisLabel(m, x), px, 11);
       }
       actx.textAlign = 'right';
       actx.fillStyle = '#1C1F24';
       actx.font = 'bold 10px system-ui';
-      actx.fillText(vx < 1e-6 ? (m.col_mode === 'bar' ? 'bar 1 ▸ MD +' : '롤 시작 ▸ MD +') : `${axisLabel(m, vx)} ▸`, W, 13);
+      actx.fillText(vx < 1e-6 ? (m.col_mode === 'bar' ? 'bar 1 ▸ MD +' : '롤 시작 ▸ MD +') : `${axisLabel(m, vx)} ▸`, W, 26);
+      actx.textAlign = 'left';
+      actx.fillStyle = '#5B6470';
+      actx.font = '10px system-ui';
+      actx.fillText(m.col_mode === 'bar' ? '◂ 롤 끝 · 위치(bar 순번)' : m.col_mode === 'norm' ? '◂ 롤 끝 · 롤 길이 비율' : '◂ 롤 끝 · 누적 층수', Math.max(0, sx(xMax)), 26);
     }
     // minimap viewport
     const nctx = setup(mini.current, MINI_W, MINI_H);
@@ -403,13 +408,13 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   // a drag selection refers to cells of one response: drop it when the data changes
   useEffect(() => { sel.current = null; setSelInfo(null); onSelect(null); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fit = useCallback((all: boolean) => {
-    const kx = m.col_mode === 'bar' ? Math.min(W / xMax, COL_PX) : W / xMax;
-    view.current = clamp({ vx: 0, vy: 0, kx, ky: all ? H / Math.max(1, nRows) : ROW_PX });
+  // [맞춤] = initial view: all columns of the longest roll in the width (bar cells ≤ 72 px,
+  // bar 1 at the right edge, spare width left), 24 px rows from the first roll
+  const fit = useCallback(() => {
+    view.current = clamp({ vx: 0, vy: 0, kx: fitKx(m.col_mode, W, xMax), ky: ROW_PX });
     redraw();
-  }, [clamp, W, xMax, H, nRows, m.col_mode, redraw]);
-  // initial view per data shape / mode: fit width, 24 px rows
-  useEffect(() => { fit(false); }, [m.col_mode, m.equip_id, m.product, W]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clamp, W, xMax, m.col_mode, redraw]);
+  useEffect(() => { fit(); }, [m.col_mode, m.equip_id, m.product, W, xMax]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { view.current = clamp(view.current); redraw(); }, [m, order, colors, selectedRolls, clamp, redraw]);
 
   const zoom = useCallback((f: number, cx = W / 2, cy = H / 2) => {
@@ -572,7 +577,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         <div className="row" style={{ gap: 6 }}>
           <button type="button" className="btn sm" aria-label="축소" onClick={() => zoom(1 / 1.4)}>−</button>
           <button type="button" className="btn sm" aria-label="확대" onClick={() => zoom(1.4)}>+</button>
-          <button type="button" className="btn sm" onClick={() => fit(true)}>맞춤</button>
+          <button type="button" className="btn sm" onClick={fit}>맞춤</button>
         </div>
         {selInfo && selStats ? (
           <>

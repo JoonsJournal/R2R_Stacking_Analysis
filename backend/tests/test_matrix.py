@@ -118,6 +118,10 @@ def test_period_filter_bounds_keep_positions(client):
     before = (pd.Timestamp(first_r2) - pd.Timedelta(seconds=1)).isoformat()
     res = _m(client, col_mode="bar", to=before)
     assert [r["roll_id"] for r in res["rows"]] == ["R1"]
+    # the x axis is the longest roll of the product before filtering: it never moves with the filter
+    res_r3 = _m(client, col_mode="bar", **{"from": full["rows"][2]["start"]})
+    assert [r["roll_id"] for r in res_r3["rows"]] == ["R3"] and res_r3["axis"]["max"] == full["axis"]["max"] == 6
+    assert _m(client, col_mode="cum", **{"from": full["rows"][2]["start"]})["axis"]["max"] == _m(client, col_mode="cum")["axis"]["max"]
     # from = time of bar 4 of R1: earlier cells drop, the rest keeps its position
     t4 = _row_cells(full, 0)["time"][3]
     res = _m(client, col_mode="bar", **{"from": t4})
