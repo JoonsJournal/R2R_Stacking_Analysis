@@ -25,7 +25,7 @@ def synth(tmp_path_factory, gen):
     base = tmp_path_factory.mktemp("synth")
     raw, meta = base / "raw", base / "meta"
     meta.mkdir()
-    shutil.copy(ROOT / "data" / "meta" / "pattern_nominal.json", meta)
+    shutil.copytree(ROOT / "data" / "meta" / "pattern_nominal", meta / "pattern_nominal")
     manifest = gen.generate(raw, meta)
     return {"raw": raw, "meta": meta, "manifest": manifest}
 

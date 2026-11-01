@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from . import __version__, decompose, indices, io, reference
+from .nominal import Nominal
 
 LAYER_PARAM_COLUMNS = ["tx", "ty", "theta", "gamma", "sx", "sy", "exx", "eyy", "eyx", "exy",
                        "residual", "diag13", "diag24", "area_ppm"]
@@ -32,15 +33,27 @@ class BarResult:
     quality: dict
 
 
-def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta, ref: np.ndarray | None = None) -> tuple:
-    """fp in canonical corner order. Returns (r0, d_clean, outlier_corner, params, features)."""
+def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, ref: np.ndarray | None = None,
+               P: np.ndarray | None = None) -> tuple:
+    """fp (N, m, 2): the 4 canonical corners TL, TR, BR, BL first, then any extra active channels.
+
+    P (m, 2) design coordinates of those points (default: the canonical rectangle of the nominal).
+    The affine fit uses all m points (closed form when m = 4); stored displacements are the 4 corners.
+    Returns (r0, d_clean (N, 4, 2), outlier point (N,), params, features).
+    """
+    nom = meta.nominal if isinstance(meta, io.Meta) else meta
     th = indices.thresholds()
+    P = decompose.arms(nom.a, nom.b) if P is None else np.asarray(P, dtype=float)
     r0 = reference.r0_median(fp) if ref is None else ref
     L = reference.displacement(fp, r0)
-    oc, d = decompose.flag_outliers(L, meta.a, meta.b, **th["loo"])
-    params = decompose.closed_form(d, meta.a, meta.b)
-    feats = indices.bar_indices(layer_idx, params, d, meta.a, meta.b, meta.layer_pitch_mm)
-    return r0, d, oc, params, feats
+    oc, d = decompose.flag_outliers(L, nom.a, nom.b, **th["loo"], P=P)
+    params = decompose.layer_params(d, P)
+    d4 = d[:, :4]
+    if "diag13" not in params:
+        params["diag13"] = np.linalg.norm(d4[:, 0] - d4[:, 2], axis=1)
+        params["diag24"] = np.linalg.norm(d4[:, 1] - d4[:, 3], axis=1)
+    feats = indices.bar_indices(layer_idx, params, d4, nom.a, nom.b, nom.layer_pitch_mm)
+    return r0[:4], d4, oc, params, feats
 
 
 def analyze_bar(bar: io.BarData, meta: io.Meta) -> BarResult:
@@ -60,10 +73,12 @@ def cache_key(raw_dir: Path, meta_dir: Path) -> str:
     for _, _, p in io.scan_dir(raw_dir):
         st = p.stat()
         h.update(f"{p.name}:{st.st_size}:{st.st_mtime_ns}".encode())
-    for name in ("pattern_nominal.json", "roll_map.csv", "maintenance.csv"):
+    for name in ("roll_map.csv", "maintenance.csv"):
         f = Path(meta_dir) / name
         if f.exists():
             h.update(name.encode() + f.read_bytes())
+    for name, nom in sorted(io.load_meta(meta_dir).nominals.items()):
+        h.update(f"{name}:{nom.digest()}".encode())
     return h.hexdigest()[:16]
 
 

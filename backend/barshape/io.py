@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -10,12 +9,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import nominal as nominal_mod
+
 FILENAME_RE = re.compile(r"^(EQ\d{2})_BAR(\d{4})\.csv$")
 RAW_COLUMNS = ["Stacking_num", "FP1_X", "FP1_Y", "FP2_X", "FP2_Y", "FP3_X", "FP3_Y", "FP4_X", "FP4_Y"]
 FP_COLUMNS = [c.lower() for c in RAW_COLUMNS[1:]]  # fp1_x ... fp4_y
 CANONICAL_COLUMNS = ["equip_id", "roll_id", "epoch_id", "bar_id", "layer_idx", "ts", *FP_COLUMNS]
-CORNER_SIGNS = {"TL": (-1, 1), "TR": (1, 1), "BR": (1, -1), "BL": (-1, -1)}
-CANONICAL_CORNERS = ["TL", "TR", "BR", "BL"]
+CORNER_SIGNS = nominal_mod.CORNER_SIGNS
+CANONICAL_CORNERS = nominal_mod.CANONICAL_CORNERS
 
 
 class RawFormatError(ValueError):
@@ -24,27 +25,33 @@ class RawFormatError(ValueError):
 
 @dataclass
 class Meta:
-    nominal: dict
+    nominals: dict  # name -> nominal.Nominal (pattern_nominal/*.json)
     roll_map: pd.DataFrame
     maintenance: pd.DataFrame
+    default_name: str = "synthetic_v0"  # nominal used by the legacy synthetic_v0 pipeline
+
+    @property
+    def nominal(self) -> "nominal_mod.Nominal":
+        return self.nominals[self.default_name]
+
+    def nominal_for(self, product: str, fallback: str = "default") -> "nominal_mod.Nominal":
+        return nominal_mod.resolve(self.nominals, product, fallback)
 
     @property
     def a(self) -> float:
-        return float(self.nominal["a_um"])
+        return self.nominal.a
 
     @property
     def b(self) -> float:
-        return float(self.nominal["b_um"])
+        return self.nominal.b
 
     @property
     def layer_pitch_mm(self) -> float:
-        return float(self.nominal.get("layer_pitch_mm", 10.0))
+        return self.nominal.layer_pitch_mm
 
     def corner_order(self) -> list[int]:
         """Indices into FP1..FP4 giving canonical corner order TL, TR, BR, BL."""
-        mapping = self.nominal.get("fp_corner", {"FP1": "TL", "FP2": "TR", "FP3": "BR", "FP4": "BL"})
-        inv = {corner: int(fp[2:]) - 1 for fp, corner in mapping.items()}
-        return [inv[c] for c in CANONICAL_CORNERS]
+        return [int(ch[2:]) - 1 for ch in self.nominal.corner_channels()]
 
 
 @dataclass
@@ -102,14 +109,14 @@ def read_bar(path: Path) -> BarData:
 
 def load_meta(meta_dir: Path) -> Meta:
     meta_dir = Path(meta_dir)
-    nominal = json.loads((meta_dir / "pattern_nominal.json").read_text())
+    nominals = nominal_mod.load_dir(meta_dir)
     rm_path = meta_dir / "roll_map.csv"
     roll_map = (pd.read_csv(rm_path) if rm_path.exists()
                 else pd.DataFrame(columns=["equip_id", "roll_id", "bar_from", "bar_to"]))
     mt_path = meta_dir / "maintenance.csv"
     maintenance = (pd.read_csv(mt_path) if mt_path.exists()
                    else pd.DataFrame(columns=["equip_id", "date", "bar_after", "note"]))
-    return Meta(nominal, roll_map, maintenance)
+    return Meta(nominals, roll_map, maintenance)
 
 
 def assign_roll(equip_id: str, bar_id: int, roll_map: pd.DataFrame) -> str:

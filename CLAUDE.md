@@ -13,7 +13,7 @@ UI 와이어프레임: `docs/wire_0*/` (정적 HTML — 레이아웃·색·구�
   카메라 중심이 설계 위치에 있다는 보장이 없고 설비·유지보수 시기(epoch)마다 다르다.
 - 따라서 모든 형상 지수는 **변위 기반**: L_i(k) = FP_i(k) − R0_i, R0_i = bar 내부 모서리별 중앙값.
   회전·배율·전단 분리는 설계 레버 암 (a, b) 만 사용 (설계서 4.2 닫힌 해). 카메라 위치는 쓰지 않는다.
-- 보조 파일: `data/meta/pattern_nominal.json`, `data/meta/roll_map.csv`, `data/meta/maintenance.csv`.
+- 보조 파일: `data/meta/pattern_nominal/{PRODUCT}.json` (없으면 `default.json`; 합성은 `synthetic_v0.json`), `data/meta/roll_map.csv`, `data/meta/maintenance.csv`.
 
 ## 기술 스택 (고정)
 - backend: Python 3.12 (uv), FastAPI, numpy/scipy/pandas, polars 또는 duckdb(파일 질의), pytest. 분석 엔진은 순수 패키지 `backend/barshape/` 로 분리(노트북에서 import 가능해야 함).
@@ -26,6 +26,6 @@ UI 와이어프레임: `docs/wire_0*/` (정적 HTML — 레이아웃·색·구�
 - 단계 커밋이 끝나면 git push 한다. 태그를 만들면 git push origin --tags 도 한다.
 - 태그는 항상 annotated 로 만든다: `git tag -a <이름> -m "<요약>"`.
 - 수식·지수 정의를 바꾸면 반드시 `docs/D2_shape_index_spec.md` 에 반영하고 설계서 부록 D 에 한 줄 추가.
-- 추측으로 설비 사양을 만들지 말 것. 모르는 값은 `pattern_nominal.json` 의 `[확인필요]` 주석과 설계서 10장 질문 목록으로.
+- 추측으로 설비 사양을 만들지 말 것. 모르는 값은 `pattern_nominal/*.json` 의 `[확인필요]` 주석과 설계서 10장 질문 목록으로.
 - 합성 데이터는 `scripts/gen_synthetic.py` 로만 생성하고 `data/raw/` 는 git-ignore. 생성 파라미터(시드 포함)는 `data/meta/synthetic_manifest.json` 에 기록.
 - 한국어 UI 문구, 코드 주석·식별자는 영어.

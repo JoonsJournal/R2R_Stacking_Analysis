@@ -1,0 +1,108 @@
+"""Per-product design constants (pattern_nominal/{PRODUCT}.json, design v0.3 §3.5).
+
+Every value here is a placeholder [확인필요] until confirmed from the pattern drawing.
+Corner design coordinates: TL=(−a,+b), TR=(+a,+b), BR=(+a,−b), BL=(−a,−b); x = MD, y = up/CD.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+CANONICAL_CORNERS = ["TL", "TR", "BR", "BL"]
+CORNER_SIGNS = {"TL": (-1, 1), "TR": (1, 1), "BR": (1, -1), "BL": (-1, -1)}
+LEGACY_FP_CORNER = {"FP1": "TL", "FP2": "TR", "FP3": "BR", "FP4": "BL"}
+
+
+@dataclass
+class Nominal:
+    name: str  # file stem the values came from
+    a: float
+    b: float
+    channels: dict  # "FP1" -> "TL" | ... | None (no known design corner)
+    extra_xy: dict  # "FP5" -> [x, y] µm design coordinate for non-corner channels, or None
+    parity_even: np.ndarray  # (2,) design offset of even layers (µm)
+    parity_odd: np.ndarray  # (2,) design offset of odd layers (µm)
+    layer_pitch_mm: float = 10.0
+    is_default: bool = False  # True when the product had no own file and default.json was used
+    raw: dict = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, name: str, d: dict, is_default: bool = False) -> "Nominal":
+        channels = d.get("channels") or d.get("fp_corner") or LEGACY_FP_CORNER
+        po = d.get("parity_offset_um", {})
+        even = po.get("even", {})
+        odd = po.get("odd", {})
+        return cls(
+            name=name, a=float(d["a_um"]), b=float(d["b_um"]),
+            channels={k: v for k, v in channels.items()},
+            extra_xy={k: v for k, v in d.get("channel_xy_um", {}).items()},
+            parity_even=np.array([float(even.get("dx", 0.0)), float(even.get("dy", 0.0))]),
+            parity_odd=np.array([float(odd.get("dx", 0.0)), float(odd.get("dy", 0.0))]),
+            layer_pitch_mm=float(d.get("layer_pitch_mm", 10.0)),
+            is_default=is_default, raw=d,
+        )
+
+    def corner_xy(self, corner: str) -> np.ndarray:
+        sx, sy = CORNER_SIGNS[corner]
+        return np.array([sx * self.a, sy * self.b])
+
+    def channel_xy(self, ch: str) -> np.ndarray | None:
+        """Design coordinate of an FP channel, or None if unknown."""
+        corner = self.channels.get(ch)
+        if corner in CORNER_SIGNS:
+            return self.corner_xy(corner)
+        xy = self.extra_xy.get(ch)
+        return None if xy is None else np.asarray(xy, dtype=float)
+
+    def corner_channels(self) -> list[str]:
+        """FP channel names in canonical corner order TL, TR, BR, BL."""
+        inv = {v: k for k, v in self.channels.items() if v in CORNER_SIGNS}
+        missing = [c for c in CANONICAL_CORNERS if c not in inv]
+        if missing:
+            raise ValueError(f"pattern_nominal {self.name}: no channel mapped to corners {missing}")
+        return [inv[c] for c in CANONICAL_CORNERS]
+
+    def design_points(self, chans: list[str]) -> np.ndarray:
+        """(n, 2) design coordinates for the given channels (channels without one are an error)."""
+        pts = [self.channel_xy(c) for c in chans]
+        if any(p is None for p in pts):
+            raise ValueError(f"pattern_nominal {self.name}: no design coordinate for "
+                             f"{[c for c, p in zip(chans, pts) if p is None]}")
+        return np.stack(pts)
+
+    def parity_offset(self, layer_idx: np.ndarray) -> np.ndarray:
+        """(N, 2) design offset per layer: even LayerNum → parity_even, odd → parity_odd."""
+        even = (np.asarray(layer_idx) % 2 == 0)[:, None]
+        return np.where(even, self.parity_even[None], self.parity_odd[None])
+
+    def digest(self) -> str:
+        return hashlib.sha256(json.dumps(self.raw, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def load_dir(meta_dir: Path) -> dict[str, Nominal]:
+    """All nominal files: pattern_nominal/*.json, plus legacy pattern_nominal.json as 'synthetic_v0'."""
+    meta_dir = Path(meta_dir)
+    out: dict[str, Nominal] = {}
+    legacy = meta_dir / "pattern_nominal.json"
+    if legacy.exists():
+        out["synthetic_v0"] = Nominal.from_dict("synthetic_v0", json.loads(legacy.read_text()))
+    d = meta_dir / "pattern_nominal"
+    if d.is_dir():
+        for p in sorted(d.glob("*.json")):
+            out[p.stem] = Nominal.from_dict(p.stem, json.loads(p.read_text()))
+    return out
+
+
+def resolve(nominals: dict[str, Nominal], product: str, fallback: str = "default") -> Nominal:
+    """Product's own file if present, else `fallback` (flagged is_default when that is default.json)."""
+    if product in nominals:
+        return nominals[product]
+    if fallback not in nominals:
+        raise KeyError(f"no pattern_nominal for product {product!r} and no {fallback}.json")
+    n = nominals[fallback]
+    return Nominal(**{**n.__dict__, "is_default": fallback == "default"})

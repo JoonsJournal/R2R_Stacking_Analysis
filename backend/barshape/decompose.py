@@ -1,7 +1,9 @@
 """Layer-level small-displacement affine decomposition (design v0.3 §4.2, appendix A).
 
-Only the design lever arms (a, b) are used — never camera positions.
-Corner order everywhere is canonical TL, TR, BR, BL  (p1..p4 of the design doc).
+Only design coordinates are used — never camera positions. Point coordinates P come from the
+product's channel→corner mapping (nominal.Nominal.design_points); the 4-corner symmetric case
+has the closed form below, any other set of ≥3 points uses least squares (identical for 4 corners).
+Canonical corner order for stored displacements is TL, TR, BR, BL (p1..p4 of the design doc).
 """
 
 from __future__ import annotations
@@ -14,6 +16,52 @@ LOO_REL = 6.0  # ... and this many times the bar's median LOO error
 
 def arms(a: float, b: float) -> np.ndarray:
     return np.array([[-a, b], [a, b], [a, -b], [-a, -b]], dtype=float)
+
+
+def _params(tx, ty, exx, eyy, eyx, exy, res) -> dict[str, np.ndarray]:
+    return {
+        "tx": tx, "ty": ty,
+        "exx": exx * 1e6, "eyy": eyy * 1e6, "eyx": eyx * 1e6, "exy": exy * 1e6,
+        "sx": exx * 1e6, "sy": eyy * 1e6,
+        "theta": (eyx - exy) / 2 * 1e6, "gamma": (eyx + exy) / 2 * 1e6,
+        "residual": res,
+        "area_ppm": (exx + eyy) * 1e6,
+    }
+
+
+def affine_lsq(d: np.ndarray, P: np.ndarray) -> dict[str, np.ndarray]:
+    """Least-squares affine d_i = t + E p_i for n >= 3 points. d (N, n, 2), P (n, 2).
+
+    Same units as closed_form; residual RMS uses dof 2n − 6 (n = 3 → exact fit, residual 0).
+    """
+    P = np.asarray(P, dtype=float)
+    A = np.column_stack([np.ones(len(P)), P[:, 0], P[:, 1]])  # (n, 3)
+    pinv = np.linalg.pinv(A)
+    cx = d[..., 0] @ pinv.T  # (N, 3): tx, exx, exy
+    cy = d[..., 1] @ pinv.T  # (N, 3): ty, eyx, eyy
+    fx, fy = cx @ A.T, cy @ A.T
+    dof = max(2 * len(P) - 6, 1)
+    res = np.sqrt((((d[..., 0] - fx) ** 2) + ((d[..., 1] - fy) ** 2)).sum(axis=1) / dof)
+    if len(P) == 3:
+        res = np.zeros(len(d))
+    return _params(cx[:, 0], cy[:, 0], cx[:, 1], cy[:, 2], cy[:, 1], cx[:, 2], res)
+
+
+def is_canonical(P: np.ndarray) -> tuple[bool, float, float]:
+    """True (and a, b) when P is exactly the symmetric TL, TR, BR, BL rectangle."""
+    P = np.asarray(P, dtype=float)
+    if P.shape != (4, 2):
+        return False, 0.0, 0.0
+    a, b = abs(P[1, 0]), abs(P[0, 1])
+    return bool(np.allclose(P, arms(a, b))), a, b
+
+
+def layer_params(d: np.ndarray, P: np.ndarray) -> dict[str, np.ndarray]:
+    """Closed form for the canonical 4-corner rectangle, least squares otherwise."""
+    ok, a, b = is_canonical(P)
+    if ok:
+        return closed_form(d, a, b)
+    return affine_lsq(d, P)
 
 
 def closed_form(d: np.ndarray, a: float, b: float) -> dict[str, np.ndarray]:
@@ -33,58 +81,54 @@ def closed_form(d: np.ndarray, a: float, b: float) -> dict[str, np.ndarray]:
     fx = tx[:, None] + exx[:, None] * p[:, 0] + exy[:, None] * p[:, 1]
     fy = ty[:, None] + eyx[:, None] * p[:, 0] + eyy[:, None] * p[:, 1]
     res = np.sqrt((((dx - fx) ** 2) + ((dy - fy) ** 2)).sum(axis=1) / 2.0)
-    return {
-        "tx": tx, "ty": ty,
-        "exx": exx * 1e6, "eyy": eyy * 1e6, "eyx": eyx * 1e6, "exy": exy * 1e6,
-        "sx": exx * 1e6, "sy": eyy * 1e6,
-        "theta": (eyx - exy) / 2 * 1e6, "gamma": (eyx + exy) / 2 * 1e6,
-        "residual": res,
-        "diag13": np.linalg.norm(d[:, 0] - d[:, 2], axis=1),
-        "diag24": np.linalg.norm(d[:, 1] - d[:, 3], axis=1),
-        "area_ppm": (exx + eyy) * 1e6,
-    }
+    out = _params(tx, ty, exx, eyy, eyx, exy, res)
+    out["diag13"] = np.linalg.norm(d[:, 0] - d[:, 2], axis=1)
+    out["diag24"] = np.linalg.norm(d[:, 1] - d[:, 3], axis=1)
+    return out
 
 
-def _loo_operators(a: float, b: float) -> list[tuple[np.ndarray, np.ndarray]]:
-    """For each excluded corner j: pseudo-inverse of the 3-point (t, s, θ) model and its row for j."""
-    p = arms(a, b)
+def _loo_operators(p: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+    """For each excluded point j: pseudo-inverse of the (t, s, θ) model on the others and its row for j."""
 
     def rows(pt):
         px, py = pt
         return np.array([[1, 0, px, -py], [0, 1, py, px]], dtype=float)
 
     ops = []
-    for j in range(4):
-        others = [i for i in range(4) if i != j]
+    n = len(p)
+    for j in range(n):
+        others = [i for i in range(n) if i != j]
         A = np.vstack([rows(p[i]) for i in others])  # (6, 4)
         ops.append((np.linalg.pinv(A), rows(p[j]), A, others))
     return ops
 
 
-def leave_one_out(d: np.ndarray, a: float, b: float) -> dict[str, np.ndarray]:
-    """Robust 3-point check per layer: fit (t, isotropic s, θ) to 3 corners, predict the 4th.
+def leave_one_out(d: np.ndarray, a: float, b: float, P: np.ndarray | None = None) -> dict[str, np.ndarray]:
+    """Robust check per layer: fit (t, isotropic s, θ) to the other points, predict the excluded one.
 
-    Returns err (N, 4) prediction error per excluded corner, inner (N, 4) inner-fit RMS,
-    pred (N, 4, 2) predictions.
+    P (m, 2) design coordinates of the m points in d (default: canonical corners from a, b).
+    Returns err (N, m) prediction error per excluded point, inner (N, m) inner-fit RMS,
+    pred (N, m, 2) predictions.
     """
-    n = len(d)
-    err = np.empty((n, 4))
-    inner = np.empty((n, 4))
-    pred = np.empty((n, 4, 2))
-    for j, (P, Rj, A, others) in enumerate(_loo_operators(a, b)):
-        obs = d[:, others, :].reshape(n, 6)
-        theta = obs @ P.T  # (n, 4)
+    p = arms(a, b) if P is None else np.asarray(P, dtype=float)
+    n, m = len(d), len(p)
+    err = np.empty((n, m))
+    inner = np.empty((n, m))
+    pred = np.empty((n, m, 2))
+    for j, (P_, Rj, A, others) in enumerate(_loo_operators(p)):
+        obs = d[:, others, :].reshape(n, 2 * (m - 1))
+        theta = obs @ P_.T  # (n, 4)
         pj = theta @ Rj.T  # (n, 2)
         pred[:, j] = pj
         err[:, j] = np.linalg.norm(d[:, j] - pj, axis=1)
-        inner[:, j] = np.sqrt(((obs - theta @ A.T) ** 2).sum(axis=1) / 2.0)
+        inner[:, j] = np.sqrt(((obs - theta @ A.T) ** 2).sum(axis=1) / max(2 * (m - 1) - 4, 1))
     return {"err": err, "inner": inner, "pred": pred}
 
 
-def flag_outliers(d: np.ndarray, a: float, b: float,
-                  abs_um: float = LOO_ABS_UM, rel: float = LOO_REL) -> tuple[np.ndarray, np.ndarray]:
-    """Mark mis-detection flags. Returns (outlier_corner (N,) int, -1 = none; cleaned d)."""
-    loo = leave_one_out(d, a, b)
+def flag_outliers(d: np.ndarray, a: float, b: float, abs_um: float = LOO_ABS_UM, rel: float = LOO_REL,
+                  P: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Mark mis-detection flags. Returns (outlier point (N,) int, -1 = none; cleaned d)."""
+    loo = leave_one_out(d, a, b, P)
     err, inner = loo["err"], loo["inner"]
     jstar = err.argmax(axis=1)
     e = err[np.arange(len(d)), jstar]

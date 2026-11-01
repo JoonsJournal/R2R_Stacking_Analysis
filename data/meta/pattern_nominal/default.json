@@ -1,0 +1,44 @@
+{
+  "_comment": "Default design constants for stacker_fpvalue_v1 products without their own pattern_nominal/{PRODUCT}.json. ALL VALUES ARE PLACEHOLDERS [확인필요]; the UI shows '기본 설계값 사용 중' when this file is used.",
+  "a_um": 5000.0,
+  "b_um": 5000.0,
+  "_a_b_note": "[확인필요] half lever arms per product: corners at (±a, ±b) µm. Placeholder 5000 µm.",
+  "channels": {
+    "FP1": "TL",
+    "FP2": "BL",
+    "FP3": "TR",
+    "FP4": "BR",
+    "FP5": null,
+    "FP6": null
+  },
+  "_channels_note": "Camera layout viewed from above, MD = +X, up = +Y: FP1 top-left, FP2 bottom-left, FP3 top-right, FP4 bottom-right. FP5/FP6 use/position [확인필요].",
+  "channel_xy_um": {
+    "FP5": null,
+    "FP6": null
+  },
+  "_channel_xy_note": "[확인필요] design coordinates of FP5/FP6 if they turn out to be active; null = excluded from the affine fit.",
+  "axes": {
+    "x": "+MD",
+    "y": "up"
+  },
+  "_axes_note": "All cameras' DX/DY assumed to follow these axes (no flips/rotations) [확인필요].",
+  "unit": "um",
+  "_unit_note": "[확인필요] DX/DY assumed µm.",
+  "parity_offset_um": {
+    "even": {
+      "dx": -1100.0,
+      "dy": 0.0
+    },
+    "odd": {
+      "dx": 0.0,
+      "dy": 0.0
+    }
+  },
+  "_parity_note": "[확인필요] designed odd/even stagger: odd LayerNum = reference, even layers shifted by (dx, dy) µm. Differs per product.",
+  "layer_pitch_mm": 10.0,
+  "_layer_pitch_note": "[확인필요] web length advanced per stacked layer. Placeholder 10 mm.",
+  "roller_circumference_mm": [
+    314.0
+  ],
+  "_roller_note": "[확인필요] Placeholder 314 mm."
+}

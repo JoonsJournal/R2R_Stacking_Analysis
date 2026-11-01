@@ -58,7 +58,7 @@ def test_deterministic(tmp_path, gen):
     for name in ("a", "b"):
         meta = tmp_path / name / "meta"
         meta.mkdir(parents=True)
-        shutil.copy(ROOT / "data" / "meta" / "pattern_nominal.json", meta)
+        shutil.copytree(ROOT / "data" / "meta" / "pattern_nominal", meta / "pattern_nominal")
         gen.generate(tmp_path / name / "raw", meta, n_bars=40, n_layers=50)
         outs.append("".join(f.read_text() for f in sorted((tmp_path / name / "raw").glob("*.csv"))))
     assert outs[0] == outs[1]

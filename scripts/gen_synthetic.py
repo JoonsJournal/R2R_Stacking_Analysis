@@ -156,7 +156,7 @@ def project_to_corners(lp: dict[str, np.ndarray], arms: np.ndarray) -> np.ndarra
 def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
              n_bars: int = N_BARS, n_layers: int = N_LAYERS) -> dict:
     rng = np.random.default_rng(seed)
-    nominal = json.loads((meta_dir / "pattern_nominal.json").read_text())
+    nominal = json.loads((meta_dir / "pattern_nominal" / "synthetic_v0.json").read_text())
     arms = corner_arms(nominal["a_um"], nominal["b_um"])
     raw_dir.mkdir(parents=True, exist_ok=True)
     for old in raw_dir.glob("EQ*_BAR*.csv"):
