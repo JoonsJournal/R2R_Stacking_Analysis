@@ -9,7 +9,7 @@ import { cornerArms, cornerLabel, planCorners } from '../lib/geometry';
 import { cumulativeIndices } from '../lib/stats';
 import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
-import { IndexCards, LayerDetail, Profiles, TopOverlap } from './bar/Panels';
+import { IndexCards, LayerDetail, Profiles } from './bar/Panels';
 
 const PRESET_LABELS: [ViewPreset, string][] = [['front', '정면'], ['side', '측면'], ['top', '상면'], ['iso', '등각']];
 const MODE_LABELS: [ViewMode, string][] = [['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']];
@@ -176,7 +176,6 @@ export default function BarView() {
           </div>
           <div className="grid-3">
             <Profiles detail={detail} />
-            <TopOverlap detail={detail} exaggeration={ui.exaggeration} stagger={ui.stagger} />
           </div>
         </>
       )}

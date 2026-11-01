@@ -6,8 +6,8 @@ import type { BarDetail } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { SMOOTH_WINDOW } from '../../lib/colors';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
-import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS, planCorners } from '../../lib/geometry';
-import { clipConvex, type Cumulative, linfit, movingAvg, polyArea, type Pt, quadfit } from '../../lib/stats';
+import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geometry';
+import { type Cumulative, linfit, movingAvg, type Pt, quadfit } from '../../lib/stats';
 import { useUI } from '../../store';
 import thresholds from '../../../../backend/barshape/thresholds.json';
 
@@ -166,60 +166,60 @@ function ParityDiff({ detail }: { detail: BarDetail }) {
 // ---------------------------------------------------------------- layer detail (4-point 2D)
 
 export function LayerDetail({ detail }: { detail: BarDetail }) {
-  const sel = useUI((s) => s.selectedLayer);
-  const hover = useUI((s) => s.hoverLayer);
-  const k = sel ?? hover;
+  const sel = useUI((s) => s.selectedLayer); // the detail follows the selected layer k only (hover = tooltip)
   const L = detail.layers;
-  if (k == null || k >= L.layer_idx.length) {
-    return (
-      <div className="panel">
-        <div className="panel-title">층 상세</div>
-        <div className="small muted">3D 에서 층을 클릭하면 4점 변위와 분해 파라미터가 여기에 표시됩니다.</div>
-      </div>
-    );
-  }
-  const d = CORNERS.map((c) => [L.d[`${c}_x`][k], L.d[`${c}_y`][k]] as Pt);
-  const maxD = Math.max(2, ...d.map(([x, y]) => Math.hypot(x, y)));
-  const S = 70; // half box in px
-  const arrowScale = (S * 0.55) / maxD;
-  // design positions of the engine corners (pattern_nominal mapping), SVG y down
+  const k = sel != null && sel < L.layer_idx.length ? sel : null;
   const nom = detail.nominal;
+  const S = 70; // half box in px
+  // design positions of the engine corners (pattern_nominal mapping), SVG y down
   const pos: Pt[] = cornerArms(nom).map(([x, y]) => [(x / nom.a_um) * S, (-y / nom.b_um) * S]);
-  const oc = L.outlier_corner[k];
+  const d = k == null ? null : CORNERS.map((c) => [L.d[`${c}_x`][k], L.d[`${c}_y`][k]] as Pt);
+  const maxD = d ? Math.max(2, ...d.map(([x, y]) => Math.hypot(x, y))) : 1;
+  const arrowScale = (S * 0.55) / maxD;
+  const oc = k == null ? -1 : L.outlier_corner[k];
   return (
-    <div className="panel">
+    <div className="panel layer-detail" data-testid="layer-detail">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="panel-title">층 {L.layer_idx[k]} 상세</span>
-        <span className="badge">{sel != null ? '선택' : '호버'}</span>
+        <span className="panel-title">{k == null ? '층 상세' : `층 ${L.layer_idx[k]} 상세`}</span>
+        {k != null && <span className="badge">{L.layer_idx[k] % 2 ? '홀수층' : '짝수층'}</span>}
       </div>
-      <svg viewBox="-165 -110 330 225" style={{ width: "100%", maxWidth: 300, alignSelf: 'center' }} role="img" aria-label="층 4점 변위 확대">
+      <svg viewBox="-165 -100 330 205" style={{ width: '100%', maxWidth: 300, alignSelf: 'center' }} role="img" aria-label="층 4점 변위 확대">
         <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
         {pos.map(([x, y], i) => {
+          const lab = cornerLabel(nom, i);
+          if (!d) {
+            return (
+              <text key={i} x={x + (x < 0 ? -6 : 6)} y={y + (y < 0 ? -8 : 14)} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#9AA3AF" data-testid="fp-label">{lab}</text>
+            );
+          }
           const [dx, dy] = d[i];
           const ex = x + dx * arrowScale, ey = y - dy * arrowScale;
           return (
-            <g key={i}>
+            <g key={i} data-testid="fp-point">
               <circle cx={x} cy={y} r={3} fill="#9AA3AF" />
               <line x1={x} y1={y} x2={ex} y2={ey} stroke={i === oc ? '#6B7280' : CORNER_COLORS[i]} strokeWidth={2} />
               <circle cx={ex} cy={ey} r={4} fill={i === oc ? '#6B7280' : CORNER_COLORS[i]} />
-              <text x={x + (x < 0 ? -6 : 6)} y={y + (y < 0 ? -8 : 14)} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#5B6470">
-                {cornerLabel(nom, i)} ({fmt(dx, 1)}, {fmt(dy, 1)})
+              <text x={x + (x < 0 ? -6 : 6)} y={y + (y < 0 ? -8 : 14)} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#5B6470" data-testid="fp-label">
+                {lab} ({fmt(dx, 1)}, {fmt(dy, 1)})
               </text>
             </g>
           );
         })}
-        <text x={0} y={104} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>
+        {d ? <text x={0} y={100} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>
+          : <text x={0} y={4} fontSize={12} textAnchor="middle" fill="#5B6470">층을 선택하세요</text>}
       </svg>
       {oc >= 0 && <span className="badge suspect">측정의심: {cornerLabel(nom, oc)} 마크 오검출 → LOO 예측값으로 대체</span>}
-      <table className="kv">
-        <tbody>
-          <tr><td>t_x, t_y</td><td>{fmt(L.tx[k], 2)}, {fmt(L.ty[k], 2)} µm</td></tr>
-          <tr><td>θ 회전</td><td>{fmt(L.theta[k], 1)} µrad</td></tr>
-          <tr><td>s_x, s_y 배율</td><td>{fmt(L.sx[k], 0)}, {fmt(L.sy[k], 0)} ppm</td></tr>
-          <tr><td>γ 전단</td><td>{fmt(L.gamma[k], 1)} µrad</td></tr>
-          <tr><td>잔차</td><td>{fmt(L.residual[k], 2)} µm</td></tr>
-        </tbody>
-      </table>
+      {k != null && (
+        <table className="kv">
+          <tbody>
+            <tr><td>t_x, t_y</td><td>{fmt(L.tx[k], 2)}, {fmt(L.ty[k], 2)} µm</td></tr>
+            <tr><td>θ 회전</td><td>{fmt(L.theta[k], 1)} µrad</td></tr>
+            <tr><td>s_x, s_y 배율</td><td>{fmt(L.sx[k], 0)}, {fmt(L.sy[k], 0)} ppm</td></tr>
+            <tr><td>γ 전단</td><td>{fmt(L.gamma[k], 1)} µrad</td></tr>
+            <tr><td>잔차</td><td>{fmt(L.residual[k], 2)} µm</td></tr>
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
@@ -301,39 +301,5 @@ export function Profiles({ detail }: { detail: BarDetail }) {
         <Line yAxisId="r" dataKey="theta" stroke="#1F5FBF" dot={false} strokeWidth={1} isAnimationActive={false} />
       </SyncedChart>
     </>
-  );
-}
-
-// ---------------------------------------------------------------- top-view overlap
-
-export function TopOverlap({ detail, exaggeration, stagger }: { detail: BarDetail; exaggeration: number; stagger?: boolean }) {
-  const hover = useUI((s) => s.hoverLayer);
-  const { a_um: a, b_um: b, parity_offset_um: po } = detail.nominal;
-  const { plan, inter, step } = useMemo(() => {
-    const plan = planCorners(detail.layers, cornerArms(detail.nominal), exaggeration, stagger ? po : null);
-    let inter: Pt[] = plan[0];
-    for (let k = 1; k < plan.length && inter.length; k++) inter = clipConvex(inter, plan[k]);
-    return { plan, inter, step: Math.max(1, Math.floor(plan.length / 150)) };
-  }, [detail, exaggeration, stagger, po]);
-  // view box in µm (plan coords, y up → SVG y down)
-  let m = Math.max(a, b);
-  for (const q of plan) for (const [x, y] of q) m = Math.max(m, Math.abs(x), Math.abs(y));
-  m *= 1.08;
-  const path = (q: Pt[]) => q.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${-y}`).join(' ') + 'Z';
-  const nominal = cornerArms(detail.nominal);
-  const ratio = polyArea(inter) / (4 * a * b);
-  return (
-    <div className="panel">
-      <span className="panel-title">상면 겹침 (×{exaggeration} 과장{stagger ? ' · 설계 홀짝 오프셋 실척' : ''})</span>
-      <span className="panel-sub">반투명 = 각 층 · 진한 영역 = 전 층 교집합 (과장 좌표 {fmt(ratio * 100, 1)}%, 실제 Overlap {fmt(num(detail.features, 'overlap_ratio') * 100, 2)}%)</span>
-      <svg viewBox={`${-m} ${-m} ${2 * m} ${2 * m}`} style={{ width: '100%', height: 200 }} role="img" aria-label="층 사각형 상면 겹침">
-        {plan.filter((_, k) => k % step === 0).map((q, i) => (
-          <path key={i} d={path(q)} fill="#1F5FBF" fillOpacity={0.012} stroke="#1F5FBF" strokeOpacity={0.08} strokeWidth={m / 400} />
-        ))}
-        {inter.length > 2 && <path d={path(inter)} fill="#1F5FBF" fillOpacity={0.35} stroke="#174A97" strokeWidth={m / 250} />}
-        <path d={path(nominal)} fill="none" stroke="#9AA3AF" strokeDasharray={`${m / 60} ${m / 80}`} strokeWidth={m / 300} />
-        {hover != null && plan[hover] && <path d={path(plan[hover])} fill="none" stroke="#1C1F24" strokeWidth={m / 150} />}
-      </svg>
-    </div>
   );
 }
