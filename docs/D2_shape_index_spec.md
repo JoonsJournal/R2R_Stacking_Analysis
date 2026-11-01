@@ -1,7 +1,7 @@
-# D2 형상 지수 정의서 (변위 기반) — v0.2
+# D2 형상 지수 정의서 (변위 기반) — v0.3
 
-구현: `backend/barshape/` (engine 0.2.0, git tag `v0.2-engine`). 상위 문서: 설계서 v0.3 3·4·5장(요약), 이 문서는 수식·임계값의 기준.
-임계값 파일: `backend/barshape/thresholds.json`. 설계 상수: `data/meta/pattern_nominal.json` (전부 `[확인필요]` 자리표시자).
+구현: `backend/barshape/` (engine 0.3.0, git tag `v0.3-loader`). 상위 문서: 설계서 v0.3 3·4·5장(요약), 입력·세그먼트 규칙은 [D1](D1_data_schema.md), 이 문서는 수식·임계값의 기준.
+임계값 파일: `backend/barshape/thresholds.json`. 설계 상수: `data/meta/pattern_nominal/{품번}.json` (없으면 `default.json`, 합성은 `synthetic_v0.json`; 전부 `[확인필요]` 자리표시자).
 
 > **모든 임계값은 합성 잡음 σ = 1.5 µm, 레버 암 a = b = 5 mm, 600층 기준이다. 실데이터를 넣으면 재보정해야 한다**(실무 하한, LOO 15 µm, epoch 50 µm, 검출 한계 등).
 
@@ -11,15 +11,19 @@
 
 | 기호 | 정의 | 단위 |
 |---|---|---|
-| p_i | 설계 레버 암. 정규 모서리 순서 TL,TR,BR,BL = p1..p4 = (−a,+b),(+a,+b),(+a,−b),(−a,−b). FP 번호 ↔ 모서리는 `fp_corner` 로 재정렬 | µm |
-| x / y | MD / CD (모든 카메라 축 = +MD/+CD 가정 `[확인필요]`) | — |
-| z | 층 번호 = Stacking_num (결측 층은 그대로 비워 두고, 균일 격자가 필요한 계산만 선형 보간) | 층 |
+| p_i | 설계 좌표. 정규 모서리 순서 TL,TR,BR,BL = p1..p4 = (−a,+b),(+a,+b),(+a,−b),(−a,−b). FP 채널 ↔ 모서리는 품번 설계값의 `channels` 로 정함(합성 FP1..4 = TL,TR,BR,BL, 실설비 FP1..4 = TL,BL,TR,BR). 모서리가 아닌 활성 채널(FP5/6)은 `channel_xy_um` 좌표가 있을 때만 사용 | µm |
+| x / y | MD / 위쪽(CD) (모든 카메라 DX/DY 가 이 축을 따른다고 가정 `[확인필요]`) | — |
+| z | 층 번호 = Stacking_num / LayerNum (결측 층은 그대로 비워 두고, 균일 격자가 필요한 계산만 선형 보간) | 층 |
 | FP_i(k) | 카메라 i 이미지 중심 기준 측정값 | µm |
-| R0_i | median_k FP_i(k) (bar 내부 모서리·축별 중앙값, 기본 기준) | µm |
+| O(k) | 설계 홀짝 오프셋: 짝수층 `parity_offset_um.even`, 홀수층 `.odd` (실설비 기본 짝수층 dx −1100). **FP′_i(k) = FP_i(k) − O(k)** 를 이후 모든 계산에 쓴다 | µm |
+| R0_i | median_k FP′_i(k) (bar 내부 모서리·축별 중앙값, 기본 기준) | µm |
 | R0'_i | 초반 N=20층 중앙값 (`early_ref_layers`) | µm |
-| d_i(k) = L_i(k) | FP_i(k) − R0_i, 마크 오검출로 판정된 점은 LOO 예측값으로 대체 | µm |
+| d_i(k) = L_i(k) | FP′_i(k) − R0_i, 마크 오검출로 판정된 점은 LOO 예측값으로 대체 | µm |
+| s(k) | 홀짝 부호: 짝수층 +1, 홀수층 −1 | — |
 
-## 2. 층 분해 (설계서 4.2 / 부록 A 닫힌 해) — `decompose.closed_form`
+## 2. 층 분해 (설계서 4.2 / 부록 A 닫힌 해) — `decompose.layer_params`
+
+4 모서리가 정규 직사각형이면 아래 닫힌 해(`closed_form`), 그 외(채널 순서가 다르거나 FP5/6 포함 n ≥ 3점)는 설계 좌표 P 에 대한 최소자승 아핀 d_i = t + E p_i (`affine_lsq`, 잔차 자유도 2n−6)를 쓴다. 4점 정규 배치에서 두 방법은 수치적으로 같다(`test_closed_form_equals_least_squares`). 저장되는 변위 `l1..l4` 는 항상 정규 모서리 4점이다.
 
 | 파라미터 | 수식 | 단위 |
 |---|---|---|
@@ -34,7 +38,7 @@
 | diag13, diag24 | ‖d1−d3‖, ‖d2−d4‖ | µm |
 | area_ppm | ε_xx + ε_yy ≈ ΔA/A | ppm |
 
-**마크 오검출 (leave-one-out)** — `decompose.flag_outliers`: 모서리 j 를 빼고 나머지 3점에 (t, 등방 s, θ) 4-파라미터 모델을 최소자승 적합한 뒤 j 를 예측한다. 예측오차 e_j 가 가장 큰 모서리 j* 를 이상으로 판정하려면 두 조건을 모두 만족해야 한다: e_j* > max(15 µm, 6 × bar 내 층별 max_j e_j 의 중앙값), 그리고 j* 를 뺀 3점 적합의 내부 RMS < 0.5·e_j*. 판정된 점은 예측값으로 대체하고 `outlier_corner` 에 기록한다(측정의심).
+**마크 오검출 (leave-one-out)** — `decompose.flag_outliers`: 점 j 를 빼고 나머지 점(4점이면 3점)에 (t, 등방 s, θ) 4-파라미터 모델을 최소자승 적합한 뒤 j 를 예측한다. 예측오차 e_j 가 가장 큰 모서리 j* 를 이상으로 판정하려면 두 조건을 모두 만족해야 한다: e_j* > max(15 µm, 6 × bar 내 층별 max_j e_j 의 중앙값), 그리고 j* 를 뺀 3점 적합의 내부 RMS < 0.5·e_j*. 판정된 점은 예측값으로 대체하고 `outlier_corner` 에 기록한다(측정의심).
 
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 
@@ -68,7 +72,7 @@
 ## 4. 불확도(SE·CI)와 형상 유형 라벨 (`indices._with_ci`, `indices.classify`)
 
 ### 4.1 SE·t·95% CI
-Tilt, Bow, Twist, Scale-profile 은 값과 함께 `{key}_se`, `{key}_t`, `{key}_ci95_lo`, `{key}_ci95_hi` 를 반환한다. 스칼라 지수(Twist, Scale-profile)는 t = 값/SE, CI = 값 ± 1.96·SE 이다. 크기형 지수(Tilt, Bow)의 t·CI 는 아래 Wald·프로파일 우도로 구한다.
+Tilt, Bow, Zigzag, Parity offset error, Twist, Scale-profile 은 값과 함께 `{key}_se`, `{key}_t`, `{key}_ci95_lo`, `{key}_ci95_hi` 를 반환한다. 스칼라 지수(Twist, Scale-profile)는 t = 값/SE, CI = 값 ± 1.96·SE 이다. 크기형 지수(Tilt, Bow, Zigzag, Parity offset error)의 t·CI 는 아래 Wald·프로파일 우도로 구한다.
 SE 는 **Newey–West HAC** 로 구한다(`thresholds.json` 의 `se.method = "hac"`). 층 순서대로의 잔차 자기상관을 반영한다.
 cov = (VᵀV)⁻¹ · S · (VᵀV)⁻¹ · n/(n−p),  S = Σ_t g_t g_tᵀ + Σ_{l=1..L} (1 − l/(L+1)) Σ_t (g_t g_{t−l}ᵀ + g_{t−l} g_tᵀ),  g_t = e_t·v_t
 lag L = floor(4·(N/100)^(2/9)) 이고, 600층이면 L = 5 이다. 결측 층이 있으면 실제 층 순서를 그대로 쓴다. `se.method = "iid"` 로 두면 기존 OLS SE 를 쓴다.
@@ -79,8 +83,9 @@ lag L = floor(4·(N/100)^(2/9)) 이고, 600층이면 L = 5 이다. 결측 층이
 | Bow | t_x, t_y 를 u 에 2차 | v = (c₂ₓ, c₂ᵧ)·(N/2)²/half² 와 그 결합 Σ. 아래 Wald 판정 사용 |
 | Twist | θ(z) 1차 | 기울기 SE |
 | Scale-profile | s̄(z) = (s_x+s_y)/2 를 u 에 2차 | c₂ 의 SE (값 = −c₂) |
+| Parity offset error, Zigzag | t_x, t_y 를 [1, u, u², s, s·u] 에 결합 적합 | (δ_x, δ_y)×2 와 (δ₁ₓ, δ₁ᵧ)×2·100/half 의 결합 Σ. Wald 판정 |
 
-**크기형 지수(Tilt, Bow)의 판정은 Wald χ²(2) 로 한다**. 귀무가설에서 ‖v‖/SE 는 t 분포가 아니라 χ(2)(Rayleigh) 분포를 따른다. 그래서 스칼라와 같은 임계값을 쓰면 오검출이 커진다(이론값: >3 이면 1.1%, 2~3 이면 12.4%).
+**크기형 지수(Tilt, Bow, Zigzag, Parity)의 판정은 Wald χ²(2) 로 한다**. 귀무가설에서 ‖v‖/SE 는 t 분포가 아니라 χ(2)(Rayleigh) 분포를 따른다. 그래서 스칼라와 같은 임계값을 쓰면 오검출이 커진다(이론값: >3 이면 1.1%, 2~3 이면 12.4%).
 - W = vᵀΣ⁻¹v ~ χ²(2), p = exp(−W/2).
 - `{key}_t` 는 **같은 꼬리확률을 갖는 스칼라 |t|** = Φ⁻¹(1 − p/2) 로 둔다. 그러면 확정(|t|>3 ↔ p<0.27% ↔ W>11.83)과 약한 신호(|t|>2 ↔ p<4.55% ↔ W>6.18)에 같은 임계값 `t_min`, `t_weak` 를 그대로 쓸 수 있다. `{key}_wald`, `{key}_p` 도 반환한다.
 - 크기 CI 는 **프로파일 우도** {r ≥ 0 : min_φ (v − r·u_φ)ᵀΣ⁻¹(v − r·u_φ) ≤ χ²₁(0.95) = 3.84} 로 구한다. 비대칭이고 하한이 0 일 수 있다. `{key}_se` 는 반경 방향 SE √(ûᵀΣû) 이다.
@@ -89,17 +94,20 @@ lag L = floor(4·(N/100)^(2/9)) 이고, 600층이면 L = 5 이다. 결측 층이
 
 | 지수 | Wald 확정 (명목 0.27%) | Wald 약한 신호 (명목 4.28%) | 기존 ‖v‖/SE >3 | 기존 2<‖v‖/SE≤3 | 라벨 확정 (실무 하한 포함) | 라벨 약한 신호 |
 |---|---|---|---|---|---|---|
-| Tilt | 0.40% | 5.00% | 1.90% | 13.10% | 0.00% | 0.00% |
-| Bow | 0.40% | 4.60% | 1.40% | 13.10% | 0.00% | 0.00% |
+| Tilt | 0.30% | 5.10% | 1.90% | 13.20% | 0.00% | 0.00% |
+| Bow | 0.50% | 4.50% | 1.40% | 13.10% | 0.00% | 0.00% |
+| Zigzag | 0.30% | 5.60% | 1.10% | 14.20% | 0.00% | 0.00% |
+| Parity | 0.30% | 4.50% | 1.40% | 14.70% | 0.00% | 0.00% |
 
 Wald 는 명목값 근처이고 HAC 의 소표본 효과로 약간 자유롭다(binomial SD: 0.16%p, 0.64%p). 기존 규칙은 Rayleigh 이론값대로 약 5배, 3배 오검출했다. 실무 하한(2.5 µm/100층, 1.5 µm)까지 적용하면 정상 bar 에서는 라벨이 하나도 붙지 않는다.
 
-**HAC 를 쓰는 이유 (`test_hac_off_label_table`, 몬테카를로 케이스당 100개, Tilt·Bow 는 Wald)**: 장주기 잔차가 있으면 iid SE 가 유의성을 부풀린다.
+**HAC 를 쓰는 이유 (`test_hac_off_label_table`, 몬테카를로 케이스당 100개, 크기형은 Wald, 생성기 0.3.0)**: 장주기 잔차가 있으면 iid SE 가 유의성을 부풀린다.
 
 | 진짜 케이스 | 유의성만 오검출 iid | 유의성만 오검출 HAC | 확정 라벨 오검출 HAC |
 |---|---|---|---|
 | normal | 1% (scale 1) | 3% | 1% |
-| zigzag | 0% | 3% | 1% |
+| zigzag (짝−홀 차 선형 변화) | 1% | 3% | 1% |
+| parity (상수 짝−홀 차) | 1% | 3% | 1% |
 | periodic 31.4층 | 0% | 2% | 1% |
 | periodic 80층 | **9% (bow)** | 2% (bow 0) | 1% |
 | periodic 150층 | **48% (tilt)** | 2% (tilt 0) | 1% |
@@ -107,7 +115,7 @@ Wald 는 명목값 근처이고 HAC 의 소표본 효과로 약간 자유롭다(
 
 (Wald 도입 전에는 크기형 t 를 χ(2) 가 아니라 t 로 보정했기 때문에 iid 80층이 36% 로 보였다. 그 중 보정 오류 몫을 빼면 9% 다.)
 
-이 합성 조건(주기 31.4층, 지그재그)에서는 iid 도 유의성을 부풀리지 않았다. 지그재그는 잔차가 음의 자기상관이고, 짧은 주기 사인은 RSS 를 키우기 때문이다. 다만 롤러 둘레가 크거나 웹 드리프트처럼 주기가 80층 이상인 성분이 있으면 iid 는 tilt/bow 를 거짓 유의로 만든다. 확정 라벨은 실무 하한이 이중 안전장치 역할을 한다.
+이 합성 조건(주기 31.4층, 홀짝 교대)에서는 iid 도 유의성을 부풀리지 않았다. 교대 성분은 잔차가 음의 자기상관이고, 짧은 주기 사인은 RSS 를 키우기 때문이다. 다만 롤러 둘레가 크거나 웹 드리프트처럼 주기가 80층 이상인 성분이 있으면 iid 는 tilt/bow 를 거짓 유의로 만든다. 확정 라벨은 실무 하한이 이중 안전장치 역할을 한다.
 
 ### 4.2 라벨 규칙
 tilt/bow/twist/waist/barrel 은 **통계적 유의성(|t| > t_min = 3)** 과 **실무 하한**(합성 최소 진폭의 절반)을 **둘 다** 만족할 때 붙인다. waist/barrel 은 하한 없이 유의성과 부호만으로 판정한다.
@@ -127,28 +135,30 @@ UI 표시: ② 카드에서 확정은 색, 약한 신호는 빗금 + "약한 신
 
 확정 라벨이 없으면 `normal`, 하나면 그 이름, 둘 이상이면 `mixed`(`shape_kinds` 에 목록)로 둔다. BSI 의 scale 항은 `bsi.scale_ref_ppm` = 30 ppm 으로 정규화한다.
 
-### 4.3 합성 데이터 성능 (seed 20261029, 생성기 0.2.0, HAC SE, `test_scale_significance`)
-scale 을 뺀 라벨은 240/240 이 정답과 일치한다. waist/barrel 은 아래와 같다(t_min=3 이 채택값, 나머지 열은 참고). waist 20–30 ppm 에는 manifest `waist_episodes` 의 에피소드 bar 10개(현재 EQ03 bar 46–55)가 포함되어 있다.
+### 4.3 합성 데이터 성능 (seed 20261029, 생성기 0.3.0, HAC SE, `test_scale_significance`)
+scale 을 뺀 라벨은 240/240 이 정답과 일치한다(zigzag·parity 포함). waist/barrel 은 아래와 같다(t_min=3 이 채택값, 나머지 열은 참고). waist 20–30 ppm 에는 manifest `waist_episodes` 의 에피소드 bar 10개(현재 EQ03 bar 46–55)가 포함되어 있다.
 
 | 구간 | n | \|t\|>2.0 | \|t\|>2.5 | \|t\|>3.0 |
 |---|---|---|---|---|
-| waist 20–30 ppm | 16 | 31% | 19% | 12% |
-| waist 30–40 ppm | 5 | 80% | 60% | 60% |
-| waist 40–50 ppm | 8 | 100% | 100% | 88% |
-| barrel 20–30 ppm | 5 | 40% | 40% | 20% |
-| barrel 30–40 ppm | 3 | 67% | 67% | 33% |
-| barrel 40–50 ppm | 3 | 67% | 67% | 33% |
-| 정상(waist/barrel 없음) 오검출 | 200 | 6% | 2% | 2% |
+| waist 20–30 ppm | 11 | 27% | 9% | 9% |
+| waist 30–40 ppm | 3 | 100% | 67% | 67% |
+| waist 40–50 ppm | 7 | 100% | 71% | 71% |
+| barrel 20–30 ppm | 1 | 0% | 0% | 0% |
+| barrel 30–40 ppm | 2 | 100% | 0% | 0% |
+| barrel 40–50 ppm | 7 | 100% | 86% | 43% |
+| 정상(waist/barrel 없음) 오검출 | 209 | 4% | 1% | 0% |
 
-정상 bar 112개 중 확정 라벨이 하나라도 붙는 비율은 0.9%, 약한 신호는 1.8% 이다. |t|>2 하나로 판정했다면 2.7% 가 된다. 하한이 걸려 있어 예상(~20%)보다 낮지만, 실무 하한이 없는 판정이 늘어나면 이 비율도 커진다.
+정상 bar 107개 중 확정 라벨이 하나라도 붙는 비율은 0%, 약한 신호는 3.7% 이다.
 
-구간별 n 이 작아서 비율의 불확도가 크다(±20%p 수준). 이 데이터 조건(σ=1.5 µm, a=5000 µm, 600층)에서 50 ppm 미만의 호리병은 bar 1개만으로는 안정적으로 판정하기 어렵다. 같은 롤·epoch 의 bar 들을 모아서 보는 것이 필요하다.
+구간별 n 이 작아서 비율의 불확도가 크다(±20%p 수준). 이 데이터 조건(σ=1.5 µm, a=5000 µm, 600층)에서 50 ppm 미만의 호리병은 bar 1개만으로는 안정적으로 판정하기 어렵다. 같은 롤·epoch 의 bar 들을 모아서 보는 것이 필요하다(6절: 에피소드 bar 46–55 단일 확정 1/10 → 풀링 −17.5 ppm, t = −4.0).
+
+**실형식 합성(`gen_stacker_like.py`, `test_stacker_like`)**: 설계 −1100 µm 대비 실제 −1097 / (−1100, +1.5) / (−1103, −1) µm 인 bar 의 Parity offset error 가 축별 ±0.35 µm 안에서 복원되고, 짝수층만 12 µm/100층 기울어진 bar 는 `even__tilt` 확정·`odd__tilt` 비확정·`diff__kinds = tilt` 로 드러난다.
 
 ## 5. Epoch 분할 (`reference.detect_epochs`, `equipment_epochs`, `label_product`)
 
 | 항목 | 정의 |
 |---|---|
-| 신호 | bar 순 B_i(n) = R0_i(n), 8채널 |
+| 신호 | 적층 순 B_i(n) = R0_i(n) (정규 모서리 4점 × 2축 = 8채널) |
 | 계단 통계 | ΔB_i(n) = median(B_i[n..n+4]) − median(B_i[n−5..n−1]). 양 끝에서는 창을 가능한 만큼 줄이되 양쪽이 각각 ≥3 bar 일 때만 계산 |
 | 후보 | \|ΔB_i(n)\| > 50 µm 인 채널이 ≥ 2 |
 | 국소 최대 | 중앙값 창 때문에 깨끗한 계단 주변 ±2 bar 에서 ΔB 가 평평하므로, 연속 후보 구간마다 **두 구간 L1 비용(각 구간 중앙값 기준 절대편차 합)이 최소인 분할점** 하나를 고른다 |
@@ -165,12 +175,13 @@ scale 을 뺀 라벨은 240/240 이 정답과 일치한다. waist/barrel 은 아
 
 | 항목 | 정의 |
 |---|---|
-| 창 | 같은 (epoch, roll) 구간 안에서 연속 k bar(기본 10), step 1. 구간이 k 보다 짧으면 그 구간 전체를 창 하나로 둔다(n_bars < k) |
+| 창 | 같은 (품번, epoch, roll) 구간 안에서 연속 k bar(기본 10), step 1. 구간이 k 보다 짧으면 그 구간 전체를 창 하나로 둔다(n_bars < k) |
+| 제외 | NG 세그먼트, 층수 불일치 bar(z 길이가 달라 평균 불가), epoch 불확실 bar, 지수 계산 불가 세그먼트 (`in_pooling`) |
 | 평균 프로파일 | 각 bar 의 t_x, t_y, s_x, s_y, θ, γ 를 공통 정수 층 격자에 선형 보간한 뒤 층별 평균 |
 | 지수 | 평균 프로파일에 단일 bar 와 같은 식(3절)을 적용한다: `scale_profile`(ppm), `tilt`(µm/100층), `bow`(µm), `twist`(µrad/층). SE 는 HAC, 95% CI, tier(확정 \|t\|>3 / 약한 2<\|t\|≤3) |
 | 성질 | 2차·1차 적합이 선형이므로 풀링 계수 = 개별 bar 계수의 평균이다. SE 는 약 1/√k 로 줄어 k=10 이면 scale SE 는 약 4.5 ppm 이다. c(z) 기반 지수는 벡터 평균이라 방향이 다른 tilt 는 서로 상쇄된다(평균 형상을 나타냄) |
 
-합성 검증(`test_pooled_*`): manifest `waist_episodes` 의 에피소드(현재 EQ03 bar 46–55, 20–30 ppm, 정답 평균 −25.0)는 단일 bar 로 확정 0/10, 약한 신호 1/10 이었다. 풀링(k=10)하면 **−16.5 ppm, 95% CI −25.0…−8.0, t = −3.8 → 확정**이다. 추정값이 정답보다 1.9 SE 낮은데, 이는 이 10개 bar 의 잡음 실현값이다(개별 bar 추정 평균도 −16.5). waist/barrel 이 없는 창 38개의 확정률은 0% 였다.
+합성 검증(`test_pooled_*`, 생성기 0.3.0): manifest `waist_episodes` 의 에피소드(현재 EQ03 bar 46–55, 20–30 ppm, 정답 평균 −25.0)는 단일 bar 로 확정 1/10 이었다. 풀링(k=10)하면 **−17.5 ppm, 95% CI −26.1…−8.9, t = −4.0 → 확정**이다. 추정값이 정답보다 낮은 것은 이 10개 bar 의 잡음 실현값이다(풀링 값 = 개별 bar 추정의 평균). waist/barrel 이 없는 창 71개의 확정률은 0% 였다.
 
 ## 7. Reference 불변성 (설계서 4.5) — 테스트 `test_invariant_under_camera_offsets`
 

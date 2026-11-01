@@ -1,7 +1,7 @@
 # R2R_Stacking_Analysis
 
 R2R MLCC 적층 설비의 피듀셜 마크 4점 좌표(카메라별 상대좌표, 9컬럼 CSV)로 bar 의 3D 형상을 **변위 기반**으로 재구성·정량화하는 Web 분석 시스템 — Phase 1 MVP.
-설계: [`docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md`](docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md) · 지수 정의: [`docs/D2_shape_index_spec.md`](docs/D2_shape_index_spec.md)
+설계: [`docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md`](docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md) · 데이터·로드 규칙: [`docs/D1_data_schema.md`](docs/D1_data_schema.md) · 지수 정의: [`docs/D2_shape_index_spec.md`](docs/D2_shape_index_spec.md)
 
 > **⚠ 임계값 기준**: 현재 임계값은 **합성 잡음 σ = 1.5 µm, 레버 암 a = b = 5 mm** (600층) 기준이며 **실데이터 투입 시 재보정 필요**. 해당 값: 라벨 실무 하한(tilt 2.5 µm/100층, bow 1.5 µm, twist 0.25 µrad/층, zigzag 1 µm, periodic 1.5 µm), 마크 오검출 LOO 15 µm, epoch 계단 50 µm, 리본 주의/경고 한계 — `backend/barshape/thresholds.json`, `frontend/src/config/thresholds.json`. 통계적 판정 기준(|t|>3 / 2, Wald χ²(2), HAC)은 잡음 수준에 자동 적응하지만, 단일 bar 검출 한계(호리병 ~44 ppm)는 σ/a 에 비례해 달라진다. 근거: [D2](docs/D2_shape_index_spec.md) 4절.
 
@@ -137,12 +137,15 @@ file                                        format              encoding  time_f
 ## 구성
 
 ```
-backend/barshape/   순수 분석 엔진 (io, reference, decompose, indices, pooling, pipeline, thresholds.json)
-backend/app/        FastAPI (GET /equipments, /equipments/{eq}/bars, /bars/{eq}/{bar}, /equipments/{eq}/ribbon, /equipments/{eq}/heatmap, /equipments/{eq}/pooled, POST /datasets/scan)
+backend/barshape/   순수 분석 엔진 (formats/*.yaml 포맷 어댑터, segments, dedup, rolls, dataset, nominal, reference, decompose, indices, pooling, inspect, thresholds.json, loader.json)
+backend/app/        FastAPI (POST /load + SSE 진행, /datasets, /equipments[/{eq}/products|bars|ribbon|heatmap|pooled]?product=, /bar?uid=&mode=) · app.web = 한 포트 서빙
 backend/tests/      정답 복원·reference 불변성·이상치·epoch·API 테스트
-frontend/src/       React 18 + r3f + Recharts + Zustand (② BarView, ③ RollView, ①④⑤⑥ 자리표시)
-scripts/gen_synthetic.py   FP = C + B + L + ε 합성 데이터 생성기 (seed → data/meta/synthetic_manifest.json)
-data/meta/          pattern_nominal.json ([확인필요] 자리표시자), roll_map.csv, maintenance.csv, synthetic_manifest.json
+frontend/src/       React 18 + r3f + Recharts + Zustand (① LoadView + 진행 모달, ② BarView, ③ RollView, ④⑤⑥ 자리표시)
+scripts/gen_synthetic.py      FP = C + B + L + ε 합성 9컬럼 생성기 (seed → data/meta/synthetic_manifest.json)
+scripts/gen_stacker_like.py   실설비 형식 합성 zip/csv + 함정 (→ data/stacker_like/, 정답 manifest)
+scripts/hooks/pre-commit      실설비 파일(StackerLayerData_*, .zip) 커밋 차단
+data/meta/          pattern_nominal/{default,synthetic_v0,품번}.json ([확인필요] 자리표시자), roll_map.csv, maintenance.csv, synthetic_manifest.json
+data/datasets/      로드된 데이터셋 (정규화 parquet, git 제외)
 ```
 
 ## 알려진 한계 (MVP)

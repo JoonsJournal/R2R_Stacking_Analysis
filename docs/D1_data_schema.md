@@ -1,0 +1,142 @@
+# D1 데이터 스키마·로드 규칙 — v0.1
+
+구현: `backend/barshape/formats/`, `segments.py`, `dedup.py`, `rolls.py`, `reference.py`, `dataset.py`, `backend/app/jobs/` (engine 0.3.0, git tag `v0.3-loader`).
+상위 문서: 설계서 v0.3 3장(데이터 모델). 지수 정의는 [D2](D2_shape_index_spec.md). 회사 PC 에서의 점검 절차는 README "회사에서 테스트하는 방법".
+
+> 이 문서의 "확정" 항목은 사용자가 확인한 설비 사실이다. `[확인필요]` 는 설정 파일의 값으로만 두고 코드에 넣지 않았다(10절).
+
+## 1. 두 입력 포맷
+
+포맷은 `backend/barshape/formats/*.yaml` 에 선언한다. 파일은 **파일명 정규식과 헤더가 둘 다** 맞는 포맷으로 판별하고, 어느 것도 맞지 않으면 추측하지 않고 격리한다.
+
+| 항목 | `stacker_fpvalue_v1` (실설비) | `synthetic_v0` (합성, `gen_synthetic.py`) |
+|---|---|---|
+| 묶음 | 일 단위 zip `StackerLayerData_{EQUIP}_{PRODUCT}_{YYYYMMDD}_FPValue.zip` (안에 csv 여러 개) | 없음 |
+| 파일 1개 | bar 1개: `StackerLayerData_{EQUIP}_{PRODUCT}_{YYYY-MM-DD HH_mm_ss}_Bar{N}_FPValue.csv` | `EQnn_BARnnnn.csv` |
+| 파일명 정규식 | `^StackerLayerData_(?P<equip>.+?)_(?P<product>[^_]+)_(?P<ts>\d{4}-\d{2}-\d{2} \d{2}_\d{2}_\d{2})_Bar(?P<bar>\d+)_FPValue\.csv$` — EQUIP 자유 문자열(밑줄 가능), PRODUCT=품번(밑줄 없음), Bar 0패딩 없음, 공백 포함 | `^(?P<equip>EQ\d{2})_BAR(?P<bar>\d{4})\.csv$` |
+| 컬럼 | 15: `LayerNum, LayerGrad, FP1_DX, FP1_DY, …, FP6_DX, FP6_DY, StackTime` | 9: `Stacking_num, FP1_X, …, FP4_Y` |
+| 행 순서 | 헤더 다음이 **마지막 층**, 맨 아래가 LayerNum 1 (내림차순). 끝에 빈 행 가능 | 오름차순 |
+| LayerGrad | 층 상태 A/B/C/D — 문자열로 보존만, 분석에 쓰지 않음 | 없음 |
+| StackTime | 모든 행에 있음 | 없음 (bar 번호가 순서) |
+| 품번 | 파일명 | 상수 `SYN` |
+| 설계값 대체 | `pattern_nominal/default.json` (UI "기본 설계값 사용 중") | `pattern_nominal/synthetic_v0.json` |
+
+**인코딩**: `encodings` 순서대로 시도(`utf-8-sig → cp949 → euc-kr`)하고 성공한 것을 기록한다.
+**StackTime 형식**: `time_formats` 후보를 순서대로 시도해, 모든 행이 파싱되는 첫 후보를 쓴다(후보 안의 형식은 섞여도 됨: `.fff` 유무).
+- 기본 후보: `YYYY-MM-DD HH:mm:ss(.fff)`, `YYYY-MM-DD HH:mm`, `YYYY-MM-DD 오전/오후 h:mm:ss`, `YYYY/MM/DD HH:mm:ss`.
+- 파일명 시각과 첫 층 시각이 `time_warn_minutes`(30분) 넘게 다르면 경고한다.
+
+**행 정리**: 빈 행·전부 빈 칸인 행을 제거한다. LayerNum 이 숫자가 아닌 행과, 활성 채널 값이 빈 행은 경고와 함께 제외한다.
+
+## 2. FP 채널 활성 판별
+
+파일 안에서 값이 전부 0 이거나 빈 채널은 비활성이다(FP5/FP6 는 예시에서 전부 0). 판별 결과는 파일마다 기록하고, 설비×품번 단위로 집계한다. 파일마다 다르면 로드 요약에서 경고한다.
+- 모서리 채널(TL/TR/BR/BL 로 매핑된 4개) 중 하나라도 비활성이면 그 세그먼트는 **지수 계산 불가**다(`inactive_corner`, 리본에 표시만 함).
+- 모서리가 아닌 활성 채널(FP5/6)은 설계 좌표 `channel_xy_um` 이 있을 때만 최소자승 아핀 분해에 들어간다. 좌표가 없으면 무시하고 `active_without_design_xy` 플래그를 단다.
+
+## 3. 카메라 배치와 좌표계 (확정)
+
+위에서 본 평면, MD 기준: **FP1 = 좌상(TL), FP2 = 좌하(BL), FP3 = 우상(TR), FP4 = 우하(BR)**. 좌표축은 MD 방향 = +X, 위쪽 = +Y 이고, 모든 카메라의 DX/DY 가 이 축을 따른다고 가정한다.
+설계 좌표는 TL = (−a, +b), BL = (−a, −b), TR = (+a, +b), BR = (+a, −b) 이다(a, b 는 품번별 `[확인필요]`). 분해는 채널→모서리 매핑에서 설계 좌표를 받아 계산한다(D2 2절). 그래서 합성(TL/TR/BR/BL)과 실설비(TL/BL/TR/BR)는 같은 물리 변형에서 같은 θ, s, γ 를 낸다.
+
+## 4. 재시작 분할과 NG (`segments.split`)
+
+1. 행을 **StackTime 오름차순**으로 정렬한다. 시각이 같으면 파일 안 역순, 곧 원래 적층 순서다(시각이 없으면 `row_order` 에 따른다).
+2. 이 순서에서 LayerNum 이 **직전 행 이하로 떨어지는 지점**마다 새 세그먼트를 시작한다.
+3. `restart_policy`:
+   - `last_valid`(기본): 마지막 세그먼트 = 유효 bar `Bar8`, 앞의 중단 세그먼트 = `Bar8-NG1`, `Bar8-NG2`… (시간순). 유효 bar 에는 `restarts = n` 플래그.
+   - `all_ng`: 재시작이 있었던 파일의 모든 세그먼트가 NG.
+4. 세그먼트는 LayerNum 오름차순으로 저장한다. 1..N 연속성 검사 결과로 `missing_layers`, `first_layer ≠ 1`, `duplicate_layers` 플래그를 단다. `min_segment_layers`(20) 미만이면 `too_short` 로 두고 지수를 내지 않는다.
+5. **bar_uid** = `{설비}|{품번}|{파일명 시각 YYYYMMDDTHHMMSS}|Bar{N}|S{세그먼트 번호}`. 정렬은 세그먼트 시작 시각(없으면 bar 번호)으로 한다.
+
+NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, 롤 통계·추세선, 풀링, 설비 통계에서는 제외한다(`in_stats = in_pooling = false`).
+
+## 5. 롤 (`rolls.assign_rolls`)
+
+| 우선 | 규칙 |
+|---|---|
+| 1 | `data/meta/roll_map.csv` (equip_id, roll_id, bar_from, bar_to [, product]) |
+| 2 | 시각이 있으면 같은 설비·품번에서 **직전 세그먼트 끝 → 다음 시작의 빈 시간 ≥ `roll_gap_minutes`(60)** 이면 새 롤. 롤 이름은 `R1, R2, …`, `roll_estimated = true`("추정") |
+| 3 | 둘 다 없으면 `ROLL_ALL` |
+
+- `roll_gap_basis = start` 로 두면 시작→시작 간격으로 잰다. 다만 bar 적층 시간이 간격 안에 들어가므로 권장하지 않는다.
+- bar 번호가 직전 유효 bar 보다 작아지면 `bar_reset` 플래그만 단다. bar 번호가 일 단위로 리셋될 수 있기 때문이다. 롤을 나누려면 `roll_split_on_bar_reset = true`.
+
+## 6. 층수 일관성 (`rolls.layer_consistency`)
+
+같은 (설비, 품번, epoch, 롤) 안에서 유효 bar 층수의 최빈값을 **기준 층수**로 둔다. 동률이면 큰 값이고, epoch 불확실 bar 는 기준을 정하는 데 쓰지 않는다.
+- 기준과 다르면 `layer_mismatch` 이고, 표시는 "층수 불일치(N/기준)" 이다.
+- 층수 불일치 bar 는 풀링에서 제외한다(z 길이가 달라 평균할 수 없음). 개별 지수와 다른 통계에는 포함하고 플래그만 유지한다.
+- ③ 에서는 점선 테두리 + "N층" 배지로, 롤 요약에서는 건수로 보인다.
+
+## 7. Epoch — 설비 단위 사건, (설비, 품번) 단위 판정
+
+카메라 재조정은 설비에 일어나지만, 마크 위치·레버 암이 품번마다 달라 R0(B_i)는 품번마다 다르다. 판정 규칙(D2 5절):
+1. **검출**은 (설비, 품번) 시계열마다 한다(지속 계단, NG·불가 세그먼트 제외).
+2. 검출마다 **경계 구간** [그 품번의 이전 epoch 마지막 bar 끝, 새 epoch 첫 bar 시작]을 저장한다. 재조정은 이 구간 안에서 일어났다.
+3. `maintenance.csv` 의 date(시각 데이터) 또는 bar_after(합성)를 우선한다. 같은 설비의 검출이 24 h 안이면 한 경계로 병합하고 구간은 교집합으로 둔다. `epoch_table.detected_in` 에 검출 품번을 남긴다.
+4. 품번마다 근거(`evidence`)를 정한다.
+   - **detected**: 그 품번에서 검출됨.
+   - **self**: 그 품번에서는 검출되지 않았지만 구간 앞뒤에 bar 가 각 ≥3개 있고, 그 품번 자체의 계단(> 25 µm, ≥2채널)으로 위치를 정함.
+   - **propagated**: 그 외. 구간에 걸치는 bar 는 **epoch 불확실** 이다.
+   - **maintenance**: 유지보수 기록.
+5. epoch 불확실 bar 는 지수·리본 표시를 유지하되 R1·기준 층수·풀링에서 뺀다. ③ 에서는 타일 위 "?" 로 표시한다.
+6. R1, 롤 통계, 풀링, 기준 층수는 (설비, 품번, epoch) 안에서만 계산한다.
+
+## 8. 설계 홀짝 오프셋 (확정 사실 + 품번별 값 `[확인필요]`)
+
+홀수층(LayerNum 홀수)이 기준이고, 짝수층은 설계상 X 로 −1100 µm, Y 로 0 이동한다. 값은 품번마다 다르다 → `pattern_nominal/{품번}.json` 의 `parity_offset_um`.
+변위 계산 전에 FP′ = FP − O(k) 를 빼므로, 설계값이 맞으면 1100 µm 짜리 가짜 지그재그가 생기지 않는다. 설계값이 틀리면(예: 실제 −1097) 엔진은 그대로 동작하고, 그 차이(+3 µm)가 **Parity offset error** 로 나타난다(D2 3절).
+
+## 9. 중복·충돌 (`dedup.dedup`, 지수 계산 전)
+
+| 키 | 정의 |
+|---|---|
+| content_hash | 정규화 데이터 행(LayerNum, LayerGrad, 채널값 소수 6자리, StackTime)을 문자열로 만들어 **정렬**한 뒤 SHA-256. 헤더·빈 행·줄바꿈·행 순서와 무관 |
+| identity | 설비 + 품번 + 파일명 시각 + bar 번호 |
+
+| 경우 | 처리 |
+|---|---|
+| 같은 hash (zip↔zip, zip↔csv, csv↔csv) | 중복 — 처음 것만 사용 |
+| 활성 데이터셋에 같은 hash | "이미 로드됨" — 건너뜀 |
+| 다른 데이터셋에 같은 hash | 로드하고 요약에 "다른 데이터셋(이름)에도 있음" |
+| 같은 identity, 다른 hash | 충돌 — 기본은 행 수 많은 쪽. 완료 요약에서 바꾸면(`POST /load/{job}/resolve`) 해당 파일만 교체·재계산 |
+
+**데이터셋**: 포맷이 속성이고 한 데이터셋에 포맷을 섞지 않는다.
+- 업로드 포맷이 활성 데이터셋과 다르면 새 데이터셋을 자동으로 만든다(`{포맷}_{YYYY-MM-DD}`).
+- 기본은 활성 데이터셋에 누적(증분)이다. 새 파일만 계산하고, 영향받은 설비만 다시 묶는다.
+- 저장 위치는 `data/datasets/{id}/`: `segments.parquet`(세그먼트 메타), `layers.parquet`(정규화 층 데이터: 전 채널·LayerGrad·StackTime), `bar_features`, `layer_disp`, `epoch_table`, `dataset.json`(파일 목록·hash·identity). 임시 폴더에 쓴 뒤 이름을 바꿔 원자적으로 교체한다.
+- 캐시 키는 엔진 버전·소스, 임계값, `loader.json`, 포맷 yaml, pattern_nominal 해시다. 바뀌면 정규화 데이터로 자동 재계산한다.
+
+## 10. 미확인 항목 (설정값 위치)
+
+| 항목 | 현재 가정 | 설정 위치 |
+|---|---|---|
+| FP5/FP6 사용 여부·설계 위치 | 자동 판별(예시는 전부 0), 좌표 없으면 무시 | `pattern_nominal/*.json` `channels`, `channel_xy_um` |
+| DX/DY 단위 | µm | `pattern_nominal/*.json` `unit` (메모) |
+| StackTime 문자열 형식 | 4가지 후보 | `formats/stacker_fpvalue_v1.yaml` `time_formats` |
+| 인코딩 | utf-8-sig → cp949 → euc-kr | 같은 yaml `encodings` |
+| 품번별 레버 암 a, b | 5000 µm 자리표시자 | `pattern_nominal/{품번}.json` `a_um`, `b_um` |
+| 품번별 홀짝 오프셋 | 짝수층 (−1100, 0) µm | 같은 파일 `parity_offset_um` |
+| 카메라 축 방향 | 모두 +X=MD, +Y=위 | 같은 파일 `axes` (메모) |
+| bar 번호 리셋 규칙 | 리셋 가능 → 플래그만 | `loader.json` `roll_split_on_bar_reset` |
+| 롤 식별 | 빈 시간 ≥ 60분 → 새 롤(추정) | `loader.json` `roll_gap_minutes`, `roll_gap_basis`, `data/meta/roll_map.csv` |
+| 재시작 파일 해석 | 중단분만 NG | yaml `restart_policy` |
+| 유지보수 이력 | 없음 | `data/meta/maintenance.csv` (equip_id, date, bar_after, note) |
+
+## 11. 정규 스키마 (요약)
+
+`bar_features`: 세그먼트 1행.
+
+| 묶음 | 컬럼 |
+|---|---|
+| 식별 | `uid`, `label`, `status`(valid/ng), `equip_id`, `product`, `bar_id`, `file_ts`, `seg_no`, `n_segments`, `start_time`, `end_time`, `source`, `content_hash`, `identity` |
+| 층 | `n_layers`, `ref_layers`, `layer_mismatch` |
+| 롤·epoch | `roll_id`, `roll_estimated`, `bar_reset`, `epoch_id`, `epoch_uncertain` |
+| 포함 여부 | `in_stats`, `in_pooling`, `usable` |
+| 기타 플래그 | `flags`, `quality`(json), `active_fp`, `encoding`, `time_format`, `nominal`, `nominal_default` |
+| 지수 | 지수 전체(D2), `odd__*`, `even__*`, `diff__*` |
+| 배치 | `r0_*`, `b_rel_*` |
+
+`layer_disp`: 층 1행. `uid`, `layer_idx`, `l1_x..l4_y`(정규 모서리 변위, 설계 오프셋 제거 후), 분해 파라미터, `outlier_corner`, `grade`.
+`epoch_table`: 경계 1행. `equip_id`, `epoch_id`, `bar_after`, `boundary_time`, `interval_lo`, `interval_hi`, `source`, `confirmed_by_detection`, `detected_in`, `evidence`(품번→근거), `jump_um`.
