@@ -1,97 +1,75 @@
+import asyncio
 import json
+import re
 import time
 from contextlib import asynccontextmanager
-from functools import lru_cache
+from pathlib import PurePosixPath
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse, StreamingResponse
 
-from barshape import indices, pipeline, pooling
+from barshape import pipeline, pooling
 
+from . import aggregate as agg
+from . import jobs as jobmod
 from . import models as m
-from .store import bar_detail, feature_dict, store
-
-# Ribbon metrics: name -> (bar_features column, scale, unit)
-METRICS = {
-    "Tilt": ("tilt_um_per_layer", 100.0, "µm/100층"),
-    "Bow": ("bow_um", 1.0, "µm"),
-    "Zigzag": ("zigzag_um_per_100", 1.0, "µm/100층"),
-    "Parity": ("parity_offset_error_um", 1.0, "µm"),
-    "Scale": ("scale_profile_ppm", 1.0, "ppm"),
-    "Twist": ("twist_urad_per_layer", 1.0, "µrad/층"),
-    "Periodicity": ("period_amp_um", 1.0, "µm"),
-    "Overlap": ("overlap_ratio", 100.0, "%"),
-    "Envelope": ("envelope_rms_um", 1.0, "µm"),
-    "BSI": ("bsi", 1.0, ""),
-    "Placement": ("b_rel_norm_um", 1.0, "µm"),
-}
-# Ribbon metrics backed by a t statistic → label kinds (two-tier significance)
-METRIC_KINDS = {"Tilt": {"tilt"}, "Bow": {"bow"}, "Scale": {"waist", "barrel"}, "Twist": {"twist"},
-                "Zigzag": {"zigzag"}, "Parity": {"parity"}}
-FEATURE_NOTES = {k: indices.UNOBSERVABLE_NOTE for k in indices.UNOBSERVABLE}
-HEATMAP_PARAMS = {"t": "µm", "tx": "µm", "ty": "µm", "s": "ppm", "theta": "µrad", "residual": "µm"}
+from .store import bar_detail, diff_dict, feature_dict, store
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    store.load()
+    store.startup()
+    if store.data is not None:
+        agg.precompute()
     yield
 
 
-app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.3.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
-def _f(v) -> float | None:
-    return float(v) if v is not None and np.isfinite(v) else None
-
-
-def _eq_frame(eq: str):
-    bf = store.bf
-    g = bf[bf.equip_id == eq]
-    if g.empty:
+def _product(eq: str, product: str | None) -> str:
+    ps = store.products(eq)
+    if not ps:
         raise HTTPException(404, f"unknown equipment {eq}")
-    return g.sort_values("bar_id")
+    if product is None:
+        return ps[0]
+    if product not in ps:
+        raise HTTPException(404, f"unknown product {product} for {eq}")
+    return product
 
 
-def _rolls(eq: str, g) -> list[m.RollInfo]:
-    rm = store.meta.roll_map
-    rm = rm[rm.equip_id == eq]
-    if len(rm):
-        return [m.RollInfo(roll_id=str(r.roll_id), bar_from=int(r.bar_from), bar_to=int(r.bar_to))
-                for r in rm.itertuples()]
-    return [m.RollInfo(roll_id="ROLL_ALL", bar_from=int(g.bar_id.min()), bar_to=int(g.bar_id.max()))]
-
-
-def _epochs(eq: str) -> list[m.EpochInfo]:
-    et = store.ds.epoch_table
-    return [m.EpochInfo(epoch_id=r.epoch_id, bar_after=int(r.bar_after), source=r.source,
-                        confirmed_by_detection=bool(r.confirmed_by_detection), jump_um=json.loads(r.jump_um))
-            for r in et[et.equip_id == eq].itertuples()]
-
-
-def _kinds(v) -> list[str]:
-    return [k for k in (v or "").split(",") if k]
-
-
-def _significance(metric: str, row) -> str | None:
-    kinds = METRIC_KINDS.get(metric)
-    if not kinds:
-        return None
-    if kinds & set(_kinds(row.shape_kinds)):
-        return "confirmed"
-    if kinds & set(_kinds(row.weak_kinds)):
-        return "weak"
-    return "none"
+def _iso(t) -> str | None:
+    return t.isoformat() if hasattr(t, "isoformat") and t == t else None
 
 
 def _summary(row) -> m.BarSummary:
+    fl = json.loads(row["flags"]) if isinstance(row["flags"], str) else {}
     return m.BarSummary(
-        equip_id=row.equip_id, bar_id=int(row.bar_id), roll_id=row.roll_id, epoch_id=row.epoch_id,
-        shape_label=row.shape_label, shape_kinds=_kinds(row.shape_kinds), weak_kinds=_kinds(row.weak_kinds),
-        bsi=float(row.bsi), measurement_suspect=bool(row.measurement_suspect), features=feature_dict(row),
-        feature_notes=FEATURE_NOTES)
+        uid=row.uid, label=row.label, status=row.status, product=row["product"], equip_id=row.equip_id,
+        bar_id=int(row.bar_id), roll_id=str(row.roll_id), epoch_id=str(row.epoch_id), start_time=_iso(row.start_time),
+        n_layers=int(row.n_layers), ref_layers=agg._f(row.ref_layers), layer_mismatch=bool(row.layer_mismatch),
+        restarts=int(fl.get("restarts", 0)), usable=bool(row.usable),
+        shape_label=row.shape_label if isinstance(row.shape_label, str) else "unusable",
+        shape_kinds=agg.kinds(row.shape_kinds), weak_kinds=agg.kinds(row.weak_kinds),
+        bsi=agg._f(row.bsi), measurement_suspect=bool(row.measurement_suspect), features=feature_dict(row),
+        feature_notes=agg.unobservable_notes())
+
+
+def _product_summaries(eq: str) -> list[m.ProductSummary]:
+    out = []
+    for p in store.products(eq):
+        g = store.frame(eq, p)
+        v = g[g.status == "valid"]
+        st = v.start_time.dropna()
+        nom = store.nominal_for(p)
+        out.append(m.ProductSummary(product=p, n_bars=len(v), n_ng=int((g.status == "ng").sum()),
+                                    n_layer_mismatch=int(g.layer_mismatch.sum()),
+                                    period=[st.min().isoformat(), st.max().isoformat()] if len(st) else None,
+                                    nominal=nom.name, nominal_default=bool(nom.is_default)))
+    return out
 
 
 @app.get("/health")
@@ -102,129 +80,272 @@ def health() -> dict[str, str]:
 @app.get("/equipments", response_model=list[m.EquipmentSummary])
 def equipments():
     out = []
-    for eq, g in store.bf.groupby("equip_id"):
+    if store.data is None or store.bf.empty:
+        return out
+    for eq in sorted(store.bf.equip_id.unique()):
+        p = agg.default_product(eq)
+        g = agg.ordered(eq, p)
+        v = g[g.status == "valid"]
         out.append(m.EquipmentSummary(
-            equip_id=eq, n_bars=len(g), bar_from=int(g.bar_id.min()), bar_to=int(g.bar_id.max()),
-            rolls=_rolls(eq, g), epochs=_epochs(eq),
-            label_counts={k: int(v) for k, v in g.shape_label.value_counts().items()}))
+            equip_id=eq, n_bars=len(v), bar_from=int(v.bar_id.min()) if len(v) else 0,
+            bar_to=int(v.bar_id.max()) if len(v) else 0, rolls=agg.rolls(g), epochs=agg.epochs(eq, g),
+            label_counts={k: int(c) for k, c in v.shape_label.value_counts().items()},
+            products=_product_summaries(eq)))
     return out
 
 
+@app.get("/equipments/{eq}/products", response_model=list[m.ProductSummary])
+def products(eq: str):
+    _product(eq, None)
+    return _product_summaries(eq)
+
+
 @app.get("/equipments/{eq}/bars", response_model=m.BarList)
-def bars(eq: str):
-    g = _eq_frame(eq)
-    return m.BarList(equip_id=eq, bars=[_summary(r) for _, r in g.iterrows()])
+def bars(eq: str, product: str | None = None):
+    p = _product(eq, product)
+    g = agg.ordered(eq, p)
+    return m.BarList(equip_id=eq, product=p, bars=[_summary(r) for _, r in g.iterrows()])
 
 
-@app.get("/bars/{eq}/{bar}", response_model=m.BarDetail)
-def bar(eq: str, bar: int, ref: str = Query("median", pattern="^(median|early)$"), n: int = Query(20, ge=1, le=200)):
-    g = _eq_frame(eq)
-    rows = g[g.bar_id == bar]
-    if rows.empty or (eq, bar) not in store.layers:
-        raise HTTPException(404, f"unknown bar {eq}/{bar}")
-    row = rows.iloc[0]
-    det = bar_detail(eq, bar, ref, n, store.ds.key)
+def _detail(row, ref: str, n: int, mode: str) -> m.BarDetail:
+    uid = row.uid
+    if uid not in store.layers:
+        raise HTTPException(409, f"{row.label}: 지수를 계산할 수 없는 세그먼트 ({row['flags']})")
+    det = bar_detail(uid, ref, n, store.key)
     p, d = det["params"], det["d"]
     ref_info = m.ReferenceInfo(kind=ref, n_layers=n if ref == "early" else None,
                                label=f"기준 = 초반 {n}층 중앙값" if ref == "early" else "기준 = bar 중앙값")
+    sel = np.ones(len(det["layer_idx"]), bool)
+    if mode in ("odd", "even"):
+        sel = det["layer_idx"] % 2 == (1 if mode == "odd" else 0)
+    grade = det.get("grade")
     layers = m.LayerSeries(
-        layer_idx=det["layer_idx"].astype(int).tolist(),
-        d={c: np.round(d.reshape(-1, 8)[:, i], 4).tolist() for i, c in enumerate(pipeline.L_COLUMNS)},
-        **{k: np.round(np.asarray(p[k], dtype=float), 4).tolist()
+        layer_idx=det["layer_idx"][sel].astype(int).tolist(),
+        d={c: np.round(d.reshape(-1, 8)[sel, i], 4).tolist() for i, c in enumerate(pipeline.L_COLUMNS)},
+        **{k: np.round(np.asarray(p[k], dtype=float)[sel], 4).tolist()
            for k in ("tx", "ty", "theta", "gamma", "sx", "sy", "residual")},
-        outlier_corner=det["outlier_corner"].astype(int).tolist())
-    s = _summary(row)
+        outlier_corner=det["outlier_corner"][sel].astype(int).tolist(),
+        grade=[str(x) for x in np.asarray(grade)[sel]] if grade is not None else None)
+    nom = store.nominal_for(row["product"])
+    pre = "" if mode == "all" else f"{mode}__"
     return m.BarDetail(
-        equip_id=eq, bar_id=bar, roll_id=row.roll_id, epoch_id=row.epoch_id, reference=ref_info,
-        nominal={"a_um": store.meta.a, "b_um": store.meta.b, "layer_pitch_mm": store.meta.layer_pitch_mm},
-        shape_label=s.shape_label, shape_kinds=s.shape_kinds, weak_kinds=s.weak_kinds, bsi=s.bsi, features=s.features,
-        feature_notes=s.feature_notes,
-        quality=json.loads(row.quality), measurement_suspect=s.measurement_suspect, layers=layers)
+        uid=uid, label=row.label, status=row.status, product=row["product"], equip_id=row.equip_id,
+        bar_id=int(row.bar_id), roll_id=str(row.roll_id), epoch_id=str(row.epoch_id), mode=mode, reference=ref_info,
+        nominal={"name": nom.name, "is_default": bool(nom.is_default), "a_um": nom.a, "b_um": nom.b,
+                 "layer_pitch_mm": nom.layer_pitch_mm,
+                 "parity_offset_um": {"even": nom.parity_even.tolist(), "odd": nom.parity_odd.tolist()}},
+        shape_label=str(row[f"{pre}shape_label"]), shape_kinds=agg.kinds(row[f"{pre}shape_kinds"]),
+        weak_kinds=agg.kinds(row[f"{pre}weak_kinds"]), bsi=agg._f(row[f"{pre}bsi"]),
+        features=feature_dict(row, mode), diff=diff_dict(row), feature_notes=agg.unobservable_notes(),
+        quality=json.loads(row.quality) if isinstance(row.quality, str) else {},
+        measurement_suspect=bool(row.measurement_suspect), layers=layers)
+
+
+MODE = Query("all", pattern="^(all|odd|even)$")
+REF = Query("median", pattern="^(median|early)$")
+
+
+@app.get("/bar", response_model=m.BarDetail)
+def bar_by_uid(uid: str, ref: str = REF, n: int = Query(20, ge=1, le=200), mode: str = MODE):
+    rows = store.bf[store.bf.uid == uid]
+    if rows.empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    return _detail(rows.iloc[0], ref, n, mode)
+
+
+@app.get("/bars/{eq}/{bar}", response_model=m.BarDetail)
+def bar(eq: str, bar: int, product: str | None = None, ref: str = REF, n: int = Query(20, ge=1, le=200),
+        mode: str = MODE):
+    """By bar number: the first valid segment with that number in the product (legacy URL)."""
+    p = _product(eq, product)
+    g = agg.ordered(eq, p)
+    rows = g[(g.bar_id == bar) & (g.status == "valid")]
+    if rows.empty:
+        raise HTTPException(404, f"unknown bar {eq}/{bar}")
+    return _detail(rows.iloc[0], ref, n, mode)
 
 
 @app.get("/equipments/{eq}/ribbon", response_model=m.Ribbon)
-def ribbon(eq: str, metric: str = "Tilt"):
-    if metric not in METRICS:
-        raise HTTPException(422, f"metric must be one of {list(METRICS)}")
-    col, scale, unit = METRICS[metric]
-    g = _eq_frame(eq)
-    vals = g[col].to_numpy(dtype=float) * scale
-    bar_ids = g.bar_id.to_numpy()
-    rolls = _rolls(eq, g)
-    trend = np.full(len(g), np.nan)
-    summaries = []
-    for r in rolls:
-        mask = (bar_ids >= r.bar_from) & (bar_ids <= r.bar_to) & np.isfinite(vals)
-        v, x = vals[mask], bar_ids[mask]
-        slope = None
-        if len(v) >= 2:
-            c = np.polyfit(x, v, 1)
-            trend[mask] = np.polyval(c, x)
-            slope = float(c[0])
-        sub = g[(g.bar_id >= r.bar_from) & (g.bar_id <= r.bar_to)]
-        summaries.append(m.RollSummary(
-            roll_id=r.roll_id, n_bars=int(mask.sum()),
-            mean=_f(v.mean()) if len(v) else None, median=_f(np.median(v)) if len(v) else None,
-            p90=_f(np.percentile(v, 90)) if len(v) else None, slope_per_bar=slope,
-            label_counts={k: int(c) for k, c in sub.shape_label.value_counts().items()}))
-    return m.Ribbon(
-        equip_id=eq, metric=metric, column=col, unit=unit,
-        bars=[m.RibbonBar(bar_id=int(r.bar_id), roll_id=r.roll_id, epoch_id=r.epoch_id, value=_f(v),
-                          shape_label=r.shape_label, measurement_suspect=bool(r.measurement_suspect),
-                          significance=_significance(metric, r))
-              for r, v in zip(g.itertuples(), vals)],
-        trend=[_f(t) for t in trend], rolls=rolls, roll_summary=summaries, epochs=_epochs(eq))
+def ribbon(eq: str, metric: str = "Tilt", product: str | None = None):
+    if metric not in agg.METRICS:
+        raise HTTPException(422, f"metric must be one of {list(agg.METRICS)}")
+    return agg.ribbon(eq, _product(eq, product), metric)
 
 
 @app.get("/equipments/{eq}/heatmap", response_model=m.Heatmap)
-def heatmap(eq: str, param: str = "t", bin_layers: int = Query(20, ge=1, le=200)):
-    if param not in HEATMAP_PARAMS:
-        raise HTTPException(422, f"param must be one of {list(HEATMAP_PARAMS)}")
-    g = _eq_frame(eq)
-    bar_ids = g.bar_id.astype(int).tolist()
-    max_layer = max(int(store.layers[(eq, b)]["layer_idx"].max()) for b in bar_ids)
-    edges = np.arange(1, max_layer + bin_layers, bin_layers)
-    values = np.full((len(edges) - 1, len(bar_ids)), np.nan)
-    for j, b in enumerate(bar_ids):
-        lay = store.layers[(eq, b)]
-        if param == "t":
-            v = np.hypot(lay["tx"], lay["ty"])
-        elif param == "s":
-            v = (lay["sx"] + lay["sy"]) / 2
-        else:
-            v = lay[param]
-        idx = np.digitize(lay["layer_idx"], edges) - 1
-        sums = np.bincount(idx, weights=v, minlength=len(edges))[: len(edges) - 1]
-        cnt = np.bincount(idx, minlength=len(edges))[: len(edges) - 1]
-        with np.errstate(invalid="ignore"):
-            values[:, j] = sums / cnt
-    return m.Heatmap(equip_id=eq, param=param, unit=HEATMAP_PARAMS[param], bar_ids=bar_ids,
-                     layer_bins=edges[:-1].astype(int).tolist(),
-                     values=[[_f(round(x, 3)) if np.isfinite(x) else None for x in row] for row in values])
-
-
-@lru_cache(maxsize=64)
-def _pooled(eq: str, metric: str, k: int, key: str) -> list[dict]:
-    g = _eq_frame(eq)
-    bars = [pooling.BarSeries(int(r.bar_id), (r.epoch_id, r.roll_id), store.layers[(eq, int(r.bar_id))]["layer_idx"],
-                              {n: store.layers[(eq, int(r.bar_id))][n] for n in pooling.SERIES})
-            for r in g.itertuples()]
-    return pooling.pooled_windows(bars, metric, k, store.meta.layer_pitch_mm)
+def heatmap(eq: str, param: str = "t", bin_layers: int = Query(20, ge=1, le=200), product: str | None = None):
+    if param not in agg.HEATMAP_PARAMS:
+        raise HTTPException(422, f"param must be one of {list(agg.HEATMAP_PARAMS)}")
+    return agg.heatmap(eq, _product(eq, product), param, bin_layers)
 
 
 @app.get("/equipments/{eq}/pooled", response_model=m.Pooled)
-def pooled(eq: str, metric: str = "scale_profile", k: int = Query(10, ge=2, le=60)):
+def pooled(eq: str, metric: str = "scale_profile", k: int = Query(10, ge=2, le=60), product: str | None = None):
     if metric not in pooling.POOLED_METRICS:
         raise HTTPException(422, f"metric must be one of {list(pooling.POOLED_METRICS)}")
-    wins = _pooled(eq, metric, k, store.ds.key)
-    return m.Pooled(equip_id=eq, metric=metric, unit=pooling.POOLED_METRICS[metric][2], k=k,
-                    note="연속 k개 bar 의 층 프로파일 평균(같은 epoch·롤 안), HAC SE · 확정 |t|>3",
+    p = _product(eq, product)
+    wins = agg.pooled(eq, p, metric, k)
+    return m.Pooled(equip_id=eq, product=p, metric=metric, unit=pooling.POOLED_METRICS[metric][2], k=k,
+                    note="연속 k개 bar 의 층 프로파일 평균(같은 품번·epoch·롤, NG·층수 불일치 제외), HAC SE · 확정 |t|>3",
                     windows=[m.PooledWindow(**w) for w in wins])
+
+
+# ---------------------------------------------------------------- datasets
+
+def _ds_info(d: dict, active: str | None) -> m.DatasetInfo:
+    return m.DatasetInfo(id=d["id"], name=d["name"], format=d["format"], n_bars=d.get("n_bars", 0),
+                         period=d.get("period"), created=d.get("created"), updated=d.get("updated"),
+                         active=d["id"] == active, n_files=len(d.get("files", [])))
+
+
+@app.get("/datasets", response_model=list[m.DatasetInfo])
+def datasets():
+    reg = store.registry
+    active = store.data.info["id"] if store.data is not None else reg.active
+    return [_ds_info(d, active) for d in reg.list()]
+
+
+def _activate(ds_id: str):
+    from barshape import dataset
+    reg = store.registry
+    with store.lock:
+        data = dataset.refresh(dataset.load(reg.path(ds_id)), store.load_meta(), n_workers=store.settings.n_workers)
+        dataset.save(data, reg.root)
+        reg.activate(ds_id)
+        store.activate(data)
+        agg.precompute()
+    return data
+
+
+@app.post("/datasets/{ds_id}/activate", response_model=m.DatasetInfo)
+def activate(ds_id: str):
+    if not (store.registry.path(ds_id) / "dataset.json").exists():
+        raise HTTPException(404, f"unknown dataset {ds_id}")
+    return _ds_info(_activate(ds_id).info, ds_id)
+
+
+@app.patch("/datasets/{ds_id}", response_model=m.DatasetInfo)
+def rename(ds_id: str, name: str):
+    from barshape import dataset
+    reg = store.registry
+    if not (reg.path(ds_id) / "dataset.json").exists():
+        raise HTTPException(404, f"unknown dataset {ds_id}")
+    with store.lock:
+        data = store.data if store.data is not None and store.data.info["id"] == ds_id else dataset.load(reg.path(ds_id))
+        data.info["name"] = name.strip() or data.info["name"]
+        dataset.save(data, reg.root)
+    return _ds_info(data.info, reg.active)
+
+
+@app.delete("/datasets/{ds_id}")
+def delete_dataset(ds_id: str):
+    reg = store.registry
+    with store.lock:
+        try:
+            reg.delete(ds_id)
+        except KeyError:
+            raise HTTPException(404, f"unknown dataset {ds_id}") from None
+        if store.data is not None and store.data.info["id"] == ds_id:
+            store.data = None
+            store.layers, store.agg = {}, {}
+            if reg.active:
+                _activate(reg.active)
+    return {"deleted": ds_id, "active": reg.active}
 
 
 @app.post("/datasets/scan", response_model=m.ScanResult)
 def scan(force: bool = False):
     t0 = time.perf_counter()
-    ds = store.load(force=force)
-    _pooled.cache_clear()
-    return m.ScanResult(n_bars=len(ds.bar_features), key=ds.key, elapsed_s=round(time.perf_counter() - t0, 3))
+    data = store.scan_raw(force=force)
+    agg.precompute()
+    return m.ScanResult(n_bars=len(data.bar_features), key=store.key, elapsed_s=round(time.perf_counter() - t0, 3))
+
+
+# ---------------------------------------------------------------- load jobs
+
+def _safe_rel(name: str) -> str:
+    parts = [p for p in PurePosixPath(name.replace("\\", "/")).parts if p not in ("", ".", "..", "/")]
+    return "/".join(re.sub(r"[\x00-\x1f]", "_", p) for p in parts) or "upload"
+
+
+@app.post("/load")
+async def load(request: Request):
+    """multipart: files (several .zip/.csv; folder drops send relative paths as file names), optional
+    fields dataset (target id), new_dataset_name, new_dataset (true = never accumulate), overrides (json)."""
+    form = await request.form()
+    files: list[UploadFile] = [f for f in form.getlist("files") if hasattr(f, "filename")]
+    if not files:
+        raise HTTPException(422, "no files")
+    job = jobmod.jobs.create(
+        [], dataset_id=(form.get("dataset") or None), new_dataset_name=(form.get("new_dataset_name") or None),
+        force_new=str(form.get("new_dataset") or "").lower() in ("1", "true", "yes"),
+        overrides=json.loads(form.get("overrides") or "{}"))
+    root = store.settings.incoming_dir / job.id
+    root.mkdir(parents=True, exist_ok=True)
+    for i, f in enumerate(files):
+        rel = _safe_rel(f.filename or f"file{i}")
+        dest = root / f"{i:05d}"
+        size = 0
+        with dest.open("wb") as out:
+            while chunk := await f.read(1 << 20):
+                out.write(chunk)
+                size += len(chunk)
+        job.uploads.append({"name": rel, "path": str(dest), "size": size})
+    jobmod.jobs.start(job)
+    return {"job_id": job.id, "n_files": len(job.uploads)}
+
+
+def _job(job_id: str) -> jobmod.Job:
+    job = jobmod.jobs.jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, f"unknown job {job_id}")
+    return job
+
+
+@app.get("/load/{job_id}")
+def load_status(job_id: str):
+    return _job(job_id).snapshot()
+
+
+@app.get("/load/{job_id}/events")
+async def load_events(job_id: str, request: Request):
+    job = _job(job_id)
+
+    async def gen():
+        sent = 0
+        while True:
+            snap = job.snapshot(since=sent)
+            sent = snap["log_count"]
+            yield f"data: {json.dumps(snap, ensure_ascii=False, default=str)}\n\n"
+            if job.status in ("done", "failed", "cancelled") or await request.is_disconnected():
+                break
+            await asyncio.sleep(0.25)
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/load/{job_id}/cancel")
+def load_cancel(job_id: str):
+    job = _job(job_id)
+    job.cancel = True
+    return {"job_id": job_id, "status": job.status}
+
+
+@app.post("/load/{job_id}/resolve")
+async def load_resolve(job_id: str, request: Request):
+    job = _job(job_id)
+    if job.status != "done":
+        raise HTTPException(409, "job not finished")
+    body = await request.json()
+    return await asyncio.to_thread(jobmod.resolve, job, body.get("choices", body))
+
+
+@app.get("/load/{job_id}/report")
+def load_report(job_id: str, fmt: str = Query("json", pattern="^(json|csv)$")):
+    job = _job(job_id)
+    if fmt == "csv":
+        return PlainTextResponse(jobmod.report_csv(job), media_type="text/csv; charset=utf-8",
+                                 headers={"Content-Disposition": f'attachment; filename="load_{job_id}.csv"'})
+    return PlainTextResponse(jobmod.report_json(job), media_type="application/json",
+                             headers={"Content-Disposition": f'attachment; filename="load_{job_id}.json"'})

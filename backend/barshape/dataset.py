@@ -352,6 +352,14 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
     feat = pd.DataFrame(rows)
     seg_cols = segs_df.set_index("uid")
     feat = seg_cols.loc[feat["uid"]].reset_index().merge(feat, on="uid") if len(feat) else feat
+    for c, default in (("shape_label", "unusable"), ("shape_kinds", ""), ("weak_kinds", ""), ("bsi", np.nan),
+                       ("n_outlier_layers", 0), ("n_missing_layers", 0)):
+        if len(feat) and c not in feat:
+            feat[c] = default
+    if len(feat):
+        unusable = ~feat["usable"].astype(bool)
+        feat.loc[unusable, "shape_label"] = "unusable"
+        feat.loc[unusable, ["shape_kinds", "weak_kinds"]] = ""
     if stage:
         stage("group")
     if full:

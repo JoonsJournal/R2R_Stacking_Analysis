@@ -123,7 +123,7 @@ def _profile_ci(v: np.ndarray, P: np.ndarray, level: float = CHI2_1_95) -> tuple
         D = v[None, :] - r * U
         return float(np.einsum("ij,jk,ik->i", D, P, D).min())
 
-    smax = float(np.sqrt(1.0 / np.linalg.eigvalsh(P).min()))  # largest component SD
+    smax = float(np.sqrt(1.0 / max(np.linalg.eigvalsh(P).min(), 1e-300)))  # largest component SD
     r_far = r_hat + 8.0 * smax  # ‖d‖ ≥ 8 smax ⇒ dᵀΣ⁻¹d ≥ 64 > level
 
     def crossing(a: float, b: float) -> float:

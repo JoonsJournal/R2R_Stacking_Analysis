@@ -1,0 +1,412 @@
+"""Load jobs: uploaded .zip/.csv → active dataset, in nine reported stages (D1 §10).
+
+A job never modifies the dataset in place: the new dataset version is built in memory and saved
+atomically at stage 8, so a cancel or failure leaves the previous version active.
+"""
+
+from __future__ import annotations
+
+import csv
+import io as _io
+import json
+import shutil
+import threading
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path, PurePosixPath
+
+from barshape import dataset, dedup, formats, segments
+
+from .. import aggregate
+from ..store import store
+
+STAGES = [
+    ("upload", "업로드 수신"),
+    ("extract", "zip 해제"),
+    ("parse", "형식 판별·파싱·검증"),
+    ("segments", "재시작 분할·NG 판정"),
+    ("dedup", "중복 검사"),
+    ("compute", "bar 지수 계산 (홀/짝/전체)"),
+    ("group", "설비·품번 단위 계산"),
+    ("save", "캐시 저장·메모리 적재"),
+    ("done", "완료 요약"),
+]
+WEIGHTS = {"upload": 5, "extract": 4, "parse": 16, "segments": 3, "dedup": 2, "compute": 55, "group": 10, "save": 4, "done": 1}
+
+
+@dataclass
+class Job:
+    id: str
+    uploads: list[dict]  # {name (relative path as sent), path (saved file), size}
+    dataset_id: str | None = None  # explicit target dataset
+    new_dataset_name: str | None = None
+    force_new: bool = False
+    overrides: dict = field(default_factory=dict)
+    status: str = "queued"  # queued | running | done | failed | cancelled
+    stage: str = "upload"
+    stage_state: dict = field(default_factory=lambda: {k: "pending" for k, _ in STAGES})
+    stage_n: int = 0
+    stage_total: int = 0
+    current: str = ""
+    logs: list = field(default_factory=list)
+    started: float = field(default_factory=time.time)
+    finished: float | None = None
+    summary: dict = field(default_factory=dict)
+    files: list = field(default_factory=list)  # per-file report rows
+    cancel: bool = False
+    raws: dict = field(default_factory=dict)  # content_hash -> RawFile (for conflict resolution)
+    error: str | None = None
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    # ---------------------------------------------------------------- progress / log
+    def log(self, level: str, msg: str, file: str | None = None) -> None:
+        with self.lock:
+            self.logs.append({"t": round(time.time() - self.started, 2), "level": level, "msg": msg, "file": file})
+
+    def enter(self, stage: str, total: int = 0) -> None:
+        with self.lock:
+            if self.stage_state.get(self.stage) == "running":
+                self.stage_state[self.stage] = "done"
+            self.stage, self.stage_n, self.stage_total, self.current = stage, 0, total, ""
+            self.stage_state[stage] = "running"
+        if self.cancel:
+            raise InterruptedError
+
+    def step(self, n: int, total: int | None = None, current: str = "") -> None:
+        with self.lock:
+            self.stage_n = n
+            if total is not None:
+                self.stage_total = total
+            self.current = current
+
+    def warn_stage(self) -> None:
+        with self.lock:
+            self.stage_state[self.stage] = "warn"
+
+    def progress(self) -> float:
+        done = sum(WEIGHTS[k] for k, _ in STAGES if self.stage_state[k] in ("done", "warn") and k != self.stage)
+        frac = (self.stage_n / self.stage_total) if self.stage_total else 0.0
+        cur = WEIGHTS[self.stage] * (1.0 if self.stage_state[self.stage] in ("done", "warn") else frac)
+        return min((done + cur) / sum(WEIGHTS.values()), 1.0)
+
+    def snapshot(self, since: int = 0) -> dict:
+        with self.lock:
+            p = 1.0 if self.status == "done" else self.progress()
+            elapsed = (self.finished or time.time()) - self.started
+            eta = elapsed / p * (1 - p) if 0.02 < p < 1 and self.status == "running" else None
+            return {
+                "job_id": self.id, "status": self.status, "stage": self.stage,
+                "stages": [{"key": k, "title": t, "state": self.stage_state[k],
+                            "n": self.stage_n if k == self.stage else None,
+                            "total": self.stage_total if k == self.stage else None} for k, t in STAGES],
+                "progress": round(p, 4), "stage_progress": (self.stage_n / self.stage_total) if self.stage_total else None,
+                "current": self.current, "n": self.stage_n, "total": self.stage_total,
+                "elapsed_s": round(elapsed, 1), "eta_s": None if eta is None else round(eta, 1),
+                "logs": self.logs[since:], "log_count": len(self.logs), "error": self.error,
+                "summary": self.summary if self.status in ("done", "cancelled", "failed") else None,
+            }
+
+
+class JobManager:
+    def __init__(self):
+        self.jobs: dict[str, Job] = {}
+        self.run_lock = threading.Lock()  # one load at a time per server
+
+    def create(self, uploads, **kw) -> Job:
+        job = Job(id=uuid.uuid4().hex[:12], uploads=uploads, **kw)
+        self.jobs[job.id] = job
+        return job
+
+    def start(self, job: Job) -> None:
+        threading.Thread(target=self._run, args=(job,), daemon=True, name=f"load-{job.id}").start()
+
+    def _run(self, job: Job) -> None:
+        with self.run_lock:
+            job.status = "running"
+            try:
+                run(job)
+                job.status = "done"
+                job.stage_state["done"] = "done"
+            except InterruptedError:
+                job.status = "cancelled"
+                job.log("warn", "취소됨 — 이전 데이터셋을 그대로 유지합니다")
+                job.summary = {**job.summary, "cancelled": True}
+            except Exception as e:  # noqa: BLE001 — reported to the user, previous dataset stays active
+                job.status = "failed"
+                job.error = f"{type(e).__name__}: {e}"
+                job.log("error", job.error)
+                job.stage_state[job.stage] = "warn"
+            finally:
+                job.finished = time.time()
+                if not dataset.loader_settings().get("keep_raw", False):
+                    shutil.rmtree(store.settings.incoming_dir / job.id, ignore_errors=True)
+
+
+jobs = JobManager()
+
+
+# ---------------------------------------------------------------- the nine stages
+
+def _file_row(source: str, status: str, reason: str = "", raw: formats.RawFile | None = None, **kw) -> dict:
+    row = {"source": source, "status": status, "reason": reason, "format": "", "equip": "", "product": "", "bar": "",
+           "segments": "", "ng": "", "layers": "", "encoding": "", "active_fp": ""}
+    if raw is not None:
+        row.update(format=raw.fmt, equip=raw.equip, product=raw.product, bar=raw.bar_no, encoding=raw.encoding,
+                   active_fp="+".join(raw.active))
+    row.update(kw)
+    return row
+
+
+def run(job: Job) -> None:
+    meta = store.load_meta()
+    reg = store.registry
+    # 1) upload — already received by the request handler
+    job.enter("upload", len(job.uploads))
+    job.step(len(job.uploads), current=f"{sum(u['size'] for u in job.uploads) / 1e6:.1f} MB")
+    job.log("info", f"업로드 {len(job.uploads)}개 수신 ({sum(u['size'] for u in job.uploads) / 1e6:.1f} MB)")
+
+    # 2) extract
+    job.enter("extract", len(job.uploads))
+    entries: list[tuple[str, bytes]] = []
+    for i, up in enumerate(job.uploads, 1):
+        name = up["name"]
+        job.step(i - 1, current=name)
+        data = Path(up["path"]).read_bytes()
+        if formats.is_container(name):
+            for member, blob, note in formats.walk_zip(data, f"{name}!/"):
+                if blob is None:
+                    lvl = "error" if note.startswith(("차단", "zip")) else "info"
+                    job.log(lvl, note, member)
+                    job.files.append(_file_row(member, "quarantined" if lvl == "error" else "ignored", note))
+                else:
+                    entries.append((member, blob))
+        elif name.lower().endswith(".csv"):
+            entries.append((name, data))
+        else:
+            job.log("info", "무시: csv/zip 아님", name)
+            job.files.append(_file_row(name, "ignored", "csv/zip 아님"))
+        job.step(i)
+    job.log("info", f"csv {len(entries)}개")
+
+    # 3) parse
+    job.enter("parse", len(entries))
+    raws: list[formats.RawFile] = []
+    for i, (src, blob) in enumerate(entries, 1):
+        job.step(i - 1, current=src)
+        try:
+            raw = formats.read_bytes(PurePosixPath(src).name, blob, source=src)
+        except formats.QuarantineError as e:
+            job.log("error", f"격리: {e}", src)
+            job.files.append(_file_row(src, "quarantined", str(e)))
+            continue
+        for w in raw.warnings:
+            job.log("warn", w, src)
+        raws.append(raw)
+        job.step(i)
+    if any(f["status"] == "quarantined" for f in job.files):
+        job.warn_stage()
+    fmts = sorted({r.fmt for r in raws})
+
+    # 4) restart split / NG
+    job.enter("segments", len(raws))
+    n_ng = 0
+    seg_info = {}
+    for i, raw in enumerate(raws, 1):
+        spec = formats.formats()[raw.fmt]
+        segs = segments.split(raw, spec.get("restart_policy", "last_valid"), spec.get("min_segment_layers", 20))
+        ng = [s for s in segs if s.status == "ng"]
+        n_ng += len(ng)
+        seg_info[raw.content_hash] = (len(segs), len(ng), "+".join(str(s.n_layers) for s in segs))
+        if len(segs) > 1:
+            job.log("ng", f"재시작 {len(segs) - 1}회 → {', '.join(s.label for s in segs)} ({seg_info[raw.content_hash][2]}층)",
+                    raw.source)
+        job.step(i, current=raw.source)
+
+    # 5) dedup — per target dataset (one per format; formats never mix)
+    job.enter("dedup", len(fmts))
+    active = store.data
+    targets = []
+    for fmt in fmts:
+        cand = [r for r in raws if r.fmt == fmt]
+        if job.dataset_id:
+            p = reg.path(job.dataset_id)
+            base = dataset.load(p) if (p / "dataset.json").exists() else None
+            if base is not None and base.fmt != fmt:
+                base = None
+        elif active is not None and active.fmt == fmt and not job.force_new:
+            base = active
+        else:
+            base = None
+        if base is None:
+            name = job.new_dataset_name or f"{fmt}_{date.today().isoformat()}"
+            if job.new_dataset_name and len(fmts) > 1:
+                name = f"{job.new_dataset_name}_{fmt}"
+            base = dataset.empty(name, fmt)
+            job.log("info", f"새 데이터셋 '{name}' ({fmt})" +
+                    (" — 활성 데이터셋과 포맷이 달라 누적하지 않음" if active is not None and active.fmt != fmt else ""))
+        res = dedup.dedup(cand, base.existing_files(), reg.hashes_elsewhere(base.info["id"]), job.overrides)
+        for d in res.duplicates:
+            job.log("dup", f"중복 — {d['same_as']} 와 같은 내용, 하나만 사용", d["source"])
+            job.files.append(_file_row(d["source"], "duplicate", f"같은 내용: {d['same_as']}"))
+        for d in res.already_loaded:
+            job.log("dup", "이미 로드됨 (활성 데이터셋)", d["source"])
+            job.files.append(_file_row(d["source"], "already_loaded", f"데이터셋에 있음: {d['existing']}"))
+        for c in res.conflicts:
+            job.log("warn", f"충돌 — 같은 identity 다른 내용 {len(c['options'])}개, 행 수 많은 쪽 채택", c["identity"])
+        for d in res.also_in_other:
+            job.log("info", f"다른 데이터셋({', '.join(d['datasets'])})에도 있음", d["source"])
+        accepted = {r.content_hash for r in res.accepted}
+        for r in cand:
+            job.raws[r.content_hash] = r
+            if r.content_hash in accepted:
+                n, ng, lay = seg_info[r.content_hash]
+                job.files.append(_file_row(r.source, "loaded", "", r, segments=n, ng=ng, layers=lay))
+            elif any(r.content_hash in {o["content_hash"] for o in c["options"]} for c in res.conflicts):
+                job.files.append(_file_row(r.source, "conflict_dropped", "충돌: 다른 버전 채택", r))
+        targets.append((base, res))
+        job.step(len(targets))
+    if any(res.conflicts for _, res in targets):
+        job.warn_stage()
+
+    # 6) compute + 7) group (dataset.ingest reports both)
+    total_new = sum(len(res.accepted) for _, res in targets)
+    results = []
+    job.enter("compute", 0)
+    for base, res in targets:
+        if not res.accepted and not res.replace_hashes:
+            if base.info.get("files"):
+                results.append((base, res, base, False))
+            continue
+
+        def prog(i, n, label, _b=base):
+            job.step(i, n, f"{_b.info['name']} · {label}")
+
+        def stage(name):
+            job.enter("group", 1)
+            job.step(0, current="롤 추정 · 층수 일관성 · epoch · R1")
+
+        new = dataset.ingest(base, res.accepted, meta, remove_hashes=res.replace_hashes,
+                             n_workers=store.settings.n_workers, progress=prog, stage=stage,
+                             cancelled=lambda: job.cancel)
+        results.append((base, res, new, True))
+    if job.stage == "compute":
+        job.enter("group", 1)
+    job.log("info", f"신규 파일 {total_new}개 계산")
+
+    # 8) save + activate + pre-aggregate
+    job.enter("save", len(results))
+    if job.cancel:
+        raise InterruptedError
+    main_ds = None
+    for i, (base, res, new, changed) in enumerate(results, 1):
+        if changed:
+            dataset.save(new, reg.root)
+        main_ds = new
+        job.step(i, current=new.info["name"])
+    if main_ds is not None and main_ds.info.get("files"):
+        if (reg.path(main_ds.info["id"]) / "dataset.json").exists():
+            reg.activate(main_ds.info["id"])
+        store.activate(main_ds)
+        job.step(len(results), current="리본·풀링·히트맵 사전 집계")
+        aggregate.precompute()
+
+    # 9) summary
+    job.enter("done", 1)
+    job.summary = summarize(job, results, n_ng)
+    job.step(1)
+
+
+def summarize(job: Job, results, n_ng: int) -> dict:
+    st = {}
+    for f in job.files:
+        st[f["status"]] = st.get(f["status"], 0) + 1
+    tables, conflicts, datasets_ = [], [], []
+    loaded_hashes = {h for _, res, _, _ in results for h in (r.content_hash for r in res.accepted)}
+    for base, res, new, _ in results:
+        bf = new.bar_features
+        datasets_.append({"id": new.info["id"], "name": new.info["name"], "format": new.fmt,
+                          "n_bars": new.info.get("n_bars", 0), "period": new.info.get("period")})
+        for c in res.conflicts:
+            conflicts.append({**c, "dataset_id": new.info["id"]})
+        if bf is None or bf.empty:
+            continue
+        for (eq, product), g in bf.groupby(["equip_id", "product"]):
+            valid = g[g.status == "valid"]
+            st_t = valid.start_time.dropna()
+            tables.append({
+                "dataset": new.info["name"], "equip_id": eq, "product": product, "n_bars": int(len(valid)),
+                "n_ng": int((g.status == "ng").sum()), "n_layer_mismatch": int(g.layer_mismatch.sum()),
+                "period": [str(st_t.min()), str(st_t.max())] if len(st_t) else None,
+                "active_fp": sorted({a for s in g.active_fp.dropna() for a in s.split(",") if a}),
+                "active_fp_varies": bool(g.active_fp.nunique() > 1),
+                "ref_layers": sorted({int(x) for x in g.ref_layers.dropna()}),
+                "nominal": sorted(set(g.nominal.dropna())),
+                "nominal_default": bool(g.nominal_default.fillna(False).any()),
+                "n_rolls": int(g.roll_id.nunique()), "rolls_estimated": bool(g.roll_estimated.any()),
+                "n_epochs": int(g.epoch_id.nunique()),
+            })
+    new_bf = [new.bar_features[new.bar_features.content_hash.isin(loaded_hashes)]
+              for _, _, new, _ in results if new.bar_features is not None and not new.bar_features.empty]
+    import pandas as pd
+    nb = pd.concat(new_bf) if new_bf else None
+    for t in tables:
+        if t["active_fp_varies"]:
+            job.log("warn", f"{t['equip_id']} · {t['product']}: 파일마다 활성 FP 채널이 다름 ({', '.join(t['active_fp'])})")
+        if t["nominal_default"]:
+            job.log("warn", f"{t['product']}: 품번 설계값 파일 없음 — 기본 설계값 사용 중 (pattern_nominal/default.json)")
+    return {
+        "elapsed_s": round(time.time() - job.started, 2),
+        "files": st,
+        "n_valid_bars": int((nb.status == "valid").sum()) if nb is not None else 0,
+        "n_ng_segments": int((nb.status == "ng").sum()) if nb is not None else 0,
+        "n_layer_mismatch": int(nb.layer_mismatch.sum()) if nb is not None else 0,
+        "n_quarantined": st.get("quarantined", 0), "n_duplicates": st.get("duplicate", 0),
+        "n_already_loaded": st.get("already_loaded", 0), "n_conflicts": len(conflicts),
+        "also_in_other": [l for l in job.logs if "다른 데이터셋" in l["msg"]],
+        "datasets": datasets_, "equip_products": tables, "conflicts": conflicts,
+        "quarantined": [f for f in job.files if f["status"] == "quarantined"],
+        "duplicates": [f for f in job.files if f["status"] in ("duplicate", "already_loaded")],
+        "ignored": [f for f in job.files if f["status"] == "ignored"],
+    }
+
+
+def resolve(job: Job, choices: dict[str, str]) -> dict:
+    """Apply user conflict choices {identity: content_hash} to the dataset the job loaded into."""
+    meta = store.load_meta()
+    reg = store.registry
+    changed = 0
+    for c in job.summary.get("conflicts", []):
+        want = choices.get(c["identity"])
+        if not want or want == c["chosen"]:
+            continue
+        data = dataset.load(reg.path(c["dataset_id"]))
+        present = {f["content_hash"] for f in data.info["files"]}
+        add = [job.raws[want]] if want not in present and want in job.raws else []
+        remove = {o["content_hash"] for o in c["options"] if o["content_hash"] != want and o["content_hash"] in present}
+        new = dataset.ingest(data, add, meta, remove_hashes=remove, n_workers=store.settings.n_workers)
+        dataset.save(new, reg.root)
+        if store.data is not None and store.data.info["id"] == new.info["id"]:
+            store.activate(new)
+            aggregate.precompute()
+        c["chosen"] = want
+        changed += 1
+        job.log("info", f"충돌 해결: {c['identity']} → {want[:10]}")
+    return {"changed": changed, "conflicts": job.summary.get("conflicts", [])}
+
+
+def report_csv(job: Job) -> str:
+    buf = _io.StringIO()
+    cols = ["source", "status", "reason", "format", "equip", "product", "bar", "segments", "ng", "layers",
+            "encoding", "active_fp"]
+    w = csv.DictWriter(buf, fieldnames=cols, extrasaction="ignore")
+    w.writeheader()
+    for f in job.files:
+        w.writerow(f)
+    return buf.getvalue()
+
+
+def report_json(job: Job) -> str:
+    return json.dumps({"job_id": job.id, "summary": job.summary, "files": job.files, "logs": job.logs},
+                      ensure_ascii=False, indent=1, default=str)

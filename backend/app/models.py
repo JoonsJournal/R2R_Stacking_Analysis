@@ -7,14 +7,35 @@ class RollInfo(BaseModel):
     roll_id: str
     bar_from: int
     bar_to: int
+    index_from: int = 0
+    index_to: int = 0
+    estimated: bool = False
+    n_bars: int = 0
+    n_ng: int = 0
+    n_layer_mismatch: int = 0
+    ref_layers: float | None = None
 
 
 class EpochInfo(BaseModel):
     epoch_id: str
     bar_after: int
+    index: int = 0
     source: str
     confirmed_by_detection: bool
     jump_um: list[float]
+    detected_in: list[str] = []
+    boundary_time: str | None = None
+    propagated: bool = False  # boundary detected in another product of the same equipment
+
+
+class ProductSummary(BaseModel):
+    product: str
+    n_bars: int
+    n_ng: int
+    n_layer_mismatch: int
+    period: list[str] | None
+    nominal: str
+    nominal_default: bool
 
 
 class EquipmentSummary(BaseModel):
@@ -25,17 +46,28 @@ class EquipmentSummary(BaseModel):
     rolls: list[RollInfo]
     epochs: list[EpochInfo]
     label_counts: dict[str, int]
+    products: list[ProductSummary] = []
 
 
 class BarSummary(BaseModel):
+    uid: str
+    label: str
+    status: str
+    product: str
     equip_id: str
     bar_id: int
     roll_id: str
     epoch_id: str
+    start_time: str | None = None
+    n_layers: int
+    ref_layers: float | None = None
+    layer_mismatch: bool = False
+    restarts: int = 0
+    usable: bool = True
     shape_label: str
     shape_kinds: list[str]
     weak_kinds: list[str] = []
-    bsi: float
+    bsi: float | None
     measurement_suspect: bool
     features: dict[str, float | int | str | bool | None]
     feature_notes: dict[str, str] = {}
@@ -43,6 +75,7 @@ class BarSummary(BaseModel):
 
 class BarList(BaseModel):
     equip_id: str
+    product: str | None = None
     bars: list[BarSummary]
 
 
@@ -53,7 +86,7 @@ class ReferenceInfo(BaseModel):
 
 
 class LayerSeries(BaseModel):
-    """Column-oriented per-layer data. d: 8 series l1_x..l4_y (TL,TR,BR,BL), µm."""
+    """Column-oriented per-layer data. d: 8 series l1_x..l4_y (TL,TR,BR,BL), µm (design offset removed)."""
     layer_idx: list[int]
     d: dict[str, list[float]]
     tx: list[float]
@@ -64,20 +97,27 @@ class LayerSeries(BaseModel):
     sy: list[float]
     residual: list[float]
     outlier_corner: list[int]
+    grade: list[str] | None = None
 
 
 class BarDetail(BaseModel):
+    uid: str
+    label: str
+    status: str
+    product: str
     equip_id: str
     bar_id: int
     roll_id: str
     epoch_id: str
+    mode: str = "all"
     reference: ReferenceInfo
-    nominal: dict[str, float]
+    nominal: dict
     shape_label: str
     shape_kinds: list[str]
     weak_kinds: list[str] = []
-    bsi: float
+    bsi: float | None
     features: dict[str, float | int | str | bool | None]
+    diff: dict[str, float | int | str | bool | None] = {}
     feature_notes: dict[str, str] = {}
     quality: dict
     measurement_suspect: bool
@@ -85,6 +125,10 @@ class BarDetail(BaseModel):
 
 
 class RibbonBar(BaseModel):
+    uid: str
+    label: str
+    status: str
+    index: int
     bar_id: int
     roll_id: str
     epoch_id: str
@@ -92,11 +136,20 @@ class RibbonBar(BaseModel):
     shape_label: str
     measurement_suspect: bool
     significance: str | None = None  # metric with a t statistic: "confirmed" | "weak" | "none"
+    n_layers: int
+    ref_layers: float | None = None
+    layer_mismatch: bool = False
+    restarts: int = 0
+    bar_reset: bool = False
+    usable: bool = True
+    start_time: str | None = None
 
 
 class RollSummary(BaseModel):
     roll_id: str
     n_bars: int
+    n_ng: int = 0
+    n_layer_mismatch: int = 0
     mean: float | None
     median: float | None
     p90: float | None
@@ -106,6 +159,7 @@ class RollSummary(BaseModel):
 
 class Ribbon(BaseModel):
     equip_id: str
+    product: str
     metric: str
     column: str
     unit: str
@@ -118,9 +172,12 @@ class Ribbon(BaseModel):
 
 class Heatmap(BaseModel):
     equip_id: str
+    product: str
     param: str
     unit: str
     bar_ids: list[int]
+    uids: list[str]
+    labels: list[str]
     layer_bins: list[int]  # bin start layer
     values: list[list[float | None]]  # [bin][bar]
 
@@ -134,6 +191,8 @@ class ScanResult(BaseModel):
 class PooledWindow(BaseModel):
     bar_from: int
     bar_to: int
+    index_from: int
+    index_to: int
     n_bars: int
     center: float
     epoch_id: str
@@ -148,8 +207,21 @@ class PooledWindow(BaseModel):
 
 class Pooled(BaseModel):
     equip_id: str
+    product: str
     metric: str
     unit: str
     k: int
     note: str
     windows: list[PooledWindow]
+
+
+class DatasetInfo(BaseModel):
+    id: str
+    name: str
+    format: str
+    n_bars: int = 0
+    period: list[str] | None = None
+    created: str | None = None
+    updated: str | None = None
+    active: bool = False
+    n_files: int = 0

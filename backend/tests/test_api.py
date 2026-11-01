@@ -10,7 +10,9 @@ from app.store import Settings, store
 @pytest.fixture(scope="module")
 def client(synth, tmp_path_factory):
     store.settings = Settings(raw_dir=synth["raw"], meta_dir=synth["meta"],
-                              processed_dir=tmp_path_factory.mktemp("processed"))
+                              datasets_dir=tmp_path_factory.mktemp("datasets"),
+                              incoming_dir=tmp_path_factory.mktemp("incoming"))
+    store.data = None
     with TestClient(app) as c:
         yield c
 

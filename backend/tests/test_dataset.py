@@ -199,3 +199,17 @@ def test_parallel_equals_serial(meta):
     a = _ingest(raws, meta).bar_features
     b = dataset.ingest(dataset.empty("t", "stacker_fpvalue_v1"), raws, meta, n_workers=2).bar_features
     pd.testing.assert_series_equal(a.bsi, b.bsi)
+
+
+def test_inactive_corner_is_unusable(meta):
+    def fp(lay):
+        v = np.random.default_rng(0).normal(0, 1.5, (len(lay), 4, 2))
+        v[:, 1] = 0.0  # FP2 (BL) never measured
+        return v
+    name = fname(product="P1", ts=T0, bar=1)
+    raw = formats.read_bytes(name, stacker_csv(runs=(60,), start=T0, fp=fp), source=name)
+    assert "FP2" not in raw.active
+    bf = _ingest([raw] + _series("EQA", "P1", 3, start=T0 + timedelta(minutes=20), first_bar=2), meta).bar_features
+    r = bf[bf.bar_id == 1].iloc[0]
+    assert not r.usable and r.shape_label == "unusable" and not r.in_stats
+    assert json.loads(r["quality"])["inactive_corner"] == ["FP2"]

@@ -1,0 +1,225 @@
+"""Ribbon / pooled / heatmap aggregates per (equipment, product), cached in store.agg.
+
+NG segments are shown (diagnostic) but never enter trends, roll statistics or pooling;
+layer-count-mismatch bars are excluded from pooling only (D1 §4, §6).
+"""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+
+from barshape import indices, pooling
+
+from .store import store
+
+# Ribbon metrics: name -> (bar_features column, scale, unit)
+METRICS = {
+    "Tilt": ("tilt_um_per_layer", 100.0, "µm/100층"),
+    "Bow": ("bow_um", 1.0, "µm"),
+    "Zigzag": ("zigzag_um_per_100", 1.0, "µm/100층"),
+    "Parity": ("parity_offset_error_um", 1.0, "µm"),
+    "Scale": ("scale_profile_ppm", 1.0, "ppm"),
+    "Twist": ("twist_urad_per_layer", 1.0, "µrad/층"),
+    "Periodicity": ("period_amp_um", 1.0, "µm"),
+    "Overlap": ("overlap_ratio", 100.0, "%"),
+    "Envelope": ("envelope_rms_um", 1.0, "µm"),
+    "BSI": ("bsi", 1.0, ""),
+    "Placement": ("b_rel_norm_um", 1.0, "µm"),
+}
+# Ribbon metrics backed by a t statistic → label kinds (two-tier significance)
+METRIC_KINDS = {"Tilt": {"tilt"}, "Bow": {"bow"}, "Scale": {"waist", "barrel"}, "Twist": {"twist"},
+                "Zigzag": {"zigzag"}, "Parity": {"parity"}}
+HEATMAP_PARAMS = {"t": "µm", "tx": "µm", "ty": "µm", "s": "ppm", "theta": "µrad", "residual": "µm"}
+PREFETCH_POOLED = [("scale_profile", 10), ("tilt", 10)]
+
+
+def _f(v) -> float | None:
+    return float(v) if v is not None and np.isfinite(v) else None
+
+
+def kinds(v) -> list[str]:
+    return [k for k in (v or "").split(",") if k]
+
+
+def default_product(eq: str) -> str | None:
+    ps = store.products(eq)
+    return ps[0] if ps else None
+
+
+def ordered(eq: str, product: str) -> pd.DataFrame:
+    g = store.frame(eq, product)
+    return g.sort_values(["pos", "seg_no"]).reset_index(drop=True)
+
+
+def rolls(g: pd.DataFrame) -> list[dict]:
+    out = []
+    for rid, h in g.groupby("roll_id", sort=False):
+        valid = h[h["in_stats"]]
+        out.append({"roll_id": str(rid), "bar_from": int(h.bar_id.iloc[0]), "bar_to": int(h.bar_id.iloc[-1]),
+                    "index_from": int(h.index.min()), "index_to": int(h.index.max()),
+                    "estimated": bool(h.roll_estimated.iloc[0]), "n_bars": int(len(valid)),
+                    "n_ng": int(h["ng"].sum()), "n_layer_mismatch": int(h["layer_mismatch"].sum()),
+                    "ref_layers": _f(h.ref_layers.dropna().iloc[0]) if h.ref_layers.notna().any() else None})
+    return sorted(out, key=lambda r: r["index_from"])
+
+
+def epochs(eq: str, g: pd.DataFrame) -> list[dict]:
+    et = store.data.epoch_table
+    if et is None or et.empty:
+        return []
+    out = []
+    pos = g["pos"].to_numpy(dtype=float)
+    product = g["product"].iloc[0] if len(g) else None
+    for r in et[et.equip_id == eq].itertuples():
+        if r.boundary_time is not None and isinstance(r.boundary_time, str):
+            bpos = pd.Timestamp(r.boundary_time).timestamp()
+        else:
+            bpos = float(r.bar_after)
+        idx = int(np.searchsorted(pos, bpos, side="left")) if len(pos) else 0
+        bar_after = int(g.bar_id.iloc[idx]) if idx < len(g) else int(r.bar_after)
+        detected = json.loads(r.detected_in) if r.detected_in else []
+        out.append({"epoch_id": r.epoch_id, "bar_after": bar_after, "index": idx, "source": r.source,
+                    "confirmed_by_detection": bool(r.confirmed_by_detection), "jump_um": json.loads(r.jump_um),
+                    "detected_in": detected, "boundary_time": r.boundary_time if isinstance(r.boundary_time, str) else None,
+                    "propagated": bool(r.source == "auto" and product not in detected)})
+    return out
+
+
+def significance(metric: str, row) -> str | None:
+    ks = METRIC_KINDS.get(metric)
+    if not ks:
+        return None
+    if ks & set(kinds(row.shape_kinds)):
+        return "confirmed"
+    if ks & set(kinds(row.weak_kinds)):
+        return "weak"
+    return "none"
+
+
+def _flags(r) -> dict:
+    return json.loads(r.flags) if isinstance(r.flags, str) else {}
+
+
+def ribbon(eq: str, product: str, metric: str) -> dict:
+    key = ("ribbon", eq, product, metric, store.key)
+    if key in store.agg:
+        return store.agg[key]
+    col, scale, unit = METRICS[metric]
+    g = ordered(eq, product)
+    vals = (g[col].to_numpy(dtype=float) if col in g else np.full(len(g), np.nan)) * scale
+    stats = g["in_stats"].to_numpy(bool)
+    trend = np.full(len(g), np.nan)
+    rl = rolls(g)
+    summaries = []
+    for r in rl:
+        sl = slice(r["index_from"], r["index_to"] + 1)
+        idx = np.arange(len(g))[sl]
+        mask = stats[sl] & np.isfinite(vals[sl])
+        v, x = vals[sl][mask], idx[mask]
+        slope = None
+        if len(v) >= 2:
+            c = np.polyfit(x, v, 1)
+            trend[x] = np.polyval(c, x)
+            slope = float(c[0])
+        sub = g.iloc[sl][stats[sl]]
+        summaries.append({
+            "roll_id": r["roll_id"], "n_bars": int(mask.sum()), "n_ng": r["n_ng"], "n_layer_mismatch": r["n_layer_mismatch"],
+            "mean": _f(v.mean()) if len(v) else None, "median": _f(np.median(v)) if len(v) else None,
+            "p90": _f(np.percentile(v, 90)) if len(v) else None, "slope_per_bar": slope,
+            "label_counts": {k: int(c) for k, c in sub.shape_label.value_counts().items()}})
+    bars = []
+    for i, (r, v) in enumerate(zip(g.itertuples(), vals)):
+        fl = _flags(r)
+        bars.append({
+            "uid": r.uid, "label": r.label, "status": r.status, "index": i, "bar_id": int(r.bar_id),
+            "roll_id": str(r.roll_id), "epoch_id": str(r.epoch_id), "value": _f(v),
+            "shape_label": r.shape_label if isinstance(r.shape_label, str) else "unusable",
+            "measurement_suspect": bool(r.measurement_suspect), "significance": significance(metric, r),
+            "n_layers": int(r.n_layers), "ref_layers": _f(r.ref_layers), "layer_mismatch": bool(r.layer_mismatch),
+            "restarts": int(fl.get("restarts", 0)), "bar_reset": bool(r.bar_reset), "usable": bool(r.usable),
+            "start_time": pd.Timestamp(r.start_time).isoformat() if pd.notna(r.start_time) else None})
+    out = {"equip_id": eq, "product": product, "metric": metric, "column": col, "unit": unit, "bars": bars,
+           "trend": [_f(t) for t in trend], "rolls": rl, "roll_summary": summaries, "epochs": epochs(eq, g)}
+    store.agg[key] = out
+    return out
+
+
+def pooled(eq: str, product: str, metric: str, k: int) -> list[dict]:
+    key = ("pooled", eq, product, metric, k, store.key)
+    if key in store.agg:
+        return store.agg[key]
+    g = ordered(eq, product)
+    nom = store.nominal_for(product)
+    bars = []
+    for i, r in enumerate(g.itertuples()):
+        if not r.in_pooling or r.uid not in store.layers:
+            continue
+        lay = store.layers[r.uid]
+        bars.append(pooling.BarSeries(i, (product, r.epoch_id, r.roll_id), lay["layer_idx"],
+                                      {n: lay[n] for n in pooling.SERIES}))
+    wins = pooling.pooled_windows(bars, metric, k, nom.layer_pitch_mm)
+    bar_no = g.bar_id.to_numpy()
+    for w in wins:
+        w["index_from"], w["index_to"] = int(w["bar_from"]), int(w["bar_to"])
+        w["bar_from"], w["bar_to"] = int(bar_no[w["index_from"]]), int(bar_no[w["index_to"]])
+        w["epoch_id"], w["roll_id"] = str(w["epoch_id"]), str(w["roll_id"])
+        w["roll_id"] = w["roll_id"]
+    store.agg[key] = wins
+    return wins
+
+
+def heatmap(eq: str, product: str, param: str, bin_layers: int) -> dict:
+    key = ("heatmap", eq, product, param, bin_layers, store.key)
+    if key in store.agg:
+        return store.agg[key]
+    g = ordered(eq, product)
+    g = g[g.uid.isin(store.layers.keys())]
+    uids = g.uid.tolist()
+    max_layer = max((int(store.layers[u]["layer_idx"].max()) for u in uids), default=1)
+    edges = np.arange(1, max_layer + bin_layers, bin_layers)
+    values = np.full((len(edges) - 1, len(uids)), np.nan)
+    for j, u in enumerate(uids):
+        lay = store.layers[u]
+        if param == "t":
+            v = np.hypot(lay["tx"], lay["ty"])
+        elif param == "s":
+            v = (lay["sx"] + lay["sy"]) / 2
+        else:
+            v = lay[param]
+        idx = np.digitize(lay["layer_idx"], edges) - 1
+        sums = np.bincount(idx, weights=v, minlength=len(edges))[: len(edges) - 1]
+        cnt = np.bincount(idx, minlength=len(edges))[: len(edges) - 1]
+        with np.errstate(invalid="ignore"):
+            values[:, j] = sums / cnt
+    out = {"equip_id": eq, "product": product, "param": param, "unit": HEATMAP_PARAMS[param],
+           "bar_ids": g.bar_id.astype(int).tolist(), "uids": uids, "labels": g.label.tolist(),
+           "layer_bins": edges[:-1].astype(int).tolist(),
+           "values": [[_f(round(x, 3)) if np.isfinite(x) else None for x in row] for row in values]}
+    store.agg[key] = out
+    return out
+
+
+def precompute(equips: list[str] | None = None, progress=None) -> int:
+    """Pre-aggregate ribbons (all metrics), default pooled trends and the t heatmap (stage 7)."""
+    bf = store.bf
+    if bf.empty:
+        return 0
+    pairs = [(e, p) for (e, p), _ in bf.groupby(["equip_id", "product"]) if equips is None or e in equips]
+    n = 0
+    for i, (eq, product) in enumerate(pairs):
+        for metric in METRICS:
+            ribbon(eq, product, metric)
+        for metric, k in PREFETCH_POOLED:
+            pooled(eq, product, metric, k)
+        heatmap(eq, product, "t", 20)
+        n += 1
+        if progress:
+            progress(i + 1, len(pairs), f"{eq} · {product}")
+    return n
+
+
+def unobservable_notes() -> dict:
+    return {k: indices.UNOBSERVABLE_NOTE for k in indices.UNOBSERVABLE}
