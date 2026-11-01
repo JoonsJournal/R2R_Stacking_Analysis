@@ -55,6 +55,7 @@ class Job:
     finished: float | None = None
     summary: dict = field(default_factory=dict)
     files: list = field(default_factory=list)  # per-file report rows
+    files_elsewhere: list = field(default_factory=list)  # loaded files also present in other datasets
     cancel: bool = False
     raws: dict = field(default_factory=dict)  # content_hash -> RawFile (for conflict resolution)
     error: str | None = None
@@ -255,8 +256,14 @@ def run(job: Job) -> None:
             job.files.append(_file_row(d["source"], "already_loaded", f"데이터셋에 있음: {d['existing']}"))
         for c in res.conflicts:
             job.log("warn", f"충돌 — 같은 identity 다른 내용 {len(c['options'])}개, 행 수 많은 쪽 채택", c["identity"])
+        elsewhere: dict[str, int] = {}
         for d in res.also_in_other:
-            job.log("info", f"다른 데이터셋({', '.join(d['datasets'])})에도 있음", d["source"])
+            for name in d["datasets"]:
+                elsewhere[name] = elsewhere.get(name, 0) + 1
+            job.files_elsewhere.append({"source": d["source"], "status": "also_in_other",
+                                        "reason": f"다른 데이터셋에도 있음: {', '.join(d['datasets'])}"})
+        for name, n in elsewhere.items():
+            job.log("info", f"파일 {n}개가 다른 데이터셋 '{name}' 에도 있음 (그대로 로드)")
         accepted = {r.content_hash for r in res.accepted}
         for r in cand:
             job.raws[r.content_hash] = r
@@ -364,7 +371,7 @@ def summarize(job: Job, results, n_ng: int) -> dict:
         "n_layer_mismatch": int(nb.layer_mismatch.sum()) if nb is not None else 0,
         "n_quarantined": st.get("quarantined", 0), "n_duplicates": st.get("duplicate", 0),
         "n_already_loaded": st.get("already_loaded", 0), "n_conflicts": len(conflicts),
-        "also_in_other": [l for l in job.logs if "다른 데이터셋" in l["msg"]],
+        "also_in_other": job.files_elsewhere,
         "datasets": datasets_, "equip_products": tables, "conflicts": conflicts,
         "quarantined": [f for f in job.files if f["status"] == "quarantined"],
         "duplicates": [f for f in job.files if f["status"] in ("duplicate", "already_loaded")],

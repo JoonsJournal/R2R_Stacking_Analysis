@@ -92,7 +92,7 @@ export interface EquipProductRow {
 export interface LoadSummary {
   elapsed_s: number; files: Record<string, number>; n_valid_bars: number; n_ng_segments: number; n_layer_mismatch: number;
   n_quarantined: number; n_duplicates: number; n_already_loaded: number; n_conflicts: number;
-  also_in_other: JobLog[]; datasets: { id: string; name: string; format: string; n_bars: number; period: string[] | null }[];
+  also_in_other: FileRow[]; datasets: { id: string; name: string; format: string; n_bars: number; period: string[] | null }[];
   equip_products: EquipProductRow[]; conflicts: Conflict[]; quarantined: FileRow[]; duplicates: FileRow[]; ignored: FileRow[];
   cancelled?: boolean;
 }

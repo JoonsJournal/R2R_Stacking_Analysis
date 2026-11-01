@@ -142,9 +142,7 @@ function Summary({ jobId, s, onRoll }: { jobId: string; s: LoadSummary; onRoll: 
           ))}
         </tbody>
       </table>
-      {s.also_in_other.length > 0 && (
-        <div className="small">다른 데이터셋에도 있음: {s.also_in_other.map((l) => `${l.file} (${l.msg.replace(/^다른 데이터셋\((.*)\)에도 있음$/, '$1')})`).join(', ')}</div>
-      )}
+      <Fold title={`다른 데이터셋에도 있음 (${s.also_in_other.length}) — 그대로 로드함`} rows={s.also_in_other} />
       <Fold title={`중복 · 이미 로드됨 (${s.duplicates.length})`} rows={s.duplicates} />
       {s.conflicts.length > 0 && <Conflicts jobId={jobId} conflicts={s.conflicts} />}
       <Fold title={`격리 (${s.quarantined.length})`} rows={s.quarantined} />

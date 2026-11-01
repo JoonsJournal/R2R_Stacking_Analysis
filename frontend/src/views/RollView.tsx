@@ -98,7 +98,7 @@ type Tile = Ribbon['bars'][number] & { trend: number | null };
 const hm = (t: string) => t.replace('T', ' ').slice(5, 16);
 
 function epochTitle(e: EpochInfo): string {
-  const src = {
+  const src = e.source === 'maintenance' ? '유지보수 기록' : {
     maintenance: '유지보수 기록', detected: '이 품번에서 자동 검출',
     self: `다른 품번(${e.detected_in.join(', ')})에서 검출 → 이 품번의 계단으로 위치 결정(자체 검출)`,
     propagated: `다른 품번(${e.detected_in.join(', ')})에서 검출됨`,

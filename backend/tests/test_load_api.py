@@ -134,7 +134,8 @@ def test_other_dataset_notice_and_format_split(client):
     n1, b1 = _csv(1)
     s = _wait(client, _post(client, [(n1, b1)], new_dataset="true", new_dataset_name="두번째"))
     sm = s["summary"]
-    assert sm["n_valid_bars"] == 1 and sm["also_in_other"]
+    assert sm["n_valid_bars"] == 1 and len(sm["also_in_other"]) == 1
+    assert sm["also_in_other"][0]["reason"].startswith("다른 데이터셋에도 있음")
     ds = client.get("/datasets").json()
     assert {d["name"] for d in ds} >= {"두번째"} and next(d for d in ds if d["name"] == "두번째")["active"]
     # a synthetic_v0 file never accumulates into a stacker dataset
