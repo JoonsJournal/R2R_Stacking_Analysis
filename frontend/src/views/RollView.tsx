@@ -15,7 +15,7 @@ import { useUI } from '../store';
 const Bar3D = lazy(() => import('./bar/Bar3D'));
 
 const METRICS: [string, string][] = [
-  ['Tilt', 'Tilt'], ['Bow', 'Bow'], ['Zigzag', 'Zigzag'], ['Scale', 'Scale-profile'], ['Twist', 'Twist'],
+  ['Tilt', 'Tilt'], ['Bow', 'Bow'], ['Zigzag', 'Zigzag'], ['Parity', 'Parity 엇갈림'], ['Scale', 'Scale-profile'], ['Twist', 'Twist'],
   ['Periodicity', 'Periodicity'], ['Overlap', 'Overlap'], ['Envelope', 'Envelope'], ['BSI', 'BSI'], ['Placement', '배치 B (R1 기준)'],
 ];
 const LIMITS = thresholds as unknown as Record<string, Limits>;

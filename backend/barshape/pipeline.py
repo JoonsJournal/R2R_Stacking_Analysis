@@ -38,12 +38,16 @@ def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, r
     """fp (N, m, 2): the 4 canonical corners TL, TR, BR, BL first, then any extra active channels.
 
     P (m, 2) design coordinates of those points (default: the canonical rectangle of the nominal).
+    The design odd/even stagger is removed first: FP′ = FP − parity_offset(k); R0, the
+    decomposition and all indices use FP′ (design v0.3 §3.3, offset term O(k)).
     The affine fit uses all m points (closed form when m = 4); stored displacements are the 4 corners.
+    Features include odd__* / even__* / diff__* subsets (indices.bar_indices_subsets).
     Returns (r0, d_clean (N, 4, 2), outlier point (N,), params, features).
     """
     nom = meta.nominal if isinstance(meta, io.Meta) else meta
     th = indices.thresholds()
     P = decompose.arms(nom.a, nom.b) if P is None else np.asarray(P, dtype=float)
+    fp = np.asarray(fp, dtype=float) - nom.parity_offset(layer_idx)[:, None, :]
     r0 = reference.r0_median(fp) if ref is None else ref
     L = reference.displacement(fp, r0)
     oc, d = decompose.flag_outliers(L, nom.a, nom.b, **th["loo"], P=P)
@@ -52,7 +56,7 @@ def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, r
     if "diag13" not in params:
         params["diag13"] = np.linalg.norm(d4[:, 0] - d4[:, 2], axis=1)
         params["diag24"] = np.linalg.norm(d4[:, 1] - d4[:, 3], axis=1)
-    feats = indices.bar_indices(layer_idx, params, d4, nom.a, nom.b, nom.layer_pitch_mm)
+    feats = indices.bar_indices_subsets(layer_idx, params, d4, nom.a, nom.b, nom.layer_pitch_mm)
     return r0[:4], d4, oc, params, feats
 
 

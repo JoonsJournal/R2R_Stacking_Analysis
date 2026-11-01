@@ -34,7 +34,8 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
   const k = head ?? 0;
   const tilt = live ? cum.tilt100[k] : num(f, 'tilt_um_per_layer') * 100;
   const bow = live ? cum.bow[k] : num(f, 'bow_um');
-  const zz = live ? cum.zigzag[k] : num(f, 'zigzag_amp_um');
+  const zz = live ? NaN : num(f, 'zigzag_um_per_100');
+  const par = live ? cum.parity[k] : num(f, 'parity_offset_error_um');
   const sp = live ? cum.scaleProfile[k] : num(f, 'scale_profile_ppm');
   const ov = (live ? cum.overlap[k] : num(f, 'overlap_ratio')) * 100;
   const kinds = detail.shape_kinds;
@@ -55,8 +56,14 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
     { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...vec('bow_um', 1, 'bow'),
       sub: `중간층 처짐 · ${dir('bow_dir_deg')} · W ${fmt(num(f, 'bow_um_wald'), 1)}`,
       hit: live ? bow >= LAB.bow_um : kinds.includes('bow') },
-    { key: 'zigzag', title: 'Zigzag', color: 'var(--c-zigzag)', unit: 'µm', value: zz,
-      sub: `홀짝 p-p · ρ₁ ${fmt(num(f, 'zigzag_rho1'), 2)}`, hit: zz >= LAB.zigzag_amp_um },
+    { key: 'parity', title: 'Parity 엇갈림 오차', color: 'var(--c-zigzag)', unit: 'µm', value: par,
+      ...vec('parity_offset_error_um', 1, 'parity'),
+      sub: `짝−홀 (설계 오프셋 제거 후) Δx ${fmt(num(f, 'parity_offset_error_x_um'), 2)} · Δy ${fmt(num(f, 'parity_offset_error_y_um'), 2)}`,
+      hit: live ? par >= LAB.parity_offset_um : kinds.includes('parity') },
+    { key: 'zigzag', title: 'Zigzag 엇갈림 드리프트', color: 'var(--c-zigzag)', unit: 'µm/100층', value: zz,
+      ...vec('zigzag_um_per_100', 1, 'zigzag'),
+      sub: live ? '애니메이션 중 미표시' : `짝−홀 차의 층 방향 변화 · ${dir('zigzag_dir_deg')}`,
+      hit: !live && kinds.includes('zigzag') },
     { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'ppm', value: sp, ...st(sS, 'waist', 'barrel'),
       sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · t ${fmt(sS.t, 1)}`,
       hit: !live && (kinds.includes('waist') || kinds.includes('barrel')) },

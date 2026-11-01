@@ -75,7 +75,7 @@ def feature_dict(row: pd.Series) -> dict:
             "measurement_suspect"}
     out = {}
     for k, v in row.items():
-        if k in skip or k.startswith("r0_"):
+        if k in skip or k.startswith(("r0_", "odd__", "even__", "diff__")):
             continue
         out[k] = None if (isinstance(v, float) and not np.isfinite(v)) else (float(v) if isinstance(v, (int, float, np.number)) else v)
     return out

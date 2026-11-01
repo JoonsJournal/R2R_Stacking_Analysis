@@ -109,7 +109,7 @@ function signedArea(poly: Pt[]): number {
 export interface Cumulative {
   tilt100: Float64Array; // µm/100 layers
   bow: Float64Array; // µm
-  zigzag: Float64Array; // µm peak-to-peak (alternating mean of Δc)
+  parity: Float64Array; // µm, ‖mean(even t) − mean(odd t)‖ (Parity offset error, no trend removal)
   scaleProfile: Float64Array; // ppm, mid − ends (waist < 0)
   overlap: Float64Array; // ratio
 }
@@ -117,18 +117,18 @@ export interface Cumulative {
 /**
  * Prefix (layers 0..k) versions of the main indices for the stacking animation.
  * Approximations of the engine definitions (see docs/D2_shape_index_spec.md):
- * zigzag uses |mean((-1)^z Δc)| instead of the detrended alternating mean.
+ * parity uses plain even/odd means of c(z) instead of the trend-adjusted joint fit.
  */
 export function cumulativeIndices(z: number[], tx: number[], ty: number[], s: number[], quads: Pt[][], nominalArea: number): Cumulative {
   const n = z.length;
   const res: Cumulative = {
-    tilt100: new Float64Array(n), bow: new Float64Array(n), zigzag: new Float64Array(n),
+    tilt100: new Float64Array(n), bow: new Float64Array(n), parity: new Float64Array(n),
     scaleProfile: new Float64Array(n), overlap: new Float64Array(n),
   };
   const z0 = z[0];
   const S = [0, 0, 0, 0, 0];
   const TX = [0, 0, 0], TY = [0, 0, 0], TS = [0, 0, 0];
-  let zzx = 0, zzy = 0;
+  const ev = [0, 0, 0], od = [0, 0, 0]; // count, Σtx, Σty for even / odd layers
   let inter: Pt[] = quads[0];
   for (let k = 0; k < n; k++) {
     const x = z[k] - z0;
@@ -138,11 +138,10 @@ export function cumulativeIndices(z: number[], tx: number[], ty: number[], s: nu
       if (q < 3) { TX[q] += p * tx[k]; TY[q] += p * ty[k]; TS[q] += p * s[k]; }
       p *= x;
     }
+    const acc = z[k] % 2 === 0 ? ev : od;
+    acc[0] += 1; acc[1] += tx[k]; acc[2] += ty[k];
+    res.parity[k] = ev[0] && od[0] ? Math.hypot(ev[1] / ev[0] - od[1] / od[0], ev[2] / ev[0] - od[2] / od[0]) : NaN;
     if (k > 0) {
-      const sg = z[k] % 2 === 0 ? 1 : -1;
-      zzx += sg * (tx[k] - tx[k - 1]);
-      zzy += sg * (ty[k] - ty[k - 1]);
-      res.zigzag[k] = Math.hypot(zzx, zzy) / k;
       inter = inter.length ? clipConvex(inter, quads[k]) : inter;
     }
     res.overlap[k] = inter.length ? polyArea(inter) / nominalArea : 0;

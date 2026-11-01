@@ -17,7 +17,7 @@ from shapely.geometry import Polygon
 from .decompose import arms
 
 THRESHOLDS_PATH = Path(__file__).with_name("thresholds.json")
-SHAPE_KINDS = ["tilt", "bow", "waist", "barrel", "zigzag", "twist", "periodic"]
+SHAPE_KINDS = ["tilt", "bow", "waist", "barrel", "zigzag", "parity", "twist", "periodic"]
 
 
 @lru_cache(maxsize=1)
@@ -180,16 +180,93 @@ def _on_grid(z: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return grid, np.interp(grid, z, y)
 
 
-def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: float) -> dict:
-    """Tilt, Bow, Zigzag, Periodicity, Envelope from the centre trajectory c(z) = (t_x, t_y)."""
+def _parity_sign(z: np.ndarray) -> np.ndarray:
+    """+1 for even LayerNum, −1 for odd (so even − odd = 2 × coefficient)."""
+    return np.where(np.asarray(z) % 2 == 0, 1.0, -1.0)
+
+
+def _nan_vector(out: dict, key: str, dir_key: str) -> None:
+    nan = float("nan")
+    for suf in ("", "_wald", "_p", "_t", "_se", "_ci95_lo", "_ci95_hi"):
+        out[f"{key}{suf}"] = nan
+    out[dir_key], out[f"{dir_key}_ci95"], out[f"{dir_key}_uncertain"] = nan, nan, True
+
+
+def _moving_mean(x: np.ndarray, w: int) -> np.ndarray:
+    c = np.cumsum(np.vstack([np.zeros((1, x.shape[1])), x]), axis=0)
+    return (c[w:] - c[:-w]) / w
+
+
+def parity_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray) -> tuple[dict, np.ndarray]:
+    """Parity offset error and Zigzag from the alternating component of c(z) (D2 §3.3).
+
+    Joint LS of c on [1, u, u², s, s·u] (s = +1 even / −1 odd layer, u centred to [−1, 1]):
+      δ  (s)   → Parity offset error = even − odd = 2δ  (µm, x·y, Wald χ²(2), HAC)
+      δ₁ (s·u) → Zigzag = change of the even−odd difference along the stack, 2δ₁/half·100 µm/100층
+    Per-axis value = median(even) − median(odd) of the trend-removed t′ (CI from 2·SE(δ)).
+    Returns (indices, fitted alternating part (n, 2)) — the caller removes it before tilt/bow.
+    """
     z = np.asarray(z, dtype=float)
     out: dict = {}
-    # Tilt: linear slope in µm/layer (fit on raw z), SE from fit residuals
-    # Joint Wald test on (g_x, g_y) with HAC covariance (magnitude is χ(2), not t, under H0)
+    s = _parity_sign(z)
+    n = len(z)
+    if not ((s > 0).sum() >= 3 and (s < 0).sum() >= 3):  # odd-only / even-only subsets
+        _nan_vector(out, "parity_offset_error_um", "parity_offset_error_dir_deg")
+        _nan_vector(out, "zigzag_um_per_100", "zigzag_dir_deg")
+        for ax in "xy":
+            out[f"parity_offset_error_{ax}_um"] = float("nan")
+            out[f"parity_offset_error_{ax}_um_se"] = float("nan")
+            out[f"parity_offset_error_{ax}_um_t"] = float("nan")
+            out[f"parity_offset_error_{ax}_um_ci95_lo"] = float("nan")
+            out[f"parity_offset_error_{ax}_um_ci95_hi"] = float("nan")
+            out[f"parity_offset_error_{ax}_reg_um"] = float("nan")
+        out["zigzag_alt_rms_um"] = float("nan")
+        return out, np.zeros((n, 2))
+    u, _, half = _centered(z)
+    V = np.column_stack([np.ones(n), u, u**2, s, s * u])
+    Y = np.stack([tx, ty], axis=1)
+    coef, cov = _coef_cov(V, Y)  # coef (5, 2); cov blocks [x(5), y(5)]
+    p = V.shape[1]
+    sel_d, sel_d1 = [3, p + 3], [4, p + 4]
+    delta, cov_d = coef[3], cov[np.ix_(sel_d, sel_d)]
+    delta1, cov_d1 = coef[4], cov[np.ix_(sel_d1, sel_d1)]
+    _with_vector(out, "parity_offset_error_um", "parity_offset_error_dir_deg", delta, cov_d, scale=2.0)
+    r = Y - V[:, :3] @ coef[:3]  # trend-removed t′ (alternating part kept)
+    med = np.median(r[s > 0], axis=0) - np.median(r[s < 0], axis=0)
+    se_ax = 2.0 * np.sqrt(np.clip(np.diag(cov_d), 0, None))
+    for i, ax in enumerate("xy"):
+        _with_ci(out, f"parity_offset_error_{ax}_um", float(med[i]), float(se_ax[i]))
+        out[f"parity_offset_error_{ax}_reg_um"] = float(2.0 * delta[i])
+    _with_vector(out, "zigzag_um_per_100", "zigzag_dir_deg", delta1, cov_d1, scale=2.0 * 100.0 / half)
+    # auxiliary: residual alternation beyond constant + linear, minus the noise floor σ/√w
+    w = int(thresholds()["labels"].get("zigzag_alt_window", 51))
+    e = Y - V @ coef
+    if n >= 2 * w:
+        ma = _moving_mean(s[:, None] * e, w)
+        floor = float(np.var(e, axis=0).sum()) / w
+        out["zigzag_alt_rms_um"] = float(2.0 * np.sqrt(max(float(np.mean((ma**2).sum(axis=1))) - floor, 0.0)))
+    else:
+        out["zigzag_alt_rms_um"] = float("nan")
+    return out, V[:, 3:] @ coef[3:]
+
+
+def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: float) -> dict:
+    """Parity offset error, Zigzag, Tilt, Bow, Periodicity, Envelope from c(z) = (t_x, t_y).
+
+    The fitted alternating part (constant + linear even/odd difference) is removed first, so a
+    stagger error never leaks into tilt/bow/periodicity.
+    """
+    z = np.asarray(z, dtype=float)
+    out, alt = parity_indices(z, tx, ty)
+    tx = np.asarray(tx, dtype=float) - alt[:, 0]
+    ty = np.asarray(ty, dtype=float) - alt[:, 1]
+    # Tilt: linear slope in µm/layer. Joint Wald test on (g_x, g_y) with HAC covariance
+    # (magnitude is χ(2), not t, under H0)
     zc = z - z.mean()
     g, cov_g = _vector_coef(np.vander(zc, 2, increasing=True), tx, ty, 1)
     _with_vector(out, "tilt_um_per_layer", "tilt_dir_deg", g, cov_g)
     out["tilt_x_um_per_layer"], out["tilt_y_um_per_layer"] = float(g[0]), float(g[1])
+    out["_tilt_vec"], out["_tilt_cov"] = g, cov_g
 
     # Bow: quadratic coefficient h (per layer²) × (N/2)²  = mid-layer sag
     u, _, half = _centered(z)
@@ -199,29 +276,11 @@ def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: floa
     h, cov_h = _vector_coef(np.vander(u, 3, increasing=True), tx, ty, 2)
     # bow direction: where the middle bulges towards (opposite of h)
     _with_vector(out, "bow_um", "bow_dir_deg", h, cov_h, scale=k_bow, flip_dir=True)
+    out["_bow_vec"], out["_bow_cov"] = -h * k_bow, cov_h * k_bow**2
 
-    # detrended trajectory on full grid
-    grid, gx_det = _on_grid(z, rx)
-    _, gy_det = _on_grid(z, ry)
-    parity = np.where(grid % 2 == 0, 1.0, -1.0)
-
-    # Zigzag
-    zz = np.array([np.mean(parity * gx_det), np.mean(parity * gy_det)])
-    out["zigzag_amp_um"] = float(2 * np.linalg.norm(zz))  # odd/even peak-to-peak offset
-    dc = np.stack([np.diff(gx_det), np.diff(gy_det)], axis=1)
-    if len(dc) > 3:
-        w, v = np.linalg.eigh(np.cov(dc.T))
-        s = dc @ v[:, -1]
-        sg = np.sign(s)
-        out["zigzag_sign_rate"] = float(np.mean(sg[1:] != sg[:-1]))
-        s0 = s - s.mean()
-        out["zigzag_rho1"] = float((s0[1:] @ s0[:-1]) / (s0 @ s0)) if s0 @ s0 > 0 else 0.0
-    else:
-        out["zigzag_sign_rate"], out["zigzag_rho1"] = 0.0, 0.0
-
-    # Periodicity on c(z) after quadratic detrend and zigzag removal
-    px = gx_det - parity * zz[0]
-    py = gy_det - parity * zz[1]
+    # Periodicity on the detrended, de-alternated trajectory (full integer grid)
+    grid, px = _on_grid(z, rx)
+    _, py = _on_grid(z, ry)
     n = len(grid)
     nfft = 1 << int(np.ceil(np.log2(n * 16)))
     freqs = np.fft.rfftfreq(nfft)
@@ -250,7 +309,7 @@ def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: floa
                    period_amp_um=0.0, period_power_ratio=0.0)
         rx_env, ry_env = px, py
 
-    # Envelope: residual after trend, zigzag and dominant periodic removal
+    # Envelope: residual after trend, alternation and dominant periodic removal
     rn = np.hypot(rx_env, ry_env)
     out["envelope_rms_um"] = float(np.sqrt(np.mean(rn**2)))
     out["envelope_p99_um"] = float(np.percentile(rn, 99))
@@ -310,9 +369,10 @@ def overlap_indices(d: np.ndarray, a: float, b: float) -> dict:
 def classify(f: dict, th: dict | None = None) -> tuple[str, list[str], list[str]]:
     """Two-tier rule-based shape label.
 
-    Returns (label, confirmed kinds, weak kinds). For tilt/bow/twist/waist/barrel:
+    Returns (label, confirmed kinds, weak kinds). For tilt/bow/twist/waist/barrel/zigzag/parity:
     confirmed = |t| > t_min (3) and above the practical floor; weak = t_weak (2) < |t| <= t_min
-    and above the floor. Weak signals never enter `label`.
+    and above the floor. Weak signals never enter `label`. NaN indices (e.g. parity on an
+    odd-only subset) never fire.
     """
     th = (th or thresholds())["labels"]
     t_min, t_weak = th["t_min"], th["t_weak"]
@@ -331,8 +391,8 @@ def classify(f: dict, th: dict | None = None) -> tuple[str, list[str], list[str]
     tier("bow", f["bow_um_t"], f["bow_um"] >= th["bow_um"])
     sp = f["scale_profile_ppm"]
     tier("waist" if sp < 0 else "barrel", f["scale_profile_ppm_t"], abs(sp) >= th["scale_profile_ppm"])
-    if f["zigzag_amp_um"] >= th["zigzag_amp_um"]:
-        confirmed.append("zigzag")
+    tier("zigzag", f["zigzag_um_per_100_t"], f["zigzag_um_per_100"] >= th["zigzag_um_per_100"])
+    tier("parity", f["parity_offset_error_um_t"], f["parity_offset_error_um"] >= th["parity_offset_um"])
     tier("twist", f["twist_urad_per_layer_t"], abs(f["twist_urad_per_layer"]) >= th["twist_urad_per_layer"])
     if f["period_amp_um"] >= th["periodic_amp_um"] and f["period_power_ratio"] >= th["periodic_power_ratio"]:
         confirmed.append("periodic")
@@ -354,15 +414,18 @@ def bsi(f: dict, th: dict | None = None) -> float:
     terms = {
         "tilt": f["tilt_um_per_layer"] * 100 / lab["tilt_um_per_100"],
         "bow": f["bow_um"] / lab["bow_um"],
-        "zigzag": f["zigzag_amp_um"] / lab["zigzag_amp_um"],
+        "zigzag": f["zigzag_um_per_100"] / lab["zigzag_um_per_100"],
+        "parity": f["parity_offset_error_um"] / lab["parity_offset_um"],
         "scale": abs(f["scale_profile_ppm"]) / th["bsi"]["scale_ref_ppm"],
         "twist": abs(f["twist_urad_per_layer"]) / lab["twist_urad_per_layer"],
         "overlap": (1.0 - f["overlap_ratio"]) / th["bsi"]["overlap_loss_scale"],
     }
-    return float(sum(w[k] * v for k, v in terms.items()) / sum(w.values()))
+    terms = {k: (0.0 if not np.isfinite(v) else v) for k, v in terms.items()}
+    return float(sum(w.get(k, 0.0) * v for k, v in terms.items()) / sum(w.get(k, 0.0) for k in terms))
 
 
-def bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float) -> dict:
+def _bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float) -> dict:
+    """All indices of one layer set, including private '_*' vectors used for subset differences."""
     f = {}
     f.update(centre_indices(z, params["tx"], params["ty"], pitch_mm))
     f.update(scale_indices(z, params["sx"], params["sy"], params["theta"], params["gamma"]))
@@ -376,13 +439,69 @@ def bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, 
     return f
 
 
+def _public(f: dict) -> dict:
+    return {k: v for k, v in f.items() if not k.startswith("_")}
+
+
+def bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float) -> dict:
+    return _public(_bar_indices(z, params, d, a, b, pitch_mm))
+
+
+SUBSETS = ("odd", "even")
+DIFF_KINDS = ("tilt", "bow", "waist_barrel", "twist")
+
+
+def _diff_indices(fo: dict, fe: dict) -> dict:
+    """Even − odd differences (D2 §3.6): vectors with summed covariances, scalars with √(se²+se²)."""
+    out: dict = {}
+    for name, key, dir_key in (("tilt", "tilt_um_per_layer", "tilt_dir_deg"), ("bow", "bow_um", "bow_dir_deg")):
+        v = fe[f"_{name}_vec"] - fo[f"_{name}_vec"]
+        cov = fe[f"_{name}_cov"] + fo[f"_{name}_cov"]
+        _with_vector(out, f"diff__{key}", f"diff__{dir_key}", v, cov)
+    for key in ("scale_profile_ppm", "twist_urad_per_layer"):
+        se = float(np.hypot(fe[f"{key}_se"], fo[f"{key}_se"]))
+        _with_ci(out, f"diff__{key}", fe[key] - fo[key], se)
+    lab = thresholds()["labels"]
+    t_min = lab["t_min"]
+    kinds = []
+    if out["diff__tilt_um_per_layer_t"] > t_min and out["diff__tilt_um_per_layer"] * 100 >= lab["tilt_um_per_100"]:
+        kinds.append("tilt")
+    if out["diff__bow_um_t"] > t_min and out["diff__bow_um"] >= lab["bow_um"]:
+        kinds.append("bow")
+    if abs(out["diff__scale_profile_ppm_t"]) > t_min:
+        kinds.append("waist_barrel")
+    if abs(out["diff__twist_urad_per_layer_t"]) > t_min and \
+            abs(out["diff__twist_urad_per_layer"]) >= lab["twist_urad_per_layer"]:
+        kinds.append("twist")
+    out["diff__kinds"] = ",".join(kinds)
+    return out
+
+
+def bar_indices_subsets(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float) -> dict:
+    """Indices on all layers, odd layers only (odd__*), even layers only (even__*) and even − odd (diff__*)."""
+    z = np.asarray(z)
+    full = _bar_indices(z, params, d, a, b, pitch_mm)
+    out = _public(full)
+    subs = {}
+    for name, mask in (("odd", z % 2 == 1), ("even", z % 2 == 0)):
+        if mask.sum() < 10:
+            continue
+        p = {k: v[mask] for k, v in params.items()}
+        subs[name] = _bar_indices(z[mask], p, d[mask], a, b, pitch_mm)
+        out.update({f"{name}__{k}": v for k, v in _public(subs[name]).items()})
+    if len(subs) == 2:
+        out.update(_diff_indices(subs["odd"], subs["even"]))
+    return out
+
+
 # Mean levels that cannot be observed before camera calibration (design §4.5).
 UNOBSERVABLE_NOTE = "캘리브레이션 전 관측 불가"
 UNOBSERVABLE = ["anisotropy_mean_ppm", "shear_mean_urad", "theta_mean_urad", "scale_mean_ppm"]
 
 # Indices that must not change under any constant per-corner offset (design §4.5).
 REFERENCE_INVARIANT = [
-    "tilt_um_per_layer", "tilt_dir_deg", "bow_um", "zigzag_amp_um", "zigzag_sign_rate", "zigzag_rho1",
+    "tilt_um_per_layer", "tilt_dir_deg", "bow_um", "zigzag_um_per_100", "parity_offset_error_um",
+    "parity_offset_error_x_um", "parity_offset_error_y_um",
     "period_layers", "period_amp_um", "envelope_rms_um", "scale_profile_ppm", "scale_drift_ppm_per_layer",
     "twist_urad_per_layer", "anisotropy_drift_ppm_per_layer", "anisotropy_profile_ppm",
     "shear_drift_urad_per_layer", "overlap_ratio", "union_to_nominal",

@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATOR_VERSION = "0.2.0"
+GENERATOR_VERSION = "0.3.0"
 DEFAULT_SEED = 20261029
 
 EQUIPMENTS = ["EQ01", "EQ02", "EQ03", "EQ04"]
@@ -48,17 +48,17 @@ B_JITTER_SIGMA = 2.0  # µm, bar placement jitter
 PERIODIC_PERIOD_LAYERS = 31.4  # 314 mm roller / 10 mm layer pitch
 PERIODIC_AMP_UM = 3.0
 
-PRIMITIVES = ["tilt", "bow", "waist", "barrel", "zigzag", "twist", "periodic"]
+PRIMITIVES = ["tilt", "bow", "waist", "barrel", "zigzag", "parity", "twist", "periodic"]
 CASES = ["normal"] + PRIMITIVES + ["mixed"]
 
 # Case probabilities per equipment (equipment fingerprint).
-_OTHERS_EQ12 = {c: 0.30 / 8 for c in CASES if c != "normal"}
+_OTHERS_EQ12 = {c: 0.30 / 9 for c in CASES if c != "normal"}
 CASE_PROBS = {
     "EQ01": {"normal": 0.70, **_OTHERS_EQ12},
     "EQ02": {"normal": 0.70, **_OTHERS_EQ12},
     "EQ03": {"normal": 0.25, "tilt": 0.40, "mixed": 0.15, "bow": 0.04, "waist": 0.04,
              "barrel": 0.03, "zigzag": 0.03, "twist": 0.03, "periodic": 0.03},
-    "EQ04": {"normal": 0.25, "zigzag": 0.40, "mixed": 0.10, "tilt": 0.05, "bow": 0.04,
+    "EQ04": {"normal": 0.25, "zigzag": 0.25, "parity": 0.15, "mixed": 0.10, "tilt": 0.05, "bow": 0.04,
              "waist": 0.04, "barrel": 0.04, "twist": 0.04, "periodic": 0.04},
 }
 # Fixed bars (acceptance criterion: EQ03 › Bar 44 shows tilt+waist).
@@ -85,7 +85,10 @@ def draw_primitive(rng: np.random.Generator, kind: str) -> dict:
         return {"amp_um": float(rng.uniform(3, 8)), "dir_deg": float(rng.uniform(0, 360))}
     if kind in ("waist", "barrel"):
         return {"amp_ppm": float(rng.uniform(20, 50))}
-    if kind == "zigzag":
+    if kind == "zigzag":  # even−odd difference drifts linearly by 2-5 µm, centred on 0 (mean stagger 0)
+        span = float(rng.uniform(2, 5))
+        return {"start_um": -span / 2, "end_um": span / 2, "dir_deg": float(rng.uniform(0, 360))}
+    if kind == "parity":  # constant even−odd stagger error (design offset 0 → Parity offset error)
         return {"offset_um": float(rng.uniform(2, 5)), "dir_deg": float(rng.uniform(0, 360))}
     if kind == "twist":
         return {"rate_urad_per_layer": float(rng.uniform(0.5, 2.0) * rng.choice([-1, 1]))}
@@ -124,7 +127,11 @@ def layer_params(components: list[tuple[str, dict]], n_layers: int) -> dict[str,
         elif kind == "bow":
             mag = p["amp_um"] * mid
         elif kind == "zigzag":
-            mag = 0.5 * p["offset_um"] * np.where(k % 2 == 0, 1.0, -1.0)
+            # even LayerNum (= odd 0-based k) gets +half, odd −half: even − odd along dir_deg
+            amp = p["start_um"] + (p["end_um"] - p["start_um"]) * u
+            mag = 0.5 * amp * np.where(k % 2 == 1, 1.0, -1.0)
+        elif kind == "parity":
+            mag = 0.5 * p["offset_um"] * np.where(k % 2 == 1, 1.0, -1.0)
         elif kind == "periodic":
             mag = p["amp_um"] * np.sin(2 * np.pi * k / p["period_layers"] + p["phase_rad"])
         else:
@@ -279,7 +286,8 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
             "bow": "mid-layer amplitude 3-8 µm, random direction",
             "waist": "s_x = s_y = -amp_ppm·(1-(2u-1)²), u = layer/(N-1): mid-layer minus end layers = -amp (20-50 ppm); same definition as index scale_profile_ppm",
             "barrel": "s_x = s_y = +amp_ppm·(1-(2u-1)²): mid-layer minus end layers = +amp (20-50 ppm)",
-            "zigzag": "odd/even peak-to-peak offset 2-5 µm (±offset/2), random direction",
+            "zigzag": "even−odd difference drifting linearly −span/2 → +span/2 (span 2-5 µm, mean 0) over the stack, random direction; Zigzag = (end−start)/(N−1)·100 µm/100층",
+            "parity": "constant even−odd difference 2-5 µm (±offset/2), random direction; design offset 0 → Parity offset error",
             "twist": "theta rate ±0.5-2 µrad/layer",
             "periodic": f"{PERIODIC_AMP_UM} µm sine, period {PERIODIC_PERIOD_LAYERS} layers (314 mm / 10 mm)",
             "mixed": "two primitives combined (EQ03: tilt + one other)",

@@ -9,7 +9,12 @@
     "twist_urad_per_layer": 0.25,
     "scale_profile_ppm": 0.0,
     "_scale_note": "no practical floor: waist/barrel decided by significance only (per-layer s noise ~106 ppm → SE ~14.5 ppm at 600 layers)",
-    "zigzag_amp_um": 1.0,
+    "zigzag_um_per_100": 0.15,
+    "_zigzag_note": "Zigzag = drift of the even−odd difference (µm/100층), Wald χ²(2) + floor. Synthetic: 0→2-5 µm over 600 layers = 0.33-0.83 µm/100.",
+    "parity_offset_um": 1.0,
+    "_parity_note": "Parity offset error = even − odd after removing the design offset (µm), Wald χ²(2) + floor.",
+    "zigzag_alt_window": 51,
+    "_alt_note": "auxiliary residual-alternation RMS: moving window (layers); noise floor σ/√w subtracted; display only",
     "periodic_amp_um": 1.5,
     "periodic_power_ratio": 0.2
   },
@@ -20,7 +25,8 @@
       "zigzag": 1.0,
       "scale": 1.0,
       "twist": 1.0,
-      "overlap": 1.0
+      "overlap": 1.0,
+      "parity": 1.0
     },
     "overlap_loss_scale": 0.01,
     "_note": "TODO: Mahalanobis BSI-M (design §4.4). Weighted sum in label-threshold units.",

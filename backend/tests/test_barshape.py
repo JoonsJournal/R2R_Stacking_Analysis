@@ -100,16 +100,38 @@ def test_scale_profile_sign(dataset, truth):
 
 
 def test_zigzag_detection_rate(dataset, truth):
+    """Zigzag = linear drift of the even−odd difference (µm/100층), recovered with its direction."""
     keys = [k for k, b in truth.items() if _components(b, "zigzag")]
     hit = sum("zigzag" in _feat(dataset, *k).shape_kinds.split(",") for k in keys)
     assert len(keys) >= 10
     assert hit / len(keys) >= 0.9
     for k in keys:
+        c = _components(truth[k], "zigzag")[0]
         f = _feat(dataset, *k)
-        assert f.zigzag_rho1 < -0.6 and f.zigzag_sign_rate > 0.8, k
+        n = truth[k].get("n_layers", 600)
+        true = (c["end_um"] - c["start_um"]) / (n - 1) * 100
+        assert f.zigzag_um_per_100 == pytest.approx(true, abs=max(0.15 * true, 3 * f.zigzag_um_per_100_se)), k
+        assert "parity" not in f.shape_kinds.split(",") or _components(truth[k], "parity"), k
     normals = [k for k, b in truth.items() if b["case"] == "normal"]
     false = sum("zigzag" in _feat(dataset, *k).shape_kinds.split(",") for k in normals)
-    assert false == 0
+    assert false <= 1
+
+
+def test_parity_constant_is_offset_error(dataset, truth):
+    """Constant even−odd stagger (design offset 0 for synthetic_v0) → Parity offset error, not Zigzag."""
+    keys = [k for k, b in truth.items() if _components(b, "parity")]
+    assert len(keys) >= 5
+    for k in keys:
+        c = _components(truth[k], "parity")[0]
+        f = _feat(dataset, *k)
+        assert "parity" in f.shape_kinds.split(","), k
+        assert f.parity_offset_error_um == pytest.approx(c["offset_um"], abs=0.3), k
+        ang = (f.parity_offset_error_dir_deg - c["dir_deg"] + 180) % 360 - 180
+        assert abs(ang) < 10, k
+        if not _components(truth[k], "zigzag"):
+            assert "zigzag" not in f.shape_kinds.split(","), k
+    normals = [k for k, b in truth.items() if b["case"] == "normal"]
+    assert sum("parity" in _feat(dataset, *k).shape_kinds.split(",") for k in normals) <= 1
 
 
 def test_twist_rate(dataset, truth):
@@ -230,7 +252,8 @@ def test_injected_spike_is_flagged_and_harmless(synth, meta, which, request):
     assert oc1[250] == 2 and (oc0 < 0).all()
     assert (oc1 >= 0).sum() == 1
     for k, tol in [("tilt_um_per_layer", 0.01), ("bow_um", 0.05), ("scale_profile_ppm", 2.0),
-                   ("twist_urad_per_layer", 0.01), ("zigzag_amp_um", 0.05), ("overlap_ratio", 1e-3)]:
+                   ("twist_urad_per_layer", 0.01), ("zigzag_um_per_100", 0.02),
+                   ("parity_offset_error_um", 0.05), ("overlap_ratio", 1e-3)]:
         assert after[k] == pytest.approx(base[k], abs=tol), k
     assert after["shape_kinds"] == base["shape_kinds"]
 
@@ -393,7 +416,7 @@ def _mc_cases(gen):
         return lambda r: [("periodic", {"amp_um": 3.0, "period_layers": period, "phase_rad": r.uniform(0, 2 * np.pi),
                                         "dir_deg": r.uniform(0, 360)})]
     cases = {c: (lambda c: (lambda r: [] if c == "normal" else [(c, gen.draw_primitive(r, c))]))(c)
-             for c in ["normal", "tilt", "bow", "waist", "barrel", "zigzag", "twist", "periodic"]}
+             for c in ["normal", "tilt", "bow", "waist", "barrel", "zigzag", "parity", "twist", "periodic"]}
     cases["periodic 80층"] = periodic(80.0)
     cases["periodic 150층"] = periodic(150.0)
     return cases
@@ -487,12 +510,13 @@ def test_pooled_false_positive_rate(dataset, truth):
 # ---------- vector-magnitude indices: Wald χ²(2) calibration ----------
 
 def test_wald_calibration_normal_bars(gen):
-    """Normal bars (noise only), n=1000: significance rates of Tilt/Bow vs nominal tails
+    """Normal bars (noise only), n=1000: significance rates of Tilt/Bow/Zigzag/Parity vs nominal tails
     (|t|>3 ↔ 0.27%, 2<|t|≤3 ↔ 4.28%), the old ‖v‖/SE rule, and labels incl. practical floor."""
     rng = np.random.default_rng(2026)
     n = 1000
     lab = indices.thresholds()["labels"]
-    keys = {"Tilt": ("tilt_um_per_layer", "tilt"), "Bow": ("bow_um", "bow")}
+    keys = {"Tilt": ("tilt_um_per_layer", "tilt"), "Bow": ("bow_um", "bow"),
+            "Zigzag": ("zigzag_um_per_100", "zigzag"), "Parity": ("parity_offset_error_um", "parity")}
     cnt = {k: {"conf": 0, "weak": 0, "old_conf": 0, "old_weak": 0, "lab_conf": 0, "lab_weak": 0} for k in keys}
     for _ in range(n):
         f = _mc_features(gen, [], rng)

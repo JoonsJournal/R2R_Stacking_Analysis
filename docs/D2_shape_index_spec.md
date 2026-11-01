@@ -36,7 +36,11 @@
 
 **마크 오검출 (leave-one-out)** — `decompose.flag_outliers`: 모서리 j 를 빼고 나머지 3점에 (t, 등방 s, θ) 4-파라미터 모델을 최소자승 적합한 뒤 j 를 예측한다. 예측오차 e_j 가 가장 큰 모서리 j* 를 이상으로 판정하려면 두 조건을 모두 만족해야 한다: e_j* > max(15 µm, 6 × bar 내 층별 max_j e_j 의 중앙값), 그리고 j* 를 뺀 3점 적합의 내부 RMS < 0.5·e_j*. 판정된 점은 예측값으로 대체하고 `outlier_corner` 에 기록한다(측정의심).
 
-## 3. bar 지수 — `indices.bar_indices`
+## 3. bar 지수 — `indices.bar_indices_subsets`
+
+**설계 홀짝 오프셋**: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = `pattern_nominal/{품번}.json` 의 `parity_offset_um` (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다. 설계값이 틀리면 그 차이는 Parity offset error 로만 나타난다.
+**교대 성분 분리**: Parity·Zigzag 적합에서 얻은 교대 부분(δ·s + δ₁·s·u)을 c(z) 에서 먼저 뺀 뒤 Tilt·Bow·Periodicity·Envelope 를 계산한다(엇갈림 오차가 다른 지수로 새지 않음).
+**부분집합**: 같은 지수를 홀수층만(`odd__*`)·짝수층만(`even__*`)으로 다시 계산한다(부분집합에서는 Parity·Zigzag = NaN). 진단 `diff__*` = 짝 − 홀: Tilt·Bow 는 벡터 차와 공분산 합의 Wald, Scale-profile·Twist 는 차 / √(SE²+SE²). `diff__kinds` = 확정(등가 |t|>3 + 실무 하한)된 차이 목록(예: 짝수층만 기울어짐 → tilt).
 
 | 지수 | 컬럼 | 정의 | 단위 |
 |---|---|---|---|
@@ -44,9 +48,9 @@
 | Tilt 방향 | `tilt_dir_deg` (+ `_ci95` ±deg, `_uncertain`) | atan2(g_y, g_x), 0°=+MD, 반시계. ± = 1.96·SE(φ) (델타법). ‖g‖ < 3·SE_radial 이면 "방향 불확실" | deg |
 | Bow | `bow_um` | u=(z−z_mid)/half 로 2차 적합, h = c₂/half², Bow = ‖h‖·(N/2)², N = z 범위 층수 (중간층 처짐) | µm |
 | Bow 방향 | `bow_dir_deg` (+ `_ci95`, `_uncertain`) | 중간층이 볼록하게 나간 방향 = atan2(−h_y, −h_x). ± 와 "불확실" 은 Tilt 와 같음 | deg |
-| Zigzag 진폭 | `zigzag_amp_um` | 2차 추세를 뺀 c 를 균일 격자에 놓고 2·‖mean((−1)^z c)‖ (홀짝 층의 peak-to-peak 오프셋) | µm |
-| Zigzag 부호교대율 | `zigzag_sign_rate` | Δc 를 주성분 축에 투영한 s_k 의 부호가 바뀌는 비율 (백색잡음 ≈ 0.67, 순수 지그재그 = 1) | — |
-| Zigzag ρ₁ | `zigzag_rho1` | 같은 s_k 의 lag-1 자기상관 (백색잡음 ≈ −0.5, 지그재그 → −1) | — |
+| **Parity offset error** | `parity_offset_error_um` (+`_x_um`, `_y_um`, `_dir_deg`) | 설계 홀짝 오프셋을 뺀 FP′ 에서 c 를 [1, u, u², s, s·u] 에 결합 적합(s = 짝수층 +1 / 홀수층 −1). 축별 값 = median(짝수층 t′) − median(홀수층 t′) (2차 추세 제거 후; 설계값을 다시 빼지 않음). 크기·CI·판정은 회귀 **2δ**(짝−홀) 의 HAC 공분산 → Wald χ²(2). 축별 CI = 값 ± 1.96·2·SE(δ). `_reg_um` = 2δ | µm |
+| **Zigzag (엇갈림 드리프트)** | `zigzag_um_per_100` (+`_dir_deg`) | 같은 적합의 s·u 계수 δ₁ → 짝−홀 차의 층 방향 변화 2δ₁/half·100. Wald χ²(2) (HAC) | µm/100층 |
+| 교대 잔차 RMS (보조) | `zigzag_alt_rms_um` | 위 적합 잔차 e 에 s 를 곱해 w=51층(`labels.zigzag_alt_window`) 이동평균한 값의 RMS 에서 잡음 하한 σ²/w 를 뺀 √ × 2. **표시만, 라벨 미사용** | µm |
 | Periodicity | `period_layers`, `period_wavelength_mm`, `period_amp_um`, `period_power_ratio` | **중심 궤적 c(z)** 에서 2차 추세와 지그재그 성분을 뺀 뒤 x,y FFT 파워를 합한다(16배 zero-pad). 탐색 대역은 주기 4층 ~ N/3층. 피크 주파수 f 에서 사인을 최소자승 적합해 진폭을 구하고, 파장 = layer_pitch_mm / f, power_ratio = 피크 ±1.5/N 의 파워 / 대역 전체 파워 | 층, mm, µm, — |
 | Envelope | `envelope_rms_um`, `envelope_p99_um` | 추세·지그재그·주 주기 성분을 뺀 c 잔차 크기의 RMS / p99 | µm |
 | Scale-profile | `scale_profile_ppm` (+ `_x_ppm`, `_y_ppm`) | s̄=(s_x+s_y)/2 를 u 에 대해 2차 적합(c₀+c₁u+c₂u²), 값 = −c₂ = 중간층 − 양끝 층. **waist < 0, barrel > 0**. 합성 manifest 의 `amp_ppm` 과 같은 정의(s_x = s_y = ∓amp·(1−u²) → 값 = ∓amp; `test_scale_profile_matches_manifest_definition`) | ppm |
@@ -59,7 +63,7 @@
 | Overlap ratio | `overlap_ratio` | 가상 복원 사각형 Q_k = {p_i + d_i(k)} (과장 없음) 전 층 교집합 면적 / 4ab (shapely) | — |
 | Union-to-nominal | `union_to_nominal` | 전 층 모서리점의 볼록껍질 면적 / 4ab (볼록 근사) | — |
 | Residual | `residual_rms_um` | 층 residual 의 RMS | µm |
-| BSI | `bsi` | Σ w_j·(|f_j| / 라벨 임계_j) / Σ w_j, 대상 f = {tilt, bow, zigzag, |scale|, |twist|, (1−overlap)/0.01}. **TODO: Mahalanobis BSI-M** | 임계 단위 |
+| BSI | `bsi` | Σ w_j·(|f_j| / 라벨 임계_j) / Σ w_j, 대상 f = {tilt, bow, zigzag, |scale|, |twist|, (1−overlap)/0.01, parity}. **TODO: Mahalanobis BSI-M** | 임계 단위 |
 
 ## 4. 불확도(SE·CI)와 형상 유형 라벨 (`indices._with_ci`, `indices.classify`)
 
@@ -114,7 +118,8 @@ tilt/bow/twist/waist/barrel 은 **통계적 유의성(|t| > t_min = 3)** 과 **�
 | bow | Wald 등가 t > 3 (W > 11.83) 이고 bow_um ≥ 하한 | 1.5 µm | 3–8 |
 | waist / barrel | scale_profile 의 t < −3 → waist, t > +3 → barrel | 0 (없음) | 20–50. 층별 s 잡음 ~106 ppm(σ=1.5 µm, a=5000) → 600층 SE ≈ 14.5 ppm → 유의 진폭 ≈ 44 ppm |
 | twist | \|t\| > 3 이고 \|twist\| ≥ 하한 | 0.25 µrad/층 | 0.5–2 |
-| zigzag | zigzag_amp ≥ 1.0 µm | — | 2–5 (진폭 추정 SE ≈ 0.03 µm) |
+| zigzag | Wald 등가 t > 3 이고 zigzag ≥ 하한 | 0.15 µm/100층 | 짝−홀 차가 −span/2 → +span/2 로 선형 변화, span 2–5 µm (0.33–0.83 µm/100층) |
+| parity | Wald 등가 t > 3 이고 parity_offset_error ≥ 하한 | 1.0 µm | 상수 짝−홀 차 2–5 µm (설계 0 기준) |
 | periodic | period_amp ≥ 1.5 µm 이고 power_ratio ≥ 0.2 | — | 3 µm, 31.4층 |
 
 **2단계 판정**: 위 조건(|t| > 3 + 실무 하한)을 만족하면 **확정**(`shape_kinds`)이다. 실무 하한은 만족하지만 2 < |t| ≤ 3 이면 **약한 신호**(`weak_kinds`)다. 약한 신호는 표시만 하고 라벨·BSI·리본 타일 색에는 넣지 않는다. bar 하나에서 판정하는 항목이 5개 이상이라, |t| > 2 하나로 확정하면 정상 bar 전체의 오검출률이 판정 수만큼 커진다(하한이 없을 때 최대 약 20%).

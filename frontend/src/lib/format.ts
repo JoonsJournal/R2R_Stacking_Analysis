@@ -1,10 +1,10 @@
 export const SHAPE_KO: Record<string, string> = {
-  normal: '정상', tilt: '경사', bow: '휨', waist: '호리병', barrel: '배럴', zigzag: '지그재그',
+  normal: '정상', tilt: '경사', bow: '휨', waist: '호리병', barrel: '배럴', zigzag: '엇갈림 드리프트', parity: '홀짝 엇갈림',
   twist: '비틀림', periodic: '주기', mixed: '복합',
 };
 export const SHAPE_COLOR: Record<string, string> = {
   normal: 'var(--st-ok)', tilt: 'var(--c-tilt)', bow: 'var(--c-bow)', waist: 'var(--c-scale)', barrel: 'var(--c-scale)',
-  zigzag: 'var(--c-zigzag)', twist: 'var(--accent)', periodic: 'var(--c-bow)', mixed: 'var(--st-warning)',
+  zigzag: 'var(--c-zigzag)', parity: 'var(--c-zigzag)', twist: 'var(--accent)', periodic: 'var(--c-bow)', mixed: 'var(--st-warning)',
 };
 export function shapeName(label: string, kinds: string[]): string {
   if (label === 'mixed') return kinds.map((k) => SHAPE_KO[k] ?? k).join('+');
