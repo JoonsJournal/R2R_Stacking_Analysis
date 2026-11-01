@@ -272,7 +272,7 @@ def _safe_rel(name: str) -> str:
 async def load(request: Request):
     """multipart: files (several .zip/.csv; folder drops send relative paths as file names), optional
     fields dataset (target id), new_dataset_name, new_dataset (true = never accumulate), overrides (json)."""
-    form = await request.form()
+    form = await request.form(max_files=20000, max_fields=1000)
     files: list[UploadFile] = [f for f in form.getlist("files") if hasattr(f, "filename")]
     if not files:
         raise HTTPException(422, "no files")

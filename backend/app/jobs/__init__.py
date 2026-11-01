@@ -354,8 +354,8 @@ def summarize(job: Job, results, n_ng: int) -> dict:
     for t in tables:
         if t["active_fp_varies"]:
             job.log("warn", f"{t['equip_id']} · {t['product']}: 파일마다 활성 FP 채널이 다름 ({', '.join(t['active_fp'])})")
-        if t["nominal_default"]:
-            job.log("warn", f"{t['product']}: 품번 설계값 파일 없음 — 기본 설계값 사용 중 (pattern_nominal/default.json)")
+    for product in sorted({t["product"] for t in tables if t["nominal_default"]}):
+        job.log("warn", f"{product}: 품번 설계값 파일 없음 — 기본 설계값 사용 중 (pattern_nominal/default.json)")
     return {
         "elapsed_s": round(time.time() - job.started, 2),
         "files": st,

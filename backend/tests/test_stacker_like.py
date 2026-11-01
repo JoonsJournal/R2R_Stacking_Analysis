@@ -136,3 +136,16 @@ def test_queries_are_cache_lookups(loaded):
         assert time.perf_counter() - t < 0.2, path
     d = c.get("/bar", params={"uid": uid, "mode": "odd"}).json()
     assert all(k % 2 == 1 for k in d["layers"]["layer_idx"]) and d["nominal"]["is_default"]
+
+
+def test_pooled_windows_stay_in_roll(loaded):
+    c, _, _, _ = loaded
+    eq = c.get("/equipments").json()[0]
+    p = eq["products"][0]["product"]
+    rb = c.get(f"/equipments/{eq['equip_id']}/ribbon", params={"metric": "Tilt", "product": p}).json()
+    wins = c.get(f"/equipments/{eq['equip_id']}/pooled", params={"metric": "tilt", "product": p}).json()["windows"]
+    rolls = {r["roll_id"] for r in rb["rolls"]}
+    for w in wins:
+        a, b = rb["bars"][w["index_from"]], rb["bars"][w["index_to"]]
+        assert w["roll_id"] in rolls and a["roll_id"] == b["roll_id"] == w["roll_id"]
+        assert w["epoch_id"] == a["epoch_id"]

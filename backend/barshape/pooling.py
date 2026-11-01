@@ -81,7 +81,7 @@ def pooled_windows(bars: list[BarSeries], metric: str, k: int = 10, pitch_mm: fl
             r = pooled_index(win, metric, pitch_mm)
             r.update({"bar_from": win[0].bar_id, "bar_to": win[-1].bar_id, "n_bars": len(win),
                       "center": float(np.mean([b.bar_id for b in win])),
-                      "epoch_id": seg[0].segment[0], "roll_id": seg[0].segment[1]})
+                      "epoch_id": seg[0].segment[-2], "roll_id": seg[0].segment[-1]})
             out.append(r)
         i = j + 1
     return out
