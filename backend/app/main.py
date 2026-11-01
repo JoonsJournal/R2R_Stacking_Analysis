@@ -213,6 +213,20 @@ def roll_matrix(eq: str, product: str | None = None, metric: str = "Tilt",
     return mx.matrix(eq, _product(eq, product), metric, col_mode, _ts(from_, "from"), _ts(to, "to"))
 
 
+def _boundary_uid(uid: str, key: str) -> str:
+    """Segment where a roll boundary actually sits: a split goes before the first attempt of the clicked
+    bar's file (aborted segments stay with their completion); a merge removes the boundary at the
+    first segment of the clicked roll."""
+    bf = store.bf
+    hit = bf[bf.uid == uid]
+    if hit.empty:
+        raise HTTPException(404, f"unknown segment {uid}")
+    r = hit.iloc[0]
+    g = bf[(bf.equip_id == r.equip_id) & (bf["product"] == r["product"])]
+    same = g[g.identity == r.identity] if key == "split_before" else g[g.roll_id == r.roll_id]
+    return str(same.sort_values(["pos", "seg_no"]).uid.iloc[0])
+
+
 @app.post("/datasets/{ds_id}/rolls")
 def set_rolls(ds_id: str, body: m.RollsUpdate):
     """Roll re-estimation / manual correction of the active dataset (saved to rolls_override.json).
@@ -230,8 +244,7 @@ def set_rolls(ds_id: str, body: m.RollsUpdate):
             ov["gap_minutes"] = None if body.gap_minutes == dataset.loader_settings()["roll_gap_minutes"] else float(body.gap_minutes)
         for key, uid in (("split_before", body.split_before), ("merge_before", body.merge_before)):
             if uid:
-                if uid not in set(store.bf.uid):
-                    raise HTTPException(404, f"unknown segment {uid}")
+                uid = _boundary_uid(uid, key)
                 other = "merge_before" if key == "split_before" else "split_before"
                 ov[other] = [u for u in ov.get(other, []) if u != uid]
                 ov[key] = [*[u for u in ov.get(key, []) if u != uid], uid]

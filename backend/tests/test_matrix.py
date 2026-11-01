@@ -195,3 +195,20 @@ def test_post_rolls_gap_split_merge_persist(client):
     assert r.json()["rolls_override"] == {}
     assert client.post(f"/datasets/{ds}/rolls", json={"split_before": "nope"}).status_code == 404
     assert client.post("/datasets/other/rolls", json={"reset": True}).status_code == 409
+
+
+def test_split_on_restarted_bar_keeps_aborted_attempt_with_it(client):
+    ds = store.data.info["id"]
+    res = _m(client)
+    c = _row_cells(res, 0)
+    bar3 = c["uid"][c["label"].index("Bar3")]
+    r = client.post(f"/datasets/{ds}/rolls", json={"split_before": bar3})
+    st = r.json()["status"]
+    assert len(st) == 1 and st[0]["label"] == "Bar3-NG1" and st[0]["applied"]
+    res = _m(client)
+    assert [x["n_valid"] for x in res["rows"]][:2] == [2, 4] and res["rows"][1]["n_ng"] == 1
+    # merge clicked on any bar of a roll removes the boundary at that roll's first segment
+    later = _row_cells(res, 1)["uid"][2]
+    client.post(f"/datasets/{ds}/rolls", json={"merge_before": later})
+    assert [x["n_valid"] for x in _m(client)["rows"]] == [6, 4, 3]
+    client.post(f"/datasets/{ds}/rolls", json={"reset": True})
