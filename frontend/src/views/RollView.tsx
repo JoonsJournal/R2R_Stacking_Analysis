@@ -8,7 +8,7 @@ import { useAsync } from '../hooks';
 import { barHref } from '../lib/format';
 import { limitsFor, type RangeMode, scaleFor } from '../lib/matrixColor';
 import { useUI } from '../store';
-import { CellLegend, Legend, RollCompare } from './roll/Cards';
+import { CellLegend, Legend, RollCompare, RollSummary } from './roll/Cards';
 import LayerHeatmaps from './roll/LayerHeatmaps';
 import { PooledPanel } from './roll/LayerPanels';
 import MatrixPanel, { type Selection } from './roll/MatrixPanel';
@@ -56,6 +56,7 @@ export default function RollView() {
     () => (demo ? Promise.resolve(demoMatrix(demo, col))
       : ready ? api.matrix(eq, { product, metric, col_mode: col, from, to }) : new Promise<never>(() => {})),
     [eq, product, metric, col, from, to, ready, rev, demo]);
+  const [barList] = useAsync(() => (ready && !demo ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product, ready, rev, demo]);
   // keep the last matrix on screen while the next one loads (no flicker on filter / metric changes)
   const [m, setM] = useState<RollMatrix | null>(null);
   useEffect(() => { if (res) setM(res); }, [res]);
@@ -196,9 +197,12 @@ export default function RollView() {
           </section>
 
           <section className="grid-3 mx-cards">
-            <Legend m={m} scale={scale} lim={lim} />
-            <CellLegend m={m} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+              <Legend m={m} scale={scale} lim={lim} />
+              <CellLegend m={m} />
+            </div>
             <RollCompare m={m} rolls={selected} />
+            <RollSummary m={m} rolls={selected} bars={demo ? [] : barList?.bars ?? null} from={from} to={to} />
           </section>
 
           {!demo && product && (

@@ -1,10 +1,12 @@
 // Bottom cards of ② (wire_02_roll): colour legend with floor / caution / warning ticks, cell markers,
 // selected-roll profile comparison (up to 5 rolls).
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { RollMatrix } from '../../api';
-import type { Limits } from '../../lib/colors';
-import { fmt, SHAPE_KO } from '../../lib/format';
-import { COMPARE_COLORS, DIV_STOPS, type Scale, SEQ_STOPS, shapeCss } from '../../lib/matrixColor';
+import type { BarSummary, RollMatrix } from '../../api';
+import { ShapeIcon } from '../../components/ShapeIcon';
+import { type Limits, status } from '../../lib/colors';
+import { fmt, num, SHAPE_COLOR, SHAPE_KO } from '../../lib/format';
+import { linfit } from '../../lib/stats';
+import { COMPARE_COLORS, DIV_STOPS, limitsFor, type Scale, SEQ_STOPS, shapeCss } from '../../lib/matrixColor';
 import { axisLabel, FLAG } from './matrixUtil';
 
 export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; lim: Limits | null }) {
@@ -113,6 +115,84 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
         {series.map((s) => <span key={s.rid} style={{ color: COMPARE_COLORS[rolls.indexOf(s.rid) % 5], fontWeight: 700 }}>{s.rid}</span>)}
         <span className="muted">행 머리글 클릭으로 선택(최대 5개) · 셀 클릭 → ③ Bar 뷰 · 오른쪽 = bar 1</span>
       </div>
+    </div>
+  );
+}
+
+/** Summary of the selected rolls (≤ 5), or of every roll shown in the period when none is selected
+ * (format of the former ③ roll-summary card). Trend = start↔end difference of the current index. */
+export function RollSummary({ m, rolls, bars, from, to }: {
+  m: RollMatrix; rolls: string[]; bars: BarSummary[] | null; from: string | null; to: string | null;
+}) {
+  const target = rolls.length ? rolls.filter((r) => m.rows.some((x) => x.roll_id === r)) : m.rows.map((r) => r.roll_id);
+  const title = rolls.length ? `선택 롤 ${target.join('·') || '(기간 밖)'}` : `표시 중 롤 ${target.length}개`;
+  const rowIdx = new Set(target.map((r) => m.rows.findIndex((x) => x.roll_id === r)));
+  const c = m.cells;
+  const cells = c.uid.map((_, i) => i).filter((i) => rowIdx.has(c.row[i]));
+  const shown = new Set(cells.map((i) => c.uid[i]));
+  const lim = limitsFor(m.metric);
+  // bars of the target rolls inside the period: valid ones from the matrix cells, NG segments by roll + time
+  const tset = new Set(target);
+  const inPeriod = (b: BarSummary) => !!b.start_time && (!from || b.start_time >= from) && (!to || b.start_time <= to);
+  const valid = (bars ?? []).filter((b) => shown.has(b.uid) && b.status === 'valid' && b.usable);
+  const ng = (bars ?? []).filter((b) => b.status === 'ng' && tset.has(b.roll_id) && inPeriod(b));
+  const restartBars = (bars ?? []).filter((b) => shown.has(b.uid) && b.restarts > 0).length;
+  const mismatch = (bars ?? []).filter((b) => shown.has(b.uid) && b.layer_mismatch);
+  const refs = [...new Set((bars ?? []).filter((b) => shown.has(b.uid)).map((b) => b.ref_layers).filter((x): x is number => x != null))];
+  const st = { ok: 0, caution: 0, warning: 0 };
+  if (lim && m.kind !== 'categorical') {
+    cells.forEach((i) => {
+      if (!c.use[i] || c.value[i] == null) return;
+      const s = status(c.sig[i] >= 0 && c.sig[i] < 2 ? 0 : c.value[i], lim);
+      if (s !== 'na') st[s]++;
+    });
+  }
+  const parity = valid.map((b) => num(b.features, 'parity_offset_error_um')).filter(Number.isFinite);
+  const overlap = valid.map((b) => num(b.features, 'overlap_ratio')).filter(Number.isFinite);
+  const trends = target.map((rid) => {
+    const r = m.rows.findIndex((x) => x.roll_id === rid);
+    const vs = cells.filter((i) => c.row[i] === r && c.use[i] && c.value[i] != null).sort((a, b) => c.x0[a] - c.x0[b]).map((i) => c.value[i]!);
+    if (m.kind === 'categorical' || vs.length < 3) return { rid, n: vs.length, diff: null, p90: null };
+    const { slope } = linfit(vs.map((_, i) => i), vs);
+    const s = [...vs].sort((a, b) => a - b);
+    return { rid, n: vs.length, diff: slope * (vs.length - 1), p90: s[Math.min(s.length - 1, Math.floor(0.9 * s.length))] };
+  });
+  const counts: Record<string, number> = {};
+  valid.forEach((b) => { (b.shape_kinds.length ? b.shape_kinds : ['normal']).forEach((k) => { counts[k] = (counts[k] ?? 0) + 1; }); });
+  const order = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
+  return (
+    <div className="panel" data-testid="roll-summary">
+      <span className="panel-title" data-testid="roll-summary-title">{title} 요약</span>
+      {!bars ? <span className="small muted">불러오는 중…</span> : (
+        <>
+          <div className="cards">
+            <div className="card" data-testid="sum-status"><div className="k">정상 / 주의 / 경고 ({m.label})</div><div className="v">{lim && m.kind !== 'categorical' ? `${st.ok} / ${st.caution} / ${st.warning}` : '–'}</div><div className="s">확정(|t|&gt;3)만 색 반영 · bar {valid.length}</div></div>
+            <div className="card"><div className="k">Parity offset error 평균</div><div className="v">{fmt(mean(parity), 2)}<span className="u">µm</span></div></div>
+            <div className="card" data-testid="sum-ng"><div className="k">NG 세그먼트 · 재시작 bar</div><div className="v" style={{ color: ng.length ? 'var(--ng)' : undefined }}>{ng.length} · {restartBars}</div><div className="s">통계·추세 제외</div></div>
+            <div className="card"><div className="k">층수 불일치</div><div className="v" style={{ color: mismatch.length ? 'var(--st-caution)' : undefined }}>{mismatch.length}</div><div className="s">기준 {refs.join('/') || '–'}층 · 풀링 제외</div></div>
+            <div className="card"><div className="k">Overlap 최소</div><div className="v">{overlap.length ? fmt(Math.min(...overlap) * 100, 2) : '–'}<span className="u">%</span></div></div>
+            {trends.map((t) => (
+              <div className="card" key={t.rid} data-testid="sum-trend">
+                <div className="k">{t.rid} 시작↔끝 추세 차 · {m.label}</div>
+                <div className="v">{t.diff == null ? (m.kind === 'categorical' ? '–' : `bar 부족(n<3)`) : `${t.diff >= 0 ? '+' : ''}${fmt(t.diff, 2)}`}{t.diff != null && <span className="u">{m.unit}</span>}</div>
+                <div className="s">{t.p90 != null ? `p90 ${fmt(t.p90, 2)} · n=${t.n}` : `n=${t.n}`}</div>
+              </div>
+            ))}
+          </div>
+          <span className="panel-title" style={{ marginTop: 6 }}>형상 유형 분포 (bar 수, 복합은 중복 집계)</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>
+            {order.map(([k, n]) => (
+              <div key={k} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                <ShapeIcon kind={k} size={18} />
+                <span style={{ width: 52 }} className="muted">{SHAPE_KO[k] ?? k}</span>
+                <div className="bar-h"><div style={{ width: `${(100 * n) / Math.max(1, valid.length)}%`, background: SHAPE_COLOR[k] }} /></div>
+                <span style={{ width: 20, textAlign: 'right' }}>{n}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
