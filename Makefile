@@ -3,7 +3,7 @@ UV ?= uv
 BACKEND := backend
 FRONTEND := frontend
 
-.PHONY: gen gen-stacker inspect api web serve test build install hooks e2e
+.PHONY: gen gen-stacker inspect api web serve test build install hooks e2e bundle
 
 install: hooks
 	cd $(BACKEND) && $(UV) sync
@@ -27,7 +27,12 @@ api:
 
 # one port, no Node at run time: API under /api + frontend/dist (build it first, here or elsewhere)
 serve:
-	cd $(BACKEND) && $(UV) run uvicorn app.web:app --port 8000
+	cd $(BACKEND) && $(UV) run python -m app.serve --port 8000
+
+# release zip: source + frontend/dist + run.bat/run.sh + .vscode → release/ (REF=v0.3.1 for an older tag)
+REF ?= HEAD
+bundle:
+	cd $(BACKEND) && $(UV) run python ../scripts/make_bundle.py --ref $(REF) $(if $(VERSION),--version $(VERSION),)
 
 web:
 	cd $(FRONTEND) && npm run dev

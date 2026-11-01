@@ -32,3 +32,6 @@ data/stacker_like/
 # Playwright
 frontend/test-results/
 frontend/playwright-report/
+
+# release bundles (make bundle)
+release/

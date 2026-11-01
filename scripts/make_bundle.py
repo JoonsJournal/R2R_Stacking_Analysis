@@ -1,0 +1,101 @@
+"""Release bundle: source of a git ref + built frontend + launchers → one zip for PCs without Node.
+
+    uv run python ../scripts/make_bundle.py --ref HEAD --version v0.4.0-rc1      (from backend/)
+
+Steps: `git archive <ref>` into a temp dir → build the frontend there (node_modules of this checkout
+are linked, nothing is downloaded) → overlay run.bat / run.sh / .vscode / .gitattributes from the
+working tree (older refs get the same launchers; they fall back to `uvicorn app.web:app`) → zip as
+R2R_Stacking_Analysis/… into release/R2R_Stacking_Analysis_bundle_<version>.zip.
+Never included: node_modules, .venv, data/raw, data/datasets, data/incoming, data/processed
+(only their .gitkeep), *.zip, StackerLayerData_*.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TOP = "R2R_Stacking_Analysis"
+OVERLAY = ["run.bat", "run.sh", ".gitattributes", ".vscode/tasks.json", ".vscode/extensions.json"]
+EXCLUDE_DIRS = {"node_modules", ".venv", "__pycache__", ".pytest_cache", "test-results", "playwright-report"}
+DATA_ONLY_GITKEEP = ("data/raw/", "data/datasets/", "data/incoming/", "data/processed/")
+EXCLUDE_FILES = ["*.zip", "StackerLayerData_*", ".DS_Store", "*.pyc"]
+
+
+def included(rel: str) -> bool:
+    parts = rel.split("/")
+    if EXCLUDE_DIRS & set(parts[:-1]):
+        return False
+    if any(rel.startswith(d) for d in DATA_ONLY_GITKEEP) and parts[-1] != ".gitkeep":
+        return False
+    return not any(fnmatch.fnmatch(parts[-1], pat) for pat in EXCLUDE_FILES)
+
+
+def run(cmd: list[str], cwd: Path) -> None:
+    print("  $", " ".join(cmd), flush=True)
+    subprocess.run(cmd, cwd=cwd, check=True, shell=sys.platform == "win32")
+
+
+def build(ref: str, version: str, out_dir: Path) -> Path:
+    with tempfile.TemporaryDirectory(prefix="r2r_bundle_") as tmp:
+        src = Path(tmp) / TOP
+        src.mkdir()
+        tar = subprocess.run(["git", "archive", "--format=tar", ref], cwd=ROOT, check=True, capture_output=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+            t.extractall(src, filter="data")
+        for rel in OVERLAY:  # current launchers for every bundle
+            if (ROOT / rel).exists():
+                (src / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / rel, src / rel)
+        fe = src / "frontend"
+        nm = ROOT / "frontend" / "node_modules"
+        if not nm.is_dir():
+            raise SystemExit("frontend/node_modules 가 없습니다 — 먼저 frontend 에서 npm install")
+        os.symlink(nm, fe / "node_modules", target_is_directory=True)
+        print(f"frontend build ({ref})")
+        run(["npm", "run", "build"], fe)
+        if not (fe / "dist" / "index.html").exists():
+            raise SystemExit("frontend 빌드 결과(dist/index.html)가 없습니다")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        dest = out_dir / f"R2R_Stacking_Analysis_bundle_{version}.zip"
+        n = 0
+        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+            for p in sorted(src.rglob("*")):
+                if p.is_symlink() or not p.is_file():
+                    continue
+                rel = p.relative_to(src).as_posix()
+                if not included(rel):
+                    continue
+                info = zipfile.ZipInfo.from_file(p, f"{TOP}/{rel}")
+                if rel == "run.sh":
+                    info.external_attr = 0o100755 << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, p.read_bytes())
+                n += 1
+        print(f"{dest} — {n} files, {dest.stat().st_size / 1e6:.1f} MB")
+        return dest
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--ref", default="HEAD", help="git ref (tag / branch / commit)")
+    ap.add_argument("--version", default=None, help="name suffix (default: git describe of the ref)")
+    ap.add_argument("--out", default=str(ROOT / "release"), help="output folder (git-ignored *.zip)")
+    a = ap.parse_args()
+    version = a.version or subprocess.run(["git", "describe", "--tags", "--always", a.ref], cwd=ROOT, check=True,
+                                          capture_output=True, text=True).stdout.strip()
+    build(a.ref, version, Path(a.out))
+
+
+if __name__ == "__main__":
+    main()
