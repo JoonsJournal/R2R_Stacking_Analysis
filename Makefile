@@ -3,7 +3,7 @@ UV ?= uv
 BACKEND := backend
 FRONTEND := frontend
 
-.PHONY: gen gen-stacker inspect api web test build install hooks
+.PHONY: gen gen-stacker inspect api web serve test build install hooks
 
 install: hooks
 	cd $(BACKEND) && $(UV) sync
@@ -24,6 +24,10 @@ inspect:
 
 api:
 	cd $(BACKEND) && $(UV) run uvicorn app.main:app --reload --port 8000
+
+# one port, no Node at run time: API under /api + frontend/dist (build it first, here or elsewhere)
+serve:
+	cd $(BACKEND) && $(UV) run uvicorn app.web:app --port 8000
 
 web:
 	cd $(FRONTEND) && npm run dev

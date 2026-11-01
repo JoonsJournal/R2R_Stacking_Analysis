@@ -7,7 +7,7 @@ R2R MLCC 적층 설비의 피듀셜 마크 4점 좌표(카메라별 상대좌표
 
 ## 실행
 
-필요: [uv](https://docs.astral.sh/uv/) (Python 3.12 자동 설치), Node 18+.
+필요: [uv](https://docs.astral.sh/uv/) (Python 3.12 자동 설치), Node 18 이상(개발 PC 는 Node 24 / npm 11 로 확인).
 
 ```bash
 make install   # backend uv sync + frontend npm install
@@ -16,13 +16,112 @@ make api       # FastAPI  http://localhost:8000  (최초 기동 시 지수 계�
 make web       # Vite     http://localhost:5173  (/api → :8000 프록시)
 make test      # pytest (생성기·지수 엔진·API)
 make build     # 프론트 프로덕션 빌드
+make serve     # 한 포트(8000)로 API(/api) + 빌드된 프론트 — 실행 시 Node 불필요
+make gen-stacker   # 실설비 형식 합성 파일 → data/stacker_like/upload (함정 포함, 정답 manifest)
+make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 ```
 
 브라우저에서 (bar 번호는 seed 20261029 의 현재값 — 기준은 `data/meta/synthetic_manifest.json` 의 `acceptance_bars`, `epoch_jumps`, `waist_episodes`):
 - **② Bar 3D** `http://localhost:5173/bar/EQ03/44` — 합성 정답 tilt(15 µm/100층, 35°) + waist(−45 ppm).
 - **③ 롤 뷰** `http://localhost:5173/roll/EQ03` — bar 31 의 epoch 경계(카메라 재조정) 표시.
 
-`data/raw/` 에 실제 CSV(`EQnn_BARnnnn.csv`)를 넣고 `POST /datasets/scan?force=true` 하면 재계산된다.
+`data/raw/` 에 합성 CSV(`EQnn_BARnnnn.csv`)를 넣고 `POST /datasets/scan?force=true` 하면 재계산된다. 실설비 파일은 아래 순서로 ① 화면에서 올린다.
+
+## 회사에서 테스트하는 방법
+
+실설비 파일(`StackerLayerData_{설비}_{품번}_{YYYYMMDD}_FPValue.zip`, 안에 bar 별 csv)을 처음 넣어 보는 절차다. 형식에서 아직 확정되지 않은 값(FP5/6, 단위, 시각 문자열, 인코딩, 품번별 a·b 와 홀짝 오프셋, bar 번호 리셋, 롤 구분)은 전부 설정 파일에 있고, 코드를 고치지 않고 바꿀 수 있다.
+
+### 0단계 — PC 준비
+
+| 필요 | 확인 | 설치 |
+|---|---|---|
+| uv (Python 3.12 를 알아서 받음) | `uv --version` | macOS `brew install uv` · Windows `powershell -c "irm https://astral.sh/uv/install.ps1 \| iex"` |
+| Node 18 이상 + npm (프론트를 그 PC 에서 빌드·개발 서버로 띄울 때만) | `node -v` | https://nodejs.org LTS |
+| git | `git --version` | |
+
+```bash
+git clone https://github.com/JoonsJournal/R2R_Stacking_Analysis.git && cd R2R_Stacking_Analysis
+make install         # backend: uv sync · frontend: npm install · git 훅(core.hooksPath) 연결
+make test            # 100여 개 테스트 통과 확인 (약 1분)
+```
+Windows 에 `make` 가 없으면 Makefile 의 명령을 그대로 친다: `git config core.hooksPath scripts/hooks` · `cd backend && uv sync` · `cd frontend && npm install` · `cd backend && uv run pytest -q`.
+
+**사내망에서 pip / npm 이 막혀 있을 때** (위에서부터 쉬운 순서):
+1. 데이터 반출이 허용되면 **맥북(개발 PC)에서 그대로 실행**하는 것이 가장 간단하다. 파일은 로컬 디스크에서만 다루고 업로드·클라우드 동기화 폴더에 두지 않는다.
+2. 회사 PC 에 **Python 만** 두는 방법: 인터넷 되는 PC 에서 프론트를 빌드(`make build` → `frontend/dist/`)해서 함께 복사하고, 회사 PC 에서는 `make serve`(= `uv run uvicorn app.web:app --port 8000`)로 http://localhost:8000 을 연다. Node 가 필요 없다.
+3. Python 패키지도 못 받으면, 인터넷 되는 PC 에서 회사 PC 플랫폼용 wheel 을 받아 옮긴다:
+   ```bash
+   cd backend && uv export --no-dev --no-hashes --no-emit-project -o requirements.txt
+   pip download -r requirements.txt -d wheels --only-binary=:all: --python-version 3.12 --platform win_amd64   # 회사 PC 가 Windows 일 때
+   pip download hatchling -d wheels --only-binary=:all: --python-version 3.12 --platform win_amd64   # 패키지 빌드 백엔드
+   # 회사 PC:  uv venv --python 3.12 && uv pip install --no-index --find-links wheels -r requirements.txt hatchling
+   #           uv pip install --no-index --find-links wheels --no-build-isolation --no-deps -e .
+   ```
+   Python 3.12 자체도 막혀 있으면 python.org 설치본을 함께 옮기고 `uv venv --python <경로>` 로 지정한다.
+
+### 1단계 — 파일 점검 (`inspect`, 읽기 전용)
+
+웹에 올리기 전에 파일이 예상한 형식인지 본다. 화면에 표만 출력하고 아무것도 저장·전송하지 않는다.
+
+```bash
+make inspect FILES="$HOME/Desktop/StackerLayerData_XXXX_CL05A405MA5EU9B_20261023_FPValue.zip"
+# 이름에 공백이 있는 csv·폴더는 make 대신 직접 (따옴표로 감싸기):
+cd backend && uv run python -m barshape.inspect "$HOME/Desktop/StackerLayerData_XXXX_CL05A405MA5EU9B_2026-10-23 03_31_30_Bar8_FPValue.csv" "$HOME/Desktop/export 폴더"
+```
+
+예 (합성 실형식 파일, 열 일부):
+```
+file                                        format              encoding  time_format                 row_order active_fp        segments layers     even_odd_dx even_odd_dy design_dx design_dy nominal
+…_2026-10-24 13_20_00_Bar21_FPValue.csv     stacker_fpvalue_v1  cp949     YYYY-MM-DD 오전/오후 h:mm:ss  desc      FP1+FP2+FP3+FP4  1        600        -1100.0     -0.0        -1100.0   0.0       default (기본값)
+…_2026-10-24 15_05_00_Bar27_FPValue.csv     stacker_fpvalue_v1  cp949     YYYY-MM-DD 오전/오후 h:mm:ss  desc      FP1+FP2+FP3+FP4  3        40+85+600  -1100.1     0.0         -1100.0   0.0       default (기본값)
+```
+
+| 열 | 읽는 법 | 기대값 / 다르면 |
+|---|---|---|
+| `format` | 파일명·헤더로 판별한 포맷 | `stacker_fpvalue_v1`. 비어 있고 note 가 "격리: 파일명 규칙 불일치/헤더 불일치" 면 → 2단계 yaml 의 `file_regex` · `header` |
+| `encoding` | 성공한 디코딩 | `utf-8-sig` 또는 `cp949`. "인코딩 판별 실패" 면 → yaml `encodings` 에 추가 |
+| `time_format` | StackTime 이 맞은 형식 후보 | 하나로 나와야 함. "StackTime 형식 판별 실패 (예: '…')" 면 그 예시 문자열을 보고 yaml `time_formats` 에 후보 추가 |
+| `row_order` | 파일 안 LayerNum 순서 | `desc`(헤더 다음이 마지막 층). `asc`/`mixed` 면 note 경고 — 재시작 파일이면 `mixed` 가 정상일 수 있음 |
+| `active_fp` | 값이 0/빈칸이 아닌 채널 | `FP1+FP2+FP3+FP4`. **FP5/FP6 이 나오면** 그 채널이 실제로 쓰인다는 뜻 → 설계 좌표를 2단계 `channel_xy_um` 에 넣어야 분해에 쓰인다(없으면 무시하고 플래그) |
+| `segments` / `layers` | 재시작으로 나뉜 세그먼트 수와 각 층수 | 보통 `1` / `600`. `3` / `40+85+600` 이면 앞 두 개가 NG(중단분), 마지막이 유효 bar |
+| `dx_range` / `dy_range` | 유효 세그먼트의 DX/DY 범위(µm 가정) | 수백 µm 범위면 µm 로 보인다. 수만이면 단위(nm/px) 의심 → `pattern_nominal` `unit` 메모 후 질문 목록 |
+| `even_odd_dx` / `even_odd_dy` | 짝수층 − 홀수층 중앙값 차 (모서리 채널 평균) | **≈ −1100 / 0** 이면 홀짝 오프셋 사양과 일치. 다른 값(예: −1250)이면 품번 설계값이 다른 것 → 2단계 `parity_offset_um` |
+| `design_dx` / `design_dy` | 지금 적용될 설계 홀짝 오프셋 | even_odd 와 비슷해야 함. 차이는 웹에서 Parity offset error 로 나온다 |
+| `nominal` | 사용될 설계값 파일 | `default (기본값)` 이면 그 품번 파일이 없다는 뜻 → 2단계에서 `{품번}.json` 생성 |
+| `note` | 경고 | "파일명 시각과 첫 층 시각 차이 N분" → 시계 차이 또는 시각 형식 해석 오류 |
+
+체크리스트: ☐ 모든 csv 가 `stacker_fpvalue_v1` ☐ 시각 형식 하나로 판별 ☐ 인코딩 판별 ☐ FP5/6 사용 여부 ☐ 짝−홀 차 ≈ −1100 µm(품번별) ☐ 층수(대부분 같은 값) ☐ 재시작 파일의 세그먼트 분할이 기대와 같음.
+
+### 2단계 — 설정 수정 (필요할 때만)
+
+| 파일 | 키 | 언제 |
+|---|---|---|
+| `data/meta/pattern_nominal/{품번}.json` (`default.json` 을 복사해 품번 이름으로 저장) | `a_um`, `b_um` | 품번 도면의 마크 반간격(레버 암). 기본 5000 µm 는 자리표시자 |
+| 〃 | `parity_offset_um.even.dx/dy`, `.odd` | 짝수층 설계 오프셋. inspect 의 짝−홀 차가 −1100 이 아니면 |
+| 〃 | `channels` (FP1:TL, FP2:BL, FP3:TR, FP4:BR, FP5/6:null) | 카메라 배치가 다르면 |
+| 〃 | `channel_xy_um.FP5/FP6` | FP5/6 이 활성이고 설계 좌표를 알 때 (모르면 null 로 두면 무시) |
+| `backend/barshape/formats/stacker_fpvalue_v1.yaml` | `file_regex`, `container_regex` | 파일명 규칙이 다를 때 |
+| 〃 | `header`, `columns` | 컬럼 이름·순서가 다를 때 |
+| 〃 | `encodings`, `time_formats` | 인코딩·시각 문자열이 판별되지 않을 때 |
+| 〃 | `restart_policy` (`last_valid` / `all_ng`), `min_segment_layers` | 재시작 파일을 통째로 NG 로 볼 때 |
+| `backend/barshape/loader.json` | `roll_gap_minutes`, `roll_gap_basis`, `roll_split_on_bar_reset`, `epoch_merge_hours`, `keep_raw` | 롤 구분·epoch 병합·원본 보관 |
+| `data/meta/roll_map.csv`, `maintenance.csv` | 롤 범위 / 유지보수 시각(date) | 알고 있으면 추정 대신 사용 |
+
+설정을 바꾸면 캐시 키가 바뀌어 다음 기동(또는 데이터셋 활성화) 때 저장된 정규화 데이터로 **자동 재계산**된다(원본을 다시 올릴 필요 없음).
+
+### 3단계 — 웹 로드 → 요약 확인 → ③ → ②
+
+1. `make api` + `make web` → http://localhost:5173 (또는 `make serve` → http://localhost:8000).
+2. **① 데이터 로드**: zip/csv 파일이나 폴더를 끌어다 놓고 [로드 시작]. 진행 모달에서 9단계와 로그(노랑 경고, 빨강 오류, 회색 중복, 보라 NG 분할)를 본다. 최소화해도 계속 진행되고, [취소] 해도 이전 데이터셋은 그대로다.
+3. **완료 요약**에서 확인: 유효 bar 수 · NG 세그먼트 · 층수 불일치 · 중복/충돌/격리 건수, 설비×품번 표(기간, 활성 FP, 기준 층수, **사용 설계값** — "기본 설계값 사용 중" 이면 2단계). 격리·중복은 펼쳐서 이유를 보고, 충돌은 버전을 골라 [선택 적용]. 리포트 JSON/CSV 를 받아 둔다(파일명·사유만, 좌표값 없음).
+4. **③ 롤 뷰**: 품번을 고르고 리본에서 NG(회색 좁은 타일), 층수 불일치(점선 + "N층"), ↻ 재시작, ? epoch 불확실, epoch 경계(▼ 검출 / ▽ 다른 품번)를 확인한다. 롤은 시각 간격으로 추정("추정")된다.
+5. **② Bar 뷰**: 타일을 눌러 bar 를 열고 Parity offset error(설계 오프셋 대비 짝−홀 잔차)·지수 카드를 본다. 값의 의미와 임계값은 [D2](docs/D2_shape_index_spec.md), 임계값은 합성 기준이라 재보정 필요(위 ⚠).
+
+### 실데이터 취급 주의
+
+- 실설비 파일은 **git 에 절대 올리지 않는다.** `.gitignore` 가 `data/incoming/`, `data/raw/`, `data/datasets/`, `*.zip`, `StackerLayerData_*` 를 제외하고, pre-commit 훅이 `StackerLayerData_*`·`.zip` 이 스테이징되면 커밋을 막는다(`make install` 또는 `make hooks` 로 연결 — 새로 clone 한 PC 에서 반드시 실행).
+- 업로드 원본은 로드가 끝나면 지워지고(`loader.json` `keep_raw: false`), 정규화 parquet 만 `data/datasets/` 에 남는다. 테스트가 끝나면 ① 화면에서 데이터셋을 삭제하거나 `data/datasets/` 를 지운다.
+- 서버는 localhost 에서만 띄운다(외부 바인딩 `--host 0.0.0.0` 금지). inspect 출력·리포트를 공유할 때는 사내 반출 규정을 따른다.
 
 ## 스크린샷
 
