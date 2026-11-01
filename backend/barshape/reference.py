@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 
 EPOCH_JUMP_UM = 50.0
 EPOCH_MIN_CHANNELS = 2
@@ -113,3 +114,59 @@ def r1_baseline(B: np.ndarray, epochs: np.ndarray) -> np.ndarray:
         m = epochs == e
         out[m] = np.median(B[m], axis=0)
     return out
+
+
+def equipment_epochs(g: pd.DataFrame, r0_cols: list[str], maintenance: pd.DataFrame, tol: float,
+                     time_based: bool, th: dict | None = None) -> tuple[list[dict], np.ndarray]:
+    """Epoch boundaries of one equipment shared by all its products (D1 §7).
+
+    Candidates are detected per product on its own ordered series of usable valid bars (camera
+    re-alignment is an equipment event, but mark positions differ per product). maintenance.csv
+    boundaries come first; detections within `tol` of a maintenance entry confirm it, detections
+    within `tol` of each other (any product) merge into one boundary at the earliest position.
+    Every row of g is then labelled by position, so boundaries propagate to all products.
+
+    g: rows of one equipment with columns product, pos (float: epoch seconds or bar number),
+       bar_id, status, too_short and r0_cols. Returns (boundaries, epoch index per row of g).
+    """
+    th = th or {}
+    events: list[dict] = []
+    for product, h in g.groupby("product", sort=True):
+        use = h[(h["status"] == "valid") & ~h["too_short"]].sort_values("pos")
+        if len(use) < 2:
+            continue
+        B = use[r0_cols].to_numpy(dtype=float)
+        for ev in detect_epochs(B, np.arange(len(use)), **th):
+            row = use.iloc[ev["bar_after"]]
+            events.append({"pos": float(row["pos"]), "product": str(product), "bar_after": int(row["bar_id"]),
+                           "jump_um": ev["jump_um"], "channels": ev["channels"]})
+    bounds: list[dict] = []
+    for _, r in maintenance.iterrows():
+        if time_based:
+            if "date" not in r or pd.isna(r.get("date")):
+                continue
+            pos = pd.Timestamp(r["date"]).timestamp()
+        else:
+            if pd.isna(r.get("bar_after")):
+                continue
+            pos = float(r["bar_after"])
+        bounds.append({"pos": pos, "source": "maintenance", "confirmed_by_detection": False, "detected_in": [],
+                       "jump_um": [], "bar_after": int(r["bar_after"]) if not pd.isna(r.get("bar_after", np.nan)) else -1})
+    for ev in sorted(events, key=lambda e: e["pos"]):
+        near = [b for b in bounds if abs(b["pos"] - ev["pos"]) <= tol]
+        if near:
+            b = min(near, key=lambda b: abs(b["pos"] - ev["pos"]))
+            b["confirmed_by_detection"] = True
+            if ev["product"] not in b["detected_in"]:
+                b["detected_in"].append(ev["product"])
+            if not b["jump_um"]:
+                b["jump_um"] = ev["jump_um"]
+            if b["source"] == "auto" and ev["pos"] < b["pos"]:
+                b["pos"], b["bar_after"] = ev["pos"], ev["bar_after"]
+            b.setdefault("detected_bar_after", ev["bar_after"])
+        else:
+            bounds.append({"pos": ev["pos"], "source": "auto", "confirmed_by_detection": True,
+                           "detected_in": [ev["product"]], "jump_um": ev["jump_um"], "bar_after": ev["bar_after"]})
+    bounds.sort(key=lambda b: b["pos"])
+    labels = np.searchsorted(np.array([b["pos"] for b in bounds]), g["pos"].to_numpy(dtype=float), side="right")
+    return bounds, labels

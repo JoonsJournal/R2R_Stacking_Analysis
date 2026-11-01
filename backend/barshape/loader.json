@@ -1,0 +1,16 @@
+{
+  "_comment": "Loader / grouping settings (D1). Unconfirmed equipment facts are settings, not code [확인필요].",
+  "roll_gap_minutes": 60,
+  "_roll_gap_note": "new (estimated) roll when the idle gap between consecutive segments of one equipment×product (previous end → next start) is at least this long",
+  "roll_gap_basis": "idle",
+  "_roll_gap_basis_note": "idle: previous segment end → next start; start: start → start (includes the stacking time of the previous bar)",
+  "roll_split_on_bar_reset": false,
+  "_bar_reset_note": "a bar-number decrease only gets the flag 'bar 번호 리셋' unless this is true (bar numbers may reset daily [확인필요])",
+  "epoch_merge_hours": 24,
+  "_epoch_merge_note": "camera re-alignment detected in several products of one equipment within this window = one boundary",
+  "epoch_merge_bars": 2,
+  "keep_raw": false,
+  "_keep_raw_note": "keep uploaded original files in data/incoming/{job} after loading (default: only normalised parquet is kept)",
+  "n_workers": 0,
+  "_n_workers_note": "process pool size for bar index computation; 0 = min(cpu count, 8); 1 = in-process"
+}

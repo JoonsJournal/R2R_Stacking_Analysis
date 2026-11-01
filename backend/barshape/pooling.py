@@ -26,13 +26,13 @@ SERIES = ("tx", "ty", "sx", "sy", "theta", "gamma")
 @dataclass
 class BarSeries:
     bar_id: int
-    segment: tuple  # (epoch_id, roll_id): windows never cross segments
+    segment: tuple  # (product, epoch_id, roll_id): windows never cross segments
     layer_idx: np.ndarray
     series: dict  # name -> per-layer array (same order as layer_idx)
 
 
 def mean_profile(bars: list[BarSeries]) -> tuple[np.ndarray, dict]:
-    """Average per-layer series of several bars on the common integer layer grid."""
+    """Average per-layer series of several bars (callers pass only in_pooling bars: valid, consistent layer count) on the common integer layer grid."""
     lo = int(min(b.layer_idx.min() for b in bars))
     hi = int(max(b.layer_idx.max() for b in bars))
     grid = np.arange(lo, hi + 1)

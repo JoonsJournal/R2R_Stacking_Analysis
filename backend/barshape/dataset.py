@@ -1,0 +1,507 @@
+"""Datasets: normalised segments → per-segment indices → equipment × product grouping (D1 §5–10).
+
+On disk (`data/datasets/{id}/`, replaced atomically):
+  dataset.json      name, format, cache key, file list (hash, identity, rows)
+  segments.parquet  one row per segment (identity, status NG/valid, flags, times)
+  layers.parquet    normalised layer rows (all format channels, LayerGrad, StackTime)
+  bar_features.parquet / layer_disp.parquet / epoch_table.parquet   computed (cache)
+The computed tables are rebuilt from segments + layers whenever the cache key changes
+(engine version/sources, thresholds, loader settings, format YAML, pattern_nominal).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import uuid
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+import pandas as pd
+
+from . import __version__, formats, indices, io, pipeline, reference, rolls
+from .dedup import ExistingFile
+from .nominal import Nominal, resolve
+from .segments import Segment
+
+LOADER_SETTINGS_PATH = Path(__file__).with_name("loader.json")
+SEG_COLUMNS = ["uid", "label", "status", "equip_id", "product", "bar_id", "file_ts", "seg_no", "n_segments",
+               "start_time", "end_time", "source", "content_hash", "identity", "n_layers", "flags",
+               "channels", "active_fp", "encoding", "time_format"]
+NG_EXCLUDED = "NG 세그먼트: 진단용 지수만 (epoch·풀링·추세·설비 통계 제외)"
+
+
+@lru_cache(maxsize=1)
+def loader_settings() -> dict:
+    return json.loads(LOADER_SETTINGS_PATH.read_text())
+
+
+def engine_key(meta: io.Meta, fmt: str) -> str:
+    h = hashlib.sha256(f"barshape {__version__} {fmt}".encode())
+    pkg = Path(__file__).parent
+    for src in sorted([*pkg.glob("*.py"), *pkg.glob("*.json"), *(pkg / "formats").glob("*.py"),
+                       *(pkg / "formats").glob("*.yaml")]):
+        h.update(src.name.encode() + src.read_bytes())
+    for name, nom in sorted(meta.nominals.items()):
+        h.update(f"{name}:{nom.digest()}".encode())
+    for df in (meta.roll_map, meta.maintenance):
+        h.update(df.to_csv(index=False).encode())
+    return h.hexdigest()[:16]
+
+
+# ---------------------------------------------------------------- per-segment analysis (worker)
+
+def _iso(t) -> str | None:
+    if t is None or (isinstance(t, float) and np.isnan(t)) or pd.isna(t):
+        return None
+    return pd.Timestamp(t).isoformat()
+
+
+def segment_row(seg: Segment, raw_meta: dict) -> dict:
+    end = seg.time.max().astype("datetime64[us]").item() if seg.time is not None and len(seg.time) else seg.start_time
+    return {
+        "uid": seg.uid, "label": seg.label, "status": seg.status, "equip_id": seg.equip, "product": seg.product,
+        "bar_id": seg.bar_no, "file_ts": seg.file_ts, "seg_no": seg.seg_no, "n_segments": seg.n_segments,
+        "start_time": seg.start_time, "end_time": end, "source": seg.source, "content_hash": seg.content_hash,
+        "identity": raw_meta["identity"], "n_layers": seg.n_layers, "flags": json.dumps(seg.flags),
+        "channels": json.dumps(raw_meta["channels"]), "active_fp": ",".join(raw_meta["active"]),
+        "encoding": raw_meta.get("encoding"), "time_format": raw_meta.get("time_format"),
+    }
+
+
+def analyze_segment(seg: Segment, channels: list[str], active: list[str], nom: Nominal) -> tuple[dict, pd.DataFrame | None]:
+    """Indices of one segment (NG too, for diagnosis). Returns (feature row, layer_disp frame or None)."""
+    flags = dict(seg.flags)
+    row: dict = {"uid": seg.uid, "nominal": nom.name, "nominal_default": bool(nom.is_default)}
+    corners = nom.corner_channels()
+    off = [c for c in corners if c not in active]
+    extras = [c for c in active if c not in corners and nom.channel_xy(c) is not None]
+    no_xy = [c for c in active if c not in corners and nom.channel_xy(c) is None]
+    if no_xy:
+        flags["active_without_design_xy"] = no_xy
+    if off:
+        flags["inactive_corner"] = off
+    usable = not off and not flags.get("too_short")
+    row["usable"] = usable
+    if not usable:
+        row["quality"] = json.dumps(flags)
+        return row, None
+    chans = corners + extras
+    fp = seg.fp[:, [channels.index(c) for c in chans]]
+    P = nom.design_points(chans)
+    r0, d, oc, params, feats = pipeline.analyze_fp(seg.layer_idx, fp, nom, P=P)
+    row.update(feats)
+    row.update({f"r0_{c}": v for c, v in zip(pipeline.CH_NAMES, r0.reshape(-1))})
+    if (oc >= 0).any():
+        flags["outlier_layers"] = seg.layer_idx[oc >= 0].tolist()
+    row["n_outlier_layers"] = int((oc >= 0).sum())
+    row["n_missing_layers"] = len(flags.get("missing_layers", []))
+    row["quality"] = json.dumps(flags)
+    lf = pd.DataFrame(d.reshape(len(seg.layer_idx), 8), columns=pipeline.L_COLUMNS)
+    for c in pipeline.LAYER_PARAM_COLUMNS:
+        lf[c] = params[c]
+    lf.insert(0, "layer_idx", seg.layer_idx.astype(np.int32))
+    lf.insert(0, "uid", seg.uid)
+    lf["outlier_corner"] = oc.astype(np.int8)
+    if seg.grade is not None:
+        lf["grade"] = seg.grade
+    return row, lf
+
+
+def _analyze_job(args):
+    return analyze_segment(*args)
+
+
+def analyze_all(jobs: list[tuple], n_workers: int = 0, progress: Callable[[int, int, str], None] | None = None,
+                cancelled: Callable[[], bool] | None = None) -> list[tuple[dict, pd.DataFrame | None]]:
+    """jobs: (segment, channels, active, nominal). Parallel over processes unless n_workers == 1."""
+    n = len(jobs)
+    if n_workers <= 0:
+        n_workers = min(os.cpu_count() or 1, 8)
+    out: list = [None] * n
+    if n_workers == 1 or n < 8:
+        for i, j in enumerate(jobs):
+            if cancelled and cancelled():
+                raise InterruptedError
+            out[i] = analyze_segment(*j)
+            if progress:
+                progress(i + 1, n, j[0].label)
+        return out
+    with ProcessPoolExecutor(max_workers=n_workers) as ex:
+        futs = {ex.submit(_analyze_job, j): i for i, j in enumerate(jobs)}
+        for done, fut in enumerate(as_completed(futs), 1):
+            if cancelled and cancelled():
+                for f in futs:
+                    f.cancel()
+                raise InterruptedError
+            i = futs[fut]
+            out[i] = fut.result()
+            if progress:
+                progress(done, n, jobs[i][0].label)
+    return out
+
+
+# ---------------------------------------------------------------- grouping (equipment × product)
+
+def _positions(bf: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    st = pd.to_datetime(bf["start_time"])
+    time_pos = st.map(lambda t: t.timestamp() if pd.notna(t) else np.nan)
+    pos = time_pos.where(time_pos.notna(), bf["bar_id"].astype(float))
+    return pos, st
+
+
+def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
+          old_epochs: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Rolls, epochs, R1 placement, layer-count reference for the given equipments (default: all).
+
+    Only valid, usable bars define epochs, R1 and the reference layer count; NG segments are
+    labelled (roll, epoch) but never contribute.
+    """
+    cfg = loader_settings()
+    th = indices.thresholds()
+    bf = bf.copy()
+    bf["pos"], st = _positions(bf)
+    bf["pos_sort"] = bf["pos"]
+    bf["too_short"] = bf["flags"].map(lambda s: bool(json.loads(s).get("too_short")))
+    r0_cols = [f"r0_{c}" for c in pipeline.CH_NAMES]
+    for c in r0_cols:
+        if c not in bf:
+            bf[c] = np.nan
+    usable = bf["usable"].fillna(False).astype(bool)
+    equips = sorted(bf["equip_id"].unique()) if equips is None else equips
+    epoch_rows = [] if old_epochs is None else [r for r in old_epochs.to_dict("records") if r["equip_id"] not in equips]
+    for col, default in (("roll_id", None), ("roll_estimated", False), ("bar_reset", False), ("epoch_id", None),
+                         ("ref_layers", np.nan), ("layer_mismatch", False)):
+        if col not in bf:
+            bf[col] = default
+    b_cols = [f"b_rel_{c}" for c in pipeline.CH_NAMES]
+    for c in [*b_cols, "b_rel_norm_um"]:
+        if c not in bf:
+            bf[c] = np.nan
+    for eq in equips:
+        ge = bf[bf["equip_id"] == eq]
+        if ge.empty:
+            continue
+        time_based = bool(st[ge.index].notna().all())
+        tol = cfg["epoch_merge_hours"] * 3600.0 if time_based else float(cfg["epoch_merge_bars"])
+        mt = meta.maintenance[meta.maintenance["equip_id"] == eq]
+        g_ep = ge.assign(status=np.where(usable[ge.index], ge["status"], "unusable"))
+        bounds, lab = reference.equipment_epochs(g_ep, r0_cols, mt, tol, time_based, th["epoch"])
+        bf.loc[ge.index, "epoch_id"] = [f"{eq}-E{int(i)}" for i in lab]
+        for i, b in enumerate(bounds):
+            epoch_rows.append({
+                "equip_id": eq, "epoch_id": f"{eq}-E{i + 1}", "bar_after": int(b.get("bar_after", -1)),
+                "boundary_time": (pd.Timestamp(b["pos"], unit="s").isoformat() if time_based else None),
+                "source": b["source"], "confirmed_by_detection": bool(b["confirmed_by_detection"]),
+                "detected_in": json.dumps(b["detected_in"]),
+                "jump_um": json.dumps([round(v, 2) for v in b.get("jump_um", [])])})
+        for product, gp in bf[bf["equip_id"] == eq].groupby("product"):
+            r = rolls.assign_rolls(gp, meta.roll_map, cfg)
+            bf.loc[gp.index, ["roll_id", "roll_estimated", "bar_reset"]] = r[["roll_id", "roll_estimated", "bar_reset"]].values
+        for (product, ep), gp in bf[bf["equip_id"] == eq].groupby(["product", "epoch_id"]):
+            use = gp[(gp["status"] == "valid") & usable[gp.index]]
+            if use.empty:
+                continue
+            R1 = np.median(use[r0_cols].to_numpy(dtype=float), axis=0)
+            rel = gp[r0_cols].to_numpy(dtype=float) - R1
+            bf.loc[gp.index, b_cols] = rel
+            bf.loc[gp.index, "b_rel_norm_um"] = np.linalg.norm(rel.reshape(-1, 4, 2), axis=2).mean(axis=1)
+        for product, gp in bf[bf["equip_id"] == eq].groupby("product"):
+            lc = rolls.layer_consistency(gp.assign(too_short=gp["too_short"] | ~usable[gp.index]))
+            bf.loc[gp.index, ["ref_layers", "layer_mismatch"]] = lc[["ref_layers", "layer_mismatch"]].values
+    bf["layer_mismatch"] = bf["layer_mismatch"].fillna(False).astype(bool)
+    bf["roll_estimated"] = bf["roll_estimated"].fillna(False).astype(bool)
+    bf["bar_reset"] = bf["bar_reset"].fillna(False).astype(bool)
+    bf["ng"] = bf["status"] == "ng"
+    bf["in_stats"] = (bf["status"] == "valid") & usable
+    bf["in_pooling"] = bf["in_stats"] & ~bf["layer_mismatch"]
+    nm = bf["n_missing_layers"].fillna(0) if "n_missing_layers" in bf else 0
+    no = bf["n_outlier_layers"].fillna(0) if "n_outlier_layers" in bf else 0
+    bf["measurement_suspect"] = (nm > 0) | (no > 0)
+    for c in ["bar_id", "seg_no", "n_segments", "n_layers"]:
+        bf[c] = bf[c].astype(int)
+    for c in [*b_cols, "b_rel_norm_um", "ref_layers"]:
+        bf[c] = pd.to_numeric(bf[c], errors="coerce")
+    for c in indices.UNOBSERVABLE:
+        if c in bf:
+            bf[c] = bf[c].astype(float)
+    bf = bf.infer_objects()
+    bf = bf.sort_values(["equip_id", "product", "pos", "seg_no"]).drop(columns=["pos_sort", "too_short"]).reset_index(drop=True)
+    et = pd.DataFrame(epoch_rows, columns=["equip_id", "epoch_id", "bar_after", "boundary_time", "source",
+                                           "confirmed_by_detection", "detected_in", "jump_um"])
+    return bf, et.sort_values(["equip_id", "epoch_id"]).reset_index(drop=True)
+
+
+# ---------------------------------------------------------------- dataset container
+
+@dataclass
+class Data:
+    """In-memory dataset tables."""
+    info: dict
+    segments: pd.DataFrame
+    layers: pd.DataFrame
+    bar_features: pd.DataFrame = field(default_factory=pd.DataFrame)
+    layer_disp: pd.DataFrame = field(default_factory=pd.DataFrame)
+    epoch_table: pd.DataFrame = field(default_factory=pd.DataFrame)
+
+    @property
+    def fmt(self) -> str:
+        return self.info["format"]
+
+    def existing_files(self) -> list[ExistingFile]:
+        return [ExistingFile(f["content_hash"], f["identity"], int(f["n_rows"]), f["source"])
+                for f in self.info.get("files", [])]
+
+
+def empty(name: str, fmt: str, ds_id: str | None = None) -> Data:
+    now = datetime.now().isoformat(timespec="seconds")
+    info = {"id": ds_id or uuid.uuid4().hex[:10], "name": name, "format": fmt, "created": now, "updated": now,
+            "engine_version": __version__, "cache_key": None, "files": []}
+    return Data(info, pd.DataFrame(columns=SEG_COLUMNS), pd.DataFrame())
+
+
+def _layer_rows(seg: Segment, channels: list[str]) -> pd.DataFrame:
+    df = pd.DataFrame({"uid": seg.uid, "layer_idx": seg.layer_idx.astype(np.int32)})
+    for i, c in enumerate(channels):
+        df[f"{c}_x"] = seg.fp[:, i, 0]
+        df[f"{c}_y"] = seg.fp[:, i, 1]
+    df["grade"] = seg.grade if seg.grade is not None else None
+    df["time"] = seg.time if seg.time is not None else pd.NaT
+    return df
+
+
+def rebuild_segments(data: Data, uids: list[str] | None = None) -> list[tuple[Segment, list[str], list[str]]]:
+    """Segments back from the normalised tables (for recompute after an engine/config change)."""
+    sg = data.segments if uids is None else data.segments[data.segments["uid"].isin(uids)]
+    lay = {u: g for u, g in data.layers.groupby("uid", sort=False)}
+    out = []
+    for r in sg.itertuples():
+        ch = json.loads(r.channels)
+        g = lay[r.uid].sort_values("layer_idx")
+        fp = np.stack([g[[f"{c}_x", f"{c}_y"]].to_numpy(dtype=float) for c in ch], axis=1)
+        t = g["time"].to_numpy(dtype="datetime64[us]") if g["time"].notna().all() else None
+        grade = g["grade"].to_numpy(dtype=str) if g["grade"].notna().all() else None
+        seg = Segment(uid=r.uid, label=r.label, status=r.status, equip=r.equip_id, product=r.product,
+                      bar_no=int(r.bar_id), file_ts=None if pd.isna(r.file_ts) else pd.Timestamp(r.file_ts).to_pydatetime(),
+                      seg_no=int(r.seg_no), n_segments=int(r.n_segments), layer_idx=g["layer_idx"].to_numpy(),
+                      fp=fp, grade=grade, time=t,
+                      start_time=None if pd.isna(r.start_time) else pd.Timestamp(r.start_time).to_pydatetime(),
+                      source=r.source, content_hash=r.content_hash, flags=json.loads(r.flags))
+        out.append((seg, ch, r.active_fp.split(",") if r.active_fp else []))
+    return out
+
+
+def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes: set | None = None,
+           n_workers: int | None = None, progress: Callable | None = None, stage: Callable | None = None,
+           cancelled: Callable[[], bool] | None = None, recompute_all: bool = False) -> Data:
+    """New Data with `raws` added (split into segments), files in `remove_hashes` removed and only the
+    affected equipments regrouped. `stage(name)` marks the grouping step; `progress(i, n, label)` the
+    per-segment computation. Raises InterruptedError when `cancelled()` (the input `data` is untouched).
+    """
+    from . import segments as segmod
+
+    remove_hashes = set(remove_hashes or ())
+    spec = formats.formats()[data.fmt]
+    policy = spec.get("restart_policy", "last_valid")
+    min_layers = int(spec.get("min_segment_layers", 20))
+    fallback = spec.get("nominal_fallback", "default")
+    new_segs, seg_rows, lay_frames, files = [], [], [], []
+    for raw in raws:
+        if raw.fmt != data.fmt:
+            raise ValueError(f"format mismatch: {raw.fmt} into {data.fmt} dataset")
+        ident = "|".join(str(x) for x in raw.identity)
+        rm = {"identity": ident, "channels": raw.channels, "active": raw.active, "encoding": raw.encoding,
+              "time_format": raw.time_format}
+        for seg in segmod.split(raw, policy, min_layers):
+            new_segs.append((seg, raw.channels, raw.active))
+            seg_rows.append(segment_row(seg, rm))
+            lay_frames.append(_layer_rows(seg, raw.channels))
+        files.append({"name": raw.name, "source": raw.source, "content_hash": raw.content_hash, "identity": ident,
+                      "n_rows": int(len(raw.layer)), "encoding": raw.encoding, "time_format": raw.time_format,
+                      "active_fp": raw.active, "warnings": raw.warnings})
+    keep = ~data.segments["content_hash"].isin(remove_hashes) if len(data.segments) else pd.Series(dtype=bool)
+    old_seg = data.segments[keep] if len(data.segments) else data.segments
+    removed_uids = set(data.segments.loc[~keep, "uid"]) if len(data.segments) else set()
+    parts = [df for df in (old_seg, pd.DataFrame(seg_rows, columns=SEG_COLUMNS)) if len(df)]
+    segs_df = (pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=SEG_COLUMNS)).infer_objects()
+    old_lay = data.layers[~data.layers["uid"].isin(removed_uids)] if len(data.layers) else data.layers
+    layers = pd.concat([old_lay, *lay_frames], ignore_index=True) if lay_frames else old_lay.reset_index(drop=True)
+    info = {**data.info, "files": [f for f in data.info.get("files", []) if f["content_hash"] not in remove_hashes] + files,
+            "updated": datetime.now().isoformat(timespec="seconds")}
+    new = Data(info, segs_df, layers)
+
+    key = engine_key(meta, data.fmt)
+    full = recompute_all or data.info.get("cache_key") != key or data.bar_features.empty
+    if full:
+        jobs_src = rebuild_segments(new) if len(old_seg) else []
+        jobs_src = [j for j in jobs_src if j[0].uid not in {s.uid for s, _, _ in new_segs}] + new_segs
+    else:
+        jobs_src = new_segs
+    jobs = [(seg, ch, act, resolve(meta.nominals, seg.product, fallback)) for seg, ch, act in jobs_src]
+    results = analyze_all(jobs, loader_settings()["n_workers"] if n_workers is None else n_workers,
+                          progress, cancelled)
+    rows = [r for r, _ in results]
+    lds = [l for _, l in results if l is not None]
+    feat = pd.DataFrame(rows)
+    seg_cols = segs_df.set_index("uid")
+    feat = seg_cols.loc[feat["uid"]].reset_index().merge(feat, on="uid") if len(feat) else feat
+    if stage:
+        stage("group")
+    if full:
+        bf_all, ld_all = feat, (pd.concat(lds, ignore_index=True) if lds else pd.DataFrame())
+        affected = None
+        old_ep = None
+    else:
+        old_bf = data.bar_features[~data.bar_features["uid"].isin(removed_uids)]
+        bf_all = pd.concat([old_bf, feat], ignore_index=True)
+        old_ld = data.layer_disp[~data.layer_disp["uid"].isin(removed_uids)] if len(data.layer_disp) else data.layer_disp
+        ld_all = pd.concat([old_ld, *lds], ignore_index=True) if lds else old_ld
+        touched = set(feat["equip_id"]) if len(feat) else set()
+        touched |= set(data.segments.loc[data.segments["uid"].isin(removed_uids), "equip_id"]) if removed_uids else set()
+        affected = sorted(touched)
+        old_ep = data.epoch_table
+    if cancelled and cancelled():
+        raise InterruptedError
+    if len(bf_all):
+        new.bar_features, new.epoch_table = group(bf_all, meta, affected, old_ep)
+    else:
+        new.bar_features, new.epoch_table = bf_all, pd.DataFrame()
+    if len(ld_all):
+        ids = new.bar_features.set_index("uid")[["equip_id", "bar_id"]]
+        ld_all = ld_all.drop(columns=[c for c in ("equip_id", "bar_id") if c in ld_all])
+        ld_all = ld_all.join(ids, on="uid")
+        front = ["equip_id", "bar_id", "uid"]
+        ld_all = ld_all[front + [c for c in ld_all.columns if c not in front]]
+    new.layer_disp = ld_all
+    new.info["cache_key"] = key
+    new.info["engine_version"] = __version__
+    new.info["n_bars"] = int((new.bar_features["status"] == "valid").sum()) if len(new.bar_features) else 0
+    if len(new.bar_features) and new.bar_features["start_time"].notna().any():
+        st = pd.to_datetime(new.bar_features["start_time"])
+        new.info["period"] = [st.min().isoformat(), st.max().isoformat()]
+    else:
+        new.info["period"] = None
+    return new
+
+
+def refresh(data: Data, meta: io.Meta, **kw) -> Data:
+    """Recompute indices if the cache key changed (engine / settings / nominal edits)."""
+    if data.info.get("cache_key") == engine_key(meta, data.fmt) and not data.bar_features.empty:
+        return data
+    return ingest(data, [], meta, recompute_all=True, **kw)
+
+
+# ---------------------------------------------------------------- persistence
+
+TABLES = ("segments", "layers", "bar_features", "layer_disp", "epoch_table")
+
+
+def _for_parquet(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    for c in df.columns:
+        if df[c].dtype == object:
+            vals = df[c].dropna()
+            if len(vals) and not all(isinstance(v, str) for v in vals):
+                if all(isinstance(v, (bool, np.bool_)) for v in vals):
+                    df[c] = df[c].astype("boolean")
+                elif all(isinstance(v, (int, float, np.number)) and not isinstance(v, bool) for v in vals):
+                    df[c] = pd.to_numeric(df[c], errors="coerce")
+                elif all(isinstance(v, (datetime, pd.Timestamp)) for v in vals):
+                    df[c] = pd.to_datetime(df[c])
+                else:
+                    df[c] = df[c].map(lambda v: None if v is None else str(v))
+    return df
+
+
+def save(data: Data, root: Path) -> Path:
+    """Write atomically: a temp dir next to the target, then swap."""
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / data.info["id"]
+    tmp = root / f".{data.info['id']}.tmp-{uuid.uuid4().hex[:6]}"
+    tmp.mkdir()
+    for name in TABLES:
+        df = getattr(data, name)
+        if df is not None and len(df.columns):
+            _for_parquet(df).to_parquet(tmp / f"{name}.parquet", index=False)
+    (tmp / "dataset.json").write_text(json.dumps(data.info, ensure_ascii=False, indent=1, default=str))
+    old = None
+    if target.exists():
+        old = root / f".{data.info['id']}.old-{uuid.uuid4().hex[:6]}"
+        target.rename(old)
+    tmp.rename(target)
+    if old is not None:
+        shutil.rmtree(old, ignore_errors=True)
+    return target
+
+
+def load(path: Path) -> Data:
+    path = Path(path)
+    info = json.loads((path / "dataset.json").read_text())
+    tabs = {}
+    for name in TABLES:
+        f = path / f"{name}.parquet"
+        tabs[name] = pd.read_parquet(f) if f.exists() else pd.DataFrame(columns=SEG_COLUMNS if name == "segments" else None)
+    return Data(info, **tabs)
+
+
+class Registry:
+    """All datasets under one root, with the active one remembered across restarts."""
+
+    def __init__(self, root: Path):
+        self.root = Path(root)
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.file = self.root / "registry.json"
+
+    def _read(self) -> dict:
+        return json.loads(self.file.read_text()) if self.file.exists() else {"active": None}
+
+    def _write(self, d: dict) -> None:
+        tmp = self.file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d, indent=1))
+        os.replace(tmp, self.file)
+
+    def list(self) -> list[dict]:
+        out = []
+        for p in sorted(self.root.iterdir()):
+            if p.is_dir() and not p.name.startswith(".") and (p / "dataset.json").exists():
+                out.append(json.loads((p / "dataset.json").read_text()))
+        return out
+
+    @property
+    def active(self) -> str | None:
+        a = self._read().get("active")
+        return a if a and (self.root / a / "dataset.json").exists() else None
+
+    def activate(self, ds_id: str) -> None:
+        if not (self.root / ds_id / "dataset.json").exists():
+            raise KeyError(ds_id)
+        self._write({**self._read(), "active": ds_id})
+
+    def path(self, ds_id: str) -> Path:
+        return self.root / ds_id
+
+    def delete(self, ds_id: str) -> None:
+        p = self.root / ds_id
+        if not p.exists():
+            raise KeyError(ds_id)
+        shutil.rmtree(p)
+        if self._read().get("active") == ds_id:
+            rest = [d["id"] for d in self.list()]
+            self._write({"active": rest[-1] if rest else None})
+
+    def hashes_elsewhere(self, exclude: str | None) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for d in self.list():
+            if d["id"] == exclude:
+                continue
+            for f in d.get("files", []):
+                out.setdefault(f["content_hash"], []).append(d["name"])
+        return out

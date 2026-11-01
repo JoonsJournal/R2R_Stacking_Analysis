@@ -1,4 +1,7 @@
-"""Directory → cached bar_features / layer_disp / epoch_table parquet (design v0.3 §3.6)."""
+"""Per-bar analysis core (analyze_fp) and the legacy directory → parquet cache (design v0.3 §3.6).
+
+Multi-format loading, segments and datasets live in `barshape.dataset`.
+"""
 
 from __future__ import annotations
 
@@ -17,20 +20,6 @@ LAYER_PARAM_COLUMNS = ["tx", "ty", "theta", "gamma", "sx", "sy", "exx", "eyy", "
                        "residual", "diag13", "diag24", "area_ppm"]
 L_COLUMNS = [f"l{i}_{ax}" for i in range(1, 5) for ax in "xy"]  # canonical TL,TR,BR,BL as 1..4
 CH_NAMES = [f"{c}_{ax}" for c in ("fp1", "fp2", "fp3", "fp4") for ax in "xy"]
-
-
-@dataclass
-class BarResult:
-    equip_id: str
-    bar_id: int
-    layer_idx: np.ndarray
-    fp: np.ndarray  # (N, 4, 2) canonical corner order
-    r0: np.ndarray  # (4, 2)
-    d: np.ndarray  # (N, 4, 2) displacement after outlier replacement
-    outlier_corner: np.ndarray  # (N,)
-    params: dict
-    features: dict
-    quality: dict
 
 
 def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, ref: np.ndarray | None = None,
@@ -60,19 +49,12 @@ def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, r
     return r0[:4], d4, oc, params, feats
 
 
-def analyze_bar(bar: io.BarData, meta: io.Meta) -> BarResult:
-    fp = bar.fp[:, meta.corner_order()]
-    r0, d, oc, params, feats = analyze_fp(bar.layer_idx, fp, meta)
-    quality = dict(bar.flags)
-    if (oc >= 0).any():
-        quality["outlier_layers"] = bar.layer_idx[oc >= 0].tolist()
-    return BarResult(bar.equip_id, bar.bar_id, bar.layer_idx, fp, r0, d, oc, params, feats, quality)
-
-
 def cache_key(raw_dir: Path, meta_dir: Path) -> str:
     h = hashlib.sha256(f"barshape {__version__}".encode())
     h.update(indices.THRESHOLDS_PATH.read_bytes())
-    for src in sorted(Path(__file__).parent.glob("*.py")):  # engine code changes invalidate the cache
+    pkg = Path(__file__).parent
+    for src in sorted([*pkg.glob("*.py"), *pkg.glob("*.json"), *(pkg / "formats").glob("*.py"),
+                       *(pkg / "formats").glob("*.yaml")]):  # engine changes invalidate the cache
         h.update(src.read_bytes())
     for _, _, p in io.scan_dir(raw_dir):
         st = p.stat()
@@ -94,57 +76,14 @@ class Dataset:
     key: str
 
 
-def build(raw_dir: Path, meta_dir: Path) -> Dataset:
+def build(raw_dir: Path, meta_dir: Path, n_workers: int | None = None) -> Dataset:
+    """Legacy entry point: every synthetic_v0 csv in raw_dir as one in-memory dataset (dataset.ingest)."""
+    from . import dataset, formats
+
     meta = io.load_meta(meta_dir)
-    th = indices.thresholds()
-    feat_rows, layer_frames, epoch_rows = [], [], []
-    files = io.scan_dir(raw_dir)
-    results = [analyze_bar(io.read_bar(p), meta) for _, _, p in files]
-
-    for eq in sorted({r.equip_id for r in results}):
-        rs = sorted((r for r in results if r.equip_id == eq), key=lambda r: r.bar_id)
-        bar_ids = np.array([r.bar_id for r in rs])
-        B = np.stack([r.r0.reshape(-1) for r in rs])
-        detected = reference.detect_epochs(B, bar_ids, **th["epoch"])
-        mt = meta.maintenance[meta.maintenance["equip_id"] == eq]
-        epochs = reference.merge_epochs(detected, mt["bar_after"].astype(int).tolist())
-        boundaries = [e["bar_after"] for e in epochs]
-        ep = reference.epoch_labels(bar_ids, boundaries)
-        R1 = reference.r1_baseline(B, ep)
-        for i, e in enumerate(epochs):
-            epoch_rows.append({"equip_id": eq, "epoch_id": f"{eq}-E{i + 1}", "bar_after": e["bar_after"],
-                               "source": e["source"], "confirmed_by_detection": e["confirmed_by_detection"],
-                               "jump_um": json.dumps([round(v, 2) for v in e.get("jump_um", [])])})
-        for r, e_idx, b_rel in zip(rs, ep, B - R1):
-            row = {"equip_id": eq, "bar_id": r.bar_id, "roll_id": io.assign_roll(eq, r.bar_id, meta.roll_map),
-                   "epoch_id": f"{eq}-E{int(e_idx)}", "n_layers": len(r.layer_idx)}
-            row.update(r.features)
-            row.update({f"r0_{c}": v for c, v in zip(CH_NAMES, r.r0.reshape(-1))})
-            row.update({f"b_rel_{c}": v for c, v in zip(CH_NAMES, b_rel)})
-            row["b_rel_norm_um"] = float(np.linalg.norm(b_rel.reshape(4, 2), axis=1).mean())
-            row["n_outlier_layers"] = int((r.outlier_corner >= 0).sum())
-            row["n_missing_layers"] = len(r.quality.get("missing_layers", []))
-            row["quality"] = json.dumps(r.quality)
-            row["measurement_suspect"] = bool(row["n_outlier_layers"] or row["n_missing_layers"])
-            feat_rows.append(row)
-
-            lf = pd.DataFrame(r.d.reshape(len(r.layer_idx), 8), columns=L_COLUMNS)
-            for c in LAYER_PARAM_COLUMNS:
-                lf[c] = r.params[c]
-            lf.insert(0, "layer_idx", r.layer_idx.astype(np.int32))
-            lf.insert(0, "bar_id", np.int32(r.bar_id))
-            lf.insert(0, "equip_id", eq)
-            lf["outlier_corner"] = r.outlier_corner.astype(np.int8)
-            layer_frames.append(lf)
-
-    bf = pd.DataFrame(feat_rows)
-    for c in indices.UNOBSERVABLE:
-        bf[c] = bf[c].astype(float)
-    bf = bf.sort_values(["equip_id", "bar_id"]).reset_index(drop=True)
-    ld = pd.concat(layer_frames, ignore_index=True) if layer_frames else pd.DataFrame()
-    et = pd.DataFrame(epoch_rows, columns=["equip_id", "epoch_id", "bar_after", "source",
-                                           "confirmed_by_detection", "jump_um"])
-    return Dataset(bf, ld, et, cache_key(raw_dir, meta_dir))
+    raws = [formats.read_path(p) for _, _, p in io.scan_dir(raw_dir)]
+    data = dataset.ingest(dataset.empty("synthetic_v0", "synthetic_v0"), raws, meta, n_workers=n_workers)
+    return Dataset(data.bar_features, data.layer_disp, data.epoch_table, cache_key(raw_dir, meta_dir))
 
 
 def run(raw_dir: Path, meta_dir: Path, processed_dir: Path, force: bool = False) -> Dataset:
