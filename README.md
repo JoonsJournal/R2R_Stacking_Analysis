@@ -22,8 +22,9 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 ```
 
 브라우저에서 (bar 번호는 seed 20261029 의 현재값 — 기준은 `data/meta/synthetic_manifest.json` 의 `acceptance_bars`, `epoch_jumps`, `waist_episodes`):
-- **② Bar 3D** `http://localhost:5173/bar/EQ03/44` — 합성 정답 tilt(15 µm/100층, 35°) + waist(−45 ppm).
-- **③ 롤 뷰** `http://localhost:5173/roll/EQ03` — bar 31 의 epoch 경계(카메라 재조정) 표시.
+- **③ Bar 3D** `http://localhost:5173/bar/EQ03/44` — 합성 정답 tilt(15 µm/100층, 35°) + waist(−45 ppm).
+- **② 롤 보기** `http://localhost:5173/roll/EQ03` — 롤 매트릭스(행 = 롤, 열 = 롤 안 위치, bar 1 오른쪽). 합성 데이터셋의 롤은 `data/meta/roll_map.csv` 를 따른다(배지 "roll_map.csv", 정지 시간 재추정·수동 보정 비활성).
+- **③ Bar 3D** 는 매트릭스 셀을 누르면 열린다.
 
 `data/raw/` 에 합성 CSV(`EQnn_BARnnnn.csv`)를 넣고 `POST /datasets/scan?force=true` 하면 재계산된다. 실설비 파일은 아래 순서로 ① 화면에서 올린다.
 
@@ -110,7 +111,7 @@ nominal         : default (기본값)
 | `design_dx` / `design_dy` | 지금 적용될 설계 홀짝 오프셋 | even_odd 와 비슷해야 함. 차이는 웹에서 Parity offset error 로 나온다 |
 | `sigma_resid` | 4점 아핀 분해 잔차 RMS ≈ **좌표 하나의 측정 잡음 σ** (µm) | 합성은 1.5. 크면 카메라 잡음 또는 축 불일치(설계서 4.6) |
 | `sigma_diff` | 중심 t 의 1차 차분 MAD×1.4826/√2 ≈ **층 중심의 잡음** (µm, 4점 평균이라 이상적으로 σ/2) | sigma_resid 의 약 절반이면 잡음이 층마다 독립. 훨씬 크면 층 간 실제 흔들림(랜덤 오차)이 있다 |
-| `scale_limit_ppm` | 그 σ·a·b·층수에서 단일 bar 로 호리병/배럴을 확정(\|t\|>3)할 수 있는 최소 진폭(백색 잡음 가정) | 합성 σ=1.5 µm, a=b=5 mm, 600층 ≈ 44 ppm. 실데이터 값이 기준이 된다 — 더 작은 변화는 ③ 풀링으로 |
+| `scale_limit_ppm` | 그 σ·a·b·층수에서 단일 bar 로 호리병/배럴을 확정(\|t\|>3)할 수 있는 최소 진폭(백색 잡음 가정) | 합성 σ=1.5 µm, a=b=5 mm, 600층 ≈ 44 ppm. 실데이터 값이 기준이 된다 — 더 작은 변화는 ② 풀링으로 |
 | `cycle_s` | 층당 적층 시간 = (마지막 − 첫 StackTime)/(층수 − 1) | 장비 사이클과 비교. 초 단위 기록이어도 정확 |
 | `nominal` | 사용될 설계값 파일 | `default (기본값)` 이면 그 품번 파일이 없다 → 2단계에서 `{품번}.json` 생성 |
 | `note` | 경고 | "파일명 시각과 첫 층 시각 차이 N분" → 시계 차이 또는 시각 형식 해석 오류 |
@@ -149,13 +150,16 @@ nominal         : default (기본값)
 
 설정을 바꾸면 캐시 키가 바뀌어 다음 기동(또는 데이터셋 활성화) 때 저장된 정규화 데이터로 **자동 재계산**된다(원본을 다시 올릴 필요 없음).
 
-### 3단계 — 웹 로드 → 요약 확인 → ③ → ②
+### 3단계 — 웹 로드 → 요약 확인 → ② → ③
 
 1. `make api` + `make web` → http://localhost:5173 (또는 `make serve` → http://localhost:8000).
 2. **① 데이터 로드**: zip/csv 파일이나 폴더를 끌어다 놓고 [로드 시작]. 진행 모달에서 9단계와 로그(노랑 경고, 빨강 오류, 회색 중복, 보라 NG 분할)를 본다. 최소화해도 계속 진행되고, [취소] 해도 이전 데이터셋은 그대로다.
 3. **완료 요약**에서 확인: 유효 bar 수 · NG 세그먼트 · 층수 불일치 · 중복/충돌/격리 건수, 설비×품번 표(기간, 활성 FP, 기준 층수, **사용 설계값** — "기본 설계값 사용 중" 이면 2단계). 격리·중복은 펼쳐서 이유를 보고, 충돌은 버전을 골라 [선택 적용]. 리포트 JSON/CSV 를 받아 둔다(파일명·사유만, 좌표값 없음).
-4. **③ 롤 뷰**: 품번을 고르고 리본에서 NG(회색 좁은 타일), 층수 불일치(점선 + "N층"), ↻ 재시작, ? epoch 불확실, epoch 경계(▼ 검출 / ▽ 다른 품번)를 확인한다. 롤은 시각 간격으로 추정("추정")된다.
-5. **② Bar 뷰**: 타일을 눌러 bar 를 열고 Parity offset error(설계 오프셋 대비 짝−홀 잔차)·지수 카드를 본다. 값의 의미와 임계값은 [D2](docs/D2_shape_index_spec.md), 임계값은 합성 기준이라 재보정 필요(위 ⚠).
+4. **② 롤 보기 (롤 매트릭스)**: 품번을 고르고 확인한다.
+   - 행 = 롤, 열 = 롤 안 위치(bar 1 = 롤 시작이 오른쪽). 좌상단 회색 삼각형 = 재시작(툴팁에 중단분), 점선 = 층수 불일치, ? = epoch 불확실, 보라 점선 = epoch 변경.
+   - 롤은 정지 시간으로 **추정**된다(상단 주황 배지). inspect 요약의 빈 시간 분포를 보고 "정지 ≥ N분" 을 바꾸거나 [롤 분할/병합…] 으로 고친다. 보정은 데이터셋별 `rolls_override.json` 에 남고 재로드해도 유지된다.
+   - 열 기준 [누적 층수] 는 웹 사용량 축이다. 중단분 시트를 웹 소비로 셀지(`backend/app/roll_matrix.json` `count_ng_layers_as_consumed`)와 층당 웹 길이(`pattern_pitch_mm`)는 현장 확인 후 설정한다.
+5. **③ Bar 뷰**: 셀을 눌러 bar 를 열고 Parity offset error(설계 오프셋 대비 짝−홀 잔차)·지수 카드를 본다. 값의 의미와 임계값은 [D2](docs/D2_shape_index_spec.md), 임계값은 합성 기준이라 재보정 필요(위 ⚠).
 
 ### 실데이터 취급 주의
 
@@ -165,22 +169,21 @@ nominal         : default (기본값)
 
 ## 스크린샷
 
-**② Bar 3D 뷰 — EQ03 › Bar 44** (가상 복원 ×200, 색 = 배율 s̄ 31층 이동평균: 중간층 파란 띠 = 호리병. 지수 카드 = 값 ± 95% CI (HAC), 확정 |t|>3 은 색·유의하지 않으면 회색(Bow·Parity·Zigzag), 약한 신호 2<|t|≤3 은 빗금. 보기 모드 [전체|홀수층|짝수층], 아래 홀/짝 분리 진단)
+**③ Bar 3D 뷰 — EQ03 › Bar 44** (가상 복원 ×200, 색 = 배율 s̄ 31층 이동평균: 중간층 파란 띠 = 호리병. 지수 카드 = 값 ± 95% CI (HAC), 확정 |t|>3 은 색·유의하지 않으면 회색(Bow·Parity·Zigzag), 약한 신호 2<|t|≤3 은 빗금. 보기 모드 [전체|홀수층|짝수층], 아래 홀/짝 분리 진단)
 ![Bar 3D](docs/screenshots/01_bar3d_EQ03_BAR0044.jpg)
 
-**③ 롤 뷰 — EQ03 리본·풀링 추세** (지수 = Scale-profile: 타일 색은 확정만 반영, ○ = 약한 신호. ▼ EQ03-E1 = bar 31 epoch 경계. 풀링 추세 = 연속 10 bar 평균 프로파일의 waist 진폭과 95% CI — bar 46–55 의 20–30 ppm 호리병 에피소드는 단일 bar 로는 1/10 확정, 풀링하면 −17.5 ppm, t=−4.0 으로 확정 ●)
-![Roll ribbon and pooled trend](docs/screenshots/02_roll_ribbon_pooled_EQ03.jpg)
+**② 롤 매트릭스 — 실설비 형식 R2R_02 › CL05A405MA5EU9B** (행 = 추정 롤 R1–R3, 열 = 롤 안 bar 위치(bar 1 오른쪽), 색 = Tilt 크기(순차, 유의하지 않은 값 흐리게), 위 = 열 평균 ± 95% CI, 오른쪽 = 롤 평균·미니맵, 보라 점선 = epoch 변경, 행 머리글로 고른 롤 2개의 프로파일 비교)
+![Roll matrix](docs/screenshots/02_roll_matrix_stacker.jpg)
 
-**③ 롤 뷰 — 층×bar 히트맵·small multiples** (bar #3·#31·#44 미니 3D)
-![Heatmap and small multiples](docs/screenshots/03_roll_heatmap_small_multiples.jpg)
+예전 리본 화면(v0.3-loader 까지)의 스크린샷은 `docs/screenshots/archive/` 에 있다.
 
 **① 데이터 로드 — 실설비 형식 합성 파일 15개 완료 요약** (`gen_stacker_like.py`: 9단계 진행, 로그 색 구분, 유효 bar 221 · NG 3 · 층수 불일치 1 · 중복 1 · 충돌 1(기본 600행 채택, 선택 변경 가능) · 격리 1, 설비×품번 표의 "기본 설계값 사용 중")
 ![Load summary](docs/screenshots/04_load_summary_stacker.jpg)
 
-**③ 롤 뷰 — 실설비 형식 R2R_02 › CL10B106KP8NNNC** (세그먼트 시작 시각 순, 추정 롤 R1–R3, 회색 좁은 NG 타일, ↻ 재시작, ? epoch 불확실(다른 품번 경계 구간 안의 2일차 bar), ▽ 다른 품번에서 검출된 epoch 경계와 구간)
-![Stacker roll view](docs/screenshots/05_roll_stacker_ng_epoch.jpg)
+**② 롤 매트릭스 — 누적 층수 = 웹 사용량** (R2R01 › CL05A405MA5EU9B, 셀 폭 ∝ 세그먼트 층수, R1 의 좁은 회색 셀 = 재시작 전 중단분 Bar5-NG1(137층, 툴팁), 열 평균은 2,000층 구간)
+![Roll matrix cumulative layers](docs/screenshots/05_roll_matrix_cum_ng.jpg)
 
-**② 실제 엇갈림 표시 — 짝수층만 기울어진 bar** (설계 홀짝 오프셋 −1100 µm 실척 + 편차 ×200, Parity offset error·Zigzag 카드, 홀/짝 분리 진단에서 Tilt 차 확정)
+**③ 실제 엇갈림 표시 — 짝수층만 기울어진 bar** (설계 홀짝 오프셋 −1100 µm 실척 + 편차 ×200, Parity offset error·Zigzag 카드, 홀/짝 분리 진단에서 Tilt 차 확정)
 ![Stagger and odd/even diagnostics](docs/screenshots/06_bar_stagger_parity_diff.jpg)
 
 ## 구성
@@ -189,7 +192,7 @@ nominal         : default (기본값)
 backend/barshape/   순수 분석 엔진 (formats/*.yaml 포맷 어댑터, segments, dedup, rolls, dataset, nominal, reference, decompose, indices, pooling, inspect, thresholds.json, loader.json)
 backend/app/        FastAPI (POST /load + SSE 진행, /datasets, /equipments[/{eq}/products|bars|ribbon|heatmap|pooled]?product=, /bar?uid=&mode=) · app.web = 한 포트 서빙
 backend/tests/      정답 복원·reference 불변성·이상치·epoch·API 테스트
-frontend/src/       React 18 + r3f + Recharts + Zustand (① LoadView + 진행 모달, ② BarView, ③ RollView, ④⑤⑥ 자리표시)
+frontend/src/       React 18 + r3f + Recharts + Zustand (① LoadView + 진행 모달, ② RollView 롤 매트릭스, ③ BarView, ④⑤⑥ 자리표시)
 scripts/gen_synthetic.py      FP = C + B + L + ε 합성 9컬럼 생성기 (seed → data/meta/synthetic_manifest.json)
 scripts/gen_stacker_like.py   실설비 형식 합성 zip/csv + 함정 (→ data/stacker_like/, 정답 manifest)
 scripts/hooks/pre-commit      실설비 파일(StackerLayerData_*, .zip) 커밋 차단
@@ -199,6 +202,6 @@ data/datasets/      로드된 데이터셋 (정규화 parquet, git 제외)
 
 ## 알려진 한계 (MVP)
 - 설계 상수(a=b=5000 µm, 마크↔모서리, 카메라 축, 층 피치 10 mm)는 전부 자리표시자 — 설계서 10장 질문.
-- waist/barrel(±20~50 ppm)은 층 잡음(σ=1.5 µm → 층별 s ~106 ppm) 대비 작아 3D 형태로는 거의 안 보인다. 단일 bar 확정 한계는 ~44 ppm(|t|>3, HAC) — 그 아래는 ③ 풀링 추세로 본다(D2 4·5a절).
+- waist/barrel(±20~50 ppm)은 층 잡음(σ=1.5 µm → 층별 s ~106 ppm) 대비 작아 3D 형태로는 거의 안 보인다. 단일 bar 확정 한계는 ~44 ppm(|t|>3, HAC) — 그 아래는 ② 의 롤 내 풀링 추세 탭으로 본다(D2 4·5a절).
 - BSI 는 가중합 (TODO: Mahalanobis BSI-M). 애니메이션 중 누적 지수는 프론트 근사식.
 - 웹 길이 축(m)은 롤 길이·인덱스 피치 확보 후.

@@ -62,6 +62,20 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 - `roll_gap_basis = start` 로 두면 시작→시작 간격으로 잰다. 다만 bar 적층 시간이 간격 안에 들어가므로 권장하지 않는다.
 - bar 번호가 직전 유효 bar 보다 작아지면 `bar_reset` 플래그만 단다. bar 번호가 일 단위로 리셋될 수 있기 때문이다. 롤을 나누려면 `roll_split_on_bar_reset = true`.
 
+**데이터셋별 재추정·수동 보정 (`data/datasets/{id}/rolls_override.json`)**
+
+```json
+{"gap_minutes": 45, "split_before": ["<segment uid>"], "merge_before": ["<segment uid>"]}
+```
+
+- 규칙 2(추정 롤)에만 적용된다. roll_map.csv 가 있으면 무시하고 "roll_map 사용 중" 으로 표시한다.
+- `gap_minutes` 는 그 데이터셋에서 `roll_gap_minutes` 를 대신한다(② "정지 ≥ N분").
+- 경계 = (빈 시간 ≥ N 또는 리셋 분할) ∪ `split_before` − `merge_before`. uid 는 세그먼트 uid 라 재로드·증분 로드·재계산 후에도 유지된다.
+  - 분할은 클릭한 bar 파일의 **첫 시도 세그먼트** 앞에 둔다(중단분이 완주분과 같은 롤에 남도록).
+  - 병합은 클릭한 롤의 첫 세그먼트에 있는 경계를 없앤다.
+- 보정이 현재 경계 계산과 맞지 않으면(이미 경계인 곳에 분할, 경계가 아닌 곳에 병합, 데이터에 없는 uid) 보정 목록에 **"적용 안 됨"** 과 이유를 보인다. 적용된 곳만 `roll_manual` = split | merge.
+- 재추정은 지수를 다시 계산하지 않는다. 롤 배정 → 층수 기준·불일치 → 풀링 대상 → 사전 집계만 다시 한다(`dataset.regroup`, `POST /datasets/{id}/rolls`).
+
 ## 6. 층수 일관성 (`rolls.layer_consistency`)
 
 같은 (설비, 품번, epoch, 롤) 안에서 유효 bar 층수의 최빈값을 **기준 층수**로 둔다. 동률이면 큰 값이고, epoch 불확실 bar 는 기준을 정하는 데 쓰지 않는다.
@@ -123,8 +137,32 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 롤 식별 | 빈 시간 ≥ 60분 → 새 롤(추정) | `loader.json` `roll_gap_minutes`, `roll_gap_basis`, `data/meta/roll_map.csv` |
 | 재시작 파일 해석 | 중단분만 NG | yaml `restart_policy` |
 | 유지보수 이력 | 없음 | `data/meta/maintenance.csv` (equip_id, date, bar_after, note) |
+| 중단분 시트의 웹 소비 여부 | 소비함 — [누적 층수] 축에 NG 층 포함 | `backend/app/roll_matrix.json` `count_ng_layers_as_consumed` |
+| 기록 없이 건너뛰는 패턴 존재 여부 | 없음 — 있으면 누적 층수 ≠ 실제 웹 사용량 | (설정 없음, 확인 후 반영) |
+| 패턴 시트 피치(층당 웹 길이) | 모름 — [누적 층수] 축을 층으로 표시 | `pattern_nominal/{품번}.json` `pattern_pitch_mm` (표시 전용, 캐시 키 제외) |
 
-## 11. 정규 스키마 (요약)
+## 11. ② 롤 매트릭스 (`app/matrix.py`, `GET /equipments/{eq}/matrix`)
+
+행 = (설비, 품번) 의 롤(시각 순), 셀 = 세그먼트 1개.
+
+| 열 기준 | 셀 x 범위 | NG 세그먼트 |
+|---|---|---|
+| bar 순번 (`bar`) | 유효 세그먼트의 롤 안 위치 p: [p, p+1] | 칸 없음 → 같은 파일의 유효 세그먼트(없으면 다음, 그것도 없으면 이전 유효 bar)에 붙여 좌상단 회색 삼각형 + 툴팁 중단분 목록(이름·층수·중단 시각) |
+| 롤 길이 정규화 (`norm`) | [p/n, (p+1)/n], n = 롤의 유효 세그먼트 수 | bar 순번과 같음 |
+| 누적 층수 (`cum`) | 롤 시작부터 시간순 누적 층수, 폭 = 세그먼트 층수 | `count_ng_layers_as_consumed=true`(기본): 자기 폭의 반투명 회색 셀 / false: 누적에서 빠지고 삼각형 표시 |
+
+- 화면에서는 롤 시작(bar 1, MD +)을 오른쪽 끝에 두고 모든 행을 오른쪽에 맞춘다.
+- 위치는 기간 필터 **전** 전체 롤 기준이다. 필터로 bar 가 빠져도 열 정렬은 그대로다.
+- 기간 필터: bar start_time ∈ [from, to] (양 끝 포함). 남은 셀이 하나라도 있는 롤만 표시한다. 히스토그램은 필터 전 전체 기간(기본 1시간 bin, 300 bin 이하로 자동 확대).
+- 집계(열 평균·롤 평균·자동 색 범위) 대상은 `in_stats`(유효·사용 가능) bar 다.
+  - 층수 불일치·epoch 불확실 bar 도 포함한다. 위치별 형상값에는 영향이 없기 때문이다.
+  - 예외: 지수 = 배치 B(R1 기준)일 때는 epoch 불확실 bar 를 제외한다(셀 표시는 유지).
+- 열 평균 ± 95% CI 는 표시 중인 롤 사이의 평균이다(롤마다 구간 안 평균을 먼저 낸 뒤, t_{n−1}·sd/√n). n < `min_profile_n`(3) 인 열은 생략한다.
+  - 구간: bar 순번 = 열마다, 정규화 = `norm_bins`(20), 누적 층수 = `cum_layer_bin`(2,000층). 셀은 중심 기준으로 구간에 들어간다.
+- 색 범위: 자동(표시 중 셀 p2–p98) / 기준값 고정(frontend `config/thresholds.json` 주의·경고) / 설비·품번 전체(필터 전 p2–p98). 부호 있는 지수는 0 중심 대칭.
+- 설정: `backend/app/roll_matrix.json`(엔진 캐시 키 밖). `pattern_pitch_mm` 은 매트릭스 집계 캐시 키에만 들어간다.
+
+## 12. 정규 스키마 (요약)
 
 `bar_features`: 세그먼트 1행.
 
