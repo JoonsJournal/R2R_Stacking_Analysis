@@ -161,7 +161,7 @@ def _positions(bf: pd.DataFrame) -> tuple[pd.Series, pd.Series, pd.Series]:
 
 
 def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
-          old_epochs: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+          old_epochs: pd.DataFrame | None = None, overrides: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Rolls, epochs, R1 placement, layer-count reference for the given equipments (default: all).
 
     Only valid, usable bars define epochs, R1 and the reference layer count; NG segments are
@@ -181,7 +181,7 @@ def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
     equips = sorted(bf["equip_id"].unique()) if equips is None else equips
     epoch_rows = [] if old_epochs is None else [r for r in old_epochs.to_dict("records") if r["equip_id"] not in equips]
     bf["epoch_uncertain"] = False
-    for col, default in (("roll_id", None), ("roll_estimated", False), ("bar_reset", False), ("epoch_id", None),
+    for col, default in (("roll_id", None), ("roll_estimated", False), ("bar_reset", False), ("roll_manual", ""), ("epoch_id", None),
                          ("ref_layers", np.nan), ("layer_mismatch", False)):
         if col not in bf:
             bf[col] = default
@@ -217,8 +217,9 @@ def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
                 "evidence": json.dumps({p: ev[i] for p, ev in evid.items()}),
                 "jump_um": json.dumps([round(v, 2) for v in b.get("jump_um", [])])})
         for product, gp in bf[bf["equip_id"] == eq].groupby("product"):
-            r = rolls.assign_rolls(gp, meta.roll_map, cfg)
-            bf.loc[gp.index, ["roll_id", "roll_estimated", "bar_reset"]] = r[["roll_id", "roll_estimated", "bar_reset"]].values
+            r = rolls.assign_rolls(gp, meta.roll_map, cfg, overrides)
+            cols = ["roll_id", "roll_estimated", "bar_reset", "roll_manual"]
+            bf.loc[gp.index, cols] = r[cols].values
         for (product, ep), gp in bf[bf["equip_id"] == eq].groupby(["product", "epoch_id"]):
             use = gp[(gp["status"] == "valid") & usable[gp.index] & ~gp["epoch_uncertain"].astype(bool)]
             if use.empty:
@@ -234,6 +235,7 @@ def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
     bf["layer_mismatch"] = bf["layer_mismatch"].fillna(False).astype(bool)
     bf["roll_estimated"] = bf["roll_estimated"].fillna(False).astype(bool)
     bf["bar_reset"] = bf["bar_reset"].fillna(False).astype(bool)
+    bf["roll_manual"] = bf["roll_manual"].fillna("").astype(str)
     bf["ng"] = bf["status"] == "ng"
     bf["in_stats"] = (bf["status"] == "valid") & usable
     bf["epoch_uncertain"] = bf["epoch_uncertain"].fillna(False).astype(bool)
@@ -267,6 +269,7 @@ class Data:
     bar_features: pd.DataFrame = field(default_factory=pd.DataFrame)
     layer_disp: pd.DataFrame = field(default_factory=pd.DataFrame)
     epoch_table: pd.DataFrame = field(default_factory=pd.DataFrame)
+    rolls_override: dict = field(default_factory=dict)  # rolls_override.json (manual roll corrections)
 
     @property
     def fmt(self) -> str:
@@ -352,7 +355,7 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
     layers = pd.concat([old_lay, *lay_frames], ignore_index=True) if lay_frames else old_lay.reset_index(drop=True)
     info = {**data.info, "files": [f for f in data.info.get("files", []) if f["content_hash"] not in remove_hashes] + files,
             "updated": datetime.now().isoformat(timespec="seconds")}
-    new = Data(info, segs_df, layers)
+    new = Data(info, segs_df, layers, rolls_override=dict(data.rolls_override))
 
     key = engine_key(meta, data.fmt)
     full = recompute_all or data.info.get("cache_key") != key or data.bar_features.empty
@@ -395,7 +398,7 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
     if cancelled and cancelled():
         raise InterruptedError
     if len(bf_all):
-        new.bar_features, new.epoch_table = group(bf_all, meta, affected, old_ep)
+        new.bar_features, new.epoch_table = group(bf_all, meta, affected, old_ep, new.rolls_override)
     else:
         new.bar_features, new.epoch_table = bf_all, pd.DataFrame()
     if len(ld_all):
@@ -416,6 +419,18 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
     return new
 
 
+def regroup(data: Data, meta: io.Meta, overrides: dict, equips: list[str] | None = None) -> Data:
+    """New Data with rolls re-assigned under `overrides` (no index recomputation): roll ids, layer-count
+    reference, mismatch and pooling flags follow; epochs are recomputed but do not depend on rolls."""
+    clean = {k: v for k, v in overrides.items() if v not in (None, [], "")}
+    new = Data({**data.info, "updated": datetime.now().isoformat(timespec="seconds")}, data.segments, data.layers,
+               data.bar_features, data.layer_disp, data.epoch_table, rolls_override=clean)
+    if len(data.bar_features):
+        new.bar_features, new.epoch_table = group(data.bar_features, meta, equips,
+                                                  data.epoch_table if equips is not None else None, clean)
+    return new
+
+
 def refresh(data: Data, meta: io.Meta, **kw) -> Data:
     """Recompute indices if the cache key changed (engine / settings / nominal edits)."""
     if data.info.get("cache_key") == engine_key(meta, data.fmt) and not data.bar_features.empty:
@@ -425,6 +440,7 @@ def refresh(data: Data, meta: io.Meta, **kw) -> Data:
 
 # ---------------------------------------------------------------- persistence
 
+ROLLS_OVERRIDE = "rolls_override.json"
 TABLES = ("segments", "layers", "bar_features", "layer_disp", "epoch_table")
 
 
@@ -457,6 +473,8 @@ def save(data: Data, root: Path) -> Path:
         if df is not None and len(df.columns):
             _for_parquet(df).to_parquet(tmp / f"{name}.parquet", index=False)
     (tmp / "dataset.json").write_text(json.dumps(data.info, ensure_ascii=False, indent=1, default=str))
+    if data.rolls_override:
+        (tmp / ROLLS_OVERRIDE).write_text(json.dumps(data.rolls_override, ensure_ascii=False, indent=1))
     old = None
     if target.exists():
         old = root / f".{data.info['id']}.old-{uuid.uuid4().hex[:6]}"
@@ -474,7 +492,8 @@ def load(path: Path) -> Data:
     for name in TABLES:
         f = path / f"{name}.parquet"
         tabs[name] = pd.read_parquet(f) if f.exists() else pd.DataFrame(columns=SEG_COLUMNS if name == "segments" else None)
-    return Data(info, **tabs)
+    ro = path / ROLLS_OVERRIDE
+    return Data(info, **tabs, rolls_override=json.loads(ro.read_text()) if ro.exists() else {})
 
 
 class Registry:

@@ -80,6 +80,13 @@ def test_tilt_magnitude_and_direction(dataset, truth):
             assert f.tilt_um_per_layer == pytest.approx(true, rel=0.15), key
             ddir = (f.tilt_dir_deg - c["dir_deg"] + 180) % 360 - 180
             assert abs(ddir) < 0.15 * 90, key
+            # signed MD/CD components: CI covers the component, t = value / SE
+            for ax, comp in (("x", np.cos), ("y", np.sin)):
+                k = f"tilt_{ax}_um_per_layer"
+                v = getattr(f, k)
+                assert v == pytest.approx(f.tilt_um_per_layer * comp(np.radians(f.tilt_dir_deg)), abs=1e-9)
+                assert getattr(f, f"{k}_t") == pytest.approx(v / getattr(f, f"{k}_se"))
+                assert getattr(f, f"{k}_ci95_lo") < v < getattr(f, f"{k}_ci95_hi")
             n += 1
     assert n >= 20
 

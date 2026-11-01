@@ -266,6 +266,13 @@ def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: floa
     g, cov_g = _vector_coef(np.vander(zc, 2, increasing=True), tx, ty, 1)
     _with_vector(out, "tilt_um_per_layer", "tilt_dir_deg", g, cov_g)
     out["tilt_x_um_per_layer"], out["tilt_y_um_per_layer"] = float(g[0]), float(g[1])
+    # signed MD (x) / CD (y) components: marginal SE from the same joint covariance
+    for i, ax in enumerate("xy"):
+        se = float(np.sqrt(max(cov_g[i, i], 0.0)))
+        k = f"tilt_{ax}_um_per_layer"
+        out[f"{k}_se"] = se
+        out[f"{k}_t"] = float(g[i] / se) if se > 0 else float("nan")
+        out[f"{k}_ci95_lo"], out[f"{k}_ci95_hi"] = float(g[i] - 1.96 * se), float(g[i] + 1.96 * se)
     out["_tilt_vec"], out["_tilt_cov"] = g, cov_g
 
     # Bow: quadratic coefficient h (per layer²) × (N/2)²  = mid-layer sag

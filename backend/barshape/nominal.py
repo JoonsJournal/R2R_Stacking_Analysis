@@ -16,6 +16,7 @@ import numpy as np
 CANONICAL_CORNERS = ["TL", "TR", "BR", "BL"]
 CORNER_SIGNS = {"TL": (-1, 1), "TR": (1, 1), "BR": (1, -1), "BL": (-1, -1)}
 LEGACY_FP_CORNER = {"FP1": "TL", "FP2": "TR", "FP3": "BR", "FP4": "BL"}
+DISPLAY_ONLY_KEYS = {"pattern_pitch_mm", "_pattern_pitch_note"}
 
 
 @dataclass
@@ -80,8 +81,16 @@ class Nominal:
         even = (np.asarray(layer_idx) % 2 == 0)[:, None]
         return np.where(even, self.parity_even[None], self.parity_odd[None])
 
+    @property
+    def pattern_pitch_mm(self) -> float | None:
+        """Web length per stacked layer for display axes only (None = unknown) [확인필요]."""
+        v = self.raw.get("pattern_pitch_mm")
+        return float(v) if isinstance(v, (int, float)) and v > 0 else None
+
     def digest(self) -> str:
-        return hashlib.sha256(json.dumps(self.raw, sort_keys=True).encode()).hexdigest()[:12]
+        # display-only keys never invalidate computed indices
+        d = {k: v for k, v in self.raw.items() if k not in DISPLAY_ONLY_KEYS}
+        return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:12]
 
 
 def load_dir(meta_dir: Path) -> dict[str, Nominal]:

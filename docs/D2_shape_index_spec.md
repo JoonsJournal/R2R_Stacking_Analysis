@@ -50,6 +50,7 @@
 |---|---|---|---|
 | Tilt 크기 | `tilt_um_per_layer` | c(z)=(t_x,t_y) 의 1차 최소자승 기울기 ‖g‖. **UI 는 ×100 해서 µm/100층으로 표기** | µm/층 |
 | Tilt 방향 | `tilt_dir_deg` (+ `_ci95` ±deg, `_uncertain`) | atan2(g_y, g_x), 0°=+MD, 반시계. ± = 1.96·SE(φ) (델타법). ‖g‖ < 3·SE_radial 이면 "방향 불확실" | deg |
+| Tilt MD·CD 성분 (v0.3.4) | `tilt_x_um_per_layer`, `tilt_y_um_per_layer` (+ `_se`, `_t`, `_ci95_lo/hi`) | 부호 있는 g_x(MD), g_y(CD). SE = √Σ_ii (Tilt 결합 HAC 공분산의 대각), t = g/SE, CI = g ± 1.96·SE. ② 롤 매트릭스 발산형 색에 사용 | µm/층 |
 | Bow | `bow_um` | u=(z−z_mid)/half 로 2차 적합, h = c₂/half², Bow = ‖h‖·(N/2)², N = z 범위 층수 (중간층 처짐) | µm |
 | Bow 방향 | `bow_dir_deg` (+ `_ci95`, `_uncertain`) | 중간층이 볼록하게 나간 방향 = atan2(−h_y, −h_x). ± 와 "불확실" 은 Tilt 와 같음 | deg |
 | **Parity offset error** | `parity_offset_error_um` (+`_x_um`, `_y_um`, `_dir_deg`) | 설계 홀짝 오프셋을 뺀 FP′ 에서 c 를 [1, u, u², s, s·u] 에 결합 적합(s = 짝수층 +1 / 홀수층 −1). 축별 값 = median(짝수층 t′) − median(홀수층 t′) (2차 추세 제거 후; 설계값을 다시 빼지 않음). 크기·CI·판정은 회귀 **2δ**(짝−홀) 의 HAC 공분산 → Wald χ²(2). 축별 CI = 값 ± 1.96·2·SE(δ). `_reg_um` = 2δ | µm |

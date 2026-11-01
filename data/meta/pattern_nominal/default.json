@@ -37,6 +37,8 @@
   "_parity_note": "[확인필요] designed odd/even stagger: odd LayerNum = reference, even layers shifted by (dx, dy) µm. Differs per product.",
   "layer_pitch_mm": 10.0,
   "_layer_pitch_note": "[확인필요] web length advanced per stacked layer. Placeholder 10 mm.",
+  "pattern_pitch_mm": null,
+  "_pattern_pitch_note": "[확인필요] web (pattern sheet) length consumed per stacked layer, mm. Display only: ② roll matrix cumulative-layer axis in m when set. Not part of the engine cache key.",
   "roller_circumference_mm": [
     314.0
   ],
