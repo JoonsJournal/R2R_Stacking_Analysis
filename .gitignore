@@ -1,8 +1,16 @@
 # data (generated / cached)
 data/raw/*
 data/processed/*
+data/incoming/*
+data/datasets/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+!data/incoming/.gitkeep
+!data/datasets/.gitkeep
+
+# real equipment data — never commit (also enforced by scripts/hooks/pre-commit)
+*.zip
+StackerLayerData_*
 
 # python
 .venv/
