@@ -73,3 +73,4 @@ jobs:
           if ($out -notmatch "run\.bat 8203") { throw "busy-port message missing" }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
+          exit 0  # the busy-port run.bat failed on purpose; its exit code must not end the step
