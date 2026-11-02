@@ -7,8 +7,8 @@
 split: this process supervises two children — the API (uvicorn app.main:app on --api-host:--api-port,
 127.0.0.1 by default = reachable only through the web port) and the web server (app.proxy on
 --host:--web-port: frontend/dist + /api/* forwarded to the API). When one child ends the other is
-stopped, Ctrl+C stops both, and each child exits by itself when this process disappears (its stdin
-pipe closes), so no orphan keeps a port.
+stopped, Ctrl+C stops both, and each child exits by itself when this process disappears (it watches
+the supervisor pid), so no orphan keeps a port.
 
 Defaults: ports.json (web 8010 / api 8011, the ports assigned on the work PC), host 127.0.0.1.
 Environment: R2R_MODE, R2R_WEB_PORT, R2R_API_PORT, R2R_HOST, R2R_API_HOST (single: R2R_PORT).
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import faulthandler
 import os
 import signal
 import socket
@@ -34,6 +35,8 @@ BACKEND = Path(__file__).resolve().parents[1]
 PUBLIC = ("0.0.0.0", "")
 STOP_WAIT_S = 5.0
 API_READY_S = 120.0
+STALL_DUMP_S = 60.0  # a child not listening by then dumps its stacks (diagnosis)
+WIN = sys.platform == "win32"
 
 
 def local_ips() -> list[str]:
@@ -64,7 +67,7 @@ def port_free(host: str, port: int) -> OSError | None:
             if c.connect_ex((probe, port)) == 0:
                 return OSError(errno.EADDRINUSE, f"{probe}:{port} 에서 이미 응답 중")
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        if sys.platform != "win32":  # Windows SO_REUSEADDR would allow a double bind
+        if not WIN:  # Windows SO_REUSEADDR would allow a double bind
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind((host, port))
@@ -91,6 +94,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--port", type=int, default=int(env("R2R_PORT") or ports.web_port()),
                    help="single: 포트 (기본 ports.json web = 8010; R2R_PORT)")
     p.add_argument("--role", choices=["api", "web"], default=None, help=argparse.SUPPRESS)  # child process of split
+    p.add_argument("--parent-pid", type=int, default=None, help=argparse.SUPPRESS)
     return p.parse_args(argv)
 
 
@@ -142,19 +146,51 @@ def run_single(args: argparse.Namespace) -> int:
 
 # ---------------------------------------------------------------- split: children
 
-def _exit_with_parent() -> None:
-    """Child side: the supervisor holds our stdin pipe; EOF means it is gone → leave at once."""
-    def watch():
-        try:
-            sys.stdin.buffer.read()
-        except (OSError, ValueError):
-            pass
-        os._exit(0)
+def _exit_with_parent(parent: int | None) -> None:
+    """Child side: leave at once when the supervisor is gone.
+
+    Watches the pid, not a stdin pipe: on Windows a thread blocked reading a pipe handle stalls other
+    calls on it (handle inheritance in CreateProcess, GetFileType), which hung the API start-up."""
+    if parent is None:
+        return
+    if WIN:
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x00100000, False, parent)  # SYNCHRONIZE
+        if not handle:
+            os._exit(0)
+
+        def watch():
+            kernel32.WaitForSingleObject(handle, 0xFFFFFFFF)  # INFINITE
+            os._exit(0)
+    else:
+        def watch():
+            while os.getppid() == parent:
+                time.sleep(0.5)
+            os._exit(0)
     threading.Thread(target=watch, name="parent-watch", daemon=True).start()
 
 
+def _dump_if_stalled(port: int) -> None:
+    """Print the child's stacks if it is not listening after STALL_DUMP_S (start-up hang diagnosis)."""
+    faulthandler.dump_traceback_later(STALL_DUMP_S, exit=False)
+
+    def watch():
+        end = time.monotonic() + STALL_DUMP_S
+        while time.monotonic() < end:
+            with socket.socket() as c:
+                c.settimeout(0.3)
+                if c.connect_ex(("127.0.0.1", port)) == 0:
+                    faulthandler.cancel_dump_traceback_later()
+                    return
+            time.sleep(0.2)
+    threading.Thread(target=watch, name="stall-watch", daemon=True).start()
+
+
 def run_child(args: argparse.Namespace) -> int:
-    _exit_with_parent()
+    _exit_with_parent(args.parent_pid)
+    _dump_if_stalled(args.api_port if args.role == "api" else args.web_port)
     import uvicorn
 
     if args.role == "api":
@@ -168,8 +204,8 @@ def run_child(args: argparse.Namespace) -> int:
 
 def _spawn(role: str, args: argparse.Namespace, env: dict[str, str]) -> subprocess.Popen:
     cmd = [sys.executable, "-m", "app.serve", "--role", role, "--host", args.host, "--web-port", str(args.web_port),
-           "--api-host", args.api_host, "--api-port", str(args.api_port)]
-    return subprocess.Popen(cmd, cwd=BACKEND, env=env, stdin=subprocess.PIPE)
+           "--api-host", args.api_host, "--api-port", str(args.api_port), "--parent-pid", str(os.getpid())]
+    return subprocess.Popen(cmd, cwd=BACKEND, env=env, stdin=subprocess.DEVNULL)
 
 
 def _stop(*procs: subprocess.Popen | None) -> None:
@@ -183,12 +219,6 @@ def _stop(*procs: subprocess.Popen | None) -> None:
         except subprocess.TimeoutExpired:
             p.kill()
             p.wait()
-    for p in procs:
-        if p is not None and p.stdin:
-            try:
-                p.stdin.close()
-            except OSError:
-                pass
 
 
 def _api_ready(port: int) -> bool:

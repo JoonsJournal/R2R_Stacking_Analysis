@@ -61,7 +61,7 @@ class Split:
         (dist / "assets").mkdir(parents=True, exist_ok=True)
         (dist / "index.html").write_text('<!doctype html><div id="root"></div>', encoding="utf-8")
         (dist / "assets" / "x.js").write_text("console.log(1)", encoding="utf-8")
-        env = {**os.environ, "PYTHONUNBUFFERED": "1", "R2R_WEB_DIST": str(dist),
+        env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", "R2R_WEB_DIST": str(dist),
                "R2R_DATASETS_DIR": str(tmp / "ds"), "R2R_RAW_DIR": str(tmp / "raw"), "R2R_INCOMING_DIR": str(tmp / "inc")}
         for k in ("R2R_MODE", "R2R_HOST", "R2R_API_HOST", "R2R_WEB_PORT", "R2R_API_PORT", "R2R_CORS_ORIGINS"):
             env.pop(k, None)
@@ -223,7 +223,7 @@ def test_web_dying_stops_the_api(tmp_path):
 def test_killed_supervisor_leaves_no_orphans(tmp_path):
     s = Split(tmp_path)
     try:
-        s.proc.kill()  # no cleanup code runs: the children notice their stdin pipe closing
+        s.proc.kill()  # no cleanup code runs: the children notice the supervisor pid is gone
         assert wait_until(lambda: not listening(s.web) and not listening(s.api), 15), "orphan keeps a port"
     finally:
         s.stop()
