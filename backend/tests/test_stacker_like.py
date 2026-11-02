@@ -159,3 +159,17 @@ def test_pooled_windows_stay_in_roll(loaded):
         a, b = rb["bars"][w["index_from"]], rb["bars"][w["index_to"]]
         assert w["roll_id"] in rolls and a["roll_id"] == b["roll_id"] == w["roll_id"]
         assert w["epoch_id"] == a["epoch_id"]
+
+
+def test_generator_covers_the_company_format_variants(stk):
+    """The stacker-like set mixes legacy and company formats; the load above must still match the manifest."""
+    import zipfile
+    out, manifest = stk
+    v = [b["variant"] for b in manifest["bars"]]
+    assert {x["header"] for x in v} == {"legacy", "company", "spaced"}
+    assert {x["bom"] for x in v} == {0, 1, 2} and any(x.get("shuffle") for x in v)
+    assert any(x.get("trailing_comma") for x in v) and any(x.get("space_after_underscore") for x in v)
+    names = [n for z in (out / "upload").rglob("*.zip") for n in zipfile.ZipFile(z).namelist()]
+    assert any(":" in n for n in names) and any("_ CL" in n for n in names)
+    assert any(p.name.count("_2026") == 2 for p in (out / "upload").rglob("*.zip"))  # one-day period names
+    assert not any(":" in p.name for p in (out / "upload").rglob("*"))  # nothing on disk with a colon
