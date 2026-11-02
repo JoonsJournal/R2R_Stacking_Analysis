@@ -84,7 +84,7 @@ def scan_dir(raw_dir: Path) -> list[tuple[str, int, Path]]:
 
 def read_bar(path: Path) -> BarData:
     eq, bar = parse_filename(Path(path).name)
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, encoding="utf-8-sig")
     if list(df.columns) != RAW_COLUMNS:
         raise RawFormatError(f"{path.name}: expected columns {RAW_COLUMNS}, got {list(df.columns)}")
     df = df.apply(pd.to_numeric, errors="coerce")
@@ -111,10 +111,10 @@ def load_meta(meta_dir: Path) -> Meta:
     meta_dir = Path(meta_dir)
     nominals = nominal_mod.load_dir(meta_dir)
     rm_path = meta_dir / "roll_map.csv"
-    roll_map = (pd.read_csv(rm_path) if rm_path.exists()
+    roll_map = (pd.read_csv(rm_path, encoding="utf-8-sig") if rm_path.exists()
                 else pd.DataFrame(columns=["equip_id", "roll_id", "bar_from", "bar_to"]))
     mt_path = meta_dir / "maintenance.csv"
-    maintenance = (pd.read_csv(mt_path) if mt_path.exists()
+    maintenance = (pd.read_csv(mt_path, encoding="utf-8-sig") if mt_path.exists()
                    else pd.DataFrame(columns=["equip_id", "date", "bar_after", "note"]))
     return Meta(nominals, roll_map, maintenance)
 

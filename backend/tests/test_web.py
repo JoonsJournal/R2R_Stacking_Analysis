@@ -10,8 +10,8 @@ from app.store import Settings, store
 def test_single_port_app(tmp_path, monkeypatch):
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
-    (dist / "index.html").write_text("<!doctype html><title>x</title>")
-    (dist / "assets" / "a.js").write_text("console.log(1)")
+    (dist / "index.html").write_text("<!doctype html><title>x</title>", encoding="utf-8")
+    (dist / "assets" / "a.js").write_text("console.log(1)", encoding="utf-8")
     monkeypatch.setenv("R2R_WEB_DIST", str(dist))
     import app.web as web
     web = importlib.reload(web)

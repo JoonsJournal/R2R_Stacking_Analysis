@@ -93,7 +93,7 @@ def run(raw_dir: Path, meta_dir: Path, processed_dir: Path, force: bool = False)
     key_file = processed_dir / "cache_key.json"
     names = {"bar_features": "bar_features.parquet", "layer_disp": "layer_disp.parquet",
              "epoch_table": "epoch_table.parquet"}
-    if not force and key_file.exists() and json.loads(key_file.read_text()).get("key") == key \
+    if not force and key_file.exists() and json.loads(key_file.read_text(encoding="utf-8")).get("key") == key \
             and all((processed_dir / n).exists() for n in names.values()):
         return Dataset(*(pd.read_parquet(processed_dir / names[k]) for k in names), key=key)
     ds = build(raw_dir, meta_dir)
@@ -101,5 +101,5 @@ def run(raw_dir: Path, meta_dir: Path, processed_dir: Path, force: bool = False)
     ds.bar_features.to_parquet(processed_dir / names["bar_features"], index=False)
     ds.layer_disp.to_parquet(processed_dir / names["layer_disp"], index=False)
     ds.epoch_table.to_parquet(processed_dir / names["epoch_table"], index=False)
-    key_file.write_text(json.dumps({"key": key}))
+    key_file.write_text(json.dumps({"key": key}), encoding="utf-8")
     return ds

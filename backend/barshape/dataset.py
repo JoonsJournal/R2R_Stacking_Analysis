@@ -40,7 +40,7 @@ NG_EXCLUDED = "NG 세그먼트: 진단용 지수만 (epoch·풀링·추세·설�
 
 @lru_cache(maxsize=1)
 def loader_settings() -> dict:
-    return json.loads(LOADER_SETTINGS_PATH.read_text())
+    return json.loads(LOADER_SETTINGS_PATH.read_text(encoding="utf-8"))
 
 
 def engine_key(meta: io.Meta, fmt: str) -> str:
@@ -472,9 +472,9 @@ def save(data: Data, root: Path) -> Path:
         df = getattr(data, name)
         if df is not None and len(df.columns):
             _for_parquet(df).to_parquet(tmp / f"{name}.parquet", index=False)
-    (tmp / "dataset.json").write_text(json.dumps(data.info, ensure_ascii=False, indent=1, default=str))
+    (tmp / "dataset.json").write_text(json.dumps(data.info, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     if data.rolls_override:
-        (tmp / ROLLS_OVERRIDE).write_text(json.dumps(data.rolls_override, ensure_ascii=False, indent=1))
+        (tmp / ROLLS_OVERRIDE).write_text(json.dumps(data.rolls_override, ensure_ascii=False, indent=1), encoding="utf-8")
     old = None
     if target.exists():
         old = root / f".{data.info['id']}.old-{uuid.uuid4().hex[:6]}"
@@ -487,13 +487,13 @@ def save(data: Data, root: Path) -> Path:
 
 def load(path: Path) -> Data:
     path = Path(path)
-    info = json.loads((path / "dataset.json").read_text())
+    info = json.loads((path / "dataset.json").read_text(encoding="utf-8"))
     tabs = {}
     for name in TABLES:
         f = path / f"{name}.parquet"
         tabs[name] = pd.read_parquet(f) if f.exists() else pd.DataFrame(columns=SEG_COLUMNS if name == "segments" else None)
     ro = path / ROLLS_OVERRIDE
-    return Data(info, **tabs, rolls_override=json.loads(ro.read_text()) if ro.exists() else {})
+    return Data(info, **tabs, rolls_override=json.loads(ro.read_text(encoding="utf-8")) if ro.exists() else {})
 
 
 class Registry:
@@ -505,18 +505,18 @@ class Registry:
         self.file = self.root / "registry.json"
 
     def _read(self) -> dict:
-        return json.loads(self.file.read_text()) if self.file.exists() else {"active": None}
+        return json.loads(self.file.read_text(encoding="utf-8")) if self.file.exists() else {"active": None}
 
     def _write(self, d: dict) -> None:
         tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(d, indent=1))
+        tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
         os.replace(tmp, self.file)
 
     def list(self) -> list[dict]:
         out = []
         for p in sorted(self.root.iterdir()):
             if p.is_dir() and not p.name.startswith(".") and (p / "dataset.json").exists():
-                out.append(json.loads((p / "dataset.json").read_text()))
+                out.append(json.loads((p / "dataset.json").read_text(encoding="utf-8")))
         return out
 
     @property

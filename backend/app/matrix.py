@@ -61,7 +61,7 @@ NG, MISMATCH, UNCERTAIN, RESTARTS, SUSPECT, UNUSABLE = 1, 2, 4, 8, 16, 32
 
 @lru_cache(maxsize=1)
 def settings() -> dict:
-    return {k: v for k, v in json.loads(SETTINGS_PATH.read_text()).items() if not k.startswith("_")}
+    return {k: v for k, v in json.loads(SETTINGS_PATH.read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 
 def _iso(t) -> str | None:

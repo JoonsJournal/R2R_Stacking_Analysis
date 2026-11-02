@@ -17,7 +17,7 @@ def test_files_and_shape(synth):
     row_counts = []
     for f in files:
         assert pat.match(f.name)
-        with f.open() as fh:
+        with f.open(encoding="utf-8", newline="") as fh:
             rows = list(csv.reader(fh))
         assert rows[0] == HEADER
         assert all(len(r) == 9 for r in rows)
@@ -46,9 +46,9 @@ def test_manifest_contents(synth, gen):
 
 def test_meta_files(synth):
     m = synth["manifest"]
-    rolls = list(csv.DictReader((synth["meta"] / "roll_map.csv").open()))
+    rolls = list(csv.DictReader((synth["meta"] / "roll_map.csv").open(encoding="utf-8", newline="")))
     assert len(rolls) == len({b["equip_id"] for b in m["bars"]}) * len(m["rolls"])
-    maint = list(csv.DictReader((synth["meta"] / "maintenance.csv").open()))
+    maint = list(csv.DictReader((synth["meta"] / "maintenance.csv").open(encoding="utf-8", newline="")))
     assert maint == [{"equip_id": eq, "date": j["date"], "bar_after": str(j["bar_after"]),
                       "note": "camera re-alignment (synthetic)"} for eq, j in m["epoch_jumps"].items()]
 
@@ -60,5 +60,5 @@ def test_deterministic(tmp_path, gen):
         meta.mkdir(parents=True)
         shutil.copytree(ROOT / "data" / "meta" / "pattern_nominal", meta / "pattern_nominal")
         gen.generate(tmp_path / name / "raw", meta, n_bars=40, n_layers=50)
-        outs.append("".join(f.read_text() for f in sorted((tmp_path / name / "raw").glob("*.csv"))))
+        outs.append("".join(f.read_text(encoding="utf-8") for f in sorted((tmp_path / name / "raw").glob("*.csv"))))
     assert outs[0] == outs[1]

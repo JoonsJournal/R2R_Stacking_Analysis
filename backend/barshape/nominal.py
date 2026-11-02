@@ -111,11 +111,11 @@ def load_dir(meta_dir: Path) -> dict[str, Nominal]:
     out: dict[str, Nominal] = {}
     legacy = meta_dir / "pattern_nominal.json"
     if legacy.exists():
-        out["synthetic_v0"] = Nominal.from_dict("synthetic_v0", json.loads(legacy.read_text()))
+        out["synthetic_v0"] = Nominal.from_dict("synthetic_v0", json.loads(legacy.read_text(encoding="utf-8")))
     d = meta_dir / "pattern_nominal"
     if d.is_dir():
         for p in sorted(d.glob("*.json")):
-            out[p.stem] = Nominal.from_dict(p.stem, json.loads(p.read_text()))
+            out[p.stem] = Nominal.from_dict(p.stem, json.loads(p.read_text(encoding="utf-8")))
     return out
 
 

@@ -5,6 +5,7 @@
 #   ./run.sh 8080 0.0.0.0 → other PCs on the network may connect
 set -e
 cd "$(dirname "$0")"
+export PYTHONUTF8=1  # UTF-8 for text I/O whatever the OS locale
 PORT="${1:-${R2R_PORT:-8000}}"
 HOST="${2:-${R2R_HOST:-127.0.0.1}}"
 

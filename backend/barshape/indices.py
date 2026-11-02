@@ -22,7 +22,7 @@ SHAPE_KINDS = ["tilt", "bow", "waist", "barrel", "zigzag", "parity", "twist", "p
 
 @lru_cache(maxsize=1)
 def thresholds() -> dict:
-    return json.loads(THRESHOLDS_PATH.read_text())
+    return json.loads(THRESHOLDS_PATH.read_text(encoding="utf-8"))
 
 
 def _centered(z: np.ndarray) -> tuple[np.ndarray, float, float]:

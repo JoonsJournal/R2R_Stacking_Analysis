@@ -3,7 +3,7 @@ UV ?= uv
 BACKEND := backend
 FRONTEND := frontend
 
-.PHONY: gen fixtures gen-stacker inspect api web serve test build install hooks e2e bundle
+.PHONY: lint gen fixtures gen-stacker inspect api web serve test build install hooks e2e bundle
 
 install: hooks
 	cd $(BACKEND) && $(UV) sync
@@ -40,9 +40,14 @@ bundle:
 web:
 	cd $(FRONTEND) && npm run dev
 
+# PYTHONWARNDEFAULTENCODING: text I/O without an explicit encoding fails the tests on any OS
 test:
-	cd $(BACKEND) && $(UV) run pytest -q
+	cd $(BACKEND) && PYTHONWARNDEFAULTENCODING=1 $(UV) run pytest -q
 	cd $(FRONTEND) && npm test
+
+lint:
+	cd $(BACKEND) && $(UV) run ruff check barshape app tests ../scripts
+	cd $(FRONTEND) && npm run lint
 
 # browser tests (Playwright, local Chrome): fixture dataset + API :8011 + Vite :5181
 e2e:

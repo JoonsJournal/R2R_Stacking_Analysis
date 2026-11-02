@@ -244,7 +244,7 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
                      "idle_min": IDLE_MIN, "changeover_min": CHANGEOVER_MIN, "short_block": list(SHORT_BLOCK[:3]) + [SHORT_BLOCK[3]]},
         "traps": traps, "expected": expected, "bars": bars,
     }
-    (out / "stacker_like_manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
+    (out / "stacker_like_manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
     return manifest
 
 

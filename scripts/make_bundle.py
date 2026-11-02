@@ -26,7 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOP = "R2R_Stacking_Analysis"
-OVERLAY = ["run.bat", "run.sh", ".gitattributes", ".vscode/tasks.json", ".vscode/extensions.json"]
+OVERLAY = ["run.bat", "run.sh", ".gitattributes", ".vscode/tasks.json", ".vscode/extensions.json", ".vscode/settings.json"]
 EXCLUDE_DIRS = {"node_modules", ".venv", "__pycache__", ".pytest_cache", "test-results", "playwright-report"}
 DATA_ONLY_GITKEEP = ("data/raw/", "data/datasets/", "data/incoming/", "data/processed/")
 EXCLUDE_FILES = ["*.zip", "StackerLayerData_*", ".DS_Store", "*.pyc"]

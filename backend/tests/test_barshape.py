@@ -44,7 +44,7 @@ def test_parse_filename():
 
 def test_read_bar_rejects_wrong_columns(tmp_path):
     p = tmp_path / "EQ01_BAR0001.csv"
-    p.write_text("Stacking_num,FP1_X\n1,0.0\n")
+    p.write_text("Stacking_num,FP1_X\n1,0.0\n", encoding="utf-8")
     with pytest.raises(io.RawFormatError):
         io.read_bar(p)
 
