@@ -67,7 +67,7 @@ jobs:
           if (-not $ok) { throw "server did not answer /api/health" }
           $main = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8123/
           if ($main.StatusCode -ne 200 -or $main.Content -notmatch "<div id=`"root`">") { throw "main page not served" }
-          $out = cmd.exe /c "cd /d $env:ROOT && run.bat 8123" 2>&1 | Out-String
+          $out = cmd.exe /c "cd /d $env:ROOT && call run.bat 8123" 2>&1 | Out-String
           Write-Host $out
           if ($LASTEXITCODE -eq 0) { throw "second run.bat on a busy port should fail" }
           if ($out -notmatch "run\.bat 8203") { throw "busy-port message missing" }

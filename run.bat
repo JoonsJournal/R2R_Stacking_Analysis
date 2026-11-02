@@ -31,10 +31,12 @@ cd backend
 echo Checking dependencies (uv sync) ...
 uv sync --frozen --no-dev --inexact
 if errorlevel 1 exit /b 1
-if exist "app\serve.py" (
-  uv run --no-sync python -m app.serve --host %HOST% --port %PORT%
-) else (
-  echo Open: http://%HOST%:%PORT%
-  uv run --no-sync uvicorn app.web:app --host %HOST% --port %PORT%
-)
-endlocal
+if not exist "app\serve.py" goto legacy
+uv run --no-sync python -m app.serve --host %HOST% --port %PORT%
+goto done
+:legacy
+echo Open: http://%HOST%:%PORT%
+uv run --no-sync uvicorn app.web:app --host %HOST% --port %PORT%
+:done
+rem pass the server's exit code on (busy port = 2)
+endlocal & exit /b %errorlevel%
