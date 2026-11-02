@@ -1,20 +1,19 @@
 @echo off
-rem R2R Bar Shape Analyzer - Windows launcher.
-rem   run.bat              -> http://127.0.0.1:8000 (this PC only)
-rem   run.bat 8080         -> port 8080
-rem   run.bat 8080 0.0.0.0 -> other PCs on the network may connect
+rem R2R Bar Shape Analyzer - Windows launcher (split mode: screen + API on two ports).
+rem   run.bat                      -> screen http://127.0.0.1:8010, API 127.0.0.1:8011 (ports.json)
+rem   run.bat 8010 8011            -> screen port, API port
+rem   run.bat 8010 8011 0.0.0.0    -> other PCs may open the screen (the API stays on 127.0.0.1)
+rem Environment: R2R_API_HOST=0.0.0.0 opens the API port too; R2R_MODE=single for one port.
 setlocal
 chcp 65001 >nul
 set PYTHONUTF8=1
 set PYTHONIOENCODING=utf-8
 cd /d "%~dp0"
 
-set "PORT=%~1"
-if "%PORT%"=="" set "PORT=%R2R_PORT%"
-if "%PORT%"=="" set "PORT=8000"
-set "HOST=%~2"
-if "%HOST%"=="" set "HOST=%R2R_HOST%"
-if "%HOST%"=="" set "HOST=127.0.0.1"
+set "ARGS="
+if not "%~1"=="" set "ARGS=%ARGS% --web-port %~1"
+if not "%~2"=="" set "ARGS=%ARGS% --api-port %~2"
+if not "%~3"=="" set "ARGS=%ARGS% --host %~3"
 
 where uv >nul 2>nul
 if errorlevel 1 (
@@ -32,9 +31,13 @@ echo Checking dependencies (uv sync) ...
 uv sync --frozen --no-dev --inexact
 if errorlevel 1 exit /b 1
 if not exist "app\serve.py" goto legacy
-uv run --no-sync python -m app.serve --host %HOST% --port %PORT%
+uv run --no-sync python -m app.serve%ARGS%
 goto done
 :legacy
+set "PORT=%~1"
+if "%PORT%"=="" set "PORT=8010"
+set "HOST=%~3"
+if "%HOST%"=="" set "HOST=127.0.0.1"
 echo Open: http://%HOST%:%PORT%
 uv run --no-sync uvicorn app.web:app --host %HOST% --port %PORT%
 :done
