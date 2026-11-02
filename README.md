@@ -36,10 +36,10 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 ### 0단계 — 받기 · 압축 풀기 · VS Code 로 실행 (Node·git 불필요)
 
-1. **받기**: GitHub 저장소의 **Releases** 에서 최신 `R2R_Stacking_Analysis_bundle_<버전>.zip` 을 받는다.
-   - 시험판은 `v0.4.0-rc1`(롤 매트릭스·Bar 화면 재구성), 백업은 `v0.3.1`(그 전 기준).
-   - "Source code (zip)" 이 아니라 **bundle zip** 을 받는다. 빌드된 화면(`frontend/dist`)과 실행 스크립트가 들어 있다.
-2. **압축 풀기**: 공백·한글이 없는 경로가 무난하다(예: `C:\work\R2R_Stacking_Analysis`). 클라우드 동기화 폴더(OneDrive 등)는 피한다.
+1. **받기**: GitHub 저장소의 **Releases** 에서 최신 **`R2R_Stacking_Analysis_bundle_<버전>.zip`** 을 받는다.
+   - 시험판은 `v0.4.0-rc2`(회사 파일 형식 대응), 백업은 `v0.3.1`(그 전 기준).
+   - ⚠ 자동으로 붙는 **"Source code (zip)" 은 받지 않는다** — 빌드된 화면(`frontend/dist`)이 없어 API 만 뜬다. **bundle zip** 에 화면과 실행 스크립트가 들어 있다.
+2. **압축 풀기**: **새 폴더**에 푼다. 예전 버전(특히 손으로 고친 rc1) 폴더는 덮어쓰지 말고 지운다. 공백·한글이 없는 경로가 무난하다(예: `C:\work\R2R_rc2`). 클라우드 동기화 폴더(OneDrive 등)는 피한다.
 3. **uv 설치(처음 한 번)**: PowerShell 에서 `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"` 를 실행하고 터미널을 다시 연다. macOS 는 `brew install uv` 를 쓴다. Python 3.12 는 uv 가 알아서 받는다.
 4. **VS Code** 로 압축을 푼 `R2R_Stacking_Analysis` 폴더를 연다(파일 → 폴더 열기). 추천 확장(Python)이 뜨면 설치한다.
 5. **실행**: `Ctrl+Shift+P` → **Tasks: Run Task** 에서 다음 중 하나를 고른다.
@@ -47,6 +47,9 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
    - **R2R: 실행(다른 PC 접속 허용)**: 0.0.0.0:8000 으로 띄우고, 터미널에 이 PC 의 IP 주소들을 출력한다. 같은 네트워크의 다른 PC 가 접속할 수 있으니 실데이터 반출 규정을 확인한다. Windows 방화벽 허용 창이 뜰 수 있다.
    - **R2R: 파일 점검(inspect)**: 경로를 물으면 zip·csv·폴더 경로를 붙여 넣는다. 요약만 출력한다(1단계).
 6. 첫 실행은 `uv sync` 가 패키지를 받느라 1~2분 걸린다. 터미널에 **`열 주소: http://127.0.0.1:8000`** 이 나오면 브라우저로 연다. 종료는 터미널에서 `Ctrl+C`.
+7. 터미널에 **"[주의] 화면 빌드(frontend/dist)가 없습니다"** 가 나오면 둘 중 하나: ① Releases Assets 의 bundle zip 을 받아 새 폴더에 풀기 ② Node.js 설치 후 `frontend` 폴더에서 `npm ci && npm run build`.
+
+**인코딩 (Windows 한글 환경 cp949)**: `run.bat`·VS Code 태스크·VS Code 터미널(`.vscode/settings.json`)은 `PYTHONUTF8=1` 을 자동으로 켠다. 다른 터미널에서 `uv run …` 을 직접 칠 때는 먼저 `set PYTHONUTF8=1`(cmd) 또는 `$env:PYTHONUTF8=1`(PowerShell). 코드는 모든 파일 I/O 에 인코딩을 명시하므로 꺼져 있어도 동작해야 하고, 콘솔에 못 찍는 글자는 `\uXXXX` 로 나온다.
 
 터미널로 직접 실행할 수도 있다(프로젝트 폴더에서):
 
@@ -80,6 +83,14 @@ run.bat 8080 0.0.0.0    :: 다른 PC 접속 허용
 ### 1단계 — 파일 점검 (`inspect`, 읽기 전용)
 
 웹에 올리기 전에 파일이 예상한 형식인지 본다. 화면에 표만 출력하고 아무것도 저장·전송하지 않는다.
+
+**먼저 원본 형식 진단** (zip 하나면 충분, Windows 는 `cd backend` 후):
+```bat
+uv run python -m barshape.inspect "C:\경로\StackerLayerData_….zip" --header   :: 첫 16바이트·BOM 수·구분자·컬럼별 실제 이름(숨은 문자 escape)→매핑·OK/다름
+uv run python -m barshape.inspect "C:\경로\StackerLayerData_….zip" --rows     :: 데이터 행 수·헤더/행 필드 수 분포(행 끝 쉼표)·처음 3행 원문·컬럼별 숫자 변환·StackTime 형식
+```
+- `--header` 에서 필수 컬럼(layer, time, FP1~FP4)이 모두 OK 여야 한다. "다름" 이면 그 줄의 실제 이름(`'\ufeff\ufeffLayerNumber'` 처럼 보임)을 그대로 적어 보낸다.
+- `--rows` 의 "필드 수 분포" 가 헤더보다 1 많으면 행 끝 쉼표다(정상 처리됨, D1 1-a `[확인필요]` 기록용).
 
 VS Code 에서는 태스크 **R2R: 파일 점검(inspect)** 을 실행하고, 경로를 물으면 붙여 넣는다(`--summary-only`). 탐색기에서 파일·폴더를 Shift+우클릭 → "경로로 복사" 하면 된다. 터미널에서는 아래와 같고, Windows 는 `cd backend` 다음 `uv run python -m barshape.inspect "C:\경로\폴더" --summary-only` 로 친다.
 
@@ -119,10 +130,10 @@ nominal         : default (기본값)
 | 열 | 읽는 법 | 기대값 / 다르면 |
 |---|---|---|
 | `equip` `product` `file_ts` `bar_no` | 파일명 파싱 결과. 품번 = **날짜 바로 앞 토큰**, 설비 = 그 앞 전부(밑줄 포함 가능) | 설비·품번이 뒤바뀌거나 잘리면 → 2단계 yaml `file_regex` |
-| `format` | 파일명·헤더로 판별한 포맷 | `stacker_fpvalue_v1`. 비어 있고 note 가 "격리: 파일명 규칙 불일치/헤더 불일치" 면 → yaml `file_regex` · `header` |
+| `format` | 파일명·헤더로 판별한 포맷 | `stacker_fpvalue_v1`. 비어 있고 note 가 "격리: 파일명 규칙 불일치/헤더 불일치" 면 → `--header` 로 실제 이름 확인 → yaml `file_regex` · `columns` |
 | `encoding` | 성공한 디코딩 | `utf-8-sig` 또는 `cp949`. "인코딩 판별 실패" 면 → yaml `encodings` 에 추가 |
 | `time_format` | StackTime 이 맞은 형식 후보 | 하나로 나와야 함. "StackTime 형식 판별 실패 (예: '…')" 면 그 예시를 보고 yaml `time_formats` 에 후보 추가 |
-| `row_order` | 파일 안 LayerNum 순서 | `desc`(헤더 다음이 마지막 층). 재시작 파일은 `mixed` 가 정상일 수 있음 |
+| `row_order` | 파일 안 층 번호 순서 | `desc`(헤더 다음이 마지막 층). 재시작 파일은 `mixed` 가 정상일 수 있음 |
 | `active_fp` | 값이 0/빈칸이 아닌 채널 | `FP1+FP2+FP3+FP4`. **FP5/FP6 이 나오면** 실제로 쓰이는 채널 → 설계 좌표를 `channel_xy_um` 에 넣어야 분해에 쓰인다 |
 | `segments` / `layers` | 재시작으로 나뉜 세그먼트 수와 각 층수 | 보통 `1` / `600`. `3` / `40+85+600` 이면 앞 두 개가 NG(중단분), 마지막이 유효 bar |
 | `dx_range` / `dy_range` | 유효 세그먼트의 DX/DY 범위(µm 가정) | 수백 µm 범위면 µm 로 보인다. 수만이면 단위(nm/px) 의심 |
@@ -161,7 +172,7 @@ nominal         : default (기본값)
 | 〃 | `channels` (FP1:TL, FP2:BL, FP3:TR, FP4:BR, FP5/6:null) | 카메라 배치가 다르면 |
 | 〃 | `channel_xy_um.FP5/FP6` | FP5/6 이 활성이고 설계 좌표를 알 때 (모르면 null 로 두면 무시) |
 | `backend/barshape/formats/stacker_fpvalue_v1.yaml` | `file_regex`, `container_regex` | 파일명 규칙이 다를 때 |
-| 〃 | `header`, `columns` | 컬럼 이름·순서가 다를 때 |
+| 〃 | `columns` (내부 이름 → 허용 이름 목록, 예 `layer: [LayerNumber, LayerNum]`) | 컬럼 이름이 다를 때 — 목록에 이름을 **추가**한다(순서는 상관없음) |
 | 〃 | `encodings`, `time_formats` | 인코딩·시각 문자열이 판별되지 않을 때 |
 | 〃 | `restart_policy` (`last_valid` / `all_ng`), `min_segment_layers` | 재시작 파일을 통째로 NG 로 볼 때 |
 | `backend/barshape/loader.json` | `roll_gap_minutes`, `roll_gap_basis`, `roll_split_on_bar_reset`, `epoch_merge_hours`, `keep_raw` | 롤 구분·epoch 병합·원본 보관 |
@@ -179,6 +190,20 @@ nominal         : default (기본값)
    - 롤은 정지 시간으로 **추정**된다(상단 주황 배지). inspect 요약의 빈 시간 분포를 보고 "정지 ≥ N분" 을 바꾸거나 [롤 분할/병합…] 으로 고친다. 보정은 데이터셋별 `rolls_override.json` 에 남고 재로드해도 유지된다.
    - 열 기준 [누적 층수] 는 웹 사용량 축이다. 중단분 시트를 웹 소비로 셀지(`backend/app/roll_matrix.json` `count_ng_layers_as_consumed`)와 층당 웹 길이(`pattern_pitch_mm`)는 현장 확인 후 설정한다.
 5. **③ Bar 뷰**: 셀을 눌러 bar 를 열고 Parity offset error(설계 오프셋 대비 짝−홀 잔차)·지수 카드를 본다. 값의 의미와 임계값은 [D2](docs/D2_shape_index_spec.md), 임계값은 합성 기준이라 재보정 필요(위 ⚠).
+
+### 문제 해결
+
+| 증상 (로드 요약·inspect note) | 원인 | 할 일 |
+|---|---|---|
+| 화면이 안 뜨고 API 만 응답 / "[주의] 화면 빌드가 없습니다" | Source code zip 을 받음 | bundle zip 을 새 폴더에 풀기, 또는 `frontend` 에서 `npm ci && npm run build` |
+| `UnicodeDecodeError: 'cp949' …` | 인코딩 미지정 실행(구버전) | rc2 이상 사용, `PYTHONUTF8=1` |
+| 격리: 파일명 규칙 불일치 | 파일명이 정규식과 다름 | inspect 표의 파일명을 보내 주기 → yaml `file_regex` |
+| 격리: 헤더 불일치 (필수 컬럼 없음 […] · 실제 헤더 […]) | 컬럼 이름이 허용 목록에 없음 | `--header` 결과의 실제 이름을 yaml `columns` 목록에 추가 |
+| 유효한 데이터 행 없음 — 사유 k개 (예: …행 '…') | 사유에 적힌 대로(층 번호 숫자 변환 실패, 필드 수 초과 등) | `--rows` 출력과 함께 보내 주기 |
+| 포트 8000 을 이미 다른 프로그램이 쓰고 있습니다 | 이미 실행 중이거나 다른 프로그램 | `run.bat 8080` |
+| 롤이 너무 잘게/크게 나뉨 | 정지 시간 기준(60분) | ② 의 "정지 ≥ N분" 또는 [롤 분할/병합…] |
+
+회사 형식을 집에서 재현하려면 `make fixtures`(= `scripts/gen_company_like.py`, 합성값·실형식 바이트)를 쓴다. 지난 오류의 원인은 [D1 1-b](docs/D1_data_schema.md).
 
 ### 실데이터 취급 주의
 

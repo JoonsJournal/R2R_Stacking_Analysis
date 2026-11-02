@@ -7,26 +7,55 @@
 
 ## 1. 두 입력 포맷
 
-포맷은 `backend/barshape/formats/*.yaml` 에 선언한다. 파일은 **파일명 정규식과 헤더가 둘 다** 맞는 포맷으로 판별하고, 어느 것도 맞지 않으면 추측하지 않고 격리한다.
+포맷은 `backend/barshape/formats/*.yaml` 에 선언한다. 파일은 **파일명 정규식이 맞고 필수 컬럼이 이름으로 모두 찾아지는** 포맷으로 판별하고, 어느 것도 맞지 않으면 추측하지 않고 격리한다. 컬럼은 순서가 아니라 이름(허용 이름 목록, 숨은 문자 제거·대소문자 무시)으로 찾는다.
 
 | 항목 | `stacker_fpvalue_v1` (실설비) | `synthetic_v0` (합성, `gen_synthetic.py`) |
 |---|---|---|
-| 묶음 | 일 단위 zip `StackerLayerData_{EQUIP}_{PRODUCT}_{YYYYMMDD}_FPValue.zip` (안에 csv 여러 개) | 없음 |
-| 파일 1개 | bar 1개: `StackerLayerData_{EQUIP}_{PRODUCT}_{YYYY-MM-DD HH_mm_ss}_Bar{N}_FPValue.csv` | `EQnn_BARnnnn.csv` |
-| 파일명 정규식 | `^StackerLayerData_(?P<equip>.+)_(?P<product>[^_]+)_(?P<ts>\d{4}-\d{2}-\d{2} \d{2}_\d{2}_\d{2})_Bar(?P<bar>\d+)_FPValue\.csv$` — PRODUCT = **날짜 바로 앞 토큰**(밑줄 없음), EQUIP = 그 앞 전부(greedy, 밑줄 가능), Bar 0패딩 없음, 공백 포함 | `^(?P<equip>EQ\d{2})_BAR(?P<bar>\d{4})\.csv$` |
-| 컬럼 | 15: `LayerNum, LayerGrad, FP1_DX, FP1_DY, …, FP6_DX, FP6_DY, StackTime` | 9: `Stacking_num, FP1_X, …, FP4_Y` |
+| 묶음 | 날짜 zip `StackerLayerData_{EQUIP}_{PRODUCT}_{YYYYMMDD}_FPValue.zip` 또는 기간 zip `…_{YYYYMMDD}_{YYYYMMDD}_FPValue.zip` (기간이 겹칠 수 있음 → 같은 bar 가 두 zip 에 있으면 중복 처리, 9절) | 없음 |
+| 파일 1개 | bar 1개: `StackerLayerData_{EQUIP}_{PRODUCT}_{YYYY-MM-DD HH:mm:ss}_Bar{N}_FPValue.csv` — zip 안 이름은 콜론 시각(Windows 파일명으로 쓸 수 없음 → zip 은 항상 메모리에서 읽음). 풀어서 저장된 `_`·`-` 시각도 허용 | `EQnn_BARnnnn.csv` |
+| 파일명 정규식 | `^StackerLayerData_ ?(?P<equip>.+)_ ?(?P<product>[^_]+)_ ?(?P<ts>\d{4}-\d{2}-\d{2}[ T]\d{2}[:_-]\d{2}[:_-]\d{2})_ ?Bar(?P<bar>\d+)_FPValue\.csv$` — PRODUCT = **날짜 바로 앞 토큰**(밑줄 없음), EQUIP = 그 앞 전부(greedy, 밑줄 가능), Bar 0패딩 없음, 밑줄 뒤 공백 1개 허용. 시각은 `file_ts_formats` 후보로 파싱 | `^(?P<equip>EQ\d{2})_BAR(?P<bar>\d{4})\.csv$` |
+| 컬럼 | 15: `LayerNumber, LayerGrade, FP1_DX, FP1_DY, …, FP6_DX, FP6_DY, StackTime` (허용 이름: layer = LayerNumber\|LayerNum, grade = LayerGrade\|LayerGrad). 필수: layer, time, FP1~FP4 | 9: `Stacking_num, FP1_X, …, FP4_Y` |
 | 행 순서 | 헤더 다음이 **마지막 층**, 맨 아래가 LayerNum 1 (내림차순). 끝에 빈 행 가능 | 오름차순 |
 | LayerGrad | 층 상태 A/B/C/D — 문자열로 보존만, 분석에 쓰지 않음 | 없음 |
 | StackTime | 모든 행에 있음 | 없음 (bar 번호가 순서) |
 | 품번 | 파일명 | 상수 `SYN` |
 | 설계값 대체 | `pattern_nominal/default.json` (UI "기본 설계값 사용 중") | `pattern_nominal/synthetic_v0.json` |
 
-**인코딩**: `encodings` 순서대로 시도(`utf-8-sig → cp949 → euc-kr`)하고 성공한 것을 기록한다.
+**인코딩·BOM**: `encodings` 순서대로 시도(`utf-8-sig → cp949 → euc-kr`)하고 성공한 것을 기록한다. 그 뒤 맨 앞의 U+FEFF 를 **개수와 무관하게** 모두 지운다(`decode_text`; 실파일은 BOM 2개). 헤더 이름은 U+FEFF·U+200B·U+00A0 제거 → strip → casefold 로 비교한다(`normalize_header`). content_hash 는 BOM 수와 무관하다.
+**한 경로**: 디코드 → `csv.reader` → 이름 매핑 → 값. 헤더 검사와 값 추출이 같은 행 목록을 쓴다(pandas 로 다시 읽지 않음). 데이터 행 끝의 빈 필드(행 끝 쉼표)는 무시하고, 값이 있는 초과 필드는 "필드 수가 헤더보다 많음" 으로 센다.
+**오류 메시지**: 헤더 불일치는 빠진 필수 컬럼의 허용 이름과 실제 헤더를 숨은 문자를 escape(`\ufeff`)해 나란히 보인다. 유효 행이 0 이면 사유별 개수와 첫 예시(행 번호·원문)를 보인다.
 **StackTime 형식**: `time_formats` 후보를 순서대로 시도해, 모든 행이 파싱되는 첫 후보를 쓴다(후보 안의 형식은 섞여도 됨: `.fff` 유무).
 - 기본 후보: `YYYY-MM-DD HH:mm:ss(.fff)`, `YYYY-MM-DD HH:mm`, `YYYY-MM-DD 오전/오후 h:mm:ss`, `YYYY/MM/DD HH:mm:ss`.
 - 파일명 시각과 첫 층 시각이 `time_warn_minutes`(30분) 넘게 다르면 경고한다.
 
-**행 정리**: 빈 행·전부 빈 칸인 행을 제거한다. LayerNum 이 숫자가 아닌 행과, 활성 채널 값이 빈 행은 경고와 함께 제외한다.
+**행 정리**: 빈 행·전부 빈 칸인 행(끝의 `,,,,` 행 포함)을 제거한다. 층 번호가 없거나 숫자가 아닌 행과, 활성 채널 값이 빈 행은 경고와 함께 제외한다.
+
+### 1-a. 회사 PC 에서 확인된 형식 (확인됨 2026-11-02, 값은 저장소에 없음)
+
+| 항목 | 확인 내용 |
+|---|---|
+| 파일명 | 날짜 zip·기간 zip 2종, 기간이 하루 겹침. zip 안 csv 이름은 콜론 시각 |
+| 헤더 이름 | `LayerNumber`, `LayerGrade` (이전 가정 `LayerNum`/`LayerGrad` 는 틀림 — 허용 이름으로 남김) |
+| BOM | UTF-8 BOM **2개**. 첫 16바이트 `ef bb bf ef bb bf 4c 61 79 65 72 4e 75 6d 62 65` |
+| 줄바꿈 | CRLF |
+| 실행 환경 | Windows 기본 인코딩 cp949 → 모든 텍스트 I/O 에 `encoding` 명시, 실행기에 `PYTHONUTF8=1` |
+| 회사 망 | npm 사용 가능 (`npm ci && npm run build` 로 화면 빌드 가능) |
+
+`[확인필요]` (다음 회사 테스트에서 `inspect --header` / `--rows` 로 확인):
+- 밑줄 뒤 공백(`_ Bar3` 같은 이름)이 실제로 있는가 — 지금은 허용만 함.
+- StackTime 의 정확한 형식(소수 초 유무).
+- 데이터 행 끝에 쉼표가 있는가(헤더보다 필드 1개 많음) — 아래 원인 ③ 의 가장 유력한 설명.
+
+### 1-b. 회사 테스트 오류의 원인 (2026-11-02, `scripts/gen_company_like.py` 로 재현)
+
+세 오류는 한 원인이 아니라 단계별로 겹쳐 있었다. HEAD(rc1)에서는 **이름 차이(LayerNum vs LayerNumber)가 먼저 걸리고**, 회사에서 이름을 고친 뒤에는 **`str.strip()` 이 지우지 못한 두 번째 BOM 때문에 계속 불일치**, 비교만 고친 뒤에는 **pandas 별도 경로 때문에 유효 행 0** 이었다.
+
+| 단계 | 증상 | 원인 | 수정 |
+|---|---|---|---|
+| 0 | 파일명 규칙 불일치 (csv 전부) | 시각 정규식이 `HH_mm_ss` 만 허용 — zip 안 이름은 `HH:mm:ss` | 시각 구분자 `[:_-]`, 기간 zip 정규식 |
+| ① | 헤더 불일치 | yaml 이 `LayerNum`/`LayerGrad` 를 기대, 실파일은 `LayerNumber`/`LayerGrade` | 허용 이름 목록으로 이름 매핑 |
+| ② | 이름을 고친 뒤에도 헤더 불일치 | utf-8-sig 는 BOM 1개만 지움. 남은 U+FEFF 는 `str.strip()` 이 지우지 않아 `'\ufeffLayerNumber'` 가 됨 (`return data.decode(enc), enc` 끝에 붙인 `.lstrip` 은 text 가 아니라 `enc` 에 적용됨) | `decode_text` 가 맨 앞 U+FEFF 를 모두 제거, `normalize_header` |
+| ③ | 비교만 고친 뒤 "유효한 데이터 행 없음" | 헤더 검사(손으로 split)와 값 추출(`pd.read_csv`)이 다른 경로. 데이터 행이 헤더보다 필드 1개 많으면(행 끝 쉼표) pandas 가 첫 컬럼을 index 로 써서 한 칸씩 밀리고 LayerNumber 자리에 LayerGrade 값이 들어가 전 행이 숫자 변환 실패 | `csv.reader` 한 경로, 빈 꼬리 필드 무시, 사유별 메시지 |
 
 ## 2. FP 채널 활성 판별
 
@@ -131,7 +160,7 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | FP5/FP6 사용 여부·설계 위치 | 자동 판별(예시는 전부 0), 좌표 없으면 무시 | `pattern_nominal/*.json` `channels`, `channel_xy_um` |
 | DX/DY 단위 | µm | `pattern_nominal/*.json` `unit` (메모) |
 | StackTime 문자열 형식 | 4가지 후보 | `formats/stacker_fpvalue_v1.yaml` `time_formats` |
-| 인코딩 | utf-8-sig → cp949 → euc-kr | 같은 yaml `encodings` |
+| 인코딩 | utf-8-sig → cp949 → euc-kr, BOM 은 개수와 무관하게 제거 (실파일 UTF-8 BOM 2개, 1-a) | 같은 yaml `encodings` |
 | 품번별 레버 암 a, b | 5000 µm 자리표시자 | `pattern_nominal/{품번}.json` `a_um`, `b_um` |
 | 품번별 홀짝 오프셋 | 짝수층 (−1100, 0) µm | 같은 파일 `parity_offset_um` |
 | 카메라 축 방향 | 모두 +X=MD, +Y=위 | 같은 파일 `axes` (메모) |
