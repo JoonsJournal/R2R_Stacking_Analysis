@@ -4,7 +4,7 @@ description: "합성 9컬럼 (Stacking_num, FP1_X … FP4_Y)"
 
 container_regex: null
 file_regex: '^(?P<equip>EQ\d{2})_BAR(?P<bar>\d{4})\.csv$'
-file_ts_format: null
+file_ts_formats: []
 
 columns:
   layer: Stacking_num

@@ -20,7 +20,7 @@ def test_equipment_codes_with_underscores(equip):
     assert (g["equip"], g["product"], g["bar"]) == (equip, "CL05A405MA5EU9B", "12")
     zg = formats.formats()["stacker_fpvalue_v1"].container_re.match(
         f"StackerLayerData_{equip}_CL05A405MA5EU9B_20261023_FPValue.zip").groupdict()
-    assert (zg["equip"], zg["product"], zg["date"]) == (equip, "CL05A405MA5EU9B", "20261023")
+    assert (zg["equip"], zg["product"], zg["date_from"], zg["date_to"]) == (equip, "CL05A405MA5EU9B", "20261023", None)
     raw = formats.read_bytes(fname(equip=equip), stacker_csv(runs=(30,)))
     assert raw.equip == equip and raw.product == "CL05A405MA5EU9B"
 
@@ -188,3 +188,26 @@ def test_inspect_noise_and_summary(tmp_path, capsys):
     out = capsys.readouterr().out
     first = out.split("\n\n")[0].splitlines()
     assert first[0].startswith("file") and any(l.startswith("sigma_resid") and ": 1." in l for l in first)
+
+
+# ---- company file names (2026-11-02): period zips, colon times, optional space after '_'
+
+@pytest.mark.parametrize("name, equip, product, d0, d1", [
+    ("StackerLayerData_3E18_CL05A405MA5EU9B_20261001_20261023_FPValue.zip", "3E18", "CL05A405MA5EU9B", "20261001", "20261023"),
+    ("StackerLayerData_3E18_CL05A405MA5EU9B_20261022_FPValue.zip", "3E18", "CL05A405MA5EU9B", "20261022", None),
+    ("StackerLayerData_3E18_ CL05A405MA5EU9B_20261001_20261023_FPValue.zip", "3E18", "CL05A405MA5EU9B", "20261001", "20261023"),
+    ("StackerLayerData_STK_02_A_CL05A405MA5EU9B_20261001_20261023_FPValue.zip", "STK_02_A", "CL05A405MA5EU9B", "20261001", "20261023"),
+])
+def test_container_names_single_date_and_period(name, equip, product, d0, d1):
+    spec, g = formats.match_container(name)
+    assert (g["equip"], g["product"], g["date_from"], g["date_to"]) == (equip, product, d0, d1)
+
+
+@pytest.mark.parametrize("ts", ["2026-10-09 15:35:54", "2026-10-09 15_35_54", "2026-10-09 15-35-54"])
+@pytest.mark.parametrize("equip, sep", [("3E18", "_"), ("STK_02_A", "_"), ("3E18", "_ ")])
+def test_csv_names_with_colon_underscore_dash_times(ts, equip, sep):
+    name = f"StackerLayerData_{equip}{sep}CL05A405MA5EU9B_{ts}_Bar1_FPValue.csv"
+    spec, g = formats.match_name(name)
+    assert spec.name == "stacker_fpvalue_v1"
+    assert (g["equip"], g["product"], g["bar"]) == (equip, "CL05A405MA5EU9B", "1")
+    assert formats.parse_file_ts(spec, g["ts"]) == datetime(2026, 10, 9, 15, 35, 54)

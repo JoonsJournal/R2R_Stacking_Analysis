@@ -98,11 +98,38 @@ class RawFile:
         return (self.equip, self.product, ts, self.bar_no)
 
 
+def _groups(m: re.Match) -> dict:
+    return {k: (v.strip() if isinstance(v, str) else v) for k, v in m.groupdict().items()}
+
+
 def match_name(name: str) -> tuple[FormatSpec, dict] | None:
+    """Format and name fields (equip, product, ts, bar) of a csv base name — loader and inspect alike."""
     for spec in formats().values():
         m = spec.file_re.match(name)
         if m:
-            return spec, m.groupdict()
+            return spec, _groups(m)
+    return None
+
+
+def match_container(name: str) -> tuple[FormatSpec, dict] | None:
+    """Format and fields (equip, product, date_from, date_to) of an archive name, or None."""
+    base = PurePosixPath(name.replace("\\", "/")).name
+    for spec in formats().values():
+        if spec.container_re and (m := spec.container_re.match(base)):
+            return spec, _groups(m)
+    return None
+
+
+def parse_file_ts(spec: FormatSpec, ts: str) -> datetime | None:
+    """File-name time with the format's candidates (':' / '_' / '-' separators)."""
+    cands = spec.get("file_ts_formats") or ([spec.get("file_ts_format")] if spec.get("file_ts_format") else [])
+    for f in cands:
+        try:
+            return datetime.strptime(ts, f)
+        except ValueError:
+            continue
+    if cands:
+        raise QuarantineError(f"파일명 시각 형식 판별 실패 ({ts!r})")
     return None
 
 
@@ -222,9 +249,7 @@ def read_bytes(name: str, data: bytes, source: str | None = None) -> RawFile:
     if cols.get("time"):
         time, tfmt = parse_time(df[cols["time"]], spec.get("time_formats") or [])
 
-    file_ts = None
-    if spec.get("file_ts_format") and "ts" in g:
-        file_ts = datetime.strptime(g["ts"], spec.get("file_ts_format"))
+    file_ts = parse_file_ts(spec, g["ts"]) if g.get("ts") else None
     product = g.get("product") if spec.get("product_from") == "filename" else spec.get("product", "-")
     order = _row_order(layer)
     if order != spec.get("row_order"):
