@@ -2,7 +2,9 @@
 
 다른 PC·다른 세션에서 이어서 작업할 때 먼저 읽는다. 실데이터 관련 내용(파일·설비·데이터셋 정보)은 여기에 적지 않는다.
 
-기준 시점: 2026-11-02
+기준 시점: 2026-11-03
+
+**회사 배정 포트: web 8010, api 8011** (확인됨 2026-11-03). 값은 루트 `ports.json` 한 곳에 있다(e2e 18010 / 18011).
 
 ## 브랜치·태그·릴리스
 
@@ -13,6 +15,7 @@
 
   | 태그 | 가리키는 곳 | 내용 |
   |---|---|---|
+  | `v0.4.0-rc3` | `feat/roll-matrix` (`git rev-list -n1 v0.4.0-rc3`) | 시험판(prerelease) — 회사 배정 포트 8010/8011, 분리 모드 |
   | `v0.4.0-rc2` | `feat/roll-matrix` 의 `8716418` | 시험판(prerelease) — 회사 파일 형식 대응 |
   | `v0.4.0-rc1` | `feat/roll-matrix` 의 `99181d2` | 시험판(prerelease) — 회사 PC 에서 형식 오류, rc2 로 대체 |
   | `v0.3.1` | main `3818a6c` | 회사 실데이터 테스트 기준(백업) |
@@ -20,12 +23,23 @@
   | `v0.2-engine` | — | 사용자가 의도적으로 옮긴 것. 그대로 둔다 |
 
 - GitHub Releases
-  - `v0.4.0-rc2`·`v0.4.0-rc1`(prerelease)와 `v0.3.1` 에 `R2R_Stacking_Analysis_bundle_<버전>.zip` 이 올라가 있다.
+  - `v0.4.0-rc3`·`v0.4.0-rc2`·`v0.4.0-rc1`(prerelease)와 `v0.3.1` 에 `R2R_Stacking_Analysis_bundle_<버전>.zip` 이 올라가 있다.
   - 묶음 안에는 소스, 빌드된 화면, run.bat/run.sh, .vscode 가 들어 있다. 실데이터는 없다.
   - `v0.3.1` 은 시험판이 아닌 유일한 릴리스라서 GitHub 에 "Latest" 로 표시된다.
   - 묶음 만들기: `make bundle REF=<태그> VERSION=<태그>`. 결과는 `release/` 에 생기고 git 에서 제외된다.
 
 ## feat/roll-matrix 에서 끝난 것
+
+**회사 배정 포트·분리 모드 (rc3, 2026-11-03)**
+
+- `python -m app.serve` 기본 = 분리 모드: 화면 8010(`app/proxy.py`, dist + `/api/*` 를 API 로 스트리밍 프록시) · API 8011(127.0.0.1 내부).
+  - 감독 프로세스가 두 자식을 띄운다. 한쪽이 죽으면 다른 쪽도 끄고, Ctrl+C 한 번에 둘 다 끈다. 자식은 감독 pid 를 감시해 고아로 남지 않는다.
+  - 포트 사용 중이면 "화면 포트 8010 …" / "API 포트 8011 …" 로 어느 쪽인지 밝히고 종료 코드 2.
+  - CORS 는 기본 없음. `--api-host 0.0.0.0`(`R2R_API_HOST`)일 때만 화면 주소를 허용한다.
+  - 한 포트 모드는 `--mode single --port N` 으로 유지.
+- `run.bat` / `run.sh [화면포트] [API포트] [host]`, 인자 없으면 8010/8011 · 127.0.0.1. 개발 `make api` 8011 · `make web` 8010, e2e 18011 / 18010.
+- 테스트 `tests/test_split.py`(SSE 순서·분할 도착, 64 MB 업로드, 포트 사용 중, 한쪽 종료, 감독 kill, Ctrl+C, CORS). CI Windows 스모크는 인자 없는 run.bat.
+- 문서: D1 13절, README(접속 주소 `http://<서버IP>:8010`, 방화벽 8010 인바운드).
 
 **회사 파일 형식 대응 (rc2, 2026-11-02)**
 
@@ -73,8 +87,8 @@
 
 **실행**
 
-- `uv run python -m app.serve [--host] [--port]` 로 API 와 화면을 한 포트에 띄운다. 환경변수 `R2R_HOST` / `R2R_PORT` 도 쓸 수 있다.
-- `run.bat` / `run.sh [포트] [호스트]` 로도 실행한다.
+- `uv run python -m app.serve` = 분리 모드(화면 8010 · API 8011). 환경변수 `R2R_MODE`, `R2R_WEB_PORT`, `R2R_API_PORT`, `R2R_HOST`, `R2R_API_HOST`.
+- `run.bat` / `run.sh [화면포트] [API포트] [호스트]` 로도 실행한다.
 - `.vscode/tasks.json` 에 태스크 세 개가 있다: 실행(이 PC만), 실행(다른 PC 접속 허용), 파일 점검.
 
 **설정·문서**
@@ -87,12 +101,12 @@
 
 ## 남은 일 / 다음에 할 것
 
-1. 회사 PC 에서 rc2 를 새 폴더에 풀어 다시 테스트하고 결과를 반영한다.
+1. 회사 PC 에서 rc3 를 새 폴더에 풀어 다시 테스트하고 결과를 반영한다.
    - `inspect --header` / `--rows` 출력으로 D1 1-a `[확인필요]`(밑줄 뒤 공백, StackTime 형식, 행 끝 쉼표)를 확정한다.
    - 로드 소요 시간을 기록한다(목표 30 s, GitHub Windows 러너에서는 합성 61파일에 48 s).
    - 롤 정지 기준을 정한다.
    - D1 10절의 미확인 설정값을 채운다: FP5/6, 단위, StackTime 형식, 품번별 a·b, 홀짝 오프셋, `layer_thickness_um`, `pattern_pitch_mm`, `count_ng_layers_as_consumed`.
-2. `run.bat` 과 릴리스 묶음은 GitHub Windows 러너에서 CI 로 실행을 확인한다. 회사 PC(cp949 콘솔)에서의 확인은 rc2 테스트로 한다.
+2. `run.bat` 과 릴리스 묶음은 GitHub Windows 러너에서 CI 로 실행을 확인한다. 회사 PC(cp949 콘솔)에서의 확인은 rc3 테스트로 한다. 방화벽은 8010 인바운드만 연다.
 3. 1280×800 에서 기울기가 큰 bar 는 XY ×200 일 때 3D 높이를 약 57% 만 채운다. [XY 맞춤] 을 누르면 80% 가 된다.
 4. 테스트가 끝나면 `feat/roll-matrix` 를 main 에 병합하고 annotated 태그를 단 뒤 `git push origin --tags` 한다. 사용자 승인을 받은 뒤에만 한다.
 
@@ -103,8 +117,9 @@ git fetch && git checkout feat/roll-matrix && git log --oneline main..feat/roll-
 make install          # uv sync + npm install + git 훅
 make test             # pytest + vitest
 make e2e              # Playwright (로컬 Chrome, 고정 fixture 데이터셋)
-make api   # :8000
-make web   # :5173
+make api   # :8011 (ports.json api)
+make web   # :8010 (ports.json web, /api → 8011)
+make serve # 분리 모드 8010 / 8011
 ```
 
 작업 규칙은 `CLAUDE.md` 를 따른다. 단계마다 테스트·build·lint 를 통과시킨 뒤 커밋하고 push 한다. 태그는 annotated 로 만든다.
