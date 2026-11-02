@@ -60,15 +60,23 @@ def test_bundle_check_requires_the_built_screen(tmp_path):
     spec = importlib.util.spec_from_file_location("make_bundle", root / "scripts" / "make_bundle.py")
     mb = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mb)
-    good, bad = tmp_path / "good.zip", tmp_path / "bad.zip"
-    with zipfile.ZipFile(good, "w") as z:
-        for n in ("frontend/dist/index.html", "frontend/dist/assets/index-abc.js", "backend/app/web.py"):
-            z.writestr(f"{mb.TOP}/{n}", "x")
-    with zipfile.ZipFile(bad, "w") as z:  # e.g. GitHub 'Source code (zip)' or a stripped .js
-        z.writestr(f"{mb.TOP}/frontend/dist/index.html", "x")
-        z.writestr(f"{mb.TOP}/backend/app/web.py", "x")
-    assert mb.check_bundle(good) == []
-    assert mb.check_bundle(bad) == ["frontend/dist/assets/*.js 없음"]
+    work = '{"web": 8010, "api": 8011, "e2e_web": 18010, "e2e_api": 18011}'
+
+    def bundle(name, files):
+        with zipfile.ZipFile(tmp_path / name, "w") as z:
+            for n, body in files.items():
+                z.writestr(f"{mb.TOP}/{n}", body)
+        return tmp_path / name
+
+    screen = {"frontend/dist/index.html": "x", "frontend/dist/assets/index-abc.js": "x", "backend/app/web.py": "x"}
+    assert mb.check_bundle(bundle("good.zip", {**screen, "ports.json": work})) == []
+    # e.g. GitHub 'Source code (zip)' or a stripped .js
+    no_js = {k: v for k, v in screen.items() if not k.endswith(".js")}
+    assert mb.check_bundle(bundle("no_js.zip", {**no_js, "ports.json": work})) == ["frontend/dist/assets/*.js 없음"]
+    assert mb.check_bundle(bundle("no_ports.zip", screen)) == ["ports.json 없음"]
+    other = '{"web": 8000, "api": 8011}'
+    problems = mb.check_bundle(bundle("other_ports.zip", {**screen, "ports.json": other}))
+    assert len(problems) == 1 and "회사 배정값이 아님" in problems[0] and "'web': 8000" in problems[0]
 
 
 def test_make_bundle_fails_without_frontend_build(tmp_path, monkeypatch):
@@ -85,3 +93,16 @@ def test_make_bundle_fails_without_frontend_build(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="dist"):
         mb.build("HEAD", "test", tmp_path)
     assert list(tmp_path.glob("*.zip")) == []
+
+
+def test_ports_file_and_env_override(monkeypatch, tmp_path):
+    from app import ports
+    assert ports.load() == {"web": 8010, "api": 8011, "e2e_web": 18010, "e2e_api": 18011}  # repo ports.json
+    monkeypatch.delenv("R2R_WEB_PORT", raising=False)
+    monkeypatch.delenv("R2R_API_PORT", raising=False)
+    assert (ports.web_port(), ports.api_port()) == (8010, 8011)
+    monkeypatch.setenv("R2R_WEB_PORT", "9010")
+    monkeypatch.setenv("R2R_API_PORT", "9011")
+    assert (ports.web_port(), ports.api_port()) == (9010, 9011)
+    monkeypatch.setattr(ports, "PORTS_FILE", tmp_path / "missing.json")  # a bundle without the file
+    assert ports.load()["web"] == 8010

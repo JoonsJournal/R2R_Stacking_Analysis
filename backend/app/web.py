@@ -1,7 +1,7 @@
 """Single-port deployment: the API under /api and the built frontend (frontend/dist) at /.
 
-For PCs without Node: build the frontend elsewhere (`npm run build`), copy frontend/dist, then
-`uv run uvicorn app.web:app --port 8000` and open http://localhost:8000.
+Started by `python -m app.serve --mode single [--port N]` (default port: ports.json web). The split mode
+(app.proxy, the default) serves the same pages and forwards /api to a separate API process instead.
 """
 
 from __future__ import annotations

@@ -150,7 +150,8 @@ export interface JobSnapshot {
   summary: LoadSummary | null;
 }
 
-export const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
+// always same-origin: the dev proxy (vite), app.web (single) or app.proxy (split) forward /api — no CORS
+export const BASE = '/api';
 const cache = new Map<string, Promise<unknown>>();
 
 export function get<T>(path: string): Promise<T> {

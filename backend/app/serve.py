@@ -1,8 +1,8 @@
 """One-port launcher (Windows / macOS / Linux): API under /api + the built frontend (frontend/dist).
 
-    uv run python -m app.serve [--host 127.0.0.1] [--port 8000]
+    uv run python -m app.serve [--host 127.0.0.1] [--port N]
 
-Defaults come from the environment variables R2R_HOST / R2R_PORT, then 127.0.0.1:8000.
+Defaults come from the environment variables R2R_HOST / R2R_PORT, then 127.0.0.1 and ports.json web (8010).
 --host 0.0.0.0 lets other PCs on the network connect; the addresses of this PC are printed.
 """
 
@@ -13,6 +13,8 @@ import errno
 import os
 import socket
 import sys
+
+from . import ports
 
 
 def local_ips() -> list[str]:
@@ -56,8 +58,8 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="python -m app.serve", description="R2R Bar Shape Analyzer — API + 화면을 한 포트로 실행")
     p.add_argument("--host", default=os.environ.get("R2R_HOST", "127.0.0.1"),
                    help="접속 허용 주소 (기본 127.0.0.1 = 이 PC만, 0.0.0.0 = 다른 PC 접속 허용; 환경변수 R2R_HOST)")
-    p.add_argument("--port", type=int, default=int(os.environ.get("R2R_PORT", "8000")),
-                   help="포트 (기본 8000; 환경변수 R2R_PORT)")
+    p.add_argument("--port", type=int, default=int(os.environ.get("R2R_PORT") or ports.web_port()),
+                   help="포트 (기본 ports.json web = 8010; 환경변수 R2R_PORT)")
     return p.parse_args(argv)
 
 

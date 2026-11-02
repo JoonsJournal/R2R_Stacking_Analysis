@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -26,7 +27,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOP = "R2R_Stacking_Analysis"
-OVERLAY = ["run.bat", "run.sh", ".gitattributes", ".vscode/tasks.json", ".vscode/extensions.json", ".vscode/settings.json"]
+WORK_PORTS = {"web": 8010, "api": 8011}  # ports assigned on the work PC — a bundle must default to them
+OVERLAY = ["run.bat", "run.sh", "ports.json", ".gitattributes", ".vscode/tasks.json", ".vscode/extensions.json", ".vscode/settings.json"]
 EXCLUDE_DIRS = {"node_modules", ".venv", "__pycache__", ".pytest_cache", "test-results", "playwright-report"}
 DATA_ONLY_GITKEEP = ("data/raw/", "data/datasets/", "data/incoming/", "data/processed/")
 EXCLUDE_FILES = ["*.zip", "StackerLayerData_*", ".DS_Store", "*.pyc"]
@@ -94,10 +96,22 @@ def build(ref: str, version: str, out_dir: Path) -> Path:
 
 
 def check_bundle(zip_path: Path) -> list[str]:
-    """Problems of a release zip: the built screen must be inside (index.html + assets/*.js)."""
+    """Problems of a release zip: the built screen (index.html + assets/*.js) and ports.json with the
+    work-PC ports must be inside."""
     with zipfile.ZipFile(zip_path) as z:
         names = set(z.namelist())
+        ports_raw = z.read(f"{TOP}/ports.json") if f"{TOP}/ports.json" in names else None
     problems = []
+    if ports_raw is None:
+        problems.append("ports.json 없음")
+    else:
+        try:
+            ports = json.loads(ports_raw.decode("utf-8"))
+        except ValueError:
+            ports = {}
+        bad = {k: ports.get(k) for k, v in WORK_PORTS.items() if ports.get(k) != v}
+        if bad:
+            problems.append(f"ports.json 의 기본 포트가 회사 배정값이 아님 {bad} (기대 {WORK_PORTS})")
     if f"{TOP}/frontend/dist/index.html" not in names:
         problems.append("frontend/dist/index.html 없음")
     if not any(n.startswith(f"{TOP}/frontend/dist/assets/") and n.endswith(".js") for n in names):
