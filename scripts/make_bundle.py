@@ -61,7 +61,10 @@ def build(ref: str, version: str, out_dir: Path) -> Path:
         nm = ROOT / "frontend" / "node_modules"
         if not nm.is_dir():
             raise SystemExit("frontend/node_modules 가 없습니다 — 먼저 frontend 에서 npm install")
-        os.symlink(nm, fe / "node_modules", target_is_directory=True)
+        try:
+            os.symlink(nm, fe / "node_modules", target_is_directory=True)
+        except OSError:  # Windows without symlink privilege: a directory junction does the same here
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(fe / "node_modules"), str(nm)], check=True, capture_output=True)
         print(f"frontend build ({ref})")
         run(["npm", "run", "build"], fe)
         if not (fe / "dist" / "index.html").exists():
