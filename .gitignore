@@ -35,3 +35,6 @@ frontend/playwright-report/
 
 # release bundles (make bundle)
 release/
+
+# company-format fixture (scripts/gen_company_like.py; zips never enter git)
+tests/fixtures/company_like/

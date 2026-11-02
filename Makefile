@@ -3,7 +3,7 @@ UV ?= uv
 BACKEND := backend
 FRONTEND := frontend
 
-.PHONY: gen gen-stacker inspect api web serve test build install hooks e2e bundle
+.PHONY: gen fixtures gen-stacker inspect api web serve test build install hooks e2e bundle
 
 install: hooks
 	cd $(BACKEND) && $(UV) sync
@@ -14,6 +14,9 @@ hooks:
 
 gen:
 	cd $(BACKEND) && $(UV) run python ../scripts/gen_synthetic.py
+
+fixtures:
+	cd $(BACKEND) && $(UV) run python ../scripts/gen_company_like.py
 
 gen-stacker:
 	cd $(BACKEND) && $(UV) run python ../scripts/gen_stacker_like.py
