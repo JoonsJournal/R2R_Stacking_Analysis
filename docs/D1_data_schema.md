@@ -215,3 +215,18 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 
 `layer_disp`: 층 1행. `uid`, `layer_idx`, `l1_x..l4_y`(정규 모서리 변위, 설계 오프셋 제거 후), 분해 파라미터, `outlier_corner`, `grade`.
 `epoch_table`: 경계 1행. `equip_id`, `epoch_id`, `bar_after`, `boundary_time`, `interval_lo`, `interval_hi`, `source`, `confirmed_by_detection`, `detected_in`, `evidence`(품번→근거), `jump_um`.
+
+## 13. 실행 구조와 포트 (회사 배정 포트 확인됨 2026-11-03)
+
+**회사 배정 포트: web 8010, api 8011.** 값은 저장소 루트 `ports.json` 한 곳에 있다. 백엔드 `app/ports.py`, vite, Playwright, Makefile, `make_bundle` 검사가 모두 이 파일을 읽는다. bundle 은 이 파일이 없거나 값이 8010/8011 이 아니면 만들어지지 않는다.
+
+| 모드 | 프로세스 | 포트 | 쓰임 |
+|---|---|---|---|
+| split (기본) | 감독 `app.serve` → API `app.main` + 화면 `app.proxy` | 화면 8010(`--host`), API 8011(`--api-host`, 기본 127.0.0.1) | run.bat / run.sh / VS Code 태스크 / `make serve` |
+| single | `app.web` (API 를 `/api` 에 mount) | 8010 (`--port`) | `--mode single`, 구버전과 같은 한 포트 |
+| 개발 | uvicorn `app.main` + vite | API 8011, vite 8010 (`/api` → 8011 프록시) | `make api` + `make web` |
+| e2e | uvicorn `app.main` + vite | API 18011, vite 18010 | `make e2e` (회사 포트와 겹치지 않음) |
+
+- 브라우저는 항상 같은 출처의 `/api` 만 부른다(`frontend/src/api.ts` `BASE = '/api'`). 그래서 CORS 는 기본으로 꺼져 있다. `--api-host 0.0.0.0` 일 때만 감독이 화면 출처(`http://127.0.0.1|localhost|<IP>:8010`)를 `R2R_CORS_ORIGINS` 로 API 에 넘긴다.
+- 프록시는 요청·응답 본문을 스트리밍으로 전달한다. 큰 업로드를 메모리에 쌓지 않고, 로드 진행 SSE(`/api/load/{job}/events`)도 이벤트 단위로 전달한다(`tests/test_split.py`).
+- 한쪽 프로세스가 끝나면 다른 쪽을 종료한다. 자식은 감독의 stdin 파이프가 닫히면 스스로 끝나므로, 감독이 강제 종료돼도 포트를 잡은 고아가 남지 않는다.

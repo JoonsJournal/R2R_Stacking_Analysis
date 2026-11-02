@@ -12,20 +12,22 @@ R2R MLCC 적층 설비의 피듀셜 마크 4점 좌표(카메라별 상대좌표
 ```bash
 make install   # backend uv sync + frontend npm install
 make gen       # 합성 CSV 240개 → data/raw/, meta → data/meta/
-make api       # FastAPI  http://localhost:8000  (최초 기동 시 지수 계산 ~5 s, 이후 parquet 캐시)
-make web       # Vite     http://localhost:5173  (/api → :8000 프록시)
+make api       # FastAPI  http://127.0.0.1:8011  (최초 기동 시 지수 계산 ~5 s, 이후 parquet 캐시)
+make web       # Vite     http://localhost:8010  (/api → :8011 프록시)
 make test      # pytest (생성기·지수 엔진·API) + vitest (브러시 로직, TZ=Asia/Seoul)
-make e2e       # Playwright (로컬 Chrome): 고정 fixture 데이터셋으로 기간 브러시 — 서울·UTC 브라우저 시간대
+make e2e       # Playwright (로컬 Chrome, 화면 :18010 · API :18011): 고정 fixture 데이터셋 — 서울·UTC 브라우저 시간대
 make build     # 프론트 프로덕션 빌드
-make serve     # 한 포트(8000)로 API(/api) + 빌드된 프론트 — 실행 시 Node 불필요 (= uv run python -m app.serve)
+make serve     # 분리 모드: 화면 :8010 (빌드된 프론트 + /api 프록시) · API :8011 — 실행 시 Node 불필요 (= ./run.sh)
 make bundle    # 릴리스 묶음 zip → release/ (소스 + frontend/dist + run.bat/run.sh + .vscode)
 make gen-stacker   # 실설비 형식 합성 파일 → data/stacker_like/upload (함정 포함, 정답 manifest)
 make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 ```
 
+포트는 저장소 루트의 `ports.json` 한 곳에서 정한다: **web 8010 · api 8011 (회사 배정 포트)**, e2e 18010 · 18011. 백엔드(`app/ports.py`)·vite·Playwright·Makefile·묶음 검사가 모두 이 파일을 읽고, 환경변수 `R2R_WEB_PORT` / `R2R_API_PORT` 가 우선한다.
+
 브라우저에서 (bar 번호는 seed 20261029 의 현재값 — 기준은 `data/meta/synthetic_manifest.json` 의 `acceptance_bars`, `epoch_jumps`, `waist_episodes`):
-- **③ Bar 3D** `http://localhost:5173/bar/EQ03/44` — 합성 정답 tilt(15 µm/100층, 35°) + waist(−45 ppm).
-- **② 롤 보기** `http://localhost:5173/roll/EQ03` — 롤 매트릭스(행 = 롤, 열 = 롤 안 위치, bar 1 오른쪽). 합성 데이터셋의 롤은 `data/meta/roll_map.csv` 를 따른다(배지 "roll_map.csv", 정지 시간 재추정·수동 보정 비활성).
+- **③ Bar 3D** `http://localhost:8010/bar/EQ03/44` — 합성 정답 tilt(15 µm/100층, 35°) + waist(−45 ppm).
+- **② 롤 보기** `http://localhost:8010/roll/EQ03` — 롤 매트릭스(행 = 롤, 열 = 롤 안 위치, bar 1 오른쪽). 합성 데이터셋의 롤은 `data/meta/roll_map.csv` 를 따른다(배지 "roll_map.csv", 정지 시간 재추정·수동 보정 비활성).
 - **③ Bar 3D** 는 매트릭스 셀을 누르면 열린다.
 
 `data/raw/` 에 합성 CSV(`EQnn_BARnnnn.csv`)를 넣고 `POST /datasets/scan?force=true` 하면 재계산된다. 실설비 파일은 아래 순서로 ① 화면에서 올린다.
@@ -37,16 +39,23 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 ### 0단계 — 받기 · 압축 풀기 · VS Code 로 실행 (Node·git 불필요)
 
 1. **받기**: GitHub 저장소의 **Releases** 에서 최신 **`R2R_Stacking_Analysis_bundle_<버전>.zip`** 을 받는다.
-   - 시험판은 `v0.4.0-rc2`(회사 파일 형식 대응), 백업은 `v0.3.1`(그 전 기준).
+   - 시험판은 `v0.4.0-rc3`(회사 배정 포트 8010/8011, 분리 모드), 백업은 `v0.3.1`(그 전 기준).
    - ⚠ 자동으로 붙는 **"Source code (zip)" 은 받지 않는다** — 빌드된 화면(`frontend/dist`)이 없어 API 만 뜬다. **bundle zip** 에 화면과 실행 스크립트가 들어 있다.
-2. **압축 풀기**: **새 폴더**에 푼다. 예전 버전(특히 손으로 고친 rc1) 폴더는 덮어쓰지 말고 지운다. 공백·한글이 없는 경로가 무난하다(예: `C:\work\R2R_rc2`). 클라우드 동기화 폴더(OneDrive 등)는 피한다.
+2. **압축 풀기**: **새 폴더**에 푼다. 예전 버전(특히 손으로 고친 rc1) 폴더는 덮어쓰지 말고 지운다. 공백·한글이 없는 경로가 무난하다(예: `C:\work\R2R_rc3`). 클라우드 동기화 폴더(OneDrive 등)는 피한다.
 3. **uv 설치(처음 한 번)**: PowerShell 에서 `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"` 를 실행하고 터미널을 다시 연다. macOS 는 `brew install uv` 를 쓴다. Python 3.12 는 uv 가 알아서 받는다.
 4. **VS Code** 로 압축을 푼 `R2R_Stacking_Analysis` 폴더를 연다(파일 → 폴더 열기). 추천 확장(Python)이 뜨면 설치한다.
 5. **실행**: `Ctrl+Shift+P` → **Tasks: Run Task** 에서 다음 중 하나를 고른다.
-   - **R2R: 실행(이 PC만)**: http://127.0.0.1:8000 에서 이 PC 만 접속한다. 기본은 이것.
-   - **R2R: 실행(다른 PC 접속 허용)**: 0.0.0.0:8000 으로 띄우고, 터미널에 이 PC 의 IP 주소들을 출력한다. 같은 네트워크의 다른 PC 가 접속할 수 있으니 실데이터 반출 규정을 확인한다. Windows 방화벽 허용 창이 뜰 수 있다.
+   - **R2R: 실행(이 PC만)**: 화면 http://127.0.0.1:8010, API 127.0.0.1:8011(내부). 이 PC 에서만 접속한다. 기본은 이것.
+   - **R2R: 실행(다른 PC 접속 허용)**: 화면을 0.0.0.0:8010 으로 띄우고 이 PC 의 IP 주소들을 출력한다. **다른 PC 의 사용자는 `http://<서버IP>:8010` 으로 접속**한다. API(8011)는 127.0.0.1 에 그대로 있어 화면 서버를 거쳐서만 쓰인다. 실데이터 반출 규정을 확인하고, 방화벽은 8010 인바운드만 연다(아래).
    - **R2R: 파일 점검(inspect)**: 경로를 물으면 zip·csv·폴더 경로를 붙여 넣는다. 요약만 출력한다(1단계).
-6. 첫 실행은 `uv sync` 가 패키지를 받느라 1~2분 걸린다. 터미널에 **`열 주소: http://127.0.0.1:8000`** 이 나오면 브라우저로 연다. 종료는 터미널에서 `Ctrl+C`.
+6. 첫 실행은 `uv sync` 가 패키지를 받느라 1~2분 걸린다. 터미널에 아래가 나오면 **화면 주소**를 브라우저로 연다. 종료는 터미널에서 `Ctrl+C` 한 번(화면·API 함께 종료).
+   ```
+   R2R Bar Shape Analyzer
+     화면: http://127.0.0.1:8010 (사용자는 이 주소로 접속)
+     API: http://127.0.0.1:8011 (내부)
+     (프로세스: 감독 … · API … · 화면 …)
+     종료: Ctrl+C (화면·API 함께 종료)
+   ```
 7. 터미널에 **"[주의] 화면 빌드(frontend/dist)가 없습니다"** 가 나오면 둘 중 하나: ① Releases Assets 의 bundle zip 을 받아 새 폴더에 풀기 ② Node.js 설치 후 `frontend` 폴더에서 `npm ci && npm run build`.
 
 **인코딩 (Windows 한글 환경 cp949)**: `run.bat`·VS Code 태스크·VS Code 터미널(`.vscode/settings.json`)은 `PYTHONUTF8=1` 을 자동으로 켠다. 다른 터미널에서 `uv run …` 을 직접 칠 때는 먼저 `set PYTHONUTF8=1`(cmd) 또는 `$env:PYTHONUTF8=1`(PowerShell). 코드는 모든 파일 I/O 에 인코딩을 명시하므로 꺼져 있어도 동작해야 하고, 콘솔에 못 찍는 글자는 `\uXXXX` 로 나온다.
@@ -54,15 +63,23 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 터미널로 직접 실행할 수도 있다(프로젝트 폴더에서):
 
 ```bat
-run.bat                 :: http://127.0.0.1:8000
-run.bat 8080            :: 포트 8080 (8000 을 다른 프로그램이 쓰고 있을 때)
-run.bat 8080 0.0.0.0    :: 다른 PC 접속 허용
+run.bat                      :: 분리 모드: 화면 http://127.0.0.1:8010 · API 127.0.0.1:8011 (기본)
+run.bat 8010 8011 0.0.0.0    :: 다른 PC 가 화면(8010)에 접속 가능, API 는 127.0.0.1 유지
+run.bat 8090 8091            :: 배정 포트를 다른 프로그램이 쓰고 있을 때 (임시)
 ```
 
-- macOS·Linux 는 `./run.sh [포트] [호스트]` 로 같다.
-- 환경변수 `R2R_PORT` / `R2R_HOST` 도 쓸 수 있다. 내부적으로는 `cd backend && uv run python -m app.serve --host … --port …` 이다.
-- 포트를 바꿔도 화면은 그대로 동작한다(화면은 API 를 상대 경로 `/api` 로 부른다).
-- 이미 쓰는 포트면 "포트 8000 을 이미 다른 프로그램이 쓰고 있습니다" 라고 알려 준다.
+- 형식은 `run.bat [화면포트] [API포트] [host]` 이고, macOS·Linux 는 `./run.sh` 로 같다. 내부적으로는 `cd backend && uv run python -m app.serve --web-port … --api-port … --host …` 이다.
+- **분리 모드 구조**: 감독 프로세스가 API(`app.main`, 8011)와 화면 서버(`app.proxy`, 8010)를 띄운다. 화면 서버는 `frontend/dist` 를 주고 `/api/*` 를 API 로 넘긴다(업로드·진행 표시 SSE 는 버퍼링 없이 전달). 화면은 API 를 상대 경로 `/api` 로만 부르므로 브라우저는 8010 하고만 통신한다(CORS 불필요).
+  - 한쪽이 죽으면 다른 쪽도 정리되고, 감독 프로세스가 강제 종료돼도 자식이 스스로 끝나 포트가 남지 않는다.
+- 환경변수: `R2R_MODE`(split / single), `R2R_WEB_PORT`, `R2R_API_PORT`, `R2R_HOST`(화면), `R2R_API_HOST`(API).
+  - `R2R_API_HOST=0.0.0.0` 이면 API 를 다른 PC 에서 직접 부를 수 있고, 그때만 화면 주소를 CORS 로 허용한다. 보통은 필요 없다.
+- 한 포트 모드도 남아 있다: `uv run python -m app.serve --mode single --port 8010` (API 를 `/api` 아래에 같이 올림).
+- 이미 쓰는 포트면 "화면 포트 8010 …" / "API 포트 8011 를 이미 다른 프로그램이 쓰고 있습니다" 처럼 **어느 포트인지** 알려 주고 종료한다(종료 코드 2).
+
+**방화벽 (다른 PC 가 접속할 때만)**: 서버 PC 에서 관리자 PowerShell 로 **8010 인바운드만** 연다. API 를 외부에 열 때(`R2R_API_HOST=0.0.0.0`)만 8011 도 같은 방식으로 연다.
+```powershell
+New-NetFirewallRule -DisplayName "R2R web 8010" -Direction Inbound -Protocol TCP -LocalPort 8010 -Action Allow -Profile Domain,Private
+```
 
 **사내망에서 uv 가 패키지를 못 받을 때** (위에서부터 쉬운 순서):
 1. 데이터 반출이 허용되면 **맥북(개발 PC)에서 그대로 실행**하는 것이 가장 간단하다. 파일은 로컬 디스크에서만 다루고 업로드·클라우드 동기화 폴더에 두지 않는다.
@@ -182,7 +199,7 @@ nominal         : default (기본값)
 
 ### 3단계 — 웹 로드 → 요약 확인 → ② → ③
 
-1. VS Code 태스크 **R2R: 실행(이 PC만)**(또는 `run.bat`) → 터미널의 `열 주소` 를 연다. 개발 PC 에서는 `make api` + `make web` → http://localhost:5173 도 된다.
+1. VS Code 태스크 **R2R: 실행(이 PC만)**(또는 `run.bat`) → 터미널의 `화면:` 주소(http://127.0.0.1:8010, 다른 PC 는 `http://<서버IP>:8010`)를 연다. 개발 PC 에서는 `make api` + `make web` → http://localhost:8010 도 된다.
 2. **① 데이터 로드**: zip/csv 파일이나 폴더를 끌어다 놓고 [로드 시작]. 진행 모달에서 9단계와 로그(노랑 경고, 빨강 오류, 회색 중복, 보라 NG 분할)를 본다. 최소화해도 계속 진행되고, [취소] 해도 이전 데이터셋은 그대로다.
 3. **완료 요약**에서 확인: 유효 bar 수 · NG 세그먼트 · 층수 불일치 · 중복/충돌/격리 건수, 설비×품번 표(기간, 활성 FP, 기준 층수, **사용 설계값** — "기본 설계값 사용 중" 이면 2단계). 격리·중복은 펼쳐서 이유를 보고, 충돌은 버전을 골라 [선택 적용]. 리포트 JSON/CSV 를 받아 둔다(파일명·사유만, 좌표값 없음).
 4. **② 롤 보기 (롤 매트릭스)**: 품번을 고르고 확인한다.
@@ -200,7 +217,10 @@ nominal         : default (기본값)
 | 격리: 파일명 규칙 불일치 | 파일명이 정규식과 다름 | inspect 표의 파일명을 보내 주기 → yaml `file_regex` |
 | 격리: 헤더 불일치 (필수 컬럼 없음 […] · 실제 헤더 […]) | 컬럼 이름이 허용 목록에 없음 | `--header` 결과의 실제 이름을 yaml `columns` 목록에 추가 |
 | 유효한 데이터 행 없음 — 사유 k개 (예: …행 '…') | 사유에 적힌 대로(층 번호 숫자 변환 실패, 필드 수 초과 등) | `--rows` 출력과 함께 보내 주기 |
-| 포트 8000 을 이미 다른 프로그램이 쓰고 있습니다 | 이미 실행 중이거나 다른 프로그램 | `run.bat 8080` |
+| 화면 포트 8010 를 이미 다른 프로그램이 쓰고 있습니다 | R2R 이 이미 실행 중이거나 다른 프로그램 | 열려 있는 R2R 터미널을 `Ctrl+C` 로 끄기. 다른 프로그램이면 `netstat -ano \| findstr :8010` 으로 PID 확인, 임시로 `run.bat 8090 8091` |
+| API 포트 8011 를 이미 다른 프로그램이 쓰고 있습니다 | 위와 같음 (API 쪽) | `netstat -ano \| findstr :8011` |
+| 화면에서 "API(127.0.0.1:8011)에 연결할 수 없습니다" (502) | API 서버가 죽음 / 시작 중 | 터미널의 오류 확인 후 다시 실행 (한쪽이 죽으면 다른 쪽도 곧 종료됨) |
+| 다른 PC 에서 `http://<서버IP>:8010` 이 안 열림 | 이 PC만 모드로 실행 / 방화벽 | "다른 PC 접속 허용" 태스크(또는 `run.bat 8010 8011 0.0.0.0`) + 8010 인바운드 규칙 |
 | 롤이 너무 잘게/크게 나뉨 | 정지 시간 기준(60분) | ② 의 "정지 ≥ N분" 또는 [롤 분할/병합…] |
 
 회사 형식을 집에서 재현하려면 `make fixtures`(= `scripts/gen_company_like.py`, 합성값·실형식 바이트)를 쓴다. 지난 오류의 원인은 [D1 1-b](docs/D1_data_schema.md).
