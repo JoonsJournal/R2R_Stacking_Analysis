@@ -25,6 +25,7 @@ import importlib.util
 import io
 import json
 import shutil
+import sys
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -202,6 +203,8 @@ def _zip(members: dict) -> bytes:
 
 
 def main() -> None:
+    for s in (sys.stdout, sys.stderr):  # a cp1252/cp949 console must not crash on Korean or symbols
+        s.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)

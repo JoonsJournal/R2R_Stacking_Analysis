@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -307,6 +308,8 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
 
 
 def main() -> None:
+    for s in (sys.stdout, sys.stderr):  # a cp1252/cp949 console must not crash on Korean or symbols
+        s.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--raw", type=Path, default=ROOT / "data" / "raw")
     ap.add_argument("--meta", type=Path, default=ROOT / "data" / "meta")

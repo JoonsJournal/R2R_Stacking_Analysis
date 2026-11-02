@@ -108,6 +108,8 @@ def check_bundle(zip_path: Path) -> list[str]:
 
 
 def main() -> None:
+    for s in (sys.stdout, sys.stderr):  # a cp1252/cp949 console must not crash on Korean or symbols
+        s.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--ref", default="HEAD", help="git ref (tag / branch / commit)")
     ap.add_argument("--version", default=None, help="name suffix (default: git describe of the ref)")

@@ -336,6 +336,8 @@ def format_summary(groups: list[dict], rows: list[dict]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for s in (sys.stdout, sys.stderr):  # a cp1252/cp949 console must not crash on Korean or symbols
+        s.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(prog="python -m barshape.inspect", description=__doc__.splitlines()[0])
     ap.add_argument("paths", nargs="+", type=Path, help="zip / csv files or folders")
     ap.add_argument("--meta", type=Path, default=DEFAULT_META, help="meta dir with pattern_nominal/")

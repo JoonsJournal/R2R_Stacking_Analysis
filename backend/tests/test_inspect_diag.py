@@ -52,3 +52,26 @@ def test_diagnosis_writes_nothing(zips, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     inspect.main(["--header", "--rows", str(out)])
     assert sorted(p.name for p in out.iterdir()) == before and list(tmp_path.iterdir()) == []
+
+
+def _legacy_console_env():
+    import os
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONWARNDEFAULTENCODING")}
+    return {**env, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}  # a Windows runner's console
+
+
+def test_clis_do_not_crash_on_a_non_utf8_console(zips, tmp_path):
+    import subprocess
+    import sys
+    import zipfile
+    out, _ = zips
+    env = _legacy_console_env()
+    r = subprocess.run([sys.executable, "-m", "barshape.inspect", "--header", "--rows", str(_zip_with(out, "3E18"))],
+                       capture_output=True, env=env, cwd=ROOT / "backend")
+    assert r.returncode == 0, r.stderr.decode("cp1252", "replace")
+    assert b"\\uc" in r.stdout or b"\\ud" in r.stdout  # Korean escaped, not a UnicodeEncodeError
+    empty = tmp_path / "empty.zip"
+    zipfile.ZipFile(empty, "w").close()
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "make_bundle.py"), "--check", str(empty)],
+                       capture_output=True, env=env)
+    assert r.returncode == 1 and b"Traceback" not in r.stderr, r.stderr.decode("cp1252", "replace")
