@@ -82,8 +82,26 @@ def build(ref: str, version: str, out_dir: Path) -> Path:
                 info.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(info, p.read_bytes())
                 n += 1
-        print(f"{dest} — {n} files, {dest.stat().st_size / 1e6:.1f} MB")
+        problems = check_bundle(dest)
+        if problems:
+            dest.unlink()
+            raise SystemExit("묶음 검사 실패 — " + "; ".join(problems))
+        print(f"{dest} — {n} files, {dest.stat().st_size / 1e6:.1f} MB (frontend/dist 확인)")
         return dest
+
+
+def check_bundle(zip_path: Path) -> list[str]:
+    """Problems of a release zip: the built screen must be inside (index.html + assets/*.js)."""
+    with zipfile.ZipFile(zip_path) as z:
+        names = set(z.namelist())
+    problems = []
+    if f"{TOP}/frontend/dist/index.html" not in names:
+        problems.append("frontend/dist/index.html 없음")
+    if not any(n.startswith(f"{TOP}/frontend/dist/assets/") and n.endswith(".js") for n in names):
+        problems.append("frontend/dist/assets/*.js 없음")
+    if f"{TOP}/backend/app/web.py" not in names:
+        problems.append("backend/app/web.py 없음")
+    return problems
 
 
 def main() -> None:
@@ -91,7 +109,12 @@ def main() -> None:
     ap.add_argument("--ref", default="HEAD", help="git ref (tag / branch / commit)")
     ap.add_argument("--version", default=None, help="name suffix (default: git describe of the ref)")
     ap.add_argument("--out", default=str(ROOT / "release"), help="output folder (git-ignored *.zip)")
+    ap.add_argument("--check", default=None, help="only check an existing bundle zip (exit 1 on problems)")
     a = ap.parse_args()
+    if a.check:
+        problems = check_bundle(Path(a.check))
+        print("OK" if not problems else "묶음 검사 실패 — " + "; ".join(problems))
+        raise SystemExit(1 if problems else 0)
     version = a.version or subprocess.run(["git", "describe", "--tags", "--always", a.ref], cwd=ROOT, check=True,
                                           capture_output=True, text=True).stdout.strip()
     build(a.ref, version, Path(a.out))

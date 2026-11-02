@@ -85,7 +85,11 @@ def main(argv: list[str] | None = None) -> int:
             print("  (이 PC 의 IP 주소를 찾지 못했습니다 — ipconfig / ifconfig 로 확인)")
         print("  ※ 같은 네트워크의 다른 PC 가 접속할 수 있습니다. 실데이터 반출 규정을 확인하세요.")
     if not (DIST / "index.html").exists():
-        print(f"  [주의] 화면 빌드가 없습니다: {DIST} — API 만 동작합니다 (frontend 에서 npm run build)")
+        print(f"\n  [주의] 화면 빌드(frontend/dist)가 없습니다: {DIST}")
+        print("  지금은 API 만 동작합니다. 해결 방법 둘 중 하나:")
+        print("   ① GitHub 릴리스 Assets 의 R2R_Stacking_Analysis_bundle_<버전>.zip 을 받아 새 폴더에 풀기")
+        print("      (자동으로 붙는 'Source code (zip)' 에는 화면 빌드가 없습니다)")
+        print("   ② Node.js 설치 후 frontend 폴더에서: npm ci && npm run build\n")
     print("  종료: Ctrl+C\n", flush=True)
 
     import uvicorn
