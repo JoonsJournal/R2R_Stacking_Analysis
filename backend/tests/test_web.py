@@ -13,7 +13,9 @@ def test_single_port_app(tmp_path, monkeypatch):
     (dist / "index.html").write_text("<!doctype html><title>x</title>", encoding="utf-8")
     (dist / "assets" / "a.js").write_text("console.log(1)", encoding="utf-8")
     monkeypatch.setenv("R2R_WEB_DIST", str(dist))
+    import app.spa as spa
     import app.web as web
+    importlib.reload(spa)  # DIST is read at import
     web = importlib.reload(web)
     store.settings = Settings(raw_dir=tmp_path / "raw", meta_dir=store.settings.meta_dir,
                               datasets_dir=tmp_path / "ds", incoming_dir=tmp_path / "inc")

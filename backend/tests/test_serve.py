@@ -19,7 +19,7 @@ def test_busy_port_gives_a_clear_message(capsys):
         s.bind(("127.0.0.1", 0))
         s.listen()
         port = s.getsockname()[1]
-        assert serve.main(["--host", "127.0.0.1", "--port", str(port)]) == 2
+        assert serve.main(["--mode", "single", "--host", "127.0.0.1", "--port", str(port)]) == 2
     err = capsys.readouterr().err
     assert f"포트 {port} 를 이미 다른 프로그램이 쓰고 있습니다" in err
 
@@ -35,19 +35,19 @@ def test_port_served_on_all_interfaces_is_busy_for_localhost_too(capsys):
         s.bind(("0.0.0.0", 0))
         s.listen()
         port = s.getsockname()[1]
-        assert serve.main(["--port", str(port)]) == 2  # default host 127.0.0.1
+        assert serve.main(["--mode", "single", "--port", str(port)]) == 2  # default host 127.0.0.1
     assert "이미 다른 프로그램이 쓰고 있습니다" in capsys.readouterr().err
 
 
 def test_missing_frontend_build_explains_both_fixes(tmp_path, monkeypatch, capsys):
-    import app.web as web
-    monkeypatch.setattr(web, "DIST", tmp_path / "no_dist")
+    import app.spa as spa
+    monkeypatch.setattr(spa, "DIST", tmp_path / "no_dist")
     import uvicorn
     monkeypatch.setattr(uvicorn, "run", lambda *a, **k: None)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    assert serve.main(["--port", str(port)]) == 0
+    assert serve.main(["--mode", "single", "--port", str(port)]) == 0
     out = capsys.readouterr().out
     assert "화면 빌드(frontend/dist)가 없습니다" in out and "bundle_<버전>.zip" in out and "npm ci && npm run build" in out
 

@@ -1,9 +1,17 @@
-"""One-port launcher (Windows / macOS / Linux): API under /api + the built frontend (frontend/dist).
+"""Launcher (Windows / macOS / Linux). Two modes:
 
-    uv run python -m app.serve [--host 127.0.0.1] [--port N]
+    uv run python -m app.serve                     # split (default): screen :8010, API :8011
+    uv run python -m app.serve --mode split --web-port 8010 --api-port 8011 --host 0.0.0.0
+    uv run python -m app.serve --mode single --port 8010   # one port: API under /api + screen
 
-Defaults come from the environment variables R2R_HOST / R2R_PORT, then 127.0.0.1 and ports.json web (8010).
---host 0.0.0.0 lets other PCs on the network connect; the addresses of this PC are printed.
+split: this process supervises two children — the API (uvicorn app.main:app on --api-host:--api-port,
+127.0.0.1 by default = reachable only through the web port) and the web server (app.proxy on
+--host:--web-port: frontend/dist + /api/* forwarded to the API). When one child ends the other is
+stopped, Ctrl+C stops both, and each child exits by itself when this process disappears (its stdin
+pipe closes), so no orphan keeps a port.
+
+Defaults: ports.json (web 8010 / api 8011, the ports assigned on the work PC), host 127.0.0.1.
+Environment: R2R_MODE, R2R_WEB_PORT, R2R_API_PORT, R2R_HOST, R2R_API_HOST (single: R2R_PORT).
 """
 
 from __future__ import annotations
@@ -11,10 +19,21 @@ from __future__ import annotations
 import argparse
 import errno
 import os
+import signal
 import socket
+import subprocess
 import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
 
 from . import ports
+
+BACKEND = Path(__file__).resolve().parents[1]
+PUBLIC = ("0.0.0.0", "")
+STOP_WAIT_S = 5.0
+API_READY_S = 120.0
 
 
 def local_ips() -> list[str]:
@@ -39,7 +58,7 @@ def port_free(host: str, port: int) -> OSError | None:
 
     A listener is detected by connecting first: with SO_REUSEADDR (macOS / Linux) a bind to
     127.0.0.1:P can succeed even though 0.0.0.0:P is already served by another process."""
-    for probe in {"127.0.0.1", host if host not in ("0.0.0.0", "") else "127.0.0.1"}:
+    for probe in {"127.0.0.1", host if host not in PUBLIC else "127.0.0.1"}:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as c:
             c.settimeout(0.3)
             if c.connect_ex((probe, port)) == 0:
@@ -54,52 +73,213 @@ def port_free(host: str, port: int) -> OSError | None:
     return None
 
 
+def _in_use(err: OSError) -> bool:
+    return err.errno in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", -1), 10048, 10013)
+
+
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog="python -m app.serve", description="R2R Bar Shape Analyzer — API + 화면을 한 포트로 실행")
-    p.add_argument("--host", default=os.environ.get("R2R_HOST", "127.0.0.1"),
-                   help="접속 허용 주소 (기본 127.0.0.1 = 이 PC만, 0.0.0.0 = 다른 PC 접속 허용; 환경변수 R2R_HOST)")
-    p.add_argument("--port", type=int, default=int(os.environ.get("R2R_PORT") or ports.web_port()),
-                   help="포트 (기본 ports.json web = 8010; 환경변수 R2R_PORT)")
+    env = os.environ.get
+    p = argparse.ArgumentParser(prog="python -m app.serve", description="R2R Bar Shape Analyzer — 화면 + API 실행")
+    p.add_argument("--mode", choices=["split", "single"], default=env("R2R_MODE") or "split",
+                   help="split = 화면 포트 + API 포트 (기본, 회사 배정 8010/8011), single = 한 포트 (환경변수 R2R_MODE)")
+    p.add_argument("--host", default=env("R2R_HOST") or "127.0.0.1",
+                   help="화면 접속 허용 주소 (기본 127.0.0.1 = 이 PC만, 0.0.0.0 = 다른 PC 접속 허용; R2R_HOST)")
+    p.add_argument("--web-port", type=int, default=ports.web_port(), help="split: 화면 포트 (기본 ports.json web = 8010; R2R_WEB_PORT)")
+    p.add_argument("--api-port", type=int, default=ports.api_port(), help="split: API 포트 (기본 ports.json api = 8011; R2R_API_PORT)")
+    p.add_argument("--api-host", default=env("R2R_API_HOST") or "127.0.0.1",
+                   help="split: API 접속 허용 주소 (기본 127.0.0.1 = 화면 서버 경유만; 0.0.0.0 = 직접 접근 + CORS 허용; R2R_API_HOST)")
+    p.add_argument("--port", type=int, default=int(env("R2R_PORT") or ports.web_port()),
+                   help="single: 포트 (기본 ports.json web = 8010; R2R_PORT)")
+    p.add_argument("--role", choices=["api", "web"], default=None, help=argparse.SUPPRESS)  # child process of split
     return p.parse_args(argv)
 
 
-def main(argv: list[str] | None = None) -> int:
-    for s in (sys.stdout, sys.stderr):  # a cp1252/cp949 console must not crash on Korean or symbols
-        s.reconfigure(errors="backslashreplace")
-    args = parse(argv)
-    err = port_free(args.host, args.port)
-    if err is not None:
-        in_use = err.errno in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", -1), 10048, 10013)
-        msg = (f"포트 {args.port} 를 이미 다른 프로그램이 쓰고 있습니다. 다른 포트로 실행하세요 "
-               f"(예: run.bat {args.port + 80} 또는 --port {args.port + 80}).") if in_use else \
-            f"{args.host}:{args.port} 에 열 수 없습니다: {err}"
-        print(f"\n[오류] {msg}\n", file=sys.stderr)
-        return 2
-
-    from .web import DIST  # imported late: argument errors stay fast
-
-    shown = "127.0.0.1" if args.host in ("0.0.0.0", "") else args.host
-    print("\nR2R Bar Shape Analyzer")
-    print(f"  열 주소: http://{shown}:{args.port}")
-    if args.host in ("0.0.0.0", ""):
-        ips = local_ips()
-        for ip in ips:
-            print(f"  다른 PC 에서: http://{ip}:{args.port}")
-        if not ips:
-            print("  (이 PC 의 IP 주소를 찾지 못했습니다 — ipconfig / ifconfig 로 확인)")
-        print("  ※ 같은 네트워크의 다른 PC 가 접속할 수 있습니다. 실데이터 반출 규정을 확인하세요.")
-    if not (DIST / "index.html").exists():
-        print(f"\n  [주의] 화면 빌드(frontend/dist)가 없습니다: {DIST}")
+def _print_no_dist() -> None:
+    from . import spa  # late: argument errors stay fast
+    if not (spa.DIST / "index.html").exists():
+        print(f"\n  [주의] 화면 빌드(frontend/dist)가 없습니다: {spa.DIST}")
         print("  지금은 API 만 동작합니다. 해결 방법 둘 중 하나:")
         print("   ① GitHub 릴리스 Assets 의 R2R_Stacking_Analysis_bundle_<버전>.zip 을 받아 새 폴더에 풀기")
         print("      (자동으로 붙는 'Source code (zip)' 에는 화면 빌드가 없습니다)")
         print("   ② Node.js 설치 후 frontend 폴더에서: npm ci && npm run build\n")
+
+
+def _addresses(host: str, port: int) -> list[str]:
+    if host in PUBLIC:
+        return [f"http://{ip}:{port}" for ip in local_ips()] or [f"http://127.0.0.1:{port}"]
+    return [f"http://{host}:{port}"]
+
+
+def cors_origins(host: str, web_port: int) -> list[str]:
+    """Origins of the screen, allowed by the API only when --api-host opens it to other PCs."""
+    hosts = ["127.0.0.1", "localhost", *(local_ips() if host in PUBLIC else [host])]
+    return list(dict.fromkeys(f"http://{h}:{web_port}" for h in hosts))
+
+
+# ---------------------------------------------------------------- single
+
+def run_single(args: argparse.Namespace) -> int:
+    err = port_free(args.host, args.port)
+    if err is not None:
+        msg = (f"포트 {args.port} 를 이미 다른 프로그램이 쓰고 있습니다. 다른 포트로 실행하세요 "
+               f"(예: --mode single --port {args.port + 80}).") if _in_use(err) else \
+            f"{args.host}:{args.port} 에 열 수 없습니다: {err}"
+        print(f"\n[오류] {msg}\n", file=sys.stderr)
+        return 2
+    print("\nR2R Bar Shape Analyzer (한 포트 모드)")
+    for url in _addresses(args.host, args.port):
+        print(f"  화면: {url} (사용자는 이 주소로 접속)")
+    if args.host in PUBLIC:
+        print("  ※ 같은 네트워크의 다른 PC 가 접속할 수 있습니다. 실데이터 반출 규정을 확인하세요.")
+    _print_no_dist()
     print("  종료: Ctrl+C\n", flush=True)
 
     import uvicorn
 
     uvicorn.run("app.web:app", host=args.host, port=args.port, log_level="warning")
     return 0
+
+
+# ---------------------------------------------------------------- split: children
+
+def _exit_with_parent() -> None:
+    """Child side: the supervisor holds our stdin pipe; EOF means it is gone → leave at once."""
+    def watch():
+        try:
+            sys.stdin.buffer.read()
+        except (OSError, ValueError):
+            pass
+        os._exit(0)
+    threading.Thread(target=watch, name="parent-watch", daemon=True).start()
+
+
+def run_child(args: argparse.Namespace) -> int:
+    _exit_with_parent()
+    import uvicorn
+
+    if args.role == "api":
+        uvicorn.run("app.main:app", host=args.api_host, port=args.api_port, log_level="warning")
+    else:
+        uvicorn.run("app.proxy:app", host=args.host, port=args.web_port, log_level="warning")
+    return 0
+
+
+# ---------------------------------------------------------------- split: supervisor
+
+def _spawn(role: str, args: argparse.Namespace, env: dict[str, str]) -> subprocess.Popen:
+    cmd = [sys.executable, "-m", "app.serve", "--role", role, "--host", args.host, "--web-port", str(args.web_port),
+           "--api-host", args.api_host, "--api-port", str(args.api_port)]
+    return subprocess.Popen(cmd, cwd=BACKEND, env=env, stdin=subprocess.PIPE)
+
+
+def _stop(*procs: subprocess.Popen | None) -> None:
+    live = [p for p in procs if p is not None and p.poll() is None]
+    for p in live:
+        p.terminate()
+    deadline = time.monotonic() + STOP_WAIT_S
+    for p in live:
+        try:
+            p.wait(timeout=max(0.1, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+    for p in procs:
+        if p is not None and p.stdin:
+            try:
+                p.stdin.close()
+            except OSError:
+                pass
+
+
+def _api_ready(port: int) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+
+def _interrupt(*_):
+    raise KeyboardInterrupt
+
+
+def run_split(args: argparse.Namespace) -> int:
+    if args.web_port == args.api_port:
+        print(f"\n[오류] 화면 포트와 API 포트가 같습니다 ({args.web_port}). 서로 다른 포트를 주세요.\n", file=sys.stderr)
+        return 2
+    for label, host, port in (("화면", args.host, args.web_port), ("API", args.api_host, args.api_port)):
+        err = port_free(host, port)
+        if err is not None:
+            msg = (f"{label} 포트 {port} 를 이미 다른 프로그램이 쓰고 있습니다 (이미 실행 중인 R2R 이거나 다른 프로그램). "
+                   f"그 프로그램을 끄거나 다른 포트로 실행하세요 (예: run.bat {args.web_port + 80} {args.api_port + 80}).") \
+                if _in_use(err) else f"{label} {host}:{port} 에 열 수 없습니다: {err}"
+            print(f"\n[오류] {msg}\n", file=sys.stderr)
+            return 2
+
+    env = {**os.environ, "R2R_API_URL": f"http://127.0.0.1:{args.api_port}", "PYTHONUTF8": "1"}
+    env.pop("R2R_CORS_ORIGINS", None)
+    origins = cors_origins(args.host, args.web_port) if args.api_host in PUBLIC else []
+    if origins:
+        env["R2R_CORS_ORIGINS"] = ",".join(origins)
+
+    print("\nR2R Bar Shape Analyzer")
+    for url in _addresses(args.host, args.web_port):
+        print(f"  화면: {url} (사용자는 이 주소로 접속)")
+    if args.api_host in PUBLIC:
+        for url in _addresses(args.api_host, args.api_port):
+            print(f"  API: {url} (외부 직접 접근 허용 · CORS: {', '.join(origins)})")
+    else:
+        print(f"  API: http://127.0.0.1:{args.api_port} (내부)")
+    if args.host in PUBLIC or args.api_host in PUBLIC:
+        print("  ※ 같은 네트워크의 다른 PC 가 접속할 수 있습니다. 실데이터 반출 규정과 방화벽(인바운드 포트)을 확인하세요.")
+    _print_no_dist()
+
+    # explicit: a process started in the background (nohup, `&`, some task runners) inherits SIGINT ignored
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGTERM, _interrupt)
+    if hasattr(signal, "SIGBREAK"):  # Windows Ctrl+Break / CTRL_BREAK_EVENT
+        signal.signal(signal.SIGBREAK, _interrupt)
+    api = web = None
+    try:
+        api = _spawn("api", args, env)
+        deadline = time.monotonic() + API_READY_S
+        while not _api_ready(args.api_port):
+            if api.poll() is not None:
+                print(f"\n[오류] API 서버가 시작 중에 종료되었습니다 (종료 코드 {api.returncode}).\n", file=sys.stderr)
+                return api.returncode or 1
+            if time.monotonic() > deadline:
+                print(f"\n[오류] API 서버가 {API_READY_S:.0f}초 안에 응답하지 않습니다.\n", file=sys.stderr)
+                _stop(api)
+                return 1
+            time.sleep(0.2)
+        web = _spawn("web", args, env)
+        print(f"  (프로세스: 감독 {os.getpid()} · API {api.pid} · 화면 {web.pid})")
+        print("  종료: Ctrl+C (화면·API 함께 종료)\n", flush=True)
+        while True:
+            for name, p, other in (("API", api, web), ("화면", web, api)):
+                if p.poll() is not None:
+                    peer = "화면" if name == "API" else "API"
+                    print(f"\n[오류] {name} 서버가 종료되었습니다 (종료 코드 {p.returncode}) — {peer} 서버도 종료합니다.\n",
+                          file=sys.stderr, flush=True)
+                    _stop(other, p)
+                    return p.returncode if p.returncode and p.returncode > 0 else 1
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        print("\n종료 중 … (화면·API)", flush=True)
+        _stop(web, api)
+        print("종료했습니다.", flush=True)
+        return 0
+    finally:
+        _stop(web, api)
+
+
+def main(argv: list[str] | None = None) -> int:
+    for s in (sys.stdout, sys.stderr):  # a cp1252/cp949 console must not crash on Korean or symbols
+        s.reconfigure(errors="backslashreplace")
+    args = parse(argv)
+    if args.role:
+        return run_child(args)
+    return run_single(args) if args.mode == "single" else run_split(args)
 
 
 if __name__ == "__main__":

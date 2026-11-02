@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import re
 import time
 from contextlib import asynccontextmanager
@@ -29,7 +30,11 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.3.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# CORS only when the API port is opened to other PCs (serve --api-host 0.0.0.0 sets the web origins);
+# otherwise every browser request comes same-origin through the web port (proxy / mount / vite)
+CORS_ORIGINS = [o.strip() for o in os.environ.get("R2R_CORS_ORIGINS", "").split(",") if o.strip()]
+if CORS_ORIGINS:
+    app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
 
 def _product(eq: str, product: str | None) -> str:
