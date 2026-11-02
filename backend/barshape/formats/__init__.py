@@ -1,12 +1,17 @@
 """Schema adapters: raw equipment files → RawFile (D1 §2–3).
 
 Formats are declared in YAML next to this module (one file per format). A file is assigned to a
-format when both its name matches `file_regex` and its header equals `header`; anything else is
-quarantined with a reason instead of guessed.
+format when its name matches `file_regex` and its header provides every `required` column (matched
+by name after `normalize_header`); anything else is quarantined with a reason instead of guessed.
+
+There is exactly one reading path: bytes → `decode_text` (all leading BOMs removed) → `csv.reader`
+on that text → header map by name → values. Header check, value parsing, content hash and inspect
+all use it (no second parser re-reading the bytes).
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import io as _io
 import re
@@ -43,12 +48,25 @@ class FormatSpec:
         return re.compile(r) if r else None
 
     @property
-    def header(self) -> list[str]:
-        return list(self.raw["header"])
+    def channels(self) -> dict[str, list[list[str]]]:
+        """FP channel → ([accepted x names], [accepted y names])."""
+        return {ch: [_names(xy[0]), _names(xy[1])] for ch, xy in self.raw["columns"]["channels"].items()}
+
+    def column_names(self) -> dict[str, list[str]]:
+        """Internal column → accepted header names: layer, grade, time, FP1_x, FP1_y, …"""
+        cols = self.raw["columns"]
+        out = {k: _names(cols.get(k)) for k in ("layer", "grade", "time") if cols.get(k)}
+        for ch, (xs, ys) in self.channels.items():
+            out[f"{ch}_x"], out[f"{ch}_y"] = xs, ys
+        return out
 
     @property
-    def channels(self) -> dict[str, list[str]]:
-        return dict(self.raw["columns"]["channels"])
+    def required(self) -> list[str]:
+        """Required internal columns (channels expanded to their x / y columns)."""
+        out = []
+        for r in self.raw.get("required") or ["layer"]:
+            out += [f"{r}_x", f"{r}_y"] if r in self.raw["columns"]["channels"] else [r]
+        return out
 
     @property
     def encodings(self) -> list[str]:
@@ -59,6 +77,10 @@ class FormatSpec:
 
     def digest(self) -> str:
         return hashlib.sha256(yaml.safe_dump(self.raw, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def _names(v) -> list[str]:
+    return [v] if isinstance(v, str) else list(v or [])
 
 
 @lru_cache(maxsize=1)
@@ -137,13 +159,73 @@ def is_container(name: str) -> bool:
     return name.lower().endswith(".zip")
 
 
-def decode(data: bytes, encodings: list[str]) -> tuple[str, str]:
+BOM = "\ufeff"
+INVISIBLE = "\ufeff\u200b\u00a0"
+
+
+def decode_text(data: bytes, encodings: list[str]) -> tuple[str, str, int]:
+    """The single decoder for data files: first candidate encoding that decodes, then every leading
+    U+FEFF removed (company files start with two UTF-8 BOMs; utf-8-sig removes only one).
+
+    Returns (text, encoding, number of leading BOMs in the bytes)."""
+    n_bom = 0
+    while data.startswith(b"\xef\xbb\xbf", 3 * n_bom):
+        n_bom += 1
     for enc in encodings:
         try:
-            return data.decode(enc), enc
+            text = data.decode(enc)
         except UnicodeDecodeError:
             continue
+        return text.lstrip(BOM), enc, n_bom
     raise QuarantineError(f"인코딩 판별 실패 (시도: {', '.join(encodings)})")
+
+
+def normalize_header(name: str) -> str:
+    """Header name for matching: invisible U+FEFF / U+200B / U+00A0 removed, trimmed, case-folded."""
+    for ch in INVISIBLE:
+        name = name.replace(ch, "")
+    return name.strip().casefold()
+
+
+def show(name: str) -> str:
+    """repr-like display that makes invisible / non-printing characters visible (\\ufeff …)."""
+    import unicodedata
+    out = []
+    for ch in name:
+        if ch in INVISIBLE or unicodedata.category(ch) in ("Cf", "Cc", "Zs") and ch != " ":
+            out.append(f"\\u{ord(ch):04x}")
+        else:
+            out.append(ch)
+    return "'" + "".join(out) + "'"
+
+
+def map_header(spec: FormatSpec, names: list[str]) -> tuple[dict[str, int], list[str], list[int]]:
+    """Header names → (internal column → index, missing required columns, unknown column indices)."""
+    norm = [normalize_header(n) for n in names]
+    found: dict[str, int] = {}
+    for internal, accepted in spec.column_names().items():
+        for a in accepted:
+            na = normalize_header(a)
+            if na in norm:
+                found[internal] = norm.index(na)
+                break
+    missing = [r for r in spec.required if r not in found]
+    used = set(found.values())
+    unknown = [i for i, n in enumerate(names) if i not in used and normalize_header(n)]
+    return found, missing, unknown
+
+
+def header_mismatch(spec: FormatSpec, names: list[str], missing: list[str]) -> str:
+    """User-facing header error: expected vs actual side by side, invisible characters escaped."""
+    acc = spec.column_names()
+    exp = "; ".join(f"{m} = {'|'.join(acc.get(m, [m]))}" for m in missing)
+    act = ", ".join(show(n) for n in names[:20]) + (" …" if len(names) > 20 else "")
+    return f"헤더 불일치 ({spec.name}): 필수 컬럼 없음 [{exp}] · 실제 헤더 [{act}]"
+
+
+def read_rows(text: str) -> list[list[str]]:
+    """CSV rows of the decoded text (csv module; any line ending)."""
+    return list(csv.reader(_io.StringIO(text, newline="")))
 
 
 def parse_time(values: pd.Series, candidates: list[dict]) -> tuple[np.ndarray, str]:
@@ -192,62 +274,94 @@ def _row_order(layer: np.ndarray) -> str:
 
 
 def read_bytes(name: str, data: bytes, source: str | None = None) -> RawFile:
-    """Parse one raw csv. Raises QuarantineError with a user-facing reason."""
+    """Parse one raw csv along the single path decode_text → csv rows → header map → values.
+
+    Raises QuarantineError with a user-facing reason (row failures are counted per reason)."""
     base = PurePosixPath(name).name
     hit = match_name(base)
     if hit is None:
         raise QuarantineError("파일명 규칙 불일치 (등록된 포맷 없음)")
     spec, g = hit
-    text, enc = decode(data, spec.encodings)
-    lines = text.splitlines()
-    if not lines:
+    text, enc, _ = decode_text(data, spec.encodings)
+    rows = read_rows(text)
+    while rows and not any(c.strip() for c in rows[0]):
+        rows.pop(0)
+    if not rows:
         raise QuarantineError("빈 파일")
-    header = [h.strip() for h in lines[0].split(",")]
-    while header and header[-1] == "":
-        header.pop()
-    if header != spec.header:
-        raise QuarantineError(f"헤더 불일치 ({spec.name}): {','.join(header)[:120]}")
-    try:
-        df = pd.read_csv(_io.StringIO(text), dtype=str, skip_blank_lines=True, keep_default_na=True)
-    except Exception as e:  # pandas parser errors
-        raise QuarantineError(f"CSV 파싱 실패: {e}") from None
-    df = df[[c for c in spec.header]]
-    stripped = df.apply(lambda c: c.str.strip())
-    blank = stripped.isna() | (stripped == "")
-    n_before = len(df)
-    df = stripped[~blank.all(axis=1)].reset_index(drop=True)
-    n_blank = n_before - len(df) + sum(1 for l in lines[1:] if not l.strip())
+    names = rows[0]
+    while names and not names[-1].strip():
+        names = names[:-1]
+    idx, missing, unknown = map_header(spec, names)
+    if missing:
+        raise QuarantineError(header_mismatch(spec, names, missing))
     warnings: list[str] = []
+    if unknown:
+        warnings.append("알 수 없는 컬럼 무시: " + ", ".join(show(names[i]) for i in unknown))
 
-    cols = spec.raw["columns"]
-    layer = pd.to_numeric(df[cols["layer"]], errors="coerce")
+    width = len(names)
+    reasons: dict[str, list] = {}  # reason → [count, first example]
+
+    def drop(reason: str, line: int, raw: list[str]) -> None:
+        r = reasons.setdefault(reason, [0, None])
+        r[0] += 1
+        if r[1] is None:
+            r[1] = f"{line}행 {','.join(raw)[:60]!r}"
+
+    body: list[list[str]] = []
+    n_blank = 0
+    for line, raw in enumerate(rows[1:], start=2):
+        cells = [c.strip() for c in raw]
+        if not any(cells):
+            n_blank += 1
+            continue
+        if len(cells) > width:
+            if any(cells[width:]):
+                drop("필드 수가 헤더보다 많음", line, raw)
+                continue
+            cells = cells[:width]  # trailing empty fields (e.g. a comma at the end of the row)
+        elif len(cells) < width:
+            cells = cells + [""] * (width - len(cells))
+        body.append(cells)
+        body[-1].append(str(line))  # keep the line number for diagnostics
+
+    def col(internal: str) -> list[str]:
+        j = idx.get(internal)
+        return [r[j] for r in body] if j is not None else [""] * len(body)
+
+    lines = [int(r[-1]) for r in body]
+    layer_txt = col("layer")
+    layer = pd.to_numeric(pd.Series(layer_txt, dtype=object), errors="coerce").to_numpy(dtype=float)
     ch_names = list(spec.channels)
-    fp = np.stack([np.stack([pd.to_numeric(df[x], errors="coerce").to_numpy(dtype=float),
-                             pd.to_numeric(df[y], errors="coerce").to_numpy(dtype=float)], axis=1)
-                   for x, y in spec.channels.values()], axis=1)  # (R, n_ch, 2)
-    bad = layer.isna().to_numpy()
-    if bad.any():
-        warnings.append(f"LayerNum 이 숫자가 아닌 행 {int(bad.sum())}개 제외")
-    if (~bad).sum() == 0:
-        raise QuarantineError("유효한 데이터 행 없음")
+    fp = np.stack([np.stack([pd.to_numeric(pd.Series(col(f"{ch}_x"), dtype=object), errors="coerce").to_numpy(dtype=float),
+                             pd.to_numeric(pd.Series(col(f"{ch}_y"), dtype=object), errors="coerce").to_numpy(dtype=float)], axis=1)
+                   for ch in ch_names], axis=1) if body else np.zeros((0, len(ch_names), 2))
+    bad = ~np.isfinite(layer)
+    for i in np.nonzero(bad)[0]:
+        drop("층 번호 없음" if not layer_txt[i] else "층 번호 숫자 변환 실패", lines[i], body[i][:-1])
     finite = np.isfinite(fp)
-    present = finite.any(axis=(0, 2)) & (np.nan_to_num(fp) != 0).any(axis=(0, 2))
+    present = finite.any(axis=(0, 2)) & (np.nan_to_num(fp) != 0).any(axis=(0, 2)) if len(body) else np.zeros(len(ch_names), bool)
     active = [c for c, on in zip(ch_names, present) if on]
+    act_idx = [ch_names.index(c) for c in active]
+    nan_rows = ~finite[:, act_idx].all(axis=(1, 2)) if act_idx else np.zeros(len(body), bool)
+    for i in np.nonzero(nan_rows & ~bad)[0]:
+        drop("FP 값 숫자 변환 실패", lines[i], body[i][:-1])
+    keep = ~bad & ~nan_rows
+    if not keep.any():
+        n_data = len(body) + sum(r[0] for k, r in reasons.items() if k.startswith("필드 수"))
+        detail = "; ".join(f"{k} {r[0]}개 (예: {r[1]})" for k, r in reasons.items()) or "데이터 행이 없음"
+        raise QuarantineError(f"유효한 데이터 행 없음 — 데이터 행 {n_data}개: {detail}")
     if not active:
         raise QuarantineError("활성 FP 채널 없음 (전부 0 또는 빈 값)")
-    act_idx = [ch_names.index(c) for c in active]
-    nan_rows = ~finite[:, act_idx].all(axis=(1, 2))
-    if (nan_rows & ~bad).any():
-        warnings.append(f"활성 채널 값이 빈 행 {int((nan_rows & ~bad).sum())}개 제외")
-    keep = ~bad & ~nan_rows
-    df = df[keep].reset_index(drop=True)
-    layer = layer[keep].astype(int).to_numpy()
+    for k, (n, ex) in reasons.items():
+        warnings.append(f"{k}: {n}행 제외 (예: {ex})")
+    kept = np.nonzero(keep)[0]
+    layer = layer[keep].astype(int)
     fp = fp[keep]
-
-    grade = df[cols["grade"]].fillna("").to_numpy(dtype=str) if cols.get("grade") else None
+    grade = np.array([col("grade")[i] for i in kept], dtype=str) if "grade" in idx else None
     time, tfmt = (None, None)
-    if cols.get("time"):
-        time, tfmt = parse_time(df[cols["time"]], spec.get("time_formats") or [])
+    if "time" in idx:
+        tcol = col("time")
+        time, tfmt = parse_time(pd.Series([tcol[i] for i in kept]), spec.get("time_formats") or [])
 
     file_ts = parse_file_ts(spec, g["ts"]) if g.get("ts") else None
     product = g.get("product") if spec.get("product_from") == "filename" else spec.get("product", "-")
