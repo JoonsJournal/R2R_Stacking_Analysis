@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import time
 from pathlib import Path
 
@@ -58,7 +59,8 @@ def test_summary_matches_manifest(loaded):
     assert all(t["active_fp"] == e["active_fp"] and not t["active_fp_varies"] for t in got.values())
     assert {k: v["n_rolls"] for k, v in got.items()} == e["rolls_per_equip_product"]
     assert all(t["nominal_default"] for t in got.values())
-    assert elapsed < 30
+    # 30 s target on a work PC; shared 2-core CI runners (Windows: 48 s) only guard against blow-ups
+    assert elapsed < (120 if os.environ.get("CI") else 30)
 
 
 def test_epoch_detected_in_one_product_and_propagated(loaded):
