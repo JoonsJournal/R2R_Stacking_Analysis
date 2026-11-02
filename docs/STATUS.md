@@ -2,29 +2,41 @@
 
 다른 PC·다른 세션에서 이어서 작업할 때 먼저 읽는다. 실데이터 관련 내용(파일·설비·데이터셋 정보)은 여기에 적지 않는다.
 
-기준 시점: 2026-11-01
+기준 시점: 2026-11-02
 
 ## 브랜치·태그·릴리스
 
 - 작업 브랜치는 `feat/roll-matrix` 이다.
-  - main 보다 24커밋 앞서 있고, 모두 push 되어 있다.
+  - 모두 push 되어 있다. `git log --oneline main..feat/roll-matrix` 로 확인한다.
   - **main 에는 아직 병합하지 않았다.** 회사 실데이터 테스트를 마친 뒤 사용자가 병합한다.
 - 태그(모두 annotated)
 
   | 태그 | 가리키는 곳 | 내용 |
   |---|---|---|
-  | `v0.4.0-rc1` | `feat/roll-matrix` 의 `99181d2` | 시험판(prerelease) |
+  | `v0.4.0-rc2` | `feat/roll-matrix` 의 `8716418` | 시험판(prerelease) — 회사 파일 형식 대응 |
+  | `v0.4.0-rc1` | `feat/roll-matrix` 의 `99181d2` | 시험판(prerelease) — 회사 PC 에서 형식 오류, rc2 로 대체 |
   | `v0.3.1` | main `3818a6c` | 회사 실데이터 테스트 기준(백업) |
   | `v0.3-loader` | — | 실설비 형식 로더 완성 시점 |
   | `v0.2-engine` | — | 사용자가 의도적으로 옮긴 것. 그대로 둔다 |
 
 - GitHub Releases
-  - `v0.4.0-rc1`(prerelease)와 `v0.3.1` 에 `R2R_Stacking_Analysis_bundle_<버전>.zip` 이 올라가 있다.
+  - `v0.4.0-rc2`·`v0.4.0-rc1`(prerelease)와 `v0.3.1` 에 `R2R_Stacking_Analysis_bundle_<버전>.zip` 이 올라가 있다.
   - 묶음 안에는 소스, 빌드된 화면, run.bat/run.sh, .vscode 가 들어 있다. 실데이터는 없다.
   - `v0.3.1` 은 시험판이 아닌 유일한 릴리스라서 GitHub 에 "Latest" 로 표시된다.
   - 묶음 만들기: `make bundle REF=<태그> VERSION=<태그>`. 결과는 `release/` 에 생기고 git 에서 제외된다.
 
 ## feat/roll-matrix 에서 끝난 것
+
+**회사 파일 형식 대응 (rc2, 2026-11-02)**
+
+- 회사 형식의 바이트를 그대로 재현하는 합성 생성기 `scripts/gen_company_like.py`(`make fixtures`)와 `tests/test_company_like.py`. 값은 합성이다.
+- 파일명: 기간 zip, 콜론·밑줄·대시 시각, 밑줄 뒤 공백을 허용한다.
+- 단일 파싱 경로: `decode_text`(BOM 개수 무관) → `csv.reader` → 이름 매핑(yaml `columns` 허용 이름 목록) → 값. 실패 사유별 메시지를 낸다.
+- 모든 파일 I/O 에 인코딩을 명시한다(ruff PLW1514, pytest EncodingWarning=error). 실행기에 `PYTHONUTF8=1`. CLI 는 비 UTF-8 콘솔에서도 죽지 않는다.
+- `inspect --header` / `--rows` 진단.
+- bundle 의 dist 검사, 화면 빌드가 없을 때 serve 가 안내한다. run.bat 이 종료 코드를 전달한다.
+- GitHub Actions CI: pytest(ubuntu·macos·windows), Windows bundle → run.bat 실행 점검.
+- 원인 기록은 D1 1-b, 확인된 형식은 D1 1-a, 회사 테스트 절차·문제 해결 표는 README.
 
 **② 롤 매트릭스**
 
@@ -75,11 +87,12 @@
 
 ## 남은 일 / 다음에 할 것
 
-1. 회사 실데이터 테스트 결과를 반영한다.
-   - inspect 출력을 확인한다.
+1. 회사 PC 에서 rc2 를 새 폴더에 풀어 다시 테스트하고 결과를 반영한다.
+   - `inspect --header` / `--rows` 출력으로 D1 1-a `[확인필요]`(밑줄 뒤 공백, StackTime 형식, 행 끝 쉼표)를 확정한다.
+   - 로드 소요 시간을 기록한다(목표 30 s, GitHub Windows 러너에서는 합성 61파일에 48 s).
    - 롤 정지 기준을 정한다.
    - D1 10절의 미확인 설정값을 채운다: FP5/6, 단위, StackTime 형식, 품번별 a·b, 홀짝 오프셋, `layer_thickness_um`, `pattern_pitch_mm`, `count_ng_layers_as_consumed`.
-2. `run.bat` 과 릴리스 묶음은 Windows 에서 실행해 본 적이 없다. macOS 에서 압축을 새로 풀어 실행하는 것만 확인했다.
+2. `run.bat` 과 릴리스 묶음은 GitHub Windows 러너에서 CI 로 실행을 확인한다. 회사 PC(cp949 콘솔)에서의 확인은 rc2 테스트로 한다.
 3. 1280×800 에서 기울기가 큰 bar 는 XY ×200 일 때 3D 높이를 약 57% 만 채운다. [XY 맞춤] 을 누르면 80% 가 된다.
 4. 테스트가 끝나면 `feat/roll-matrix` 를 main 에 병합하고 annotated 태그를 단 뒤 `git push origin --tags` 한다. 사용자 승인을 받은 뒤에만 한다.
 
