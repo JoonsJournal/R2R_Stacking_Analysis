@@ -13,7 +13,7 @@ const SEQ_LO = hex('#E6E8EC');
 const SEQ_HI = hex('#C25E00');
 export const SUSPECT = hex('#6B7280');
 
-export const SMOOTH_WINDOW = 31;
+export const SMOOTH_WINDOW = 31; // default of the view setting ma (lib/viewSettings)
 
 export interface ColorSpec {
   label: string;
@@ -26,7 +26,7 @@ export interface ColorSpec {
   posLabel?: string;
 }
 
-export function colorValues(L: LayerSeries, kind: LayerColor): ColorSpec {
+export function colorValues(L: LayerSeries, kind: LayerColor, window: number = SMOOTH_WINDOW): ColorSpec {
   const n = L.layer_idx.length;
   if (kind === 't') {
     const v = new Float64Array(n);
@@ -38,11 +38,11 @@ export function colorValues(L: LayerSeries, kind: LayerColor): ColorSpec {
     return { label: '분해 잔차', unit: 'µm', diverging: false, values: v, vmax: Math.max(3, quantile(v, 0.99)), note: '층별 값' };
   }
   const raw = kind === 's' ? L.sx.map((x, k) => (x + L.sy[k]) / 2) : L.theta;
-  const v = movingAvg(raw, SMOOTH_WINDOW);
+  const v = movingAvg(raw, window);
   const vmax = Math.max(kind === 's' ? 40 : 100, max(v.map(Math.abs)));
   return kind === 's'
-    ? { label: '배율 s̄', unit: 'ppm', diverging: true, values: v, vmax, note: `${SMOOTH_WINDOW}층 이동평균`, negLabel: '수축(호리병)', posLabel: '팽창(배럴)' }
-    : { label: '회전 θ', unit: 'µrad', diverging: true, values: v, vmax, note: `${SMOOTH_WINDOW}층 이동평균`, negLabel: '시계', posLabel: '반시계' };
+    ? { label: '배율 s̄', unit: 'ppm', diverging: true, values: v, vmax, note: `${window}층 이동평균`, negLabel: '수축(호리병)', posLabel: '팽창(배럴)' }
+    : { label: '회전 θ', unit: 'µrad', diverging: true, values: v, vmax, note: `${window}층 이동평균`, negLabel: '시계', posLabel: '반시계' };
 }
 
 export function colorAt(spec: ColorSpec, v: number): RGB {

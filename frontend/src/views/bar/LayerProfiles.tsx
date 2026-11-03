@@ -1,10 +1,9 @@
 // ③ layer profiles: y = layer (layer 1 at the bottom, same direction and — when the 3D view
 // publishes its layer → pixel mapping — the same height as the 3D stack), x = value. Four narrow
 // columns share y: t_x (MD) | t_y (CD) | scale s_x·s_y·s̄ + quadratic fit | rotation θ + linear fit.
-// ● odd ○ even layers, dashed fits, optional 31-layer moving average; k and hover lines in all.
+// ● odd ○ even layers, dashed fits, optional N-layer moving average (view setting ma); k and hover lines in all.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BarDetail } from '../../api';
-import { SMOOTH_WINDOW } from '../../lib/colors';
 import { fmt } from '../../lib/format';
 import { K_COLOR } from '../../lib/geometry';
 import { linfit, movingAvg, quadfit } from '../../lib/stats';
@@ -40,6 +39,7 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
   const L = detail.layers;
   const n = L.layer_idx.length;
   const [ma, setMa] = useState(false);
+  const win = useUI((s) => s.ma); // moving-average window N (per-viewer view setting)
   const k = useUI((s) => s.selectedLayer);
   const hover = useUI((s) => s.hoverLayer);
   const set = useUI((s) => s.set);
@@ -62,7 +62,7 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
     const s = Float64Array.from(L.sx, (x, i) => (x + L.sy[i]) / 2);
     const q = quadfit(Array.from(z, (x) => x - zc), s);
     const sFit = Float64Array.from(z, (x) => q[0] + q[1] * (x - zc) + q[2] * (x - zc) ** 2);
-    const m = (v: ArrayLike<number>) => movingAvg(v, SMOOTH_WINDOW);
+    const m = (v: ArrayLike<number>) => movingAvg(v, win);
     const opt = (v: ArrayLike<number>, color: string): Series[] => (ma ? [{ v: m(v), color, kind: 'line' }] : []);
     return [
       { key: 'tx', title: 't_x (MD)', unit: 'µm', at: (i) => fmt(L.tx[i], 2),
@@ -77,7 +77,7 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
       { key: 'theta', title: '회전 θ', unit: 'µrad', at: (i) => fmt(L.theta[i], 0),
         series: [{ v: L.theta, color: '#1F5FBF', kind: 'points' }, ...opt(L.theta, '#123A75'), { v: fitLin(L.theta), color: '#123A75', kind: 'dash' }] },
     ];
-  }, [L, n, ma]);
+  }, [L, n, ma, win]);
 
   // layer number → plot y (px): the 3D mapping shifted into the plot area, or an 8 % margin
   const plotH = Math.max(40, size.h - HEAD - FOOT);
@@ -105,7 +105,8 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
   return (
     <div className="lp" data-testid="layer-profiles" data-k-y={k != null && k < n ? (yOf(L.layer_idx[k]) + PROFILE_PLOT_TOP).toFixed(1) : undefined}>
       <div className="lp-bar" style={{ height: BAR_H }}>
-        <label className="small row" style={{ gap: 4 }}><input type="checkbox" checked={ma} onChange={(e) => setMa(e.target.checked)} /> {SMOOTH_WINDOW}층 이동평균</label>
+        <label className="small row" style={{ gap: 4 }}><input type="checkbox" checked={ma} onChange={(e) => setMa(e.target.checked)} /> {win}층 이동평균</label>
+        <span className="small muted" data-testid="profile-ref">{detail.reference.label}</span>
         <span className="small muted">● 홀 ○ 짝 · 점선 = 적합</span>
       </div>
       <div ref={box} className="lp-body">

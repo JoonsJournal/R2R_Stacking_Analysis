@@ -1,14 +1,18 @@
 import { create } from 'zustand';
 
-export type RefKind = 'median' | 'early';
+import type { RefKind } from './api';
+
+export type { RefKind };
 export type LayerColor = 't' | 's' | 'theta' | 'residual';
 export type ViewPreset = 'front' | 'side' | 'top' | 'iso';
 export type ViewMode = 'all' | 'odd' | 'even';
 export type SectionMode = 'section' | 'full' | 'range';
 
 interface UIState {
-  ref: RefKind;
-  refN: number;
+  ref: RefKind; // per viewer: URL ?ref= → this browser → dataset default (lib/viewSettings)
+  refN: number | null; // mean: 1…N (null = all layers of the bar) · early: first N (null = 20)
+  ma: number; // moving-average window (odd, 5–201): ③ profile chart MA and 3D colour s̄ / θ
+  viewReady: boolean; // ref / n / ma decided for this dataset (screens wait for it: no double fetch)
   exaggeration: number; // ③ XY deviation exaggeration ×1…×500
   xyFitBar: string | null; // ③ label of the bar [XY 맞춤] was computed for (null = manual / default)
   perspective: boolean; // ③ iso view only: perspective camera (front / side / top always orthographic)
@@ -36,7 +40,9 @@ interface UIState {
 
 export const useUI = create<UIState>((set) => ({
   ref: 'median',
-  refN: 20,
+  refN: null,
+  ma: 31,
+  viewReady: false,
   exaggeration: 200,
   zScale: 1,
   xyFitBar: null,

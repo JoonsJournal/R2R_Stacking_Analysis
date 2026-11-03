@@ -40,6 +40,8 @@ export interface Nominal {
   parity_offset_um: { even: number[]; odd: number[] };
 }
 export type ViewMode = 'all' | 'odd' | 'even';
+/** calculation reference (D2 §2.1): median = 기존, mean = 1…N, raw = as measured (vs layer 1), early = first N */
+export type RefKind = 'median' | 'mean' | 'raw' | 'early';
 export interface BarDetail {
   uid: string; label: string; status: string; product: string;
   equip_id: string; bar_id: number; roll_id: string; epoch_id: string; mode: ViewMode;
@@ -119,8 +121,10 @@ export interface RollLayerBar {
 }
 export interface RollLayers {
   equip_id: string; product: string; roll_id: string; start: string | null; param: LayerParam; unit: string; mode: ViewMode;
-  n_cols: number; max_layer: number; bars: RollLayerBar[]; values: (number | null)[][];
+  n_cols: number; max_layer: number; bars: RollLayerBar[]; values: (number | null)[][]; reference: string;
 }
+/** per-viewer view settings (URL → this browser → dataset default → built-in) */
+export interface ViewSettings { ref: RefKind; n: number | null; ma: number }
 export interface RollsUpdate { gap_enabled?: boolean; gap_minutes?: number; split_before?: string; merge_before?: string; undo?: string; reset?: boolean; base_version?: string | null }
 export interface RollsResult {
   rolls_override: Record<string, unknown>; n_rolls: number; status: RollOverride[]; elapsed_s: number; timings: Record<string, number>;
@@ -237,9 +241,9 @@ const q = (params: Record<string, string | number | null | undefined>) => {
 export const api = {
   equipments: () => get<EquipmentSummary[]>('/equipments'),
   bars: (eq: string, product?: string | null) => get<{ equip_id: string; product: string; bars: BarSummary[] }>(`/equipments/${encodeURIComponent(eq)}/bars${q({ product })}`),
-  bar: (eq: string, bar: number, ref: 'median' | 'early', n: number, product?: string | null, mode: ViewMode = 'all') =>
+  bar: (eq: string, bar: number, ref: RefKind, n: number | null, product?: string | null, mode: ViewMode = 'all') =>
     get<BarDetail>(`/bars/${encodeURIComponent(eq)}/${bar}${q({ ref, n, product, mode })}`),
-  barByUid: (uid: string, ref: 'median' | 'early', n: number, mode: ViewMode = 'all') =>
+  barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all') =>
     get<BarDetail>(`/bar${q({ uid, ref, n, mode })}`),
   ribbon: (eq: string, metric: string, product?: string | null) => get<Ribbon>(`/equipments/${encodeURIComponent(eq)}/ribbon${q({ metric, product })}`),
   pooled: (eq: string, metric: string, k: number, product?: string | null) =>
@@ -247,8 +251,14 @@ export const api = {
   heatmap: (eq: string, param: string, product?: string | null) => get<Heatmap>(`/equipments/${encodeURIComponent(eq)}/heatmap${q({ param, product })}`),
   matrix: (eq: string, p: { product?: string | null; metric: string; col_mode: ColMode; from?: string | null; to?: string | null }) =>
     get<RollMatrix>(`/equipments/${encodeURIComponent(eq)}/matrix${q({ product: p.product, metric: p.metric, col_mode: p.col_mode, from: p.from, to: p.to })}`),
-  rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode) =>
-    get<RollLayers>(`/equipments/${encodeURIComponent(eq)}/roll_layers${q({ roll, product, param, mode })}`),
+  rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode, ref: RefKind = 'median', n: number | null = null) =>
+    get<RollLayers>(`/equipments/${encodeURIComponent(eq)}/roll_layers${q({ roll, product, param, mode, ref, n })}`),
+  viewSettings: (ds: string) => get<ViewSettings>(`/datasets/${encodeURIComponent(ds)}/view_settings`),
+  saveViewSettings: async (ds: string, v: ViewSettings) => {
+    const r = await send<ViewSettings>('PUT', `/datasets/${encodeURIComponent(ds)}/view_settings`, v);
+    clearCache();
+    return r;
+  },
   setRolls: async (ds: string, body: RollsUpdate) => { const r = await send<RollsResult>('POST', `/datasets/${ds}/rolls`, body); clearCache(); return r; },
   datasets: () => request('GET', '/datasets').then((r) => r.json() as Promise<DatasetInfo[]>),
   serverInfo: () => get<ServerInfo>('/server-info'),

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } 
 import { api, setApiDataset } from './api';
 import { LoadState } from './components/LoadState';
 import { Toasts } from './components/Notice';
+import { ViewSettingsSync } from './components/ViewSettings';
 import { Placeholder } from './components/Shell';
 import { useAsync } from './hooks';
 import { store, stored, withSticky } from './lib/nav';
@@ -58,7 +59,7 @@ function DatasetGate({ children }: { children: ReactNode }) {
   if (err) return <LoadState err={err} onRetry={retry} />;
   if (!list) return <LoadState err={null} label="데이터셋 목록을 불러오는 중…" />;
   // remount every screen when the viewer switches dataset (no stale state from the previous one)
-  return <div key={chosen ?? 'none'} style={{ display: 'contents' }}>{children}</div>;
+  return <div key={chosen ?? 'none'} style={{ display: 'contents' }}><ViewSettingsSync />{children}</div>;
 }
 
 export default function App() {

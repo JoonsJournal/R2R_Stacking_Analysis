@@ -13,6 +13,8 @@ import { layerScale } from '../../lib/layerScale';
 import { fitKx } from './matrixUtil';
 import { useAppNav } from '../../lib/nav';
 import { LoadState } from '../../components/LoadState';
+import { RefSelect } from '../../components/ViewSettings';
+import { useUI } from '../../store';
 
 type ParamCfg = { label: string; unit: string; kind: 'diverging' | 'sequential'; max: number };
 const CFG = cfgJson as unknown as Record<LayerParam, ParamCfg>;
@@ -61,8 +63,13 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [data, err, , retry] = useAsync(() => Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, mode))),
-    [eq, product, rolls.join('|'), param, mode]);
+  // same calculation reference as ③ (per-viewer view setting, shared selector)
+  const ref = useUI((s) => s.ref);
+  const refN = useUI((s) => s.refN);
+  const viewReady = useUI((s) => s.viewReady);
+  const [data, err, , retry] = useAsync(() => (!viewReady ? new Promise<never>(() => {})
+    : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, mode, ref, refN)))),
+  [eq, product, rolls.join('|'), param, mode, ref, refN, viewReady]);
   useEffect(() => { setIdx((i) => Math.min(i, Math.max(0, rolls.length - 1))); }, [rolls.length]);
   useEffect(() => { if (view === 'diff' && rolls.length !== 2) setView('side'); }, [rolls.length, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -112,13 +119,16 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
     <div className="lh" data-testid="layer-heatmaps">
       <div className="row lh-bar">
         <span className="panel-title">선택 롤 층 히트맵</span>
-        <span className="small muted">x = 롤 안 bar 위치(bar 1 오른쪽, 매트릭스와 같은 열) · y = 층(1층 아래) · 설계 홀짝 오프셋 제거 후 R0 기준</span>
+        <span className="small muted">x = 롤 안 bar 위치(bar 1 오른쪽, 매트릭스와 같은 열) · y = 층(1층 아래) · 설계 홀짝 오프셋 제거 후 <b data-testid="heatmap-ref">{data?.[0]?.reference ?? '…'}</b></span>
         <div className="seg" role="group" aria-label="보기 방식" style={{ marginLeft: 'auto' }}>
           {([['side', '나란히'], ['single', '한 장씩'], ['diff', '차이']] as [HeatView, string][]).map(([k, l]) => (
             <button key={k} type="button" className={view === k ? 'on' : ''} disabled={k === 'diff' && rolls.length !== 2}
               title={k === 'diff' && rolls.length !== 2 ? '롤을 정확히 2개 선택하면 쓸 수 있습니다' : undefined} onClick={() => setView(k)}>{l}</button>
           ))}
         </div>
+      </div>
+      <div className="row lh-bar">
+        <RefSelect compact />
       </div>
       <div className="row lh-bar">
         <label className="small muted" htmlFor="lhp">값</label>

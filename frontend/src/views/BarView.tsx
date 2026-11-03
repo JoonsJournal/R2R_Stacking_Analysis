@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { LoadState } from '../components/LoadState';
+import { MaInput, RefSelect, SaveViewDefault } from '../components/ViewSettings';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { colorAt, colorValues, cssColor } from '../lib/colors';
@@ -73,9 +74,10 @@ export default function BarView() {
 
   const [eqs] = useAsync(() => api.equipments(), []);
   const [detail, err, loading, retry] = useAsync(
-    () => (uid ? api.barByUid(uid, ui.ref, ui.refN, ui.viewMode)
-      : api.bar(params.eq ?? '', Number(params.bar), ui.ref, ui.refN, null, ui.viewMode)),
-    [uid, params.eq, params.bar, ui.ref, ui.refN, ui.viewMode]);
+    () => (!ui.viewReady ? new Promise<never>(() => {}) // reference / N not decided yet (URL → browser → dataset)
+      : uid ? api.barByUid(uid, ui.ref, ui.refN, ui.viewMode)
+        : api.bar(params.eq ?? '', Number(params.bar), ui.ref, ui.refN, null, ui.viewMode)),
+    [uid, params.eq, params.bar, ui.ref, ui.refN, ui.viewMode, ui.viewReady]);
   const eq = detail?.equip_id ?? params.eq ?? '';
   const product = detail?.product ?? null;
   const [list, listErr] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
@@ -109,7 +111,7 @@ export default function BarView() {
   }, [k, detail]);
 
   const n = detail?.layers.layer_idx.length ?? 0;
-  const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor) : null), [detail, ui.layerColor]);
+  const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor, ui.ma) : null), [detail, ui.layerColor, ui.ma]);
   const cum = useMemo(() => {
     if (!detail) return null;
     const L = detail.layers;
@@ -167,14 +169,7 @@ export default function BarView() {
               <span className="seg" role="group" aria-label="층 선택" style={{ marginLeft: 'auto' }}>
                 {MODE_LABELS.map(([m, l]) => <button key={m} type="button" className={ui.viewMode === m ? 'on' : ''} onClick={() => ui.set({ viewMode: m })}>{l}</button>)}
               </span>
-              <select className="select sm" aria-label="기준" value={ui.ref} onChange={(e) => ui.set({ ref: e.target.value as 'median' | 'early' })}>
-                <option value="median">기준 R0 (bar 중앙값)</option>
-                <option value="early">기준 R0′ (초반 N층)</option>
-              </select>
-              {ui.ref === 'early' && (
-                <input type="number" min={1} max={200} value={ui.refN} className="select sm" style={{ width: 56 }}
-                  onChange={(e) => ui.set({ refN: Math.max(1, Math.min(200, Number(e.target.value) || 20)) })} aria-label="N층" />
-              )}
+              <RefSelect nLayers={n} compact />
               <select className="select sm" aria-label="색" value={ui.layerColor} onChange={(e) => ui.set({ layerColor: e.target.value as LayerColor })}>
                 {COLOR_LABELS.map(([c, l]) => <option key={c} value={c}>색 = {l}</option>)}
               </select>
@@ -234,6 +229,8 @@ export default function BarView() {
                 </select>
                 {ui.playLayer != null && <span className="badge accent">재생 {L.layer_idx[ui.playLayer]}층</span>}
               </span>
+              <MaInput />
+              <SaveViewDefault />
               <label className="small row" style={{ gap: 4 }} title="설계 홀짝 오프셋을 실척으로 더해 엇갈린 적층 구조를 그린다 (편차만 과장)">
                 <input type="checkbox" checked={ui.stagger} onChange={(e) => ui.set({ stagger: e.target.checked })} /> 실제 엇갈림
               </label>

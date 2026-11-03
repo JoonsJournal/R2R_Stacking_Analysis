@@ -65,6 +65,7 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
     <div className="panel side-cards">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="panel-title">형상 · 핵심 지수</span>
+        <span className="small muted" data-testid="cards-ref">{detail.reference.label}</span>
         {live ? <span className="badge accent">누적 {detail.layers.layer_idx[k]}층까지</span>
           : <span className={`badge${detail.mode !== 'all' ? ' accent' : ''}`}>{detail.mode === 'odd' ? '홀수층만' : detail.mode === 'even' ? '짝수층만' : '전체'} {detail.layers.layer_idx.length}층</span>}
       </div>
