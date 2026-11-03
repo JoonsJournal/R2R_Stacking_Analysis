@@ -159,7 +159,9 @@ def test_full_load_matches_manifest(company, tmp_path_factory):
                               n_workers=1)
     store.data = None
     files = [("files", (p.name, p.read_bytes(), "application/zip")) for p in sorted(out.glob("*.zip"))]
-    with TestClient(app) as c:
+    from conftest import DatasetClient
+    with TestClient(app) as c0:
+        c = DatasetClient(c0)
         job = c.post("/load", files=files).json()["job_id"]
         while (s := c.get(f"/load/{job}").json())["status"] not in ("done", "failed", "cancelled"):
             time.sleep(0.1)

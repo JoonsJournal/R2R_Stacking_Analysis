@@ -3,6 +3,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import DatasetClient
 from app.main import app
 from app.store import Settings, store
 
@@ -14,7 +15,7 @@ def client(synth, tmp_path_factory):
                               incoming_dir=tmp_path_factory.mktemp("incoming"))
     store.data = None
     with TestClient(app) as c:
-        yield c
+        yield DatasetClient(c)
 
 
 def test_equipments(client, epoch_bars, manifest):

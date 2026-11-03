@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from app import matrix as mx
 from app.main import app
+from conftest import DatasetClient
 from app.store import Settings, store
 from barshape import dataset, io
 from test_dataset import T0, _ingest, _raw, _series
@@ -39,7 +40,7 @@ def client(tmp_path_factory):
     dataset.Registry(ds_dir).activate(data.info["id"])
     store.data = None
     with TestClient(app) as c:
-        yield c
+        yield DatasetClient(c)
 
 
 def _m(client, **kw):
@@ -200,7 +201,7 @@ def test_post_rolls_gap_split_merge_persist(client):
     r = client.post(f"/datasets/{ds}/rolls", json={"reset": True})
     assert r.json()["rolls_override"] == {}
     assert client.post(f"/datasets/{ds}/rolls", json={"split_before": "nope"}).status_code == 404
-    assert client.post("/datasets/other/rolls", json={"reset": True}).status_code == 409
+    assert client.post("/datasets/other/rolls", json={"reset": True}).status_code == 404
 
 
 def test_split_on_restarted_bar_keeps_aborted_attempt_with_it(client):

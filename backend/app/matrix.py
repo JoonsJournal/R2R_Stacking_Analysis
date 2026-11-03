@@ -325,6 +325,7 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
         "roll_source": src, "gap_minutes": float(dataset.loader_settings()["roll_gap_minutes"] if gap is None else gap),
         "gap_default": float(dataset.loader_settings()["roll_gap_minutes"]), "gap_overridden": gap is not None,
         "overrides": status, "n_overrides": len(status),
+        "rolls_version": ov.get("version"), "rolls_by": ov.get("by"),
         "rows": rows,
         "cells": {
             "row": [remap[r] for r in d["row"]], "x0": d["x0"].astype(float).tolist(), "x1": d["x1"].astype(float).tolist(),

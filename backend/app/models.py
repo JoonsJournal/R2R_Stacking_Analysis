@@ -228,8 +228,9 @@ class DatasetInfo(BaseModel):
     period: list[str] | None = None
     created: str | None = None
     updated: str | None = None
-    active: bool = False
+    default: bool = False  # first-visit default (the dataset loaded last); the choice is per viewer
     n_files: int = 0
+    uploads: list[dict] = []  # {at (server time, ISO), n_files, n_new}
 
 
 class RollsUpdate(BaseModel):
@@ -238,3 +239,4 @@ class RollsUpdate(BaseModel):
     merge_before: str | None = None  # segment uid (first of a roll): merge with the previous roll
     undo: str | None = None  # remove the correction at this uid
     reset: bool = False  # drop all corrections and the gap override
+    base_version: str | None = None  # rolls_override version the client saw (later change wins; reported)

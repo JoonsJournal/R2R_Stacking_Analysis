@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from conftest import DatasetClient
 from app.store import Settings, store
 from stacker_fixtures import fname, stacker_csv
 
@@ -37,7 +38,7 @@ def client(tmp_path_factory):
                               n_workers=1)
     store.data = None
     with TestClient(app) as c:
-        yield c
+        yield DatasetClient(c)
 
 
 def _post(client, files: list[tuple[str, bytes]], **form):
@@ -72,6 +73,7 @@ def test_first_load_with_traps(client):
     assert [st["state"] for st in s["stages"]][-1] == "done"
     sm = s["summary"]
     assert sm["n_valid_bars"] == 4 and sm["n_ng_segments"] == 1
+    assert sm["uploaded_at"] and sm["dataset_id"]
     assert sm["n_duplicates"] == 3  # zip↔zip, zip↔csv, csv↔csv
     assert sm["n_quarantined"] == 2  # zip slip + broken csv
     reasons = " ".join(f["reason"] for f in sm["quarantined"])
@@ -81,7 +83,7 @@ def test_first_load_with_traps(client):
     assert t["equip_id"] == "EQA" and t["product"] == "P1" and t["active_fp"] == ["FP1", "FP2", "FP3", "FP4"]
     assert t["nominal_default"] and t["ref_layers"] == [60]
     ds = client.get("/datasets").json()
-    assert len(ds) == 1 and ds[0]["active"] and ds[0]["format"] == "stacker_fpvalue_v1"
+    assert len(ds) == 1 and ds[0]["default"] and ds[0]["format"] == "stacker_fpvalue_v1"
     assert ds[0]["name"].startswith("stacker_fpvalue_v1_")
     levels = {l["level"] for l in client.get(f"/load/{s['job_id']}").json()["logs"]}
     assert {"ng", "dup", "error"} <= levels
@@ -102,20 +104,22 @@ def test_already_loaded_and_incremental(client):
     before = client.get("/datasets").json()[0]
     n1, b1 = _csv(1)
     n5, b5 = _csv(5)
-    s = _wait(client, _post(client, [(n1, b1), (n5, b5)]))
+    s = _wait(client, _post(client, [(n1, b1), (n5, b5)], dataset=before["id"]))  # the dataset on screen
     sm = s["summary"]
     assert sm["n_already_loaded"] == 1 and sm["n_valid_bars"] == 1
     compute = next(st for st in s["stages"] if st["key"] == "compute")
     assert compute["state"] == "done"
     after = client.get("/datasets").json()
     assert len(after) == 1 and after[0]["id"] == before["id"] and after[0]["n_bars"] == before["n_bars"] + 1
+    assert [u["n_new"] for u in after[0]["uploads"]] == [4, 1] and all(u["at"] for u in after[0]["uploads"])
 
 
 def test_conflict_default_and_resolve(client):
     start = T0 + timedelta(minutes=60)
     n, long_ = _csv(6, start=start, runs=(60,), seed=11)
     _, short = _csv(6, start=start, runs=(58,), seed=12)
-    s = _wait(client, _post(client, [(n, short), ("again/" + n, long_)]))
+    target = client.get("/datasets").json()[0]["id"]
+    s = _wait(client, _post(client, [(n, short), ("again/" + n, long_)], dataset=target))
     sm = s["summary"]
     assert sm["n_conflicts"] == 1
     c = sm["conflicts"][0]
@@ -137,7 +141,7 @@ def test_other_dataset_notice_and_format_split(client):
     assert sm["n_valid_bars"] == 1 and len(sm["also_in_other"]) == 1
     assert sm["also_in_other"][0]["reason"].startswith("다른 데이터셋에도 있음")
     ds = client.get("/datasets").json()
-    assert {d["name"] for d in ds} >= {"두번째"} and next(d for d in ds if d["name"] == "두번째")["active"]
+    assert {d["name"] for d in ds} >= {"두번째"} and next(d for d in ds if d["name"] == "두번째")["default"]
     # a synthetic_v0 file never accumulates into a stacker dataset
     syn = "Stacking_num,FP1_X,FP1_Y,FP2_X,FP2_Y,FP3_X,FP3_Y,FP4_X,FP4_Y\n" + "\n".join(
         f"{k},{k * 0.01:.3f},0.5,0.2,{k * 0.02:.3f},-0.3,0.1,0.4,{(k % 3) * 0.1:.3f}" for k in range(1, 41))
@@ -145,15 +149,15 @@ def test_other_dataset_notice_and_format_split(client):
     assert s2["status"] == "done", s2["error"]
     fmts = {d["format"] for d in client.get("/datasets").json()}
     assert fmts == {"stacker_fpvalue_v1", "synthetic_v0"}
-    active = next(d for d in client.get("/datasets").json() if d["active"])
-    assert active["format"] == "synthetic_v0"
+    default = next(d for d in client.get("/datasets").json() if d["default"])
+    assert default["format"] == "synthetic_v0"
 
 
 def test_switch_and_delete(client):
     ds = client.get("/datasets").json()
     first = next(d for d in ds if d["format"] == "stacker_fpvalue_v1" and d["name"] != "두번째")
-    assert client.post(f"/datasets/{first['id']}/activate").json()["active"]
-    assert client.get("/equipments").json()[0]["equip_id"] == "EQA"
+    assert client.post(f"/datasets/{first['id']}/activate").status_code == 404  # no server-wide switch any more
+    assert client.get(f"/equipments?dataset={first['id']}").json()[0]["equip_id"] == "EQA"
     second = next(d for d in ds if d["name"] == "두번째")
     assert client.delete(f"/datasets/{second['id']}").status_code == 200
     assert second["id"] not in {d["id"] for d in client.get("/datasets").json()}
@@ -161,13 +165,13 @@ def test_switch_and_delete(client):
 
 
 def test_cancel_keeps_previous_dataset(client):
-    active = next(d for d in client.get("/datasets").json() if d["active"])
+    active = next(d for d in client.get("/datasets").json() if d["default"])
     files = [_csv(100 + i, start=T0 + timedelta(hours=5, minutes=10 * i), runs=(300,)) for i in range(40)]
-    job = _post(client, files)
+    job = _post(client, files, dataset=active["id"])
     client.post(f"/load/{job}/cancel")
     s = _wait(client, job)
     assert s["status"] == "cancelled"
-    now = next(d for d in client.get("/datasets").json() if d["active"])
+    now = next(d for d in client.get("/datasets").json() if d["id"] == active["id"])
     assert now["id"] == active["id"] and now["n_bars"] == active["n_bars"] and now["updated"] == active["updated"]
 
 

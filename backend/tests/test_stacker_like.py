@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from conftest import DatasetClient
 from app.store import Settings, store
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,7 +37,8 @@ def loaded(stk, tmp_path_factory):
     up = out / "upload"
     files = [("files", (str(p.relative_to(up)), p.read_bytes(), "application/octet-stream"))
              for p in sorted(up.rglob("*")) if p.is_file()]
-    with TestClient(app) as c:
+    with TestClient(app) as c0:
+        c = DatasetClient(c0)
         t0 = time.perf_counter()
         job = c.post("/load", files=files).json()["job_id"]
         while (s := c.get(f"/load/{job}").json())["status"] not in ("done", "failed", "cancelled"):

@@ -14,7 +14,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path, PurePosixPath
 
 from barshape import dataset, dedup, formats, segments
@@ -59,6 +59,7 @@ class Job:
     cancel: bool = False
     raws: dict = field(default_factory=dict)  # content_hash -> RawFile (for conflict resolution)
     error: str | None = None
+    uploaded_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     # ---------------------------------------------------------------- progress / log
@@ -106,14 +107,18 @@ class Job:
                 "current": self.current, "n": self.stage_n, "total": self.stage_total,
                 "elapsed_s": round(elapsed, 1), "eta_s": None if eta is None else round(eta, 1),
                 "logs": self.logs[since:], "log_count": len(self.logs), "error": self.error,
+                "uploaded_at": self.uploaded_at, "queue_position": jobs.position(self.id),
                 "summary": self.summary if self.status in ("done", "cancelled", "failed") else None,
             }
 
 
 class JobManager:
+    """Loads run one at a time per server, in the order they were sent (FIFO queue)."""
+
     def __init__(self):
         self.jobs: dict[str, Job] = {}
-        self.run_lock = threading.Lock()  # one load at a time per server
+        self.queue: list[str] = []  # job ids waiting or running, oldest first
+        self.cond = threading.Condition()
 
     def create(self, uploads, **kw) -> Job:
         job = Job(id=uuid.uuid4().hex[:12], uploads=uploads, **kw)
@@ -121,10 +126,19 @@ class JobManager:
         return job
 
     def start(self, job: Job) -> None:
+        with self.cond:
+            self.queue.append(job.id)
         threading.Thread(target=self._run, args=(job,), daemon=True, name=f"load-{job.id}").start()
 
+    def position(self, job_id: str) -> int | None:
+        """0 = running, n = n loads ahead of this one, None = finished."""
+        with self.cond:
+            return self.queue.index(job_id) if job_id in self.queue else None
+
     def _run(self, job: Job) -> None:
-        with self.run_lock:
+        with self.cond:
+            self.cond.wait_for(lambda: self.queue[0] == job.id)
+        try:
             job.status = "running"
             try:
                 run(job)
@@ -143,6 +157,10 @@ class JobManager:
                 job.finished = time.time()
                 if not dataset.loader_settings().get("keep_raw", False):
                     shutil.rmtree(store.settings.incoming_dir / job.id, ignore_errors=True)
+        finally:
+            with self.cond:
+                self.queue.remove(job.id)
+                self.cond.notify_all()
 
 
 jobs = JobManager()
@@ -225,34 +243,31 @@ def run(job: Job) -> None:
                     raw.source)
         job.step(i, current=raw.source)
 
-    # 5) dedup — per target dataset (one per format; formats never mix)
+    # 5) dedup — per target dataset (one per format; formats never mix). The target is the dataset the
+    # uploader is looking at (sent by the client) or a new one — never a server-wide "active" dataset.
     job.enter("dedup", len(fmts))
-    active = store.data
     targets = []
     for fmt in fmts:
         cand = [r for r in raws if r.fmt == fmt]
-        if job.dataset_id:
+        base = None
+        if job.dataset_id and not job.force_new:
             p = reg.path(job.dataset_id)
             base = dataset.load(p) if (p / "dataset.json").exists() else None
             if base is not None and base.fmt != fmt:
+                job.log("info", f"선택한 데이터셋 '{base.info['name']}' 은 형식이 {base.fmt} 라서 {fmt} 파일은 새 데이터셋으로")
                 base = None
-        elif active is not None and active.fmt == fmt and not job.force_new:
-            base = active
-        else:
-            base = None
         if base is None:
             name = job.new_dataset_name or f"{fmt}_{date.today().isoformat()}"
             if job.new_dataset_name and len(fmts) > 1:
                 name = f"{job.new_dataset_name}_{fmt}"
             base = dataset.empty(name, fmt)
-            job.log("info", f"새 데이터셋 '{name}' ({fmt})" +
-                    (" — 활성 데이터셋과 포맷이 달라 누적하지 않음" if active is not None and active.fmt != fmt else ""))
+            job.log("info", f"새 데이터셋 '{name}' ({fmt})")
         res = dedup.dedup(cand, base.existing_files(), reg.hashes_elsewhere(base.info["id"]), job.overrides)
         for d in res.duplicates:
             job.log("dup", f"중복 — {d['same_as']} 와 같은 내용, 하나만 사용", d["source"])
             job.files.append(_file_row(d["source"], "duplicate", f"같은 내용: {d['same_as']}"))
         for d in res.already_loaded:
-            job.log("dup", "이미 로드됨 (활성 데이터셋)", d["source"])
+            job.log("dup", "이미 로드됨 (대상 데이터셋)", d["source"])
             job.files.append(_file_row(d["source"], "already_loaded", f"데이터셋에 있음: {d['existing']}"))
         for c in res.conflicts:
             job.log("warn", f"충돌 — 같은 identity 다른 내용 {len(c['options'])}개, 행 수 많은 쪽 채택", c["identity"])
@@ -309,15 +324,18 @@ def run(job: Job) -> None:
     main_ds = None
     for i, (base, res, new, changed) in enumerate(results, 1):
         if changed:
+            new.info.setdefault("uploads", []).append(
+                {"at": job.uploaded_at, "n_files": len(job.uploads), "n_new": len(res.accepted)})
             dataset.save(new, reg.root)
         main_ds = new
         job.step(i, current=new.info["name"])
     if main_ds is not None and main_ds.info.get("files"):
         if (reg.path(main_ds.info["id"]) / "dataset.json").exists():
-            reg.activate(main_ds.info["id"])
-        store.activate(main_ds)
+            reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last
+        v = store.activate(main_ds)
         job.step(len(results), current="리본·풀링·히트맵 사전 집계")
-        aggregate.precompute()
+        with store.using(v):
+            aggregate.precompute()
 
     # 9) summary
     job.enter("done", 1)
@@ -363,7 +381,9 @@ def summarize(job: Job, results, n_ng: int) -> dict:
             job.log("warn", f"{t['equip_id']} · {t['product']}: 파일마다 활성 FP 채널이 다름 ({', '.join(t['active_fp'])})")
     for product in sorted({t["product"] for t in tables if t["nominal_default"]}):
         job.log("warn", f"{product}: 모델 설계값 파일 없음 — 기본 설계값 사용 중 (pattern_nominal/default.json)")
+    main = datasets_[-1]["id"] if datasets_ else None
     return {
+        "uploaded_at": job.uploaded_at, "dataset_id": main,
         "elapsed_s": round(time.time() - job.started, 2),
         "files": st,
         "n_valid_bars": int((nb.status == "valid").sum()) if nb is not None else 0,
@@ -394,9 +414,9 @@ def resolve(job: Job, choices: dict[str, str]) -> dict:
         remove = {o["content_hash"] for o in c["options"] if o["content_hash"] != want and o["content_hash"] in present}
         new = dataset.ingest(data, add, meta, remove_hashes=remove, n_workers=store.settings.n_workers)
         dataset.save(new, reg.root)
-        if store.data is not None and store.data.info["id"] == new.info["id"]:
-            store.activate(new)
-            aggregate.precompute()
+        if new.info["id"] in store.views:
+            with store.using(store.put(new)):
+                aggregate.precompute()
         c["chosen"] = want
         changed += 1
         job.log("info", f"충돌 해결: {c['identity']} → {want[:10]}")

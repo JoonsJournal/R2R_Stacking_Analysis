@@ -1,13 +1,19 @@
-"""In-memory store of the active dataset: tables, per-segment layer arrays and pre-aggregates.
+"""In-memory datasets: tables, per-segment layer arrays and pre-aggregates, one View per dataset.
 
-After a load every ②/③ query is a lookup here (no recomputation): bar detail arrays are kept per
-uid, ribbons for all metrics and the default pooled trends are aggregated once per
-(equipment, product) when a dataset becomes active (load job stage 7).
+Datasets are shared by everyone who opens the server; *which* dataset a screen shows is the viewer's
+choice, sent with every query (?dataset=<id>). A request selects its View (app.main.use_dataset) and
+`store.data / bf / layers / agg / frame …` then answer for that dataset only — a context variable,
+so two browsers on two datasets never see each other's. Up to MAX_VIEWS datasets stay in memory
+(least recently used dropped, reloaded from disk on the next query). Outside a request (load jobs,
+tests, start-up) the default dataset — the one loaded last, the first-visit default — answers.
 """
 
 from __future__ import annotations
 
 import threading
+from collections import OrderedDict
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -20,6 +26,7 @@ from barshape import dataset, decompose, formats, indices, io, pipeline
 from . import paths
 
 ROOT = paths.ROOT
+MAX_VIEWS = 4
 
 
 @dataclass
@@ -32,13 +39,78 @@ class Settings:
 
 
 @dataclass
-class Store:
-    settings: Settings = field(default_factory=Settings)
-    data: dataset.Data | None = None
-    meta: io.Meta | None = None
+class View:
+    """One dataset in memory."""
+    data: dataset.Data
     layers: dict = field(default_factory=dict)  # uid -> {column: ndarray}
     agg: dict = field(default_factory=dict)  # pre-aggregated responses, key -> value
     lock: threading.RLock = field(default_factory=threading.RLock)
+
+    @classmethod
+    def of(cls, data: dataset.Data) -> View:
+        layers = {}
+        ld = data.layer_disp
+        if len(ld):
+            for uid, g in ld.groupby("uid", sort=False):
+                layers[uid] = {c: g[c].to_numpy() for c in g.columns if c not in ("equip_id", "bar_id", "uid")}
+        return cls(data=data, layers=layers)
+
+    @property
+    def id(self) -> str:
+        return self.data.info["id"]
+
+    def replace(self, data: dataset.Data) -> None:
+        """Same dataset, new grouping (roll correction): bar tables change, layer arrays stay."""
+        self.data = data
+        self.agg = {}
+
+
+_current: ContextVar[View | None] = ContextVar("r2r_view", default=None)
+
+
+@dataclass
+class Store:
+    settings: Settings = field(default_factory=Settings)
+    meta: io.Meta | None = None
+    views: OrderedDict = field(default_factory=OrderedDict)  # id -> View, least recently used first
+    default_id: str | None = None
+    lock: threading.RLock = field(default_factory=threading.RLock)
+
+    # ---------------------------------------------------------------- the dataset of this request
+    @property
+    def view(self) -> View | None:
+        v = _current.get()
+        if v is not None:
+            return v
+        return self.views.get(self.default_id) if self.default_id else None
+
+    @property
+    def data(self) -> dataset.Data | None:
+        v = self.view
+        return v.data if v is not None else None
+
+    @data.setter
+    def data(self, value) -> None:
+        if value is not None:
+            raise ValueError("store.data = <Data> is not supported: use store.put(data)")
+        with self.lock:  # reset (tests): forget every dataset in memory
+            self.views.clear()
+            self.default_id = None
+
+    @property
+    def layers(self) -> dict:
+        v = self.view
+        return v.layers if v is not None else {}
+
+    @property
+    def agg(self) -> dict:
+        v = self.view
+        return v.agg if v is not None else {}
+
+    @agg.setter
+    def agg(self, value: dict) -> None:
+        if self.view is not None:
+            self.view.agg = value
 
     @property
     def registry(self) -> dataset.Registry:
@@ -46,33 +118,103 @@ class Store:
 
     @property
     def key(self) -> str:
-        return (self.data.info.get("cache_key") or "") + (self.data.info.get("updated") or "") if self.data else ""
+        d = self.data
+        return d.info["id"] + (d.info.get("cache_key") or "") + (d.info.get("updated") or "") if d else ""
 
     @property
     def bf(self) -> pd.DataFrame:
-        if self.data is None:
+        if self.data is None and not self.views:
             self.startup()
         return self.data.bar_features if self.data is not None else pd.DataFrame()
+
+    # ---------------------------------------------------------------- datasets in memory
+    @contextmanager
+    def using(self, view: View):
+        token = _current.set(view)
+        try:
+            yield view
+        finally:
+            _current.reset(token)
+
+    def select(self, view: View) -> None:
+        """Select a View for the rest of the current context (one request)."""
+        _current.set(view)
+
+    def get(self, ds_id: str) -> View:
+        """The View of a dataset, loaded from disk (and refreshed if its cache key is stale) when not in
+        memory. KeyError for an unknown id."""
+        with self.lock:
+            v = self.views.get(ds_id)
+            if v is not None:
+                self.views.move_to_end(ds_id)
+                return v
+            reg = self.registry
+            if not (reg.path(ds_id) / "dataset.json").exists():
+                raise KeyError(ds_id)
+            meta = self.meta or self.load_meta()
+            data = dataset.load(reg.path(ds_id))
+            fresh = dataset.refresh(data, meta, n_workers=self.settings.n_workers)
+            if fresh is not data:
+                dataset.save(fresh, reg.root)
+            v = self.put(fresh)
+        from . import aggregate  # late: aggregate imports this module
+        with self.using(v):
+            aggregate.precompute()
+        return v
+
+    def put(self, data: dataset.Data) -> View:
+        """Keep (or replace) a dataset in memory; the least recently used one leaves when full."""
+        with self.lock:
+            v = View.of(data)
+            self.views[v.id] = v
+            self.views.move_to_end(v.id)
+            while len(self.views) > MAX_VIEWS:
+                old, _ = self.views.popitem(last=False)
+                if old == self.default_id:
+                    self.default_id = None
+            return v
+
+    def drop(self, ds_id: str) -> None:
+        with self.lock:
+            self.views.pop(ds_id, None)
+            if self.default_id == ds_id:
+                self.default_id = None
+
+    def activate(self, data: dataset.Data) -> View:
+        """Keep a dataset in memory and make it the default (start-up, the dataset loaded last)."""
+        with self.lock:
+            v = self.put(data)
+            self.default_id = v.id
+            return v
+
+    def default(self) -> str | None:
+        """First-visit default: the dataset loaded last (registry), if it still exists."""
+        reg = self.registry
+        ids = {d["id"] for d in reg.list()}
+        if reg.active in ids:
+            return reg.active
+        return next(iter(sorted(ids)), None) if ids else None
 
     def load_meta(self) -> io.Meta:
         self.meta = io.load_meta(self.settings.meta_dir)
         return self.meta
 
     def startup(self) -> None:
-        """Activate the remembered dataset (recompute if its cache key is stale); bootstrap the
-        synthetic_v0 dataset from raw_dir when there is none."""
+        """Load the default dataset (recompute if its cache key is stale); bootstrap the synthetic_v0
+        dataset from raw_dir when there is none."""
         with self.lock:
-            meta = self.load_meta()
+            self.load_meta()
             reg = self.registry
-            if reg.active:
-                data = dataset.load(reg.path(reg.active))
-                fresh = dataset.refresh(data, meta, n_workers=self.settings.n_workers)
-                if fresh is not data:
-                    dataset.save(fresh, reg.root)
-                self.activate(fresh)
+            if reg.active and (reg.path(reg.active) / "dataset.json").exists():
+                self.views.pop(reg.active, None)
+                v = self.get(reg.active)
+                self.default_id = v.id
                 return
             if any(True for _ in io.scan_dir(self.settings.raw_dir)):
                 self.scan_raw(force=True)
+                from . import aggregate
+                with self.using(self.views[self.default_id]):
+                    aggregate.precompute()
 
     def scan_raw(self, force: bool = False) -> dataset.Data:
         """Legacy: (re)load every synthetic_v0 csv in raw_dir into the dataset named synthetic_v0."""
@@ -82,10 +224,10 @@ class Store:
             raw_key = pipeline.cache_key(self.settings.raw_dir, self.settings.meta_dir)
             existing = next((d for d in reg.list() if d["name"] == "synthetic_v0" and d["format"] == "synthetic_v0"), None)
             if existing and not force and existing.get("raw_dir_key") == raw_key:
-                if self.data is None or self.data.info["id"] != existing["id"]:
+                if existing["id"] not in self.views:
                     self.activate(dataset.load(reg.path(existing["id"])))
                     reg.activate(existing["id"])
-                return self.data
+                return self.views[existing["id"]].data
             raws = [formats.read_path(p) for _, _, p in io.scan_dir(self.settings.raw_dir)]
             base = dataset.empty("synthetic_v0", "synthetic_v0", existing["id"] if existing else None)
             data = dataset.ingest(base, raws, meta, n_workers=self.settings.n_workers)
@@ -94,17 +236,6 @@ class Store:
             reg.activate(data.info["id"])
             self.activate(data)
             return data
-
-    def activate(self, data: dataset.Data) -> None:
-        with self.lock:
-            self.data = data
-            self.layers = {}
-            ld = data.layer_disp
-            if len(ld):
-                for uid, g in ld.groupby("uid", sort=False):
-                    self.layers[uid] = {c: g[c].to_numpy() for c in g.columns if c not in ("equip_id", "bar_id", "uid")}
-            self.agg = {}
-            bar_detail.cache_clear()
 
     def frame(self, eq: str, product: str | None = None) -> pd.DataFrame:
         bf = self.bf
@@ -119,7 +250,8 @@ class Store:
 
     def nominal_for(self, product: str):
         spec = formats.formats()[self.data.fmt]
-        return self.meta.nominal_for(product, spec.get("nominal_fallback", "default"))
+        meta = self.meta or self.load_meta()
+        return meta.nominal_for(product, spec.get("nominal_fallback", "default"))
 
 
 store = Store()

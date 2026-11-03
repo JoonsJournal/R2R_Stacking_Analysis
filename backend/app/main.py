@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
@@ -19,16 +19,14 @@ from . import jobs as jobmod
 from . import logs, paths
 from . import matrix as mx
 from . import models as m
-from .store import bar_detail, diff_dict, feature_dict, store
+from .store import View, bar_detail, diff_dict, feature_dict, store
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logs.setup()
     logs.LOG.info("API start %s", paths.info())
-    store.startup()
-    if store.data is not None:
-        agg.precompute()
+    store.startup()  # loads + pre-aggregates the default dataset
     yield
 
 
@@ -39,6 +37,20 @@ logs.install(app)
 CORS_ORIGINS = [o.strip() for o in os.environ.get("R2R_CORS_ORIGINS", "").split(",") if o.strip()]
 if CORS_ORIGINS:
     app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+
+
+async def use_dataset(dataset: str = Query(..., description="dataset id — every viewer chooses their own")) -> View:
+    """Select the request's dataset (shared on the server, chosen per browser; no server-wide active one)."""
+    try:
+        v = await asyncio.to_thread(store.get, dataset)  # first query of a dataset not in memory: load it
+    except KeyError:
+        raise HTTPException(404, f"데이터셋 {dataset} 이 없습니다 — 삭제되었을 수 있습니다. ① 에서 다른 데이터셋을 고르세요") from None
+    store.select(v)  # this request only (context variable; sync endpoints run in a copy of this context)
+    return v
+
+
+# every query of dataset content: ?dataset=<id> is required
+data = APIRouter(dependencies=[Depends(use_dataset)])
 
 
 def _product(eq: str, product: str | None) -> str:
@@ -95,7 +107,7 @@ def server_info() -> dict[str, str]:
     return paths.info()
 
 
-@app.get("/equipments", response_model=list[m.EquipmentSummary])
+@data.get("/equipments", response_model=list[m.EquipmentSummary])
 def equipments():
     out = []
     if store.data is None or store.bf.empty:
@@ -112,13 +124,13 @@ def equipments():
     return out
 
 
-@app.get("/equipments/{eq}/products", response_model=list[m.ProductSummary])
+@data.get("/equipments/{eq}/products", response_model=list[m.ProductSummary])
 def products(eq: str):
     _product(eq, None)
     return _product_summaries(eq)
 
 
-@app.get("/equipments/{eq}/bars", response_model=m.BarList)
+@data.get("/equipments/{eq}/bars", response_model=m.BarList)
 def bars(eq: str, product: str | None = None):
     p = _product(eq, product)
     g = agg.ordered(eq, p)
@@ -164,7 +176,7 @@ MODE = Query("all", pattern="^(all|odd|even)$")
 REF = Query("median", pattern="^(median|early)$")
 
 
-@app.get("/bar", response_model=m.BarDetail)
+@data.get("/bar", response_model=m.BarDetail)
 def bar_by_uid(uid: str, ref: str = REF, n: int = Query(20, ge=1, le=200), mode: str = MODE):
     rows = store.bf[store.bf.uid == uid]
     if rows.empty:
@@ -172,7 +184,7 @@ def bar_by_uid(uid: str, ref: str = REF, n: int = Query(20, ge=1, le=200), mode:
     return _detail(rows.iloc[0], ref, n, mode)
 
 
-@app.get("/bars/{eq}/{bar}", response_model=m.BarDetail)
+@data.get("/bars/{eq}/{bar}", response_model=m.BarDetail)
 def bar(eq: str, bar: int, product: str | None = None, ref: str = REF, n: int = Query(20, ge=1, le=200),
         mode: str = MODE):
     """By bar number: the first valid segment with that number in the product (legacy URL)."""
@@ -184,21 +196,21 @@ def bar(eq: str, bar: int, product: str | None = None, ref: str = REF, n: int = 
     return _detail(rows.iloc[0], ref, n, mode)
 
 
-@app.get("/equipments/{eq}/ribbon", response_model=m.Ribbon)
+@data.get("/equipments/{eq}/ribbon", response_model=m.Ribbon)
 def ribbon(eq: str, metric: str = "Tilt", product: str | None = None):
     if metric not in agg.METRICS:
         raise HTTPException(422, f"metric must be one of {list(agg.METRICS)}")
     return agg.ribbon(eq, _product(eq, product), metric)
 
 
-@app.get("/equipments/{eq}/heatmap", response_model=m.Heatmap)
+@data.get("/equipments/{eq}/heatmap", response_model=m.Heatmap)
 def heatmap(eq: str, param: str = "t", bin_layers: int = Query(20, ge=1, le=200), product: str | None = None):
     if param not in agg.HEATMAP_PARAMS:
         raise HTTPException(422, f"param must be one of {list(agg.HEATMAP_PARAMS)}")
     return agg.heatmap(eq, _product(eq, product), param, bin_layers)
 
 
-@app.get("/equipments/{eq}/pooled", response_model=m.Pooled)
+@data.get("/equipments/{eq}/pooled", response_model=m.Pooled)
 def pooled(eq: str, metric: str = "scale_profile", k: int = Query(10, ge=2, le=60), product: str | None = None):
     if metric not in pooling.POOLED_METRICS:
         raise HTTPException(422, f"metric must be one of {list(pooling.POOLED_METRICS)}")
@@ -218,7 +230,7 @@ def _ts(v: str | None, name: str):
         raise HTTPException(422, f"{name}: not a datetime ({v})") from None
 
 
-@app.get("/equipments/{eq}/matrix")
+@data.get("/equipments/{eq}/matrix")
 def roll_matrix(eq: str, product: str | None = None, metric: str = "Tilt",
                 col_mode: str = Query("bar", pattern="^(bar|norm|cum)$"),
                 from_: str | None = Query(None, alias="from"), to: str | None = None):
@@ -243,7 +255,7 @@ def _boundary_uid(uid: str, key: str) -> str:
     return str(same.sort_values(["pos", "seg_no"]).uid.iloc[0])
 
 
-@app.get("/equipments/{eq}/roll_layers")
+@data.get("/equipments/{eq}/roll_layers")
 def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE):
     """Layer × bar values of one roll for the ② layer heatmap (bar positions as in the matrix)."""
     if param not in mx.LAYER_PARAMS:
@@ -254,17 +266,27 @@ def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx
         raise HTTPException(404, f"unknown roll {roll}") from None
 
 
+def _view(ds_id: str) -> View:
+    try:
+        return store.get(ds_id)
+    except KeyError:
+        raise HTTPException(404, f"데이터셋 {ds_id} 이 없습니다") from None
+
+
 @app.post("/datasets/{ds_id}/rolls")
-def set_rolls(ds_id: str, body: m.RollsUpdate):
-    """Roll re-estimation / manual correction of the active dataset (saved to rolls_override.json).
+def set_rolls(ds_id: str, body: m.RollsUpdate, request: Request):
+    """Roll re-estimation / manual correction of a dataset (saved to rolls_override.json, shared by every
+    viewer). Concurrent changes: the later one wins; `overwrote` tells the client whose change it replaced.
     Only the grouping is recomputed (roll ids → layer-count reference → pooling flags → aggregates)."""
     from barshape import dataset
-    if store.data is None or store.data.info["id"] != ds_id:
-        raise HTTPException(409, "롤 보정은 활성 데이터셋에만 할 수 있습니다")
+    v = _view(ds_id)
     t0 = time.perf_counter()
     timings = {}
-    with store.lock:
-        ov = {k: list(v) if isinstance(v, list) else v for k, v in store.data.rolls_override.items()}
+    with v.lock, store.using(v):
+        ov = {k: list(x) if isinstance(x, list) else x for k, x in v.data.rolls_override.items()}
+        before = {"version": ov.get("version"), "by": ov.get("by")}
+        overwrote = before if body.base_version is not None and before["version"] and body.base_version != before["version"] \
+            else None
         if body.reset:
             ov = {}
         if body.gap_minutes is not None:
@@ -278,66 +300,48 @@ def set_rolls(ds_id: str, body: m.RollsUpdate):
         if body.undo:
             for key in ("split_before", "merge_before"):
                 ov[key] = [u for u in ov.get(key, []) if u != body.undo]
-        new = dataset.regroup(store.data, store.meta or store.load_meta(), ov)
+        ov["version"] = pd.Timestamp.now().isoformat()
+        ov["by"] = request.client.host if request.client else None
+        new = dataset.regroup(v.data, store.meta or store.load_meta(), ov)
         timings["rolls_s"] = round(time.perf_counter() - t0, 3)
         dataset.save(new, store.registry.root)
         timings["save_s"] = round(time.perf_counter() - t0 - timings["rolls_s"], 3)
-        store.data = new
-        store.agg = {}
+        v.replace(new)
         t1 = time.perf_counter()
         agg.precompute()
         timings["aggregate_s"] = round(time.perf_counter() - t1, 3)
-    bf = store.bf
-    return {"rolls_override": new.rolls_override, "n_rolls": int(bf.groupby(["equip_id", "product"])["roll_id"].nunique().sum()),
-            "status": mx.rolls.override_status(bf, new.rolls_override),
-            "elapsed_s": round(time.perf_counter() - t0, 3), "timings": timings}
+        bf = store.bf
+        corrections = {k: x for k, x in new.rolls_override.items() if k not in ("version", "by")}
+        return {"rolls_override": corrections, "version": ov["version"], "overwrote": overwrote,
+                "n_rolls": int(bf.groupby(["equip_id", "product"])["roll_id"].nunique().sum()),
+                "status": mx.rolls.override_status(bf, new.rolls_override),
+                "elapsed_s": round(time.perf_counter() - t0, 3), "timings": timings}
 
 
 # ---------------------------------------------------------------- datasets
 
-def _ds_info(d: dict, active: str | None) -> m.DatasetInfo:
+def _ds_info(d: dict, default: str | None) -> m.DatasetInfo:
     return m.DatasetInfo(id=d["id"], name=d["name"], format=d["format"], n_bars=d.get("n_bars", 0),
                          period=d.get("period"), created=d.get("created"), updated=d.get("updated"),
-                         active=d["id"] == active, n_files=len(d.get("files", [])))
+                         default=d["id"] == default, n_files=len(d.get("files", [])),
+                         uploads=d.get("uploads", []))
 
 
 @app.get("/datasets", response_model=list[m.DatasetInfo])
 def datasets():
-    reg = store.registry
-    active = store.data.info["id"] if store.data is not None else reg.active
-    return [_ds_info(d, active) for d in reg.list()]
-
-
-def _activate(ds_id: str):
-    from barshape import dataset
-    reg = store.registry
-    with store.lock:
-        data = dataset.refresh(dataset.load(reg.path(ds_id)), store.load_meta(), n_workers=store.settings.n_workers)
-        dataset.save(data, reg.root)
-        reg.activate(ds_id)
-        store.activate(data)
-        agg.precompute()
-    return data
-
-
-@app.post("/datasets/{ds_id}/activate", response_model=m.DatasetInfo)
-def activate(ds_id: str):
-    if not (store.registry.path(ds_id) / "dataset.json").exists():
-        raise HTTPException(404, f"unknown dataset {ds_id}")
-    return _ds_info(_activate(ds_id).info, ds_id)
+    """Every dataset on this server (shared). `default` marks the first-visit choice (loaded last)."""
+    default = store.default()
+    return [_ds_info(d, default) for d in store.registry.list()]
 
 
 @app.patch("/datasets/{ds_id}", response_model=m.DatasetInfo)
 def rename(ds_id: str, name: str):
     from barshape import dataset
-    reg = store.registry
-    if not (reg.path(ds_id) / "dataset.json").exists():
-        raise HTTPException(404, f"unknown dataset {ds_id}")
-    with store.lock:
-        data = store.data if store.data is not None and store.data.info["id"] == ds_id else dataset.load(reg.path(ds_id))
-        data.info["name"] = name.strip() or data.info["name"]
-        dataset.save(data, reg.root)
-    return _ds_info(data.info, reg.active)
+    v = _view(ds_id)
+    with v.lock:
+        v.data.info["name"] = name.strip() or v.data.info["name"]
+        dataset.save(v.data, store.registry.root)
+    return _ds_info(v.data.info, store.default())
 
 
 @app.delete("/datasets/{ds_id}")
@@ -348,12 +352,8 @@ def delete_dataset(ds_id: str):
             reg.delete(ds_id)
         except KeyError:
             raise HTTPException(404, f"unknown dataset {ds_id}") from None
-        if store.data is not None and store.data.info["id"] == ds_id:
-            store.data = None
-            store.layers, store.agg = {}, {}
-            if reg.active:
-                _activate(reg.active)
-    return {"deleted": ds_id, "active": reg.active}
+        store.drop(ds_id)
+    return {"deleted": ds_id, "default": store.default()}
 
 
 @app.post("/datasets/scan", response_model=m.ScanResult)
@@ -452,3 +452,6 @@ def load_report(job_id: str, fmt: str = Query("json", pattern="^(json|csv)$")):
                                  headers={"Content-Disposition": f'attachment; filename="load_{job_id}.csv"'})
     return PlainTextResponse(jobmod.report_json(job), media_type="application/json",
                              headers={"Content-Disposition": f'attachment; filename="load_{job_id}.json"'})
+
+
+app.include_router(data)

@@ -497,7 +497,8 @@ def load(path: Path) -> Data:
 
 
 class Registry:
-    """All datasets under one root, with the active one remembered across restarts."""
+    """All datasets under one root. "active" in registry.json = the first-visit default (the dataset loaded
+    last); which dataset a screen shows is each viewer's own choice."""
 
     def __init__(self, root: Path):
         self.root = Path(root)
