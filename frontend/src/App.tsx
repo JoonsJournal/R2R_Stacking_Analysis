@@ -1,8 +1,11 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { api } from './api';
+import { type ReactNode, lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
+import { api, setApiDataset } from './api';
+import { LoadState } from './components/LoadState';
+import { Toasts } from './components/Notice';
 import { Placeholder } from './components/Shell';
 import { useAsync } from './hooks';
+import { store, stored, withSticky } from './lib/nav';
 import { useUI } from './store';
 import { LoadModal } from './views/LoadModal';
 import LoadView from './views/LoadView';
@@ -10,35 +13,76 @@ import RollView from './views/RollView';
 
 const BarView = lazy(() => import('./views/BarView'));
 
-/** First equipment of the active dataset (or ① when there is no data yet). */
+/** First equipment of the viewer's dataset (or ① when there is no data yet). */
 function FirstEquipment({ to }: { to: 'roll' | 'bar' }) {
-  const [eqs, err] = useAsync(() => api.equipments(), []);
-  if (err) return <Navigate to="/data" replace />;
-  if (!eqs) return <div className="empty">불러오는 중…</div>;
-  if (!eqs.length) return <Navigate to="/data" replace />;
-  return <Navigate to={to === 'roll' ? `/roll/${encodeURIComponent(eqs[0].equip_id)}` : `/bar/${encodeURIComponent(eqs[0].equip_id)}/${eqs[0].bar_from}`} replace />;
+  const ds = useUI((s) => s.dataset);
+  const [eqs, err, , retry] = useAsync(() => (ds ? api.equipments() : Promise.resolve([])), [ds]);
+  if (err) return <LoadState err={err} onRetry={retry} />;
+  if (!eqs) return <LoadState err={null} />;
+  if (!eqs.length) return <Navigate to={withSticky('/data')} replace />;
+  return <Navigate to={withSticky(to === 'roll' ? `/roll/${encodeURIComponent(eqs[0].equip_id)}` : `/bar/${encodeURIComponent(eqs[0].equip_id)}/${eqs[0].bar_from}`)} replace />;
+}
+
+/** Which dataset this viewer sees: URL ?dataset= → this browser's last choice → the server's
+ *  first-visit default. The server keeps no "active" dataset, so another viewer's choice never
+ *  changes this screen. The choice is written back to the URL (reload / copied link = same view). */
+function DatasetGate({ children }: { children: ReactNode }) {
+  const [sp, setSp] = useSearchParams();
+  const loc = useLocation();
+  const version = useUI((s) => s.dsVersion);
+  const set = useUI((s) => s.set);
+  const notify = useUI((s) => s.notify);
+  const [list, err, , retry] = useAsync(() => api.datasets(), [version]);
+  const want = sp.get('dataset');
+  const ids = new Set((list ?? []).map((d) => d.id));
+  const mine = stored('dataset');
+  const chosen = !list ? null
+    : want && ids.has(want) ? want
+      : mine && ids.has(mine) ? mine
+        : list.find((d) => d.default)?.id ?? list[list.length - 1]?.id ?? null;
+  setApiDataset(chosen); // before the children render: their first query already names it
+
+  useEffect(() => {
+    if (!list) return;
+    if (want && !ids.has(want)) notify(`주소의 데이터셋(${want})이 서버에 없습니다 — 삭제되었을 수 있습니다. ${chosen ? '다른 데이터셋을 엽니다.' : ''}`);
+    set({ dataset: chosen });
+    store('dataset', chosen);
+    if (chosen && want !== chosen) {
+      const next = new URLSearchParams(sp);
+      next.set('dataset', chosen);
+      setSp(next, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list, chosen, want, loc.pathname]);
+
+  if (err) return <LoadState err={err} onRetry={retry} />;
+  if (!list) return <LoadState err={null} label="데이터셋 목록을 불러오는 중…" />;
+  // remount every screen when the viewer switches dataset (no stale state from the previous one)
+  return <div key={chosen ?? 'none'} style={{ display: 'contents' }}>{children}</div>;
 }
 
 export default function App() {
-  const version = useUI((s) => s.dsVersion);
   return (
     <BrowserRouter>
-      <Suspense fallback={<div className="empty">불러오는 중…</div>}>
-        <Routes key={version}>
-          <Route path="/" element={<FirstEquipment to="roll" />} />
-          <Route path="/data" element={<LoadView />} />
-          <Route path="/bar" element={<FirstEquipment to="bar" />} />
-          <Route path="/bar/u/:uid" element={<BarView />} />
-          <Route path="/bar/:eq/:bar" element={<BarView />} />
-          <Route path="/roll" element={<FirstEquipment to="roll" />} />
-          <Route path="/roll/:eq" element={<RollView />} />
-          <Route path="/compare" element={<Placeholder title="④ 설비 비교" note="분산 분해 · 설비 지문 · 박스플롯 격자 (설계서 8.5)" />} />
-          <Route path="/cause" element={<Placeholder title="⑤ 원인 탐색" note="설비 파라미터 정렬 · SHAP · 가설 카드 (설계서 8.6)" />} />
-          <Route path="/monitor" element={<Placeholder title="⑥ 모니터링" note="설비 타일 · 알람 (설계서 8.7)" />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+      <DatasetGate>
+        <Suspense fallback={<LoadState err={null} />}>
+          <Routes>
+            <Route path="/" element={<FirstEquipment to="roll" />} />
+            <Route path="/data" element={<LoadView />} />
+            <Route path="/bar" element={<FirstEquipment to="bar" />} />
+            <Route path="/bar/u/:uid" element={<BarView />} />
+            <Route path="/bar/:eq/:bar" element={<BarView />} />
+            <Route path="/roll" element={<FirstEquipment to="roll" />} />
+            <Route path="/roll/:eq" element={<RollView />} />
+            <Route path="/compare" element={<Placeholder title="④ 설비 비교" note="분산 분해 · 설비 지문 · 박스플롯 격자 (설계서 8.5)" />} />
+            <Route path="/cause" element={<Placeholder title="⑤ 원인 탐색" note="설비 파라미터 정렬 · SHAP · 가설 카드 (설계서 8.6)" />} />
+            <Route path="/monitor" element={<Placeholder title="⑥ 모니터링" note="설비 타일 · 알람 (설계서 8.7)" />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </DatasetGate>
       <LoadModal />
+      <Toasts />
     </BrowserRouter>
   );
 }

@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, type DatasetInfo } from '../api';
+import { LoadState } from '../components/LoadState';
+import { ConfirmDialog } from '../components/Notice';
 import { Shell } from '../components/Shell';
+import { useAsync } from '../hooks';
+import { useAppNav } from '../lib/nav';
 import { FORMAT_KO, period } from '../lib/format';
 import { useUI } from '../store';
 
@@ -32,6 +36,7 @@ export default function LoadView() {
   const [err, setErr] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const job = useUI((s) => s.loadJob);
+  const current = useUI((s) => s.dataset);
   const set = useUI((s) => s.set);
   const fileInput = useRef<HTMLInputElement>(null);
   const dirInput = useRef<HTMLInputElement>(null);
@@ -99,7 +104,7 @@ export default function LoadView() {
           </>
         )}
         <div className="row">
-          <label className="row small"><input type="radio" checked={!newDs} onChange={() => setNewDs(false)} /> 활성 데이터셋에 추가 (포맷이 다르면 자동으로 새 데이터셋)</label>
+          <label className="row small"><input type="radio" checked={!newDs} disabled={!current} onChange={() => setNewDs(false)} /> 지금 보는 데이터셋에 추가 (포맷이 다르면 자동으로 새 데이터셋)</label>
           <label className="row small"><input type="radio" checked={newDs} onChange={() => setNewDs(true)} /> 새 데이터셋으로</label>
           <input className="select sm" style={{ width: 260 }} placeholder="데이터셋 이름 (기본: {포맷}_{날짜})" value={name}
             onChange={(e) => setName(e.target.value)} aria-label="새 데이터셋 이름" />
@@ -108,7 +113,7 @@ export default function LoadView() {
               setErr(null);
               setStarting(true);
               try {
-                const r = await api.startLoad(files, { newDataset: newDs, name: name.trim() || undefined });
+                const r = await api.startLoad(files, { newDataset: newDs || !current, name: name.trim() || undefined, dataset: current });
                 set({ loadJob: { id: r.job_id, minimized: false } });
                 setFiles([]);
               } catch (e) { setErr(String(e)); } finally { setStarting(false); }
@@ -124,44 +129,68 @@ export default function LoadView() {
 function Datasets() {
   const version = useUI((s) => s.dsVersion);
   const bump = useUI((s) => s.bumpDataset);
-  const [list, setList] = useState<DatasetInfo[] | null>(null);
+  const current = useUI((s) => s.dataset);
+  const notify = useUI((s) => s.notify);
+  const nav = useAppNav();
+  const [list, err, , retry] = useAsync(() => api.datasets(), [version]);
+  const [info] = useAsync(() => api.serverInfo(), []);
   const [edit, setEdit] = useState<Record<string, string>>({});
-  const [confirm, setConfirm] = useState<string | null>(null);
+  const [del, setDel] = useState<DatasetInfo | null>(null);
   const [busy, setBusy] = useState(false);
-  const reload = () => api.datasets().then(setList);
-  useEffect(() => { reload(); }, [version]);
-  const act = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); bump(); } finally { setBusy(false); } };
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try { await fn(); bump(); } catch (e) { notify(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  const remove = (d: DatasetInfo) => act(async () => {
+    setDel(null);
+    const r = await api.deleteDataset(d.id);
+    // this viewer was looking at it: open the server default (or nothing) instead of a gone id
+    if (d.id === current) nav(`/data${r.default ? `?dataset=${encodeURIComponent(r.default)}` : '?dataset='}`, { replace: true });
+  });
   return (
     <section className="panel">
       <span className="panel-title">데이터셋</span>
-      <span className="panel-sub">한 데이터셋에는 한 포맷만 들어갑니다. 서버를 다시 시작하면 마지막 활성 데이터셋을 캐시에서 바로 적재합니다.</span>
+      <span className="panel-sub">데이터셋은 서버에 보관되고 접속한 모든 사람이 함께 봅니다. 어떤 데이터셋을 볼지는 브라우저마다 따로 고릅니다(주소의 ?dataset=). 한 데이터셋에는 한 포맷만 들어갑니다.</span>
+      {err && <LoadState err={err} onRetry={retry} compact />}
       <table className="tbl">
-        <thead><tr><th>이름</th><th>포맷</th><th>bar</th><th>파일</th><th>기간</th><th>갱신</th><th /></tr></thead>
+        <thead><tr><th>이름</th><th>포맷</th><th>bar</th><th>파일</th><th>기간</th><th>마지막 업로드</th><th /></tr></thead>
         <tbody>
           {(list ?? []).map((d) => (
-            <tr key={d.id} className={d.active ? 'active-row' : ''}>
+            <tr key={d.id} className={d.id === current ? 'active-row' : ''}>
               <td>
                 {edit[d.id] != null ? (
                   <span className="row" style={{ gap: 4 }}>
                     <input className="select sm" value={edit[d.id]} onChange={(e) => setEdit({ ...edit, [d.id]: e.target.value })} aria-label="이름" />
                     <button className="btn sm" disabled={busy} onClick={() => act(async () => { await api.renameDataset(d.id, edit[d.id]); setEdit({}); })}>저장</button>
                   </span>
-                ) : <span>{d.name}{d.active && <span className="chip" style={{ marginLeft: 6 }}>활성</span>}</span>}
+                ) : (
+                  <span>{d.name}
+                    {d.id === current && <span className="chip" style={{ marginLeft: 6 }}>보는 중</span>}
+                    {d.default && <span className="chip" style={{ marginLeft: 6 }} title="처음 접속한 브라우저가 여는 데이터셋 (마지막으로 로드한 것)">기본</span>}
+                  </span>
+                )}
               </td>
               <td>{FORMAT_KO[d.format] ?? d.format}</td><td>{d.n_bars}</td><td>{d.n_files}</td><td>{period(d.period)}</td>
-              <td className="small muted">{d.updated?.replace('T', ' ')}</td>
+              <td className="small muted" title={(d.uploads ?? []).map((u) => `${u.at.replace('T', ' ')} · 파일 ${u.n_files} · 신규 ${u.n_new}`).join('\n')}>
+                {(d.uploads?.length ? d.uploads[d.uploads.length - 1].at : d.updated ?? '').replace('T', ' ').slice(0, 19)}
+              </td>
               <td className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
-                {!d.active && <button className="btn sm" disabled={busy} onClick={() => act(() => api.activate(d.id))}>활성화</button>}
+                {d.id !== current && <button className="btn sm" disabled={busy} onClick={() => nav(`/data?dataset=${encodeURIComponent(d.id)}`)}>이 데이터셋 보기</button>}
                 <button className="btn sm" disabled={busy} onClick={() => setEdit({ [d.id]: d.name })}>이름</button>
-                {confirm === d.id
-                  ? <button className="btn sm danger" disabled={busy} onClick={() => act(async () => { await api.deleteDataset(d.id); setConfirm(null); })}>정말 삭제</button>
-                  : <button className="btn sm" disabled={busy} onClick={() => setConfirm(d.id)}>삭제</button>}
+                <button className="btn sm" disabled={busy} onClick={() => setDel(d)}>삭제</button>
               </td>
             </tr>
           ))}
           {list && !list.length && <tr><td colSpan={7} className="muted">데이터셋이 없습니다. 위에서 파일을 로드하세요.</td></tr>}
         </tbody>
       </table>
+      {info && (
+        <div className="small muted" data-testid="server-info">
+          서버 {info.version} · 프로젝트 폴더 {info.root} · 데이터 폴더 {info.datasets_dir} · 로그 {info.logs_dir}
+        </div>
+      )}
+      {del && <ConfirmDialog title={`데이터셋 '${del.name}' 삭제`} body={`bar ${del.n_bars} · 파일 ${del.n_files}개를 서버에서 지웁니다. 되돌릴 수 없습니다.`}
+        confirm="삭제" danger onConfirm={() => remove(del)} onCancel={() => setDel(null)} />}
     </section>
   );
 }

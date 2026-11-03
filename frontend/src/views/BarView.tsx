@@ -3,12 +3,15 @@
 // Sidebar (own scroll) = shape + key index cards, layer k detail, collapsible detail indices and
 // odd/even diagnostics.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import { LoadState } from '../components/LoadState';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { colorAt, colorValues, cssColor } from '../lib/colors';
 import { barHref, fmt, shapeName } from '../lib/format';
+import { rememberScreen, useAppNav } from '../lib/nav';
+import { useUrlState } from '../lib/urlState';
 import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm, planCorners } from '../lib/geometry';
 import { cumulativeIndices } from '../lib/stats';
 import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
@@ -23,6 +26,9 @@ const MODE_LABELS: [ViewMode, string][] = [['all', '전체'], ['odd', '홀수층
 const COLOR_LABELS: [LayerColor, string][] = [['s', '배율 s̄'], ['t', '중심 |t|'], ['theta', '회전 θ'], ['residual', '잔차']];
 
 /** True while the window is wide enough for 3D | profiles side by side (else profiles go below). */
+const num = (lo: number, hi: number) => (s: string) => { const v = Number(s); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null; };
+const oneOf = <T extends string>(xs: readonly T[]) => (s: string) => (xs.includes(s as T) ? (s as T) : null);
+
 function useWide(min = 1200): boolean {
   const q = `(min-width: ${min}px)`;
   const [wide, setWide] = useState(() => window.matchMedia(q).matches);
@@ -38,9 +44,18 @@ function useWide(min = 1200): boolean {
 export default function BarView() {
   const params = useParams();
   const uid = params.uid ?? null; // /bar/u/:uid (segment uid) or legacy /bar/:eq/:bar
-  const nav = useNavigate();
+  const nav = useAppNav();
+  const loc = useLocation();
   const [sp, setSp] = useSearchParams();
   const ui = useUI();
+  const ds = useUI((s) => s.dataset);
+  useEffect(() => { rememberScreen('bar', ds, loc.pathname + loc.search); }, [ds, loc.pathname, loc.search]);
+  // view settings of this screen in the URL (reload / copied link = same view); kept across bars
+  useUrlState('xy', ui.exaggeration, (v) => ui.set({ exaggeration: v, xyFitBar: null }), num(1, 500), 200);
+  useUrlState('z', ui.zScale, (v) => ui.set({ zScale: v }), num(0.1, 20), 1);
+  useUrlState('view', ui.preset.name, (v) => ui.setPreset(v), oneOf(['front', 'side', 'top', 'iso'] as const), 'iso');
+  useUrlState('mode', ui.viewMode, (v) => ui.set({ viewMode: v }), oneOf(['all', 'odd', 'even'] as const), 'all');
+  useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual'] as const), 's');
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
   const [yMap, setYMap] = useState<LayerYMap | null>(null);
   const [fitNonce, setFitNonce] = useState(0);
@@ -57,13 +72,13 @@ export default function BarView() {
   });
 
   const [eqs] = useAsync(() => api.equipments(), []);
-  const [detail, err, loading] = useAsync(
+  const [detail, err, loading, retry] = useAsync(
     () => (uid ? api.barByUid(uid, ui.ref, ui.refN, ui.viewMode)
       : api.bar(params.eq ?? '', Number(params.bar), ui.ref, ui.refN, null, ui.viewMode)),
     [uid, params.eq, params.bar, ui.ref, ui.refN, ui.viewMode]);
   const eq = detail?.equip_id ?? params.eq ?? '';
   const product = detail?.product ?? null;
-  const [list] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
+  const [list, listErr] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
 
   useEffect(() => {
     ui.set({ selectedLayer: null, hoverLayer: null, playing: false, playLayer: null, layerRange: [0, 100000] });
@@ -133,14 +148,16 @@ export default function BarView() {
         ))}
       </select>
       {detail && <span className="chip">{detail.roll_id} · {detail.epoch_id}</span>}
+      {listErr && <span className="chip warn" title={listErr}>bar 목록 실패</span>}
+      {eqs && !eqs.length && <span className="chip warn">활성 데이터셋 없음 · ① 에서 로드</span>}
       <button className="btn sm" onClick={() => nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`)}>② 롤 보기로</button>
     </>
   );
 
   return (
     <Shell crumbs={crumbs}>
-      {err && <div className="panel">불러오기 실패: {err}</div>}
-      {!detail && !err && <div className="panel empty">bar 데이터를 불러오는 중…</div>}
+      {!detail && <LoadState err={err} label="bar 데이터를 불러오는 중…" onRetry={retry} />}
+      {detail && err && <LoadState err={err} onRetry={retry} compact />}
       {detail && colorSpec && cum && L && (
         <div className={`bar-page${wide ? '' : ' narrow'}`} data-testid="bar-page">
           <section className="panel bar-work" aria-label="Bar 3D 뷰">

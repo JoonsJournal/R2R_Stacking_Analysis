@@ -1,11 +1,14 @@
 // ② 롤 보기 — roll matrix (wire_02_roll). Rows = (estimated) rolls of one equipment × product,
 // columns = position in the roll with bar 1 on the right. Settings live in the URL (shareable).
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, clearCache, type ColMode, type EquipmentSummary, type RollMatrix } from '../api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { api, clearCache, type ColMode, type EquipmentSummary, type RollMatrix, type RollsUpdate } from '../api';
+import { LoadState } from '../components/LoadState';
+import { ConfirmDialog } from '../components/Notice';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { barHref } from '../lib/format';
+import { rememberScreen, useAppNav } from '../lib/nav';
 import { limitsFor, type RangeMode, scaleFor } from '../lib/matrixColor';
 import { useUI } from '../store';
 import { CellLegend, Legend, RollCompare, RollSummary } from './roll/Cards';
@@ -31,36 +34,52 @@ const RANGES: [RangeMode, string][] = [['auto', '자동 (p2–p98, 표시 중 �
 export default function RollView() {
   const eq = useParams().eq ?? '';
   const [sp, setSp] = useSearchParams();
-  const nav = useNavigate();
+  const nav = useAppNav();
+  const loc = useLocation();
+  const ds = useUI((s) => s.dataset);
+  const notify = useUI((s) => s.notify);
   const metric = sp.get('metric') ?? 'Tilt';
   const col = (sp.get('col') as ColMode) ?? 'bar';
   const sort = sp.get('sort') === 'mean' ? 'mean' : 'time';
   const from = sp.get('from');
   const to = sp.get('to');
   const demo = import.meta.env.DEV ? sp.get('demo') : null;
-  const range = useUI((s) => s.matrixRange);
-  const dim = useUI((s) => s.matrixDim);
-  const selected = useUI((s) => s.matrixRolls);
-  const set = useUI((s) => s.set);
+  // every setting of this screen is in the URL: a reload or a copied link shows the same view
+  const range = (sp.get('range') as RangeMode) ?? 'auto';
+  const dim = sp.get('dim') !== '0';
+  const selected = useMemo(() => (sp.get('rolls') ? sp.get('rolls')!.split(',').filter(Boolean) : []), [sp]);
+  const tab = sp.get('tab') === 'pooled' ? 'pooled' : 'layers';
   const [rev, setRev] = useState(0);
+  const [ask, setAsk] = useState<{ body: RollsUpdate; label: string } | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [busy, setBusy] = useState<{ label: string; done: Record<string, number> | null } | null>(null);
   const [, setSel] = useState<Selection | null>(null);
-  const [tab, setTab] = useState<'layers' | 'pooled'>('layers');
+  useEffect(() => { rememberScreen('roll', ds, loc.pathname + loc.search); }, [ds, loc.pathname, loc.search]);
 
-  const [eqs] = useAsync(() => api.equipments(), [rev]);
+  const [eqs, eqsErr, , eqsRetry] = useAsync(() => api.equipments(), [rev]);
   const eqInfo = eqs?.find((e) => e.equip_id === eq);
   const product = sp.get('product') ?? eqInfo?.products[0]?.product ?? null;
   const ready = eqs != null || !!demo;
-  const [res, err] = useAsync<RollMatrix>(
+  const [res, err, , retry] = useAsync<RollMatrix>(
     () => (demo ? Promise.resolve(demoMatrix(demo, col))
       : ready ? api.matrix(eq, { product, metric, col_mode: col, from, to }) : new Promise<never>(() => {})),
     [eq, product, metric, col, from, to, ready, rev, demo]);
-  const [barList] = useAsync(() => (ready && !demo ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product, ready, rev, demo]);
+  const [barList, barErr, , barRetry] = useAsync(() => (ready && !demo ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product, ready, rev, demo]);
   // keep the last matrix on screen while the next one loads (no flicker on filter / metric changes)
   const [m, setM] = useState<RollMatrix | null>(null);
   useEffect(() => { if (res) setM(res); }, [res]);
-  useEffect(() => { set({ matrixRolls: [] }); setEditMode(false); }, [eq, product, set]);
+  useEffect(() => { setEditMode(false); }, [eq, product]);
+  // roll corrections are shared: say so when someone else changed them since this screen last saw them
+  const seenVersion = useRef<string | null | undefined>(undefined);
+  const mine = useRef<string | null>(null);
+  useEffect(() => {
+    if (!res || demo) return;
+    const v = res.rolls_version;
+    if (seenVersion.current !== undefined && v !== seenVersion.current && v !== mine.current) {
+      notify(`다른 사용자가 롤 보정을 바꿨습니다${res.rolls_by ? ` (${res.rolls_by}` : ' ('}${v ? `, ${v.slice(0, 19).replace('T', ' ')})` : ')'} — 지금 화면에 반영되었습니다`);
+    }
+    seenVersion.current = v;
+  }, [res, demo, notify]);
   // prefetch the other column modes of this metric
   useEffect(() => {
     if (!ready || demo) return;
@@ -96,19 +115,25 @@ export default function RollView() {
     return [...selected].sort((a, b) => (at.get(a) ?? 1e9) - (at.get(b) ?? 1e9) || a.localeCompare(b, undefined, { numeric: true }));
   }, [m, selected]);
 
-  const rolls = async (body: Parameters<typeof api.setRolls>[1], label: string) => {
-    const ds = (await api.datasets()).find((d) => d.active);
+  // a roll correction changes the shared dataset: confirm first (every viewer gets it)
+  const rolls = (body: RollsUpdate, label: string) => setAsk({ body, label });
+  const applyRolls = async ({ body, label }: { body: RollsUpdate; label: string }) => {
+    setAsk(null);
     if (!ds) return;
     setBusy({ label, done: null });
     try {
-      const r = await api.setRolls(ds.id, body);
+      const r = await api.setRolls(ds, { ...body, base_version: m?.rolls_version ?? null });
+      mine.current = r.version;
+      if (r.overwrote) {
+        notify(`다른 사용자의 롤 보정(${r.overwrote.by ?? '?'}, ${(r.overwrote.version ?? '').slice(0, 19).replace('T', ' ')})보다 나중에 저장되어 이 보정이 적용되었습니다`);
+      }
       setBusy({ label, done: r.timings });
       clearCache();
       setRev((v) => v + 1);
       setTimeout(() => setBusy(null), 700);
     } catch (e) {
       setBusy(null);
-      console.error(e);
+      notify(`롤 보정 실패: ${e instanceof Error ? e.message : String(e)}`);
     }
   };
 
@@ -122,7 +147,8 @@ export default function RollView() {
       return;
     }
     const rid = m.rows[r].roll_id;
-    set({ matrixRolls: selected.includes(rid) ? selected.filter((x) => x !== rid) : [...selected, rid].slice(-5) });
+    const next = selected.includes(rid) ? selected.filter((x) => x !== rid) : [...selected, rid].slice(-5);
+    setParam({ rolls: next.length ? next.join(',') : null });
   };
   const onCell = (i: number) => {
     if (!m || demo) return;
@@ -137,21 +163,29 @@ export default function RollView() {
   const crumbs = (
     <>
       <label htmlFor="eq">설비</label>
-      <select id="eq" className="select" value={eq} onChange={(e) => nav(`/roll/${encodeURIComponent(e.target.value)}`)}>
+      <select id="eq" className="select" value={eq} onChange={(e) => {
+        // another equipment: keep the display settings, drop what belongs to this one (model, period, rolls)
+        const next = new URLSearchParams(sp);
+        ['product', 'from', 'to', 'rolls'].forEach((k) => next.delete(k));
+        const q = next.toString();
+        nav(`/roll/${encodeURIComponent(e.target.value)}${q ? `?${q}` : ''}`);
+      }}>
         {(eqs ?? [{ equip_id: eq } as EquipmentSummary]).map((e) => <option key={e.equip_id}>{e.equip_id}</option>)}
       </select>
       <label htmlFor="product">모델</label>
-      <select id="product" className="select" value={product ?? ''} onChange={(e) => setParam({ product: e.target.value })}>
+      <select id="product" className="select" value={product ?? ''} onChange={(e) => setParam({ product: e.target.value, rolls: null })}>
         {(eqInfo?.products ?? []).map((p) => <option key={p.product} value={p.product}>{p.product} (bar {p.n_bars}{p.n_ng ? ` · NG ${p.n_ng}` : ''})</option>)}
       </select>
+      {eqs && !eqInfo && <span className="chip warn" data-testid="no-equipment">{eqs.length ? `이 데이터셋에 설비 ${eq} 없음` : '활성 데이터셋 없음 · ① 에서 로드'}</span>}
       {eqInfo?.products.find((p) => p.product === product)?.nominal_default && <span className="chip warn" title="pattern_nominal/default.json">기본 설계값 사용 중</span>}
     </>
   );
 
   return (
     <Shell crumbs={crumbs} right={m && <RollBadge m={m} />}>
-      {err && !m && <div className="panel">불러오기 실패: {err}</div>}
-      {!m && !err && <div className="panel empty">롤 매트릭스를 불러오는 중…</div>}
+      {eqsErr && <LoadState err={eqsErr} onRetry={eqsRetry} />}
+      {!eqsErr && !m && <LoadState err={err} label="롤 매트릭스를 불러오는 중…" onRetry={retry} />}
+      {err && m && <LoadState err={err} onRetry={retry} compact />}
       {m && (
         <>
           {!demo && <PeriodFilter m={m} from={from} to={to} onChange={(f, t) => setParam({ from: f, to: t })} />}
@@ -161,11 +195,11 @@ export default function RollView() {
               {METRICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
             <label htmlFor="range" className="muted">색 범위</label>
-            <select id="range" className="select sm" value={range} disabled={m.kind === 'categorical'} onChange={(e) => set({ matrixRange: e.target.value as RangeMode })}>
+            <select id="range" className="select sm" value={range} disabled={m.kind === 'categorical'} onChange={(e) => setParam({ range: e.target.value === 'auto' ? null : e.target.value })}>
               {RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
             <label className="row muted" style={{ gap: 6 }}>
-              <input type="checkbox" checked={dim} onChange={(e) => set({ matrixDim: e.target.checked })} /> 유의하지 않은 값 흐리게
+              <input type="checkbox" checked={dim} onChange={(e) => setParam({ dim: e.target.checked ? null : '0' })} /> 유의하지 않은 값 흐리게
             </label>
             <label htmlFor="col" className="muted">열 기준</label>
             <select id="col" className="select sm" value={col} onChange={(e) => setParam({ col: e.target.value === 'bar' ? null : e.target.value })}>
@@ -202,14 +236,14 @@ export default function RollView() {
               <CellLegend m={m} />
             </div>
             <RollCompare m={m} rolls={selected} />
-            <RollSummary m={m} rolls={selected} bars={demo ? [] : barList?.bars ?? null} from={from} to={to} />
+            <RollSummary m={m} rolls={selected} bars={demo ? [] : barList?.bars ?? null} from={from} to={to} err={barErr} onRetry={barRetry} />
           </section>
 
           {!demo && product && (
             <section className="panel">
               <div className="tabs" role="tablist">
-                <button type="button" role="tab" aria-selected={tab === 'layers'} className={tab === 'layers' ? 'on' : ''} onClick={() => setTab('layers')}>선택 롤 층 히트맵</button>
-                <button type="button" role="tab" aria-selected={tab === 'pooled'} className={tab === 'pooled' ? 'on' : ''} onClick={() => setTab('pooled')}>롤 내 풀링 추세</button>
+                <button type="button" role="tab" aria-selected={tab === 'layers'} className={tab === 'layers' ? 'on' : ''} onClick={() => setParam({ tab: null })}>선택 롤 층 히트맵</button>
+                <button type="button" role="tab" aria-selected={tab === 'pooled'} className={tab === 'pooled' ? 'on' : ''} onClick={() => setParam({ tab: 'pooled' })}>롤 내 풀링 추세</button>
               </div>
               {tab === 'layers'
                 ? (heatRolls.length ? <LayerHeatmaps eq={eq} product={product} rolls={heatRolls} fallback={!selected.length} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
@@ -219,6 +253,7 @@ export default function RollView() {
         </>
       )}
       {busy && <ProgressOverlay label={busy.label} done={busy.done} />}
+      {ask && <ConfirmDialog title="롤 보정" body={ask.label} confirm="적용" onConfirm={() => applyRolls(ask)} onCancel={() => setAsk(null)} />}
     </Shell>
   );
 }
@@ -227,7 +262,7 @@ export default function RollView() {
 function BottomTab({ eq, product, metric, from, to, rev }: {
   eq: string; product: string; metric: string; from: string | null; to: string | null; rev: number;
 }) {
-  const [ribbon] = useAsync(() => api.ribbon(eq, 'Tilt', product), [eq, product, rev]);
+  const [ribbon, err, , retry] = useAsync(() => api.ribbon(eq, 'Tilt', product), [eq, product, rev]);
   const view = useMemo(() => {
     if (!ribbon) return null;
     const inPeriod = (t: string | null) => !t || ((!from || t >= from) && (!to || t <= to));
@@ -241,7 +276,7 @@ function BottomTab({ eq, product, metric, from, to, rev }: {
       label: (i: number) => ribbon.bars[i]?.label ?? '',
     };
   }, [ribbon, from, to]);
-  if (!ribbon || !view) return <div className="empty">불러오는 중…</div>;
+  if (!ribbon || !view) return <LoadState err={err} onRetry={retry} compact />;
   const pooledMetric = POOLED_FOR[metric.replace(/_(MD|CD)$/, '')] ? metric.replace(/_(MD|CD)$/, '') : 'Scale';
   return <PooledPanel eq={eq} product={product} metric={pooledMetric} first={view.first} last={view.last}
       epochs={view.epochs.map((e) => e.index)} rollStarts={view.rollStarts} label={view.label} />;

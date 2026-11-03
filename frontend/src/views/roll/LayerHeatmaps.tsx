@@ -3,7 +3,7 @@
 // side by side (stacked panels, synchronised crosshair) | one at a time (◀ ▶, ←/→, play) |
 // difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { api, type LayerParam, type RollLayers, type ViewMode } from '../../api';
 import cfgJson from '../../config/layer_heatmap.json';
 import { useAsync } from '../../hooks';
@@ -11,6 +11,8 @@ import { barHref, fmt } from '../../lib/format';
 import { DIV_STOPS, rgbAt, type Scale, SEQ_STOPS } from '../../lib/matrixColor';
 import { layerScale } from '../../lib/layerScale';
 import { fitKx } from './matrixUtil';
+import { useAppNav } from '../../lib/nav';
+import { LoadState } from '../../components/LoadState';
 
 type ParamCfg = { label: string; unit: string; kind: 'diverging' | 'sequential'; max: number };
 const CFG = cfgJson as unknown as Record<LayerParam, ParamCfg>;
@@ -37,20 +39,32 @@ function toGrid(d: RollLayers, nCols: number, L: number): Grid {
 export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   eq: string; product: string; rolls: string[]; fallback: boolean;
 }) {
-  const nav = useNavigate();
-  const [param, setParam] = useState<LayerParam>('tx');
-  const [mode, setMode] = useState<ViewMode>('all');
-  const [rangeMode, setRangeMode] = useState<RangeMode>('auto');
-  const [view, setView] = useState<HeatView>('side');
+  const nav = useAppNav();
+  // value · odd/even · colour range · view are in the URL with the rest of ② (hm_*)
+  const [sp, setSp] = useSearchParams();
+  const pick = <T extends string>(key: string, ok: readonly T[], d: T): T => (ok.includes(sp.get(key) as T) ? sp.get(key) as T : d);
+  const param = pick<LayerParam>('hm_p', Object.keys(CFG) as LayerParam[], 'tx');
+  const mode = pick<ViewMode>('hm_m', ['all', 'odd', 'even'], 'all');
+  const rangeMode = pick<RangeMode>('hm_r', ['auto', 'fixed'], 'auto');
+  const view = pick<HeatView>('hm_v', ['side', 'single', 'diff'], 'side');
+  const setUrl = (key: string, v: string, d: string) => {
+    const next = new URLSearchParams(window.location.search);
+    if (v === d) next.delete(key); else next.set(key, v);
+    setSp(next, { replace: true });
+  };
+  const setParam = (v: LayerParam) => setUrl('hm_p', v, 'tx');
+  const setMode = (v: ViewMode) => setUrl('hm_m', v, 'all');
+  const setRangeMode = (v: RangeMode) => setUrl('hm_r', v, 'auto');
+  const setView = (v: HeatView) => setUrl('hm_v', v, 'side');
   const [hover, setHover] = useState<Hover | null>(null);
   const [zoom, setZoom] = useState<[number, number] | null>(null);
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [data, err] = useAsync(() => Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, mode))),
+  const [data, err, , retry] = useAsync(() => Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, mode))),
     [eq, product, rolls.join('|'), param, mode]);
   useEffect(() => { setIdx((i) => Math.min(i, Math.max(0, rolls.length - 1))); }, [rolls.length]);
-  useEffect(() => { if (view === 'diff' && rolls.length !== 2) setView('side'); }, [rolls.length, view]);
+  useEffect(() => { if (view === 'diff' && rolls.length !== 2) setView('side'); }, [rolls.length, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nCols = data?.[0]?.n_cols ?? 1;
   const L = Math.max(1, ...(data ?? []).map((d) => d.max_layer));
@@ -126,8 +140,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
         <span className="small muted">Ctrl+휠 = 층 확대 · 더블클릭 = 해제 · 클릭 → ③ Bar 뷰(그 층 선택)</span>
       </div>
       {fallback && <div className="small warn-txt">행 머리글을 클릭해 롤 선택 — 지금은 첫 롤 {rolls[0]} 을 보여 줍니다</div>}
-      {err && <div className="small">불러오기 실패: {err}</div>}
-      {!data && !err && <div className="small muted" style={{ padding: 20 }}>불러오는 중…</div>}
+      {!data && <LoadState err={err} onRetry={retry} compact />}
 
       {data && view === 'side' && (
         <div className="lh-stack" style={{ maxHeight: H_AVAIL + 40 }}>

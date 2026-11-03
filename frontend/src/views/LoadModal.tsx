@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
 import { useUI } from '../store';
 import { period } from '../lib/format';
@@ -18,7 +19,8 @@ export function LoadModal() {
   const job = useUI((s) => s.loadJob);
   const set = useUI((s) => s.set);
   const bump = useUI((s) => s.bumpDataset);
-  const nav = useNavigate();
+  const nav = useAppNav();
+  const loc = useLocation();
   const [snap, setSnap] = useState<JobSnapshot | null>(null);
   const [logs, setLogs] = useState<JobLog[]>([]);
   const logBox = useRef<HTMLDivElement>(null);
@@ -35,7 +37,16 @@ export function LoadModal() {
       if (s.logs.length) setLogs((l) => [...l, ...s.logs]);
       if (['done', 'failed', 'cancelled'].includes(s.status)) {
         es.close();
-        if (s.status === 'done') bump(); // new dataset version → views refetch
+        if (s.status === 'done') {
+          bump(); // the dataset list changed → refetch
+          // the uploader goes on with what they loaded (only this browser: others keep their choice)
+          const id = s.summary?.dataset_id;
+          if (id && id !== useUI.getState().dataset) {
+            const q = new URLSearchParams(window.location.search);
+            q.set('dataset', id);
+            nav(`${loc.pathname}?${q}`, { replace: true });
+          }
+        }
       }
     };
     es.onerror = () => es.close();
@@ -72,7 +83,9 @@ export function LoadModal() {
         <div className="row small muted">
           <span>전체 {pct}%</span>
           <span>경과 {dur(snap?.elapsed_s)}</span>
-          {!finished && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
+          {!finished && snap?.status === 'queued' && <span className="chip warn" data-testid="queue">대기 {snap.queue_position ?? '?'}번째 — 다른 사용자의 로드가 끝나면 시작합니다</span>}
+          {!finished && snap?.status !== 'queued' && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
+          {snap?.uploaded_at && <span>올린 시각 {snap.uploaded_at.replace('T', ' ')}</span>}
           {snap?.error && <span style={{ color: 'var(--st-warning)' }}>{snap.error}</span>}
         </div>
         <div className="load-grid">
@@ -104,7 +117,11 @@ export function LoadModal() {
         {finished && snap?.summary && snap.status === 'done' && (
           <Summary jobId={job.id} s={snap.summary} onRoll={(eq, product) => {
             set({ loadJob: null });
-            nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`);
+            const ds = snap.summary?.dataset_id;
+            const q = new URLSearchParams();
+            if (ds) q.set('dataset', ds);
+            if (product) q.set('product', product);
+            nav(`/roll/${encodeURIComponent(eq)}?${q}`);
           }} />
         )}
       </div>
@@ -124,7 +141,7 @@ function Summary({ jobId, s, onRoll }: { jobId: string; s: LoadSummary; onRoll: 
         <div className="card"><div className="k">충돌</div><div className="v">{s.n_conflicts}</div></div>
         <div className="card"><div className="k">격리</div><div className="v" style={{ color: s.n_quarantined ? 'var(--st-warning)' : undefined }}>{s.n_quarantined}</div></div>
       </div>
-      <div className="small muted">소요 {dur(s.elapsed_s)} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
+      <div className="small muted">{s.uploaded_at ? `올린 시각 ${s.uploaded_at.replace('T', ' ')} · ` : ''}소요 {dur(s.elapsed_s)} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
       <table className="tbl">
         <thead>
           <tr><th>설비</th><th>모델</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>기준 층수</th><th>롤</th><th>사용 설계값</th></tr>

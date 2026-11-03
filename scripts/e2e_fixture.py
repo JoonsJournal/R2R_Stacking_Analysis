@@ -4,6 +4,8 @@ Equipment E2E, product P1, stacker_fpvalue_v1 format, naive local times:
   R1  2026-10-23 08:00 + 12 min × 6 bars   (bar 3 restarted once → 1 NG segment)
   R2  2026-10-23 11:00 + 12 min × 6 bars
   R3  2026-10-24 08:00 + 12 min × 6 bars
+plus a second dataset 'e2e-b' (equipment E2F, product P2, 4 bars) for the per-viewer tests; 'e2e'
+is the first-visit default.
 Usage: uv run python ../scripts/e2e_fixture.py <datasets_dir>   (run from backend/)
 """
 
@@ -37,10 +39,22 @@ def raws():
     return out
 
 
+def raws_b():
+    out = []
+    for i in range(4):
+        t = datetime(2026, 10, 25, 9) + timedelta(minutes=12 * i)
+        name = fname(equip="E2F", product="P2", ts=t, bar=i + 1)
+        out.append(formats.read_bytes(name, stacker_csv(runs=(80,), start=t - timedelta(seconds=2), seed=50 + i, dt_s=2.0),
+                                      source=name))
+    return out
+
+
 def main(out_dir: str) -> None:
     root = Path(out_dir)
     shutil.rmtree(root, ignore_errors=True)
     meta = io.load_meta(ROOT / "data" / "meta")
+    b = dataset.ingest(dataset.empty("e2e-b", "stacker_fpvalue_v1"), raws_b(), meta, n_workers=1)
+    dataset.save(b, root)
     data = dataset.ingest(dataset.empty("e2e", "stacker_fpvalue_v1"), raws(), meta, n_workers=1)
     dataset.save(data, root)
     dataset.Registry(root).activate(data.info["id"])

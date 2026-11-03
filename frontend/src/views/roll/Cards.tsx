@@ -8,6 +8,7 @@ import { fmt, num, SHAPE_COLOR, SHAPE_KO } from '../../lib/format';
 import { linfit } from '../../lib/stats';
 import { COMPARE_COLORS, DIV_STOPS, limitsFor, type Scale, SEQ_STOPS, shapeCss } from '../../lib/matrixColor';
 import { axisLabel, FLAG } from './matrixUtil';
+import { LoadState } from '../../components/LoadState';
 
 export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; lim: Limits | null }) {
   if (m.kind === 'categorical') {
@@ -121,8 +122,9 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
 
 /** Summary of the selected rolls (≤ 5), or of every roll shown in the period when none is selected
  * (format of the former ③ roll-summary card). Trend = start↔end difference of the current index. */
-export function RollSummary({ m, rolls, bars, from, to }: {
+export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
   m: RollMatrix; rolls: string[]; bars: BarSummary[] | null; from: string | null; to: string | null;
+  err?: string | null; onRetry?: () => void;
 }) {
   const target = rolls.length ? rolls.filter((r) => m.rows.some((x) => x.roll_id === r)) : m.rows.map((r) => r.roll_id);
   const title = rolls.length ? `선택 롤 ${target.join('·') || '(기간 밖)'}` : `표시 중 롤 ${target.length}개`;
@@ -164,7 +166,7 @@ export function RollSummary({ m, rolls, bars, from, to }: {
   return (
     <div className="panel" data-testid="roll-summary">
       <span className="panel-title" data-testid="roll-summary-title">{title} 요약</span>
-      {!bars ? <span className="small muted">불러오는 중…</span> : (
+      {!bars ? <LoadState err={err} onRetry={onRetry} compact /> : (
         <>
           <div className="cards">
             <div className="card" data-testid="sum-status"><div className="k">정상 / 주의 / 경고 ({m.label})</div><div className="v">{lim && m.kind !== 'categorical' ? `${st.ok} / ${st.caution} / ${st.warning}` : '–'}</div><div className="s">확정(|t|&gt;3)만 색 반영 · bar {valid.length}</div></div>

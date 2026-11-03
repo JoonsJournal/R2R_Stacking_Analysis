@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import type { RangeMode } from './lib/matrixColor';
 
 export type RefKind = 'median' | 'early';
 export type LayerColor = 't' | 's' | 'theta' | 'residual';
@@ -25,14 +24,14 @@ interface UIState {
   playLayer: number | null; // animation head (0-based), null = full bar shown
   playSpeed: number; // layers per second
   preset: { name: ViewPreset; nonce: number };
-  matrixRange: RangeMode; // ② colour range: auto p2–p98 (shown) | fixed limits | whole equipment × product
-  matrixDim: boolean; // ② wash out weak / non-significant cells
-  matrixRolls: string[]; // ② selected roll ids for the profile comparison (≤ 5)
-  dsVersion: number; // bumped when the active dataset changes → views remount and refetch
+  dataset: string | null; // the dataset this viewer looks at (URL ?dataset= → this browser → server default)
+  dsVersion: number; // bumped when the dataset list changes (load, rename, delete) → lists refetch
+  notices: { id: number; text: string }[]; // toasts (components/Notice)
   loadJob: { id: string; minimized: boolean } | null; // running / last load job (modal lives outside the routes)
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
   bumpDataset: () => void;
+  notify: (text: string) => void;
 }
 
 export const useUI = create<UIState>((set) => ({
@@ -53,12 +52,12 @@ export const useUI = create<UIState>((set) => ({
   playLayer: null,
   playSpeed: 120,
   preset: { name: 'iso', nonce: 0 },
-  matrixRange: 'auto',
-  matrixDim: true,
-  matrixRolls: [],
+  dataset: null,
   dsVersion: 0,
+  notices: [],
   loadJob: null,
   set: (p) => set(p),
-  bumpDataset: () => set((s) => ({ dsVersion: s.dsVersion + 1, matrixRolls: [] })),
+  bumpDataset: () => set((s) => ({ dsVersion: s.dsVersion + 1 })),
+  notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),
   setPreset: (name) => set((s) => ({ preset: { name, nonce: s.preset.nonce + 1 } })),
 }));

@@ -76,8 +76,11 @@ export interface Heatmap {
 }
 export interface DatasetInfo {
   id: string; name: string; format: string; n_bars: number; period: string[] | null;
-  created: string | null; updated: string | null; active: boolean; n_files: number;
+  created: string | null; updated: string | null; n_files: number;
+  default: boolean; // first-visit default (the dataset loaded last) — the choice itself is per viewer
+  uploads: { at: string; n_files: number; n_new: number }[];
 }
+export interface ServerInfo { version: string; root: string; datasets_dir: string; meta_dir: string; logs_dir: string; settings_dir: string }
 
 // ---- ② roll matrix
 export type ColMode = 'bar' | 'norm' | 'cum';
@@ -103,7 +106,7 @@ export interface RollMatrix {
   lower_is_worse: boolean; col_mode: ColMode;
   axis: { unit: 'bar' | 'frac' | 'layers' | 'm'; max: number; pitch_mm: number | null; bin: number | null; ng_consumed: boolean };
   roll_source: 'estimated' | 'roll_map' | 'none'; gap_minutes: number; gap_default: number; gap_overridden: boolean;
-  overrides: RollOverride[]; n_overrides: number;
+  overrides: RollOverride[]; n_overrides: number; rolls_version: string | null; rolls_by: string | null;
   rows: MatrixRow[]; cells: MatrixCells; aborted: AbortedSegment[][]; profile: ProfileBin[];
   ranges: { auto: [number, number] | null; all: [number, number] | null }; floor: number | null;
   epochs: EpochInfo[]; hist: { start: string | null; bin_minutes: number; counts: number[] };
@@ -118,8 +121,11 @@ export interface RollLayers {
   equip_id: string; product: string; roll_id: string; start: string | null; param: LayerParam; unit: string; mode: ViewMode;
   n_cols: number; max_layer: number; bars: RollLayerBar[]; values: (number | null)[][];
 }
-export interface RollsUpdate { gap_minutes?: number; split_before?: string; merge_before?: string; undo?: string; reset?: boolean }
-export interface RollsResult { rolls_override: Record<string, unknown>; n_rolls: number; status: RollOverride[]; elapsed_s: number; timings: Record<string, number> }
+export interface RollsUpdate { gap_minutes?: number; split_before?: string; merge_before?: string; undo?: string; reset?: boolean; base_version?: string | null }
+export interface RollsResult {
+  rolls_override: Record<string, unknown>; n_rolls: number; status: RollOverride[]; elapsed_s: number; timings: Record<string, number>;
+  version: string; overwrote: { version: string | null; by: string | null } | null;
+}
 
 // ---- load jobs
 export type StageState = 'pending' | 'running' | 'done' | 'warn';
@@ -140,28 +146,69 @@ export interface LoadSummary {
   n_quarantined: number; n_duplicates: number; n_already_loaded: number; n_conflicts: number;
   also_in_other: FileRow[]; datasets: { id: string; name: string; format: string; n_bars: number; period: string[] | null }[];
   equip_products: EquipProductRow[]; conflicts: Conflict[]; quarantined: FileRow[]; duplicates: FileRow[]; ignored: FileRow[];
-  cancelled?: boolean;
+  cancelled?: boolean; uploaded_at?: string; dataset_id?: string | null;
 }
 export interface JobSnapshot {
   job_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; stage: string;
   stages: { key: string; title: string; state: StageState; n: number | null; total: number | null }[];
   progress: number; stage_progress: number | null; current: string; n: number; total: number;
   elapsed_s: number; eta_s: number | null; logs: JobLog[]; log_count: number; error: string | null;
-  summary: LoadSummary | null;
+  summary: LoadSummary | null; uploaded_at: string; queue_position: number | null;
 }
 
 // always same-origin: the dev proxy (vite), app.web (single) or app.proxy (split) forward /api — no CORS
 export const BASE = '/api';
+export const TIMEOUT_MS = 10_000;
 const cache = new Map<string, Promise<unknown>>();
 
+/** A failed request, with what the screen shows: status, request path and the server's request ID. */
+export class ApiError extends Error {
+  constructor(public status: number | 'timeout' | 'network', public path: string, public detail: string, public requestId: string | null) {
+    super(`${status === 'timeout' ? `${TIMEOUT_MS / 1000}초 안에 응답 없음` : status === 'network' ? '서버에 연결할 수 없음' : status} ${path}${detail ? ` — ${detail}` : ''}${requestId ? ` (요청 ID ${requestId})` : ''}`);
+  }
+}
+
+// the viewer's dataset: every content query names it (the server has no "active" dataset)
+let dataset: string | null = null;
+export const currentDataset = () => dataset;
+export function setApiDataset(id: string | null) { dataset = id; }
+const DATASET_PATHS = ['/equipments', '/bar', '/bars/'];
+
+function withDataset(path: string): string {
+  if (!dataset || !DATASET_PATHS.some((p) => path.startsWith(p)) || /[?&]dataset=/.test(path)) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}dataset=${encodeURIComponent(dataset)}`;
+}
+
+async function request(method: string, path: string, init: RequestInit = {}, timeout: number | null = TIMEOUT_MS): Promise<Response> {
+  const ctl = new AbortController();
+  const timer = timeout != null ? setTimeout(() => ctl.abort(), timeout) : null;
+  let r: Response;
+  try {
+    r = await fetch(BASE + path, { ...init, method, signal: ctl.signal });
+  } catch (e) {
+    throw new ApiError(ctl.signal.aborted ? 'timeout' : 'network', BASE + path, ctl.signal.aborted ? '' : String(e), null);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (!r.ok) {
+    const text = await r.text().catch(() => '');
+    let detail = text.slice(0, 300);
+    let rid = r.headers.get('x-request-id');
+    try {
+      const j = JSON.parse(text) as { detail?: unknown; request_id?: string };
+      detail = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail ?? j).slice(0, 300);
+      rid = j.request_id ?? rid;
+    } catch { /* plain text */ }
+    throw new ApiError(r.status, BASE + path.split('?')[0], detail, rid);
+  }
+  return r;
+}
+
 export function get<T>(path: string): Promise<T> {
-  const url = BASE + path;
+  const url = withDataset(path);
   let p = cache.get(url) as Promise<T> | undefined;
   if (!p) {
-    p = fetch(url).then(async (r) => {
-      if (!r.ok) throw new Error(`${r.status} ${(await r.text().catch(() => '')).slice(0, 200) || url}`);
-      return r.json() as Promise<T>;
-    });
+    p = request('GET', url).then((r) => r.json() as Promise<T>);
     p.catch(() => cache.delete(url));
     cache.set(url, p);
   }
@@ -173,11 +220,10 @@ export function clearCache() {
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const r = await fetch(BASE + path, {
-    method, headers: body ? { 'Content-Type': 'application/json' } : undefined,
+  const r = await request(method, path, {
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  }, null);
   return r.json() as Promise<T>;
 }
 
@@ -204,17 +250,18 @@ export const api = {
   rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode) =>
     get<RollLayers>(`/equipments/${encodeURIComponent(eq)}/roll_layers${q({ roll, product, param, mode })}`),
   setRolls: async (ds: string, body: RollsUpdate) => { const r = await send<RollsResult>('POST', `/datasets/${ds}/rolls`, body); clearCache(); return r; },
-  datasets: () => fetch(BASE + '/datasets').then((r) => r.json() as Promise<DatasetInfo[]>),
-  activate: async (id: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${id}/activate`); clearCache(); return r; },
+  datasets: () => request('GET', '/datasets').then((r) => r.json() as Promise<DatasetInfo[]>),
+  serverInfo: () => get<ServerInfo>('/server-info'),
   renameDataset: (id: string, name: string) => send<DatasetInfo>('PATCH', `/datasets/${id}${q({ name })}`),
-  deleteDataset: async (id: string) => { const r = await send<{ deleted: string; active: string | null }>('DELETE', `/datasets/${id}`); clearCache(); return r; },
-  startLoad: async (files: { file: File; path: string }[], opts: { newDataset: boolean; name?: string }) => {
+  deleteDataset: async (id: string) => { const r = await send<{ deleted: string; default: string | null }>('DELETE', `/datasets/${id}`); clearCache(); return r; },
+  /** target = the dataset on this screen (accumulate) or a new one */
+  startLoad: async (files: { file: File; path: string }[], opts: { newDataset: boolean; name?: string; dataset?: string | null }) => {
     const fd = new FormData();
     files.forEach(({ file, path }) => fd.append('files', file, path));
-    if (opts.newDataset) fd.append('new_dataset', 'true');
+    if (opts.newDataset || !opts.dataset) fd.append('new_dataset', 'true');
+    else fd.append('dataset', opts.dataset);
     if (opts.name) fd.append('new_dataset_name', opts.name);
-    const r = await fetch(BASE + '/load', { method: 'POST', body: fd });
-    if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+    const r = await request('POST', '/load', { body: fd }, null);
     return r.json() as Promise<{ job_id: string; n_files: number }>;
   },
   loadEvents: (job: string) => new EventSource(`${BASE}/load/${job}/events`),
@@ -226,8 +273,8 @@ export const api = {
   },
   reportUrl: (job: string, fmt: 'json' | 'csv') => `${BASE}/load/${job}/report?fmt=${fmt}`,
   scan: async () => {
-    const r = await fetch(BASE + '/datasets/scan', { method: 'POST' });
+    const r = await send<unknown>('POST', '/datasets/scan');
     clearCache();
-    return r.json();
+    return r;
   },
 };

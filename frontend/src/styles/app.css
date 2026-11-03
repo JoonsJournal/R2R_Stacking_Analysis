@@ -240,3 +240,13 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 }
 .layer-detail svg { max-width: 220px !important; }
 .layer-detail .kv td { padding: 2px 4px; }
+
+/* request failures (components/LoadState) and notices (components/Toast) */
+.load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--st-warning); }
+.load-error .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--text); word-break: break-all; }
+.load-error .muted { flex-basis: 100%; }
+.toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 50; max-width: 420px; }
+.toast { background: var(--panel, #fff); border: 1px solid var(--border); border-left: 4px solid var(--st-warning); border-radius: 6px; padding: 8px 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); font-size: 13px; display: flex; gap: 8px; align-items: flex-start; }
+.confirm-back { position: fixed; inset: 0; background: rgba(20, 24, 30, .35); display: flex; align-items: center; justify-content: center; z-index: 70; }
+.confirm { background: var(--panel); border-radius: 8px; padding: 16px 20px; min-width: 340px; max-width: 520px; box-shadow: 0 8px 32px rgba(0,0,0,.2); display: flex; flex-direction: column; gap: 12px; }
+.confirm .warn-line { color: var(--st-warning); font-weight: 600; }

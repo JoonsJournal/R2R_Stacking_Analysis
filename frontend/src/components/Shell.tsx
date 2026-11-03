@@ -1,6 +1,8 @@
-import { type ReactNode, useEffect, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { api, type DatasetInfo } from '../api';
+import type { ReactNode } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { api } from '../api';
+import { useAsync } from '../hooks';
+import { lastScreen, useAppNav, withSticky } from '../lib/nav';
 import { FORMAT_KO, period } from '../lib/format';
 import { useUI } from '../store';
 
@@ -13,42 +15,36 @@ const STEPS = [
   { n: 6, label: '모니터링', to: '/monitor' },
 ];
 
-/** Active dataset (name · format · bars · period) with a switcher. */
+/** This viewer's dataset (name · format · bars · period) with a switcher — the choice is per browser. */
 function DatasetSwitch() {
   const version = useUI((s) => s.dsVersion);
-  const bump = useUI((s) => s.bumpDataset);
-  const nav = useNavigate();
-  const [list, setList] = useState<DatasetInfo[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { api.datasets().then(setList, () => setList([])); }, [version]);
-  const active = list?.find((d) => d.active);
+  const current = useUI((s) => s.dataset);
+  const nav = useAppNav();
+  const [list, err, , retry] = useAsync(() => api.datasets(), [version]);
+  const mine = list?.find((d) => d.id === current);
+  if (err) return <span className="chip warn" title={err}>데이터셋 목록 실패 <button type="button" className="btn sm" onClick={retry}>다시 시도</button></span>;
   if (!list) return <span className="chip">데이터셋 …</span>;
-  if (!list.length) return <span className="chip">데이터셋 없음 · ① 에서 로드</span>;
+  if (!list.length) return <span className="chip warn" data-testid="no-dataset">활성 데이터셋 없음 · ① 에서 로드</span>;
   return (
-    <span className="row" style={{ gap: 6 }} title={active ? `${FORMAT_KO[active.format] ?? active.format} · 파일 ${active.n_files}개` : ''}>
+    <span className="row" style={{ gap: 6 }} title={mine ? `${FORMAT_KO[mine.format] ?? mine.format} · 파일 ${mine.n_files}개 — 이 브라우저에서만 바뀝니다` : ''}>
       <label htmlFor="ds" className="small">데이터셋</label>
-      <select id="ds" className="select sm" value={active?.id ?? ''} disabled={busy} style={{ maxWidth: 360 }}
-        onChange={async (e) => {
-          setBusy(true);
-          try {
-            await api.activate(e.target.value);
-            bump();
-            nav('/roll');
-          } finally { setBusy(false); }
-        }}>
+      <select id="ds" className="select sm" value={current ?? ''} style={{ maxWidth: 360 }}
+        onChange={(e) => nav(`/roll?dataset=${encodeURIComponent(e.target.value)}`)}>
         {list.map((d) => (
           <option key={d.id} value={d.id}>
             {d.name} · {FORMAT_KO[d.format] ?? d.format} · bar {d.n_bars} · {period(d.period)}
           </option>
         ))}
       </select>
-      {busy && <span className="small muted">전환 중…</span>}
     </span>
   );
 }
 
 export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?: ReactNode; children: ReactNode }) {
   const loc = useLocation();
+  const ds = useUI((s) => s.dataset);
+  // ② / ③ in the sidebar return to the last equipment · model · bar of this dataset
+  const href = (to: string) => withSticky((to === '/roll' || to === '/bar') && lastScreen(to.slice(1) as 'roll' | 'bar', ds) || to);
   return (
     <div className="app">
       <header className="topbar">
@@ -61,7 +57,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
         <nav className="nav" aria-label="분석 단계">
           <div className="title">분석 단계</div>
           {STEPS.map((s) => (
-            <NavLink key={s.n} to={s.to} title={s.label} className={() => (loc.pathname.startsWith(s.to) ? 'active' : '')}>
+            <NavLink key={s.n} to={href(s.to)} title={s.label} className={() => (loc.pathname.startsWith(s.to) ? 'active' : '')}>
               <span className="num">{s.n}</span>
               {s.label}
             </NavLink>
