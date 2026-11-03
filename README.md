@@ -38,6 +38,8 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 ## 회사에서 테스트하는 방법
 
+> rc4 확인 체크리스트(기대값 포함)와 결과 보고 양식: [docs/COMPANY_TEST.md](docs/COMPANY_TEST.md)
+
 실설비 파일(`StackerLayerData_{설비}_{모델}_{YYYYMMDD}_FPValue.zip`, 안에 bar 별 csv)을 처음 넣어 보는 절차다. 형식에서 아직 확정되지 않은 값(FP5/6, 단위, 시각 문자열, 인코딩, 모델별 a·b 와 홀짝 오프셋, bar 번호 리셋, 롤 구분)은 전부 설정 파일에 있고, 코드를 고치지 않고 바꿀 수 있다.
 
 ### 0단계 — 받기 · 압축 풀기 · VS Code 로 실행 (Node·git 불필요)
