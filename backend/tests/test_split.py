@@ -240,6 +240,19 @@ def test_ctrl_c_stops_both(tmp_path):
         s.stop()
 
 
+@pytest.mark.skipif(WIN, reason="POSIX: a terminal Ctrl+C reaches the supervisor twice (directly and via uv)")
+def test_second_ctrl_c_during_stop_is_ignored(tmp_path):
+    s = Split(tmp_path)
+    try:
+        s.proc.send_signal(signal.SIGINT)
+        assert wait_until(lambda: "종료 중" in s.out, 10), s.out
+        s.proc.send_signal(signal.SIGINT)
+        assert wait_until(lambda: s.proc.poll() is not None, 20), s.out
+        assert s.proc.returncode == 0 and "종료했습니다" in s.out and "Traceback" not in s.out, s.out
+    finally:
+        s.stop()
+
+
 def test_cors_only_for_the_screen_origin_when_the_api_is_opened(tmp_path):
     s = Split(tmp_path, "--api-host", "0.0.0.0")
     try:

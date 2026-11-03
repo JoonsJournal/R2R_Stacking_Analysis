@@ -29,7 +29,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import ports
+from . import paths, ports
 
 BACKEND = Path(__file__).resolve().parents[1]
 PUBLIC = ("0.0.0.0", "")
@@ -108,6 +108,14 @@ def _print_no_dist() -> None:
         print("   ② Node.js 설치 후 frontend 폴더에서: npm ci && npm run build\n")
 
 
+def _print_paths() -> None:
+    i = paths.info()
+    print(f"  버전: {i['version']} · 프로젝트 폴더: {i['root']}")
+    print(f"  데이터 폴더: {i['datasets_dir']}")
+    print(f"  설정: {i['settings_dir']} (loader.json · thresholds.json), {i['meta_dir']}")
+    print(f"  로그: {Path(i['logs_dir']) / 'api.log'}")
+
+
 def _addresses(host: str, port: int) -> list[str]:
     if host in PUBLIC:
         return [f"http://{ip}:{port}" for ip in local_ips()] or [f"http://127.0.0.1:{port}"]
@@ -135,6 +143,7 @@ def run_single(args: argparse.Namespace) -> int:
         print(f"  화면: {url} (사용자는 이 주소로 접속)")
     if args.host in PUBLIC:
         print("  ※ 같은 네트워크의 다른 PC 가 접속할 수 있습니다. 실데이터 반출 규정을 확인하세요.")
+    _print_paths()
     _print_no_dist()
     print("  종료: Ctrl+C\n", flush=True)
 
@@ -233,6 +242,12 @@ def _interrupt(*_):
     raise KeyboardInterrupt
 
 
+def _ignore_interrupts() -> None:
+    for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), signal.SIG_IGN)
+
+
 def run_split(args: argparse.Namespace) -> int:
     if args.web_port == args.api_port:
         print(f"\n[오류] 화면 포트와 API 포트가 같습니다 ({args.web_port}). 서로 다른 포트를 주세요.\n", file=sys.stderr)
@@ -262,6 +277,7 @@ def run_split(args: argparse.Namespace) -> int:
         print(f"  API: http://127.0.0.1:{args.api_port} (내부)")
     if args.host in PUBLIC or args.api_host in PUBLIC:
         print("  ※ 같은 네트워크의 다른 PC 가 접속할 수 있습니다. 실데이터 반출 규정과 방화벽(인바운드 포트)을 확인하세요.")
+    _print_paths()
     _print_no_dist()
 
     # explicit: a process started in the background (nohup, `&`, some task runners) inherits SIGINT ignored
@@ -295,6 +311,7 @@ def run_split(args: argparse.Namespace) -> int:
                     return p.returncode if p.returncode and p.returncode > 0 else 1
             time.sleep(0.2)
     except KeyboardInterrupt:
+        _ignore_interrupts()  # a terminal Ctrl+C also reaches us via uv: a 2nd one must not break the clean stop
         print("\n종료 중 … (화면·API)", flush=True)
         _stop(web, api)
         print("종료했습니다.", flush=True)

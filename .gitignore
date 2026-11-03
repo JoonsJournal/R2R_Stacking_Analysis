@@ -3,10 +3,12 @@ data/raw/*
 data/processed/*
 data/incoming/*
 data/datasets/*
+data/logs/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 !data/incoming/.gitkeep
 !data/datasets/.gitkeep
+!data/logs/.gitkeep
 
 # real equipment data — never commit (also enforced by scripts/hooks/pre-commit)
 *.zip

@@ -9,6 +9,7 @@ chcp 65001 >nul
 set PYTHONUTF8=1
 set PYTHONIOENCODING=utf-8
 cd /d "%~dp0"
+echo Project folder: %CD%
 
 set "ARGS="
 if not "%~1"=="" set "ARGS=%ARGS% --web-port %~1"

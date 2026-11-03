@@ -30,7 +30,7 @@ TOP = "R2R_Stacking_Analysis"
 WORK_PORTS = {"web": 8010, "api": 8011}  # ports assigned on the work PC — a bundle must default to them
 OVERLAY = ["run.bat", "run.sh", "ports.json", ".gitattributes", ".vscode/tasks.json", ".vscode/extensions.json", ".vscode/settings.json"]
 EXCLUDE_DIRS = {"node_modules", ".venv", "__pycache__", ".pytest_cache", "test-results", "playwright-report"}
-DATA_ONLY_GITKEEP = ("data/raw/", "data/datasets/", "data/incoming/", "data/processed/")
+DATA_ONLY_GITKEEP = ("data/raw/", "data/datasets/", "data/incoming/", "data/processed/", "data/logs/")
 EXCLUDE_FILES = ["*.zip", "StackerLayerData_*", ".DS_Store", "*.pyc"]
 
 
@@ -59,6 +59,7 @@ def build(ref: str, version: str, out_dir: Path) -> Path:
             if (ROOT / rel).exists():
                 (src / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / rel, src / rel)
+        (src / "VERSION").write_text(version + "\n", encoding="utf-8")  # no .git in a bundle: banner / server-info
         fe = src / "frontend"
         nm = ROOT / "frontend" / "node_modules"
         if not nm.is_dir():
@@ -96,12 +97,15 @@ def build(ref: str, version: str, out_dir: Path) -> Path:
 
 
 def check_bundle(zip_path: Path) -> list[str]:
-    """Problems of a release zip: the built screen (index.html + assets/*.js) and ports.json with the
-    work-PC ports must be inside."""
+    """Problems of a release zip: the built screen (index.html + assets/*.js), ports.json with the
+    work-PC ports and a VERSION file must be inside."""
     with zipfile.ZipFile(zip_path) as z:
         names = set(z.namelist())
         ports_raw = z.read(f"{TOP}/ports.json") if f"{TOP}/ports.json" in names else None
+        version_raw = z.read(f"{TOP}/VERSION") if f"{TOP}/VERSION" in names else b""
     problems = []
+    if not version_raw.strip():
+        problems.append("VERSION 없음")
     if ports_raw is None:
         problems.append("ports.json 없음")
     else:

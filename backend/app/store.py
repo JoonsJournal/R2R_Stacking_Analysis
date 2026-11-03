@@ -7,7 +7,6 @@ uid, ribbons for all metrics and the default pooled trends are aggregated once p
 
 from __future__ import annotations
 
-import os
 import threading
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -18,15 +17,17 @@ import pandas as pd
 
 from barshape import dataset, decompose, formats, indices, io, pipeline
 
-ROOT = Path(__file__).resolve().parents[2]
+from . import paths
+
+ROOT = paths.ROOT
 
 
 @dataclass
 class Settings:
-    raw_dir: Path = Path(os.environ.get("R2R_RAW_DIR", ROOT / "data" / "raw"))
-    meta_dir: Path = Path(os.environ.get("R2R_META_DIR", ROOT / "data" / "meta"))
-    datasets_dir: Path = Path(os.environ.get("R2R_DATASETS_DIR", ROOT / "data" / "datasets"))
-    incoming_dir: Path = Path(os.environ.get("R2R_INCOMING_DIR", ROOT / "data" / "incoming"))
+    raw_dir: Path = field(default_factory=paths.raw_dir)
+    meta_dir: Path = field(default_factory=paths.meta_dir)
+    datasets_dir: Path = field(default_factory=paths.datasets_dir)
+    incoming_dir: Path = field(default_factory=paths.incoming_dir)
     n_workers: int | None = None  # None → loader.json
 
 

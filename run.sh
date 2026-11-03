@@ -6,6 +6,7 @@
 # Environment: R2R_API_HOST=0.0.0.0 opens the API port too; R2R_MODE=single for one port.
 set -e
 cd "$(dirname "$0")"
+echo "프로젝트 폴더: $(pwd)"
 export PYTHONUTF8=1  # UTF-8 for text I/O whatever the OS locale
 WEB_PORT="$1"
 API_PORT="$2"

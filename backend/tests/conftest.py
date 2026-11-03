@@ -1,10 +1,14 @@
 import importlib.util
+import os
 import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+# the API log of test servers goes to a temp folder, never data/logs
+os.environ.setdefault("R2R_LOG_DIR", tempfile.mkdtemp(prefix="r2r_logs_"))
 
 
 def load_generator():

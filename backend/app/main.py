@@ -16,6 +16,7 @@ from barshape import pipeline, pooling
 
 from . import aggregate as agg
 from . import jobs as jobmod
+from . import logs, paths
 from . import matrix as mx
 from . import models as m
 from .store import bar_detail, diff_dict, feature_dict, store
@@ -23,13 +24,16 @@ from .store import bar_detail, diff_dict, feature_dict, store
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    logs.setup()
+    logs.LOG.info("API start %s", paths.info())
     store.startup()
     if store.data is not None:
         agg.precompute()
     yield
 
 
-app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.4.0", lifespan=lifespan)
+logs.install(app)
 # CORS only when the API port is opened to other PCs (serve --api-host 0.0.0.0 sets the web origins);
 # otherwise every browser request comes same-origin through the web port (proxy / mount / vite)
 CORS_ORIGINS = [o.strip() for o in os.environ.get("R2R_CORS_ORIGINS", "").split(",") if o.strip()]
@@ -83,6 +87,12 @@ def _product_summaries(eq: str) -> list[m.ProductSummary]:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/server-info")
+def server_info() -> dict[str, str]:
+    """Version and absolute folders of this server (two runs from different folders show here)."""
+    return paths.info()
 
 
 @app.get("/equipments", response_model=list[m.EquipmentSummary])

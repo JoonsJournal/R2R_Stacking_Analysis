@@ -1,5 +1,6 @@
 """app.serve: arguments / environment, busy-port message, IP listing."""
 
+import json
 import socket
 
 from app import serve
@@ -68,7 +69,8 @@ def test_bundle_check_requires_the_built_screen(tmp_path):
                 z.writestr(f"{mb.TOP}/{n}", body)
         return tmp_path / name
 
-    screen = {"frontend/dist/index.html": "x", "frontend/dist/assets/index-abc.js": "x", "backend/app/web.py": "x"}
+    screen = {"frontend/dist/index.html": "x", "frontend/dist/assets/index-abc.js": "x", "backend/app/web.py": "x",
+              "VERSION": "v0.4.0-rc4\n"}
     assert mb.check_bundle(bundle("good.zip", {**screen, "ports.json": work})) == []
     # e.g. GitHub 'Source code (zip)' or a stripped .js
     no_js = {k: v for k, v in screen.items() if not k.endswith(".js")}
@@ -77,6 +79,8 @@ def test_bundle_check_requires_the_built_screen(tmp_path):
     other = '{"web": 8000, "api": 8011}'
     problems = mb.check_bundle(bundle("other_ports.zip", {**screen, "ports.json": other}))
     assert len(problems) == 1 and "회사 배정값이 아님" in problems[0] and "'web': 8000" in problems[0]
+    no_version = {k: v for k, v in screen.items() if k != "VERSION"}
+    assert mb.check_bundle(bundle("no_version.zip", {**no_version, "ports.json": work})) == ["VERSION 없음"]
 
 
 def test_make_bundle_fails_without_frontend_build(tmp_path, monkeypatch):
@@ -106,3 +110,35 @@ def test_ports_file_and_env_override(monkeypatch, tmp_path):
     assert (ports.web_port(), ports.api_port()) == (9010, 9011)
     monkeypatch.setattr(ports, "PORTS_FILE", tmp_path / "missing.json")  # a bundle without the file
     assert ports.load()["web"] == 8010
+
+
+def test_paths_are_absolute_from_the_project_root_whatever_the_cwd(tmp_path):
+    """run.bat, a VS Code task or a shell elsewhere: same folders (relative env values from the root)."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    code = "import json; from app import paths; print(json.dumps(paths.info()))"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("R2R_")}
+    env["PYTHONPATH"] = str(root / "backend")
+    outs = [subprocess.run([sys.executable, "-c", code], cwd=cwd, env=env, capture_output=True, text=True,
+                           encoding="utf-8", check=True).stdout for cwd in (root / "backend", root, tmp_path)]
+    assert outs[0] == outs[1] == outs[2]
+    info = json.loads(outs[0])
+    assert Path(info["datasets_dir"]) == (root / "data" / "datasets").resolve()
+    assert Path(info["logs_dir"]) == (root / "data" / "logs").resolve()
+    rel = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env={**env, "R2R_DATASETS_DIR": "data/other"},
+                         capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert Path(json.loads(rel)["datasets_dir"]) == (root / "data" / "other").resolve()
+
+
+def test_banner_shows_version_and_absolute_folders(capsys, monkeypatch):
+    from app import paths
+    monkeypatch.setattr(serve, "port_free", lambda *a: None)
+    monkeypatch.setattr(serve, "_spawn", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt()))
+    serve.main(["--web-port", "18990", "--api-port", "18991"])
+    out = capsys.readouterr().out
+    i = paths.info()
+    assert f"프로젝트 폴더: {i['root']}" in out and f"데이터 폴더: {i['datasets_dir']}" in out
+    assert "api.log" in out and f"버전: {i['version']}" in out
