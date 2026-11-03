@@ -314,7 +314,7 @@ def _kv(d: dict) -> str:
 def format_summary(groups: list[dict], rows: list[dict]) -> str:
     n_q = sum(1 for r in rows if r["note"].startswith(("격리", "차단", "zip")))
     n_i = sum(1 for r in rows if r["note"].startswith("무시"))
-    lines = ["", "== 요약 (설비 × 품번, 유효 세그먼트 기준) ==",
+    lines = ["", "== 요약 (설비 × 모델, 유효 세그먼트 기준) ==",
              f"항목 {len(rows)}개 · 파싱 {sum(1 for r in rows if r.get('_stats'))} · 격리·차단 {n_q} · 무시 {n_i}"
              " (중복 판정 전 — 같은 파일이 zip·csv 로 두 번 있으면 두 번 센다)"]
     for g in groups:

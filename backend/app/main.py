@@ -195,7 +195,7 @@ def pooled(eq: str, metric: str = "scale_profile", k: int = Query(10, ge=2, le=6
     p = _product(eq, product)
     wins = agg.pooled(eq, p, metric, k)
     return m.Pooled(equip_id=eq, product=p, metric=metric, unit=pooling.POOLED_METRICS[metric][2], k=k,
-                    note="연속 k개 bar 의 층 프로파일 평균(같은 품번·epoch·롤, NG·층수 불일치 제외), HAC SE · 확정 |t|>3",
+                    note="연속 k개 bar 의 층 프로파일 평균(같은 모델·epoch·롤, NG·층수 불일치 제외), HAC SE · 확정 |t|>3",
                     windows=[m.PooledWindow(**w) for w in wins])
 
 

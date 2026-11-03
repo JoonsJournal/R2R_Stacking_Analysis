@@ -34,7 +34,7 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 ## 회사에서 테스트하는 방법
 
-실설비 파일(`StackerLayerData_{설비}_{품번}_{YYYYMMDD}_FPValue.zip`, 안에 bar 별 csv)을 처음 넣어 보는 절차다. 형식에서 아직 확정되지 않은 값(FP5/6, 단위, 시각 문자열, 인코딩, 품번별 a·b 와 홀짝 오프셋, bar 번호 리셋, 롤 구분)은 전부 설정 파일에 있고, 코드를 고치지 않고 바꿀 수 있다.
+실설비 파일(`StackerLayerData_{설비}_{모델}_{YYYYMMDD}_FPValue.zip`, 안에 bar 별 csv)을 처음 넣어 보는 절차다. 형식에서 아직 확정되지 않은 값(FP5/6, 단위, 시각 문자열, 인코딩, 모델별 a·b 와 홀짝 오프셋, bar 번호 리셋, 롤 구분)은 전부 설정 파일에 있고, 코드를 고치지 않고 바꿀 수 있다.
 
 ### 0단계 — 받기 · 압축 풀기 · VS Code 로 실행 (Node·git 불필요)
 
@@ -146,7 +146,7 @@ nominal         : default (기본값)
 
 | 열 | 읽는 법 | 기대값 / 다르면 |
 |---|---|---|
-| `equip` `product` `file_ts` `bar_no` | 파일명 파싱 결과. 품번 = **날짜 바로 앞 토큰**, 설비 = 그 앞 전부(밑줄 포함 가능) | 설비·품번이 뒤바뀌거나 잘리면 → 2단계 yaml `file_regex` |
+| `equip` `product` `file_ts` `bar_no` | 파일명 파싱 결과. 모델 = **날짜 바로 앞 토큰**, 설비 = 그 앞 전부(밑줄 포함 가능) | 설비·모델이 뒤바뀌거나 잘리면 → 2단계 yaml `file_regex` |
 | `format` | 파일명·헤더로 판별한 포맷 | `stacker_fpvalue_v1`. 비어 있고 note 가 "격리: 파일명 규칙 불일치/헤더 불일치" 면 → `--header` 로 실제 이름 확인 → yaml `file_regex` · `columns` |
 | `encoding` | 성공한 디코딩 | `utf-8-sig` 또는 `cp949`. "인코딩 판별 실패" 면 → yaml `encodings` 에 추가 |
 | `time_format` | StackTime 이 맞은 형식 후보 | 하나로 나와야 함. "StackTime 형식 판별 실패 (예: '…')" 면 그 예시를 보고 yaml `time_formats` 에 후보 추가 |
@@ -154,16 +154,16 @@ nominal         : default (기본값)
 | `active_fp` | 값이 0/빈칸이 아닌 채널 | `FP1+FP2+FP3+FP4`. **FP5/FP6 이 나오면** 실제로 쓰이는 채널 → 설계 좌표를 `channel_xy_um` 에 넣어야 분해에 쓰인다 |
 | `segments` / `layers` | 재시작으로 나뉜 세그먼트 수와 각 층수 | 보통 `1` / `600`. `3` / `40+85+600` 이면 앞 두 개가 NG(중단분), 마지막이 유효 bar |
 | `dx_range` / `dy_range` | 유효 세그먼트의 DX/DY 범위(µm 가정) | 수백 µm 범위면 µm 로 보인다. 수만이면 단위(nm/px) 의심 |
-| `even_odd_dx` / `even_odd_dy` | 짝수층 − 홀수층 중앙값 차 (모서리 채널 평균) | **≈ −1100 / 0** 이면 사양과 일치. 다르면(예: −1250) 품번 설계값이 다름 → `parity_offset_um` |
+| `even_odd_dx` / `even_odd_dy` | 짝수층 − 홀수층 중앙값 차 (모서리 채널 평균) | **≈ −1100 / 0** 이면 사양과 일치. 다르면(예: −1250) 모델 설계값이 다름 → `parity_offset_um` |
 | `design_dx` / `design_dy` | 지금 적용될 설계 홀짝 오프셋 | even_odd 와 비슷해야 함. 차이는 웹에서 Parity offset error 로 나온다 |
 | `sigma_resid` | 4점 아핀 분해 잔차 RMS ≈ **좌표 하나의 측정 잡음 σ** (µm) | 합성은 1.5. 크면 카메라 잡음 또는 축 불일치(설계서 4.6) |
 | `sigma_diff` | 중심 t 의 1차 차분 MAD×1.4826/√2 ≈ **층 중심의 잡음** (µm, 4점 평균이라 이상적으로 σ/2) | sigma_resid 의 약 절반이면 잡음이 층마다 독립. 훨씬 크면 층 간 실제 흔들림(랜덤 오차)이 있다 |
 | `scale_limit_ppm` | 그 σ·a·b·층수에서 단일 bar 로 호리병/배럴을 확정(\|t\|>3)할 수 있는 최소 진폭(백색 잡음 가정) | 합성 σ=1.5 µm, a=b=5 mm, 600층 ≈ 44 ppm. 실데이터 값이 기준이 된다 — 더 작은 변화는 ② 풀링으로 |
 | `cycle_s` | 층당 적층 시간 = (마지막 − 첫 StackTime)/(층수 − 1) | 장비 사이클과 비교. 초 단위 기록이어도 정확 |
-| `nominal` | 사용될 설계값 파일 | `default (기본값)` 이면 그 품번 파일이 없다 → 2단계에서 `{품번}.json` 생성 |
+| `nominal` | 사용될 설계값 파일 | `default (기본값)` 이면 그 모델 파일이 없다 → 2단계에서 `{모델}.json` 생성 |
 | `note` | 경고 | "파일명 시각과 첫 층 시각 차이 N분" → 시계 차이 또는 시각 형식 해석 오류 |
 
-**끝의 요약 블록** (설비 × 품번마다, 중복 판정 전 파일 기준):
+**끝의 요약 블록** (설비 × 모델마다, 중복 판정 전 파일 기준):
 ```
 [R2R01 · CL05A405MA5EU9B] 파일 61 · 유효 bar 61 · 재시작 파일 1
   인코딩      : utf-8-sig ×61
@@ -176,15 +176,15 @@ nominal         : default (기본값)
   bar 사이 빈 시간: 중앙값 2.5분 · 최대 1092.5분 · ≥60분 2회 (롤 경계 후보) · 분포 0–10분 ×57, …, 120–inf분 ×2
 ```
 - **층수 분포** 의 최빈값이 기준 층수가 된다. 소수의 다른 값은 층수 불일치 bar 다.
-- **bar 사이 빈 시간** 은 같은 설비·품번에서 한 bar 의 마지막 층과 다음 bar 의 첫 층 사이 시간이다. 롤 교체(또는 야간 정지)가 이 분포에서 뚜렷이 떨어진 큰 값으로 보이면, 그 사이에 `loader.json` `roll_gap_minutes`(기본 60)를 둔다. 60분 근처에 값이 몰려 있으면 기준을 옮겨야 롤이 잘못 쪼개지지 않는다.
+- **bar 사이 빈 시간** 은 같은 설비·모델에서 한 bar 의 마지막 층과 다음 bar 의 첫 층 사이 시간이다. 롤 교체(또는 야간 정지)가 이 분포에서 뚜렷이 떨어진 큰 값으로 보이면, 그 사이에 `loader.json` `roll_gap_minutes`(기본 60)를 둔다. 60분 근처에 값이 몰려 있으면 기준을 옮겨야 롤이 잘못 쪼개지지 않는다.
 
-체크리스트: ☐ 설비·품번 파싱이 맞음 ☐ 모든 csv 가 `stacker_fpvalue_v1` ☐ 시각 형식 하나로 판별 ☐ 인코딩 판별 ☐ FP5/6 사용 여부 ☐ 짝−홀 차 ≈ −1100 µm(품번별) ☐ 층수(대부분 같은 값) ☐ 재시작 파일의 세그먼트 분할이 기대와 같음 ☐ σ 와 검출 한계 기록(임계값 재보정의 출발점) ☐ bar 사이 빈 시간 분포로 롤 경계 기준 확인.
+체크리스트: ☐ 설비·모델 파싱이 맞음 ☐ 모든 csv 가 `stacker_fpvalue_v1` ☐ 시각 형식 하나로 판별 ☐ 인코딩 판별 ☐ FP5/6 사용 여부 ☐ 짝−홀 차 ≈ −1100 µm(모델별) ☐ 층수(대부분 같은 값) ☐ 재시작 파일의 세그먼트 분할이 기대와 같음 ☐ σ 와 검출 한계 기록(임계값 재보정의 출발점) ☐ bar 사이 빈 시간 분포로 롤 경계 기준 확인.
 
 ### 2단계 — 설정 수정 (필요할 때만)
 
 | 파일 | 키 | 언제 |
 |---|---|---|
-| `data/meta/pattern_nominal/{품번}.json` (`default.json` 을 복사해 품번 이름으로 저장) | `a_um`, `b_um` | 품번 도면의 마크 반간격(레버 암). 기본 5000 µm 는 자리표시자 |
+| `data/meta/pattern_nominal/{모델}.json` (`default.json` 을 복사해 모델 이름으로 저장) | `a_um`, `b_um` | 모델 도면의 마크 반간격(레버 암). 기본 5000 µm 는 자리표시자 |
 | 〃 | `parity_offset_um.even.dx/dy`, `.odd` | 짝수층 설계 오프셋. inspect 의 짝−홀 차가 −1100 이 아니면 |
 | 〃 | `channels` (FP1:TL, FP2:BL, FP3:TR, FP4:BR, FP5/6:null) | 카메라 배치가 다르면 |
 | 〃 | `channel_xy_um.FP5/FP6` | FP5/6 이 활성이고 설계 좌표를 알 때 (모르면 null 로 두면 무시) |
@@ -201,8 +201,8 @@ nominal         : default (기본값)
 
 1. VS Code 태스크 **R2R: 실행(이 PC만)**(또는 `run.bat`) → 터미널의 `화면:` 주소(http://127.0.0.1:8010, 다른 PC 는 `http://<서버IP>:8010`)를 연다. 개발 PC 에서는 `make api` + `make web` → http://localhost:8010 도 된다.
 2. **① 데이터 로드**: zip/csv 파일이나 폴더를 끌어다 놓고 [로드 시작]. 진행 모달에서 9단계와 로그(노랑 경고, 빨강 오류, 회색 중복, 보라 NG 분할)를 본다. 최소화해도 계속 진행되고, [취소] 해도 이전 데이터셋은 그대로다.
-3. **완료 요약**에서 확인: 유효 bar 수 · NG 세그먼트 · 층수 불일치 · 중복/충돌/격리 건수, 설비×품번 표(기간, 활성 FP, 기준 층수, **사용 설계값** — "기본 설계값 사용 중" 이면 2단계). 격리·중복은 펼쳐서 이유를 보고, 충돌은 버전을 골라 [선택 적용]. 리포트 JSON/CSV 를 받아 둔다(파일명·사유만, 좌표값 없음).
-4. **② 롤 보기 (롤 매트릭스)**: 품번을 고르고 확인한다.
+3. **완료 요약**에서 확인: 유효 bar 수 · NG 세그먼트 · 층수 불일치 · 중복/충돌/격리 건수, 설비×모델 표(기간, 활성 FP, 기준 층수, **사용 설계값** — "기본 설계값 사용 중" 이면 2단계). 격리·중복은 펼쳐서 이유를 보고, 충돌은 버전을 골라 [선택 적용]. 리포트 JSON/CSV 를 받아 둔다(파일명·사유만, 좌표값 없음).
+4. **② 롤 보기 (롤 매트릭스)**: 모델을 고르고 확인한다.
    - 행 = 롤, 열 = 롤 안 위치(bar 1 = 롤 시작이 오른쪽). 좌상단 회색 삼각형 = 재시작(툴팁에 중단분), 점선 = 층수 불일치, ? = epoch 불확실, 보라 점선 = epoch 변경.
    - 롤은 정지 시간으로 **추정**된다(상단 주황 배지). inspect 요약의 빈 시간 분포를 보고 "정지 ≥ N분" 을 바꾸거나 [롤 분할/병합…] 으로 고친다. 보정은 데이터셋별 `rolls_override.json` 에 남고 재로드해도 유지된다.
    - 열 기준 [누적 층수] 는 웹 사용량 축이다. 중단분 시트를 웹 소비로 셀지(`backend/app/roll_matrix.json` `count_ng_layers_as_consumed`)와 층당 웹 길이(`pattern_pitch_mm`)는 현장 확인 후 설정한다.
@@ -254,7 +254,7 @@ nominal         : default (기본값)
 
 예전 리본 화면(v0.3-loader 까지)의 스크린샷은 `docs/screenshots/archive/` 에 있다.
 
-**① 데이터 로드 — 실설비 형식 합성 파일 15개 완료 요약** (`gen_stacker_like.py`: 9단계 진행, 로그 색 구분, 유효 bar 221 · NG 3 · 층수 불일치 1 · 중복 1 · 충돌 1(기본 600행 채택, 선택 변경 가능) · 격리 1, 설비×품번 표의 "기본 설계값 사용 중")
+**① 데이터 로드 — 실설비 형식 합성 파일 15개 완료 요약** (`gen_stacker_like.py`: 9단계 진행, 로그 색 구분, 유효 bar 221 · NG 3 · 층수 불일치 1 · 중복 1 · 충돌 1(기본 600행 채택, 선택 변경 가능) · 격리 1, 설비×모델 표의 "기본 설계값 사용 중")
 ![Load summary](docs/screenshots/04_load_summary_stacker.jpg)
 
 **② 롤 매트릭스 — 누적 층수 = 웹 사용량** (R2R01 › CL05A405MA5EU9B, 셀 폭 ∝ 세그먼트 층수, R1 의 좁은 회색 셀 = 재시작 전 중단분 Bar5-NG1(137층, 툴팁), 열 평균은 2,000층 구간)
@@ -273,7 +273,7 @@ frontend/src/       React 18 + r3f + Recharts + Zustand (① LoadView + 진행 �
 scripts/gen_synthetic.py      FP = C + B + L + ε 합성 9컬럼 생성기 (seed → data/meta/synthetic_manifest.json)
 scripts/gen_stacker_like.py   실설비 형식 합성 zip/csv + 함정 (→ data/stacker_like/, 정답 manifest)
 scripts/hooks/pre-commit      실설비 파일(StackerLayerData_*, .zip) 커밋 차단
-data/meta/          pattern_nominal/{default,synthetic_v0,품번}.json ([확인필요] 자리표시자), roll_map.csv, maintenance.csv, synthetic_manifest.json
+data/meta/          pattern_nominal/{default,synthetic_v0,모델}.json ([확인필요] 자리표시자), roll_map.csv, maintenance.csv, synthetic_manifest.json
 data/datasets/      로드된 데이터셋 (정규화 parquet, git 제외)
 ```
 

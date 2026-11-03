@@ -26,7 +26,7 @@ const METRICS: [string, string][] = [
 const COLS: [ColMode, string][] = [
   ['bar', 'bar 순번 (bar 1 오른쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
 ];
-const RANGES: [RangeMode, string][] = [['auto', '자동 (p2–p98, 표시 중 롤 기준)'], ['fixed', '기준값 고정 (주의·경고 한계)'], ['all', '설비·품번 전체 기준']];
+const RANGES: [RangeMode, string][] = [['auto', '자동 (p2–p98, 표시 중 롤 기준)'], ['fixed', '기준값 고정 (주의·경고 한계)'], ['all', '설비·모델 전체 기준']];
 
 export default function RollView() {
   const eq = useParams().eq ?? '';
@@ -140,7 +140,7 @@ export default function RollView() {
       <select id="eq" className="select" value={eq} onChange={(e) => nav(`/roll/${encodeURIComponent(e.target.value)}`)}>
         {(eqs ?? [{ equip_id: eq } as EquipmentSummary]).map((e) => <option key={e.equip_id}>{e.equip_id}</option>)}
       </select>
-      <label htmlFor="product">품번</label>
+      <label htmlFor="product">모델</label>
       <select id="product" className="select" value={product ?? ''} onChange={(e) => setParam({ product: e.target.value })}>
         {(eqInfo?.products ?? []).map((p) => <option key={p.product} value={p.product}>{p.product} (bar {p.n_bars}{p.n_ng ? ` · NG ${p.n_ng}` : ''})</option>)}
       </select>

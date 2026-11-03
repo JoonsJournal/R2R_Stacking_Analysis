@@ -127,7 +127,7 @@ function Summary({ jobId, s, onRoll }: { jobId: string; s: LoadSummary; onRoll: 
       <div className="small muted">소요 {dur(s.elapsed_s)} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
       <table className="tbl">
         <thead>
-          <tr><th>설비</th><th>품번</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>기준 층수</th><th>롤</th><th>사용 설계값</th></tr>
+          <tr><th>설비</th><th>모델</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>기준 층수</th><th>롤</th><th>사용 설계값</th></tr>
         </thead>
         <tbody>
           {s.equip_products.map((r) => (
@@ -177,7 +177,7 @@ function Conflicts({ jobId, conflicts }: { jobId: string; conflicts: Conflict[] 
   const dirty = useMemo(() => conflicts.some((c) => choice[c.identity] !== c.chosen), [choice, conflicts]);
   return (
     <details className="fold" open>
-      <summary>충돌 ({conflicts.length}) — 같은 설비·품번·시각·bar 번호, 다른 내용. 기본: 행 수 많은 쪽</summary>
+      <summary>충돌 ({conflicts.length}) — 같은 설비·모델·시각·bar 번호, 다른 내용. 기본: 행 수 많은 쪽</summary>
       {conflicts.map((c) => (
         <div key={c.identity} className="conflict">
           <div className="small"><b>{c.identity}</b></div>

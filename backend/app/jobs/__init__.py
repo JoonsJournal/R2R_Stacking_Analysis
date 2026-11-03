@@ -29,7 +29,7 @@ STAGES = [
     ("segments", "재시작 분할·NG 판정"),
     ("dedup", "중복 검사"),
     ("compute", "bar 지수 계산 (홀/짝/전체)"),
-    ("group", "설비·품번 단위 계산"),
+    ("group", "설비·모델 단위 계산"),
     ("save", "캐시 저장·메모리 적재"),
     ("done", "완료 요약"),
 ]
@@ -362,7 +362,7 @@ def summarize(job: Job, results, n_ng: int) -> dict:
         if t["active_fp_varies"]:
             job.log("warn", f"{t['equip_id']} · {t['product']}: 파일마다 활성 FP 채널이 다름 ({', '.join(t['active_fp'])})")
     for product in sorted({t["product"] for t in tables if t["nominal_default"]}):
-        job.log("warn", f"{product}: 품번 설계값 파일 없음 — 기본 설계값 사용 중 (pattern_nominal/default.json)")
+        job.log("warn", f"{product}: 모델 설계값 파일 없음 — 기본 설계값 사용 중 (pattern_nominal/default.json)")
     return {
         "elapsed_s": round(time.time() - job.started, 2),
         "files": st,

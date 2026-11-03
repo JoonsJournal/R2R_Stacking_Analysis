@@ -60,9 +60,9 @@ const hm = (t: string) => t.replace('T', ' ').slice(5, 16);
 
 export function epochTitle(e: EpochInfo): string {
   const src = e.source === 'maintenance' ? '유지보수 기록' : {
-    maintenance: '유지보수 기록', detected: '이 품번에서 자동 검출',
-    self: `다른 품번(${e.detected_in.join(', ')})에서 검출 → 이 품번의 계단으로 위치 결정(자체 검출)`,
-    propagated: `다른 품번(${e.detected_in.join(', ')})에서 검출됨`,
+    maintenance: '유지보수 기록', detected: '이 모델에서 자동 검출',
+    self: `다른 모델(${e.detected_in.join(', ')})에서 검출 → 이 모델의 계단으로 위치 결정(자체 검출)`,
+    propagated: `다른 모델(${e.detected_in.join(', ')})에서 검출됨`,
   }[e.evidence] ?? e.source;
   const iv = e.interval && e.interval[0] !== e.interval[1] ? ` · 경계 구간 ${hm(e.interval[0])} ~ ${hm(e.interval[1])}` : '';
   const unc = e.n_uncertain ? ` · epoch 불확실 bar ${e.n_uncertain}개` : '';
