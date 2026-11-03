@@ -7,13 +7,20 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Release requirement (README · STATUS): ubuntu pytest + windows pytest + Windows smoke, checked by
+# the release-gate job. macOS is informative only (continue-on-error, 20 min): a failure or a hosted
+# runner that never gets assigned does not block a release; release-gate reports what happened.
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   pytest:
     name: pytest (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       PYTHONWARNDEFAULTENCODING: "1"   # text I/O without an encoding fails (EncodingWarning → error)
@@ -28,6 +35,62 @@ jobs:
         run: uv run ruff check barshape app tests ../scripts
       - name: pytest (incl. company_like fixture)
         run: uv run pytest -q
+
+  pytest-macos:
+    name: pytest (macos-latest)
+    runs-on: macos-latest
+    continue-on-error: true   # informative: never blocks a release (see release-gate)
+    timeout-minutes: 20
+    env:
+      PYTHONWARNDEFAULTENCODING: "1"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - name: ruff (PLW1514 explicit encodings)
+        run: uv run ruff check barshape app tests ../scripts
+      - name: pytest (incl. company_like fixture)
+        run: uv run pytest -q
+
+  release-gate:
+    name: release gate (ubuntu + windows pytest, Windows smoke)
+    if: always()
+    needs: [pytest, windows-bundle]   # the three required jobs only — never macOS
+    runs-on: ubuntu-latest
+    steps:
+      - name: required jobs succeeded; macOS shown for information
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jobs=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100")
+          state() { echo "$jobs" | jq -r --arg n "$1" '.jobs[] | select(.name == $n) | "\(.status) \(.conclusion // "-") \(.steps | length)"'; }
+          fail=0
+          {
+            echo "## 릴리스 필수 CI"
+            echo "| 작업 | 상태 | 결론 |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for n in "pytest (ubuntu-latest)" "pytest (windows-latest)" "bundle + run.bat smoke (windows)"; do
+            read -r st co steps <<< "$(state "$n")"
+            echo "| $n | ${st:-없음} | ${co:-없음} |" >> "$GITHUB_STEP_SUMMARY"
+            [ "$co" = "success" ] || { echo "::error::required job '$n' is ${co:-missing}"; fail=1; }
+          done
+          read -r st co steps <<< "$(state "pytest (macos-latest)")"
+          case "$st/$co" in
+            completed/success) m="성공" ;;
+            completed/failure) m="실패 (참고 — 릴리스를 막지 않음)" ;;
+            completed/cancelled) if [ "${steps:-0}" = "0" ]; then m="러너 미배정 후 취소 (GitHub 용량 문제 — 참고)"; else m="취소 (시간 초과 등 — 참고)"; fi ;;
+            queued/*) m="대기 중 — 러너 미배정 (참고)" ;;
+            in_progress/*) m="실행 중 (참고)" ;;
+            *) m="${st:-없음}/${co:-없음} (참고)" ;;
+          esac
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "macOS pytest: $m" >> "$GITHUB_STEP_SUMMARY"
+          echo "macOS pytest: $m"
+          exit $fail
 
   windows-bundle:
     name: bundle + run.bat smoke (windows)

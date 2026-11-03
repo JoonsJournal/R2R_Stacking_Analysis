@@ -25,6 +25,8 @@ make gen-stacker   # 실설비 형식 합성 파일 → data/stacker_like/upload
 make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 ```
 
+**릴리스 필수 CI = ubuntu pytest + windows pytest + Windows 스모크**(`release-gate` 작업이 이 셋의 성공을 검사한다). macOS pytest 는 참고용이다(continue-on-error, 20분). 실패하거나 GitHub 러너가 배정되지 않아도 릴리스를 막지 않고, 결과는 run 요약에 표시된다.
+
 포트는 저장소 루트의 `ports.json` 한 곳에서 정한다: **web 8010 · api 8011 (회사 배정 포트)**, e2e 18010 · 18011. 백엔드(`app/ports.py`)·vite·Playwright·Makefile·묶음 검사가 모두 이 파일을 읽고, 환경변수 `R2R_WEB_PORT` / `R2R_API_PORT` 가 우선한다.
 
 브라우저에서 (bar 번호는 seed 20261029 의 현재값 — 기준은 `data/meta/synthetic_manifest.json` 의 `acceptance_bars`, `epoch_jumps`, `waist_episodes`):

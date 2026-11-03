@@ -64,6 +64,7 @@
 - `inspect --header` / `--rows` 진단.
 - bundle 의 dist 검사, 화면 빌드가 없을 때 serve 가 안내한다. run.bat 이 종료 코드를 전달한다.
 - GitHub Actions CI: pytest(ubuntu·macos·windows), Windows bundle → run.bat 실행 점검.
+- **릴리스 필수 CI = ubuntu pytest + windows pytest + Windows 스모크**(`release-gate`). macOS 는 참고(continue-on-error, 20분, 요약에 성공·실패·취소·미배정 표시) — 2026-11-03 부터 GitHub macOS arm64 러너가 배정되지 않는 일이 계속돼 rc4 에서 정함.
 - 원인 기록은 D1 1-b, 확인된 형식은 D1 1-a, 회사 테스트 절차·문제 해결 표는 README.
 
 **② 롤 매트릭스**
