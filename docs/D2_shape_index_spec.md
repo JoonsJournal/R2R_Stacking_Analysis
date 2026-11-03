@@ -42,7 +42,8 @@
 
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 
-**설계 홀짝 오프셋**: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = `pattern_nominal/{품번}.json` 의 `parity_offset_um` (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다. 설계값이 틀리면 그 차이는 Parity offset error 로만 나타난다.
+**설계 홀짝 오프셋**: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = `pattern_nominal/{품번}.json` 의 `parity_offset_um` (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다(**이 차감은 반드시 유지**: 빼지 않으면 ±550 µm 교대가 층별 t, Overlap·Union, BSI, 3D·히트맵을 모두 깨뜨린다 — `test_offset_removed_no_fake_zigzag`). 설계값이 틀리면 그 차이는 Parity offset error(= "설계 엇갈림 대비 편차")로만 나타난다.
+**홀짝 엇갈림은 설계된 정상 동작이다(v0.3.6)**: 형상 유형(`SHAPE_KINDS`)·확정/약한 신호·BSI·롤 요약·형상 분포·② 지수 목록에 넣지 않는다. 값(`parity_offset_error_*`)은 계산해서 ③ 접이식 "상세 지수" 에 숫자로만 보인다(라벨·판정 없음).
 **교대 성분 분리**: Parity·Zigzag 적합에서 얻은 교대 부분(δ·s + δ₁·s·u)을 c(z) 에서 먼저 뺀 뒤 Tilt·Bow·Periodicity·Envelope 를 계산한다(엇갈림 오차가 다른 지수로 새지 않음).
 **부분집합**: 같은 지수를 홀수층만(`odd__*`)·짝수층만(`even__*`)으로 다시 계산한다(부분집합에서는 Parity·Zigzag = NaN). 진단 `diff__*` = 짝 − 홀: Tilt·Bow 는 벡터 차와 공분산 합의 Wald, Scale-profile·Twist 는 차 / √(SE²+SE²). `diff__kinds` = 확정(등가 |t|>3 + 실무 하한)된 차이 목록(예: 짝수층만 기울어짐 → tilt).
 
@@ -68,7 +69,7 @@
 | Overlap ratio | `overlap_ratio` | 가상 복원 사각형 Q_k = {p_i + d_i(k)} (과장 없음) 전 층 교집합 면적 / 4ab (shapely) | — |
 | Union-to-nominal | `union_to_nominal` | 전 층 모서리점의 볼록껍질 면적 / 4ab (볼록 근사) | — |
 | Residual | `residual_rms_um` | 층 residual 의 RMS | µm |
-| BSI | `bsi` | Σ w_j·(|f_j| / 라벨 임계_j) / Σ w_j, 대상 f = {tilt, bow, zigzag, |scale|, |twist|, (1−overlap)/0.01, parity}. **TODO: Mahalanobis BSI-M** | 임계 단위 |
+| BSI | `bsi` | Σ w_j·(|f_j| / 라벨 임계_j) / Σ w_j, 대상 f = {tilt, bow, zigzag, |scale|, |twist|, (1−overlap)/0.01} (parity 는 v0.3.6 에서 제외). **TODO: Mahalanobis BSI-M** | 임계 단위 |
 
 ## 4. 불확도(SE·CI)와 형상 유형 라벨 (`indices._with_ci`, `indices.classify`)
 
@@ -128,7 +129,6 @@ tilt/bow/twist/waist/barrel 은 **통계적 유의성(|t| > t_min = 3)** 과 **�
 | waist / barrel | scale_profile 의 t < −3 → waist, t > +3 → barrel | 0 (없음) | 20–50. 층별 s 잡음 ~106 ppm(σ=1.5 µm, a=5000) → 600층 SE ≈ 14.5 ppm → 유의 진폭 ≈ 44 ppm |
 | twist | \|t\| > 3 이고 \|twist\| ≥ 하한 | 0.25 µrad/층 | 0.5–2 |
 | zigzag | Wald 등가 t > 3 이고 zigzag ≥ 하한 | 0.15 µm/100층 | 짝−홀 차가 −span/2 → +span/2 로 선형 변화, span 2–5 µm (0.33–0.83 µm/100층) |
-| parity | Wald 등가 t > 3 이고 parity_offset_error ≥ 하한 | 1.0 µm | 상수 짝−홀 차 2–5 µm (설계 0 기준) |
 | periodic | period_amp ≥ 1.5 µm 이고 power_ratio ≥ 0.2 | — | 3 µm, 31.4층 |
 
 **2단계 판정**: 위 조건(|t| > 3 + 실무 하한)을 만족하면 **확정**(`shape_kinds`)이다. 실무 하한은 만족하지만 2 < |t| ≤ 3 이면 **약한 신호**(`weak_kinds`)다. 약한 신호는 표시만 하고 라벨·BSI·리본 타일 색에는 넣지 않는다. bar 하나에서 판정하는 항목이 5개 이상이라, |t| > 2 하나로 확정하면 정상 bar 전체의 오검출률이 판정 수만큼 커진다(하한이 없을 때 최대 약 20%).
@@ -137,7 +137,7 @@ UI 표시: ② 카드에서 확정은 색, 약한 신호는 빗금 + "약한 신
 확정 라벨이 없으면 `normal`, 하나면 그 이름, 둘 이상이면 `mixed`(`shape_kinds` 에 목록)로 둔다. BSI 의 scale 항은 `bsi.scale_ref_ppm` = 30 ppm 으로 정규화한다.
 
 ### 4.3 합성 데이터 성능 (seed 20261029, 생성기 0.3.0, HAC SE, `test_scale_significance`)
-scale 을 뺀 라벨은 240/240 이 정답과 일치한다(zigzag·parity 포함). waist/barrel 은 아래와 같다(t_min=3 이 채택값, 나머지 열은 참고). waist 20–30 ppm 에는 manifest `waist_episodes` 의 에피소드 bar 10개(현재 EQ03 bar 46–55)가 포함되어 있다.
+scale 을 뺀 라벨은 240/240 이 정답과 일치한다(zigzag 포함; 생성기 성분 parity 는 v0.3.6 부터 형상 유형이 아니므로 정답에서도 뺀다). waist/barrel 은 아래와 같다(t_min=3 이 채택값, 나머지 열은 참고). waist 20–30 ppm 에는 manifest `waist_episodes` 의 에피소드 bar 10개(현재 EQ03 bar 46–55)가 포함되어 있다.
 
 | 구간 | n | \|t\|>2.0 | \|t\|>2.5 | \|t\|>3.0 |
 |---|---|---|---|---|

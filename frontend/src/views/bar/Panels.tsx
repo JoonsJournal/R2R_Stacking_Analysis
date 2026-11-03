@@ -30,7 +30,6 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
   const tilt = live ? cum.tilt100[k] : num(f, 'tilt_um_per_layer') * 100;
   const bow = live ? cum.bow[k] : num(f, 'bow_um');
   const zz = live ? NaN : num(f, 'zigzag_um_per_100');
-  const par = live ? cum.parity[k] : num(f, 'parity_offset_error_um');
   const sp = live ? cum.scaleProfile[k] : num(f, 'scale_profile_ppm');
   const ov = (live ? cum.overlap[k] : num(f, 'overlap_ratio')) * 100;
   const kinds = detail.shape_kinds;
@@ -51,11 +50,6 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
     { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...vec('bow_um', 1, 'bow'),
       sub: `중간층 처짐 · ${dir('bow_dir_deg')} · W ${fmt(num(f, 'bow_um_wald'), 1)}`,
       hit: live ? bow >= LAB.bow_um : kinds.includes('bow') },
-    { key: 'parity', title: 'Parity 엇갈림 오차', color: 'var(--c-zigzag)', unit: 'µm', value: par,
-      ...vec('parity_offset_error_um', 1, 'parity'),
-      sub: detail.mode !== 'all' ? '전체 모드에서만 계산 (홀/짝 한쪽만으로는 정의 안 됨)'
-        : `짝−홀 (설계 오프셋 제거 후) Δx ${fmt(num(f, 'parity_offset_error_x_um'), 2)} · Δy ${fmt(num(f, 'parity_offset_error_y_um'), 2)}`,
-      hit: live ? par >= LAB.parity_offset_um : kinds.includes('parity') },
     { key: 'zigzag', title: 'Zigzag 엇갈림 드리프트', color: 'var(--c-zigzag)', unit: 'µm/100층', value: zz,
       ...vec('zigzag_um_per_100', 1, 'zigzag'),
       sub: live ? '애니메이션 중 미표시' : detail.mode !== 'all' ? '전체 모드에서만 계산'
@@ -129,6 +123,11 @@ export function DetailIndices({ detail }: { detail: BarDetail }) {
           <tr title={detail.feature_notes.anisotropy_mean_ppm}><td>Anisotropy·Shear 평균</td><td className="muted">관측 불가 (캘리브레이션 전)</td></tr>
           <tr><td>Envelope RMS</td><td>{fmt(num(f, 'envelope_rms_um'), 2)} µm</td></tr>
           <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
+          {/* the odd/even stagger is designed (removed before every index): its deviation is only a number here */}
+          <tr data-testid="stagger-deviation" title="짝수층 − 홀수층, 설계 오프셋을 뺀 뒤 남은 값 (전체 층 모드에서만)">
+            <td>설계 엇갈림 대비 편차</td>
+            <td>{detail.mode !== 'all' ? '—' : `${fmt(num(f, 'parity_offset_error_um'), 2)} µm (Δx ${fmt(num(f, 'parity_offset_error_x_um'), 2)} · Δy ${fmt(num(f, 'parity_offset_error_y_um'), 2)})`}</td>
+          </tr>
         </tbody>
       </table>
   );

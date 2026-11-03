@@ -20,7 +20,6 @@ METRICS = {
     "Tilt": ("tilt_um_per_layer", 100.0, "µm/100층"),
     "Bow": ("bow_um", 1.0, "µm"),
     "Zigzag": ("zigzag_um_per_100", 1.0, "µm/100층"),
-    "Parity": ("parity_offset_error_um", 1.0, "µm"),
     "Scale": ("scale_profile_ppm", 1.0, "ppm"),
     "Twist": ("twist_urad_per_layer", 1.0, "µrad/층"),
     "Periodicity": ("period_amp_um", 1.0, "µm"),
@@ -31,7 +30,7 @@ METRICS = {
 }
 # Ribbon metrics backed by a t statistic → label kinds (two-tier significance)
 METRIC_KINDS = {"Tilt": {"tilt"}, "Bow": {"bow"}, "Scale": {"waist", "barrel"}, "Twist": {"twist"},
-                "Zigzag": {"zigzag"}, "Parity": {"parity"}}
+                "Zigzag": {"zigzag"}}
 HEATMAP_PARAMS = {"t": "µm", "tx": "µm", "ty": "µm", "s": "ppm", "theta": "µrad", "residual": "µm"}
 PREFETCH_POOLED = [("scale_profile", 10), ("tilt", 10)]
 

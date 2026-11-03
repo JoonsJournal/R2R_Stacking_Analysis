@@ -125,13 +125,14 @@ def test_zigzag_detection_rate(dataset, truth):
 
 
 def test_parity_constant_is_offset_error(dataset, truth):
-    """Constant even−odd stagger (design offset 0 for synthetic_v0) → Parity offset error, not Zigzag."""
+    """Constant even−odd stagger off the design value (design offset 0 for synthetic_v0) → measured as
+    parity_offset_error (a detail number), never a shape kind and not Zigzag."""
     keys = [k for k, b in truth.items() if _components(b, "parity")]
     assert len(keys) >= 5
     for k in keys:
         c = _components(truth[k], "parity")[0]
         f = _feat(dataset, *k)
-        assert "parity" in f.shape_kinds.split(","), k
+        assert "parity" not in f.shape_kinds.split(","), k
         assert f.parity_offset_error_um == pytest.approx(c["offset_um"], abs=0.3), k
         ang = (f.parity_offset_error_dir_deg - c["dir_deg"] + 180) % 360 - 180
         assert abs(ang) < 10, k
@@ -165,10 +166,11 @@ def test_acceptance_bar(dataset, acceptance):
 
 
 def test_label_accuracy_excluding_scale_noise(dataset, truth):
-    """Non-scale shape kinds must match the manifest exactly on every bar."""
+    """Non-scale shape kinds must match the manifest exactly on every bar (the designed odd/even
+    stagger — generator kind 'parity' — is not a shape kind)."""
     scale = {"waist", "barrel"}
     for key, b in truth.items():
-        true = {c["kind"] for c in b["components"]} - scale
+        true = {c["kind"] for c in b["components"]} - scale - {"parity"}
         got = set(filter(None, _feat(dataset, *key).shape_kinds.split(","))) - scale
         assert got == true, (key, true, got)
 

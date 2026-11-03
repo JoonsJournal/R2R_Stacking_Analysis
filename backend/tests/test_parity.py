@@ -1,4 +1,5 @@
-"""Design odd/even offset removal, Parity offset error, odd/even subset diagnostics (D2 §3.3, §3.6)."""
+"""Design odd/even offset removal, its deviation (parity_offset_error, a detail number — the stagger is
+designed and never a shape kind), odd/even subset diagnostics (D2 §3.3, §3.6)."""
 
 from pathlib import Path
 
@@ -38,11 +39,15 @@ def test_offset_removed_no_fake_zigzag(gen, nom):
     assert f["parity_offset_error_um"] < 0.5
     assert f["shape_kinds"] == ""
     assert f["envelope_rms_um"] < 2.0
-    # without the design offset (synthetic_v0 nominal: parity 0) the stagger is a huge Parity error
+    # the subtraction must stay: without the design offset (synthetic_v0 nominal: parity 0) the whole
+    # stagger is left in every layer — the deviation is −1100 µm and the layer overlap / union, the BSI
+    # and the per-layer translation profile are wrong
     syn = nominal.resolve(nominal.load_dir(ROOT / "data" / "meta"), "SYN", fallback="synthetic_v0")
-    g = pipeline.analyze_fp(z, fp, syn)[4]
+    lay, g = (lambda r: (r[0], r[4]))(pipeline.analyze_fp(z, fp, syn))
     assert g["parity_offset_error_x_um"] == pytest.approx(-1100, abs=0.5)
-    assert "parity" in g["shape_kinds"].split(",")
+    assert g["overlap_ratio"] < 0.95 < f["overlap_ratio"] and g["union_to_nominal"] > 1.05 > f["union_to_nominal"]
+    assert g["bsi"] > 5 * f["bsi"]
+    assert "parity" not in g["shape_kinds"].split(",")  # never a shape kind, even when wrong
 
 
 @pytest.mark.parametrize("actual", [(-1097.0, 0.0), (-1100.0, 1.5), (-1103.5, -2.0)])
@@ -63,7 +68,8 @@ def test_wrong_design_value_shows_as_parity_error(gen, nom, actual):
     for k in ("tilt_um_per_layer", "tilt_dir_deg", "bow_um", "scale_profile_ppm", "twist_urad_per_layer",
               "zigzag_um_per_100", "period_amp_um", "envelope_rms_um"):
         assert f[k] == pytest.approx(f0[k], abs=1e-6), k
-    assert "parity" in f["shape_kinds"].split(",") and "tilt" in f["shape_kinds"].split(",")
+    assert f["shape_kinds"].split(",") == ["tilt"]  # a stagger off the design value is a number, not a kind
+    assert f["bsi"] == pytest.approx(f0["bsi"], rel=0.01)  # only the overlap term sees a few µm of stagger
 
 
 def test_parity_median_and_regression_agree_mc(gen, nom):
@@ -81,11 +87,11 @@ def test_zigzag_drift_vs_constant(gen, nom):
     z, fp = _bar(gen, [("zigzag", {"start_um": -2.0, "end_um": 2.0, "dir_deg": 120.0})], seed=5)
     f = pipeline.analyze_fp(z, fp, nom)[4]
     assert f["zigzag_um_per_100"] == pytest.approx(4.0 / (N - 1) * 100, rel=0.15)
-    assert f["shape_kinds"] == "zigzag"  # mean stagger 0 → no Parity offset error
+    assert f["shape_kinds"] == "zigzag"  # a drift of the stagger is a defect; the constant stagger is not
     assert np.isfinite(f["zigzag_alt_rms_um"]) and f["zigzag_alt_rms_um"] < 1.0  # no residual alternation
     z, fp = _bar(gen, [("parity", {"offset_um": 4.0, "dir_deg": 120.0})], seed=5)
     g = pipeline.analyze_fp(z, fp, nom)[4]
-    assert "zigzag" not in g["shape_kinds"].split(",") and "parity" in g["shape_kinds"].split(",")
+    assert g["shape_kinds"] == "" and g["parity_offset_error_um"] == pytest.approx(4.0, abs=0.4)
 
 
 def test_even_only_tilt_found_by_subsets(gen, nom):

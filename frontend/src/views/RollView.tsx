@@ -23,7 +23,7 @@ import { demoMatrix } from './roll/demo';
 const METRICS: [string, string][] = [
   ['Tilt', 'Tilt 크기 |g| (µm/100층)'], ['Shape', '형상 유형 (범주)'], ['Tilt_MD', 'Tilt MD 성분 (±)'], ['Tilt_CD', 'Tilt CD 성분 (±)'],
   ['Bow', 'Bow'], ['Scale', 'Scale-profile (호리병−/배럴+)'], ['Twist', 'Twist 크기'], ['Zigzag', 'Zigzag 드리프트'],
-  ['Parity_MD', 'Parity offset error MD (±)'], ['Parity_CD', 'Parity offset error CD (±)'], ['Overlap', 'Overlap'], ['BSI', 'BSI'],
+  ['Overlap', 'Overlap'], ['BSI', 'BSI'],
   ['Periodicity', 'Periodicity'], ['Envelope', 'Envelope'], ['Placement', '배치 B (R1 기준)'],
 ];
 const COLS: [ColMode, string][] = [

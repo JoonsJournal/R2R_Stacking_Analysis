@@ -110,10 +110,9 @@ def test_parity_error_recovered(loaded):
         r = by_file[b["file"]]
         for i, ax in enumerate("xy"):
             assert r[f"parity_offset_error_{ax}_um"] == pytest.approx(b["parity_error_um"][i], abs=0.35), (b["file"], ax)
-        assert "parity" in r.shape_kinds.split(",")
+        assert "parity" not in r.shape_kinds.split(",")  # a number in the detail indices, never a kind
     clean = [b for b in manifest["bars"] if not np.any(np.abs(b["parity_error_um"]) > 0.1) and b["case"] == "normal"]
-    false = sum("parity" in by_file[b["file"]].shape_kinds.split(",") for b in clean)
-    assert false <= 1, false
+    assert all(by_file[b["file"]].shape_label == "normal" for b in clean)
 
 
 def test_even_only_tilt_and_layer_mismatch_and_reset(loaded):
@@ -145,7 +144,7 @@ def test_queries_are_cache_lookups(loaded):
     uid = c.get(f"/equipments/{eq['equip_id']}/bars?product={p}").json()["bars"][5]["uid"]
     c.get("/bar", params={"uid": uid})
     for path, params in [("/bar", {"uid": uid}), ("/bar", {"uid": uid, "mode": "even"}),
-                         (f"/equipments/{eq['equip_id']}/ribbon", {"metric": "Parity", "product": p}),
+                         (f"/equipments/{eq['equip_id']}/ribbon", {"metric": "Zigzag", "product": p}),
                          (f"/equipments/{eq['equip_id']}/pooled", {"metric": "scale_profile", "product": p})]:
         t = time.perf_counter()
         r = c.get(path, params=params)

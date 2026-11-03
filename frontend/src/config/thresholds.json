@@ -12,10 +12,6 @@
     "caution": 0.15,
     "warning": 0.5
   },
-  "Parity": {
-    "caution": 1.0,
-    "warning": 3.0
-  },
   "Scale": {
     "caution": 30,
     "warning": 45,

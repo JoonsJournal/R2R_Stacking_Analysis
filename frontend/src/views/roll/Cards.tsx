@@ -54,7 +54,7 @@ export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; 
       </svg>
       <span className="small muted">
         {div ? '파랑 = −, 흰색 = 0, 빨강 = +' : m.lower_is_worse ? '낮을수록 진함(나쁨)' : '클수록 진함'} · 단위 {m.unit || '무차원'}
-        {' · '}부호 있는 지수(Scale-profile, Parity, Tilt 성분)는 0 중심 발산형, 형상 유형은 범주색으로 자동 전환
+        {' · '}부호 있는 지수(Scale-profile, Tilt 성분)는 0 중심 발산형, 형상 유형은 범주색으로 자동 전환
       </span>
     </div>
   );
@@ -149,7 +149,6 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
       if (s !== 'na') st[s]++;
     });
   }
-  const parity = valid.map((b) => num(b.features, 'parity_offset_error_um')).filter(Number.isFinite);
   const overlap = valid.map((b) => num(b.features, 'overlap_ratio')).filter(Number.isFinite);
   const trends = target.map((rid) => {
     const r = m.rows.findIndex((x) => x.roll_id === rid);
@@ -162,7 +161,6 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
   const counts: Record<string, number> = {};
   valid.forEach((b) => { (b.shape_kinds.length ? b.shape_kinds : ['normal']).forEach((k) => { counts[k] = (counts[k] ?? 0) + 1; }); });
   const order = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
   return (
     <div className="panel" data-testid="roll-summary">
       <span className="panel-title" data-testid="roll-summary-title">{title} 요약</span>
@@ -170,7 +168,6 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
         <>
           <div className="cards">
             <div className="card" data-testid="sum-status"><div className="k">정상 / 주의 / 경고 ({m.label})</div><div className="v">{lim && m.kind !== 'categorical' ? `${st.ok} / ${st.caution} / ${st.warning}` : '–'}</div><div className="s">확정(|t|&gt;3)만 색 반영 · bar {valid.length}</div></div>
-            <div className="card"><div className="k">Parity offset error 평균</div><div className="v">{fmt(mean(parity), 2)}<span className="u">µm</span></div></div>
             <div className="card" data-testid="sum-ng"><div className="k">NG 세그먼트 · 재시작 bar</div><div className="v" style={{ color: ng.length ? 'var(--ng)' : undefined }}>{ng.length} · {restartBars}</div><div className="s">통계·추세 제외</div></div>
             <div className="card"><div className="k">층수 불일치</div><div className="v" style={{ color: mismatch.length ? 'var(--st-caution)' : undefined }}>{mismatch.length}</div><div className="s">기준 {refs.join('/') || '–'}층 · 풀링 제외</div></div>
             <div className="card"><div className="k">Overlap 최소</div><div className="v">{overlap.length ? fmt(Math.min(...overlap) * 100, 2) : '–'}<span className="u">%</span></div></div>

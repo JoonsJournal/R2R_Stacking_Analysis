@@ -17,7 +17,10 @@ from shapely.geometry import Polygon
 from .decompose import arms
 
 THRESHOLDS_PATH = Path(__file__).with_name("thresholds.json")
-SHAPE_KINDS = ["tilt", "bow", "waist", "barrel", "zigzag", "parity", "twist", "periodic"]
+# The odd/even stagger is the designed stacking (even layers −1100 µm): it is removed before every index
+# (pipeline.analyze_fp) and is never a shape kind. Its deviation from the design value
+# (parity_offset_error_*) is still computed and shown as a number in the detail indices only.
+SHAPE_KINDS = ["tilt", "bow", "waist", "barrel", "zigzag", "twist", "periodic"]
 
 
 @lru_cache(maxsize=1)
@@ -376,10 +379,10 @@ def overlap_indices(d: np.ndarray, a: float, b: float) -> dict:
 def classify(f: dict, th: dict | None = None) -> tuple[str, list[str], list[str]]:
     """Two-tier rule-based shape label.
 
-    Returns (label, confirmed kinds, weak kinds). For tilt/bow/twist/waist/barrel/zigzag/parity:
+    Returns (label, confirmed kinds, weak kinds). For tilt/bow/twist/waist/barrel/zigzag:
     confirmed = |t| > t_min (3) and above the practical floor; weak = t_weak (2) < |t| <= t_min
-    and above the floor. Weak signals never enter `label`. NaN indices (e.g. parity on an
-    odd-only subset) never fire.
+    and above the floor. Weak signals never enter `label`. NaN indices (e.g. zigzag on an
+    odd-only subset) never fire. The odd/even stagger is designed behaviour, not a kind.
     """
     th = (th or thresholds())["labels"]
     t_min, t_weak = th["t_min"], th["t_weak"]
@@ -399,7 +402,6 @@ def classify(f: dict, th: dict | None = None) -> tuple[str, list[str], list[str]
     sp = f["scale_profile_ppm"]
     tier("waist" if sp < 0 else "barrel", f["scale_profile_ppm_t"], abs(sp) >= th["scale_profile_ppm"])
     tier("zigzag", f["zigzag_um_per_100_t"], f["zigzag_um_per_100"] >= th["zigzag_um_per_100"])
-    tier("parity", f["parity_offset_error_um_t"], f["parity_offset_error_um"] >= th["parity_offset_um"])
     tier("twist", f["twist_urad_per_layer_t"], abs(f["twist_urad_per_layer"]) >= th["twist_urad_per_layer"])
     if f["period_amp_um"] >= th["periodic_amp_um"] and f["period_power_ratio"] >= th["periodic_power_ratio"]:
         confirmed.append("periodic")
@@ -422,7 +424,6 @@ def bsi(f: dict, th: dict | None = None) -> float:
         "tilt": f["tilt_um_per_layer"] * 100 / lab["tilt_um_per_100"],
         "bow": f["bow_um"] / lab["bow_um"],
         "zigzag": f["zigzag_um_per_100"] / lab["zigzag_um_per_100"],
-        "parity": f["parity_offset_error_um"] / lab["parity_offset_um"],
         "scale": abs(f["scale_profile_ppm"]) / th["bsi"]["scale_ref_ppm"],
         "twist": abs(f["twist_urad_per_layer"]) / lab["twist_urad_per_layer"],
         "overlap": (1.0 - f["overlap_ratio"]) / th["bsi"]["overlap_loss_scale"],

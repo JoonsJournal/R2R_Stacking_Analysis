@@ -12,7 +12,7 @@
     "zigzag_um_per_100": 0.15,
     "_zigzag_note": "Zigzag = drift of the even−odd difference (µm/100층), Wald χ²(2) + floor. Synthetic: 0→2-5 µm over 600 layers = 0.33-0.83 µm/100.",
     "parity_offset_um": 1.0,
-    "_parity_note": "Parity offset error = even − odd after removing the design offset (µm), Wald χ²(2) + floor.",
+    "_parity_note": "deviation of the even − odd stagger from the design value (µm): a number in the detail indices only — the stagger is designed, never a shape kind / BSI term",
     "zigzag_alt_window": 51,
     "_alt_note": "auxiliary residual-alternation RMS: moving window (layers); noise floor σ/√w subtracted; display only",
     "periodic_amp_um": 1.5,
@@ -25,8 +25,7 @@
       "zigzag": 1.0,
       "scale": 1.0,
       "twist": 1.0,
-      "overlap": 1.0,
-      "parity": 1.0
+      "overlap": 1.0
     },
     "overlap_loss_scale": 0.01,
     "_note": "TODO: Mahalanobis BSI-M (design §4.4). Weighted sum in label-threshold units.",
