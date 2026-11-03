@@ -1,4 +1,4 @@
-import { Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
+import { GizmoHelper, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -242,15 +242,98 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h }: Pr
   );
 }
 
-function Axes({ ext }: { ext: [number, number] }) {
-  const [x, z] = [ext[0] + 1.2, ext[1] + 1.2];
+// Scene axes: x = MD, y = height (layers), z = −CD. The direction marks are 3D objects (shaft +
+// cone + label at the tip), so they turn with the camera; no screen-fixed glyph arrows.
+const AXIS_COLOR = { md: '#C25E00', cd: '#1F5FBF', z: '#5B6470' };
+const UP = new THREE.Vector3(0, 1, 0);
+
+function Arrow({ from, dir, len, color, label, testId }: {
+  from: THREE.Vector3; dir: THREE.Vector3; len: number; color: string; label: string; testId?: string;
+}) {
+  const head = Math.max(len * 0.12, 0.25);
+  const tip = from.clone().addScaledVector(dir, len);
+  const base = from.clone().addScaledVector(dir, len - head);
+  const q = useMemo(() => new THREE.Quaternion().setFromUnitVectors(UP, dir), [dir]);
+  const cone = base.clone().addScaledVector(dir, head / 2);
   return (
     <group>
-      <Line points={[[-x, 0, z], [x, 0, z]]} color="#5B6470" lineWidth={1} />
-      <Line points={[[x, 0, z], [x, 0, -z]]} color="#5B6470" lineWidth={1} />
-      <Html position={[0, 0, z + 0.8]} center style={{ fontSize: 11, color: '#5B6470', whiteSpace: 'nowrap', pointerEvents: 'none' }}>MD →</Html>
-      <Html position={[x + 0.8, 0, 0]} center style={{ fontSize: 11, color: '#5B6470', whiteSpace: 'nowrap', pointerEvents: 'none' }}>CD ↑</Html>
+      {/* drawn over the stack (the bar never hides its own direction marks) */}
+      <Line points={[from.toArray(), base.toArray()]} color={color} lineWidth={2.5} depthTest={false} renderOrder={10} />
+      <mesh position={cone} quaternion={q} renderOrder={10}>
+        <coneGeometry args={[head * 0.38, head, 18]} />
+        <meshBasicMaterial color={color} depthTest={false} />
+      </mesh>
+      <Html position={tip.clone().addScaledVector(dir, head * 0.9).toArray()} center
+        style={{ fontSize: 12, fontWeight: 700, color, whiteSpace: 'nowrap', pointerEvents: 'none' }}>
+        <span data-testid={testId}>{label}</span>
+      </Html>
     </group>
+  );
+}
+
+function Axes({ ext }: { ext: [number, number] }) {
+  const [x, z] = [ext[0] + 1.2, ext[1] + 1.2];
+  // origin = the stack's bottom corner on the −MD / −CD side (scene z = −CD): inside the fitted view in
+  // every preset; MD runs along +x, CD along −z
+  const o = useMemo(() => new THREE.Vector3(-ext[0], 0, ext[1]), [ext]);
+  const md = useMemo(() => new THREE.Vector3(1, 0, 0), []);
+  const cd = useMemo(() => new THREE.Vector3(0, 0, -1), []);
+  return (
+    <group>
+      <Line points={[[-x, 0, z], [x, 0, z]]} color="#B8BEC7" lineWidth={1} />
+      <Line points={[[-x, 0, z], [-x, 0, -z]]} color="#B8BEC7" lineWidth={1} />
+      <Arrow from={o} dir={md} len={Math.max(2 * ext[0] * 0.5, 1)} color={AXIS_COLOR.md} label="MD" testId="axis-md" />
+      <Arrow from={o} dir={cd} len={Math.max(2 * ext[1] * 0.5, 1)} color={AXIS_COLOR.cd} label="CD" testId="axis-cd" />
+      <AxisProbe o={o} md={md} cd={cd} />
+    </group>
+  );
+}
+
+/** Test hook: screen positions of the axis origin and unit steps along MD / CD / Z (window.__r2rAxes). */
+function AxisProbe({ o, md, cd }: { o: THREE.Vector3; md: THREE.Vector3; cd: THREE.Vector3 }) {
+  const { camera, size } = useThree();
+  useFrame(() => {
+    const px = (v: THREE.Vector3) => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * size.width, (1 - p.y) / 2 * size.height]; };
+    (window as unknown as { __r2rAxes?: unknown }).__r2rAxes = {
+      o: px(o), md: px(o.clone().add(md)), cd: px(o.clone().add(cd)), z: px(o.clone().add(UP)),
+    };
+  });
+  return null;
+}
+
+function textSprite(text: string, color: string): THREE.SpriteMaterial {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 64;
+  const g = c.getContext('2d');
+  if (g) {
+    g.font = 'bold 40px sans-serif';
+    g.fillStyle = color;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, 64, 34);
+  }
+  return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false });
+}
+
+/** Corner orientation mark (follows the camera like the scene): MD, CD and 층 (height) axes. No
+ *  downloaded fonts — canvas labels (the work network may be offline). */
+function OrientationGizmo() {
+  const axes = useMemo(() => ([
+    { dir: new THREE.Vector3(1, 0, 0), color: AXIS_COLOR.md, label: 'MD' },
+    { dir: new THREE.Vector3(0, 0, -1), color: AXIS_COLOR.cd, label: 'CD' },
+    { dir: new THREE.Vector3(0, 1, 0), color: AXIS_COLOR.z, label: '층' },
+  ].map((a) => ({ ...a, sprite: textSprite(a.label, a.color) }))), []);
+  return (
+    <GizmoHelper alignment="bottom-right" margin={[56, 56]}>
+      <group scale={34}>
+        {axes.map((a) => (
+          <group key={a.label}>
+            <Line points={[[0, 0, 0], a.dir.toArray()]} color={a.color} lineWidth={3} />
+            <sprite material={a.sprite} position={a.dir.clone().multiplyScalar(1.35).toArray()} scale={[0.8, 0.4, 1]} />
+          </group>
+        ))}
+      </group>
+    </GizmoHelper>
   );
 }
 
@@ -288,6 +371,7 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
       <Stack {...props} plan={plan} h={h} />
       <Ghost arms={arms} H={H} />
       {!props.mini && <Axes ext={ext} />}
+      {!props.mini && <OrientationGizmo />}
       <OrbitControls key={persp ? 'p' : 'o'} ref={controls} enableDamping={!props.mini} makeDefault />
       <FitRig key={persp ? 'fp' : 'fo'} pts={pts} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />
       {!props.mini && <Player n={n} />}
