@@ -1,6 +1,6 @@
 import { type ReactNode, lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
-import { api, setApiDataset } from './api';
+import { api, setApiDataset, useDatasetId } from './api';
 import { LoadState } from './components/LoadState';
 import { Toasts } from './components/Notice';
 import { ViewSettingsSync } from './components/ViewSettings';
@@ -16,7 +16,7 @@ const BarView = lazy(() => import('./views/BarView'));
 
 /** First equipment of the viewer's dataset (or ① when there is no data yet). */
 function FirstEquipment({ to }: { to: 'roll' | 'bar' }) {
-  const ds = useUI((s) => s.dataset);
+  const ds = useDatasetId();
   const [eqs, err, , retry] = useAsync(() => (ds ? api.equipments() : Promise.resolve([])), [ds]);
   if (err) return <LoadState err={err} onRetry={retry} />;
   if (!eqs) return <LoadState err={null} />;
@@ -59,12 +59,12 @@ function DatasetGate({ children }: { children: ReactNode }) {
   if (err) return <LoadState err={err} onRetry={retry} />;
   if (!list) return <LoadState err={null} label="데이터셋 목록을 불러오는 중…" />;
   // remount every screen when the viewer switches dataset (no stale state from the previous one)
-  return <div key={chosen ?? 'none'} style={{ display: 'contents' }}><ViewSettingsSync />{children}</div>;
+  return <div key={chosen ?? 'none'} style={{ display: 'contents' }}><ViewSettingsSync ds={chosen} />{children}</div>;
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <DatasetGate>
         <Suspense fallback={<LoadState err={null} />}>
           <Routes>

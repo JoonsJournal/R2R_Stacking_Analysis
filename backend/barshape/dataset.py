@@ -528,7 +528,9 @@ class Registry:
     def activate(self, ds_id: str) -> None:
         if not (self.root / ds_id / "dataset.json").exists():
             raise KeyError(ds_id)
-        self._write({**self._read(), "active": ds_id})
+        reg = self._read()
+        history = [h for h in reg.get("history", []) if h != ds_id][-19:] + [ds_id]  # earlier defaults, newest last
+        self._write({**reg, "active": ds_id, "history": history})
 
     def path(self, ds_id: str) -> Path:
         return self.root / ds_id
@@ -538,9 +540,17 @@ class Registry:
         if not p.exists():
             raise KeyError(ds_id)
         shutil.rmtree(p)
-        if self._read().get("active") == ds_id:
-            rest = [d["id"] for d in self.list()]
-            self._write({"active": rest[-1] if rest else None})
+        reg = self._read()
+        history = [h for h in reg.get("history", []) if h != ds_id and (self.root / h / "dataset.json").exists()]
+        if reg.get("active") == ds_id:
+            # the default goes back to the previous default, else to the dataset loaded / changed last
+            def last(d: dict) -> tuple[str, str]:  # latest upload first, then the last change
+                ups = d.get("uploads") or []
+                return max([u.get("at") or "" for u in ups], default=""), d.get("updated") or d.get("created") or ""
+            rest = sorted(self.list(), key=last)
+            active = history[-1] if history else rest[-1]["id"] if rest else None
+            reg = {**reg, "active": active}
+        self._write({**reg, "history": history})
 
     def hashes_elsewhere(self, exclude: str | None) -> dict[str, list[str]]:
         out: dict[str, list[str]] = {}

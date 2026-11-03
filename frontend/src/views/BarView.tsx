@@ -4,7 +4,7 @@
 // odd/even diagnostics.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { api } from '../api';
+import { api, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { MaInput, RefSelect, SaveViewDefault } from '../components/ViewSettings';
 import { Shell } from '../components/Shell';
@@ -49,7 +49,7 @@ export default function BarView() {
   const loc = useLocation();
   const [sp, setSp] = useSearchParams();
   const ui = useUI();
-  const ds = useUI((s) => s.dataset);
+  const ds = useDatasetId();
   useEffect(() => { rememberScreen('bar', ds, loc.pathname + loc.search); }, [ds, loc.pathname, loc.search]);
   // view settings of this screen in the URL (reload / copied link = same view); kept across bars
   useUrlState('xy', ui.exaggeration, (v) => ui.set({ exaggeration: v, xyFitBar: null }), num(1, 500), 200);
@@ -95,13 +95,18 @@ export default function BarView() {
     if (!detail || (uid && detail.uid !== uid) || synced.current === detail.uid) return;
     synced.current = detail.uid;
     if (wantLayer == null) return;
-    const i = detail.layers.layer_idx.indexOf(Number(wantLayer));
+    // the same layer number as on the previous bar; a bar without it gets the nearest layer
+    const want = Number(wantLayer);
+    const z = detail.layers.layer_idx;
+    let i = z.indexOf(want);
+    if (i < 0 && z.length && Number.isFinite(want)) i = z.reduce((b, v, j) => (Math.abs(v - want) < Math.abs(z[b] - want) ? j : b), 0);
     if (i >= 0) ui.set({ selectedLayer: i });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail, wantLayer]);
   const k = ui.selectedLayer;
   useEffect(() => {
-    if (!detail || synced.current !== detail.uid) return;
+    // not while the previous bar is still on screen (its reset k must not erase the next bar's ?layer=)
+    if (!detail || synced.current !== detail.uid || (uid && detail.uid !== uid)) return;
     const num = k != null && k < detail.layers.layer_idx.length ? String(detail.layers.layer_idx[k]) : null;
     const cur = new URLSearchParams(window.location.search);
     if (num === cur.get('layer')) return;
@@ -134,6 +139,15 @@ export default function BarView() {
     ui.set({ exaggeration: X, xyFitBar: detail.label });
   };
 
+  // another bar keeps this screen's settings (scale, view, reference, MA …) and the layer number k
+  const nextBarHref = (next: string) => {
+    const q = new URLSearchParams(window.location.search);
+    const num = detail && k != null && k < detail.layers.layer_idx.length ? detail.layers.layer_idx[k] : null;
+    if (num == null) q.delete('layer'); else q.set('layer', String(num));
+    const t = q.toString();
+    return `${barHref(next)}${t ? `?${t}` : ''}`;
+  };
+
   const crumbs = (
     <>
       <label htmlFor="eq">설비</label>
@@ -142,7 +156,7 @@ export default function BarView() {
       </select>
       {product && <span className="chip">{product}</span>}
       <label htmlFor="bar">Bar</label>
-      <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(barHref(e.target.value))} style={{ maxWidth: 360 }}>
+      <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(nextBarHref(e.target.value))} style={{ maxWidth: 360 }}>
         {(list?.bars ?? []).filter((b) => b.usable).map((b) => (
           <option key={b.uid} value={b.uid}>
             {b.label}{b.start_time ? ` · ${b.start_time.slice(5, 16).replace('T', ' ')}` : ''} · {b.roll_id} · {b.status === 'ng' ? 'NG' : shapeName(b.shape_label, b.shape_kinds)}{b.layer_mismatch ? ` · ${b.n_layers}층` : ''}{b.measurement_suspect ? ' · 측정의심' : ''}

@@ -26,6 +26,6 @@
   --epoch: #6B3FA0;
 
   --radius: 8px;
-  --font: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+  --font: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', system-ui, -apple-system, sans-serif; /* system fonts only (offline network) */
 }
 :root { --ng: #7C3AED; --ng-bg: rgba(156, 163, 175, .45); }

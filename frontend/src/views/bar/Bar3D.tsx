@@ -363,8 +363,8 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
   return (
     <Canvas data-testid="bar-canvas" data-projection={persp ? 'perspective' : 'orthographic'} dpr={[1, 2]} frameloop={props.mini ? 'demand' : 'always'}>
       {persp
-        ? <PerspectiveCamera key="p" makeDefault fov={35} position={[30, 24, 34]} near={0.1} far={2000} />
-        : <OrthographicCamera key="o" makeDefault zoom={20} position={[30, 24, 34]} near={-1000} far={1000} />}
+        ? <PerspectiveCamera key="cam-p" makeDefault fov={35} position={[30, 24, 34]} near={0.1} far={2000} />
+        : <OrthographicCamera key="cam-o" makeDefault zoom={20} position={[30, 24, 34]} near={-1000} far={1000} />}
       <ambientLight intensity={0.75} />
       <directionalLight position={[20, 30, 15]} intensity={0.9} />
       <directionalLight position={[-15, 10, -20]} intensity={0.35} />
@@ -372,7 +372,7 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
       <Ghost arms={arms} H={H} />
       {!props.mini && <Axes ext={ext} />}
       {!props.mini && <OrientationGizmo />}
-      <OrbitControls key={persp ? 'p' : 'o'} ref={controls} enableDamping={!props.mini} makeDefault />
+      <OrbitControls key={persp ? 'ctl-p' : 'ctl-o'} ref={controls} enableDamping={!props.mini} makeDefault />
       <FitRig key={persp ? 'fp' : 'fo'} pts={pts} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />
       {!props.mini && <Player n={n} />}
     </Canvas>

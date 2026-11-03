@@ -129,3 +129,31 @@ def test_loads_queue_in_order_with_their_position(monkeypatch):
     assert started == [j1.id, j2.id, j3.id]
     assert [j.snapshot()["queue_position"] for j in (j1, j2, j3)] == [None, None, None]
     assert j1.snapshot()["uploaded_at"]
+
+
+def test_deleting_the_default_hands_it_to_the_dataset_changed_last(tmp_path):
+    meta = io.load_meta(ROOT / "data" / "meta")
+    reg = dataset.Registry(tmp_path)
+    made = []
+    for name, eq in (("old", "EQO"), ("new", "EQN"), ("tmp", "EQT")):
+        d = _ingest(_series(eq, "P1", 2), meta, data=dataset.empty(name, "stacker_fpvalue_v1"))
+        d.info["uploads"] = [{"at": f"2026-11-0{len(made) + 1}T10:00:00", "n_files": 2, "n_new": 2}]
+        dataset.save(d, tmp_path)
+        made.append(d.info["id"])
+    reg.activate(made[2])
+    reg.delete(made[2])
+    assert reg.active == made[1]  # 'new' (uploaded after 'old'), whatever the id order
+
+
+def test_deleting_the_default_returns_to_the_previous_default(tmp_path):
+    meta = io.load_meta(ROOT / "data" / "meta")
+    reg = dataset.Registry(tmp_path)
+    ids = []
+    for name, eq in (("a", "EQA"), ("b", "EQB"), ("c", "EQC")):
+        d = _ingest(_series(eq, "P1", 2), meta, data=dataset.empty(name, "stacker_fpvalue_v1"))
+        dataset.save(d, tmp_path)
+        ids.append(d.info["id"])
+    reg.activate(ids[0])
+    reg.activate(ids[2])  # c loaded after a; b never was the default
+    reg.delete(ids[2])
+    assert reg.active == ids[0]

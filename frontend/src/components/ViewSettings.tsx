@@ -3,14 +3,14 @@
 // (③ Bar view and the ② layer heatmap) and the moving-average input live here too.
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, type RefKind } from '../api';
+import { api, type RefKind, useDatasetId } from '../api';
 import { store, stored } from '../lib/nav';
 import { BUILTIN, decide, MA_MAX, MA_MIN, oddWindow, parse, refLabel, refN } from '../lib/viewSettings';
 import { useUI } from '../store';
 import { ConfirmDialog } from './Notice';
 
-export function ViewSettingsSync() {
-  const ds = useUI((s) => s.dataset);
+/** ds: the dataset the gate just chose (a prop, not the store: the store is updated after this mounts) */
+export function ViewSettingsSync({ ds }: { ds: string | null }) {
   const set = useUI((s) => s.set);
   const ref = useUI((s) => s.ref);
   const n = useUI((s) => s.refN);
@@ -114,7 +114,7 @@ export function MaInput() {
 
 /** Save ref / n / ma as this dataset's default (other viewers without their own choice get it). */
 export function SaveViewDefault() {
-  const ds = useUI((s) => s.dataset);
+  const ds = useDatasetId();
   const { ref, refN: n, ma } = useUI();
   const notify = useUI((s) => s.notify);
   const [ask, setAsk] = useState(false);

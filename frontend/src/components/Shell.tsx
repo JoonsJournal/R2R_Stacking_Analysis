@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { api } from '../api';
+import { api, useDatasetId } from '../api';
 import { useAsync } from '../hooks';
 import { lastScreen, useAppNav, withSticky } from '../lib/nav';
 import { FORMAT_KO, period } from '../lib/format';
@@ -18,7 +18,7 @@ const STEPS = [
 /** This viewer's dataset (name · format · bars · period) with a switcher — the choice is per browser. */
 function DatasetSwitch() {
   const version = useUI((s) => s.dsVersion);
-  const current = useUI((s) => s.dataset);
+  const current = useDatasetId();
   const nav = useAppNav();
   const [list, err, , retry] = useAsync(() => api.datasets(), [version]);
   const mine = list?.find((d) => d.id === current);
@@ -42,7 +42,7 @@ function DatasetSwitch() {
 
 export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?: ReactNode; children: ReactNode }) {
   const loc = useLocation();
-  const ds = useUI((s) => s.dataset);
+  const ds = useDatasetId();
   // ② / ③ in the sidebar return to the last equipment · model · bar of this dataset
   const href = (to: string) => withSticky((to === '/roll' || to === '/bar') && lastScreen(to.slice(1) as 'roll' | 'bar', ds) || to);
   return (

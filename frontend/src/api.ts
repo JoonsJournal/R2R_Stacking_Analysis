@@ -176,6 +176,9 @@ export class ApiError extends Error {
 let dataset: string | null = null;
 export const currentDataset = () => dataset;
 export function setApiDataset(id: string | null) { dataset = id; }
+/** The viewer's dataset for components under the dataset gate (they remount when it changes, so a
+ *  plain read is current — unlike the store, which the gate updates after its children mounted). */
+export const useDatasetId = (): string | null => dataset;
 const DATASET_PATHS = ['/equipments', '/bar', '/bars/'];
 
 function withDataset(path: string): string {
@@ -219,8 +222,11 @@ export function get<T>(path: string): Promise<T> {
   return p;
 }
 
+let datasetsFlight: Promise<DatasetInfo[]> | null = null;
+
 export function clearCache() {
   cache.clear();
+  datasetsFlight = null;
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -260,7 +266,15 @@ export const api = {
     return r;
   },
   setRolls: async (ds: string, body: RollsUpdate) => { const r = await send<RollsResult>('POST', `/datasets/${ds}/rolls`, body); clearCache(); return r; },
-  datasets: () => request('GET', '/datasets').then((r) => r.json() as Promise<DatasetInfo[]>),
+  // the list can change by other viewers: always fresh, but the requests of one screen render share one call
+  datasets: () => {
+    if (!datasetsFlight) {
+      datasetsFlight = request('GET', '/datasets').then((r) => r.json() as Promise<DatasetInfo[]>);
+      const done = () => setTimeout(() => { datasetsFlight = null; }, 1000);
+      datasetsFlight.then(done, done);
+    }
+    return datasetsFlight;
+  },
   serverInfo: () => get<ServerInfo>('/server-info'),
   renameDataset: (id: string, name: string) => send<DatasetInfo>('PATCH', `/datasets/${id}${q({ name })}`),
   deleteDataset: async (id: string) => { const r = await send<{ deleted: string; default: string | null }>('DELETE', `/datasets/${id}`); clearCache(); return r; },

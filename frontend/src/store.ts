@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import type { RefKind } from './api';
+import { clearCache, type RefKind } from './api';
 
 export type { RefKind };
 export type LayerColor = 't' | 's' | 'theta' | 'residual';
@@ -63,7 +63,7 @@ export const useUI = create<UIState>((set) => ({
   notices: [],
   loadJob: null,
   set: (p) => set(p),
-  bumpDataset: () => set((s) => ({ dsVersion: s.dsVersion + 1 })),
+  bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
   notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),
   setPreset: (name) => set((s) => ({ preset: { name, nonce: s.preset.nonce + 1 } })),
 }));

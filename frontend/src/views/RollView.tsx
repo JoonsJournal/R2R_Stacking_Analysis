@@ -2,7 +2,7 @@
 // columns = position in the roll with bar 1 on the right. Settings live in the URL (shareable).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { api, clearCache, type ColMode, type EquipmentSummary, type RollMatrix, type RollsUpdate } from '../api';
+import { api, clearCache, type ColMode, type EquipmentSummary, type RollMatrix, type RollsUpdate, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { ConfirmDialog } from '../components/Notice';
 import { Shell } from '../components/Shell';
@@ -36,7 +36,7 @@ export default function RollView() {
   const [sp, setSp] = useSearchParams();
   const nav = useAppNav();
   const loc = useLocation();
-  const ds = useUI((s) => s.dataset);
+  const ds = useDatasetId();
   const notify = useUI((s) => s.notify);
   const metric = sp.get('metric') ?? 'Tilt';
   const col = (sp.get('col') as ColMode) ?? 'bar';

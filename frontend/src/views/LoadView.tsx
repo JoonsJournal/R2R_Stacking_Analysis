@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { api, type DatasetInfo } from '../api';
+import { api, type DatasetInfo, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { ConfirmDialog } from '../components/Notice';
 import { Shell } from '../components/Shell';
@@ -36,7 +36,7 @@ export default function LoadView() {
   const [err, setErr] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const job = useUI((s) => s.loadJob);
-  const current = useUI((s) => s.dataset);
+  const current = useDatasetId();
   const set = useUI((s) => s.set);
   const fileInput = useRef<HTMLInputElement>(null);
   const dirInput = useRef<HTMLInputElement>(null);
@@ -129,7 +129,7 @@ export default function LoadView() {
 function Datasets() {
   const version = useUI((s) => s.dsVersion);
   const bump = useUI((s) => s.bumpDataset);
-  const current = useUI((s) => s.dataset);
+  const current = useDatasetId();
   const notify = useUI((s) => s.notify);
   const nav = useAppNav();
   const [list, err, , retry] = useAsync(() => api.datasets(), [version]);
@@ -172,7 +172,8 @@ function Datasets() {
               </td>
               <td>{FORMAT_KO[d.format] ?? d.format}</td><td>{d.n_bars}</td><td>{d.n_files}</td><td>{period(d.period)}</td>
               <td className="small muted" title={(d.uploads ?? []).map((u) => `${u.at.replace('T', ' ')} · 파일 ${u.n_files} · 신규 ${u.n_new}`).join('\n')}>
-                {(d.uploads?.length ? d.uploads[d.uploads.length - 1].at : d.updated ?? '').replace('T', ' ').slice(0, 19)}
+                {d.uploads?.length ? d.uploads[d.uploads.length - 1].at.replace('T', ' ').slice(0, 19)
+                  : <span title={`업로드 기록 없음 (rc4 이전 데이터셋) · 마지막 갱신 ${(d.updated ?? '').replace('T', ' ').slice(0, 19)}`}>—</span>}
               </td>
               <td className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
                 {d.id !== current && <button className="btn sm" disabled={busy} onClick={() => nav(`/data?dataset=${encodeURIComponent(d.id)}`)}>이 데이터셋 보기</button>}

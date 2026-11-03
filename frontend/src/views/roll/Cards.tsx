@@ -184,7 +184,7 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
             {order.map(([k, n]) => (
               <div key={k} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
                 <ShapeIcon kind={k} size={18} />
-                <span style={{ width: 52 }} className="muted">{SHAPE_KO[k] ?? k}</span>
+                <span style={{ minWidth: 84, whiteSpace: 'nowrap' }} className="muted">{SHAPE_KO[k] ?? k}</span>
                 <div className="bar-h"><div style={{ width: `${(100 * n) / Math.max(1, valid.length)}%`, background: SHAPE_COLOR[k] }} /></div>
                 <span style={{ width: 20, textAlign: 'right' }}>{n}</span>
               </div>
