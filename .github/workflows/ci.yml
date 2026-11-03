@@ -86,3 +86,64 @@ jobs:
           if (-not $free) { throw "8010 / 8011 still listening after the supervisor was killed (orphan)" }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           exit 0  # the busy-port run.bat failed on purpose; its exit code must not end the step
+      - name: two launch paths see the same data (run.bat from another folder, the VS Code task command)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tmp = $env:RUNNER_TEMP
+          # company-format synthetic zips (values synthetic), made with the bundle's own environment
+          Push-Location "$env:ROOT\backend"
+          uv run --no-sync python ..\scripts\gen_company_like.py --out "$tmp\fx" | Out-Null
+          Pop-Location
+          $zips = Get-ChildItem "$tmp\fx" -Filter *.zip
+          if ($zips.Count -lt 2) { throw "fixture zips missing" }
+
+          function Wait-Up { for ($i = 0; $i -lt 90; $i++) { Start-Sleep 2; try { if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8010/api/health).StatusCode -eq 200) { return } } catch {} }; throw "8010 not up" }
+          function Stop-R2R {
+            Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object { $_.CommandLine -match "app\.serve" -and $_.CommandLine -notmatch "--role" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+            for ($i = 0; $i -lt 30; $i++) { Start-Sleep 1; if (-not (Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 8010, 8011 })) { return } }
+            throw "ports still busy"
+          }
+          function Snapshot($ds) {
+            $eq = Invoke-RestMethod "http://127.0.0.1:8010/api/equipments?dataset=$ds"
+            $first = $eq[0].equip_id
+            $bars = Invoke-RestMethod "http://127.0.0.1:8010/api/equipments/$first/bars?dataset=$ds"
+            $info = Invoke-RestMethod http://127.0.0.1:8010/api/server-info
+            return [pscustomobject]@{ eq = ($eq | ConvertTo-Json -Depth 20 -Compress); bars = ($bars | ConvertTo-Json -Depth 20 -Compress); dir = $info.datasets_dir }
+          }
+
+          # (a) run.bat called from a folder that is not the project root
+          New-Item -ItemType Directory -Force "$tmp\elsewhere" | Out-Null
+          $pa = Start-Process -FilePath cmd.exe -ArgumentList "/c", "`"$env:ROOT\run.bat`"" -WorkingDirectory "$tmp\elsewhere" -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\a.out" -RedirectStandardError "$tmp\a.err"
+          Wait-Up
+          $form = @(); foreach ($z in $zips) { $form += "-F"; $form += "files=@$($z.FullName)" }
+          $job = (& curl.exe -s @form -F "new_dataset=true" http://127.0.0.1:8010/api/load | ConvertFrom-Json).job_id
+          for ($i = 0; $i -lt 120; $i++) { Start-Sleep 1; $s = Invoke-RestMethod "http://127.0.0.1:8010/api/load/$job"; if ($s.status -ne 'running' -and $s.status -ne 'queued') { break } }
+          if ($s.status -ne 'done') { throw "load did not finish: $($s.status) $($s.error)" }
+          $ds = $s.summary.dataset_id
+          $A = Snapshot $ds
+          $banner = Get-Content "$tmp\a.out" -Raw -Encoding utf8
+          Write-Host $banner
+          $want = (Join-Path $env:ROOT "data\datasets")
+          if ($A.dir -ne $want) { throw "(a) datasets folder $($A.dir), expected $want" }
+          if ($banner -notmatch [regex]::Escape($want)) { throw "(a) banner does not show the data folder $want" }
+          Stop-R2R
+          Stop-Process -Id $pa.Id -Force -ErrorAction SilentlyContinue
+
+          # (b) exactly the command of the VS Code task "this PC only" (.vscode/tasks.json)
+          $tasks = (Get-Content "$env:ROOT\.vscode\tasks.json" -Raw -Encoding utf8 | ConvertFrom-Json).tasks
+          $t = $tasks | Where-Object { $_.windows -and $_.args -contains '127.0.0.1' } | Select-Object -First 1
+          if (-not $t) { throw "task not found" }
+          $cwd = $t.options.cwd.Replace('${workspaceFolder}', $env:ROOT)
+          $cmd = "$($t.windows.command) $($t.args -join ' ')"
+          Write-Host "task: $cmd (cwd $cwd)"
+          $pb = Start-Process -FilePath cmd.exe -ArgumentList "/c", $cmd -WorkingDirectory $cwd -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\b.out" -RedirectStandardError "$tmp\b.err"
+          Wait-Up
+          $B = Snapshot $ds
+          Stop-R2R
+          Stop-Process -Id $pb.Id -Force -ErrorAction SilentlyContinue
+          if ($A.dir -ne $B.dir) { throw "data folders differ: $($A.dir) vs $($B.dir)" }
+          if ($A.eq -ne $B.eq) { throw "/api/equipments differs between run.bat and the task" }
+          if ($A.bars -ne $B.bars) { throw "roll summary (/api/equipments/{eq}/bars) differs between run.bat and the task" }
+          Write-Host "same data folder, same equipments and roll summary from both launch paths ($($A.dir))"
+          exit 0
