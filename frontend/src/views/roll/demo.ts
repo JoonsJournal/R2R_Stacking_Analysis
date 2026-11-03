@@ -38,7 +38,7 @@ export function demoMatrix(spec: string, colMode: 'bar' | 'norm' | 'cum'): RollM
   return {
     equip_id: 'DEMO', product: 'DEMO', metric: 'Tilt', label: 'Tilt 크기 |g|', unit: 'µm/100층', kind: 'sequential', lower_is_worse: false,
     col_mode: colMode, axis: { unit: colMode === 'bar' ? 'bar' : colMode === 'norm' ? 'frac' : 'layers', max: xMax, pitch_mm: null, bin: 2000, ng_consumed: true },
-    roll_source: 'estimated', gap_minutes: 60, gap_default: 60, gap_overridden: false, overrides: [], n_overrides: 0, rolls_version: null, rolls_by: null,
+    roll_source: 'estimated', roll_rule: 'bar1', gap_enabled: false, gap_minutes: 60, gap_default: 60, gap_overridden: false, overrides: [], n_overrides: 0, rolls_version: null, rolls_by: null,
     rows, cells, aborted: [], profile: [], ranges: { auto: [1, 11], all: [1, 11] }, floor: 2.5, epochs: [],
     hist: { start: null, bin_minutes: 60, counts: [] }, period: null, n_rolls: nr, n_bars: cells.uid.length, n_rolls_total: nr,
   };

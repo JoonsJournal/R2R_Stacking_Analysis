@@ -211,7 +211,7 @@ export default function RollView() {
               <option value="mean" disabled={m.kind === 'categorical'}>롤 평균값순</option>
             </select>
             {!demo && <GapInput m={m} busy={!!busy} editMode={editMode} setEditMode={setEditMode}
-              onGap={(g) => rolls({ gap_minutes: g }, `정지 ≥ ${g}분으로 롤 재추정`)} />}
+              onGap={(on, g) => rolls({ gap_enabled: on, gap_minutes: g }, on ? `bar 1 기준 + 정지 ≥ ${g}분에서도 롤 나누기` : '정지 시간 기준 끄기 (bar 1 기준만)')} />}
           </section>
           {editMode && <OverridePanel m={m} busy={!!busy} onUndo={(u) => rolls({ undo: u }, '보정 취소')} onReset={() => rolls({ reset: true }, '롤 보정 초기화')} />}
 

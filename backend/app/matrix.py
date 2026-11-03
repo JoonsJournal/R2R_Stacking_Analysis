@@ -313,7 +313,9 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
     if src != "estimated":
         for s in status:
             s["applied"], s["reason"] = False, "roll_map 사용 중" if src == "roll_map" else "시각 없음"
-    gap = ov.get("gap_minutes")
+    cfg_l = dataset.loader_settings()
+    rule = rolls.rule_settings(cfg_l, ov)
+    overridden = ov.get("gap_minutes") is not None or ov.get("gap_enabled") is not None
     st = g["start_time"].dropna()
     return {
         "equip_id": eq, "product": product, "metric": metric, "label": spec["label"], "unit": spec["unit"],
@@ -322,8 +324,8 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
                  "max": max((r["x_max"] for r in rows_all), default=0.0), "pitch_mm": tab["pitch_mm"],
                  "bin": cfg["cum_layer_bin"] if col_mode == "cum" else None,
                  "ng_consumed": bool(cfg["count_ng_layers_as_consumed"])},
-        "roll_source": src, "gap_minutes": float(dataset.loader_settings()["roll_gap_minutes"] if gap is None else gap),
-        "gap_default": float(dataset.loader_settings()["roll_gap_minutes"]), "gap_overridden": gap is not None,
+        "roll_source": src, "roll_rule": rule["rule"], "gap_enabled": rule["gap_enabled"], "gap_minutes": rule["gap_minutes"],
+        "gap_default": float(cfg_l["roll_gap_minutes"]), "gap_overridden": overridden,
         "overrides": status, "n_overrides": len(status),
         "rolls_version": ov.get("version"), "rolls_by": ov.get("by"),
         "rows": rows,

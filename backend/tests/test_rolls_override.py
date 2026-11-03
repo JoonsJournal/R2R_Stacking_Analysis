@@ -13,10 +13,11 @@ def _rolls(bf):
 
 
 def _base(meta):
-    # 5 bars, 40 min pause, 5 bars, 3 h pause, 3 bars; one 98-layer bar in the middle block
+    # roll 1: bars 1–5, 40 min pause, bars 6–10; roll 2 (bar 1 again, 3 h later): bars 1–3;
+    # one 98-layer bar in the middle block
     raws = _series("EQA", "P1", 5)
     raws += _series("EQA", "P1", 5, start=T0 + timedelta(minutes=60 + 40), first_bar=6)
-    raws += _series("EQA", "P1", 3, start=T0 + timedelta(hours=6), first_bar=11)
+    raws += _series("EQA", "P1", 3, start=T0 + timedelta(hours=6), first_bar=1)
     raws[7] = _raw("EQA", "P1", 8, T0 + timedelta(minutes=100 + 24), runs=(98,))
     return _ingest(raws, meta)
 
@@ -24,7 +25,7 @@ def _base(meta):
 def test_gap_change_reestimates_rolls_and_layer_reference(meta):
     d = _base(meta)
     assert _rolls(d.bar_features) == ["R1"] * 10 + ["R2"] * 3
-    d30 = dataset.regroup(d, meta, {"gap_minutes": 30})
+    d30 = dataset.regroup(d, meta, {"gap_enabled": True, "gap_minutes": 30})  # stop rule on top of bar 1
     bf = d30.bar_features
     assert _rolls(bf) == ["R1"] * 5 + ["R2"] * 5 + ["R3"] * 3
     r = bf[bf.bar_id == 8].iloc[0]
@@ -53,7 +54,7 @@ def test_split_and_merge_survive_save_load_refresh_and_ingest(meta, tmp_path):
     back.info["cache_key"] = "stale"
     d3 = dataset.refresh(back, meta, n_workers=1)  # full recompute keeps the overrides
     assert _rolls(d3.bar_features) == expect
-    more = _series("EQA", "P1", 2, start=T0 + timedelta(hours=7), first_bar=14)
+    more = _series("EQA", "P1", 2, start=T0 + timedelta(hours=7), first_bar=4)
     d4 = dataset.ingest(d3, more, meta, n_workers=1)  # incremental load
     assert _rolls(d4.bar_features) == expect + ["R2"] * 2 and d4.rolls_override == ov
 
@@ -61,8 +62,8 @@ def test_split_and_merge_survive_save_load_refresh_and_ingest(meta, tmp_path):
 def test_override_not_applied_when_boundary_already_matches(meta):
     d = _base(meta)
     bf = d.bar_features.sort_values("start_time")
-    # gap 30 makes bar 6 a boundary by itself: a split there changes nothing; merge on a non-boundary neither
-    ov = {"gap_minutes": 30, "split_before": [bf.iloc[5].uid], "merge_before": [bf.iloc[2].uid, "nope"]}
+    # stop rule 30 min makes bar 6 a boundary by itself: a split there changes nothing; merge on a non-boundary neither
+    ov = {"gap_enabled": True, "gap_minutes": 30, "split_before": [bf.iloc[5].uid], "merge_before": [bf.iloc[2].uid, "nope"]}
     d2 = dataset.regroup(d, meta, ov)
     assert _rolls(d2.bar_features) == ["R1"] * 5 + ["R2"] * 5 + ["R3"] * 3
     st = rolls.override_status(d2.bar_features, d2.rolls_override)

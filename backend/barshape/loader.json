@@ -1,7 +1,11 @@
 {
   "_comment": "Loader / grouping settings (D1). Unconfirmed equipment facts are settings, not code [확인필요].",
+  "roll_rule": "bar1",
+  "_roll_rule_note": "bar1: a new (estimated) roll starts at every bar-number-1 file of one equipment×product, in production order (a day change does not split a roll)",
+  "roll_gap_enabled": false,
+  "_roll_gap_enabled_note": "option (default off): also start a new roll after an idle gap ≥ roll_gap_minutes",
   "roll_gap_minutes": 60,
-  "_roll_gap_note": "new (estimated) roll when the idle gap between consecutive segments of one equipment×product (previous end → next start) is at least this long",
+  "_roll_gap_note": "stop length for the option above (previous end → next start)",
   "roll_gap_basis": "idle",
   "_roll_gap_basis_note": "idle: previous segment end → next start; start: start → start (includes the stacking time of the previous bar)",
   "roll_split_on_bar_reset": false,

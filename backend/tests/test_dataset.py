@@ -80,15 +80,34 @@ def test_layer_mismatch(meta):
     assert bf[bf.bar_id != 3].layer_mismatch.sum() == 0
 
 
-def test_roll_estimate_by_idle_gap_and_bar_reset(meta):
-    raws = _series("EQA", "P1", 10, gap_after=5)  # 3 h pause after 5 bars
-    # bar numbers restart at 1 the next morning but only 30 min idle: flag, no new roll
+def test_roll_starts_at_bar_1_not_at_a_stop_or_a_day_change(meta):
+    """Default rule (D1 §5): a new roll at every bar-1 file. A 3 h stop inside a roll and a day
+    change do not split it; back to bar 1 is a new roll, not a 'bar reset'."""
+    raws = _series("EQA", "P1", 10, gap_after=5)  # 3 h pause after 5 bars, numbers keep counting
+    raws += _series("EQA", "P1", 3, start=T0 + timedelta(hours=5, minutes=10), first_bar=1)  # bar 1 again
+    raws += _series("EQA", "P1", 2, start=T0 + timedelta(days=1, hours=1), first_bar=4)  # next day, no bar 1
+    data = _ingest(raws, meta)
+    bf = data.bar_features.sort_values("start_time")
+    assert list(bf.roll_id) == ["R1"] * 10 + ["R2"] * 5
+    assert bf.roll_estimated.all() and not bf.bar_reset.any()
+
+
+def test_stop_rule_is_an_option_on_top_of_bar_1(meta):
+    raws = _series("EQA", "P1", 10, gap_after=5)
     raws += _series("EQA", "P1", 3, start=T0 + timedelta(hours=5, minutes=10), first_bar=1)
-    bf = _ingest(raws, meta).bar_features
-    bf = bf.sort_values("start_time")
-    assert list(bf.roll_id) == ["R1"] * 5 + ["R2"] * 8
-    assert bf.roll_estimated.all()
-    assert bf.bar_reset.sum() == 1 and bf.iloc[10].bar_reset
+    data = _ingest(raws, meta)
+    on = dataset.regroup(data, meta, {"gap_enabled": True}).bar_features.sort_values("start_time")
+    assert list(on.roll_id) == ["R1"] * 5 + ["R2"] * 5 + ["R3"] * 3  # the 3 h stop splits too
+    old = dataset.regroup(data, meta, {"gap_minutes": 60}).bar_features.sort_values("start_time")
+    assert list(old.roll_id) == list(on.roll_id)  # an override from before the bar-1 rule keeps its meaning
+
+
+def test_bar_number_decrease_other_than_to_1_is_flagged(meta):
+    raws = _series("EQA", "P1", 6)
+    raws += _series("EQA", "P1", 2, start=T0 + timedelta(minutes=80), first_bar=3)  # 6 → 3: not a new roll
+    bf = _ingest(raws, meta).bar_features.sort_values("start_time")
+    assert list(bf.roll_id) == ["R1"] * 8
+    assert bf.bar_reset.sum() == 1 and bf.iloc[6].bar_reset
 
 
 def _jump_cam(i, at=6):

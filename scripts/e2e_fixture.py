@@ -1,6 +1,7 @@
 """Build the small, fixed dataset the Playwright e2e tests run against (frontend/e2e).
 
-Equipment E2E, product P1, stacker_fpvalue_v1 format, naive local times:
+Equipment E2E, product P1, stacker_fpvalue_v1 format, naive local times; every roll numbers its
+bars from 1 (the bar-1 roll rule):
   R1  2026-10-23 08:00 + 12 min × 6 bars   (bar 3 restarted once → 1 NG segment)
   R2  2026-10-23 11:00 + 12 min × 6 bars
   R3  2026-10-24 08:00 + 12 min × 6 bars
@@ -26,15 +27,15 @@ ROLL_STARTS = [datetime(2026, 10, 23, 8), datetime(2026, 10, 23, 11), datetime(2
 
 
 def raws():
-    out, bar = [], 0
-    for start in ROLL_STARTS:
+    out = []
+    for r, start in enumerate(ROLL_STARTS):
         for i in range(6):
-            bar += 1
+            bar = i + 1
             t = start + timedelta(minutes=12 * i)
-            runs = (40, 120) if bar == 3 else (120,)
+            runs = (40, 120) if (r, bar) == (0, 3) else (120,)
             name = fname(equip="E2E", product="P1", ts=t, bar=bar)
             # first layer exactly at the bar start: StackTime of layer 1 = t
-            data = stacker_csv(runs=runs, start=t - timedelta(seconds=2), seed=bar, dt_s=2.0)
+            data = stacker_csv(runs=runs, start=t - timedelta(seconds=2), seed=6 * r + bar, dt_s=2.0)
             out.append(formats.read_bytes(name, data, source=name))
     return out
 

@@ -1,11 +1,18 @@
 """Roll assignment and layer-count consistency per equipment × product (D1 §5–6).
 
 roll_map.csv takes priority (bar ranges, optionally per product). Otherwise, when segments have
-times, a new estimated roll starts after an idle gap ≥ `roll_gap_minutes`. A bar-number decrease
-only sets the flag `bar_reset` (it splits the roll only if `roll_split_on_bar_reset`).
+times, rolls are estimated in production order:
+  - `roll_rule: "bar1"` (default): a new roll starts at every bar-number-1 file (the stacker numbers
+    the bars of a roll from 1; bar 1 sits at the right end of the roll). A day change or a long stop
+    inside a roll does not split it.
+  - the stop rule is an option (`roll_gap_enabled`, default off): when on, an idle gap
+    ≥ `roll_gap_minutes` also starts a new roll.
+A bar-number decrease to something other than 1 only sets the flag `bar_reset` (it splits the
+roll only if `roll_split_on_bar_reset`).
 
 Manual corrections (per dataset, rolls_override.json) apply to estimated rolls only:
-`gap_minutes` replaces `roll_gap_minutes`; `split_before` uids force a new roll at that segment,
+`gap_enabled` / `gap_minutes` replace the stop-rule settings (an old override with only
+`gap_minutes` means the stop rule is on); `split_before` uids force a new roll at that segment,
 `merge_before` uids remove the boundary there. An override that does not change the computed
 boundary (split where there already is one, merge where there is none) is "not applied":
 `roll_manual` marks only the segments where an override took effect.
@@ -36,10 +43,11 @@ def assign_rolls(g: pd.DataFrame, roll_map: pd.DataFrame, cfg: dict, overrides: 
     valid = (g.loc[order, "status"] == "valid").to_numpy()
     prev = None
     reset = np.zeros(len(order), bool)
+    back_to_1_is_new_roll = str(cfg.get("roll_rule", "bar1")) == "bar1"
     for i, (b, v) in enumerate(zip(bars, valid)):
         if not v:
             continue
-        if prev is not None and b < prev:
+        if prev is not None and b < prev and not (back_to_1_is_new_roll and b == 1):
             reset[i] = True
         prev = b
     out.loc[order, "bar_reset"] = reset
@@ -55,8 +63,11 @@ def assign_rolls(g: pd.DataFrame, roll_map: pd.DataFrame, cfg: dict, overrides: 
         out["roll_id"], out["roll_estimated"] = "ROLL_ALL", False
         return out
     en = g.loc[order, "end_time"]
-    gap_min = overrides.get("gap_minutes")
-    gap = pd.Timedelta(minutes=float(cfg.get("roll_gap_minutes", 60) if gap_min is None else gap_min))
+    rule = rule_settings(cfg, overrides)
+    bar1 = rule["rule"] == "bar1"
+    gap_on = rule["gap_enabled"]
+    gap = pd.Timedelta(minutes=rule["gap_minutes"])
+    ident = g.loc[order, "identity"].to_numpy() if "identity" in g else g.loc[order, "uid"].to_numpy()
     basis = cfg.get("roll_gap_basis", "idle")
     split_on_reset = bool(cfg.get("roll_split_on_bar_reset", False))
     splits = set(overrides.get("split_before") or ())
@@ -68,7 +79,9 @@ def assign_rolls(g: pd.DataFrame, roll_map: pd.DataFrame, cfg: dict, overrides: 
         mark = ""
         if prev_start is not None:
             ref = prev_end if basis == "idle" else prev_start
-            auto = bool((s - ref) >= gap or (split_on_reset and reset[i]))
+            # bar 1 of a new file (an aborted attempt of bar 1 and its completion are one file)
+            first_bar = bar1 and bars[i] == 1 and ident[i] != ident[i - 1]
+            auto = bool(first_bar or (gap_on and (s - ref) >= gap) or (split_on_reset and reset[i]))
             new = auto
             if u in splits and not auto:
                 new, mark = True, "split"
@@ -84,6 +97,17 @@ def assign_rolls(g: pd.DataFrame, roll_map: pd.DataFrame, cfg: dict, overrides: 
     out.loc[order, "roll_manual"] = manual
     out["roll_estimated"] = True
     return out
+
+
+def rule_settings(cfg: dict, overrides: dict | None = None) -> dict:
+    """Effective roll rule: {rule, gap_enabled, gap_minutes} from loader.json and a dataset override."""
+    ov = overrides or {}
+    minutes = ov.get("gap_minutes")
+    enabled = ov.get("gap_enabled")
+    if enabled is None:  # an override written before the bar-1 rule: a gap value meant "use the gap"
+        enabled = True if minutes is not None else bool(cfg.get("roll_gap_enabled", False))
+    return {"rule": str(cfg.get("roll_rule", "bar1")), "gap_enabled": bool(enabled),
+            "gap_minutes": float(cfg.get("roll_gap_minutes", 60) if minutes is None else minutes)}
 
 
 def override_status(bf: pd.DataFrame, overrides: dict | None) -> list[dict]:

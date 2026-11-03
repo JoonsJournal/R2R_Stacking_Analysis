@@ -1,33 +1,47 @@
-// Roll split control: "정지 ≥ N분" re-estimation, manual split/merge mode, list of corrections
-// (rolls_override.json of the dataset) with "적용 안 됨" status, progress overlay.
+// Roll split control: the bar-1 rule (default) with the optional stop rule "정지 ≥ N분", manual
+// split/merge mode, list of corrections (rolls_override.json of the dataset) with "적용 안 됨"
+// status, progress overlay.
 import { useEffect, useRef, useState } from 'react';
 import type { RollMatrix } from '../../api';
 
-export function RollBadge({ m }: { m: RollMatrix }) {
+function rollRuleText(m: RollMatrix): string {
   const nApplied = m.overrides.filter((o) => o.applied).length;
-  const txt = m.roll_source === 'roll_map' ? '롤 구분 = roll_map.csv'
-    : m.roll_source === 'none' ? '롤 구분 없음 (시각 없음)'
-      : `롤 구분 = 추정(정지 ≥ ${m.gap_minutes}분${m.gap_overridden ? ', 이 데이터셋 설정' : ''})${m.n_overrides ? ` · 수동 보정 ${nApplied}/${m.n_overrides}건` : ''}`;
-  return <span className={m.roll_source === 'estimated' ? 'chip est' : 'chip'} title="롤 경계는 정지 시간으로 추정한 값입니다 (D1 §5). 수동 보정은 데이터셋 폴더의 rolls_override.json 에 저장됩니다.">{txt}</span>;
+  if (m.roll_source === 'roll_map') return '롤 구분 = roll_map.csv';
+  if (m.roll_source === 'none') return '롤 구분 없음 (시각 없음)';
+  return `롤 구분 = bar 1 기준${m.gap_enabled ? ` + 정지 ≥ ${m.gap_minutes}분` : ''}${m.gap_overridden ? ' (이 데이터셋 설정)' : ''}`
+    + `${m.n_overrides ? ` · 수동 보정 ${nApplied}/${m.n_overrides}건` : ''}`;
 }
 
+export function RollBadge({ m }: { m: RollMatrix }) {
+  return (
+    <span className={m.roll_source === 'estimated' ? 'chip est' : 'chip'} data-testid="roll-badge"
+      title="bar 번호가 1 인 파일에서 새 롤이 시작됩니다 (D1 §5). 하루가 바뀌거나 오래 멈춰도 bar 1 이 오기 전에는 같은 롤입니다. 정지 시간 기준은 선택 사항이고, 수동 보정은 데이터셋 폴더의 rolls_override.json 에 저장됩니다.">
+      {rollRuleText(m)}
+    </span>
+  );
+}
+
+/** Stop rule (option, default off) on top of the bar-1 rule, and the manual split / merge mode. */
 export function GapInput({ m, busy, onGap, editMode, setEditMode }: {
-  m: RollMatrix; busy: boolean; onGap: (minutes: number) => void; editMode: boolean; setEditMode: (v: boolean) => void;
+  m: RollMatrix; busy: boolean; onGap: (enabled: boolean, minutes: number) => void; editMode: boolean; setEditMode: (v: boolean) => void;
 }) {
   const [v, setV] = useState(String(m.gap_minutes));
   useEffect(() => setV(String(m.gap_minutes)), [m.gap_minutes]);
   const disabled = busy || m.roll_source !== 'estimated';
   const apply = () => {
     const n = Number(v);
-    if (Number.isFinite(n) && n > 0 && n !== m.gap_minutes) onGap(n);
+    if (Number.isFinite(n) && n > 0 && n !== m.gap_minutes) onGap(true, n);
     else setV(String(m.gap_minutes));
   };
   return (
     <div className="row" style={{ marginLeft: 'auto', gap: 6 }}>
-      <label htmlFor="gapm" className="muted">롤 구분: 정지 ≥</label>
-      <input id="gapm" type="number" min={1} className="select sm" style={{ width: 64 }} value={v} disabled={disabled}
-        onChange={(e) => setV(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === 'Enter' && apply()} />
-      <span className="muted">분</span>
+      <span className="muted">롤 구분: bar 1 기준</span>
+      <label className="row muted" style={{ gap: 4 }} title="켜면 bar 1 에 더해, 이 시간 이상 멈춘 곳에서도 롤을 나눕니다">
+        <input type="checkbox" checked={m.gap_enabled} disabled={disabled} onChange={(e) => onGap(e.target.checked, m.gap_minutes)} /> 정지 ≥
+      </label>
+      <input id="gapm" type="number" min={1} className="select sm" style={{ width: 64 }} value={v} disabled={disabled || !m.gap_enabled}
+        aria-label="정지 시간(분)" onChange={(e) => setV(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === 'Enter' && apply()} />
+      <span className="muted">분에서도 나누기</span>
       <button type="button" className={`btn sm${editMode ? ' primary' : ''}`} disabled={disabled} onClick={() => setEditMode(!editMode)}>
         {editMode ? '분할/병합 끝내기' : '롤 분할/병합…'}
       </button>

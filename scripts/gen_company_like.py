@@ -33,7 +33,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "0.2.0"
 DEFAULT_SEED = 20261102
 DEFAULT_OUT = ROOT / "tests" / "fixtures" / "company_like"
 
@@ -179,7 +179,11 @@ def generate(out: Path = DEFAULT_OUT, seed: int = DEFAULT_SEED) -> dict:
         "restart_files": sum(1 for b in bars if len(b["runs"]) > 1),
         "layer_mismatch": 1,
         "parity_error_bar": next(b["file"] for b in bars if b["parity_error_um"][0] != 0),
-        "rolls_estimated": {EQ_A: len(DAYS_A) * len(BLOCKS_A), EQ_B: len(BLOCKS_B)},
+        # bar-1 rule (D1 §5): one roll per day (bars 1–12 with a 90+ min stop inside), 3E19 one roll;
+        # with the stop rule switched on each block would be its own roll
+        "rolls_estimated": {EQ_A: len(DAYS_A), EQ_B: 1},
+        "rolls_with_stop_rule": {EQ_A: len(DAYS_A) * len(BLOCKS_A), EQ_B: len(BLOCKS_B)},
+        "bars_per_roll": {EQ_A: 6 * len(BLOCKS_A), EQ_B: 4 * len(BLOCKS_B)},
         "first16_bytes_bom2": FIRST16_BOM2.hex(" "),
     }
     manifest = {

@@ -18,7 +18,11 @@ one-day period (…_YYYYMMDD_YYYYMMDD_FPValue.zip).
 Traps: restart (1→137 then 1→600), double restart, a 598-layer bar, a csv identical to a zip
 member, a same-identity conflict (590 rows), a broken csv, non-csv files, nested folders and a
 nested zip, one bar tilted on even layers only, a camera jump on one equipment detectable in one
-product only (propagated to the other), a bar-number reset.
+product only (propagated to the other), a bar-number decrease that is not a new roll.
+
+Bar numbers restart at 1 every day per equipment × product (each daily block is one roll, the bar-1
+rule of D1 §5), except on BAR_RESET_DAY where R2R01 starts at bar 3: a decrease to something other
+than 1 → flag 'bar_reset', no new roll (that day stays in the previous day's roll).
 
 Usage:  python scripts/gen_stacker_like.py [--out DIR] [--seed N]
 Ground truth: DIR/stacker_like_manifest.json
@@ -39,7 +43,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "0.2.0"
 DEFAULT_SEED = 20261101
 
 EQUIPMENTS = ["R2R01", "R2R_02"]  # free text; the underscore exercises the file-name regex
@@ -62,7 +66,8 @@ CASE_EQ = {"R2R01": "EQ01", "R2R_02": "EQ04"}  # reuse the case mixes of gen_syn
 JUMP = {"equip": "R2R_02", "before_day": 2, "jump_um": [[120.0, -80.0], [3.0, -2.0], [-95.0, 110.0], [-4.0, 5.0]]}
 SHORT_BLOCK = ("R2R_02", PRODUCTS[1], 2, 1)  # (equip, product, day index, n bars)
 CP949_DAY = ("R2R_02", 1)  # this equipment-day: cp949 + 오전/오후 StackTime
-BAR_RESET_DAY = ("R2R01", 2)  # bar numbers of R2R01 restart at 1 on day 3
+BAR_RESET_DAY = ("R2R01", 2)  # day 3 of R2R01 starts at bar BAR_RESET_START instead of 1 (numbering glitch)
+BAR_RESET_START = 3
 PARITY_ERRORS = [(-1097.0, 0.0), (-1100.0, 1.5), (-1103.0, -1.0)]  # actual even (dx, dy) on some bars
 # file order FP1..FP4 = TL, BL, TR, BR → indices into canonical TL, TR, BR, BL
 FILE_FROM_CANON = [0, 3, 1, 2]
@@ -149,8 +154,8 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
     for eq in EQUIPMENTS:
         for di, day in enumerate(DAYS):
             t = day + timedelta(hours=DAY_START_H)
-            if BAR_RESET_DAY == (eq, di):
-                bar_no[eq] = {p: 0 for p in PRODUCTS}
+            first = BAR_RESET_START if BAR_RESET_DAY == (eq, di) else 1  # every day = a new roll from bar 1
+            bar_no[eq] = {p: first - 1 for p in PRODUCTS}
             for pi, product in enumerate(PRODUCTS):
                 n_bars = SHORT_BLOCK[3] if SHORT_BLOCK[:3] == (eq, product, di) else BARS_PER_BLOCK
                 zname = zip_name(eq, product, day)
@@ -269,7 +274,7 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
                     "first_new_bar_start": min(b["start"] for b in bars if b["epoch"] and b["product"] == PRODUCTS[0])}],
         "equip_products": {f"{eq}|{p}": sum(1 for b in bars if b["equip"] == eq and b["product"] == p)
                            for eq in EQUIPMENTS for p in PRODUCTS},
-        "rolls_per_equip_product": {f"{eq}|{p}": len(DAYS) for eq in EQUIPMENTS for p in PRODUCTS},
+        "rolls_per_equip_product": {f"{eq}|{p}": len(DAYS) - (eq == BAR_RESET_DAY[0]) for eq in EQUIPMENTS for p in PRODUCTS},
         "bar_reset": {"equip": BAR_RESET_DAY[0], "day": DAYS[BAR_RESET_DAY[1]].date().isoformat()},
     }
     manifest = {

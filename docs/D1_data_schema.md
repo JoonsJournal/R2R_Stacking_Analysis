@@ -87,21 +87,27 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 우선 | 규칙 |
 |---|---|
 | 1 | `data/meta/roll_map.csv` (equip_id, roll_id, bar_from, bar_to [, product]) |
-| 2 | 시각이 있으면 같은 설비·품번에서 **직전 세그먼트 끝 → 다음 시작의 빈 시간 ≥ `roll_gap_minutes`(60)** 이면 새 롤. 롤 이름은 `R1, R2, …`, `roll_estimated = true`("추정") |
+| 2 | 시각이 있으면 같은 설비·모델에서 생산 순서대로 **bar 번호가 1 인 파일에서 새 롤**(`roll_rule = "bar1"`, 기본, 2026-11-03 회사 확인). 롤 이름은 `R1, R2, …`, `roll_estimated = true`("추정") |
+| 2′ | 옵션(기본 off, `roll_gap_enabled`): 켜면 bar 1 에 더해 **직전 세그먼트 끝 → 다음 시작의 빈 시간 ≥ `roll_gap_minutes`(60)** 에서도 새 롤 |
 | 3 | 둘 다 없으면 `ROLL_ALL` |
 
-- `roll_gap_basis = start` 로 두면 시작→시작 간격으로 잰다. 다만 bar 적층 시간이 간격 안에 들어가므로 권장하지 않는다.
-- bar 번호가 직전 유효 bar 보다 작아지면 `bar_reset` 플래그만 단다. bar 번호가 일 단위로 리셋될 수 있기 때문이다. 롤을 나누려면 `roll_split_on_bar_reset = true`.
+- bar 1 기준이라 **하루가 바뀌거나 롤 안에서 오래 멈춰도 bar 1 이 오기 전에는 같은 롤**이다. 회사 샘플은 하루 Bar1–12 이고 Bar6→7 사이에 100분 정지가 있다. 정지 기준(rc3 까지의 기본)으로는 하루 2롤, bar 1 기준으로는 하루 1롤이다.
+- 오른쪽 끝이 bar 1 인 표시는 그대로다(롤 매트릭스 x 는 롤 시작 = bar 1 이 오른쪽).
+- 재시작으로 생긴 bar 1 의 중단분과 완주분은 같은 파일(identity)이라 롤을 한 번만 시작한다.
+- bar 번호가 직전 유효 bar 보다 작아지는데 1 이 아니면(예: 6 → 3) `bar_reset` 플래그만 단다. 롤은 나누지 않는다(`roll_split_on_bar_reset = true` 이면 나눈다). 1 로 돌아오는 것은 새 롤이라 플래그가 없다.
+- `roll_gap_basis = start` 로 두면 정지 옵션의 간격을 시작→시작으로 잰다. bar 적층 시간이 간격 안에 들어가므로 권장하지 않는다.
 
 **데이터셋별 재추정·수동 보정 (`data/datasets/{id}/rolls_override.json`)**
 
 ```json
-{"gap_minutes": 45, "split_before": ["<segment uid>"], "merge_before": ["<segment uid>"]}
+{"gap_enabled": true, "gap_minutes": 45, "split_before": ["<segment uid>"], "merge_before": ["<segment uid>"],
+ "version": "2026-11-03T10:20:31.123456", "by": "10.1.2.3"}
 ```
 
 - 규칙 2(추정 롤)에만 적용된다. roll_map.csv 가 있으면 무시하고 "roll_map 사용 중" 으로 표시한다.
-- `gap_minutes` 는 그 데이터셋에서 `roll_gap_minutes` 를 대신한다(② "정지 ≥ N분").
-- 경계 = (빈 시간 ≥ N 또는 리셋 분할) ∪ `split_before` − `merge_before`. uid 는 세그먼트 uid 라 재로드·증분 로드·재계산 후에도 유지된다.
+- `gap_enabled` / `gap_minutes` 는 그 데이터셋에서 정지 옵션을 대신한다(② "☐ 정지 ≥ N분에서도 나누기"). rc3 까지 만든 보정에 `gap_minutes` 만 있으면 정지 옵션을 켠 것으로 읽는다(그때의 뜻 유지).
+- `version`(저장 시각)·`by`(저장한 접속 IP)는 동시 변경 알림용이다(14절).
+- 경계 = (bar 1 ∪ 정지 옵션 ∪ 리셋 분할) ∪ `split_before` − `merge_before`. uid 는 세그먼트 uid 라 재로드·증분 로드·재계산 후에도 유지된다.
   - 분할은 클릭한 bar 파일의 **첫 시도 세그먼트** 앞에 둔다(중단분이 완주분과 같은 롤에 남도록).
   - 병합은 클릭한 롤의 첫 세그먼트에 있는 경계를 없앤다.
 - 보정이 현재 경계 계산과 맞지 않으면(이미 경계인 곳에 분할, 경계가 아닌 곳에 병합, 데이터에 없는 uid) 보정 목록에 **"적용 안 됨"** 과 이유를 보인다. 적용된 곳만 `roll_manual` = split | merge.
@@ -165,7 +171,7 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 품번별 홀짝 오프셋 | 짝수층 (−1100, 0) µm | 같은 파일 `parity_offset_um` |
 | 카메라 축 방향 | 모두 +X=MD, +Y=위 | 같은 파일 `axes` (메모) |
 | bar 번호 리셋 규칙 | 리셋 가능 → 플래그만 | `loader.json` `roll_split_on_bar_reset` |
-| 롤 식별 | 빈 시간 ≥ 60분 → 새 롤(추정) | `loader.json` `roll_gap_minutes`, `roll_gap_basis`, `data/meta/roll_map.csv` |
+| 롤 식별 | bar 번호 1 → 새 롤(추정, 확인됨 2026-11-03). 정지 ≥ 60분은 옵션(기본 off) | `loader.json` `roll_rule`, `roll_gap_enabled`, `roll_gap_minutes`, `data/meta/roll_map.csv` |
 | 재시작 파일 해석 | 중단분만 NG | yaml `restart_policy` |
 | 유지보수 이력 | 없음 | `data/meta/maintenance.csv` (equip_id, date, bar_after, note) |
 | 중단분 시트의 웹 소비 여부 | 소비함 — [누적 층수] 축에 NG 층 포함 | `backend/app/roll_matrix.json` `count_ng_layers_as_consumed` |

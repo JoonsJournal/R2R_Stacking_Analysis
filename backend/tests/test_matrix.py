@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def _raws():
     r1 = _series("EQM", "P1", 6)  # roll 1: 6 files, 12 min apart
     r1[2] = _raw("EQM", "P1", 3, T0 + timedelta(minutes=24), runs=(37, 100))  # restart: NG(37) + valid(100)
-    r2 = _series("EQM", "P1", 4, start=T0 + timedelta(hours=4), first_bar=7)
-    r3 = _series("EQM", "P1", 3, start=T0 + timedelta(hours=8), first_bar=11)
+    r2 = _series("EQM", "P1", 4, start=T0 + timedelta(hours=4), first_bar=1)  # bar 1 again → new roll
+    r3 = _series("EQM", "P1", 3, start=T0 + timedelta(hours=8), first_bar=1)
     return r1 + r2 + r3
 
 
@@ -174,32 +174,40 @@ def test_component_significance_matches_t(client):
 
 def test_post_rolls_gap_split_merge_persist(client):
     ds = store.data.info["id"]
-    r = client.post(f"/datasets/{ds}/rolls", json={"gap_minutes": 300})
+    res = _m(client)
+    assert [x["n_valid"] for x in res["rows"]] == [6, 4, 3]  # bar 1 starts each roll
+    assert res["roll_rule"] == "bar1" and not res["gap_enabled"] and not res["gap_overridden"]
+    # the stop rule is an option on top: these rolls are 4 h apart, bars 12 min → no change at 300 min
+    r = client.post(f"/datasets/{ds}/rolls", json={"gap_enabled": True, "gap_minutes": 300})
     assert r.status_code == 200, r.text
     res = _m(client)
-    assert [x["roll_id"] for x in res["rows"]] == ["R1"] and res["gap_minutes"] == 300 and res["gap_overridden"]
-    uid_r2 = _row_cells(res, 0)["uid"][6]
-    client.post(f"/datasets/{ds}/rolls", json={"split_before": uid_r2})
+    assert [x["n_valid"] for x in res["rows"]] == [6, 4, 3]
+    assert res["gap_enabled"] and res["gap_minutes"] == 300 and res["gap_overridden"]
+    client.post(f"/datasets/{ds}/rolls", json={"gap_minutes": 30})  # 30 min: still none (12 min apart)
+    assert [x["n_valid"] for x in _m(client)["rows"]] == [6, 4, 3]
+    client.post(f"/datasets/{ds}/rolls", json={"gap_enabled": False, "gap_minutes": 60})
     res = _m(client)
-    assert [x["n_valid"] for x in res["rows"]] == [6, 7]
-    assert [(s["kind"], s["applied"]) for s in res["overrides"]] == [("split", True)]
-    # back to 60 min: the split is now an automatic boundary → listed as not applied
-    client.post(f"/datasets/{ds}/rolls", json={"gap_minutes": 60})
+    assert not res["gap_enabled"] and not res["gap_overridden"]
+    # merge R2 into R1, split inside R1
+    uid_r2 = _row_cells(res, 1)["uid"][0]
+    client.post(f"/datasets/{ds}/rolls", json={"merge_before": uid_r2})
     res = _m(client)
-    assert [x["n_valid"] for x in res["rows"]] == [6, 4, 3] and not res["gap_overridden"]
-    assert res["overrides"][0]["applied"] is False and res["overrides"][0]["reason"] == "이미 경계"
-    # merge R3 into R2, reload the dataset from disk (server restart) → kept
-    uid_r3 = _row_cells(res, 2)["uid"][0]
-    client.post(f"/datasets/{ds}/rolls", json={"merge_before": uid_r3})
+    assert [x["n_valid"] for x in res["rows"]] == [10, 3]
+    assert [(s["kind"], s["applied"]) for s in res["overrides"]] == [("merge", True)]
+    uid_split = _row_cells(res, 0)["uid"][3]
+    client.post(f"/datasets/{ds}/rolls", json={"split_before": uid_split})
+    assert [x["n_valid"] for x in _m(client)["rows"]] == [3, 7, 3]
+    # reload the dataset from disk (server restart) → kept
     store.data = None
     store.startup()
     res = _m(client)
-    assert [x["n_valid"] for x in res["rows"]] == [6, 7]
-    assert dataset.load(store.registry.path(ds)).rolls_override["merge_before"] == [uid_r3]
-    client.post(f"/datasets/{ds}/rolls", json={"undo": uid_r3})
-    assert [x["n_valid"] for x in _m(client)["rows"]] == [6, 4, 3]
+    assert [x["n_valid"] for x in res["rows"]] == [3, 7, 3]
+    assert dataset.load(store.registry.path(ds)).rolls_override["merge_before"] == [uid_r2]
+    client.post(f"/datasets/{ds}/rolls", json={"undo": uid_split})
+    assert [x["n_valid"] for x in _m(client)["rows"]] == [10, 3]
     r = client.post(f"/datasets/{ds}/rolls", json={"reset": True})
     assert r.json()["rolls_override"] == {}
+    assert [x["n_valid"] for x in _m(client)["rows"]] == [6, 4, 3]
     assert client.post(f"/datasets/{ds}/rolls", json={"split_before": "nope"}).status_code == 404
     assert client.post("/datasets/other/rolls", json={"reset": True}).status_code == 404
 

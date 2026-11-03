@@ -126,10 +126,13 @@ def test_even_only_tilt_and_layer_mismatch_and_reset(loaded):
     assert "tilt" in r["diff__kinds"].split(",")
     mm = bf[bf.layer_mismatch]
     assert len(mm) == 1 and int(mm.n_layers.iloc[0]) == 598 and not mm.in_pooling.iloc[0]
+    # a decrease to bar 3 (not 1) on one day: flagged, and that day stays in the previous roll
     reset = manifest["expected"]["bar_reset"]
     rs = bf[bf.bar_reset]
     assert len(rs) >= 1 and set(rs.equip_id) == {reset["equip"]}
     assert all(pd.Timestamp(t).date().isoformat() == reset["day"] for t in rs.start_time)
+    assert all(not bf[(bf.equip_id == r.equip_id) & (bf["product"] == r["product"]) & (bf.roll_id == r.roll_id)
+                      & (bf.start_time.dt.date.astype(str) < reset["day"])].empty for _, r in rs.iterrows())
     ng = bf[bf.status == "ng"]
     assert sorted(ng.label.str.extract(r"(NG\d)")[0]) == ["NG1", "NG1", "NG2"]
     assert not ng.in_stats.any()

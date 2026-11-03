@@ -289,8 +289,13 @@ def set_rolls(ds_id: str, body: m.RollsUpdate, request: Request):
             else None
         if body.reset:
             ov = {}
+        cfg = dataset.loader_settings()
+        if body.gap_enabled is not None:
+            ov["gap_enabled"] = None if body.gap_enabled == bool(cfg.get("roll_gap_enabled", False)) else bool(body.gap_enabled)
         if body.gap_minutes is not None:
-            ov["gap_minutes"] = None if body.gap_minutes == dataset.loader_settings()["roll_gap_minutes"] else float(body.gap_minutes)
+            ov["gap_minutes"] = None if body.gap_minutes == cfg["roll_gap_minutes"] else float(body.gap_minutes)
+            if body.gap_enabled is None and ov.get("gap_enabled") is None:  # a stop length alone keeps its meaning
+                ov["gap_enabled"] = bool(cfg.get("roll_gap_enabled", False))
         for key, uid in (("split_before", body.split_before), ("merge_before", body.merge_before)):
             if uid:
                 uid = _boundary_uid(uid, key)
@@ -420,7 +425,8 @@ async def load_events(job_id: str, request: Request):
             snap = job.snapshot(since=sent)
             sent = snap["log_count"]
             yield f"data: {json.dumps(snap, ensure_ascii=False, default=str)}\n\n"
-            if job.status in ("done", "failed", "cancelled") or await request.is_disconnected():
+            # end on the status that was *sent* (the job may finish between snapshot and this check)
+            if snap["status"] in ("done", "failed", "cancelled") or await request.is_disconnected():
                 break
             await asyncio.sleep(0.25)
 

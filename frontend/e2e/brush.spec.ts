@@ -84,11 +84,11 @@ test('move and resize update the inputs; click clears', async ({ page }) => {
 
 test('typed bounds move the brush; a bar starting exactly at the bound is included', async ({ page }) => {
   const [a] = inputs(page);
-  await a.fill('2026-10-23T11:00'); // R2 Bar7 starts at 11:00:00
+  await a.fill('2026-10-23T11:00'); // R2 Bar1 starts at 11:00:00
   await expect(page.getByTestId('brush-range')).toHaveAttribute('data-from', '2026-10-23T11:00');
   await expect(count(page)).toHaveText('롤 2/3 · bar 12');
   const [, b] = inputs(page);
-  await b.fill('2026-10-23T12:00'); // inclusive minute: Bar12 at 12:00:00 is in
+  await b.fill('2026-10-23T12:00'); // inclusive minute: R2 Bar6 at 12:00:00 is in
   await expect(page.getByTestId('brush-range')).toHaveAttribute('data-to', '2026-10-23T12:00');
   await expect(count(page)).toHaveText('롤 1/3 · bar 6');
   await b.fill('2026-10-23T11:59');

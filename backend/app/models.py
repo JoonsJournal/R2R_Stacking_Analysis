@@ -234,6 +234,7 @@ class DatasetInfo(BaseModel):
 
 
 class RollsUpdate(BaseModel):
+    gap_enabled: bool | None = None  # stop rule on top of the bar-1 rule (None = unchanged)
     gap_minutes: float | None = None
     split_before: str | None = None  # segment uid: a new roll starts here
     merge_before: str | None = None  # segment uid (first of a roll): merge with the previous roll

@@ -181,3 +181,37 @@ def test_full_load_matches_manifest(company, tmp_path_factory):
         bars = c.get(f"/equipments/{pb['equip']}/bars", params={"product": pb["product"]}).json()["bars"]
         hit = [b for b in bars if b["start_time"] and b["start_time"].startswith(pb["start"][:16]) and b["bar_id"] == pb["bar"]]
         assert len(hit) == 1 and abs(hit[0]["features"]["parity_offset_error_x_um"] - 3.0) < 0.5
+        _rolls_follow_bar_1(c, m)
+
+
+def _rolls_follow_bar_1(c, m):
+    """The company sample layout (bars 1–12 a day, a 90+ min stop after bar 6): one roll per day, not
+    two (D1 §5). Roll summary, layer-count reference and pooling follow those rolls; the stop rule is
+    an option that brings the two blocks back."""
+    e = m["expected"]
+    eq_a = next(k for k in e["rolls_estimated"] if k.startswith("3E18"))
+    prod = next(b["product"] for b in m["bars"] if b["equip"] == eq_a)
+    bars = [b for b in c.get(f"/equipments/{eq_a}/bars", params={"product": prod}).json()["bars"] if b["status"] == "valid"]
+    by_roll: dict = {}
+    for b in bars:
+        by_roll.setdefault(b["roll_id"], set()).add(b["bar_id"])
+    assert len(by_roll) == e["rolls_estimated"][eq_a]
+    assert all(ids == set(range(1, e["bars_per_roll"][eq_a] + 1)) for ids in by_roll.values()), by_roll
+    days = {}
+    for b in bars:
+        days.setdefault(b["roll_id"], set()).add(b["start_time"][:10])
+    assert all(len(d) == 1 for d in days.values())  # a roll is one day here
+    mm = [b for b in bars if b["layer_mismatch"]]
+    assert len(mm) == 1 and mm[0]["n_layers"] == 398 and mm[0]["ref_layers"] == 400  # reference = mode in its roll
+    mx_rows = c.get(f"/equipments/{eq_a}/matrix", params={"product": prod}).json()["rows"]
+    assert [r["n_valid"] for r in mx_rows] == [e["bars_per_roll"][eq_a]] * e["rolls_estimated"][eq_a]
+    rb = c.get(f"/equipments/{eq_a}/ribbon", params={"metric": "Tilt", "product": prod}).json()
+    for w in c.get(f"/equipments/{eq_a}/pooled", params={"metric": "tilt", "product": prod, "k": 4}).json()["windows"]:
+        assert rb["bars"][w["index_from"]]["roll_id"] == rb["bars"][w["index_to"]]["roll_id"] == w["roll_id"]
+    from app.store import store
+    ds = store.default()
+    r = c.post(f"/datasets/{ds}/rolls", json={"gap_enabled": True})
+    assert r.status_code == 200, r.text
+    rows = c.get(f"/equipments/{eq_a}/matrix", params={"product": prod}).json()["rows"]
+    assert len(rows) == e["rolls_with_stop_rule"][eq_a] and {r["n_valid"] for r in rows} == {6}
+    c.post(f"/datasets/{ds}/rolls", json={"reset": True})
