@@ -355,14 +355,17 @@ def precompute(eq: str, product: str) -> None:
 LAYER_PARAMS = {"tx": "µm", "ty": "µm", "t": "µm", "s": "ppm", "theta": "µrad", "residual": "µm"}
 
 
-def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "all") -> dict:
+def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "all", ref: str = "median",
+                n: int | None = None) -> dict:
     """Per-layer values of the valid segments of one roll at their matrix positions (bar mode).
 
     Values are the per-layer decomposition after removing the design odd/even offset, relative to
-    R0 (bar median): t_x, t_y, |t|, s̄ = (s_x+s_y)/2, θ, residual. mode odd/even blanks the other
+    the calculation reference `ref` (bar median = 기존, layers 1…N mean, layer 1, first N median — the
+    same choice as ③): t_x, t_y, |t|, s̄ = (s_x+s_y)/2, θ, residual. mode odd/even blanks the other
     layers. values[k][j] = value of bar k at layer number j+1 (None where the bar has no layer).
     """
-    key = ("roll-layers", eq, product, roll_id, param, mode, store.key)
+    from .store import bar_layers
+    key = ("roll-layers", eq, product, roll_id, param, mode, ref, n, store.key)
     if key in store.agg:
         return store.agg[key]
     tab = cell_table(eq, product, "Tilt", "bar")
@@ -375,8 +378,7 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
     bars, values = [], []
     for r in c.itertuples():
         lay = store.layers.get(r.uid)
-        n = int(r.n_layers)
-        bars.append({"uid": r.uid, "label": r.label, "pos": int(r.x0), "time": r.time, "n_layers": n,
+        bars.append({"uid": r.uid, "label": r.label, "pos": int(r.x0), "time": r.time, "n_layers": int(r.n_layers),
                      "ref_layers": agg._f(r.ref_layers), "layer_mismatch": bool(r.flags & MISMATCH),
                      "restarts": bool(r.aborted >= 0), "aborted": tab["aborted"][r.aborted] if r.aborted >= 0 else [],
                      "usable": lay is not None})
@@ -384,12 +386,13 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
             values.append([])
             continue
         z = lay["layer_idx"].astype(int)
+        pr = lay if ref == "median" else bar_layers(r.uid, ref, n, store.key)["params"]
         if param == "t":
-            v = np.hypot(lay["tx"], lay["ty"])
+            v = np.hypot(pr["tx"], pr["ty"])
         elif param == "s":
-            v = (lay["sx"] + lay["sy"]) / 2
+            v = (pr["sx"] + pr["sy"]) / 2
         else:
-            v = np.asarray(lay[param], dtype=float)
+            v = np.asarray(pr[param], dtype=float)
         if mode in ("odd", "even"):
             v = np.where(z % 2 == (1 if mode == "odd" else 0), v, np.nan)
         col = np.full(int(z.max()) if len(z) else 0, np.nan)

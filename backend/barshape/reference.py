@@ -21,6 +21,41 @@ def r0_early(fp: np.ndarray, n: int = 20) -> np.ndarray:
     return np.median(fp[: max(1, n)], axis=0)
 
 
+# Calculation references a viewer can choose (D2 §2.1). Every one is a constant per corner, so the
+# reference-invariant indices (indices.REFERENCE_INVARIANT) are the same under all of them.
+REFERENCE_KINDS = ("median", "mean", "raw", "early")
+EARLY_DEFAULT_N = 20
+
+
+def reference_n(kind: str, n: int | None, n_layers: int) -> int | None:
+    """Layers used by the reference: mean → 1…N (default all, at most all), early → first N (default 20)."""
+    if kind == "mean":
+        return n_layers if n is None else max(1, min(int(n), n_layers))
+    if kind == "early":
+        return max(1, min(EARLY_DEFAULT_N if n is None else int(n), n_layers))
+    return None
+
+
+def reference_shift(d: np.ndarray, kind: str, n: int | None = None) -> np.ndarray:
+    """Per-corner constant c (1, 4, 2) so that d − c is the displacement from the chosen reference,
+    for d = FP′ − R0 (bar-median displacements, design offset already removed):
+      median → R0 itself (c = 0, the calculation used until rc3)
+      mean   → mean of layers 1…N
+      early  → median of the first N layers (R0′)
+      raw    → layer 1 (indices relative to layer 1; the display adds R0 back = camera coordinates)
+    """
+    if kind not in REFERENCE_KINDS:
+        raise ValueError(kind)
+    m = reference_n(kind, n, len(d))
+    if kind == "median":
+        return np.zeros((1, *d.shape[1:]))
+    if kind == "mean":
+        return d[:m].mean(axis=0, keepdims=True)
+    if kind == "early":
+        return np.median(d[:m], axis=0, keepdims=True)
+    return d[:1].copy()
+
+
 def displacement(fp: np.ndarray, ref: np.ndarray) -> np.ndarray:
     """L_i(k) = FP_i(k) - ref_i."""
     return fp - ref[None]

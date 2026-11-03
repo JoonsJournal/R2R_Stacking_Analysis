@@ -40,6 +40,21 @@
 
 **마크 오검출 (leave-one-out)** — `decompose.flag_outliers`: 점 j 를 빼고 나머지 점(4점이면 3점)에 (t, 등방 s, θ) 4-파라미터 모델을 최소자승 적합한 뒤 j 를 예측한다. 예측오차 e_j 가 가장 큰 모서리 j* 를 이상으로 판정하려면 두 조건을 모두 만족해야 한다: e_j* > max(15 µm, 6 × bar 내 층별 max_j e_j 의 중앙값), 그리고 j* 를 뺀 3점 적합의 내부 RMS < 0.5·e_j*. 판정된 점은 예측값으로 대체하고 `outlier_corner` 에 기록한다(측정의심).
 
+### 2.1 계산 기준 (v0.3.7) — `reference.reference_shift`, `store.bar_layers`
+
+로드 때 저장하는 변위는 L = FP′ − R0(bar 중앙값)이다. 화면에서 기준을 바꾸면 모서리마다 상수 c 를 빼서 L′ = L − c 로 분해·모든 지수를 다시 계산한다. 형상명·BSI 도 그 기준을 따른다.
+
+| 기준 (`ref`) | c (모서리·축별 상수) | 화면 이름 |
+|---|---|---|
+| `median` (기본) | 0 — R0 = bar 중앙값, rc3 까지의 계산 | 기존 (bar 중앙값 기준) — "기존 = 지금까지의 계산 방식" |
+| `mean` | mean(L[1…N]). N 기본 = 그 bar 의 전체 층수, 더 크면 전체로 보정 | 1~N층 평균 |
+| `raw` | L[1] (1층). 표시 좌표는 FP′ = L + R0 (카메라 기준, 설계 홀짝 오프셋만 뺀 값) | 측정값 그대로 (지수는 1층 대비) |
+| `early` | median(L[1…N]), N 기본 20 | 초반 N층 중앙값 (R0′) |
+
+- c 가 층에 무관한 상수라서 `REFERENCE_INVARIANT` 의 지수(Tilt·Bow·Zigzag·Twist·Scale-profile·drift·Periodicity·Envelope·설계 엇갈림 대비 편차 등)는 기준에 관계없이 같다(`test_reference_choices_keep_the_invariant_indices`).
+- 예외 둘. Overlap·Union 은 c 가 모든 층의 사각형을 같은 모양으로 바꾸므로 10⁻⁴ 수준만 같다. 층별 잔차(residual)와 평균 수준(t, θ, s 의 층별 값)은 기준마다 다르다.
+- 같은 선택이 ③ Bar 뷰(지수·차트·3D)와 ② 아래 층 히트맵(`roll_layers?ref=&n=`)에 함께 적용된다.
+
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 
 **설계 홀짝 오프셋**: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = `pattern_nominal/{품번}.json` 의 `parity_offset_um` (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다(**이 차감은 반드시 유지**: 빼지 않으면 ±550 µm 교대가 층별 t, Overlap·Union, BSI, 3D·히트맵을 모두 깨뜨린다 — `test_offset_removed_no_fake_zigzag`). 설계값이 틀리면 그 차이는 Parity offset error(= "설계 엇갈림 대비 편차")로만 나타난다.

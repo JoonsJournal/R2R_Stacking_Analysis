@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class RollInfo(BaseModel):
@@ -84,9 +84,16 @@ class BarList(BaseModel):
 
 
 class ReferenceInfo(BaseModel):
-    kind: str  # "median" | "early"
-    n_layers: int | None
+    kind: str  # "median" (기존) | "mean" (layers 1…N) | "raw" (as measured, indices vs layer 1) | "early"
+    n_layers: int | None  # layers the reference uses (mean / early)
     label: str
+
+
+class ViewSettings(BaseModel):
+    """Per-dataset default of the per-viewer view settings (URL → browser → this → built-in)."""
+    ref: str = Field("median", pattern="^(median|mean|raw|early)$")
+    n: int | None = Field(None, ge=1, le=100000)  # mean: None = all layers
+    ma: int = Field(31, ge=5, le=201)  # moving-average window (odd)
 
 
 class LayerSeries(BaseModel):

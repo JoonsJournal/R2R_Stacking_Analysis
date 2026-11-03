@@ -137,14 +137,25 @@ def bars(eq: str, product: str | None = None):
     return m.BarList(equip_id=eq, product=p, bars=[_summary(r) for _, r in g.iterrows()])
 
 
-def _detail(row, ref: str, n: int, mode: str) -> m.BarDetail:
+def reference_label(ref: str, n: int | None, n_layers: int | None = None) -> str:
+    if ref == "mean":
+        return "기준 = 1~전체층 평균" if n is None or (n_layers and n >= n_layers) else f"기준 = 1~{n}층 평균"
+    if ref == "early":
+        return f"기준 = 초반 {n or 20}층 중앙값"
+    if ref == "raw":
+        return "기준 = 측정값 그대로 (지수는 1층 대비)"
+    return "기준 = 기존 (bar 중앙값)"
+
+
+def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
     uid = row.uid
     if uid not in store.layers:
         raise HTTPException(409, f"{row.label}: 지수를 계산할 수 없는 세그먼트 ({row['flags']})")
     det = bar_detail(uid, ref, n, store.key)
     p, d = det["params"], det["d"]
-    ref_info = m.ReferenceInfo(kind=ref, n_layers=n if ref == "early" else None,
-                               label=f"기준 = 초반 {n}층 중앙값" if ref == "early" else "기준 = bar 중앙값")
+    nl = len(det["layer_idx"])
+    ref_info = m.ReferenceInfo(kind=ref, n_layers=det["n"], label=reference_label(ref, det["n"], nl))
+    src = det["features"] if det["features"] is not None else row  # indices of the chosen reference
     sel = np.ones(len(det["layer_idx"]), bool)
     if mode in ("odd", "even"):
         sel = det["layer_idx"] % 2 == (1 if mode == "odd" else 0)
@@ -165,19 +176,22 @@ def _detail(row, ref: str, n: int, mode: str) -> m.BarDetail:
                  "layer_pitch_mm": nom.layer_pitch_mm, "layer_thickness_um": nom.layer_thickness_um,
                  "corners": nom.corners(),
                  "parity_offset_um": {"even": nom.parity_even.tolist(), "odd": nom.parity_odd.tolist()}},
-        shape_label=str(row[f"{pre}shape_label"]), shape_kinds=agg.kinds(row[f"{pre}shape_kinds"]),
-        weak_kinds=agg.kinds(row[f"{pre}weak_kinds"]), bsi=agg._f(row[f"{pre}bsi"]),
-        features=feature_dict(row, mode), diff=diff_dict(row), feature_notes=agg.unobservable_notes(),
+        shape_label=str(src.get(f"{pre}shape_label", "unusable")), shape_kinds=agg.kinds(src.get(f"{pre}shape_kinds")),
+        weak_kinds=agg.kinds(src.get(f"{pre}weak_kinds")), bsi=agg._f(src.get(f"{pre}bsi")),
+        features=feature_dict(src, mode), diff=diff_dict(src), feature_notes=agg.unobservable_notes(),
         quality=json.loads(row.quality) if isinstance(row.quality, str) else {},
         measurement_suspect=bool(row.measurement_suspect), layers=layers)
 
 
 MODE = Query("all", pattern="^(all|odd|even)$")
-REF = Query("median", pattern="^(median|early)$")
+# calculation reference (D2 §2.1): median = 기존 (bar median), mean = layers 1…N, raw = as measured
+# (indices relative to layer 1), early = median of the first N layers
+REF = Query("median", pattern="^(median|mean|raw|early)$")
+REF_N = Query(None, ge=1, le=100000, description="mean: layers 1…N (default all) · early: first N (default 20)")
 
 
 @data.get("/bar", response_model=m.BarDetail)
-def bar_by_uid(uid: str, ref: str = REF, n: int = Query(20, ge=1, le=200), mode: str = MODE):
+def bar_by_uid(uid: str, ref: str = REF, n: int | None = REF_N, mode: str = MODE):
     rows = store.bf[store.bf.uid == uid]
     if rows.empty:
         raise HTTPException(404, f"unknown bar {uid}")
@@ -185,7 +199,7 @@ def bar_by_uid(uid: str, ref: str = REF, n: int = Query(20, ge=1, le=200), mode:
 
 
 @data.get("/bars/{eq}/{bar}", response_model=m.BarDetail)
-def bar(eq: str, bar: int, product: str | None = None, ref: str = REF, n: int = Query(20, ge=1, le=200),
+def bar(eq: str, bar: int, product: str | None = None, ref: str = REF, n: int | None = REF_N,
         mode: str = MODE):
     """By bar number: the first valid segment with that number in the product (legacy URL)."""
     p = _product(eq, product)
@@ -256,12 +270,15 @@ def _boundary_uid(uid: str, key: str) -> str:
 
 
 @data.get("/equipments/{eq}/roll_layers")
-def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE):
-    """Layer × bar values of one roll for the ② layer heatmap (bar positions as in the matrix)."""
+def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE,
+                ref: str = REF, n: int | None = REF_N):
+    """Layer × bar values of one roll for the ② layer heatmap (bar positions as in the matrix), in the
+    same calculation reference as ③."""
     if param not in mx.LAYER_PARAMS:
         raise HTTPException(422, f"param must be one of {list(mx.LAYER_PARAMS)}")
     try:
-        return mx.roll_layers(eq, _product(eq, product), roll, param, mode)
+        out = mx.roll_layers(eq, _product(eq, product), roll, param, mode, ref, n)
+        return {**out, "reference": reference_label(ref, n)}
     except KeyError:
         raise HTTPException(404, f"unknown roll {roll}") from None
 
@@ -347,6 +364,23 @@ def rename(ds_id: str, name: str):
         v.data.info["name"] = name.strip() or v.data.info["name"]
         dataset.save(v.data, store.registry.root)
     return _ds_info(v.data.info, store.default())
+
+
+@app.get("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)
+def get_view_settings(ds_id: str):
+    """Dataset default of the view settings (used by a viewer with no own choice in the URL or browser)."""
+    _view(ds_id)
+    f = store.registry.path(ds_id) / "view_settings.json"
+    return m.ViewSettings(**json.loads(f.read_text(encoding="utf-8"))) if f.exists() else m.ViewSettings()
+
+
+@app.put("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)
+def put_view_settings(ds_id: str, body: m.ViewSettings):
+    """Only from the explicit [이 설정을 데이터셋 기본값으로 저장] button (changes every viewer's default)."""
+    _view(ds_id)
+    f = store.registry.path(ds_id) / "view_settings.json"
+    f.write_text(body.model_dump_json(indent=1), encoding="utf-8")
+    return body
 
 
 @app.delete("/datasets/{ds_id}")

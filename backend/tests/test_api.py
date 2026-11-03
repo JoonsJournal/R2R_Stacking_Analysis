@@ -41,7 +41,7 @@ def test_bar_detail_and_reference(client, acceptance, manifest):
     med = client.get(f"/bars/{eq}/{bar}").json()
     early = client.get(f"/bars/{eq}/{bar}?ref=early&n=20").json()
     assert len(med["layers"]["layer_idx"]) == manifest["n_layers"]
-    assert med["reference"]["label"] == "기준 = bar 중앙값"
+    assert med["reference"]["label"] == "기준 = 기존 (bar 중앙값)"
     # synthetic_v0 layout: FP1..FP4 = TL, TR, BR, BL (engine order l1..l4)
     assert [(c["channel"], c["corner"]) for c in med["nominal"]["corners"]] == [("FP1", "TL"), ("FP2", "TR"), ("FP3", "BR"), ("FP4", "BL")]
     assert early["reference"]["label"] == "기준 = 초반 20층 중앙값"
@@ -94,3 +94,64 @@ def test_pooled(client, episode):
     t = time.perf_counter()
     client.get(f"/equipments/{eq}/pooled?metric=scale_profile&k={k}")
     assert time.perf_counter() - t < 0.1
+
+
+# ---- calculation reference (D2 §2.1): median = 기존, mean 1…N, raw (vs layer 1), early first N ----
+
+def test_reference_choices_keep_the_invariant_indices(client, acceptance):
+    import numpy as np
+    from barshape.indices import REFERENCE_INVARIANT
+    eq, bar, _ = acceptance
+    base = client.get(f"/bars/{eq}/{bar}").json()
+    assert base["reference"]["kind"] == "median" and base["reference"]["label"] == "기준 = 기존 (bar 중앙값)"
+    keys = [k for k in REFERENCE_INVARIANT if base["features"].get(k) is not None]
+    assert len(keys) >= 12
+    for ref, n in [("mean", None), ("mean", 50), ("raw", None), ("early", 20)]:
+        q = f"?ref={ref}" + (f"&n={n}" if n else "")
+        r = client.get(f"/bars/{eq}/{bar}{q}").json()
+        assert r["reference"]["kind"] == ref
+        for k in keys:
+            # overlap / union: the per-corner constant deforms every layer's quadrilateral alike → ~1e-4 only
+            tol = dict(rel=1e-3) if k in ("overlap_ratio", "union_to_nominal") else dict(rel=1e-6, abs=1e-6)
+            assert r["features"][k] == pytest.approx(base["features"][k], **tol), (ref, k)
+        assert r["shape_label"] == base["shape_label"] and r["shape_kinds"] == base["shape_kinds"], ref
+    # raw: indices relative to layer 1, shown in camera coordinates (d = d_median + R0, a constant per corner)
+    raw = client.get(f"/bars/{eq}/{bar}?ref=raw").json()
+    assert abs(raw["layers"]["tx"][0]) < 1e-3 and abs(raw["layers"]["ty"][0]) < 1e-3
+    for c in base["layers"]["d"]:
+        delta = np.array(raw["layers"]["d"][c]) - np.array(base["layers"]["d"][c])
+        assert delta.std() < 1e-3, c
+    # mean 1…N: the first N layers average to zero; N beyond the bar = all layers
+    m50 = client.get(f"/bars/{eq}/{bar}?ref=mean&n=50").json()
+    assert m50["reference"]["n_layers"] == 50 and m50["reference"]["label"] == "기준 = 1~50층 평균"
+    assert abs(np.mean(m50["layers"]["tx"][:50])) < 1e-3 and abs(np.mean(m50["layers"]["d"]["l1_x"][:50])) < 1e-3
+    nl = len(base["layers"]["layer_idx"])
+    big = client.get(f"/bars/{eq}/{bar}?ref=mean&n=99999").json()
+    assert big["reference"]["n_layers"] == nl and big["reference"]["label"] == "기준 = 1~전체층 평균"
+    assert client.get(f"/bars/{eq}/{bar}?ref=mean").json()["reference"]["n_layers"] == nl
+    assert client.get(f"/bars/{eq}/{bar}?ref=nope").status_code == 422
+
+
+def test_heatmap_uses_the_same_reference(client, acceptance):
+    eq, _, _ = acceptance
+    m = client.get(f"/equipments/{eq}/matrix").json()
+    roll = m["rows"][0]["roll_id"]
+    med = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx"}).json()
+    mean = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx", "ref": "mean", "n": 10}).json()
+    assert med["reference"] == "기준 = 기존 (bar 중앙값)" and mean["reference"] == "기준 = 1~10층 평균"
+    v = [x for x in mean["values"][0][:10] if x is not None]
+    assert abs(sum(v) / len(v)) < 0.01 and mean["values"][0] != med["values"][0]
+    raw = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx", "ref": "raw"}).json()
+    assert raw["reference"].startswith("기준 = 측정값 그대로") and abs(raw["values"][0][0]) < 1e-3  # layer 1 = 0
+
+
+def test_view_settings_are_a_dataset_default_saved_only_on_request(client):
+    from app.store import store
+    ds = store.default()
+    assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "median", "n": None, "ma": 31}
+    r = client.put(f"/datasets/{ds}/view_settings", json={"ref": "mean", "n": 40, "ma": 51})
+    assert r.status_code == 200
+    assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "mean", "n": 40, "ma": 51}
+    assert client.put(f"/datasets/{ds}/view_settings", json={"ref": "mean", "ma": 4}).status_code == 422
+    assert client.get("/datasets/nope/view_settings").status_code == 404
+    client.put(f"/datasets/{ds}/view_settings", json={})

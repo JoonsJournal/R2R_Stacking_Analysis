@@ -257,21 +257,42 @@ class Store:
 store = Store()
 
 
-@lru_cache(maxsize=256)
-def bar_detail(uid: str, ref: str, n: int, key: str) -> dict:
-    """Layer displacements + decomposition for a reference choice. Cached per dataset key."""
+@lru_cache(maxsize=1024)
+def bar_layers(uid: str, ref: str, n: int | None, key: str) -> dict:
+    """Displacements from the chosen calculation reference (reference.REFERENCE_KINDS) and their
+    per-layer decomposition. The bar median is what the load stored; the others shift the
+    displacements by a per-corner constant. Cached per dataset key."""
+    from barshape import reference
     lay = store.layers[uid]
     d = np.stack([lay[c] for c in pipeline.L_COLUMNS], axis=1).reshape(-1, 4, 2)
-    if ref == "early":
-        # L' = FP − R0' = L − median(L[:n])  (outlier-cleaned layers)
-        d = d - np.median(d[: max(1, n)], axis=0, keepdims=True)
-        row = store.bf[store.bf.uid == uid].iloc[0]
-        nom = store.nominal_for(row["product"])
-        params = decompose.closed_form(d, nom.a, nom.b)
-    else:
-        params = {c: lay[c] for c in pipeline.LAYER_PARAM_COLUMNS}
-    return {"d": d, "params": params, "layer_idx": lay["layer_idx"], "outlier_corner": lay["outlier_corner"],
-            "grade": lay.get("grade")}
+    m = reference.reference_n(ref, n, len(d))
+    if ref == "median":
+        return {"d": d, "params": {c: lay[c] for c in pipeline.LAYER_PARAM_COLUMNS}, "n": m}
+    row = store.bf[store.bf.uid == uid].iloc[0]
+    nom = store.nominal_for(row["product"])
+    dr = d - reference.reference_shift(d, ref, n)
+    return {"d": dr, "params": decompose.closed_form(dr, nom.a, nom.b), "n": m}
+
+
+@lru_cache(maxsize=256)
+def bar_detail(uid: str, ref: str, n: int | None, key: str) -> dict:
+    """bar_layers + every index of that reference (features, shape label, BSI follow the reference;
+    None = the stored bar-median indices). raw shows camera coordinates FP′ = d + R0."""
+    lay = store.layers[uid]
+    base = bar_layers(uid, ref, n, key)
+    out = {"layer_idx": lay["layer_idx"], "outlier_corner": lay["outlier_corner"], "grade": lay.get("grade"),
+           "n": base["n"], "params": base["params"], "d": base["d"], "features": None}
+    if ref == "median":
+        return out
+    row = store.bf[store.bf.uid == uid].iloc[0]
+    nom = store.nominal_for(row["product"])
+    out["features"] = indices.bar_indices_subsets(lay["layer_idx"], base["params"], base["d"], nom.a, nom.b,
+                                                  nom.layer_pitch_mm)
+    if ref == "raw":  # camera coordinates: FP′ = d_R0 + R0 (design offset removed, no bar reference)
+        d0 = np.stack([lay[c] for c in pipeline.L_COLUMNS], axis=1).reshape(-1, 4, 2)
+        r0 = np.array([row[f"r0_{c}"] for c in pipeline.CH_NAMES], dtype=float).reshape(1, 4, 2)
+        out["d"] = d0 + r0
+    return out
 
 
 SKIP = {"equip_id", "bar_id", "roll_id", "epoch_id", "shape_label", "shape_kinds", "weak_kinds", "quality",
