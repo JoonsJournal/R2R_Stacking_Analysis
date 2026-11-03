@@ -90,7 +90,7 @@ class DatasetClient:
         from app.store import store
         path = url.split("?", 1)[0]
         if path.startswith(DATASET_ROUTES) and "dataset=" not in url and "dataset" not in (kw.get("params") or {}):
-            ds = store.default()
+            ds = store.default_id or store.default()  # in memory first: timing tests measure the server, not this
             if ds and kw.get("params") is not None:
                 kw["params"] = {**kw["params"], "dataset": ds}
             elif ds:  # appended to the url: httpx `params=` would replace a query already in it
