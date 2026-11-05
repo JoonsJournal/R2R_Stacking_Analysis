@@ -122,6 +122,9 @@ def test_still_stacking_window_is_a_setting(loaded):
     newest = max(r[ti] for r in rows)
     later = list(next(r for r in rows if r[ei] == "SEQ4"))
     later[ti] = newest + timedelta(minutes=60)
+    for k, v in (("equip_id", 99), ("equip_name", "SEQX"), ("roll", "X"), ("first_layer", 1), ("layer_no", 1),
+                 ("bar_no", 1), ("total_layer", 1)):  # a complete one-layer bar of another equipment
+        later[names.index(k)] = v
     more = rows + [tuple(later)]
     assert normalize.normalize(names, more, "test", f, in_progress_minutes=30)[1]["in_progress"] == []
     assert len(normalize.normalize(names, more, "test", f, in_progress_minutes=90)[1]["in_progress"]) == 1
