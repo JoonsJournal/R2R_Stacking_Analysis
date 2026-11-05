@@ -173,6 +173,8 @@ function Datasets() {
                   <span>{d.name}
                     {d.id === current && <span className="chip" style={{ marginLeft: 6 }}>보는 중</span>}
                     {d.default && <span className="chip" style={{ marginLeft: 6 }} title="처음 접속한 브라우저가 여는 데이터셋 (마지막으로 로드한 것)">기본</span>}
+                    {d.source === 'db' && <span className="chip" style={{ marginLeft: 6 }} title={`DB 사이트 ${d.site} · 시각 = ${d.tz ?? '사이트'} 현지`}>DB {d.site}</span>}
+                    {d.schema_version < 2 && <span className="chip warn" style={{ marginLeft: 6 }} data-testid="old-schema" title="v0.5 이전에 만든 데이터셋 — 다시 계산하면 새 형식이 됩니다">이전 버전</span>}
                   </span>
                 )}
               </td>
@@ -183,6 +185,7 @@ function Datasets() {
               </td>
               <td className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
                 {d.id !== current && <button className="btn sm" disabled={busy} onClick={() => nav(`/data?dataset=${encodeURIComponent(d.id)}`)}>이 데이터셋 보기</button>}
+                {d.schema_version < 2 && <button className="btn sm" disabled={busy} onClick={() => act(() => api.recompute(d.id))}>재계산</button>}
                 <button className="btn sm" disabled={busy} onClick={() => setEdit({ [d.id]: d.name })}>이름</button>
                 <button className="btn sm" disabled={busy} onClick={() => setDel(d)}>삭제</button>
               </td>

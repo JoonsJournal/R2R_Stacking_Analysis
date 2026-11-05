@@ -19,7 +19,7 @@ export function num(f: Record<string, unknown>, k: string): number {
   return typeof v === 'number' ? v : NaN;
 }
 
-export const FORMAT_KO: Record<string, string> = { synthetic_v0: '합성 9컬럼', stacker_fpvalue_v1: 'StackerLayerData FPValue' };
+export const FORMAT_KO: Record<string, string> = { synthetic_v0: '합성 9컬럼', stacker_fpvalue_v1: 'StackerLayerData FPValue', mssql_barsdata_v1: 'DB log.BarsData' };
 
 export function period(p: string[] | null | undefined): string {
   if (!p) return '기간 없음';

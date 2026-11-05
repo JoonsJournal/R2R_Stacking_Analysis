@@ -26,7 +26,7 @@ function DatasetSwitch() {
   if (!list) return <span className="chip">데이터셋 …</span>;
   if (!list.length) return <span className="chip warn" data-testid="no-dataset">활성 데이터셋 없음 · ① 에서 로드</span>;
   return (
-    <span className="row" style={{ gap: 6 }} title={mine ? `${FORMAT_KO[mine.format] ?? mine.format} · 파일 ${mine.n_files}개 — 이 브라우저에서만 바뀝니다` : ''}>
+    <span className="row" style={{ gap: 6 }} title={mine ? `${FORMAT_KO[mine.format] ?? mine.format} · ${mine.source === 'db' ? `DB ${mine.site} · 시각 = ${mine.tz ?? '사이트'} 현지 · bar ${mine.n_files}개` : `파일 ${mine.n_files}개`} — 이 브라우저에서만 바뀝니다` : ''}>
       <label htmlFor="ds" className="small">데이터셋</label>
       <select id="ds" className="select sm" value={current ?? ''} style={{ maxWidth: 360 }}
         onChange={(e) => nav(`/roll?dataset=${encodeURIComponent(e.target.value)}`)}>
