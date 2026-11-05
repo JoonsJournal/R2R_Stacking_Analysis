@@ -37,7 +37,7 @@ serve:
 # release zip: source + frontend/dist + run.bat/run.sh + .vscode → release/ (REF=v0.3.1 for an older tag)
 REF ?= HEAD
 bundle:
-	cd $(BACKEND) && $(UV) run python ../scripts/make_bundle.py --ref $(REF) $(if $(VERSION),--version $(VERSION),)
+	cd $(BACKEND) && $(UV) run python ../scripts/make_bundle.py --ref $(REF) $(if $(VERSION),--version $(VERSION),) $(if $(OFFLINE),--offline,)
 
 web:
 	cd $(FRONTEND) && npm run dev

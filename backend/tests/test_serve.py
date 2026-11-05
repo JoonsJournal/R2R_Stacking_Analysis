@@ -86,6 +86,23 @@ def test_bundle_check_requires_the_built_screen(tmp_path):
         assert len(problems) == 1 and "비밀 파일 포함" in problems[0] and leak in problems[0], leak
     assert mb.check_bundle(bundle("examples.zip", {**screen, "ports.json": work, "config/sites.example.yaml": "x"})) == []
     assert not mb.included("docker/compose.yml") and not mb.included("config/secrets.yaml") and mb.included("config/sites.example.yaml")
+    # offline bundle: requirements.txt, a Windows cp312 wheel for every requirement, the DB drivers
+    req = "numpy==2.5.4\npymssql==2.4.6\npython-tds==1.17.1\npyopenssl==26.4.0\ncryptography==50.0.2\npandas==3.1.0\n" \
+          "fastapi==0.162.0\nuvicorn==0.54.0\n"
+    whl = {f"wheels/{w}": "x" for w in (
+        "numpy-2.5.4-cp312-cp312-win_amd64.whl", "pymssql-2.4.6-cp312-cp312-win_amd64.whl", "python_tds-1.17.1-py3-none-any.whl",
+        "pyopenssl-26.4.0-py3-none-any.whl", "cryptography-50.0.2-cp311-abi3-win_amd64.whl", "pandas-3.1.0-cp312-cp312-win_amd64.whl",
+        "fastapi-0.162.0-py3-none-any.whl", "uvicorn-0.54.0-py3-none-any.whl")}
+    full = {**screen, "ports.json": work, "wheels/requirements.txt": req, **whl}
+    assert mb.check_bundle(bundle("offline.zip", full)) == []
+    no_req = {k: v for k, v in full.items() if k != "wheels/requirements.txt"}
+    assert mb.check_bundle(bundle("offline_noreq.zip", no_req)) == ["wheels/requirements.txt 없음"]
+    no_drv = {k: v for k, v in full.items() if "pymssql" not in k}
+    problems = mb.check_bundle(bundle("offline_nodrv.zip", {**no_drv, "wheels/requirements.txt": req}))
+    assert any("wheel 없는 의존성 ['pymssql']" in x for x in problems) and any("필수 wheel 없음" in x for x in problems)
+    mac = {**full, "wheels/numpy-2.5.4-cp312-cp312-macosx_11_0_arm64.whl": "x"}
+    assert any("Windows x86-64" in x for x in mb.check_bundle(bundle("offline_mac.zip", mac)))
+    assert mb.check_bundle(bundle("plain.zip", {**screen, "ports.json": work}), offline=True) == ["wheels/requirements.txt 없음"]
 
 
 def test_make_bundle_fails_without_frontend_build(tmp_path, monkeypatch):
