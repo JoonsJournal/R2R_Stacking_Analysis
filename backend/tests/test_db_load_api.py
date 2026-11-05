@@ -90,9 +90,64 @@ def test_other_site_never_joins_the_dataset(client, monkeypatch):
     d["sites"]["other"] = d["sites"]["test"]  # a second site (same test server)
     (cfg / "sites.yaml").write_text(json.dumps(d), encoding="utf-8")
     monkeypatch.setenv("R2R_DB_PW_OTHER", _password())
-    s = _wait(c, c.post("/sites/other/load", json={**DAY2, "equips": ["SEQ6"], "dataset": first["id"]}).json()["job_id"])
+    chk = c.post("/sites/other/merge_check", json={**DAY2, "dataset": first["id"]}).json()
+    assert not chk["ok"] and "다른 사이트(test)" in chk["reasons"][0] and chk["target"]["id"] == first["id"]
+    r = c.post("/sites/other/load", json={**DAY2, "equips": ["SEQ6"], "dataset": first["id"]})
+    assert r.status_code == 409 and "다른 사이트" in r.json()["detail"]
+    s = _wait(c, c.post("/sites/other/load", json={**DAY2, "equips": ["SEQ6"], "new_dataset": True}).json()["job_id"])
     assert s["status"] == "done" and s["summary"]["dataset_id"] != first["id"]
     assert next(x for x in c.get("/datasets").json() if x["id"] == s["summary"]["dataset_id"])["site"] == "other"
+
+
+DAY1 = {"from": "2026-11-02T00:00:00", "to": "2026-11-02T23:59:59"}
+DAY3 = {"from": "2026-11-04T00:00:00", "to": "2026-11-04T23:59:59"}
+
+
+def test_merge_counts_new_updated_skipped_and_checks(client, monkeypatch):
+    """11/2 → add 11/3 → 11/3 again → 11/4 → the still-stacking bar grows → 11/4 again = 1 updated."""
+    c, truth, cfg = client
+    mod = __import__("dbtest").seed_module()
+    mod.e2e_reset()
+    d = json.loads((cfg / "sites.yaml").read_text(encoding="utf-8"))
+    d["sites"]["merge"] = {**d["sites"]["test"], "table": mod.E2E_TABLE}
+    (cfg / "sites.yaml").write_text(json.dumps(d), encoding="utf-8")
+    monkeypatch.setenv("R2R_DB_PW_MERGE", _password())
+    n_bars = lambda rolls: sum(len(r["bars"]) for r in rolls)  # noqa: E731
+    touching = lambda w: [r for r in truth["rolls"] if r["first_time"] <= w["to"] and r["last_time"] >= w["from"]]  # noqa: E731
+
+    def load(w, **kw):
+        s = _wait(c, c.post("/sites/merge/load", json={**w, **kw}).json()["job_id"])
+        assert s["status"] == "done", s["error"]
+        return s
+    s = load({**DAY1, "models": ["MODEL-Y"]}, new_dataset=True)
+    ds = s["summary"]["dataset_id"]
+    # a model the dataset does not have → the screen asks; another engine → refused
+    chk = c.post("/sites/merge/merge_check", json={**DAY2, "dataset": ds}).json()
+    assert chk["ok"] and chk["new_models"] == ["MODEL-X"] and chk["target"]["name"].startswith("merge 2026-11-02")
+    s = load(DAY1, dataset=ds)  # MODEL-X rolls of 11/2 join; MODEL-Y ones are skipped
+    one = [r for r in touching(DAY1)]
+    assert s["summary"]["merge"] == {"new": n_bars([r for r in one if r["equip"] == "SEQ5"]), "updated": 0,
+                                     "skipped": n_bars([r for r in one if r["equip"] != "SEQ5"])}
+    # 11/3: only the SEQ4 roll across midnight (read whole by both days) is already there
+    s = load(DAY2, dataset=ds)
+    both = [r for r in touching(DAY2) if r in one]
+    assert s["summary"]["merge"] == {"new": n_bars(touching(DAY2)) - n_bars(both), "updated": 0, "skipped": n_bars(both)}
+    s = load(DAY2, dataset=ds)
+    assert s["summary"]["merge"] == {"new": 0, "updated": 0, "skipped": n_bars(touching(DAY2))}
+    load(DAY3, dataset=ds)
+    tl = c.get(f"/timeline?dataset={ds}").json()
+    assert sum(len(e["rolls"]) for e in tl["equipments"]) == len(truth["rolls"])
+    assert mod.e2e_append() == mod.N_LAYERS - 64
+    s = load(DAY3, dataset=ds)
+    assert s["summary"]["merge"] == {"new": 0, "updated": 1, "skipped": n_bars(touching(DAY3)) - 1}
+    # another engine version → refused with the reason
+    p = dbapi.jobmod.store.registry.path(ds) / "dataset.json"
+    info = json.loads(p.read_text(encoding="utf-8"))
+    p.write_text(json.dumps({**info, "cache_key": "old"}), encoding="utf-8")
+    chk = c.post("/sites/merge/merge_check", json={**DAY2, "dataset": ds}).json()
+    assert not chk["ok"] and "엔진 버전" in chk["reasons"][0]
+    assert c.post("/sites/merge/load", json={**DAY2, "dataset": ds}).status_code == 409
+    p.write_text(json.dumps(info), encoding="utf-8")
 
 
 def test_cancel_and_failed_login_say_why_without_the_password(client, monkeypatch):

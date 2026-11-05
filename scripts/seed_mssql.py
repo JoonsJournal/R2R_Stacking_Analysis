@@ -244,7 +244,8 @@ def e2e_append(host: str = "127.0.0.1", port: int = 11433) -> int:
            f"CASE WHEN n.k % 2 = 1 THEN 'true' ELSE 'false' END, {sel} "
            f"FROM {E2E_TABLE} r CROSS JOIN (SELECT TOP ({N_LAYERS}) ROW_NUMBER() OVER (ORDER BY (SELECT 1)) AS k "
            f"FROM sys.all_objects) n "
-           f"WHERE r.EquipmentName = 'SEQ6' AND r.Roll = '23' AND r.LAYER_NO = 64 AND n.k > 64")
+           f"WHERE r.EquipmentName = 'SEQ6' AND r.Roll = '23' AND r.LAYER_NO = 64 AND n.k > 64 AND r.BAR_NO = "
+           f"(SELECT MAX(BAR_NO) FROM {E2E_TABLE} WHERE EquipmentName = 'SEQ6' AND Roll = '23')")
     with _connect(host, port) as c:
         cur = c.cursor()
         cur.execute(sql)

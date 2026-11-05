@@ -137,6 +137,13 @@ def rows_sql(site: Site, f: Filter, pairs: list[tuple] | None, after_index: int,
     return sql, [after_index, *params]
 
 
+def models_sql(site: Site, f: Filter) -> tuple[str, list]:
+    """Models with a row in the period (merge check: a model the dataset does not have yet)."""
+    where, params = _filters(site, f, f.t_from, f.t_to)
+    m = ident(site.col("model"))
+    return f"SELECT DISTINCT {m} FROM {table(site)} WHERE {' AND '.join(where)}", params
+
+
 def catalog_sql(site: Site, since: datetime) -> tuple[str, list]:
     """Equipments and models seen since `since` (for the ① filter lists)."""
     sql = (f"SELECT {ident(site.col('equip_name'))}, {ident(site.col('model'))}, COUNT(*), MAX({ident(site.col('time'))}) "

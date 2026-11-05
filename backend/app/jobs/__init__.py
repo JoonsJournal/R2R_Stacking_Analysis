@@ -67,6 +67,7 @@ class Job:
     finished: float | None = None
     summary: dict = field(default_factory=dict)
     files: list = field(default_factory=list)  # per-file report rows
+    merge: dict = field(default_factory=dict)  # {new, updated, skipped} once duplicates are checked
     files_elsewhere: list = field(default_factory=list)  # loaded files also present in other datasets
     cancel: bool = False
     raws: dict = field(default_factory=dict)  # content_hash -> RawFile (for conflict resolution)
@@ -125,7 +126,7 @@ class Job:
                 "stages": [{"key": k, "title": t, "state": self.stage_state[k],
                             "n": self.stage_n if k == self.stage else None,
                             "total": self.stage_total if k == self.stage else None} for k, t in self.stages],
-                "source": self.source, "transfer": dict(self.transfer) or None,
+                "source": self.source, "transfer": dict(self.transfer) or None, "merge": dict(self.merge) or None,
                 "progress": round(p, 4), "stage_progress": (self.stage_n / self.stage_total) if self.stage_total else None,
                 "current": self.current, "n": self.stage_n, "total": self.stage_total,
                 "elapsed_s": round(elapsed, 1), "eta_s": None if eta is None else round(eta, 1),
@@ -190,6 +191,37 @@ jobs = JobManager()
 
 
 # ---------------------------------------------------------------- the nine stages
+
+class MergeRefused(ValueError):
+    pass
+
+
+def merge_problems(ds_id: str, site_id: str) -> tuple[dict | None, list[str]]:
+    """(dataset info, reasons a DB load of `site_id` may not be added to it). New equipments are fine
+    (camera layouts are per equipment); a model the dataset lacks is asked about by the caller."""
+    p = store.registry.path(ds_id)
+    if not (p / "dataset.json").exists():
+        return None, [f"데이터셋 {ds_id} 가 없습니다"]
+    info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
+    why = []
+    if info.get("source") != "db":
+        why.append("파일로 만든 데이터셋입니다 — DB 데이터는 DB 데이터셋에만 추가할 수 있습니다")
+    elif info.get("site") != site_id:
+        why.append(f"다른 사이트({info.get('site')}) 의 데이터셋입니다 — 사이트마다 데이터셋을 나눕니다")
+    if int(info.get("schema_version") or 1) < dataset.SCHEMA_VERSION:
+        why.append("이전 버전 데이터셋입니다 — ① 목록에서 [재계산] 후 추가하세요")
+    elif info.get("cache_key") != dataset.engine_key(store.load_meta(), info.get("format", "")):
+        why.append("분석 엔진 버전이 다릅니다 — ① 목록에서 [재계산] 후 추가하세요")
+    return info, why
+
+
+def dataset_products(ds_id: str) -> set[str]:
+    f = store.registry.path(ds_id) / "segments.parquet"
+    if not f.exists():
+        return set()
+    import pandas as pd
+    return {str(x) for x in pd.read_parquet(f, columns=["product"])["product"].dropna().unique()}
+
 
 def _file_row(source: str, status: str, reason: str = "", raw: formats.RawFile | None = None, **kw) -> dict:
     row = {"source": source, "status": status, "reason": reason, "format": "", "equip": "", "product": "", "bar": "",
@@ -350,10 +382,11 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
             if base is not None and base.fmt != fmt:
                 job.log("info", f"선택한 데이터셋 '{base.info['name']}' 은 형식이 {base.fmt} 라서 {fmt} 파일은 새 데이터셋으로")
                 base = None
-            elif base is not None and job.source == "db" and base.info.get("site") != job.db.get("site"):
-                # D0 decision 2: sites never share a dataset (time zones and equipment numbering differ)
-                job.log("info", f"선택한 데이터셋 '{base.info['name']}' 은 사이트 {base.info.get('site')} 라서 새 데이터셋으로")
-                base = None
+            elif base is not None and job.source == "db":
+                # D0 decision 2 (11/7): another site / a file dataset / another engine is refused, never mixed
+                _, why = merge_problems(job.dataset_id, job.db.get("site"))
+                if why:
+                    raise MergeRefused(f"'{base.info['name']}' 에 추가할 수 없습니다 — {'; '.join(why)}")
         if base is None:
             if job.source == "db":
                 flt = job.db["filter"]
@@ -391,6 +424,12 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
             elif any(r.content_hash in {o["content_hash"] for o in c["options"]} for c in res.conflicts):
                 job.files.append(_file_row(r.source, "conflict_dropped", "충돌: 다른 버전 채택", r))
         targets.append((base, res))
+        n_upd = len(res.replace_hashes)
+        job.merge = {"new": len(res.accepted) - n_upd, "updated": n_upd,
+                     "skipped": len(res.already_loaded) + len(res.duplicates)}
+        if base.info.get("files"):
+            job.log("info", f"추가 대상 '{base.info['name']}': 신규 {job.merge['new']} / 갱신 {n_upd} / "
+                            f"중복 건너뜀 {job.merge['skipped']}")
         job.step(len(targets))
     if any(res.conflicts for _, res in targets):
         job.warn_stage()
@@ -446,12 +485,23 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
         v = store.activate(main_ds)
         job.step(len(results), current="리본·풀링·히트맵 사전 집계")
         with store.using(v):
-            aggregate.precompute()
+            aggregate.precompute(affected if (affected := _affected(results)) is not None else None)
 
     # 9) summary
     job.enter("done", 1)
     job.summary = summarize(job, results, n_ng)
     job.step(1)
+
+
+def _affected(results) -> list[str] | None:
+    """Equipments a merge touched (new or replaced bars); None = a new dataset (all)."""
+    eqs: set[str] = set()
+    for base, res, _, changed in results:
+        if not base.info.get("files"):
+            return None
+        if changed:
+            eqs |= {r.equip for r in res.accepted}
+    return sorted(eqs)
 
 
 def summarize(job: Job, results, n_ng: int) -> dict:
@@ -494,7 +544,7 @@ def summarize(job: Job, results, n_ng: int) -> dict:
         job.log("warn", f"{product}: 모델 설계값 파일 없음 — 기본 설계값 사용 중 (pattern_nominal/default.json)")
     main = datasets_[-1]["id"] if datasets_ else None
     return {
-        "uploaded_at": job.uploaded_at, "dataset_id": main,
+        "uploaded_at": job.uploaded_at, "dataset_id": main, "merge": dict(job.merge) or None,
         "elapsed_s": round(time.time() - job.started, 2),
         "files": st,
         "n_valid_bars": int((nb.status == "valid").sum()) if nb is not None else 0,

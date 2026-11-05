@@ -140,10 +140,40 @@ async def catalog(site_id: str, days: int = 30):
     return await asyncio.to_thread(_with_cursor, site_id, run)
 
 
+class MergeCheck(DbFilter):
+    dataset: str
+
+
+@router.post("/sites/{site_id}/merge_check")
+async def merge_check(site_id: str, body: MergeCheck):
+    """Can a load of this filter be added to `dataset`? Reasons when not; models it does not have yet
+    (other lever arms — the screen asks before going on)."""
+    site(site_id)
+    info, why = jobmod.merge_problems(body.dataset, site_id)
+    target = None if info is None else {"id": info["id"], "name": info["name"], "period": info.get("period"),
+                                        "n_bars": info.get("n_bars", 0), "site": info.get("site")}
+    if why:
+        return {"ok": False, "reasons": why, "new_models": [], "target": target}
+    f = body.query()
+
+    def run(cur, s):
+        sql, p = query.models_sql(s, f)
+        query.assert_nolock(sql)
+        cur.execute(sql, tuple(p))
+        return sorted({str(r[0]) for r in cur.fetchall()})
+    models = await asyncio.to_thread(_with_cursor, site_id, run)
+    have = jobmod.dataset_products(body.dataset)
+    return {"ok": True, "reasons": [], "new_models": [m for m in models if m not in have], "target": target}
+
+
 @router.post("/sites/{site_id}/load")
 def load_site(site_id: str, body: DbLoad):
     connectable(site_id)  # unknown site / no password → 404 / 422 before queueing
     body.query()
+    if body.dataset and not body.new_dataset:
+        _, why = jobmod.merge_problems(body.dataset, site_id)
+        if why:
+            raise HTTPException(409, "추가할 수 없습니다 — " + "; ".join(why))
     job = jobmod.jobs.create([], source="db", db={"site": site_id, "filter": body.jsonable()},
                              dataset_id=body.dataset, force_new=body.new_dataset, new_dataset_name=body.new_dataset_name)
     jobmod.jobs.start(job)
