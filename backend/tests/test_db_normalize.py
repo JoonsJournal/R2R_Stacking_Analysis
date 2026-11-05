@@ -103,7 +103,8 @@ def test_roll_complete_keeps_whole_rolls_touching_the_period():
     got = sorted({(r.equip, r.roll.split("@")[0], r.roll.split("@")[1]) for r in raws})
     want = sorted((k.split("|")[0], k.split("|")[1], datetime.fromisoformat(k.split("|")[2]).strftime("%Y%m%dT%H%M"))
                   for k in w["rolls_complete"])
-    assert got == want and rep["dropped_outside_period"] > 0  # same Roll value on other days dropped
+    # step 2 reads only the instance windows: other days of the same Roll value are never read
+    assert got == want and rep["dropped_outside_period"] == 0
     across = [r for r in raws if r.equip == "SEQ4" and r.roll.startswith("2@")]
     assert sorted(r.bar_no for r in across) == [1, 2, 3, 4, 5, 6]  # from bar 1 although it began on day 1
 

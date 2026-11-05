@@ -118,3 +118,26 @@ def test_preview_counts_rolls_across_midnight_on_every_equipment():
         starts = sum(1 for r in truth["rolls"] if datetime.fromisoformat(r["first_time"]) >= day2)
         assert pv.n_rolls == starts + 3 == len(truth["rolls"]) and pv.n_equips == 3
     c.close()
+
+
+@needs_db
+@pytest.mark.parametrize("day", [2, 3, 4])
+def test_roll_complete_reads_only_the_touching_instances(day):
+    """Preview rows = rows of the roll instances touching the day (no other day of a repeated Roll
+    value), and every row fetched ends up in a bar."""
+    from barshape.dbsource import normalize
+    site, truth = seeded()
+    t0 = datetime(2026, 11, day)
+    f = query.Filter(t0, t0 + timedelta(days=1) - timedelta(seconds=1))
+    touching = [r for r in truth["rolls"] if datetime.fromisoformat(r["first_time"]) <= f.t_to
+                and datetime.fromisoformat(r["last_time"]) >= f.t_from]
+    want_rows = sum(sum(b["runs"]) for r in touching for b in r["bars"])
+    c, _ = conn.connect(site.target)
+    cur = c.cursor()
+    pv = query.preview(cur, site, f)
+    names, rows = fetch.fetch(cur, site, f, pv)
+    c.close()
+    assert pv.rows == len(rows) == want_rows and pv.n_rolls == len(touching) == len(pv.pairs)
+    assert pv.est_bytes == want_rows * query.row_bytes(site)
+    raws, rep = normalize.normalize(names, rows, "test", f)
+    assert rep["dropped_outside_period"] == 0 and len(raws) == sum(len(r["bars"]) for r in touching)

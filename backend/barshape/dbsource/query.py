@@ -3,9 +3,12 @@
 Filters: equipments (EquipmentName, exact, several), models (Model, partial match, several), period
 [from, to] on the site's local Time. Boundary option (D0 decision: default "roll complete"):
   roll_complete  rolls with at least one row in the period come in whole — step 1 finds the
-                 (EquipmentId, Roll) pairs in the period, step 2 reads their rows within
-                 [from − lookback, to + lookahead] (Roll values may repeat over time; the rows are
-                 split into roll instances by FIRST_LAYER afterwards, see normalize)
+                 (EquipmentId, Roll) pairs in the period and their FIRST_LAYER times within
+                 [from − lookback, to + lookahead]; step 2 reads, per roll instance touching the
+                 period, only [its FIRST_LAYER time, the next FIRST_LAYER time of the same pair)
+                 (Roll values repeat over time: other instances of the pair are not read). A pair
+                 whose rows in the period continue a roll begun earlier starts at its latest
+                 FIRST_LAYER before the period (no start within lookback → from − lookback).
   time           only the rows inside the period
 Parameters use %s (pymssql and python-tds). Identifiers come from the site configuration and are
 bracket-quoted.
@@ -20,7 +23,7 @@ from datetime import datetime, timedelta
 from .sites import Site
 
 BOUNDARIES = ("roll_complete", "time")
-ROLL_PAIRS_PER_QUERY = 200  # (EquipmentId = … AND Roll = …) OR … terms per statement
+ROLL_PAIRS_PER_QUERY = 200  # (EquipmentId = … AND Roll = … [AND Time window]) OR … terms per statement
 
 
 @dataclass(frozen=True)
@@ -107,14 +110,54 @@ def rolls_in_period(rows: list[tuple]) -> int:
     return n + sum(1 for lo, first in per_eq.values() if lo is not None and (first is None or lo < first))
 
 
+def starts_sql(site: Site, f: Filter, pairs: list[tuple]) -> tuple[str, list]:
+    """Step 1b: FIRST_LAYER times of these (EquipmentId, Roll) pairs within the read window."""
+    t0, t1 = window(f)
+    where, params = _filters(site, f, t0, t1)
+    e_c, r_c, tc = ident(site.col("equip_id")), ident(site.col("roll")), ident(site.col("time"))
+    where.append(f"{ident(site.col('first_layer'))} = 1")
+    where.append("(" + " OR ".join(f"({e_c} = %s AND {r_c} = %s)" for _ in pairs) + ")" if pairs else "1 = 0")
+    for e, r in pairs:
+        params += [e, r]
+    return f"SELECT {e_c}, {r_c}, {tc} FROM {table(site)} WHERE {' AND '.join(where)}", params
+
+
+def instance_windows(step1: list[tuple], starts: dict[tuple, list], f: Filter) -> list[tuple]:
+    """(equip, roll, from, to | None) per roll instance touching the period: from = its FIRST_LAYER
+    time, to = the next FIRST_LAYER time of the same pair (exclusive; None = up to the read window).
+    step1 rows: (equip, roll, starts in period, min time in period, first start in period)."""
+    lo = window(f)[0]
+    out = []
+    for e, r, _, t_min, t_first in step1:
+        s = sorted(starts.get((e, r), []))
+        firsts = [t for t in s if f.t_from <= t <= f.t_to]
+        if t_first is None or (t_min is not None and t_min < t_first):  # continues a roll begun earlier
+            before = [t for t in s if t < f.t_from]
+            firsts.insert(0, before[-1] if before else lo)
+        for a in firsts:
+            nxt = next((t for t in s if t > a), None)
+            out.append((e, r, a, nxt))
+    return out
+
+
 def _rows_where(site: Site, f: Filter, pairs: list[tuple] | None) -> tuple[list[str], list]:
+    """pairs: (equip, roll) — the whole read window — or (equip, roll, from, to | None) instance windows."""
     t0, t1 = window(f)
     where, params = _filters(site, f, t0, t1)
     if f.boundary == "roll_complete":
-        terms = [f"({ident(site.col('equip_id'))} = %s AND {ident(site.col('roll'))} = %s)" for _ in pairs or []]
+        e_c, r_c, tc = ident(site.col("equip_id")), ident(site.col("roll")), ident(site.col("time"))
+        terms = []
+        for p in pairs or []:
+            term = f"{e_c} = %s AND {r_c} = %s"
+            params += [p[0], p[1]]
+            if len(p) == 4:
+                term += f" AND {tc} >= %s"
+                params.append(p[2])
+                if p[3] is not None:
+                    term += f" AND {tc} < %s"
+                    params.append(p[3])
+            terms.append(f"({term})")
         where.append("(" + " OR ".join(terms) + ")" if terms else "1 = 0")
-        for e, r in pairs or []:
-            params += [e, r]
     return where, params
 
 
@@ -191,7 +234,7 @@ class Preview:
     index_min: int | None
     index_max: int | None
     est_bytes: int
-    pairs: list[tuple] = field(default_factory=list)
+    pairs: list[tuple] = field(default_factory=list)  # roll_complete: (equip, roll, from, to | None) instance windows
 
     def public(self) -> dict:
         return {"rows": self.rows, "t_min": self.t_min.isoformat() if self.t_min else None,
@@ -208,7 +251,16 @@ def preview(cur, site: Site, f: Filter) -> Preview:
     step1 = cur.fetchall()
     n_rolls = rolls_in_period(step1)
     if f.boundary == "roll_complete":
-        pairs = [(r[0], r[1]) for r in step1]
+        starts: dict[tuple, list] = {}
+        for chunk in pair_chunks([(r[0], r[1]) for r in step1]):
+            if not chunk:
+                continue
+            sql, p = starts_sql(site, f, chunk)
+            assert_nolock(sql)
+            cur.execute(sql, tuple(p))
+            for e, r, t in cur.fetchall():
+                starts.setdefault((e, r), []).append(t)
+        pairs = instance_windows(step1, starts, f)
     total, t_min, t_max, n_eq, i_min, i_max = 0, None, None, 0, None, None
     eq_ids: set = set()
     for chunk in pair_chunks(pairs) if f.boundary == "roll_complete" else [None]:
@@ -222,6 +274,6 @@ def preview(cur, site: Site, f: Filter) -> Preview:
         i_min = imin if i_min is None or (imin is not None and imin < i_min) else i_min
         i_max = imax if i_max is None or (imax is not None and imax > i_max) else i_max
         n_eq = max(n_eq, int(ne or 0))
-        eq_ids |= {e for e, _ in chunk or []}
+        eq_ids |= {p[0] for p in chunk or []}
     return Preview(rows=total, t_min=t_min, t_max=t_max, n_equips=len(eq_ids) or n_eq, n_rolls=n_rolls,
                    index_min=i_min, index_max=i_max, est_bytes=total * row_bytes(site), pairs=pairs)
