@@ -21,10 +21,12 @@ if [ -n "$secret_files" ]; then
 fi
 
 # 3) password-looking values in the staged text (connection strings, password: <value>);
-#    code that passes a variable along (password=t.password, password=_password()) is fine
+#    code that passes a variable along (password=t.password, password=_password()) and words
+#    without a digit or symbol ("no password: refused") are fine
 leak=$(git diff --cached -U0 --diff-filter=ACMR -- . ':(exclude)scripts/hooks/pre-commit' \
   | grep -E '^\+' | grep -v '^+++' \
   | grep -iE '(password|passwd|pwd|secret|_PW_[A-Z0-9_]+)[[:space:]]*[:=][[:space:]]*["'"'"']?[^[:space:]"'"'"'$<{}]{6,}' \
+  | grep -iE '(password|passwd|pwd|secret|_PW_[A-Z0-9_]+)[[:space:]]*[:=][[:space:]]*["'"'"']?[^[:space:]"'"'"'$<{}]*[0-9!@#%^&*~+]' \
   | grep -viE 'password[[:space:]]*[:=][[:space:]]*["'"'"']?(\*+|<|\$\{|\$\(|None|null|""|'"''"'|example|changeme|your)' \
   | grep -vE '(password|passwd|pwd|secret)[[:space:]]*[:=][[:space:]]*([A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+|[A-Za-z_][A-Za-z0-9_.]*\(|[A-Za-z_][A-Za-z0-9_]*[,)])' )
 if [ -n "$leak" ]; then
