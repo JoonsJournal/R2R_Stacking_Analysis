@@ -1,0 +1,244 @@
+"""DB check for one site of config/sites.yaml — run it first on a new PC / server:
+
+    uv run python -m barshape.dbcheck <site>        (from backend/; --config DIR = another config folder)
+
+Steps, each with OK / 실패 and what to do when it fails:
+  1 TCP reach of host:port          (firewall / network)
+  2 login                           (driver, encryption, latency, server version — account, database, TLS)
+  3 table and columns               (INFORMATION_SCHEMA vs the sites.yaml `columns:` mapping and type hints)
+  4 rows in the last hour / day     (NOLOCK; equipments and models of the last day)
+  5 one sample bar                  (camera count, ENABLE share per channel, AB_STACK, TOTAL_LAYER —
+                                     configuration values only, no measured values are printed)
+Exit code = number of the first failed step (0 = all OK, 10 = sites.yaml unreadable / no such site). The password is never printed: errors are
+scrubbed by dbsource.conn and the site is shown through Site.public().
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import socket
+import sys
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from .dbsource import conn, normalize, query, sites
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = 10  # exit code: the site configuration itself is wrong
+
+# type families: a column whose type is in the same family as its hint reads the same way
+FAMILIES = {
+    "int": {"bigint", "int", "smallint", "tinyint"},
+    "float": {"float", "real", "decimal", "numeric", "money", "smallmoney"},
+    "char": {"nvarchar", "varchar", "nchar", "char", "ntext", "text"},
+    "time": {"datetime2", "datetime", "smalldatetime", "datetimeoffset", "date"},
+    "bit": {"bit", "tinyint", "smallint", "int"},
+}
+
+
+def family(t: str) -> str | None:
+    base = t.lower().split("(")[0].strip()
+    if base == "bit":
+        return "bit"
+    return next((k for k, v in FAMILIES.items() if base in v and k != "bit"), None)
+
+
+def compatible(hint: str, actual: str) -> bool:
+    fh = family(hint)
+    return fh is None or actual.lower() in FAMILIES[fh]
+
+
+class Report:
+    def __init__(self, out=None):
+        self.out = out or sys.stdout
+        self.failed: int | None = None
+
+    def line(self, s: str = "") -> None:
+        print(s, file=self.out, flush=True)
+
+    def ok(self, n: int, title: str, detail: str) -> None:
+        self.line(f"[{n}] {title} … OK — {detail}")
+
+    def fail(self, n: int, title: str, why: str, todo: list[str]) -> int:
+        self.line(f"[{n if n != CONFIG else '설정'}] {title} … 실패 — {why}")
+        for t in todo:
+            self.line(f"    조치: {t}")
+        self.failed = n
+        return n
+
+    def warn(self, s: str) -> None:
+        self.line(f"    주의: {s}")
+
+
+def _schema_table(site: sites.Site) -> tuple[str, str]:
+    return tuple(site.table.split(".", 1)) if "." in site.table else ("dbo", site.table)  # type: ignore[return-value]
+
+
+def check(site_id: str, config_dir: Path, out=None) -> int:
+    r = Report(out)
+    sy = config_dir / "sites.yaml"
+    r.line(f"R2R DB 점검 — 사이트 '{site_id}' · 설정 {sy}")
+    try:
+        all_sites, _ = sites.load(config_dir)
+    except sites.SiteError as e:
+        return r.fail(CONFIG, "설정 읽기", str(e), [f"{sy} 를 고친 뒤 다시 실행"])
+    s = next((x for x in all_sites if x.id == site_id), None)
+    if s is None:
+        ids = ", ".join(x.id for x in all_sites) or "없음"
+        return r.fail(CONFIG, "설정 읽기", f"sites.yaml 에 '{site_id}' 가 없습니다 (있는 사이트: {ids})",
+                      [f"{sy} 의 sites: 아래에 {site_id}: 항목 추가 (예시: {config_dir / 'sites.example.yaml'})"])
+    p = s.public()
+    r.line(f"    {p['name']} · {p['host']}:{p['port']} · DB {p['database']} · 테이블 {p['table']} · 시간대 {p['tz']}")
+
+    # 1 TCP
+    t0 = time.perf_counter()
+    try:
+        with socket.create_connection((s.target.host, s.target.port), timeout=5):
+            pass
+    except OSError as e:
+        return r.fail(1, "TCP 도달", f"{s.target.host}:{s.target.port} 에 연결할 수 없음 ({type(e).__name__}: {e})", [
+            f"이 PC(서버)에서 PowerShell: Test-NetConnection {s.target.host} -Port {s.target.port}",
+            "TcpTestSucceeded : False 이면 IT 에 방화벽 허용 요청 (이 PC → DB 서버 TCP "
+            f"{s.target.port}, SQL Server)",
+            f"호스트·포트가 맞는지 {sy} 의 sites.{site_id}.host / port 확인"])
+    r.ok(1, "TCP 도달", f"{s.target.host}:{s.target.port} ({(time.perf_counter() - t0) * 1000:.0f} ms)")
+
+    # 2 login
+    try:
+        full = sites.with_password(s, config_dir)
+    except sites.SiteError as e:
+        return r.fail(2, "로그인", str(e), [
+            f"{config_dir / 'secrets.yaml'} 에 '{site_id}: <비밀번호>' 한 줄 (예시: secrets.example.yaml) 또는 "
+            f"환경변수 R2R_DB_PW_{site_id.upper()}", "sites.yaml 에는 비밀번호를 쓰지 않습니다"])
+    res = conn.test(full.target)
+    if not res["ok"]:
+        err = res["error"] or ""
+        todo = []
+        if "Login failed" in err or "18456" in err:
+            todo.append(f"계정(sites.{site_id}.user) 과 secrets.yaml 의 비밀번호 확인 — DBA 에게 읽기 권한 계정 확인")
+        if "Cannot open database" in err or "4060" in err:
+            todo.append(f"DB 이름 sites.{site_id}.database 확인 (계정에 그 DB 권한이 있는지)")
+        if any(k in err.lower() for k in ("ssl", "tls", "certificate", "encrypt")):
+            todo.append(f"TLS: pytds 는 sites.{site_id}.cafile 에 서버 인증서(CA) 경로가 필요할 수 있음 — "
+                        "pymssql 은 자동 협상")
+        if not todo:
+            todo.append("드라이버별 오류(위)를 IT/DBA 에 전달 — 서버 이름·포트·계정 확인")
+        return r.fail(2, "로그인", err[:400], todo)
+    r.ok(2, "로그인", f"드라이버 {res['driver']} · {'암호화' if res['encrypted'] else '암호화 안 함'} · "
+                    f"{res['latency_ms']} ms · SQL Server {res['server_version']}")
+    if not res["encrypted"]:
+        r.warn("세션이 암호화되지 않았습니다 — 회사 보안 규정 확인")
+
+    c, _ = conn.connect(full.target)
+    try:
+        cur = c.cursor()
+        # 3 table / columns
+        schema, tab = _schema_table(s)
+        sql = ("SELECT COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WITH (NOLOCK) "
+               "WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s")
+        query.assert_nolock(sql)
+        cur.execute(sql, (schema, tab))
+        have = {str(n).upper(): str(t) for n, t in cur.fetchall()}
+        if not have:
+            return r.fail(3, "테이블·컬럼", f"테이블 {s.table} 이 없거나 볼 권한이 없음", [
+                f"{sy} 의 sites.{site_id}.table (스키마.테이블, 예: log.BarsData) 확인",
+                "계정에 그 테이블 SELECT 권한이 있는지 DBA 확인"])
+        missing, wrong = [], []
+        need = [(k, c_.name, c_.type) for k, c_ in s.columns.items()]
+        for i, dx, dy, en in s.fp_columns():
+            need += [(f"fp{i}_dx", dx, "float"), (f"fp{i}_dy", dy, "float"), (f"fp{i}_enable", en, "bit")]
+        for key, name, hint in need:
+            actual = have.get(name.upper())
+            if actual is None:
+                missing.append(f"{key} → {name}")
+            elif not compatible(hint, actual):
+                wrong.append(f"{key} → {name}: 테이블 {actual}, 매핑 힌트 {hint}")
+        if missing or wrong:
+            for m in missing:
+                r.line(f"    없는 컬럼: {m}")
+            for w in wrong:
+                r.line(f"    자료형 불일치: {w}")
+            return r.fail(3, "테이블·컬럼", f"매핑 {len(need)}개 중 없음 {len(missing)} · 자료형 불일치 {len(wrong)}", [
+                f"{sy} 의 sites.{site_id}.columns: 에 '<논리이름>: <실제 컬럼>' 또는 '{{name, type}}' 로 수정 "
+                "(FP 채널은 fp: {dx, dy, enable, count})", "고친 뒤 이 점검을 다시 실행하고 서버를 다시 시작"])
+        r.ok(3, "테이블·컬럼", f"{s.table} · 컬럼 {len(have)}개 · 매핑 {len(need)}개 모두 있음, 자료형 일치")
+
+        # 4 rows in the last hour / day (site local time)
+        now = datetime.now(ZoneInfo(s.tz)).replace(tzinfo=None)
+        counts = {}
+        for label, span in (("1시간", timedelta(hours=1)), ("1일", timedelta(days=1))):
+            pv = query.preview(cur, s, query.Filter(now - span, now, boundary="time"))
+            counts[label] = pv
+        sql, prm = query.catalog_sql(s, now - timedelta(days=1))
+        query.assert_nolock(sql)
+        cur.execute(sql, tuple(prm))
+        cat = cur.fetchall()
+        sql = f"SELECT MAX({query.ident(s.col('time'))}) FROM {query.table(s)}"
+        query.assert_nolock(sql)
+        cur.execute(sql)
+        last = cur.fetchone()[0]
+        h, d = counts["1시간"], counts["1일"]
+        detail = (f"현지 {now:%Y-%m-%d %H:%M} 기준 최근 1시간 {h.rows:,}행 · 롤 {h.n_rolls} / 최근 1일 {d.rows:,}행 · "
+                  f"롤 {d.n_rolls} · 설비 {d.n_equips} · 마지막 행 {last:%Y-%m-%d %H:%M}" if last else "테이블이 비어 있음")
+        if not last:
+            return r.fail(4, "최근 행 수", detail, ["테이블에 행이 들어오는지 설비·DBA 확인"])
+        r.ok(4, "최근 행 수", detail)
+        eqs = sorted({str(e) for e, *_ in cat})
+        models = sorted({str(m) for _, m, *_ in cat})
+        r.line(f"    설비(1일): {', '.join(eqs) or '없음'}")
+        r.line(f"    모델(1일): {', '.join(models) or '없음'}")
+        if not d.rows:
+            r.warn(f"최근 1일 행이 없습니다 — 마지막 행 {last:%Y-%m-%d %H:%M}. 설비가 멈췄거나 시간대(sites.{site_id}.tz) 확인")
+
+        # 5 one sample bar (the newest complete-looking one)
+        idx, eq_c, roll_c, bar_c = (query.ident(s.col(k)) for k in ("index", "equip_id", "roll", "bar_no"))
+        sql = f"SELECT TOP (1) {eq_c}, {roll_c}, {bar_c} FROM {query.table(s)} ORDER BY {idx} DESC"
+        query.assert_nolock(sql)
+        cur.execute(sql)
+        e, roll, bar = cur.fetchone()
+        cols = query.select_columns(s)
+        # newest rows first: a Roll value repeated on other days must not mix in older instances
+        sql = (f"SELECT TOP (5000) {', '.join(query.ident(c_) for _, c_ in cols)} FROM {query.table(s)} "
+               f"WHERE {eq_c} = %s AND {roll_c} = %s AND {bar_c} = %s ORDER BY {idx} DESC")
+        query.assert_nolock(sql)
+        cur.execute(sql, (e, roll, bar))
+        rows = cur.fetchall()[::-1]
+        names = [k for k, _ in cols]
+        raws, rep = normalize.normalize(names, rows, s.id)
+        if not raws:
+            return r.fail(5, "샘플 bar", f"설비 {e} · 롤 {roll} · bar {bar} 의 {len(rows)}행을 bar 로 만들 수 없음", [
+                "FP·LAYER_NO 컬럼 매핑(3단계) 확인, 결과를 개발자에게 전달"])
+        raw = max(raws, key=lambda x: x.file_ts or datetime.min)
+        src = raw.src
+        en_cols = [names.index(f"fp{i}_enable") for i, *_ in s.fp_columns()]
+        share = [sum(1 for row in rows if row[j] in (1, True)) / len(rows) for j in en_cols]
+        en_txt = " ".join(f"FP{i + 1} {v * 100:.0f}%" for i, v in enumerate(share))
+        r.ok(5, "샘플 bar", f"설비 {raw.equip} · 모델 {raw.product} · 롤 {roll} · bar {bar} · {len(rows)}행 · "
+                          f"층 {int(raw.layer.max()) if len(raw.layer) else 0}/{src.get('total_layer')}")
+        r.line(f"    카메라 {src.get('layout')}대 · 쓰는 채널 {', '.join(raw.active)} · OFF {src.get('cam_off') or '없음'}")
+        r.line(f"    ENABLE=1 비율: {en_txt}")
+        r.line(f"    AB_STACK_X/Y = {src['ab_stack'][0]:g} / {src['ab_stack'][1]:g} → {src.get('stacking')} 적층")
+        for w in raw.warnings[:5]:
+            r.warn(w)
+    finally:
+        c.close()
+    r.line("모든 단계 OK — ① 데이터 로드에서 1시간 미리보기부터 시작하세요")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> None:
+    for st in (sys.stdout, sys.stderr):
+        st.reconfigure(errors="backslashreplace")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("site", help="sites.yaml 의 사이트 id (예: busan)")
+    ap.add_argument("--config", default=os.environ.get("R2R_CONFIG_DIR") or str(ROOT / "config"),
+                    help="sites.yaml · secrets.yaml 폴더 (기본: 프로젝트 config/ 또는 R2R_CONFIG_DIR)")
+    a = ap.parse_args(argv)
+    raise SystemExit(check(a.site, Path(a.config)))
+
+
+if __name__ == "__main__":
+    main()
