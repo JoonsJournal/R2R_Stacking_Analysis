@@ -5,7 +5,7 @@ FRONTEND := frontend
 # ports.json: web 8010 / api 8011 (work PC), e2e 18010 / 18011
 API_PORT := $(or $(shell python3 -c "import json; print(json.load(open('ports.json'))['api'])" 2>/dev/null),8011)
 
-.PHONY: lint gen fixtures gen-stacker inspect api web serve test build install hooks e2e bundle
+.PHONY: lint gen fixtures gen-stacker inspect api web serve test build install hooks e2e bundle db-env db-up db-down db-seed
 
 install: hooks
 	cd $(BACKEND) && $(UV) sync
@@ -57,3 +57,18 @@ e2e:
 
 build:
 	cd $(FRONTEND) && npm run build
+
+# test SQL Server (Docker, test only — never bundled): SA password in docker/.env (git-ignored)
+DB_COMPOSE := docker compose --env-file docker/.env -f docker/compose.yml
+db-env:
+	python3 scripts/docker_env.py
+
+db-up: db-env
+	$(DB_COMPOSE) up -d --wait
+
+db-down:
+	$(DB_COMPOSE) down
+
+db-seed:
+	cd $(BACKEND) && $(UV) run python ../scripts/seed_mssql.py
+
