@@ -289,7 +289,7 @@ jobs:
             throw "run ${n}: 8010 not up"
           }
           function Stop-R2R($p) {
-            Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object { $_.CommandLine -match "app\.serve" -and $_.CommandLine -notmatch "--role" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+            Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object { $_.CommandLine -match "app\.serve" -and $_.CommandLine -notmatch "--role" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }  # venv launcher + interpreter: one may already be gone
             for ($i = 0; $i -lt 30; $i++) { Start-Sleep 1; if (-not (Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 8010, 8011 })) { break } }
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           }
