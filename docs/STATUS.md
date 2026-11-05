@@ -6,12 +6,44 @@
 
 기준 시점: 2026-11-06 (v0.5 DB 연동, `feat/db-source`)
 
+## 오늘 저녁 이어서 하기 (2026-11-06 정리)
+
+**지금 상태 한 줄**: v0.5(DB 연동) 개발·릴리스 완료 → **회사에서 v0.5.0-rc2 를 부산 DB 로 테스트하는 중**. 다음 작업은 그 결과를 받아서 정한다.
+
+| 항목 | 값 |
+|---|---|
+| 작업 브랜치 | `feat/db-source` (끝 커밋 `fc7cd8c`, 모두 push, main 병합 안 함) |
+| 회사 테스트 대상 | 태그 `v0.5.0-rc2` = `1084f7b` (release-gate 5개 녹색) |
+| 회사에서 받는 곳 | 첨부 다운로드가 막혀 있음 → 브랜치 **`bundle/v0.5.0-rc2`**(`6d595d3`, orphan, rc2 오프라인 묶음과 같은 내용) → Code → Download ZIP (비공개 저장소라 GitHub 로그인 필요): https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc2.zip |
+| 회사 절차 | [COMPANY_TEST.md](COMPANY_TEST.md) 1절 맨 위 "Docker 없이 실제 DB 로 바로 가는 순서" → 1-1~1-4(dbcheck) → 2절 → **4절 결과 양식** |
+| 개발 PC 테스트 DB | Docker `r2r-mssql`(:11433) 켜져 있음. 꺼져 있으면 `make db-up && make db-seed` |
+
+**저녁에 시작할 때**: Claude 에게 "docs/STATUS.md 와 docs/COMPANY_TEST.md 를 읽고, 아래 회사 테스트 결과를 반영해 줘" + COMPANY_TEST 4절 양식(dbcheck 출력 포함, 비밀번호·측정값은 빼고).
+
+**결과별 다음 작업**
+
+| 회사 결과 | 다음 작업 |
+|---|---|
+| dbcheck [1] TCP 실패 | IT 방화벽 요청(COMPANY_TEST 1-2 문구) — 코드 변경 없음 |
+| [2] 로그인 실패 | 계정·secrets.yaml(작은따옴표)·DB 이름 확인. TLS·인증서 오류면 드라이버 옵션 보강 → rc3 |
+| [3] 컬럼 매핑 차이 | 회사에서 sites.yaml `columns:` 로 바로 해결 가능. 차이를 받아 `config/sites.example.yaml` 기본값 갱신 |
+| [5] 카메라·AB·롤 해석이 다름 | dbcheck [5] 출력·④ 사진으로 `dbsource/normalize.py` 규칙 조정(D1 §15) → rc3 |
+| 로드·화면 오류 | 화면의 요청 ID + `data\logs\api.log` 해당 줄로 원인 → rc3 |
+| 느림·메모리 | 1시간/1일 행 수로 미리보기 상한·청크 크기 결정, "빠진 구간만 조회" 증분 앞당김 |
+| 모두 통과 | 하루 행 수·매핑을 기본값에 반영 → 사용자 승인 후 main 병합과 v0.5.0 |
+
+**rc3 를 만들게 되면 순서**(rc1·rc2 와 같음): 수정 → pytest·e2e → push → CI release-gate 5개 녹색 → `git tag -a v0.5.0-rcN` + `git push origin --tags` → `make bundle REF=… VERSION=…` 와 `OFFLINE=1` → 릴리스(※ `gh release create` 가 HTTP 500 이면 `gh api` 로 초안 → curl 로 첨부 → PATCH draft=false) → **회사용 `bundle/v0.5.0-rcN` orphan 브랜치도 같이 만든다**(묶음을 풀어 `.github/` 제거, 루트 `.gitignore` 는 dist·wheels 허용판, `frontend/.gitignore` 에 `!dist`, `make_bundle --check` 와 바이트 비교 후 push).
+
+**미구현(다음)**: 층 상세 GRADE/MARGIN 표시, ③ 여러 설비·모델 롤 집합, 층 단위 카메라 OFF 재적합, "빠진 구간만" 증분, 주기 자동 조회, ② 아래 설비 요약 패널, 시간 표시 토글.
+
+---
+
 **회사 배정 포트: web 8010, api 8011** (확인됨 2026-11-03). 값은 루트 `ports.json` 한 곳에 있다(e2e 18010 / 18011).
 
 ## 브랜치·태그·릴리스
 
 - **v0.5 작업 브랜치는 `feat/db-source`** 이다(`feat/roll-matrix` 에서 갈라짐). 모두 push 되어 있고 main 에는 병합하지 않았다. `git log --oneline feat/roll-matrix..feat/db-source` 로 확인한다.
-  - 태그 `v0.5.0-rc2`(prerelease, 회사 테스트 대상): rc1 + 롤 완결 2단계 조회를 롤 인스턴스 구간으로 한정(미리보기 행·MB = 실제 사용량). 묶음 2종은 rc1 과 같은 구성.
+  - 태그 `v0.5.0-rc2`(prerelease, 회사 테스트 대상): rc1 + 롤 완결 2단계 조회를 롤 인스턴스 구간으로 한정(미리보기 행·MB = 실제 사용량). 묶음 2종은 rc1 과 같은 구성. 같은 내용의 orphan 브랜치 `bundle/v0.5.0-rc2`(Releases 첨부를 받을 수 없는 회사용).
   - 태그 `v0.5.0-rc1`(prerelease): 묶음 2종 — `…_v0.5.0-rc1.zip`(일반, 첫 실행에 인터넷으로 uv sync) / `…_v0.5.0-rc1_offline.zip`(wheels 포함, 인터넷 불필요, Python 3.12 는 PC 에 있어야 함).
   - 테스트 SQL Server: `make db-up && make db-seed`(Docker, :11433, 비밀번호는 `docker/.env` — git 제외). 시드 테이블 `log.BarsData`(6,071행·롤 10·설비 3), `log.BarsData_midnight`, `log.BarsData_e2e`(병합 e2e 가 초기화·추가).
 - rc4 까지의 작업 브랜치는 `feat/roll-matrix` 이다.
