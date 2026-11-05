@@ -11,6 +11,7 @@
 ## 브랜치·태그·릴리스
 
 - **v0.5 작업 브랜치는 `feat/db-source`** 이다(`feat/roll-matrix` 에서 갈라짐). 모두 push 되어 있고 main 에는 병합하지 않았다. `git log --oneline feat/roll-matrix..feat/db-source` 로 확인한다.
+  - 태그 `v0.5.0-rc2`(prerelease, 회사 테스트 대상): rc1 + 롤 완결 2단계 조회를 롤 인스턴스 구간으로 한정(미리보기 행·MB = 실제 사용량). 묶음 2종은 rc1 과 같은 구성.
   - 태그 `v0.5.0-rc1`(prerelease): 묶음 2종 — `…_v0.5.0-rc1.zip`(일반, 첫 실행에 인터넷으로 uv sync) / `…_v0.5.0-rc1_offline.zip`(wheels 포함, 인터넷 불필요, Python 3.12 는 PC 에 있어야 함).
   - 테스트 SQL Server: `make db-up && make db-seed`(Docker, :11433, 비밀번호는 `docker/.env` — git 제외). 시드 테이블 `log.BarsData`(6,071행·롤 10·설비 3), `log.BarsData_midnight`, `log.BarsData_e2e`(병합 e2e 가 초기화·추가).
 - rc4 까지의 작업 브랜치는 `feat/roll-matrix` 이다.
@@ -129,7 +130,7 @@
 
 ## 남은 일 / 다음에 할 것
 
-0. **v0.5.0-rc1 회사 테스트(11/9 월, 부산 DB)**: [COMPANY_TEST.md](COMPANY_TEST.md) 1~4절. 결과(4절 양식)로 컬럼 매핑 기본값·하루 행 수 상한·드라이버 옵션을 정한다. main 병합은 사용자 승인 후.
+0. **v0.5.0-rc2 회사 테스트(11/9 월, 부산 DB)**: [COMPANY_TEST.md](COMPANY_TEST.md) 1~4절. 결과(4절 양식)로 컬럼 매핑 기본값·하루 행 수 상한·드라이버 옵션을 정한다. main 병합은 사용자 승인 후.
 
 1. 회사 PC 에서 rc4 를 새 폴더에 풀어 다시 테스트하고 결과를 반영한다. 실행 전 배너의 **프로젝트 폴더·데이터 폴더**를 확인한다(run.bat·태스크가 같은 폴더인지). 문제가 생기면 화면의 요청 ID 와 `data/logs/api.log` 를 받는다.
    - `inspect --header` / `--rows` 출력으로 D1 1-a `[확인필요]`(밑줄 뒤 공백, StackTime 형식, 행 끝 쉼표)를 확정한다.

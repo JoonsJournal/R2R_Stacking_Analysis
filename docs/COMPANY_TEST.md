@@ -1,6 +1,6 @@
-# 회사 확인 테스트 v2 — DB(SQL Server) 연동 (v0.5.0-rc1 기준, 2026-11-09 월요일)
+# 회사 확인 테스트 v2 — DB(SQL Server) 연동 (v0.5.0-rc2 기준, 2026-11-09 월요일)
 
-회사 공용 서버에서 v0.5.0-rc1 을 설치하고, 부산 DB 에 연결해 ①→②→③→④ 와 병합까지 확인하는 문서다.
+회사 공용 서버에서 v0.5.0-rc2 을 설치하고, 부산 DB 에 연결해 ①→②→③→④ 와 병합까지 확인하는 문서다.
 
 - 이전 rc4(파일 로드) 확인 항목은 [archive/COMPANY_TEST_rc4.md](archive/COMPANY_TEST_rc4.md) 에 있다.
 - DB 규칙(스키마 v2·카메라·AB·롤·병합)은 [D1 §15](D1_data_schema.md) 에 있다. 계획과 결정은 [PLAN_v2_db.md](PLAN_v2_db.md) 에 있다.
@@ -14,8 +14,8 @@
 | 항목 | 내용 |
 |---|---|
 | 작업 브랜치 | `feat/db-source` (main 병합 안 함 — 확인 후 사용자 결정) |
-| 시험판 | **v0.5.0-rc1** — https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0-rc1 |
-| 받을 파일 | 인터넷이 없는 서버: **`R2R_Stacking_Analysis_bundle_v0.5.0-rc1_offline.zip`** (약 105 MB, 패키지 wheel 포함). 인터넷이 되는 PC: `…_v0.5.0-rc1.zip`(약 3 MB). "Source code (zip)" 은 받지 않는다 |
+| 시험판 | **v0.5.0-rc2** — https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0-rc2 |
+| 받을 파일 | 인터넷이 없는 서버: **`R2R_Stacking_Analysis_bundle_v0.5.0-rc2_offline.zip`** (약 105 MB, 패키지 wheel 포함). 인터넷이 되는 PC: `…_v0.5.0-rc2.zip`(약 3 MB). "Source code (zip)" 은 받지 않는다 |
 | 필요한 것 | Windows x64, **uv 와 Python 3.12**(회사 PC 에 있음, 3.12.12). Node·git·인터넷은 필요 없다 |
 | 포트 | 화면 **8010**, API **8011**(내부) — `ports.json` |
 | 월요일 대상 | **부산 DB**. 필리핀은 1-2 의 도달 확인과 dbcheck 1~2단계(연결)만 |
@@ -30,7 +30,7 @@
 | # | 할 일 | 기대 | 결과 |
 |---|---|---|---|
 | 1 | 오프라인 묶음을 받아 **공백 없는 경로**에 풉니다(예: `D:\R2R\`). 이전 rc 폴더와 섞지 않습니다 | `D:\R2R\R2R_Stacking_Analysis\run.bat`, `wheels\` 폴더가 있음 | |
-| 2 | `run.bat` 더블클릭(또는 VS Code 태스크 **R2R: 실행(이 PC만)**) | 처음 한 번: `Offline bundle: packages from wheels\` → `Building backend\.venv from wheels\ …`(1~3분). 이후 배너에 버전 `v0.5.0-rc1`·프로젝트 폴더·데이터 폴더 | |
+| 2 | `run.bat` 더블클릭(또는 VS Code 태스크 **R2R: 실행(이 PC만)**) | 처음 한 번: `Offline bundle: packages from wheels\` → `Building backend\.venv from wheels\ …`(1~3분). 이후 배너에 버전 `v0.5.0-rc2`·프로젝트 폴더·데이터 폴더 | |
 | 3 | 브라우저 `http://127.0.0.1:8010` | ② 화면이 뜨고, 데이터가 없으므로 ① 로 안내. ① 위쪽 "DB 에서 로드" 에 "DB 사이트가 설정되지 않았습니다" | |
 | 4 | 창을 닫지 말고 다음 단계로(설정 후 재시작) | | |
 
@@ -187,7 +187,7 @@ sites:
 ## 4. 결과 보고 양식 (다음 세션 시작할 때 그대로 붙여 넣기)
 
 ```
-[v0.5.0-rc1 회사 테스트]  날짜:      서버: (Windows 버전)   묶음: offline / 일반   실행: run.bat / 태스크
+[v0.5.0-rc2 회사 테스트]  날짜:      서버: (Windows 버전)   묶음: offline / 일반   실행: run.bat / 태스크
 1-1 첫 실행: venv 생성 __분, 배너 버전 ☐
 1-2 Test-NetConnection 부산 ☐True ☐False  필리핀 ☐True ☐False  (IT 요청: 했음/불필요)
 1-4 dbcheck busan: 종료 코드 __ (출력 전체 붙여 넣기 — 비밀번호·측정값은 나오지 않음)
@@ -221,7 +221,7 @@ sites:
 
 ## 6. 이어서 진행하기 (다음 세션)
 
-> "docs/COMPANY_TEST.md 와 docs/STATUS.md 를 읽고, 아래 v0.5.0-rc1 회사 테스트 결과를 반영해 줘." + 4절 양식
+> "docs/COMPANY_TEST.md 와 docs/STATUS.md 를 읽고, 아래 v0.5.0-rc2 회사 테스트 결과를 반영해 줘." + 4절 양식
 
 | 회사 결과 | 다음 작업 |
 |---|---|
