@@ -1,4 +1,4 @@
-# D1 데이터 스키마·로드 규칙 — v0.1
+# D1 데이터 스키마·로드 규칙 — v0.2 (v0.5 DB 입력: 15절)
 
 구현: `backend/barshape/formats/`, `inspect.py`, `segments.py`, `dedup.py`, `rolls.py`, `reference.py`, `dataset.py`, `backend/app/jobs/` (engine 0.3.0, git tag `v0.3-loader`).
 상위 문서: 설계서 v0.3 3장(데이터 모델). 지수 정의는 [D2](D2_shape_index_spec.md). 회사 PC 에서의 점검 절차는 README "회사에서 테스트하는 방법".
@@ -256,3 +256,69 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 접근 | 로그인 없음 — 서버에 접속할 수 있는 사람은 모두 모든 데이터를 볼 수 있다 |
 
 테스트: `tests/test_datasets_per_viewer.py`(필수 파라미터, 섞이지 않음·동시 요청, LRU 재적재, 큐 순번, 보정 덮어쓰기, 삭제 후 기본값), `frontend/e2e/viewers.spec.ts`·`reference.spec.ts`(브라우저 컨텍스트 2개).
+
+## 15. DB 입력 — SQL Server `log.BarsData` (v0.5, `barshape/dbsource/`)
+
+계획·결정: [PLAN_v2_db.md](PLAN_v2_db.md) (2.3–2.7절, "D0 결정"). 회사 절차: [COMPANY_TEST.md](COMPANY_TEST.md).
+
+### 15-1. 사이트 설정과 보안
+
+| 항목 | 규칙 |
+|---|---|
+| 설정 | `config/sites.yaml`(git·묶음 제외). 사이트마다 host·port·database·user·tz·table, `columns:`(논리 이름 → {name, type}), `fp:`(FP 채널 이름 규칙·개수). 예시 `config/sites.example.yaml` = 첨부 스키마 기본값 |
+| 비밀번호 | `config/secrets.yaml` 의 `<사이트>: …` 또는 환경변수 `R2R_DB_PW_<사이트 대문자>` 만. sites.yaml 에 있으면 거부. API·로그·오류·dbcheck 출력에 나오지 않음(드라이버 오류 문자열에서도 지움). pre-commit 훅·묶음 검사가 비밀 파일을 막음 |
+| 드라이버 | `auto` = pymssql(FreeTDS, TLS 자동 협상) → python-tds(pyOpenSSL, `cafile` 필요할 수 있음) |
+| 질의 | SELECT 만, 모든 테이블 참조에 `WITH (NOLOCK)`(`query.assert_nolock` 이 검사), 컬럼 이름 명시, BarsDataIndex 키셋 페이지(2만 행) |
+| 점검 | `python -m barshape.dbcheck <사이트>`: [1] TCP [2] 로그인 [3] 컬럼 매핑 [4] 최근 행 [5] 샘플 bar. 종료 코드 = 실패 단계(설정 오류 10) |
+
+### 15-2. 조회 범위 (00:00 경계)
+
+| 옵션 | 동작 |
+|---|---|
+| 롤 완결 (기본) | 1단계: 기간에 행이 있는 (EquipmentId, Roll) 쌍. 2단계: 그 쌍의 행을 [시작 − 3일, 끝 + 3일] 에서 읽음 → 정규화에서 기간에 걸친 롤 인스턴스만 남김 |
+| 시각으로 자르기 | 기간 안의 행만. 잘린 bar 는 TOTAL_LAYER 미달 NG |
+| 미리보기 롤 수 | 기간 안의 FIRST_LAYER 시작 수 + 설비마다 (기간 첫 행이 앞서 시작한 롤의 이어짐이면) 1 |
+
+### 15-3. 행 → bar (`normalize.py`, 포맷 `mssql_barsdata_v1`)
+
+| 항목 | 규칙 |
+|---|---|
+| 롤 인스턴스 | (설비, Roll) 행을 FIRST_LAYER = 1 에서 나눔(Roll 값은 날마다 재사용될 수 있음). **롤 id = `<Roll>@<첫 시각 YYYYMMDDTHHMM>`**. 첫 FIRST_LAYER 전 행 = 앞이 잘린 롤(head_cut) |
+| 적층 중 | 마지막 bar 가 TOTAL_LAYER 미만이고 마지막 행이 읽은 최신 행에서 `loader.json` `roll_in_progress_minutes`(30) 분 안 → 적층 중(② 점선) |
+| bar | 롤 인스턴스 × BAR_NO = RawFile 1개. identity = (설비, 모델, bar 첫 시각, BAR_NO) → 행이 늘어난 bar 는 같은 identity·다른 내용(갱신) |
+| NG | 재시작(LAYER_NO 되돌아감) = 기존 분할 규칙, TOTAL_LAYER 미달 = "BarN-미완" |
+| 홀짝 | LAYER_NAME: `'true'` = 홀수, `'false'` = 짝수(첨부 문서의 사실, A = 홀수 / B = 짝수). True/TRUE/1/0/A/B 등 관대하게 읽고, 못 읽으면 LAYER_NO 홀짝 |
+| 카메라 | 채널이 있음 = bar 안에서 ENABLE = 1 이 한 번이라도 있거나 값이 모두 0 이 아님. 있는 채널 수로 배치 4/5/6 (아래). bar 전체에서 ENABLE = 0 인 채널 = OFF(적합에서 뺌, 남은 ≥ 3점으로 affine). 일부 층만 OFF → 그 층은 "계산 불가"(층 단위 재적합은 다음) |
+| AB_STACK | AB_STACK_Y ≠ 0 → Y 적층, **홀수층 Y += AB_STACK_Y**. AB_STACK_X ∉ {0, 1} → X 적층, 값은 이미 보정됨(그대로). 보정을 여기서 하므로 이 포맷은 설계 홀짝 오프셋을 빼지 않음 |
+| 층 데이터 | GRADE·MARGIN·W_MARGIN·L_MARGIN 과 db_index·time_utc 만 저장. MARGIN1~6 은 저장하지 않고 데이터셋 정보에 "컬럼 있음" 만 |
+
+카메라 배치(설계 위치 = 레버 암 a, b 의 부호, 중간은 (∓a, 0)):
+
+| 카메라 수 | TL | TR | ML | MR | BL | BR |
+|---|---|---|---|---|---|---|
+| 4 | FP1 | FP3 | — | — | FP2 | FP4 |
+| 5 | FP1 | FP4 | FP2 | — | FP3 | FP5 |
+| 6 | FP1 | FP4 | FP2 | FP5 | FP3 | FP6 |
+
+### 15-4. 롤·데이터셋 (스키마 v2)
+
+| 항목 | 규칙 |
+|---|---|
+| 롤 | 세그먼트의 `roll_db` 가 있으면 그 값(확정, `roll_source = db`, 배지 "롤 구분 = DB(Roll 필드)"). 롤 보정(분할·병합)은 추정 롤에만 |
+| 세그먼트 컬럼 | 기존 + `roll_db`, `src`(json: source·site·layout·ab_stack·stacking·total_layer·first_layer_seen·cam_off·cam_off_layers·db_index 범위·rows) |
+| 층 컬럼 | 기존 + `db_index`, `time_utc`, `margin`, `w_margin`, `l_margin` (DB 만) |
+| 데이터셋 정보 | `schema_version = 2`, `source = db`, `site`, `tz`, `uploads[]`(at·filter·rows·n_new). schema 1 데이터셋은 ① 에 "이전 버전" + [재계산] |
+| 시간 | Time = 사이트 현지 시각(표시 기준), OccurredAtUtc 는 층에 `time_utc` 로 저장 |
+
+### 15-5. 기존 데이터셋에 추가 (병합)
+
+| 항목 | 규칙 |
+|---|---|
+| 대상 | ① [새 데이터셋으로 \| 기존 데이터셋에 추가 ▾]. 기본 = 이 브라우저가 그 사이트에서 마지막으로 로드한 데이터셋(없으면 새로). 미리보기 칩 옆에 항상 "→ 추가 대상: 이름 (기간 · bar n)" |
+| 거부 (`merge_check`, 로드 API 409) | 파일 데이터셋 / **다른 사이트** / schema < 2 / 엔진 버전(cache_key) 다름 → 사유 표시, [로드] 비활성 |
+| 확인 | 데이터셋에 없는 모델이 들어옴 → "레버 암이 다른 모델입니다 — 계속할까요?". 추가 대상 ≠ 화면의 데이터셋 → "다른 데이터셋에 추가합니다 — 계속할까요?" |
+| 허용 | 새 설비(카메라 배치는 설비·bar 별 값) |
+| 증분 | 같은 내용(content_hash) = 중복 건너뜀, 같은 identity 에 행이 많은 쪽 = **갱신**(교체), 나머지 = 신규. 영향받은 설비만 다시 묶고 사전 집계. 진행 칩·요약 "신규 n / 갱신 n / 중복 건너뜀 n" |
+| 화면 | 병합이 끝나면 ① 미리보기 칩·② 타임라인·③ 매트릭스가 새로 고침 없이 다시 받음 |
+
+테스트: `tests/test_db_*.py`, `tests/test_dbcheck.py`(테스트 SQL Server — `make db-up && make db-seed`, CI 작업 "pytest DB"), `frontend/e2e/db_load.spec.ts`·`db_bar.spec.ts`·`db_merge.spec.ts`·`timeline.spec.ts`.

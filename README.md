@@ -27,7 +27,7 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 **DB 연동 개발용 SQL Server (Docker, 테스트 전용 — 릴리스 묶음에 넣지 않음)**: `make db-up`(처음이면 `docker/.env` 에 SA 비밀번호를 무작위로 만듦, git 제외) → `localhost:11433` 에 SQL Server 2022 → `make db-seed` 로 합성 `log.BarsData` 를 채움. Mac(arm64)은 Docker Desktop 설정 "Use Rosetta for x86_64/amd64 emulation" 을 켠다(amd64 이미지 에뮬레이션). 끄기 `make db-down`.
 
-**릴리스 필수 CI = ubuntu pytest + windows pytest + Windows 스모크**(`release-gate` 작업이 이 셋의 성공을 검사한다). macOS pytest 는 참고용이다(continue-on-error, 20분). 실패하거나 GitHub 러너가 배정되지 않아도 릴리스를 막지 않고, 결과는 run 요약에 표시된다.
+**릴리스 필수 CI = ubuntu pytest + windows pytest + ubuntu DB pytest(테스트 SQL Server) + Windows 스모크 + Windows 오프라인 묶음 스모크**(`release-gate` 작업이 이 다섯의 성공을 검사한다). DB pytest 는 매 실행마다 SA 비밀번호를 무작위로 만들어 Docker SQL Server 를 띄운다(저장된 비밀 없음). macOS pytest 는 참고용이다(continue-on-error, 20분). 실패하거나 GitHub 러너가 배정되지 않아도 릴리스를 막지 않고, 결과는 run 요약에 표시된다.
 
 포트는 저장소 루트의 `ports.json` 한 곳에서 정한다: **web 8010 · api 8011 (회사 배정 포트)**, e2e 18010 · 18011. 백엔드(`app/ports.py`)·vite·Playwright·Makefile·묶음 검사가 모두 이 파일을 읽고, 환경변수 `R2R_WEB_PORT` / `R2R_API_PORT` 가 우선한다.
 
@@ -38,9 +38,21 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 `data/raw/` 에 합성 CSV(`EQnn_BARnnnn.csv`)를 넣고 `POST /datasets/scan?force=true` 하면 재계산된다. 실설비 파일은 아래 순서로 ① 화면에서 올린다.
 
-## 회사에서 테스트하는 방법
+## DB(SQL Server) 연동 — v0.5 기본 입력
 
-> rc4 확인 체크리스트(기대값 포함)와 결과 보고 양식: [docs/COMPANY_TEST.md](docs/COMPANY_TEST.md)
+① 데이터 로드의 위쪽 "DB 에서 로드" 가 기본이고, 파일 로드는 아래 "파일로 로드 (보조)" 에 있다. 규칙: [D1 §15](docs/D1_data_schema.md). 회사 절차: [docs/COMPANY_TEST.md](docs/COMPANY_TEST.md).
+
+1. **사이트 설정**: `config/sites.example.yaml` → `config/sites.yaml` 로 복사하고 host·database·user 를 적는다. 컬럼 이름이 첨부 스키마와 다르면 그 사이트의 `columns:` 만 고친다(코드 수정 없음).
+2. **비밀번호**: `config/secrets.yaml`(`<사이트>: <비밀번호>`, 예시 `secrets.example.yaml`) 또는 환경변수 `R2R_DB_PW_<사이트 대문자>`. **sites.yaml·코드·문서에는 쓰지 않는다**(서버가 거부, pre-commit 훅과 묶음 검사가 막음). 두 파일 모두 git·릴리스 묶음에서 빠진다.
+3. **점검**: `cd backend && uv run python -m barshape.dbcheck <사이트>` — [1] TCP 도달 [2] 로그인(드라이버·암호화·지연·버전) [3] 테이블·컬럼 ↔ 매핑 [4] 최근 1시간/1일 행·설비·모델 [5] 샘플 bar 의 카메라·ENABLE·AB_STACK. 실패한 단계와 조치(방화벽·계정·매핑 위치)를 출력하고 종료 코드 = 실패 단계. 비밀번호·측정값은 출력하지 않는다.
+4. **로드**: 사이트·설비·모델(부분 일치)·기간(프리셋 오늘/−1d/−3d/−1w)·경계(롤 완결 권장) → [조회 미리보기] → [로드]. 대상은 [새 데이터셋으로 | 기존 데이터셋에 추가 ▾](기본 = 그 사이트에서 마지막으로 쓴 데이터셋). 같은 내용은 건너뛰고 행이 늘어난 bar 는 갱신한다("신규 / 갱신 / 중복 건너뜀"). 다른 사이트·엔진 버전의 데이터셋에는 추가할 수 없다.
+5. **보기**: ② 적층 설비 보기(설비 × 시간 롤 막대, 다중 선택 → ③) → ③ 롤 보기(배지 "롤 구분 = DB(Roll 필드)") → ④ Bar 보기(카메라 4·5·6대 배치, OFF 표시, X/Y 적층).
+
+**인터넷이 없는 PC — 오프라인 묶음**: `make bundle REF=<태그> VERSION=<태그> OFFLINE=1` → `release/R2R_Stacking_Analysis_bundle_<버전>_offline.zip`(약 105 MB). `wheels/` 에 uv.lock 의 런타임 의존성 전부가 Windows x86-64 · CPython 3.12 wheel 로 들어 있다(pymssql·python-tds·pyOpenSSL·cryptography 포함, 묶음 검사가 빠진 wheel 을 막음). `run.bat` 은 `wheels\` 가 있으면 인터넷 없이 `backend\.venv` 를 만들고(uv 가 있으면 uv, 없으면 `py -3.12 -m venv` + pip `--no-index`), wheel 목록이 바뀐 새 묶음이면 venv 를 다시 만든다. **Python 3.12 는 묶음에 없다** — PC 에 미리 있어야 한다.
+
+## 회사에서 테스트하는 방법 (파일 로드, rc4)
+
+> v0.5 DB 확인 절차와 결과 양식: [docs/COMPANY_TEST.md](docs/COMPANY_TEST.md). rc4 파일 로드 체크리스트: [docs/archive/COMPANY_TEST_rc4.md](docs/archive/COMPANY_TEST_rc4.md)
 
 실설비 파일(`StackerLayerData_{설비}_{모델}_{YYYYMMDD}_FPValue.zip`, 안에 bar 별 csv)을 처음 넣어 보는 절차다. 형식에서 아직 확정되지 않은 값(FP5/6, 단위, 시각 문자열, 인코딩, 모델별 a·b 와 홀짝 오프셋, bar 번호 리셋, 롤 구분)은 전부 설정 파일에 있고, 코드를 고치지 않고 바꿀 수 있다.
 
@@ -283,6 +295,9 @@ nominal         : default (기본값)
 
 ```
 backend/barshape/   순수 분석 엔진 (formats/*.yaml 포맷 어댑터, segments, dedup, rolls, dataset, nominal, reference, decompose, indices, pooling, inspect, thresholds.json, loader.json)
+backend/barshape/dbsource/   SQL Server 입력 (conn 드라이버·TLS, sites 설정·비밀번호, query NOLOCK·롤 완결, fetch 키셋, normalize 행 → bar) · barshape/dbcheck.py 점검 CLI
+config/             sites.example.yaml · secrets.example.yaml (실제 sites.yaml · secrets.yaml 은 git·묶음 제외)
+docker/ · scripts/seed_mssql.py   테스트 전용 SQL Server 와 합성 시드 (묶음 제외)
 backend/app/        FastAPI (POST /load + SSE 진행, /datasets, /equipments[/{eq}/products|bars|ribbon|heatmap|pooled]?product=, /bar?uid=&mode=) · app.web = 한 포트 서빙
 backend/tests/      정답 복원·reference 불변성·이상치·epoch·API 테스트
 frontend/src/       React 18 + r3f + Recharts + Zustand (① LoadView + 진행 모달, ② RollView 롤 매트릭스, ③ BarView, ④⑤⑥ 자리표시)

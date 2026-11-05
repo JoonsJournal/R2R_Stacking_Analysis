@@ -4,13 +4,16 @@
 
 **회사 확인 테스트 절차·결과 보고 양식·다음 작업: [COMPANY_TEST.md](COMPANY_TEST.md)**
 
-기준 시점: 2026-11-04
+기준 시점: 2026-11-06 (v0.5 DB 연동, `feat/db-source`)
 
 **회사 배정 포트: web 8010, api 8011** (확인됨 2026-11-03). 값은 루트 `ports.json` 한 곳에 있다(e2e 18010 / 18011).
 
 ## 브랜치·태그·릴리스
 
-- 작업 브랜치는 `feat/roll-matrix` 이다.
+- **v0.5 작업 브랜치는 `feat/db-source`** 이다(`feat/roll-matrix` 에서 갈라짐). 모두 push 되어 있고 main 에는 병합하지 않았다. `git log --oneline feat/roll-matrix..feat/db-source` 로 확인한다.
+  - 태그 `v0.5.0-rc1`(prerelease): 묶음 2종 — `…_v0.5.0-rc1.zip`(일반, 첫 실행에 인터넷으로 uv sync) / `…_v0.5.0-rc1_offline.zip`(wheels 포함, 인터넷 불필요, Python 3.12 는 PC 에 있어야 함).
+  - 테스트 SQL Server: `make db-up && make db-seed`(Docker, :11433, 비밀번호는 `docker/.env` — git 제외). 시드 테이블 `log.BarsData`(6,071행·롤 10·설비 3), `log.BarsData_midnight`, `log.BarsData_e2e`(병합 e2e 가 초기화·추가).
+- rc4 까지의 작업 브랜치는 `feat/roll-matrix` 이다.
   - 모두 push 되어 있다. `git log --oneline main..feat/roll-matrix` 로 확인한다.
   - **main 에는 아직 병합하지 않았다.** 회사 실데이터 테스트를 마친 뒤 사용자가 병합한다.
 - 태그(모두 annotated)
@@ -116,7 +119,17 @@
   - 둘 다 엔진 캐시 키에 들어가지 않는다.
 - 문서 갱신: D1, D2, 설계서 8장과 부록 D(v0.3.4·v0.3.5), README.
 
+## feat/db-source 에서 끝난 것 (v0.5, 2026-11-05 ~ 11-06)
+
+- D0: 현 시스템 분석과 결정(PLAN_v2_db.md "D0 결정", 11/7 수정: 병합을 월요일 범위에 포함, 다른 사이트는 거부).
+- D1 백엔드: `barshape/dbsource/`(conn·sites·query·fetch·normalize), 포맷 `mssql_barsdata_v1`, 카메라 4·5·6점·OFF, AB_STACK 보정, DB Roll 롤, 스키마 v2, DB 로드 job(연결 → 미리보기 → 조회·다운로드 → 정규화 → 공용 단계, 행·MB·속도). 4점 회귀 불변(rc4 대비 max_abs_diff 0).
+- D2 화면: 6단계 내비(① 데이터 로드 ② 적층 설비 보기 ③ 롤 보기 ④ Bar 보기 ⑤ ⑥), ① DB 폼·프리셋·미리보기, ② 타임라인, ③ 롤 집합(같은 설비·모델), ④ 카메라 배치·OFF, 기존 데이터셋 병합(검사·확인·신규/갱신/중복).
+- D3 배포: `python -m barshape.dbcheck <사이트>` 점검 CLI, 오프라인 묶음(wheels)과 run.bat 오프라인 분기, CI(ubuntu DB pytest·Windows 오프라인 스모크를 release-gate 필수로), 문서(D1 §15, D2 2.0, README, COMPANY_TEST v2).
+- 미구현(다음): 층 상세 GRADE/MARGIN 표시, ③ 여러 설비·모델 롤 집합, 층 단위 카메라 OFF 재적합, "빠진 구간만" 증분, 주기 자동 조회, ② 아래 설비 요약 패널, 시간 표시 토글.
+
 ## 남은 일 / 다음에 할 것
+
+0. **v0.5.0-rc1 회사 테스트(11/9 월, 부산 DB)**: [COMPANY_TEST.md](COMPANY_TEST.md) 1~4절. 결과(4절 양식)로 컬럼 매핑 기본값·하루 행 수 상한·드라이버 옵션을 정한다. main 병합은 사용자 승인 후.
 
 1. 회사 PC 에서 rc4 를 새 폴더에 풀어 다시 테스트하고 결과를 반영한다. 실행 전 배너의 **프로젝트 폴더·데이터 폴더**를 확인한다(run.bat·태스크가 같은 폴더인지). 문제가 생기면 화면의 요청 ID 와 `data/logs/api.log` 를 받는다.
    - `inspect --header` / `--rows` 출력으로 D1 1-a `[확인필요]`(밑줄 뒤 공백, StackTime 형식, 행 끝 쉼표)를 확정한다.
@@ -130,7 +143,8 @@
 ## 다시 시작할 때
 
 ```bash
-git fetch && git checkout feat/roll-matrix && git log --oneline main..feat/roll-matrix
+git fetch && git checkout feat/db-source && git log --oneline main..feat/db-source
+make db-up && make db-seed   # 테스트 SQL Server (DB 테스트·e2e 에 필요, 없으면 건너뜀)
 make install          # uv sync + npm install + git 훅
 make test             # pytest + vitest
 make e2e              # Playwright (로컬 Chrome, 고정 fixture 데이터셋)
@@ -139,4 +153,4 @@ make web   # :8010 (ports.json web, /api → 8011)
 make serve # 분리 모드 8010 / 8011
 ```
 
-작업 규칙은 `CLAUDE.md` 를 따른다. 단계마다 테스트·build·lint 를 통과시킨 뒤 커밋하고 push 한다. 태그는 annotated 로 만든다.
+작업 규칙은 `CLAUDE.md` 를 따른다. 단계마다 테스트·build·lint 를 통과시킨 뒤 커밋하고 push 한다. 태그는 annotated 로 만든다. DB 계정·비밀번호는 어떤 파일에도 쓰지 않는다(config/secrets.yaml 은 회사 PC 에서만).
