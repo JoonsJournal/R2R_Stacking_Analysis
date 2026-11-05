@@ -15,7 +15,7 @@
 |---|---|
 | 작업 브랜치 | `feat/db-source` (main 병합 안 함 — 확인 후 사용자 결정) |
 | 시험판 | **v0.5.0-rc2** — https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0-rc2 |
-| 받을 파일 | 인터넷이 없는 서버: **`R2R_Stacking_Analysis_bundle_v0.5.0-rc2_offline.zip`** (약 105 MB, 패키지 wheel 포함). 인터넷이 되는 PC: `…_v0.5.0-rc2.zip`(약 3 MB). "Source code (zip)" 은 받지 않는다 |
+| 받을 파일 | 방법 A(Releases 첨부): **`R2R_Stacking_Analysis_bundle_v0.5.0-rc2_offline.zip`** (약 105 MB, 패키지 wheel 포함). 방법 B(**첨부 다운로드가 막혔을 때**): 브랜치 **`bundle/v0.5.0-rc2`** 의 Code → Download ZIP — 내용이 같다(1-1). 태그·main 의 "Source code (zip)" 은 화면·wheel 이 없으므로 받지 않는다 |
 | 필요한 것 | Windows x64, **uv 와 Python 3.12**(회사 PC 에 있음, 3.12.12). Node·git·인터넷은 필요 없다 |
 | 포트 | 화면 **8010**, API **8011**(내부) — `ports.json` |
 | 월요일 대상 | **부산 DB**. 필리핀은 1-2 의 도달 확인과 dbcheck 1~2단계(연결)만 |
@@ -25,7 +25,28 @@
 
 ## 1. 월요일 아침 준비 (공용 서버에서, 약 20분)
 
+**Docker 없이 실제 DB 로 바로 가는 순서** (Docker·시드 DB 는 개발 PC 테스트 전용이라 회사에서는 쓰지 않는다):
+
+1. 받기·압축 풀기 → `run.bat` 한 번(1-1, venv 생성) → 창을 그대로 둠
+2. `Test-NetConnection <부산 DB 호스트> -Port 1433` → True 확인(1-2, False 면 IT 요청)
+3. `config\sites.yaml`(부산 접속 정보)·`config\secrets.yaml`(비밀번호) 작성(1-3)
+4. `backend\.venv\Scripts\python.exe -m barshape.dbcheck busan` → `모든 단계 OK`(1-4)
+5. run.bat 창 Ctrl+C → `run.bat` 다시 실행 → 브라우저 `http://127.0.0.1:8010` ① 에 **● 연결됨**(2-1)
+6. 1시간 미리보기 → 로드 → ② ③ ④ → 다음 1시간 병합(2-2, 2-3) → 4절 양식
+
 ### 1-1. 받기·압축 풀기·첫 실행
+
+**받는 방법** (둘 중 하나, 내용은 같다)
+
+| 방법 | 받는 곳 | 압축을 풀면 최상위 폴더 |
+|---|---|---|
+| A. Releases 첨부 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0-rc2 → `R2R_Stacking_Analysis_bundle_v0.5.0-rc2_offline.zip` | `R2R_Stacking_Analysis\` |
+| **B. 브랜치 Download ZIP** (첨부 다운로드가 막혔을 때) | GitHub 저장소에서 브랜치 선택 ▾ → **`bundle/v0.5.0-rc2`** → 녹색 **Code** → **Download ZIP**. 직접 주소: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc2.zip | `R2R_Stacking_Analysis-bundle-v0.5.0-rc2\` |
+
+- 저장소가 **비공개**라서 브라우저에서 GitHub 에 로그인한 상태여야 받아진다(로그인하지 않으면 404).
+- 방법 B 의 zip(약 104 MB)은 방법 A 묶음과 파일 내용이 같다(`frontend\dist`·`wheels\` 37개·`VERSION`·`run.bat`(CRLF)·`.vscode`). 다른 것은 `.gitignore` 두 개뿐이고, `docker\`·`config\sites.yaml`·`secrets.yaml`·실데이터는 없다.
+- 최상위 폴더 이름은 달라도 된다(run.bat 은 자기 위치 기준). 아래 표의 `R2R_Stacking_Analysis\` 를 그 폴더로 읽는다.
+- 태그(v0.5.0-rc2)나 main 브랜치의 "Download ZIP" 은 **소스만** 있고 화면·wheel 이 없으므로 받지 않는다.
 
 | # | 할 일 | 기대 | 결과 |
 |---|---|---|---|
@@ -59,7 +80,7 @@ IT 요청 문구(복사해서 쓰기):
 
 두 파일 모두 `R2R_Stacking_Analysis\config\` 에 둡니다. 둘 다 git·릴리스 묶음에 포함되지 않습니다.
 
-1. `config\sites.example.yaml` 을 복사해 **`config\sites.yaml`** 로 저장하고 `[회사에서 입력]` 세 칸만 바꿉니다.
+1. 메모장으로 **`config\sites.yaml`** 을 새로 만들고 아래를 붙여 넣은 뒤 `<…>` 세 칸만 바꿉니다(부산만 — 필리핀은 연결 확인할 때 추가). 저장할 때 인코딩은 **UTF-8**(메모장 기본값). `columns:` 를 적지 않으면 첨부 스키마 기본값(`Model`, `EquipmentName`, `Roll`, `FP1_DX` …)을 씁니다.
 
    ```yaml
    default_site: busan
@@ -68,14 +89,15 @@ IT 요청 문구(복사해서 쓰기):
        name: 부산
        country: KR
        tz: Asia/Seoul
-       host: <DB 호스트 이름 또는 IP>
+       host: <부산 DB 호스트 이름 또는 IP>     # 예: 10.x.x.x 또는 dbserver.company.local
        port: 1433
        database: <DB 이름>
        user: <조회 전용 계정 이름>
        driver: auto            # pymssql → python-tds 순서로 시도
        table: log.BarsData
-       # columns: 는 예시 파일 그대로 (첨부 스키마 기본값). 다를 때만 3절처럼 고칩니다
    ```
+
+   전체 항목(columns 매핑·필리핀 예시)이 필요하면 `config\sites.example.yaml` 을 참고합니다.
 
    **sites.yaml 에 비밀번호를 쓰면 서버가 거부합니다**("비밀번호는 sites.yaml 에 두지 않습니다").
 
@@ -84,6 +106,10 @@ IT 요청 문구(복사해서 쓰기):
    ```yaml
    busan: <부산 DB 비밀번호>
    ```
+
+   - 키(`busan`)는 sites.yaml 의 사이트 이름과 같아야 합니다.
+   - 비밀번호에 `#`, `:`, 공백, 따옴표가 있으면 작은따옴표로 감쌉니다: `busan: '<비밀번호>'`(안의 `'` 는 `''` 로).
+   - 이 파일은 메일·메신저·사진·보고 양식에 넣지 않습니다.
 
    이 파일은 내 계정만 읽게 합니다(PowerShell, 프로젝트 폴더에서):
 
