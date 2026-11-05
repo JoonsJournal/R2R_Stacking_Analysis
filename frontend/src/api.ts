@@ -107,7 +107,7 @@ export interface RollMatrix {
   equip_id: string; product: string; metric: string; label: string; unit: string; kind: MatrixKind;
   lower_is_worse: boolean; col_mode: ColMode;
   axis: { unit: 'bar' | 'frac' | 'layers' | 'm'; max: number; pitch_mm: number | null; bin: number | null; ng_consumed: boolean };
-  roll_source: 'estimated' | 'roll_map' | 'none'; roll_rule: 'bar1'; gap_enabled: boolean; gap_minutes: number; gap_default: number; gap_overridden: boolean;
+  roll_source: 'estimated' | 'roll_map' | 'db' | 'none'; roll_rule: 'bar1'; gap_enabled: boolean; gap_minutes: number; gap_default: number; gap_overridden: boolean;
   overrides: RollOverride[]; n_overrides: number; rolls_version: string | null; rolls_by: string | null;
   rows: MatrixRow[]; cells: MatrixCells; aborted: AbortedSegment[][]; profile: ProfileBin[];
   ranges: { auto: [number, number] | null; all: [number, number] | null }; floor: number | null;

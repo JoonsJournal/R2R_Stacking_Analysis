@@ -7,6 +7,7 @@ import type { RollMatrix } from '../../api';
 function rollRuleText(m: RollMatrix): string {
   const nApplied = m.overrides.filter((o) => o.applied).length;
   if (m.roll_source === 'roll_map') return '롤 구분 = roll_map.csv';
+  if (m.roll_source === 'db') return '롤 구분 = DB(Roll 필드)';
   if (m.roll_source === 'none') return '롤 구분 없음 (시각 없음)';
   return `롤 구분 = bar 1 기준${m.gap_enabled ? ` + 정지 ≥ ${m.gap_minutes}분` : ''}${m.gap_overridden ? ' (이 데이터셋 설정)' : ''}`
     + `${m.n_overrides ? ` · 수동 보정 ${nApplied}/${m.n_overrides}건` : ''}`;

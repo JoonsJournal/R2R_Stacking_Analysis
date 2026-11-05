@@ -23,13 +23,16 @@ CH_NAMES = [f"{c}_{ax}" for c in ("fp1", "fp2", "fp3", "fp4") for ax in "xy"]
 
 
 def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, ref: np.ndarray | None = None,
-               P: np.ndarray | None = None) -> tuple:
+               P: np.ndarray | None = None, corner_cols: list[int | None] | None = None) -> tuple:
     """fp (N, m, 2): the 4 canonical corners TL, TR, BR, BL first, then any extra active channels.
 
     P (m, 2) design coordinates of those points (default: the canonical rectangle of the nominal).
     The design odd/even stagger is removed first: FP′ = FP − parity_offset(k); R0, the
     decomposition and all indices use FP′ (design v0.3 §3.3, offset term O(k)).
     The affine fit uses all m points (closed form when m = 4); stored displacements are the 4 corners.
+    corner_cols: column of fp for each canonical corner TL, TR, BR, BL, or None when that corner's
+    camera is off — its displacement is then the fitted affine at the corner (≥ 3 points needed).
+    Default: the first four columns.
     Features include odd__* / even__* / diff__* subsets (indices.bar_indices_subsets).
     Returns (r0, d_clean (N, 4, 2), outlier point (N,), params, features).
     """
@@ -41,12 +44,24 @@ def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, r
     L = reference.displacement(fp, r0)
     oc, d = decompose.flag_outliers(L, nom.a, nom.b, **th["loo"], P=P)
     params = decompose.layer_params(d, P)
-    d4 = d[:, :4]
+    cols = list(range(4)) if corner_cols is None else corner_cols
+    if any(c is None for c in cols):  # a corner camera is off: its displacement from the fitted affine
+        d4 = np.empty((len(d), 4, 2))
+        for j, (px, py) in enumerate(decompose.arms(nom.a, nom.b)):
+            if cols[j] is not None:
+                d4[:, j] = d[:, cols[j]]
+            else:
+                d4[:, j, 0] = params["tx"] + (params["exx"] * px + params["exy"] * py) * 1e-6
+                d4[:, j, 1] = params["ty"] + (params["eyx"] * px + params["eyy"] * py) * 1e-6
+        r0 = np.array([r0[c] if c is not None else [np.nan, np.nan] for c in cols])
+    else:
+        d4 = d[:, cols]
+        r0 = r0[cols]
     if "diag13" not in params:
         params["diag13"] = np.linalg.norm(d4[:, 0] - d4[:, 2], axis=1)
         params["diag24"] = np.linalg.norm(d4[:, 1] - d4[:, 3], axis=1)
     feats = indices.bar_indices_subsets(layer_idx, params, d4, nom.a, nom.b, nom.layer_pitch_mm)
-    return r0[:4], d4, oc, params, feats
+    return r0, d4, oc, params, feats
 
 
 def cache_key(raw_dir: Path, meta_dir: Path) -> str:

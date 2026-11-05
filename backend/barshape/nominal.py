@@ -16,6 +16,14 @@ import numpy as np
 CANONICAL_CORNERS = ["TL", "TR", "BR", "BL"]
 CORNER_SIGNS = {"TL": (-1, 1), "TR": (1, 1), "BR": (1, -1), "BL": (-1, -1)}
 LEGACY_FP_CORNER = {"FP1": "TL", "FP2": "TR", "FP3": "BR", "FP4": "BL"}
+# camera layouts of the DB source by camera count (docs/PLAN_v2_db.md 2.5); ML / MR = middle of the
+# left / right side (−a, 0) / (+a, 0). A pattern_nominal file may override them under "layouts".
+LAYOUTS = {
+    4: {"FP1": "TL", "FP3": "TR", "FP2": "BL", "FP4": "BR"},
+    5: {"FP1": "TL", "FP4": "TR", "FP2": "ML", "FP3": "BL", "FP5": "BR"},
+    6: {"FP1": "TL", "FP4": "TR", "FP2": "ML", "FP5": "MR", "FP3": "BL", "FP6": "BR"},
+}
+MID_SIGNS = {"ML": (-1, 0), "MR": (1, 0)}
 DISPLAY_ONLY_KEYS = {"pattern_pitch_mm", "_pattern_pitch_note", "layer_thickness_um", "_layer_thickness_note"}
 
 
@@ -92,6 +100,22 @@ class Nominal:
         """Stacked layer thickness (µm) for the 3D Z scale only (None = unknown) [확인필요]."""
         v = self.raw.get("layer_thickness_um")
         return float(v) if isinstance(v, (int, float)) and v > 0 else None
+
+    def for_source(self, layout: int | None, design_offset: bool = True) -> "Nominal":
+        """This product's constants for one bar of a source: the camera layout picks the channel map
+        (a, b stay the product's), and design_offset=False drops the odd/even design offset (the DB
+        source corrects values with AB_STACK before the engine)."""
+        out = Nominal(**self.__dict__)
+        layouts = {int(k): v for k, v in (self.raw.get("layouts") or {}).items()}
+        lay = layouts.get(layout) or LAYOUTS.get(layout) if layout else None
+        if lay:
+            out.channels = {ch: (pos if pos in CORNER_SIGNS else None) for ch, pos in lay.items()}
+            out.extra_xy = {ch: [MID_SIGNS[pos][0] * self.a, MID_SIGNS[pos][1] * self.b]
+                            for ch, pos in lay.items() if pos in MID_SIGNS}
+        if not design_offset:
+            out.parity_even = np.zeros(2)
+            out.parity_odd = np.zeros(2)
+        return out
 
     def corners(self) -> list[dict]:
         """Canonical corners in engine order (displacement columns l1..l4 = TL, TR, BR, BL) with the

@@ -264,6 +264,8 @@ def column_profile(du: pd.DataFrame, col_mode: str, edges: np.ndarray, min_n: in
 def roll_source(g: pd.DataFrame) -> str:
     if not len(g):
         return "none"
+    if "roll_db" in g and g["roll_db"].notna().all():
+        return "db"
     if g["roll_estimated"].all():
         return "estimated"
     return "none" if set(g["roll_id"].astype(str)) == {"ROLL_ALL"} else "roll_map"
@@ -308,7 +310,7 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
     status = [s for s in rolls.override_status(store.bf, ov) if s["equip_id"] in (None, eq) and s["product"] in (None, product)]
     if src != "estimated":
         for s in status:
-            s["applied"], s["reason"] = False, "roll_map 사용 중" if src == "roll_map" else "시각 없음"
+            s["applied"], s["reason"] = False, {"roll_map": "roll_map 사용 중", "db": "DB Roll 필드 사용 중"}.get(src, "시각 없음")
     cfg_l = dataset.loader_settings()
     rule = rolls.rule_settings(cfg_l, ov)
     overridden = ov.get("gap_minutes") is not None or ov.get("gap_enabled") is not None

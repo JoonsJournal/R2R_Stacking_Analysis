@@ -1,6 +1,7 @@
 """Roll assignment and layer-count consistency per equipment × product (D1 §5–6).
 
-roll_map.csv takes priority (bar ranges, optionally per product). Otherwise, when segments have
+A roll recorded by the source (DB `Roll`, column roll_db) is used as is. Else roll_map.csv takes
+priority (bar ranges, optionally per product). Otherwise, when segments have
 times, rolls are estimated in production order:
   - `roll_rule: "bar1"` (default): a new roll starts at every bar-number-1 file (the stacker numbers
     the bars of a roll from 1; bar 1 sits at the right end of the roll). A day change or a long stop
@@ -52,6 +53,11 @@ def assign_rolls(g: pd.DataFrame, roll_map: pd.DataFrame, cfg: dict, overrides: 
         prev = b
     out.loc[order, "bar_reset"] = reset
 
+    if "roll_db" in g and g["roll_db"].notna().all() and len(g):
+        # DB source: the roll is a recorded fact (Roll@first time), never estimated or corrected
+        out["roll_id"] = g["roll_db"].astype(str)
+        out["roll_estimated"] = False
+        return out
     if len(rm):
         for idx, b in zip(g.index, g["bar_id"]):
             hit = rm[(rm["bar_from"] <= b) & (rm["bar_to"] >= b)]

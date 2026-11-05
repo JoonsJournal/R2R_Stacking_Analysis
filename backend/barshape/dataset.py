@@ -34,7 +34,8 @@ from .segments import Segment
 LOADER_SETTINGS_PATH = Path(__file__).with_name("loader.json")
 SEG_COLUMNS = ["uid", "label", "status", "equip_id", "product", "bar_id", "file_ts", "seg_no", "n_segments",
                "start_time", "end_time", "source", "content_hash", "identity", "n_layers", "flags",
-               "channels", "active_fp", "encoding", "time_format"]
+               "channels", "active_fp", "encoding", "time_format", "roll_db", "src"]
+EXTRA_LAYER_COLUMNS = ("db_index", "time_utc", "margin", "w_margin", "l_margin")  # DB source only
 NG_EXCLUDED = "NG 세그먼트: 진단용 지수만 (epoch·풀링·추세·설비 통계 제외)"
 
 
@@ -73,12 +74,20 @@ def segment_row(seg: Segment, raw_meta: dict) -> dict:
         "identity": raw_meta["identity"], "n_layers": seg.n_layers, "flags": json.dumps(seg.flags),
         "channels": json.dumps(raw_meta["channels"]), "active_fp": ",".join(raw_meta["active"]),
         "encoding": raw_meta.get("encoding"), "time_format": raw_meta.get("time_format"),
+        "roll_db": seg.roll, "src": json.dumps(seg.src) if seg.src else None,
     }
 
 
 def analyze_segment(seg: Segment, channels: list[str], active: list[str], nom: Nominal) -> tuple[dict, pd.DataFrame | None]:
     """Indices of one segment (NG too, for diagnosis). Returns (feature row, layer_disp frame or None)."""
     flags = dict(seg.flags)
+    db = seg.src.get("source") == "db"
+    if db:  # camera layout of this bar; values already AB-corrected → no design offset
+        nom = nom.for_source(seg.src.get("layout"), design_offset=False)
+        if seg.src.get("cam_off"):
+            flags["cam_off"] = seg.src["cam_off"]
+        if seg.src.get("cam_off_layers"):
+            flags["cam_off_layers"] = seg.src["cam_off_layers"]
     row: dict = {"uid": seg.uid, "nominal": nom.name, "nominal_default": bool(nom.is_default)}
     corners = nom.corner_channels()
     off = [c for c in corners if c not in active]
@@ -88,15 +97,21 @@ def analyze_segment(seg: Segment, channels: list[str], active: list[str], nom: N
         flags["active_without_design_xy"] = no_xy
     if off:
         flags["inactive_corner"] = off
-    usable = not off and not flags.get("too_short")
+    present = [c for c in corners if c in active]
+    # files: all four corners are needed (as before); DB: any ≥ 3 points fit (an off corner is estimated)
+    enough = not off if not db else len(present) + len(extras) >= 3
+    usable = enough and not flags.get("too_short")
     row["usable"] = usable
     if not usable:
+        if db and not enough:
+            flags["too_few_cameras"] = len(present) + len(extras)
         row["quality"] = json.dumps(flags)
         return row, None
-    chans = corners + extras
+    chans = present + extras
     fp = seg.fp[:, [channels.index(c) for c in chans]]
     P = nom.design_points(chans)
-    r0, d, oc, params, feats = pipeline.analyze_fp(seg.layer_idx, fp, nom, P=P)
+    corner_cols = [present.index(c) if c in present else None for c in corners]
+    r0, d, oc, params, feats = pipeline.analyze_fp(seg.layer_idx, fp, nom, P=P, corner_cols=corner_cols)
     row.update(feats)
     row.update({f"r0_{c}": v for c, v in zip(pipeline.CH_NAMES, r0.reshape(-1))})
     if (oc >= 0).any():
@@ -224,7 +239,9 @@ def group(bf: pd.DataFrame, meta: io.Meta, equips: list[str] | None = None,
             use = gp[(gp["status"] == "valid") & usable[gp.index] & ~gp["epoch_uncertain"].astype(bool)]
             if use.empty:
                 continue
-            R1 = np.median(use[r0_cols].to_numpy(dtype=float), axis=0)
+            B = use[r0_cols].to_numpy(dtype=float)
+            with np.errstate(all="ignore"):  # NaN = corner camera off in a DB bar (all off → NaN reference)
+                R1 = np.array([np.nanmedian(col) if np.isfinite(col).any() else np.nan for col in B.T])
             rel = gp[r0_cols].to_numpy(dtype=float) - R1
             bf.loc[gp.index, b_cols] = rel
             bf.loc[gp.index, "b_rel_norm_um"] = np.linalg.norm(rel.reshape(-1, 4, 2), axis=2).mean(axis=1)
@@ -294,7 +311,18 @@ def _layer_rows(seg: Segment, channels: list[str]) -> pd.DataFrame:
         df[f"{c}_y"] = seg.fp[:, i, 1]
     df["grade"] = seg.grade if seg.grade is not None else None
     df["time"] = seg.time if seg.time is not None else pd.NaT
+    for k in EXTRA_LAYER_COLUMNS:
+        if k in seg.extra:
+            df[k] = seg.extra[k]
     return df
+
+
+def _str_or_none(v) -> str | None:
+    return None if v is None or (isinstance(v, float) and np.isnan(v)) or pd.isna(v) else str(v)
+
+
+def _json_or_empty(v) -> dict:
+    return json.loads(v) if isinstance(v, str) and v else {}
 
 
 def rebuild_segments(data: Data, uids: list[str] | None = None) -> list[tuple[Segment, list[str], list[str]]]:
@@ -313,7 +341,9 @@ def rebuild_segments(data: Data, uids: list[str] | None = None) -> list[tuple[Se
                       seg_no=int(r.seg_no), n_segments=int(r.n_segments), layer_idx=g["layer_idx"].to_numpy(),
                       fp=fp, grade=grade, time=t,
                       start_time=None if pd.isna(r.start_time) else pd.Timestamp(r.start_time).to_pydatetime(),
-                      source=r.source, content_hash=r.content_hash, flags=json.loads(r.flags))
+                      source=r.source, content_hash=r.content_hash, flags=json.loads(r.flags),
+                      roll=_str_or_none(getattr(r, "roll_db", None)), src=_json_or_empty(getattr(r, "src", None)),
+                      extra={k: g[k].to_numpy() for k in EXTRA_LAYER_COLUMNS if k in g and g[k].notna().any()})
         out.append((seg, ch, r.active_fp.split(",") if r.active_fp else []))
     return out
 
