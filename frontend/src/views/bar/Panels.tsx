@@ -189,6 +189,8 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
   const maxD = d ? Math.max(2, ...d.map(([x, y]) => Math.hypot(x, y))) : 1;
   const arrowScale = (S * 0.55) / maxD;
   const oc = k == null ? -1 : L.outlier_corner[k];
+  const cams = nom.cameras ?? null;
+  const offCorner = (i: number) => !!cams?.points.find((p) => p.off && p.channel === nom.corners[i]?.channel);
   return (
     <div className="panel layer-detail" data-testid="layer-detail">
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -212,7 +214,20 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
               <line x1={x} y1={y} x2={ex} y2={ey} stroke={i === oc ? '#6B7280' : CORNER_COLORS[i]} strokeWidth={2} />
               <circle cx={ex} cy={ey} r={4} fill={i === oc ? '#6B7280' : CORNER_COLORS[i]} />
               <text x={x + (x < 0 ? -6 : 6)} y={y + (y < 0 ? -8 : 14)} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#5B6470" data-testid="fp-label">
-                {lab} ({fmt(dx, 1)}, {fmt(dy, 1)})
+                {lab}{offCorner(i) ? ' OFF·추정' : ''} ({fmt(dx, 1)}, {fmt(dy, 1)})
+              </text>
+            </g>
+          );
+        })}
+        {cams && cams.points.filter((p) => p.pos === 'mid' || p.off).map((p) => {
+          // DB bar: side-middle cameras (5 / 6-camera layouts) and cameras off for the bar
+          const x = (p.xy_um[0] / nom.a_um) * S, y = (-p.xy_um[1] / nom.b_um) * S;
+          return (
+            <g key={p.channel} data-testid={p.off ? 'fp-off' : 'fp-mid'}>
+              {p.off ? <path d={`M${x - 5},${y - 5}L${x + 5},${y + 5}M${x - 5},${y + 5}L${x + 5},${y - 5}`} stroke="#9AA3AF" strokeWidth={2} />
+                : <rect x={x - 3} y={y - 3} width={6} height={6} fill="#9AA3AF" />}
+              <text x={x + (x < 0 ? -8 : 8)} y={y + 4} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill={p.off ? '#9AA3AF' : '#5B6470'}>
+                {p.channel}{p.off ? ' OFF' : ''}
               </text>
             </g>
           );
@@ -220,6 +235,12 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
         {d ? <text x={0} y={100} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>
           : <text x={0} y={4} fontSize={12} textAnchor="middle" fill="#5B6470">층을 선택하세요</text>}
       </svg>
+      {cams && (
+        <span className="small muted" data-testid="cam-layout">
+          카메라 {cams.layout}대{cams.points.some((p) => p.off) ? ` · ${cams.points.filter((p) => p.off).map((p) => p.channel).join(', ')} OFF (나머지로 계산)` : ''}
+          {Object.entries(cams.off_layers).map(([ch, ls]) => ` · ${ch} OFF ${ls.length}개 층(${ls[0]}–${ls[ls.length - 1]}) 계산 제외`).join('')}
+        </span>
+      )}
       {oc >= 0 && <span className="badge suspect">측정의심: {cornerLabel(nom, oc)} 마크 오검출 → LOO 예측값으로 대체</span>}
       {k != null && (
         <table className="kv">

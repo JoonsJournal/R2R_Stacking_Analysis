@@ -209,6 +209,13 @@ export default function BarView() {
                   <span className="badge">{detail.reference.label}</span>
                   {detail.measurement_suspect && <span className="badge suspect">측정의심 층 포함</span>}
                   {detail.nominal.is_default && <span className="badge warn" title="pattern_nominal/default.json">기본 설계값</span>}
+                  {detail.nominal.cameras && (
+                    <span className="badge" data-testid="cam-badge" title="DB: 카메라 배치와 홀짝(AB) 적층 보정">
+                      카메라 {detail.nominal.cameras.layout}대
+                      {detail.nominal.cameras.points.some((p) => p.off) ? ` · ${detail.nominal.cameras.points.filter((p) => p.off).map((p) => p.channel).join(',')} OFF` : ''}
+                      {detail.nominal.cameras.stacking === 'Y' ? ` · Y 적층 보정 ${fmt(detail.nominal.cameras.ab_stack[1], 0)} µm` : detail.nominal.cameras.stacking === 'X' ? ' · X 적층(DB 보정값)' : ''}
+                    </span>
+                  )}
                 </div>
                 <div className="overlay bl"><Legend spec={colorSpec} /></div>
                 {hoverXY && hover != null && hover < n && (
