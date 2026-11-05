@@ -286,7 +286,7 @@ jobs:
               if ($p.HasExited) { break }
             }
             Get-Content "$env:RUNNER_TEMP\run$n.out", "$env:RUNNER_TEMP\run$n.err" -ErrorAction SilentlyContinue | Write-Host
-            throw "run $n: 8010 not up"
+            throw "run ${n}: 8010 not up"
           }
           function Stop-R2R($p) {
             Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object { $_.CommandLine -match "app\.serve" -and $_.CommandLine -notmatch "--role" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
