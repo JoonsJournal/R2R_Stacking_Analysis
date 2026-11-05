@@ -81,11 +81,30 @@ def window(f: Filter) -> tuple[datetime, datetime]:
 
 
 def rolls_sql(site: Site, f: Filter) -> tuple[str, list]:
-    """Step 1: the (EquipmentId, Roll) pairs with a row in the period."""
+    """Step 1: the (EquipmentId, Roll) pairs with a row in the period, with the roll starts in the
+    period and whether the pair's first row there continues a roll begun earlier (→ roll count)."""
     where, params = _filters(site, f, f.t_from, f.t_to)
-    sql = (f"SELECT DISTINCT {ident(site.col('equip_id'))}, {ident(site.col('roll'))} FROM {table(site)} "
-           f"WHERE {' AND '.join(where)}")
+    tc, first = ident(site.col("time")), ident(site.col("first_layer"))
+    sql = (f"SELECT {ident(site.col('equip_id'))}, {ident(site.col('roll'))}, "
+           f"SUM(CASE WHEN {first} = 1 THEN 1 ELSE 0 END), MIN({tc}), MIN(CASE WHEN {first} = 1 THEN {tc} END) "
+           f"FROM {table(site)} WHERE {' AND '.join(where)} "
+           f"GROUP BY {ident(site.col('equip_id'))}, {ident(site.col('roll'))}")
     return sql, params
+
+
+def rolls_in_period(rows: list[tuple]) -> int:
+    """Roll instances touching the period from step-1 rows (equip, roll, starts, min time, min start):
+    the roll starts in the period, plus per equipment one roll begun earlier when the equipment's first
+    row in the period is not a roll start."""
+    per_eq: dict = {}
+    n = 0
+    for e, _, starts, t_min, t_first in rows:
+        n += int(starts or 0)
+        lo, first = per_eq.get(e, (None, None))
+        lo = t_min if lo is None or (t_min is not None and t_min < lo) else lo
+        first = t_first if first is None or (t_first is not None and t_first < first) else first
+        per_eq[e] = (lo, first)
+    return n + sum(1 for lo, first in per_eq.values() if lo is not None and (first is None or lo < first))
 
 
 def _rows_where(site: Site, f: Filter, pairs: list[tuple] | None) -> tuple[list[str], list]:
@@ -161,7 +180,7 @@ class Preview:
     t_min: datetime | None
     t_max: datetime | None
     n_equips: int
-    n_rolls: int
+    n_rolls: int  # roll instances touching the period (Roll values repeat over time)
     index_min: int | None
     index_max: int | None
     est_bytes: int
@@ -176,11 +195,13 @@ class Preview:
 def preview(cur, site: Site, f: Filter) -> Preview:
     """Step 1 (+ count of step 2): what a load of this filter would read."""
     pairs: list[tuple] = []
+    sql, p = rolls_sql(site, f)
+    assert_nolock(sql)
+    cur.execute(sql, tuple(p))
+    step1 = cur.fetchall()
+    n_rolls = rolls_in_period(step1)
     if f.boundary == "roll_complete":
-        sql, p = rolls_sql(site, f)
-        assert_nolock(sql)
-        cur.execute(sql, tuple(p))
-        pairs = [(r[0], r[1]) for r in cur.fetchall()]
+        pairs = [(r[0], r[1]) for r in step1]
     total, t_min, t_max, n_eq, i_min, i_max = 0, None, None, 0, None, None
     eq_ids: set = set()
     for chunk in pair_chunks(pairs) if f.boundary == "roll_complete" else [None]:
@@ -195,5 +216,5 @@ def preview(cur, site: Site, f: Filter) -> Preview:
         i_max = imax if i_max is None or (imax is not None and imax > i_max) else i_max
         n_eq = max(n_eq, int(ne or 0))
         eq_ids |= {e for e, _ in chunk or []}
-    return Preview(rows=total, t_min=t_min, t_max=t_max, n_equips=len(eq_ids) or n_eq, n_rolls=len(pairs),
+    return Preview(rows=total, t_min=t_min, t_max=t_max, n_equips=len(eq_ids) or n_eq, n_rolls=n_rolls,
                    index_min=i_min, index_max=i_max, est_bytes=total * row_bytes(site), pairs=pairs)

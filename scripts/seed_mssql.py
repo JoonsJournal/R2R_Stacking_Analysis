@@ -18,7 +18,10 @@ Content (seed 20261105), 3 equipments × 3 days, 120 layers per bar (TOTAL_LAYER
 Shapes: bar 2 of every roll tilts 12 µm/100 layers along MD; everything else is noise σ 1.5 µm.
 OccurredAtUtc = Time − 9 h (Asia/Seoul). GRADE / MARGIN dummies.
 
-Usage: python scripts/seed_mssql.py [--manifest-only]   (make db-seed; reads docker/.env)
+Also log.BarsData_midnight (every equipment has a roll across 00:00) and, for the merge e2e,
+log.BarsData_e2e (--e2e-reset copies the seed, --e2e-append finishes the still-stacking bar).
+
+Usage: python scripts/seed_mssql.py [--manifest-only | --e2e-reset | --e2e-append]   (make db-seed; reads docker/.env)
 Writes docker/seed_manifest.json (expected rolls, bars, NG, layouts, OFF, boundary inclusion).
 """
 
@@ -57,6 +60,9 @@ FP_COLS = [f"FP{i}_{k}" for i in range(1, 7) for k in ("DX", "DY", "ENABLE")]
 COLUMNS = ["EquipmentId", "EquipmentName", "Model", "Time", "OccurredAtUtc", "Roll", "BAR_NO", "LAYER_NO",
            "LAYER_NAME", "FIRST_LAYER", "TOTAL_LAYER", "SAME_LAYER", *FP_COLS, "AB_STACK_X", "AB_STACK_Y",
            "GRADE", "MARGIN", "W_MARGIN", "L_MARGIN"]
+TABLE = "log.BarsData"
+MIDNIGHT_TABLE = "log.BarsData_midnight"  # every equipment has a roll across 00:00 (preview roll count)
+E2E_TABLE = "log.BarsData_e2e"  # copy of the seed the merge e2e appends to (--e2e-reset / --e2e-append)
 DDL = f"""
 IF SCHEMA_ID('log') IS NULL EXEC('CREATE SCHEMA log');
 IF OBJECT_ID('log.BarsData') IS NOT NULL DROP TABLE log.BarsData;
@@ -74,6 +80,10 @@ CREATE TABLE log.BarsData (
 CREATE INDEX IX_BarsData_Time_Equipment ON log.BarsData([Time], EquipmentId);
 CREATE INDEX IX_BarsData_Equipment_Roll ON log.BarsData(EquipmentId, Roll, BAR_NO);
 """
+
+
+def ddl(table: str) -> str:
+    return DDL.replace("log.BarsData", table).replace("IX_BarsData_", f"IX_{table.split('.')[-1]}_")
 
 
 @dataclass
@@ -98,6 +108,13 @@ def plan() -> list[Equip]:
     ]
 
 
+def plan_midnight() -> list[Equip]:
+    """Every equipment: a roll from day 1 23:50 across 00:00, then a roll at day 2 01:00 (2 bars each)."""
+    d1 = DAY0 + timedelta(days=1)
+    return [Equip(i, f"SEQ{i}", i, "MODEL-X" if i == 5 else "MODEL-Y",
+                  [(f"M{i}1", d1 - timedelta(minutes=10), 2), (f"M{i}2", d1 + timedelta(hours=1), 2)]) for i in (4, 5, 6)]
+
+
 def bar_layers(rng, cams: int, tilt: bool, n: int, cam_off: np.ndarray) -> np.ndarray:
     """(n, 6, 2) displacement + fixed camera offset per channel (µm); unused channels zero."""
     z = np.arange(1, n + 1)
@@ -110,11 +127,12 @@ def bar_layers(rng, cams: int, tilt: bool, n: int, cam_off: np.ndarray) -> np.nd
     return out
 
 
-def generate() -> tuple[list[tuple], dict]:
+def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[list[tuple], dict]:
+    """Rows + ground truth; `special` = the restart / short / OFF / in-progress cases of plan()."""
     rng = np.random.default_rng(SEED)
     rows: list[tuple] = []
     truth: dict = {"seed": SEED, "total_layer": N_LAYERS, "tz": "Asia/Seoul", "equipments": {}, "rolls": []}
-    for eq in plan():
+    for eq in equips or plan():
         cam_off = rng.uniform(-300, 300, (6, 2))
         ab_x, ab_y = (X_STACK, 0.0) if eq.model == "MODEL-X" else (0.0, Y_STACK)
         truth["equipments"][eq.name] = {"cams": eq.cams, "model": eq.model, "ab_stack": [ab_x, ab_y],
@@ -126,16 +144,16 @@ def generate() -> tuple[list[tuple], dict]:
             for b in range(1, n_bars + 1):
                 runs = [N_LAYERS]
                 status = "valid"
-                if eq.name == "SEQ4" and ri == 0 and b == 3:
+                if special and eq.name == "SEQ4" and ri == 0 and b == 3:
                     runs = [40, N_LAYERS]  # restart: aborted 40 layers, then a full bar
-                if eq.name == "SEQ5" and ri == 1 and b == 4:
+                if special and eq.name == "SEQ5" and ri == 1 and b == 4:
                     runs, status = [87], "short"  # aborted bar: last LAYER_NO 87 < TOTAL_LAYER
-                if eq.name == "SEQ6" and (roll, start, n_bars) == last_roll and b == n_bars:
+                if special and eq.name == "SEQ6" and (roll, start, n_bars) == last_roll and b == n_bars:
                     runs, status = [64], "in_progress"
                     rinfo["in_progress"] = True
-                off_bar = eq.name == "SEQ5" and ri == 0 and b == 2  # FP2 off for the whole bar
-                off_layers = range(50, 60) if (eq.name == "SEQ5" and ri == 2 and b == 3) else range(0)
-                null_name = eq.name == "SEQ4" and ri == 2 and b == 5
+                off_bar = special and eq.name == "SEQ5" and ri == 0 and b == 2  # FP2 off for the whole bar
+                off_layers = range(50, 60) if (special and eq.name == "SEQ5" and ri == 2 and b == 3) else range(0)
+                null_name = special and eq.name == "SEQ4" and ri == 2 and b == 5
                 for run in runs:
                     lay = bar_layers(rng, eq.cams, b == 2, run, cam_off)
                     for k in range(run):
@@ -188,34 +206,69 @@ def password() -> str:
     raise SystemExit("docker/.env 에 MSSQL_SA_PASSWORD 가 없습니다 — make db-env")
 
 
-def seed(rows: list[tuple], host: str = "127.0.0.1", port: int = 11433) -> None:
+def _connect(host: str, port: int, database: str = DATABASE, autocommit: bool = False):
     import pymssql
-    pw = password()
-    with pymssql.connect(server=host, port=str(port), user="sa", password=pw, database="master", autocommit=True) as c:
+    return pymssql.connect(server=host, port=str(port), user="sa", password=password(), database=database,
+                           autocommit=autocommit)
+
+
+def seed(rows: list[tuple], host: str = "127.0.0.1", port: int = 11433, table: str = TABLE) -> None:
+    with _connect(host, port, "master", autocommit=True) as c:
         c.cursor().execute(f"IF DB_ID('{DATABASE}') IS NULL CREATE DATABASE {DATABASE}")
-    with pymssql.connect(server=host, port=str(port), user="sa", password=pw, database=DATABASE, autocommit=False) as c:
+    with _connect(host, port) as c:
         cur = c.cursor()
-        cur.execute(DDL)
+        cur.execute(ddl(table))
         per = 2000 // len(COLUMNS)  # SQL Server: at most 2100 parameters per statement
         cols = ", ".join(f"[{x}]" for x in COLUMNS)
         for i in range(0, len(rows), per):
             chunk = rows[i:i + per]
             ph = ", ".join("(" + ", ".join(["%s"] * len(COLUMNS)) + ")" for _ in chunk)
-            cur.execute(f"INSERT INTO log.BarsData ({cols}) VALUES {ph}", tuple(v for r in chunk for v in r))
+            cur.execute(f"INSERT INTO {table} ({cols}) VALUES {ph}", tuple(v for r in chunk for v in r))
         c.commit()
-        cur.execute("SELECT COUNT(*) FROM log.BarsData WITH (NOLOCK)")
-        print(f"log.BarsData: {cur.fetchone()[0]}행 ({DATABASE} @ {host}:{port})")
+        cur.execute(f"SELECT COUNT(*) FROM {table} WITH (NOLOCK)")
+        print(f"{table}: {cur.fetchone()[0]}행 ({DATABASE} @ {host}:{port})")
+
+
+def e2e_reset(host: str = "127.0.0.1", port: int = 11433) -> None:
+    """log.BarsData_e2e = a fresh copy of the seed (the merge e2e changes it)."""
+    seed(generate()[0], host, port, E2E_TABLE)
+
+
+def e2e_append(host: str = "127.0.0.1", port: int = 11433) -> int:
+    """The still-stacking SEQ6 roll 23: its last bar gets layers 65–120 (same values, 4 s apart)."""
+    cols = [c for c in COLUMNS if c not in ("Time", "OccurredAtUtc", "LAYER_NO", "LAYER_NAME")]
+    sel = ", ".join(f"r.[{c}]" for c in cols)
+    sql = (f"INSERT INTO {E2E_TABLE} ([Time], [OccurredAtUtc], [LAYER_NO], [LAYER_NAME], {', '.join(f'[{c}]' for c in cols)}) "
+           f"SELECT DATEADD(second, {int(LAYER_S)} * (n.k - r.LAYER_NO), r.[Time]), "
+           f"DATEADD(second, {int(LAYER_S)} * (n.k - r.LAYER_NO), r.OccurredAtUtc), n.k, "
+           f"CASE WHEN n.k % 2 = 1 THEN 'true' ELSE 'false' END, {sel} "
+           f"FROM {E2E_TABLE} r CROSS JOIN (SELECT TOP ({N_LAYERS}) ROW_NUMBER() OVER (ORDER BY (SELECT 1)) AS k "
+           f"FROM sys.all_objects) n "
+           f"WHERE r.EquipmentName = 'SEQ6' AND r.Roll = '23' AND r.LAYER_NO = 64 AND n.k > 64")
+    with _connect(host, port) as c:
+        cur = c.cursor()
+        cur.execute(sql)
+        n = cur.rowcount
+        c.commit()
+    print(f"{E2E_TABLE}: SEQ6 롤 23 마지막 bar 에 {n}층 추가")
+    return n
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--manifest-only", action="store_true")
+    ap.add_argument("--e2e-reset", action="store_true", help=f"{E2E_TABLE} = fresh copy of the seed")
+    ap.add_argument("--e2e-append", action="store_true", help=f"{E2E_TABLE}: finish the still-stacking bar")
     a = ap.parse_args()
+    if a.e2e_reset or a.e2e_append:
+        e2e_reset() if a.e2e_reset else e2e_append()
+        return
     rows, truth = generate()
     MANIFEST.write_text(json.dumps(truth, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"manifest: {MANIFEST} (롤 {len(truth['rolls'])} · 행 {len(rows)})")
     if not a.manifest_only:
         seed(rows)
+        seed(generate(plan_midnight(), special=False)[0], table=MIDNIGHT_TABLE)
 
 
 if __name__ == "__main__":

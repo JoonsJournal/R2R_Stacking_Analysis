@@ -3,12 +3,13 @@ fetching against the seeded test server."""
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import datetime, timedelta
 
 import pytest
 
 from barshape.dbsource import conn, fetch, query, sites
-from dbtest import needs_db, seeded
+from dbtest import HOST, PORT, needs_db, seed_module, seeded
 
 SITE = sites.Site(id="s", name="s", country="KR", tz="Asia/Seoul", target=conn.Target(host="h"))
 F = query.Filter(t_from=datetime(2026, 11, 3), t_to=datetime(2026, 11, 3, 23, 59, 59), equips=("SEQ4", "SEQ5"),
@@ -78,7 +79,7 @@ def test_progress_pages_and_cancel():
     c, _ = conn.connect(site.target)
     cur = c.cursor()
     pv = query.preview(cur, site, f)
-    assert pv.rows == truth["n_rows"]
+    assert pv.rows == truth["n_rows"] and pv.n_rolls == len(truth["rolls"])  # roll instances, not Roll values
     seen = []
     _, rows = fetch.fetch(cur, site, f, pv, chunk=1000, progress=seen.append)
     assert len(rows) == truth["n_rows"] and len(seen) == -(-truth["n_rows"] // 1000)
@@ -87,4 +88,33 @@ def test_progress_pages_and_cancel():
     assert idx == sorted(idx) and len(set(idx)) == len(idx)  # key-set paging: no row twice
     with pytest.raises(InterruptedError):
         fetch.fetch(cur, site, f, pv, chunk=1000, cancelled=lambda: True)
+    c.close()
+
+
+def test_roll_count_adds_one_continued_roll_per_equipment():
+    t = datetime(2026, 11, 3)
+    m = timedelta(minutes=1)
+    # (equip, roll, starts in period, MIN(Time), first start) — each equipment begins the period mid-roll
+    rows = [(e, f"M{e}1", 0, t, None) for e in (4, 5, 6)] + [(e, f"M{e}2", 1, t + 60 * m, t + 60 * m) for e in (4, 5, 6)]
+    assert query.rolls_in_period(rows) == 3 + 3
+    # a Roll value seen twice on one equipment (two instances) and no continuation
+    assert query.rolls_in_period([(4, "1", 2, t, t)]) == 2
+    # one equipment continuing two pairs still counts one continued roll (its first row in the period)
+    assert query.rolls_in_period([(4, "a", 0, t, None), (4, "b", 1, t + m, t + 2 * m)]) == 1 + 1
+
+
+@needs_db
+def test_preview_counts_rolls_across_midnight_on_every_equipment():
+    site, _ = seeded()
+    mod = seed_module()
+    rows, truth = mod.generate(mod.plan_midnight(), special=False)
+    mod.seed(rows, HOST, PORT, mod.MIDNIGHT_TABLE)
+    site = dataclasses.replace(site, table=mod.MIDNIGHT_TABLE)
+    day2 = datetime(2026, 11, 3)
+    c, _ = conn.connect(site.target)
+    cur = c.cursor()
+    for boundary in ("roll_complete", "time"):
+        pv = query.preview(cur, site, query.Filter(day2, day2 + timedelta(days=1) - timedelta(seconds=1), boundary=boundary))
+        starts = sum(1 for r in truth["rolls"] if datetime.fromisoformat(r["first_time"]) >= day2)
+        assert pv.n_rolls == starts + 3 == len(truth["rolls"]) and pv.n_equips == 3
     c.close()
