@@ -113,6 +113,11 @@ class RawFile:
     content_hash: str
     warnings: list[str] = field(default_factory=list)
     n_dropped_blank: int = 0
+    # DB source (barshape.dbsource.normalize); files leave these empty
+    site: str | None = None
+    roll: str | None = None  # roll id from the source (Roll@first time); None = estimated later
+    src: dict = field(default_factory=dict)  # per-bar source facts: layout, ab_stack, total_layer, cam_off …
+    extra: dict = field(default_factory=dict)  # per-row arrays kept with the layers: time_utc, margin …
 
     @property
     def identity(self) -> tuple:
@@ -127,6 +132,8 @@ def _groups(m: re.Match) -> dict:
 def match_name(name: str) -> tuple[FormatSpec, dict] | None:
     """Format and name fields (equip, product, ts, bar) of a csv base name — loader and inspect alike."""
     for spec in formats().values():
+        if "file_regex" not in spec.raw:  # not a file format (DB source)
+            continue
         m = spec.file_re.match(name)
         if m:
             return spec, _groups(m)

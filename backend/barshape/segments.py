@@ -37,6 +37,9 @@ class Segment:
     source: str
     content_hash: str
     flags: dict = field(default_factory=dict)
+    roll: str | None = None  # roll id from the source (DB); None = estimated
+    src: dict = field(default_factory=dict)  # source facts of the bar (RawFile.src)
+    extra: dict = field(default_factory=dict)  # per-layer arrays beside fp (RawFile.extra), layer order
 
     @property
     def n_layers(self) -> int:
@@ -87,9 +90,13 @@ def split(raw: RawFile, policy: str = "last_valid", min_layers: int = 20) -> lis
             flags["restarts"] = n - 1
         if ng:
             flags["aborted_at_layer"] = int(li.max()) if len(li) else 0
+        total = raw.src.get("total_layer")
+        short = not ng and total and len(li) and int(li.max()) < int(total)
+        if short:  # DB: the bar ended (or is still stacking) below TOTAL_LAYER → NG, kept for diagnosis
+            flags["short_of_total"] = [int(li.max()), int(total)]
         seg_no = s + 1
         ng_no = s + 1  # NG numbering is chronological
-        label = f"Bar{raw.bar_no}-NG{ng_no}" if ng else f"Bar{raw.bar_no}"
+        label = f"Bar{raw.bar_no}-NG{ng_no}" if ng else f"Bar{raw.bar_no}-미완" if short else f"Bar{raw.bar_no}"
         t = raw.time[idx] if raw.time is not None else None
         start = None
         if raw.time is not None and len(idx):
@@ -98,9 +105,10 @@ def split(raw: RawFile, policy: str = "last_valid", min_layers: int = 20) -> lis
             start = raw.file_ts
         out.append(Segment(
             uid=make_uid(raw.equip, raw.product, raw.file_ts, raw.bar_no, seg_no), label=label,
-            status="ng" if ng else "valid", equip=raw.equip, product=raw.product, bar_no=raw.bar_no,
+            status="ng" if ng or short else "valid", equip=raw.equip, product=raw.product, bar_no=raw.bar_no,
             file_ts=raw.file_ts, seg_no=seg_no, n_segments=n, layer_idx=li, fp=raw.fp[idx],
             grade=raw.grade[idx] if raw.grade is not None else None, time=t, start_time=start,
             source=raw.source, content_hash=raw.content_hash, flags=flags,
+            roll=raw.roll, src=dict(raw.src), extra={k: np.asarray(v)[idx] for k, v in raw.extra.items()},
         ))
     return out
