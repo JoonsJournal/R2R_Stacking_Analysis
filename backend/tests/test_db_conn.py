@@ -40,6 +40,8 @@ def _up() -> bool:
         return s.connect_ex((HOST, PORT)) == 0
 
 
+if os.environ.get("R2R_REQUIRE_DB") and not (_up() and _password()):  # CI job "pytest DB": never skip silently
+    raise RuntimeError(f"R2R_REQUIRE_DB=1 but the test SQL Server {HOST}:{PORT} is not reachable or has no password")
 pytestmark = pytest.mark.skipif(not (_up() and _password()), reason="test SQL Server not running (make db-up)")
 
 
