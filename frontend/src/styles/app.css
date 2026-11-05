@@ -257,3 +257,10 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 .ref-adv > summary::after { content: ' ▾'; }
 .ref-adv[open] > summary::after { content: ' ▴'; }
 .ref-adv[open] { gap: 6px; }
+
+/* ① DB load (views/DbLoad) */
+.db-load { display: flex; flex-direction: column; gap: 10px; }
+.db-grid { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(200px, 1.2fr) minmax(320px, 1.5fr) minmax(160px, 0.8fr); gap: 14px; align-items: start; }
+.db-equips { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 120px; overflow: auto; }
+.chip.ok { background: var(--st-ok-bg); }
+@media (max-width: 1300px) { .db-grid { grid-template-columns: 1fr 1fr; } }

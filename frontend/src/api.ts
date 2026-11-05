@@ -38,6 +38,7 @@ export interface Nominal {
   /** engine corner order l1..l4 (TL, TR, BR, BL) with the FP channel of the dataset's pattern_nominal */
   corners: CornerMap[];
   parity_offset_um: { even: number[]; odd: number[] };
+  cameras?: Cameras | null; // DB bar: camera layout, off cameras, AB stacking
 }
 export type ViewMode = 'all' | 'odd' | 'even';
 /** calculation reference (D2 §2.1): median = 기존, mean = 1…N, raw = as measured (vs layer 1), early = first N */
@@ -80,8 +81,24 @@ export interface DatasetInfo {
   id: string; name: string; format: string; n_bars: number; period: string[] | null;
   created: string | null; updated: string | null; n_files: number;
   default: boolean; // first-visit default (the dataset loaded last) — the choice itself is per viewer
+  source: 'file' | 'db'; site: string | null; tz: string | null; schema_version: number;
   uploads: { at: string; n_files: number; n_new: number }[];
 }
+// ---- DB source (sites)
+export interface Site { id: string; name: string; country: string; tz: string; host: string; port: number; database: string; table: string; driver: string; has_password: boolean }
+export interface SiteStatus { ok: boolean; driver: string | null; latency_ms: number | null; connect_ms?: number; server_version: string | null; encrypted: boolean | null; error: string | null; checked_at: string; last_ok?: string; cached: boolean }
+export interface Catalog { since: string; equipments: { equip: string; models: string[]; rows: number; last: string | null }[]; models: string[] }
+export interface DbFilter { from: string; to: string; equips: string[]; models: string[]; boundary: 'roll_complete' | 'time' }
+export interface DbPreview { rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number }
+export interface Transfer { rows: number; rows_total: number; bytes: number; bytes_total: number; rate_bps: number; eta_s: number | null }
+export interface TimelineRoll {
+  roll_id: string; product: string; start: string | null; end: string | null; n_bars: number; n_ng: number; bar_from: number; bar_to: number;
+  layers: number | null; mean: number | null; n_values: number; shape_counts: Record<string, number>; layouts: number[]; cam_off: number;
+  head_cut: boolean; in_progress: boolean;
+}
+export interface Timeline { metric: string; unit: string; equipments: { equip_id: string; rolls: TimelineRoll[] }[]; period: [string, string] | null; site: string | null }
+export interface CameraPoint { channel: string; pos: string; xy_um: [number, number]; off: boolean }
+export interface Cameras { layout: number; stacking: 'X' | 'Y' | 'none'; ab_stack: [number, number]; off_layers: Record<string, number[]>; points: CameraPoint[] }
 export interface ServerInfo { version: string; root: string; datasets_dir: string; meta_dir: string; logs_dir: string; settings_dir: string }
 
 // ---- ③ roll matrix
@@ -158,6 +175,7 @@ export interface JobSnapshot {
   progress: number; stage_progress: number | null; current: string; n: number; total: number;
   elapsed_s: number; eta_s: number | null; logs: JobLog[]; log_count: number; error: string | null;
   summary: LoadSummary | null; uploaded_at: string; queue_position: number | null;
+  source?: 'file' | 'db'; transfer?: Transfer | null;
 }
 
 // always same-origin: the dev proxy (vite), app.web (single) or app.proxy (split) forward /api — no CORS
@@ -179,7 +197,7 @@ export function setApiDataset(id: string | null) { dataset = id; }
 /** The viewer's dataset for components under the dataset gate (they remount when it changes, so a
  *  plain read is current — unlike the store, which the gate updates after its children mounted). */
 export const useDatasetId = (): string | null => dataset;
-const DATASET_PATHS = ['/equipments', '/bar', '/bars/'];
+const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline'];
 
 function withDataset(path: string): string {
   if (!dataset || !DATASET_PATHS.some((p) => path.startsWith(p)) || /[?&]dataset=/.test(path)) return path;
@@ -255,10 +273,19 @@ export const api = {
   pooled: (eq: string, metric: string, k: number, product?: string | null) =>
     get<Pooled>(`/equipments/${encodeURIComponent(eq)}/pooled${q({ metric, k, product })}`),
   heatmap: (eq: string, param: string, product?: string | null) => get<Heatmap>(`/equipments/${encodeURIComponent(eq)}/heatmap${q({ param, product })}`),
-  matrix: (eq: string, p: { product?: string | null; metric: string; col_mode: ColMode; from?: string | null; to?: string | null }) =>
-    get<RollMatrix>(`/equipments/${encodeURIComponent(eq)}/matrix${q({ product: p.product, metric: p.metric, col_mode: p.col_mode, from: p.from, to: p.to })}`),
+  matrix: (eq: string, p: { product?: string | null; metric: string; col_mode: ColMode; from?: string | null; to?: string | null; only?: string | null }) =>
+    get<RollMatrix>(`/equipments/${encodeURIComponent(eq)}/matrix${q({ product: p.product, metric: p.metric, col_mode: p.col_mode, from: p.from, to: p.to, only: p.only })}`),
   rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode, ref: RefKind = 'median', n: number | null = null) =>
     get<RollLayers>(`/equipments/${encodeURIComponent(eq)}/roll_layers${q({ roll, product, param, mode, ref, n })}`),
+  sites: () => request('GET', '/sites').then((r) => r.json() as Promise<{ default: string | null; sites: Site[]; config_dir: string }>),
+  siteStatus: (id: string, refresh = false) => request('GET', `/sites/${encodeURIComponent(id)}/status${refresh ? '?refresh=true' : ''}`, {}, null)
+    .then((r) => r.json() as Promise<SiteStatus>),
+  catalog: (id: string, days = 30) => request('GET', `/sites/${encodeURIComponent(id)}/catalog?days=${days}`, {}, 60_000).then((r) => r.json() as Promise<Catalog>),
+  preview: (id: string, f: DbFilter) => send<DbPreview>('POST', `/sites/${encodeURIComponent(id)}/preview`, f),
+  loadDb: (id: string, f: DbFilter & { dataset?: string | null; new_dataset?: boolean; new_dataset_name?: string }) =>
+    send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/load`, f),
+  recompute: async (ds: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${encodeURIComponent(ds)}/recompute`); clearCache(); return r; },
+  timeline: (metric = 'Tilt') => get<Timeline>(`/timeline${q({ metric })}`),
   viewSettings: (ds: string) => get<ViewSettings>(`/datasets/${encodeURIComponent(ds)}/view_settings`),
   saveViewSettings: async (ds: string, v: ViewSettings) => {
     const r = await send<ViewSettings>('PUT', `/datasets/${encodeURIComponent(ds)}/view_settings`, v);

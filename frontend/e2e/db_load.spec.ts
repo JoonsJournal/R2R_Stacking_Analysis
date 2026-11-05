@@ -1,0 +1,35 @@
+// ① DB load against the seeded test SQL Server (make db-up && make db-seed; skipped when it is not
+// running): site status, catalogue, presets, preview, load with transfer progress → a site dataset.
+import { expect, type Page, test } from '@playwright/test';
+
+async function dbOn(page: Page) {
+  const r = await page.request.get('/api/sites');
+  return ((await r.json()) as { sites: unknown[] }).sites.length > 0;
+}
+
+test('① DB: connection, filters, preview and a load into a new site dataset', async ({ page }) => {
+  test.skip(!(await dbOn(page)), 'test SQL Server not running');
+  test.setTimeout(120_000);
+  await page.goto('/data');
+  await expect(page.getByTestId('db-status')).toContainText('연결됨', { timeout: 15_000 });
+  await expect(page.getByRole('group', { name: '설비' })).toContainText('SEQ5');
+  await expect(page.getByTestId('file-load')).not.toHaveAttribute('open', ''); // files are the secondary way, folded
+  // presets: −1w ends now and starts seven days earlier
+  await page.getByRole('group', { name: '기간 프리셋' }).getByRole('button', { name: '−1w' }).click();
+  const [a, b] = [await page.getByLabel('조회 시작').inputValue(), await page.getByLabel('조회 끝').inputValue()];
+  expect((new Date(b).getTime() - new Date(a).getTime()) / 86400_000).toBeCloseTo(7, 1);
+  // the seeded period, SEQ4 + SEQ5, models containing "MODEL"
+  await page.getByLabel('조회 시작').fill('2026-11-03T00:00');
+  await page.getByLabel('조회 끝').fill('2026-11-03T23:59');
+  await page.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check();
+  await page.getByRole('group', { name: '설비' }).getByLabel('SEQ5').check();
+  await page.getByLabel('모델 (부분 일치').fill('MODEL');
+  await page.getByRole('button', { name: '조회 미리보기' }).click();
+  await expect(page.getByTestId('db-preview')).toContainText(/행 · 롤 3 · 설비 2/);
+  await page.getByLabel('DB 데이터셋 이름').fill(`e2e-db-${Date.now()}`);
+  await page.getByRole('button', { name: '로드', exact: true }).click();
+  await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/1\) DB 연결/)).toBeVisible();
+  await page.getByRole('button', { name: '② 적층 설비 보기로 이동 →' }).click();
+  await expect(page).toHaveURL(/\/equipment\?dataset=/);
+});

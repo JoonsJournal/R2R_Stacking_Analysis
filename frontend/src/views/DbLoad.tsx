@@ -1,0 +1,178 @@
+// ① DB load (main way in): site + connection status → equipments · models · period · boundary →
+// [조회 미리보기] → [로드]. Passwords never pass through the screen (config/secrets.yaml on the server).
+import { useEffect, useMemo, useState } from 'react';
+import { api, type DbFilter, type DbPreview, type Site, type SiteStatus, useDatasetId } from '../api';
+import { LoadState } from '../components/LoadState';
+import { useAsync } from '../hooks';
+import { store, stored } from '../lib/nav';
+import { preset, today } from '../lib/period';
+import { useUI } from '../store';
+
+const mb = (n: number) => `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB`;
+
+function StatusChip({ st, busy }: { st: SiteStatus | null; busy: boolean }) {
+  if (busy || !st) return <span className="chip" data-testid="db-status">● 확인 중…</span>;
+  return st.ok ? (
+    <span className="chip ok" data-testid="db-status" title={`${st.driver} · ${st.encrypted ? '암호화' : '암호화 안 함'} · 확인 ${st.checked_at.replace('T', ' ')}`}>
+      <span style={{ color: 'var(--st-ok)' }}>●</span> 연결됨 · {st.latency_ms} ms · SQL Server {st.server_version?.split(' ')[0]}
+    </span>
+  ) : (
+    <span className="chip warn" data-testid="db-status" title={st.error ?? ''}>
+      <span style={{ color: 'var(--st-warning)' }}>●</span> 연결 안 됨{st.last_ok ? ` · 마지막 성공 ${st.last_ok.replace('T', ' ')}` : ''} — {(st.error ?? '').slice(0, 140)}
+    </span>
+  );
+}
+
+export default function DbLoad() {
+  const current = useDatasetId();
+  const set = useUI((s) => s.set);
+  const version = useUI((s) => s.dsVersion);
+  const [sitesRes, sitesErr, , sitesRetry] = useAsync(() => api.sites(), []);
+  const [siteId, setSiteId] = useState<string | null>(null);
+  const site: Site | undefined = sitesRes?.sites.find((s) => s.id === siteId);
+  useEffect(() => { if (sitesRes && !siteId) setSiteId(stored('db.site') ?? sitesRes.default ?? sitesRes.sites[0]?.id ?? null); }, [sitesRes, siteId]);
+  const [st, setSt] = useState<SiteStatus | null>(null);
+  const [stBusy, setStBusy] = useState(false);
+  const check = async (refresh: boolean) => {
+    if (!siteId) return;
+    setStBusy(true);
+    try { setSt(await api.siteStatus(siteId, refresh)); } catch (e) {
+      setSt({ ok: false, error: e instanceof Error ? e.message : String(e), checked_at: '', cached: false, driver: null, latency_ms: null, server_version: null, encrypted: null });
+    } finally { setStBusy(false); }
+  };
+  useEffect(() => { if (siteId) { store('db.site', siteId); check(false); } }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [cat, catErr, , catRetry] = useAsync(() => (siteId && st?.ok ? api.catalog(siteId) : Promise.resolve(null)), [siteId, st?.ok]);
+
+  const [equips, setEquips] = useState<string[]>([]);
+  const [modelText, setModelText] = useState('');
+  const models = useMemo(() => modelText.split(',').map((m) => m.trim()).filter(Boolean), [modelText]);
+  const [from, setFrom] = useState(() => today()[0]);
+  const [to, setTo] = useState(() => today()[1]);
+  const [boundary, setBoundary] = useState<DbFilter['boundary']>((stored('db.boundary') as DbFilter['boundary']) ?? 'roll_complete');
+  useEffect(() => { store('db.boundary', boundary); }, [boundary]);
+  const filter: DbFilter = { from: `${from}:00`, to: `${to}:59`, equips, models, boundary };
+  const [pv, setPv] = useState<DbPreview | null>(null);
+  const [pvErr, setPvErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'preview' | 'load' | null>(null);
+  const equipsKey = equips.join('|');
+  useEffect(() => { setPv(null); }, [siteId, from, to, equipsKey, modelText, boundary]);
+  const [datasets] = useAsync(() => api.datasets(), [version]);
+  const sameSite = datasets?.find((d) => d.id === current && d.source === 'db' && d.site === siteId);
+  const [addTo, setAddTo] = useState(false);
+  useEffect(() => { setAddTo(!!sameSite); }, [sameSite?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [name, setName] = useState('');
+
+  const doPreview = async () => {
+    if (!siteId) return;
+    setBusy('preview'); setPvErr(null);
+    try { setPv(await api.preview(siteId, filter)); } catch (e) { setPvErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
+  };
+  const doLoad = async () => {
+    if (!siteId) return;
+    setBusy('load'); setPvErr(null);
+    try {
+      const r = await api.loadDb(siteId, { ...filter, dataset: addTo && sameSite ? sameSite.id : null, new_dataset: !(addTo && sameSite),
+        new_dataset_name: name.trim() || undefined });
+      set({ loadJob: { id: r.job_id, minimized: false } });
+    } catch (e) { setPvErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
+  };
+
+  if (sitesErr) return <LoadState err={sitesErr} onRetry={sitesRetry} compact />;
+  if (!sitesRes) return <LoadState err={null} compact />;
+  if (!sitesRes.sites.length) {
+    return (
+      <div className="small" data-testid="db-no-sites">
+        DB 사이트가 설정되지 않았습니다. <code>{sitesRes.config_dir}/sites.example.yaml</code> 을 <code>sites.yaml</code> 로 복사해 호스트·DB 를 적고,
+        비밀번호는 <code>secrets.yaml</code>(또는 환경변수 <code>R2R_DB_PW_&lt;사이트&gt;</code>)에 넣은 뒤 서버를 다시 시작하세요. 파일 로드는 아래에서 할 수 있습니다.
+      </div>
+    );
+  }
+  const ready = !!st?.ok && !!siteId;
+  return (
+    <div className="db-load" data-testid="db-load">
+      <div className="row" style={{ gap: 8 }}>
+        <label htmlFor="db-site" className="small">사이트</label>
+        <select id="db-site" className="select sm" value={siteId ?? ''} onChange={(e) => { setSiteId(e.target.value); setEquips([]); }}>
+          {sitesRes.sites.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.tz})</option>)}
+        </select>
+        <StatusChip st={st} busy={stBusy} />
+        <button type="button" className="btn sm" onClick={() => check(true)} disabled={stBusy}>연결 테스트</button>
+        {site && <span className="small muted">{site.host}:{site.port} · {site.database} · {site.table}{site.has_password ? '' : ' · 비밀번호 없음'}</span>}
+      </div>
+
+      <div className="db-grid">
+        <div>
+          <div className="small muted">설비 (여러 개 선택, 비우면 전체)</div>
+          {!ready ? <div className="small muted">연결되면 목록이 나옵니다</div>
+            : !cat ? <LoadState err={catErr} onRetry={catRetry} compact />
+              : (
+                <div className="db-equips" role="group" aria-label="설비">
+                  {cat.equipments.map((e) => (
+                    <label key={e.equip} className="small row" style={{ gap: 4 }} title={`${e.models.join(', ')} · 최근 ${e.last?.replace('T', ' ') ?? '-'}`}>
+                      <input type="checkbox" checked={equips.includes(e.equip)}
+                        onChange={(ev) => setEquips(ev.target.checked ? [...equips, e.equip] : equips.filter((x) => x !== e.equip))} /> {e.equip}
+                    </label>
+                  ))}
+                  {!cat.equipments.length && <span className="small muted">최근 30일 데이터 없음</span>}
+                </div>
+              )}
+        </div>
+        <div>
+          <label htmlFor="db-models" className="small muted">모델 (부분 일치, 쉼표로 여러 개, 비우면 전체)</label>
+          <input id="db-models" className="select sm" style={{ width: '100%' }} value={modelText} placeholder="예: CL05, CL10B" list="db-model-list"
+            onChange={(e) => setModelText(e.target.value)} />
+          <datalist id="db-model-list">{(cat?.models ?? []).map((m) => <option key={m} value={m} />)}</datalist>
+          {cat && models.length > 0 && (
+            <div className="small muted">일치: {cat.models.filter((m) => models.some((x) => m.toLowerCase().includes(x.toLowerCase()))).join(', ') || '없음'}</div>
+          )}
+        </div>
+        <div>
+          <div className="small muted">기간 (사이트 현지 시각)</div>
+          <div className="row" style={{ gap: 4 }}>
+            <input type="datetime-local" className="select sm" aria-label="조회 시작" value={from} onChange={(e) => setFrom(e.target.value)} />
+            ~
+            <input type="datetime-local" className="select sm" aria-label="조회 끝" value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+          <div className="row" style={{ gap: 4, marginTop: 4 }} role="group" aria-label="기간 프리셋">
+            {([['오늘', 0], ['−1d', 1], ['−3d', 3], ['−1w', 7]] as [string, number][]).map(([l, n]) => (
+              <button key={l} type="button" className="btn sm" title={n ? `지금부터 ${n}일 전까지` : '오늘 00:00 ~ 23:59'}
+                onClick={() => { if (n) { const [a, b] = preset(n); setFrom(a); setTo(b); } else { const [a, b] = today(); setFrom(a); setTo(b); } }}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="small muted">00:00 경계</div>
+          <label className="small row" style={{ gap: 4 }} title="기간에 한 층이라도 걸친 롤은 bar 1 부터 마지막 bar 까지 전부 (시작 전 최대 3일)">
+            <input type="radio" name="db-boundary" checked={boundary === 'roll_complete'} onChange={() => setBoundary('roll_complete')} /> 롤 완결 (권장)
+          </label>
+          <label className="small row" style={{ gap: 4 }} title="기간 안의 행만 — 잘린 bar 는 미완(NG)">
+            <input type="radio" name="db-boundary" checked={boundary === 'time'} onChange={() => setBoundary('time')} /> 시각으로 자르기
+          </label>
+        </div>
+      </div>
+
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn" disabled={!ready || busy != null} onClick={doPreview}>{busy === 'preview' ? '미리보기 중…' : '조회 미리보기'}</button>
+        {pv && (
+          <span className="chip" data-testid="db-preview">
+            {pv.rows.toLocaleString()}행 · 롤 {pv.n_rolls} · 설비 {pv.n_equips} · 약 {mb(pv.est_bytes)}
+            {pv.t_min ? ` · ${pv.t_min.slice(0, 16).replace('T', ' ')} ~ ${pv.t_max?.slice(0, 16).replace('T', ' ')}` : ''}
+          </span>
+        )}
+        <span style={{ marginLeft: 'auto' }} />
+        <label className="small row" style={{ gap: 4 }}>
+          <input type="radio" checked={addTo && !!sameSite} disabled={!sameSite} onChange={() => setAddTo(true)} /> 지금 보는 데이터셋에 추가{sameSite ? '' : ' (같은 사이트 DB 데이터셋일 때)'}
+        </label>
+        <label className="small row" style={{ gap: 4 }}>
+          <input type="radio" checked={!(addTo && sameSite)} onChange={() => setAddTo(false)} /> 새 데이터셋
+        </label>
+        <input className="select sm" style={{ width: 200 }} placeholder="이름 (기본: 사이트 기간)" value={name} onChange={(e) => setName(e.target.value)} aria-label="DB 데이터셋 이름" />
+        <button type="button" className="btn primary" disabled={!ready || busy != null || (pv != null && pv.rows === 0)} onClick={doLoad}>
+          {busy === 'load' ? '시작 중…' : '로드'}
+        </button>
+      </div>
+      {pv && pv.rows === 0 && <div className="small warn-txt">이 조건에 맞는 행이 없습니다 — 기간·설비·모델을 바꿔 보세요</div>}
+      {pvErr && <div className="small" style={{ color: 'var(--st-warning)' }}>{pvErr}</div>}
+    </div>
+  );
+}

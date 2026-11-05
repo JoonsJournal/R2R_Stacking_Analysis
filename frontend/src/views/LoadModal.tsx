@@ -86,6 +86,13 @@ export function LoadModal() {
           {!finished && snap?.status === 'queued' && <span className="chip warn" data-testid="queue">대기 {snap.queue_position ?? '?'}번째 — 다른 사용자의 로드가 끝나면 시작합니다</span>}
           {!finished && snap?.status !== 'queued' && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
           {snap?.uploaded_at && <span>올린 시각 {snap.uploaded_at.replace('T', ' ')}</span>}
+          {snap?.transfer && (
+            <span className="chip" data-testid="transfer">
+              조회 {snap.transfer.rows.toLocaleString()}/{snap.transfer.rows_total.toLocaleString()}행 ·
+              {' '}{(snap.transfer.bytes / 1e6).toFixed(1)}/{(snap.transfer.bytes_total / 1e6).toFixed(1)} MB ·
+              {' '}{(snap.transfer.rate_bps / 1e6).toFixed(2)} MB/s{snap.transfer.eta_s != null ? ` · 남은 시간 약 ${dur(snap.transfer.eta_s)}` : ''}
+            </span>
+          )}
           {snap?.error && <span style={{ color: 'var(--st-warning)' }}>{snap.error}</span>}
         </div>
         <div className="load-grid">
@@ -115,7 +122,11 @@ export function LoadModal() {
           </div>
         )}
         {finished && snap?.summary && snap.status === 'done' && (
-          <Summary jobId={job.id} s={snap.summary} onRoll={(eq, product) => {
+          <Summary jobId={job.id} s={snap.summary} onTimeline={() => {
+            set({ loadJob: null });
+            const ds = snap.summary?.dataset_id;
+            nav(`/equipment${ds ? `?dataset=${encodeURIComponent(ds)}` : ''}`);
+          }} onRoll={(eq, product) => {
             set({ loadJob: null });
             const ds = snap.summary?.dataset_id;
             const q = new URLSearchParams();
@@ -129,7 +140,7 @@ export function LoadModal() {
   );
 }
 
-function Summary({ jobId, s, onRoll }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void }) {
+function Summary({ jobId, s, onRoll, onTimeline }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void; onTimeline: () => void }) {
   const first = s.equip_products[0];
   return (
     <div className="summary">
@@ -167,7 +178,8 @@ function Summary({ jobId, s, onRoll }: { jobId: string; s: LoadSummary; onRoll: 
       <div className="row">
         <a className="btn sm" href={api.reportUrl(jobId, 'json')} download>리포트 JSON</a>
         <a className="btn sm" href={api.reportUrl(jobId, 'csv')} download>리포트 CSV</a>
-        {first && <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 보기로 이동 →</button>}
+        {first && <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 보기로</button>}
+        <button className="btn primary" onClick={onTimeline}>② 적층 설비 보기로 이동 →</button>
       </div>
     </div>
   );

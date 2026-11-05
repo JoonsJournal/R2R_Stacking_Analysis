@@ -60,6 +60,25 @@ def main(out_dir: str) -> None:
     dataset.save(data, root)
     dataset.Registry(root).activate(data.info["id"])
     print(f"e2e dataset {data.info['id']}: {len(data.bar_features)} segments → {root}")
+    db_site(root / "_config")
+
+
+def db_site(cfg: Path) -> None:
+    """sites.yaml for the seeded test SQL Server (make db-up && make db-seed) when it runs; the password
+    comes from the environment (R2R_DB_PW_TEST, set by playwright.config.ts from docker/.env)."""
+    import json
+    import socket
+    cfg.mkdir(parents=True, exist_ok=True)
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        if s.connect_ex(("127.0.0.1", 11433)) != 0:
+            print("test SQL Server not running — DB e2e skipped")
+            return
+    ca = ROOT / "docker" / "tls" / "mssql.pem"
+    (cfg / "sites.yaml").write_text(json.dumps({"default_site": "test", "sites": {"test": {
+        "name": "테스트DB", "country": "KR", "tz": "Asia/Seoul", "host": "127.0.0.1", "port": 11433, "database": "R2R_TEST",
+        "user": "sa", "cafile": str(ca) if ca.exists() else None, "validate_host": False}}}), encoding="utf-8")
+    print(f"DB site → {cfg / 'sites.yaml'}")
 
 
 if __name__ == "__main__":

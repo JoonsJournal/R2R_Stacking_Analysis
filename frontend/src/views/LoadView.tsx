@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { api, type DatasetInfo, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { ConfirmDialog } from '../components/Notice';
+import DbLoad from './DbLoad';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { useAppNav } from '../lib/nav';
@@ -62,8 +63,13 @@ export default function LoadView() {
   const running = job != null;
 
   return (
-    <Shell crumbs={<span className="muted">① 데이터 로드 — 설비 원본(.zip / .csv) 업로드 → 9단계 처리 → 캐시</span>}>
+    <Shell crumbs={<span className="muted">① 데이터 로드 — DB(SQL Server) 조회가 기본, 파일(.zip / .csv) 은 보조</span>}>
       <section className="panel">
+        <span className="panel-title">DB 에서 로드</span>
+        <DbLoad />
+      </section>
+      <details className="panel fold" data-testid="file-load">
+        <summary className="panel-title">파일로 로드 (보조)</summary>
         <span className="panel-title">파일 선택</span>
         <div className={`drop${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }}
           onDragLeave={() => setOver(false)} onDrop={onDrop}>
@@ -120,7 +126,7 @@ export default function LoadView() {
             }}>{starting ? '업로드 중…' : '로드 시작'}</button>
         </div>
         {err && <div className="small" style={{ color: 'var(--st-warning)' }}>{err}</div>}
-      </section>
+      </details>
       <Datasets />
     </Shell>
   );
