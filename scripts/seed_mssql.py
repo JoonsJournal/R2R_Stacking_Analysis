@@ -1,7 +1,9 @@
 """Seed the test SQL Server (docker/compose.yml) with a synthetic log.BarsData and its ground truth.
 
 Test only — never part of a release bundle. Values are synthetic (no real data). Layout follows the
-company table as described in docs/PLAN_v2_db.md 2.3–2.7; column names are the defaults of
+company table (attached schema; docs/PLAN_v2_db.md 2.3–2.7): Roll and LAYER_NAME are nvarchar(100)
+strings — LAYER_NAME 'true' = odd layer, 'false' = even, NULL possible; the seed also writes the
+spellings True / TRUE / 1 / 0 the reader must accept. Column names are the defaults of
 config/sites.example.yaml `columns:` (FP{i}_DX / FP{i}_DY / FP{i}_ENABLE assumed [확인필요]).
 
 Content (seed 20261105), 3 equipments × 3 days, 120 layers per bar (TOTAL_LAYER = 120):
@@ -50,6 +52,7 @@ LAYOUTS = {
     6: {1: (-1, 1), 4: (1, 1), 2: (-1, 0), 5: (1, 0), 3: (-1, -1), 6: (1, -1)},
 }
 
+SPELLINGS = [("true", "false"), ("True", "False"), ("TRUE", "FALSE"), ("1", "0")]
 FP_COLS = [f"FP{i}_{k}" for i in range(1, 7) for k in ("DX", "DY", "ENABLE")]
 COLUMNS = ["EquipmentId", "EquipmentName", "Model", "Time", "OccurredAtUtc", "Roll", "BAR_NO", "LAYER_NO",
            "LAYER_NAME", "FIRST_LAYER", "TOTAL_LAYER", "SAME_LAYER", *FP_COLS, "AB_STACK_X", "AB_STACK_Y",
@@ -61,7 +64,7 @@ CREATE TABLE log.BarsData (
   BarsDataIndex bigint IDENTITY(1,1) NOT NULL PRIMARY KEY,
   EquipmentId int NOT NULL, EquipmentName nvarchar(50) NOT NULL, Model nvarchar(100) NOT NULL,
   [Time] datetime2(3) NOT NULL, OccurredAtUtc datetime2(3) NULL,
-  Roll int NOT NULL, BAR_NO int NOT NULL, LAYER_NO int NOT NULL, LAYER_NAME bit NULL,
+  Roll nvarchar(100) NOT NULL, BAR_NO int NOT NULL, LAYER_NO int NOT NULL, LAYER_NAME nvarchar(100) NULL,
   FIRST_LAYER bit NOT NULL, TOTAL_LAYER int NOT NULL, SAME_LAYER int NULL,
   {", ".join(f"FP{i}_DX float NULL, FP{i}_DY float NULL, FP{i}_ENABLE bit NULL" for i in range(1, 7))},
   AB_STACK_X float NULL, AB_STACK_Y float NULL,
@@ -79,19 +82,19 @@ class Equip:
     name: str
     cams: int
     model: str
-    rolls: list[tuple[int, datetime, int]]  # (Roll value, start, n_bars) per roll
+    rolls: list[tuple[str, datetime, int]]  # (Roll value, start, n_bars) per roll
 
 
 def plan() -> list[Equip]:
     d = [DAY0 + timedelta(days=i) for i in range(3)]
     return [
         # SEQ4: roll 1 every day at 08:00 (Roll restarts at 1 each day), a 23:10 roll crossing midnight
-        Equip(4, "SEQ4", 4, "MODEL-Y", [(1, d[0] + timedelta(hours=8), 6), (2, d[0] + timedelta(hours=23, minutes=10), 6),
-                                        (1, d[1] + timedelta(hours=8), 6), (1, d[2] + timedelta(hours=8), 6)]),
-        Equip(5, "SEQ5", 5, "MODEL-X", [(11, d[0] + timedelta(hours=9), 5), (12, d[1] + timedelta(hours=9), 5),
-                                        (13, d[2] + timedelta(hours=9), 5)]),
-        Equip(6, "SEQ6", 6, "MODEL-Y", [(21, d[0] + timedelta(hours=10), 4), (22, d[1] + timedelta(hours=10), 4),
-                                        (23, d[2] + timedelta(hours=22), 4)]),  # last roll: still stacking
+        Equip(4, "SEQ4", 4, "MODEL-Y", [("1", d[0] + timedelta(hours=8), 6), ("2", d[0] + timedelta(hours=23, minutes=10), 6),
+                                        ("1", d[1] + timedelta(hours=8), 6), ("1", d[2] + timedelta(hours=8), 6)]),
+        Equip(5, "SEQ5", 5, "MODEL-X", [("R-011", d[0] + timedelta(hours=9), 5), ("R-012", d[1] + timedelta(hours=9), 5),
+                                        ("R-013", d[2] + timedelta(hours=9), 5)]),
+        Equip(6, "SEQ6", 6, "MODEL-Y", [("21", d[0] + timedelta(hours=10), 4), ("22", d[1] + timedelta(hours=10), 4),
+                                        ("23", d[2] + timedelta(hours=22), 4)]),  # last roll: still stacking
     ]
 
 
@@ -153,7 +156,9 @@ def generate() -> tuple[list[tuple], dict]:
                             present = ch in LAYOUTS[eq.cams]
                             fp += [round(float(vals[ch - 1, 0]), 3) if present else 0.0,
                                    round(float(vals[ch - 1, 1]), 3) if present else 0.0, enable[ch - 1]]
-                        name = None if null_name else (1 if odd else 0)  # LAYER_NAME true = odd
+                        # LAYER_NAME text: 'true' = odd; other spellings on SEQ6 so the reader is lenient
+                        spell = SPELLINGS[(layer_no // 7) % len(SPELLINGS)] if eq.name == "SEQ6" else ("true", "false")
+                        name = None if null_name else (spell[0] if odd else spell[1])
                         rows.append((eq.id, eq.name, eq.model, t, t - TZ_OFFSET, roll, b, layer_no, name,
                                      1 if (b == 1 and layer_no == 1) else 0, N_LAYERS, 0, *fp, ab_x, ab_y,
                                      "A" if rng.random() > 0.1 else "B", round(float(rng.normal(20, 2)), 2),
