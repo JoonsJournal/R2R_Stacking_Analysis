@@ -1,4 +1,4 @@
-import { type ReactNode, lazy, Suspense, useEffect } from 'react';
+import { type ReactNode, lazy, Suspense, useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { api, setApiDataset, useDatasetId } from './api';
 import { LoadState } from './components/LoadState';
@@ -38,7 +38,11 @@ function DatasetGate({ children }: { children: ReactNode }) {
   const want = sp.get('dataset');
   const ids = new Set((list ?? []).map((d) => d.id));
   const mine = stored('dataset');
-  const chosen = !list ? null
+  // a dataset just made (a load that finished a moment ago) may be missing from a list fetched just
+  // before: ask once more before calling it gone
+  const recheck = useRef<string | null>(null);
+  const pending = !!list && !!want && !ids.has(want) && recheck.current !== want;
+  const chosen = !list || pending ? null
     : want && ids.has(want) ? want
       : mine && ids.has(mine) ? mine
         : list.find((d) => d.default)?.id ?? list[list.length - 1]?.id ?? null;
@@ -46,6 +50,11 @@ function DatasetGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!list) return;
+    if (pending) {
+      recheck.current = want;
+      retry();
+      return;
+    }
     if (want && !ids.has(want)) notify(`주소의 데이터셋(${want})이 서버에 없습니다 — 삭제되었을 수 있습니다. ${chosen ? '다른 데이터셋을 엽니다.' : ''}`);
     set({ dataset: chosen });
     store('dataset', chosen);
@@ -58,7 +67,7 @@ function DatasetGate({ children }: { children: ReactNode }) {
   }, [list, chosen, want, loc.pathname]);
 
   if (err) return <LoadState err={err} onRetry={retry} />;
-  if (!list) return <LoadState err={null} label="데이터셋 목록을 불러오는 중…" />;
+  if (!list || pending) return <LoadState err={null} label="데이터셋 목록을 불러오는 중…" />;
   // remount every screen when the viewer switches dataset (no stale state from the previous one)
   return <div key={chosen ?? 'none'} style={{ display: 'contents' }}><ViewSettingsSync ds={chosen} />{children}</div>;
 }
