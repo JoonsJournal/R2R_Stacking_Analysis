@@ -50,7 +50,8 @@ export default function RollView() {
   const dim = sp.get('dim') !== '0';
   const selected = useMemo(() => (sp.get('rolls') ? sp.get('rolls')!.split(',').filter(Boolean) : []), [sp]);
   const tab = sp.get('tab') === 'pooled' ? 'pooled' : 'layers';
-  const [rev, setRev] = useState(0);
+  const [bumps, setRev] = useState(0);
+  const rev = bumps + useUI((s) => s.dsVersion); // reload button or a merge into this dataset → refetch
   const [ask, setAsk] = useState<{ body: RollsUpdate; label: string } | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [busy, setBusy] = useState<{ label: string; done: Record<string, number> | null } | null>(null);

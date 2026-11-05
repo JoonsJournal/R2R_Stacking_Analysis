@@ -90,6 +90,8 @@ export interface SiteStatus { ok: boolean; driver: string | null; latency_ms: nu
 export interface Catalog { since: string; equipments: { equip: string; models: string[]; rows: number; last: string | null }[]; models: string[] }
 export interface DbFilter { from: string; to: string; equips: string[]; models: string[]; boundary: 'roll_complete' | 'time' }
 export interface DbPreview { rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number }
+export interface MergeCount { new: number; updated: number; skipped: number }
+export interface MergeCheck { ok: boolean; reasons: string[]; new_models: string[]; target: { id: string; name: string; period: string[] | null; n_bars: number; site: string | null } | null }
 export interface Transfer { rows: number; rows_total: number; bytes: number; bytes_total: number; rate_bps: number; eta_s: number | null }
 export interface TimelineRoll {
   roll_id: string; product: string; start: string | null; end: string | null; n_bars: number; n_ng: number; bar_from: number; bar_to: number;
@@ -167,7 +169,7 @@ export interface LoadSummary {
   n_quarantined: number; n_duplicates: number; n_already_loaded: number; n_conflicts: number;
   also_in_other: FileRow[]; datasets: { id: string; name: string; format: string; n_bars: number; period: string[] | null }[];
   equip_products: EquipProductRow[]; conflicts: Conflict[]; quarantined: FileRow[]; duplicates: FileRow[]; ignored: FileRow[];
-  cancelled?: boolean; uploaded_at?: string; dataset_id?: string | null;
+  cancelled?: boolean; uploaded_at?: string; dataset_id?: string | null; merge?: MergeCount | null;
 }
 export interface JobSnapshot {
   job_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; stage: string;
@@ -175,7 +177,7 @@ export interface JobSnapshot {
   progress: number; stage_progress: number | null; current: string; n: number; total: number;
   elapsed_s: number; eta_s: number | null; logs: JobLog[]; log_count: number; error: string | null;
   summary: LoadSummary | null; uploaded_at: string; queue_position: number | null;
-  source?: 'file' | 'db'; transfer?: Transfer | null;
+  source?: 'file' | 'db'; site?: string | null; transfer?: Transfer | null; merge?: MergeCount | null;
 }
 
 // always same-origin: the dev proxy (vite), app.web (single) or app.proxy (split) forward /api — no CORS
@@ -282,6 +284,7 @@ export const api = {
     .then((r) => r.json() as Promise<SiteStatus>),
   catalog: (id: string, days = 30) => request('GET', `/sites/${encodeURIComponent(id)}/catalog?days=${days}`, {}, 60_000).then((r) => r.json() as Promise<Catalog>),
   preview: (id: string, f: DbFilter) => send<DbPreview>('POST', `/sites/${encodeURIComponent(id)}/preview`, f),
+  mergeCheck: (id: string, f: DbFilter & { dataset: string }) => send<MergeCheck>('POST', `/sites/${encodeURIComponent(id)}/merge_check`, f),
   loadDb: (id: string, f: DbFilter & { dataset?: string | null; new_dataset?: boolean; new_dataset_name?: string }) =>
     send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/load`, f),
   recompute: async (ds: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${encodeURIComponent(ds)}/recompute`); clearCache(); return r; },

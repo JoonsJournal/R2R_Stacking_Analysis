@@ -10,6 +10,7 @@ import { useAsync } from '../hooks';
 import { fmt, SHAPE_KO } from '../lib/format';
 import { colorOf, limitsFor, type Scale } from '../lib/matrixColor';
 import { useAppNav, withSticky } from '../lib/nav';
+import { useUI } from '../store';
 
 const METRICS: [string, string][] = [['Tilt', 'Tilt |g|'], ['Bow', 'Bow'], ['Zigzag', 'Zigzag'], ['BSI', 'BSI']];
 const ROW_H = 30;
@@ -25,7 +26,8 @@ export default function TimelineView() {
   const metric = METRICS.some(([k]) => k === sp.get('metric')) ? sp.get('metric')! : 'Tilt';
   const model = sp.get('model');
   const ds = useDatasetId();
-  const [tl, err, loading, retry] = useAsync(() => (ds ? api.timeline(metric) : new Promise<never>(() => {})), [metric, ds]);
+  const version = useUI((s) => s.dsVersion); // a merge into this dataset → refetch
+  const [tl, err, loading, retry] = useAsync(() => (ds ? api.timeline(metric) : new Promise<never>(() => {})), [metric, ds, version]);
   const [hover, setHover] = useState<{ p: Picked; x: number; y: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [picked, setPicked] = useState<Picked[]>([]);

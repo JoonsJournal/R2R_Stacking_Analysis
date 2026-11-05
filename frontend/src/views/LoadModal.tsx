@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useAppNav } from '../lib/nav';
+import { store, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
 import { useUI } from '../store';
 import { period } from '../lib/format';
@@ -38,6 +38,7 @@ export function LoadModal() {
       if (['done', 'failed', 'cancelled'].includes(s.status)) {
         es.close();
         if (s.status === 'done') {
+          if (s.source === 'db' && s.site && s.summary?.dataset_id) store(`db.last.${s.site}`, s.summary.dataset_id); // ① default target
           bump(); // the dataset list changed → refetch
           // the uploader goes on with what they loaded (only this browser: others keep their choice)
           const id = s.summary?.dataset_id;
@@ -86,6 +87,9 @@ export function LoadModal() {
           {!finished && snap?.status === 'queued' && <span className="chip warn" data-testid="queue">대기 {snap.queue_position ?? '?'}번째 — 다른 사용자의 로드가 끝나면 시작합니다</span>}
           {!finished && snap?.status !== 'queued' && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
           {snap?.uploaded_at && <span>올린 시각 {snap.uploaded_at.replace('T', ' ')}</span>}
+          {snap?.merge && (
+            <span className="chip" data-testid="merge-count">신규 {snap.merge.new} / 갱신 {snap.merge.updated} / 중복 건너뜀 {snap.merge.skipped}</span>
+          )}
           {snap?.transfer && (
             <span className="chip" data-testid="transfer">
               조회 {snap.transfer.rows.toLocaleString()}/{snap.transfer.rows_total.toLocaleString()}행 ·
@@ -152,6 +156,12 @@ function Summary({ jobId, s, onRoll, onTimeline }: { jobId: string; s: LoadSumma
         <div className="card"><div className="k">충돌</div><div className="v">{s.n_conflicts}</div></div>
         <div className="card"><div className="k">격리</div><div className="v" style={{ color: s.n_quarantined ? 'var(--st-warning)' : undefined }}>{s.n_quarantined}</div></div>
       </div>
+      {s.merge && (
+        <div className="small" data-testid="merge-summary">
+          추가 결과: <b>신규 {s.merge.new}</b> / <b>갱신 {s.merge.updated}</b> / 중복 건너뜀 {s.merge.skipped} bar
+          {s.merge.updated ? ' (행이 늘어난 bar 는 새 버전으로 교체)' : ''}
+        </div>
+      )}
       <div className="small muted">{s.uploaded_at ? `올린 시각 ${s.uploaded_at.replace('T', ' ')} · ` : ''}소요 {dur(s.elapsed_s)} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
       <table className="tbl">
         <thead>

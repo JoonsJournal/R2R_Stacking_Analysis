@@ -1,14 +1,17 @@
 // ① DB load (main way in): site + connection status → equipments · models · period · boundary →
 // [조회 미리보기] → [로드]. Passwords never pass through the screen (config/secrets.yaml on the server).
 import { useEffect, useMemo, useState } from 'react';
-import { api, type DbFilter, type DbPreview, type Site, type SiteStatus, useDatasetId } from '../api';
+import { api, type DatasetInfo, type DbFilter, type DbPreview, type MergeCheck, type Site, type SiteStatus, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
+import { ConfirmDialog } from '../components/Notice';
 import { useAsync } from '../hooks';
 import { store, stored } from '../lib/nav';
 import { preset, today } from '../lib/period';
 import { useUI } from '../store';
 
 const mb = (n: number) => `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB`;
+const span = (p: string[] | null | undefined) => (p ? `${p[0].slice(0, 10)} ~ ${p[1].slice(0, 10)}` : '기간 없음');
+const dsLabel = (d: DatasetInfo) => `${d.name}${d.source === 'db' ? ` · 사이트 ${d.site}` : ' · 파일'}`;
 
 function StatusChip({ st, busy }: { st: SiteStatus | null; busy: boolean }) {
   if (busy || !st) return <span className="chip" data-testid="db-status">● 확인 중…</span>;
@@ -57,24 +60,60 @@ export default function DbLoad() {
   const equipsKey = equips.join('|');
   useEffect(() => { setPv(null); }, [siteId, from, to, equipsKey, modelText, boundary]);
   const [datasets] = useAsync(() => api.datasets(), [version]);
-  const sameSite = datasets?.find((d) => d.id === current && d.source === 'db' && d.site === siteId);
-  const [addTo, setAddTo] = useState(false);
-  useEffect(() => { setAddTo(!!sameSite); }, [sameSite?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // add-to target: 'new' or a dataset id; default = the dataset this site's last load went into
+  const [target, setTarget] = useState<string>('new');
+  // (re)applied when the site changes and after every load (the list is fetched again)
+  useEffect(() => {
+    if (!datasets || !siteId) return;
+    const last = stored(`db.last.${siteId}`);
+    setTarget(last && datasets.some((d) => d.id === last) ? last : 'new');
+  }, [siteId, datasets]);
+  const tgt = target === 'new' ? null : datasets?.find((d) => d.id === target) ?? null;
+  const [mc, setMc] = useState<MergeCheck | null>(null);
+  useEffect(() => { setMc(null); }, [siteId, target, from, to, equipsKey, modelText, boundary, version]);
+  const [ask, setAsk] = useState<{ title: string; body: string; confirm: string }[]>([]);
   const [name, setName] = useState('');
 
+  const mergeCheck = async (): Promise<MergeCheck | null> => {
+    if (!siteId || !tgt) return null;
+    const r = await api.mergeCheck(siteId, { ...filter, dataset: tgt.id });
+    setMc(r);
+    return r;
+  };
   const doPreview = async () => {
     if (!siteId) return;
     setBusy('preview'); setPvErr(null);
-    try { setPv(await api.preview(siteId, filter)); } catch (e) { setPvErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
+    try { const [p] = await Promise.all([api.preview(siteId, filter), mergeCheck()]); setPv(p); } catch (e) { setPvErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
   };
-  const doLoad = async () => {
+  // a merge into this dataset just finished → the preview chip shows the new bar count
+  useEffect(() => { if (version && pv && st?.ok) doPreview(); }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const start = async () => {
     if (!siteId) return;
     setBusy('load'); setPvErr(null);
     try {
-      const r = await api.loadDb(siteId, { ...filter, dataset: addTo && sameSite ? sameSite.id : null, new_dataset: !(addTo && sameSite),
-        new_dataset_name: name.trim() || undefined });
+      const r = await api.loadDb(siteId, { ...filter, dataset: tgt?.id ?? null, new_dataset: !tgt, new_dataset_name: tgt ? undefined : name.trim() || undefined });
       set({ loadJob: { id: r.job_id, minimized: false } });
     } catch (e) { setPvErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
+  };
+  const doLoad = async () => {
+    if (!siteId) return;
+    let r = mc;
+    if (tgt && !r) {
+      setBusy('load');
+      try { r = await mergeCheck(); } catch (e) { setPvErr(e instanceof Error ? e.message : String(e)); setBusy(null); return; }
+      setBusy(null);
+    }
+    if (r && !r.ok) return; // reasons are on screen
+    const q: { title: string; body: string; confirm: string }[] = [];
+    if (r?.new_models.length) {
+      q.push({ title: '레버 암이 다른 모델입니다 — 계속할까요?', confirm: '계속',
+        body: `'${tgt?.name}' 에 없는 모델 ${r.new_models.join(', ')} 이(가) 들어옵니다. 모델마다 설계 레버 암(a, b)이 다를 수 있어 지수를 모델별로 보세요.` });
+    }
+    if (tgt && tgt.id !== current) {
+      q.push({ title: '다른 데이터셋에 추가합니다 — 계속할까요?', confirm: '추가',
+        body: `지금 화면의 데이터셋이 아니라 '${tgt.name}' (${span(tgt.period)} · bar ${tgt.n_bars}) 에 추가합니다.` });
+    }
+    if (q.length) setAsk(q); else start();
   };
 
   if (sitesErr) return <LoadState err={sitesErr} onRetry={sitesRetry} compact />;
@@ -159,20 +198,33 @@ export default function DbLoad() {
             {pv.t_min ? ` · ${pv.t_min.slice(0, 16).replace('T', ' ')} ~ ${pv.t_max?.slice(0, 16).replace('T', ' ')}` : ''}
           </span>
         )}
+        <span className="chip" data-testid="db-target" title="로드한 bar 가 들어갈 데이터셋">
+          → {tgt ? <>추가 대상: <b>{tgt.name}</b> ({span(tgt.period)} · bar {tgt.n_bars})</> : '새 데이터셋'}
+        </span>
         <span style={{ marginLeft: 'auto' }} />
-        <label className="small row" style={{ gap: 4 }}>
-          <input type="radio" checked={addTo && !!sameSite} disabled={!sameSite} onChange={() => setAddTo(true)} /> 지금 보는 데이터셋에 추가{sameSite ? '' : ' (같은 사이트 DB 데이터셋일 때)'}
-        </label>
-        <label className="small row" style={{ gap: 4 }}>
-          <input type="radio" checked={!(addTo && sameSite)} onChange={() => setAddTo(false)} /> 새 데이터셋
-        </label>
-        <input className="select sm" style={{ width: 200 }} placeholder="이름 (기본: 사이트 기간)" value={name} onChange={(e) => setName(e.target.value)} aria-label="DB 데이터셋 이름" />
-        <button type="button" className="btn primary" disabled={!ready || busy != null || (pv != null && pv.rows === 0)} onClick={doLoad}>
+        <label htmlFor="db-target" className="small">데이터셋</label>
+        <select id="db-target" className="select sm" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="추가할 데이터셋">
+          <option value="new">새 데이터셋으로</option>
+          <optgroup label="기존 데이터셋에 추가">
+            {(datasets ?? []).map((d) => <option key={d.id} value={d.id}>{dsLabel(d)}{d.id === current ? ' (지금 화면)' : ''}</option>)}
+          </optgroup>
+        </select>
+        {!tgt && <input className="select sm" style={{ width: 200 }} placeholder="이름 (기본: 사이트 기간)" value={name} onChange={(e) => setName(e.target.value)} aria-label="DB 데이터셋 이름" />}
+        <button type="button" className="btn primary" disabled={!ready || busy != null || (pv != null && pv.rows === 0) || (mc != null && !mc.ok)} onClick={doLoad}>
           {busy === 'load' ? '시작 중…' : '로드'}
         </button>
       </div>
       {pv && pv.rows === 0 && <div className="small warn-txt">이 조건에 맞는 행이 없습니다 — 기간·설비·모델을 바꿔 보세요</div>}
       {pvErr && <div className="small" style={{ color: 'var(--st-warning)' }}>{pvErr}</div>}
+      {mc && !mc.ok && (
+        <div className="small warn-txt" data-testid="merge-refused">
+          '{mc.target?.name ?? target}' 에 추가할 수 없습니다 — {mc.reasons.join(' · ')}. 새 데이터셋으로 로드하거나 다른 데이터셋을 고르세요.
+        </div>
+      )}
+      {ask.length > 0 && (
+        <ConfirmDialog title={ask[0].title} body={ask[0].body} confirm={ask[0].confirm}
+          onCancel={() => setAsk([])} onConfirm={() => { const rest = ask.slice(1); setAsk(rest); if (!rest.length) start(); }} />
+      )}
     </div>
   );
 }
