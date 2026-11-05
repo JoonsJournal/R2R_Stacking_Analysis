@@ -32,6 +32,9 @@ OVERLAY = ["run.bat", "run.sh", "ports.json", ".gitattributes", ".vscode/tasks.j
 EXCLUDE_DIRS = {"node_modules", ".venv", "__pycache__", ".pytest_cache", "test-results", "playwright-report"}
 DATA_ONLY_GITKEEP = ("data/raw/", "data/datasets/", "data/incoming/", "data/processed/", "data/logs/")
 EXCLUDE_FILES = ["*.zip", "StackerLayerData_*", ".DS_Store", "*.pyc"]
+# test-only DB tooling and anything that could carry credentials never ship
+EXCLUDE_PREFIXES = ("docker/", "scripts/seed_mssql.py", "scripts/docker_env.py")
+SECRET_PATTERNS = ("config/sites.yaml", "config/secrets.yaml", "*.secrets.yaml", "*.env", "*.pem", "*.key", "*.pfx")
 
 
 def included(rel: str) -> bool:
@@ -39,6 +42,8 @@ def included(rel: str) -> bool:
     if EXCLUDE_DIRS & set(parts[:-1]):
         return False
     if any(rel.startswith(d) for d in DATA_ONLY_GITKEEP) and parts[-1] != ".gitkeep":
+        return False
+    if rel.startswith(EXCLUDE_PREFIXES) or any(fnmatch.fnmatch(rel, pat) for pat in SECRET_PATTERNS):
         return False
     return not any(fnmatch.fnmatch(parts[-1], pat) for pat in EXCLUDE_FILES)
 
@@ -98,7 +103,7 @@ def build(ref: str, version: str, out_dir: Path) -> Path:
 
 def check_bundle(zip_path: Path) -> list[str]:
     """Problems of a release zip: the built screen (index.html + assets/*.js), ports.json with the
-    work-PC ports and a VERSION file must be inside."""
+    work-PC ports and a VERSION file must be inside; Docker / seed tooling and credential files must not."""
     with zipfile.ZipFile(zip_path) as z:
         names = set(z.namelist())
         ports_raw = z.read(f"{TOP}/ports.json") if f"{TOP}/ports.json" in names else None
@@ -122,6 +127,10 @@ def check_bundle(zip_path: Path) -> list[str]:
         problems.append("frontend/dist/assets/*.js 없음")
     if f"{TOP}/backend/app/web.py" not in names:
         problems.append("backend/app/web.py 없음")
+    rels = [n[len(TOP) + 1:] for n in names if n.startswith(f"{TOP}/")]
+    leaked = sorted(r for r in rels if r.startswith(EXCLUDE_PREFIXES) or any(fnmatch.fnmatch(r, p) for p in SECRET_PATTERNS))
+    if leaked:
+        problems.append(f"테스트 전용·비밀 파일 포함 {leaked[:5]}")
     return problems
 
 

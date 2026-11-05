@@ -1,0 +1,47 @@
+# Copy to config/sites.yaml (git-ignored) and edit. One entry per site; add sites here.
+# Passwords never go in this file: config/secrets.yaml (git-ignored) or the environment variable
+# R2R_DB_PW_<SITE ID IN CAPITALS> (e.g. R2R_DB_PW_BUSAN).
+default_site: busan
+sites:
+  busan:
+    name: 부산
+    country: KR
+    tz: Asia/Seoul
+    host: db-server-name-or-ip      # [회사에서 입력]
+    port: 1433
+    database: database-name         # [회사에서 입력]
+    user: read-only-account-name    # [회사에서 입력] 조회 전용 계정 권장
+    driver: auto                    # auto (pymssql → python-tds) | pymssql | pytds
+    cafile: null                    # python-tds TLS 용 서버 인증서(CA) 경로, pymssql 은 불필요
+    table: log.BarsData
+    # DB column names (logical name: column) — change only if the site's schema differs
+    columns:
+      index: BarsDataIndex
+      equip_id: EquipmentId
+      equip_name: EquipmentName
+      model: Model
+      time: Time
+      time_utc: OccurredAtUtc
+      roll: Roll
+      bar_no: BAR_NO
+      layer_no: LAYER_NO
+      layer_name: LAYER_NAME
+      first_layer: FIRST_LAYER
+      total_layer: TOTAL_LAYER
+      same_layer: SAME_LAYER
+      ab_stack_x: AB_STACK_X
+      ab_stack_y: AB_STACK_Y
+      grade: GRADE
+      margin: MARGIN
+      w_margin: W_MARGIN
+      l_margin: L_MARGIN
+  philippines:
+    name: 필리핀
+    country: PH
+    tz: Asia/Manila
+    host: db-server-name-or-ip
+    port: 1433
+    database: database-name
+    user: read-only-account-name
+    driver: auto
+    table: log.BarsData

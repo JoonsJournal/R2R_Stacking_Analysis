@@ -81,6 +81,11 @@ def test_bundle_check_requires_the_built_screen(tmp_path):
     assert len(problems) == 1 and "회사 배정값이 아님" in problems[0] and "'web': 8000" in problems[0]
     no_version = {k: v for k, v in screen.items() if k != "VERSION"}
     assert mb.check_bundle(bundle("no_version.zip", {**no_version, "ports.json": work})) == ["VERSION 없음"]
+    for leak in ("config/secrets.yaml", "config/sites.yaml", "docker/compose.yml", "docker/.env", "scripts/seed_mssql.py"):
+        problems = mb.check_bundle(bundle("leak.zip", {**screen, "ports.json": work, leak: "x"}))
+        assert len(problems) == 1 and "비밀 파일 포함" in problems[0] and leak in problems[0], leak
+    assert mb.check_bundle(bundle("examples.zip", {**screen, "ports.json": work, "config/sites.example.yaml": "x"})) == []
+    assert not mb.included("docker/compose.yml") and not mb.included("config/secrets.yaml") and mb.included("config/sites.example.yaml")
 
 
 def test_make_bundle_fails_without_frontend_build(tmp_path, monkeypatch):
