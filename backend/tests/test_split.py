@@ -55,7 +55,7 @@ def wait_until(cond, timeout: float) -> bool:
 class Split:
     """One `python -m app.serve --mode split` with its own data dirs and a tiny frontend build."""
 
-    def __init__(self, tmp: Path, *extra: str):
+    def __init__(self, tmp: Path, *extra: str, env_extra: dict | None = None):
         self.web, self.api = free_port(), free_port()
         dist = tmp / "dist"
         (dist / "assets").mkdir(parents=True, exist_ok=True)
@@ -65,6 +65,7 @@ class Split:
                "R2R_DATASETS_DIR": str(tmp / "ds"), "R2R_RAW_DIR": str(tmp / "raw"), "R2R_INCOMING_DIR": str(tmp / "inc")}
         for k in ("R2R_MODE", "R2R_HOST", "R2R_API_HOST", "R2R_WEB_PORT", "R2R_API_PORT", "R2R_CORS_ORIGINS"):
             env.pop(k, None)
+        env.update(env_extra or {})
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "app.serve", "--web-port", str(self.web), "--api-port", str(self.api), *extra],
             cwd=BACKEND, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -276,3 +277,16 @@ def test_environment_variables(monkeypatch):
         monkeypatch.delenv(k, raising=False)
     a = serve.parse([])
     assert (a.mode, a.web_port, a.api_port, a.host, a.api_host, a.port) == ("split", 8010, 8011, "127.0.0.1", "127.0.0.1", 8010)
+
+
+def test_a_pc_proxy_setting_never_carries_the_screen_to_api_hop(tmp_path):
+    """Company PCs may set HTTP(S)_PROXY without NO_PROXY: the loopback hop must not go through it."""
+    dead = f"http://127.0.0.1:{free_port()}"
+    env = {"HTTP_PROXY": dead, "HTTPS_PROXY": dead, "ALL_PROXY": dead, "http_proxy": dead, "https_proxy": dead,
+           "NO_PROXY": "", "no_proxy": ""}
+    s = Split(tmp_path, env_extra=env)
+    try:
+        r = httpx.get(s.url("/api/health"), trust_env=False)
+        assert r.status_code == 200 and r.json() == {"status": "ok"}
+    finally:
+        s.stop()

@@ -230,9 +230,14 @@ def _stop(*procs: subprocess.Popen | None) -> None:
             p.wait()
 
 
+# loopback checks never go through the PC's HTTP(S)_PROXY (a company proxy without NO_PROXY would
+# make the API look down forever)
+_LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _api_ready(port: int) -> bool:
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1) as r:
+        with _LOCAL.open(f"http://127.0.0.1:{port}/health", timeout=1) as r:
             return r.status == 200
     except OSError:
         return False

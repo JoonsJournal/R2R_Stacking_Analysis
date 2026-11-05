@@ -29,7 +29,10 @@ METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # read=None: the progress stream and a long upload have no fixed duration
-    app.state.client = httpx.AsyncClient(base_url=API_URL, timeout=httpx.Timeout(5.0, read=None, write=None))
+    # loopback to our own API: never through HTTP(S)_PROXY of the PC (a company proxy without NO_PROXY
+    # would otherwise receive every screen request)
+    app.state.client = httpx.AsyncClient(base_url=API_URL, timeout=httpx.Timeout(5.0, read=None, write=None),
+                                         trust_env=False)
     yield
     await app.state.client.aclose()
 
