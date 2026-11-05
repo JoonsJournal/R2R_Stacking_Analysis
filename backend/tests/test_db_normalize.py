@@ -3,7 +3,7 @@ camera layouts and off channels, AB stacking correction, LAYER_NAME reading, NG 
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
@@ -106,3 +106,22 @@ def test_roll_complete_keeps_whole_rolls_touching_the_period():
     assert got == want and rep["dropped_outside_period"] > 0  # same Roll value on other days dropped
     across = [r for r in raws if r.equip == "SEQ4" and r.roll.startswith("2@")]
     assert sorted(r.bar_no for r in across) == [1, 2, 3, 4, 5, 6]  # from bar 1 although it began on day 1
+
+
+@needs_db
+def test_still_stacking_window_is_a_setting(loaded):
+    site, truth = seeded()
+    f = query.Filter(datetime(2026, 11, 2), datetime(2026, 11, 4, 23, 59, 59), boundary="time")
+    c, _ = conn.connect(site.target)
+    cur = c.cursor()
+    names, rows = fetch.fetch(cur, site, f, query.preview(cur, site, f))
+    c.close()
+    assert len(normalize.normalize(names, rows, "test", f, in_progress_minutes=30)[1]["in_progress"]) == 1
+    # a newer row (another equipment, 60 min later) arrives: SEQ6's short last bar is then 60 min old
+    ti, ei = names.index("time"), names.index("equip_name")
+    newest = max(r[ti] for r in rows)
+    later = list(next(r for r in rows if r[ei] == "SEQ4"))
+    later[ti] = newest + timedelta(minutes=60)
+    more = rows + [tuple(later)]
+    assert normalize.normalize(names, more, "test", f, in_progress_minutes=30)[1]["in_progress"] == []
+    assert len(normalize.normalize(names, more, "test", f, in_progress_minutes=90)[1]["in_progress"]) == 1

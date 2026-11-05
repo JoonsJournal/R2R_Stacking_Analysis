@@ -36,7 +36,7 @@ EVEN = {"false", "f", "0", "even", "n", "no", "b", "짝", "짝수"}
 
 def parse_layer_name(v) -> bool | None:
     """True = odd layer, False = even, None = unreadable (then LAYER_NO decides).
-    'A' = odd / 'B' = even is an assumption [확인필요]."""
+    'A' = odd / 'B' = even (attached company document)."""
     if v is None:
         return None
     if isinstance(v, (bool, np.bool_)):
@@ -69,9 +69,14 @@ def instances(df: pd.DataFrame) -> pd.Series:
 
 
 def normalize(names: list[str], rows: list[tuple], site_id: str, f: Filter | None = None,
-              n_channels: int = 6) -> tuple[list[formats.RawFile], dict]:
+              n_channels: int = 6, in_progress_minutes: float | None = None) -> tuple[list[formats.RawFile], dict]:
     """(RawFiles, report). The report counts rolls, bars, head-cut and still-stacking rolls, camera
-    layouts and off channels, AB stacking kinds and LAYER_NAME / LAYER_NO disagreements."""
+    layouts and off channels, AB stacking kinds and LAYER_NAME / LAYER_NO disagreements.
+    A roll is still stacking when its last bar is below TOTAL_LAYER and its last row is within
+    `in_progress_minutes` (loader.json roll_in_progress_minutes, 30) of the newest row read."""
+    if in_progress_minutes is None:
+        from ..dataset import loader_settings
+        in_progress_minutes = float(loader_settings().get("roll_in_progress_minutes", 30))
     rep: dict = {"rows": len(rows), "rolls": 0, "bars": 0, "head_cut": [], "in_progress": [], "layouts": {},
                  "cam_off_bars": 0, "cam_off_layers": 0, "stacking": {}, "parity_name_unreadable": 0,
                  "parity_name_disagrees": 0, "dropped_outside_period": 0}
@@ -104,7 +109,7 @@ def normalize(names: list[str], rows: list[tuple], site_id: str, f: Filter | Non
             rep["head_cut"].append(f"{equip} {key}")
         lastbar = max(bars_here, key=lambda r: r.bar_no)
         total = lastbar.src.get("total_layer")
-        if total and int(lastbar.layer.max()) < int(total) and last >= t_max - pd.Timedelta(minutes=30):
+        if total and int(lastbar.layer.max()) < int(total) and last >= t_max - pd.Timedelta(minutes=in_progress_minutes):
             rep["in_progress"].append(f"{equip} {key}")
             for r in bars_here:
                 r.src["roll_in_progress"] = True
