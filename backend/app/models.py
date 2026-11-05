@@ -237,7 +237,10 @@ class DatasetInfo(BaseModel):
     updated: str | None = None
     default: bool = False  # first-visit default (the dataset loaded last); the choice is per viewer
     n_files: int = 0
-    uploads: list[dict] = []  # {at (server time, ISO), n_files, n_new}
+    uploads: list[dict] = []  # {at (server time, ISO), n_files, n_new, source, filter (DB)}
+    source: str = "file"  # file | db
+    site: str | None = None  # DB source: site id
+    schema_version: int = 1  # 2 = v0.5 tables; 1 = made before (open → recomputed when the engine changed)
 
 
 class RollsUpdate(BaseModel):

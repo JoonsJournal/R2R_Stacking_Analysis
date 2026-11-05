@@ -9,10 +9,14 @@ from __future__ import annotations
 import asyncio
 import time
 
+from datetime import datetime, timedelta
+
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
-from barshape.dbsource import conn, sites
+from barshape.dbsource import conn, query, sites
 
+from . import jobs as jobmod
 from . import paths
 
 router = APIRouter()
@@ -68,3 +72,79 @@ async def site_status(site_id: str, refresh: bool = False):
         r["last_ok"] = hit[1]["last_ok"]
     _status[site_id] = (time.monotonic(), r)
     return {**r, "cached": False}
+
+
+class DbFilter(BaseModel):
+    from_: datetime = Field(alias="from")
+    to: datetime
+    equips: list[str] = []
+    models: list[str] = []  # partial match
+    boundary: str = Field("roll_complete", pattern="^(roll_complete|time)$")
+
+    def query(self) -> query.Filter:
+        try:
+            return query.Filter(t_from=self.from_, t_to=self.to, equips=tuple(self.equips), models=tuple(self.models),
+                                boundary=self.boundary)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+
+    def jsonable(self) -> dict:
+        return {"from": self.from_.isoformat(), "to": self.to.isoformat(), "equips": self.equips, "models": self.models,
+                "boundary": self.boundary}
+
+
+class DbLoad(DbFilter):
+    dataset: str | None = None  # the dataset on screen (same site) to add to, else a new one
+    new_dataset: bool = False
+    new_dataset_name: str | None = None
+
+
+def _with_cursor(site_id: str, fn):
+    s = connectable(site_id)
+    try:
+        c, _ = conn.connect(s.target)
+    except conn.ConnectError as e:
+        raise HTTPException(502, f"{s.name} 연결 실패 — {e}") from None
+    try:
+        return fn(c.cursor(), s)
+    finally:
+        c.close()
+
+
+@router.post("/sites/{site_id}/preview")
+async def preview(site_id: str, body: DbFilter):
+    """What a load of this filter would read (rows, time range, equipments, rolls, estimated bytes)."""
+    f = body.query()
+    return await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: query.preview(cur, s, f).public())
+
+
+@router.get("/sites/{site_id}/catalog")
+async def catalog(site_id: str, days: int = 30):
+    """Equipments and models seen in the last `days` days (① filter lists)."""
+    since = datetime.now() - timedelta(days=max(1, min(days, 365)))
+
+    def run(cur, s):
+        sql, p = query.catalog_sql(s, since)
+        query.assert_nolock(sql)
+        cur.execute(sql, tuple(p))
+        rows = cur.fetchall()
+        equips: dict[str, dict] = {}
+        for eq, model, n, last in rows:
+            e = equips.setdefault(str(eq), {"equip": str(eq), "models": [], "rows": 0, "last": None})
+            e["models"].append(str(model))
+            e["rows"] += int(n)
+            last_s = last.isoformat() if last else None
+            e["last"] = max(filter(None, [e["last"], last_s]), default=None)
+        return {"since": since.isoformat(timespec="seconds"), "equipments": sorted(equips.values(), key=lambda x: x["equip"]),
+                "models": sorted({str(m) for _, m, _, _ in rows})}
+    return await asyncio.to_thread(_with_cursor, site_id, run)
+
+
+@router.post("/sites/{site_id}/load")
+def load_site(site_id: str, body: DbLoad):
+    connectable(site_id)  # unknown site / no password → 404 / 422 before queueing
+    body.query()
+    job = jobmod.jobs.create([], source="db", db={"site": site_id, "filter": body.jsonable()},
+                             dataset_id=body.dataset, force_new=body.new_dataset, new_dataset_name=body.new_dataset_name)
+    jobmod.jobs.start(job)
+    return {"job_id": job.id}

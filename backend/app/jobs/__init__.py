@@ -33,7 +33,16 @@ STAGES = [
     ("save", "캐시 저장·메모리 적재"),
     ("done", "완료 요약"),
 ]
-WEIGHTS = {"upload": 5, "extract": 4, "parse": 16, "segments": 3, "dedup": 2, "compute": 55, "group": 10, "save": 4, "done": 1}
+# DB source (dbsource): the first four stages replace upload / extract / parse
+DB_STAGES = [
+    ("connect", "DB 연결"),
+    ("preview", "조회 미리보기 (행 수·기간·롤)"),
+    ("fetch", "조회·다운로드"),
+    ("normalize", "정규화 (롤·bar·카메라·AB 보정)"),
+    *STAGES[3:],
+]
+WEIGHTS = {"upload": 5, "extract": 4, "parse": 16, "segments": 3, "dedup": 2, "compute": 55, "group": 10, "save": 4, "done": 1,
+           "connect": 2, "preview": 3, "fetch": 22, "normalize": 4}
 
 
 @dataclass
@@ -44,9 +53,12 @@ class Job:
     new_dataset_name: str | None = None
     force_new: bool = False
     overrides: dict = field(default_factory=dict)
+    source: str = "file"  # file | db
+    db: dict = field(default_factory=dict)  # DB load: {site, filter (json-able), …}
+    transfer: dict = field(default_factory=dict)  # DB fetch: rows, rows_total, bytes, bytes_total, rate_bps, eta_s
     status: str = "queued"  # queued | running | done | failed | cancelled
     stage: str = "upload"
-    stage_state: dict = field(default_factory=lambda: {k: "pending" for k, _ in STAGES})
+    stage_state: dict = field(default_factory=dict)
     stage_n: int = 0
     stage_total: int = 0
     current: str = ""
@@ -61,6 +73,16 @@ class Job:
     error: str | None = None
     uploaded_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def __post_init__(self):
+        if not self.stage_state:
+            self.stage_state = {k: "pending" for k, _ in self.stages}
+        if self.source == "db":
+            self.stage = "connect"
+
+    @property
+    def stages(self) -> list[tuple[str, str]]:
+        return DB_STAGES if self.source == "db" else STAGES
 
     # ---------------------------------------------------------------- progress / log
     def log(self, level: str, msg: str, file: str | None = None) -> None:
@@ -88,10 +110,10 @@ class Job:
             self.stage_state[self.stage] = "warn"
 
     def progress(self) -> float:
-        done = sum(WEIGHTS[k] for k, _ in STAGES if self.stage_state[k] in ("done", "warn") and k != self.stage)
+        done = sum(WEIGHTS[k] for k, _ in self.stages if self.stage_state[k] in ("done", "warn") and k != self.stage)
         frac = (self.stage_n / self.stage_total) if self.stage_total else 0.0
         cur = WEIGHTS[self.stage] * (1.0 if self.stage_state[self.stage] in ("done", "warn") else frac)
-        return min((done + cur) / sum(WEIGHTS.values()), 1.0)
+        return min((done + cur) / sum(WEIGHTS[k] for k, _ in self.stages), 1.0)
 
     def snapshot(self, since: int = 0) -> dict:
         with self.lock:
@@ -102,7 +124,8 @@ class Job:
                 "job_id": self.id, "status": self.status, "stage": self.stage,
                 "stages": [{"key": k, "title": t, "state": self.stage_state[k],
                             "n": self.stage_n if k == self.stage else None,
-                            "total": self.stage_total if k == self.stage else None} for k, t in STAGES],
+                            "total": self.stage_total if k == self.stage else None} for k, t in self.stages],
+                "source": self.source, "transfer": dict(self.transfer) or None,
                 "progress": round(p, 4), "stage_progress": (self.stage_n / self.stage_total) if self.stage_total else None,
                 "current": self.current, "n": self.stage_n, "total": self.stage_total,
                 "elapsed_s": round(elapsed, 1), "eta_s": None if eta is None else round(eta, 1),
@@ -181,6 +204,73 @@ def _file_row(source: str, status: str, reason: str = "", raw: formats.RawFile |
 def run(job: Job) -> None:
     meta = store.load_meta()
     reg = store.registry
+    raws = db_source(job) if job.source == "db" else file_source(job)
+    fmts = sorted({r.fmt for r in raws})
+    common(job, raws, fmts, meta, reg)
+
+
+def db_source(job: Job) -> list[formats.RawFile]:
+    """Stages connect → preview → fetch → normalize of a DB load (job.db: site + filter)."""
+    from barshape.dbsource import conn, fetch, normalize, query, sites
+
+    from .. import paths
+    site = sites.with_password(next(s for s in sites.load(paths.config_dir())[0] if s.id == job.db["site"]),
+                               paths.config_dir())
+    flt = job.db["filter"]
+    f = query.Filter(t_from=datetime.fromisoformat(flt["from"]), t_to=datetime.fromisoformat(flt["to"]),
+                     equips=tuple(flt.get("equips") or ()), models=tuple(flt.get("models") or ()),
+                     boundary=flt.get("boundary", "roll_complete"))
+    job.enter("connect", 1)
+    job.step(0, current=f"{site.name} {site.target.host}:{site.target.port}")
+    c, driver = conn.connect(site.target)
+    try:
+        job.log("info", f"{site.name} 연결 ({driver})")
+        job.step(1)
+        cur = c.cursor()
+        job.enter("preview", 1)
+        pv = query.preview(cur, site, f)
+        job.db["preview"] = pv.public()
+        job.log("info", f"미리보기: {pv.rows:,}행 · 롤 {pv.n_rolls} · 설비 {pv.n_equips} · 약 {pv.est_bytes / 1e6:.1f} MB")
+        job.step(1)
+        job.enter("fetch", max(pv.rows, 1))
+
+        def prog(p):
+            with job.lock:
+                job.transfer = {"rows": p.rows, "rows_total": p.rows_total, "bytes": p.bytes, "bytes_total": p.bytes_total,
+                                "rate_bps": round(p.rate_bps), "eta_s": None if p.eta_s is None else round(p.eta_s, 1)}
+            job.step(p.rows, p.rows_total, p.current)
+
+        names, rows = fetch.fetch(cur, site, f, pv, progress=prog, cancelled=lambda: job.cancel)
+        job.log("info", f"조회 {len(rows):,}행")
+        try:  # MARGIN1~6 are not stored (D0 decision 8): record only whether the table has them
+            cur.execute("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WITH (NOLOCK) WHERE TABLE_SCHEMA = %s "
+                        "AND TABLE_NAME = %s", tuple(site.table.split(".", 1)) if "." in site.table else ("dbo", site.table))
+            have = {r[0].upper() for r in cur.fetchall()}
+            job.db["margin_detail_columns"] = sorted(c for c in have if c.rstrip("123456") in ("L_MARGIN", "W_MARGIN") and c[-1].isdigit())
+        except Exception:  # noqa: BLE001 — informative only
+            job.db["margin_detail_columns"] = None
+    finally:
+        c.close()
+    job.enter("normalize", 1)
+    raws, rep = normalize.normalize(names, rows, site.id, f)
+    job.db["report"] = rep
+    job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
+    for k, msg in (("head_cut", "앞이 잘린 롤"), ("in_progress", "아직 적층 중인 롤")):
+        if rep[k]:
+            job.log("warn", f"{msg} {len(rep[k])}개: {', '.join(rep[k][:5])}")
+    if rep["cam_off_bars"] or rep["cam_off_layers"]:
+        job.log("warn", f"카메라 꺼짐: bar {rep['cam_off_bars']}개 전체, {rep['cam_off_layers']}개 층 계산 제외")
+    if rep["parity_name_disagrees"]:
+        job.log("warn", f"LAYER_NAME 과 LAYER_NO 홀짝이 다른 층 {rep['parity_name_disagrees']}개 (LAYER_NAME 사용)")
+    for r in raws:
+        for w in r.warnings:
+            job.log("warn", w, r.source)
+    job.step(1)
+    return raws
+
+
+def file_source(job: Job) -> list[formats.RawFile]:
+    """Stages upload → extract → parse of a file load."""
     # 1) upload — already received by the request handler
     job.enter("upload", len(job.uploads))
     job.step(len(job.uploads), current=f"{sum(u['size'] for u in job.uploads) / 1e6:.1f} MB")
@@ -226,8 +316,11 @@ def run(job: Job) -> None:
         job.step(i)
     if any(f["status"] == "quarantined" for f in job.files):
         job.warn_stage()
-    fmts = sorted({r.fmt for r in raws})
+    return raws
 
+
+def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) -> None:
+    """Stages shared by every source: restart split → duplicates → indices → grouping → save → summary."""
     # 4) restart split / NG
     job.enter("segments", len(raws))
     n_ng = 0
@@ -256,8 +349,17 @@ def run(job: Job) -> None:
             if base is not None and base.fmt != fmt:
                 job.log("info", f"선택한 데이터셋 '{base.info['name']}' 은 형식이 {base.fmt} 라서 {fmt} 파일은 새 데이터셋으로")
                 base = None
+            elif base is not None and job.source == "db" and base.info.get("site") != job.db.get("site"):
+                # D0 decision 2: sites never share a dataset (time zones and equipment numbering differ)
+                job.log("info", f"선택한 데이터셋 '{base.info['name']}' 은 사이트 {base.info.get('site')} 라서 새 데이터셋으로")
+                base = None
         if base is None:
-            name = job.new_dataset_name or f"{fmt}_{date.today().isoformat()}"
+            if job.source == "db":
+                flt = job.db["filter"]
+                default = f"{job.db['site']} {flt['from'][:10]}~{flt['to'][:10]}"
+            else:
+                default = f"{fmt}_{date.today().isoformat()}"
+            name = job.new_dataset_name or default
             if job.new_dataset_name and len(fmts) > 1:
                 name = f"{job.new_dataset_name}_{fmt}"
             base = dataset.empty(name, fmt)
@@ -324,8 +426,16 @@ def run(job: Job) -> None:
     main_ds = None
     for i, (base, res, new, changed) in enumerate(results, 1):
         if changed:
-            new.info.setdefault("uploads", []).append(
-                {"at": job.uploaded_at, "n_files": len(job.uploads), "n_new": len(res.accepted)})
+            entry = {"at": job.uploaded_at, "n_files": len(job.uploads) if job.source == "file" else len(res.accepted),
+                     "n_new": len(res.accepted), "source": job.source}
+            if job.source == "db":
+                new.info.update(source="db", site=job.db["site"])
+                entry.update(filter=job.db["filter"], rows=(job.db.get("preview") or {}).get("rows"))
+                if job.db.get("margin_detail_columns") is not None:
+                    new.info["margin_detail_columns"] = job.db["margin_detail_columns"]
+            else:
+                new.info.setdefault("source", "file")
+            new.info.setdefault("uploads", []).append(entry)
             dataset.save(new, reg.root)
         main_ds = new
         job.step(i, current=new.info["name"])

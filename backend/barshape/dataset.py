@@ -440,6 +440,7 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
     new.layer_disp = ld_all
     new.info["cache_key"] = key
     new.info["engine_version"] = __version__
+    new.info["schema_version"] = SCHEMA_VERSION
     new.info["n_bars"] = int((new.bar_features["status"] == "valid").sum()) if len(new.bar_features) else 0
     if len(new.bar_features) and new.bar_features["start_time"].notna().any():
         st = pd.to_datetime(new.bar_features["start_time"])
@@ -489,6 +490,9 @@ def _for_parquet(df: pd.DataFrame) -> pd.DataFrame:
                 else:
                     df[c] = df[c].map(lambda v: None if v is None else str(v))
     return df
+
+
+SCHEMA_VERSION = 2  # 2 = v0.5: segments.roll_db / src, DB layer columns; datasets without it are 1
 
 
 def save(data: Data, root: Path) -> Path:

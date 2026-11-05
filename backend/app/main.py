@@ -347,7 +347,8 @@ def _ds_info(d: dict, default: str | None) -> m.DatasetInfo:
     return m.DatasetInfo(id=d["id"], name=d["name"], format=d["format"], n_bars=d.get("n_bars", 0),
                          period=d.get("period"), created=d.get("created"), updated=d.get("updated"),
                          default=d["id"] == default, n_files=len(d.get("files", [])),
-                         uploads=d.get("uploads", []))
+                         uploads=d.get("uploads", []), source=d.get("source", "file"), site=d.get("site"),
+                         schema_version=int(d.get("schema_version", 1)))
 
 
 @app.get("/datasets", response_model=list[m.DatasetInfo])
