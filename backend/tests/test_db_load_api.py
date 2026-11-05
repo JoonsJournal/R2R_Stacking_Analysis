@@ -138,3 +138,19 @@ def test_timeline_bar_cameras_and_roll_pick(client):
     one = m["rows"][0]["roll_id"]
     picked = c.get(f"/equipments/SEQ4/matrix?dataset={ds}&product=MODEL-Y&only={one}").json()
     assert [r["roll_id"] for r in picked["rows"]] == [one] and len(m["rows"]) > 1
+
+
+def test_old_schema_dataset_recomputes_to_schema_2(client):
+    import json as _json
+    c, _, _ = client
+    from app.store import store as st
+    ds = next(d for d in c.get("/datasets").json() if d["source"] == "db" and d["site"] == "test")
+    assert ds["tz"] == "Asia/Seoul"
+    f = st.registry.path(ds["id"]) / "dataset.json"
+    info = _json.loads(f.read_text(encoding="utf-8"))
+    info.pop("schema_version")  # as written before v0.5
+    f.write_text(_json.dumps(info), encoding="utf-8")
+    st.drop(ds["id"])
+    assert next(d for d in c.get("/datasets").json() if d["id"] == ds["id"])["schema_version"] == 1
+    r = c.post(f"/datasets/{ds['id']}/recompute").json()
+    assert r["schema_version"] == 2 and r["n_bars"] == ds["n_bars"]

@@ -240,6 +240,7 @@ class DatasetInfo(BaseModel):
     uploads: list[dict] = []  # {at (server time, ISO), n_files, n_new, source, filter (DB)}
     source: str = "file"  # file | db
     site: str | None = None  # DB source: site id
+    tz: str | None = None  # DB source: the site's time zone (times are shown in it)
     schema_version: int = 1  # 2 = v0.5 tables; 1 = made before (open → recomputed when the engine changed)
 
 

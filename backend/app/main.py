@@ -371,7 +371,7 @@ def _ds_info(d: dict, default: str | None) -> m.DatasetInfo:
     return m.DatasetInfo(id=d["id"], name=d["name"], format=d["format"], n_bars=d.get("n_bars", 0),
                          period=d.get("period"), created=d.get("created"), updated=d.get("updated"),
                          default=d["id"] == default, n_files=len(d.get("files", [])),
-                         uploads=d.get("uploads", []), source=d.get("source", "file"), site=d.get("site"),
+                         uploads=d.get("uploads", []), source=d.get("source", "file"), site=d.get("site"), tz=d.get("tz"),
                          schema_version=int(d.get("schema_version", 1)))
 
 
@@ -390,6 +390,19 @@ def rename(ds_id: str, name: str):
         v.data.info["name"] = name.strip() or v.data.info["name"]
         dataset.save(v.data, store.registry.root)
     return _ds_info(v.data.info, store.default())
+
+
+@app.post("/datasets/{ds_id}/recompute", response_model=m.DatasetInfo)
+def recompute(ds_id: str):
+    """Recompute every index of a dataset with this version (an old schema-1 dataset → schema 2)."""
+    from barshape import dataset
+    v = _view(ds_id)
+    with v.lock:
+        new = dataset.ingest(v.data, [], store.meta or store.load_meta(), recompute_all=True,
+                             n_workers=store.settings.n_workers)
+        dataset.save(new, store.registry.root)
+        store.drop(ds_id)
+    return _ds_info(new.info, store.default())
 
 
 @app.get("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)

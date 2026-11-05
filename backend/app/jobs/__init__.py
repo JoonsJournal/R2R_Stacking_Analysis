@@ -217,6 +217,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
     site = sites.with_password(next(s for s in sites.load(paths.config_dir())[0] if s.id == job.db["site"]),
                                paths.config_dir())
     flt = job.db["filter"]
+    job.db["tz"] = site.tz
     f = query.Filter(t_from=datetime.fromisoformat(flt["from"]), t_to=datetime.fromisoformat(flt["to"]),
                      equips=tuple(flt.get("equips") or ()), models=tuple(flt.get("models") or ()),
                      boundary=flt.get("boundary", "roll_complete"))
@@ -429,7 +430,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
             entry = {"at": job.uploaded_at, "n_files": len(job.uploads) if job.source == "file" else len(res.accepted),
                      "n_new": len(res.accepted), "source": job.source}
             if job.source == "db":
-                new.info.update(source="db", site=job.db["site"])
+                new.info.update(source="db", site=job.db["site"], tz=job.db.get("tz"))
                 entry.update(filter=job.db["filter"], rows=(job.db.get("preview") or {}).get("rows"))
                 if job.db.get("margin_detail_columns") is not None:
                     new.info["margin_detail_columns"] = job.db["margin_detail_columns"]
