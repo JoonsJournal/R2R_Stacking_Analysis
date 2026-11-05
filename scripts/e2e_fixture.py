@@ -75,9 +75,12 @@ def db_site(cfg: Path) -> None:
             print("test SQL Server not running — DB e2e skipped")
             return
     ca = ROOT / "docker" / "tls" / "mssql.pem"
-    (cfg / "sites.yaml").write_text(json.dumps({"default_site": "test", "sites": {"test": {
-        "name": "테스트DB", "country": "KR", "tz": "Asia/Seoul", "host": "127.0.0.1", "port": 11433, "database": "R2R_TEST",
-        "user": "sa", "cafile": str(ca) if ca.exists() else None, "validate_host": False}}}), encoding="utf-8")
+    base = {"name": "테스트DB", "country": "KR", "tz": "Asia/Seoul", "host": "127.0.0.1", "port": 11433, "database": "R2R_TEST",
+            "user": "sa", "cafile": str(ca) if ca.exists() else None, "validate_host": False}
+    # merge e2e: "merge" reads the copy it appends to, "test2" plays another site (same server)
+    (cfg / "sites.yaml").write_text(json.dumps({"default_site": "test", "sites": {
+        "test": base, "merge": {**base, "name": "병합테스트DB", "table": "log.BarsData_e2e"},
+        "test2": {**base, "name": "다른사이트DB", "country": "PH", "tz": "Asia/Manila"}}}), encoding="utf-8")
     print(f"DB site → {cfg / 'sites.yaml'}")
 
 
