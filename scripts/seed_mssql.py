@@ -1,0 +1,217 @@
+"""Seed the test SQL Server (docker/compose.yml) with a synthetic log.BarsData and its ground truth.
+
+Test only — never part of a release bundle. Values are synthetic (no real data). Layout follows the
+company table as described in docs/PLAN_v2_db.md 2.3–2.7; column names are the defaults of
+config/sites.example.yaml `columns:` (FP{i}_DX / FP{i}_DY / FP{i}_ENABLE assumed [확인필요]).
+
+Content (seed 20261105), 3 equipments × 3 days, 120 layers per bar (TOTAL_LAYER = 120):
+  SEQ4  4 cameras  model MODEL-Y (Y stacking: odd-layer Y is low by AB_STACK_Y = 1467 µm)
+        roll across 00:00 (day 1 23:10 → day 2), Roll numbers restart every day (same Roll value on
+        different days = different rolls), one restarted bar (LAYER_NO resets), LAYER_NAME null in
+        one bar
+  SEQ5  5 cameras  model MODEL-X (X stacking: AB_STACK_X = 1100, values already corrected)
+        FP2 off for a whole bar (ENABLE = 0, junk values), FP4 off for 10 layers of another bar,
+        one aborted bar (last LAYER_NO 87 < TOTAL_LAYER)
+  SEQ6  6 cameras  model MODEL-Y; the last roll is still stacking (its last bar stops at layer 64)
+Shapes: bar 2 of every roll tilts 12 µm/100 layers along MD; everything else is noise σ 1.5 µm.
+OccurredAtUtc = Time − 9 h (Asia/Seoul). GRADE / MARGIN dummies.
+
+Usage: python scripts/seed_mssql.py [--manifest-only]   (make db-seed; reads docker/.env)
+Writes docker/seed_manifest.json (expected rolls, bars, NG, layouts, OFF, boundary inclusion).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "docker" / "seed_manifest.json"
+DATABASE = "R2R_TEST"
+SEED = 20261105
+N_LAYERS = 120
+LAYER_S = 4.0  # seconds per layer
+BAR_GAP = timedelta(minutes=2)
+A_UM = B_UM = 5000.0
+DAY0 = datetime(2026, 11, 2)
+TZ_OFFSET = timedelta(hours=9)
+Y_STACK = 1467.0
+X_STACK = 1100.0
+
+# design positions per camera layout (docs/PLAN_v2_db.md 2.5): channel -> (x, y) sign of (a, b)
+LAYOUTS = {
+    4: {1: (-1, 1), 3: (1, 1), 2: (-1, -1), 4: (1, -1)},
+    5: {1: (-1, 1), 4: (1, 1), 2: (-1, 0), 3: (-1, -1), 5: (1, -1)},
+    6: {1: (-1, 1), 4: (1, 1), 2: (-1, 0), 5: (1, 0), 3: (-1, -1), 6: (1, -1)},
+}
+
+FP_COLS = [f"FP{i}_{k}" for i in range(1, 7) for k in ("DX", "DY", "ENABLE")]
+COLUMNS = ["EquipmentId", "EquipmentName", "Model", "Time", "OccurredAtUtc", "Roll", "BAR_NO", "LAYER_NO",
+           "LAYER_NAME", "FIRST_LAYER", "TOTAL_LAYER", "SAME_LAYER", *FP_COLS, "AB_STACK_X", "AB_STACK_Y",
+           "GRADE", "MARGIN", "W_MARGIN", "L_MARGIN"]
+DDL = f"""
+IF SCHEMA_ID('log') IS NULL EXEC('CREATE SCHEMA log');
+IF OBJECT_ID('log.BarsData') IS NOT NULL DROP TABLE log.BarsData;
+CREATE TABLE log.BarsData (
+  BarsDataIndex bigint IDENTITY(1,1) NOT NULL PRIMARY KEY,
+  EquipmentId int NOT NULL, EquipmentName nvarchar(50) NOT NULL, Model nvarchar(100) NOT NULL,
+  [Time] datetime2(3) NOT NULL, OccurredAtUtc datetime2(3) NULL,
+  Roll int NOT NULL, BAR_NO int NOT NULL, LAYER_NO int NOT NULL, LAYER_NAME bit NULL,
+  FIRST_LAYER bit NOT NULL, TOTAL_LAYER int NOT NULL, SAME_LAYER int NULL,
+  {", ".join(f"FP{i}_DX float NULL, FP{i}_DY float NULL, FP{i}_ENABLE bit NULL" for i in range(1, 7))},
+  AB_STACK_X float NULL, AB_STACK_Y float NULL,
+  GRADE nvarchar(10) NULL, MARGIN float NULL, W_MARGIN float NULL, L_MARGIN float NULL,
+  {", ".join(f"L_MARGIN{i} float NULL, W_MARGIN{i} float NULL" for i in range(1, 7))}
+);
+CREATE INDEX IX_BarsData_Time_Equipment ON log.BarsData([Time], EquipmentId);
+CREATE INDEX IX_BarsData_Equipment_Roll ON log.BarsData(EquipmentId, Roll, BAR_NO);
+"""
+
+
+@dataclass
+class Equip:
+    id: int
+    name: str
+    cams: int
+    model: str
+    rolls: list[tuple[int, datetime, int]]  # (Roll value, start, n_bars) per roll
+
+
+def plan() -> list[Equip]:
+    d = [DAY0 + timedelta(days=i) for i in range(3)]
+    return [
+        # SEQ4: roll 1 every day at 08:00 (Roll restarts at 1 each day), a 23:10 roll crossing midnight
+        Equip(4, "SEQ4", 4, "MODEL-Y", [(1, d[0] + timedelta(hours=8), 6), (2, d[0] + timedelta(hours=23, minutes=10), 6),
+                                        (1, d[1] + timedelta(hours=8), 6), (1, d[2] + timedelta(hours=8), 6)]),
+        Equip(5, "SEQ5", 5, "MODEL-X", [(11, d[0] + timedelta(hours=9), 5), (12, d[1] + timedelta(hours=9), 5),
+                                        (13, d[2] + timedelta(hours=9), 5)]),
+        Equip(6, "SEQ6", 6, "MODEL-Y", [(21, d[0] + timedelta(hours=10), 4), (22, d[1] + timedelta(hours=10), 4),
+                                        (23, d[2] + timedelta(hours=22), 4)]),  # last roll: still stacking
+    ]
+
+
+def bar_layers(rng, cams: int, tilt: bool, n: int, cam_off: np.ndarray) -> np.ndarray:
+    """(n, 6, 2) displacement + fixed camera offset per channel (µm); unused channels zero."""
+    z = np.arange(1, n + 1)
+    t = np.zeros((n, 2))
+    if tilt:
+        t[:, 0] = 12.0 / 100 * (z - z.mean())
+    out = np.zeros((n, 6, 2))
+    for ch in LAYOUTS[cams]:
+        out[:, ch - 1] = t + rng.normal(0, 1.5, (n, 2)) + cam_off[ch - 1]
+    return out
+
+
+def generate() -> tuple[list[tuple], dict]:
+    rng = np.random.default_rng(SEED)
+    rows: list[tuple] = []
+    truth: dict = {"seed": SEED, "total_layer": N_LAYERS, "tz": "Asia/Seoul", "equipments": {}, "rolls": []}
+    for eq in plan():
+        cam_off = rng.uniform(-300, 300, (6, 2))
+        ab_x, ab_y = (X_STACK, 0.0) if eq.model == "MODEL-X" else (0.0, Y_STACK)
+        truth["equipments"][eq.name] = {"cams": eq.cams, "model": eq.model, "ab_stack": [ab_x, ab_y],
+                                        "stacking": "X" if ab_x not in (0, 1) else "Y"}
+        last_roll = eq.rolls[-1]
+        for ri, (roll, start, n_bars) in enumerate(eq.rolls):
+            t = start
+            rinfo = {"equip": eq.name, "roll": roll, "first_time": start.isoformat(), "bars": [], "in_progress": False}
+            for b in range(1, n_bars + 1):
+                runs = [N_LAYERS]
+                status = "valid"
+                if eq.name == "SEQ4" and ri == 0 and b == 3:
+                    runs = [40, N_LAYERS]  # restart: aborted 40 layers, then a full bar
+                if eq.name == "SEQ5" and ri == 1 and b == 4:
+                    runs, status = [87], "short"  # aborted bar: last LAYER_NO 87 < TOTAL_LAYER
+                if eq.name == "SEQ6" and (roll, start, n_bars) == last_roll and b == n_bars:
+                    runs, status = [64], "in_progress"
+                    rinfo["in_progress"] = True
+                off_bar = eq.name == "SEQ5" and ri == 0 and b == 2  # FP2 off for the whole bar
+                off_layers = range(50, 60) if (eq.name == "SEQ5" and ri == 2 and b == 3) else range(0)
+                null_name = eq.name == "SEQ4" and ri == 2 and b == 5
+                for run in runs:
+                    lay = bar_layers(rng, eq.cams, b == 2, run, cam_off)
+                    for k in range(run):
+                        layer_no = k + 1
+                        odd = layer_no % 2 == 1
+                        vals = lay[k].copy()
+                        if ab_y and odd:  # Y stacking: odd layers sit AB_STACK_Y lower in Y (not yet corrected)
+                            vals[:, 1] -= ab_y
+                        enable = [1 if (ch in LAYOUTS[eq.cams]) else 0 for ch in range(1, 7)]
+                        if off_bar:
+                            enable[1] = 0
+                            vals[1] = rng.uniform(-9000, 9000, 2)  # junk while off
+                        if layer_no - 1 in off_layers:
+                            enable[3] = 0
+                            vals[3] = rng.uniform(-9000, 9000, 2)
+                        fp = []
+                        for ch in range(1, 7):
+                            present = ch in LAYOUTS[eq.cams]
+                            fp += [round(float(vals[ch - 1, 0]), 3) if present else 0.0,
+                                   round(float(vals[ch - 1, 1]), 3) if present else 0.0, enable[ch - 1]]
+                        name = None if null_name else (1 if odd else 0)  # LAYER_NAME true = odd
+                        rows.append((eq.id, eq.name, eq.model, t, t - TZ_OFFSET, roll, b, layer_no, name,
+                                     1 if (b == 1 and layer_no == 1) else 0, N_LAYERS, 0, *fp, ab_x, ab_y,
+                                     "A" if rng.random() > 0.1 else "B", round(float(rng.normal(20, 2)), 2),
+                                     round(float(rng.normal(10, 1)), 2), round(float(rng.normal(10, 1)), 2)))
+                        t += timedelta(seconds=LAYER_S)
+                rinfo["bars"].append({"bar_no": b, "runs": runs, "status": status, "cam_off_bar": [2] if off_bar else [],
+                                      "cam_off_layers": {"4": [x + 1 for x in off_layers]} if off_layers else {},
+                                      "layer_name_null": null_name, "tilt": b == 2})
+                t += BAR_GAP
+            rinfo["last_time"] = (t - BAR_GAP).isoformat()
+            truth["rolls"].append(rinfo)
+    truth["n_rows"] = len(rows)
+    # boundary option "roll complete" for the window day 2 00:00–23:59: every roll with a layer in it,
+    # from bar 1 (the SEQ4 roll started day 1 23:10 comes in whole)
+    w0, w1 = DAY0 + timedelta(days=1), DAY0 + timedelta(days=2) - timedelta(seconds=1)
+    truth["window_day2"] = {"from": w0.isoformat(), "to": w1.isoformat(),
+                            "rolls_complete": sorted(f"{r['equip']}|{r['roll']}|{r['first_time']}" for r in truth["rolls"]
+                                                     if datetime.fromisoformat(r["first_time"]) <= w1
+                                                     and datetime.fromisoformat(r["last_time"]) >= w0)}
+    return rows, truth
+
+
+def password() -> str:
+    for line in (ROOT / "docker" / ".env").read_text(encoding="utf-8").splitlines():
+        if line.startswith("MSSQL_SA_PASSWORD="):
+            return line.split("=", 1)[1].strip()
+    raise SystemExit("docker/.env 에 MSSQL_SA_PASSWORD 가 없습니다 — make db-env")
+
+
+def seed(rows: list[tuple], host: str = "127.0.0.1", port: int = 11433) -> None:
+    import pymssql
+    pw = password()
+    with pymssql.connect(server=host, port=str(port), user="sa", password=pw, database="master", autocommit=True) as c:
+        c.cursor().execute(f"IF DB_ID('{DATABASE}') IS NULL CREATE DATABASE {DATABASE}")
+    with pymssql.connect(server=host, port=str(port), user="sa", password=pw, database=DATABASE, autocommit=False) as c:
+        cur = c.cursor()
+        cur.execute(DDL)
+        per = 2000 // len(COLUMNS)  # SQL Server: at most 2100 parameters per statement
+        cols = ", ".join(f"[{x}]" for x in COLUMNS)
+        for i in range(0, len(rows), per):
+            chunk = rows[i:i + per]
+            ph = ", ".join("(" + ", ".join(["%s"] * len(COLUMNS)) + ")" for _ in chunk)
+            cur.execute(f"INSERT INTO log.BarsData ({cols}) VALUES {ph}", tuple(v for r in chunk for v in r))
+        c.commit()
+        cur.execute("SELECT COUNT(*) FROM log.BarsData WITH (NOLOCK)")
+        print(f"log.BarsData: {cur.fetchone()[0]}행 ({DATABASE} @ {host}:{port})")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--manifest-only", action="store_true")
+    a = ap.parse_args()
+    rows, truth = generate()
+    MANIFEST.write_text(json.dumps(truth, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(f"manifest: {MANIFEST} (롤 {len(truth['rolls'])} · 행 {len(rows)})")
+    if not a.manifest_only:
+        seed(rows)
+
+
+if __name__ == "__main__":
+    main()
