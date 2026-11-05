@@ -84,7 +84,7 @@ export interface DatasetInfo {
 }
 export interface ServerInfo { version: string; root: string; datasets_dir: string; meta_dir: string; logs_dir: string; settings_dir: string }
 
-// ---- ② roll matrix
+// ---- ③ roll matrix
 export type ColMode = 'bar' | 'norm' | 'cum';
 export type MatrixKind = 'categorical' | 'sequential' | 'diverging';
 export interface MatrixRow {

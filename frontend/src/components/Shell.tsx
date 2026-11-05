@@ -8,9 +8,9 @@ import { useUI } from '../store';
 
 const STEPS = [
   { n: 1, label: '데이터 로드', to: '/data' },
-  { n: 2, label: '롤 보기', to: '/roll' },
-  { n: 3, label: 'Bar 보기 (3D)', to: '/bar' },
-  { n: 4, label: '설비 비교', to: '/compare' },
+  { n: 2, label: '적층 설비 보기', to: '/equipment' },
+  { n: 3, label: '롤 보기', to: '/roll' },
+  { n: 4, label: 'Bar 보기 (3D)', to: '/bar' },
   { n: 5, label: '원인 탐색', to: '/cause' },
   { n: 6, label: '모니터링', to: '/monitor' },
 ];
@@ -43,7 +43,7 @@ function DatasetSwitch() {
 export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?: ReactNode; children: ReactNode }) {
   const loc = useLocation();
   const ds = useDatasetId();
-  // ② / ③ in the sidebar return to the last equipment · model · bar of this dataset
+  // ③ / ④ in the sidebar return to the last equipment · model · bar of this dataset
   const href = (to: string) => withSticky((to === '/roll' || to === '/bar') && lastScreen(to.slice(1) as 'roll' | 'bar', ds) || to);
   return (
     <div className="app">
@@ -62,7 +62,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
               {s.label}
             </NavLink>
           ))}
-          <div className="nav-foot">② 롤 보기 = 로드 완료 후 기본 진입 화면</div>
+          <div className="nav-foot">② 적층 설비 보기 = 로드 완료 후 기본 진입 화면</div>
         </nav>
         <main className="main">{children}</main>
       </div>

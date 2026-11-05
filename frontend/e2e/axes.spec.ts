@@ -1,4 +1,4 @@
-// ③ 3D direction marks are scene objects (B-1): the MD / CD arrows and the corner gizmo turn with the
+// ④ 3D direction marks are scene objects (B-1): the MD / CD arrows and the corner gizmo turn with the
 // camera. For every preset the on-screen direction of a unit step along MD / CD matches the camera
 // basis of that preset (three.js lookAt with world up +y; scene x = MD, y = height, z = −CD), and a
 // mouse drag rotates them.

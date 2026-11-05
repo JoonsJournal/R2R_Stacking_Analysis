@@ -1,4 +1,4 @@
-// ② selected-roll layer heatmap: x = bar position in the roll (bar 1 right, same columns as the
+// ③ selected-roll layer heatmap: x = bar position in the roll (bar 1 right, same columns as the
 // matrix), y = layer number (layer 1 at the bottom, stacking direction). Views for several rolls:
 // side by side (stacked panels, synchronised crosshair) | one at a time (◀ ▶, ←/→, play) |
 // difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
@@ -42,7 +42,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   eq: string; product: string; rolls: string[]; fallback: boolean;
 }) {
   const nav = useAppNav();
-  // value · odd/even · colour range · view are in the URL with the rest of ② (hm_*)
+  // value · odd/even · colour range · view are in the URL with the rest of ③ (hm_*)
   const [sp, setSp] = useSearchParams();
   const pick = <T extends string>(key: string, ok: readonly T[], d: T): T => (ok.includes(sp.get(key) as T) ? sp.get(key) as T : d);
   const param = pick<LayerParam>('hm_p', Object.keys(CFG) as LayerParam[], 'tx');
@@ -63,7 +63,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  // same calculation reference as ③ (per-viewer view setting, shared selector)
+  // same calculation reference as ④ (per-viewer view setting, shared selector)
   const ref = useUI((s) => s.ref);
   const refN = useUI((s) => s.refN);
   const viewReady = useUI((s) => s.viewReady);
@@ -147,7 +147,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
         </select>
         <ColorBar scale={scale} unit={view === 'diff' ? `Δ ${c.unit}` : c.unit} />
         {zoom && <button type="button" className="btn sm" onClick={() => setZoom(null)}>층 확대 해제 ({zoom[0]}–{zoom[1]}층)</button>}
-        <span className="small muted">Ctrl+휠 = 층 확대 · 더블클릭 = 해제 · 클릭 → ③ Bar 뷰(그 층 선택)</span>
+        <span className="small muted">Ctrl+휠 = 층 확대 · 더블클릭 = 해제 · 클릭 → ④ Bar 뷰(그 층 선택)</span>
       </div>
       {fallback && <div className="small warn-txt">행 머리글을 클릭해 롤 선택 — 지금은 첫 롤 {rolls[0]} 을 보여 줍니다</div>}
       {!data && <LoadState err={err} onRetry={retry} compact />}

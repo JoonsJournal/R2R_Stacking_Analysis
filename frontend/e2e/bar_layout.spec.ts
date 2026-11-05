@@ -1,4 +1,4 @@
-// ③ Bar view layout at fixed viewports (fixture: scripts/e2e_fixture.py, stacker format, 120 layers):
+// ④ Bar view layout at fixed viewports (fixture: scripts/e2e_fixture.py, stacker format, 120 layers):
 // no page scroll, 3D stack ≥ 80 % of the panel height, 3D and profile layer heights aligned
 // (front view: the blue k ring in the 3D image sits on the profiles' k line), FP labels from the
 // stacker mapping, k from keys / number input, Z extremes.

@@ -1,6 +1,6 @@
 // Calculation reference and moving-average window (D2 §2.1, per-viewer view settings): the selector
 // shows [기존 | 1~N층 평균] with the rest under 고급, N defaults to all layers and is capped, the
-// choice rides in the URL into the ② layer heatmap, and another viewer's choice — or the saved
+// choice rides in the URL into the ③ layer heatmap, and another viewer's choice — or the saved
 // dataset default — never changes an open screen. Fixture: scripts/e2e_fixture.py (120 layers).
 import { type APIRequestContext, type Browser, expect, type Page, test } from '@playwright/test';
 
@@ -49,7 +49,7 @@ test('기존 by default; 1~N층 평균 with N = all, typed N, N beyond the bar =
   await expect(page.getByRole('group', { name: '고급 계산 기준' }).getByRole('button', { name: '측정값 그대로 (1층 기준)' })).toHaveClass(/on/);
 });
 
-test('the reference rides into the ② layer heatmap; the moving average N is odd 5–201', async ({ page }) => {
+test('the reference rides into the ③ layer heatmap; the moving average N is odd 5–201', async ({ page }) => {
   await page.goto(BAR);
   await refGroup(page).getByRole('button', { name: '1~N층 평균' }).click();
   const ma = page.getByLabel('이동평균 N층');
@@ -64,7 +64,7 @@ test('the reference rides into the ② layer heatmap; the moving average N is od
   await ma.fill('999');
   await ma.press('Enter');
   await expect(ma).toHaveValue('201');
-  await page.getByRole('button', { name: '② 롤 보기로' }).click();
+  await page.getByRole('button', { name: '③ 롤 보기로' }).click();
   await expect(page).toHaveURL(/\/roll\/E2E\?.*ref=mean/);
   await expect(page.getByTestId('heatmap-ref')).toHaveText('기준 = 1~전체층 평균');
   await expect(refGroup(page).getByRole('button', { name: '1~N층 평균' })).toHaveClass(/on/);

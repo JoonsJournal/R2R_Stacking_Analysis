@@ -1,4 +1,4 @@
-// ② roll view: in-roll pooled trend (bottom tab), kept from the ribbon view.
+// ③ roll view: in-roll pooled trend (bottom tab), kept from the ribbon view.
 import { useEffect, useState } from 'react';
 import {
   Area, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis,

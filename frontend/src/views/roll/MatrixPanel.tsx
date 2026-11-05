@@ -1,4 +1,4 @@
-// ② roll matrix (wire_02_roll): rows = rolls, columns = position in the roll with bar 1 (roll start,
+// ③ roll matrix (wire_02_roll): rows = rolls, columns = position in the roll with bar 1 (roll start,
 // MD +) on the right. Canvas rendering with its own viewport (wheel = vertical, Shift+wheel =
 // horizontal, Ctrl+wheel = zoom), column-mean profile on top, roll means and minimap on the right.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -594,7 +594,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             <button type="button" className="btn sm" onClick={() => { sel.current = null; setSelInfo(null); onSelect(null); redraw(); }}>선택 해제</button>
           </>
         ) : (
-          <span className="muted">휠: 세로 스크롤 · Shift+휠: 가로 · Ctrl+휠: 확대 · 드래그: 영역 선택 · {editMode ? '셀 클릭 = 이 bar 에서 새 롤 시작 · 행 머리글 클릭 = 위 롤과 병합' : '셀 클릭 → ③ Bar 뷰 · 행 머리글 클릭 = 롤 선택(최대 5개)'}</span>
+          <span className="muted">휠: 세로 스크롤 · Shift+휠: 가로 · Ctrl+휠: 확대 · 드래그: 영역 선택 · {editMode ? '셀 클릭 = 이 bar 에서 새 롤 시작 · 행 머리글 클릭 = 위 롤과 병합' : '셀 클릭 → ④ Bar 뷰 · 행 머리글 클릭 = 롤 선택(최대 5개)'}</span>
         )}
       </div>
     </div>

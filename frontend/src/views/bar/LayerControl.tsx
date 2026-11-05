@@ -1,4 +1,4 @@
-// ③ layer k control: slider + number (Enter) + ◀ ▶ + ↑/↓ keys (Shift = 10 layers), section mode
+// ④ layer k control: slider + number (Enter) + ◀ ▶ + ↑/↓ keys (Shift = 10 layers), section mode
 // [단면 | 전체 표시+강조 | 범위]. k is the selected layer everywhere (3D section, detail, profile lines).
 import { useEffect, useState } from 'react';
 import type { LayerSeries } from '../../api';

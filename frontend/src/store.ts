@@ -11,19 +11,19 @@ export type SectionMode = 'section' | 'full' | 'range';
 interface UIState {
   ref: RefKind; // per viewer: URL ?ref= → this browser → dataset default (lib/viewSettings)
   refN: number | null; // mean: 1…N (null = all layers of the bar) · early: first N (null = 20)
-  ma: number; // moving-average window (odd, 5–201): ③ profile chart MA and 3D colour s̄ / θ
+  ma: number; // moving-average window (odd, 5–201): ④ profile chart MA and 3D colour s̄ / θ
   viewReady: boolean; // ref / n / ma decided for this dataset (screens wait for it: no double fetch)
-  exaggeration: number; // ③ XY deviation exaggeration ×1…×500
-  xyFitBar: string | null; // ③ label of the bar [XY 맞춤] was computed for (null = manual / default)
-  perspective: boolean; // ③ iso view only: perspective camera (front / side / top always orthographic)
-  zScale: number; // ③ layer pitch exaggeration ×0.1…×20 (×1 = true thickness when known, else display default)
-  viewMode: ViewMode; // ③ index subset: all layers / odd only / even only
-  stagger: boolean; // ③ 3D: draw the design odd/even offset at true scale (deviations stay exaggerated)
+  exaggeration: number; // ④ XY deviation exaggeration ×1…×500
+  xyFitBar: string | null; // ④ label of the bar [XY 맞춤] was computed for (null = manual / default)
+  perspective: boolean; // ④ iso view only: perspective camera (front / side / top always orthographic)
+  zScale: number; // ④ layer pitch exaggeration ×0.1…×20 (×1 = true thickness when known, else display default)
+  viewMode: ViewMode; // ④ index subset: all layers / odd only / even only
+  stagger: boolean; // ④ 3D: draw the design odd/even offset at true scale (deviations stay exaggerated)
   layerColor: LayerColor;
   layerRange: [number, number]; // inclusive layer indices into the bar arrays (0-based), range mode
-  sectionMode: SectionMode; // ③ 3D: section at k (layers 1…k) | full bar with k highlighted | layer range
+  sectionMode: SectionMode; // ④ 3D: section at k (layers 1…k) | full bar with k highlighted | layer range
   hoverLayer: number | null; // 0-based index into arrays
-  selectedLayer: number | null; // ③ layer k (0-based index): section, detail, profile line, URL ?layer=
+  selectedLayer: number | null; // ④ layer k (0-based index): section, detail, profile line, URL ?layer=
   playing: boolean;
   playLayer: number | null; // animation head (0-based), null = full bar shown
   playSpeed: number; // layers per second

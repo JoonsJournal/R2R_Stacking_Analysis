@@ -1,4 +1,4 @@
-// ② roll matrix colours (wire_02_roll): sequential for ≥0 indices, 0-centred diverging for signed
+// ③ roll matrix colours (wire_02_roll): sequential for ≥0 indices, 0-centred diverging for signed
 // ones, categorical for the shape type. Weak / non-significant cells are washed out on request.
 import type { RollMatrix } from '../api';
 import thresholds from '../config/thresholds.json';

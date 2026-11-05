@@ -1,4 +1,4 @@
-// Period brush on ② roll matrix against the fixture (scripts/e2e_fixture.py):
+// Period brush on ③ roll matrix against the fixture (scripts/e2e_fixture.py):
 // R1 10/23 08:00–09:00 (6 bars + 1 NG), R2 10/23 11:00–12:00 (6), R3 10/24 08:00–09:00 (6).
 import { expect, type Locator, type Page, test } from '@playwright/test';
 

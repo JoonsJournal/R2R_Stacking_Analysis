@@ -28,7 +28,7 @@ export function useAppNav() {
   return useCallback((to: string, opts?: { replace?: boolean }) => nav(withSticky(to), opts), [nav]);
 }
 
-// last screen of ② / ③ per dataset, so the sidebar returns to the same equipment · model · bar
+// last screen of ③ / ④ per dataset, so the sidebar returns to the same equipment · model · bar
 const LAST = 'r2r.last';
 
 export function rememberScreen(section: 'roll' | 'bar', dataset: string | null, pathAndSearch: string): void {

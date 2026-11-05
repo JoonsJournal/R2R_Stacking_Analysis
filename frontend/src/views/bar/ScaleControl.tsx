@@ -1,4 +1,4 @@
-// ③ exaggeration controls: XY deviation ×1…×500 and layer pitch Z ×0.1…×20 (log sliders + numbers).
+// ④ exaggeration controls: XY deviation ×1…×500 and layer pitch Z ×0.1…×20 (log sliders + numbers).
 // Z ×1 = true layer thickness when pattern_nominal.layer_thickness_um is known ([실제 비율]),
 // otherwise the display default (bar height = 3 × design width).
 import { useEffect, useState } from 'react';

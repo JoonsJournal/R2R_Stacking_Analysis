@@ -1,4 +1,4 @@
-// ③ layer profiles: y = layer (layer 1 at the bottom, same direction and — when the 3D view
+// ④ layer profiles: y = layer (layer 1 at the bottom, same direction and — when the 3D view
 // publishes its layer → pixel mapping — the same height as the 3D stack), x = value. Four narrow
 // columns share y: t_x (MD) | t_y (CD) | scale s_x·s_y·s̄ + quadratic fit | rotation θ + linear fit.
 // ● odd ○ even layers, dashed fits, optional N-layer moving average (view setting ma); k and hover lines in all.

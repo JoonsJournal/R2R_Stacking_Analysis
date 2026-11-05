@@ -1,4 +1,4 @@
-// Bottom cards of ② (wire_02_roll): colour legend with floor / caution / warning ticks, cell markers,
+// Bottom cards of ③ (wire_02_roll): colour legend with floor / caution / warning ticks, cell markers,
 // selected-roll profile comparison (up to 5 rolls).
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { BarSummary, RollMatrix } from '../../api';
@@ -114,14 +114,14 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
       ) : <div className="small muted mx-cardempty">행 머리글을 클릭해 롤을 선택하세요 (최대 5개)</div>}
       <div className="row small" style={{ gap: 8 }}>
         {series.map((s) => <span key={s.rid} style={{ color: COMPARE_COLORS[rolls.indexOf(s.rid) % 5], fontWeight: 700 }}>{s.rid}</span>)}
-        <span className="muted">행 머리글 클릭으로 선택(최대 5개) · 셀 클릭 → ③ Bar 뷰 · 오른쪽 = bar 1</span>
+        <span className="muted">행 머리글 클릭으로 선택(최대 5개) · 셀 클릭 → ④ Bar 뷰 · 오른쪽 = bar 1</span>
       </div>
     </div>
   );
 }
 
 /** Summary of the selected rolls (≤ 5), or of every roll shown in the period when none is selected
- * (format of the former ③ roll-summary card). Trend = start↔end difference of the current index. */
+ * (format of the former ④ roll-summary card). Trend = start↔end difference of the current index. */
 export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
   m: RollMatrix; rolls: string[]; bars: BarSummary[] | null; from: string | null; to: string | null;
   err?: string | null; onRetry?: () => void;

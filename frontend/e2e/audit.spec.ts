@@ -45,7 +45,7 @@ for (const [i, q] of COMBOS.entries()) {
   });
 }
 
-test('① → ② → ③ in order: no error, no endless loading; terms say 모델', async ({ page }) => {
+test('① → ③ → ④ in order: no error, no endless loading; terms say 모델', async ({ page }) => {
   const problems = watch(page);
   await page.goto('/data');
   await settled(page);

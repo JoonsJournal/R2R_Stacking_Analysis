@@ -1,6 +1,6 @@
 // Per-viewer view settings (lib/viewSettings): decided once per dataset, then kept in the URL
 // (?ref= &n= &ma=, carried by every in-app link) and in this browser. The shared reference selector
-// (③ Bar view and the ② layer heatmap) and the moving-average input live here too.
+// (④ Bar view and the ③ layer heatmap) and the moving-average input live here too.
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, type RefKind, useDatasetId } from '../api';

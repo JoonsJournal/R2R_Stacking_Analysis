@@ -1,4 +1,4 @@
-// ② 롤 보기 — roll matrix (wire_02_roll). Rows = (estimated) rolls of one equipment × product,
+// ③ 롤 보기 — roll matrix (wire_02_roll). Rows = (estimated) rolls of one equipment × product,
 // columns = position in the roll with bar 1 on the right. Settings live in the URL (shareable).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';

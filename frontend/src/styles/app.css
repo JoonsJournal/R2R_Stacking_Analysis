@@ -124,7 +124,7 @@ tr.active-row td { background: var(--accent-bg); }
 details.fold summary { cursor: pointer; font-size: 12px; font-weight: 700; padding: 4px 0; }
 .conflict { border-left: 3px solid var(--st-caution); padding: 4px 8px; margin: 4px 0; }
 
-/* ② NG / layer-count tiles */
+/* ③ NG / layer-count tiles */
 .tile.ng { background: var(--ng-bg) !important; opacity: .85; color: #3F3F46; }
 .tile.ng .lab { color: var(--ng); }
 .tile.mismatch { outline: 2px dashed var(--st-caution); outline-offset: -2px; }
@@ -149,7 +149,7 @@ tr.diff-hit td { color: var(--st-warning); font-weight: 700; }
 .card .ci { font-weight: 400; font-size: 11px; color: var(--muted); white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 .card .s { overflow-wrap: anywhere; }
 
-/* ② roll matrix (wire_02_roll) */
+/* ③ roll matrix (wire_02_roll) */
 .mx-period { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; }
 .mx-settings { gap: 10px; }
 .mx-settings .select.sm { height: 30px; }
@@ -179,7 +179,7 @@ tr.diff-hit td { color: var(--st-warning); font-weight: 700; }
 .mx-cardempty { padding: 24px 0; text-align: center; }
 .mx-cards { align-items: start; }
 
-/* ② selected-roll layer heatmap */
+/* ③ selected-roll layer heatmap */
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
 .seg button { border: none; background: var(--panel); padding: 4px 10px; cursor: pointer; font-size: 12px; color: var(--muted); }
 .seg button + button { border-left: 1px solid var(--border); }
@@ -197,7 +197,7 @@ tr.diff-hit td { color: var(--st-warning); font-weight: 700; }
 .lh-thumbs button.on { border-color: var(--accent); }
 .lh-thumbs canvas { border: 1px solid var(--border); border-radius: 3px; image-rendering: pixelated; }
 
-/* ③ layer profiles (y = layer, 4 narrow columns) */
+/* ④ layer profiles (y = layer, 4 narrow columns) */
 .lp { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .lp-bar { display: flex; gap: 10px; align-items: center; height: 22px; }
 .lp-body { display: flex; flex: 1 1 auto; min-height: 0; }
@@ -206,7 +206,7 @@ tr.diff-hit td { color: var(--st-warning); font-weight: 700; }
 .lp-head { padding: 2px 4px; font-size: 11px; line-height: 1.25; overflow: hidden; white-space: nowrap; }
 .lp-foot { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); padding: 0 4px; height: 18px; }
 
-/* ③ Bar view: fills the viewport, each area scrolls on its own (no page scroll) */
+/* ④ Bar view: fills the viewport, each area scrolls on its own (no page scroll) */
 .app:has(.bar-page:not(.narrow)) { height: 100vh; overflow: hidden; }
 .app:has(.bar-page:not(.narrow)) .main { min-height: 0; overflow: hidden; }
 .bar-page { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 22vw, 400px); gap: 12px; }

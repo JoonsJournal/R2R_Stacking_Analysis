@@ -1,5 +1,5 @@
 {
-  "_comment": "② selected-roll layer heatmap: fixed colour ranges per layer value (display defaults, not equipment limits — recalibrate on real data). sequential: 0…max, diverging: −max…+max.",
+  "_comment": "③ selected-roll layer heatmap: fixed colour ranges per layer value (display defaults, not equipment limits — recalibrate on real data). sequential: 0…max, diverging: −max…+max.",
   "tx": { "label": "t_x (MD)", "unit": "µm", "kind": "diverging", "max": 10 },
   "ty": { "label": "t_y (CD)", "unit": "µm", "kind": "diverging", "max": 10 },
   "t": { "label": "|t|", "unit": "µm", "kind": "sequential", "max": 10 },

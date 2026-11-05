@@ -1,4 +1,4 @@
-// Shared colour range of the ② layer heatmap: one Scale for every selected roll (never per roll).
+// Shared colour range of the ③ layer heatmap: one Scale for every selected roll (never per roll).
 import type { Scale } from './matrixColor';
 
 /** Quantiles of all finite values of several grids pooled together (|x| when abs). */

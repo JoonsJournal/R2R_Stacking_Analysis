@@ -1,4 +1,4 @@
-// ③ Bar 보기: [work area | sidebar] filling the viewport (no page scroll). Work area = 3D (auto-fit,
+// ④ Bar 보기: [work area | sidebar] filling the viewport (no page scroll). Work area = 3D (auto-fit,
 // variable width) beside four layer-profile columns sharing the 3D layer heights, controls below.
 // Sidebar (own scroll) = shape + key index cards, layer k detail, collapsible detail indices and
 // odd/even diagnostics.
@@ -87,7 +87,7 @@ export default function BarView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, params.eq, params.bar]);
 
-  // ?layer=N ↔ selected layer k (also from the ② layer heatmap). The URL is applied once per bar
+  // ?layer=N ↔ selected layer k (also from the ③ layer heatmap). The URL is applied once per bar
   // (synced = uid it was applied for); only after that does k write back to the URL.
   const wantLayer = sp.get('layer');
   const synced = useRef<string | null>(null);
@@ -166,7 +166,7 @@ export default function BarView() {
       {detail && <span className="chip">{detail.roll_id} · {detail.epoch_id}</span>}
       {listErr && <span className="chip warn" title={listErr}>bar 목록 실패</span>}
       {eqs && !eqs.length && <span className="chip warn">활성 데이터셋 없음 · ① 에서 로드</span>}
-      <button className="btn sm" onClick={() => nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`)}>② 롤 보기로</button>
+      <button className="btn sm" onClick={() => nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`)}>③ 롤 보기로</button>
     </>
   );
 

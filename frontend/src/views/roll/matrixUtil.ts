@@ -1,4 +1,4 @@
-// Shared helpers of the ② roll matrix view (flags, statistics, axis labels, tooltips, time strings).
+// Shared helpers of the ③ roll matrix view (flags, statistics, axis labels, tooltips, time strings).
 import type { EpochInfo, RollMatrix } from '../../api';
 import { fmt, SHAPE_KO } from '../../lib/format';
 
