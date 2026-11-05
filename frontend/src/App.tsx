@@ -34,14 +34,14 @@ function DatasetGate({ children }: { children: ReactNode }) {
   const version = useUI((s) => s.dsVersion);
   const set = useUI((s) => s.set);
   const notify = useUI((s) => s.notify);
-  const [list, err, , retry] = useAsync(() => api.datasets(), [version]);
+  const [list, err, loading, retry] = useAsync(() => api.datasets(), [version]);
   const want = sp.get('dataset');
   const ids = new Set((list ?? []).map((d) => d.id));
   const mine = stored('dataset');
   // a dataset just made (a load that finished a moment ago) may be missing from a list fetched just
-  // before: ask once more before calling it gone
+  // before (the list stays the previous one while it is fetched again): ask once more before calling it gone
   const recheck = useRef<string | null>(null);
-  const pending = !!list && !!want && !ids.has(want) && recheck.current !== want;
+  const pending = !!list && !!want && !ids.has(want) && (loading || recheck.current !== want);
   const chosen = !list || pending ? null
     : want && ids.has(want) ? want
       : mine && ids.has(mine) ? mine
@@ -51,8 +51,10 @@ function DatasetGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!list) return;
     if (pending) {
-      recheck.current = want;
-      retry();
+      if (!loading) {
+        recheck.current = want;
+        retry();
+      }
       return;
     }
     if (want && !ids.has(want)) notify(`주소의 데이터셋(${want})이 서버에 없습니다 — 삭제되었을 수 있습니다. ${chosen ? '다른 데이터셋을 엽니다.' : ''}`);
@@ -64,7 +66,7 @@ function DatasetGate({ children }: { children: ReactNode }) {
       setSp(next, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, chosen, want, loc.pathname]);
+  }, [list, loading, chosen, want, loc.pathname]);
 
   if (err) return <LoadState err={err} onRetry={retry} />;
   if (!list || pending) return <LoadState err={null} label="데이터셋 목록을 불러오는 중…" />;
