@@ -43,6 +43,7 @@ export default function RollView() {
   const sort = sp.get('sort') === 'mean' ? 'mean' : 'time';
   const from = sp.get('from');
   const to = sp.get('to');
+  const only = sp.get('only'); // rolls picked in ② (same equipment · model): only these rows
   const demo = import.meta.env.DEV ? sp.get('demo') : null;
   // every setting of this screen is in the URL: a reload or a copied link shows the same view
   const range = (sp.get('range') as RangeMode) ?? 'auto';
@@ -62,8 +63,8 @@ export default function RollView() {
   const ready = eqs != null || !!demo;
   const [res, err, , retry] = useAsync<RollMatrix>(
     () => (demo ? Promise.resolve(demoMatrix(demo, col))
-      : ready ? api.matrix(eq, { product, metric, col_mode: col, from, to }) : new Promise<never>(() => {})),
-    [eq, product, metric, col, from, to, ready, rev, demo]);
+      : ready ? api.matrix(eq, { product, metric, col_mode: col, from, to, only }) : new Promise<never>(() => {})),
+    [eq, product, metric, col, from, to, only, ready, rev, demo]);
   const [barList, barErr, , barRetry] = useAsync(() => (ready && !demo ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product, ready, rev, demo]);
   // keep the last matrix on screen while the next one loads (no flicker on filter / metric changes)
   const [m, setM] = useState<RollMatrix | null>(null);
@@ -83,9 +84,9 @@ export default function RollView() {
   // prefetch the other column modes of this metric
   useEffect(() => {
     if (!ready || demo) return;
-    const t = setTimeout(() => COLS.forEach(([c]) => c !== col && api.matrix(eq, { product, metric, col_mode: c, from, to }).catch(() => {})), 400);
+    const t = setTimeout(() => COLS.forEach(([c]) => c !== col && api.matrix(eq, { product, metric, col_mode: c, from, to, only }).catch(() => {})), 400);
     return () => clearTimeout(t);
-  }, [eq, product, metric, col, from, to, ready, demo]);
+  }, [eq, product, metric, col, from, to, only, ready, demo]);
 
   const setParam = (kv: Record<string, string | null>) => {
     const next = new URLSearchParams(sp);
@@ -166,16 +167,17 @@ export default function RollView() {
       <select id="eq" className="select" value={eq} onChange={(e) => {
         // another equipment: keep the display settings, drop what belongs to this one (model, period, rolls)
         const next = new URLSearchParams(sp);
-        ['product', 'from', 'to', 'rolls'].forEach((k) => next.delete(k));
+        ['product', 'from', 'to', 'rolls', 'only'].forEach((k) => next.delete(k));
         const q = next.toString();
         nav(`/roll/${encodeURIComponent(e.target.value)}${q ? `?${q}` : ''}`);
       }}>
         {(eqs ?? [{ equip_id: eq } as EquipmentSummary]).map((e) => <option key={e.equip_id}>{e.equip_id}</option>)}
       </select>
       <label htmlFor="product">모델</label>
-      <select id="product" className="select" value={product ?? ''} onChange={(e) => setParam({ product: e.target.value, rolls: null })}>
+      <select id="product" className="select" value={product ?? ''} onChange={(e) => setParam({ product: e.target.value, rolls: null, only: null })}>
         {(eqInfo?.products ?? []).map((p) => <option key={p.product} value={p.product}>{p.product} (bar {p.n_bars}{p.n_ng ? ` · NG ${p.n_ng}` : ''})</option>)}
       </select>
+      {only && <span className="chip accent" data-testid="only-rolls">② 에서 고른 롤 {only.split(',').length}개만 <button type="button" className="btn sm" onClick={() => setParam({ only: null })}>전체 보기</button></span>}
       {eqs && !eqInfo && <span className="chip warn" data-testid="no-equipment">{eqs.length ? `이 데이터셋에 설비 ${eq} 없음` : '활성 데이터셋 없음 · ① 에서 로드'}</span>}
       {eqInfo?.products.find((p) => p.product === product)?.nominal_default && <span className="chip warn" title="pattern_nominal/default.json">기본 설계값 사용 중</span>}
     </>

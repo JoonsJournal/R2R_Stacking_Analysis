@@ -32,4 +32,8 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   await expect(page.getByText(/1\) DB 연결/)).toBeVisible();
   await page.getByRole('button', { name: '② 적층 설비 보기로 이동 →' }).click();
   await expect(page).toHaveURL(/\/equipment\?dataset=/);
+  await expect(page.getByTestId('tl-roll')).toHaveCount(3); // SEQ4 × 2 (one began the evening before), SEQ5 × 1
+  // leave the shared fixture as it was: the default goes back to the previous one
+  const id = new URL(page.url()).searchParams.get('dataset')!;
+  expect((await page.request.delete(`/api/datasets/${id}`)).ok()).toBeTruthy();
 });

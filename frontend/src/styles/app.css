@@ -264,3 +264,9 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 .db-equips { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 120px; overflow: auto; }
 .chip.ok { background: var(--st-ok-bg); }
 @media (max-width: 1300px) { .db-grid { grid-template-columns: 1fr 1fr; } }
+
+/* ② timeline (views/TimelineView) */
+.tl-page { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.tl-scroll { position: relative; overflow-x: auto; overflow-y: auto; max-height: calc(100vh - 220px); }
+.tl-side { display: flex; flex-direction: column; gap: 10px; }
+.tl-group { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
