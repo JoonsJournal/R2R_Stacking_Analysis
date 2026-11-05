@@ -111,3 +111,30 @@ def test_cancel_and_failed_login_say_why_without_the_password(client, monkeypatc
     assert s["status"] == "failed" and "Login failed" in s["error"] and "Wrong-Pass-Never-Shown-9" not in str(s)
     monkeypatch.delenv("R2R_DB_PW_TEST")
     assert c.post("/sites/test/load", json=DAY2).status_code == 422  # no password: refused before queueing
+
+
+def test_timeline_bar_cameras_and_roll_pick(client):
+    c, truth, _ = client
+    ds = next(d for d in c.get("/datasets").json() if d["source"] == "db" and d["site"] == "test")["id"]
+    tl = c.get(f"/timeline?dataset={ds}").json()
+    got = sorted(f"{e['equip_id']}|{r['roll_id'].split('@')[0]}" for e in tl["equipments"] for r in e["rolls"])
+    assert got == sorted("|".join(k.split("|")[:2]) for k in truth["window_day2"]["rolls_complete"])
+    seq5 = next(e for e in tl["equipments"] if e["equip_id"] == "SEQ5")["rolls"][0]
+    assert seq5["layouts"] == [5] and seq5["n_ng"] == 1 and seq5["start"] < seq5["end"] and seq5["mean"] is not None
+    assert tl["site"] == "test" and tl["unit"] == "µm/100층"
+    # ④ camera drawing data: the 5-camera layout with the left-middle FP2
+    bars = c.get(f"/equipments/SEQ5/bars?dataset={ds}").json()["bars"]
+    b = next(x for x in bars if x["status"] == "valid")
+    d = c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()
+    cams = d["nominal"]["cameras"]
+    assert cams["layout"] == 5 and cams["stacking"] == "X" and len(cams["points"]) == 5
+    fp2 = next(p for p in cams["points"] if p["channel"] == "FP2")
+    assert fp2["pos"] == "mid" and fp2["xy_um"][1] == 0 and fp2["xy_um"][0] < 0
+    y = next(x for x in c.get(f"/equipments/SEQ4/bars?dataset={ds}").json()["bars"] if x["status"] == "valid")
+    dy = c.get(f"/bar?dataset={ds}&uid={y['uid']}").json()["nominal"]
+    assert dy["cameras"]["stacking"] == "Y" and dy["parity_offset_um"]["odd"][1] == -1467.0
+    # ③ only the rolls picked in ②
+    m = c.get(f"/equipments/SEQ4/matrix?dataset={ds}&product=MODEL-Y").json()
+    one = m["rows"][0]["roll_id"]
+    picked = c.get(f"/equipments/SEQ4/matrix?dataset={ds}&product=MODEL-Y&only={one}").json()
+    assert [r["roll_id"] for r in picked["rows"]] == [one] and len(m["rows"]) > 1

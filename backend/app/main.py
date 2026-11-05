@@ -169,6 +169,20 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
         outlier_corner=det["outlier_corner"][sel].astype(int).tolist(),
         grade=[str(x) for x in np.asarray(grade)[sel]] if grade is not None else None)
     nom = store.nominal_for(row["product"])
+    seg_src = json.loads(row["src"]) if isinstance(row.get("src"), str) and row.get("src") else {}
+    stagger = {"even": nom.parity_even.tolist(), "odd": nom.parity_odd.tolist()}
+    cameras = None
+    if seg_src.get("source") == "db":  # this bar's camera layout; the drawn stagger is its AB stacking
+        lay_nom = nom.for_source(seg_src.get("layout"), design_offset=False)
+        aby = float((seg_src.get("ab_stack") or [0, 0])[1])
+        stagger = {"even": [0.0, 0.0], "odd": [0.0, -aby]} if seg_src.get("stacking") == "Y" else {"even": [0.0, 0.0], "odd": [0.0, 0.0]}
+        off = set(seg_src.get("cam_off") or [])
+        cameras = {"layout": seg_src.get("layout"), "stacking": seg_src.get("stacking"), "ab_stack": seg_src.get("ab_stack"),
+                   "off_layers": seg_src.get("cam_off_layers") or {},
+                   "points": [{"channel": ch, "pos": pos or "mid", "xy_um": lay_nom.channel_xy(ch).tolist(), "off": ch in off}
+                              for ch, pos in (lay_nom.channels | {k: None for k in lay_nom.extra_xy}).items()
+                              if lay_nom.channel_xy(ch) is not None]}
+        nom = lay_nom
     pre = "" if mode == "all" else f"{mode}__"
     return m.BarDetail(
         uid=uid, label=row.label, status=row.status, product=row["product"], equip_id=row.equip_id,
@@ -176,7 +190,7 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
         nominal={"name": nom.name, "is_default": bool(nom.is_default), "a_um": nom.a, "b_um": nom.b,
                  "layer_pitch_mm": nom.layer_pitch_mm, "layer_thickness_um": nom.layer_thickness_um,
                  "corners": nom.corners(),
-                 "parity_offset_um": {"even": nom.parity_even.tolist(), "odd": nom.parity_odd.tolist()}},
+                 "parity_offset_um": stagger, "cameras": cameras},
         shape_label=str(src.get(f"{pre}shape_label", "unusable")), shape_kinds=agg.kinds(src.get(f"{pre}shape_kinds")),
         weak_kinds=agg.kinds(src.get(f"{pre}weak_kinds")), bsi=agg._f(src.get(f"{pre}bsi")),
         features=feature_dict(src, mode), diff=diff_dict(src), feature_notes=agg.unobservable_notes(),
@@ -248,12 +262,14 @@ def _ts(v: str | None, name: str):
 @data.get("/equipments/{eq}/matrix")
 def roll_matrix(eq: str, product: str | None = None, metric: str = "Tilt",
                 col_mode: str = Query("bar", pattern="^(bar|norm|cum)$"),
-                from_: str | None = Query(None, alias="from"), to: str | None = None):
+                from_: str | None = Query(None, alias="from"), to: str | None = None,
+                only: str | None = Query(None, description="comma-separated roll ids: show only these rows (② → ③)")):
     """② roll matrix: cells (one per segment), roll rows, column-mean profile, colour ranges,
     period histogram and roll-override status in one response (columnar cells)."""
     if metric not in mx.MATRIX_METRICS:
         raise HTTPException(422, f"metric must be one of {list(mx.MATRIX_METRICS)}")
-    return mx.matrix(eq, _product(eq, product), metric, col_mode, _ts(from_, "from"), _ts(to, "to"))
+    keep = {r for r in (only or "").split(",") if r} or None
+    return mx.matrix(eq, _product(eq, product), metric, col_mode, _ts(from_, "from"), _ts(to, "to"), keep)
 
 
 def _boundary_uid(uid: str, key: str) -> str:
@@ -268,6 +284,14 @@ def _boundary_uid(uid: str, key: str) -> str:
     g = bf[(bf.equip_id == r.equip_id) & (bf["product"] == r["product"])]
     same = g[g.identity == r.identity] if key == "split_before" else g[g.roll_id == r.roll_id]
     return str(same.sort_values(["pos", "seg_no"]).uid.iloc[0])
+
+
+@data.get("/timeline")
+def timeline(metric: str = "Tilt"):
+    """② stacking-equipment view: every equipment's rolls on the time axis with a summary each."""
+    if metric not in agg.METRICS:
+        raise HTTPException(422, f"metric must be one of {list(agg.METRICS)}")
+    return agg.timeline(metric)
 
 
 @data.get("/equipments/{eq}/roll_layers")

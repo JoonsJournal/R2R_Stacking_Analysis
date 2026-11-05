@@ -232,3 +232,48 @@ def precompute(equips: list[str] | None = None, progress=None) -> int:
 
 def unobservable_notes() -> dict:
     return {k: indices.UNOBSERVABLE_NOTE for k in indices.UNOBSERVABLE}
+
+
+def timeline(metric: str = "Tilt") -> dict:
+    """Rolls of every equipment on the time axis (② 적층 설비 보기): one bar per roll with start / end
+    time, model, bar counts, layers, the roll mean of `metric` (valid, usable bars), shape counts, camera
+    layout / off and head-cut / still-stacking marks. Cached per dataset."""
+    key = ("timeline", metric, store.key)
+    if key in store.agg:
+        return store.agg[key]
+    col, scale, unit = METRICS[metric]
+    bf = store.bf
+    out = []
+    for eq, ge in bf.groupby("equip_id", sort=True):
+        rolls_ = []
+        for (product, rid), h in ge.groupby(["product", "roll_id"], sort=False):
+            st = pd.to_datetime(h["start_time"]).dropna()
+            en = pd.to_datetime(h["end_time"]).dropna()
+            valid = h[(h["status"] == "valid") & h["usable"].astype(bool)]
+            vals = pd.to_numeric(valid[col], errors="coerce").dropna() * scale if col in valid else pd.Series(dtype=float)
+            src = [json.loads(x) for x in h["src"] if isinstance(x, str) and x] if "src" in h else []
+            kinds: dict[str, int] = {}
+            for k in valid["shape_label"].astype(str):
+                kinds[k] = kinds.get(k, 0) + 1
+            rolls_.append({
+                "roll_id": str(rid), "product": str(product),
+                "start": st.min().isoformat() if len(st) else None, "end": en.max().isoformat() if len(en) else None,
+                "n_bars": int((h["status"] == "valid").sum()), "n_ng": int((h["status"] == "ng").sum()),
+                "bar_from": int(h["bar_id"].min()), "bar_to": int(h["bar_id"].max()),
+                "layers": _f(h["ref_layers"].dropna().iloc[0]) if h["ref_layers"].notna().any() else None,
+                "mean": _f(float(vals.mean())) if len(vals) else None, "n_values": int(len(vals)),
+                "shape_counts": kinds,
+                "layouts": sorted({s.get("layout") for s in src if s.get("layout")}),
+                "cam_off": int(sum(bool(s.get("cam_off") or s.get("cam_off_layers")) for s in src)),
+                "head_cut": any(s.get("roll_head_cut") for s in src),
+                "in_progress": any(s.get("roll_in_progress") for s in src),
+            })
+        rolls_.sort(key=lambda r: r["start"] or "")
+        out.append({"equip_id": str(eq), "rolls": rolls_})
+    st_all = pd.to_datetime(bf["start_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
+    en_all = pd.to_datetime(bf["end_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
+    res = {"metric": metric, "unit": unit, "equipments": out,
+           "period": [st_all.min().isoformat(), en_all.max().isoformat()] if len(st_all) and len(en_all) else None,
+           "site": store.data.info.get("site") if store.data is not None else None}
+    store.agg[key] = res
+    return res

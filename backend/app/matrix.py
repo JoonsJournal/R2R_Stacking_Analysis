@@ -272,7 +272,7 @@ def roll_source(g: pd.DataFrame) -> str:
 
 
 def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timestamp | None = None,
-           t_to: pd.Timestamp | None = None) -> dict:
+           t_to: pd.Timestamp | None = None, only_rolls: set[str] | None = None) -> dict:
     cfg = settings()
     spec = MATRIX_METRICS[metric]
     tab = cell_table(eq, product, metric, col_mode)
@@ -282,6 +282,9 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
         mask &= (df["t"] >= t_from).to_numpy()
     if t_to is not None:
         mask &= (df["t"] <= t_to).to_numpy()
+    if only_rolls:  # rolls picked in ② (same equipment · model)
+        keep_rows = {i for i, r in enumerate(rows_all) if r["roll_id"] in only_rolls}
+        mask &= df["row"].isin(keep_rows).to_numpy()
     d = df[mask]
     shown = sorted(set(d["row"].tolist()))
     remap = {r: k for k, r in enumerate(shown)}
