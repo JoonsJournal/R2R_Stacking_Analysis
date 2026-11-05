@@ -1,6 +1,7 @@
 # Test-only SQL Server for the DB source (never in a release bundle). Mac arm64: the amd64 image runs
 # under Docker Desktop's Rosetta emulation (Settings → General → "Use Rosetta for x86_64/amd64
-# emulation"). The SA password comes from docker/.env (git-ignored, made by `make db-env`).
+# emulation"). The SA password comes from docker/.env and the forced-TLS certificate from docker/tls/
+# (both git-ignored, made by `make db-env`).
 #   make db-env && docker compose -f docker/compose.yml up -d     → localhost:11433
 services:
   mssql:
@@ -15,6 +16,8 @@ services:
       - "11433:1433"
     volumes:
       - r2r-mssql-data:/var/opt/mssql
+      - ./tls:/var/opt/mssql/tls:ro            # self-signed cert (make db-env)
+      - ./tls/mssql.conf:/var/opt/mssql/mssql.conf:ro   # forceencryption = 1
     healthcheck:
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
       interval: 10s

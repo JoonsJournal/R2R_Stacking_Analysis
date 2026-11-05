@@ -43,6 +43,7 @@ tests/fixtures/company_like/
 
 # DB source: credentials never in git (also blocked by scripts/hooks/pre-commit)
 docker/.env
+docker/tls/
 config/sites.yaml
 config/secrets.yaml
 *.secrets.yaml
