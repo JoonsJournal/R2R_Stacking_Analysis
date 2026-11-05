@@ -41,6 +41,11 @@ def logs_dir() -> Path:
     return _dir("R2R_LOG_DIR", ROOT / "data" / "logs")
 
 
+def config_dir() -> Path:
+    """config/: sites.yaml and secrets.yaml (both git-ignored), *.example.yaml templates."""
+    return _dir("R2R_CONFIG_DIR", ROOT / "config")
+
+
 def settings_files() -> list[Path]:
     """Setting files that change results (shown at start-up so two runs can be compared)."""
     return [BACKEND / "barshape" / "loader.json", BACKEND / "barshape" / "thresholds.json",
@@ -62,4 +67,4 @@ def version() -> str:
 
 def info() -> dict[str, str]:
     return {"version": version(), "root": str(ROOT), "datasets_dir": str(datasets_dir()), "meta_dir": str(meta_dir()),
-            "logs_dir": str(logs_dir()), "settings_dir": str(BACKEND / "barshape")}
+            "logs_dir": str(logs_dir()), "settings_dir": str(BACKEND / "barshape"), "config_dir": str(config_dir())}

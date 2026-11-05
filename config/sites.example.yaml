@@ -14,27 +14,29 @@ sites:
     driver: auto                    # auto (pymssql → python-tds) | pymssql | pytds
     cafile: null                    # python-tds TLS 용 서버 인증서(CA) 경로, pymssql 은 불필요
     table: log.BarsData
-    # DB column names (logical name: column) — change only if the site's schema differs
+    # DB column names: logical name -> {name, type} (type = SQL Server type hint) or just the name.
+    # Defaults = the company log.BarsData (attached schema); change only what differs at this site.
     columns:
-      index: BarsDataIndex
-      equip_id: EquipmentId
-      equip_name: EquipmentName
-      model: Model
-      time: Time
-      time_utc: OccurredAtUtc
-      roll: Roll
-      bar_no: BAR_NO
-      layer_no: LAYER_NO
-      layer_name: LAYER_NAME
-      first_layer: FIRST_LAYER
-      total_layer: TOTAL_LAYER
-      same_layer: SAME_LAYER
-      ab_stack_x: AB_STACK_X
-      ab_stack_y: AB_STACK_Y
-      grade: GRADE
-      margin: MARGIN
-      w_margin: W_MARGIN
-      l_margin: L_MARGIN
+      index:       {name: BarsDataIndex, type: bigint}         # key-set paging, duplicate check
+      equip_id:    {name: EquipmentId,   type: int}
+      equip_name:  {name: EquipmentName, type: nvarchar(100)}
+      model:       {name: Model,         type: nvarchar(100)}  # partial-match search
+      time:        {name: Time,          type: datetime2}      # site local time
+      time_utc:    {name: OccurredAtUtc, type: datetime2}
+      roll:        {name: Roll,          type: nvarchar(100)}  # roll id = (Roll, first time)
+      bar_no:      {name: BAR_NO,        type: int}
+      layer_no:    {name: LAYER_NO,      type: int}
+      layer_name:  {name: LAYER_NAME,    type: nvarchar(100)}  # 'true' = odd, 'false' = even, NULL → LAYER_NO
+      first_layer: {name: FIRST_LAYER,   type: bit}
+      total_layer: {name: TOTAL_LAYER,   type: int}
+      same_layer:  {name: SAME_LAYER,    type: int}            # kept, meaning [확인필요]
+      ab_stack_x:  {name: AB_STACK_X,    type: float}
+      ab_stack_y:  {name: AB_STACK_Y,    type: float}
+      grade:       {name: GRADE,         type: nvarchar(10)}
+      margin:      {name: MARGIN,        type: float}
+      w_margin:    {name: W_MARGIN,      type: float}
+      l_margin:    {name: L_MARGIN,      type: float}
+    fp: {dx: "FP{i}_DX", dy: "FP{i}_DY", enable: "FP{i}_ENABLE", count: 6}   # FP1…FP6 [확인필요]
   philippines:
     name: 필리핀
     country: PH

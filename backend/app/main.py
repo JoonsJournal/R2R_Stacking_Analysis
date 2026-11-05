@@ -16,6 +16,7 @@ from barshape import pipeline, pooling
 
 from . import aggregate as agg
 from . import jobs as jobmod
+from . import db as dbapi
 from . import logs, paths
 from . import matrix as mx
 from . import models as m
@@ -495,3 +496,4 @@ def load_report(job_id: str, fmt: str = Query("json", pattern="^(json|csv)$")):
 
 
 app.include_router(data)
+app.include_router(dbapi.router)
