@@ -90,3 +90,28 @@ test('② pick → the sidebar "롤 보기" and [③ 롤 보기로 비교] open 
   await page.getByRole('navigation', { name: '분석 단계' }).getByRole('link', { name: '롤 보기' }).click();
   await expect(page.getByTestId('only-rolls')).toContainText('3개만');
 });
+
+test('② draws ▷ for a roll still stacking and ◁ for a roll cut at the start (fake /timeline)', async ({ page }) => {
+  const roll = (id: string, start: string, end: string, extra: object) => ({
+    roll_id: id, product: 'P1', start, end, n_bars: 3, n_ng: 0, bar_from: 1, bar_to: 3, layers: 100, mean: 2, n_values: 3,
+    shape_counts: { normal: 3 }, layouts: [4], cam_off: 0, head_cut: false, in_progress: false,
+    bars: [[0, 600], [700, 1300], [1400, 2000]], gaps: [], ...extra });
+  await page.route('**/api/timeline**', (route) => route.fulfill({ json: {
+    metric: 'Tilt', unit: 'µm/100층', site: 's', period: ['2026-11-09T08:00:00', '2026-11-09T10:00:00'], equipments: [
+      { equip_id: 'EQA', model: 'P1', models: ['P1'], n_rolls: 2, worst: 2, rolls: [
+        roll('RA1@20261109T0800', '2026-11-09T08:00:00', '2026-11-09T08:33:20', { head_cut: true, bar_from: 7 }),
+        roll('RA2@20261109T0920', '2026-11-09T09:20:00', '2026-11-09T09:53:20', { in_progress: true })] }] } }));
+  await page.goto('/equipment');
+  await expect(page.getByTestId('tl-roll')).toHaveCount(2);
+  await expect(page.getByTestId('tl-inprogress')).toHaveCount(1);
+  await expect(page.getByTestId('tl-headcut')).toHaveCount(1);
+  // ▷ sits right of the still-stacking roll, ◁ left of the cut one
+  const [cut, live] = [page.locator('[data-roll="RA1@20261109T0800"]'), page.locator('[data-roll="RA2@20261109T0920"]')];
+  const [cb, lb] = [(await cut.boundingBox())!, (await live.boundingBox())!];
+  const ib = (await page.getByTestId('tl-inprogress').boundingBox())!;
+  const hb = (await page.getByTestId('tl-headcut').boundingBox())!;
+  expect(ib.x).toBeGreaterThanOrEqual(lb.x + lb.width - 2);
+  expect(hb.x + hb.width).toBeLessThanOrEqual(cb.x + 2);
+  await live.hover();
+  await expect(page.getByTestId('tl-tip')).toContainText('진행 중');
+});
