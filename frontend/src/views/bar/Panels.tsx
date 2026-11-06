@@ -1,4 +1,4 @@
-import type { BarDetail } from '../../api';
+import type { BarDetail, MarginSeries } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
 import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geometry';
@@ -266,6 +266,49 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
           </tbody>
         </table>
       )}
+      {k != null && detail.margin && <MarginTable mg={detail.margin} k={k} dbGrade={L.grade?.[k] ?? null} />}
+    </div>
+  );
+}
+
+const GRADE_ABC = ['', 'A', 'B', 'C', 'D', 'E'];
+const gradeText = (g: number | string | null | undefined) => {
+  const n = g == null || g === '' ? NaN : Number(g);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? GRADE_ABC[n] : '–';
+};
+
+/** DB bar, one layer: the company's margin rates per point next to ours (Datum-based, barshape.margin),
+ *  MARGIN (cumulative minimum) and GRADE A–E. A difference over 0.01 %p is marked. */
+function MarginTable({ mg, k, dbGrade }: { mg: MarginSeries; k: number; dbGrade: string | null }) {
+  // MARGIN is an integer column: ours is compared rounded (as the load's 마진율 재현 does)
+  const cell = (a: number | null | undefined, b: number | null | undefined, asInt = false) => {
+    const round = asInt && b != null && Number.isInteger(b) && a != null;
+    const off = a != null && b != null && Math.abs((round ? Math.round(a) : a) - b) > 0.01;
+    return (
+      <>
+        <td className={off ? 'warn-txt' : undefined}>{fmt(a ?? null, 3)}{round ? ` (→${Math.round(a!)})` : ''}</td>
+        <td className="muted">{fmt(b ?? null, 3)}</td>
+      </>
+    );
+  };
+  return (
+    <div data-testid="margin-table">
+      <div className="row small" style={{ justifyContent: 'space-between' }}>
+        <b>마진율 (%) — 우리 계산 | DB 값</b>
+        <span className="badge">{mg.variant === 'Y' ? 'Y 적층' : mg.variant === 'X' ? 'X 적층' : '적층 방식 없음'}{mg.auto ? ' · 자동 판정' : ''}</span>
+      </div>
+      <table className="kv margin-tbl">
+        <thead><tr><th>점</th><th>L 우리</th><th>L DB</th><th>W 우리</th><th>W DB</th></tr></thead>
+        <tbody>
+          {mg.points.map((p, i) => (
+            <tr key={p} data-testid="margin-row"><td>{p}</td>{cell(mg.l_calc[k]?.[i], mg.l_db[k]?.[i])}{cell(mg.w_calc[k]?.[i], mg.w_db[k]?.[i])}</tr>
+          ))}
+          <tr><td>MARGIN</td>{cell(mg.margin_calc[k], mg.margin_db[k], true)}<td colSpan={2} className="small muted">누적 최소</td></tr>
+          <tr data-testid="margin-grade"><td>GRADE</td><td><b>{gradeText(mg.grade_calc[k])}</b></td><td className="muted">{gradeText(dbGrade)}</td>
+            <td colSpan={2} className="small muted">{gradeText(dbGrade) === 'E' ? 'E = 경사 불량 (규칙 미공개, 비교 제외)' : ''}</td></tr>
+        </tbody>
+      </table>
+      <span className="small muted">설계 L {fmt(mg.L_um[k] ?? null, 0)} · W {fmt(mg.W_um[k] ?? null, 0)} µm · 하한 A {fmt(mg.A[k] ?? null, 0)} / B {fmt(mg.B[k] ?? null, 0)} / C {fmt(mg.C[k] ?? null, 0)} % (DB 행 값)</span>
     </div>
   );
 }

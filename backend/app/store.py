@@ -283,6 +283,27 @@ def bar_layers(uid: str, ref: str, n: int | None, key: str) -> dict:
 
 
 @lru_cache(maxsize=256)
+def bar_margin(uid: str, key: str) -> dict | None:
+    """DB bars: the company's margin rates per point and layer next to ours (load time, barshape.margin),
+    MARGIN, GRADE, the design L / W and the A / B / C limits — None for file bars or older DB datasets."""
+    lt = store.data.layers if store.data is not None else None
+    if lt is None or "l_margin1" not in lt:
+        return None
+    g = lt[lt["uid"] == uid].sort_values("layer_idx")
+    if g.empty or not g["l_margin1"].notna().any():
+        return None
+    col = lambda c: pd.to_numeric(g[c], errors="coerce").to_numpy(float) if c in g else np.full(len(g), np.nan)  # noqa: E731
+    pts = [i for i in range(1, 7) if np.isfinite(col(f"l_margin{i}")).any() or np.isfinite(col(f"l_calc{i}")).any()]
+    out = {"layer_idx": g["layer_idx"].to_numpy(int), "points": [f"FP{i}" for i in pts]}
+    for k, c in (("l_db", "l_margin"), ("w_db", "w_margin"), ("l_calc", "l_calc"), ("w_calc", "w_calc")):
+        out[k] = np.stack([col(f"{c}{i}") for i in pts], axis=1) if pts else np.zeros((len(g), 0))
+    for k, c in (("margin_db", "margin"), ("margin_calc", "margin_calc"), ("grade_calc", "grade_calc"), ("L_um", "l_margin"),
+                 ("W_um", "w_margin"), ("A", "grade_a"), ("B", "grade_b"), ("C", "grade_c")):
+        out[k] = col(c)
+    return out
+
+
+@lru_cache(maxsize=256)
 def bar_detail(uid: str, ref: str, n: int | None, key: str) -> dict:
     """bar_layers + every index of that reference (features, shape label, BSI follow the reference;
     None = the stored bar-median indices). raw shows camera coordinates FP′ = d + R0."""

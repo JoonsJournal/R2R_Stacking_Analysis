@@ -197,7 +197,28 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
         weak_kinds=agg.kinds(src.get(f"{pre}weak_kinds")), bsi=agg._f(src.get(f"{pre}bsi")),
         features=feature_dict(src, mode), diff=diff_dict(src), feature_notes=agg.unobservable_notes(),
         quality=json.loads(row.quality) if isinstance(row.quality, str) else {},
-        measurement_suspect=bool(row.measurement_suspect), layers=layers, datum=det.get("datum"))
+        measurement_suspect=bool(row.measurement_suspect), layers=layers, datum=det.get("datum"),
+        margin=_margin_series(uid, det["layer_idx"][sel], seg_src))
+
+
+def _margin_series(uid: str, layer_idx: np.ndarray, seg_src: dict) -> dict | None:
+    """The layers on screen of store.bar_margin, as lists (None = no value)."""
+    from .store import bar_margin
+    mg = bar_margin(uid, store.key)
+    if mg is None:
+        return None
+    at = {int(x): i for i, x in enumerate(mg["layer_idx"])}
+    idx = np.array([at.get(int(x), -1) for x in layer_idx])
+
+    def pick(a: np.ndarray, nd: int = 2):
+        v = np.where(idx[:, None] >= 0, a[np.maximum(idx, 0)], np.nan) if a.ndim == 2 else np.where(idx >= 0, a[np.maximum(idx, 0)], np.nan)
+        return np.where(np.isfinite(v), np.round(v, nd), None).tolist()
+    out = {"points": mg["points"], "variant": seg_src.get("margin_variant"), "auto": bool(seg_src.get("margin_auto"))}
+    for k in ("l_db", "w_db", "l_calc", "w_calc", "margin_db", "margin_calc"):
+        out[k] = pick(mg[k], 3)
+    for k in ("grade_calc", "L_um", "W_um", "A", "B", "C"):
+        out[k] = pick(mg[k], 1)
+    return out
 
 
 MODE = Query("all", pattern="^(all|odd|even)$")
@@ -213,6 +234,38 @@ def bar_by_uid(uid: str, ref: str = REF, n: int | None = REF_N, mode: str = MODE
     if rows.empty:
         raise HTTPException(404, f"unknown bar {uid}")
     return _detail(rows.iloc[0], ref, n, mode)
+
+
+@data.get("/bar/neighbors")
+def bar_neighbors(uid: str):
+    """④ [◀ 이전 bar] [다음 bar ▶]: the bars of this bar's roll in bar order (NG and incomplete ones too, with
+    their status); past either end, the neighbouring roll's last / first bar of the same equipment · model
+    (crosses_roll). Bars that cannot be drawn (no layers) are left out."""
+    rows = store.bf[store.bf.uid == uid]
+    if rows.empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    row = rows.iloc[0]
+    g = agg.ordered(row.equip_id, row["product"])
+    g = g[g.uid.isin(store.layers.keys()) | (g.uid == uid)]
+    rid = str(row.roll_id)
+    rolls_in_order = list(dict.fromkeys(g.roll_id.astype(str)))
+    same = g[g.roll_id.astype(str) == rid]
+    uids = same.uid.tolist()
+    i = uids.index(uid)
+
+    def item(r, crosses: bool) -> dict:
+        return {"uid": r.uid, "label": r.label, "status": r.status, "bar_id": int(r.bar_id), "roll_id": str(r.roll_id),
+                "crosses_roll": crosses}
+
+    def other(step: int) -> dict | None:
+        k = rolls_in_order.index(rid) + step
+        if not 0 <= k < len(rolls_in_order):
+            return None
+        h = g[g.roll_id.astype(str) == rolls_in_order[k]]
+        return item(h.iloc[-1 if step < 0 else 0], True) if len(h) else None
+    return {"uid": uid, "roll_id": rid, "index": i + 1, "n": len(uids),
+            "prev": item(same.iloc[i - 1], False) if i > 0 else other(-1),
+            "next": item(same.iloc[i + 1], False) if i < len(uids) - 1 else other(1)}
 
 
 @data.get("/bars/{eq}/{bar}", response_model=m.BarDetail)

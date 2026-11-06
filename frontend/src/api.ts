@@ -53,7 +53,17 @@ export interface BarDetail {
   shape_label: string; shape_kinds: string[]; weak_kinds: string[]; bsi: number | null; features: Features;
   diff: Features; feature_notes: Record<string, string>;
   quality: Record<string, unknown>; measurement_suspect: boolean; layers: LayerSeries;
+  margin?: MarginSeries | null; // DB bars: point margin rates, MARGIN, GRADE — ours and the DB's
 }
+/** Per shown layer (rows) and point (columns); null = no value. GRADE 1–5 = A–E. */
+export interface MarginSeries {
+  points: string[]; variant: 'X' | 'Y' | null; auto: boolean;
+  l_db: (number | null)[][]; w_db: (number | null)[][]; l_calc: (number | null)[][]; w_calc: (number | null)[][];
+  margin_db: (number | null)[]; margin_calc: (number | null)[]; grade_calc: (number | null)[];
+  L_um: (number | null)[]; W_um: (number | null)[]; A: (number | null)[]; B: (number | null)[]; C: (number | null)[];
+}
+export interface BarStep { uid: string; label: string; status: string; bar_id: number; roll_id: string; crosses_roll: boolean }
+export interface BarNeighbors { uid: string; roll_id: string; index: number; n: number; prev: BarStep | null; next: BarStep | null }
 export interface RibbonBar {
   uid: string; label: string; status: 'valid' | 'ng'; index: number;
   bar_id: number; roll_id: string; epoch_id: string; value: number | null; shape_label: string; measurement_suspect: boolean;
@@ -300,6 +310,7 @@ export const api = {
   bars: (eq: string, product?: string | null) => get<{ equip_id: string; product: string; bars: BarSummary[] }>(`/equipments/${encodeURIComponent(eq)}/bars${q({ product })}`),
   bar: (eq: string, bar: number, ref: RefKind, n: number | null, product?: string | null, mode: ViewMode = 'all') =>
     get<BarDetail>(`/bars/${encodeURIComponent(eq)}/${bar}${q({ ref, n, product, mode })}`),
+  barNeighbors: (uid: string) => get<BarNeighbors>(`/bar/neighbors${q({ uid })}`),
   barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all') =>
     get<BarDetail>(`/bar${q({ uid, ref, n, mode })}`),
   ribbon: (eq: string, metric: string, product?: string | null) => get<Ribbon>(`/equipments/${encodeURIComponent(eq)}/ribbon${q({ metric, product })}`),

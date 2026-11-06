@@ -65,7 +65,8 @@ def grade(margin: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np
 def compare(fp, odd, layer_no, enable, L, W, stacking, db_l, db_w, db_margin=None, db_grade=None,
             limits=None) -> dict:
     """Our rates against the DB's (db_l / db_w: rows × points, NaN = none). stacking 'none' → both ways,
-    the closer one wins. Returns {variant, auto, errors (|ours − DB|, %p, flat), margin_err, grade_match, n_grade}."""
+    the closer one wins. Returns {variant, auto, errors (|ours − DB|, %p, flat), margin_err, grade_match, n_grade}
+    and our values per row: lp / wp (rows × points), margin, grade (1–4)."""
     variants = ["Y", "X"] if stacking not in ("Y", "X") else [stacking]
     best = None
     for v in variants:
@@ -76,15 +77,17 @@ def compare(fp, odd, layer_no, enable, L, W, stacking, db_l, db_w, db_margin=Non
         if best is None or score < best[0]:
             best = (score, v, lp, wp, err)
     _, v, lp, wp, err = best
-    out = {"variant": v, "auto": len(variants) > 1, "errors": err}
     m = layer_margin(lp, wp)
+    out = {"variant": v, "auto": len(variants) > 1, "errors": err, "lp": lp, "wp": wp, "margin": m}
     if db_margin is not None:
         dm = np.asarray(db_margin, float)
         ok = np.isfinite(dm) & np.isfinite(m)
         mm = np.round(m) if ok.any() and np.all(dm[ok] == np.round(dm[ok])) else m  # MARGIN is an int column
         out["margin_err"] = np.abs(mm[ok] - dm[ok])
+    if limits is not None:
+        out["grade"] = grade(m, *limits)
     if db_grade is not None and limits is not None:
-        g = grade(m, *limits)
+        g = out["grade"]
         dg = np.asarray(db_grade, float)
         ok = np.isfinite(dg) & np.isfinite(g) & (dg != 5)  # 5 = E (slope fail): no stated rule
         out["grade_match"] = int((g[ok] == dg[ok]).sum())

@@ -4,13 +4,13 @@
 // odd/even diagnostics.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { api, useDatasetId } from '../api';
+import { api, type BarStep, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { MaInput, RefSelect, SaveViewDefault } from '../components/ViewSettings';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { colorAt, colorValues, cssColor } from '../lib/colors';
-import { barHref, fmt, shapeName } from '../lib/format';
+import { barHref, fmt, rollLabel, shapeName } from '../lib/format';
 import { rememberScreen, useAppNav } from '../lib/nav';
 import { useUrlState } from '../lib/urlState';
 import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm, planCorners } from '../lib/geometry';
@@ -81,6 +81,9 @@ export default function BarView() {
   const eq = detail?.equip_id ?? params.eq ?? '';
   const product = detail?.product ?? null;
   const [list, listErr] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
+  // [◀ 이전 bar] [다음 bar ▶] / PageUp · PageDown: the roll's bars in bar order (NG · 미완 too); past an end, the next roll
+  const [nb] = useAsync(() => (detail ? api.barNeighbors(detail.uid) : new Promise<never>(() => {})), [detail?.uid]);
+  const rollIds = useMemo(() => [...new Set((list?.bars ?? []).map((b) => b.roll_id))], [list]);
 
   useEffect(() => {
     ui.set({ selectedLayer: null, hoverLayer: null, playing: false, playLayer: null, layerRange: [0, 100000] });
@@ -148,6 +151,24 @@ export default function BarView() {
     return `${barHref(next)}${t ? `?${t}` : ''}`;
   };
 
+  const step = (s: BarStep | null | undefined) => {
+    if (!s) return;
+    nav(nextBarHref(s.uid));
+    if (s.crosses_roll) ui.notify(`롤 경계를 넘었습니다 → 롤 ${rollLabel(s.roll_id, rollIds)} 의 ${s.label}`);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
+      const t = e.target as HTMLElement | null;
+      if (t && ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName)) return;
+      e.preventDefault();
+      step(e.key === 'PageUp' ? nb?.prev : nb?.next);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const stepTitle = (s: BarStep | null | undefined, dir: string) => (!s ? `${dir} bar 없음` : `${s.label}${s.status === 'ng' ? ' (NG·미완)' : ''}${s.crosses_roll ? ` — 롤 ${rollLabel(s.roll_id, rollIds)} 로 넘어감` : ''} (${dir === '이전' ? 'PageUp' : 'PageDown'})`);
+
   const crumbs = (
     <>
       <label htmlFor="eq">설비</label>
@@ -156,14 +177,16 @@ export default function BarView() {
       </select>
       {product && <span className="chip">{product}</span>}
       <label htmlFor="bar">Bar</label>
+      <button type="button" className="btn sm" data-testid="bar-prev" disabled={!nb?.prev} onClick={() => step(nb?.prev)} title={stepTitle(nb?.prev, '이전')}>◀ 이전 bar</button>
       <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(nextBarHref(e.target.value))} style={{ maxWidth: 360 }}>
         {(list?.bars ?? []).filter((b) => b.usable).map((b) => (
           <option key={b.uid} value={b.uid}>
-            {b.label}{b.start_time ? ` · ${b.start_time.slice(5, 16).replace('T', ' ')}` : ''} · {b.roll_id} · {b.status === 'ng' ? 'NG' : shapeName(b.shape_label, b.shape_kinds)}{b.layer_mismatch ? ` · ${b.n_layers}층` : ''}{b.measurement_suspect ? ' · 측정의심' : ''}
+            {b.label}{b.start_time ? ` · ${b.start_time.slice(5, 16).replace('T', ' ')}` : ''} · {rollLabel(b.roll_id, rollIds)} · {b.status === 'ng' ? 'NG·미완' : shapeName(b.shape_label, b.shape_kinds)}{b.layer_mismatch ? ` · ${b.n_layers}층` : ''}{b.measurement_suspect ? ' · 측정의심' : ''}
           </option>
         ))}
       </select>
-      {detail && <span className="chip">{detail.roll_id} · {detail.epoch_id}</span>}
+      <button type="button" className="btn sm" data-testid="bar-next" disabled={!nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 bar ▶</button>
+      {detail && <span className="chip" data-testid="bar-pos" title={`${detail.roll_id} · ${detail.epoch_id}`}>롤 {rollLabel(detail.roll_id, rollIds)}{nb && nb.uid === detail.uid ? ` · ${nb.index}/${nb.n}` : ''}</span>}
       {listErr && <span className="chip warn" title={listErr}>bar 목록 실패</span>}
       {eqs && !eqs.length && <span className="chip warn">활성 데이터셋 없음 · ① 에서 로드</span>}
       <button className="btn sm" onClick={() => nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`)}>③ 롤 보기로</button>

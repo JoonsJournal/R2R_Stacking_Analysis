@@ -194,3 +194,10 @@ def test_fp_varies_warning_text():
     assert fp_varies_text({"equip_id": "EQ010", "product": "M051", "active_fp": ["FP1", "FP2", "FP3", "FP4", "FP5"]}) == \
         "EQ010·M051 (FP1~FP5)"
     assert fp_varies_text({"equip_id": "E", "product": "P", "active_fp": ["FP1", "FP3", "FP4"]}) == "E·P (FP1,FP3,FP4)"
+
+
+def test_file_bars_have_no_margin_rates(client):
+    c = client
+    eq = c.get("/equipments").json()[0]["equip_id"]
+    b = next(x for x in c.get(f"/equipments/{eq}/bars").json()["bars"] if x["status"] == "valid")
+    assert c.get(f"/bar?uid={b['uid']}").json()["margin"] is None

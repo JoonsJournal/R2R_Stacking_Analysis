@@ -303,3 +303,4 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pick-sec { border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .pick-head { gap: 8px; align-items: center; }
+.margin-tbl th { font-size: 10px; color: var(--muted); font-weight: 500; text-align: left; }

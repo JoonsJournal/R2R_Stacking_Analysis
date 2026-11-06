@@ -219,6 +219,36 @@ def test_timeline_bar_cameras_and_roll_pick(client):
     assert m["roll_source"] == "db" and m["gap_db"] == 180.0  # badge: 롤 구분 = DB(롤 코드·연속성)
 
 
+def test_bar_neighbors_and_margin_rates(client):
+    c, _, _ = client
+    ds = next(d for d in c.get("/datasets").json() if d["source"] == "db" and d["site"] == "test")["id"]
+    bars = c.get(f"/equipments/SEQ4/bars?dataset={ds}").json()["bars"]
+    by_roll: dict = {}
+    for b in bars:
+        by_roll.setdefault(b["roll_id"], []).append(b)
+    rid, rb = max(by_roll.items(), key=lambda kv: len(kv[1]))
+    assert len(rb) >= 2
+    first = c.get(f"/bar/neighbors?dataset={ds}&uid={rb[0]['uid']}").json()
+    assert first["index"] == 1 and first["n"] >= 2 and first["next"]["uid"] == rb[1]["uid"] and not first["next"]["crosses_roll"]
+    last = c.get(f"/bar/neighbors?dataset={ds}&uid={rb[-1]['uid']}").json()
+    assert last["index"] == last["n"] and last["prev"]["uid"] == rb[-2]["uid"]
+    assert last["next"] is None or last["next"]["crosses_roll"]  # past the roll's end: the next roll's first bar
+    rolls_order = list(dict.fromkeys(b["roll_id"] for b in bars))
+    if rolls_order.index(rid) > 0:
+        assert first["prev"]["crosses_roll"] and first["prev"]["roll_id"] != rid
+    ng = [b for b in bars if b["status"] == "ng"]
+    if ng:  # NG / incomplete bars are steps too, with their status
+        nb = c.get(f"/bar/neighbors?dataset={ds}&uid={ng[0]['uid']}").json()
+        assert nb["n"] >= 1
+    # ④ layer detail: the company's point margin rates next to ours (seed = the company formula)
+    d = c.get(f"/bar?dataset={ds}&uid={rb[0]['uid']}&ref=datum").json()
+    mg = d["margin"]
+    assert mg and mg["points"][:4] == ["FP1", "FP2", "FP3", "FP4"] and len(mg["l_db"]) == len(d["layers"]["layer_idx"])
+    pairs = [(a, b) for la, lb in zip(mg["l_calc"], mg["l_db"]) for a, b in zip(la, lb) if a is not None and b is not None]
+    assert pairs and max(abs(a - b) for a, b in pairs) <= 0.01
+    assert all(g in (1, 2, 3, 4) for g in mg["grade_calc"] if g is not None) and mg["L_um"][0] > 0
+
+
 def test_old_schema_dataset_recomputes_to_schema_2(client):
     import json as _json
     c, _, _ = client

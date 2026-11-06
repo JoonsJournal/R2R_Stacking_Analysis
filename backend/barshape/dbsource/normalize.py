@@ -160,6 +160,8 @@ def _grade_text(v) -> str:
 # kept per layer (DB values): design margins, grade limits, the company's MARGIN and point margin rates
 MARGIN_COLUMNS = ("margin", "w_margin", "l_margin", "grade_a", "grade_b", "grade_c",
                   *[f"{lw}_margin{i}" for i in range(1, 7) for lw in ("l", "w")])
+# and ours next to them (④ 층 상세: 우리 계산 | DB 값): point rates, MARGIN, GRADE 1–4
+CALC_COLUMNS = ("margin_calc", "grade_calc", *[f"{lw}_calc{i}" for i in range(1, 7) for lw in ("l", "w")])
 
 
 def _margin_check(b: pd.DataFrame, fp: np.ndarray, odd: np.ndarray, layer_no: np.ndarray, en: np.ndarray,
@@ -252,6 +254,17 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
             extra[c] = (b[c].to_numpy(dtype="datetime64[us]") if c == "time_utc" else
                         b[c].to_numpy(dtype=bool) if c == "first_layer" else
                         pd.to_numeric(b[c], errors="coerce").to_numpy(float))[keep]
+    if mc:  # our values on the rows that have a layer number → the kept rows
+        ok = np.isfinite(layer_no)
+        def full(v):
+            a = np.full(n, np.nan)
+            a[ok] = v
+            return a[keep]
+        for i in range(n_ch):
+            extra[f"l_calc{i + 1}"], extra[f"w_calc{i + 1}"] = full(mc["lp"][:, i]), full(mc["wp"][:, i])
+        extra["margin_calc"] = full(mc["margin"])
+        if "grade" in mc:
+            extra["grade_calc"] = full(mc["grade"])
     first_ts = pd.Timestamp(time.min()).to_pydatetime()
     src = {"source": "db", "site": site_id, "layout": layout, "ab_stack": [abx, aby], "stacking": stacking,
            "total_layer": int(total) if pd.notna(total) else None,

@@ -79,7 +79,13 @@ def test_layers_keep_grade_margins_limits_and_point_rates(loaded):
     L/W_Margin1~6 are kept per layer (company margin reproduction, ④ layer detail); FIRST_LAYER only kept."""
     raws, _, _, _ = loaded
     r = raws[0]
-    assert set(r.extra) == {"db_index", "time_utc", "first_layer", *normalize.MARGIN_COLUMNS} and r.grade is not None
+    assert set(r.extra) - set(normalize.CALC_COLUMNS) == {"db_index", "time_utc", "first_layer", *normalize.MARGIN_COLUMNS}
+    assert r.grade is not None
+    # ours next to them (④ 층 상세: 우리 계산 | DB 값), one pair per camera of the bar
+    n_ch = len(r.channels)
+    assert {"margin_calc", "grade_calc", *[f"{lw}_calc{i}" for i in range(1, n_ch + 1) for lw in ("l", "w")]} <= set(r.extra)
+    ok = np.isfinite(r.extra["l_margin1"]) & np.isfinite(r.extra["l_calc1"])
+    assert ok.any() and np.abs(r.extra["l_calc1"][ok] - r.extra["l_margin1"][ok]).max() <= 0.01
     assert {"grade_a", "grade_b", "grade_c", "l_margin1", "w_margin6"} <= set(r.extra)
     assert (r.time - r.extra["time_utc"] == np.timedelta64(9, "h")).all()
 
