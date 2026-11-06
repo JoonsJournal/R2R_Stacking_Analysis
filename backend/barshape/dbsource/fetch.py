@@ -6,7 +6,7 @@ Methods (부산 measurements, 2026-11-06), the one chosen is named in the progre
                clustered key, split into `connections` equal parts read at once (default 2, at most 3)
   설비별 seek   when the chosen equipments are fewer than 10 % of all: per equipment on the
                EquipmentName-leading index
-  롤 완결       advanced: the (equipment, roll code) pairs of the preview (query.rows_sql)
+  롤 완결       advanced: each roll piece of the preview by an EquipmentName / Roll / Time seek
 Pages of `chunk` rows (default 50 000) in index order; a failing page is retried 3 times on a fresh
 connection (pool) before the load fails as 연결 끊김 / 시간 초과.
 """
@@ -55,7 +55,7 @@ class Progress:
 def choose(site: Site, f: query.Filter, n_equips_all: int | None, connections: int, chunk: int = CHUNK_ROWS) -> tuple[str, str]:
     """(method, why) — shown in the progress text."""
     if f.boundary == "roll_complete":
-        return "roll", "롤 완결 (고급): 설비·롤 코드 쌍마다 읽기"
+        return "roll", "롤 완결 (고급): 롤 조각마다 seek"
     if f.equips and n_equips_all and len(f.equips) < SEEK_SHARE * n_equips_all:
         return "seek", f"설비별 seek — 고른 설비 {len(f.equips)}대 < 전체 {n_equips_all}대의 10 %"
     return "range", f"PK 범위 읽기 — 연결 {connections}개, {chunk:,}행씩"
@@ -134,9 +134,9 @@ def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None
 
     jobs: list[Callable[[], list[tuple]]] = []
     if method == "roll":
-        for pairs in query.pair_chunks(pv.pairs):
-            jobs.append(lambda pairs=pairs: pages(
-                cur_ctx, lambda last, pairs=pairs: query.rows_sql(site, f, pairs, -1 if last is None else last, chunk), 1))
+        for w in pv.windows:
+            jobs.append(lambda w=w: pages(cur_ctx, lambda last, w=w: query.window_rows_sql(
+                site, f, w, -1 if last is None else last, chunk), len(pv.windows)))
     elif method == "seek":
         for e in f.equips:
             jobs.append(lambda e=e: pages(cur_ctx, lambda last, e=e: query.equip_rows_sql(site, f, e, -1 if last is None else last, chunk),

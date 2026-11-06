@@ -83,6 +83,7 @@ export function LoadModal() {
         <div className="progress big"><div style={{ width: `${pct}%` }} /></div>
         <div className="row small muted">
           <span>전체 {pct}%</span>
+          {snap?.expected_s != null && <span data-testid="expected">예상 {dur(snap.expected_s)}</span>}
           <span>경과 {dur(snap?.elapsed_s)}</span>
           {!finished && snap?.status === 'queued' && <span className="chip warn" data-testid="queue">대기 {snap.queue_position ?? '?'}번째 — 다른 사용자의 로드가 끝나면 시작합니다</span>}
           {!finished && snap?.status !== 'queued' && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}

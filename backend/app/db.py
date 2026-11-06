@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from barshape.dbsource import conn, errors, pool, query, sites
 
 from . import jobs as jobmod
+from . import previews
 from . import paths
 
 router = APIRouter()
@@ -130,6 +131,30 @@ async def preview(site_id: str, body: DbFilter):
     """What a load of this filter would read (rows, time range, equipments, rolls, estimated bytes)."""
     f = body.query()
     return await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: query.preview(cur, s, f).public(), "미리보기")
+
+
+@router.post("/sites/{site_id}/preview_jobs")
+def preview_job(site_id: str, body: DbFilter):
+    """Start a preview job (stages, progress, cancel): {job_id}. A range over a day says it may take long."""
+    f = body.query()
+    s = connectable(site_id)
+    return {"job_id": previews.previews.start(s, f).id}
+
+
+@router.get("/preview_jobs/{job_id}")
+def preview_job_status(job_id: str):
+    job = previews.previews.get(job_id)
+    if job is None:
+        raise HTTPException(404, f"미리보기 {job_id} 가 없습니다")
+    return job.snapshot()
+
+
+@router.post("/preview_jobs/{job_id}/cancel")
+def preview_job_cancel(job_id: str):
+    job = previews.previews.cancel(job_id)
+    if job is None:
+        raise HTTPException(404, f"미리보기 {job_id} 가 없습니다")
+    return job.snapshot()
 
 
 @router.get("/sites/{site_id}/catalog")

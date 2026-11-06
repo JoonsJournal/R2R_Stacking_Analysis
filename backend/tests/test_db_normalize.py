@@ -111,8 +111,8 @@ def test_roll_complete_keeps_whole_rolls_touching_the_period():
                  for p in pieces)
     want = sorted((k.split("|")[0], k.split("|")[1], datetime.fromisoformat(k.split("|")[2]).strftime("%Y%m%dT%H%M"))
                   for k in w["rolls_complete"])
-    # FIRST_LAYER is not used: the pair's other days are read too and dropped as rolls outside the period
-    assert got == want and rep["dropped_outside_period"] > 0
+    # one seek per (equipment, roll code) finds the pieces touching the period: other days are not read
+    assert got == want and rep["dropped_outside_period"] == 0
     across = [r for r in raws if r.equip == "SEQ4" and r.roll == "2"]
     assert sorted(r.bar_no for r in across) == [1, 2, 3, 4, 5, 6]  # from bar 1 although it began on day 1
 

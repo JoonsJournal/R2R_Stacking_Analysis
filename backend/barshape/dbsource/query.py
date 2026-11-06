@@ -4,9 +4,10 @@ Filters: equipments (EquipmentName, exact, several), models (Model, partial matc
 [from, to] on the site's local Time. Boundary option (default "time", 2026-11-06):
   time           only the rows inside the period; a bar cut at a period edge is joined with its other
                  part when that is loaded too (dbsource.stitch)
-  roll_complete  advanced / on trial — the (EquipmentName, roll code) pairs with a row in the period, all
-                 their rows within [from − lookback, to + lookahead]; normalize keeps the rolls (split
-                 by idle gaps) that touch the period. FIRST_LAYER is not used (no usable meaning).
+  roll_complete  advanced / on trial — the (EquipmentName, roll code) pairs of the period (Stats_Covering), then
+                 per pair one seek (Equip_Roll_Detail) for its pieces (idle gaps > 180 min) within
+                 [from − lookback, to + lookahead]; the pieces touching the period are read by seek.
+                 No OR list growing with the number of rolls. FIRST_LAYER is not used.
 Parameters use %s (pymssql and python-tds). Identifiers come from the site configuration and are
 bracket-quoted.
 """
@@ -20,7 +21,6 @@ from datetime import datetime, timedelta
 from .sites import Site
 
 BOUNDARIES = ("roll_complete", "time")
-ROLL_PAIRS_PER_QUERY = 200  # (EquipmentName = … AND Roll = …) OR … terms per statement
 
 
 @dataclass(frozen=True)
@@ -91,35 +91,47 @@ def rolls_sql(site: Site, f: Filter, gap_minutes: float = 180.0) -> tuple[str, l
     return f"SELECT e, r, COUNT(*), SUM(brk) FROM ({inner}) AS x GROUP BY e, r", [int(gap_minutes * 60), *params]
 
 
-def _rows_where(site: Site, f: Filter, pairs: list[tuple] | None) -> tuple[list[str], list]:
-    t0, t1 = window(f)
-    where, params = _filters(site, f, t0, t1)
-    if f.boundary == "roll_complete":
-        e_c, r_c = ident(site.col("equip_name")), ident(site.col("roll"))
-        terms = [f"({e_c} = %s AND {r_c} = %s)" for _ in pairs or []]
-        where.append("(" + " OR ".join(terms) + ")" if terms else "1 = 0")
-        for e, r in pairs or []:
-            params += [e, r]
-    return where, params
+def pairs_sql(site: Site, f: Filter) -> tuple[str, list]:
+    """Fast step: the (EquipmentName, roll code) pairs with a row in the period and their rows (Stats_Covering)."""
+    where, params = _filters(site, f, f.t_from, f.t_to)
+    e_c, r_c = ident(site.col("equip_name")), ident(site.col("roll"))
+    return f"SELECT {e_c}, {r_c}, COUNT(*) FROM {table(site)} WHERE {' AND '.join(where)} GROUP BY {e_c}, {r_c}", params
 
 
-def count_sql(site: Site, f: Filter, pairs: list[tuple] | None) -> tuple[str, list]:
-    """Rows step 2 will read, their time range and the number of equipments (preview)."""
-    where, params = _rows_where(site, f, pairs)
-    tc = ident(site.col("time"))
-    sql = (f"SELECT COUNT(*), MIN({tc}), MAX({tc}), COUNT(DISTINCT {ident(site.col('equip_name'))}), "
-           f"MIN({ident(site.col('index'))}), MAX({ident(site.col('index'))}) FROM {table(site)} WHERE {' AND '.join(where)}")
+def count_sql(site: Site, f: Filter) -> tuple[str, list]:
+    """Rows of the period, their time range, equipments and BarsDataIndex range (Time-leading index)."""
+    where, params = _filters(site, f, f.t_from, f.t_to)
+    tc, idx = ident(site.col("time")), ident(site.col("index"))
+    sql = (f"SELECT COUNT(*), MIN({tc}), MAX({tc}), COUNT(DISTINCT {ident(site.col('equip_name'))}), MIN({idx}), MAX({idx}) "
+           f"FROM {table(site)} WHERE {' AND '.join(where)}")
     return sql, params
 
 
-def rows_sql(site: Site, f: Filter, pairs: list[tuple] | None, after_index: int, chunk: int) -> tuple[str, list]:
-    """One key-set page of step 2: rows with BarsDataIndex > after_index, in index order."""
-    where, params = _rows_where(site, f, pairs)
+def pieces_sql(site: Site, f: Filter, equip: str, roll: str, gap_minutes: float) -> tuple[str, list]:
+    """Roll complete, one seek per pair (EquipmentName, Roll, Time index): the pair's rows within the read
+    window split at idle gaps > gap_minutes → (piece, first, last time, rows, min / max index)."""
+    lo, hi = window(f)
+    one = Filter(lo, hi, (equip,), f.models, "time")
+    where, params = _filters(site, one, lo, hi)
+    where.append(f"{ident(site.col('roll'))} = %s")
+    tc, idx = ident(site.col("time")), ident(site.col("index"))
+    inner = (f"SELECT {idx} AS i, {tc} AS t, CASE WHEN DATEDIFF(second, LAG({tc}) OVER (ORDER BY {tc}, {idx}), {tc}) > %s "
+             f"THEN 1 ELSE 0 END AS brk FROM {table(site)} WHERE {' AND '.join(where)}")
+    mid = f"SELECT i, t, SUM(brk) OVER (ORDER BY t, i ROWS UNBOUNDED PRECEDING) AS g FROM ({inner}) AS a"
+    sql = f"SELECT g, MIN(t), MAX(t), COUNT(*), MIN(i), MAX(i) FROM ({mid}) AS b GROUP BY g"
+    return sql, [int(gap_minutes * 60), *params, roll]
+
+
+def window_rows_sql(site: Site, f: Filter, w: tuple, after_index: int, chunk: int) -> tuple[str, list]:
+    """One page of a roll-complete piece w = (equip, roll, first, last, …): EquipmentName / Roll / Time seek."""
+    equip, roll, t0, t1 = w[:4]
+    one = Filter(t0, t1, (equip,), f.models, "time")
+    where, params = _filters(site, one, t0, t1)
+    where.append(f"{ident(site.col('roll'))} = %s")
     idx = ident(site.col("index"))
     cols = ", ".join(ident(c) for _, c in select_columns(site))
-    sql = (f"SELECT TOP ({int(chunk)}) {cols} FROM {table(site)} WHERE {idx} > %s AND {' AND '.join(where)} "
-           f"ORDER BY {idx}")
-    return sql, [after_index, *params]
+    sql = f"SELECT TOP ({int(chunk)}) {cols} FROM {table(site)} WHERE {idx} > %s AND {' AND '.join(where)} ORDER BY {idx}"
+    return sql, [after_index, *params, roll]
 
 
 def range_rows_sql(site: Site, f: Filter, after_index: int, hi: int, chunk: int) -> tuple[str, list]:
@@ -157,10 +169,6 @@ def catalog_sql(site: Site, since: datetime) -> tuple[str, list]:
     return sql, [since]
 
 
-def pair_chunks(pairs: list[tuple]) -> list[list[tuple]]:
-    return [pairs[i:i + ROLL_PAIRS_PER_QUERY] for i in range(0, len(pairs), ROLL_PAIRS_PER_QUERY)] or [[]]
-
-
 _FROM = re.compile(r"\b(FROM|JOIN)\s+(\[[^\]]+\](?:\.\[[^\]]+\])*|\w+(?:\.\w+)*)(\s+WITH\s*\(\s*NOLOCK\s*\))?", re.I)
 
 
@@ -186,47 +194,84 @@ def row_bytes(site: Site) -> int:
     return n + len(site.fp_columns()) * (8 + 8 + 1)
 
 
+PREVIEW_STAGES = [("count", "행 수 집계"), ("rolls", "설비·롤 목록"), ("pk", "PK 범위 계산"),
+                  ("estimate", "예상 시간 계산"), ("exact", "롤 수 확인")]
+
+
 @dataclass
 class Preview:
-    rows: int
+    rows: int  # rows a load reads (time cut: the period; roll complete: the pieces' rows)
     t_min: datetime | None
     t_max: datetime | None
     n_equips: int
-    n_rolls: int  # rolls in the period: (equipment, roll code) pairs split at idle gaps > roll_gap_minutes_db
+    n_rolls: int  # ≈ pairs until the exact count (LAG, idle gaps > roll_gap_minutes_db) is done
     index_min: int | None
     index_max: int | None
     est_bytes: int
-    pairs: list[tuple] = field(default_factory=list)  # roll_complete: (EquipmentName, roll code) pairs
+    rows_time: int = 0  # rows of the period itself (the "시각으로 자르기" count)
+    n_rolls_exact: bool = False
+    windows: list[tuple] = field(default_factory=list)  # roll complete: (equip, roll, first, last, rows, min idx, max idx)
+    timings: dict = field(default_factory=dict)  # stage → seconds
 
     def public(self) -> dict:
-        return {"rows": self.rows, "t_min": self.t_min.isoformat() if self.t_min else None,
+        return {"rows": self.rows, "rows_time": self.rows_time, "t_min": self.t_min.isoformat() if self.t_min else None,
                 "t_max": self.t_max.isoformat() if self.t_max else None, "n_equips": self.n_equips,
-                "n_rolls": self.n_rolls, "est_bytes": self.est_bytes}
+                "n_rolls": self.n_rolls, "n_rolls_exact": self.n_rolls_exact, "est_bytes": self.est_bytes,
+                "timings": {k: round(v, 3) for k, v in self.timings.items()}}
 
 
-def preview(cur, site: Site, f: Filter) -> Preview:
-    """Step 1 (+ count of step 2): what a load of this filter would read."""
-    pairs: list[tuple] = []
+def preview(cur, site: Site, f: Filter, on_stage=None, cancelled=None, exact_rolls: bool = True) -> Preview:
+    """What a load of this filter would read, in stages (PREVIEW_STAGES): on_stage(key, partial Preview) is
+    called when a stage starts and once more at the end; cancelled() is checked between statements."""
+    import time as _t
     from .normalize import gap_minutes
-    sql, p = rolls_sql(site, f, gap_minutes())
-    assert_nolock(sql)
-    cur.execute(sql, tuple(p))
-    step1 = cur.fetchall()
-    n_rolls = sum(1 + int(r[3] or 0) for r in step1)
-    eq_names = {str(r[0]) for r in step1}
-    if f.boundary == "roll_complete":
-        pairs = [(r[0], r[1]) for r in step1]
-    total, t_min, t_max, n_eq, i_min, i_max = 0, None, None, 0, None, None
-    for chunk in pair_chunks(pairs) if f.boundary == "roll_complete" else [None]:
-        sql, p = count_sql(site, f, chunk)
+    pv = Preview(rows=0, t_min=None, t_max=None, n_equips=0, n_rolls=0, index_min=None, index_max=None, est_bytes=0)
+
+    def stage(key):
+        if cancelled and cancelled():
+            raise InterruptedError
+        if on_stage:
+            on_stage(key, pv)
+        return _t.perf_counter()
+
+    def run(sql, params):
         assert_nolock(sql)
-        cur.execute(sql, tuple(p))
-        c, lo, hi, ne, imin, imax = cur.fetchone()
-        total += int(c or 0)
-        t_min = lo if t_min is None or (lo is not None and lo < t_min) else t_min
-        t_max = hi if t_max is None or (hi is not None and hi > t_max) else t_max
-        i_min = imin if i_min is None or (imin is not None and imin < i_min) else i_min
-        i_max = imax if i_max is None or (imax is not None and imax > i_max) else i_max
-        n_eq = max(n_eq, int(ne or 0))
-    return Preview(rows=total, t_min=t_min, t_max=t_max, n_equips=len(eq_names) or n_eq, n_rolls=n_rolls,
-                   index_min=i_min, index_max=i_max, est_bytes=total * row_bytes(site), pairs=pairs)
+        cur.execute(sql, tuple(params))
+        return cur.fetchall()
+
+    t = stage("count")
+    c, lo, hi, ne, imin, imax = run(*count_sql(site, f))[0]
+    pv.rows = pv.rows_time = int(c or 0)
+    pv.t_min, pv.t_max, pv.n_equips, pv.index_min, pv.index_max = lo, hi, int(ne or 0), imin, imax
+    pv.timings["count"] = _t.perf_counter() - t
+    t = stage("rolls")
+    pairs = run(*pairs_sql(site, f))
+    pv.n_rolls, pv.n_equips = len(pairs), len({str(r[0]) for r in pairs}) or pv.n_equips
+    pv.timings["rolls"] = _t.perf_counter() - t
+    t = stage("pk")
+    if f.boundary == "roll_complete":  # one seek per pair, the pieces touching the period
+        gap = gap_minutes()
+        rows = 0
+        for e, r, _ in pairs:
+            for _, first, last, n, i0, i1 in run(*pieces_sql(site, f, e, r, gap)):
+                if first <= f.t_to and last >= f.t_from:
+                    pv.windows.append((e, r, first, last, int(n), int(i0), int(i1)))
+                    rows += int(n)
+            if cancelled and cancelled():
+                raise InterruptedError
+        pv.rows = rows
+        if pv.windows:
+            pv.t_min, pv.t_max = min(w[2] for w in pv.windows), max(w[3] for w in pv.windows)
+            pv.index_min, pv.index_max = min(w[5] for w in pv.windows), max(w[6] for w in pv.windows)
+        pv.n_rolls, pv.n_rolls_exact = len(pv.windows), True
+    pv.est_bytes = pv.rows * row_bytes(site)
+    pv.timings["pk"] = _t.perf_counter() - t
+    stage("estimate")  # the caller adds the time estimate (site rows/s, login)
+    if exact_rolls and not pv.n_rolls_exact:
+        t = stage("exact")
+        step = run(*rolls_sql(site, f, gap_minutes()))
+        pv.n_rolls, pv.n_rolls_exact = sum(1 + int(r[3] or 0) for r in step), True
+        pv.timings["exact"] = _t.perf_counter() - t
+    if on_stage:
+        on_stage("done", pv)
+    return pv

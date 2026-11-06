@@ -45,6 +45,7 @@ class Site:
     warn_rows: int = 500_000  # preview: above this many rows "설비를 나눠 로드 권장" (sites.yaml preview_warn_rows)
     connections: int = 2  # parallel download connections (sites.yaml download_connections, 1–3; 4 and more refused)
     chunk_rows: int = 50_000  # rows per page (부산: 50 k fastest, 2026-11-06)
+    rows_per_s: float | None = None  # download speed for the time estimate (sites.yaml rows_per_s; else site_stats.json)
 
     def col(self, logical: str) -> str:
         return self.columns[logical].name
@@ -128,7 +129,8 @@ def load(config_dir: Path) -> tuple[list[Site], str | None]:
                         columns=_columns(s.get("columns")), fp=fp, has_password=password_for(sid, Path(config_dir)) is not None,
                         warn_rows=int(s.get("preview_warn_rows", 500_000)),
                         connections=_connections(sid, s.get("download_connections", 2)),
-                        chunk_rows=max(1000, int(s.get("chunk_rows", 50_000)))))
+                        chunk_rows=max(1000, int(s.get("chunk_rows", 50_000))),
+                        rows_per_s=float(s["rows_per_s"]) if s.get("rows_per_s") else None))
     default = data.get("default_site")
     return out, (str(default) if default else (out[0].id if out else None))
 

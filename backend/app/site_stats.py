@@ -1,0 +1,65 @@
+"""Measured speed per site (config/site_stats.json, written by the server) for the time estimates:
+download rows/s and login time. A `rows_per_s:` in sites.yaml wins; with neither, the 부산 measurement
+(30 000 rows/s, 2026-11-06) is the starting value. Updated after every DB load."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+
+from . import paths
+
+DEFAULT_ROWS_PER_S = 30_000.0
+_LOCK = threading.Lock()
+
+
+def _file():
+    return paths.config_dir() / "site_stats.json"
+
+
+def load() -> dict:
+    f = _file()
+    try:
+        return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except ValueError:
+        return {}
+
+
+def rows_per_s(site) -> tuple[float, str]:
+    """(rows/s, where it comes from: sites.yaml | 측정 | 초기값)."""
+    if getattr(site, "rows_per_s", None):
+        return float(site.rows_per_s), "sites.yaml"
+    st = load().get(site.id, {})
+    if st.get("rows_per_s"):
+        return float(st["rows_per_s"]), "측정"
+    return DEFAULT_ROWS_PER_S, "초기값"
+
+
+def estimate(site, rows: int, aggregate_s: float, login_ms: float | None) -> dict:
+    """Load time = login + aggregation (the preview statements) + rows ÷ rows/s."""
+    rps, src = rows_per_s(site)
+    login_s = (login_ms if login_ms is not None else load().get(site.id, {}).get("login_ms", 200.0)) / 1000
+    download_s = rows / rps if rps else 0.0
+    return {"expected_s": round(login_s + aggregate_s + download_s, 2), "rows_per_s": round(rps), "rows_per_s_source": src,
+            "parts_s": {"login": round(login_s, 2), "aggregate": round(aggregate_s, 2), "download": round(download_s, 1)}}
+
+
+def record_load(site_id: str, rows: int, seconds: float, login_ms: float | None) -> None:
+    """After a load: the measured download speed (half old, half new — one slow load does not swing it)."""
+    if rows < 1000 or seconds <= 0:
+        return
+    with _LOCK:
+        d = load()
+        cur = d.get(site_id, {})
+        new = rows / seconds
+        old = cur.get("rows_per_s")
+        cur["rows_per_s"] = round(new if not old else 0.5 * old + 0.5 * new)
+        if login_ms is not None:
+            cur["login_ms"] = login_ms
+        cur["loads"] = int(cur.get("loads", 0)) + 1
+        cur["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        d[site_id] = cur
+        f = _file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")

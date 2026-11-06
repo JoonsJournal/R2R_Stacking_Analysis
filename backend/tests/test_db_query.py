@@ -17,15 +17,16 @@ F = query.Filter(t_from=datetime(2026, 11, 3), t_to=datetime(2026, 11, 3, 23, 59
 
 
 def test_every_generated_statement_reads_with_nolock_and_names_its_columns():
-    pairs = [(4, "1"), (5, "R-011")]
-    stmts = [query.rolls_sql(SITE, F)[0], query.count_sql(SITE, F, pairs)[0], query.rows_sql(SITE, F, pairs, 0, 100)[0],
-             query.catalog_sql(SITE, datetime(2026, 11, 1))[0],
-             query.rows_sql(SITE, query.Filter(F.t_from, F.t_to, boundary="time"), None, 0, 100)[0]]
+    w = ("SEQ4", "1", datetime(2026, 11, 3), datetime(2026, 11, 3, 1), 10, 1, 10)
+    stmts = [query.rolls_sql(SITE, F)[0], query.count_sql(SITE, F)[0], query.pairs_sql(SITE, F)[0],
+             query.pieces_sql(SITE, F, "SEQ4", "1", 180)[0], query.window_rows_sql(SITE, F, w, 0, 100)[0],
+             query.range_rows_sql(SITE, F, 0, 100, 100)[0], query.equip_rows_sql(SITE, F, "SEQ4", 0, 100)[0],
+             query.catalog_sql(SITE, datetime(2026, 11, 1))[0]]
     for sql in stmts:
         query.assert_nolock(sql)
         assert "*" not in sql.replace("COUNT(*)", "")
-        assert "[log].[BarsData] WITH (NOLOCK)" in sql
-    rows = query.rows_sql(SITE, F, pairs, 0, 100)[0]
+        assert "[log].[BarsData] WITH (NOLOCK)" in sql and " OR " not in sql.replace(" OR [", "")
+    rows = query.range_rows_sql(SITE, F, 0, 100, 100)[0]
     assert "[FP6_ENABLE]" in rows and "[Model]" in rows and rows.rstrip().endswith("ORDER BY [BarsDataIndex]")
 
 
@@ -133,3 +134,25 @@ def test_time_boundary_reads_the_period_and_counts_rolls_by_gaps(day):
     assert pv.n_rolls == len(touching)
     raws, rep = normalize.normalize(names, rows, "test", f)
     assert rep["rolls"] == len(touching) and rep["dropped_outside_period"] == 0
+
+
+@needs_db
+@pytest.mark.parametrize("day", [2, 3, 4])
+def test_roll_complete_reads_the_touching_roll_pieces_only(day):
+    """Roll complete: pairs (Stats_Covering), one seek per pair for its pieces; preview rows = rows of the
+    rolls touching the day; the time-cut count of the same day is shown next to it (n → m)."""
+    site, truth = seeded()
+    t0 = datetime(2026, 11, day)
+    f = query.Filter(t0, t0 + timedelta(days=1) - timedelta(seconds=1), boundary="roll_complete")
+    touching = [r for r in truth["rolls"] if datetime.fromisoformat(r["first_time"]) <= f.t_to
+                and datetime.fromisoformat(r["last_time"]) >= f.t_from]
+    want = sum(sum(b["runs"]) for r in touching for b in r["bars"])
+    c, _ = conn.connect(site.target)
+    cur = c.cursor()
+    stages = []
+    pv = query.preview(cur, site, f, on_stage=lambda k, _: stages.append(k))
+    names, rows = fetch.fetch(cur, site, f, pv)
+    c.close()
+    assert stages == ["count", "rolls", "pk", "estimate", "done"]  # pieces counted exactly → no separate exact stage
+    assert pv.rows == len(rows) == want and len(pv.windows) == pv.n_rolls == len(touching) and pv.n_rolls_exact
+    assert pv.rows_time <= pv.rows

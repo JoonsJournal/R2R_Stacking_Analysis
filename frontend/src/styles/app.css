@@ -273,3 +273,10 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 
 /* 24-hour period inputs: not a valid date-time (or end before start) */
 .select.bad { border-color: var(--st-warning); box-shadow: 0 0 0 1px var(--st-warning) inset; }
+
+/* ① preview job: progress bar and stages */
+.preview-job { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.preview-job .bar { width: 140px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.preview-job .bar span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.pstage.pending { color: var(--muted); }
+.pstage.running { font-weight: 600; }

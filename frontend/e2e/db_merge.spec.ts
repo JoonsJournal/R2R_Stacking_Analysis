@@ -23,6 +23,7 @@ async function form(page: Page, site: string, day: number, models = '') {
   await page.getByLabel('모델 (부분 일치').fill(models);
   // the counts below are for whole rolls on both sides of midnight (advanced option); the default boundary
   // "시각으로 자르기" joins cut bars instead — backend/tests/test_db_stitch.py
+  if (!(await page.getByLabel('롤 완결 (고급 · 시험 중)').isVisible())) await page.getByText('고급 (시험 중').click();
   await page.getByLabel('롤 완결 (고급 · 시험 중)').check();
 }
 

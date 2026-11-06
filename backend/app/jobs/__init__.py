@@ -71,6 +71,7 @@ class Job:
     files: list = field(default_factory=list)  # per-file report rows
     merge: dict = field(default_factory=dict)  # {new, updated, skipped} once duplicates are checked
     error_info: dict | None = None  # DB load: classified error (category, stage, elapsed_s, …)
+    expected_s: float | None = None  # DB load: login + aggregation + rows ÷ site rows/s
     files_elsewhere: list = field(default_factory=list)  # loaded files also present in other datasets
     cancel: bool = False
     raws: dict = field(default_factory=dict)  # content_hash -> RawFile (for conflict resolution)
@@ -135,6 +136,7 @@ class Job:
                 "current": self.current, "n": self.stage_n, "total": self.stage_total,
                 "elapsed_s": round(elapsed, 1), "eta_s": None if eta is None else round(eta, 1),
                 "logs": self.logs[since:], "log_count": len(self.logs), "error": self.error, "error_info": self.error_info,
+                "expected_s": self.expected_s,
                 "uploaded_at": self.uploaded_at, "queue_position": jobs.position(self.id),
                 "summary": self.summary if self.status in ("done", "cancelled", "failed") else None,
             }
@@ -279,8 +281,12 @@ def db_source(job: Job) -> list[formats.RawFile]:
     job.enter("preview", 1)
     with sp.cursor() as cur:
         pv = query.preview(cur, site, f)
+    from .. import site_stats
+    est = site_stats.estimate(site, pv.rows, sum(pv.timings.values()), sp.login_ms)
     job.db["preview"] = pv.public()
-    job.log("info", f"미리보기: {pv.rows:,}행 · 롤 {pv.n_rolls} · 설비 {pv.n_equips} · 약 {pv.est_bytes / 1e6:.1f} MB")
+    job.expected_s = est["expected_s"]
+    job.log("info", f"미리보기: {pv.rows:,}행 · 롤 {pv.n_rolls} · 설비 {pv.n_equips} · 약 {pv.est_bytes / 1e6:.1f} MB · "
+                    f"예상 {est['expected_s']:.0f}초 ({est['rows_per_s']:,}행/s {est['rows_per_s_source']})")
     job.step(1)
     job.enter("fetch", max(pv.rows, 1))
 
@@ -291,8 +297,10 @@ def db_source(job: Job) -> list[formats.RawFile]:
                             "eta_s": None if p.eta_s is None else round(p.eta_s, 1), "method": p.method}
         job.step(p.rows, p.rows_total, p.current)
 
+    t_fetch = time.perf_counter()
     names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=lambda: job.cancel,
                               n_equips_all=job.db.get("n_equips_all"))
+    site_stats.record_load(site.id, len(rows), time.perf_counter() - t_fetch, sp.login_ms)  # next estimates
     job.log("info", f"조회 {len(rows):,}행 · {(job.transfer or {}).get('method', '')}")
     job.db["margin_detail_columns"] = None
     job.enter("normalize", 1)

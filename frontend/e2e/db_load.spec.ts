@@ -41,6 +41,15 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   await page.getByRole('group', { name: '설비' }).getByLabel('SEQ5').check();
   await page.getByLabel('모델 (부분 일치').fill('MODEL');
   await page.getByRole('button', { name: '조회 미리보기' }).click();
+  await expect(page.getByTestId('db-preview')).toContainText(/행 · 롤 3 · 설비 2/);
+  await expect(page.getByTestId('db-preview')).toContainText(/예상 약 \d+초/); // login + aggregation + rows ÷ rows/s
+  // roll complete (advanced): the preview says how many more rows it reads than the time cut
+  await page.getByText('고급 (시험 중').click();
+  await page.getByLabel('롤 완결 (고급 · 시험 중)').check();
+  await page.getByRole('button', { name: '조회 미리보기' }).click();
+  await expect(page.getByTestId('rc-ratio')).toContainText(/시각으로 자르기 [\d,]+행 → 롤 완결 시 약 [\d,]+행 \([\d.]+배\)/);
+  await page.getByLabel('시각으로 자르기 (권장)').check();
+  await page.getByRole('button', { name: '조회 미리보기' }).click();
   await expect(page.getByTestId('db-preview')).toContainText(/행 · 롤 3 · 설비 2/); // roll starts: SEQ4 × 2, SEQ5 × 1
   await page.getByLabel('DB 데이터셋 이름').fill(`e2e-db-${Date.now()}`);
   await page.getByRole('button', { name: '로드', exact: true }).click();

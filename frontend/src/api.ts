@@ -91,7 +91,16 @@ export interface Site { id: string; name: string; country: string; tz: string; h
 export interface SiteStatus { ok: boolean; driver: string | null; latency_ms: number | null; connect_ms?: number; server_version: string | null; encrypted: boolean | null; error: string | null; checked_at: string; last_ok?: string; cached: boolean }
 export interface Catalog { since: string; equipments: { equip: string; models: string[]; rows: number; last: string | null }[]; models: string[] }
 export interface DbFilter { from: string; to: string; equips: string[]; models: string[]; boundary: 'roll_complete' | 'time' }
-export interface DbPreview { rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number }
+export interface DbPreview {
+  rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number;
+  rows_time?: number; n_rolls_exact?: boolean; timings?: Record<string, number>; over_warn?: boolean; warn_rows?: number;
+  estimate?: { expected_s: number; rows_per_s: number; rows_per_s_source: string; parts_s: { login: number; aggregate: number; download: number } };
+}
+export interface PreviewJob {
+  job_id: string; status: 'running' | 'done' | 'failed' | 'cancelled'; stage: string; progress: number; elapsed_s: number;
+  stages: { key: string; title: string; state: 'done' | 'running' | 'pending'; elapsed_s: number | null }[];
+  result: DbPreview | null; error_info: (ErrorInfo & { detail: string; request_id: string | null }) | null; long: boolean; note: string | null;
+}
 export interface MergeCount { new: number; updated: number; skipped: number }
 export interface MergeCheck { ok: boolean; reasons: string[]; new_models: string[]; target: { id: string; name: string; period: string[] | null; n_bars: number; site: string | null } | null }
 export interface Transfer { rows: number; rows_total: number; bytes: number; bytes_total: number; rate_bps: number; eta_s: number | null; rows_per_s?: number; method?: string }
@@ -180,7 +189,7 @@ export interface JobSnapshot {
   progress: number; stage_progress: number | null; current: string; n: number; total: number;
   elapsed_s: number; eta_s: number | null; logs: JobLog[]; log_count: number; error: string | null;
   summary: LoadSummary | null; uploaded_at: string; queue_position: number | null;
-  source?: 'file' | 'db'; site?: string | null; transfer?: Transfer | null; merge?: MergeCount | null;
+  source?: 'file' | 'db'; site?: string | null; transfer?: Transfer | null; merge?: MergeCount | null; expected_s?: number | null;
 }
 
 // always same-origin: the dev proxy (vite), app.web (single) or app.proxy (split) forward /api — no CORS
@@ -295,6 +304,9 @@ export const api = {
     .then((r) => r.json() as Promise<SiteStatus>),
   catalog: (id: string, days = 30) => request('GET', `/sites/${encodeURIComponent(id)}/catalog?days=${days}`, {}, 60_000).then((r) => r.json() as Promise<Catalog>),
   preview: (id: string, f: DbFilter) => send<DbPreview>('POST', `/sites/${encodeURIComponent(id)}/preview`, f),
+  previewStart: (id: string, f: DbFilter) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/preview_jobs`, f),
+  previewStatus: (job: string) => request('GET', `/preview_jobs/${job}`).then((r) => r.json() as Promise<PreviewJob>),
+  previewCancel: (job: string) => send<PreviewJob>('POST', `/preview_jobs/${job}/cancel`),
   mergeCheck: (id: string, f: DbFilter & { dataset: string }) => send<MergeCheck>('POST', `/sites/${encodeURIComponent(id)}/merge_check`, f),
   loadDb: (id: string, f: DbFilter & { dataset?: string | null; new_dataset?: boolean; new_dataset_name?: string }) =>
     send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/load`, f),

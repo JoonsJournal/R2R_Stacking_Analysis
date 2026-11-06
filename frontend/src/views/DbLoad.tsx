@@ -1,7 +1,7 @@
 // ① DB load (main way in): site + connection status → equipments · models · period · boundary →
 // [조회 미리보기] → [로드]. Passwords never pass through the screen (config/secrets.yaml on the server).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, type DatasetInfo, type DbFilter, type DbPreview, type MergeCheck, type Site, type SiteStatus, useDatasetId } from '../api';
+import { api, ApiError, type DatasetInfo, type DbFilter, type DbPreview, type MergeCheck, type PreviewJob, type Site, type SiteStatus, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { ConfirmDialog } from '../components/Notice';
 import { useAsync } from '../hooks';
@@ -93,15 +93,29 @@ export default function DbLoad() {
     if (e instanceof ApiError && e.info?.kind === 'input' && e.info.field) setFieldErr({ field: e.info.field, text: e.detail });
     else setPvErr(e instanceof Error ? e.message : String(e));
   };
+  const [pj, setPj] = useState<PreviewJob | null>(null); // the running preview job (stages, progress, cancel)
   const doPreview = async (f: DbFilter = filter) => {
     if (!siteId || periodErr && f === filter) return;
     const my = ++seq.current;
-    setBusy('preview'); setPvErr(null); setFieldErr(null);
+    if (pj?.status === 'running') api.previewCancel(pj.job_id).catch(() => {});
+    setBusy('preview'); setPvErr(null); setFieldErr(null); setPv(null);
     try {
-      const [p] = await Promise.all([api.preview(siteId, f), mergeCheck()]);
-      if (my === seq.current) setPv(p);
+      mergeCheck().catch(() => {});
+      const { job_id } = await api.previewStart(siteId, f);
+      for (;;) {
+        const s = await api.previewStatus(job_id);
+        if (my !== seq.current) return;
+        setPj(s);
+        if (s.result) setPv(s.result); // usable after 예상 시간 계산; the exact roll count follows
+        if (s.status !== 'running') {
+          if (s.status === 'failed' && s.error_info) setPvErr(`${s.error_info.detail} (요청 ID ${s.error_info.request_id})`);
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 250));
+      }
     } catch (e) { if (my === seq.current) showErr(e); } finally { if (my === seq.current) setBusy(null); }
   };
+  const cancelPreview = () => { if (pj) { seq.current++; api.previewCancel(pj.job_id).catch(() => {}); setBusy(null); setPj({ ...pj, status: 'cancelled' }); } };
   const applyPreset = (k: PresetKind) => {  // fills the boxes and starts the preview
     const [a, b] = preset(k, tz);
     setFrom(a); setTo(b);
@@ -206,18 +220,23 @@ export default function DbLoad() {
           <label className="small row" style={{ gap: 4 }} title="기간 안의 행만. 경계에서 잘린 bar 는 다음 기간을 추가하면 이어 붙음">
             <input type="radio" name="db-boundary" checked={boundary === 'time'} onChange={() => setBoundary('time')} /> 시각으로 자르기 (권장)
           </label>
-          <label className="small row" style={{ gap: 4 }} title="기간에 걸친 롤을 앞뒤 최대 3일까지 전부 — 롤이 며칠씩 이어지면 매우 오래 걸릴 수 있음">
-            <input type="radio" name="db-boundary" checked={boundary === 'roll_complete'} onChange={() => setBoundary('roll_complete')} /> 롤 완결 (고급 · 시험 중)
-          </label>
+          <details className="small" open={boundary === 'roll_complete' || undefined}>
+            <summary>고급 (시험 중 — 롤이 며칠씩 이어져 매우 오래 걸릴 수 있음)</summary>
+            <label className="small row" style={{ gap: 4 }} title="기간에 걸친 롤 조각을 앞뒤 최대 3일까지 전부 (롤마다 seek)">
+              <input type="radio" name="db-boundary" checked={boundary === 'roll_complete'} onChange={() => setBoundary('roll_complete')} /> 롤 완결 (고급 · 시험 중)
+            </label>
+          </details>
         </div>
       </div>
 
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn" disabled={!ready || busy != null || !!periodErr} onClick={() => doPreview()}>{busy === 'preview' ? '미리보기 중…' : '조회 미리보기'}</button>
+        {busy === 'preview' && <button type="button" className="btn sm" onClick={cancelPreview}>취소</button>}
         {pv && (
-          <span className="chip" data-testid="db-preview">
-            {pv.rows.toLocaleString()}행 · 롤 {pv.n_rolls} · 설비 {pv.n_equips} · 약 {mb(pv.est_bytes)}
+          <span className="chip" data-testid="db-preview" title={pv.estimate ? `로그인 ${pv.estimate.parts_s.login}s + 집계 ${pv.estimate.parts_s.aggregate}s + 다운로드 ${pv.estimate.parts_s.download}s (${pv.estimate.rows_per_s.toLocaleString()}행/s, ${pv.estimate.rows_per_s_source})` : undefined}>
+            {pv.rows.toLocaleString()}행 · 롤 {pv.n_rolls_exact === false ? '≈' : ''}{pv.n_rolls} · 설비 {pv.n_equips} · 약 {mb(pv.est_bytes)}
             {pv.t_min ? ` · ${pv.t_min.slice(0, 16).replace('T', ' ')} ~ ${pv.t_max?.slice(0, 16).replace('T', ' ')}` : ''}
+            {pv.estimate ? ` · 예상 약 ${Math.max(1, Math.round(pv.estimate.expected_s))}초` : ''}
           </span>
         )}
         <span className="chip" data-testid="db-target" title="로드한 bar 가 들어갈 데이터셋">
@@ -236,6 +255,22 @@ export default function DbLoad() {
           {busy === 'load' ? '시작 중…' : '로드'}
         </button>
       </div>
+      {busy === 'preview' && pj && (
+        <div className="preview-job small" data-testid="preview-job">
+          <div className="bar"><span style={{ width: `${Math.round(pj.progress * 100)}%` }} /></div>
+          {pj.stages.map((x) => (
+            <span key={x.key} className={`pstage ${x.state}`}>{x.state === 'done' ? '✓' : x.state === 'running' ? '…' : '·'} {x.title}
+              {x.elapsed_s != null ? ` ${x.elapsed_s.toFixed(1)}s` : ''}</span>
+          ))}
+          {pj.note && <span className="warn-txt"> · {pj.note}</span>}
+        </div>
+      )}
+      {pv && boundary === 'roll_complete' && pv.rows_time != null && (
+        <div className="small muted" data-testid="rc-ratio">
+          시각으로 자르기 {pv.rows_time.toLocaleString()}행 → 롤 완결 시 약 {pv.rows.toLocaleString()}행
+          ({pv.rows_time ? (pv.rows / pv.rows_time).toFixed(1) : '-'}배)
+        </div>
+      )}
       {pv && pv.rows === 0 && <div className="small warn-txt">이 조건에 맞는 행이 없습니다 — 기간·설비·모델을 바꿔 보세요</div>}
       {pv && site && pv.rows > site.warn_rows && (
         <div className="small warn-txt" data-testid="rows-warn">

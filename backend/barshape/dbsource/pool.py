@@ -24,6 +24,7 @@ class SitePool:
     free: list = field(default_factory=list)  # [(connection, driver, last_used)]
     lock: threading.Lock = field(default_factory=threading.Lock)
     logins: int = 0
+    login_ms: float | None = None  # the latest login's duration (estimate: 부산 155 ms, 필리핀 963 ms)
     last_sql: dict = field(default_factory=dict)  # {"ms", "at", "what"}
     last_ping: dict = field(default_factory=dict)  # {"ok", "rtt_ms", "at", "error"}
 
@@ -35,9 +36,11 @@ class SitePool:
                 if now - used < IDLE_S:
                     return c, drv
                 _close(c)
+        t0 = time.perf_counter()
         c, drv = conn.connect(self.target)
         with self.lock:
             self.logins += 1
+            self.login_ms = round((time.perf_counter() - t0) * 1000, 1)
         return c, drv
 
     @contextmanager
