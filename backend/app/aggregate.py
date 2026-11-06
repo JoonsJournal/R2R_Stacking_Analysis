@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from barshape import indices, pooling
+from barshape.dbsource import timing
 
 from .store import store
 
@@ -239,8 +240,18 @@ def timeline(metric: str = "Tilt") -> dict:
     time, model, bar counts, layers, the roll mean of `metric` (valid, usable bars), shape counts, camera
     layout / off and head-cut / still-stacking marks. Cached per dataset."""
     key = ("timeline", metric, store.key)
-    if key in store.agg:
-        return store.agg[key]
+    if key not in store.agg:
+        store.agg[key] = _timeline(metric)
+    res = store.agg[key]
+    # "still stacking" moves with the clock: judged on every call (site wall clock), never cached
+    tz = (store.data.info.get("tz") if store.data is not None else None) or "Asia/Seoul"
+    now = timing.site_now(tz)
+    return {**res, "now": now.isoformat(timespec="seconds"), "equipments": [
+        {**e, "rolls": [{**r, "in_progress": timing.in_progress(r["end"], tz, now)} for r in e["rolls"]]}
+        for e in res["equipments"]]}
+
+
+def _timeline(metric: str) -> dict:
     col, scale, unit = METRICS[metric]
     bf = store.bf
     out = []
@@ -266,7 +277,7 @@ def timeline(metric: str = "Tilt") -> dict:
                 "layouts": sorted({s.get("layout") for s in src if s.get("layout")}),
                 "cam_off": int(sum(bool(s.get("cam_off") or s.get("cam_off_layers")) for s in src)),
                 "head_cut": any(s.get("roll_head_cut") for s in src),
-                "in_progress": any(s.get("roll_in_progress") for s in src),
+                "in_progress": False,  # set per call in timeline()
             })
         rolls_.sort(key=lambda r: r["start"] or "")
         out.append({"equip_id": str(eq), "rolls": rolls_})
@@ -275,5 +286,4 @@ def timeline(metric: str = "Tilt") -> dict:
     res = {"metric": metric, "unit": unit, "equipments": out,
            "period": [st_all.min().isoformat(), en_all.max().isoformat()] if len(st_all) and len(en_all) else None,
            "site": store.data.info.get("site") if store.data is not None else None}
-    store.agg[key] = res
     return res

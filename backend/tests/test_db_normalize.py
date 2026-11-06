@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from barshape import segments
-from barshape.dbsource import conn, fetch, normalize, query
+from barshape.dbsource import conn, fetch, normalize, query, timing
 from dbtest import needs_db, seeded
 
 
@@ -43,8 +43,8 @@ def test_roll_instances_layouts_and_counts(loaded):
     by_eq = {e: v["cams"] for e, v in truth["equipments"].items()}
     assert all(r.src["layout"] == by_eq[r.equip] for r in raws)
     assert rep["layouts"] == {4: 24, 5: 15, 6: 12}
-    assert rep["head_cut"] == [] and rep["in_progress"] == [x for x in rep["in_progress"] if x.startswith("SEQ6 23@")]
-    assert len(rep["in_progress"]) == 1
+    # still stacking is judged against the wall clock (the seed is in the past → none; see the test below)
+    assert rep["head_cut"] == [] and rep["in_progress"] == []
 
 
 @needs_db
@@ -111,22 +111,33 @@ def test_roll_complete_keeps_whole_rolls_touching_the_period():
 
 
 @needs_db
-def test_still_stacking_window_is_a_setting(loaded):
+def test_still_stacking_is_judged_against_the_site_wall_clock(loaded):
+    """Still stacking = the roll's last layer is newer than now − roll_in_progress_minutes (20 by
+    default: the DB shows rows up to 15 min late); 'now' is the site wall clock, injected here."""
     site, truth = seeded()
     f = query.Filter(datetime(2026, 11, 2), datetime(2026, 11, 4, 23, 59, 59), boundary="time")
     c, _ = conn.connect(site.target)
     cur = c.cursor()
     names, rows = fetch.fetch(cur, site, f, query.preview(cur, site, f))
     c.close()
-    assert len(normalize.normalize(names, rows, "test", f, in_progress_minutes=30)[1]["in_progress"]) == 1
-    # a newer row (another equipment, 60 min later) arrives: SEQ6's short last bar is then 60 min old
-    ti, ei = names.index("time"), names.index("equip_name")
-    newest = max(r[ti] for r in rows)
-    later = list(next(r for r in rows if r[ei] == "SEQ4"))
-    later[ti] = newest + timedelta(minutes=60)
-    for k, v in (("equip_id", 99), ("equip_name", "SEQX"), ("roll", "X"), ("first_layer", 1), ("layer_no", 1),
-                 ("bar_no", 1), ("total_layer", 1)):  # a complete one-layer bar of another equipment
-        later[names.index(k)] = v
-    more = rows + [tuple(later)]
-    assert normalize.normalize(names, more, "test", f, in_progress_minutes=30)[1]["in_progress"] == []
-    assert len(normalize.normalize(names, more, "test", f, in_progress_minutes=90)[1]["in_progress"]) == 1
+    newest = max(r[names.index("time")] for r in rows)  # SEQ6 roll 23, its last bar stops at layer 64
+    assert timing.in_progress_minutes() == 20
+    for now, minutes, n in ((newest + timedelta(minutes=10), None, 1), (newest + timedelta(minutes=19), None, 1),
+                            (newest + timedelta(minutes=21), None, 0), (newest + timedelta(minutes=30), 40, 1)):
+        got = normalize.normalize(names, rows, "test", f, in_progress_minutes=minutes, now=now)[1]["in_progress"]
+        assert len(got) == n, (now, minutes, got)
+        assert all(g.startswith("SEQ6 23@") for g in got)
+    # without an injected clock (today is long after the seed): nothing is still stacking
+    assert normalize.normalize(names, rows, "test", f)[1]["in_progress"] == []
+
+
+def test_site_time_zone_conversion():
+    """time_utc = Time read in the site time zone (OccurredAtUtc is not UTC and is not read)."""
+    df = normalize.frame(["time"] + [k for k in ("equip_id", "equip_name", "roll", "bar_no", "layer_no", "total_layer",
+                                                  "first_layer", "index")],
+                         [(datetime(2026, 11, 1, 0, 30), 1, "E", "R", 1, 1, 1, 0, 1),
+                          (datetime(2026, 12, 31, 23, 59), 1, "E", "R", 1, 2, 1, 0, 2)], tz="Asia/Seoul")
+    assert list(df["time_utc"]) == [datetime(2026, 10, 31, 15, 30), datetime(2026, 12, 31, 14, 59)]
+    ph = normalize.frame(["time", "equip_id", "equip_name", "roll", "bar_no", "layer_no", "total_layer", "first_layer", "index"],
+                         [(datetime(2026, 11, 1, 0, 30), 1, "E", "R", 1, 1, 1, 0, 1)], tz="Asia/Manila")
+    assert ph["time_utc"].iloc[0] == datetime(2026, 10, 31, 16, 30)
