@@ -4,37 +4,27 @@
 
 **회사 확인 테스트 절차·결과 보고 양식·다음 작업: [COMPANY_TEST.md](COMPANY_TEST.md)**
 
-기준 시점: 2026-11-06 (v0.5 DB 연동, `feat/db-source`)
+기준 시점: 2026-11-07 (v0.5.0-rc3 준비, `feat/db-source`)
 
-## 오늘 저녁 이어서 하기 (2026-11-06 정리)
+## 지금 상태 (2026-11-07)
 
-**지금 상태 한 줄**: v0.5(DB 연동) 개발·릴리스 완료 → **회사에서 v0.5.0-rc2 를 부산 DB 로 테스트하는 중**. 다음 작업은 그 결과를 받아서 정한다.
+**한 줄**: rc3 코드·문서·리허설은 끝났다. **GitHub Actions 가 결제/지출 한도 문제로 작업을 시작하지 못해**(2026-11-06 저녁부터, "recent account payments have failed or your spending limit needs to be increased") CI 녹색 → 태그 → 릴리스 → `bundle/v0.5.0-rc3` 를 기다리는 중이다.
 
 | 항목 | 값 |
 |---|---|
-| 작업 브랜치 | `feat/db-source` (끝 커밋 `fc7cd8c`, 모두 push, main 병합 안 함) |
-| 회사 테스트 대상 | 태그 `v0.5.0-rc2` = `1084f7b` (release-gate 5개 녹색) |
-| 회사에서 받는 곳 | 첨부 다운로드가 막혀 있음 → 브랜치 **`bundle/v0.5.0-rc2`**(`6d595d3`, orphan, rc2 오프라인 묶음과 같은 내용) → Code → Download ZIP (비공개 저장소라 GitHub 로그인 필요): https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc2.zip |
-| 회사 절차 | [COMPANY_TEST.md](COMPANY_TEST.md) 1절 맨 위 "Docker 없이 실제 DB 로 바로 가는 순서" → 1-1~1-4(dbcheck) → 2절 → **4절 결과 양식** |
-| 개발 PC 테스트 DB | Docker `r2r-mssql`(:11433) 켜져 있음. 꺼져 있으면 `make db-up && make db-seed` |
+| 작업 브랜치 | `feat/db-source` (모두 push, main 병합 안 함) |
+| rc3 후보 커밋 | 브랜치 끝(`git log -1`) — 리허설은 이 커밋으로 만든 묶음(`v0.5.0-rc3-pre`)으로 했다 |
+| 회사 테스트 절차 | [COMPANY_TEST.md](COMPANY_TEST.md) **v3**(rc3). rc2 판은 `archive/COMPANY_TEST_v2_rc2.md` |
+| 회사에서 받는 곳 (만든 뒤) | 브랜치 `bundle/v0.5.0-rc3` → Code → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc3.zip |
+| 개발 PC 테스트 DB | Docker `r2r-mssql`(2022, :11433, `log.BarsData_scale` = 1일치)와 `r2r-mssql19`(2019, :11434, 시드 + 3시간 회사 규모). 2019 시작 명령은 `docker/compose.yml` 머리말 |
 
-**저녁에 시작할 때**: Claude 에게 "docs/STATUS.md 와 docs/COMPANY_TEST.md 를 읽고, 아래 회사 테스트 결과를 반영해 줘" + COMPANY_TEST 4절 양식(dbcheck 출력 포함, 비밀번호·측정값은 빼고).
+**결제 문제가 풀리면 할 일(순서)**: CI 다시 실행(`gh run rerun <id>` 또는 빈 커밋 없이 `gh workflow run ci --ref feat/db-source`) → release-gate 6개 작업 녹색(DB 는 2019·2022 둘 다) → `git tag -a v0.5.0-rc3 -m …` + `git push origin --tags` → `make bundle REF=v0.5.0-rc3 VERSION=v0.5.0-rc3` 와 `OFFLINE=1` → 프리릴리스(`gh release create` 가 500 이면 `gh api` 초안 → curl 첨부 → PATCH draft=false) → orphan 브랜치 `bundle/v0.5.0-rc3`(오프라인 묶음을 풀어 `.github/` 제거, `.gitignore` 는 dist·wheels 허용판, `make_bundle --check` 와 바이트 비교 후 push) → Download ZIP 주소 확인.
 
-**결과별 다음 작업**
+**rc3 리허설 (2026-11-07, 깨끗한 폴더 + Docker SQL Server 2019, 읽기 전용 계정)**: dbcheck 5단계 OK(SQL Server 2019, 암호화 확인 불가 = 참고, 필요 인덱스 3개 있음, 마진율 재현 100 %) → 1시간 로드 1.0 s(설비 1대 → ③ 자동 이동) → ④ 회사 Datum·마진율 표·다음 bar → ① 폼 기억·[다음 1시간 →] 병합 신규 5 → 같은 1시간 재추가 신규 0 / 갱신 0 / 중복 5 → ① 최근 로드 3건 → 닫힌 포트·끝 < 시작 오류 메시지. 리허설에서 찾은 문제 1건(④ 기준이 회사 Datum 대신 기존으로 열림) 고침(`fix(view)`).
 
-| 회사 결과 | 다음 작업 |
-|---|---|
-| dbcheck [1] TCP 실패 | IT 방화벽 요청(COMPANY_TEST 1-2 문구) — 코드 변경 없음 |
-| [2] 로그인 실패 | 계정·secrets.yaml(작은따옴표)·DB 이름 확인. TLS·인증서 오류면 드라이버 옵션 보강 → rc3 |
-| [3] 컬럼 매핑 차이 | 회사에서 sites.yaml `columns:` 로 바로 해결 가능. 차이를 받아 `config/sites.example.yaml` 기본값 갱신 |
-| [5] 카메라·AB·롤 해석이 다름 | dbcheck [5] 출력·④ 사진으로 `dbsource/normalize.py` 규칙 조정(D1 §15) → rc3 |
-| 로드·화면 오류 | 화면의 요청 ID + `data\logs\api.log` 해당 줄로 원인 → rc3 |
-| 느림·메모리 | 1시간/1일 행 수로 미리보기 상한·청크 크기 결정, "빠진 구간만 조회" 증분 앞당김 |
-| 모두 통과 | 하루 행 수·매핑을 기본값에 반영 → 사용자 승인 후 main 병합과 v0.5.0 |
+**rc3 회사 테스트 뒤 결과별 다음 작업**: COMPANY_TEST v3 6절.
 
-**rc3 를 만들게 되면 순서**(rc1·rc2 와 같음): 수정 → pytest·e2e → push → CI release-gate 5개 녹색 → `git tag -a v0.5.0-rcN` + `git push origin --tags` → `make bundle REF=… VERSION=…` 와 `OFFLINE=1` → 릴리스(※ `gh release create` 가 HTTP 500 이면 `gh api` 로 초안 → curl 로 첨부 → PATCH draft=false) → **회사용 `bundle/v0.5.0-rcN` orphan 브랜치도 같이 만든다**(묶음을 풀어 `.github/` 제거, 루트 `.gitignore` 는 dist·wheels 허용판, `frontend/.gitignore` 에 `!dist`, `make_bundle --check` 와 바이트 비교 후 push).
-
-**미구현(다음)**: 층 상세 GRADE/MARGIN 표시, ③ 여러 설비·모델 롤 집합, 층 단위 카메라 OFF 재적합, "빠진 구간만" 증분, 주기 자동 조회, ② 아래 설비 요약 패널, 시간 표시 토글.
+**미구현(다음)**: 층 단위 카메라 OFF 재적합, "빠진 구간만" 증분·캐시와 주기 자동 수집(5단계), ② 히트맵 모드와 설비 요약 패널, 시간 표시 토글.
 
 ---
 
@@ -152,7 +142,15 @@
   - 둘 다 엔진 캐시 키에 들어가지 않는다.
 - 문서 갱신: D1, D2, 설계서 8장과 부록 D(v0.3.4·v0.3.5), README.
 
-## feat/db-source 에서 끝난 것 (v0.5, 2026-11-05 ~ 11-06)
+## feat/db-source 에서 끝난 것 (v0.5, 2026-11-05 ~ 11-07)
+
+rc3 (2026-11-07, 부산 실측 반영 1~4단계):
+- 1단계 데이터 규칙: 롤 = EquipmentName·롤 코드·180분 연속성(FIRST_LAYER 미사용), bar 이어 붙이기(로드 순서 무관), 시간대(OccurredAtUtc 무시), 회사 Datum 기준, 회사 마진율·MARGIN·GRADE 재현, 최소 권한 계정, 회사 규모 시드.
+- 2단계 DB 조회: 분류된 오류(504·403·422·503·500 + 단계·경과·요청 ID), 연결 풀, PK 범위 다운로드(연결 1–3), 단계형 미리보기와 예상 시간, 설비 목록 캐시, 상태 줄, diag CLI, 다운로드/분석 시간 분리 표시.
+- 3단계 화면: ② 155대 규모(검색·정렬·묶기·가상 스크롤·미니맵, 막대 규칙 ◁▷·빗금·눈금·▲), 전역 롤 선택, ③ 설비 단위 ◀ ▶·여러 설비 구간·2줄 머리글, ④ 이전/다음 bar·마진율 표, 로드 후 자동 이동·최근 로드, 로드 폼 기억·[다음 1시간 →].
+- 4단계: dbcheck(encrypt·서버 이름·인덱스·--columns), CI 에 SQL Server 2019 추가, D1 §15·D2·README·COMPANY_TEST v3.
+
+rc1·rc2:
 
 - D0: 현 시스템 분석과 결정(PLAN_v2_db.md "D0 결정", 11/7 수정: 병합을 월요일 범위에 포함, 다른 사이트는 거부).
 - D1 백엔드: `barshape/dbsource/`(conn·sites·query·fetch·normalize), 포맷 `mssql_barsdata_v1`, 카메라 4·5·6점·OFF, AB_STACK 보정, DB Roll 롤, 스키마 v2, DB 로드 job(연결 → 미리보기 → 조회·다운로드 → 정규화 → 공용 단계, 행·MB·속도). 4점 회귀 불변(rc4 대비 max_abs_diff 0).
@@ -162,7 +160,7 @@
 
 ## 남은 일 / 다음에 할 것
 
-0. **v0.5.0-rc2 회사 테스트(11/9 월, 부산 DB)**: [COMPANY_TEST.md](COMPANY_TEST.md) 1~4절. 결과(4절 양식)로 컬럼 매핑 기본값·하루 행 수 상한·드라이버 옵션을 정한다. main 병합은 사용자 승인 후.
+0. **v0.5.0-rc3 회사 테스트(부산 DB)**: CI 결제 문제가 풀리고 rc3 를 낸 뒤 [COMPANY_TEST.md](COMPANY_TEST.md) v3. 결과(4절 양식)로 연결 수 기본값·하루 행 수 상한·`[확인필요]` 3건을 정한다. main 병합은 사용자 승인 후.
 
 1. 회사 PC 에서 rc4 를 새 폴더에 풀어 다시 테스트하고 결과를 반영한다. 실행 전 배너의 **프로젝트 폴더·데이터 폴더**를 확인한다(run.bat·태스크가 같은 폴더인지). 문제가 생기면 화면의 요청 ID 와 `data/logs/api.log` 를 받는다.
    - `inspect --header` / `--rows` 출력으로 D1 1-a `[확인필요]`(밑줄 뒤 공백, StackTime 형식, 행 끝 쉼표)를 확정한다.
