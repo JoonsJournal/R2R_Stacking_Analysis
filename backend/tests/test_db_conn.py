@@ -55,7 +55,8 @@ def target():
 def test_both_drivers_connect_encrypted(target, driver):
     r = conn.test(conn.with_driver(target, driver))
     assert r["ok"], r["error"]
-    assert r["driver"] == driver and r["server_version"].startswith("16.") and r["latency_ms"] >= 0
+    assert r["driver"] == driver and r["server_version"].split(".")[0] in ("15", "16") and r["latency_ms"] >= 0
+    assert r["server_name"] in ("SQL Server 2019", "SQL Server 2022") and r["encrypt"] == "prefer"
     assert r["encrypted"] is True  # the test server forces TLS
 
 
@@ -80,3 +81,14 @@ def test_python_tds_needs_a_ca_file_on_a_forced_tls_server(target):
     r = conn.test(conn.Target(host=target.host, port=target.port, user="sa", password=target.password,
                               driver="pytds"))
     assert not r["ok"] and "encryption" in r["error"].lower()
+
+
+def test_encrypt_require_and_off_on_a_forced_tls_server(target):
+    """encrypt: require → an encrypted session; off → the server (forceencryption = 1) refuses it."""
+    from dataclasses import replace
+    r = conn.test(replace(target, driver="pymssql", encrypt="require"))
+    assert r["ok"] and r["encrypted"] is True, r["error"]
+    off = conn.test(replace(target, driver="pymssql", encrypt="off"))
+    assert not off["ok"]
+    r = conn.test(replace(target, driver="pytds", encrypt="require"))  # with the CA file: encrypted
+    assert r["ok"] and r["encrypted"] is True, r["error"]

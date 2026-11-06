@@ -4,11 +4,16 @@
 
 Steps, each with OK / 실패 and what to do when it fails:
   1 TCP reach of host:port          (firewall / network)
-  2 login                           (driver, encryption, latency, server version — account, database, TLS)
+  2 login                           (driver, encryption against sites.yaml `encrypt:`, latency, server
+                                     version with its name: 15 = SQL Server 2019, 16 = 2022)
   3 table and columns               (INFORMATION_SCHEMA vs the sites.yaml `columns:` mapping and type hints)
+    + indexes                       (sys.indexes: listed, and the ones the loader's queries lean on —
+                                     informative: a missing one only slows a load)
   4 rows in the last hour / day     (NOLOCK; equipments and models of the last day)
   5 one sample bar                  (camera count, ENABLE share per channel, AB_STACK, TOTAL_LAYER —
                                      configuration values only, no measured values are printed)
+`--columns` (a new site, e.g. 필리핀): after steps 1–2, the table's columns and types and a proposed
+`columns:` block for sites.yaml (printed, never written).
 Exit code = number of the first failed step (0 = all OK, 10 = sites.yaml unreadable / no such site). The password is never printed: errors are
 scrubbed by dbsource.conn and the site is shown through Site.public().
 """
@@ -87,6 +92,108 @@ def _schema_table(site: sites.Site) -> tuple[str, str]:
     return tuple(site.table.split(".", 1)) if "." in site.table else ("dbo", site.table)  # type: ignore[return-value]
 
 
+# what the loader's queries lean on (dbsource.query / fetch): (what, first key, a key it must also hold, effect if missing)
+NEEDED_INDEXES = [
+    ("PK 범위 읽기 (로드 다운로드)", "index", None, "clustered PK 가 아니면 페이지 읽기가 느려짐"),
+    ("기간 조회 (미리보기·설비 목록)", "time", None, "미리보기·목록이 테이블 전체를 읽음"),
+    ("설비·롤 seek (설비 선택·롤 완결)", "equip_name", "roll", "설비를 골라 읽을 때 기간 전체를 읽음"),
+]
+
+
+def read_indexes(cur, s: sites.Site) -> dict[str, dict]:
+    """Indexes of the site table: name → {clustered, pk, keys [..], include [..]} (sys catalog, NOLOCK)."""
+    ix, ic, co = "sys.indexes", "sys.index_columns", "sys.columns"  # no aliases: query.assert_nolock reads FROM / JOIN <name> WITH (NOLOCK)
+    sql = (f"SELECT {ix}.name, {ix}.type_desc, {ix}.is_primary_key, {ic}.key_ordinal, {ic}.is_included_column, {co}.name "
+           f"FROM {ix} WITH (NOLOCK) "
+           f"JOIN {ic} WITH (NOLOCK) ON {ic}.object_id = {ix}.object_id AND {ic}.index_id = {ix}.index_id "
+           f"JOIN {co} WITH (NOLOCK) ON {co}.object_id = {ic}.object_id AND {co}.column_id = {ic}.column_id "
+           f"WHERE {ix}.object_id = OBJECT_ID(%s) ORDER BY {ix}.index_id, {ic}.is_included_column, {ic}.key_ordinal")
+    query.assert_nolock(sql)
+    cur.execute(sql, (s.table,))
+    out: dict[str, dict] = {}
+    for name, typ, pk, _ordinal, inc, col in cur.fetchall():
+        ix = out.setdefault(str(name), {"clustered": str(typ).upper() == "CLUSTERED", "pk": bool(pk), "keys": [], "include": []})
+        (ix["include"] if inc else ix["keys"]).append(str(col))
+    return out
+
+
+def indexes(cur, s: sites.Site, r: Report) -> dict | None:
+    """Lines under step 3: every index, then each one the loader needs — 있음 / 없음 (informative)."""
+    try:
+        ixs = read_indexes(cur, s)
+    except Exception as e:  # noqa: BLE001 — a read account may not see the catalog
+        r.line(f"    인덱스: 확인 불가 ({type(e).__name__} — 권한 없음일 수 있음, 참고)")
+        return None
+    if not ixs:
+        r.line("    인덱스: 확인 불가 (보이는 인덱스 없음 — 권한 없음일 수 있음, 참고)")
+        return None
+    r.line(f"    인덱스 {len(ixs)}개:")
+    for n, ix in ixs.items():
+        kind = "CLUSTERED" + (" PK" if ix["pk"] else "") if ix["clustered"] else ("PK" if ix["pk"] else "NONCLUSTERED")
+        r.line(f"      {n} ({kind}) 키 [{', '.join(ix['keys'])}]" + (f" INCLUDE [{', '.join(ix['include'])}]" if ix["include"] else ""))
+    up = lambda v: [x.upper() for x in v]  # noqa: E731
+    for what, first, also, effect in NEEDED_INDEXES:
+        c1, c2 = s.col(first).upper(), s.col(also).upper() if also else None
+        hit = [n for n, ix in ixs.items() if up(ix["keys"])[:1] == [c1] and (c2 is None or c2 in up(ix["keys"]))
+               and (first != "index" or ix["clustered"])]
+        if hit:
+            r.line(f"    필요 인덱스 {what}: 있음 ({hit[0]})")
+        else:
+            r.warn(f"필요 인덱스 {what}: 없음 — {effect} (DBA 에게 인덱스 요청, 동작은 함)")
+    return ixs
+
+
+def columns_report(site_id: str, config_dir: Path, out=None) -> int:
+    """--columns: the table's columns and types, and a `columns:` block proposed for sites.yaml."""
+    import difflib
+    r = Report(out)
+    try:
+        all_sites, _ = sites.load(config_dir)
+        s = next(x for x in all_sites if x.id == site_id)
+        full = sites.with_password(s, config_dir)
+    except (sites.SiteError, StopIteration) as e:
+        return r.fail(CONFIG, "설정 읽기", str(e) or f"sites.yaml 에 '{site_id}' 가 없습니다", ["먼저 dbcheck 를 매핑 없이 실행해 1·2단계 확인"])
+    try:
+        c, _ = conn.connect(full.target)
+    except conn.ConnectError as e:
+        return r.fail(2, "로그인", str(e)[:300], ["dbcheck 로 1·2단계부터 확인"])
+    try:
+        cur = c.cursor()
+        schema, tab = _schema_table(s)
+        sql = ("SELECT COLUMN_NAME, DATA_TYPE, NUMERIC_PRECISION, NUMERIC_SCALE, CHARACTER_MAXIMUM_LENGTH "
+               "FROM INFORMATION_SCHEMA.COLUMNS WITH (NOLOCK) WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s ORDER BY ORDINAL_POSITION")
+        query.assert_nolock(sql)
+        cur.execute(sql, (schema, tab))
+        rows = cur.fetchall()
+    finally:
+        c.close()
+    if not rows:
+        return r.fail(3, "테이블·컬럼", f"테이블 {s.table} 이 없거나 볼 권한이 없음", [f"sites.{site_id}.table 확인"])
+
+    def typ(t, p, sc, n):
+        t = str(t)
+        return f"{t}({p},{sc})" if t in ("decimal", "numeric") else f"{t}({'max' if n == -1 else n})" if n else t
+    have = {str(n).upper(): (str(n), typ(t, p, sc, ln)) for n, t, p, sc, ln in rows}
+    r.line(f"{s.table} 컬럼 {len(rows)}개:")
+    for n, t, p, sc, ln in rows:
+        r.line(f"  {n}: {typ(t, p, sc, ln)}")
+    r.line("")
+    r.line(f"sites.yaml 의 sites.{site_id}: 아래에 넣을 columns 후보 (이름이 같은 컬럼, ?? = 직접 확인):")
+    r.line("    columns:")
+    for key, col in s.columns.items():
+        got = have.get(col.name.upper())
+        if got:
+            r.line(f"      {key + ':':<13} {{name: {got[0]}, type: {got[1]}}}")
+        else:
+            near = difflib.get_close_matches(col.name.upper(), list(have), n=2, cutoff=0.6)
+            r.line(f"      {key + ':':<13} {{name: ??, type: {col.type}}}   # {col.name} 없음"
+                   + (f" — 비슷한 이름: {', '.join(have[x][0] for x in near)}" if near else ""))
+    fps = sorted(int(m) for m in {n[2:n.index('_')] for n in have if n.startswith('FP') and '_' in n} if m.isdigit())
+    r.line(f"    fp: {{count: {max(fps) if fps else '??'}}}   # FP 채널 {', '.join(f'FP{i}' for i in fps) or '없음'}")
+    r.line("고친 뒤: python -m barshape.dbcheck " + site_id)
+    return 0
+
+
 def check(site_id: str, config_dir: Path, out=None) -> int:
     r = Report(out)
     sy = config_dir / "sites.yaml"
@@ -133,7 +240,7 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
             todo.append(f"DB 이름 sites.{site_id}.database 확인 (계정에 그 DB 권한이 있는지)")
         if any(k in err.lower() for k in ("ssl", "tls", "certificate", "encrypt")):
             todo.append(f"TLS: pytds 는 sites.{site_id}.cafile 에 서버 인증서(CA) 경로가 필요할 수 있음 — "
-                        "pymssql 은 자동 협상")
+                        f"pymssql 은 자동 협상 (지금 encrypt: {s.target.encrypt}; require → prefer 로 바꿔 다시 시도)")
         if not todo:
             todo.append("드라이버별 오류(위)를 IT/DBA 에 전달 — 서버 이름·포트·계정 확인")
         return r.fail(2, "로그인", err[:400], todo)
@@ -152,10 +259,16 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
             return r.fail(2, "로그인", f"로그인은 됐지만 {s.table} 을 읽을 수 없음 — {type(e).__name__}: {msg}", [
                 f"계정에 {s.table} SELECT 권한이 있는지 DBA 확인", f"테이블 이름 sites.{site_id}.table 확인"])
         enc = {True: "암호화", False: "암호화 안 함", None: "암호화 확인 불가(권한 없음 — 참고)"}[res["encrypted"]]
-        r.ok(2, "로그인", f"드라이버 {res['driver']} · {enc} · {res['latency_ms']} ms · SQL Server {res['server_version']} · "
-                        f"{s.table} 1행 읽기 OK")
+        if res["encrypted"] is False and s.target.encrypt == "require":
+            return r.fail(2, "로그인", "encrypt: require 인데 세션이 암호화되지 않았습니다", [
+                "DBA 에게 서버 TLS 설정 확인, 또는 회사 규정이 허용하면 sites.yaml encrypt: prefer"])
+        name = res.get("server_name") or "버전 미상"
+        r.ok(2, "로그인", f"드라이버 {res['driver']} · {enc} (encrypt: {s.target.encrypt}) · {res['latency_ms']} ms · "
+                        f"{name} ({res['server_version']}) · {s.table} 1행 읽기 OK")
         if res["encrypted"] is False:
             r.warn("세션이 암호화되지 않았습니다 — 회사 보안 규정 확인(부산: 규정상 문제없음 확인됨)")
+        if res["encrypted"] is None and s.target.encrypt == "require":
+            r.line("    참고: 암호화 여부는 볼 수 없지만 encrypt: require 라 드라이버가 TLS 없이는 연결하지 않습니다")
         # 3 table / columns
         schema, tab = _schema_table(s)
         sql = ("SELECT COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WITH (NOLOCK) "
@@ -194,6 +307,7 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
                 "(FP 채널은 fp: {dx, dy, enable, count})", "고친 뒤 이 점검을 다시 실행하고 서버를 다시 시작"])
         r.ok(3, "테이블·컬럼", f"{s.table} · 컬럼 {len(have)}개 · 매핑 {len(need)}개 모두 있음, "
                               + (f"자료형 일치 {len(need) - len(notes)} · 참고 {len(notes)}" if notes else "자료형 일치"))
+        indexes(cur, s, r)
 
         # 4 rows in the last hour / day (site local time)
         now = datetime.now(ZoneInfo(s.tz)).replace(tzinfo=None)
@@ -255,6 +369,8 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
             r.line(f"    마진율 재현(회사 공식, {src.get('margin_variant')} 방향{' 자동 판정' if src.get('margin_auto') else ''}): "
                    f"오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
                    + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}% ({mg['n_grade']}층, E 제외)" if mg["grade_match"] is not None else ""))
+        elif len(raw.layer) and int(raw.layer.min()) > 20:
+            r.line(f"    마진율 재현: 이 bar 는 {int(raw.layer.min())}층부터라 1~20층(회사 Datum)이 없어 계산 불가")
         else:
             r.line("    마진율 재현: 비교할 DB 값(L/W_Margin1~6·L/W_MARGIN) 없음")
         for w in raw.warnings[:5]:
@@ -272,8 +388,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("site", help="sites.yaml 의 사이트 id (예: busan)")
     ap.add_argument("--config", default=os.environ.get("R2R_CONFIG_DIR") or str(ROOT / "config"),
                     help="sites.yaml · secrets.yaml 폴더 (기본: 프로젝트 config/ 또는 R2R_CONFIG_DIR)")
+    ap.add_argument("--columns", action="store_true", help="테이블 컬럼·자료형과 sites.yaml columns 후보 출력 (새 사이트)")
     a = ap.parse_args(argv)
-    raise SystemExit(check(a.site, Path(a.config)))
+    raise SystemExit(columns_report(a.site, Path(a.config)) if a.columns else check(a.site, Path(a.config)))
 
 
 if __name__ == "__main__":

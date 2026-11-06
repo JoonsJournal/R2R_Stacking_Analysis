@@ -17,8 +17,8 @@ const dsLabel = (d: DatasetInfo) => `${d.name}${d.source === 'db' ? ` · 사이�
 function StatusChip({ st, busy }: { st: SiteStatus | null; busy: boolean }) {
   if (busy || !st) return <span className="chip" data-testid="db-status">● 확인 중…</span>;
   return st.ok ? (
-    <span className="chip ok" data-testid="db-status" title={`${st.driver} · ${st.encrypted == null ? '암호화 확인 불가(권한 없음)' : st.encrypted ? '암호화' : '암호화 안 함'} · 확인 ${st.checked_at.replace('T', ' ')}`}>
-      <span style={{ color: 'var(--st-ok)' }}>●</span> 연결됨 · {st.latency_ms} ms · SQL Server {st.server_version?.split(' ')[0]}
+    <span className="chip ok" data-testid="db-status" title={`${st.driver} · ${st.encrypted == null ? '암호화 확인 불가(권한 없음)' : st.encrypted ? '암호화' : '암호화 안 함'}${st.encrypt ? ` (encrypt: ${st.encrypt})` : ''} · 확인 ${st.checked_at.replace('T', ' ')}`}>
+      <span style={{ color: 'var(--st-ok)' }}>●</span> 연결됨 · {st.latency_ms} ms · {st.server_name ?? 'SQL Server'} {st.server_version?.split(' ')[0]}
     </span>
   ) : (
     <span className="chip warn" data-testid="db-status" title={st.error ?? ''}>

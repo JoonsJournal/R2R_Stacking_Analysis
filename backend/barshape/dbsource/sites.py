@@ -17,7 +17,7 @@ from pathlib import Path
 import yaml
 
 from . import schema
-from .conn import Target
+from .conn import ENCRYPT, Target
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,7 @@ class Site:
         """What the screen may see: no user name, no password."""
         return {"id": self.id, "name": self.name, "country": self.country, "tz": self.tz, "host": self.target.host,
                 "port": self.target.port, "database": self.target.database, "table": self.table,
-                "driver": self.target.driver, "has_password": self.has_password, "warn_rows": self.warn_rows,
+                "driver": self.target.driver, "encrypt": self.target.encrypt, "has_password": self.has_password, "warn_rows": self.warn_rows,
                 "query_timeout_s": self.target.query_timeout}
 
 
@@ -119,9 +119,12 @@ def load(config_dir: Path) -> tuple[list[Site], str | None]:
             raise SiteError(f"sites.{sid}: host 가 없습니다")
         if "password" in s:
             raise SiteError(f"sites.{sid}: 비밀번호는 sites.yaml 에 두지 않습니다 — config/secrets.yaml 또는 R2R_DB_PW_{sid.upper()}")
+        enc = str(s.get("encrypt", "prefer")).strip().lower()
+        if enc not in ENCRYPT:
+            raise SiteError(f"sites.{sid}.encrypt: {enc!r} — require | prefer | off 중 하나 (기본 prefer)")
         t = Target(host=str(s["host"]), port=int(s.get("port", 1433)), database=str(s.get("database", "master")),
                    user=str(s.get("user", "")), driver=str(s.get("driver", "auto")), cafile=s.get("cafile"),
-                   validate_host=bool(s.get("validate_host", True)),
+                   validate_host=bool(s.get("validate_host", True)), encrypt=enc,
                    login_timeout=float(s.get("login_timeout", 5)), query_timeout=float(s.get("query_timeout", 120)))
         fp = {**DEFAULT_FP, **(s.get("fp") or {})}
         out.append(Site(id=sid, name=str(s.get("name", sid)), country=str(s.get("country", "")),

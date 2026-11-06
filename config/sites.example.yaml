@@ -13,6 +13,7 @@ sites:
     user: read-only-account-name    # [회사에서 입력] 조회 전용 계정 권장
     driver: auto                    # auto (pymssql → python-tds) | pymssql | pytds
     cafile: null                    # python-tds TLS 용 서버 인증서(CA) 경로, pymssql 은 불필요
+    encrypt: prefer                 # require (TLS 없으면 연결 안 함) | prefer (서버가 주면 TLS, 기본) | off
     table: log.BarsData
     # DB column names (generated from backend/barshape/dbsource/schema.py — measured types of the 부산
     # table, 2026-11-06): logical name -> {name, type}. Change only what differs at this site.
@@ -59,4 +60,5 @@ sites:
     database: database-name         # [회사에서 입력]
     user: read-only-account-name    # [회사에서 입력]
     driver: auto
+    encrypt: prefer
     table: log.BarsData
