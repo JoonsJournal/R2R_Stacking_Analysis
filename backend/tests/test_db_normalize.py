@@ -38,8 +38,10 @@ def test_roll_instances_layouts_and_counts(loaded):
     raws, rep, truth, _ = loaded
     assert rep["rows"] == truth["n_rows"] and rep["rolls"] == len(truth["rolls"])
     assert rep["bars"] == sum(len(r["bars"]) for r in truth["rolls"])
-    keys = {(r.equip, r.roll) for r in raws}
-    assert sum(1 for e, k in keys if e == "SEQ4" and k.startswith("1@")) == 3  # Roll '1' on three days = three rolls
+    pieces = normalize.roll_pieces(raws, normalize.gap_minutes())
+    assert len(pieces) == len(truth["rolls"])
+    assert sum(1 for p in pieces if p[0].equip == "SEQ4" and p[0].roll == "1") == 3  # Roll '1' on three days = three rolls
+    assert all(r.roll and "@" not in r.roll for r in raws)  # the bar carries the roll code; the roll id comes later
     by_eq = {e: v["cams"] for e, v in truth["equipments"].items()}
     assert all(r.src["layout"] == by_eq[r.equip] for r in raws)
     assert rep["layouts"] == {4: 24, 5: 15, 6: 12}
@@ -75,7 +77,7 @@ def test_ab_stacking_corrected_so_odd_and_even_line_up(loaded):
 def test_layers_keep_grade_and_three_margins_only(loaded):
     raws, _, _, _ = loaded
     r = raws[0]
-    assert set(r.extra) == {"db_index", "time_utc", "margin", "w_margin", "l_margin"} and r.grade is not None
+    assert set(r.extra) == {"db_index", "time_utc", "margin", "w_margin", "l_margin", "first_layer"} and r.grade is not None
     assert (r.time - r.extra["time_utc"] == np.timedelta64(9, "h")).all()
 
 
@@ -83,7 +85,7 @@ def test_layers_keep_grade_and_three_margins_only(loaded):
 def test_restart_short_bar_and_still_stacking_become_ng_segments(loaded):
     raws, _, _, _ = loaded
     segs = [s for r in raws for s in segments.split(r)]
-    restarted = [s for s in segs if s.equip == "SEQ4" and s.bar_no == 3 and s.roll.endswith("20261102T0800")]
+    restarted = [s for s in segs if s.equip == "SEQ4" and s.bar_no == 3 and s.roll == "1" and str(s.file_ts).startswith("2026-11-02")]
     assert [s.status for s in restarted] == ["ng", "valid"]
     short = [s for s in segs if s.flags.get("short_of_total")]
     assert sorted((s.equip, s.flags["short_of_total"][0]) for s in short) == [("SEQ5", 87), ("SEQ6", 64)]
@@ -95,18 +97,20 @@ def test_restart_short_bar_and_still_stacking_become_ng_segments(loaded):
 def test_roll_complete_keeps_whole_rolls_touching_the_period():
     site, truth = seeded()
     w = truth["window_day2"]
-    f = query.Filter(datetime.fromisoformat(w["from"]), datetime.fromisoformat(w["to"]))
+    f = query.Filter(datetime.fromisoformat(w["from"]), datetime.fromisoformat(w["to"]), boundary="roll_complete")
     c, _ = conn.connect(site.target)
     cur = c.cursor()
     names, rows = fetch.fetch(cur, site, f, query.preview(cur, site, f))
     c.close()
     raws, rep = normalize.normalize(names, rows, "test", f)
-    got = sorted({(r.equip, r.roll.split("@")[0], r.roll.split("@")[1]) for r in raws})
+    pieces = normalize.roll_pieces(raws, normalize.gap_minutes())
+    got = sorted((p[0].equip, p[0].roll, f"{min(r.time.min() for r in p).astype('datetime64[m]').item():%Y%m%dT%H%M}")
+                 for p in pieces)
     want = sorted((k.split("|")[0], k.split("|")[1], datetime.fromisoformat(k.split("|")[2]).strftime("%Y%m%dT%H%M"))
                   for k in w["rolls_complete"])
-    # step 2 reads only the instance windows: other days of the same Roll value are never read
-    assert got == want and rep["dropped_outside_period"] == 0
-    across = [r for r in raws if r.equip == "SEQ4" and r.roll.startswith("2@")]
+    # FIRST_LAYER is not used: the pair's other days are read too and dropped as rolls outside the period
+    assert got == want and rep["dropped_outside_period"] > 0
+    across = [r for r in raws if r.equip == "SEQ4" and r.roll == "2"]
     assert sorted(r.bar_no for r in across) == [1, 2, 3, 4, 5, 6]  # from bar 1 although it began on day 1
 
 

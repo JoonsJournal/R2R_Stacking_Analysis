@@ -1,20 +1,24 @@
-"""log.BarsData rows → RawFile (one per roll instance × BAR_NO), the same form a csv file produces,
-so segments, duplicates, indices, rolls and datasets work unchanged (docs/PLAN_v2_db.md 2.4–2.7).
+"""log.BarsData rows → RawFile (one per bar), the same form a csv file produces, so segments,
+duplicates, indices, rolls and datasets work unchanged (docs/PLAN_v2_db.md 2.4–2.7, D1 §15).
 
-Roll instance = (equipment, Roll) rows split at FIRST_LAYER = 1 (Roll values may repeat over time);
-roll id = "<Roll>@<first time YYYYMMDDTHHMM>". Rows before the first FIRST_LAYER of a pair are an
-instance marked head_cut. With the boundary "roll complete" only instances that touch the period
-are kept.
+Bars and rolls (부산 measurements, 2026-11-06). FIRST_LAYER has no usable meaning and BAR_NO /
+LAYER_NO = 1 do not mark a roll start: none of them is used (FIRST_LAYER is only kept per layer).
+  bar  = rows of one (EquipmentName, roll code, BAR_NO) in time order; a gap > roll_gap_minutes_db
+         (loader.json, 180) between two rows splits it (the same roll code used again later)
+  roll = bars of one (EquipmentName, roll code) in time order; a gap > roll_gap_minutes_db between a
+         bar's end and the next bar's start starts a new roll. The roll id ("<code>@<first time>") is
+         given by rolls.assign_rolls over the whole dataset, so loading and merging in pieces gives
+         the same rolls as one load (bars cut at a load boundary are joined by dbsource.stitch).
+Roll codes may repeat on several equipments — the equipment is always part of the key.
 
 Cameras (2.5): a channel exists when its ENABLE is 1 somewhere in the bar or its values are not all
 zero; the number of existing channels picks the layout (4 / 5 / 6). An existing channel with
 ENABLE = 0 on every row of the bar is off for the bar (left out of the fit); off on some rows only
-→ those layers are left out ("계산 불가", src.cam_off_layers) — per-layer refitting is "가능하면".
+→ those layers are left out ("계산 불가", src.cam_off_layers).
 
 AB stacking (2.6): AB_STACK_Y ≠ 0 → Y stacking, odd-layer Y += AB_STACK_Y; AB_STACK_X ∉ {0, 1} → X
-stacking, values already corrected. Values are corrected here, so the engine subtracts no design
-offset for this format. Odd / even = LAYER_NAME ('true' = odd; lenient spellings), else LAYER_NO.
-Layers keep GRADE, MARGIN, W_MARGIN, L_MARGIN only (D0 decision 8); MARGIN1~6 are not read.
+stacking, values already corrected (AB_STACK_X = 1 means nothing). Odd / even = LAYER_NAME ('true' =
+odd = A layer, 'false' = even = B; '' or unreadable → LAYER_NO).
 """
 
 from __future__ import annotations
@@ -52,71 +56,93 @@ def roll_key(roll: str, first: datetime) -> str:
     return f"{roll}@{pd.Timestamp(first):%Y%m%dT%H%M}"
 
 
-def frame(names: list[str], rows: list[tuple], tz: str = "Asia/Seoul") -> pd.DataFrame:
-    df = pd.DataFrame.from_records(rows, columns=names)
+def gap_minutes() -> float:
+    from ..dataset import loader_settings
+    return float(loader_settings().get("roll_gap_minutes_db", 180))
+
+
+def frame(names: list[str], rows, tz: str = "Asia/Seoul") -> pd.DataFrame:
+    df = rows.copy() if isinstance(rows, pd.DataFrame) else pd.DataFrame.from_records(rows, columns=names)
     df["time"] = pd.to_datetime(df["time"])
     # Time = site local time; OccurredAtUtc is the DB write time (not UTC) and is not read
     df["time_utc"] = df["time"].dt.tz_localize(tz, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC").dt.tz_localize(None)
     df["roll"] = df["roll"].astype(str).str.strip()
+    df["equip_name"] = df["equip_name"].astype(str).str.strip()
     for c in ("bar_no", "layer_no", "total_layer"):
         df[c] = pd.to_numeric(df[c], errors="coerce")
-    df["first_layer"] = df["first_layer"].fillna(0).astype(int).astype(bool)
-    return df.sort_values(["equip_id", "roll", "time", "index"], kind="stable").reset_index(drop=True)
+    if "first_layer" in df:
+        df["first_layer"] = df["first_layer"].fillna(0).astype(int).astype(bool)
+    return df.sort_values(["equip_name", "roll", "bar_no", "time", "index"], kind="stable").reset_index(drop=True)
 
 
-def instances(df: pd.DataFrame) -> pd.Series:
-    """Roll instance number per row within (equipment, Roll): +1 at every FIRST_LAYER row."""
-    return df.groupby(["equip_id", "roll"], sort=False)["first_layer"].cumsum()
+def bar_pieces(df: pd.DataFrame, gap_min: float) -> pd.Series:
+    """Piece number per row within (equipment, roll code, BAR_NO): +1 after a gap > gap_min."""
+    gap = df.groupby(["equip_name", "roll", "bar_no"], sort=False)["time"].diff() > pd.Timedelta(minutes=gap_min)
+    return gap.groupby([df["equip_name"], df["roll"], df["bar_no"]], sort=False).cumsum()
 
 
-def normalize(names: list[str], rows: list[tuple], site_id: str, f: Filter | None = None,
+def roll_pieces(raws: list[formats.RawFile], gap_min: float) -> list[list[formats.RawFile]]:
+    """Bars of one (equipment, roll code) in time order, split where bar end → next start > gap_min."""
+    out: list[list[formats.RawFile]] = []
+    by: dict[tuple, list[formats.RawFile]] = {}
+    for r in raws:
+        by.setdefault((r.equip, r.roll), []).append(r)
+    gap = np.timedelta64(int(gap_min * 60), "s")
+    for bars in by.values():
+        bars.sort(key=lambda r: (r.time.min(), r.bar_no))
+        cur, end = [], None
+        for r in bars:
+            if cur and r.time.min() - end > gap:
+                out.append(cur)
+                cur = []
+            cur.append(r)
+            end = r.time.max() if end is None or not cur[:-1] else max(end, r.time.max())
+        out.append(cur)
+    return out
+
+
+def normalize(names: list[str], rows, site_id: str, f: Filter | None = None,
               n_channels: int = 6, in_progress_minutes: float | None = None, tz: str = "Asia/Seoul",
-              now: datetime | None = None) -> tuple[list[formats.RawFile], dict]:
-    """(RawFiles, report). The report counts rolls, bars, head-cut and still-stacking rolls, camera
+              now: datetime | None = None, gap_min: float | None = None) -> tuple[list[formats.RawFile], dict]:
+    """(RawFiles, report). `rows`: tuples in `names` order or a DataFrame with those columns. The
+    report counts rolls, bars, head-cut (first bar number > 1) and still-stacking rolls, camera
     layouts and off channels, AB stacking kinds and LAYER_NAME / LAYER_NO disagreements.
-    A roll is still stacking when its last layer is newer than now − `in_progress_minutes`
-    (loader.json roll_in_progress_minutes, 20; `now` = site wall clock, injectable for tests)."""
+    Still stacking = the roll's last layer is newer than now − `in_progress_minutes` (loader.json
+    roll_in_progress_minutes, 20; `now` = site wall clock, injectable for tests)."""
     rep: dict = {"rows": len(rows), "rolls": 0, "bars": 0, "head_cut": [], "in_progress": [], "layouts": {},
                  "cam_off_bars": 0, "cam_off_layers": 0, "stacking": {}, "parity_name_unreadable": 0,
                  "parity_name_disagrees": 0, "dropped_outside_period": 0}
-    if not rows:
+    if not len(rows):
         return [], rep
+    gap_min = gap_minutes() if gap_min is None else gap_min
     df = frame(names, rows, tz)
-    df["inst"] = instances(df)
+    df["piece"] = bar_pieces(df, gap_min)
+    bars: list[formats.RawFile] = []
+    for (equip, roll, bar_no, _), b in df.groupby(["equip_name", "roll", "bar_no", "piece"], sort=False):
+        raw = _bar(b, site_id, str(equip), str(roll), int(bar_no), n_channels, rep)
+        if raw is not None:
+            eq_id = pd.to_numeric(b["equip_id"], errors="coerce").dropna() if "equip_id" in b else pd.Series(dtype=float)
+            raw.src["equip_id_db"] = int(eq_id.iloc[0]) if len(eq_id) else None
+            bars.append(raw)
     out: list[formats.RawFile] = []
-    t_max = df["time"].max()
-    for (eq_id, roll, inst), g in df.groupby(["equip_id", "roll", "inst"], sort=False):
-        first = g["time"].min()
-        last = g["time"].max()
-        if f is not None and f.boundary == "roll_complete" and (last < f.t_from or first > f.t_to):
-            rep["dropped_outside_period"] += len(g)
+    for piece in roll_pieces(bars, gap_min):
+        first = min(r.time.min() for r in piece)
+        last = max(r.time.max() for r in piece)
+        if f is not None and f.boundary == "roll_complete" and (last < np.datetime64(f.t_from) or first > np.datetime64(f.t_to)):
+            rep["dropped_outside_period"] += sum(r.src["rows"] for r in piece)
             continue
-        key = roll_key(roll, first)
-        head_cut = inst == 0 or not bool(g["first_layer"].any())
-        equip = str(g["equip_name"].iloc[0])
-        bars_here = []
-        for bar_no, b in g.groupby("bar_no", sort=True):
-            raw = _bar(b, site_id, equip, key, int(bar_no), n_channels, rep)
-            if raw is not None:
-                raw.src.update({"roll_head_cut": bool(head_cut), "equip_id_db": int(eq_id) if pd.notna(eq_id) else None})
-                out.append(raw)
-                bars_here.append(raw)
-        if not bars_here:
-            continue
+        out += piece
         rep["rolls"] += 1
-        if head_cut:
-            rep["head_cut"].append(f"{equip} {key}")
-        lastbar = max(bars_here, key=lambda r: r.bar_no)
-        total = lastbar.src.get("total_layer")
+        label = f"{piece[0].equip} {roll_key(piece[0].roll, first)}"
+        if min(r.bar_no for r in piece) > 1:
+            rep["head_cut"].append(label)
         if timing.in_progress(last, tz, now, in_progress_minutes):
-            rep["in_progress"].append(f"{equip} {key}")
-            for r in bars_here:
-                r.src["roll_in_progress"] = True
+            rep["in_progress"].append(label)
     rep["bars"] = len(out)
     return out, rep
 
 
-def _bar(b: pd.DataFrame, site_id: str, equip: str, key: str, bar_no: int, n_ch: int, rep: dict) -> formats.RawFile | None:
+def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch: int, rep: dict) -> formats.RawFile | None:
     b = b.sort_values(["time", "index"], kind="stable")
     n = len(b)
     dx = np.stack([pd.to_numeric(b[f"fp{i}_dx"], errors="coerce").to_numpy(float) for i in range(1, n_ch + 1)], axis=1)
@@ -175,18 +201,19 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, key: str, bar_no: int, n_ch:
     fpk = fp[keep]
     total = pd.to_numeric(b["total_layer"], errors="coerce").median()
     extra = {"db_index": b["index"].to_numpy(dtype=np.int64)[keep]}
-    for c in ("time_utc", "margin", "w_margin", "l_margin"):
+    for c in ("time_utc", "margin", "w_margin", "l_margin", "first_layer"):
         if c in b:
             extra[c] = (b[c].to_numpy(dtype="datetime64[us]") if c == "time_utc" else
+                        b[c].to_numpy(dtype=bool) if c == "first_layer" else
                         pd.to_numeric(b[c], errors="coerce").to_numpy(float))[keep]
     first_ts = pd.Timestamp(time.min()).to_pydatetime()
     src = {"source": "db", "site": site_id, "layout": layout, "ab_stack": [abx, aby], "stacking": stacking,
-           "total_layer": int(total) if pd.notna(total) else None, "first_layer_seen": bool(b["first_layer"].any()),
+           "total_layer": int(total) if pd.notna(total) else None,
            "cam_off": [ch for i, ch in enumerate(channels) if off_bar[i]], "cam_off_layers": cam_off_layers,
            "db_index": [int(b["index"].min()), int(b["index"].max())], "rows": int(n)}
-    name = f"{site_id}/{equip}/{key}/Bar{bar_no}"
+    name = f"{site_id}/{equip}/{roll}/Bar{bar_no}@{first_ts:%Y%m%dT%H%M%S}"
     return formats.RawFile(
         name=name, source=f"db:{name}", fmt=FMT, equip=equip, product=product, bar_no=bar_no, file_ts=first_ts,
         encoding="db", time_format="datetime2", row_order="asc", layer=layer, grade=grade, time=time, fp=fpk,
         channels=channels, active=active, content_hash=formats.content_hash(layer, fpk, grade, time),
-        warnings=warnings, site=site_id, roll=key, src=src, extra=extra)
+        warnings=warnings, site=site_id, roll=roll, src=src, extra=extra)

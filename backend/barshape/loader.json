@@ -9,6 +9,8 @@
   "roll_gap_basis": "idle",
   "_roll_gap_basis_note": "idle: previous segment end → next start; start: start → start (includes the stacking time of the previous bar)",
   "roll_split_on_bar_reset": false,
+  "roll_gap_minutes_db": 180,
+  "_roll_gap_db_note": "DB source: a gap longer than this between two bars of one (equipment, roll code) starts a new roll, and between two rows of one (equipment, roll code, BAR_NO) a new bar (measured: gaps inside a roll mostly < 15 min, 13 cases of 60–180 min per day, none > 180)",
   "roll_in_progress_minutes": 20,
   "_roll_in_progress_note": "DB source: a roll whose last layer is newer than (site wall clock − this many minutes) is 'still stacking'. 20: the DB shows rows up to 15 min late (measured 2026-11-06)",
   "_bar_reset_note": "a bar-number decrease only gets the flag 'bar 번호 리셋' unless this is true (bar numbers may reset daily [확인필요])",

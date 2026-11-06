@@ -21,6 +21,9 @@ async function form(page: Page, site: string, day: number, models = '') {
   await page.getByLabel('조회 시작').fill(DAY(day).from);
   await page.getByLabel('조회 끝').fill(DAY(day).to);
   await page.getByLabel('모델 (부분 일치').fill(models);
+  // the counts below are for whole rolls on both sides of midnight (advanced option); the default boundary
+  // "시각으로 자르기" joins cut bars instead — backend/tests/test_db_stitch.py
+  await page.getByLabel('롤 완결 (고급 · 시험 중)').check();
 }
 
 async function load(page: Page) {
@@ -37,6 +40,12 @@ async function finished(page: Page) {
 }
 
 test.describe.configure({ mode: 'serial' });
+
+// a failing step must not leave its dataset behind as everybody's default (later specs would open it)
+test.afterEach(async ({ request }) => {
+  const list = (await (await request.get('/api/datasets')).json()) as { id: string; name: string }[];
+  for (const d of list.filter((x) => x.name.startsWith('e2e-merge-'))) await request.delete(`/api/datasets/${d.id}`);
+});
 
 test('① add to an existing dataset: new / duplicate / updated counts, ② refreshes, another site refused', async ({ page }) => {
   test.skip(!(await dbOn(page)), 'test SQL Server not running');

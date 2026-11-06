@@ -51,8 +51,9 @@ export default function DbLoad() {
   const models = useMemo(() => modelText.split(',').map((m) => m.trim()).filter(Boolean), [modelText]);
   const [from, setFrom] = useState(() => today()[0]);
   const [to, setTo] = useState(() => today()[1]);
-  const [boundary, setBoundary] = useState<DbFilter['boundary']>((stored('db.boundary') as DbFilter['boundary']) ?? 'roll_complete');
-  useEffect(() => { store('db.boundary', boundary); }, [boundary]);
+  // default = 시각으로 자르기 (2026-11-06: rolls run for days, roll complete is an advanced option on trial)
+  const [boundary, setBoundary] = useState<DbFilter['boundary']>((stored('db.boundary2') as DbFilter['boundary']) ?? 'time');
+  useEffect(() => { store('db.boundary2', boundary); }, [boundary]);
   const filter: DbFilter = { from: `${from}:00`, to: `${to}:59`, equips, models, boundary };
   const [pv, setPv] = useState<DbPreview | null>(null);
   const [pvErr, setPvErr] = useState<string | null>(null);
@@ -181,11 +182,11 @@ export default function DbLoad() {
         </div>
         <div>
           <div className="small muted">00:00 경계</div>
-          <label className="small row" style={{ gap: 4 }} title="기간에 한 층이라도 걸친 롤은 bar 1 부터 마지막 bar 까지 전부 (시작 전 최대 3일)">
-            <input type="radio" name="db-boundary" checked={boundary === 'roll_complete'} onChange={() => setBoundary('roll_complete')} /> 롤 완결 (권장)
+          <label className="small row" style={{ gap: 4 }} title="기간 안의 행만. 경계에서 잘린 bar 는 다음 기간을 추가하면 이어 붙음">
+            <input type="radio" name="db-boundary" checked={boundary === 'time'} onChange={() => setBoundary('time')} /> 시각으로 자르기 (권장)
           </label>
-          <label className="small row" style={{ gap: 4 }} title="기간 안의 행만 — 잘린 bar 는 미완(NG)">
-            <input type="radio" name="db-boundary" checked={boundary === 'time'} onChange={() => setBoundary('time')} /> 시각으로 자르기
+          <label className="small row" style={{ gap: 4 }} title="기간에 걸친 롤을 앞뒤 최대 3일까지 전부 — 롤이 며칠씩 이어지면 매우 오래 걸릴 수 있음">
+            <input type="radio" name="db-boundary" checked={boundary === 'roll_complete'} onChange={() => setBoundary('roll_complete')} /> 롤 완결 (고급 · 시험 중)
           </label>
         </div>
       </div>

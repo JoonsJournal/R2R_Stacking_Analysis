@@ -36,7 +36,8 @@ def ds():
 def test_rolls_are_the_db_rolls(ds):
     data, raws, truth, _ = ds
     bf = data.bar_features
-    assert (bf["roll_id"] == bf["roll_db"]).all() and not bf["roll_estimated"].any()
+    # roll id = <roll code>@<first bar start of the roll piece> (pieces split by idle gaps > 180 min)
+    assert bf.apply(lambda r: r["roll_id"].startswith(f"{r['roll_db']}@"), axis=1).all() and not bf["roll_estimated"].any()
     assert bf.groupby("equip_id")["roll_id"].nunique().sum() == len(truth["rolls"])
     seq4 = sorted(bf[bf.equip_id == "SEQ4"].roll_id.unique())
     assert sum(r.startswith("1@") for r in seq4) == 3  # same Roll value, three rolls
@@ -70,7 +71,8 @@ def test_short_bars_are_ng_and_camera_flags_are_kept(ds):
 
 def test_an_off_corner_camera_is_estimated_from_the_other_three(ds):
     data, raws, _, meta = ds
-    base = next(r for r in raws if r.equip == "SEQ4" and r.bar_no == 2 and r.roll.endswith("20261103T0800"))
+    base = next(r for r in raws if r.equip == "SEQ4" and r.bar_no == 2 and r.roll == "1"
+                and str(r.time.min()).startswith("2026-11-03T08"))
     off = dataclasses.replace(base, active=[c for c in base.active if c != "FP3"],  # FP3 = TR in the 4-camera layout
                               src={**base.src, "cam_off": ["FP3"]}, content_hash="x" + base.content_hash[1:])
     one = dataset.ingest(dataset.empty("a", normalize.FMT), [base], meta, n_workers=1).bar_features.iloc[0]

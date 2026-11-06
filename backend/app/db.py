@@ -79,7 +79,7 @@ class DbFilter(BaseModel):
     to: datetime
     equips: list[str] = []
     models: list[str] = []  # partial match
-    boundary: str = Field("roll_complete", pattern="^(roll_complete|time)$")
+    boundary: str = Field("time", pattern="^(roll_complete|time)$")
 
     def query(self) -> query.Filter:
         try:

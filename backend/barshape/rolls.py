@@ -1,6 +1,7 @@
 """Roll assignment and layer-count consistency per equipment × product (D1 §5–6).
 
-A roll recorded by the source (DB `Roll`, column roll_db) is used as is. Else roll_map.csv takes
+A roll code recorded by the source (DB `Roll`, column roll_db) is used as is, split where the idle gap
+between two bars of that code > roll_gap_minutes_db (`db_roll_ids`). Else roll_map.csv takes
 priority (bar ranges, optionally per product). Otherwise, when segments have
 times, rolls are estimated in production order:
   - `roll_rule: "bar1"` (default): a new roll starts at every bar-number-1 file (the stacker numbers
@@ -23,6 +24,24 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+
+
+def db_roll_ids(g: pd.DataFrame, gap_minutes: float) -> pd.Series:
+    """'<code>@<first bar start YYYYMMDDTHHMM>' per segment: the bars of one roll code in time order,
+    a new roll after an idle gap > gap_minutes. Computed over all bars held, so the ids do not depend on
+    the order the pieces were loaded in."""
+    ids = pd.Series(index=g.index, dtype=object)
+    st = pd.to_datetime(g["start_time"])
+    en = pd.to_datetime(g["end_time"]).fillna(st)
+    gap = pd.Timedelta(minutes=gap_minutes)
+    for _, h in g.assign(_st=st, _en=en).groupby(g["roll_db"].astype(str), sort=False):
+        first = end = None
+        for idx, row in h.sort_values(["_st", "bar_id", "seg_no"]).iterrows():
+            if first is None or row["_st"] - end > gap:
+                first, end = row["_st"], row["_en"]
+            end = max(end, row["_en"])
+            ids[idx] = f"{row['roll_db']}@{first:%Y%m%dT%H%M}"
+    return ids
 
 
 def assign_rolls(g: pd.DataFrame, roll_map: pd.DataFrame, cfg: dict, overrides: dict | None = None) -> pd.DataFrame:
@@ -54,8 +73,9 @@ def assign_rolls(g: pd.DataFrame, roll_map: pd.DataFrame, cfg: dict, overrides: 
     out.loc[order, "bar_reset"] = reset
 
     if "roll_db" in g and g["roll_db"].notna().all() and len(g):
-        # DB source: the roll is a recorded fact (Roll@first time), never estimated or corrected
-        out["roll_id"] = g["roll_db"].astype(str)
+        # DB source: the roll code is a recorded fact, never estimated or corrected; one code is split into
+        # rolls where a bar's end → the next bar's start > roll_gap_minutes_db (the code used again later)
+        out["roll_id"] = db_roll_ids(g, float(cfg.get("roll_gap_minutes_db", 180)))
         out["roll_estimated"] = False
         return out
     if len(rm):

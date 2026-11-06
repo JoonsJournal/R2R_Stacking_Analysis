@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
 
+import pandas as pd
+
 from barshape import dataset, dedup, formats, segments
 
 from .. import aggregate
@@ -244,7 +246,7 @@ def run(job: Job) -> None:
 
 def db_source(job: Job) -> list[formats.RawFile]:
     """Stages connect → preview → fetch → normalize of a DB load (job.db: site + filter)."""
-    from barshape.dbsource import conn, fetch, normalize, query, sites
+    from barshape.dbsource import conn, fetch, normalize, query, sites, stitch
 
     from .. import paths
     site = sites.with_password(next(s for s in sites.load(paths.config_dir())[0] if s.id == job.db["site"]),
@@ -253,7 +255,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
     job.db["tz"] = site.tz
     f = query.Filter(t_from=datetime.fromisoformat(flt["from"]), t_to=datetime.fromisoformat(flt["to"]),
                      equips=tuple(flt.get("equips") or ()), models=tuple(flt.get("models") or ()),
-                     boundary=flt.get("boundary", "roll_complete"))
+                     boundary=flt.get("boundary", "time"))
     job.enter("connect", 1)
     job.step(0, current=f"{site.name} {site.target.host}:{site.target.port}")
     c, driver = conn.connect(site.target)
@@ -286,7 +288,17 @@ def db_source(job: Job) -> list[formats.RawFile]:
     finally:
         c.close()
     job.enter("normalize", 1)
-    raws, rep = normalize.normalize(names, rows, site.id, f, tz=site.tz)
+    # join with the bars the target dataset already holds (same equipment · roll code · BAR_NO): a bar cut
+    # at a load boundary becomes one bar again, whatever the order the periods were loaded in
+    new_rows = stitch.rows_frame(names, rows)
+    held = None
+    if job.dataset_id and not job.force_new and (store.registry.path(job.dataset_id) / "dataset.json").exists():
+        held = stitch.held_rows(store.registry.path(job.dataset_id))
+    work, rest = stitch.union(new_rows, held)
+    if held is not None and len(work) > len(new_rows):
+        job.log("info", f"이어 붙이기: 데이터셋에 있던 같은 bar 의 {len(work) - len(new_rows):,}행과 합쳐 정규화")
+    job.db["db_rows"] = pd.concat([rest, work], ignore_index=True) if held is not None else work
+    raws, rep = normalize.normalize(names, work, site.id, f, tz=site.tz)
     job.db["report"] = rep
     job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
     for k, msg in (("head_cut", "앞이 잘린 롤"), ("in_progress", "아직 적층 중인 롤")):
@@ -399,7 +411,12 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
                 name = f"{job.new_dataset_name}_{fmt}"
             base = dataset.empty(name, fmt)
             job.log("info", f"새 데이터셋 '{name}' ({fmt})")
-        res = dedup.dedup(cand, base.existing_files(), reg.hashes_elsewhere(base.info["id"]), job.overrides)
+        if job.source == "db":
+            from barshape.dbsource import normalize as db_normalize
+            from barshape.dbsource import stitch
+            res = stitch.dedup_db(cand, base.segments, db_normalize.gap_minutes())
+        else:
+            res = dedup.dedup(cand, base.existing_files(), reg.hashes_elsewhere(base.info["id"]), job.overrides)
         for d in res.duplicates:
             job.log("dup", f"중복 — {d['same_as']} 와 같은 내용, 하나만 사용", d["source"])
             job.files.append(_file_row(d["source"], "duplicate", f"같은 내용: {d['same_as']}"))
@@ -425,7 +442,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
             elif any(r.content_hash in {o["content_hash"] for o in c["options"]} for c in res.conflicts):
                 job.files.append(_file_row(r.source, "conflict_dropped", "충돌: 다른 버전 채택", r))
         targets.append((base, res))
-        n_upd = len(res.replace_hashes)
+        n_upd = getattr(res, "n_updated", len(res.replace_hashes))
         job.merge = {"new": len(res.accepted) - n_upd, "updated": n_upd,
                      "skipped": len(res.already_loaded) + len(res.duplicates)}
         if base.info.get("files"):
@@ -471,6 +488,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
                      "n_new": len(res.accepted), "source": job.source}
             if job.source == "db":
                 new.info.update(source="db", site=job.db["site"], tz=job.db.get("tz"))
+                new.db_rows = job.db.get("db_rows", new.db_rows)
                 entry.update(filter=job.db["filter"], rows=(job.db.get("preview") or {}).get("rows"))
                 if job.db.get("margin_detail_columns") is not None:
                     new.info["margin_detail_columns"] = job.db["margin_detail_columns"]
@@ -480,6 +498,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
             dataset.save(new, reg.root)
         main_ds = new
         job.step(i, current=new.info["name"])
+    job.db.pop("db_rows", None)  # saved with the dataset; not kept in the job
     if main_ds is not None and main_ds.info.get("files"):
         if (reg.path(main_ds.info["id"]) / "dataset.json").exists():
             reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last

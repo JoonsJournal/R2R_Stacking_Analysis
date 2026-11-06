@@ -35,7 +35,7 @@ LOADER_SETTINGS_PATH = Path(__file__).with_name("loader.json")
 SEG_COLUMNS = ["uid", "label", "status", "equip_id", "product", "bar_id", "file_ts", "seg_no", "n_segments",
                "start_time", "end_time", "source", "content_hash", "identity", "n_layers", "flags",
                "channels", "active_fp", "encoding", "time_format", "roll_db", "src"]
-EXTRA_LAYER_COLUMNS = ("db_index", "time_utc", "margin", "w_margin", "l_margin")  # DB source only
+EXTRA_LAYER_COLUMNS = ("db_index", "time_utc", "margin", "w_margin", "l_margin", "first_layer")  # DB source only
 NG_EXCLUDED = "NG 세그먼트: 진단용 지수만 (epoch·풀링·추세·설비 통계 제외)"
 
 
@@ -287,6 +287,7 @@ class Data:
     layer_disp: pd.DataFrame = field(default_factory=pd.DataFrame)
     epoch_table: pd.DataFrame = field(default_factory=pd.DataFrame)
     rolls_override: dict = field(default_factory=dict)  # rolls_override.json (manual roll corrections)
+    db_rows: pd.DataFrame = field(default_factory=pd.DataFrame)  # DB source: the rows the bars were built from (stitch)
 
     @property
     def fmt(self) -> str:
@@ -385,7 +386,7 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
     layers = pd.concat([old_lay, *lay_frames], ignore_index=True) if lay_frames else old_lay.reset_index(drop=True)
     info = {**data.info, "files": [f for f in data.info.get("files", []) if f["content_hash"] not in remove_hashes] + files,
             "updated": datetime.now().isoformat(timespec="seconds")}
-    new = Data(info, segs_df, layers, rolls_override=dict(data.rolls_override))
+    new = Data(info, segs_df, layers, rolls_override=dict(data.rolls_override), db_rows=data.db_rows)
 
     key = engine_key(meta, data.fmt)
     full = recompute_all or data.info.get("cache_key") != key or data.bar_features.empty
@@ -455,7 +456,7 @@ def regroup(data: Data, meta: io.Meta, overrides: dict, equips: list[str] | None
     reference, mismatch and pooling flags follow; epochs are recomputed but do not depend on rolls."""
     clean = {k: v for k, v in overrides.items() if v not in (None, [], "")}
     new = Data({**data.info, "updated": datetime.now().isoformat(timespec="seconds")}, data.segments, data.layers,
-               data.bar_features, data.layer_disp, data.epoch_table, rolls_override=clean)
+               data.bar_features, data.layer_disp, data.epoch_table, rolls_override=clean, db_rows=data.db_rows)
     if len(data.bar_features):
         new.bar_features, new.epoch_table = group(data.bar_features, meta, equips,
                                                   data.epoch_table if equips is not None else None, clean)
@@ -472,7 +473,7 @@ def refresh(data: Data, meta: io.Meta, **kw) -> Data:
 # ---------------------------------------------------------------- persistence
 
 ROLLS_OVERRIDE = "rolls_override.json"
-TABLES = ("segments", "layers", "bar_features", "layer_disp", "epoch_table")
+TABLES = ("segments", "layers", "bar_features", "layer_disp", "epoch_table", "db_rows")
 
 
 def _for_parquet(df: pd.DataFrame) -> pd.DataFrame:

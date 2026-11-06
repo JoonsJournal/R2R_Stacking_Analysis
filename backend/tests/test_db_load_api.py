@@ -73,11 +73,12 @@ def test_db_load_makes_a_site_dataset_with_db_rolls(client):
     ds_id = s["summary"]["dataset_id"]
     info = next(d for d in c.get("/datasets").json() if d["id"] == ds_id)
     assert info["source"] == "db" and info["site"] == "test" and info["schema_version"] == 2
-    assert info["name"] == "test 2026-11-03~2026-11-03" and info["uploads"][0]["filter"]["boundary"] == "roll_complete"
+    assert info["name"] == "test 2026-11-03~2026-11-03" and info["uploads"][0]["filter"]["boundary"] == "time"
     eqs = c.get(f"/equipments?dataset={ds_id}").json()
     assert sorted(e["equip_id"] for e in eqs) == ["SEQ4", "SEQ5", "SEQ6"]
     m = c.get(f"/equipments/SEQ4/matrix?dataset={ds_id}&product=MODEL-Y").json()
-    assert m["roll_source"] == "db" and any(r["roll_id"].startswith("2@20261102T2310") for r in m["rows"])
+    # time boundary: the roll across midnight is held from 00:00 here (its 11/2 part joins when loaded)
+    assert m["roll_source"] == "db" and any(r["roll_id"].startswith("2@20261103T0000") for r in m["rows"])
     # the same period again: nothing new (duplicates by content), the dataset unchanged
     again = _wait(c, c.post("/sites/test/load", json={**DAY2, "dataset": ds_id}).json()["job_id"])
     assert again["status"] == "done" and again["summary"]["n_valid_bars"] == 0 and again["summary"]["n_already_loaded"] > 0
@@ -115,8 +116,8 @@ def test_merge_counts_new_updated_skipped_and_checks(client, monkeypatch):
     n_bars = lambda rolls: sum(len(r["bars"]) for r in rolls)  # noqa: E731
     touching = lambda w: [r for r in truth["rolls"] if r["first_time"] <= w["to"] and r["last_time"] >= w["from"]]  # noqa: E731
 
-    def load(w, **kw):
-        s = _wait(c, c.post("/sites/merge/load", json={**w, **kw}).json()["job_id"])
+    def load(w, **kw):  # roll complete: whole rolls on both sides of midnight (the time boundary: test_db_stitch)
+        s = _wait(c, c.post("/sites/merge/load", json={**w, "boundary": "roll_complete", **kw}).json()["job_id"])
         assert s["status"] == "done", s["error"]
         return s
     s = load({**DAY1, "models": ["MODEL-Y"]}, new_dataset=True)

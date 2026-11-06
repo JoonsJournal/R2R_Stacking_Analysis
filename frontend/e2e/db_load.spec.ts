@@ -2,6 +2,12 @@
 // running): site status, catalogue, presets, preview, load with transfer progress → a site dataset.
 import { expect, type Page, test } from '@playwright/test';
 
+// a failing step must not leave its dataset behind as everybody's default
+test.afterEach(async ({ request }) => {
+  const list = (await (await request.get('/api/datasets')).json()) as { id: string; name: string }[];
+  for (const d of list.filter((x) => x.name.startsWith('e2e-db-'))) await request.delete(`/api/datasets/${d.id}`);
+});
+
 async function dbOn(page: Page) {
   const r = await page.request.get('/api/sites');
   return ((await r.json()) as { sites: unknown[] }).sites.length > 0;

@@ -276,7 +276,7 @@ def _timeline(metric: str) -> dict:
                 "shape_counts": kinds,
                 "layouts": sorted({s.get("layout") for s in src if s.get("layout")}),
                 "cam_off": int(sum(bool(s.get("cam_off") or s.get("cam_off_layers")) for s in src)),
-                "head_cut": any(s.get("roll_head_cut") for s in src),
+                "head_cut": int(h["bar_id"].min()) > 1 if "roll_db" in h and h["roll_db"].notna().all() else False,  # roll start not held
                 "in_progress": False,  # set per call in timeline()
             })
         rolls_.sort(key=lambda r: r["start"] or "")
