@@ -255,19 +255,25 @@ def parse_time(values: pd.Series, candidates: list[dict]) -> tuple[np.ndarray, s
 
 
 def content_hash(layer: np.ndarray, fp: np.ndarray, grade, time) -> str:
-    """SHA-256 of the normalised data rows: independent of header, blank rows, line endings, row order."""
-    def text(v) -> pd.Series:  # missing values as "" (pandas 3 keeps NaN through astype(str))
-        return pd.Series(v, dtype=object).map(lambda x: "" if x is None or (isinstance(x, float) and np.isnan(x)) else str(x))
-    cols = [pd.Series(layer).astype(str)]
+    """SHA-256 of the normalised data rows: independent of header, blank rows, line endings, row order.
+
+    Rows "layer,grade,v1,…,vn,time" (values with 6 decimals, missing grade / time as ""), sorted, joined by
+    newlines — built with numpy string operations (the same text as the former per-value pandas version)."""
+    n = len(layer)
+    cols = [np.asarray(layer).astype(str)]
     if grade is not None:
-        cols.append(text(grade))
-    flat = fp.reshape(len(layer), -1)
+        g = np.asarray(grade, dtype=object)
+        cols.append(np.array(["" if x is None or (isinstance(x, float) and np.isnan(x)) else str(x) for x in g], dtype=str)
+                    if g.size else np.array([], dtype=str))
+    flat = np.round(np.asarray(fp, dtype=float).reshape(n, -1), 6)
     for j in range(flat.shape[1]):
-        cols.append(pd.Series(np.round(flat[:, j], 6)).map(lambda x: format(x, ".6f")))
+        cols.append(np.char.mod("%.6f", flat[:, j]))
     if time is not None:
-        cols.append(pd.Series(time).astype(str).fillna(""))
-    rows = sorted(",".join(t) for t in zip(*cols))
-    return hashlib.sha256("\n".join(rows).encode()).hexdigest()
+        cols.append(pd.Series(time).astype(str).fillna("").to_numpy(dtype=str))
+    rows = cols[0]
+    for c in cols[1:]:
+        rows = np.char.add(np.char.add(rows, ","), c)
+    return hashlib.sha256("\n".join(sorted(rows.tolist())).encode()).hexdigest()
 
 
 def _row_order(layer: np.ndarray) -> str:

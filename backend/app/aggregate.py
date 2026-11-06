@@ -210,14 +210,18 @@ def heatmap(eq: str, product: str, param: str, bin_layers: int) -> dict:
     return out
 
 
-def precompute(equips: list[str] | None = None, progress=None) -> int:
-    """Pre-aggregate ribbons (all metrics), default pooled trends and the t heatmap (stage 7)."""
+def precompute(equips: list[str] | None = None, progress=None, pause=None) -> int:
+    """Pre-aggregate ribbons (all metrics), default pooled trends and the t heatmap (stage 7).
+    pause(): while it is true (a load runs), wait before the next (equipment, model) pair."""
+    import time as _time
     bf = store.bf
     if bf.empty:
         return 0
     pairs = [(e, p) for (e, p), _ in bf.groupby(["equip_id", "product"]) if equips is None or e in equips]
     n = 0
     for i, (eq, product) in enumerate(pairs):
+        while pause is not None and pause():
+            _time.sleep(0.5)
         for metric in METRICS:
             ribbon(eq, product, metric)
         for metric, k in PREFETCH_POOLED:

@@ -24,9 +24,11 @@ KEY = ["equip_name", "roll", "bar_no"]
 def rows_frame(names: list[str], rows: list[tuple]) -> pd.DataFrame:
     """DB rows as a frame with logical column names; decimals as floats (parquet-safe)."""
     df = pd.DataFrame.from_records(rows, columns=names)
-    for c in df.columns:
-        if df[c].dtype == object and df[c].map(lambda v: isinstance(v, Decimal)).any():
-            df[c] = pd.to_numeric(df[c], errors="coerce")
+    for c in df.columns:  # decimal(7,3) columns come as Decimal: look at the first value only (fast)
+        if df[c].dtype == object:
+            first = df[c].dropna()
+            if len(first) and isinstance(first.iloc[0], Decimal):
+                df[c] = pd.to_numeric(df[c], errors="coerce")
     if len(df):
         df["equip_name"] = df["equip_name"].astype(str).str.strip()
         df["roll"] = df["roll"].astype(str).str.strip()

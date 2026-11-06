@@ -14,9 +14,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 import shutil
 import uuid
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import lru_cache
@@ -150,18 +152,42 @@ def analyze_all(jobs: list[tuple], n_workers: int = 0, progress: Callable[[int, 
             if progress:
                 progress(i + 1, n, j[0].label)
         return out
-    with ProcessPoolExecutor(max_workers=n_workers) as ex:
+    ex = _pool(n_workers)
+    try:
         futs = {ex.submit(_analyze_job, j): i for i, j in enumerate(jobs)}
+    except BrokenProcessPool:  # a worker died earlier: a fresh pool
+        _POOLS.pop(n_workers, None)
+        ex = _pool(n_workers)
+        futs = {ex.submit(_analyze_job, j): i for i, j in enumerate(jobs)}
+    try:
         for done, fut in enumerate(as_completed(futs), 1):
             if cancelled and cancelled():
-                for f in futs:
-                    f.cancel()
                 raise InterruptedError
             i = futs[fut]
             out[i] = fut.result()
             if progress:
                 progress(done, n, jobs[i][0].label)
+    except BaseException:
+        for f in futs:
+            f.cancel()
+        if not isinstance(_POOLS.get(n_workers), ProcessPoolExecutor) or any(
+                f.exception() is not None and isinstance(f.exception(), BrokenProcessPool) for f in futs if f.done() and not f.cancelled()):
+            _POOLS.pop(n_workers, None)
+        raise
     return out
+
+
+# worker pools kept between loads: starting and stopping one cost ≈ 2 s per load (spawn of 8 processes)
+_POOLS: dict[int, ProcessPoolExecutor] = {}
+_POOLS_LOCK = threading.Lock()
+
+
+def _pool(n_workers: int) -> ProcessPoolExecutor:
+    with _POOLS_LOCK:
+        ex = _POOLS.get(n_workers)
+        if ex is None:
+            ex = _POOLS[n_workers] = ProcessPoolExecutor(max_workers=n_workers)
+        return ex
 
 
 # ---------------------------------------------------------------- grouping (equipment × product)

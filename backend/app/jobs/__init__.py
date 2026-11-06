@@ -534,9 +534,22 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
         if (reg.path(main_ds.info["id"]) / "dataset.json").exists():
             reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last
         v = store.activate(main_ds)
-        job.step(len(results), current="리본·풀링·히트맵 사전 집계")
-        with store.using(v):
-            aggregate.precompute(affected if (affected := _affected(results)) is not None else None)
+        affected = _affected(results)
+        if job.source == "db":
+            # 153 equipments × ribbons / pooled / heatmap / matrix took 30 of 38 s for one hour at company scale:
+            # the load is done when the data is saved; the screens compute on demand and this fills the cache
+            def warm(v=v, eqs=affected, me=job.id):
+                try:
+                    with store.using(v):  # yields to any later load (it slowed the next load 3× otherwise)
+                        aggregate.precompute(eqs, pause=lambda: any(j != me for j in jobs.queue))
+                except Exception:  # noqa: BLE001 — a cache warm-up only
+                    pass
+            threading.Thread(target=warm, daemon=True, name=f"precompute-{job.id}").start()
+            job.log("info", "사전 집계(리본·풀링·히트맵)는 뒤에서 계속 — 화면은 바로 열 수 있음")
+        else:
+            job.step(len(results), current="리본·풀링·히트맵 사전 집계")
+            with store.using(v):
+                aggregate.precompute(affected)
 
     # 9) summary
     job.enter("done", 1)
