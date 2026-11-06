@@ -120,10 +120,12 @@ test('① after a load: one equipment moves to ③ by itself, several to ② unl
   await expect(page.getByTestId('recent-detail')).toContainText('설비 1대');
   await expect(page.getByTestId('recent-detail')).toContainText('마진율 재현');
   // several equipments with "항상 ③": ③
-  await page.getByLabel('조회 시작').fill('2026-11-03T00:00'); // the form opens on today again
-  await page.getByLabel('조회 끝').fill('2026-11-03T23:59');
+  // the form of this site comes back as it was left (this browser): period, equipments
+  await expect(page.getByLabel('조회 시작')).toHaveValue('2026-11-03T00:00');
+  await expect(page.getByLabel('조회 끝')).toHaveValue('2026-11-03T23:59');
+  await expect(page.getByTestId('form-memo')).toBeVisible();
+  await expect(page.getByRole('group', { name: '설비' }).getByLabel('SEQ5')).toBeChecked();
   await page.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check();
-  await page.getByRole('group', { name: '설비' }).getByLabel('SEQ5').check();
   await page.getByRole('combobox', { name: '추가할 데이터셋' }).selectOption('new'); // the default is now the one just loaded
   await page.getByLabel('DB 데이터셋 이름').fill(`e2e-db-${Date.now()}`);
   await page.getByRole('button', { name: '로드', exact: true }).click();
@@ -133,4 +135,12 @@ test('① after a load: one equipment moves to ③ by itself, several to ② unl
   await page.getByLabel('로드 후 항상 ③ 롤 보기').check();
   await page.getByRole('button', { name: '지금 이동' }).click();
   await expect(page).toHaveURL(/\/roll\//);
+  // [다음 1시간 →]: start = the end + 1 s, end = start + 1 h − 1 s, and the preview starts
+  await page.getByRole('navigation', { name: '분석 단계' }).getByRole('link', { name: '데이터 로드' }).click();
+  await expect(page.getByTestId('db-status')).toContainText('연결됨', { timeout: 15_000 });
+  await page.getByTestId('next-hour').click();
+  await expect(page.getByLabel('조회 시작')).toHaveValue('2026-11-04 00:00:00');
+  await expect(page.getByLabel('조회 끝')).toHaveValue('2026-11-04 00:59:59');
+  await expect(page.getByTestId('db-preview')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('cut-note')).toHaveCount(0); // long before now − 20 min
 });

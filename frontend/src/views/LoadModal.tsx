@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { formLoadedInto } from '../lib/dbForm';
 import { store, stored, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
 import { STALL_S, useStall } from '../lib/stall';
@@ -43,7 +44,7 @@ export function LoadModal() {
         es.close();
         if (s.status === 'done') {
           awayAtDone.current = !!useUI.getState().loadJob?.minimized;
-          if (s.source === 'db' && s.site && s.summary?.dataset_id) store(`db.last.${s.site}`, s.summary.dataset_id); // ① default target
+          if (s.source === 'db' && s.site && s.summary?.dataset_id) formLoadedInto(s.site, s.summary.dataset_id); // ① default target
           bump(); // the dataset list changed → refetch
           // the uploader goes on with what they loaded (only this browser: others keep their choice)
           const id = s.summary?.dataset_id;

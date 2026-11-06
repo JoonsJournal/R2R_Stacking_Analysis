@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseInput, preset, siteParts } from './period';
+import { nextHour, parseInput, preset, siteParts } from './period';
 
 const KST = 'Asia/Seoul';
 const at = (iso: string) => new Date(iso); // instants in UTC; the site clock is KST (UTC+9)
@@ -37,5 +37,28 @@ describe('24-hour input', () => {
   it('refuses 오전/오후 and impossible values', () => {
     for (const bad of ['2026-11-03 오전 12:01', '2026-11-03 24:00', '2026-02-30 10:00', '2026-11-03 10:60', '11/03/2026 10:00', ''])
       expect(parseInput(bad)).toBeNull();
+  });
+});
+
+describe('[다음 1시간 →]', () => {
+  const later = new Date('2026-12-31T00:00:00Z'); // far after every case below (no cut)
+  it('on the hour: 08:00:00–08:59:59 → 09:00:00–09:59:59', () => {
+    expect(nextHour('2026-11-05 08:59:59', 'Asia/Seoul', later)).toEqual({ from: '2026-11-05 09:00:00', to: '2026-11-05 09:59:59', cut: false });
+  });
+  it('off the hour: end 08:30:15 → 08:30:16–09:30:15', () => {
+    expect(nextHour('2026-11-05 08:30:15', 'Asia/Seoul', later)).toEqual({ from: '2026-11-05 08:30:16', to: '2026-11-05 09:30:15', cut: false });
+  });
+  it('over midnight and a month end', () => {
+    expect(nextHour('2026-11-05 23:59:59', 'Asia/Seoul', later)).toEqual({ from: '2026-11-06 00:00:00', to: '2026-11-06 00:59:59', cut: false });
+    expect(nextHour('2026-11-30 23:59:59', 'Asia/Seoul', later)).toEqual({ from: '2026-12-01 00:00:00', to: '2026-12-01 00:59:59', cut: false });
+  });
+  it('past "now − 20 min": cut there (진행 중 구간), nothing when the start is past it', () => {
+    const now = new Date('2026-11-09T01:30:00Z'); // 10:30:00 KST → limit 10:10:00
+    expect(nextHour('2026-11-09 09:59:59', 'Asia/Seoul', now)).toEqual({ from: '2026-11-09 10:00:00', to: '2026-11-09 10:10:00', cut: true });
+    expect(nextHour('2026-11-09 10:10:00', 'Asia/Seoul', now)).toBeNull();
+    expect(nextHour('2026-11-09 08:59:59', 'Asia/Seoul', now)).toEqual({ from: '2026-11-09 09:00:00', to: '2026-11-09 09:59:59', cut: false });
+  });
+  it('an unreadable end gives nothing', () => {
+    expect(nextHour('2026-11-09 오전 9:00', 'Asia/Seoul', later)).toBeNull();
   });
 });

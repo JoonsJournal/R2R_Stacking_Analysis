@@ -6,7 +6,8 @@ import { LoadState } from '../components/LoadState';
 import { ConfirmDialog } from '../components/Notice';
 import { useAsync } from '../hooks';
 import { store, stored } from '../lib/nav';
-import { parseInput, preset, PRESETS, type PresetKind } from '../lib/period';
+import { readForm, saveForm } from '../lib/dbForm';
+import { LAG_MIN, nextHour, parseInput, preset, PRESETS, type PresetKind } from '../lib/period';
 import { useUI } from '../store';
 
 const mb = (n: number) => `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB`;
@@ -76,7 +77,6 @@ export default function DbLoad() {
   const tz = site?.tz ?? 'Asia/Seoul';
   const [from, setFrom] = useState(() => preset('today', 'Asia/Seoul')[0]);
   const [to, setTo] = useState(() => preset('today', 'Asia/Seoul')[1]);
-  useEffect(() => { if (site) { const [a, b] = preset('today', site.tz); setFrom(a); setTo(b); } }, [site?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const fromIso = parseInput(from);
   const toIso = parseInput(to, true);
   const periodErr = !fromIso ? '시작 시각을 YYYY-MM-DD HH:MM:SS (24시간) 로' : !toIso ? '끝 시각을 YYYY-MM-DD HH:MM:SS (24시간) 로'
@@ -84,6 +84,7 @@ export default function DbLoad() {
   // default = 시각으로 자르기 (2026-11-06: rolls run for days, roll complete is an advanced option on trial)
   const [boundary, setBoundary] = useState<DbFilter['boundary']>((stored('db.boundary2') as DbFilter['boundary']) ?? 'time');
   useEffect(() => { store('db.boundary2', boundary); }, [boundary]);
+  const [cutTo, setCutTo] = useState<string | null>(null); // [다음 1시간 →] cut the end at now − LAG_MIN
   const allEquips = useMemo(() => [...new Set([...equips, ...typedEquips.split(',').map((x) => x.trim()).filter(Boolean)])],
     [equips, typedEquips]);
   const filter: DbFilter = { from: fromIso ?? '', to: toIso ?? '', equips: allEquips, models, boundary };
@@ -104,11 +105,37 @@ export default function DbLoad() {
   const [datasets] = useAsync(() => api.datasets(), [version]);
   // add-to target: 'new' or a dataset id; default = the dataset this site's last load went into
   const [target, setTarget] = useState<string>('new');
-  // (re)applied when the site changes and after every load (the list is fetched again)
+  // the form of this site as it was left (this browser); saved first so a site switch never writes the
+  // previous site's values under the new name, then restored
+  const restored = useRef<string | null>(null);
+  const targetFromForm = useRef<string | null>(null);
+  const [fromMemo, setFromMemo] = useState(false);
+  useEffect(() => {
+    if (!siteId || restored.current !== siteId) return;
+    saveForm(siteId, { from, to, equips, typed: typedEquips, models: modelText, boundary, target });
+  }, [siteId, from, to, equipsKey, typedEquips, modelText, boundary, target]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!site) return;
+    const f = readForm(site.id);
+    if (f) {
+      setFrom(f.from); setTo(f.to); setEquips(f.equips ?? []); setTypedEquips(f.typed ?? ''); setModelText(f.models ?? '');
+      if (f.boundary) setBoundary(f.boundary);
+    } else {
+      const [a, b] = preset('today', site.tz);
+      setFrom(a); setTo(b);
+    }
+    setFromMemo(!!f);
+    targetFromForm.current = f?.target ?? null;
+    restored.current = site.id;
+  }, [site?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (re)applied when the site changes (the kept target) and after every load (the dataset it went into)
   useEffect(() => {
     if (!datasets || !siteId) return;
+    const want = targetFromForm.current;
+    targetFromForm.current = null;
+    const has = (id: string | null) => !!id && datasets.some((d) => d.id === id);
     const last = stored(`db.last.${siteId}`);
-    setTarget(last && datasets.some((d) => d.id === last) ? last : 'new');
+    setTarget(want === 'new' ? 'new' : has(want) ? want! : has(last) ? last! : 'new');
   }, [siteId, datasets]);
   const tgt = target === 'new' ? null : datasets?.find((d) => d.id === target) ?? null;
   const [mc, setMc] = useState<MergeCheck | null>(null);
@@ -149,6 +176,13 @@ export default function DbLoad() {
     } catch (e) { if (my === seq.current) showErr(e); } finally { if (my === seq.current) setBusy(null); }
   };
   const cancelPreview = () => { if (pj) { seq.current++; api.previewCancel(pj.job_id).catch(() => {}); setBusy(null); setPj({ ...pj, status: 'cancelled' }); } };
+  // [다음 1시간 →]: start = this end + 1 s, end = start + 1 h − 1 s, cut at now − LAG_MIN (still being written)
+  const next = parseInput(to, true) ? nextHour(to, tz) : null;
+  const nextHourGo = () => {
+    if (!next) return;
+    setFrom(next.from); setTo(next.to); setCutTo(next.cut ? next.to : null);
+    doPreview({ ...filter, from: parseInput(next.from)!, to: parseInput(next.to, true)! });
+  };
   const applyPreset = (k: PresetKind) => {  // fills the boxes and starts the preview
     const [a, b] = preset(k, tz);
     setFrom(a); setTo(b);
@@ -242,7 +276,7 @@ export default function DbLoad() {
           )}
         </div>
         <div>
-          <div className="small muted">기간 (사이트 현지 시각)</div>
+          <div className="small muted">기간 (사이트 현지 시각){fromMemo && <span data-testid="form-memo" title="이 브라우저가 이 사이트에서 마지막으로 쓴 기간·설비·모델·경계·추가 대상"> · 지난번 조건</span>}</div>
           <div className="row" style={{ gap: 4 }}>
             <input className={`select sm${!fromIso ? ' bad' : ''}`} style={{ width: 150 }} aria-label="조회 시작" value={from} placeholder="YYYY-MM-DD HH:MM:SS"
               onChange={(e) => setFrom(e.target.value)} />
@@ -283,6 +317,9 @@ export default function DbLoad() {
             {pv.estimate ? ` · 예상 약 ${Math.max(1, Math.round(pv.estimate.expected_s))}초` : ''}
           </span>
         )}
+        <button type="button" className="btn sm" data-testid="next-hour" disabled={!ready || busy != null || !next} onClick={nextHourGo}
+          title={next ? `${next.from} ~ ${next.to}${next.cut ? ` (지금 −${LAG_MIN}분에서 자름)` : ''}` : `다음 1시간이 아직 DB 에 없습니다 (반영 지연 ${LAG_MIN}분)`}>다음 1시간 →</button>
+        {cutTo === to && <span className="chip warn" data-testid="cut-note" title="DB 에 늦게 들어오는 행(약 15분)을 기다리는 구간">끝 = 지금 −{LAG_MIN}분 · 그 뒤는 진행 중 구간</span>}
         <span className="chip" data-testid="db-target" title="로드한 bar 가 들어갈 데이터셋">
           → {tgt ? <>추가 대상: <b>{tgt.name}</b> ({span(tgt.period)} · bar {tgt.n_bars})</> : '새 데이터셋'}
         </span>
