@@ -199,11 +199,44 @@ def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[l
     return rows, truth
 
 
-def password() -> str:
-    for line in (ROOT / "docker" / ".env").read_text(encoding="utf-8").splitlines():
-        if line.startswith("MSSQL_SA_PASSWORD="):
+READER = "r2r_reader"  # least-privilege login like the company account: SELECT on log.BarsData only,
+                      # no VIEW SERVER STATE (sys.dm_exec_connections → error 297)
+
+
+def _env(key: str) -> str | None:
+    f = ROOT / "docker" / ".env"
+    for line in (f.read_text(encoding="utf-8").splitlines() if f.exists() else []):
+        if line.startswith(key + "="):
             return line.split("=", 1)[1].strip()
-    raise SystemExit("docker/.env 에 MSSQL_SA_PASSWORD 가 없습니다 — make db-env")
+    return None
+
+
+def password() -> str:
+    pw = _env("MSSQL_SA_PASSWORD")
+    if not pw:
+        raise SystemExit("docker/.env 에 MSSQL_SA_PASSWORD 가 없습니다 — make db-env")
+    return pw
+
+
+def reader_password() -> str | None:
+    return _env("R2R_READER_PASSWORD")
+
+
+def ensure_reader(host: str = "127.0.0.1", port: int = 11433) -> bool:
+    """Login r2r_reader with SELECT on log.BarsData only (password from docker/.env; skipped without it)."""
+    pw = reader_password()
+    if not pw:
+        return False
+    q = pw.replace("'", "''")
+    with _connect(host, port, "master", autocommit=True) as c:
+        cur = c.cursor()
+        cur.execute(f"IF SUSER_ID('{READER}') IS NULL CREATE LOGIN [{READER}] WITH PASSWORD = '{q}', CHECK_POLICY = OFF "
+                    f"ELSE ALTER LOGIN [{READER}] WITH PASSWORD = '{q}'")
+    with _connect(host, port, autocommit=True) as c:
+        cur = c.cursor()
+        cur.execute(f"IF USER_ID('{READER}') IS NULL CREATE USER [{READER}] FOR LOGIN [{READER}]")
+        cur.execute(f"GRANT SELECT ON OBJECT::log.BarsData TO [{READER}]")
+    return True
 
 
 def _connect(host: str, port: int, database: str = DATABASE, autocommit: bool = False):
@@ -227,6 +260,8 @@ def seed(rows: list[tuple], host: str = "127.0.0.1", port: int = 11433, table: s
         c.commit()
         cur.execute(f"SELECT COUNT(*) FROM {table} WITH (NOLOCK)")
         print(f"{table}: {cur.fetchone()[0]}행 ({DATABASE} @ {host}:{port})")
+    if table == TABLE and ensure_reader(host, port):  # the grant goes with the re-created table
+        print(f"{READER}: log.BarsData SELECT 만 (VIEW SERVER STATE 없음)")
 
 
 def e2e_reset(host: str = "127.0.0.1", port: int = 11433) -> None:

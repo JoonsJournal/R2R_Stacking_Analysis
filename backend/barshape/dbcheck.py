@@ -137,14 +137,25 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
         if not todo:
             todo.append("드라이버별 오류(위)를 IT/DBA 에 전달 — 서버 이름·포트·계정 확인")
         return r.fail(2, "로그인", err[:400], todo)
-    r.ok(2, "로그인", f"드라이버 {res['driver']} · {'암호화' if res['encrypted'] else '암호화 안 함'} · "
-                    f"{res['latency_ms']} ms · SQL Server {res['server_version']}")
-    if not res["encrypted"]:
-        r.warn("세션이 암호화되지 않았습니다 — 회사 보안 규정 확인")
-
+    # required: login + one NOLOCK row of the table (encryption is informative — a read account may not
+    # see sys.dm_exec_connections)
     c, _ = conn.connect(full.target)
     try:
         cur = c.cursor()
+        sql = f"SELECT TOP (1) {query.ident(s.col('index'))} FROM {query.table(s)}"
+        query.assert_nolock(sql)
+        try:
+            cur.execute(sql)
+            cur.fetchall()
+        except Exception as e:  # noqa: BLE001
+            msg = conn._scrub(str(e), full.target)[:300]
+            return r.fail(2, "로그인", f"로그인은 됐지만 {s.table} 을 읽을 수 없음 — {type(e).__name__}: {msg}", [
+                f"계정에 {s.table} SELECT 권한이 있는지 DBA 확인", f"테이블 이름 sites.{site_id}.table 확인"])
+        enc = {True: "암호화", False: "암호화 안 함", None: "암호화 확인 불가(권한 없음 — 참고)"}[res["encrypted"]]
+        r.ok(2, "로그인", f"드라이버 {res['driver']} · {enc} · {res['latency_ms']} ms · SQL Server {res['server_version']} · "
+                        f"{s.table} 1행 읽기 OK")
+        if res["encrypted"] is False:
+            r.warn("세션이 암호화되지 않았습니다 — 회사 보안 규정 확인(부산: 규정상 문제없음 확인됨)")
         # 3 table / columns
         schema, tab = _schema_table(s)
         sql = ("SELECT COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WITH (NOLOCK) "

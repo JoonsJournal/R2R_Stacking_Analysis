@@ -69,7 +69,11 @@ def connect(t: Target) -> tuple[Any, str]:
 
 
 def test(t: Target) -> dict:
-    """Connect and run one round trip: {ok, driver, latency_ms, server_version, encrypted, error}."""
+    """Connect and run one round trip: {ok, driver, latency_ms, server_version, encrypted, error}.
+
+    The server version is asked alone; whether the session is encrypted comes from
+    sys.dm_exec_connections, which a plain read account may not see (error 297 on the 부산 server) —
+    then encrypted = None ("확인 불가") and the connection is still ok (company fix, 2026-11-06)."""
     t0 = time.perf_counter()
     try:
         conn, driver = connect(t)
@@ -80,18 +84,25 @@ def test(t: Target) -> dict:
         cur = conn.cursor()
         q0 = time.perf_counter()
         cur.execute("SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(64)), "
-                    "CAST(SERVERPROPERTY('Edition') AS nvarchar(128)), "
-                    "(SELECT encrypt_option FROM sys.dm_exec_connections WHERE session_id = @@SPID)")
-        version, edition, enc = cur.fetchone()
+                    "CAST(SERVERPROPERTY('Edition') AS nvarchar(128))")
+        version, edition = cur.fetchone()
         latency = (time.perf_counter() - q0) * 1000
-        return {"ok": True, "driver": driver, "latency_ms": round(latency, 1),
-                "connect_ms": round((q0 - t0) * 1000, 1), "server_version": f"{version} {edition}",
-                "encrypted": str(enc).upper() == "TRUE", "error": None}
     except Exception as e:  # noqa: BLE001
+        conn.close()
         return {"ok": False, "driver": driver, "latency_ms": None, "server_version": None, "encrypted": None,
                 "error": f"{type(e).__name__}: {_scrub(str(e), t)[:300]}"}
+    encrypted = None
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT encrypt_option FROM sys.dm_exec_connections WHERE session_id = @@SPID")
+        row = cur.fetchone()
+        encrypted = None if row is None else str(row[0]).upper() == "TRUE"
+    except Exception:  # noqa: BLE001 — no VIEW SERVER STATE: unknown, not a failure
+        encrypted = None
     finally:
         conn.close()
+    return {"ok": True, "driver": driver, "latency_ms": round(latency, 1), "connect_ms": round((q0 - t0) * 1000, 1),
+            "server_version": f"{version} {edition}", "encrypted": encrypted, "error": None}
 
 
 def with_driver(t: Target, driver: str) -> Target:

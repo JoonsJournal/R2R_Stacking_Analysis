@@ -73,11 +73,14 @@ def test_seed_db_failures_name_the_step_and_the_fix(tmp_path, monkeypatch, case)
         d["sites"]["test"]["table"] = "log.NoSuchTable"
     (tmp_path / "sites.yaml").write_text(json.dumps(d), encoding="utf-8")
     code, out = _run("test", tmp_path)
-    want = {"no_password": 2, "wrong_password": 2, "bad_column": 3, "bad_table": 3}[case]
+    # required at [2]: login + one NOLOCK row of the table → a wrong table name stops there
+    want = {"no_password": 2, "wrong_password": 2, "bad_column": 3, "bad_table": 2}[case]
     assert code == want, out
     assert pw not in out and "조치:" in out
     if case == "no_password":
         assert "secrets.yaml" in out
+    if case == "bad_table":
+        assert "log.NoSuchTable 을 읽을 수 없음" in out and "sites.test.table" in out
     if case == "wrong_password":
         assert "Login failed" in out and "계정" in out
     if case == "bad_column":
