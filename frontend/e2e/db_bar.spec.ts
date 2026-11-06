@@ -27,6 +27,10 @@ test('④ draws the camera layout of DB bars and marks the off camera', async ({
   try {
     const bars = (await (await request.get(`/api/equipments/SEQ5/bars?dataset=${ds}`)).json()).bars as { uid: string; bar_id: number; status: string }[];
     const off = bars.find((b) => b.bar_id === 2 && b.status === 'valid')!; // FP2 off for this whole bar
+    // a file dataset seen first (built-in 기존) must not become this browser's choice over the DB default
+    const file = ((await (await request.get('/api/datasets')).json()) as { id: string; name: string }[]).find((d) => d.name === 'e2e')!; // the fixture (E2E)
+    await page.goto(`/roll/E2E?dataset=${file.id}`);
+    await expect(page.getByTestId('mx-head')).toBeVisible();
     await page.goto(`/bar/u/${encodeURIComponent(off.uid)}?dataset=${ds}&layer=60`);
     await expect(page.getByTestId('cam-badge')).toContainText('카메라 5대 · FP2 OFF · X 적층');
     await expect(page.getByTestId('fp-off')).toContainText('FP2 OFF');

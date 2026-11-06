@@ -9,6 +9,8 @@ import { BUILTIN, decide, MA_MAX, MA_MIN, oddWindow, parse, refLabel, refN } fro
 import { useUI } from '../store';
 import { ConfirmDialog } from './Notice';
 
+const viewKey = (ds: string) => `view.${ds}`;
+
 /** ds: the dataset the gate just chose (a prop, not the store: the store is updated after this mounts) */
 export function ViewSettingsSync({ ds }: { ds: string | null }) {
   const set = useUI((s) => s.set);
@@ -21,8 +23,10 @@ export function ViewSettingsSync({ ds }: { ds: string | null }) {
     let alive = true;
     set({ viewReady: false });
     const url = parse({ ref: sp.get('ref'), n: sp.get('n'), ma: sp.get('ma') });
+    // this browser's setting is kept per dataset: one seen on a file dataset (or before any dataset existed)
+    // must not beat a DB dataset's 회사 Datum default (rehearsal 2026-11-07). The old global key is ignored.
     let mine = {};
-    try { mine = parse(JSON.parse(stored('view') ?? '{}') as Record<string, string>); } catch { /* ignore */ }
+    try { mine = ds ? parse(JSON.parse(stored(viewKey(ds)) ?? '{}') as Record<string, string>) : {}; } catch { /* ignore */ }
     (ds ? api.viewSettings(ds).catch(() => null) : Promise.resolve(null)).then((def) => {
       if (!alive) return;
       const v = decide(url, mine, def);
@@ -33,7 +37,7 @@ export function ViewSettingsSync({ ds }: { ds: string | null }) {
   }, [ds]);
   useEffect(() => {
     if (!ready) return;
-    store('view', JSON.stringify({ ref, n, ma }));
+    if (ds) store(viewKey(ds), JSON.stringify({ ref, n, ma }));
     const cur = new URLSearchParams(window.location.search);
     const want: Record<string, string | null> = {
       ref: ref === BUILTIN.ref ? null : ref, n: n == null ? null : String(n), ma: ma === BUILTIN.ma ? null : String(ma),
