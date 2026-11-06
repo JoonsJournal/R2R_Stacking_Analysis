@@ -271,7 +271,16 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 
 /* ② timeline (views/TimelineView) */
 .tl-page { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
-.tl-scroll { position: relative; overflow-x: auto; overflow-y: auto; max-height: calc(100vh - 220px); }
+.tl-scroll { position: relative; overflow: auto; height: calc(100vh - 300px); min-height: 260px; border: 1px solid var(--border); border-radius: 6px; }
+.tl-tools { gap: 8px; align-items: center; flex-wrap: wrap; }
+.tl-axis { position: sticky; top: 0; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--border); }
+.tl-corner { position: sticky; left: 0; z-index: 4; height: 100%; display: flex; align-items: center; padding-left: 8px; font-size: 11px; color: var(--muted); background: var(--panel); border-right: 1px solid var(--border); }
+.tl-body { position: relative; }
+.tl-row { position: absolute; left: 0; right: 0; }
+.tl-label { position: sticky; left: 0; z-index: 2; height: 100%; display: flex; align-items: center; padding-left: 8px; font-weight: 600; background: var(--panel); border-right: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.tl-grouprow { background: var(--bg, #f4f5f7); border-top: 1px solid var(--border); }
+.tl-grouphead { border: 0; border-right: 1px solid var(--border); cursor: pointer; font: inherit; font-size: 12px; text-align: left; width: auto; min-width: 110px; }
+.tl-minimap { border: 1px solid var(--border); border-radius: 4px; cursor: crosshair; touch-action: none; }
 .tl-side { display: flex; flex-direction: column; gap: 10px; }
 .tl-group { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
 

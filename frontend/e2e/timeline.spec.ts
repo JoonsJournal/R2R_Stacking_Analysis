@@ -29,3 +29,38 @@ test('② colour metric and model filter live in the URL', async ({ page }) => {
   await page.locator('#tl-model').selectOption('');
   await expect(page).not.toHaveURL(/model=/);
 });
+
+test('② search, sort, model groups, row height and the minimap; the legend names every mark', async ({ page }) => {
+  await page.goto('/equipment');
+  await expect(page.getByTestId('tl-roll')).toHaveCount(3);
+  await expect(page.getByTestId('tl-minimap')).toBeVisible();
+  await expect(page.getByTestId('tl-legend')).toContainText('◁ 점선 = 앞 잘림 · ▷ 점선 = 진행 중 · 옅은 빗금 = bar 사이 빈 시간(15분 초과) · ▲ = 재시작');
+  // search: no match → no rows; the count says so; the URL keeps it
+  await page.getByLabel('설비 검색').fill('없는설비');
+  await expect(page.getByTestId('tl-row')).toHaveCount(0);
+  await expect(page.getByTestId('tl-count')).toContainText('설비 0 / 1대');
+  await expect(page).toHaveURL(/q=%EC%97%86/);
+  await page.getByLabel('설비 검색').fill('e2e');
+  await expect(page.getByTestId('tl-row')).toHaveCount(1);
+  // sort and grouping by model: a model header that folds its equipments away
+  await page.locator('#tl-sort').selectOption('bad');
+  await expect(page).toHaveURL(/sort=bad/);
+  await page.getByLabel('모델별 묶기').click(); // the URL holds the state: it shows checked once the URL changed
+  await expect(page.getByLabel('모델별 묶기')).toBeChecked();
+  await expect(page).toHaveURL(/group=model/);
+  const head = page.getByTestId('tl-group').first();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+  await head.click();
+  await expect(page.getByTestId('tl-row')).toHaveCount(0);
+  await head.click();
+  await expect(page.getByTestId('tl-row')).toHaveCount(1);
+  // 촘촘 rows are 18 px, 보통 30 px
+  await page.getByRole('group', { name: '행 높이' }).getByRole('button', { name: '촘촘' }).click();
+  await expect(page).toHaveURL(/h=dense/);
+  await expect.poll(async () => (await page.getByTestId('tl-row').first().boundingBox())?.height).toBe(18);
+  await page.getByRole('group', { name: '행 높이' }).getByRole('button', { name: '보통' }).click();
+  await expect.poll(async () => (await page.getByTestId('tl-row').first().boundingBox())?.height).toBe(30);
+  // zoomed in, the bars of a roll are ticks
+  for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '확대' }).click();
+  await expect.poll(() => page.getByTestId('tl-tick').count()).toBeGreaterThan(0);
+});

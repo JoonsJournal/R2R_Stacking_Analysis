@@ -111,8 +111,13 @@ export interface TimelineRoll {
   roll_id: string; product: string; start: string | null; end: string | null; n_bars: number; n_ng: number; bar_from: number; bar_to: number;
   layers: number | null; mean: number | null; n_values: number; shape_counts: Record<string, number>; layouts: number[]; cam_off: number;
   head_cut: boolean; in_progress: boolean;
+  /** bars in seconds from the roll start: [start, end] or [start, end, [restart, …]] */
+  bars: ([number, number] | [number, number, number[]])[];
+  /** pauses over 15 min between bars, seconds from the roll start */
+  gaps: [number, number][];
 }
-export interface Timeline { metric: string; unit: string; equipments: { equip_id: string; rolls: TimelineRoll[] }[]; period: [string, string] | null; site: string | null }
+export interface TimelineEquipment { equip_id: string; rolls: TimelineRoll[]; model?: string | null; models?: string[]; n_rolls?: number; worst?: number | null }
+export interface Timeline { metric: string; unit: string; equipments: TimelineEquipment[]; period: [string, string] | null; site: string | null }
 export interface CameraPoint { channel: string; pos: string; xy_um: [number, number]; off: boolean }
 export interface Cameras { layout: number; stacking: 'X' | 'Y' | 'none'; ab_stack: [number, number]; off_layers: Record<string, number[]>; points: CameraPoint[] }
 export interface ServerInfo { version: string; root: string; datasets_dir: string; meta_dir: string; logs_dir: string; settings_dir: string }

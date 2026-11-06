@@ -11,7 +11,7 @@ import { useUI } from './store';
 import { LoadModal } from './views/LoadModal';
 import LoadView from './views/LoadView';
 import RollView from './views/RollView';
-import TimelineView from './views/TimelineView';
+import TimelineView from './views/timeline/TimelineView';
 
 const BarView = lazy(() => import('./views/BarView'));
 
