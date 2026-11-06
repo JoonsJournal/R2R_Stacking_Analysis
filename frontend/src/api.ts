@@ -183,9 +183,11 @@ export interface LoadSummary {
   n_quarantined: number; n_duplicates: number; n_already_loaded: number; n_conflicts: number;
   also_in_other: FileRow[]; datasets: { id: string; name: string; format: string; n_bars: number; period: string[] | null }[];
   equip_products: EquipProductRow[]; conflicts: Conflict[]; quarantined: FileRow[]; duplicates: FileRow[]; ignored: FileRow[];
-  cancelled?: boolean; uploaded_at?: string; dataset_id?: string | null; merge?: MergeCount | null;
+  cancelled?: boolean; uploaded_at?: string; dataset_id?: string | null; merge?: MergeCount | null; split?: TimeSplit | null;
   margin_check?: { n_points: number; median_pp: number; p95_pp: number; margin_median_pp: number | null; grade_match: number | null; n_grade: number; auto_bars: number } | null;
 }
+/** DB load: where the time went — 다운로드 (DB 연결 · 미리보기 · 조회) vs 분석 (정규화 onwards). */
+export interface TimeSplit { download_s: number; analysis_s: number }
 export interface JobSnapshot {
   job_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; stage: string;
   stages: { key: string; title: string; state: StageState; n: number | null; total: number | null }[];
@@ -193,6 +195,7 @@ export interface JobSnapshot {
   elapsed_s: number; eta_s: number | null; logs: JobLog[]; log_count: number; error: string | null;
   summary: LoadSummary | null; uploaded_at: string; queue_position: number | null;
   source?: 'file' | 'db'; site?: string | null; transfer?: Transfer | null; merge?: MergeCount | null; expected_s?: number | null;
+  split?: TimeSplit | null;
 }
 
 // always same-origin: the dev proxy (vite), app.web (single) or app.proxy (split) forward /api — no CORS

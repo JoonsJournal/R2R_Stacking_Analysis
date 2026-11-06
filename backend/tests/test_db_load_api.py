@@ -72,6 +72,11 @@ def test_db_load_makes_a_site_dataset_with_db_rolls(client):
     assert s["source"] == "db" and s["transfer"]["rows"] == s["transfer"]["rows_total"] > 0
     warn = [x["msg"] for x in s["logs"] if "기본 설계값" in x["msg"]]
     assert len(warn) <= 1 and all("기본 설계값 사용 모델" in w for w in warn)  # one line for all models
+    sp = s["summary"]["split"]  # where the time went: 다운로드 (connect · preview · fetch) / 분석 (the rest)
+    assert sp == s["split"] or sp["download_s"] == s["split"]["download_s"]
+    assert sp["download_s"] > 0 and sp["analysis_s"] > 0
+    assert sp["download_s"] + sp["analysis_s"] <= s["elapsed_s"] + 0.2
+    assert set(s["stage_s"]) >= {"connect", "preview", "fetch", "normalize"}
     fpw = [x["msg"] for x in s["logs"] if "활성 FP 채널" in x["msg"]]
     assert len(fpw) <= 1  # one line for all equipment · model pairs
     mc = s["summary"]["margin_check"]  # company margin rates reproduced (seed = company formula)

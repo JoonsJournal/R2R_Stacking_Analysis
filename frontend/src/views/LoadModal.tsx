@@ -90,6 +90,7 @@ export function LoadModal() {
           {snap?.expected_s != null && <span data-testid="expected">예상 {dur(snap.expected_s)}</span>}
           {stall >= STALL_S && <span className="warn-txt" data-testid="stall">DB 응답 대기 중 (경과 {Math.floor(stall)}초)</span>}
           <span>경과 {dur(snap?.elapsed_s)}</span>
+          {snap?.split && <span data-testid="time-split">다운로드 {dur(snap.split.download_s)} / 분석 {dur(snap.split.analysis_s)}</span>}
           {!finished && snap?.status === 'queued' && <span className="chip warn" data-testid="queue">대기 {snap.queue_position ?? '?'}번째 — 다른 사용자의 로드가 끝나면 시작합니다</span>}
           {!finished && snap?.status !== 'queued' && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
           {snap?.uploaded_at && <span>올린 시각 {snap.uploaded_at.replace('T', ' ')}</span>}
@@ -176,7 +177,7 @@ function Summary({ jobId, s, onRoll, onTimeline }: { jobId: string; s: LoadSumma
           {s.margin_check.auto_bars ? ` · 적층 방향 자동 판정 bar ${s.margin_check.auto_bars}` : ''}
         </div>
       )}
-      <div className="small muted">{s.uploaded_at ? `올린 시각 ${s.uploaded_at.replace('T', ' ')} · ` : ''}소요 {dur(s.elapsed_s)} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
+      <div className="small muted">{s.uploaded_at ? `올린 시각 ${s.uploaded_at.replace('T', ' ')} · ` : ''}소요 {dur(s.elapsed_s)}{s.split ? ` (다운로드 ${dur(s.split.download_s)} / 분석 ${dur(s.split.analysis_s)})` : ''} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
       <table className="tbl">
         <thead>
           <tr><th>설비</th><th>모델</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>기준 층수</th><th>롤</th><th>사용 설계값</th></tr>

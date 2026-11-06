@@ -36,6 +36,7 @@ STAGES = [
     ("done", "완료 요약"),
 ]
 # DB source (dbsource): the first four stages replace upload / extract / parse
+DOWNLOAD_STAGES = ("connect", "preview", "fetch")  # the DB part of a DB load (the rest = 분석)
 DB_STAGES = [
     ("connect", "DB 연결"),
     ("preview", "조회 미리보기 (행 수·기간·롤)"),
@@ -61,6 +62,8 @@ class Job:
     status: str = "queued"  # queued | running | done | failed | cancelled
     stage: str = "upload"
     stage_state: dict = field(default_factory=dict)
+    stage_t0: dict = field(default_factory=dict)  # stage → start (epoch s)
+    stage_s: dict = field(default_factory=dict)  # finished stage → seconds
     stage_n: int = 0
     stage_total: int = 0
     current: str = ""
@@ -96,10 +99,14 @@ class Job:
 
     def enter(self, stage: str, total: int = 0) -> None:
         with self.lock:
+            now = time.time()
+            if self.stage_state.get(self.stage) in ("running", "warn") and self.stage not in self.stage_s:
+                self.stage_s[self.stage] = now - self.stage_t0.get(self.stage, self.started)
             if self.stage_state.get(self.stage) == "running":
                 self.stage_state[self.stage] = "done"
             self.stage, self.stage_n, self.stage_total, self.current = stage, 0, total, ""
             self.stage_state[stage] = "running"
+            self.stage_t0[stage] = now
         if self.cancel:
             raise InterruptedError
 
@@ -120,6 +127,21 @@ class Job:
         cur = WEIGHTS[self.stage] * (1.0 if self.stage_state[self.stage] in ("done", "warn") else frac)
         return min((done + cur) / sum(WEIGHTS[k] for k, _ in self.stages), 1.0)
 
+    def durations(self) -> dict:
+        """stage → seconds, the running (or last) stage up to now (or the end)."""
+        out = dict(self.stage_s)
+        if self.stage in self.stage_t0 and self.stage not in out:
+            out[self.stage] = (self.finished or time.time()) - self.stage_t0[self.stage]
+        return out
+
+    def split(self) -> dict | None:
+        """DB load: where the time went — 다운로드 (connect · preview · fetch) vs 분석 (everything after)."""
+        if self.source != "db":
+            return None
+        d = self.durations()
+        dl = sum(v for k, v in d.items() if k in DOWNLOAD_STAGES)
+        return {"download_s": round(dl, 1), "analysis_s": round(sum(d.values()) - dl, 1)}
+
     def snapshot(self, since: int = 0) -> dict:
         with self.lock:
             p = 1.0 if self.status == "done" else self.progress()
@@ -136,7 +158,8 @@ class Job:
                 "current": self.current, "n": self.stage_n, "total": self.stage_total,
                 "elapsed_s": round(elapsed, 1), "eta_s": None if eta is None else round(eta, 1),
                 "logs": self.logs[since:], "log_count": len(self.logs), "error": self.error, "error_info": self.error_info,
-                "expected_s": self.expected_s,
+                "expected_s": self.expected_s, "split": self.split(),
+                "stage_s": {k: round(v, 2) for k, v in self.durations().items()},
                 "uploaded_at": self.uploaded_at, "queue_position": jobs.position(self.id),
                 "summary": self.summary if self.status in ("done", "cancelled", "failed") else None,
             }
@@ -626,7 +649,7 @@ def summarize(job: Job, results, n_ng: int) -> dict:
     return {
         "uploaded_at": job.uploaded_at, "dataset_id": main, "merge": dict(job.merge) or None,
         "margin_check": (job.db.get("report") or {}).get("margin") if job.source == "db" else None,
-        "elapsed_s": round(time.time() - job.started, 2),
+        "elapsed_s": round(time.time() - job.started, 2), "split": job.split(),
         "files": st,
         "n_valid_bars": int((nb.status == "valid").sum()) if nb is not None else 0,
         "n_ng_segments": int((nb.status == "ng").sum()) if nb is not None else 0,
