@@ -66,6 +66,7 @@ def test_stages_result_and_estimate(client):
     est = r["estimate"]
     assert est["expected_s"] == pytest.approx(sum(est["parts_s"].values()), abs=0.15)
     assert est["parts_s"]["download"] == pytest.approx(r["rows"] / 30_000, abs=0.05)
+    assert est["parts_s"]["process"] == pytest.approx(r["rows"] * site_stats.DEFAULT_PROCESS_MS_PER_ROW / 1000, abs=0.05)
 
 
 def test_one_hour_of_the_company_scale_table_under_a_second(client):
@@ -133,7 +134,7 @@ def test_a_load_shows_its_expected_time_and_records_the_speed(client):
         time.sleep(0.05)
     assert s["status"] == "done" and s["expected_s"] is not None and s["expected_s"] > 0
     st = json.loads((cfg / "site_stats.json").read_text(encoding="utf-8"))
-    assert st["test"]["rows_per_s"] > 0 and st["test"]["loads"] == 1
+    assert st["test"]["rows_per_s"] > 0 and st["test"]["loads"] == 1 and st["test"]["process_ms_per_row"] > 0
 
 
 def test_ping_reuses_the_pooled_login_and_reports_the_last_sql(client):

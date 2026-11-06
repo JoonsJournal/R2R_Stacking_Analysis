@@ -265,7 +265,7 @@ export default function DbLoad() {
         <button type="button" className="btn" disabled={!ready || busy != null || !!periodErr} onClick={() => doPreview()}>{busy === 'preview' ? '미리보기 중…' : '조회 미리보기'}</button>
         {busy === 'preview' && <button type="button" className="btn sm" onClick={cancelPreview}>취소</button>}
         {pv && (
-          <span className="chip" data-testid="db-preview" title={pv.estimate ? `로그인 ${pv.estimate.parts_s.login}s + 집계 ${pv.estimate.parts_s.aggregate}s + 다운로드 ${pv.estimate.parts_s.download}s (${pv.estimate.rows_per_s.toLocaleString()}행/s, ${pv.estimate.rows_per_s_source})` : undefined}>
+          <span className="chip" data-testid="db-preview" title={pv.estimate ? `로그인 ${pv.estimate.parts_s.login}s + 집계 ${pv.estimate.parts_s.aggregate}s + 다운로드 ${pv.estimate.parts_s.download}s (${pv.estimate.rows_per_s.toLocaleString()}행/s, ${pv.estimate.rows_per_s_source}) + 계산 ${pv.estimate.parts_s.process ?? 0}s` : undefined}>
             {pv.rows.toLocaleString()}행 · 롤 {pv.n_rolls_exact === false ? '≈' : ''}{pv.n_rolls} · 설비 {pv.n_equips} · 약 {mb(pv.est_bytes)}
             {pv.t_min ? ` · ${pv.t_min.slice(0, 16).replace('T', ' ')} ~ ${pv.t_max?.slice(0, 16).replace('T', ' ')}` : ''}
             {pv.estimate ? ` · 예상 약 ${Math.max(1, Math.round(pv.estimate.expected_s))}초` : ''}

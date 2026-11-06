@@ -97,7 +97,7 @@ export interface DbFilter { from: string; to: string; equips: string[]; models: 
 export interface DbPreview {
   rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number;
   rows_time?: number; n_rolls_exact?: boolean; timings?: Record<string, number>; over_warn?: boolean; warn_rows?: number;
-  estimate?: { expected_s: number; rows_per_s: number; rows_per_s_source: string; parts_s: { login: number; aggregate: number; download: number } };
+  estimate?: { expected_s: number; rows_per_s: number; rows_per_s_source: string; parts_s: { login: number; aggregate: number; download: number; process?: number } };
 }
 export interface PreviewJob {
   job_id: string; status: 'running' | 'done' | 'failed' | 'cancelled'; stage: string; progress: number; elapsed_s: number;

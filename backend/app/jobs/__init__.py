@@ -302,6 +302,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
     n_all = len(_catalog.cached(site.id).get("equipments", {})) or None  # seek when the chosen ones are < 10 %
     names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=lambda: job.cancel, n_equips_all=n_all)
     site_stats.record_load(site.id, len(rows), time.perf_counter() - t_fetch, sp.login_ms)  # next estimates
+    job.db["process_t0"], job.db["process_rows"] = time.perf_counter(), len(rows)
     job.log("info", f"조회 {len(rows):,}행 · {(job.transfer or {}).get('method', '')}")
     job.db["margin_detail_columns"] = None
     job.enter("normalize", 1)
@@ -530,6 +531,9 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
         main_ds = new
         job.step(i, current=new.info["name"])
     job.db.pop("db_rows", None)  # saved with the dataset; not kept in the job
+    if job.source == "db" and job.db.get("process_t0"):
+        from .. import site_stats
+        site_stats.record_process(job.db["site"], job.db.get("process_rows", 0), time.perf_counter() - job.db.pop("process_t0"))
     if main_ds is not None and main_ds.info.get("files"):
         if (reg.path(main_ds.info["id"]) / "dataset.json").exists():
             reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last

@@ -36,13 +36,37 @@ def rows_per_s(site) -> tuple[float, str]:
     return DEFAULT_ROWS_PER_S, "초기값"
 
 
+DEFAULT_PROCESS_MS_PER_ROW = 0.07  # normalise + indices + grouping after the download (Docker, company scale)
+
+
 def estimate(site, rows: int, aggregate_s: float, login_ms: float | None) -> dict:
-    """Load time = login + aggregation (the preview statements) + rows ÷ rows/s."""
+    """Load time = login + aggregation (the preview statements) + rows ÷ rows/s + the processing after the
+    download (rows × measured ms per row — the analysis is most of a long load)."""
     rps, src = rows_per_s(site)
-    login_s = (login_ms if login_ms is not None else load().get(site.id, {}).get("login_ms", 200.0)) / 1000
+    st = load().get(site.id, {})
+    login_s = (login_ms if login_ms is not None else st.get("login_ms", 200.0)) / 1000
     download_s = rows / rps if rps else 0.0
-    return {"expected_s": round(login_s + aggregate_s + download_s, 2), "rows_per_s": round(rps), "rows_per_s_source": src,
-            "parts_s": {"login": round(login_s, 2), "aggregate": round(aggregate_s, 2), "download": round(download_s, 1)}}
+    process_s = rows * float(st.get("process_ms_per_row", DEFAULT_PROCESS_MS_PER_ROW)) / 1000
+    return {"expected_s": round(login_s + aggregate_s + download_s + process_s, 2), "rows_per_s": round(rps),
+            "rows_per_s_source": src,
+            "parts_s": {"login": round(login_s, 2), "aggregate": round(aggregate_s, 2), "download": round(download_s, 1),
+                        "process": round(process_s, 1)}}
+
+
+def record_process(site_id: str, rows: int, seconds: float) -> None:
+    """After a load: ms per row spent after the download (normalise, indices, grouping, save)."""
+    if rows < 1000 or seconds <= 0:
+        return
+    with _LOCK:
+        d = load()
+        cur = d.get(site_id, {})
+        new = seconds * 1000 / rows
+        old = cur.get("process_ms_per_row")
+        cur["process_ms_per_row"] = round(new if not old else 0.5 * old + 0.5 * new, 4)
+        d[site_id] = cur
+        f = _file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def record_load(site_id: str, rows: int, seconds: float, login_ms: float | None) -> None:
