@@ -65,7 +65,13 @@ async def site_status(site_id: str, refresh: bool = False):
     except sites.SiteError as e:
         r = {"ok": False, "driver": None, "latency_ms": None, "server_version": None, "encrypted": None, "error": str(e)}
     else:
+        t0 = time.perf_counter()
         r = await asyncio.to_thread(conn.test, full.target)
+        if not r["ok"]:  # the chip shows the class (연결 끊김 / 권한 …), never the driver's own text
+            alive = await asyncio.to_thread(conn.reachable, full.target)
+            err = errors.classify(conn.ConnectError(r["error"] or ""), "연결 테스트", t0, reachable=alive)
+            errors.record(err)
+            r = {**r, "error": str(err), "error_info": err.body(None)}
     r = {**r, "site": site_id, "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     if r["ok"]:
         r["last_ok"] = r["checked_at"]

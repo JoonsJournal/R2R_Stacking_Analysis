@@ -78,6 +78,21 @@ def test_permission_connection_and_internal(client, monkeypatch):
         assert r.status_code == 403 and r.json()["kind"] == "permission" and r.json()["stage"] == "미리보기"
     r = c.post("/sites/closed/preview", json=DAY)
     assert r.status_code == 503 and r.json()["kind"] == "connection" and r.json()["stage"] == "DB 연결"
+    # [연결 테스트]: the class and the error number, not the driver's message
+    st = c.get("/sites/closed/status", params={"refresh": True}).json()
+    assert not st["ok"] and st["error"].startswith("연결 끊김 · 연결 테스트") and "오류 번호" in st["error"]
+    assert st["error_info"]["kind"] == "connection" and "pymssql" not in st["error"] and "OperationalError" not in st["error"]
+    # a preview job against a dead server stays in, and fails at, its first stage "DB 연결"
+    job = c.post("/sites/closed/preview_jobs", json=DAY).json()["job_id"]
+    seen = set()
+    for _ in range(400):
+        s = c.get(f"/preview_jobs/{job}").json()
+        seen.add(s["stage"])
+        if s["status"] != "running":
+            break
+        __import__("time").sleep(0.05)
+    assert s["status"] == "failed" and seen == {"connect"} and s["error_info"]["stage"] == "DB 연결"
+    assert s["stages"][0] == {"key": "connect", "title": "DB 연결", "state": "pending", "elapsed_s": None}
 
     def boom(*_a, **_k):
         raise ZeroDivisionError("bug")

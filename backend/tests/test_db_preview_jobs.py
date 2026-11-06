@@ -59,7 +59,7 @@ def test_stages_result_and_estimate(client):
     c, cfg = client
     s = _wait(c, c.post("/sites/test/preview_jobs", json=HOUR).json()["job_id"])
     assert s["status"] == "done" and s["progress"] == 1.0 and not s["long"]
-    assert [x["key"] for x in s["stages"]] == ["count", "rolls", "pk", "estimate", "exact"]
+    assert [x["key"] for x in s["stages"]] == ["connect", "count", "rolls", "pk", "estimate", "exact"]
     assert all(x["state"] == "done" for x in s["stages"])
     r = s["result"]
     assert r["rows"] > 0 and r["n_rolls_exact"] and r["estimate"]["rows_per_s_source"] == "초기값"

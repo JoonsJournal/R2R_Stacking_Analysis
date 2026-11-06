@@ -72,6 +72,8 @@ def test_db_load_makes_a_site_dataset_with_db_rolls(client):
     assert s["source"] == "db" and s["transfer"]["rows"] == s["transfer"]["rows_total"] > 0
     warn = [x["msg"] for x in s["logs"] if "기본 설계값" in x["msg"]]
     assert len(warn) <= 1 and all("기본 설계값 사용 모델" in w for w in warn)  # one line for all models
+    fpw = [x["msg"] for x in s["logs"] if "활성 FP 채널" in x["msg"]]
+    assert len(fpw) <= 1  # one line for all equipment · model pairs
     mc = s["summary"]["margin_check"]  # company margin rates reproduced (seed = company formula)
     assert mc["median_pp"] <= 0.0005 and mc["grade_match"] == 1.0
     ds_id = s["summary"]["dataset_id"]

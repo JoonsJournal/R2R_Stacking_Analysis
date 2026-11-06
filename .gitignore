@@ -47,4 +47,6 @@ docker/tls/
 config/sites.yaml
 config/secrets.yaml
 config/site_stats.json
+# a site's equipment list cache (app/catalog.py) — stays on that PC
+data/catalog/
 *.secrets.yaml

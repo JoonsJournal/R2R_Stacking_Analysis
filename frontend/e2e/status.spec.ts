@@ -26,3 +26,33 @@ test('status line: connection, round trip, last SQL; a stuck preview says DB 응
   await expect(page.getByTestId('sb-stall')).toContainText(/DB 응답 대기 중 \(경과 1\d초\)/, { timeout: 20_000 });
   await expect(page.getByTestId('sb-sql')).toContainText(/마지막 SQL [\d.]+ ms/, { timeout: 20_000 });
 });
+
+test('the status line follows the chosen site; a dead site shows a classified error that a switch clears', async ({ page }) => {
+  test.skip(!(await dbOn(page)), 'test SQL Server not running');
+  test.setTimeout(90_000);
+  await page.goto('/data');
+  await page.locator('#db-site').selectOption('test');
+  await expect(page.getByTestId('sb-db')).toContainText('DB test 연결됨', { timeout: 20_000 });
+  // nothing listens: the chip says 연결 끊김 with the error number — never the driver's text
+  await page.locator('#db-site').selectOption('closed');
+  await expect(page.getByTestId('sb-db')).toContainText('DB closed', { timeout: 20_000 });
+  await expect(page.getByTestId('sb-db')).not.toContainText('DB test');
+  const chip = page.getByTestId('db-status');
+  await expect(chip).toContainText('연결 끊김 · 연결 테스트', { timeout: 20_000 });
+  await expect(chip).toContainText('오류 번호');
+  await expect(chip).not.toContainText(/pymssql|OperationalError|DB-Lib/);
+  // a preview on the dead site (its status answer is replaced so the button is enabled): fails at its first stage, DB 연결
+  await page.route('**/api/sites/closed/status*', (route) => route.fulfill({ json: { ok: true, driver: 'pymssql', latency_ms: 1,
+    server_version: '16.0 x', encrypted: null, error: null, site: 'closed', checked_at: '2026-11-07T00:00:00', cached: false } }));
+  await page.getByRole('button', { name: '연결 테스트' }).click();
+  await page.getByLabel('조회 시작').fill('2026-11-03 08:00');
+  await page.getByLabel('조회 끝').fill('2026-11-03 08:59');
+  await page.getByRole('button', { name: '조회 미리보기' }).click();
+  const err = page.getByTestId('db-error');
+  await expect(err).toContainText('연결 끊김 · DB 연결', { timeout: 20_000 });
+  // back to the working site: the old site's error is gone
+  await page.unroute('**/api/sites/closed/status*');
+  await page.locator('#db-site').selectOption('test');
+  await expect(err).toHaveCount(0);
+  await expect(page.getByTestId('sb-db')).toContainText('DB test 연결됨', { timeout: 20_000 });
+});

@@ -187,3 +187,10 @@ def test_sse_stream(client):
     assert events[-1]["status"] == "done" and events[-1]["summary"]["n_valid_bars"] == 1
     assert all(len(e["stages"]) == 9 for e in events)
     assert events[-1]["progress"] == 1.0
+
+
+def test_fp_varies_warning_text():
+    from app.jobs import fp_varies_text
+    assert fp_varies_text({"equip_id": "EQ010", "product": "M051", "active_fp": ["FP1", "FP2", "FP3", "FP4", "FP5"]}) == \
+        "EQ010·M051 (FP1~FP5)"
+    assert fp_varies_text({"equip_id": "E", "product": "P", "active_fp": ["FP1", "FP3", "FP4"]}) == "E·P (FP1,FP3,FP4)"

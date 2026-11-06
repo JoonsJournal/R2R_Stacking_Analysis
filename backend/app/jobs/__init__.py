@@ -572,6 +572,15 @@ def _affected(results) -> list[str] | None:
     return sorted(eqs)
 
 
+def fp_varies_text(t: dict) -> str:
+    """'EQ010·M051 (FP1~FP5)' — the channels seen across the files of one equipment · model."""
+    fp = t["active_fp"]
+    nums = [int(x[2:]) for x in fp if x[:2] == "FP" and x[2:].isdigit()]
+    rng = f"FP{nums[0]}~FP{nums[-1]}" if nums and len(nums) == len(fp) and nums == list(range(nums[0], nums[-1] + 1)) \
+        else ",".join(fp)
+    return f"{t['equip_id']}·{t['product']} ({rng})"
+
+
 def summarize(job: Job, results, n_ng: int) -> dict:
     st = {}
     for f in job.files:
@@ -605,9 +614,10 @@ def summarize(job: Job, results, n_ng: int) -> dict:
               for _, _, new, _ in results if new.bar_features is not None and not new.bar_features.empty]
     import pandas as pd
     nb = pd.concat(new_bf) if new_bf else None
-    for t in tables:
-        if t["active_fp_varies"]:
-            job.log("warn", f"{t['equip_id']} · {t['product']}: 파일마다 활성 FP 채널이 다름 ({', '.join(t['active_fp'])})")
+    varies = [t for t in tables if t["active_fp_varies"]]
+    if varies:  # one line for all of them (14 equipment · model pairs in an hour of the company-scale seed)
+        job.log("warn", f"파일마다 활성 FP 채널이 다른 설비·모델 {len(varies)}쌍 — 표의 '(파일마다 다름)' 참고: "
+                        f"{', '.join(fp_varies_text(t) for t in varies[:6])}{' …' if len(varies) > 6 else ''}")
     defaults = sorted({t["product"] for t in tables if t["nominal_default"]})
     if defaults:  # one line for all of them (91 models at 부산)
         job.log("warn", f"기본 설계값 사용 모델 {len(defaults)}종 — 모델 설계값 파일 없음 (pattern_nominal/default.json): "

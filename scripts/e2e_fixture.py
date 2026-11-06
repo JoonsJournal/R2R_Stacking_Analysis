@@ -80,7 +80,9 @@ def db_site(cfg: Path) -> None:
     # merge e2e: "merge" reads the copy it appends to, "test2" plays another site (same server)
     (cfg / "sites.yaml").write_text(json.dumps({"default_site": "test", "sites": {
         "test": base, "merge": {**base, "name": "병합테스트DB", "table": "log.BarsData_e2e"},
-        "test2": {**base, "name": "다른사이트DB", "country": "PH", "tz": "Asia/Manila"}}}), encoding="utf-8")
+        "test2": {**base, "name": "다른사이트DB", "country": "PH", "tz": "Asia/Manila"},
+        # error messages: nothing listens on port 1 (a dead server)
+        "closed": {**base, "name": "닫힌포트DB", "port": 1, "login_timeout": 2}}}), encoding="utf-8")
     print(f"DB site → {cfg / 'sites.yaml'}")
 
 

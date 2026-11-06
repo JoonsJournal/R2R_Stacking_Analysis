@@ -13,15 +13,18 @@ type Ping = Awaited<ReturnType<typeof api.ping>>;
 export function StatusBar() {
   const job = useUI((s) => s.jobSnap);
   const pj = useUI((s) => s.previewSnap);
-  const [site, setSite] = useState<string | null>(null);
+  const chosen = useUI((s) => s.dbSite); // the site picked in ① — the line follows it
+  const [initial, setInitial] = useState<string | null>(null);
+  const site = chosen ?? initial;
   const [ping, setPing] = useState<Ping | null>(null);
   const [pingErr, setPingErr] = useState<string | null>(null);
   useEffect(() => {
-    api.sites().then((r) => setSite(stored('db.site') ?? r.default ?? r.sites[0]?.id ?? null)).catch(() => setSite(null));
+    api.sites().then((r) => setInitial(stored('db.site') ?? r.default ?? r.sites[0]?.id ?? null)).catch(() => setInitial(null));
   }, []);
   useEffect(() => {
     if (!site) return;
     let alive = true;
+    setPing(null); setPingErr(null); // never the previous site's answer under this site's name
     const once = () => api.ping(site).then((p) => { if (alive) { setPing(p); setPingErr(null); } })
       .catch((e) => { if (alive) setPingErr(e instanceof Error ? e.message.slice(0, 80) : String(e)); });
     once();

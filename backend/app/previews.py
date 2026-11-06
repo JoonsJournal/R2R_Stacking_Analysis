@@ -1,4 +1,4 @@
-"""Previews as small background jobs (not queued behind loads): stages 행 수 집계 → 설비·롤 목록 (≈) →
+"""Previews as small background jobs (not queued behind loads): stages DB 연결 → 행 수 집계 → 설비·롤 목록 (≈) →
 PK 범위 계산 → 예상 시간 계산 → 롤 수 확인 (exact), with a progress bar and [취소].
 
 The result is usable after 예상 시간 계산 (rows, MB, rolls ≈ n, equipments, expected load time); the exact
@@ -18,6 +18,8 @@ from barshape.dbsource import errors, pool, query
 from . import site_stats
 
 KEEP = 50  # finished previews kept for polling
+# the job's stages: getting a connection first (a login, or up to login_timeout against a dead server), then the queries
+STAGES = [("connect", "DB 연결"), *query.PREVIEW_STAGES]
 
 
 @dataclass
@@ -26,7 +28,7 @@ class PreviewJob:
     site_id: str
     filter: query.Filter
     status: str = "running"  # running | done | failed | cancelled
-    stage: str = "count"
+    stage: str = "connect"
     stage_t: dict = field(default_factory=dict)  # stage → start (perf_counter)
     done_stages: dict = field(default_factory=dict)  # stage → seconds
     started: float = field(default_factory=time.perf_counter)
@@ -40,7 +42,7 @@ class PreviewJob:
         with self.lock:
             now = time.perf_counter()
             stages = []
-            for key, title in query.PREVIEW_STAGES:
+            for key, title in STAGES:
                 if key in self.done_stages:
                     st, el = "done", self.done_stages[key]
                 elif key == self.stage and self.status == "running":
@@ -89,6 +91,8 @@ class Previews:
     def _run(self, job: PreviewJob, site) -> None:
         sp = pool.for_site(site.id, site.target)
         t0 = time.perf_counter()
+        with job.lock:
+            job.stage_t["connect"] = t0
 
         def on_stage(key, pv):
             with job.lock:
@@ -136,7 +140,7 @@ class Previews:
             if job.cancel:
                 job.status = "cancelled"
                 return
-            title = dict(query.PREVIEW_STAGES).get(job.stage, job.stage)
+            title = dict(STAGES).get(job.stage, job.stage)
             err = errors.classify(e, f"미리보기 · {title}", t0)
             errors.record(err, job.id)
             job.error_info = err.body(job.id)

@@ -81,11 +81,13 @@ def test_bundle_check_requires_the_built_screen(tmp_path):
     assert len(problems) == 1 and "회사 배정값이 아님" in problems[0] and "'web': 8000" in problems[0]
     no_version = {k: v for k, v in screen.items() if k != "VERSION"}
     assert mb.check_bundle(bundle("no_version.zip", {**no_version, "ports.json": work})) == ["VERSION 없음"]
-    for leak in ("config/secrets.yaml", "config/sites.yaml", "docker/compose.yml", "docker/.env", "scripts/seed_mssql.py"):
+    for leak in ("config/secrets.yaml", "config/sites.yaml", "docker/compose.yml", "docker/.env", "scripts/seed_mssql.py",
+                 "config/site_stats.json", "data/catalog/busan.json"):
         problems = mb.check_bundle(bundle("leak.zip", {**screen, "ports.json": work, leak: "x"}))
         assert len(problems) == 1 and "비밀 파일 포함" in problems[0] and leak in problems[0], leak
     assert mb.check_bundle(bundle("examples.zip", {**screen, "ports.json": work, "config/sites.example.yaml": "x"})) == []
     assert not mb.included("docker/compose.yml") and not mb.included("config/secrets.yaml") and mb.included("config/sites.example.yaml")
+    assert not mb.included("data/catalog/busan.json")
     # offline bundle: requirements.txt, a Windows cp312 wheel for every requirement, the DB drivers
     req = "numpy==2.5.4\npymssql==2.4.6\npython-tds==1.17.1\npyopenssl==26.4.0\ncryptography==50.0.2\npandas==3.1.0\n" \
           "fastapi==0.162.0\nuvicorn==0.54.0\n"
@@ -164,3 +166,16 @@ def test_banner_shows_version_and_absolute_folders(capsys, monkeypatch):
     i = paths.info()
     assert f"프로젝트 폴더: {i['root']}" in out and f"데이터 폴더: {i['datasets_dir']}" in out
     assert "api.log" in out and f"버전: {i['version']}" in out
+
+
+def test_site_local_files_are_git_ignored():
+    """Credentials, a site's measured speeds and its equipment list cache never enter git."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    if not shutil.which("git") or not (root / ".git").exists():
+        pytest.skip("no git checkout")
+    for rel in ("config/sites.yaml", "config/secrets.yaml", "config/site_stats.json", "data/catalog/busan.json", "docker/.env"):
+        r = subprocess.run(["git", "check-ignore", "-q", rel], cwd=root)
+        assert r.returncode == 0, f"{rel} is not git-ignored"

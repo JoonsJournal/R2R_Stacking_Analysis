@@ -36,14 +36,20 @@ export default function DbLoad() {
   useEffect(() => { if (sitesRes && !siteId) setSiteId(stored('db.site') ?? sitesRes.default ?? sitesRes.sites[0]?.id ?? null); }, [sitesRes, siteId]);
   const [st, setSt] = useState<SiteStatus | null>(null);
   const [stBusy, setStBusy] = useState(false);
+  const siteNow = useRef<string | null>(null); // an answer for a site no longer chosen is dropped
+  siteNow.current = siteId;
   const check = async (refresh: boolean) => {
     if (!siteId) return;
+    const mine = siteId;
     setStBusy(true);
-    try { setSt(await api.siteStatus(siteId, refresh)); } catch (e) {
-      setSt({ ok: false, error: e instanceof Error ? e.message : String(e), checked_at: '', cached: false, driver: null, latency_ms: null, server_version: null, encrypted: null });
-    } finally { setStBusy(false); }
+    let r: SiteStatus;
+    try { r = await api.siteStatus(mine, refresh); } catch (e) {
+      r = { ok: false, error: e instanceof Error ? e.message : String(e), checked_at: '', cached: false, driver: null, latency_ms: null, server_version: null, encrypted: null };
+    }
+    if (siteNow.current !== mine) return;
+    setSt(r); setStBusy(false);
   };
-  useEffect(() => { if (siteId) { store('db.site', siteId); check(false); } }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (siteId) { store('db.site', siteId); set({ dbSite: siteId }); setSt(null); check(false); } }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [catHour, catErr, , catRetry] = useAsync(() => (siteId && st?.ok ? api.catalog(siteId) : Promise.resolve(null)), [siteId, st?.ok]);
   const [catWide, setCatWide] = useState<Catalog | null>(null);
   const [wide, setWide] = useState<{ busy: boolean; elapsed: number; err: string | null }>({ busy: false, elapsed: 0, err: null });
@@ -86,8 +92,15 @@ export default function DbLoad() {
   const [fieldErr, setFieldErr] = useState<{ field: string; text: string } | null>(null);
   const seq = useRef(0); // a newer preview (preset clicked again) wins over an older answer
   const [busy, setBusy] = useState<'preview' | 'load' | null>(null);
+  const [pj, setPj] = useState<PreviewJob | null>(null); // the running preview job (stages, progress, cancel)
   const equipsKey = allEquips.join('|');
   useEffect(() => { setPv(null); }, [siteId, from, to, equipsKey, modelText, boundary]);
+  // another site: the previous site's error and running preview do not belong here
+  useEffect(() => {
+    seq.current++;
+    setPj((p) => { if (p?.status === 'running') api.previewCancel(p.job_id).catch(() => {}); return null; });
+    setPvErr(null); setFieldErr(null); setBusy(null); set({ previewSnap: null });
+  }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [datasets] = useAsync(() => api.datasets(), [version]);
   // add-to target: 'new' or a dataset id; default = the dataset this site's last load went into
   const [target, setTarget] = useState<string>('new');
@@ -113,7 +126,6 @@ export default function DbLoad() {
     if (e instanceof ApiError && e.info?.kind === 'input' && e.info.field) setFieldErr({ field: e.info.field, text: e.detail });
     else setPvErr(e instanceof Error ? e.message : String(e));
   };
-  const [pj, setPj] = useState<PreviewJob | null>(null); // the running preview job (stages, progress, cancel)
   const doPreview = async (f: DbFilter = filter) => {
     if (!siteId || periodErr && f === filter) return;
     const my = ++seq.current;
@@ -309,7 +321,7 @@ export default function DbLoad() {
           예상 {pv.rows.toLocaleString()}행 — 기준 {site.warn_rows.toLocaleString()}행을 넘습니다. 설비를 나눠 로드하는 것을 권장합니다
         </div>
       )}
-      {pvErr && <div className="small" style={{ color: 'var(--st-warning)' }}>{pvErr}</div>}
+      {pvErr && <div className="small" style={{ color: 'var(--st-warning)' }} data-testid="db-error">{pvErr}</div>}
       {mc?.ok && mc.new_models.length > 0 && (
         <div className="small warn-txt" data-testid="merge-models">
           '{mc.target?.name}' 에 없던 모델 {mc.new_models.length}종({mc.new_models.slice(0, 6).join(', ')}{mc.new_models.length > 6 ? ' …' : ''})이 들어옵니다 — 레버 암이 다를 수 있어 모델별로 보세요 (막지 않음)

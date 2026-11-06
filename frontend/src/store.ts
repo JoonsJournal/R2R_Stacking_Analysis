@@ -34,6 +34,7 @@ interface UIState {
   loadJob: { id: string; minimized: boolean } | null; // running / last load job (modal lives outside the routes)
   jobSnap: JobSnapshot | null; // the load job's latest snapshot (status bar)
   previewSnap: PreviewJob | null; // a running ① preview job (status bar)
+  dbSite: string | null; // the DB site chosen in ① (status bar follows it)
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
   bumpDataset: () => void;
@@ -66,6 +67,7 @@ export const useUI = create<UIState>((set) => ({
   loadJob: null,
   jobSnap: null,
   previewSnap: null,
+  dbSite: null,
   set: (p) => set(p),
   bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
   notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),
