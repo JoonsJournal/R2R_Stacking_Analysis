@@ -106,10 +106,6 @@ export default function DbLoad() {
     }
     if (r && !r.ok) return; // reasons are on screen
     const q: { title: string; body: string; confirm: string }[] = [];
-    if (r?.new_models.length) {
-      q.push({ title: '레버 암이 다른 모델입니다 — 계속할까요?', confirm: '계속',
-        body: `'${tgt?.name}' 에 없는 모델 ${r.new_models.join(', ')} 이(가) 들어옵니다. 모델마다 설계 레버 암(a, b)이 다를 수 있어 지수를 모델별로 보세요.` });
-    }
     if (tgt && tgt.id !== current) {
       q.push({ title: '다른 데이터셋에 추가합니다 — 계속할까요?', confirm: '추가',
         body: `지금 화면의 데이터셋이 아니라 '${tgt.name}' (${span(tgt.period)} · bar ${tgt.n_bars}) 에 추가합니다.` });
@@ -217,6 +213,11 @@ export default function DbLoad() {
       </div>
       {pv && pv.rows === 0 && <div className="small warn-txt">이 조건에 맞는 행이 없습니다 — 기간·설비·모델을 바꿔 보세요</div>}
       {pvErr && <div className="small" style={{ color: 'var(--st-warning)' }}>{pvErr}</div>}
+      {mc?.ok && mc.new_models.length > 0 && (
+        <div className="small warn-txt" data-testid="merge-models">
+          '{mc.target?.name}' 에 없던 모델 {mc.new_models.length}종({mc.new_models.slice(0, 6).join(', ')}{mc.new_models.length > 6 ? ' …' : ''})이 들어옵니다 — 레버 암이 다를 수 있어 모델별로 보세요 (막지 않음)
+        </div>
+      )}
       {mc && !mc.ok && (
         <div className="small warn-txt" data-testid="merge-refused">
           '{mc.target?.name ?? target}' 에 추가할 수 없습니다 — {mc.reasons.join(' · ')}. 새 데이터셋으로 로드하거나 다른 데이터셋을 고르세요.

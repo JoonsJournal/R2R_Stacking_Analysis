@@ -154,14 +154,37 @@ def override_status(bf: pd.DataFrame, overrides: dict | None) -> list[dict]:
     return out
 
 
+def _total_layers(g: pd.DataFrame) -> pd.Series:
+    """TOTAL_LAYER of each DB segment (from its src), NaN for file segments."""
+    import json
+    if "src" not in g:
+        return pd.Series(np.nan, index=g.index)
+    def one(v):
+        try:
+            t = json.loads(v).get("total_layer") if isinstance(v, str) and v else None
+        except ValueError:
+            t = None
+        return float(t) if t else np.nan
+    return g["src"].map(one).astype(float)
+
+
 def layer_consistency(g: pd.DataFrame) -> pd.DataFrame:
-    """Reference layer count = mode of n_layers over usable valid bars per (epoch, roll).
+    """Reference layer count: the bar's TOTAL_LAYER for DB segments; otherwise the mode of n_layers over
+    usable valid bars per (epoch, roll).
 
     Rows with `exclude_ref` (e.g. epoch uncertain) are checked against the reference but do not
     define it. Returns DataFrame[ref_layers, layer_mismatch] (NG rows: ref only, never mismatch).
     """
     out = pd.DataFrame(index=g.index, columns=["ref_layers", "layer_mismatch"])
     out["layer_mismatch"] = False
+    # DB source: the bar's own TOTAL_LAYER is the reference (models differ: 89–752 layers)
+    total = _total_layers(g)
+    has = total.notna()
+    if has.any():
+        out.loc[has, "ref_layers"] = total[has].astype(int)
+        valid = has & (g["status"] == "valid")
+        out.loc[valid, "layer_mismatch"] = g.loc[valid, "n_layers"].astype(int) != total[valid].astype(int)
+    g = g[~has]
     for _, h in g.groupby(["epoch_id", "roll_id"], sort=False):
         check = h[(h["status"] == "valid") & ~h["too_short"]]
         use = check[~check["exclude_ref"]] if "exclude_ref" in check else check

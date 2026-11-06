@@ -107,7 +107,7 @@ test('① add to an existing dataset: new / duplicate / updated counts, ② refr
   expect((await page.request.delete(`/api/datasets/${ds}`)).ok()).toBeTruthy();
 });
 
-test('① confirms: a model the dataset lacks, and a dataset other than the one on screen', async ({ page }) => {
+test('① a model the dataset lacks is one warning (not blocked); a dataset other than the one on screen is asked', async ({ page }) => {
   test.skip(!(await dbOn(page)), 'test SQL Server not running');
   test.setTimeout(240_000);
   await page.goto('/data');
@@ -116,13 +116,15 @@ test('① confirms: a model the dataset lacks, and a dataset other than the one 
   await page.getByLabel('DB 데이터셋 이름').fill(`e2e-merge-y-${Date.now()}`);
   await load(page);
   const ds = new URL(page.url()).searchParams.get('dataset')!;
-  // MODEL-X into a MODEL-Y dataset → asked; 취소 starts nothing
+  // MODEL-X into a MODEL-Y dataset: one warning on the preview, no dialog, the load runs
   await form(page, 'merge', 3);
+  await page.getByRole('button', { name: '조회 미리보기' }).click();
+  await expect(page.getByTestId('merge-models')).toContainText('없던 모델 1종(MODEL-X)');
   await page.getByRole('button', { name: '로드', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('레버 암이 다른 모델입니다 — 계속할까요?');
-  await expect(page.getByRole('dialog')).toContainText('MODEL-X');
-  await page.getByRole('dialog').getByRole('button', { name: '취소' }).click();
-  await expect(page.getByRole('button', { name: '최소화' })).toHaveCount(0); // no load started
+  await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/데이터셋에 없던 모델 1종 추가/)).toHaveCount(1); // the load log says it once
+  await expect(page.getByTestId('merge-summary')).toContainText('신규');
+  await page.getByText('닫기', { exact: true }).click();
   // another dataset on screen: the target (this site's last) differs → asked before loading
   const other = ((await (await page.request.get('/api/datasets')).json()) as { id: string; name: string }[]).find((d) => d.name === 'e2e')!.id;
   await page.goto(`/data?dataset=${other}`);

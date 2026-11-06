@@ -94,3 +94,23 @@ def test_save_load_and_full_recompute_keep_the_db_fields(ds, tmp_path):
     b = again.bar_features.set_index("uid").sort_index()
     assert (a["roll_id"] == b["roll_id"]).all() and (a["status"] == b["status"]).all()
     assert np.allclose(a["tilt_um_per_layer"].astype(float), b["tilt_um_per_layer"].astype(float), equal_nan=True)
+
+
+def test_layer_count_reference_is_the_bar_total_layer(ds):
+    data, raws, _, _ = ds
+    bf = data.bar_features
+    assert (bf["ref_layers"].astype(int) == 120).all()  # TOTAL_LAYER of every seeded bar (not a roll mode)
+    valid = bf[bf.status == "valid"]
+    mism = valid[valid["layer_mismatch"].astype(bool)]
+    # only the SEQ5 bar whose FP4 was off on 10 layers: 110 layers kept vs TOTAL_LAYER 120
+    assert len(mism) == 1 and mism.iloc[0]["equip_id"] == "SEQ5" and int(mism.iloc[0]["n_layers"]) == 110
+
+
+def test_ng_when_the_last_layer_differs_from_total_layer(ds):
+    from barshape import segments
+    _, raws, _, _ = ds
+    base = next(r for r in raws if r.src.get("total_layer") == 120 and len(r.layer) == 120)
+    over = dataclasses.replace(base, src={**base.src, "total_layer": 100})  # overran: last 120 ≠ 100
+    seg = segments.split(over)[-1]
+    assert seg.status == "ng" and seg.flags["short_of_total"] == [120, 100] and seg.label.endswith("-미완")
+    assert segments.split(base)[-1].status == "valid"

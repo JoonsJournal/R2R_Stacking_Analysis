@@ -450,6 +450,12 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
         n_upd = getattr(res, "n_updated", len(res.replace_hashes))
         job.merge = {"new": len(res.accepted) - n_upd, "updated": n_upd,
                      "skipped": len(res.already_loaded) + len(res.duplicates)}
+        if base.info.get("files") and job.source == "db":
+            have = set(base.segments["product"].astype(str)) if len(base.segments) else set()
+            new_models = sorted({r.product for r in res.accepted} - have)
+            if new_models:  # not blocked: one warning (lever arms may differ per model)
+                job.log("warn", f"데이터셋에 없던 모델 {len(new_models)}종 추가 — 레버 암이 다를 수 있어 모델별로 보세요: "
+                                f"{', '.join(new_models[:8])}{' …' if len(new_models) > 8 else ''}")
         if base.info.get("files"):
             job.log("info", f"추가 대상 '{base.info['name']}': 신규 {job.merge['new']} / 갱신 {n_upd} / "
                             f"중복 건너뜀 {job.merge['skipped']}")
@@ -565,8 +571,10 @@ def summarize(job: Job, results, n_ng: int) -> dict:
     for t in tables:
         if t["active_fp_varies"]:
             job.log("warn", f"{t['equip_id']} · {t['product']}: 파일마다 활성 FP 채널이 다름 ({', '.join(t['active_fp'])})")
-    for product in sorted({t["product"] for t in tables if t["nominal_default"]}):
-        job.log("warn", f"{product}: 모델 설계값 파일 없음 — 기본 설계값 사용 중 (pattern_nominal/default.json)")
+    defaults = sorted({t["product"] for t in tables if t["nominal_default"]})
+    if defaults:  # one line for all of them (91 models at 부산)
+        job.log("warn", f"기본 설계값 사용 모델 {len(defaults)}종 — 모델 설계값 파일 없음 (pattern_nominal/default.json): "
+                        f"{', '.join(defaults[:8])}{' …' if len(defaults) > 8 else ''}")
     main = datasets_[-1]["id"] if datasets_ else None
     return {
         "uploaded_at": job.uploaded_at, "dataset_id": main, "merge": dict(job.merge) or None,

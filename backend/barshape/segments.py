@@ -91,9 +91,10 @@ def split(raw: RawFile, policy: str = "last_valid", min_layers: int = 20) -> lis
         if ng:
             flags["aborted_at_layer"] = int(li.max()) if len(li) else 0
         total = raw.src.get("total_layer")
-        short = not ng and total and len(li) and int(li.max()) < int(total)
-        if short:  # DB: the bar ended (or is still stacking) below TOTAL_LAYER → NG, kept for diagnosis
-            flags["short_of_total"] = [int(li.max()), int(total)]
+        # DB: NG when the last LAYER_NO ≠ TOTAL_LAYER (ended or still stacking short, or overran) — kept for diagnosis
+        short = not ng and total and len(li) and int(li[-1]) != int(total)
+        if short:
+            flags["short_of_total"] = [int(li[-1]), int(total)]
         seg_no = s + 1
         ng_no = s + 1  # NG numbering is chronological
         label = f"Bar{raw.bar_no}-NG{ng_no}" if ng else f"Bar{raw.bar_no}-미완" if short else f"Bar{raw.bar_no}"
