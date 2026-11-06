@@ -70,6 +70,7 @@ class Job:
     summary: dict = field(default_factory=dict)
     files: list = field(default_factory=list)  # per-file report rows
     merge: dict = field(default_factory=dict)  # {new, updated, skipped} once duplicates are checked
+    error_info: dict | None = None  # DB load: classified error (category, stage, elapsed_s, …)
     files_elsewhere: list = field(default_factory=list)  # loaded files also present in other datasets
     cancel: bool = False
     raws: dict = field(default_factory=dict)  # content_hash -> RawFile (for conflict resolution)
@@ -133,7 +134,7 @@ class Job:
                 "progress": round(p, 4), "stage_progress": (self.stage_n / self.stage_total) if self.stage_total else None,
                 "current": self.current, "n": self.stage_n, "total": self.stage_total,
                 "elapsed_s": round(elapsed, 1), "eta_s": None if eta is None else round(eta, 1),
-                "logs": self.logs[since:], "log_count": len(self.logs), "error": self.error,
+                "logs": self.logs[since:], "log_count": len(self.logs), "error": self.error, "error_info": self.error_info,
                 "uploaded_at": self.uploaded_at, "queue_position": jobs.position(self.id),
                 "summary": self.summary if self.status in ("done", "cancelled", "failed") else None,
             }
@@ -178,6 +179,13 @@ class JobManager:
             except Exception as e:  # noqa: BLE001 — reported to the user, previous dataset stays active
                 job.status = "failed"
                 job.error = f"{type(e).__name__}: {e}"
+                if job.source == "db":  # class · stage · time (no values, host, user or SQL in the text)
+                    from barshape.dbsource import errors
+                    title = dict(job.stages).get(job.stage, job.stage)
+                    err = errors.classify(e, title, time.perf_counter() - (time.time() - job.started))
+                    errors.record(err, job.id)
+                    job.error = str(err)
+                    job.error_info = err.body(job.id)
                 job.log("error", job.error)
                 job.stage_state[job.stage] = "warn"
             finally:
@@ -258,7 +266,11 @@ def db_source(job: Job) -> list[formats.RawFile]:
                      boundary=flt.get("boundary", "time"))
     job.enter("connect", 1)
     job.step(0, current=f"{site.name} {site.target.host}:{site.target.port}")
-    c, driver = conn.connect(site.target)
+    try:
+        c, driver = conn.connect(site.target)
+    except Exception as e:  # noqa: BLE001 — unreachable port = 연결 끊김 whatever the driver text says
+        from barshape.dbsource import errors
+        raise errors.classify(e, "1) DB 연결", time.perf_counter(), reachable=conn.reachable(site.target)) from None
     try:
         job.log("info", f"{site.name} 연결 ({driver})")
         job.step(1)

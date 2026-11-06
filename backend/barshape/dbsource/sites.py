@@ -42,6 +42,7 @@ class Site:
     columns: dict[str, Column] = field(default_factory=lambda: dict(DEFAULT_COLUMNS))
     fp: dict = field(default_factory=lambda: dict(DEFAULT_FP))
     has_password: bool = False
+    warn_rows: int = 500_000  # preview: above this many rows "설비를 나눠 로드 권장" (sites.yaml preview_warn_rows)
 
     def col(self, logical: str) -> str:
         return self.columns[logical].name
@@ -55,7 +56,8 @@ class Site:
         """What the screen may see: no user name, no password."""
         return {"id": self.id, "name": self.name, "country": self.country, "tz": self.tz, "host": self.target.host,
                 "port": self.target.port, "database": self.target.database, "table": self.table,
-                "driver": self.target.driver, "has_password": self.has_password}
+                "driver": self.target.driver, "has_password": self.has_password, "warn_rows": self.warn_rows,
+                "query_timeout_s": self.target.query_timeout}
 
 
 class SiteError(ValueError):
@@ -107,11 +109,12 @@ def load(config_dir: Path) -> tuple[list[Site], str | None]:
         t = Target(host=str(s["host"]), port=int(s.get("port", 1433)), database=str(s.get("database", "master")),
                    user=str(s.get("user", "")), driver=str(s.get("driver", "auto")), cafile=s.get("cafile"),
                    validate_host=bool(s.get("validate_host", True)),
-                   login_timeout=float(s.get("login_timeout", 5)), query_timeout=float(s.get("query_timeout", 60)))
+                   login_timeout=float(s.get("login_timeout", 5)), query_timeout=float(s.get("query_timeout", 120)))
         fp = {**DEFAULT_FP, **(s.get("fp") or {})}
         out.append(Site(id=sid, name=str(s.get("name", sid)), country=str(s.get("country", "")),
                         tz=str(s.get("tz", "Asia/Seoul")), target=t, table=str(s.get("table", "log.BarsData")),
-                        columns=_columns(s.get("columns")), fp=fp, has_password=password_for(sid, Path(config_dir)) is not None))
+                        columns=_columns(s.get("columns")), fp=fp, has_password=password_for(sid, Path(config_dir)) is not None,
+                        warn_rows=int(s.get("preview_warn_rows", 500_000))))
     default = data.get("default_site")
     return out, (str(default) if default else (out[0].id if out else None))
 

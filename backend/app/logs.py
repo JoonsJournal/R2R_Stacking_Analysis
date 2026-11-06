@@ -35,6 +35,18 @@ def setup() -> None:
 
 
 def install(app: FastAPI) -> None:
+    from barshape.dbsource import errors
+
+    @app.exception_handler(errors.DbError)
+    async def db_error(request: Request, exc: errors.DbError):
+        """Classified DB errors: 504 / 403 / 422 / 503 / 500 with class · stage · time · request ID."""
+        rid = getattr(request.state, "request_id", None)
+        errors.record(exc, rid)
+        if exc.kind == "internal":
+            LOG.warning("DB 내부 오류 %s %s stage=%s exc=%s at=%s request_id=%s", request.method, request.url.path,
+                        exc.stage, exc.exc_type, exc.where, rid)
+        return JSONResponse(exc.body(rid), status_code=exc.status, headers={"X-Request-ID": rid or ""})
+
     @app.middleware("http")
     async def request_id(request: Request, call_next):
         rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]

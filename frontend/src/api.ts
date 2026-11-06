@@ -87,7 +87,7 @@ export interface DatasetInfo {
   uploads: { at: string; n_files: number; n_new: number }[];
 }
 // ---- DB source (sites)
-export interface Site { id: string; name: string; country: string; tz: string; host: string; port: number; database: string; table: string; driver: string; has_password: boolean }
+export interface Site { id: string; name: string; country: string; tz: string; host: string; port: number; database: string; table: string; driver: string; has_password: boolean; warn_rows: number; query_timeout_s: number }
 export interface SiteStatus { ok: boolean; driver: string | null; latency_ms: number | null; connect_ms?: number; server_version: string | null; encrypted: boolean | null; error: string | null; checked_at: string; last_ok?: string; cached: boolean }
 export interface Catalog { since: string; equipments: { equip: string; models: string[]; rows: number; last: string | null }[]; models: string[] }
 export interface DbFilter { from: string; to: string; equips: string[]; models: string[]; boundary: 'roll_complete' | 'time' }
@@ -189,7 +189,11 @@ export const TIMEOUT_MS = 10_000;
 const cache = new Map<string, Promise<unknown>>();
 
 /** A failed request, with what the screen shows: status, request path and the server's request ID. */
+/** A classified DB error body (backend barshape/dbsource/errors.py). */
+export interface ErrorInfo { kind: 'timeout' | 'permission' | 'input' | 'connection' | 'internal'; category: string; stage: string; elapsed_s: number; field?: string | null; code?: number | null }
+
 export class ApiError extends Error {
+  info: ErrorInfo | null = null;
   constructor(public status: number | 'timeout' | 'network', public path: string, public detail: string, public requestId: string | null) {
     super(`${status === 'timeout' ? `${TIMEOUT_MS / 1000}초 안에 응답 없음` : status === 'network' ? '서버에 연결할 수 없음' : status} ${path}${detail ? ` — ${detail}` : ''}${requestId ? ` (요청 ID ${requestId})` : ''}`);
   }
@@ -224,12 +228,16 @@ async function request(method: string, path: string, init: RequestInit = {}, tim
     const text = await r.text().catch(() => '');
     let detail = text.slice(0, 300);
     let rid = r.headers.get('x-request-id');
+    let info: ErrorInfo | null = null;
     try {
-      const j = JSON.parse(text) as { detail?: unknown; request_id?: string };
+      const j = JSON.parse(text) as { detail?: unknown; request_id?: string } & Partial<ErrorInfo>;
       detail = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail ?? j).slice(0, 300);
       rid = j.request_id ?? rid;
+      if (j.kind && j.category) info = { kind: j.kind, category: j.category, stage: j.stage ?? '', elapsed_s: j.elapsed_s ?? 0, field: j.field, code: j.code };
     } catch { /* plain text */ }
-    throw new ApiError(r.status, BASE + path.split('?')[0], detail, rid);
+    const err = new ApiError(r.status, BASE + path.split('?')[0], detail, rid);
+    err.info = info;
+    throw err;
   }
   return r;
 }

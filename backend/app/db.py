@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from barshape.dbsource import conn, query, sites
+from barshape.dbsource import conn, errors, query, sites
 
 from . import jobs as jobmod
 from . import paths
@@ -82,11 +82,14 @@ class DbFilter(BaseModel):
     boundary: str = Field("time", pattern="^(roll_complete|time)$")
 
     def query(self) -> query.Filter:
+        if self.to < self.from_:  # e.g. "오전 12:01" read as 00:01 of the start day
+            raise errors.DbError("input", "입력 확인", 0.0, f"끝 시각({self.to:%Y-%m-%d %H:%M:%S})이 시작"
+                                 f"({self.from_:%Y-%m-%d %H:%M:%S})보다 앞입니다 — 끝 시각을 고치세요", field="to")
         try:
             return query.Filter(t_from=self.from_, t_to=self.to, equips=tuple(self.equips), models=tuple(self.models),
                                 boundary=self.boundary)
         except ValueError as e:
-            raise HTTPException(422, str(e)) from None
+            raise errors.DbError("input", "입력 확인", 0.0, str(e)) from None
 
     def jsonable(self) -> dict:
         return {"from": self.from_.isoformat(), "to": self.to.isoformat(), "equips": self.equips, "models": self.models,
@@ -99,14 +102,20 @@ class DbLoad(DbFilter):
     new_dataset_name: str | None = None
 
 
-def _with_cursor(site_id: str, fn):
+def _with_cursor(site_id: str, fn, stage: str = "조회"):
+    """Run fn(cursor, site) on a new connection; any failure becomes a classified DbError."""
     s = connectable(site_id)
+    t0 = time.perf_counter()
     try:
         c, _ = conn.connect(s.target)
-    except conn.ConnectError as e:
-        raise HTTPException(502, f"{s.name} 연결 실패 — {e}") from None
+    except Exception as e:  # noqa: BLE001 — classified (login → 권한, unreachable → 연결 끊김)
+        raise errors.classify(e, "DB 연결", t0, reachable=conn.reachable(s.target)) from None
     try:
         return fn(c.cursor(), s)
+    except errors.DbError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise errors.classify(e, stage, t0) from None
     finally:
         c.close()
 
@@ -115,7 +124,7 @@ def _with_cursor(site_id: str, fn):
 async def preview(site_id: str, body: DbFilter):
     """What a load of this filter would read (rows, time range, equipments, rolls, estimated bytes)."""
     f = body.query()
-    return await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: query.preview(cur, s, f).public())
+    return await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: query.preview(cur, s, f).public(), "미리보기")
 
 
 @router.get("/sites/{site_id}/catalog")
@@ -137,7 +146,7 @@ async def catalog(site_id: str, days: int = 30):
             e["last"] = max(filter(None, [e["last"], last_s]), default=None)
         return {"since": since.isoformat(timespec="seconds"), "equipments": sorted(equips.values(), key=lambda x: x["equip"]),
                 "models": sorted({str(m) for _, m, _, _ in rows})}
-    return await asyncio.to_thread(_with_cursor, site_id, run)
+    return await asyncio.to_thread(_with_cursor, site_id, run, "설비·모델 목록")
 
 
 class MergeCheck(DbFilter):
@@ -161,7 +170,7 @@ async def merge_check(site_id: str, body: MergeCheck):
         query.assert_nolock(sql)
         cur.execute(sql, tuple(p))
         return sorted({str(r[0]) for r in cur.fetchall()})
-    models = await asyncio.to_thread(_with_cursor, site_id, run)
+    models = await asyncio.to_thread(_with_cursor, site_id, run, "병합 검사")
     have = jobmod.dataset_products(body.dataset)
     return {"ok": True, "reasons": [], "new_models": [m for m in models if m not in have], "target": target}
 

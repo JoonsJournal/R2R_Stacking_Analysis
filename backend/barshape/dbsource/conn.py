@@ -27,7 +27,7 @@ class Target:
     cafile: str | None = None  # CA certificate for python-tds TLS (pymssql: negotiated automatically)
     validate_host: bool = True  # python-tds: check the certificate name against host
     login_timeout: float = 5.0
-    query_timeout: float = 60.0
+    query_timeout: float = 120.0  # site setting query_timeout (s)
     appname: str = "R2R-Stacking-Analysis"
 
 
@@ -54,6 +54,17 @@ def _pytds(t: Target):
 
 
 OPENERS = {"pymssql": _pymssql, "pytds": _pytds}
+
+
+def reachable(t: Target, timeout: float = 2.0) -> bool:
+    """TCP reach of host:port — tells "connection" from "login refused" when connecting fails (FreeTDS can
+    report a stale earlier message, e.g. a Login failed from another session, on any connect error)."""
+    import socket
+    try:
+        with socket.create_connection((t.host, t.port), timeout=timeout):
+            return True
+    except OSError:
+        return False
 
 
 def connect(t: Target) -> tuple[Any, str]:

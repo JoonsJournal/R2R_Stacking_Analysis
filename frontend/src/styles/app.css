@@ -270,3 +270,6 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 .tl-scroll { position: relative; overflow-x: auto; overflow-y: auto; max-height: calc(100vh - 220px); }
 .tl-side { display: flex; flex-direction: column; gap: 10px; }
 .tl-group { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+
+/* 24-hour period inputs: not a valid date-time (or end before start) */
+.select.bad { border-color: var(--st-warning); box-shadow: 0 0 0 1px var(--st-warning) inset; }

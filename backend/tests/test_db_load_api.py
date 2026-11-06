@@ -168,7 +168,9 @@ def test_cancel_and_failed_login_say_why_without_the_password(client, monkeypatc
     monkeypatch.setattr(dbapi.jobmod.jobs, "start", real)
     monkeypatch.setenv("R2R_DB_PW_TEST", "Wrong-Pass-Never-Shown-9")
     s = _wait(c, c.post("/sites/test/load", json={**DAY2, "new_dataset": True}).json()["job_id"])
-    assert s["status"] == "failed" and "Login failed" in s["error"] and "Wrong-Pass-Never-Shown-9" not in str(s)
+    ei = s["error_info"]  # classified: 권한 · DB 연결 stage · error 18456 — no user, host or password in the text
+    assert s["status"] == "failed" and ei["kind"] == "permission" and ei["code"] == 18456 and "권한" in s["error"]
+    assert "Wrong-Pass-Never-Shown-9" not in str(s) and "sa" not in s["error"].split() and "127.0.0.1" not in str(s["error"])
     monkeypatch.delenv("R2R_DB_PW_TEST")
     assert c.post("/sites/test/load", json=DAY2).status_code == 422  # no password: refused before queueing
 

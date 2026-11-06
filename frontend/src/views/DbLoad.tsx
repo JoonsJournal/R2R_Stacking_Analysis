@@ -1,12 +1,12 @@
 // ① DB load (main way in): site + connection status → equipments · models · period · boundary →
 // [조회 미리보기] → [로드]. Passwords never pass through the screen (config/secrets.yaml on the server).
-import { useEffect, useMemo, useState } from 'react';
-import { api, type DatasetInfo, type DbFilter, type DbPreview, type MergeCheck, type Site, type SiteStatus, useDatasetId } from '../api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, ApiError, type DatasetInfo, type DbFilter, type DbPreview, type MergeCheck, type Site, type SiteStatus, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { ConfirmDialog } from '../components/Notice';
 import { useAsync } from '../hooks';
 import { store, stored } from '../lib/nav';
-import { preset, today } from '../lib/period';
+import { parseInput, preset, PRESETS, type PresetKind } from '../lib/period';
 import { useUI } from '../store';
 
 const mb = (n: number) => `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB`;
@@ -49,14 +49,22 @@ export default function DbLoad() {
   const [equips, setEquips] = useState<string[]>([]);
   const [modelText, setModelText] = useState('');
   const models = useMemo(() => modelText.split(',').map((m) => m.trim()).filter(Boolean), [modelText]);
-  const [from, setFrom] = useState(() => today()[0]);
-  const [to, setTo] = useState(() => today()[1]);
+  const tz = site?.tz ?? 'Asia/Seoul';
+  const [from, setFrom] = useState(() => preset('today', 'Asia/Seoul')[0]);
+  const [to, setTo] = useState(() => preset('today', 'Asia/Seoul')[1]);
+  useEffect(() => { if (site) { const [a, b] = preset('today', site.tz); setFrom(a); setTo(b); } }, [site?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fromIso = parseInput(from);
+  const toIso = parseInput(to, true);
+  const periodErr = !fromIso ? '시작 시각을 YYYY-MM-DD HH:MM:SS (24시간) 로' : !toIso ? '끝 시각을 YYYY-MM-DD HH:MM:SS (24시간) 로'
+    : toIso < fromIso ? '끝 시각이 시작보다 앞입니다' : null;
   // default = 시각으로 자르기 (2026-11-06: rolls run for days, roll complete is an advanced option on trial)
   const [boundary, setBoundary] = useState<DbFilter['boundary']>((stored('db.boundary2') as DbFilter['boundary']) ?? 'time');
   useEffect(() => { store('db.boundary2', boundary); }, [boundary]);
-  const filter: DbFilter = { from: `${from}:00`, to: `${to}:59`, equips, models, boundary };
+  const filter: DbFilter = { from: fromIso ?? '', to: toIso ?? '', equips, models, boundary };
   const [pv, setPv] = useState<DbPreview | null>(null);
   const [pvErr, setPvErr] = useState<string | null>(null);
+  const [fieldErr, setFieldErr] = useState<{ field: string; text: string } | null>(null);
+  const seq = useRef(0); // a newer preview (preset clicked again) wins over an older answer
   const [busy, setBusy] = useState<'preview' | 'load' | null>(null);
   const equipsKey = equips.join('|');
   useEffect(() => { setPv(null); }, [siteId, from, to, equipsKey, modelText, boundary]);
@@ -81,10 +89,23 @@ export default function DbLoad() {
     setMc(r);
     return r;
   };
-  const doPreview = async () => {
-    if (!siteId) return;
-    setBusy('preview'); setPvErr(null);
-    try { const [p] = await Promise.all([api.preview(siteId, filter), mergeCheck()]); setPv(p); } catch (e) { setPvErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
+  const showErr = (e: unknown) => {
+    if (e instanceof ApiError && e.info?.kind === 'input' && e.info.field) setFieldErr({ field: e.info.field, text: e.detail });
+    else setPvErr(e instanceof Error ? e.message : String(e));
+  };
+  const doPreview = async (f: DbFilter = filter) => {
+    if (!siteId || periodErr && f === filter) return;
+    const my = ++seq.current;
+    setBusy('preview'); setPvErr(null); setFieldErr(null);
+    try {
+      const [p] = await Promise.all([api.preview(siteId, f), mergeCheck()]);
+      if (my === seq.current) setPv(p);
+    } catch (e) { if (my === seq.current) showErr(e); } finally { if (my === seq.current) setBusy(null); }
+  };
+  const applyPreset = (k: PresetKind) => {  // fills the boxes and starts the preview
+    const [a, b] = preset(k, tz);
+    setFrom(a); setTo(b);
+    doPreview({ ...filter, from: parseInput(a)!, to: parseInput(b, true)! });
   };
   // a merge into this dataset just finished → the preview chip shows the new bar count
   useEffect(() => { if (version && pv && st?.ok) doPreview(); }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -94,7 +115,7 @@ export default function DbLoad() {
     try {
       const r = await api.loadDb(siteId, { ...filter, dataset: tgt?.id ?? null, new_dataset: !tgt, new_dataset_name: tgt ? undefined : name.trim() || undefined });
       set({ loadJob: { id: r.job_id, minimized: false } });
-    } catch (e) { setPvErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
+    } catch (e) { showErr(e); } finally { setBusy(null); }
   };
   const doLoad = async () => {
     if (!siteId) return;
@@ -165,16 +186,20 @@ export default function DbLoad() {
         <div>
           <div className="small muted">기간 (사이트 현지 시각)</div>
           <div className="row" style={{ gap: 4 }}>
-            <input type="datetime-local" className="select sm" aria-label="조회 시작" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <input className={`select sm${!fromIso ? ' bad' : ''}`} style={{ width: 150 }} aria-label="조회 시작" value={from} placeholder="YYYY-MM-DD HH:MM:SS"
+              onChange={(e) => setFrom(e.target.value)} />
             ~
-            <input type="datetime-local" className="select sm" aria-label="조회 끝" value={to} onChange={(e) => setTo(e.target.value)} />
+            <input className={`select sm${!toIso || fieldErr?.field === 'to' || (fromIso && toIso && toIso < fromIso) ? ' bad' : ''}`} style={{ width: 150 }}
+              aria-label="조회 끝" value={to} placeholder="YYYY-MM-DD HH:MM:SS" onChange={(e) => { setTo(e.target.value); setFieldErr(null); }} />
           </div>
           <div className="row" style={{ gap: 4, marginTop: 4 }} role="group" aria-label="기간 프리셋">
-            {([['오늘', 0], ['−1d', 1], ['−3d', 3], ['−1w', 7]] as [string, number][]).map(([l, n]) => (
-              <button key={l} type="button" className="btn sm" title={n ? `지금부터 ${n}일 전까지` : '오늘 00:00 ~ 23:59'}
-                onClick={() => { if (n) { const [a, b] = preset(n); setFrom(a); setTo(b); } else { const [a, b] = today(); setFrom(a); setTo(b); } }}>{l}</button>
+            {PRESETS.map(([l, k]) => (
+              <button key={k} type="button" className="btn sm" disabled={!ready || busy === 'load'}
+                title={k === 'today' ? '오늘 00:00:00 ~ 지금 (사이트 현지)' : k === '1d' ? '어제 00:00:00 ~ 23:59:59'
+                  : `${k === '3d' ? 3 : 7}일 전 00:00:00 ~ 어제 23:59:59`} onClick={() => applyPreset(k)}>{l}</button>
             ))}
           </div>
+          {(periodErr || fieldErr) && <div className="small warn-txt" data-testid="period-err">{fieldErr?.text ?? periodErr}</div>}
         </div>
         <div>
           <div className="small muted">00:00 경계</div>
@@ -188,7 +213,7 @@ export default function DbLoad() {
       </div>
 
       <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="btn" disabled={!ready || busy != null} onClick={doPreview}>{busy === 'preview' ? '미리보기 중…' : '조회 미리보기'}</button>
+        <button type="button" className="btn" disabled={!ready || busy != null || !!periodErr} onClick={() => doPreview()}>{busy === 'preview' ? '미리보기 중…' : '조회 미리보기'}</button>
         {pv && (
           <span className="chip" data-testid="db-preview">
             {pv.rows.toLocaleString()}행 · 롤 {pv.n_rolls} · 설비 {pv.n_equips} · 약 {mb(pv.est_bytes)}
@@ -207,11 +232,16 @@ export default function DbLoad() {
           </optgroup>
         </select>
         {!tgt && <input className="select sm" style={{ width: 200 }} placeholder="이름 (기본: 사이트 기간)" value={name} onChange={(e) => setName(e.target.value)} aria-label="DB 데이터셋 이름" />}
-        <button type="button" className="btn primary" disabled={!ready || busy != null || (pv != null && pv.rows === 0) || (mc != null && !mc.ok)} onClick={doLoad}>
+        <button type="button" className="btn primary" disabled={!ready || busy != null || !!periodErr || (pv != null && pv.rows === 0) || (mc != null && !mc.ok)} onClick={doLoad}>
           {busy === 'load' ? '시작 중…' : '로드'}
         </button>
       </div>
       {pv && pv.rows === 0 && <div className="small warn-txt">이 조건에 맞는 행이 없습니다 — 기간·설비·모델을 바꿔 보세요</div>}
+      {pv && site && pv.rows > site.warn_rows && (
+        <div className="small warn-txt" data-testid="rows-warn">
+          예상 {pv.rows.toLocaleString()}행 — 기준 {site.warn_rows.toLocaleString()}행을 넘습니다. 설비를 나눠 로드하는 것을 권장합니다
+        </div>
+      )}
       {pvErr && <div className="small" style={{ color: 'var(--st-warning)' }}>{pvErr}</div>}
       {mc?.ok && mc.new_models.length > 0 && (
         <div className="small warn-txt" data-testid="merge-models">

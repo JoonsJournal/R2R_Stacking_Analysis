@@ -1,15 +1,41 @@
-// Period inputs of the ① DB load: datetime-local values are the site's local wall clock (no zone).
+// Period of the ① DB load, in the site's local wall clock (sites.yaml tz), always 24-hour text
+// "YYYY-MM-DD HH:MM:SS" — a datetime-local box shows 오전/오후 on a Korean OS and "오전 12:01" was read as
+// the start of the day (end before start). Presets (2026-11-07):
+//   오늘 = today 00:00:00 ~ now · −1d = yesterday 00:00:00 ~ 23:59:59
+//   −3d = 3 days ago 00:00:00 ~ yesterday 23:59:59 · −1w = 7 days ago 00:00:00 ~ yesterday 23:59:59
+export type PresetKind = 'today' | '1d' | '3d' | '1w';
+export const PRESETS: [string, PresetKind][] = [['오늘', 'today'], ['−1d', '1d'], ['−3d', '3d'], ['−1w', '1w']];
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export const localInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-
-export function today(now = new Date()): [string, string] {
-  const a = new Date(now); a.setHours(0, 0, 0, 0);
-  const b = new Date(now); b.setHours(23, 59, 0, 0);
-  return [localInput(a), localInput(b)];
+/** Wall-clock parts of `now` in time zone `tz`. */
+export function siteParts(tz: string, now = new Date()): { y: number; m: number; d: number; h: number; mi: number; s: number } {
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const p = Object.fromEntries(f.formatToParts(now).map((x) => [x.type, x.value]));
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute, s: +p.second };
 }
 
-/** −1d / −3d / −1w: from N days before now to now. */
-export function preset(days: number, now = new Date()): [string, string] {
-  return [localInput(new Date(now.getTime() - days * 86400_000)), localInput(now)];
+/** Calendar day `back` days before y-m-d (month / year ends and leap days handled by Date.UTC). */
+function day(y: number, m: number, d: number, back: number): string {
+  const t = new Date(Date.UTC(y, m - 1, d - back));
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+}
+
+export function preset(kind: PresetKind, tz: string, now = new Date()): [string, string] {
+  const p = siteParts(tz, now);
+  if (kind === 'today') return [`${day(p.y, p.m, p.d, 0)} 00:00:00`, `${day(p.y, p.m, p.d, 0)} ${pad(p.h)}:${pad(p.mi)}:${pad(p.s)}`];
+  const back = kind === '1d' ? 1 : kind === '3d' ? 3 : 7;
+  return [`${day(p.y, p.m, p.d, back)} 00:00:00`, `${day(p.y, p.m, p.d, 1)} 23:59:59`];
+}
+
+/** "YYYY-MM-DD HH:MM[:SS]" (or with T) → ISO "YYYY-MM-DDTHH:MM:SS"; missing seconds = :00 (start) / :59 (end).
+ *  null when it is not a real 24-hour date and time. */
+export function parseInput(text: string, end = false): string | null {
+  const m = /^\s*(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*$/.exec(text);
+  if (!m) return null;
+  const [y, mo, d, h, mi] = [+m[1], +m[2], +m[3], +m[4], +m[5]];
+  const s = m[6] != null ? +m[6] : end ? 59 : 0;
+  const t = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
+  if (h > 23 || mi > 59 || s > 59 || t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null;
+  return `${m[1]}-${m[2]}-${m[3]}T${pad(h)}:${m[5]}:${pad(s)}`;
 }

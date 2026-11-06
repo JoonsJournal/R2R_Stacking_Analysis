@@ -20,10 +20,20 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   await expect(page.getByTestId('db-status')).toContainText('연결됨', { timeout: 15_000 });
   await expect(page.getByRole('group', { name: '설비' })).toContainText('SEQ5');
   await expect(page.getByTestId('file-load')).not.toHaveAttribute('open', ''); // files are the secondary way, folded
-  // presets: −1w ends now and starts seven days earlier
+  // presets (site local, 24-hour): −1w = 7 days ago 00:00:00 ~ yesterday 23:59:59, and the preview starts by itself
   await page.getByRole('group', { name: '기간 프리셋' }).getByRole('button', { name: '−1w' }).click();
   const [a, b] = [await page.getByLabel('조회 시작').inputValue(), await page.getByLabel('조회 끝').inputValue()];
-  expect((new Date(b).getTime() - new Date(a).getTime()) / 86400_000).toBeCloseTo(7, 1);
+  expect(a).toMatch(/^\d{4}-\d{2}-\d{2} 00:00:00$/);
+  expect(b).toMatch(/^\d{4}-\d{2}-\d{2} 23:59:59$/);
+  expect(Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 86400_000)).toBe(6);
+  await expect(page.getByTestId('db-preview')).toBeVisible();
+  // 24-hour only: '오전 12:01' or an end before the start is stopped next to the box (no request sent)
+  await page.getByLabel('조회 끝').fill('2026-11-03 오전 12:01');
+  await expect(page.getByTestId('period-err')).toContainText('24시간');
+  await page.getByLabel('조회 시작').fill('2026-11-03 08:00');
+  await page.getByLabel('조회 끝').fill('2026-11-03 00:01');
+  await expect(page.getByTestId('period-err')).toHaveText('끝 시각이 시작보다 앞입니다');
+  await expect(page.getByRole('button', { name: '조회 미리보기' })).toBeDisabled();
   // the seeded period, SEQ4 + SEQ5, models containing "MODEL"
   await page.getByLabel('조회 시작').fill('2026-11-03T00:00');
   await page.getByLabel('조회 끝').fill('2026-11-03T23:59');
