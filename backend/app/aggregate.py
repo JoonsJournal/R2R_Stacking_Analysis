@@ -255,6 +255,36 @@ def timeline(metric: str = "Tilt") -> dict:
         for e in res["equipments"]]}
 
 
+GAP_MARK_S = 15 * 60  # a pause between two bars longer than this is drawn as a pale stretch (② 롤 막대)
+
+
+def _bar_marks(h: pd.DataFrame, t0) -> dict:
+    """The bars inside one roll bar, as whole seconds from the roll start (kept small: 290 rolls · 4,705
+    bars a day at 부산): bars = [[start, end], …] in time order, a third item [restart, …] when the bar
+    was restarted (its later segments' starts); gaps = [[from, to], …] pauses > GAP_MARK_S."""
+    if t0 is None or "content_hash" not in h:
+        return {"bars": [], "gaps": []}
+    sec = lambda t: int(round((t - t0).total_seconds()))  # noqa: E731
+    bars = []
+    for _, b in h.groupby("content_hash", sort=False):  # one bar file = its segments (restarts split it)
+        bs, be = pd.to_datetime(b["start_time"]).dropna(), pd.to_datetime(b["end_time"]).dropna()
+        if not len(bs) or not len(be):
+            continue
+        item = [sec(bs.min()), sec(be.max())]
+        later = b[pd.to_numeric(b["seg_no"], errors="coerce") > 1] if "seg_no" in b else b.iloc[0:0]
+        rs = sorted({sec(t) for t in pd.to_datetime(later["start_time"]).dropna()})
+        if rs:
+            item.append(rs)
+        bars.append(item)
+    bars.sort(key=lambda x: (x[0], x[1]))
+    gaps, end = [], None
+    for b in bars:
+        if end is not None and b[0] - end > GAP_MARK_S:
+            gaps.append([end, b[0]])
+        end = b[1] if end is None else max(end, b[1])
+    return {"bars": bars, "gaps": gaps}
+
+
 def _timeline(metric: str) -> dict:
     col, scale, unit = METRICS[metric]
     bf = store.bf
@@ -282,9 +312,14 @@ def _timeline(metric: str) -> dict:
                 "cam_off": int(sum(bool(s.get("cam_off") or s.get("cam_off_layers")) for s in src)),
                 "head_cut": int(h["bar_id"].min()) > 1 if "roll_db" in h and h["roll_db"].notna().all() else False,  # roll start not held
                 "in_progress": False,  # set per call in timeline()
+                **_bar_marks(h, st.min() if len(st) else None),
             })
         rolls_.sort(key=lambda r: r["start"] or "")
-        out.append({"equip_id": str(eq), "rolls": rolls_})
+        means = [abs(r["mean"]) for r in rolls_ if r["mean"] is not None]
+        models = ge["product"].astype(str).value_counts()
+        out.append({"equip_id": str(eq), "rolls": rolls_, "model": str(models.index[0]) if len(models) else None,
+                    "models": sorted(models.index.tolist()), "n_rolls": len(rolls_),
+                    "worst": _f(max(means)) if means else None})
     st_all = pd.to_datetime(bf["start_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
     en_all = pd.to_datetime(bf["end_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
     res = {"metric": metric, "unit": unit, "equipments": out,

@@ -100,8 +100,12 @@ def test_three_hours_merged_in_any_order_equal_one_load(client):
         assert diff <= 1e-9, (order, diff)
         tl_ref = c.get(f"/timeline?dataset={one}").json()["equipments"]
         tl_got = c.get(f"/timeline?dataset={ds}").json()["equipments"]
-        strip = lambda tl: [(e["equip_id"], [(r["roll_id"], r["start"], r["end"], r["n_bars"], r["n_ng"]) for r in e["rolls"]]) for e in tl]  # noqa: E731
-        assert strip(tl_got) == strip(tl_ref)  # one bar per roll, same start / end
+        strip = lambda tl: [(e["equip_id"], e["n_rolls"], [(r["roll_id"], r["start"], r["end"], r["n_bars"], r["n_ng"], r["bars"], r["gaps"])  # noqa: E731
+                                                          for r in e["rolls"]]) for e in tl]
+        assert strip(tl_got) == strip(tl_ref)  # one bar per roll, same start / end, same bar ticks and gaps
+        for e in tl_got:
+            for r in e["rolls"]:
+                assert len({b[0] for b in r["bars"]}) == len(r["bars"]) > 0  # a joined bar is one tick, not two
     print("\n1h×3 = 3h×1:", report)
 
 

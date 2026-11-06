@@ -190,6 +190,15 @@ def test_timeline_bar_cameras_and_roll_pick(client):
     assert got == sorted("|".join(k.split("|")[:2]) for k in truth["window_day2"]["rolls_complete"])
     seq5 = next(e for e in tl["equipments"] if e["equip_id"] == "SEQ5")["rolls"][0]
     assert seq5["layouts"] == [5] and seq5["n_ng"] == 1 and seq5["start"] < seq5["end"] and seq5["mean"] is not None
+    # roll bar marks (② 확대): bar ticks from the roll start, the restarted bar's restart point, the equipment's model
+    assert seq5["bars"][0][0] == 0 and all(b[0] <= b[1] for b in seq5["bars"])
+    # a restart (LAYER_NO back to 1 inside a bar → "BarN-NG1" + "BarN") is a mark inside that one bar tick
+    restarted = {b["label"].split("-NG")[0] for b in c.get(f"/equipments/SEQ5/bars?dataset={ds}").json()["bars"]
+                 if "-NG" in b["label"]}
+    assert sum(len(b) == 3 for e in tl["equipments"] if e["equip_id"] == "SEQ5" for r in e["rolls"]
+               for b in r["bars"]) == len(restarted)
+    e5 = next(e for e in tl["equipments"] if e["equip_id"] == "SEQ5")
+    assert e5["n_rolls"] == len(e5["rolls"]) and e5["model"] in e5["models"]
     assert tl["site"] == "test" and tl["unit"] == "µm/100층"
     # ④ camera drawing data: the 5-camera layout with the left-middle FP2
     bars = c.get(f"/equipments/SEQ5/bars?dataset={ds}").json()["bars"]
