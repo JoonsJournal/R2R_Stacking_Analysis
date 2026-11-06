@@ -177,16 +177,18 @@ export default function BarView() {
       </select>
       {product && <span className="chip">{product}</span>}
       <label htmlFor="bar">Bar</label>
-      <button type="button" className="btn sm" data-testid="bar-prev" disabled={!nb?.prev} onClick={() => step(nb?.prev)} title={stepTitle(nb?.prev, '이전')}>◀ 이전 bar</button>
-      <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(nextBarHref(e.target.value))} style={{ maxWidth: 360 }}>
+      {detail && nb && nb.uid === detail.uid && (
+        <span className="small muted" data-testid="bar-pos" title={`롤 ${rollLabel(detail.roll_id, rollIds)} 안의 ${nb.index}번째 / ${nb.n} · ${detail.epoch_id}`}>{nb.index}/{nb.n}</span>
+      )}
+      <button type="button" className="btn sm" data-testid="bar-prev" aria-label="이전 bar" disabled={!nb?.prev} onClick={() => step(nb?.prev)} title={stepTitle(nb?.prev, '이전')}>◀ 이전</button>
+      <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(nextBarHref(e.target.value))} style={{ maxWidth: 260 }}>
         {(list?.bars ?? []).filter((b) => b.usable).map((b) => (
           <option key={b.uid} value={b.uid}>
             {b.label}{b.start_time ? ` · ${b.start_time.slice(5, 16).replace('T', ' ')}` : ''} · {rollLabel(b.roll_id, rollIds)} · {b.status === 'ng' ? 'NG·미완' : shapeName(b.shape_label, b.shape_kinds)}{b.layer_mismatch ? ` · ${b.n_layers}층` : ''}{b.measurement_suspect ? ' · 측정의심' : ''}
           </option>
         ))}
       </select>
-      <button type="button" className="btn sm" data-testid="bar-next" disabled={!nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 bar ▶</button>
-      {detail && <span className="chip" data-testid="bar-pos" title={`${detail.roll_id} · ${detail.epoch_id}`}>롤 {rollLabel(detail.roll_id, rollIds)}{nb && nb.uid === detail.uid ? ` · ${nb.index}/${nb.n}` : ''}</span>}
+      <button type="button" className="btn sm" data-testid="bar-next" aria-label="다음 bar" disabled={!nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 ▶</button>
       {listErr && <span className="chip warn" title={listErr}>bar 목록 실패</span>}
       {eqs && !eqs.length && <span className="chip warn">활성 데이터셋 없음 · ① 에서 로드</span>}
       <button className="btn sm" onClick={() => nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`)}>③ 롤 보기로</button>
