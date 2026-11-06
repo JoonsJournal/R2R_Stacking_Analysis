@@ -41,7 +41,8 @@ DATA_ONLY_GITKEEP = ("data/raw/", "data/datasets/", "data/incoming/", "data/proc
 EXCLUDE_FILES = ["*.zip", "StackerLayerData_*", ".DS_Store", "*.pyc"]
 # test-only DB tooling and anything that could carry credentials never ship
 EXCLUDE_PREFIXES = ("docker/", "scripts/seed_mssql.py", "scripts/docker_env.py")
-SECRET_PATTERNS = ("config/sites.yaml", "config/secrets.yaml", "*.secrets.yaml", "*.env", "*.pem", "*.key", "*.pfx")
+SECRET_PATTERNS = ("config/sites.yaml", "config/secrets.yaml", "config/site_stats.json", "*.secrets.yaml", "*.env", "*.pem",
+                   "*.key", "*.pfx")  # site_stats.json: measured speeds of a site's DB — stays on that PC
 WHEEL_PLATFORM = ("x86_64-pc-windows-msvc", "win_amd64", "3.12")  # uv platform, pip platform tag, Python
 REQUIRED_WHEELS = ("pymssql", "python_tds", "pyopenssl", "cryptography", "numpy", "pandas", "fastapi", "uvicorn")
 

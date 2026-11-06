@@ -46,4 +46,5 @@ docker/.env
 docker/tls/
 config/sites.yaml
 config/secrets.yaml
+config/site_stats.json
 *.secrets.yaml
