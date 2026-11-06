@@ -74,10 +74,13 @@ def test_ab_stacking_corrected_so_odd_and_even_line_up(loaded):
 
 
 @needs_db
-def test_layers_keep_grade_and_three_margins_only(loaded):
+def test_layers_keep_grade_margins_limits_and_point_rates(loaded):
+    """11/7: the design margins (L/W_MARGIN), grade limits (A / B / C), MARGIN and the point rates
+    L/W_Margin1~6 are kept per layer (company margin reproduction, ④ layer detail); FIRST_LAYER only kept."""
     raws, _, _, _ = loaded
     r = raws[0]
-    assert set(r.extra) == {"db_index", "time_utc", "margin", "w_margin", "l_margin", "first_layer"} and r.grade is not None
+    assert set(r.extra) == {"db_index", "time_utc", "first_layer", *normalize.MARGIN_COLUMNS} and r.grade is not None
+    assert {"grade_a", "grade_b", "grade_c", "l_margin1", "w_margin6"} <= set(r.extra)
     assert (r.time - r.extra["time_utc"] == np.timedelta64(9, "h")).all()
 
 

@@ -54,6 +54,7 @@ def test_seed_db_passes_every_step_and_never_prints_the_password(tmp_path, monke
     for n in range(1, 6):
         assert f"[{n}]" in out and "OK" in out.split(f"[{n}]")[1].split("\n")[0]
     assert "카메라 6대" in out and "AB_STACK_X/Y = 0 / 1467 → Y 적층" in out and _password() not in out
+    assert "마진율 재현(회사 공식, Y 방향)" in out and "GRADE 일치율 100.0%" in out
 
 
 @needs_db

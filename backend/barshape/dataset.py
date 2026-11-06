@@ -35,7 +35,8 @@ LOADER_SETTINGS_PATH = Path(__file__).with_name("loader.json")
 SEG_COLUMNS = ["uid", "label", "status", "equip_id", "product", "bar_id", "file_ts", "seg_no", "n_segments",
                "start_time", "end_time", "source", "content_hash", "identity", "n_layers", "flags",
                "channels", "active_fp", "encoding", "time_format", "roll_db", "src"]
-EXTRA_LAYER_COLUMNS = ("db_index", "time_utc", "margin", "w_margin", "l_margin", "first_layer")  # DB source only
+EXTRA_LAYER_COLUMNS = ("db_index", "time_utc", "first_layer", "margin", "w_margin", "l_margin", "grade_a", "grade_b", "grade_c",
+                       *[f"{lw}_margin{i}" for i in range(1, 7) for lw in ("l", "w")])  # DB source only
 NG_EXCLUDED = "NG 세그먼트: 진단용 지수만 (epoch·풀링·추세·설비 통계 제외)"
 
 

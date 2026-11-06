@@ -290,7 +290,7 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 홀짝 | LAYER_NAME: `'true'` = 홀수, `'false'` = 짝수(첨부 문서의 사실, A = 홀수 / B = 짝수). True/TRUE/1/0/A/B 등 관대하게 읽고, 못 읽으면 LAYER_NO 홀짝 |
 | 카메라 | 채널이 있음 = bar 안에서 ENABLE = 1 이 한 번이라도 있거나 값이 모두 0 이 아님. 있는 채널 수로 배치 4/5/6 (아래). bar 전체에서 ENABLE = 0 인 채널 = OFF(적합에서 뺌, 남은 ≥ 3점으로 affine). 일부 층만 OFF → 그 층은 "계산 불가"(층 단위 재적합은 다음) |
 | AB_STACK | AB_STACK_Y ≠ 0 → Y 적층, **홀수층 Y += AB_STACK_Y**. AB_STACK_X ∉ {0, 1} → X 적층, 값은 이미 보정됨(그대로). 보정을 여기서 하므로 이 포맷은 설계 홀짝 오프셋을 빼지 않음 |
-| 층 데이터 | GRADE·MARGIN·W_MARGIN·L_MARGIN 과 db_index·time_utc 만 저장. MARGIN1~6 은 저장하지 않고 데이터셋 정보에 "컬럼 있음" 만 |
+| 층 데이터 | GRADE·MARGIN·L/W_MARGIN(설계 마진)·A/B/C(등급 하한)·L/W_Margin1~6·FIRST_LAYER(보존만)·db_index·time_utc. 회사 마진율 재현(D2 2.2) |
 
 카메라 배치(설계 위치 = 레버 암 a, b 의 부호, 중간은 (∓a, 0)):
 

@@ -36,6 +36,7 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   await page.getByRole('button', { name: '로드', exact: true }).click();
   await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText(/1\) DB 연결/)).toBeVisible();
+  await expect(page.getByTestId('margin-check')).toContainText('GRADE 일치율 100.0%');
   await page.getByRole('button', { name: '② 적층 설비 보기로 이동 →' }).click();
   await expect(page).toHaveURL(/\/equipment\?dataset=/);
   await expect(page.getByTestId('tl-roll')).toHaveCount(3); // SEQ4 × 2 (one began the evening before), SEQ5 × 1

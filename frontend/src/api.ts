@@ -172,6 +172,7 @@ export interface LoadSummary {
   also_in_other: FileRow[]; datasets: { id: string; name: string; format: string; n_bars: number; period: string[] | null }[];
   equip_products: EquipProductRow[]; conflicts: Conflict[]; quarantined: FileRow[]; duplicates: FileRow[]; ignored: FileRow[];
   cancelled?: boolean; uploaded_at?: string; dataset_id?: string | null; merge?: MergeCount | null;
+  margin_check?: { n_points: number; median_pp: number; p95_pp: number; margin_median_pp: number | null; grade_match: number | null; n_grade: number; auto_bars: number } | null;
 }
 export interface JobSnapshot {
   job_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; stage: string;

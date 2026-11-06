@@ -250,6 +250,13 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
         r.line(f"    카메라 {src.get('layout')}대 · 쓰는 채널 {', '.join(raw.active)} · OFF {src.get('cam_off') or '없음'}")
         r.line(f"    ENABLE=1 비율: {en_txt}")
         r.line(f"    AB_STACK_X/Y = {src['ab_stack'][0]:g} / {src['ab_stack'][1]:g} → {src.get('stacking')} 적층")
+        mg = rep.get("margin")
+        if mg:
+            r.line(f"    마진율 재현(회사 공식, {src.get('margin_variant')} 방향{' 자동 판정' if src.get('margin_auto') else ''}): "
+                   f"오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
+                   + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}% ({mg['n_grade']}층, E 제외)" if mg["grade_match"] is not None else ""))
+        else:
+            r.line("    마진율 재현: 비교할 DB 값(L/W_Margin1~6·L/W_MARGIN) 없음")
         for w in raw.warnings[:5]:
             r.warn(w)
     finally:

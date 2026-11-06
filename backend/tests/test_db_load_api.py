@@ -70,6 +70,8 @@ def test_db_load_makes_a_site_dataset_with_db_rolls(client):
     assert s["status"] == "done", s["error"]
     assert [st["key"] for st in s["stages"]][:4] == ["connect", "preview", "fetch", "normalize"]
     assert s["source"] == "db" and s["transfer"]["rows"] == s["transfer"]["rows_total"] > 0
+    mc = s["summary"]["margin_check"]  # company margin rates reproduced (seed = company formula)
+    assert mc["median_pp"] <= 0.0005 and mc["grade_match"] == 1.0
     ds_id = s["summary"]["dataset_id"]
     info = next(d for d in c.get("/datasets").json() if d["id"] == ds_id)
     assert info["source"] == "db" and info["site"] == "test" and info["schema_version"] == 2

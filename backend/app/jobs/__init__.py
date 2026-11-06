@@ -304,6 +304,11 @@ def db_source(job: Job) -> list[formats.RawFile]:
     for k, msg in (("head_cut", "앞이 잘린 롤"), ("in_progress", "아직 적층 중인 롤")):
         if rep[k]:
             job.log("warn", f"{msg} {len(rep[k])}개: {', '.join(rep[k][:5])}")
+    if rep.get("margin"):
+        mg = rep["margin"]
+        job.log("info", f"마진율 재현(회사 공식): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p · "
+                        f"GRADE 일치율 {mg['grade_match'] * 100:.1f}%" if mg["grade_match"] is not None else
+                f"마진율 재현(회사 공식): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p")
     if rep["cam_off_bars"] or rep["cam_off_layers"]:
         job.log("warn", f"카메라 꺼짐: bar {rep['cam_off_bars']}개 전체, {rep['cam_off_layers']}개 층 계산 제외")
     if rep["parity_name_disagrees"]:
@@ -565,6 +570,7 @@ def summarize(job: Job, results, n_ng: int) -> dict:
     main = datasets_[-1]["id"] if datasets_ else None
     return {
         "uploaded_at": job.uploaded_at, "dataset_id": main, "merge": dict(job.merge) or None,
+        "margin_check": (job.db.get("report") or {}).get("margin") if job.source == "db" else None,
         "elapsed_s": round(time.time() - job.started, 2),
         "files": st,
         "n_valid_bars": int((nb.status == "valid").sum()) if nb is not None else 0,

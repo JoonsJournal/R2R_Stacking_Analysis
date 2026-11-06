@@ -29,7 +29,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
-from .. import formats
+from .. import formats, margin
 from . import timing
 from .query import Filter
 
@@ -139,7 +139,42 @@ def normalize(names: list[str], rows, site_id: str, f: Filter | None = None,
         if timing.in_progress(last, tz, now, in_progress_minutes):
             rep["in_progress"].append(label)
     rep["bars"] = len(out)
+    acc = rep.pop("_margin", None)
+    rep["margin"] = None
+    if acc:
+        rep["margin"] = margin.summary(acc["errors"], acc["grade_match"], acc["n_grade"], acc["margin_err"])
+        if rep["margin"]:
+            rep["margin"]["auto_bars"] = acc["auto"]  # bars without stacking info: L/W direction decided by the DB values
     return out, rep
+
+
+# kept per layer (DB values): design margins, grade limits, the company's MARGIN and point margin rates
+MARGIN_COLUMNS = ("margin", "w_margin", "l_margin", "grade_a", "grade_b", "grade_c",
+                  *[f"{lw}_margin{i}" for i in range(1, 7) for lw in ("l", "w")])
+
+
+def _margin_check(b: pd.DataFrame, fp: np.ndarray, odd: np.ndarray, layer_no: np.ndarray, en: np.ndarray,
+                  stacking: str, n_ch: int, rep: dict) -> dict | None:
+    """Our margin rates / MARGIN / GRADE against the DB's for this bar (all rows, time order)."""
+    need = ("l_margin", "w_margin", *[f"l_margin{i}" for i in range(1, n_ch + 1)])
+    if not all(c in b for c in need):
+        return None
+    num = lambda c: pd.to_numeric(b[c], errors="coerce").to_numpy(float) if c in b else np.full(len(b), np.nan)  # noqa: E731
+    db_l = np.stack([num(f"l_margin{i}") for i in range(1, n_ch + 1)], axis=1)
+    db_w = np.stack([num(f"w_margin{i}") for i in range(1, n_ch + 1)], axis=1)
+    if not (np.isfinite(db_l).any() or np.isfinite(db_w).any()):
+        return None
+    ok = np.isfinite(layer_no)
+    lim = (num("grade_a"), num("grade_b"), num("grade_c"))
+    mc = margin.compare(fp[ok], odd[ok], layer_no[ok], en[ok], num("l_margin")[ok], num("w_margin")[ok], stacking,
+                        db_l[ok], db_w[ok], num("margin")[ok], num("grade")[ok], tuple(x[ok] for x in lim))
+    acc = rep.setdefault("_margin", {"errors": [], "margin_err": [], "grade_match": 0, "n_grade": 0, "auto": 0})
+    acc["errors"].append(mc["errors"])
+    acc["margin_err"].append(mc.get("margin_err", np.array([])))
+    acc["grade_match"] += mc.get("grade_match", 0)
+    acc["n_grade"] += mc.get("n_grade", 0)
+    acc["auto"] += int(mc["auto"])
+    return mc
 
 
 def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch: int, rep: dict) -> formats.RawFile | None:
@@ -187,6 +222,7 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
     else:
         stacking = "none"
     rep["stacking"][stacking] = rep["stacking"].get(stacking, 0) + 1
+    mc = _margin_check(b, fp, odd, layer_no, en, stacking, n_ch, rep)
     varies = {c: int(pd.to_numeric(b[c], errors="coerce").nunique()) for c in ("ab_stack_x", "ab_stack_y") if c in b}
     if any(v > 1 for v in varies.values()):
         warnings.append(f"bar 안에서 AB_STACK 값이 바뀜 {varies} — 중앙값 사용")
@@ -201,7 +237,7 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
     fpk = fp[keep]
     total = pd.to_numeric(b["total_layer"], errors="coerce").median()
     extra = {"db_index": b["index"].to_numpy(dtype=np.int64)[keep]}
-    for c in ("time_utc", "margin", "w_margin", "l_margin", "first_layer"):
+    for c in ("time_utc", "first_layer", *MARGIN_COLUMNS):
         if c in b:
             extra[c] = (b[c].to_numpy(dtype="datetime64[us]") if c == "time_utc" else
                         b[c].to_numpy(dtype=bool) if c == "first_layer" else
@@ -211,6 +247,8 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
            "total_layer": int(total) if pd.notna(total) else None,
            "cam_off": [ch for i, ch in enumerate(channels) if off_bar[i]], "cam_off_layers": cam_off_layers,
            "db_index": [int(b["index"].min()), int(b["index"].max())], "rows": int(n)}
+    if mc:
+        src["margin_variant"], src["margin_auto"] = mc["variant"], mc["auto"]
     name = f"{site_id}/{equip}/{roll}/Bar{bar_no}@{first_ts:%Y%m%dT%H%M%S}"
     return formats.RawFile(
         name=name, source=f"db:{name}", fmt=FMT, equip=equip, product=product, bar_no=bar_no, file_ts=first_ts,

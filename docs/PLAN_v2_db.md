@@ -336,7 +336,7 @@ e2e: Docker 시드 데이터로 ① 미리보기→로드→② 선택→③→�
 | 5 | 롤 id | **(Roll, 첫 시각)** — Roll 값이 재사용돼도 롤이 합쳐지지 않게 |
 | 6 | Python | 회사 PC 에 uv·Python 3.12.12 있음 → 오프라인 묶음에 Python **동봉 안 함**(wheels 만) |
 | 7 | 주기 자동 조회 | **다음**. 이번에는 증분 경로만 준비 |
-| 8 | 층 데이터 보존 | GRADE·MARGIN·W_MARGIN·L_MARGIN 만. MARGIN1~6 은 저장하지 않고 세그먼트 메타에 "컬럼 존재" 만 기록 |
+| 8 | 층 데이터 보존 | ~~GRADE·MARGIN·W_MARGIN·L_MARGIN 만~~ → **11/7 변경**: GRADE·MARGIN·L/W_MARGIN(설계 마진 µm)·A/B/C(등급 하한)·L/W_Margin1~6(점별 마진율)·FIRST_LAYER(보존만). 회사 마진율 재현·④ 층 상세용 |
 
 **월요일(11/9) 범위 — 반드시**
 - 사이트 설정·연결 상태 표시(●녹/●적, 지연, 서버 버전)

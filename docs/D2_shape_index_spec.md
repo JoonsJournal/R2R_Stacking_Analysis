@@ -70,6 +70,22 @@
     - X 적층의 설계값 = 0 `[확인필요]` (DB 값이 이미 보정됨).
   - 처음 N층 안에서 홀/짝 층이 N/2 개 미만이면(초반 카메라 OFF, 짧은 bar) 있는 층으로 계산하고 "기준 불안정(홀 n/짝 m)" 을 표시한다.
 
+### 2.2 회사 마진율·MARGIN·GRADE 재현 (v0.3.10, DB 입력) — `barshape/margin.py`
+
+DB 행의 값으로 회사 계산을 다시 해서 DB 값과 비교한다(지수 계산에는 쓰지 않는다).
+
+| 항목 | 정의 |
+|---|---|
+| 점별 변위 | 카메라 FPi(ENABLE = 1)마다, 층의 홀짝 Datum(그 점의 LAYER_NO 1…20 중 홀수층·짝수층 평균)을 뺀 값 |
+| 점별 마진율 | Y 적층: L%ᵢ = 100(L − \|dyᵢ\|)/L, W%ᵢ = 100(W − \|dxᵢ\|)/W. X 적층: L 에 \|dx\|, W 에 \|dy\|. L·W = 행의 L_MARGIN·W_MARGIN(설계 마진 µm) |
+| 적층 정보 없음 | 두 방식을 다 계산해 DB 의 L/W_Margin 과 오차가 작은 쪽(“자동 판정”) |
+| MARGIN | 층 순서(시각)대로 min(점별 L%, W%) 의 누적 최소. DB 는 int → 반올림해서 비교 `[확인필요: 반올림 방식]` |
+| GRADE | MARGIN ≥ A → 1(A), ≥ B → 2, ≥ C → 3, 아니면 4. A·B·C = 행의 등급 하한. 5(E, 경사 불량)는 규칙이 없어 비교에서 뺀다 |
+
+- 보고: 로드 요약과 dbcheck [5] 에 "마진율 재현 오차 중앙값·p95(%p), GRADE 일치율".
+- 시드는 같은 공식을 따로 구현해(`scripts/seed_mssql.py company_margins`) 값을 넣는다.
+  - 재현 결과: 오차 중앙값 0, p95 ≤ 0.0005 %p(decimal(7,3) 반올림), GRADE 일치 100% — `tests/test_margin.py`.
+
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 
 **설계 홀짝 오프셋**: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = `pattern_nominal/{품번}.json` 의 `parity_offset_um` (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다(**이 차감은 반드시 유지**: 빼지 않으면 ±550 µm 교대가 층별 t, Overlap·Union, BSI, 3D·히트맵을 모두 깨뜨린다 — `test_offset_removed_no_fake_zigzag`). 설계값이 틀리면 그 차이는 Parity offset error(= "설계 엇갈림 대비 편차")로만 나타난다.

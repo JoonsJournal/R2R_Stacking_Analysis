@@ -70,7 +70,7 @@ E2E_TABLE = "log.BarsData_e2e"  # copy of the seed the merge e2e appends to (--e
 # design margins (µm) and grade A/B/C lower limits (%) per model — synthetic values, in the rows like the
 # company table (L_MARGIN / W_MARGIN / A / B / C)
 DESIGN = {"MODEL-Y": {"L_MARGIN": 120, "W_MARGIN": 100}, "MODEL-X": {"L_MARGIN": 150, "W_MARGIN": 110}}
-GRADE_LIMITS = {"A": 80.0, "B": 60.0, "C": 40.0}
+GRADE_LIMITS = {"A": 97.0, "B": 94.0, "C": 90.0}  # close to the synthetic margins: grades vary
 
 
 def ddl(table: str) -> str:
@@ -119,6 +119,45 @@ def bar_layers(rng, cams: int, tilt: bool, n: int, cam_off: np.ndarray) -> np.nd
     return out
 
 
+def company_margins(bar: list[dict], stacking: str) -> None:
+    """Fill L/W_Margin1~6, MARGIN and GRADE of one bar the way the company system computes them
+    (written here on its own, so the reproduction in barshape.margin is checked, not copied):
+    Datum per point = mean of the odd / even layers among LAYER_NO 1…20 (ENABLE = 1 rows); a point's
+    displacement = value − Datum of the layer's parity; Y stacking: L% from |dy|, W% from |dx| (X: swapped);
+    rate = 100 (design − |d|) / design; MARGIN = running minimum (time order) of the smallest rate, int;
+    GRADE = 1 / 2 / 3 / 4 for MARGIN ≥ A / B / C / below."""
+    sums: dict = {}
+    for r in bar:
+        if r["LAYER_NO"] <= 20:
+            par = r["LAYER_NO"] % 2
+            for i in range(1, 7):
+                if r[f"FP{i}_ENABLE"]:
+                    acc = sums.setdefault((par, i), [0.0, 0.0, 0])
+                    acc[0] += r[f"FP{i}_DX"]
+                    acc[1] += r[f"FP{i}_DY"]
+                    acc[2] += 1
+    running = None
+    for r in bar:
+        par = r["LAYER_NO"] % 2
+        rates = []
+        for i in range(1, 7):
+            acc = sums.get((par, i))
+            if not r[f"FP{i}_ENABLE"] or not acc:
+                r[f"L_Margin{i}"] = r[f"W_Margin{i}"] = None
+                continue
+            dx, dy = r[f"FP{i}_DX"] - acc[0] / acc[2], r[f"FP{i}_DY"] - acc[1] / acc[2]
+            dl, dw = (abs(dy), abs(dx)) if stacking == "Y" else (abs(dx), abs(dy))
+            lr = 100.0 * (r["L_MARGIN"] - dl) / r["L_MARGIN"]
+            wr = 100.0 * (r["W_MARGIN"] - dw) / r["W_MARGIN"]
+            r[f"L_Margin{i}"], r[f"W_Margin{i}"] = round(lr, 3), round(wr, 3)  # decimal(7,3)
+            rates += [lr, wr]
+        if rates:
+            running = min(rates) if running is None else min(running, min(rates))
+        r["MARGIN"] = None if running is None else int(round(running))
+        r["GRADE"] = None if running is None else (1 if running >= r["A"] else 2 if running >= r["B"] else
+                                                   3 if running >= r["C"] else 4)
+
+
 def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[list[tuple], dict]:
     """Rows + ground truth; `special` = the restart / short / OFF / in-progress cases of plan()."""
     rng = np.random.default_rng(SEED)
@@ -146,6 +185,7 @@ def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[l
                 off_bar = special and eq.name == "SEQ5" and ri == 0 and b == 2  # FP2 off for the whole bar
                 off_layers = range(50, 60) if (special and eq.name == "SEQ5" and ri == 2 and b == 3) else range(0)
                 null_name = special and eq.name == "SEQ4" and ri == 2 and b == 5
+                bar_rows: list[dict] = []
                 for run in runs:
                     lay = bar_layers(rng, eq.cams, b == 2, run, cam_off)
                     for k in range(run):
@@ -178,8 +218,10 @@ def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[l
                         if name is not None and rng.random() < EMPTY_NAME_SHARE:
                             name = ""
                         row["LAYER_NAME"] = name
-                        rows.append(tuple(row.get(c) for c in COLUMNS))
+                        bar_rows.append(row)
                         t += timedelta(seconds=LAYER_S)
+                company_margins(bar_rows, "Y" if ab_y else "X")
+                rows.extend(tuple(r.get(c) for c in COLUMNS) for r in bar_rows)
                 rinfo["bars"].append({"bar_no": b, "runs": runs, "status": status, "cam_off_bar": [2] if off_bar else [],
                                       "cam_off_layers": {"4": [x + 1 for x in off_layers]} if off_layers else {},
                                       "layer_name_null": null_name, "tilt": b == 2})
