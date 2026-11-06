@@ -256,14 +256,16 @@ def parse_time(values: pd.Series, candidates: list[dict]) -> tuple[np.ndarray, s
 
 def content_hash(layer: np.ndarray, fp: np.ndarray, grade, time) -> str:
     """SHA-256 of the normalised data rows: independent of header, blank rows, line endings, row order."""
+    def text(v) -> pd.Series:  # missing values as "" (pandas 3 keeps NaN through astype(str))
+        return pd.Series(v, dtype=object).map(lambda x: "" if x is None or (isinstance(x, float) and np.isnan(x)) else str(x))
     cols = [pd.Series(layer).astype(str)]
     if grade is not None:
-        cols.append(pd.Series(grade).astype(str))
+        cols.append(text(grade))
     flat = fp.reshape(len(layer), -1)
     for j in range(flat.shape[1]):
         cols.append(pd.Series(np.round(flat[:, j], 6)).map(lambda x: format(x, ".6f")))
     if time is not None:
-        cols.append(pd.Series(time).astype(str))
+        cols.append(pd.Series(time).astype(str).fillna(""))
     rows = sorted(",".join(t) for t in zip(*cols))
     return hashlib.sha256("\n".join(rows).encode()).hexdigest()
 

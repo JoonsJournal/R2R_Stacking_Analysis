@@ -148,3 +148,19 @@ def test_site_time_zone_conversion():
     ph = normalize.frame(["time", "equip_id", "equip_name", "roll", "bar_no", "layer_no", "total_layer", "first_layer", "index"],
                          [(datetime(2026, 11, 1, 0, 30), 1, "E", "R", 1, 1, 1, 0, 1)], tz="Asia/Manila")
     assert ph["time_utc"].iloc[0] == datetime(2026, 10, 31, 16, 30)
+
+
+def test_null_grade_and_values_do_not_break_the_bar():
+    """Company-scale data has GRADE NULL on some layers: the bar still builds and hashes ("" for a missing grade)."""
+    import pandas as pd
+    rows = []
+    for k in range(1, 31):
+        r = {"index": k, "equip_id": 1, "equip_name": "E", "model": "M", "time": datetime(2026, 11, 5, 8) + timedelta(seconds=10 * k),
+             "roll": "R", "bar_no": 1, "layer_no": k, "layer_name": "", "first_layer": 0, "total_layer": 30,
+             "ab_stack_x": 0, "ab_stack_y": 0, "grade": None if k % 3 == 0 else 1}
+        for i in range(1, 7):
+            r[f"fp{i}_dx"], r[f"fp{i}_dy"], r[f"fp{i}_enable"] = (k + i, -k, 1) if i <= 4 else (0, 0, 0)
+        rows.append(r)
+    df = pd.DataFrame(rows)
+    raws, _ = normalize.normalize(list(df.columns), df, "s")
+    assert len(raws) == 1 and list(raws[0].grade[:3]) == ["1", "1", ""] and len(raws[0].content_hash) == 64

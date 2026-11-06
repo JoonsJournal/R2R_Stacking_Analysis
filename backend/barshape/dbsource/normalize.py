@@ -148,6 +148,15 @@ def normalize(names: list[str], rows, site_id: str, f: Filter | None = None,
     return out, rep
 
 
+def _grade_text(v) -> str:
+    """GRADE as text: NULL → "", 1.0 (an int column with NULLs becomes float) → "1"."""
+    if v is None or (isinstance(v, float) and np.isnan(v)):
+        return ""
+    if isinstance(v, (float, np.floating)) and float(v).is_integer():
+        return str(int(v))
+    return str(v)
+
+
 # kept per layer (DB values): design margins, grade limits, the company's MARGIN and point margin rates
 MARGIN_COLUMNS = ("margin", "w_margin", "l_margin", "grade_a", "grade_b", "grade_c",
                   *[f"{lw}_margin{i}" for i in range(1, 7) for lw in ("l", "w")])
@@ -233,7 +242,8 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
         warnings.append(f"bar 안에 모델 {len(models)}종 — {product} 사용")
     layer = layer_no[keep].astype(int)
     time = b["time"].to_numpy(dtype="datetime64[us]")[keep]
-    grade = b["grade"].astype(str).to_numpy()[keep] if "grade" in b else None
+    # GRADE may be NULL (no point to judge): "" — pandas 3 keeps NaN through astype(str)
+    grade = b["grade"].map(_grade_text).to_numpy(dtype=object)[keep] if "grade" in b else None
     fpk = fp[keep]
     total = pd.to_numeric(b["total_layer"], errors="coerce").median()
     extra = {"db_index": b["index"].to_numpy(dtype=np.int64)[keep]}
