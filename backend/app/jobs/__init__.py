@@ -195,24 +195,28 @@ class JobManager:
             job.status = "running"
             try:
                 run(job)
-                job.status = "done"
-                job.stage_state["done"] = "done"
+                with job.lock:
+                    job.stage_state["done"] = "done"
+                    job.status = "done"
             except InterruptedError:
-                job.status = "cancelled"
                 job.log("warn", "취소됨 — 이전 데이터셋을 그대로 유지합니다")
-                job.summary = {**job.summary, "cancelled": True}
+                with job.lock:
+                    job.summary = {**job.summary, "cancelled": True}
+                    job.status = "cancelled"
             except Exception as e:  # noqa: BLE001 — reported to the user, previous dataset stays active
-                job.status = "failed"
-                job.error = f"{type(e).__name__}: {e}"
+                # the reason first, the status last: a poll never sees "failed" without its error (race seen in CI)
+                error, info = f"{type(e).__name__}: {e}", None
                 if job.source == "db":  # class · stage · time (no values, host, user or SQL in the text)
                     from barshape.dbsource import errors
                     title = dict(job.stages).get(job.stage, job.stage)
                     err = errors.classify(e, title, time.perf_counter() - (time.time() - job.started))
                     errors.record(err, job.id)
-                    job.error = str(err)
-                    job.error_info = err.body(job.id)
-                job.log("error", job.error)
-                job.stage_state[job.stage] = "warn"
+                    error, info = str(err), err.body(job.id)
+                job.log("error", error)
+                with job.lock:
+                    job.error, job.error_info = error, info
+                    job.stage_state[job.stage] = "warn"
+                    job.status = "failed"
             finally:
                 job.finished = time.time()
                 if not dataset.loader_settings().get("keep_raw", False):
