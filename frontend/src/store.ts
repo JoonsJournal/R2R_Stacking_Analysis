@@ -1,3 +1,4 @@
+import type { PickItem } from './lib/pick';
 import { create } from 'zustand';
 
 import { clearCache, type JobSnapshot, type PreviewJob, type RefKind } from './api';
@@ -35,6 +36,7 @@ interface UIState {
   jobSnap: JobSnapshot | null; // the load job's latest snapshot (status bar)
   previewSnap: PreviewJob | null; // a running ① preview job (status bar)
   dbSite: string | null; // the DB site chosen in ① (status bar follows it)
+  rollPick: { dataset: string | null; items: PickItem[] } | null; // the rolls picked in ② (lib/pick.ts)
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
   bumpDataset: () => void;
@@ -68,6 +70,7 @@ export const useUI = create<UIState>((set) => ({
   jobSnap: null,
   previewSnap: null,
   dbSite: null,
+  rollPick: null,
   set: (p) => set(p),
   bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
   notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),

@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { api, useDatasetId } from '../api';
 import { useAsync } from '../hooks';
 import { lastScreen, useAppNav, withSticky } from '../lib/nav';
+import { pickForSidebar, rollHref } from '../lib/pick';
 import { FORMAT_KO, period } from '../lib/format';
 import { useUI } from '../store';
 import { StatusBar } from './StatusBar';
@@ -44,8 +45,11 @@ function DatasetSwitch() {
 export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?: ReactNode; children: ReactNode }) {
   const loc = useLocation();
   const ds = useDatasetId();
-  // ③ / ④ in the sidebar return to the last equipment · model · bar of this dataset
-  const href = (to: string) => withSticky((to === '/roll' || to === '/bar') && lastScreen(to.slice(1) as 'roll' | 'bar', ds) || to);
+  const rollPick = useUI((s) => s.rollPick);
+  // ③ in the sidebar = the rolls picked in ② (else the last pick of this dataset), like [③ 롤 보기로 비교];
+  // without any pick ③ / ④ return to the last equipment · model · bar of this dataset
+  const href = (to: string) => withSticky((to === '/roll' && rollHref(pickForSidebar(ds, rollPick)))
+    || ((to === '/roll' || to === '/bar') && lastScreen(to.slice(1) as 'roll' | 'bar', ds)) || to);
   return (
     <div className="app">
       <header className="topbar">

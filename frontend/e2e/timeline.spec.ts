@@ -64,3 +64,29 @@ test('② search, sort, model groups, row height and the minimap; the legend nam
   for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '확대' }).click();
   await expect.poll(() => page.getByTestId('tl-tick').count()).toBeGreaterThan(0);
 });
+
+test('② pick → the sidebar "롤 보기" and [③ 롤 보기로 비교] open the same rolls; without a pick, the last one', async ({ page }) => {
+  await page.goto('/equipment');
+  const bars = page.getByTestId('tl-roll');
+  await expect(bars).toHaveCount(3);
+  for (let i = 0; i < 3; i++) await bars.nth(i).click();
+  await expect(page.getByRole('complementary', { name: '선택한 롤' })).toContainText('선택한 롤 (3)');
+  await expect(page).toHaveURL(/pick=/);
+  // a reload keeps the pick (it is in the URL)
+  await page.reload();
+  await expect(page.getByRole('complementary', { name: '선택한 롤' })).toContainText('선택한 롤 (3)');
+  // the sidebar = the same three rolls as the button
+  await page.getByRole('navigation', { name: '분석 단계' }).getByRole('link', { name: '롤 보기' }).click();
+  await expect(page.getByTestId('only-rolls')).toContainText('3개만');
+  const viaSidebar = new URL(page.url()).searchParams.get('only');
+  await page.goBack();
+  await page.getByTestId('tl-open').click();
+  await expect(page.getByTestId('only-rolls')).toContainText('3개만');
+  expect(new URL(page.url()).searchParams.get('only')).toBe(viaSidebar);
+  // cleared in ②: the sidebar still opens the last pick
+  await page.getByRole('navigation', { name: '분석 단계' }).getByRole('link', { name: '적층 설비 보기' }).click();
+  await page.getByRole('button', { name: '선택 비우기' }).click();
+  await expect(page.getByRole('complementary', { name: '선택한 롤' })).not.toContainText('선택한 롤 (');
+  await page.getByRole('navigation', { name: '분석 단계' }).getByRole('link', { name: '롤 보기' }).click();
+  await expect(page.getByTestId('only-rolls')).toContainText('3개만');
+});

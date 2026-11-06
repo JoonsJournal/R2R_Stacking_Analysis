@@ -12,6 +12,7 @@ import { useAsync } from '../../hooks';
 import { fmt, SHAPE_KO } from '../../lib/format';
 import { colorOf, limitsFor, type Scale } from '../../lib/matrixColor';
 import { useAppNav, withSticky } from '../../lib/nav';
+import { decodePick, encodePick, type PickItem, pickGroups, rollHref, saveLastPick } from '../../lib/pick';
 import { useUI } from '../../store';
 import { Minimap } from './Minimap';
 import { RollBar } from './RollBar';
@@ -28,6 +29,7 @@ const hhmm = (s: string | number | null) => (s == null ? '-' : typeof s === 'num
 const MINUTE_STEPS = [10, 15, 30, 60, 120, 180, 360, 720];
 
 interface Picked { equip: string; roll: TimelineRoll }
+const same = (a: PickItem, b: PickItem) => a.equip === b.equip && a.product === b.product && a.roll === b.roll;
 
 export default function TimelineView() {
   const [sp, setSp] = useSearchParams();
@@ -44,7 +46,19 @@ export default function TimelineView() {
   const [tl, err, loading, retry] = useAsync(() => (ds ? api.timeline(metric) : new Promise<never>(() => {})), [metric, ds, version]);
   const [hover, setHover] = useState<{ p: Picked; x: number; y: number; t: number } | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [picked, setPicked] = useState<Picked[]>([]);
+  // the pick is the app's (store + this URL's ?pick= + the browser's last pick): ③ and the sidebar open the same rolls
+  const rollPick = useUI((s) => s.rollPick);
+  const setUI = useUI((s) => s.set);
+  const items = useMemo(() => (rollPick && rollPick.dataset === ds ? rollPick.items : []), [rollPick, ds]);
+  const setItems = (next: PickItem[]) => {
+    setUI({ rollPick: { dataset: ds, items: next } });
+    saveLastPick(ds, next);
+    setParam('pick', next.length ? encodePick(next) : null);
+  };
+  useEffect(() => {  // a link with ?pick= (reload, shared URL) selects those rolls
+    const fromUrl = decodePick(sp.get('pick'));
+    if (fromUrl.length && ds) setUI({ rollPick: { dataset: ds, items: fromUrl } });
+  }, [ds]); // eslint-disable-line react-hooks/exhaustive-deps
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
   const [vp, setVp] = useState({ left: 0, top: 0, w: 1000, h: 600 });
@@ -92,18 +106,21 @@ export default function TimelineView() {
     centre.current = null;
   }, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const isPicked = (e: string, r: TimelineRoll) => picked.some((p) => p.equip === e && p.roll.roll_id === r.roll_id);
-  const toggle = (p: Picked) => setPicked((cur) => (cur.some((x) => x.equip === p.equip && x.roll.roll_id === p.roll.roll_id)
-    ? cur.filter((x) => !(x.equip === p.equip && x.roll.roll_id === p.roll.roll_id)) : [...cur, p]));
-  const groups = useMemo(() => {
-    const g = new Map<string, Picked[]>();
-    picked.forEach((p) => { const k = `${p.equip}|${p.roll.product}`; g.set(k, [...(g.get(k) ?? []), p]); });
-    return [...g.entries()];
-  }, [picked]);
-  const openRoll = (ps: Picked[]) => {
-    const ids = ps.map((p) => p.roll.roll_id).join(',');
-    nav(`/roll/${encodeURIComponent(ps[0].equip)}?product=${encodeURIComponent(ps[0].roll.product)}&only=${encodeURIComponent(ids)}&rolls=${encodeURIComponent(ids)}`);
+  const itemOf = (p: Picked): PickItem => ({ equip: p.equip, product: p.roll.product, roll: p.roll.roll_id });
+  const isPicked = (e: string, r: TimelineRoll) => items.some((x) => same(x, itemOf({ equip: e, roll: r })));
+  const toggle = (p: Picked) => {
+    const it = itemOf(p);
+    setItems(items.some((x) => same(x, it)) ? items.filter((x) => !same(x, it)) : [...items, it]);
   };
+  const rollOf = useMemo(() => {
+    const m = new Map<string, TimelineRoll>();
+    tl?.equipments.forEach((e) => e.rolls.forEach((r) => m.set(`${e.equip_id}~${r.product}~${r.roll_id}`, r)));
+    return m;
+  }, [tl]);
+  const groups = useMemo(() => pickGroups(items).map((g) => ({ ...g, rolls: g.rolls.map((id) => rollOf.get(`${g.equip}~${g.product}~${id}`))
+    .filter((r): r is TimelineRoll => !!r) })), [items, rollOf]);
+  const nPicked = groups.reduce((n, g) => n + g.rolls.length, 0);
+  const openRoll = () => { const to = rollHref(items); if (to) nav(to); };
 
   // the time axis: days always; then the finest step of 10 min … 12 h whose labels are ≥ 48 px apart
   const axis = useMemo(() => {
@@ -270,22 +287,22 @@ export default function TimelineView() {
             </div>
           </section>
           <aside className="panel tl-side" aria-label="선택한 롤">
-            <span className="panel-title">선택한 롤 {picked.length ? `(${picked.length})` : ''}</span>
-            {!picked.length && <div className="small muted">막대를 눌러 롤을 고르세요 (여러 개)</div>}
-            {groups.map(([k, ps]) => (
-              <div key={k} className="tl-group">
-                <div className="small"><b>{ps[0].equip}</b> · {ps[0].roll.product}</div>
-                {ps.map((p) => (
-                  <div key={p.roll.roll_id} className="row small" style={{ gap: 6 }}>
-                    <span>롤 {p.roll.roll_id.split('@')[0]} · {hhmm(p.roll.start)} · bar {p.roll.n_bars}</span>
-                    <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => toggle(p)}>✕</button>
+            <span className="panel-title">선택한 롤 {nPicked ? `(${nPicked})` : ''}</span>
+            {!nPicked && <div className="small muted">막대를 눌러 롤을 고르세요 (여러 개) — 사이드바 "롤 보기"도 이 롤들을 엽니다</div>}
+            {groups.map((g) => (
+              <div key={`${g.equip}~${g.product}`} className="tl-group">
+                <div className="small"><b>{g.equip}</b> · {g.product}</div>
+                {g.rolls.map((r) => (
+                  <div key={r.roll_id} className="row small" style={{ gap: 6 }}>
+                    <span>롤 {r.roll_id.split('@')[0]} · {hhmm(r.start)} · bar {r.n_bars}</span>
+                    <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => toggle({ equip: g.equip, roll: r })}>✕</button>
                   </div>
                 ))}
-                <button type="button" className="btn sm primary" onClick={() => openRoll(ps)} data-testid="tl-open">③ 롤 보기로 비교</button>
               </div>
             ))}
-            {groups.length > 1 && <div className="small warn-txt">설비·모델이 다른 롤이 섞여 있습니다 — 설비·모델별로 엽니다 (레버 암이 다를 수 있음)</div>}
-            {picked.length > 0 && <button type="button" className="btn sm" onClick={() => setPicked([])}>선택 비우기</button>}
+            {nPicked > 0 && <button type="button" className="btn sm primary" onClick={openRoll} data-testid="tl-open">③ 롤 보기로 비교 ({nPicked})</button>}
+            {groups.length > 1 && <div className="small muted">설비·모델이 다른 롤은 ③ 에서 설비·모델별 구간으로 나뉩니다 (레버 암이 다를 수 있음)</div>}
+            {nPicked > 0 && <button type="button" className="btn sm" onClick={() => setItems([])}>선택 비우기</button>}
           </aside>
         </div>
       )}
