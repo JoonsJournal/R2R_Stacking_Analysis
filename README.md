@@ -7,7 +7,7 @@ R2R MLCC 적층 설비의 피듀셜 마크 4점 좌표(카메라별 상대좌표
 
 ## 실행
 
-> **운영 방식: 서버 공유, 로그인 없음 — 접속 가능한 모든 사람이 데이터를 볼 수 있음.** 데이터셋은 서버에 보관되고 모두가 함께 본다. 어떤 데이터셋·계산 기준을 볼지는 브라우저마다 따로 고른다(주소에 남음). 삭제·롤 보정은 모든 사람에게 적용된다(D1 §14).
+> **운영 방식: 서버 공유, 로그인 없음 — 접속 가능한 모든 사람이 데이터를 볼 수 있음.** 데이터셋은 서버에 보관되고 모두가 함께 본다. 어떤 데이터셋·계산 기준을 볼지는 브라우저마다 따로 고른다(주소에 남음). 삭제·롤 보정은 모든 사람에게 적용된다(D1 §14). 공용 서버 1대에서 실행하고 다른 PC 는 브라우저로 `http://<서버>:8010` 에 접속한다. 로드는 서버에서 한 번에 하나씩 돌고(나머지는 "대기 n번째"), DB 에 접속하는 것은 서버뿐이다.
 
 필요: [uv](https://docs.astral.sh/uv/) (Python 3.12 자동 설치), Node 18 이상(개발 PC 는 Node 24 / npm 11 로 확인).
 
@@ -25,9 +25,9 @@ make gen-stacker   # 실설비 형식 합성 파일 → data/stacker_like/upload
 make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 ```
 
-**DB 연동 개발용 SQL Server (Docker, 테스트 전용 — 릴리스 묶음에 넣지 않음)**: `make db-up`(처음이면 `docker/.env` 에 SA 비밀번호를 무작위로 만듦, git 제외) → `localhost:11433` 에 SQL Server 2022 → `make db-seed` 로 합성 `log.BarsData` 를 채움. Mac(arm64)은 Docker Desktop 설정 "Use Rosetta for x86_64/amd64 emulation" 을 켠다(amd64 이미지 에뮬레이션). 끄기 `make db-down`.
+**DB 연동 개발용 SQL Server (Docker, 테스트 전용 — 릴리스 묶음에 넣지 않음)**: `make db-up`(처음이면 `docker/.env` 에 SA·읽기 계정 비밀번호를 무작위로 만듦, git 제외) → `localhost:11433` 에 SQL Server 2022(TLS 강제) → `make db-seed` 로 합성 `log.BarsData` 를 채움(회사 규모: `python scripts/seed_mssql.py --scale 3h|1d`). SQL Server 2019 를 옆에 띄우려면 `docker/compose.yml` 머리말의 `MSSQL_IMAGE=…2019-latest MSSQL_CONTAINER=r2r-mssql19 MSSQL_PORT=11434` 명령. Mac(arm64)은 Docker Desktop 설정 "Use Rosetta for x86_64/amd64 emulation" 을 켠다(amd64 이미지 에뮬레이션). 끄기 `make db-down`.
 
-**릴리스 필수 CI = ubuntu pytest + windows pytest + ubuntu DB pytest(테스트 SQL Server) + Windows 스모크 + Windows 오프라인 묶음 스모크**(`release-gate` 작업이 이 다섯의 성공을 검사한다). DB pytest 는 매 실행마다 SA 비밀번호를 무작위로 만들어 Docker SQL Server 를 띄운다(저장된 비밀 없음). macOS pytest 는 참고용이다(continue-on-error, 20분). 실패하거나 GitHub 러너가 배정되지 않아도 릴리스를 막지 않고, 결과는 run 요약에 표시된다.
+**릴리스 필수 CI = ubuntu pytest + windows pytest + ubuntu DB pytest(SQL Server 2019 와 2022 둘 다) + Windows 스모크 + Windows 오프라인 묶음 스모크**(`release-gate` 작업이 이 다섯 가지의 성공을 검사한다). DB pytest 는 매 실행마다 SA 비밀번호를 무작위로 만들어 Docker SQL Server 를 띄운다(저장된 비밀 없음). macOS pytest 는 참고용이다(continue-on-error, 20분). 실패하거나 GitHub 러너가 배정되지 않아도 릴리스를 막지 않고, 결과는 run 요약에 표시된다.
 
 포트는 저장소 루트의 `ports.json` 한 곳에서 정한다: **web 8010 · api 8011 (회사 배정 포트)**, e2e 18010 · 18011. 백엔드(`app/ports.py`)·vite·Playwright·Makefile·묶음 검사가 모두 이 파일을 읽고, 환경변수 `R2R_WEB_PORT` / `R2R_API_PORT` 가 우선한다.
 
@@ -42,11 +42,13 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 ① 데이터 로드의 위쪽 "DB 에서 로드" 가 기본이고, 파일 로드는 아래 "파일로 로드 (보조)" 에 있다. 규칙: [D1 §15](docs/D1_data_schema.md). 회사 절차: [docs/COMPANY_TEST.md](docs/COMPANY_TEST.md).
 
-1. **사이트 설정**: `config/sites.example.yaml` → `config/sites.yaml` 로 복사하고 host·database·user 를 적는다. 컬럼 이름이 첨부 스키마와 다르면 그 사이트의 `columns:` 만 고친다(코드 수정 없음).
-2. **비밀번호**: `config/secrets.yaml`(`<사이트>: <비밀번호>`, 예시 `secrets.example.yaml`) 또는 환경변수 `R2R_DB_PW_<사이트 대문자>`. **sites.yaml·코드·문서에는 쓰지 않는다**(서버가 거부, pre-commit 훅과 묶음 검사가 막음). 두 파일 모두 git·릴리스 묶음에서 빠진다.
-3. **점검**: `cd backend && uv run python -m barshape.dbcheck <사이트>` — [1] TCP 도달 [2] 로그인(드라이버·암호화·지연·버전) [3] 테이블·컬럼 ↔ 매핑 [4] 최근 1시간/1일 행·설비·모델 [5] 샘플 bar 의 카메라·ENABLE·AB_STACK. 실패한 단계와 조치(방화벽·계정·매핑 위치)를 출력하고 종료 코드 = 실패 단계. 비밀번호·측정값은 출력하지 않는다.
-4. **로드**: 사이트·설비·모델(부분 일치)·기간(프리셋 오늘/−1d/−3d/−1w)·경계(롤 완결 권장) → [조회 미리보기] → [로드]. 대상은 [새 데이터셋으로 | 기존 데이터셋에 추가 ▾](기본 = 그 사이트에서 마지막으로 쓴 데이터셋). 같은 내용은 건너뛰고 행이 늘어난 bar 는 갱신한다("신규 / 갱신 / 중복 건너뜀"). 다른 사이트·엔진 버전의 데이터셋에는 추가할 수 없다.
-5. **보기**: ② 적층 설비 보기(설비 × 시간 롤 막대, 다중 선택 → ③) → ③ 롤 보기(배지 "롤 구분 = DB(Roll 필드)") → ④ Bar 보기(카메라 4·5·6대 배치, OFF 표시, X/Y 적층).
+1. **사이트 설정**: `config/sites.example.yaml` → `config/sites.yaml` 로 복사하고 host·database·user·tz 를 적는다. 컬럼 이름·자료형이 다르면 그 사이트의 `columns:` 만 고친다(코드 수정 없음). 새 사이트는 `dbcheck <사이트> --columns` 가 실제 컬럼과 columns 후보를 보여 준다. 선택 설정: `encrypt: require | prefer | off`(기본 prefer), `download_connections: 1–3`(기본 2), `query_timeout`, `rows_per_s` — D1 §15-1.
+2. **비밀번호**: `config/secrets.yaml`(`<사이트>: <비밀번호>`, 예시 `secrets.example.yaml`) 또는 환경변수 `R2R_DB_PW_<사이트 대문자>`. **sites.yaml·코드·문서에는 쓰지 않는다**(서버가 거부, pre-commit 훅과 묶음 검사가 막음). 두 파일과 `config/site_stats.json`(속도 실측)·`data/catalog/`(설비 목록 캐시)는 git·릴리스 묶음에서 빠진다. 조회 전용 계정이면 충분하다.
+3. **점검**: `cd backend && uv run python -m barshape.dbcheck <사이트>` — [1] TCP 도달 [2] 로그인(드라이버·암호화·지연·서버 이름 2019/2022) [3] 테이블·컬럼 ↔ 매핑, 인덱스 목록과 필요 인덱스 [4] 최근 1시간/1일 행·설비·모델 [5] 샘플 bar 의 카메라·ENABLE·AB_STACK·마진율 재현. 실패한 단계와 조치를 출력하고 종료 코드 = 실패 단계. 비밀번호·측정값은 출력하지 않는다. 오류가 나면 화면의 요청 ID 와 `uv run python -m barshape.diag` 한 줄(마스킹됨)을 전달한다.
+4. **로드**: 사이트·설비·모델(부분 일치)·기간(24시간, 프리셋 오늘/−1d/−3d/−1w, **[다음 1시간 →]**)·경계(기본 "시각으로 자르기", 롤 완결은 고급) → [조회 미리보기](단계·예상 시간·[취소]) → [로드]. 폼은 사이트별로 이 브라우저에 기억된다. 대상은 [새 데이터셋으로 | 기존 데이터셋에 추가 ▾](기본 = 그 사이트에서 마지막으로 로드한 데이터셋). 같은 내용은 건너뛰고 행이 늘어난 bar 는 갱신하며 경계에서 잘린 bar 는 이어 붙는다("신규 / 갱신 / 중복 건너뜀"). 끝나면 설비 1대 → ③, 여러 대 → ② 로 3초 뒤 이동하고, 요약은 ① "최근 로드" 에 남는다. 사이드바 아래 상태 줄에 연결·마지막 SQL·진행 상황이 늘 보인다.
+5. **보기**: ② 적층 설비 보기(155대 규모: 검색·정렬·모델 묶기·미니맵, 롤 막대 ◁ 앞 잘림 · ▷ 진행 중 · 빗금 빈 시간 · ▲ 재시작, 다중 선택 → ③) → ③ 롤 보기(설비 1대씩 ◀ ▶, 여러 설비는 접이식 구간, 배지 "롤 구분 = DB(롤 코드·연속성)") → ④ Bar 보기(◀ 이전 / 다음 ▶ · PageUp/PageDown, 카메라 4·5·6대 배치, OFF, X/Y 적층, 층 상세의 마진율 우리 계산 | DB 값). DB 데이터셋의 기본 계산 기준은 회사 Datum.
+
+**권장 브라우저**: Chrome 또는 Edge 최신판(1280×800 이상). 다른 브라우저는 확인하지 않았다.
 
 **인터넷이 없는 PC — 오프라인 묶음**: `make bundle REF=<태그> VERSION=<태그> OFFLINE=1` → `release/R2R_Stacking_Analysis_bundle_<버전>_offline.zip`(약 105 MB). `wheels/` 에 uv.lock 의 런타임 의존성 전부가 Windows x86-64 · CPython 3.12 wheel 로 들어 있다(pymssql·python-tds·pyOpenSSL·cryptography 포함, 묶음 검사가 빠진 wheel 을 막음). `run.bat` 은 `wheels\` 가 있으면 인터넷 없이 `backend\.venv` 를 만들고(uv 가 있으면 uv, 없으면 `py -3.12 -m venv` + pip `--no-index`), wheel 목록이 바뀐 새 묶음이면 venv 를 다시 만든다. **Python 3.12 는 묶음에 없다** — PC 에 미리 있어야 한다.
 
