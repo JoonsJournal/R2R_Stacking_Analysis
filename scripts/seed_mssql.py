@@ -332,12 +332,171 @@ def e2e_append(host: str = "127.0.0.1", port: int = 11433) -> int:
     return n
 
 
+# ------------------------------------------------------------------ company-scale seed (1-9)
+SCALE_TABLE = "log.BarsData_scale"
+SCALE_MANIFEST = ROOT / "docker" / "seed_scale_manifest.json"
+SCALE_T0 = datetime(2026, 11, 5, 8, 0)  # window start (site local)
+
+
+def generate_scale(hours: float = 3.0, seed: int = SEED + 1) -> tuple[list[tuple], dict]:
+    """Rows of a company-scale window [SCALE_T0, + hours) — 부산 measurements (2026-11-06):
+    155 equipments (4 / 5 / 6 cameras = 96 / 11 / 45), 91 models (TOTAL_LAYER 89–752), stacking Y / X /
+    none = 55 / 42 / 13 % of the models, rolls of 2–60 h running over days (1–31 bars, bars 3–121 min,
+    gaps mostly < 15 min and a few of 1–3 h), FP2 off episodes, LAYER_NAME '' on 10 %, restarts in 4 % of
+    the bars, ≈ 1.48 M rows per day. Only rows inside the window are kept (rolls begun earlier are cut)."""
+    rng = np.random.default_rng(seed)
+    t_end = SCALE_T0 + timedelta(hours=hours)
+    models = []
+    kinds = ["Y"] * 47 + ["X"] * 37 + ["none"] * 7  # ≈ bars 154 / 121 / 39 of an hour (49 / 39 / 12 %)
+    rng.shuffle(kinds)
+    for m in range(91):
+        stacking = kinds[m]
+        # TOTAL_LAYER 89–752 per model, most of them low (measured ≈ 315 layers per bar on average)
+        total = 89 if m == 0 else 752 if m == 1 else int(np.clip(rng.lognormal(np.log(260), 0.5), 89, 752))
+        models.append({"name": f"M{m + 1:03d}", "total": total, "stacking": stacking,
+                       "ab_y": int(rng.integers(900, 1600)) if stacking == "Y" else 0,
+                       "ab_x": int(rng.integers(900, 1300)) if stacking == "X" else (1 if rng.random() < 0.5 else 0),
+                       "L": int(rng.integers(80, 160)), "W": int(rng.integers(70, 140)),
+                       "dir": stacking if stacking != "none" else ("Y" if rng.random() < 0.5 else "X")})
+    if not any(m["stacking"] == "none" for m in models):
+        models[-1].update(stacking="none", ab_y=0, ab_x=0, dir="X")
+    # measured 4 / 5 / 6 cameras = 96 / 11 / 45 = 152 of 155 equipments: the other 3 are taken as 4 cameras [확인필요]
+    cams = [4] * 96 + [5] * 11 + [6] * 45 + [4] * 3
+    rng.shuffle(cams)
+    rows: list[tuple] = []
+    stats = {"rolls": set(), "bars": 0, "restart_bars": 0, "fp2_off_bars": 0, "gaps_min": [], "bar_minutes": [],
+             "layer_name_empty": 0, "stacking_bars": {"Y": 0, "X": 0, "none": 0}}
+    idx = 0
+    for e in range(155):
+        name, nc = f"EQ{e + 1:03d}", cams[e]
+        model = models[int(rng.integers(0, len(models)))]
+        cam_off = rng.uniform(-300, 300, (6, 2))
+        t = SCALE_T0 - timedelta(hours=float(rng.uniform(0, 60)))  # a roll already running at the window start
+        roll_no = int(rng.integers(1000, 9000))
+        while t < t_end:
+            roll = f"R{e + 1:03d}{roll_no:05d}"  # a 13-character-ish roll code
+            roll_no += 1
+            if rng.random() < 0.3:  # the model changes between rolls now and then
+                model = models[int(rng.integers(0, len(models)))]
+            roll_h = float(rng.uniform(2, 60))
+            period = float(np.clip(rng.lognormal(np.log(45), 0.55), 4, 125))  # minutes per bar incl. the gap (≈ 30 bars / equipment-day)
+            n_bars = int(np.clip(round(roll_h * 60 / period), 1, 31))
+            for bno in range(1, n_bars + 1):
+                gap = float(rng.uniform(60, 180)) if rng.random() < 0.003 else float(rng.uniform(0.5, 15))  # ≈ 13 / day
+                dur = float(np.clip(period - gap if gap < 15 else period, 3, 121))
+                total = model["total"]
+                layer_s = dur * 60 / total
+                bar_t0 = t
+                t_bar_end = bar_t0 + timedelta(seconds=layer_s * total)
+                if t_bar_end >= SCALE_T0 and bar_t0 < t_end:
+                    restart = rng.random() < 0.04
+                    runs = [int(rng.integers(5, max(6, total // 2))), total] if restart else [total]
+                    fp2_off = nc in (5, 6) and rng.random() < 0.15
+                    bar_rows = []
+                    tt = bar_t0
+                    for run in runs:
+                        lay = bar_layers(rng, nc, rng.random() < 0.1, run, cam_off)
+                        for k in range(run):
+                            ln = k + 1
+                            odd = ln % 2 == 1
+                            vals = lay[k].copy()
+                            if model["ab_y"] and odd:
+                                vals[:, 1] -= model["ab_y"]
+                            if tt >= SCALE_T0 and tt < t_end:
+                                idx += 1
+                                row = {"BarsDataIndex": idx, "EquipmentId": e + 1, "EquipmentName": name, "Model": model["name"],
+                                       "Time": tt, "OccurredAtUtc": tt + timedelta(minutes=float(rng.uniform(2, 14))),
+                                       "Roll": roll, "BAR_NO": bno, "LAYER_NO": ln, "FIRST_LAYER": 1 if ln == 1 and rng.random() < 0.3 else 0,
+                                       "TOTAL_LAYER": total, "SAME_LAYER": 0, "AB_STACK_X": model["ab_x"], "AB_STACK_Y": model["ab_y"],
+                                       "L_MARGIN": model["L"], "W_MARGIN": model["W"], **GRADE_LIMITS}
+                                for ch in range(1, 7):
+                                    present = ch in LAYOUTS[nc]
+                                    off = present and ch == 2 and fp2_off
+                                    row[f"FP{ch}_DX"] = int(round(rng.uniform(-9000, 9000) if off else vals[ch - 1, 0])) if present else 0
+                                    row[f"FP{ch}_DY"] = int(round(rng.uniform(-9000, 9000) if off else vals[ch - 1, 1])) if present else 0
+                                    row[f"FP{ch}_ENABLE"] = 0 if (not present or off) else 1
+                                nm = "true" if odd else "false"
+                                if rng.random() < EMPTY_NAME_SHARE:
+                                    nm = ""
+                                    stats["layer_name_empty"] += 1
+                                row["LAYER_NAME"] = nm
+                                bar_rows.append(row)
+                            tt += timedelta(seconds=layer_s)
+                    if bar_rows:
+                        company_margins(bar_rows, model["dir"])
+                        rows.extend(tuple(r.get(c) for c in ["BarsDataIndex", *COLUMNS]) for r in bar_rows)
+                        stats["rolls"].add((name, roll))
+                        stats["bars"] += 1
+                        stats["restart_bars"] += int(restart)
+                        stats["fp2_off_bars"] += int(fp2_off)
+                        stats["bar_minutes"].append(dur)
+                        stats["stacking_bars"][model["stacking"]] += 1
+                        stats["gaps_min"].append(gap)
+                    t = tt
+                else:
+                    t = t_bar_end
+                t += timedelta(minutes=gap)
+                if t >= t_end:
+                    break
+            t += timedelta(minutes=float(rng.uniform(1, 30)))  # change-over between rolls
+    g = np.array(stats["gaps_min"])
+    truth = {"seed": seed, "hours": hours, "t0": SCALE_T0.isoformat(), "n_rows": len(rows), "equipments": 155,
+             "cams": {k: cams.count(k) for k in (4, 5, 6)}, "cams_note": "96 / 11 / 45 measured = 152; 3 more taken as 4 cameras [확인필요]",
+             "models": len({m["name"] for m in models}),
+             "total_layer": [min(m["total"] for m in models), max(m["total"] for m in models)],
+             "rolls": len(stats["rolls"]), "bars": stats["bars"], "restart_share": round(stats["restart_bars"] / max(stats["bars"], 1), 4),
+             "fp2_off_bars": stats["fp2_off_bars"], "layer_name_empty_share": round(stats["layer_name_empty"] / max(len(rows), 1), 4),
+             "stacking_models": {k: sum(m["stacking"] == k for m in models) for k in ("Y", "X", "none")},
+             "stacking_bars": stats["stacking_bars"],
+             "gaps": {"under_15_min": round(float((g < 15).mean()), 3), "60_180_min": int(((g >= 60) & (g <= 180)).sum()),
+                      "over_180_min": int((g > 180).sum())},
+             "bar_minutes": [round(float(min(stats["bar_minutes"])), 1), round(float(max(stats["bar_minutes"])), 1)]}
+    return rows, truth
+
+
+def seed_scale(rows: list[tuple], container: str = "r2r-mssql", host: str = "127.0.0.1", port: int = 11433) -> None:
+    """BULK INSERT through a CSV copied into the container (multi-row INSERT is far too slow for a day)."""
+    import csv
+    import subprocess
+    import tempfile
+    with _connect(host, port, "master", autocommit=True) as c:
+        c.cursor().execute(f"IF DB_ID('{DATABASE}') IS NULL CREATE DATABASE {DATABASE}")
+    with _connect(host, port, autocommit=True) as c:
+        c.cursor().execute(ddl(SCALE_TABLE))
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "scale.csv"
+        with f.open("w", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh, quoting=csv.QUOTE_MINIMAL, lineterminator="\n")
+            for r in rows:  # None → empty (NULL); '' → "" (empty string)
+                w.writerow(["" if v is None else ('""' if v == "" else (v.isoformat(sep=" ", timespec="milliseconds")
+                            if isinstance(v, datetime) else v)) for v in r])
+        text = f.read_text(encoding="utf-8").replace('""""""', '""')
+        f.write_text(text, encoding="utf-8")
+        subprocess.run(["docker", "cp", str(f), f"{container}:/var/opt/mssql/data/r2r_scale.csv"], check=True)
+    with _connect(host, port, autocommit=True) as c:
+        cur = c.cursor()
+        cur.execute(f"BULK INSERT {SCALE_TABLE} FROM '/var/opt/mssql/data/r2r_scale.csv' WITH (FORMAT = 'CSV', "
+                    "FIELDTERMINATOR = ',', ROWTERMINATOR = '0x0a', KEEPIDENTITY, TABLOCK)")
+        cur.execute(f"SELECT COUNT(*) FROM {SCALE_TABLE} WITH (NOLOCK)")
+        print(f"{SCALE_TABLE}: {cur.fetchone()[0]:,}행 (BULK INSERT)")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--manifest-only", action="store_true")
     ap.add_argument("--e2e-reset", action="store_true", help=f"{E2E_TABLE} = fresh copy of the seed")
     ap.add_argument("--e2e-append", action="store_true", help=f"{E2E_TABLE}: finish the still-stacking bar")
+    ap.add_argument("--scale", choices=["3h", "1d"], help=f"{SCALE_TABLE}: company-scale window (3 hours or one day)")
     a = ap.parse_args()
+    if a.scale:
+        import time as _time
+        t0 = _time.perf_counter()
+        rows, truth = generate_scale(3.0 if a.scale == "3h" else 24.0)
+        print(f"생성 {len(rows):,}행 · {_time.perf_counter() - t0:.1f} s")
+        SCALE_MANIFEST.write_text(json.dumps(truth, indent=1, ensure_ascii=False), encoding="utf-8")
+        seed_scale(rows)
+        print(f"manifest: {SCALE_MANIFEST} ({_time.perf_counter() - t0:.1f} s)")
+        return
     if a.e2e_reset or a.e2e_append:
         e2e_reset() if a.e2e_reset else e2e_append()
         return

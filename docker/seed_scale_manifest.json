@@ -1,0 +1,42 @@
+{
+ "seed": 20261106,
+ "hours": 3.0,
+ "t0": "2026-11-05T08:00:00",
+ "n_rows": 179386,
+ "equipments": 155,
+ "cams": {
+  "4": 99,
+  "5": 11,
+  "6": 45
+ },
+ "cams_note": "96 / 11 / 45 measured = 152; 3 more taken as 4 cameras [확인필요]",
+ "models": 91,
+ "total_layer": [
+  89,
+  752
+ ],
+ "rolls": 169,
+ "bars": 727,
+ "restart_share": 0.0426,
+ "fp2_off_bars": 36,
+ "layer_name_empty_share": 0.0999,
+ "stacking_models": {
+  "Y": 47,
+  "X": 37,
+  "none": 7
+ },
+ "stacking_bars": {
+  "Y": 345,
+  "X": 312,
+  "none": 70
+ },
+ "gaps": {
+  "under_15_min": 0.997,
+  "60_180_min": 2,
+  "over_180_min": 0
+ },
+ "bar_minutes": [
+  3.0,
+  121.0
+ ]
+}
