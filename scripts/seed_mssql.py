@@ -16,7 +16,9 @@ Content (seed 20261105), 3 equipments × 3 days, 120 layers per bar (TOTAL_LAYER
         one aborted bar (last LAYER_NO 87 < TOTAL_LAYER)
   SEQ6  6 cameras  model MODEL-Y; the last roll is still stacking (its last bar stops at layer 64)
 Shapes: bar 2 of every roll tilts 12 µm/100 layers along MD; everything else is noise σ 1.5 µm.
-OccurredAtUtc = Time − 9 h (Asia/Seoul). GRADE / MARGIN dummies.
+Types, columns and indexes = the company table (backend/barshape/dbsource/schema.py, measured
+2026-11-06): FP / AB_STACK / GRADE / MARGIN int, L/W_Margin1~6 decimal(7,3); LAYER_NAME '' on 10 %;
+OccurredAtUtc = DB write time (Time + 5 min, not read). L_MARGIN / W_MARGIN / A / B / C per model.
 
 Also log.BarsData_midnight (every equipment has a roll across 00:00) and, for the merge e2e,
 log.BarsData_e2e (--e2e-reset copies the seed, --e2e-append finishes the still-stacking bar).
@@ -29,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -36,6 +39,9 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+from barshape.dbsource import schema  # noqa: E402
+
 MANIFEST = ROOT / "docker" / "seed_manifest.json"
 DATABASE = "R2R_TEST"
 SEED = 20261105
@@ -56,34 +62,20 @@ LAYOUTS = {
 }
 
 SPELLINGS = [("true", "false"), ("True", "False"), ("TRUE", "FALSE"), ("1", "0")]
-FP_COLS = [f"FP{i}_{k}" for i in range(1, 7) for k in ("DX", "DY", "ENABLE")]
-COLUMNS = ["EquipmentId", "EquipmentName", "Model", "Time", "OccurredAtUtc", "Roll", "BAR_NO", "LAYER_NO",
-           "LAYER_NAME", "FIRST_LAYER", "TOTAL_LAYER", "SAME_LAYER", *FP_COLS, "AB_STACK_X", "AB_STACK_Y",
-           "GRADE", "MARGIN", "W_MARGIN", "L_MARGIN"]
+EMPTY_NAME_SHARE = 0.10  # LAYER_NAME '' on 10 % of the layers (measured 2026-11-06) → LAYER_NO decides
+COLUMNS = schema.insert_columns()  # TABLE order of backend/barshape/dbsource/schema.py (one source)
 TABLE = "log.BarsData"
 MIDNIGHT_TABLE = "log.BarsData_midnight"  # every equipment has a roll across 00:00 (preview roll count)
 E2E_TABLE = "log.BarsData_e2e"  # copy of the seed the merge e2e appends to (--e2e-reset / --e2e-append)
-DDL = f"""
-IF SCHEMA_ID('log') IS NULL EXEC('CREATE SCHEMA log');
-IF OBJECT_ID('log.BarsData') IS NOT NULL DROP TABLE log.BarsData;
-CREATE TABLE log.BarsData (
-  BarsDataIndex bigint IDENTITY(1,1) NOT NULL PRIMARY KEY,
-  EquipmentId int NOT NULL, EquipmentName nvarchar(50) NOT NULL, Model nvarchar(100) NOT NULL,
-  [Time] datetime2(3) NOT NULL, OccurredAtUtc datetime2(3) NULL,
-  Roll nvarchar(100) NOT NULL, BAR_NO int NOT NULL, LAYER_NO int NOT NULL, LAYER_NAME nvarchar(100) NULL,
-  FIRST_LAYER bit NOT NULL, TOTAL_LAYER int NOT NULL, SAME_LAYER int NULL,
-  {", ".join(f"FP{i}_DX float NULL, FP{i}_DY float NULL, FP{i}_ENABLE bit NULL" for i in range(1, 7))},
-  AB_STACK_X float NULL, AB_STACK_Y float NULL,
-  GRADE nvarchar(10) NULL, MARGIN float NULL, W_MARGIN float NULL, L_MARGIN float NULL,
-  {", ".join(f"L_MARGIN{i} float NULL, W_MARGIN{i} float NULL" for i in range(1, 7))}
-);
-CREATE INDEX IX_BarsData_Time_Equipment ON log.BarsData([Time], EquipmentId);
-CREATE INDEX IX_BarsData_Equipment_Roll ON log.BarsData(EquipmentId, Roll, BAR_NO);
-"""
+# design margins (µm) and grade A/B/C lower limits (%) per model — synthetic values, in the rows like the
+# company table (L_MARGIN / W_MARGIN / A / B / C)
+DESIGN = {"MODEL-Y": {"L_MARGIN": 120, "W_MARGIN": 100}, "MODEL-X": {"L_MARGIN": 150, "W_MARGIN": 110}}
+GRADE_LIMITS = {"A": 80.0, "B": 60.0, "C": 40.0}
 
 
 def ddl(table: str) -> str:
-    return DDL.replace("log.BarsData", table).replace("IX_BarsData_", f"IX_{table.split('.')[-1]}_")
+    """The company table with its measured types and indexes (schema.ddl)."""
+    return schema.ddl(table)
 
 
 @dataclass
@@ -169,18 +161,24 @@ def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[l
                         if layer_no - 1 in off_layers:
                             enable[3] = 0
                             vals[3] = rng.uniform(-9000, 9000, 2)
-                        fp = []
-                        for ch in range(1, 7):
+                        row = {"EquipmentId": eq.id, "EquipmentName": eq.name, "Model": eq.model, "Time": t,
+                               "OccurredAtUtc": t + timedelta(minutes=5), "Roll": roll, "BAR_NO": b, "LAYER_NO": layer_no,
+                               "FIRST_LAYER": 1 if (b == 1 and layer_no == 1) else 0, "TOTAL_LAYER": N_LAYERS,
+                               "SAME_LAYER": 0, "AB_STACK_X": int(ab_x), "AB_STACK_Y": int(ab_y), "GRADE": 1,
+                               "MARGIN": None, **DESIGN[eq.model], **GRADE_LIMITS}
+                        for ch in range(1, 7):  # FP values are int µm in the company table
                             present = ch in LAYOUTS[eq.cams]
-                            fp += [round(float(vals[ch - 1, 0]), 3) if present else 0.0,
-                                   round(float(vals[ch - 1, 1]), 3) if present else 0.0, enable[ch - 1]]
-                        # LAYER_NAME text: 'true' = odd; other spellings on SEQ6 so the reader is lenient
+                            row[f"FP{ch}_DX"] = int(round(float(vals[ch - 1, 0]))) if present else 0
+                            row[f"FP{ch}_DY"] = int(round(float(vals[ch - 1, 1]))) if present else 0
+                            row[f"FP{ch}_ENABLE"] = enable[ch - 1]
+                        # LAYER_NAME text: 'true' = odd; other spellings on SEQ6 so the reader is lenient; '' on
+                        # 10 % of the layers (company table) → LAYER_NO decides
                         spell = SPELLINGS[(layer_no // 7) % len(SPELLINGS)] if eq.name == "SEQ6" else ("true", "false")
                         name = None if null_name else (spell[0] if odd else spell[1])
-                        rows.append((eq.id, eq.name, eq.model, t, t - TZ_OFFSET, roll, b, layer_no, name,
-                                     1 if (b == 1 and layer_no == 1) else 0, N_LAYERS, 0, *fp, ab_x, ab_y,
-                                     "A" if rng.random() > 0.1 else "B", round(float(rng.normal(20, 2)), 2),
-                                     round(float(rng.normal(10, 1)), 2), round(float(rng.normal(10, 1)), 2)))
+                        if name is not None and rng.random() < EMPTY_NAME_SHARE:
+                            name = ""
+                        row["LAYER_NAME"] = name
+                        rows.append(tuple(row.get(c) for c in COLUMNS))
                         t += timedelta(seconds=LAYER_S)
                 rinfo["bars"].append({"bar_no": b, "runs": runs, "status": status, "cam_off_bar": [2] if off_bar else [],
                                       "cam_off_layers": {"4": [x + 1 for x in off_layers]} if off_layers else {},
@@ -189,6 +187,8 @@ def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[l
             rinfo["last_time"] = (t - BAR_GAP).isoformat()
             truth["rolls"].append(rinfo)
     truth["n_rows"] = len(rows)
+    ln = COLUMNS.index("LAYER_NAME")
+    truth["layer_name_unreadable"] = sum(1 for r in rows if r[ln] in (None, ""))  # → LAYER_NO decides
     # boundary option "roll complete" for the window day 2 00:00–23:59: every roll with a layer in it,
     # from bar 1 (the SEQ4 roll started day 1 23:10 comes in whole)
     w0, w1 = DAY0 + timedelta(days=1), DAY0 + timedelta(days=2) - timedelta(seconds=1)

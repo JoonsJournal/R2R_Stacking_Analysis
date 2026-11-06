@@ -286,7 +286,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
     finally:
         c.close()
     job.enter("normalize", 1)
-    raws, rep = normalize.normalize(names, rows, site.id, f)
+    raws, rep = normalize.normalize(names, rows, site.id, f, tz=site.tz)
     job.db["report"] = rep
     job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
     for k, msg in (("head_cut", "앞이 잘린 롤"), ("in_progress", "아직 적층 중인 롤")):

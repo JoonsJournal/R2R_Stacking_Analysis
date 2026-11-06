@@ -25,7 +25,7 @@ def _run(site_id, cfg) -> tuple[int, str]:
     return dbcheck.check(site_id, cfg, out), out.getvalue()
 
 
-def test_type_families():
+def test_type_families():  # 참고 = readable, only text/time ↔ number fails
     assert dbcheck.compatible("int", "bigint") and dbcheck.compatible("nvarchar(100)", "varchar")
     assert dbcheck.compatible("bit", "tinyint") and dbcheck.compatible("datetime2", "datetime")
     assert not dbcheck.compatible("float", "nvarchar") and not dbcheck.compatible("datetime2", "int")

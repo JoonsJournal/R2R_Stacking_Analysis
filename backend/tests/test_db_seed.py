@@ -66,12 +66,15 @@ def test_bars_times_and_names(seeded):
     assert cur.fetchone()[0] == 64  # the roll still stacking
     cur.execute("SELECT COUNT(*) FROM log.BarsData WITH (NOLOCK) WHERE LAYER_NAME IS NULL")
     assert cur.fetchone()[0] == mod.N_LAYERS
-    cur.execute("SELECT COUNT(*) FROM log.BarsData WITH (NOLOCK) WHERE DATEDIFF(minute, OccurredAtUtc, [Time]) <> 540")
+    # OccurredAtUtc = DB write time (Time + a few minutes, measured 2–14), not UTC — the loader ignores it
+    cur.execute("SELECT COUNT(*) FROM log.BarsData WITH (NOLOCK) WHERE DATEDIFF(minute, [Time], OccurredAtUtc) <> 5")
     assert cur.fetchone()[0] == 0
+    cur.execute("SELECT COUNT(*) FROM log.BarsData WITH (NOLOCK) WHERE LAYER_NAME IS NULL OR LAYER_NAME = ''")
+    assert cur.fetchone()[0] == truth["layer_name_unreadable"] > mod.N_LAYERS  # null bar + '' on ≈ 10 %
     cur.execute("SELECT COUNT(*) FROM log.BarsData WITH (NOLOCK) WHERE FIRST_LAYER = 1")
     assert cur.fetchone()[0] == len(truth["rolls"])
     assert any("SEQ4|2|" in k for k in truth["window_day2"]["rolls_complete"])  # the roll across 00:00
     cur.execute("SELECT DISTINCT LAYER_NAME COLLATE Latin1_General_BIN FROM log.BarsData WITH (NOLOCK) WHERE LAYER_NAME IS NOT NULL")  # default collation is case-insensitive
-    assert {r[0] for r in cur.fetchall()} == {"true", "false", "True", "False", "TRUE", "FALSE", "1", "0"}
+    assert {r[0] for r in cur.fetchall()} == {"true", "false", "True", "False", "TRUE", "FALSE", "1", "0", ""}
     cur.execute("SELECT DISTINCT CAST(SQL_VARIANT_PROPERTY(Roll, 'BaseType') AS nvarchar(20)) FROM log.BarsData WITH (NOLOCK)")
     assert cur.fetchone()[0] == "nvarchar"

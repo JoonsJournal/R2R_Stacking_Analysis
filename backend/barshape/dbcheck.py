@@ -25,30 +25,40 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .dbsource import conn, normalize, query, sites
+from .dbsource import schema as dbschema
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = 10  # exit code: the site configuration itself is wrong
 
-# type families: a column whose type is in the same family as its hint reads the same way
-FAMILIES = {
-    "int": {"bigint", "int", "smallint", "tinyint"},
-    "float": {"float", "real", "decimal", "numeric", "money", "smallmoney"},
-    "char": {"nvarchar", "varchar", "nchar", "char", "ntext", "text"},
+# type groups: inside "number" every pair reads (int ↔ float ↔ decimal ↔ bigint, bit ↔ int) — shown as
+# 참고; text ↔ number, time ↔ number and a missing column cannot be read — 실패
+GROUPS = {
+    "number": {"bigint", "int", "smallint", "tinyint", "bit", "float", "real", "decimal", "numeric", "money", "smallmoney"},
+    "text": {"nvarchar", "varchar", "nchar", "char", "ntext", "text"},
     "time": {"datetime2", "datetime", "smalldatetime", "datetimeoffset", "date"},
-    "bit": {"bit", "tinyint", "smallint", "int"},
 }
 
 
-def family(t: str) -> str | None:
-    base = t.lower().split("(")[0].strip()
-    if base == "bit":
-        return "bit"
-    return next((k for k, v in FAMILIES.items() if base in v and k != "bit"), None)
+def base(t: str) -> str:
+    return t.lower().split("(")[0].strip()
+
+
+def group(t: str) -> str | None:
+    return next((k for k, v in GROUPS.items() if base(t) in v), None)
+
+
+def type_match(hint: str, actual: str) -> str:
+    """'same' (same base type), 'note' (readable: both numbers), 'bad' (cannot be read as the hint)."""
+    if base(hint) == base(actual):
+        return "same"
+    gh, ga = group(hint), group(actual)
+    if gh is None or ga is None:  # unknown type name: compare loosely, never fail on it
+        return "note"
+    return "note" if gh == ga else "bad"
 
 
 def compatible(hint: str, actual: str) -> bool:
-    fh = family(hint)
-    return fh is None or actual.lower() in FAMILIES[fh]
+    return type_match(hint, actual) != "bad"
 
 
 class Report:
@@ -146,16 +156,23 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
             return r.fail(3, "테이블·컬럼", f"테이블 {s.table} 이 없거나 볼 권한이 없음", [
                 f"{sy} 의 sites.{site_id}.table (스키마.테이블, 예: log.BarsData) 확인",
                 "계정에 그 테이블 SELECT 권한이 있는지 DBA 확인"])
-        missing, wrong = [], []
+        missing, wrong, notes = [], [], []
         need = [(k, c_.name, c_.type) for k, c_ in s.columns.items()]
+        ft = dbschema.FP_TYPES
         for i, dx, dy, en in s.fp_columns():
-            need += [(f"fp{i}_dx", dx, "float"), (f"fp{i}_dy", dy, "float"), (f"fp{i}_enable", en, "bit")]
+            need += [(f"fp{i}_dx", dx, ft["dx"]), (f"fp{i}_dy", dy, ft["dy"]), (f"fp{i}_enable", en, ft["enable"])]
         for key, name, hint in need:
             actual = have.get(name.upper())
             if actual is None:
                 missing.append(f"{key} → {name}")
-            elif not compatible(hint, actual):
-                wrong.append(f"{key} → {name}: 테이블 {actual}, 매핑 힌트 {hint}")
+                continue
+            m = type_match(hint, actual)
+            if m == "bad":
+                wrong.append(f"{key} → {name}: 테이블 {actual}, 매핑 힌트 {hint} (읽을 수 없음)")
+            elif m == "note":
+                notes.append(f"{name} {actual} (힌트 {hint})")
+        if notes:
+            r.line(f"    참고: 숫자끼리 자료형이 다르지만 읽을 수 있음 {len(notes)}개 — {', '.join(notes[:6])}{' …' if len(notes) > 6 else ''}")
         if missing or wrong:
             for m in missing:
                 r.line(f"    없는 컬럼: {m}")
@@ -164,7 +181,8 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
             return r.fail(3, "테이블·컬럼", f"매핑 {len(need)}개 중 없음 {len(missing)} · 자료형 불일치 {len(wrong)}", [
                 f"{sy} 의 sites.{site_id}.columns: 에 '<논리이름>: <실제 컬럼>' 또는 '{{name, type}}' 로 수정 "
                 "(FP 채널은 fp: {dx, dy, enable, count})", "고친 뒤 이 점검을 다시 실행하고 서버를 다시 시작"])
-        r.ok(3, "테이블·컬럼", f"{s.table} · 컬럼 {len(have)}개 · 매핑 {len(need)}개 모두 있음, 자료형 일치")
+        r.ok(3, "테이블·컬럼", f"{s.table} · 컬럼 {len(have)}개 · 매핑 {len(need)}개 모두 있음, "
+                              + (f"자료형 일치 {len(need) - len(notes)} · 참고 {len(notes)}" if notes else "자료형 일치"))
 
         # 4 rows in the last hour / day (site local time)
         now = datetime.now(ZoneInfo(s.tz)).replace(tzinfo=None)
@@ -207,7 +225,7 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
         cur.execute(sql, (e, roll, bar))
         rows = cur.fetchall()[::-1]
         names = [k for k, _ in cols]
-        raws, rep = normalize.normalize(names, rows, s.id)
+        raws, rep = normalize.normalize(names, rows, s.id, tz=s.tz)
         if not raws:
             return r.fail(5, "샘플 bar", f"설비 {e} · 롤 {roll} · bar {bar} 의 {len(rows)}행을 bar 로 만들 수 없음", [
                 "FP·LAYER_NO 컬럼 매핑(3단계) 확인, 결과를 개발자에게 전달"])

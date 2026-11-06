@@ -16,6 +16,7 @@ from pathlib import Path
 
 import yaml
 
+from . import schema
 from .conn import Target
 
 
@@ -25,29 +26,9 @@ class Column:
     type: str  # SQL Server type hint: bigint, int, nvarchar(100), datetime2, float, bit …
 
 
-# logical name -> default (column, type) — the company log.BarsData (attached schema)
-DEFAULT_COLUMNS: dict[str, Column] = {
-    "index": Column("BarsDataIndex", "bigint"),
-    "equip_id": Column("EquipmentId", "int"),
-    "equip_name": Column("EquipmentName", "nvarchar(100)"),
-    "model": Column("Model", "nvarchar(100)"),
-    "time": Column("Time", "datetime2"),
-    "time_utc": Column("OccurredAtUtc", "datetime2"),
-    "roll": Column("Roll", "nvarchar(100)"),
-    "bar_no": Column("BAR_NO", "int"),
-    "layer_no": Column("LAYER_NO", "int"),
-    "layer_name": Column("LAYER_NAME", "nvarchar(100)"),  # 'true' = odd layer, 'false' = even, NULL possible
-    "first_layer": Column("FIRST_LAYER", "bit"),
-    "total_layer": Column("TOTAL_LAYER", "int"),
-    "same_layer": Column("SAME_LAYER", "int"),
-    "ab_stack_x": Column("AB_STACK_X", "float"),
-    "ab_stack_y": Column("AB_STACK_Y", "float"),
-    "grade": Column("GRADE", "nvarchar(10)"),
-    "margin": Column("MARGIN", "float"),
-    "w_margin": Column("W_MARGIN", "float"),
-    "l_margin": Column("L_MARGIN", "float"),
-}
-DEFAULT_FP = {"dx": "FP{i}_DX", "dy": "FP{i}_DY", "enable": "FP{i}_ENABLE", "count": 6}
+# logical name -> default (column, type): the company log.BarsData, measured types (schema.TABLE)
+DEFAULT_COLUMNS: dict[str, Column] = {c.key: Column(c.name, c.type) for c in schema.read_columns()}
+DEFAULT_FP = dict(schema.FP_PATTERN)
 
 
 @dataclass(frozen=True)

@@ -51,11 +51,11 @@ def roll_key(roll: str, first: datetime) -> str:
     return f"{roll}@{pd.Timestamp(first):%Y%m%dT%H%M}"
 
 
-def frame(names: list[str], rows: list[tuple]) -> pd.DataFrame:
+def frame(names: list[str], rows: list[tuple], tz: str = "Asia/Seoul") -> pd.DataFrame:
     df = pd.DataFrame.from_records(rows, columns=names)
     df["time"] = pd.to_datetime(df["time"])
-    if "time_utc" in df:
-        df["time_utc"] = pd.to_datetime(df["time_utc"])
+    # Time = site local time; OccurredAtUtc is the DB write time (not UTC) and is not read
+    df["time_utc"] = df["time"].dt.tz_localize(tz, ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC").dt.tz_localize(None)
     df["roll"] = df["roll"].astype(str).str.strip()
     for c in ("bar_no", "layer_no", "total_layer"):
         df[c] = pd.to_numeric(df[c], errors="coerce")
@@ -69,7 +69,7 @@ def instances(df: pd.DataFrame) -> pd.Series:
 
 
 def normalize(names: list[str], rows: list[tuple], site_id: str, f: Filter | None = None,
-              n_channels: int = 6, in_progress_minutes: float | None = None) -> tuple[list[formats.RawFile], dict]:
+              n_channels: int = 6, in_progress_minutes: float | None = None, tz: str = "Asia/Seoul") -> tuple[list[formats.RawFile], dict]:
     """(RawFiles, report). The report counts rolls, bars, head-cut and still-stacking rolls, camera
     layouts and off channels, AB stacking kinds and LAYER_NAME / LAYER_NO disagreements.
     A roll is still stacking when its last bar is below TOTAL_LAYER and its last row is within
@@ -82,7 +82,7 @@ def normalize(names: list[str], rows: list[tuple], site_id: str, f: Filter | Non
                  "parity_name_disagrees": 0, "dropped_outside_period": 0}
     if not rows:
         return [], rep
-    df = frame(names, rows)
+    df = frame(names, rows, tz)
     df["inst"] = instances(df)
     out: list[formats.RawFile] = []
     t_max = df["time"].max()

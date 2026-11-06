@@ -67,7 +67,8 @@ def test_ab_stacking_corrected_so_odd_and_even_line_up(loaded):
         odd = r.layer % 2 == 1
         gap = np.median(r.fp[odd, ch, 1]) - np.median(r.fp[~odd, ch, 1])
         assert abs(gap) < 3, (r.name, gap, r.src["stacking"])  # residual ≈ 0 µm after the correction
-    assert rep["parity_name_unreadable"] == truth["total_layer"] and rep["parity_name_disagrees"] == 0
+    # unreadable = the bar with LAYER_NAME NULL + '' on ≈ 10 % of the layers → LAYER_NO parity
+    assert rep["parity_name_unreadable"] == truth["layer_name_unreadable"] and rep["parity_name_disagrees"] == 0
 
 
 @needs_db
