@@ -308,6 +308,11 @@ function MarginTable({ mg, k, dbGrade }: { mg: MarginSeries; k: number; dbGrade:
             <td colSpan={2} className="small muted">{gradeText(dbGrade) === 'E' ? 'E = 경사 불량 (규칙 미공개, 비교 제외)' : ''}</td></tr>
         </tbody>
       </table>
+      {mg.l_calc.every((row) => row.every((v) => v == null)) && (
+        <span className="small warn-txt" data-testid="margin-no-datum">
+          우리 계산 없음 — 이 bar 의 1~20층(회사 Datum)이 데이터셋에 없습니다 (기간 시작에서 잘린 bar). 앞 기간을 추가하면 계산됩니다.
+        </span>
+      )}
       <span className="small muted">설계 L {fmt(mg.L_um[k] ?? null, 0)} · W {fmt(mg.W_um[k] ?? null, 0)} µm · 하한 A {fmt(mg.A[k] ?? null, 0)} / B {fmt(mg.B[k] ?? null, 0)} / C {fmt(mg.C[k] ?? null, 0)} % (DB 행 값)</span>
     </div>
   );
