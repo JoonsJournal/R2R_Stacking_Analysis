@@ -437,6 +437,21 @@ def datasets():
     return [_ds_info(d, default) for d in store.registry.list()]
 
 
+@app.get("/loads")
+def recent_loads(limit: int = Query(20, ge=1, le=200)):
+    """① 최근 로드: the last loads into any dataset on this server, newest first (<dataset>/loads.json)."""
+    out = []
+    root = store.registry.root
+    for d in store.registry.list():
+        f = root / d["id"] / "loads.json"
+        if f.exists():
+            try:
+                out += [{**x, "dataset_name": d.get("name", x.get("dataset_name"))} for x in json.loads(f.read_text(encoding="utf-8"))]
+            except ValueError:
+                continue
+    return sorted(out, key=lambda x: x.get("finished_at") or "", reverse=True)[:limit]
+
+
 @app.patch("/datasets/{ds_id}", response_model=m.DatasetInfo)
 def rename(ds_id: str, name: str):
     from barshape import dataset

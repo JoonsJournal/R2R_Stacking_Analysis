@@ -8,6 +8,7 @@ import { useAsync } from '../hooks';
 import { useAppNav } from '../lib/nav';
 import { FORMAT_KO, period } from '../lib/format';
 import { useUI } from '../store';
+import RecentLoads from './RecentLoads';
 
 interface Picked { file: File; path: string }
 
@@ -127,6 +128,7 @@ export default function LoadView() {
         </div>
         {err && <div className="small" style={{ color: 'var(--st-warning)' }}>{err}</div>}
       </details>
+      <RecentLoads />
       <Datasets />
     </Shell>
   );

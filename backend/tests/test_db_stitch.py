@@ -94,6 +94,9 @@ def test_three_hours_merged_in_any_order_equal_one_load(client):
             ds = s["summary"]["dataset_id"]
             updated += s["summary"]["merge"]["updated"] if k else 0
         assert updated > 0, order  # bars cut at an hour edge were joined (not just added side by side)
+        recs = [x for x in c.get("/loads").json() if x["dataset_id"] == ds]  # ① 최근 로드: each load, kept across saves
+        assert len(recs) == 3 and recs[0]["finished_at"] >= recs[-1]["finished_at"]
+        assert all(x["merge"] is not None and x["split"]["download_s"] >= 0 and "n_warnings" in x for x in recs)
         got = _bf(ds)
         diff = _compare(ref, got)
         report.append((order, got["roll_id"].nunique(), len(got), diff))

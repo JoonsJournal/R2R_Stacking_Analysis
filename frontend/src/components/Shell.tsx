@@ -68,7 +68,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
             </NavLink>
           ))}
           <StatusBar />
-          <div className="nav-foot">② 적층 설비 보기 = 로드 완료 후 기본 진입 화면</div>
+          <div className="nav-foot">로드 후: 설비 1대 → ③ 롤 보기, 여러 대 → ② 적층 설비 보기 (로드 창에서 "항상 ③")</div>
         </nav>
         <main className="main">{children}</main>
       </div>

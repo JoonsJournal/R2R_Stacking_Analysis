@@ -34,6 +34,7 @@ async function load(page: Page) {
 
 async function finished(page: Page) {
   await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
+  await page.getByRole('button', { name: '여기 머물기' }).click(); // stay on the summary (it moves on after 3 s)
   const text = await page.getByTestId('merge-summary').innerText();
   expect(await page.getByTestId('toast').allInnerTexts()).toEqual([]); // no stray notice (e.g. "dataset not found")
   await page.getByText('닫기', { exact: true }).click();
@@ -90,6 +91,7 @@ test('① add to an existing dataset: new / duplicate / updated counts, ② refr
   await page.getByRole('link', { name: /적층 설비 보기/ }).click();
   await expect(page.getByTestId('tl-roll')).toHaveCount(rolls.length, { timeout: 90_000 });
   await page.getByRole('button', { name: '열기' }).click();
+  await expect(page.getByTestId('auto-move')).toContainText('이동 멈춤'); // finished while minimised: no automatic move
   await expect(page.getByTestId('merge-summary')).toContainText(`신규 ${bars(touching(D4))} / 갱신 0`);
   await page.getByText('닫기', { exact: true }).click();
 
@@ -123,6 +125,7 @@ test('① a model the dataset lacks is one warning (not blocked); a dataset othe
   await expect(page.getByTestId('merge-models')).toContainText('없던 모델 1종(MODEL-X)');
   await page.getByRole('button', { name: '로드', exact: true }).click();
   await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
+  await page.getByRole('button', { name: '여기 머물기' }).click();
   await expect(page.getByText(/데이터셋에 없던 모델 1종 추가/)).toHaveCount(1); // the load log says it once
   await expect(page.getByTestId('merge-summary')).toContainText('신규');
   await page.getByText('닫기', { exact: true }).click();

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { store, useAppNav } from '../lib/nav';
+import { store, stored, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
 import { STALL_S, useStall } from '../lib/stall';
 import { useUI } from '../store';
@@ -26,11 +26,13 @@ export function LoadModal() {
   const [logs, setLogs] = useState<JobLog[]>([]);
   const logBox = useRef<HTMLDivElement>(null);
   const finished = snap != null && ['done', 'failed', 'cancelled'].includes(snap.status);
+  const awayAtDone = useRef(false); // minimised when it finished: the viewer is elsewhere — no automatic move
 
   useEffect(() => {
     if (!job) return;
     setSnap(null);
     setLogs([]);
+    awayAtDone.current = false;
     const es = api.loadEvents(job.id);
     es.onmessage = (ev) => {
       const s = JSON.parse(ev.data) as JobSnapshot;
@@ -40,6 +42,7 @@ export function LoadModal() {
       if (['done', 'failed', 'cancelled'].includes(s.status)) {
         es.close();
         if (s.status === 'done') {
+          awayAtDone.current = !!useUI.getState().loadJob?.minimized;
           if (s.source === 'db' && s.site && s.summary?.dataset_id) store(`db.last.${s.site}`, s.summary.dataset_id); // ① default target
           bump(); // the dataset list changed → refetch
           // the uploader goes on with what they loaded (only this browser: others keep their choice)
@@ -134,7 +137,7 @@ export function LoadModal() {
           </div>
         )}
         {finished && snap?.summary && snap.status === 'done' && (
-          <Summary jobId={job.id} s={snap.summary} onTimeline={() => {
+          <Done jobId={job.id} s={snap.summary} elapsed={snap.elapsed_s} auto={!awayAtDone.current} onTimeline={() => {
             set({ loadJob: null });
             const ds = snap.summary?.dataset_id;
             nav(`/equipment${ds ? `?dataset=${encodeURIComponent(ds)}` : ''}`);
@@ -152,7 +155,49 @@ export function LoadModal() {
   );
 }
 
-function Summary({ jobId, s, onRoll, onTimeline }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void; onTimeline: () => void }) {
+const AUTO_S = 3;
+
+/** Done: after AUTO_S seconds the screen moves on — one equipment → ③, several → ② (setting "항상 ③");
+ *  [여기 머물기] keeps the summary. The summary stays in ① 최근 로드 after the modal closes. */
+function Done({ jobId, s, elapsed, auto, onRoll, onTimeline }: {
+  jobId: string; s: LoadSummary; elapsed: number; auto: boolean; onRoll: (eq: string, product?: string) => void; onTimeline: () => void;
+}) {
+  const notify = useUI((x) => x.notify);
+  const [always, setAlways] = useState(() => stored('afterLoad') === 'roll');
+  const [left, setLeft] = useState<number | null>(auto ? AUTO_S : null);
+  const first = s.equip_products[0];
+  const nEq = new Set(s.equip_products.map((t) => t.equip_id)).size;
+  const toRoll = !!first && (always || nEq === 1);
+  const go = () => {
+    setLeft(null);
+    const m = s.merge;
+    notify(`로드 완료 — ${m ? `신규 ${m.new} / 갱신 ${m.updated} / 중복 ${m.skipped}` : `유효 bar ${s.n_valid_bars}`} · 소요 ${Math.round(elapsed)}초`
+      + ` — ① 데이터 로드 "최근 로드"에서 요약을 다시 볼 수 있습니다`);
+    if (toRoll) onRoll(first.equip_id, first.product); else onTimeline();
+  };
+  useEffect(() => {
+    if (left == null) return;
+    if (left <= 0) { go(); return; }
+    const t = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <div className="row auto-move" data-testid="auto-move">
+        <span className="small">{left != null ? `${left}초 뒤 ${toRoll ? '③ 롤 보기' : '② 적층 설비 보기'}로 이동` : '이동 멈춤'}
+          {' '}<span className="muted">({nEq === 1 ? '설비 1대 → ③' : `설비 ${nEq}대 → ②`}{always ? ' · 항상 ③ 설정' : ''})</span></span>
+        <button type="button" className="btn sm primary" onClick={go}>지금 이동</button>
+        {left != null && <button type="button" className="btn sm" onClick={() => setLeft(null)}>여기 머물기</button>}
+        <label className="small row" style={{ gap: 4, marginLeft: 'auto' }}>
+          <input type="checkbox" checked={always} onChange={(e) => { setAlways(e.target.checked); store('afterLoad', e.target.checked ? 'roll' : null); }} /> 로드 후 항상 ③ 롤 보기
+        </label>
+      </div>
+      <Summary jobId={jobId} s={s} onRoll={onRoll} onTimeline={onTimeline} toRoll={toRoll} />
+    </>
+  );
+}
+
+function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void; onTimeline: () => void; toRoll: boolean }) {
   const first = s.equip_products[0];
   return (
     <div className="summary">
@@ -203,8 +248,8 @@ function Summary({ jobId, s, onRoll, onTimeline }: { jobId: string; s: LoadSumma
       <div className="row">
         <a className="btn sm" href={api.reportUrl(jobId, 'json')} download>리포트 JSON</a>
         <a className="btn sm" href={api.reportUrl(jobId, 'csv')} download>리포트 CSV</a>
-        {first && <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 보기로</button>}
-        <button className="btn primary" onClick={onTimeline}>② 적층 설비 보기로 이동 →</button>
+        {first && <button className={`btn${toRoll ? ' primary' : ''}`} style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 보기로</button>}
+        <button className={`btn${toRoll ? '' : ' primary'}`} onClick={onTimeline}>② 적층 설비 보기로 이동 →</button>
       </div>
     </div>
   );

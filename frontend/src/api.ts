@@ -203,6 +203,14 @@ export interface LoadSummary {
 }
 /** DB load: where the time went — 다운로드 (DB 연결 · 미리보기 · 조회) vs 분석 (정규화 onwards). */
 export interface TimeSplit { download_s: number; analysis_s: number }
+/** One finished load (backend app.jobs.load_record). */
+export interface LoadRecord {
+  job_id: string; uploaded_at: string; finished_at: string; dataset_id: string | null; dataset_name: string | null;
+  source: 'file' | 'db'; site: string | null; filter: { from: string; to: string; equips: string[]; models: string[]; boundary: string } | null;
+  merge: MergeCount | null; elapsed_s: number | null; split: TimeSplit | null; n_valid_bars: number | null; n_ng_segments: number | null;
+  n_layer_mismatch: number | null; n_duplicates: number | null; n_already_loaded: number | null; n_equipments: number;
+  margin_check: LoadSummary['margin_check']; n_warnings: number; warnings: string[];
+}
 export interface JobSnapshot {
   job_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; stage: string;
   stages: { key: string; title: string; state: StageState; n: number | null; total: number | null }[];
@@ -355,6 +363,8 @@ export const api = {
     }
     return datasetsFlight;
   },
+  // ① 최근 로드: always fresh (another viewer may have loaded)
+  recentLoads: (limit = 20) => request('GET', `/loads${q({ limit })}`).then((r) => r.json() as Promise<LoadRecord[]>),
   serverInfo: () => get<ServerInfo>('/server-info'),
   renameDataset: (id: string, name: string) => send<DatasetInfo>('PATCH', `/datasets/${id}${q({ name })}`),
   deleteDataset: async (id: string) => { const r = await send<{ deleted: string; default: string | null }>('DELETE', `/datasets/${id}`); clearCache(); return r; },

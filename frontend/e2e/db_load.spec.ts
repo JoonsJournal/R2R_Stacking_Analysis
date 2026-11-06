@@ -59,13 +59,16 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   await page.getByLabel('DB 데이터셋 이름').fill(`e2e-db-${Date.now()}`);
   await page.getByRole('button', { name: '로드', exact: true }).click();
   await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
+  await page.getByRole('button', { name: '여기 머물기' }).click(); // the summary stays (else it moves on after 3 s)
+  await expect(page.getByTestId('auto-move')).toContainText('설비 2대 → ②');
   await expect(page.getByText(/1\) DB 연결/)).toBeVisible();
   await expect(page.getByTestId('margin-check')).toContainText('GRADE 일치율 100.0%');
   // where the time went: the DB part and the analysis part, during and after the load
   await expect(page.getByTestId('time-split')).toHaveText(/^다운로드 [\d.]+초 \/ 분석 [\d.]+초$/);
   await expect(page.getByText(/소요 [\d.]+초 \(다운로드 [\d.]+초 \/ 분석 [\d.]+초\)/)).toBeVisible();
-  await page.getByRole('button', { name: '② 적층 설비 보기로 이동 →' }).click();
+  await page.getByRole('button', { name: '지금 이동' }).click(); // two equipments → ②
   await expect(page).toHaveURL(/\/equipment\?dataset=/);
+  await expect(page.getByTestId('toast')).toContainText('최근 로드');
   await expect(page.getByTestId('tl-roll')).toHaveCount(3); // SEQ4 × 2 (one began the evening before), SEQ5 × 1
   // ③ for rolls on two equipments: a folding section each; the first is open
   const rollsOn = page.getByTestId('tl-roll');
@@ -91,4 +94,43 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   // leave the shared fixture as it was: the default goes back to the previous one
   const id = new URL(page.url()).searchParams.get('dataset')!;
   expect((await page.request.delete(`/api/datasets/${id}`)).ok()).toBeTruthy();
+});
+
+test('① after a load: one equipment moves to ③ by itself, several to ② unless "항상 ③"; the summary stays in 최근 로드', async ({ page }) => {
+  test.skip(!(await dbOn(page)), 'test SQL Server not running');
+  test.setTimeout(150_000);
+  await page.goto('/data');
+  await expect(page.getByTestId('db-status')).toContainText('연결됨', { timeout: 15_000 });
+  await page.getByLabel('조회 시작').fill('2026-11-03T00:00');
+  await page.getByLabel('조회 끝').fill('2026-11-03T23:59');
+  await page.getByRole('group', { name: '설비' }).getByLabel('SEQ5').check();
+  await page.getByLabel('DB 데이터셋 이름').fill(`e2e-db-${Date.now()}`);
+  await page.getByRole('button', { name: '로드', exact: true }).click();
+  await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId('auto-move')).toContainText(/\d초 뒤 ③ 롤 보기로 이동/);
+  await expect(page).toHaveURL(/\/roll\/SEQ5\?/, { timeout: 10_000 }); // nobody clicked
+  await expect(page.getByText('데이터 로드 — 완료')).toHaveCount(0); // the modal closed
+  // the summary is in ① 최근 로드 (newest first): counts, time split, warnings and details
+  await page.getByRole('navigation', { name: '분석 단계' }).getByRole('link', { name: '데이터 로드' }).click();
+  const row = page.getByTestId('recent-load').first();
+  await expect(row).toContainText('DB test');
+  await expect(row.getByTestId('recent-merge')).toHaveText(/^\d+ \/ 0 \/ 0$/);
+  await expect(row).toContainText(/\(\d+\.\d초 \/ \d+\.\d초\)/);
+  await row.click();
+  await expect(page.getByTestId('recent-detail')).toContainText('설비 1대');
+  await expect(page.getByTestId('recent-detail')).toContainText('마진율 재현');
+  // several equipments with "항상 ③": ③
+  await page.getByLabel('조회 시작').fill('2026-11-03T00:00'); // the form opens on today again
+  await page.getByLabel('조회 끝').fill('2026-11-03T23:59');
+  await page.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check();
+  await page.getByRole('group', { name: '설비' }).getByLabel('SEQ5').check();
+  await page.getByRole('combobox', { name: '추가할 데이터셋' }).selectOption('new'); // the default is now the one just loaded
+  await page.getByLabel('DB 데이터셋 이름').fill(`e2e-db-${Date.now()}`);
+  await page.getByRole('button', { name: '로드', exact: true }).click();
+  await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
+  await page.getByRole('button', { name: '여기 머물기' }).click();
+  await expect(page.getByTestId('auto-move')).toContainText('설비 2대 → ②');
+  await page.getByLabel('로드 후 항상 ③ 롤 보기').check();
+  await page.getByRole('button', { name: '지금 이동' }).click();
+  await expect(page).toHaveURL(/\/roll\//);
 });

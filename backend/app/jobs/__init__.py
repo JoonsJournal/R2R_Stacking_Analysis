@@ -585,7 +585,36 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
     # 9) summary
     job.enter("done", 1)
     job.summary = summarize(job, results, n_ng)
+    if main_ds is not None:
+        record_load(reg.path(main_ds.info["id"]), job)
     job.step(1)
+
+
+LOADS_KEPT = 50  # per dataset, in <dataset>/loads.json
+
+
+def load_record(job: Job) -> dict:
+    """A finished load in a few fields (① 최근 로드): what came in, how long it took, its warnings."""
+    s = job.summary
+    warns = [x["msg"] for x in job.logs if x["level"] == "warn"]
+    return {"job_id": job.id, "uploaded_at": job.uploaded_at, "finished_at": datetime.now().isoformat(timespec="seconds"),
+            "dataset_id": s.get("dataset_id"), "dataset_name": (s.get("datasets") or [{}])[-1].get("name"),
+            "source": job.source, "site": job.db.get("site"), "filter": job.db.get("filter"),
+            "merge": s.get("merge"), "elapsed_s": s.get("elapsed_s"), "split": s.get("split"),
+            "n_valid_bars": s.get("n_valid_bars"), "n_ng_segments": s.get("n_ng_segments"),
+            "n_layer_mismatch": s.get("n_layer_mismatch"), "n_duplicates": s.get("n_duplicates"),
+            "n_already_loaded": s.get("n_already_loaded"), "n_equipments": len({t["equip_id"] for t in s.get("equip_products", [])}),
+            "margin_check": s.get("margin_check"), "n_warnings": len(warns), "warnings": warns[:30]}
+
+
+def record_load(ds_dir, job: Job) -> None:
+    """Append this load to <dataset>/loads.json (the last LOADS_KEPT); a failure never fails the load."""
+    try:
+        f = ds_dir / "loads.json"
+        old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else []
+        f.write_text(json.dumps([*old, load_record(job)][-LOADS_KEPT:], ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    except Exception as e:  # noqa: BLE001
+        job.log("warn", f"최근 로드 기록 실패: {type(e).__name__}")
 
 
 def _affected(results) -> list[str] | None:

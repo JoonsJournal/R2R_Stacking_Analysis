@@ -521,6 +521,7 @@ def _for_parquet(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+KEEP_FILES = ("loads.json",)  # app.jobs.record_load: the dataset's load history (① 최근 로드)
 SCHEMA_VERSION = 2  # 2 = v0.5: segments.roll_db / src, DB layer columns; datasets without it are 1
 
 
@@ -540,6 +541,9 @@ def save(data: Data, root: Path) -> Path:
         (tmp / ROLLS_OVERRIDE).write_text(json.dumps(data.rolls_override, ensure_ascii=False, indent=1), encoding="utf-8")
     old = None
     if target.exists():
+        for name in KEEP_FILES:  # written by others (the load history): carried into the new folder
+            if (target / name).exists() and not (tmp / name).exists():
+                shutil.copy2(target / name, tmp / name)
         old = root / f".{data.info['id']}.old-{uuid.uuid4().hex[:6]}"
         target.rename(old)
     tmp.rename(target)

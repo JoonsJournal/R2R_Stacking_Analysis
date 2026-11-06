@@ -304,3 +304,7 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 .pick-sec { border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .pick-head { gap: 8px; align-items: center; }
 .margin-tbl th { font-size: 10px; color: var(--muted); font-weight: 500; text-align: left; }
+.click-row { cursor: pointer; }
+.click-row:hover { background: var(--bg, #f4f5f7); }
+.warn-list { margin: 4px 0 0 16px; padding: 0; color: var(--st-warning); }
+.auto-move { gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; }
