@@ -112,7 +112,7 @@ class Previews:
             job.conn = c
             failed: BaseException | None = None
             try:
-                query.preview(c.cursor(), site, job.filter, on_stage=on_stage, cancelled=lambda: job.cancel)
+                query.preview(pool.TimedCursor(c.cursor(), sp), site, job.filter, on_stage=on_stage, cancelled=lambda: job.cancel)
             except BaseException as e:  # noqa: BLE001
                 failed = e
             finally:

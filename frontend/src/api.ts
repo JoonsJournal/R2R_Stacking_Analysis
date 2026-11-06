@@ -309,6 +309,9 @@ export const api = {
   catalogWide: (id: string, days = 1) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/catalog_jobs?days=${days}`),
   catalogJob: (job: string) => request('GET', `/catalog_jobs/${job}`).then((r) => r.json() as Promise<{ status: string; elapsed_s: number; result: Catalog | null; error_info: { detail: string } | null }>),
   preview: (id: string, f: DbFilter) => send<DbPreview>('POST', `/sites/${encodeURIComponent(id)}/preview`, f),
+  ping: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/ping`, {}, 20_000).then((r) => r.json() as Promise<{
+    ok: boolean; rtt_ms: number | null; at: string; error: string | null; reachable?: boolean; logins: number;
+    last_sql: { ms: number; at: string; what: string } | null; login_ms: number | null }>),
   previewStart: (id: string, f: DbFilter) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/preview_jobs`, f),
   previewStatus: (job: string) => request('GET', `/preview_jobs/${job}`).then((r) => r.json() as Promise<PreviewJob>),
   previewCancel: (job: string) => send<PreviewJob>('POST', `/preview_jobs/${job}/cancel`),

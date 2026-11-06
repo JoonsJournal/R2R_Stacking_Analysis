@@ -1,0 +1,58 @@
+// Always-visible status line (2-7): DB connection and round trip (ping every 15 s on a pooled connection),
+// the last SQL statement's time, and the running load / preview: stage, rows/s, MB/s, time left. When the
+// progress has not moved for 10 s: "DB 응답 대기 중 (경과 n초)".
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import { stored } from '../lib/nav';
+import { STALL_S, useStall } from '../lib/stall';
+import { useUI } from '../store';
+
+const PING_MS = 15_000;
+type Ping = Awaited<ReturnType<typeof api.ping>>;
+
+export function StatusBar() {
+  const job = useUI((s) => s.jobSnap);
+  const pj = useUI((s) => s.previewSnap);
+  const [site, setSite] = useState<string | null>(null);
+  const [ping, setPing] = useState<Ping | null>(null);
+  const [pingErr, setPingErr] = useState<string | null>(null);
+  useEffect(() => {
+    api.sites().then((r) => setSite(stored('db.site') ?? r.default ?? r.sites[0]?.id ?? null)).catch(() => setSite(null));
+  }, []);
+  useEffect(() => {
+    if (!site) return;
+    let alive = true;
+    const once = () => api.ping(site).then((p) => { if (alive) { setPing(p); setPingErr(null); } })
+      .catch((e) => { if (alive) setPingErr(e instanceof Error ? e.message.slice(0, 80) : String(e)); });
+    once();
+    const t = setInterval(once, PING_MS);
+    return () => { alive = false; clearInterval(t); };
+  }, [site]);
+  const loadRunning = !!job && (job.status === 'running' || job.status === 'queued');
+  const pRunning = !loadRunning && pj?.status === 'running';
+  const progressKey = loadRunning ? `${job!.stage}|${job!.n}|${job!.transfer?.rows ?? ''}` : pRunning ? `${pj!.stage}|${pj!.progress}` : null;
+  const stall = useStall(progressKey, loadRunning || !!pRunning);
+  if (!site) return null;
+  const stage = loadRunning ? job!.stages.find((x) => x.key === job!.stage)?.title : pRunning ? pj!.stages.find((x) => x.key === pj!.stage)?.title : null;
+  const tr = loadRunning ? job!.transfer : null;
+  return (
+    <div className="statusbar small" data-testid="statusbar" role="status"
+      title={ping?.ok ? `DB ${site} 연결됨 · 왕복 ${ping.rtt_ms} ms${ping.last_sql ? ` · 마지막 SQL ${ping.last_sql.ms} ms` : ''}` : `DB ${site}`}>
+      <span data-testid="sb-db" className={ping?.ok ? '' : 'warn-txt'}>
+        <span style={{ color: ping?.ok ? 'var(--st-ok)' : 'var(--st-warning)' }}>●</span>{' '}
+        {ping == null ? (pingErr ? `DB 상태 확인 실패 — ${pingErr}` : 'DB 확인 중…')
+          : ping.ok ? `DB ${site} 연결됨 · 왕복 ${ping.rtt_ms} ms` : `DB ${site} 연결 안 됨${ping.reachable === false ? ' (서버에 닿지 않음)' : ''}`}
+      </span>
+      {ping?.last_sql && <span data-testid="sb-sql">마지막 SQL {ping.last_sql.ms} ms ({ping.last_sql.at.slice(11)})</span>}
+      {(loadRunning || pRunning) && (
+        <span data-testid="sb-job">
+          {loadRunning ? '로드' : '미리보기'} · {stage}
+          {tr ? ` · ${(tr.rows_per_s ?? 0).toLocaleString()}행/s · ${(tr.rate_bps / 1e6).toFixed(2)} MB/s` : ''}
+          {tr?.eta_s != null ? ` · 남은 ${Math.round(tr.eta_s)}초` : loadRunning && job!.eta_s != null ? ` · 남은 ${Math.round(job!.eta_s)}초` : ''}
+          {pRunning ? ` · ${pj!.elapsed_s.toFixed(1)}s` : ''}
+        </span>
+      )}
+      {stall >= STALL_S && <span className="warn-txt" data-testid="sb-stall">DB 응답 대기 중 (경과 {Math.floor(stall)}초)</span>}
+    </div>
+  );
+}

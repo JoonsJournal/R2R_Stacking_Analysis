@@ -237,6 +237,10 @@ details.fold > summary { cursor: pointer; list-style: revert; }
   .app:has(.bar-page) .nav .title, .app:has(.bar-page) .nav .nav-foot { display: none; }
   .app:has(.bar-page) .nav a { font-size: 0; justify-content: center; padding: 8px 0; }
   .app:has(.bar-page) .nav a .num { font-size: 11px; }
+  /* collapsed nav: the status shrinks to its dot (full text in the tooltip) and the stall warning */
+  .app:has(.bar-page) .nav .statusbar { padding: 6px 0; font-size: 0; align-items: center; }
+  .app:has(.bar-page) .nav .statusbar [data-testid="sb-db"] > span:first-child { font-size: 14px; }
+  .app:has(.bar-page) .nav .statusbar [data-testid="sb-stall"] { font-size: 10px; text-align: center; }
 }
 .layer-detail svg { max-width: 220px !important; }
 .layer-detail .kv td { padding: 2px 4px; }
@@ -280,3 +284,8 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 .preview-job .bar span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
 .pstage.pending { color: var(--muted); }
 .pstage.running { font-weight: 600; }
+
+/* always-visible status lines at the foot of the sidebar (no screen height taken from the views) */
+.statusbar { margin-top: auto; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-top: 1px solid var(--border);
+  line-height: 1.35; word-break: keep-all; }
+.statusbar > span { display: block; }

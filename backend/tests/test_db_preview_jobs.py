@@ -134,3 +134,13 @@ def test_a_load_shows_its_expected_time_and_records_the_speed(client):
     assert s["status"] == "done" and s["expected_s"] is not None and s["expected_s"] > 0
     st = json.loads((cfg / "site_stats.json").read_text(encoding="utf-8"))
     assert st["test"]["rows_per_s"] > 0 and st["test"]["loads"] == 1
+
+
+def test_ping_reuses_the_pooled_login_and_reports_the_last_sql(client):
+    c, _ = client
+    first = c.get("/sites/test/ping").json()
+    assert first["ok"] and first["rtt_ms"] is not None
+    _wait(c, c.post("/sites/test/preview_jobs", json=HOUR).json()["job_id"])
+    p = [c.get("/sites/test/ping").json() for _ in range(3)]
+    assert all(x["ok"] for x in p) and p[-1]["logins"] == p[0]["logins"]  # no new login for the pings
+    assert p[0]["last_sql"]["ms"] >= 0 and p[0]["last_sql"]["what"] == "SELECT"

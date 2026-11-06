@@ -62,8 +62,9 @@ class SitePool:
 
     @contextmanager
     def cursor(self):
+        """A cursor whose statements set `last_sql` (status bar: 마지막 SQL 조회 시간)."""
         with self.connection() as c:
-            yield c.cursor()
+            yield TimedCursor(c.cursor(), self)
 
     def timed(self, cur, sql: str, params=(), what: str = ""):
         """cur.execute with the duration recorded as the site's last SQL time."""
@@ -93,6 +94,24 @@ class SitePool:
             for c, _, _ in self.free:
                 _close(c)
             self.free.clear()
+
+
+class TimedCursor:
+    """A driver cursor that records how long each execute took on its pool."""
+
+    def __init__(self, cur, owner: "SitePool"):
+        self._cur, self._owner = cur, owner
+
+    def execute(self, sql, params=()):
+        t0 = time.perf_counter()
+        try:
+            return self._cur.execute(sql, params) if params else self._cur.execute(sql)
+        finally:
+            self._owner.last_sql = {"ms": round((time.perf_counter() - t0) * 1000, 1),
+                                    "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "what": sql.split()[0] if sql else ""}
+
+    def __getattr__(self, name):
+        return getattr(self._cur, name)
 
 
 def _close(c) -> None:

@@ -5,6 +5,7 @@ import { useAsync } from '../hooks';
 import { lastScreen, useAppNav, withSticky } from '../lib/nav';
 import { FORMAT_KO, period } from '../lib/format';
 import { useUI } from '../store';
+import { StatusBar } from './StatusBar';
 
 const STEPS = [
   { n: 1, label: '데이터 로드', to: '/data' },
@@ -62,6 +63,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
               {s.label}
             </NavLink>
           ))}
+          <StatusBar />
           <div className="nav-foot">② 적층 설비 보기 = 로드 완료 후 기본 진입 화면</div>
         </nav>
         <main className="main">{children}</main>

@@ -75,6 +75,18 @@ async def site_status(site_id: str, refresh: bool = False):
     return {**r, "cached": False}
 
 
+@router.get("/sites/{site_id}/ping")
+async def ping(site_id: str):
+    """Status bar (every 15 s): SELECT 1 on a pooled connection — round trip, the last SQL statement's time,
+    logins so far. Never a new login while a pooled connection is free."""
+    s = connectable(site_id)
+    sp = pool.for_site(s.id, s.target)
+    r = await asyncio.to_thread(sp.ping)
+    if not r["ok"]:
+        r["reachable"] = await asyncio.to_thread(conn.reachable, s.target)
+    return {**r, "site": site_id, "last_sql": sp.last_sql or None, "login_ms": sp.login_ms, "logins": sp.logins}
+
+
 class DbFilter(BaseModel):
     from_: datetime = Field(alias="from")
     to: datetime

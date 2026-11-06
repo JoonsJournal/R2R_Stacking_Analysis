@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { clearCache, type RefKind } from './api';
+import { clearCache, type JobSnapshot, type PreviewJob, type RefKind } from './api';
 
 export type { RefKind };
 export type LayerColor = 't' | 's' | 'theta' | 'residual';
@@ -32,6 +32,8 @@ interface UIState {
   dsVersion: number; // bumped when the dataset list changes (load, rename, delete) → lists refetch
   notices: { id: number; text: string }[]; // toasts (components/Notice)
   loadJob: { id: string; minimized: boolean } | null; // running / last load job (modal lives outside the routes)
+  jobSnap: JobSnapshot | null; // the load job's latest snapshot (status bar)
+  previewSnap: PreviewJob | null; // a running ① preview job (status bar)
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
   bumpDataset: () => void;
@@ -62,6 +64,8 @@ export const useUI = create<UIState>((set) => ({
   dsVersion: 0,
   notices: [],
   loadJob: null,
+  jobSnap: null,
+  previewSnap: null,
   set: (p) => set(p),
   bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
   notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),

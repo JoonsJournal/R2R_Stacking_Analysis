@@ -126,6 +126,7 @@ export default function DbLoad() {
         const s = await api.previewStatus(job_id);
         if (my !== seq.current) return;
         setPj(s);
+        set({ previewSnap: s });
         if (s.result) setPv(s.result); // usable after 예상 시간 계산; the exact roll count follows
         if (s.status !== 'running') {
           if (s.status === 'failed' && s.error_info) setPvErr(`${s.error_info.detail} (요청 ID ${s.error_info.request_id})`);

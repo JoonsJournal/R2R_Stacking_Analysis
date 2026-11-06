@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { store, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
+import { STALL_S, useStall } from '../lib/stall';
 import { useUI } from '../store';
 import { period } from '../lib/format';
 
@@ -34,6 +35,7 @@ export function LoadModal() {
     es.onmessage = (ev) => {
       const s = JSON.parse(ev.data) as JobSnapshot;
       setSnap(s);
+      useUI.getState().set({ jobSnap: s });
       if (s.logs.length) setLogs((l) => [...l, ...s.logs]);
       if (['done', 'failed', 'cancelled'].includes(s.status)) {
         es.close();
@@ -55,6 +57,8 @@ export function LoadModal() {
   }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { logBox.current?.scrollTo({ top: logBox.current.scrollHeight }); }, [logs.length]);
+  const running = snap?.status === 'running' || snap?.status === 'queued';
+  const stall = useStall(running ? `${snap?.stage}|${snap?.n}|${snap?.transfer?.rows ?? ''}` : null, running);
 
   if (!job) return null;
   const pct = Math.round(100 * (snap?.progress ?? 0));
@@ -84,6 +88,7 @@ export function LoadModal() {
         <div className="row small muted">
           <span>전체 {pct}%</span>
           {snap?.expected_s != null && <span data-testid="expected">예상 {dur(snap.expected_s)}</span>}
+          {stall >= STALL_S && <span className="warn-txt" data-testid="stall">DB 응답 대기 중 (경과 {Math.floor(stall)}초)</span>}
           <span>경과 {dur(snap?.elapsed_s)}</span>
           {!finished && snap?.status === 'queued' && <span className="chip warn" data-testid="queue">대기 {snap.queue_position ?? '?'}번째 — 다른 사용자의 로드가 끝나면 시작합니다</span>}
           {!finished && snap?.status !== 'queued' && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
