@@ -57,10 +57,18 @@
 | `mean` | mean(L[1…N]). N 기본 = 그 bar 의 전체 층수, 더 크면 전체로 보정 | 1~N층 평균 |
 | `raw` | L[1] (1층). 표시 좌표는 FP′ = L + R0 (카메라 기준, 설계 홀짝 오프셋만 뺀 값) | 측정값 그대로 (지수는 1층 대비) |
 | `early` | median(L[1…N]), N 기본 20 | 초반 N층 중앙값 (R0′) |
+| `datum` (v0.3.9, **DB 데이터셋 기본**) | 층의 홀짝마다 따로: 홀수층이면 mean(L[홀수층 1,3,…,19]), 짝수층이면 mean(L[짝수층 2,4,…,20]) — 회사 Datum(처음 N=20층, 홀짝 각 10) | 회사 Datum (홀짝별 1~20층 평균) |
 
 - c 가 층에 무관한 상수라서 `REFERENCE_INVARIANT` 의 지수(Tilt·Bow·Zigzag·Twist·Scale-profile·drift·Periodicity·Envelope·설계 엇갈림 대비 편차 등)는 기준에 관계없이 같다(`test_reference_choices_keep_the_invariant_indices`).
 - 예외 둘. Overlap·Union 은 c 가 모든 층의 사각형을 같은 모양으로 바꾸므로 10⁻⁴ 수준만 같다. 층별 잔차(residual)와 평균 수준(t, θ, s 의 층별 값)은 기준마다 다르다.
 - 같은 선택이 ③ Bar 뷰(지수·차트·3D)와 ② 아래 층 히트맵(`roll_layers?ref=&n=`)에 함께 적용된다.
+- **회사 Datum (`datum`)** 은 c 가 홀짝에 따라 달라서 층마다 다르다(shape (층, 4, 2)).
+  - 홀짝 사이 엇갈림은 두 Datum 이 흡수한다. 그래서 설계 엇갈림(pattern_nominal 오프셋 또는 DB 의 AB_STACK)을 먼저 뺐든 빼지 않았든 결과가 같다(`test_datum_removes_each_parity_own_reference_and_absorbs_the_stagger`).
+  - 홀수층만·짝수층만(`odd__`·`even__`) 지수는 그 안에서 c 가 상수이므로 기준과 무관하다. 전체 층 지수 중 홀짝 성분(Zigzag·Parity)은 Datum 에서 기준이 흡수하므로 다른 기준과 값이 다르다.
+  - **설계 엇갈림 대비 편차** = (짝수 Datum − 홀수 Datum) − 설계값. 저장된 L 은 설계 엇갈림을 이미 뺀 값이므로 (짝수 Datum − 홀수 Datum) of L 로 계산한다.
+    - 설계값이 없으면(DB 적층 방식 없음, 오프셋 없는 모델) 표시하지 않는다.
+    - X 적층의 설계값 = 0 `[확인필요]` (DB 값이 이미 보정됨).
+  - 처음 N층 안에서 홀/짝 층이 N/2 개 미만이면(초반 카메라 OFF, 짧은 bar) 있는 층으로 계산하고 "기준 불안정(홀 n/짝 m)" 을 표시한다.
 
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 

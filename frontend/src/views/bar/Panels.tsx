@@ -69,6 +69,19 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
         {live ? <span className="badge accent">누적 {detail.layers.layer_idx[k]}층까지</span>
           : <span className={`badge${detail.mode !== 'all' ? ' accent' : ''}`}>{detail.mode === 'odd' ? '홀수층만' : detail.mode === 'even' ? '짝수층만' : '전체'} {detail.layers.layer_idx.length}층</span>}
       </div>
+      {detail.datum && (
+        <div className="small row" style={{ gap: 8 }} data-testid="datum-info">
+          <span className={detail.datum.unstable ? 'warn-txt' : 'muted'}
+            title={`처음 ${detail.datum.n}층에서 홀수층 ${detail.datum.odd}개 · 짝수층 ${detail.datum.even}개 평균`}>
+            {detail.datum.unstable ? `기준 불안정(홀 ${detail.datum.odd}/짝 ${detail.datum.even})` : `Datum 홀 ${detail.datum.odd} · 짝 ${detail.datum.even}층`}
+          </span>
+          {detail.datum.deviation_mean_um && (
+            <span title="(짝수층 Datum − 홀수층 Datum) − 설계 엇갈림, 모서리 평균">
+              설계 엇갈림 대비 편차 x {detail.datum.deviation_mean_um[0].toFixed(1)} · y {detail.datum.deviation_mean_um[1].toFixed(1)} µm
+            </span>
+          )}
+        </div>
+      )}
       <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
         <ShapeIcon kind={detail.shape_label === 'mixed' ? kinds[0] : detail.shape_label} size={34} />
         {detail.shape_label === 'mixed' && kinds.slice(1, 3).map((kk) => <ShapeIcon key={kk} kind={kk} size={34} />)}

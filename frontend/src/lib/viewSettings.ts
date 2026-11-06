@@ -7,7 +7,7 @@ import type { RefKind, ViewSettings } from '../api';
 export const BUILTIN: ViewSettings = { ref: 'median', n: null, ma: 31 };
 export const MA_MIN = 5;
 export const MA_MAX = 201;
-const KINDS: RefKind[] = ['median', 'mean', 'raw', 'early'];
+const KINDS: RefKind[] = ['median', 'mean', 'raw', 'early', 'datum'];
 
 /** Moving-average window: an odd number in 5…201 (even → next odd). */
 export function oddWindow(v: number): number {
@@ -29,6 +29,7 @@ export function refLabel(kind: RefKind, n: number | null): string {
     case 'mean': return n == null ? '1~전체층 평균' : `1~${n}층 평균`;
     case 'raw': return '측정값 그대로 (1층 대비)';
     case 'early': return `초반 ${n ?? 20}층 중앙값`;
+    case 'datum': return `회사 Datum (홀짝별 1~${n ?? 20}층 평균)`;
     default: return '기존 (bar 중앙값)';
   }
 }

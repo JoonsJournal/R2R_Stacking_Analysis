@@ -72,6 +72,8 @@ export function RefSelect({ nLayers, compact }: { nLayers?: number; compact?: bo
           title="기존 = 지금까지의 계산 방식: 모서리마다 bar 전체 층의 중앙값을 기준점으로 뺀다">기존 (bar 중앙값 기준)</button>
         <button type="button" className={ref === 'mean' ? 'on' : ''} onClick={() => choose('mean')}
           title="모서리마다 1~N층 평균을 기준점으로: 각 층이 그 평균에서 얼마나 이동·회전·배율 변화했는지">1~N층 평균</button>
+        <button type="button" className={ref === 'datum' ? 'on' : ''} onClick={() => choose('datum')}
+          title="회사 Datum: 처음 20층을 홀짝으로 나눠 홀수층 10개 평균은 홀수층의, 짝수층 10개 평균은 짝수층의 기준점. 각 층은 자기 홀짝의 기준에서 뺀다 (DB 데이터셋 기본)">회사 Datum</button>
       </span>
       {(ref === 'mean' || ref === 'early') && (
         <label className="small row" style={{ gap: 4 }}>

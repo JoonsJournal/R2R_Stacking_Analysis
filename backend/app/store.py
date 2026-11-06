@@ -10,6 +10,7 @@ tests, start-up) the default dataset — the one loaded last, the first-visit de
 
 from __future__ import annotations
 
+import json
 import threading
 from collections import OrderedDict
 from contextlib import contextmanager
@@ -270,8 +271,15 @@ def bar_layers(uid: str, ref: str, n: int | None, key: str) -> dict:
         return {"d": d, "params": {c: lay[c] for c in pipeline.LAYER_PARAM_COLUMNS}, "n": m}
     row = store.bf[store.bf.uid == uid].iloc[0]
     nom = store.nominal_for(row["product"])
-    dr = d - reference.reference_shift(d, ref, n)
-    return {"d": dr, "params": decompose.closed_form(dr, nom.a, nom.b), "n": m}
+    dr = d - reference.reference_shift(d, ref, n, lay["layer_idx"])
+    out = {"d": dr, "params": decompose.closed_form(dr, nom.a, nom.b), "n": m}
+    if ref == "datum":
+        src = row.get("src") if "src" in row else None
+        info = json.loads(src) if isinstance(src, str) and src else {}
+        # design stagger known: DB bars with Y / X stacking, file bars whose model sets a parity offset
+        design = info.get("stacking") in ("Y", "X") if info.get("source") == "db" else bool(np.any(nom.parity_even) or np.any(nom.parity_odd))
+        out["datum"] = reference.datum_info(d, lay["layer_idx"], design, n)
+    return out
 
 
 @lru_cache(maxsize=256)
@@ -281,7 +289,7 @@ def bar_detail(uid: str, ref: str, n: int | None, key: str) -> dict:
     lay = store.layers[uid]
     base = bar_layers(uid, ref, n, key)
     out = {"layer_idx": lay["layer_idx"], "outlier_corner": lay["outlier_corner"], "grade": lay.get("grade"),
-           "n": base["n"], "params": base["params"], "d": base["d"], "features": None}
+           "n": base["n"], "params": base["params"], "d": base["d"], "features": None, "datum": base.get("datum")}
     if ref == "median":
         return out
     row = store.bf[store.bf.uid == uid].iloc[0]

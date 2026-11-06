@@ -84,14 +84,14 @@ class BarList(BaseModel):
 
 
 class ReferenceInfo(BaseModel):
-    kind: str  # "median" (기존) | "mean" (layers 1…N) | "raw" (as measured, indices vs layer 1) | "early"
+    kind: str  # "median" (기존) | "mean" (layers 1…N) | "raw" (as measured, indices vs layer 1) | "early" | "datum" (company)
     n_layers: int | None  # layers the reference uses (mean / early)
     label: str
 
 
 class ViewSettings(BaseModel):
     """Per-dataset default of the per-viewer view settings (URL → browser → this → built-in)."""
-    ref: str = Field("median", pattern="^(median|mean|raw|early)$")
+    ref: str = Field("median", pattern="^(median|mean|raw|early|datum)$")
     n: int | None = Field(None, ge=1, le=100000)  # mean: None = all layers
     ma: int = Field(31, ge=5, le=201)  # moving-average window (odd)
 
@@ -133,6 +133,8 @@ class BarDetail(BaseModel):
     quality: dict
     measurement_suspect: bool
     layers: LayerSeries
+    # company Datum reference only: layers behind it (odd n / even m), "기준 불안정", deviation from the design stagger
+    datum: dict | None = None
 
 
 class RibbonBar(BaseModel):

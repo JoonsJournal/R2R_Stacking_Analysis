@@ -550,3 +550,52 @@ def test_wald_calibration_normal_bars(gen):
     for name, c in cnt.items():
         assert c["conf"] / n <= 0.010, name  # nominal 0.27%; binomial SD 0.16%
         assert 0.025 <= c["weak"] / n <= 0.070, name  # nominal 4.28%; SD 0.64%
+
+
+# ---------- company Datum reference (D2 2.1, 2026-11-06) ----------
+
+def _datum_features(layer_idx, d, nom):
+    from barshape import decompose
+    dr = d - reference.reference_shift(d, "datum", None, layer_idx)
+    return dr, indices.bar_indices_subsets(layer_idx, decompose.closed_form(dr, nom.a, nom.b), dr, nom.a, nom.b,
+                                           nom.layer_pitch_mm)
+
+
+def test_datum_removes_each_parity_own_reference_and_absorbs_the_stagger(synth, meta, acceptance):
+    bar = io.read_bar(synth["raw"] / f"{acceptance[0]}_BAR{acceptance[1]:04d}.csv")
+    fp = bar.fp[:, meta.corner_order()]
+    li = bar.layer_idx
+    _, d, _, _, base = pipeline.analyze_fp(li, fp, meta)
+    nom = meta.nominal_for(None) if hasattr(meta, "nominal_for") else meta.nominal
+    dr, feats = _datum_features(li, d, nom)
+    first = li <= 20
+    for par in (1, 0):  # the odd / even layers 1…20 average to 0 after their own Datum
+        sel = first & (li % 2 == par)
+        assert np.abs(dr[sel].mean(axis=0)).max() < 1e-9
+    # a stagger between odd and even layers (any size, per corner) is absorbed: same result with or without it
+    stag = np.where((li % 2 == 0)[:, None, None], np.array([[[-1100.0, 3.0]]] * 1).repeat(4, axis=1), 0.0)
+    dr2, feats2 = _datum_features(li, d + stag, nom)
+    assert np.abs(dr2 - dr).max() < 1e-9
+    # shape indices of each parity subset do not depend on the reference (per-corner constant inside a subset)
+    for k in indices.REFERENCE_INVARIANT:
+        for pre in ("odd__", "even__"):
+            if isinstance(base.get(pre + k), float) and np.isfinite(base[pre + k]) and k != "tilt_dir_deg":
+                tol = 2e-3 if k in ("overlap_ratio", "union_to_nominal") else 1e-6
+                assert feats[pre + k] == pytest.approx(base[pre + k], rel=tol, abs=tol), pre + k
+    info = reference.datum_info(d + stag, li, design=True)
+    plain = reference.datum_info(d, li, design=True)
+    assert info["odd"] == info["even"] == 10 and not info["unstable"]
+    # deviation = even Datum − odd Datum of d (design stagger already removed): an extra stagger shows 1:1
+    got = np.array(info["deviation_mean_um"]) - np.array(plain["deviation_mean_um"])
+    assert got == pytest.approx([-1100.0, 3.0], abs=2e-3)
+
+
+def test_datum_with_missing_early_layers_is_flagged_unstable():
+    rng = np.random.default_rng(3)
+    li = np.array([k for k in range(1, 121) if k not in (1, 3, 5, 8)])  # camera off on the first layers
+    d = rng.normal(0, 1, (len(li), 4, 2))
+    info = reference.datum_info(d, li, design=False)
+    assert (info["odd"], info["even"], info["unstable"]) == (7, 9, True) and info["deviation_um"] is None
+    shift = reference.reference_shift(d, "datum", None, li)
+    odd = li % 2 == 1
+    assert np.allclose(shift[odd], shift[odd][0]) and np.allclose(shift[~odd], shift[~odd][0])

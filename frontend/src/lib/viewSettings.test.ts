@@ -25,6 +25,8 @@ describe('reference N', () => {
     expect(refLabel('mean', null)).toBe('1~전체층 평균');
     expect(refLabel('mean', 50)).toBe('1~50층 평균');
     expect(refLabel('median', null)).toBe('기존 (bar 중앙값)');
+    expect(refLabel('datum', null)).toBe('회사 Datum (홀짝별 1~20층 평균)');
+    expect(parse({ ref: 'datum' })).toEqual({ ref: 'datum' });
   });
 });
 

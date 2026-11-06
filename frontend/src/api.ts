@@ -42,11 +42,13 @@ export interface Nominal {
 }
 export type ViewMode = 'all' | 'odd' | 'even';
 /** calculation reference (D2 §2.1): median = 기존, mean = 1…N, raw = as measured (vs layer 1), early = first N */
-export type RefKind = 'median' | 'mean' | 'raw' | 'early';
+export type RefKind = 'median' | 'mean' | 'raw' | 'early' | 'datum';
 export interface BarDetail {
   uid: string; label: string; status: string; product: string;
   equip_id: string; bar_id: number; roll_id: string; epoch_id: string; mode: ViewMode;
-  reference: { kind: 'median' | 'early'; n_layers: number | null; label: string };
+  reference: { kind: RefKind; n_layers: number | null; label: string };
+  // company Datum only: layers behind it, "기준 불안정", deviation from the design stagger (µm, None = no design value)
+  datum?: { n: number; odd: number; even: number; unstable: boolean; deviation_um: number[][] | null; deviation_mean_um: [number, number] | null } | null;
   nominal: Nominal;
   shape_label: string; shape_kinds: string[]; weak_kinds: string[]; bsi: number | null; features: Features;
   diff: Features; feature_notes: Record<string, string>;

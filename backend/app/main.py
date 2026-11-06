@@ -145,6 +145,8 @@ def reference_label(ref: str, n: int | None, n_layers: int | None = None) -> str
         return f"기준 = 초반 {n or 20}층 중앙값"
     if ref == "raw":
         return "기준 = 측정값 그대로 (지수는 1층 대비)"
+    if ref == "datum":
+        return f"기준 = 회사 Datum (홀짝별 1~{n or 20}층 평균)"
     return "기준 = 기존 (bar 중앙값)"
 
 
@@ -195,13 +197,13 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
         weak_kinds=agg.kinds(src.get(f"{pre}weak_kinds")), bsi=agg._f(src.get(f"{pre}bsi")),
         features=feature_dict(src, mode), diff=diff_dict(src), feature_notes=agg.unobservable_notes(),
         quality=json.loads(row.quality) if isinstance(row.quality, str) else {},
-        measurement_suspect=bool(row.measurement_suspect), layers=layers)
+        measurement_suspect=bool(row.measurement_suspect), layers=layers, datum=det.get("datum"))
 
 
 MODE = Query("all", pattern="^(all|odd|even)$")
 # calculation reference (D2 §2.1): median = 기존 (bar median), mean = layers 1…N, raw = as measured
 # (indices relative to layer 1), early = median of the first N layers
-REF = Query("median", pattern="^(median|mean|raw|early)$")
+REF = Query("median", pattern="^(median|mean|raw|early|datum)$")
 REF_N = Query(None, ge=1, le=100000, description="mean: layers 1…N (default all) · early: first N (default 20)")
 
 
@@ -410,7 +412,11 @@ def get_view_settings(ds_id: str):
     """Dataset default of the view settings (used by a viewer with no own choice in the URL or browser)."""
     _view(ds_id)
     f = store.registry.path(ds_id) / "view_settings.json"
-    return m.ViewSettings(**json.loads(f.read_text(encoding="utf-8"))) if f.exists() else m.ViewSettings()
+    if f.exists():
+        return m.ViewSettings(**json.loads(f.read_text(encoding="utf-8")))
+    info = store.registry.path(ds_id) / "dataset.json"
+    db = info.exists() and json.loads(info.read_text(encoding="utf-8")).get("source") == "db"
+    return m.ViewSettings(ref="datum") if db else m.ViewSettings()  # DB datasets: the company Datum by default
 
 
 @app.put("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)
