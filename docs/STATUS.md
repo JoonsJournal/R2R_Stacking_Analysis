@@ -18,7 +18,7 @@
 | 회사에서 받는 곳 (만든 뒤) | 브랜치 `bundle/v0.5.0-rc3` → Code → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc3.zip |
 | 개발 PC 테스트 DB | Docker `r2r-mssql`(2022, :11433, `log.BarsData_scale` = 1일치)와 `r2r-mssql19`(2019, :11434, 시드 + 3시간 회사 규모). 2019 시작 명령은 `docker/compose.yml` 머리말 |
 
-**결제 문제가 풀리면 할 일(순서)**: CI 다시 실행(`gh run rerun <id>` 또는 빈 커밋 없이 `gh workflow run ci --ref feat/db-source`) → release-gate 녹색(브랜치 5개 · 태그 6개, DB 는 2019·2022 둘 다) → `git tag -a v0.5.0-rc3 -m …` + `git push origin --tags` → `make bundle REF=v0.5.0-rc3 VERSION=v0.5.0-rc3` 와 `OFFLINE=1` → 프리릴리스(`gh release create` 가 500 이면 `gh api` 초안 → curl 첨부 → PATCH draft=false) → orphan 브랜치 `bundle/v0.5.0-rc3`(오프라인 묶음을 풀어 `.github/` 제거, `.gitignore` 는 dist·wheels 허용판, `make_bundle --check` 와 바이트 비교 후 push) → Download ZIP 주소 확인.
+**결제 문제가 풀리면 할 일(순서)**: CI 다시 실행(`gh run rerun <id>` 또는 빈 커밋 없이 `gh workflow run ci --ref feat/db-source`) → 평소 CI 녹색 → 태그 push → 릴리스 CI 의 release-gate 녹색(5개) → `git tag -a v0.5.0-rc3 -m …` + `git push origin --tags` → `make bundle REF=v0.5.0-rc3 VERSION=v0.5.0-rc3` 와 `OFFLINE=1` → 프리릴리스(`gh release create` 가 500 이면 `gh api` 초안 → curl 첨부 → PATCH draft=false) → orphan 브랜치 `bundle/v0.5.0-rc3`(오프라인 묶음을 풀어 `.github/` 제거, `.gitignore` 는 dist·wheels 허용판, `make_bundle --check` 와 바이트 비교 후 push) → Download ZIP 주소 확인.
 
 **rc3 리허설 (2026-11-07, 깨끗한 폴더 + Docker SQL Server 2019, 읽기 전용 계정)**: dbcheck 5단계 OK(SQL Server 2019, 암호화 확인 불가 = 참고, 필요 인덱스 3개 있음, 마진율 재현 100 %) → 1시간 로드 1.0 s(설비 1대 → ③ 자동 이동) → ④ 회사 Datum·마진율 표·다음 bar → ① 폼 기억·[다음 1시간 →] 병합 신규 5 → 같은 1시간 재추가 신규 0 / 갱신 0 / 중복 5 → ① 최근 로드 3건 → 닫힌 포트·끝 < 시작 오류 메시지. 리허설에서 찾은 문제 1건(④ 기준이 회사 Datum 대신 기존으로 열림) 고침(`fix(view)`).
 
@@ -91,8 +91,8 @@
 - 모든 파일 I/O 에 인코딩을 명시한다(ruff PLW1514, pytest EncodingWarning=error). 실행기에 `PYTHONUTF8=1`. CLI 는 비 UTF-8 콘솔에서도 죽지 않는다.
 - `inspect --header` / `--rows` 진단.
 - bundle 의 dist 검사, 화면 빌드가 없을 때 serve 가 안내한다. run.bat 이 종료 코드를 전달한다.
-- GitHub Actions CI: pytest(ubuntu·windows, macOS 는 손으로만), DB pytest(SQL Server 2019·2022), Windows 오프라인 묶음 스모크(매 push), Windows 묶음 스모크(태그만).
-- **릴리스 필수 CI(2026-11-07) = ubuntu pytest + windows pytest + DB pytest 2019·2022 + Windows 오프라인 묶음 스모크 (+ 태그에서 Windows 묶음 스모크)**(`release-gate`). macOS 는 workflow_dispatch 로 손으로만(과금 ×10). 같은 ref 의 새 push 는 이전 실행을 취소(concurrency). 이전 결정(rc4): macOS 참고용 — 러너 미배정이 잦았음.
+- GitHub Actions CI 두 종류(2026-11-07): **평소**(브랜치 push·PR) = ubuntu pytest + DB pytest 2019·2022. **릴리스**(`v*` 태그 또는 Actions 수동 실행) = 평소 + Windows pytest + Windows 오프라인 묶음 스모크 + 묶음 2종 생성·`--check`(아티팩트). 회사용 버전이 필요하면 태그를 만들거나 Actions 에서 수동 실행한다.
+- **release-gate**(릴리스 실행에서만) 필수 = ubuntu pytest, DB 2019, DB 2022, Windows pytest, Windows 오프라인 스모크. 같은 ref 의 새 push 는 이전 실행을 취소(concurrency). macOS 작업은 없앰(과금 ×10, rc4 때부터 러너 미배정이 잦았음). Windows 일반 묶음 run.bat 스모크도 없앰(오프라인 스모크가 run.bat 을 확인).
 - 원인 기록은 D1 1-b, 확인된 형식은 D1 1-a, 회사 테스트 절차·문제 해결 표는 README.
 
 **② 롤 매트릭스**

@@ -27,7 +27,7 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 **DB 연동 개발용 SQL Server (Docker, 테스트 전용 — 릴리스 묶음에 넣지 않음)**: `make db-up`(처음이면 `docker/.env` 에 SA·읽기 계정 비밀번호를 무작위로 만듦, git 제외) → `localhost:11433` 에 SQL Server 2022(TLS 강제) → `make db-seed` 로 합성 `log.BarsData` 를 채움(회사 규모: `python scripts/seed_mssql.py --scale 3h|1d`). SQL Server 2019 를 옆에 띄우려면 `docker/compose.yml` 머리말의 `MSSQL_IMAGE=…2019-latest MSSQL_CONTAINER=r2r-mssql19 MSSQL_PORT=11434` 명령. Mac(arm64)은 Docker Desktop 설정 "Use Rosetta for x86_64/amd64 emulation" 을 켠다(amd64 이미지 에뮬레이션). 끄기 `make db-down`.
 
-**릴리스 필수 CI = ubuntu pytest + windows pytest + ubuntu DB pytest(SQL Server 2019 와 2022 둘 다) + Windows 오프라인 묶음 스모크, 태그에서는 Windows 묶음 스모크도**(`release-gate` 작업이 검사한다). DB pytest 는 매 실행마다 SA 비밀번호를 무작위로 만들어 Docker SQL Server 를 띄운다(저장된 비밀 없음). Actions 분 절약(Windows ×2, macOS ×10 과금): Windows 묶음 스모크는 태그 push 때만, macOS pytest 는 Actions 화면의 "Run workflow"(workflow_dispatch)로 손으로 시작할 때만 돌고(필수 아님), 같은 브랜치에 새로 push 하면 이전 실행은 자동 취소된다.
+**CI 는 두 종류다.** **평소**(브랜치 push·PR): ubuntu pytest + DB pytest(SQL Server 2019·2022)만 돈다 — Windows·묶음 작업 없음. **릴리스**(`v*` 태그 push 또는 GitHub Actions 화면의 ci → "Run workflow" 수동 실행): 위에 더해 Windows pytest + Windows 오프라인 묶음 run.bat 스모크 + 묶음 2종(일반·오프라인) 생성과 `--check`(아티팩트 `release-bundles`). `release-gate` 는 릴리스 실행에서만 평가하며 필수 = ubuntu pytest, DB 2019, DB 2022, Windows pytest, Windows 오프라인 스모크. **회사용 버전이 필요할 때 할 일 = 태그 만들기 또는 Actions 에서 수동 실행.** DB pytest 는 매 실행마다 SA 비밀번호를 무작위로 만들어 Docker SQL Server 를 띄운다(저장된 비밀 없음). 같은 브랜치에 새로 push 하면 이전 실행은 자동 취소된다. macOS 작업은 없다.
 
 포트는 저장소 루트의 `ports.json` 한 곳에서 정한다: **web 8010 · api 8011 (회사 배정 포트)**, e2e 18010 · 18011. 백엔드(`app/ports.py`)·vite·Playwright·Makefile·묶음 검사가 모두 이 파일을 읽고, 환경변수 `R2R_WEB_PORT` / `R2R_API_PORT` 가 우선한다.
 
