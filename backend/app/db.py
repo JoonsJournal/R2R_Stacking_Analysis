@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from barshape.dbsource import conn, errors, query, sites
+from barshape.dbsource import conn, errors, pool, query, sites
 
 from . import jobs as jobmod
 from . import paths
@@ -103,21 +103,26 @@ class DbLoad(DbFilter):
 
 
 def _with_cursor(site_id: str, fn, stage: str = "조회"):
-    """Run fn(cursor, site) on a new connection; any failure becomes a classified DbError."""
+    """Run fn(cursor, site) on a pooled connection; any failure becomes a classified DbError."""
     s = connectable(site_id)
+    sp = pool.for_site(s.id, s.target)
     t0 = time.perf_counter()
     try:
-        c, _ = conn.connect(s.target)
+        ctx = sp.cursor()
+        cur = ctx.__enter__()
     except Exception as e:  # noqa: BLE001 — classified (login → 권한, unreachable → 연결 끊김)
         raise errors.classify(e, "DB 연결", t0, reachable=conn.reachable(s.target)) from None
     try:
-        return fn(c.cursor(), s)
-    except errors.DbError:
+        out = fn(cur, s)
+    except BaseException as e:
+        ctx.__exit__(type(e), e, e.__traceback__)  # the connection is dropped, not pooled
+        if isinstance(e, errors.DbError):
+            raise
+        if isinstance(e, Exception):
+            raise errors.classify(e, stage, t0) from None
         raise
-    except Exception as e:  # noqa: BLE001
-        raise errors.classify(e, stage, t0) from None
-    finally:
-        c.close()
+    ctx.__exit__(None, None, None)
+    return out
 
 
 @router.post("/sites/{site_id}/preview")

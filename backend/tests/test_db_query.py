@@ -83,7 +83,7 @@ def test_progress_pages_and_cancel():
     assert pv.rows == truth["n_rows"] and pv.n_rolls == len(truth["rolls"])  # roll instances, not Roll values
     seen = []
     _, rows = fetch.fetch(cur, site, f, pv, chunk=1000, progress=seen.append)
-    assert len(rows) == truth["n_rows"] and len(seen) == -(-truth["n_rows"] // 1000)
+    assert len(rows) == truth["n_rows"] and len(seen) == -(-truth["n_rows"] // 1000) + 1  # one per page + the final one
     assert [p.rows for p in seen] == sorted(p.rows for p in seen) and seen[-1].rows == pv.rows and seen[0].eta_s
     idx = rows and [r[0] for r in rows]
     assert idx == sorted(idx) and len(set(idx)) == len(idx)  # key-set paging: no row twice

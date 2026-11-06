@@ -266,39 +266,35 @@ def db_source(job: Job) -> list[formats.RawFile]:
                      boundary=flt.get("boundary", "time"))
     job.enter("connect", 1)
     job.step(0, current=f"{site.name} {site.target.host}:{site.target.port}")
+    from barshape.dbsource import errors, pool
+    sp = pool.for_site(site.id, site.target)
+    t_conn = time.perf_counter()
     try:
-        c, driver = conn.connect(site.target)
+        with sp.connection():  # a pooled login (reused by the preview, the pages and the status pings)
+            pass
     except Exception as e:  # noqa: BLE001 — unreachable port = 연결 끊김 whatever the driver text says
-        from barshape.dbsource import errors
-        raise errors.classify(e, "1) DB 연결", time.perf_counter(), reachable=conn.reachable(site.target)) from None
-    try:
-        job.log("info", f"{site.name} 연결 ({driver})")
-        job.step(1)
-        cur = c.cursor()
-        job.enter("preview", 1)
+        raise errors.classify(e, "1) DB 연결", t_conn, reachable=conn.reachable(site.target)) from None
+    job.log("info", f"{site.name} 연결 (연결 풀, 로그인 {sp.logins}회)")
+    job.step(1)
+    job.enter("preview", 1)
+    with sp.cursor() as cur:
         pv = query.preview(cur, site, f)
-        job.db["preview"] = pv.public()
-        job.log("info", f"미리보기: {pv.rows:,}행 · 롤 {pv.n_rolls} · 설비 {pv.n_equips} · 약 {pv.est_bytes / 1e6:.1f} MB")
-        job.step(1)
-        job.enter("fetch", max(pv.rows, 1))
+    job.db["preview"] = pv.public()
+    job.log("info", f"미리보기: {pv.rows:,}행 · 롤 {pv.n_rolls} · 설비 {pv.n_equips} · 약 {pv.est_bytes / 1e6:.1f} MB")
+    job.step(1)
+    job.enter("fetch", max(pv.rows, 1))
 
-        def prog(p):
-            with job.lock:
-                job.transfer = {"rows": p.rows, "rows_total": p.rows_total, "bytes": p.bytes, "bytes_total": p.bytes_total,
-                                "rate_bps": round(p.rate_bps), "eta_s": None if p.eta_s is None else round(p.eta_s, 1)}
-            job.step(p.rows, p.rows_total, p.current)
+    def prog(p):
+        with job.lock:
+            job.transfer = {"rows": p.rows, "rows_total": p.rows_total, "bytes": p.bytes, "bytes_total": p.bytes_total,
+                            "rate_bps": round(p.rate_bps), "rows_per_s": round(p.rows_per_s),
+                            "eta_s": None if p.eta_s is None else round(p.eta_s, 1), "method": p.method}
+        job.step(p.rows, p.rows_total, p.current)
 
-        names, rows = fetch.fetch(cur, site, f, pv, progress=prog, cancelled=lambda: job.cancel)
-        job.log("info", f"조회 {len(rows):,}행")
-        try:  # MARGIN1~6 are not stored (D0 decision 8): record only whether the table has them
-            cur.execute("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WITH (NOLOCK) WHERE TABLE_SCHEMA = %s "
-                        "AND TABLE_NAME = %s", tuple(site.table.split(".", 1)) if "." in site.table else ("dbo", site.table))
-            have = {r[0].upper() for r in cur.fetchall()}
-            job.db["margin_detail_columns"] = sorted(c for c in have if c.rstrip("123456") in ("L_MARGIN", "W_MARGIN") and c[-1].isdigit())
-        except Exception:  # noqa: BLE001 — informative only
-            job.db["margin_detail_columns"] = None
-    finally:
-        c.close()
+    names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=lambda: job.cancel,
+                              n_equips_all=job.db.get("n_equips_all"))
+    job.log("info", f"조회 {len(rows):,}행 · {(job.transfer or {}).get('method', '')}")
+    job.db["margin_detail_columns"] = None
     job.enter("normalize", 1)
     # join with the bars the target dataset already holds (same equipment · roll code · BAR_NO): a bar cut
     # at a load boundary becomes one bar again, whatever the order the periods were loaded in

@@ -94,7 +94,8 @@ export function LoadModal() {
             <span className="chip" data-testid="transfer">
               조회 {snap.transfer.rows.toLocaleString()}/{snap.transfer.rows_total.toLocaleString()}행 ·
               {' '}{(snap.transfer.bytes / 1e6).toFixed(1)}/{(snap.transfer.bytes_total / 1e6).toFixed(1)} MB ·
-              {' '}{(snap.transfer.rate_bps / 1e6).toFixed(2)} MB/s{snap.transfer.eta_s != null ? ` · 남은 시간 약 ${dur(snap.transfer.eta_s)}` : ''}
+              {' '}{(snap.transfer.rate_bps / 1e6).toFixed(2)} MB/s{snap.transfer.rows_per_s ? ` · ${snap.transfer.rows_per_s.toLocaleString()}행/s` : ''}
+              {snap.transfer.eta_s != null ? ` · 남은 시간 약 ${dur(snap.transfer.eta_s)}` : ''}{snap.transfer.method ? ` · ${snap.transfer.method}` : ''}
             </span>
           )}
           {snap?.error && <span style={{ color: 'var(--st-warning)' }}>{snap.error}</span>}

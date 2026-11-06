@@ -94,7 +94,7 @@ export interface DbFilter { from: string; to: string; equips: string[]; models: 
 export interface DbPreview { rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number }
 export interface MergeCount { new: number; updated: number; skipped: number }
 export interface MergeCheck { ok: boolean; reasons: string[]; new_models: string[]; target: { id: string; name: string; period: string[] | null; n_bars: number; site: string | null } | null }
-export interface Transfer { rows: number; rows_total: number; bytes: number; bytes_total: number; rate_bps: number; eta_s: number | null }
+export interface Transfer { rows: number; rows_total: number; bytes: number; bytes_total: number; rate_bps: number; eta_s: number | null; rows_per_s?: number; method?: string }
 export interface TimelineRoll {
   roll_id: string; product: string; start: string | null; end: string | null; n_bars: number; n_ng: number; bar_from: number; bar_to: number;
   layers: number | null; mean: number | null; n_values: number; shape_counts: Record<string, number>; layouts: number[]; cam_off: number;

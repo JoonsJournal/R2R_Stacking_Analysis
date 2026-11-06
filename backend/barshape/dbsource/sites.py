@@ -43,6 +43,8 @@ class Site:
     fp: dict = field(default_factory=lambda: dict(DEFAULT_FP))
     has_password: bool = False
     warn_rows: int = 500_000  # preview: above this many rows "설비를 나눠 로드 권장" (sites.yaml preview_warn_rows)
+    connections: int = 2  # parallel download connections (sites.yaml download_connections, 1–3; 4 and more refused)
+    chunk_rows: int = 50_000  # rows per page (부산: 50 k fastest, 2026-11-06)
 
     def col(self, logical: str) -> str:
         return self.columns[logical].name
@@ -62,6 +64,16 @@ class Site:
 
 class SiteError(ValueError):
     pass
+
+
+MAX_CONNECTIONS = 3  # 부산: 2 connections 1.04 s, 4 connections 3.84 s (slower) per hour of rows
+
+
+def _connections(sid: str, v) -> int:
+    n = int(v)
+    if not 1 <= n <= MAX_CONNECTIONS:
+        raise SiteError(f"sites.{sid}.download_connections = {n}: 1~{MAX_CONNECTIONS} 만 허용 (4 이상은 회사 DB 에 부담·오히려 느림)")
+    return n
 
 
 def _columns(raw: dict | None) -> dict[str, Column]:
@@ -114,7 +126,9 @@ def load(config_dir: Path) -> tuple[list[Site], str | None]:
         out.append(Site(id=sid, name=str(s.get("name", sid)), country=str(s.get("country", "")),
                         tz=str(s.get("tz", "Asia/Seoul")), target=t, table=str(s.get("table", "log.BarsData")),
                         columns=_columns(s.get("columns")), fp=fp, has_password=password_for(sid, Path(config_dir)) is not None,
-                        warn_rows=int(s.get("preview_warn_rows", 500_000))))
+                        warn_rows=int(s.get("preview_warn_rows", 500_000)),
+                        connections=_connections(sid, s.get("download_connections", 2)),
+                        chunk_rows=max(1000, int(s.get("chunk_rows", 50_000)))))
     default = data.get("default_site")
     return out, (str(default) if default else (out[0].id if out else None))
 

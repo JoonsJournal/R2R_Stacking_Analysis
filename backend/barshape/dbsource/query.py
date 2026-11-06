@@ -122,6 +122,26 @@ def rows_sql(site: Site, f: Filter, pairs: list[tuple] | None, after_index: int,
     return sql, [after_index, *params]
 
 
+def range_rows_sql(site: Site, f: Filter, after_index: int, hi: int, chunk: int) -> tuple[str, list]:
+    """One page of a PK range read: BarsDataIndex in (after, hi] (clustered seek) and the period / filters."""
+    where, params = _filters(site, f, f.t_from, f.t_to)
+    idx = ident(site.col("index"))
+    cols = ", ".join(ident(c) for _, c in select_columns(site))
+    sql = (f"SELECT TOP ({int(chunk)}) {cols} FROM {table(site)} WHERE {idx} > %s AND {idx} <= %s AND {' AND '.join(where)} "
+           f"ORDER BY {idx}")
+    return sql, [after_index, hi, *params]
+
+
+def equip_rows_sql(site: Site, f: Filter, equip: str, after_index: int, chunk: int) -> tuple[str, list]:
+    """One page of one equipment in the period (EquipmentName-leading index seek)."""
+    one = Filter(f.t_from, f.t_to, (equip,), f.models, f.boundary, f.lookback_days, f.lookahead_days)
+    where, params = _filters(site, one, f.t_from, f.t_to)
+    idx = ident(site.col("index"))
+    cols = ", ".join(ident(c) for _, c in select_columns(site))
+    sql = (f"SELECT TOP ({int(chunk)}) {cols} FROM {table(site)} WHERE {idx} > %s AND {' AND '.join(where)} ORDER BY {idx}")
+    return sql, [after_index, *params]
+
+
 def models_sql(site: Site, f: Filter) -> tuple[str, list]:
     """Models with a row in the period (merge check: a model the dataset does not have yet)."""
     where, params = _filters(site, f, f.t_from, f.t_to)
