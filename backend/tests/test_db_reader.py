@@ -27,7 +27,7 @@ def reader_target():
 def test_reader_connects_with_encryption_unknown_and_cannot_see_server_state():
     t = reader_target()
     res = conn.test(t)
-    assert res["ok"] and res["encrypted"] is None and res["server_version"].startswith("16.")
+    assert res["ok"] and res["encrypted"] is None and res["server_version"].split(".")[0] in ("15", "16")
     c, _ = conn.connect(t)
     try:
         with pytest.raises(Exception, match=r"(?i)permission|VIEW SERVER"):  # 297 / 300 on SQL Server 2019 / 2022

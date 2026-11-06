@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -43,6 +44,10 @@ sys.path.insert(0, str(ROOT / "backend"))
 from barshape.dbsource import schema  # noqa: E402
 
 MANIFEST = ROOT / "docker" / "seed_manifest.json"
+# the test server (docker/compose.yml; a 2019 one next to it: R2R_TEST_MSSQL_PORT=11434 MSSQL_CONTAINER=r2r-mssql19)
+HOST = os.environ.get("R2R_TEST_MSSQL_HOST", "127.0.0.1")
+PORT = int(os.environ.get("R2R_TEST_MSSQL_PORT", "11433"))
+CONTAINER = os.environ.get("MSSQL_CONTAINER", "r2r-mssql")
 DATABASE = "R2R_TEST"
 SEED = 20261105
 N_LAYERS = 120
@@ -264,7 +269,7 @@ def reader_password() -> str | None:
     return _env("R2R_READER_PASSWORD")
 
 
-def ensure_reader(host: str = "127.0.0.1", port: int = 11433) -> bool:
+def ensure_reader(host: str = HOST, port: int = PORT) -> bool:
     """Login r2r_reader with SELECT on log.BarsData only (password from docker/.env; skipped without it)."""
     pw = reader_password()
     if not pw:
@@ -287,7 +292,7 @@ def _connect(host: str, port: int, database: str = DATABASE, autocommit: bool = 
                            autocommit=autocommit)
 
 
-def seed(rows: list[tuple], host: str = "127.0.0.1", port: int = 11433, table: str = TABLE) -> None:
+def seed(rows: list[tuple], host: str = HOST, port: int = PORT, table: str = TABLE) -> None:
     with _connect(host, port, "master", autocommit=True) as c:
         c.cursor().execute(f"IF DB_ID('{DATABASE}') IS NULL CREATE DATABASE {DATABASE}")
     with _connect(host, port) as c:
@@ -306,12 +311,12 @@ def seed(rows: list[tuple], host: str = "127.0.0.1", port: int = 11433, table: s
         print(f"{READER}: log.BarsData SELECT 만 (VIEW SERVER STATE 없음)")
 
 
-def e2e_reset(host: str = "127.0.0.1", port: int = 11433) -> None:
+def e2e_reset(host: str = HOST, port: int = PORT) -> None:
     """log.BarsData_e2e = a fresh copy of the seed (the merge e2e changes it)."""
     seed(generate()[0], host, port, E2E_TABLE)
 
 
-def e2e_append(host: str = "127.0.0.1", port: int = 11433) -> int:
+def e2e_append(host: str = HOST, port: int = PORT) -> int:
     """The still-stacking SEQ6 roll 23: its last bar gets layers 65–120 (same values, 4 s apart)."""
     cols = [c for c in COLUMNS if c not in ("Time", "OccurredAtUtc", "LAYER_NO", "LAYER_NAME")]
     sel = ", ".join(f"r.[{c}]" for c in cols)
@@ -454,7 +459,7 @@ def generate_scale(hours: float = 3.0, seed: int = SEED + 1) -> tuple[list[tuple
     return rows, truth
 
 
-def seed_scale(rows: list[tuple], container: str = "r2r-mssql", host: str = "127.0.0.1", port: int = 11433) -> None:
+def seed_scale(rows: list[tuple], container: str = CONTAINER, host: str = HOST, port: int = PORT) -> None:
     """BULK INSERT through a CSV copied into the container (multi-row INSERT is far too slow for a day)."""
     import csv
     import subprocess
