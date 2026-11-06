@@ -201,3 +201,12 @@ def test_file_bars_have_no_margin_rates(client):
     eq = c.get("/equipments").json()[0]["equip_id"]
     b = next(x for x in c.get(f"/equipments/{eq}/bars").json()["bars"] if x["status"] == "valid")
     assert c.get(f"/bar?uid={b['uid']}").json()["margin"] is None
+
+
+def test_missing_values_of_any_kind_are_null():
+    import numpy as np
+    import pandas as pd
+
+    from app.store import _jsonable
+    assert [_jsonable(v) for v in (pd.NA, pd.NaT, np.nan, None, np.float64("inf"))] == [None] * 5
+    assert _jsonable(np.bool_(True)) is True and _jsonable(np.int64(3)) == 3.0

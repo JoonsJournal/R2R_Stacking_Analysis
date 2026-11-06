@@ -332,7 +332,8 @@ PREFIXES = ("r0_", "odd__", "even__", "diff__", "b_rel_fp")
 
 
 def _jsonable(v):
-    if v is None or (isinstance(v, float) and not np.isfinite(v)):
+    # pd.NA / NaT: a merge concatenates bar tables, and a bool column with gaps becomes a nullable one
+    if v is None or v is pd.NA or v is pd.NaT or (isinstance(v, float) and not np.isfinite(v)):
         return None
     if isinstance(v, (bool, np.bool_)):
         return bool(v)
