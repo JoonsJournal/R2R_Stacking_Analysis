@@ -51,12 +51,13 @@ jobs:
           python3 scripts/docker_env.py
           echo "::add-mask::$(sed -n 's/^MSSQL_SA_PASSWORD=//p' docker/.env)"
           docker compose -f docker/compose.yml up -d --wait
-      - name: seed + DB tests (conn, sites, query, normalize, engine, load API, merge, dbcheck)
+      - name: seed (+ 3 h company-scale table) + DB tests (conn, reader account, schema, query, normalize, stitch, engine, load API, merge, margins, dbcheck)
         working-directory: backend
         run: |
           uv sync
           uv run python ../scripts/seed_mssql.py
-          uv run pytest -q -rs tests/test_db_conn.py tests/test_db_seed.py tests/test_db_sites.py tests/test_db_api_sites.py tests/test_db_query.py tests/test_db_normalize.py tests/test_db_engine.py tests/test_db_load_api.py tests/test_dbcheck.py
+          uv run python ../scripts/seed_mssql.py --scale 3h
+          uv run pytest -q -rs tests/test_db_*.py tests/test_dbcheck.py tests/test_margin.py tests/test_seed_scale.py
       - name: dbcheck CLI against the seeded server (all five steps OK, no password in the output)
         working-directory: backend
         run: |
