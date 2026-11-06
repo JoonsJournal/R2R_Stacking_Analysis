@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from barshape.dbsource import conn, errors, pool, query, sites
 
 from . import jobs as jobmod
-from . import previews
+from . import catalog, previews
 from . import paths
 
 router = APIRouter()
@@ -158,25 +158,28 @@ def preview_job_cancel(job_id: str):
 
 
 @router.get("/sites/{site_id}/catalog")
-async def catalog(site_id: str, days: int = 30):
-    """Equipments and models seen in the last `days` days (① filter lists)."""
-    since = datetime.now() - timedelta(days=max(1, min(days, 365)))
+async def get_catalog(site_id: str, hours: float = 1.0):
+    """Equipments / models of the hour before the newest row + the site's cache (2-2). More than an hour is
+    only a job (POST /sites/{id}/catalog_jobs) — a day-long GROUP BY never runs inside a request."""
+    if hours > catalog.MAX_SYNC_HOURS:
+        raise errors.DbError("input", "설비·모델 목록", 0.0, "1시간을 넘는 목록은 [최근 1일로 넓히기] (백그라운드)로 받습니다",
+                             field="hours")
+    res = await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: catalog.scan(cur, s, hours), "설비·모델 목록")
+    catalog.remember(site_id, catalog._rows(res["rows"]), "최근 1시간")
+    return catalog.view(site_id, res)
 
-    def run(cur, s):
-        sql, p = query.catalog_sql(s, since)
-        query.assert_nolock(sql)
-        cur.execute(sql, tuple(p))
-        rows = cur.fetchall()
-        equips: dict[str, dict] = {}
-        for eq, model, n, last in rows:
-            e = equips.setdefault(str(eq), {"equip": str(eq), "models": [], "rows": 0, "last": None})
-            e["models"].append(str(model))
-            e["rows"] += int(n)
-            last_s = last.isoformat() if last else None
-            e["last"] = max(filter(None, [e["last"], last_s]), default=None)
-        return {"since": since.isoformat(timespec="seconds"), "equipments": sorted(equips.values(), key=lambda x: x["equip"]),
-                "models": sorted({str(m) for _, m, _, _ in rows})}
-    return await asyncio.to_thread(_with_cursor, site_id, run, "설비·모델 목록")
+
+@router.post("/sites/{site_id}/catalog_jobs")
+def catalog_job(site_id: str, days: float = 1.0):
+    return {"job_id": catalog.start_wide(connectable(site_id), min(max(days, 0.1), 7.0)).id}
+
+
+@router.get("/catalog_jobs/{job_id}")
+def catalog_job_status(job_id: str):
+    job = catalog.JOBS.get(job_id)
+    if job is None:
+        raise HTTPException(404, f"목록 작업 {job_id} 가 없습니다")
+    return job.snapshot()
 
 
 class MergeCheck(DbFilter):

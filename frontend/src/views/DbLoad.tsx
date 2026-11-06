@@ -1,7 +1,7 @@
 // ① DB load (main way in): site + connection status → equipments · models · period · boundary →
 // [조회 미리보기] → [로드]. Passwords never pass through the screen (config/secrets.yaml on the server).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, type DatasetInfo, type DbFilter, type DbPreview, type MergeCheck, type PreviewJob, type Site, type SiteStatus, useDatasetId } from '../api';
+import { api, ApiError, type Catalog, type DatasetInfo, type DbFilter, type DbPreview, type MergeCheck, type PreviewJob, type Site, type SiteStatus, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { ConfirmDialog } from '../components/Notice';
 import { useAsync } from '../hooks';
@@ -44,7 +44,25 @@ export default function DbLoad() {
     } finally { setStBusy(false); }
   };
   useEffect(() => { if (siteId) { store('db.site', siteId); check(false); } }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [cat, catErr, , catRetry] = useAsync(() => (siteId && st?.ok ? api.catalog(siteId) : Promise.resolve(null)), [siteId, st?.ok]);
+  const [catHour, catErr, , catRetry] = useAsync(() => (siteId && st?.ok ? api.catalog(siteId) : Promise.resolve(null)), [siteId, st?.ok]);
+  const [catWide, setCatWide] = useState<Catalog | null>(null);
+  const [wide, setWide] = useState<{ busy: boolean; elapsed: number; err: string | null }>({ busy: false, elapsed: 0, err: null });
+  useEffect(() => { setCatWide(null); }, [siteId]);
+  const cat = catWide ?? catHour;
+  const widen = async () => {  // "최근 1일로 넓히기": a background job (a day-long list takes 15–35 s at 부산)
+    if (!siteId) return;
+    setWide({ busy: true, elapsed: 0, err: null });
+    try {
+      const { job_id } = await api.catalogWide(siteId, 1);
+      for (;;) {
+        const s = await api.catalogJob(job_id);
+        setWide({ busy: s.status === 'running', elapsed: s.elapsed_s, err: s.error_info?.detail ?? null });
+        if (s.status !== 'running') { if (s.result) setCatWide(s.result); break; }
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    } catch (e) { setWide({ busy: false, elapsed: 0, err: e instanceof Error ? e.message : String(e) }); }
+  };
+  const [typedEquips, setTypedEquips] = useState('');
 
   const [equips, setEquips] = useState<string[]>([]);
   const [modelText, setModelText] = useState('');
@@ -60,13 +78,15 @@ export default function DbLoad() {
   // default = 시각으로 자르기 (2026-11-06: rolls run for days, roll complete is an advanced option on trial)
   const [boundary, setBoundary] = useState<DbFilter['boundary']>((stored('db.boundary2') as DbFilter['boundary']) ?? 'time');
   useEffect(() => { store('db.boundary2', boundary); }, [boundary]);
-  const filter: DbFilter = { from: fromIso ?? '', to: toIso ?? '', equips, models, boundary };
+  const allEquips = useMemo(() => [...new Set([...equips, ...typedEquips.split(',').map((x) => x.trim()).filter(Boolean)])],
+    [equips, typedEquips]);
+  const filter: DbFilter = { from: fromIso ?? '', to: toIso ?? '', equips: allEquips, models, boundary };
   const [pv, setPv] = useState<DbPreview | null>(null);
   const [pvErr, setPvErr] = useState<string | null>(null);
   const [fieldErr, setFieldErr] = useState<{ field: string; text: string } | null>(null);
   const seq = useRef(0); // a newer preview (preset clicked again) wins over an older answer
   const [busy, setBusy] = useState<'preview' | 'load' | null>(null);
-  const equipsKey = equips.join('|');
+  const equipsKey = allEquips.join('|');
   useEffect(() => { setPv(null); }, [siteId, from, to, equipsKey, modelText, boundary]);
   const [datasets] = useAsync(() => api.datasets(), [version]);
   // add-to target: 'new' or a dataset id; default = the dataset this site's last load went into
@@ -174,19 +194,30 @@ export default function DbLoad() {
       <div className="db-grid">
         <div>
           <div className="small muted">설비 (여러 개 선택, 비우면 전체)</div>
-          {!ready ? <div className="small muted">연결되면 목록이 나옵니다</div>
+          {!ready ? <div className="small muted">연결되면 목록이 나옵니다 — 아래에 직접 입력해도 됩니다</div>
             : !cat ? <LoadState err={catErr} onRetry={catRetry} compact />
               : (
                 <div className="db-equips" role="group" aria-label="설비">
                   {cat.equipments.map((e) => (
-                    <label key={e.equip} className="small row" style={{ gap: 4 }} title={`${e.models.join(', ')} · 최근 ${e.last?.replace('T', ' ') ?? '-'}`}>
+                    <label key={e.equip} className={`small row${e.recent ? '' : ' muted'}`} style={{ gap: 4 }}
+                      title={`${e.models.join(', ')} · 마지막 ${e.last?.replace('T', ' ') ?? '-'} · ${e.sources.join(', ')}`}>
                       <input type="checkbox" checked={equips.includes(e.equip)}
                         onChange={(ev) => setEquips(ev.target.checked ? [...equips, e.equip] : equips.filter((x) => x !== e.equip))} /> {e.equip}
                     </label>
                   ))}
-                  {!cat.equipments.length && <span className="small muted">최근 30일 데이터 없음</span>}
+                  {!cat.equipments.length && <span className="small muted">최근 1시간 데이터 없음</span>}
                 </div>
               )}
+          <div className="small muted row" style={{ gap: 6 }} data-testid="catalog-note">
+            {catWide ? '최근 1일' : '최근 1시간'}{cat?.until ? ` (마지막 행 ${cat.until.slice(5, 16).replace('T', ' ')} 기준)` : ''}
+            {cat ? ` · 저장된 목록 ${cat.n_cached}대 (흐린 것 = 지금 1시간에 없음)` : ''}
+            <button type="button" className="btn sm" disabled={!ready || wide.busy} onClick={widen}>
+              {wide.busy ? `넓히는 중… ${wide.elapsed.toFixed(0)}s` : '최근 1일로 넓히기'}
+            </button>
+            {wide.err && <span className="warn-txt">{wide.err}</span>}
+          </div>
+          <input className="select sm" style={{ width: '100%' }} aria-label="설비 직접 입력" placeholder="설비 직접 입력 (쉼표로 여러 개)"
+            value={typedEquips} onChange={(e) => setTypedEquips(e.target.value)} />
         </div>
         <div>
           <label htmlFor="db-models" className="small muted">모델 (부분 일치, 쉼표로 여러 개, 비우면 전체)</label>

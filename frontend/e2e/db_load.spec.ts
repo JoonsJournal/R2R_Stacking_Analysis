@@ -18,7 +18,12 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   test.setTimeout(120_000);
   await page.goto('/data');
   await expect(page.getByTestId('db-status')).toContainText('연결됨', { timeout: 15_000 });
-  await expect(page.getByRole('group', { name: '설비' })).toContainText('SEQ5');
+  // the list = the hour before the newest row (seed: SEQ6 only) — the day is a background job
+  await expect(page.getByRole('group', { name: '설비' })).toContainText('SEQ6');
+  await expect(page.getByTestId('catalog-note')).toContainText('최근 1시간 (마지막 행');
+  await page.getByRole('button', { name: '최근 1일로 넓히기' }).click();
+  await expect(page.getByRole('group', { name: '설비' })).toContainText('SEQ5', { timeout: 30_000 });
+  await expect(page.getByTestId('catalog-note')).toContainText('최근 1일');
   await expect(page.getByTestId('file-load')).not.toHaveAttribute('open', ''); // files are the secondary way, folded
   // presets (site local, 24-hour): −1w = 7 days ago 00:00:00 ~ yesterday 23:59:59, and the preview starts by itself
   await page.getByRole('group', { name: '기간 프리셋' }).getByRole('button', { name: '−1w' }).click();

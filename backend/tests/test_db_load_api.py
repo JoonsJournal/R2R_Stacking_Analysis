@@ -55,8 +55,8 @@ def test_preview_and_catalog(client):
     c, truth, _ = client
     pv = c.post("/sites/test/preview", json=DAY2).json()
     assert pv["n_rolls"] >= len(truth["window_day2"]["rolls_complete"]) and pv["rows"] > 0 and pv["est_bytes"] > 0
-    cat = c.get("/sites/test/catalog?days=30").json()
-    assert [e["equip"] for e in cat["equipments"]] == ["SEQ4", "SEQ5", "SEQ6"] and cat["models"] == ["MODEL-X", "MODEL-Y"]
+    cat = c.get("/sites/test/catalog").json()  # the hour before the newest row (+ cache): SEQ6's last roll
+    assert "SEQ6" in [e["equip"] for e in cat["equipments"]] and cat["until"].startswith("2026-11-04T22:34")
     only = c.post("/sites/test/preview", json={**DAY2, "equips": ["SEQ5"], "models": ["DEL-X"]}).json()
     assert 0 < only["rows"] < pv["rows"] and only["n_equips"] == 1
     assert c.post("/sites/test/preview", json={**DAY2, "boundary": "nope"}).status_code == 422

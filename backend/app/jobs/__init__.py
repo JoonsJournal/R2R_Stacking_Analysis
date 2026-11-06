@@ -298,8 +298,9 @@ def db_source(job: Job) -> list[formats.RawFile]:
         job.step(p.rows, p.rows_total, p.current)
 
     t_fetch = time.perf_counter()
-    names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=lambda: job.cancel,
-                              n_equips_all=job.db.get("n_equips_all"))
+    from .. import catalog as _catalog
+    n_all = len(_catalog.cached(site.id).get("equipments", {})) or None  # seek when the chosen ones are < 10 %
+    names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=lambda: job.cancel, n_equips_all=n_all)
     site_stats.record_load(site.id, len(rows), time.perf_counter() - t_fetch, sp.login_ms)  # next estimates
     job.log("info", f"조회 {len(rows):,}행 · {(job.transfer or {}).get('method', '')}")
     job.db["margin_detail_columns"] = None
@@ -315,6 +316,9 @@ def db_source(job: Job) -> list[formats.RawFile]:
         job.log("info", f"이어 붙이기: 데이터셋에 있던 같은 bar 의 {len(work) - len(new_rows):,}행과 합쳐 정규화")
     job.db["db_rows"] = pd.concat([rest, work], ignore_index=True) if held is not None else work
     raws, rep = normalize.normalize(names, work, site.id, f, tz=site.tz)
+    from .. import catalog
+    seen = {(r.equip, r.product): r.time.max() for r in raws}
+    catalog.remember(site.id, [(e, m, str(t)[:19]) for (e, m), t in seen.items()], "로드")  # the ① lists remember them
     job.db["report"] = rep
     job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
     for k, msg in (("head_cut", "앞이 잘린 롤"), ("in_progress", "아직 적층 중인 롤")):

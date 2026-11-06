@@ -201,7 +201,7 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
         for label, span in (("1시간", timedelta(hours=1)), ("1일", timedelta(days=1))):
             pv = query.preview(cur, s, query.Filter(now - span, now, boundary="time"))
             counts[label] = pv
-        sql, prm = query.catalog_sql(s, now - timedelta(days=1))
+        sql, prm = query.catalog_sql(s, now - timedelta(hours=1))  # a day-long GROUP BY takes 15–35 s at 부산
         query.assert_nolock(sql)
         cur.execute(sql, tuple(prm))
         cat = cur.fetchall()
@@ -217,8 +217,8 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
         r.ok(4, "최근 행 수", detail)
         eqs = sorted({str(e) for e, *_ in cat})
         models = sorted({str(m) for _, m, *_ in cat})
-        r.line(f"    설비(1일): {', '.join(eqs) or '없음'}")
-        r.line(f"    모델(1일): {', '.join(models) or '없음'}")
+        r.line(f"    설비(최근 1시간): {', '.join(eqs) or '없음'}")
+        r.line(f"    모델(최근 1시간): {', '.join(models) or '없음'}")
         if not d.rows:
             r.warn(f"최근 1일 행이 없습니다 — 마지막 행 {last:%Y-%m-%d %H:%M}. 설비가 멈췄거나 시간대(sites.{site_id}.tz) 확인")
 

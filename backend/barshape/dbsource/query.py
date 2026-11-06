@@ -161,12 +161,20 @@ def models_sql(site: Site, f: Filter) -> tuple[str, list]:
     return f"SELECT DISTINCT {m} FROM {table(site)} WHERE {' AND '.join(where)}", params
 
 
-def catalog_sql(site: Site, since: datetime) -> tuple[str, list]:
-    """Equipments and models seen since `since` (for the ① filter lists)."""
-    sql = (f"SELECT {ident(site.col('equip_name'))}, {ident(site.col('model'))}, COUNT(*), MAX({ident(site.col('time'))}) "
-           f"FROM {table(site)} WHERE {ident(site.col('time'))} >= %s "
-           f"GROUP BY {ident(site.col('equip_name'))}, {ident(site.col('model'))}")
-    return sql, [since]
+def catalog_sql(site: Site, since: datetime, until: datetime | None = None) -> tuple[str, list]:
+    """Equipments and models with rows in [since, until] (Stats_Covering: Time, EquipmentName, Model)."""
+    tc, e_c, m_c = ident(site.col("time")), ident(site.col("equip_name")), ident(site.col("model"))
+    where, params = [f"{tc} >= %s"], [since]
+    if until is not None:
+        where.append(f"{tc} <= %s")
+        params.append(until)
+    sql = (f"SELECT {e_c}, {m_c}, COUNT(*), MAX({tc}) FROM {table(site)} WHERE {' AND '.join(where)} GROUP BY {e_c}, {m_c}")
+    return sql, params
+
+
+def last_time_sql(site: Site) -> tuple[str, list]:
+    """The newest row's Time (the end of the Time-leading index: instant)."""
+    return f"SELECT MAX({ident(site.col('time'))}) FROM {table(site)}", []
 
 
 _FROM = re.compile(r"\b(FROM|JOIN)\s+(\[[^\]]+\](?:\.\[[^\]]+\])*|\w+(?:\.\w+)*)(\s+WITH\s*\(\s*NOLOCK\s*\))?", re.I)

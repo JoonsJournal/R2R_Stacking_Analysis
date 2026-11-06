@@ -89,7 +89,10 @@ export interface DatasetInfo {
 // ---- DB source (sites)
 export interface Site { id: string; name: string; country: string; tz: string; host: string; port: number; database: string; table: string; driver: string; has_password: boolean; warn_rows: number; query_timeout_s: number }
 export interface SiteStatus { ok: boolean; driver: string | null; latency_ms: number | null; connect_ms?: number; server_version: string | null; encrypted: boolean | null; error: string | null; checked_at: string; last_ok?: string; cached: boolean }
-export interface Catalog { since: string; equipments: { equip: string; models: string[]; rows: number; last: string | null }[]; models: string[] }
+export interface Catalog {
+  since: string | null; until: string | null; n_cached: number; models: string[];
+  equipments: { equip: string; models: string[]; rows: number; last: string | null; recent: boolean; sources: string[] }[];
+}
 export interface DbFilter { from: string; to: string; equips: string[]; models: string[]; boundary: 'roll_complete' | 'time' }
 export interface DbPreview {
   rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number;
@@ -302,7 +305,9 @@ export const api = {
   sites: () => request('GET', '/sites').then((r) => r.json() as Promise<{ default: string | null; sites: Site[]; config_dir: string }>),
   siteStatus: (id: string, refresh = false) => request('GET', `/sites/${encodeURIComponent(id)}/status${refresh ? '?refresh=true' : ''}`, {}, null)
     .then((r) => r.json() as Promise<SiteStatus>),
-  catalog: (id: string, days = 30) => request('GET', `/sites/${encodeURIComponent(id)}/catalog?days=${days}`, {}, 60_000).then((r) => r.json() as Promise<Catalog>),
+  catalog: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/catalog`).then((r) => r.json() as Promise<Catalog>),
+  catalogWide: (id: string, days = 1) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/catalog_jobs?days=${days}`),
+  catalogJob: (job: string) => request('GET', `/catalog_jobs/${job}`).then((r) => r.json() as Promise<{ status: string; elapsed_s: number; result: Catalog | null; error_info: { detail: string } | null }>),
   preview: (id: string, f: DbFilter) => send<DbPreview>('POST', `/sites/${encodeURIComponent(id)}/preview`, f),
   previewStart: (id: string, f: DbFilter) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/preview_jobs`, f),
   previewStatus: (job: string) => request('GET', `/preview_jobs/${job}`).then((r) => r.json() as Promise<PreviewJob>),
