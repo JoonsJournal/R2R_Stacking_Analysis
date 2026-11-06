@@ -327,6 +327,7 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
                  "ng_consumed": bool(cfg["count_ng_layers_as_consumed"])},
         "roll_source": src, "roll_rule": rule["rule"], "gap_enabled": rule["gap_enabled"], "gap_minutes": rule["gap_minutes"],
         "gap_default": float(cfg_l["roll_gap_minutes"]), "gap_overridden": overridden,
+        "gap_db": float(cfg_l.get("roll_gap_minutes_db", 180)),  # DB rolls: a pause longer than this starts a new roll
         "overrides": status, "n_overrides": len(status),
         "rolls_version": ov.get("version"), "rolls_by": ov.get("by"),
         "rows": rows,

@@ -2,13 +2,14 @@
 // columns = position in the roll with bar 1 on the right. Settings live in the URL (shareable).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { api, clearCache, type ColMode, type EquipmentSummary, type RollMatrix, type RollsUpdate, useDatasetId } from '../api';
+import { api, clearCache, type ColMode, type RollMatrix, type RollsUpdate, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { ConfirmDialog } from '../components/Notice';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { barHref } from '../lib/format';
 import { rememberScreen, useAppNav } from '../lib/nav';
+import { decodePick, type PickGroup, pickGroups, rollHref } from '../lib/pick';
 import { limitsFor, type RangeMode, scaleFor } from '../lib/matrixColor';
 import { useUI } from '../store';
 import { CellLegend, Legend, RollCompare, RollSummary } from './roll/Cards';
@@ -17,6 +18,7 @@ import { PooledPanel } from './roll/LayerPanels';
 import MatrixPanel, { type Selection } from './roll/MatrixPanel';
 import { FLAG, POOLED_FOR } from './roll/matrixUtil';
 import PeriodFilter from './roll/PeriodFilter';
+import { PickSections } from './roll/PickSections';
 import { GapInput, OverridePanel, ProgressOverlay, RollBadge } from './roll/RollControl';
 import { demoMatrix } from './roll/demo';
 
@@ -62,6 +64,24 @@ export default function RollView() {
   const eqInfo = eqs?.find((e) => e.equip_id === eq);
   const product = sp.get('product') ?? eqInfo?.products[0]?.product ?? null;
   const ready = eqs != null || !!demo;
+  // ◀ ▶ walk the equipments in ②'s order (its search · sort), else by name
+  const equipOrder = useUI((s) => s.equipOrder);
+  const eqList = useMemo(() => {
+    const all = (eqs ?? []).map((e) => e.equip_id);
+    const fromTl = equipOrder && equipOrder.dataset === ds ? equipOrder.list.filter((x) => all.includes(x)) : [];
+    return fromTl.length ? fromTl : [...all].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  }, [eqs, equipOrder, ds]);
+  const pos = eqList.indexOf(eq);
+  const goEq = (e: string) => {  // another equipment: keep the display settings and the period, drop this one's model · rolls
+    const next = new URLSearchParams(sp);
+    ['product', 'rolls', 'only', 'pick'].forEach((k) => next.delete(k));
+    const q = next.toString();
+    nav(`/roll/${encodeURIComponent(e)}${q ? `?${q}` : ''}`);
+  };
+  // rolls picked in ② on several equipments · models: a section each
+  const groups = useMemo(() => pickGroups(decodePick(sp.get('pick'))), [sp]);
+  const multi = groups.length > 1;
+  const openOne = (g: PickGroup) => { const to = rollHref([...g.rolls.map((roll) => ({ equip: g.equip, product: g.product, roll }))]); if (to) nav(to); };
   const [res, err, , retry] = useAsync<RollMatrix>(
     () => (demo ? Promise.resolve(demoMatrix(demo, col))
       : ready ? api.matrix(eq, { product, metric, col_mode: col, from, to, only }) : new Promise<never>(() => {})),
@@ -164,20 +184,21 @@ export default function RollView() {
 
   const crumbs = (
     <>
-      <label htmlFor="eq">설비</label>
-      <select id="eq" className="select" value={eq} onChange={(e) => {
-        // another equipment: keep the display settings, drop what belongs to this one (model, period, rolls)
-        const next = new URLSearchParams(sp);
-        ['product', 'from', 'to', 'rolls', 'only'].forEach((k) => next.delete(k));
-        const q = next.toString();
-        nav(`/roll/${encodeURIComponent(e.target.value)}${q ? `?${q}` : ''}`);
-      }}>
-        {(eqs ?? [{ equip_id: eq } as EquipmentSummary]).map((e) => <option key={e.equip_id}>{e.equip_id}</option>)}
-      </select>
+      <span className="row eq-nav" role="group" aria-label="설비 이동" style={{ gap: 4 }}>
+        <button type="button" className="btn sm" disabled={pos <= 0} onClick={() => goEq(eqList[pos - 1])} data-testid="eq-prev"
+          title={pos > 0 ? eqList[pos - 1] : '첫 설비'}>◀ 이전 설비</button>
+        <label htmlFor="eq" className="sr-only">설비</label>
+        <select id="eq" className="select" value={eq} onChange={(e) => goEq(e.target.value)}>
+          {(eqList.length ? eqList : [eq]).map((e) => <option key={e}>{e}</option>)}
+        </select>
+        <button type="button" className="btn sm" disabled={pos < 0 || pos >= eqList.length - 1} onClick={() => goEq(eqList[pos + 1])} data-testid="eq-next"
+          title={pos >= 0 && pos < eqList.length - 1 ? eqList[pos + 1] : '마지막 설비'}>다음 설비 ▶</button>
+      </span>
       <label htmlFor="product">모델</label>
       <select id="product" className="select" value={product ?? ''} onChange={(e) => setParam({ product: e.target.value, rolls: null, only: null })}>
         {(eqInfo?.products ?? []).map((p) => <option key={p.product} value={p.product}>{p.product} (bar {p.n_bars}{p.n_ng ? ` · NG ${p.n_ng}` : ''})</option>)}
       </select>
+      {multi && <span className="chip accent" data-testid="pick-chip">② 에서 고른 롤 · 설비·모델 {groups.length}개 <button type="button" className="btn sm" onClick={() => setParam({ pick: null })}>이 설비 전체 보기</button></span>}
       {only && <span className="chip accent" data-testid="only-rolls">② 에서 고른 롤 {only.split(',').length}개만 <button type="button" className="btn sm" onClick={() => setParam({ only: null })}>전체 보기</button></span>}
       {eqs && !eqInfo && <span className="chip warn" data-testid="no-equipment">{eqs.length ? `이 데이터셋에 설비 ${eq} 없음` : '활성 데이터셋 없음 · ① 에서 로드'}</span>}
       {eqInfo?.products.find((p) => p.product === product)?.nominal_default && <span className="chip warn" title="pattern_nominal/default.json">기본 설계값 사용 중</span>}
@@ -189,7 +210,10 @@ export default function RollView() {
       {eqsErr && <LoadState err={eqsErr} onRetry={eqsRetry} />}
       {!eqsErr && !m && <LoadState err={err} label="롤 매트릭스를 불러오는 중…" onRetry={retry} />}
       {err && m && <LoadState err={err} onRetry={retry} compact />}
-      {m && (
+      {multi && !demo && (
+        <PickSections groups={groups} metric={metric} col={col} onBar={(uid) => nav(barHref(uid))} onOne={openOne} />
+      )}
+      {m && !multi && (
         <>
           {!demo && <PeriodFilter m={m} from={from} to={to} onChange={(f, t) => setParam({ from: f, to: t })} />}
           <section className="row mx-settings" aria-label="표시 설정">

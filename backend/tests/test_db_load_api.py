@@ -216,6 +216,7 @@ def test_timeline_bar_cameras_and_roll_pick(client):
     one = m["rows"][0]["roll_id"]
     picked = c.get(f"/equipments/SEQ4/matrix?dataset={ds}&product=MODEL-Y&only={one}").json()
     assert [r["roll_id"] for r in picked["rows"]] == [one] and len(m["rows"]) > 1
+    assert m["roll_source"] == "db" and m["gap_db"] == 180.0  # badge: 롤 구분 = DB(롤 코드·연속성)
 
 
 def test_old_schema_dataset_recomputes_to_schema_2(client):

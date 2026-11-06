@@ -67,6 +67,27 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   await page.getByRole('button', { name: '② 적층 설비 보기로 이동 →' }).click();
   await expect(page).toHaveURL(/\/equipment\?dataset=/);
   await expect(page.getByTestId('tl-roll')).toHaveCount(3); // SEQ4 × 2 (one began the evening before), SEQ5 × 1
+  // ③ for rolls on two equipments: a folding section each; the first is open
+  const rollsOn = page.getByTestId('tl-roll');
+  for (let i = 0; i < 3; i++) await rollsOn.nth(i).click();
+  await page.getByTestId('tl-open').click();
+  await expect(page.getByTestId('pick-section')).toHaveCount(2);
+  await expect(page.getByTestId('pick-section').first().getByTestId('mx-head')).toBeVisible();
+  await expect(page.getByTestId('pick-section').nth(1).getByTestId('mx-head')).toHaveCount(0); // folded = not drawn
+  await page.getByTestId('pick-section').nth(1).getByTestId('pick-toggle').click();
+  await expect(page.getByTestId('pick-section').nth(1).getByTestId('mx-head')).toBeVisible();
+  await expect(page.getByTestId('pick-section').first()).toContainText(/롤 \d · 평균 /);
+  // one equipment in detail: the DB roll rule, ◀ ▶ between the equipments
+  await page.getByTestId('pick-section').first().getByRole('button', { name: '이 설비만 자세히 →' }).click();
+  await expect(page.getByTestId('roll-badge')).toHaveText('롤 구분 = DB(롤 코드·연속성)');
+  await expect(page.getByTestId('roll-rule')).toContainText('bar 사이 180분 넘게 비면 새 롤');
+  const first = await page.locator('#eq').inputValue();
+  await expect(page.getByTestId('eq-prev')).toBeDisabled();
+  await page.getByTestId('eq-next').click();
+  await expect(page.locator('#eq')).not.toHaveValue(first);
+  await expect(page.getByTestId('eq-next')).toBeDisabled(); // two equipments in this dataset
+  await page.getByTestId('eq-prev').click();
+  await expect(page.locator('#eq')).toHaveValue(first);
   // leave the shared fixture as it was: the default goes back to the previous one
   const id = new URL(page.url()).searchParams.get('dataset')!;
   expect((await page.request.delete(`/api/datasets/${id}`)).ok()).toBeTruthy();

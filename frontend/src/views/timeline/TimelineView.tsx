@@ -85,6 +85,9 @@ export default function TimelineView() {
   }, [tl]);
   const rows = useMemo(() => (tl ? buildRows(tl, { q, sort, group, collapsed, model }) : []), [tl, q, sort, group, collapsed, model]);
   const nEquips = rows.filter((r) => r.kind === 'equip').length;
+  useEffect(() => {  // ③ [◀ 이전 설비 | 다음 설비 ▶] follow this order (search, sort, groups)
+    if (tl) setUI({ equipOrder: { dataset: ds, list: buildRows(tl, { q, sort, group, collapsed: new Set(), model }).flatMap((r) => (r.kind === 'equip' ? [r.equip] : [])) } });
+  }, [tl, ds, q, sort, group, model]); // eslint-disable-line react-hooks/exhaustive-deps
   const lim = limitsFor(metric);
   const scale: Scale = { kind: 'sequential', lo: 0, hi: (lim?.warning ?? 10) * 1.25, invert: false };
 

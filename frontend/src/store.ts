@@ -37,6 +37,7 @@ interface UIState {
   previewSnap: PreviewJob | null; // a running ① preview job (status bar)
   dbSite: string | null; // the DB site chosen in ① (status bar follows it)
   rollPick: { dataset: string | null; items: PickItem[] } | null; // the rolls picked in ② (lib/pick.ts)
+  equipOrder: { dataset: string | null; list: string[] } | null; // ②'s equipment order (search · sort) for ③ ◀ ▶
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
   bumpDataset: () => void;
@@ -71,6 +72,7 @@ export const useUI = create<UIState>((set) => ({
   previewSnap: null,
   dbSite: null,
   rollPick: null,
+  equipOrder: null,
   set: (p) => set(p),
   bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
   notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),

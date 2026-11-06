@@ -4,7 +4,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import type { BarSummary, RollMatrix } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { type Limits, status } from '../../lib/colors';
-import { fmt, num, SHAPE_COLOR, SHAPE_KO } from '../../lib/format';
+import { fmt, num, rollLabel, SHAPE_COLOR, SHAPE_KO } from '../../lib/format';
 import { linfit } from '../../lib/stats';
 import { COMPARE_COLORS, DIV_STOPS, limitsFor, type Scale, SEQ_STOPS, shapeCss } from '../../lib/matrixColor';
 import { axisLabel, FLAG } from './matrixUtil';
@@ -105,7 +105,7 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
               <YAxis tick={{ fontSize: 9 }} width={44} />
               <Tooltip formatter={(v) => fmt(Number(v), 2)} labelFormatter={(x) => `위치 ${axisLabel(m, m.col_mode === 'bar' ? Math.floor(Number(x)) : Number(x))}`} />
               {series.map((s) => (
-                <Line key={s.rid} data={s.pts} dataKey="y" name={s.rid} stroke={COMPARE_COLORS[rolls.indexOf(s.rid) % 5]} strokeWidth={1.6}
+                <Line key={s.rid} data={s.pts} dataKey="y" name={rollLabel(s.rid, m.rows.map((x) => x.roll_id))} stroke={COMPARE_COLORS[rolls.indexOf(s.rid) % 5]} strokeWidth={1.6}
                   dot={m.col_mode === 'bar' ? { r: 1.5 } : false} isAnimationActive={false} />
               ))}
             </LineChart>
@@ -113,7 +113,7 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
         </div>
       ) : <div className="small muted mx-cardempty">행 머리글을 클릭해 롤을 선택하세요 (최대 5개)</div>}
       <div className="row small" style={{ gap: 8 }}>
-        {series.map((s) => <span key={s.rid} style={{ color: COMPARE_COLORS[rolls.indexOf(s.rid) % 5], fontWeight: 700 }}>{s.rid}</span>)}
+        {series.map((s) => <span key={s.rid} style={{ color: COMPARE_COLORS[rolls.indexOf(s.rid) % 5], fontWeight: 700 }}>{rollLabel(s.rid, m.rows.map((x) => x.roll_id))}</span>)}
         <span className="muted">행 머리글 클릭으로 선택(최대 5개) · 셀 클릭 → ④ Bar 뷰 · 오른쪽 = bar 1</span>
       </div>
     </div>
@@ -127,7 +127,7 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
   err?: string | null; onRetry?: () => void;
 }) {
   const target = rolls.length ? rolls.filter((r) => m.rows.some((x) => x.roll_id === r)) : m.rows.map((r) => r.roll_id);
-  const title = rolls.length ? `선택 롤 ${target.join('·') || '(기간 밖)'}` : `표시 중 롤 ${target.length}개`;
+  const title = rolls.length ? `선택 롤 ${target.map((r) => rollLabel(r, m.rows.map((x) => x.roll_id))).join('·') || '(기간 밖)'}` : `표시 중 롤 ${target.length}개`;
   const rowIdx = new Set(target.map((r) => m.rows.findIndex((x) => x.roll_id === r)));
   const c = m.cells;
   const cells = c.uid.map((_, i) => i).filter((i) => rowIdx.has(c.row[i]));
@@ -173,7 +173,7 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
             <div className="card"><div className="k">Overlap 최소</div><div className="v">{overlap.length ? fmt(Math.min(...overlap) * 100, 2) : '–'}<span className="u">%</span></div></div>
             {trends.map((t) => (
               <div className="card" key={t.rid} data-testid="sum-trend">
-                <div className="k">{t.rid} 시작↔끝 추세 차 · {m.label}</div>
+                <div className="k">{rollLabel(t.rid, m.rows.map((x) => x.roll_id))} 시작↔끝 추세 차 · {m.label}</div>
                 <div className="v">{t.diff == null ? (m.kind === 'categorical' ? '–' : `bar 부족(n<3)`) : `${t.diff >= 0 ? '+' : ''}${fmt(t.diff, 2)}`}{t.diff != null && <span className="u">{m.unit}</span>}</div>
                 <div className="s">{t.p90 != null ? `p90 ${fmt(t.p90, 2)} · n=${t.n}` : `n=${t.n}`}</div>
               </div>

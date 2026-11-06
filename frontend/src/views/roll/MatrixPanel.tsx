@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RollMatrix } from '../../api';
 import type { Limits } from '../../lib/colors';
-import { fmt, SHAPE_KO } from '../../lib/format';
+import { fmt, rollCode, rollLabel, SHAPE_KO } from '../../lib/format';
+import { store, stored } from '../../lib/nav';
 import { axisLabel, cellTip, colStep, fitKx, FLAG, meanCi } from './matrixUtil';
 import { cellColors, colorOf, NG_FILL, type Scale, shapeCss } from '../../lib/matrixColor';
 
@@ -14,6 +15,21 @@ const PROFILE_H = 62;
 const AXIS_H = 30;
 const MINI_W = 96;
 const MINI_H = 66;
+// row headers: line 1 = roll code (13 characters fixed width, never cut), line 2 = start time; rows lower
+// than TWO_LINE_PX show the code only (the tooltip has the rest). The width is dragged and kept per browser.
+const CODE_FONT = "11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+const CODE_CHARS = 13;
+const COUNT_W = 34; // the bar count at the right of the header
+const TWO_LINE_PX = 20;
+const HEAD_MAX = 320;
+let codeW13 = 0;
+function headMin(): number {  // the width 13 code characters need, measured once
+  if (!codeW13) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) { ctx.font = CODE_FONT; codeW13 = Math.ceil(ctx.measureText('0'.repeat(CODE_CHARS)).width); } else codeW13 = 90;
+  }
+  return codeW13 + COUNT_W + 8;
+}
 
 interface View { vx: number; vy: number; kx: number; ky: number }
 interface Sel { d0: number; d1: number; xa: number; xb: number }
@@ -65,6 +81,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const [W, setW] = useState(864);
   const [tip, setTip] = useState<{ x: number; y: number; cell: number } | null>(null);
   const [selInfo, setSelInfo] = useState<Selection | null>(null);
+  const [HW, setHW] = useState(() => Math.min(HEAD_MAX, Math.max(headMin(), Number(stored('mxHeadW')) || 150)));
+  const labels = useMemo(() => { const ids = m.rows.map((r) => r.roll_id); return m.rows.map((r) => rollLabel(r.roll_id, ids)); }, [m.rows]);
 
   const nRows = order.length;
   const H = Math.max(120, Math.min(MAX_H, nRows * ROW_PX));
@@ -202,29 +220,41 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         ctx.strokeRect(x + 0.5, y + 0.5, sx(s.xa) - x - 1, (s.d1 - s.d0 + 1) * ky - 1);
       }
     }
-    // row headers: roll · start · bar count
-    const hctx = setup(head.current, 150, H);
+    // row headers: roll code / start time (two lines when rows are tall enough) · bar count
+    const hctx = setup(head.current, HW, H);
     if (hctx) {
+      const two = ky >= TWO_LINE_PX;
+      let fits = true;
       for (let d = d0; d <= d1 && ky >= 10; d++) {
         const r = order[d];
         const row = m.rows[r];
-        const y = (d - vy) * ky + Math.min(ky, ROW_PX) / 2 + 4;
+        const top = (d - vy) * ky;
         const on = selSet.has(row.roll_id);
+        const text = (two ? rollCode(row.roll_id) : labels[r]) + (row.manual.length ? ' ✎' : '');
+        const y1 = two ? top + 10 : top + Math.min(ky, ROW_PX) / 2 + 4;
         hctx.textAlign = 'left';
         hctx.fillStyle = on ? '#174A97' : '#1C1F24';
-        hctx.font = `${on ? 'bold ' : ''}11px 'Noto Sans KR', system-ui`;
-        hctx.fillText(row.roll_id + (row.manual.length ? ' ✎' : ''), 0, y);
+        hctx.font = `${on ? 'bold ' : ''}${CODE_FONT}`;
+        if (hctx.measureText(text).width > HW - COUNT_W - 4) fits = false;
+        hctx.save();
+        hctx.beginPath(); hctx.rect(0, top, HW - COUNT_W - 2, ky); hctx.clip();
+        hctx.fillText(text, 0, y1);
+        hctx.restore();
         hctx.fillStyle = '#5B6470';
+        if (two) {
+          hctx.font = '9px system-ui';
+          hctx.fillText(row.start ? row.start.slice(5, 16).replace('-', '/').replace('T', ' ') : '–', 0, top + 20);
+        }
         hctx.font = '10px system-ui';
-        hctx.fillText(row.start ? row.start.slice(5, 16).replace('-', '/').replace('T', ' ') : '–', 40, y);
         hctx.textAlign = 'right';
-        hctx.fillText(String(row.n_valid) + (row.n_ng ? `+${row.n_ng}` : ''), 148, y);
+        hctx.fillText(String(row.n_valid) + (row.n_ng ? `+${row.n_ng}` : ''), HW - 2, y1);
       }
+      if (head.current) head.current.dataset.fit = fits ? '1' : '0';
       if (ky < 10) {
         for (let d = d0; d <= d1; d++) {
           if (!selSet.has(m.rows[order[d]].roll_id)) continue;
           hctx.fillStyle = '#1F5FBF';
-          hctx.fillRect(0, (d - vy) * ky, 150, Math.max(1, ky));
+          hctx.fillRect(0, (d - vy) * ky, HW, Math.max(1, ky));
         }
       }
     }
@@ -366,7 +396,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         timings.current = [];
       }
     }
-  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo]);
+  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels]);
 
   // the scheduled frame always runs the latest draw (props / size may change before it fires)
   const drawRef = useRef(draw);
@@ -503,8 +533,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
 
   return (
     <div className="mx">
-      <div className="mx-grid">
-        <div className="mx-headcols"><span>롤</span><span>시작</span><span>bar</span></div>
+      <div className="mx-grid" style={{ gridTemplateColumns: `${HW}px minmax(0, 1fr) 110px` }}>
+        <div className="mx-headcols"><span>롤 코드 · 시작</span><span>bar</span></div>
         <div ref={wrap} style={{ minWidth: 0 }}>
           <div className="mx-proflab">
             <span>← 롤 끝 (내경)</span>
@@ -521,12 +551,32 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             onPointerUp={() => { miniDrag.current = false; }} />
         </div>
 
-        <canvas ref={head} className="mx-canvas" style={{ cursor: 'pointer' }}
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            const d = Math.floor(view.current.vy + (e.clientY - r.top) / view.current.ky);
-            if (d >= 0 && d < nRows) onRowHeader(order[d]);
-          }} />
+        <div style={{ position: 'relative' }}>
+          <canvas ref={head} className="mx-canvas" style={{ cursor: 'pointer' }} data-testid="mx-head"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const d = Math.floor(view.current.vy + (e.clientY - r.top) / view.current.ky);
+              if (d >= 0 && d < nRows) onRowHeader(order[d]);
+            }}
+            onMouseMove={(e) => {  // the full name in the tooltip (the code only on low rows)
+              const r = e.currentTarget.getBoundingClientRect();
+              const d = Math.floor(view.current.vy + (e.clientY - r.top) / view.current.ky);
+              const row = d >= 0 && d < nRows ? m.rows[order[d]] : null;
+              e.currentTarget.title = row ? `${row.roll_id} · 시작 ${row.start?.slice(0, 16).replace('T', ' ') ?? '–'} · bar ${row.n_valid}${row.n_ng ? ` + NG ${row.n_ng}` : ''}` : '';
+            }} />
+          <div className="mx-headdrag" role="separator" aria-orientation="vertical" aria-label="롤 머리글 폭" title="끌어서 머리글 폭 조절"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const x0 = e.clientX, w0 = HW;
+              const mv = (ev: PointerEvent) => setHW(Math.min(HEAD_MAX, Math.max(headMin(), w0 + ev.clientX - x0)));
+              const up = (ev: PointerEvent) => {
+                const w = Math.min(HEAD_MAX, Math.max(headMin(), w0 + ev.clientX - x0));
+                store('mxHeadW', String(w));
+                window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+              };
+              window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+            }} />
+        </div>
         <div style={{ position: 'relative', minWidth: 0 }}>
           <canvas ref={main} className="mx-canvas" style={{ cursor: editMode ? 'copy' : 'crosshair', touchAction: 'none' }}
             onPointerDown={(e) => {
