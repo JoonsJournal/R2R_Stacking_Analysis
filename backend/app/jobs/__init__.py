@@ -339,8 +339,8 @@ def db_source(job: Job) -> list[formats.RawFile]:
         names, new_rows, cst = rcache.load_rows(sp, site, f, rc, timing.site_now(site.tz), progress=prog,
                                                 cancelled=lambda: job.cancel, n_equips_all=n_all)
         job.db["cache"] = cst
-        if cst["db_rows"]:
-            site_stats.record_load(site.id, cst["db_rows"], time.perf_counter() - t_fetch, sp.login_ms)
+        if cst["db_read"]:
+            site_stats.record_load(site.id, cst["db_read"], time.perf_counter() - t_fetch, sp.login_ms)
         n_rows = len(new_rows)
         kept = f" · 조각 {cst['slices_written']}개 캐시에 저장" if cst["slices_written"] else ""
         job.log("info", f"조회 {n_rows:,}행 = 캐시 {cst['cache_rows']:,}행 + DB {cst['db_rows']:,}행{kept} · "

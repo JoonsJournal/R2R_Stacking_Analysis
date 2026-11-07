@@ -360,6 +360,7 @@ def load_rows(src, site: Site, f, c: SiteCache, now: datetime, progress=None, ca
     if len(out):
         tt = pd.to_datetime(out["time"])
         out = out[(tt >= f.t_from) & (tt <= f.t_to)].drop_duplicates("index", keep="last").sort_values("index").reset_index(drop=True)
+    # cache_rows + db_rows = the rows of the period; db_read = rows read from the DB (kept runs read whole slices)
     stats = {"pct": plan.pct, "slices": plan.total, "cached_slices": len(plan.cached), "cache_rows": int(len(hit)),
-             "db_rows": int(done), "slices_written": written, "ignored": plan.ignored}
+             "db_rows": int(len(out) - len(hit)), "db_read": int(done), "slices_written": written, "ignored": plan.ignored}
     return names, out, stats

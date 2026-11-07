@@ -232,7 +232,7 @@ def test_cache_status_clear_and_the_load_summary(client):
     s = _load(c, "test", HOUR)
     assert s["summary"]["cache"]["db_rows"] > 0 and s["summary"]["cache"]["slices_written"] == 6
     st = c.get("/sites/test/cache").json()
-    assert st["enabled"] and st["slices"] == 6 and st["rows"] == s["summary"]["cache"]["db_rows"] and st["disk_bytes"] > 0
+    assert st["enabled"] and st["slices"] == 6 and st["rows"] == s["summary"]["cache"]["db_read"] and st["disk_bytes"] > 0
     assert st["first"] == "20261102T0900" and st["last"] == "20261102T0950"
     rec = next(x for x in c.get("/loads").json() if x["job_id"] == s["job_id"])
     assert rec["cache"]["slices_written"] == 6  # ① 최근 로드
