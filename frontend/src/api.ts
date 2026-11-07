@@ -110,6 +110,11 @@ export interface DbPreview {
   estimate?: { expected_s: number; rows_per_s: number; rows_per_s_source: string; parts_s: { login: number; aggregate: number; download: number; process?: number } };
   cache?: CacheUse | null; // the site's DB row cache (time cut): slices kept, rows still to read from the DB
 }
+/** Periodic collection into the cache (sites.yaml auto_collect, off by default). */
+export interface CollectState {
+  enabled: boolean; every_minutes: number; last_round?: string; last_ok?: string; ago_min?: number; last_result?: string;
+  rows?: number; slices?: number; error?: (ErrorInfo & { detail: string }) | null;
+}
 /** A preview / load through the server's DB row cache (10-min slices). */
 export interface CacheUse { pct: number; slices: number; cached_slices: number; cache_rows: number; db_rows: number; db_read?: number; slices_written?: number; ignored: string | null }
 export interface CacheStatus { site: string; enabled: boolean; days: number; ignored: string | null; slices: number; rows: number; disk_bytes: number; first: string | null; last: string | null }
@@ -345,7 +350,7 @@ export const api = {
   preview: (id: string, f: DbFilter) => send<DbPreview>('POST', `/sites/${encodeURIComponent(id)}/preview`, f),
   ping: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/ping`, {}, 20_000).then((r) => r.json() as Promise<{
     ok: boolean; rtt_ms: number | null; at: string; error: string | null; reachable?: boolean; logins: number;
-    last_sql: { ms: number; at: string; what: string } | null; login_ms: number | null }>),
+    last_sql: { ms: number; at: string; what: string } | null; login_ms: number | null; collect?: CollectState }>),
   previewStart: (id: string, f: DbFilter) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/preview_jobs`, f),
   previewStatus: (job: string) => request('GET', `/preview_jobs/${job}`).then((r) => r.json() as Promise<PreviewJob>),
   previewCancel: (job: string) => send<PreviewJob>('POST', `/preview_jobs/${job}/cancel`),

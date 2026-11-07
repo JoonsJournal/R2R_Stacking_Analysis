@@ -90,7 +90,13 @@ async def ping(site_id: str):
     r = await asyncio.to_thread(sp.ping)
     if not r["ok"]:
         r["reachable"] = await asyncio.to_thread(conn.reachable, s.target)
-    return {**r, "site": site_id, "last_sql": sp.last_sql or None, "login_ms": sp.login_ms, "logins": sp.logins}
+    from .collector import collector
+    col = {"enabled": bool(s.collect.get("enabled") and s.cache), "every_minutes": s.collect["every_minutes"],
+           **(collector.public(site_id) or {})}
+    if col.get("last_ok"):  # minutes on the site clock (the browser may sit in another time zone)
+        from barshape.dbsource import timing
+        col["ago_min"] = max(0, int((timing.site_now(s.tz) - datetime.fromisoformat(col["last_ok"])).total_seconds() // 60))
+    return {**r, "site": site_id, "last_sql": sp.last_sql or None, "login_ms": sp.login_ms, "logins": sp.logins, "collect": col}
 
 
 class DbFilter(BaseModel):
@@ -186,6 +192,14 @@ def cache_clear(site_id: str):
     """[캐시 비우기]: e.g. after the DB corrected old rows. Next loads read the DB again."""
     rowcache.open_(site(site_id)).clear()
     return rowcache.status(site(site_id))
+
+
+@router.get("/sites/{site_id}/collect")
+def collect_status(site_id: str):
+    """Periodic collection into the cache (auto_collect): settings and the last round."""
+    from .collector import collector
+    s = site(site_id)
+    return {"site": site_id, "settings": s.collect, "cache": s.cache, **(collector.public(site_id) or {})}
 
 
 @router.get("/sites/{site_id}/catalog")

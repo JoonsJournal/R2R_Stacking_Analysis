@@ -28,7 +28,10 @@ async def lifespan(_: FastAPI):
     logs.setup()
     logs.LOG.info("API start %s", paths.info())
     store.startup()  # loads + pre-aggregates the default dataset
+    from .collector import collector
+    collector.start()  # rounds only for sites with auto_collect.enabled (off by default)
     yield
+    collector.stop()
 
 
 app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.4.0", lifespan=lifespan)
