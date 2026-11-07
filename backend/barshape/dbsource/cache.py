@@ -132,9 +132,10 @@ class SiteCache:
     def _file(self, s: datetime) -> Path:
         return self.root / f"{s:%Y%m%d}" / f"{s:%H%M}.parquet"
 
-    def read(self, ss: list[datetime], equips: tuple[str, ...], models: tuple[str, ...]) -> pd.DataFrame:
-        """Rows of these slices, with the same equipment (exact) and model (partial, any case) filters as SQL."""
-        parts = [pd.read_parquet(self._file(s)) for s in ss if self._file(s).exists()]
+    def read(self, ss: list[datetime], equips: tuple[str, ...], models: tuple[str, ...], columns: list[str] | None = None) -> pd.DataFrame:
+        """Rows of these slices, with the same equipment (exact) and model (partial, any case) filters as SQL.
+        columns: only these (a preview needs 5 of the ~50)."""
+        parts = [pd.read_parquet(self._file(s), columns=columns) for s in ss if self._file(s).exists()]
         if not parts:
             return pd.DataFrame()
         df = pd.concat(parts, ignore_index=True)
@@ -154,10 +155,11 @@ class SiteCache:
                         shutil.rmtree(p, ignore_errors=True)
                 self.manifest = {"fingerprint": fingerprint(self.site), "slices": {}}
                 self.ignored = None
-            t = pd.to_datetime(rows["time"]) if len(rows) else pd.Series(dtype="datetime64[ns]")
+            # one grouping by slice (a day = 144 slices of 1.3 M rows: filtering per slice took a minute)
+            groups = dict(tuple(rows.groupby(pd.to_datetime(rows["time"]).dt.floor("10min"), sort=False))) if len(rows) else {}
             n = 0
             for s in slices(start, end - timedelta(microseconds=1)):
-                part = rows[(t >= s) & (t < s + SLICE)] if len(rows) else rows
+                part = groups.get(pd.Timestamp(s), rows.iloc[0:0])
                 f = self._file(s)
                 f.parent.mkdir(parents=True, exist_ok=True)
                 if len(part.columns):
@@ -238,12 +240,13 @@ def preview(cur, site: Site, f, c: SiteCache, now: datetime, on_stage=None, canc
 
     plan = c.plan(f.t_from, f.t_to, f.equips, f.models, now)
     t = stage("count")
-    hit = c.read(plan.cached, f.equips, f.models)
+    hit = c.read(plan.cached, f.equips, f.models, columns=["index", "equip_name", "model", "roll", "time"])
     if len(hit):
-        tt = pd.to_datetime(hit["time"])
-        hit = hit[(tt >= f.t_from) & (tt <= f.t_to)]
-    pairs = set(zip(hit["equip_name"].astype(str), hit["roll"].astype(str))) if len(hit) else set()
-    times = [pd.to_datetime(hit["time"]).min(), pd.to_datetime(hit["time"]).max()] if len(hit) else []
+        hit = hit.assign(time=pd.to_datetime(hit["time"]), equip_name=hit["equip_name"].astype(str).str.strip(),
+                         roll=hit["roll"].astype(str).str.strip())
+        hit = hit[(hit["time"] >= f.t_from) & (hit["time"] <= f.t_to)]
+    pairs = set(zip(hit["equip_name"], hit["roll"])) if len(hit) else set()
+    times = [hit["time"].min(), hit["time"].max()] if len(hit) else []
     db_rows = 0
     for a, b, _ in plan.runs:  # counted inside the period (a kept run reads its whole slices on load)
         lo, hi = _bounds(f, a, b, False)
@@ -288,18 +291,17 @@ def _exact_rolls(cur, site: Site, f, plan: Plan, hit: pd.DataFrame, cancelled=No
     gap_s = gap_minutes() * 60
     pieces: dict[tuple[str, str], list[tuple]] = {}  # pair → [(first, last, inner gaps)]
     if len(hit):
-        cached = set(plan.cached)
-        block, b = {}, -1
-        prev = None
-        for s in sorted(cached):
+        block, b, prev = {}, -1, None  # consecutive cached slices = one block
+        for s in sorted(plan.cached):
             if prev is None or s != prev + SLICE:
                 b += 1
-            block[s], prev = b, s
-        h = hit.assign(_t=pd.to_datetime(hit["time"]))
-        h = h.assign(_b=h["_t"].map(lambda x: block.get(floor(x.to_pydatetime()), -1)))
-        for (e, r, _), g in h.sort_values("_t").groupby([h["equip_name"].astype(str).str.strip(), h["roll"].astype(str).str.strip(), "_b"]):
-            tt = g["_t"]
-            pieces.setdefault((e, r), []).append((tt.iloc[0], tt.iloc[-1], int((tt.diff().dt.total_seconds() > gap_s).sum())))
+            block[pd.Timestamp(s)], prev = b, s
+        h = hit[["equip_name", "roll", "time"]].assign(_b=hit["time"].dt.floor("10min").map(block)).sort_values(["equip_name", "roll", "_b", "time"])
+        keys = ["equip_name", "roll", "_b"]
+        h["_g"] = h.groupby(keys, sort=False)["time"].diff().dt.total_seconds() > gap_s
+        agg = h.groupby(keys, sort=False).agg(first=("time", "first"), last=("time", "last"), gaps=("_g", "sum"))
+        for (e, r, _), row in agg.iterrows():
+            pieces.setdefault((e, r), []).append((row["first"], row["last"], int(row["gaps"])))
     for a, b2, _ in plan.runs:
         lo, hi = _bounds(f, a, b2, False)
         if lo > hi:
