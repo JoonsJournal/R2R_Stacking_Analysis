@@ -369,4 +369,25 @@ dbcheck [3] 은 이름이 아니라 키 순서로 세 가지를 판정한다(clu
 - 엔진 최적화·캐시는 5단계에서 월요일 결과를 본 뒤 정한다.
 - 연결 수 기본 = 2(부산에서 빠름). Docker 에서는 루프백·에뮬레이션 때문에 1이 빠르다. 회사에서 1/2 를 비교한다(COMPANY_TEST v3).
 
-테스트: `tests/test_db_*.py`, `test_dbcheck.py`, `test_encrypt.py`, `test_margin.py`, `test_timeline_marks.py`(테스트 SQL Server — `make db-up && make db-seed`. CI 작업 "pytest DB" 를 SQL Server 2019·2022 둘 다에서 실행), `frontend/e2e/db_*.spec.ts`·`timeline.spec.ts`·`scale.spec.ts`·`status.spec.ts`.
+### 15-8. 서버 캐시 (5-1, `barshape/dbsource/cache.py`, `app/rowcache.py`)
+
+| 항목 | 규칙 |
+|---|---|
+| 무엇 | 사이트별 DB 행을 10분 조각으로 저장한다(`data/cache/<사이트>/<YYYYMMDD>/<HHMM>.parquet`, 논리 컬럼). 정규화 결과가 아니라 행을 저장한다 — bar·롤은 조각 경계를 넘고, 정규화는 어차피 행의 합집합(15-4)에서 다시 하므로 같은 bar 가 나온다(`test_cache.py`: 캐시 경유 = DB 직접, max_abs_diff ≤ 1e-9) |
+| 남기는 조각 | 통째로 읽었고, 모델 조건이 없고, 끝이 받은 시각의 "지금 − 20분" 보다 앞인 조각만 남긴다(늦게 들어오는 행). 설비 조건으로 읽은 조각은 그 설비만 받은 것으로 기록한다. 빈 조각도 "받았음" |
+| 매니페스트 | `manifest.json`: 테이블·컬럼 매핑 해시(select 목록 + FP 규칙)·캐시 스키마 버전, 조각마다 받은 설비·행 수·받은 시각. 하나라도 다르면 그 사이트 캐시를 쓰지 않고 로드 로그에 1줄 안내, 다음에 조각을 쓸 때 통째로 새로 만든다 |
+| 미리보기 | 기간의 조각 중 캐시에 있는 것은 캐시에서 세고, 없는 구간만 DB 에 집계를 묻는다. 칩 "캐시 n% · DB 조회 필요 n행". 정확한 롤 수는 캐시 블록·DB 구간 조각을 시각순으로 이어 같은 규칙(빈 시간 > 180분)으로 센다 |
+| 로드 | 없는 구간만 DB 에서 읽고(남길 구간은 조각 통째로) 조각에 저장, 나머지는 캐시에서 읽는다. 로그·요약 "캐시 n행 + DB n행". 롤 완결(고급)은 캐시를 쓰지 않는다 |
+| 보관·정리 | `cache: {enabled, days}`(기본 켬, 14일). 하루 한 번 오래된 조각을 지운다. ① [캐시 비우기](`DELETE /sites/{id}/cache`) — DB 의 과거 행이 정정되었을 때 |
+| 측정 (2026-11-07, Docker 회사 규모 시드) | 1시간: 다운로드 3.3 s → 0.3 s, DB 행 56,608 → 0, 로드 10.9 → 7.9 s(분석이 대부분). 1일: 다운로드 94.4 → 3.8 s, 로드 170.9 → 84.3 s. 디스크 1시간 2.6 MB · 1일 68.5 MB |
+
+### 15-9. 주기 자동 수집 (5-2, `app/collector.py`)
+
+| 항목 | 규칙 |
+|---|---|
+| 설정 | `auto_collect: {enabled, every_minutes, connections, chunk_rows, quiet_hours}` — **기본 꺼짐**, 10분·연결 1·50,000행·야간 제외("22-06"). 켜기 전 IT/DBA 와 부하 협의 |
+| 동작 | API 프로세스의 스레드가 N분마다 "지금 − 20분 − N분 ~ 지금 − 20분"(사이트 현지, 10분 조각)과 그 앞 1시간의 빠진 조각을 캐시에 받는다. 데이터셋은 만들지 않는다. 중복은 조각 안에서 BarsDataIndex 로 제거 |
+| 실패 | 분류해 기록하고(diag), 빠진 조각은 다음 회차가 메운다. 사용자 로드가 돌거나 대기 중이면 그 회차는 건너뜀 |
+| 표시 | `GET /sites/{id}/collect`, ping 의 collect, 상태 줄 "자동 수집 n분 전 완료" / "자동 수집 실패 — 분류 · 다음 회차에 재시도" |
+
+테스트: `tests/test_db_*.py`, `test_dbcheck.py`, `test_encrypt.py`, `test_margin.py`, `test_timeline_marks.py`, `test_cache.py`, `test_collector.py`(테스트 SQL Server — `make db-up && make db-seed`. CI 작업 "pytest DB" 를 SQL Server 2019·2022 둘 다에서 실행), `frontend/e2e/db_*.spec.ts`·`timeline.spec.ts`·`scale.spec.ts`·`status.spec.ts`.
