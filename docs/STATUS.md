@@ -4,21 +4,23 @@
 
 **회사 확인 테스트 절차·결과 보고 양식·다음 작업: [COMPANY_TEST.md](COMPANY_TEST.md)**
 
-기준 시점: 2026-11-07 (v0.5.0-rc3 준비, `feat/db-source`)
+기준 시점: 2026-11-07 (v0.5.0-rc3 릴리스, `feat/db-source`)
 
 ## 지금 상태 (2026-11-07)
 
-**한 줄**: rc3 코드·문서·리허설은 끝났다. **GitHub Actions 가 결제/지출 한도 문제로 작업을 시작하지 못해**(2026-11-06 저녁부터, "recent account payments have failed or your spending limit needs to be increased") CI 녹색 → 태그 → 릴리스 → `bundle/v0.5.0-rc3` 를 기다리는 중이다.
+**한 줄**: **v0.5.0-rc3 릴리스 완료** → 회사에서 부산 DB 로 테스트(COMPANY_TEST v3). 다음 작업은 그 결과를 받아서 정한다.
 
 | 항목 | 값 |
 |---|---|
 | 작업 브랜치 | `feat/db-source` (모두 push, main 병합 안 함) |
-| rc3 후보 커밋 | 브랜치 끝(`git log -1`) — 리허설은 이 커밋으로 만든 묶음(`v0.5.0-rc3-pre`)으로 했다 |
-| 회사 테스트 절차 | [COMPANY_TEST.md](COMPANY_TEST.md) **v3**(rc3). rc2 판은 `archive/COMPANY_TEST_v2_rc2.md` |
-| 회사에서 받는 곳 (만든 뒤) | 브랜치 `bundle/v0.5.0-rc3` → Code → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc3.zip |
+| 태그 | `v0.5.0-rc3`(annotated) = `2e38ee8` |
+| CI | 평소 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42315160899 · 릴리스(태그, release-gate 5개 녹색) https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42315734781 |
+| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0-rc3 — 일반 3.1 MB(sha256 a7d0cb78…), offline 103.9 MB(sha256 8efbf2f1…) |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.5.0-rc3`**(`02d5634`, orphan, offline 묶음과 같은 내용 — 316개 파일 바이트 동일, 다른 것은 `.gitignore` 2개, 빠진 것은 `.github/`) → Code → Download ZIP (비공개 저장소라 GitHub 로그인 필요): https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc3.zip |
+| 회사 테스트 절차 | [COMPANY_TEST.md](COMPANY_TEST.md) **v3**. rc2 판은 `archive/COMPANY_TEST_v2_rc2.md`. **rc2 데이터셋은 새로 로드** |
 | 개발 PC 테스트 DB | Docker `r2r-mssql`(2022, :11433, `log.BarsData_scale` = 1일치)와 `r2r-mssql19`(2019, :11434, 시드 + 3시간 회사 규모). 2019 시작 명령은 `docker/compose.yml` 머리말 |
 
-**결제 문제가 풀리면 할 일(순서)**: CI 다시 실행(`gh run rerun <id>` 또는 빈 커밋 없이 `gh workflow run ci --ref feat/db-source`) → 평소 CI 녹색 → 태그 push → 릴리스 CI 의 release-gate 녹색(5개) → `git tag -a v0.5.0-rc3 -m …` + `git push origin --tags` → `make bundle REF=v0.5.0-rc3 VERSION=v0.5.0-rc3` 와 `OFFLINE=1` → 프리릴리스(`gh release create` 가 500 이면 `gh api` 초안 → curl 첨부 → PATCH draft=false) → orphan 브랜치 `bundle/v0.5.0-rc3`(오프라인 묶음을 풀어 `.github/` 제거, `.gitignore` 는 dist·wheels 허용판, `make_bundle --check` 와 바이트 비교 후 push) → Download ZIP 주소 확인.
+**다음 rc 를 만드는 순서**(rc3 과 같음): 수정 → pytest·e2e → push(평소 CI 녹색) → `git tag -a v0.5.0-rcN -m …` + `git push origin --tags` → 릴리스 CI 의 release-gate 5개 녹색(묶음 2종도 CI 에서 만들고 검사, 아티팩트) → 로컬 `make bundle REF=<태그> VERSION=<태그>` 와 `OFFLINE=1`, `--check` → `gh release create <태그> --prerelease …`(HTTP 500 이면 `gh api` 초안 → curl 첨부 → PATCH draft=false) → orphan 브랜치 `bundle/<태그>`(offline 묶음을 풀어 `.github/` 제거, `.gitignore` 는 dist·wheels 허용판, `frontend/.gitignore` 에 `!dist`, 커밋 blob 과 묶음 바이트 비교, 비밀 파일 검사 후 push) → Download ZIP 을 받아 다시 비교.
 
 **rc3 리허설 (2026-11-07, 깨끗한 폴더 + Docker SQL Server 2019, 읽기 전용 계정)**: dbcheck 5단계 OK(SQL Server 2019, 암호화 확인 불가 = 참고, 필요 인덱스 3개 있음, 마진율 재현 100 %) → 1시간 로드 1.0 s(설비 1대 → ③ 자동 이동) → ④ 회사 Datum·마진율 표·다음 bar → ① 폼 기억·[다음 1시간 →] 병합 신규 5 → 같은 1시간 재추가 신규 0 / 갱신 0 / 중복 5 → ① 최근 로드 3건 → 닫힌 포트·끝 < 시작 오류 메시지. 리허설에서 찾은 문제 1건(④ 기준이 회사 Datum 대신 기존으로 열림) 고침(`fix(view)`).
 
