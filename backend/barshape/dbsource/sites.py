@@ -46,6 +46,9 @@ class Site:
     connections: int = 2  # parallel download connections (sites.yaml download_connections, 1–3; 4 and more refused)
     chunk_rows: int = 50_000  # rows per page (부산: 50 k fastest, 2026-11-06)
     rows_per_s: float | None = None  # download speed for the time estimate (sites.yaml rows_per_s; else site_stats.json)
+    cache: bool = True  # server-side cache of DB rows in 10-min slices (sites.yaml cache: {enabled, days})
+    cache_days: float = 14.0
+    collect: dict = field(default_factory=lambda: dict(COLLECT_DEFAULT))  # sites.yaml auto_collect (5-2)
 
     def col(self, logical: str) -> str:
         return self.columns[logical].name
@@ -60,7 +63,30 @@ class Site:
         return {"id": self.id, "name": self.name, "country": self.country, "tz": self.tz, "host": self.target.host,
                 "port": self.target.port, "database": self.target.database, "table": self.table,
                 "driver": self.target.driver, "encrypt": self.target.encrypt, "has_password": self.has_password, "warn_rows": self.warn_rows,
-                "query_timeout_s": self.target.query_timeout}
+                "query_timeout_s": self.target.query_timeout, "cache": self.cache, "cache_days": self.cache_days,
+                "auto_collect": {k: self.collect[k] for k in ("enabled", "every_minutes", "quiet_hours")}}
+
+
+# periodic collection into the cache (app/collector.py): off unless the site turns it on — agree the load
+# with IT / DBA first. quiet_hours "22-06" = no collection from 22:00 to 06:00 (site local).
+COLLECT_DEFAULT = {"enabled": False, "every_minutes": 10, "connections": 1, "chunk_rows": 50_000, "quiet_hours": None}
+
+
+def _collect(sid: str, raw) -> dict:
+    c = {**COLLECT_DEFAULT, **(raw or {})} if isinstance(raw, dict) else {**COLLECT_DEFAULT, "enabled": bool(raw)}
+    c["enabled"] = bool(c["enabled"])
+    c["every_minutes"] = max(10, int(c["every_minutes"]) // 10 * 10)  # whole 10-min slices
+    c["connections"] = max(1, min(int(c["connections"]), 3))
+    c["chunk_rows"] = max(1000, int(c["chunk_rows"]))
+    q = c.get("quiet_hours")
+    if q:
+        try:
+            a, b = (int(x) for x in str(q).split("-"))
+            assert 0 <= a <= 23 and 0 <= b <= 23
+        except (ValueError, AssertionError):
+            raise SiteError(f"sites.{sid}.auto_collect.quiet_hours: {q!r} — '22-06' 처럼 시작-끝 시(0–23)") from None
+        c["quiet_hours"] = f"{a}-{b}"
+    return c
 
 
 class SiteError(ValueError):
@@ -133,7 +159,10 @@ def load(config_dir: Path) -> tuple[list[Site], str | None]:
                         warn_rows=int(s.get("preview_warn_rows", 500_000)),
                         connections=_connections(sid, s.get("download_connections", 2)),
                         chunk_rows=max(1000, int(s.get("chunk_rows", 50_000))),
-                        rows_per_s=float(s["rows_per_s"]) if s.get("rows_per_s") else None))
+                        rows_per_s=float(s["rows_per_s"]) if s.get("rows_per_s") else None,
+                        cache=bool((s.get("cache") or {}).get("enabled", True)) if isinstance(s.get("cache"), dict) else bool(s.get("cache", True)),
+                        cache_days=float((s.get("cache") or {}).get("days", 14)) if isinstance(s.get("cache"), dict) else 14.0,
+                        collect=_collect(sid, s.get("auto_collect"))))
     default = data.get("default_site")
     return out, (str(default) if default else (out[0].id if out else None))
 

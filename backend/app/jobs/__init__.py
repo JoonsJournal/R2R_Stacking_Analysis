@@ -283,7 +283,7 @@ def run(job: Job) -> None:
 
 def db_source(job: Job) -> list[formats.RawFile]:
     """Stages connect → preview → fetch → normalize of a DB load (job.db: site + filter)."""
-    from barshape.dbsource import conn, fetch, normalize, query, sites, stitch
+    from barshape.dbsource import conn, fetch, normalize, query, sites, stitch, timing
 
     from .. import paths
     site = sites.with_password(next(s for s in sites.load(paths.config_dir())[0] if s.id == job.db["site"]),
@@ -306,12 +306,19 @@ def db_source(job: Job) -> list[formats.RawFile]:
     job.log("info", f"{site.name} 연결 (연결 풀, 로그인 {sp.logins}회)")
     job.step(1)
     job.enter("preview", 1)
+    from .. import rowcache, site_stats
+    cached = rowcache.used(site, f)
+    rc = rowcache.open_(site) if cached else None
+    if rc is not None and rc.ignored:
+        job.log("warn", rc.ignored)  # settings changed since the cache was written: this load reads the DB
     with sp.cursor() as cur:
-        pv = query.preview(cur, site, f)
-    from .. import site_stats
-    est = site_stats.estimate(site, pv.rows, sum(pv.timings.values()), sp.login_ms)
+        pv = rowcache.preview(cur, site, f)
+    est = site_stats.estimate(site, pv.rows, sum(pv.timings.values()), sp.login_ms, (pv.cache or {}).get("db_rows"))
     job.db["preview"] = pv.public()
     job.expected_s = est["expected_s"]
+    if pv.cache:
+        job.log("info", f"캐시 {pv.cache['pct']:g}% ({pv.cache['cached_slices']}/{pv.cache['slices']} 조각, {pv.cache['cache_rows']:,}행) · "
+                        f"DB 조회 필요 {pv.cache['db_rows']:,}행")
     job.log("info", f"미리보기: {pv.rows:,}행 · 롤 {pv.n_rolls} · 설비 {pv.n_equips} · 약 {pv.est_bytes / 1e6:.1f} MB · "
                     f"예상 {est['expected_s']:.0f}초 ({est['rows_per_s']:,}행/s {est['rows_per_s_source']})")
     job.step(1)
@@ -327,15 +334,28 @@ def db_source(job: Job) -> list[formats.RawFile]:
     t_fetch = time.perf_counter()
     from .. import catalog as _catalog
     n_all = len(_catalog.cached(site.id).get("equipments", {})) or None  # seek when the chosen ones are < 10 %
-    names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=lambda: job.cancel, n_equips_all=n_all)
-    site_stats.record_load(site.id, len(rows), time.perf_counter() - t_fetch, sp.login_ms)  # next estimates
-    job.db["process_t0"], job.db["process_rows"] = time.perf_counter(), len(rows)
-    job.log("info", f"조회 {len(rows):,}행 · {(job.transfer or {}).get('method', '')}")
+    if rc is not None:  # only the slices the cache lacks come from the DB; complete ones are kept
+        from barshape.dbsource import cache as rcache
+        names, new_rows, cst = rcache.load_rows(sp, site, f, rc, timing.site_now(site.tz), progress=prog,
+                                                cancelled=lambda: job.cancel, n_equips_all=n_all)
+        job.db["cache"] = cst
+        if cst["db_rows"]:
+            site_stats.record_load(site.id, cst["db_rows"], time.perf_counter() - t_fetch, sp.login_ms)
+        n_rows = len(new_rows)
+        kept = f" · 조각 {cst['slices_written']}개 캐시에 저장" if cst["slices_written"] else ""
+        job.log("info", f"조회 {n_rows:,}행 = 캐시 {cst['cache_rows']:,}행 + DB {cst['db_rows']:,}행{kept} · "
+                        f"{(job.transfer or {}).get('method', '') or '캐시만'}")
+    else:
+        names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=lambda: job.cancel, n_equips_all=n_all)
+        site_stats.record_load(site.id, len(rows), time.perf_counter() - t_fetch, sp.login_ms)  # next estimates
+        new_rows = stitch.rows_frame(names, rows)
+        n_rows = len(rows)
+        job.log("info", f"조회 {len(rows):,}행 · {(job.transfer or {}).get('method', '')}")
+    job.db["process_t0"], job.db["process_rows"] = time.perf_counter(), n_rows
     job.db["margin_detail_columns"] = None
     job.enter("normalize", 1)
     # join with the bars the target dataset already holds (same equipment · roll code · BAR_NO): a bar cut
     # at a load boundary becomes one bar again, whatever the order the periods were loaded in
-    new_rows = stitch.rows_frame(names, rows)
     held = None
     if job.dataset_id and not job.force_new and (store.registry.path(job.dataset_id) / "dataset.json").exists():
         held = stitch.held_rows(store.registry.path(job.dataset_id))
@@ -604,7 +624,7 @@ def load_record(job: Job) -> dict:
             "n_valid_bars": s.get("n_valid_bars"), "n_ng_segments": s.get("n_ng_segments"),
             "n_layer_mismatch": s.get("n_layer_mismatch"), "n_duplicates": s.get("n_duplicates"),
             "n_already_loaded": s.get("n_already_loaded"), "n_equipments": len({t["equip_id"] for t in s.get("equip_products", [])}),
-            "margin_check": s.get("margin_check"), "n_warnings": len(warns), "warnings": warns[:30]}
+            "margin_check": s.get("margin_check"), "cache": s.get("cache"), "n_warnings": len(warns), "warnings": warns[:30]}
 
 
 def record_load(ds_dir, job: Job) -> None:
@@ -682,6 +702,7 @@ def summarize(job: Job, results, n_ng: int) -> dict:
     return {
         "uploaded_at": job.uploaded_at, "dataset_id": main, "merge": dict(job.merge) or None,
         "margin_check": (job.db.get("report") or {}).get("margin") if job.source == "db" else None,
+        "cache": job.db.get("cache") if job.source == "db" else None,
         "elapsed_s": round(time.time() - job.started, 2), "split": job.split(),
         "files": st,
         "n_valid_bars": int((nb.status == "valid").sum()) if nb is not None else 0,

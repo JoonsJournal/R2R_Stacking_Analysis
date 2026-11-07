@@ -121,7 +121,8 @@ def test_merge_counts_new_updated_skipped_and_checks(client, monkeypatch):
     mod = __import__("dbtest").seed_module()
     mod.e2e_reset()
     d = json.loads((cfg / "sites.yaml").read_text(encoding="utf-8"))
-    d["sites"]["merge"] = {**d["sites"]["test"], "table": mod.E2E_TABLE}
+    # cache off: e2e_append adds rows with old timestamps (a real DB only adds them within the 20-min lag)
+    d["sites"]["merge"] = {**d["sites"]["test"], "table": mod.E2E_TABLE, "cache": False}
     (cfg / "sites.yaml").write_text(json.dumps(d), encoding="utf-8")
     monkeypatch.setenv("R2R_DB_PW_MERGE", _password())
     n_bars = lambda rolls: sum(len(r["bars"]) for r in rolls)  # noqa: E731

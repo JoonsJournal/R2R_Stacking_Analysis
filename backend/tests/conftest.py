@@ -102,3 +102,9 @@ class DatasetClient:
 
     def post(self, url, **kw):
         return self._c.post(self._url(url, kw), **kw)
+
+
+@pytest.fixture(autouse=True)
+def _own_row_cache(tmp_path, monkeypatch):
+    """Every test its own DB row cache (app.rowcache): a cached hour of one test must not serve another."""
+    monkeypatch.setenv("R2R_CACHE_DIR", str(tmp_path / "row_cache"))

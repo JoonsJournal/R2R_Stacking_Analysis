@@ -82,12 +82,12 @@ def test_bundle_check_requires_the_built_screen(tmp_path):
     no_version = {k: v for k, v in screen.items() if k != "VERSION"}
     assert mb.check_bundle(bundle("no_version.zip", {**no_version, "ports.json": work})) == ["VERSION 없음"]
     for leak in ("config/secrets.yaml", "config/sites.yaml", "docker/compose.yml", "docker/.env", "scripts/seed_mssql.py",
-                 "config/site_stats.json", "data/catalog/busan.json"):
+                 "config/site_stats.json", "data/catalog/busan.json", "data/cache/busan/20261109/0900.parquet"):
         problems = mb.check_bundle(bundle("leak.zip", {**screen, "ports.json": work, leak: "x"}))
         assert len(problems) == 1 and "비밀 파일 포함" in problems[0] and leak in problems[0], leak
     assert mb.check_bundle(bundle("examples.zip", {**screen, "ports.json": work, "config/sites.example.yaml": "x"})) == []
     assert not mb.included("docker/compose.yml") and not mb.included("config/secrets.yaml") and mb.included("config/sites.example.yaml")
-    assert not mb.included("data/catalog/busan.json")
+    assert not mb.included("data/catalog/busan.json") and not mb.included("data/cache/busan/manifest.json")
     # offline bundle: requirements.txt, a Windows cp312 wheel for every requirement, the DB drivers
     req = "numpy==2.5.4\npymssql==2.4.6\npython-tds==1.17.1\npyopenssl==26.4.0\ncryptography==50.0.2\npandas==3.1.0\n" \
           "fastapi==0.162.0\nuvicorn==0.54.0\n"
@@ -176,6 +176,7 @@ def test_site_local_files_are_git_ignored():
     root = Path(__file__).resolve().parents[2]
     if not shutil.which("git") or not (root / ".git").exists():
         pytest.skip("no git checkout")
-    for rel in ("config/sites.yaml", "config/secrets.yaml", "config/site_stats.json", "data/catalog/busan.json", "docker/.env"):
+    for rel in ("config/sites.yaml", "config/secrets.yaml", "config/site_stats.json", "data/catalog/busan.json",
+                "data/cache/busan/manifest.json", "docker/.env"):
         r = subprocess.run(["git", "check-ignore", "-q", rel], cwd=root)
         assert r.returncode == 0, f"{rel} is not git-ignored"

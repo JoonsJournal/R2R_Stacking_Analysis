@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from barshape.dbsource import conn, errors, pool, query, sites
 
 from . import jobs as jobmod
-from . import catalog, previews
+from . import catalog, previews, rowcache
 from . import paths
 
 router = APIRouter()
@@ -148,7 +148,7 @@ def _with_cursor(site_id: str, fn, stage: str = "조회"):
 async def preview(site_id: str, body: DbFilter):
     """What a load of this filter would read (rows, time range, equipments, rolls, estimated bytes)."""
     f = body.query()
-    return await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: query.preview(cur, s, f).public(), "미리보기")
+    return await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: rowcache.preview(cur, s, f).public(), "미리보기")
 
 
 @router.post("/sites/{site_id}/preview_jobs")
@@ -173,6 +173,19 @@ def preview_job_cancel(job_id: str):
     if job is None:
         raise HTTPException(404, f"미리보기 {job_id} 가 없습니다")
     return job.snapshot()
+
+
+@router.get("/sites/{site_id}/cache")
+def cache_status(site_id: str):
+    """The server's DB row cache of this site (10-min slices)."""
+    return rowcache.status(site(site_id))
+
+
+@router.delete("/sites/{site_id}/cache")
+def cache_clear(site_id: str):
+    """[캐시 비우기]: e.g. after the DB corrected old rows. Next loads read the DB again."""
+    rowcache.open_(site(site_id)).clear()
+    return rowcache.status(site(site_id))
 
 
 @router.get("/sites/{site_id}/catalog")

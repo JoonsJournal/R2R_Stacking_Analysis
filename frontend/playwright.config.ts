@@ -26,7 +26,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `cd ../backend && uv run python ../scripts/e2e_fixture.py ${DS} && R2R_DATASETS_DIR=${DS} R2R_RAW_DIR=${DS}/_raw_empty R2R_INCOMING_DIR=${DS}/_incoming R2R_CONFIG_DIR=${DS}/_config uv run uvicorn app.main:app --host 127.0.0.1 --port ${ports.e2e_api}`,
+      command: `cd ../backend && uv run python ../scripts/e2e_fixture.py ${DS} && R2R_DATASETS_DIR=${DS} R2R_RAW_DIR=${DS}/_raw_empty R2R_INCOMING_DIR=${DS}/_incoming R2R_CONFIG_DIR=${DS}/_config R2R_CACHE_DIR=${DS}/_cache uv run uvicorn app.main:app --host 127.0.0.1 --port ${ports.e2e_api}`,
       url: `${API}/health`, timeout: 120_000, reuseExistingServer: false, env: { R2R_DB_PW_TEST: DB_PW, R2R_DB_PW_MERGE: DB_PW, R2R_DB_PW_TEST2: DB_PW, R2R_DB_PW_CLOSED: DB_PW },
     },
     {

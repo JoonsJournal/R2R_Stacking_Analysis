@@ -39,13 +39,14 @@ def rows_per_s(site) -> tuple[float, str]:
 DEFAULT_PROCESS_MS_PER_ROW = 0.07  # normalise + indices + grouping after the download (Docker, company scale)
 
 
-def estimate(site, rows: int, aggregate_s: float, login_ms: float | None) -> dict:
+def estimate(site, rows: int, aggregate_s: float, login_ms: float | None, download_rows: int | None = None) -> dict:
     """Load time = login + aggregation (the preview statements) + rows ÷ rows/s + the processing after the
-    download (rows × measured ms per row — the analysis is most of a long load)."""
+    download (rows × measured ms per row — the analysis is most of a long load). download_rows: the rows
+    still read from the DB when the cache holds the rest (default all)."""
     rps, src = rows_per_s(site)
     st = load().get(site.id, {})
     login_s = (login_ms if login_ms is not None else st.get("login_ms", 200.0)) / 1000
-    download_s = rows / rps if rps else 0.0
+    download_s = (rows if download_rows is None else download_rows) / rps if rps else 0.0
     process_s = rows * float(st.get("process_ms_per_row", DEFAULT_PROCESS_MS_PER_ROW)) / 1000
     return {"expected_s": round(login_s + aggregate_s + download_s + process_s, 2), "rows_per_s": round(rps),
             "rows_per_s_source": src,
