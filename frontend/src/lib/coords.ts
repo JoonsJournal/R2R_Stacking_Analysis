@@ -45,12 +45,13 @@ export function camRows(c: CamSeries, k: number, layerNo: number): CamRow[] {
   });
 }
 
-/** Centre of the used cameras per layer in actual coordinates (the t(z) "실제" trajectory). */
+/** Centre of the used cameras (OFF ones left out) per layer in actual coordinates (the t(z) "실제" trajectory). */
 export function centreActual(c: CamSeries, n: number): { x: Float64Array; y: Float64Array } {
   const x = new Float64Array(n).fill(NaN), y = new Float64Array(n).fill(NaN);
   for (let k = 0; k < n; k++) {
     let sx = 0, sy = 0, m = 0;
     for (const p of c.points) {
+      if (p.off) continue; // an OFF camera's values are junk (lib/camoff), never in the centre
       const a = p.x[k], b = p.y[k];
       if (a == null || b == null) continue;
       sx += a; sy += b; m++;

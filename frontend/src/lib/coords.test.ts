@@ -39,6 +39,8 @@ describe('coordinate modes', () => {
     const c = centreActual(cams, 2);
     expect(c.x[0]).toBeCloseTo((310 - 20 + 0 + 10 + 100) / 5);
     expect(c.y[1]).toBeCloseTo((5 - 30 + 0 + 20 + 0) / 5);
+    const withOff = { ...cams, points: [...cams.points, { ...cams.points[0], channel: 'FP6', off: true, x: [9000, 9000], y: [9000, 9000] }] };
+    expect(centreActual(withOff, 2).x[0]).toBeCloseTo(c.x[0]); // an OFF camera's junk is left out
     const o = cornerDatums(cams)!;
     expect(o.odd).toEqual([[309, -1462], [-19, -1501], [0, -1467], [10, -1440]]);
     expect(o.even[1]).toEqual([-22, -31]);

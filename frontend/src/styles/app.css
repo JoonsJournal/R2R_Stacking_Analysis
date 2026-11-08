@@ -201,7 +201,8 @@ tr.diff-hit td { color: var(--st-warning); font-weight: 700; }
 
 /* ④ layer profiles (y = layer, 4 narrow columns) */
 .lp { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-.lp-bar { display: flex; gap: 10px; align-items: center; height: 22px; }
+.lp-bar { display: flex; gap: 10px; align-items: center; height: 22px; overflow: hidden; white-space: nowrap; }
+.lp-bar > * { flex-shrink: 0; }
 .lp-body { display: flex; flex: 1 1 auto; min-height: 0; }
 .lp-axis { flex: 0 0 auto; font-size: 10px; color: var(--muted); }
 .lp-col { flex: 0 0 auto; border-left: 1px solid var(--chip); }

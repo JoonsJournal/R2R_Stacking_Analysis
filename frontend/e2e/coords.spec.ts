@@ -26,7 +26,7 @@ test('file bar: the selector, the camera table and the modes; the indices stay t
   await expect(ct.getByTestId('cam-actual').first()).toHaveText(`${api.cams.points[0].x[k].toFixed(1)}, ${api.cams.points[0].y[k].toFixed(1)}`);
   await expect(ct.getByTestId('cam-actual').first()).toHaveClass(/hl/);
   await expect(page.getByTestId('abs-badge')).toBeVisible();
-  await expect(page.getByTestId('profile-tx')).toContainText('t_x (MD) 실제');
+  await expect(page.getByTestId('profile-tx')).toContainText('t_x (MD) · 실제 좌표');
   expect(await page.locator('.side-cards').innerText()).toBe(cards); // the indices do not follow the mode
   await page.reload();
   await expect(sel.getByRole('button', { name: '실제 좌표' })).toHaveClass(/on/);
@@ -55,4 +55,38 @@ test('the parity offset error is the common-reference value (as rc3 / ②③), l
   const b = (await (await request.get(`/api/bar?dataset=${ds}&uid=${u}&n=60`)).json()).features.parity_offset_error_um;
   expect(a).toBe(b); // N does not move it
   await expect(row).toContainText(`${a.toFixed(2)} µm`);
+});
+
+test('the profile columns follow the mode buttons: titles, the overlay box only in 둘 다, s · θ Datum-based', async ({ page }) => {
+  await page.goto(`${BAR}?layer=60`);
+  const sel = page.getByTestId('ref-select');
+  const tx = page.getByTestId('profile-tx');
+  const sHead = async () => (await page.getByTestId('profile-s').locator('.lp-head').innerText());
+  await expect(tx).toContainText('t_x (MD)');
+  await expect(tx).not.toContainText('실제 좌표');
+  await expect(page.getByTestId('abs-trace')).toHaveCount(0);
+  await expect(page.getByTestId('profile-s')).toContainText('배율 s̄ (ppm) · Datum 기준');
+  await expect(page.getByTestId('profile-theta')).toContainText('회전 θ (µrad) · Datum 기준');
+  await expect(page.getByTestId('profile-s').getByTestId('profile-sub')).toHaveAttribute('title', 'Datum 기준(모드 무관)');
+  await expect(page.getByTestId('profile-datum-note')).toHaveText('배율·회전 = Datum 기준(모드 무관)');
+  const s0 = await sHead();
+  await sel.getByRole('button', { name: '실제 좌표' }).click();
+  await expect(tx).toContainText('t_x (MD) · 실제 좌표');
+  await expect(page.getByTestId('profile-actual-note')).toContainText('실제 좌표(카메라 기준, 설치 오프셋 포함)');
+  await expect(page.getByTestId('abs-trace')).toHaveCount(0);
+  expect(await sHead()).toBe(s0);
+  await sel.getByRole('button', { name: '둘 다' }).click();
+  await expect(tx).not.toContainText('실제 좌표');
+  const box = page.getByTestId('abs-trace');
+  await expect(box).toBeVisible();
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await expect(page.getByTestId('profile-actual-note')).toHaveText('실제 = 카메라 기준 값 · 두 선 간격 = 홀짝 엇갈림');
+  await expect(tx).toContainText(/실제 -?\d+…-?\d+/);
+  await page.reload();
+  await expect(page.getByTestId('abs-trace')).toBeChecked(); // this browser keeps it
+  expect(await sHead()).toBe(s0);
+  await page.getByTestId('abs-trace').uncheck();
+  await sel.getByRole('button', { name: 'Datum 상대좌표' }).click();
+  await expect(page.getByTestId('abs-trace')).toHaveCount(0);
 });

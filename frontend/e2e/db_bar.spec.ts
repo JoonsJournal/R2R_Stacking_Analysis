@@ -133,11 +133,14 @@ test('④ coordinate modes on DB bars: 5 / 6 camera rows, actual = DB values, th
     await expect(ct.getByTestId('cam-actual').first()).toHaveClass(/hl/);
     await expect(ct.getByTestId('cam-d').first()).not.toHaveClass(/hl/);
     await expect(page.getByTestId('abs-badge')).toBeVisible();
-    await expect(page.getByTestId('profile-tx')).toContainText('t_x (MD) 실제');
+    await expect(page.getByTestId('profile-tx')).toContainText('t_x (MD) · 실제 좌표');
     await expect(page.getByTestId('layer-detail').getByTestId('fp-label').first()).toContainText('실제 (');
     await sel.getByRole('button', { name: '둘 다' }).click();
     await expect(ct.locator('td.hl')).toHaveCount(15);
-    await expect(page.getByTestId('profile-actual-note')).toHaveText('옅은 선 = 실제 궤적은 Datum 만큼 평행이동한 것(모양 동일, 위치만 다름)');
+    await expect(page.getByTestId('abs-trace')).not.toBeChecked(); // 둘 다: relative first, the overlay off by default
+    await page.getByTestId('abs-trace').check();
+    await expect(page.getByTestId('profile-actual-note')).toHaveText('실제 = 카메라 기준 값 · 두 선 간격 = 홀짝 엇갈림');
+    await page.getByTestId('abs-trace').uncheck();
     await expect(page.getByTestId('both-3d-note')).toHaveText('3D 는 상대좌표');
     // this browser keeps the mode for the next bar opened without ?coord=
     const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');

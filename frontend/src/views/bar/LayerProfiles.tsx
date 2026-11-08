@@ -8,6 +8,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BarDetail } from '../../api';
 import { fmt } from '../../lib/format';
 import { centreActual } from '../../lib/coords';
+import { store, stored } from '../../lib/nav';
+import { ABS_TITLE, DATUM_ONLY, OVERLAY_NOTE, type PSeries, tColumn } from '../../lib/profileSeries';
 import { K_COLOR } from '../../lib/geometry';
 import { linfit, movingAvg, quadfit } from '../../lib/stats';
 import { useUI } from '../../store';
@@ -18,8 +20,8 @@ const BAR_H = 22, HEAD = 34, FOOT = 18;
 export const PROFILE_PLOT_TOP = BAR_H + HEAD;
 export const PROFILE_PLOT_BOTTOM = FOOT;
 
-interface Series { v: ArrayLike<number>; color: string; kind: 'points' | 'line' | 'dash'; faint?: boolean; own?: boolean } // own: own x scale
-interface Col { key: string; title: string; unit: string; series: Series[]; at: (k: number) => string; ownNote?: string }
+type Series = PSeries; // own: own x scale (the actual overlay of 둘 다)
+interface Col { key: string; title: string; unit: string; series: Series[]; at: (k: number) => string; ownNote?: string; sub?: string }
 
 /** Pixel y of the first (y1) and last (yN) layer centre, measured from the top of the 3D canvas,
  * which shares its top edge with this component. */
@@ -48,6 +50,8 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
   const set = useUI((s) => s.set);
   const coord = useUI((s) => s.coord);
   const act = useMemo(() => (detail.cams && coord !== 'rel' ? centreActual(detail.cams, n) : null), [detail.cams, coord, n]);
+  // 둘 다: [실제 좌표 겹치기] (off by default, this browser)
+  const [absTrace, setAbsTrace] = useState(() => stored('ui.absTrace') === '1');
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 480, h: 400 });
   useLayoutEffect(() => {
@@ -69,30 +73,25 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
     const sFit = Float64Array.from(z, (x) => q[0] + q[1] * (x - zc) + q[2] * (x - zc) ** 2);
     const m = (v: ArrayLike<number>) => movingAvg(v, win);
     const opt = (v: ArrayLike<number>, color: string): Series[] => (ma ? [{ v: m(v), color, kind: 'line' }] : []);
-    // t columns: relative (engine t), actual (centre of the cameras' FP values) or relative + faint actual
+    // t columns follow the coordinate mode (lib/profileSeries); s and θ are Datum-based in every mode
     const tCol = (key: 'tx' | 'ty', title: string, rel: number[], a: Float64Array | undefined, color: string, dark: string): Col => {
-      if (a && coord === 'abs') {
-        return { key, title: `${title} 실제`, unit: 'µm', at: (i) => fmt(a[i], 2),
-          series: [{ v: a, color, kind: 'points' }, ...opt(a, dark), { v: fitLin(a), color: dark, kind: 'dash' }] };
-      }
-      const both = a && coord === 'both';
-      return { key, title, unit: 'µm', at: (i) => (both ? `${fmt(rel[i], 2)} · 실제 ${fmt(a![i], 1)}` : fmt(rel[i], 2)),
-        ownNote: both ? (() => { const [lo, hi] = domain([{ v: a!, color, kind: 'line' }], false); return `실제 ${fmt(lo, 0)}…${fmt(hi, 0)}`; })() : undefined,
-        series: [{ v: rel, color, kind: 'points' }, ...opt(rel, dark), { v: fitLin(rel), color: dark, kind: 'dash' },
-          ...(both ? [{ v: a!, color: dark, kind: 'line', faint: true, own: true } as Series] : [])] };
+      const c = tColumn(coord, title, rel, a ?? null, z, { ma, win, overlay: absTrace, color, dark });
+      const own = c.series.filter((x) => x.own);
+      return { key, title: c.title, unit: 'µm', series: c.series, at: (i) => fmt(c.value(i), 2),
+        ownNote: own.length ? (() => { const [lo, hi] = domain(own, false); return `실제 ${fmt(lo, 0)}…${fmt(hi, 0)}`; })() : undefined };
     };
     return [
       tCol('tx', 't_x (MD)', L.tx, act?.x, '#C25E00', '#7A3B00'),
       tCol('ty', 't_y (CD)', L.ty, act?.y, '#6B3FA0', '#45277A'),
-      { key: 's', title: '배율 s_x·s_y·s̄', unit: 'ppm', at: (i) => `${fmt(s[i], 0)} (x ${fmt(L.sx[i], 0)} · y ${fmt(L.sy[i], 0)})`,
+      { key: 's', title: '배율 s̄ (ppm)', sub: DATUM_ONLY, unit: 'ppm', at: (i) => `${fmt(s[i], 0)} (x ${fmt(L.sx[i], 0)} · y ${fmt(L.sy[i], 0)})`,
         series: [
           { v: L.sx, color: '#2E7D32', kind: 'points', faint: true }, { v: L.sy, color: '#86B98A', kind: 'points', faint: true },
           { v: s, color: '#1B5E20', kind: 'points' }, ...opt(L.sx, '#2E7D32'), ...opt(L.sy, '#86B98A'),
           { v: sFit, color: '#0B3D10', kind: 'dash' }] },
-      { key: 'theta', title: '회전 θ', unit: 'µrad', at: (i) => fmt(L.theta[i], 0),
+      { key: 'theta', title: '회전 θ (µrad)', sub: DATUM_ONLY, unit: 'µrad', at: (i) => fmt(L.theta[i], 0),
         series: [{ v: L.theta, color: '#1F5FBF', kind: 'points' }, ...opt(L.theta, '#123A75'), { v: fitLin(L.theta), color: '#123A75', kind: 'dash' }] },
     ];
-  }, [L, n, ma, win, act, coord]);
+  }, [L, n, ma, win, act, coord, absTrace]);
 
   // layer number → plot y (px): the 3D mapping shifted into the plot area, or an 8 % margin
   const plotH = Math.max(40, size.h - HEAD - FOOT);
@@ -121,12 +120,18 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
     <div className="lp" data-testid="layer-profiles" data-k-y={k != null && k < n ? (yOf(L.layer_idx[k]) + PROFILE_PLOT_TOP).toFixed(1) : undefined}>
       <div className="lp-bar" style={{ height: BAR_H }}>
         <label className="small row" style={{ gap: 4 }}><input type="checkbox" checked={ma} onChange={(e) => setMa(e.target.checked)} /> {win}층 이동평균</label>
-        <span className="small muted" data-testid="profile-ref">{detail.reference.label}</span>
-        <span className="small muted">● 홀 ○ 짝 · 점선 = 적합</span>
         {act && coord === 'both' && (
-          <span className="small muted" data-testid="profile-actual-note">옅은 선 = 실제 궤적은 Datum 만큼 평행이동한 것(모양 동일, 위치만 다름)</span>
+          <label className="small row" style={{ gap: 4 }} title="쓰는 카메라 실제 값 평균을 옅은 선(홀수 실선 · 짝수 점선, 자기 축)으로 겹침">
+            <input type="checkbox" data-testid="abs-trace" checked={absTrace}
+              onChange={(e) => { setAbsTrace(e.target.checked); store('ui.absTrace', e.target.checked ? '1' : '0'); }} /> 실제 좌표 겹치기
+          </label>
         )}
-        {act && coord === 'abs' && <span className="small muted" data-testid="profile-actual-note">t = 쓰는 카메라 평균의 실제 좌표</span>}
+        {/* 둘 다 + overlay: the overlay legend first (the line is clipped at the column width) */}
+        {coord === 'both' && absTrace && act && <span className="small muted" data-testid="profile-actual-note">{OVERLAY_NOTE}</span>}
+        {act && coord === 'abs' && <span className="small muted" data-testid="profile-actual-note">t = {ABS_TITLE} · 쓰는 카메라 평균 · 점선 = 적합(홀짝별 Datum 만큼 평행이동)</span>}
+        <span className="small muted" data-testid="profile-ref">{detail.reference.label}</span>
+        {!(coord === 'both' && absTrace) && <span className="small muted">● 홀 ○ 짝 · 점선 = 적합</span>}
+        <span className="small muted" data-testid="profile-datum-note">배율·회전 = {DATUM_ONLY}</span>
       </div>
       <div ref={box} className="lp-body">
         <div className="lp-axis" style={{ width: AXIS_W, paddingTop: HEAD }}>
@@ -188,7 +193,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, onLayer, onLeave }: {
         ctx.strokeStyle = s.color;
         ctx.globalAlpha = s.faint ? 0.35 : 1;
         ctx.lineWidth = s.kind === 'dash' ? 1.6 : 1.3;
-        ctx.setLineDash(s.kind === 'dash' ? [5, 3] : []);
+        ctx.setLineDash(s.kind === 'dash' ? [5, 3] : s.kind === 'dot' ? [1.5, 2.5] : []);
         ctx.beginPath();
         let started = false;
         for (let i = 0; i < n; i++) {
@@ -229,7 +234,9 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, onLayer, onLeave }: {
   return (
     <div className="lp-col" style={{ width: w }} data-testid={`profile-${c.key}`}>
       <div className="lp-head" style={{ height: head }}>
-        <b>{c.title}</b> <span className="muted">{c.unit}</span>{c.ownNote && <span className="muted small"> · {c.ownNote}</span>}
+        <b title={c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}>{c.title}</b>
+        {c.sub ? <span className="muted small" data-testid="profile-sub" title={DATUM_ONLY}> · Datum 기준</span> : <span className="muted"> {c.unit}</span>}
+        {c.ownNote && <span className="muted small"> · {c.ownNote}</span>}
         <div className="small" style={{ color: show === k ? '#174A97' : '#1C1F24' }}>{show != null && show < n ? `${L.layer_idx[show]}층 ${c.at(show)}` : ' '}</div>
       </div>
       <div style={{ position: 'relative', height: plotH, cursor: 'crosshair' }}
