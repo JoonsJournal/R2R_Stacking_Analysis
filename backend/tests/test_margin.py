@@ -67,3 +67,22 @@ def test_seed_margins_and_grades_are_reproduced():
     m = dataset.margin_summary(data)
     assert m["n_points"] > 50_000 and m["median_pp"] <= 0.0005 and m["p95_pp"] <= 0.0005  # decimal(7,3) rounding
     assert m["margin_median_pp"] == 0 and m["grade_match"] >= 0.99 and m["n_grade"] >= 0.97 * len(rows)
+
+
+def test_a_bar_without_layers_1_to_20_has_no_rate_of_ours():
+    """D2 2.2: the company Datum is layers 1…20 — a segment that starts later (cut at the period start) gets no
+    calculated rate, MARGIN or GRADE, and is left out of the comparison (rc5 regression: it was compared)."""
+    rng = np.random.default_rng(0)
+    n = 60
+    for first in (2, 15, 40):
+        z = np.arange(first, first + n)
+        fp = rng.normal(0, 3, (n, 4, 2))
+        odd = z % 2 == 1
+        en = np.ones((n, 4), bool)
+        L = W = np.full(n, 100.0)
+        mc = margin.compare(fp, odd, z, en, L, W, "Y", np.full((n, 4), 90.0), np.full((n, 4), 90.0))
+        assert np.isnan(mc["lp"]).all() and np.isnan(mc["margin"]).all() and mc["errors"].size == 0, first
+    z = np.arange(1, n + 1)
+    mc = margin.compare(rng.normal(0, 3, (n, 4, 2)), z % 2 == 1, z, np.ones((n, 4), bool), np.full(n, 100.0), np.full(n, 100.0),
+                        "Y", np.full((n, 4), 90.0), np.full((n, 4), 90.0))
+    assert np.isfinite(mc["lp"]).all() and mc["errors"].size == n * 8

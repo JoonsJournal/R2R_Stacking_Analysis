@@ -19,15 +19,19 @@ DATUM_LAYERS = 20
 
 
 def datum(fp: np.ndarray, odd: np.ndarray, layer_no: np.ndarray, enable: np.ndarray, n: int = DATUM_LAYERS) -> np.ndarray:
-    """(2, ch, 2): [odd Datum, even Datum] per point and axis — mean over enabled rows with LAYER_NO ≤ n."""
+    """(2, ch, 2): [odd Datum, even Datum] per point and axis — mean over enabled rows with LAYER_NO ≤ n; all NaN
+    when layer 1 is not among the rows (a bar without layers 1…20 in the period: no rate of ours, left out of
+    the comparison — D2 2.2), NaN where a point has no such row."""
     out = np.zeros((2, fp.shape[1], 2))
+    if not np.any(np.asarray(layer_no) == 1):  # the bar's start is outside the period: its 1…20 are not all here
+        return np.full_like(out, np.nan)
     first = layer_no <= n
     for j, par in enumerate((odd, ~odd)):
         m = (first & par)[:, None] & enable  # (rows, ch)
         cnt = m.sum(axis=0)
         s = (fp * m[:, :, None]).sum(axis=0)
         with np.errstate(invalid="ignore", divide="ignore"):
-            out[j] = np.where(cnt[:, None] > 0, s / np.maximum(cnt, 1)[:, None], 0.0)
+            out[j] = np.where(cnt[:, None] > 0, s / np.maximum(cnt, 1)[:, None], np.nan)
     return out
 
 

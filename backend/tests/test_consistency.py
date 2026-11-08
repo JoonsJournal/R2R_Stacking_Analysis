@@ -191,3 +191,14 @@ def test_playback_and_the_api_n_use_the_same_core(client):
         for k in ("tilt_um_per_layer", "bow_um"):
             assert d40["features"][k] == pytest.approx(d["features"][k], abs=1e-6), (b["uid"], k)
         assert d40["features"]["parity_offset_error_um"] == d["features"]["parity_offset_error_um"]
+
+
+def test_the_load_reproduces_the_company_margin(client):
+    """① 마진율 재현 of the load (segment by segment, D2 2.2) on both sources — the company-scale window has bars
+    cut at its start (no layers 1…20): they get no rate of ours and stay out of the comparison (rc5 regression
+    found on the home company-scale seed: p95 286 %p, GRADE 72 % before the fix)."""
+    from barshape import dataset
+    c, ds, src = client
+    s = dataset.margin_summary(store.get(ds).data)
+    assert s is not None and s["n_points"] > 0
+    assert s["p95_pp"] <= 0.001 and s["grade_match"] >= 0.99, s
