@@ -75,11 +75,11 @@ def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, r
 
 
 def datum_view(layer_idx: np.ndarray, d: np.ndarray, odd: np.ndarray, nom: Nominal, P: np.ndarray,
-               corner_cols: list[int | None] | None, n: int | None) -> tuple:
+               corner_cols: list[int | None] | None, n: int | None, with_features: bool = True) -> tuple:
     """Datum displacements of all m points for N (each layer minus its parity's mean of layers 1…N — the
     same for d relative to any per-parity constant), their decomposition, the 4 canonical corners and every
     index. The official N (20) at load; ④ / ③ exploration with another N calls the same function.
-    Returns (d_all (N, m, 2), d4 (N, 4, 2), params, features)."""
+    Returns (d_all (N, m, 2), d4 (N, 4, 2), params, features — None without with_features)."""
     d = np.asarray(d, dtype=float)
     d_all = d - reference.reference_shift(d, "datum", n, layer_idx, odd)
     params = decompose.layer_params(d_all, P)
@@ -97,6 +97,8 @@ def datum_view(layer_idx: np.ndarray, d: np.ndarray, odd: np.ndarray, nom: Nomin
     if "diag13" not in params:
         params["diag13"] = np.linalg.norm(d4[:, 0] - d4[:, 2], axis=1)
         params["diag24"] = np.linalg.norm(d4[:, 1] - d4[:, 3], axis=1)
+    if not with_features:  # ③ layer heatmap: the layer values only
+        return d_all, d4, params, None
     feats = indices.bar_indices_subsets(layer_idx, params, d4, nom.a, nom.b, nom.layer_pitch_mm, odd)
     return d_all, d4, params, feats
 

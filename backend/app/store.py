@@ -316,6 +316,20 @@ def bar_layers(uid: str, ref: str, n: int | None, key: str) -> dict:
     return out
 
 
+@lru_cache(maxsize=4096)
+def bar_params(uid: str, n: int | None, key: str) -> dict:
+    """The layer values of bar_layers alone (③ layer heatmap): the stored ones at the official N, else
+    pipeline.datum_view without the bar indices."""
+    from barshape import pipeline, reference
+    lay = store.layers[uid]
+    n = reference.datum_n(n)
+    g = bar_geometry(uid)
+    if n == pipeline.DATUM_N or not all(f"d_{c}_x" in lay for c in g["chans"]):
+        return {c: lay[c] for c in pipeline.LAYER_PARAM_COLUMNS}
+    return pipeline.datum_view(np.asarray(lay["layer_idx"]), _d_all(lay, g["chans"]), _odd(lay), g["nom"], g["P"],
+                               g["corner_cols"], n, with_features=False)[2]
+
+
 def _datum_info(g: dict, lay: dict, d_all: np.ndarray | None, li: np.ndarray, odd: np.ndarray, n: int) -> dict:
     """Layers behind the Datum, '기준 불안정' and the deviation from the design stagger (first N layers):
     the load's deviation at N = 20 (bar_features datum_dev_*) moved by the N's own per-parity means."""
@@ -431,8 +445,8 @@ PREFIX_MIN = 10  # fewer layers: no value
 
 @lru_cache(maxsize=128)
 def bar_prefix(uid: str, n: int | None, key: str) -> dict:
-    """④ playback: the indices of the first k layers with the same estimator as the static cards
-    (indices.bar_indices on the Datum displacements, the odd column) — at the last layer exactly the
+    """④ playback: the indices of the first k layers with the same estimators as the static cards
+    (indices.card_indices / overlap_prefixes on the Datum values, the odd column) — at the last layer the
     stored / static values. k = every ⌈n_layers / 150⌉ layers and the last."""
     from barshape import indices
     base = bar_layers(uid, "datum", n, key)
@@ -442,16 +456,15 @@ def bar_prefix(uid: str, n: int | None, key: str) -> dict:
     nl = len(li)
     step = max(1, -(-nl // PREFIX_STEPS))
     ks = sorted({*range(PREFIX_MIN, nl + 1, step), nl}) if nl >= PREFIX_MIN else []
-    keys = ("tilt_um_per_layer", "bow_um", "scale_profile_ppm", "overlap_ratio")
-    out = {"k": [], **{k: [] for k in keys}}
+    keys = ("tilt_um_per_layer", "bow_um", "scale_profile_ppm")
+    out = {"k": [int(k) for k in ks], **{k: [] for k in keys}}
     nom = g["nom"]
-    for k in ks:
-        p = {c: np.asarray(v)[:k] for c, v in base["params"].items()}
-        f = indices.bar_indices(li[:k], p, base["d"][:k], nom.a, nom.b, nom.layer_pitch_mm, base["odd"][:k])
-        out["k"].append(int(k))
+    params = {c: np.asarray(base["params"][c]) for c in ("tx", "ty", "sx", "sy")}
+    for k in ks:  # the static cards' fits without SE / CI / label (indices.card_indices)
+        f = indices.card_indices(li[:k], {c: v[:k] for c, v in params.items()}, base["odd"][:k])
         for c in keys:
-            v = f.get(c)
-            out[c].append(None if v is None or not np.isfinite(v) else float(v))
+            out[c].append(float(f[c]) if np.isfinite(f[c]) else None)
+    out["overlap_ratio"] = indices.overlap_prefixes(np.asarray(base["d"]), nom.a, nom.b, ks)
     return out
 
 

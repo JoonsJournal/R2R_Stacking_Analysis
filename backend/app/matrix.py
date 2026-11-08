@@ -406,7 +406,7 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
     for DB bars grade / margin_min (layer_quality, not the Datum's N). mode odd/even blanks the other
     layers. values[k][j] = value of bar k at layer number j+1 (None where the bar has no layer).
     """
-    from .store import bar_layers
+    from .store import bar_params
     key = ("roll-layers", eq, product, roll_id, param, mode, ref, n, store.key)
     if key in store.agg:
         return store.agg[key]
@@ -437,7 +437,7 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
             col[z - 1] = v
             values.append([None if not np.isfinite(x) else round(float(x), 3) for x in col])
             continue
-        pr = bar_layers(r.uid, ref, n, store.key)["params"]
+        pr = bar_params(r.uid, n, store.key)
         if param == "t":
             v = np.hypot(pr["tx"], pr["ty"])
         elif param == "s":

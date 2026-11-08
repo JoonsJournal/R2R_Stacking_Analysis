@@ -202,6 +202,26 @@ def _moving_mean(x: np.ndarray, w: int) -> np.ndarray:
     return (c[w:] - c[:-w]) / w
 
 
+def _parity_design(z: np.ndarray, odd: np.ndarray | None) -> tuple[np.ndarray, np.ndarray, float] | None:
+    """[1, u, u², s, s·u] of parity_indices, s and half; None when a parity has < 3 layers."""
+    s = _parity_sign(z, odd)
+    if not ((s > 0).sum() >= 3 and (s < 0).sum() >= 3):
+        return None
+    u, _, half = _centered(z)
+    return np.column_stack([np.ones(len(z)), u, u**2, s, s * u]), s, half
+
+
+def parity_alternation(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, odd: np.ndarray | None = None) -> np.ndarray:
+    """parity_indices' fitted alternating part (n, 2) alone — no SE / CI (④ playback prefixes)."""
+    z = np.asarray(z, dtype=float)
+    des = _parity_design(z, odd)
+    if des is None:
+        return np.zeros((len(z), 2))
+    V = des[0]
+    coef = _coef_cov(V, np.stack([tx, ty], axis=1))[0]
+    return V[:, 3:] @ coef[3:]
+
+
 def parity_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, odd: np.ndarray | None = None) -> tuple[dict, np.ndarray]:
     """Parity offset error and Zigzag from the alternating component of c(z) (D2 §3.3).
 
@@ -213,9 +233,9 @@ def parity_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, odd: np.ndarra
     """
     z = np.asarray(z, dtype=float)
     out: dict = {}
-    s = _parity_sign(z, odd)
     n = len(z)
-    if not ((s > 0).sum() >= 3 and (s < 0).sum() >= 3):  # odd-only / even-only subsets
+    des = _parity_design(z, odd)
+    if des is None:  # odd-only / even-only subsets
         _nan_vector(out, "parity_offset_error_um", "parity_offset_error_dir_deg")
         _nan_vector(out, "zigzag_um_per_100", "zigzag_dir_deg")
         for ax in "xy":
@@ -227,8 +247,7 @@ def parity_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, odd: np.ndarra
             out[f"parity_offset_error_{ax}_reg_um"] = float("nan")
         out["zigzag_alt_rms_um"] = float("nan")
         return out, np.zeros((n, 2))
-    u, _, half = _centered(z)
-    V = np.column_stack([np.ones(n), u, u**2, s, s * u])
+    V, s, half = des
     Y = np.stack([tx, ty], axis=1)
     coef, cov = _coef_cov(V, Y)  # coef (5, 2); cov blocks [x(5), y(5)]
     p = V.shape[1]
@@ -376,6 +395,43 @@ def overlap_indices(d: np.ndarray, a: float, b: float) -> dict:
         "overlap_ratio": float(inter.area / nominal) if inter is not None else 0.0,
         "union_to_nominal": float(hull.area / nominal),
     }
+
+
+def card_indices(z: np.ndarray, params: dict, odd: np.ndarray | None = None) -> dict:
+    """Tilt · Bow · Scale-profile of one layer set with the estimators of bar_indices (same fits, same
+    parity removal) but no SE / CI / label — the ④ playback prefixes (store.bar_prefix)."""
+    z = np.asarray(z, dtype=float)
+    tx, ty = np.asarray(params["tx"], dtype=float), np.asarray(params["ty"], dtype=float)
+    alt = parity_alternation(z, tx, ty, odd)
+    t = np.stack([tx - alt[:, 0], ty - alt[:, 1]], axis=1)
+    g = _coef_cov(np.vander(z - z.mean(), 2, increasing=True), t)[0][1, :]
+    u, _, half = _centered(z)
+    V = np.vander(u, 3, increasing=True)
+    h = _coef_cov(V, t)[0][2, :]
+    k_bow = (z.max() - z.min() + 1) ** 2 / 4.0 / half**2
+    s = (np.asarray(params["sx"], dtype=float) + np.asarray(params["sy"], dtype=float)) / 2.0
+    return {"tilt_um_per_layer": float(np.linalg.norm(g)), "bow_um": float(np.linalg.norm(h) * k_bow),
+            "scale_profile_ppm": float(-_coef_cov(V, s)[0][2, 0])}
+
+
+def overlap_prefixes(d: np.ndarray, a: float, b: float, ks: list[int]) -> list[float]:
+    """overlap_ratio of the first k layers for each k in ks (ascending): overlap_indices' running intersection."""
+    p = arms(a, b)
+    nominal = 4 * a * b
+    xs = p[None, :, 0] + d[:, :, 0]
+    ys = p[None, :, 1] + d[:, :, 1]
+    out, inter, want = [], None, iter(ks)
+    k_next = next(want, None)
+    for k in range(len(d)):
+        if inter is None or not inter.is_empty:
+            q = Polygon(np.stack([xs[k], ys[k]], axis=1))
+            if not q.is_valid:
+                q = q.buffer(0)
+            inter = q if inter is None else inter.intersection(q)
+        while k_next is not None and k_next == k + 1:
+            out.append(float(inter.area / nominal))
+            k_next = next(want, None)
+    return out
 
 
 def classify(f: dict, th: dict | None = None) -> tuple[str, list[str], list[str]]:

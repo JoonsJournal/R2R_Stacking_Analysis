@@ -8,6 +8,7 @@ Runs the real API in-process against the company-scale test table log.BarsData_s
   bar_open      ④ GET /bar of one bar, first request (official N = 20)
   bar_explore   ④ GET /bar?n=40, first request (exploration N)
   heat_explore  ③ GET /roll_layers?param=tx&n=40 of the roll with the most bars of one equipment's day
+                (--heat-equip, default EQ091: roll R09107543 has 31 bars inside the day)
   prefix        ④ GET /bar/prefix (cumulative indices for playback), first request — when the API exists
 Limits (2026-11-08, user): load ≤ baseline + 10 %, bar_open ≤ 0.5 s, bar_explore ≤ 1.5 s,
 heat_explore (≈ 30 bars) ≤ 2 s, prefix ≤ 2 s. The SA password is read from docker/.env into this process only.
@@ -41,6 +42,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=11433)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--heat-equip", default="EQ091")
     a = ap.parse_args()
     tmp = Path(tempfile.mkdtemp(prefix="r2r_bench_cons_"))
     cfg = tmp / "config"
@@ -107,7 +109,7 @@ def main() -> None:
         s, r = timed(c, f"/bar/prefix?dataset={ds}&uid={bar['uid']}")
         out["prefix_s"] = round(s, 3) if r.status_code == 200 else None
         # ③: the roll with the most bars of one equipment's day
-        eq = eqs[0]["equip_id"]
+        eq = a.heat_equip
         _, dsd = load(c, *DAY, equips=[eq])
         m = c.get(f"/equipments/{eq}/matrix?dataset={dsd}").json()
         row = max(m["rows"], key=lambda r: r["n_valid"])
