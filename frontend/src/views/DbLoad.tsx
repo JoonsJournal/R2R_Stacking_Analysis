@@ -5,6 +5,7 @@ import { api, ApiError, type Catalog, type DatasetInfo, type DbFilter, type DbPr
 import { LoadState } from '../components/LoadState';
 import { ConfirmDialog } from '../components/Notice';
 import { useAsync } from '../hooks';
+import { knownSite } from '../lib/sites';
 import { store, stored } from '../lib/nav';
 import { readForm, saveForm } from '../lib/dbForm';
 import { LAG_MIN, nextHour, parseInput, preset, PRESETS, type PresetKind } from '../lib/period';
@@ -34,7 +35,7 @@ export default function DbLoad() {
   const [sitesRes, sitesErr, , sitesRetry] = useAsync(() => api.sites(), []);
   const [siteId, setSiteId] = useState<string | null>(null);
   const site: Site | undefined = sitesRes?.sites.find((s) => s.id === siteId);
-  useEffect(() => { if (sitesRes && !siteId) setSiteId(stored('db.site') ?? sitesRes.default ?? sitesRes.sites[0]?.id ?? null); }, [sitesRes, siteId]);
+  useEffect(() => { if (sitesRes && !siteId) setSiteId(knownSite(sitesRes)); }, [sitesRes, siteId]); // only a configured site
   const [st, setSt] = useState<SiteStatus | null>(null);
   const [stBusy, setStBusy] = useState(false);
   const siteNow = useRef<string | null>(null); // an answer for a site no longer chosen is dropped
