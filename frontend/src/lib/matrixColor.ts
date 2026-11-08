@@ -9,14 +9,13 @@ const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2),
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const css = (c: RGB) => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
 
-export const SEQ_STOPS = ['#FFF4E5', '#F2A65A', '#8A3B00'];
-export const DIV_STOPS = ['#1F5FBF', '#FFFFFF', '#B91C1C'];
+import { COMPARE_COLORS, DIV_STOPS, NONE_COLOR, SEQ_STOPS, SHAPE_COLORS } from './palette';
+export { COMPARE_COLORS, DIV_STOPS, SEQ_STOPS };
 const SEQ = SEQ_STOPS.map(hex);
 const DIV = DIV_STOPS.map(hex);
 const WHITE: RGB = [255, 255, 255];
-const NA = '#EEF0F3';
+const NA = NONE_COLOR;
 export const NG_FILL = 'rgba(156,163,175,0.35)';
-export const COMPARE_COLORS = ['#B91C1C', '#C25E00', '#1F5FBF', '#0F766E', '#6B3FA0'];
 
 export type { RangeMode } from './analysisSettings';
 import type { RangeMode } from './analysisSettings';
@@ -63,7 +62,7 @@ const shapeCache = new Map<string, RGB>();
 function shapeRgb(shape: string): RGB {
   let c = shapeCache.get(shape);
   if (!c) {
-    const v = SHAPE_COLOR[shape] ?? '#9AA3AF';
+    const v = SHAPE_COLOR[shape] ?? SHAPE_COLORS[shape] ?? NONE_COLOR;
     const m = /^var\((--[^)]+)\)$/.exec(v);
     const h = m ? getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() : v;
     c = /^#[0-9a-f]{6}$/i.test(h) ? hex(h) : [154, 163, 175];

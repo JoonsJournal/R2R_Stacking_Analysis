@@ -12,6 +12,7 @@ import { isOdd, oddArray } from '../../lib/parity';
 import { store, stored } from '../../lib/nav';
 import { ABS_TITLE, DATUM_ONLY, keepMask, keptFit, keptMA, OVERLAY_NOTE, type PSeries, tColumn } from '../../lib/profileSeries';
 import { K_COLOR } from '../../lib/geometry';
+import { AXIS, ROT } from '../../lib/palette';
 import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
@@ -83,15 +84,15 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
         ownNote: own.length ? (() => { const [lo, hi] = domain(own, false); return `실제 ${fmt(lo, 0)}…${fmt(hi, 0)}`; })() : undefined };
     };
     return [
-      tCol('tx', 't_x (MD)', L.tx, act?.x, '#C25E00', '#7A3B00'),
-      tCol('ty', 't_y (CD)', L.ty, act?.y, '#6B3FA0', '#45277A'),
+      tCol('tx', 't_x (MD)', L.tx, act?.x, AXIS.md, AXIS.mdDark),
+      tCol('ty', 't_y (CD)', L.ty, act?.y, AXIS.cd, AXIS.cdDark),
       { key: 's', title: '배율 s̄ (층값, ppm)', sub: DATUM_ONLY, unit: 'ppm', at: (i) => `${fmt(s[i], 0)} (x ${fmt(L.sx[i], 0)} · y ${fmt(L.sy[i], 0)})`,
         series: [
           { v: L.sx, color: '#2E7D32', kind: 'points', faint: true }, { v: L.sy, color: '#86B98A', kind: 'points', faint: true },
           { v: s, color: '#1B5E20', kind: 'points' }, ...opt(L.sx, '#2E7D32'), ...opt(L.sy, '#86B98A'),
           { v: sFit, color: '#0B3D10', kind: 'dash' }] },
       { key: 'theta', title: '회전 θ (µrad)', sub: DATUM_ONLY, unit: 'µrad', at: (i) => fmt(L.theta[i], 0),
-        series: [{ v: L.theta, color: '#1F5FBF', kind: 'points' }, ...opt(L.theta, '#123A75'), { v: fitLin(L.theta), color: '#123A75', kind: 'dash' }] },
+        series: [{ v: L.theta, color: ROT.color, kind: 'points' }, ...opt(L.theta, ROT.dark), { v: fitLin(L.theta), color: ROT.dark, kind: 'dash' }] },
     ];
   }, [L, n, ma, win, act, coord, absTrace, keep]);
 

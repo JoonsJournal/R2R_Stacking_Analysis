@@ -1,14 +1,17 @@
-/* Colour tokens from docs/wire_03_roll (design v0.2 §8.1: same colour = same meaning). */
+/* Colour tokens from docs/wire_03_roll (design v0.2 §8.1: same colour = same meaning) — mirrors lib/palette.ts (#13). */
 :root {
   --accent: #1F5FBF;
   --accent-dark: #174A97;
   --accent-bg: #E8EFFB;
 
+  --axis-md: #C25E00; /* MD on the 3D axes, t_x and the layer detail */
+  --axis-cd: #1F5FBF; /* CD on the 3D axes, t_y and the layer detail */
   --c-tilt: #C25E00;
   --c-bow: #6B3FA0;
-  --c-zigzag: #0F766E;
+  --c-zigzag: #78350F;
   --c-scale: #2E7D32;
   --c-suspect: #6B7280;
+  --none: #C8CDD3; /* 값 없음, one grey everywhere */
 
   --st-ok: #2E7D32;
   --st-ok-bg: #CDE8CF;
@@ -29,5 +32,5 @@
   --font: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', system-ui, -apple-system, sans-serif; /* system fonts only (offline network) */
 }
 :root { --ng: #7C3AED; --ng-bg: rgba(156, 163, 175, .45); }
-/* grades A–E (lib/grade.ts GRADE_COLORS): same colour for the DB's E (slope fail) and ours (rate < 0) */
-:root { --grade-a: #2E7D32; --grade-b: #8BC34A; --grade-c: #FBC02D; --grade-d: #F57C00; --grade-e: #D32F2F; --grade-none: #9AA3AF; }
+/* grades A–E (lib/grade.ts GRADE_COLORS): E = the DB's GRADE 5 (경사 불량) only */
+:root { --grade-a: #2E7D32; --grade-b: #8BC34A; --grade-c: #FBC02D; --grade-d: #F57C00; --grade-e: #D32F2F; --grade-none: #C8CDD3; }

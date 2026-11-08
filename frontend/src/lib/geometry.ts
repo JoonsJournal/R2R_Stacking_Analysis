@@ -8,7 +8,7 @@ import type { Pt } from './stats';
 export const CORNERS = ['l1', 'l2', 'l3', 'l4'] as const; // engine displacement columns: TL, TR, BR, BL
 /** Highlight colour of the selected layer k (3D ring and profile lines); distinct from data colours. */
 export const K_COLOR = '#00A3FF';
-export const CORNER_COLORS = ['#1F5FBF', '#C25E00', '#0F766E', '#6B3FA0'];
+export { CORNER_COLORS } from './palette';
 export const TRIS_PER_LAYER = 12;
 
 export function leverArms(a: number, b: number): Pt[] {

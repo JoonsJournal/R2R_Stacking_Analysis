@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { BarDetail } from '../../api';
 import { colorAt, type ColorSpec, type RGB, SUSPECT } from '../../lib/colors';
+import { AXIS } from '../../lib/palette';
 import { lightMode, rendererName } from '../../lib/gpu';
 import {
   buildSlabPositions, CORNER_COLORS, cornerArms, K_COLOR, layerPitchMm, layerY, type ParityOffset, planCorners, stackHeight,
@@ -303,7 +304,7 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, keep
 
 // Scene axes: x = MD, y = height (layers), z = −CD. The direction marks are 3D objects (shaft +
 // cone + label at the tip), so they turn with the camera; no screen-fixed glyph arrows.
-const AXIS_COLOR = { md: '#C25E00', cd: '#1F5FBF', z: '#5B6470' };
+const AXIS_COLOR = { md: AXIS.md, cd: AXIS.cd, z: AXIS.z }; // lib/palette (the same on the profiles and the layer detail)
 const UP = new THREE.Vector3(0, 1, 0);
 
 function Arrow({ from, dir, len, color, label, testId }: {

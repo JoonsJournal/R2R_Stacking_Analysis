@@ -4,6 +4,7 @@
 // A rate below 0 % (the arrow leaves its box) is shown apart from GRADE: '허용 상자 밖'.
 
 import type { BarDetail } from '../api';
+import { NONE_COLOR } from './palette';
 
 export type Grade = 'A' | 'B' | 'C' | 'D' | 'E';
 export type GradeSource = 'db' | 'calc';
@@ -11,7 +12,7 @@ export const GRADES: Grade[] = ['A', 'B', 'C', 'D', 'E'];
 
 /** Fill colours (also tokens --grade-a … --grade-e / --grade-none in styles/tokens.css). */
 export const GRADE_COLORS: Record<Grade | 'none', string> = {
-  A: '#2E7D32', B: '#8BC34A', C: '#FBC02D', D: '#F57C00', E: '#D32F2F', none: '#9AA3AF',
+  A: '#2E7D32', B: '#8BC34A', C: '#FBC02D', D: '#F57C00', E: '#D32F2F', none: NONE_COLOR,
 };
 
 /** The DB's GRADE value (1–5, or a letter) → A–E; null when empty or unknown. */

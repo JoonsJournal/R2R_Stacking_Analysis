@@ -16,7 +16,7 @@ describe('grades', () => {
     expect(gradeMeaning('D', 'calc')).toBe('D · 계산: C 하한 미만');
     expect(E_LEGEND).toBe('E · DB: 경사 불량');
     expect(gradeColor('E')).toBe(gradeColor('E')); // one colour
-    expect(gradeColor(null)).toBe('#9AA3AF');
+    expect(gradeColor(null)).toBe('#C8CDD3'); // the one 'no value' grey (lib/palette)
   });
   it('a layer: the DB GRADE first (source db), else ours (stored A–D, source calc); file bars none', () => {
     const margin = { margin_calc: [95, -3], grade_calc: [2, 4], A: [97, 97], B: [94, 94], C: [90, 90] } as never;

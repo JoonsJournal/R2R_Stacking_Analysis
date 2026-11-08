@@ -1,6 +1,7 @@
 import type { RangeMode } from './analysisSettings';
 import { appSettings } from './appSettings';
 import { layerScale } from './layerScale';
+import { DIV_STOPS, SEQ_STOPS, SUSPECT_COLOR } from './palette';
 import type { BarDetail, LayerSeries } from '../api';
 import { barLimits, type Grade, GRADE_COLORS, type GradeSource, layerGrade, marginRgb } from './grade';
 import type { LayerColor } from '../store';
@@ -10,12 +11,10 @@ export type RGB = [number, number, number];
 const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-const NEG = hex('#1F5FBF');
-const MID = hex('#E6E8EC');
-const POS = hex('#C2410C');
-const SEQ_LO = hex('#E6E8EC');
-const SEQ_HI = hex('#C25E00');
-export const SUSPECT = hex('#6B7280');
+// the ③ ramps (lib/palette, #13): one sequential and one diverging ramp on every screen
+const [NEG, MID, POS] = DIV_STOPS.map(hex);
+const SEQ = SEQ_STOPS.map(hex);
+export const SUSPECT = hex(SUSPECT_COLOR);
 
 export const SMOOTH_WINDOW = 31; // default of the view setting ma (lib/viewSettings)
 
@@ -97,7 +96,8 @@ export function colorAt(spec: ColorSpec, v: number): RGB {
     const t = Math.max(-1, Math.min(1, v / spec.vmax));
     return t < 0 ? mix(MID, NEG, -t) : mix(MID, POS, t);
   }
-  return mix(SEQ_LO, SEQ_HI, Math.max(0, Math.min(1, v / spec.vmax)));
+  const t = Math.max(0, Math.min(1, v / spec.vmax));
+  return t < 0.5 ? mix(SEQ[0], SEQ[1], t * 2) : mix(SEQ[1], SEQ[2], (t - 0.5) * 2);
 }
 
 export function cssColor(c: RGB): string {
@@ -105,8 +105,7 @@ export function cssColor(c: RGB): string {
 }
 
 
-// Ribbon tile colours (wire_03): ok → caution → warning
-const OK_BG = hex('#CDE8CF'), CA_BG = hex('#FFD4A3'), WA_BG = hex('#F2A48C'), WA_DEEP = hex('#E07A5F');
+// caution / warning status of a bar index (③ cards)
 export type Status = 'ok' | 'caution' | 'warning' | 'na';
 export interface Limits { caution: number; warning: number; abs?: boolean; lower?: boolean }
 
@@ -115,14 +114,4 @@ export function status(v: number | null, lim: Limits): Status {
   const x = lim.abs ? Math.abs(v) : v;
   if (lim.lower) return x <= lim.warning ? 'warning' : x <= lim.caution ? 'caution' : 'ok';
   return x >= lim.warning ? 'warning' : x >= lim.caution ? 'caution' : 'ok';
-}
-
-export function tileColor(v: number | null, lim: Limits): string {
-  if (v == null || !isFinite(v)) return '#EEF0F3';
-  let x = lim.abs ? Math.abs(v) : v;
-  let { caution, warning } = lim;
-  if (lim.lower) { x = -x; caution = -caution; warning = -warning; }
-  if (x < caution) return cssColor(mix(mix(OK_BG, hex('#E4F2E5'), 0.5), OK_BG, Math.max(0, x / caution)));
-  if (x < warning) return cssColor(mix(CA_BG, mix(CA_BG, WA_BG, 0.4), (x - caution) / (warning - caution)));
-  return cssColor(mix(WA_BG, WA_DEEP, Math.min(1, (x - warning) / Math.max(1e-9, Math.abs(warning)))));
 }

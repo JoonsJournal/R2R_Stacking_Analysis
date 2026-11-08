@@ -31,7 +31,7 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
     <section className="panel" aria-label="풀링 프로파일 추세">
       <div className="row">
         <span className="panel-title">풀링 프로파일 추세 · 연속 {k}개 bar 이동창</span>
-        <span className="panel-sub">같은 모델·epoch·롤 안의 bar 층 프로파일을 평균(NG·층수 불일치 제외)해 단일 bar 검출 한계(~44 ppm) 아래의 경향을 본다 · 띠 = 95% CI (HAC) · ● 확정 |t|&gt;3 · ○ 약한 신호</span>
+        <span className="panel-sub">같은 모델·epoch·롤 안의 bar 층 프로파일을 평균(NG·층수 불일치 제외)해 단일 bar 검출 한계(~44 ppm) 아래의 경향을 본다 · 띠 = 95% CI (HAC) · ● 확정 t 값 &gt; 3 · ○ 약한 신호</span>
         <div className="row" style={{ marginLeft: 'auto' }}>
           <select className="select sm" value={pm} onChange={(e) => setPm(e.target.value)} aria-label="풀링 지수">
             {Object.entries(POOLED_LABEL).map(([key, l]) => <option key={key} value={key}>{l}</option>)}
@@ -44,13 +44,13 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
       </div>
       <div className="row small">
         <span className="chip">확정 창 {nConf}/{wins.length}</span>
-        {best && <span className="chip">최대 |t|: {label(best.index_from)}–{label(best.index_to)} → {fmt(best.value, 1)} {pooled?.unit} (95% CI {fmt(best.ci95_lo, 1)}…{fmt(best.ci95_hi, 1)}, t={fmt(best.t, 1)})</span>}
+        {best && <span className="chip">최대 t 값: {label(best.index_from)}–{label(best.index_to)} → {fmt(best.value, 1)} {pooled?.unit} (95% CI {fmt(best.ci95_lo, 1)}…{fmt(best.ci95_hi, 1)}, t={fmt(best.t, 1)})</span>}
       </div>
       <div style={{ height: 200 }}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -4 }}>
             <CartesianGrid stroke="#EEF0F3" />
-            <XAxis dataKey="x" type="number" domain={[first, last]} tick={{ fontSize: 10 }} allowDecimals={false} label={{ value: '창 중심 (적층 순서)', fontSize: 10, position: 'insideBottomRight', dy: 8 }} />
+            <XAxis dataKey="x" type="number" domain={[first, last]} reversed tick={{ fontSize: 10 }} allowDecimals={false} label={{ value: '창 중심 (적층 순서)', fontSize: 10, position: 'insideBottomRight', dy: 8 }} />
             <YAxis tick={{ fontSize: 10 }} width={48} label={{ value: pooled?.unit ?? '', angle: -90, position: 'insideLeft', fontSize: 10, dx: 12 }} />
             <Tooltip formatter={(v) => (Array.isArray(v) ? v.map((x) => fmt(Number(x), 1)).join(' … ') : fmt(Number(v), 1))}
               labelFormatter={(_, p) => (p?.[0]?.payload?.label as string) ?? ''} />
