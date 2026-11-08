@@ -27,6 +27,7 @@ def client(tmp_path, tmp_path_factory, monkeypatch):
     seeded()
     site_yaml(tmp_path)
     d = json.loads((tmp_path / "sites.yaml").read_text(encoding="utf-8"))
+    d["sites"]["test"]["cache"] = False  # these tests swap query.preview to drive the job; the cache path is test_cache.py
     d["sites"]["scale"] = {**d["sites"]["test"], "table": "log.BarsData_scale"}
     d["sites"]["fixed"] = {**d["sites"]["test"], "rows_per_s": 12345}
     (tmp_path / "sites.yaml").write_text(json.dumps(d), encoding="utf-8")

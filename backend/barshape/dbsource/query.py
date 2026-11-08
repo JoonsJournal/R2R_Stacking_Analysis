@@ -98,6 +98,16 @@ def pairs_sql(site: Site, f: Filter) -> tuple[str, list]:
     return f"SELECT {e_c}, {r_c}, COUNT(*) FROM {table(site)} WHERE {' AND '.join(where)} GROUP BY {e_c}, {r_c}", params
 
 
+def rolls_span_sql(site: Site, f: Filter, gap_minutes: float = 180.0) -> tuple[str, list]:
+    """rolls_sql with each pair's first and last time — pieces of one roll read from the DB and from the
+    cache are joined across a run boundary by the same idle-gap rule (dbsource.cache.preview)."""
+    where, params = _filters(site, f, f.t_from, f.t_to)
+    e_c, r_c, tc = ident(site.col("equip_name")), ident(site.col("roll")), ident(site.col("time"))
+    inner = (f"SELECT {e_c} AS e, {r_c} AS r, {tc} AS t, CASE WHEN DATEDIFF(second, LAG({tc}) OVER (PARTITION BY {e_c}, {r_c} "
+             f"ORDER BY {tc}), {tc}) > %s THEN 1 ELSE 0 END AS brk FROM {table(site)} WHERE {' AND '.join(where)}")
+    return f"SELECT e, r, COUNT(*), SUM(brk), MIN(t), MAX(t) FROM ({inner}) AS x GROUP BY e, r", [int(gap_minutes * 60), *params]
+
+
 def count_sql(site: Site, f: Filter) -> tuple[str, list]:
     """Rows of the period, their time range, equipments and BarsDataIndex range (Time-leading index)."""
     where, params = _filters(site, f, f.t_from, f.t_to)
@@ -220,12 +230,13 @@ class Preview:
     n_rolls_exact: bool = False
     windows: list[tuple] = field(default_factory=list)  # roll complete: (equip, roll, first, last, rows, min idx, max idx)
     timings: dict = field(default_factory=dict)  # stage → seconds
+    cache: dict | None = None  # cache.preview: {pct, slices, cached_slices, cache_rows, db_rows, ignored}
 
     def public(self) -> dict:
         return {"rows": self.rows, "rows_time": self.rows_time, "t_min": self.t_min.isoformat() if self.t_min else None,
                 "t_max": self.t_max.isoformat() if self.t_max else None, "n_equips": self.n_equips,
                 "n_rolls": self.n_rolls, "n_rolls_exact": self.n_rolls_exact, "est_bytes": self.est_bytes,
-                "timings": {k: round(v, 3) for k, v in self.timings.items()}}
+                "timings": {k: round(v, 3) for k, v in self.timings.items()}, "cache": self.cache}
 
 
 def preview(cur, site: Site, f: Filter, on_stage=None, cancelled=None, exact_rolls: bool = True) -> Preview:

@@ -118,7 +118,16 @@ export interface DbPreview {
   rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number;
   rows_time?: number; n_rolls_exact?: boolean; timings?: Record<string, number>; over_warn?: boolean; warn_rows?: number;
   estimate?: { expected_s: number; rows_per_s: number; rows_per_s_source: string; parts_s: { login: number; aggregate: number; download: number; process?: number } };
+  cache?: CacheUse | null; // the site's DB row cache (time cut): slices kept, rows still to read from the DB
 }
+/** Periodic collection into the cache (sites.yaml auto_collect, off by default). */
+export interface CollectState {
+  enabled: boolean; every_minutes: number; last_round?: string; last_ok?: string; ago_min?: number; last_result?: string;
+  rows?: number; slices?: number; error?: (ErrorInfo & { detail: string }) | null;
+}
+/** A preview / load through the server's DB row cache (10-min slices). */
+export interface CacheUse { pct: number; slices: number; cached_slices: number; cache_rows: number; db_rows: number; db_read?: number; slices_written?: number; ignored: string | null }
+export interface CacheStatus { site: string; enabled: boolean; days: number; ignored: string | null; slices: number; rows: number; disk_bytes: number; first: string | null; last: string | null }
 export interface PreviewJob {
   job_id: string; status: 'running' | 'done' | 'failed' | 'cancelled'; stage: string; progress: number; elapsed_s: number;
   stages: { key: string; title: string; state: 'done' | 'running' | 'pending'; elapsed_s: number | null }[];
@@ -211,6 +220,7 @@ export interface LoadSummary {
   equip_products: EquipProductRow[]; conflicts: Conflict[]; quarantined: FileRow[]; duplicates: FileRow[]; ignored: FileRow[];
   cancelled?: boolean; uploaded_at?: string; dataset_id?: string | null; merge?: MergeCount | null; split?: TimeSplit | null;
   margin_check?: { n_points: number; median_pp: number; p95_pp: number; margin_median_pp: number | null; grade_match: number | null; n_grade: number; auto_bars: number } | null;
+  cache?: CacheUse | null;
 }
 /** DB load: where the time went — 다운로드 (DB 연결 · 미리보기 · 조회) vs 분석 (정규화 onwards). */
 export interface TimeSplit { download_s: number; analysis_s: number }
@@ -220,7 +230,7 @@ export interface LoadRecord {
   source: 'file' | 'db'; site: string | null; filter: { from: string; to: string; equips: string[]; models: string[]; boundary: string } | null;
   merge: MergeCount | null; elapsed_s: number | null; split: TimeSplit | null; n_valid_bars: number | null; n_ng_segments: number | null;
   n_layer_mismatch: number | null; n_duplicates: number | null; n_already_loaded: number | null; n_equipments: number;
-  margin_check: LoadSummary['margin_check']; n_warnings: number; warnings: string[];
+  margin_check: LoadSummary['margin_check']; cache?: CacheUse | null; n_warnings: number; warnings: string[];
 }
 export interface JobSnapshot {
   job_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; stage: string;
@@ -343,13 +353,15 @@ export const api = {
   sites: () => request('GET', '/sites').then((r) => r.json() as Promise<{ default: string | null; sites: Site[]; config_dir: string }>),
   siteStatus: (id: string, refresh = false) => request('GET', `/sites/${encodeURIComponent(id)}/status${refresh ? '?refresh=true' : ''}`, {}, null)
     .then((r) => r.json() as Promise<SiteStatus>),
+  cacheStatus: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/cache`).then((r) => r.json() as Promise<CacheStatus>),
+  cacheClear: (id: string) => send<CacheStatus>('DELETE', `/sites/${encodeURIComponent(id)}/cache`),
   catalog: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/catalog`).then((r) => r.json() as Promise<Catalog>),
   catalogWide: (id: string, days = 1) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/catalog_jobs?days=${days}`),
   catalogJob: (job: string) => request('GET', `/catalog_jobs/${job}`).then((r) => r.json() as Promise<{ status: string; elapsed_s: number; result: Catalog | null; error_info: { detail: string } | null }>),
   preview: (id: string, f: DbFilter) => send<DbPreview>('POST', `/sites/${encodeURIComponent(id)}/preview`, f),
   ping: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/ping`, {}, 20_000).then((r) => r.json() as Promise<{
     ok: boolean; rtt_ms: number | null; at: string; error: string | null; reachable?: boolean; logins: number;
-    last_sql: { ms: number; at: string; what: string } | null; login_ms: number | null }>),
+    last_sql: { ms: number; at: string; what: string } | null; login_ms: number | null; collect?: CollectState }>),
   previewStart: (id: string, f: DbFilter) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/preview_jobs`, f),
   previewStatus: (job: string) => request('GET', `/preview_jobs/${job}`).then((r) => r.json() as Promise<PreviewJob>),
   previewCancel: (job: string) => send<PreviewJob>('POST', `/preview_jobs/${job}/cancel`),

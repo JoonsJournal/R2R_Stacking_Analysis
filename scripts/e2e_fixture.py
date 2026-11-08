@@ -79,7 +79,7 @@ def db_site(cfg: Path) -> None:
             "user": "sa", "cafile": str(ca) if ca.exists() else None, "validate_host": False}
     # merge e2e: "merge" reads the copy it appends to, "test2" plays another site (same server)
     (cfg / "sites.yaml").write_text(json.dumps({"default_site": "test", "sites": {
-        "test": base, "merge": {**base, "name": "병합테스트DB", "table": "log.BarsData_e2e"},
+        "test": base, "merge": {**base, "name": "병합테스트DB", "table": "log.BarsData_e2e", "cache": False},  # rows appended with old times
         "test2": {**base, "name": "다른사이트DB", "country": "PH", "tz": "Asia/Manila"},
         # error messages: nothing listens on port 1 (a dead server)
         "closed": {**base, "name": "닫힌포트DB", "port": 1, "login_timeout": 2}}}), encoding="utf-8")

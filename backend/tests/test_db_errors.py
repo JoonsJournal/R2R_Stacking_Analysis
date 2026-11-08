@@ -44,6 +44,7 @@ def client(tmp_path, monkeypatch):
     seeded()
     site_yaml(tmp_path)
     d = json.loads((tmp_path / "sites.yaml").read_text(encoding="utf-8"))
+    d["sites"]["test"]["cache"] = False  # these tests swap query.preview to drive the job; the cache path is test_cache.py
     mod = seed_module()
     d["sites"]["reader"] = {**d["sites"]["test"], "user": mod.READER, "table": "log.BarsData_scale"}
     d["sites"]["closed"] = {**d["sites"]["test"], "port": 1}

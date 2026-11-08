@@ -49,4 +49,6 @@ config/secrets.yaml
 config/site_stats.json
 # a site's equipment list cache (app/catalog.py) — stays on that PC
 data/catalog/
+# the server's DB row cache (app/rowcache.py, measured values) — stays on that PC
+data/cache/
 *.secrets.yaml

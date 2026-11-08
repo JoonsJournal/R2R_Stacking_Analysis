@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from barshape.dbsource import conn, errors, pool, query, sites
 
 from . import jobs as jobmod
-from . import catalog, previews
+from . import catalog, previews, rowcache
 from . import paths
 
 router = APIRouter()
@@ -90,7 +90,13 @@ async def ping(site_id: str):
     r = await asyncio.to_thread(sp.ping)
     if not r["ok"]:
         r["reachable"] = await asyncio.to_thread(conn.reachable, s.target)
-    return {**r, "site": site_id, "last_sql": sp.last_sql or None, "login_ms": sp.login_ms, "logins": sp.logins}
+    from .collector import collector
+    col = {"enabled": bool(s.collect.get("enabled") and s.cache), "every_minutes": s.collect["every_minutes"],
+           **(collector.public(site_id) or {})}
+    if col.get("last_ok"):  # minutes on the site clock (the browser may sit in another time zone)
+        from barshape.dbsource import timing
+        col["ago_min"] = max(0, int((timing.site_now(s.tz) - datetime.fromisoformat(col["last_ok"])).total_seconds() // 60))
+    return {**r, "site": site_id, "last_sql": sp.last_sql or None, "login_ms": sp.login_ms, "logins": sp.logins, "collect": col}
 
 
 class DbFilter(BaseModel):
@@ -148,7 +154,7 @@ def _with_cursor(site_id: str, fn, stage: str = "조회"):
 async def preview(site_id: str, body: DbFilter):
     """What a load of this filter would read (rows, time range, equipments, rolls, estimated bytes)."""
     f = body.query()
-    return await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: query.preview(cur, s, f).public(), "미리보기")
+    return await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: rowcache.preview(cur, s, f).public(), "미리보기")
 
 
 @router.post("/sites/{site_id}/preview_jobs")
@@ -173,6 +179,27 @@ def preview_job_cancel(job_id: str):
     if job is None:
         raise HTTPException(404, f"미리보기 {job_id} 가 없습니다")
     return job.snapshot()
+
+
+@router.get("/sites/{site_id}/cache")
+def cache_status(site_id: str):
+    """The server's DB row cache of this site (10-min slices)."""
+    return rowcache.status(site(site_id))
+
+
+@router.delete("/sites/{site_id}/cache")
+def cache_clear(site_id: str):
+    """[캐시 비우기]: e.g. after the DB corrected old rows. Next loads read the DB again."""
+    rowcache.open_(site(site_id)).clear()
+    return rowcache.status(site(site_id))
+
+
+@router.get("/sites/{site_id}/collect")
+def collect_status(site_id: str):
+    """Periodic collection into the cache (auto_collect): settings and the last round."""
+    from .collector import collector
+    s = site(site_id)
+    return {"site": site_id, "settings": s.collect, "cache": s.cache, **(collector.public(site_id) or {})}
 
 
 @router.get("/sites/{site_id}/catalog")

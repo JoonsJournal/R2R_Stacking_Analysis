@@ -1,7 +1,7 @@
 // ① DB load (main way in): site + connection status → equipments · models · period · boundary →
 // [조회 미리보기] → [로드]. Passwords never pass through the screen (config/secrets.yaml on the server).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, type Catalog, type DatasetInfo, type DbFilter, type DbPreview, type MergeCheck, type PreviewJob, type Site, type SiteStatus, useDatasetId } from '../api';
+import { api, ApiError, type CacheStatus, type Catalog, type DatasetInfo, type DbFilter, type DbPreview, type MergeCheck, type PreviewJob, type Site, type SiteStatus, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { ConfirmDialog } from '../components/Notice';
 import { useAsync } from '../hooks';
@@ -11,6 +11,7 @@ import { readForm, saveForm } from '../lib/dbForm';
 import { LAG_MIN, nextHour, parseInput, preset, PRESETS, type PresetKind } from '../lib/period';
 import { useUI } from '../store';
 
+const fmtSlice = (k: string | null) => (k ? `${k.slice(4, 6)}-${k.slice(6, 8)} ${k.slice(9, 11)}:${k.slice(11, 13)}` : '–');
 const mb = (n: number) => `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB`;
 const span = (p: string[] | null | undefined) => (p ? `${p[0].slice(0, 10)} ~ ${p[1].slice(0, 10)}` : '기간 없음');
 const dsLabel = (d: DatasetInfo) => `${d.name}${d.source === 'db' ? ` · 사이트 ${d.site}` : ' · 파일'}`;
@@ -142,6 +143,18 @@ export default function DbLoad() {
   const [mc, setMc] = useState<MergeCheck | null>(null);
   useEffect(() => { setMc(null); }, [siteId, target, from, to, equipsKey, modelText, boundary, version]);
   const [ask, setAsk] = useState<{ title: string; body: string; confirm: string }[]>([]);
+  // the server's DB row cache of this site (10-min slices): size, span, [캐시 비우기]
+  const [cst, setCst] = useState<CacheStatus | null>(null);
+  const [askClear, setAskClear] = useState(false);
+  useEffect(() => {
+    setCst(null);
+    if (siteId) api.cacheStatus(siteId).then(setCst).catch(() => setCst(null));
+  }, [siteId, version]);
+  const clearCache = async () => {
+    setAskClear(false);
+    if (!siteId) return;
+    try { setCst(await api.cacheClear(siteId)); setPv(null); } catch (e) { setPvErr(e instanceof Error ? e.message : String(e)); }
+  };
   const [name, setName] = useState('');
 
   const mergeCheck = async (): Promise<MergeCheck | null> => {
@@ -313,9 +326,15 @@ export default function DbLoad() {
         {busy === 'preview' && <button type="button" className="btn sm" onClick={cancelPreview}>취소</button>}
         {pv && (
           <span className="chip" data-testid="db-preview" title={pv.estimate ? `로그인 ${pv.estimate.parts_s.login}s + 집계 ${pv.estimate.parts_s.aggregate}s + 다운로드 ${pv.estimate.parts_s.download}s (${pv.estimate.rows_per_s.toLocaleString()}행/s, ${pv.estimate.rows_per_s_source}) + 계산 ${pv.estimate.parts_s.process ?? 0}s` : undefined}>
-            {pv.rows.toLocaleString()}행 · 롤 {pv.n_rolls_exact === false ? '≈' : ''}{pv.n_rolls} · 설비 {pv.n_equips} · 약 {mb(pv.est_bytes)}
+            {pv.rows.toLocaleString()}행 · 롤 {pv.n_rolls_exact === false ? '≈' : ''}{pv.n_rolls} · 설비 {pv.n_equips} · {pv.cache ? 'DB ' : ''}약 {mb(pv.est_bytes)}
             {pv.t_min ? ` · ${pv.t_min.slice(0, 16).replace('T', ' ')} ~ ${pv.t_max?.slice(0, 16).replace('T', ' ')}` : ''}
             {pv.estimate ? ` · 예상 약 ${Math.max(1, Math.round(pv.estimate.expected_s))}초` : ''}
+          </span>
+        )}
+        {pv?.cache && (
+          <span className={`chip${pv.cache.ignored ? ' warn' : ''}`} data-testid="cache-chip"
+            title={pv.cache.ignored ?? `서버 캐시: 10분 조각 ${pv.cache.cached_slices}/${pv.cache.slices}개 (${pv.cache.cache_rows.toLocaleString()}행) — 나머지만 DB 에서 읽음`}>
+            캐시 {pv.cache.pct}% · DB 조회 필요 {pv.cache.db_rows.toLocaleString()}행
           </span>
         )}
         <button type="button" className="btn sm" data-testid="next-hour" disabled={!ready || busy != null || !next} onClick={nextHourGo}
@@ -360,6 +379,19 @@ export default function DbLoad() {
         </div>
       )}
       {pvErr && <div className="small" style={{ color: 'var(--st-warning)' }} data-testid="db-error">{pvErr}</div>}
+      {cst && (
+        <div className="small muted row" style={{ gap: 6 }} data-testid="cache-status">
+          {!cst.enabled ? '서버 캐시 꺼짐 (sites.yaml cache)'
+            : cst.slices ? `서버 캐시: 10분 조각 ${cst.slices.toLocaleString()}개 · ${cst.rows.toLocaleString()}행 · ${mb(cst.disk_bytes)} · ${fmtSlice(cst.first)} ~ ${fmtSlice(cst.last)} · ${cst.days}일 보관`
+              : `서버 캐시: 비어 있음 (${cst.days}일 보관)`}
+          {cst.ignored && <span className="warn-txt">{cst.ignored}</span>}
+          {cst.enabled && cst.slices > 0 && <button type="button" className="btn sm" onClick={() => setAskClear(true)}>캐시 비우기</button>}
+        </div>
+      )}
+      {askClear && (
+        <ConfirmDialog title="이 사이트의 서버 캐시를 비웁니다" confirm="비우기" onCancel={() => setAskClear(false)} onConfirm={clearCache}
+          body="DB 에서 받아 둔 10분 조각을 모두 지웁니다. 데이터셋은 그대로이고, 다음 미리보기·로드는 DB 에서 다시 읽습니다. 모든 사용자에게 적용됩니다." />
+      )}
       {mc?.ok && mc.new_models.length > 0 && (
         <div className="small warn-txt" data-testid="merge-models">
           '{mc.target?.name}' 에 없던 모델 {mc.new_models.length}종({mc.new_models.slice(0, 6).join(', ')}{mc.new_models.length > 6 ? ' …' : ''})이 들어옵니다 — 레버 암이 다를 수 있어 모델별로 보세요 (막지 않음)

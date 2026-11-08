@@ -79,3 +79,19 @@ test('a site no longer in sites.yaml (an old name in this browser) is never ping
   expect(left[2]).toBeNull();
   expect(left[0]).not.toBe('gone-site');
 });
+
+test('the status line says when the automatic collection last finished, or that it failed', async ({ page }) => {
+  test.skip(!(await dbOn(page)), 'test SQL Server not running');
+  const ping = { ok: true, rtt_ms: 1, at: '2026-11-09T10:00:00', error: null, logins: 1, last_sql: null, login_ms: 70 };
+  let collect: object = { enabled: true, every_minutes: 10, last_ok: '2026-11-09T09:57:00', ago_min: 3, last_result: '조각 1개 · DB 5,400행', error: null };
+  await page.route('**/api/sites/*/ping', (route) => route.fulfill({ json: { ...ping, collect } }));
+  await page.goto('/data');
+  await expect(page.getByTestId('sb-collect')).toHaveText('자동 수집 3분 전 완료');
+  collect = { enabled: true, every_minutes: 10, last_result: '실패 — 다음 회차에 다시 시도', error: { category: '연결 끊김', kind: 'connection', stage: '자동 수집', elapsed_s: 2, detail: '…' } };
+  await page.reload();
+  await expect(page.getByTestId('sb-collect')).toHaveText('자동 수집 실패 — 연결 끊김 · 다음 회차에 재시도');
+  collect = { enabled: false, every_minutes: 10 };
+  await page.reload();
+  await expect(page.getByTestId('sb-db')).toBeVisible();
+  await expect(page.getByTestId('sb-collect')).toHaveCount(0); // off (the default): nothing shown
+});

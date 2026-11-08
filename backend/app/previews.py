@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 from barshape.dbsource import errors, pool, query
 
-from . import site_stats
+from . import rowcache, site_stats
 
 KEEP = 50  # finished previews kept for polling
 # the job's stages: getting a connection first (a login, or up to login_timeout against a dead server), then the queries
@@ -100,7 +100,7 @@ class Previews:
                     job.done_stages[job.stage] = time.perf_counter() - job.stage_t[job.stage]
                 if key == "estimate" or key == "done":
                     agg = sum(pv.timings.values())
-                    est = site_stats.estimate(site, pv.rows, agg, sp.login_ms)
+                    est = site_stats.estimate(site, pv.rows, agg, sp.login_ms, (pv.cache or {}).get("db_rows"))
                     job.result = {**pv.public(), "estimate": est, "warn_rows": site.warn_rows,
                                   "over_warn": pv.rows > site.warn_rows}
                 if key != "done":
@@ -116,7 +116,7 @@ class Previews:
             job.conn = c
             failed: BaseException | None = None
             try:
-                query.preview(pool.TimedCursor(c.cursor(), sp), site, job.filter, on_stage=on_stage, cancelled=lambda: job.cancel)
+                rowcache.preview(pool.TimedCursor(c.cursor(), sp), site, job.filter, on_stage=on_stage, cancelled=lambda: job.cancel)
             except BaseException as e:  # noqa: BLE001
                 failed = e
             finally:

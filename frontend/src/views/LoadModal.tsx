@@ -216,6 +216,12 @@ function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: string; s: L
           {s.merge.updated ? ' (행이 늘어난 bar 는 새 버전으로 교체)' : ''}
         </div>
       )}
+      {s.cache && (
+        <div className="small" data-testid="cache-summary" title={s.cache.ignored ?? undefined}>
+          서버 캐시: 기간의 {(s.cache.cache_rows + s.cache.db_rows).toLocaleString()}행 = 캐시 {s.cache.cache_rows.toLocaleString()}행 + DB {s.cache.db_rows.toLocaleString()}행
+          {s.cache.slices_written ? ` · 새 조각 ${s.cache.slices_written}개 저장` : ''}{s.cache.ignored ? ' · 설정이 바뀌어 이전 캐시를 쓰지 않음' : ''}
+        </div>
+      )}
       {s.margin_check && (
         <div className="small" data-testid="margin-check" title="회사 공식(Datum 기준 점별 L/W 마진율, 누적 최소 MARGIN, A/B/C 하한 GRADE)으로 다시 계산해 DB 값과 비교">
           마진율 재현: 오차 중앙값 {s.margin_check.median_pp} %p · p95 {s.margin_check.p95_pp} %p

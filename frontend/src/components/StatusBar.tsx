@@ -1,6 +1,6 @@
 // Always-visible status line (2-7): DB connection and round trip (ping every 15 s on a pooled connection),
 // the last SQL statement's time, and the running load / preview: stage, rows/s, MB/s, time left. When the
-// progress has not moved for 10 s: "DB 응답 대기 중 (경과 n초)".
+// progress has not moved for 10 s: "DB 응답 대기 중 (경과 n초)". With auto_collect on: "자동 수집 n분 전 완료".
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { knownSite } from '../lib/sites';
@@ -47,6 +47,14 @@ export function StatusBar() {
           : ping.ok ? `DB ${site} 연결됨 · 왕복 ${ping.rtt_ms} ms` : `DB ${site} 연결 안 됨${ping.reachable === false ? ' (서버에 닿지 않음)' : ''}`}
       </span>
       {ping?.last_sql && <span data-testid="sb-sql">마지막 SQL {ping.last_sql.ms} ms ({ping.last_sql.at.slice(11)})</span>}
+      {ping?.collect?.enabled && (
+        <span data-testid="sb-collect" className={ping.collect.error ? 'warn-txt' : undefined}
+          title={`${ping.collect.every_minutes}분마다 지금 −20분까지를 서버 캐시에 받음${ping.collect.last_result ? ` · 마지막 회차: ${ping.collect.last_result}` : ''}`}>
+          {ping.collect.error ? `자동 수집 실패 — ${ping.collect.error.category} · 다음 회차에 재시도`
+            : ping.collect.ago_min != null ? `자동 수집 ${ping.collect.ago_min}분 전 완료`
+              : '자동 수집 켜짐 · 첫 회차 대기'}
+        </span>
+      )}
       {(loadRunning || pRunning) && (
         <span data-testid="sb-job">
           {loadRunning ? '로드' : '미리보기'} · {stage}
