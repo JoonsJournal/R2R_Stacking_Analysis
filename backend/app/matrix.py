@@ -403,8 +403,10 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
 
     Values are the per-layer decomposition after removing the design odd/even offset, relative to
     the company Datum of layers 1…N (the same N as ④): t_x, t_y, |t|, s̄ = (s_x+s_y)/2, θ, residual; and
-    for DB bars grade / margin_min (layer_quality, not the Datum's N). mode odd/even blanks the other
-    layers. values[k][j] = value of bar k at layer number j+1 (None where the bar has no layer).
+    for DB bars grade / margin_min (layer_quality, not the Datum's N). values[k][j] = value of bar k at
+    layer number j+1 (None where the bar has no layer) for every layer; bars[k]["odd"][j] = that layer's
+    parity (the odd column, None where no layer) — the screen dims the other parity of the parity view
+    (#10, one meaning on ③ and ④); `mode` is kept in the answer for that view only.
     """
     from .store import bar_params
     key = ("roll-layers", eq, product, roll_id, param, mode, ref, n, store.key)
@@ -428,11 +430,11 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
             values.append([])
             continue
         z = lay["layer_idx"].astype(int)
+        par = np.full(int(z.max()) if len(z) else 0, None, dtype=object)
+        par[z - 1] = _odd_of(lay).tolist()
+        bars[-1]["odd"] = par.tolist()
         if param in QUALITY_PARAMS:
             v, bars[-1]["limits"] = layer_quality(r.uid, param, z)
-            if mode in ("odd", "even"):
-                o = _odd_of(lay)
-                v = np.where(o if mode == "odd" else ~o, v, np.nan)
             col = np.full(int(z.max()) if len(z) else 0, np.nan)
             col[z - 1] = v
             values.append([None if not np.isfinite(x) else round(float(x), 3) for x in col])
@@ -444,9 +446,6 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
             v = (pr["sx"] + pr["sy"]) / 2
         else:
             v = np.asarray(pr[param], dtype=float)
-        if mode in ("odd", "even"):
-            o = _odd_of(lay)
-            v = np.where(o if mode == "odd" else ~o, v, np.nan)
         col = np.full(int(z.max()) if len(z) else 0, np.nan)
         col[z - 1] = v
         values.append([None if not np.isfinite(x) else round(float(x), 3) for x in col])

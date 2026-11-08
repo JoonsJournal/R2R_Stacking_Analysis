@@ -4,7 +4,7 @@ import os
 import re
 import time
 from contextlib import asynccontextmanager
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 import numpy as np
 import pandas as pd
@@ -100,6 +100,24 @@ def _product_summaries(eq: str) -> list[m.ProductSummary]:
     return out
 
 
+DISPLAY_PATH = Path(__file__).with_name("display.json")
+
+
+@app.get("/settings")
+def app_settings():
+    """The analysis settings every screen uses (#17), from one place each: the DB roll split and the
+    still-stacking lag (barshape/loader.json), the significance levels t 값 3 / 2 and practical floors
+    (barshape/thresholds.json labels), the Datum N, and the display table (app/display.json: caution /
+    warning limits and fixed colour ranges per bar index, per-layer value ranges)."""
+    from barshape import dataset, indices
+    lo, lab = dataset.loader_settings(), indices.thresholds()["labels"]
+    disp = json.loads(DISPLAY_PATH.read_text(encoding="utf-8"))
+    return {"roll_gap_minutes_db": float(lo["roll_gap_minutes_db"]), "roll_in_progress_minutes": float(lo["roll_in_progress_minutes"]),
+            "datum_n": pipeline.DATUM_N, "t_min": float(lab["t_min"]), "t_weak": float(lab["t_weak"]),
+            "labels": {k: v for k, v in lab.items() if not k.startswith("_")},
+            "metrics": disp["metrics"], "layers": disp["layers"]}
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -167,10 +185,10 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
     feats = feats.to_dict() if hasattr(feats, "to_dict") else dict(feats)
     pre_c = pipeline.COMMON_PREFIX
     src = {**feats, **{k[len(pre_c):]: row[k] for k in row.index if str(k).startswith(pre_c)}}
+    # parity view (#10): the indices are the odd__ / even__ ones (that parity's layers only); every layer is
+    # still sent — the screen dims the other parity
     odd = np.asarray(det["odd"], dtype=bool)
     sel = np.ones(len(det["layer_idx"]), bool)
-    if mode in ("odd", "even"):
-        sel = odd if mode == "odd" else ~odd
     grade = det.get("grade")
     layers = m.LayerSeries(
         layer_idx=det["layer_idx"][sel].astype(int).tolist(),

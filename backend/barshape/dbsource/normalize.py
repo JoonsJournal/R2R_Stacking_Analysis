@@ -58,7 +58,7 @@ def roll_key(roll: str, first: datetime) -> str:
 
 def gap_minutes() -> float:
     from ..dataset import loader_settings
-    return float(loader_settings().get("roll_gap_minutes_db", 180))
+    return float(loader_settings()["roll_gap_minutes_db"])
 
 
 def frame(names: list[str], rows, tz: str = "Asia/Seoul") -> pd.DataFrame:

@@ -180,8 +180,10 @@ def test_cams_of_a_file_bar_are_the_file_values(client, acceptance, synth):
     ch = int(cams["points"][0]["channel"][2:]) - 1  # read_bar: FP1…FP4 columns in order
     assert np.allclose(np.array(cams["points"][0]["x"], float), raw.fp[: len(cams["points"][0]["x"]), ch, 0], atol=1e-3)
     assert all(p["l_pct"] is None for p in cams["points"])
-    odd = client.get(f"/bars/{eq}/{bar}?mode=odd").json()["cams"]
-    assert len(odd["points"][0]["x"]) == len([k for k in d["layers"]["layer_idx"] if k % 2 == 1])
+    odd = client.get(f"/bars/{eq}/{bar}?mode=odd").json()
+    assert len(odd["cams"]["points"][0]["x"]) == len(d["layers"]["layer_idx"])  # every layer, the screen dims the rest
+    assert odd["layers"]["layer_idx"] == d["layers"]["layer_idx"] and odd["mode"] == "odd"
+    assert odd["features"]["tilt_um_per_layer"] != d["features"]["tilt_um_per_layer"]  # odd__ indices
 
 
 def test_roll_layers_grade_and_margin_are_empty_for_file_bars(client, acceptance):
@@ -232,3 +234,18 @@ def test_file_dataset_screens_agree(client):
     tc.test_layer_values_are_the_same_on_every_screen(c)
     tc.test_roll_means_are_the_same_on_every_screen(c)
     tc.test_explore_n_and_playback_use_the_same_core(c)
+
+
+def test_settings_come_from_one_place_each(client):
+    """GET /settings (#17): loader.json's roll split / lag, thresholds.json's t 값, display.json's table."""
+    import json
+    from pathlib import Path
+    from barshape import dataset, indices
+    s = client.get("/settings").json()
+    lo = dataset.loader_settings()
+    assert s["roll_gap_minutes_db"] == lo["roll_gap_minutes_db"] and s["roll_in_progress_minutes"] == lo["roll_in_progress_minutes"]
+    assert (s["t_min"], s["t_weak"]) == (indices.thresholds()["labels"]["t_min"], indices.thresholds()["labels"]["t_weak"])
+    assert s["datum_n"] == 20
+    disp = json.loads((Path(__file__).parents[1] / "app" / "display.json").read_text(encoding="utf-8"))
+    assert s["metrics"] == disp["metrics"] and s["layers"] == disp["layers"]
+    assert s["metrics"]["Scale"]["fixed"] == [-56.25, 56.25] and s["layers"]["s"]["max"] == 200

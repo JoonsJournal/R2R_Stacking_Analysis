@@ -80,7 +80,7 @@ def window(f: Filter) -> tuple[datetime, datetime]:
     return f.t_from - timedelta(days=f.lookback_days), f.t_to + timedelta(days=f.lookahead_days)
 
 
-def rolls_sql(site: Site, f: Filter, gap_minutes: float = 180.0) -> tuple[str, list]:
+def rolls_sql(site: Site, f: Filter, gap_minutes: float) -> tuple[str, list]:
     """Step 1: the (EquipmentName, roll code) pairs with a row in the period, their rows and the number
     of idle gaps > gap_minutes inside the period (LAG over Time per pair) → rolls = Σ (1 + gaps), the
     same split rule as normalize / rolls (FIRST_LAYER is not used)."""
@@ -98,7 +98,7 @@ def pairs_sql(site: Site, f: Filter) -> tuple[str, list]:
     return f"SELECT {e_c}, {r_c}, COUNT(*) FROM {table(site)} WHERE {' AND '.join(where)} GROUP BY {e_c}, {r_c}", params
 
 
-def rolls_span_sql(site: Site, f: Filter, gap_minutes: float = 180.0) -> tuple[str, list]:
+def rolls_span_sql(site: Site, f: Filter, gap_minutes: float) -> tuple[str, list]:
     """rolls_sql with each pair's first and last time — pieces of one roll read from the DB and from the
     cache are joined across a run boundary by the same idle-gap rule (dbsource.cache.preview)."""
     where, params = _filters(site, f, f.t_from, f.t_to)

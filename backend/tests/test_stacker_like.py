@@ -151,7 +151,8 @@ def test_queries_are_cache_lookups(loaded):
         assert r.status_code == 200, (path, r.text)
         assert time.perf_counter() - t < 0.2, path
     d = c.get("/bar", params={"uid": uid, "mode": "odd"}).json()
-    assert all(k % 2 == 1 for k in d["layers"]["layer_idx"]) and d["nominal"]["is_default"]
+    # parity view (#10): every layer, that parity's indices
+    assert d["mode"] == "odd" and any(k % 2 == 0 for k in d["layers"]["layer_idx"]) and d["nominal"]["is_default"]
 
 
 def test_pooled_windows_stay_in_roll(loaded):

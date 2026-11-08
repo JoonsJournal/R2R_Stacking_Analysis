@@ -18,7 +18,7 @@ F = query.Filter(t_from=datetime(2026, 11, 3), t_to=datetime(2026, 11, 3, 23, 59
 
 def test_every_generated_statement_reads_with_nolock_and_names_its_columns():
     w = ("SEQ4", "1", datetime(2026, 11, 3), datetime(2026, 11, 3, 1), 10, 1, 10)
-    stmts = [query.rolls_sql(SITE, F)[0], query.count_sql(SITE, F)[0], query.pairs_sql(SITE, F)[0],
+    stmts = [query.rolls_sql(SITE, F, 180.0)[0], query.count_sql(SITE, F)[0], query.pairs_sql(SITE, F)[0],
              query.pieces_sql(SITE, F, "SEQ4", "1", 180)[0], query.window_rows_sql(SITE, F, w, 0, 100)[0],
              query.range_rows_sql(SITE, F, 0, 100, 100)[0], query.equip_rows_sql(SITE, F, "SEQ4", 0, 100)[0],
              query.catalog_sql(SITE, datetime(2026, 11, 1))[0]]
@@ -38,7 +38,7 @@ def test_nolock_guard_refuses_bad_statements():
 
 
 def test_filters_and_like_escaping():
-    sql, params = query.rolls_sql(SITE, F)
+    sql, params = query.rolls_sql(SITE, F, 180.0)
     assert "[EquipmentName] IN (%s, %s)" in sql and sql.count("[Model] LIKE %s") == 2
     assert params[0] == 180 * 60 and params[3:] == ["SEQ4", "SEQ5", "%MODEL%", "%50[%][_]x%"]  # gap (s), period, filters
     assert "LAG([Time]) OVER (PARTITION BY [EquipmentName], [Roll] ORDER BY [Time])" in sql and "FIRST_LAYER" not in sql

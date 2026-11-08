@@ -17,7 +17,7 @@ def site_now(tz: str) -> datetime:
 
 def in_progress_minutes() -> float:
     from ..dataset import loader_settings
-    return float(loader_settings().get("roll_in_progress_minutes", 20))
+    return float(loader_settings()["roll_in_progress_minutes"])
 
 
 def in_progress(last, tz: str, now: datetime | None = None, minutes: float | None = None) -> bool:

@@ -284,7 +284,9 @@ def test_roll_layers_positions_parity_and_restart(client):
     assert d["values"][0][0] == pytest.approx(float(lay["tx"][0]), abs=1e-3)
     odd = client.get("/equipments/EQM/roll_layers", params={"product": "P1", "roll": "R1", "param": "t", "mode": "odd"}).json()
     v = odd["values"][0]
-    assert v[0] is not None and v[1] is None and v[2] is not None  # layer 1, 3 kept; 2 blank
+    # parity view (#10): every layer is sent with its parity; the screen dims the other parity
+    assert v[0] is not None and v[1] is not None and v[2] is not None
+    assert odd["bars"][0]["odd"][:3] == [True, False, True]
     assert client.get("/equipments/EQM/roll_layers", params={"product": "P1", "roll": "R9"}).status_code == 404
     assert client.get("/equipments/EQM/roll_layers", params={"product": "P1", "roll": "R1", "param": "x"}).status_code == 422
 

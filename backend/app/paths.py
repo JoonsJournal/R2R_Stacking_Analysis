@@ -49,7 +49,7 @@ def config_dir() -> Path:
 def settings_files() -> list[Path]:
     """Setting files that change results (shown at start-up so two runs can be compared)."""
     return [BACKEND / "barshape" / "loader.json", BACKEND / "barshape" / "thresholds.json",
-            BACKEND / "app" / "roll_matrix.json", ROOT / "ports.json"]
+            BACKEND / "app" / "roll_matrix.json", BACKEND / "app" / "display.json", ROOT / "ports.json"]
 
 
 def version() -> str:
