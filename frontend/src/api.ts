@@ -30,6 +30,7 @@ export interface LayerSeries {
   layer_idx: number[]; d: Record<string, number[]>;
   tx: number[]; ty: number[]; theta: number[]; gamma: number[]; sx: number[]; sy: number[];
   residual: number[]; outlier_corner: number[]; grade: string[] | null;
+  odd?: boolean[] | null; // the normalised odd column (LAYER_NAME first, else the layer number — D4)
 }
 export interface CornerMap { corner: 'TL' | 'TR' | 'BR' | 'BL'; channel: string; xy_um: [number, number] }
 export interface Nominal {
@@ -64,14 +65,17 @@ export interface CamPoint {
   datum_odd: [number | null, number | null]; datum_even: [number | null, number | null];
   l_pct: (number | null)[] | null; w_pct: (number | null)[] | null;
 }
-export interface CamSeries { n: number; variant: 'X' | 'Y' | null; restored_ab_stack: boolean; points: CamPoint[] }
+export interface CamSeries { n: number; variant: 'X' | 'Y' | null; fp_raw: boolean; points: CamPoint[] }
 /** Per shown layer (rows) and point (columns); null = no value. GRADE 1–5 = A–E. */
 export interface MarginSeries {
   points: string[]; variant: 'X' | 'Y' | null; auto: boolean;
   l_db: (number | null)[][]; w_db: (number | null)[][]; l_calc: (number | null)[][]; w_calc: (number | null)[][];
   margin_db: (number | null)[]; margin_calc: (number | null)[]; grade_calc: (number | null)[];
   L_um: (number | null)[]; W_um: (number | null)[]; A: (number | null)[]; B: (number | null)[]; C: (number | null)[];
+  outside?: (boolean | null)[]; // a rate below 0 % (the arrow leaves its box) — apart from GRADE
 }
+/** ④ playback: indices of the first k layers (same estimator as the cards; the last k = all layers). */
+export interface BarPrefix { k: number[]; tilt_um_per_layer: (number | null)[]; bow_um: (number | null)[]; scale_profile_ppm: (number | null)[]; overlap_ratio: (number | null)[] }
 export interface BarStep { uid: string; label: string; status: string; bar_id: number; roll_id: string; crosses_roll: boolean }
 export interface BarNeighbors { uid: string; roll_id: string; index: number; n: number; prev: BarStep | null; next: BarStep | null }
 export interface RibbonBar {
@@ -104,6 +108,7 @@ export interface DatasetInfo {
   created: string | null; updated: string | null; n_files: number;
   default: boolean; // first-visit default (the dataset loaded last) — the choice itself is per viewer
   source: 'file' | 'db'; site: string | null; tz: string | null; schema_version: number;
+  needs_reload?: boolean; // DB dataset loaded before rc5: load it again
   uploads: { at: string; n_files: number; n_new: number }[];
 }
 // ---- DB source (sites)
@@ -340,6 +345,7 @@ export const api = {
   bar: (eq: string, bar: number, ref: RefKind, n: number | null, product?: string | null, mode: ViewMode = 'all') =>
     get<BarDetail>(`/bars/${encodeURIComponent(eq)}/${bar}${q({ ref, n, product, mode })}`),
   barNeighbors: (uid: string) => get<BarNeighbors>(`/bar/neighbors${q({ uid })}`),
+  barPrefix: (uid: string, n: number | null) => get<BarPrefix>(`/bar/prefix${q({ uid, n })}`),
   barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all') =>
     get<BarDetail>(`/bar${q({ uid, ref, n, mode })}`),
   ribbon: (eq: string, metric: string, product?: string | null) => get<Ribbon>(`/equipments/${encodeURIComponent(eq)}/ribbon${q({ metric, product })}`),

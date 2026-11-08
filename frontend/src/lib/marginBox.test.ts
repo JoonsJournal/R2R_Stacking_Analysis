@@ -17,10 +17,10 @@ describe('margin boxes', () => {
     expect(outside([100, 120], [100, 120])).toBe(false);
     expect(outside([0, 121], [100, 120])).toBe(true);
   });
-  it('the fill grade = min(L %, W %) against A / B / C (our E = below 0 %)', () => {
+  it('the fill grade = min(L %, W %) against A / B / C — below C is D, also below 0 % (outside the box: its own border)', () => {
     expect(pointGrade(98, 93, 97, 94, 90)).toEqual({ min: 93, grade: 'C' });
     expect(pointGrade(97, 99, 97, 94, 90)).toEqual({ min: 97, grade: 'A' });
-    expect(pointGrade(-1, 99, 97, 94, 90)).toEqual({ min: -1, grade: 'E' });
+    expect(pointGrade(-1, 99, 97, 94, 90)).toEqual({ min: -1, grade: 'D' });
     expect(pointGrade(null, 95, 97, 94, 90)).toEqual({ min: 95, grade: 'B' });
     expect(pointGrade(null, null, 97, 94, 90)).toEqual({ min: null, grade: null });
   });

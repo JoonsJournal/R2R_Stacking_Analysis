@@ -167,7 +167,8 @@ def pooled(eq: str, product: str, metric: str, k: int) -> list[dict]:
             continue
         lay = store.layers[r.uid]
         bars.append(pooling.BarSeries(i, (product, r.epoch_id, r.roll_id), lay["layer_idx"],
-                                      {n: lay[n] for n in pooling.SERIES}))
+                                      {n: lay[n] for n in pooling.SERIES},
+                                      None if lay.get("odd") is None or pd.isna(pd.Series(lay["odd"])).any() else np.asarray(lay["odd"], dtype=bool)))
     wins = pooling.pooled_windows(bars, metric, k, nom.layer_pitch_mm)
     bar_no = g.bar_id.to_numpy()
     for w in wins:

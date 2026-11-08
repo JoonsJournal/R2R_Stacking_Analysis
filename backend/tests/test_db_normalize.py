@@ -64,11 +64,19 @@ def test_cameras_off_for_a_bar_and_for_some_layers(loaded):
 def test_ab_stacking_corrected_so_odd_and_even_line_up(loaded):
     raws, rep, truth, _ = loaded
     assert rep["stacking"] == {"Y": 36, "X": 15}
+    from barshape import nominal as _nominal
     for r in raws:
+        # rc5: FP stored as in the DB (odd layers low by AB_STACK_Y on Y stacking) with the odd column;
+        # the engine removes the stagger as the odd layers' design offset (Nominal.with_ab_stack)
+        assert r.src["fp_raw"] and r.extra["odd"].dtype == bool
         ch = r.channels.index(r.active[0])
-        odd = r.layer % 2 == 1
-        gap = np.median(r.fp[odd, ch, 1]) - np.median(r.fp[~odd, ch, 1])
-        assert abs(gap) < 3, (r.name, gap, r.src["stacking"])  # residual ≈ 0 µm after the correction
+        odd = r.extra["odd"]
+        raw_gap = np.median(r.fp[odd, ch, 1]) - np.median(r.fp[~odd, ch, 1])
+        aby = r.src["ab_stack"][1] if r.src["stacking"] == "Y" else 0.0
+        assert abs(raw_gap + aby) < 3, (r.name, raw_gap, r.src["stacking"])
+        nom = _nominal.Nominal(name="t", a=5000, b=5000, channels={}, extra_xy={}, parity_even=np.zeros(2), parity_odd=np.zeros(2)).with_ab_stack(r.src["stacking"], r.src["ab_stack"])
+        fixed = r.fp[:, ch] - nom.parity_offset(r.layer, odd)
+        assert abs(np.median(fixed[odd, 1]) - np.median(fixed[~odd, 1])) < 3  # ≈ 0 after the engine's correction
     # unreadable = the bar with LAYER_NAME NULL + '' on ≈ 10 % of the layers → LAYER_NO parity
     assert rep["parity_name_unreadable"] == truth["layer_name_unreadable"] and rep["parity_name_disagrees"] == 0
 
@@ -79,13 +87,9 @@ def test_layers_keep_grade_margins_limits_and_point_rates(loaded):
     L/W_Margin1~6 are kept per layer (company margin reproduction, ④ layer detail); FIRST_LAYER only kept."""
     raws, _, _, _ = loaded
     r = raws[0]
-    assert set(r.extra) - set(normalize.CALC_COLUMNS) == {"db_index", "time_utc", "first_layer", *normalize.MARGIN_COLUMNS}
+    assert set(r.extra) == {"db_index", "time_utc", "first_layer", "odd", *normalize.MARGIN_COLUMNS}
     assert r.grade is not None
-    # ours next to them (④ 층 상세: 우리 계산 | DB 값), one pair per camera of the bar
-    n_ch = len(r.channels)
-    assert {"margin_calc", "grade_calc", *[f"{lw}_calc{i}" for i in range(1, n_ch + 1) for lw in ("l", "w")]} <= set(r.extra)
-    ok = np.isfinite(r.extra["l_margin1"]) & np.isfinite(r.extra["l_calc1"])
-    assert ok.any() and np.abs(r.extra["l_calc1"][ok] - r.extra["l_margin1"][ok]).max() <= 0.01
+    # ours next to them are computed per segment by the analysis (dataset.segment_margin, layer_disp)
     assert {"grade_a", "grade_b", "grade_c", "l_margin1", "w_margin6"} <= set(r.extra)
     assert (r.time - r.extra["time_utc"] == np.timedelta64(9, "h")).all()
 

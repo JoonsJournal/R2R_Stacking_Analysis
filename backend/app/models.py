@@ -118,6 +118,7 @@ class LayerSeries(BaseModel):
     residual: list[float]
     outlier_corner: list[int]
     grade: list[str] | None = None
+    odd: list[bool] | None = None  # the normalised odd column (D4): LAYER_NAME first, else the layer number
 
 
 class BarDetail(BaseModel):
@@ -257,7 +258,8 @@ class DatasetInfo(BaseModel):
     source: str = "file"  # file | db
     site: str | None = None  # DB source: site id
     tz: str | None = None  # DB source: the site's time zone (times are shown in it)
-    schema_version: int = 1  # 2 = v0.5 tables; 1 = made before (open → recomputed when the engine changed)
+    schema_version: int = 1  # 3 = rc5 tables; 2 = v0.5; 1 = made before (open → recomputed when the engine changed)
+    needs_reload: bool = False  # DB dataset loaded before rc5: load it again (the cache spares the DB)
 
 
 class RollsUpdate(BaseModel):

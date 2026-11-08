@@ -243,6 +243,18 @@ def off_lines(r: "Report", o: dict, span: str) -> None:
         r.line("    일부 층만 OFF 인 bar 는 그 층이 로드에서 빠집니다(계산 제외) — 층 단위 재적합 검토 대상")
 
 
+def _margin_of(raw) -> tuple[dict | None, str | None, bool]:
+    """마진율 재현 of the sample bar by the analysis core (per segment, official N = 20 — the same as a load)."""
+    from . import dataset, io
+    meta_dir = Path(os.environ.get("R2R_META_DIR") or ROOT / "data" / "meta")
+    data = dataset.ingest(dataset.empty("dbcheck", raw.fmt), [raw], io.load_meta(meta_dir), n_workers=1)
+    mg = dataset.margin_summary(data)
+    bf = data.bar_features
+    v = bf["margin_variant"].dropna() if "margin_variant" in bf else []
+    auto = bool(bf["margin_auto"].fillna(False).astype(bool).any()) if "margin_auto" in bf else False
+    return mg, (str(v.iloc[0]) if len(v) else None), auto
+
+
 def check(site_id: str, config_dir: Path, out=None) -> int:
     r = Report(out)
     sy = config_dir / "sites.yaml"
@@ -413,9 +425,9 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
         r.line(f"    카메라 {src.get('layout')}대 · 쓰는 채널 {', '.join(raw.active)} · OFF {src.get('cam_off') or '없음'}")
         r.line(f"    ENABLE=1 비율: {en_txt}")
         r.line(f"    AB_STACK_X/Y = {src['ab_stack'][0]:g} / {src['ab_stack'][1]:g} → {src.get('stacking')} 적층")
-        mg = rep.get("margin")
+        mg, variant, auto = _margin_of(raw)
         if mg:
-            r.line(f"    마진율 재현(회사 공식, {src.get('margin_variant')} 방향{' 자동 판정' if src.get('margin_auto') else ''}): "
+            r.line(f"    마진율 재현(회사 공식, {variant} 방향{' 자동 판정' if auto else ''}): "
                    f"오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
                    + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}% ({mg['n_grade']}층, E 제외)" if mg["grade_match"] is not None else ""))
         elif len(raw.layer) and int(raw.layer.min()) > 20:

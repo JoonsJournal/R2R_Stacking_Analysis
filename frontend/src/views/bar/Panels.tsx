@@ -4,6 +4,7 @@ import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
 import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geometry';
 import type { Cumulative, Pt } from '../../lib/stats';
 import { camRows, strongCols } from '../../lib/coords';
+import { isOdd } from '../../lib/parity';
 import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
@@ -236,7 +237,8 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
         <span className="panel-title">{k == null ? '층 상세' : `층 ${L.layer_idx[k]} 상세`}</span>
         {k != null && (
           <span className="row" style={{ gap: 4 }}>
-            <span className="badge">{L.layer_idx[k] % 2 ? '홀수층' : '짝수층'}</span>
+            <span className="badge">{isOdd(L, k) ? '홀수층' : '짝수층'}</span>
+            {mg?.outside?.[k] && <span className="badge warn" data-testid="outside-badge" title="어느 카메라의 마진율이 0 % 미만 — 화살표가 허용 상자 밖 (GRADE 와 별도)">허용 상자 밖</span>}
             {lg?.grade && (
               <span className={`badge grade-badge g-${lg.grade}`} data-testid="grade-badge" style={{ background: gradeColor(lg.grade) }}
                 title={lg.source === 'db' ? 'DB GRADE 열 (1~5 = A~E)' : '우리 계산: MARGIN 을 이 bar 의 A/B/C 하한으로 판정 (0 % 미만 = E)'}>
@@ -271,7 +273,7 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
           const pg = half && mg ? pointGrade(lp, wp, mg.A[k], mg.B[k], mg.C[k]) : null;
           const out = half ? outside([dx, dy], half) : false;
           const act = cp && cp.x[k] != null && cp.y[k] != null ? [cp.x[k]!, cp.y[k]!] as Pt : null;
-          const dat = cp ? (L.layer_idx[k] % 2 ? cp.datum_odd : cp.datum_even) : null;
+          const dat = cp ? (isOdd(L, k) ? cp.datum_odd : cp.datum_even) : null;
           const tip = [`${m.label}`, act ? `실제 (${fmt(act[0], 1)}, ${fmt(act[1], 1)}) µm` : null,
             dat && dat[0] != null ? `Datum (${fmt(dat[0], 1)}, ${fmt(dat[1], 1)}) µm` : null, `d (${fmt(dx, 2)}, ${fmt(dy, 2)}) µm`,
             lp != null || wp != null ? `우리 L ${fmt(lp, 2)} % · W ${fmt(wp, 2)} %` : null,
@@ -352,7 +354,7 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
           </tbody>
         </table>
       )}
-      {k != null && cs && <CamTable cams={cs} mg={detail.margin ?? null} k={k} layerNo={L.layer_idx[k]} />}
+      {k != null && cs && <CamTable cams={cs} mg={detail.margin ?? null} k={k} odd={isOdd(L, k)} />}
       {k != null && detail.margin && <MarginTable mg={detail.margin} k={k} dbGrade={L.grade?.[k] ?? null} />}
     </div>
   );
@@ -362,10 +364,10 @@ const xy = (p: [number, number] | null, dg = 1) => (p ? `${fmt(p[0], dg)}, ${fmt
 
 /** Per camera of layer k: [실제 (x, y) | Datum (x̄, ȳ) | 변위 d] (the coordinate mode's columns bold)
  *  and, for DB bars, L / W margin rates — the DB's, ours (from d, the current N) and the difference. */
-function CamTable({ cams, mg, k, layerNo }: { cams: CamSeries; mg: MarginSeries | null; k: number; layerNo: number }) {
+function CamTable({ cams, mg, k, odd }: { cams: CamSeries; mg: MarginSeries | null; k: number; odd: boolean }) {
   const coord = useUI((s) => s.coord);
   const strong = strongCols(coord);
-  const rows = camRows(cams, k, layerNo);
+  const rows = camRows(cams, k, odd);
   const margin = !!mg || cams.variant != null;
   const cls = (on: boolean) => (on ? 'hl' : coord === 'both' ? undefined : 'dim');
   const none = `1~${cams.n}층 없음`;
@@ -410,7 +412,7 @@ function CamTable({ cams, mg, k, layerNo }: { cams: CamSeries; mg: MarginSeries 
           })}
         </tbody>
       </table>
-      {cams.restored_ab_stack && <span className="small muted">실제 = DB 값 그대로 (로드 때 더한 홀수층 Y 적층 보정을 되돌림)</span>}
+      {cams.fp_raw && <span className="small muted">실제 = DB·파일 값 그대로</span>}
     </div>
   );
 }

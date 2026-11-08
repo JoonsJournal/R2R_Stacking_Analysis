@@ -363,10 +363,17 @@ LAYER_PARAMS = {"tx": "µm", "ty": "µm", "t": "µm", "s": "ppm", "theta": "µra
 QUALITY_PARAMS = ("grade", "margin_min")  # DB bars only (D2 2.4): the DB's value, else ours, else none
 
 
+def _odd_of(lay: dict) -> np.ndarray:
+    o = lay.get("odd")
+    if o is None or pd.isna(pd.Series(o)).any():
+        return np.asarray(lay["layer_idx"]) % 2 == 1
+    return np.asarray(o, dtype=bool)
+
+
 def layer_quality(uid: str, param: str, z: np.ndarray) -> tuple[np.ndarray, list | None]:
-    """grade = the DB GRADE (1–5 = A–E), else ours from MARGIN against A / B / C (5 = E = below 0 %);
-    margin_min = the smallest DB L / W_Margin_i of the layer, else ours (load, N = 20). Per layer number
-    z; NaN = none (file bars). Also the bar's [A, B, C] (medians) for the colours."""
+    """grade = the DB GRADE (1–5 = A–E, 5 = 경사 불량), else ours (A–D, the analysis core — D3); margin_min =
+    the smallest DB L / W_Margin_i of the layer, else ours (official N = 20). Per layer number z; NaN = none
+    (file bars). Also the bar's [A, B, C] (medians) for the colours. The same values as ④ (store.bar_margin)."""
     from .store import bar_margin
     mg = bar_margin(uid, store.key)
     out = np.full(len(z), np.nan)
@@ -382,14 +389,10 @@ def layer_quality(uid: str, param: str, z: np.ndarray) -> tuple[np.ndarray, list
             calc = np.nanmin(np.concatenate([mg["l_calc"], mg["w_calc"]], axis=1), axis=1) if mg["l_calc"].size else np.full(len(idx), np.nan)
             v = np.where(np.isfinite(db), db, calc)
         else:
-            lt = store.data.layers
-            g = lt[lt["uid"] == uid].sort_values("layer_idx")
-            dbg = pd.to_numeric(g["grade"], errors="coerce").to_numpy(float) if "grade" in g else np.full(len(g), np.nan)
+            lay = store.layers[uid]
+            dbg = pd.to_numeric(pd.Series(lay.get("grade", np.full(len(mg["layer_idx"]), np.nan))), errors="coerce").to_numpy(float)
             dbg = np.where((dbg >= 1) & (dbg <= 5), dbg, np.nan)
-            m, a, b, c = mg["margin_calc"], mg["A"], mg["B"], mg["C"]
-            ours = np.where(m >= a, 1, np.where(m >= b, 2, np.where(m >= c, 3, np.where(m >= 0, 4, 5)))).astype(float)
-            ours[~(np.isfinite(m) & np.isfinite(a) & np.isfinite(b) & np.isfinite(c))] = np.nan
-            v = np.where(np.isfinite(dbg), dbg, ours) if len(dbg) == len(ours) else ours
+            v = np.where(np.isfinite(dbg), dbg, mg["grade_calc"])
     out[ok] = v[idx[ok]]
     return out, lim
 
@@ -428,7 +431,8 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
         if param in QUALITY_PARAMS:
             v, bars[-1]["limits"] = layer_quality(r.uid, param, z)
             if mode in ("odd", "even"):
-                v = np.where(z % 2 == (1 if mode == "odd" else 0), v, np.nan)
+                o = _odd_of(lay)
+                v = np.where(o if mode == "odd" else ~o, v, np.nan)
             col = np.full(int(z.max()) if len(z) else 0, np.nan)
             col[z - 1] = v
             values.append([None if not np.isfinite(x) else round(float(x), 3) for x in col])
@@ -441,7 +445,8 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
         else:
             v = np.asarray(pr[param], dtype=float)
         if mode in ("odd", "even"):
-            v = np.where(z % 2 == (1 if mode == "odd" else 0), v, np.nan)
+            o = _odd_of(lay)
+            v = np.where(o if mode == "odd" else ~o, v, np.nan)
         col = np.full(int(z.max()) if len(z) else 0, np.nan)
         col[z - 1] = v
         values.append([None if not np.isfinite(x) else round(float(x), 3) for x in col])

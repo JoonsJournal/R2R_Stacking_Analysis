@@ -1,7 +1,7 @@
 // Grades A–E and their colours (D2 2.2 / 2.4). A grade has a source: the DB's GRADE column (5 = E =
-// slope fail, the company's rule for it is not stated) or our calculation from a margin rate against
-// the bar's A / B / C lower limits (E = the rate is below 0 %, i.e. the arrow is outside its box).
-// Same colour for both E's; the meaning is always shown with the source.
+// 경사 불량, slope fail — the company's rule for it is not stated) or our calculation, A–D from the
+// margin against the bar's A / B / C lower limits (below C is D even when the rate is negative — D3).
+// A rate below 0 % (the arrow leaves its box) is shown apart from GRADE: '허용 상자 밖'.
 
 import type { BarDetail } from '../api';
 
@@ -23,28 +23,28 @@ export function gradeFromDb(g: string | number | null | undefined): Grade | null
   return Number.isInteger(n) && n >= 1 && n <= 5 ? GRADES[n - 1] : null;
 }
 
-/** Our grade of a margin rate (%): ≥ A → A, ≥ B → B, ≥ C → C, ≥ 0 → D, < 0 → E (outside the box);
- *  null when the rate or a limit is missing. */
+/** Our grade of a margin rate (%): ≥ A → A, ≥ B → B, ≥ C → C, else D (also below 0 % — that is
+ *  '허용 상자 밖', not a grade); null when the rate or a limit is missing. */
 export function gradeOfPct(pct: number | null | undefined, a: number | null | undefined, b: number | null | undefined,
   c: number | null | undefined): Grade | null {
   if (pct == null || !Number.isFinite(pct) || a == null || b == null || c == null) return null;
   if (pct >= a) return 'A';
   if (pct >= b) return 'B';
   if (pct >= c) return 'C';
-  return pct >= 0 ? 'D' : 'E';
+  return 'D';
 }
 
 const SRC: Record<GradeSource, string> = { db: 'DB', calc: '계산' };
 
-/** "B · DB" / "E · DB: 경사 불량" / "E · 계산: 마진율 < 0" / "D · 계산: C 하한 미만". */
+/** "B · DB" / "E · DB: 경사 불량" / "D · 계산: C 하한 미만". */
 export function gradeMeaning(g: Grade, src: GradeSource): string {
-  if (g === 'E') return src === 'db' ? 'E · DB: 경사 불량' : 'E · 계산: 마진율 < 0 (허용 상자 밖)';
+  if (g === 'E') return 'E · DB: 경사 불량';
   if (g === 'D') return `D · ${SRC[src]}: C 하한 미만`;
   return `${g} · ${SRC[src]}`;
 }
 
 /** Legend text of E with both meanings. */
-export const E_LEGEND = 'E · DB: 경사 불량 / 계산: 마진율 < 0';
+export const E_LEGEND = 'E · DB: 경사 불량';
 
 export function gradeColor(g: Grade | null): string {
   return GRADE_COLORS[g ?? 'none'];
@@ -56,7 +56,7 @@ export function layerGrade(detail: Pick<BarDetail, 'layers' | 'margin'>, k: numb
   if (!mg) return { grade: null, source: null };
   const db = gradeFromDb(detail.layers.grade?.[k]);
   if (db) return { grade: db, source: 'db' };
-  const g = gradeOfPct(mg.margin_calc[k], mg.A[k], mg.B[k], mg.C[k]);
+  const g = gradeFromDb(mg.grade_calc[k]); // ours: A–D, stored by the analysis (official N = 20)
   return g ? { grade: g, source: 'calc' } : { grade: null, source: null };
 }
 

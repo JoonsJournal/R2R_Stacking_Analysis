@@ -175,7 +175,7 @@ def test_cams_of_a_file_bar_are_the_file_values(client, acceptance, synth):
     eq, bar, _ = acceptance
     d = client.get(f"/bars/{eq}/{bar}").json()
     cams = d["cams"]
-    assert len(cams["points"]) == 4 and cams["variant"] is None and not cams["restored_ab_stack"]
+    assert len(cams["points"]) == 4 and cams["variant"] is None and cams["fp_raw"]
     raw = io.read_bar(synth["raw"] / f"{eq}_BAR{bar:04d}.csv")
     ch = int(cams["points"][0]["channel"][2:]) - 1  # read_bar: FP1…FP4 columns in order
     assert np.allclose(np.array(cams["points"][0]["x"], float), raw.fp[: len(cams["points"][0]["x"]), ch, 0], atol=1e-3)

@@ -15,8 +15,9 @@ import { barHref, fmt, rollLabel, shapeName } from '../lib/format';
 import { rememberScreen, store, useAppNav } from '../lib/nav';
 import { isSoftwareRenderer, lightMode, rendererName } from '../lib/gpu';
 import { useUrlState } from '../lib/urlState';
-import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm, planCorners } from '../lib/geometry';
-import { cumulativeIndices } from '../lib/stats';
+import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm } from '../lib/geometry';
+import { isOdd } from '../lib/parity';
+import { cumulativeFromPrefix } from '../lib/stats';
 import type { ColorSpec } from '../lib/colors';
 import { cornerDatums, parseCoord } from '../lib/coords';
 import { OFF_MODES, OFF_TIP, offCornerIdx, offDisplay, parseOff } from '../lib/camoff';
@@ -130,12 +131,10 @@ export default function BarView() {
   const colorSpec = useMemo(() => (!detail ? null
     : ui.layerColor === 'grade' || ui.layerColor === 'margin' ? qualityColors(detail, ui.layerColor)
       : colorValues(detail.layers, ui.layerColor, ui.ma)), [detail, ui.layerColor, ui.ma]);
-  const cum = useMemo(() => {
-    if (!detail) return null;
-    const L = detail.layers;
-    const quads = planCorners(L, cornerArms(detail.nominal), 1);  // overlap: offset removed
-    return cumulativeIndices(L.layer_idx, L.tx, L.ty, L.sx.map((x, i) => (x + L.sy[i]) / 2), quads, 4 * detail.nominal.a_um * detail.nominal.b_um);
-  }, [detail]);
+  // playback cards: the backend's indices of the first k layers, the same estimator as the static cards
+  // (at the last layer they are the static values)
+  const [prefix] = useAsync(() => (detail ? api.barPrefix(detail.uid, ui.refN) : new Promise<never>(() => {})), [detail?.uid, ui.refN]);
+  const cum = useMemo(() => cumulativeFromPrefix(prefix ?? null, n), [prefix, n]);
   const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
   // camera OFF for the bar (lib/camoff): only the 3D drawing follows the mode
   const hasOff = !!detail?.nominal.cameras?.points.some((p) => p.off);
@@ -274,7 +273,7 @@ export default function BarView() {
                 <div className="overlay bl"><Legend spec={colorSpec} /></div>
                 {hoverXY && hover != null && hover < n && (
                   <div className="tooltip" style={{ left: hoverXY[0], top: hoverXY[1] }}>
-                    <b>층 {L.layer_idx[hover]}</b> ({L.layer_idx[hover] % 2 === 0 ? '짝수층' : '홀수층'}{L.grade ? ` · LayerGrad ${L.grade[hover]}` : ''})<br />
+                    <b>층 {L.layer_idx[hover]}</b> ({isOdd(L, hover) ? '홀수층' : '짝수층'}{L.grade ? ` · LayerGrad ${L.grade[hover]}` : ''})<br />
                     t = ({fmt(L.tx[hover], 2)}, {fmt(L.ty[hover], 2)}) µm<br />
                     θ = {fmt(L.theta[hover], 0)} µrad · s = ({fmt(L.sx[hover], 0)}, {fmt(L.sy[hover], 0)}) ppm
                     {L.outlier_corner[hover] >= 0 && <><br />측정의심: {cornerLabel(detail.nominal, L.outlier_corner[hover])}</>}

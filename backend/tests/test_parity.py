@@ -39,14 +39,16 @@ def test_offset_removed_no_fake_zigzag(gen, nom):
     assert f["parity_offset_error_um"] < 0.5
     assert f["shape_kinds"] == ""
     assert f["envelope_rms_um"] < 2.0
-    # the subtraction must stay: without the design offset (synthetic_v0 nominal: parity 0) the whole
-    # stagger is left in every layer — the deviation is −1100 µm and the layer overlap / union, the BSI
-    # and the per-layer translation profile are wrong
+    # without the design offset (synthetic_v0 nominal: parity 0) the parity offset error (common reference)
+    # shows the whole −1100 µm; the Datum indices (rc5: each parity's own Datum) absorb the stagger, so the
+    # layer overlap / union and the shape do not depend on the design offset any more
     syn = nominal.resolve(nominal.load_dir(ROOT / "data" / "meta"), "SYN", fallback="synthetic_v0")
     lay, g = (lambda r: (r[0], r[4]))(pipeline.analyze_fp(z, fp, syn))
     assert g["parity_offset_error_x_um"] == pytest.approx(-1100, abs=0.5)
-    assert g["overlap_ratio"] < 0.95 < f["overlap_ratio"] and g["union_to_nominal"] > 1.05 > f["union_to_nominal"]
-    assert g["bsi"] > 5 * f["bsi"]
+    assert g["common__parity_offset_error_x_um"] == g["parity_offset_error_x_um"]
+    assert g["overlap_ratio"] == pytest.approx(f["overlap_ratio"], abs=1e-3)
+    assert g["union_to_nominal"] == pytest.approx(f["union_to_nominal"], abs=1e-3)
+    assert g["shape_kinds"] == f["shape_kinds"] == ""
     assert "parity" not in g["shape_kinds"].split(",")  # never a shape kind, even when wrong
 
 

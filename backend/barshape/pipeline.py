@@ -22,46 +22,83 @@ L_COLUMNS = [f"l{i}_{ax}" for i in range(1, 5) for ax in "xy"]  # canonical TL,T
 CH_NAMES = [f"{c}_{ax}" for c in ("fp1", "fp2", "fp3", "fp4") for ax in "xy"]
 
 
-def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, ref: np.ndarray | None = None,
-               P: np.ndarray | None = None, corner_cols: list[int | None] | None = None) -> tuple:
-    """fp (N, m, 2): the 4 canonical corners TL, TR, BR, BL first, then any extra active channels.
+# The common reference's parity offset error (공통 기준, D2 2.1): the one index defined against the bar
+# median, kept under its own names next to the Datum indices
+COMMON_PREFIX = "common__"
+DATUM_N = reference.DATUM_N  # official N (회사 정의) of every stored index, margin and GRADE
 
+
+def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, ref: np.ndarray | None = None,
+               P: np.ndarray | None = None, corner_cols: list[int | None] | None = None,
+               odd: np.ndarray | None = None, out: dict | None = None) -> tuple:
+    """The analysis core of one segment (D2 2.1, rc5): every stored value and every screen uses it.
+
+    fp (N, m, 2): the 4 canonical corners TL, TR, BR, BL first, then any extra active channels.
     P (m, 2) design coordinates of those points (default: the canonical rectangle of the nominal).
-    The design odd/even stagger is removed first: FP′ = FP − parity_offset(k); R0, the
-    decomposition and all indices use FP′ (design v0.3 §3.3, offset term O(k)).
-    The affine fit uses all m points (closed form when m = 4); stored displacements are the 4 corners.
-    corner_cols: column of fp for each canonical corner TL, TR, BR, BL, or None when that corner's
-    camera is off — its displacement is then the fitted affine at the corner (≥ 3 points needed).
-    Default: the first four columns.
-    Features include odd__* / even__* / diff__* subsets (indices.bar_indices_subsets).
-    Returns (r0, d_clean (N, 4, 2), outlier point (N,), params, features).
+    odd (N,): the normalised odd column (LAYER_NAME first, else LAYER_NO — D4); layer numbers when None.
+      1. the odd / even design offset (pattern_nominal, or AB_STACK for DB bars) is removed: FP′ = FP − O(odd)
+      2. R0 = per-point bar median (internal only) and LOO outlier cleaning of the m points
+      3. the common reference's parity offset error (공통 기준) from those displacements
+      4. the company Datum (odd / even means of layers 1…20, the official N) → datum_view: decomposition,
+         the 4 corners (an OFF corner = the fitted affine) and every index
+    corner_cols: column of fp for each canonical corner, or None when that corner's camera is off.
+    `out` (optional dict) receives d_all (N, m, 2) — the cleaned Datum displacements of all m points.
+    Returns (r0, d4 (N, 4, 2), outlier point (N,), params, features).
     """
     nom = meta.nominal if isinstance(meta, io.Meta) else meta
     th = indices.thresholds()
     P = decompose.arms(nom.a, nom.b) if P is None else np.asarray(P, dtype=float)
-    fp = np.asarray(fp, dtype=float) - nom.parity_offset(layer_idx)[:, None, :]
+    o = reference.odd_of(layer_idx, odd)
+    fp = np.asarray(fp, dtype=float) - nom.parity_offset(layer_idx, o)[:, None, :]
     r0 = reference.r0_median(fp) if ref is None else ref
     L = reference.displacement(fp, r0)
     oc, d = decompose.flag_outliers(L, nom.a, nom.b, **th["loo"], P=P)
-    params = decompose.layer_params(d, P)
+    p0 = decompose.layer_params(d, P)
+    common, _ = indices.parity_indices(np.asarray(layer_idx, dtype=float), p0["tx"], p0["ty"], o)
+    d_all, d4, params, feats = datum_view(layer_idx, d, o, nom, P, corner_cols, DATUM_N)
+    # the parity offset error is defined against a common reference (the Datum absorbs the odd / even difference
+    # it measures): the stored value under its own name is the common reference's, also kept as common__*
+    pe = {k: v for k, v in common.items() if k.startswith("parity_offset_error")}
+    feats.update(pe)
+    feats.update({f"{COMMON_PREFIX}{k}": v for k, v in pe.items()})
+    cols = list(range(4)) if corner_cols is None else corner_cols
+    # 설계 엇갈림 대비 편차 (처음 20층): (even Datum − odd Datum) of the design-corrected displacements, per corner
+    mo, me, _, _ = reference.datum_parts(d, layer_idx, DATUM_N, o)
+    dev = (me - mo)[0]
+    for j, c in enumerate(cols):
+        for k, ax in enumerate("xy"):
+            feats[f"datum_dev_l{j + 1}_{ax}"] = float(dev[c, k]) if c is not None else float("nan")
+    r0 = np.array([r0[c] if c is not None else [np.nan, np.nan] for c in cols])
+    if out is not None:
+        out["d_all"] = d_all
+    return r0, d4, oc, params, feats
+
+
+def datum_view(layer_idx: np.ndarray, d: np.ndarray, odd: np.ndarray, nom: Nominal, P: np.ndarray,
+               corner_cols: list[int | None] | None, n: int | None) -> tuple:
+    """Datum displacements of all m points for N (each layer minus its parity's mean of layers 1…N — the
+    same for d relative to any per-parity constant), their decomposition, the 4 canonical corners and every
+    index. The official N (20) at load; ④ / ③ exploration with another N calls the same function.
+    Returns (d_all (N, m, 2), d4 (N, 4, 2), params, features)."""
+    d = np.asarray(d, dtype=float)
+    d_all = d - reference.reference_shift(d, "datum", n, layer_idx, odd)
+    params = decompose.layer_params(d_all, P)
     cols = list(range(4)) if corner_cols is None else corner_cols
     if any(c is None for c in cols):  # a corner camera is off: its displacement from the fitted affine
-        d4 = np.empty((len(d), 4, 2))
+        d4 = np.empty((len(d_all), 4, 2))
         for j, (px, py) in enumerate(decompose.arms(nom.a, nom.b)):
             if cols[j] is not None:
-                d4[:, j] = d[:, cols[j]]
+                d4[:, j] = d_all[:, cols[j]]
             else:
                 d4[:, j, 0] = params["tx"] + (params["exx"] * px + params["exy"] * py) * 1e-6
                 d4[:, j, 1] = params["ty"] + (params["eyx"] * px + params["eyy"] * py) * 1e-6
-        r0 = np.array([r0[c] if c is not None else [np.nan, np.nan] for c in cols])
     else:
-        d4 = d[:, cols]
-        r0 = r0[cols]
+        d4 = d_all[:, cols]
     if "diag13" not in params:
         params["diag13"] = np.linalg.norm(d4[:, 0] - d4[:, 2], axis=1)
         params["diag24"] = np.linalg.norm(d4[:, 1] - d4[:, 3], axis=1)
-    feats = indices.bar_indices_subsets(layer_idx, params, d4, nom.a, nom.b, nom.layer_pitch_mm)
-    return r0, d4, oc, params, feats
+    feats = indices.bar_indices_subsets(layer_idx, params, d4, nom.a, nom.b, nom.layer_pitch_mm, odd)
+    return d_all, d4, params, feats
 
 
 def cache_key(raw_dir: Path, meta_dir: Path) -> str:

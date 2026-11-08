@@ -83,7 +83,7 @@ def test_db_load_makes_a_site_dataset_with_db_rolls(client):
     assert mc["median_pp"] <= 0.0005 and mc["grade_match"] == 1.0
     ds_id = s["summary"]["dataset_id"]
     info = next(d for d in c.get("/datasets").json() if d["id"] == ds_id)
-    assert info["source"] == "db" and info["site"] == "test" and info["schema_version"] == 2
+    assert info["source"] == "db" and info["site"] == "test" and info["schema_version"] == 3
     assert info["name"] == "test 2026-11-03~2026-11-03" and info["uploads"][0]["filter"]["boundary"] == "time"
     eqs = c.get(f"/equipments?dataset={ds_id}").json()
     assert sorted(e["equip_id"] for e in eqs) == ["SEQ4", "SEQ5", "SEQ6"]
@@ -261,7 +261,7 @@ def test_cams_actual_datum_and_d_per_camera(client):
         b = next(b for b in c.get(f"/equipments/{eq}/bars?dataset={ds}").json()["bars"] if b["status"] == "valid")
         d = c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()
         cams = d["cams"]
-        assert [p["channel"] for p in cams["points"]] == [f"FP{i}" for i in range(1, k + 1)], eq
+        assert sorted(p["channel"] for p in cams["points"]) == [f"FP{i}" for i in range(1, k + 1)], eq  # corners first
         assert cams["n"] == 20 and len(cams["points"][0]["x"]) == len(d["layers"]["layer_idx"])
         li = np.array(d["layers"]["layer_idx"])
         for p in cams["points"]:
@@ -279,15 +279,16 @@ def test_cams_actual_datum_and_d_per_camera(client):
                 eng = np.array(d["layers"]["d"][corners[p["corner"]] + "_x"])
                 assert np.allclose(np.array(p["dx"], float)[oc < 0], eng[oc < 0], atol=2e-3), (eq, p["channel"])
         if eq == "SEQ4":  # Y stacking 1467: the DB values have odd layers low by AB_STACK_Y
-            assert cams["restored_ab_stack"]
+            assert cams["fp_raw"]  # rc5: stored as in the DB
             p = cams["points"][0]
             assert p["datum_odd"][1] - p["datum_even"][1] == pytest.approx(-1467, abs=20)
             mg = d["margin"]
-            ours = [(a, b) for j, p in enumerate(cams["points"]) for a, b in zip(p["l_pct"], [r[j] for r in mg["l_calc"]])
+            ours = [(a, b) for p in cams["points"] if p["channel"] in mg["points"]
+                    for a, b in zip(p["l_pct"], [r[mg["points"].index(p["channel"])] for r in mg["l_calc"]])
                     if a is not None and b is not None]
             assert ours and max(abs(a - b) for a, b in ours) < 1e-3
         else:
-            assert cams["points"][1]["corner"] == "mid"
+            assert {p["channel"]: p["corner"] for p in cams["points"]}["FP2"] == "mid"  # 6 cameras: FP2 left middle
     # another N moves the Datum, not actual
     b = next(b for b in c.get(f"/equipments/SEQ4/bars?dataset={ds}").json()["bars"] if b["status"] == "valid")
     a20 = c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()["cams"]["points"][0]
@@ -363,4 +364,4 @@ def test_old_schema_dataset_recomputes_to_schema_2(client):
     st.drop(ds["id"])
     assert next(d for d in c.get("/datasets").json() if d["id"] == ds["id"])["schema_version"] == 1
     r = c.post(f"/datasets/{ds['id']}/recompute").json()
-    assert r["schema_version"] == 2 and r["n_bars"] == ds["n_bars"]
+    assert r["schema_version"] == 3 and r["n_bars"] == ds["n_bars"]

@@ -34,10 +34,10 @@ export interface CamRow {
   d: [number, number] | null; lCalc: Num; wCalc: Num; off: boolean; // off: OFF for the bar — actual only
 }
 
-/** The camera table of shown layer k (layerNo = its layer number: the Datum of its parity). */
-export function camRows(c: CamSeries, k: number, layerNo: number): CamRow[] {
+/** The camera table of shown layer k (odd = its parity: the Datum of that parity). */
+export function camRows(c: CamSeries, k: number, odd: boolean): CamRow[] {
   return c.points.map((p) => {
-    const dat = layerNo % 2 === 1 ? p.datum_odd : p.datum_even;
+    const dat = odd ? p.datum_odd : p.datum_even;
     return {
       channel: p.channel, corner: p.corner, actual: pair(p.x[k], p.y[k]), datum: pair(dat[0], dat[1]),
       d: pair(p.dx[k], p.dy[k]), lCalc: p.l_pct?.[k] ?? null, wCalc: p.w_pct?.[k] ?? null, off: !!p.off,

@@ -54,7 +54,14 @@ def reference_n(kind: str, n: int | None, n_layers: int | None = None) -> int:
     return datum_n(n)
 
 
-def datum_parts(d: np.ndarray, layer_idx: np.ndarray, n: int | None = None) -> tuple[np.ndarray, np.ndarray, int, int]:
+def odd_of(layer_idx: np.ndarray, odd: np.ndarray | None = None) -> np.ndarray:
+    """The odd / even layers: the normalised odd column (LAYER_NAME first, else LAYER_NO — D1 §15), or the
+    layer numbers' parity when a source has none (files, datasets loaded before rc5)."""
+    return np.asarray(layer_idx) % 2 == 1 if odd is None else np.asarray(odd, dtype=bool)
+
+
+def datum_parts(d: np.ndarray, layer_idx: np.ndarray, n: int | None = None,
+                odd: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, int, int]:
     """Company Datum: per corner, the mean of the odd layers among layers 1…N (N = 20 → 1, 3, …, 19) and of
     the even ones (2, 4, …, 20). (odd mean (1, m, 2), even mean (1, m, 2), n odd, n even) — layers that
     are missing (camera off at the start, a short bar) are just not there; NaN values (camera off) are
@@ -62,7 +69,8 @@ def datum_parts(d: np.ndarray, layer_idx: np.ndarray, n: int | None = None) -> t
     m = datum_n(n)
     li = np.asarray(layer_idx)
     first = li <= m
-    odd, even = first & (li % 2 == 1), first & (li % 2 == 0)
+    o = odd_of(li, odd)
+    odd, even = first & o, first & ~o
     with np.errstate(all="ignore"), warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)  # an all-NaN point (camera off): its Datum is NaN
         mo = np.nanmean(d[odd], axis=0, keepdims=True) if odd.any() else np.zeros((1, *d.shape[1:]))
@@ -70,11 +78,12 @@ def datum_parts(d: np.ndarray, layer_idx: np.ndarray, n: int | None = None) -> t
     return mo, me, int(odd.sum()), int(even.sum())
 
 
-def datum_info(d: np.ndarray, layer_idx: np.ndarray, design: bool, n: int | None = None) -> dict:
+def datum_info(d: np.ndarray, layer_idx: np.ndarray, design: bool, n: int | None = None,
+               odd: np.ndarray | None = None) -> dict:
     """Layers behind the Datum, whether it is stable (N/2 odd and N/2 even) and the deviation from
     the design stagger = (even Datum − odd Datum) of d, where d already has the design stagger removed
     (pattern_nominal offset, or AB_STACK for the DB) — None when the bar has no design value."""
-    mo, me, no, ne = datum_parts(d, layer_idx, n)
+    mo, me, no, ne = datum_parts(d, layer_idx, n, odd)
     half = datum_n(n) // 2
     dev = (me - mo)[0] if design else None
     return {"n": datum_n(n), "odd": no, "even": ne, "unstable": no < half or ne < half,
@@ -84,7 +93,7 @@ def datum_info(d: np.ndarray, layer_idx: np.ndarray, design: bool, n: int | None
 
 
 def reference_shift(d: np.ndarray, kind: str = "datum", n: int | None = None,
-                    layer_idx: np.ndarray | None = None) -> np.ndarray:
+                    layer_idx: np.ndarray | None = None, odd: np.ndarray | None = None) -> np.ndarray:
     """Per-corner constant per parity so that d − c is the displacement from the company Datum, for
     d = FP′ − R0 (bar-median displacements, design offset already removed): each layer minus the Datum
     of its own parity — shape (n_layers, 4, 2). The stagger between odd and even layers is absorbed by the
@@ -92,8 +101,8 @@ def reference_shift(d: np.ndarray, kind: str = "datum", n: int | None = None,
     normalize_ref(kind)
     if layer_idx is None:
         raise ValueError("datum needs the layer numbers (odd / even)")
-    mo, me, _, _ = datum_parts(d, layer_idx, n)
-    return np.where((np.asarray(layer_idx) % 2 == 1)[:, None, None], mo, me)
+    mo, me, _, _ = datum_parts(d, layer_idx, n, odd)
+    return np.where(odd_of(layer_idx, odd)[:, None, None], mo, me)
 
 
 def displacement(fp: np.ndarray, ref: np.ndarray) -> np.ndarray:

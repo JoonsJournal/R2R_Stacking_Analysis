@@ -84,10 +84,11 @@ class Nominal:
                              f"{[c for c, p in zip(chans, pts) if p is None]}")
         return np.stack(pts)
 
-    def parity_offset(self, layer_idx: np.ndarray) -> np.ndarray:
-        """(N, 2) design offset per layer: even LayerNum → parity_even, odd → parity_odd."""
-        even = (np.asarray(layer_idx) % 2 == 0)[:, None]
-        return np.where(even, self.parity_even[None], self.parity_odd[None])
+    def parity_offset(self, layer_idx: np.ndarray, odd: np.ndarray | None = None) -> np.ndarray:
+        """(N, 2) design offset per layer: even layers → parity_even, odd → parity_odd. `odd` = the
+        normalised odd column (D4), else the layer numbers' parity."""
+        o = np.asarray(layer_idx) % 2 == 1 if odd is None else np.asarray(odd, dtype=bool)
+        return np.where(o[:, None], self.parity_odd[None], self.parity_even[None])
 
     @property
     def pattern_pitch_mm(self) -> float | None:
@@ -115,6 +116,15 @@ class Nominal:
         if not design_offset:
             out.parity_even = np.zeros(2)
             out.parity_odd = np.zeros(2)
+        return out
+
+    def with_ab_stack(self, stacking: str | None, ab_stack) -> "Nominal":
+        """DB bars (rc5: raw FP stored): Y stacking = the odd layers' Y is low by AB_STACK_Y, removed as the
+        odd layers' design offset (0, −AB_STACK_Y); X stacking values are already corrected by the
+        equipment; no stacking → none."""
+        out = Nominal(**self.__dict__)
+        out.parity_even = np.zeros(2)
+        out.parity_odd = np.array([0.0, -float((ab_stack or [0, 0])[1])]) if stacking == "Y" else np.zeros(2)
         return out
 
     def corners(self) -> list[dict]:

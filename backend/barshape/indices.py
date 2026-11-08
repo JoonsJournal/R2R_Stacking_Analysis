@@ -183,9 +183,11 @@ def _on_grid(z: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return grid, np.interp(grid, z, y)
 
 
-def _parity_sign(z: np.ndarray) -> np.ndarray:
-    """+1 for even LayerNum, −1 for odd (so even − odd = 2 × coefficient)."""
-    return np.where(np.asarray(z) % 2 == 0, 1.0, -1.0)
+def _parity_sign(z: np.ndarray, odd: np.ndarray | None = None) -> np.ndarray:
+    """+1 for even layers, −1 for odd (so even − odd = 2 × coefficient); `odd` = the normalised odd
+    column (D4), else the layer numbers' parity."""
+    o = np.asarray(z) % 2 == 1 if odd is None else np.asarray(odd, dtype=bool)
+    return np.where(o, -1.0, 1.0)
 
 
 def _nan_vector(out: dict, key: str, dir_key: str) -> None:
@@ -200,7 +202,7 @@ def _moving_mean(x: np.ndarray, w: int) -> np.ndarray:
     return (c[w:] - c[:-w]) / w
 
 
-def parity_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray) -> tuple[dict, np.ndarray]:
+def parity_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, odd: np.ndarray | None = None) -> tuple[dict, np.ndarray]:
     """Parity offset error and Zigzag from the alternating component of c(z) (D2 §3.3).
 
     Joint LS of c on [1, u, u², s, s·u] (s = +1 even / −1 odd layer, u centred to [−1, 1]):
@@ -211,7 +213,7 @@ def parity_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray) -> tuple[dict,
     """
     z = np.asarray(z, dtype=float)
     out: dict = {}
-    s = _parity_sign(z)
+    s = _parity_sign(z, odd)
     n = len(z)
     if not ((s > 0).sum() >= 3 and (s < 0).sum() >= 3):  # odd-only / even-only subsets
         _nan_vector(out, "parity_offset_error_um", "parity_offset_error_dir_deg")
@@ -253,14 +255,14 @@ def parity_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray) -> tuple[dict,
     return out, V[:, 3:] @ coef[3:]
 
 
-def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: float) -> dict:
+def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: float, odd: np.ndarray | None = None) -> dict:
     """Parity offset error, Zigzag, Tilt, Bow, Periodicity, Envelope from c(z) = (t_x, t_y).
 
     The fitted alternating part (constant + linear even/odd difference) is removed first, so a
     stagger error never leaks into tilt/bow/periodicity.
     """
     z = np.asarray(z, dtype=float)
-    out, alt = parity_indices(z, tx, ty)
+    out, alt = parity_indices(z, tx, ty, odd)
     tx = np.asarray(tx, dtype=float) - alt[:, 0]
     ty = np.asarray(ty, dtype=float) - alt[:, 1]
     # Tilt: linear slope in µm/layer. Joint Wald test on (g_x, g_y) with HAC covariance
@@ -432,10 +434,11 @@ def bsi(f: dict, th: dict | None = None) -> float:
     return float(sum(w.get(k, 0.0) * v for k, v in terms.items()) / sum(w.get(k, 0.0) for k in terms))
 
 
-def _bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float) -> dict:
+def _bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float,
+                 odd: np.ndarray | None = None) -> dict:
     """All indices of one layer set, including private '_*' vectors used for subset differences."""
     f = {}
-    f.update(centre_indices(z, params["tx"], params["ty"], pitch_mm))
+    f.update(centre_indices(z, params["tx"], params["ty"], pitch_mm, odd))
     f.update(scale_indices(z, params["sx"], params["sy"], params["theta"], params["gamma"]))
     f.update(overlap_indices(d, a, b))
     f["residual_rms_um"] = float(np.sqrt(np.mean(params["residual"] ** 2)))
@@ -451,8 +454,9 @@ def _public(f: dict) -> dict:
     return {k: v for k, v in f.items() if not k.startswith("_")}
 
 
-def bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float) -> dict:
-    return _public(_bar_indices(z, params, d, a, b, pitch_mm))
+def bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float,
+                odd: np.ndarray | None = None) -> dict:
+    return _public(_bar_indices(z, params, d, a, b, pitch_mm, odd))
 
 
 SUBSETS = ("odd", "even")
@@ -485,17 +489,20 @@ def _diff_indices(fo: dict, fe: dict) -> dict:
     return out
 
 
-def bar_indices_subsets(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float) -> dict:
-    """Indices on all layers, odd layers only (odd__*), even layers only (even__*) and even − odd (diff__*)."""
+def bar_indices_subsets(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float, pitch_mm: float,
+                        odd: np.ndarray | None = None) -> dict:
+    """Indices on all layers, odd layers only (odd__*), even layers only (even__*) and even − odd (diff__*).
+    odd = the normalised odd column (D4); the layer numbers' parity when None."""
     z = np.asarray(z)
-    full = _bar_indices(z, params, d, a, b, pitch_mm)
+    o = z % 2 == 1 if odd is None else np.asarray(odd, dtype=bool)
+    full = _bar_indices(z, params, d, a, b, pitch_mm, o)
     out = _public(full)
     subs = {}
-    for name, mask in (("odd", z % 2 == 1), ("even", z % 2 == 0)):
+    for name, mask in (("odd", o), ("even", ~o)):
         if mask.sum() < 10:
             continue
         p = {k: v[mask] for k, v in params.items()}
-        subs[name] = _bar_indices(z[mask], p, d[mask], a, b, pitch_mm)
+        subs[name] = _bar_indices(z[mask], p, d[mask], a, b, pitch_mm, o[mask])
         out.update({f"{name}__{k}": v for k, v in _public(subs[name]).items()})
     if len(subs) == 2:
         out.update(_diff_indices(subs["odd"], subs["even"]))

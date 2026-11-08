@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BarDetail } from '../../api';
 import { fmt } from '../../lib/format';
 import { centreActual } from '../../lib/coords';
+import { isOdd, oddArray } from '../../lib/parity';
 import { store, stored } from '../../lib/nav';
 import { ABS_TITLE, DATUM_ONLY, OVERLAY_NOTE, type PSeries, tColumn } from '../../lib/profileSeries';
 import { K_COLOR } from '../../lib/geometry';
@@ -75,7 +76,7 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
     const opt = (v: ArrayLike<number>, color: string): Series[] => (ma ? [{ v: m(v), color, kind: 'line' }] : []);
     // t columns follow the coordinate mode (lib/profileSeries); s and θ are Datum-based in every mode
     const tCol = (key: 'tx' | 'ty', title: string, rel: number[], a: Float64Array | undefined, color: string, dark: string): Col => {
-      const c = tColumn(coord, title, rel, a ?? null, z, { ma, win, overlay: absTrace, color, dark });
+      const c = tColumn(coord, title, rel, a ?? null, z, oddArray(L), { ma, win, overlay: absTrace, color, dark });
       const own = c.series.filter((x) => x.own);
       return { key, title: c.title, unit: 'µm', series: c.series, at: (i) => fmt(c.value(i), 2),
         ownNote: own.length ? (() => { const [lo, hi] = domain(own, false); return `실제 ${fmt(lo, 0)}…${fmt(hi, 0)}`; })() : undefined };
@@ -186,7 +187,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, onLayer, onLeave }: {
           const x = xOf(v), y = yOf(L.layer_idx[i]);
           ctx.beginPath();
           ctx.arc(x, y, r, 0, 2 * Math.PI);
-          if (L.layer_idx[i] % 2) { ctx.fillStyle = s.color; ctx.fill(); } else { ctx.strokeStyle = s.color; ctx.lineWidth = 0.7; ctx.stroke(); }
+          if (isOdd(L, i)) { ctx.fillStyle = s.color; ctx.fill(); } else { ctx.strokeStyle = s.color; ctx.lineWidth = 0.7; ctx.stroke(); }
         }
         ctx.globalAlpha = 1;
       } else {

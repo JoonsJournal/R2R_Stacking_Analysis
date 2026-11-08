@@ -160,12 +160,17 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
     p, d = det["params"], det["d"]
     nl = len(det["layer_idx"])
     ref_info = m.ReferenceInfo(kind=ref, n_layers=det["n"], label=reference_label(ref, det["n"], nl))
-    # indices of the Datum displacements — except the parity offset error: the Datum absorbs the odd / even
-    # difference it measures, so it stays the load's value from the common reference (bar median, as ②③ / rc3)
-    src = {**det["features"], **{k: row[k] for k in row.index if str(k).startswith("parity_offset_error")}}
+    # indices of the Datum displacements (official N = the stored row, the same numbers as ②③) — except the
+    # parity offset error: the Datum absorbs the odd / even difference it measures, so it is the common
+    # reference's value stored beside them (common__*, 공통 기준)
+    feats = det["features"]
+    feats = feats.to_dict() if hasattr(feats, "to_dict") else dict(feats)
+    pre_c = pipeline.COMMON_PREFIX
+    src = {**feats, **{k[len(pre_c):]: row[k] for k in row.index if str(k).startswith(pre_c)}}
+    odd = np.asarray(det["odd"], dtype=bool)
     sel = np.ones(len(det["layer_idx"]), bool)
     if mode in ("odd", "even"):
-        sel = det["layer_idx"] % 2 == (1 if mode == "odd" else 0)
+        sel = odd if mode == "odd" else ~odd
     grade = det.get("grade")
     layers = m.LayerSeries(
         layer_idx=det["layer_idx"][sel].astype(int).tolist(),
@@ -173,7 +178,8 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
         **{k: np.round(np.asarray(p[k], dtype=float)[sel], 4).tolist()
            for k in ("tx", "ty", "theta", "gamma", "sx", "sy", "residual")},
         outlier_corner=det["outlier_corner"][sel].astype(int).tolist(),
-        grade=[str(x) for x in np.asarray(grade)[sel]] if grade is not None else None)
+        grade=[str(x) for x in np.asarray(grade)[sel]] if grade is not None else None,
+        odd=odd[sel].tolist())
     nom = store.nominal_for(row["product"])
     seg_src = json.loads(row["src"]) if isinstance(row.get("src"), str) and row.get("src") else {}
     stagger = {"even": nom.parity_even.tolist(), "odd": nom.parity_odd.tolist()}
@@ -202,7 +208,7 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
         features=feature_dict(src, mode), diff=diff_dict(src), feature_notes=agg.unobservable_notes(),
         quality=json.loads(row.quality) if isinstance(row.quality, str) else {},
         measurement_suspect=bool(row.measurement_suspect), layers=layers, datum=det.get("datum"),
-        margin=_margin_series(uid, det["layer_idx"][sel], seg_src), cams=_cam_series(uid, n, det["layer_idx"][sel]))
+        margin=_margin_series(uid, det["layer_idx"][sel], row), cams=_cam_series(uid, n, det["layer_idx"][sel]))
 
 
 def _cam_series(uid: str, n: int | None, layer_idx: np.ndarray) -> dict | None:
@@ -221,7 +227,7 @@ def _cam_series(uid: str, n: int | None, layer_idx: np.ndarray) -> dict | None:
         v = np.where(idx >= 0, v, np.nan)
         return np.where(np.isfinite(v), np.round(v, nd), None).tolist()
     r = lambda v: None if not np.isfinite(v) else round(float(v), 3)  # noqa: E731
-    return {"n": c["n"], "variant": c["variant"], "restored_ab_stack": c["restored_ab_stack"],
+    return {"n": c["n"], "variant": c["variant"], "fp_raw": c["fp_raw"],
             "points": [{"channel": ch, "corner": c["corner"][j], "design_xy": c["design_xy"][j], "off": bool(c["off"][j]),
                         "x": col(c["actual"], j, 0), "y": col(c["actual"], j, 1), "dx": col(c["d"], j, 0), "dy": col(c["d"], j, 1),
                         "datum_odd": [r(c["datum_odd"][j, 0]), r(c["datum_odd"][j, 1])],
@@ -230,7 +236,7 @@ def _cam_series(uid: str, n: int | None, layer_idx: np.ndarray) -> dict | None:
                        for j, ch in enumerate(c["channels"])]}
 
 
-def _margin_series(uid: str, layer_idx: np.ndarray, seg_src: dict) -> dict | None:
+def _margin_series(uid: str, layer_idx: np.ndarray, row) -> dict | None:
     """The layers on screen of store.bar_margin, as lists (None = no value)."""
     from .store import bar_margin
     mg = bar_margin(uid, store.key)
@@ -242,9 +248,11 @@ def _margin_series(uid: str, layer_idx: np.ndarray, seg_src: dict) -> dict | Non
     def pick(a: np.ndarray, nd: int = 2):
         v = np.where(idx[:, None] >= 0, a[np.maximum(idx, 0)], np.nan) if a.ndim == 2 else np.where(idx >= 0, a[np.maximum(idx, 0)], np.nan)
         return np.where(np.isfinite(v), np.round(v, nd), None).tolist()
-    out = {"points": mg["points"], "variant": seg_src.get("margin_variant"), "auto": bool(seg_src.get("margin_auto"))}
+    out = {"points": mg["points"], "variant": row.get("margin_variant") if isinstance(row.get("margin_variant"), str) else None,
+           "auto": bool(row.get("margin_auto")) if pd.notna(row.get("margin_auto")) else False}
     for k in ("l_db", "w_db", "l_calc", "w_calc", "margin_db", "margin_calc"):
         out[k] = pick(mg[k], 3)
+    out["outside"] = [None if v is None else bool(v) for v in pick(mg["outside"], 0)]
     for k in ("grade_calc", "L_um", "W_um", "A", "B", "C"):
         out[k] = pick(mg[k], 1)
     return out
@@ -263,6 +271,16 @@ def bar_by_uid(uid: str, ref: str = REF, n: int | None = REF_N, mode: str = MODE
     if rows.empty:
         raise HTTPException(404, f"unknown bar {uid}")
     return _detail(rows.iloc[0], *_ref(ref, n), mode)
+
+
+@data.get("/bar/prefix")
+def bar_prefix_route(uid: str, ref: str = REF, n: int | None = REF_N):
+    """④ playback: indices of the first k layers, the same estimator as the cards (k = prefix length)."""
+    from .store import bar_prefix
+    if store.bf[store.bf.uid == uid].empty or uid not in store.layers:
+        raise HTTPException(404, f"unknown bar {uid}")
+    _, nn = _ref(ref, n)
+    return bar_prefix(uid, nn, store.key)
 
 
 @data.get("/bar/neighbors")
@@ -457,7 +475,7 @@ def _ds_info(d: dict, default: str | None) -> m.DatasetInfo:
                          period=d.get("period"), created=d.get("created"), updated=d.get("updated"),
                          default=d["id"] == default, n_files=len(d.get("files", [])),
                          uploads=d.get("uploads", []), source=d.get("source", "file"), site=d.get("site"), tz=d.get("tz"),
-                         schema_version=int(d.get("schema_version", 1)))
+                         schema_version=int(d.get("schema_version", 1)), needs_reload=bool(d.get("needs_reload")))
 
 
 @app.get("/datasets", response_model=list[m.DatasetInfo])

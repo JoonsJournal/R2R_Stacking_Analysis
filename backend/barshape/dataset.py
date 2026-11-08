@@ -37,9 +37,10 @@ LOADER_SETTINGS_PATH = Path(__file__).with_name("loader.json")
 SEG_COLUMNS = ["uid", "label", "status", "equip_id", "product", "bar_id", "file_ts", "seg_no", "n_segments",
                "start_time", "end_time", "source", "content_hash", "identity", "n_layers", "flags",
                "channels", "active_fp", "encoding", "time_format", "roll_db", "src"]
-EXTRA_LAYER_COLUMNS = ("db_index", "time_utc", "first_layer", "margin", "w_margin", "l_margin", "grade_a", "grade_b", "grade_c",
-                       *[f"{lw}_margin{i}" for i in range(1, 7) for lw in ("l", "w")],
-                       "margin_calc", "grade_calc", *[f"{lw}_calc{i}" for i in range(1, 7) for lw in ("l", "w")])  # DB source only
+EXTRA_LAYER_COLUMNS = ("db_index", "time_utc", "first_layer", "odd", "margin", "w_margin", "l_margin", "grade_a", "grade_b",
+                       "grade_c", *[f"{lw}_margin{i}" for i in range(1, 7) for lw in ("l", "w")])  # DB source only
+# computed per segment (layer_disp, D2 2.2): our point rates, MARGIN, GRADE A–D (1–4), outside the box
+CALC_COLUMNS = ("margin_calc", "grade_calc", "outside", *[f"{lw}_calc{i}" for i in range(1, 7) for lw in ("l", "w")])
 NG_EXCLUDED = "NG 세그먼트: 진단용 지수만 (epoch·풀링·추세·설비 통계 제외)"
 
 
@@ -86,8 +87,10 @@ def analyze_segment(seg: Segment, channels: list[str], active: list[str], nom: N
     """Indices of one segment (NG too, for diagnosis). Returns (feature row, layer_disp frame or None)."""
     flags = dict(seg.flags)
     db = seg.src.get("source") == "db"
-    if db:  # camera layout of this bar; values already AB-corrected → no design offset
+    if db:  # camera layout of this bar; the AB stacking as the odd layers' offset (rc5: FP stored as in the DB)
         nom = nom.for_source(seg.src.get("layout"), design_offset=False)
+        if seg.src.get("fp_raw"):
+            nom = nom.with_ab_stack(seg.src.get("stacking"), seg.src.get("ab_stack"))
         if seg.src.get("cam_off"):
             flags["cam_off"] = seg.src["cam_off"]
         if seg.src.get("cam_off_layers"):
@@ -115,7 +118,9 @@ def analyze_segment(seg: Segment, channels: list[str], active: list[str], nom: N
     fp = seg.fp[:, [channels.index(c) for c in chans]]
     P = nom.design_points(chans)
     corner_cols = [present.index(c) if c in present else None for c in corners]
-    r0, d, oc, params, feats = pipeline.analyze_fp(seg.layer_idx, fp, nom, P=P, corner_cols=corner_cols)
+    odd = segment_odd(seg)
+    got: dict = {}
+    r0, d, oc, params, feats = pipeline.analyze_fp(seg.layer_idx, fp, nom, P=P, corner_cols=corner_cols, odd=odd, out=got)
     row.update(feats)
     row.update({f"r0_{c}": v for c, v in zip(pipeline.CH_NAMES, r0.reshape(-1))})
     if (oc >= 0).any():
@@ -129,9 +134,99 @@ def analyze_segment(seg: Segment, channels: list[str], active: list[str], nom: N
     lf.insert(0, "layer_idx", seg.layer_idx.astype(np.int32))
     lf.insert(0, "uid", seg.uid)
     lf["outlier_corner"] = oc.astype(np.int8)
+    lf["odd"] = odd
+    # the cleaned Datum displacements of every used camera (④ camera table, actual-coordinate 3D)
+    for j, c in enumerate(chans):
+        lf[f"d_{c}_x"], lf[f"d_{c}_y"] = got["d_all"][:, j, 0], got["d_all"][:, j, 1]
     if seg.grade is not None:
         lf["grade"] = seg.grade
+    if db:
+        mc = segment_margin(seg, channels, active, odd)
+        if mc is not None:
+            for k, v in mc["layers"].items():
+                lf[k] = v
+            row.update(mc["bar"])
     return row, lf
+
+
+def mark_reload(data: "Data") -> None:
+    """info.needs_reload: DB bars normalised before rc5 (AB-corrected FP, no odd column) — they open with the
+    layer numbers' parity but should be loaded again (D1 §15, the rc5 calculation rules)."""
+    if data.info.get("source") == "db" and len(data.segments) and "src" in data.segments:
+        data.info["needs_reload"] = bool(any(isinstance(x, str) and '"fp_raw": true' not in x for x in data.segments["src"]))
+
+
+def segment_odd(seg: Segment) -> np.ndarray:
+    """The odd layers of a segment: the normalised odd column (DB rc5: LAYER_NAME first, else LAYER_NO),
+    else the layer numbers' parity (files; DB datasets loaded before rc5 → 'needs_reload')."""
+    o = seg.extra.get("odd")
+    if o is None or len(o) != len(seg.layer_idx) or pd.isna(pd.Series(o)).any():
+        return np.asarray(seg.layer_idx) % 2 == 1
+    return np.asarray(o, dtype=bool)
+
+
+def segment_margin(seg: Segment, channels: list[str], active: list[str], odd: np.ndarray) -> dict | None:
+    """Our margin rates, MARGIN and GRADE of a DB segment (company formula, official N = 20, the odd column),
+    next to the DB's (D2 2.2): this segment's rows only (after the restart split and the dropped partly-OFF
+    layers), cameras OFF for the bar left out. L / W direction: the bar's stacking, else the variant closer to
+    the DB values ('자동 판정'). GRADE A–D (1–4): below C is D even when the rate is negative — 'outside'
+    (마진율 < 0) is its own flag. None without the DB margin columns."""
+    from . import margin
+    x = seg.extra
+    n_ch = len(channels)
+    if "l_margin" not in x or "w_margin" not in x:
+        return None
+    col = lambda k: np.asarray(x[k], dtype=float) if k in x else np.full(len(seg.layer_idx), np.nan)  # noqa: E731
+    db_l = np.stack([col(f"l_margin{i}") for i in range(1, n_ch + 1)], axis=1)
+    db_w = np.stack([col(f"w_margin{i}") for i in range(1, n_ch + 1)], axis=1)
+    enable = np.tile(np.array([c in active for c in channels]), (len(seg.layer_idx), 1))
+    db_grade = pd.to_numeric(pd.Series(seg.grade), errors="coerce").to_numpy(float) if seg.grade is not None else None
+    lim = (col("grade_a"), col("grade_b"), col("grade_c"))
+    mc = margin.compare(np.asarray(seg.fp, dtype=float), odd, seg.layer_idx, enable, col("l_margin"), col("w_margin"),
+                        seg.src.get("stacking", "none"), db_l, db_w, col("margin"), db_grade, lim)
+    layers = {f"{lw}_calc{i + 1}": mc[k][:, i] for i in range(n_ch) for lw, k in (("l", "lp"), ("w", "wp"))}
+    layers["margin_calc"] = mc["margin"]
+    layers["grade_calc"] = mc.get("grade", np.full(len(seg.layer_idx), np.nan))
+    with np.errstate(invalid="ignore"):
+        layers["outside"] = np.nanmin(np.where(np.isfinite(np.c_[mc["lp"], mc["wp"]]), np.c_[mc["lp"], mc["wp"]], np.inf), axis=1) < 0
+    err = mc["errors"]
+    bar = {"margin_variant": mc["variant"], "margin_auto": bool(mc["auto"]), "margin_n_points": int(err.size),
+           "margin_err_median": float(np.median(err)) if err.size else np.nan,
+           "margin_grade_match": int(mc.get("grade_match", 0)), "margin_n_grade": int(mc.get("n_grade", 0))}
+    return {"layers": layers, "bar": bar}
+
+
+def margin_summary(data: "Data", uids: list[str] | None = None) -> dict | None:
+    """마진율 재현 over the DB segments (all, or `uids`): |ours − DB| %p median / p95, MARGIN, GRADE agreement —
+    from the stored tables (layer_disp ours, layers the DB's), segment by segment."""
+    from . import margin
+    ld, lt = data.layer_disp, data.layers
+    if ld is None or ld.empty or "l_calc1" not in ld or "l_margin1" not in lt:
+        return None
+    if uids is not None:
+        ld, lt = ld[ld.uid.isin(uids)], lt[lt.uid.isin(uids)]
+    m = ld.merge(lt.drop(columns=[c for c in ("grade",) if c in lt]), on=["uid", "layer_idx"], how="inner", suffixes=("", "_db"))
+    if m.empty:
+        return None
+    errs, merr = [], []
+    for i in range(1, 7):
+        for lw in ("l", "w"):
+            a, b = f"{lw}_calc{i}", f"{lw}_margin{i}"
+            if a in m and b in m:
+                e = (pd.to_numeric(m[a], errors="coerce") - pd.to_numeric(m[b], errors="coerce")).abs().dropna()
+                errs.append(e.to_numpy(float))
+    if "margin" in m and "margin_calc" in m:
+        dm, cm = pd.to_numeric(m["margin"], errors="coerce"), pd.to_numeric(m["margin_calc"], errors="coerce")
+        ok = dm.notna() & cm.notna()
+        merr.append((cm[ok].round() - dm[ok]).abs().to_numpy(float))
+    bf = data.bar_features
+    bf = bf[bf.uid.isin(m.uid.unique())] if len(bf) else bf
+    gm = int(bf["margin_grade_match"].fillna(0).sum()) if "margin_grade_match" in bf else 0
+    ng = int(bf["margin_n_grade"].fillna(0).sum()) if "margin_n_grade" in bf else 0
+    out = margin.summary(errs, gm, ng, merr)
+    if out is not None and "margin_auto" in bf:
+        out["auto_bars"] = int(bf["margin_auto"].fillna(False).astype(bool).sum())
+    return out
 
 
 def _analyze_job(args):
@@ -470,6 +565,9 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
     new.info["cache_key"] = key
     new.info["engine_version"] = __version__
     new.info["schema_version"] = SCHEMA_VERSION
+    # DB bars normalised before rc5 carry AB-corrected FP and no odd column: they open (the layer numbers' parity)
+    # but should be loaded again (D1 §15, the rc5 calculation rules)
+    mark_reload(new)
     new.info["n_bars"] = int((new.bar_features["status"] == "valid").sum()) if len(new.bar_features) else 0
     if len(new.bar_features) and new.bar_features["start_time"].notna().any():
         st = pd.to_datetime(new.bar_features["start_time"])
@@ -522,7 +620,7 @@ def _for_parquet(df: pd.DataFrame) -> pd.DataFrame:
 
 
 KEEP_FILES = ("loads.json",)  # app.jobs.record_load: the dataset's load history (① 최근 로드)
-SCHEMA_VERSION = 2  # 2 = v0.5: segments.roll_db / src, DB layer columns; datasets without it are 1
+SCHEMA_VERSION = 3  # 3 = rc5: DB FP as stored in the DB + the odd column, Datum N = 20 indices; 2 = v0.5; 1 = before
 
 
 def save(data: Data, root: Path) -> Path:

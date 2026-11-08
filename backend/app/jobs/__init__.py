@@ -250,6 +250,8 @@ def merge_problems(ds_id: str, site_id: str) -> tuple[dict | None, list[str]]:
         why.append(f"다른 사이트({info.get('site')}) 의 데이터셋입니다 — 사이트마다 데이터셋을 나눕니다")
     if int(info.get("schema_version") or 1) < dataset.SCHEMA_VERSION:
         why.append("이전 버전 데이터셋입니다 — ① 목록에서 [재계산] 후 추가하세요")
+    elif info.get("needs_reload"):
+        why.append("rc5 계산 규칙 이전에 로드한 데이터셋입니다 — 새 데이터셋으로 다시 로드하세요 (서버 캐시가 있으면 DB 를 다시 읽지 않음)")
     elif info.get("cache_key") != dataset.engine_key(store.load_meta(), info.get("format", "")):
         why.append("분석 엔진 버전이 다릅니다 — ① 목록에서 [재계산] 후 추가하세요")
     return info, why
@@ -372,11 +374,6 @@ def db_source(job: Job) -> list[formats.RawFile]:
     for k, msg in (("head_cut", "앞이 잘린 롤"), ("in_progress", "아직 적층 중인 롤")):
         if rep[k]:
             job.log("warn", f"{msg} {len(rep[k])}개: {', '.join(rep[k][:5])}")
-    if rep.get("margin"):
-        mg = rep["margin"]
-        job.log("info", f"마진율 재현(회사 공식): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p · "
-                        f"GRADE 일치율 {mg['grade_match'] * 100:.1f}%" if mg["grade_match"] is not None else
-                f"마진율 재현(회사 공식): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p")
     if rep["cam_off_bars"] or rep["cam_off_layers"]:
         job.log("warn", f"카메라 꺼짐: bar {rep['cam_off_bars']}개 전체, {rep['cam_off_layers']}개 층 계산 제외")
     if rep["parity_name_disagrees"]:
@@ -567,7 +564,15 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
                      "n_new": len(res.accepted), "source": job.source}
             if job.source == "db":
                 new.info.update(source="db", site=job.db["site"], tz=job.db.get("tz"))
+                dataset.mark_reload(new)
                 new.db_rows = job.db.get("db_rows", new.db_rows)
+                # 마진율 재현 per segment (the analysis core's values next to the DB's, after the restart split)
+                fresh = set(new.bar_features.uid) - set(base.bar_features.uid) if len(base.bar_features) else set(new.bar_features.uid)
+                mg = dataset.margin_summary(new, sorted(fresh) or None)
+                (job.db.setdefault("report", {}))["margin"] = mg
+                if mg:
+                    job.log("info", f"마진율 재현(회사 공식, 세그먼트 단위): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
+                                    + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}%" if mg["grade_match"] is not None else ""))
                 entry.update(filter=job.db["filter"], rows=(job.db.get("preview") or {}).get("rows"))
                 if job.db.get("margin_detail_columns") is not None:
                     new.info["margin_detail_columns"] = job.db["margin_detail_columns"]

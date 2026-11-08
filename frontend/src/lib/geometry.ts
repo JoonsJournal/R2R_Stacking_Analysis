@@ -1,6 +1,7 @@
 // Virtual reconstruction (design v0.2 §4.3.3): corner = design lever arm p_i + exaggerated displacement d_i.
 // Scene units: mm. x = MD, y = stacking height, z = −CD.
 import type { LayerSeries, Nominal } from '../api';
+import { isOdd } from './parity';
 import type { Pt } from './stats';
 
 
@@ -29,10 +30,10 @@ export function cornerLabel(nom: Nominal, i: number): string {
  *  stagger) or one per corner TL, TR, BR, BL (the Datum of each camera: stagger + camera offset). */
 export type ParityOffset = { even: number[] | Pt[]; odd: number[] | Pt[] };
 
-/** Offset of corner i on a layer with this number. */
-export function offsetAt(parity: ParityOffset | null | undefined, layerNo: number, i: number): number[] {
+/** Offset of corner i on an odd / even layer. */
+export function offsetAt(parity: ParityOffset | null | undefined, odd: boolean, i: number): number[] {
   if (!parity) return [0, 0];
-  const o = layerNo % 2 === 0 ? parity.even : parity.odd;
+  const o = odd ? parity.odd : parity.even;
   return Array.isArray(o[0]) ? (o as Pt[])[i] : (o as number[]);
 }
 
@@ -44,7 +45,7 @@ export function planCorners(L: LayerSeries, arms: Pt[], X: number, parity?: Pari
   const out: Pt[][] = new Array(n);
   for (let k = 0; k < n; k++) {
     out[k] = arms.map(([px, py], i) => {
-      const o = offsetAt(parity, L.layer_idx[k], i);
+      const o = offsetAt(parity, isOdd(L, k), i);
       return [px + o[0] + X * L.d[`${CORNERS[i]}_x`][k], py + o[1] + X * L.d[`${CORNERS[i]}_y`][k]] as Pt;
     });
   }
@@ -136,7 +137,7 @@ export function stackPoints(L: LayerSeries, arms: Pt[], X: number, pitch: number
   for (let k = 0; k < n; k += stride) {
     const y0 = (L.layer_idx[k] - 1) * pitch;
     for (let i = 0; i < 4; i++) {
-      const o = offsetAt(parity, L.layer_idx[k], i);
+      const o = offsetAt(parity, isOdd(L, k), i);
       const px = (arms[i][0] + o[0] + X * L.d[`${CORNERS[i]}_x`][k]) / 1000;
       const pz = -(arms[i][1] + o[1] + X * L.d[`${CORNERS[i]}_y`][k]) / 1000;
       out.push([px, y0, pz], [px, y0 + pitch * 0.8, pz]);

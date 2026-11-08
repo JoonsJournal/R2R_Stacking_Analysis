@@ -1,3 +1,4 @@
+import type { BarPrefix } from '../api';
 // Small numeric helpers for the UI (smoothing, fits, cumulative indices during animation).
 
 export type Pt = [number, number];
@@ -117,41 +118,23 @@ export interface Cumulative {
  * Prefix (layers 0..k) versions of the main indices for the stacking animation.
  * Approximations of the engine definitions (see docs/D2_shape_index_spec.md).
  */
-export function cumulativeIndices(z: number[], tx: number[], ty: number[], s: number[], quads: Pt[][], nominalArea: number): Cumulative {
-  const n = z.length;
+/** ④ playback cards from GET /bar/prefix: the value at shown layer k = that of the longest computed prefix
+ *  ≤ k + 1 layers (NaN before the first). The last prefix is the whole bar = the static cards. */
+export function cumulativeFromPrefix(p: BarPrefix | null, n: number): Cumulative {
   const res: Cumulative = {
-    tilt100: new Float64Array(n), bow: new Float64Array(n),
-    scaleProfile: new Float64Array(n), overlap: new Float64Array(n),
+    tilt100: new Float64Array(n).fill(NaN), bow: new Float64Array(n).fill(NaN),
+    scaleProfile: new Float64Array(n).fill(NaN), overlap: new Float64Array(n).fill(NaN),
   };
-  const z0 = z[0];
-  const S = [0, 0, 0, 0, 0];
-  const TX = [0, 0, 0], TY = [0, 0, 0], TS = [0, 0, 0];
-  let inter: Pt[] = quads[0];
+  if (!p) return res;
+  let j = -1;
   for (let k = 0; k < n; k++) {
-    const x = z[k] - z0;
-    let p = 1;
-    for (let q = 0; q < 5; q++) {
-      S[q] += p;
-      if (q < 3) { TX[q] += p * tx[k]; TY[q] += p * ty[k]; TS[q] += p * s[k]; }
-      p *= x;
-    }
-    if (k > 0) {
-      inter = inter.length ? clipConvex(inter, quads[k]) : inter;
-    }
-    res.overlap[k] = inter.length ? polyArea(inter) / nominalArea : 0;
-    if (k >= 2) {
-      const d = S[0] * S[2] - S[1] * S[1];
-      const gx = d ? (S[0] * TX[1] - S[1] * TX[0]) / d : 0;
-      const gy = d ? (S[0] * TY[1] - S[1] * TY[0]) / d : 0;
-      res.tilt100[k] = Math.hypot(gx, gy) * 100;
-      const span = z[k] - z0 + 1;
-      const half = (z[k] - z0) / 2;
-      if (k >= 4) {
-        const cx = quadFromSums(S, TX), cy = quadFromSums(S, TY), cs = quadFromSums(S, TS);
-        res.bow[k] = Math.hypot(cx[2], cy[2]) * (span / 2) ** 2;
-        res.scaleProfile[k] = -cs[2] * half * half;
-      }
-    }
+    while (j + 1 < p.k.length && p.k[j + 1] <= k + 1) j++;
+    if (j < 0) continue;
+    const v = (a: (number | null)[], scale = 1) => (a[j] == null ? NaN : a[j]! * scale);
+    res.tilt100[k] = v(p.tilt_um_per_layer, 100);
+    res.bow[k] = v(p.bow_um);
+    res.scaleProfile[k] = v(p.scale_profile_ppm);
+    res.overlap[k] = v(p.overlap_ratio);
   }
   return res;
 }

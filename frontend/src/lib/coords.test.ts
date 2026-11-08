@@ -9,7 +9,7 @@ const P = (channel: string, corner: CamSeries['points'][number]['corner'], x: nu
   datum_odd: dOdd, datum_even: dEven, l_pct: [95, null], w_pct: [90, 88],
 });
 const cams: CamSeries = {
-  n: 20, variant: 'Y', restored_ab_stack: true,
+  n: 20, variant: 'Y', fp_raw: true,
   points: [
     P('FP1', 'TL', [310, 312], [-1460, 5], [309, -1462], [311, 4]),
     P('FP3', 'TR', [-20, -21], [-1500, -30], [-19, -1501], [-22, -31]),
@@ -27,9 +27,9 @@ describe('coordinate modes', () => {
     expect(strongCols('both')).toEqual({ actual: true, datum: true, d: true });
   });
   it('the camera table: actual, the Datum of the layer parity, d = actual − Datum, our L / W', () => {
-    const odd = camRows(cams, 0, 1);
+    const odd = camRows(cams, 0, true);
     expect(odd[0]).toEqual({ channel: 'FP1', corner: 'TL', actual: [310, -1460], datum: [309, -1462], d: [1, 2], lCalc: 95, wCalc: 90, off: false });
-    const even = camRows(cams, 1, 2);
+    const even = camRows(cams, 1, false);
     expect(even[0].datum).toEqual([311, 4]);
     expect(even[0].d).toEqual([1, 1]);
     expect(even[0].lCalc).toBeNull();

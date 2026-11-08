@@ -38,6 +38,11 @@ function DatasetSwitch() {
           </option>
         ))}
       </select>
+      {mine?.needs_reload && (
+        <span className="chip warn" data-testid="needs-reload" title="rc5 계산 규칙(홀짝 열·DB 원값·Datum N=20 저장 지수) 이전에 로드한 DB 데이터셋입니다. ① 에서 같은 기간을 새 데이터셋으로 다시 로드하세요 — 서버 캐시가 있으면 재로드는 DB 를 다시 읽지 않습니다">
+          다시 로드 필요
+        </span>
+      )}
     </span>
   );
 }
