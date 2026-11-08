@@ -4,7 +4,6 @@
 import { useEffect, useState } from 'react';
 import type { LayerSeries } from '../../api';
 import { indexOfLayer } from '../../lib/geometry';
-import { store } from '../../lib/nav';
 import { type SectionMode, useUI } from '../../store';
 
 const MODES: [SectionMode, string][] = [['full', '전체 표시+강조'], ['section', '단면'], ['range', '범위']];
@@ -38,7 +37,7 @@ export default function LayerControl({ L }: { L: LayerSeries }) {
   return (
     <div className="row layer-ctl" data-testid="layer-control">
       <span className="seg" role="group" aria-label="3D 표시">
-        {MODES.map(([m, l]) => <button key={m} type="button" className={mode === m ? 'on' : ''} onClick={() => { set({ sectionMode: m }); store('ui.section', m); }}>{l}</button>)}
+        {MODES.map(([m, l]) => <button key={m} type="button" className={mode === m ? 'on' : ''} onClick={() => set({ sectionMode: m })}>{l}</button>)}
       </span>
       <label className="muted small" htmlFor="layer-k">층 k</label>
       <button type="button" className="btn sm" aria-label="아래 층" onClick={() => go((k ?? 1) - 1)}>◀</button>

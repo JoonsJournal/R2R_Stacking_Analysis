@@ -59,7 +59,6 @@ export function ViewSettingsSync({ ds }: { ds: string | null }) {
 export function RefSelect({ coord }: { compact?: boolean; coord?: boolean }) {
   const mode = useUI((s) => s.coord);
   const set = useUI((s) => s.set);
-  useEffect(() => { if (coord) store('ui.coord', mode); }, [coord, mode]);
   return (
     <span className="row ref-select" style={{ gap: 6 }} data-testid="ref-select">
       <span className="chip" data-testid="datum-label"

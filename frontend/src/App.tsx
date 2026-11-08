@@ -4,6 +4,7 @@ import { api, setApiDataset, useDatasetId } from './api';
 import { LoadState } from './components/LoadState';
 import { Toasts } from './components/Notice';
 import { ViewSettingsSync } from './components/ViewSettings';
+import { setAppSettings } from './lib/appSettings';
 import { Placeholder } from './components/Shell';
 import { useAsync } from './hooks';
 import { store, stored, withSticky } from './lib/nav';
@@ -74,9 +75,18 @@ function DatasetGate({ children }: { children: ReactNode }) {
   return <div key={chosen ?? 'none'} style={{ display: 'contents' }}><ViewSettingsSync ds={chosen} />{children}</div>;
 }
 
+/** The analysis settings (GET /settings, lib/appSettings) before any screen: no screen has its own copy. */
+function SettingsGate({ children }: { children: ReactNode }) {
+  const [s, err, , retry] = useAsync(() => api.settings().then((v) => { setAppSettings(v); return v; }), []);
+  if (err) return <LoadState err={err} onRetry={retry} />;
+  if (!s) return <LoadState err={null} label="분석 설정을 불러오는 중…" />;
+  return <>{children}</>;
+}
+
 export default function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <SettingsGate>
       <DatasetGate>
         <Suspense fallback={<LoadState err={null} />}>
           <Routes>
@@ -95,6 +105,7 @@ export default function App() {
         </Suspense>
       </DatasetGate>
       <LoadModal />
+      </SettingsGate>
       <Toasts />
     </BrowserRouter>
   );

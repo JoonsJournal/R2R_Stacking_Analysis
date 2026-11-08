@@ -10,9 +10,8 @@ import { fmt } from '../../lib/format';
 import { centreActual } from '../../lib/coords';
 import { isOdd, oddArray } from '../../lib/parity';
 import { store, stored } from '../../lib/nav';
-import { ABS_TITLE, DATUM_ONLY, OVERLAY_NOTE, type PSeries, tColumn } from '../../lib/profileSeries';
+import { ABS_TITLE, DATUM_ONLY, keepMask, keptFit, keptMA, OVERLAY_NOTE, type PSeries, tColumn } from '../../lib/profileSeries';
 import { K_COLOR } from '../../lib/geometry';
-import { linfit, movingAvg, quadfit } from '../../lib/stats';
 import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
@@ -50,6 +49,9 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
   const hover = useUI((s) => s.hoverLayer);
   const set = useUI((s) => s.set);
   const coord = useUI((s) => s.coord);
+  const parity = useUI((s) => s.parity);
+  // parity view (#10): fits and moving averages on that parity's layers (as the cards), the others faint
+  const keep = useMemo(() => keepMask(oddArray(L), parity), [L, parity]);
   const act = useMemo(() => (detail.cams && coord !== 'rel' ? centreActual(detail.cams, n) : null), [detail.cams, coord, n]);
   // 둘 다: [실제 좌표 겹치기] (off by default, this browser)
   const [absTrace, setAbsTrace] = useState(() => stored('ui.absTrace') === '1');
@@ -68,15 +70,14 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
   const cols = useMemo<Col[]>(() => {
     const z = L.layer_idx;
     const zc = (z[0] + z[n - 1]) / 2;
-    const fitLin = (v: ArrayLike<number>) => { const f = linfit(z, v); return Float64Array.from(z, (x) => f.intercept + f.slope * x); };
+    const fitLin = (v: ArrayLike<number>) => keptFit(z, v, keep, 1);
     const s = Float64Array.from(L.sx, (x, i) => (x + L.sy[i]) / 2);
-    const q = quadfit(Array.from(z, (x) => x - zc), s);
-    const sFit = Float64Array.from(z, (x) => q[0] + q[1] * (x - zc) + q[2] * (x - zc) ** 2);
-    const m = (v: ArrayLike<number>) => movingAvg(v, win);
+    const sFit = keptFit(z, s, keep, 2, zc);
+    const m = (v: ArrayLike<number>) => keptMA(v, keep, win);
     const opt = (v: ArrayLike<number>, color: string): Series[] => (ma ? [{ v: m(v), color, kind: 'line' }] : []);
     // t columns follow the coordinate mode (lib/profileSeries); s and θ are Datum-based in every mode
     const tCol = (key: 'tx' | 'ty', title: string, rel: number[], a: Float64Array | undefined, color: string, dark: string): Col => {
-      const c = tColumn(coord, title, rel, a ?? null, z, oddArray(L), { ma, win, overlay: absTrace, color, dark });
+      const c = tColumn(coord, title, rel, a ?? null, z, oddArray(L), { ma, win, overlay: absTrace, color, dark, keep });
       const own = c.series.filter((x) => x.own);
       return { key, title: c.title, unit: 'µm', series: c.series, at: (i) => fmt(c.value(i), 2),
         ownNote: own.length ? (() => { const [lo, hi] = domain(own, false); return `실제 ${fmt(lo, 0)}…${fmt(hi, 0)}`; })() : undefined };
@@ -84,7 +85,7 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
     return [
       tCol('tx', 't_x (MD)', L.tx, act?.x, '#C25E00', '#7A3B00'),
       tCol('ty', 't_y (CD)', L.ty, act?.y, '#6B3FA0', '#45277A'),
-      { key: 's', title: '배율 s̄ (ppm)', sub: DATUM_ONLY, unit: 'ppm', at: (i) => `${fmt(s[i], 0)} (x ${fmt(L.sx[i], 0)} · y ${fmt(L.sy[i], 0)})`,
+      { key: 's', title: '배율 s̄ (층값, ppm)', sub: DATUM_ONLY, unit: 'ppm', at: (i) => `${fmt(s[i], 0)} (x ${fmt(L.sx[i], 0)} · y ${fmt(L.sy[i], 0)})`,
         series: [
           { v: L.sx, color: '#2E7D32', kind: 'points', faint: true }, { v: L.sy, color: '#86B98A', kind: 'points', faint: true },
           { v: s, color: '#1B5E20', kind: 'points' }, ...opt(L.sx, '#2E7D32'), ...opt(L.sy, '#86B98A'),
@@ -92,7 +93,7 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
       { key: 'theta', title: '회전 θ (µrad)', sub: DATUM_ONLY, unit: 'µrad', at: (i) => fmt(L.theta[i], 0),
         series: [{ v: L.theta, color: '#1F5FBF', kind: 'points' }, ...opt(L.theta, '#123A75'), { v: fitLin(L.theta), color: '#123A75', kind: 'dash' }] },
     ];
-  }, [L, n, ma, win, act, coord, absTrace]);
+  }, [L, n, ma, win, act, coord, absTrace, keep]);
 
   // layer number → plot y (px): the 3D mapping shifted into the plot area, or an 8 % margin
   const plotH = Math.max(40, size.h - HEAD - FOOT);
@@ -142,7 +143,7 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
           <div className="small muted" style={{ textAlign: 'right', paddingRight: 4 }}>층</div>
         </div>
         {cols.map((c) => (
-          <ProfileCol key={c.key} c={c} w={colW} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover}
+          <ProfileCol key={c.key} c={c} w={colW} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover} keep={keep}
             onLayer={(y, click) => {
               const i = nearest(layerAt(y));
               if (click) set({ selectedLayer: i }); else if (i !== useUI.getState().hoverLayer) set({ hoverLayer: i });
@@ -154,8 +155,8 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
   );
 }
 
-function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, onLayer, onLeave }: {
-  c: Col; w: number; plotH: number; head: number; L: BarDetail['layers']; yOf: (layer: number) => number;
+function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, onLayer, onLeave }: {
+  c: Col; w: number; plotH: number; head: number; L: BarDetail['layers']; yOf: (layer: number) => number; keep: boolean[] | null;
   k: number | null; hover: number | null; onLayer: (y: number, click: boolean) => void; onLeave: () => void;
 }) {
   const data = useRef<HTMLCanvasElement>(null);
@@ -180,10 +181,11 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, onLayer, onLeave }: {
     const r = Math.max(0.9, Math.min(1.8, plotH / n / 1.6));
     for (const s of c.series) {
       if (s.kind === 'points') {
-        ctx.globalAlpha = s.faint ? 0.25 : 1;
+        const base = s.faint ? 0.25 : 1;
         for (let i = 0; i < n; i++) {
           const v = s.v[i];
           if (!Number.isFinite(v)) continue;
+          ctx.globalAlpha = keep && !keep[i] ? base * 0.15 : base; // parity view: the other parity faint
           const x = xOf(v), y = yOf(L.layer_idx[i]);
           ctx.beginPath();
           ctx.arc(x, y, r, 0, 2 * Math.PI);

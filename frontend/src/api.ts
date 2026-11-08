@@ -1,4 +1,5 @@
 // Typed client for backend/app (JSON). GET responses are memoised per URL until the dataset changes.
+import type { AppSettings } from './lib/appSettings';
 
 export type Features = Record<string, number | string | boolean | null>;
 
@@ -191,6 +192,7 @@ export interface RollLayerBar {
   uid: string; label: string; pos: number; time: string | null; n_layers: number; ref_layers: number | null;
   layer_mismatch: boolean; restarts: boolean; aborted: AbortedSegment[]; usable: boolean;
   limits?: [number | null, number | null, number | null] | null; // grade / margin_min: the bar's A / B / C
+  odd?: (boolean | null)[]; // parity of layer number j+1 (the odd column), null where the bar has no layer
 }
 export interface RollLayers {
   equip_id: string; product: string; roll_id: string; start: string | null; param: LayerParam; unit: string; mode: ViewMode;
@@ -340,6 +342,7 @@ const q = (params: Record<string, string | number | null | undefined>) => {
 };
 
 export const api = {
+  settings: () => get<AppSettings>('/settings'),
   equipments: () => get<EquipmentSummary[]>('/equipments'),
   bars: (eq: string, product?: string | null) => get<{ equip_id: string; product: string; bars: BarSummary[] }>(`/equipments/${encodeURIComponent(eq)}/bars${q({ product })}`),
   bar: (eq: string, bar: number, ref: RefKind, n: number | null, product?: string | null, mode: ViewMode = 'all') =>

@@ -7,6 +7,10 @@ import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api, type BarStep, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { MaInput, RefSelect, SaveViewDefault } from '../components/ViewSettings';
+import { AnalysisBadges, ParitySelect, RangeSelect } from '../components/AnalysisBar';
+import { useAnalysisSync } from '../lib/analysisSettings';
+import { keepMask } from '../lib/profileSeries';
+import { oddArray } from '../lib/parity';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { colorAt, colorValues, cssColor, qualityColors } from '../lib/colors';
@@ -19,9 +23,9 @@ import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm } from '../lib/g
 import { isOdd } from '../lib/parity';
 import { cumulativeFromPrefix } from '../lib/stats';
 import type { ColorSpec } from '../lib/colors';
-import { cornerDatums, parseCoord } from '../lib/coords';
-import { OFF_MODES, OFF_TIP, offCornerIdx, offDisplay, parseOff } from '../lib/camoff';
-import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
+import { cornerDatums } from '../lib/coords';
+import { OFF_MODES, OFF_TIP, offCornerIdx, offDisplay } from '../lib/camoff';
+import { type LayerColor, useUI, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
 import LayerControl from './bar/LayerControl';
 import LayerProfiles, { type LayerYMap, PROFILE_PLOT_BOTTOM, PROFILE_PLOT_TOP } from './bar/LayerProfiles';
@@ -29,9 +33,9 @@ import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff } from './bar/
 import ScaleControl from './bar/ScaleControl';
 
 const PRESET_LABELS: [ViewPreset, string][] = [['front', '정면'], ['side', '측면'], ['top', '상면'], ['iso', '등각']];
-const MODE_LABELS: [ViewMode, string][] = [['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']];
-const COLOR_LABELS: [LayerColor, string][] = [['s', '배율 s̄'], ['t', '중심 |t|'], ['theta', '회전 θ'], ['residual', '잔차'],
-  ['grade', 'GRADE(A~E)'], ['margin', 'min 마진율(%)']];
+/** 색 options; s̄ and θ are their moving average (#12: "(n층 이동평균)", the profiles and ③ show layer values). */
+const colorLabels = (ma: number): [LayerColor, string][] => [['s', `배율 s̄ (${ma}층 이동평균)`], ['t', '중심 |t|'], ['theta', `회전 θ (${ma}층 이동평균)`],
+  ['residual', '잔차'], ['grade', 'GRADE(A~E)'], ['margin', 'min 마진율(%)']];
 
 /** True while the window is wide enough for 3D | profiles side by side (else profiles go below). */
 const num = (lo: number, hi: number) => (s: string) => { const v = Number(s); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null; };
@@ -62,9 +66,8 @@ export default function BarView() {
   useUrlState('xy', ui.exaggeration, (v) => ui.set({ exaggeration: v, xyFitBar: null }), num(1, 500), 200);
   useUrlState('z', ui.zScale, (v) => ui.set({ zScale: v }), num(0.1, 20), 1);
   useUrlState('view', ui.preset.name, (v) => ui.setPreset(v), oneOf(['front', 'side', 'top', 'iso'] as const), 'iso');
-  useUrlState('mode', ui.viewMode, (v) => ui.set({ viewMode: v }), oneOf(['all', 'odd', 'even'] as const), 'all');
-  useUrlState('coord', ui.coord, (v) => ui.set({ coord: v }), parseCoord, 'rel');
-  useUrlState('off', ui.offMode, (v) => ui.set({ offMode: v }), parseOff, 'est');
+  // the analysis settings (lib/analysisSettings): URL → this browser → default, written back here
+  useAnalysisSync({ parity: ui.parity, coord: ui.coord, off: ui.offMode, section: ui.sectionMode, range: ui.rangeMode });
   useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual', 'grade', 'margin'] as const), 's');
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
   const [yMap, setYMap] = useState<LayerYMap | null>(null);
@@ -84,9 +87,9 @@ export default function BarView() {
   const [eqs] = useAsync(() => api.equipments(), []);
   const [detail, err, loading, retry] = useAsync(
     () => (!ui.viewReady ? new Promise<never>(() => {}) // reference / N not decided yet (URL → browser → dataset)
-      : uid ? api.barByUid(uid, ui.ref, null, ui.viewMode)
-        : api.bar(params.eq ?? '', Number(params.bar), ui.ref, null, null, ui.viewMode)),
-    [uid, params.eq, params.bar, ui.ref, ui.viewMode, ui.viewReady]);
+      : uid ? api.barByUid(uid, ui.ref, null, ui.parity)
+        : api.bar(params.eq ?? '', Number(params.bar), ui.ref, null, null, ui.parity)),
+    [uid, params.eq, params.bar, ui.ref, ui.parity, ui.viewReady]);
   const eq = detail?.equip_id ?? params.eq ?? '';
   const product = detail?.product ?? null;
   const [list, listErr] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
@@ -130,7 +133,8 @@ export default function BarView() {
   const n = detail?.layers.layer_idx.length ?? 0;
   const colorSpec = useMemo(() => (!detail ? null
     : ui.layerColor === 'grade' || ui.layerColor === 'margin' ? qualityColors(detail, ui.layerColor)
-      : colorValues(detail.layers, ui.layerColor, ui.ma)), [detail, ui.layerColor, ui.ma]);
+      : colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode)), [detail, ui.layerColor, ui.ma, ui.rangeMode]);
+  const keep = useMemo(() => (detail ? keepMask(oddArray(detail.layers), ui.parity) : null), [detail, ui.parity]);
   // playback cards: the backend's indices of the first k layers, the same estimator as the static cards
   // (at the last layer they are the static values)
   const [prefix] = useAsync(() => (detail ? api.barPrefix(detail.uid, null) : new Promise<never>(() => {})), [detail?.uid]);
@@ -224,13 +228,13 @@ export default function BarView() {
             <div className="row bar-head">
               <span className="panel-title">{detail.label}{detail.status === 'ng' ? ' (NG — 진단용)' : ''}</span>
               <span className="muted small">{shapeName(detail.shape_label, detail.shape_kinds)} · {n}층{loading ? ' · 갱신 중…' : ''}</span>
-              <span className="seg" role="group" aria-label="층 선택" style={{ marginLeft: 'auto' }}>
-                {MODE_LABELS.map(([m, l]) => <button key={m} type="button" className={ui.viewMode === m ? 'on' : ''} onClick={() => ui.set({ viewMode: m })}>{l}</button>)}
-              </span>
+              <span style={{ marginLeft: 'auto' }}><ParitySelect /></span>
               <RefSelect compact coord />
               <select className="select sm" aria-label="색" value={ui.layerColor} onChange={(e) => ui.set({ layerColor: e.target.value as LayerColor })}>
-                {COLOR_LABELS.map(([c, l]) => <option key={c} value={c}>색 = {l}</option>)}
+                {colorLabels(ui.ma).map(([c, l]) => <option key={c} value={c}>색 = {l}</option>)}
               </select>
+              <RangeSelect id="bar-range" disabled={ui.layerColor === 'grade' || ui.layerColor === 'margin'}
+                autoNote="이 bar p2–p98" fixedNote="표시 범위 표" />
               <span className="seg" role="group" aria-label="시점">
                 {PRESET_LABELS.map(([p, l]) => <button key={p} type="button" className={ui.preset.name === p ? 'on' : ''} onClick={() => ui.setPreset(p)}>{l}</button>)}
                 <button type="button" onClick={() => setFitNonce((v) => v + 1)} title="적층 바운딩 박스에 다시 맞춤">맞춤</button>
@@ -249,7 +253,7 @@ export default function BarView() {
               <div ref={vp} className="viewport bar-3d" data-testid="bar-3d" data-y1={yMap?.y1.toFixed(1)} data-yn={yMap?.yN.toFixed(1)}
                 data-box-top={yMap?.boxTop?.toFixed(1)} data-box-bottom={yMap?.boxBottom?.toFixed(1)}>
                 <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
-                  onHoverXY={setHoverXY} parity={parity} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} />
+                  onHoverXY={setHoverXY} parity={parity} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} keep={keep} />
                 <div className="overlay tl">
                   <span className="badge accent" data-testid="scale-badge">XY ×{ui.exaggeration}{ui.xyFitBar ? ` (${ui.xyFitBar} 기준 맞춤)` : ''} · Z ×{ui.zScale}</span>
                   {ui.perspective && ui.preset.name === 'iso' && <span className="badge" title="정면·측면은 항상 직교 — 층 높이 정렬은 직교에서만 정확">원근 (높이 정렬 근사)</span>}
@@ -258,8 +262,7 @@ export default function BarView() {
                   {offCorner && ui.offMode === 'raw' && <span className="badge warn" data-testid="off-raw-note">OFF 모서리 = DB 값 그대로(쓰레기값, 실척)</span>}
                   {ui.coord === 'both' && <span className="badge" data-testid="both-3d-note" title="3D 한 장에 두 좌표를 겹칠 수 없어 상대좌표로 그린다 — 실제 좌표 3D 는 [실제 좌표] 모드">3D 는 상대좌표</span>}
                   {ui.coord === 'abs' && !parity && <span className="badge warn">실제 좌표 없음 (모서리 카메라 Datum 없음) — 상대좌표로 표시</span>}
-                  {ui.viewMode !== 'all' && <span className="badge accent">{ui.viewMode === 'odd' ? '홀수층만' : '짝수층만'}</span>}
-                  <span className="badge">{detail.reference.label}</span>
+                  <AnalysisBadges screen="bar" off={hasOff} />
                   {detail.measurement_suspect && <span className="badge suspect">측정의심 층 포함</span>}
                   {detail.nominal.is_default && <span className="badge warn" title="pattern_nominal/default.json">기본 설계값</span>}
                   {detail.nominal.cameras && (
@@ -307,7 +310,7 @@ export default function BarView() {
               {hasOff && (
                 <span className="seg" role="group" aria-label="OFF 카메라" title={OFF_TIP}>
                   {OFF_MODES.map(([m, l]) => (
-                    <button key={m} type="button" className={ui.offMode === m ? 'on' : ''} onClick={() => { ui.set({ offMode: m }); store('ui.off', m); }}>OFF {l}</button>
+                    <button key={m} type="button" className={ui.offMode === m ? 'on' : ''} onClick={() => ui.set({ offMode: m })}>OFF {l}</button>
                   ))}
                 </span>
               )}

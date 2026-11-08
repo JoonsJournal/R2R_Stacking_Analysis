@@ -55,7 +55,7 @@ test('the moving average N is odd 5–201 and rides into ③; the ③ layer heat
   await ma.press('Enter');
   await expect(ma).toHaveValue('41');
   await expect(page).toHaveURL(/ma=41/);
-  await expect(page.getByText('41층 이동평균')).toBeVisible();
+  await expect(page.getByTestId('layer-profiles').getByText('41층 이동평균')).toBeVisible();
   await ma.fill('2');
   await ma.press('Enter');
   await expect(ma).toHaveValue('5');
@@ -75,24 +75,24 @@ test('two viewers: B changing the moving average or saving the dataset default n
   const b = await fresh(browser, baseURL);
   await a.goto(BAR);
   await b.goto(BAR);
-  await expect(a.getByText('31층 이동평균')).toBeVisible();
+  await expect(a.getByTestId('layer-profiles').getByText('31층 이동평균')).toBeVisible();
   await b.getByLabel('이동평균 N층').fill('51');
   await b.getByLabel('이동평균 N층').press('Enter');
-  await expect(b.getByText('51층 이동평균')).toBeVisible();
+  await expect(b.getByTestId('layer-profiles').getByText('51층 이동평균')).toBeVisible();
   await a.reload();
-  await expect(a.getByText('31층 이동평균')).toBeVisible(); // A's own choice (URL / browser)
+  await expect(a.getByTestId('layer-profiles').getByText('31층 이동평균')).toBeVisible(); // A's own choice (URL / browser)
   // B saves its setting as the dataset default — after a confirm that says it changes others' default
   await b.getByRole('button', { name: '이 설정을 데이터셋 기본값으로 저장' }).click();
   await expect(b.getByRole('dialog')).toContainText('다른 사용자의 기본값도 바뀝니다');
   await expect(b.getByRole('dialog')).toContainText(`${D20} · 이동평균 51층`);
   await b.getByRole('dialog').getByRole('button', { name: '저장' }).click();
   await expect(b.getByTestId('toast')).toContainText('저장했습니다');
-  await expect(a.getByText('31층 이동평균')).toBeVisible(); // open screen unchanged
+  await expect(a.getByTestId('layer-profiles').getByText('31층 이동평균')).toBeVisible(); // open screen unchanged
   await a.reload();
-  await expect(a.getByText('31층 이동평균')).toBeVisible(); // A has its own choice
+  await expect(a.getByTestId('layer-profiles').getByText('31층 이동평균')).toBeVisible(); // A has its own choice
   const c = await fresh(browser, baseURL); // a first-time viewer gets the dataset default
   await c.goto(BAR);
-  await expect(c.getByText('51층 이동평균')).toBeVisible();
+  await expect(c.getByTestId('layer-profiles').getByText('51층 이동평균')).toBeVisible();
   await expect(c.getByTestId('cards-ref')).toHaveText(D20);
   for (const p of [a, b, c]) await p.context().close();
 });

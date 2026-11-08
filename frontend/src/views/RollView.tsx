@@ -10,7 +10,9 @@ import { useAsync } from '../hooks';
 import { barHref } from '../lib/format';
 import { rememberScreen, useAppNav } from '../lib/nav';
 import { decodePick, type PickGroup, pickGroups, rollHref } from '../lib/pick';
-import { limitsFor, type RangeMode, scaleFor } from '../lib/matrixColor';
+import { limitsFor, scaleFor } from '../lib/matrixColor';
+import { AnalysisBadges, RangeSelect } from '../components/AnalysisBar';
+import { useAnalysisSync } from '../lib/analysisSettings';
 import { useUI } from '../store';
 import { CellLegend, Legend, RollCompare, RollSummary } from './roll/Cards';
 import LayerHeatmaps from './roll/LayerHeatmaps';
@@ -31,7 +33,6 @@ const METRICS: [string, string][] = [
 const COLS: [ColMode, string][] = [
   ['bar', 'bar 순번 (bar 1 오른쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
 ];
-const RANGES: [RangeMode, string][] = [['auto', '자동 (p2–p98, 표시 중 롤 기준)'], ['fixed', '기준값 고정 (주의·경고 한계)'], ['all', '설비·모델 전체 기준']];
 
 export default function RollView() {
   const eq = useParams().eq ?? '';
@@ -48,7 +49,10 @@ export default function RollView() {
   const only = sp.get('only'); // rolls picked in ② (same equipment · model): only these rows
   const demo = import.meta.env.DEV ? sp.get('demo') : null;
   // every setting of this screen is in the URL: a reload or a copied link shows the same view
-  const range = (sp.get('range') as RangeMode) ?? 'auto';
+  // the analysis settings shared with ② ④ (lib/analysisSettings): colour range, parity view
+  const range = useUI((s) => s.rangeMode);
+  const parity = useUI((s) => s.parity);
+  useAnalysisSync({ range, parity });
   const dim = sp.get('dim') !== '0';
   const selected = useMemo(() => (sp.get('rolls') ? sp.get('rolls')!.split(',').filter(Boolean) : []), [sp]);
   const tab = sp.get('tab') === 'pooled' ? 'pooled' : 'layers';
@@ -227,10 +231,8 @@ export default function RollView() {
             <select id="metric" className="select sm" value={metric} onChange={(e) => setParam({ metric: e.target.value })}>
               {METRICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
-            <label htmlFor="range" className="muted">색 범위</label>
-            <select id="range" className="select sm" value={range} disabled={m.kind === 'categorical'} onChange={(e) => setParam({ range: e.target.value === 'auto' ? null : e.target.value })}>
-              {RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
+            <RangeSelect id="range" withAll disabled={m.kind === 'categorical'} autoNote="p2–p98, 표시 중 롤" fixedNote="표시 범위 표" />
+            <AnalysisBadges screen="matrix" className="chip" />
             <label className="row muted" style={{ gap: 6 }}>
               <input type="checkbox" checked={dim} onChange={(e) => setParam({ dim: e.target.checked ? null : '0' })} /> 유의하지 않은 값 흐리게
             </label>

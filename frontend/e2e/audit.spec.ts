@@ -53,7 +53,7 @@ test('switching bars keeps XY / Z scale, MA, view and the layer number; the Datu
   for (const k of ['xy=120', 'z=2', 'view=front', 'ma=21']) await expect(page).toHaveURL(new RegExp(k));
   await expect(page).not.toHaveURL(/[?&]n=/);
   await expect(page.getByTestId('cards-ref')).toHaveText('Datum: 처음 20층 홀짝 각각 평균');
-  await expect(page.getByText('21층 이동평균')).toBeVisible();
+  await expect(page.getByTestId('layer-profiles').getByText('21층 이동평균')).toBeVisible();
   await expect(page.getByRole('group', { name: '시점' }).getByRole('button', { name: '정면' })).toHaveClass(/on/);
 });
 

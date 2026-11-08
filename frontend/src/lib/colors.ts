@@ -1,9 +1,12 @@
+import type { RangeMode } from './analysisSettings';
+import { appSettings } from './appSettings';
+import { layerScale } from './layerScale';
 import type { BarDetail, LayerSeries } from '../api';
 import { barLimits, type Grade, GRADE_COLORS, type GradeSource, layerGrade, marginRgb } from './grade';
 import type { LayerColor } from '../store';
 import { movingAvg } from './stats';
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -63,23 +66,30 @@ export function qualityColors(detail: Pick<BarDetail, 'layers' | 'margin' | 'cam
     : { label: 'min 마진율', unit: '%', diverging: false, values, vmax: 100, note: 'DB L·W 마진율 최소, 없으면 계산', quality: { kind, rgb, grades, src, limits: lim } };
 }
 
-export function colorValues(L: LayerSeries, kind: LayerColor, window: number = SMOOTH_WINDOW): ColorSpec {
+/** ④ 3D colour of a layer value with the ③ layer heatmap's rule (#11): fixed = the display table's range
+ *  (GET /settings), auto = p2–p98 of the bar (0-centred when diverging); s̄ and θ as their moving average. */
+export function colorValues(L: LayerSeries, kind: LayerColor, window: number = SMOOTH_WINDOW, range: RangeMode = 'auto'): ColorSpec {
   const n = L.layer_idx.length;
+  const key = kind === 't' ? 't' : kind === 'residual' ? 'residual' : kind === 's' ? 's' : 'theta';
+  const cfg = appSettings().layers[key];
+  const vmaxOf = (v: Float64Array) => layerScale([Float32Array.from(v)], cfg.kind === 'diverging' ? 'diverging' : 'sequential',
+    range === 'fixed' ? 'fixed' : 'auto', cfg.max).hi;
   if (kind === 't') {
     const v = new Float64Array(n);
     for (let k = 0; k < n; k++) v[k] = Math.hypot(L.tx[k], L.ty[k]);
-    return { label: '중심 이동 |t|', unit: 'µm', diverging: false, values: v, vmax: Math.max(5, max(v)), note: '층별 값' };
+    return { label: cfg.label, unit: cfg.unit, diverging: false, values: v, vmax: vmaxOf(v), note: '층값' };
   }
   if (kind === 'residual') {
     const v = Float64Array.from(L.residual);
-    return { label: '분해 잔차', unit: 'µm', diverging: false, values: v, vmax: Math.max(3, quantile(v, 0.99)), note: '층별 값' };
+    return { label: cfg.label, unit: cfg.unit, diverging: false, values: v, vmax: vmaxOf(v), note: '층값' };
   }
   const raw = kind === 's' ? L.sx.map((x, k) => (x + L.sy[k]) / 2) : L.theta;
   const v = movingAvg(raw, window);
-  const vmax = Math.max(kind === 's' ? 40 : 100, max(v.map(Math.abs)));
+  const vmax = vmaxOf(v);
+  const note = `${window}층 이동평균`;
   return kind === 's'
-    ? { label: '배율 s̄', unit: 'ppm', diverging: true, values: v, vmax, note: `${window}층 이동평균`, negLabel: '수축(호리병)', posLabel: '팽창(배럴)' }
-    : { label: '회전 θ', unit: 'µrad', diverging: true, values: v, vmax, note: `${window}층 이동평균`, negLabel: '시계', posLabel: '반시계' };
+    ? { label: `${cfg.label} (${note})`, unit: cfg.unit, diverging: true, values: v, vmax, note, negLabel: '수축(호리병)', posLabel: '팽창(배럴)' }
+    : { label: `${cfg.label} (${note})`, unit: cfg.unit, diverging: true, values: v, vmax, note, negLabel: '시계', posLabel: '반시계' };
 }
 
 export function colorAt(spec: ColorSpec, v: number): RGB {
@@ -94,15 +104,6 @@ export function cssColor(c: RGB): string {
   return `rgb(${c.map((x) => Math.round(x * 255)).join(',')})`;
 }
 
-function max(a: ArrayLike<number>): number {
-  let m = -Infinity;
-  for (let i = 0; i < a.length; i++) if (a[i] > m) m = a[i];
-  return m;
-}
-function quantile(a: Float64Array, q: number): number {
-  const s = Float64Array.from(a).sort();
-  return s[Math.min(s.length - 1, Math.floor(q * s.length))];
-}
 
 // Ribbon tile colours (wire_03): ok → caution → warning
 const OK_BG = hex('#CDE8CF'), CA_BG = hex('#FFD4A3'), WA_BG = hex('#F2A48C'), WA_DEEP = hex('#E07A5F');

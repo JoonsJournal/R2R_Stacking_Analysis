@@ -8,7 +8,7 @@ import { useAsync } from '../hooks';
 import { knownSite } from '../lib/sites';
 import { store, stored } from '../lib/nav';
 import { readForm, saveForm } from '../lib/dbForm';
-import { LAG_MIN, nextHour, parseInput, preset, PRESETS, type PresetKind } from '../lib/period';
+import { lagMinutes, nextHour, parseInput, preset, PRESETS, type PresetKind } from '../lib/period';
 import { useUI } from '../store';
 
 const fmtSlice = (k: string | null) => (k ? `${k.slice(4, 6)}-${k.slice(6, 8)} ${k.slice(9, 11)}:${k.slice(11, 13)}` : '–');
@@ -84,9 +84,9 @@ export default function DbLoad() {
   const periodErr = !fromIso ? '시작 시각을 YYYY-MM-DD HH:MM:SS (24시간) 로' : !toIso ? '끝 시각을 YYYY-MM-DD HH:MM:SS (24시간) 로'
     : toIso < fromIso ? '끝 시각이 시작보다 앞입니다' : null;
   // default = 시각으로 자르기 (2026-11-06: rolls run for days, roll complete is an advanced option on trial)
-  const [boundary, setBoundary] = useState<DbFilter['boundary']>((stored('db.boundary2') as DbFilter['boundary']) ?? 'time');
-  useEffect(() => { store('db.boundary2', boundary); }, [boundary]);
-  const [cutTo, setCutTo] = useState<string | null>(null); // [다음 1시간 →] cut the end at now − LAG_MIN
+  // kept with the rest of the form of this site (lib/dbForm, the one place — #16)
+  const [boundary, setBoundary] = useState<DbFilter['boundary']>('time');
+  const [cutTo, setCutTo] = useState<string | null>(null); // [다음 1시간 →] cut the end at now − lagMinutes()
   const allEquips = useMemo(() => [...new Set([...equips, ...typedEquips.split(',').map((x) => x.trim()).filter(Boolean)])],
     [equips, typedEquips]);
   const filter: DbFilter = { from: fromIso ?? '', to: toIso ?? '', equips: allEquips, models, boundary };
@@ -121,10 +121,10 @@ export default function DbLoad() {
     const f = readForm(site.id);
     if (f) {
       setFrom(f.from); setTo(f.to); setEquips(f.equips ?? []); setTypedEquips(f.typed ?? ''); setModelText(f.models ?? '');
-      if (f.boundary) setBoundary(f.boundary);
+      setBoundary(f.boundary ?? 'time');
     } else {
       const [a, b] = preset('today', site.tz);
-      setFrom(a); setTo(b);
+      setFrom(a); setTo(b); setBoundary('time');
     }
     setFromMemo(!!f);
     targetFromForm.current = f?.target ?? null;
@@ -190,7 +190,7 @@ export default function DbLoad() {
     } catch (e) { if (my === seq.current) showErr(e); } finally { if (my === seq.current) setBusy(null); }
   };
   const cancelPreview = () => { if (pj) { seq.current++; api.previewCancel(pj.job_id).catch(() => {}); setBusy(null); setPj({ ...pj, status: 'cancelled' }); } };
-  // [다음 1시간 →]: start = this end + 1 s, end = start + 1 h − 1 s, cut at now − LAG_MIN (still being written)
+  // [다음 1시간 →]: start = this end + 1 s, end = start + 1 h − 1 s, cut at now − lagMinutes() (still being written)
   const next = parseInput(to, true) ? nextHour(to, tz) : null;
   const nextHourGo = () => {
     if (!next) return;
@@ -338,8 +338,8 @@ export default function DbLoad() {
           </span>
         )}
         <button type="button" className="btn sm" data-testid="next-hour" disabled={!ready || busy != null || !next} onClick={nextHourGo}
-          title={next ? `${next.from} ~ ${next.to}${next.cut ? ` (지금 −${LAG_MIN}분에서 자름)` : ''}` : `다음 1시간이 아직 DB 에 없습니다 (반영 지연 ${LAG_MIN}분)`}>다음 1시간 →</button>
-        {cutTo === to && <span className="chip warn" data-testid="cut-note" title="DB 에 늦게 들어오는 행(약 15분)을 기다리는 구간">끝 = 지금 −{LAG_MIN}분 · 그 뒤는 진행 중 구간</span>}
+          title={next ? `${next.from} ~ ${next.to}${next.cut ? ` (지금 −${lagMinutes()}분에서 자름)` : ''}` : `다음 1시간이 아직 DB 에 없습니다 (반영 지연 ${lagMinutes()}분)`}>다음 1시간 →</button>
+        {cutTo === to && <span className="chip warn" data-testid="cut-note" title="DB 에 늦게 들어오는 행(약 15분)을 기다리는 구간">끝 = 지금 −{lagMinutes()}분 · 그 뒤는 진행 중 구간</span>}
         <span className="chip" data-testid="db-target" title="로드한 bar 가 들어갈 데이터셋">
           → {tgt ? <>추가 대상: <b>{tgt.name}</b> ({span(tgt.period)} · bar {tgt.n_bars})</> : '새 데이터셋'}
         </span>

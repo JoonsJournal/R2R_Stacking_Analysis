@@ -174,8 +174,8 @@ test('④ 3D colour by GRADE and min 마진율 with their legends; ③ layer hea
   try {
     const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
     await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=30`);
-    const color = page.getByLabel('색');
-    await expect(color.locator('option')).toHaveText(['색 = 배율 s̄', '색 = 중심 |t|', '색 = 회전 θ', '색 = 잔차', '색 = GRADE(A~E)', '색 = min 마진율(%)']);
+    const color = page.getByLabel('색', { exact: true });
+    await expect(color.locator('option')).toHaveText(['색 = 배율 s̄ (31층 이동평균)', '색 = 중심 |t|', '색 = 회전 θ (31층 이동평균)', '색 = 잔차', '색 = GRADE(A~E)', '색 = min 마진율(%)']);
     await color.selectOption('grade');
     await expect(page).toHaveURL(/color=grade/);
     const lg = page.getByTestId('legend-grade');

@@ -166,16 +166,19 @@ test.describe('XY fit and perspective', () => {
 test.describe('section buttons', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test('order [전체 표시+강조 | 단면 | 범위], default 전체 표시+강조 only without a stored choice', async ({ page }) => {
+  test('order [전체 표시+강조 | 단면 | 범위], default 전체 표시+강조 only without a choice in the URL or this browser', async ({ page }) => {
     await open(page, 60);
     const g = page.getByRole('group', { name: '3D 표시' });
     await expect(g.getByRole('button')).toHaveText(['전체 표시+강조', '단면', '범위']);
     await expect(g.getByRole('button', { name: '전체 표시+강조' })).toHaveClass(/on/);
     await g.getByRole('button', { name: '단면' }).click();
+    await expect(page).toHaveURL(/section=section/); // in the URL like every analysis setting (#16)
     await page.reload();
     await expect(page.getByRole('group', { name: '3D 표시' }).getByRole('button', { name: '단면' })).toHaveClass(/on/); // kept
+    await page.goto(page.url().replace(/([?&])section=section&?/, '$1'));
+    await expect(page.getByRole('group', { name: '3D 표시' }).getByRole('button', { name: '단면' })).toHaveClass(/on/); // this browser
     await page.evaluate(() => localStorage.removeItem('r2r.ui.section'));
-    await page.reload();
+    await page.goto(page.url().replace(/([?&])section=section&?/, '$1'));
     await expect(page.getByRole('group', { name: '3D 표시' }).getByRole('button', { name: '전체 표시+강조' })).toHaveClass(/on/);
   });
 });

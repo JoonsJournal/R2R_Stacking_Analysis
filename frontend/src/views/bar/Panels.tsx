@@ -8,9 +8,9 @@ import { isOdd } from '../../lib/parity';
 import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
-import thresholds from '../../../../backend/barshape/thresholds.json';
+import { appSettings } from '../../lib/appSettings';
 
-const LAB = thresholds.labels;
+const lab = () => appSettings().labels; // t 값 3 / 2 and the practical floors (GET /settings)
 
 // ---------------------------------------------------------------- index cards
 
@@ -24,7 +24,7 @@ interface CardDef {
 /** Significance of an engine index: |t| > t_min, and its 95% CI half-width scaled to display units. */
 function sig(f: Record<string, unknown>, key: string, scale = 1): { ci: number; significant: boolean; t: number } {
   const t = num(f, `${key}_t`);
-  return { ci: 1.96 * num(f, `${key}_se`) * scale, significant: Math.abs(t) > LAB.t_min, t };
+  return { ci: 1.96 * num(f, `${key}_se`) * scale, significant: Math.abs(t) > lab().t_min, t };
 }
 
 export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumulative; head: number | null }) {
@@ -50,10 +50,10 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
   const cards: CardDef[] = [
     { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt, ...vec('tilt_um_per_layer', 100, 'tilt'),
       sub: `${dir('tilt_dir_deg')} (0°=+MD) · W ${fmt(num(f, 'tilt_um_per_layer_wald'), 0)}`,
-      hit: live ? tilt >= LAB.tilt_um_per_100 : kinds.includes('tilt') },
+      hit: live ? tilt >= lab().tilt_um_per_100 : kinds.includes('tilt') },
     { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...vec('bow_um', 1, 'bow'),
       sub: `중간층 처짐 · ${dir('bow_dir_deg')} · W ${fmt(num(f, 'bow_um_wald'), 1)}`,
-      hit: live ? bow >= LAB.bow_um : kinds.includes('bow') },
+      hit: live ? bow >= lab().bow_um : kinds.includes('bow') },
     { key: 'zigzag', title: 'Zigzag 엇갈림 드리프트', color: 'var(--c-zigzag)', unit: 'µm/100층', value: zz,
       ...vec('zigzag_um_per_100', 1, 'zigzag'),
       sub: live ? '애니메이션 중 미표시' : detail.mode !== 'all' ? '전체 모드에서만 계산'
@@ -91,9 +91,9 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
         {detail.shape_label === 'mixed' && kinds.slice(1, 3).map((kk) => <ShapeIcon key={kk} kind={kk} size={34} />)}
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 14 }}>{shapeName(detail.shape_label, kinds)} <span className="small muted" title="가중합 (TODO: Mahalanobis)">· BSI {fmt(detail.bsi, 2)}</span></div>
-          <div className="small muted">규칙 기반 라벨 (확정: |t|&gt;{LAB.t_min})</div>
+          <div className="small muted">규칙 기반 라벨 (확정: |t|&gt;{lab().t_min})</div>
           {detail.weak_kinds.length > 0 && (
-            <div className="small" style={{ color: 'var(--muted)' }} title={`${LAB.t_weak} < |t| ≤ ${LAB.t_min}`}>
+            <div className="small" style={{ color: 'var(--muted)' }} title={`${lab().t_weak} < |t| ≤ ${lab().t_min}`}>
               약한 신호: {detail.weak_kinds.map((k) => SHAPE_KO[k] ?? k).join(', ')}
             </div>
           )}
@@ -104,7 +104,7 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
           const ns = c.tier === 'none';
           const weak = c.tier === 'weak';
           const d = c.key === 'overlap' ? 2 : c.key === 'scale' ? 0 : 2;
-          const tip = weak ? `약한 신호: ${LAB.t_weak} < |t| ≤ ${LAB.t_min} (Tilt·Bow 는 같은 꼬리확률의 χ²(2) Wald) — 확정 라벨 아님` : ns ? `유의하지 않음 (|t| ≤ ${LAB.t_weak}) 또는 실무 하한 미만` : undefined;
+          const tip = weak ? `약한 신호: ${lab().t_weak} < |t| ≤ ${lab().t_min} (Tilt·Bow 는 같은 꼬리확률의 χ²(2) Wald) — 확정 라벨 아님` : ns ? `유의하지 않음 (|t| ≤ ${lab().t_weak}) 또는 실무 하한 미만` : undefined;
           return (
             <div key={c.key} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}`}
               style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }} title={tip}>

@@ -3,6 +3,7 @@
 // the start of the day (end before start). Presets (2026-11-07):
 //   오늘 = today 00:00:00 ~ now · −1d = yesterday 00:00:00 ~ 23:59:59
 //   −3d = 3 days ago 00:00:00 ~ yesterday 23:59:59 · −1w = 7 days ago 00:00:00 ~ yesterday 23:59:59
+import { appSettings } from './appSettings';
 export type PresetKind = 'today' | '1d' | '3d' | '1w';
 export const PRESETS: [string, PresetKind][] = [['오늘', 'today'], ['−1d', '1d'], ['−3d', '3d'], ['−1w', '1w']];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -40,8 +41,9 @@ export function parseInput(text: string, end = false): string | null {
   return `${m[1]}-${m[2]}-${m[3]}T${pad(h)}:${m[5]}:${pad(s)}`;
 }
 
-/** The DB is written about 15 min late (부산): a period is cut at "now − LAG_MIN" (진행 중 구간 beyond). */
-export const LAG_MIN = 20;
+/** The DB is written about 15 min late (부산): a period is cut at "now − lag" (반영 지연 구간 beyond); lag =
+ *  loader.json roll_in_progress_minutes (GET /settings). */
+export const lagMinutes = (): number => appSettings().roll_in_progress_minutes;
 
 const wall = (text: string): number | null => {  // "YYYY-MM-DD HH:MM:SS" as wall-clock ms (computed in UTC)
   const iso = parseInput(text, true);
@@ -50,13 +52,13 @@ const wall = (text: string): number | null => {  // "YYYY-MM-DD HH:MM:SS" as wal
 const fmtWall = (ms: number): string => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 
 /** [다음 1시간 →]: start = previous end + 1 s, end = start + 1 h − 1 s (no overlap, no gap). An end later
- *  than "now − LAG_MIN" (site wall clock) is cut there (cut = the rest is still being written); null when
+ *  than "now − lag" (site wall clock) is cut there (cut = the rest is still being written); null when
  *  even the start is past it. */
 export function nextHour(prevEnd: string, tz: string, now = new Date()): { from: string; to: string; cut: boolean } | null {
   const e = wall(prevEnd);
   if (e == null) return null;
   const p = siteParts(tz, now);
-  const limit = Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi, p.s) - LAG_MIN * 60_000;
+  const limit = Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi, p.s) - lagMinutes() * 60_000;
   const a = e + 1000;
   if (a > limit) return null;
   const b = a + 3600_000 - 1000;

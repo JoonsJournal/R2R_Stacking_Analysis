@@ -4,7 +4,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { BarDetail } from '../../api';
-import { colorAt, type ColorSpec, SUSPECT } from '../../lib/colors';
+import { colorAt, type ColorSpec, type RGB, SUSPECT } from '../../lib/colors';
 import { lightMode, rendererName } from '../../lib/gpu';
 import {
   buildSlabPositions, CORNER_COLORS, cornerArms, K_COLOR, layerPitchMm, layerY, type ParityOffset, planCorners, stackHeight,
@@ -26,7 +26,11 @@ interface Props {
   onYMap?: (m: LayerYMap) => void; // screen y (px) of the first / last layer centre on the stack axis + box
   fitNonce?: number; // bump to re-fit the camera ([맞춤])
   padPx?: [number, number]; // vertical fit margins (top, bottom) in px; default 8 % each
+  keep?: boolean[] | null; // parity view: the layers of the chosen parity; the others are dimmed (#10)
 }
+
+const DIM_TO: RGB = [0.93, 0.94, 0.95];
+const DIM = 0.8; // share of the light grey in a dimmed layer
 
 export const FIT_MARGIN = 0.08;
 const DIRS: Record<ViewPreset, [number, number, number]> = VIEW_DIRS;
@@ -224,7 +228,7 @@ function LayerRing({ detail, plan, k, color, h, width = 3 }: { detail: BarDetail
   return <Line points={pts} color={color} lineWidth={width} depthTest={false} renderOrder={10} />;
 }
 
-function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h }: Props & { plan: Pt[][]; h: number }) {
+function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, keep }: Props & { plan: Pt[][]; h: number }) {
   const L = detail.layers;
   const n = L.layer_idx.length;
   const layerRange = useUI((s) => s.layerRange);
@@ -258,11 +262,12 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h }: Pr
     const arr = attr.array as Float32Array;
     for (let k = 0; k < n; k++) {
       // GRADE / 마진율: the layer's own colour (grey = 값 없음); otherwise suspect layers are grey
-      const c = colorSpec.quality ? colorSpec.quality.rgb[k] : L.outlier_corner[k] >= 0 ? SUSPECT : colorAt(colorSpec, colorSpec.values[k]);
+      let c = colorSpec.quality ? colorSpec.quality.rgb[k] : L.outlier_corner[k] >= 0 ? SUSPECT : colorAt(colorSpec, colorSpec.values[k]);
+      if (keep && !keep[k]) c = c.map((x, i) => x + (DIM_TO[i] - x) * DIM) as RGB;
       for (let v = 0; v < 36; v++) arr.set(c, (k * 36 + v) * 3);
     }
     attr.needsUpdate = true;
-  }, [geom, L, colorSpec, n]);
+  }, [geom, L, colorSpec, n, keep]);
 
   // drawRange: section ∩ animation head (read every frame to avoid re-render)
   useFrame(() => {

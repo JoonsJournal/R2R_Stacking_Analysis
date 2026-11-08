@@ -10,7 +10,10 @@ import { LoadState } from '../../components/LoadState';
 import { Shell } from '../../components/Shell';
 import { useAsync } from '../../hooks';
 import { fmt, SHAPE_KO } from '../../lib/format';
-import { colorOf, limitsFor, type Scale } from '../../lib/matrixColor';
+import { colorOf, limitsFor, rangeScale, type Scale } from '../../lib/matrixColor';
+import { pooledQuantiles } from '../../lib/layerScale';
+import { useAnalysisSync } from '../../lib/analysisSettings';
+import { AnalysisBadges } from '../../components/AnalysisBar';
 import { useAppNav, withSticky } from '../../lib/nav';
 import { decodePick, encodePick, type PickItem, pickGroups, rollHref, saveLastPick } from '../../lib/pick';
 import { useUI } from '../../store';
@@ -88,8 +91,18 @@ export default function TimelineView() {
   useEffect(() => {  // ③ [◀ 이전 설비 | 다음 설비 ▶] follow this order (search, sort, groups)
     if (tl) setUI({ equipOrder: { dataset: ds, list: buildRows(tl, { q, sort, group, collapsed: new Set(), model }).flatMap((r) => (r.kind === 'equip' ? [r.equip] : [])) } });
   }, [tl, ds, q, sort, group, model]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the ③ matrix's colour rule (#11): its range mode (fixed = the display table), its inversion; auto / all =
+  // p2–p98 of the roll means shown
+  const rangeMode = useUI((s) => s.rangeMode);
+  useAnalysisSync({ range: rangeMode });
   const lim = limitsFor(metric);
-  const scale: Scale = { kind: 'sequential', lo: 0, hi: (lim?.warning ?? 10) * 1.25, invert: false };
+  const scale = useMemo<Scale>(() => {
+    const means = Float32Array.from((tl?.equipments ?? []).flatMap((e) => e.rolls.map((r) => r.mean ?? NaN)));
+    const [p2, p98] = pooledQuantiles([means], [0.02, 0.98]);
+    const kind = lim?.abs || /_(MD|CD)$/.test(metric) ? 'diverging' : 'sequential';
+    const data: [number, number] = kind === 'sequential' && !lim?.lower ? [Math.min(0, p2), p98] : [p2, p98];
+    return rangeScale(metric, kind, rangeMode, { auto: data, all: data }, !!lim?.lower) ?? { kind, lo: 0, hi: 1, invert: false };
+  }, [tl, metric, rangeMode, lim]);
 
   const width = Math.max(600, vp.w - LABEL_W - LEFT_PAD - RIGHT_PAD - 2) * zoom;
   const xOf = (t: number) => (view ? LEFT_PAD + ((t - view.t0) / (view.t1 - view.t0)) * width : 0);
@@ -181,6 +194,7 @@ export default function TimelineView() {
           <section className="panel tl-main" aria-label="적층 설비 타임라인">
             <div className="row">
               <span className="panel-title">설비별 롤 타임라인</span>
+              <AnalysisBadges screen="timeline" className="chip" />
               <span className="row" role="tablist" aria-label="보기" style={{ gap: 4 }}>
                 <button type="button" className="btn sm primary" role="tab" aria-selected="true">롤 막대</button>
                 <button type="button" className="btn sm" role="tab" aria-selected="false" disabled title="다음 버전">히트맵 (다음)</button>

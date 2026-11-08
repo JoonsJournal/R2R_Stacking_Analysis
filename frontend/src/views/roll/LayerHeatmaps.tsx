@@ -4,8 +4,10 @@
 // difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, type LayerParam, type RollLayers, type ViewMode } from '../../api';
-import cfgJson from '../../config/layer_heatmap.json';
+import { api, type LayerParam, type RollLayers } from '../../api';
+import { appSettings, type LayerRange } from '../../lib/appSettings';
+import { type Parity, useAnalysisSync } from '../../lib/analysisSettings';
+import { AnalysisBadges, ParitySelect, RangeSelect } from '../../components/AnalysisBar';
 import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
 import { DIV_STOPS, rgbAt, type Scale, SEQ_STOPS } from '../../lib/matrixColor';
@@ -16,29 +18,30 @@ const hexRgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => par
 import { fitKx } from './matrixUtil';
 import { useAppNav } from '../../lib/nav';
 import { LoadState } from '../../components/LoadState';
-import { RefSelect } from '../../components/ViewSettings';
 import { useUI } from '../../store';
 
-type ParamCfg = { label: string; unit: string; kind: 'diverging' | 'sequential' | 'grade' | 'margin'; max: number };
 type Quality = 'grade' | 'margin';
-const CFG = cfgJson as unknown as Record<LayerParam, ParamCfg>;
-const PARAMS = Object.keys(CFG).filter((k) => !k.startsWith('_')) as LayerParam[];
+/** The per-layer values and their ranges (display table, GET /settings). s̄ and θ here are layer values (#12). */
+const cfg = (): Record<LayerParam, LayerRange> => appSettings().layers as Record<LayerParam, LayerRange>;
+const optionLabel = (k: LayerParam, c: LayerRange) => (k === 's' || k === 'theta' ? `${c.label} (층값)` : c.label);
 type HeatView = 'side' | 'single' | 'diff';
-type RangeMode = 'auto' | 'fixed';
 interface Hover { pos: number; layer: number }
 
-/** Dense grid: value of position p at layer l (1-based) = v[p * L + l − 1] (NaN = none). */
-interface Grid { nCols: number; L: number; v: Float32Array; bars: (RollLayers['bars'][number] | null)[]; title: string; sub: string; q?: Quality }
+/** Dense grid: value of position p at layer l (1-based) = v[p * L + l − 1] (NaN = none); dim = 1 where the
+ *  parity view dims the layer (the other parity, #10), null for all layers. */
+interface Grid { nCols: number; L: number; v: Float32Array; dim: Uint8Array | null; bars: (RollLayers['bars'][number] | null)[]; title: string; sub: string; q?: Quality }
 
-function toGrid(d: RollLayers, nCols: number, L: number, q?: Quality): Grid {
+function toGrid(d: RollLayers, nCols: number, L: number, parity: Parity, q?: Quality): Grid {
   const v = new Float32Array(nCols * L).fill(NaN);
+  const dim = parity === 'all' ? null : new Uint8Array(nCols * L);
   const bars: Grid['bars'] = new Array(nCols).fill(null);
   d.bars.forEach((b, k) => {
     if (b.pos >= nCols) return;
     bars[b.pos] = b;
     d.values[k].forEach((x, j) => { if (x != null && j < L) v[b.pos * L + j] = x; });
+    if (dim) b.odd?.forEach((o, j) => { if (o != null && j < L && o !== (parity === 'odd')) dim[b.pos * L + j] = 1; });
   });
-  return { nCols, L, v, bars, title: d.roll_id, sub: d.start ? d.start.replace('T', ' ').slice(5, 16) : '', q };
+  return { nCols, L, v, dim, bars, title: d.roll_id, sub: d.start ? d.start.replace('T', ' ').slice(5, 16) : '', q };
 }
 
 
@@ -49,9 +52,14 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   // value · odd/even · colour range · view are in the URL with the rest of ③ (hm_*)
   const [sp, setSp] = useSearchParams();
   const pick = <T extends string>(key: string, ok: readonly T[], d: T): T => (ok.includes(sp.get(key) as T) ? sp.get(key) as T : d);
-  const param = pick<LayerParam>('hm_p', Object.keys(CFG) as LayerParam[], 'tx');
-  const mode = pick<ViewMode>('hm_m', ['all', 'odd', 'even'], 'all');
-  const rangeMode = pick<RangeMode>('hm_r', ['auto', 'fixed'], 'auto');
+  const CFG = cfg();
+  const PARAMS = Object.keys(CFG) as LayerParam[];
+  const param = pick<LayerParam>('hm_p', PARAMS, 'tx');
+  // parity view and colour range: the analysis settings shared with ② ③ ④ (lib/analysisSettings)
+  const parity = useUI((s) => s.parity);
+  const range = useUI((s) => s.rangeMode);
+  const rangeMode = range === 'fixed' ? 'fixed' : 'auto';
+  useAnalysisSync({ parity, range });
   const view = pick<HeatView>('hm_v', ['side', 'single', 'diff'], 'side');
   const setUrl = (key: string, v: string, d: string) => {
     const next = new URLSearchParams(window.location.search);
@@ -59,8 +67,6 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
     setSp(next, { replace: true });
   };
   const setParam = (v: LayerParam) => setUrl('hm_p', v, 'tx');
-  const setMode = (v: ViewMode) => setUrl('hm_m', v, 'all');
-  const setRangeMode = (v: RangeMode) => setUrl('hm_r', v, 'auto');
   const setView = (v: HeatView) => setUrl('hm_v', v, 'side');
   const [hover, setHover] = useState<Hover | null>(null);
   const [zoom, setZoom] = useState<[number, number] | null>(null);
@@ -71,8 +77,8 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   const ref = useUI((s) => s.ref);
   const viewReady = useUI((s) => s.viewReady);
   const [data, err, , retry] = useAsync(() => (!viewReady ? new Promise<never>(() => {})
-    : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, mode, ref)))),
-  [eq, product, rolls.join('|'), param, mode, ref, viewReady]);
+    : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, 'all', ref)))), // every layer: the view dims
+  [eq, product, rolls.join('|'), param, ref, viewReady]);
   useEffect(() => { setIdx((i) => Math.min(i, Math.max(0, rolls.length - 1))); }, [rolls.length]);
   useEffect(() => { if (view === 'diff' && rolls.length !== 2) setView('side'); }, [rolls.length, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -80,14 +86,14 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   const L = Math.max(1, ...(data ?? []).map((d) => d.max_layer));
   const c = CFG[param];
   const q: Quality | undefined = c.kind === 'grade' || c.kind === 'margin' ? c.kind : undefined;
-  const grids = useMemo(() => (data ? data.map((d) => toGrid(d, nCols, L, q)) : []), [data, nCols, L, q]);
+  const grids = useMemo(() => (data ? data.map((d) => toGrid(d, nCols, L, parity, q)) : []), [data, nCols, L, parity, q]);
   const noQuality = !!q && !!data && data.every((d) => d.values.every((col) => col.every((x) => x == null)));
   const diff = useMemo<Grid | null>(() => {
     if (grids.length !== 2) return null;
     const [a, b] = grids; // production order: b is the later roll
     const v = new Float32Array(a.v.length).fill(NaN);
     for (let i = 0; i < v.length; i++) if (Number.isFinite(a.v[i]) && Number.isFinite(b.v[i])) v[i] = b.v[i] - a.v[i];
-    return { nCols, L, v, bars: b.bars.map((x, p) => (x && a.bars[p] ? x : null)), title: `${b.title} − ${a.title}`, sub: '같은 위치·같은 층의 차' };
+    return { nCols, L, v, dim: b.dim, bars: b.bars.map((x, p) => (x && a.bars[p] ? x : null)), title: `${b.title} − ${a.title}`, sub: '같은 위치·같은 층의 차' };
   }, [grids, nCols, L]);
 
   // one colour range for every selected roll (never per roll)
@@ -133,27 +139,15 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
         </div>
       </div>
       <div className="row lh-bar">
-        <RefSelect compact />
+        <AnalysisBadges screen="heatmap" />
       </div>
       <div className="row lh-bar">
         <label className="small muted" htmlFor="lhp">값</label>
         <select id="lhp" className="select sm" value={param} onChange={(e) => setParam(e.target.value as LayerParam)}>
-          {PARAMS.map((k) => <option key={k} value={k}>{CFG[k].label}</option>)}
+          {PARAMS.map((k) => <option key={k} value={k}>{optionLabel(k, CFG[k])}</option>)}
         </select>
-        <div className="seg" role="group" aria-label="층 선택">
-          {([['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']] as [ViewMode, string][]).map(([k, l]) => (
-            <button key={k} type="button" className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>
-          ))}
-        </div>
-        {!q && (
-          <>
-            <label className="small muted" htmlFor="lhr">색 범위</label>
-            <select id="lhr" className="select sm" value={rangeMode} onChange={(e) => setRangeMode(e.target.value as RangeMode)}>
-              <option value="auto">자동 (p2–p98, 선택 롤 전체)</option>
-              <option value="fixed">기준값 고정 (±{c.max} {c.unit})</option>
-            </select>
-          </>
-        )}
+        <ParitySelect />
+        {!q && <RangeSelect id="lhr" autoNote="p2–p98, 선택 롤 전체" fixedNote={`${c.kind === 'diverging' ? '±' : '0…'}${c.max} ${c.unit}`} />}
         {q && view !== 'diff' ? <QualityBar q={q} limits={grids.find((g) => g.bars.some((b) => b?.limits))?.bars.find((b) => b?.limits)?.limits ?? null} />
           : <ColorBar scale={scale} unit={view === 'diff' ? `Δ ${c.unit}` : c.unit} />}
         {noQuality && <span className="small warn-txt" data-testid="lh-quality-none">GRADE·마진율은 DB 데이터셋만 (이 데이터셋에는 값 없음)</span>}
@@ -247,8 +241,9 @@ function gridImage(g: Grid, scale: Scale, l0: number, l1: number): HTMLCanvasEle
       const o = ((l1 - l) * g.nCols + xi) * 4; // top row = highest layer
       if (!Number.isFinite(v)) { id.data[o + 3] = 0; continue; }
       const lim = g.bars[p]?.limits;
-      const [r, gg, b] = g.q === 'grade' ? hexRgb(GRADE_COLORS[GRADES[Math.round(v) - 1] ?? 'none'])
+      let [r, gg, b] = g.q === 'grade' ? hexRgb(GRADE_COLORS[GRADES[Math.round(v) - 1] ?? 'none'])
         : g.q === 'margin' ? marginRgb(v, lim?.[0], lim?.[1], lim?.[2]) : rgbAt(scale, v);
+      if (g.dim?.[p * g.L + l - 1]) [r, gg, b] = [r + (238 - r) * 0.8, gg + (240 - gg) * 0.8, b + (243 - b) * 0.8]; // the other parity
       id.data[o] = r; id.data[o + 1] = gg; id.data[o + 2] = b; id.data[o + 3] = 255;
     }
   }

@@ -5,9 +5,10 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { currentDataset } from '../api';
+import { STICKY_SETTINGS } from './analysisSettings';
 
 /** URL keys carried from page to page (everything else belongs to one screen). */
-export const STICKY = ['dataset', 'ref', 'ma', 'coord', 'off'] as const;
+export const STICKY = ['dataset', 'ref', 'ma', ...STICKY_SETTINGS];
 
 export function withSticky(to: string, search: string = window.location.search): string {
   const [path, query = ''] = to.split('?', 2);
@@ -49,12 +50,4 @@ export function lastScreen(section: 'roll' | 'bar', dataset: string | null): str
 }
 
 /** Per-viewer setting: URL first, then this browser's last choice (localStorage). */
-export function stored(key: string): string | null {
-  try { return localStorage.getItem(`r2r.${key}`); } catch { return null; }
-}
-
-export function store(key: string, value: string | null): void {
-  try {
-    if (value == null) localStorage.removeItem(`r2r.${key}`); else localStorage.setItem(`r2r.${key}`, value);
-  } catch { /* private window: URL only */ }
-}
+export { store, stored } from './browserStore';

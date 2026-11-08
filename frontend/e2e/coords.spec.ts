@@ -65,7 +65,7 @@ test('the profile columns follow the mode buttons: titles, the overlay box only 
   await expect(tx).toContainText('t_x (MD)');
   await expect(tx).not.toContainText('실제 좌표');
   await expect(page.getByTestId('abs-trace')).toHaveCount(0);
-  await expect(page.getByTestId('profile-s')).toContainText('배율 s̄ (ppm) · Datum 기준');
+  await expect(page.getByTestId('profile-s')).toContainText('배율 s̄ (층값, ppm) · Datum 기준');
   await expect(page.getByTestId('profile-theta')).toContainText('회전 θ (µrad) · Datum 기준');
   await expect(page.getByTestId('profile-s').getByTestId('profile-sub')).toHaveAttribute('title', 'Datum 기준(모드 무관)');
   await expect(page.getByTestId('profile-datum-note')).toHaveText('배율·회전 = Datum 기준(모드 무관)');

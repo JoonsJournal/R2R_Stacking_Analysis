@@ -1,8 +1,7 @@
 // ③ roll matrix colours (wire_02_roll): sequential for ≥0 indices, 0-centred diverging for signed
 // ones, categorical for the shape type. Weak / non-significant cells are washed out on request.
 import type { RollMatrix } from '../api';
-import thresholds from '../config/thresholds.json';
-import type { Limits } from './colors';
+import { appSettings, type MetricRange } from './appSettings';
 import { SHAPE_COLOR } from './format';
 
 type RGB = [number, number, number];
@@ -19,13 +18,14 @@ const NA = '#EEF0F3';
 export const NG_FILL = 'rgba(156,163,175,0.35)';
 export const COMPARE_COLORS = ['#B91C1C', '#C25E00', '#1F5FBF', '#0F766E', '#6B3FA0'];
 
-export type RangeMode = 'auto' | 'fixed' | 'all';
+export type { RangeMode } from './analysisSettings';
+import type { RangeMode } from './analysisSettings';
 
-const LIMITS = thresholds as unknown as Record<string, Limits>;
-/** Caution / warning limits of a matrix metric (components use their magnitude's limits). */
-export function limitsFor(metric: string): Limits | null {
+/** Caution / warning limits and the fixed colour range of a bar index (display table, GET /settings;
+ *  components use their magnitude's entry). */
+export function limitsFor(metric: string): MetricRange | null {
   const base = metric.replace(/_(MD|CD)$/, '');
-  return LIMITS[base] ?? null;
+  return appSettings().metrics[base] ?? null;
 }
 
 function stops3(s: RGB[], t: number): RGB {
@@ -35,26 +35,28 @@ function stops3(s: RGB[], t: number): RGB {
 
 export interface Scale { kind: RollMatrix['kind']; lo: number; hi: number; invert: boolean }
 
-/** Colour domain for the range mode (diverging domains are symmetric around 0). */
-export function scaleFor(m: RollMatrix, mode: RangeMode): Scale | null {
-  if (m.kind === 'categorical') return { kind: m.kind, lo: 0, hi: 1, invert: false };
-  const lim = limitsFor(m.metric);
-  let r: [number, number] | null;
-  if (mode === 'fixed' && lim) {
-    if (m.kind === 'diverging') r = [-lim.warning * 1.25, lim.warning * 1.25];
-    else if (lim.lower) r = [lim.warning - (lim.caution - lim.warning), Math.max(lim.caution, 100)];
-    else r = [0, lim.warning * 1.25];
-  } else {
-    r = (mode === 'all' ? m.ranges.all : m.ranges.auto) ?? m.ranges.all;
-  }
+/** Colour domain of a bar index (③ matrix, ② timeline, ③ cards): fixed = the display table's range
+ *  (#11, one per index), auto / all = the data's range (`auto` / `all` of the caller); diverging domains
+ *  are symmetric around 0; inverted when lower is worse. */
+export function rangeScale(metric: string, kind: 'sequential' | 'diverging', mode: RangeMode, data: { auto: [number, number] | null; all: [number, number] | null },
+  invert: boolean): Scale | null {
+  const lim = limitsFor(metric);
+  let r = mode === 'fixed' && lim ? lim.fixed : (mode === 'all' ? data.all : data.auto) ?? data.all;
   if (!r) return null;
   let [lo, hi] = r;
-  if (m.kind === 'diverging') {
+  if (kind === 'diverging') {
     const a = Math.max(Math.abs(lo), Math.abs(hi)) || 1;
     [lo, hi] = [-a, a];
   }
   if (hi - lo < 1e-12) hi = lo + 1;
-  return { kind: m.kind, lo, hi, invert: m.lower_is_worse };
+  r = [lo, hi];
+  return { kind, lo: r[0], hi: r[1], invert };
+}
+
+/** Colour domain of the ③ matrix for the range mode. */
+export function scaleFor(m: RollMatrix, mode: RangeMode): Scale | null {
+  if (m.kind === 'categorical') return { kind: m.kind, lo: 0, hi: 1, invert: false };
+  return rangeScale(m.metric, m.kind, mode, m.ranges, m.lower_is_worse);
 }
 
 const shapeCache = new Map<string, RGB>();
