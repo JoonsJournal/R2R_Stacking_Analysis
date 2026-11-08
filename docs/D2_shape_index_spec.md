@@ -1,7 +1,7 @@
 # D2 형상 지수 정의서 (변위 기반) — v0.3
 
 구현: `backend/barshape/` (engine 0.3.0, git tag `v0.3-loader`). 상위 문서: 설계서 v0.3 3·4·5장(요약), 입력·세그먼트 규칙은 [D1](D1_data_schema.md), 이 문서는 수식·임계값의 기준.
-임계값 파일: `backend/barshape/thresholds.json`. 설계 상수: `data/meta/pattern_nominal/{품번}.json` (없으면 `default.json`, 합성은 `synthetic_v0.json`; 전부 `[확인필요]` 자리표시자).
+임계값 파일: `backend/barshape/thresholds.json`. 설계 상수: `data/meta/pattern_nominal/{모델}.json` (없으면 `default.json`, 합성은 `synthetic_v0.json`; 전부 `[확인필요]` 자리표시자).
 
 > **모든 임계값은 합성 잡음 σ = 1.5 µm, 레버 암 a = b = 5 mm, 600층 기준이다. 실데이터를 넣으면 재보정해야 한다**(실무 하한, LOO 15 µm, epoch 50 µm, 검출 한계 등).
 
@@ -11,7 +11,7 @@
 
 | 기호 | 정의 | 단위 |
 |---|---|---|
-| p_i | 설계 좌표. 정규 모서리 순서 TL,TR,BR,BL = p1..p4 = (−a,+b),(+a,+b),(+a,−b),(−a,−b). FP 채널 ↔ 모서리는 품번 설계값의 `channels` 로 정함(합성 FP1..4 = TL,TR,BR,BL, 실설비 FP1..4 = TL,BL,TR,BR). 모서리가 아닌 활성 채널(FP5/6)은 `channel_xy_um` 좌표가 있을 때만 사용 | µm |
+| p_i | 설계 좌표. 정규 모서리 순서 TL,TR,BR,BL = p1..p4 = (−a,+b),(+a,+b),(+a,−b),(−a,−b). FP 채널 ↔ 모서리는 모델 설계값의 `channels` 로 정함(합성 FP1..4 = TL,TR,BR,BL, 실설비 FP1..4 = TL,BL,TR,BR). 모서리가 아닌 활성 채널(FP5/6)은 `channel_xy_um` 좌표가 있을 때만 사용 | µm |
 | x / y | MD / 위쪽(CD) (모든 카메라 DX/DY 가 이 축을 따른다고 가정 `[확인필요]`) | — |
 | z | 층 번호 = Stacking_num / LayerNum (결측 층은 그대로 비워 두고, 균일 격자가 필요한 계산만 선형 보간) | 층 |
 | FP_i(k) | 카메라 i 이미지 중심 기준 측정값 | µm |
@@ -162,7 +162,7 @@ bar 전체에서 ENABLE = 0 인 카메라(DB, D1 §15)를 ④ 에서 그리는 �
 
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 
-**설계 홀짝 오프셋**: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = `pattern_nominal/{품번}.json` 의 `parity_offset_um` (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다(**이 차감은 반드시 유지**: 빼지 않으면 ±550 µm 교대가 층별 t, Overlap·Union, BSI, 3D·히트맵을 모두 깨뜨린다 — `test_offset_removed_no_fake_zigzag`). 설계값이 틀리면 그 차이는 Parity offset error(= "설계 엇갈림 대비 편차")로만 나타난다.
+**설계 홀짝 오프셋**: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = `pattern_nominal/{모델}.json` 의 `parity_offset_um` (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다(**이 차감은 반드시 유지**: 빼지 않으면 ±550 µm 교대가 층별 t, Overlap·Union, BSI, 3D·히트맵을 모두 깨뜨린다 — `test_offset_removed_no_fake_zigzag`). 설계값이 틀리면 그 차이는 Parity offset error(= "설계 엇갈림 대비 편차")로만 나타난다.
 **홀짝 엇갈림은 설계된 정상 동작이다(v0.3.6)**: 형상 유형(`SHAPE_KINDS`)·확정/약한 신호·BSI·롤 요약·형상 분포·② 지수 목록에 넣지 않는다. 값(`parity_offset_error_*`)은 계산해서 ③ 접이식 "상세 지수" 에 숫자로만 보인다(라벨·판정 없음).
 **교대 성분 분리**: Parity·Zigzag 적합에서 얻은 교대 부분(δ·s + δ₁·s·u)을 c(z) 에서 먼저 뺀 뒤 Tilt·Bow·Periodicity·Envelope 를 계산한다(엇갈림 오차가 다른 지수로 새지 않음).
 **부분집합**: 같은 지수를 홀수층만(`odd__*`)·짝수층만(`even__*`)으로 다시 계산한다(부분집합에서는 Parity·Zigzag = NaN). 진단 `diff__*` = 짝 − 홀: Tilt·Bow 는 벡터 차와 공분산 합의 Wald, Scale-profile·Twist 는 차 / √(SE²+SE²). `diff__kinds` = 확정(등가 |t|>3 + 실무 하한)된 차이 목록(예: 짝수층만 기울어짐 → tilt).
@@ -283,12 +283,12 @@ scale 을 뺀 라벨은 240/240 이 정답과 일치한다(zigzag 포함; 생성
 | 계단 통계 | ΔB_i(n) = median(B_i[n..n+4]) − median(B_i[n−5..n−1]). 양 끝에서는 창을 가능한 만큼 줄이되 양쪽이 각각 ≥3 bar 일 때만 계산 |
 | 후보 | \|ΔB_i(n)\| > 50 µm 인 채널이 ≥ 2 |
 | 국소 최대 | 중앙값 창 때문에 깨끗한 계단 주변 ±2 bar 에서 ΔB 가 평평하므로, 연속 후보 구간마다 **두 구간 L1 비용(각 구간 중앙값 기준 절대편차 합)이 최소인 분할점** 하나를 고른다 |
-| 검출 단위 | (설비, 품번) 시계열마다 위 판정. 시각이 있으면 세그먼트 시작 시각 순, 없으면 bar 번호 순. NG·지수 계산 불가 세그먼트 제외 |
-| 경계 구간 | 검출마다 [그 품번의 이전 epoch 마지막 bar 끝 시각, 새 epoch 첫 bar 시작 시각] — 재조정은 이 구간 안에서 일어났다 |
-| 병합 | `maintenance.csv`(date 또는 bar_after)를 우선 사용, 허용 범위 안의 검출은 확인(confirmed). 같은 설비의 여러 품번 검출이 24 h(`loader.json` epoch_merge_hours, 시각 없으면 ±2 bar) 안이면 하나의 경계로 병합하고 구간은 교집합(겹치지 않으면 합집합) |
-| 품번별 적용 (`reference.label_product`) | 근거 `evidence`: **detected** = 그 품번에서 검출(자기 첫 새 bar 부터 새 epoch) · **maintenance** = 기록 시각 · **self** = 그 품번에서는 검출되지 않았지만 구간 앞뒤에 사용 가능한 bar 가 각 ≥3개이고, 앞 3개 + 구간 안 + 뒤 3개의 두 구간 L1 분할에서 계단이 `self_jump_um`(25 µm) 을 넘는 채널이 ≥2 → 그 분할점이 경계 · **propagated** = 그 외: 구간 중점 기준으로 나누고 구간에 걸치는 bar 에 `epoch_uncertain` |
+| 검출 단위 | (설비, 모델) 시계열마다 위 판정. 시각이 있으면 세그먼트 시작 시각 순, 없으면 bar 번호 순. NG·지수 계산 불가 세그먼트 제외 |
+| 경계 구간 | 검출마다 [그 모델의 이전 epoch 마지막 bar 끝 시각, 새 epoch 첫 bar 시작 시각] — 재조정은 이 구간 안에서 일어났다 |
+| 병합 | `maintenance.csv`(date 또는 bar_after)를 우선 사용, 허용 범위 안의 검출은 확인(confirmed). 같은 설비의 여러 모델 검출이 24 h(`loader.json` epoch_merge_hours, 시각 없으면 ±2 bar) 안이면 하나의 경계로 병합하고 구간은 교집합(겹치지 않으면 합집합) |
+| 모델별 적용 (`reference.label_product`) | 근거 `evidence`: **detected** = 그 모델에서 검출(자기 첫 새 bar 부터 새 epoch) · **maintenance** = 기록 시각 · **self** = 그 모델에서는 검출되지 않았지만 구간 앞뒤에 사용 가능한 bar 가 각 ≥3개이고, 앞 3개 + 구간 안 + 뒤 3개의 두 구간 L1 분할에서 계단이 `self_jump_um`(25 µm) 을 넘는 채널이 ≥2 → 그 분할점이 경계 · **propagated** = 그 외: 구간 중점 기준으로 나누고 구간에 걸치는 bar 에 `epoch_uncertain` |
 | epoch 불확실 bar | 지수·리본 표시는 유지, R1 기준선·기준 층수(최빈값)·풀링에서 제외 (층수 불일치 검사는 받음) |
-| R1 | (설비, 품번, epoch) 별 B 의 중앙값 (NG·불확실 제외). b_rel = B − R1 |
+| R1 | (설비, 모델, epoch) 별 B 의 중앙값 (NG·불확실 제외). b_rel = B − R1 |
 
 검증한 경우: 롤 경계 ≤10 µm 리셋은 검출하지 않음, 중심화하지 않은 tilt 20 µm/100층 bar(중앙값이 ~60 µm 이동)를 롤 중간과 롤 경계 직전에 넣어도 검출하지 않음, manifest `epoch_jumps` 의 bar(현재 EQ03 bar 31)는 검출됨.
 
@@ -296,7 +296,7 @@ scale 을 뺀 라벨은 240/240 이 정답과 일치한다(zigzag 포함; 생성
 
 | 항목 | 정의 |
 |---|---|
-| 창 | 같은 (품번, epoch, roll) 구간 안에서 연속 k bar(기본 10), step 1. 구간이 k 보다 짧으면 그 구간 전체를 창 하나로 둔다(n_bars < k) |
+| 창 | 같은 (모델, epoch, roll) 구간 안에서 연속 k bar(기본 10), step 1. 구간이 k 보다 짧으면 그 구간 전체를 창 하나로 둔다(n_bars < k) |
 | 제외 | NG 세그먼트, 층수 불일치 bar(z 길이가 달라 평균 불가), epoch 불확실 bar, 지수 계산 불가 세그먼트 (`in_pooling`) |
 | 평균 프로파일 | 각 bar 의 t_x, t_y, s_x, s_y, θ, γ 를 공통 정수 층 격자에 선형 보간한 뒤 층별 평균 |
 | 지수 | 평균 프로파일에 단일 bar 와 같은 식(3절)을 적용한다: `scale_profile`(ppm), `tilt`(µm/100층), `bow`(µm), `twist`(µrad/층). SE 는 HAC, 95% CI, tier(확정 \|t\|>3 / 약한 2<\|t\|≤3) |

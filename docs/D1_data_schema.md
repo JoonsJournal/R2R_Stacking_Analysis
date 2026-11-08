@@ -18,7 +18,7 @@
 | 행 순서 | 헤더 다음이 **마지막 층**, 맨 아래가 LayerNum 1 (내림차순). 끝에 빈 행 가능 | 오름차순 |
 | LayerGrad | 층 상태 A/B/C/D — 문자열로 보존만, 분석에 쓰지 않음 | 없음 |
 | StackTime | 모든 행에 있음 | 없음 (bar 번호가 순서) |
-| 품번 | 파일명 | 상수 `SYN` |
+| 모델 | 파일명 | 상수 `SYN` |
 | 설계값 대체 | `pattern_nominal/default.json` (UI "기본 설계값 사용 중") | `pattern_nominal/synthetic_v0.json` |
 
 **인코딩·BOM**: `encodings` 순서대로 시도(`utf-8-sig → cp949 → euc-kr`)하고 성공한 것을 기록한다. 그 뒤 맨 앞의 U+FEFF 를 **개수와 무관하게** 모두 지운다(`decode_text`; 실파일은 BOM 2개). 헤더 이름은 U+FEFF·U+200B·U+00A0 제거 → strip → casefold 로 비교한다(`normalize_header`). content_hash 는 BOM 수와 무관하다.
@@ -59,14 +59,14 @@
 
 ## 2. FP 채널 활성 판별
 
-파일 안에서 값이 전부 0 이거나 빈 채널은 비활성이다(FP5/FP6 는 예시에서 전부 0). 판별 결과는 파일마다 기록하고, 설비×품번 단위로 집계한다. 파일마다 다르면 로드 요약에서 경고한다.
-- 모서리 채널(TL/TR/BR/BL 로 매핑된 4개) 중 하나라도 비활성이면 그 세그먼트는 **지수 계산 불가**다(`inactive_corner`, 리본에 표시만 함).
+파일 안에서 값이 전부 0 이거나 빈 채널은 **빈 채널**이다(DB 의 카메라 OFF 와 구분, GLOSSARY)(FP5/FP6 는 예시에서 전부 0). 판별 결과는 파일마다 기록하고, 설비×모델 단위로 집계한다. 파일마다 다르면 로드 요약에서 경고한다.
+- 모서리 채널(TL/TR/BR/BL 로 매핑된 4개) 중 하나라도 빈 채널이면 그 세그먼트는 **지수 계산 불가**다(`inactive_corner`, 리본에 표시만 함).
 - 모서리가 아닌 활성 채널(FP5/6)은 설계 좌표 `channel_xy_um` 이 있을 때만 최소자승 아핀 분해에 들어간다. 좌표가 없으면 무시하고 `active_without_design_xy` 플래그를 단다.
 
 ## 3. 카메라 배치와 좌표계 (확정)
 
 위에서 본 평면, MD 기준: **FP1 = 좌상(TL), FP2 = 좌하(BL), FP3 = 우상(TR), FP4 = 우하(BR)**. 좌표축은 MD 방향 = +X, 위쪽 = +Y 이고, 모든 카메라의 DX/DY 가 이 축을 따른다고 가정한다.
-설계 좌표는 TL = (−a, +b), BL = (−a, −b), TR = (+a, +b), BR = (+a, −b) 이다(a, b 는 품번별 `[확인필요]`). 분해는 채널→모서리 매핑에서 설계 좌표를 받아 계산한다(D2 2절). 그래서 합성(TL/TR/BR/BL)과 실설비(TL/BL/TR/BR)는 같은 물리 변형에서 같은 θ, s, γ 를 낸다.
+설계 좌표는 TL = (−a, +b), BL = (−a, −b), TR = (+a, +b), BR = (+a, −b) 이다(a, b 는 모델별 `[확인필요]`). 분해는 채널→모서리 매핑에서 설계 좌표를 받아 계산한다(D2 2절). 그래서 합성(TL/TR/BR/BL)과 실설비(TL/BL/TR/BR)는 같은 물리 변형에서 같은 θ, s, γ 를 낸다.
 엔진은 채널을 표준 모서리 순서(TL, TR, BR, BL)로 다시 정렬해 변위 열 `l1…l4` 에 저장한다. bar API 는 데이터셋 pattern_nominal 의 매핑을 `nominal.corners = [{corner, channel, xy_um}]`(l1…l4 순)로 함께 보내고, 화면의 FP 라벨·위치(③ 층 상세, 3D 모서리 선, 툴팁)는 이것만 쓴다. 실형식 기본값은 l1…l4 = FP1 TL, FP3 TR, FP4 BR, FP2 BL 이다.
 `layer_thickness_um`(층 두께, `[확인필요]`, 표시 전용·캐시 키 제외)이 있으면 ③ 3D 의 Z ×1 이 실제 두께이고 [실제 비율] 버튼이 켜진다.
 
@@ -78,7 +78,7 @@
    - `last_valid`(기본): 마지막 세그먼트 = 유효 bar `Bar8`, 앞의 중단 세그먼트 = `Bar8-NG1`, `Bar8-NG2`… (시간순). 유효 bar 에는 `restarts = n` 플래그.
    - `all_ng`: 재시작이 있었던 파일의 모든 세그먼트가 NG.
 4. 세그먼트는 LayerNum 오름차순으로 저장한다. 1..N 연속성 검사 결과로 `missing_layers`, `first_layer ≠ 1`, `duplicate_layers` 플래그를 단다. `min_segment_layers`(20) 미만이면 `too_short` 로 두고 지수를 내지 않는다.
-5. **bar_uid** = `{설비}|{품번}|{파일명 시각 YYYYMMDDTHHMMSS}|Bar{N}|S{세그먼트 번호}`. 정렬은 세그먼트 시작 시각(없으면 bar 번호)으로 한다.
+5. **bar_uid** = `{설비}|{모델}|{파일명 시각 YYYYMMDDTHHMMSS}|Bar{N}|S{세그먼트 번호}`. 정렬은 세그먼트 시작 시각(없으면 bar 번호)으로 한다.
 
 NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, 롤 통계·추세선, 풀링, 설비 통계에서는 제외한다(`in_stats = in_pooling = false`).
 
@@ -115,28 +115,28 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 
 ## 6. 층수 일관성 (`rolls.layer_consistency`)
 
-같은 (설비, 품번, epoch, 롤) 안에서 유효 bar 층수의 최빈값을 **기준 층수**로 둔다. 동률이면 큰 값이고, epoch 불확실 bar 는 기준을 정하는 데 쓰지 않는다.
+같은 (설비, 모델, epoch, 롤) 안에서 유효 bar 층수의 최빈값을 **기준 층수**로 둔다. 동률이면 큰 값이고, epoch 불확실 bar 는 기준을 정하는 데 쓰지 않는다.
 - 기준과 다르면 `layer_mismatch` 이고, 표시는 "층수 불일치(N/기준)" 이다.
 - 층수 불일치 bar 는 풀링에서 제외한다(z 길이가 달라 평균할 수 없음). 개별 지수와 다른 통계에는 포함하고 플래그만 유지한다.
 - ③ 에서는 점선 테두리 + "N층" 배지로, 롤 요약에서는 건수로 보인다.
 
-## 7. Epoch — 설비 단위 사건, (설비, 품번) 단위 판정
+## 7. Epoch — 설비 단위 사건, (설비, 모델) 단위 판정
 
-카메라 재조정은 설비에 일어나지만, 마크 위치·레버 암이 품번마다 달라 R0(B_i)는 품번마다 다르다. 판정 규칙(D2 5절):
-1. **검출**은 (설비, 품번) 시계열마다 한다(지속 계단, NG·불가 세그먼트 제외).
-2. 검출마다 **경계 구간** [그 품번의 이전 epoch 마지막 bar 끝, 새 epoch 첫 bar 시작]을 저장한다. 재조정은 이 구간 안에서 일어났다.
-3. `maintenance.csv` 의 date(시각 데이터) 또는 bar_after(합성)를 우선한다. 같은 설비의 검출이 24 h 안이면 한 경계로 병합하고 구간은 교집합으로 둔다. `epoch_table.detected_in` 에 검출 품번을 남긴다.
-4. 품번마다 근거(`evidence`)를 정한다.
-   - **detected**: 그 품번에서 검출됨.
-   - **self**: 그 품번에서는 검출되지 않았지만 구간 앞뒤에 bar 가 각 ≥3개 있고, 그 품번 자체의 계단(> 25 µm, ≥2채널)으로 위치를 정함.
+카메라 재조정은 설비에 일어나지만, 마크 위치·레버 암이 모델마다 달라 R0(B_i)는 모델마다 다르다. 판정 규칙(D2 5절):
+1. **검출**은 (설비, 모델) 시계열마다 한다(지속 계단, NG·불가 세그먼트 제외).
+2. 검출마다 **경계 구간** [그 모델의 이전 epoch 마지막 bar 끝, 새 epoch 첫 bar 시작]을 저장한다. 재조정은 이 구간 안에서 일어났다.
+3. `maintenance.csv` 의 date(시각 데이터) 또는 bar_after(합성)를 우선한다. 같은 설비의 검출이 24 h 안이면 한 경계로 병합하고 구간은 교집합으로 둔다. `epoch_table.detected_in` 에 검출 모델을 남긴다.
+4. 모델마다 근거(`evidence`)를 정한다.
+   - **detected**: 그 모델에서 검출됨.
+   - **self**: 그 모델에서는 검출되지 않았지만 구간 앞뒤에 bar 가 각 ≥3개 있고, 그 모델 자체의 계단(> 25 µm, ≥2채널)으로 위치를 정함.
    - **propagated**: 그 외. 구간에 걸치는 bar 는 **epoch 불확실** 이다.
    - **maintenance**: 유지보수 기록.
 5. epoch 불확실 bar 는 지수·리본 표시를 유지하되 R1·기준 층수·풀링에서 뺀다. ③ 에서는 타일 위 "?" 로 표시한다.
-6. R1, 롤 통계, 풀링, 기준 층수는 (설비, 품번, epoch) 안에서만 계산한다.
+6. R1, 롤 통계, 풀링, 기준 층수는 (설비, 모델, epoch) 안에서만 계산한다.
 
-## 8. 설계 홀짝 오프셋 (확정 사실 + 품번별 값 `[확인필요]`)
+## 8. 설계 홀짝 오프셋 (확정 사실 + 모델별 값 `[확인필요]`)
 
-홀수층(LayerNum 홀수)이 기준이고, 짝수층은 설계상 X 로 −1100 µm, Y 로 0 이동한다. 값은 품번마다 다르다 → `pattern_nominal/{품번}.json` 의 `parity_offset_um`.
+홀수층(LayerNum 홀수)이 기준이고, 짝수층은 설계상 X 로 −1100 µm, Y 로 0 이동한다. 값은 모델마다 다르다 → `pattern_nominal/{모델}.json` 의 `parity_offset_um`.
 변위 계산 전에 FP′ = FP − O(k) 를 빼므로, 설계값이 맞으면 1100 µm 짜리 가짜 지그재그가 생기지 않는다. 설계값이 틀리면(예: 실제 −1097) 엔진은 그대로 동작하고, 그 차이(+3 µm)가 **Parity offset error** 로 나타난다(D2 3절).
 
 ## 9. 중복·충돌 (`dedup.dedup`, 지수 계산 전)
@@ -144,7 +144,7 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 키 | 정의 |
 |---|---|
 | content_hash | 정규화 데이터 행(LayerNum, LayerGrad, 채널값 소수 6자리, StackTime)을 문자열로 만들어 **정렬**한 뒤 SHA-256. 헤더·빈 행·줄바꿈·행 순서와 무관 |
-| identity | 설비 + 품번 + 파일명 시각 + bar 번호 |
+| identity | 설비 + 모델 + 파일명 시각 + bar 번호 |
 
 | 경우 | 처리 |
 |---|---|
@@ -167,8 +167,8 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | DX/DY 단위 | µm | `pattern_nominal/*.json` `unit` (메모) |
 | StackTime 문자열 형식 | 4가지 후보 | `formats/stacker_fpvalue_v1.yaml` `time_formats` |
 | 인코딩 | utf-8-sig → cp949 → euc-kr, BOM 은 개수와 무관하게 제거 (실파일 UTF-8 BOM 2개, 1-a) | 같은 yaml `encodings` |
-| 품번별 레버 암 a, b | 5000 µm 자리표시자 | `pattern_nominal/{품번}.json` `a_um`, `b_um` |
-| 품번별 홀짝 오프셋 | 짝수층 (−1100, 0) µm | 같은 파일 `parity_offset_um` |
+| 모델별 레버 암 a, b | 5000 µm 자리표시자 | `pattern_nominal/{모델}.json` `a_um`, `b_um` |
+| 모델별 홀짝 오프셋 | 짝수층 (−1100, 0) µm | 같은 파일 `parity_offset_um` |
 | 카메라 축 방향 | 모두 +X=MD, +Y=위 | 같은 파일 `axes` (메모) |
 | bar 번호 리셋 규칙 | 리셋 가능 → 플래그만 | `loader.json` `roll_split_on_bar_reset` |
 | 롤 식별 | bar 번호 1 → 새 롤(추정, 확인됨 2026-11-03). 정지 ≥ 60분은 옵션(기본 off) | `loader.json` `roll_rule`, `roll_gap_enabled`, `roll_gap_minutes`, `data/meta/roll_map.csv` |
@@ -176,11 +176,11 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 유지보수 이력 | 없음 | `data/meta/maintenance.csv` (equip_id, date, bar_after, note) |
 | 중단분 시트의 웹 소비 여부 | 소비함 — [누적 층수] 축에 NG 층 포함 | `backend/app/roll_matrix.json` `count_ng_layers_as_consumed` |
 | 기록 없이 건너뛰는 패턴 존재 여부 | 없음 — 있으면 누적 층수 ≠ 실제 웹 사용량 | (설정 없음, 확인 후 반영) |
-| 패턴 시트 피치(층당 웹 길이) | 모름 — [누적 층수] 축을 층으로 표시 | `pattern_nominal/{품번}.json` `pattern_pitch_mm` (표시 전용, 캐시 키 제외) |
+| 패턴 시트 피치(층당 웹 길이) | 모름 — [누적 층수] 축을 층으로 표시 | `pattern_nominal/{모델}.json` `pattern_pitch_mm` (표시 전용, 캐시 키 제외) |
 
 ## 11. ② 롤 매트릭스 (`app/matrix.py`, `GET /equipments/{eq}/matrix`)
 
-행 = (설비, 품번) 의 롤(시각 순), 셀 = 세그먼트 1개.
+행 = (설비, 모델) 의 롤(시각 순), 셀 = 세그먼트 1개.
 
 | 열 기준 | 셀 x 범위 | NG 세그먼트 |
 |---|---|---|
@@ -199,10 +199,10 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
   - 정규화(`norm_bins` 20 구간): 롤의 집계 대상 셀 값을 구간 중심에 선형 보간한다(양 끝은 최근접 셀 값). 롤마다 bar 수가 달라도 모든 롤이 모든 구간에 한 번씩 기여한다.
   - 누적 층수(`cum_layer_bin` 2,000층): 구간과 겹치는 셀들의 겹침 길이 가중 평균. 한 롤은 한 구간에 한 번만 기여한다.
   - 롤 평균·색 범위는 셀 값 그대로 계산한다(보간 없음).
-- x 축 범위는 그 (설비, 품번) 에 로드된 롤 중 가장 긴 롤(유효 bar 수 / 누적 층수, 기간 필터 전)이다. 화면 셀 폭은 min(가용 폭 / 열 수, 200 px), bar 1 오른쪽 끝, 남는 폭은 왼쪽.
+- x 축 범위는 그 (설비, 모델) 에 로드된 롤 중 가장 긴 롤(유효 bar 수 / 누적 층수, 기간 필터 전)이다. 화면 셀 폭은 min(가용 폭 / 열 수, 200 px), bar 1 오른쪽 끝, 남는 폭은 왼쪽.
 - 시각은 모두 시간대 없는 현지 시각(StackTime 그대로)이다. 기간 필터의 from/to 는 "YYYY-MM-DDTHH:mm:ss" 문자열이고 to 는 포함(브러시 구간 [lo, hi) → to = hi − 1 s).
 - 선택 롤 층 히트맵(`GET /equipments/{eq}/roll_layers?roll=&param=&mode=`): 롤의 유효 세그먼트를 매트릭스와 같은 위치에 두고 층별 t_x·t_y·|t|·s̄·θ·잔차(설계 홀짝 오프셋 제거 후, R0 기준)를 준다. 여러 롤은 한 색 범위를 공유한다(자동 p2–p98 또는 `frontend/src/config/layer_heatmap.json` 고정값). 차이 보기 = 나중 롤 − 앞 롤(같은 위치·같은 층, 한쪽에만 있으면 빈칸).
-- 색 범위: 자동(표시 중 셀 p2–p98) / 기준값 고정(frontend `config/thresholds.json` 주의·경고) / 설비·품번 전체(필터 전 p2–p98). 부호 있는 지수는 0 중심 대칭.
+- 색 범위: 자동(표시 중 셀 p2–p98) / 기준값 고정(frontend `config/thresholds.json` 주의·경고) / 설비·모델 전체(필터 전 p2–p98). 부호 있는 지수는 0 중심 대칭.
 - 설정: `backend/app/roll_matrix.json`(엔진 캐시 키 밖). `pattern_pitch_mm` 은 매트릭스 집계 캐시 키에만 들어간다.
 
 ## 12. 정규 스키마 (요약)
@@ -220,7 +220,7 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 배치 | `r0_*`, `b_rel_*` |
 
 `layer_disp`: 층 1행. `uid`, `layer_idx`, `l1_x..l4_y`(정규 모서리 변위, 설계 오프셋 제거 후), 분해 파라미터, `outlier_corner`, `grade`.
-`epoch_table`: 경계 1행. `equip_id`, `epoch_id`, `bar_after`, `boundary_time`, `interval_lo`, `interval_hi`, `source`, `confirmed_by_detection`, `detected_in`, `evidence`(품번→근거), `jump_um`.
+`epoch_table`: 경계 1행. `equip_id`, `epoch_id`, `bar_after`, `boundary_time`, `interval_lo`, `interval_hi`, `source`, `confirmed_by_detection`, `detected_in`, `evidence`(모델→근거), `jump_um`.
 
 ## 13. 실행 구조와 포트 (회사 배정 포트 확인됨 2026-11-03)
 
@@ -301,8 +301,8 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 롤 | 같은 (EquipmentName, 롤 코드) 의 bar 를 시작 시각순으로 놓고, bar 사이 빈 시간이 180분을 넘으면 새 롤. **롤 id = `<코드>@<첫 bar 시작 YYYYMMDDTHHMM>`**. 데이터셋 전체에서 매번 다시 계산한다(병합하면 한 롤로 합쳐짐). 화면은 코드만 쓰고, 같은 코드가 둘이면 시작 시각을 붙인다 |
 | FIRST_LAYER·SAME_LAYER | 의미가 없음(부산 실측). FIRST_LAYER 는 층 데이터에 보존만 하고 판정에 쓰지 않는다 |
 | 앞 잘림 | 롤의 첫 bar 번호 > 1 → ◁ |
-| 적층 중 | 롤의 마지막 층 시각 ≥ 사이트 현재 시각 − `roll_in_progress_minutes`(20분). 볼 때마다 판정한다(캐시 안 함) → ▷ |
-| NG | 재시작(LAYER_NO 가 되돌아감) = "BarN-NG1" + 이어지는 bar(▲ 표시). 마지막 LAYER_NO ≠ TOTAL_LAYER = 미완(NG·미완). 진행 중 bar 는 NG 대신 "적층 중" |
+| 진행 중 롤 | 롤의 마지막 층 시각 ≥ 사이트 현재 시각 − `roll_in_progress_minutes`(20분). 볼 때마다 판정한다(캐시 안 함) → ▷ |
+| NG | 재시작(LAYER_NO 가 되돌아감) = "BarN-NG1" + 이어지는 bar(▲ 표시). 마지막 LAYER_NO ≠ TOTAL_LAYER = 미완(NG·미완). 진행 중 롤의 마지막 bar 는 이름이 "BarN-미완" 이고 롤에 ▷ 가 붙는다 |
 | 층수 기준 | bar 의 TOTAL_LAYER |
 | 홀짝 | LAYER_NAME `'true'` = 홀수 / `'false'` = 짝수. 빈 값('', 부산 약 10 %)·못 읽는 값 → LAYER_NO 홀짝 |
 | 시간 | Time = 사이트 현지 벽시계(표시 기준). `time_utc` = Time 을 사이트 tz(zoneinfo)로 환산. **OccurredAtUtc 는 DB 기록 시각이라 읽지 않는다** |

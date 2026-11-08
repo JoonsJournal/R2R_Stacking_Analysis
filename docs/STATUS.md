@@ -71,7 +71,7 @@
 
 **rc3 회사 테스트 반영·전체 점검 (rc4, 2026-11-04)**
 
-- 용어: 화면·README 의 "품번" → "모델"(식별자 `product` 유지).
+- 용어: 화면·README 의 "모델" → "모델"(식별자 `product` 유지).
 - 다중 사용자(D1 §14): 데이터셋은 서버 공유, 보는 데이터셋과 보기 설정(ref·n·ma)은 브라우저별(주소 → 브라우저 → 서버 기본값). 모든 조회 API 가 `dataset` 을 받는다. 서버 전역 activate 제거, 업로드 큐·대기 순번·올린 시각, 삭제·롤 보정 확인 창과 동시 변경 알림.
 - 화면: 모든 내부 이동은 화면 내 전환이며 dataset·설정을 유지한다. 상태는 주소에서 복원된다. 요청은 10초 timeout 이고, 오류 표시(상태·경로·요청 ID)와 [다시 시도]가 있다.
 - 서버: 경로는 프로젝트 루트 기준 절대 경로다(배너·① 하단·`/server-info`). `data/logs/api.log` 에 요청 ID 를 남긴다. 두 실행 경로(run.bat 루트 밖 실행, 태스크 명령)는 Windows CI 에서 같은 결과를 확인한다.
@@ -200,7 +200,7 @@ rc1·rc2:
    - `inspect --header` / `--rows` 출력으로 D1 1-a `[확인필요]`(밑줄 뒤 공백, StackTime 형식, 행 끝 쉼표)를 확정한다.
    - 로드 소요 시간을 기록한다(목표 30 s, GitHub Windows 러너에서는 합성 61파일에 48 s).
    - 롤마다 bar 번호가 1 부터 시작하는지 확인한다(롤 구분 = bar 1 기준).
-   - D1 10절의 미확인 설정값을 채운다: FP5/6, 단위, StackTime 형식, 품번별 a·b, 홀짝 오프셋, `layer_thickness_um`, `pattern_pitch_mm`, `count_ng_layers_as_consumed`.
+   - D1 10절의 미확인 설정값을 채운다: FP5/6, 단위, StackTime 형식, 모델별 a·b, 홀짝 오프셋, `layer_thickness_um`, `pattern_pitch_mm`, `count_ng_layers_as_consumed`.
 2. `run.bat` 과 릴리스 묶음은 GitHub Windows 러너에서 CI 로 실행을 확인한다. 회사 PC(cp949 콘솔)에서의 확인은 rc4 테스트로 한다. 방화벽은 8010 인바운드만 연다.
 3. 1280×800 에서 기울기가 큰 bar 는 XY ×200 일 때 3D 높이를 약 57% 만 채운다. [XY 맞춤] 을 누르면 80% 가 된다.
 4. 테스트가 끝나면 `feat/roll-matrix` 를 main 에 병합하고 annotated 태그를 단 뒤 `git push origin --tags` 한다. 사용자 승인을 받은 뒤에만 한다.

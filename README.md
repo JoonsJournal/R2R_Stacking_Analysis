@@ -33,7 +33,7 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 브라우저에서 (bar 번호는 seed 20261029 의 현재값 — 기준은 `data/meta/synthetic_manifest.json` 의 `acceptance_bars`, `epoch_jumps`, `waist_episodes`):
 - **③ Bar 3D** `http://localhost:8010/bar/EQ03/44` — 합성 정답 tilt(15 µm/100층, 35°) + waist(−45 ppm).
-- **② 롤 보기** `http://localhost:8010/roll/EQ03` — 롤 매트릭스(행 = 롤, 열 = 롤 안 위치, bar 1 오른쪽). 합성 데이터셋의 롤은 `data/meta/roll_map.csv` 를 따른다(배지 "roll_map.csv", 정지 시간 재추정·수동 보정 비활성).
+- **② 롤 보기** `http://localhost:8010/roll/EQ03` — 롤 매트릭스(행 = 롤, 열 = 롤 안 위치, bar 1 오른쪽). 합성 데이터셋의 롤은 `data/meta/roll_map.csv` 를 따른다(배지 "roll_map.csv", 정지 시간 재추정·수동 보정은 쓰지 않음).
 - **③ Bar 3D** 는 매트릭스 셀을 누르면 열린다.
 
 `data/raw/` 에 합성 CSV(`EQnn_BARnnnn.csv`)를 넣고 `POST /datasets/scan?force=true` 하면 재계산된다. 실설비 파일은 아래 순서로 ① 화면에서 올린다.
@@ -49,6 +49,8 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 5. **보기**: ② 적층 설비 보기(155대 규모: 검색·정렬·모델 묶기·미니맵, 롤 막대 ◁ 앞 잘림 · ▷ 진행 중 · 빗금 빈 시간 · ▲ 재시작, 다중 선택 → ③) → ③ 롤 보기(설비 1대씩 ◀ ▶, 여러 설비는 접이식 구간, 배지 "롤 구분 = DB(롤 코드·연속성)") → ④ Bar 보기(◀ 이전 / 다음 ▶ · PageUp/PageDown, 카메라 4·5·6대 배치, OFF, X/Y 적층, 층 상세의 마진율 우리 계산 | DB 값). DB 데이터셋의 기본 계산 기준은 회사 Datum.
 
 **서버 캐시·자동 수집 (feat/cache, 5단계)**: 같은 기간을 다시 로드하면 서버가 받아 둔 10분 조각(`data/cache/`, git·묶음 제외)에서 읽고, 없는 구간만 DB 에 묻는다(① 칩 "캐시 n% · DB 조회 필요 n행", [캐시 비우기]). 컬럼 매핑·테이블이 바뀌면 그 사이트 캐시는 자동으로 무시된다. 주기 자동 수집(`auto_collect`)은 기본 꺼짐 — 켜기 전 IT/DBA 와 부하를 협의한다. 규칙: D1 §15-8·15-9.
+
+**용어**: 화면·문서의 용어는 [docs/GLOSSARY.md](docs/GLOSSARY.md) 를 따른다("기준" 은 Datum 에만, 모델(품번 아님), 홀/짝, 카메라 OFF 등).
 
 **권장 브라우저**: Chrome 최신판, 또는 그래픽 가속을 켠 Edge 최신판(1280×800 이상). 다른 브라우저는 확인하지 않았다. **그래픽 가속 확인**: Edge 는 `edge://gpu`, Chrome 은 `chrome://gpu` 를 열어 "WebGL: Hardware accelerated" 인지 본다. "Software only" 이거나 렌더러에 SwiftShader / Microsoft Basic Render Driver 가 보이면 설정 → 시스템 → **'가능한 경우 그래픽 가속 사용'** 을 켜고 브라우저를 다시 시작한다(회사 정책으로 막혀 있으면 Chrome 사용). 그래픽 가속이 꺼진 브라우저(소프트웨어 렌더링)에서는 ④ 3D 위에 경고가 뜨고 3D 가 자동으로 **경량**(안티에일리어싱 끔, 해상도 1배, 회전 중 절반)으로 그려진다. [고화질 | 경량] 으로 바꿀 수 있고 이 브라우저에 기억된다. 렌더러 이름은 ① 아래 서버 정보 옆에 나온다(D1 §16).
 
@@ -183,7 +185,7 @@ nominal         : default (기본값)
 | `sigma_resid` | 4점 아핀 분해 잔차 RMS ≈ **좌표 하나의 측정 잡음 σ** (µm) | 합성은 1.5. 크면 카메라 잡음 또는 축 불일치(설계서 4.6) |
 | `sigma_diff` | 중심 t 의 1차 차분 MAD×1.4826/√2 ≈ **층 중심의 잡음** (µm, 4점 평균이라 이상적으로 σ/2) | sigma_resid 의 약 절반이면 잡음이 층마다 독립. 훨씬 크면 층 간 실제 흔들림(랜덤 오차)이 있다 |
 | `scale_limit_ppm` | 그 σ·a·b·층수에서 단일 bar 로 호리병/배럴을 확정(\|t\|>3)할 수 있는 최소 진폭(백색 잡음 가정) | 합성 σ=1.5 µm, a=b=5 mm, 600층 ≈ 44 ppm. 실데이터 값이 기준이 된다 — 더 작은 변화는 ② 풀링으로 |
-| `cycle_s` | 층당 적층 시간 = (마지막 − 첫 StackTime)/(층수 − 1) | 장비 사이클과 비교. 초 단위 기록이어도 정확 |
+| `cycle_s` | 층당 적층 시간 = (마지막 − 첫 StackTime)/(층수 − 1) | 설비 사이클과 비교. 초 단위 기록이어도 정확 |
 | `nominal` | 사용될 설계값 파일 | `default (기본값)` 이면 그 모델 파일이 없다 → 2단계에서 `{모델}.json` 생성 |
 | `note` | 경고 | "파일명 시각과 첫 층 시각 차이 N분" → 시계 차이 또는 시각 형식 해석 오류 |
 
