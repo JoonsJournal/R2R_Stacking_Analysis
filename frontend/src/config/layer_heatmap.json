@@ -1,9 +1,51 @@
 {
-  "_comment": "③ selected-roll layer heatmap: fixed colour ranges per layer value (display defaults, not equipment limits — recalibrate on real data). sequential: 0…max, diverging: −max…+max.",
-  "tx": { "label": "t_x (MD)", "unit": "µm", "kind": "diverging", "max": 10 },
-  "ty": { "label": "t_y (CD)", "unit": "µm", "kind": "diverging", "max": 10 },
-  "t": { "label": "|t|", "unit": "µm", "kind": "sequential", "max": 10 },
-  "s": { "label": "배율 s̄", "unit": "ppm", "kind": "diverging", "max": 200 },
-  "theta": { "label": "회전 θ", "unit": "µrad", "kind": "diverging", "max": 200 },
-  "residual": { "label": "분해 잔차", "unit": "µm", "kind": "sequential", "max": 5 }
+  "_comment": "③ selected-roll layer heatmap: fixed colour ranges per layer value (display defaults, not equipment limits — recalibrate on real data). sequential: 0…max, diverging: −max…+max. grade / margin: DB datasets only, colours of lib/grade (D2 2.4), the colour range does not apply.",
+  "tx": {
+    "label": "t_x (MD)",
+    "unit": "µm",
+    "kind": "diverging",
+    "max": 10
+  },
+  "ty": {
+    "label": "t_y (CD)",
+    "unit": "µm",
+    "kind": "diverging",
+    "max": 10
+  },
+  "t": {
+    "label": "|t|",
+    "unit": "µm",
+    "kind": "sequential",
+    "max": 10
+  },
+  "s": {
+    "label": "배율 s̄",
+    "unit": "ppm",
+    "kind": "diverging",
+    "max": 200
+  },
+  "theta": {
+    "label": "회전 θ",
+    "unit": "µrad",
+    "kind": "diverging",
+    "max": 200
+  },
+  "residual": {
+    "label": "분해 잔차",
+    "unit": "µm",
+    "kind": "sequential",
+    "max": 5
+  },
+  "grade": {
+    "label": "GRADE (A~E)",
+    "unit": "",
+    "kind": "grade",
+    "max": 5
+  },
+  "margin_min": {
+    "label": "min 마진율 (%)",
+    "unit": "%",
+    "kind": "margin",
+    "max": 100
+  }
 }

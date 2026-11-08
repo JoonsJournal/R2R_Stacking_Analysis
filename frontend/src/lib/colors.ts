@@ -1,4 +1,5 @@
-import type { LayerSeries } from '../api';
+import type { BarDetail, LayerSeries } from '../api';
+import { barLimits, type Grade, GRADE_COLORS, type GradeSource, layerGrade, marginRgb } from './grade';
 import type { LayerColor } from '../store';
 import { movingAvg } from './stats';
 
@@ -24,6 +25,42 @@ export interface ColorSpec {
   note: string;
   negLabel?: string;
   posLabel?: string;
+  // GRADE / min 마진율 (DB bars, D2 2.4): an explicit colour per layer (grey = 값 없음) and what it came from
+  quality?: { kind: 'grade' | 'margin'; rgb: RGB[]; grades: (Grade | null)[]; src: (GradeSource | null)[]; limits: [number, number, number] | null };
+}
+
+/** GRADE (A–E) or min 마진율 (%) per layer: the DB's value (GRADE / smallest L·W_Margin_i), else ours
+ *  (GRADE from MARGIN, rates from d), else grey. Values = the rate for 'margin', the grade 1–5 for 'grade'. */
+export function qualityColors(detail: Pick<BarDetail, 'layers' | 'margin' | 'cams'>, kind: 'grade' | 'margin'): ColorSpec {
+  const L = detail.layers;
+  const n = L.layer_idx.length;
+  const mg = detail.margin ?? null;
+  const lim = barLimits(mg);
+  const values = new Float64Array(n).fill(NaN);
+  const rgb: RGB[] = [], grades: (Grade | null)[] = [], src: (GradeSource | null)[] = [];
+  const minOf = (xs: (number | null | undefined)[]) => {
+    const v = xs.filter((x): x is number => x != null && Number.isFinite(x));
+    return v.length ? Math.min(...v) : null;
+  };
+  for (let k = 0; k < n; k++) {
+    if (kind === 'grade') {
+      const g = layerGrade(detail, k);
+      grades.push(g.grade); src.push(g.source);
+      values[k] = g.grade ? 'ABCDE'.indexOf(g.grade) + 1 : NaN;
+      rgb.push(hex(GRADE_COLORS[g.grade ?? 'none']));
+    } else {
+      const db = mg ? minOf([...(mg.l_db[k] ?? []), ...(mg.w_db[k] ?? [])]) : null;
+      const ours = minOf((detail.cams?.points ?? []).flatMap((p) => [p.l_pct?.[k], p.w_pct?.[k]]));
+      const v = db ?? (mg ? ours : null);
+      src.push(db != null ? 'db' : v != null ? 'calc' : null);
+      grades.push(null);
+      values[k] = v ?? NaN;
+      rgb.push(marginRgb(v, lim?.[0], lim?.[1], lim?.[2]).map((x) => x / 255) as RGB);
+    }
+  }
+  return kind === 'grade'
+    ? { label: 'GRADE', unit: '', diverging: false, values, vmax: 5, note: 'DB GRADE, 없으면 계산', quality: { kind, rgb, grades, src, limits: lim } }
+    : { label: 'min 마진율', unit: '%', diverging: false, values, vmax: 100, note: 'DB L·W 마진율 최소, 없으면 계산', quality: { kind, rgb, grades, src, limits: lim } };
 }
 
 export function colorValues(L: LayerSeries, kind: LayerColor, window: number = SMOOTH_WINDOW): ColorSpec {

@@ -130,6 +130,7 @@ DB bar(행에 L_MARGIN·W_MARGIN 이 있는 bar)의 층 상세 그림은 카메�
 
 - E 는 출처에 따라 뜻이 다르다. 색은 같게 두고, 범례에 "E · DB: 경사 불량 / 계산: 마진율 < 0", 층 상세 배지와 3D 툴팁에는 값의 출처(DB/계산)와 뜻을 함께 적는다.
 - 층의 등급 = DB GRADE, 없으면 우리 MARGIN(누적 최소)을 위 규칙으로. 2.2 의 GRADE 재현 비교(1~4, E 제외)는 그대로 둔다.
+- **3D 색 [GRADE(A~E)]·[min 마진율(%)]** 과 **③ 층 히트맵의 같은 두 값**(`roll_layers?param=grade|margin_min`): 층 색 = 그 층의 DB GRADE / DB L·W_Margin_i 의 최소. DB 값이 없으면 우리 계산(GRADE 는 MARGIN 으로, 마진율은 ④ 는 현재 N 의 d 로·③ 은 로드 값 N=20), 그것도 없으면 회색("값 없음"). 마진율 색은 연속이며 bar 의 A·B·C(행 값의 중앙값) 띠를 따른다: 0 % 미만 = E, 0~C = D→C, C~B = C→B, B~A = B→A, A 이상 = A. 범례: GRADE 는 범주 5개 + 값 없음, 마진율은 C·B·A 하한 눈금이 있는 색막대. 과장·단면과 함께 동작하고, 3D 툴팁은 값의 출처(DB/계산)와 뜻을 적는다. 파일 데이터셋은 값이 없다(③ 은 "DB 데이터셋만" 안내).
 
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 

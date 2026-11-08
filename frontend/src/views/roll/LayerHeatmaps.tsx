@@ -10,13 +10,17 @@ import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
 import { DIV_STOPS, rgbAt, type Scale, SEQ_STOPS } from '../../lib/matrixColor';
 import { layerScale } from '../../lib/layerScale';
+import { E_LEGEND, GRADE_COLORS, GRADES, marginRgb } from '../../lib/grade';
+
+const hexRgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 import { fitKx } from './matrixUtil';
 import { useAppNav } from '../../lib/nav';
 import { LoadState } from '../../components/LoadState';
 import { RefSelect } from '../../components/ViewSettings';
 import { useUI } from '../../store';
 
-type ParamCfg = { label: string; unit: string; kind: 'diverging' | 'sequential'; max: number };
+type ParamCfg = { label: string; unit: string; kind: 'diverging' | 'sequential' | 'grade' | 'margin'; max: number };
+type Quality = 'grade' | 'margin';
 const CFG = cfgJson as unknown as Record<LayerParam, ParamCfg>;
 const PARAMS = Object.keys(CFG).filter((k) => !k.startsWith('_')) as LayerParam[];
 type HeatView = 'side' | 'single' | 'diff';
@@ -24,9 +28,9 @@ type RangeMode = 'auto' | 'fixed';
 interface Hover { pos: number; layer: number }
 
 /** Dense grid: value of position p at layer l (1-based) = v[p * L + l − 1] (NaN = none). */
-interface Grid { nCols: number; L: number; v: Float32Array; bars: (RollLayers['bars'][number] | null)[]; title: string; sub: string }
+interface Grid { nCols: number; L: number; v: Float32Array; bars: (RollLayers['bars'][number] | null)[]; title: string; sub: string; q?: Quality }
 
-function toGrid(d: RollLayers, nCols: number, L: number): Grid {
+function toGrid(d: RollLayers, nCols: number, L: number, q?: Quality): Grid {
   const v = new Float32Array(nCols * L).fill(NaN);
   const bars: Grid['bars'] = new Array(nCols).fill(null);
   d.bars.forEach((b, k) => {
@@ -34,7 +38,7 @@ function toGrid(d: RollLayers, nCols: number, L: number): Grid {
     bars[b.pos] = b;
     d.values[k].forEach((x, j) => { if (x != null && j < L) v[b.pos * L + j] = x; });
   });
-  return { nCols, L, v, bars, title: d.roll_id, sub: d.start ? d.start.replace('T', ' ').slice(5, 16) : '' };
+  return { nCols, L, v, bars, title: d.roll_id, sub: d.start ? d.start.replace('T', ' ').slice(5, 16) : '', q };
 }
 
 
@@ -75,7 +79,10 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
 
   const nCols = data?.[0]?.n_cols ?? 1;
   const L = Math.max(1, ...(data ?? []).map((d) => d.max_layer));
-  const grids = useMemo(() => (data ? data.map((d) => toGrid(d, nCols, L)) : []), [data, nCols, L]);
+  const c = CFG[param];
+  const q: Quality | undefined = c.kind === 'grade' || c.kind === 'margin' ? c.kind : undefined;
+  const grids = useMemo(() => (data ? data.map((d) => toGrid(d, nCols, L, q)) : []), [data, nCols, L, q]);
+  const noQuality = !!q && !!data && data.every((d) => d.values.every((col) => col.every((x) => x == null)));
   const diff = useMemo<Grid | null>(() => {
     if (grids.length !== 2) return null;
     const [a, b] = grids; // production order: b is the later roll
@@ -84,9 +91,8 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
     return { nCols, L, v, bars: b.bars.map((x, p) => (x && a.bars[p] ? x : null)), title: `${b.title} − ${a.title}`, sub: '같은 위치·같은 층의 차' };
   }, [grids, nCols, L]);
 
-  const c = CFG[param];
   // one colour range for every selected roll (never per roll)
-  const scale = useMemo<Scale>(() => layerScale(grids.map((g) => g.v), c.kind, rangeMode, c.max, view === 'diff' && diff ? diff.v : null),
+  const scale = useMemo<Scale>(() => layerScale(grids.map((g) => g.v), c.kind === 'diverging' ? 'diverging' : 'sequential', rangeMode, c.max, view === 'diff' && diff ? diff.v : null),
     [grids, diff, view, rangeMode, c]);
 
   // keyboard ←/→ and play in the one-at-a-time view
@@ -140,12 +146,18 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
             <button key={k} type="button" className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>
           ))}
         </div>
-        <label className="small muted" htmlFor="lhr">색 범위</label>
-        <select id="lhr" className="select sm" value={rangeMode} onChange={(e) => setRangeMode(e.target.value as RangeMode)}>
-          <option value="auto">자동 (p2–p98, 선택 롤 전체)</option>
-          <option value="fixed">기준값 고정 (±{c.max} {c.unit})</option>
-        </select>
-        <ColorBar scale={scale} unit={view === 'diff' ? `Δ ${c.unit}` : c.unit} />
+        {!q && (
+          <>
+            <label className="small muted" htmlFor="lhr">색 범위</label>
+            <select id="lhr" className="select sm" value={rangeMode} onChange={(e) => setRangeMode(e.target.value as RangeMode)}>
+              <option value="auto">자동 (p2–p98, 선택 롤 전체)</option>
+              <option value="fixed">기준값 고정 (±{c.max} {c.unit})</option>
+            </select>
+          </>
+        )}
+        {q && view !== 'diff' ? <QualityBar q={q} limits={grids.find((g) => g.bars.some((b) => b?.limits))?.bars.find((b) => b?.limits)?.limits ?? null} />
+          : <ColorBar scale={scale} unit={view === 'diff' ? `Δ ${c.unit}` : c.unit} />}
+        {noQuality && <span className="small warn-txt" data-testid="lh-quality-none">GRADE·마진율은 DB 데이터셋만 (이 데이터셋에는 값 없음)</span>}
         {zoom && <button type="button" className="btn sm" onClick={() => setZoom(null)}>층 확대 해제 ({zoom[0]}–{zoom[1]}층)</button>}
         <span className="small muted">Ctrl+휠 = 층 확대 · 더블클릭 = 해제 · 클릭 → ④ Bar 뷰(그 층 선택)</span>
       </div>
@@ -184,6 +196,33 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   );
 }
 
+/** Legend of the GRADE / min 마진율 values (lib/grade colours, the first bar's A / B / C bands). */
+function QualityBar({ q, limits }: { q: Quality; limits: [number | null, number | null, number | null] | null }) {
+  if (q === 'grade') {
+    return (
+      <span className="row small" style={{ gap: 4 }} data-testid="lh-legend-grade">
+        {GRADES.map((g) => (
+          <span key={g} className="row" style={{ gap: 2 }}>
+            <span style={{ width: 10, height: 10, borderRadius: 2, background: GRADE_COLORS[g], display: 'inline-block' }} />{g === 'E' ? E_LEGEND : g}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  const [a, b, cc] = limits ?? [null, null, null];
+  const stops = Array.from({ length: 21 }, (_, i) => { const [r, g, bb] = marginRgb(i * 5, a, b, cc); return `rgb(${r | 0},${g | 0},${bb | 0})`; });
+  return (
+    <span className="row small" style={{ gap: 4 }} data-testid="lh-legend-margin">
+      <span className="muted">0</span>
+      <span style={{ position: 'relative', width: 100, height: 10, display: 'inline-block' }}>
+        <span style={{ position: 'absolute', inset: 0, borderRadius: 3, background: `linear-gradient(90deg, ${stops.join(', ')})`, border: '1px solid var(--border)' }} />
+        {[cc, b, a].map((x, i) => (x == null ? null : <span key={i} style={{ position: 'absolute', left: `${x}%`, top: -2, bottom: -2, width: 1, background: '#1C1F24' }} />))}
+      </span>
+      <span className="muted">100 % · C/B/A 하한 {a == null ? '없음' : `${fmt(cc, 0)}/${fmt(b, 0)}/${fmt(a, 0)}`} · bar 마다 자기 하한</span>
+    </span>
+  );
+}
+
 function ColorBar({ scale, unit }: { scale: Scale; unit: string }) {
   const stops = scale.kind === 'diverging' ? DIV_STOPS : SEQ_STOPS;
   return (
@@ -208,7 +247,9 @@ function gridImage(g: Grid, scale: Scale, l0: number, l1: number): HTMLCanvasEle
       const v = g.v[p * g.L + l - 1];
       const o = ((l1 - l) * g.nCols + xi) * 4; // top row = highest layer
       if (!Number.isFinite(v)) { id.data[o + 3] = 0; continue; }
-      const [r, gg, b] = rgbAt(scale, v);
+      const lim = g.bars[p]?.limits;
+      const [r, gg, b] = g.q === 'grade' ? hexRgb(GRADE_COLORS[GRADES[Math.round(v) - 1] ?? 'none'])
+        : g.q === 'margin' ? marginRgb(v, lim?.[0], lim?.[1], lim?.[2]) : rgbAt(scale, v);
       id.data[o] = r; id.data[o + 1] = gg; id.data[o + 2] = b; id.data[o + 3] = 255;
     }
   }
@@ -322,7 +363,8 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     if (!hover || !local) return null;
     const b = g.bars[hover.pos];
     const v = g.v[hover.pos * g.L + hover.layer - 1];
-    return `${b?.label ?? `위치 ${hover.pos + 1}`} · ${hover.layer}층 · ${Number.isFinite(v) ? `${fmt(v, 2)} ${unit}` : '값 없음'}${b?.layer_mismatch ? ` · 층수 불일치 ${b.n_layers}/${b.ref_layers ?? '?'}` : ''}${b?.restarts ? ` · 재시작(중단 ${b.aborted.map((a) => `${a.label} ${a.n_layers}층`).join(', ')})` : ''}`;
+    const val = !Number.isFinite(v) ? '값 없음' : g.q === 'grade' ? `GRADE ${GRADES[Math.round(v) - 1]} (DB, 없으면 계산)` : `${fmt(v, 2)} ${unit}`;
+    return `${b?.label ?? `위치 ${hover.pos + 1}`} · ${hover.layer}층 · ${val}${b?.layer_mismatch ? ` · 층수 불일치 ${b.n_layers}/${b.ref_layers ?? '?'}` : ''}${b?.restarts ? ` · 재시작(중단 ${b.aborted.map((a) => `${a.label} ${a.n_layers}층`).join(', ')})` : ''}`;
   })();
 
   return (

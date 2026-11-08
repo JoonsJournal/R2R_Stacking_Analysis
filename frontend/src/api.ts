@@ -172,10 +172,11 @@ export interface RollMatrix {
   epochs: EpochInfo[]; hist: { start: string | null; bin_minutes: number; counts: number[] };
   period: string[] | null; n_rolls: number; n_bars: number; n_rolls_total: number;
 }
-export type LayerParam = 'tx' | 'ty' | 't' | 's' | 'theta' | 'residual';
+export type LayerParam = 'tx' | 'ty' | 't' | 's' | 'theta' | 'residual' | 'grade' | 'margin_min';
 export interface RollLayerBar {
   uid: string; label: string; pos: number; time: string | null; n_layers: number; ref_layers: number | null;
   layer_mismatch: boolean; restarts: boolean; aborted: AbortedSegment[]; usable: boolean;
+  limits?: [number | null, number | null, number | null] | null; // grade / margin_min: the bar's A / B / C
 }
 export interface RollLayers {
   equip_id: string; product: string; roll_id: string; start: string | null; param: LayerParam; unit: string; mode: ViewMode;

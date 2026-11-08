@@ -34,3 +34,10 @@ test('file bar: the selector, the camera table and the modes; the indices stay t
   await expect(page).not.toHaveURL(/coord=/);
   await expect(page.getByTestId('abs-badge')).toHaveCount(0);
 });
+
+test('file dataset: GRADE / 마진율 have no values — grey 3D, a note in the ③ heatmap', async ({ page }) => {
+  await page.goto(`${BAR}?layer=60&color=grade`);
+  await expect(page.getByTestId('legend-grade')).toBeVisible();
+  await page.goto('/roll/E2E?hm_p=margin_min');
+  await expect(page.getByTestId('lh-quality-none')).toHaveText('GRADE·마진율은 DB 데이터셋만 (이 데이터셋에는 값 없음)');
+});

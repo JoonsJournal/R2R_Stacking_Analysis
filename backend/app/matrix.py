@@ -358,7 +358,40 @@ def precompute(eq: str, product: str) -> None:
 
 # ---------------------------------------------------------------- layer heatmap of one roll
 
-LAYER_PARAMS = {"tx": "µm", "ty": "µm", "t": "µm", "s": "ppm", "theta": "µrad", "residual": "µm"}
+LAYER_PARAMS = {"tx": "µm", "ty": "µm", "t": "µm", "s": "ppm", "theta": "µrad", "residual": "µm", "grade": "",
+                "margin_min": "%"}
+QUALITY_PARAMS = ("grade", "margin_min")  # DB bars only (D2 2.4): the DB's value, else ours, else none
+
+
+def layer_quality(uid: str, param: str, z: np.ndarray) -> tuple[np.ndarray, list | None]:
+    """grade = the DB GRADE (1–5 = A–E), else ours from MARGIN against A / B / C (5 = E = below 0 %);
+    margin_min = the smallest DB L / W_Margin_i of the layer, else ours (load, N = 20). Per layer number
+    z; NaN = none (file bars). Also the bar's [A, B, C] (medians) for the colours."""
+    from .store import bar_margin
+    mg = bar_margin(uid, store.key)
+    out = np.full(len(z), np.nan)
+    if mg is None:
+        return out, None
+    at = {int(x): i for i, x in enumerate(mg["layer_idx"])}
+    idx = np.array([at.get(int(x), -1) for x in z])
+    ok = idx >= 0
+    lim = [float(np.nanmedian(mg[k])) if np.isfinite(mg[k]).any() else None for k in ("A", "B", "C")]
+    with np.errstate(all="ignore"):
+        if param == "margin_min":
+            db = np.nanmin(np.concatenate([mg["l_db"], mg["w_db"]], axis=1), axis=1) if mg["l_db"].size else np.full(len(idx), np.nan)
+            calc = np.nanmin(np.concatenate([mg["l_calc"], mg["w_calc"]], axis=1), axis=1) if mg["l_calc"].size else np.full(len(idx), np.nan)
+            v = np.where(np.isfinite(db), db, calc)
+        else:
+            lt = store.data.layers
+            g = lt[lt["uid"] == uid].sort_values("layer_idx")
+            dbg = pd.to_numeric(g["grade"], errors="coerce").to_numpy(float) if "grade" in g else np.full(len(g), np.nan)
+            dbg = np.where((dbg >= 1) & (dbg <= 5), dbg, np.nan)
+            m, a, b, c = mg["margin_calc"], mg["A"], mg["B"], mg["C"]
+            ours = np.where(m >= a, 1, np.where(m >= b, 2, np.where(m >= c, 3, np.where(m >= 0, 4, 5)))).astype(float)
+            ours[~(np.isfinite(m) & np.isfinite(a) & np.isfinite(b) & np.isfinite(c))] = np.nan
+            v = np.where(np.isfinite(dbg), dbg, ours) if len(dbg) == len(ours) else ours
+    out[ok] = v[idx[ok]]
+    return out, lim
 
 
 def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "all", ref: str = "datum",
@@ -366,8 +399,8 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
     """Per-layer values of the valid segments of one roll at their matrix positions (bar mode).
 
     Values are the per-layer decomposition after removing the design odd/even offset, relative to
-    the calculation reference `ref` (bar median = 기존, layers 1…N mean, layer 1, first N median — the
-    same choice as ③): t_x, t_y, |t|, s̄ = (s_x+s_y)/2, θ, residual. mode odd/even blanks the other
+    the company Datum of layers 1…N (the same N as ④): t_x, t_y, |t|, s̄ = (s_x+s_y)/2, θ, residual; and
+    for DB bars grade / margin_min (layer_quality, not the Datum's N). mode odd/even blanks the other
     layers. values[k][j] = value of bar k at layer number j+1 (None where the bar has no layer).
     """
     from .store import bar_layers
@@ -392,6 +425,14 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
             values.append([])
             continue
         z = lay["layer_idx"].astype(int)
+        if param in QUALITY_PARAMS:
+            v, bars[-1]["limits"] = layer_quality(r.uid, param, z)
+            if mode in ("odd", "even"):
+                v = np.where(z % 2 == (1 if mode == "odd" else 0), v, np.nan)
+            col = np.full(int(z.max()) if len(z) else 0, np.nan)
+            col[z - 1] = v
+            values.append([None if not np.isfinite(x) else round(float(x), 3) for x in col])
+            continue
         pr = bar_layers(r.uid, ref, n, store.key)["params"]
         if param == "t":
             v = np.hypot(pr["tx"], pr["ty"])

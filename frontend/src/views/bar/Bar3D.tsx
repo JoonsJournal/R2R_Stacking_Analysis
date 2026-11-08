@@ -205,7 +205,8 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h }: Pr
     const attr = geom.getAttribute('color') as THREE.BufferAttribute;
     const arr = attr.array as Float32Array;
     for (let k = 0; k < n; k++) {
-      const c = L.outlier_corner[k] >= 0 ? SUSPECT : colorAt(colorSpec, colorSpec.values[k]);
+      // GRADE / 마진율: the layer's own colour (grey = 값 없음); otherwise suspect layers are grey
+      const c = colorSpec.quality ? colorSpec.quality.rgb[k] : L.outlier_corner[k] >= 0 ? SUSPECT : colorAt(colorSpec, colorSpec.values[k]);
       for (let v = 0; v < 36; v++) arr.set(c, (k * 36 + v) * 3);
     }
     attr.needsUpdate = true;

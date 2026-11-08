@@ -59,3 +59,31 @@ export function layerGrade(detail: Pick<BarDetail, 'layers' | 'margin'>, k: numb
   const g = gradeOfPct(mg.margin_calc[k], mg.A[k], mg.B[k], mg.C[k]);
   return g ? { grade: g, source: 'calc' } : { grade: null, source: null };
 }
+
+const hexRgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+
+/** Continuous colour of a margin rate (%) with the grade bands of the bar's A / B / C: below 0 % = E;
+ *  inside a band the colour runs from that grade's to the next better one's (so a limit itself has the
+ *  better grade's colour); ≥ A = A. 0–255 RGB; grey when the rate or a limit is missing. */
+export function marginRgb(pct: number | null | undefined, a: number | null | undefined, b: number | null | undefined,
+  c: number | null | undefined): [number, number, number] {
+  if (pct == null || !Number.isFinite(pct) || a == null || b == null || c == null) return hexRgb(GRADE_COLORS.none);
+  if (pct < 0) return hexRgb(GRADE_COLORS.E);
+  if (pct >= a) return hexRgb(GRADE_COLORS.A);
+  const bands: [number, number, Grade, Grade][] = [[0, c, 'D', 'C'], [c, b, 'C', 'B'], [b, a, 'B', 'A']];
+  const [lo, hi, g0, g1] = bands.find(([lo, hi]) => pct >= lo && pct < hi) ?? bands[0];
+  const t = hi > lo ? (pct - lo) / (hi - lo) : 0;
+  const x = hexRgb(GRADE_COLORS[g0]), y = hexRgb(GRADE_COLORS[g1]);
+  return [0, 1, 2].map((i) => x[i] + (y[i] - x[i]) * t) as [number, number, number];
+}
+
+/** A / B / C of the bar for its colours: the medians of the rows' limits (null when missing). */
+export function barLimits(mg: { A: (number | null)[]; B: (number | null)[]; C: (number | null)[] } | null | undefined): [number, number, number] | null {
+  if (!mg) return null;
+  const med = (v: (number | null)[]) => {
+    const s = v.filter((x): x is number => x != null && Number.isFinite(x)).sort((p, q) => p - q);
+    return s.length ? s[Math.floor(s.length / 2)] : null;
+  };
+  const [a, b, c] = [med(mg.A), med(mg.B), med(mg.C)];
+  return a == null || b == null || c == null ? null : [a, b, c];
+}

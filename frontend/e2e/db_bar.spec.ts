@@ -143,3 +143,37 @@ test('④ coordinate modes on DB bars: 5 / 6 camera rows, actual = DB values, th
     await request.delete(`/api/datasets/${ds}`);
   }
 });
+
+test('④ 3D colour by GRADE and min 마진율 with their legends; ③ layer heatmap with the same two values', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const ds = await loadDay1(request);
+  test.skip(!ds, 'test SQL Server not running');
+  try {
+    const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
+    await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=30`);
+    const color = page.getByLabel('색');
+    await expect(color.locator('option')).toHaveText(['색 = 배율 s̄', '색 = 중심 |t|', '색 = 회전 θ', '색 = 잔차', '색 = GRADE(A~E)', '색 = min 마진율(%)']);
+    await color.selectOption('grade');
+    await expect(page).toHaveURL(/color=grade/);
+    const lg = page.getByTestId('legend-grade');
+    await expect(lg).toContainText('GRADE');
+    await expect(lg).toContainText('E · DB: 경사 불량 / 계산: 마진율 < 0');
+    await expect(lg).toContainText('값 없음');
+    // with the section view and exaggeration as well
+    await page.getByRole('group', { name: '3D 표시' }).getByRole('button', { name: '단면' }).click();
+    await expect(lg).toBeVisible();
+    await color.selectOption('margin');
+    const lm = page.getByTestId('legend-margin');
+    await expect(lm).toContainText('min 마진율');
+    await expect(lm.getByTestId('legend-band')).toHaveCount(3);
+    await expect(lm).toContainText(/C \d+ \/ B \d+ \/ A \d+/);
+    // ③ layer heatmap: the same two values, the grade legend
+    await page.goto(`/roll/SEQ6?dataset=${ds}&hm_p=grade`);
+    await expect(page.getByTestId('lh-legend-grade')).toContainText('E · DB: 경사 불량 / 계산: 마진율 < 0');
+    await page.locator('#lhp').selectOption('margin_min');
+    await expect(page.getByTestId('lh-legend-margin')).toBeVisible();
+    await expect(page.getByTestId('lh-quality-none')).toHaveCount(0);
+  } finally {
+    await request.delete(`/api/datasets/${ds}`);
+  }
+});

@@ -294,6 +294,33 @@ def test_cams_actual_datum_and_d_per_camera(client):
     assert a20["x"] == a40["x"] and a20["datum_odd"] != a40["datum_odd"]
 
 
+def test_roll_layers_grade_and_margin_min_and_the_margin_box_inputs(client):
+    """③ layer heatmap: grade = the DB GRADE (1–5) else ours, margin_min = min DB L / W_Margin_i of the layer;
+    the bar's A / B / C for the colours; BarDetail.margin carries L / W and A / B / C for the ④ boxes."""
+    import numpy as np
+    c, _, _ = client
+    ds = next(d for d in c.get("/datasets").json() if d["source"] == "db" and d["site"] == "test")["id"]
+    m = c.get(f"/equipments/SEQ4/matrix?dataset={ds}").json()
+    roll = m["rows"][0]["roll_id"]
+    g = c.get("/equipments/SEQ4/roll_layers", params={"dataset": ds, "roll": roll, "param": "grade"}).json()
+    mm = c.get("/equipments/SEQ4/roll_layers", params={"dataset": ds, "roll": roll, "param": "margin_min"}).json()
+    assert g["unit"] == "" and mm["unit"] == "%"
+    b0 = g["bars"][0]
+    assert len(b0["limits"]) == 3 and all(x is not None for x in b0["limits"])
+    vals = [v for v in g["values"][0] if v is not None]
+    assert vals and set(vals) <= {1, 2, 3, 4, 5}
+    d = c.get(f"/bar?dataset={ds}&uid={b0['uid']}").json()
+    mg = d["margin"]
+    for k in ("L_um", "W_um", "A", "B", "C"):
+        assert mg[k] and mg[k][0] is not None, k
+    # margin_min of a layer = the smallest DB rate over its points
+    j = 29  # layer 30
+    k = d["layers"]["layer_idx"].index(30)
+    want = np.nanmin(np.array([x for x in mg["l_db"][k] + mg["w_db"][k] if x is not None], float))
+    assert mm["values"][0][j] == pytest.approx(want, abs=1e-3)
+    assert g["values"][0][j] == int(d["layers"]["grade"][k])
+
+
 def test_old_schema_dataset_recomputes_to_schema_2(client):
     import json as _json
     c, _, _ = client

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { E_LEGEND, gradeColor, gradeFromDb, gradeMeaning, gradeOfPct, layerGrade } from './grade';
+import { barLimits, E_LEGEND, GRADE_COLORS, gradeColor, gradeFromDb, gradeMeaning, gradeOfPct, layerGrade, marginRgb } from './grade';
 
 describe('grades', () => {
   it('our grade from a rate and the A / B / C lower limits; E = below 0 %', () => {
@@ -26,5 +26,19 @@ describe('grades', () => {
     expect(layerGrade({ layers: layers(['5', '']), margin }, 1)).toEqual({ grade: 'E', source: 'calc' });
     expect(layerGrade({ layers: layers(null), margin }, 0)).toEqual({ grade: 'B', source: 'calc' });
     expect(layerGrade({ layers: layers(['1']), margin: null }, 0)).toEqual({ grade: null, source: null });
+  });
+});
+
+describe('margin colours', () => {
+  it('bands of the bar A / B / C: below 0 % = E, a limit has the better grade colour, ≥ A = A, grey without limits', () => {
+    const hx = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    expect(marginRgb(-5, 97, 94, 90)).toEqual(hx(GRADE_COLORS.E));
+    expect(marginRgb(0, 97, 94, 90)).toEqual(hx(GRADE_COLORS.D));
+    expect(marginRgb(90, 97, 94, 90)).toEqual(hx(GRADE_COLORS.C));
+    expect(marginRgb(94, 97, 94, 90)).toEqual(hx(GRADE_COLORS.B));
+    expect(marginRgb(99, 97, 94, 90)).toEqual(hx(GRADE_COLORS.A));
+    expect(marginRgb(95, null, 94, 90)).toEqual(hx(GRADE_COLORS.none));
+    expect(barLimits({ A: [97, 97, null], B: [94, 95, 94], C: [90, 90, 90] })).toEqual([97, 94, 90]);
+    expect(barLimits(null)).toBeNull();
   });
 });

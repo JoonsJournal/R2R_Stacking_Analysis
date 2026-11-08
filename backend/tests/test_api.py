@@ -178,6 +178,14 @@ def test_cams_of_a_file_bar_are_the_file_values(client, acceptance, synth):
     assert len(odd["points"][0]["x"]) == len([k for k in d["layers"]["layer_idx"] if k % 2 == 1])
 
 
+def test_roll_layers_grade_and_margin_are_empty_for_file_bars(client, acceptance):
+    eq, _, _ = acceptance
+    roll = client.get(f"/equipments/{eq}/matrix").json()["rows"][0]["roll_id"]
+    for p in ("grade", "margin_min"):
+        r = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": p}).json()
+        assert all(v is None for col in r["values"] for v in col) and r["bars"][0]["limits"] is None, p
+
+
 def test_heatmap_uses_the_same_reference(client, acceptance):
     eq, _, _ = acceptance
     m = client.get(f"/equipments/{eq}/matrix").json()

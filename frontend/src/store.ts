@@ -5,7 +5,7 @@ import { clearCache, type JobSnapshot, type PreviewJob, type RefKind } from './a
 import { stored } from './lib/nav';
 
 export type { RefKind };
-export type LayerColor = 't' | 's' | 'theta' | 'residual';
+export type LayerColor = 't' | 's' | 'theta' | 'residual' | 'grade' | 'margin';
 export type ViewPreset = 'front' | 'side' | 'top' | 'iso';
 export type ViewMode = 'all' | 'odd' | 'even';
 export type SectionMode = 'section' | 'full' | 'range';

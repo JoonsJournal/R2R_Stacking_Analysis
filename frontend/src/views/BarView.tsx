@@ -9,12 +9,14 @@ import { LoadState } from '../components/LoadState';
 import { MaInput, RefSelect, SaveViewDefault } from '../components/ViewSettings';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
-import { colorAt, colorValues, cssColor } from '../lib/colors';
+import { colorAt, colorValues, cssColor, qualityColors } from '../lib/colors';
+import { E_LEGEND, GRADE_COLORS, GRADES, gradeMeaning, marginRgb } from '../lib/grade';
 import { barHref, fmt, rollLabel, shapeName } from '../lib/format';
 import { rememberScreen, useAppNav } from '../lib/nav';
 import { useUrlState } from '../lib/urlState';
 import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm, planCorners } from '../lib/geometry';
 import { cumulativeIndices } from '../lib/stats';
+import type { ColorSpec } from '../lib/colors';
 import { cornerDatums, parseCoord } from '../lib/coords';
 import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
@@ -25,7 +27,8 @@ import ScaleControl from './bar/ScaleControl';
 
 const PRESET_LABELS: [ViewPreset, string][] = [['front', '정면'], ['side', '측면'], ['top', '상면'], ['iso', '등각']];
 const MODE_LABELS: [ViewMode, string][] = [['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']];
-const COLOR_LABELS: [LayerColor, string][] = [['s', '배율 s̄'], ['t', '중심 |t|'], ['theta', '회전 θ'], ['residual', '잔차']];
+const COLOR_LABELS: [LayerColor, string][] = [['s', '배율 s̄'], ['t', '중심 |t|'], ['theta', '회전 θ'], ['residual', '잔차'],
+  ['grade', 'GRADE(A~E)'], ['margin', 'min 마진율(%)']];
 
 /** True while the window is wide enough for 3D | profiles side by side (else profiles go below). */
 const num = (lo: number, hi: number) => (s: string) => { const v = Number(s); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null; };
@@ -58,7 +61,7 @@ export default function BarView() {
   useUrlState('view', ui.preset.name, (v) => ui.setPreset(v), oneOf(['front', 'side', 'top', 'iso'] as const), 'iso');
   useUrlState('mode', ui.viewMode, (v) => ui.set({ viewMode: v }), oneOf(['all', 'odd', 'even'] as const), 'all');
   useUrlState('coord', ui.coord, (v) => ui.set({ coord: v }), parseCoord, 'rel');
-  useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual'] as const), 's');
+  useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual', 'grade', 'margin'] as const), 's');
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
   const [yMap, setYMap] = useState<LayerYMap | null>(null);
   const [fitNonce, setFitNonce] = useState(0);
@@ -121,7 +124,9 @@ export default function BarView() {
   }, [k, detail]);
 
   const n = detail?.layers.layer_idx.length ?? 0;
-  const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor, ui.ma) : null), [detail, ui.layerColor, ui.ma]);
+  const colorSpec = useMemo(() => (!detail ? null
+    : ui.layerColor === 'grade' || ui.layerColor === 'margin' ? qualityColors(detail, ui.layerColor)
+      : colorValues(detail.layers, ui.layerColor, ui.ma)), [detail, ui.layerColor, ui.ma]);
   const cum = useMemo(() => {
     if (!detail) return null;
     const L = detail.layers;
@@ -254,6 +259,7 @@ export default function BarView() {
                     t = ({fmt(L.tx[hover], 2)}, {fmt(L.ty[hover], 2)}) µm<br />
                     θ = {fmt(L.theta[hover], 0)} µrad · s = ({fmt(L.sx[hover], 0)}, {fmt(L.sy[hover], 0)}) ppm
                     {L.outlier_corner[hover] >= 0 && <><br />측정의심: {cornerLabel(detail.nominal, L.outlier_corner[hover])}</>}
+                    {colorSpec.quality && <><br /><span data-testid="tip-quality">{qualityTip(colorSpec, hover)}</span></>}
                   </div>
                 )}
               </div>
@@ -297,7 +303,47 @@ export default function BarView() {
   );
 }
 
-function Legend({ spec }: { spec: ReturnType<typeof colorValues> }) {
+/** 3D tooltip line of the GRADE / 마진율 colour: the value, its source (DB / 계산) and meaning. */
+function qualityTip(spec: ColorSpec, k: number): string {
+  const q = spec.quality!;
+  const src = q.src[k];
+  if (q.kind === 'grade') return q.grades[k] && src ? `GRADE ${gradeMeaning(q.grades[k]!, src)}` : 'GRADE 값 없음';
+  const v = spec.values[k];
+  return Number.isFinite(v) ? `min 마진율 ${fmt(v, 2)} % (${src === 'db' ? 'DB' : '계산'})` : 'min 마진율 값 없음';
+}
+
+function Legend({ spec }: { spec: ColorSpec }) {
+  const q = spec.quality;
+  if (q?.kind === 'grade') {
+    return (
+      <span className="badge" style={{ gap: 6 }} data-testid="legend-grade">
+        GRADE
+        {GRADES.map((g) => (
+          <span key={g} className="row" style={{ gap: 2 }} title={g === 'E' ? E_LEGEND : undefined}>
+            <span style={{ width: 10, height: 10, borderRadius: 2, background: GRADE_COLORS[g], display: 'inline-block' }} />{g === 'E' ? E_LEGEND : g}
+          </span>
+        ))}
+        <span className="row" style={{ gap: 2 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: GRADE_COLORS.none, display: 'inline-block' }} />값 없음</span>
+      </span>
+    );
+  }
+  if (q?.kind === 'margin') {
+    const [a, b, c] = q.limits ?? [97, 94, 90];
+    const stops = Array.from({ length: 21 }, (_, i) => { const [r, g, bb] = marginRgb(i * 5, a, b, c); return `rgb(${r | 0},${g | 0},${bb | 0})`; });
+    return (
+      <span className="badge" style={{ gap: 6 }} data-testid="legend-margin">
+        min 마진율
+        <span style={{ position: 'relative', display: 'inline-block', width: 120, height: 10 }}>
+          <span style={{ position: 'absolute', inset: 0, borderRadius: 3, background: `linear-gradient(90deg, ${stops.join(',')})` }} />
+          {[c, b, a].map((x, i) => (
+            <span key={i} data-testid="legend-band" title={`${'CBA'[i]} 하한 ${fmt(x, 0)} %`}
+              style={{ position: 'absolute', left: `${x}%`, top: -2, bottom: -2, width: 1, background: '#1C1F24' }} />
+          ))}
+        </span>
+        0…100 % · C {fmt(c, 0)} / B {fmt(b, 0)} / A {fmt(a, 0)}{q.limits ? '' : ' (하한 없음)'} · 0 % 미만 = E · 회색 = 값 없음
+      </span>
+    );
+  }
   const stops = Array.from({ length: 11 }, (_, i) => {
     const v = spec.diverging ? -spec.vmax + (2 * spec.vmax * i) / 10 : (spec.vmax * i) / 10;
     return cssColor(colorAt(spec, v));
