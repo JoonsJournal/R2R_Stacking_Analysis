@@ -320,7 +320,7 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
                 <title>{`${name} OFF — DB 값 그대로 (${fmt(raw[0], 1)}, ${fmt(raw[1], 1)}) µm. 계산(지수·Datum·마진율)에서는 제외`}</title>
                 <line x1={x} y1={y} x2={x + ex} y2={y + ey} stroke="#9AA3AF" strokeWidth={1.5} strokeDasharray="3 2" />
                 {cross(x + ex, y + ey, 1)}
-                <text x={lx} y={y + 4} fontSize={10} textAnchor={anchor} fill="#6B7280">{p.channel} OFF 실제 ({fmt(raw[0], 0)}, {fmt(raw[1], 0)}){clipped ? ' · 축척 밖' : ''}</text>
+                <text x={Math.max(-95, Math.min(95, x))} y={y + 16} fontSize={9} textAnchor="middle" fill="#6B7280">{p.channel} OFF 실제 ({fmt(raw[0], 0)}, {fmt(raw[1], 0)}){clipped ? ' · 축척 밖' : ''}</text>
               </g>
             );
           }

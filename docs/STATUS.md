@@ -168,6 +168,12 @@ rc1·rc2:
 - 단면 버튼 [전체 표시+강조 | 단면 | 범위], 기본 전체 표시+강조(저장된 선택이 없을 때만).
 - 스크린샷: `screenshots/11_layer_detail_margin_box.jpg`, `12_bar3d_grade_color.jpg` (Docker 회사 규모 시드, 합성값).
 - 병합: 월요일 rc3 결과 후 사용자 결정. feat/cache 와는 따로(둘 다 rc3 에서 분기).
+- 2026-11-08 추가:
+  - 경량 3D: 소프트웨어 렌더러 감지·배너·[고화질 | 경량]·frameloop demand·회전 중 hover 정지. SwiftShader 회전 평균 207.8 → 33.9(고화질) / 29.3 ms(경량), D1 §16.
+  - 카메라 OFF 표시 [추정 | 0,0 | 실제값], D2 2.5.
+  - dbcheck [6] 카메라 OFF 패턴.
+  - 남은 것(T4): 시간 표시 [사이트 현지 | UTC | 내 PC 시간]. ①②③④ 의 시각 표시 14개 파일에 걸쳐 있어 다음으로 미룸(로드 기록에 접속자 시간대 저장 포함).
+  - feat/db-source 의 COMPANY_TEST "rc3 는 Chrome 권장" 커밋 `ac4420a` 은 로컬에만 있음(push 권한 확인 필요).
 
 ## 남은 일 / 다음에 할 것
 
