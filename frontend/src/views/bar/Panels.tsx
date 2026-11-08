@@ -5,6 +5,7 @@ import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geome
 import type { Cumulative, Pt } from '../../lib/stats';
 import { camRows, strongCols } from '../../lib/coords';
 import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
+import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
 import thresholds from '../../../../backend/barshape/thresholds.json';
 
@@ -201,20 +202,31 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
   // design positions of the engine corners (pattern_nominal mapping), SVG y down
   const pos: Pt[] = cornerArms(nom).map(([x, y]) => [(x / nom.a_um) * S, (-y / nom.b_um) * S]);
   const d = k == null ? null : CORNERS.map((c) => [L.d[`${c}_x`][k], L.d[`${c}_y`][k]] as Pt);
-  const maxD = d ? Math.max(2, ...d.map(([x, y]) => Math.hypot(x, y))) : 1;
-  const arrowScale = (S * 0.55) / maxD;
   const oc = k == null ? -1 : L.outlier_corner[k];
   const cams = nom.cameras ?? null;
   const offCorner = (i: number) => !!cams?.points.find((p) => p.off && p.channel === nom.corners[i]?.channel);
   const coord = useUI((s) => s.coord);
   const cs = detail.cams ?? null;
-  const actualOf = (i: number): Pt | null => {
-    const p = k == null ? null : cs?.points.find((q) => q.channel === nom.corners[i]?.channel);
-    return p && k != null && p.x[k] != null && p.y[k] != null ? [p.x[k]!, p.y[k]!] : null;
-  };
+  const camOf = (ch: string | undefined) => (ch ? cs?.points.find((q) => q.channel === ch) ?? null : null);
   const lg = k == null ? null : layerGrade(detail, k);
   const mg = detail.margin;
   const marginV = k == null || !mg ? null : mg.margin_db[k] ?? mg.margin_calc[k] ?? null;
+  // what is drawn: the four engine corners (d = engine displacement, LOO / OFF-estimated included) and
+  // the side-middle cameras of 5 / 6-camera DB bars (d from the camera table)
+  const marks: { key: string; channel: string; label: string; pos: Pt; d: Pt | null; color: string; mid: boolean }[] = pos.map((p, i) => ({
+    key: `c${i}`, channel: nom.corners[i]?.channel ?? '', label: cornerLabel(nom, i) + (offCorner(i) ? ' OFF·추정' : ''), pos: p,
+    d: d ? d[i] : null, color: i === oc ? '#6B7280' : CORNER_COLORS[i], mid: false,
+  }));
+  for (const p of cs?.points ?? []) {
+    if (p.corner !== 'mid' || cams?.points.find((q) => q.channel === p.channel && q.off)) continue;
+    const dd: Pt | null = k != null && p.dx[k] != null && p.dy[k] != null ? [p.dx[k]!, p.dy[k]!] : null;
+    marks.push({ key: p.channel, channel: p.channel, label: p.channel, pos: [(p.design_xy[0] / nom.a_um) * S, (-p.design_xy[1] / nom.b_um) * S], d: dd, color: '#5B6470', mid: true });
+  }
+  const maxD = Math.max(2, ...marks.map((m) => (m.d ? Math.hypot(m.d[0], m.d[1]) : 0)));
+  // margin boxes (DB bars with L / W and an axis assignment): one exaggeration for boxes and arrows
+  const half = k == null || !mg ? null : boxHalf(cs?.variant ?? mg.variant, mg.L_um[k], mg.W_um[k]);
+  const sc = half ? boxScale(Math.max(...half), maxD, S, nom.a_um, S * 0.4) : null;
+  const arrowScale = sc ? sc.pxPerUm : (S * 0.55) / maxD;
   return (
     <div className="panel layer-detail" data-testid="layer-detail">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
@@ -236,43 +248,67 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
           </span>
         )}
       </div>
-      <svg viewBox="-165 -100 330 205" style={{ width: '100%', maxWidth: 250, alignSelf: 'center' }} role="img" aria-label="층 4점 변위 확대">
+      <svg viewBox="-165 -100 330 205" style={{ width: '100%', maxWidth: 250, alignSelf: 'center' }} role="img" aria-label="층 변위와 마진 상자 확대">
         <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
-        {pos.map(([x, y], i) => {
-          const lab = cornerLabel(nom, i);
-          if (!d) {
-            return (
-              <text key={i} x={x + (x < 0 ? -6 : 6)} y={y + (y < 0 ? -8 : 14)} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#9AA3AF" data-testid="fp-label">{lab}</text>
+        {marks.map((m) => {
+          const [x, y] = m.pos;
+          const right = x > 0;
+          const lx = x + (right ? 6 : -6), anchor = right ? 'start' : 'end';
+          const ly = y + (y < 0 ? -8 : y > 0 ? 14 : -8);
+          if (!m.d || k == null) {
+            return m.mid ? null : (
+              <text key={m.key} x={lx} y={ly} fontSize={10} textAnchor={anchor} fill="#9AA3AF" data-testid="fp-label">{m.label}</text>
             );
           }
-          const [dx, dy] = d[i];
+          const [dx, dy] = m.d;
           const ex = x + dx * arrowScale, ey = y - dy * arrowScale;
+          const cp = camOf(m.channel);
+          const lp = cp?.l_pct?.[k] ?? null, wp = cp?.w_pct?.[k] ?? null;
+          const j = mg ? mg.points.indexOf(m.channel) : -1;
+          const pg = half && mg ? pointGrade(lp, wp, mg.A[k], mg.B[k], mg.C[k]) : null;
+          const out = half ? outside([dx, dy], half) : false;
+          const act = cp && cp.x[k] != null && cp.y[k] != null ? [cp.x[k]!, cp.y[k]!] as Pt : null;
+          const dat = cp ? (L.layer_idx[k] % 2 ? cp.datum_odd : cp.datum_even) : null;
+          const tip = [`${m.label}`, act ? `실제 (${fmt(act[0], 1)}, ${fmt(act[1], 1)}) µm` : null,
+            dat && dat[0] != null ? `Datum (${fmt(dat[0], 1)}, ${fmt(dat[1], 1)}) µm` : null, `d (${fmt(dx, 2)}, ${fmt(dy, 2)}) µm`,
+            lp != null || wp != null ? `우리 L ${fmt(lp, 2)} % · W ${fmt(wp, 2)} %` : null,
+            j >= 0 ? `DB L ${fmt(mg!.l_db[k]?.[j] ?? null, 2)} % · W ${fmt(mg!.w_db[k]?.[j] ?? null, 2)} %` : null,
+            half ? `허용 상자 반폭 x ${fmt(half[0], 0)} · y ${fmt(half[1], 0)} µm` : null].filter(Boolean).join('\n');
           return (
-            <g key={i} data-testid="fp-point">
-              <circle cx={x} cy={y} r={3} fill="#9AA3AF" />
-              <line x1={x} y1={y} x2={ex} y2={ey} stroke={i === oc ? '#6B7280' : CORNER_COLORS[i]} strokeWidth={2} />
-              <circle cx={ex} cy={ey} r={4} fill={i === oc ? '#6B7280' : CORNER_COLORS[i]} />
-              <text x={x + (x < 0 ? -6 : 6)} y={y + (y < 0 ? -8 : 14)} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#5B6470" data-testid="fp-label">
-                {lab}{offCorner(i) ? ' OFF·추정' : ''} {coord === 'abs' && actualOf(i) ? `실제 (${fmt(actualOf(i)![0], 1)}, ${fmt(actualOf(i)![1], 1)})` : `(${fmt(dx, 1)}, ${fmt(dy, 1)})`}
+            <g key={m.key} data-testid={m.mid ? 'fp-mid' : 'fp-point'}>
+              <title>{tip}</title>
+              {half && (
+                <rect x={x - half[0] * arrowScale} y={y - half[1] * arrowScale} width={2 * half[0] * arrowScale} height={2 * half[1] * arrowScale}
+                  fill={gradeColor(pg?.grade ?? null)} fillOpacity={0.28} stroke={gradeColor(pg?.grade ?? null)} strokeWidth={out ? 3 : 1}
+                  data-testid="margin-box" data-grade={pg?.grade ?? ''} data-outside={out ? '1' : '0'} />
+              )}
+              {m.mid ? <rect x={x - 3} y={y - 3} width={6} height={6} fill="#9AA3AF" /> : <circle cx={x} cy={y} r={3} fill="#9AA3AF" />}
+              <line x1={x} y1={y} x2={ex} y2={ey} stroke={m.color} strokeWidth={2} />
+              <circle cx={ex} cy={ey} r={half ? 2.5 : 4} fill={m.color} />
+              <text x={lx} y={ly} fontSize={10} textAnchor={anchor} fill="#5B6470" data-testid="fp-label">
+                {m.label} {coord === 'abs' && act ? `실제 (${fmt(act[0], 1)}, ${fmt(act[1], 1)})` : `(${fmt(dx, 1)}, ${fmt(dy, 1)})`}
               </text>
+              {half && (lp != null || wp != null) && (
+                <text x={lx} y={ly + (y < 0 ? -11 : 11)} fontSize={9} textAnchor={anchor} fill="#1C1F24" data-testid="box-label">
+                  L {fmt(lp, 0)}% · W {fmt(wp, 0)}%
+                </text>
+              )}
             </g>
           );
         })}
-        {cams && cams.points.filter((p) => p.pos === 'mid' || p.off).map((p) => {
-          // DB bar: side-middle cameras (5 / 6-camera layouts) and cameras off for the bar
+        {cams && cams.points.filter((p) => p.off).map((p) => {
+          // DB bar: a camera off for the whole bar
           const x = (p.xy_um[0] / nom.a_um) * S, y = (-p.xy_um[1] / nom.b_um) * S;
           return (
-            <g key={p.channel} data-testid={p.off ? 'fp-off' : 'fp-mid'}>
-              {p.off ? <path d={`M${x - 5},${y - 5}L${x + 5},${y + 5}M${x - 5},${y + 5}L${x + 5},${y - 5}`} stroke="#9AA3AF" strokeWidth={2} />
-                : <rect x={x - 3} y={y - 3} width={6} height={6} fill="#9AA3AF" />}
-              <text x={x + (x < 0 ? -8 : 8)} y={y + 4} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill={p.off ? '#9AA3AF' : '#5B6470'}>
-                {p.channel}{p.off ? ' OFF' : ''}
-              </text>
+            <g key={p.channel} data-testid="fp-off">
+              <path d={`M${x - 5},${y - 5}L${x + 5},${y + 5}M${x - 5},${y + 5}L${x + 5},${y - 5}`} stroke="#9AA3AF" strokeWidth={2} />
+              <text x={x + (x < 0 ? -8 : 8)} y={y + 4} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#9AA3AF">{p.channel} OFF</text>
             </g>
           );
         })}
-        {d ? <text x={0} y={100} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>
-          : <text x={0} y={4} fontSize={12} textAnchor="middle" fill="#5B6470">층을 선택하세요</text>}
+        {k == null ? <text x={0} y={4} fontSize={12} textAnchor="middle" fill="#5B6470">층을 선택하세요</text>
+          : sc ? <text x={0} y={100} fontSize={9} textAnchor="middle" fill="#5B6470" data-testid="box-legend">상자 = 허용 마진 L·W (채움 = 등급), 화살표 = d · 상자·화살표 ×{fmt(sc.times, sc.times < 10 ? 1 : 0)}</text>
+            : <text x={0} y={100} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>}
       </svg>
       {cams && (
         <span className="small muted" data-testid="cam-layout">

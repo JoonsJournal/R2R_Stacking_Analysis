@@ -131,6 +131,14 @@ test('④ coordinate modes on DB bars: 5 / 6 camera rows, actual = DB values, th
     await page.getByLabel('층 번호 (Enter)').press('Enter');
     const p0 = api.cams.points[0];
     await expect(page.getByTestId('cam-table').getByTestId('cam-actual').first()).toHaveText(`${p0.x[k].toFixed(1)}, ${p0.y[k].toFixed(1)}`);
+    // margin boxes: one per camera (half widths L / W, Y stacking: L on y), filled by the grade of min(L, W)
+    const boxes = page.getByTestId('layer-detail').getByTestId('margin-box');
+    await expect(boxes).toHaveCount(6);
+    for (const g of await boxes.evaluateAll((es) => es.map((e) => e.getAttribute('data-grade')))) expect(g).toMatch(/^[A-E]$/);
+    const [w, h] = await boxes.first().evaluate((e) => [Number(e.getAttribute('width')), Number(e.getAttribute('height'))]);
+    expect(h / w).toBeCloseTo(api.margin.L_um[k] / api.margin.W_um[k], 1); // MODEL-Y: L 120 on y, W 100 on x
+    await expect(page.getByTestId('box-label').first()).toHaveText(/^L -?\d+% · W -?\d+%$/);
+    await expect(page.getByTestId('box-legend')).toContainText(/상자·화살표 ×\d/);
   } finally {
     await request.delete(`/api/datasets/${ds}`);
   }

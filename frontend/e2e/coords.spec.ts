@@ -15,6 +15,7 @@ test('file bar: the selector, the camera table and the modes; the indices stay t
   const ct = page.getByTestId('cam-table');
   await expect(ct.getByTestId('cam-row')).toHaveCount(4);
   await expect(ct.locator('thead th')).toHaveText(['점', '실제 (x, y)', 'Datum (x̄, ȳ)', 'd (dx, dy)']); // no L / W for files
+  await expect(page.getByTestId('margin-box')).toHaveCount(0); // no margin boxes without L / W
   const cards = await page.locator('.side-cards').innerText();
   const list = await (await request.get('/api/datasets')).json() as { id: string; name: string }[];
   const ds = list.find((d) => d.name === 'e2e')!.id;
