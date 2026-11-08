@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../components/Notice';
 import DbLoad from './DbLoad';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
+import { isSoftwareRenderer, rendererName } from '../lib/gpu';
 import { useAppNav } from '../lib/nav';
 import { FORMAT_KO, period } from '../lib/format';
 import { useUI } from '../store';
@@ -199,6 +200,7 @@ function Datasets() {
       {info && (
         <div className="small muted" data-testid="server-info">
           서버 {info.version} · 프로젝트 폴더 {info.root} · 데이터 폴더 {info.datasets_dir} · 로그 {info.logs_dir}
+          <span data-testid="gl-renderer" className={isSoftwareRenderer(rendererName()) ? 'warn-txt' : undefined}> · 3D 렌더러 {rendererName() ?? '알 수 없음'}{isSoftwareRenderer(rendererName()) ? ' (그래픽 가속 꺼짐 — 3D 경량 모드)' : ''}</span>
         </div>
       )}
       {del && <ConfirmDialog title={`데이터셋 '${del.name}' 삭제`} body={`bar ${del.n_bars} · 파일 ${del.n_files}개를 서버에서 지웁니다. 되돌릴 수 없습니다.`}

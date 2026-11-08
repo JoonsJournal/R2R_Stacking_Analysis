@@ -177,3 +177,19 @@ test.describe('section buttons', () => {
     await expect(page.getByRole('group', { name: '3D 표시' }).getByRole('button', { name: '전체 표시+강조' })).toHaveClass(/on/);
   });
 });
+
+test.describe('graphics', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('a hardware renderer: no banner, 고화질 by default', async ({ page }) => {
+    await open(page, 60);
+    const name = await page.evaluate(() => {
+      const gl = document.createElement('canvas').getContext('webgl');
+      const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+      return ext ? String(gl!.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+    });
+    test.skip(/swiftshader|software|basic render driver|llvmpipe/i.test(name), `this machine renders in software (${name})`);
+    await expect(page.getByTestId('gfx-banner')).toHaveCount(0);
+    await expect(page.getByTestId('bar-canvas')).toHaveAttribute('data-gfx', 'hq');
+  });
+});

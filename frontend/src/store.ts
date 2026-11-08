@@ -2,6 +2,7 @@ import type { PickItem } from './lib/pick';
 import { create } from 'zustand';
 
 import { clearCache, type JobSnapshot, type PreviewJob, type RefKind } from './api';
+import type { GfxMode } from './lib/gpu';
 import { stored } from './lib/nav';
 
 export type { RefKind };
@@ -23,6 +24,7 @@ interface UIState {
   zScale: number; // ④ layer pitch exaggeration ×0.1…×20 (×1 = true thickness when known, else display default)
   viewMode: ViewMode; // ④ index subset: all layers / odd only / even only
   coord: CoordMode; // ④ coordinate display: URL ?coord= → this browser → Datum-relative
+  gfx: GfxMode; // ④ 3D quality: auto (light on a software renderer) | 고화질 | 경량 — this browser (lib/gpu)
   layerColor: LayerColor;
   layerRange: [number, number]; // inclusive layer indices into the bar arrays (0-based), range mode
   sectionMode: SectionMode; // ④ 3D: section at k (layers 1…k) | full bar with k highlighted | layer range
@@ -57,6 +59,7 @@ export const useUI = create<UIState>((set) => ({
   xyFitBar: null,
   perspective: false,
   viewMode: 'all',
+  gfx: (['auto', 'hq', 'lite'].includes(stored('ui.gfx') ?? '') ? stored('ui.gfx') : 'auto') as GfxMode,
   coord: (['rel', 'abs', 'both'].includes(stored('ui.coord') ?? '') ? stored('ui.coord') : 'rel') as CoordMode,
   layerColor: 's',
   layerRange: [0, 100000],

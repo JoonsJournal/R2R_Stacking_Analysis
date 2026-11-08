@@ -1,10 +1,11 @@
 import { GizmoHelper, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { BarDetail } from '../../api';
 import { colorAt, type ColorSpec, SUSPECT } from '../../lib/colors';
+import { lightMode, rendererName } from '../../lib/gpu';
 import {
   buildSlabPositions, CORNER_COLORS, cornerArms, K_COLOR, layerPitchMm, layerY, type ParityOffset, planCorners, stackHeight,
   stackPoints, TRIS_PER_LAYER, VIEW_DIRS,
@@ -38,7 +39,7 @@ function FitRig({ pts, controls, nonce, onYMap, yAxis, padPx }: {
   onYMap?: (m: LayerYMap) => void; yAxis: [number, number]; padPx?: [number, number];
 }) {
   const preset = useUI((s) => s.preset);
-  const { camera, size } = useThree();
+  const { camera, size, invalidate } = useThree();
   const lastPreset = useRef<number>(-1);
   useEffect(() => {
     const cam = camera as THREE.OrthographicCamera | THREE.PerspectiveCamera;
@@ -94,11 +95,14 @@ function FitRig({ pts, controls, nonce, onYMap, yAxis, padPx }: {
     cam.position.add(lift);
     cam.updateProjectionMatrix();
     if (ctl) { ctl.target.copy(target); ctl.update(); }
+    invalidate(); // demand frameloop: draw the fitted view
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset, size.width, size.height, nonce, camera, controls, padPx?.[0], padPx?.[1]]);
 
   // publish the layer → screen-y mapping of the stack axis (x = z = 0) for the profile columns
   const last = useRef<LayerYMap>({ y1: NaN, yN: NaN });
+  const timer = useRef(0);
+  const sent = useRef(NaN); // NaN until the first mapping went out (that one at once)
   useFrame(() => {
     if (!onYMap) return;
     const proj = (y: number) => ((1 - new THREE.Vector3(0, y, 0).project(camera).y) / 2) * size.height;
@@ -110,18 +114,66 @@ function FitRig({ pts, controls, nonce, onYMap, yAxis, padPx }: {
     const m = { y1: proj(yAxis[0]), yN: proj(yAxis[1]), boxTop: top, boxBottom: bottom };
     if (!Number.isFinite(last.current.y1) || Math.abs(m.y1 - last.current.y1) > 0.5 || Math.abs(m.yN - last.current.yN) > 0.5) {
       last.current = m;
-      onYMap(m);
+      // the profile columns re-align once the camera has stopped (a React update per rotation frame
+      // re-rendered the whole ④ screen)
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => onYMap(last.current), Number.isFinite(sent.current) ? SETTLE_MS : 0);
+      sent.current = 1;
     }
   });
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return null;
+}
+
+const SETTLE_MS = 150;
+
+/** While the camera is being turned: no hover (each hover re-rendered the ④ screen and rebuilt the 3D
+ *  lines — their shaders recompiled every mouse move under a software renderer); light mode (lib/gpu)
+ *  also halves the resolution until the camera stops. */
+const drag = { on: false };
+
+function DragWatch({ controls, light, onHoverXY }: {
+  controls: React.RefObject<OrbitControlsImpl | null>; light: boolean; onHoverXY?: (xy: [number, number] | null) => void;
+}) {
+  const setDpr = useThree((s) => s.setDpr);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const ctl = controls.current;
+    if (!ctl) return;
+    const down = () => {
+      drag.on = true;
+      if (useUI.getState().hoverLayer != null) useUI.getState().set({ hoverLayer: null });
+      onHoverXY?.(null);
+      if (light) { setDpr(0.5); invalidate(); }
+    };
+    const up = () => { drag.on = false; if (light) { setDpr(1); invalidate(); } };
+    ctl.addEventListener('start', down);
+    ctl.addEventListener('end', up);
+    return () => { ctl.removeEventListener('start', down); ctl.removeEventListener('end', up); };
+  });
+  return null;
+}
+
+/** frameloop="demand": a frame after every React render of the scene and on the store values the scene
+ *  reads inside useFrame (animation head, section, k, range); the player keeps frames coming. */
+function Kick() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => { invalidate(); });
+  useEffect(() => useUI.subscribe((s, p) => {
+    if (s.playLayer !== p.playLayer || s.playing !== p.playing || s.sectionMode !== p.sectionMode || s.selectedLayer !== p.selectedLayer
+      || s.layerRange !== p.layerRange || s.hoverLayer !== p.hoverLayer) invalidate();
+  }), [invalidate]);
   return null;
 }
 
 /** Advances the animation head; mesh drawRange is driven from the store without React re-render. */
 function Player({ n }: { n: number }) {
   const acc = useRef(0);
+  const invalidate = useThree((st) => st.invalidate);
   useFrame((_, dt) => {
     const s = useUI.getState();
     if (!s.playing) return;
+    invalidate(); // demand frameloop: keep frames coming while playing
     const head = s.playLayer ?? 0;
     acc.current += dt * s.playSpeed;
     const step = Math.floor(acc.current);
@@ -134,7 +186,7 @@ function Player({ n }: { n: number }) {
 }
 
 /** Design frame (dashed) at true positions, full stack height. */
-function Ghost({ arms, H }: { arms: Pt[]; H: number }) {
+const Ghost = memo(function Ghost({ arms, H }: { arms: Pt[]; H: number }) {
   const ring = (y: number): [number, number, number][] => [...arms, arms[0]].map(([x, z]) => [x / 1000, y, -z / 1000]);
   const edges: [number, number, number][][] = [ring(0), ring(H)];
   for (const [x, z] of arms) edges.push([[x / 1000, 0, -z / 1000], [x / 1000, H, -z / 1000]]);
@@ -145,9 +197,9 @@ function Ghost({ arms, H }: { arms: Pt[]; H: number }) {
       ))}
     </group>
   );
-}
+});
 
-function Columns({ detail, plan, lo, hi, h }: { detail: BarDetail; plan: Pt[][]; lo: number; hi: number; h: number }) {
+const Columns = memo(function Columns({ detail, plan, lo, hi, h }: { detail: BarDetail; plan: Pt[][]; lo: number; hi: number; h: number }) {
   const L = detail.layers;
   const pts = useMemo(() => {
     const out: [number, number, number][][] = [[], [], [], []];
@@ -163,7 +215,7 @@ function Columns({ detail, plan, lo, hi, h }: { detail: BarDetail; plan: Pt[][];
       {pts.map((p, i) => (p.length > 1 ? <Line key={i} points={p} color={CORNER_COLORS[i]} lineWidth={1.6} /> : null))}
     </group>
   );
-}
+});
 
 function LayerRing({ detail, plan, k, color, h, width = 3 }: { detail: BarDetail; plan: Pt[][]; k: number; color: string; h: number; width?: number }) {
   const y = layerY(detail.layers, k, h) + h * 0.4;
@@ -227,6 +279,7 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h }: Pr
         geometry={geom}
         onPointerMove={interactive ? (e) => {
           e.stopPropagation();
+          if (drag.on) return; // turning the camera: no hover
           const k = toLayer(e);
           if (k != null && k !== useUI.getState().hoverLayer) set({ hoverLayer: k });
           onHoverXY?.([e.nativeEvent.offsetX, e.nativeEvent.offsetY]);
@@ -272,7 +325,7 @@ function Arrow({ from, dir, len, color, label, testId }: {
   );
 }
 
-function Axes({ ext }: { ext: [number, number] }) {
+const Axes = memo(function Axes({ ext }: { ext: [number, number] }) {
   const [x, z] = [ext[0] + 1.2, ext[1] + 1.2];
   // origin = the stack's bottom corner on the −MD / −CD side (scene z = −CD): inside the fitted view in
   // every preset; MD runs along +x, CD along −z
@@ -288,7 +341,7 @@ function Axes({ ext }: { ext: [number, number] }) {
       <AxisProbe o={o} md={md} cd={cd} />
     </group>
   );
-}
+});
 
 /** Test hook: screen positions of the axis origin and unit steps along MD / CD / Z (window.__r2rAxes). */
 function AxisProbe({ o, md, cd }: { o: THREE.Vector3; md: THREE.Vector3; cd: THREE.Vector3 }) {
@@ -318,7 +371,7 @@ function textSprite(text: string, color: string): THREE.SpriteMaterial {
 
 /** Corner orientation mark (follows the camera like the scene): MD, CD and 층 (height) axes. No
  *  downloaded fonts — canvas labels (the work network may be offline). */
-function OrientationGizmo() {
+const OrientationGizmo = memo(function OrientationGizmo() {
   const axes = useMemo(() => ([
     { dir: new THREE.Vector3(1, 0, 0), color: AXIS_COLOR.md, label: 'MD' },
     { dir: new THREE.Vector3(0, 0, -1), color: AXIS_COLOR.cd, label: 'CD' },
@@ -336,7 +389,7 @@ function OrientationGizmo() {
       </group>
     </GizmoHelper>
   );
-}
+});
 
 export default function Bar3D(props: Props & { mini?: boolean }) {
   const controls = useRef<OrbitControlsImpl | null>(null);
@@ -360,8 +413,10 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
   }, [pts]);
   const nonce = `${zScale}|${exaggeration}|${parity ? 'abs' : 'rel'}|${sectionMode}|${props.fitNonce ?? 0}|${detail.uid}|${persp}`;
   const yAxis: [number, number] = [layerY(L, 0, h) + h * 0.4, layerY(L, n - 1, h) + h * 0.4];
+  const light = lightMode(useUI((s) => s.gfx), rendererName()); // lib/gpu: software renderer → light
   return (
-    <Canvas data-testid="bar-canvas" data-projection={persp ? 'perspective' : 'orthographic'} dpr={[1, 2]} frameloop={props.mini ? 'demand' : 'always'}>
+    <Canvas key={light ? 'lite' : 'hq'} data-testid="bar-canvas" data-projection={persp ? 'perspective' : 'orthographic'}
+      data-gfx={light ? 'lite' : 'hq'} dpr={light ? 1 : [1, 2]} gl={{ antialias: !light }} frameloop="demand">
       {persp
         ? <PerspectiveCamera key="cam-p" makeDefault fov={35} position={[30, 24, 34]} near={0.1} far={2000} />
         : <OrthographicCamera key="cam-o" makeDefault zoom={20} position={[30, 24, 34]} near={-1000} far={1000} />}
@@ -375,6 +430,8 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
       <OrbitControls key={persp ? 'ctl-p' : 'ctl-o'} ref={controls} enableDamping={!props.mini} makeDefault />
       <FitRig key={persp ? 'fp' : 'fo'} pts={pts} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />
       {!props.mini && <Player n={n} />}
+      <DragWatch controls={controls} light={light} onHoverXY={props.onHoverXY} />
+      <Kick />
     </Canvas>
   );
 }

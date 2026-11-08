@@ -370,3 +370,13 @@ dbcheck [3] 은 이름이 아니라 키 순서로 세 가지를 판정한다(clu
 - 연결 수 기본 = 2(부산에서 빠름). Docker 에서는 루프백·에뮬레이션 때문에 1이 빠르다. 회사에서 1/2 를 비교한다(COMPANY_TEST v3).
 
 테스트: `tests/test_db_*.py`, `test_dbcheck.py`, `test_encrypt.py`, `test_margin.py`, `test_timeline_marks.py`(테스트 SQL Server — `make db-up && make db-seed`. CI 작업 "pytest DB" 를 SQL Server 2019·2022 둘 다에서 실행), `frontend/e2e/db_*.spec.ts`·`timeline.spec.ts`·`scale.spec.ts`·`status.spec.ts`.
+
+## 16. 3D 렌더링과 그래픽 가속 (feat/datum-ui, 2026-11-08)
+
+- 화면은 WebGL 렌더러 이름(`WEBGL_debug_renderer_info`)을 읽는다(`frontend/src/lib/gpu.ts`). SwiftShader / Software / Microsoft Basic Render Driver / llvmpipe 이면 소프트웨어 렌더링(그래픽 가속 꺼짐)으로 본다.
+  - ④ 3D 위 경고: "그래픽 가속이 꺼져 있어 3D 가 느릴 수 있습니다 — 브라우저 설정에서 '가능한 경우 그래픽 가속 사용'을 켜거나 Chrome 을 사용하세요".
+  - ① 아래 서버 정보 옆: "3D 렌더러 …".
+- 3D 화질 [고화질 | 경량] (이 브라우저 `r2r.ui.gfx`, 처음은 자동: 소프트웨어 렌더링이면 경량). 경량 = 안티에일리어싱 끔, devicePixelRatio 1, 회전 중 0.5 → 멈추면 1.
+- 그리는 방식(모든 모드): `frameloop="demand"`(바뀔 때만 그림). 회전 중에는 hover 를 멈추고(층 강조·툴팁 없음), 3D 의 고정 선(설계 틀·축·모서리 선·방향 표시)은 다시 만들지 않는다. 프로파일 열의 층 높이 맞춤은 카메라가 멈추고 0.15 s 뒤 1회.
+- 측정(Chrome + SwiftShader, 파일 bar 120층, 드래그 회전 중 rAF 간격 평균 / p95): 개선 전 207.8 / 316.7 ms → 고화질 33.9 / 66.6 ms, 경량 29.3 / 50.1 ms. 원인은 회전 중 마우스가 움직일 때마다 hover 로 ④ 전체가 다시 그려지고 3D 선이 새로 만들어져 셰이더를 다시 컴파일한 것(회전 1회에 프로그램 212개 → 0개). 측정 스펙 `e2e/perf_3d.spec.ts`(`PERF=1`).
+

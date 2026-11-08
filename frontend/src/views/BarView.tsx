@@ -12,7 +12,8 @@ import { useAsync } from '../hooks';
 import { colorAt, colorValues, cssColor, qualityColors } from '../lib/colors';
 import { E_LEGEND, GRADE_COLORS, GRADES, gradeMeaning, marginRgb } from '../lib/grade';
 import { barHref, fmt, rollLabel, shapeName } from '../lib/format';
-import { rememberScreen, useAppNav } from '../lib/nav';
+import { rememberScreen, store, useAppNav } from '../lib/nav';
+import { isSoftwareRenderer, lightMode, rendererName } from '../lib/gpu';
 import { useUrlState } from '../lib/urlState';
 import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm, planCorners } from '../lib/geometry';
 import { cumulativeIndices } from '../lib/stats';
@@ -134,6 +135,9 @@ export default function BarView() {
     return cumulativeIndices(L.layer_idx, L.tx, L.ty, L.sx.map((x, i) => (x + L.sy[i]) / 2), quads, 4 * detail.nominal.a_um * detail.nominal.b_um);
   }, [detail]);
   const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
+  const renderer = rendererName();
+  const software = isSoftwareRenderer(renderer);
+  const light = lightMode(ui.gfx, renderer);
   // 실제 좌표: the 3D stack at each corner's Datum (odd / even stagger and camera offsets, true scale)
   const parity = useMemo(() => (detail?.cams && ui.coord === 'abs' ? cornerDatums(detail.cams) : null), [detail, ui.coord]);
 
@@ -230,6 +234,11 @@ export default function BarView() {
               </label>
             </div>
 
+            {software && (
+              <div className="small warn-txt gfx-banner" data-testid="gfx-banner" title={`WebGL 렌더러: ${renderer}`}>
+                그래픽 가속이 꺼져 있어 3D 가 느릴 수 있습니다 — 브라우저 설정에서 '가능한 경우 그래픽 가속 사용'을 켜거나 Chrome 을 사용하세요
+              </div>
+            )}
             <div className="bar-main">
               <div ref={vp} className="viewport bar-3d" data-testid="bar-3d" data-y1={yMap?.y1.toFixed(1)} data-yn={yMap?.yN.toFixed(1)}
                 data-box-top={yMap?.boxTop?.toFixed(1)} data-box-bottom={yMap?.boxBottom?.toFixed(1)}>
@@ -287,6 +296,13 @@ export default function BarView() {
                 </select>
                 {ui.playLayer != null && <span className="badge accent">재생 {L.layer_idx[ui.playLayer]}층</span>}
               </span>
+              <span className="seg" role="group" aria-label="3D 화질"
+                title={`고화질 = 안티에일리어싱·고해상도, 경량 = 둘 다 끄고 회전 중 해상도를 낮춤. 처음에는 자동(소프트웨어 렌더링이면 경량) — 렌더러: ${renderer ?? '알 수 없음'}`}>
+                {([['hq', '고화질'], ['lite', '경량']] as const).map(([m, l]) => (
+                  <button key={m} type="button" className={(light ? 'lite' : 'hq') === m ? 'on' : ''} onClick={() => { ui.set({ gfx: m }); store('ui.gfx', m); }}>{l}</button>
+                ))}
+              </span>
+              {ui.gfx === 'auto' && light && <span className="badge" data-testid="gfx-auto">경량 (자동)</span>}
               <MaInput />
               <SaveViewDefault />
             </div>
