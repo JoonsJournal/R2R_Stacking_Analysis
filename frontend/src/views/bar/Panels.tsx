@@ -1,3 +1,4 @@
+import { AXIS } from '../../lib/palette';
 import type { BarDetail, CamSeries, MarginSeries } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
@@ -91,9 +92,9 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
         {detail.shape_label === 'mixed' && kinds.slice(1, 3).map((kk) => <ShapeIcon key={kk} kind={kk} size={34} />)}
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 14 }}>{shapeName(detail.shape_label, kinds)} <span className="small muted" title="가중합 (TODO: Mahalanobis)">· BSI {fmt(detail.bsi, 2)}</span></div>
-          <div className="small muted">규칙 기반 라벨 (확정: |t|&gt;{lab().t_min})</div>
+          <div className="small muted">규칙 기반 라벨 (확정: t 값 &gt; {lab().t_min})</div>
           {detail.weak_kinds.length > 0 && (
-            <div className="small" style={{ color: 'var(--muted)' }} title={`${lab().t_weak} < |t| ≤ ${lab().t_min}`}>
+            <div className="small" style={{ color: 'var(--muted)' }} title={`${lab().t_weak} < t 값 ≤ ${lab().t_min}`}>
               약한 신호: {detail.weak_kinds.map((k) => SHAPE_KO[k] ?? k).join(', ')}
             </div>
           )}
@@ -104,7 +105,7 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
           const ns = c.tier === 'none';
           const weak = c.tier === 'weak';
           const d = c.key === 'overlap' ? 2 : c.key === 'scale' ? 0 : 2;
-          const tip = weak ? `약한 신호: ${lab().t_weak} < |t| ≤ ${lab().t_min} (Tilt·Bow 는 같은 꼬리확률의 χ²(2) Wald) — 확정 라벨 아님` : ns ? `유의하지 않음 (|t| ≤ ${lab().t_weak}) 또는 실무 하한 미만` : undefined;
+          const tip = weak ? `약한 신호: ${lab().t_weak} < t 값 ≤ ${lab().t_min} (Tilt·Bow 는 같은 꼬리확률의 χ²(2) Wald) — 확정 라벨 아님` : ns ? `유의하지 않음 (t 값 ≤ ${lab().t_weak}) 또는 실무 하한 미만` : undefined;
           return (
             <div key={c.key} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}`}
               style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }} title={tip}>
@@ -143,7 +144,7 @@ export function DetailIndices({ detail }: { detail: BarDetail }) {
           <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
           {/* the odd/even stagger is designed (removed before every index): its deviation is only a number here */}
           <tr data-testid="stagger-deviation"
-            title="공통 기준(bar 중앙값)으로 로드 때 계산한 값. 짝수층 − 홀수층 변위의 차에서 설계 홀짝 오프셋을 뺀 나머지(전체 층). Datum 은 홀짝을 따로 빼므로 이 값을 흡수한다 — 처음 20층만 쓰는 '설계 엇갈림 대비 편차(처음 20층)' 는 지수 카드 위에 (전체 층 모드에서만)">
+            title="공통 기준(bar 전체 층의 공통 원점)으로 로드 때 계산한 값. 짝수층 − 홀수층 변위의 차에서 설계 홀짝 오프셋을 뺀 나머지(전체 층). Datum 은 홀짝을 따로 빼므로 이 값을 흡수한다 — 처음 20층만 쓰는 '설계 엇갈림 대비 편차(처음 20층)' 는 지수 카드 위에 (전체 층 모드에서만)">
             <td>홀짝 오프셋 오차(공통 기준)</td>
             <td>{detail.mode !== 'all' ? '—' : `${fmt(num(f, 'parity_offset_error_um'), 2)} µm (Δx ${fmt(num(f, 'parity_offset_error_x_um'), 2)} · Δy ${fmt(num(f, 'parity_offset_error_y_um'), 2)})`}</td>
           </tr>
@@ -178,13 +179,13 @@ export function ParityDiff({ detail }: { detail: BarDetail }) {
   const hits = String(d.kinds ?? '').split(',').filter(Boolean);
   return (
     <>
-      <span className="panel-sub">한쪽 층만의 이상(예: 짝수층만 기울어짐 → 한쪽 인쇄·헤드 문제 의심). 확정 = 등가 |t|&gt;3 + 실무 하한{hits.length ? '' : ' · 현재 확정된 차이 없음'}</span>
+      <span className="panel-sub">한쪽 층만의 이상(예: 짝수층만 기울어짐 → 한쪽 인쇄·헤드 문제 의심). 확정 = 등가 t 값 &gt; {lab().t_min} + 실무 하한{hits.length ? '' : ' · 현재 확정된 차이 없음'}</span>
       <table className="kv">
         <tbody>
           {DIFF_ROWS.map(([kind, title, key, scale, dg]) => (
             <tr key={kind} className={hits.includes(kind) ? 'diff-hit' : 'muted'}>
               <td>{title} 차</td>
-              <td>{fmt(num(d, key) * scale, dg)} {DIFF_UNIT[kind]} · |t| {fmt(Math.abs(num(d, `${key}_t`)), 1)}{hits.includes(kind) ? ' · 확정' : ''}</td>
+              <td>{fmt(num(d, key) * scale, dg)} {DIFF_UNIT[kind]} · t 값 {fmt(Math.abs(num(d, `${key}_t`)), 1)}{hits.includes(kind) ? ' · 확정' : ''}</td>
             </tr>
           ))}
         </tbody>
@@ -241,7 +242,7 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
             {mg?.outside?.[k] && <span className="badge warn" data-testid="outside-badge" title="어느 카메라의 마진율이 0 % 미만 — 화살표가 허용 상자 밖 (GRADE 와 별도)">허용 상자 밖</span>}
             {lg?.grade && (
               <span className={`badge grade-badge g-${lg.grade}`} data-testid="grade-badge" style={{ background: gradeColor(lg.grade) }}
-                title={lg.source === 'db' ? 'DB GRADE 열 (1~5 = A~E)' : '우리 계산: MARGIN 을 이 bar 의 A/B/C 하한으로 판정 (0 % 미만 = E)'}>
+                title={lg.source === 'db' ? 'DB GRADE 열 (1~5 = A~E)' : '우리 계산: MARGIN 을 이 bar 의 A/B/C 하한으로 판정 (C 하한 미만은 음수여도 D — E 는 DB 만)'}>
                 GRADE {gradeMeaning(lg.grade, lg.source!)}
               </span>
             )}
@@ -255,6 +256,11 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
       </div>
       <svg viewBox="-165 -100 330 209" style={{ width: '100%', maxWidth: 240, alignSelf: 'center' }} role="img" aria-label="층 변위와 마진 상자 확대">
         <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
+        {/* axis names in the axis colours of the 3D and the profiles (lib/palette) */}
+        <g data-testid="detail-axes" fontSize={9} fontWeight={600}>
+          <text x={-160} y={104} fill={AXIS.md}>MD →</text>
+          <text x={-160} y={-90} fill={AXIS.cd}>↑ CD</text>
+        </g>
         {marks.map((m) => {
           const [x, y] = m.pos;
           const right = x > 0;
@@ -452,7 +458,7 @@ function MarginTable({ mg, k, dbGrade }: { mg: MarginSeries; k: number; dbGrade:
       </table>
       {mg.l_calc.every((row) => row.every((v) => v == null)) && (
         <span className="small warn-txt" data-testid="margin-no-datum">
-          우리 계산 없음 — 이 bar 의 1~20층(회사 Datum)이 데이터셋에 없습니다 (기간 시작에서 잘린 bar). 앞 기간을 추가하면 계산됩니다.
+          우리 계산 없음 — 이 bar 의 1~20층(회사 Datum)이 데이터셋에 없습니다 (1~20층 없는 bar — 기간 시작이 bar 중간). 앞 기간을 추가하면 계산됩니다.
         </span>
       )}
       <span className="small muted">설계 L {fmt(mg.L_um[k] ?? null, 0)} · W {fmt(mg.W_um[k] ?? null, 0)} µm · 하한 A {fmt(mg.A[k] ?? null, 0)} / B {fmt(mg.B[k] ?? null, 0)} / C {fmt(mg.C[k] ?? null, 0)} % (DB 행 값)</span>

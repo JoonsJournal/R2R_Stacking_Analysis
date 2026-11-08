@@ -174,9 +174,10 @@ def test_margin_and_grade_are_the_same_on_every_screen(client):
     assert n >= 6
 
 
-def test_explore_n_and_playback_use_the_same_core(client):
-    """(d) the last playback prefix = the static cards; N = 20 explicitly = the stored values; another N moves the
-    Datum but keeps Tilt / Bow; the parity offset error is the common reference's whatever N."""
+def test_playback_and_the_api_n_use_the_same_core(client):
+    """(d) the last playback prefix = the static cards; N = 20 explicitly = the stored values; the API's n (tests /
+    development only — the screens are N = 20) moves the Datum but keeps Tilt / Bow; the parity offset error is
+    the common reference's whatever n."""
     c, ds, src = client
     for eq, b in _bars(c, ds, src)[:6]:
         d = c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()

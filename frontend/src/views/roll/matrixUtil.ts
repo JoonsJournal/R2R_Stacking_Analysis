@@ -28,7 +28,7 @@ export function axisLabel(m: RollMatrix, x: number): string {
   return `${Math.round(x).toLocaleString()}층`;
 }
 
-const SIG_KO = ['유의하지 않음', '약한 신호 (2<|t|≤3)', '확정 (|t|>3)'];
+const SIG_KO = ['유의하지 않음', '약한 신호 (2 < t 값 ≤ 3)', '확정 (t 값 > 3)']; // t 값 3 / 2: GET /settings t_min / t_weak
 
 export function cellTip(m: RollMatrix, i: number): string[] {
   const c = m.cells;
@@ -36,7 +36,7 @@ export function cellTip(m: RollMatrix, i: number): string[] {
   const row = m.rows[c.row[i]];
   const ng = (f & FLAG.NG) !== 0;
   const out = [`${c.label[i]} · ${row.roll_id} · ${c.time[i] ? c.time[i]!.replace('T', ' ').slice(0, 19) : '시각 없음'}`];
-  if (ng) out.push(`NG 세그먼트 (적층 중단) — ${c.n_layers[i]}층 · 집계 제외`);
+  if (ng) out.push(`NG 세그먼트 (재시작으로 버려진 앞부분) — ${c.n_layers[i]}층 · 집계 제외`);
   else if (m.kind === 'categorical') out.push(`형상 유형: ${SHAPE_KO[c.shape[i]] ?? c.shape[i]}`);
   else {
     const ci = c.lo[i] != null && c.hi[i] != null ? ` (95% CI ${fmt(c.lo[i], 2)} … ${fmt(c.hi[i], 2)})` : '';

@@ -38,7 +38,7 @@ export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; 
   return (
     <div className="panel">
       <span className="panel-title">색 범례 — {m.label} ({div ? '발산형, 0 중심' : '순차'})</span>
-      <svg viewBox={`0 0 ${W} 44`} style={{ width: '100%', height: 'auto' }} role="img" aria-label="색 막대와 기준값 눈금">
+      <svg viewBox={`0 0 ${W} 44`} style={{ width: '100%', height: 'auto' }} role="img" aria-label="색 막대와 한계값 눈금">
         <defs>
           <linearGradient id="mxg" x1={m.lower_is_worse ? 1 : 0} x2={m.lower_is_worse ? 0 : 1}>
             {stops.map((c, k) => <stop key={c} offset={k / 2} stopColor={c} />)}

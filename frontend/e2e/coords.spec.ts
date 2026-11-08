@@ -47,7 +47,7 @@ test('the parity offset error is the common-reference value (as rc3 / ②③), l
   await page.getByText('상세 지수', { exact: true }).click();
   const row = page.getByTestId('stagger-deviation');
   await expect(row).toContainText('홀짝 오프셋 오차(공통 기준)');
-  await expect(row).toHaveAttribute('title', /공통 기준\(bar 중앙값\)으로 로드 때 계산한 값/);
+  await expect(row).toHaveAttribute('title', /공통 기준\(bar 전체 층의 공통 원점\)으로 로드 때 계산한 값/);
   const list = await (await request.get('/api/datasets')).json() as { id: string; name: string }[];
   const ds = list.find((d) => d.name === 'e2e')!.id;
   const u = encodeURIComponent('E2E|P1|20261023T080000|Bar1|S1');

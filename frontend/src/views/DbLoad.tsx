@@ -309,7 +309,7 @@ export default function DbLoad() {
         </div>
         <div>
           <div className="small muted">00:00 경계</div>
-          <label className="small row" style={{ gap: 4 }} title="기간 안의 행만. 경계에서 잘린 bar 는 다음 기간을 추가하면 이어 붙음">
+          <label className="small row" style={{ gap: 4 }} title="기간 안의 행만. 경계에 걸친 bar 는 다음 기간을 추가하면 이어 붙음">
             <input type="radio" name="db-boundary" checked={boundary === 'time'} onChange={() => setBoundary('time')} /> 시각으로 자르기 (권장)
           </label>
           <details className="small" open={boundary === 'roll_complete' || undefined}>
@@ -339,7 +339,7 @@ export default function DbLoad() {
         )}
         <button type="button" className="btn sm" data-testid="next-hour" disabled={!ready || busy != null || !next} onClick={nextHourGo}
           title={next ? `${next.from} ~ ${next.to}${next.cut ? ` (지금 −${lagMinutes()}분에서 자름)` : ''}` : `다음 1시간이 아직 DB 에 없습니다 (반영 지연 ${lagMinutes()}분)`}>다음 1시간 →</button>
-        {cutTo === to && <span className="chip warn" data-testid="cut-note" title="DB 에 늦게 들어오는 행(약 15분)을 기다리는 구간">끝 = 지금 −{lagMinutes()}분 · 그 뒤는 진행 중 구간</span>}
+        {cutTo === to && <span className="chip warn" data-testid="cut-note" title="DB 에 늦게 들어오는 행(약 15분)을 기다리는 구간">끝 = 지금 −{lagMinutes()}분 · 그 뒤는 반영 지연 구간</span>}
         <span className="chip" data-testid="db-target" title="로드한 bar 가 들어갈 데이터셋">
           → {tgt ? <>추가 대상: <b>{tgt.name}</b> ({span(tgt.period)} · bar {tgt.n_bars})</> : '새 데이터셋'}
         </span>

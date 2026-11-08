@@ -34,7 +34,7 @@ import ScaleControl from './bar/ScaleControl';
 
 const PRESET_LABELS: [ViewPreset, string][] = [['front', '정면'], ['side', '측면'], ['top', '상면'], ['iso', '등각']];
 /** 색 options; s̄ and θ are their moving average (#12: "(n층 이동평균)", the profiles and ③ show layer values). */
-const colorLabels = (ma: number): [LayerColor, string][] => [['s', `배율 s̄ (${ma}층 이동평균)`], ['t', '중심 |t|'], ['theta', `회전 θ (${ma}층 이동평균)`],
+const colorLabels = (ma: number): [LayerColor, string][] => [['s', `배율 s̄ (${ma}층 이동평균)`], ['t', '중심 이동 |t|'], ['theta', `회전 θ (${ma}층 이동평균)`],
   ['residual', '잔차'], ['grade', 'GRADE(A~E)'], ['margin', 'min 마진율(%)']];
 
 /** True while the window is wide enough for 3D | profiles side by side (else profiles go below). */
@@ -375,7 +375,7 @@ function Legend({ spec }: { spec: ColorSpec }) {
               style={{ position: 'absolute', left: `${x}%`, top: -2, bottom: -2, width: 1, background: '#1C1F24' }} />
           ))}
         </span>
-        0…100 % · C {fmt(c, 0)} / B {fmt(b, 0)} / A {fmt(a, 0)}{q.limits ? '' : ' (하한 없음)'} · 0 % 미만 = E · 회색 = 값 없음
+        0…100 % · C {fmt(c, 0)} / B {fmt(b, 0)} / A {fmt(a, 0)}{q.limits ? '' : ' (하한 없음)'} · 0 % 미만 = 허용 상자 밖 · 회색 = 값 없음
       </span>
     );
   }
