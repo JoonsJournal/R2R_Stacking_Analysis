@@ -12,6 +12,9 @@ Steps, each with OK / 실패 and what to do when it fails:
   4 rows in the last hour / day     (NOLOCK; equipments and models of the last day)
   5 one sample bar                  (camera count, ENABLE share per channel, AB_STACK, TOTAL_LAYER —
                                      configuration values only, no measured values are printed)
+  6 camera OFF pattern              (bars of the last hour — of the last row's hour when that is empty —
+                                     with a camera OFF for the whole bar / for some layers only / none,
+                                     per channel; counts only: is a per-layer refit needed?)
 `--columns` (a new site, e.g. 필리핀): after steps 1–2, the table's columns and types and a proposed
 `columns:` block for sites.yaml (printed, never written).
 Exit code = number of the first failed step (0 = all OK, 10 = sites.yaml unreadable / no such site). The password is never printed: errors are
@@ -192,6 +195,52 @@ def columns_report(site_id: str, config_dir: Path, out=None) -> int:
     r.line(f"    fp: {{count: {max(fps) if fps else '??'}}}   # FP 채널 {', '.join(f'FP{i}' for i in fps) or '없음'}")
     r.line("고친 뒤: python -m barshape.dbcheck " + site_id)
     return 0
+
+
+def off_patterns(cur, s: sites.Site, t_from: datetime, t_to: datetime) -> dict:
+    """Camera OFF pattern of the bars (EquipmentName, Roll, BAR_NO) with rows in [t_from, t_to), counted in
+    SQL (no measured value leaves the server): per channel, a camera exists when ENABLE was 1 or a value
+    was not 0 (dbsource.normalize); OFF for the whole bar = exists and ENABLE never 1; for some layers =
+    some rows ENABLE 0. {bars, whole, partial, none, channels: {FPi: (whole, partial)}} — a bar with both
+    kinds counts in both."""
+    eq, roll, bar, tm = (query.ident(s.col(k)) for k in ("equip_name", "roll", "bar_no", "time"))
+    parts = []
+    fps = s.fp_columns()
+    for i, dx, dy, en in fps:
+        e, x, y = query.ident(en), query.ident(dx), query.ident(dy)
+        parts.append(f"SUM(CASE WHEN {e} = 1 THEN 1 ELSE 0 END) AS en{i}, "
+                     f"SUM(CASE WHEN ISNULL({x}, 0) <> 0 OR ISNULL({y}, 0) <> 0 THEN 1 ELSE 0 END) AS nz{i}")
+    sql = (f"SELECT COUNT(*) AS n, {', '.join(parts)} FROM {query.table(s)} WHERE {tm} >= %s AND {tm} < %s "
+           f"GROUP BY {eq}, {roll}, {bar}")
+    query.assert_nolock(sql)
+    cur.execute(sql, (t_from, t_to))
+    rows = cur.fetchall()
+    out = {"bars": len(rows), "whole": 0, "partial": 0, "none": 0, "channels": {f"FP{i}": [0, 0] for i, *_ in fps}}
+    for r in rows:
+        n = int(r[0])
+        whole = partial = False
+        for j, (i, *_) in enumerate(fps):
+            en_, nz = int(r[1 + 2 * j] or 0), int(r[2 + 2 * j] or 0)
+            if not (en_ or nz):
+                continue  # no such camera on this unit
+            if en_ == 0:
+                out["channels"][f"FP{i}"][0] += 1
+                whole = True
+            elif en_ < n:
+                out["channels"][f"FP{i}"][1] += 1
+                partial = True
+        out["whole"] += whole
+        out["partial"] += partial
+        out["none"] += not (whole or partial)
+    return out
+
+
+def off_lines(r: "Report", o: dict, span: str) -> None:
+    r.ok(6, "카메라 OFF 패턴", f"{span} bar {o['bars']}개: OFF 가 bar 전체 층 {o['whole']} · 일부 층만 {o['partial']} · OFF 없음 {o['none']}")
+    ch = [f"{k} 전체 {w} / 일부 {p}" for k, (w, p) in o["channels"].items() if w or p]
+    r.line(f"    채널별: {' · '.join(ch) if ch else 'OFF 없음'}")
+    if o["partial"]:
+        r.line("    일부 층만 OFF 인 bar 는 그 층이 로드에서 빠집니다(계산 제외) — 층 단위 재적합 검토 대상")
 
 
 def check(site_id: str, config_dir: Path, out=None) -> int:
@@ -375,6 +424,11 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
             r.line("    마진율 재현: 비교할 DB 값(L/W_Margin1~6·L/W_MARGIN) 없음")
         for w in raw.warnings[:5]:
             r.warn(w)
+
+        # 6 camera OFF pattern of the last hour's bars (of the last row's hour when the last hour is empty)
+        t1 = now if h.rows else last
+        o = off_patterns(cur, s, t1 - timedelta(hours=1), t1 + timedelta(seconds=1) if not h.rows else t1)
+        off_lines(r, o, f"최근 1시간({t1 - timedelta(hours=1):%m-%d %H:%M}~{t1:%H:%M}{'' if h.rows else ', 마지막 행 기준'})")
     finally:
         c.close()
     r.line("모든 단계 OK — ① 데이터 로드에서 1시간 미리보기부터 시작하세요")

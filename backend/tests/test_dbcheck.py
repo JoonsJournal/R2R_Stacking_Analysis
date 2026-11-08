@@ -51,8 +51,9 @@ def test_seed_db_passes_every_step_and_never_prints_the_password(tmp_path, monke
     monkeypatch.setenv("R2R_DB_PW_TEST", _password())
     code, out = _run("test", tmp_path)
     assert code == 0, out
-    for n in range(1, 6):
+    for n in range(1, 7):
         assert f"[{n}]" in out and "OK" in out.split(f"[{n}]")[1].split("\n")[0]
+    assert "카메라 OFF 패턴" in out and "마지막 행 기준" in out  # the seed's last hour is in the past
     assert "카메라 6대" in out and "AB_STACK_X/Y = 0 / 1467 → Y 적층" in out and _password() not in out
     assert "마진율 재현(회사 공식, Y 방향)" in out and "GRADE 일치율 100.0%" in out
     # 2: the server version by name, the encryption policy; 3: every index, the three the loader leans on
@@ -163,3 +164,26 @@ def test_the_read_account_sees_the_indexes_of_its_table(tmp_path, monkeypatch):
     code, out = _run("reader", tmp_path)
     assert code == 0, out
     assert "암호화 확인 불가(권한 없음 — 참고)" in out and "인덱스 5개:" in out and out.count(": 있음 (") == 3
+
+
+@needs_db
+def test_off_patterns_count_whole_and_partial_bars_per_channel(tmp_path, monkeypatch):
+    """Seed: SEQ5 roll R-011 bar 2 has FP2 OFF for the whole bar, R-013 bar 3 FP4 OFF for layers 51–60;
+    4-camera units have no FP5 / FP6 (not counted as OFF). Counts only — no measured value."""
+    from datetime import datetime
+    from barshape.dbsource import conn, sites
+    seeded()
+    site_yaml(tmp_path)
+    monkeypatch.setenv("R2R_DB_PW_TEST", _password())
+    s = sites.with_password(next(x for x in sites.load(tmp_path)[0] if x.id == "test"), tmp_path)
+    c, _ = conn.connect(s.target)
+    try:
+        cur = c.cursor()
+        o = dbcheck.off_patterns(cur, s, datetime(2026, 11, 2), datetime(2026, 11, 5))
+        day2 = dbcheck.off_patterns(cur, s, datetime(2026, 11, 3), datetime(2026, 11, 4))
+    finally:
+        c.close()
+    assert o["channels"]["FP2"][0] == 1 and o["channels"]["FP4"][1] == 1
+    assert o["whole"] == 1 and o["partial"] == 1 and o["none"] == o["bars"] - 2
+    assert o["channels"]["FP5"] == [0, 0] and o["channels"]["FP6"] == [0, 0]
+    assert day2["whole"] == day2["partial"] == 0 and day2["none"] == day2["bars"] > 0

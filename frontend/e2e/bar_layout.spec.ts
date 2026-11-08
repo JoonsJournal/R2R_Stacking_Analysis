@@ -139,8 +139,10 @@ test.describe('XY fit and perspective', () => {
     await expect(badge).toContainText(`XY ×${fitted} (Bar1 기준 맞춤)`);
     await page.getByRole('button', { name: '×200 기본값으로' }).click();
     await expect(badge).toHaveText(/^XY ×200 · Z ×1$/);
-    // manual change drops the "(맞춤)" note
+    // manual change drops the "(맞춤)" note (typed after the fit has reached the number box)
     await page.getByRole('button', { name: 'XY 맞춤' }).click();
+    await expect(badge).toContainText('기준 맞춤');
+    await expect(page.locator('#xy')).not.toHaveValue('200');
     await page.locator('#xy').fill('150');
     await page.locator('#xy').press('Enter');
     await expect(badge).toHaveText(/^XY ×150 · Z ×1$/);
