@@ -69,11 +69,10 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   const [speed, setSpeed] = useState(1);
   // same calculation reference as ④ (per-viewer view setting, shared selector)
   const ref = useUI((s) => s.ref);
-  const refN = useUI((s) => s.refN);
   const viewReady = useUI((s) => s.viewReady);
   const [data, err, , retry] = useAsync(() => (!viewReady ? new Promise<never>(() => {})
-    : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, mode, ref, refN)))),
-  [eq, product, rolls.join('|'), param, mode, ref, refN, viewReady]);
+    : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, mode, ref)))),
+  [eq, product, rolls.join('|'), param, mode, ref, viewReady]);
   useEffect(() => { setIdx((i) => Math.min(i, Math.max(0, rolls.length - 1))); }, [rolls.length]);
   useEffect(() => { if (view === 'diff' && rolls.length !== 2) setView('side'); }, [rolls.length, view]); // eslint-disable-line react-hooks/exhaustive-deps
 

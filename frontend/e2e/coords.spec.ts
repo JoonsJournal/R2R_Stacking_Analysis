@@ -1,5 +1,5 @@
 // ④ coordinate modes on a file dataset (D2 2.3, fixture scripts/e2e_fixture.py): [Datum 상대좌표 | 실제 좌표 | 둘 다]
-// sit next to the Datum N; the camera table has the four corner cameras and no margin columns; 실제 좌표
+// sit next to the Datum N=20 chip; the camera table has the four corner cameras and no margin columns; 실제 좌표
 // shows the CSV values, draws the 3D stack at each camera Datum and the t(z) columns as the actual centre;
 // the indices never change with the mode.
 import { expect, test } from '@playwright/test';
@@ -10,7 +10,7 @@ test('file bar: the selector, the camera table and the modes; the indices stay t
   await page.goto(`${BAR}?layer=60`);
   const sel = page.getByTestId('ref-select');
   await expect(sel.getByRole('button')).toHaveText(['Datum 상대좌표', '실제 좌표', '둘 다']); // the only buttons
-  await expect(sel.locator('input')).toHaveCount(1);
+  await expect(sel.locator('input')).toHaveCount(0);
   await expect(sel.getByRole('button', { name: '실제 좌표' })).toHaveAttribute('title', /FP 값 그대로 — 카메라 이미지 중심 기준, 카메라 설치 오프셋 포함/);
   const ct = page.getByTestId('cam-table');
   await expect(ct.getByTestId('cam-row')).toHaveCount(4);
@@ -53,7 +53,7 @@ test('the parity offset error is the common-reference value (as rc3 / ②③), l
   const u = encodeURIComponent('E2E|P1|20261023T080000|Bar1|S1');
   const a = (await (await request.get(`/api/bar?dataset=${ds}&uid=${u}`)).json()).features.parity_offset_error_um;
   const b = (await (await request.get(`/api/bar?dataset=${ds}&uid=${u}&n=60`)).json()).features.parity_offset_error_um;
-  expect(a).toBe(b); // N does not move it
+  expect(a).toBe(b); // the API's n (tests / development only) does not move it
   await expect(row).toContainText(`${a.toFixed(2)} µm`);
 });
 

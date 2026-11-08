@@ -143,7 +143,7 @@ export function DetailIndices({ detail }: { detail: BarDetail }) {
           <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
           {/* the odd/even stagger is designed (removed before every index): its deviation is only a number here */}
           <tr data-testid="stagger-deviation"
-            title="공통 기준(bar 중앙값)으로 로드 때 계산한 값 — ②③·rc3 와 같다. 짝수층 − 홀수층 변위의 차에서 설계 홀짝 오프셋을 뺀 나머지(전체 층). Datum 은 홀짝을 따로 빼므로 이 값을 흡수한다 — 처음 N층만 쓰는 '설계 엇갈림 대비 편차(처음 N층)' 는 지수 카드 위에 (전체 층 모드에서만)">
+            title="공통 기준(bar 중앙값)으로 로드 때 계산한 값. 짝수층 − 홀수층 변위의 차에서 설계 홀짝 오프셋을 뺀 나머지(전체 층). Datum 은 홀짝을 따로 빼므로 이 값을 흡수한다 — 처음 20층만 쓰는 '설계 엇갈림 대비 편차(처음 20층)' 는 지수 카드 위에 (전체 층 모드에서만)">
             <td>홀짝 오프셋 오차(공통 기준)</td>
             <td>{detail.mode !== 'all' ? '—' : `${fmt(num(f, 'parity_offset_error_um'), 2)} µm (Δx ${fmt(num(f, 'parity_offset_error_x_um'), 2)} · Δy ${fmt(num(f, 'parity_offset_error_y_um'), 2)})`}</td>
           </tr>

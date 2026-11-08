@@ -16,7 +16,6 @@ export type CoordMode = 'rel' | 'abs' | 'both';
 
 interface UIState {
   ref: RefKind; // per viewer: URL ?ref= → this browser → dataset default (lib/viewSettings)
-  refN: number | null; // Datum N: layers 1…N, even 4…100 (null = 20)
   ma: number; // moving-average window (odd, 5–201): ④ profile chart MA and 3D colour s̄ / θ
   viewReady: boolean; // ref / n / ma decided for this dataset (screens wait for it: no double fetch)
   exaggeration: number; // ④ XY deviation exaggeration ×1…×500
@@ -53,7 +52,6 @@ interface UIState {
 
 export const useUI = create<UIState>((set) => ({
   ref: 'datum',
-  refN: null,
   ma: 31,
   viewReady: false,
   exaggeration: 200,

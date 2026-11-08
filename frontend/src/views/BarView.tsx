@@ -84,9 +84,9 @@ export default function BarView() {
   const [eqs] = useAsync(() => api.equipments(), []);
   const [detail, err, loading, retry] = useAsync(
     () => (!ui.viewReady ? new Promise<never>(() => {}) // reference / N not decided yet (URL → browser → dataset)
-      : uid ? api.barByUid(uid, ui.ref, ui.refN, ui.viewMode)
-        : api.bar(params.eq ?? '', Number(params.bar), ui.ref, ui.refN, null, ui.viewMode)),
-    [uid, params.eq, params.bar, ui.ref, ui.refN, ui.viewMode, ui.viewReady]);
+      : uid ? api.barByUid(uid, ui.ref, null, ui.viewMode)
+        : api.bar(params.eq ?? '', Number(params.bar), ui.ref, null, null, ui.viewMode)),
+    [uid, params.eq, params.bar, ui.ref, ui.viewMode, ui.viewReady]);
   const eq = detail?.equip_id ?? params.eq ?? '';
   const product = detail?.product ?? null;
   const [list, listErr] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
@@ -133,7 +133,7 @@ export default function BarView() {
       : colorValues(detail.layers, ui.layerColor, ui.ma)), [detail, ui.layerColor, ui.ma]);
   // playback cards: the backend's indices of the first k layers, the same estimator as the static cards
   // (at the last layer they are the static values)
-  const [prefix] = useAsync(() => (detail ? api.barPrefix(detail.uid, ui.refN) : new Promise<never>(() => {})), [detail?.uid, ui.refN]);
+  const [prefix] = useAsync(() => (detail ? api.barPrefix(detail.uid, null) : new Promise<never>(() => {})), [detail?.uid]);
   const cum = useMemo(() => cumulativeFromPrefix(prefix ?? null, n), [prefix, n]);
   const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
   // camera OFF for the bar (lib/camoff): only the 3D drawing follows the mode
@@ -227,7 +227,7 @@ export default function BarView() {
               <span className="seg" role="group" aria-label="층 선택" style={{ marginLeft: 'auto' }}>
                 {MODE_LABELS.map(([m, l]) => <button key={m} type="button" className={ui.viewMode === m ? 'on' : ''} onClick={() => ui.set({ viewMode: m })}>{l}</button>)}
               </span>
-              <RefSelect nLayers={n} compact coord />
+              <RefSelect compact coord />
               <select className="select sm" aria-label="색" value={ui.layerColor} onChange={(e) => ui.set({ layerColor: e.target.value as LayerColor })}>
                 {COLOR_LABELS.map(([c, l]) => <option key={c} value={c}>색 = {l}</option>)}
               </select>

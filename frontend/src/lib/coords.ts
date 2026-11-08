@@ -10,7 +10,7 @@ import type { ParityOffset } from './geometry';
 import type { Pt } from './stats';
 
 export const COORD_MODES: [CoordMode, string, string][] = [
-  ['rel', 'Datum 상대좌표', 'd = 실제 좌표 − Datum(그 층 홀짝의 처음 N층 평균). 지수·회전·배율은 모드와 무관하게 항상 Datum 기준'],
+  ['rel', 'Datum 상대좌표', 'd = 실제 좌표 − Datum(그 층 홀짝의 처음 20층 평균). 지수·회전·배율은 모드와 무관하게 항상 Datum 기준'],
   ['abs', '실제 좌표', 'DB(또는 파일)의 FP 값 그대로 — 카메라 이미지 중심 기준, 카메라 설치 오프셋 포함. 지수·회전·배율은 모드와 무관하게 항상 Datum 기준'],
   ['both', '둘 다', '실제 좌표·Datum·변위 d 를 모두 표시. 지수·회전·배율은 모드와 무관하게 항상 Datum 기준'],
 ];

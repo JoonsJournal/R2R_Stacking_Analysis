@@ -1,5 +1,5 @@
 // In-app navigation that keeps the viewer's choices. Every internal link goes through here so the
-// dataset (and the per-viewer view settings ref / n / ma) ride along in the URL: a reload, a copied
+// dataset (and the per-viewer view settings ref / ma) ride along in the URL: a reload, a copied
 // link or the sidebar shows the same thing. Navigation is always client-side (router), never a
 // full page load.
 import { useCallback } from 'react';
@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { currentDataset } from '../api';
 
 /** URL keys carried from page to page (everything else belongs to one screen). */
-export const STICKY = ['dataset', 'ref', 'n', 'ma', 'coord', 'off'] as const;
+export const STICKY = ['dataset', 'ref', 'ma', 'coord', 'off'] as const;
 
 export function withSticky(to: string, search: string = window.location.search): string {
   const [path, query = ''] = to.split('?', 2);
