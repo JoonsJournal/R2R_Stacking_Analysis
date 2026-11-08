@@ -173,6 +173,8 @@ rc1·rc2:
 
 0. **v0.5.0-rc3 회사 테스트(부산 DB)**: CI 결제 문제가 풀리고 rc3 를 낸 뒤 [COMPANY_TEST.md](COMPANY_TEST.md) v3. 결과(4절 양식)로 연결 수 기본값·하루 행 수 상한·`[확인필요]` 3건을 정한다. main 병합은 사용자 승인 후.
 
+0-a. **테스트 DB 경합 (2026-11-08, feat/datum-ui)**: pytest 와 e2e 를 동시에 돌리면 e2e `db_load.spec.ts` 의 "로드 후 자동 이동" 검사가 공용 테스트 DB(Docker r2r-mssql :11433) 경합으로 간헐 실패한다(따로 돌리면 통과). e2e 전용 DB(또는 테이블)를 분리하거나, make 타깃에서 pytest → e2e 를 직렬로 실행한다.
+
 1. 회사 PC 에서 rc4 를 새 폴더에 풀어 다시 테스트하고 결과를 반영한다. 실행 전 배너의 **프로젝트 폴더·데이터 폴더**를 확인한다(run.bat·태스크가 같은 폴더인지). 문제가 생기면 화면의 요청 ID 와 `data/logs/api.log` 를 받는다.
    - `inspect --header` / `--rows` 출력으로 D1 1-a `[확인필요]`(밑줄 뒤 공백, StackTime 형식, 행 끝 쉼표)를 확정한다.
    - 로드 소요 시간을 기록한다(목표 30 s, GitHub Windows 러너에서는 합성 61파일에 48 s).
