@@ -97,7 +97,7 @@ DB 행의 값으로 회사 계산을 다시 해서 DB 값과 비교한다(지수
 | GRADE | MARGIN ≥ A → 1(A), ≥ B → 2, ≥ C → 3, 아니면 4(D) — MARGIN 이 음수여도 D(D3). A·B·C = 행의 등급 하한. 5(E, 경사 불량)는 규칙이 없어 비교에서 빼고, 우리 계산은 E 를 내지 않는다 |
 | 허용 상자 밖 | 점별 마진율 < 0 인 점이 있는 층(`outside`). GRADE 와 따로 표시 |
 
-- **1~20층이 없는 bar** (시각으로 자른 기간의 첫 bar: 앞부분이 기간 밖)는 Datum 을 만들 수 없어 우리 계산이 비어 있다. 비교에서도 빠진다. 앞 시간대를 추가 로드하면 bar 가 이어 붙어 계산된다. 회사 규모 3시간 시드에서는 730 bar 중 117 bar 가 이 경우였다.
+- **1~20층이 없는 bar** (시각으로 자른 기간의 첫 bar: 앞부분이 기간 밖)는 Datum 을 만들 수 없어 우리 계산이 비어 있다. 비교에서도 빠진다. 기준은 "세그먼트에 1층이 있는가" 다(`margin.datum`, rc5 — 2단계 직후 이 bar 들을 일부 층의 Datum 으로 계산해 회사 규모 시드에서 p95 286 %p · GRADE 72 % 로 나빴던 것을 고침, `test_consistency.py::test_the_load_reproduces_the_company_margin`). 앞 시간대를 추가 로드하면 bar 가 이어 붙어 계산된다. 회사 규모 3시간 시드에서는 730 bar 중 117 bar 가 이 경우였다.
 - 보존: 로드 때 우리 값(점별 `l_calc1~6`·`w_calc1~6`, `margin_calc`, `grade_calc`, `outside`)을 DB 값 옆에 층 데이터로, bar 마다 재현 통계(`margin_variant`·`margin_err_median`·`margin_grade_match` …)를 bar 지수 옆에 저장한다(D1 §15-5). 항상 공식 N=20 이다. content_hash 에는 들어가지 않는다.
 - 표시: ④ 층 상세 "마진율 (%) — 우리 계산 | DB 값" 표(점마다 L·W, MARGIN, GRADE — 우리 A–D, DB A–E).
   - 차이가 0.01 %p 를 넘으면 표시한다.

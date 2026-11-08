@@ -4,15 +4,45 @@
 
 **회사 확인 테스트 절차·결과 보고 양식·다음 작업: [COMPANY_TEST.md](COMPANY_TEST.md)**
 
-기준 시점: 2026-11-08 (v0.5.0-rc4 릴리스, `feat/db-source`)
+기준 시점: 2026-11-08 (v0.5.0-rc5 릴리스 준비, `feat/datum-ui`)
+
+## feat/datum-ui → v0.5.0-rc5 (2026-11-08): 화면 간 일관성 #1~#17
+
+rc4(`feat/db-source`) + `feat/cache` 를 병합한 위에서 일관성 조사 17건을 고쳤다(계획: 0 병합 → 1 용어집 → 2 계산 통합 → 3 설정 통합 → 4 표시 통일 → 5 검증). main 병합 안 함.
+
+| # | 불일치 (조사) | 처리 | 확인 |
+|---|---|---|---|
+| 1 | ②③ 과 ④ 의 같은 bar·롤 값이 다름(②③ = bar 중앙값, ④ = Datum) | 저장 지수를 회사 Datum N=20 한 벌로(분석 코어 `pipeline.analyze_fp`), R0 는 엔진 내부 | `test_consistency` (b), e2e `consistency.spec` (③ 툴팁 = ④ 카드) |
+| 2 | ③ 매트릭스와 층 히트맵의 기준이 다름 | #1 로 한 벌. 배지 "Datum N=20" 이 모든 화면에 | `test_consistency` (a), e2e |
+| 3 | DB 에서 Scale-profile·BSI·라벨이 ③↔④ 다름, D2 "정확 불변" 오기 | #1 로 해소. D2 2.1 은 DB 실측으로 고친 뒤 탐색 N 자체를 제거 | D2 2.1, `test_consistency` |
+| 4 | N 을 바꾸면 ④ 일부만 바뀜 | Datum N 20 고정(탐색 N 제거), 마진·GRADE 도 N=20 저장값 | e2e `reference.spec` |
+| 5 | GRADE 규칙 둘(표 D, 화면 E) | 계산 GRADE A~D(음수도 D), E 는 DB 만, 마진율 < 0 = "허용 상자 밖" | vitest `grade`, pytest `test_margin`, e2e `db_bar` |
+| 6 | 홀짝 판정 둘(LAYER_NAME / 층 번호) | 정규화가 `odd` 열 저장, 모든 계산·화면이 그 열 | pytest `test_db_normalize`, `test_consistency` |
+| 7 | ① 마진 재현과 ④ 의 대상 행이 다름 | 재현을 세그먼트 단위 코어 결과로. 1층 없는 세그먼트는 계산 안 함(5단계에서 찾은 회귀 수정) | `test_consistency::test_the_load_reproduces_the_company_margin` (회사 규모 p95 0.0005 %p, GRADE 99.9 %) |
+| 8 | ④ 카메라 표·3D 가 LOO 전 값과 섞음, 이동 중앙값 vs Datum 평균 | `bar_cams` 의 d = 엔진 d, Datum = 평균 | pytest `test_db_load_api` |
+| 9 | 재생 누적 지수가 화면 계산(다른 추정식) | `GET /bar/prefix` — 같은 추정식, 끝 = 정지 카드 | `test_consistency` (d), 성능 0.15 s |
+| 10 | 홀짝 보기 ③(비우기)·④(재계산) 다른 키·뜻 | 설정 `parity` 하나: 지수는 그 홀짝, 그림은 다른 홀짝 흐리게, ③④ 유지 | e2e `settings`·`consistency` |
+| 11 | s̄ 고정 범위 셋, ④ 조절 불가, ② 가 ③ 범위 무시 | 표시 범위 표 하나(`app/display.json`), ④ [자동 \| 고정], ② 가 ③ 모드·반전 | vitest `analysisSettings` |
+| 12 | 이동평균 s̄ 와 층값 s̄ 같은 이름 | "배율 s̄ (n층 이동평균)" / "(층값)" | e2e `db_bar`·`coords` |
+| 13 | 색 램프·CD 색·값 없음 색·풀링 방향·비교색·형상색 | `lib/palette.ts` = `tokens.css`, 층 상세 축 이름 | vitest `palette`, e2e `glossary` |
+| 14 | 용어 제각각 | `docs/GLOSSARY.md`, 화면 문구 적용 | e2e `glossary.spec` (①②③④ 금지어 0) |
+| 15 | 쓰지 않는 `/heatmap`·`tileColor` | 삭제 | pytest·e2e |
+| 16 | 설정 저장 방식 제각각, 단면 URL 없음, 경계 두 곳 | `lib/analysisSettings` 한 방식(URL → 브라우저 → 기본값), 단면 URL, 경계는 `db.form.<site>` | e2e `bar_layout`·`settings` |
+| 17 | 180분·20분·t 값이 여러 곳 | `GET /settings` 하나, 화면 대체값 없음 | pytest `test_settings_come_from_one_place_each` |
+
+- 같은 값 대조(`backend/tests/test_consistency.py`, 1e-9 · 히트맵은 표시 반올림): DB 시드 3일(4·5·6 카메라, OFF bar 전체·10층, Y·X 적층) · 회사 규모 30분(Y·X·없음) · 파일 데이터셋 — 모두 녹색.
+- 성능(Docker 회사 규모, 캐시 끔, `scripts/bench_consistency.py`): 1시간 로드 11.0 s(rc4 10.6 s, +3.7 %) · ④ bar 열기 0.07 s · ③ 히트맵 31 bar 0.25 s · 재생 누적 0.15 s.
+- rc4 대비 저장 지수(같은 입력): Tilt·Bow·Zigzag 같음(1e-14), Twist p95 0.02 µrad/층, Overlap p95 1e-4, BSI p95 0.013, 라벨 DB 49 bar 중 1건(경계값).
+- 스크린샷: `screenshots/15_rc5_roll_badges.jpg`(③ 매트릭스·층 히트맵 배지), `16_rc5_bar_badges_margin.jpg`(④ 같은 배지·마진 상자).
+- 확인 환경: :8020(API :8022) = 이 worktree. 집 시드 새 데이터셋 `rc5-집-1h`(2019 회사 규모 09시대), `rc5-집-작은시드`(2022 시드 3일).
+
+## rc4 상태 (2026-11-08, `feat/db-source`)
 
 ## feat/cache (2026-11-07, 5단계 — 2026-11-08 feat/datum-ui 에 병합됨)
 
 - `v0.5.0-rc3` 태그에서 갈라진 브랜치. `feat/db-source` 는 rc3 상태로 두고(월요일 버그 수정용), 캐시는 월요일 결과를 본 뒤 병합한다. 태그 없음.
 - 5-1 서버 캐시(10분 조각, 매니페스트 무효화), 5-2 주기 자동 수집(기본 꺼짐). 규칙 D1 §15-8·15-9.
 - 측정(Docker 회사 규모): 1시간 2회차 다운로드 3.3 → 0.3 s · DB 행 56,608 → 0, 1일 2회차 다운로드 94.4 → 3.8 s, 디스크 1일 68.5 MB.
-
-## 지금 상태 (2026-11-08)
 
 **한 줄**: **v0.5.0-rc4 릴리스 완료**(rc3 회귀 2건 수정 + Chrome 권장) → 회사에서 부산 DB 로 테스트(COMPANY_TEST v3, rc4 기준). 다음 작업은 그 결과를 받아서 정한다.
 

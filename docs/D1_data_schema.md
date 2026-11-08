@@ -304,10 +304,10 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 진행 중 롤 | 롤의 마지막 층 시각 ≥ 사이트 현재 시각 − `roll_in_progress_minutes`(20분). 볼 때마다 판정한다(캐시 안 함) → ▷ |
 | NG | 재시작(LAYER_NO 가 되돌아감) = "BarN-NG1" + 이어지는 bar(▲ 표시). 마지막 LAYER_NO ≠ TOTAL_LAYER = 미완(NG·미완). 진행 중 롤의 마지막 bar 는 이름이 "BarN-미완" 이고 롤에 ▷ 가 붙는다 |
 | 층수 기준 | bar 의 TOTAL_LAYER |
-| 홀짝 | LAYER_NAME `'true'` = 홀수 / `'false'` = 짝수. 빈 값('', 부산 약 10 %)·못 읽는 값 → LAYER_NO 홀짝 |
+| 홀짝 | LAYER_NAME `'true'` = 홀수 / `'false'` = 짝수. 빈 값('', 부산 약 10 %)·못 읽는 값 → LAYER_NO 홀짝. **정규화가 층 행마다 `odd` 열로 저장**(rc5)하고, 홀짝을 쓰는 모든 계산·화면이 이 열만 쓴다 |
 | 시간 | Time = 사이트 현지 벽시계(표시 기준). `time_utc` = Time 을 사이트 tz(zoneinfo)로 환산. **OccurredAtUtc 는 DB 기록 시각이라 읽지 않는다** |
 | 카메라 | 채널 있음 = bar 안에서 ENABLE = 1 이 있거나 값이 모두 0 은 아님. 채널 수로 배치 4/5/6(아래). bar 전체에서 ENABLE = 0 = OFF(남은 ≥ 3점으로 적합). 일부 층만 OFF → 그 층 계산 제외. 5·6대의 ML/MR 은 y = 0 |
-| AB 적층 | AB_STACK_Y ≠ 0 → Y 적층, 홀수층 y += AB_STACK_Y. AB_STACK_X ∉ {0, 1} → X 적층, DB 값이 이미 보정됨(그대로). 둘 다 아님 → 적층 방식 없음(부산 약 13 %, 설계 엇갈림 편차 표시 안 함, 마진 방향 자동 판정). 이 포맷은 pattern_nominal 의 홀짝 오프셋을 빼지 않는다 |
+| AB 적층 | AB_STACK_Y ≠ 0 → Y 적층: FP 는 **DB 값 그대로 저장**(rc5, `src.fp_raw`)하고, 엔진이 홀수층 설계 오프셋 (0, −AB_STACK_Y) 로 보정한다(rc4 의 '홀수층 y += AB_STACK_Y' 와 같은 결과). AB_STACK_X ∉ {0, 1} → X 적층, DB 값이 이미 보정됨(그대로). 둘 다 아님 → 적층 방식 없음(부산 약 13 %, 설계 엇갈림 편차 표시 안 함, 마진 방향 자동 판정). 이 포맷은 pattern_nominal 의 홀짝 오프셋을 빼지 않는다 |
 
 카메라 배치(설계 위치 = 레버 암 a, b 의 부호, 가운데는 (∓a, 0)):
 
@@ -324,7 +324,7 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 | 이어 붙이기 | 데이터셋은 원래 행(`db_rows`)을 보관한다. 로드하면 새 행 ∪ 같은 키(설비·코드·BAR_NO)의 보관 행을 함께 정규화한다 → 로드 순서와 무관(1→2→3 / 2→1→3 / 3→2→1 이 3시간 한 번과 같음, `test_db_stitch.py`) |
 | 결과 | 신규 / 갱신(행이 늘어난 bar 교체) / 중복 건너뜀. 같은 1시간 재추가 = 신규 0 · 갱신 0 |
 | 대상 | 기본 = 이 브라우저가 그 사이트에서 마지막으로 로드한 데이터셋(없으면 새로). 칩에 "→ 추가 대상" |
-| 거부 | 파일 데이터셋 / 다른 사이트 / schema < 2 / 엔진 버전 다름 |
+| 거부 | 파일 데이터셋 / 다른 사이트 / schema < 3(rc4 이전 — ① 에 "다시 로드 필요", 서버 캐시가 있으면 다시 로드해도 DB 를 다시 읽지 않음) / 엔진 버전 다름 |
 | 경고 | 없던 모델은 경고 1줄(막지 않음). 추가 대상 ≠ 화면 데이터셋이면 확인 |
 | 기록 | 로드마다 요약을 `<데이터셋>/loads.json` 에 저장(① 최근 로드). rc2 데이터셋은 식별자·저장 형식이 달라 병합을 거부한다 → rc3 에서 새로 로드 |
 
@@ -332,13 +332,13 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 
 | 항목 | 규칙 |
 |---|---|
-| 기준 | DB 데이터셋 기본 = 회사 Datum(D2 2.1): 홀짝별 1~20층 평균. 이 브라우저에 저장한 선택이 있으면 그것이 먼저 |
-| 마진율 | D2 2.2: 점별 L/W 마진율, MARGIN(누적 최소), GRADE A–D(A·B·C 하한, E 제외). L·W = 행의 L_MARGIN·W_MARGIN |
-| 1~20층 없는 bar | 시각으로 자른 첫 bar 는 회사 Datum·우리 마진율이 비어 있을 수 있다. 앞 시간대를 추가 로드하면 채워진다 |
+| 기준 | 회사 Datum N=20 하나(D2 2.1): 홀짝별 1~20층 평균. 저장 지수(②③·풀링·타임라인)와 ④ 가 모두 이 값이다(rc5). 다른 N 은 쓰지 않는다 |
+| 마진율 | D2 2.2: 점별 L/W 마진율, MARGIN(누적 최소), GRADE A–D(A·B·C 하한, 음수도 D, E 는 DB 만), 마진율 < 0 = `outside`(허용 상자 밖). L·W = 행의 L_MARGIN·W_MARGIN. 로드 때 **세그먼트마다**(재시작 분리 뒤) 엔진이 계산해 저장하고, ① 마진율 재현은 그 결과의 요약이다 |
+| 1~20층 없는 bar | 시각으로 자른 첫 bar(1층이 기간 밖)는 우리 마진율·MARGIN·GRADE 가 비고 재현 비교에서 빠진다. 앞 시간대를 추가 로드하면 채워진다 |
 | 층 컬럼 (DB 값) | db_index, time_utc, first_layer, margin, w_margin, l_margin, grade_a/b/c, l_margin1~6, w_margin1~6, grade(층 데이터 기본 컬럼) |
-| 층 컬럼 (우리 계산) | margin_calc, grade_calc, l_calc1~6, w_calc1~6 |
+| 층 컬럼 (우리 계산) | odd, d_FPn_x/y(쓰는 카메라 전부의 Datum 변위), margin_calc, grade_calc(1~4), outside, l_calc1~6, w_calc1~6 |
 | 세그먼트 | `roll_db`, `src`(source·site·layout·ab_stack·stacking·total_layer·cam_off·cam_off_layers·db_index 범위·rows·margin_variant) |
-| 데이터셋 정보 | `schema_version = 2`, `source = db`, `site`, `tz`, `uploads[]` |
+| 데이터셋 정보 | `schema_version = 3`(rc5: 원값 FP·`odd` 열), `source = db`, `site`, `tz`, `uploads[]`, `needs_reload`(3 미만) |
 
 ### 15-6. 인덱스 (회사 테이블, `schema.INDEXES`)
 
