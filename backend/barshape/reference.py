@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 
@@ -61,7 +63,8 @@ def datum_parts(d: np.ndarray, layer_idx: np.ndarray, n: int | None = None) -> t
     li = np.asarray(layer_idx)
     first = li <= m
     odd, even = first & (li % 2 == 1), first & (li % 2 == 0)
-    with np.errstate(all="ignore"):
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # an all-NaN point (camera off): its Datum is NaN
         mo = np.nanmean(d[odd], axis=0, keepdims=True) if odd.any() else np.zeros((1, *d.shape[1:]))
         me = np.nanmean(d[even], axis=0, keepdims=True) if even.any() else np.zeros((1, *d.shape[1:]))
     return mo, me, int(odd.sum()), int(even.sum())

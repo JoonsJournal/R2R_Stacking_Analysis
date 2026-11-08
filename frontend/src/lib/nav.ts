@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { currentDataset } from '../api';
 
 /** URL keys carried from page to page (everything else belongs to one screen). */
-export const STICKY = ['dataset', 'ref', 'n', 'ma', 'coord'] as const;
+export const STICKY = ['dataset', 'ref', 'n', 'ma', 'coord', 'off'] as const;
 
 export function withSticky(to: string, search: string = window.location.search): string {
   const [path, query = ''] = to.split('?', 2);

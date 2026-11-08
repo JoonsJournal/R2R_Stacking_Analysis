@@ -214,10 +214,12 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
   const marginV = k == null || !mg ? null : mg.margin_db[k] ?? mg.margin_calc[k] ?? null;
   // what is drawn: the four engine corners (d = engine displacement, LOO / OFF-estimated included) and
   // the side-middle cameras of 5 / 6-camera DB bars (d from the camera table)
+  // a camera OFF for the whole bar is drawn below by the OFF display mode (lib/camoff), not here
   const marks: { key: string; channel: string; label: string; pos: Pt; d: Pt | null; color: string; mid: boolean }[] = pos.map((p, i) => ({
-    key: `c${i}`, channel: nom.corners[i]?.channel ?? '', label: cornerLabel(nom, i) + (offCorner(i) ? ' OFF·추정' : ''), pos: p,
+    key: `c${i}`, channel: nom.corners[i]?.channel ?? '', label: cornerLabel(nom, i), pos: p,
     d: d ? d[i] : null, color: i === oc ? '#6B7280' : CORNER_COLORS[i], mid: false,
-  }));
+  })).filter((_, i) => !offCorner(i));
+  const offMode = useUI((s) => s.offMode);
   for (const p of cs?.points ?? []) {
     if (p.corner !== 'mid' || cams?.points.find((q) => q.channel === p.channel && q.off)) continue;
     const dd: Pt | null = k != null && p.dx[k] != null && p.dy[k] != null ? [p.dx[k]!, p.dy[k]!] : null;
@@ -298,12 +300,35 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
           );
         })}
         {cams && cams.points.filter((p) => p.off).map((p) => {
-          // DB bar: a camera off for the whole bar
+          // DB bar: a camera OFF for the whole bar, drawn by the OFF display mode — never in any calculation
           const x = (p.xy_um[0] / nom.a_um) * S, y = (-p.xy_um[1] / nom.b_um) * S;
+          const ci = nom.corners.findIndex((c) => c.channel === p.channel);
+          const name = ci >= 0 ? cornerLabel(nom, ci) : p.channel;
+          const right = x > 0, lx = x + (right ? 8 : -8), anchor = right ? 'start' : 'end';
+          const cross = (cx: number, cy: number, op: number) => (
+            <path d={`M${cx - 5},${cy - 5}L${cx + 5},${cy + 5}M${cx - 5},${cy + 5}L${cx + 5},${cy - 5}`} stroke="#9AA3AF" strokeWidth={2} opacity={op} />
+          );
+          const cp = camOf(p.channel);
+          const raw = k != null && cp && cp.x[k] != null && cp.y[k] != null ? [cp.x[k]!, cp.y[k]!] as Pt : null;
+          if (offMode === 'raw' && raw) {
+            // the DB value (junk while off) on the drawing's scale, clipped to the panel
+            let ex = raw[0] * arrowScale, ey = -raw[1] * arrowScale;
+            const len = Math.hypot(ex, ey), cap = S * 0.9, clipped = len > cap;
+            if (clipped) { ex *= cap / len; ey *= cap / len; }
+            return (
+              <g key={p.channel} data-testid="fp-off" data-mode="raw">
+                <title>{`${name} OFF — DB 값 그대로 (${fmt(raw[0], 1)}, ${fmt(raw[1], 1)}) µm. 계산(지수·Datum·마진율)에서는 제외`}</title>
+                <line x1={x} y1={y} x2={x + ex} y2={y + ey} stroke="#9AA3AF" strokeWidth={1.5} strokeDasharray="3 2" />
+                {cross(x + ex, y + ey, 1)}
+                <text x={lx} y={y + 4} fontSize={10} textAnchor={anchor} fill="#6B7280">{p.channel} OFF 실제 ({fmt(raw[0], 0)}, {fmt(raw[1], 0)}){clipped ? ' · 축척 밖' : ''}</text>
+              </g>
+            );
+          }
           return (
-            <g key={p.channel} data-testid="fp-off">
-              <path d={`M${x - 5},${y - 5}L${x + 5},${y + 5}M${x - 5},${y + 5}L${x + 5},${y - 5}`} stroke="#9AA3AF" strokeWidth={2} />
-              <text x={x + (x < 0 ? -8 : 8)} y={y + 4} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#9AA3AF">{p.channel} OFF</text>
+            <g key={p.channel} data-testid="fp-off" data-mode={offMode}>
+              <title>{`${name} OFF — ${offMode === 'zero' ? '설계 위치(변위 0,0)에 고정' : '3D 는 나머지 카메라로 추정한 위치'}. 계산(지수·Datum·마진율)에서는 제외`}</title>
+              {offMode === 'zero' ? <circle cx={x} cy={y} r={4} fill="#9AA3AF" opacity={0.45} /> : cross(x, y, 0.5)}
+              <text x={lx} y={y + 4} fontSize={10} textAnchor={anchor} fill="#9AA3AF">{p.channel} OFF{offMode === 'zero' ? ' (0,0)' : ci >= 0 ? '·추정' : ''}</text>
             </g>
           );
         })}
@@ -366,9 +391,14 @@ function CamTable({ cams, mg, k, layerNo }: { cams: CamSeries; mg: MarginSeries 
               <tr key={r.channel} data-testid="cam-row" title={`${r.channel} ${r.corner === 'mid' ? '중간' : r.corner}`}>
                 <td>{r.channel}{r.corner === 'mid' ? '' : ` ${r.corner}`}</td>
                 <td className={cls(strong.actual)} data-testid="cam-actual">{xy(r.actual)}</td>
-                <td className={cls(strong.datum)}>{xy(r.datum)}</td>
-                <td className={cls(strong.d)} data-testid="cam-d">{xy(r.d, 2)}</td>
-                {margin && (
+                {r.off ? <td colSpan={2} className="dim" data-testid="cam-off" title="bar 전체 ENABLE = 0 — 실제 = DB 값(쓰레기값), 지수·Datum·마진율 계산에서 제외">OFF — 계산 제외</td> : (
+                  <>
+                    <td className={cls(strong.datum)}>{xy(r.datum)}</td>
+                    <td className={cls(strong.d)} data-testid="cam-d">{xy(r.d, 2)}</td>
+                  </>
+                )}
+                {margin && r.off && <td colSpan={5} className="dim">OFF — 계산 제외</td>}
+                {margin && !r.off && (
                   <>
                     <td className="dim">{fmt(lDb, 3)}</td><td>{ours(r.lCalc, lDb)}</td>
                     <td className="dim">{fmt(wDb, 3)}</td><td>{ours(r.wCalc, wDb)}</td>

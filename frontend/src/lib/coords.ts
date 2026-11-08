@@ -31,7 +31,7 @@ const pair = (a: Num | undefined, b: Num | undefined): [number, number] | null =
 
 export interface CamRow {
   channel: string; corner: CamPoint['corner']; actual: [number, number] | null; datum: [number, number] | null;
-  d: [number, number] | null; lCalc: Num; wCalc: Num;
+  d: [number, number] | null; lCalc: Num; wCalc: Num; off: boolean; // off: OFF for the bar — actual only
 }
 
 /** The camera table of shown layer k (layerNo = its layer number: the Datum of its parity). */
@@ -40,7 +40,7 @@ export function camRows(c: CamSeries, k: number, layerNo: number): CamRow[] {
     const dat = layerNo % 2 === 1 ? p.datum_odd : p.datum_even;
     return {
       channel: p.channel, corner: p.corner, actual: pair(p.x[k], p.y[k]), datum: pair(dat[0], dat[1]),
-      d: pair(p.dx[k], p.dy[k]), lCalc: p.l_pct?.[k] ?? null, wCalc: p.w_pct?.[k] ?? null,
+      d: pair(p.dx[k], p.dy[k]), lCalc: p.l_pct?.[k] ?? null, wCalc: p.w_pct?.[k] ?? null, off: !!p.off,
     };
   });
 }
@@ -62,12 +62,13 @@ export function centreActual(c: CamSeries, n: number): { x: Float64Array; y: Flo
 
 /** Datum of the four engine corners (TL, TR, BR, BL) per parity, for the 3D "실제 좌표" stack: corner =
  *  design arm + Datum (true scale: odd / even stagger and camera offsets) + X · d. Null when a corner
- *  camera has no Datum (off, or the bar is cut at the start). */
+ *  camera has no Datum (the bar is cut at the start); an OFF corner gets 0 (lib/camoff draws it). */
 export function cornerDatums(c: CamSeries): ParityOffset | null {
   const order = ['TL', 'TR', 'BR', 'BL'] as const;
   const even: Pt[] = [], odd: Pt[] = [];
   for (const corner of order) {
     const p = c.points.find((q) => q.corner === corner);
+    if (p?.off) { odd.push([0, 0]); even.push([0, 0]); continue; } // an OFF corner has no Datum (lib/camoff draws it)
     if (!p || p.datum_odd.some((v) => v == null) || p.datum_even.some((v) => v == null)) return null;
     odd.push(p.datum_odd as Pt);
     even.push(p.datum_even as Pt);

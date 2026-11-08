@@ -219,7 +219,7 @@ def _cam_series(uid: str, n: int | None, layer_idx: np.ndarray) -> dict | None:
         return np.where(np.isfinite(v), np.round(v, nd), None).tolist()
     r = lambda v: None if not np.isfinite(v) else round(float(v), 3)  # noqa: E731
     return {"n": c["n"], "variant": c["variant"], "restored_ab_stack": c["restored_ab_stack"],
-            "points": [{"channel": ch, "corner": c["corner"][j], "design_xy": c["design_xy"][j],
+            "points": [{"channel": ch, "corner": c["corner"][j], "design_xy": c["design_xy"][j], "off": bool(c["off"][j]),
                         "x": col(c["actual"], j, 0), "y": col(c["actual"], j, 1), "dx": col(c["d"], j, 0), "dy": col(c["d"], j, 1),
                         "datum_odd": [r(c["datum_odd"][j, 0]), r(c["datum_odd"][j, 1])],
                         "datum_even": [r(c["datum_even"][j, 0]), r(c["datum_even"][j, 1])],

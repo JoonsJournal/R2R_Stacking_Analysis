@@ -59,7 +59,7 @@ export interface BarDetail {
 /** One camera, per shown layer (null = no value): actual = the FP value as in the DB / file, d = actual −
  *  the Datum of the layer's parity; l_pct / w_pct = our margin rates from d (DB bars with L / W). */
 export interface CamPoint {
-  channel: string; corner: 'TL' | 'TR' | 'BR' | 'BL' | 'mid'; design_xy: [number, number];
+  channel: string; corner: 'TL' | 'TR' | 'BR' | 'BL' | 'mid'; design_xy: [number, number]; off?: boolean; // OFF for the whole bar: actual only
   x: (number | null)[]; y: (number | null)[]; dx: (number | null)[]; dy: (number | null)[];
   datum_odd: [number | null, number | null]; datum_even: [number | null, number | null];
   l_pct: (number | null)[] | null; w_pct: (number | null)[] | null;

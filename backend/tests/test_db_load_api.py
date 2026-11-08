@@ -294,6 +294,34 @@ def test_cams_actual_datum_and_d_per_camera(client):
     assert a20["x"] == a40["x"] and a20["datum_odd"] != a40["datum_odd"]
 
 
+def test_cams_of_a_camera_off_for_the_whole_bar(client):
+    """SEQ5 Bar2 (seed): FP2 OFF for the whole bar — it comes with its DB values (junk) and off = True, but
+    no Datum, d or margin rates; the other cameras' values are those of a bar without it."""
+    c, _, _ = client
+    s = _wait(c, c.post("/sites/test/load", json={"from": "2026-11-02T00:00:00", "to": "2026-11-02T23:59:59", "equips": ["SEQ5"],
+                                                   "new_dataset": True, "new_dataset_name": "day1-seq5"}).json()["job_id"])
+    assert s["status"] == "done", s["error"]
+    ds = s["summary"]["dataset_id"]
+    try:
+        _cams_off_checks(c, ds)
+    finally:
+        c.delete(f"/datasets/{ds}")
+
+
+def _cams_off_checks(c, ds):
+    cands = [c.get(f"/bar?dataset={ds}&uid={b['uid']}").json() for b in c.get(f"/equipments/SEQ5/bars?dataset={ds}").json()["bars"]
+             if b["bar_id"] == 2 and b["status"] == "valid"]
+    d = next(x for x in cands if any(p["off"] for p in x["nominal"]["cameras"]["points"]))  # roll R-011
+    pts = {p["channel"]: p for p in d["cams"]["points"]}
+    assert set(pts) == {"FP1", "FP2", "FP3", "FP4", "FP5"}
+    off = pts["FP2"]
+    assert off["off"] and not any(p["off"] for ch, p in pts.items() if ch != "FP2")
+    assert any(v not in (None, 0) for v in off["x"])  # the DB values (junk), not zeros
+    assert off["datum_odd"] == [None, None] and all(v is None for v in off["dx"])
+    assert off["l_pct"] is None or all(v is None for v in off["l_pct"])
+    assert all(v is not None for v in pts["FP1"]["dx"])
+
+
 def test_roll_layers_grade_and_margin_min_and_the_margin_box_inputs(client):
     """③ layer heatmap: grade = the DB GRADE (1–5) else ours, margin_min = min DB L / W_Margin_i of the layer;
     the bar's A / B / C for the colours; BarDetail.margin carries L / W and A / B / C for the ④ boxes."""

@@ -307,6 +307,8 @@ def bar_cams(uid: str, n: int | None, key: str) -> dict | None:
       datum  = mean of actual over the odd / even layers 1…N (company Datum, the layer number's parity)
       d      = actual − the Datum of the layer's parity (= the engine's Datum displacement of that point)
       l_pct / w_pct = our margin rates from d (barshape.margin rule; DB bars with L / W only)
+    A camera OFF for the whole bar comes too (off = True): its actual = the DB value (junk), no Datum, d or
+    rates. (Layers with a camera off for part of the bar are not in the dataset at all.)
     None when the bar has no layer rows (older datasets)."""
     from barshape import reference
     lt = store.data.layers if store.data is not None else None
@@ -322,23 +324,27 @@ def bar_cams(uid: str, n: int | None, key: str) -> dict | None:
     if db:
         nom = nom.for_source(src.get("layout"), design_offset=False)
     active = [c for c in str(row.get("active_fp") or "").split(",") if c]
-    chans = [c for c in active if nom.channel_xy(c) is not None and f"{c}_x" in g]
-    if not chans:
+    off_bar = [c for c in (src.get("cam_off") or []) if c not in active]  # off for the whole bar (DB values kept)
+    chans = [c for c in [*active, *off_bar] if nom.channel_xy(c) is not None and f"{c}_x" in g]
+    if not [c for c in chans if c in active]:
         return None
+    off = np.array([c in off_bar for c in chans])
     li = g["layer_idx"].to_numpy(int)
     fp = np.stack([g[[f"{c}_x", f"{c}_y"]].to_numpy(float) for c in chans], axis=1)  # (layers, cams, 2)
     restored = False
     if db and src.get("stacking") == "Y":  # load: odd layers y += AB_STACK_Y (LAYER_NAME; the layer number here)
         fp[li % 2 == 1, :, 1] -= float((src.get("ab_stack") or [0, 0])[1])
         restored = True
-    mo, me, no, ne = reference.datum_parts(fp, li, n)
+    calc = fp.copy()
+    calc[:, off] = np.nan  # an OFF camera never enters the Datum, d or the margin rates (its values are junk)
+    mo, me, no, ne = reference.datum_parts(calc, li, n)
     if not no:  # no odd (even) layer among 1…N in the dataset (a bar cut at the period start): no Datum
         mo = np.full_like(mo, np.nan)
     if not ne:
         me = np.full_like(me, np.nan)
     odd = li % 2 == 1
-    d = fp - np.where(odd[:, None, None], mo, me)
-    out = {"layer_idx": li, "channels": chans, "corner": [nom.channels.get(c) if nom.channels.get(c) in ("TL", "TR", "BR", "BL") else "mid" for c in chans],
+    d = calc - np.where(odd[:, None, None], mo, me)
+    out = {"layer_idx": li, "channels": chans, "off": off.tolist(), "corner": [nom.channels.get(c) if nom.channels.get(c) in ("TL", "TR", "BR", "BL") else "mid" for c in chans],
            "design_xy": [nom.channel_xy(c).tolist() for c in chans], "actual": fp, "d": d,
            "datum_odd": mo[0], "datum_even": me[0], "n": reference.datum_n(n), "restored_ab_stack": restored,
            "variant": None, "l_pct": None, "w_pct": None}

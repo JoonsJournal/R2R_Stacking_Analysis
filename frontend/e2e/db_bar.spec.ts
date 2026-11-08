@@ -36,6 +36,25 @@ test('④ draws the camera layout of DB bars and marks the off camera', async ({
     await expect(page.getByTestId('cam-badge')).toContainText('카메라 5대 · FP2 OFF · X 적층');
     await expect(page.getByTestId('fp-off')).toContainText('FP2 OFF');
     await expect(page.getByTestId('cam-layout')).toContainText('FP2 OFF (나머지로 계산)');
+    // the OFF display [추정 | 0,0 | 실제값]: only the drawing changes, every calculation leaves FP2 out
+    const og = page.getByRole('group', { name: 'OFF 카메라' });
+    await expect(og.getByRole('button')).toHaveText(['OFF 추정', 'OFF 0,0', 'OFF 실제값']);
+    await expect(og).toHaveAttribute('title', /계산은 세 모드 모두 OFF 채널을 뺀다/);
+    const fpOff = page.getByTestId('layer-detail').getByTestId('fp-off');
+    await expect(fpOff).toHaveAttribute('data-mode', 'est');
+    const cards = await page.locator('.side-cards').innerText();
+    await og.getByRole('button', { name: 'OFF 0,0' }).click();
+    await expect(page).toHaveURL(/off=zero/);
+    await expect(fpOff).toHaveAttribute('data-mode', 'zero');
+    await expect(fpOff).toContainText('FP2 OFF (0,0)');
+    await og.getByRole('button', { name: 'OFF 실제값' }).click();
+    await expect(fpOff).toHaveAttribute('data-mode', 'raw');
+    await expect(fpOff).toContainText(/FP2 OFF 실제 \(-?\d+, -?\d+\)/);
+    await expect(page.getByTestId('cam-table').getByTestId('cam-off')).toHaveText('OFF — 계산 제외');
+    expect(await page.locator('.side-cards').innerText()).toBe(cards); // the indices do not follow the mode
+    await page.goto(`/bar/u/${encodeURIComponent(off.uid)}?dataset=${ds}&layer=60`); // no ?off=: this browser keeps it
+    await expect(page.getByTestId('layer-detail').getByTestId('fp-off')).toHaveAttribute('data-mode', 'raw');
+    await page.getByRole('group', { name: 'OFF 카메라' }).getByRole('button', { name: 'OFF 추정' }).click();
     const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
     await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=60`);
     await expect(page.getByTestId('cam-badge')).toContainText('카메라 6대 · Y 적층 보정 1467 µm');

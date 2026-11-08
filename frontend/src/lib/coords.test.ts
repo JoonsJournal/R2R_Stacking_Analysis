@@ -28,7 +28,7 @@ describe('coordinate modes', () => {
   });
   it('the camera table: actual, the Datum of the layer parity, d = actual − Datum, our L / W', () => {
     const odd = camRows(cams, 0, 1);
-    expect(odd[0]).toEqual({ channel: 'FP1', corner: 'TL', actual: [310, -1460], datum: [309, -1462], d: [1, 2], lCalc: 95, wCalc: 90 });
+    expect(odd[0]).toEqual({ channel: 'FP1', corner: 'TL', actual: [310, -1460], datum: [309, -1462], d: [1, 2], lCalc: 95, wCalc: 90, off: false });
     const even = camRows(cams, 1, 2);
     expect(even[0].datum).toEqual([311, 4]);
     expect(even[0].d).toEqual([1, 1]);

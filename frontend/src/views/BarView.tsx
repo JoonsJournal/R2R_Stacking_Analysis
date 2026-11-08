@@ -19,6 +19,7 @@ import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm, planCorners } f
 import { cumulativeIndices } from '../lib/stats';
 import type { ColorSpec } from '../lib/colors';
 import { cornerDatums, parseCoord } from '../lib/coords';
+import { OFF_MODES, OFF_TIP, offCornerIdx, offDisplay, parseOff } from '../lib/camoff';
 import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
 import LayerControl from './bar/LayerControl';
@@ -62,6 +63,7 @@ export default function BarView() {
   useUrlState('view', ui.preset.name, (v) => ui.setPreset(v), oneOf(['front', 'side', 'top', 'iso'] as const), 'iso');
   useUrlState('mode', ui.viewMode, (v) => ui.set({ viewMode: v }), oneOf(['all', 'odd', 'even'] as const), 'all');
   useUrlState('coord', ui.coord, (v) => ui.set({ coord: v }), parseCoord, 'rel');
+  useUrlState('off', ui.offMode, (v) => ui.set({ offMode: v }), parseOff, 'est');
   useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual', 'grade', 'margin'] as const), 's');
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
   const [yMap, setYMap] = useState<LayerYMap | null>(null);
@@ -135,6 +137,11 @@ export default function BarView() {
     return cumulativeIndices(L.layer_idx, L.tx, L.ty, L.sx.map((x, i) => (x + L.sy[i]) / 2), quads, 4 * detail.nominal.a_um * detail.nominal.b_um);
   }, [detail]);
   const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
+  // camera OFF for the bar (lib/camoff): only the 3D drawing follows the mode
+  const hasOff = !!detail?.nominal.cameras?.points.some((p) => p.off);
+  const offCorner = detail ? offCornerIdx(detail.nominal).length > 0 : false;
+  const shown = useMemo(() => (!detail || ui.offMode === 'est' ? detail
+    : { ...detail, layers: offDisplay(detail.layers, detail.nominal, detail.cams, ui.offMode, ui.exaggeration) }), [detail, ui.offMode, ui.exaggeration]);
   const renderer = rendererName();
   const software = isSoftwareRenderer(renderer);
   const light = lightMode(ui.gfx, renderer);
@@ -149,7 +156,7 @@ export default function BarView() {
   const fitXY = () => {
     if (!detail) return;
     const pad = wide ? padPx : [vpH * 0.08, vpH * 0.08] as [number, number];
-    const X = fitExaggeration(detail.layers, cornerArms(detail.nominal), layerPitchMm(detail.layers, detail.nominal, ui.zScale),
+    const X = fitExaggeration((shown ?? detail).layers, cornerArms(detail.nominal), layerPitchMm(detail.layers, detail.nominal, ui.zScale),
       parity, ui.preset.name,
       { W: vpW, H: vpH, padTop: pad[0], padBottom: pad[1], margin: 0.08 });
     ui.set({ exaggeration: X, xyFitBar: detail.label });
@@ -242,12 +249,14 @@ export default function BarView() {
             <div className="bar-main">
               <div ref={vp} className="viewport bar-3d" data-testid="bar-3d" data-y1={yMap?.y1.toFixed(1)} data-yn={yMap?.yN.toFixed(1)}
                 data-box-top={yMap?.boxTop?.toFixed(1)} data-box-bottom={yMap?.boxBottom?.toFixed(1)}>
-                <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
+                <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
                   onHoverXY={setHoverXY} parity={parity} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} />
                 <div className="overlay tl">
                   <span className="badge accent" data-testid="scale-badge">XY ×{ui.exaggeration}{ui.xyFitBar ? ` (${ui.xyFitBar} 기준 맞춤)` : ''} · Z ×{ui.zScale}</span>
                   {ui.perspective && ui.preset.name === 'iso' && <span className="badge" title="정면·측면은 항상 직교 — 층 높이 정렬은 직교에서만 정확">원근 (높이 정렬 근사)</span>}
                   {parity && <span className="badge" data-testid="abs-badge" title="모서리마다 Datum(실척: 홀짝 엇갈림·카메라 오프셋) + 과장된 변위 d">실제 좌표 — 홀짝 엇갈림·카메라 오프셋 실척</span>}
+                  {offCorner && ui.offMode === 'zero' && <span className="badge warn" data-testid="off-zero-note">OFF 모서리가 설계 위치로 고정되어 실제 형상과 다를 수 있음</span>}
+                  {offCorner && ui.offMode === 'raw' && <span className="badge warn" data-testid="off-raw-note">OFF 모서리 = DB 값 그대로(쓰레기값, 실척)</span>}
                   {ui.coord === 'both' && <span className="badge" data-testid="both-3d-note" title="3D 한 장에 두 좌표를 겹칠 수 없어 상대좌표로 그린다 — 실제 좌표 3D 는 [실제 좌표] 모드">3D 는 상대좌표</span>}
                   {ui.coord === 'abs' && !parity && <span className="badge warn">실제 좌표 없음 (모서리 카메라 Datum 없음) — 상대좌표로 표시</span>}
                   {ui.viewMode !== 'all' && <span className="badge accent">{ui.viewMode === 'odd' ? '홀수층만' : '짝수층만'}</span>}
@@ -296,6 +305,13 @@ export default function BarView() {
                 </select>
                 {ui.playLayer != null && <span className="badge accent">재생 {L.layer_idx[ui.playLayer]}층</span>}
               </span>
+              {hasOff && (
+                <span className="seg" role="group" aria-label="OFF 카메라" title={OFF_TIP}>
+                  {OFF_MODES.map(([m, l]) => (
+                    <button key={m} type="button" className={ui.offMode === m ? 'on' : ''} onClick={() => { ui.set({ offMode: m }); store('ui.off', m); }}>OFF {l}</button>
+                  ))}
+                </span>
+              )}
               <span className="seg" role="group" aria-label="3D 화질"
                 title={`고화질 = 안티에일리어싱·고해상도, 경량 = 둘 다 끄고 회전 중 해상도를 낮춤. 처음에는 자동(소프트웨어 렌더링이면 경량) — 렌더러: ${renderer ?? '알 수 없음'}`}>
                 {([['hq', '고화질'], ['lite', '경량']] as const).map(([m, l]) => (
