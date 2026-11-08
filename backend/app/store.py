@@ -300,6 +300,62 @@ def bar_margin(uid: str, key: str) -> dict | None:
 
 
 @lru_cache(maxsize=256)
+def bar_cams(uid: str, n: int | None, key: str) -> dict | None:
+    """Per camera of the bar (all used cameras, 4 / 5 / 6), per layer (D2 2.3, ④ coordinate modes):
+      actual = the FP value as in the DB / file (camera image centre, camera offset included) — the DB's
+               Y stacking correction (odd layers + AB_STACK_Y at load) taken back out
+      datum  = mean of actual over the odd / even layers 1…N (company Datum, the layer number's parity)
+      d      = actual − the Datum of the layer's parity (= the engine's Datum displacement of that point)
+      l_pct / w_pct = our margin rates from d (barshape.margin rule; DB bars with L / W only)
+    None when the bar has no layer rows (older datasets)."""
+    from barshape import reference
+    lt = store.data.layers if store.data is not None else None
+    if lt is None:
+        return None
+    g = lt[lt["uid"] == uid].sort_values("layer_idx")
+    if g.empty:
+        return None
+    row = store.bf[store.bf.uid == uid].iloc[0]
+    src = json.loads(row["src"]) if isinstance(row.get("src"), str) and row.get("src") else {}
+    db = src.get("source") == "db"
+    nom = store.nominal_for(row["product"])
+    if db:
+        nom = nom.for_source(src.get("layout"), design_offset=False)
+    active = [c for c in str(row.get("active_fp") or "").split(",") if c]
+    chans = [c for c in active if nom.channel_xy(c) is not None and f"{c}_x" in g]
+    if not chans:
+        return None
+    li = g["layer_idx"].to_numpy(int)
+    fp = np.stack([g[[f"{c}_x", f"{c}_y"]].to_numpy(float) for c in chans], axis=1)  # (layers, cams, 2)
+    restored = False
+    if db and src.get("stacking") == "Y":  # load: odd layers y += AB_STACK_Y (LAYER_NAME; the layer number here)
+        fp[li % 2 == 1, :, 1] -= float((src.get("ab_stack") or [0, 0])[1])
+        restored = True
+    mo, me, no, ne = reference.datum_parts(fp, li, n)
+    if not no:  # no odd (even) layer among 1…N in the dataset (a bar cut at the period start): no Datum
+        mo = np.full_like(mo, np.nan)
+    if not ne:
+        me = np.full_like(me, np.nan)
+    odd = li % 2 == 1
+    d = fp - np.where(odd[:, None, None], mo, me)
+    out = {"layer_idx": li, "channels": chans, "corner": [nom.channels.get(c) if nom.channels.get(c) in ("TL", "TR", "BR", "BL") else "mid" for c in chans],
+           "design_xy": [nom.channel_xy(c).tolist() for c in chans], "actual": fp, "d": d,
+           "datum_odd": mo[0], "datum_even": me[0], "n": reference.datum_n(n), "restored_ab_stack": restored,
+           "variant": None, "l_pct": None, "w_pct": None}
+    mg = bar_margin(uid, key)
+    if db and mg is not None and len(mg["layer_idx"]) == len(li):
+        variant = src.get("stacking") if src.get("stacking") in ("Y", "X") else src.get("margin_variant")
+        if variant in ("Y", "X"):
+            ax_l, ax_w = (1, 0) if variant == "Y" else (0, 1)
+            L, W = mg["L_um"][:, None], mg["W_um"][:, None]
+            with np.errstate(invalid="ignore", divide="ignore"):
+                out["l_pct"] = np.where(L > 0, 100.0 * (L - np.abs(d[:, :, ax_l])) / L, np.nan)
+                out["w_pct"] = np.where(W > 0, 100.0 * (W - np.abs(d[:, :, ax_w])) / W, np.nan)
+            out["variant"] = variant
+    return out
+
+
+@lru_cache(maxsize=256)
 def bar_detail(uid: str, ref: str, n: int | None, key: str) -> dict:
     """bar_layers + every index from the Datum displacements (features, shape label, BSI)."""
     lay = store.layers[uid]

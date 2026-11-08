@@ -6,8 +6,8 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { BarDetail } from '../../api';
 import { colorAt, type ColorSpec, SUSPECT } from '../../lib/colors';
 import {
-  buildSlabPositions, CORNER_COLORS, cornerArms, K_COLOR, layerPitchMm, layerY, planCorners, stackHeight, stackPoints,
-  TRIS_PER_LAYER, VIEW_DIRS,
+  buildSlabPositions, CORNER_COLORS, cornerArms, K_COLOR, layerPitchMm, layerY, type ParityOffset, planCorners, stackHeight,
+  stackPoints, TRIS_PER_LAYER, VIEW_DIRS,
 } from '../../lib/geometry';
 import type { Pt } from '../../lib/stats';
 import { useUI, type ViewPreset } from '../../store';
@@ -21,7 +21,7 @@ interface Props {
   interactive?: boolean;
   onHoverXY?: (xy: [number, number] | null) => void;
   range?: [number, number];
-  stagger?: boolean; // design odd/even offset drawn at true scale
+  parity?: ParityOffset | null; // ④ 실제 좌표: each corner's Datum (stagger + camera offset) at true scale
   onYMap?: (m: LayerYMap) => void; // screen y (px) of the first / last layer centre on the stack axis + box
   fitNonce?: number; // bump to re-fit the camera ([맞춤])
   padPx?: [number, number]; // vertical fit margins (top, bottom) in px; default 8 % each
@@ -339,26 +339,25 @@ function OrientationGizmo() {
 
 export default function Bar3D(props: Props & { mini?: boolean }) {
   const controls = useRef<OrbitControlsImpl | null>(null);
-  const { detail, exaggeration, zScale = 1, stagger } = props;
+  const { detail, exaggeration, zScale = 1, parity = null } = props;
   const L = detail.layers;
   const n = L.layer_idx.length;
-  const po = detail.nominal.parity_offset_um;
   const arms = useMemo(() => cornerArms(detail.nominal), [detail.nominal]);
-  const plan = useMemo(() => planCorners(L, arms, exaggeration, stagger ? po : null), [L, arms, exaggeration, stagger, po]);
+  const plan = useMemo(() => planCorners(L, arms, exaggeration, parity), [L, arms, exaggeration, parity]);
   const h = layerPitchMm(L, detail.nominal, zScale);
   const H = stackHeight(L, h);
   const sectionMode = useUI((s) => s.sectionMode);
   const preset = useUI((s) => s.preset.name);
   const persp = useUI((s) => s.perspective) && preset === 'iso'; // front / side / top stay orthographic
   // fit set: every layer's corners (bottom + top of the slab) ∪ the design frame — the same points as fitExaggeration
-  const pts = useMemo(() => stackPoints(L, arms, exaggeration, h, stagger ? po : null).map(([x, y, z]) => new THREE.Vector3(x, y, z)),
-    [L, arms, exaggeration, h, stagger, po]);
+  const pts = useMemo(() => stackPoints(L, arms, exaggeration, h, parity).map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    [L, arms, exaggeration, h, parity]);
   const ext = useMemo(() => {
     let mx = 0, mz = 0;
     for (const p of pts) { mx = Math.max(mx, Math.abs(p.x)); mz = Math.max(mz, Math.abs(p.z)); }
     return [mx, mz] as [number, number];
   }, [pts]);
-  const nonce = `${zScale}|${exaggeration}|${stagger}|${sectionMode}|${props.fitNonce ?? 0}|${detail.uid}|${persp}`;
+  const nonce = `${zScale}|${exaggeration}|${parity ? 'abs' : 'rel'}|${sectionMode}|${props.fitNonce ?? 0}|${detail.uid}|${persp}`;
   const yAxis: [number, number] = [layerY(L, 0, h) + h * 0.4, layerY(L, n - 1, h) + h * 0.4];
   return (
     <Canvas data-testid="bar-canvas" data-projection={persp ? 'perspective' : 'orthographic'} dpr={[1, 2]} frameloop={props.mini ? 'demand' : 'always'}>

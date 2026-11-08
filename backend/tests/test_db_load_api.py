@@ -249,6 +249,51 @@ def test_bar_neighbors_and_margin_rates(client):
     assert all(g in (1, 2, 3, 4) for g in mg["grade_calc"] if g is not None) and mg["L_um"][0] > 0
 
 
+def test_cams_actual_datum_and_d_per_camera(client):
+    """④ coordinate modes (D2 2.3): every used camera, actual = the DB value (Y stacking taken back out),
+    d = actual − Datum = the engine's Datum displacement, our L / W from d = the load's at N = 20."""
+    import numpy as np
+    c, _, _ = client
+    ds = next(d for d in c.get("/datasets").json() if d["source"] == "db" and d["site"] == "test")["id"]
+    want = {"SEQ4": 4, "SEQ6": 6}
+    for eq, k in want.items():
+        b = next(b for b in c.get(f"/equipments/{eq}/bars?dataset={ds}").json()["bars"] if b["status"] == "valid")
+        d = c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()
+        cams = d["cams"]
+        assert [p["channel"] for p in cams["points"]] == [f"FP{i}" for i in range(1, k + 1)], eq
+        assert cams["n"] == 20 and len(cams["points"][0]["x"]) == len(d["layers"]["layer_idx"])
+        li = np.array(d["layers"]["layer_idx"])
+        for p in cams["points"]:
+            x, dx = np.array(p["x"], float), np.array(p["dx"], float)
+            datum = np.where(li % 2 == 1, p["datum_odd"][0], p["datum_even"][0])
+            assert np.allclose(x - datum, dx, atol=2e-3)
+            first = li <= 20
+            for par in (0, 1):
+                assert abs(dx[first & (li % 2 == par)].mean()) < 1e-3
+        # corner cameras: d is the engine's Datum displacement (no outlier in the seed's clean bars)
+        corners = {"TL": "l1", "TR": "l2", "BR": "l3", "BL": "l4"}
+        oc = np.array(d["layers"]["outlier_corner"])
+        for p in cams["points"]:
+            if p["corner"] in corners:
+                eng = np.array(d["layers"]["d"][corners[p["corner"]] + "_x"])
+                assert np.allclose(np.array(p["dx"], float)[oc < 0], eng[oc < 0], atol=2e-3), (eq, p["channel"])
+        if eq == "SEQ4":  # Y stacking 1467: the DB values have odd layers low by AB_STACK_Y
+            assert cams["restored_ab_stack"]
+            p = cams["points"][0]
+            assert p["datum_odd"][1] - p["datum_even"][1] == pytest.approx(-1467, abs=20)
+            mg = d["margin"]
+            ours = [(a, b) for j, p in enumerate(cams["points"]) for a, b in zip(p["l_pct"], [r[j] for r in mg["l_calc"]])
+                    if a is not None and b is not None]
+            assert ours and max(abs(a - b) for a, b in ours) < 1e-3
+        else:
+            assert cams["points"][1]["corner"] == "mid"
+    # another N moves the Datum, not actual
+    b = next(b for b in c.get(f"/equipments/SEQ4/bars?dataset={ds}").json()["bars"] if b["status"] == "valid")
+    a20 = c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()["cams"]["points"][0]
+    a40 = c.get(f"/bar?dataset={ds}&uid={b['uid']}&n=40").json()["cams"]["points"][0]
+    assert a20["x"] == a40["x"] and a20["datum_odd"] != a40["datum_odd"]
+
+
 def test_old_schema_dataset_recomputes_to_schema_2(client):
     import json as _json
     c, _, _ = client

@@ -2,12 +2,15 @@ import type { PickItem } from './lib/pick';
 import { create } from 'zustand';
 
 import { clearCache, type JobSnapshot, type PreviewJob, type RefKind } from './api';
+import { stored } from './lib/nav';
 
 export type { RefKind };
 export type LayerColor = 't' | 's' | 'theta' | 'residual';
 export type ViewPreset = 'front' | 'side' | 'top' | 'iso';
 export type ViewMode = 'all' | 'odd' | 'even';
 export type SectionMode = 'section' | 'full' | 'range';
+/** ④ coordinate display (D2 2.3): Datum-relative d | the FP values as they are | both — indices never change */
+export type CoordMode = 'rel' | 'abs' | 'both';
 
 interface UIState {
   ref: RefKind; // per viewer: URL ?ref= → this browser → dataset default (lib/viewSettings)
@@ -19,7 +22,7 @@ interface UIState {
   perspective: boolean; // ④ iso view only: perspective camera (front / side / top always orthographic)
   zScale: number; // ④ layer pitch exaggeration ×0.1…×20 (×1 = true thickness when known, else display default)
   viewMode: ViewMode; // ④ index subset: all layers / odd only / even only
-  stagger: boolean; // ④ 3D: draw the design odd/even offset at true scale (deviations stay exaggerated)
+  coord: CoordMode; // ④ coordinate display: URL ?coord= → this browser → Datum-relative
   layerColor: LayerColor;
   layerRange: [number, number]; // inclusive layer indices into the bar arrays (0-based), range mode
   sectionMode: SectionMode; // ④ 3D: section at k (layers 1…k) | full bar with k highlighted | layer range
@@ -54,7 +57,7 @@ export const useUI = create<UIState>((set) => ({
   xyFitBar: null,
   perspective: false,
   viewMode: 'all',
-  stagger: false,
+  coord: (['rel', 'abs', 'both'].includes(stored('ui.coord') ?? '') ? stored('ui.coord') : 'rel') as CoordMode,
   layerColor: 's',
   layerRange: [0, 100000],
   sectionMode: 'section',

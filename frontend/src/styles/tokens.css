@@ -29,3 +29,5 @@
   --font: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', system-ui, -apple-system, sans-serif; /* system fonts only (offline network) */
 }
 :root { --ng: #7C3AED; --ng-bg: rgba(156, 163, 175, .45); }
+/* grades A–E (lib/grade.ts GRADE_COLORS): same colour for the DB's E (slope fail) and ours (rate < 0) */
+:root { --grade-a: #2E7D32; --grade-b: #8BC34A; --grade-c: #FBC02D; --grade-d: #F57C00; --grade-e: #D32F2F; --grade-none: #9AA3AF; }

@@ -1,7 +1,8 @@
 // ④ Bar view of DB bars (seeded test SQL Server; skipped without it): the camera layout is drawn
 // (side-middle cameras of 5 / 6-camera units), a camera off for the bar is an X 'FPn OFF', the badge
 // names the AB stacking correction; ③ says '롤 구분 = DB(롤 코드·연속성)'. [◀ 이전 bar] [다음 bar ▶] /
-// PageUp · PageDown walk the roll keeping the layer and the settings; the layer detail has the margin rates.
+// PageUp · PageDown walk the roll keeping the layer and the settings; the layer detail has GRADE · MARGIN and a
+// camera table (actual · Datum · d · margin rates); the coordinate modes switch the emphasised columns.
 import { type APIRequestContext, expect, test } from '@playwright/test';
 
 async function loadDay1(request: APIRequestContext): Promise<string | null> {
@@ -77,12 +78,59 @@ test('④ previous / next bar: buttons and PageUp / PageDown keep the layer, sca
     await page.goto(`/bar/u/${encodeURIComponent(last.uid)}?dataset=${ds}&layer=40`);
     await expect(page.getByTestId('bar-next')).toBeDisabled();
     await expect(page.getByTestId('bar-prev')).toBeEnabled();
-    // margin rates of the selected layer: one row per point, ours and the DB's agree (seed = company formula)
+    // the layer detail: GRADE (source + meaning) and MARGIN in the head, one camera row per point with
+    // actual · Datum · d and the margin rates ours | DB — they agree (seed = company formula)
+    const det = page.getByTestId('layer-detail');
+    await expect(det.getByTestId('grade-badge')).toHaveText(/^GRADE [A-E] · (DB|계산)/);
+    await expect(det.getByTestId('margin-badge')).toContainText(/MARGIN \d+(\.\d)? %/);
+    const ct = det.getByTestId('cam-table');
+    await expect(ct.getByTestId('cam-row')).toHaveCount(6);
+    await expect(ct.locator('thead')).toContainText('실제 (x, y)Datum (x̄, ȳ)d (dx, dy)L DBL 우리W DBW 우리차이');
+    await expect(ct.locator('.warn-txt')).toHaveCount(0);
     const t = page.getByTestId('margin-table');
-    await expect(t).toContainText('마진율 (%) — 우리 계산 | DB 값');
-    await expect(t.getByTestId('margin-row')).toHaveCount(6);
-    await expect(t.locator('.warn-txt')).toHaveCount(0);
+    await expect(t).toContainText('MARGIN·GRADE 재현 — 우리 계산 | DB 값');
     await expect(t.getByTestId('margin-grade')).toContainText(/GRADE[A-D][A-E]/);
+  } finally {
+    await request.delete(`/api/datasets/${ds}`);
+  }
+});
+
+test('④ coordinate modes on DB bars: 5 / 6 camera rows, actual = DB values, the mode moves the emphasis, URL and browser keep it', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const ds = await loadDay1(request);
+  test.skip(!ds, 'test SQL Server not running');
+  try {
+    const five = (await (await request.get(`/api/equipments/SEQ5/bars?dataset=${ds}`)).json()).bars.find((b: { bar_id: number; status: string }) => b.bar_id === 1 && b.status === 'valid');
+    await page.goto(`/bar/u/${encodeURIComponent(five.uid)}?dataset=${ds}&layer=30`);
+    const sel = page.getByTestId('ref-select');
+    await expect(sel.getByRole('group', { name: '좌표 표시' }).getByRole('button')).toHaveText(['Datum 상대좌표', '실제 좌표', '둘 다']);
+    await expect(sel.getByRole('button', { name: 'Datum 상대좌표' })).toHaveClass(/on/);
+    const ct = page.getByTestId('cam-table');
+    await expect(ct.getByTestId('cam-row')).toHaveCount(5);
+    await expect(ct.locator('td.hl')).toHaveCount(5); // d column
+    await expect(ct.getByTestId('cam-d').first()).toHaveClass(/hl/);
+    await sel.getByRole('button', { name: '실제 좌표' }).click();
+    await expect(page).toHaveURL(/coord=abs/);
+    await expect(ct.getByTestId('cam-actual').first()).toHaveClass(/hl/);
+    await expect(ct.getByTestId('cam-d').first()).not.toHaveClass(/hl/);
+    await expect(page.getByTestId('abs-badge')).toBeVisible();
+    await expect(page.getByTestId('profile-tx')).toContainText('t_x (MD) 실제');
+    await expect(page.getByTestId('layer-detail').getByTestId('fp-label').first()).toContainText('실제 (');
+    await sel.getByRole('button', { name: '둘 다' }).click();
+    await expect(ct.locator('td.hl')).toHaveCount(15);
+    await expect(page.getByTestId('profile-actual-note')).toHaveText('옅은 선 = 실제 궤적은 Datum 만큼 평행이동한 것(모양 동일, 위치만 다름)');
+    // this browser keeps the mode for the next bar opened without ?coord=
+    const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
+    await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=30`);
+    await expect(page.getByRole('button', { name: '둘 다' })).toHaveClass(/on/);
+    await expect(page.getByTestId('cam-table').getByTestId('cam-row')).toHaveCount(6);
+    // actual = the DB value as it is (Y stacking: odd layers low by AB_STACK_Y, the load's correction taken back)
+    const api = await (await request.get(`/api/bar?dataset=${ds}&uid=${encodeURIComponent(six.uid)}`)).json();
+    const k = api.layers.layer_idx.indexOf(31);
+    await page.getByLabel('층 번호 (Enter)').fill('31');
+    await page.getByLabel('층 번호 (Enter)').press('Enter');
+    const p0 = api.cams.points[0];
+    await expect(page.getByTestId('cam-table').getByTestId('cam-actual').first()).toHaveText(`${p0.x[k].toFixed(1)}, ${p0.y[k].toFixed(1)}`);
   } finally {
     await request.delete(`/api/datasets/${ds}`);
   }

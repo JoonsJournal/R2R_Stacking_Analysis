@@ -304,3 +304,14 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 .warn-list { margin: 4px 0 0 16px; padding: 0; color: var(--st-warning); }
 .auto-move { gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; }
 @media (max-width: 1440px) { .topbar #ds { max-width: 240px !important; } }
+
+/* ④ layer detail: camera table (lib/coords) and grade badge (lib/grade) */
+.cam-wrap { overflow-x: auto; }
+table.cam-tbl { border-collapse: collapse; font-size: 11px; width: 100%; font-variant-numeric: tabular-nums; }
+table.cam-tbl th { font-size: 10px; color: var(--muted); font-weight: 500; text-align: right; padding: 0 3px; white-space: nowrap; }
+table.cam-tbl th:first-child, table.cam-tbl td:first-child { text-align: left; }
+table.cam-tbl td { padding: 0 3px; line-height: 15px; border-bottom: 1px solid var(--chip); text-align: right; white-space: nowrap; }
+table.cam-tbl .hl { background: var(--accent-bg); font-weight: 600; }
+table.cam-tbl .dim { color: var(--muted); }
+.grade-badge { color: #fff; border: none; font-weight: 600; }
+.grade-badge.g-C { color: #1C1F24; }

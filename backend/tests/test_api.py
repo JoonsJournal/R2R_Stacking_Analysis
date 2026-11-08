@@ -162,6 +162,22 @@ def test_datum_n_is_even_4_to_100_and_old_references_read_as_datum(client, accep
     assert client.get(f"/bars/{eq}/{bar}?ref=nope").status_code == 422
 
 
+def test_cams_of_a_file_bar_are_the_file_values(client, acceptance, synth):
+    """File datasets: actual = the CSV FP values as they are; d = actual − Datum (the layer number's parity)."""
+    import numpy as np
+    from barshape import io
+    eq, bar, _ = acceptance
+    d = client.get(f"/bars/{eq}/{bar}").json()
+    cams = d["cams"]
+    assert len(cams["points"]) == 4 and cams["variant"] is None and not cams["restored_ab_stack"]
+    raw = io.read_bar(synth["raw"] / f"{eq}_BAR{bar:04d}.csv")
+    ch = int(cams["points"][0]["channel"][2:]) - 1  # read_bar: FP1…FP4 columns in order
+    assert np.allclose(np.array(cams["points"][0]["x"], float), raw.fp[: len(cams["points"][0]["x"]), ch, 0], atol=1e-3)
+    assert all(p["l_pct"] is None for p in cams["points"])
+    odd = client.get(f"/bars/{eq}/{bar}?mode=odd").json()["cams"]
+    assert len(odd["points"][0]["x"]) == len([k for k in d["layers"]["layer_idx"] if k % 2 == 1])
+
+
 def test_heatmap_uses_the_same_reference(client, acceptance):
     eq, _, _ = acceptance
     m = client.get(f"/equipments/{eq}/matrix").json()

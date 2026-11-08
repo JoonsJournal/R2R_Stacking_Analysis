@@ -146,6 +146,9 @@ class BarDetail(BaseModel):
     datum: dict | None = None
     # DB bars: per point margin rates, MARGIN and GRADE — ours (우리 계산) and the DB's, for the layer detail
     margin: dict | None = None
+    # per camera (all used ones): actual FP (as in the DB / file), the Datum (odd / even) and d per layer,
+    # our L / W margin rates from d (DB bars with L / W) — the ④ coordinate modes and the camera table
+    cams: dict | None = None
 
 
 class RibbonBar(BaseModel):

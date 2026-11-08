@@ -1,0 +1,35 @@
+// ④ coordinate modes on a file dataset (D2 2.3, fixture scripts/e2e_fixture.py): [Datum 상대좌표 | 실제 좌표 | 둘 다]
+// sit next to the Datum N; the camera table has the four corner cameras and no margin columns; 실제 좌표
+// shows the CSV values, draws the 3D stack at each camera Datum and the t(z) columns as the actual centre;
+// the indices never change with the mode.
+import { expect, test } from '@playwright/test';
+
+const BAR = '/bar/u/E2E|P1|20261023T080000|Bar1|S1';
+
+test('file bar: the selector, the camera table and the modes; the indices stay the same', async ({ page, request }) => {
+  await page.goto(`${BAR}?layer=60`);
+  const sel = page.getByTestId('ref-select');
+  await expect(sel.getByRole('button')).toHaveText(['Datum 상대좌표', '실제 좌표', '둘 다']); // the only buttons
+  await expect(sel.locator('input')).toHaveCount(1);
+  await expect(sel.getByRole('button', { name: '실제 좌표' })).toHaveAttribute('title', /FP 값 그대로 — 카메라 이미지 중심 기준, 카메라 설치 오프셋 포함/);
+  const ct = page.getByTestId('cam-table');
+  await expect(ct.getByTestId('cam-row')).toHaveCount(4);
+  await expect(ct.locator('thead th')).toHaveText(['점', '실제 (x, y)', 'Datum (x̄, ȳ)', 'd (dx, dy)']); // no L / W for files
+  const cards = await page.locator('.side-cards').innerText();
+  const list = await (await request.get('/api/datasets')).json() as { id: string; name: string }[];
+  const ds = list.find((d) => d.name === 'e2e')!.id;
+  const api = await (await request.get(`/api/bar?dataset=${ds}&uid=${encodeURIComponent('E2E|P1|20261023T080000|Bar1|S1')}`)).json();
+  const k = api.layers.layer_idx.indexOf(60);
+  await sel.getByRole('button', { name: '실제 좌표' }).click();
+  await expect(page).toHaveURL(/coord=abs/);
+  await expect(ct.getByTestId('cam-actual').first()).toHaveText(`${api.cams.points[0].x[k].toFixed(1)}, ${api.cams.points[0].y[k].toFixed(1)}`);
+  await expect(ct.getByTestId('cam-actual').first()).toHaveClass(/hl/);
+  await expect(page.getByTestId('abs-badge')).toBeVisible();
+  await expect(page.getByTestId('profile-tx')).toContainText('t_x (MD) 실제');
+  expect(await page.locator('.side-cards').innerText()).toBe(cards); // the indices do not follow the mode
+  await page.reload();
+  await expect(sel.getByRole('button', { name: '실제 좌표' })).toHaveClass(/on/);
+  await sel.getByRole('button', { name: 'Datum 상대좌표' }).click();
+  await expect(page).not.toHaveURL(/coord=/);
+  await expect(page.getByTestId('abs-badge')).toHaveCount(0);
+});

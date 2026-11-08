@@ -15,6 +15,7 @@ import { rememberScreen, useAppNav } from '../lib/nav';
 import { useUrlState } from '../lib/urlState';
 import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm, planCorners } from '../lib/geometry';
 import { cumulativeIndices } from '../lib/stats';
+import { cornerDatums, parseCoord } from '../lib/coords';
 import { type LayerColor, useUI, type ViewMode, type ViewPreset } from '../store';
 import Bar3D from './bar/Bar3D';
 import LayerControl from './bar/LayerControl';
@@ -56,6 +57,7 @@ export default function BarView() {
   useUrlState('z', ui.zScale, (v) => ui.set({ zScale: v }), num(0.1, 20), 1);
   useUrlState('view', ui.preset.name, (v) => ui.setPreset(v), oneOf(['front', 'side', 'top', 'iso'] as const), 'iso');
   useUrlState('mode', ui.viewMode, (v) => ui.set({ viewMode: v }), oneOf(['all', 'odd', 'even'] as const), 'all');
+  useUrlState('coord', ui.coord, (v) => ui.set({ coord: v }), parseCoord, 'rel');
   useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual'] as const), 's');
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
   const [yMap, setYMap] = useState<LayerYMap | null>(null);
@@ -127,6 +129,8 @@ export default function BarView() {
     return cumulativeIndices(L.layer_idx, L.tx, L.ty, L.sx.map((x, i) => (x + L.sy[i]) / 2), quads, 4 * detail.nominal.a_um * detail.nominal.b_um);
   }, [detail]);
   const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
+  // 실제 좌표: the 3D stack at each corner's Datum (odd / even stagger and camera offsets, true scale)
+  const parity = useMemo(() => (detail?.cams && ui.coord === 'abs' ? cornerDatums(detail.cams) : null), [detail, ui.coord]);
 
   const hover = ui.hoverLayer;
   const L = detail?.layers;
@@ -137,7 +141,7 @@ export default function BarView() {
     if (!detail) return;
     const pad = wide ? padPx : [vpH * 0.08, vpH * 0.08] as [number, number];
     const X = fitExaggeration(detail.layers, cornerArms(detail.nominal), layerPitchMm(detail.layers, detail.nominal, ui.zScale),
-      ui.stagger ? detail.nominal.parity_offset_um : null, ui.preset.name,
+      parity, ui.preset.name,
       { W: vpW, H: vpH, padTop: pad[0], padBottom: pad[1], margin: 0.08 });
     ui.set({ exaggeration: X, xyFitBar: detail.label });
   };
@@ -208,7 +212,7 @@ export default function BarView() {
               <span className="seg" role="group" aria-label="층 선택" style={{ marginLeft: 'auto' }}>
                 {MODE_LABELS.map(([m, l]) => <button key={m} type="button" className={ui.viewMode === m ? 'on' : ''} onClick={() => ui.set({ viewMode: m })}>{l}</button>)}
               </span>
-              <RefSelect nLayers={n} compact />
+              <RefSelect nLayers={n} compact coord />
               <select className="select sm" aria-label="색" value={ui.layerColor} onChange={(e) => ui.set({ layerColor: e.target.value as LayerColor })}>
                 {COLOR_LABELS.map(([c, l]) => <option key={c} value={c}>색 = {l}</option>)}
               </select>
@@ -225,11 +229,12 @@ export default function BarView() {
               <div ref={vp} className="viewport bar-3d" data-testid="bar-3d" data-y1={yMap?.y1.toFixed(1)} data-yn={yMap?.yN.toFixed(1)}
                 data-box-top={yMap?.boxTop?.toFixed(1)} data-box-bottom={yMap?.boxBottom?.toFixed(1)}>
                 <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
-                  onHoverXY={setHoverXY} stagger={ui.stagger} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} />
+                  onHoverXY={setHoverXY} parity={parity} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} />
                 <div className="overlay tl">
                   <span className="badge accent" data-testid="scale-badge">XY ×{ui.exaggeration}{ui.xyFitBar ? ` (${ui.xyFitBar} 기준 맞춤)` : ''} · Z ×{ui.zScale}</span>
                   {ui.perspective && ui.preset.name === 'iso' && <span className="badge" title="정면·측면은 항상 직교 — 층 높이 정렬은 직교에서만 정확">원근 (높이 정렬 근사)</span>}
-                  {ui.stagger && <span className="badge">홀짝 오프셋 실척 (짝수층 {fmt(detail.nominal.parity_offset_um.even[0], 0)}, {fmt(detail.nominal.parity_offset_um.even[1], 0)} µm)</span>}
+                  {parity && <span className="badge" data-testid="abs-badge" title="모서리마다 Datum(실척: 홀짝 엇갈림·카메라 오프셋) + 과장된 변위 d">실제 좌표 — 홀짝 엇갈림·카메라 오프셋 실척</span>}
+                  {ui.coord === 'abs' && !parity && <span className="badge warn">실제 좌표 없음 (모서리 카메라 Datum 없음) — 상대좌표로 표시</span>}
                   {ui.viewMode !== 'all' && <span className="badge accent">{ui.viewMode === 'odd' ? '홀수층만' : '짝수층만'}</span>}
                   <span className="badge">{detail.reference.label}</span>
                   {detail.measurement_suspect && <span className="badge suspect">측정의심 층 포함</span>}
@@ -277,9 +282,6 @@ export default function BarView() {
               </span>
               <MaInput />
               <SaveViewDefault />
-              <label className="small row" style={{ gap: 4 }} title="설계 홀짝 오프셋을 실척으로 더해 엇갈린 적층 구조를 그린다 (편차만 과장)">
-                <input type="checkbox" checked={ui.stagger} onChange={(e) => ui.set({ stagger: e.target.checked })} /> 실제 엇갈림
-              </label>
             </div>
           </section>
 

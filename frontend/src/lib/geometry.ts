@@ -25,18 +25,28 @@ export function cornerLabel(nom: Nominal, i: number): string {
   return c ? `${c.channel} ${c.corner}` : `corner ${i + 1}`;
 }
 
-/** Design odd/even offset of a layer number (µm, true scale). */
-export type ParityOffset = { even: number[]; odd: number[] };
+/** Odd/even offset of a layer number (µm, true scale): one [x, y] for every corner (the design
+ *  stagger) or one per corner TL, TR, BR, BL (the Datum of each camera: stagger + camera offset). */
+export type ParityOffset = { even: number[] | Pt[]; odd: number[] | Pt[] };
+
+/** Offset of corner i on a layer with this number. */
+export function offsetAt(parity: ParityOffset | null | undefined, layerNo: number, i: number): number[] {
+  if (!parity) return [0, 0];
+  const o = layerNo % 2 === 0 ? parity.even : parity.odd;
+  return Array.isArray(o[0]) ? (o as Pt[])[i] : (o as number[]);
+}
 
 /** Exaggerated corner positions in µm (plan view), per layer: [layer][corner] -> [x, y].
- *  With `parity`, the designed odd/even stagger is added at true scale ("실제 엇갈림 표시");
- *  only the deviations d (design offset already removed by the engine) are exaggerated ×X. */
+ *  With `parity`, the odd/even offset is added at true scale (④ 실제 좌표: each corner's Datum);
+ *  only the deviations d are exaggerated ×X. */
 export function planCorners(L: LayerSeries, arms: Pt[], X: number, parity?: ParityOffset | null): Pt[][] {
   const n = L.layer_idx.length;
   const out: Pt[][] = new Array(n);
   for (let k = 0; k < n; k++) {
-    const o = parity ? (L.layer_idx[k] % 2 === 0 ? parity.even : parity.odd) : [0, 0];
-    out[k] = arms.map(([px, py], i) => [px + o[0] + X * L.d[`${CORNERS[i]}_x`][k], py + o[1] + X * L.d[`${CORNERS[i]}_y`][k]] as Pt);
+    out[k] = arms.map(([px, py], i) => {
+      const o = offsetAt(parity, L.layer_idx[k], i);
+      return [px + o[0] + X * L.d[`${CORNERS[i]}_x`][k], py + o[1] + X * L.d[`${CORNERS[i]}_y`][k]] as Pt;
+    });
   }
   return out;
 }
@@ -124,9 +134,9 @@ export function stackPoints(L: LayerSeries, arms: Pt[], X: number, pitch: number
   const H = stackHeight(L, pitch);
   for (const [x, y] of arms) { out.push([x / 1000, 0, -y / 1000], [x / 1000, H, -y / 1000]); }
   for (let k = 0; k < n; k += stride) {
-    const o = parity ? (L.layer_idx[k] % 2 === 0 ? parity.even : parity.odd) : [0, 0];
     const y0 = (L.layer_idx[k] - 1) * pitch;
     for (let i = 0; i < 4; i++) {
+      const o = offsetAt(parity, L.layer_idx[k], i);
       const px = (arms[i][0] + o[0] + X * L.d[`${CORNERS[i]}_x`][k]) / 1000;
       const pz = -(arms[i][1] + o[1] + X * L.d[`${CORNERS[i]}_y`][k]) / 1000;
       out.push([px, y0, pz], [px, y0 + pitch * 0.8, pz]);

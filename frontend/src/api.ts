@@ -41,7 +41,7 @@ export interface Nominal {
   cameras?: Cameras | null; // DB bar: camera layout, off cameras, AB stacking
 }
 export type ViewMode = 'all' | 'odd' | 'even';
-/** calculation reference (D2 §2.1): median = 기존, mean = 1…N, raw = as measured (vs layer 1), early = first N */
+/** calculation reference (D2 §2.1) */
 export type RefKind = 'datum'; // the company Datum only (rc3 values are read as it, lib/viewSettings)
 export interface BarDetail {
   uid: string; label: string; status: string; product: string;
@@ -54,7 +54,17 @@ export interface BarDetail {
   diff: Features; feature_notes: Record<string, string>;
   quality: Record<string, unknown>; measurement_suspect: boolean; layers: LayerSeries;
   margin?: MarginSeries | null; // DB bars: point margin rates, MARGIN, GRADE — ours and the DB's
+  cams?: CamSeries | null; // every used camera: actual FP, Datum, d per layer (④ coordinate modes, D2 2.3)
 }
+/** One camera, per shown layer (null = no value): actual = the FP value as in the DB / file, d = actual −
+ *  the Datum of the layer's parity; l_pct / w_pct = our margin rates from d (DB bars with L / W). */
+export interface CamPoint {
+  channel: string; corner: 'TL' | 'TR' | 'BR' | 'BL' | 'mid'; design_xy: [number, number];
+  x: (number | null)[]; y: (number | null)[]; dx: (number | null)[]; dy: (number | null)[];
+  datum_odd: [number | null, number | null]; datum_even: [number | null, number | null];
+  l_pct: (number | null)[] | null; w_pct: (number | null)[] | null;
+}
+export interface CamSeries { n: number; variant: 'X' | 'Y' | null; restored_ab_stack: boolean; points: CamPoint[] }
 /** Per shown layer (rows) and point (columns); null = no value. GRADE 1–5 = A–E. */
 export interface MarginSeries {
   points: string[]; variant: 'X' | 'Y' | null; auto: boolean;

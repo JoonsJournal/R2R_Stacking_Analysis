@@ -7,6 +7,7 @@ import { api, useDatasetId } from '../api';
 import { store, stored } from '../lib/nav';
 import { BUILTIN, DATUM_N, DATUM_N_MAX, DATUM_N_MIN, datumN, decide, MA_MAX, MA_MIN, oddWindow, parse, refLabel } from '../lib/viewSettings';
 import { useUI } from '../store';
+import { COORD_MODES } from '../lib/coords';
 import { ConfirmDialog } from './Notice';
 
 const viewKey = (ds: string) => `view.${ds}`;
@@ -54,10 +55,13 @@ export function ViewSettingsSync({ ds }: { ds: string | null }) {
   return null;
 }
 
-/** The one calculation reference, the company Datum, and its N (even 4…100, default 20). */
-export function RefSelect({ compact }: { nLayers?: number; compact?: boolean }) {
+/** The one calculation reference, the company Datum, and its N (even 4…100, default 20); with `coord`
+ *  (④) also the coordinate display [Datum 상대좌표 | 실제 좌표 | 둘 다] (lib/coords, kept in this browser). */
+export function RefSelect({ compact, coord }: { nLayers?: number; compact?: boolean; coord?: boolean }) {
   const n = useUI((s) => s.refN);
+  const mode = useUI((s) => s.coord);
   const set = useUI((s) => s.set);
+  useEffect(() => { if (coord) store('ui.coord', mode); }, [coord, mode]);
   const [text, setText] = useState(n == null ? '' : String(n));
   useEffect(() => setText(n == null ? '' : String(n)), [n]);
   const applyN = () => {
@@ -76,6 +80,13 @@ export function RefSelect({ compact }: { nLayers?: number; compact?: boolean }) 
           onChange={(e) => setText(e.target.value)} onBlur={applyN} onKeyDown={(e) => e.key === 'Enter' && applyN()} />
         층
       </label>
+      {coord && (
+        <span className="seg" role="group" aria-label="좌표 표시">
+          {COORD_MODES.map(([m, label, tip]) => (
+            <button key={m} type="button" className={mode === m ? 'on' : ''} title={tip} onClick={() => set({ coord: m })}>{label}</button>
+          ))}
+        </span>
+      )}
     </span>
   );
 }

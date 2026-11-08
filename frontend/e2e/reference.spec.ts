@@ -26,7 +26,8 @@ test('the selector holds only the Datum label and its N; N is even 4…100; rc3 
   await page.goto(BAR);
   const sel = page.getByTestId('ref-select');
   await expect(sel.getByTestId('datum-label')).toHaveText('Datum: 처음 N층 홀짝 각각 평균');
-  await expect(sel.getByRole('button')).toHaveCount(0); // no 기존 / 회사 Datum / 고급 buttons any more
+  // no 기존 / 회사 Datum / 고급 buttons any more: only the three coordinate modes (lib/coords)
+  await expect(sel.getByRole('button')).toHaveText(['Datum 상대좌표', '실제 좌표', '둘 다']);
   await expect(sel.locator('input')).toHaveCount(1);
   await expect(sel.locator('details')).toHaveCount(0);
   await expect(page.getByTestId('cards-ref')).toHaveText(D20);

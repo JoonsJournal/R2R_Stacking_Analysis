@@ -1,8 +1,10 @@
-import type { BarDetail, MarginSeries } from '../../api';
+import type { BarDetail, CamSeries, MarginSeries } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
 import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geometry';
 import type { Cumulative, Pt } from '../../lib/stats';
+import { camRows, strongCols } from '../../lib/coords';
+import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { useUI } from '../../store';
 import thresholds from '../../../../backend/barshape/thresholds.json';
 
@@ -204,13 +206,37 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
   const oc = k == null ? -1 : L.outlier_corner[k];
   const cams = nom.cameras ?? null;
   const offCorner = (i: number) => !!cams?.points.find((p) => p.off && p.channel === nom.corners[i]?.channel);
+  const coord = useUI((s) => s.coord);
+  const cs = detail.cams ?? null;
+  const actualOf = (i: number): Pt | null => {
+    const p = k == null ? null : cs?.points.find((q) => q.channel === nom.corners[i]?.channel);
+    return p && k != null && p.x[k] != null && p.y[k] != null ? [p.x[k]!, p.y[k]!] : null;
+  };
+  const lg = k == null ? null : layerGrade(detail, k);
+  const mg = detail.margin;
+  const marginV = k == null || !mg ? null : mg.margin_db[k] ?? mg.margin_calc[k] ?? null;
   return (
     <div className="panel layer-detail" data-testid="layer-detail">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
         <span className="panel-title">{k == null ? '층 상세' : `층 ${L.layer_idx[k]} 상세`}</span>
-        {k != null && <span className="badge">{L.layer_idx[k] % 2 ? '홀수층' : '짝수층'}</span>}
+        {k != null && (
+          <span className="row" style={{ gap: 4 }}>
+            <span className="badge">{L.layer_idx[k] % 2 ? '홀수층' : '짝수층'}</span>
+            {lg?.grade && (
+              <span className={`badge grade-badge g-${lg.grade}`} data-testid="grade-badge" style={{ background: gradeColor(lg.grade) }}
+                title={lg.source === 'db' ? 'DB GRADE 열 (1~5 = A~E)' : '우리 계산: MARGIN 을 이 bar 의 A/B/C 하한으로 판정 (0 % 미만 = E)'}>
+                GRADE {gradeMeaning(lg.grade, lg.source!)}
+              </span>
+            )}
+            {marginV != null && (
+              <span className="badge" data-testid="margin-badge" title="MARGIN = 이 층까지 점별 L·W 마진율 최소의 누적 최소 (%)">
+                MARGIN {fmt(marginV, 1)} %{mg!.margin_db[k] == null ? ' (계산)' : ''}
+              </span>
+            )}
+          </span>
+        )}
       </div>
-      <svg viewBox="-165 -100 330 205" style={{ width: '100%', maxWidth: 300, alignSelf: 'center' }} role="img" aria-label="층 4점 변위 확대">
+      <svg viewBox="-165 -100 330 205" style={{ width: '100%', maxWidth: 250, alignSelf: 'center' }} role="img" aria-label="층 4점 변위 확대">
         <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
         {pos.map(([x, y], i) => {
           const lab = cornerLabel(nom, i);
@@ -227,7 +253,7 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
               <line x1={x} y1={y} x2={ex} y2={ey} stroke={i === oc ? '#6B7280' : CORNER_COLORS[i]} strokeWidth={2} />
               <circle cx={ex} cy={ey} r={4} fill={i === oc ? '#6B7280' : CORNER_COLORS[i]} />
               <text x={x + (x < 0 ? -6 : 6)} y={y + (y < 0 ? -8 : 14)} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#5B6470" data-testid="fp-label">
-                {lab}{offCorner(i) ? ' OFF·추정' : ''} ({fmt(dx, 1)}, {fmt(dy, 1)})
+                {lab}{offCorner(i) ? ' OFF·추정' : ''} {coord === 'abs' && actualOf(i) ? `실제 (${fmt(actualOf(i)![0], 1)}, ${fmt(actualOf(i)![1], 1)})` : `(${fmt(dx, 1)}, ${fmt(dy, 1)})`}
               </text>
             </g>
           );
@@ -258,15 +284,66 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
       {k != null && (
         <table className="kv">
           <tbody>
-            <tr><td>t_x, t_y</td><td>{fmt(L.tx[k], 2)}, {fmt(L.ty[k], 2)} µm</td></tr>
-            <tr><td>θ 회전</td><td>{fmt(L.theta[k], 1)} µrad</td></tr>
+            <tr><td>t_x, t_y · 잔차</td><td>{fmt(L.tx[k], 2)}, {fmt(L.ty[k], 2)} µm · {fmt(L.residual[k], 2)} µm</td></tr>
+            <tr><td>θ 회전 · γ 전단</td><td>{fmt(L.theta[k], 1)} · {fmt(L.gamma[k], 1)} µrad</td></tr>
             <tr><td>s_x, s_y 배율</td><td>{fmt(L.sx[k], 0)}, {fmt(L.sy[k], 0)} ppm</td></tr>
-            <tr><td>γ 전단</td><td>{fmt(L.gamma[k], 1)} µrad</td></tr>
-            <tr><td>잔차</td><td>{fmt(L.residual[k], 2)} µm</td></tr>
           </tbody>
         </table>
       )}
+      {k != null && cs && <CamTable cams={cs} mg={detail.margin ?? null} k={k} layerNo={L.layer_idx[k]} />}
       {k != null && detail.margin && <MarginTable mg={detail.margin} k={k} dbGrade={L.grade?.[k] ?? null} />}
+    </div>
+  );
+}
+
+const xy = (p: [number, number] | null, dg = 1) => (p ? `${fmt(p[0], dg)}, ${fmt(p[1], dg)}` : '—');
+
+/** Per camera of layer k: [실제 (x, y) | Datum (x̄, ȳ) | 변위 d] (the coordinate mode's columns bold)
+ *  and, for DB bars, L / W margin rates — the DB's, ours (from d, the current N) and the difference. */
+function CamTable({ cams, mg, k, layerNo }: { cams: CamSeries; mg: MarginSeries | null; k: number; layerNo: number }) {
+  const coord = useUI((s) => s.coord);
+  const strong = strongCols(coord);
+  const rows = camRows(cams, k, layerNo);
+  const margin = !!mg || cams.variant != null;
+  const cls = (on: boolean) => (on ? 'hl' : coord === 'both' ? undefined : 'dim');
+  const none = `1~${cams.n}층 없음`;
+  return (
+    <div className="cam-wrap">
+      <table className="cam-tbl" data-testid="cam-table">
+        <thead>
+          <tr>
+            <th>점</th><th className={cls(strong.actual)}>실제 (x, y)</th><th className={cls(strong.datum)}>Datum (x̄, ȳ)</th>
+            <th className={cls(strong.d)}>d (dx, dy)</th>
+            {margin && <><th>L DB</th><th>L 우리</th><th>W DB</th><th>W 우리</th><th>차이</th></>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const j = mg ? mg.points.indexOf(r.channel) : -1;
+            const lDb = j >= 0 ? mg!.l_db[k]?.[j] ?? null : null, wDb = j >= 0 ? mg!.w_db[k]?.[j] ?? null : null;
+            const diffs = [lDb != null && r.lCalc != null ? Math.abs(r.lCalc - lDb) : null, wDb != null && r.wCalc != null ? Math.abs(r.wCalc - wDb) : null]
+              .filter((v): v is number => v != null);
+            const diff = diffs.length ? Math.max(...diffs) : null;
+            const ours = (v: number | null, db: number | null) => (v != null ? fmt(v, 3) : db != null ? none : '—');
+            return (
+              <tr key={r.channel} data-testid="cam-row" title={`${r.channel} ${r.corner === 'mid' ? '중간' : r.corner}`}>
+                <td>{r.channel}{r.corner === 'mid' ? '' : ` ${r.corner}`}</td>
+                <td className={cls(strong.actual)} data-testid="cam-actual">{xy(r.actual)}</td>
+                <td className={cls(strong.datum)}>{xy(r.datum)}</td>
+                <td className={cls(strong.d)} data-testid="cam-d">{xy(r.d, 2)}</td>
+                {margin && (
+                  <>
+                    <td className="dim">{fmt(lDb, 3)}</td><td>{ours(r.lCalc, lDb)}</td>
+                    <td className="dim">{fmt(wDb, 3)}</td><td>{ours(r.wCalc, wDb)}</td>
+                    <td className={diff != null && diff > 0.01 ? 'warn-txt' : 'dim'}>{diff == null ? '—' : fmt(diff, 3)}</td>
+                  </>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {cams.restored_ab_stack && <span className="small muted">실제 = DB 값 그대로 (로드 때 더한 홀수층 Y 적층 보정을 되돌림)</span>}
     </div>
   );
 }
@@ -294,15 +371,12 @@ function MarginTable({ mg, k, dbGrade }: { mg: MarginSeries; k: number; dbGrade:
   return (
     <div data-testid="margin-table">
       <div className="row small" style={{ justifyContent: 'space-between' }}>
-        <b>마진율 (%) — 우리 계산 | DB 값</b>
+        <b>MARGIN·GRADE 재현 — 우리 계산 | DB 값</b>
         <span className="badge">{mg.variant === 'Y' ? 'Y 적층' : mg.variant === 'X' ? 'X 적층' : '적층 방식 없음'}{mg.auto ? ' · 자동 판정' : ''}</span>
       </div>
       <table className="kv margin-tbl">
-        <thead><tr><th>점</th><th>L 우리</th><th>L DB</th><th>W 우리</th><th>W DB</th></tr></thead>
+        <thead><tr><th></th><th>우리 (로드, N=20)</th><th>DB</th><th colSpan={2}></th></tr></thead>
         <tbody>
-          {mg.points.map((p, i) => (
-            <tr key={p} data-testid="margin-row"><td>{p}</td>{cell(mg.l_calc[k]?.[i], mg.l_db[k]?.[i])}{cell(mg.w_calc[k]?.[i], mg.w_db[k]?.[i])}</tr>
-          ))}
           <tr><td>MARGIN</td>{cell(mg.margin_calc[k], mg.margin_db[k], true)}<td colSpan={2} className="small muted">누적 최소</td></tr>
           <tr data-testid="margin-grade"><td>GRADE</td><td><b>{gradeText(mg.grade_calc[k])}</b></td><td className="muted">{gradeText(dbGrade)}</td>
             <td colSpan={2} className="small muted">{gradeText(dbGrade) === 'E' ? 'E = 경사 불량 (규칙 미공개, 비교 제외)' : ''}</td></tr>
