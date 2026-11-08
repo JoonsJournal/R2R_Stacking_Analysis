@@ -578,7 +578,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             }} />
         </div>
         <div style={{ position: 'relative', minWidth: 0 }}>
-          <canvas ref={main} className="mx-canvas" style={{ cursor: editMode ? 'copy' : 'crosshair', touchAction: 'none' }}
+          <canvas ref={main} className="mx-canvas" data-testid="mx-main" style={{ cursor: editMode ? 'copy' : 'crosshair', touchAction: 'none' }}
             onPointerDown={(e) => {
               const [x, y] = local(e);
               drag.current = { x, y, moved: false };

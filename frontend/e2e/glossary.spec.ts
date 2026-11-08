@@ -3,7 +3,8 @@
 import { expect, type Page, test } from '@playwright/test';
 
 const FORBIDDEN: RegExp[] = [/품번/, /장비/, /호기/, /레이어/, /A층|B층/, /기존 기준/, /\bR0\b/, /비활성/, /적층 중(?!단)/, /진행 중 구간/,
-  /잘린 롤/, /잘린 bar/, /기준값/, /탐색 N/, /계산 E/, /bar 중앙값/];
+  /잘린 롤/, /잘린 bar/, /기준값/, /탐색 N/, /계산 E/, /bar 중앙값/,
+  /\|t\|\s*[>≤<]/, /기준 [\d–]/]; // significance is 't 값'; '기준' is the Datum's word only
 
 async function words(page: Page): Promise<string> {
   return page.evaluate(() => [document.body.innerText,

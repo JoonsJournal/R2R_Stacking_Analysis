@@ -5,7 +5,7 @@ import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
 import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geometry';
 import type { Cumulative, Pt } from '../../lib/stats';
 import { camRows, strongCols } from '../../lib/coords';
-import { isOdd } from '../../lib/parity';
+import { isOdd, oddArray } from '../../lib/parity';
 import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
@@ -72,7 +72,7 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
         <span className="panel-title">형상 · 핵심 지수</span>
         <span className="small muted" data-testid="cards-ref">{detail.reference.label}</span>
         {live ? <span className="badge accent">누적 {detail.layers.layer_idx[k]}층까지</span>
-          : <span className={`badge${detail.mode !== 'all' ? ' accent' : ''}`}>{detail.mode === 'odd' ? '홀수층만' : detail.mode === 'even' ? '짝수층만' : '전체'} {detail.layers.layer_idx.length}층</span>}
+          : <span className={`badge${detail.mode !== 'all' ? ' accent' : ''}`}>{detail.mode === 'odd' ? '홀수층만' : detail.mode === 'even' ? '짝수층만' : '전체'} {detail.mode === 'all' ? detail.layers.layer_idx.length : oddArray(detail.layers).filter((o) => o === (detail.mode === 'odd')).length}층</span>}
       </div>
       {detail.datum && (
         <div className="small row" style={{ gap: 6, fontSize: 11, flexWrap: 'nowrap', whiteSpace: 'nowrap' }} data-testid="datum-info">
@@ -107,7 +107,7 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
           const d = c.key === 'overlap' ? 2 : c.key === 'scale' ? 0 : 2;
           const tip = weak ? `약한 신호: ${lab().t_weak} < t 값 ≤ ${lab().t_min} (Tilt·Bow 는 같은 꼬리확률의 χ²(2) Wald) — 확정 라벨 아님` : ns ? `유의하지 않음 (t 값 ≤ ${lab().t_weak}) 또는 실무 하한 미만` : undefined;
           return (
-            <div key={c.key} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}`}
+            <div key={c.key} data-testid={`card-${c.key}`} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}`}
               style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }} title={tip}>
               <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">

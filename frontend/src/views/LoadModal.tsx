@@ -232,7 +232,7 @@ function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: string; s: L
       <div className="small muted">{s.uploaded_at ? `올린 시각 ${s.uploaded_at.replace('T', ' ')} · ` : ''}소요 {dur(s.elapsed_s)}{s.split ? ` (다운로드 ${dur(s.split.download_s)} / 분석 ${dur(s.split.analysis_s)})` : ''} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
       <table className="tbl">
         <thead>
-          <tr><th>설비</th><th>모델</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>기준 층수</th><th>롤</th><th>사용 설계값</th></tr>
+          <tr><th>설비</th><th>모델</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>정상 층수</th><th>롤</th><th>사용 설계값</th></tr>
         </thead>
         <tbody>
           {s.equip_products.map((r) => (

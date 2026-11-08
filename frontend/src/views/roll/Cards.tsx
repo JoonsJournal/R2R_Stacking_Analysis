@@ -1,5 +1,6 @@
 // Bottom cards of ③ (wire_02_roll): colour legend with floor / caution / warning ticks, cell markers,
 // selected-roll profile comparison (up to 5 rolls).
+import { appSettings } from '../../lib/appSettings';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { BarSummary, RollMatrix } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
@@ -167,9 +168,9 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
       {!bars ? <LoadState err={err} onRetry={onRetry} compact /> : (
         <>
           <div className="cards">
-            <div className="card" data-testid="sum-status"><div className="k">정상 / 주의 / 경고 ({m.label})</div><div className="v">{lim && m.kind !== 'categorical' ? `${st.ok} / ${st.caution} / ${st.warning}` : '–'}</div><div className="s">확정(|t|&gt;3)만 색 반영 · bar {valid.length}</div></div>
+            <div className="card" data-testid="sum-status"><div className="k">정상 / 주의 / 경고 ({m.label})</div><div className="v">{lim && m.kind !== 'categorical' ? `${st.ok} / ${st.caution} / ${st.warning}` : '–'}</div><div className="s">확정(t 값 &gt; {appSettings().t_min})만 색 반영 · bar {valid.length}</div></div>
             <div className="card" data-testid="sum-ng"><div className="k">NG 세그먼트 · 재시작 bar</div><div className="v" style={{ color: ng.length ? 'var(--ng)' : undefined }}>{ng.length} · {restartBars}</div><div className="s">통계·추세 제외</div></div>
-            <div className="card"><div className="k">층수 불일치</div><div className="v" style={{ color: mismatch.length ? 'var(--st-caution)' : undefined }}>{mismatch.length}</div><div className="s">기준 {refs.join('/') || '–'}층 · 풀링 제외</div></div>
+            <div className="card"><div className="k">층수 불일치</div><div className="v" style={{ color: mismatch.length ? 'var(--st-caution)' : undefined }}>{mismatch.length}</div><div className="s">정상 층수 {refs.join('/') || '–'}층 · 풀링 제외</div></div>
             <div className="card"><div className="k">Overlap 최소</div><div className="v">{overlap.length ? fmt(Math.min(...overlap) * 100, 2) : '–'}<span className="u">%</span></div></div>
             {trends.map((t) => (
               <div className="card" key={t.rid} data-testid="sum-trend">

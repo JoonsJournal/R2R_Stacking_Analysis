@@ -60,3 +60,8 @@ test('one place for the analysis settings of the server (GET /settings)', async 
   expect([s.t_min, s.t_weak, s.datum_n]).toEqual([3, 2, 20]);
   expect(s.layers.s.max).toBe(200);
 });
+
+test('④ parity view: the card header counts that parity\'s layers (120-layer fixture → 60)', async ({ page }) => {
+  await page.goto('/bar/u/E2E|P1|20261023T080000|Bar1|S1?parity=odd');
+  await expect(page.locator('.side-cards').getByText(/홀수층만 \d+층/)).toHaveText('홀수층만 60층');
+});

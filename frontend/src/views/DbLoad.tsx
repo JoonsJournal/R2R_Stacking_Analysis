@@ -375,7 +375,7 @@ export default function DbLoad() {
       {pv && pv.rows === 0 && <div className="small warn-txt">이 조건에 맞는 행이 없습니다 — 기간·설비·모델을 바꿔 보세요</div>}
       {pv && site && pv.rows > site.warn_rows && (
         <div className="small warn-txt" data-testid="rows-warn">
-          예상 {pv.rows.toLocaleString()}행 — 기준 {site.warn_rows.toLocaleString()}행을 넘습니다. 설비를 나눠 로드하는 것을 권장합니다
+          예상 {pv.rows.toLocaleString()}행 — 경고 한계 {site.warn_rows.toLocaleString()}행을 넘습니다. 설비를 나눠 로드하는 것을 권장합니다
         </div>
       )}
       {pvErr && <div className="small" style={{ color: 'var(--st-warning)' }} data-testid="db-error">{pvErr}</div>}
