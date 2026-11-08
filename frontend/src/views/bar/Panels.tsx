@@ -376,7 +376,7 @@ function CamTable({ cams, mg, k, odd }: { cams: CamSeries; mg: MarginSeries | nu
       <table className="cam-tbl" data-testid="cam-table">
         <thead>
           <tr>
-            <th>점</th><th className={cls(strong.actual)}>실제 (x, y)</th><th className={cls(strong.datum)}>Datum (x̄, ȳ)</th>
+            <th>점</th><th className={cls(strong.actual)} title={cams.fp_raw ? '실제 = DB·파일 값 그대로' : undefined}>실제 (x, y)</th><th className={cls(strong.datum)}>Datum (x̄, ȳ)</th>
             <th className={cls(strong.d)}>d (dx, dy)</th>
             {margin && <><th>L DB</th><th>L 우리</th><th>W DB</th><th>W 우리</th><th>차이</th></>}
           </tr>
@@ -412,7 +412,6 @@ function CamTable({ cams, mg, k, odd }: { cams: CamSeries; mg: MarginSeries | nu
           })}
         </tbody>
       </table>
-      {cams.fp_raw && <span className="small muted">실제 = DB·파일 값 그대로</span>}
     </div>
   );
 }

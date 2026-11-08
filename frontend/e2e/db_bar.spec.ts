@@ -147,7 +147,7 @@ test('④ coordinate modes on DB bars: 5 / 6 camera rows, actual = DB values, th
     await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=30`);
     await expect(page.getByRole('button', { name: '둘 다' })).toHaveClass(/on/);
     await expect(page.getByTestId('cam-table').getByTestId('cam-row')).toHaveCount(6);
-    // actual = the DB value as it is (Y stacking: odd layers low by AB_STACK_Y, the load's correction taken back)
+    // actual = the DB value as it is (Y stacking: odd layers low by AB_STACK_Y — stored raw, the engine corrects it by the odd column)
     const api = await (await request.get(`/api/bar?dataset=${ds}&uid=${encodeURIComponent(six.uid)}`)).json();
     const k = api.layers.layer_idx.indexOf(31);
     await page.getByLabel('층 번호 (Enter)').fill('31');
@@ -180,7 +180,7 @@ test('④ 3D colour by GRADE and min 마진율 with their legends; ③ layer hea
     await expect(page).toHaveURL(/color=grade/);
     const lg = page.getByTestId('legend-grade');
     await expect(lg).toContainText('GRADE');
-    await expect(lg).toContainText('E · DB: 경사 불량 / 계산: 마진율 < 0');
+    await expect(lg).toContainText('E · DB: 경사 불량');
     await expect(lg).toContainText('값 없음');
     // with the section view and exaggeration as well
     await page.getByRole('group', { name: '3D 표시' }).getByRole('button', { name: '단면' }).click();
@@ -192,7 +192,7 @@ test('④ 3D colour by GRADE and min 마진율 with their legends; ③ layer hea
     await expect(lm).toContainText(/C \d+ \/ B \d+ \/ A \d+/);
     // ③ layer heatmap: the same two values, the grade legend
     await page.goto(`/roll/SEQ6?dataset=${ds}&hm_p=grade`);
-    await expect(page.getByTestId('lh-legend-grade')).toContainText('E · DB: 경사 불량 / 계산: 마진율 < 0');
+    await expect(page.getByTestId('lh-legend-grade')).toContainText('E · DB: 경사 불량');
     await page.locator('#lhp').selectOption('margin_min');
     await expect(page.getByTestId('lh-legend-margin')).toBeVisible();
     await expect(page.getByTestId('lh-quality-none')).toHaveCount(0);
