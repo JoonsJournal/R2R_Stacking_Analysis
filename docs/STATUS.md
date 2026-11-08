@@ -4,27 +4,29 @@
 
 **회사 확인 테스트 절차·결과 보고 양식·다음 작업: [COMPANY_TEST.md](COMPANY_TEST.md)**
 
-기준 시점: 2026-11-07 (v0.5.0-rc3 릴리스, `feat/db-source`)
+기준 시점: 2026-11-08 (v0.5.0-rc4 릴리스, `feat/db-source`)
 
-## 지금 상태 (2026-11-07)
+## 지금 상태 (2026-11-08)
 
-**한 줄**: **v0.5.0-rc3 릴리스 완료** → 회사에서 부산 DB 로 테스트(COMPANY_TEST v3). 다음 작업은 그 결과를 받아서 정한다.
+**한 줄**: **v0.5.0-rc4 릴리스 완료**(rc3 회귀 2건 수정 + Chrome 권장) → 회사에서 부산 DB 로 테스트(COMPANY_TEST v3, rc4 기준). 다음 작업은 그 결과를 받아서 정한다.
 
 | 항목 | 값 |
 |---|---|
-| 작업 브랜치 | `feat/db-source` (모두 push, main 병합 안 함) |
-| 태그 | `v0.5.0-rc3`(annotated) = `2e38ee8` |
-| CI | 평소 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42315160899 · 릴리스(태그, release-gate 5개 녹색) https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42315734781 |
-| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0-rc3 — 일반 3.1 MB(sha256 a7d0cb78…), offline 103.9 MB(sha256 8efbf2f1…) |
-| **회사에서 받는 곳** | 브랜치 **`bundle/v0.5.0-rc3`**(`02d5634`, orphan, offline 묶음과 같은 내용 — 316개 파일 바이트 동일, 다른 것은 `.gitignore` 2개, 빠진 것은 `.github/`) → Code → Download ZIP (비공개 저장소라 GitHub 로그인 필요): https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc3.zip |
-| 회사 테스트 절차 | [COMPANY_TEST.md](COMPANY_TEST.md) **v3**. rc2 판은 `archive/COMPANY_TEST_v2_rc2.md`. **rc2 데이터셋은 새로 로드** |
-| 개발 PC 테스트 DB | Docker `r2r-mssql`(2022, :11433, `log.BarsData_scale` = 1일치)와 `r2r-mssql19`(2019, :11434, 시드 + 3시간 회사 규모). 2019 시작 명령은 `docker/compose.yml` 머리말 |
+| 작업 브랜치 | `feat/db-source` (모두 push, main 병합 안 함). 다른 갈래: `feat/cache`(서버 캐시·자동 수집), `feat/datum-ui`(④ Datum·좌표·마진·경량 3D) — 둘 다 rc3 에서 분기, 회사 결과 후 병합 결정 |
+| 태그 | `v0.5.0-rc4`(annotated) = `04a22f7` · 이전 `v0.5.0-rc3` = `2e38ee8` |
+| rc3 대비 | ③ 아래 패널 복구(② 여러 설비 롤 pick= 에서 사라지던 회귀, 원인 `44295a7`) · 상태 줄 404 수정(sites.yaml 에 없는 저장된 사이트) · COMPANY_TEST Chrome 권장(경량 3D 없음) |
+| CI | 평소 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42450049072 · 릴리스(태그, release-gate 5개 녹색) https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42450334227 |
+| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0-rc4 — 일반 3.1 MB(sha256 0950dd48…), offline 103.9 MB(sha256 5cb07510…) |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.5.0-rc4`**(`26ab36a`, orphan, offline 묶음과 같은 내용 — 319개 파일 바이트 동일, 다른 것은 `.gitignore` 2개, 빠진 것은 `.github/`) → Code → Download ZIP (비공개 저장소라 GitHub 로그인 필요): https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc4.zip |
+| 회사 테스트 절차 | [COMPANY_TEST.md](COMPANY_TEST.md) **v3 (rc4 기준)**. rc3 의 `data\`·`config\` 는 그대로 옮겨 써도 된다. **rc2 데이터셋은 새로 로드** |
+| 개발 PC 테스트 DB | Docker `r2r-mssql`(2022, :11433)와 `r2r-mssql19`(2019, :11434) — 둘 다 `log.BarsData_scale` = 1일치. 2019 시작 명령은 `docker/compose.yml` 머리말 |
+| 개발 PC 디스크 | 2026-11-08 남은 공간 약 1 GB(460 GB 중 412 GB 사용, Docker 39 GB). 오프라인 묶음 만들기에 약 250 MB 필요 |
 
 **다음 rc 를 만드는 순서**(rc3 과 같음): 수정 → pytest·e2e → push(평소 CI 녹색) → `git tag -a v0.5.0-rcN -m …` + `git push origin --tags` → 릴리스 CI 의 release-gate 5개 녹색(묶음 2종도 CI 에서 만들고 검사, 아티팩트) → 로컬 `make bundle REF=<태그> VERSION=<태그>` 와 `OFFLINE=1`, `--check` → `gh release create <태그> --prerelease …`(HTTP 500 이면 `gh api` 초안 → curl 첨부 → PATCH draft=false) → orphan 브랜치 `bundle/<태그>`(offline 묶음을 풀어 `.github/` 제거, `.gitignore` 는 dist·wheels 허용판, `frontend/.gitignore` 에 `!dist`, 커밋 blob 과 묶음 바이트 비교, 비밀 파일 검사 후 push) → Download ZIP 을 받아 다시 비교.
 
 **rc3 리허설 (2026-11-07, 깨끗한 폴더 + Docker SQL Server 2019, 읽기 전용 계정)**: dbcheck 5단계 OK(SQL Server 2019, 암호화 확인 불가 = 참고, 필요 인덱스 3개 있음, 마진율 재현 100 %) → 1시간 로드 1.0 s(설비 1대 → ③ 자동 이동) → ④ 회사 Datum·마진율 표·다음 bar → ① 폼 기억·[다음 1시간 →] 병합 신규 5 → 같은 1시간 재추가 신규 0 / 갱신 0 / 중복 5 → ① 최근 로드 3건 → 닫힌 포트·끝 < 시작 오류 메시지. 리허설에서 찾은 문제 1건(④ 기준이 회사 Datum 대신 기존으로 열림) 고침(`fix(view)`).
 
-**rc3 회사 테스트 뒤 결과별 다음 작업**: COMPANY_TEST v3 6절.
+**rc4 회사 테스트 뒤 결과별 다음 작업**: COMPANY_TEST v3 6절.
 
 **미구현(다음)**: 층 단위 카메라 OFF 재적합, "빠진 구간만" 증분·캐시와 주기 자동 수집(5단계), ② 히트맵 모드와 설비 요약 패널, 시간 표시 토글.
 
