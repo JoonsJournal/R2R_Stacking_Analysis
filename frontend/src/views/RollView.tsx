@@ -81,6 +81,8 @@ export default function RollView() {
   // rolls picked in ② on several equipments · models: a section each
   const groups = useMemo(() => pickGroups(decodePick(sp.get('pick'))), [sp]);
   const multi = groups.length > 1;
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+  const lowerGroup = groups.find((g) => `${g.equip}~${g.product}` === openKeys[0]) ?? groups[0] ?? null; // PickSections' keys
   const openOne = (g: PickGroup) => { const to = rollHref([...g.rolls.map((roll) => ({ equip: g.equip, product: g.product, roll }))]); if (to) nav(to); };
   const [res, err, , retry] = useAsync<RollMatrix>(
     () => (demo ? Promise.resolve(demoMatrix(demo, col))
@@ -211,7 +213,11 @@ export default function RollView() {
       {!eqsErr && !m && <LoadState err={err} label="롤 매트릭스를 불러오는 중…" onRetry={retry} />}
       {err && m && <LoadState err={err} onRetry={retry} compact />}
       {multi && !demo && (
-        <PickSections groups={groups} metric={metric} col={col} onBar={(uid) => nav(barHref(uid))} onOne={openOne} />
+        <>
+          <PickSections groups={groups} metric={metric} col={col} onBar={(uid) => nav(barHref(uid))} onOne={openOne} onOpen={setOpenKeys} />
+          {/* the lower panels stay: they follow the first open section, else the first one */}
+          {lowerGroup && <PickLower g={lowerGroup} metric={metric} tab={tab} setTab={(t) => setParam({ tab: t })} rev={rev} />}
+        </>
       )}
       {m && !multi && (
         <>
@@ -267,7 +273,7 @@ export default function RollView() {
           </section>
 
           {!demo && product && (
-            <section className="panel">
+            <section className="panel" data-testid="roll-lower">
               <div className="tabs" role="tablist">
                 <button type="button" role="tab" aria-selected={tab === 'layers'} className={tab === 'layers' ? 'on' : ''} onClick={() => setParam({ tab: null })}>선택 롤 층 히트맵</button>
                 <button type="button" role="tab" aria-selected={tab === 'pooled'} className={tab === 'pooled' ? 'on' : ''} onClick={() => setParam({ tab: 'pooled' })}>롤 내 풀링 추세</button>
@@ -282,6 +288,37 @@ export default function RollView() {
       {busy && <ProgressOverlay label={busy.label} done={busy.done} />}
       {ask && <ConfirmDialog title="롤 보정" body={ask.label} confirm="적용" onConfirm={() => applyRolls(ask)} onCancel={() => setAsk(null)} />}
     </Shell>
+  );
+}
+
+/** ③ lower panels for the rolls picked in ② on several equipments (pick=): the summary, the layer heatmaps
+ *  and the pooled trend of one section's rolls — the first open section, else the first one. */
+function PickLower({ g, metric, tab, setTab, rev }: {
+  g: PickGroup; metric: string; tab: 'layers' | 'pooled'; setTab: (t: string | null) => void; rev: number;
+}) {
+  const only = g.rolls.join(',');
+  const [m, err, , retry] = useAsync<RollMatrix>(() => api.matrix(g.equip, { product: g.product, metric, col_mode: 'bar', from: null, to: null, only }),
+    [g.equip, g.product, metric, only, rev]);
+  const [bars, barErr, , barRetry] = useAsync(() => api.bars(g.equip, g.product), [g.equip, g.product, rev]);
+  if (!m) return <LoadState err={err} onRetry={retry} compact />;
+  const rolls = m.rows.map((r) => r.roll_id);
+  return (
+    <>
+      <section className="grid-3 mx-cards" data-testid="pick-lower-cards">
+        <div className="small muted" style={{ alignSelf: 'start' }} data-testid="pick-lower-target">아래 패널 대상: <b>{g.equip}</b> · {g.product} · 롤 {g.rolls.length}개 (펼친 첫 구간)</div>
+        <RollCompare m={m} rolls={[]} />
+        <RollSummary m={m} rolls={[]} bars={bars?.bars ?? null} from={null} to={null} err={barErr} onRetry={barRetry} />
+      </section>
+      <section className="panel" data-testid="roll-lower">
+        <div className="tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 'layers'} className={tab === 'layers' ? 'on' : ''} onClick={() => setTab(null)}>선택 롤 층 히트맵</button>
+          <button type="button" role="tab" aria-selected={tab === 'pooled'} className={tab === 'pooled' ? 'on' : ''} onClick={() => setTab('pooled')}>롤 내 풀링 추세</button>
+        </div>
+        {tab === 'layers'
+          ? (rolls.length ? <LayerHeatmaps eq={g.equip} product={g.product} rolls={rolls} fallback={false} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
+          : <BottomTab eq={g.equip} product={g.product} metric={metric} from={null} to={null} rev={rev} />}
+      </section>
+    </>
   );
 }
 

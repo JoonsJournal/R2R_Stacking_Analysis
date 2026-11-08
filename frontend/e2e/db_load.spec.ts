@@ -109,6 +109,8 @@ test('① after a load: one equipment moves to ③ by itself, several to ② unl
   await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
   await expect(page.getByTestId('auto-move')).toContainText(/\d초 뒤 ③ 롤 보기로 이동/);
   await expect(page).toHaveURL(/\/roll\/SEQ5\?/, { timeout: 10_000 }); // nobody clicked
+  await expect(page.getByTestId('roll-lower')).toBeVisible(); // ③ after a load: the lower panels are there
+  await expect(page.getByTestId('layer-heatmaps')).toBeVisible();
   await expect(page.getByText('데이터 로드 — 완료')).toHaveCount(0); // the modal closed
   // the summary is in ① 최근 로드 (newest first): counts, time split, warnings and details
   await page.getByRole('navigation', { name: '분석 단계' }).getByRole('link', { name: '데이터 로드' }).click();

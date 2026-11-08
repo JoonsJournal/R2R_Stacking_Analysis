@@ -3,7 +3,7 @@
 // progress has not moved for 10 s: "DB 응답 대기 중 (경과 n초)".
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { stored } from '../lib/nav';
+import { knownSite } from '../lib/sites';
 import { STALL_S, useStall } from '../lib/stall';
 import { useUI } from '../store';
 
@@ -19,7 +19,7 @@ export function StatusBar() {
   const [ping, setPing] = useState<Ping | null>(null);
   const [pingErr, setPingErr] = useState<string | null>(null);
   useEffect(() => {
-    api.sites().then((r) => setInitial(stored('db.site') ?? r.default ?? r.sites[0]?.id ?? null)).catch(() => setInitial(null));
+    api.sites().then((r) => setInitial(knownSite(r))).catch(() => setInitial(null)); // a site no longer in sites.yaml is dropped
   }, []);
   useEffect(() => {
     if (!site) return;

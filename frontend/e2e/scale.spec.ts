@@ -26,7 +26,7 @@ async function fake(page: Page) {
     const body = await r.json();
     await route.fulfill({ json: { ...body, equip_id: eq } });
   };
-  await page.route(/\/api\/equipments\/EQ\d+\/(matrix|bars)/, asE2E);
+  await page.route(/\/api\/equipments\/EQ\d+\/(matrix|bars|roll_layers|ribbon|pooled)/, asE2E);
 }
 
 test('② at company scale: 155 rows drawn only in view, sort · search · groups · minimap', async ({ page }) => {
@@ -92,10 +92,18 @@ test('② → ③ sections (fold, headers that fit) → ④ previous / next at c
   await expect(secs).toHaveCount(2);
   await expect(secs.first().getByTestId('mx-head')).toHaveAttribute('data-fit', '1');
   await expect(secs.nth(1).getByTestId('mx-head')).toHaveCount(0);
+  // the lower panels stay (rc3 regression): the first open section's rolls
+  await expect(page.getByTestId('roll-lower')).toBeVisible();
+  await expect(page.getByTestId('layer-heatmaps')).toBeVisible();
+  await expect(page.getByTestId('pick-lower-target')).toContainText('EQ001');
   await secs.nth(1).getByTestId('pick-toggle').click();
   await expect(secs.nth(1).getByTestId('mx-head')).toHaveAttribute('data-fit', '1');
   await secs.first().getByTestId('pick-toggle').click();
   await expect(secs.first().getByTestId('mx-head')).toHaveCount(0);
+  await expect(page.getByTestId('pick-lower-target')).toContainText('EQ002'); // now the first open one
+  await page.getByRole('tab', { name: '롤 내 풀링 추세' }).click();
+  await expect(page.getByTestId('roll-lower')).toBeVisible();
+  await page.getByRole('tab', { name: '선택 롤 층 히트맵' }).click();
   await settled(page);
   // a cell of the open section → ④ (bar 1 sits at the right end of a row), then 다음 / 이전
   const cv = (await secs.nth(1).locator('canvas.mx-canvas').nth(3).boundingBox())!;

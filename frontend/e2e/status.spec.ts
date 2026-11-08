@@ -56,3 +56,26 @@ test('the status line follows the chosen site; a dead site shows a classified er
   await expect(err).toHaveCount(0);
   await expect(page.getByTestId('sb-db')).toContainText('DB test 연결됨', { timeout: 20_000 });
 });
+
+test('a site no longer in sites.yaml (an old name in this browser) is never pinged: the default site instead, the old values dropped', async ({ page }) => {
+  const sites = (await (await page.request.get('/api/sites')).json()) as { default: string | null; sites: { id: string }[] };
+  test.skip(!sites.sites.length, 'no DB site configured');
+  const want = sites.default ?? sites.sites[0].id;
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('r2r.db.site', 'gone-site');
+    localStorage.setItem('r2r.db.form.gone-site', '{}');
+    localStorage.setItem('r2r.db.last.gone-site', 'x');
+  });
+  const bad: string[] = [];
+  page.on('response', (r) => { if (r.url().includes('/sites/gone-site')) bad.push(`${r.status()} ${r.url()}`); });
+  await page.goto('/data');
+  await expect(page.getByTestId('sb-db')).toContainText(`DB ${want}`, { timeout: 15_000 });
+  await page.waitForTimeout(500);
+  expect(bad).toEqual([]);
+  const left = await page.evaluate(() => ['r2r.db.site', 'r2r.db.form.gone-site', 'r2r.db.last.gone-site'].map((k) => localStorage.getItem(k)));
+  expect(left[1]).toBeNull();
+  expect(left[2]).toBeNull();
+  expect(left[0]).not.toBe('gone-site');
+});

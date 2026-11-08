@@ -1,6 +1,6 @@
 // ③ for rolls picked in ② on several equipments · models: one folding section each (header = equipment ·
 // model · rolls · mean of the index); only open sections draw their matrix.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, type ColMode, type RollMatrix } from '../../api';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
@@ -12,10 +12,13 @@ import { FLAG } from './matrixUtil';
 
 const keyOf = (g: PickGroup) => `${g.equip}~${g.product}`;
 
-export function PickSections({ groups, metric, col, onBar, onOne }: {
+/** onOpen: the keys of the open sections (in group order) — ③'s lower panels follow the first open one. */
+export function PickSections({ groups, metric, col, onBar, onOne, onOpen }: {
   groups: PickGroup[]; metric: string; col: ColMode; onBar: (uid: string) => void; onOne: (g: PickGroup) => void;
+  onOpen?: (keys: string[]) => void;
 }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(groups.length ? [keyOf(groups[0])] : []));
+  useEffect(() => { onOpen?.(groups.map(keyOf).filter((k) => open.has(k))); }, [open, groups, onOpen]);
   const all = groups.every((g) => open.has(keyOf(g)));
   const n = groups.reduce((k, g) => k + g.rolls.length, 0);
   return (
