@@ -20,7 +20,7 @@
 | 필요한 것 | Windows x64, uv 와 Python 3.12(회사 PC 에 있음). Node·git·인터넷은 필요 없다 |
 | 포트 | 화면 **8010**, API **8011**(내부) — `ports.json` |
 | 대상 | **부산 DB**(SQL Server 2019). 필리핀은 2-5 의 컬럼 확인과 dbcheck 까지 |
-| 권장 브라우저 | Chrome 또는 Edge 최신판 |
+| 권장 브라우저 | **Chrome 최신판.** rc3 에는 경량 3D 가 없으므로 회사에서는 Chrome 사용 권장(Edge 는 그래픽 가속이 꺼져 있으면 ④ 3D 가 느림 — `edge://gpu` 에서 "WebGL: Hardware accelerated" 확인) |
 
 ### rc3 에서 꼭 알아 둘 것
 
