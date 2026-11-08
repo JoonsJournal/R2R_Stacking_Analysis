@@ -1,6 +1,6 @@
-# 회사 확인 테스트 v3 — DB(SQL Server) 연동 (v0.5.0-rc3 기준)
+# 회사 확인 테스트 v3 — DB(SQL Server) 연동 (v0.5.0-rc4 기준)
 
-회사 공용 서버에 v0.5.0-rc3 을 설치하고, 부산 DB 에 연결해 확인하는 문서다. 확인 범위는 dbcheck → 1시간 미리보기 → 로드 → ②③④ → 다음 1시간 병합 → 같은 1시간 재추가 → −1d 미리보기다.
+회사 공용 서버에 v0.5.0-rc4 를 설치하고, 부산 DB 에 연결해 확인하는 문서다. 확인 범위는 dbcheck → 1시간 미리보기 → 로드 → ②③④ → 다음 1시간 병합 → 같은 1시간 재추가 → −1d 미리보기다.
 
 - rc2 판(v2)은 [archive/COMPANY_TEST_v2_rc2.md](archive/COMPANY_TEST_v2_rc2.md), rc4 파일 로드판은 [archive/COMPANY_TEST_rc4.md](archive/COMPANY_TEST_rc4.md) 에 있다.
 - DB 규칙(롤·시간대·카메라·AB·회사 Datum·인덱스·속도)은 [D1 §15](D1_data_schema.md) 에, 지수·마진율 정의는 [D2](D2_shape_index_spec.md) 에 있다.
@@ -15,16 +15,17 @@
 | 항목 | 내용 |
 |---|---|
 | 작업 브랜치 | `feat/db-source` (main 병합 안 함 — 확인 후 사용자 결정) |
-| 시험판 | **v0.5.0-rc3** |
-| 받을 파일 | 브랜치 **`bundle/v0.5.0-rc3`** 의 Code → Download ZIP(1-1). Releases 첨부 `…_v0.5.0-rc3_offline.zip` 도 내용이 같다. 태그·main 의 "Source code (zip)" 은 화면·wheel 이 없으므로 받지 않는다 |
+| 시험판 | **v0.5.0-rc4** (rc3 + ③ 아래 패널 복구, 상태 줄 404 수정, Chrome 권장 — 화면만 바뀜, rc3 데이터셋 그대로 사용) |
+| 받을 파일 | 브랜치 **`bundle/v0.5.0-rc4`** 의 Code → Download ZIP(1-1). Releases 첨부 `…_v0.5.0-rc4_offline.zip` 도 내용이 같다. 태그·main 의 "Source code (zip)" 은 화면·wheel 이 없으므로 받지 않는다 |
 | 필요한 것 | Windows x64, uv 와 Python 3.12(회사 PC 에 있음). Node·git·인터넷은 필요 없다 |
 | 포트 | 화면 **8010**, API **8011**(내부) — `ports.json` |
 | 대상 | **부산 DB**(SQL Server 2019). 필리핀은 2-5 의 컬럼 확인과 dbcheck 까지 |
-| 권장 브라우저 | **Chrome 최신판.** rc3 에는 경량 3D 가 없으므로 회사에서는 Chrome 사용 권장(Edge 는 그래픽 가속이 꺼져 있으면 ④ 3D 가 느림 — `edge://gpu` 에서 "WebGL: Hardware accelerated" 확인) |
+| 권장 브라우저 | **Chrome 최신판.** rc3·rc4 에는 경량 3D 가 없으므로 회사에서는 Chrome 사용 권장(Edge 는 그래픽 가속이 꺼져 있으면 ④ 3D 가 느림 — `edge://gpu` 에서 "WebGL: Hardware accelerated" 확인) |
 
-### rc3 에서 꼭 알아 둘 것
+### rc3·rc4 에서 꼭 알아 둘 것
 
-1. **rc2 데이터셋은 rc3 에서 새로 로드한다.** 롤 규칙(롤 코드·연속성)과 bar 식별자·저장 형식이 바뀌어 rc2 데이터셋에는 추가(병합)할 수 없다. ① 의 데이터셋 목록에서 rc2 것은 지워도 된다.
+0. **rc4 는 rc3 의 화면 수정판이다.** rc3 폴더의 `data\`(데이터셋)와 `config\` 를 그대로 옮겨 써도 된다. ③ 에서 ② 의 여러 설비 롤을 열어도 아래 패널(요약·층 히트맵·풀링 추세)이 나온다(펼친 첫 구간 대상). 상태 줄은 sites.yaml 에 없는 사이트를 더 이상 부르지 않는다.
+1. **rc2 데이터셋은 rc3·rc4 에서 새로 로드한다.** 롤 규칙(롤 코드·연속성)과 bar 식별자·저장 형식이 바뀌어 rc2 데이터셋에는 추가(병합)할 수 없다. ① 의 데이터셋 목록에서 rc2 것은 지워도 된다.
 2. **시각으로 자른 첫 bar 는 1~20층이 없어 회사 Datum·마진율 계산이 비어 있을 수 있다.** 앞 시간대를 추가 로드하면 bar 가 이어 붙어 채워진다. ④ 층 상세에 "우리 계산 없음 — 1~20층이 데이터셋에 없습니다" 라고 나오면 이 경우다.
 3. **연결 1/2 비교**: 같은 1시간을 `download_connections: 1` 과 `2` 로 각각 로드해 다운로드 초를 4절 양식에 적는다(2-4). 기본값(2)을 정하는 근거가 된다.
 4. 경계 기본값은 **시각으로 자르기**다. 롤 완결은 "고급 (시험 중)" 아래에 있으며 이번 확인 범위가 아니다.
@@ -46,8 +47,8 @@
 
 | 방법 | 받는 곳 | 압축을 풀면 최상위 폴더 |
 |---|---|---|
-| **A. 브랜치 Download ZIP** (회사 기본) | GitHub 저장소 → 브랜치 선택 ▾ → **`bundle/v0.5.0-rc3`** → 녹색 **Code** → **Download ZIP**. 직접 주소: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc3.zip | `R2R_Stacking_Analysis-bundle-v0.5.0-rc3\` |
-| B. Releases 첨부 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0-rc3 → `R2R_Stacking_Analysis_bundle_v0.5.0-rc3_offline.zip` | `R2R_Stacking_Analysis\` |
+| **A. 브랜치 Download ZIP** (회사 기본) | GitHub 저장소 → 브랜치 선택 ▾ → **`bundle/v0.5.0-rc4`** → 녹색 **Code** → **Download ZIP**. 직접 주소: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc4.zip | `R2R_Stacking_Analysis-bundle-v0.5.0-rc4\` |
+| B. Releases 첨부 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0-rc4 → `R2R_Stacking_Analysis_bundle_v0.5.0-rc4_offline.zip` | `R2R_Stacking_Analysis\` |
 
 - 저장소가 **비공개**라서 브라우저가 GitHub 에 로그인한 상태여야 받아진다(아니면 404).
 - 두 zip 은 파일 내용이 같다(`frontend\dist`·`wheels\`·`VERSION`·`run.bat`·`.vscode`). 다른 것은 `.gitignore` 두 개뿐이다. `docker\`·`config\sites.yaml`·`secrets.yaml`·실데이터는 들어 있지 않다.
@@ -56,7 +57,7 @@
 | # | 할 일 | 기대 | 결과 |
 |---|---|---|---|
 | 1 | 묶음을 새 폴더에 풉니다 | `run.bat`, `wheels\` 폴더가 있음 | |
-| 2 | `run.bat` 더블클릭 | 처음 한 번 `Building backend\.venv from wheels\ …`(1~3분). 이후 배너에 버전 `v0.5.0-rc3`·프로젝트 폴더·데이터 폴더 | |
+| 2 | `run.bat` 더블클릭 | 처음 한 번 `Building backend\.venv from wheels\ …`(1~3분). 이후 배너에 버전 `v0.5.0-rc4`·프로젝트 폴더·데이터 폴더 | |
 | 3 | 브라우저 `http://127.0.0.1:8010` | ① 로 안내. "DB 에서 로드" 에 "DB 사이트가 설정되지 않았습니다"(설정 전) | |
 
 ### 1-2. DB 서버 도달 확인 (방화벽)
@@ -137,7 +138,7 @@ cd backend
 
 | # | 할 일 | 기대 | 결과 |
 |---|---|---|---|
-| 4 | 이름 `부산-rc3-1h` → [로드] | 진행 창: 1) DB 연결 … 3) 조회·다운로드(행/s · MB/s · 남은 시간) … 10) 완료. 머리에 **다운로드 n초 / 분석 n초** | |
+| 4 | 이름 `부산-rc4-1h` → [로드] | 진행 창: 1) DB 연결 … 3) 조회·다운로드(행/s · MB/s · 남은 시간) … 10) 완료. 머리에 **다운로드 n초 / 분석 n초** | |
 | 5 | 완료 | `신규 n / 갱신 0 / 중복 0`, 마진율 재현 줄, 경고(설계값 기본 사용 모델 n종 — 1줄). **3초 뒤** 설비가 여러 대면 ② 로 이동(설비 1대면 ③) | |
 | 6 | ② 적층 설비 보기 | 설비 행 × 시간 롤 막대. 검색·정렬(나쁜 순/이름/롤 수)·모델별 묶기·촘촘/보통·미니맵. 기간 시작에서 잘린 롤은 왼쪽 ◁ 점선. 확대(+)하면 bar 경계 눈금, 마우스를 올리면 그 bar 의 시작~끝 | |
 | 7 | 롤 막대 2~3개(설비 두 대 이상) 클릭 → [③ 롤 보기로 비교 (n)] | ③ 에 설비·모델별 접이식 구간(머리글 = 설비·모델·롤 수·평균). 사이드바 "롤 보기" 도 같은 롤을 연다 | |
@@ -150,7 +151,7 @@ cd backend
 
 | # | 할 일 | 기대 | 결과 |
 |---|---|---|---|
-| 12 | ① 로 돌아옴 | 기간·설비가 그대로(사이트별 기억, "지난번 조건"). 데이터셋 = `부산-rc3-1h` | |
+| 12 | ① 로 돌아옴 | 기간·설비가 그대로(사이트별 기억, "지난번 조건"). 데이터셋 = `부산-rc4-1h` | |
 | 13 | **[다음 1시간 →]** | 기간이 `10:00:00 ~ 10:59:59` 로 옮겨지고 미리보기가 바로 시작. 끝이 지금 −20분을 넘으면 거기서 잘리고 "진행 중 구간" 칩 | |
 | 14 | [로드] | `신규 n / 갱신 n / 중복 n` — 경계에서 잘렸던 bar 는 **갱신**(이어 붙음). ② 막대가 길어짐(새로 고침 없이). 0절 2 의 "우리 계산 없음" 이던 bar 중 앞이 채워진 것은 계산됨 | |
 | 15 | 같은 1시간(10시대)을 다시 [조회 미리보기] → [로드] | **신규 0 / 갱신 0** / 중복 n(진행 중이던 bar 가 있었다면 갱신 n) | |
@@ -197,8 +198,8 @@ sites:
 ## 4. 결과 보고 양식 (다음 세션에 그대로 붙여 넣기)
 
 ```
-[v0.5.0-rc3 회사 테스트]  날짜:      서버: (Windows 버전)   받은 곳: bundle 브랜치 / Releases
-1-1 첫 실행: venv 생성 __분, 배너 v0.5.0-rc3 ☐
+[v0.5.0-rc4 회사 테스트]  날짜:      서버: (Windows 버전)   받은 곳: bundle 브랜치 / Releases
+1-1 첫 실행: venv 생성 __분, 배너 v0.5.0-rc4 ☐
 1-4 dbcheck busan: 종료 코드 __  [2] 서버 이름 ____ 암호화 ____  [3] 인덱스 필요 3개: 있음 __ / 없음 __
     [5] 마진율 재현 오차 중앙값 __ %p · p95 __ %p · GRADE 일치율 __ %   (출력 전체 붙여 넣기 — 비밀번호·측정값 없음)
 2-1 미리보기 1시간: __행 · 롤 __ · 설비 __ · 예상 __초 · 실제 미리보기 __초
@@ -230,7 +231,7 @@ sites:
 
 ## 6. 이어서 진행하기 (다음 세션)
 
-> "docs/COMPANY_TEST.md 와 docs/STATUS.md 를 읽고, 아래 v0.5.0-rc3 회사 테스트 결과를 반영해 줘." + 4절 양식
+> "docs/COMPANY_TEST.md 와 docs/STATUS.md 를 읽고, 아래 v0.5.0-rc4 회사 테스트 결과를 반영해 줘." + 4절 양식
 
 | 회사 결과 | 다음 작업 |
 |---|---|
