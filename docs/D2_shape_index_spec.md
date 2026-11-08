@@ -47,28 +47,24 @@
 - **홀짝 보정**: 이 포맷은 O(k) 를 pattern_nominal 에서 빼지 않는다. 대신 정규화에서 AB_STACK 으로 보정한다: AB_STACK_Y ≠ 0 이면 홀수층 FP′_y = FP_y + AB_STACK_Y, AB_STACK_X ∉ {0, 1} 이면 값이 이미 보정된 것으로 보고 그대로 둔다. 이후 R0·분해·모든 지수는 이 FP′ 기준이다.
 - 4점 파일 입력의 결과는 바뀌지 않는다(rc4 대비 `bar_features` max_abs_diff 0, 5개 데이터셋).
 
-### 2.1 계산 기준 (v0.3.7) — `reference.reference_shift`, `store.bar_layers`
+### 2.1 계산 기준 — 회사 Datum 하나 (v0.3.11) — `reference.reference_shift`, `store.bar_layers`
 
-로드 때 저장하는 변위는 L = FP′ − R0(bar 중앙값)이다. 화면에서 기준을 바꾸면 모서리마다 상수 c 를 빼서 L′ = L − c 로 분해·모든 지수를 다시 계산한다. 형상명·BSI 도 그 기준을 따른다.
+로드 때 저장하는 변위는 rc3 와 같이 L = FP′ − R0(bar 중앙값)이고, ②③ 매트릭스·요약의 지수는 이 값이다. ④ Bar 보기와 ③ 아래 층 히트맵(`roll_layers?n=`)은 이 L 에서 **회사 Datum** 을 빼서 L′ = L − c 로 분해·모든 지수·형상명·BSI 를 다시 계산한다. 기준은 이것 하나다.
 
-| 기준 (`ref`) | c (모서리·축별 상수) | 화면 이름 |
-|---|---|---|
-| `median` (기본) | 0 — R0 = bar 중앙값, rc3 까지의 계산 | 기존 (bar 중앙값 기준) — "기존 = 지금까지의 계산 방식" |
-| `mean` | mean(L[1…N]). N 기본 = 그 bar 의 전체 층수, 더 크면 전체로 보정 | 1~N층 평균 |
-| `raw` | L[1] (1층). 표시 좌표는 FP′ = L + R0 (카메라 기준, 설계 홀짝 오프셋만 뺀 값) | 측정값 그대로 (지수는 1층 대비) |
-| `early` | median(L[1…N]), N 기본 20 | 초반 N층 중앙값 (R0′) |
-| `datum` (v0.3.9, **DB 데이터셋 기본**) | 층의 홀짝마다 따로: 홀수층이면 mean(L[홀수층 1,3,…,19]), 짝수층이면 mean(L[짝수층 2,4,…,20]) — 회사 Datum(처음 N=20층, 홀짝 각 10) | 회사 Datum (홀짝별 1~20층 평균) |
-
-- c 가 층에 무관한 상수라서 `REFERENCE_INVARIANT` 의 지수(Tilt·Bow·Zigzag·Twist·Scale-profile·drift·Periodicity·Envelope·설계 엇갈림 대비 편차 등)는 기준에 관계없이 같다(`test_reference_choices_keep_the_invariant_indices`).
-- 예외 둘. Overlap·Union 은 c 가 모든 층의 사각형을 같은 모양으로 바꾸므로 10⁻⁴ 수준만 같다. 층별 잔차(residual)와 평균 수준(t, θ, s 의 층별 값)은 기준마다 다르다.
-- 같은 선택이 ③ Bar 뷰(지수·차트·3D)와 ② 아래 층 히트맵(`roll_layers?ref=&n=`)에 함께 적용된다.
-- **회사 Datum (`datum`)** 은 c 가 홀짝에 따라 달라서 층마다 다르다(shape (층, 4, 2)).
-  - 홀짝 사이 엇갈림은 두 Datum 이 흡수한다. 그래서 설계 엇갈림(pattern_nominal 오프셋 또는 DB 의 AB_STACK)을 먼저 뺐든 빼지 않았든 결과가 같다(`test_datum_removes_each_parity_own_reference_and_absorbs_the_stagger`).
-  - 홀수층만·짝수층만(`odd__`·`even__`) 지수는 그 안에서 c 가 상수이므로 기준과 무관하다. 전체 층 지수 중 홀짝 성분(Zigzag·Parity)은 Datum 에서 기준이 흡수하므로 다른 기준과 값이 다르다.
-  - **설계 엇갈림 대비 편차** = (짝수 Datum − 홀수 Datum) − 설계값. 저장된 L 은 설계 엇갈림을 이미 뺀 값이므로 (짝수 Datum − 홀수 Datum) of L 로 계산한다.
-    - 설계값이 없으면(DB 적층 방식 없음, 오프셋 없는 모델) 표시하지 않는다.
-    - X 적층의 설계값 = 0 `[확인필요]` (DB 값이 이미 보정됨).
-  - 처음 N층 안에서 홀/짝 층이 N/2 개 미만이면(초반 카메라 OFF, 짧은 bar) 있는 층으로 계산하고 "기준 불안정(홀 n/짝 m)" 을 표시한다.
+- **Datum (`ref = datum`, N 기본 20)**: 층의 홀짝마다 따로, 홀수층이면 c = mean(L[홀수층 ≤ N]), 짝수층이면 c = mean(L[짝수층 ≤ N]) — 처음 N층의 홀짝 각 N/2층. 화면 이름 "Datum: 처음 N층 홀짝 각각 평균".
+- **N** = 4~100 의 짝수. 홀수는 하나 내리고(7 → 6), 범위 밖은 끝값으로(2 → 4, 9999 → 100) 맞춘다(`reference.datum_n`, 화면 `datumN`). 기본 20 은 URL·저장값에 쓰지 않는다.
+- 파일 데이터셋(synthetic·stacker)도 같은 Datum 이 기본이다(홀짝 = 층 번호, `get_view_settings`).
+- **rc3 까지의 기준**(`median` 기존·`mean` 1~N층 평균·`raw` 측정값 그대로·`early` 초반 N층 중앙값)은 없앴다. 저장된 URL(`?ref=`)·브라우저 설정(`r2r.view.<ds>`)·데이터셋 기본값(`view_settings.json`)·API 질의에 남은 옛 값은 datum 으로 읽고, 그 N 은 버린다(그 기준의 N 이었으므로 → 20, `normalize_ref`, `ViewSettings` validator, 화면 `parse`).
+- c 는 모서리와 **홀짝**마다 상수다. 그래서:
+  - 모서리별 상수에만 불변인 지수 중 Tilt·Bow·Zigzag·Scale-profile·Periodicity·Envelope·Anisotropy-profile 은 N 에 관계없이, 그리고 rc3 의 bar 중앙값 기준과 수치 오차(10⁻¹³) 안에서 같다(`test_datum_n_does_not_change_the_shape_indices`, `test_datum_indices_equal_the_rc3_ones_of_a_file_dataset`).
+  - 전체 층에 대한 기울기(Twist·Scale/Shear/Anisotropy drift)는 두 홀짝 상수를 아주 작은 지그재그로 본다. 합성 bar 80개 × N 4/20/100 에서 최대 0.006 /층(≤ 0.1 SE) 차이 — 테스트 허용 0.01.
+  - Overlap·Union 은 10⁻⁴ 수준만 같다. 층별 잔차와 평균 수준(t, θ, s 의 층별 값)은 기준마다 다르다.
+  - **Parity offset error** 는 홀짝 차이 자체를 재는데, Datum 이 그 차이를 흡수하므로 rc3 값과 다르다. 설계 대비 홀짝 편차는 아래 "설계 엇갈림 대비 편차" 로 본다.
+- 홀짝 사이 엇갈림은 두 Datum 이 흡수한다. 그래서 설계 엇갈림(pattern_nominal 오프셋 또는 DB 의 AB_STACK)을 먼저 뺐든 빼지 않았든 결과가 같다(`test_datum_removes_each_parity_own_reference_and_absorbs_the_stagger`). 홀수층만·짝수층만(`odd__`·`even__`) 지수는 그 안에서 c 가 상수이므로 N 과 무관하다.
+- **설계 엇갈림 대비 편차** = (짝수 Datum − 홀수 Datum) − 설계값. 저장된 L 은 설계 엇갈림을 이미 뺀 값이므로 (짝수 Datum − 홀수 Datum) of L 로 계산한다.
+  - 설계값이 없으면(DB 적층 방식 없음, 오프셋 없는 모델) 표시하지 않는다.
+  - X 적층의 설계값 = 0 `[확인필요]` (DB 값이 이미 보정됨).
+- 처음 N층 안에서 홀/짝 층이 N/2 개 미만이면(초반 카메라 OFF, 짧은 bar) 있는 층으로 계산하고 "기준 불안정(홀 n/짝 m)" 을 표시한다.
 
 ### 2.2 회사 마진율·MARGIN·GRADE 재현 (v0.3.10, DB 입력) — `barshape/margin.py`
 

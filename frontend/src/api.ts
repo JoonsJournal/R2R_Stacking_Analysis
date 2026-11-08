@@ -42,7 +42,7 @@ export interface Nominal {
 }
 export type ViewMode = 'all' | 'odd' | 'even';
 /** calculation reference (D2 §2.1): median = 기존, mean = 1…N, raw = as measured (vs layer 1), early = first N */
-export type RefKind = 'median' | 'mean' | 'raw' | 'early' | 'datum';
+export type RefKind = 'datum'; // the company Datum only (rc3 values are read as it, lib/viewSettings)
 export interface BarDetail {
   uid: string; label: string; status: string; product: string;
   equip_id: string; bar_id: number; roll_id: string; epoch_id: string; mode: ViewMode;
@@ -327,7 +327,7 @@ export const api = {
   heatmap: (eq: string, param: string, product?: string | null) => get<Heatmap>(`/equipments/${encodeURIComponent(eq)}/heatmap${q({ param, product })}`),
   matrix: (eq: string, p: { product?: string | null; metric: string; col_mode: ColMode; from?: string | null; to?: string | null; only?: string | null }) =>
     get<RollMatrix>(`/equipments/${encodeURIComponent(eq)}/matrix${q({ product: p.product, metric: p.metric, col_mode: p.col_mode, from: p.from, to: p.to, only: p.only })}`),
-  rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode, ref: RefKind = 'median', n: number | null = null) =>
+  rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode, ref: RefKind = 'datum', n: number | null = null) =>
     get<RollLayers>(`/equipments/${encodeURIComponent(eq)}/roll_layers${q({ roll, product, param, mode, ref, n })}`),
   sites: () => request('GET', '/sites').then((r) => r.json() as Promise<{ default: string | null; sites: Site[]; config_dir: string }>),
   siteStatus: (id: string, refresh = false) => request('GET', `/sites/${encodeURIComponent(id)}/status${refresh ? '?refresh=true' : ''}`, {}, null)

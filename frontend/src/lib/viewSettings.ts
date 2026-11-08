@@ -1,13 +1,17 @@
-// Per-viewer view settings: calculation reference (ref, n) and moving-average window (ma).
+// Per-viewer view settings: the company Datum's N (ref is always 'datum') and moving-average window (ma).
 // Decided per viewer — URL (?ref= &n= &ma=) → this browser (localStorage) → the dataset's saved
 // default (only changed by [이 설정을 데이터셋 기본값으로 저장]) → built-in. Another viewer changing
 // theirs never changes this screen.
-import type { RefKind, ViewSettings } from '../api';
+import type { ViewSettings } from '../api';
 
-export const BUILTIN: ViewSettings = { ref: 'median', n: null, ma: 31 };
+export const BUILTIN: ViewSettings = { ref: 'datum', n: null, ma: 31 };
 export const MA_MIN = 5;
 export const MA_MAX = 201;
-const KINDS: RefKind[] = ['median', 'mean', 'raw', 'early', 'datum'];
+export const DATUM_N = 20;
+export const DATUM_N_MIN = 4;
+export const DATUM_N_MAX = 100;
+// references of rc3 and before (saved URLs, this browser): read as the Datum, their N dropped
+const LEGACY = ['median', 'mean', 'raw', 'early'];
 
 /** Moving-average window: an odd number in 5…201 (even → next odd). */
 export function oddWindow(v: number): number {
@@ -16,28 +20,26 @@ export function oddWindow(v: number): number {
   return n % 2 === 0 ? Math.min(MA_MAX, n + 1) : n;
 }
 
-/** Reference N: mean → 1…N (null = all, more than the bar = all), early → first N (default 20). */
-export function refN(kind: RefKind, n: number | null, nLayers?: number): number | null {
-  if (kind !== 'mean' && kind !== 'early') return null;
-  if (n == null || !Number.isFinite(n)) return kind === 'early' ? 20 : null;
-  const v = Math.max(1, Math.round(n));
-  return nLayers && v >= nLayers ? (kind === 'mean' ? null : nLayers) : v;
+/** Datum N: layers 1…N, odd and even averaged apart (N/2 each) — even, 4…100 (odd → one less);
+ *  null = the default 20. */
+export function datumN(n: number | null): number | null {
+  if (n == null || !Number.isFinite(n)) return null;
+  const v = Math.round(n);
+  return Math.max(DATUM_N_MIN, Math.min(DATUM_N_MAX, v - (v % 2)));
 }
 
-export function refLabel(kind: RefKind, n: number | null): string {
-  switch (kind) {
-    case 'mean': return n == null ? '1~전체층 평균' : `1~${n}층 평균`;
-    case 'raw': return '측정값 그대로 (1층 대비)';
-    case 'early': return `초반 ${n ?? 20}층 중앙값`;
-    case 'datum': return `회사 Datum (홀짝별 1~${n ?? 20}층 평균)`;
-    default: return '기존 (bar 중앙값)';
-  }
+export function refLabel(n: number | null): string {
+  return `Datum: 처음 ${n ?? DATUM_N}층 홀짝 각각 평균`;
 }
 
-export function parse(raw: { ref?: string | null; n?: string | number | null; ma?: string | number | null }): Partial<ViewSettings> {
+/** stored: a value this browser saved — its n: null is a choice (the default 20), not "unset" (a URL
+ *  without ?n= is unset). */
+export function parse(raw: { ref?: string | null; n?: string | number | null; ma?: string | number | null }, stored = false): Partial<ViewSettings> {
   const out: Partial<ViewSettings> = {};
-  if (raw.ref && KINDS.includes(raw.ref as RefKind)) out.ref = raw.ref as RefKind;
-  if (raw.n != null && raw.n !== '' && Number.isFinite(Number(raw.n))) out.n = Math.max(1, Math.round(Number(raw.n)));
+  const old = !!raw.ref && LEGACY.includes(raw.ref);
+  if (raw.ref === 'datum' || old) out.ref = 'datum';
+  if (stored && !old && 'n' in raw && raw.n === null) out.n = null;
+  if (!old && raw.n != null && raw.n !== '' && Number.isFinite(Number(raw.n))) out.n = datumN(Number(raw.n));
   if (raw.ma != null && raw.ma !== '' && Number.isFinite(Number(raw.ma))) out.ma = oddWindow(Number(raw.ma));
   return out;
 }
@@ -47,7 +49,7 @@ export function decide(url: Partial<ViewSettings>, browser: Partial<ViewSettings
   const pick = <K extends keyof ViewSettings>(k: K): ViewSettings[K] =>
     (url[k] !== undefined ? url[k] : browser[k] !== undefined ? browser[k] : dataset?.[k] !== undefined ? dataset[k] : BUILTIN[k]) as ViewSettings[K];
   const ref = pick('ref');
-  // n belongs to the reference it was chosen with: an explicit URL ref without n starts from that ref's default
-  const n = url.ref !== undefined && url.n === undefined ? null : pick('n');
+  // an explicit URL ref without n (an rc3 link) starts from the default N
+  const n = url.ref !== undefined && url.n === undefined ? null : datumN(pick('n'));
   return { ref, n, ma: oddWindow(pick('ma')) };
 }

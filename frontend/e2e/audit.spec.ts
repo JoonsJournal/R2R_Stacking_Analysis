@@ -14,7 +14,7 @@ const COMBOS = [
   'rolls=R1,R2,R3&hm_v=single&hm_m=even',
   'tab=pooled&metric=Twist',
   'metric=Tilt_MD&col=cum&dim=0&rolls=R2&hm_p=s',
-  'metric=BSI&sort=mean&range=all&rolls=R3&hm_r=fixed&ref=mean&n=30',
+  'metric=BSI&sort=mean&range=all&rolls=R3&hm_r=fixed&n=30',
 ];
 
 for (const [i, q] of COMBOS.entries()) {
@@ -45,13 +45,13 @@ test('① → ③ → ④ in order: no error, no endless loading; terms say 모�
 });
 
 test('switching bars keeps XY / Z scale, reference, MA, view and the layer number', async ({ page }) => {
-  await page.goto('/bar/u/E2E|P1|20261023T080000|Bar1|S1?layer=60&xy=120&z=2&view=front&ref=mean&n=40&ma=21');
-  await expect(page.getByTestId('cards-ref')).toHaveText('기준 = 1~40층 평균');
+  await page.goto('/bar/u/E2E|P1|20261023T080000|Bar1|S1?layer=60&xy=120&z=2&view=front&n=40&ma=21');
+  await expect(page.getByTestId('cards-ref')).toHaveText('Datum: 처음 40층 홀짝 각각 평균');
   await page.locator('#bar').selectOption('E2E|P1|20261023T081200|Bar2|S1');
   await expect(page.locator('.bar-head .panel-title')).toHaveText('Bar2');
   await expect(page).toHaveURL(/layer=60/);
-  for (const k of ['xy=120', 'z=2', 'view=front', 'ref=mean', 'n=40', 'ma=21']) await expect(page).toHaveURL(new RegExp(k));
-  await expect(page.getByTestId('cards-ref')).toHaveText('기준 = 1~40층 평균');
+  for (const k of ['xy=120', 'z=2', 'view=front', 'n=40', 'ma=21']) await expect(page).toHaveURL(new RegExp(k));
+  await expect(page.getByTestId('cards-ref')).toHaveText('Datum: 처음 40층 홀짝 각각 평균');
   await expect(page.getByText('21층 이동평균')).toBeVisible();
   await expect(page.getByRole('group', { name: '시점' }).getByRole('button', { name: '정면' })).toHaveClass(/on/);
 });

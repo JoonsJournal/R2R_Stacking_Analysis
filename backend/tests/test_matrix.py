@@ -279,7 +279,8 @@ def test_roll_layers_positions_parity_and_restart(client):
     assert [b["label"] for b in d["bars"]][2] == "Bar3" and d["bars"][2]["restarts"]
     assert d["bars"][2]["aborted"][0]["label"] == "Bar3-NG1"
     assert all(len(v) == 100 for v in d["values"]) and d["max_layer"] == 100
-    lay = store.layers[d["bars"][0]["uid"]]
+    from app.store import bar_layers
+    lay = bar_layers(d["bars"][0]["uid"], "datum", None, store.key)["params"]  # the Datum, as ④
     assert d["values"][0][0] == pytest.approx(float(lay["tx"][0]), abs=1e-3)
     odd = client.get("/equipments/EQM/roll_layers", params={"product": "P1", "roll": "R1", "param": "t", "mode": "odd"}).json()
     v = odd["values"][0]

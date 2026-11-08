@@ -599,3 +599,30 @@ def test_datum_with_missing_early_layers_is_flagged_unstable():
     shift = reference.reference_shift(d, "datum", None, li)
     odd = li % 2 == 1
     assert np.allclose(shift[odd], shift[odd][0]) and np.allclose(shift[~odd], shift[~odd][0])
+
+
+def test_datum_n_does_not_change_the_shape_indices(synth, meta, acceptance):
+    """Tilt · Bow · Scale-profile · Twist (and every REFERENCE_INVARIANT index) for N = 4 … 100."""
+    from barshape import decompose
+    bar = io.read_bar(synth["raw"] / f"{acceptance[0]}_BAR{acceptance[1]:04d}.csv")
+    li = bar.layer_idx
+    _, d, _, _, base = pipeline.analyze_fp(li, bar.fp[:, meta.corner_order()], meta)
+    nom = meta.nominal
+    for n in (4, 10, 20, 50, 100):
+        dr = d - reference.reference_shift(d, "datum", n, li)
+        f = indices.bar_indices_subsets(li, decompose.closed_form(dr, nom.a, nom.b), dr, nom.a, nom.b, nom.layer_pitch_mm)
+        for k in indices.REFERENCE_INVARIANT:
+            if not (isinstance(base.get(k), float) and np.isfinite(base[k])) or k == "tilt_dir_deg" or k.startswith("parity_offset"):
+                continue  # the parity offset error is what the per-parity Datum absorbs (datum.deviation instead)
+            if k.endswith("_per_layer") and k != "tilt_um_per_layer":  # twist / drifts: the two parity constants
+                assert f[k] == pytest.approx(base[k], abs=0.01), (n, k)  # act as a tiny zigzag (≤ 0.1 SE)
+                continue
+            tol = 2e-3 if k in ("overlap_ratio", "union_to_nominal") else 1e-6
+            assert f[k] == pytest.approx(base[k], rel=tol, abs=tol), (n, k)
+
+
+def test_datum_n_rules_and_old_references():
+    assert [reference.datum_n(n) for n in (None, 1, 4, 7, 20, 21, 100, 101, 5000)] == [20, 4, 4, 6, 20, 20, 100, 100, 100]
+    assert {reference.normalize_ref(k) for k in ("median", "mean", "raw", "early", "datum", None)} == {"datum"}
+    with pytest.raises(ValueError):
+        reference.normalize_ref("nope")

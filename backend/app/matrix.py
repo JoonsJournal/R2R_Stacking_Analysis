@@ -361,7 +361,7 @@ def precompute(eq: str, product: str) -> None:
 LAYER_PARAMS = {"tx": "µm", "ty": "µm", "t": "µm", "s": "ppm", "theta": "µrad", "residual": "µm"}
 
 
-def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "all", ref: str = "median",
+def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "all", ref: str = "datum",
                 n: int | None = None) -> dict:
     """Per-layer values of the valid segments of one roll at their matrix positions (bar mode).
 
@@ -392,7 +392,7 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
             values.append([])
             continue
         z = lay["layer_idx"].astype(int)
-        pr = lay if ref == "median" else bar_layers(r.uid, ref, n, store.key)["params"]
+        pr = bar_layers(r.uid, ref, n, store.key)["params"]
         if param == "t":
             v = np.hypot(pr["tx"], pr["ty"])
         elif param == "s":

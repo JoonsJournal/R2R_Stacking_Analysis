@@ -260,25 +260,21 @@ store = Store()
 
 @lru_cache(maxsize=1024)
 def bar_layers(uid: str, ref: str, n: int | None, key: str) -> dict:
-    """Displacements from the chosen calculation reference (reference.REFERENCE_KINDS) and their
-    per-layer decomposition. The bar median is what the load stored; the others shift the
-    displacements by a per-corner constant. Cached per dataset key."""
+    """Displacements from the company Datum (reference.reference_shift, layers 1…N per parity) and their
+    per-layer decomposition. The load stored the bar-median displacements; the Datum shifts them by a
+    constant per corner and parity. Cached per dataset key."""
     from barshape import reference
     lay = store.layers[uid]
     d = np.stack([lay[c] for c in pipeline.L_COLUMNS], axis=1).reshape(-1, 4, 2)
-    m = reference.reference_n(ref, n, len(d))
-    if ref == "median":
-        return {"d": d, "params": {c: lay[c] for c in pipeline.LAYER_PARAM_COLUMNS}, "n": m}
     row = store.bf[store.bf.uid == uid].iloc[0]
     nom = store.nominal_for(row["product"])
     dr = d - reference.reference_shift(d, ref, n, lay["layer_idx"])
-    out = {"d": dr, "params": decompose.closed_form(dr, nom.a, nom.b), "n": m}
-    if ref == "datum":
-        src = row.get("src") if "src" in row else None
-        info = json.loads(src) if isinstance(src, str) and src else {}
-        # design stagger known: DB bars with Y / X stacking, file bars whose model sets a parity offset
-        design = info.get("stacking") in ("Y", "X") if info.get("source") == "db" else bool(np.any(nom.parity_even) or np.any(nom.parity_odd))
-        out["datum"] = reference.datum_info(d, lay["layer_idx"], design, n)
+    out = {"d": dr, "params": decompose.closed_form(dr, nom.a, nom.b), "n": reference.datum_n(n)}
+    src = row.get("src") if "src" in row else None
+    info = json.loads(src) if isinstance(src, str) and src else {}
+    # design stagger known: DB bars with Y / X stacking, file bars whose model sets a parity offset
+    design = info.get("stacking") in ("Y", "X") if info.get("source") == "db" else bool(np.any(nom.parity_even) or np.any(nom.parity_odd))
+    out["datum"] = reference.datum_info(d, lay["layer_idx"], design, n)
     return out
 
 
@@ -305,23 +301,14 @@ def bar_margin(uid: str, key: str) -> dict | None:
 
 @lru_cache(maxsize=256)
 def bar_detail(uid: str, ref: str, n: int | None, key: str) -> dict:
-    """bar_layers + every index of that reference (features, shape label, BSI follow the reference;
-    None = the stored bar-median indices). raw shows camera coordinates FP′ = d + R0."""
+    """bar_layers + every index from the Datum displacements (features, shape label, BSI)."""
     lay = store.layers[uid]
     base = bar_layers(uid, ref, n, key)
-    out = {"layer_idx": lay["layer_idx"], "outlier_corner": lay["outlier_corner"], "grade": lay.get("grade"),
-           "n": base["n"], "params": base["params"], "d": base["d"], "features": None, "datum": base.get("datum")}
-    if ref == "median":
-        return out
     row = store.bf[store.bf.uid == uid].iloc[0]
     nom = store.nominal_for(row["product"])
-    out["features"] = indices.bar_indices_subsets(lay["layer_idx"], base["params"], base["d"], nom.a, nom.b,
-                                                  nom.layer_pitch_mm)
-    if ref == "raw":  # camera coordinates: FP′ = d_R0 + R0 (design offset removed, no bar reference)
-        d0 = np.stack([lay[c] for c in pipeline.L_COLUMNS], axis=1).reshape(-1, 4, 2)
-        r0 = np.array([row[f"r0_{c}"] for c in pipeline.CH_NAMES], dtype=float).reshape(1, 4, 2)
-        out["d"] = d0 + r0
-    return out
+    feats = indices.bar_indices_subsets(lay["layer_idx"], base["params"], base["d"], nom.a, nom.b, nom.layer_pitch_mm)
+    return {"layer_idx": lay["layer_idx"], "outlier_corner": lay["outlier_corner"], "grade": lay.get("grade"),
+            "n": base["n"], "params": base["params"], "d": base["d"], "features": feats, "datum": base["datum"]}
 
 
 SKIP = {"equip_id", "bar_id", "roll_id", "epoch_id", "shape_label", "shape_kinds", "weak_kinds", "quality",

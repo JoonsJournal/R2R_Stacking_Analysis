@@ -258,11 +258,6 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 .confirm .warn-line { color: var(--st-warning); font-weight: 600; }
 
 /* calculation reference selector (components/ViewSettings) */
-.ref-adv { display: inline-flex; align-items: center; gap: 6px; }
-.ref-adv > summary { cursor: pointer; color: var(--muted); list-style: none; padding: 2px 6px; border: 1px solid var(--border); border-radius: 6px; }
-.ref-adv > summary::after { content: ' ▾'; }
-.ref-adv[open] > summary::after { content: ' ▴'; }
-.ref-adv[open] { gap: 6px; }
 
 /* ① DB load (views/DbLoad) */
 .db-load { display: flex; flex-direction: column; gap: 10px; }

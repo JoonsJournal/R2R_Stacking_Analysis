@@ -40,15 +40,16 @@ def test_bars(client, acceptance, manifest):
 def test_bar_detail_and_reference(client, acceptance, manifest):
     eq, bar, _ = acceptance
     med = client.get(f"/bars/{eq}/{bar}").json()
-    early = client.get(f"/bars/{eq}/{bar}?ref=early&n=20").json()
+    d40 = client.get(f"/bars/{eq}/{bar}?n=40").json()
     assert len(med["layers"]["layer_idx"]) == manifest["n_layers"]
-    assert med["reference"]["label"] == "기준 = 기존 (bar 중앙값)"
+    assert med["reference"] == {"kind": "datum", "n_layers": 20, "label": "Datum: 처음 20층 홀짝 각각 평균"}
     # synthetic_v0 layout: FP1..FP4 = TL, TR, BR, BL (engine order l1..l4)
     assert [(c["channel"], c["corner"]) for c in med["nominal"]["corners"]] == [("FP1", "TL"), ("FP2", "TR"), ("FP3", "BR"), ("FP4", "BL")]
-    assert early["reference"]["label"] == "기준 = 초반 20층 중앙값"
-    # reference change shifts t by a constant only
-    dx = [a - b for a, b in zip(early["layers"]["tx"], med["layers"]["tx"])]
-    assert max(dx) - min(dx) < 1e-3
+    assert d40["reference"]["label"] == "Datum: 처음 40층 홀짝 각각 평균"
+    # another N shifts t by a constant per parity only
+    for par in (0, 1):
+        dx = [a - b for a, b, k in zip(d40["layers"]["tx"], med["layers"]["tx"], med["layers"]["layer_idx"]) if k % 2 == par]
+        assert max(dx) - min(dx) < 1e-3
     tilt = next(c for c in manifest["acceptance_bars"][0]["components"] if c["kind"] == "tilt")
     assert med["features"]["tilt_um_per_layer"] == pytest.approx(tilt["rate_um_per_100"] / 100, rel=0.15)
     assert client.get(f"/bars/{eq}/9999").status_code == 404
@@ -98,39 +99,66 @@ def test_pooled(client, episode):
     assert time.perf_counter() - t < 0.1
 
 
-# ---- calculation reference (D2 §2.1): median = 기존, mean 1…N, raw (vs layer 1), early first N ----
+# ---- calculation reference (D2 §2.1): the company Datum only (layers 1…N per parity, N even 4…100) ----
 
-def test_reference_choices_keep_the_invariant_indices(client, acceptance):
-    import numpy as np
+INVARIANT_CORE = ("tilt_um_per_layer", "bow_um", "scale_profile_ppm", "twist_urad_per_layer")
+# The Datum is a constant per corner AND parity: the odd / even difference it absorbs is what the parity
+# offset error measures (shown as datum.deviation instead) → not compared. Slopes over all layers (twist,
+# drifts) see the two parity constants as a tiny zigzag: ≤ 0.006 per layer measured (≤ 0.1 SE).
+PARITY_DEFINED = ("parity_offset_error_um", "parity_offset_error_x_um", "parity_offset_error_y_um")
+SLOPES = ("twist_urad_per_layer", "scale_drift_ppm_per_layer", "shear_drift_urad_per_layer",
+          "anisotropy_drift_ppm_per_layer")
+
+
+def _tol(k):
+    # overlap / union: the per-corner constant deforms every layer's quadrilateral alike → ~1e-4 only
+    if k in ("overlap_ratio", "union_to_nominal"):
+        return dict(rel=2e-3)
+    return dict(abs=0.01) if k in SLOPES else dict(rel=1e-6, abs=1e-6)
+
+
+def test_datum_n_keeps_the_invariant_indices(client, acceptance):
     from barshape.indices import REFERENCE_INVARIANT
     eq, bar, _ = acceptance
     base = client.get(f"/bars/{eq}/{bar}").json()
-    assert base["reference"]["kind"] == "median" and base["reference"]["label"] == "기준 = 기존 (bar 중앙값)"
-    keys = [k for k in REFERENCE_INVARIANT if base["features"].get(k) is not None]
-    assert len(keys) >= 12
-    for ref, n in [("mean", None), ("mean", 50), ("raw", None), ("early", 20)]:
-        q = f"?ref={ref}" + (f"&n={n}" if n else "")
-        r = client.get(f"/bars/{eq}/{bar}{q}").json()
-        assert r["reference"]["kind"] == ref
+    keys = [k for k in REFERENCE_INVARIANT if base["features"].get(k) is not None and k not in PARITY_DEFINED]
+    assert len(keys) >= 12 and set(INVARIANT_CORE) <= set(keys)
+    for n in (4, 10, 40, 100):
+        r = client.get(f"/bars/{eq}/{bar}?n={n}").json()
+        assert r["reference"]["n_layers"] == n
         for k in keys:
-            # overlap / union: the per-corner constant deforms every layer's quadrilateral alike → ~1e-4 only
-            tol = dict(rel=1e-3) if k in ("overlap_ratio", "union_to_nominal") else dict(rel=1e-6, abs=1e-6)
-            assert r["features"][k] == pytest.approx(base["features"][k], **tol), (ref, k)
-        assert r["shape_label"] == base["shape_label"] and r["shape_kinds"] == base["shape_kinds"], ref
-    # raw: indices relative to layer 1, shown in camera coordinates (d = d_median + R0, a constant per corner)
-    raw = client.get(f"/bars/{eq}/{bar}?ref=raw").json()
-    assert abs(raw["layers"]["tx"][0]) < 1e-3 and abs(raw["layers"]["ty"][0]) < 1e-3
-    for c in base["layers"]["d"]:
-        delta = np.array(raw["layers"]["d"][c]) - np.array(base["layers"]["d"][c])
-        assert delta.std() < 1e-3, c
-    # mean 1…N: the first N layers average to zero; N beyond the bar = all layers
-    m50 = client.get(f"/bars/{eq}/{bar}?ref=mean&n=50").json()
-    assert m50["reference"]["n_layers"] == 50 and m50["reference"]["label"] == "기준 = 1~50층 평균"
-    assert abs(np.mean(m50["layers"]["tx"][:50])) < 1e-3 and abs(np.mean(m50["layers"]["d"]["l1_x"][:50])) < 1e-3
-    nl = len(base["layers"]["layer_idx"])
-    big = client.get(f"/bars/{eq}/{bar}?ref=mean&n=99999").json()
-    assert big["reference"]["n_layers"] == nl and big["reference"]["label"] == "기준 = 1~전체층 평균"
-    assert client.get(f"/bars/{eq}/{bar}?ref=mean").json()["reference"]["n_layers"] == nl
+            assert r["features"][k] == pytest.approx(base["features"][k], **_tol(k)), (n, k)
+        assert r["shape_label"] == base["shape_label"] and r["shape_kinds"] == base["shape_kinds"], n
+
+
+def test_datum_indices_equal_the_rc3_ones_of_a_file_dataset(client, acceptance):
+    """The load still stores the bar-median indices (②③, as rc3); ④ computes from the Datum — the
+    reference-invariant ones are the same, displacement-level ones (t mean, overlap) may differ."""
+    from app.store import store
+    from barshape.indices import REFERENCE_INVARIANT
+    eq, bar, _ = acceptance
+    r = client.get(f"/bars/{eq}/{bar}").json()
+    row = store.bf[store.bf.uid == r["uid"]].iloc[0]
+    for k in REFERENCE_INVARIANT:
+        if r["features"].get(k) is None or k == "tilt_dir_deg" or k in PARITY_DEFINED:
+            continue
+        assert r["features"][k] == pytest.approx(float(row[k]), **_tol(k)), k
+
+
+def test_datum_n_is_even_4_to_100_and_old_references_read_as_datum(client, acceptance):
+    import numpy as np
+    eq, bar, _ = acceptance
+    base = client.get(f"/bars/{eq}/{bar}").json()
+    # the odd and the even layers 1…20 average to zero after their own Datum
+    li = np.array(base["layers"]["layer_idx"])
+    tx = np.array(base["layers"]["tx"])
+    for par in (1, 0):
+        assert abs(tx[(li <= 20) & (li % 2 == par)].mean()) < 1e-3
+    for n, want in ((1, 4), (3, 4), (21, 20), (101, 100), (99999, 100)):
+        assert client.get(f"/bars/{eq}/{bar}?n={n}").json()["reference"]["n_layers"] == want, n
+    for ref in ("median", "mean", "raw", "early", "datum"):
+        r = client.get(f"/bars/{eq}/{bar}?ref={ref}").json()
+        assert r["reference"]["kind"] == "datum" and r["layers"]["tx"] == base["layers"]["tx"], ref
     assert client.get(f"/bars/{eq}/{bar}?ref=nope").status_code == 422
 
 
@@ -138,22 +166,29 @@ def test_heatmap_uses_the_same_reference(client, acceptance):
     eq, _, _ = acceptance
     m = client.get(f"/equipments/{eq}/matrix").json()
     roll = m["rows"][0]["roll_id"]
-    med = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx"}).json()
-    mean = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx", "ref": "mean", "n": 10}).json()
-    assert med["reference"] == "기준 = 기존 (bar 중앙값)" and mean["reference"] == "기준 = 1~10층 평균"
-    v = [x for x in mean["values"][0][:10] if x is not None]
-    assert abs(sum(v) / len(v)) < 0.01 and mean["values"][0] != med["values"][0]
-    raw = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx", "ref": "raw"}).json()
-    assert raw["reference"].startswith("기준 = 측정값 그대로") and abs(raw["values"][0][0]) < 1e-3  # layer 1 = 0
+    d20 = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx"}).json()
+    d10 = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx", "n": 10}).json()
+    old = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx", "ref": "median"}).json()
+    assert d20["reference"] == "Datum: 처음 20층 홀짝 각각 평균" and d10["reference"] == "Datum: 처음 10층 홀짝 각각 평균"
+    assert old["values"] == d20["values"] and d10["values"][0] != d20["values"][0]
+    v = [x for x in d10["values"][0][:10] if x is not None]
+    assert abs(sum(v) / len(v)) < 0.01
 
 
 def test_view_settings_are_a_dataset_default_saved_only_on_request(client):
     from app.store import store
     ds = store.default()
-    assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "median", "n": None, "ma": 31}
-    r = client.put(f"/datasets/{ds}/view_settings", json={"ref": "mean", "n": 40, "ma": 51})
+    # file datasets: the company Datum by default as well
+    assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "datum", "n": None, "ma": 31}
+    r = client.put(f"/datasets/{ds}/view_settings", json={"ref": "datum", "n": 40, "ma": 51})
     assert r.status_code == 200
-    assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "mean", "n": 40, "ma": 51}
-    assert client.put(f"/datasets/{ds}/view_settings", json={"ref": "mean", "ma": 4}).status_code == 422
+    assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "datum", "n": 40, "ma": 51}
+    assert client.put(f"/datasets/{ds}/view_settings", json={"ref": "datum", "ma": 4}).status_code == 422
+    # an rc3 file with another reference reads as the Datum (its N belonged to that reference → 20)
+    from app.store import store as st
+    (st.registry.path(ds) / "view_settings.json").write_text('{"ref": "mean", "n": 40, "ma": 51}', encoding="utf-8")
+    assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "datum", "n": None, "ma": 51}
+    (st.registry.path(ds) / "view_settings.json").write_text('{"ref": "datum", "n": 7, "ma": 31}', encoding="utf-8")
+    assert client.get(f"/datasets/{ds}/view_settings").json()["n"] is None
     assert client.get("/datasets/nope/view_settings").status_code == 404
     client.put(f"/datasets/{ds}/view_settings", json={})

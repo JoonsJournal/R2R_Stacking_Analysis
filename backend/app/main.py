@@ -138,16 +138,15 @@ def bars(eq: str, product: str | None = None):
     return m.BarList(equip_id=eq, product=p, bars=[_summary(r) for _, r in g.iterrows()])
 
 
-def reference_label(ref: str, n: int | None, n_layers: int | None = None) -> str:
-    if ref == "mean":
-        return "기준 = 1~전체층 평균" if n is None or (n_layers and n >= n_layers) else f"기준 = 1~{n}층 평균"
-    if ref == "early":
-        return f"기준 = 초반 {n or 20}층 중앙값"
-    if ref == "raw":
-        return "기준 = 측정값 그대로 (지수는 1층 대비)"
-    if ref == "datum":
-        return f"기준 = 회사 Datum (홀짝별 1~{n or 20}층 평균)"
-    return "기준 = 기존 (bar 중앙값)"
+def reference_label(ref: str = "datum", n: int | None = None, n_layers: int | None = None) -> str:
+    from barshape import reference
+    return f"Datum: 처음 {reference.datum_n(n)}층 홀짝 각각 평균"
+
+
+def _ref(ref: str, n: int | None) -> tuple[str, int]:
+    """The one calculation reference (company Datum); rc3 values (median / mean / raw / early) read as it."""
+    from barshape import reference
+    return reference.normalize_ref(ref), reference.datum_n(n)
 
 
 def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
@@ -158,7 +157,7 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
     p, d = det["params"], det["d"]
     nl = len(det["layer_idx"])
     ref_info = m.ReferenceInfo(kind=ref, n_layers=det["n"], label=reference_label(ref, det["n"], nl))
-    src = det["features"] if det["features"] is not None else row  # indices of the chosen reference
+    src = det["features"]  # indices of the Datum displacements
     sel = np.ones(len(det["layer_idx"]), bool)
     if mode in ("odd", "even"):
         sel = det["layer_idx"] % 2 == (1 if mode == "odd" else 0)
@@ -222,10 +221,10 @@ def _margin_series(uid: str, layer_idx: np.ndarray, seg_src: dict) -> dict | Non
 
 
 MODE = Query("all", pattern="^(all|odd|even)$")
-# calculation reference (D2 §2.1): median = 기존 (bar median), mean = layers 1…N, raw = as measured
-# (indices relative to layer 1), early = median of the first N layers
-REF = Query("median", pattern="^(median|mean|raw|early|datum)$")
-REF_N = Query(None, ge=1, le=100000, description="mean: layers 1…N (default all) · early: first N (default 20)")
+# calculation reference (D2 §2.1): the company Datum only; the rc3 values median / mean / raw / early are
+# accepted (saved URLs) and read as datum. N: layers 1…N, even, 4…100 (default 20; others are brought in)
+REF = Query("datum", pattern="^(median|mean|raw|early|datum)$")
+REF_N = Query(None, ge=1, le=100000, description="Datum: layers 1…N, odd and even averaged apart (default 20, even 4…100)")
 
 
 @data.get("/bar", response_model=m.BarDetail)
@@ -233,7 +232,7 @@ def bar_by_uid(uid: str, ref: str = REF, n: int | None = REF_N, mode: str = MODE
     rows = store.bf[store.bf.uid == uid]
     if rows.empty:
         raise HTTPException(404, f"unknown bar {uid}")
-    return _detail(rows.iloc[0], ref, n, mode)
+    return _detail(rows.iloc[0], *_ref(ref, n), mode)
 
 
 @data.get("/bar/neighbors")
@@ -277,7 +276,7 @@ def bar(eq: str, bar: int, product: str | None = None, ref: str = REF, n: int | 
     rows = g[(g.bar_id == bar) & (g.status == "valid")]
     if rows.empty:
         raise HTTPException(404, f"unknown bar {eq}/{bar}")
-    return _detail(rows.iloc[0], ref, n, mode)
+    return _detail(rows.iloc[0], *_ref(ref, n), mode)
 
 
 @data.get("/equipments/{eq}/ribbon", response_model=m.Ribbon)
@@ -356,6 +355,7 @@ def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx
     same calculation reference as ③."""
     if param not in mx.LAYER_PARAMS:
         raise HTTPException(422, f"param must be one of {list(mx.LAYER_PARAMS)}")
+    ref, n = _ref(ref, n)
     try:
         out = mx.roll_layers(eq, _product(eq, product), roll, param, mode, ref, n)
         return {**out, "reference": reference_label(ref, n)}
@@ -480,11 +480,9 @@ def get_view_settings(ds_id: str):
     """Dataset default of the view settings (used by a viewer with no own choice in the URL or browser)."""
     _view(ds_id)
     f = store.registry.path(ds_id) / "view_settings.json"
-    if f.exists():
+    if f.exists():  # rc3 files may hold another reference: read as the Datum (models.ViewSettings)
         return m.ViewSettings(**json.loads(f.read_text(encoding="utf-8")))
-    info = store.registry.path(ds_id) / "dataset.json"
-    db = info.exists() and json.loads(info.read_text(encoding="utf-8")).get("source") == "db"
-    return m.ViewSettings(ref="datum") if db else m.ViewSettings()  # DB datasets: the company Datum by default
+    return m.ViewSettings()  # file and DB datasets: the company Datum
 
 
 @app.put("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)

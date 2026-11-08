@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class RollInfo(BaseModel):
@@ -84,16 +84,25 @@ class BarList(BaseModel):
 
 
 class ReferenceInfo(BaseModel):
-    kind: str  # "median" (기존) | "mean" (layers 1…N) | "raw" (as measured, indices vs layer 1) | "early" | "datum" (company)
-    n_layers: int | None  # layers the reference uses (mean / early)
+    kind: str  # "datum" — the company Datum (the only reference; rc3 values are read as it)
+    n_layers: int | None  # N: layers 1…N behind the Datum
     label: str
 
 
 class ViewSettings(BaseModel):
     """Per-dataset default of the per-viewer view settings (URL → browser → this → built-in)."""
-    ref: str = Field("median", pattern="^(median|mean|raw|early|datum)$")
-    n: int | None = Field(None, ge=1, le=100000)  # mean: None = all layers
+    ref: str = Field("datum", pattern="^(median|mean|raw|early|datum)$")
+    n: int | None = Field(None, ge=1, le=100000)  # Datum N (None = 20)
     ma: int = Field(31, ge=5, le=201)  # moving-average window (odd)
+
+    @model_validator(mode="after")
+    def _datum(self):
+        """rc3 settings (median / mean / raw / early) → datum; an N that is not even 4…100 → 20 (None)."""
+        old = self.ref != "datum"
+        self.ref = "datum"
+        if self.n is not None and (old or self.n % 2 or not 4 <= self.n <= 100):
+            self.n = None
+        return self
 
 
 class LayerSeries(BaseModel):

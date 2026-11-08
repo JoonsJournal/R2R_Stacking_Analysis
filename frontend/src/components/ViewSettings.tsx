@@ -1,11 +1,11 @@
 // Per-viewer view settings (lib/viewSettings): decided once per dataset, then kept in the URL
-// (?ref= &n= &ma=, carried by every in-app link) and in this browser. The shared reference selector
+// (?n= &ma=, carried by every in-app link) and in this browser. The shared Datum N input
 // (④ Bar view and the ③ layer heatmap) and the moving-average input live here too.
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, type RefKind, useDatasetId } from '../api';
+import { api, useDatasetId } from '../api';
 import { store, stored } from '../lib/nav';
-import { BUILTIN, decide, MA_MAX, MA_MIN, oddWindow, parse, refLabel, refN } from '../lib/viewSettings';
+import { BUILTIN, DATUM_N, DATUM_N_MAX, DATUM_N_MIN, datumN, decide, MA_MAX, MA_MIN, oddWindow, parse, refLabel } from '../lib/viewSettings';
 import { useUI } from '../store';
 import { ConfirmDialog } from './Notice';
 
@@ -26,7 +26,7 @@ export function ViewSettingsSync({ ds }: { ds: string | null }) {
     // this browser's setting is kept per dataset: one seen on a file dataset (or before any dataset existed)
     // must not beat a DB dataset's 회사 Datum default (rehearsal 2026-11-07). The old global key is ignored.
     let mine = {};
-    try { mine = ds ? parse(JSON.parse(stored(viewKey(ds)) ?? '{}') as Record<string, string>) : {}; } catch { /* ignore */ }
+    try { mine = ds ? parse(JSON.parse(stored(viewKey(ds)) ?? '{}') as Record<string, string>, true) : {}; } catch { /* ignore */ }
     (ds ? api.viewSettings(ds).catch(() => null) : Promise.resolve(null)).then((def) => {
       if (!alive) return;
       const v = decide(url, mine, def);
@@ -54,49 +54,28 @@ export function ViewSettingsSync({ ds }: { ds: string | null }) {
   return null;
 }
 
-/** [기존 | 1~N층 평균] up front, [측정값 그대로 | 초반 N층] under 고급. nLayers: the bar's layer count
- *  (placeholder of N, and N beyond it means all layers). */
-export function RefSelect({ nLayers, compact }: { nLayers?: number; compact?: boolean }) {
-  const ref = useUI((s) => s.ref);
+/** The one calculation reference, the company Datum, and its N (even 4…100, default 20). */
+export function RefSelect({ compact }: { nLayers?: number; compact?: boolean }) {
   const n = useUI((s) => s.refN);
   const set = useUI((s) => s.set);
   const [text, setText] = useState(n == null ? '' : String(n));
-  useEffect(() => setText(n == null ? '' : String(n)), [n, ref]);
-  const choose = (k: RefKind) => set({ ref: k, refN: k === ref ? n : null });
+  useEffect(() => setText(n == null ? '' : String(n)), [n]);
   const applyN = () => {
-    const v = text.trim() === '' ? null : refN(ref, Number(text), nLayers);
-    set({ refN: v });
-    setText(v == null ? '' : String(v));
+    const v = text.trim() === '' ? null : datumN(Number(text));
+    set({ refN: v === DATUM_N ? null : v });
+    setText(v == null || v === DATUM_N ? '' : String(v));
   };
-  const adv = ref === 'raw' || ref === 'early';
   return (
     <span className="row ref-select" style={{ gap: 6 }} data-testid="ref-select">
-      <span className="seg" role="group" aria-label="계산 기준">
-        <button type="button" className={ref === 'median' ? 'on' : ''} onClick={() => choose('median')}
-          title="기존 = 지금까지의 계산 방식: 모서리마다 bar 전체 층의 중앙값을 기준점으로 뺀다">기존 (bar 중앙값 기준)</button>
-        <button type="button" className={ref === 'mean' ? 'on' : ''} onClick={() => choose('mean')}
-          title="모서리마다 1~N층 평균을 기준점으로: 각 층이 그 평균에서 얼마나 이동·회전·배율 변화했는지">1~N층 평균</button>
-        <button type="button" className={ref === 'datum' ? 'on' : ''} onClick={() => choose('datum')}
-          title="회사 Datum: 처음 20층을 홀짝으로 나눠 홀수층 10개 평균은 홀수층의, 짝수층 10개 평균은 짝수층의 기준점. 각 층은 자기 홀짝의 기준에서 뺀다 (DB 데이터셋 기본)">회사 Datum</button>
-      </span>
-      {(ref === 'mean' || ref === 'early') && (
-        <label className="small row" style={{ gap: 4 }}>
-          N
-          <input type="number" min={1} className="select sm" style={{ width: compact ? 56 : 70 }} aria-label="기준 N층"
-            placeholder={ref === 'mean' ? (nLayers ? `${nLayers} (전체)` : '전체') : '20'} value={text}
-            onChange={(e) => setText(e.target.value)} onBlur={applyN} onKeyDown={(e) => e.key === 'Enter' && applyN()} />
-          층
-        </label>
-      )}
-      <details className="ref-adv" open={adv || undefined}>
-        <summary className="small">고급</summary>
-        <span className="seg" role="group" aria-label="고급 계산 기준">
-          <button type="button" className={ref === 'raw' ? 'on' : ''} onClick={() => choose('raw')}
-            title="bar 기준점을 빼지 않은 피듀셜 값(설계 홀짝 오프셋만 차감, 카메라 기준 절대 위치). 지수는 1층 대비">측정값 그대로 (1층 기준)</button>
-          <button type="button" className={ref === 'early' ? 'on' : ''} onClick={() => choose('early')}
-            title="모서리마다 초반 N층의 중앙값을 기준점으로 (적층 중 얼마나 흘렀는지)">초반 N층 중앙값</button>
-        </span>
-      </details>
+      <label className="small row" style={{ gap: 4 }}
+        title={`회사 Datum: 처음 N층을 홀짝으로 나눠 홀수층 N/2개 평균은 홀수층의, 짝수층 N/2개 평균은 짝수층의 기준점. 각 층은 자기 홀짝의 기준에서 뺀다. N 은 ${DATUM_N_MIN}~${DATUM_N_MAX} 짝수 (기본 ${DATUM_N})`}>
+        <span data-testid="datum-label">Datum: 처음 N층 홀짝 각각 평균</span>
+        <span>N</span>
+        <input type="number" min={DATUM_N_MIN} max={DATUM_N_MAX} step={2} className="select sm" style={{ width: compact ? 56 : 64 }}
+          aria-label="Datum N층" placeholder={String(DATUM_N)} value={text}
+          onChange={(e) => setText(e.target.value)} onBlur={applyN} onKeyDown={(e) => e.key === 'Enter' && applyN()} />
+        층
+      </label>
     </span>
   );
 }
@@ -127,10 +106,10 @@ export function SaveViewDefault() {
   if (!ds) return null;
   return (
     <>
-      <button type="button" className="btn sm" onClick={() => setAsk(true)} title="지금 기준·N·이동평균을 이 데이터셋을 처음 여는 사람의 기본값으로">이 설정을 데이터셋 기본값으로 저장</button>
+      <button type="button" className="btn sm" onClick={() => setAsk(true)} title="지금 Datum N·이동평균을 이 데이터셋을 처음 여는 사람의 기본값으로">이 설정을 데이터셋 기본값으로 저장</button>
       {ask && (
         <ConfirmDialog title="보기 설정을 데이터셋 기본값으로 저장"
-          body={`기준 ${refLabel(ref, n)} · 이동평균 ${ma}층`} confirm="저장"
+          body={`${refLabel(n)} · 이동평균 ${ma}층`} confirm="저장"
           warning="다른 사용자의 기본값도 바뀝니다 — 자기 설정(주소·브라우저)이 없는 사람은 이 값으로 열립니다. 이미 보고 있는 화면은 바뀌지 않습니다."
           onCancel={() => setAsk(false)}
           onConfirm={async () => {
