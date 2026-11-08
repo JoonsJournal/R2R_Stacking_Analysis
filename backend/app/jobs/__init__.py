@@ -371,7 +371,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
     catalog.remember(site.id, [(e, m, str(t)[:19]) for (e, m), t in seen.items()], "로드")  # the ① lists remember them
     job.db["report"] = rep
     job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
-    for k, msg in (("head_cut", "앞이 잘린 롤"), ("in_progress", "아직 적층 중인 롤")):
+    for k, msg in (("head_cut", "앞 잘림 롤"), ("in_progress", "진행 중 롤")):
         if rep[k]:
             job.log("warn", f"{msg} {len(rep[k])}개: {', '.join(rep[k][:5])}")
     if rep["cam_off_bars"] or rep["cam_off_layers"]:

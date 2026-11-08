@@ -1,4 +1,4 @@
-"""Ribbon / pooled / heatmap aggregates per (equipment, product), cached in store.agg.
+"""Ribbon / pooled aggregates per (equipment, product), cached in store.agg.
 
 NG segments are shown (diagnostic) but never enter trends, roll statistics or pooling;
 layer-count-mismatch bars are excluded from pooling only (D1 §4, §6).
@@ -32,7 +32,6 @@ METRICS = {
 # Ribbon metrics backed by a t statistic → label kinds (two-tier significance)
 METRIC_KINDS = {"Tilt": {"tilt"}, "Bow": {"bow"}, "Scale": {"waist", "barrel"}, "Twist": {"twist"},
                 "Zigzag": {"zigzag"}}
-HEATMAP_PARAMS = {"t": "µm", "tx": "µm", "ty": "µm", "s": "ppm", "theta": "µrad", "residual": "µm"}
 PREFETCH_POOLED = [("scale_profile", 10), ("tilt", 10)]
 
 
@@ -180,39 +179,8 @@ def pooled(eq: str, product: str, metric: str, k: int) -> list[dict]:
     return wins
 
 
-def heatmap(eq: str, product: str, param: str, bin_layers: int) -> dict:
-    key = ("heatmap", eq, product, param, bin_layers, store.key)
-    if key in store.agg:
-        return store.agg[key]
-    g = ordered(eq, product)
-    g = g[g.uid.isin(store.layers.keys())]
-    uids = g.uid.tolist()
-    max_layer = max((int(store.layers[u]["layer_idx"].max()) for u in uids), default=1)
-    edges = np.arange(1, max_layer + bin_layers, bin_layers)
-    values = np.full((len(edges) - 1, len(uids)), np.nan)
-    for j, u in enumerate(uids):
-        lay = store.layers[u]
-        if param == "t":
-            v = np.hypot(lay["tx"], lay["ty"])
-        elif param == "s":
-            v = (lay["sx"] + lay["sy"]) / 2
-        else:
-            v = lay[param]
-        idx = np.digitize(lay["layer_idx"], edges) - 1
-        sums = np.bincount(idx, weights=v, minlength=len(edges))[: len(edges) - 1]
-        cnt = np.bincount(idx, minlength=len(edges))[: len(edges) - 1]
-        with np.errstate(invalid="ignore"):
-            values[:, j] = sums / cnt
-    out = {"equip_id": eq, "product": product, "param": param, "unit": HEATMAP_PARAMS[param],
-           "bar_ids": g.bar_id.astype(int).tolist(), "uids": uids, "labels": g.label.tolist(),
-           "layer_bins": edges[:-1].astype(int).tolist(),
-           "values": [[_f(round(x, 3)) if np.isfinite(x) else None for x in row] for row in values]}
-    store.agg[key] = out
-    return out
-
-
 def precompute(equips: list[str] | None = None, progress=None, pause=None) -> int:
-    """Pre-aggregate ribbons (all metrics), default pooled trends and the t heatmap (stage 7).
+    """Pre-aggregate ribbons (all metrics), default pooled trends and the roll matrix (stage 7).
     pause(): while it is true (a load runs), wait before the next (equipment, model) pair."""
     import time as _time
     bf = store.bf
@@ -227,7 +195,6 @@ def precompute(equips: list[str] | None = None, progress=None, pause=None) -> in
             ribbon(eq, product, metric)
         for metric, k in PREFETCH_POOLED:
             pooled(eq, product, metric, k)
-        heatmap(eq, product, "t", 20)
         from . import matrix  # noqa: PLC0415  (matrix imports this module)
         matrix.precompute(eq, product)
         n += 1

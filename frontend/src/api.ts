@@ -100,10 +100,6 @@ export interface PooledWindow {
   value: number; se: number; t: number; ci95_lo: number; ci95_hi: number; tier: 'confirmed' | 'weak' | 'none';
 }
 export interface Pooled { equip_id: string; product: string; metric: string; unit: string; k: number; note: string; windows: PooledWindow[] }
-export interface Heatmap {
-  equip_id: string; product: string; param: string; unit: string; bar_ids: number[]; uids: string[]; labels: string[];
-  layer_bins: number[]; values: (number | null)[][];
-}
 export interface DatasetInfo {
   id: string; name: string; format: string; n_bars: number; period: string[] | null;
   created: string | null; updated: string | null; n_files: number;
@@ -354,7 +350,6 @@ export const api = {
   ribbon: (eq: string, metric: string, product?: string | null) => get<Ribbon>(`/equipments/${encodeURIComponent(eq)}/ribbon${q({ metric, product })}`),
   pooled: (eq: string, metric: string, k: number, product?: string | null) =>
     get<Pooled>(`/equipments/${encodeURIComponent(eq)}/pooled${q({ metric, k, product })}`),
-  heatmap: (eq: string, param: string, product?: string | null) => get<Heatmap>(`/equipments/${encodeURIComponent(eq)}/heatmap${q({ param, product })}`),
   matrix: (eq: string, p: { product?: string | null; metric: string; col_mode: ColMode; from?: string | null; to?: string | null; only?: string | null }) =>
     get<RollMatrix>(`/equipments/${encodeURIComponent(eq)}/matrix${q({ product: p.product, metric: p.metric, col_mode: p.col_mode, from: p.from, to: p.to, only: p.only })}`),
   rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode, ref: RefKind = 'datum', n: number | null = null) =>

@@ -199,18 +199,6 @@ class Ribbon(BaseModel):
     epochs: list[EpochInfo]
 
 
-class Heatmap(BaseModel):
-    equip_id: str
-    product: str
-    param: str
-    unit: str
-    bar_ids: list[int]
-    uids: list[str]
-    labels: list[str]
-    layer_bins: list[int]  # bin start layer
-    values: list[list[float | None]]  # [bin][bar]
-
-
 class ScanResult(BaseModel):
     n_bars: int
     key: str

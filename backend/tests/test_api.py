@@ -65,12 +65,6 @@ def test_ribbon(client, epoch_bars, manifest):
     assert client.get(f"/equipments/{eq}/ribbon?metric=Nope").status_code == 422
 
 
-def test_heatmap(client, manifest, clean_bar):
-    h = client.get(f"/equipments/{clean_bar[0]}/heatmap?param=t&bin_layers=20").json()
-    assert len(h["bar_ids"]) == manifest["n_bars_per_equipment"]
-    assert len(h["layer_bins"]) == -(-manifest["n_layers"] // 20)
-
-
 def test_cached_latency(client, clean_bar):
     eq, bar = clean_bar
     client.get(f"/bars/{eq}/{bar}")
@@ -233,7 +227,7 @@ def test_file_dataset_screens_agree(client):
     c = (client, store.default(), "file")
     tc.test_layer_values_are_the_same_on_every_screen(c)
     tc.test_roll_means_are_the_same_on_every_screen(c)
-    tc.test_explore_n_and_playback_use_the_same_core(c)
+    tc.test_playback_and_the_api_n_use_the_same_core(c)
 
 
 def test_settings_come_from_one_place_each(client):

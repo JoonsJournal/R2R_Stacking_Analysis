@@ -352,11 +352,6 @@ def ribbon(eq: str, metric: str = "Tilt", product: str | None = None):
     return agg.ribbon(eq, _product(eq, product), metric)
 
 
-@data.get("/equipments/{eq}/heatmap", response_model=m.Heatmap)
-def heatmap(eq: str, param: str = "t", bin_layers: int = Query(20, ge=1, le=200), product: str | None = None):
-    if param not in agg.HEATMAP_PARAMS:
-        raise HTTPException(422, f"param must be one of {list(agg.HEATMAP_PARAMS)}")
-    return agg.heatmap(eq, _product(eq, product), param, bin_layers)
 
 
 @data.get("/equipments/{eq}/pooled", response_model=m.Pooled)
@@ -417,7 +412,7 @@ def timeline(metric: str = "Tilt"):
 @data.get("/equipments/{eq}/roll_layers")
 def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE,
                 ref: str = REF, n: int | None = REF_N):
-    """Layer × bar values of one roll for the ② layer heatmap (bar positions as in the matrix), in the
+    """Layer × bar values of one roll for the ③ layer heatmap (bar positions as in the matrix), in the
     same calculation reference as ③."""
     if param not in mx.LAYER_PARAMS:
         raise HTTPException(422, f"param must be one of {list(mx.LAYER_PARAMS)}")
