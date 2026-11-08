@@ -8,7 +8,7 @@
 
 ## 지금 상태 (2026-11-08)
 
-**한 줄**: **v0.5.0-rc5 릴리스 완료**(rc4 + 서버 캐시 + 화면 간 일관성 #1~#17) → 회사에서 부산 DB 로 테스트(COMPANY_TEST **v4**, rc5 기준 — rc4 와 같은 1시간 숫자 비교 포함). rc4 회사 테스트 결과가 오면 함께 반영한다.
+**한 줄**: **v0.5.0-rc5 릴리스 완료**(rc4 + 서버 캐시 + 화면 간 일관성 #1~#17) → 회사 테스트는 **rc5 가 주 테스트**(COMPANY_TEST **v4**). rc4 는 rc5 에서 설치·로드가 막힐 때만 쓰는 예비다.
 
 | 항목 | 값 |
 |---|---|
@@ -70,7 +70,7 @@ rc4(`feat/db-source`) + `feat/cache` 를 병합한 위에서 일관성 조사 17
 | **회사에서 받는 곳** | 브랜치 **`bundle/v0.5.0-rc4`**(`26ab36a`, orphan, offline 묶음과 같은 내용 — 319개 파일 바이트 동일, 다른 것은 `.gitignore` 2개, 빠진 것은 `.github/`) → Code → Download ZIP (비공개 저장소라 GitHub 로그인 필요): https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc4.zip |
 | 회사 테스트 절차 | [COMPANY_TEST.md](COMPANY_TEST.md) **v3 (rc4 기준)**. rc3 의 `data\`·`config\` 는 그대로 옮겨 써도 된다. **rc2 데이터셋은 새로 로드** |
 | 개발 PC 테스트 DB | Docker `r2r-mssql`(2022, :11433)와 `r2r-mssql19`(2019, :11434) — 둘 다 `log.BarsData_scale` = 1일치. 2019 시작 명령은 `docker/compose.yml` 머리말 |
-| 개발 PC 디스크 | 2026-11-08 남은 공간 약 1 GB(460 GB 중 412 GB 사용, Docker 39 GB). 오프라인 묶음 만들기에 약 250 MB 필요 |
+| 개발 PC 디스크 | 2026-11-08 밤 남은 공간 약 28 GB(rc5 묶음 작업 후). 오프라인 묶음 만들기에 약 250 MB 필요 |
 
 **다음 rc 를 만드는 순서**(rc3~rc5 같음; 묶음 작업이 GitHub 다운로드 5xx 로 실패하면 `gh run rerun <id> --failed`): 수정 → pytest·e2e → push(평소 CI 녹색) → `git tag -a v0.5.0-rcN -m …` + `git push origin --tags` → 릴리스 CI 의 release-gate 5개 녹색(묶음 2종도 CI 에서 만들고 검사, 아티팩트) → 로컬 `make bundle REF=<태그> VERSION=<태그>` 와 `OFFLINE=1`, `--check` → `gh release create <태그> --prerelease …`(HTTP 500 이면 `gh api` 초안 → curl 첨부 → PATCH draft=false) → orphan 브랜치 `bundle/<태그>`(offline 묶음을 풀어 `.github/` 제거, `.gitignore` 는 dist·wheels 허용판, `frontend/.gitignore` 에 `!dist`, 커밋 blob 과 묶음 바이트 비교, 비밀 파일 검사 후 push) → Download ZIP 을 받아 다시 비교.
 
@@ -231,6 +231,16 @@ rc1·rc2:
 
 ## 남은 일 / 다음에 할 것
 
+**지금 순서 (2026-11-08 밤, 사용자 결정)**
+1. **회사 rc5 테스트** — [COMPANY_TEST.md](COMPANY_TEST.md) v4, 4절 양식으로 결과를 받는다. 2-2b(rc4 와 같은 1시간 비교)는 rc4 결과가 있을 때만(선택).
+2. 결과로 **`feat/datum-ui` 의 main 병합 여부를 결정**(사용자).
+3. **rc5 가 설치·로드에서 막히면 rc4 로 같은 순서**(COMPANY_TEST v3 = [archive/COMPANY_TEST_v3_rc4.md](archive/COMPANY_TEST_v3_rc4.md), `bundle/v0.5.0-rc4`). 막힌 원인은 rc5 에서 고친다.
+4. 함께 정할 `[확인필요]` 4건: MARGIN 반올림, X 적층 설계 엇갈림 0, GRADE 누적, 재시작 bar 의 Datum 이 bar 전체인지 세그먼트인지.
+5. 탐색 N 은 홀짝 항을 넣은 추정식으로만 다시 들인다(D2 2.1). WIP 커밋 `ce5ce38` 은 그대로 둔다(force push 안 함).
+
+아래 0번 이하는 rc3·rc4 때의 기록이다.
+
+
 0. **v0.5.0-rc3 회사 테스트(부산 DB)**: CI 결제 문제가 풀리고 rc3 를 낸 뒤 [COMPANY_TEST.md](COMPANY_TEST.md) v3. 결과(4절 양식)로 연결 수 기본값·하루 행 수 상한·`[확인필요]` 3건을 정한다. main 병합은 사용자 승인 후.
 
 0-a. **테스트 DB 경합 (2026-11-08, feat/datum-ui)**: pytest 와 e2e 를 동시에 돌리면 e2e `db_load.spec.ts` 의 "로드 후 자동 이동" 검사가 공용 테스트 DB(Docker r2r-mssql :11433) 경합으로 간헐 실패한다(따로 돌리면 통과). e2e 전용 DB(또는 테이블)를 분리하거나, make 타깃에서 pytest → e2e 를 직렬로 실행한다.
@@ -255,6 +265,23 @@ rc1·rc2:
    - 주기 자동 수집(5-2).
 
 ## 다시 시작할 때
+
+**rc5 작업(feat/datum-ui worktree) — 2026-11-08 밤에 서버와 Docker 를 모두 끔**
+
+```bash
+docker start r2r-mssql r2r-mssql19          # 테스트 DB :11433 (2022) / :11434 (2019) — 중지만 했으므로 시드 그대로
+cd ~/Developer/R2R_Stacking_Analysis_datum && git pull   # feat/datum-ui
+# 화면 :8020 / API :8022 (:8021 은 launchd 가 사용). 비밀번호는 docker/.env 에서 환경변수로만 넘긴다
+unset VIRTUAL_ENV; export R2R_WEB_PORT=8020 R2R_API_PORT=8022 R2R_CONFIG_DIR=$HOME/Developer/R2R_Stacking_Analysis/config \
+  R2R_DB_PW_HOME="$(sed -n 's/^R2R_READER_PASSWORD=//p' docker/.env)" R2R_DB_PW_HOME_SMALL="$(sed -n 's/^R2R_READER_PASSWORD=//p' docker/.env)"
+make serve
+```
+
+- 집 데이터셋(이 worktree 의 `data/`): `rc5-집-1h`(2019 회사 규모 09시), `rc5-집-작은시드`(2022 시드 3일), 옛 `집-비교-1h`("다시 로드 필요" 표시 확인용).
+- rc4 폴더(`~/Developer/R2R_Stacking_Analysis`, feat/db-source)는 :8010 — rc5 가 막힐 때 예비.
+- 첫 요청 예: "docs/STATUS.md 와 docs/COMPANY_TEST.md 를 읽고, 아래 회사 rc5 테스트 결과를 반영해 줘" + 4절 양식.
+
+**rc4 이전 (feat/db-source)**
 
 ```bash
 git fetch && git checkout feat/db-source && git log --oneline main..feat/db-source
