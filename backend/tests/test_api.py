@@ -102,10 +102,11 @@ def test_pooled(client, episode):
 # ---- calculation reference (D2 §2.1): the company Datum only (layers 1…N per parity, N even 4…100) ----
 
 INVARIANT_CORE = ("tilt_um_per_layer", "bow_um", "scale_profile_ppm", "twist_urad_per_layer")
-# The Datum is a constant per corner AND parity: the odd / even difference it absorbs is what the parity
-# offset error measures (shown as datum.deviation instead) → not compared. Slopes over all layers (twist,
-# drifts) see the two parity constants as a tiny zigzag: ≤ 0.006 per layer measured (≤ 0.1 SE).
-PARITY_DEFINED = ("parity_offset_error_um", "parity_offset_error_x_um", "parity_offset_error_y_um")
+# The Datum is a constant per corner AND parity: it absorbs the odd / even difference the parity offset
+# error measures, so ④ shows that one from the common reference (bar median, the load's value) — equal to
+# rc3 and independent of N. Slopes over all layers (twist, drifts) see the two parity constants as a tiny
+# zigzag: ≤ 0.006 per layer measured (≤ 0.1 SE, accepted 2026-11-08).
+PARITY_DEFINED: tuple[str, ...] = ()
 SLOPES = ("twist_urad_per_layer", "scale_drift_ppm_per_layer", "shear_drift_urad_per_layer",
           "anisotropy_drift_ppm_per_layer")
 
@@ -140,9 +141,14 @@ def test_datum_indices_equal_the_rc3_ones_of_a_file_dataset(client, acceptance):
     r = client.get(f"/bars/{eq}/{bar}").json()
     row = store.bf[store.bf.uid == r["uid"]].iloc[0]
     for k in REFERENCE_INVARIANT:
-        if r["features"].get(k) is None or k == "tilt_dir_deg" or k in PARITY_DEFINED:
+        if r["features"].get(k) is None or k == "tilt_dir_deg":
             continue
         assert r["features"][k] == pytest.approx(float(row[k]), **_tol(k)), k
+    # the parity offset error: the load's value from the common reference, whatever N
+    for n in (None, 4, 100):
+        f = client.get(f"/bars/{eq}/{bar}" + (f"?n={n}" if n else "")).json()["features"]
+        for k in ("parity_offset_error_um", "parity_offset_error_x_um", "parity_offset_error_y_um"):
+            assert f[k] == pytest.approx(float(row[k]), abs=1e-9), (n, k)
 
 
 def test_datum_n_is_even_4_to_100_and_old_references_read_as_datum(client, acceptance):

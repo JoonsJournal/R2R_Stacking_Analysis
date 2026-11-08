@@ -41,8 +41,8 @@ test('④ draws the camera layout of DB bars and marks the off camera', async ({
     await expect(page.getByTestId('cam-badge')).toContainText('카메라 6대 · Y 적층 보정 1467 µm');
     // every dataset opens with the company Datum (odd / even layers 1–20 averaged apart)
     await expect(page.getByTestId('cards-ref')).toHaveText('Datum: 처음 20층 홀짝 각각 평균');
-    await expect(page.getByTestId('datum-info')).toContainText('Datum 홀 10 · 짝 10층');
-    await expect(page.getByTestId('datum-info')).toContainText('설계 엇갈림 대비 편차');
+    await expect(page.getByTestId('datum-info')).toContainText('Datum 홀 10·짝 10');
+    await expect(page.getByTestId('datum-deviation')).toContainText('설계 엇갈림 대비 편차(처음 20층)');
     await expect(page.getByTestId('fp-mid')).toHaveCount(2); // FP2 left middle, FP5 right middle
     await page.getByRole('button', { name: '③ 롤 보기로' }).click();
     await expect(page.getByTestId('roll-badge')).toHaveText('롤 구분 = DB(롤 코드·연속성)');
@@ -119,6 +119,7 @@ test('④ coordinate modes on DB bars: 5 / 6 camera rows, actual = DB values, th
     await sel.getByRole('button', { name: '둘 다' }).click();
     await expect(ct.locator('td.hl')).toHaveCount(15);
     await expect(page.getByTestId('profile-actual-note')).toHaveText('옅은 선 = 실제 궤적은 Datum 만큼 평행이동한 것(모양 동일, 위치만 다름)');
+    await expect(page.getByTestId('both-3d-note')).toHaveText('3D 는 상대좌표');
     // this browser keeps the mode for the next bar opened without ?coord=
     const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
     await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=30`);

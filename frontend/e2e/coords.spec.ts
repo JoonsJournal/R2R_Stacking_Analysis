@@ -41,3 +41,18 @@ test('file dataset: GRADE / 마진율 have no values — grey 3D, a note in the 
   await page.goto('/roll/E2E?hm_p=margin_min');
   await expect(page.getByTestId('lh-quality-none')).toHaveText('GRADE·마진율은 DB 데이터셋만 (이 데이터셋에는 값 없음)');
 });
+
+test('the parity offset error is the common-reference value (as rc3 / ②③), labelled so', async ({ page, request }) => {
+  await page.goto(`${BAR}?layer=60`);
+  await page.getByText('상세 지수', { exact: true }).click();
+  const row = page.getByTestId('stagger-deviation');
+  await expect(row).toContainText('홀짝 오프셋 오차(공통 기준)');
+  await expect(row).toHaveAttribute('title', /공통 기준\(bar 중앙값\)으로 로드 때 계산한 값/);
+  const list = await (await request.get('/api/datasets')).json() as { id: string; name: string }[];
+  const ds = list.find((d) => d.name === 'e2e')!.id;
+  const u = encodeURIComponent('E2E|P1|20261023T080000|Bar1|S1');
+  const a = (await (await request.get(`/api/bar?dataset=${ds}&uid=${u}`)).json()).features.parity_offset_error_um;
+  const b = (await (await request.get(`/api/bar?dataset=${ds}&uid=${u}&n=60`)).json()).features.parity_offset_error_um;
+  expect(a).toBe(b); // N does not move it
+  await expect(row).toContainText(`${a.toFixed(2)} µm`);
+});

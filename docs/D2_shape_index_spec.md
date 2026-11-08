@@ -56,10 +56,19 @@
 - 파일 데이터셋(synthetic·stacker)도 같은 Datum 이 기본이다(홀짝 = 층 번호, `get_view_settings`).
 - **rc3 까지의 기준**(`median` 기존·`mean` 1~N층 평균·`raw` 측정값 그대로·`early` 초반 N층 중앙값)은 없앴다. 저장된 URL(`?ref=`)·브라우저 설정(`r2r.view.<ds>`)·데이터셋 기본값(`view_settings.json`)·API 질의에 남은 옛 값은 datum 으로 읽고, 그 N 은 버린다(그 기준의 N 이었으므로 → 20, `normalize_ref`, `ViewSettings` validator, 화면 `parse`).
 - c 는 모서리와 **홀짝**마다 상수다. 그래서:
-  - 모서리별 상수에만 불변인 지수 중 Tilt·Bow·Zigzag·Scale-profile·Periodicity·Envelope·Anisotropy-profile 은 N 에 관계없이, 그리고 rc3 의 bar 중앙값 기준과 수치 오차(10⁻¹³) 안에서 같다(`test_datum_n_does_not_change_the_shape_indices`, `test_datum_indices_equal_the_rc3_ones_of_a_file_dataset`).
-  - 전체 층에 대한 기울기(Twist·Scale/Shear/Anisotropy drift)는 두 홀짝 상수를 아주 작은 지그재그로 본다. 합성 bar 80개 × N 4/20/100 에서 최대 0.006 /층(≤ 0.1 SE) 차이 — 테스트 허용 0.01.
-  - Overlap·Union 은 10⁻⁴ 수준만 같다. 층별 잔차와 평균 수준(t, θ, s 의 층별 값)은 기준마다 다르다.
-  - **Parity offset error** 는 홀짝 차이 자체를 재는데, Datum 이 그 차이를 흡수하므로 rc3 값과 다르다. 설계 대비 홀짝 편차는 아래 "설계 엇갈림 대비 편차" 로 본다.
+  - 불변성(N 을 바꿀 때, 그리고 rc3 의 bar 중앙값 기준 대비; `test_datum_n_does_not_change_the_shape_indices`, `test_datum_indices_equal_the_rc3_ones_of_a_file_dataset`):
+
+    | 구분 | 지수 | 실측 차이 (합성 bar 80개 × N 4/20/100, rc3 대비 bar 60개) | 테스트 허용 |
+    |---|---|---|---|
+    | 정확 불변 | Tilt · Bow · Zigzag · Scale-profile (Periodicity·Envelope·Anisotropy-profile 포함) | 10⁻¹³ 이하 | 상대 10⁻⁶ |
+    | 근사 불변 (≤ 0.1 SE, 2026-11-08 수용) | Twist · Scale drift (Shear·Anisotropy drift 포함) | 최대 0.006 /층 | 절대 0.01 /층 |
+    | 거의 같음 | Overlap · Union | 5 × 10⁻⁴ | 상대 2 × 10⁻³ |
+    | 기준마다 다름 | 층별 잔차, 평균 수준(t, θ, s 의 층별 값) | — | — |
+
+    근사 불변의 이유: 전체 층에 대한 기울기는 두 홀짝 상수를 아주 작은 지그재그로 본다.
+  - **두 가지 홀짝 편차** (2026-11-08 결정):
+    - **홀짝 오프셋 오차(공통 기준)** — ④ 상세 지수. 짝수층 − 홀수층 변위 차에서 설계 홀짝 오프셋을 뺀 나머지(전체 층, 3절). Datum 은 홀짝을 따로 빼서 이 차이를 흡수하므로, 표시 기준과 무관하게 **공통 기준(bar 중앙값)으로 로드 때 계산해 저장한 값**(②③·rc3 와 같은 값, N 과 무관)을 보인다.
+    - **설계 엇갈림 대비 편차(처음 N층)** — 지수 카드 위 Datum 줄. 아래 정의, 처음 N층만 쓴다.
 - 홀짝 사이 엇갈림은 두 Datum 이 흡수한다. 그래서 설계 엇갈림(pattern_nominal 오프셋 또는 DB 의 AB_STACK)을 먼저 뺐든 빼지 않았든 결과가 같다(`test_datum_removes_each_parity_own_reference_and_absorbs_the_stagger`). 홀수층만·짝수층만(`odd__`·`even__`) 지수는 그 안에서 c 가 상수이므로 N 과 무관하다.
 - **설계 엇갈림 대비 편차** = (짝수 Datum − 홀수 Datum) − 설계값. 저장된 L 은 설계 엇갈림을 이미 뺀 값이므로 (짝수 Datum − 홀수 Datum) of L 로 계산한다.
   - 설계값이 없으면(DB 적층 방식 없음, 오프셋 없는 모델) 표시하지 않는다.
@@ -104,7 +113,7 @@ DB 행의 값으로 회사 계산을 다시 해서 DB 값과 비교한다(지수
 - **층 상세 머리글**: 층 번호 · 홀/짝 · GRADE 배지(값의 출처와 뜻, 2.4) · MARGIN(누적 최소 %, DB 값, 없으면 우리 계산).
 - **층 상세 그림**: 모든 모드에서 같다. 실제 모드에서는 점 옆 라벨만 실제 좌표로 바뀐다.
 - **t(z) 프로파일(t_x·t_y 열)**: 상대 = 엔진 t(지금과 같음). 실제 = 쓰는 카메라 실제 좌표의 평균(중심) 궤적. 둘 다 = 상대 궤적 위에 실제 궤적을 옅은 선(자기 축 범위, 머리글에 "실제 lo…hi")으로 겹치고 "실제 궤적은 Datum 만큼 평행이동한 것(모양 동일, 위치만 다름)" 표기. 배율·회전 열은 모드와 무관.
-- **3D**: 실제 모드에서 모서리 = 설계 레버 암 + 그 모서리 카메라의 Datum(실척: 홀짝 엇갈림 + 카메라 오프셋) + X·d. 예전 "실제 엇갈림 표시"(설계 오프셋만 실척) 토글은 이 모드로 흡수했다. 상대·둘 다 모드는 설계 레버 암 + X·d.
+- **3D**: 실제 모드에서 모서리 = 설계 레버 암 + 그 모서리 카메라의 Datum(실척: 홀짝 엇갈림 + 카메라 오프셋) + X·d. 예전 "실제 엇갈림 표시"(설계 오프셋만 실척) 토글은 이 모드로 흡수했다. 상대·둘 다 모드는 설계 레버 암 + X·d. 둘 다 모드에서는 3D 에 "3D 는 상대좌표" 배지를 단다.
 
 ### 2.4 마진 상자와 등급색 (v0.3.11, ④ 층 상세) — 화면 `lib/marginBox.ts`, `lib/grade.ts`
 
@@ -130,7 +139,7 @@ DB bar(행에 L_MARGIN·W_MARGIN 이 있는 bar)의 층 상세 그림은 카메�
 
 - E 는 출처에 따라 뜻이 다르다. 색은 같게 두고, 범례에 "E · DB: 경사 불량 / 계산: 마진율 < 0", 층 상세 배지와 3D 툴팁에는 값의 출처(DB/계산)와 뜻을 함께 적는다.
 - 층의 등급 = DB GRADE, 없으면 우리 MARGIN(누적 최소)을 위 규칙으로. 2.2 의 GRADE 재현 비교(1~4, E 제외)는 그대로 둔다.
-- **3D 색 [GRADE(A~E)]·[min 마진율(%)]** 과 **③ 층 히트맵의 같은 두 값**(`roll_layers?param=grade|margin_min`): 층 색 = 그 층의 DB GRADE / DB L·W_Margin_i 의 최소. DB 값이 없으면 우리 계산(GRADE 는 MARGIN 으로, 마진율은 ④ 는 현재 N 의 d 로·③ 은 로드 값 N=20), 그것도 없으면 회색("값 없음"). 마진율 색은 연속이며 bar 의 A·B·C(행 값의 중앙값) 띠를 따른다: 0 % 미만 = E, 0~C = D→C, C~B = C→B, B~A = B→A, A 이상 = A. 범례: GRADE 는 범주 5개 + 값 없음, 마진율은 C·B·A 하한 눈금이 있는 색막대. 과장·단면과 함께 동작하고, 3D 툴팁은 값의 출처(DB/계산)와 뜻을 적는다. 파일 데이터셋은 값이 없다(③ 은 "DB 데이터셋만" 안내).
+- **3D 색 [GRADE(A~E)]·[min 마진율(%)]** 과 **③ 층 히트맵의 같은 두 값**(`roll_layers?param=grade|margin_min`): 층 색 = 그 층의 DB GRADE / DB L·W_Margin_i 의 최소. DB 값이 없으면 우리 계산(GRADE 는 MARGIN 으로, 마진율은 ④ 는 현재 N 의 d 로·③ 은 로드 값 N=20 — ③ 툴팁에 "로드 시 N=20 기준"), 그것도 없으면 회색("값 없음"). 마진율 색은 연속이며 bar 의 A·B·C(행 값의 중앙값) 띠를 따른다: 0 % 미만 = E, 0~C = D→C, C~B = C→B, B~A = B→A, A 이상 = A. 범례: GRADE 는 범주 5개 + 값 없음, 마진율은 C·B·A 하한 눈금이 있는 색막대. 과장·단면과 함께 동작하고, 3D 툴팁은 값의 출처(DB/계산)와 뜻을 적는다. 파일 데이터셋은 값이 없다(③ 은 "DB 데이터셋만" 안내).
 
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 

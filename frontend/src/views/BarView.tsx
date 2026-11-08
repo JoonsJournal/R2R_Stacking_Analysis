@@ -239,6 +239,7 @@ export default function BarView() {
                   <span className="badge accent" data-testid="scale-badge">XY ×{ui.exaggeration}{ui.xyFitBar ? ` (${ui.xyFitBar} 기준 맞춤)` : ''} · Z ×{ui.zScale}</span>
                   {ui.perspective && ui.preset.name === 'iso' && <span className="badge" title="정면·측면은 항상 직교 — 층 높이 정렬은 직교에서만 정확">원근 (높이 정렬 근사)</span>}
                   {parity && <span className="badge" data-testid="abs-badge" title="모서리마다 Datum(실척: 홀짝 엇갈림·카메라 오프셋) + 과장된 변위 d">실제 좌표 — 홀짝 엇갈림·카메라 오프셋 실척</span>}
+                  {ui.coord === 'both' && <span className="badge" data-testid="both-3d-note" title="3D 한 장에 두 좌표를 겹칠 수 없어 상대좌표로 그린다 — 실제 좌표 3D 는 [실제 좌표] 모드">3D 는 상대좌표</span>}
                   {ui.coord === 'abs' && !parity && <span className="badge warn">실제 좌표 없음 (모서리 카메라 Datum 없음) — 상대좌표로 표시</span>}
                   {ui.viewMode !== 'all' && <span className="badge accent">{ui.viewMode === 'odd' ? '홀수층만' : '짝수층만'}</span>}
                   <span className="badge">{detail.reference.label}</span>

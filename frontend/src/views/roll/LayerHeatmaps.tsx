@@ -363,7 +363,8 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     if (!hover || !local) return null;
     const b = g.bars[hover.pos];
     const v = g.v[hover.pos * g.L + hover.layer - 1];
-    const val = !Number.isFinite(v) ? '값 없음' : g.q === 'grade' ? `GRADE ${GRADES[Math.round(v) - 1]} (DB, 없으면 계산)` : `${fmt(v, 2)} ${unit}`;
+    const val = !Number.isFinite(v) ? '값 없음' : g.q === 'grade' ? `GRADE ${GRADES[Math.round(v) - 1]} (DB, 없으면 계산: 로드 시 N=20 기준)`
+      : g.q === 'margin' ? `${fmt(v, 2)} % (DB, 없으면 계산: 로드 시 N=20 기준)` : `${fmt(v, 2)} ${unit}`;
     return `${b?.label ?? `위치 ${hover.pos + 1}`} · ${hover.layer}층 · ${val}${b?.layer_mismatch ? ` · 층수 불일치 ${b.n_layers}/${b.ref_layers ?? '?'}` : ''}${b?.restarts ? ` · 재시작(중단 ${b.aborted.map((a) => `${a.label} ${a.n_layers}층`).join(', ')})` : ''}`;
   })();
 

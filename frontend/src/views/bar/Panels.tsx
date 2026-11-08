@@ -73,14 +73,14 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
           : <span className={`badge${detail.mode !== 'all' ? ' accent' : ''}`}>{detail.mode === 'odd' ? '홀수층만' : detail.mode === 'even' ? '짝수층만' : '전체'} {detail.layers.layer_idx.length}층</span>}
       </div>
       {detail.datum && (
-        <div className="small row" style={{ gap: 8 }} data-testid="datum-info">
+        <div className="small row" style={{ gap: 6, fontSize: 11, flexWrap: 'nowrap', whiteSpace: 'nowrap' }} data-testid="datum-info">
           <span className={detail.datum.unstable ? 'warn-txt' : 'muted'}
             title={`처음 ${detail.datum.n}층에서 홀수층 ${detail.datum.odd}개 · 짝수층 ${detail.datum.even}개 평균`}>
-            {detail.datum.unstable ? `기준 불안정(홀 ${detail.datum.odd}/짝 ${detail.datum.even})` : `Datum 홀 ${detail.datum.odd} · 짝 ${detail.datum.even}층`}
+            {detail.datum.unstable ? `기준 불안정(홀 ${detail.datum.odd}/짝 ${detail.datum.even})` : `Datum 홀 ${detail.datum.odd}·짝 ${detail.datum.even}`}
           </span>
           {detail.datum.deviation_mean_um && (
-            <span title="(짝수층 Datum − 홀수층 Datum) − 설계 엇갈림, 모서리 평균">
-              설계 엇갈림 대비 편차 x {detail.datum.deviation_mean_um[0].toFixed(1)} · y {detail.datum.deviation_mean_um[1].toFixed(1)} µm
+            <span data-testid="datum-deviation" title={`(짝수층 Datum − 홀수층 Datum) − 설계 엇갈림, 모서리 평균 — 처음 ${detail.datum.n}층만 사용. 전체 층의 '홀짝 오프셋 오차(공통 기준)' 는 상세 지수에`}>
+              설계 엇갈림 대비 편차(처음 {detail.datum.n}층) x {detail.datum.deviation_mean_um[0].toFixed(1)}·y {detail.datum.deviation_mean_um[1].toFixed(1)} µm
             </span>
           )}
         </div>
@@ -141,8 +141,9 @@ export function DetailIndices({ detail }: { detail: BarDetail }) {
           <tr><td>Envelope RMS</td><td>{fmt(num(f, 'envelope_rms_um'), 2)} µm</td></tr>
           <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
           {/* the odd/even stagger is designed (removed before every index): its deviation is only a number here */}
-          <tr data-testid="stagger-deviation" title="짝수층 − 홀수층, 설계 오프셋을 뺀 뒤 남은 값 (전체 층 모드에서만)">
-            <td>설계 엇갈림 대비 편차</td>
+          <tr data-testid="stagger-deviation"
+            title="공통 기준(bar 중앙값)으로 로드 때 계산한 값 — ②③·rc3 와 같다. 짝수층 − 홀수층 변위의 차에서 설계 홀짝 오프셋을 뺀 나머지(전체 층). Datum 은 홀짝을 따로 빼므로 이 값을 흡수한다 — 처음 N층만 쓰는 '설계 엇갈림 대비 편차(처음 N층)' 는 지수 카드 위에 (전체 층 모드에서만)">
+            <td>홀짝 오프셋 오차(공통 기준)</td>
             <td>{detail.mode !== 'all' ? '—' : `${fmt(num(f, 'parity_offset_error_um'), 2)} µm (Δx ${fmt(num(f, 'parity_offset_error_x_um'), 2)} · Δy ${fmt(num(f, 'parity_offset_error_y_um'), 2)})`}</td>
           </tr>
         </tbody>

@@ -157,7 +157,9 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
     p, d = det["params"], det["d"]
     nl = len(det["layer_idx"])
     ref_info = m.ReferenceInfo(kind=ref, n_layers=det["n"], label=reference_label(ref, det["n"], nl))
-    src = det["features"]  # indices of the Datum displacements
+    # indices of the Datum displacements — except the parity offset error: the Datum absorbs the odd / even
+    # difference it measures, so it stays the load's value from the common reference (bar median, as ②③ / rc3)
+    src = {**det["features"], **{k: row[k] for k in row.index if str(k).startswith("parity_offset_error")}}
     sel = np.ones(len(det["layer_idx"]), bool)
     if mode in ("odd", "even"):
         sel = det["layer_idx"] % 2 == (1 if mode == "odd" else 0)
