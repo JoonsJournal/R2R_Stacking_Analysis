@@ -60,7 +60,8 @@ export const useUI = create<UIState>((set) => ({
   coord: (['rel', 'abs', 'both'].includes(stored('ui.coord') ?? '') ? stored('ui.coord') : 'rel') as CoordMode,
   layerColor: 's',
   layerRange: [0, 100000],
-  sectionMode: 'section',
+  // this browser's choice, else 전체 표시+강조 (only when nothing is stored)
+  sectionMode: (['section', 'full', 'range'].includes(stored('ui.section') ?? '') ? stored('ui.section') : 'full') as SectionMode,
   hoverLayer: null,
   selectedLayer: null,
   playing: false,

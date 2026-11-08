@@ -1,11 +1,13 @@
 // ④ layer k control: slider + number (Enter) + ◀ ▶ + ↑/↓ keys (Shift = 10 layers), section mode
-// [단면 | 전체 표시+강조 | 범위]. k is the selected layer everywhere (3D section, detail, profile lines).
+// [전체 표시+강조 | 단면 | 범위] (default 전체 표시+강조 when this browser has no choice yet, kept in
+// r2r.ui.section). k is the selected layer everywhere (3D section, detail, profile lines).
 import { useEffect, useState } from 'react';
 import type { LayerSeries } from '../../api';
 import { indexOfLayer } from '../../lib/geometry';
+import { store } from '../../lib/nav';
 import { type SectionMode, useUI } from '../../store';
 
-const MODES: [SectionMode, string][] = [['section', '단면'], ['full', '전체 표시+강조'], ['range', '범위']];
+const MODES: [SectionMode, string][] = [['full', '전체 표시+강조'], ['section', '단면'], ['range', '범위']];
 
 
 export default function LayerControl({ L }: { L: LayerSeries }) {
@@ -36,7 +38,7 @@ export default function LayerControl({ L }: { L: LayerSeries }) {
   return (
     <div className="row layer-ctl" data-testid="layer-control">
       <span className="seg" role="group" aria-label="3D 표시">
-        {MODES.map(([m, l]) => <button key={m} type="button" className={mode === m ? 'on' : ''} onClick={() => set({ sectionMode: m })}>{l}</button>)}
+        {MODES.map(([m, l]) => <button key={m} type="button" className={mode === m ? 'on' : ''} onClick={() => { set({ sectionMode: m }); store('ui.section', m); }}>{l}</button>)}
       </span>
       <label className="muted small" htmlFor="layer-k">층 k</label>
       <button type="button" className="btn sm" aria-label="아래 층" onClick={() => go((k ?? 1) - 1)}>◀</button>
