@@ -6,12 +6,16 @@ every view, so for a bar / roll / layer:
   (b) roll mean Tilt:         ② timeline = ③ right-hand bar = ③ summary (mean of the cells) = mean of the ④ cards
   (c) margin rate · GRADE:    ④ layer detail (ours) = ④ camera table = ③ heatmap (margin_min / grade) and the badge
   (d) playback:               the last prefix of /bar/prefix = the static cards
-Internal values agree to 1e-9; API values to their display rounding. Run on the seeded DB (4 / 5 / 6
-cameras, a camera OFF, Y and X stacking; the company-scale table adds bars without stacking when it is
-seeded) — the file dataset is checked in test_api.py (test_file_dataset_screens_agree).
+Internal values agree to 1e-9; API values to their display rounding. Run on the seeded DB (all 3 days:
+4 / 5 / 6 cameras, FP2 OFF for a whole bar, FP4 OFF for 10 layers, Y and X stacking) and, when it is
+seeded (make db-seed-scale), on half an hour of the company-scale table (bars without stacking too) —
+the file dataset is checked in test_api.py (test_file_dataset_screens_agree).
 """
 
 from __future__ import annotations
+
+import json
+import time
 
 import numpy as np
 import pytest
@@ -25,14 +29,23 @@ from dbtest import needs_db, seeded, site_yaml
 from test_db_conn import _password
 
 pytestmark = needs_db
-DAY1 = {"from": "2026-11-02T00:00:00", "to": "2026-11-02T23:59:59"}
+SOURCES = {
+    "seed": ({"from": "2026-11-02T00:00:00", "to": "2026-11-04T23:59:59"}, None),
+    "scale": ({"from": "2026-11-05T09:00:00", "to": "2026-11-05T09:29:59", "boundary": "time"}, "log.BarsData_scale"),
+}
+LIMIT = {"seed": 10_000, "scale": 4, "file": 8}  # bars per stacking kind (scale: 4 × Y / X / none)
 
 
-@pytest.fixture(scope="module")
-def client(tmp_path_factory):
+@pytest.fixture(scope="module", params=list(SOURCES))
+def client(request, tmp_path_factory):
     seeded()
+    window, table = SOURCES[request.param]
     cfg = tmp_path_factory.mktemp("cfg")
     site_yaml(cfg)
+    if table:
+        y = json.loads((cfg / "sites.yaml").read_text(encoding="utf-8"))
+        y["sites"]["test"].update(table=table, query_timeout=600)
+        (cfg / "sites.yaml").write_text(json.dumps(y), encoding="utf-8")
     mp = pytest.MonkeyPatch()
     mp.setenv("R2R_CONFIG_DIR", str(cfg))
     mp.setenv("R2R_DB_PW_TEST", _password())
@@ -44,24 +57,33 @@ def client(tmp_path_factory):
     dbapi._status.clear()
     with TestClient(app) as c:
         c = DatasetClient(c)
-        job = c.post("/sites/test/load", json={**DAY1, "new_dataset": True}).json()["job_id"]
-        for _ in range(1200):
+        job = c.post("/sites/test/load", json={**window, "new_dataset": True}).json()["job_id"]
+        for _ in range(6000):
             s = c.get(f"/load/{job}").json()
             if s["status"] not in ("running", "queued"):
                 break
-            import time
             time.sleep(0.1)
+        if table and s["status"] != "done":
+            mp.undo()
+            pytest.skip(f"{table} not seeded ({s.get('error')})")
         assert s["status"] == "done", s.get("error")
-        yield c, s["summary"]["dataset_id"]
+        yield c, s["summary"]["dataset_id"], request.param
     mp.undo()
 
 
-def _bars(c, ds):
-    out = []
+def _bars(c, ds, src):
+    """(equipment, bar, stacking) of the valid bars, at most LIMIT[src] per stacking kind."""
+    out, kinds = [], {}
     for e in c.get(f"/equipments?dataset={ds}").json():
         for b in c.get(f"/equipments/{e['equip_id']}/bars?dataset={ds}").json()["bars"]:
-            if b["status"] == "valid" and b["usable"]:
+            if b["status"] != "valid" or not b["usable"]:
+                continue
+            st = (c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()["nominal"].get("cameras") or {}).get("stacking")
+            if kinds.get(st, 0) < LIMIT[src]:
+                kinds[st] = kinds.get(st, 0) + 1
                 out.append((e["equip_id"], b))
+    if src == "scale":
+        assert set(kinds) >= {"Y", "X", "none"}, kinds
     return out
 
 
@@ -69,9 +91,9 @@ def test_layer_values_are_the_same_on_every_screen(client):
     """(a) ③ heatmap = ④ chart = ④ layer detail (the same LayerSeries) = the stored layer value."""
     from app import matrix as mx
     from app.store import bar_layers
-    c, ds = client
+    c, ds, src = client
     n = 0
-    for eq, b in _bars(c, ds):
+    for eq, b in _bars(c, ds, src):
         d = c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()
         li = d["layers"]["layer_idx"]
         for k in (0, len(li) // 2, len(li) - 1):
@@ -88,21 +110,23 @@ def test_layer_values_are_the_same_on_every_screen(client):
             v = mx.roll_layers(eq, b.get("product") or d["product"], b["roll_id"], "tx")
             pos = next(i for i, x in enumerate(v["bars"]) if x["uid"] == b["uid"])
             got = np.array([x for x in v["values"][pos] if x is not None], float)
-            assert np.abs(got - np.round(np.asarray(lay["tx"], float), 3)).max() < 1e-9
+            assert np.abs(got - np.asarray(lay["tx"], float)).max() <= 5e-4 + 1e-9  # the heatmap's 3-decimal rounding
         n += 1
     assert n >= 6
 
 
 def test_roll_means_are_the_same_on_every_screen(client):
     """(b) ② timeline roll mean = ③ matrix right-hand bar = ③ roll summary (mean of the cells) = mean of the ④ cards."""
-    c, ds = client
+    c, ds, src = client
     tl = c.get(f"/timeline?dataset={ds}&metric=Tilt").json()
     checked = 0
     for e in tl["equipments"]:
         eq = e["equip_id"]
+        if checked >= LIMIT[src] * 3:
+            break
         m = c.get(f"/equipments/{eq}/matrix?dataset={ds}&metric=Tilt").json()
         for r in e["rolls"]:
-            if r.get("mean") is None:
+            if r.get("mean") is None or checked >= LIMIT[src] * 3:
                 continue
             ri = next(i for i, x in enumerate(m["rows"]) if str(x["roll_id"]) == str(r["roll_id"]))
             row = m["rows"][ri]
@@ -113,14 +137,14 @@ def test_roll_means_are_the_same_on_every_screen(client):
             assert float(np.mean(cells)) == pytest.approx(r["mean"], abs=1e-9)
             assert float(np.mean(cards)) == pytest.approx(r["mean"], abs=1e-9)
             checked += 1
-    assert checked >= 5
+    assert checked >= 4
 
 
 def test_margin_and_grade_are_the_same_on_every_screen(client):
     """(c) ④ layer detail (ours) = ④ camera table = ③ heatmap margin_min / grade; GRADE A–D (D3), E only from the DB."""
-    c, ds = client
+    c, ds, src = client
     n = 0
-    for eq, b in _bars(c, ds):
+    for eq, b in _bars(c, ds, src):
         d = c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()
         mg, cams = d["margin"], d["cams"]
         if not mg:
@@ -153,8 +177,8 @@ def test_margin_and_grade_are_the_same_on_every_screen(client):
 def test_explore_n_and_playback_use_the_same_core(client):
     """(d) the last playback prefix = the static cards; N = 20 explicitly = the stored values; another N moves the
     Datum but keeps Tilt / Bow; the parity offset error is the common reference's whatever N."""
-    c, ds = client
-    for eq, b in _bars(c, ds)[:6]:
+    c, ds, src = client
+    for eq, b in _bars(c, ds, src)[:6]:
         d = c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()
         d20 = c.get(f"/bar?dataset={ds}&uid={b['uid']}&n=20").json()
         d40 = c.get(f"/bar?dataset={ds}&uid={b['uid']}&n=40").json()

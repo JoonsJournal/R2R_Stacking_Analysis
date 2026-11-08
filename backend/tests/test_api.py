@@ -222,3 +222,13 @@ def test_view_settings_are_a_dataset_default_saved_only_on_request(client):
     assert client.get(f"/datasets/{ds}/view_settings").json()["n"] is None
     assert client.get("/datasets/nope/view_settings").status_code == 404
     client.put(f"/datasets/{ds}/view_settings", json={})
+
+
+def test_file_dataset_screens_agree(client):
+    """test_consistency.py's same-value checks on the file dataset (no margin / GRADE: file bars have none)."""
+    import test_consistency as tc
+    from app.store import store
+    c = (client, store.default(), "file")
+    tc.test_layer_values_are_the_same_on_every_screen(c)
+    tc.test_roll_means_are_the_same_on_every_screen(c)
+    tc.test_explore_n_and_playback_use_the_same_core(c)
