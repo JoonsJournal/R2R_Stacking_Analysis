@@ -248,7 +248,7 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
           </span>
         )}
       </div>
-      <svg viewBox="-165 -100 330 205" style={{ width: '100%', maxWidth: 250, alignSelf: 'center' }} role="img" aria-label="층 변위와 마진 상자 확대">
+      <svg viewBox="-165 -100 330 209" style={{ width: '100%', maxWidth: 240, alignSelf: 'center' }} role="img" aria-label="층 변위와 마진 상자 확대">
         <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
         {marks.map((m) => {
           const [x, y] = m.pos;
@@ -307,7 +307,7 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
           );
         })}
         {k == null ? <text x={0} y={4} fontSize={12} textAnchor="middle" fill="#5B6470">층을 선택하세요</text>
-          : sc ? <text x={0} y={100} fontSize={9} textAnchor="middle" fill="#5B6470" data-testid="box-legend">상자 = 허용 마진 L·W (채움 = 등급), 화살표 = d · 상자·화살표 ×{fmt(sc.times, sc.times < 10 ? 1 : 0)}</text>
+          : sc ? <text x={0} y={106} fontSize={8.5} textAnchor="middle" fill="#5B6470" data-testid="box-legend">상자 = 허용 마진 L·W (채움 = 등급), 화살표 = d · 상자·화살표 ×{fmt(sc.times, sc.times < 10 ? 1 : 0)}</text>
             : <text x={0} y={100} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>}
       </svg>
       {cams && (
