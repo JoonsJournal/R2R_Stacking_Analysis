@@ -8,7 +8,14 @@
 
 ## 지금 상태 (2026-11-08)
 
-**rc6 (2026-11-09)**: v0.5.0-rc6 = rc5 + 홀짝 보기 변경(그 홀짝 층만 표시, D2 2.8) + ④ 3D 90° 회전·카메라 선·도구 정리(D2 2.9) + 링크 시점·카메라 튐 버그 수정. **백엔드 변경 없음**(backend/·data/meta 가 rc5 와 바이트 동일, 엔진 키 같음) → rc5 의 `config\`·`data\` 를 그대로 옮겨 쓴다. 회사 테스트 = COMPANY_TEST **v5**(rc6 주, rc5·rc4 예비). 릴리스 정보는 아래 표를 rc6 으로 갱신.
+**rc6 (2026-11-09)**: v0.5.0-rc6 = rc5 + 홀짝 보기 변경(그 홀짝 층만 표시, D2 2.8) + ④ 3D 90° 회전·카메라 선·도구 정리(D2 2.9) + 링크 시점·카메라 튐 버그 수정. **백엔드 변경 없음**(backend/·data/meta 가 rc5 와 바이트 동일, 엔진 키 같음) → rc5 의 `config\`·`data\` 를 그대로 옮겨 쓴다. 회사 테스트 = COMPANY_TEST **v5**(rc6 주, rc5·rc4 예비). 릴리스:
+
+| 항목 | 값 |
+|---|---|
+| 태그 | `v0.5.0-rc6`(annotated) = `fdd6c78` · 이전 `v0.5.0-rc5` = `a050fac` |
+| CI | 평소 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42632944272 · 릴리스(태그, release-gate 5개 + 묶음 녹색, 한 번에 통과) https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42633521600 |
+| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0-rc6 — 일반 4.9 MB(339개, sha256 f38344db…), offline 105.8 MB(377개, sha256 b98f37f8…), 첨부 크기 = 로컬 |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.5.0-rc6`**(`a45a7ef`, orphan, 376개 파일 중 374개가 offline 묶음과 바이트 동일, 다른 것은 `.gitignore` 2개, 빠진 것은 `.github/`; 비밀 파일·값 0) → Code → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0-rc6.zip (받아서 다시 비교: VERSION v0.5.0-rc6, run.bat CRLF, dist·wheels 37개) |
 
 **한 줄(rc5 때)**: **v0.5.0-rc5 릴리스 완료**(rc4 + 서버 캐시 + 화면 간 일관성 #1~#17) → 회사 테스트는 **rc5 가 주 테스트**(COMPANY_TEST **v4**). rc4 는 rc5 에서 설치·로드가 막힐 때만 쓰는 예비다.
 
