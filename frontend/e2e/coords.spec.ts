@@ -25,7 +25,7 @@ test('file bar: the selector, the camera table and the modes; the indices stay t
   await expect(page).toHaveURL(/coord=abs/);
   await expect(ct.getByTestId('cam-actual').first()).toHaveText(`${api.cams.points[0].x[k].toFixed(1)}, ${api.cams.points[0].y[k].toFixed(1)}`);
   await expect(ct.getByTestId('cam-actual').first()).toHaveClass(/hl/);
-  await expect(page.getByTestId('abs-badge')).toBeVisible();
+  await expect(page.getByTestId('abs-badge')).toHaveCount(1); // on the badge row (or folded into "+n")
   await expect(page.getByTestId('profile-tx')).toContainText('t_x (MD) · 실제 좌표');
   expect(await page.locator('.side-cards').innerText()).toBe(cards); // the indices do not follow the mode
   await page.reload();

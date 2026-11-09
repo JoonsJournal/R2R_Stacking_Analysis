@@ -316,3 +316,39 @@ table.cam-tbl .hl { background: var(--accent-bg); font-weight: 600; }
 table.cam-tbl .dim { color: var(--muted); }
 .grade-badge { color: #fff; border: none; font-weight: 600; }
 .grade-badge.g-C { color: #1C1F24; }
+
+/* ④ (D2 2.9): what to look at (one line) · how to look at it (thin 3D head row) · overlays that keep clear of the bar */
+.bar-tools { gap: 6px 10px; flex-wrap: wrap; align-items: center; }
+.bar-head { gap: 6px; flex-wrap: nowrap; min-height: 28px; }
+.bar-head .bar-sub { white-space: nowrap; }
+.bar-head .face-chip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 11px; }
+.btn.icon { min-width: 28px; padding: 0 6px; font-size: 14px; line-height: 1; }
+.popover-wrap { position: relative; }
+.popover { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0, 0, 0, .12); padding: 10px; display: flex; flex-direction: column; gap: 8px; white-space: nowrap; }
+.viewport .overlay.badge-row { flex-wrap: nowrap; overflow: hidden; right: 10px; pointer-events: auto; }
+.viewport .overlay.badge-row.open { flex-wrap: wrap; background: rgba(255, 255, 255, .92); border-radius: 6px; padding: 4px; z-index: 5; }
+.viewport .overlay.badge-row .badge { white-space: nowrap; flex: 0 0 auto; }
+.viewport .overlay.badge-row .more { cursor: pointer; border: 1px solid var(--border); background: var(--chip); }
+.viewport .overlay.badge-row:has(~ .cam-panel) { right: 180px; }
+.cam-panel { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.cam-panel .cam-toggle { cursor: pointer; border: 1px solid var(--border); background: rgba(255, 255, 255, .9); }
+.cam-panel .cam-body { background: rgba(255, 255, 255, .94); border: 1px solid var(--border); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.cam-grid { display: flex; flex-direction: column; gap: 4px; }
+.cam-row { display: flex; gap: 4px; justify-content: space-between; }
+.cam-chip { min-width: 46px; height: 22px; border: 2px solid; border-radius: 5px; background: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+.cam-chip.off { border-style: dashed; opacity: .55; }
+.cam-chip.cam-gap { visibility: hidden; border: none; cursor: default; }
+.popover .row { flex-wrap: nowrap; }
+.bar-ctl { gap: 6px 10px; }
+.bar-ctl input[type=range] { width: clamp(70px, 6vw, 150px) !important; }
+.bar-ctl .layer-count { display: inline-block; min-width: 168px; } /* room for "· 홀수층 k / N": the row never re-wraps */
+.bar-head .face-chip { flex: 0 1 auto; }
+.bar-head .play-ctl .select { max-width: 132px; }
+.bar-head > .row { flex-wrap: nowrap; flex-shrink: 0; }
+.bar-head .panel-title, .bar-head .bar-sub { flex-shrink: 0; }
+.bar-head .face-chip { flex: 1 1 0; max-width: max-content; }
+.bar-work { gap: 4px; padding-top: 8px; padding-bottom: 8px; }
+.bar-head { min-height: 26px; }
+.bar-tools, .bar-ctl { row-gap: 4px; }
+.viewport .overlay.bl .badge { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

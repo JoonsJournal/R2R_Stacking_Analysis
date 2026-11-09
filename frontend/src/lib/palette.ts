@@ -9,6 +9,9 @@
 export const AXIS = { md: '#C25E00', mdDark: '#7A3B00', cd: '#1F5FBF', cdDark: '#123A75', z: '#5B6470' } as const;
 export const ROT = { color: '#475569', dark: '#1E293B' } as const; // θ (neither axis colour)
 export const CORNER_COLORS = ['#0F766E', '#6B3FA0', '#BE185D', '#65A30D'];
+/** Camera line / chip colour per camera position: the four corners as CORNER_COLORS (engine order TL, TR, BR, BL), the
+ *  5 · 6 camera middle ones two more (none of them an axis colour). */
+export const CAM_COLORS: Record<string, string> = { TL: CORNER_COLORS[0], TR: CORNER_COLORS[1], BR: CORNER_COLORS[2], BL: CORNER_COLORS[3], ML: '#0E7490', MR: '#A16207' };
 
 export const SEQ_STOPS = ['#FFF4E5', '#F2A65A', '#8A3B00'];
 export const DIV_STOPS = ['#1F5FBF', '#ECEEF1', '#B91C1C'];

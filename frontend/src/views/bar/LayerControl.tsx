@@ -54,7 +54,7 @@ export default function LayerControl({ L, vis, parity }: { L: LayerSeries; vis: 
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && text !== '') go(indexOfLayer(L, Number(text))); }}
         onBlur={() => setText(k == null ? '' : String(L.layer_idx[k]))} />
-      <span className="small muted" data-testid="layer-count">/ {L.layer_idx[n - 1]}층{parity !== 'all' && ` · ${parity === 'odd' ? '홀수층' : '짝수층'} ${k == null ? '–' : pos + 1} / ${nv}`}</span>
+      <span className="small muted layer-count" data-testid="layer-count">/ {L.layer_idx[n - 1]}층{parity !== 'all' && ` · ${parity === 'odd' ? '홀수층' : '짝수층'} ${k == null ? '–' : pos + 1} / ${nv}`}</span>
       {k != null && <button type="button" className="btn sm" title="선택 해제 (상세 창 비움, 3D 전체 표시)" onClick={() => set({ selectedLayer: null })}>×</button>}
       {mode === 'range' && (
         <>

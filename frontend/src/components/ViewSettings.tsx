@@ -56,15 +56,15 @@ export function ViewSettingsSync({ ds }: { ds: string | null }) {
 
 /** The one calculation reference, the company Datum with N = 20; with `coord` (④) also the coordinate
  *  display [Datum 상대좌표 | 실제 좌표 | 둘 다] (lib/coords, kept in this browser). */
-export function RefSelect({ coord }: { compact?: boolean; coord?: boolean }) {
+export function RefSelect({ coord, chip = true }: { compact?: boolean; coord?: boolean; chip?: boolean }) {
   const mode = useUI((s) => s.coord);
   const set = useUI((s) => s.set);
   return (
     <span className="row ref-select" style={{ gap: 6 }} data-testid="ref-select">
-      <span className="chip" data-testid="datum-label"
+      {chip && <span className="chip" data-testid="datum-label"
         title={`회사 Datum: 처음 ${DATUM_N}층을 홀짝으로 나눠 홀수층 ${DATUM_N / 2}개 평균은 홀수층의, 짝수층 ${DATUM_N / 2}개 평균은 짝수층의 기준점. 각 층은 자기 홀짝의 Datum 에서 뺀다. 저장 지수·마진율·GRADE 모두 이 값`}>
         Datum N={DATUM_N}
-      </span>
+      </span>}
       {coord && (
         <span className="seg" role="group" aria-label="좌표 표시">
           {COORD_MODES.map(([m, label, tip]) => (
@@ -94,7 +94,7 @@ export function MaInput() {
 }
 
 /** Save the moving average as this dataset's default (other viewers without their own choice get it). */
-export function SaveViewDefault() {
+export function SaveViewDefault({ compact }: { compact?: boolean } = {}) {
   const ds = useDatasetId();
   const { ref, ma } = useUI();
   const notify = useUI((s) => s.notify);
@@ -102,7 +102,8 @@ export function SaveViewDefault() {
   if (!ds) return null;
   return (
     <>
-      <button type="button" className="btn sm" onClick={() => setAsk(true)} title="지금 이동평균을 이 데이터셋을 처음 여는 사람의 기본값으로">이 설정을 데이터셋 기본값으로 저장</button>
+      <button type="button" className="btn sm" onClick={() => setAsk(true)} aria-label="이 설정을 데이터셋 기본값으로 저장"
+        title="이 설정을 데이터셋 기본값으로 저장 — 지금 이동평균을 이 데이터셋을 처음 여는 사람의 기본값으로">{compact ? '기본값 저장' : '이 설정을 데이터셋 기본값으로 저장'}</button>
       {ask && (
         <ConfirmDialog title="보기 설정을 데이터셋 기본값으로 저장"
           body={`${refLabel()} · 이동평균 ${ma}층`} confirm="저장"

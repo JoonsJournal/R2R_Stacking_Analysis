@@ -12,6 +12,7 @@ test('software renderer: banner, automatic light mode, the toggle is kept; ① n
   await expect(page.getByTestId('gfx-banner')).toHaveText("그래픽 가속이 꺼져 있어 3D 가 느릴 수 있습니다 — 브라우저 설정에서 '가능한 경우 그래픽 가속 사용'을 켜거나 Chrome 을 사용하세요");
   await expect(page.getByTestId('bar-canvas')).toHaveAttribute('data-gfx', 'lite');
   await expect(page.getByTestId('gfx-auto')).toHaveText('경량 (자동)');
+  await page.getByTestId('display-menu').click(); // 화질 lives in [3D 표시 ▾] (D2 2.9)
   const g = page.getByRole('group', { name: '3D 화질' });
   await expect(g.getByRole('button')).toHaveText(['고화질', '경량']);
   await g.getByRole('button', { name: '고화질' }).click();

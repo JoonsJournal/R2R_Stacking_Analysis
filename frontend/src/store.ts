@@ -6,6 +6,8 @@ import type { OffMode } from './lib/camoff';
 import type { GfxMode } from './lib/gpu';
 import { initialSetting, type Parity, type RangeMode } from './lib/analysisSettings';
 import { stored } from './lib/browserStore';
+import type { CamMode } from './lib/cameraLines';
+import { type Az, PRESET_AZ } from './lib/viewAngle';
 
 export type { RefKind };
 export type LayerColor = 't' | 's' | 'theta' | 'residual' | 'grade' | 'margin';
@@ -26,6 +28,11 @@ interface UIState {
   // analysis settings (lib/analysisSettings: URL → this browser → default, one way for all)
   parity: Parity; // ③ ④ parity view: that parity's indices and only its layers shown (D2 2.8)
   ghost: boolean; // ④ 3D and profiles: the other parity faint ([나머지 층 흐리게 겹치기])
+  az: Az; // ④ 3D azimuth step about the layer axis (D2 2.9): 0 앞면 · 90 오른쪽면 · 180 뒷면 · 270 왼쪽면
+  rotate: { step: 1 | -1; nonce: number } | null; // ⟲ ⟳ / Q E request for the 3D (animated there)
+  fpMode: CamMode; // camera lines [앞쪽만 | 모두 | 없음]
+  fpOff: string; // camera line chips switched off: positions "TL,BR"
+  hiddenDash: boolean; // camera line parts hidden behind the layers drawn dashed
   rangeMode: RangeMode; // ② ③ ④ colour range: auto | fixed (display table) | all (③ matrix)
   coord: CoordMode; // ④ coordinate display
   offMode: OffMode; // ④ camera OFF for the bar drawn: 추정 | 0,0 | 실제값 (lib/camoff)
@@ -64,6 +71,11 @@ export const useUI = create<UIState>((set) => ({
   perspective: false,
   parity: initialSetting('parity') as Parity,
   ghost: initialSetting('ghost') === '1',
+  az: Number(initialSetting('az')) as Az,
+  rotate: null,
+  fpMode: initialSetting('fpmode') as CamMode,
+  fpOff: initialSetting('fpoff'),
+  hiddenDash: initialSetting('hidden') === '1',
   rangeMode: initialSetting('range') as RangeMode,
   offMode: initialSetting('off') as OffMode,
   gfx: (['auto', 'hq', 'lite'].includes(stored('ui.gfx') ?? '') ? stored('ui.gfx') : 'auto') as GfxMode,
@@ -89,5 +101,6 @@ export const useUI = create<UIState>((set) => ({
   set: (p) => set(p),
   bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
   notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),
-  setPreset: (name) => set((s) => ({ preset: { name, nonce: s.preset.nonce + 1 } })),
+  // a preset sets the elevation and its azimuth (정면 0 · 측면 90 · 상면 0 · 등각 0)
+  setPreset: (name) => set((s) => ({ preset: { name, nonce: s.preset.nonce + 1 }, az: PRESET_AZ[name] })),
 }));

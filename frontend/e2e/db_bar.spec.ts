@@ -37,6 +37,7 @@ test('④ draws the camera layout of DB bars and marks the off camera', async ({
     await expect(page.getByTestId('fp-off')).toContainText('FP2 OFF');
     await expect(page.getByTestId('cam-layout')).toContainText('FP2 OFF (나머지로 계산)');
     // the OFF display [추정 | 0,0 | 실제값]: only the drawing changes, every calculation leaves FP2 out
+    await page.getByTestId('display-menu').click(); // the OFF display lives in [3D 표시 ▾] (D2 2.9)
     const og = page.getByRole('group', { name: 'OFF 카메라' });
     await expect(og.getByRole('button')).toHaveText(['OFF 추정', 'OFF 0,0', 'OFF 실제값']);
     await expect(og).toHaveAttribute('title', /계산은 세 모드 모두 OFF 채널을 뺀다/);
@@ -54,6 +55,7 @@ test('④ draws the camera layout of DB bars and marks the off camera', async ({
     expect(await page.locator('.side-cards').innerText()).toBe(cards); // the indices do not follow the mode
     await page.goto(`/bar/u/${encodeURIComponent(off.uid)}?dataset=${ds}&layer=60`); // no ?off=: this browser keeps it
     await expect(page.getByTestId('layer-detail').getByTestId('fp-off')).toHaveAttribute('data-mode', 'raw');
+    await page.getByTestId('display-menu').click();
     await page.getByRole('group', { name: 'OFF 카메라' }).getByRole('button', { name: 'OFF 추정' }).click();
     const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
     await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=60`);
@@ -132,7 +134,7 @@ test('④ coordinate modes on DB bars: 5 / 6 camera rows, actual = DB values, th
     await expect(page).toHaveURL(/coord=abs/);
     await expect(ct.getByTestId('cam-actual').first()).toHaveClass(/hl/);
     await expect(ct.getByTestId('cam-d').first()).not.toHaveClass(/hl/);
-    await expect(page.getByTestId('abs-badge')).toBeVisible();
+    await expect(page.getByTestId('abs-badge')).toHaveCount(1); // on the badge row (or folded into "+n")
     await expect(page.getByTestId('profile-tx')).toContainText('t_x (MD) · 실제 좌표');
     await expect(page.getByTestId('layer-detail').getByTestId('fp-label').first()).toContainText('실제 (');
     await sel.getByRole('button', { name: '둘 다' }).click();

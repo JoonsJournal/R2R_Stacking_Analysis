@@ -18,8 +18,8 @@ const RANGE_LABEL: Record<RangeMode, string> = { auto: '자동', fixed: '고정'
 
 /** 색 범위 [자동 | 고정 (| 설비·모델 전체)]: fixed = the display table (GET /settings); `all` only where the
  *  screen has the whole equipment · model (③ matrix) — elsewhere it reads as auto. */
-export function RangeSelect({ id, withAll, autoNote, fixedNote, disabled }: {
-  id: string; withAll?: boolean; autoNote: string; fixedNote: string; disabled?: boolean;
+export function RangeSelect({ id, withAll, autoNote, fixedNote, disabled, short }: {
+  id: string; withAll?: boolean; autoNote: string; fixedNote: string; disabled?: boolean; short?: boolean; // short: the note as a tooltip
 }) {
   const mode = useUI((s) => s.rangeMode);
   const set = useUI((s) => s.set);
@@ -29,8 +29,8 @@ export function RangeSelect({ id, withAll, autoNote, fixedNote, disabled }: {
   return (
     <>
       <label htmlFor={id} className="small muted">색 범위</label>
-      <select id={id} className="select sm" value={shown} disabled={disabled} onChange={(e) => set({ rangeMode: e.target.value as RangeMode })}>
-        {opts.map((m) => <option key={m} value={m}>{RANGE_LABEL[m]} ({note[m]})</option>)}
+      <select id={id} className="select sm" value={shown} disabled={disabled} title={note[shown]} onChange={(e) => set({ rangeMode: e.target.value as RangeMode })}>
+        {opts.map((m) => <option key={m} value={m} title={note[m]}>{short ? RANGE_LABEL[m] : `${RANGE_LABEL[m]} (${note[m]})`}</option>)}
       </select>
     </>
   );

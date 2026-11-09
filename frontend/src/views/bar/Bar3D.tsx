@@ -1,18 +1,20 @@
 import { GizmoHelper, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { BarDetail } from '../../api';
 import { colorAt, type ColorSpec, type RGB, SUSPECT } from '../../lib/colors';
 import { AXIS } from '../../lib/palette';
+import { type Cam, type CamPos, drawnCams } from '../../lib/cameraLines';
+import { type Az, azOf, dirFor, FACE_NAMES, isFree, normDeg, snapAz, stepAz } from '../../lib/viewAngle';
 import { lightMode, rendererName } from '../../lib/gpu';
 import {
-  buildSlabPositions, CORNER_COLORS, cornerArms, K_COLOR, layerPitchMm, layerY, type ParityOffset, planCorners, stackHeight,
-  stackPoints, TRIS_PER_LAYER, VIEW_DIRS,
+  buildSlabPositions, cornerArms, K_COLOR, layerPitchMm, layerY, type ParityOffset, planCorners, stackHeight,
+  stackPoints, TRIS_PER_LAYER,
 } from '../../lib/geometry';
 import type { Pt } from '../../lib/stats';
-import { useUI, type ViewPreset } from '../../store';
+import { useUI } from '../../store';
 import type { LayerYMap } from './LayerProfiles';
 
 interface Props {
@@ -30,13 +32,24 @@ interface Props {
   shown?: boolean[] | null; // parity view (D2 2.8): the layers of the chosen parity; the others are not drawn (their slots stay)
   ghost?: boolean; // [나머지 층 흐리게 겹치기]: the other parity drawn faint instead
   vis?: number[]; // the shown layers' array indices (all when absent)
+  cams?: Cam[]; // camera lines (D2 2.9): the bar's cameras (corners and 5 · 6 camera middle ones)
+  midPts?: Partial<Record<CamPos, Pt[]>>; // middle cameras: design-plane point per layer (µm, after exaggeration / OFF mode)
+  onView?: (v: ViewState) => void; // the azimuth step, free rotation, front cameras and the camera lines drawn
 }
+
+/** What the 3D view shows now (D2 2.9): reported when it changes. */
+export interface ViewState { az: Az; free: boolean; face: string; front: CamPos[]; drawn: CamPos[] }
 
 const DIM_TO: RGB = [0.93, 0.94, 0.95];
 const DIM = 0.8; // share of the light grey in a dimmed layer
 
 export const FIT_MARGIN = 0.08;
-const DIRS: Record<ViewPreset, [number, number, number]> = VIEW_DIRS;
+/** Camera up vector for a direction: the world up, or — looking straight down — the far side turned with the azimuth. */
+function upFor(dir: THREE.Vector3): THREE.Vector3 {
+  if (Math.abs(dir.y) <= 0.99) return new THREE.Vector3(0, 1, 0);
+  const a = Math.atan2(dir.x, dir.z) || (useUI.getState().az * Math.PI) / 180;
+  return new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a));
+}
 
 /** Camera fitted to the bar's actual points (every layer corner + design frame, 8 % margin) along the
  * current view direction — orthographic, or perspective in the iso view when enabled; re-fits on
@@ -48,19 +61,23 @@ function FitRig({ pts, controls, nonce, onYMap, yAxis, padPx }: {
   const preset = useUI((s) => s.preset);
   const { camera, size, invalidate } = useThree();
   const lastPreset = useRef<number>(-1);
+  const lastCam = useRef<THREE.Camera | null>(null);
   useEffect(() => {
     const cam = camera as THREE.OrthographicCamera | THREE.PerspectiveCamera;
     const ctl = controls.current;
     const target = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
     let dir: THREE.Vector3;
-    if (lastPreset.current !== preset.nonce || !ctl) {
-      dir = new THREE.Vector3(...DIRS[preset.name]).normalize();
-      lastPreset.current = preset.nonce;
+    // a new camera object (drei's makeDefault camera replaces the first one) starts from the preset too: its position
+    // is the start constant, not an orientation the user chose
+    if (lastPreset.current !== preset.nonce || !ctl || lastCam.current !== camera) {
+      dir = new THREE.Vector3(...dirFor(preset.name, useUI.getState().az)).normalize(); // the preset's elevation at the azimuth step
+      // only once the controls exist: a fit before them cannot set their target, and the next fit would take the
+      // direction from the camera to the default target (0, 0, 0) — off the preset (a URL view= opened "free")
+      if (ctl) { lastPreset.current = preset.nonce; lastCam.current = camera; }
     } else {
       dir = cam.position.clone().sub(ctl.target).normalize(); // keep the user's orientation
     }
-    cam.up.set(0, 1, 0);
-    if (Math.abs(dir.y) > 0.99) cam.up.set(0, 0, -1);
+    cam.up.copy(dir.y > 0.99 ? new THREE.Vector3(-Math.sin((useUI.getState().az * Math.PI) / 180), 0, -Math.cos((useUI.getState().az * Math.PI) / 180)) : upFor(dir));
     if ((cam as THREE.PerspectiveCamera).isPerspectiveCamera) {
       // perspective (iso only): distance from the bounding sphere, symmetric margins
       const pc = cam as THREE.PerspectiveCamera;
@@ -100,6 +117,20 @@ function FitRig({ pts, controls, nonce, onYMap, yAxis, padPx }: {
     const lift = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).multiplyScalar((top - bottom) / 2 / oc.zoom);
     target.add(lift);
     cam.position.add(lift);
+    // keep the orientation mark's corner (bottom right, GIZMO_PX square) clear: pan the bar left when there is room,
+    // else zoom out just enough (the height fill does not change while the box only moves sideways)
+    const bw = (x1 - x0) * oc.zoom, bh = (y1 - y0) * oc.zoom;
+    const boxBottom = (size.height + bh) / 2 + (top - bottom) / 2;
+    if (size.width >= GIZMO_MIN_W && boxBottom > size.height - GIZMO_PX && size.width / 2 + bw / 2 > size.width - GIZMO_PX) {
+      const need = size.width / 2 + bw / 2 - (size.width - GIZMO_PX - 4);
+      const room = size.width / 2 - bw / 2 - 6;
+      if (need > room) oc.zoom *= (size.width - GIZMO_PX - 16) / bw;
+      const zb = (x1 - x0) * oc.zoom;
+      const shiftPx = Math.max(0, size.width / 2 + zb / 2 - (size.width - GIZMO_PX - 4));
+      const pan = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).multiplyScalar(shiftPx / oc.zoom);
+      target.add(pan);
+      cam.position.add(pan);
+    }
     cam.updateProjectionMatrix();
     if (ctl) { ctl.target.copy(target); ctl.update(); }
     invalidate(); // demand frameloop: draw the fitted view
@@ -113,13 +144,16 @@ function FitRig({ pts, controls, nonce, onYMap, yAxis, padPx }: {
   useFrame(() => {
     if (!onYMap) return;
     const proj = (y: number) => ((1 - new THREE.Vector3(0, y, 0).project(camera).y) / 2) * size.height;
-    let top = Infinity, bottom = -Infinity;
+    let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
     for (const q of pts) {
-      const sy = ((1 - q.clone().project(camera).y) / 2) * size.height;
-      top = Math.min(top, sy); bottom = Math.max(bottom, sy);
+      const p = q.clone().project(camera);
+      const sy = ((1 - p.y) / 2) * size.height, sx = ((p.x + 1) / 2) * size.width;
+      top = Math.min(top, sy); bottom = Math.max(bottom, sy); left = Math.min(left, sx); right = Math.max(right, sx);
     }
-    const m = { y1: proj(yAxis[0]), yN: proj(yAxis[1]), boxTop: top, boxBottom: bottom };
-    if (!Number.isFinite(last.current.y1) || Math.abs(m.y1 - last.current.y1) > 0.5 || Math.abs(m.yN - last.current.yN) > 0.5) {
+    // the bar's projected box (screen px from the canvas top-left): the overlays must stay clear of it (e2e)
+    const m = { y1: proj(yAxis[0]), yN: proj(yAxis[1]), boxTop: top, boxBottom: bottom, boxLeft: left, boxRight: right };
+    if (!Number.isFinite(last.current.y1) || Math.abs(m.y1 - last.current.y1) > 0.5 || Math.abs(m.yN - last.current.yN) > 0.5
+      || Math.abs((m.boxLeft ?? 0) - (last.current.boxLeft ?? 0)) > 0.5) {
       last.current = m;
       // the profile columns re-align once the camera has stopped (a React update per rotation frame
       // re-rendered the whole ④ screen)
@@ -213,24 +247,6 @@ const Ghost = memo(function Ghost({ arms, H }: { arms: Pt[]; H: number }) {
   );
 });
 
-const Columns = memo(function Columns({ detail, plan, lo, hi, h, shown }: { detail: BarDetail; plan: Pt[][]; lo: number; hi: number; h: number; shown?: boolean[] | null }) {
-  const L = detail.layers;
-  const pts = useMemo(() => {
-    const out: [number, number, number][][] = [[], [], [], []];
-    const stride = Math.max(1, Math.floor((hi - lo + 1) / 300));
-    for (let k = lo; k <= hi; k += stride) {
-      if (shown && !shown[k]) continue; // corner columns through the shown layers
-      const y = layerY(L, k, h) + h * 0.8;
-      for (let i = 0; i < 4; i++) out[i].push([plan[k][i][0] / 1000, y, -plan[k][i][1] / 1000]);
-    }
-    return out;
-  }, [L, plan, lo, hi, h, shown]);
-  return (
-    <group>
-      {pts.map((p, i) => (p.length > 1 ? <Line key={i} points={p} color={CORNER_COLORS[i]} lineWidth={1.6} /> : null))}
-    </group>
-  );
-});
 
 function LayerRing({ detail, plan, k, color, h, width = 3 }: { detail: BarDetail; plan: Pt[][]; k: number; color: string; h: number; width?: number }) {
   const y = layerY(detail.layers, k, h) + h * 0.4;
@@ -239,7 +255,108 @@ function LayerRing({ detail, plan, k, color, h, width = 3 }: { detail: BarDetail
   return <Line points={pts} color={color} lineWidth={width} depthTest={false} renderOrder={10} />;
 }
 
-function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, shown, ghost }: Props & { plan: Pt[][]; h: number }) {
+const ROTATE_MS = 300;
+/** The orientation mark's corner square (px, bottom right): the fit keeps the bar out of it. */
+const GIZMO_PX = 76;
+/** Narrower canvases (1280 px screens) leave the corner mark out — the bar needs the width; the MD / CD arrows at the
+ *  bar's base still show the directions. */
+export const GIZMO_MIN_W = 420;
+/** The cameras' starting position — one constant: a new array on each render made react-three-fiber put the camera
+ *  back there whenever the scene re-rendered (after a fit or a rotation). FitRig places the camera. */
+const CAM_START: [number, number, number] = [30, 24, 34];
+
+/** ⟲ ⟳ / Q E: turns the camera about the bar's vertical axis to the next 90° step (a free angle snaps first), keeping the
+ *  target, distance, elevation and zoom; smooth over ROTATE_MS (frames are requested while it turns, no hover). */
+function Rotator({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {
+  const { camera, invalidate } = useThree();
+  const anim = useRef<{ t0: number; from: number; delta: number; to: Az } | null>(null);
+  // every request, even two in one React render (two quick key presses): a store subscription, not a state value
+  useEffect(() => useUI.subscribe((s, p) => {
+    const req = s.rotate;
+    const ctl = controls.current;
+    if (!req || req === p.rotate || !ctl) return;
+    const off = camera.position.clone().sub(ctl.target);
+    const cur = azOf(s.preset.name, [off.x, off.y, off.z]);
+    // a press while turning steps on from where that turn is going (two quick ⟳ = 180°)
+    const to = anim.current ? stepAz(anim.current.to, req.step) : stepAz(cur, req.step);
+    let delta = normDeg(to - cur);
+    if (delta > 180) delta -= 360;
+    anim.current = { t0: performance.now(), from: Math.atan2(off.x, off.z), delta: (delta * Math.PI) / 180, to };
+    drag.on = true;
+    invalidate();
+  }), [camera, controls, invalidate]);
+  useFrame(() => {
+    const a = anim.current, ctl = controls.current;
+    if (!a || !ctl) return;
+    const t = Math.min(1, (performance.now() - a.t0) / ROTATE_MS);
+    const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    const off = camera.position.clone().sub(ctl.target);
+    const r = Math.hypot(off.x, off.z), th = a.from + a.delta * e;
+    if (r > 1e-6) camera.position.set(ctl.target.x + r * Math.sin(th), camera.position.y, ctl.target.z + r * Math.cos(th));
+    else camera.up.set(-Math.sin(th), 0, -Math.cos(th)); // 상면: the picture turns about the view axis
+    camera.lookAt(ctl.target);
+    ctl.update();
+    invalidate();
+    if (t >= 1) {
+      anim.current = null;
+      drag.on = false;
+      useUI.getState().set({ az: a.to });
+    }
+  });
+  return null;
+}
+
+/** Camera lines (D2 2.9): a line per camera through the shown layers in its colour; [앞쪽만] keeps the cameras on the
+ *  viewer's side (re-judged as the view turns), chips switch cameras off; the part hidden behind the layers dashed.
+ *  Also reports the view (azimuth step, free rotation, face, front cameras, lines drawn) when it changes. */
+function CamLines({ cams, pts, shown, lo, hi, onView }: {
+  cams: Cam[]; pts: Partial<Record<CamPos, [number, number, number][]>>; shown?: boolean[] | null; lo: number; hi: number;
+  onView?: (v: ViewState) => void;
+}) {
+  const { camera } = useThree();
+  const controls = useThree((st) => st.controls) as unknown as OrbitControlsImpl | null;
+  const mode = useUI((s) => s.fpMode);
+  const offPos = useUI((s) => s.fpOff);
+  const dash = useUI((s) => s.hiddenDash);
+  const [key, setKey] = useState('');
+  const last = useRef('');
+  useFrame(() => {
+    const target = controls?.target ?? new THREE.Vector3();
+    const o = camera.position.clone().sub(target);
+    const dir: [number, number, number] = [o.x, o.y, o.z];
+    const s = useUI.getState();
+    const deg = azOf(s.preset.name, dir);
+    const free = isFree(deg);
+    const az = free ? s.az : snapAz(deg);
+    const front = drawnCams(cams, 'front', [], dir);
+    const drawn = drawnCams(cams, mode, offPos ? offPos.split(',') : [], dir);
+    const k = `${az}|${free}|${front.join(',')}|${drawn.join(',')}`;
+    if (k === last.current) return;
+    last.current = k;
+    setKey(drawn.join(','));
+    onView?.({ az, free, face: FACE_NAMES[az], front, drawn });
+  });
+  const drawn = key ? key.split(',') : [];
+  return (
+    <group>
+      {cams.filter((c) => drawn.includes(c.pos)).map((c) => {
+        const p = (pts[c.pos] ?? []).filter((_, k) => k >= lo && k <= hi && (!shown || shown[k]));
+        if (p.length < 2) return null;
+        return (
+          <group key={c.pos}>
+            <Line points={p} color={c.color} lineWidth={1.6} />
+            {dash && <Line points={p} color={c.color} lineWidth={1.2} dashed dashSize={0.25} gapSize={0.25} transparent opacity={0.45}
+              depthFunc={THREE.GreaterDepth} depthWrite={false} />}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+const CORNER_POS: CamPos[] = ['TL', 'TR', 'BR', 'BL']; // engine corner order l1…l4
+
+function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, shown, ghost, cams, midPts, onView }: Props & { plan: Pt[][]; h: number }) {
   const L = detail.layers;
   const n = L.layer_idx.length;
   const layerRange = useUI((s) => s.layerRange);
@@ -290,6 +407,14 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
   });
 
   const toLayer = (e: ThreeEvent<PointerEvent | MouseEvent>) => (e.faceIndex == null ? null : Math.floor(e.faceIndex / TRIS_PER_LAYER));
+  // camera line points (world): the corners from the plan, the middle cameras from midPts, at each slab's top
+  const linePts = useMemo(() => {
+    const out: Partial<Record<CamPos, [number, number, number][]>> = {};
+    const w = (k: number, q: Pt): [number, number, number] => [q[0] / 1000, layerY(L, k, h) + h * 0.8, -q[1] / 1000];
+    CORNER_POS.forEach((pos, i) => { out[pos] = plan.map((c, k) => w(k, c[i])); });
+    for (const [pos, q] of Object.entries(midPts ?? {}) as [CamPos, Pt[]][]) out[pos] = q.map((x, k) => w(k, x));
+    return out;
+  }, [L, plan, h, midPts]);
 
   return (
     <group>
@@ -307,7 +432,7 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
       >
         <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.85} metalness={0} flatShading />
       </mesh>
-      <Columns detail={detail} plan={plan} lo={lo} hi={hi} h={h} shown={shown} />
+      {cams && <CamLines cams={cams} pts={linePts} shown={shown} lo={lo} hi={hi} onView={onView} />}
       {interactive && hover != null && hover <= n - 1 && <LayerRing detail={detail} plan={plan} k={hover} color="#1C1F24" h={h} width={2} />}
       {interactive && selected != null && selected <= n - 1 && <LayerRing detail={detail} plan={plan} k={selected} color={K_COLOR} h={h} width={4} />}
     </group>
@@ -387,6 +512,11 @@ function textSprite(text: string, color: string): THREE.SpriteMaterial {
   return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false });
 }
 
+function GizmoIfRoom() {
+  const w = useThree((st) => st.size.width);
+  return w >= GIZMO_MIN_W ? <OrientationGizmo /> : null;
+}
+
 /** Corner orientation mark (follows the camera like the scene): MD, CD and 층 (height) axes. No
  *  downloaded fonts — canvas labels (the work network may be offline). */
 const OrientationGizmo = memo(function OrientationGizmo() {
@@ -396,8 +526,8 @@ const OrientationGizmo = memo(function OrientationGizmo() {
     { dir: new THREE.Vector3(0, 1, 0), color: AXIS_COLOR.z, label: '층' },
   ].map((a) => ({ ...a, sprite: textSprite(a.label, a.color) }))), []);
   return (
-    <GizmoHelper alignment="bottom-right" margin={[56, 56]}>
-      <group scale={34}>
+    <GizmoHelper alignment="bottom-right" margin={[GIZMO_PX / 2, GIZMO_PX / 2]}>
+      <group scale={GIZMO_PX * 0.3}>
         {axes.map((a) => (
           <group key={a.label}>
             <Line points={[[0, 0, 0], a.dir.toArray()]} color={a.color} lineWidth={3} />
@@ -436,18 +566,19 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
     <Canvas key={light ? 'lite' : 'hq'} data-testid="bar-canvas" data-projection={persp ? 'perspective' : 'orthographic'}
       data-gfx={light ? 'lite' : 'hq'} dpr={light ? 1 : [1, 2]} gl={{ antialias: !light }} frameloop="demand">
       {persp
-        ? <PerspectiveCamera key="cam-p" makeDefault fov={35} position={[30, 24, 34]} near={0.1} far={2000} />
-        : <OrthographicCamera key="cam-o" makeDefault zoom={20} position={[30, 24, 34]} near={-1000} far={1000} />}
+        ? <PerspectiveCamera key="cam-p" makeDefault fov={35} position={CAM_START} near={0.1} far={2000} />
+        : <OrthographicCamera key="cam-o" makeDefault zoom={20} position={CAM_START} near={-1000} far={1000} />}
       <ambientLight intensity={0.75} />
       <directionalLight position={[20, 30, 15]} intensity={0.9} />
       <directionalLight position={[-15, 10, -20]} intensity={0.35} />
       <Stack {...props} plan={plan} h={h} />
       <Ghost arms={arms} H={H} />
       {!props.mini && <Axes ext={ext} />}
-      {!props.mini && <OrientationGizmo />}
+      {!props.mini && <GizmoIfRoom />}
       <OrbitControls key={persp ? 'ctl-p' : 'ctl-o'} ref={controls} enableDamping={!props.mini} makeDefault />
       <FitRig key={persp ? 'fp' : 'fo'} pts={pts} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />
       {!props.mini && <Player n={n} vis={props.shown ? props.vis : undefined} />}
+      {!props.mini && <Rotator controls={controls} />}
       <DragWatch controls={controls} light={light} onHoverXY={props.onHoverXY} />
       <Kick />
     </Canvas>

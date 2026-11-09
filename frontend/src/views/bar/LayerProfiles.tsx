@@ -26,7 +26,7 @@ interface Col { key: string; title: string; unit: string; series: Series[]; at: 
 
 /** Pixel y of the first (y1) and last (yN) layer centre, measured from the top of the 3D canvas,
  * which shares its top edge with this component. */
-export interface LayerYMap { y1: number; yN: number; boxTop?: number; boxBottom?: number }
+export interface LayerYMap { y1: number; yN: number; boxTop?: number; boxBottom?: number; boxLeft?: number; boxRight?: number }
 
 function domain(series: Series[], zero = true): [number, number] {
   const all: number[] = [];

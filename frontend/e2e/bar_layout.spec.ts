@@ -150,12 +150,14 @@ test.describe('XY fit and perspective', () => {
 
   test('[원근] only in the iso view; front stays orthographic', async ({ page }) => {
     await open(page, 60);
+    await page.getByTestId('display-menu').click(); // 원근 lives in [3D 표시 ▾] (D2 2.9)
     const box = page.getByRole('checkbox', { name: '원근' });
     const views = page.getByRole('group', { name: '시점' });
     await expect(box).toBeEnabled(); // iso is the default view
     await box.check();
     await expect(page.getByTestId('bar-canvas')).toHaveAttribute('data-projection', 'perspective');
-    await views.getByRole('button', { name: '정면' }).click();
+    await views.getByRole('button', { name: '정면' }).click(); // a click outside closes the popover
+    await page.getByTestId('display-menu').click();
     await expect(box).toBeDisabled();
     await expect(page.getByTestId('bar-canvas')).toHaveAttribute('data-projection', 'orthographic');
     await views.getByRole('button', { name: '등각' }).click();

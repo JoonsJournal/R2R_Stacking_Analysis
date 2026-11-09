@@ -11,7 +11,7 @@ import { appSettings } from './appSettings';
 export type Parity = 'all' | 'odd' | 'even';
 export type RangeMode = 'auto' | 'fixed' | 'all';
 
-interface Spec { url: string; legacy: readonly string[]; values: readonly string[]; dflt: string; browser: boolean; sticky: boolean }
+interface Spec { url: string; legacy: readonly string[]; values: readonly string[]; dflt: string; browser: boolean; sticky: boolean; valid?: (v: string) => boolean }
 
 export const SETTINGS = {
   // one meaning on ③ and ④: the indices of that parity's layers only; the pictures show only that parity (D2 2.8)
@@ -23,13 +23,23 @@ export const SETTINGS = {
   section: { url: 'section', legacy: [], values: ['section', 'full', 'range'], dflt: 'full', browser: true, sticky: false },
   // ② ③ ④ colour range: auto = the data shown, fixed = the display table (GET /settings), all = ③ matrix only
   range: { url: 'range', legacy: ['hm_r'], values: ['auto', 'fixed', 'all'], dflt: 'auto', browser: true, sticky: true },
+  // ④ 3D (D2 2.9): azimuth step about the layer axis; camera lines mode, chips switched off (positions), hidden part dashed
+  az: { url: 'az', legacy: [], values: ['0', '90', '180', '270'], dflt: '0', browser: true, sticky: true },
+  fpmode: { url: 'fpmode', legacy: [], values: ['front', 'all', 'none'], dflt: 'front', browser: true, sticky: true },
+  fpoff: { url: 'fpoff', legacy: [], values: [], dflt: '', browser: true, sticky: true,
+    valid: (v: string) => v === '' || /^(TL|TR|ML|MR|BL|BR)(,(TL|TR|ML|MR|BL|BR))*$/.test(v) },
+  hidden: { url: 'hidden', legacy: [], values: ['1', '0'], dflt: '1', browser: true, sticky: true },
 } as const satisfies Record<string, Spec>;
 export type SettingKey = keyof typeof SETTINGS;
 
 /** URL keys carried from page to page by every in-app link (lib/nav withSticky). */
 export const STICKY_SETTINGS = (Object.keys(SETTINGS) as SettingKey[]).filter((k) => SETTINGS[k].sticky).map((k) => SETTINGS[k].url);
 
-const ok = (k: SettingKey, v: string | null | undefined): v is string => v != null && (SETTINGS[k].values as readonly string[]).includes(v);
+const ok = (k: SettingKey, v: string | null | undefined): v is string => {
+  if (v == null) return false;
+  const s: Spec = SETTINGS[k];
+  return s.valid ? s.valid(v) : (s.values as readonly string[]).includes(v);
+};
 
 /** The value to start with: URL (its key, then the older ones) → this browser → default. */
 export function initialSetting(k: SettingKey, search: string = typeof window === 'undefined' ? '' : window.location.search): string {
