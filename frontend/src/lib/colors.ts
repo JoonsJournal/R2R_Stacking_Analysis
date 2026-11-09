@@ -66,12 +66,14 @@ export function qualityColors(detail: Pick<BarDetail, 'layers' | 'margin' | 'cam
 }
 
 /** ④ 3D colour of a layer value with the ③ layer heatmap's rule (#11): fixed = the display table's range
- *  (GET /settings), auto = p2–p98 of the bar (0-centred when diverging); s̄ and θ as their moving average. */
-export function colorValues(L: LayerSeries, kind: LayerColor, window: number = SMOOTH_WINDOW, range: RangeMode = 'auto'): ColorSpec {
+ *  (GET /settings), auto = p2–p98 of the bar's shown layers (`shown`, the parity view — all when null;
+ *  0-centred when diverging); s̄ and θ as their moving average. */
+export function colorValues(L: LayerSeries, kind: LayerColor, window: number = SMOOTH_WINDOW, range: RangeMode = 'auto',
+  shown: boolean[] | null = null): ColorSpec {
   const n = L.layer_idx.length;
   const key = kind === 't' ? 't' : kind === 'residual' ? 'residual' : kind === 's' ? 's' : 'theta';
   const cfg = appSettings().layers[key];
-  const vmaxOf = (v: Float64Array) => layerScale([Float32Array.from(v)], cfg.kind === 'diverging' ? 'diverging' : 'sequential',
+  const vmaxOf = (v: Float64Array) => layerScale([Float32Array.from(shown ? v.filter((_, i) => shown[i]) : v)], cfg.kind === 'diverging' ? 'diverging' : 'sequential',
     range === 'fixed' ? 'fixed' : 'auto', cfg.max).hi;
   if (kind === 't') {
     const v = new Float64Array(n);

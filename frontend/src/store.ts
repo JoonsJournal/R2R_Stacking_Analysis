@@ -24,7 +24,8 @@ interface UIState {
   perspective: boolean; // ④ iso view only: perspective camera (front / side / top always orthographic)
   zScale: number; // ④ layer pitch exaggeration ×0.1…×20 (×1 = true thickness when known, else display default)
   // analysis settings (lib/analysisSettings: URL → this browser → default, one way for all)
-  parity: Parity; // ③ ④ parity view: that parity's indices, the other parity dimmed
+  parity: Parity; // ③ ④ parity view: that parity's indices and only its layers shown (D2 2.8)
+  ghost: boolean; // ④ 3D and profiles: the other parity faint ([나머지 층 흐리게 겹치기])
   rangeMode: RangeMode; // ② ③ ④ colour range: auto | fixed (display table) | all (③ matrix)
   coord: CoordMode; // ④ coordinate display
   offMode: OffMode; // ④ camera OFF for the bar drawn: 추정 | 0,0 | 실제값 (lib/camoff)
@@ -62,6 +63,7 @@ export const useUI = create<UIState>((set) => ({
   xyFitBar: null,
   perspective: false,
   parity: initialSetting('parity') as Parity,
+  ghost: initialSetting('ghost') === '1',
   rangeMode: initialSetting('range') as RangeMode,
   offMode: initialSetting('off') as OffMode,
   gfx: (['auto', 'hq', 'lite'].includes(stored('ui.gfx') ?? '') ? stored('ui.gfx') : 'auto') as GfxMode,

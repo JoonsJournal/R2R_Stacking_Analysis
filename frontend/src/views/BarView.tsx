@@ -8,8 +8,8 @@ import { api, type BarStep, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { MaInput, RefSelect, SaveViewDefault } from '../components/ViewSettings';
 import { AnalysisBadges, ParitySelect, RangeSelect } from '../components/AnalysisBar';
-import { useAnalysisSync } from '../lib/analysisSettings';
-import { keepMask } from '../lib/profileSeries';
+import { GHOST_LABEL, useAnalysisSync } from '../lib/analysisSettings';
+import { nearestVisible, visibleIdx } from '../lib/parityView';
 import { oddArray } from '../lib/parity';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
@@ -67,7 +67,7 @@ export default function BarView() {
   useUrlState('z', ui.zScale, (v) => ui.set({ zScale: v }), num(0.1, 20), 1);
   useUrlState('view', ui.preset.name, (v) => ui.setPreset(v), oneOf(['front', 'side', 'top', 'iso'] as const), 'iso');
   // the analysis settings (lib/analysisSettings): URL → this browser → default, written back here
-  useAnalysisSync({ parity: ui.parity, coord: ui.coord, off: ui.offMode, section: ui.sectionMode, range: ui.rangeMode });
+  useAnalysisSync({ parity: ui.parity, ghost: ui.ghost ? '1' : '0', coord: ui.coord, off: ui.offMode, section: ui.sectionMode, range: ui.rangeMode });
   useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual', 'grade', 'margin'] as const), 's');
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
   const [yMap, setYMap] = useState<LayerYMap | null>(null);
@@ -118,6 +118,22 @@ export default function BarView() {
     if (i >= 0) ui.set({ selectedLayer: i });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail, wantLayer]);
+  // parity view (D2 2.8): the shown layers; a hidden selected layer moves to the nearest shown one (a tie: the lower)
+  const vis = useMemo(() => (detail ? visibleIdx(oddArray(detail.layers), ui.parity) : []), [detail, ui.parity]);
+  const shownLayers = useMemo(() => {
+    if (!detail || ui.parity === 'all') return null;
+    const m = new Array<boolean>(detail.layers.layer_idx.length).fill(false);
+    vis.forEach((i) => { m[i] = true; });
+    return m;
+  }, [detail, ui.parity, vis]);
+  const ghost = ui.ghost && ui.parity !== 'all';
+  useEffect(() => {
+    if (!detail || !shownLayers) return;
+    const s = useUI.getState();
+    const snap = (i: number | null) => (i == null || shownLayers[i] ? i : nearestVisible(vis, i, detail.layers.layer_idx));
+    const sel = snap(s.selectedLayer), hov = snap(s.hoverLayer), play = snap(s.playLayer);
+    if (sel !== s.selectedLayer || hov !== s.hoverLayer || play !== s.playLayer) s.set({ selectedLayer: sel, hoverLayer: hov, playLayer: play });
+  }, [detail, shownLayers, vis, ui.selectedLayer, ui.hoverLayer]);
   const k = ui.selectedLayer;
   useEffect(() => {
     // not while the previous bar is still on screen (its reset k must not erase the next bar's ?layer=)
@@ -133,8 +149,7 @@ export default function BarView() {
   const n = detail?.layers.layer_idx.length ?? 0;
   const colorSpec = useMemo(() => (!detail ? null
     : ui.layerColor === 'grade' || ui.layerColor === 'margin' ? qualityColors(detail, ui.layerColor)
-      : colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode)), [detail, ui.layerColor, ui.ma, ui.rangeMode]);
-  const keep = useMemo(() => (detail ? keepMask(oddArray(detail.layers), ui.parity) : null), [detail, ui.parity]);
+      : colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode, shownLayers)), [detail, ui.layerColor, ui.ma, ui.rangeMode, shownLayers]);
   // playback cards: the backend's indices of the first k layers, the same estimator as the static cards
   // (at the last layer they are the static values)
   const [prefix] = useAsync(() => (detail ? api.barPrefix(detail.uid, null) : new Promise<never>(() => {})), [detail?.uid]);
@@ -229,6 +244,9 @@ export default function BarView() {
               <span className="panel-title">{detail.label}{detail.status === 'ng' ? ' (NG — 진단용)' : ''}</span>
               <span className="muted small">{shapeName(detail.shape_label, detail.shape_kinds)} · {n}층{loading ? ' · 갱신 중…' : ''}</span>
               <span style={{ marginLeft: 'auto' }}><ParitySelect /></span>
+              <label className="small row" style={{ gap: 4 }} title={ui.parity === 'all' ? '홀수층·짝수층을 고르면 쓸 수 있습니다' : '다른 홀짝 층을 흐리게 함께 그림 (④ 3D·프로파일, 지수는 그대로)'}>
+                <input type="checkbox" data-testid="ghost" checked={ghost} disabled={ui.parity === 'all'} onChange={(e) => ui.set({ ghost: e.target.checked })} /> {GHOST_LABEL}
+              </label>
               <RefSelect compact coord />
               <select className="select sm" aria-label="색" value={ui.layerColor} onChange={(e) => ui.set({ layerColor: e.target.value as LayerColor })}>
                 {colorLabels(ui.ma).map(([c, l]) => <option key={c} value={c}>색 = {l}</option>)}
@@ -251,9 +269,10 @@ export default function BarView() {
             )}
             <div className="bar-main">
               <div ref={vp} className="viewport bar-3d" data-testid="bar-3d" data-y1={yMap?.y1.toFixed(1)} data-yn={yMap?.yN.toFixed(1)}
+                data-drawn={shownLayers && !ghost ? vis.length : n} data-faint={shownLayers && ghost ? n - vis.length : 0}
                 data-box-top={yMap?.boxTop?.toFixed(1)} data-box-bottom={yMap?.boxBottom?.toFixed(1)}>
                 <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
-                  onHoverXY={setHoverXY} parity={parity} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} keep={keep} />
+                  onHoverXY={setHoverXY} parity={parity} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} shown={shownLayers} ghost={ghost} vis={vis} />
                 <div className="overlay tl">
                   <span className="badge accent" data-testid="scale-badge">XY ×{ui.exaggeration}{ui.xyFitBar ? ` (${ui.xyFitBar} 기준 맞춤)` : ''} · Z ×{ui.zScale}</span>
                   {ui.perspective && ui.preset.name === 'iso' && <span className="badge" title="정면·측면은 항상 직교 — 층 높이 정렬은 직교에서만 정확">원근 (높이 정렬 근사)</span>}
@@ -285,12 +304,12 @@ export default function BarView() {
                 )}
               </div>
               <div className="bar-prof">
-                <LayerProfiles detail={detail} yMap={wide ? yMap : null} />
+                <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} />
               </div>
             </div>
 
             <div className="bar-ctl">
-              <LayerControl L={L} />
+              <LayerControl L={L} vis={vis} parity={ui.parity} />
               <ScaleControl thickness={detail.nominal.layer_thickness_um} />
               <span className="row" style={{ gap: 4 }}>
                 <button type="button" className="btn sm" onClick={fitXY} title="이 bar 의 최대 XY 편차(과장 후)가 현재 보기에서 3D 패널 폭 안에 들도록 XY 배율을 한 번 계산 — bar 를 넘겨도 유지">XY 맞춤</button>
@@ -299,11 +318,11 @@ export default function BarView() {
               <span className="row" style={{ gap: 6 }}>
                 <button className="btn primary sm" onClick={() => {
                   if (ui.playing) ui.set({ playing: false });
-                  else ui.set({ playing: true, playLayer: ui.playLayer == null || ui.playLayer >= n - 1 ? 0 : ui.playLayer });
+                  else ui.set({ playing: true, playLayer: ui.playLayer == null || ui.playLayer >= vis[vis.length - 1] ? vis[0] : ui.playLayer });
                 }}>{ui.playing ? '❚❚' : '▶ 적층'}</button>
                 <button className="btn sm" onClick={() => ui.set({ playing: false, playLayer: null })} disabled={ui.playLayer == null}>■</button>
                 <select className="select sm" aria-label="재생 속도" value={ui.playSpeed} onChange={(e) => ui.set({ playSpeed: Number(e.target.value) })}>
-                  {[30, 60, 120, 300].map((v) => <option key={v} value={v}>{v} 층/초</option>)}
+                  {[30, 60, 120, 300].map((v) => <option key={v} value={v}>{v} 층/초{ui.parity === 'all' ? '' : ui.parity === 'odd' ? ' · 홀수층' : ' · 짝수층'}</option>)}
                 </select>
                 {ui.playLayer != null && <span className="badge accent">재생 {L.layer_idx[ui.playLayer]}층</span>}
               </span>

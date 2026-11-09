@@ -29,7 +29,7 @@ test('parity and colour range ride ③ → ④ → ③; badges follow; the old k
   await expect(page.getByTestId('layer-heatmaps').getByTestId('ab-parity')).toHaveText('짝수층만');
 });
 
-test('④ parity view: every layer stays, the indices are that parity\'s (as before), ④ ?mode= still opens', async ({ page, request }) => {
+test('④ parity view: the API sends every layer with that parity\'s indices, ④ ?mode= still opens and shows only that parity', async ({ page, request }) => {
   const list = await (await request.get('/api/datasets')).json() as { id: string; name: string }[];
   const ds = list.find((d) => d.name === 'e2e')!.id;
   const u = encodeURIComponent('E2E|P1|20261023T080000|Bar1|S1');
@@ -41,7 +41,7 @@ test('④ parity view: every layer stays, the indices are that parity\'s (as bef
   await expect(page).toHaveURL(/parity=odd/);
   await expect(page).not.toHaveURL(/[?&]mode=/);
   await expect(page.getByTestId('ab-parity')).toHaveText('홀수층만');
-  await expect(page.getByLabel('층 번호 (Enter)')).toHaveValue('60'); // an even layer can still be picked
+  await expect(page.getByLabel('층 번호 (Enter)')).toHaveValue('59'); // a hidden (even) layer → the nearest odd one, a tie goes down (D2 2.8)
 });
 
 test('② follows the colour range of ③ (one display table)', async ({ page }) => {

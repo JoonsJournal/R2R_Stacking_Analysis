@@ -15,7 +15,7 @@ describe('one way to keep the analysis settings (#16)', () => {
     expect(initialSetting('section', '')).toBe('full');
   });
   it('parity, coord, OFF and the colour range follow links; the section does not', () => {
-    expect(STICKY_SETTINGS).toEqual(['parity', 'coord', 'off', 'range']);
+    expect(STICKY_SETTINGS).toEqual(['parity', 'ghost', 'coord', 'off', 'range']);
   });
 });
 

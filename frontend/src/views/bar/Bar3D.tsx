@@ -27,7 +27,9 @@ interface Props {
   onYMap?: (m: LayerYMap) => void; // screen y (px) of the first / last layer centre on the stack axis + box
   fitNonce?: number; // bump to re-fit the camera ([맞춤])
   padPx?: [number, number]; // vertical fit margins (top, bottom) in px; default 8 % each
-  keep?: boolean[] | null; // parity view: the layers of the chosen parity; the others are dimmed (#10)
+  shown?: boolean[] | null; // parity view (D2 2.8): the layers of the chosen parity; the others are not drawn (their slots stay)
+  ghost?: boolean; // [나머지 층 흐리게 겹치기]: the other parity drawn faint instead
+  vis?: number[]; // the shown layers' array indices (all when absent)
 }
 
 const DIM_TO: RGB = [0.93, 0.94, 0.95];
@@ -172,20 +174,27 @@ function Kick() {
 }
 
 /** Advances the animation head; mesh drawRange is driven from the store without React re-render. */
-function Player({ n }: { n: number }) {
+function Player({ n, vis }: { n: number; vis?: number[] }) {
   const acc = useRef(0);
   const invalidate = useThree((st) => st.invalidate);
   useFrame((_, dt) => {
     const s = useUI.getState();
     if (!s.playing) return;
     invalidate(); // demand frameloop: keep frames coming while playing
-    const head = s.playLayer ?? 0;
+    const order = vis && vis.length ? vis : null; // parity view: only the shown layers, layers/s counts them
+    const last = order ? order[order.length - 1] : n - 1;
+    const head = s.playLayer ?? (order ? order[0] : 0);
     acc.current += dt * s.playSpeed;
     const step = Math.floor(acc.current);
     if (step < 1) return;
     acc.current -= step;
-    const next = Math.min(n - 1, head + step);
-    s.set({ playLayer: next, playing: next < n - 1 });
+    let next: number;
+    if (order) {
+      let j = order.indexOf(head);
+      if (j < 0) j = order.findIndex((i) => i > head) - 1;
+      next = order[Math.min(order.length - 1, Math.max(0, j) + step)];
+    } else next = Math.min(n - 1, head + step);
+    s.set({ playLayer: next, playing: next < last });
   });
   return null;
 }
@@ -204,17 +213,18 @@ const Ghost = memo(function Ghost({ arms, H }: { arms: Pt[]; H: number }) {
   );
 });
 
-const Columns = memo(function Columns({ detail, plan, lo, hi, h }: { detail: BarDetail; plan: Pt[][]; lo: number; hi: number; h: number }) {
+const Columns = memo(function Columns({ detail, plan, lo, hi, h, shown }: { detail: BarDetail; plan: Pt[][]; lo: number; hi: number; h: number; shown?: boolean[] | null }) {
   const L = detail.layers;
   const pts = useMemo(() => {
     const out: [number, number, number][][] = [[], [], [], []];
     const stride = Math.max(1, Math.floor((hi - lo + 1) / 300));
     for (let k = lo; k <= hi; k += stride) {
+      if (shown && !shown[k]) continue; // corner columns through the shown layers
       const y = layerY(L, k, h) + h * 0.8;
       for (let i = 0; i < 4; i++) out[i].push([plan[k][i][0] / 1000, y, -plan[k][i][1] / 1000]);
     }
     return out;
-  }, [L, plan, lo, hi, h]);
+  }, [L, plan, lo, hi, h, shown]);
   return (
     <group>
       {pts.map((p, i) => (p.length > 1 ? <Line key={i} points={p} color={CORNER_COLORS[i]} lineWidth={1.6} /> : null))}
@@ -229,7 +239,7 @@ function LayerRing({ detail, plan, k, color, h, width = 3 }: { detail: BarDetail
   return <Line points={pts} color={color} lineWidth={width} depthTest={false} renderOrder={10} />;
 }
 
-function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, keep }: Props & { plan: Pt[][]; h: number }) {
+function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, shown, ghost }: Props & { plan: Pt[][]; h: number }) {
   const L = detail.layers;
   const n = L.layer_idx.length;
   const layerRange = useUI((s) => s.layerRange);
@@ -251,12 +261,14 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, keep
 
   useLayoutEffect(() => {
     const attr = geom.getAttribute('position') as THREE.BufferAttribute;
-    buildSlabPositions(L, plan, h, attr.array as Float32Array);
+    const pos = buildSlabPositions(L, plan, h, attr.array as Float32Array);
+    // parity view: a hidden layer collapses to a point — not drawn, never hit; its slot (height) stays empty
+    if (shown && !ghost) for (let k = 0; k < n; k++) if (!shown[k]) pos.fill(0, k * 108, (k + 1) * 108);
     attr.needsUpdate = true;
     geom.computeVertexNormals();
     geom.computeBoundingSphere();
     geom.computeBoundingBox();
-  }, [geom, L, plan, h]);
+  }, [geom, L, plan, h, shown, ghost, n]);
 
   useLayoutEffect(() => {
     const attr = geom.getAttribute('color') as THREE.BufferAttribute;
@@ -264,11 +276,11 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, keep
     for (let k = 0; k < n; k++) {
       // GRADE / 마진율: the layer's own colour (grey = 값 없음); otherwise suspect layers are grey
       let c = colorSpec.quality ? colorSpec.quality.rgb[k] : L.outlier_corner[k] >= 0 ? SUSPECT : colorAt(colorSpec, colorSpec.values[k]);
-      if (keep && !keep[k]) c = c.map((x, i) => x + (DIM_TO[i] - x) * DIM) as RGB;
+      if (shown && !shown[k]) c = c.map((x, i) => x + (DIM_TO[i] - x) * DIM) as RGB; // ghost: faint
       for (let v = 0; v < 36; v++) arr.set(c, (k * 36 + v) * 3);
     }
     attr.needsUpdate = true;
-  }, [geom, L, colorSpec, n, keep]);
+  }, [geom, L, colorSpec, n, shown]);
 
   // drawRange: section ∩ animation head (read every frame to avoid re-render)
   useFrame(() => {
@@ -291,11 +303,11 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, keep
           onHoverXY?.([e.nativeEvent.offsetX, e.nativeEvent.offsetY]);
         } : undefined}
         onPointerOut={interactive ? () => { set({ hoverLayer: null }); onHoverXY?.(null); } : undefined}
-        onClick={interactive ? (e) => { e.stopPropagation(); const k = toLayer(e); if (k != null) set({ selectedLayer: k }); } : undefined}
+        onClick={interactive ? (e) => { e.stopPropagation(); const k = toLayer(e); if (k != null) set({ selectedLayer: k }); } : undefined /* a faint (ghost) layer snaps to the nearest shown one (BarView) */}
       >
         <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.85} metalness={0} flatShading />
       </mesh>
-      <Columns detail={detail} plan={plan} lo={lo} hi={hi} h={h} />
+      <Columns detail={detail} plan={plan} lo={lo} hi={hi} h={h} shown={shown} />
       {interactive && hover != null && hover <= n - 1 && <LayerRing detail={detail} plan={plan} k={hover} color="#1C1F24" h={h} width={2} />}
       {interactive && selected != null && selected <= n - 1 && <LayerRing detail={detail} plan={plan} k={selected} color={K_COLOR} h={h} width={4} />}
     </group>
@@ -435,7 +447,7 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
       {!props.mini && <OrientationGizmo />}
       <OrbitControls key={persp ? 'ctl-p' : 'ctl-o'} ref={controls} enableDamping={!props.mini} makeDefault />
       <FitRig key={persp ? 'fp' : 'fo'} pts={pts} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />
-      {!props.mini && <Player n={n} />}
+      {!props.mini && <Player n={n} vis={props.shown ? props.vis : undefined} />}
       <DragWatch controls={controls} light={light} onHoverXY={props.onHoverXY} />
       <Kick />
     </Canvas>

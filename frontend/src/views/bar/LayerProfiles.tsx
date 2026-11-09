@@ -10,7 +10,7 @@ import { fmt } from '../../lib/format';
 import { centreActual } from '../../lib/coords';
 import { isOdd, oddArray } from '../../lib/parity';
 import { store, stored } from '../../lib/nav';
-import { ABS_TITLE, DATUM_ONLY, keepMask, keptFit, keptMA, OVERLAY_NOTE, type PSeries, tColumn } from '../../lib/profileSeries';
+import { ABS_TITLE, DATUM_ONLY, keptFit, keptMA, OVERLAY_NOTE, type PSeries, tColumn } from '../../lib/profileSeries';
 import { K_COLOR } from '../../lib/geometry';
 import { AXIS, ROT } from '../../lib/palette';
 import { useUI } from '../../store';
@@ -39,8 +39,9 @@ function domain(series: Series[], zero = true): [number, number] {
   return [lo - pad, hi + pad];
 }
 
-export default function LayerProfiles({ detail, yMap, onHeight }: {
+export default function LayerProfiles({ detail, yMap, onHeight, shown = null, ghost = false }: {
   detail: BarDetail; yMap: LayerYMap | null; onHeight?: (h: number) => void;
+  shown?: boolean[] | null; ghost?: boolean; // parity view (D2 2.8): the chosen parity's layers; ghost = the others faint
 }) {
   const L = detail.layers;
   const n = L.layer_idx.length;
@@ -50,9 +51,8 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
   const hover = useUI((s) => s.hoverLayer);
   const set = useUI((s) => s.set);
   const coord = useUI((s) => s.coord);
-  const parity = useUI((s) => s.parity);
-  // parity view (#10): fits and moving averages on that parity's layers (as the cards), the others faint
-  const keep = useMemo(() => keepMask(oddArray(L), parity), [L, parity]);
+  // parity view: points, fits and moving averages of that parity only (the fits as the cards)
+  const keep = shown;
   const act = useMemo(() => (detail.cams && coord !== 'rel' ? centreActual(detail.cams, n) : null), [detail.cams, coord, n]);
   // 둘 다: [실제 좌표 겹치기] (off by default, this browser)
   const [absTrace, setAbsTrace] = useState(() => stored('ui.absTrace') === '1');
@@ -144,7 +144,7 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
           <div className="small muted" style={{ textAlign: 'right', paddingRight: 4 }}>층</div>
         </div>
         {cols.map((c) => (
-          <ProfileCol key={c.key} c={c} w={colW} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover} keep={keep}
+          <ProfileCol key={c.key} c={c} w={colW} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover} keep={keep} ghost={ghost}
             onLayer={(y, click) => {
               const i = nearest(layerAt(y));
               if (click) set({ selectedLayer: i }); else if (i !== useUI.getState().hoverLayer) set({ hoverLayer: i });
@@ -156,8 +156,8 @@ export default function LayerProfiles({ detail, yMap, onHeight }: {
   );
 }
 
-function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, onLayer, onLeave }: {
-  c: Col; w: number; plotH: number; head: number; L: BarDetail['layers']; yOf: (layer: number) => number; keep: boolean[] | null;
+function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer, onLeave }: {
+  c: Col; w: number; plotH: number; head: number; L: BarDetail['layers']; yOf: (layer: number) => number; keep: boolean[] | null; ghost: boolean;
   k: number | null; hover: number | null; onLayer: (y: number, click: boolean) => void; onLeave: () => void;
 }) {
   const data = useRef<HTMLCanvasElement>(null);
@@ -186,7 +186,8 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, onLayer, onLeav
         for (let i = 0; i < n; i++) {
           const v = s.v[i];
           if (!Number.isFinite(v)) continue;
-          ctx.globalAlpha = keep && !keep[i] ? base * 0.15 : base; // parity view: the other parity faint
+          if (keep && !keep[i] && !ghost) continue; // parity view: only that parity's points
+          ctx.globalAlpha = keep && !keep[i] ? base * 0.15 : base; // ghost: the other parity faint
           const x = xOf(v), y = yOf(L.layer_idx[i]);
           ctx.beginPath();
           ctx.arc(x, y, r, 0, 2 * Math.PI);
@@ -235,8 +236,12 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, onLayer, onLeav
   }, [k, hover, w, plotH, yOf, L, n]);
 
   const show = k ?? hover;
+  // points drawn at full strength (the main series): e2e checks the parity view against the layer count
+  const main = c.series.find((x) => x.kind === 'points' && !x.faint);
+  let nPoints = 0;
+  if (main) for (let i = 0; i < n; i++) if (Number.isFinite(main.v[i]) && (!keep || keep[i])) nPoints++;
   return (
-    <div className="lp-col" style={{ width: w }} data-testid={`profile-${c.key}`}>
+    <div className="lp-col" style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints}>
       <div className="lp-head" style={{ height: head }}>
         <b title={c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}>{c.title}</b>
         {c.sub ? <span className="muted small" data-testid="profile-sub" title={DATUM_ONLY}> · Datum 기준</span> : <span className="muted"> {c.unit}</span>}

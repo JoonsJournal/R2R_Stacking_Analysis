@@ -14,8 +14,10 @@ export type RangeMode = 'auto' | 'fixed' | 'all';
 interface Spec { url: string; legacy: readonly string[]; values: readonly string[]; dflt: string; browser: boolean; sticky: boolean }
 
 export const SETTINGS = {
-  // one meaning on ③ and ④: the indices of that parity's layers only; the layer pictures dim the other parity
+  // one meaning on ③ and ④: the indices of that parity's layers only; the pictures show only that parity (D2 2.8)
   parity: { url: 'parity', legacy: ['mode', 'hm_m'], values: ['all', 'odd', 'even'], dflt: 'all', browser: false, sticky: true },
+  // ④ 3D and profiles: [나머지 층 흐리게 겹치기] — the other parity faint (never on the ③ heatmap)
+  ghost: { url: 'ghost', legacy: [], values: ['0', '1'], dflt: '0', browser: true, sticky: true },
   coord: { url: 'coord', legacy: [], values: ['rel', 'abs', 'both'], dflt: 'rel', browser: true, sticky: true },
   off: { url: 'off', legacy: [], values: ['est', 'zero', 'raw'], dflt: 'est', browser: true, sticky: true },
   section: { url: 'section', legacy: [], values: ['section', 'full', 'range'], dflt: 'full', browser: true, sticky: false },
@@ -60,7 +62,8 @@ export function useAnalysisSync(values: Partial<Record<SettingKey, string>>): vo
 }
 
 export const PARITY_LABELS: [Parity, string][] = [['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']];
-export const PARITY_MEANING = '홀수층·짝수층: 지수는 그 홀짝 층만으로 계산하고, 층 그림(③ 층 히트맵·④ 3D·프로파일)은 다른 홀짝 층을 흐리게';
+export const PARITY_MEANING = '지수는 이 홀짝 층만으로 계산 — 그림도 이 홀짝 층만 보입니다(④ 는 [나머지 층 흐리게 겹치기] 로 다른 층을 흐리게)';
+export const GHOST_LABEL = '나머지 층 흐리게 겹치기';
 
 export type Screen = 'timeline' | 'matrix' | 'heatmap' | 'bar';
 export interface Badge { key: string; text: string; title: string; accent?: boolean }
