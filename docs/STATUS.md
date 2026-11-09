@@ -240,9 +240,30 @@ rc1·rc2:
   - 남은 것(T4): 시간 표시 [사이트 현지 | UTC | 내 PC 시간]. ①②③④ 의 시각 표시 14개 파일에 걸쳐 있어 다음으로 미룸(로드 기록에 접속자 시간대 저장 포함).
   - feat/db-source 의 COMPANY_TEST "rc3 는 Chrome 권장" 커밋 `ac4420a` 은 로컬에만 있음(push 권한 확인 필요).
 
+## 오늘(2026-11-09) 한 일
+
+| 커밋 | 내용 |
+|---|---|
+| `3d2d954`·`dab34d7` | 홀짝 보기 = 그 홀짝 층만 표시(④ 3D 자리 비움·프로파일 점만·③ 히트맵 다시 그리기, [나머지 층 흐리게 겹치기]; D2 2.8) |
+| `a3d4d13`·`1587056` | ④ 3D 90° 회전(⟲ ⟳·Q/E·면 칩)·카메라 선([앞쪽만\|모두\|없음]·칩·가려진 선 점선)·도구 정리(위 막대 1줄·3D 머리줄·[3D 표시 ▾]); 버그 2건(링크 view= 미적용, 다시 그릴 때 카메라 튐); D2 2.9 |
+| `fdd6c78`·`510f4c1` | v0.5.0-rc6 릴리스(태그 `fdd6c78`, `bundle/v0.5.0-rc6` = `a45a7ef`), COMPANY_TEST v5 |
+
+- 검사: pytest 383 통과·1 건너뜀(DB 포함, `test_consistency` 녹색), vitest 88, e2e 190 통과·2 건너뜀. CI 평소 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42632944272 · 릴리스 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42633521600
+- 스크린샷: `screenshots/17_parity_bar_odd.jpg`·`18_parity_heatmap_odd.jpg`·`19_bar_tools_right_front.jpg`·`20_bar_cam_lines_6_all.jpg`
+
 ## 남은 일 / 다음에 할 것
 
-**지금 순서 (2026-11-08 밤, 사용자 결정)**
+**지금 순서 (2026-11-09 밤, rc6 기준)**
+1. **회사 rc6 테스트** — [COMPANY_TEST.md](COMPANY_TEST.md) v5(확인 10d~10i 포함), 4절 양식으로 결과를 받는다.
+   - 데이터 재사용: **회사에 rc5 폴더가 있을 때만** 그 `config\`·`data\` 를 rc6 폴더로 옮긴다(엔진 키 같음 → 다시 로드 없이 열림).
+   - **rc4 이하 폴더뿐이면 `config\` 만 옮기고 DB 데이터셋은 새로 로드**한다(rc4 형식은 "다시 로드 필요").
+2. rc6 이 설치·로드에서 막히면 rc5(`bundle/v0.5.0-rc5`, [archive/COMPANY_TEST_v4_rc5.md](archive/COMPANY_TEST_v4_rc5.md)) → rc4(`bundle/v0.5.0-rc4`, [archive/COMPANY_TEST_v3_rc4.md](archive/COMPANY_TEST_v3_rc4.md)) 순서로. 막힌 원인은 rc6 에서 고친다.
+3. 결과로 **`feat/datum-ui` 의 main 병합 여부를 결정**(사용자).
+4. `[확인필요]` 4건: MARGIN 반올림, X 적층 설계 엇갈림 0, GRADE 누적, 재시작 bar 의 Datum 이 bar 전체인지 세그먼트인지.
+5. 회사 화면이 1280 이하면 ④ 배치를 다시 본다(위 막대 2줄, 방위 표시 빠짐). 1280 에서 3D 캔버스 폭이 약 270 px 라 좁으면 **프로파일 접기(3D 전체 폭)** 를 검토한다.
+6. 탐색 N 은 홀짝 항을 넣은 추정식으로만 다시 들인다(D2 2.1). WIP 커밋 `ce5ce38` 은 그대로 둔다(force push 안 함).
+
+**이전 순서 (2026-11-08 밤, rc5 기준 — 기록)**
 1. **회사 rc5 테스트** — [COMPANY_TEST.md](COMPANY_TEST.md) v4, 4절 양식으로 결과를 받는다. 2-2b(rc4 와 같은 1시간 비교)는 rc4 결과가 있을 때만(선택).
 2. 결과로 **`feat/datum-ui` 의 main 병합 여부를 결정**(사용자).
 3. **rc5 가 설치·로드에서 막히면 rc4 로 같은 순서**(COMPANY_TEST v3 = [archive/COMPANY_TEST_v3_rc4.md](archive/COMPANY_TEST_v3_rc4.md), `bundle/v0.5.0-rc4`). 막힌 원인은 rc5 에서 고친다.
@@ -277,7 +298,7 @@ rc1·rc2:
 
 ## 다시 시작할 때
 
-**rc5 작업(feat/datum-ui worktree) — 2026-11-08 밤에 서버와 Docker 를 모두 끔**
+**rc6 작업(feat/datum-ui worktree) — 2026-11-09 밤에 서버(:8020/:8022)와 Docker 를 모두 끔**
 
 ```bash
 docker start r2r-mssql r2r-mssql19          # 테스트 DB :11433 (2022) / :11434 (2019) — 중지만 했으므로 시드 그대로
@@ -288,9 +309,14 @@ unset VIRTUAL_ENV; export R2R_WEB_PORT=8020 R2R_API_PORT=8022 R2R_CONFIG_DIR=$HO
 make serve
 ```
 
-- 집 데이터셋(이 worktree 의 `data/`): `rc5-집-1h`(2019 회사 규모 09시), `rc5-집-작은시드`(2022 시드 3일), 옛 `집-비교-1h`("다시 로드 필요" 표시 확인용).
-- rc4 폴더(`~/Developer/R2R_Stacking_Analysis`, feat/db-source)는 :8010 — rc5 가 막힐 때 예비.
-- 첫 요청 예: "docs/STATUS.md 와 docs/COMPANY_TEST.md 를 읽고, 아래 회사 rc5 테스트 결과를 반영해 줘" + 4절 양식.
+- 집 데이터셋(이 worktree 의 `data/`, rc6 에서도 그대로): `rc5-집-1h`(d900e6aed3, 2019 회사 규모 09시), `rc5-집-작은시드`(4e9277c14a, 2022 시드 3일), 옛 `집-비교-1h`("다시 로드 필요" 표시 확인용).
+- 확인 URL(서버를 켠 뒤):
+  - ④ 4대 SEQ4: http://127.0.0.1:8020/bar/u/SEQ4%7CMODEL-Y%7C20261102T081000%7CBar2%7CS1?dataset=4e9277c14a&layer=30&view=front&az=0
+  - ④ 5대 SEQ5(FP2 OFF): http://127.0.0.1:8020/bar/u/SEQ5%7CMODEL-X%7C20261102T091000%7CBar2%7CS1?dataset=4e9277c14a&layer=30&view=front&az=90
+  - ④ 6대 SEQ6(모두): http://127.0.0.1:8020/bar/u/SEQ6%7CMODEL-Y%7C20261102T101000%7CBar2%7CS1?dataset=4e9277c14a&layer=73&view=iso&fpmode=all
+  - ③ 홀수층 히트맵: http://127.0.0.1:8020/roll/SEQ6?dataset=4e9277c14a&metric=Tilt&parity=odd
+- rc4 폴더(`~/Developer/R2R_Stacking_Analysis`, feat/db-source)는 :8010 — 예비.
+- 첫 요청 예: "docs/STATUS.md 와 docs/COMPANY_TEST.md 를 읽고, 아래 회사 rc6 테스트 결과를 반영해 줘" + 4절 양식.
 
 **rc4 이전 (feat/db-source)**
 
