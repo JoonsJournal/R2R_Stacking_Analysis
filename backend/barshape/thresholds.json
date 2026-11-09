@@ -1,0 +1,52 @@
+{
+  "_comment": "Initial thresholds back-derived from synthetic generator ranges (half of the minimum generated amplitude unless noted). Recalibrate on real data.",
+  "labels": {
+    "t_min": 3.0,
+    "t_weak": 2.0,
+    "_t_note": "confirmed: |t| > t_min AND value >= practical floor; weak signal: t_weak < |t| <= t_min AND floor (shown, never labelled). SE: see 'se'.",
+    "tilt_um_per_100": 2.5,
+    "bow_um": 1.5,
+    "twist_urad_per_layer": 0.25,
+    "scale_profile_ppm": 0.0,
+    "_scale_note": "no practical floor: waist/barrel decided by significance only (per-layer s noise ~106 ppm → SE ~14.5 ppm at 600 layers)",
+    "zigzag_um_per_100": 0.15,
+    "_zigzag_note": "Zigzag = drift of the even−odd difference (µm/100층), Wald χ²(2) + floor. Synthetic: 0→2-5 µm over 600 layers = 0.33-0.83 µm/100.",
+    "parity_offset_um": 1.0,
+    "_parity_note": "deviation of the even − odd stagger from the design value (µm): a number in the detail indices only — the stagger is designed, never a shape kind / BSI term",
+    "zigzag_alt_window": 51,
+    "_alt_note": "auxiliary residual-alternation RMS: moving window (layers); noise floor σ/√w subtracted; display only",
+    "periodic_amp_um": 1.5,
+    "periodic_power_ratio": 0.2
+  },
+  "bsi": {
+    "weights": {
+      "tilt": 1.0,
+      "bow": 1.0,
+      "zigzag": 1.0,
+      "scale": 1.0,
+      "twist": 1.0,
+      "overlap": 1.0
+    },
+    "overlap_loss_scale": 0.01,
+    "_note": "TODO: Mahalanobis BSI-M (design §4.4). Weighted sum in label-threshold units.",
+    "scale_ref_ppm": 30.0
+  },
+  "epoch": {
+    "jump_um": 50.0,
+    "min_channels": 2,
+    "window": 5,
+    "min_side": 3,
+    "self_jump_um": 25.0,
+    "_self_note": "a product that did not detect a boundary itself decides it with its own L1 split around the interval when ≥ min_side bars lie on both sides and the split step exceeds this in ≥ min_channels channels; otherwise bars inside the interval are 'epoch 불확실'"
+  },
+  "loo": {
+    "abs_um": 15.0,
+    "rel": 6.0
+  },
+  "early_ref_layers": 20,
+  "se": {
+    "method": "hac",
+    "lag": "auto",
+    "_note": "Newey–West HAC SE (Bartlett kernel), lag = floor(4 (N/100)^(2/9)) = 5 for 600 layers; 'iid' for plain OLS SE"
+  }
+}

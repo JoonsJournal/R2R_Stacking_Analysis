@@ -1,0 +1,71 @@
+# Copy to config/sites.yaml (git-ignored) and edit. One entry per site; add sites here.
+# Passwords never go in this file: config/secrets.yaml (git-ignored) or the environment variable
+# R2R_DB_PW_<SITE ID IN CAPITALS> (e.g. R2R_DB_PW_BUSAN).
+default_site: busan
+sites:
+  busan:
+    name: 부산
+    country: KR
+    tz: Asia/Seoul
+    host: db-server-name-or-ip      # [회사에서 입력]
+    port: 1433
+    database: database-name         # [회사에서 입력]
+    user: read-only-account-name    # [회사에서 입력] 조회 전용 계정 권장
+    driver: auto                    # auto (pymssql → python-tds) | pymssql | pytds
+    cafile: null                    # python-tds TLS 용 서버 인증서(CA) 경로, pymssql 은 불필요
+    encrypt: prefer                 # require (TLS 없으면 연결 안 함) | prefer (서버가 주면 TLS, 기본) | off
+    cache: {enabled: true, days: 14}  # 서버 캐시(10분 조각, data/cache/) — 같은 기간을 다시 로드하면 DB 를 읽지 않음
+    auto_collect:                   # 주기 자동 수집 — 기본 꺼짐. 켜기 전 IT/DBA 와 부하 협의
+      enabled: false
+      every_minutes: 10             # 10분 단위. 매 회차 "지금 −20분 −N분 ~ 지금 −20분" 을 캐시에 받음
+      connections: 1
+      chunk_rows: 50000
+      quiet_hours: "22-06"          # 이 시간에는 받지 않음 (사이트 현지 시각)
+    table: log.BarsData
+    # DB column names (generated from backend/barshape/dbsource/schema.py — measured types of the 부산
+    # table, 2026-11-06): logical name -> {name, type}. Change only what differs at this site.
+    columns:
+      index:       {name: BarsDataIndex, type: bigint}   # PK (clustered) — key-set paging, duplicate check
+      equip_id:    {name: EquipmentId, type: int}   # no index contains it — result column only
+      equip_name:  {name: EquipmentName, type: nvarchar(100)}   # equipment key (indexed)
+      model:       {name: Model, type: nvarchar(100)}   # partial-match search
+      time:        {name: Time, type: datetime2(3)}   # site local time
+      roll:        {name: Roll, type: nvarchar(100)}   # roll code (may repeat over time and across equipments)
+      bar_no:      {name: BAR_NO, type: int}   # from 1
+      layer_no:    {name: LAYER_NO, type: int}   # from 1; restarts inside a bar ≈ 4 %
+      layer_name:  {name: LAYER_NAME, type: nvarchar(100)}   # 'true' = odd (A), 'false' = even (B), '' → LAYER_NO
+      first_layer: {name: FIRST_LAYER, type: bit}   # meaning unknown — kept, never used
+      total_layer: {name: TOTAL_LAYER, type: int}   # layers of a complete bar (per model)
+      ab_stack_x:  {name: AB_STACK_X, type: int}   # ∉ {0, 1} → X stacking (values already corrected); 1 = no meaning
+      ab_stack_y:  {name: AB_STACK_Y, type: int}   # ≠ 0 → Y stacking (odd-layer Y low by it)
+      grade:       {name: GRADE, type: int}   # 1–5 = A–E (5 = slope fail, display only)
+      margin:      {name: MARGIN, type: int}   # company: cumulative minimum margin %
+      w_margin:    {name: W_MARGIN, type: int}   # design margin W (µm)
+      l_margin:    {name: L_MARGIN, type: int}   # design margin L (µm)
+      grade_a:     {name: A, type: "decimal(7,3)"}   # lower margin % of grade A [확인필요: type]
+      grade_b:     {name: B, type: "decimal(7,3)"}   # lower margin % of grade B [확인필요: type]
+      grade_c:     {name: C, type: "decimal(7,3)"}   # lower margin % of grade C [확인필요: type]
+      l_margin1:   {name: L_Margin1, type: "decimal(7,3)"}   # company: L margin % of point 1
+      w_margin1:   {name: W_Margin1, type: "decimal(7,3)"}   # company: W margin % of point 1
+      l_margin2:   {name: L_Margin2, type: "decimal(7,3)"}   # company: L margin % of point 2
+      w_margin2:   {name: W_Margin2, type: "decimal(7,3)"}   # company: W margin % of point 2
+      l_margin3:   {name: L_Margin3, type: "decimal(7,3)"}   # company: L margin % of point 3
+      w_margin3:   {name: W_Margin3, type: "decimal(7,3)"}   # company: W margin % of point 3
+      l_margin4:   {name: L_Margin4, type: "decimal(7,3)"}   # company: L margin % of point 4
+      w_margin4:   {name: W_Margin4, type: "decimal(7,3)"}   # company: W margin % of point 4
+      l_margin5:   {name: L_Margin5, type: "decimal(7,3)"}   # company: L margin % of point 5
+      w_margin5:   {name: W_Margin5, type: "decimal(7,3)"}   # company: W margin % of point 5
+      l_margin6:   {name: L_Margin6, type: "decimal(7,3)"}   # company: L margin % of point 6
+      w_margin6:   {name: W_Margin6, type: "decimal(7,3)"}   # company: W margin % of point 6
+    fp: {dx: "FP{i}_DX", dy: "FP{i}_DY", enable: "FP{i}_ENABLE", count: 6}   # FP1…FP6 — DX/DY int, ENABLE bit
+  philippines:                    # [확인필요] 구성 확인 전 — 테이블 조회부터 오류(구성 차이 추정). dbcheck 로 컬럼을 확인한 뒤 columns: 를 맞춘다
+    name: 필리핀
+    country: PH
+    tz: Asia/Manila
+    host: db-server-name-or-ip      # [회사에서 입력]
+    port: 1433
+    database: database-name         # [회사에서 입력]
+    user: read-only-account-name    # [회사에서 입력]
+    driver: auto
+    encrypt: prefer
+    table: log.BarsData
