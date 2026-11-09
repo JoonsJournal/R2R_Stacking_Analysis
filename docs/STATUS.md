@@ -48,6 +48,7 @@ rc4(`feat/db-source`) + `feat/cache` 를 병합한 위에서 일관성 조사 17
 - 성능(Docker 회사 규모, 캐시 끔, `scripts/bench_consistency.py`): 1시간 로드 11.0 s(rc4 10.6 s, +3.7 %) · ④ bar 열기 0.07 s · ③ 히트맵 31 bar 0.25 s · 재생 누적 0.15 s.
 - rc4 대비 저장 지수(같은 입력): Tilt·Bow·Zigzag 같음(1e-14), Twist p95 0.02 µrad/층, Overlap p95 1e-4, BSI p95 0.013, 라벨 DB 49 bar 중 1건(경계값).
 - 스크린샷: `screenshots/15_rc5_roll_badges.jpg`(③ 매트릭스·층 히트맵 배지), `16_rc5_bar_badges_margin.jpg`(④ 같은 배지·마진 상자).
+- **2026-11-09 홀짝 보기 변경**(계산 무변경, D2 2.8): 홀수층/짝수층이면 그 층만 보임 — ④ 3D 자리 비움·프로파일 점만·③ 히트맵 다시 그리기(행 2배), 탐색·재생·색 범위 자동은 보이는 층 기준, ④ [나머지 층 흐리게 겹치기](`ghost`, 기본 꺼짐). 스크린샷 `17_parity_bar_odd.jpg`·`18_parity_heatmap_odd.jpg`.
 - 확인 환경: :8020(API :8022) = 이 worktree. 집 시드 새 데이터셋 `rc5-집-1h`(2019 회사 규모 09시대), `rc5-집-작은시드`(2022 시드 3일).
 
 ## rc4 상태 (2026-11-08, `feat/db-source`)
