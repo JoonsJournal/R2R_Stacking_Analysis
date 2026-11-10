@@ -4,9 +4,21 @@
 
 **설치·점검: [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) · 바뀐 것: [../CHANGELOG.md](../CHANGELOG.md) · 다음 작업: [PLAN_v0.6.0.md](PLAN_v0.6.0.md)** (시험판 확인 절차 v5: [archive/COMPANY_TEST_v5_rc6.md](archive/COMPANY_TEST_v5_rc6.md))
 
-기준 시점: 2026-11-11 (v0.5.0 정식 릴리스, main)
+기준 시점: 2026-11-11 (v0.5.0 정식 릴리스, main · 작업 브랜치 `feat/v0.6`)
+
+**v0.5.0 릴리스 완료, 다음 = v0.6.0-rc1 (작업 11/11 저녁, 확인 11/12 오전)** — [PLAN_v0.6.0.md](PLAN_v0.6.0.md), 브랜치 `feat/v0.6`(rc1~rc3 도 이 브랜치에서 태그). 지표 설명서 초안: [indicators/](indicators/)(코드 대조 전).
 
 ## v0.5.0 (2026-11-11)
+
+| 항목 | 값 |
+|---|---|
+| main | 병합 커밋 `1dc56ad` "Release v0.5.0"(`--no-ff`, 부모 `3818a6c` + feat/datum-ui `05af238`, 충돌 없음). rc6 대비 바뀐 파일 = 문서 7개(코드 0) |
+| 태그 | `v0.5.0`(annotated) = `1dc56ad` |
+| 검사(main) | pytest 383 통과·1 건너뜀(DB 포함, `test_consistency` 10 녹색), ruff·vitest 88·tsc·lint·build, e2e 190 통과·2 건너뜀 |
+| CI | 평소 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42843457535 · 릴리스(release-gate 5개 + 묶음, 한 번에 통과) https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42844136058 |
+| 릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0 — **Latest**(prerelease 아님). 일반 4,941,980 B(342개, sha256 f54718ea…) · offline 105,783,356 B(380개, wheels 37, sha256 ff7db777…), 첨부 크기 = 로컬, 파일 이름에 한글 0 |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.5.0`**(`8610d31`, orphan, 379개 중 377개가 offline 묶음과 바이트 동일 — 다른 것은 `.gitignore` 2개, 빠진 것은 `.github/`; 비밀 파일·값 0) → Code → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0.zip (받아서 다시 비교: VERSION v0.5.0, run.bat CRLF, dist, wheels 37) |
+| 데이터 | rc5·rc6 데이터셋·`config\` 는 다시 로드 없이 열림(backend·data/meta 가 rc5 와 바이트 동일 → 엔진 키 같음) |
 
 회사 rc6 테스트 통과(마진율 재현 OK, 카메라 OFF 가 일부 층에만 있는 bar 거의 없음, 속도 문제없음) → **v0.5.0 = rc6 과 같은 코드 + 문서 정리**. `feat/datum-ui`(feat/db-source·feat/cache·feat/roll-matrix 포함)를 main 에 `--no-ff` 병합("Release v0.5.0"). 회사에서 받는 곳은 브랜치 **`bundle/v0.5.0`**(Download ZIP), 점검은 [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md). rc5·rc6 의 `config\`·`data\` 는 그대로 옮겨 쓴다(백엔드·data/meta 가 rc5 와 같음 → 엔진 키 같음). 다음 작업은 v0.6.0([PLAN_v0.6.0.md](PLAN_v0.6.0.md)), 브랜치 `feat/v0.6`.
 
