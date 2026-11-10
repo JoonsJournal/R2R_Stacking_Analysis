@@ -335,7 +335,8 @@ make install && make test && make e2e
 ```
 
 - 첫 요청 예: "docs/STATUS.md 와 docs/PLAN_v0.6.0.md 를 읽고 v0.6.0-rc1 작업을 시작해 줘".
-- 집 데이터셋은 `feat/datum-ui` worktree(`../R2R_Stacking_Analysis_datum`)의 `data/` 에 있다 — worktree 를 지우기 전에 옮긴다.
+- 집 데이터셋 7개는 이 폴더의 `data/` 에 있다(2026-11-11 worktree 에서 옮김: `rc5-집-1h` d900e6aed3, `rc5-집-작은시드` 4e9277c14a, 옛 `집-비교-1h` 35b0686351·9aa166fb84("다시 로드 필요"), 파일 3개). 서버 캐시 `data/cache/` 도 함께.
+- 브랜치 정리(2026-11-11): feat/db-source·feat/cache·feat/roll-matrix·feat/datum-ui(로컬·원격)와 worktree `../R2R_Stacking_Analysis_datum`, bundle/v0.5.0-rc2~rc5 삭제. 남은 것: main, feat/v0.6, bundle/v0.5.0, bundle/v0.5.0-rc6, 태그 rc1~rc6·v0.5.0.
 
 **rc6 작업(feat/datum-ui worktree, 기록) — 2026-11-09 밤에 서버(:8020/:8022)와 Docker 를 모두 끔**
 
