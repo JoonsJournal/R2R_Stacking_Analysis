@@ -1,0 +1,245 @@
+import os
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from conftest import DatasetClient
+from app.main import app
+from app.store import Settings, store
+
+
+@pytest.fixture(scope="module")
+def client(synth, tmp_path_factory):
+    store.settings = Settings(raw_dir=synth["raw"], meta_dir=synth["meta"],
+                              datasets_dir=tmp_path_factory.mktemp("datasets"),
+                              incoming_dir=tmp_path_factory.mktemp("incoming"))
+    store.data = None
+    with TestClient(app) as c:
+        yield DatasetClient(c)
+
+
+def test_equipments(client, epoch_bars, manifest):
+    eqs = client.get("/equipments").json()
+    assert [e["equip_id"] for e in eqs] == sorted(epoch_bars)
+    for e in eqs:
+        assert [ep["bar_after"] for ep in e["epochs"]] == epoch_bars[e["equip_id"]]
+        assert all(ep["confirmed_by_detection"] for ep in e["epochs"])
+        assert [r["roll_id"] for r in e["rolls"]] == [r["roll_id"] for r in manifest["rolls"]]
+
+
+def test_bars(client, acceptance, manifest):
+    eq, bar, kinds = acceptance
+    r = client.get(f"/equipments/{eq}/bars").json()
+    assert len(r["bars"]) == manifest["n_bars_per_equipment"]
+    b = next(b for b in r["bars"] if b["bar_id"] == bar)
+    assert set(b["shape_kinds"]) == kinds
+    assert client.get("/equipments/EQ99/bars").status_code == 404
+
+
+def test_bar_detail_and_reference(client, acceptance, manifest):
+    eq, bar, _ = acceptance
+    med = client.get(f"/bars/{eq}/{bar}").json()
+    d40 = client.get(f"/bars/{eq}/{bar}?n=40").json()
+    assert len(med["layers"]["layer_idx"]) == manifest["n_layers"]
+    assert med["reference"] == {"kind": "datum", "n_layers": 20, "label": "Datum: 처음 20층 홀짝 각각 평균"}
+    # synthetic_v0 layout: FP1..FP4 = TL, TR, BR, BL (engine order l1..l4)
+    assert [(c["channel"], c["corner"]) for c in med["nominal"]["corners"]] == [("FP1", "TL"), ("FP2", "TR"), ("FP3", "BR"), ("FP4", "BL")]
+    assert d40["reference"]["label"] == "Datum: 처음 40층 홀짝 각각 평균"
+    # another N shifts t by a constant per parity only
+    for par in (0, 1):
+        dx = [a - b for a, b, k in zip(d40["layers"]["tx"], med["layers"]["tx"], med["layers"]["layer_idx"]) if k % 2 == par]
+        assert max(dx) - min(dx) < 1e-3
+    tilt = next(c for c in manifest["acceptance_bars"][0]["components"] if c["kind"] == "tilt")
+    assert med["features"]["tilt_um_per_layer"] == pytest.approx(tilt["rate_um_per_100"] / 100, rel=0.15)
+    assert client.get(f"/bars/{eq}/9999").status_code == 404
+
+
+def test_ribbon(client, epoch_bars, manifest):
+    n = manifest["n_bars_per_equipment"]
+    for eq, starts in epoch_bars.items():
+        r = client.get(f"/equipments/{eq}/ribbon?metric=Tilt").json()
+        assert r["unit"] == "µm/100층" and len(r["bars"]) == n and len(r["trend"]) == n
+        assert [e["bar_after"] for e in r["epochs"]] == starts
+        assert {s["roll_id"] for s in r["roll_summary"]} == {r_["roll_id"] for r_ in manifest["rolls"]}
+    assert client.get(f"/equipments/{eq}/ribbon?metric=Nope").status_code == 422
+
+
+def test_cached_latency(client, clean_bar):
+    eq, bar = clean_bar
+    client.get(f"/bars/{eq}/{bar}")
+    for path in [f"/bars/{eq}/{bar}", f"/equipments/{eq}/ribbon?metric=Bow", f"/equipments/{eq}/bars"]:
+        t = time.perf_counter()
+        assert client.get(path).status_code == 200
+        # 0.1 s target locally; shared CI runners (Windows: 0.105 s seen) only guard against blow-ups
+        assert time.perf_counter() - t < (0.3 if os.environ.get("CI") else 0.1), path
+
+
+def test_scan_uses_cache(client, manifest):
+    r = client.post("/datasets/scan").json()
+    assert r["n_bars"] == len(manifest["bars"]) and r["elapsed_s"] < 2.0
+
+
+def test_pooled(client, episode):
+    eq, b_from, b_to = episode
+    k = b_to - b_from + 1
+    r = client.get(f"/equipments/{eq}/pooled?metric=scale_profile&k={k}").json()
+    assert r["unit"] == "ppm" and r["windows"]
+    w = next(w for w in r["windows"] if (w["bar_from"], w["bar_to"]) == (b_from, b_to))
+    assert w["tier"] == "confirmed"
+    assert client.get(f"/equipments/{eq}/pooled?metric=nope").status_code == 422
+    t = time.perf_counter()
+    client.get(f"/equipments/{eq}/pooled?metric=scale_profile&k={k}")
+    assert time.perf_counter() - t < 0.1
+
+
+# ---- calculation reference (D2 §2.1): the company Datum only (layers 1…N per parity, N even 4…100) ----
+
+INVARIANT_CORE = ("tilt_um_per_layer", "bow_um", "scale_profile_ppm", "twist_urad_per_layer")
+# The Datum is a constant per corner AND parity: it absorbs the odd / even difference the parity offset
+# error measures, so ④ shows that one from the common reference (bar median, the load's value) — equal to
+# rc3 and independent of N. Slopes over all layers (twist, drifts) see the two parity constants as a tiny
+# zigzag: ≤ 0.006 per layer measured (≤ 0.1 SE, accepted 2026-11-08).
+PARITY_DEFINED: tuple[str, ...] = ()
+SLOPES = ("twist_urad_per_layer", "scale_drift_ppm_per_layer", "shear_drift_urad_per_layer",
+          "anisotropy_drift_ppm_per_layer")
+
+
+def _tol(k):
+    # overlap / union: the per-corner constant deforms every layer's quadrilateral alike → ~1e-4 only
+    if k in ("overlap_ratio", "union_to_nominal"):
+        return dict(rel=2e-3)
+    return dict(abs=0.01) if k in SLOPES else dict(rel=1e-6, abs=1e-6)
+
+
+def test_datum_n_keeps_the_invariant_indices(client, acceptance):
+    from barshape.indices import REFERENCE_INVARIANT
+    eq, bar, _ = acceptance
+    base = client.get(f"/bars/{eq}/{bar}").json()
+    keys = [k for k in REFERENCE_INVARIANT if base["features"].get(k) is not None and k not in PARITY_DEFINED]
+    assert len(keys) >= 12 and set(INVARIANT_CORE) <= set(keys)
+    for n in (4, 10, 40, 100):
+        r = client.get(f"/bars/{eq}/{bar}?n={n}").json()
+        assert r["reference"]["n_layers"] == n
+        for k in keys:
+            assert r["features"][k] == pytest.approx(base["features"][k], **_tol(k)), (n, k)
+        assert r["shape_label"] == base["shape_label"] and r["shape_kinds"] == base["shape_kinds"], n
+
+
+def test_datum_indices_equal_the_rc3_ones_of_a_file_dataset(client, acceptance):
+    """The load still stores the bar-median indices (②③, as rc3); ④ computes from the Datum — the
+    reference-invariant ones are the same, displacement-level ones (t mean, overlap) may differ."""
+    from app.store import store
+    from barshape.indices import REFERENCE_INVARIANT
+    eq, bar, _ = acceptance
+    r = client.get(f"/bars/{eq}/{bar}").json()
+    row = store.bf[store.bf.uid == r["uid"]].iloc[0]
+    for k in REFERENCE_INVARIANT:
+        if r["features"].get(k) is None or k == "tilt_dir_deg":
+            continue
+        assert r["features"][k] == pytest.approx(float(row[k]), **_tol(k)), k
+    # the parity offset error: the load's value from the common reference, whatever N
+    for n in (None, 4, 100):
+        f = client.get(f"/bars/{eq}/{bar}" + (f"?n={n}" if n else "")).json()["features"]
+        for k in ("parity_offset_error_um", "parity_offset_error_x_um", "parity_offset_error_y_um"):
+            assert f[k] == pytest.approx(float(row[k]), abs=1e-9), (n, k)
+
+
+def test_datum_n_is_even_4_to_100_and_old_references_read_as_datum(client, acceptance):
+    import numpy as np
+    eq, bar, _ = acceptance
+    base = client.get(f"/bars/{eq}/{bar}").json()
+    # the odd and the even layers 1…20 average to zero after their own Datum
+    li = np.array(base["layers"]["layer_idx"])
+    tx = np.array(base["layers"]["tx"])
+    for par in (1, 0):
+        assert abs(tx[(li <= 20) & (li % 2 == par)].mean()) < 1e-3
+    for n, want in ((1, 4), (3, 4), (21, 20), (101, 100), (99999, 100)):
+        assert client.get(f"/bars/{eq}/{bar}?n={n}").json()["reference"]["n_layers"] == want, n
+    for ref in ("median", "mean", "raw", "early", "datum"):
+        r = client.get(f"/bars/{eq}/{bar}?ref={ref}").json()
+        assert r["reference"]["kind"] == "datum" and r["layers"]["tx"] == base["layers"]["tx"], ref
+    assert client.get(f"/bars/{eq}/{bar}?ref=nope").status_code == 422
+
+
+def test_cams_of_a_file_bar_are_the_file_values(client, acceptance, synth):
+    """File datasets: actual = the CSV FP values as they are; d = actual − Datum (the layer number's parity)."""
+    import numpy as np
+    from barshape import io
+    eq, bar, _ = acceptance
+    d = client.get(f"/bars/{eq}/{bar}").json()
+    cams = d["cams"]
+    assert len(cams["points"]) == 4 and cams["variant"] is None and cams["fp_raw"]
+    raw = io.read_bar(synth["raw"] / f"{eq}_BAR{bar:04d}.csv")
+    ch = int(cams["points"][0]["channel"][2:]) - 1  # read_bar: FP1…FP4 columns in order
+    assert np.allclose(np.array(cams["points"][0]["x"], float), raw.fp[: len(cams["points"][0]["x"]), ch, 0], atol=1e-3)
+    assert all(p["l_pct"] is None for p in cams["points"])
+    odd = client.get(f"/bars/{eq}/{bar}?mode=odd").json()
+    assert len(odd["cams"]["points"][0]["x"]) == len(d["layers"]["layer_idx"])  # every layer, the screen dims the rest
+    assert odd["layers"]["layer_idx"] == d["layers"]["layer_idx"] and odd["mode"] == "odd"
+    assert odd["features"]["tilt_um_per_layer"] != d["features"]["tilt_um_per_layer"]  # odd__ indices
+
+
+def test_roll_layers_grade_and_margin_are_empty_for_file_bars(client, acceptance):
+    eq, _, _ = acceptance
+    roll = client.get(f"/equipments/{eq}/matrix").json()["rows"][0]["roll_id"]
+    for p in ("grade", "margin_min"):
+        r = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": p}).json()
+        assert all(v is None for col in r["values"] for v in col) and r["bars"][0]["limits"] is None, p
+
+
+def test_heatmap_uses_the_same_reference(client, acceptance):
+    eq, _, _ = acceptance
+    m = client.get(f"/equipments/{eq}/matrix").json()
+    roll = m["rows"][0]["roll_id"]
+    d20 = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx"}).json()
+    d10 = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx", "n": 10}).json()
+    old = client.get(f"/equipments/{eq}/roll_layers", params={"roll": roll, "param": "tx", "ref": "median"}).json()
+    assert d20["reference"] == "Datum: 처음 20층 홀짝 각각 평균" and d10["reference"] == "Datum: 처음 10층 홀짝 각각 평균"
+    assert old["values"] == d20["values"] and d10["values"][0] != d20["values"][0]
+    v = [x for x in d10["values"][0][:10] if x is not None]
+    assert abs(sum(v) / len(v)) < 0.01
+
+
+def test_view_settings_are_a_dataset_default_saved_only_on_request(client):
+    from app.store import store
+    ds = store.default()
+    # file datasets: the company Datum by default as well
+    assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "datum", "n": None, "ma": 31}
+    r = client.put(f"/datasets/{ds}/view_settings", json={"ref": "datum", "n": 40, "ma": 51})
+    assert r.status_code == 200
+    assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "datum", "n": 40, "ma": 51}
+    assert client.put(f"/datasets/{ds}/view_settings", json={"ref": "datum", "ma": 4}).status_code == 422
+    # an rc3 file with another reference reads as the Datum (its N belonged to that reference → 20)
+    from app.store import store as st
+    (st.registry.path(ds) / "view_settings.json").write_text('{"ref": "mean", "n": 40, "ma": 51}', encoding="utf-8")
+    assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "datum", "n": None, "ma": 51}
+    (st.registry.path(ds) / "view_settings.json").write_text('{"ref": "datum", "n": 7, "ma": 31}', encoding="utf-8")
+    assert client.get(f"/datasets/{ds}/view_settings").json()["n"] is None
+    assert client.get("/datasets/nope/view_settings").status_code == 404
+    client.put(f"/datasets/{ds}/view_settings", json={})
+
+
+def test_file_dataset_screens_agree(client):
+    """test_consistency.py's same-value checks on the file dataset (no margin / GRADE: file bars have none)."""
+    import test_consistency as tc
+    from app.store import store
+    c = (client, store.default(), "file")
+    tc.test_layer_values_are_the_same_on_every_screen(c)
+    tc.test_roll_means_are_the_same_on_every_screen(c)
+    tc.test_playback_and_the_api_n_use_the_same_core(c)
+
+
+def test_settings_come_from_one_place_each(client):
+    """GET /settings (#17): loader.json's roll split / lag, thresholds.json's t 값, display.json's table."""
+    import json
+    from pathlib import Path
+    from barshape import dataset, indices
+    s = client.get("/settings").json()
+    lo = dataset.loader_settings()
+    assert s["roll_gap_minutes_db"] == lo["roll_gap_minutes_db"] and s["roll_in_progress_minutes"] == lo["roll_in_progress_minutes"]
+    assert (s["t_min"], s["t_weak"]) == (indices.thresholds()["labels"]["t_min"], indices.thresholds()["labels"]["t_weak"])
+    assert s["datum_n"] == 20
+    disp = json.loads((Path(__file__).parents[1] / "app" / "display.json").read_text(encoding="utf-8"))
+    assert s["metrics"] == disp["metrics"] and s["layers"] == disp["layers"]
+    assert s["metrics"]["Scale"]["fixed"] == [-56.25, 56.25] and s["layers"]["s"]["max"] == 200

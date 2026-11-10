@@ -1,0 +1,421 @@
+// Typed client for backend/app (JSON). GET responses are memoised per URL until the dataset changes.
+import type { AppSettings } from './lib/appSettings';
+
+export type Features = Record<string, number | string | boolean | null>;
+
+export interface RollInfo {
+  roll_id: string; bar_from: number; bar_to: number; index_from: number; index_to: number;
+  estimated: boolean; n_bars: number; n_ng: number; n_layer_mismatch: number; ref_layers: number | null;
+}
+export interface EpochInfo {
+  epoch_id: string; bar_after: number; index: number; source: string; confirmed_by_detection: boolean; jump_um: number[];
+  detected_in: string[]; boundary_time: string | null; propagated: boolean;
+  evidence: 'detected' | 'self' | 'propagated' | 'maintenance'; interval: string[] | null; n_uncertain: number;
+}
+export interface ProductSummary {
+  product: string; n_bars: number; n_ng: number; n_layer_mismatch: number; period: string[] | null;
+  nominal: string; nominal_default: boolean;
+}
+export interface EquipmentSummary {
+  equip_id: string; n_bars: number; bar_from: number; bar_to: number;
+  rolls: RollInfo[]; epochs: EpochInfo[]; label_counts: Record<string, number>; products: ProductSummary[];
+}
+export interface BarSummary {
+  uid: string; label: string; status: 'valid' | 'ng'; product: string;
+  equip_id: string; bar_id: number; roll_id: string; epoch_id: string; start_time: string | null;
+  n_layers: number; ref_layers: number | null; layer_mismatch: boolean; restarts: number; usable: boolean;
+  epoch_uncertain: boolean; shape_label: string; shape_kinds: string[]; weak_kinds: string[]; bsi: number | null; measurement_suspect: boolean;
+  features: Features; feature_notes: Record<string, string>;
+}
+export interface LayerSeries {
+  layer_idx: number[]; d: Record<string, number[]>;
+  tx: number[]; ty: number[]; theta: number[]; gamma: number[]; sx: number[]; sy: number[];
+  residual: number[]; outlier_corner: number[]; grade: string[] | null;
+  odd?: boolean[] | null; // the normalised odd column (LAYER_NAME first, else the layer number — D4)
+}
+export interface CornerMap { corner: 'TL' | 'TR' | 'BR' | 'BL'; channel: string; xy_um: [number, number] }
+export interface Nominal {
+  name: string; is_default: boolean; a_um: number; b_um: number; layer_pitch_mm: number;
+  layer_thickness_um: number | null;
+  /** engine corner order l1..l4 (TL, TR, BR, BL) with the FP channel of the dataset's pattern_nominal */
+  corners: CornerMap[];
+  parity_offset_um: { even: number[]; odd: number[] };
+  cameras?: Cameras | null; // DB bar: camera layout, off cameras, AB stacking
+}
+export type ViewMode = 'all' | 'odd' | 'even';
+/** calculation reference (D2 §2.1) */
+export type RefKind = 'datum'; // the company Datum only (rc3 values are read as it, lib/viewSettings)
+export interface BarDetail {
+  uid: string; label: string; status: string; product: string;
+  equip_id: string; bar_id: number; roll_id: string; epoch_id: string; mode: ViewMode;
+  reference: { kind: RefKind; n_layers: number | null; label: string };
+  // company Datum only: layers behind it, "기준 불안정", deviation from the design stagger (µm, None = no design value)
+  datum?: { n: number; odd: number; even: number; unstable: boolean; deviation_um: number[][] | null; deviation_mean_um: [number, number] | null } | null;
+  nominal: Nominal;
+  shape_label: string; shape_kinds: string[]; weak_kinds: string[]; bsi: number | null; features: Features;
+  diff: Features; feature_notes: Record<string, string>;
+  quality: Record<string, unknown>; measurement_suspect: boolean; layers: LayerSeries;
+  margin?: MarginSeries | null; // DB bars: point margin rates, MARGIN, GRADE — ours and the DB's
+  cams?: CamSeries | null; // every used camera: actual FP, Datum, d per layer (④ coordinate modes, D2 2.3)
+}
+/** One camera, per shown layer (null = no value): actual = the FP value as in the DB / file, d = actual −
+ *  the Datum of the layer's parity; l_pct / w_pct = our margin rates from d (DB bars with L / W). */
+export interface CamPoint {
+  channel: string; corner: 'TL' | 'TR' | 'BR' | 'BL' | 'mid'; design_xy: [number, number]; off?: boolean; // OFF for the whole bar: actual only
+  x: (number | null)[]; y: (number | null)[]; dx: (number | null)[]; dy: (number | null)[];
+  datum_odd: [number | null, number | null]; datum_even: [number | null, number | null];
+  l_pct: (number | null)[] | null; w_pct: (number | null)[] | null;
+}
+export interface CamSeries { n: number; variant: 'X' | 'Y' | null; fp_raw: boolean; points: CamPoint[] }
+/** Per shown layer (rows) and point (columns); null = no value. GRADE 1–5 = A–E. */
+export interface MarginSeries {
+  points: string[]; variant: 'X' | 'Y' | null; auto: boolean;
+  l_db: (number | null)[][]; w_db: (number | null)[][]; l_calc: (number | null)[][]; w_calc: (number | null)[][];
+  margin_db: (number | null)[]; margin_calc: (number | null)[]; grade_calc: (number | null)[];
+  L_um: (number | null)[]; W_um: (number | null)[]; A: (number | null)[]; B: (number | null)[]; C: (number | null)[];
+  outside?: (boolean | null)[]; // a rate below 0 % (the arrow leaves its box) — apart from GRADE
+}
+/** ④ playback: indices of the first k layers (same estimator as the cards; the last k = all layers). */
+export interface BarPrefix { k: number[]; tilt_um_per_layer: (number | null)[]; bow_um: (number | null)[]; scale_profile_ppm: (number | null)[]; overlap_ratio: (number | null)[] }
+export interface BarStep { uid: string; label: string; status: string; bar_id: number; roll_id: string; crosses_roll: boolean }
+export interface BarNeighbors { uid: string; roll_id: string; index: number; n: number; prev: BarStep | null; next: BarStep | null }
+export interface RibbonBar {
+  uid: string; label: string; status: 'valid' | 'ng'; index: number;
+  bar_id: number; roll_id: string; epoch_id: string; value: number | null; shape_label: string; measurement_suspect: boolean;
+  significance: 'confirmed' | 'weak' | 'none' | null;
+  n_layers: number; ref_layers: number | null; layer_mismatch: boolean; restarts: number; bar_reset: boolean; usable: boolean;
+  epoch_uncertain: boolean; start_time: string | null;
+}
+export interface RollSummary {
+  roll_id: string; n_bars: number; n_ng: number; n_layer_mismatch: number;
+  mean: number | null; median: number | null; p90: number | null; slope_per_bar: number | null; label_counts: Record<string, number>;
+}
+export interface Ribbon {
+  equip_id: string; product: string; metric: string; column: string; unit: string; bars: RibbonBar[]; trend: (number | null)[];
+  rolls: RollInfo[]; roll_summary: RollSummary[]; epochs: EpochInfo[];
+}
+export interface PooledWindow {
+  bar_from: number; bar_to: number; index_from: number; index_to: number; n_bars: number; center: number;
+  epoch_id: string; roll_id: string;
+  value: number; se: number; t: number; ci95_lo: number; ci95_hi: number; tier: 'confirmed' | 'weak' | 'none';
+}
+export interface Pooled { equip_id: string; product: string; metric: string; unit: string; k: number; note: string; windows: PooledWindow[] }
+export interface DatasetInfo {
+  id: string; name: string; format: string; n_bars: number; period: string[] | null;
+  created: string | null; updated: string | null; n_files: number;
+  default: boolean; // first-visit default (the dataset loaded last) — the choice itself is per viewer
+  source: 'file' | 'db'; site: string | null; tz: string | null; schema_version: number;
+  needs_reload?: boolean; // DB dataset loaded before rc5: load it again
+  uploads: { at: string; n_files: number; n_new: number }[];
+}
+// ---- DB source (sites)
+export interface Site { id: string; name: string; country: string; tz: string; host: string; port: number; database: string; table: string; driver: string; has_password: boolean; warn_rows: number; query_timeout_s: number }
+export interface SiteStatus { ok: boolean; driver: string | null; latency_ms: number | null; connect_ms?: number; server_version: string | null; server_name?: string | null; encrypt?: 'require' | 'prefer' | 'off'; encrypted: boolean | null; error: string | null; checked_at: string; last_ok?: string; cached: boolean }
+export interface Catalog {
+  since: string | null; until: string | null; n_cached: number; models: string[];
+  equipments: { equip: string; models: string[]; rows: number; last: string | null; recent: boolean; sources: string[] }[];
+}
+export interface DbFilter { from: string; to: string; equips: string[]; models: string[]; boundary: 'roll_complete' | 'time' }
+export interface DbPreview {
+  rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number;
+  rows_time?: number; n_rolls_exact?: boolean; timings?: Record<string, number>; over_warn?: boolean; warn_rows?: number;
+  estimate?: { expected_s: number; rows_per_s: number; rows_per_s_source: string; parts_s: { login: number; aggregate: number; download: number; process?: number } };
+  cache?: CacheUse | null; // the site's DB row cache (time cut): slices kept, rows still to read from the DB
+}
+/** Periodic collection into the cache (sites.yaml auto_collect, off by default). */
+export interface CollectState {
+  enabled: boolean; every_minutes: number; last_round?: string; last_ok?: string; ago_min?: number; last_result?: string;
+  rows?: number; slices?: number; error?: (ErrorInfo & { detail: string }) | null;
+}
+/** A preview / load through the server's DB row cache (10-min slices). */
+export interface CacheUse { pct: number; slices: number; cached_slices: number; cache_rows: number; db_rows: number; db_read?: number; slices_written?: number; ignored: string | null }
+export interface CacheStatus { site: string; enabled: boolean; days: number; ignored: string | null; slices: number; rows: number; disk_bytes: number; first: string | null; last: string | null }
+export interface PreviewJob {
+  job_id: string; status: 'running' | 'done' | 'failed' | 'cancelled'; stage: string; progress: number; elapsed_s: number;
+  stages: { key: string; title: string; state: 'done' | 'running' | 'pending'; elapsed_s: number | null }[];
+  result: DbPreview | null; error_info: (ErrorInfo & { detail: string; request_id: string | null }) | null; long: boolean; note: string | null;
+}
+export interface MergeCount { new: number; updated: number; skipped: number }
+export interface MergeCheck { ok: boolean; reasons: string[]; new_models: string[]; target: { id: string; name: string; period: string[] | null; n_bars: number; site: string | null } | null }
+export interface Transfer { rows: number; rows_total: number; bytes: number; bytes_total: number; rate_bps: number; eta_s: number | null; rows_per_s?: number; method?: string }
+export interface TimelineRoll {
+  roll_id: string; product: string; start: string | null; end: string | null; n_bars: number; n_ng: number; bar_from: number; bar_to: number;
+  layers: number | null; mean: number | null; n_values: number; shape_counts: Record<string, number>; layouts: number[]; cam_off: number;
+  head_cut: boolean; in_progress: boolean;
+  /** bars in seconds from the roll start: [start, end] or [start, end, [restart, …]] */
+  bars: ([number, number] | [number, number, number[]])[];
+  /** pauses over 15 min between bars, seconds from the roll start */
+  gaps: [number, number][];
+}
+export interface TimelineEquipment { equip_id: string; rolls: TimelineRoll[]; model?: string | null; models?: string[]; n_rolls?: number; worst?: number | null }
+export interface Timeline { metric: string; unit: string; equipments: TimelineEquipment[]; period: [string, string] | null; site: string | null }
+export interface CameraPoint { channel: string; pos: string; xy_um: [number, number]; off: boolean }
+export interface Cameras { layout: number; stacking: 'X' | 'Y' | 'none'; ab_stack: [number, number]; off_layers: Record<string, number[]>; points: CameraPoint[] }
+export interface ServerInfo { version: string; root: string; datasets_dir: string; meta_dir: string; logs_dir: string; settings_dir: string }
+
+// ---- ③ roll matrix
+export type ColMode = 'bar' | 'norm' | 'cum';
+export type MatrixKind = 'categorical' | 'sequential' | 'diverging';
+export interface MatrixRow {
+  roll_id: string; start: string | null; end: string | null; epoch_id: string; epoch_ids: string[];
+  n_valid: number; n_ng: number; x_max: number; manual: string[]; n_cells: number; n: number;
+  mean: number | null; ci_lo: number | null; ci_hi: number | null; label_counts: Record<string, number>;
+}
+export interface MatrixCells {
+  row: number[]; x0: number[]; x1: number[]; uid: string[]; label: string[]; time: (string | null)[];
+  value: (number | null)[]; lo: (number | null)[]; hi: (number | null)[]; sig: number[]; shape: string[];
+  flags: number[]; n_layers: number[]; ref_layers: (number | null)[]; aborted: number[]; use: boolean[]; epoch_id: string[];
+}
+export interface AbortedSegment { label: string; n_layers: number; end_time: string | null }
+export interface ProfileBin { x0: number; x1: number; mean: number | null; lo: number | null; hi: number | null; n: number }
+export interface RollOverride {
+  kind: 'split' | 'merge'; uid: string; label: string | null; equip_id: string | null; product: string | null;
+  start_time: string | null; applied: boolean; reason: string;
+}
+export interface RollMatrix {
+  equip_id: string; product: string; metric: string; label: string; unit: string; kind: MatrixKind;
+  lower_is_worse: boolean; col_mode: ColMode;
+  axis: { unit: 'bar' | 'frac' | 'layers' | 'm'; max: number; pitch_mm: number | null; bin: number | null; ng_consumed: boolean };
+  roll_source: 'estimated' | 'roll_map' | 'db' | 'none'; roll_rule: 'bar1'; gap_enabled: boolean; gap_minutes: number; gap_default: number; gap_overridden: boolean; gap_db?: number;
+  overrides: RollOverride[]; n_overrides: number; rolls_version: string | null; rolls_by: string | null;
+  rows: MatrixRow[]; cells: MatrixCells; aborted: AbortedSegment[][]; profile: ProfileBin[];
+  ranges: { auto: [number, number] | null; all: [number, number] | null }; floor: number | null;
+  epochs: EpochInfo[]; hist: { start: string | null; bin_minutes: number; counts: number[] };
+  period: string[] | null; n_rolls: number; n_bars: number; n_rolls_total: number;
+}
+export type LayerParam = 'tx' | 'ty' | 't' | 's' | 'theta' | 'residual' | 'grade' | 'margin_min';
+export interface RollLayerBar {
+  uid: string; label: string; pos: number; time: string | null; n_layers: number; ref_layers: number | null;
+  layer_mismatch: boolean; restarts: boolean; aborted: AbortedSegment[]; usable: boolean;
+  limits?: [number | null, number | null, number | null] | null; // grade / margin_min: the bar's A / B / C
+  odd?: (boolean | null)[]; // parity of layer number j+1 (the odd column), null where the bar has no layer
+}
+export interface RollLayers {
+  equip_id: string; product: string; roll_id: string; start: string | null; param: LayerParam; unit: string; mode: ViewMode;
+  n_cols: number; max_layer: number; bars: RollLayerBar[]; values: (number | null)[][]; reference: string;
+}
+/** per-viewer view settings (URL → this browser → dataset default → built-in) */
+export interface ViewSettings { ref: RefKind; n: number | null; ma: number }
+export interface RollsUpdate { gap_enabled?: boolean; gap_minutes?: number; split_before?: string; merge_before?: string; undo?: string; reset?: boolean; base_version?: string | null }
+export interface RollsResult {
+  rolls_override: Record<string, unknown>; n_rolls: number; status: RollOverride[]; elapsed_s: number; timings: Record<string, number>;
+  version: string; overwrote: { version: string | null; by: string | null } | null;
+}
+
+// ---- load jobs
+export type StageState = 'pending' | 'running' | 'done' | 'warn';
+export interface JobLog { t: number; level: 'info' | 'warn' | 'error' | 'dup' | 'ng'; msg: string; file: string | null }
+export interface FileRow {
+  source: string; status: string; reason: string; format: string; equip: string; product: string; bar: string | number;
+  segments: string | number; ng: string | number; layers: string; encoding: string; active_fp: string;
+}
+export interface ConflictOption { source: string; content_hash: string; n_rows: number; in_dataset: boolean }
+export interface Conflict { identity: string; options: ConflictOption[]; chosen: string; default: string; dataset_id: string }
+export interface EquipProductRow {
+  dataset: string; equip_id: string; product: string; n_bars: number; n_ng: number; n_layer_mismatch: number;
+  period: string[] | null; active_fp: string[]; active_fp_varies: boolean; ref_layers: number[]; nominal: string[];
+  nominal_default: boolean; n_rolls: number; rolls_estimated: boolean; n_epochs: number;
+}
+export interface LoadSummary {
+  elapsed_s: number; files: Record<string, number>; n_valid_bars: number; n_ng_segments: number; n_layer_mismatch: number;
+  n_quarantined: number; n_duplicates: number; n_already_loaded: number; n_conflicts: number;
+  also_in_other: FileRow[]; datasets: { id: string; name: string; format: string; n_bars: number; period: string[] | null }[];
+  equip_products: EquipProductRow[]; conflicts: Conflict[]; quarantined: FileRow[]; duplicates: FileRow[]; ignored: FileRow[];
+  cancelled?: boolean; uploaded_at?: string; dataset_id?: string | null; merge?: MergeCount | null; split?: TimeSplit | null;
+  margin_check?: { n_points: number; median_pp: number; p95_pp: number; margin_median_pp: number | null; grade_match: number | null; n_grade: number; auto_bars: number } | null;
+  cache?: CacheUse | null;
+}
+/** DB load: where the time went — 다운로드 (DB 연결 · 미리보기 · 조회) vs 분석 (정규화 onwards). */
+export interface TimeSplit { download_s: number; analysis_s: number }
+/** One finished load (backend app.jobs.load_record). */
+export interface LoadRecord {
+  job_id: string; uploaded_at: string; finished_at: string; dataset_id: string | null; dataset_name: string | null;
+  source: 'file' | 'db'; site: string | null; filter: { from: string; to: string; equips: string[]; models: string[]; boundary: string } | null;
+  merge: MergeCount | null; elapsed_s: number | null; split: TimeSplit | null; n_valid_bars: number | null; n_ng_segments: number | null;
+  n_layer_mismatch: number | null; n_duplicates: number | null; n_already_loaded: number | null; n_equipments: number;
+  margin_check: LoadSummary['margin_check']; cache?: CacheUse | null; n_warnings: number; warnings: string[];
+}
+export interface JobSnapshot {
+  job_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; stage: string;
+  stages: { key: string; title: string; state: StageState; n: number | null; total: number | null }[];
+  progress: number; stage_progress: number | null; current: string; n: number; total: number;
+  elapsed_s: number; eta_s: number | null; logs: JobLog[]; log_count: number; error: string | null;
+  summary: LoadSummary | null; uploaded_at: string; queue_position: number | null;
+  source?: 'file' | 'db'; site?: string | null; transfer?: Transfer | null; merge?: MergeCount | null; expected_s?: number | null;
+  split?: TimeSplit | null;
+}
+
+// always same-origin: the dev proxy (vite), app.web (single) or app.proxy (split) forward /api — no CORS
+export const BASE = '/api';
+export const TIMEOUT_MS = 10_000;
+const cache = new Map<string, Promise<unknown>>();
+
+/** A failed request, with what the screen shows: status, request path and the server's request ID. */
+/** A classified DB error body (backend barshape/dbsource/errors.py). */
+export interface ErrorInfo { kind: 'timeout' | 'permission' | 'input' | 'connection' | 'internal'; category: string; stage: string; elapsed_s: number; field?: string | null; code?: number | null }
+
+export class ApiError extends Error {
+  info: ErrorInfo | null = null;
+  constructor(public status: number | 'timeout' | 'network', public path: string, public detail: string, public requestId: string | null) {
+    super(`${status === 'timeout' ? `${TIMEOUT_MS / 1000}초 안에 응답 없음` : status === 'network' ? '서버에 연결할 수 없음' : status} ${path}${detail ? ` — ${detail}` : ''}${requestId ? ` (요청 ID ${requestId})` : ''}`);
+  }
+}
+
+// the viewer's dataset: every content query names it (the server has no "active" dataset)
+let dataset: string | null = null;
+export const currentDataset = () => dataset;
+export function setApiDataset(id: string | null) { dataset = id; }
+/** The viewer's dataset for components under the dataset gate (they remount when it changes, so a
+ *  plain read is current — unlike the store, which the gate updates after its children mounted). */
+export const useDatasetId = (): string | null => dataset;
+const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline'];
+
+function withDataset(path: string): string {
+  if (!dataset || !DATASET_PATHS.some((p) => path.startsWith(p)) || /[?&]dataset=/.test(path)) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}dataset=${encodeURIComponent(dataset)}`;
+}
+
+async function request(method: string, path: string, init: RequestInit = {}, timeout: number | null = TIMEOUT_MS): Promise<Response> {
+  const ctl = new AbortController();
+  const timer = timeout != null ? setTimeout(() => ctl.abort(), timeout) : null;
+  let r: Response;
+  try {
+    r = await fetch(BASE + path, { ...init, method, signal: ctl.signal });
+  } catch (e) {
+    throw new ApiError(ctl.signal.aborted ? 'timeout' : 'network', BASE + path, ctl.signal.aborted ? '' : String(e), null);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (!r.ok) {
+    const text = await r.text().catch(() => '');
+    let detail = text.slice(0, 300);
+    let rid = r.headers.get('x-request-id');
+    let info: ErrorInfo | null = null;
+    try {
+      const j = JSON.parse(text) as { detail?: unknown; request_id?: string } & Partial<ErrorInfo>;
+      detail = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail ?? j).slice(0, 300);
+      rid = j.request_id ?? rid;
+      if (j.kind && j.category) info = { kind: j.kind, category: j.category, stage: j.stage ?? '', elapsed_s: j.elapsed_s ?? 0, field: j.field, code: j.code };
+    } catch { /* plain text */ }
+    const err = new ApiError(r.status, BASE + path.split('?')[0], detail, rid);
+    err.info = info;
+    throw err;
+  }
+  return r;
+}
+
+export function get<T>(path: string): Promise<T> {
+  const url = withDataset(path);
+  let p = cache.get(url) as Promise<T> | undefined;
+  if (!p) {
+    p = request('GET', url).then((r) => r.json() as Promise<T>);
+    p.catch(() => cache.delete(url));
+    cache.set(url, p);
+  }
+  return p;
+}
+
+let datasetsFlight: Promise<DatasetInfo[]> | null = null;
+
+export function clearCache() {
+  cache.clear();
+  datasetsFlight = null;
+}
+
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await request(method, path, {
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  }, null);
+  return r.json() as Promise<T>;
+}
+
+const q = (params: Record<string, string | number | null | undefined>) => {
+  const s = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') s.set(k, String(v)); });
+  const t = s.toString();
+  return t ? `?${t}` : '';
+};
+
+export const api = {
+  settings: () => get<AppSettings>('/settings'),
+  equipments: () => get<EquipmentSummary[]>('/equipments'),
+  bars: (eq: string, product?: string | null) => get<{ equip_id: string; product: string; bars: BarSummary[] }>(`/equipments/${encodeURIComponent(eq)}/bars${q({ product })}`),
+  bar: (eq: string, bar: number, ref: RefKind, n: number | null, product?: string | null, mode: ViewMode = 'all') =>
+    get<BarDetail>(`/bars/${encodeURIComponent(eq)}/${bar}${q({ ref, n, product, mode })}`),
+  barNeighbors: (uid: string) => get<BarNeighbors>(`/bar/neighbors${q({ uid })}`),
+  barPrefix: (uid: string, n: number | null) => get<BarPrefix>(`/bar/prefix${q({ uid, n })}`),
+  barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all') =>
+    get<BarDetail>(`/bar${q({ uid, ref, n, mode })}`),
+  ribbon: (eq: string, metric: string, product?: string | null) => get<Ribbon>(`/equipments/${encodeURIComponent(eq)}/ribbon${q({ metric, product })}`),
+  pooled: (eq: string, metric: string, k: number, product?: string | null) =>
+    get<Pooled>(`/equipments/${encodeURIComponent(eq)}/pooled${q({ metric, k, product })}`),
+  matrix: (eq: string, p: { product?: string | null; metric: string; col_mode: ColMode; from?: string | null; to?: string | null; only?: string | null }) =>
+    get<RollMatrix>(`/equipments/${encodeURIComponent(eq)}/matrix${q({ product: p.product, metric: p.metric, col_mode: p.col_mode, from: p.from, to: p.to, only: p.only })}`),
+  rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode, ref: RefKind = 'datum', n: number | null = null) =>
+    get<RollLayers>(`/equipments/${encodeURIComponent(eq)}/roll_layers${q({ roll, product, param, mode, ref, n })}`),
+  sites: () => request('GET', '/sites').then((r) => r.json() as Promise<{ default: string | null; sites: Site[]; config_dir: string }>),
+  siteStatus: (id: string, refresh = false) => request('GET', `/sites/${encodeURIComponent(id)}/status${refresh ? '?refresh=true' : ''}`, {}, null)
+    .then((r) => r.json() as Promise<SiteStatus>),
+  cacheStatus: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/cache`).then((r) => r.json() as Promise<CacheStatus>),
+  cacheClear: (id: string) => send<CacheStatus>('DELETE', `/sites/${encodeURIComponent(id)}/cache`),
+  catalog: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/catalog`).then((r) => r.json() as Promise<Catalog>),
+  catalogWide: (id: string, days = 1) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/catalog_jobs?days=${days}`),
+  catalogJob: (job: string) => request('GET', `/catalog_jobs/${job}`).then((r) => r.json() as Promise<{ status: string; elapsed_s: number; result: Catalog | null; error_info: { detail: string } | null }>),
+  preview: (id: string, f: DbFilter) => send<DbPreview>('POST', `/sites/${encodeURIComponent(id)}/preview`, f),
+  ping: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/ping`, {}, 20_000).then((r) => r.json() as Promise<{
+    ok: boolean; rtt_ms: number | null; at: string; error: string | null; reachable?: boolean; logins: number;
+    last_sql: { ms: number; at: string; what: string } | null; login_ms: number | null; collect?: CollectState }>),
+  previewStart: (id: string, f: DbFilter) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/preview_jobs`, f),
+  previewStatus: (job: string) => request('GET', `/preview_jobs/${job}`).then((r) => r.json() as Promise<PreviewJob>),
+  previewCancel: (job: string) => send<PreviewJob>('POST', `/preview_jobs/${job}/cancel`),
+  mergeCheck: (id: string, f: DbFilter & { dataset: string }) => send<MergeCheck>('POST', `/sites/${encodeURIComponent(id)}/merge_check`, f),
+  loadDb: (id: string, f: DbFilter & { dataset?: string | null; new_dataset?: boolean; new_dataset_name?: string }) =>
+    send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/load`, f),
+  recompute: async (ds: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${encodeURIComponent(ds)}/recompute`); clearCache(); return r; },
+  timeline: (metric = 'Tilt') => get<Timeline>(`/timeline${q({ metric })}`),
+  viewSettings: (ds: string) => get<ViewSettings>(`/datasets/${encodeURIComponent(ds)}/view_settings`),
+  saveViewSettings: async (ds: string, v: ViewSettings) => {
+    const r = await send<ViewSettings>('PUT', `/datasets/${encodeURIComponent(ds)}/view_settings`, v);
+    clearCache();
+    return r;
+  },
+  setRolls: async (ds: string, body: RollsUpdate) => { const r = await send<RollsResult>('POST', `/datasets/${ds}/rolls`, body); clearCache(); return r; },
+  // the list can change by other viewers: always fresh, but the requests of one screen render share one call
+  datasets: () => {
+    if (!datasetsFlight) {
+      datasetsFlight = request('GET', '/datasets').then((r) => r.json() as Promise<DatasetInfo[]>);
+      const done = () => setTimeout(() => { datasetsFlight = null; }, 1000);
+      datasetsFlight.then(done, done);
+    }
+    return datasetsFlight;
+  },
+  // ① 최근 로드: always fresh (another viewer may have loaded)
+  recentLoads: (limit = 20) => request('GET', `/loads${q({ limit })}`).then((r) => r.json() as Promise<LoadRecord[]>),
+  serverInfo: () => get<ServerInfo>('/server-info'),
+  renameDataset: (id: string, name: string) => send<DatasetInfo>('PATCH', `/datasets/${id}${q({ name })}`),
+  deleteDataset: async (id: string) => { const r = await send<{ deleted: string; default: string | null }>('DELETE', `/datasets/${id}`); clearCache(); return r; },
+  /** target = the dataset on this screen (accumulate) or a new one */
+  startLoad: async (files: { file: File; path: string }[], opts: { newDataset: boolean; name?: string; dataset?: string | null }) => {
+    const fd = new FormData();
+    files.forEach(({ file, path }) => fd.append('files', file, path));
+    if (opts.newDataset || !opts.dataset) fd.append('new_dataset', 'true');
+    else fd.append('dataset', opts.dataset);
+    if (opts.name) fd.append('new_dataset_name', opts.name);
+    const r = await request('POST', '/load', { body: fd }, null);
+    return r.json() as Promise<{ job_id: string; n_files: number }>;
+  },
+  loadEvents: (job: string) => new EventSource(`${BASE}/load/${job}/events`),
+  cancelLoad: (job: string) => send<{ status: string }>('POST', `/load/${job}/cancel`),
+  resolve: async (job: string, choices: Record<string, string>) => {
+    const r = await send<{ changed: number; conflicts: Conflict[] }>('POST', `/load/${job}/resolve`, { choices });
+    clearCache();
+    return r;
+  },
+  reportUrl: (job: string, fmt: 'json' | 'csv') => `${BASE}/load/${job}/report?fmt=${fmt}`,
+  scan: async () => {
+    const r = await send<unknown>('POST', '/datasets/scan');
+    clearCache();
+    return r;
+  },
+};

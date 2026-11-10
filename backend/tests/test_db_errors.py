@@ -1,0 +1,124 @@
+"""DB errors are classified (504 시간 초과 · 403 권한 · 422 입력 · 503 연결 끊김 · 500 내부 오류) and the body
+always carries class · stage · elapsed · request ID — never measured values, SQL parameters, host or user."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+
+import pymssql
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db as dbapi
+from app.main import app
+from barshape.dbsource import conn, errors, query
+from dbtest import needs_db, seed_module, seeded, site_yaml
+from test_db_conn import _password
+
+
+@pytest.mark.parametrize("exc, kind", [
+    (pymssql.OperationalError(20003, b"Adaptive Server connection timed out"), "timeout"),
+    (pymssql.OperationalError(18456, b"Login failed for user 'someone'."), "permission"),
+    (pymssql.ProgrammingError(229, b"The SELECT permission was denied on the object 'BarsData'"), "permission"),
+    (pymssql.OperationalError(20009, b"Unable to connect: Adaptive Server is unavailable or does not exist (10.1.2.3)"), "connection"),
+    (conn.ConnectError("pymssql: OperationalError: (20009, b'Unable to connect') | pytds: OSError: refused"), "connection"),
+    # FreeTDS carries an older "Login failed" message along: the leading number (20009) decides
+    (conn.ConnectError("pymssql: OperationalError: (20009, b'Unable to connect ... Login failed for user (18456)') | pytds: x"), "connection"),
+    (conn.ConnectError("pymssql: OperationalError: (18456, b'Login failed for user') | pytds: y"), "permission"),
+    (ValueError("기간의 끝이 시작보다 앞입니다"), "input"),
+    (ZeroDivisionError("division by zero"), "internal"),
+])
+def test_classes_and_safe_text(exc, kind):
+    import time
+    err = errors.classify(exc, "미리보기", time.perf_counter())
+    body = err.body("rid1")
+    assert err.kind == kind and body["kind"] == kind and body["stage"] == "미리보기"
+    assert body["request_id"] == "rid1" and body["category"] == errors.KINDS[kind][1] and err.status == errors.KINDS[kind][0]
+    for secret in ("someone", "10.1.2.3", "object 'BarsData'", "Adaptive Server"):
+        assert secret not in json.dumps(body, ensure_ascii=False)  # the driver text is reduced to its number
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    seeded()
+    site_yaml(tmp_path)
+    d = json.loads((tmp_path / "sites.yaml").read_text(encoding="utf-8"))
+    d["sites"]["test"]["cache"] = False  # these tests swap query.preview to drive the job; the cache path is test_cache.py
+    mod = seed_module()
+    d["sites"]["reader"] = {**d["sites"]["test"], "user": mod.READER, "table": "log.BarsData_scale"}
+    d["sites"]["closed"] = {**d["sites"]["test"], "port": 1}
+    (tmp_path / "sites.yaml").write_text(json.dumps(d), encoding="utf-8")
+    monkeypatch.setenv("R2R_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("R2R_LOG_DIR", str(tmp_path / "logs"))
+    for sid, pw in (("TEST", _password()), ("CLOSED", _password()), ("READER", mod.reader_password() or "x")):
+        monkeypatch.setenv(f"R2R_DB_PW_{sid}", pw)
+    dbapi._status.clear()
+    with TestClient(app) as c:
+        yield c, tmp_path
+
+
+DAY = {"from": "2026-11-03T00:00:00", "to": "2026-11-03T00:59:59"}
+
+
+@needs_db
+def test_end_before_start_is_422_next_to_the_field(client):
+    c, _ = client
+    r = c.post("/sites/test/preview", json={"from": "2026-11-03T08:00:00", "to": "2026-11-03T00:01:00"})
+    b = r.json()
+    assert r.status_code == 422 and b["kind"] == "input" and b["field"] == "to" and "끝 시각" in b["detail"]
+    assert b["request_id"] == r.headers["X-Request-ID"]
+    assert c.post("/sites/test/load", json={"from": "2026-11-03T08:00:00", "to": "2026-11-03T00:01:00"}).status_code == 422
+
+
+@needs_db
+def test_permission_connection_and_internal(client, monkeypatch):
+    c, tmp = client
+    if seed_module().reader_password():
+        r = c.post("/sites/reader/preview", json=DAY)  # r2r_reader may read log.BarsData only
+        assert r.status_code == 403 and r.json()["kind"] == "permission" and r.json()["stage"] == "미리보기"
+    r = c.post("/sites/closed/preview", json=DAY)
+    assert r.status_code == 503 and r.json()["kind"] == "connection" and r.json()["stage"] == "DB 연결"
+    # [연결 테스트]: the class and the error number, not the driver's message
+    st = c.get("/sites/closed/status", params={"refresh": True}).json()
+    assert not st["ok"] and st["error"].startswith("연결 끊김 · 연결 테스트") and "오류 번호" in st["error"]
+    assert st["error_info"]["kind"] == "connection" and "pymssql" not in st["error"] and "OperationalError" not in st["error"]
+    # a preview job against a dead server stays in, and fails at, its first stage "DB 연결"
+    job = c.post("/sites/closed/preview_jobs", json=DAY).json()["job_id"]
+    seen = set()
+    for _ in range(400):
+        s = c.get(f"/preview_jobs/{job}").json()
+        seen.add(s["stage"])
+        if s["status"] != "running":
+            break
+        __import__("time").sleep(0.05)
+    assert s["status"] == "failed" and seen == {"connect"} and s["error_info"]["stage"] == "DB 연결"
+    assert s["stages"][0] == {"key": "connect", "title": "DB 연결", "state": "pending", "elapsed_s": None}
+
+    def boom(*_a, **_k):
+        raise ZeroDivisionError("bug")
+    monkeypatch.setattr(query, "preview", boom)
+    r = c.post("/sites/test/preview", json=DAY)
+    b = r.json()
+    assert r.status_code == 500 and b["kind"] == "internal" and b["category"] == "내부 오류" and b["stage"] == "미리보기"
+    assert b["request_id"] and "elapsed_s" in b
+    lines = [json.loads(x) for x in (tmp / "logs" / "errors.jsonl").read_text(encoding="utf-8").splitlines()]
+    last = lines[-1]
+    assert last["kind"] == "internal" and last["exc"] == "ZeroDivisionError" and last["where"].startswith(("app/", "dbsource/", "barshape/")) and ":" in last["where"]
+    assert all("127.0.0.1" not in json.dumps(x) for x in lines)
+
+
+@needs_db
+def test_a_query_over_the_time_limit_is_a_timeout():
+    site, _ = seeded()
+    import time
+    t = replace(site.target, query_timeout=1)
+    c, _ = conn.connect(t)
+    t0 = time.perf_counter()
+    try:
+        with pytest.raises(Exception) as ei:
+            c.cursor().execute("WAITFOR DELAY '00:00:03'")
+    finally:
+        c.close()
+    err = errors.classify(ei.value, "조회·다운로드", t0)
+    assert err.kind == "timeout" and err.status == 504 and 0.5 < err.elapsed_s < 3.5

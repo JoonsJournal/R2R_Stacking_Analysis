@@ -1,0 +1,33 @@
+# bundle/v0.5.0 — release bundle as a branch (GitHub "Code → Download ZIP").
+# frontend/dist and wheels/ ARE part of this branch (built screen, offline packages).
+
+# made on the PC at run time
+backend/.venv/
+__pycache__/
+*.pyc
+node_modules/
+data/raw/*
+data/processed/*
+data/incoming/*
+data/datasets/*
+data/logs/*
+data/catalog/
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/incoming/.gitkeep
+!data/datasets/.gitkeep
+!data/logs/.gitkeep
+
+# never in this branch: DB credentials, site settings and measured speeds (made on the company PC), test DB tooling
+config/sites.yaml
+config/secrets.yaml
+config/site_stats.json
+*.secrets.yaml
+docker/
+*.env
+*.pem
+*.key
+*.pfx
+*.zip
+StackerLayerData_*
+.DS_Store
