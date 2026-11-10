@@ -5,6 +5,16 @@ R2R MLCC 적층 설비의 피듀셜 마크 4점 좌표(카메라별 상대좌표
 
 > **⚠ 임계값 기준**: 현재 임계값은 **합성 잡음 σ = 1.5 µm, 레버 암 a = b = 5 mm** (600층) 기준이며 **실데이터 투입 시 재보정 필요**. 해당 값: 라벨 실무 하한(tilt 2.5 µm/100층, bow 1.5 µm, twist 0.25 µrad/층, zigzag 1 µm, periodic 1.5 µm), 마크 오검출 LOO 15 µm, epoch 계단 50 µm, 리본 주의/경고 한계 — `backend/barshape/thresholds.json`, `frontend/src/config/thresholds.json`. 통계적 판정 기준(|t|>3 / 2, Wald χ²(2), HAC)은 잡음 수준에 자동 적응하지만, 단일 bar 검출 한계(호리병 ~44 ppm)는 σ/a 에 비례해 달라진다. 근거: [D2](docs/D2_shape_index_spec.md) 4절.
 
+## 현재 버전 — v0.5.0 (정식)
+
+| 항목 | 내용 |
+|---|---|
+| 받는 곳(회사) | 브랜치 **`bundle/v0.5.0`** → Code → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.5.0.zip · Releases [v0.5.0](https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.5.0) 의 `…_v0.5.0_offline.zip`(같은 내용) |
+| 설치·점검 | [docs/OPERATIONS_CHECK.md](docs/OPERATIONS_CHECK.md) "운영 점검표"(설치 · dbcheck · 로드 · 화면 점검) |
+| 바뀐 것 | [CHANGELOG.md](CHANGELOG.md) |
+| 다음 작업 | v0.6.0 — [docs/PLAN_v0.6.0.md](docs/PLAN_v0.6.0.md)(Grade 품질 표시와 마진·Grade 원인 분석), 작업 브랜치 `feat/v0.6` |
+| 작업 상태 | [docs/STATUS.md](docs/STATUS.md) |
+
 ## 실행
 
 > **운영 방식: 서버 공유, 로그인 없음 — 접속 가능한 모든 사람이 데이터를 볼 수 있음.** 데이터셋은 서버에 보관되고 모두가 함께 본다. 어떤 데이터셋·계산 기준을 볼지는 브라우저마다 따로 고른다(주소에 남음). 삭제·롤 보정은 모든 사람에게 적용된다(D1 §14). 공용 서버 1대에서 실행하고 다른 PC 는 브라우저로 `http://<서버>:8010` 에 접속한다. 로드는 서버에서 한 번에 하나씩 돌고(나머지는 "대기 n번째"), DB 에 접속하는 것은 서버뿐이다.
@@ -40,7 +50,7 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 ## DB(SQL Server) 연동 — v0.5 기본 입력
 
-① 데이터 로드의 위쪽 "DB 에서 로드" 가 기본이고, 파일 로드는 아래 "파일로 로드 (보조)" 에 있다. 규칙: [D1 §15](docs/D1_data_schema.md). 회사 절차: [docs/COMPANY_TEST.md](docs/COMPANY_TEST.md).
+① 데이터 로드의 위쪽 "DB 에서 로드" 가 기본이고, 파일 로드는 아래 "파일로 로드 (보조)" 에 있다. 규칙: [D1 §15](docs/D1_data_schema.md). 설치·점검: [docs/OPERATIONS_CHECK.md](docs/OPERATIONS_CHECK.md).
 
 1. **사이트 설정**: `config/sites.example.yaml` → `config/sites.yaml` 로 복사하고 host·database·user·tz 를 적는다. 컬럼 이름·자료형이 다르면 그 사이트의 `columns:` 만 고친다(코드 수정 없음). 새 사이트는 `dbcheck <사이트> --columns` 가 실제 컬럼과 columns 후보를 보여 준다. 선택 설정: `encrypt: require | prefer | off`(기본 prefer), `download_connections: 1–3`(기본 2), `query_timeout`, `rows_per_s` — D1 §15-1.
 2. **비밀번호**: `config/secrets.yaml`(`<사이트>: <비밀번호>`, 예시 `secrets.example.yaml`) 또는 환경변수 `R2R_DB_PW_<사이트 대문자>`. **sites.yaml·코드·문서에는 쓰지 않는다**(서버가 거부, pre-commit 훅과 묶음 검사가 막음). 두 파일과 `config/site_stats.json`(속도 실측)·`data/catalog/`(설비 목록 캐시)는 git·릴리스 묶음에서 빠진다. 조회 전용 계정이면 충분하다.
@@ -58,7 +68,7 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
 
 ## 회사에서 테스트하는 방법 (파일 로드, rc4)
 
-> v0.5 DB 확인 절차와 결과 양식: [docs/COMPANY_TEST.md](docs/COMPANY_TEST.md). rc4 파일 로드 체크리스트: [docs/archive/COMPANY_TEST_rc4.md](docs/archive/COMPANY_TEST_rc4.md)
+> v0.5 DB 설치·점검: [docs/OPERATIONS_CHECK.md](docs/OPERATIONS_CHECK.md)(시험판 확인 절차 v5: [docs/archive/COMPANY_TEST_v5_rc6.md](docs/archive/COMPANY_TEST_v5_rc6.md)). rc4 파일 로드 체크리스트: [docs/archive/COMPANY_TEST_rc4.md](docs/archive/COMPANY_TEST_rc4.md)
 
 실설비 파일(`StackerLayerData_{설비}_{모델}_{YYYYMMDD}_FPValue.zip`, 안에 bar 별 csv)을 처음 넣어 보는 절차다. 형식에서 아직 확정되지 않은 값(FP5/6, 단위, 시각 문자열, 인코딩, 모델별 a·b 와 홀짝 오프셋, bar 번호 리셋, 롤 구분)은 전부 설정 파일에 있고, 코드를 고치지 않고 바꿀 수 있다.
 

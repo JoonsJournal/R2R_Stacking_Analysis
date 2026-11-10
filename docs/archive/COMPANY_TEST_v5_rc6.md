@@ -2,8 +2,8 @@
 
 회사 공용 서버에 v0.5.0-rc6 을 설치하고, 부산 DB 에 연결해 확인하는 문서다. 확인 범위는 dbcheck(카메라 OFF 패턴 포함) → 1시간 미리보기 → 로드 → ②③④(마진 상자·좌표·OFF 표시·홀짝 보기·3D 회전·카메라 선 포함) → (선택) rc4 와 같은 1시간의 숫자 비교 → 다음 1시간 병합 → 같은 1시간 재추가 → −1d 미리보기다.
 
-- **rc6 이 주 테스트다.** rc6 에서 설치·로드가 막힐 때만 rc5(`bundle/v0.5.0-rc5`, 판 [archive/COMPANY_TEST_v4_rc5.md](archive/COMPANY_TEST_v4_rc5.md))로, 그것도 막히면 rc4(`bundle/v0.5.0-rc4`)로 같은 순서를 밟는다 — rc4 판(v3)은 [archive/COMPANY_TEST_v3_rc4.md](archive/COMPANY_TEST_v3_rc4.md), rc2 판(v2)은 [archive/COMPANY_TEST_v2_rc2.md](archive/COMPANY_TEST_v2_rc2.md), rc4 파일 로드판은 [archive/COMPANY_TEST_rc4.md](archive/COMPANY_TEST_rc4.md) 에 있다.
-- DB 규칙(롤·시간대·카메라·AB·회사 Datum·인덱스·속도)은 [D1 §15](D1_data_schema.md) 에, 지수·마진율 정의는 [D2](D2_shape_index_spec.md) 에 있다.
+- **rc6 이 주 테스트다.** rc6 에서 설치·로드가 막힐 때만 rc5(`bundle/v0.5.0-rc5`, 판 [archive/COMPANY_TEST_v4_rc5.md](COMPANY_TEST_v4_rc5.md))로, 그것도 막히면 rc4(`bundle/v0.5.0-rc4`)로 같은 순서를 밟는다 — rc4 판(v3)은 [archive/COMPANY_TEST_v3_rc4.md](COMPANY_TEST_v3_rc4.md), rc2 판(v2)은 [archive/COMPANY_TEST_v2_rc2.md](COMPANY_TEST_v2_rc2.md), rc4 파일 로드판은 [archive/COMPANY_TEST_rc4.md](COMPANY_TEST_rc4.md) 에 있다.
+- DB 규칙(롤·시간대·카메라·AB·회사 Datum·인덱스·속도)은 [D1 §15](../D1_data_schema.md) 에, 지수·마진율 정의는 [D2](../D2_shape_index_spec.md) 에 있다.
 - **DB 계정 비밀번호는 `config\secrets.yaml` 에만 적는다.** 이 문서·sites.yaml·메일·사진·보고 양식에는 적지 않는다.
 - 실데이터 값(측정값)은 보고에 적지 않는다. 형식·건수·소요 시간·화면 문구만 적는다.
 - 회사 로그 파일은 밖으로 가져올 수 없다. 문제가 생기면 **화면 메시지(요청 ID 포함)** 와 **`python -m barshape.diag` 한 줄**을 옮겨 적는다(5절).

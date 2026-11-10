@@ -259,7 +259,7 @@ NG 세그먼트는 지수를 계산해 두지만(진단용), epoch 판정, R1, �
 
 ## 15. DB 입력 — SQL Server `log.BarsData` (v0.5, `barshape/dbsource/`)
 
-계획·결정: [PLAN_v2_db.md](PLAN_v2_db.md). 회사 절차: [COMPANY_TEST.md](COMPANY_TEST.md) v3.
+계획·결정: [PLAN_v2_db.md](PLAN_v2_db.md). 설치·점검: [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md)(시험판 절차: [archive/COMPANY_TEST_v5_rc6.md](archive/COMPANY_TEST_v5_rc6.md)).
 부산 실측(2026-11-06, SQL Server 2019)으로 rc3 에서 규칙을 다시 정했다. 측정값은 저장소에 두지 않는다.
 
 ### 15-1. 사이트 설정·보안·점검
