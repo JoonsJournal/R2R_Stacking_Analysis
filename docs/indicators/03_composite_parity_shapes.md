@@ -196,7 +196,7 @@ Datum(처음 20층)만으로 본 엇갈림 오차다. bar 전체로 본 F-1 과 
 ### Claude Code 대조용 프롬프트
 
 ```
-docs/ 에 지표 설명서 3개(지표설명_1·2·3.md)를 넣었다. 이 문서의 모든 수식·상수·단위·부호를 실제 코드(barshape/core.py·indices·margin·reference·pooling, settings.json, display.json)와 D2 에 대조해 줘. 코드는 고치지 말고 문서만 고친다.
+docs/ 에 지표 설명서 3개(docs/indicators/01~03)를 넣었다. 이 문서의 모든 수식·상수·단위·부호를 실제 코드(barshape/core.py·indices·margin·reference·pooling, settings.json, display.json)와 D2 에 대조해 줘. 코드는 고치지 말고 문서만 고친다.
 1) 본문의 [코드 확인]·[확인필요] 표시와 3/3 문서 I 절의 12개 항목을 하나씩 확인해 실제 값·식으로 바꾸고 표시를 지워. 코드와 다른 서술은 코드 기준으로 고치고, 고친 곳을 표로 보고(문서 위치 / 원래 서술 / 실제 / 근거 파일:줄).
 2) 카메라 4·5·6대 각각에 대해 층 단위 분해(t·θ·γ·s·잔차)와 Overlap·마진율이 문서 서술대로인지 합성 입력으로 수치 확인(닫힌 해 = 최소자승 해, 가운데 카메라가 s_y 에 영향 없음, 자유도 2/4/6).
 3) GLOSSARY 용어와 다른 표현이 있으면 맞추고, 화면 라벨과 지수 이름이 일치하는지 확인.
