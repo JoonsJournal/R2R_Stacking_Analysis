@@ -267,6 +267,19 @@ rc1·rc2:
 - 검사: pytest 383 통과·1 건너뜀(DB 포함, `test_consistency` 녹색), vitest 88, e2e 190 통과·2 건너뜀. CI 평소 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42632944272 · 릴리스 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/42633521600
 - 스크린샷: `screenshots/17_parity_bar_odd.jpg`·`18_parity_heatmap_odd.jpg`·`19_bar_tools_right_front.jpg`·`20_bar_cam_lines_6_all.jpg`
 
+## 오늘(2026-11-11) 한 일 — M0 (v0.5.0 정식 릴리스·브랜치 정리)
+
+| 커밋·대상 | 내용 |
+|---|---|
+| `a692e1b`·`a3fe316`·`05af238` | v0.5.0 문서: CHANGELOG.md, OPERATIONS_CHECK.md(COMPANY_TEST v5 → archive), README 현재 버전 표, PLAN_v0.6.0.md, STATUS |
+| `1dc56ad` | main 병합 "Release v0.5.0"(--no-ff, 충돌 없음) = 태그 `v0.5.0`. 릴리스 Latest, `bundle/v0.5.0` = `8610d31` |
+| `cac6038`·`003c706` | feat/v0.6: `docs/indicators/01~03`(지표 설명서 초안, 코드 대조 전) |
+| `0991d70`·`db8305e` | STATUS: 릴리스 기록, 브랜치 정리 |
+| 정리 | 집 데이터셋·캐시를 원래 폴더 `data/` 로 옮김(목록 7개 확인). worktree `_datum`, feat/db-source·cache·roll-matrix·datum-ui, bundle rc2~rc5 삭제 |
+
+- 검사(main): pytest 383(DB 포함, test_consistency 녹색)·vitest 88·tsc·lint·build·e2e 190. CI 평소·릴리스·feat/v0.6 모두 녹색.
+- 서버·Docker 는 꺼 둠.
+
 ## 남은 일 / 다음에 할 것
 
 **지금 순서 (2026-11-11, v0.5.0 이후)**
@@ -326,7 +339,7 @@ rc1·rc2:
 
 ## 다시 시작할 때
 
-**v0.6 작업(원래 폴더 `~/Developer/R2R_Stacking_Analysis`, 브랜치 `feat/v0.6`)**
+**v0.6 작업(원래 폴더 `~/Developer/R2R_Stacking_Analysis`, 브랜치 `feat/v0.6`, worktree 는 이것 하나)**
 
 ```bash
 docker start r2r-mssql r2r-mssql19          # 테스트 DB :11433 (2022) / :11434 (2019) — 중지만 했으므로 시드 그대로
@@ -334,7 +347,9 @@ cd ~/Developer/R2R_Stacking_Analysis && git pull   # feat/v0.6
 make install && make test && make e2e
 ```
 
-- 첫 요청 예: "docs/STATUS.md 와 docs/PLAN_v0.6.0.md 를 읽고 v0.6.0-rc1 작업을 시작해 줘".
+- **다음 = v0.6.0-rc1** (작업 11/11 저녁, 회사 확인 11/12 오전) — PLAN_v0.6.0.md 7.1: H1·H2 Grade 품질 지표(bar·롤·설비) → H3·H4 ② 등급 줄무늬·설비 행 등급 분포·정렬 기본값 → H5~H7 ③ 기본 = 최종 등급·층 등급 띠·롤별 분포 막대 → H10·H12 층 히트맵 "층 등급"·등급 색·범례 통일 → 여유 A1·A2. M0 는 끝.
+- 서버·Docker 는 꺼져 있다(2026-11-11). 서버는 `make serve`(:8010/:8011), 비밀번호는 `docker/.env` 에서 환경변수로만.
+- 첫 요청 예: "docs/STATUS.md 와 docs/PLAN_v0.6.0.md 를 읽고 v0.6.0-rc1 작업을 시작해 줘 (계획 먼저)".
 - 집 데이터셋 7개는 이 폴더의 `data/` 에 있다(2026-11-11 worktree 에서 옮김: `rc5-집-1h` d900e6aed3, `rc5-집-작은시드` 4e9277c14a, 옛 `집-비교-1h` 35b0686351·9aa166fb84("다시 로드 필요"), 파일 3개). 서버 캐시 `data/cache/` 도 함께.
 - 브랜치 정리(2026-11-11): feat/db-source·feat/cache·feat/roll-matrix·feat/datum-ui(로컬·원격)와 worktree `../R2R_Stacking_Analysis_datum`, bundle/v0.5.0-rc2~rc5 삭제. 남은 것: main, feat/v0.6, bundle/v0.5.0, bundle/v0.5.0-rc6, 태그 rc1~rc6·v0.5.0.
 
