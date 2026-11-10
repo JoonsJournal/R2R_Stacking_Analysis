@@ -4,6 +4,10 @@ Per csv: parsed identity (equipment, product, file time, bar), format, encoding,
 row order, active FP channels, segments, DX/DY ranges, even−odd median difference vs design,
 noise estimates and the single-bar Scale-profile detection limit at that noise. Ends with a
 summary per equipment × product (cycle time, idle gaps between bars for the roll threshold).
+--header / --rows print the raw-format diagnosis instead (first bytes, BOMs, delimiter, every
+header name with hidden characters and the internal column it maps to; data-row count, field counts
+per row, first rows, numeric conversion per column, StackTime format). They read with the same
+functions as the loader (formats.decode_text / read_rows / map_header).
 Nothing is written or sent anywhere.
 """
 
@@ -134,24 +138,119 @@ def _row_for(name: str, data: bytes | None, note: str, noms: dict) -> dict:
     return row
 
 
-def inspect_paths(paths: list[Path], meta_dir: Path = DEFAULT_META) -> list[dict]:
-    noms = nominal.load_dir(meta_dir)
-    rows = []
+def iter_files(paths: list[Path]):
+    """(name, bytes or None, note) for every csv in the given files / folders / zips (in memory)."""
     for p in paths:
         p = Path(p)
         if p.is_dir():
-            rows += inspect_paths(sorted(x for x in p.rglob("*") if x.is_file()), meta_dir)
-            continue
-        if formats.is_container(p.name):
-            for member, data, note in formats.walk_zip(p.read_bytes(), f"{p.name}!/"):
-                rows.append(_row_for(member, data, note, noms))
+            yield from iter_files(sorted(x for x in p.rglob("*") if x.is_file()))
+        elif formats.is_container(p.name):
+            yield from formats.walk_zip(p.read_bytes(), f"{p.name}!/")
         elif p.suffix.lower() == ".csv":
-            rows.append(_row_for(p.name, p.read_bytes(), "", noms))
+            yield p.name, p.read_bytes(), ""
         else:
-            row = _blank(p.name)
-            row["note"] = "무시: csv/zip 아님"
+            yield p.name, None, "무시: csv/zip 아님"
+
+
+def inspect_paths(paths: list[Path], meta_dir: Path = DEFAULT_META) -> list[dict]:
+    noms = nominal.load_dir(meta_dir)
+    rows = []
+    for name, data, note in iter_files(paths):
+        if data is None and note == "무시: csv/zip 아님":
+            row = _blank(name)
+            row["note"] = note
             rows.append(row)
+        else:
+            rows.append(_row_for(name, data, note, noms))
     return rows
+
+
+# ---------------------------------------------------------------- raw-format diagnosis (--header / --rows)
+
+def _spec_for(name: str):
+    hit = formats.match_name(name.split("!/")[-1].rsplit("/", 1)[-1])
+    return hit[0] if hit else formats.formats()["stacker_fpvalue_v1"]
+
+
+def header_report(name: str, data: bytes) -> str:
+    """First bytes, BOMs, delimiter, and each header name → internal column (hidden characters shown)."""
+    spec = _spec_for(name)
+    out = [f"== {name}", f"  포맷: {spec.name}{'' if formats.match_name(name.split('/')[-1].split('!/')[-1]) else ' (파일명 규칙 불일치 — 이 포맷으로 가정)'}",
+           f"  첫 16바이트: {data[:16].hex(' ')}"]
+    try:
+        text, enc, n_bom = formats.decode_text(data, spec.encodings)
+    except formats.QuarantineError as e:
+        return "\n".join([*out, f"  [오류] {e}"])
+    first = text.splitlines()[0] if text else ""
+    delim = max([",", ";", "\t"], key=first.count)
+    out += [f"  BOM {n_bom}개 · 인코딩 {enc} · 구분자 {delim!r} (쉼표 {first.count(',')}, 세미콜론 {first.count(';')}, 탭 {first.count(chr(9))})"]
+    # names as they are in the file (leading BOMs kept, so the first name shows them) …
+    raw_text = data.decode("utf-8" if enc == "utf-8-sig" else enc, errors="replace")
+    raw_rows = formats.read_rows(raw_text)
+    names = raw_rows[0] if raw_rows else []
+    # … matched exactly as the loader does (normalize_header drops them)
+    idx, missing, unknown = formats.map_header(spec, names)
+    by_col = {j: k for k, j in idx.items()}
+    out.append(f"  {'#':>3}  {'실제 이름(repr)':<28} {'내부 이름':<10} {'숨은 문자':<16} 판정")
+    for j, n in enumerate(names):
+        hidden = ",".join(f"U+{ord(c):04X}" for c in n if c in formats.INVISIBLE or (not c.isprintable()) or c == "\u00a0")
+        status = "OK" if j in by_col else ("빈 이름" if not n.strip() else "다름(알 수 없는 컬럼)")
+        out.append(f"  {j:>3}  {formats.show(n):<28} {by_col.get(j, '-'):<10} {hidden or '-':<16} {status}")
+    out.append("  필수 컬럼: " + ("모두 있음" if not missing else "없음 → " + ", ".join(missing)))
+    return "\n".join(out)
+
+
+def rows_report(name: str, data: bytes) -> str:
+    """Data-row count, field counts, first rows, numeric conversion per column, StackTime format."""
+    spec = _spec_for(name)
+    out = [f"== {name}"]
+    try:
+        text, enc, _ = formats.decode_text(data, spec.encodings)
+    except formats.QuarantineError as e:
+        return "\n".join([*out, f"  [오류] {e}"])
+    rows = formats.read_rows(text)
+    names = rows[0] if rows else []
+    while names and not names[-1].strip():
+        names = names[:-1]
+    body = [r for r in rows[1:] if any(c.strip() for c in r)]
+    widths = Counter(len(r) for r in body)
+    out.append(f"  데이터 행 {len(body)}개 (빈 행 {len(rows) - 1 - len(body)}개) · 헤더 필드 {len(names)}개 · "
+               "행 필드 수 " + ", ".join(f"{w}개×{n}" for w, n in sorted(widths.items())))
+    extra = sum(n for w, n in widths.items() if w > len(names))
+    if extra:
+        tail_empty = sum(1 for r in body if len(r) > len(names) and not any(c.strip() for c in r[len(names):]))
+        out.append(f"  ※ 헤더보다 필드가 많은 행 {extra}개 (그중 끝이 빈 필드뿐 = 행 끝 쉼표 {tail_empty}개) — 로더는 끝 빈 필드를 무시")
+    for r in body[:3]:
+        out.append(f"  원문: {','.join(r)[:160]}")
+    idx, missing, _ = formats.map_header(spec, names)
+    for k, j in sorted(idx.items(), key=lambda kv: kv[1]):
+        vals = [r[j].strip() if j < len(r) else "" for r in body]
+        if k in ("grade",):
+            continue
+        if k == "time":
+            fmt_name = "-"
+            for cand in spec.get("time_formats") or []:
+                try:
+                    formats.parse_time(__import__("pandas").Series(vals), [cand])
+                    fmt_name = cand["name"]
+                    break
+                except formats.QuarantineError:
+                    continue
+            out.append(f"  {names[j]!s:<12} 시각 원문 예 {vals[0]!r} → 형식 {fmt_name}")
+            continue
+        ok = sum(1 for v in vals if _is_num(v))
+        out.append(f"  {names[j]!s:<12} 숫자 변환 {ok}/{len(vals)}{'' if ok == len(vals) else ' ← 실패 예 ' + repr(next(v for v in vals if not _is_num(v)))}")
+    if missing:
+        out.append("  필수 컬럼 없음: " + ", ".join(missing))
+    return "\n".join(out)
+
+
+def _is_num(v: str) -> bool:
+    try:
+        float(v)
+        return True
+    except ValueError:
+        return False
 
 
 def _med(xs) -> float:
@@ -215,7 +314,7 @@ def _kv(d: dict) -> str:
 def format_summary(groups: list[dict], rows: list[dict]) -> str:
     n_q = sum(1 for r in rows if r["note"].startswith(("격리", "차단", "zip")))
     n_i = sum(1 for r in rows if r["note"].startswith("무시"))
-    lines = ["", "== 요약 (설비 × 품번, 유효 세그먼트 기준) ==",
+    lines = ["", "== 요약 (설비 × 모델, 유효 세그먼트 기준) ==",
              f"항목 {len(rows)}개 · 파싱 {sum(1 for r in rows if r.get('_stats'))} · 격리·차단 {n_q} · 무시 {n_i}"
              " (중복 판정 전 — 같은 파일이 zip·csv 로 두 번 있으면 두 번 센다)"]
     for g in groups:
@@ -237,12 +336,27 @@ def format_summary(groups: list[dict], rows: list[dict]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for s in (sys.stdout, sys.stderr):  # a cp1252/cp949 console must not crash on Korean or symbols
+        s.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(prog="python -m barshape.inspect", description=__doc__.splitlines()[0])
     ap.add_argument("paths", nargs="+", type=Path, help="zip / csv files or folders")
     ap.add_argument("--meta", type=Path, default=DEFAULT_META, help="meta dir with pattern_nominal/")
     ap.add_argument("--summary-only", action="store_true", help="only the summary per equipment × product")
     ap.add_argument("--long", action="store_true", help="one 'column : value' block per file instead of a table")
+    ap.add_argument("--header", action="store_true", help="raw header diagnosis per file (bytes, BOM, names, hidden characters)")
+    ap.add_argument("--rows", action="store_true", help="raw data-row diagnosis per file (field counts, numbers, StackTime)")
     args = ap.parse_args(argv)
+    if args.header or args.rows:
+        for name, data, note in iter_files(args.paths):
+            if data is None:
+                print(f"== {name}\n  {note}")
+                continue
+            if args.header:
+                print(header_report(name, data))
+            if args.rows:
+                print(rows_report(name, data))
+        print("\n(읽기 전용: 파일을 저장하거나 전송하지 않음)")
+        return 0
     rows = inspect_paths(args.paths, args.meta)
     if not args.summary_only:
         print(format_long(rows) if args.long else format_table(rows))

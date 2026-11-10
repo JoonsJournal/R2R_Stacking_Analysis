@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 
@@ -19,6 +21,88 @@ def r0_median(fp: np.ndarray) -> np.ndarray:
 def r0_early(fp: np.ndarray, n: int = 20) -> np.ndarray:
     """R0'_i: median of the first n layers (for 'how far did it drift while stacking')."""
     return np.median(fp[: max(1, n)], axis=0)
+
+
+# The calculation reference (D2 §2.1): the company Datum only — per corner, the mean of the odd and of
+# the even layers among layers 1…N. It is a constant per corner and parity, so the reference-invariant
+# indices (indices.REFERENCE_INVARIANT) do not depend on N. The references of rc3 and before (median =
+# bar median, mean = layers 1…N, raw = vs layer 1, early = median of the first N) are read as datum.
+REFERENCE_KINDS = ("datum",)
+LEGACY_REFS = ("median", "mean", "raw", "early")
+DATUM_N = 20  # company Datum: layers 1…20, odd and even averaged apart (10 each)
+DATUM_N_MIN, DATUM_N_MAX = 4, 100
+
+
+def normalize_ref(kind: str | None) -> str:
+    """Saved URLs / browser settings / view_settings.json of rc3 may hold an older reference → datum."""
+    if kind is None or kind in REFERENCE_KINDS or kind in LEGACY_REFS:
+        return "datum"
+    raise ValueError(kind)
+
+
+def datum_n(n: int | None) -> int:
+    """N of the Datum: default 20, even (an odd N goes down by one), 4…100."""
+    if n is None:
+        return DATUM_N
+    n = int(n) - int(n) % 2
+    return max(DATUM_N_MIN, min(DATUM_N_MAX, n))
+
+
+def reference_n(kind: str, n: int | None, n_layers: int | None = None) -> int:
+    """Layers 1…N behind the Datum (n_layers is not used: a short bar just has fewer layers there)."""
+    normalize_ref(kind)
+    return datum_n(n)
+
+
+def odd_of(layer_idx: np.ndarray, odd: np.ndarray | None = None) -> np.ndarray:
+    """The odd / even layers: the normalised odd column (LAYER_NAME first, else LAYER_NO — D1 §15), or the
+    layer numbers' parity when a source has none (files, datasets loaded before rc5)."""
+    return np.asarray(layer_idx) % 2 == 1 if odd is None else np.asarray(odd, dtype=bool)
+
+
+def datum_parts(d: np.ndarray, layer_idx: np.ndarray, n: int | None = None,
+                odd: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, int, int]:
+    """Company Datum: per corner, the mean of the odd layers among layers 1…N (N = 20 → 1, 3, …, 19) and of
+    the even ones (2, 4, …, 20). (odd mean (1, m, 2), even mean (1, m, 2), n odd, n even) — layers that
+    are missing (camera off at the start, a short bar) are just not there; NaN values (camera off) are
+    left out per corner."""
+    m = datum_n(n)
+    li = np.asarray(layer_idx)
+    first = li <= m
+    o = odd_of(li, odd)
+    odd, even = first & o, first & ~o
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # an all-NaN point (camera off): its Datum is NaN
+        mo = np.nanmean(d[odd], axis=0, keepdims=True) if odd.any() else np.zeros((1, *d.shape[1:]))
+        me = np.nanmean(d[even], axis=0, keepdims=True) if even.any() else np.zeros((1, *d.shape[1:]))
+    return mo, me, int(odd.sum()), int(even.sum())
+
+
+def datum_info(d: np.ndarray, layer_idx: np.ndarray, design: bool, n: int | None = None,
+               odd: np.ndarray | None = None) -> dict:
+    """Layers behind the Datum, whether it is stable (N/2 odd and N/2 even) and the deviation from
+    the design stagger = (even Datum − odd Datum) of d, where d already has the design stagger removed
+    (pattern_nominal offset, or AB_STACK for the DB) — None when the bar has no design value."""
+    mo, me, no, ne = datum_parts(d, layer_idx, n, odd)
+    half = datum_n(n) // 2
+    dev = (me - mo)[0] if design else None
+    return {"n": datum_n(n), "odd": no, "even": ne, "unstable": no < half or ne < half,
+            "deviation_um": None if dev is None else [[round(float(v), 3) for v in c] for c in dev],
+            "deviation_mean_um": None if dev is None else [round(float(np.nanmean(dev[:, 0])), 3),
+                                                          round(float(np.nanmean(dev[:, 1])), 3)]}
+
+
+def reference_shift(d: np.ndarray, kind: str = "datum", n: int | None = None,
+                    layer_idx: np.ndarray | None = None, odd: np.ndarray | None = None) -> np.ndarray:
+    """Per-corner constant per parity so that d − c is the displacement from the company Datum, for
+    d = FP′ − R0 (bar-median displacements, design offset already removed): each layer minus the Datum
+    of its own parity — shape (n_layers, 4, 2). The stagger between odd and even layers is absorbed by the
+    two Datums, so the result is the same whether or not the design stagger was removed first."""
+    normalize_ref(kind)
+    if layer_idx is None:
+        raise ValueError("datum needs the layer numbers (odd / even)")
+    mo, me, _, _ = datum_parts(d, layer_idx, n, odd)
+    return np.where(odd_of(layer_idx, odd)[:, None, None], mo, me)
 
 
 def displacement(fp: np.ndarray, ref: np.ndarray) -> np.ndarray:

@@ -29,6 +29,18 @@ class BarSeries:
     segment: tuple  # (product, epoch_id, roll_id): windows never cross segments
     layer_idx: np.ndarray
     series: dict  # name -> per-layer array (same order as layer_idx)
+    odd: np.ndarray | None = None  # the normalised odd column (D4), None = the layer numbers' parity
+
+
+def mean_odd(bars: list[BarSeries], grid: np.ndarray) -> np.ndarray:
+    """Odd layers of the common grid: the bars' odd column at each layer number (majority), else the parity."""
+    votes, n = np.zeros(len(grid)), np.zeros(len(grid))
+    for b in bars:
+        o = np.asarray(b.layer_idx) % 2 == 1 if b.odd is None else np.asarray(b.odd, dtype=bool)
+        at = np.searchsorted(grid, b.layer_idx)
+        np.add.at(votes, at, o.astype(float))
+        np.add.at(n, at, 1.0)
+    return np.where(n > 0, votes > n / 2, grid % 2 == 1)
 
 
 def mean_profile(bars: list[BarSeries]) -> tuple[np.ndarray, dict]:
@@ -48,7 +60,7 @@ def pooled_index(bars: list[BarSeries], metric: str, pitch_mm: float = 10.0) -> 
     key, scale, _ = POOLED_METRICS[metric]
     z, s = mean_profile(bars)
     if metric in ("tilt", "bow"):
-        f = indices.centre_indices(z, s["tx"], s["ty"], pitch_mm)
+        f = indices.centre_indices(z, s["tx"], s["ty"], pitch_mm, mean_odd(bars, z))
     else:
         f = indices.scale_indices(z, s["sx"], s["sy"], s["theta"], s["gamma"])
     lab = indices.thresholds()["labels"]

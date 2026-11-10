@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Bar 3D 뷰</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F5FBF}a:hover{color:#174A97}
+</style>
+</helmet>
+<div style="font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1C1F24; background: #F4F5F7; min-height: 960px; display: flex; flex-direction: column; font-size: 13px">
+
+  <header style="height: 56px; background: #FFFFFF; border-bottom: 1px solid #D9DCE1; display: flex; align-items: center; gap: 16px; padding: 0 20px; flex-wrap: wrap">
+    <div style="font-weight: 700; font-size: 15px">R2R Bar Shape Analyzer</div>
+    <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0">
+      <label for="eq" style="color: #5B6470">설비</label>
+      <select id="eq" style="height: 32px; border: 1px solid #D9DCE1; border-radius: 6px; padding: 0 8px; background: #FFFFFF"><option>EQ01</option></select>
+      <span style="color: #5B6470">›</span>
+      <label for="roll" style="color: #5B6470">롤</label>
+      <select id="roll" style="height: 32px; border: 1px solid #D9DCE1; border-radius: 6px; padding: 0 8px; background: #FFFFFF"><option>R240101A</option></select>
+      <span style="color: #5B6470">›</span>
+      <label for="bar" style="color: #5B6470">Bar</label>
+      <select id="bar" style="height: 32px; border: 1px solid #D9DCE1; border-radius: 6px; padding: 0 8px; background: #FFFFFF"><option>#37 (층 600)</option></select>
+    </div>
+    <span style="background: #FFF4E5; color: #8A4B00; border: 1px solid #F0C88A; border-radius: 999px; padding: 4px 10px; font-weight: 500">XY 오차 ×200 과장</span>
+    <span style="background: #EEF0F3; color: #5B6470; border-radius: 999px; padding: 4px 10px">데모 데이터</span>
+    <button type="button" style="height: 32px; border: 1px solid #D9DCE1; border-radius: 6px; background: #FFFFFF; padding: 0 12px">내보내기</button>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+
+    <nav aria-label="분석 단계" style="width: 220px; background: #FFFFFF; border-right: 1px solid #D9DCE1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px">
+      <div style="color: #5B6470; font-size: 11px; padding: 4px 8px">분석 단계</div>
+      <a href="Main.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">1</span>데이터 로드</a>
+      <a href="Roll.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">2</span>롤 보기</a>
+      <a href="Main.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; background: #E8EFFB; color: #174A97; font-weight: 700; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #1F5FBF; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">3</span>Bar 보기 (3D)</a>
+      <a href="Compare.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">4</span>설비 비교</a>
+      <a href="Cause.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">5</span>원인 탐색</a>
+      <a href="Monitor.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">6</span>모니터링</a>
+      <div style="margin-top: auto; padding: 12px 8px; border-top: 1px solid #D9DCE1; color: #5B6470; font-size: 11px">색 규칙 · Tilt 주황 / Bow 보라 / Zigzag 청록 / Scale 녹색 / 측정의심 회색</div>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+
+        <section aria-label="3D 뷰포트" style="grid-column: span 2; background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; display: flex; flex-direction: column; min-height: 520px">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #EEF0F3">
+            <span style="font-weight: 700">3D Bar 뷰</span>
+            <span style="color: #5B6470">Bar #37 · 600층 · 2026-10-29 08:12</span>
+            <div style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap">
+              <button type="button" style="height: 30px; border: 1px solid #D9DCE1; border-radius: 6px; background: #FFFFFF; padding: 0 10px">정면</button>
+              <button type="button" style="height: 30px; border: 1px solid #D9DCE1; border-radius: 6px; background: #FFFFFF; padding: 0 10px">측면</button>
+              <button type="button" style="height: 30px; border: 1px solid #D9DCE1; border-radius: 6px; background: #FFFFFF; padding: 0 10px">상면</button>
+              <button type="button" style="height: 30px; border: 1px solid #1F5FBF; border-radius: 6px; background: #E8EFFB; color: #174A97; padding: 0 10px">등각</button>
+              <label for="cmap" style="color: #5B6470; align-self: center">색 =</label>
+              <select id="cmap" style="height: 30px; border: 1px solid #D9DCE1; border-radius: 6px; padding: 0 8px; background: #FFFFFF"><option>층 중심 오차 |t|</option><option>배율 s</option><option>회전 θ</option><option>잔차</option></select>
+            </div>
+          </div>
+
+          <div style="flex: 1 1 auto; position: relative; background: #FAFBFC; display: flex; align-items: center; justify-content: center; padding: 12px">
+            <svg viewBox="0 0 620 400" style="width: 100%; max-width: 620px; height: auto" role="img" aria-label="적층 bar의 3D 재구성: 층이 위로 갈수록 오른쪽으로 기울고 중간층이 좁은 호리병 형상, 점선은 이상 직육면체">
+              <g stroke="#9AA3AE" stroke-dasharray="5 4" fill="none" stroke-width="1.2">
+                <path d="M150 340 L390 340 L470 290 L230 290 Z"></path>
+                <path d="M150 90 L390 90 L470 40 L230 40 Z"></path>
+                <path d="M150 90 L150 340 M390 90 L390 340 M470 40 L470 290 M230 40 L230 290"></path>
+              </g>
+              <g stroke-width="0.8">
+                <path d="M150 340 L390 340 L470 290 L230 290 Z" fill="#CFE0F7" stroke="#8FB0E2"></path>
+                <path d="M158 320 L396 320 L476 270 L238 270 Z" fill="#C6DAF4" stroke="#8FB0E2"></path>
+                <path d="M166 300 L401 300 L481 250 L246 250 Z" fill="#BDD3F0" stroke="#8FB0E2"></path>
+                <path d="M174 280 L406 280 L486 230 L254 230 Z" fill="#B3CCED" stroke="#8FB0E2"></path>
+                <path d="M183 260 L409 260 L489 210 L263 210 Z" fill="#A9C4E8" stroke="#8FB0E2"></path>
+                <path d="M192 240 L412 240 L492 190 L272 190 Z" fill="#9FBDE4" stroke="#8FB0E2"></path>
+                <path d="M201 220 L415 220 L495 170 L281 170 Z" fill="#95B5DF" stroke="#8FB0E2"></path>
+                <path d="M210 200 L420 200 L500 150 L290 150 Z" fill="#8BADDB" stroke="#8FB0E2"></path>
+                <path d="M219 180 L427 180 L507 130 L299 130 Z" fill="#E9B27E" stroke="#C98B4A"></path>
+                <path d="M228 160 L436 160 L516 110 L308 110 Z" fill="#E2A465" stroke="#C98B4A"></path>
+                <path d="M237 140 L446 140 L526 90 L317 90 Z" fill="#DB964D" stroke="#C98B4A"></path>
+                <path d="M246 120 L456 120 L536 70 L326 70 Z" fill="#D48835" stroke="#C98B4A"></path>
+                <path d="M255 100 L466 100 L546 50 L336 50 Z" fill="#CC7A1E" stroke="#C98B4A"></path>
+              </g>
+              <g stroke="#C25E00" stroke-width="1.5" fill="none">
+                <path d="M150 340 L255 100"></path>
+                <path d="M390 340 L466 100"></path>
+                <path d="M470 290 L546 50"></path>
+                <path d="M230 290 L336 50"></path>
+              </g>
+              <g font-family="Noto Sans KR, system-ui, sans-serif" font-size="11" fill="#5B6470">
+                <text x="20" y="60">z = 600층</text>
+                <text x="20" y="345">z = 1층</text>
+                <text x="470" y="385">점선 = 이상 직육면체</text>
+                <text x="20" y="385">주황 선 = 4 모서리 기둥 궤적</text>
+              </g>
+              <g>
+                <rect x="580" y="60" width="14" height="260" fill="#CFE0F7"></rect>
+                <rect x="580" y="60" width="14" height="110" fill="#D48835"></rect>
+                <text x="565" y="52" font-size="10" fill="#5B6470" font-family="system-ui">|t| µm</text>
+                <text x="598" y="66" font-size="10" fill="#5B6470" font-family="system-ui">40</text>
+                <text x="598" y="322" font-size="10" fill="#5B6470" font-family="system-ui">0</text>
+              </g>
+            </svg>
+            <div style="position: absolute; right: 16px; top: 16px; background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 6px; padding: 8px 10px; font-size: 11px; color: #5B6470; display: flex; flex-direction: column; gap: 4px">
+              <span>마우스: 회전 / 휠: 줌 / 우클릭: 이동</span>
+              <span>층 호버 → 툴팁, 클릭 → 우측 4점 확대</span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid #EEF0F3">
+            <button type="button" aria-label="적층 애니메이션 재생" style="width: 36px; height: 36px; border: 1px solid #1F5FBF; border-radius: 999px; background: #1F5FBF; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 2 L12 7 L3 12 Z" fill="#FFFFFF"></path></svg>
+            </button>
+            <label for="prog" style="color: #5B6470">적층 재생</label>
+            <input id="prog" type="range" min="1" max="600" value="600" style="flex: 1 1 200px">
+            <span style="color: #5B6470">600 / 600 층</span>
+            <label for="speed" style="color: #5B6470">속도</label>
+            <select id="speed" style="height: 30px; border: 1px solid #D9DCE1; border-radius: 6px; padding: 0 8px; background: #FFFFFF"><option>×10</option></select>
+            <label for="clip" style="color: #5B6470">단면(층 범위)</label>
+            <input id="clip" type="range" min="1" max="600" value="600" style="width: 120px">
+            <label for="exag" style="color: #5B6470">과장</label>
+            <input id="exag" type="range" min="1" max="500" value="200" style="width: 100px">
+          </div>
+        </section>
+
+        <aside aria-label="형상 지수 카드" style="display: flex; flex-direction: column; gap: 10px">
+          <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; align-items: center; gap: 12px">
+            <div style="width: 48px; height: 48px; border-radius: 8px; background: #FFF4E5; display: flex; align-items: center; justify-content: center">
+              <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M6 26 L18 26 L24 4 L12 4 Z" fill="none" stroke="#C25E00" stroke-width="2"></path></svg>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+              <span style="color: #5B6470; font-size: 11px">형상 유형</span>
+              <span style="font-weight: 700; font-size: 15px">경사 + 호리병 (복합)</span>
+              <span style="color: #5B6470; font-size: 11px">BSI 2.8 · 주의</span>
+            </div>
+            <span style="margin-left: auto; background: #FFF4E5; color: #8A4B00; border-radius: 999px; padding: 3px 9px; font-weight: 500; font-size: 11px">주의</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-top: 3px solid #C25E00; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
+              <span style="color: #5B6470; font-size: 11px">Tilt (경사)</span>
+              <span style="font-weight: 700; font-size: 20px">12.4 <span style="font-size: 11px; font-weight: 400; color: #5B6470">µm/100층</span></span>
+              <span style="color: #5B6470; font-size: 11px">방향 +MD 38°</span>
+            </div>
+            <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-top: 3px solid #6B3FA0; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
+              <span style="color: #5B6470; font-size: 11px">Bow (휨)</span>
+              <span style="font-weight: 700; font-size: 20px">3.1 <span style="font-size: 11px; font-weight: 400; color: #5B6470">µm</span></span>
+              <span style="color: #5B6470; font-size: 11px">중간층 최대 편차</span>
+            </div>
+            <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-top: 3px solid #0F766E; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
+              <span style="color: #5B6470; font-size: 11px">Zigzag</span>
+              <span style="font-weight: 700; font-size: 20px">0.08</span>
+              <span style="color: #5B6470; font-size: 11px">lag-1 자기상관 −0.05</span>
+            </div>
+            <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-top: 3px solid #2E7D32; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
+              <span style="color: #5B6470; font-size: 11px">Scale profile</span>
+              <span style="font-weight: 700; font-size: 20px">−35 <span style="font-size: 11px; font-weight: 400; color: #5B6470">ppm</span></span>
+              <span style="color: #5B6470; font-size: 11px">중간층 수축 → 호리병</span>
+            </div>
+            <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-top: 3px solid #1F5FBF; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
+              <span style="color: #5B6470; font-size: 11px">Overlap ratio</span>
+              <span style="font-weight: 700; font-size: 20px">97.2 <span style="font-size: 11px; font-weight: 400; color: #5B6470">%</span></span>
+              <span style="color: #5B6470; font-size: 11px">전층 교집합 / nominal</span>
+            </div>
+            <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-top: 3px solid #6B7280; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
+              <span style="color: #5B6470; font-size: 11px">잔차 r_rms</span>
+              <span style="font-weight: 700; font-size: 20px">1.9 <span style="font-size: 11px; font-weight: 400; color: #5B6470">µm</span></span>
+              <span style="color: #5B6470; font-size: 11px">측정 반복성 1.6 µm</span>
+            </div>
+          </div>
+
+          <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+            <span style="font-weight: 700">선택 층 · 212층 (4점 확대)</span>
+            <svg viewBox="0 0 240 120" style="width: 100%; height: auto" role="img" aria-label="선택 층의 네 피듀셜 마크 실측 위치와 기준 위치 비교">
+              <rect x="40" y="15" width="160" height="90" fill="none" stroke="#9AA3AE" stroke-dasharray="4 3"></rect>
+              <path d="M46 13 L203 20 L199 108 L43 101 Z" fill="none" stroke="#1F5FBF" stroke-width="1.5"></path>
+              <circle cx="46" cy="13" r="3" fill="#1F5FBF"></circle><circle cx="203" cy="20" r="3" fill="#1F5FBF"></circle><circle cx="199" cy="108" r="3" fill="#1F5FBF"></circle><circle cx="43" cy="101" r="3" fill="#1F5FBF"></circle>
+              <text x="4" y="12" font-size="9" fill="#5B6470" font-family="system-ui">F1</text><text x="210" y="24" font-size="9" fill="#5B6470" font-family="system-ui">F2</text><text x="206" y="114" font-size="9" fill="#5B6470" font-family="system-ui">F3</text><text x="6" y="110" font-size="9" fill="#5B6470" font-family="system-ui">F4</text>
+            </svg>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; font-size: 11px; color: #5B6470">
+              <span>t_x +8.2 µm</span><span>t_y −2.1 µm</span><span>θ +14 µrad</span><span>s_x −28 ppm</span><span>γ +6 µrad</span><span>잔차 1.4 µm</span>
+            </div>
+            <a href="Cause.dc.html" style="align-self: flex-start">이 bar의 원인 탐색 →</a>
+          </div>
+        </aside>
+      </div>
+
+      <section aria-label="2D 보조 차트" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+        <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-weight: 700">층 중심 궤적 t_x, t_y vs z</span>
+          <span style="color: #5B6470; font-size: 11px">3D와 커서 동기화 · 추세선 · 변화점</span>
+          <svg viewBox="0 0 360 150" style="width: 100%; height: auto" role="img" aria-label="층 번호에 따른 중심 오차 선그래프. t_x는 우상향 추세, t_y는 거의 평탄">
+            <line x1="30" y1="130" x2="350" y2="130" stroke="#D9DCE1"></line><line x1="30" y1="10" x2="30" y2="130" stroke="#D9DCE1"></line>
+            <polyline points="30,120 70,112 110,106 150,99 190,85 230,78 270,62 310,50 350,40" fill="none" stroke="#C25E00" stroke-width="1.8"></polyline>
+            <line x1="30" y1="121" x2="350" y2="42" stroke="#C25E00" stroke-dasharray="4 3" stroke-width="1"></line>
+            <polyline points="30,100 70,101 110,98 150,102 190,99 230,100 270,97 310,101 350,99" fill="none" stroke="#1F5FBF" stroke-width="1.8"></polyline>
+            <line x1="190" y1="10" x2="190" y2="130" stroke="#6B3FA0" stroke-dasharray="3 3"></line>
+            <text x="194" y="20" font-size="9" fill="#6B3FA0" font-family="system-ui">변화점 212층</text>
+            <text x="300" y="36" font-size="9" fill="#C25E00" font-family="system-ui">t_x</text><text x="300" y="95" font-size="9" fill="#1F5FBF" font-family="system-ui">t_y</text>
+            <text x="330" y="144" font-size="9" fill="#5B6470" font-family="system-ui">z(층)</text>
+          </svg>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-weight: 700">배율 · 회전 프로파일 vs z</span>
+          <span style="color: #5B6470; font-size: 11px">s_x, s_y (ppm) · θ (µrad)</span>
+          <svg viewBox="0 0 360 150" style="width: 100%; height: auto" role="img" aria-label="층 번호에 따른 배율 프로파일. 중간층에서 배율이 낮아지는 호리병 곡선">
+            <line x1="30" y1="130" x2="350" y2="130" stroke="#D9DCE1"></line><line x1="30" y1="10" x2="30" y2="130" stroke="#D9DCE1"></line>
+            <line x1="30" y1="70" x2="350" y2="70" stroke="#EEF0F3"></line>
+            <path d="M30 72 C120 110 260 110 350 70" fill="none" stroke="#2E7D32" stroke-width="1.8"></path>
+            <path d="M30 68 C120 95 260 95 350 66" fill="none" stroke="#2E7D32" stroke-width="1.8" stroke-dasharray="5 3"></path>
+            <polyline points="30,60 110,58 190,55 270,52 350,49" fill="none" stroke="#6B7280" stroke-width="1.4"></polyline>
+            <text x="300" y="100" font-size="9" fill="#2E7D32" font-family="system-ui">s_x / s_y</text><text x="310" y="46" font-size="9" fill="#6B7280" font-family="system-ui">θ</text>
+            <text x="34" y="20" font-size="9" fill="#5B6470" font-family="system-ui">0 ppm 기준선</text>
+          </svg>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-weight: 700">상면 겹침 뷰 · 4점 산포</span>
+          <span style="color: #5B6470; font-size: 11px">진한 영역 = 전층 교집합, 연한 영역 = 합집합</span>
+          <svg viewBox="0 0 360 150" style="width: 100%; height: auto" role="img" aria-label="전 층 사각형을 겹친 상면도. 교집합 영역과 합집합 영역, 모서리별 점 구름">
+            <rect x="70" y="20" width="220" height="110" fill="#E8EFFB" stroke="none"></rect>
+            <rect x="92" y="32" width="176" height="86" fill="#9FBDE4" stroke="none"></rect>
+            <rect x="80" y="25" width="200" height="100" fill="none" stroke="#9AA3AE" stroke-dasharray="4 3"></rect>
+            <g fill="#C25E00" opacity="0.7"><circle cx="72" cy="22" r="2"></circle><circle cx="76" cy="26" r="2"></circle><circle cx="81" cy="24" r="2"></circle><circle cx="86" cy="29" r="2"></circle><circle cx="90" cy="31" r="2"></circle></g>
+            <g fill="#0F766E" opacity="0.7"><circle cx="268" cy="22" r="2"></circle><circle cx="274" cy="27" r="2"></circle><circle cx="280" cy="25" r="2"></circle><circle cx="285" cy="30" r="2"></circle><circle cx="289" cy="33" r="2"></circle></g>
+            <g fill="#6B3FA0" opacity="0.7"><circle cx="270" cy="118" r="2"></circle><circle cx="276" cy="122" r="2"></circle><circle cx="281" cy="120" r="2"></circle><circle cx="286" cy="126" r="2"></circle><circle cx="290" cy="128" r="2"></circle></g>
+            <g fill="#2E7D32" opacity="0.7"><circle cx="72" cy="128" r="2"></circle><circle cx="77" cy="124" r="2"></circle><circle cx="82" cy="126" r="2"></circle><circle cx="87" cy="121" r="2"></circle><circle cx="92" cy="118" r="2"></circle></g>
+            <text x="150" y="80" font-size="10" fill="#174A97" font-family="system-ui">Overlap 97.2%</text>
+          </svg>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1F5FBF"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#1F5FBF' };
+  }
+}
+</script>
+</body>
+</html>

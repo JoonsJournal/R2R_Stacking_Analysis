@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { formLoadedInto } from '../lib/dbForm';
+import { store, stored, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
+import { STALL_S, useStall } from '../lib/stall';
 import { useUI } from '../store';
 import { period } from '../lib/format';
 
@@ -18,24 +21,39 @@ export function LoadModal() {
   const job = useUI((s) => s.loadJob);
   const set = useUI((s) => s.set);
   const bump = useUI((s) => s.bumpDataset);
-  const nav = useNavigate();
+  const nav = useAppNav();
+  const loc = useLocation();
   const [snap, setSnap] = useState<JobSnapshot | null>(null);
   const [logs, setLogs] = useState<JobLog[]>([]);
   const logBox = useRef<HTMLDivElement>(null);
   const finished = snap != null && ['done', 'failed', 'cancelled'].includes(snap.status);
+  const awayAtDone = useRef(false); // minimised when it finished: the viewer is elsewhere — no automatic move
 
   useEffect(() => {
     if (!job) return;
     setSnap(null);
     setLogs([]);
+    awayAtDone.current = false;
     const es = api.loadEvents(job.id);
     es.onmessage = (ev) => {
       const s = JSON.parse(ev.data) as JobSnapshot;
       setSnap(s);
+      useUI.getState().set({ jobSnap: s });
       if (s.logs.length) setLogs((l) => [...l, ...s.logs]);
       if (['done', 'failed', 'cancelled'].includes(s.status)) {
         es.close();
-        if (s.status === 'done') bump(); // new dataset version → views refetch
+        if (s.status === 'done') {
+          awayAtDone.current = !!useUI.getState().loadJob?.minimized;
+          if (s.source === 'db' && s.site && s.summary?.dataset_id) formLoadedInto(s.site, s.summary.dataset_id); // ① default target
+          bump(); // the dataset list changed → refetch
+          // the uploader goes on with what they loaded (only this browser: others keep their choice)
+          const id = s.summary?.dataset_id;
+          if (id && id !== useUI.getState().dataset) {
+            const q = new URLSearchParams(window.location.search);
+            q.set('dataset', id);
+            nav(`${loc.pathname}?${q}`, { replace: true });
+          }
+        }
       }
     };
     es.onerror = () => es.close();
@@ -43,6 +61,8 @@ export function LoadModal() {
   }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { logBox.current?.scrollTo({ top: logBox.current.scrollHeight }); }, [logs.length]);
+  const running = snap?.status === 'running' || snap?.status === 'queued';
+  const stall = useStall(running ? `${snap?.stage}|${snap?.n}|${snap?.transfer?.rows ?? ''}` : null, running);
 
   if (!job) return null;
   const pct = Math.round(100 * (snap?.progress ?? 0));
@@ -71,8 +91,24 @@ export function LoadModal() {
         <div className="progress big"><div style={{ width: `${pct}%` }} /></div>
         <div className="row small muted">
           <span>전체 {pct}%</span>
+          {snap?.expected_s != null && <span data-testid="expected">예상 {dur(snap.expected_s)}</span>}
+          {stall >= STALL_S && <span className="warn-txt" data-testid="stall">DB 응답 대기 중 (경과 {Math.floor(stall)}초)</span>}
           <span>경과 {dur(snap?.elapsed_s)}</span>
-          {!finished && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
+          {snap?.split && <span data-testid="time-split">다운로드 {dur(snap.split.download_s)} / 분석 {dur(snap.split.analysis_s)}</span>}
+          {!finished && snap?.status === 'queued' && <span className="chip warn" data-testid="queue">대기 {snap.queue_position ?? '?'}번째 — 다른 사용자의 로드가 끝나면 시작합니다</span>}
+          {!finished && snap?.status !== 'queued' && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
+          {snap?.uploaded_at && <span>올린 시각 {snap.uploaded_at.replace('T', ' ')}</span>}
+          {snap?.merge && (
+            <span className="chip" data-testid="merge-count">신규 {snap.merge.new} / 갱신 {snap.merge.updated} / 중복 건너뜀 {snap.merge.skipped}</span>
+          )}
+          {snap?.transfer && (
+            <span className="chip" data-testid="transfer">
+              조회 {snap.transfer.rows.toLocaleString()}/{snap.transfer.rows_total.toLocaleString()}행 ·
+              {' '}{(snap.transfer.bytes / 1e6).toFixed(1)}/{(snap.transfer.bytes_total / 1e6).toFixed(1)} MB ·
+              {' '}{(snap.transfer.rate_bps / 1e6).toFixed(2)} MB/s{snap.transfer.rows_per_s ? ` · ${snap.transfer.rows_per_s.toLocaleString()}행/s` : ''}
+              {snap.transfer.eta_s != null ? ` · 남은 시간 약 ${dur(snap.transfer.eta_s)}` : ''}{snap.transfer.method ? ` · ${snap.transfer.method}` : ''}
+            </span>
+          )}
           {snap?.error && <span style={{ color: 'var(--st-warning)' }}>{snap.error}</span>}
         </div>
         <div className="load-grid">
@@ -102,9 +138,17 @@ export function LoadModal() {
           </div>
         )}
         {finished && snap?.summary && snap.status === 'done' && (
-          <Summary jobId={job.id} s={snap.summary} onRoll={(eq, product) => {
+          <Done jobId={job.id} s={snap.summary} elapsed={snap.elapsed_s} auto={!awayAtDone.current} onTimeline={() => {
             set({ loadJob: null });
-            nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`);
+            const ds = snap.summary?.dataset_id;
+            nav(`/equipment${ds ? `?dataset=${encodeURIComponent(ds)}` : ''}`);
+          }} onRoll={(eq, product) => {
+            set({ loadJob: null });
+            const ds = snap.summary?.dataset_id;
+            const q = new URLSearchParams();
+            if (ds) q.set('dataset', ds);
+            if (product) q.set('product', product);
+            nav(`/roll/${encodeURIComponent(eq)}?${q}`);
           }} />
         )}
       </div>
@@ -112,7 +156,49 @@ export function LoadModal() {
   );
 }
 
-function Summary({ jobId, s, onRoll }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void }) {
+const AUTO_S = 3;
+
+/** Done: after AUTO_S seconds the screen moves on — one equipment → ③, several → ② (setting "항상 ③");
+ *  [여기 머물기] keeps the summary. The summary stays in ① 최근 로드 after the modal closes. */
+function Done({ jobId, s, elapsed, auto, onRoll, onTimeline }: {
+  jobId: string; s: LoadSummary; elapsed: number; auto: boolean; onRoll: (eq: string, product?: string) => void; onTimeline: () => void;
+}) {
+  const notify = useUI((x) => x.notify);
+  const [always, setAlways] = useState(() => stored('afterLoad') === 'roll');
+  const [left, setLeft] = useState<number | null>(auto ? AUTO_S : null);
+  const first = s.equip_products[0];
+  const nEq = new Set(s.equip_products.map((t) => t.equip_id)).size;
+  const toRoll = !!first && (always || nEq === 1);
+  const go = () => {
+    setLeft(null);
+    const m = s.merge;
+    notify(`로드 완료 — ${m ? `신규 ${m.new} / 갱신 ${m.updated} / 중복 ${m.skipped}` : `유효 bar ${s.n_valid_bars}`} · 소요 ${Math.round(elapsed)}초`
+      + ` — ① 데이터 로드 "최근 로드"에서 요약을 다시 볼 수 있습니다`);
+    if (toRoll) onRoll(first.equip_id, first.product); else onTimeline();
+  };
+  useEffect(() => {
+    if (left == null) return;
+    if (left <= 0) { go(); return; }
+    const t = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <div className="row auto-move" data-testid="auto-move">
+        <span className="small">{left != null ? `${left}초 뒤 ${toRoll ? '③ 롤 보기' : '② 적층 설비 보기'}로 이동` : '이동 멈춤'}
+          {' '}<span className="muted">({nEq === 1 ? '설비 1대 → ③' : `설비 ${nEq}대 → ②`}{always ? ' · 항상 ③ 설정' : ''})</span></span>
+        <button type="button" className="btn sm primary" onClick={go}>지금 이동</button>
+        {left != null && <button type="button" className="btn sm" onClick={() => setLeft(null)}>여기 머물기</button>}
+        <label className="small row" style={{ gap: 4, marginLeft: 'auto' }}>
+          <input type="checkbox" checked={always} onChange={(e) => { setAlways(e.target.checked); store('afterLoad', e.target.checked ? 'roll' : null); }} /> 로드 후 항상 ③ 롤 보기
+        </label>
+      </div>
+      <Summary jobId={jobId} s={s} onRoll={onRoll} onTimeline={onTimeline} toRoll={toRoll} />
+    </>
+  );
+}
+
+function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: string; s: LoadSummary; onRoll: (eq: string, product?: string) => void; onTimeline: () => void; toRoll: boolean }) {
   const first = s.equip_products[0];
   return (
     <div className="summary">
@@ -124,10 +210,29 @@ function Summary({ jobId, s, onRoll }: { jobId: string; s: LoadSummary; onRoll: 
         <div className="card"><div className="k">충돌</div><div className="v">{s.n_conflicts}</div></div>
         <div className="card"><div className="k">격리</div><div className="v" style={{ color: s.n_quarantined ? 'var(--st-warning)' : undefined }}>{s.n_quarantined}</div></div>
       </div>
-      <div className="small muted">소요 {dur(s.elapsed_s)} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
+      {s.merge && (
+        <div className="small" data-testid="merge-summary">
+          추가 결과: <b>신규 {s.merge.new}</b> / <b>갱신 {s.merge.updated}</b> / 중복 건너뜀 {s.merge.skipped} bar
+          {s.merge.updated ? ' (행이 늘어난 bar 는 새 버전으로 교체)' : ''}
+        </div>
+      )}
+      {s.cache && (
+        <div className="small" data-testid="cache-summary" title={s.cache.ignored ?? undefined}>
+          서버 캐시: 기간의 {(s.cache.cache_rows + s.cache.db_rows).toLocaleString()}행 = 캐시 {s.cache.cache_rows.toLocaleString()}행 + DB {s.cache.db_rows.toLocaleString()}행
+          {s.cache.slices_written ? ` · 새 조각 ${s.cache.slices_written}개 저장` : ''}{s.cache.ignored ? ' · 설정이 바뀌어 이전 캐시를 쓰지 않음' : ''}
+        </div>
+      )}
+      {s.margin_check && (
+        <div className="small" data-testid="margin-check" title="회사 공식(Datum 기준 점별 L/W 마진율, 누적 최소 MARGIN, A/B/C 하한 GRADE)으로 다시 계산해 DB 값과 비교">
+          마진율 재현: 오차 중앙값 {s.margin_check.median_pp} %p · p95 {s.margin_check.p95_pp} %p
+          {s.margin_check.grade_match != null ? ` · GRADE 일치율 ${(s.margin_check.grade_match * 100).toFixed(1)}% (${s.margin_check.n_grade.toLocaleString()}층, E 제외)` : ''}
+          {s.margin_check.auto_bars ? ` · 적층 방향 자동 판정 bar ${s.margin_check.auto_bars}` : ''}
+        </div>
+      )}
+      <div className="small muted">{s.uploaded_at ? `올린 시각 ${s.uploaded_at.replace('T', ' ')} · ` : ''}소요 {dur(s.elapsed_s)}{s.split ? ` (다운로드 ${dur(s.split.download_s)} / 분석 ${dur(s.split.analysis_s)})` : ''} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
       <table className="tbl">
         <thead>
-          <tr><th>설비</th><th>품번</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>기준 층수</th><th>롤</th><th>사용 설계값</th></tr>
+          <tr><th>설비</th><th>모델</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>정상 층수</th><th>롤</th><th>사용 설계값</th></tr>
         </thead>
         <tbody>
           {s.equip_products.map((r) => (
@@ -150,7 +255,8 @@ function Summary({ jobId, s, onRoll }: { jobId: string; s: LoadSummary; onRoll: 
       <div className="row">
         <a className="btn sm" href={api.reportUrl(jobId, 'json')} download>리포트 JSON</a>
         <a className="btn sm" href={api.reportUrl(jobId, 'csv')} download>리포트 CSV</a>
-        {first && <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 뷰로 이동 →</button>}
+        {first && <button className={`btn${toRoll ? ' primary' : ''}`} style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 보기로</button>}
+        <button className={`btn${toRoll ? '' : ' primary'}`} onClick={onTimeline}>② 적층 설비 보기로 이동 →</button>
       </div>
     </div>
   );
@@ -177,7 +283,7 @@ function Conflicts({ jobId, conflicts }: { jobId: string; conflicts: Conflict[] 
   const dirty = useMemo(() => conflicts.some((c) => choice[c.identity] !== c.chosen), [choice, conflicts]);
   return (
     <details className="fold" open>
-      <summary>충돌 ({conflicts.length}) — 같은 설비·품번·시각·bar 번호, 다른 내용. 기본: 행 수 많은 쪽</summary>
+      <summary>충돌 ({conflicts.length}) — 같은 설비·모델·시각·bar 번호, 다른 내용. 기본: 행 수 많은 쪽</summary>
       {conflicts.map((c) => (
         <div key={c.identity} className="conflict">
           <div className="small"><b>{c.identity}</b></div>

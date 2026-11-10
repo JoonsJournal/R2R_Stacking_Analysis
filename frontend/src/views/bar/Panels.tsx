@@ -1,17 +1,17 @@
-import { useMemo } from 'react';
-import {
-  CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from 'recharts';
-import type { BarDetail } from '../../api';
+import { AXIS } from '../../lib/palette';
+import type { BarDetail, CamSeries, MarginSeries } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
-import { SMOOTH_WINDOW } from '../../lib/colors';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
-import { CORNER_COLORS, CORNER_NAMES, CORNERS, leverArms, planCorners } from '../../lib/geometry';
-import { clipConvex, type Cumulative, linfit, movingAvg, polyArea, type Pt, quadfit } from '../../lib/stats';
+import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geometry';
+import type { Cumulative, Pt } from '../../lib/stats';
+import { camRows, strongCols } from '../../lib/coords';
+import { isOdd, oddArray } from '../../lib/parity';
+import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
+import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
-import thresholds from '../../../../backend/barshape/thresholds.json';
+import { appSettings } from '../../lib/appSettings';
 
-const LAB = thresholds.labels;
+const lab = () => appSettings().labels; // t 값 3 / 2 and the practical floors (GET /settings)
 
 // ---------------------------------------------------------------- index cards
 
@@ -25,7 +25,7 @@ interface CardDef {
 /** Significance of an engine index: |t| > t_min, and its 95% CI half-width scaled to display units. */
 function sig(f: Record<string, unknown>, key: string, scale = 1): { ci: number; significant: boolean; t: number } {
   const t = num(f, `${key}_t`);
-  return { ci: 1.96 * num(f, `${key}_se`) * scale, significant: Math.abs(t) > LAB.t_min, t };
+  return { ci: 1.96 * num(f, `${key}_se`) * scale, significant: Math.abs(t) > lab().t_min, t };
 }
 
 export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumulative; head: number | null }) {
@@ -35,7 +35,6 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
   const tilt = live ? cum.tilt100[k] : num(f, 'tilt_um_per_layer') * 100;
   const bow = live ? cum.bow[k] : num(f, 'bow_um');
   const zz = live ? NaN : num(f, 'zigzag_um_per_100');
-  const par = live ? cum.parity[k] : num(f, 'parity_offset_error_um');
   const sp = live ? cum.scaleProfile[k] : num(f, 'scale_profile_ppm');
   const ov = (live ? cum.overlap[k] : num(f, 'overlap_ratio')) * 100;
   const kinds = detail.shape_kinds;
@@ -52,15 +51,10 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
   const cards: CardDef[] = [
     { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt, ...vec('tilt_um_per_layer', 100, 'tilt'),
       sub: `${dir('tilt_dir_deg')} (0°=+MD) · W ${fmt(num(f, 'tilt_um_per_layer_wald'), 0)}`,
-      hit: live ? tilt >= LAB.tilt_um_per_100 : kinds.includes('tilt') },
+      hit: live ? tilt >= lab().tilt_um_per_100 : kinds.includes('tilt') },
     { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...vec('bow_um', 1, 'bow'),
       sub: `중간층 처짐 · ${dir('bow_dir_deg')} · W ${fmt(num(f, 'bow_um_wald'), 1)}`,
-      hit: live ? bow >= LAB.bow_um : kinds.includes('bow') },
-    { key: 'parity', title: 'Parity 엇갈림 오차', color: 'var(--c-zigzag)', unit: 'µm', value: par,
-      ...vec('parity_offset_error_um', 1, 'parity'),
-      sub: detail.mode !== 'all' ? '전체 모드에서만 계산 (홀/짝 한쪽만으로는 정의 안 됨)'
-        : `짝−홀 (설계 오프셋 제거 후) Δx ${fmt(num(f, 'parity_offset_error_x_um'), 2)} · Δy ${fmt(num(f, 'parity_offset_error_y_um'), 2)}`,
-      hit: live ? par >= LAB.parity_offset_um : kinds.includes('parity') },
+      hit: live ? bow >= lab().bow_um : kinds.includes('bow') },
     { key: 'zigzag', title: 'Zigzag 엇갈림 드리프트', color: 'var(--c-zigzag)', unit: 'µm/100층', value: zz,
       ...vec('zigzag_um_per_100', 1, 'zigzag'),
       sub: live ? '애니메이션 중 미표시' : detail.mode !== 'all' ? '전체 모드에서만 계산'
@@ -71,51 +65,72 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
       hit: !live && (kinds.includes('waist') || kinds.includes('barrel')) },
     { key: 'overlap', title: 'Overlap', color: 'var(--accent)', unit: '%', value: ov,
       sub: '전 층 교집합 / 설계 면적', hit: ov < 99 },
-    { key: 'bsi', title: 'BSI', color: 'var(--st-warning)', unit: '', value: detail.bsi ?? NaN,
-      sub: '가중합 (TODO: Mahalanobis)', hit: (detail.bsi ?? 0) >= 1 },
   ];
   return (
-    <div className="panel">
+    <div className="panel side-cards">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="panel-title">지수 카드</span>
+        <span className="panel-title">형상 · 핵심 지수</span>
+        <span className="small muted" data-testid="cards-ref">{detail.reference.label}</span>
         {live ? <span className="badge accent">누적 {detail.layers.layer_idx[k]}층까지</span>
-          : <span className={`badge${detail.mode !== 'all' ? ' accent' : ''}`}>{detail.mode === 'odd' ? '홀수층만' : detail.mode === 'even' ? '짝수층만' : '전체'} {detail.layers.layer_idx.length}층</span>}
+          : <span className={`badge${detail.mode !== 'all' ? ' accent' : ''}`}>{detail.mode === 'odd' ? '홀수층만' : detail.mode === 'even' ? '짝수층만' : '전체'} {detail.mode === 'all' ? detail.layers.layer_idx.length : oddArray(detail.layers).filter((o) => o === (detail.mode === 'odd')).length}층</span>}
       </div>
-      <div className="row" style={{ gap: 10 }}>
-        <ShapeIcon kind={detail.shape_label === 'mixed' ? kinds[0] : detail.shape_label} size={44} />
-        {detail.shape_label === 'mixed' && kinds.slice(1).map((kk) => <ShapeIcon key={kk} kind={kk} size={44} />)}
-        <div>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>{shapeName(detail.shape_label, kinds)}</div>
-          <div className="small muted">규칙 기반 형상 유형 라벨 (확정: |t|&gt;{LAB.t_min})</div>
+      {detail.datum && (
+        <div className="small row" style={{ gap: 6, fontSize: 11, flexWrap: 'nowrap', whiteSpace: 'nowrap' }} data-testid="datum-info">
+          <span className={detail.datum.unstable ? 'warn-txt' : 'muted'}
+            title={`처음 ${detail.datum.n}층에서 홀수층 ${detail.datum.odd}개 · 짝수층 ${detail.datum.even}개 평균`}>
+            {detail.datum.unstable ? `기준 불안정(홀 ${detail.datum.odd}/짝 ${detail.datum.even})` : `Datum 홀 ${detail.datum.odd}·짝 ${detail.datum.even}`}
+          </span>
+          {detail.datum.deviation_mean_um && (
+            <span data-testid="datum-deviation" title={`(짝수층 Datum − 홀수층 Datum) − 설계 엇갈림, 모서리 평균 — 처음 ${detail.datum.n}층만 사용. 전체 층의 '홀짝 오프셋 오차(공통 기준)' 는 상세 지수에`}>
+              설계 엇갈림 대비 편차(처음 {detail.datum.n}층) x {detail.datum.deviation_mean_um[0].toFixed(1)}·y {detail.datum.deviation_mean_um[1].toFixed(1)} µm
+            </span>
+          )}
+        </div>
+      )}
+      <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+        <ShapeIcon kind={detail.shape_label === 'mixed' ? kinds[0] : detail.shape_label} size={34} />
+        {detail.shape_label === 'mixed' && kinds.slice(1, 3).map((kk) => <ShapeIcon key={kk} kind={kk} size={34} />)}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: 14 }}>{shapeName(detail.shape_label, kinds)} <span className="small muted" title="가중합 (TODO: Mahalanobis)">· BSI {fmt(detail.bsi, 2)}</span></div>
+          <div className="small muted">규칙 기반 라벨 (확정: t 값 &gt; {lab().t_min})</div>
           {detail.weak_kinds.length > 0 && (
-            <div className="small" style={{ color: 'var(--muted)' }} title={`${LAB.t_weak} < |t| ≤ ${LAB.t_min}`}>
+            <div className="small" style={{ color: 'var(--muted)' }} title={`${lab().t_weak} < t 값 ≤ ${lab().t_min}`}>
               약한 신호: {detail.weak_kinds.map((k) => SHAPE_KO[k] ?? k).join(', ')}
             </div>
           )}
         </div>
       </div>
-      <div className="cards">
+      <div className="cards cards-2">
         {cards.map((c) => {
           const ns = c.tier === 'none';
           const weak = c.tier === 'weak';
           const d = c.key === 'overlap' ? 2 : c.key === 'scale' ? 0 : 2;
-          const tip = weak ? `약한 신호: ${LAB.t_weak} < |t| ≤ ${LAB.t_min} (Tilt·Bow 는 같은 꼬리확률의 χ²(2) Wald) — 확정 라벨 아님` : ns ? `유의하지 않음 (|t| ≤ ${LAB.t_weak}) 또는 실무 하한 미만` : undefined;
+          const tip = weak ? `약한 신호: ${lab().t_weak} < t 값 ≤ ${lab().t_min} (Tilt·Bow 는 같은 꼬리확률의 χ²(2) Wald) — 확정 라벨 아님` : ns ? `유의하지 않음 (t 값 ≤ ${lab().t_weak}) 또는 실무 하한 미만` : undefined;
           return (
-            <div key={c.key} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}`}
+            <div key={c.key} data-testid={`card-${c.key}`} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}`}
               style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }} title={tip}>
               <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">
                 {fmt(c.value, d)}
                 <span className="u">{c.unit}</span>
               </div>
-              {c.ciRange ? <div className="ci" title="95% CI (프로파일 우도)">95% CI [{fmt(c.ciRange[0], d)}, {fmt(c.ciRange[1], d)}]</div>
-                : c.ci != null && isFinite(c.ci) && <div className="ci" title="95% CI (HAC)">± {fmt(c.ci, d)} (95%)</div>}
-              <div className="s">{c.sub}{weak ? ' · 약한 신호' : ns ? ' · 유의하지 않음' : ''}</div>
+              {c.ciRange ? <div className="ci" title="95% CI (프로파일 우도)">CI [{fmt(c.ciRange[0], d)}, {fmt(c.ciRange[1], d)}]</div>
+                : c.ci != null && isFinite(c.ci) ? <div className="ci" title="95% CI (HAC)">± {fmt(c.ci, d)} (95%)</div> : <div className="ci">&nbsp;</div>}
+              <div className="s" title={c.sub}>{c.sub}{weak ? ' · 약한 신호' : ns ? ' · 유의하지 않음' : ''}</div>
             </div>
           );
         })}
       </div>
-      <table className="kv">
+    </div>
+  );
+}
+
+/** Secondary indices (collapsible "상세 지수"). */
+export function DetailIndices({ detail }: { detail: BarDetail }) {
+  const f = detail.features;
+  const kinds = detail.shape_kinds;
+  return (
+    <table className="kv">
         <tbody>
           <tr className={kinds.includes('twist') ? '' : 'muted'} title={detail.weak_kinds.includes('twist') ? '약한 신호' : undefined}>
             <td>Twist</td><td>{fmt(num(f, 'twist_urad_per_layer'), 3)} ± {fmt(sig(f, 'twist_urad_per_layer').ci, 3)} µrad/층</td>
@@ -127,10 +142,27 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
           <tr title={detail.feature_notes.anisotropy_mean_ppm}><td>Anisotropy·Shear 평균</td><td className="muted">관측 불가 (캘리브레이션 전)</td></tr>
           <tr><td>Envelope RMS</td><td>{fmt(num(f, 'envelope_rms_um'), 2)} µm</td></tr>
           <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
+          {/* the odd/even stagger is designed (removed before every index): its deviation is only a number here */}
+          <tr data-testid="stagger-deviation"
+            title="공통 기준(bar 전체 층의 공통 원점)으로 로드 때 계산한 값. 짝수층 − 홀수층 변위의 차에서 설계 홀짝 오프셋을 뺀 나머지(전체 층). Datum 은 홀짝을 따로 빼므로 이 값을 흡수한다 — 처음 20층만 쓰는 '설계 엇갈림 대비 편차(처음 20층)' 는 지수 카드 위에 (전체 층 모드에서만)">
+            <td>홀짝 오프셋 오차(공통 기준)</td>
+            <td>{detail.mode !== 'all' ? '—' : `${fmt(num(f, 'parity_offset_error_um'), 2)} µm (Δx ${fmt(num(f, 'parity_offset_error_x_um'), 2)} · Δy ${fmt(num(f, 'parity_offset_error_y_um'), 2)})`}</td>
+          </tr>
         </tbody>
       </table>
-      <ParityDiff detail={detail} />
-    </div>
+  );
+}
+
+/** Collapsible sidebar section; open state remembered per key (localStorage). */
+export function Fold({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  const key = `r2r.fold.${id}`;
+  const init = (() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } })();
+  return (
+    <details className="panel fold" open={init}
+      onToggle={(e) => { try { localStorage.setItem(key, (e.currentTarget as HTMLDetailsElement).open ? '1' : '0'); } catch { /* private mode */ } }}>
+      <summary className="panel-title">{title}</summary>
+      {children}
+    </details>
   );
 }
 
@@ -141,20 +173,19 @@ const DIFF_ROWS: [string, string, string, number, number][] = [
 const DIFF_UNIT: Record<string, string> = { tilt: 'µm/100층', bow: 'µm', waist_barrel: 'ppm', twist: 'µrad/층' };
 
 /** Even − odd layer differences (D2 §3): a one-sided defect (e.g. only even layers tilt) shows here. */
-function ParityDiff({ detail }: { detail: BarDetail }) {
+export function ParityDiff({ detail }: { detail: BarDetail }) {
   const d = detail.diff;
   if (!d || d.tilt_um_per_layer == null) return null;
   const hits = String(d.kinds ?? '').split(',').filter(Boolean);
   return (
     <>
-      <span className="panel-title" style={{ marginTop: 4 }}>홀/짝 분리 진단 (짝수층 − 홀수층)</span>
-      <span className="panel-sub">한쪽 층만의 이상(예: 짝수층만 기울어짐 → 한쪽 인쇄·헤드 문제 의심). 확정 = 등가 |t|&gt;3 + 실무 하한{hits.length ? '' : ' · 현재 확정된 차이 없음'}</span>
+      <span className="panel-sub">한쪽 층만의 이상(예: 짝수층만 기울어짐 → 한쪽 인쇄·헤드 문제 의심). 확정 = 등가 t 값 &gt; {lab().t_min} + 실무 하한{hits.length ? '' : ' · 현재 확정된 차이 없음'}</span>
       <table className="kv">
         <tbody>
           {DIFF_ROWS.map(([kind, title, key, scale, dg]) => (
             <tr key={kind} className={hits.includes(kind) ? 'diff-hit' : 'muted'}>
               <td>{title} 차</td>
-              <td>{fmt(num(d, key) * scale, dg)} {DIFF_UNIT[kind]} · |t| {fmt(Math.abs(num(d, `${key}_t`)), 1)}{hits.includes(kind) ? ' · 확정' : ''}</td>
+              <td>{fmt(num(d, key) * scale, dg)} {DIFF_UNIT[kind]} · t 값 {fmt(Math.abs(num(d, `${key}_t`)), 1)}{hits.includes(kind) ? ' · 확정' : ''}</td>
             </tr>
           ))}
         </tbody>
@@ -166,172 +197,271 @@ function ParityDiff({ detail }: { detail: BarDetail }) {
 // ---------------------------------------------------------------- layer detail (4-point 2D)
 
 export function LayerDetail({ detail }: { detail: BarDetail }) {
-  const sel = useUI((s) => s.selectedLayer);
-  const hover = useUI((s) => s.hoverLayer);
-  const k = sel ?? hover;
+  const sel = useUI((s) => s.selectedLayer); // the detail follows the selected layer k only (hover = tooltip)
   const L = detail.layers;
-  if (k == null || k >= L.layer_idx.length) {
-    return (
-      <div className="panel">
-        <div className="panel-title">층 상세</div>
-        <div className="small muted">3D 에서 층을 클릭하면 4점 변위와 분해 파라미터가 여기에 표시됩니다.</div>
-      </div>
-    );
-  }
-  const d = CORNERS.map((c) => [L.d[`${c}_x`][k], L.d[`${c}_y`][k]] as Pt);
-  const maxD = Math.max(2, ...d.map(([x, y]) => Math.hypot(x, y)));
+  const k = sel != null && sel < L.layer_idx.length ? sel : null;
+  const nom = detail.nominal;
   const S = 70; // half box in px
-  const arrowScale = (S * 0.55) / maxD;
-  const pos: Pt[] = [[-S, -S], [S, -S], [S, S], [-S, S]]; // TL, TR, BR, BL in SVG (y down)
-  const oc = L.outlier_corner[k];
+  // design positions of the engine corners (pattern_nominal mapping), SVG y down
+  const pos: Pt[] = cornerArms(nom).map(([x, y]) => [(x / nom.a_um) * S, (-y / nom.b_um) * S]);
+  const d = k == null ? null : CORNERS.map((c) => [L.d[`${c}_x`][k], L.d[`${c}_y`][k]] as Pt);
+  const oc = k == null ? -1 : L.outlier_corner[k];
+  const cams = nom.cameras ?? null;
+  const offCorner = (i: number) => !!cams?.points.find((p) => p.off && p.channel === nom.corners[i]?.channel);
+  const coord = useUI((s) => s.coord);
+  const cs = detail.cams ?? null;
+  const camOf = (ch: string | undefined) => (ch ? cs?.points.find((q) => q.channel === ch) ?? null : null);
+  const lg = k == null ? null : layerGrade(detail, k);
+  const mg = detail.margin;
+  const marginV = k == null || !mg ? null : mg.margin_db[k] ?? mg.margin_calc[k] ?? null;
+  // what is drawn: the four engine corners (d = engine displacement, LOO / OFF-estimated included) and
+  // the side-middle cameras of 5 / 6-camera DB bars (d from the camera table)
+  // a camera OFF for the whole bar is drawn below by the OFF display mode (lib/camoff), not here
+  const marks: { key: string; channel: string; label: string; pos: Pt; d: Pt | null; color: string; mid: boolean }[] = pos.map((p, i) => ({
+    key: `c${i}`, channel: nom.corners[i]?.channel ?? '', label: cornerLabel(nom, i), pos: p,
+    d: d ? d[i] : null, color: i === oc ? '#6B7280' : CORNER_COLORS[i], mid: false,
+  })).filter((_, i) => !offCorner(i));
+  const offMode = useUI((s) => s.offMode);
+  for (const p of cs?.points ?? []) {
+    if (p.corner !== 'mid' || cams?.points.find((q) => q.channel === p.channel && q.off)) continue;
+    const dd: Pt | null = k != null && p.dx[k] != null && p.dy[k] != null ? [p.dx[k]!, p.dy[k]!] : null;
+    marks.push({ key: p.channel, channel: p.channel, label: p.channel, pos: [(p.design_xy[0] / nom.a_um) * S, (-p.design_xy[1] / nom.b_um) * S], d: dd, color: '#5B6470', mid: true });
+  }
+  const maxD = Math.max(2, ...marks.map((m) => (m.d ? Math.hypot(m.d[0], m.d[1]) : 0)));
+  // margin boxes (DB bars with L / W and an axis assignment): one exaggeration for boxes and arrows
+  const half = k == null || !mg ? null : boxHalf(cs?.variant ?? mg.variant, mg.L_um[k], mg.W_um[k]);
+  const sc = half ? boxScale(Math.max(...half), maxD, S, nom.a_um, S * 0.4) : null;
+  const arrowScale = sc ? sc.pxPerUm : (S * 0.55) / maxD;
   return (
-    <div className="panel">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="panel-title">층 {L.layer_idx[k]} 상세</span>
-        <span className="badge">{sel != null ? '선택' : '호버'}</span>
+    <div className="panel layer-detail" data-testid="layer-detail">
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
+        <span className="panel-title">{k == null ? '층 상세' : `층 ${L.layer_idx[k]} 상세`}</span>
+        {k != null && (
+          <span className="row" style={{ gap: 4 }}>
+            <span className="badge">{isOdd(L, k) ? '홀수층' : '짝수층'}</span>
+            {mg?.outside?.[k] && <span className="badge warn" data-testid="outside-badge" title="어느 카메라의 마진율이 0 % 미만 — 화살표가 허용 상자 밖 (GRADE 와 별도)">허용 상자 밖</span>}
+            {lg?.grade && (
+              <span className={`badge grade-badge g-${lg.grade}`} data-testid="grade-badge" style={{ background: gradeColor(lg.grade) }}
+                title={lg.source === 'db' ? 'DB GRADE 열 (1~5 = A~E)' : '우리 계산: MARGIN 을 이 bar 의 A/B/C 하한으로 판정 (C 하한 미만은 음수여도 D — E 는 DB 만)'}>
+                GRADE {gradeMeaning(lg.grade, lg.source!)}
+              </span>
+            )}
+            {marginV != null && (
+              <span className="badge" data-testid="margin-badge" title="MARGIN = 이 층까지 점별 L·W 마진율 최소의 누적 최소 (%)">
+                MARGIN {fmt(marginV, 1)} %{mg!.margin_db[k] == null ? ' (계산)' : ''}
+              </span>
+            )}
+          </span>
+        )}
       </div>
-      <svg viewBox="-165 -110 330 225" style={{ width: "100%", maxWidth: 300, alignSelf: 'center' }} role="img" aria-label="층 4점 변위 확대">
+      <svg viewBox="-165 -100 330 209" style={{ width: '100%', maxWidth: 240, alignSelf: 'center' }} role="img" aria-label="층 변위와 마진 상자 확대">
         <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
-        {pos.map(([x, y], i) => {
-          const [dx, dy] = d[i];
+        {/* axis names in the axis colours of the 3D and the profiles (lib/palette) */}
+        <g data-testid="detail-axes" fontSize={9} fontWeight={600}>
+          <text x={-160} y={104} fill={AXIS.md}>MD →</text>
+          <text x={-160} y={-90} fill={AXIS.cd}>↑ CD</text>
+        </g>
+        {marks.map((m) => {
+          const [x, y] = m.pos;
+          const right = x > 0;
+          const lx = x + (right ? 6 : -6), anchor = right ? 'start' : 'end';
+          const ly = y + (y < 0 ? -8 : y > 0 ? 14 : -8);
+          if (!m.d || k == null) {
+            return m.mid ? null : (
+              <text key={m.key} x={lx} y={ly} fontSize={10} textAnchor={anchor} fill="#9AA3AF" data-testid="fp-label">{m.label}</text>
+            );
+          }
+          const [dx, dy] = m.d;
           const ex = x + dx * arrowScale, ey = y - dy * arrowScale;
+          const cp = camOf(m.channel);
+          const lp = cp?.l_pct?.[k] ?? null, wp = cp?.w_pct?.[k] ?? null;
+          const j = mg ? mg.points.indexOf(m.channel) : -1;
+          const pg = half && mg ? pointGrade(lp, wp, mg.A[k], mg.B[k], mg.C[k]) : null;
+          const out = half ? outside([dx, dy], half) : false;
+          const act = cp && cp.x[k] != null && cp.y[k] != null ? [cp.x[k]!, cp.y[k]!] as Pt : null;
+          const dat = cp ? (isOdd(L, k) ? cp.datum_odd : cp.datum_even) : null;
+          const tip = [`${m.label}`, act ? `실제 (${fmt(act[0], 1)}, ${fmt(act[1], 1)}) µm` : null,
+            dat && dat[0] != null ? `Datum (${fmt(dat[0], 1)}, ${fmt(dat[1], 1)}) µm` : null, `d (${fmt(dx, 2)}, ${fmt(dy, 2)}) µm`,
+            lp != null || wp != null ? `우리 L ${fmt(lp, 2)} % · W ${fmt(wp, 2)} %` : null,
+            j >= 0 ? `DB L ${fmt(mg!.l_db[k]?.[j] ?? null, 2)} % · W ${fmt(mg!.w_db[k]?.[j] ?? null, 2)} %` : null,
+            half ? `허용 상자 반폭 x ${fmt(half[0], 0)} · y ${fmt(half[1], 0)} µm` : null].filter(Boolean).join('\n');
           return (
-            <g key={i}>
-              <circle cx={x} cy={y} r={3} fill="#9AA3AF" />
-              <line x1={x} y1={y} x2={ex} y2={ey} stroke={i === oc ? '#6B7280' : CORNER_COLORS[i]} strokeWidth={2} />
-              <circle cx={ex} cy={ey} r={4} fill={i === oc ? '#6B7280' : CORNER_COLORS[i]} />
-              <text x={x + (x < 0 ? -6 : 6)} y={y + (y < 0 ? -8 : 14)} fontSize={10} textAnchor={x < 0 ? 'end' : 'start'} fill="#5B6470">
-                FP{i + 1} {CORNER_NAMES[i]} ({fmt(dx, 1)}, {fmt(dy, 1)})
+            <g key={m.key} data-testid={m.mid ? 'fp-mid' : 'fp-point'}>
+              <title>{tip}</title>
+              {half && (
+                <rect x={x - half[0] * arrowScale} y={y - half[1] * arrowScale} width={2 * half[0] * arrowScale} height={2 * half[1] * arrowScale}
+                  fill={gradeColor(pg?.grade ?? null)} fillOpacity={0.28} stroke={gradeColor(pg?.grade ?? null)} strokeWidth={out ? 3 : 1}
+                  data-testid="margin-box" data-grade={pg?.grade ?? ''} data-outside={out ? '1' : '0'} />
+              )}
+              {m.mid ? <rect x={x - 3} y={y - 3} width={6} height={6} fill="#9AA3AF" /> : <circle cx={x} cy={y} r={3} fill="#9AA3AF" />}
+              <line x1={x} y1={y} x2={ex} y2={ey} stroke={m.color} strokeWidth={2} />
+              <circle cx={ex} cy={ey} r={half ? 2.5 : 4} fill={m.color} />
+              <text x={lx} y={ly} fontSize={10} textAnchor={anchor} fill="#5B6470" data-testid="fp-label">
+                {m.label} {coord === 'abs' && act ? `실제 (${fmt(act[0], 1)}, ${fmt(act[1], 1)})` : `(${fmt(dx, 1)}, ${fmt(dy, 1)})`}
               </text>
+              {half && (lp != null || wp != null) && (
+                <text x={lx} y={ly + (y < 0 ? -11 : 11)} fontSize={9} textAnchor={anchor} fill="#1C1F24" data-testid="box-label">
+                  L {fmt(lp, 0)}% · W {fmt(wp, 0)}%
+                </text>
+              )}
             </g>
           );
         })}
-        <text x={0} y={104} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>
+        {cams && cams.points.filter((p) => p.off).map((p) => {
+          // DB bar: a camera OFF for the whole bar, drawn by the OFF display mode — never in any calculation
+          const x = (p.xy_um[0] / nom.a_um) * S, y = (-p.xy_um[1] / nom.b_um) * S;
+          const ci = nom.corners.findIndex((c) => c.channel === p.channel);
+          const name = ci >= 0 ? cornerLabel(nom, ci) : p.channel;
+          const right = x > 0, lx = x + (right ? 8 : -8), anchor = right ? 'start' : 'end';
+          const cross = (cx: number, cy: number, op: number) => (
+            <path d={`M${cx - 5},${cy - 5}L${cx + 5},${cy + 5}M${cx - 5},${cy + 5}L${cx + 5},${cy - 5}`} stroke="#9AA3AF" strokeWidth={2} opacity={op} />
+          );
+          const cp = camOf(p.channel);
+          const raw = k != null && cp && cp.x[k] != null && cp.y[k] != null ? [cp.x[k]!, cp.y[k]!] as Pt : null;
+          if (offMode === 'raw' && raw) {
+            // the DB value (junk while off) on the drawing's scale, clipped to the panel
+            let ex = raw[0] * arrowScale, ey = -raw[1] * arrowScale;
+            const len = Math.hypot(ex, ey), cap = S * 0.9, clipped = len > cap;
+            if (clipped) { ex *= cap / len; ey *= cap / len; }
+            return (
+              <g key={p.channel} data-testid="fp-off" data-mode="raw">
+                <title>{`${name} OFF — DB 값 그대로 (${fmt(raw[0], 1)}, ${fmt(raw[1], 1)}) µm. 계산(지수·Datum·마진율)에서는 제외`}</title>
+                <line x1={x} y1={y} x2={x + ex} y2={y + ey} stroke="#9AA3AF" strokeWidth={1.5} strokeDasharray="3 2" />
+                {cross(x + ex, y + ey, 1)}
+                <text x={Math.max(-95, Math.min(95, x))} y={y + 16} fontSize={9} textAnchor="middle" fill="#6B7280">{p.channel} OFF 실제 ({fmt(raw[0], 0)}, {fmt(raw[1], 0)}){clipped ? ' · 축척 밖' : ''}</text>
+              </g>
+            );
+          }
+          return (
+            <g key={p.channel} data-testid="fp-off" data-mode={offMode}>
+              <title>{`${name} OFF — ${offMode === 'zero' ? '설계 위치(변위 0,0)에 고정' : '3D 는 나머지 카메라로 추정한 위치'}. 계산(지수·Datum·마진율)에서는 제외`}</title>
+              {offMode === 'zero' ? <circle cx={x} cy={y} r={4} fill="#9AA3AF" opacity={0.45} /> : cross(x, y, 0.5)}
+              <text x={lx} y={y + 4} fontSize={10} textAnchor={anchor} fill="#9AA3AF">{p.channel} OFF{offMode === 'zero' ? ' (0,0)' : ci >= 0 ? '·추정' : ''}</text>
+            </g>
+          );
+        })}
+        {k == null ? <text x={0} y={4} fontSize={12} textAnchor="middle" fill="#5B6470">층을 선택하세요</text>
+          : sc ? <text x={0} y={106} fontSize={8.5} textAnchor="middle" fill="#5B6470" data-testid="box-legend">상자 = 허용 마진 L·W (채움 = 등급), 화살표 = d · 상자·화살표 ×{fmt(sc.times, sc.times < 10 ? 1 : 0)}</text>
+            : <text x={0} y={100} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>}
       </svg>
-      {oc >= 0 && <span className="badge suspect">측정의심: FP{oc + 1} 마크 오검출 → LOO 예측값으로 대체</span>}
-      <table className="kv">
+      {cams && (
+        <span className="small muted" data-testid="cam-layout">
+          카메라 {cams.layout}대{cams.points.some((p) => p.off) ? ` · ${cams.points.filter((p) => p.off).map((p) => p.channel).join(', ')} OFF (나머지로 계산)` : ''}
+          {Object.entries(cams.off_layers).map(([ch, ls]) => ` · ${ch} OFF ${ls.length}개 층(${ls[0]}–${ls[ls.length - 1]}) 계산 제외`).join('')}
+        </span>
+      )}
+      {oc >= 0 && <span className="badge suspect">측정의심: {cornerLabel(nom, oc)} 마크 오검출 → LOO 예측값으로 대체</span>}
+      {k != null && (
+        <table className="kv">
+          <tbody>
+            <tr><td>t_x, t_y · 잔차</td><td>{fmt(L.tx[k], 2)}, {fmt(L.ty[k], 2)} µm · {fmt(L.residual[k], 2)} µm</td></tr>
+            <tr><td>θ 회전 · γ 전단</td><td>{fmt(L.theta[k], 1)} · {fmt(L.gamma[k], 1)} µrad</td></tr>
+            <tr><td>s_x, s_y 배율</td><td>{fmt(L.sx[k], 0)}, {fmt(L.sy[k], 0)} ppm</td></tr>
+          </tbody>
+        </table>
+      )}
+      {k != null && cs && <CamTable cams={cs} mg={detail.margin ?? null} k={k} odd={isOdd(L, k)} />}
+      {k != null && detail.margin && <MarginTable mg={detail.margin} k={k} dbGrade={L.grade?.[k] ?? null} />}
+    </div>
+  );
+}
+
+const xy = (p: [number, number] | null, dg = 1) => (p ? `${fmt(p[0], dg)}, ${fmt(p[1], dg)}` : '—');
+
+/** Per camera of layer k: [실제 (x, y) | Datum (x̄, ȳ) | 변위 d] (the coordinate mode's columns bold)
+ *  and, for DB bars, L / W margin rates — the DB's, ours (from d, the current N) and the difference. */
+function CamTable({ cams, mg, k, odd }: { cams: CamSeries; mg: MarginSeries | null; k: number; odd: boolean }) {
+  const coord = useUI((s) => s.coord);
+  const strong = strongCols(coord);
+  const rows = camRows(cams, k, odd);
+  const margin = !!mg || cams.variant != null;
+  const cls = (on: boolean) => (on ? 'hl' : coord === 'both' ? undefined : 'dim');
+  const none = `1~${cams.n}층 없음`;
+  return (
+    <div className="cam-wrap">
+      <table className="cam-tbl" data-testid="cam-table">
+        <thead>
+          <tr>
+            <th>점</th><th className={cls(strong.actual)} title={cams.fp_raw ? '실제 = DB·파일 값 그대로' : undefined}>실제 (x, y)</th><th className={cls(strong.datum)}>Datum (x̄, ȳ)</th>
+            <th className={cls(strong.d)}>d (dx, dy)</th>
+            {margin && <><th>L DB</th><th>L 우리</th><th>W DB</th><th>W 우리</th><th>차이</th></>}
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>t_x, t_y</td><td>{fmt(L.tx[k], 2)}, {fmt(L.ty[k], 2)} µm</td></tr>
-          <tr><td>θ 회전</td><td>{fmt(L.theta[k], 1)} µrad</td></tr>
-          <tr><td>s_x, s_y 배율</td><td>{fmt(L.sx[k], 0)}, {fmt(L.sy[k], 0)} ppm</td></tr>
-          <tr><td>γ 전단</td><td>{fmt(L.gamma[k], 1)} µrad</td></tr>
-          <tr><td>잔차</td><td>{fmt(L.residual[k], 2)} µm</td></tr>
+          {rows.map((r) => {
+            const j = mg ? mg.points.indexOf(r.channel) : -1;
+            const lDb = j >= 0 ? mg!.l_db[k]?.[j] ?? null : null, wDb = j >= 0 ? mg!.w_db[k]?.[j] ?? null : null;
+            const diffs = [lDb != null && r.lCalc != null ? Math.abs(r.lCalc - lDb) : null, wDb != null && r.wCalc != null ? Math.abs(r.wCalc - wDb) : null]
+              .filter((v): v is number => v != null);
+            const diff = diffs.length ? Math.max(...diffs) : null;
+            const ours = (v: number | null, db: number | null) => (v != null ? fmt(v, 3) : db != null ? none : '—');
+            return (
+              <tr key={r.channel} data-testid="cam-row" title={`${r.channel} ${r.corner === 'mid' ? '중간' : r.corner}`}>
+                <td>{r.channel}{r.corner === 'mid' ? '' : ` ${r.corner}`}</td>
+                <td className={cls(strong.actual)} data-testid="cam-actual">{xy(r.actual)}</td>
+                {r.off ? <td colSpan={2} className="dim" data-testid="cam-off" title="bar 전체 ENABLE = 0 — 실제 = DB 값(쓰레기값), 지수·Datum·마진율 계산에서 제외">OFF — 계산 제외</td> : (
+                  <>
+                    <td className={cls(strong.datum)}>{xy(r.datum)}</td>
+                    <td className={cls(strong.d)} data-testid="cam-d">{xy(r.d, 2)}</td>
+                  </>
+                )}
+                {margin && r.off && <td colSpan={5} className="dim">OFF — 계산 제외</td>}
+                {margin && !r.off && (
+                  <>
+                    <td className="dim">{fmt(lDb, 3)}</td><td>{ours(r.lCalc, lDb)}</td>
+                    <td className="dim">{fmt(wDb, 3)}</td><td>{ours(r.wCalc, wDb)}</td>
+                    <td className={diff != null && diff > 0.01 ? 'warn-txt' : 'dim'}>{diff == null ? '—' : fmt(diff, 3)}</td>
+                  </>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
   );
 }
 
-// ---------------------------------------------------------------- 2D profiles (synced cursor)
+const GRADE_ABC = ['', 'A', 'B', 'C', 'D', 'E'];
+const gradeText = (g: number | string | null | undefined) => {
+  const n = g == null || g === '' ? NaN : Number(g);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? GRADE_ABC[n] : '–';
+};
 
-function useChartRows(detail: BarDetail) {
-  return useMemo(() => {
-    const L = detail.layers;
-    const z = L.layer_idx;
-    const tfx = linfit(z, L.tx), tfy = linfit(z, L.ty);
-    const s = L.sx.map((x, i) => (x + L.sy[i]) / 2);
-    const sxs = movingAvg(L.sx, SMOOTH_WINDOW), sys = movingAvg(L.sy, SMOOTH_WINDOW), ths = movingAvg(L.theta, SMOOTH_WINDOW);
-    const zc = (z[0] + z[z.length - 1]) / 2;
-    const q = quadfit(z.map((v) => v - zc), s);
-    return z.map((zz, i) => ({
-      i, z: zz, tx: L.tx[i], ty: L.ty[i],
-      txOdd: zz % 2 ? L.tx[i] : null, txEven: zz % 2 ? null : L.tx[i],
-      tyOdd: zz % 2 ? L.ty[i] : null, tyEven: zz % 2 ? null : L.ty[i],
-      txFit: tfx.intercept + tfx.slope * zz, tyFit: tfy.intercept + tfy.slope * zz,
-      sx: sxs[i], sy: sys[i], sFit: q[0] + q[1] * (zz - zc) + q[2] * (zz - zc) ** 2, theta: ths[i],
-    }));
-  }, [detail]);
-}
-
-type Row = ReturnType<typeof useChartRows>[number];
-
-function SyncedChart({ rows, title, sub, children, yLabel, right }: {
-  rows: Row[]; title: string; sub: string; yLabel: string; right?: string; children: React.ReactNode;
-}) {
-  const hover = useUI((s) => s.hoverLayer);
-  const set = useUI((s) => s.set);
-  const hz = hover != null && rows[hover] ? rows[hover].z : null;
+/** DB bar, one layer: the company's margin rates per point next to ours (Datum-based, barshape.margin),
+ *  MARGIN (cumulative minimum) and GRADE A–E. A difference over 0.01 %p is marked. */
+function MarginTable({ mg, k, dbGrade }: { mg: MarginSeries; k: number; dbGrade: string | null }) {
+  // MARGIN is an integer column: ours is compared rounded (as the load's 마진율 재현 does)
+  const cell = (a: number | null | undefined, b: number | null | undefined, asInt = false) => {
+    const round = asInt && b != null && Number.isInteger(b) && a != null;
+    const off = a != null && b != null && Math.abs((round ? Math.round(a) : a) - b) > 0.01;
+    return (
+      <>
+        <td className={off ? 'warn-txt' : undefined}>{fmt(a ?? null, 3)}{round ? ` (→${Math.round(a!)})` : ''}</td>
+        <td className="muted">{fmt(b ?? null, 3)}</td>
+      </>
+    );
+  };
   return (
-    <div className="panel">
-      <span className="panel-title">{title}</span>
-      <span className="panel-sub">{sub}</span>
-      <div style={{ height: 200 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 6, right: right ? 4 : 12, bottom: 0, left: -8 }}
-            onMouseMove={(e) => { const idx = e?.activeTooltipIndex; if (idx != null) set({ hoverLayer: Number(idx) }); }}
-            onMouseLeave={() => set({ hoverLayer: null })}>
-            <CartesianGrid stroke="#EEF0F3" />
-            <XAxis dataKey="z" type="number" domain={['dataMin', 'dataMax']} tick={{ fontSize: 10 }} />
-            <YAxis yAxisId="l" tick={{ fontSize: 10 }} width={46} label={{ value: yLabel, angle: -90, position: 'insideLeft', fontSize: 10, dx: 14 }} />
-            {right && <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 10 }} width={40} label={{ value: right, angle: 90, position: 'insideRight', fontSize: 10, dx: -6 }} />}
-            <Tooltip content={() => null} />
-            {children}
-            {hz != null && <ReferenceLine yAxisId="l" x={hz} stroke="#1C1F24" strokeDasharray="3 3" />}
-          </LineChart>
-        </ResponsiveContainer>
+    <div data-testid="margin-table">
+      <div className="row small" style={{ justifyContent: 'space-between' }}>
+        <b>MARGIN·GRADE 재현 — 우리 계산 | DB 값</b>
+        <span className="badge">{mg.variant === 'Y' ? 'Y 적층' : mg.variant === 'X' ? 'X 적층' : '적층 방식 없음'}{mg.auto ? ' · 자동 판정' : ''}</span>
       </div>
-    </div>
-  );
-}
-
-export function Profiles({ detail }: { detail: BarDetail }) {
-  const rows = useChartRows(detail);
-  const hover = useUI((s) => s.hoverLayer);
-  const r = hover != null ? rows[hover] : null;
-  return (
-    <>
-      <SyncedChart rows={rows} title="중심 궤적 t(z)" yLabel="µm"
-        sub={r ? `층 ${r.z} (${r.z % 2 ? '홀' : '짝'}): t_x ${fmt(r.tx, 2)} · t_y ${fmt(r.ty, 2)} µm` : 't_x(MD) 주황, t_y(CD) 보라 · ● 홀수층 ○ 짝수층 · 점선 = 1차 적합 (Tilt)'}>
-        <Line yAxisId="l" dataKey="tx" stroke="#C25E00" strokeOpacity={0.25} dot={false} strokeWidth={1} isAnimationActive={false} name="t_x" />
-        <Line yAxisId="l" dataKey="ty" stroke="#6B3FA0" strokeOpacity={0.25} dot={false} strokeWidth={1} isAnimationActive={false} name="t_y" />
-        <Line yAxisId="l" dataKey="txOdd" stroke="none" dot={{ r: 1.4, fill: '#C25E00', strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
-        <Line yAxisId="l" dataKey="txEven" stroke="none" dot={{ r: 1.6, fill: '#FFFFFF', stroke: '#C25E00', strokeWidth: 0.8 }} isAnimationActive={false} connectNulls={false} />
-        <Line yAxisId="l" dataKey="tyOdd" stroke="none" dot={{ r: 1.4, fill: '#6B3FA0', strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
-        <Line yAxisId="l" dataKey="tyEven" stroke="none" dot={{ r: 1.6, fill: '#FFFFFF', stroke: '#6B3FA0', strokeWidth: 0.8 }} isAnimationActive={false} connectNulls={false} />
-        <Line yAxisId="l" dataKey="txFit" stroke="#C25E00" dot={false} strokeDasharray="5 3" strokeWidth={1.5} isAnimationActive={false} />
-        <Line yAxisId="l" dataKey="tyFit" stroke="#6B3FA0" dot={false} strokeDasharray="5 3" strokeWidth={1.5} isAnimationActive={false} />
-      </SyncedChart>
-      <SyncedChart rows={rows} title="배율·회전 프로파일 s(z), θ(z)" yLabel="ppm" right="µrad"
-        sub={r ? `층 ${r.z}: s_x ${fmt(r.sx, 0)} · s_y ${fmt(r.sy, 0)} ppm · θ ${fmt(r.theta, 0)} µrad` : `${SMOOTH_WINDOW}층 이동평균 · 점선 = s̄ 2차 적합 (호리병/배럴)`}>
-        <Line yAxisId="l" dataKey="sx" stroke="#2E7D32" dot={false} strokeWidth={1.2} isAnimationActive={false} />
-        <Line yAxisId="l" dataKey="sy" stroke="#86B98A" dot={false} strokeWidth={1.2} isAnimationActive={false} />
-        <Line yAxisId="l" dataKey="sFit" stroke="#1B5E20" dot={false} strokeDasharray="5 3" strokeWidth={2} isAnimationActive={false} />
-        <Line yAxisId="r" dataKey="theta" stroke="#1F5FBF" dot={false} strokeWidth={1} isAnimationActive={false} />
-      </SyncedChart>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- top-view overlap
-
-export function TopOverlap({ detail, exaggeration, stagger }: { detail: BarDetail; exaggeration: number; stagger?: boolean }) {
-  const hover = useUI((s) => s.hoverLayer);
-  const { a_um: a, b_um: b, parity_offset_um: po } = detail.nominal;
-  const { plan, inter, step } = useMemo(() => {
-    const plan = planCorners(detail.layers, a, b, exaggeration, stagger ? po : null);
-    let inter: Pt[] = plan[0];
-    for (let k = 1; k < plan.length && inter.length; k++) inter = clipConvex(inter, plan[k]);
-    return { plan, inter, step: Math.max(1, Math.floor(plan.length / 150)) };
-  }, [detail, a, b, exaggeration, stagger, po]);
-  // view box in µm (plan coords, y up → SVG y down)
-  let m = Math.max(a, b);
-  for (const q of plan) for (const [x, y] of q) m = Math.max(m, Math.abs(x), Math.abs(y));
-  m *= 1.08;
-  const path = (q: Pt[]) => q.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${-y}`).join(' ') + 'Z';
-  const nominal = leverArms(a, b);
-  const ratio = polyArea(inter) / (4 * a * b);
-  return (
-    <div className="panel">
-      <span className="panel-title">상면 겹침 (×{exaggeration} 과장{stagger ? ' · 설계 홀짝 오프셋 실척' : ''})</span>
-      <span className="panel-sub">반투명 = 각 층 · 진한 영역 = 전 층 교집합 (과장 좌표 {fmt(ratio * 100, 1)}%, 실제 Overlap {fmt(num(detail.features, 'overlap_ratio') * 100, 2)}%)</span>
-      <svg viewBox={`${-m} ${-m} ${2 * m} ${2 * m}`} style={{ width: '100%', height: 200 }} role="img" aria-label="층 사각형 상면 겹침">
-        {plan.filter((_, k) => k % step === 0).map((q, i) => (
-          <path key={i} d={path(q)} fill="#1F5FBF" fillOpacity={0.012} stroke="#1F5FBF" strokeOpacity={0.08} strokeWidth={m / 400} />
-        ))}
-        {inter.length > 2 && <path d={path(inter)} fill="#1F5FBF" fillOpacity={0.35} stroke="#174A97" strokeWidth={m / 250} />}
-        <path d={path(nominal)} fill="none" stroke="#9AA3AF" strokeDasharray={`${m / 60} ${m / 80}`} strokeWidth={m / 300} />
-        {hover != null && plan[hover] && <path d={path(plan[hover])} fill="none" stroke="#1C1F24" strokeWidth={m / 150} />}
-      </svg>
+      <table className="kv margin-tbl">
+        <thead><tr><th></th><th>우리 (로드, N=20)</th><th>DB</th><th colSpan={2}></th></tr></thead>
+        <tbody>
+          <tr><td>MARGIN</td>{cell(mg.margin_calc[k], mg.margin_db[k], true)}<td colSpan={2} className="small muted">누적 최소</td></tr>
+          <tr data-testid="margin-grade"><td>GRADE</td><td><b>{gradeText(mg.grade_calc[k])}</b></td><td className="muted">{gradeText(dbGrade)}</td>
+            <td colSpan={2} className="small muted">{gradeText(dbGrade) === 'E' ? 'E = 경사 불량 (규칙 미공개, 비교 제외)' : ''}</td></tr>
+        </tbody>
+      </table>
+      {mg.l_calc.every((row) => row.every((v) => v == null)) && (
+        <span className="small warn-txt" data-testid="margin-no-datum">
+          우리 계산 없음 — 이 bar 의 1~20층(회사 Datum)이 데이터셋에 없습니다 (1~20층 없는 bar — 기간 시작이 bar 중간). 앞 기간을 추가하면 계산됩니다.
+        </span>
+      )}
+      <span className="small muted">설계 L {fmt(mg.L_um[k] ?? null, 0)} · W {fmt(mg.W_um[k] ?? null, 0)} µm · 하한 A {fmt(mg.A[k] ?? null, 0)} / B {fmt(mg.B[k] ?? null, 0)} / C {fmt(mg.C[k] ?? null, 0)} % (DB 행 값)</span>
     </div>
   );
 }

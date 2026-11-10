@@ -1,0 +1,214 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+# Two kinds of run (Actions minutes: Windows ×2):
+#   평소 (a branch push / PR): ubuntu pytest + DB pytest on SQL Server 2019 (부산) and 2022 — nothing else.
+#   릴리스 (a v* tag push, or "Run workflow" = workflow_dispatch): the same + Windows pytest + Windows
+#     offline-bundle smoke + both release bundles built and checked (make_bundle --check, kept as artifacts);
+#     release-gate passes only when ubuntu pytest, DB 2019, DB 2022, Windows pytest and the offline smoke did.
+# A newer push to the same ref cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pytest:
+    name: pytest (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:   # Windows only in a release run
+        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONWARNDEFAULTENCODING: "1"   # text I/O without an encoding fails (EncodingWarning → error)
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - name: ruff (PLW1514 explicit encodings)
+        run: uv run ruff check barshape app tests ../scripts
+      - name: pytest (incl. company_like fixture)
+        run: uv run pytest -q
+
+  pytest-db:
+    name: pytest DB (ubuntu, SQL Server ${{ matrix.sqlver }})
+    strategy:
+      fail-fast: false
+      matrix:
+        sqlver: ["2019", "2022"]   # 부산 runs 2019; the site check and the queries must work on both
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONWARNDEFAULTENCODING: "1"
+      R2R_REQUIRE_DB: "1"   # DB tests fail instead of skipping when the server is not up
+      MSSQL_IMAGE: mcr.microsoft.com/mssql/server:${{ matrix.sqlver }}-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: test SQL Server (docker/compose.yml; random SA password made in this run, forced TLS — no stored secret)
+        run: |
+          python3 scripts/docker_env.py
+          echo "::add-mask::$(sed -n 's/^MSSQL_SA_PASSWORD=//p' docker/.env)"
+          docker compose -f docker/compose.yml up -d --wait
+      - name: seed (+ 3 h company-scale table) + DB tests (conn, reader account, schema, query, normalize, stitch, engine, load API, merge, margins, dbcheck)
+        working-directory: backend
+        run: |
+          uv sync
+          uv run python ../scripts/seed_mssql.py
+          uv run python ../scripts/seed_mssql.py --scale 3h
+          uv run pytest -q -rs tests/test_db_*.py tests/test_dbcheck.py tests/test_margin.py tests/test_seed_scale.py
+      - name: dbcheck CLI against the seeded server (all five steps OK, no password in the output)
+        working-directory: backend
+        run: |
+          cfg="$RUNNER_TEMP/cfg"; mkdir -p "$cfg"
+          printf '{"sites": {"test": {"name": "CI", "tz": "Asia/Seoul", "host": "127.0.0.1", "port": 11433, "database": "R2R_TEST", "user": "sa", "cafile": "%s", "validate_host": false}}}' "$PWD/../docker/tls/mssql.pem" > "$cfg/sites.yaml"
+          export R2R_DB_PW_TEST="$(sed -n 's/^MSSQL_SA_PASSWORD=//p' ../docker/.env)"
+          uv run python -m barshape.dbcheck test --config "$cfg" | tee "$RUNNER_TEMP/dbcheck.txt"
+          grep -q "모든 단계 OK" "$RUNNER_TEMP/dbcheck.txt"
+          grep -q "SQL Server ${{ matrix.sqlver }} (" "$RUNNER_TEMP/dbcheck.txt"   # the server named by its version
+          grep -q "필요 인덱스 설비·롤 seek (설비 선택·롤 완결): 있음" "$RUNNER_TEMP/dbcheck.txt"
+          if grep -qF "$R2R_DB_PW_TEST" "$RUNNER_TEMP/dbcheck.txt"; then echo "::error::password in dbcheck output"; exit 1; fi
+      - if: always()
+        run: docker compose -f docker/compose.yml down -v
+
+  release-gate:
+    name: release gate (ubuntu pytest, DB 2019 + 2022, Windows pytest, Windows offline smoke)
+    if: always() && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')   # judged in release runs only
+    needs: [pytest, pytest-db, windows-offline, bundles]
+    runs-on: ubuntu-latest
+    steps:
+      - name: required jobs succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jobs=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100")
+          state() { echo "$jobs" | jq -r --arg n "$1" '.jobs[] | select(.name == $n) | "\(.status) \(.conclusion // "-")"'; }
+          fail=0
+          {
+            echo "## 릴리스 필수 CI"
+            echo "| 작업 | 상태 | 결론 |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for n in "pytest (ubuntu-latest)" "pytest DB (ubuntu, SQL Server 2019)" "pytest DB (ubuntu, SQL Server 2022)" "pytest (windows-latest)" "offline bundle + run.bat smoke (windows)"; do
+            read -r st co <<< "$(state "$n")"
+            echo "| $n | ${st:-없음} | ${co:-없음} |" >> "$GITHUB_STEP_SUMMARY"
+            [ "$co" = "success" ] || { echo "::error::required job '$n' is ${co:-missing}"; fail=1; }
+          done
+          read -r st co <<< "$(state "release bundles (normal + offline, --check)")"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "묶음 2종: ${co:-없음} (아티팩트 release-bundles)" >> "$GITHUB_STEP_SUMMARY"
+          exit $fail
+
+  bundles:
+    name: release bundles (normal + offline, --check)
+    if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('manual-{0}', github.run_number) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: npm ci
+        working-directory: frontend
+        run: npm ci
+      - name: make both bundles (the offline one with Windows x86-64 CPython 3.12 wheels) and check them
+        working-directory: backend
+        run: |
+          uv run python ../scripts/make_bundle.py --ref HEAD --version "$VERSION"
+          uv run python ../scripts/make_bundle.py --ref HEAD --version "$VERSION" --offline
+          for z in ../release/*.zip; do uv run python ../scripts/make_bundle.py --check "$z"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-bundles
+          path: release/*.zip
+          retention-days: 14
+
+  windows-offline:
+    name: offline bundle + run.bat smoke (windows)
+    if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')   # release runs only
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: npm ci
+        working-directory: frontend
+        run: npm ci
+      - name: make bundle --offline (wheels for Windows x86-64 CPython 3.12; checked inside)
+        working-directory: backend
+        run: uv run python ../scripts/make_bundle.py --ref HEAD --version ci --offline
+      - name: Python 3.12 on the PC (like the company PC; the bundle has no Python)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: unzip
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem release -Filter "R2R_Stacking_Analysis_bundle_ci_offline.zip"
+          Write-Host "$($zip.Name) $([math]::Round($zip.Length / 1MB, 1)) MB"
+          Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP\o"
+          "ROOT=$env:RUNNER_TEMP\o\R2R_Stacking_Analysis" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: run.bat with no internet (proxy to a dead port) — venv from wheels, reused, rebuilt for a new wheel set
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:HTTP_PROXY = "http://127.0.0.1:9"; $env:HTTPS_PROXY = "http://127.0.0.1:9"; $env:ALL_PROXY = "http://127.0.0.1:9"
+          $env:NO_PROXY = "127.0.0.1,localhost"
+          function Start-Run($n) {
+            $p = Start-Process -FilePath cmd.exe -ArgumentList "/c", "run.bat" -WorkingDirectory $env:ROOT -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\run$n.out" -RedirectStandardError "$env:RUNNER_TEMP\run$n.err"
+            for ($i = 0; $i -lt 240; $i++) {
+              Start-Sleep 2
+              try { if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8010/api/health).StatusCode -eq 200) { return $p } } catch {}
+              if ($p.HasExited) { break }
+            }
+            Get-Content "$env:RUNNER_TEMP\run$n.out", "$env:RUNNER_TEMP\run$n.err" -ErrorAction SilentlyContinue | Write-Host
+            throw "run ${n}: 8010 not up"
+          }
+          function Stop-R2R($p) {
+            Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object { $_.CommandLine -match "app\.serve" -and $_.CommandLine -notmatch "--role" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }  # venv launcher + interpreter: one may already be gone
+            for ($i = 0; $i -lt 30; $i++) { Start-Sleep 1; if (-not (Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 8010, 8011 })) { break } }
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          }
+          $p = Start-Run 1
+          $o1 = Get-Content "$env:RUNNER_TEMP\run1.out" -Raw -Encoding utf8
+          if ($o1 -notmatch "Building backend") { Write-Host $o1; throw "run 1 did not build the venv from wheels" }
+          $py = "$env:ROOT\backend\.venv\Scripts\python.exe"
+          & $py -c "import pymssql, pytds, OpenSSL, cryptography, numpy, pandas, scipy, pyarrow, shapely, fastapi; print('imports ok', pymssql.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw "imports failed in the offline venv" }
+          $page = Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8010/"
+          if ($page.Content -notmatch "<div id=`"root`">") { throw "screen not served" }
+          $sites = Invoke-RestMethod http://127.0.0.1:8010/api/sites
+          if ($sites.sites.Count -ne 0) { throw "a bundle must not come with sites" }
+          Stop-R2R $p
+          $p = Start-Run 2
+          $o2 = Get-Content "$env:RUNNER_TEMP\run2.out" -Raw -Encoding utf8
+          if ($o2 -match "Building backend") { throw "run 2 rebuilt the venv although the wheels did not change" }
+          Stop-R2R $p
+          Add-Content "$env:ROOT\backend\.venv\r2r_wheels.txt" "# older bundle"
+          $p = Start-Run 3
+          $o3 = Get-Content "$env:RUNNER_TEMP\run3.out" -Raw -Encoding utf8
+          if ($o3 -notmatch "Building backend") { throw "run 3 did not rebuild the venv for a changed wheel set" }
+          Stop-R2R $p
+          Write-Host "offline: venv built from wheels, reused, rebuilt on a new wheel set; drivers import"
+          exit 0

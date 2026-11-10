@@ -1,0 +1,87 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "R2R: 실행(이 PC만)",
+      "detail": "화면 http://127.0.0.1:8010 · API 127.0.0.1:8011(내부) — 이 PC 에서만 접속",
+      "type": "shell",
+      "command": "./run.sh",
+      "args": [
+        "8010",
+        "8011",
+        "127.0.0.1"
+      ],
+      "windows": {
+        "command": ".\\run.bat"
+      },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "R2R: 실행(다른 PC 접속 허용)",
+      "detail": "화면 0.0.0.0:8010 (다른 PC 는 http://<이 PC IP>:8010) · API 는 127.0.0.1:8011 유지 — 방화벽 8010 인바운드, 실데이터 반출 규정 확인",
+      "type": "shell",
+      "command": "./run.sh",
+      "args": [
+        "8010",
+        "8011",
+        "0.0.0.0"
+      ],
+      "windows": {
+        "command": ".\\run.bat"
+      },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "R2R: 파일 점검(inspect)",
+      "detail": "zip / csv / 폴더를 읽기만 하고 형식·잡음·요약을 출력 (저장·전송 없음)",
+      "type": "shell",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-dev",
+        "python",
+        "-m",
+        "barshape.inspect",
+        "--summary-only",
+        "${input:inspectPath}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/backend",
+        "env": {
+          "PYTHONUTF8": "1"
+        }
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "inspectPath",
+      "type": "promptString",
+      "description": "점검할 zip / csv 파일 또는 폴더의 전체 경로 (탐색기에서 '경로로 복사' 후 붙여넣기)"
+    }
+  ]
+}

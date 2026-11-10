@@ -14,8 +14,10 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path, PurePosixPath
+
+import pandas as pd
 
 from barshape import dataset, dedup, formats, segments
 
@@ -29,11 +31,21 @@ STAGES = [
     ("segments", "재시작 분할·NG 판정"),
     ("dedup", "중복 검사"),
     ("compute", "bar 지수 계산 (홀/짝/전체)"),
-    ("group", "설비·품번 단위 계산"),
+    ("group", "설비·모델 단위 계산"),
     ("save", "캐시 저장·메모리 적재"),
     ("done", "완료 요약"),
 ]
-WEIGHTS = {"upload": 5, "extract": 4, "parse": 16, "segments": 3, "dedup": 2, "compute": 55, "group": 10, "save": 4, "done": 1}
+# DB source (dbsource): the first four stages replace upload / extract / parse
+DOWNLOAD_STAGES = ("connect", "preview", "fetch")  # the DB part of a DB load (the rest = 분석)
+DB_STAGES = [
+    ("connect", "DB 연결"),
+    ("preview", "조회 미리보기 (행 수·기간·롤)"),
+    ("fetch", "조회·다운로드"),
+    ("normalize", "정규화 (롤·bar·카메라·AB 보정)"),
+    *STAGES[3:],
+]
+WEIGHTS = {"upload": 5, "extract": 4, "parse": 16, "segments": 3, "dedup": 2, "compute": 55, "group": 10, "save": 4, "done": 1,
+           "connect": 2, "preview": 3, "fetch": 22, "normalize": 4}
 
 
 @dataclass
@@ -44,9 +56,14 @@ class Job:
     new_dataset_name: str | None = None
     force_new: bool = False
     overrides: dict = field(default_factory=dict)
+    source: str = "file"  # file | db
+    db: dict = field(default_factory=dict)  # DB load: {site, filter (json-able), …}
+    transfer: dict = field(default_factory=dict)  # DB fetch: rows, rows_total, bytes, bytes_total, rate_bps, eta_s
     status: str = "queued"  # queued | running | done | failed | cancelled
     stage: str = "upload"
-    stage_state: dict = field(default_factory=lambda: {k: "pending" for k, _ in STAGES})
+    stage_state: dict = field(default_factory=dict)
+    stage_t0: dict = field(default_factory=dict)  # stage → start (epoch s)
+    stage_s: dict = field(default_factory=dict)  # finished stage → seconds
     stage_n: int = 0
     stage_total: int = 0
     current: str = ""
@@ -55,11 +72,25 @@ class Job:
     finished: float | None = None
     summary: dict = field(default_factory=dict)
     files: list = field(default_factory=list)  # per-file report rows
+    merge: dict = field(default_factory=dict)  # {new, updated, skipped} once duplicates are checked
+    error_info: dict | None = None  # DB load: classified error (category, stage, elapsed_s, …)
+    expected_s: float | None = None  # DB load: login + aggregation + rows ÷ site rows/s
     files_elsewhere: list = field(default_factory=list)  # loaded files also present in other datasets
     cancel: bool = False
     raws: dict = field(default_factory=dict)  # content_hash -> RawFile (for conflict resolution)
     error: str | None = None
+    uploaded_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def __post_init__(self):
+        if not self.stage_state:
+            self.stage_state = {k: "pending" for k, _ in self.stages}
+        if self.source == "db":
+            self.stage = "connect"
+
+    @property
+    def stages(self) -> list[tuple[str, str]]:
+        return DB_STAGES if self.source == "db" else STAGES
 
     # ---------------------------------------------------------------- progress / log
     def log(self, level: str, msg: str, file: str | None = None) -> None:
@@ -68,10 +99,14 @@ class Job:
 
     def enter(self, stage: str, total: int = 0) -> None:
         with self.lock:
+            now = time.time()
+            if self.stage_state.get(self.stage) in ("running", "warn") and self.stage not in self.stage_s:
+                self.stage_s[self.stage] = now - self.stage_t0.get(self.stage, self.started)
             if self.stage_state.get(self.stage) == "running":
                 self.stage_state[self.stage] = "done"
             self.stage, self.stage_n, self.stage_total, self.current = stage, 0, total, ""
             self.stage_state[stage] = "running"
+            self.stage_t0[stage] = now
         if self.cancel:
             raise InterruptedError
 
@@ -87,10 +122,25 @@ class Job:
             self.stage_state[self.stage] = "warn"
 
     def progress(self) -> float:
-        done = sum(WEIGHTS[k] for k, _ in STAGES if self.stage_state[k] in ("done", "warn") and k != self.stage)
+        done = sum(WEIGHTS[k] for k, _ in self.stages if self.stage_state[k] in ("done", "warn") and k != self.stage)
         frac = (self.stage_n / self.stage_total) if self.stage_total else 0.0
         cur = WEIGHTS[self.stage] * (1.0 if self.stage_state[self.stage] in ("done", "warn") else frac)
-        return min((done + cur) / sum(WEIGHTS.values()), 1.0)
+        return min((done + cur) / sum(WEIGHTS[k] for k, _ in self.stages), 1.0)
+
+    def durations(self) -> dict:
+        """stage → seconds, the running (or last) stage up to now (or the end)."""
+        out = dict(self.stage_s)
+        if self.stage in self.stage_t0 and self.stage not in out:
+            out[self.stage] = (self.finished or time.time()) - self.stage_t0[self.stage]
+        return out
+
+    def split(self) -> dict | None:
+        """DB load: where the time went — 다운로드 (connect · preview · fetch) vs 분석 (everything after)."""
+        if self.source != "db":
+            return None
+        d = self.durations()
+        dl = sum(v for k, v in d.items() if k in DOWNLOAD_STAGES)
+        return {"download_s": round(dl, 1), "analysis_s": round(sum(d.values()) - dl, 1)}
 
     def snapshot(self, since: int = 0) -> dict:
         with self.lock:
@@ -101,19 +151,27 @@ class Job:
                 "job_id": self.id, "status": self.status, "stage": self.stage,
                 "stages": [{"key": k, "title": t, "state": self.stage_state[k],
                             "n": self.stage_n if k == self.stage else None,
-                            "total": self.stage_total if k == self.stage else None} for k, t in STAGES],
+                            "total": self.stage_total if k == self.stage else None} for k, t in self.stages],
+                "source": self.source, "site": self.db.get("site"), "transfer": dict(self.transfer) or None,
+                "merge": dict(self.merge) or None,
                 "progress": round(p, 4), "stage_progress": (self.stage_n / self.stage_total) if self.stage_total else None,
                 "current": self.current, "n": self.stage_n, "total": self.stage_total,
                 "elapsed_s": round(elapsed, 1), "eta_s": None if eta is None else round(eta, 1),
-                "logs": self.logs[since:], "log_count": len(self.logs), "error": self.error,
+                "logs": self.logs[since:], "log_count": len(self.logs), "error": self.error, "error_info": self.error_info,
+                "expected_s": self.expected_s, "split": self.split(),
+                "stage_s": {k: round(v, 2) for k, v in self.durations().items()},
+                "uploaded_at": self.uploaded_at, "queue_position": jobs.position(self.id),
                 "summary": self.summary if self.status in ("done", "cancelled", "failed") else None,
             }
 
 
 class JobManager:
+    """Loads run one at a time per server, in the order they were sent (FIFO queue)."""
+
     def __init__(self):
         self.jobs: dict[str, Job] = {}
-        self.run_lock = threading.Lock()  # one load at a time per server
+        self.queue: list[str] = []  # job ids waiting or running, oldest first
+        self.cond = threading.Condition()
 
     def create(self, uploads, **kw) -> Job:
         job = Job(id=uuid.uuid4().hex[:12], uploads=uploads, **kw)
@@ -121,34 +179,91 @@ class JobManager:
         return job
 
     def start(self, job: Job) -> None:
+        with self.cond:
+            self.queue.append(job.id)
         threading.Thread(target=self._run, args=(job,), daemon=True, name=f"load-{job.id}").start()
 
+    def position(self, job_id: str) -> int | None:
+        """0 = running, n = n loads ahead of this one, None = finished."""
+        with self.cond:
+            return self.queue.index(job_id) if job_id in self.queue else None
+
     def _run(self, job: Job) -> None:
-        with self.run_lock:
+        with self.cond:
+            self.cond.wait_for(lambda: self.queue[0] == job.id)
+        try:
             job.status = "running"
             try:
                 run(job)
-                job.status = "done"
-                job.stage_state["done"] = "done"
+                with job.lock:
+                    job.stage_state["done"] = "done"
+                    job.status = "done"
             except InterruptedError:
-                job.status = "cancelled"
                 job.log("warn", "취소됨 — 이전 데이터셋을 그대로 유지합니다")
-                job.summary = {**job.summary, "cancelled": True}
+                with job.lock:
+                    job.summary = {**job.summary, "cancelled": True}
+                    job.status = "cancelled"
             except Exception as e:  # noqa: BLE001 — reported to the user, previous dataset stays active
-                job.status = "failed"
-                job.error = f"{type(e).__name__}: {e}"
-                job.log("error", job.error)
-                job.stage_state[job.stage] = "warn"
+                # the reason first, the status last: a poll never sees "failed" without its error (race seen in CI)
+                error, info = f"{type(e).__name__}: {e}", None
+                if job.source == "db":  # class · stage · time (no values, host, user or SQL in the text)
+                    from barshape.dbsource import errors
+                    title = dict(job.stages).get(job.stage, job.stage)
+                    err = errors.classify(e, title, time.perf_counter() - (time.time() - job.started))
+                    errors.record(err, job.id)
+                    error, info = str(err), err.body(job.id)
+                job.log("error", error)
+                with job.lock:
+                    job.error, job.error_info = error, info
+                    job.stage_state[job.stage] = "warn"
+                    job.status = "failed"
             finally:
                 job.finished = time.time()
                 if not dataset.loader_settings().get("keep_raw", False):
                     shutil.rmtree(store.settings.incoming_dir / job.id, ignore_errors=True)
+        finally:
+            with self.cond:
+                self.queue.remove(job.id)
+                self.cond.notify_all()
 
 
 jobs = JobManager()
 
 
 # ---------------------------------------------------------------- the nine stages
+
+class MergeRefused(ValueError):
+    pass
+
+
+def merge_problems(ds_id: str, site_id: str) -> tuple[dict | None, list[str]]:
+    """(dataset info, reasons a DB load of `site_id` may not be added to it). New equipments are fine
+    (camera layouts are per equipment); a model the dataset lacks is asked about by the caller."""
+    p = store.registry.path(ds_id)
+    if not (p / "dataset.json").exists():
+        return None, [f"데이터셋 {ds_id} 가 없습니다"]
+    info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
+    why = []
+    if info.get("source") != "db":
+        why.append("파일로 만든 데이터셋입니다 — DB 데이터는 DB 데이터셋에만 추가할 수 있습니다")
+    elif info.get("site") != site_id:
+        why.append(f"다른 사이트({info.get('site')}) 의 데이터셋입니다 — 사이트마다 데이터셋을 나눕니다")
+    if int(info.get("schema_version") or 1) < dataset.SCHEMA_VERSION:
+        why.append("이전 버전 데이터셋입니다 — ① 목록에서 [재계산] 후 추가하세요")
+    elif info.get("needs_reload"):
+        why.append("rc5 계산 규칙 이전에 로드한 데이터셋입니다 — 새 데이터셋으로 다시 로드하세요 (서버 캐시가 있으면 DB 를 다시 읽지 않음)")
+    elif info.get("cache_key") != dataset.engine_key(store.load_meta(), info.get("format", "")):
+        why.append("분석 엔진 버전이 다릅니다 — ① 목록에서 [재계산] 후 추가하세요")
+    return info, why
+
+
+def dataset_products(ds_id: str) -> set[str]:
+    f = store.registry.path(ds_id) / "segments.parquet"
+    if not f.exists():
+        return set()
+    import pandas as pd
+    return {str(x) for x in pd.read_parquet(f, columns=["product"])["product"].dropna().unique()}
+
 
 def _file_row(source: str, status: str, reason: str = "", raw: formats.RawFile | None = None, **kw) -> dict:
     row = {"source": source, "status": status, "reason": reason, "format": "", "equip": "", "product": "", "bar": "",
@@ -163,6 +278,115 @@ def _file_row(source: str, status: str, reason: str = "", raw: formats.RawFile |
 def run(job: Job) -> None:
     meta = store.load_meta()
     reg = store.registry
+    raws = db_source(job) if job.source == "db" else file_source(job)
+    fmts = sorted({r.fmt for r in raws})
+    common(job, raws, fmts, meta, reg)
+
+
+def db_source(job: Job) -> list[formats.RawFile]:
+    """Stages connect → preview → fetch → normalize of a DB load (job.db: site + filter)."""
+    from barshape.dbsource import conn, fetch, normalize, query, sites, stitch, timing
+
+    from .. import paths
+    site = sites.with_password(next(s for s in sites.load(paths.config_dir())[0] if s.id == job.db["site"]),
+                               paths.config_dir())
+    flt = job.db["filter"]
+    job.db["tz"] = site.tz
+    f = query.Filter(t_from=datetime.fromisoformat(flt["from"]), t_to=datetime.fromisoformat(flt["to"]),
+                     equips=tuple(flt.get("equips") or ()), models=tuple(flt.get("models") or ()),
+                     boundary=flt.get("boundary", "time"))
+    job.enter("connect", 1)
+    job.step(0, current=f"{site.name} {site.target.host}:{site.target.port}")
+    from barshape.dbsource import errors, pool
+    sp = pool.for_site(site.id, site.target)
+    t_conn = time.perf_counter()
+    try:
+        with sp.connection():  # a pooled login (reused by the preview, the pages and the status pings)
+            pass
+    except Exception as e:  # noqa: BLE001 — unreachable port = 연결 끊김 whatever the driver text says
+        raise errors.classify(e, "1) DB 연결", t_conn, reachable=conn.reachable(site.target)) from None
+    job.log("info", f"{site.name} 연결 (연결 풀, 로그인 {sp.logins}회)")
+    job.step(1)
+    job.enter("preview", 1)
+    from .. import rowcache, site_stats
+    cached = rowcache.used(site, f)
+    rc = rowcache.open_(site) if cached else None
+    if rc is not None and rc.ignored:
+        job.log("warn", rc.ignored)  # settings changed since the cache was written: this load reads the DB
+    with sp.cursor() as cur:
+        pv = rowcache.preview(cur, site, f)
+    est = site_stats.estimate(site, pv.rows, sum(pv.timings.values()), sp.login_ms, (pv.cache or {}).get("db_rows"))
+    job.db["preview"] = pv.public()
+    job.expected_s = est["expected_s"]
+    if pv.cache:
+        job.log("info", f"캐시 {pv.cache['pct']:g}% ({pv.cache['cached_slices']}/{pv.cache['slices']} 조각, {pv.cache['cache_rows']:,}행) · "
+                        f"DB 조회 필요 {pv.cache['db_rows']:,}행")
+    job.log("info", f"미리보기: {pv.rows:,}행 · 롤 {pv.n_rolls} · 설비 {pv.n_equips} · 약 {pv.est_bytes / 1e6:.1f} MB · "
+                    f"예상 {est['expected_s']:.0f}초 ({est['rows_per_s']:,}행/s {est['rows_per_s_source']})")
+    job.step(1)
+    job.enter("fetch", max(pv.rows, 1))
+
+    def prog(p):
+        with job.lock:
+            job.transfer = {"rows": p.rows, "rows_total": p.rows_total, "bytes": p.bytes, "bytes_total": p.bytes_total,
+                            "rate_bps": round(p.rate_bps), "rows_per_s": round(p.rows_per_s),
+                            "eta_s": None if p.eta_s is None else round(p.eta_s, 1), "method": p.method}
+        job.step(p.rows, p.rows_total, p.current)
+
+    t_fetch = time.perf_counter()
+    from .. import catalog as _catalog
+    n_all = len(_catalog.cached(site.id).get("equipments", {})) or None  # seek when the chosen ones are < 10 %
+    if rc is not None:  # only the slices the cache lacks come from the DB; complete ones are kept
+        from barshape.dbsource import cache as rcache
+        names, new_rows, cst = rcache.load_rows(sp, site, f, rc, timing.site_now(site.tz), progress=prog,
+                                                cancelled=lambda: job.cancel, n_equips_all=n_all)
+        job.db["cache"] = cst
+        if cst["db_read"]:
+            site_stats.record_load(site.id, cst["db_read"], time.perf_counter() - t_fetch, sp.login_ms)
+        n_rows = len(new_rows)
+        kept = f" · 조각 {cst['slices_written']}개 캐시에 저장" if cst["slices_written"] else ""
+        job.log("info", f"조회 {n_rows:,}행 = 캐시 {cst['cache_rows']:,}행 + DB {cst['db_rows']:,}행{kept} · "
+                        f"{(job.transfer or {}).get('method', '') or '캐시만'}")
+    else:
+        names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=lambda: job.cancel, n_equips_all=n_all)
+        site_stats.record_load(site.id, len(rows), time.perf_counter() - t_fetch, sp.login_ms)  # next estimates
+        new_rows = stitch.rows_frame(names, rows)
+        n_rows = len(rows)
+        job.log("info", f"조회 {len(rows):,}행 · {(job.transfer or {}).get('method', '')}")
+    job.db["process_t0"], job.db["process_rows"] = time.perf_counter(), n_rows
+    job.db["margin_detail_columns"] = None
+    job.enter("normalize", 1)
+    # join with the bars the target dataset already holds (same equipment · roll code · BAR_NO): a bar cut
+    # at a load boundary becomes one bar again, whatever the order the periods were loaded in
+    held = None
+    if job.dataset_id and not job.force_new and (store.registry.path(job.dataset_id) / "dataset.json").exists():
+        held = stitch.held_rows(store.registry.path(job.dataset_id))
+    work, rest = stitch.union(new_rows, held)
+    if held is not None and len(work) > len(new_rows):
+        job.log("info", f"이어 붙이기: 데이터셋에 있던 같은 bar 의 {len(work) - len(new_rows):,}행과 합쳐 정규화")
+    job.db["db_rows"] = pd.concat([rest, work], ignore_index=True) if held is not None else work
+    raws, rep = normalize.normalize(names, work, site.id, f, tz=site.tz)
+    from .. import catalog
+    seen = {(r.equip, r.product): r.time.max() for r in raws}
+    catalog.remember(site.id, [(e, m, str(t)[:19]) for (e, m), t in seen.items()], "로드")  # the ① lists remember them
+    job.db["report"] = rep
+    job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
+    for k, msg in (("head_cut", "앞 잘림 롤"), ("in_progress", "진행 중 롤")):
+        if rep[k]:
+            job.log("warn", f"{msg} {len(rep[k])}개: {', '.join(rep[k][:5])}")
+    if rep["cam_off_bars"] or rep["cam_off_layers"]:
+        job.log("warn", f"카메라 꺼짐: bar {rep['cam_off_bars']}개 전체, {rep['cam_off_layers']}개 층 계산 제외")
+    if rep["parity_name_disagrees"]:
+        job.log("warn", f"LAYER_NAME 과 LAYER_NO 홀짝이 다른 층 {rep['parity_name_disagrees']}개 (LAYER_NAME 사용)")
+    for r in raws:
+        for w in r.warnings:
+            job.log("warn", w, r.source)
+    job.step(1)
+    return raws
+
+
+def file_source(job: Job) -> list[formats.RawFile]:
+    """Stages upload → extract → parse of a file load."""
     # 1) upload — already received by the request handler
     job.enter("upload", len(job.uploads))
     job.step(len(job.uploads), current=f"{sum(u['size'] for u in job.uploads) / 1e6:.1f} MB")
@@ -208,8 +432,11 @@ def run(job: Job) -> None:
         job.step(i)
     if any(f["status"] == "quarantined" for f in job.files):
         job.warn_stage()
-    fmts = sorted({r.fmt for r in raws})
+    return raws
 
+
+def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) -> None:
+    """Stages shared by every source: restart split → duplicates → indices → grouping → save → summary."""
     # 4) restart split / NG
     job.enter("segments", len(raws))
     n_ng = 0
@@ -225,34 +452,46 @@ def run(job: Job) -> None:
                     raw.source)
         job.step(i, current=raw.source)
 
-    # 5) dedup — per target dataset (one per format; formats never mix)
+    # 5) dedup — per target dataset (one per format; formats never mix). The target is the dataset the
+    # uploader is looking at (sent by the client) or a new one — never a server-wide "active" dataset.
     job.enter("dedup", len(fmts))
-    active = store.data
     targets = []
     for fmt in fmts:
         cand = [r for r in raws if r.fmt == fmt]
-        if job.dataset_id:
+        base = None
+        if job.dataset_id and not job.force_new:
             p = reg.path(job.dataset_id)
             base = dataset.load(p) if (p / "dataset.json").exists() else None
             if base is not None and base.fmt != fmt:
+                job.log("info", f"선택한 데이터셋 '{base.info['name']}' 은 형식이 {base.fmt} 라서 {fmt} 파일은 새 데이터셋으로")
                 base = None
-        elif active is not None and active.fmt == fmt and not job.force_new:
-            base = active
-        else:
-            base = None
+            elif base is not None and job.source == "db":
+                # D0 decision 2 (11/7): another site / a file dataset / another engine is refused, never mixed
+                _, why = merge_problems(job.dataset_id, job.db.get("site"))
+                if why:
+                    raise MergeRefused(f"'{base.info['name']}' 에 추가할 수 없습니다 — {'; '.join(why)}")
         if base is None:
-            name = job.new_dataset_name or f"{fmt}_{date.today().isoformat()}"
+            if job.source == "db":
+                flt = job.db["filter"]
+                default = f"{job.db['site']} {flt['from'][:10]}~{flt['to'][:10]}"
+            else:
+                default = f"{fmt}_{date.today().isoformat()}"
+            name = job.new_dataset_name or default
             if job.new_dataset_name and len(fmts) > 1:
                 name = f"{job.new_dataset_name}_{fmt}"
             base = dataset.empty(name, fmt)
-            job.log("info", f"새 데이터셋 '{name}' ({fmt})" +
-                    (" — 활성 데이터셋과 포맷이 달라 누적하지 않음" if active is not None and active.fmt != fmt else ""))
-        res = dedup.dedup(cand, base.existing_files(), reg.hashes_elsewhere(base.info["id"]), job.overrides)
+            job.log("info", f"새 데이터셋 '{name}' ({fmt})")
+        if job.source == "db":
+            from barshape.dbsource import normalize as db_normalize
+            from barshape.dbsource import stitch
+            res = stitch.dedup_db(cand, base.segments, db_normalize.gap_minutes())
+        else:
+            res = dedup.dedup(cand, base.existing_files(), reg.hashes_elsewhere(base.info["id"]), job.overrides)
         for d in res.duplicates:
             job.log("dup", f"중복 — {d['same_as']} 와 같은 내용, 하나만 사용", d["source"])
             job.files.append(_file_row(d["source"], "duplicate", f"같은 내용: {d['same_as']}"))
         for d in res.already_loaded:
-            job.log("dup", "이미 로드됨 (활성 데이터셋)", d["source"])
+            job.log("dup", "이미 로드됨 (대상 데이터셋)", d["source"])
             job.files.append(_file_row(d["source"], "already_loaded", f"데이터셋에 있음: {d['existing']}"))
         for c in res.conflicts:
             job.log("warn", f"충돌 — 같은 identity 다른 내용 {len(c['options'])}개, 행 수 많은 쪽 채택", c["identity"])
@@ -273,6 +512,18 @@ def run(job: Job) -> None:
             elif any(r.content_hash in {o["content_hash"] for o in c["options"]} for c in res.conflicts):
                 job.files.append(_file_row(r.source, "conflict_dropped", "충돌: 다른 버전 채택", r))
         targets.append((base, res))
+        n_upd = getattr(res, "n_updated", len(res.replace_hashes))
+        job.merge = {"new": len(res.accepted) - n_upd, "updated": n_upd,
+                     "skipped": len(res.already_loaded) + len(res.duplicates)}
+        if base.info.get("files") and job.source == "db":
+            have = set(base.segments["product"].astype(str)) if len(base.segments) else set()
+            new_models = sorted({r.product for r in res.accepted} - have)
+            if new_models:  # not blocked: one warning (lever arms may differ per model)
+                job.log("warn", f"데이터셋에 없던 모델 {len(new_models)}종 추가 — 레버 암이 다를 수 있어 모델별로 보세요: "
+                                f"{', '.join(new_models[:8])}{' …' if len(new_models) > 8 else ''}")
+        if base.info.get("files"):
+            job.log("info", f"추가 대상 '{base.info['name']}': 신규 {job.merge['new']} / 갱신 {n_upd} / "
+                            f"중복 건너뜀 {job.merge['skipped']}")
         job.step(len(targets))
     if any(res.conflicts for _, res in targets):
         job.warn_stage()
@@ -309,20 +560,106 @@ def run(job: Job) -> None:
     main_ds = None
     for i, (base, res, new, changed) in enumerate(results, 1):
         if changed:
+            entry = {"at": job.uploaded_at, "n_files": len(job.uploads) if job.source == "file" else len(res.accepted),
+                     "n_new": len(res.accepted), "source": job.source}
+            if job.source == "db":
+                new.info.update(source="db", site=job.db["site"], tz=job.db.get("tz"))
+                dataset.mark_reload(new)
+                new.db_rows = job.db.get("db_rows", new.db_rows)
+                # 마진율 재현 per segment (the analysis core's values next to the DB's, after the restart split)
+                fresh = set(new.bar_features.uid) - set(base.bar_features.uid) if len(base.bar_features) else set(new.bar_features.uid)
+                mg = dataset.margin_summary(new, sorted(fresh) or None)
+                (job.db.setdefault("report", {}))["margin"] = mg
+                if mg:
+                    job.log("info", f"마진율 재현(회사 공식, 세그먼트 단위): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
+                                    + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}%" if mg["grade_match"] is not None else ""))
+                entry.update(filter=job.db["filter"], rows=(job.db.get("preview") or {}).get("rows"))
+                if job.db.get("margin_detail_columns") is not None:
+                    new.info["margin_detail_columns"] = job.db["margin_detail_columns"]
+            else:
+                new.info.setdefault("source", "file")
+            new.info.setdefault("uploads", []).append(entry)
             dataset.save(new, reg.root)
         main_ds = new
         job.step(i, current=new.info["name"])
+    job.db.pop("db_rows", None)  # saved with the dataset; not kept in the job
+    if job.source == "db" and job.db.get("process_t0"):
+        from .. import site_stats
+        site_stats.record_process(job.db["site"], job.db.get("process_rows", 0), time.perf_counter() - job.db.pop("process_t0"))
     if main_ds is not None and main_ds.info.get("files"):
         if (reg.path(main_ds.info["id"]) / "dataset.json").exists():
-            reg.activate(main_ds.info["id"])
-        store.activate(main_ds)
-        job.step(len(results), current="리본·풀링·히트맵 사전 집계")
-        aggregate.precompute()
+            reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last
+        v = store.activate(main_ds)
+        affected = _affected(results)
+        if job.source == "db":
+            # 153 equipments × ribbons / pooled / heatmap / matrix took 30 of 38 s for one hour at company scale:
+            # the load is done when the data is saved; the screens compute on demand and this fills the cache
+            def warm(v=v, eqs=affected, me=job.id):
+                try:
+                    with store.using(v):  # yields to any later load (it slowed the next load 3× otherwise)
+                        aggregate.precompute(eqs, pause=lambda: any(j != me for j in jobs.queue))
+                except Exception:  # noqa: BLE001 — a cache warm-up only
+                    pass
+            threading.Thread(target=warm, daemon=True, name=f"precompute-{job.id}").start()
+            job.log("info", "사전 집계(리본·풀링·히트맵)는 뒤에서 계속 — 화면은 바로 열 수 있음")
+        else:
+            job.step(len(results), current="리본·풀링·히트맵 사전 집계")
+            with store.using(v):
+                aggregate.precompute(affected)
 
     # 9) summary
     job.enter("done", 1)
     job.summary = summarize(job, results, n_ng)
+    if main_ds is not None:
+        record_load(reg.path(main_ds.info["id"]), job)
     job.step(1)
+
+
+LOADS_KEPT = 50  # per dataset, in <dataset>/loads.json
+
+
+def load_record(job: Job) -> dict:
+    """A finished load in a few fields (① 최근 로드): what came in, how long it took, its warnings."""
+    s = job.summary
+    warns = [x["msg"] for x in job.logs if x["level"] == "warn"]
+    return {"job_id": job.id, "uploaded_at": job.uploaded_at, "finished_at": datetime.now().isoformat(timespec="seconds"),
+            "dataset_id": s.get("dataset_id"), "dataset_name": (s.get("datasets") or [{}])[-1].get("name"),
+            "source": job.source, "site": job.db.get("site"), "filter": job.db.get("filter"),
+            "merge": s.get("merge"), "elapsed_s": s.get("elapsed_s"), "split": s.get("split"),
+            "n_valid_bars": s.get("n_valid_bars"), "n_ng_segments": s.get("n_ng_segments"),
+            "n_layer_mismatch": s.get("n_layer_mismatch"), "n_duplicates": s.get("n_duplicates"),
+            "n_already_loaded": s.get("n_already_loaded"), "n_equipments": len({t["equip_id"] for t in s.get("equip_products", [])}),
+            "margin_check": s.get("margin_check"), "cache": s.get("cache"), "n_warnings": len(warns), "warnings": warns[:30]}
+
+
+def record_load(ds_dir, job: Job) -> None:
+    """Append this load to <dataset>/loads.json (the last LOADS_KEPT); a failure never fails the load."""
+    try:
+        f = ds_dir / "loads.json"
+        old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else []
+        f.write_text(json.dumps([*old, load_record(job)][-LOADS_KEPT:], ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    except Exception as e:  # noqa: BLE001
+        job.log("warn", f"최근 로드 기록 실패: {type(e).__name__}")
+
+
+def _affected(results) -> list[str] | None:
+    """Equipments a merge touched (new or replaced bars); None = a new dataset (all)."""
+    eqs: set[str] = set()
+    for base, res, _, changed in results:
+        if not base.info.get("files"):
+            return None
+        if changed:
+            eqs |= {r.equip for r in res.accepted}
+    return sorted(eqs)
+
+
+def fp_varies_text(t: dict) -> str:
+    """'EQ010·M051 (FP1~FP5)' — the channels seen across the files of one equipment · model."""
+    fp = t["active_fp"]
+    nums = [int(x[2:]) for x in fp if x[:2] == "FP" and x[2:].isdigit()]
+    rng = f"FP{nums[0]}~FP{nums[-1]}" if nums and len(nums) == len(fp) and nums == list(range(nums[0], nums[-1] + 1)) \
+        else ",".join(fp)
+    return f"{t['equip_id']}·{t['product']} ({rng})"
 
 
 def summarize(job: Job, results, n_ng: int) -> dict:
@@ -358,13 +695,20 @@ def summarize(job: Job, results, n_ng: int) -> dict:
               for _, _, new, _ in results if new.bar_features is not None and not new.bar_features.empty]
     import pandas as pd
     nb = pd.concat(new_bf) if new_bf else None
-    for t in tables:
-        if t["active_fp_varies"]:
-            job.log("warn", f"{t['equip_id']} · {t['product']}: 파일마다 활성 FP 채널이 다름 ({', '.join(t['active_fp'])})")
-    for product in sorted({t["product"] for t in tables if t["nominal_default"]}):
-        job.log("warn", f"{product}: 품번 설계값 파일 없음 — 기본 설계값 사용 중 (pattern_nominal/default.json)")
+    varies = [t for t in tables if t["active_fp_varies"]]
+    if varies:  # one line for all of them (14 equipment · model pairs in an hour of the company-scale seed)
+        job.log("warn", f"파일마다 활성 FP 채널이 다른 설비·모델 {len(varies)}쌍 — 표의 '(파일마다 다름)' 참고: "
+                        f"{', '.join(fp_varies_text(t) for t in varies[:6])}{' …' if len(varies) > 6 else ''}")
+    defaults = sorted({t["product"] for t in tables if t["nominal_default"]})
+    if defaults:  # one line for all of them (91 models at 부산)
+        job.log("warn", f"기본 설계값 사용 모델 {len(defaults)}종 — 모델 설계값 파일 없음 (pattern_nominal/default.json): "
+                        f"{', '.join(defaults[:8])}{' …' if len(defaults) > 8 else ''}")
+    main = datasets_[-1]["id"] if datasets_ else None
     return {
-        "elapsed_s": round(time.time() - job.started, 2),
+        "uploaded_at": job.uploaded_at, "dataset_id": main, "merge": dict(job.merge) or None,
+        "margin_check": (job.db.get("report") or {}).get("margin") if job.source == "db" else None,
+        "cache": job.db.get("cache") if job.source == "db" else None,
+        "elapsed_s": round(time.time() - job.started, 2), "split": job.split(),
         "files": st,
         "n_valid_bars": int((nb.status == "valid").sum()) if nb is not None else 0,
         "n_ng_segments": int((nb.status == "ng").sum()) if nb is not None else 0,
@@ -394,9 +738,9 @@ def resolve(job: Job, choices: dict[str, str]) -> dict:
         remove = {o["content_hash"] for o in c["options"] if o["content_hash"] != want and o["content_hash"] in present}
         new = dataset.ingest(data, add, meta, remove_hashes=remove, n_workers=store.settings.n_workers)
         dataset.save(new, reg.root)
-        if store.data is not None and store.data.info["id"] == new.info["id"]:
-            store.activate(new)
-            aggregate.precompute()
+        if new.info["id"] in store.views:
+            with store.using(store.put(new)):
+                aggregate.precompute()
         c["chosen"] = want
         changed += 1
         job.log("info", f"충돌 해결: {c['identity']} → {want[:10]}")

@@ -3,10 +3,12 @@ data/raw/*
 data/processed/*
 data/incoming/*
 data/datasets/*
+data/logs/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 !data/incoming/.gitkeep
 !data/datasets/.gitkeep
+!data/logs/.gitkeep
 
 # real equipment data — never commit (also enforced by scripts/hooks/pre-commit)
 *.zip
@@ -28,3 +30,25 @@ dist/
 
 # generated stacker-like samples (scripts/gen_stacker_like.py)
 data/stacker_like/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+
+# release bundles (make bundle)
+release/
+
+# company-format fixture (scripts/gen_company_like.py; zips never enter git)
+tests/fixtures/company_like/
+
+# DB source: credentials never in git (also blocked by scripts/hooks/pre-commit)
+docker/.env
+docker/tls/
+config/sites.yaml
+config/secrets.yaml
+config/site_stats.json
+# a site's equipment list cache (app/catalog.py) — stays on that PC
+data/catalog/
+# the server's DB row cache (app/rowcache.py, measured values) — stays on that PC
+data/cache/
+*.secrets.yaml

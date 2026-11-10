@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -163,7 +164,7 @@ def project_to_corners(lp: dict[str, np.ndarray], arms: np.ndarray) -> np.ndarra
 def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
              n_bars: int = N_BARS, n_layers: int = N_LAYERS) -> dict:
     rng = np.random.default_rng(seed)
-    nominal = json.loads((meta_dir / "pattern_nominal" / "synthetic_v0.json").read_text())
+    nominal = json.loads((meta_dir / "pattern_nominal" / "synthetic_v0.json").read_text(encoding="utf-8"))
     arms = corner_arms(nominal["a_um"], nominal["b_um"])
     raw_dir.mkdir(parents=True, exist_ok=True)
     for old in raw_dir.glob("EQ*_BAR*.csv"):
@@ -249,7 +250,7 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
         if (eq, n) == missing_key:
             skip = set(missing_layers)
         path = raw_dir / f"{eq}_BAR{n:04d}.csv"
-        with path.open("w", newline="") as f:
+        with path.open("w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(header)
             for k in range(n_layers):
@@ -257,13 +258,13 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
                     continue
                 w.writerow([k + 1] + [f"{v:.2f}" for v in fp[k].reshape(-1)])
 
-    with (meta_dir / "roll_map.csv").open("w", newline="") as f:
+    with (meta_dir / "roll_map.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["equip_id", "roll_id", "bar_from", "bar_to"])
         for eq in EQUIPMENTS:
             for r, lo, hi in rolls:
                 w.writerow([eq, r, lo, hi])
-    with (meta_dir / "maintenance.csv").open("w", newline="") as f:
+    with (meta_dir / "maintenance.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["equip_id", "date", "bar_after", "note"])
         for eq, j in EPOCH_JUMPS.items():
@@ -302,11 +303,13 @@ def generate(raw_dir: Path, meta_dir: Path, seed: int = DEFAULT_SEED,
         "equipments": eq_meta,
         "bars": bars,
     }
-    (meta_dir / "synthetic_manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
+    (meta_dir / "synthetic_manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
     return manifest
 
 
 def main() -> None:
+    for s in (sys.stdout, sys.stderr):  # a cp1252/cp949 console must not crash on Korean or symbols
+        s.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--raw", type=Path, default=ROOT / "data" / "raw")
     ap.add_argument("--meta", type=Path, default=ROOT / "data" / "meta")

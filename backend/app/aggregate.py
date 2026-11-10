@@ -1,4 +1,4 @@
-"""Ribbon / pooled / heatmap aggregates per (equipment, product), cached in store.agg.
+"""Ribbon / pooled aggregates per (equipment, product), cached in store.agg.
 
 NG segments are shown (diagnostic) but never enter trends, roll statistics or pooling;
 layer-count-mismatch bars are excluded from pooling only (D1 §4, §6).
@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from barshape import indices, pooling
+from barshape.dbsource import timing
 
 from .store import store
 
@@ -20,7 +21,6 @@ METRICS = {
     "Tilt": ("tilt_um_per_layer", 100.0, "µm/100층"),
     "Bow": ("bow_um", 1.0, "µm"),
     "Zigzag": ("zigzag_um_per_100", 1.0, "µm/100층"),
-    "Parity": ("parity_offset_error_um", 1.0, "µm"),
     "Scale": ("scale_profile_ppm", 1.0, "ppm"),
     "Twist": ("twist_urad_per_layer", 1.0, "µrad/층"),
     "Periodicity": ("period_amp_um", 1.0, "µm"),
@@ -31,8 +31,7 @@ METRICS = {
 }
 # Ribbon metrics backed by a t statistic → label kinds (two-tier significance)
 METRIC_KINDS = {"Tilt": {"tilt"}, "Bow": {"bow"}, "Scale": {"waist", "barrel"}, "Twist": {"twist"},
-                "Zigzag": {"zigzag"}, "Parity": {"parity"}}
-HEATMAP_PARAMS = {"t": "µm", "tx": "µm", "ty": "µm", "s": "ppm", "theta": "µrad", "residual": "µm"}
+                "Zigzag": {"zigzag"}}
 PREFETCH_POOLED = [("scale_profile", 10), ("tilt", 10)]
 
 
@@ -167,7 +166,8 @@ def pooled(eq: str, product: str, metric: str, k: int) -> list[dict]:
             continue
         lay = store.layers[r.uid]
         bars.append(pooling.BarSeries(i, (product, r.epoch_id, r.roll_id), lay["layer_idx"],
-                                      {n: lay[n] for n in pooling.SERIES}))
+                                      {n: lay[n] for n in pooling.SERIES},
+                                      None if lay.get("odd") is None or pd.isna(pd.Series(lay["odd"])).any() else np.asarray(lay["odd"], dtype=bool)))
     wins = pooling.pooled_windows(bars, metric, k, nom.layer_pitch_mm)
     bar_no = g.bar_id.to_numpy()
     for w in wins:
@@ -179,50 +179,24 @@ def pooled(eq: str, product: str, metric: str, k: int) -> list[dict]:
     return wins
 
 
-def heatmap(eq: str, product: str, param: str, bin_layers: int) -> dict:
-    key = ("heatmap", eq, product, param, bin_layers, store.key)
-    if key in store.agg:
-        return store.agg[key]
-    g = ordered(eq, product)
-    g = g[g.uid.isin(store.layers.keys())]
-    uids = g.uid.tolist()
-    max_layer = max((int(store.layers[u]["layer_idx"].max()) for u in uids), default=1)
-    edges = np.arange(1, max_layer + bin_layers, bin_layers)
-    values = np.full((len(edges) - 1, len(uids)), np.nan)
-    for j, u in enumerate(uids):
-        lay = store.layers[u]
-        if param == "t":
-            v = np.hypot(lay["tx"], lay["ty"])
-        elif param == "s":
-            v = (lay["sx"] + lay["sy"]) / 2
-        else:
-            v = lay[param]
-        idx = np.digitize(lay["layer_idx"], edges) - 1
-        sums = np.bincount(idx, weights=v, minlength=len(edges))[: len(edges) - 1]
-        cnt = np.bincount(idx, minlength=len(edges))[: len(edges) - 1]
-        with np.errstate(invalid="ignore"):
-            values[:, j] = sums / cnt
-    out = {"equip_id": eq, "product": product, "param": param, "unit": HEATMAP_PARAMS[param],
-           "bar_ids": g.bar_id.astype(int).tolist(), "uids": uids, "labels": g.label.tolist(),
-           "layer_bins": edges[:-1].astype(int).tolist(),
-           "values": [[_f(round(x, 3)) if np.isfinite(x) else None for x in row] for row in values]}
-    store.agg[key] = out
-    return out
-
-
-def precompute(equips: list[str] | None = None, progress=None) -> int:
-    """Pre-aggregate ribbons (all metrics), default pooled trends and the t heatmap (stage 7)."""
+def precompute(equips: list[str] | None = None, progress=None, pause=None) -> int:
+    """Pre-aggregate ribbons (all metrics), default pooled trends and the roll matrix (stage 7).
+    pause(): while it is true (a load runs), wait before the next (equipment, model) pair."""
+    import time as _time
     bf = store.bf
     if bf.empty:
         return 0
     pairs = [(e, p) for (e, p), _ in bf.groupby(["equip_id", "product"]) if equips is None or e in equips]
     n = 0
     for i, (eq, product) in enumerate(pairs):
+        while pause is not None and pause():
+            _time.sleep(0.5)
         for metric in METRICS:
             ribbon(eq, product, metric)
         for metric, k in PREFETCH_POOLED:
             pooled(eq, product, metric, k)
-        heatmap(eq, product, "t", 20)
+        from . import matrix  # noqa: PLC0415  (matrix imports this module)
+        matrix.precompute(eq, product)
         n += 1
         if progress:
             progress(i + 1, len(pairs), f"{eq} · {product}")
@@ -231,3 +205,100 @@ def precompute(equips: list[str] | None = None, progress=None) -> int:
 
 def unobservable_notes() -> dict:
     return {k: indices.UNOBSERVABLE_NOTE for k in indices.UNOBSERVABLE}
+
+
+def timeline(metric: str = "Tilt") -> dict:
+    """Rolls of every equipment on the time axis (② 적층 설비 보기): one bar per roll with start / end
+    time, model, bar counts, layers, the roll mean of `metric` (valid, usable bars), shape counts, camera
+    layout / off and head-cut / still-stacking marks. Cached per dataset."""
+    key = ("timeline", metric, store.key)
+    if key not in store.agg:
+        store.agg[key] = _timeline(metric)
+    res = store.agg[key]
+    # "still stacking" moves with the clock: judged on every call (site wall clock), never cached
+    tz = (store.data.info.get("tz") if store.data is not None else None) or "Asia/Seoul"
+    now = timing.site_now(tz)
+    return {**res, "now": now.isoformat(timespec="seconds"), "equipments": [
+        {**e, "rolls": [{**r, "in_progress": timing.in_progress(r["end"], tz, now)} for r in e["rolls"]]}
+        for e in res["equipments"]]}
+
+
+GAP_MARK_S = 15 * 60  # a pause between two bars longer than this is drawn as a pale stretch (② 롤 막대)
+
+
+def bar_marks(bf: pd.DataFrame) -> dict:
+    """The bars inside every roll bar, in one pass: (equip_id, product, roll_id) → {bars, gaps} in whole
+    seconds from the roll's first bar start (kept small: 290 rolls · 4,705 bars a day at 부산).
+    bars = [[start, end], …] in time order, a third item [restart, …] when the bar was restarted (its later
+    segments' starts); gaps = [[from, to], …] pauses between bars longer than GAP_MARK_S."""
+    keys = ["equip_id", "product", "roll_id"]
+    if bf.empty or "content_hash" not in bf:
+        return {}
+    d = bf[keys + ["content_hash"]].copy()
+    d["s"] = pd.to_datetime(bf["start_time"], errors="coerce")
+    d["e"] = pd.to_datetime(bf["end_time"], errors="coerce")
+    d["later"] = pd.to_numeric(bf["seg_no"], errors="coerce").fillna(1) > 1 if "seg_no" in bf else False
+    d = d.dropna(subset=["s", "e"])
+    per = d.groupby(keys + ["content_hash"], sort=False).agg(s=("s", "min"), e=("e", "max")).reset_index()
+    rs = d[d["later"]].groupby(keys + ["content_hash"], sort=False)["s"].apply(sorted).to_dict()
+    out: dict = {}
+    for k, g in per.groupby(keys, sort=False):
+        g = g.sort_values(["s", "e"])
+        t0 = g["s"].iloc[0]
+        s0 = ((g["s"] - t0).dt.total_seconds().round()).astype(int).tolist()
+        e0 = ((g["e"] - t0).dt.total_seconds().round()).astype(int).tolist()
+        bars = []
+        for h, a, b in zip(g["content_hash"], s0, e0):
+            r = rs.get((*k, h))
+            bars.append([a, b, sorted({int(round((x - t0).total_seconds())) for x in r})] if r else [a, b])
+        gaps, end = [], None
+        for x in bars:
+            if end is not None and x[0] - end > GAP_MARK_S:
+                gaps.append([end, x[0]])
+            end = x[1] if end is None else max(end, x[1])
+        out[tuple(str(v) for v in k)] = {"bars": bars, "gaps": gaps}
+    return out
+
+
+def _timeline(metric: str) -> dict:
+    col, scale, unit = METRICS[metric]
+    bf = store.bf
+    marks = bar_marks(bf)
+    out = []
+    for eq, ge in bf.groupby("equip_id", sort=True):
+        rolls_ = []
+        for (product, rid), h in ge.groupby(["product", "roll_id"], sort=False):
+            st = pd.to_datetime(h["start_time"]).dropna()
+            en = pd.to_datetime(h["end_time"]).dropna()
+            valid = h[(h["status"] == "valid") & h["usable"].astype(bool)]
+            vals = pd.to_numeric(valid[col], errors="coerce").dropna() * scale if col in valid else pd.Series(dtype=float)
+            src = [json.loads(x) for x in h["src"] if isinstance(x, str) and x] if "src" in h else []
+            kinds: dict[str, int] = {}
+            for k in valid["shape_label"].astype(str):
+                kinds[k] = kinds.get(k, 0) + 1
+            rolls_.append({
+                "roll_id": str(rid), "product": str(product),
+                "start": st.min().isoformat() if len(st) else None, "end": en.max().isoformat() if len(en) else None,
+                "n_bars": int((h["status"] == "valid").sum()), "n_ng": int((h["status"] == "ng").sum()),
+                "bar_from": int(h["bar_id"].min()), "bar_to": int(h["bar_id"].max()),
+                "layers": _f(h["ref_layers"].dropna().iloc[0]) if h["ref_layers"].notna().any() else None,
+                "mean": _f(float(vals.mean())) if len(vals) else None, "n_values": int(len(vals)),
+                "shape_counts": kinds,
+                "layouts": sorted({s.get("layout") for s in src if s.get("layout")}),
+                "cam_off": int(sum(bool(s.get("cam_off") or s.get("cam_off_layers")) for s in src)),
+                "head_cut": int(h["bar_id"].min()) > 1 if "roll_db" in h and h["roll_db"].notna().all() else False,  # roll start not held
+                "in_progress": False,  # set per call in timeline()
+                **marks.get((str(eq), str(product), str(rid)), {"bars": [], "gaps": []}),
+            })
+        rolls_.sort(key=lambda r: r["start"] or "")
+        means = [abs(r["mean"]) for r in rolls_ if r["mean"] is not None]
+        models = ge["product"].astype(str).value_counts()
+        out.append({"equip_id": str(eq), "rolls": rolls_, "model": str(models.index[0]) if len(models) else None,
+                    "models": sorted(models.index.tolist()), "n_rolls": len(rolls_),
+                    "worst": _f(max(means)) if means else None})
+    st_all = pd.to_datetime(bf["start_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
+    en_all = pd.to_datetime(bf["end_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
+    res = {"metric": metric, "unit": unit, "equipments": out,
+           "period": [st_all.min().isoformat(), en_all.max().isoformat()] if len(st_all) and len(en_all) else None,
+           "site": store.data.info.get("site") if store.data is not None else None}
+    return res

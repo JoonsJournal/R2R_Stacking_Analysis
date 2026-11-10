@@ -9,10 +9,20 @@ FP5/FP6 = 0, cameras FP1=TL FP2=BL FP3=TR FP4=BR (+X = MD, +Y = up), even layers
 design offset −1100 µm in X (some bars by −1097 etc.: Parity offset error ground truth), blank
 rows at the end, cp949 + "오전/오후" times on one equipment-day, one zip per equipment·product·day.
 
+Format variants (company export, 2026-11-02), rotated over the files: header names LayerNum/LayerGrad
+or LayerNumber/LayerGrade, shuffled column order, header names with spaces / U+00A0, 0–2 leading
+UTF-8 BOMs, a trailing comma on every data row, zip member times with ':' (files written to disk keep
+'_' — ':' is not a valid Windows file name), a space after an underscore, single-day zips named as a
+one-day period (…_YYYYMMDD_YYYYMMDD_FPValue.zip).
+
 Traps: restart (1→137 then 1→600), double restart, a 598-layer bar, a csv identical to a zip
 member, a same-identity conflict (590 rows), a broken csv, non-csv files, nested folders and a
 nested zip, one bar tilted on even layers only, a camera jump on one equipment detectable in one
-product only (propagated to the other), a bar-number reset.
+product only (propagated to the other), a bar-number decrease that is not a new roll.
+
+Bar numbers restart at 1 every day per equipment × product (each daily block is one roll, the bar-1
+rule of D1 §5), except on BAR_RESET_DAY where R2R01 starts at bar 3: a decrease to something other
+than 1 → flag 'bar_reset', no new roll (that day stays in the previous day's roll).
 
 Usage:  python scripts/gen_stacker_like.py [--out DIR] [--seed N]
 Ground truth: DIR/stacker_like_manifest.json
@@ -25,6 +35,7 @@ import importlib.util
 import io
 import json
 import shutil
+import sys
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -32,7 +43,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "0.2.0"
 DEFAULT_SEED = 20261101
 
 EQUIPMENTS = ["R2R01", "R2R_02"]  # free text; the underscore exercises the file-name regex
@@ -55,12 +66,22 @@ CASE_EQ = {"R2R01": "EQ01", "R2R_02": "EQ04"}  # reuse the case mixes of gen_syn
 JUMP = {"equip": "R2R_02", "before_day": 2, "jump_um": [[120.0, -80.0], [3.0, -2.0], [-95.0, 110.0], [-4.0, 5.0]]}
 SHORT_BLOCK = ("R2R_02", PRODUCTS[1], 2, 1)  # (equip, product, day index, n bars)
 CP949_DAY = ("R2R_02", 1)  # this equipment-day: cp949 + 오전/오후 StackTime
-BAR_RESET_DAY = ("R2R01", 2)  # bar numbers of R2R01 restart at 1 on day 3
+BAR_RESET_DAY = ("R2R01", 2)  # day 3 of R2R01 starts at bar BAR_RESET_START instead of 1 (numbering glitch)
+BAR_RESET_START = 3
 PARITY_ERRORS = [(-1097.0, 0.0), (-1100.0, 1.5), (-1103.0, -1.0)]  # actual even (dx, dy) on some bars
 # file order FP1..FP4 = TL, BL, TR, BR → indices into canonical TL, TR, BR, BL
 FILE_FROM_CANON = [0, 3, 1, 2]
 HEADER = ("LayerNum,LayerGrad,FP1_DX,FP1_DY,FP2_DX,FP2_DY,FP3_DX,FP3_DY,FP4_DX,FP4_DY,"
           "FP5_DX,FP5_DY,FP6_DX,FP6_DY,StackTime")
+HEADER_COMPANY = HEADER.replace("LayerNum,LayerGrad", "LayerNumber,LayerGrade")
+# per-file format variant, chosen by file counter % len(VARIANTS)
+VARIANTS = [
+    {"header": "legacy", "bom": 0},
+    {"header": "company", "bom": 2, "colon": True},
+    {"header": "company", "bom": 1, "shuffle": True},
+    {"header": "spaced", "bom": 2, "trailing_comma": True, "colon": True},
+    {"header": "company", "bom": 2, "space_after_underscore": True, "colon": True},
+]
 
 
 def load_gen():
@@ -70,12 +91,21 @@ def load_gen():
     return mod
 
 
-def csv_name(equip: str, product: str, ts: datetime, bar: int) -> str:
-    return f"StackerLayerData_{equip}_{product}_{ts:%Y-%m-%d %H_%M_%S}_Bar{bar}_FPValue.csv"
+def csv_name(equip: str, product: str, ts: datetime, bar: int, colon: bool = False, space: bool = False) -> str:
+    t = f"{ts:%Y-%m-%d %H:%M:%S}" if colon else f"{ts:%Y-%m-%d %H_%M_%S}"
+    return f"StackerLayerData_{equip}_{' ' if space else ''}{product}_{t}_Bar{bar}_FPValue.csv"
 
 
-def zip_name(equip: str, product: str, day: datetime) -> str:
-    return f"StackerLayerData_{equip}_{product}_{day:%Y%m%d}_FPValue.zip"
+def zip_name(equip: str, product: str, day: datetime, period: bool = False) -> str:
+    d = f"{day:%Y%m%d}" + (f"_{day:%Y%m%d}" if period else "")
+    return f"StackerLayerData_{equip}_{product}_{d}_FPValue.zip"
+
+
+def _header(variant: dict, order: list[int]) -> str:
+    names = (HEADER if variant.get("header") == "legacy" else HEADER_COMPANY).split(",")
+    if variant.get("header") == "spaced":
+        names = [f" {n} " if i % 3 == 0 else (n + "\u00a0" if i % 3 == 1 else n) for i, n in enumerate(names)]
+    return ",".join(names[i] for i in order)
 
 
 def _ts(t: datetime, ampm: bool) -> str:
@@ -85,15 +115,24 @@ def _ts(t: datetime, ampm: bool) -> str:
     return f"{t:%Y-%m-%d %H:%M:%S}"
 
 
-def render(attempts: list[tuple[np.ndarray, np.ndarray, list[datetime]]], rng, ampm=False, encoding="utf-8") -> bytes:
+def render(attempts: list[tuple[np.ndarray, np.ndarray, list[datetime]]], rng, ampm=False, encoding="utf-8",
+           variant: dict | None = None) -> bytes:
     """attempts: [(layer numbers, fp (n, 4, 2) file order FP1..FP4, times)] in stacking order."""
+    variant = variant or {"header": "legacy", "bom": 0}
+    if encoding != "utf-8" and variant.get("header") == "spaced":
+        variant = {**variant, "header": "company"}  # U+00A0 has no cp949 encoding
+    order = list(range(15))
+    if variant.get("shuffle"):
+        order = [14, 1, 0, *range(2, 14)]  # StackTime, grade, layer, FP…
+    tail = "," if variant.get("trailing_comma") else ""
     rows = []
     for lay, fp, times in attempts:
         for k, v, t in zip(lay, fp, times):
-            vals = ",".join(f"{x:.3f}" for x in v.reshape(-1))
-            rows.append(f"{k},{'ABCD'[rng.integers(4)]},{vals},0,0,0,0,{_ts(t, ampm)}")
-    text = "\r\n".join([HEADER, *rows[::-1]]) + "\r\n\r\n,,,,,,,,,,,,,,\r\n"
-    return text.encode(encoding)
+            cells = [str(k), "ABCD"[rng.integers(4)], *(f"{x:.3f}" for x in v.reshape(-1)), "0", "0", "0", "0", _ts(t, ampm)]
+            rows.append(",".join(cells[i] for i in order) + tail)
+    text = "\r\n".join([_header(variant, order), *rows[::-1]]) + "\r\n\r\n,,,,,,,,,,,,,,\r\n"
+    bom = b"" if encoding != "utf-8" else b"\xef\xbb\xbf" * variant.get("bom", 0)
+    return bom + text.encode(encoding)
 
 
 def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
@@ -115,8 +154,8 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
     for eq in EQUIPMENTS:
         for di, day in enumerate(DAYS):
             t = day + timedelta(hours=DAY_START_H)
-            if BAR_RESET_DAY == (eq, di):
-                bar_no[eq] = {p: 0 for p in PRODUCTS}
+            first = BAR_RESET_START if BAR_RESET_DAY == (eq, di) else 1  # every day = a new roll from bar 1
+            bar_no[eq] = {p: first - 1 for p in PRODUCTS}
             for pi, product in enumerate(PRODUCTS):
                 n_bars = SHORT_BLOCK[3] if SHORT_BLOCK[:3] == (eq, product, di) else BARS_PER_BLOCK
                 zname = zip_name(eq, product, day)
@@ -165,8 +204,10 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
                         attempts.append((lay, fp, times))
                         t = times[-1] + timedelta(seconds=30)
                     ampm = CP949_DAY == (eq, di)
-                    data = render(attempts, rng, ampm=ampm, encoding="cp949" if ampm else "utf-8")
-                    name = csv_name(eq, product, t_bar, n)
+                    variant = VARIANTS[counter % len(VARIANTS)]
+                    data = render(attempts, rng, ampm=ampm, encoding="cp949" if ampm else "utf-8", variant=variant)
+                    name = csv_name(eq, product, t_bar, n, colon=variant.get("colon", False),
+                                    space=variant.get("space_after_underscore", False))
                     files_by_zip[zname].append((name, data))
                     bars.append({
                         "equip": eq, "product": product, "day": day.date().isoformat(), "bar": n, "file": name,
@@ -174,7 +215,7 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
                         "components": [{"kind": k, **p} for k, p in comps] + ([{"kind": "even_only_tilt", **even_only}] if even_only else []),
                         "runs": runs, "n_layers": runs[-1], "even_offset_um": even.tolist(),
                         "parity_error_um": (even - np.array([DESIGN_EVEN_DX, 0.0])).tolist(),
-                        "encoding": "cp949" if ampm else "utf-8", "ampm": ampm,
+                        "encoding": "cp949" if ampm else "utf-8", "ampm": ampm, "variant": variant,
                         "epoch": int(eq == JUMP["equip"] and di >= JUMP["before_day"]),
                     })
                     t += timedelta(minutes=IDLE_MIN)
@@ -197,6 +238,8 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
             mem[folder + bad] = "LayerNum;Grade;Broken\r\n1;A;x\r\n".encode()
             traps["broken_csv"] = bad
         blob = _zip(mem)
+        if zname.endswith(f"{DAYS[1]:%Y%m%d}_FPValue.zip"):
+            zname = zname.replace(f"_{DAYS[1]:%Y%m%d}_", f"_{DAYS[1]:%Y%m%d}_{DAYS[1]:%Y%m%d}_")  # one-day period name
         if zname == nested_day:
             extra.append(("backup.zip", _zip({f"old/{zname}": blob})))  # nested zip
             traps["nested_zip"] = zname
@@ -209,7 +252,7 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
     loose.mkdir()
     src_data = next(d for n, d in files_by_zip[zip_name(dup_src["equip"], dup_src["product"], datetime.fromisoformat(dup_src["day"]))]
                     if n == dup_src["file"])
-    (loose / dup_src["file"]).write_bytes(src_data)
+    (loose / dup_src["file"].replace(":", "_")).write_bytes(src_data)
     traps["duplicate_csv"] = dup_src["file"]
     # same identity, fewer rows (conflict: the 600-row version in the zip wins by default)
     c_data = next(d for n, d in files_by_zip[zip_name(conflict_src["equip"], conflict_src["product"], datetime.fromisoformat(conflict_src["day"]))]
@@ -217,7 +260,7 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
     lines = c_data.decode("cp949" if conflict_src["encoding"] == "cp949" else "utf-8").split("\r\n")
     trimmed = "\r\n".join([lines[0], *lines[11:]])  # drop the 10 newest layers → 590 rows
     (out / "upload" / "conflict").mkdir()
-    (out / "upload" / "conflict" / conflict_src["file"]).write_bytes(trimmed.encode("utf-8"))
+    (out / "upload" / "conflict" / conflict_src["file"].replace(":", "_")).write_bytes(trimmed.encode("utf-8"))
     traps["conflict"] = {"file": conflict_src["file"], "rows_zip": N_LAYERS, "rows_loose": N_LAYERS - 10}
     (up / "notes.xlsx").write_bytes(b"PK\x03\x04 not a csv")
     traps["non_csv"] = ["export/readme.txt", "notes.xlsx"]
@@ -231,7 +274,7 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
                     "first_new_bar_start": min(b["start"] for b in bars if b["epoch"] and b["product"] == PRODUCTS[0])}],
         "equip_products": {f"{eq}|{p}": sum(1 for b in bars if b["equip"] == eq and b["product"] == p)
                            for eq in EQUIPMENTS for p in PRODUCTS},
-        "rolls_per_equip_product": {f"{eq}|{p}": len(DAYS) for eq in EQUIPMENTS for p in PRODUCTS},
+        "rolls_per_equip_product": {f"{eq}|{p}": len(DAYS) - (eq == BAR_RESET_DAY[0]) for eq in EQUIPMENTS for p in PRODUCTS},
         "bar_reset": {"equip": BAR_RESET_DAY[0], "day": DAYS[BAR_RESET_DAY[1]].date().isoformat()},
     }
     manifest = {
@@ -244,7 +287,7 @@ def generate(out: Path, seed: int = DEFAULT_SEED) -> dict:
                      "idle_min": IDLE_MIN, "changeover_min": CHANGEOVER_MIN, "short_block": list(SHORT_BLOCK[:3]) + [SHORT_BLOCK[3]]},
         "traps": traps, "expected": expected, "bars": bars,
     }
-    (out / "stacker_like_manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
+    (out / "stacker_like_manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
     return manifest
 
 
@@ -257,6 +300,8 @@ def _zip(members: dict) -> bytes:
 
 
 def main() -> None:
+    for s in (sys.stdout, sys.stderr):  # a cp1252/cp949 console must not crash on Korean or symbols
+        s.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "stacker_like")
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)

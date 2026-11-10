@@ -1,10 +1,38 @@
 #!/bin/sh
-# Block real equipment data from being committed (StackerLayerData_* files, zips).
-blocked=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)StackerLayerData_|\.zip$')
+# Block real equipment data and DB credentials from being committed.
+files=$(git diff --cached --name-only --diff-filter=ACMR)
+
+# 1) real equipment data (StackerLayerData_* files, zips)
+blocked=$(echo "$files" | grep -E '(^|/)StackerLayerData_|\.zip$')
 if [ -n "$blocked" ]; then
   echo "pre-commit: 실설비 데이터 파일은 커밋할 수 없습니다:" >&2
   echo "$blocked" | sed 's/^/  /' >&2
   echo "git restore --staged <file> 로 스테이징을 해제하세요." >&2
+  exit 1
+fi
+
+# 2) credential files: real site / secrets configs, docker env and TLS material
+secret_files=$(echo "$files" | grep -E '(^|/)(secrets\.ya?ml|sites\.ya?ml|[^/]*\.secrets\.ya?ml|\.env)$|^docker/tls/|\.(pem|key|pfx|p12)$' \
+  | grep -vE '\.example\.ya?ml$')
+if [ -n "$secret_files" ]; then
+  echo "pre-commit: 접속 정보·비밀 파일은 커밋할 수 없습니다 (예시는 *.example.yaml 만):" >&2
+  echo "$secret_files" | sed 's/^/  /' >&2
+  exit 1
+fi
+
+# 3) password-looking values in the staged text (connection strings, password: <value>);
+#    code that passes a variable along (password=t.password, password=_password()) and words
+#    without a digit or symbol ("no password: refused") are fine
+leak=$(git diff --cached -U0 --diff-filter=ACMR -- . ':(exclude)scripts/hooks/pre-commit' \
+  | grep -E '^\+' | grep -v '^+++' \
+  | grep -iE '(password|passwd|pwd|secret|_PW_[A-Z0-9_]+)[[:space:]]*[:=][[:space:]]*["'"'"']?[^[:space:]"'"'"'$<{}]{6,}' \
+  | grep -iE '(password|passwd|pwd|secret|_PW_[A-Z0-9_]+)[[:space:]]*[:=][[:space:]]*["'"'"']?[^[:space:]"'"'"'$<{}]*[0-9!@#%^&*~+]' \
+  | grep -viE 'password[[:space:]]*[:=][[:space:]]*["'"'"']?(\*+|<|\$\{|\$\(|None|null|""|'"''"'|example|changeme|your)' \
+  | grep -vE '(password|passwd|pwd|secret)[[:space:]]*[:=][[:space:]]*([A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+|[A-Za-z_][A-Za-z0-9_.]*\(|[A-Za-z_][A-Za-z0-9_]*[,)])' )
+if [ -n "$leak" ]; then
+  echo "pre-commit: 비밀번호로 보이는 값이 스테이징되었습니다 — 저장소에 넣지 마세요:" >&2
+  echo "$leak" | cut -c1-80 | sed 's/^/  /' >&2
+  echo "정말 비밀번호가 아니면 값 표기를 바꾸거나 git commit --no-verify (주의)." >&2
   exit 1
 fi
 exit 0

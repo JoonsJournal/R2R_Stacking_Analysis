@@ -1,0 +1,715 @@
+{
+ "seed": 20261105,
+ "total_layer": 120,
+ "tz": "Asia/Seoul",
+ "equipments": {
+  "SEQ4": {
+   "cams": 4,
+   "model": "MODEL-Y",
+   "ab_stack": [
+    0.0,
+    1467.0
+   ],
+   "stacking": "Y"
+  },
+  "SEQ5": {
+   "cams": 5,
+   "model": "MODEL-X",
+   "ab_stack": [
+    1100.0,
+    0.0
+   ],
+   "stacking": "X"
+  },
+  "SEQ6": {
+   "cams": 6,
+   "model": "MODEL-Y",
+   "ab_stack": [
+    0.0,
+    1467.0
+   ],
+   "stacking": "Y"
+  }
+ },
+ "rolls": [
+  {
+   "equip": "SEQ4",
+   "roll": "1",
+   "first_time": "2026-11-02T08:00:00",
+   "bars": [
+    {
+     "bar_no": 1,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 2,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": true
+    },
+    {
+     "bar_no": 3,
+     "runs": [
+      40,
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 4,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 5,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 6,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    }
+   ],
+   "in_progress": false,
+   "last_time": "2026-11-02T09:00:40"
+  },
+  {
+   "equip": "SEQ4",
+   "roll": "2",
+   "first_time": "2026-11-02T23:10:00",
+   "bars": [
+    {
+     "bar_no": 1,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 2,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": true
+    },
+    {
+     "bar_no": 3,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 4,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 5,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 6,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    }
+   ],
+   "in_progress": false,
+   "last_time": "2026-11-03T00:08:00"
+  },
+  {
+   "equip": "SEQ4",
+   "roll": "1",
+   "first_time": "2026-11-03T08:00:00",
+   "bars": [
+    {
+     "bar_no": 1,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 2,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": true
+    },
+    {
+     "bar_no": 3,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 4,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 5,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": true,
+     "tilt": false
+    },
+    {
+     "bar_no": 6,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    }
+   ],
+   "in_progress": false,
+   "last_time": "2026-11-03T08:58:00"
+  },
+  {
+   "equip": "SEQ4",
+   "roll": "1",
+   "first_time": "2026-11-04T08:00:00",
+   "bars": [
+    {
+     "bar_no": 1,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 2,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": true
+    },
+    {
+     "bar_no": 3,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 4,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 5,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 6,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    }
+   ],
+   "in_progress": false,
+   "last_time": "2026-11-04T08:58:00"
+  },
+  {
+   "equip": "SEQ5",
+   "roll": "R-011",
+   "first_time": "2026-11-02T09:00:00",
+   "bars": [
+    {
+     "bar_no": 1,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 2,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [
+      2
+     ],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": true
+    },
+    {
+     "bar_no": 3,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 4,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 5,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    }
+   ],
+   "in_progress": false,
+   "last_time": "2026-11-02T09:48:00"
+  },
+  {
+   "equip": "SEQ5",
+   "roll": "R-012",
+   "first_time": "2026-11-03T09:00:00",
+   "bars": [
+    {
+     "bar_no": 1,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 2,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": true
+    },
+    {
+     "bar_no": 3,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 4,
+     "runs": [
+      87
+     ],
+     "status": "short",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 5,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    }
+   ],
+   "in_progress": false,
+   "last_time": "2026-11-03T09:45:48"
+  },
+  {
+   "equip": "SEQ5",
+   "roll": "R-013",
+   "first_time": "2026-11-04T09:00:00",
+   "bars": [
+    {
+     "bar_no": 1,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 2,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": true
+    },
+    {
+     "bar_no": 3,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {
+      "4": [
+       51,
+       52,
+       53,
+       54,
+       55,
+       56,
+       57,
+       58,
+       59,
+       60
+      ]
+     },
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 4,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 5,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    }
+   ],
+   "in_progress": false,
+   "last_time": "2026-11-04T09:48:00"
+  },
+  {
+   "equip": "SEQ6",
+   "roll": "21",
+   "first_time": "2026-11-02T10:00:00",
+   "bars": [
+    {
+     "bar_no": 1,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 2,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": true
+    },
+    {
+     "bar_no": 3,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 4,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    }
+   ],
+   "in_progress": false,
+   "last_time": "2026-11-02T10:38:00"
+  },
+  {
+   "equip": "SEQ6",
+   "roll": "22",
+   "first_time": "2026-11-03T10:00:00",
+   "bars": [
+    {
+     "bar_no": 1,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 2,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": true
+    },
+    {
+     "bar_no": 3,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 4,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    }
+   ],
+   "in_progress": false,
+   "last_time": "2026-11-03T10:38:00"
+  },
+  {
+   "equip": "SEQ6",
+   "roll": "23",
+   "first_time": "2026-11-04T22:00:00",
+   "bars": [
+    {
+     "bar_no": 1,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 2,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": true
+    },
+    {
+     "bar_no": 3,
+     "runs": [
+      120
+     ],
+     "status": "valid",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    },
+    {
+     "bar_no": 4,
+     "runs": [
+      64
+     ],
+     "status": "in_progress",
+     "cam_off_bar": [],
+     "cam_off_layers": {},
+     "layer_name_null": false,
+     "tilt": false
+    }
+   ],
+   "in_progress": true,
+   "last_time": "2026-11-04T22:34:16"
+  }
+ ],
+ "n_rows": 6071,
+ "layer_name_unreadable": 743,
+ "window_day2": {
+  "from": "2026-11-03T00:00:00",
+  "to": "2026-11-03T23:59:59",
+  "rolls_complete": [
+   "SEQ4|1|2026-11-03T08:00:00",
+   "SEQ4|2|2026-11-02T23:10:00",
+   "SEQ5|R-012|2026-11-03T09:00:00",
+   "SEQ6|22|2026-11-03T10:00:00"
+  ]
+ }
+}

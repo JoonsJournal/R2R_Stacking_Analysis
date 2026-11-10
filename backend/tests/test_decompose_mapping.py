@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from barshape import decompose, io, nominal, pipeline
+from barshape import decompose, io, nominal, pipeline, reference
 
 ROOT = Path(__file__).resolve().parents[2]
 KEYS = ("tx", "ty", "theta", "sx", "sy", "gamma")
@@ -85,7 +85,8 @@ def test_five_six_points(lp, extra):
     # analyze_fp with extra points: outlier check over all points, corners stored
     r0, d4, oc, params, _ = pipeline.analyze_fp(np.arange(1, len(d) + 1), d + 1000.0, nom, P=P)
     assert d4.shape == (len(d), 4, 2) and (oc < 0).all()
-    ref = decompose.layer_params(d - np.median(d, axis=0), P)  # R0 = per-point median
+    z = np.arange(1, len(d) + 1)
+    ref = decompose.layer_params(d - reference.reference_shift(d, "datum", None, z), P)  # the company Datum (rc5)
     np.testing.assert_allclose(params["theta"], ref["theta"], atol=1e-6)
 
 

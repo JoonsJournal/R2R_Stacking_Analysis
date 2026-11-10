@@ -14,10 +14,17 @@ dependencies = [
     "pydantic>=2.7",
     "pyyaml>=6.0.3",
     "python-multipart>=0.0.33",
+    "httpx>=0.27",
+    "pymssql>=2.3",
+    "python-tds>=1.15",
+    "pyopenssl>=24",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "httpx>=0.27"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.17.3",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -33,3 +40,15 @@ packages = ["barshape", "app"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# with PYTHONWARNDEFAULTENCODING=1 (make test, CI) any text I/O without an encoding fails, on any OS
+filterwarnings = ["error::EncodingWarning"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 130
+
+[tool.ruff.lint]
+# encoding must be explicit in every text open (Windows default cp949 broke UTF-8 config reads)
+preview = true
+explicit-preview-rules = true
+select = ["PLW1514"]

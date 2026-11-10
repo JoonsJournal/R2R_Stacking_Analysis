@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import time
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from conftest import DatasetClient
 from app.store import Settings, store
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,7 +37,8 @@ def loaded(stk, tmp_path_factory):
     up = out / "upload"
     files = [("files", (str(p.relative_to(up)), p.read_bytes(), "application/octet-stream"))
              for p in sorted(up.rglob("*")) if p.is_file()]
-    with TestClient(app) as c:
+    with TestClient(app) as c0:
+        c = DatasetClient(c0)
         t0 = time.perf_counter()
         job = c.post("/load", files=files).json()["job_id"]
         while (s := c.get(f"/load/{job}").json())["status"] not in ("done", "failed", "cancelled"):
@@ -58,7 +61,8 @@ def test_summary_matches_manifest(loaded):
     assert all(t["active_fp"] == e["active_fp"] and not t["active_fp_varies"] for t in got.values())
     assert {k: v["n_rolls"] for k, v in got.items()} == e["rolls_per_equip_product"]
     assert all(t["nominal_default"] for t in got.values())
-    assert elapsed < 30
+    # 30 s target on a work PC; shared 2-core CI runners (Windows: 48 s) only guard against blow-ups
+    assert elapsed < (120 if os.environ.get("CI") else 30)
 
 
 def test_epoch_detected_in_one_product_and_propagated(loaded):
@@ -106,10 +110,9 @@ def test_parity_error_recovered(loaded):
         r = by_file[b["file"]]
         for i, ax in enumerate("xy"):
             assert r[f"parity_offset_error_{ax}_um"] == pytest.approx(b["parity_error_um"][i], abs=0.35), (b["file"], ax)
-        assert "parity" in r.shape_kinds.split(",")
+        assert "parity" not in r.shape_kinds.split(",")  # a number in the detail indices, never a kind
     clean = [b for b in manifest["bars"] if not np.any(np.abs(b["parity_error_um"]) > 0.1) and b["case"] == "normal"]
-    false = sum("parity" in by_file[b["file"]].shape_kinds.split(",") for b in clean)
-    assert false <= 1, false
+    assert all(by_file[b["file"]].shape_label == "normal" for b in clean)
 
 
 def test_even_only_tilt_and_layer_mismatch_and_reset(loaded):
@@ -122,10 +125,13 @@ def test_even_only_tilt_and_layer_mismatch_and_reset(loaded):
     assert "tilt" in r["diff__kinds"].split(",")
     mm = bf[bf.layer_mismatch]
     assert len(mm) == 1 and int(mm.n_layers.iloc[0]) == 598 and not mm.in_pooling.iloc[0]
+    # a decrease to bar 3 (not 1) on one day: flagged, and that day stays in the previous roll
     reset = manifest["expected"]["bar_reset"]
     rs = bf[bf.bar_reset]
     assert len(rs) >= 1 and set(rs.equip_id) == {reset["equip"]}
     assert all(pd.Timestamp(t).date().isoformat() == reset["day"] for t in rs.start_time)
+    assert all(not bf[(bf.equip_id == r.equip_id) & (bf["product"] == r["product"]) & (bf.roll_id == r.roll_id)
+                      & (bf.start_time.dt.date.astype(str) < reset["day"])].empty for _, r in rs.iterrows())
     ng = bf[bf.status == "ng"]
     assert sorted(ng.label.str.extract(r"(NG\d)")[0]) == ["NG1", "NG1", "NG2"]
     assert not ng.in_stats.any()
@@ -138,14 +144,15 @@ def test_queries_are_cache_lookups(loaded):
     uid = c.get(f"/equipments/{eq['equip_id']}/bars?product={p}").json()["bars"][5]["uid"]
     c.get("/bar", params={"uid": uid})
     for path, params in [("/bar", {"uid": uid}), ("/bar", {"uid": uid, "mode": "even"}),
-                         (f"/equipments/{eq['equip_id']}/ribbon", {"metric": "Parity", "product": p}),
+                         (f"/equipments/{eq['equip_id']}/ribbon", {"metric": "Zigzag", "product": p}),
                          (f"/equipments/{eq['equip_id']}/pooled", {"metric": "scale_profile", "product": p})]:
         t = time.perf_counter()
         r = c.get(path, params=params)
         assert r.status_code == 200, (path, r.text)
         assert time.perf_counter() - t < 0.2, path
     d = c.get("/bar", params={"uid": uid, "mode": "odd"}).json()
-    assert all(k % 2 == 1 for k in d["layers"]["layer_idx"]) and d["nominal"]["is_default"]
+    # parity view (#10): every layer, that parity's indices
+    assert d["mode"] == "odd" and any(k % 2 == 0 for k in d["layers"]["layer_idx"]) and d["nominal"]["is_default"]
 
 
 def test_pooled_windows_stay_in_roll(loaded):
@@ -159,3 +166,17 @@ def test_pooled_windows_stay_in_roll(loaded):
         a, b = rb["bars"][w["index_from"]], rb["bars"][w["index_to"]]
         assert w["roll_id"] in rolls and a["roll_id"] == b["roll_id"] == w["roll_id"]
         assert w["epoch_id"] == a["epoch_id"]
+
+
+def test_generator_covers_the_company_format_variants(stk):
+    """The stacker-like set mixes legacy and company formats; the load above must still match the manifest."""
+    import zipfile
+    out, manifest = stk
+    v = [b["variant"] for b in manifest["bars"]]
+    assert {x["header"] for x in v} == {"legacy", "company", "spaced"}
+    assert {x["bom"] for x in v} == {0, 1, 2} and any(x.get("shuffle") for x in v)
+    assert any(x.get("trailing_comma") for x in v) and any(x.get("space_after_underscore") for x in v)
+    names = [n for z in (out / "upload").rglob("*.zip") for n in zipfile.ZipFile(z).namelist()]
+    assert any(":" in n for n in names) and any("_ CL" in n for n in names)
+    assert any(p.name.count("_2026") == 2 for p in (out / "upload").rglob("*.zip"))  # one-day period names
+    assert not any(":" in p.name for p in (out / "upload").rglob("*"))  # nothing on disk with a colon

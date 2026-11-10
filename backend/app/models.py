@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 
 class RollInfo(BaseModel):
@@ -84,9 +84,25 @@ class BarList(BaseModel):
 
 
 class ReferenceInfo(BaseModel):
-    kind: str  # "median" | "early"
-    n_layers: int | None
+    kind: str  # "datum" — the company Datum (the only reference; rc3 values are read as it)
+    n_layers: int | None  # N: layers 1…N behind the Datum
     label: str
+
+
+class ViewSettings(BaseModel):
+    """Per-dataset default of the per-viewer view settings (URL → browser → this → built-in)."""
+    ref: str = Field("datum", pattern="^(median|mean|raw|early|datum)$")
+    n: int | None = Field(None, ge=1, le=100000)  # Datum N (None = 20)
+    ma: int = Field(31, ge=5, le=201)  # moving-average window (odd)
+
+    @model_validator(mode="after")
+    def _datum(self):
+        """rc3 settings (median / mean / raw / early) → datum; an N that is not even 4…100 → 20 (None)."""
+        old = self.ref != "datum"
+        self.ref = "datum"
+        if self.n is not None and (old or self.n % 2 or not 4 <= self.n <= 100):
+            self.n = None
+        return self
 
 
 class LayerSeries(BaseModel):
@@ -102,6 +118,7 @@ class LayerSeries(BaseModel):
     residual: list[float]
     outlier_corner: list[int]
     grade: list[str] | None = None
+    odd: list[bool] | None = None  # the normalised odd column (D4): LAYER_NAME first, else the layer number
 
 
 class BarDetail(BaseModel):
@@ -126,6 +143,13 @@ class BarDetail(BaseModel):
     quality: dict
     measurement_suspect: bool
     layers: LayerSeries
+    # company Datum reference only: layers behind it (odd n / even m), "기준 불안정", deviation from the design stagger
+    datum: dict | None = None
+    # DB bars: per point margin rates, MARGIN and GRADE — ours (우리 계산) and the DB's, for the layer detail
+    margin: dict | None = None
+    # per camera (all used ones): actual FP (as in the DB / file), the Datum (odd / even) and d per layer,
+    # our L / W margin rates from d (DB bars with L / W) — the ④ coordinate modes and the camera table
+    cams: dict | None = None
 
 
 class RibbonBar(BaseModel):
@@ -175,18 +199,6 @@ class Ribbon(BaseModel):
     epochs: list[EpochInfo]
 
 
-class Heatmap(BaseModel):
-    equip_id: str
-    product: str
-    param: str
-    unit: str
-    bar_ids: list[int]
-    uids: list[str]
-    labels: list[str]
-    layer_bins: list[int]  # bin start layer
-    values: list[list[float | None]]  # [bin][bar]
-
-
 class ScanResult(BaseModel):
     n_bars: int
     key: str
@@ -228,5 +240,21 @@ class DatasetInfo(BaseModel):
     period: list[str] | None = None
     created: str | None = None
     updated: str | None = None
-    active: bool = False
+    default: bool = False  # first-visit default (the dataset loaded last); the choice is per viewer
     n_files: int = 0
+    uploads: list[dict] = []  # {at (server time, ISO), n_files, n_new, source, filter (DB)}
+    source: str = "file"  # file | db
+    site: str | None = None  # DB source: site id
+    tz: str | None = None  # DB source: the site's time zone (times are shown in it)
+    schema_version: int = 1  # 3 = rc5 tables; 2 = v0.5; 1 = made before (open → recomputed when the engine changed)
+    needs_reload: bool = False  # DB dataset loaded before rc5: load it again (the cache spares the DB)
+
+
+class RollsUpdate(BaseModel):
+    gap_enabled: bool | None = None  # stop rule on top of the bar-1 rule (None = unchanged)
+    gap_minutes: float | None = None
+    split_before: str | None = None  # segment uid: a new roll starts here
+    merge_before: str | None = None  # segment uid (first of a roll): merge with the previous roll
+    undo: str | None = None  # remove the correction at this uid
+    reset: bool = False  # drop all corrections and the gap override
+    base_version: str | None = None  # rolls_override version the client saw (later change wins; reported)

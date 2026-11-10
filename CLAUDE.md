@@ -5,6 +5,8 @@ R2R MLCC 적층 설비의 피듀셜 마크 4점 좌표로 bar(N층 적층물)의
 롤 내/롤 간/설비 간 경향을 비교하며, 추후 원인계 연결·실시간 모니터링·디지털 트윈으로
 확장하는 Web 분석 시스템. 상위 설계서: `docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md` (항상 먼저 읽을 것).
 UI 와이어프레임: `docs/wire_0*/` (정적 HTML — 레이아웃·색·구성의 기준. 그대로 재사용하지 말고 React 로 재구현).
+② 롤 보기 = `docs/wire_02_roll/Roll.dc.html`(롤 매트릭스), ③ Bar 보기 = `docs/wire_03_bar/Bar.dc.html`, ④~⑥ = `docs/wire_04~06_*`.
+예전 롤 리본 화면은 `docs/archive/wire_03_roll_ribbon_v1/` (참고용, 기준 아님). 와이어프레임과 사양이 다르면 사양 우선.
 
 ## 데이터 사실 (설계서 3장) — 절대 어기지 말 것
 - 입력 CSV 컬럼: `Stacking_num, FP1_X, FP1_Y, FP2_X, FP2_Y, FP3_X, FP3_Y, FP4_X, FP4_Y` (9개). 파일 1개 = bar 1개.
