@@ -1,6 +1,7 @@
 // ④ layer profiles: y = layer (layer 1 at the bottom, same direction and — when the 3D view
-// publishes its layer → pixel mapping — the same height as the 3D stack), x = value. Four narrow
-// columns share y: t_x (MD) | t_y (CD) | scale s_x·s_y·s̄ + quadratic fit | rotation θ + linear fit.
+// publishes its layer → pixel mapping — the same height as the 3D stack), x = value. Narrow columns
+// share y: t_x (MD) | t_y (CD) | spacing change Δx·Δy·Δ̄ + quadratic fit | rotation displacement + linear fit
+// | (DB bars, PLAN A1·A2) margin rate: MARGIN, each camera's min(L%, W%), the grade band, grade drops.
 // ● odd ○ even layers, dashed fits, optional N-layer moving average (view setting ma); k and hover lines in all.
 // Coordinate display (lib/coords): 실제 좌표 draws t_x / t_y as the centre of the used cameras in actual
 // coordinates; 둘 다 lays that over the relative trajectory as a faint line on its own scale.
@@ -13,6 +14,7 @@ import { store, stored } from '../../lib/nav';
 import { ABS_TITLE, DATUM_ONLY, keptFit, keptMA, OVERLAY_NOTE, type PSeries, tColumn } from '../../lib/profileSeries';
 import { K_COLOR } from '../../lib/geometry';
 import { AXIS, ROT } from '../../lib/palette';
+import { GRADE_COLORS, layerGrade } from '../../lib/grade';
 import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
@@ -22,7 +24,12 @@ export const PROFILE_PLOT_TOP = BAR_H + HEAD;
 export const PROFILE_PLOT_BOTTOM = FOOT;
 
 type Series = PSeries; // own: own x scale (the actual overlay of 둘 다)
-interface Col { key: string; title: string; unit: string; series: Series[]; at: (k: number) => string; ownNote?: string; sub?: string }
+interface Col {
+  key: string; title: string; unit: string; series: Series[]; at: (k: number) => string; ownNote?: string; sub?: string;
+  bg?: (string | null)[]; // per layer: a faint background colour (A1: the layer grade band)
+  marks?: { i: number; label: string }[]; // per layer index: a marked line with a label (A2: grade changes)
+  zero?: boolean; // include 0 in the x domain (default true)
+}
 
 /** Pixel y of the first (y1) and last (yN) layer centre, measured from the top of the 3D canvas,
  * which shares its top edge with this component. */
@@ -83,6 +90,23 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
       return { key, title: c.title, unit: 'µm', series: c.series, at: (i) => fmt(c.value(i), 2),
         ownNote: own.length ? (() => { const [lo, hi] = domain(own, false); return `실제 ${fmt(lo, 0)}…${fmt(hi, 0)}`; })() : undefined };
     };
+    // A1 · A2 (DB bars): the margin-rate column — MARGIN (thick, DB value else ours), each camera's min(L%, W%)
+    // (thin, ours), the layer grade as a faint band, and the layers where the grade drops (→B, →C …)
+    const mg = detail.margin;
+    const marginCol: Col[] = [];
+    if (mg) {
+      const MARGIN = Float64Array.from({ length: n }, (_, i) => mg.margin_db[i] ?? mg.margin_calc[i] ?? NaN);
+      const cams = mg.points.map((_, j) => Float64Array.from({ length: n }, (__, i) => {
+        const a = mg.l_calc[i]?.[j], b = mg.w_calc[i]?.[j];
+        return a == null && b == null ? NaN : Math.min(a ?? Infinity, b ?? Infinity);
+      }));
+      const g = Array.from({ length: n }, (_, i) => layerGrade(detail, i).grade);
+      const marks: { i: number; label: string }[] = [];
+      for (let i = 1; i < n; i++) if (g[i] && g[i - 1] && g[i] !== g[i - 1]) marks.push({ i, label: `→${g[i]}` });
+      marginCol.push({ key: 'margin', title: '마진율 (%)', unit: '%', zero: false, bg: g.map((x) => (x ? GRADE_COLORS[x] : null)), marks,
+        at: (i) => `MARGIN ${fmt(MARGIN[i], 1)} · ${g[i] ?? '–'}`,
+        series: [...cams.map((v) => ({ v, color: '#8A93A0', kind: 'line' as const, faint: true })), { v: MARGIN, color: '#1C1F24', kind: 'line' as const }] });
+    }
     return [
       tCol('tx', 't_x (MD)', L.tx, act?.x, AXIS.md, AXIS.mdDark),
       tCol('ty', 't_y (CD)', L.ty, act?.y, AXIS.cd, AXIS.cdDark),
@@ -93,8 +117,9 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
           { v: sFit, color: '#0B3D10', kind: 'dash' }] },
       { key: 'theta', title: '회전 변위 (µm)', sub: DATUM_ONLY, unit: 'µm', at: (i) => fmt(L.rot[i], 2),
         series: [{ v: L.rot, color: ROT.color, kind: 'points' }, ...opt(L.rot, ROT.dark), { v: fitLin(L.rot), color: ROT.dark, kind: 'dash' }] },
+      ...marginCol,
     ];
-  }, [L, n, ma, win, act, coord, absTrace, keep]);
+  }, [L, n, ma, win, act, coord, absTrace, keep, detail]);
 
   // layer number → plot y (px): the 3D mapping shifted into the plot area, or an 8 % margin
   const plotH = Math.max(40, size.h - HEAD - FOOT);
@@ -105,7 +130,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const layerAt = (y: number) => l1 + ((y - ym.y1) / (ym.yN - ym.y1)) * (lN - l1);
 
   const AXIS_W = 34;
-  const colW = Math.max(60, (size.w - AXIS_W) / 4);
+  const colW = Math.max(60, (size.w - AXIS_W) / cols.length);
   const nearest = (layer: number) => {
     let lo = 0, hi = n - 1;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (L.layer_idx[mid] < layer) lo = mid + 1; else hi = mid; }
@@ -162,7 +187,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
 }) {
   const data = useRef<HTMLCanvasElement>(null);
   const over = useRef<HTMLCanvasElement>(null);
-  const [lo, hi] = useMemo(() => domain(c.series.filter((s) => !s.own)), [c.series]);
+  const [lo, hi] = useMemo(() => domain(c.series.filter((s) => !s.own), c.zero ?? true), [c.series, c.zero]);
   const [olo, ohi] = useMemo(() => domain(c.series.filter((s) => s.own), false), [c.series]);
   const xOf = (v: number) => 4 + ((v - lo) / (hi - lo)) * (w - 8);
   const xOwn = (v: number) => 4 + ((v - olo) / (ohi - olo || 1)) * (w - 8);
@@ -177,6 +202,18 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
     const ctx = cv.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, plotH);
+    if (c.bg) {  // A1: the layer grade as a faint band behind the lines
+      ctx.globalAlpha = 0.22;
+      const half = Math.max(0.5, plotH / Math.max(1, n) / 2);
+      for (let i = 0; i < n; i++) {
+        const col = c.bg[i];
+        if (!col) continue;
+        ctx.fillStyle = col;
+        const y = yOf(L.layer_idx[i]);
+        ctx.fillRect(0, y - half, w, 2 * half + 0.5);
+      }
+      ctx.globalAlpha = 1;
+    }
     // zero line
     if (lo < 0 && hi > 0) { ctx.fillStyle = '#D9DCE1'; ctx.fillRect(Math.round(xOf(0)), 0, 1, plotH); }
     const r = Math.max(0.9, Math.min(1.8, plotH / n / 1.6));
@@ -212,6 +249,13 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
         ctx.globalAlpha = 1;
       }
     }
+    for (const mk of c.marks ?? []) {  // A2: the layer where the grade drops
+      const y = Math.round(yOf(L.layer_idx[mk.i])) + 0.5;
+      ctx.strokeStyle = '#B42318'; ctx.lineWidth = 1; ctx.setLineDash([4, 2]);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#B42318'; ctx.font = '10px system-ui'; ctx.textAlign = 'right';
+      ctx.fillText(`${L.layer_idx[mk.i]}층 ${mk.label}`, w - 2, y - 2);
+    }
   }); // data redraw is cheap enough per render (≤ 600 layers × 4 series)
 
   useEffect(() => {
@@ -241,7 +285,8 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
   let nPoints = 0;
   if (main) for (let i = 0; i < n; i++) if (Number.isFinite(main.v[i]) && (!keep || keep[i])) nPoints++;
   return (
-    <div className="lp-col" style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints}>
+    <div className="lp-col" style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints}
+      data-marks={c.marks ? c.marks.map((m) => `${L.layer_idx[m.i]}${m.label}`).join(',') : undefined}>
       <div className="lp-head" style={{ height: head }}>
         <b title={c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}>{c.title}</b>
         {c.sub ? <span className="muted small" data-testid="profile-sub" title={DATUM_ONLY}> · Datum 기준</span> : <span className="muted"> {c.unit}</span>}

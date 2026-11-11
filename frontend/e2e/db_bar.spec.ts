@@ -202,3 +202,27 @@ test('④ 3D colour by GRADE and min 마진율 with their legends; ③ layer hea
     await request.delete(`/api/datasets/${ds}`);
   }
 });
+
+test('④ margin-rate column (PLAN A1 · A2): MARGIN = the DB value, the grade drops marked at the layers where the grade changes', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const ds = await loadDay1(request);
+  test.skip(!ds, 'test SQL Server not running');
+  try {
+    const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
+    const api = await (await request.get(`/api/bar?dataset=${ds}&uid=${encodeURIComponent(six.uid)}`)).json();
+    await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}`);
+    const col = page.getByTestId('profile-margin');
+    await expect(col).toContainText('마진율 (%)');
+    // the expected drops: the layer grade (DB first, else ours) changes from the layer below
+    const g = api.layers.layer_idx.map((_: number, i: number) => {
+      const db = Number(api.layers.grade?.[i]);
+      return db >= 1 && db <= 5 ? 'ABCDE'[db - 1] : api.margin.grade_calc[i] != null ? 'ABCDE'[api.margin.grade_calc[i] - 1] : null;
+    });
+    const want = g.flatMap((x: string | null, i: number) => (i > 0 && x && g[i - 1] && x !== g[i - 1] ? [`${api.layers.layer_idx[i]}→${x}`] : [])).join(',');
+    await expect(col).toHaveAttribute('data-marks', want);
+    // the fifth column (a file bar has no margin: four, checked in coords.spec)
+    expect(await page.getByTestId('layer-profiles').locator('.lp-col').count()).toBe(5);
+  } finally {
+    await request.delete(`/api/datasets/${ds}`);
+  }
+});
