@@ -4,9 +4,24 @@
 
 **설치·점검: [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) · 바뀐 것: [../CHANGELOG.md](../CHANGELOG.md) · 다음 작업: [PLAN_v0.6.0.md](PLAN_v0.6.0.md)** (시험판 확인 절차 v5: [archive/COMPANY_TEST_v5_rc6.md](archive/COMPANY_TEST_v5_rc6.md))
 
-기준 시점: 2026-11-11 (v0.5.0 정식 릴리스, main · 작업 브랜치 `feat/v0.6`)
+기준 시점: 2026-11-11 밤 (v0.6.0-rc1 프리릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
 
-**v0.5.0 릴리스 완료, 다음 = v0.6.0-rc1 (작업 11/11 저녁, 확인 11/12 오전)** — [PLAN_v0.6.0.md](PLAN_v0.6.0.md), 브랜치 `feat/v0.6`(rc1~rc3 도 이 브랜치에서 태그). 지표 설명서 초안: [indicators/](indicators/)(코드 대조 전).
+**v0.6.0-rc1 릴리스 완료 → 회사 확인 11/12(목) 오전([OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) 7절), 다음 = v0.6.0-rc2 (작업 11/12 저녁, 확인 11/13 오전 — [PLAN_v0.6.0.md](PLAN_v0.6.0.md) 7.2)**. 지표 설명서: [indicators/](indicators/)(µm 단위로 정리, 코드 대조는 계속).
+
+## v0.6.0-rc1 (2026-11-11)
+
+| 항목 | 값 |
+|---|---|
+| 범위 | ① 설계 규격 문제 I1~I6·I8(µm 단위·임시 하한·3D 설계 사각형+편차·편차 확대·눈금자·바닥 화살표·규격 선택 지정) → ② Grade 품질 H1~H7·H10·H12 → 여유 A1·A2(④ 마진율 칸·등급 변화 층). **rc2 로 넘긴 것 없음** |
+| 커밋 | `ad3d5b5` PLAN 10차 · `c0ab986` µm 단위 · `277bc58` 3D · `b90f127` 규격 선택 · `6f42d4d` 품질 지표 · `e5b6715` 눈금자 위치 · `5fae4e9` ②③ 품질 화면 · `16297e7` 마진율 칸 · `03c56c0` rc1 확인 절 |
+| 태그 | `v0.6.0-rc1`(annotated) = `03c56c0` |
+| 검사 | pytest 396 통과·1 건너뜀(DB 포함, test_consistency 12 녹색 — 최종 등급·C 이하 비율 ②=③=④ 추가), ruff·vitest 96·tsc·lint·build, e2e 208 통과·2 건너뜀 |
+| CI | 평소 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/43030944220 · 릴리스(release-gate 6개 + 묶음, 한 번에 통과) https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/43032683292 |
+| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.6.0-rc1 — 일반 5,013,942 B(361개) · offline 105,855,318 B(399개, wheels 37), 첨부 크기 = 로컬, `--check` OK, 한글 파일 이름 0 |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.6.0-rc1`**(`08e0a4e`, orphan, 398개 중 396개가 offline 묶음과 바이트 동일 — 다른 것은 `.gitignore` 2개, 빠진 것은 `.github/`; 비밀 경로 0, docker/.env 비밀번호 값 0, equipment_sizes.yaml·site_stats.json 없음) → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.6.0-rc1.zip (받아서 비교: VERSION v0.6.0-rc1, run.bat CRLF, dist, wheels 37) |
+| 데이터 | 엔진 키가 바뀜 → v0.5.0·rc6·rc5 데이터셋은 **처음 열 때 자동 재계산**(DB 재로드 없음). 집 7개 모두 확인: 1시간 분량 약 36초, 작은 것 1~6초 |
+| 성능 | ② 회사 규모 가짜 응답(155대·하루): 첫 그리기 형상 색 668 ms → 등급 줄무늬 674 ms, 스크롤 36 → 45 ms(+20 % 기준 안, e2e `scale.spec`) |
+| 남은 확인 | 임시 하한(Scale-profile 2.0 µm·Twist 0.5 µm/100층)은 실데이터로 조정 · 품질 점수 가중치 [결정필요] · e2e `scale.spec` "② → ③ sections" 가 전체 실행 중 가끔 시간 초과(단독 3/3 통과, rc1 이전에도 1회) |
 
 ## v0.5.0 (2026-11-11)
 
