@@ -481,6 +481,7 @@ def bar_detail(uid: str, ref: str, n: int | None, key: str) -> dict:
 
 
 SKIP = {"equip_id", "bar_id", "roll_id", "epoch_id", "shape_label", "shape_kinds", "weak_kinds", "quality",
+        "margin_drops", "margin_cause_status", "margin_cause_layer", "margin_decisive", "margin_factors", "margin_main_factor",
         "measurement_suspect", "flags", "channels", "uid", "label", "status", "product", "source", "content_hash",
         "identity", "file_ts", "start_time", "end_time", "pos", "encoding", "time_format", "active_fp", "nominal",
         "diff__kinds"}
@@ -523,3 +524,32 @@ def diff_dict(row: pd.Series) -> dict:
 
 def threshold_config() -> dict:
     return indices.thresholds()
+
+
+@lru_cache(maxsize=256)
+def bar_margin_cause(uid: str, layer: int | None, key: str) -> dict | None:
+    """④ 원인 패널 (PLAN A3–A6, A9, A10, F1, F3): barshape.cause.analyze on the bar's stored arrays — the
+    margin's own displacement (the FP as stored minus the company Datum of its parity, the same numbers as our
+    margin rates), the layer decomposition of the analysis core and each camera's normalised design position.
+    None for a bar without our margin (file bars); status 'no_margin' when layers 1…20 are not in the dataset."""
+    from barshape import cause, decompose, margin
+    mg = bar_margin(uid, key)
+    cams = bar_cams(uid, None, key)
+    if mg is None or cams is None or cams.get("l_pct") is None:
+        return None
+    g = bar_geometry(uid)
+    li = np.asarray(cams["layer_idx"])
+    odd = np.asarray(cams["odd"], dtype=bool)
+    actual = np.asarray(cams["actual"], dtype=float)
+    on = ~np.asarray(cams["off"], dtype=bool)
+    enable = np.isfinite(actual).all(axis=2) & on[None, :]
+    dat = margin.datum(actual, odd, li, enable)
+    d = actual - np.where(odd[:, None, None], dat[0][None], dat[1][None])
+    P = np.asarray(g["P"], dtype=float)
+    ax, by = decompose.half_extent(P)
+    xi = np.array([(P[g["chans"].index(c)] / [ax, by]) if c in g["chans"] else [np.nan, np.nan] for c in cams["channels"]])
+    base = bar_layers(uid, "datum", None, key)
+    lay = store.layers.get(uid) or {}
+    dbg = pd.to_numeric(pd.Series(lay.get("grade", np.full(len(li), np.nan))), errors="coerce").to_numpy(float)
+    return cause.analyze(li, odd, d, cams["l_pct"], cams["w_pct"], mg["L_um"], mg["W_um"], mg["A"], mg["B"], mg["C"],
+                         cams["variant"] or "Y", base["params"], xi, db_grade=dbg, points=list(cams["channels"]), layer=layer)

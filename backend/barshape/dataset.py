@@ -146,7 +146,33 @@ def analyze_segment(seg: Segment, channels: list[str], active: list[str], nom: N
             for k, v in mc["layers"].items():
                 lf[k] = v
             row.update(mc["bar"])
+            row.update(segment_cause(seg, channels, active, odd, mc, params, nom, chans, P))
     return row, lf
+
+
+def segment_cause(seg: Segment, channels: list[str], active: list[str], odd: np.ndarray, mc: dict, params: dict,
+                  nom: Nominal, chans: list[str], P: np.ndarray) -> dict:
+    """The grade-change cause of a DB segment for the bar table (PLAN A3–A5, rc3 ③ 품질 사슬): the same
+    barshape.cause.analyze as the ④ panel on the margin's own displacement (FP − the company Datum)."""
+    from . import cause, decompose, margin
+    x = seg.extra
+    n = len(seg.layer_idx)
+    col = lambda k: np.asarray(x[k], dtype=float) if k in x else np.full(n, np.nan)  # noqa: E731
+    enable = np.tile(np.array([c in active for c in channels]), (n, 1))
+    fp = np.asarray(seg.fp, dtype=float)
+    dat = margin.datum(fp, odd, seg.layer_idx, enable)
+    d = fp - np.where(odd[:, None, None], dat[0][None], dat[1][None])
+    lp = np.stack([mc["layers"][f"l_calc{i + 1}"] for i in range(len(channels))], axis=1)
+    wp = np.stack([mc["layers"][f"w_calc{i + 1}"] for i in range(len(channels))], axis=1)
+    ax, by = decompose.half_extent(P)
+    xi = np.array([(P[chans.index(c)] / [ax, by]) if c in chans else [np.nan, np.nan] for c in channels])
+    dbg = pd.to_numeric(pd.Series(seg.grade), errors="coerce").to_numpy(float) if seg.grade is not None else None
+    try:
+        r = cause.analyze(seg.layer_idx, odd, d, lp, wp, col("l_margin"), col("w_margin"), col("grade_a"), col("grade_b"),
+                          col("grade_c"), mc["bar"]["margin_variant"] or "Y", params, xi, db_grade=dbg, points=list(channels))
+    except Exception:  # noqa: BLE001 — a cause is an explanation; it never fails a load
+        return {"margin_cause_status": "error"}
+    return cause.bar_summary(r)
 
 
 def mark_reload(data: "Data") -> None:

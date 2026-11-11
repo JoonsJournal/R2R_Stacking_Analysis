@@ -245,3 +245,51 @@ def test_the_load_reproduces_the_company_margin(client):
     s = dataset.margin_summary(store.get(ds).data)
     assert s is not None and s["n_points"] > 0
     assert s["p95_pp"] <= 0.001 and s["grade_match"] >= 0.99, s
+
+
+def test_the_cause_panel_matches_the_stored_margin(client):
+    """(f) PLAN A3–A6: the cause panel's MARGIN and rate at its layer = our stored margin (the ④ margin table) =
+    the DB's MARGIN (reproduction error), its drops = where our GRADE changes, the factors close on the decisive
+    point's displacement; 4 · 5 · 6 cameras, Y / X / none stacking; within 0.3 s; a bar without layers 1…20
+    says no_margin while ④ still shows the DB's GRADE."""
+    c, ds, src = client
+    seen_cams, seen_st, n_ok = set(), set(), 0
+    for _, b in _bars(c, ds, src):
+        d = c.get("/bar", params={"dataset": ds, "uid": b["uid"]}).json()
+        r = c.get(f"/bars/u/{b['uid']}/margin-cause", params={"dataset": ds}).json()
+        assert r["elapsed_ms"] < 300, r["elapsed_ms"]
+        if r["status"] != "ok":
+            continue
+        n_ok += 1
+        mg = d["margin"]
+        k = d["layers"]["layer_idx"].index(r["layer"])
+        assert r["margin"] == pytest.approx(mg["margin_calc"][k], abs=5e-4)  # ④ sends 3 decimals
+        if mg["margin_db"][k] is not None:
+            assert abs(r["margin"] - mg["margin_db"][k]) <= 1.0  # the DB's MARGIN is an int (reproduction)
+        ours = [x for x in (mg["l_calc"][k] + mg["w_calc"][k]) if x is not None]
+        assert r["rate"] == pytest.approx(min(ours), abs=5e-4)
+        assert sum(f["um"] for f in r["factors"]) == pytest.approx(r["decisive"]["d_um"], abs=1e-9)
+        assert 100 - sum(f["pct_p"] for f in r["factors"]) == pytest.approx(r["rate"], abs=1e-6)
+        g = [x for x in mg["grade_calc"]]
+        want = [d["layers"]["layer_idx"][i] for i in range(1, len(g)) if g[i] is not None and g[i - 1] is not None and g[i] > g[i - 1]]
+        assert [x["layer"] for x in r["drops"]] == want
+        with store.using(store.get(ds)):  # the bar table (rc3 ③ 품질 사슬) = the panel
+            row = store.bf[store.bf.uid == b["uid"]].iloc[0]
+        assert row["margin_cause_status"] == "ok" and int(row["margin_cause_layer"]) == r["layer"]
+        assert row["margin_main_factor"] == r["main_factor"] and row["margin_decisive"] == f"{r['decisive']['point']}·{r['decisive']['lw']}"
+        cams = d["nominal"].get("cameras") or {}
+        seen_cams.add(cams.get("layout"))
+        seen_st.add(cams.get("stacking"))
+    assert n_ok >= (3 if src == "seed" else 1)  # the half hour: most bars started before it (no layers 1…20)
+    if src == "seed":
+        assert {4, 5, 6} <= seen_cams and {"Y", "X"} <= seen_st, (seen_cams, seen_st)
+    if src == "scale":
+        assert "none" in seen_st, seen_st  # no stacking information: the variant closer to the DB (자동 판정)
+        # a bar whose layers 1…20 are before the period: no split, the DB grade is still on ④
+        bf = c.get(f"/equipments?dataset={ds}").json()
+        for e in bf:
+            for b in c.get(f"/equipments/{e['equip_id']}/bars?dataset={ds}").json()["bars"]:
+                r = c.get(f"/bars/u/{b['uid']}/margin-cause", params={"dataset": ds}).json()
+                if r["status"] == "no_margin":
+                    return
+        pytest.fail("no bar without layers 1…20 in the company-scale half hour")

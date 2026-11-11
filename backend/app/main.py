@@ -292,6 +292,39 @@ def bar_by_uid(uid: str, ref: str = REF, n: int | None = REF_N, mode: str = MODE
     return _detail(rows.iloc[0], *_ref(ref, n), mode)
 
 
+def _plain(x):
+    """JSON-safe: numpy scalars to Python, NaN / ±inf to null (recursive)."""
+    if isinstance(x, dict):
+        return {k: _plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_plain(v) for v in x]
+    if isinstance(x, (np.floating, float)):
+        return float(x) if np.isfinite(x) else None
+    if isinstance(x, np.integer):
+        return int(x)
+    if isinstance(x, np.bool_):
+        return bool(x)
+    return x
+
+
+@data.get("/bars/u/{uid}/margin-cause")
+def margin_cause(uid: str, layer: int | None = None):
+    """④ 원인 패널 (PLAN A3–A6, A9, A10, F1, F3): the grade-drop layers, the decisive point and its displacement
+    split into factors (µm, %p). layer = a layer number; none = the last grade drop, else the layer that used the
+    most margin. status: ok | no_margin (layers 1…20 not in the dataset) | no_db_margin (a file bar)."""
+    from .store import bar_margin_cause
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    t = time.perf_counter()
+    try:
+        r = bar_margin_cause(uid, layer, store.key)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    out = _plain(r) if r is not None else {"status": "no_db_margin", "drops": []}
+    out["elapsed_ms"] = round((time.perf_counter() - t) * 1000, 1)
+    return out
+
+
 @data.get("/bar/prefix")
 def bar_prefix_route(uid: str, ref: str = REF, n: int | None = REF_N):
     """④ playback: indices of the first k layers, the same estimator as the cards (k = prefix length)."""
