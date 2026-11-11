@@ -11,6 +11,9 @@ import time
 import pytest
 
 from test_cancel_db import MORE, BASE, _slow, _wait, client  # noqa: F401 — the same server and sites.yaml
+from dbtest import needs_db
+
+pytestmark = needs_db  # (the imported fixture does not carry the module mark)
 
 CONTAINER = "r2r-mssql"  # 127.0.0.1:11433 (tests/test_db_conn.py)
 
