@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { formLoadedInto } from '../lib/dbForm';
+import { WaitPanel } from '../components/WaitPanel';
+import { waitText } from '../lib/waitText';
 import { store, stored, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
 import { STALL_S, useStall } from '../lib/stall';
@@ -103,7 +105,7 @@ export function LoadModal() {
           <span>경과 {dur(snap?.elapsed_s)}</span>
           {snap?.split && <span data-testid="time-split">다운로드 {dur(snap.split.download_s)} / 분석 {dur(snap.split.analysis_s)}</span>}
           {!finished && snap?.status === 'queued' && <span className="chip warn" data-testid="queue">대기 {snap.queue_position ?? '?'}번째 — 다른 사용자의 로드가 끝나면 시작합니다</span>}
-          {!finished && snap?.status !== 'queued' && <span>남은 시간 {snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
+          {!finished && snap?.status !== 'queued' && <span data-testid="eta">남은 시간 {snap?.eta_stopped ? '계산 중지(DB 대기)' : snap?.eta_s != null ? `약 ${dur(snap.eta_s)}` : '계산 중'}</span>}
           {snap?.uploaded_at && <span>올린 시각 {snap.uploaded_at.replace('T', ' ')}</span>}
           {snap?.merge && (
             <span className="chip" data-testid="merge-count">신규 {snap.merge.new} / 갱신 {snap.merge.updated} / 중복 건너뜀 {snap.merge.skipped}</span>
@@ -118,6 +120,8 @@ export function LoadModal() {
           )}
           {snap?.error && <span style={{ color: 'var(--st-warning)' }}>{snap.error}</span>}
         </div>
+        {!finished && snap?.wait && <WaitPanel w={snap.wait} />}
+        {finished && waitText(snap?.summary?.waits) && <div className="small" data-testid="wait-summary">{waitText(snap?.summary?.waits)}</div>}
         <div className="load-grid">
           <ol className="steps">
             {(snap?.stages ?? []).map((s, i) => (

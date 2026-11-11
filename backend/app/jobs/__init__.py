@@ -81,6 +81,7 @@ class Job:
     cancel_s: float | None = None  # request → cancelled (seconds)
     abandoned: bool = False  # the watchdog finished the job while its thread was still blocked
     saving: bool = False  # the save stage passed its last cancel check
+    waits: object = None  # E5a: WaitMonitor of a DB load (app/jobs/waitmon.py)
     done_event: threading.Event = field(default_factory=threading.Event)  # the job's thread has returned
     raws: dict = field(default_factory=dict)  # content_hash -> RawFile (for conflict resolution)
     error: str | None = None
@@ -168,7 +169,8 @@ class Job:
         with self.lock:
             p = 1.0 if self.status == "done" else self.progress()
             elapsed = (self.finished or time.time()) - self.started
-            eta = elapsed / p * (1 - p) if 0.02 < p < 1 and self.status == "running" else None
+            stopped = bool(self.waits is not None and self.waits.state and self.waits.state.get("cause"))
+            eta = elapsed / p * (1 - p) if 0.02 < p < 1 and self.status == "running" and not stopped else None  # E5a: 계산 중지
             return {
                 "job_id": self.id, "status": self.status, "stage": self.stage,
                 "stages": [{"key": k, "title": t, "state": self.stage_state[k],
@@ -184,6 +186,8 @@ class Job:
                 "stage_s": {k: round(v, 2) for k, v in self.durations().items()},
                 "uploaded_at": self.uploaded_at, "queue_position": jobs.position(self.id),
                 "summary": self.summary if self.status in ("done", "cancelled", "failed") else None,
+                "wait": self.waits.state if self.waits is not None and self.status == "running" else None,
+                "eta_stopped": bool(self.waits is not None and self.waits.state and self.waits.state.get("cause")),
                 "cancel": None if self.token.requested_at is None else {
                     "elapsed_s": round(((self.finished if self.status == "cancelled" else None) or time.time()) - self.token.requested_at, 1),
                     "waiting_for": self.waiting_for() if self.status == "cancelling" else None,
@@ -248,7 +252,8 @@ class JobManager:
             job.abandoned = abandoned
             job.finished = time.time()
             job.cancel_s = round(job.finished - (job.token.requested_at or job.finished), 1)
-            job.summary = {**job.summary, "cancelled": True, "cancel_s": job.cancel_s, "forced": job.token.forced}
+            job.summary = {**job.summary, "cancelled": True, "cancel_s": job.cancel_s, "forced": job.token.forced,
+                           "waits": job.waits.summary() if job.waits is not None else None}
             job.status = "cancelled"
         msg = f"취소됨 — 기존 데이터셋은 그대로입니다 · 취소에 {job.cancel_s:g}초"
         if job.token.forced:
@@ -301,6 +306,8 @@ class JobManager:
                 if not dataset.loader_settings().get("keep_raw", False):
                     shutil.rmtree(store.settings.incoming_dir / job.id, ignore_errors=True)
         finally:
+            if job.waits is not None:
+                job.waits.finish()
             job.done_event.set()
             with self.cond:
                 if job.id in self.queue:
@@ -356,6 +363,11 @@ def _file_row(source: str, status: str, reason: str = "", raw: formats.RawFile |
     return row
 
 
+def cache_lag():
+    from barshape.dbsource import cache
+    return cache.LAG
+
+
 def run(job: Job) -> None:
     meta = store.load_meta()
     reg = store.registry
@@ -380,6 +392,8 @@ def db_source(job: Job) -> list[formats.RawFile]:
     job.step(0, current=f"{site.name} {site.target.host}:{site.target.port}")
     from barshape.dbsource import errors, pool
     sp = pool.for_site(site.id, site.target)
+    from .waitmon import WaitMonitor
+    job.waits = WaitMonitor(job, site, sp, DOWNLOAD_STAGES).start()  # E5a: why it waits, while it waits
     t_conn = time.perf_counter()
     try:
         with sp.connection():  # a pooled login (reused by the preview, the pages and the status pings)
@@ -434,6 +448,10 @@ def db_source(job: Job) -> list[formats.RawFile]:
         new_rows = stitch.rows_frame(names, rows)
         n_rows = len(rows)
         job.log("info", f"조회 {len(rows):,}행 · {(job.transfer or {}).get('method', '')}")
+    if n_rows == 0 and f.t_to >= timing.site_now(site.tz).replace(tzinfo=None) - cache_lag():
+        from barshape.dbsource import waitcause
+        lag = waitcause.classify("done", 0, None, {}, rows=0, recent=True)
+        job.log("warn", f"{lag['title']} — {lag['text']}")
     job.db["process_t0"], job.db["process_rows"] = time.perf_counter(), n_rows
     job.db["margin_detail_columns"] = None
     job.enter("normalize", 1)
@@ -711,7 +729,8 @@ def load_record(job: Job) -> dict:
             "n_valid_bars": s.get("n_valid_bars"), "n_ng_segments": s.get("n_ng_segments"),
             "n_layer_mismatch": s.get("n_layer_mismatch"), "n_duplicates": s.get("n_duplicates"),
             "n_already_loaded": s.get("n_already_loaded"), "n_equipments": len({t["equip_id"] for t in s.get("equip_products", [])}),
-            "margin_check": s.get("margin_check"), "cache": s.get("cache"), "n_warnings": len(warns), "warnings": warns[:30]}
+            "margin_check": s.get("margin_check"), "cache": s.get("cache"), "waits": s.get("waits"),
+            "n_warnings": len(warns), "warnings": warns[:30]}
 
 
 def record_load(ds_dir, job: Job) -> None:
@@ -790,6 +809,7 @@ def summarize(job: Job, results, n_ng: int) -> dict:
         "uploaded_at": job.uploaded_at, "dataset_id": main, "merge": dict(job.merge) or None,
         "margin_check": (job.db.get("report") or {}).get("margin") if job.source == "db" else None,
         "cache": job.db.get("cache") if job.source == "db" else None,
+        "waits": job.waits.summary() if job.waits is not None else None,  # E5a: 대기 n회 · 총 n초 · 주된 원인
         "elapsed_s": round(time.time() - job.started, 2), "split": job.split(),
         "files": st,
         "n_valid_bars": int((nb.status == "valid").sum()) if nb is not None else 0,

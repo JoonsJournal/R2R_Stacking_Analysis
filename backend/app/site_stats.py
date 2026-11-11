@@ -88,3 +88,31 @@ def record_load(site_id: str, rows: int, seconds: float, login_ms: float | None)
         f = _file()
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def usual(site_id: str) -> dict:
+    """The site's usual values for the DB wait causes (E5a): ping ms, first-row wait of a download page, rows/s,
+    login ms — moving medians of the last loads (None until measured)."""
+    st = load().get(site_id, {})
+    return {"ping_ms": st.get("ping_ms"), "first_row_s": st.get("first_row_s"), "rows_per_s": st.get("rows_per_s"),
+            "login_ms": st.get("login_ms")}
+
+
+def record_waits(site_id: str, pings_ms: list[float], first_rows_s: list[float]) -> None:
+    """After a load: pings and the download pages' first-row waits into moving windows (median of the last 15)."""
+    from barshape.dbsource.waitcause import median_push
+    if not pings_ms and not first_rows_s:
+        return
+    with _LOCK:
+        d = load()
+        cur = d.get(site_id, {})
+        for key, vals in (("ping_ms", pings_ms), ("first_row_s", first_rows_s)):
+            win = list(cur.get(f"{key}_window", []))
+            med = cur.get(key)
+            for v in vals:
+                win, med = median_push(win, v)
+            cur[f"{key}_window"], cur[key] = [round(x, 4) for x in win], (round(med, 4) if med is not None else None)
+        d[site_id] = cur
+        f = _file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")

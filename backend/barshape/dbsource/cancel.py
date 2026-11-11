@@ -75,18 +75,19 @@ class CancelToken:
     def __init__(self) -> None:
         self.event = threading.Event()
         self.lock = threading.Lock()
-        self.active: dict[int, object] = {}
+        self.active: dict[int, list] = {}  # id(cursor) → [cursor, what, since (monotonic), phase, rows]
         self.requested_at: float | None = None
         self.forced = False
+        self.first_rows: list[tuple[str, float]] = []  # (what, seconds sent → first answer) of finished statements
 
     def __call__(self) -> bool:
         return self.event.is_set()
 
     @contextmanager
-    def track(self, cur):
+    def track(self, cur, what: str = ""):
         key = id(cur)
         with self.lock:
-            self.active[key] = cur
+            self.active[key] = [cur, what, time.monotonic(), "first_row", 0]
         try:
             if self.event.is_set():  # cancelled between the check and the registration
                 raise InterruptedError
@@ -99,28 +100,48 @@ class CancelToken:
         with self.lock:
             return len(self.active)
 
+    def phase(self, cur, phase: str, rows: int = 0) -> None:
+        """A tracked statement moved on: first_row → receive (the first answer came; its wait is recorded)."""
+        with self.lock:
+            a = self.active.get(id(cur))
+            if a is None:
+                return
+            if phase == "receive" and a[3] == "first_row":
+                self.first_rows.append((a[1], time.monotonic() - a[2]))
+                a[2] = time.monotonic()
+            a[3], a[4] = phase, rows
+
+    def oldest(self) -> dict | None:
+        """The longest-waiting statement: {what, phase, waited_s, rows} (E5a), None when nothing runs."""
+        with self.lock:
+            if not self.active:
+                return None
+            _, what, since, phase, rows = min(self.active.values(), key=lambda a: a[2])
+        return {"what": what, "phase": phase, "waited_s": time.monotonic() - since, "rows": rows}
+
     def cancel(self) -> None:
         if self.requested_at is None:
             self.requested_at = time.time()
         self.event.set()
         with self.lock:
-            curs = list(self.active.values())
+            curs = [a[0] for a in self.active.values()]
         for c in curs:
             interrupt(c)
 
     def force(self) -> None:
         self.forced = True
         with self.lock:
-            curs = list(self.active.values())
+            curs = [a[0] for a in self.active.values()]
         for c in curs:
             hard_close(c)
 
 
-def run(cur, sql: str, params=(), cancelled=None, batch: int = BATCH) -> list:
-    """execute + fetch in batches, the statement registered with a CancelToken so cancel() can stop it;
-    InterruptedError when cancelled (also when the driver errors because it was stopped)."""
+def run(cur, sql: str, params=(), cancelled=None, batch: int = BATCH, what: str = "") -> list:
+    """execute + fetch in batches, the statement registered with a CancelToken so cancel() can stop it and the
+    wait can be explained (E5a: first_row while the server works, receive once rows come); InterruptedError
+    when cancelled (also when the driver errors because it was stopped)."""
     tok = cancelled if isinstance(cancelled, CancelToken) else None
-    with tok.track(cur) if tok else nullcontext():
+    with tok.track(cur, what) if tok else nullcontext():
         try:
             cur.execute(sql, tuple(params))
             out: list = []
@@ -128,6 +149,8 @@ def run(cur, sql: str, params=(), cancelled=None, batch: int = BATCH) -> list:
                 if cancelled and cancelled():
                     raise InterruptedError
                 b = cur.fetchmany(batch)
+                if tok:
+                    tok.phase(cur, "receive", len(out) + len(b))
                 if not b:
                     return out
                 out.extend(b)

@@ -241,7 +241,17 @@ export interface LoadSummary {
   cancelled?: boolean; uploaded_at?: string; dataset_id?: string | null; merge?: MergeCount | null; split?: TimeSplit | null;
   margin_check?: { n_points: number; median_pp: number; p95_pp: number; margin_median_pp: number | null; grade_match: number | null; n_grade: number; auto_bars: number } | null;
   cache?: CacheUse | null;
+  waits?: WaitSummary | null; // E5a
 }
+/** E5a: how often and how long a DB load waited with a cause, and the main cause. */
+export interface WaitSummary { n: number; total_s: number; main: string | null }
+/** E5a: the current DB wait of a load (app/jobs/waitmon.py). */
+export interface WaitState {
+  phase: 'connect' | 'first_row' | 'receive'; what: string | null; waited_s: number; rate: number | null;
+  ping: { ok: boolean; rtt_ms: number | null } | null; usual: { ping_ms: number | null; first_row_s: number | null; rows_per_s: number | null };
+  lights: { network: Lamp; db: Lamp; transfer: Lamp }; cause: { code: string; title: string; text: string } | null;
+}
+export type Lamp = 'ok' | 'slow' | 'bad' | 'idle';
 /** DB load: where the time went — 다운로드 (DB 연결 · 미리보기 · 조회) vs 분석 (정규화 onwards). */
 export interface TimeSplit { download_s: number; analysis_s: number }
 /** One finished load (backend app.jobs.load_record). */
@@ -250,7 +260,7 @@ export interface LoadRecord {
   source: 'file' | 'db'; site: string | null; filter: { from: string; to: string; equips: string[]; models: string[]; boundary: string } | null;
   merge: MergeCount | null; elapsed_s: number | null; split: TimeSplit | null; n_valid_bars: number | null; n_ng_segments: number | null;
   n_layer_mismatch: number | null; n_duplicates: number | null; n_already_loaded: number | null; n_equipments: number;
-  margin_check: LoadSummary['margin_check']; cache?: CacheUse | null; n_warnings: number; warnings: string[];
+  margin_check: LoadSummary['margin_check']; cache?: CacheUse | null; waits?: WaitSummary | null; n_warnings: number; warnings: string[];
 }
 export interface JobSnapshot {
   job_id: string; status: 'queued' | 'running' | 'cancelling' | 'done' | 'failed' | 'cancelled'; stage: string;
@@ -261,6 +271,7 @@ export interface JobSnapshot {
   source?: 'file' | 'db'; site?: string | null; transfer?: Transfer | null; merge?: MergeCount | null; expected_s?: number | null;
   split?: TimeSplit | null;
   cancel?: CancelState | null; // E4: a cancel was asked
+  wait?: WaitState | null; eta_stopped?: boolean; // E5a
 }
 /** E4: request → now (or → cancelled), what it waits for, the time it took, whether the socket had to be shut. */
 export interface CancelState { elapsed_s: number; waiting_for: string | null; cancel_s: number | null; forced: boolean }

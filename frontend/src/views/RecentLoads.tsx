@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { api, type LoadRecord } from '../api';
 import { LoadState } from '../components/LoadState';
+import { waitText } from '../lib/waitText';
 import { useAsync } from '../hooks';
 import { useUI } from '../store';
 
@@ -49,6 +50,7 @@ function Row({ r, open, onToggle }: { r: LoadRecord; open: boolean; onToggle: ()
           <td colSpan={7} className="small">
             <div>올린 시각 {r.uploaded_at.replace('T', ' ')} · 설비 {r.n_equipments}대 · 층수 불일치 {r.n_layer_mismatch ?? 0} · 중복 {r.n_duplicates ?? 0} · 이미 로드됨 {r.n_already_loaded ?? 0}
               {r.filter ? ` · 경계 ${r.filter.boundary === 'time' ? '시각으로 자르기' : '롤 완결'}${r.filter.equips.length ? ` · 설비 ${r.filter.equips.join(', ')}` : ''}${r.filter.models.length ? ` · 모델 ${r.filter.models.join(', ')}` : ''}` : ''}</div>
+            {waitText(r.waits) && <div data-testid="recent-waits">DB 대기: {waitText(r.waits)}</div>}
             {r.cache && <div>서버 캐시: 캐시 {r.cache.cache_rows.toLocaleString()}행 + DB {r.cache.db_rows.toLocaleString()}행 ({r.cache.pct}%)</div>}
             {r.margin_check && (
               <div>마진율 재현: 오차 중앙값 {r.margin_check.median_pp} %p · p95 {r.margin_check.p95_pp} %p

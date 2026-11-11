@@ -107,7 +107,7 @@ def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None
                     with cur_ctx() as cur:
                         sql, params = make_sql(last)
                         query.assert_nolock(sql)
-                        page = cancel.run(cur, sql, params, cancelled)  # cancel() stops it mid-statement (E4)
+                        page = cancel.run(cur, sql, params, cancelled, what="page")  # cancel() stops it mid-statement (E4)
                     break
                 except InterruptedError:
                     stop.set()
