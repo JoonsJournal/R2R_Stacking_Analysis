@@ -40,6 +40,7 @@ MATRIX_METRICS: dict[str, dict] = {
     "r_le_c": dict(col="r_le_c", scale=100.0, kind="sequential", label="C 이하 층 비율", unit="%", quality=True),
     "r_D": dict(col="r_D", scale=100.0, kind="sequential", label="D 층 비율", unit="%", quality=True),
     "first_drop": dict(col="first_drop", kind="sequential", label="첫 등급 하락 층", unit="층", quality=True, lower=True),
+    "final_margin": dict(col="final_margin", kind="sequential", label="최종 MARGIN", unit="%", quality=True, lower=True),
     "Tilt": dict(col="tilt_um_per_layer", scale=100.0, unit="µm/100층", kind="sequential", label="Tilt 크기 |g|",
                  floor="tilt_um_per_100"),
     "Shape": dict(col="shape_label", kind="categorical", label="형상 유형", unit=""),

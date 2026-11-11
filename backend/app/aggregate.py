@@ -38,6 +38,7 @@ QUALITY_METRICS = {
     "d_bars": ("p_d", 100.0, "%"),
     "a_bars": ("p_a", 100.0, "%"),
     "score": ("score", 1.0, "점"),
+    "final_margin": ("margin_mean", 1.0, "%"),  # 평균 최종 MARGIN (the DB's, else ours)
 }
 # Ribbon metrics backed by a t statistic → label kinds (two-tier significance)
 METRIC_KINDS = {"Tilt": {"tilt"}, "Bow": {"bow"}, "Scale": {"waist", "barrel"}, "Twist": {"twist"},

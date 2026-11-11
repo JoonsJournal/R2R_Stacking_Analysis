@@ -101,7 +101,8 @@ test('③ default = final grade, [최종 등급 | 층 등급 띠], the roll dist
   await page.goto('/roll/E2E');
   await expect(page.locator('#metric')).toHaveValue('final_grade');
   await expect(page.locator('#metric optgroup')).toHaveCount(3);
-  await expect(page.locator('#metric optgroup[label="품질"] option')).toHaveCount(7);
+  await expect(page.locator('#metric optgroup[label="품질"] option')).toHaveCount(8);
+  await expect(page.locator('#metric optgroup[label="품질"] option').last()).toHaveText('최종 MARGIN');
   await expect(page.getByText('색 범례 — 최종 등급')).toBeVisible();
   const seg = page.getByTestId('cell-mode');
   await expect(seg.getByRole('button', { name: '최종 등급' })).toHaveClass(/on/);
@@ -117,4 +118,12 @@ test('③ default = final grade, [최종 등급 | 층 등급 띠], the roll dist
   await expect(page.getByText('색 범례 — 최종 등급')).toHaveCount(0);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   expect(problems).toEqual([]);
+});
+
+test('② 평균 최종 MARGIN and ③ 최종 MARGIN (rc1에서 빠진 지수)', async ({ page }) => {
+  await page.goto('/equipment?metric=final_margin');
+  await expect(page.locator('#tl-metric')).toHaveValue('final_margin');
+  await expect(page.getByTestId('tl-legend')).toContainText('평균 최종 MARGIN');
+  await page.goto('/roll/E2E?metric=final_margin');
+  await expect(page.locator('#metric')).toHaveValue('final_margin');
 });

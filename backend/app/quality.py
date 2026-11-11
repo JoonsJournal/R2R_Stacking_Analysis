@@ -72,11 +72,31 @@ def bar_quality_table(ld: pd.DataFrame, w: dict[str, float] | None = None) -> pd
     return out
 
 
+def final_margins(ld: pd.DataFrame | None, lt: pd.DataFrame | None) -> pd.Series:
+    """uid → the bar's final MARGIN (%): the DB's MARGIN of its last layer, else ours (margin_calc)."""
+    out = pd.Series(dtype=float)
+    if ld is not None and len(ld) and "margin_calc" in ld:
+        m = ld[["uid", "layer_idx", "margin_calc"]].dropna().sort_values(["uid", "layer_idx"])
+        out = m.groupby("uid", sort=False)["margin_calc"].last()
+    if lt is not None and len(lt) and "margin" in lt:
+        db = lt[["uid", "layer_idx", "margin"]].copy()
+        db["margin"] = pd.to_numeric(db["margin"], errors="coerce")
+        db = db.dropna().sort_values(["uid", "layer_idx"]).groupby("uid", sort=False)["margin"].last()
+        out = db.combine_first(out)
+    return out
+
+
 def bar_quality() -> pd.DataFrame:
-    """bar_quality_table of the current dataset (cached per dataset)."""
+    """bar_quality_table of the current dataset with the final MARGIN (cached per dataset)."""
     key = ("quality-bars", store.key)
     if key not in store.agg:
-        store.agg[key] = bar_quality_table(store.data.layer_disp if store.data is not None else None)
+        d = store.data
+        t = bar_quality_table(d.layer_disp if d is not None else None)
+        if d is not None and len(t):
+            t["final_margin"] = final_margins(d.layer_disp, getattr(d, "layers", None)).reindex(t.index)
+        else:
+            t["final_margin"] = np.nan
+        store.agg[key] = t
     return store.agg[key]
 
 
@@ -110,4 +130,10 @@ def distribution(uids, status=None) -> dict:
     share = (lambda c: round(c / n, 4)) if n else (lambda c: None)
     return {"n": n, "n_none": len(keep) - n, "n_ng": ng, "counts": counts, "shares": {g: share(c) for g, c in counts.items()},
             "p_le_c": share(counts["C"] + counts["D"] + counts["E"]), "p_d": share(counts["D"]), "p_a": share(counts["A"]),
-            "score": round(float(q.loc[have, "score"].mean()), 2) if n else None}
+            "score": round(float(q.loc[have, "score"].mean()), 2) if n else None,
+            "margin_mean": _mean(q.loc[have, "final_margin"]) if n and "final_margin" in q else None}
+
+
+def _mean(s: pd.Series) -> float | None:
+    s = pd.to_numeric(s, errors="coerce").dropna()
+    return round(float(s.mean()), 2) if len(s) else None

@@ -48,3 +48,10 @@ def test_distribution_matches_the_bars(monkeypatch):
     assert d["p_le_c"] == pytest.approx(2 / 3, abs=1e-4) and d["p_d"] == pytest.approx(1 / 3, abs=1e-4) and d["p_a"] == pytest.approx(1 / 3, abs=1e-4)
     assert d["score"] == pytest.approx(t.loc[["a", "b", "c"], "score"].mean(), abs=0.01)
     assert sum(d["shares"].values()) == pytest.approx(1.0, abs=1e-3)
+
+
+def test_final_margin_db_first_then_ours():
+    ld = pd.DataFrame({"uid": ["a", "a", "b", "b"], "layer_idx": [1, 2, 1, 2], "margin_calc": [98.0, 95.0, 99.0, 97.0]})
+    lt = pd.DataFrame({"uid": ["a", "a"], "layer_idx": [1, 2], "margin": ["98", "94"]})
+    m = quality.final_margins(ld, lt)
+    assert m["a"] == 94.0 and m["b"] == 97.0  # a: the DB's, b: ours
