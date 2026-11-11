@@ -10,6 +10,7 @@ import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
 import { appSettings } from '../../lib/appSettings';
+import { overlapPct, refNote } from '../../lib/sizeRef';
 
 const lab = () => appSettings().labels; // t 값 3 / 2 and the practical floors (GET /settings)
 
@@ -35,11 +36,12 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
   const tilt = live ? cum.tilt100[k] : num(f, 'tilt_um_per_layer') * 100;
   const bow = live ? cum.bow[k] : num(f, 'bow_um');
   const zz = live ? NaN : num(f, 'zigzag_um_per_100');
-  const sp = live ? cum.scaleProfile[k] : num(f, 'scale_profile_ppm');
-  const ov = (live ? cum.overlap[k] : num(f, 'overlap_ratio')) * 100;
+  const sp = live ? cum.scaleProfile[k] : num(f, 'scale_profile_um');
+  const ov = live ? cum.overlap[k] : num(f, 'overlap_loss_um');
+  const size = detail.size_mm;
   const kinds = detail.shape_kinds;
   // CI / significance are for the full bar; during the animation only the cumulative value is shown.
-  const sS = sig(f, 'scale_profile_ppm');
+  const sS = sig(f, 'scale_profile_um');
   const tierOf = (...ks: string[]): CardDef['tier'] =>
     ks.some((k) => kinds.includes(k)) ? 'confirmed' : ks.some((k) => detail.weak_kinds.includes(k)) ? 'weak' : 'none';
   const st = (s: ReturnType<typeof sig>, ...ks: string[]) => (live ? {} : { ci: s.ci, tier: tierOf(...ks) });
@@ -60,11 +62,13 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
       sub: live ? '애니메이션 중 미표시' : detail.mode !== 'all' ? '전체 모드에서만 계산'
         : `짝−홀 차의 층 방향 변화 · ${dir('zigzag_dir_deg')}`,
       hit: !live && kinds.includes('zigzag') },
-    { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'ppm', value: sp, ...st(sS, 'waist', 'barrel'),
-      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · t ${fmt(sS.t, 1)}`,
+    { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'µm', value: sp, ...st(sS, 'waist', 'barrel'),
+      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · 간격 변화 Δ̄ 가운데 − 양 끝 · t ${fmt(sS.t, 1)}${refNote(sp, 'ppm', size)}`,
       hit: !live && (kinds.includes('waist') || kinds.includes('barrel')) },
-    { key: 'overlap', title: 'Overlap', color: 'var(--accent)', unit: '%', value: ov,
-      sub: '전 층 교집합 / 설계 면적', hit: ov < 99 },
+    { key: 'overlap', title: '겹침 손실', color: 'var(--accent)', unit: 'µm', value: ov,
+      sub: live ? '전 층 교집합이 설계보다 좁아진 폭' : `MD ${fmt(num(f, 'overlap_loss_md_um'), 1)} · CD ${fmt(num(f, 'overlap_loss_cd_um'), 1)} µm${
+        (() => { const p = overlapPct(num(f, 'overlap_loss_md_um'), num(f, 'overlap_loss_cd_um'), size); return p == null ? '' : ` (면적 ${fmt(p, 3)} %)`; })()}`,
+      hit: ov >= (appSettings().metrics.Overlap?.caution ?? 5) },
   ];
   return (
     <div className="panel side-cards">
@@ -104,7 +108,7 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
         {cards.map((c) => {
           const ns = c.tier === 'none';
           const weak = c.tier === 'weak';
-          const d = c.key === 'overlap' ? 2 : c.key === 'scale' ? 0 : 2;
+          const d = c.key === 'overlap' ? 1 : 2;
           const tip = weak ? `약한 신호: ${lab().t_weak} < t 값 ≤ ${lab().t_min} (Tilt·Bow 는 같은 꼬리확률의 χ²(2) Wald) — 확정 라벨 아님` : ns ? `유의하지 않음 (t 값 ≤ ${lab().t_weak}) 또는 실무 하한 미만` : undefined;
           return (
             <div key={c.key} data-testid={`card-${c.key}`} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}`}
@@ -133,13 +137,14 @@ export function DetailIndices({ detail }: { detail: BarDetail }) {
     <table className="kv">
         <tbody>
           <tr className={kinds.includes('twist') ? '' : 'muted'} title={detail.weak_kinds.includes('twist') ? '약한 신호' : undefined}>
-            <td>Twist</td><td>{fmt(num(f, 'twist_urad_per_layer'), 3)} ± {fmt(sig(f, 'twist_urad_per_layer').ci, 3)} µrad/층</td>
+            <td>Twist (회전 변위 기울기)</td><td>{fmt(num(f, 'twist_um_per_100'), 2)} ± {fmt(sig(f, 'twist_um_per_100').ci, 2)} µm/100층{refNote(num(f, 'twist_um_per_100'), 'µrad/100층', detail.size_mm, 2)}</td>
           </tr>
           <tr><td>Periodicity</td><td>{fmt(num(f, 'period_amp_um'), 2)} µm @ {fmt(num(f, 'period_wavelength_mm'), 0)} mm</td></tr>
-          <tr><td>Scale-drift</td><td>{fmt(num(f, 'scale_drift_ppm_per_layer'), 3)} ppm/층</td></tr>
-          <tr><td>Anisotropy 기울기 · 프로파일</td><td>{fmt(num(f, 'anisotropy_drift_ppm_per_layer'), 3)} ppm/층 · {fmt(num(f, 'anisotropy_profile_ppm'), 0)} ppm</td></tr>
-          <tr><td>Shear 기울기</td><td>{fmt(num(f, 'shear_drift_urad_per_layer'), 3)} µrad/층</td></tr>
-          <tr title={detail.feature_notes.anisotropy_mean_ppm}><td>Anisotropy·Shear 평균</td><td className="muted">관측 불가 (캘리브레이션 전)</td></tr>
+          <tr><td>Scale-drift (간격 변화 기울기)</td><td>{fmt(num(f, 'scale_drift_um_per_100'), 2)} µm/100층{refNote(num(f, 'scale_drift_um_per_100'), 'ppm/100층', detail.size_mm, 2)}</td></tr>
+          <tr><td>Anisotropy 기울기 · 프로파일</td><td>{fmt(num(f, 'anisotropy_drift_um_per_100'), 2)} µm/100층 · {fmt(num(f, 'anisotropy_profile_um'), 2)} µm</td></tr>
+          <tr><td>Shear 기울기</td><td>{fmt(num(f, 'shear_drift_um_per_100'), 2)} µm/100층</td></tr>
+          <tr><td>겹침 확장(합집합)</td><td>{fmt(num(f, 'union_gain_um'), 1)} µm</td></tr>
+          <tr title={detail.feature_notes.anisotropy_mean_um}><td>Anisotropy·Shear 평균</td><td className="muted">관측 불가 (캘리브레이션 전)</td></tr>
           <tr><td>Envelope RMS</td><td>{fmt(num(f, 'envelope_rms_um'), 2)} µm</td></tr>
           <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
           {/* the odd/even stagger is designed (removed before every index): its deviation is only a number here */}
@@ -168,9 +173,9 @@ export function Fold({ id, title, children }: { id: string; title: string; child
 
 const DIFF_ROWS: [string, string, string, number, number][] = [
   ['tilt', 'Tilt', 'tilt_um_per_layer', 100, 2], ['bow', 'Bow', 'bow_um', 1, 2],
-  ['waist_barrel', 'Scale-profile', 'scale_profile_ppm', 1, 0], ['twist', 'Twist', 'twist_urad_per_layer', 1, 3],
+  ['waist_barrel', 'Scale-profile', 'scale_profile_um', 1, 2], ['twist', 'Twist', 'twist_um_per_100', 1, 2],
 ];
-const DIFF_UNIT: Record<string, string> = { tilt: 'µm/100층', bow: 'µm', waist_barrel: 'ppm', twist: 'µrad/층' };
+const DIFF_UNIT: Record<string, string> = { tilt: 'µm/100층', bow: 'µm', waist_barrel: 'µm', twist: 'µm/100층' };
 
 /** Even − odd layer differences (D2 §3): a one-sided defect (e.g. only even layers tilt) shows here. */
 export function ParityDiff({ detail }: { detail: BarDetail }) {
@@ -355,8 +360,8 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
         <table className="kv">
           <tbody>
             <tr><td>t_x, t_y · 잔차</td><td>{fmt(L.tx[k], 2)}, {fmt(L.ty[k], 2)} µm · {fmt(L.residual[k], 2)} µm</td></tr>
-            <tr><td>θ 회전 · γ 전단</td><td>{fmt(L.theta[k], 1)} · {fmt(L.gamma[k], 1)} µrad</td></tr>
-            <tr><td>s_x, s_y 배율</td><td>{fmt(L.sx[k], 0)}, {fmt(L.sy[k], 0)} ppm</td></tr>
+            <tr><td>회전 변위 · 전단 변위</td><td>{fmt(L.rot[k], 2)} · {fmt(L.shear[k], 2)} µm</td></tr>
+            <tr><td>간격 변화 Δx, Δy</td><td>{fmt(L.dx[k], 2)}, {fmt(L.dy[k], 2)} µm{refNote((L.dx[k] + L.dy[k]) / 2, 'ppm', detail.size_mm, 0)}</td></tr>
           </tbody>
         </table>
       )}

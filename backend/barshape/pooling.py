@@ -1,6 +1,6 @@
 """Moving-window pooled profiles across consecutive bars (design v0.3 §5.2).
 
-Single-bar detection of a waist is noise-limited (~44 ppm at |t|>3 for σ=1.5 µm, a=5000,
+Single-bar detection of a waist is noise-limited (Δ̄ ~0.44 µm at |t|>3 for σ=1.5 µm,
 600 layers). Averaging the layer profiles s̄(z), c(z) of k consecutive bars — only within
 one epoch and one roll — reduces the noise by ~√k so trends below that limit become visible.
 """
@@ -15,12 +15,12 @@ from . import indices
 
 # metric -> (index key in indices output, display scale, unit)
 POOLED_METRICS = {
-    "scale_profile": ("scale_profile_ppm", 1.0, "ppm"),
+    "scale_profile": ("scale_profile_um", 1.0, "µm"),
     "tilt": ("tilt_um_per_layer", 100.0, "µm/100층"),
     "bow": ("bow_um", 1.0, "µm"),
-    "twist": ("twist_urad_per_layer", 1.0, "µrad/층"),
+    "twist": ("twist_um_per_100", 1.0, "µm/100층"),
 }
-SERIES = ("tx", "ty", "sx", "sy", "theta", "gamma")
+SERIES = ("tx", "ty", "dx", "dy", "rot", "shear")
 
 
 @dataclass
@@ -62,7 +62,7 @@ def pooled_index(bars: list[BarSeries], metric: str, pitch_mm: float = 10.0) -> 
     if metric in ("tilt", "bow"):
         f = indices.centre_indices(z, s["tx"], s["ty"], pitch_mm, mean_odd(bars, z))
     else:
-        f = indices.scale_indices(z, s["sx"], s["sy"], s["theta"], s["gamma"])
+        f = indices.scale_indices(z, s["dx"], s["dy"], s["rot"], s["shear"])
     lab = indices.thresholds()["labels"]
     t = f[f"{key}_t"]
     tier = "confirmed" if abs(t) > lab["t_min"] else "weak" if abs(t) > lab["t_weak"] else "none"

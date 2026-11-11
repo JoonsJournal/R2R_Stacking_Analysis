@@ -24,7 +24,7 @@ import { useUI } from '../../store';
 type Quality = 'grade' | 'margin';
 /** The per-layer values and their ranges (display table, GET /settings). s̄ and θ here are layer values (#12). */
 const cfg = (): Record<LayerParam, LayerRange> => appSettings().layers as Record<LayerParam, LayerRange>;
-const optionLabel = (k: LayerParam, c: LayerRange) => (k === 's' || k === 'theta' ? `${c.label} (층값)` : c.label);
+const optionLabel = (k: LayerParam, c: LayerRange) => (k === 's' || k === 'rot' ? `${c.label} (층값)` : c.label);
 type HeatView = 'side' | 'single' | 'diff';
 /** row = 1-based row of the grid (rows[row − 1] = its layer number) */
 interface Hover { pos: number; row: number }

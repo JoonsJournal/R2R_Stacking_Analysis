@@ -48,7 +48,7 @@ def test_middle_cameras_do_not_move_s_y(layout):
     d2 = d.copy()
     d2[:, mid, 1] += rng.normal(0, 5, (200, mid.sum()))  # y noise on ML / MR only
     after = decompose.affine_lsq(d2, P)
-    assert np.allclose(after["sy"], base["sy"], atol=1e-9)
+    assert np.allclose(after["dy"], base["dy"], atol=1e-9)
     assert not np.allclose(after["ty"], base["ty"])  # (they do move the translation)
 
 

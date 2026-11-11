@@ -29,7 +29,8 @@ export interface BarSummary {
 }
 export interface LayerSeries {
   layer_idx: number[]; d: Record<string, number[]>;
-  tx: number[]; ty: number[]; theta: number[]; gamma: number[]; sx: number[]; sy: number[];
+  // µm, size-free (D2 5.13): rot = rotation displacement, shear, dx / dy = camera spacing changes
+  tx: number[]; ty: number[]; rot: number[]; shear: number[]; dx: number[]; dy: number[];
   residual: number[]; outlier_corner: number[]; grade: string[] | null;
   odd?: boolean[] | null; // the normalised odd column (LAYER_NAME first, else the layer number — D4)
 }
@@ -57,6 +58,7 @@ export interface BarDetail {
   quality: Record<string, unknown>; measurement_suspect: boolean; layers: LayerSeries;
   margin?: MarginSeries | null; // DB bars: point margin rates, MARGIN, GRADE — ours and the DB's
   cams?: CamSeries | null; // every used camera: actual FP, Datum, d per layer (④ coordinate modes, D2 2.3)
+  size_mm?: number | null; // configured design side (config/equipment_sizes.yaml), null = µm only (lib/sizeRef)
 }
 /** One camera, per shown layer (null = no value): actual = the FP value as in the DB / file, d = actual −
  *  the Datum of the layer's parity; l_pct / w_pct = our margin rates from d (DB bars with L / W). */
@@ -76,7 +78,7 @@ export interface MarginSeries {
   outside?: (boolean | null)[]; // a rate below 0 % (the arrow leaves its box) — apart from GRADE
 }
 /** ④ playback: indices of the first k layers (same estimator as the cards; the last k = all layers). */
-export interface BarPrefix { k: number[]; tilt_um_per_layer: (number | null)[]; bow_um: (number | null)[]; scale_profile_ppm: (number | null)[]; overlap_ratio: (number | null)[] }
+export interface BarPrefix { k: number[]; tilt_um_per_layer: (number | null)[]; bow_um: (number | null)[]; scale_profile_um: (number | null)[]; overlap_loss_um: (number | null)[] }
 export interface BarStep { uid: string; label: string; status: string; bar_id: number; roll_id: string; crosses_roll: boolean }
 export interface BarNeighbors { uid: string; roll_id: string; index: number; n: number; prev: BarStep | null; next: BarStep | null }
 export interface RibbonBar {
@@ -183,7 +185,7 @@ export interface RollMatrix {
   epochs: EpochInfo[]; hist: { start: string | null; bin_minutes: number; counts: number[] };
   period: string[] | null; n_rolls: number; n_bars: number; n_rolls_total: number;
 }
-export type LayerParam = 'tx' | 'ty' | 't' | 's' | 'theta' | 'residual' | 'grade' | 'margin_min';
+export type LayerParam = 'tx' | 'ty' | 't' | 's' | 'rot' | 'residual' | 'grade' | 'margin_min';
 export interface RollLayerBar {
   uid: string; label: string; pos: number; time: string | null; n_layers: number; ref_layers: number | null;
   layer_mismatch: boolean; restarts: boolean; aborted: AbortedSegment[]; usable: boolean;

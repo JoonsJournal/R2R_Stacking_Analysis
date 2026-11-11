@@ -71,7 +71,7 @@ export function qualityColors(detail: Pick<BarDetail, 'layers' | 'margin' | 'cam
 export function colorValues(L: LayerSeries, kind: LayerColor, window: number = SMOOTH_WINDOW, range: RangeMode = 'auto',
   shown: boolean[] | null = null): ColorSpec {
   const n = L.layer_idx.length;
-  const key = kind === 't' ? 't' : kind === 'residual' ? 'residual' : kind === 's' ? 's' : 'theta';
+  const key = kind === 't' ? 't' : kind === 'residual' ? 'residual' : kind === 's' ? 's' : 'rot';
   const cfg = appSettings().layers[key];
   const vmaxOf = (v: Float64Array) => layerScale([Float32Array.from(shown ? v.filter((_, i) => shown[i]) : v)], cfg.kind === 'diverging' ? 'diverging' : 'sequential',
     range === 'fixed' ? 'fixed' : 'auto', cfg.max).hi;
@@ -84,7 +84,7 @@ export function colorValues(L: LayerSeries, kind: LayerColor, window: number = S
     const v = Float64Array.from(L.residual);
     return { label: cfg.label, unit: cfg.unit, diverging: false, values: v, vmax: vmaxOf(v), note: '층값' };
   }
-  const raw = kind === 's' ? L.sx.map((x, k) => (x + L.sy[k]) / 2) : L.theta;
+  const raw = kind === 's' ? L.dx.map((x, k) => (x + L.dy[k]) / 2) : L.rot;
   const v = movingAvg(raw, window);
   const vmax = vmaxOf(v);
   const note = `${window}층 이동평균`;

@@ -15,7 +15,7 @@ function tiltedBar(dx: number, dy: number): LayerSeries {
   const d: Record<string, number[]> = {};
   for (const c of ['l1', 'l2', 'l3', 'l4']) { d[`${c}_x`] = ramp(dx); d[`${c}_y`] = ramp(dy); }
   const zero = z.map(() => 0);
-  return { layer_idx: z, d, tx: ramp(dx), ty: ramp(dy), theta: zero, gamma: zero, sx: zero, sy: zero, residual: zero,
+  return { layer_idx: z, d, tx: ramp(dx), ty: ramp(dy), rot: zero, shear: zero, dx: zero, dy: zero, residual: zero,
     outlier_corner: zero.map(() => -1), grade: null };
 }
 const panel = { W: 272, H: 547, padTop: 62, padBottom: 44, margin: 0.08 };

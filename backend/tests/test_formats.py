@@ -166,7 +166,7 @@ def test_inspect_cli(tmp_path, capsys):
 
 def test_inspect_noise_and_summary(tmp_path, capsys):
     """σ=1.5 µm per coordinate in the fixture: σ_resid ≈ 1.5, σ_diff (t = mean of 4) ≈ 0.75,
-    Scale-profile limit at 600 layers, a=b=5000 µm ≈ 44 ppm (D2 4.3); cycle time and gaps."""
+    Scale-profile limit at 600 layers ≈ 0.44 µm (D2 4.3, 44 ppm at the old a = 5 mm); cycle time and gaps."""
     t0 = datetime(2026, 10, 23, 8, 0, 0)
     for i, (start, runs) in enumerate([(t0, (600,)), (t0 + timedelta(minutes=70), (600,)),
                                         (t0 + timedelta(hours=4), (600,))]):
@@ -175,7 +175,7 @@ def test_inspect_noise_and_summary(tmp_path, capsys):
     for r in rows:
         assert abs(float(r["sigma_resid"]) - 1.5) < 0.1
         assert abs(float(r["sigma_diff"]) - 0.75) < 0.08
-        assert abs(float(r["scale_limit_ppm"]) - 44) < 4
+        assert abs(float(r["scale_limit_um"]) - 0.44) < 0.04
         assert float(r["cycle_s"]) == pytest.approx(6.0)
     g, = inspect.summarize(rows)
     assert g["files"] == 3 and g["valid_bars"] == 3 and g["layers"] == {600: 3}

@@ -1,7 +1,8 @@
 """Bar-level z-profile shape indices (design v0.3 §4.3-4.4, spec docs/D2_shape_index_spec.md).
 
-Inputs are per-layer decomposition parameters from `decompose.closed_form` and the
-layer numbers z (Stacking_num, may have gaps). Units: µm, ppm, µrad, layers.
+Inputs are per-layer decomposition parameters from `decompose.layer_params` and the
+layer numbers z (Stacking_num, may have gaps). Units: µm, µm/100 layers, layers — none depends on the
+design size a, b (v0.6, D2 §5.13); ppm / µrad are display references only when a size is configured.
 """
 
 from __future__ import annotations
@@ -347,35 +348,51 @@ def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: floa
     return out
 
 
-def scale_indices(z: np.ndarray, sx: np.ndarray, sy: np.ndarray, theta: np.ndarray,
-                  gamma: np.ndarray) -> dict:
-    """Scale-profile (waist/barrel), Scale-drift, Twist, Anisotropy, shear."""
+def scale_indices(z: np.ndarray, dx: np.ndarray, dy: np.ndarray, rot: np.ndarray,
+                  shear: np.ndarray) -> dict:
+    """Scale-profile (waist/barrel), Scale-drift, Twist, Anisotropy, shear — µm (decompose.layer_params)."""
     z = np.asarray(z, dtype=float)
     u, _, half = _centered(z)
-    s = (sx + sy) / 2.0
+    s = (dx + dy) / 2.0  # mean spacing change Δ̄
     coef, se = _fit_se(u, s, 2)
     out: dict = {}
-    # mid-layer scale minus end-layer scale (ppm): waist < 0, barrel > 0
-    _with_ci(out, "scale_profile_ppm", float(-coef[2]), float(se[2]))
-    out["scale_profile_x_ppm"] = float(-_fit(u, sx, 2)[0][2])
-    out["scale_profile_y_ppm"] = float(-_fit(u, sy, 2)[0][2])
+    # mid-layer spacing change minus the ends' (µm): waist < 0, barrel > 0
+    _with_ci(out, "scale_profile_um", float(-coef[2]), float(se[2]))
+    out["scale_profile_x_um"] = float(-_fit(u, dx, 2)[0][2])
+    out["scale_profile_y_um"] = float(-_fit(u, dy, 2)[0][2])
     zc = z - z.mean()
     zz = zc @ zc
-    out["scale_drift_ppm_per_layer"] = float((zc @ (s - s.mean())) / zz)
-    (_, w), (_, sw) = _fit_se(zc, theta, 1)
-    _with_ci(out, "twist_urad_per_layer", float(w), float(sw))
+    out["scale_drift_um_per_100"] = float((zc @ (s - s.mean())) / zz * 100)
+    (_, w), (_, sw) = _fit_se(zc, rot, 1)
+    _with_ci(out, "twist_um_per_100", float(w * 100), float(sw * 100))
     # Anisotropy / shear: only z-shape (slope, curvature) is observable. Their mean levels
-    # (and those of θ, s) are set by the unknown camera offsets C via the R0 choice.
-    aniso = sx - sy
-    out["anisotropy_drift_ppm_per_layer"] = float((zc @ (aniso - aniso.mean())) / zz)
-    out["anisotropy_profile_ppm"] = float(-_fit(u, aniso, 2)[0][2])  # mid − ends
-    out["shear_drift_urad_per_layer"] = float((zc @ (gamma - gamma.mean())) / zz)
+    # (and those of the rotation, spacing) are set by the unknown camera offsets C via the R0 choice.
+    aniso = dx - dy
+    out["anisotropy_drift_um_per_100"] = float((zc @ (aniso - aniso.mean())) / zz * 100)
+    out["anisotropy_profile_um"] = float(-_fit(u, aniso, 2)[0][2])  # mid − ends
+    out["shear_drift_um_per_100"] = float((zc @ (shear - shear.mean())) / zz * 100)
     out.update({k: None for k in UNOBSERVABLE})
     return out
 
 
+def _mid_widths(poly, a: float, b: float) -> tuple[float, float]:
+    """(MD, CD) width of a polygon along the lines through the design centre (µm); 0 when empty."""
+    if poly is None or poly.is_empty:
+        return 0.0, 0.0
+    from shapely.geometry import LineString
+    big = 4 * max(a, b)
+    md = poly.intersection(LineString([(-big, 0.0), (big, 0.0)])).length
+    cd = poly.intersection(LineString([(0.0, -big), (0.0, big)])).length
+    return float(md), float(cd)
+
+
 def overlap_indices(d: np.ndarray, a: float, b: float) -> dict:
-    """Overlap / Union-to-nominal on the virtual reconstruction Q_k = p_i + d_i(k) (µm, no exaggeration)."""
+    """Overlap loss / union gain on the virtual reconstruction Q_k = p_i + d_i(k) (µm, no exaggeration).
+
+    overlap_loss_md_um / _cd_um = how much the all-layer intersection is narrower than the design
+    (2a, 2b) along MD / CD through the centre; overlap_loss_um = the larger. union_gain_um = how much the
+    hull of all layers is wider (larger of MD, CD). µm — the same for any display size a, b up to O(d²/a)
+    (exact for translations); the area ratio is a display reference only (frontend, configured size)."""
     p = arms(a, b)
     nominal = 4 * a * b
     inter = None
@@ -391,9 +408,12 @@ def overlap_indices(d: np.ndarray, a: float, b: float) -> dict:
     # Union of near-identical quads: bounded by the hull of all corners (exact for convex drift).
     from shapely.geometry import MultiPoint
     hull = MultiPoint(np.stack([xs.ravel(), ys.ravel()], axis=1)).convex_hull
+    wi = _mid_widths(inter, a, b)
+    wh = _mid_widths(hull, a, b)
+    lmd, lcd = 2 * a - wi[0], 2 * b - wi[1]
     return {
-        "overlap_ratio": float(inter.area / nominal) if inter is not None else 0.0,
-        "union_to_nominal": float(hull.area / nominal),
+        "overlap_loss_md_um": float(lmd), "overlap_loss_cd_um": float(lcd), "overlap_loss_um": float(max(lmd, lcd)),
+        "union_gain_um": float(max(wh[0] - 2 * a, wh[1] - 2 * b)),
     }
 
 
@@ -409,15 +429,14 @@ def card_indices(z: np.ndarray, params: dict, odd: np.ndarray | None = None) -> 
     V = np.vander(u, 3, increasing=True)
     h = _coef_cov(V, t)[0][2, :]
     k_bow = (z.max() - z.min() + 1) ** 2 / 4.0 / half**2
-    s = (np.asarray(params["sx"], dtype=float) + np.asarray(params["sy"], dtype=float)) / 2.0
+    s = (np.asarray(params["dx"], dtype=float) + np.asarray(params["dy"], dtype=float)) / 2.0
     return {"tilt_um_per_layer": float(np.linalg.norm(g)), "bow_um": float(np.linalg.norm(h) * k_bow),
-            "scale_profile_ppm": float(-_coef_cov(V, s)[0][2, 0])}
+            "scale_profile_um": float(-_coef_cov(V, s)[0][2, 0])}
 
 
 def overlap_prefixes(d: np.ndarray, a: float, b: float, ks: list[int]) -> list[float]:
-    """overlap_ratio of the first k layers for each k in ks (ascending): overlap_indices' running intersection."""
+    """overlap_loss_um of the first k layers for each k in ks (ascending): overlap_indices' running intersection."""
     p = arms(a, b)
-    nominal = 4 * a * b
     xs = p[None, :, 0] + d[:, :, 0]
     ys = p[None, :, 1] + d[:, :, 1]
     out, inter, want = [], None, iter(ks)
@@ -429,7 +448,8 @@ def overlap_prefixes(d: np.ndarray, a: float, b: float, ks: list[int]) -> list[f
                 q = q.buffer(0)
             inter = q if inter is None else inter.intersection(q)
         while k_next is not None and k_next == k + 1:
-            out.append(float(inter.area / nominal))
+            wmd, wcd = _mid_widths(inter, a, b)
+            out.append(float(max(2 * a - wmd, 2 * b - wcd)))
             k_next = next(want, None)
     return out
 
@@ -457,10 +477,10 @@ def classify(f: dict, th: dict | None = None) -> tuple[str, list[str], list[str]
 
     tier("tilt", f["tilt_um_per_layer_t"], f["tilt_um_per_layer"] * 100 >= th["tilt_um_per_100"])
     tier("bow", f["bow_um_t"], f["bow_um"] >= th["bow_um"])
-    sp = f["scale_profile_ppm"]
-    tier("waist" if sp < 0 else "barrel", f["scale_profile_ppm_t"], abs(sp) >= th["scale_profile_ppm"])
+    sp = f["scale_profile_um"]
+    tier("waist" if sp < 0 else "barrel", f["scale_profile_um_t"], abs(sp) >= th["scale_profile_um"])
     tier("zigzag", f["zigzag_um_per_100_t"], f["zigzag_um_per_100"] >= th["zigzag_um_per_100"])
-    tier("twist", f["twist_urad_per_layer_t"], abs(f["twist_urad_per_layer"]) >= th["twist_urad_per_layer"])
+    tier("twist", f["twist_um_per_100_t"], abs(f["twist_um_per_100"]) >= th["twist_um_per_100"])
     if f["period_amp_um"] >= th["periodic_amp_um"] and f["period_power_ratio"] >= th["periodic_power_ratio"]:
         confirmed.append("periodic")
     order = {k: i for i, k in enumerate(SHAPE_KINDS)}
@@ -482,9 +502,9 @@ def bsi(f: dict, th: dict | None = None) -> float:
         "tilt": f["tilt_um_per_layer"] * 100 / lab["tilt_um_per_100"],
         "bow": f["bow_um"] / lab["bow_um"],
         "zigzag": f["zigzag_um_per_100"] / lab["zigzag_um_per_100"],
-        "scale": abs(f["scale_profile_ppm"]) / th["bsi"]["scale_ref_ppm"],
-        "twist": abs(f["twist_urad_per_layer"]) / lab["twist_urad_per_layer"],
-        "overlap": (1.0 - f["overlap_ratio"]) / th["bsi"]["overlap_loss_scale"],
+        "scale": abs(f["scale_profile_um"]) / th["bsi"]["scale_ref_um"],
+        "twist": abs(f["twist_um_per_100"]) / lab["twist_um_per_100"],
+        "overlap": max(f["overlap_loss_um"], 0.0) / th["bsi"]["overlap_ref_um"],
     }
     terms = {k: (0.0 if not np.isfinite(v) else v) for k, v in terms.items()}
     return float(sum(w.get(k, 0.0) * v for k, v in terms.items()) / sum(w.get(k, 0.0) for k in terms))
@@ -495,7 +515,7 @@ def _bar_indices(z: np.ndarray, params: dict, d: np.ndarray, a: float, b: float,
     """All indices of one layer set, including private '_*' vectors used for subset differences."""
     f = {}
     f.update(centre_indices(z, params["tx"], params["ty"], pitch_mm, odd))
-    f.update(scale_indices(z, params["sx"], params["sy"], params["theta"], params["gamma"]))
+    f.update(scale_indices(z, params["dx"], params["dy"], params["rot"], params["shear"]))
     f.update(overlap_indices(d, a, b))
     f["residual_rms_um"] = float(np.sqrt(np.mean(params["residual"] ** 2)))
     label, hits, weak = classify(f)
@@ -526,7 +546,7 @@ def _diff_indices(fo: dict, fe: dict) -> dict:
         v = fe[f"_{name}_vec"] - fo[f"_{name}_vec"]
         cov = fe[f"_{name}_cov"] + fo[f"_{name}_cov"]
         _with_vector(out, f"diff__{key}", f"diff__{dir_key}", v, cov)
-    for key in ("scale_profile_ppm", "twist_urad_per_layer"):
+    for key in ("scale_profile_um", "twist_um_per_100"):
         se = float(np.hypot(fe[f"{key}_se"], fo[f"{key}_se"]))
         _with_ci(out, f"diff__{key}", fe[key] - fo[key], se)
     lab = thresholds()["labels"]
@@ -536,10 +556,10 @@ def _diff_indices(fo: dict, fe: dict) -> dict:
         kinds.append("tilt")
     if out["diff__bow_um_t"] > t_min and out["diff__bow_um"] >= lab["bow_um"]:
         kinds.append("bow")
-    if abs(out["diff__scale_profile_ppm_t"]) > t_min:
+    if abs(out["diff__scale_profile_um_t"]) > t_min and abs(out["diff__scale_profile_um"]) >= lab["scale_profile_um"]:
         kinds.append("waist_barrel")
-    if abs(out["diff__twist_urad_per_layer_t"]) > t_min and \
-            abs(out["diff__twist_urad_per_layer"]) >= lab["twist_urad_per_layer"]:
+    if abs(out["diff__twist_um_per_100_t"]) > t_min and \
+            abs(out["diff__twist_um_per_100"]) >= lab["twist_um_per_100"]:
         kinds.append("twist")
     out["diff__kinds"] = ",".join(kinds)
     return out
@@ -567,13 +587,13 @@ def bar_indices_subsets(z: np.ndarray, params: dict, d: np.ndarray, a: float, b:
 
 # Mean levels that cannot be observed before camera calibration (design §4.5).
 UNOBSERVABLE_NOTE = "캘리브레이션 전 관측 불가"
-UNOBSERVABLE = ["anisotropy_mean_ppm", "shear_mean_urad", "theta_mean_urad", "scale_mean_ppm"]
+UNOBSERVABLE = ["anisotropy_mean_um", "shear_mean_um", "rot_mean_um", "scale_mean_um"]
 
 # Indices that must not change under any constant per-corner offset (design §4.5).
 REFERENCE_INVARIANT = [
     "tilt_um_per_layer", "tilt_dir_deg", "bow_um", "zigzag_um_per_100", "parity_offset_error_um",
     "parity_offset_error_x_um", "parity_offset_error_y_um",
-    "period_layers", "period_amp_um", "envelope_rms_um", "scale_profile_ppm", "scale_drift_ppm_per_layer",
-    "twist_urad_per_layer", "anisotropy_drift_ppm_per_layer", "anisotropy_profile_ppm",
-    "shear_drift_urad_per_layer", "overlap_ratio", "union_to_nominal",
+    "period_layers", "period_amp_um", "envelope_rms_um", "scale_profile_um", "scale_drift_um_per_100",
+    "twist_um_per_100", "anisotropy_drift_um_per_100", "anisotropy_profile_um",
+    "shear_drift_um_per_100", "overlap_loss_um", "union_gain_um",
 ]

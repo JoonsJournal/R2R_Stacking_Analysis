@@ -16,8 +16,8 @@ import pandas as pd
 from . import __version__, decompose, indices, io, reference
 from .nominal import Nominal
 
-LAYER_PARAM_COLUMNS = ["tx", "ty", "theta", "gamma", "sx", "sy", "exx", "eyy", "eyx", "exy",
-                       "residual", "diag13", "diag24", "area_ppm"]
+LAYER_PARAM_COLUMNS = ["tx", "ty", "rot", "shear", "dx", "dy", "dbar", "mxx", "myy", "myx", "mxy",
+                       "residual", "diag13", "diag24"]  # all µm (decompose: size-free since v0.6)
 L_COLUMNS = [f"l{i}_{ax}" for i in range(1, 5) for ax in "xy"]  # canonical TL,TR,BR,BL as 1..4
 CH_NAMES = [f"{c}_{ax}" for c in ("fp1", "fp2", "fp3", "fp4") for ax in "xy"]
 
@@ -86,12 +86,12 @@ def datum_view(layer_idx: np.ndarray, d: np.ndarray, odd: np.ndarray, nom: Nomin
     cols = list(range(4)) if corner_cols is None else corner_cols
     if any(c is None for c in cols):  # a corner camera is off: its displacement from the fitted affine
         d4 = np.empty((len(d_all), 4, 2))
-        for j, (px, py) in enumerate(decompose.arms(nom.a, nom.b)):
+        for j, (xi, eta) in enumerate(decompose.arms(1.0, 1.0)):  # normalised corner positions
             if cols[j] is not None:
                 d4[:, j] = d_all[:, cols[j]]
             else:
-                d4[:, j, 0] = params["tx"] + (params["exx"] * px + params["exy"] * py) * 1e-6
-                d4[:, j, 1] = params["ty"] + (params["eyx"] * px + params["eyy"] * py) * 1e-6
+                d4[:, j, 0] = params["tx"] + params["mxx"] * xi + params["mxy"] * eta
+                d4[:, j, 1] = params["ty"] + params["myx"] * xi + params["myy"] * eta
     else:
         d4 = d_all[:, cols]
     if "diag13" not in params:

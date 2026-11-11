@@ -39,12 +39,13 @@ MATRIX_METRICS: dict[str, dict] = {
     "Tilt_CD": dict(col="tilt_y_um_per_layer", scale=100.0, unit="µm/100층", kind="diverging", label="Tilt CD 성분 (±)",
                     t="tilt_y_um_per_layer_t", floor="tilt_um_per_100"),
     "Bow": dict(col="bow_um", unit="µm", kind="sequential", label="Bow", floor="bow_um"),
-    "Scale": dict(col="scale_profile_ppm", unit="ppm", kind="diverging", label="Scale-profile (호리병−/배럴+)"),
-    "Twist": dict(col="twist_urad_per_layer", unit="µrad/층", kind="sequential", label="Twist 크기", abs=True,
-                  floor="twist_urad_per_layer"),
+    "Scale": dict(col="scale_profile_um", unit="µm", kind="diverging", label="Scale-profile (호리병−/배럴+)",
+                  floor="scale_profile_um"),
+    "Twist": dict(col="twist_um_per_100", unit="µm/100층", kind="sequential", label="Twist 크기", abs=True,
+                  floor="twist_um_per_100"),
     "Zigzag": dict(col="zigzag_um_per_100", unit="µm/100층", kind="sequential", label="Zigzag 드리프트",
                    floor="zigzag_um_per_100"),
-    "Overlap": dict(col="overlap_ratio", scale=100.0, unit="%", kind="sequential", label="Overlap", lower=True),
+    "Overlap": dict(col="overlap_loss_um", unit="µm", kind="sequential", label="겹침 손실"),
     "BSI": dict(col="bsi", unit="", kind="sequential", label="BSI"),
     "Periodicity": dict(col="period_amp_um", unit="µm", kind="sequential", label="Periodicity", floor="periodic_amp_um"),
     "Envelope": dict(col="envelope_rms_um", unit="µm", kind="sequential", label="Envelope"),
@@ -358,7 +359,7 @@ def precompute(eq: str, product: str) -> None:
 
 # ---------------------------------------------------------------- layer heatmap of one roll
 
-LAYER_PARAMS = {"tx": "µm", "ty": "µm", "t": "µm", "s": "ppm", "theta": "µrad", "residual": "µm", "grade": "",
+LAYER_PARAMS = {"tx": "µm", "ty": "µm", "t": "µm", "s": "µm", "rot": "µm", "residual": "µm", "grade": "",
                 "margin_min": "%"}
 QUALITY_PARAMS = ("grade", "margin_min")  # DB bars only (D2 2.4): the DB's value, else ours, else none
 
@@ -443,7 +444,7 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
         if param == "t":
             v = np.hypot(pr["tx"], pr["ty"])
         elif param == "s":
-            v = (pr["sx"] + pr["sy"]) / 2
+            v = (pr["dx"] + pr["dy"]) / 2
         else:
             v = np.asarray(pr[param], dtype=float)
         col = np.full(int(z.max()) if len(z) else 0, np.nan)

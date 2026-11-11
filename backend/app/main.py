@@ -194,7 +194,7 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
         layer_idx=det["layer_idx"][sel].astype(int).tolist(),
         d={c: np.round(d.reshape(-1, 8)[sel, i], 4).tolist() for i, c in enumerate(pipeline.L_COLUMNS)},
         **{k: np.round(np.asarray(p[k], dtype=float)[sel], 4).tolist()
-           for k in ("tx", "ty", "theta", "gamma", "sx", "sy", "residual")},
+           for k in ("tx", "ty", "rot", "shear", "dx", "dy", "residual")},
         outlier_corner=det["outlier_corner"][sel].astype(int).tolist(),
         grade=[str(x) for x in np.asarray(grade)[sel]] if grade is not None else None,
         odd=odd[sel].tolist())

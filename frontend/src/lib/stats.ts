@@ -110,8 +110,8 @@ function signedArea(poly: Pt[]): number {
 export interface Cumulative {
   tilt100: Float64Array; // µm/100 layers
   bow: Float64Array; // µm
-  scaleProfile: Float64Array; // ppm, mid − ends (waist < 0)
-  overlap: Float64Array; // ratio
+  scaleProfile: Float64Array; // Δ̄ µm, mid − ends (waist < 0)
+  overlap: Float64Array; // overlap loss µm
 }
 
 /**
@@ -133,8 +133,8 @@ export function cumulativeFromPrefix(p: BarPrefix | null, n: number): Cumulative
     const v = (a: (number | null)[], scale = 1) => (a[j] == null ? NaN : a[j]! * scale);
     res.tilt100[k] = v(p.tilt_um_per_layer, 100);
     res.bow[k] = v(p.bow_um);
-    res.scaleProfile[k] = v(p.scale_profile_ppm);
-    res.overlap[k] = v(p.overlap_ratio);
+    res.scaleProfile[k] = v(p.scale_profile_um);
+    res.overlap[k] = v(p.overlap_loss_um);
   }
   return res;
 }

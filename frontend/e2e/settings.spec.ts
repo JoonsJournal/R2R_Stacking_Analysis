@@ -58,7 +58,7 @@ test('one place for the analysis settings of the server (GET /settings)', async 
   expect(s.roll_gap_minutes_db).toBe(180);
   expect(s.roll_in_progress_minutes).toBe(20);
   expect([s.t_min, s.t_weak, s.datum_n]).toEqual([3, 2, 20]);
-  expect(s.layers.s.max).toBe(200);
+  expect(s.layers.s.max).toBe(5); // µm (v0.6)
 });
 
 test('④ parity view: the card header counts that parity\'s layers (120-layer fixture → 60)', async ({ page }) => {

@@ -62,7 +62,7 @@ describe('④ colour range auto from the shown layers', () => {
   it('a large value on a hidden layer does not stretch the range', () => {
     const n = 40;
     const L = { layer_idx: Array.from({ length: n }, (_, i) => i + 1), tx: Array(n).fill(0), ty: Array(n).fill(0),
-      residual: Array.from({ length: n }, (_, i) => (i % 2 === 1 ? 50 : 1)), sx: Array(n).fill(0), sy: Array(n).fill(0), theta: Array(n).fill(0) } as unknown as LayerSeries;
+      residual: Array.from({ length: n }, (_, i) => (i % 2 === 1 ? 50 : 1)), dx: Array(n).fill(0), dy: Array(n).fill(0), rot: Array(n).fill(0) } as unknown as LayerSeries;
     const oddShown = L.layer_idx.map((l) => l % 2 === 1);
     expect(colorValues(L, 'residual', 31, 'auto').vmax).toBe(50);
     expect(colorValues(L, 'residual', 31, 'auto', oddShown).vmax).toBe(1);

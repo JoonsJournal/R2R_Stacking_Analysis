@@ -8,7 +8,16 @@ import pytest
 from barshape import decompose, io, nominal, pipeline, reference
 
 ROOT = Path(__file__).resolve().parents[2]
-KEYS = ("tx", "ty", "theta", "sx", "sy", "gamma")
+KEYS = ("tx", "ty", "rot", "dx", "dy", "shear")
+A, B = 5000.0, 4000.0  # the nominal's half lever arms (_nom)
+
+
+def _um(lp, a=A, b=B):
+    """The size-free µm parameters (D2 5.13) of strains lp: dx = s_x·2a, rot = m_yx − m_xy with
+    m_yx = ε_yx·a, m_xy = ε_xy·b (ε_yx = γ + θ, ε_xy = γ − θ)."""
+    sx, sy, th, ga = (np.asarray(lp[k]) * 1e-6 for k in ("sx", "sy", "theta", "gamma"))
+    myx, mxy = (ga + th) * a, (ga - th) * b
+    return {"tx": lp["tx"], "ty": lp["ty"], "dx": 2 * sx * a, "dy": 2 * sy * b, "rot": myx - mxy, "shear": myx + mxy}
 
 
 def _affine(P, lp):
@@ -39,7 +48,7 @@ STACKER = {"FP1": "TL", "FP2": "BL", "FP3": "TR", "FP4": "BR"}
 
 
 def test_two_mappings_same_physics(lp):
-    """Same physical deformation recorded under two camera layouts → identical θ, s, γ."""
+    """Same physical deformation recorded under two camera layouts → identical rotation, spacing, shear (µm)."""
     out = []
     for mapping in (SYNTH, STACKER):
         nom = _nom(mapping)
@@ -47,9 +56,10 @@ def test_two_mappings_same_physics(lp):
         raw = _affine(nom.design_points(chans), lp)  # what cameras FP1..FP4 would report
         order = [chans.index(c) for c in nom.corner_channels()]
         out.append(decompose.layer_params(raw[:, order], nom.design_points(nom.corner_channels())))
+    want = _um(lp)
     for k in KEYS:
         np.testing.assert_allclose(out[0][k], out[1][k], atol=1e-9)
-        np.testing.assert_allclose(out[0][k], lp[k], atol=1e-9)
+        np.testing.assert_allclose(out[0][k], want[k], atol=1e-9)
 
 
 def test_closed_form_equals_least_squares(lp):
@@ -58,7 +68,7 @@ def test_closed_form_equals_least_squares(lp):
     d = _affine(P, lp) + rng.normal(0, 1.5, (len(lp["tx"]), 4, 2))
     cf = decompose.closed_form(d, 5000, 4000)
     ls = decompose.affine_lsq(d, P)
-    for k in (*KEYS, "exx", "eyy", "eyx", "exy", "residual", "area_ppm"):
+    for k in (*KEYS, "mxx", "myy", "myx", "mxy", "residual", "dbar"):
         np.testing.assert_allclose(cf[k], ls[k], atol=1e-8, err_msg=k)
 
 
@@ -67,8 +77,9 @@ def test_unordered_points_use_least_squares(lp):
     P = decompose.arms(5000, 4000)[[0, 3, 1, 2]]
     assert not decompose.is_canonical(P)[0]
     out = decompose.layer_params(_affine(P, lp), P)
+    want = _um(lp)
     for k in KEYS:
-        np.testing.assert_allclose(out[k], lp[k], atol=1e-9)
+        np.testing.assert_allclose(out[k], want[k], atol=1e-9)
 
 
 @pytest.mark.parametrize("extra", [{"FP5": [0.0, 4000.0]}, {"FP5": [0.0, 4000.0], "FP6": [0.0, -4000.0]}])
@@ -79,15 +90,16 @@ def test_five_six_points(lp, extra):
     P = nom.design_points(chans)
     d = _affine(P, lp)
     out = decompose.layer_params(d, P)
+    want = _um(lp)
     for k in KEYS:
-        np.testing.assert_allclose(out[k], lp[k], atol=1e-9)
+        np.testing.assert_allclose(out[k], want[k], atol=1e-9)
     assert np.allclose(out["residual"], 0, atol=1e-9)
     # analyze_fp with extra points: outlier check over all points, corners stored
     r0, d4, oc, params, _ = pipeline.analyze_fp(np.arange(1, len(d) + 1), d + 1000.0, nom, P=P)
     assert d4.shape == (len(d), 4, 2) and (oc < 0).all()
     z = np.arange(1, len(d) + 1)
     ref = decompose.layer_params(d - reference.reference_shift(d, "datum", None, z), P)  # the company Datum (rc5)
-    np.testing.assert_allclose(params["theta"], ref["theta"], atol=1e-6)
+    np.testing.assert_allclose(params["rot"], ref["rot"], atol=1e-6)
 
 
 def test_missing_design_coordinate_is_error():

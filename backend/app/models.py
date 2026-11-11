@@ -111,10 +111,10 @@ class LayerSeries(BaseModel):
     d: dict[str, list[float]]
     tx: list[float]
     ty: list[float]
-    theta: list[float]
-    gamma: list[float]
-    sx: list[float]
-    sy: list[float]
+    rot: list[float]  # rotation displacement m_yx − m_xy (µm, decompose)
+    shear: list[float]  # shear displacement m_yx + m_xy (µm)
+    dx: list[float]  # left–right camera spacing change 2 m_xx (µm)
+    dy: list[float]  # top–bottom camera spacing change 2 m_yy (µm)
     residual: list[float]
     outlier_corner: list[int]
     grade: list[str] | None = None

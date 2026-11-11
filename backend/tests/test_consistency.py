@@ -105,7 +105,7 @@ def test_layer_values_are_the_same_on_every_screen(client):
         with store.using(store.get(ds)):
             lay = store.layers[b["uid"]]
             base = bar_layers(b["uid"], "datum", None, store.key)
-            for p in ("tx", "ty", "sx", "sy", "theta"):
+            for p in ("tx", "ty", "dx", "dy", "rot"):
                 assert np.abs(np.asarray(base["params"][p], float) - np.asarray(lay[p], float)).max() < 1e-9, p
             v = mx.roll_layers(eq, b.get("product") or d["product"], b["roll_id"], "tx")
             pos = next(i for i, x in enumerate(v["bars"]) if x["uid"] == b["uid"])
@@ -186,7 +186,7 @@ def test_playback_and_the_api_n_use_the_same_core(client):
         assert d20["layers"]["tx"] == d["layers"]["tx"] and d20["features"] == d["features"]
         pre = c.get(f"/bar/prefix?dataset={ds}&uid={b['uid']}").json()
         assert pre["k"][-1] == len(d["layers"]["layer_idx"])
-        for k in ("tilt_um_per_layer", "bow_um", "scale_profile_ppm", "overlap_ratio"):
+        for k in ("tilt_um_per_layer", "bow_um", "scale_profile_um", "overlap_loss_um"):
             assert pre[k][-1] == pytest.approx(d["features"][k], abs=1e-9), (b["uid"], k)
         for k in ("tilt_um_per_layer", "bow_um"):
             assert d40["features"][k] == pytest.approx(d["features"][k], abs=1e-6), (b["uid"], k)

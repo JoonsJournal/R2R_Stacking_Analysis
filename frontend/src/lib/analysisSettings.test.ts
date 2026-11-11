@@ -44,18 +44,18 @@ describe('parity view (#10): fits on that parity only', () => {
 
 describe('one display table (#11)', () => {
   it('the ③ matrix fixed range and ②: the table; diverging symmetric; inverted when lower is worse', () => {
-    expect(limitsFor('Scale')?.fixed).toEqual([-56.25, 56.25]);
+    expect(limitsFor('Scale')?.fixed).toEqual([-5, 5]); // µm (v0.6)
     expect(rangeScale('Tilt', 'sequential', 'fixed', { auto: [0, 3], all: [0, 9] }, false)).toMatchObject({ lo: 0, hi: 15 });
     expect(rangeScale('Tilt_MD', 'diverging', 'fixed', { auto: null, all: null }, false)).toMatchObject({ lo: -15, hi: 15 });
     expect(rangeScale('Tilt', 'sequential', 'all', { auto: [0, 3], all: [0, 9] }, false)).toMatchObject({ lo: 0, hi: 9 });
-    expect(rangeScale('Overlap', 'sequential', 'fixed', { auto: null, all: null }, true)).toMatchObject({ lo: 97, hi: 100, invert: true });
+    expect(rangeScale('Overlap', 'sequential', 'fixed', { auto: null, all: null }, true)).toMatchObject({ lo: 0, hi: 12.5, invert: true });
   });
-  it('④ 3D colour: fixed = the layer table (s̄ ±200, as the ③ layer heatmap), labelled as a moving average (#12)', () => {
+  it('④ 3D colour: fixed = the layer table (Δ̄ ±5 µm, as the ③ layer heatmap), labelled as a moving average (#12)', () => {
     const n = 50;
-    const L = { layer_idx: Array.from({ length: n }, (_, i) => i + 1), sx: Array(n).fill(10), sy: Array(n).fill(30), theta: Array(n).fill(0),
+    const L = { layer_idx: Array.from({ length: n }, (_, i) => i + 1), dx: Array(n).fill(10), dy: Array(n).fill(30), rot: Array(n).fill(0),
       tx: Array(n).fill(0), ty: Array(n).fill(0), residual: Array(n).fill(0) } as unknown as LayerSeries;
-    expect(colorValues(L, 's', 31, 'fixed').vmax).toBe(200);
+    expect(colorValues(L, 's', 31, 'fixed').vmax).toBe(5);
     expect(colorValues(L, 's', 31, 'auto').vmax).toBeCloseTo(20, 6);
-    expect(colorValues(L, 's', 31).label).toBe('배율 s̄ (31층 이동평균)');
+    expect(colorValues(L, 's', 31).label).toBe('간격 변화 Δ̄ (31층 이동평균)');
   });
 });

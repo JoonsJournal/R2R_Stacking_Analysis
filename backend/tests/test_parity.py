@@ -46,8 +46,8 @@ def test_offset_removed_no_fake_zigzag(gen, nom):
     lay, g = (lambda r: (r[0], r[4]))(pipeline.analyze_fp(z, fp, syn))
     assert g["parity_offset_error_x_um"] == pytest.approx(-1100, abs=0.5)
     assert g["common__parity_offset_error_x_um"] == g["parity_offset_error_x_um"]
-    assert g["overlap_ratio"] == pytest.approx(f["overlap_ratio"], abs=1e-3)
-    assert g["union_to_nominal"] == pytest.approx(f["union_to_nominal"], abs=1e-3)
+    assert g["overlap_loss_um"] == pytest.approx(f["overlap_loss_um"], abs=1.0)
+    assert g["union_gain_um"] == pytest.approx(f["union_gain_um"], abs=1.0)
     assert g["shape_kinds"] == f["shape_kinds"] == ""
     assert "parity" not in g["shape_kinds"].split(",")  # never a shape kind, even when wrong
 
@@ -67,7 +67,7 @@ def test_wrong_design_value_shows_as_parity_error(gen, nom, actual):
     # every other index is unaffected by the wrong design value
     z0, fp0 = _bar(gen, [("tilt", {"rate_um_per_100": 12.0, "dir_deg": 40.0})], *nom.parity_even, seed=3)
     f0 = pipeline.analyze_fp(z0, fp0, nom)[4]
-    for k in ("tilt_um_per_layer", "tilt_dir_deg", "bow_um", "scale_profile_ppm", "twist_urad_per_layer",
+    for k in ("tilt_um_per_layer", "tilt_dir_deg", "bow_um", "scale_profile_um", "twist_um_per_100",
               "zigzag_um_per_100", "period_amp_um", "envelope_rms_um"):
         assert f[k] == pytest.approx(f0[k], abs=1e-6), k
     assert f["shape_kinds"].split(",") == ["tilt"]  # a stagger off the design value is a number, not a kind

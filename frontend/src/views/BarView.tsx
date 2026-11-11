@@ -42,8 +42,8 @@ import ScaleControl from './bar/ScaleControl';
 /** Bottom band kept free for the one-line legend (10 px edge + 22 px badge + 4). */
 const LEGEND_BAND = 36;
 
-const colorLabels = (ma: number): [LayerColor, string][] => [['s', `배율 s̄ (${ma}층 이동평균)`], ['t', '중심 이동 |t|'], ['theta', `회전 θ (${ma}층 이동평균)`],
-  ['residual', '잔차'], ['grade', 'GRADE(A~E)'], ['margin', 'min 마진율(%)']];
+const colorLabels = (ma: number): [LayerColor, string][] => [['s', `간격 변화 Δ̄ (${ma}층 이동평균)`], ['t', '중심 이동 |t|'], ['theta', `회전 변위 (${ma}층 이동평균)`],
+  ['residual', '잔차'], ['grade', '층 등급(A~E)'], ['margin', 'min 마진율(%)']];
 
 /** True while the window is wide enough for 3D | profiles side by side (else profiles go below). */
 const num = (lo: number, hi: number) => (s: string) => { const v = Number(s); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null; };
@@ -344,7 +344,7 @@ export default function BarView() {
                   <div className="tooltip" style={{ left: hoverXY[0], top: hoverXY[1] }}>
                     <b>층 {L.layer_idx[hover]}</b> ({isOdd(L, hover) ? '홀수층' : '짝수층'}{L.grade ? ` · LayerGrad ${L.grade[hover]}` : ''})<br />
                     t = ({fmt(L.tx[hover], 2)}, {fmt(L.ty[hover], 2)}) µm<br />
-                    θ = {fmt(L.theta[hover], 0)} µrad · s = ({fmt(L.sx[hover], 0)}, {fmt(L.sy[hover], 0)}) ppm
+                    회전 변위 {fmt(L.rot[hover], 2)} µm · 간격 변화 Δx {fmt(L.dx[hover], 2)} · Δy {fmt(L.dy[hover], 2)} µm
                     {L.outlier_corner[hover] >= 0 && <><br />측정의심: {cornerLabel(detail.nominal, L.outlier_corner[hover])}</>}
                     {colorSpec.quality && <><br /><span data-testid="tip-quality">{qualityTip(colorSpec, hover)}</span></>}
                   </div>
@@ -396,8 +396,10 @@ function middlePoints(detail: BarDetail, X: number, off: OffMode, abs: boolean):
       if (p.off) {
         if (off === 'zero') return [px, py];
         if (off === 'raw') return [px + (p.x[k] ?? 0), py + (p.y[k] ?? 0)];
-        const exy = L.gamma[k] - L.theta[k], eyx = L.gamma[k] + L.theta[k]; // ppm (decompose._params)
-        const dx = L.tx[k] + (L.sx[k] * px + exy * py) * 1e-6, dy = L.ty[k] + (eyx * px + L.sy[k] * py) * 1e-6;
+        // d = t + M (ξ, η) at the normalised position (D2 5.13): m_xx = Δx/2, m_yy = Δy/2, m_yx / m_xy = (shear ± rot)/2
+        const xi = px / (detail.nominal.a_um || 1), eta = py / (detail.nominal.b_um || 1);
+        const dx = L.tx[k] + (L.dx[k] * xi + (L.shear[k] - L.rot[k]) * eta) / 2;
+        const dy = L.ty[k] + ((L.rot[k] + L.shear[k]) * xi + L.dy[k] * eta) / 2;
         return [px + datum[0] + X * dx, py + datum[1] + X * dy];
       }
       return [px + datum[0] + X * (p.dx[k] ?? NaN), py + datum[1] + X * (p.dy[k] ?? NaN)];

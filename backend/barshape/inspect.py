@@ -26,21 +26,21 @@ DEFAULT_META = Path(__file__).resolve().parents[2] / "data" / "meta"
 
 COLUMNS = ["file", "container", "equip", "product", "file_ts", "bar_no", "format", "encoding", "time_format",
            "row_order", "active_fp", "segments", "layers", "dx_range", "dy_range", "even_odd_dx", "even_odd_dy",
-           "design_dx", "design_dy", "sigma_resid", "sigma_diff", "scale_limit_ppm", "cycle_s", "nominal", "note"]
+           "design_dx", "design_dy", "sigma_resid", "sigma_diff", "scale_limit_um", "cycle_s", "nominal", "note"]
 T_LIMIT = 3.0  # |t| for the single-bar detection limit (labels: confirmed = |t| > 3)
 GAP_BINS_MIN = [0, 10, 30, 60, 120, np.inf]
 
 
-def scale_profile_limit(sigma: float, a: float, b: float, n: int, t: float = T_LIMIT) -> float:
-    """|Scale-profile| (ppm) reaching |t| = t on one bar of n layers with white per-coordinate noise σ.
+def scale_profile_limit(sigma: float, n: int, t: float = T_LIMIT) -> float:
+    """|Scale-profile| (Δ̄, µm) reaching |t| = t on one bar of n layers with white per-coordinate noise σ.
 
-    s_x = (d2x+d3x−d1x−d4x)/(4a) has SD σ/(2a); s̄ = (s_x+s_y)/2 has SD √(1/a²+1/b²)·σ/4. The
-    quadratic coefficient of s̄ on u ∈ [−1, 1] has SE ≈ SD/√(n·4/45) (Var(u²) = 1/5 − 1/9).
-    HAC ignored (white noise); σ=1.5 µm, a=b=5000 µm, 600 layers → ≈ 44 ppm (D2 4.3).
+    m_xx = (d2x+d3x−d1x−d4x)/4 has SD σ/2; Δ̄ = m_xx + m_yy has SD σ/√2 (no design size). The
+    quadratic coefficient of Δ̄ on u ∈ [−1, 1] has SE ≈ SD/√(n·4/45) (Var(u²) = 1/5 − 1/9).
+    HAC ignored (white noise); σ=1.5 µm, 600 layers → ≈ 0.44 µm (D2 4.3; was 44 ppm at a = 5 mm).
     """
     if not (np.isfinite(sigma) and n > 3):
         return float("nan")
-    sd = np.sqrt(1 / a**2 + 1 / b**2) * sigma / 4 * 1e6
+    sd = sigma / np.sqrt(2)
     return float(t * sd / np.sqrt(n * 4 / 45))
 
 
@@ -103,7 +103,7 @@ def _row_for(name: str, data: bytes | None, note: str, noms: dict) -> dict:
             s_res = float(np.sqrt(np.mean(p["residual"] ** 2)))
             mad = [np.median(np.abs(np.diff(p[k]) - np.median(np.diff(p[k])))) for k in ("tx", "ty")]
             s_diff = float(np.mean(mad) * 1.4826 / np.sqrt(2))
-            limit = scale_profile_limit(s_res, nom.a, nom.b, seg.n_layers)
+            limit = scale_profile_limit(s_res, seg.n_layers)
     except (KeyError, ValueError):
         pass
     cycle = np.nan
@@ -122,7 +122,7 @@ def _row_for(name: str, data: bytes | None, note: str, noms: dict) -> dict:
         "design_dx": f"{design[0]:.1f}", "design_dy": f"{design[1]:.1f}",
         "sigma_resid": "" if np.isnan(s_res) else f"{s_res:.2f}",
         "sigma_diff": "" if np.isnan(s_diff) else f"{s_diff:.2f}",
-        "scale_limit_ppm": "" if np.isnan(limit) else f"{limit:.0f}",
+        "scale_limit_um": "" if np.isnan(limit) else f"{limit:.2f}",
         "cycle_s": "" if np.isnan(cycle) else f"{cycle:.2f}",
         "note": "; ".join(raw.warnings),
     })
@@ -283,7 +283,7 @@ def summarize(rows: list[dict]) -> list[dict]:
             "layers": dict(sorted(Counter(s["valid_layers"] for s in sts).items())),
             "even_odd_dx": _med(s["eo"][0] for s in sts), "even_odd_dy": _med(s["eo"][1] for s in sts),
             "sigma_resid": _med(s["s_res"] for s in sts), "sigma_diff": _med(s["s_diff"] for s in sts),
-            "scale_limit_ppm": _med(s["limit"] for s in sts), "cycle_s": _med(s["cycle"] for s in sts),
+            "scale_limit_um": _med(s["limit"] for s in sts), "cycle_s": _med(s["cycle"] for s in sts),
             "gap_min_median": _med(gaps), "gap_min_max": max(gaps) if gaps else float("nan"),
             "gap_hist": {f"{GAP_BINS_MIN[i]:g}–{GAP_BINS_MIN[i + 1]:g}분": int(h) for i, h in enumerate(hist)},
             "gaps_over_60": int(sum(g >= 60 for g in gaps)),
@@ -327,7 +327,7 @@ def format_summary(groups: list[dict], rows: list[dict]) -> str:
             f"  층수 분포   : {_kv(g['layers'])}",
             f"  짝−홀 중앙값: DX {_fmt(g['even_odd_dx'])} · DY {_fmt(g['even_odd_dy'])} µm",
             f"  잡음 σ      : σ_resid {_fmt(g['sigma_resid'], 2)} µm · σ_diff {_fmt(g['sigma_diff'], 2)} µm"
-            f" → 단일 bar Scale-profile 검출 한계 ≈ {_fmt(g['scale_limit_ppm'], 0)} ppm (|t|>3)",
+            f" → 단일 bar Scale-profile 검출 한계 ≈ {_fmt(g['scale_limit_um'], 2)} µm (|t|>3)",
             f"  사이클 타임 : 층당 {_fmt(g['cycle_s'], 2)} s",
             f"  bar 사이 빈 시간: 중앙값 {_fmt(g['gap_min_median'])}분 · 최대 {_fmt(g['gap_min_max'])}분 · "
             f"≥60분 {g['gaps_over_60']}회 (롤 경계 후보) · 분포 {_kv(g['gap_hist'])}",

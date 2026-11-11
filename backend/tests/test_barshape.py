@@ -64,8 +64,11 @@ def test_closed_form_recovers_affine(gen):
           "sx": np.array([25.0]), "sy": np.array([-15.0]), "gamma": np.array([7.0])}
     d = gen.project_to_corners(lp, p)
     out = decompose.closed_form(d, a, b)
-    for k in lp:
-        assert out[k][0] == pytest.approx(lp[k][0], abs=1e-9)
+    # µm (D2 5.13): spacing change = s·2a, rotation displacement = θ·2a, shear = γ·2a (ppm / µrad × 1e-6)
+    want = {"tx": 3.0, "ty": -2.0, "dx": 25.0 * 2 * a * 1e-6, "dy": -15.0 * 2 * b * 1e-6,
+            "rot": 40.0 * 2 * a * 1e-6, "shear": 7.0 * 2 * a * 1e-6}
+    for k, v in want.items():
+        assert out[k][0] == pytest.approx(v, abs=1e-9), k
     assert out["residual"][0] == pytest.approx(0, abs=1e-9)
 
 
@@ -100,7 +103,7 @@ def test_scale_profile_sign(dataset, truth):
                 total += 1
                 detected += kind in f.shape_kinds.split(",")
                 if c["amp_ppm"] >= 30:
-                    assert np.sign(f.scale_profile_ppm) == sign, key
+                    assert np.sign(f.scale_profile_um) == sign, key
                     checked += 1
     assert checked >= 5
     assert detected <= total
@@ -146,7 +149,8 @@ def test_twist_rate(dataset, truth):
     for key, b in truth.items():
         for c in _components(b, "twist"):
             f = _feat(dataset, *key)
-            assert f.twist_urad_per_layer == pytest.approx(c["rate_urad_per_layer"], rel=0.15), key
+            # rotation displacement per 100 layers = θ rate × 2a × 100 (a = 5000 µm: × 1)
+            assert f.twist_um_per_100 == pytest.approx(c["rate_urad_per_layer"] * 1e-6 * 1e4 * 100, rel=0.15), key
 
 
 def test_periodic_wavelength(dataset, truth):
@@ -161,8 +165,11 @@ def test_periodic_wavelength(dataset, truth):
 def test_acceptance_bar(dataset, acceptance):
     eq, bar, kinds = acceptance
     f = _feat(dataset, eq, bar)
-    assert f.shape_label == "mixed"
-    assert set(f.shape_kinds.split(",")) == kinds
+    # v0.6: the synthetic waist (45 ppm at a = 5 mm → Δ̄ 0.45 µm) is below the provisional µm floor (I3):
+    # significant (weak/confirmed by t) but not a label — tilt only
+    assert abs(f.scale_profile_um) < indices.thresholds()["labels"]["scale_profile_um"]
+    assert f.shape_label == "tilt"
+    assert set(f.shape_kinds.split(",")) == kinds - {"waist", "barrel"}
 
 
 def test_label_accuracy_excluding_scale_noise(dataset, truth):
@@ -240,7 +247,7 @@ def test_invariant_under_camera_offsets(synth, meta, acceptance):
     reref = pipeline.analyze_fp(bar.layer_idx, fp, meta, ref=ref)[4]
     for k in indices.REFERENCE_INVARIANT:
         assert shifted[k] == pytest.approx(base[k], rel=1e-9, abs=1e-9), k
-        tol = 2e-3 if k in ("overlap_ratio", "union_to_nominal") else 1e-6
+        tol = 0.5 if k in ("overlap_loss_um", "union_gain_um") else 1e-6
         if k == "tilt_dir_deg":
             assert abs((reref[k] - base[k] + 180) % 360 - 180) < 1e-6
         else:
@@ -260,9 +267,9 @@ def test_injected_spike_is_flagged_and_harmless(synth, meta, which, request):
     _, _, oc1, _, after = pipeline.analyze_fp(bar.layer_idx, spiked, meta)
     assert oc1[250] == 2 and (oc0 < 0).all()
     assert (oc1 >= 0).sum() == 1
-    for k, tol in [("tilt_um_per_layer", 0.01), ("bow_um", 0.05), ("scale_profile_ppm", 2.0),
-                   ("twist_urad_per_layer", 0.01), ("zigzag_um_per_100", 0.02),
-                   ("parity_offset_error_um", 0.05), ("overlap_ratio", 1e-3)]:
+    for k, tol in [("tilt_um_per_layer", 0.01), ("bow_um", 0.05), ("scale_profile_um", 0.02),
+                   ("twist_um_per_100", 0.01), ("zigzag_um_per_100", 0.02),
+                   ("parity_offset_error_um", 0.05), ("overlap_loss_um", 0.1)]:
         assert after[k] == pytest.approx(base[k], abs=tol), k
     assert after["shape_kinds"] == base["shape_kinds"]
 
@@ -304,7 +311,7 @@ def test_mean_levels_unobservable_and_shape_terms_invariant(synth, meta, truth, 
         pipeline.analyze_fp(bar.layer_idx, fp, meta, ref=reference.r0_early(fp, 20) + rng.uniform(-50, 50, (4, 2)))[4],
     ]
     for v in variants:
-        for k in ("anisotropy_drift_ppm_per_layer", "anisotropy_profile_ppm", "shear_drift_urad_per_layer"):
+        for k in ("anisotropy_drift_um_per_100", "anisotropy_profile_um", "shear_drift_um_per_100"):
             assert v[k] == pytest.approx(base[k], rel=1e-6, abs=1e-9), k
 
 
@@ -322,11 +329,11 @@ def scale_significance_table(dataset, truth, t_values=(2.0, 2.5, 3.0)):
     rows = []
     for kind, sign in (("waist", -1), ("barrel", 1)):
         for lo, hi in bins:
-            ts = [_feat(dataset, *k).scale_profile_ppm_t for k, b in truth.items()
+            ts = [_feat(dataset, *k).scale_profile_um_t for k, b in truth.items()
                   for c in _components(b, kind) if lo <= c["amp_ppm"] < hi]
             rows.append((f"{kind} {lo}–{int(hi)} ppm", len(ts),
                          {t: (np.mean([sign * x > t for x in ts]) if ts else float("nan")) for t in t_values}))
-    others = [_feat(dataset, *k).scale_profile_ppm_t for k, b in truth.items()
+    others = [_feat(dataset, *k).scale_profile_um_t for k, b in truth.items()
               if not (_components(b, "waist") or _components(b, "barrel"))]
     rows.append(("정상(waist/barrel 없음) 오검출", len(others), {t: np.mean([abs(x) > t for x in others]) for t in t_values}))
     return rows
@@ -346,23 +353,24 @@ def test_scale_significance(dataset, truth):
     for key in truth:
         f = _feat(dataset, *key)
         kinds = set(f.shape_kinds.split(","))
-        assert ("waist" in kinds) == (f.scale_profile_ppm_t < -t_min)
-        assert ("barrel" in kinds) == (f.scale_profile_ppm_t > t_min)
+        floor = abs(f.scale_profile_um) >= indices.thresholds()["labels"]["scale_profile_um"]
+        assert ("waist" in kinds) == (f.scale_profile_um_t < -t_min and floor)
+        assert ("barrel" in kinds) == (f.scale_profile_um_t > t_min and floor)
 
 
 def test_ci_fields_present(dataset, acceptance):
     f = _feat(dataset, *acceptance[:2])
-    for k in ("tilt_um_per_layer", "bow_um", "twist_urad_per_layer", "scale_profile_ppm"):
+    for k in ("tilt_um_per_layer", "bow_um", "twist_um_per_100", "scale_profile_um"):
         for suf in ("_se", "_t", "_ci95_lo", "_ci95_hi"):
             assert np.isfinite(f[k + suf]), k + suf
         assert f[k + "_ci95_lo"] <= f[k] <= f[k + "_ci95_hi"]
-    assert f.tilt_um_per_layer_t > 3 and f.scale_profile_ppm_t < -3
+    assert f.tilt_um_per_layer_t > 3 and f.scale_profile_um_t < -3
 
 
 @pytest.mark.parametrize("kind,amp", [("waist", 45.0), ("barrel", 23.0)])
 def test_scale_profile_matches_manifest_definition(gen, manifest, kind, amp):
-    """Noise-free: index scale_profile_ppm (−c₂ of s̄ = mid − ends) equals the manifest amp_ppm (signed),
-    for R0 and R0', with the acceptance bar's tilt mixed in."""
+    """Noise-free: index scale_profile_um (−c₂ of Δ̄ = mid − ends) equals the manifest amp_ppm (signed) × 2a
+    (a = 5000 µm: × 0.01), for R0 and R0', with the acceptance bar's tilt mixed in."""
     tilt = next(c for c in manifest["acceptance_bars"][0]["components"] if c["kind"] == "tilt")
     comps = [("tilt", {k: v for k, v in tilt.items() if k != "kind"}), (kind, {"amp_ppm": amp})]
     L = gen.project_to_corners(gen.layer_params(comps, 600), gen.corner_arms(5000, 5000))
@@ -370,16 +378,16 @@ def test_scale_profile_matches_manifest_definition(gen, manifest, kind, amp):
     z = np.arange(1, 601)
     for d in (L, L - np.median(L[:20], axis=0)):
         p = decompose.closed_form(d, 5000, 5000)
-        f = indices.scale_indices(z, p["sx"], p["sy"], p["theta"], p["gamma"])
-        expected = -amp if kind == "waist" else amp
-        for k in ("scale_profile_ppm", "scale_profile_x_ppm", "scale_profile_y_ppm"):
+        f = indices.scale_indices(z, p["dx"], p["dy"], p["rot"], p["shear"])
+        expected = (-amp if kind == "waist" else amp) * 1e-6 * 1e4
+        for k in ("scale_profile_um", "scale_profile_x_um", "scale_profile_y_um"):
             assert f[k] == pytest.approx(expected, abs=1e-6), k
 
 
 def test_acceptance_bar_scale_within_ci(dataset, truth, acceptance):
     f = _feat(dataset, *acceptance[:2])
     amp = _components(truth[acceptance[:2]], "waist")[0]["amp_ppm"]
-    assert f.scale_profile_ppm_ci95_lo <= -amp <= f.scale_profile_ppm_ci95_hi
+    assert f.scale_profile_um_ci95_lo <= -amp * 0.01 <= f.scale_profile_um_ci95_hi
 
 
 # ---------- two-tier labels ----------
@@ -403,7 +411,7 @@ def test_weak_and_confirmed_disjoint(dataset):
 
 # ---------- Newey–West HAC SE: off-label false positives per case (Monte Carlo) ----------
 
-T_KEYS = {"tilt": "tilt_um_per_layer_t", "bow": "bow_um_t", "scale": "scale_profile_ppm_t", "twist": "twist_urad_per_layer_t"}
+T_KEYS = {"tilt": "tilt_um_per_layer_t", "bow": "bow_um_t", "scale": "scale_profile_um_t", "twist": "twist_um_per_100_t"}
 OWN = {"tilt": {"tilt"}, "bow": {"bow"}, "waist": {"scale"}, "barrel": {"scale"}, "twist": {"twist"}}
 
 
@@ -416,7 +424,7 @@ def _mc_features(gen, comps, rng):
     p = decompose.closed_form(d, 5000, 5000)
     z = np.arange(1, 601)
     f = indices.centre_indices(z, p["tx"], p["ty"], 10.0)
-    f.update(indices.scale_indices(z, p["sx"], p["sy"], p["theta"], p["gamma"]))
+    f.update(indices.scale_indices(z, p["dx"], p["dy"], p["rot"], p["shear"]))
     return f
 
 
@@ -490,9 +498,9 @@ def test_pooled_detects_subthreshold_waist_episode(dataset, truth, manifest, epi
     series = _bar_series(dataset)[eq]
     wins = pooling.pooled_windows(series, "scale_profile", k=k)
     w = next(w for w in wins if (w["bar_from"], w["bar_to"]) == (b_from, b_to))
-    true_mean = -np.mean([_components(b, "waist")[0]["amp_ppm"] for b in ep])
-    print(f"\n{eq} bar {b_from}–{b_to} waist 에피소드: 단일 bar 확정 {n_single}/{k} · 풀링(k={k}) {w['value']:.1f} ppm "
-          f"(95% CI {w['ci95_lo']:.1f}…{w['ci95_hi']:.1f}, t={w['t']:.1f}) · 정답 평균 {true_mean:.1f} ppm")
+    true_mean = -np.mean([_components(b, "waist")[0]["amp_ppm"] for b in ep]) * 0.01  # µm at a = 5000 µm
+    print(f"\n{eq} bar {b_from}–{b_to} waist 에피소드: 단일 bar 확정 {n_single}/{k} · 풀링(k={k}) {w['value']:.2f} µm "
+          f"(95% CI {w['ci95_lo']:.2f}…{w['ci95_hi']:.2f}, t={w['t']:.1f}) · 정답 평균 {true_mean:.2f} µm")
     assert w["t"] < -3 and w["tier"] == "confirmed"
     assert abs(w["value"] - true_mean) < 3 * w["se"]  # pooled mean = mean of single-bar fits; noise only
     assert all(w_["n_bars"] <= k for w_ in wins)
@@ -580,7 +588,7 @@ def test_datum_removes_each_parity_own_reference_and_absorbs_the_stagger(synth, 
     for k in indices.REFERENCE_INVARIANT:
         for pre in ("odd__", "even__"):
             if isinstance(base.get(pre + k), float) and np.isfinite(base[pre + k]) and k != "tilt_dir_deg":
-                tol = 2e-3 if k in ("overlap_ratio", "union_to_nominal") else 1e-6
+                tol = 0.5 if k in ("overlap_loss_um", "union_gain_um") else 1e-6
                 assert feats[pre + k] == pytest.approx(base[pre + k], rel=tol, abs=tol), pre + k
     info = reference.datum_info(d + stag, li, design=True)
     plain = reference.datum_info(d, li, design=True)
@@ -614,10 +622,10 @@ def test_datum_n_does_not_change_the_shape_indices(synth, meta, acceptance):
         for k in indices.REFERENCE_INVARIANT:
             if not (isinstance(base.get(k), float) and np.isfinite(base[k])) or k == "tilt_dir_deg" or k.startswith("parity_offset"):
                 continue  # the parity offset error is what the per-parity Datum absorbs (datum.deviation instead)
-            if k.endswith("_per_layer") and k != "tilt_um_per_layer":  # twist / drifts: the two parity constants
+            if k.endswith("_per_100") and k != "zigzag_um_per_100":  # twist / drifts: the two parity constants
                 assert f[k] == pytest.approx(base[k], abs=0.01), (n, k)  # act as a tiny zigzag (≤ 0.1 SE)
                 continue
-            tol = 2e-3 if k in ("overlap_ratio", "union_to_nominal") else 1e-6
+            tol = 0.5 if k in ("overlap_loss_um", "union_gain_um") else 1e-6
             assert f[k] == pytest.approx(base[k], rel=tol, abs=tol), (n, k)
 
 

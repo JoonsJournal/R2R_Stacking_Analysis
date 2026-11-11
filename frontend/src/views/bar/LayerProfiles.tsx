@@ -72,7 +72,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
     const z = L.layer_idx;
     const zc = (z[0] + z[n - 1]) / 2;
     const fitLin = (v: ArrayLike<number>) => keptFit(z, v, keep, 1);
-    const s = Float64Array.from(L.sx, (x, i) => (x + L.sy[i]) / 2);
+    const s = Float64Array.from(L.dx, (x, i) => (x + L.dy[i]) / 2);
     const sFit = keptFit(z, s, keep, 2, zc);
     const m = (v: ArrayLike<number>) => keptMA(v, keep, win);
     const opt = (v: ArrayLike<number>, color: string): Series[] => (ma ? [{ v: m(v), color, kind: 'line' }] : []);
@@ -86,13 +86,13 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
     return [
       tCol('tx', 't_x (MD)', L.tx, act?.x, AXIS.md, AXIS.mdDark),
       tCol('ty', 't_y (CD)', L.ty, act?.y, AXIS.cd, AXIS.cdDark),
-      { key: 's', title: '배율 s̄ (층값, ppm)', sub: DATUM_ONLY, unit: 'ppm', at: (i) => `${fmt(s[i], 0)} (x ${fmt(L.sx[i], 0)} · y ${fmt(L.sy[i], 0)})`,
+      { key: 's', title: '간격 변화 Δ̄ (층값, µm)', sub: DATUM_ONLY, unit: 'µm', at: (i) => `${fmt(s[i], 2)} (Δx ${fmt(L.dx[i], 2)} · Δy ${fmt(L.dy[i], 2)})`,
         series: [
-          { v: L.sx, color: '#2E7D32', kind: 'points', faint: true }, { v: L.sy, color: '#86B98A', kind: 'points', faint: true },
-          { v: s, color: '#1B5E20', kind: 'points' }, ...opt(L.sx, '#2E7D32'), ...opt(L.sy, '#86B98A'),
+          { v: L.dx, color: '#2E7D32', kind: 'points', faint: true }, { v: L.dy, color: '#86B98A', kind: 'points', faint: true },
+          { v: s, color: '#1B5E20', kind: 'points' }, ...opt(L.dx, '#2E7D32'), ...opt(L.dy, '#86B98A'),
           { v: sFit, color: '#0B3D10', kind: 'dash' }] },
-      { key: 'theta', title: '회전 θ (µrad)', sub: DATUM_ONLY, unit: 'µrad', at: (i) => fmt(L.theta[i], 0),
-        series: [{ v: L.theta, color: ROT.color, kind: 'points' }, ...opt(L.theta, ROT.dark), { v: fitLin(L.theta), color: ROT.dark, kind: 'dash' }] },
+      { key: 'theta', title: '회전 변위 (µm)', sub: DATUM_ONLY, unit: 'µm', at: (i) => fmt(L.rot[i], 2),
+        series: [{ v: L.rot, color: ROT.color, kind: 'points' }, ...opt(L.rot, ROT.dark), { v: fitLin(L.rot), color: ROT.dark, kind: 'dash' }] },
     ];
   }, [L, n, ma, win, act, coord, absTrace, keep]);
 

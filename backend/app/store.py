@@ -456,15 +456,15 @@ def bar_prefix(uid: str, n: int | None, key: str) -> dict:
     nl = len(li)
     step = max(1, -(-nl // PREFIX_STEPS))
     ks = sorted({*range(PREFIX_MIN, nl + 1, step), nl}) if nl >= PREFIX_MIN else []
-    keys = ("tilt_um_per_layer", "bow_um", "scale_profile_ppm")
+    keys = ("tilt_um_per_layer", "bow_um", "scale_profile_um")
     out = {"k": [int(k) for k in ks], **{k: [] for k in keys}}
     nom = g["nom"]
-    params = {c: np.asarray(base["params"][c]) for c in ("tx", "ty", "sx", "sy")}
+    params = {c: np.asarray(base["params"][c]) for c in ("tx", "ty", "dx", "dy")}
     for k in ks:  # the static cards' fits without SE / CI / label (indices.card_indices)
         f = indices.card_indices(li[:k], {c: v[:k] for c, v in params.items()}, base["odd"][:k])
         for c in keys:
             out[c].append(float(f[c]) if np.isfinite(f[c]) else None)
-    out["overlap_ratio"] = indices.overlap_prefixes(np.asarray(base["d"]), nom.a, nom.b, ks)
+    out["overlap_loss_um"] = indices.overlap_prefixes(np.asarray(base["d"]), nom.a, nom.b, ks)
     return out
 
 

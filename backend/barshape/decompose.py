@@ -1,9 +1,15 @@
-"""Layer-level small-displacement affine decomposition (design v0.3 §4.2, appendix A).
+"""Layer-level small-displacement affine decomposition (design v0.3 §4.2, appendix A; D2 §5.13 in µm).
 
 Only design coordinates are used — never camera positions. Point coordinates P come from the
 product's channel→corner mapping (nominal.Nominal.design_points); the 4-corner symmetric case
 has the closed form below, any other set of ≥3 points uses least squares (identical for 4 corners).
 Canonical corner order for stored displacements is TL, TR, BR, BL (p1..p4 of the design doc).
+
+Units (v0.6, independent of the design size): the cameras sit at normalised positions (ξ, η) =
+P / (half extent) — corners ±1, middle cameras (±1, 0) — so d_i = t + M (ξ_i, η_i) + r_i with M in µm
+("the displacement half a side away"). Outputs: dx = 2 m_xx, dy = 2 m_yy (change of the left–right /
+top–bottom camera distance), dbar = (dx + dy) / 2, rot = m_yx − m_xy (rotation displacement), shear =
+m_yx + m_xy — all µm, the same for any a, b (s_x = dx / 2a etc. when a size is known).
 """
 
 from __future__ import annotations
@@ -18,15 +24,22 @@ def arms(a: float, b: float) -> np.ndarray:
     return np.array([[-a, b], [a, b], [a, -b], [-a, -b]], dtype=float)
 
 
-def _params(tx, ty, exx, eyy, eyx, exy, res) -> dict[str, np.ndarray]:
+def _params(tx, ty, exx, eyy, eyx, exy, res, ax: float, by: float) -> dict[str, np.ndarray]:
+    """Strains of the physical fit (P in µm, half extents ax, by) → the size-free µm parameters."""
+    mxx, myy, myx, mxy = exx * ax, eyy * by, eyx * ax, exy * by
     return {
         "tx": tx, "ty": ty,
-        "exx": exx * 1e6, "eyy": eyy * 1e6, "eyx": eyx * 1e6, "exy": exy * 1e6,
-        "sx": exx * 1e6, "sy": eyy * 1e6,
-        "theta": (eyx - exy) / 2 * 1e6, "gamma": (eyx + exy) / 2 * 1e6,
+        "mxx": mxx, "myy": myy, "myx": myx, "mxy": mxy,
+        "dx": 2 * mxx, "dy": 2 * myy, "dbar": mxx + myy,
+        "rot": myx - mxy, "shear": myx + mxy,
         "residual": res,
-        "area_ppm": (exx + eyy) * 1e6,
     }
+
+
+def half_extent(P: np.ndarray) -> tuple[float, float]:
+    """(ax, by): the largest |x| and |y| of the design points — the normalisation of ξ, η."""
+    P = np.asarray(P, dtype=float)
+    return float(np.abs(P[:, 0]).max()), float(np.abs(P[:, 1]).max())
 
 
 def affine_lsq(d: np.ndarray, P: np.ndarray) -> dict[str, np.ndarray]:
@@ -44,7 +57,7 @@ def affine_lsq(d: np.ndarray, P: np.ndarray) -> dict[str, np.ndarray]:
     res = np.sqrt((((d[..., 0] - fx) ** 2) + ((d[..., 1] - fy) ** 2)).sum(axis=1) / dof)
     if len(P) == 3:
         res = np.zeros(len(d))
-    return _params(cx[:, 0], cy[:, 0], cx[:, 1], cy[:, 2], cy[:, 1], cx[:, 2], res)
+    return _params(cx[:, 0], cy[:, 0], cx[:, 1], cy[:, 2], cy[:, 1], cx[:, 2], res, *half_extent(P))
 
 
 def is_canonical(P: np.ndarray) -> tuple[bool, float, float]:
@@ -67,7 +80,7 @@ def layer_params(d: np.ndarray, P: np.ndarray) -> dict[str, np.ndarray]:
 def closed_form(d: np.ndarray, a: float, b: float) -> dict[str, np.ndarray]:
     """d (N, 4, 2) µm in TL,TR,BR,BL order -> per-layer parameters.
 
-    t in µm; s_x = ε_xx, s_y = ε_yy in ppm; ε_yx, ε_xy, θ, γ in µrad; residual RMS in µm (dof 2).
+    t, m_*, dx, dy, dbar, rot, shear and the residual RMS (dof 2) in µm — the same for any a, b.
     """
     dx, dy = d[..., 0], d[..., 1]
     d1x, d2x, d3x, d4x = dx.T
@@ -81,7 +94,7 @@ def closed_form(d: np.ndarray, a: float, b: float) -> dict[str, np.ndarray]:
     fx = tx[:, None] + exx[:, None] * p[:, 0] + exy[:, None] * p[:, 1]
     fy = ty[:, None] + eyx[:, None] * p[:, 0] + eyy[:, None] * p[:, 1]
     res = np.sqrt((((dx - fx) ** 2) + ((dy - fy) ** 2)).sum(axis=1) / 2.0)
-    out = _params(tx, ty, exx, eyy, eyx, exy, res)
+    out = _params(tx, ty, exx, eyy, eyx, exy, res, a, b)
     out["diag13"] = np.linalg.norm(d[:, 0] - d[:, 2], axis=1)
     out["diag24"] = np.linalg.norm(d[:, 1] - d[:, 3], axis=1)
     return out

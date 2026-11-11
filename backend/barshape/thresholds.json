@@ -6,9 +6,9 @@
     "_t_note": "confirmed: |t| > t_min AND value >= practical floor; weak signal: t_weak < |t| <= t_min AND floor (shown, never labelled). SE: see 'se'.",
     "tilt_um_per_100": 2.5,
     "bow_um": 1.5,
-    "twist_urad_per_layer": 0.25,
-    "scale_profile_ppm": 0.0,
-    "_scale_note": "no practical floor: waist/barrel decided by significance only (per-layer s noise ~106 ppm → SE ~14.5 ppm at 600 layers)",
+    "twist_um_per_100": 0.5,
+    "scale_profile_um": 2.0,
+    "_um_note": "v0.6 (D2 5.13): µm, independent of the design size. Provisional floors (I3, 11-11) = 2 × the proposal tied to a design margin M ≈ 100 µm (a shape using ≳ 1 %p of the corner margin): twist = rotation displacement 0.5 µm/100층 (proposal 0.25 = the old 0.25 µrad/층 × 2a at 10 mm), scale_profile = Δ̄ 2.0 µm (proposal 1.0; noise limit ≈ 0.44 µm at 1.5 µm noise, 600 layers). Recalibrate on real data (D3).",
     "zigzag_um_per_100": 0.15,
     "_zigzag_note": "Zigzag = drift of the even−odd difference (µm/100층), Wald χ²(2) + floor. Synthetic: 0→2-5 µm over 600 layers = 0.33-0.83 µm/100.",
     "parity_offset_um": 1.0,
@@ -27,9 +27,10 @@
       "twist": 1.0,
       "overlap": 1.0
     },
-    "overlap_loss_scale": 0.01,
+    "overlap_ref_um": 10.0,
     "_note": "TODO: Mahalanobis BSI-M (design §4.4). Weighted sum in label-threshold units.",
-    "scale_ref_ppm": 30.0
+    "scale_ref_um": 2.0,
+    "_ref_note": "BSI references (µm): scale = the scale_profile floor; overlap = overlap loss 10 µm (10 %p of M ≈ 100 µm)"
   },
   "epoch": {
     "jump_um": 50.0,

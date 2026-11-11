@@ -33,7 +33,7 @@ def test_bars(client, acceptance, manifest):
     r = client.get(f"/equipments/{eq}/bars").json()
     assert len(r["bars"]) == manifest["n_bars_per_equipment"]
     b = next(b for b in r["bars"] if b["bar_id"] == bar)
-    assert set(b["shape_kinds"]) == kinds
+    assert set(b["shape_kinds"]) == kinds - {"waist", "barrel"}  # synthetic waist < the µm floor (v0.6, I3)
     assert client.get("/equipments/EQ99/bars").status_code == 404
 
 
@@ -84,7 +84,7 @@ def test_pooled(client, episode):
     eq, b_from, b_to = episode
     k = b_to - b_from + 1
     r = client.get(f"/equipments/{eq}/pooled?metric=scale_profile&k={k}").json()
-    assert r["unit"] == "ppm" and r["windows"]
+    assert r["unit"] == "µm" and r["windows"]
     w = next(w for w in r["windows"] if (w["bar_from"], w["bar_to"]) == (b_from, b_to))
     assert w["tier"] == "confirmed"
     assert client.get(f"/equipments/{eq}/pooled?metric=nope").status_code == 422
@@ -95,20 +95,20 @@ def test_pooled(client, episode):
 
 # ---- calculation reference (D2 §2.1): the company Datum only (layers 1…N per parity, N even 4…100) ----
 
-INVARIANT_CORE = ("tilt_um_per_layer", "bow_um", "scale_profile_ppm", "twist_urad_per_layer")
+INVARIANT_CORE = ("tilt_um_per_layer", "bow_um", "scale_profile_um", "twist_um_per_100")
 # The Datum is a constant per corner AND parity: it absorbs the odd / even difference the parity offset
 # error measures, so ④ shows that one from the common reference (bar median, the load's value) — equal to
 # rc3 and independent of N. Slopes over all layers (twist, drifts) see the two parity constants as a tiny
 # zigzag: ≤ 0.006 per layer measured (≤ 0.1 SE, accepted 2026-11-08).
 PARITY_DEFINED: tuple[str, ...] = ()
-SLOPES = ("twist_urad_per_layer", "scale_drift_ppm_per_layer", "shear_drift_urad_per_layer",
-          "anisotropy_drift_ppm_per_layer")
+SLOPES = ("twist_um_per_100", "scale_drift_um_per_100", "shear_drift_um_per_100",
+          "anisotropy_drift_um_per_100")
 
 
 def _tol(k):
     # overlap / union: the per-corner constant deforms every layer's quadrilateral alike → ~1e-4 only
-    if k in ("overlap_ratio", "union_to_nominal"):
-        return dict(rel=2e-3)
+    if k in ("overlap_loss_um", "union_gain_um"):
+        return dict(abs=1.0)
     return dict(abs=0.01) if k in SLOPES else dict(rel=1e-6, abs=1e-6)
 
 
@@ -242,4 +242,5 @@ def test_settings_come_from_one_place_each(client):
     assert s["datum_n"] == 20
     disp = json.loads((Path(__file__).parents[1] / "app" / "display.json").read_text(encoding="utf-8"))
     assert s["metrics"] == disp["metrics"] and s["layers"] == disp["layers"]
-    assert s["metrics"]["Scale"]["fixed"] == [-56.25, 56.25] and s["layers"]["s"]["max"] == 200
+    assert s["metrics"]["Scale"]["fixed"] == [-5, 5] and s["layers"]["s"]["max"] == 5
+

@@ -267,6 +267,27 @@ bar 전체에서 ENABLE = 0 인 카메라(DB, D1 §15)를 ④ 에서 그리는 �
 - 저장: URL `fpmode`·`fpoff`(위치 이름 TL/TR/ML/MR/BL/BR 목록)·`hidden` 과 이 브라우저. 카메라 수가 다른 bar 에는 있는 위치에만 적용한다.
 - 층 상세 그림·카메라 표는 그대로다.
 
+### 2.10 규격과 무관한 µm 단위 (v0.6, rc1 — PLAN I2·I3) — `decompose._params`, `indices.scale_indices`, `indices.overlap_indices`
+
+설계 규격(220·330·440 mm, a = b = 110·165·220 mm, 설비별 고정)은 DB 에 없다. 그래서 a, b 로 나누는 값(ppm·µrad·면적 비율)은 쓰지 않고 µm 를 기본 단위로 한다.
+
+| 항목 | 정의 | 단위 | 이전(v0.5, a = b = 5000 µm) |
+|---|---|---|---|
+| 정규화 위치 | (ξ, η) = P / (설계점의 최대 \|x\|, 최대 \|y\|) — 모서리 ±1, 가운데 카메라 (±1, 0) | — | P (µm) |
+| 분해 | d_i = t + M (ξ_i, η_i) + r_i, M = [m_xx m_xy; m_yx m_yy] (닫힌 해·최소자승 그대로) | µm | ε = M / a |
+| 간격 변화 Δx, Δy, Δ̄ | 2 m_xx, 2 m_yy, (Δx+Δy)/2 (층 열 `dx`, `dy`, `dbar`) | µm | s_x·2a, s_y·2b, s̄·2a |
+| 회전 변위 R, 전단 변위 | m_yx − m_xy, m_yx + m_xy (`rot`, `shear`) | µm | θ·2a, γ·2a (a = b) |
+| Scale-profile | Δ̄ 의 가운데 층 − 양 끝 (`scale_profile_um`, 음수 호리병·양수 배럴) | µm | ppm × 2a |
+| Scale-drift · Twist · Shear · Anisotropy 기울기 | 각 프로파일의 1차 기울기 × 100 (`*_um_per_100`) | µm/100층 | ppm/층·µrad/층 × 2a × 100 |
+| Anisotropy 프로파일 | Δx − Δy 의 가운데 − 양 끝 | µm | |
+| 겹침 손실 | 전 층 교집합(설계 사각형 + d)의 중심선 폭이 설계 폭보다 줄어든 양, MD·CD 와 큰 쪽(`overlap_loss_md_um`, `_cd_um`, `overlap_loss_um`). 합집합 확장 `union_gain_um` | µm | Overlap = 면적 비율 |
+
+- 유의성(t 값·Wald)·LOO 오검출 정리·OFF 모서리 추정은 선형 배율이라 그대로다. Tilt·Bow·Zigzag·주기·Envelope·마진율·MARGIN·GRADE 는 a, b 를 쓰지 않아 변화 없다.
+- 규격이 달라도 µm 값이 같다: 닫힌 해·최소자승은 정확히, 겹침 손실은 이동에 정확히·회전/배율에 O(d²/a) (테스트 `test_units_um.py`, 4·5·6대, 110·165·220 mm).
+- 규격 참고값: `config/equipment_sizes.yaml` 로 설비의 한 변(mm)이 지정되면 화면에서만 ppm = µm ÷ (한 변 µm) × 10⁶ (µrad 도 같은 식), 면적 비율 = (1 − 손실_MD/한 변)(1 − 손실_CD/한 변) 을 괄호 안에 보인다. 엔진·저장값에는 쓰지 않는다.
+- **임시 하한(I3, 11-11, `thresholds.json`)**: 설계 마진 M ≈ 100 µm 를 기준으로 "모서리 마진을 약 1 %p 쓰는 크기"(제안 1배)의 **2배로 시작**한다. Scale-profile 2.0 µm(Δ̄), Twist 0.5 µm/100층(회전 변위). BSI 기준: scale 2.0 µm, 겹침 손실 10 µm. 표시 한계(`display.json`): Scale 2/4 µm, Twist 0.5/1.0 µm/100층, 겹침 손실 5/10 µm. 정식 재보정은 D3(실데이터 누적 후).
+- 엔진 키가 바뀌므로 기존 데이터셋은 열 때 저장된 층 원값으로 자동 재계산된다(DB 재로드 불필요, rc5 이후 데이터셋).
+
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 
 **설계 홀짝 오프셋**: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = `pattern_nominal/{모델}.json` 의 `parity_offset_um` (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다(**이 차감은 반드시 유지**: 빼지 않으면 ±550 µm 교대가 층별 t, Overlap·Union, BSI, 3D·히트맵을 모두 깨뜨린다 — `test_offset_removed_no_fake_zigzag`). 설계값이 틀리면 그 차이는 Parity offset error(= "설계 엇갈림 대비 편차")로만 나타난다.
@@ -405,14 +426,14 @@ scale 을 뺀 라벨은 240/240 이 정답과 일치한다(zigzag 포함; 생성
 |---|---|
 | 창 | 같은 (모델, epoch, roll) 구간 안에서 연속 k bar(기본 10), step 1. 구간이 k 보다 짧으면 그 구간 전체를 창 하나로 둔다(n_bars < k) |
 | 제외 | NG 세그먼트, 층수 불일치 bar(z 길이가 달라 평균 불가), epoch 불확실 bar, 지수 계산 불가 세그먼트 (`in_pooling`) |
-| 평균 프로파일 | 각 bar 의 t_x, t_y, s_x, s_y, θ, γ 를 공통 정수 층 격자에 선형 보간한 뒤 층별 평균 |
-| 지수 | 평균 프로파일에 단일 bar 와 같은 식(3절)을 적용한다: `scale_profile`(ppm), `tilt`(µm/100층), `bow`(µm), `twist`(µrad/층). SE 는 HAC, 95% CI, tier(확정 \|t\|>3 / 약한 2<\|t\|≤3) |
+| 평균 프로파일 | 각 bar 의 t_x, t_y, Δx, Δy, 회전·전단 변위(v0.6 µm; 이전 s_x, s_y, θ, γ)를 공통 정수 층 격자에 선형 보간한 뒤 층별 평균 |
+| 지수 | 평균 프로파일에 단일 bar 와 같은 식(3절)을 적용한다: `scale_profile`(µm, v0.6 이전 ppm), `tilt`(µm/100층), `bow`(µm), `twist`(µm/100층, 이전 µrad/층). SE 는 HAC, 95% CI, tier(확정 \|t\|>3 / 약한 2<\|t\|≤3) |
 | 성질 | 2차·1차 적합이 선형이므로 풀링 계수 = 개별 bar 계수의 평균이다. SE 는 약 1/√k 로 줄어 k=10 이면 scale SE 는 약 4.5 ppm 이다. c(z) 기반 지수는 벡터 평균이라 방향이 다른 tilt 는 서로 상쇄된다(평균 형상을 나타냄) |
 
 합성 검증(`test_pooled_*`, 생성기 0.3.0): manifest `waist_episodes` 의 에피소드(현재 EQ03 bar 46–55, 20–30 ppm, 정답 평균 −25.0)는 단일 bar 로 확정 1/10 이었다. 풀링(k=10)하면 **−17.5 ppm, 95% CI −26.1…−8.9, t = −4.0 → 확정**이다. 추정값이 정답보다 낮은 것은 이 10개 bar 의 잡음 실현값이다(풀링 값 = 개별 bar 추정의 평균). waist/barrel 이 없는 창 71개의 확정률은 0% 였다.
 
 ## 7. Reference 불변성 (설계서 4.5) — 테스트 `test_invariant_under_camera_offsets`
 
-`indices.REFERENCE_INVARIANT` 에 속한 지수는 두 경우 모두 값이 같아야 한다. (1) FP 에 모서리별 임의 상수(±500 µm)를 더했을 때: 상대 1e-9 이내. (2) 기준을 R0 → R0' 로 바꾸고 임의 상수를 더 얹었을 때: 상대 1e-6 이내, overlap/union 은 2e-3 이내(상수의 비강체 성분이 사각형 모양을 미세하게 바꾸기 때문). `residual_rms_um` 은 기준에 따라 달라지므로 같은 설비·epoch 안에서만 비교한다.
+`indices.REFERENCE_INVARIANT` 에 속한 지수는 두 경우 모두 값이 같아야 한다. (1) FP 에 모서리별 임의 상수(±500 µm)를 더했을 때: 상대 1e-9 이내. (2) 기준을 R0 → R0' 로 바꾸고 임의 상수를 더 얹었을 때: 상대 1e-6 이내, 겹침 손실·합집합 확장은 1 µm 이내(v0.6, 이전 면적 비율 2e-3)(상수의 비강체 성분이 사각형 모양을 미세하게 바꾸기 때문). `residual_rms_um` 은 기준에 따라 달라지므로 같은 설비·epoch 안에서만 비교한다.
 
 **관측 불가능한 양**: 회전 θ·배율 s·anisotropy (s_x−s_y)·전단 γ 의 **평균 수준**은 d_i = FP_i − R0_i 에서 R0 가 모서리별 임의 상수이므로, R0 에 남은 카메라 오프셋 C 의 비강체 성분이 그대로 평균값이 된다. 즉 R0 선택에 따라 정해지는 임의 상수이고 캘리브레이션(C_i 의 설계 좌표) 없이는 관측 불가능하다. (R0 = 중앙값일 때 tilt bar 에서 수십 ppm 이 나오던 현상이 이것이다.) 따라서 평균은 지수로 내지 않고 null 로 반환하며, z 에 대한 기울기·곡률(R0·C 에 불변)만 지수로 쓴다. 테스트 `test_mean_levels_unobservable_and_shape_terms_invariant` (manifest `acceptance_bars` 의 tilt+waist bar — 현재 EQ03 Bar 44, 상수 오프셋·R0/R0′).
