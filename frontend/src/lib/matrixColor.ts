@@ -3,6 +3,7 @@
 import type { RollMatrix } from '../api';
 import { appSettings, type MetricRange } from './appSettings';
 import { SHAPE_COLOR } from './format';
+import { GRADE_COLORS, GRADES } from './grade';
 
 type RGB = [number, number, number];
 const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
@@ -55,6 +56,7 @@ export function rangeScale(metric: string, kind: 'sequential' | 'diverging', mod
 /** Colour domain of the ③ matrix for the range mode. */
 export function scaleFor(m: RollMatrix, mode: RangeMode): Scale | null {
   if (m.kind === 'categorical') return { kind: m.kind, lo: 0, hi: 1, invert: false };
+  if (m.kind === 'grade') return { kind: m.kind, lo: 1, hi: 5, invert: false };
   return rangeScale(m.metric, m.kind, mode, m.ranges, m.lower_is_worse);
 }
 
@@ -87,6 +89,7 @@ export function cellColors(m: RollMatrix, s: Scale | null, dim: boolean): string
   const out = new Array<string>(c.uid.length);
   for (let i = 0; i < out.length; i++) {
     if (m.kind === 'categorical') { out[i] = css(shapeRgb(c.shape[i])); continue; }
+    if (m.kind === 'grade') { out[i] = GRADE_COLORS[c.final_grade?.[i] ?? 'none']; continue; } // PLAN H5 / H12
     const v = c.value[i];
     if (v == null || !s) { out[i] = NA; continue; }
     let rgb = rgbAt(s, v);
@@ -101,5 +104,6 @@ export function cellColors(m: RollMatrix, s: Scale | null, dim: boolean): string
 }
 
 export function colorOf(s: Scale | null, v: number | null): string {
+  if (s?.kind === 'grade') return v == null ? NA : GRADE_COLORS[GRADES[Math.min(4, Math.max(0, Math.round(v) - 1))]];
   return v == null || !s || s.kind === 'categorical' ? NA : css(rgbAt(s, v));
 }

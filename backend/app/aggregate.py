@@ -268,20 +268,21 @@ def bar_marks(bf: pd.DataFrame, grade_of: dict | None = None) -> dict:
                 gaps.append([end, x[0]])
             end = x[1] if end is None else max(end, x[1])
         out[tuple(str(v) for v in k)] = {"bars": bars, "gaps": gaps}
-        if grade_of is not None:
-            out[tuple(str(v) for v in k)]["grades"] = [grade_of.get(h) for h in g["content_hash"]]
+        if grade_of is not None:  # (letter, NG) per bar: an NG (미완) bar keeps its grade so far, faded on ②
+            out[tuple(str(v) for v in k)]["grades"] = [grade_of.get(h, (None, False))[0] for h in g["content_hash"]]
+            out[tuple(str(v) for v in k)]["grade_ng"] = [bool(grade_of.get(h, (None, False))[1]) for h in g["content_hash"]]
     return out
 
 
 def _grade_of_hash(bf: pd.DataFrame) -> dict:
-    """content_hash → the final grade letter of the bar's last segment (② stripes)."""
+    """content_hash → (final grade letter, NG) of the bar's last segment (② stripes)."""
     if bf.empty or "content_hash" not in bf:
         return {}
     q = quality.bar_quality()
     order = ["content_hash", "seg_no"] if "seg_no" in bf else ["content_hash"]
-    last = bf.sort_values(order).groupby("content_hash", sort=False)["uid"].last()
+    last = bf.sort_values(order).groupby("content_hash", sort=False)[["uid", "status"]].last()
     fin = q["final"] if len(q) else pd.Series(dtype=float)
-    return {h: quality.grade_letter(fin.get(u)) for h, u in last.items()}
+    return {h: (quality.grade_letter(fin.get(r.uid)), r.status == "ng") for h, r in last.iterrows()}
 
 
 def _timeline(metric: str) -> dict:

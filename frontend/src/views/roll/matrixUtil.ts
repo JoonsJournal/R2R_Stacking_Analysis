@@ -38,7 +38,12 @@ export function cellTip(m: RollMatrix, i: number): string[] {
   const out = [`${c.label[i]} · ${row.roll_id} · ${c.time[i] ? c.time[i]!.replace('T', ' ').slice(0, 19) : '시각 없음'}`];
   if (ng) out.push(`NG 세그먼트 (재시작으로 버려진 앞부분) — ${c.n_layers[i]}층 · 집계 제외`);
   else if (m.kind === 'categorical') out.push(`형상 유형: ${SHAPE_KO[c.shape[i]] ?? c.shape[i]}`);
-  else {
+  else if (m.kind === 'grade') {
+    const r = c.grade_ratio?.[i];
+    out.push(`최종 등급 ${c.final_grade?.[i] ?? '없음'}`);
+    if (r) out.push(`· 층 등급 비율 ${['A', 'B', 'C', 'D', 'E'].map((g, j) => `${g} ${fmt(100 * r[j], 0)}%`).join(' · ')}`);
+    out.push(`· 형상 유형 ${SHAPE_KO[c.shape[i]] ?? c.shape[i]} · 위치 ${axisLabel(m, c.x0[i])}`);
+  } else {
     const ci = c.lo[i] != null && c.hi[i] != null ? ` (95% CI ${fmt(c.lo[i], 2)} … ${fmt(c.hi[i], 2)})` : '';
     out.push(`${m.label} = ${fmt(c.value[i], 2)} ${m.unit}${ci}`);
     if (c.sig[i] >= 0) out.push(`· ${SIG_KO[c.sig[i]]}`);

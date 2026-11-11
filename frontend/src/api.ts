@@ -140,6 +140,11 @@ export interface PreviewJob {
 export interface MergeCount { new: number; updated: number; skipped: number }
 export interface MergeCheck { ok: boolean; reasons: string[]; new_models: string[]; target: { id: string; name: string; period: string[] | null; n_bars: number; site: string | null } | null }
 export interface Transfer { rows: number; rows_total: number; bytes: number; bytes_total: number; rate_bps: number; eta_s: number | null; rows_per_s?: number; method?: string }
+/** Final-grade distribution of bars (app/quality.distribution): NG bars left out, n = bars with a grade. */
+export interface GradeDist {
+  n: number; n_none: number; n_ng: number; counts: Record<'A' | 'B' | 'C' | 'D' | 'E', number>;
+  shares: Record<'A' | 'B' | 'C' | 'D' | 'E', number | null>; p_le_c: number | null; p_d: number | null; p_a: number | null; score: number | null;
+}
 export interface TimelineRoll {
   roll_id: string; product: string; start: string | null; end: string | null; n_bars: number; n_ng: number; bar_from: number; bar_to: number;
   layers: number | null; mean: number | null; n_values: number; shape_counts: Record<string, number>; layouts: number[]; cam_off: number;
@@ -148,8 +153,14 @@ export interface TimelineRoll {
   bars: ([number, number] | [number, number, number[]])[];
   /** pauses over 15 min between bars, seconds from the roll start */
   gaps: [number, number][];
+  grades?: ('A' | 'B' | 'C' | 'D' | 'E' | null)[]; // final grade per bar, aligned with bars (② stripes)
+  grade_ng?: boolean[]; // NG (미완) bar: its grade so far, faded and out of the distribution
+  grade_dist?: GradeDist;
 }
-export interface TimelineEquipment { equip_id: string; rolls: TimelineRoll[]; model?: string | null; models?: string[]; n_rolls?: number; worst?: number | null }
+export interface TimelineEquipment {
+  equip_id: string; rolls: TimelineRoll[]; model?: string | null; models?: string[]; n_rolls?: number; worst?: number | null;
+  grade_dist?: GradeDist; le_c?: number | null; // C-or-worse share of its bars (sort 'C 이하 비율')
+}
 export interface Timeline { metric: string; unit: string; equipments: TimelineEquipment[]; period: [string, string] | null; site: string | null }
 export interface CameraPoint { channel: string; pos: string; xy_um: [number, number]; off: boolean }
 export interface Cameras { layout: number; stacking: 'X' | 'Y' | 'none'; ab_stack: [number, number]; off_layers: Record<string, number[]>; points: CameraPoint[] }
@@ -157,16 +168,19 @@ export interface ServerInfo { version: string; root: string; datasets_dir: strin
 
 // ---- ③ roll matrix
 export type ColMode = 'bar' | 'norm' | 'cum';
-export type MatrixKind = 'categorical' | 'sequential' | 'diverging';
+export type MatrixKind = 'categorical' | 'sequential' | 'diverging' | 'grade';
 export interface MatrixRow {
   roll_id: string; start: string | null; end: string | null; epoch_id: string; epoch_ids: string[];
   n_valid: number; n_ng: number; x_max: number; manual: string[]; n_cells: number; n: number;
   mean: number | null; ci_lo: number | null; ci_hi: number | null; label_counts: Record<string, number>;
+  grade_dist?: GradeDist; // PLAN H7: the roll's final-grade distribution
 }
 export interface MatrixCells {
   row: number[]; x0: number[]; x1: number[]; uid: string[]; label: string[]; time: (string | null)[];
   value: (number | null)[]; lo: (number | null)[]; hi: (number | null)[]; sig: number[]; shape: string[];
   flags: number[]; n_layers: number[]; ref_layers: (number | null)[]; aborted: number[]; use: boolean[]; epoch_id: string[];
+  final_grade?: ('A' | 'B' | 'C' | 'D' | 'E' | null)[]; // PLAN H5: the bar's final grade
+  grade_ratio?: (number[] | null)[]; // PLAN H6: layer-grade shares [A, B, C, D, E]
 }
 export interface AbortedSegment { label: string; n_layers: number; end_time: string | null }
 export interface ProfileBin { x0: number; x1: number; mean: number | null; lo: number | null; hi: number | null; n: number }

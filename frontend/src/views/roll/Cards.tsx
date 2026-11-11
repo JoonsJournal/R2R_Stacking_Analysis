@@ -3,6 +3,8 @@
 import { appSettings } from '../../lib/appSettings';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { BarSummary, RollMatrix } from '../../api';
+import { sumDist } from '../../lib/qualityMetrics';
+import { GradeDistBar, GradeLegend } from '../../components/GradeLegend';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { type Limits, status } from '../../lib/colors';
 import { fmt, num, rollLabel, SHAPE_COLOR, SHAPE_KO } from '../../lib/format';
@@ -12,6 +14,15 @@ import { axisLabel, FLAG } from './matrixUtil';
 import { LoadState } from '../../components/LoadState';
 
 export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; lim: Limits | null }) {
+  if (m.kind === 'grade') {
+    return (
+      <div className="panel">
+        <span className="panel-title">색 범례 — {m.label} (A~E, 셀 = bar)</span>
+        <GradeLegend />
+        <div className="small muted">층 등급 = DB GRADE, 없으면 우리 계산(A~D). 최종 등급 = 그 bar 의 마지막 층 등급. 층 등급 띠 = 아래부터 A·B·C·D·E 층 비율</div>
+      </div>
+    );
+  }
   if (m.kind === 'categorical') {
     const kinds = [...new Set(m.cells.shape)].filter((k) => k !== 'unusable');
     return (
@@ -134,6 +145,7 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
   const cells = c.uid.map((_, i) => i).filter((i) => rowIdx.has(c.row[i]));
   const shown = new Set(cells.map((i) => c.uid[i]));
   const lim = limitsFor(m.metric);
+  const gradeDist = sumDist(target.map((r) => m.rows.find((x) => x.roll_id === r)?.grade_dist));
   // bars of the target rolls inside the period: valid ones from the matrix cells, NG segments by roll + time
   const tset = new Set(target);
   const inPeriod = (b: BarSummary) => !!b.start_time && (!from || b.start_time >= from) && (!to || b.start_time <= to);
@@ -171,6 +183,9 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
             <div className="card" data-testid="sum-status"><div className="k">정상 / 주의 / 경고 ({m.label})</div><div className="v">{lim && m.kind !== 'categorical' ? `${st.ok} / ${st.caution} / ${st.warning}` : '–'}</div><div className="s">확정(t 값 &gt; {appSettings().t_min})만 색 반영 · bar {valid.length}</div></div>
             <div className="card" data-testid="sum-ng"><div className="k">NG 세그먼트 · 재시작 bar</div><div className="v" style={{ color: ng.length ? 'var(--ng)' : undefined }}>{ng.length} · {restartBars}</div><div className="s">통계·추세 제외</div></div>
             <div className="card"><div className="k">층수 불일치</div><div className="v" style={{ color: mismatch.length ? 'var(--st-caution)' : undefined }}>{mismatch.length}</div><div className="s">정상 층수 {refs.join('/') || '–'}층 · 풀링 제외</div></div>
+            <div className="card" data-testid="sum-grade"><div className="k">최종 등급 분포 · 품질 점수</div>
+              <div className="v"><GradeDistBar dist={gradeDist} width={90} height={10} /></div>
+              <div className="s">{gradeDist?.n ? `bar ${gradeDist.n} · A ${gradeDist.counts.A} · B ${gradeDist.counts.B} · C ${gradeDist.counts.C} · D ${gradeDist.counts.D}${gradeDist.counts.E ? ` · E ${gradeDist.counts.E}` : ''} · 점수 ${fmt(gradeDist.score, 0)}` : '등급 없음'}</div></div>
             <div className="card"><div className="k">겹침 손실 최대</div><div className="v">{overlap.length ? fmt(Math.max(...overlap), 1) : '–'}<span className="u">µm</span></div></div>
             {trends.map((t) => (
               <div className="card" key={t.rid} data-testid="sum-trend">

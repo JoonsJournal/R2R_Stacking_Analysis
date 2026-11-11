@@ -33,7 +33,7 @@ test('② at company scale: 155 rows drawn only in view, sort · search · group
   const problems = watch(page);
   await fake(page);
   const t0 = Date.now();
-  await page.goto('/equipment');
+  await page.goto('/equipment?sort=name');
   await expect(page.getByTestId('tl-row').first()).toBeVisible();
   const firstMs = Date.now() - t0;
   await expect(page.getByTestId('tl-count')).toHaveText(`설비 ${SCALE.equipments}대`);
@@ -83,7 +83,7 @@ test('② at company scale: 155 rows drawn only in view, sort · search · group
 test('② → ③ sections (fold, headers that fit) → ④ previous / next at company scale', async ({ page }) => {
   const problems = watch(page);
   await fake(page);
-  await page.goto('/equipment');
+  await page.goto('/equipment?sort=name'); // the default order is C-or-worse share (v0.6); name puts EQ001 / EQ002 on top
   await page.locator('[data-testid="tl-roll"][data-equip="EQ001"]').first().click();
   await page.locator('[data-testid="tl-roll"][data-equip="EQ002"]').first().click();
   await page.getByTestId('tl-open').click();
@@ -120,4 +120,32 @@ test('② → ③ sections (fold, headers that fit) → ④ previous / next at c
   }
   await settled(page);
   expect(problems).toEqual([]);
+});
+
+test('② grade stripes at company scale: first draw and scroll within +20 % of the shape colour path (v0.5 drawing)', async ({ page }) => {
+  await fake(page);
+  const measure = async (url: string) => {
+    const out: { first: number; scroll: number; stripes: number }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const t0 = Date.now();
+      await page.goto(url);
+      await expect(page.getByTestId('tl-row').first()).toBeVisible();
+      await settled(page);
+      const first = Date.now() - t0;
+      const t1 = Date.now();
+      await page.getByTestId('timeline').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await expect(page.locator('[data-testid="tl-row"][data-equip="EQ155"]')).toBeVisible();
+      const scroll = Date.now() - t1;
+      out.push({ first, scroll, stripes: await page.getByTestId('tl-stripes').count() });
+    }
+    const med = (k: 'first' | 'scroll') => out.map((o) => o[k]).sort((a, b) => a - b)[1];
+    return { first: med('first'), scroll: med('scroll'), stripes: out[0].stripes };
+  };
+  const shape = await measure('/equipment?metric=Tilt&sort=name');
+  const grade = await measure('/equipment?sort=name');
+  console.log(`company-scale ② stripes: shape first ${shape.first} ms · scroll ${shape.scroll} ms | grade first ${grade.first} ms · scroll ${grade.scroll} ms · striped rolls ${grade.stripes}`);
+  expect(shape.stripes).toBe(0);
+  expect(grade.stripes).toBeGreaterThan(0);
+  expect(grade.first).toBeLessThanOrEqual(shape.first * 1.2 + 60); // + a frame of timer noise
+  expect(grade.scroll).toBeLessThanOrEqual(shape.scroll * 1.2 + 60);
 });

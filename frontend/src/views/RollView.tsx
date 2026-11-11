@@ -17,6 +17,9 @@ import { useUI } from '../store';
 import { CellLegend, Legend, RollCompare, RollSummary } from './roll/Cards';
 import LayerHeatmaps from './roll/LayerHeatmaps';
 import { PooledPanel } from './roll/LayerPanels';
+import { enabledKeys, type MetricGroup, MX_QUALITY, pickMetric, QUALITY_DEFAULT } from '../lib/qualityMetrics';
+import { store } from '../lib/browserStore';
+import { GradeNotice } from '../components/GradeNotice';
 import MatrixPanel, { type Selection } from './roll/MatrixPanel';
 import { FLAG, POOLED_FOR } from './roll/matrixUtil';
 import PeriodFilter from './roll/PeriodFilter';
@@ -24,12 +27,17 @@ import { PickSections } from './roll/PickSections';
 import { GapInput, OverridePanel, ProgressOverlay, RollBadge } from './roll/RollControl';
 import { demoMatrix } from './roll/demo';
 
-const METRICS: [string, string][] = [
+const SHAPE_METRICS: [string, string][] = [
   ['Tilt', 'Tilt 크기 |g| (µm/100층)'], ['Shape', '형상 유형 (범주)'], ['Tilt_MD', 'Tilt MD 성분 (±)'], ['Tilt_CD', 'Tilt CD 성분 (±)'],
   ['Bow', 'Bow'], ['Scale', 'Scale-profile (호리병−/배럴+)'], ['Twist', 'Twist 크기'], ['Zigzag', 'Zigzag 드리프트'],
   ['Overlap', 'Overlap'], ['BSI', 'BSI'],
   ['Periodicity', 'Periodicity'], ['Envelope', 'Envelope'], ['Placement', '배치 B (R1 기준)'],
 ];
+const MX_GROUPS: MetricGroup[] = [
+  { label: '품질', items: MX_QUALITY }, { label: '원인 (다음 버전)', items: [['main_factor', '주 요인']], disabled: true },
+  { label: '형상', items: SHAPE_METRICS },
+];
+const MX_KEYS = enabledKeys(MX_GROUPS);
 const COLS: [ColMode, string][] = [
   ['bar', 'bar 순번 (bar 1 오른쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
 ];
@@ -41,7 +49,8 @@ export default function RollView() {
   const loc = useLocation();
   const ds = useDatasetId();
   const notify = useUI((s) => s.notify);
-  const metric = sp.get('metric') ?? 'Tilt';
+  const metric = pickMetric(sp.get('metric'), 'r2r.metric.mx', MX_KEYS); // PLAN H5: final grade unless chosen
+  const cellMode = sp.get('cell') === 'band' ? 'band' : 'final';
   const col = (sp.get('col') as ColMode) ?? 'bar';
   const sort = sp.get('sort') === 'mean' ? 'mean' : 'time';
   const from = sp.get('from');
@@ -228,10 +237,25 @@ export default function RollView() {
           {!demo && <PeriodFilter m={m} from={from} to={to} onChange={(f, t) => setParam({ from: f, to: t })} />}
           <section className="row mx-settings" aria-label="표시 설정">
             <label htmlFor="metric" className="muted">지수</label>
-            <select id="metric" className="select sm" value={metric} onChange={(e) => setParam({ metric: e.target.value })}>
-              {METRICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            <select id="metric" className="select sm" value={metric} onChange={(e) => {
+              store('r2r.metric.mx', e.target.value);
+              setParam({ metric: e.target.value === QUALITY_DEFAULT ? null : e.target.value });
+            }}>
+              {MX_GROUPS.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.items.map(([k, l]) => <option key={k} value={k} disabled={g.disabled}>{l}</option>)}
+                </optgroup>
+              ))}
             </select>
-            <RangeSelect id="range" withAll disabled={m.kind === 'categorical'} autoNote="p2–p98, 표시 중 롤" fixedNote="표시 범위 표" />
+            {m.kind === 'grade' && (
+              <span className="seg" role="group" aria-label="셀 표시" data-testid="cell-mode">
+                {([['final', '최종 등급'], ['band', '층 등급 띠']] as const).map(([k, l]) => (
+                  <button key={k} type="button" className={cellMode === k ? 'on' : ''} onClick={() => setParam({ cell: k === 'final' ? null : k })}>{l}</button>
+                ))}
+              </span>
+            )}
+            <GradeNotice />
+            <RangeSelect id="range" withAll disabled={m.kind === 'categorical' || m.kind === 'grade'} autoNote="p2–p98, 표시 중 롤" fixedNote="표시 범위 표" />
             <AnalysisBadges screen="matrix" className="chip" />
             <label className="row muted" style={{ gap: 6 }}>
               <input type="checkbox" checked={dim} onChange={(e) => setParam({ dim: e.target.checked ? null : '0' })} /> 유의하지 않은 값 흐리게
@@ -260,7 +284,7 @@ export default function RollView() {
               {res !== m && <span className="small muted" style={{ marginLeft: 'auto' }}>갱신 중…</span>}
             </div>
             {m.rows.length ? (
-              <MatrixPanel m={m} scale={scale} dim={dim} lim={lim} order={order} selectedRolls={selected} editMode={editMode}
+              <MatrixPanel m={m} scale={scale} dim={dim} lim={lim} order={order} selectedRolls={selected} editMode={editMode} cellMode={cellMode}
                 onRowHeader={onRowHeader} onCell={onCell} onSelect={setSel} demo={!!demo} />
             ) : <div className="empty">선택한 기간에 bar 가 없습니다</div>}
           </section>

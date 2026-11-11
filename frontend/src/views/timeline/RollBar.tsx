@@ -3,16 +3,18 @@
 // are pale hatching; a roll whose start is not in the data has a dashed ◁ end (앞 잘림), one still stacking
 // a dashed ▷ end (진행 중); a restart inside a bar is a small ▲.
 import type { TimelineRoll } from '../../api';
-import { ms, TICK_PX } from './rows';
+import { GRADE_COLORS } from '../../lib/grade';
+import { ms, stripes, TICK_PX } from './rows';
 
 const END_PX = 12; // the dashed ◁ / ▷ ends
 
 export interface RollBarProps {
   roll: TimelineRoll; equip: string; xOf: (t: number) => number; h: number; fill: string; picked: boolean;
+  gradeStripes?: boolean; // ② 최종 등급: each bar in its final grade's colour (merged into `fill` below STRIPE_PX per bar)
   onHover: (r: TimelineRoll, ev: React.MouseEvent<SVGRectElement>) => void; onLeave: () => void; onPick: (r: TimelineRoll) => void;
 }
 
-export function RollBar({ roll: r, equip, xOf, h, fill, picked, onHover, onLeave, onPick }: RollBarProps) {
+export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = false, onHover, onLeave, onPick }: RollBarProps) {
   const t0 = ms(r.start);
   const x0 = xOf(t0), x1 = xOf(ms(r.end));
   const w = Math.max(3, x1 - x0);
@@ -21,6 +23,7 @@ export function RollBar({ roll: r, equip, xOf, h, fill, picked, onHover, onLeave
   const ticks = r.bars.length > 1 && w / r.bars.length >= TICK_PX;
   const stroke = picked ? 'var(--accent)' : 'rgba(0,0,0,.28)';
   const mid = pad + bh / 2;
+  const striped = gradeStripes && stripes(r, w);
   return (
     <g data-testid="tl-roll-g">
       {r.head_cut && (
@@ -35,9 +38,19 @@ export function RollBar({ roll: r, equip, xOf, h, fill, picked, onHover, onLeave
           <path d={`M${x0 + w + END_PX} ${mid} l-5 -4 v8 z`} fill="var(--muted)" />
         </g>
       )}
-      <rect x={x0} y={pad} width={w} height={bh} rx={2} fill={fill} stroke={stroke} strokeWidth={picked ? 3 : 1}
+      <rect x={x0} y={pad} width={w} height={bh} rx={2} fill={striped ? GRADE_COLORS.none : fill} stroke="none" pointerEvents="none" />
+      {striped && (
+        <g data-testid="tl-stripes" data-n={r.bars.length}>
+          {r.bars.map((b, i) => (
+            <rect key={`s${b[0]}`} x={at(b[0])} y={pad} width={Math.max(0.5, at(b[1]) - at(b[0]))} height={bh}
+              fill={GRADE_COLORS[r.grades?.[i] ?? 'none']} opacity={r.grade_ng?.[i] ? 0.4 : 1} pointerEvents="none"
+              data-grade={r.grades?.[i] ?? ''} data-ng={r.grade_ng?.[i] ? 1 : undefined} />
+          ))}
+        </g>
+      )}
+      <rect x={x0} y={pad} width={w} height={bh} rx={2} fill="transparent" stroke={stroke} strokeWidth={picked ? 3 : 1}
         strokeDasharray={r.head_cut ? '5 2' : undefined} style={{ cursor: 'pointer' }}
-        data-testid="tl-roll" data-equip={equip} data-roll={r.roll_id}
+        data-testid="tl-roll" data-equip={equip} data-roll={r.roll_id} data-striped={striped ? 1 : 0} data-fill={striped ? '' : fill}
         onMouseMove={(e) => onHover(r, e)} onMouseLeave={onLeave} onClick={() => onPick(r)} />
       {r.gaps.map(([a, b]) => (
         <rect key={`g${a}`} x={at(a)} y={pad + 1} width={Math.max(1, at(b) - at(a))} height={bh - 2} fill="url(#tl-hatch)" opacity={0.85}

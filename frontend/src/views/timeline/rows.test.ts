@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Timeline, TimelineRoll } from '../../api';
-import { buildRows, equipOrder, windowRows } from './rows';
+import { buildRows, equipOrder, stripes, windowRows } from './rows';
 
 const roll = (product: string): TimelineRoll => ({
   roll_id: `R@${product}`, product, start: '2026-11-05T08:00:00', end: '2026-11-05T09:00:00', n_bars: 1, n_ng: 0, bar_from: 1, bar_to: 1,
@@ -8,9 +8,9 @@ const roll = (product: string): TimelineRoll => ({
 });
 const tl: Timeline = {
   metric: 'Tilt', unit: 'µm', period: ['2026-11-05T08:00:00', '2026-11-05T09:00:00'], site: 's', equipments: [
-    { equip_id: 'EQ10', model: 'M2', models: ['M2'], n_rolls: 1, worst: 5, rolls: [roll('M2')] },
-    { equip_id: 'EQ2', model: 'M1', models: ['M1'], n_rolls: 3, worst: null, rolls: [roll('M1'), roll('M1'), roll('M1')] },
-    { equip_id: 'EQ1', model: 'M1', models: ['M1', 'M3'], n_rolls: 2, worst: 9, rolls: [roll('M1'), roll('M3')] },
+    { equip_id: 'EQ10', model: 'M2', models: ['M2'], n_rolls: 1, worst: 5, le_c: 0.5, rolls: [roll('M2')] },
+    { equip_id: 'EQ2', model: 'M1', models: ['M1'], n_rolls: 3, worst: null, le_c: null, rolls: [roll('M1'), roll('M1'), roll('M1')] },
+    { equip_id: 'EQ1', model: 'M1', models: ['M1', 'M3'], n_rolls: 2, worst: 9, le_c: 0.1, rolls: [roll('M1'), roll('M3')] },
   ],
 };
 const ids = (o: Parameters<typeof equipOrder>[1]) => equipOrder(tl, o).map((e) => e.equip_id);
@@ -20,6 +20,13 @@ describe('② equipment rows', () => {
     expect(ids({ q: '', sort: 'name', model: null })).toEqual(['EQ1', 'EQ2', 'EQ10']);
     expect(ids({ q: '', sort: 'bad', model: null })).toEqual(['EQ1', 'EQ10', 'EQ2']);
     expect(ids({ q: '', sort: 'rolls', model: null })).toEqual(['EQ2', 'EQ1', 'EQ10']);
+    expect(ids({ q: '', sort: 'le_c', model: null })).toEqual(['EQ10', 'EQ1', 'EQ2']); // C 이하 비율 높은 순, none last
+  });
+  it('grade stripes only when the bars average ≥ 2 px and the roll has grades', () => {
+    const r = { ...roll('M1'), bars: [[0, 10], [10, 20], [20, 30]] as [number, number][], grades: ['A', 'B', null] as ('A' | 'B' | null)[] };
+    expect(stripes(r, 6)).toBe(true);
+    expect(stripes(r, 5.9)).toBe(false); // 1.97 px a bar → one colour for the roll
+    expect(stripes({ ...r, grades: undefined }, 600)).toBe(false);
   });
   it('searches equipment names and models; a model filter keeps only its rolls', () => {
     expect(ids({ q: 'eq1', sort: 'name', model: null })).toEqual(['EQ1', 'EQ10']);

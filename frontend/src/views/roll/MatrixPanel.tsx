@@ -8,6 +8,7 @@ import { fmt, rollCode, rollLabel, SHAPE_KO } from '../../lib/format';
 import { store, stored } from '../../lib/nav';
 import { axisLabel, cellTip, colStep, fitKx, FLAG, meanCi } from './matrixUtil';
 import { cellColors, colorOf, NG_FILL, type Scale, shapeCss } from '../../lib/matrixColor';
+import { GRADE_COLORS, GRADES } from '../../lib/grade';
 
 const ROW_PX = 24; // 22 px cell + 2 px gap (wireframe)
 const MAX_H = 480;
@@ -60,10 +61,11 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final' }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number) => void; onCell: (cell: number) => void;
   onSelect: (s: Selection | null) => void; demo?: boolean;
+  cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLCanvasElement>(null);
@@ -141,7 +143,17 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           const f = c.flags[i];
           const ng = (f & FLAG.NG) !== 0;
           ctx.fillStyle = ng ? NG_FILL : colors[i];
-          if (w >= 8 && h >= 8 && ctx.roundRect) {
+          const ratio = !ng && cellMode === 'band' && m.kind === 'grade' ? c.grade_ratio?.[i] : null;
+          if (ratio) {  // layer-grade band: the shares stacked from the bottom (grades only get worse up the stack)
+            let yy = y + h;
+            for (let j = 0; j < GRADES.length; j++) {
+              const hh = ratio[j] * h;
+              if (hh <= 0) continue;
+              ctx.fillStyle = GRADE_COLORS[GRADES[j]];
+              ctx.fillRect(left + gapX / 2, yy - hh, Math.max(w, 0.6), hh);
+              yy -= hh;
+            }
+          } else if (w >= 8 && h >= 8 && ctx.roundRect) {
             ctx.beginPath();
             ctx.roundRect(left + gapX / 2, y, w, h, 3);
             ctx.fill();
@@ -260,7 +272,28 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     }
     // roll means (right)
     const mctx = setup(means.current, 110, H);
-    if (mctx && m.kind !== 'categorical') {
+    if (mctx && m.kind === 'grade') {
+      // PLAN H7: the roll's final-grade distribution (A…E stacked) and its C-or-worse share
+      for (let d = d0; d <= d1; d++) {
+        const gd = m.rows[order[d]].grade_dist;
+        if (!gd || !gd.n) continue;
+        const bh = Math.min(12, Math.max(1, ky - 2));
+        const y = (d - vy) * ky + (Math.min(ky, ROW_PX) - bh) / 2;
+        let x = 0;
+        GRADES.forEach((g) => {
+          const w = (gd.counts[g] / gd.n) * 62;
+          mctx.fillStyle = GRADE_COLORS[g];
+          mctx.fillRect(x, y, w, bh);
+          x += w;
+        });
+        if (ky >= 10) {
+          mctx.fillStyle = '#5B6470';
+          mctx.font = '10px system-ui';
+          mctx.textAlign = 'left';
+          mctx.fillText(`C≤${fmt(100 * (gd.p_le_c ?? 0), 0)}%`, 66, y + bh - 2);
+        }
+      }
+    } else if (mctx && m.kind !== 'categorical') {
       let amax = 0;
       m.rows.forEach((r) => { if (r.mean != null) amax = Math.max(amax, Math.abs(r.mean)); });
       amax = amax || 1;
@@ -396,7 +429,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         timings.current = [];
       }
     }
-  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels]);
+  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode]);
 
   // the scheduled frame always runs the latest draw (props / size may change before it fires)
   const drawRef = useRef(draw);
@@ -621,7 +654,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
 
         <div />
         <canvas ref={axis} className="mx-canvas" />
-        <div className="small muted" style={{ fontSize: 10, lineHeight: 1.2 }}>{m.kind === 'categorical' ? '롤 구성' : <>롤 평균<br />{m.unit}</>}</div>
+        <div className="small muted" style={{ fontSize: 10, lineHeight: 1.2 }}>{m.kind === 'categorical' ? '롤 구성' : m.kind === 'grade' ? <>롤 등급 분포<br />C 이하</> : <>롤 평균<br />{m.unit}</>}</div>
       </div>
       <div className="row small" style={{ minHeight: 28 }}>
         <div className="row" style={{ gap: 6 }}>

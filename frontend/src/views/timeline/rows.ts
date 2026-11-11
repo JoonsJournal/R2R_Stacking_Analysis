@@ -1,21 +1,23 @@
 // ② rows: search, sort and model grouping of the equipments, and the window of rows a virtual list draws.
-import type { Timeline, TimelineEquipment, TimelineRoll } from '../../api';
+import type { GradeDist, Timeline, TimelineEquipment, TimelineRoll } from '../../api';
 
-export type SortKey = 'bad' | 'name' | 'rolls';
-export const SORTS: [SortKey, string][] = [['name', '이름'], ['bad', '나쁜 순'], ['rolls', '롤 수']];
+export type SortKey = 'le_c' | 'bad' | 'name' | 'rolls';
+/** 'le_c' (C 이하 bar 비율 높은 순) is the default (PLAN H4); the URL keeps any other choice. */
+export const SORTS: [SortKey, string][] = [['le_c', 'C 이하 비율 높은 순'], ['name', '이름'], ['bad', '나쁜 순'], ['rolls', '롤 수']];
+export const DEFAULT_SORT: SortKey = 'le_c';
 export type Density = 'dense' | 'normal';
 export const ROW_PX: Record<Density, number> = { dense: 18, normal: 30 };
 
 export type Row =
   | { kind: 'group'; model: string; n: number; collapsed: boolean }
-  | { kind: 'equip'; equip: string; model: string | null; rolls: TimelineRoll[]; worst: number | null };
+  | { kind: 'equip'; equip: string; model: string | null; rolls: TimelineRoll[]; worst: number | null; dist: GradeDist | null };
 
 export interface RowOptions { q: string; sort: SortKey; group: boolean; collapsed: ReadonlySet<string>; model: string | null }
 
 const byName = (a: TimelineEquipment, b: TimelineEquipment) => a.equip_id.localeCompare(b.equip_id, 'en', { numeric: true });
 
-/** Equipments in display order. 나쁜 순 = the worst roll mean first (none last); 롤 수 = most rolls first;
- *  ties by name. Search = part of the equipment name or of a model, any case. */
+/** Equipments in display order. C 이하 비율 = the largest share of C-or-worse bars first (none last);
+ *  나쁜 순 = the worst roll mean first (none last); 롤 수 = most rolls first; ties by name. Search = part of the equipment name or of a model, any case. */
 export function equipOrder(tl: Timeline, o: Pick<RowOptions, 'q' | 'sort' | 'model'>): TimelineEquipment[] {
   const q = o.q.trim().toLowerCase();
   const list = tl.equipments
@@ -23,14 +25,16 @@ export function equipOrder(tl: Timeline, o: Pick<RowOptions, 'q' | 'sort' | 'mod
     .filter((e) => !o.model || e.rolls.length)
     .filter((e) => !q || e.equip_id.toLowerCase().includes(q) || (e.models ?? []).some((m) => m.toLowerCase().includes(q)));
   const worst = (e: TimelineEquipment) => e.worst ?? -Infinity;
-  return list.sort((a, b) => (o.sort === 'bad' ? worst(b) - worst(a) : o.sort === 'rolls' ? (b.n_rolls ?? b.rolls.length) - (a.n_rolls ?? a.rolls.length) : 0)
-    || byName(a, b));
+  const leC = (e: TimelineEquipment) => e.le_c ?? -Infinity;
+  return list.sort((a, b) => (o.sort === 'bad' ? worst(b) - worst(a) : o.sort === 'le_c' ? leC(b) - leC(a)
+    : o.sort === 'rolls' ? (b.n_rolls ?? b.rolls.length) - (a.n_rolls ?? a.rolls.length) : 0) || byName(a, b));
 }
 
 /** The rows of the list: equipments, under a model header each when grouped (a collapsed model shows its header only). */
 export function buildRows(tl: Timeline, o: RowOptions): Row[] {
   const eqs = equipOrder(tl, o);
-  const row = (e: TimelineEquipment): Row => ({ kind: 'equip', equip: e.equip_id, model: e.model ?? null, rolls: e.rolls, worst: e.worst ?? null });
+  const row = (e: TimelineEquipment): Row => ({ kind: 'equip', equip: e.equip_id, model: e.model ?? null, rolls: e.rolls, worst: e.worst ?? null,
+    dist: e.grade_dist ?? null });
   if (!o.group) return eqs.map(row);
   const by = new Map<string, TimelineEquipment[]>();
   eqs.forEach((e) => { const m = e.model ?? '(모델 없음)'; by.set(m, [...(by.get(m) ?? []), e]); });
@@ -52,6 +56,12 @@ export function windowRows(scrollTop: number, viewH: number, rowH: number, n: nu
 }
 
 export const TICK_PX = 6; // bar boundary ticks once a bar is this wide on average
+export const STRIPE_PX = 2; // ② grade stripes once a bar is this wide on average, else one colour for the roll (PLAN 5.9)
+
+/** True when the roll draws one grade colour per bar (stripes): it has grades and its bars average ≥ STRIPE_PX. */
+export function stripes(r: TimelineRoll, widthPx: number): boolean {
+  return !!r.grades && r.grades.length > 0 && r.bars.length > 0 && widthPx / r.bars.length >= STRIPE_PX;
+}
 export const ms = (s: string | null) => (s ? new Date(s).getTime() : NaN);
 
 /** The bar under the mouse (1-based position in the roll, start / end) for the tooltip. */

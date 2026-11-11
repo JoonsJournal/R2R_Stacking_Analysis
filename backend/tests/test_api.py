@@ -251,3 +251,19 @@ def test_bar_detail_carries_the_size(client, acceptance, tmp_path, monkeypatch):
     monkeypatch.setenv("R2R_CONFIG_DIR", str(tmp_path))
     (tmp_path / "equipment_sizes.yaml").write_text(f"equipments: {{{eq}: 220}}\n", encoding="utf-8")
     assert client.get(f"/bars/{eq}/{bar}").json()["size_mm"] == 220.0
+
+
+def test_timeline_quality_metrics(client):
+    """② quality colour indices (PLAN H3·H4): grades / grade_ng aligned with the bars, distributions per roll and
+    equipment (a synthetic dataset has no grades: all counted as 'no grade'), shape indices unchanged."""
+    for metric in ("final_grade", "le_c", "score"):
+        resp = client.get(f"/timeline?metric={metric}")
+        assert resp.status_code == 200, resp.text[:400]
+        tl = resp.json()
+        for e in tl["equipments"]:
+            assert "grade_dist" in e and "le_c" in e
+            for r in e["rolls"]:
+                if "grades" in r:  # the bars' marks come from DB / file content hashes (none on synthetic_v0)
+                    assert len(r["grades"]) == len(r["bars"]) == len(r["grade_ng"])
+                assert r["grade_dist"]["n"] + r["grade_dist"]["n_none"] + r["grade_dist"]["n_ng"] >= 1
+    assert client.get("/timeline?metric=nope").status_code == 422
