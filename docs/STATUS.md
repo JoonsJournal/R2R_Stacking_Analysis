@@ -4,9 +4,25 @@
 
 **설치·점검: [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) · 바뀐 것: [../CHANGELOG.md](../CHANGELOG.md) · 다음 작업: [PLAN_v0.6.0.md](PLAN_v0.6.0.md)** (시험판 확인 절차 v5: [archive/COMPANY_TEST_v5_rc6.md](archive/COMPANY_TEST_v5_rc6.md))
 
-기준 시점: 2026-11-11 밤 (v0.6.0-rc1 프리릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
+기준 시점: 2026-11-12 새벽 (v0.6.0-rc2 프리릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
 
-**v0.6.0-rc1 릴리스 완료 → 회사 확인 11/12(목) 오전([OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) 7절), 다음 = v0.6.0-rc2 (작업 11/12 저녁, 확인 11/13 오전 — [PLAN_v0.6.0.md](PLAN_v0.6.0.md) 7.2)**. 지표 설명서: [indicators/](indicators/)(µm 단위로 정리, 코드 대조는 계속).
+**v0.6.0-rc2 릴리스 완료 → 회사 확인 11/13(금) 오전([OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) 8절, rc1 의 7절도 함께 — 11/12 오전 확인은 rc1), 다음 = v0.6.0-rc3 (작업 11/13 저녁 ~ 11/15, 확인 11/16 오전 — [PLAN_v0.6.0.md](PLAN_v0.6.0.md) 7.3, 넘긴 A8 포함)**.
+
+## v0.6.0-rc2 (2026-11-12)
+
+| 항목 | 값 |
+|---|---|
+| 범위 | ① E4 취소 즉시 중단 · ② E5a DB 대기 원인 표시 · ③ A3·A4·A5·A9 + F1·F3 등급 변화 원인 분해 · ④ A6·A10·E2 원인 패널 · 여유: "평균 최종 MARGIN". **rc3 로 넘김: A8 만약 분석** |
+| 커밋 | `23a0f31` 취소 · `98d7423` 대기 원인 · `0af6e34` 원인 분해(엔진) · `c788b9b` 원인 패널 · `ef8d93b` 최종 MARGIN · `4b479dd` 문서 · `476c9ca` DB 테스트 표시 수정 |
+| 태그 | `v0.6.0-rc2`(annotated) = `476c9ca`. 처음 `4b479dd` 에 단 태그는 DB 없는 CI 러너에서 테스트 표시 누락(test_waitcause_db 에 needs_db 없음)으로 실패할 것이라, 사용자 승인 후 원격 태그·bundle 브랜치를 지우고 고친 커밋에 다시 만듦(프리릴리스 전) |
+| 검사 | pytest 428 통과·3 건너뜀(DB 포함, test_consistency 14 — 최종 등급·원인 패널 = 저장값 = DB), ruff·vitest 96·tsc·lint·build, e2e 222 통과·2 건너뜀 |
+| CI | 평소 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/43056942890 · 릴리스(release-gate 7개 + 묶음) https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/43070723513. **E5a~문서 커밋(98d7423~4b479dd)의 평소 CI 는 같은 원인으로 실패했었음** |
+| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.6.0-rc2 — 일반 5,061,509 B(374개) · offline 105,902,885 B(412개, wheels 37), 첨부 크기 = 로컬, `--check` OK, 한글 파일 이름 0 |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.6.0-rc2`**(`c76a77a`, orphan, 411개 중 409개가 offline 묶음과 바이트 동일 — 다른 것은 `.gitignore` 2개, 빠진 것은 `.github/`; 비밀 경로 0, docker/.env 비밀번호 값 0) → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.6.0-rc2.zip (받아서 비교: VERSION v0.6.0-rc2, run.bat CRLF, dist, wheels 37) |
+| 취소 실측 | WAITFOR 30초 조회 중 취소(pymssql·python-tds): 다운로드 2연결·미리보기 표시 2~13 ms, 취소됨 0.00~0.04 s, 서버에 남은 조회 0, 데이터셋 바이트 동일, 직후 로드 정상. 취소에 응답하지 않는 조회: python-tds 2.0 s(소켓 닫음), pymssql 2.8 s(연결을 버림 — 서버 쪽 조회가 잠시 남을 수 있어 화면에 안내) |
+| 대기 원인 | WAITFOR 로 붙잡은 조각 → 10초 뒤 "DB 처리 중"(핑 정상) + 남은 시간 계산 중지, 컨테이너 일시 중지 → "연결 끊김". 네트워크 지연은 맥에 tc 가 없어 판정 표 단위 테스트로만 |
+| 데이터 | 엔진 키가 다시 바뀜 → v0.5.0·rc5·rc6·rc1 데이터셋은 열 때 자동 재계산(집 7개: 1시간 분량 약 37초, 작은 것 1~6초, DB 재로드 없음). 원인 계산으로 재계산 시간 +2.5~4 % |
+| 남은 확인 | 원인 결론 문구·요인 이름이 현장 판단과 맞는지(10.1 #6, #9) · 임시 하한·품질 점수 가중치(rc1) |
 
 ## v0.6.0-rc1 (2026-11-11)
 
