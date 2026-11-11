@@ -14,7 +14,8 @@ import {
   stackPoints, TRIS_PER_LAYER,
 } from '../../lib/geometry';
 import type { Pt } from '../../lib/stats';
-import { useUI } from '../../store';
+import { type AxesMode, useUI } from '../../store';
+import { fmtUm, rulerUm } from '../../lib/ruler';
 import type { LayerYMap } from './LayerProfiles';
 
 interface Props {
@@ -439,49 +440,92 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
   );
 }
 
-// Scene axes: x = MD, y = height (layers), z = −CD. The direction marks are 3D objects (shaft +
-// cone + label at the tip), so they turn with the camera; no screen-fixed glyph arrows.
+// Scene axes: x = MD, y = height (layers), z = −CD. The floor direction marks (PLAN I8): outside the floor
+// frame corner and a little below layer 1, a thin screen-width shaft (1.5 px at any zoom) drawn first and
+// half transparent with depth test — the camera pillar lines always stay on top — and an 8 px head that
+// turns with the projected direction. An axis within 15° of the line of sight becomes ⊙ (towards the viewer)
+// or ⊗ (away) with its label instead of a foreshortened arrow. [3D 표시 ▾] 바닥 방향 표시: 자동 | 항상 | 끔.
 const AXIS_COLOR = { md: AXIS.md, cd: AXIS.cd, z: AXIS.z }; // lib/palette (the same on the profiles and the layer detail)
 const UP = new THREE.Vector3(0, 1, 0);
+export const AXIS_LINE_PX = 1.5;
+export const AXIS_HEAD_PX = 8;
+const END_ON_COS = Math.cos((15 * Math.PI) / 180); // |cos| above this: the axis looks end-on
 
-function Arrow({ from, dir, len, color, label, testId }: {
-  from: THREE.Vector3; dir: THREE.Vector3; len: number; color: string; label: string; testId?: string;
+function Arrow({ from, dir, len, color, label, testId, mode }: {
+  from: THREE.Vector3; dir: THREE.Vector3; len: number; color: string; label: string; testId?: string; mode: AxesMode;
 }) {
-  const head = Math.max(len * 0.12, 0.25);
   const tip = from.clone().addScaledVector(dir, len);
-  const base = from.clone().addScaledVector(dir, len - head);
-  const q = useMemo(() => new THREE.Quaternion().setFromUnitVectors(UP, dir), [dir]);
-  const cone = base.clone().addScaledVector(dir, head / 2);
+  const shaft = useRef<THREE.Object3D>(null);
+  const head = useRef<HTMLDivElement>(null);
+  const sym = useRef<HTMLSpanElement>(null);
+  const { camera, size } = useThree();
+  useFrame(() => {
+    const view = new THREE.Vector3();
+    camera.getWorldDirection(view);
+    const c = dir.dot(view); // > 0: the axis points away from the viewer
+    const endOn = mode === 'auto' && Math.abs(c) > END_ON_COS;
+    if (shaft.current) shaft.current.visible = !endOn;
+    const a = from.clone().project(camera), b = tip.clone().project(camera);
+    const ang = Math.atan2(-(b.y - a.y) * size.height, (b.x - a.x) * size.width) * (180 / Math.PI);
+    if (head.current) {
+      head.current.style.transform = `rotate(${ang}deg)`;
+      head.current.style.visibility = endOn ? 'hidden' : 'visible';
+    }
+    if (sym.current) sym.current.textContent = endOn ? `${c > 0 ? '⊗' : '⊙'} ${label}` : label;
+  });
   return (
     <group>
-      {/* drawn over the stack (the bar never hides its own direction marks) */}
-      <Line points={[from.toArray(), base.toArray()]} color={color} lineWidth={2.5} depthTest={false} renderOrder={10} />
-      <mesh position={cone} quaternion={q} renderOrder={10}>
-        <coneGeometry args={[head * 0.38, head, 18]} />
-        <meshBasicMaterial color={color} depthTest={false} />
-      </mesh>
-      <Html position={tip.clone().addScaledVector(dir, head * 0.9).toArray()} center
+      <Line ref={shaft as never} points={[from.toArray(), tip.toArray()]} color={color} lineWidth={AXIS_LINE_PX}
+        transparent opacity={0.55} renderOrder={-1} />
+      <Html position={tip.toArray()} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+        <div ref={head} data-testid={testId ? `${testId}-head` : undefined} style={{ width: AXIS_HEAD_PX, height: AXIS_HEAD_PX, opacity: 0.75 }}>
+          <svg width={AXIS_HEAD_PX} height={AXIS_HEAD_PX} viewBox="0 0 8 8"><path d="M0 0 L8 4 L0 8 z" fill={color} /></svg>
+        </div>
+      </Html>
+      <Html position={tip.clone().addScaledVector(dir, len * 0.12).toArray()} center zIndexRange={[0, 0]}
         style={{ fontSize: 12, fontWeight: 700, color, whiteSpace: 'nowrap', pointerEvents: 'none' }}>
-        <span data-testid={testId}>{label}</span>
+        <span ref={sym} data-testid={testId}>{label}</span>
       </Html>
     </group>
   );
 }
 
-const Axes = memo(function Axes({ ext }: { ext: [number, number] }) {
+const Axes = memo(function Axes({ ext, mode }: { ext: [number, number]; mode: AxesMode }) {
   const [x, z] = [ext[0] + 1.2, ext[1] + 1.2];
-  // origin = the stack's bottom corner on the −MD / −CD side (scene z = −CD): inside the fitted view in
-  // every preset; MD runs along +x, CD along −z
-  const o = useMemo(() => new THREE.Vector3(-ext[0], 0, ext[1]), [ext]);
+  const pad = 0.12 * Math.max(ext[0], ext[1], 1); // outside the floor frame
+  const drop = 0.02 * Math.max(ext[0], ext[1], 1); // a little below layer 1
+  // origin = outside the frame's −MD / −CD corner (scene z = −CD); MD runs along +x, CD along −z
+  const o = useMemo(() => new THREE.Vector3(-x - pad, -drop, z + pad), [x, z, pad, drop]);
   const md = useMemo(() => new THREE.Vector3(1, 0, 0), []);
   const cd = useMemo(() => new THREE.Vector3(0, 0, -1), []);
   return (
     <group>
       <Line points={[[-x, 0, z], [x, 0, z]]} color="#B8BEC7" lineWidth={1} />
       <Line points={[[-x, 0, z], [-x, 0, -z]]} color="#B8BEC7" lineWidth={1} />
-      <Arrow from={o} dir={md} len={Math.max(2 * ext[0] * 0.5, 1)} color={AXIS_COLOR.md} label="MD" testId="axis-md" />
-      <Arrow from={o} dir={cd} len={Math.max(2 * ext[1] * 0.5, 1)} color={AXIS_COLOR.cd} label="CD" testId="axis-cd" />
+      {mode !== 'off' && <>
+        <Arrow from={o} dir={md} len={Math.max(2 * ext[0] * 0.5, 1)} color={AXIS_COLOR.md} label="MD" testId="axis-md" mode={mode} />
+        <Arrow from={o} dir={cd} len={Math.max(2 * ext[1] * 0.5, 1)} color={AXIS_COLOR.cd} label="CD" testId="axis-cd" mode={mode} />
+      </>}
       <AxisProbe o={o} md={md} cd={cd} />
+    </group>
+  );
+});
+
+/** ━ 10 µm (PLAN I5): a real-µm length on the floor in front of the frame, drawn at the deviation
+ *  magnification — the display square is not to scale, the ruler tells how large the deviations are. */
+const Ruler = memo(function Ruler({ ext, widthUm, X }: { ext: [number, number]; widthUm: number; X: number }) {
+  const um = rulerUm(X, widthUm);
+  const len = (um * X) / 1000; // scene mm
+  const z = ext[1] + 1.2 + 0.3 * Math.max(ext[0], ext[1], 1);
+  const x0 = ext[0] + 1.2 - len;
+  return (
+    <group>
+      <Line points={[[x0, 0, z], [x0 + len, 0, z]]} color="#3A4250" lineWidth={2} />
+      <Line points={[[x0, 0, z - 0.15], [x0, 0, z + 0.15]]} color="#3A4250" lineWidth={2} />
+      <Line points={[[x0 + len, 0, z - 0.15], [x0 + len, 0, z + 0.15]]} color="#3A4250" lineWidth={2} />
+      <Html position={[x0 + len / 2, 0, z]} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+        <span className="ruler-label" data-testid="ruler" data-um={um} data-len-mm={len.toFixed(4)}>{fmtUm(um)}</span>
+      </Html>
     </group>
   );
 });
@@ -562,6 +606,8 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
   const nonce = `${zScale}|${exaggeration}|${parity ? 'abs' : 'rel'}|${sectionMode}|${props.fitNonce ?? 0}|${detail.uid}|${persp}`;
   const yAxis: [number, number] = [layerY(L, 0, h) + h * 0.4, layerY(L, n - 1, h) + h * 0.4];
   const light = lightMode(useUI((s) => s.gfx), rendererName()); // lib/gpu: software renderer → light
+  const axesMode = useUI((s) => s.axesMode);
+  const armWidthUm = useMemo(() => 2 * Math.max(...arms.map((p) => Math.abs(p[0]))), [arms]);
   return (
     <Canvas key={light ? 'lite' : 'hq'} data-testid="bar-canvas" data-projection={persp ? 'perspective' : 'orthographic'}
       data-gfx={light ? 'lite' : 'hq'} dpr={light ? 1 : [1, 2]} gl={{ antialias: !light }} frameloop="demand">
@@ -573,7 +619,8 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
       <directionalLight position={[-15, 10, -20]} intensity={0.35} />
       <Stack {...props} plan={plan} h={h} />
       <Ghost arms={arms} H={H} />
-      {!props.mini && <Axes ext={ext} />}
+      {!props.mini && <Axes ext={ext} mode={axesMode} />}
+      {!props.mini && <Ruler ext={ext} widthUm={armWidthUm} X={exaggeration} />}
       {!props.mini && <GizmoIfRoom />}
       <OrbitControls key={persp ? 'ctl-p' : 'ctl-o'} ref={controls} enableDamping={!props.mini} makeDefault />
       <FitRig key={persp ? 'fp' : 'fo'} pts={pts} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />

@@ -88,7 +88,7 @@ test('④ previous / next bar: buttons and PageUp / PageDown keep the layer, sca
     await expect(page).toHaveURL(/layer=40/);
     await expect(page).toHaveURL(/xy=150/);
     await expect(page.getByTestId('bar-pos')).toContainText(`2/${inFirst.length}`);
-    await expect(page.getByTestId('scale-badge')).toContainText('XY ×150');
+    await expect(page.getByTestId('scale-badge')).toContainText('편차 확대 ×150');
     await page.locator('body').click({ position: { x: 5, y: 5 } }); // focus out of the bar list
     await page.keyboard.press('PageUp');
     await expect(page.getByTestId('bar-pos')).toContainText(`1/${inFirst.length}`);
@@ -143,7 +143,7 @@ test('④ coordinate modes on DB bars: 5 / 6 camera rows, actual = DB values, th
     await page.getByTestId('abs-trace').check();
     await expect(page.getByTestId('profile-actual-note')).toHaveText('실제 = 카메라 기준 값 · 두 선 간격 = 홀짝 엇갈림');
     await page.getByTestId('abs-trace').uncheck();
-    await expect(page.getByTestId('both-3d-note')).toHaveText('3D 는 상대좌표');
+    await expect(page.getByTestId('abs-badge')).toHaveText('3D 는 설계 사각형 + 편차 (실제 좌표는 표)'); // PLAN I4: never the offsets
     // this browser keeps the mode for the next bar opened without ?coord=
     const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
     await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=30`);
@@ -177,7 +177,7 @@ test('④ 3D colour by GRADE and min 마진율 with their legends; ③ layer hea
     const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
     await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=30`);
     const color = page.getByLabel('색', { exact: true });
-    await expect(color.locator('option')).toHaveText(['색 = 배율 s̄ (31층 이동평균)', '색 = 중심 이동 |t|', '색 = 회전 θ (31층 이동평균)', '색 = 잔차', '색 = GRADE(A~E)', '색 = min 마진율(%)']);
+    await expect(color.locator('option')).toHaveText(['색 = 간격 변화 Δ̄ (31층 이동평균)', '색 = 중심 이동 |t|', '색 = 회전 변위 (31층 이동평균)', '색 = 잔차', '색 = 층 등급(A~E)', '색 = min 마진율(%)']);
     await color.selectOption('grade');
     await expect(page).toHaveURL(/color=grade/);
     const lg = page.getByTestId('legend-grade');

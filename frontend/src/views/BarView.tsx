@@ -10,7 +10,6 @@ import { MaInput, RefSelect, SaveViewDefault } from '../components/ViewSettings'
 import { AnalysisBadges, ParitySelect, RangeSelect } from '../components/AnalysisBar';
 import { GHOST_LABEL, useAnalysisSync } from '../lib/analysisSettings';
 import { nearestVisible, visibleIdx } from '../lib/parityView';
-import { dirFor } from '../lib/viewAngle';
 import { type CamPos, camsOf } from '../lib/cameraLines';
 import type { BarDetail } from '../api';
 import type { OffMode } from '../lib/camoff';
@@ -25,11 +24,11 @@ import { barHref, fmt, rollLabel, shapeName } from '../lib/format';
 import { rememberScreen, store, useAppNav } from '../lib/nav';
 import { isSoftwareRenderer, lightMode, rendererName } from '../lib/gpu';
 import { useUrlState } from '../lib/urlState';
-import { cornerArms, cornerLabel, fitExaggeration, layerPitchMm } from '../lib/geometry';
+import { cornerArms, cornerLabel } from '../lib/geometry';
+import { autoExaggeration, maxDeviation } from '../lib/ruler';
 import { isOdd } from '../lib/parity';
 import { cumulativeFromPrefix } from '../lib/stats';
 import type { ColorSpec } from '../lib/colors';
-import { cornerDatums } from '../lib/coords';
 import { offCornerIdx, offDisplay } from '../lib/camoff';
 import { type LayerColor, useUI } from '../store';
 import Bar3D, { GIZMO_MIN_W, type ViewState } from './bar/Bar3D';
@@ -71,7 +70,8 @@ export default function BarView() {
   const ds = useDatasetId();
   useEffect(() => { rememberScreen('bar', ds, loc.pathname + loc.search); }, [ds, loc.pathname, loc.search]);
   // view settings of this screen in the URL (reload / copied link = same view); kept across bars
-  useUrlState('xy', ui.exaggeration, (v) => ui.set({ exaggeration: v, xyFitBar: null }), num(1, 500), 200);
+  // 편차 확대: auto fit per bar unless the URL (old links too) or the control sets a number (PLAN I5)
+  useUrlState('xy', ui.xyAuto ? 0 : ui.exaggeration, (v) => ui.set({ exaggeration: v, xyFitBar: null, xyAuto: false }), num(1, 500), 0);
   useUrlState('z', ui.zScale, (v) => ui.set({ zScale: v }), num(0.1, 20), 1);
   // a preset sets its azimuth; an az in the URL wins when the page opens (old links: view=side → 90°)
   useUrlState('view', ui.preset.name, (v) => {
@@ -177,8 +177,11 @@ export default function BarView() {
   const renderer = rendererName();
   const software = isSoftwareRenderer(renderer);
   const light = lightMode(ui.gfx, renderer);
-  // 실제 좌표: the 3D stack at each corner's Datum (odd / even stagger and camera offsets, true scale)
-  const parity = useMemo(() => (detail?.cams && ui.coord === 'abs' ? cornerDatums(detail.cams) : null), [detail, ui.coord]);
+  // PLAN I4: the 3D never draws the camera offsets (Datum absolutes, mm against µm deviations) in any coordinate
+  // mode — always the display design square + deviation × magnification; actual coordinates in the tables / labels
+  const parity = null;
+  const autoX = useMemo(() => (detail ? autoExaggeration(maxDeviation(detail.layers.d), 2 * Math.max(...cornerArms(detail.nominal).map((p) => Math.abs(p[0])))) : null), [detail]);
+  useEffect(() => { if (ui.xyAuto && autoX != null && autoX !== ui.exaggeration) ui.set({ exaggeration: autoX }); }, [ui.xyAuto, autoX]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // camera lines (D2 2.9): the bar's cameras (DB layout, else the engine corners) and the middle cameras' points
   const cams = useMemo(() => {
@@ -188,7 +191,7 @@ export default function BarView() {
       : (detail.nominal.corners ?? []).map((c) => ({ channel: c.channel, pos: c.corner, xy: c.xy_um as [number, number] }));
     return camsOf(pts);
   }, [detail]);
-  const midPts = useMemo(() => (detail ? middlePoints(detail, ui.exaggeration, ui.offMode, ui.coord === 'abs') : {}), [detail, ui.exaggeration, ui.offMode, ui.coord]);
+  const midPts = useMemo(() => (detail ? middlePoints(detail, ui.exaggeration, ui.offMode, false) : {}), [detail, ui.exaggeration, ui.offMode]);
   const [view, setView] = useState<ViewState | null>(null);
   const onView = useCallback((v: ViewState) => setView(v), []);
   const viewShown = view ? { ...view, frontLabel: cams.filter((c) => view.front.includes(c.pos)).map((c) => c.channel).join('·') } : null;
@@ -198,16 +201,6 @@ export default function BarView() {
   // vertical fit margins: keep every layer inside the profiles' plot band (3D and profiles share layer heights)
   // top: the profiles' plot top; bottom: the legend (one line, 10 px from the edge) — the overlays stay clear of the bar
   const padPx: [number, number] = [Math.max(vpH * 0.08, PROFILE_PLOT_TOP + 2), Math.max(vpH * 0.06, PROFILE_PLOT_BOTTOM + 8, LEGEND_BAND)];
-  // [XY 맞춤]: one-off X from the actual projection of this bar in the current view; kept across bars
-  const fitXY = () => {
-    if (!detail) return;
-    const pad = wide ? padPx : [vpH * 0.08, vpH * 0.08] as [number, number];
-    const X = fitExaggeration((shown ?? detail).layers, cornerArms(detail.nominal), layerPitchMm(detail.layers, detail.nominal, ui.zScale),
-      parity, dirFor(ui.preset.name, ui.az),
-      { W: vpW, H: vpH, padTop: pad[0], padBottom: pad[1], margin: 0.08 });
-    ui.set({ exaggeration: X, xyFitBar: detail.label });
-  };
-
   // another bar keeps this screen's settings (scale, view, reference, MA …) and the layer number k
   const nextBarHref = (next: string) => {
     const q = new URLSearchParams(window.location.search);
@@ -319,13 +312,15 @@ export default function BarView() {
                   onHoverXY={setHoverXY} parity={parity} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} shown={shownLayers} ghost={ghost} vis={vis}
                   cams={cams} midPts={midPts} onView={onView} />
                 <BadgeRow>
-                  <span className="badge accent" data-testid="scale-badge">XY ×{ui.exaggeration}{ui.xyFitBar ? ` (${ui.xyFitBar} 기준 맞춤)` : ''} · Z ×{ui.zScale}</span>
+                  <span className="badge accent" data-testid="scale-badge" title="3D = 표시용 설계 사각형 + 편차 × 확대 — 사각형 크기는 실제 규격과 무관, 편차 크기는 눈금자">편차 확대 ×{ui.exaggeration}{ui.xyAuto ? ' (자동)' : ''} · Z ×{ui.zScale}</span>
+                  {ui.exaggeration === 1 && <span className="badge" data-testid="true-scale-note">실제 비율에서는 편차가 보이지 않음</span>}
+                  {detail.size_mm
+                    ? <span className="badge" data-testid="size-badge" title="config/equipment_sizes.yaml — ppm·µrad·면적 비율은 참고값">한 변 = {fmt(detail.size_mm, 0)} mm</span>
+                    : <span className="badge muted" data-testid="size-chip" title="설비 규격(220·330·440 mm)이 지정되지 않음 — 모든 지수는 µm 로 정확하고, 지정하면 ppm·µrad 참고값이 함께 보임">규격 미지정 — µm 만 표시</span>}
                   {ui.perspective && ui.preset.name === 'iso' && <span className="badge" title="정면·측면은 항상 직교 — 층 높이 정렬은 직교에서만 정확">원근 (높이 정렬 근사)</span>}
-                  {parity && <span className="badge" data-testid="abs-badge" title="모서리마다 Datum(실척: 홀짝 엇갈림·카메라 오프셋) + 과장된 변위 d">실제 좌표 — 홀짝 엇갈림·카메라 오프셋 실척</span>}
+                  {ui.coord !== 'rel' && <span className="badge" data-testid="abs-badge" title="카메라 오프셋(Datum 절대값, 수 mm)은 3D 에 그리지 않음 — 실제 좌표 값은 층 상세 표·라벨에서">3D 는 설계 사각형 + 편차 (실제 좌표는 표)</span>}
                   {offCorner && ui.offMode === 'zero' && <span className="badge warn" data-testid="off-zero-note">OFF 모서리가 설계 위치로 고정되어 실제 형상과 다를 수 있음</span>}
                   {offCorner && ui.offMode === 'raw' && <span className="badge warn" data-testid="off-raw-note">OFF 모서리 = DB 값 그대로(쓰레기값, 실척)</span>}
-                  {ui.coord === 'both' && <span className="badge" data-testid="both-3d-note" title="3D 한 장에 두 좌표를 겹칠 수 없어 상대좌표로 그린다 — 실제 좌표 3D 는 [실제 좌표] 모드">3D 는 상대좌표</span>}
-                  {ui.coord === 'abs' && !parity && <span className="badge warn">실제 좌표 없음 (모서리 카메라 Datum 없음) — 상대좌표로 표시</span>}
                   <AnalysisBadges screen="bar" off={hasOff} />
                   {detail.measurement_suspect && <span className="badge suspect">측정의심 층 포함</span>}
                   {detail.nominal.is_default && <span className="badge warn" title="pattern_nominal/default.json">기본 설계값</span>}
@@ -360,8 +355,8 @@ export default function BarView() {
               <MaInput />
               <ScaleControl thickness={detail.nominal.layer_thickness_um} />
               <span className="row" style={{ gap: 4 }}>
-                <button type="button" className="btn sm" onClick={fitXY} title="이 bar 의 최대 XY 편차(과장 후)가 현재 보기에서 3D 패널 폭 안에 들도록 XY 배율을 한 번 계산 — bar 를 넘겨도 유지">XY 맞춤</button>
-                <button type="button" className="btn sm" aria-label="×200 기본값으로" title="XY 편차를 기본값 ×200 으로" disabled={ui.exaggeration === 200 && !ui.xyFitBar} onClick={() => ui.set({ exaggeration: 200, xyFitBar: null })}>×200</button>
+                <button type="button" className={`btn sm${ui.xyAuto ? ' on' : ''}`} data-testid="xy-auto" onClick={() => ui.set({ xyAuto: true, xyFitBar: null })} title="bar 마다 최대 편차가 사각형 폭의 약 15 % 가 되도록 편차 확대를 자동으로(기본)">자동 맞춤</button>
+                <button type="button" className="btn sm" data-testid="xy-one" aria-label="편차 확대 ×1" title="실제 비율(×1): 반듯한 기둥 — 편차는 보이지 않음" disabled={ui.exaggeration === 1 && !ui.xyAuto} onClick={() => ui.set({ exaggeration: 1, xyAuto: false, xyFitBar: null })}>×1</button>
                 <SaveViewDefault compact />
               </span>
             </div>

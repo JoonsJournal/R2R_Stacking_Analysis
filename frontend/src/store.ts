@@ -17,11 +17,15 @@ export type SectionMode = 'section' | 'full' | 'range';
 /** ④ coordinate display (D2 2.3): Datum-relative d | the FP values as they are | both — indices never change */
 export type CoordMode = 'rel' | 'abs' | 'both';
 
+export type AxesMode = 'auto' | 'always' | 'off';
+
 interface UIState {
   ref: RefKind; // per viewer: URL ?ref= → this browser → dataset default (lib/viewSettings)
   ma: number; // moving-average window (odd, 5–201): ④ profile chart MA and 3D colour s̄ / θ
   viewReady: boolean; // ref / n / ma decided for this dataset (screens wait for it: no double fetch)
-  exaggeration: number; // ④ XY deviation exaggeration ×1…×500
+  exaggeration: number; // ④ deviation magnification ×1…×500 (편차 확대)
+  xyAuto: boolean; // ④ magnification = auto fit per bar (lib/ruler, the default; URL xy=n turns it off)
+  axesMode: AxesMode; // ④ floor direction marks: auto (⊙/⊗ when end-on) | always arrows | off — this browser
   xyFitBar: string | null; // ④ label of the bar [XY 맞춤] was computed for (null = manual / default)
   perspective: boolean; // ④ iso view only: perspective camera (front / side / top always orthographic)
   zScale: number; // ④ layer pitch exaggeration ×0.1…×20 (×1 = true thickness when known, else display default)
@@ -66,6 +70,8 @@ export const useUI = create<UIState>((set) => ({
   ma: 31,
   viewReady: false,
   exaggeration: 200,
+  xyAuto: true,
+  axesMode: (['auto', 'always', 'off'].includes(stored('ui.axes') ?? '') ? stored('ui.axes') : 'auto') as AxesMode,
   zScale: 1,
   xyFitBar: null,
   perspective: false,

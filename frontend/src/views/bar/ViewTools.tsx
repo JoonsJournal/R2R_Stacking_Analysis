@@ -84,6 +84,15 @@ export function DisplayMenu({ hasOff, light, renderer, onGfx }: {
               </span>
             </span>
           )}
+          <span className="row small" style={{ gap: 6 }}>바닥 방향 표시
+            <span className="seg" role="group" aria-label="바닥 방향 표시" data-testid="axes-mode"
+              title="MD·CD 화살표(바닥 틀 바깥, 가는 선). 자동 = 시선과 거의 평행한 축은 ⊙(이쪽)/⊗(저쪽) 기호로">
+              {([['auto', '자동'], ['always', '항상'], ['off', '끔']] as const).map(([m, l]) => (
+                <button key={m} type="button" className={ui.axesMode === m ? 'on' : ''}
+                  onClick={() => { ui.set({ axesMode: m }); store('ui.axes', m); }}>{l}</button>
+              ))}
+            </span>
+          </span>
           <label className="small row" style={{ gap: 4 }} title="카메라 선 중 층판 뒤에 가려진 구간을 옅은 점선으로">
             <input type="checkbox" data-testid="hidden-dash" checked={ui.hiddenDash} onChange={(e) => ui.set({ hiddenDash: e.target.checked })} /> 가려진 선은 점선
           </label>

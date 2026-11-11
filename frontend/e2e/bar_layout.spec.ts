@@ -122,30 +122,27 @@ test.describe('interaction', () => {
 test.describe('XY fit and perspective', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('[XY 맞춤] fits once, keeps the scale across bars, [×200 기본값으로] restores', async ({ page }) => {
+  test('편차 확대: auto fit per bar by default (no xy in the URL), ×1 = true scale note, a number turns auto off', async ({ page }) => {
     await open(page, 60);
-    await page.getByRole('button', { name: 'XY 맞춤' }).click();
     const badge = page.getByTestId('scale-badge');
-    await expect(badge).toContainText('(Bar1 기준 맞춤)');
-    const fitted = (await badge.textContent())!.match(/XY ×([\d.]+)/)![1];
-    await page.waitForTimeout(400);
-    const panel = (await page.getByTestId('bar-3d').boundingBox())!;
-    const fill = ((await num(page, 'bar-3d', 'data-box-bottom')) - (await num(page, 'bar-3d', 'data-box-top'))) / panel.height;
-    expect(fill).toBeGreaterThanOrEqual(0.8);
-    // next bar (in-app bar selector): same scale, same reference label
+    await expect(badge).toHaveText(/^편차 확대 ×\d+ \(자동\) · Z ×1$/);
+    await expect(page).not.toHaveURL(/xy=/);
+    await expect(page.getByTestId('xy-auto')).toHaveClass(/on/);
+    await expect(page.getByTestId('ruler')).toBeVisible();
+    // next bar: still auto (its own fit)
     await page.locator('#bar').selectOption('E2E|P1|20261023T081200|Bar2|S1');
-    await expect(page.getByTestId('layer-detail')).toBeVisible();
     await expect(page.locator('.bar-head .panel-title')).toHaveText('Bar2');
-    await expect(badge).toContainText(`XY ×${fitted} (Bar1 기준 맞춤)`);
-    await page.getByRole('button', { name: '×200 기본값으로' }).click();
-    await expect(badge).toHaveText(/^XY ×200 · Z ×1$/);
-    // manual change drops the "(맞춤)" note (typed after the fit has reached the number box)
-    await page.getByRole('button', { name: 'XY 맞춤' }).click();
-    await expect(badge).toContainText('기준 맞춤');
-    await expect(page.locator('#xy')).not.toHaveValue('200');
+    await expect(badge).toContainText('(자동)');
+    await page.getByTestId('xy-one').click();
+    await expect(badge).toHaveText(/^편차 확대 ×1 · Z ×1$/);
+    await expect(page.getByTestId('true-scale-note')).toHaveText('실제 비율에서는 편차가 보이지 않음');
+    await expect(page).toHaveURL(/xy=1(&|$)/);
     await page.locator('#xy').fill('150');
     await page.locator('#xy').press('Enter');
-    await expect(badge).toHaveText(/^XY ×150 · Z ×1$/);
+    await expect(badge).toHaveText(/^편차 확대 ×150 · Z ×1$/);
+    await page.getByTestId('xy-auto').click();
+    await expect(badge).toContainText('(자동)');
+    await expect(page).not.toHaveURL(/xy=/);
   });
 
   test('[원근] only in the iso view; front stays orthographic', async ({ page }) => {
