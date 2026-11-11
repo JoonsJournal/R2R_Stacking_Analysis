@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+from . import cancel
 from .sites import Site
 
 BOUNDARIES = ("roll_complete", "time")
@@ -255,8 +256,7 @@ def preview(cur, site: Site, f: Filter, on_stage=None, cancelled=None, exact_rol
 
     def run(sql, params):
         assert_nolock(sql)
-        cur.execute(sql, tuple(params))
-        return cur.fetchall()
+        return cancel.run(cur, sql, params, cancelled)  # a CancelToken stops it mid-statement (E4)
 
     t = stage("count")
     c, lo, hi, ne, imin, imax = run(*count_sql(site, f))[0]

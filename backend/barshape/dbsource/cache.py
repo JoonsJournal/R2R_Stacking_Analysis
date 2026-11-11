@@ -26,6 +26,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import cancel
 from .sites import Site
 
 SCHEMA = 1
@@ -215,12 +216,11 @@ def _bounds(f, a: datetime, b: datetime, keep: bool) -> tuple[datetime, datetime
     return (a, end) if keep else (max(a, f.t_from), min(end, f.t_to))
 
 
-def _count(cur, site: Site, f) -> tuple:
+def _count(cur, site: Site, f, cancelled=None) -> tuple:
     from .query import assert_nolock, count_sql
     sql, params = count_sql(site, f)
     assert_nolock(sql)
-    cur.execute(sql, tuple(params))
-    return cur.fetchall()[0]
+    return cancel.run(cur, sql, params, cancelled)[0]
 
 
 def preview(cur, site: Site, f, c: SiteCache, now: datetime, on_stage=None, cancelled=None):
@@ -253,14 +253,13 @@ def preview(cur, site: Site, f, c: SiteCache, now: datetime, on_stage=None, canc
         if lo > hi:
             continue
         fr = Filter(t_from=lo, t_to=hi, equips=f.equips, models=f.models)
-        n, t0, t1, _ne, _i0, _i1 = _count(cur, site, fr)
+        n, t0, t1, _ne, _i0, _i1 = _count(cur, site, fr, cancelled)
         db_rows += int(n or 0)
         times += [x for x in (t0, t1) if x is not None]
         if n:
             sql, params = pairs_sql(site, fr)
             assert_nolock(sql)
-            cur.execute(sql, tuple(params))
-            pairs |= {(str(e).strip(), str(r).strip()) for e, r, _ in cur.fetchall()}
+            pairs |= {(str(e).strip(), str(r).strip()) for e, r, _ in cancel.run(cur, sql, params, cancelled)}
         if cancelled and cancelled():
             raise InterruptedError
     pv.rows = pv.rows_time = len(hit) + db_rows
@@ -308,8 +307,7 @@ def _exact_rolls(cur, site: Site, f, plan: Plan, hit: pd.DataFrame, cancelled=No
             continue
         sql, params = rolls_span_sql(site, Filter(t_from=lo, t_to=hi, equips=f.equips, models=f.models), gap_minutes())
         assert_nolock(sql)
-        cur.execute(sql, tuple(params))
-        for e, r, _n, brk, t0, t1 in cur.fetchall():
+        for e, r, _n, brk, t0, t1 in cancel.run(cur, sql, params, cancelled):
             pieces.setdefault((str(e).strip(), str(r).strip()), []).append((pd.Timestamp(t0), pd.Timestamp(t1), int(brk or 0)))
         if cancelled and cancelled():
             raise InterruptedError
@@ -334,7 +332,7 @@ def load_rows(src, site: Site, f, c: SiteCache, now: datetime, progress=None, ca
             continue
         fr = Filter(t_from=lo, t_to=hi, equips=f.equips, models=f.models)
         with src.cursor() as cur:
-            n, t0, t1, ne, i0, i1 = _count(cur, site, fr)
+            n, t0, t1, ne, i0, i1 = _count(cur, site, fr, cancelled)
         work.append((a, b, keep, fr, Preview(rows=int(n or 0), t_min=t0, t_max=t1, n_equips=int(ne or 0), n_rolls=0,
                                              index_min=i0, index_max=i1, est_bytes=0)))
     total = sum(w[4].rows for w in work)

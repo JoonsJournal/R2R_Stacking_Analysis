@@ -218,7 +218,7 @@ def test_a_preview_job_through_the_cache_finishes_every_stage(client):
     job = c.post("/sites/test/preview_jobs", json=HOUR).json()["job_id"]
     for _ in range(400):
         s = c.get(f"/preview_jobs/{job}").json()
-        if s["status"] != "running":
+        if s["status"] not in ("running", "cancelling"):
             break
         time.sleep(0.05)
     assert s["status"] == "done" and all(x["state"] == "done" for x in s["stages"]), s["stages"]

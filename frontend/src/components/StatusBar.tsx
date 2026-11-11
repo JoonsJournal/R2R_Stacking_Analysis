@@ -31,8 +31,9 @@ export function StatusBar() {
     const t = setInterval(once, PING_MS);
     return () => { alive = false; clearInterval(t); };
   }, [site]);
-  const loadRunning = !!job && (job.status === 'running' || job.status === 'queued');
-  const pRunning = !loadRunning && pj?.status === 'running';
+  const loadRunning = !!job && (job.status === 'running' || job.status === 'queued' || job.status === 'cancelling');
+  const pRunning = !loadRunning && (pj?.status === 'running' || pj?.status === 'cancelling');
+  const cancelling = loadRunning ? job!.status === 'cancelling' : pj?.status === 'cancelling';
   const progressKey = loadRunning ? `${job!.stage}|${job!.n}|${job!.transfer?.rows ?? ''}` : pRunning ? `${pj!.stage}|${pj!.progress}` : null;
   const stall = useStall(progressKey, loadRunning || !!pRunning);
   if (!site) return null;
@@ -57,7 +58,7 @@ export function StatusBar() {
       )}
       {(loadRunning || pRunning) && (
         <span data-testid="sb-job">
-          {loadRunning ? '로드' : '미리보기'} · {stage}
+          {loadRunning ? '로드' : '미리보기'} · {cancelling ? `취소 중…(경과 ${Math.floor((loadRunning ? job!.cancel : pj!.cancel)?.elapsed_s ?? 0)}초)` : stage}
           {tr ? ` · ${(tr.rows_per_s ?? 0).toLocaleString()}행/s · ${(tr.rate_bps / 1e6).toFixed(2)} MB/s` : ''}
           {tr?.eta_s != null ? ` · 남은 ${Math.round(tr.eta_s)}초` : loadRunning && job!.eta_s != null ? ` · 남은 ${Math.round(job!.eta_s)}초` : ''}
           {pRunning ? ` · ${pj!.elapsed_s.toFixed(1)}s` : ''}

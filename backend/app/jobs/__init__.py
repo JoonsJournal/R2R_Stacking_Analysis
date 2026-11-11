@@ -20,6 +20,7 @@ from pathlib import Path, PurePosixPath
 import pandas as pd
 
 from barshape import dataset, dedup, formats, segments
+from barshape.dbsource.cancel import CancelToken
 
 from .. import aggregate
 from ..store import store
@@ -59,7 +60,7 @@ class Job:
     source: str = "file"  # file | db
     db: dict = field(default_factory=dict)  # DB load: {site, filter (json-able), …}
     transfer: dict = field(default_factory=dict)  # DB fetch: rows, rows_total, bytes, bytes_total, rate_bps, eta_s
-    status: str = "queued"  # queued | running | done | failed | cancelled
+    status: str = "queued"  # queued | running | cancelling | done | failed | cancelled
     stage: str = "upload"
     stage_state: dict = field(default_factory=dict)
     stage_t0: dict = field(default_factory=dict)  # stage → start (epoch s)
@@ -76,7 +77,11 @@ class Job:
     error_info: dict | None = None  # DB load: classified error (category, stage, elapsed_s, …)
     expected_s: float | None = None  # DB load: login + aggregation + rows ÷ site rows/s
     files_elsewhere: list = field(default_factory=list)  # loaded files also present in other datasets
-    cancel: bool = False
+    token: CancelToken = field(default_factory=CancelToken)  # cancelled() of every step; stops running SQL (E4)
+    cancel_s: float | None = None  # request → cancelled (seconds)
+    abandoned: bool = False  # the watchdog finished the job while its thread was still blocked
+    saving: bool = False  # the save stage passed its last cancel check
+    done_event: threading.Event = field(default_factory=threading.Event)  # the job's thread has returned
     raws: dict = field(default_factory=dict)  # content_hash -> RawFile (for conflict resolution)
     error: str | None = None
     uploaded_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
@@ -87,6 +92,23 @@ class Job:
             self.stage_state = {k: "pending" for k, _ in self.stages}
         if self.source == "db":
             self.stage = "connect"
+
+    @property
+    def cancel(self) -> bool:
+        return self.token()
+
+    @cancel.setter
+    def cancel(self, value: bool) -> None:
+        if value:
+            self.token.cancel()
+
+    def waiting_for(self) -> str:
+        """What a cancel waits for now (the 취소 중… line)."""
+        if self.stage in DOWNLOAD_STAGES:
+            return "DB 조회를 멈추는 중" if self.token.running() else "DB 응답을 기다리는 중"
+        if self.stage == "save":
+            return "저장을 마치는 중"
+        return "분석을 bar 단위로 멈추는 중"
 
     @property
     def stages(self) -> list[tuple[str, str]]:
@@ -162,6 +184,10 @@ class Job:
                 "stage_s": {k: round(v, 2) for k, v in self.durations().items()},
                 "uploaded_at": self.uploaded_at, "queue_position": jobs.position(self.id),
                 "summary": self.summary if self.status in ("done", "cancelled", "failed") else None,
+                "cancel": None if self.token.requested_at is None else {
+                    "elapsed_s": round(((self.finished if self.status == "cancelled" else None) or time.time()) - self.token.requested_at, 1),
+                    "waiting_for": self.waiting_for() if self.status == "cancelling" else None,
+                    "cancel_s": self.cancel_s, "forced": self.token.forced},
             }
 
 
@@ -181,6 +207,8 @@ class JobManager:
     def start(self, job: Job) -> None:
         with self.cond:
             self.queue.append(job.id)
+        from ..collector import collector
+        collector.interrupt()  # a user load comes first (E4: same cancel path)
         threading.Thread(target=self._run, args=(job,), daemon=True, name=f"load-{job.id}").start()
 
     def position(self, job_id: str) -> int | None:
@@ -188,22 +216,72 @@ class JobManager:
         with self.cond:
             return self.queue.index(job_id) if job_id in self.queue else None
 
+    # E4: a cancel stops running SQL at once (CancelToken); the socket is closed after FORCE_S, and the job
+    # is finished after ABANDON_S whatever its thread does (its late result is never saved)
+    FORCE_S = 2.0
+    ABANDON_S = 2.8
+
+    def cancel(self, job: Job) -> None:
+        with job.lock:
+            if job.status in ("done", "failed", "cancelled") or job.saving:
+                return
+            job.token.cancel()
+            if job.status == "running":
+                job.status = "cancelling"
+        with self.cond:
+            self.cond.notify_all()  # a queued job leaves the queue now
+        threading.Thread(target=self._watch, args=(job,), daemon=True, name=f"cancel-{job.id}").start()
+
+    def _watch(self, job: Job) -> None:
+        if job.done_event.wait(self.FORCE_S):
+            return
+        job.token.force()
+        if job.done_event.wait(self.ABANDON_S - self.FORCE_S):
+            return
+        self._cancelled(job, abandoned=True)
+
+    def _cancelled(self, job: Job, abandoned: bool = False) -> None:
+        """Finish a job as cancelled (once): the message with the time it took, the queue moves on."""
+        with job.lock:
+            if job.status in ("cancelled", "done", "failed"):
+                return
+            job.abandoned = abandoned
+            job.finished = time.time()
+            job.cancel_s = round(job.finished - (job.token.requested_at or job.finished), 1)
+            job.summary = {**job.summary, "cancelled": True, "cancel_s": job.cancel_s, "forced": job.token.forced}
+            job.status = "cancelled"
+        msg = f"취소됨 — 기존 데이터셋은 그대로입니다 · 취소에 {job.cancel_s:g}초"
+        if job.token.forced:
+            msg += " · DB 쪽 조회가 잠시 더 돌 수 있음(결과는 쓰지 않음)"
+        job.log("warn", msg)
+        with self.cond:
+            if job.id in self.queue:
+                self.queue.remove(job.id)
+            self.cond.notify_all()
+
     def _run(self, job: Job) -> None:
         with self.cond:
-            self.cond.wait_for(lambda: self.queue[0] == job.id)
+            self.cond.wait_for(lambda: job.id not in self.queue or self.queue[0] == job.id or job.cancel)
+        if job.cancel and (job.id not in self.queue or self.queue[0] != job.id):  # cancelled while queued
+            self._cancelled(job)
+            job.done_event.set()
+            return
         try:
             job.status = "running"
             try:
                 run(job)
                 with job.lock:
-                    job.stage_state["done"] = "done"
-                    job.status = "done"
+                    if job.status in ("running", "cancelling") and (job.saving or not job.cancel):
+                        job.stage_state["done"] = "done"
+                        job.status = "done"
+                if job.cancel and not job.saving:
+                    raise InterruptedError
             except InterruptedError:
-                job.log("warn", "취소됨 — 이전 데이터셋을 그대로 유지합니다")
-                with job.lock:
-                    job.summary = {**job.summary, "cancelled": True}
-                    job.status = "cancelled"
+                self._cancelled(job)
             except Exception as e:  # noqa: BLE001 — reported to the user, previous dataset stays active
+                if job.cancel:  # the driver error of a statement stopped on purpose
+                    self._cancelled(job)
+                    return
                 # the reason first, the status last: a poll never sees "failed" without its error (race seen in CI)
                 error, info = f"{type(e).__name__}: {e}", None
                 if job.source == "db":  # class · stage · time (no values, host, user or SQL in the text)
@@ -218,12 +296,15 @@ class JobManager:
                     job.stage_state[job.stage] = "warn"
                     job.status = "failed"
             finally:
-                job.finished = time.time()
+                if not job.abandoned:
+                    job.finished = job.finished or time.time()
                 if not dataset.loader_settings().get("keep_raw", False):
                     shutil.rmtree(store.settings.incoming_dir / job.id, ignore_errors=True)
         finally:
+            job.done_event.set()
             with self.cond:
-                self.queue.remove(job.id)
+                if job.id in self.queue:
+                    self.queue.remove(job.id)
                 self.cond.notify_all()
 
 
@@ -314,7 +395,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
     if rc is not None and rc.ignored:
         job.log("warn", rc.ignored)  # settings changed since the cache was written: this load reads the DB
     with sp.cursor() as cur:
-        pv = rowcache.preview(cur, site, f)
+        pv = rowcache.preview(cur, site, f, cancelled=job.token)
     est = site_stats.estimate(site, pv.rows, sum(pv.timings.values()), sp.login_ms, (pv.cache or {}).get("db_rows"))
     job.db["preview"] = pv.public()
     job.expected_s = est["expected_s"]
@@ -339,7 +420,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
     if rc is not None:  # only the slices the cache lacks come from the DB; complete ones are kept
         from barshape.dbsource import cache as rcache
         names, new_rows, cst = rcache.load_rows(sp, site, f, rc, timing.site_now(site.tz), progress=prog,
-                                                cancelled=lambda: job.cancel, n_equips_all=n_all)
+                                                cancelled=job.token, n_equips_all=n_all)
         job.db["cache"] = cst
         if cst["db_read"]:
             site_stats.record_load(site.id, cst["db_read"], time.perf_counter() - t_fetch, sp.login_ms)
@@ -348,7 +429,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
         job.log("info", f"조회 {n_rows:,}행 = 캐시 {cst['cache_rows']:,}행 + DB {cst['db_rows']:,}행{kept} · "
                         f"{(job.transfer or {}).get('method', '') or '캐시만'}")
     else:
-        names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=lambda: job.cancel, n_equips_all=n_all)
+        names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=job.token, n_equips_all=n_all)
         site_stats.record_load(site.id, len(rows), time.perf_counter() - t_fetch, sp.login_ms)  # next estimates
         new_rows = stitch.rows_frame(names, rows)
         n_rows = len(rows)
@@ -557,6 +638,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
     job.enter("save", len(results))
     if job.cancel:
         raise InterruptedError
+    job.saving = True  # from here the load completes (a cancel no longer applies: the dataset is being written)
     main_ds = None
     for i, (base, res, new, changed) in enumerate(results, 1):
         if changed:

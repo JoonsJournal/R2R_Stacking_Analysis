@@ -62,6 +62,13 @@ export function LoadModal() {
 
   useEffect(() => { logBox.current?.scrollTo({ top: logBox.current.scrollHeight }); }, [logs.length]);
   const running = snap?.status === 'running' || snap?.status === 'queued';
+  // E4: the button is locked and "취소 중…" shows on the click (the server answers 'cancelling' right after)
+  const [asked, setAsked] = useState<number | null>(null);
+  useEffect(() => { setAsked(null); }, [job?.id]);
+  const cancelling = !finished && (asked != null || snap?.status === 'cancelling');
+  const [, tick] = useState(0);
+  useEffect(() => { if (!cancelling) return; const t = setInterval(() => tick((x) => x + 1), 200); return () => clearInterval(t); }, [cancelling]);
+  const cancelAge = snap?.cancel?.elapsed_s ?? (asked != null ? (Date.now() - asked) / 1000 : 0);
   const stall = useStall(running ? `${snap?.stage}|${snap?.n}|${snap?.transfer?.rows ?? ''}` : null, running);
 
   if (!job) return null;
@@ -72,7 +79,7 @@ export function LoadModal() {
     return (
       <div className="load-pill" role="status">
         <div className="progress"><div style={{ width: `${pct}%` }} /></div>
-        <span>{finished ? (snap?.status === 'done' ? '로드 완료' : snap?.status === 'cancelled' ? '취소됨' : '실패') : `로드 중 ${pct}% · ${stage?.title ?? ''}`}</span>
+        <span>{finished ? (snap?.status === 'done' ? '로드 완료' : snap?.status === 'cancelled' ? '취소됨' : '실패') : cancelling ? '취소 중…' : `로드 중 ${pct}% · ${stage?.title ?? ''}`}</span>
         <button className="btn sm" onClick={() => set({ loadJob: { ...job, minimized: false } })}>열기</button>
       </div>
     );
@@ -133,8 +140,19 @@ export function LoadModal() {
         </div>
         {!finished && (
           <div className="row">
-            <button className="btn" onClick={() => api.cancelLoad(job.id)}>취소</button>
-            <span className="small muted">취소해도 이전 데이터셋은 그대로 유지됩니다.</span>
+            <button className="btn" data-testid="load-cancel" disabled={cancelling}
+              onClick={() => { setAsked(Date.now()); api.cancelLoad(job.id).catch(() => {}); }}>취소</button>
+            {cancelling
+              ? <span className="small warn-txt" data-testid="cancelling" role="status">
+                  취소 중…(경과 {Math.floor(cancelAge)}초) — {snap?.cancel?.waiting_for ?? 'DB 조회를 멈추는 중'}
+                </span>
+              : <span className="small muted">취소해도 이전 데이터셋은 그대로 유지됩니다.</span>}
+          </div>
+        )}
+        {finished && snap?.status === 'cancelled' && (
+          <div className="small" data-testid="cancelled-note">
+            취소됨 — 기존 데이터셋은 그대로입니다{snap.cancel?.cancel_s != null ? ` · 취소에 ${snap.cancel.cancel_s}초` : ''}
+            {snap.cancel?.forced ? ' · DB 쪽 조회가 잠시 더 돌 수 있음(결과는 쓰지 않음)' : ''}
           </div>
         )}
         {finished && snap?.summary && snap.status === 'done' && (

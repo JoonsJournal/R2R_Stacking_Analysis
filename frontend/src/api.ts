@@ -133,9 +133,10 @@ export interface CollectState {
 export interface CacheUse { pct: number; slices: number; cached_slices: number; cache_rows: number; db_rows: number; db_read?: number; slices_written?: number; ignored: string | null }
 export interface CacheStatus { site: string; enabled: boolean; days: number; ignored: string | null; slices: number; rows: number; disk_bytes: number; first: string | null; last: string | null }
 export interface PreviewJob {
-  job_id: string; status: 'running' | 'done' | 'failed' | 'cancelled'; stage: string; progress: number; elapsed_s: number;
+  job_id: string; status: 'running' | 'cancelling' | 'done' | 'failed' | 'cancelled'; stage: string; progress: number; elapsed_s: number;
   stages: { key: string; title: string; state: 'done' | 'running' | 'pending'; elapsed_s: number | null }[];
   result: DbPreview | null; error_info: (ErrorInfo & { detail: string; request_id: string | null }) | null; long: boolean; note: string | null;
+  cancel?: CancelState | null; // E4
 }
 export interface MergeCount { new: number; updated: number; skipped: number }
 export interface MergeCheck { ok: boolean; reasons: string[]; new_models: string[]; target: { id: string; name: string; period: string[] | null; n_bars: number; site: string | null } | null }
@@ -252,14 +253,17 @@ export interface LoadRecord {
   margin_check: LoadSummary['margin_check']; cache?: CacheUse | null; n_warnings: number; warnings: string[];
 }
 export interface JobSnapshot {
-  job_id: string; status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; stage: string;
+  job_id: string; status: 'queued' | 'running' | 'cancelling' | 'done' | 'failed' | 'cancelled'; stage: string;
   stages: { key: string; title: string; state: StageState; n: number | null; total: number | null }[];
   progress: number; stage_progress: number | null; current: string; n: number; total: number;
   elapsed_s: number; eta_s: number | null; logs: JobLog[]; log_count: number; error: string | null;
   summary: LoadSummary | null; uploaded_at: string; queue_position: number | null;
   source?: 'file' | 'db'; site?: string | null; transfer?: Transfer | null; merge?: MergeCount | null; expected_s?: number | null;
   split?: TimeSplit | null;
+  cancel?: CancelState | null; // E4: a cancel was asked
 }
+/** E4: request → now (or → cancelled), what it waits for, the time it took, whether the socket had to be shut. */
+export interface CancelState { elapsed_s: number; waiting_for: string | null; cancel_s: number | null; forced: boolean }
 
 // always same-origin: the dev proxy (vite), app.web (single) or app.proxy (split) forward /api — no CORS
 export const BASE = '/api';

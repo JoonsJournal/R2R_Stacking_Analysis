@@ -89,7 +89,7 @@ def test_permission_connection_and_internal(client, monkeypatch):
     for _ in range(400):
         s = c.get(f"/preview_jobs/{job}").json()
         seen.add(s["stage"])
-        if s["status"] != "running":
+        if s["status"] not in ("running", "cancelling"):
             break
         __import__("time").sleep(0.05)
     assert s["status"] == "failed" and seen == {"connect"} and s["error_info"]["stage"] == "DB 연결"

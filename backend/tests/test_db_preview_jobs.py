@@ -50,7 +50,7 @@ def _wait(c, job_id, timeout=60):
     t = time.time()
     while time.time() - t < timeout:
         s = c.get(f"/preview_jobs/{job_id}").json()
-        if s["status"] != "running":
+        if s["status"] not in ("running", "cancelling"):
             return s
         time.sleep(0.02)
     raise TimeoutError

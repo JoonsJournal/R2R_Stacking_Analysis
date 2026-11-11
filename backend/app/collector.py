@@ -19,6 +19,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 from barshape.dbsource import cache, errors, pool, query, sites, timing
+from barshape.dbsource.cancel import CancelToken
 
 from . import paths, rowcache
 
@@ -74,7 +75,10 @@ class Collector:
             if not c.plan(f.t_from, f.t_to, (), (), now).runs:
                 return self._set(site.id, last_round=at, last_ok=at, last_result="새로 받을 조각 없음", error=None)
             sp = pool.for_site(full.id, full.target)
-            _, _, st = cache.load_rows(sp, full, f, c, now)
+            self._token = CancelToken()  # a user load stops this round at once (interrupt, E4)
+            _, _, st = cache.load_rows(sp, full, f, c, now, cancelled=self._token)
+        except InterruptedError:
+            return self._set(site.id, last_round=at, last_result="사용자 로드가 시작되어 중단 — 다음 회차에 이어 받음")
         except Exception as e:  # noqa: BLE001 — classified, retried next round (the slices are still missing)
             err = errors.classify(e, "자동 수집", t0)
             errors.record(err, f"collect-{site.id}")
@@ -100,6 +104,12 @@ class Collector:
                 now = timing.site_now(s.tz)
                 if self._due(s, now):
                     self.run_once(s, now)
+
+    def interrupt(self) -> None:
+        """A user load starts: stop the running round (its complete slices are kept, the rest next round)."""
+        tok = getattr(self, "_token", None)
+        if tok is not None:
+            tok.cancel()
 
     def start(self) -> None:
         if self._thread is None:

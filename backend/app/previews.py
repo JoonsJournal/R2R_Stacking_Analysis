@@ -2,8 +2,9 @@
 PK 범위 계산 → 예상 시간 계산 → 롤 수 확인 (exact), with a progress bar and [취소].
 
 The result is usable after 예상 시간 계산 (rows, MB, rolls ≈ n, equipments, expected load time); the exact
-roll count follows. Cancel sets a flag checked between statements and asks the driver to cancel the
-running statement; the connection of a cancelled preview is dropped, never pooled again.
+roll count follows. Cancel (E4, dbsource.cancel) stops the running statement at once (driver cancel, then
+the socket after FORCE_S) and ends the job within ABANDON_S; the connection of a cancelled preview is
+dropped, never pooled again.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from barshape.dbsource import errors, pool, query
+from barshape.dbsource.cancel import CancelToken
 
 from . import rowcache, site_stats
 
@@ -27,16 +29,29 @@ class PreviewJob:
     id: str
     site_id: str
     filter: query.Filter
-    status: str = "running"  # running | done | failed | cancelled
+    status: str = "running"  # running | cancelling | done | failed | cancelled
     stage: str = "connect"
     stage_t: dict = field(default_factory=dict)  # stage → start (perf_counter)
     done_stages: dict = field(default_factory=dict)  # stage → seconds
     started: float = field(default_factory=time.perf_counter)
     result: dict | None = None
     error_info: dict | None = None
-    cancel: bool = False
+    token: CancelToken = field(default_factory=CancelToken)
+    cancel_s: float | None = None
+    done_event: threading.Event = field(default_factory=threading.Event)
     conn: object = None
     lock: threading.Lock = field(default_factory=threading.Lock)
+
+    @property
+    def cancel(self) -> bool:
+        return self.token()
+
+    def finish_cancelled(self) -> None:
+        with self.lock:
+            if self.status in ("cancelled", "done", "failed"):
+                return
+            self.cancel_s = round(time.time() - (self.token.requested_at or time.time()), 1)
+            self.status = "cancelled"
 
     def snapshot(self) -> dict:
         with self.lock:
@@ -55,6 +70,9 @@ class PreviewJob:
             return {"job_id": self.id, "status": self.status, "stage": self.stage, "stages": stages,
                     "progress": 1.0 if self.status == "done" else round(n_done / len(stages), 3),
                     "elapsed_s": round(now - self.started, 2), "result": self.result, "error_info": self.error_info,
+                    "cancel": None if self.token.requested_at is None else {
+                        "elapsed_s": round(time.time() - self.token.requested_at, 1), "cancel_s": self.cancel_s,
+                        "forced": self.token.forced, "waiting_for": "DB 조회를 멈추는 중" if self.status == "cancelling" else None},
                     "long": days > 1, "note": "하루를 넘는 범위 — 오래 걸릴 수 있음" if days > 1 else None}
 
 
@@ -80,15 +98,28 @@ class Previews:
         job = self.jobs.get(job_id)
         if job is None:
             return None
-        job.cancel = True
-        c = job.conn
-        try:  # ask the server to stop the running statement (pymssql: _conn.cancel(); python-tds: cancel())
-            (getattr(getattr(c, "_conn", None), "cancel", None) or getattr(c, "cancel", None) or (lambda: None))()
-        except Exception:  # noqa: BLE001 — the flag still stops it at the next statement
-            pass
+        with job.lock:
+            if job.status != "running":
+                return job
+            job.token.cancel()  # driver cancel of the running statement (dbsource.cancel)
+            job.status = "cancelling"
+        threading.Thread(target=self._watch, args=(job,), daemon=True).start()
         return job
 
+    def _watch(self, job: PreviewJob) -> None:
+        from .jobs import JobManager
+        if not job.done_event.wait(JobManager.FORCE_S):
+            job.token.force()
+            job.done_event.wait(JobManager.ABANDON_S - JobManager.FORCE_S)
+        job.finish_cancelled()
+
     def _run(self, job: PreviewJob, site) -> None:
+        try:
+            self._run_body(job, site)
+        finally:
+            job.done_event.set()
+
+    def _run_body(self, job: PreviewJob, site) -> None:
         sp = pool.for_site(site.id, site.target)
         t0 = time.perf_counter()
         with job.lock:
@@ -116,7 +147,7 @@ class Previews:
             job.conn = c
             failed: BaseException | None = None
             try:
-                rowcache.preview(pool.TimedCursor(c.cursor(), sp), site, job.filter, on_stage=on_stage, cancelled=lambda: job.cancel)
+                rowcache.preview(pool.TimedCursor(c.cursor(), sp), site, job.filter, on_stage=on_stage, cancelled=job.token)
             except BaseException as e:  # noqa: BLE001
                 failed = e
             finally:
@@ -126,25 +157,29 @@ class Previews:
                 else:
                     ctx.__exit__(None, None, None)
             if job.cancel:
-                job.status = "cancelled"
+                job.finish_cancelled()
                 return
             if failed is not None:
                 raise failed
             with job.lock:
+                if job.status != "running":  # cancelled meanwhile: the watchdog's answer stands
+                    return
                 job.status = "done"
                 if job.stage in job.stage_t and job.stage not in job.done_stages:
                     job.done_stages[job.stage] = time.perf_counter() - job.stage_t[job.stage]
         except InterruptedError:
-            job.status = "cancelled"
+            job.finish_cancelled()
         except Exception as e:  # noqa: BLE001
             if job.cancel:
-                job.status = "cancelled"
+                job.finish_cancelled()
                 return
             title = dict(STAGES).get(job.stage, job.stage)
             err = errors.classify(e, f"미리보기 · {title}", t0)
             errors.record(err, job.id)
             job.error_info = err.body(job.id)
-            job.status = "failed"
+            with job.lock:
+                if job.status == "running":
+                    job.status = "failed"
 
 
 previews = Previews()

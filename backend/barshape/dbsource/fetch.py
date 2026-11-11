@@ -19,7 +19,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from . import query
+from . import cancel, query
 from .sites import Site
 
 CHUNK_ROWS = 50_000
@@ -107,12 +107,15 @@ def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None
                     with cur_ctx() as cur:
                         sql, params = make_sql(last)
                         query.assert_nolock(sql)
-                        cur.execute(sql, tuple(params))
-                        page = cur.fetchall()
+                        page = cancel.run(cur, sql, params, cancelled)  # cancel() stops it mid-statement (E4)
                     break
                 except InterruptedError:
+                    stop.set()
                     raise
                 except Exception:
+                    if cancelled and cancelled():
+                        stop.set()
+                        raise InterruptedError from None
                     if attempt == RETRIES or not pooled:
                         raise
                     time.sleep(0.2 * (attempt + 1))

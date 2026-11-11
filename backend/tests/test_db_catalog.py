@@ -49,7 +49,7 @@ def test_hour_list_cache_and_wide_job(client):
     job = c.post("/sites/test/catalog_jobs?days=1").json()["job_id"]
     for _ in range(300):
         s = c.get(f"/catalog_jobs/{job}").json()
-        if s["status"] != "running":
+        if s["status"] not in ("running", "cancelling"):
             break
         time.sleep(0.05)
     assert s["status"] == "done" and [e["equip"] for e in s["result"]["equipments"]] == ["SEQ4", "SEQ5", "SEQ6"]

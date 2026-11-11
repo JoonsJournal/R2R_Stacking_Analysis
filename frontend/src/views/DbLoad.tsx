@@ -181,15 +181,20 @@ export default function DbLoad() {
         setPj(s);
         set({ previewSnap: s });
         if (s.result) setPv(s.result); // usable after 예상 시간 계산; the exact roll count follows
-        if (s.status !== 'running') {
+        if (s.status !== 'running' && s.status !== 'cancelling') {
           if (s.status === 'failed' && s.error_info) setPvErr(`${s.error_info.detail} (요청 ID ${s.error_info.request_id})`);
           break;
         }
-        await new Promise((r) => setTimeout(r, 250));
+        await new Promise((r) => setTimeout(r, s.status === 'cancelling' ? 100 : 250));
       }
     } catch (e) { if (my === seq.current) showErr(e); } finally { if (my === seq.current) setBusy(null); }
   };
-  const cancelPreview = () => { if (pj) { seq.current++; api.previewCancel(pj.job_id).catch(() => {}); setBusy(null); setPj({ ...pj, status: 'cancelled' }); } };
+  // E4: "취소 중…" at once (button locked); the poll above goes on until the server says 취소됨 (≤ 3 s)
+  const cancelPreview = () => {
+    if (!pj) return;
+    setPj({ ...pj, status: 'cancelling', cancel: { elapsed_s: 0, waiting_for: 'DB 조회를 멈추는 중', cancel_s: null, forced: false } });
+    api.previewCancel(pj.job_id).catch(() => {});
+  };
   // [다음 1시간 →]: start = this end + 1 s, end = start + 1 h − 1 s, cut at now − lagMinutes() (still being written)
   const next = parseInput(to, true) ? nextHour(to, tz) : null;
   const nextHourGo = () => {
@@ -323,7 +328,17 @@ export default function DbLoad() {
 
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn" disabled={!ready || busy != null || !!periodErr} onClick={() => doPreview()}>{busy === 'preview' ? '미리보기 중…' : '조회 미리보기'}</button>
-        {busy === 'preview' && <button type="button" className="btn sm" onClick={cancelPreview}>취소</button>}
+        {busy === 'preview' && <button type="button" className="btn sm" data-testid="preview-cancel" disabled={pj?.status === 'cancelling'} onClick={cancelPreview}>취소</button>}
+        {pj?.status === 'cancelling' && (
+          <span className="small warn-txt" data-testid="preview-cancelling" role="status">
+            취소 중…(경과 {Math.floor(pj.cancel?.elapsed_s ?? 0)}초) — {pj.cancel?.waiting_for ?? 'DB 조회를 멈추는 중'}
+          </span>
+        )}
+        {pj?.status === 'cancelled' && (
+          <span className="small" data-testid="preview-cancelled">
+            미리보기 취소됨{pj.cancel?.cancel_s != null ? ` · 취소에 ${pj.cancel.cancel_s}초` : ''}{pj.cancel?.forced ? ' · DB 쪽 조회가 잠시 더 돌 수 있음(결과는 쓰지 않음)' : ''}
+          </span>
+        )}
         {pv && (
           <span className="chip" data-testid="db-preview" title={pv.estimate ? `로그인 ${pv.estimate.parts_s.login}s + 집계 ${pv.estimate.parts_s.aggregate}s + 다운로드 ${pv.estimate.parts_s.download}s (${pv.estimate.rows_per_s.toLocaleString()}행/s, ${pv.estimate.rows_per_s_source}) + 계산 ${pv.estimate.parts_s.process ?? 0}s` : undefined}>
             {pv.rows.toLocaleString()}행 · 롤 {pv.n_rolls_exact === false ? '≈' : ''}{pv.n_rolls} · 설비 {pv.n_equips} · {pv.cache ? 'DB ' : ''}약 {mb(pv.est_bytes)}

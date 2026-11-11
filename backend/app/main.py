@@ -644,7 +644,7 @@ async def load_events(job_id: str, request: Request):
 @app.post("/load/{job_id}/cancel")
 def load_cancel(job_id: str):
     job = _job(job_id)
-    job.cancel = True
+    jobmod.jobs.cancel(job)  # E4: running SQL is stopped at once, the job ends within ABANDON_S
     return {"job_id": job_id, "status": job.status}
 
 
