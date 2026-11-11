@@ -1,0 +1,555 @@
+"""In-memory datasets: tables, per-segment layer arrays and pre-aggregates, one View per dataset.
+
+Datasets are shared by everyone who opens the server; *which* dataset a screen shows is the viewer's
+choice, sent with every query (?dataset=<id>). A request selects its View (app.main.use_dataset) and
+`store.data / bf / layers / agg / frame …` then answer for that dataset only — a context variable,
+so two browsers on two datasets never see each other's. Up to MAX_VIEWS datasets stay in memory
+(least recently used dropped, reloaded from disk on the next query). Outside a request (load jobs,
+tests, start-up) the default dataset — the one loaded last, the first-visit default — answers.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from collections import OrderedDict
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from barshape import dataset, decompose, formats, indices, io, pipeline
+
+from . import paths
+
+ROOT = paths.ROOT
+MAX_VIEWS = 4
+
+
+@dataclass
+class Settings:
+    raw_dir: Path = field(default_factory=paths.raw_dir)
+    meta_dir: Path = field(default_factory=paths.meta_dir)
+    datasets_dir: Path = field(default_factory=paths.datasets_dir)
+    incoming_dir: Path = field(default_factory=paths.incoming_dir)
+    n_workers: int | None = None  # None → loader.json
+
+
+@dataclass
+class View:
+    """One dataset in memory."""
+    data: dataset.Data
+    layers: dict = field(default_factory=dict)  # uid -> {column: ndarray}
+    agg: dict = field(default_factory=dict)  # pre-aggregated responses, key -> value
+    lock: threading.RLock = field(default_factory=threading.RLock)
+
+    @classmethod
+    def of(cls, data: dataset.Data) -> View:
+        layers = {}
+        ld = data.layer_disp
+        if len(ld):
+            for uid, g in ld.groupby("uid", sort=False):
+                layers[uid] = {c: g[c].to_numpy() for c in g.columns if c not in ("equip_id", "bar_id", "uid")}
+        return cls(data=data, layers=layers)
+
+    @property
+    def id(self) -> str:
+        return self.data.info["id"]
+
+    def replace(self, data: dataset.Data) -> None:
+        """Same dataset, new grouping (roll correction): bar tables change, layer arrays stay."""
+        self.data = data
+        self.agg = {}
+
+
+_current: ContextVar[View | None] = ContextVar("r2r_view", default=None)
+
+
+@dataclass
+class Store:
+    settings: Settings = field(default_factory=Settings)
+    meta: io.Meta | None = None
+    views: OrderedDict = field(default_factory=OrderedDict)  # id -> View, least recently used first
+    default_id: str | None = None
+    lock: threading.RLock = field(default_factory=threading.RLock)
+
+    # ---------------------------------------------------------------- the dataset of this request
+    @property
+    def view(self) -> View | None:
+        v = _current.get()
+        if v is not None:
+            return v
+        return self.views.get(self.default_id) if self.default_id else None
+
+    @property
+    def data(self) -> dataset.Data | None:
+        v = self.view
+        return v.data if v is not None else None
+
+    @data.setter
+    def data(self, value) -> None:
+        if value is not None:
+            raise ValueError("store.data = <Data> is not supported: use store.put(data)")
+        with self.lock:  # reset (tests): forget every dataset in memory
+            self.views.clear()
+            self.default_id = None
+
+    @property
+    def layers(self) -> dict:
+        v = self.view
+        return v.layers if v is not None else {}
+
+    @property
+    def agg(self) -> dict:
+        v = self.view
+        return v.agg if v is not None else {}
+
+    @agg.setter
+    def agg(self, value: dict) -> None:
+        if self.view is not None:
+            self.view.agg = value
+
+    @property
+    def registry(self) -> dataset.Registry:
+        return dataset.Registry(self.settings.datasets_dir)
+
+    @property
+    def key(self) -> str:
+        d = self.data
+        return d.info["id"] + (d.info.get("cache_key") or "") + (d.info.get("updated") or "") if d else ""
+
+    @property
+    def bf(self) -> pd.DataFrame:
+        if self.data is None and not self.views:
+            self.startup()
+        return self.data.bar_features if self.data is not None else pd.DataFrame()
+
+    # ---------------------------------------------------------------- datasets in memory
+    @contextmanager
+    def using(self, view: View):
+        token = _current.set(view)
+        try:
+            yield view
+        finally:
+            _current.reset(token)
+
+    def select(self, view: View) -> None:
+        """Select a View for the rest of the current context (one request)."""
+        _current.set(view)
+
+    def get(self, ds_id: str) -> View:
+        """The View of a dataset, loaded from disk (and refreshed if its cache key is stale) when not in
+        memory. KeyError for an unknown id."""
+        with self.lock:
+            v = self.views.get(ds_id)
+            if v is not None:
+                self.views.move_to_end(ds_id)
+                return v
+            reg = self.registry
+            if not (reg.path(ds_id) / "dataset.json").exists():
+                raise KeyError(ds_id)
+            meta = self.meta or self.load_meta()
+            data = dataset.load(reg.path(ds_id))
+            fresh = dataset.refresh(data, meta, n_workers=self.settings.n_workers)
+            if fresh is not data:
+                dataset.save(fresh, reg.root)
+            v = self.put(fresh)
+        from . import aggregate  # late: aggregate imports this module
+        with self.using(v):
+            aggregate.precompute()
+        return v
+
+    def put(self, data: dataset.Data) -> View:
+        """Keep (or replace) a dataset in memory; the least recently used one leaves when full."""
+        with self.lock:
+            v = View.of(data)
+            self.views[v.id] = v
+            self.views.move_to_end(v.id)
+            while len(self.views) > MAX_VIEWS:
+                old, _ = self.views.popitem(last=False)
+                if old == self.default_id:
+                    self.default_id = None
+            return v
+
+    def drop(self, ds_id: str) -> None:
+        with self.lock:
+            self.views.pop(ds_id, None)
+            if self.default_id == ds_id:
+                self.default_id = None
+
+    def activate(self, data: dataset.Data) -> View:
+        """Keep a dataset in memory and make it the default (start-up, the dataset loaded last)."""
+        with self.lock:
+            v = self.put(data)
+            self.default_id = v.id
+            return v
+
+    def default(self) -> str | None:
+        """First-visit default: the dataset loaded last (registry), if it still exists."""
+        reg = self.registry
+        ids = {d["id"] for d in reg.list()}
+        if reg.active in ids:
+            return reg.active
+        return next(iter(sorted(ids)), None) if ids else None
+
+    def load_meta(self) -> io.Meta:
+        self.meta = io.load_meta(self.settings.meta_dir)
+        return self.meta
+
+    def startup(self) -> None:
+        """Load the default dataset (recompute if its cache key is stale); bootstrap the synthetic_v0
+        dataset from raw_dir when there is none."""
+        with self.lock:
+            self.load_meta()
+            reg = self.registry
+            if reg.active and (reg.path(reg.active) / "dataset.json").exists():
+                self.views.pop(reg.active, None)
+                v = self.get(reg.active)
+                self.default_id = v.id
+                return
+            if any(True for _ in io.scan_dir(self.settings.raw_dir)):
+                self.scan_raw(force=True)
+                from . import aggregate
+                with self.using(self.views[self.default_id]):
+                    aggregate.precompute()
+
+    def scan_raw(self, force: bool = False) -> dataset.Data:
+        """Legacy: (re)load every synthetic_v0 csv in raw_dir into the dataset named synthetic_v0."""
+        with self.lock:
+            meta = self.meta or self.load_meta()
+            reg = self.registry
+            raw_key = pipeline.cache_key(self.settings.raw_dir, self.settings.meta_dir)
+            existing = next((d for d in reg.list() if d["name"] == "synthetic_v0" and d["format"] == "synthetic_v0"), None)
+            if existing and not force and existing.get("raw_dir_key") == raw_key:
+                if existing["id"] not in self.views:
+                    self.activate(dataset.load(reg.path(existing["id"])))
+                    reg.activate(existing["id"])
+                return self.views[existing["id"]].data
+            raws = [formats.read_path(p) for _, _, p in io.scan_dir(self.settings.raw_dir)]
+            base = dataset.empty("synthetic_v0", "synthetic_v0", existing["id"] if existing else None)
+            data = dataset.ingest(base, raws, meta, n_workers=self.settings.n_workers)
+            data.info["raw_dir_key"] = raw_key
+            dataset.save(data, reg.root)
+            reg.activate(data.info["id"])
+            self.activate(data)
+            return data
+
+    def frame(self, eq: str, product: str | None = None) -> pd.DataFrame:
+        bf = self.bf
+        g = bf[bf.equip_id == eq]
+        if product is not None:
+            g = g[g["product"] == product]
+        return g
+
+    def products(self, eq: str) -> list[str]:
+        g = self.frame(eq)
+        return sorted(g["product"].unique().tolist()) if len(g) else []
+
+    def nominal_for(self, product: str):
+        spec = formats.formats()[self.data.fmt]
+        meta = self.meta or self.load_meta()
+        return meta.nominal_for(product, spec.get("nominal_fallback", "default"))
+
+
+store = Store()
+
+
+def bar_geometry(uid: str) -> dict:
+    """The bar's nominal (DB: camera layout + AB stacking), used cameras (corners first), their design
+    points and the corner columns — the same as the load's analysis (dataset.analyze_segment)."""
+    row = store.bf[store.bf.uid == uid].iloc[0]
+    src = json.loads(row["src"]) if isinstance(row.get("src"), str) and row.get("src") else {}
+    db = src.get("source") == "db"
+    nom = store.nominal_for(row["product"])
+    if db:
+        nom = nom.for_source(src.get("layout"), design_offset=False)
+        if src.get("fp_raw"):
+            nom = nom.with_ab_stack(src.get("stacking"), src.get("ab_stack"))
+    active = [c for c in str(row.get("active_fp") or "").split(",") if c]
+    corners = nom.corner_channels()
+    present = [c for c in corners if c in active]
+    extras = [c for c in active if c not in corners and nom.channel_xy(c) is not None]
+    chans = present + extras
+    return {"row": row, "src": src, "db": db, "nom": nom, "chans": chans, "P": nom.design_points(chans),
+            "corner_cols": [present.index(c) if c in present else None for c in corners],
+            "off": [c for c in (src.get("cam_off") or []) if c not in active]}
+
+
+def _odd(lay: dict) -> np.ndarray:
+    o = lay.get("odd")
+    if o is None or pd.isna(pd.Series(o)).any():
+        return np.asarray(lay["layer_idx"]) % 2 == 1
+    return np.asarray(o, dtype=bool)
+
+
+def _d_all(lay: dict, chans: list[str]) -> np.ndarray:
+    """The stored cleaned Datum (official N) displacements of the used cameras (N, m, 2)."""
+    return np.stack([np.stack([np.asarray(lay[f"d_{c}_x"], float), np.asarray(lay[f"d_{c}_y"], float)], axis=1)
+                     for c in chans], axis=1)
+
+
+@lru_cache(maxsize=1024)
+def bar_layers(uid: str, ref: str, n: int | None, key: str) -> dict:
+    """Datum displacements and their decomposition (D2 2.1). The official N (20) = the stored values of the
+    load (the same numbers ②③ use); another N (④ / ③ exploration) = the same analysis core
+    (pipeline.datum_view) on the stored cleaned displacements. Cached per dataset key."""
+    from barshape import pipeline, reference
+    lay = store.layers[uid]
+    n = reference.datum_n(n)
+    odd = _odd(lay)
+    li = np.asarray(lay["layer_idx"])
+    g = bar_geometry(uid)
+    if n == pipeline.DATUM_N or not all(f"d_{c}_x" in lay for c in g["chans"]):
+        d = np.stack([lay[c] for c in pipeline.L_COLUMNS], axis=1).reshape(-1, 4, 2)
+        out = {"d": d, "params": {c: lay[c] for c in pipeline.LAYER_PARAM_COLUMNS}, "n": pipeline.DATUM_N if n == pipeline.DATUM_N else n,
+               "features": None, "odd": odd}
+        d_all = _d_all(lay, g["chans"]) if all(f"d_{c}_x" in lay for c in g["chans"]) else None
+    else:
+        d_all, d, params, feats = pipeline.datum_view(li, _d_all(lay, g["chans"]), odd, g["nom"], g["P"], g["corner_cols"], n)
+        out = {"d": d, "params": params, "n": n, "features": feats, "odd": odd}
+    out["d_all"] = d_all
+    out["datum"] = _datum_info(g, lay, d_all, li, odd, n)
+    return out
+
+
+@lru_cache(maxsize=4096)
+def bar_params(uid: str, n: int | None, key: str) -> dict:
+    """The layer values of bar_layers alone (③ layer heatmap): the stored ones at the official N, else
+    pipeline.datum_view without the bar indices."""
+    from barshape import pipeline, reference
+    lay = store.layers[uid]
+    n = reference.datum_n(n)
+    g = bar_geometry(uid)
+    if n == pipeline.DATUM_N or not all(f"d_{c}_x" in lay for c in g["chans"]):
+        return {c: lay[c] for c in pipeline.LAYER_PARAM_COLUMNS}
+    return pipeline.datum_view(np.asarray(lay["layer_idx"]), _d_all(lay, g["chans"]), _odd(lay), g["nom"], g["P"],
+                               g["corner_cols"], n, with_features=False)[2]
+
+
+def _datum_info(g: dict, lay: dict, d_all: np.ndarray | None, li: np.ndarray, odd: np.ndarray, n: int) -> dict:
+    """Layers behind the Datum, '기준 불안정' and the deviation from the design stagger (first N layers):
+    the load's deviation at N = 20 (bar_features datum_dev_*) moved by the N's own per-parity means."""
+    from barshape import pipeline, reference
+    first = li <= n
+    no, ne = int((first & odd).sum()), int((first & ~odd).sum())
+    src, nom = g["src"], g["nom"]
+    design = src.get("stacking") in ("Y", "X") if g["db"] else bool(np.any(nom.parity_even) or np.any(nom.parity_odd))
+    dev = None
+    row = g["row"]
+    if design and "datum_dev_l1_x" in row and pd.notna(row.get("datum_dev_l1_x")):
+        dev = np.array([[row[f"datum_dev_l{i}_{ax}"] for ax in "xy"] for i in range(1, 5)], dtype=float)
+        if n != pipeline.DATUM_N and d_all is not None:
+            d4 = np.stack([lay[c] for c in pipeline.L_COLUMNS], axis=1).reshape(-1, 4, 2)
+            mo, me, _, _ = reference.datum_parts(d4, li, n, odd)
+            dev = dev + (me - mo)[0]
+    half = n // 2
+    return {"n": n, "odd": no, "even": ne, "unstable": no < half or ne < half,
+            "deviation_um": None if dev is None else [[round(float(v), 3) for v in c] for c in dev],
+            "deviation_mean_um": None if dev is None else [round(float(np.nanmean(dev[:, 0])), 3),
+                                                          round(float(np.nanmean(dev[:, 1])), 3)]}
+
+
+@lru_cache(maxsize=256)
+def bar_margin(uid: str, key: str) -> dict | None:
+    """DB bars: the company's margin rates per point and layer next to ours (the analysis core, official N = 20,
+    this segment's rows — layer_disp), MARGIN, GRADE (ours A–D), 'outside', the design L / W and the A / B / C
+    limits. None for file bars or datasets without the DB margin columns."""
+    lt = store.data.layers if store.data is not None else None
+    lay = store.layers.get(uid)
+    if lt is None or lay is None or "l_margin1" not in lt or "l_calc1" not in lay:
+        return None
+    g = lt[lt["uid"] == uid].sort_values("layer_idx")
+    if g.empty or not g["l_margin1"].notna().any():
+        return None
+    li = np.asarray(lay["layer_idx"])
+    g = g.set_index("layer_idx").reindex(li)
+    col = lambda c: pd.to_numeric(g[c], errors="coerce").to_numpy(float) if c in g else np.full(len(li), np.nan)  # noqa: E731
+    calc = lambda c: np.asarray(lay[c], dtype=float) if c in lay else np.full(len(li), np.nan)  # noqa: E731
+    pts = [i for i in range(1, 7) if np.isfinite(col(f"l_margin{i}")).any() or np.isfinite(calc(f"l_calc{i}")).any()]
+    out = {"layer_idx": li, "points": [f"FP{i}" for i in pts]}
+    for k, c, f in (("l_db", "l_margin", col), ("w_db", "w_margin", col), ("l_calc", "l_calc", calc), ("w_calc", "w_calc", calc)):
+        out[k] = np.stack([f(f"{c}{i}") for i in pts], axis=1) if pts else np.zeros((len(li), 0))
+    for k, c, f in (("margin_db", "margin", col), ("margin_calc", "margin_calc", calc), ("grade_calc", "grade_calc", calc),
+                    ("L_um", "l_margin", col), ("W_um", "w_margin", col), ("A", "grade_a", col), ("B", "grade_b", col),
+                    ("C", "grade_c", col)):
+        out[k] = f(c)
+    out["outside"] = np.asarray(lay["outside"], dtype=float) if "outside" in lay else np.full(len(li), np.nan)
+    return out
+
+
+@lru_cache(maxsize=256)
+def bar_cams(uid: str, n: int | None, key: str) -> dict | None:
+    """Per camera (all used ones + a camera OFF for the whole bar), per layer (D2 2.3):
+      actual = the FP value as in the DB / file (rc5 DB datasets store it as is; older ones carry the AB
+               correction — 'needs reload')
+      d      = the analysis core's cleaned Datum displacement (official N, or the exploration N) — the same
+               numbers as the corners and the indices
+      datum  = per parity, the mean of (actual − d) over that parity's layers without an outlier
+      l_pct / w_pct = our margin rates (official N = 20 always — the company's definition)
+    An OFF camera: actual only. None when the bar has no layer rows."""
+    from barshape import reference
+    lt = store.data.layers if store.data is not None else None
+    lay = store.layers.get(uid)
+    if lt is None or lay is None:
+        return None
+    g = bar_geometry(uid)
+    li = np.asarray(lay["layer_idx"])
+    raw = lt[lt["uid"] == uid].set_index("layer_idx").reindex(li)
+    chans = [c for c in g["chans"] if f"{c}_x" in raw] + [c for c in g["off"] if f"{c}_x" in raw]
+    if not g["chans"]:
+        return None
+    n = reference.datum_n(n)
+    base = bar_layers(uid, "datum", n, key)
+    d_all = base.get("d_all")
+    odd = base["odd"]
+    clean = np.asarray(lay.get("outlier_corner", np.full(len(li), -1))) < 0
+    mg = bar_margin(uid, key)
+    fp, d, dat_o, dat_e, off, lp, wp = [], [], [], [], [], [], []
+    for c in chans:
+        a = raw[[f"{c}_x", f"{c}_y"]].to_numpy(float)
+        fp.append(a)
+        is_off = c not in g["chans"]
+        off.append(is_off)
+        if is_off or d_all is None:
+            d.append(np.full_like(a, np.nan))
+            dat_o.append([np.nan, np.nan]), dat_e.append([np.nan, np.nan])
+        else:
+            dj = d_all[:, g["chans"].index(c)]
+            d.append(dj)
+            base_ = a - dj
+            for par, acc in ((odd, dat_o), (~odd, dat_e)):
+                m = par & clean & np.isfinite(base_).all(axis=1)
+                acc.append(base_[m].mean(axis=0).tolist() if m.any() else [np.nan, np.nan])
+        j = mg["points"].index(c) if mg is not None and c in mg["points"] else -1
+        lp.append(mg["l_calc"][:, j] if j >= 0 and not is_off else np.full(len(li), np.nan))
+        wp.append(mg["w_calc"][:, j] if j >= 0 and not is_off else np.full(len(li), np.nan))
+    nom = g["nom"]
+    return {"layer_idx": li, "odd": odd, "channels": chans, "off": off,
+            "corner": [nom.channels.get(c) if nom.channels.get(c) in ("TL", "TR", "BR", "BL") else "mid" for c in chans],
+            "design_xy": [(nom.channel_xy(c).tolist() if nom.channel_xy(c) is not None else [0.0, 0.0]) for c in chans],
+            "actual": np.stack(fp, axis=1), "d": np.stack(d, axis=1),
+            "datum_odd": np.array(dat_o, dtype=float), "datum_even": np.array(dat_e, dtype=float), "n": n,
+            "fp_raw": bool(g["src"].get("fp_raw")) or not g["db"],
+            "variant": (g["src"].get("stacking") if g["src"].get("stacking") in ("Y", "X") else g["row"].get("margin_variant"))
+            if mg is not None else None,
+            "l_pct": np.stack(lp, axis=1) if mg is not None else None, "w_pct": np.stack(wp, axis=1) if mg is not None else None}
+
+
+PREFIX_STEPS = 150  # prefixes evaluated per bar (every ⌈n / 150⌉ layers + the last)
+PREFIX_MIN = 10  # fewer layers: no value
+
+
+@lru_cache(maxsize=128)
+def bar_prefix(uid: str, n: int | None, key: str) -> dict:
+    """④ playback: the indices of the first k layers with the same estimators as the static cards
+    (indices.card_indices / overlap_prefixes on the Datum values, the odd column) — at the last layer the
+    stored / static values. k = every ⌈n_layers / 150⌉ layers and the last."""
+    from barshape import indices
+    base = bar_layers(uid, "datum", n, key)
+    lay = store.layers[uid]
+    g = bar_geometry(uid)
+    li = np.asarray(lay["layer_idx"])
+    nl = len(li)
+    step = max(1, -(-nl // PREFIX_STEPS))
+    ks = sorted({*range(PREFIX_MIN, nl + 1, step), nl}) if nl >= PREFIX_MIN else []
+    keys = ("tilt_um_per_layer", "bow_um", "scale_profile_um")
+    out = {"k": [int(k) for k in ks], **{k: [] for k in keys}}
+    nom = g["nom"]
+    params = {c: np.asarray(base["params"][c]) for c in ("tx", "ty", "dx", "dy")}
+    for k in ks:  # the static cards' fits without SE / CI / label (indices.card_indices)
+        f = indices.card_indices(li[:k], {c: v[:k] for c, v in params.items()}, base["odd"][:k])
+        for c in keys:
+            out[c].append(float(f[c]) if np.isfinite(f[c]) else None)
+    out["overlap_loss_um"] = indices.overlap_prefixes(np.asarray(base["d"]), nom.a, nom.b, ks)
+    return out
+
+
+@lru_cache(maxsize=256)
+def bar_detail(uid: str, ref: str, n: int | None, key: str) -> dict:
+    """bar_layers + every index: the official N = the stored row (the same as ②③); another N = the analysis
+    core's indices for that N. The parity offset error is always the common reference's (stored)."""
+    lay = store.layers[uid]
+    base = bar_layers(uid, ref, n, key)
+    row = store.bf[store.bf.uid == uid].iloc[0]
+    return {"layer_idx": lay["layer_idx"], "outlier_corner": lay["outlier_corner"], "grade": lay.get("grade"),
+            "odd": base["odd"], "n": base["n"], "params": base["params"], "d": base["d"],
+            "features": base["features"] if base["features"] is not None else row, "datum": base["datum"]}
+
+
+SKIP = {"equip_id", "bar_id", "roll_id", "epoch_id", "shape_label", "shape_kinds", "weak_kinds", "quality",
+        "margin_drops", "margin_cause_status", "margin_cause_layer", "margin_decisive", "margin_factors", "margin_main_factor",
+        "measurement_suspect", "flags", "channels", "uid", "label", "status", "product", "source", "content_hash",
+        "identity", "file_ts", "start_time", "end_time", "pos", "encoding", "time_format", "active_fp", "nominal",
+        "diff__kinds"}
+PREFIXES = ("r0_", "odd__", "even__", "diff__", "b_rel_fp")
+
+
+def _jsonable(v):
+    # pd.NA / NaT: a merge concatenates bar tables, and a bool column with gaps becomes a nullable one
+    if v is None or v is pd.NA or v is pd.NaT or (isinstance(v, float) and not np.isfinite(v)):
+        return None
+    if isinstance(v, (bool, np.bool_)):
+        return bool(v)
+    if isinstance(v, (int, float, np.number)):
+        f = float(v)
+        return f if np.isfinite(f) else None
+    if isinstance(v, pd.Timestamp):
+        return v.isoformat()
+    return v
+
+
+def feature_dict(row: pd.Series, mode: str = "all") -> dict:
+    """Index values for one bar. mode odd/even returns that subset's indices under the plain names."""
+    out = {}
+    if mode in ("odd", "even"):
+        pre = f"{mode}__"
+        for k, v in row.items():
+            if k.startswith(pre):
+                out[k[len(pre):]] = _jsonable(v)
+        return out
+    for k, v in row.items():
+        if k in SKIP or k.startswith(PREFIXES):
+            continue
+        out[k] = _jsonable(v)
+    return out
+
+
+def diff_dict(row: pd.Series) -> dict:
+    return {k[len("diff__"):]: _jsonable(v) for k, v in row.items() if k.startswith("diff__")}
+
+
+def threshold_config() -> dict:
+    return indices.thresholds()
+
+
+@lru_cache(maxsize=256)
+def bar_margin_cause(uid: str, layer: int | None, key: str) -> dict | None:
+    """④ 원인 패널 (PLAN A3–A6, A9, A10, F1, F3): barshape.cause.analyze on the bar's stored arrays — the
+    margin's own displacement (the FP as stored minus the company Datum of its parity, the same numbers as our
+    margin rates), the layer decomposition of the analysis core and each camera's normalised design position.
+    None for a bar without our margin (file bars); status 'no_margin' when layers 1…20 are not in the dataset."""
+    from barshape import cause, decompose, margin
+    mg = bar_margin(uid, key)
+    cams = bar_cams(uid, None, key)
+    if mg is None or cams is None or cams.get("l_pct") is None:
+        return None
+    g = bar_geometry(uid)
+    li = np.asarray(cams["layer_idx"])
+    odd = np.asarray(cams["odd"], dtype=bool)
+    actual = np.asarray(cams["actual"], dtype=float)
+    on = ~np.asarray(cams["off"], dtype=bool)
+    enable = np.isfinite(actual).all(axis=2) & on[None, :]
+    dat = margin.datum(actual, odd, li, enable)
+    d = actual - np.where(odd[:, None, None], dat[0][None], dat[1][None])
+    P = np.asarray(g["P"], dtype=float)
+    ax, by = decompose.half_extent(P)
+    xi = np.array([(P[g["chans"].index(c)] / [ax, by]) if c in g["chans"] else [np.nan, np.nan] for c in cams["channels"]])
+    base = bar_layers(uid, "datum", None, key)
+    lay = store.layers.get(uid) or {}
+    dbg = pd.to_numeric(pd.Series(lay.get("grade", np.full(len(li), np.nan))), errors="coerce").to_numpy(float)
+    return cause.analyze(li, odd, d, cams["l_pct"], cams["w_pct"], mg["L_um"], mg["W_um"], mg["A"], mg["B"], mg["C"],
+                         cams["variant"] or "Y", base["params"], xi, db_grade=dbg, points=list(cams["channels"]), layer=layer)

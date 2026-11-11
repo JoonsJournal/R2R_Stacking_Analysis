@@ -1,0 +1,26 @@
+{
+  "_comment": "Display settings shared by ② ③ ④ (app level, not part of the engine cache key; GET /settings). Not equipment limits — recalibrate on real data. metrics: ③ matrix / ② timeline / ③ cards per bar index — caution / warning = the 한계값 lines and colours ('abs': compare |value|, 'lower': lower is worse, colours inverted), fixed = the colour range of [색 범위: 고정] (a diverging view uses ± the larger end). layers: per-layer values — ③ layer heatmap and ④ 3D colour; sequential 0…max, diverging −max…+max; grade / margin: lib/grade colours (D2 2.4), no range.",
+  "quality_weights": {"A": 100, "B": 75, "C": 50, "D": 25, "E": 0, "_note": "[결정필요: 회사 기준 가중치] bar 품질 점수 = Σ 가중치 × 층 등급 비율 (PLAN 5.9, app/quality.py)"},
+  "metrics": {
+    "Tilt": {"caution": 5, "warning": 12, "fixed": [0, 15]},
+    "Bow": {"caution": 2, "warning": 5, "fixed": [0, 6.25]},
+    "Zigzag": {"caution": 0.15, "warning": 0.5, "fixed": [0, 0.625]},
+    "Scale": {"caution": 2, "warning": 4, "abs": true, "fixed": [-5, 5]},
+    "Twist": {"caution": 0.5, "warning": 1.0, "abs": true, "fixed": [-1.25, 1.25]},
+    "Periodicity": {"caution": 1.5, "warning": 2.5, "fixed": [0, 3.125]},
+    "Overlap": {"caution": 5, "warning": 10, "fixed": [0, 12.5]},
+    "Envelope": {"caution": 1.3, "warning": 2.0, "fixed": [0, 2.5]},
+    "BSI": {"caution": 0.5, "warning": 1.0, "fixed": [0, 1.25]},
+    "Placement": {"caution": 10, "warning": 20, "fixed": [0, 25]}
+  },
+  "layers": {
+    "tx": {"label": "t_x (MD)", "unit": "µm", "kind": "diverging", "max": 10},
+    "ty": {"label": "t_y (CD)", "unit": "µm", "kind": "diverging", "max": 10},
+    "t": {"label": "중심 이동 |t|", "unit": "µm", "kind": "sequential", "max": 10},
+    "s": {"label": "간격 변화 Δ̄", "unit": "µm", "kind": "diverging", "max": 5},
+    "rot": {"label": "회전 변위", "unit": "µm", "kind": "diverging", "max": 5},
+    "residual": {"label": "분해 잔차", "unit": "µm", "kind": "sequential", "max": 5},
+    "grade": {"label": "층 등급", "unit": "", "kind": "grade", "max": 5},
+    "margin_min": {"label": "min 마진율 (%)", "unit": "%", "kind": "margin", "max": 100}
+  }
+}
