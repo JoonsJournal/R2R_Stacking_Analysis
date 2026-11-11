@@ -511,19 +511,22 @@ const Axes = memo(function Axes({ ext, mode }: { ext: [number, number]; mode: Ax
   );
 });
 
-/** ━ 10 µm (PLAN I5): a real-µm length on the floor in front of the frame, drawn at the deviation
- *  magnification — the display square is not to scale, the ruler tells how large the deviations are. */
-const Ruler = memo(function Ruler({ ext, widthUm, X }: { ext: [number, number]; widthUm: number; X: number }) {
+/** ━ 10 µm (PLAN I5): a real-µm length along MD on the back edge just above the stack top (clear of the
+ *  legend and the floor marks in every preset), drawn at the deviation magnification — the display square
+ *  is not to scale, the ruler tells how large the deviations are. */
+const Ruler = memo(function Ruler({ ext, widthUm, X, top }: { ext: [number, number]; widthUm: number; X: number; top: number }) {
   const um = rulerUm(X, widthUm);
   const len = (um * X) / 1000; // scene mm
-  const z = ext[1] + 1.2 + 0.3 * Math.max(ext[0], ext[1], 1);
-  const x0 = ext[0] + 1.2 - len;
+  const z = -ext[1];
+  const y = top * 1.03;
+  const x0 = ext[0] - len;
+  const t = 0.04 * Math.max(ext[0], 1);
   return (
     <group>
-      <Line points={[[x0, 0, z], [x0 + len, 0, z]]} color="#3A4250" lineWidth={2} />
-      <Line points={[[x0, 0, z - 0.15], [x0, 0, z + 0.15]]} color="#3A4250" lineWidth={2} />
-      <Line points={[[x0 + len, 0, z - 0.15], [x0 + len, 0, z + 0.15]]} color="#3A4250" lineWidth={2} />
-      <Html position={[x0 + len / 2, 0, z]} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+      <Line points={[[x0, y, z], [x0 + len, y, z]]} color="#3A4250" lineWidth={2} />
+      <Line points={[[x0, y - t, z], [x0, y + t, z]]} color="#3A4250" lineWidth={2} />
+      <Line points={[[x0 + len, y - t, z], [x0 + len, y + t, z]]} color="#3A4250" lineWidth={2} />
+      <Html position={[x0 + len / 2, y + 3 * t, z]} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
         <span className="ruler-label" data-testid="ruler" data-um={um} data-len-mm={len.toFixed(4)}>{fmtUm(um)}</span>
       </Html>
     </group>
@@ -620,7 +623,7 @@ export default function Bar3D(props: Props & { mini?: boolean }) {
       <Stack {...props} plan={plan} h={h} />
       <Ghost arms={arms} H={H} />
       {!props.mini && <Axes ext={ext} mode={axesMode} />}
-      {!props.mini && <Ruler ext={ext} widthUm={armWidthUm} X={exaggeration} />}
+      {!props.mini && <Ruler ext={ext} widthUm={armWidthUm} X={exaggeration} top={H} />}
       {!props.mini && <GizmoIfRoom />}
       <OrbitControls key={persp ? 'ctl-p' : 'ctl-o'} ref={controls} enableDamping={!props.mini} makeDefault />
       <FitRig key={persp ? 'fp' : 'fo'} pts={pts} controls={controls} nonce={nonce} onYMap={props.onYMap} yAxis={yAxis} padPx={props.padPx} />

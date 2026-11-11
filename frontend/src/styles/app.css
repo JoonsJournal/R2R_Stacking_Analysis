@@ -352,3 +352,11 @@ table.cam-tbl .dim { color: var(--muted); }
 .bar-head { min-height: 26px; }
 .bar-tools, .bar-ctl { row-gap: 4px; }
 .viewport .overlay.bl .badge { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* v0.6 grade quality (PLAN H3·H4·H12): one legend, the equipment's grade distribution next to its name */
+.grade-legend { gap: 8px; }
+.grade-legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.tl-label .tl-name { flex: 0 0 auto; min-width: 46px; overflow: hidden; text-overflow: ellipsis; }
+.tl-label .grade-dist { margin-left: auto; padding-right: 6px; font-weight: 400; }
+.chip.info { background: var(--accent-soft, #E8F1FD); border: 1px solid var(--accent, #2F6FDE); gap: 6px; display: inline-flex; align-items: center; }
+.ruler-label { font-size: 11px; font-weight: 600; color: #3A4250; background: rgba(255,255,255,.85); padding: 0 3px; border-radius: 3px; white-space: nowrap; }
