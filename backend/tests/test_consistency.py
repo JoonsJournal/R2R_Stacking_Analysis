@@ -6,6 +6,7 @@ every view, so for a bar / roll / layer:
   (b) roll mean Tilt:         ② timeline = ③ right-hand bar = ③ summary (mean of the cells) = mean of the ④ cards
   (c) margin rate · GRADE:    ④ layer detail (ours) = ④ camera table = ③ heatmap (margin_min / grade) and the badge
   (d) playback:               the last prefix of /bar/prefix = the static cards
+  (e) final grade · C 이하:   ② timeline roll / equipment distribution = ③ matrix row = the ④ final grades (v0.6)
 Internal values agree to 1e-9; API values to their display rounding. Run on the seeded DB (all 3 days:
 4 / 5 / 6 cameras, FP2 OFF for a whole bar, FP4 OFF for 10 layers, Y and X stacking) and, when it is
 seeded (make db-seed-scale), on half an hour of the company-scale table (bars without stacking too) —
@@ -138,6 +139,48 @@ def test_roll_means_are_the_same_on_every_screen(client):
             assert float(np.mean(cards)) == pytest.approx(r["mean"], abs=1e-9)
             checked += 1
     assert checked >= 4
+
+
+def test_final_grade_and_c_share_are_the_same_on_every_screen(client):
+    """(e) PLAN H1·H2: ② timeline roll grade distribution = ③ matrix roll distribution = the ④ final grades of its
+    bars; ③ cell final grade = ④; C-or-worse share alike; the equipment distribution = the sum of its rolls."""
+    c, ds, src = client
+    tl = c.get(f"/timeline?dataset={ds}&metric=final_grade").json()
+    checked = 0
+    for e in tl["equipments"]:
+        if checked >= LIMIT[src] * 3:
+            break
+        eq = e["equip_id"]
+        tot = {g: sum(r["grade_dist"]["counts"][g] for r in e["rolls"]) for g in "ABCDE"}
+        assert e["grade_dist"]["counts"] == tot, eq
+        m = c.get(f"/equipments/{eq}/matrix?dataset={ds}&metric=final_grade").json()
+        for r in e["rolls"]:
+            if checked >= LIMIT[src] * 3 or not r["grade_dist"]["n"]:
+                continue
+            ri = next((i for i, x in enumerate(m["rows"]) if str(x["roll_id"]) == str(r["roll_id"])), None)
+            if ri is None:  # another model's roll on this equipment (the matrix shows one model)
+                continue
+            row = m["rows"][ri]
+            assert row["grade_dist"]["counts"] == r["grade_dist"]["counts"], (eq, r["roll_id"])
+            assert row["grade_dist"]["p_le_c"] == r["grade_dist"]["p_le_c"]
+            idx = [i for i in range(len(m["cells"]["uid"])) if m["cells"]["row"][i] == ri and not m["cells"]["flags"][i] & 1]
+            finals = []
+            for i in idx:
+                resp = c.get("/bar", params={"dataset": ds, "uid": m["cells"]["uid"][i]})
+                if resp.status_code == 409:  # ④ cannot open a bar without indices (e.g. no layers 1…): its grade still counts
+                    q = {"final_grade": m["cells"]["final_grade"][i]}
+                else:
+                    q = resp.json()["grade_quality"]
+                assert m["cells"]["final_grade"][i] == q.get("final_grade"), m["cells"]["uid"][i]
+                if q.get("final_grade"):
+                    finals.append(q["final_grade"])
+                    assert m["cells"]["value"][i] == "ABCDE".index(q["final_grade"]) + 1
+            assert {g: finals.count(g) for g in "ABCDE"} == r["grade_dist"]["counts"]
+            if finals:
+                le_c = sum(f in "CDE" for f in finals) / len(finals)
+                assert r["mean"] == pytest.approx(100 * le_c, abs=0.01)  # the roll colour of ② = C-or-worse share
+            checked += 1
+    assert checked >= 3
 
 
 def test_margin_and_grade_are_the_same_on_every_screen(client):

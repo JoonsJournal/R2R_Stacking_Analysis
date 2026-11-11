@@ -1,5 +1,6 @@
 {
   "_comment": "Display settings shared by ② ③ ④ (app level, not part of the engine cache key; GET /settings). Not equipment limits — recalibrate on real data. metrics: ③ matrix / ② timeline / ③ cards per bar index — caution / warning = the 한계값 lines and colours ('abs': compare |value|, 'lower': lower is worse, colours inverted), fixed = the colour range of [색 범위: 고정] (a diverging view uses ± the larger end). layers: per-layer values — ③ layer heatmap and ④ 3D colour; sequential 0…max, diverging −max…+max; grade / margin: lib/grade colours (D2 2.4), no range.",
+  "quality_weights": {"A": 100, "B": 75, "C": 50, "D": 25, "E": 0, "_note": "[결정필요: 회사 기준 가중치] bar 품질 점수 = Σ 가중치 × 층 등급 비율 (PLAN 5.9, app/quality.py)"},
   "metrics": {
     "Tilt": {"caution": 5, "warning": 12, "fixed": [0, 15]},
     "Bow": {"caution": 2, "warning": 5, "fixed": [0, 6.25]},

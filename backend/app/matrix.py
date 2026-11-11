@@ -24,13 +24,22 @@ from scipy import stats as sstats
 from barshape import dataset, indices, rolls
 
 from . import aggregate as agg
+from . import quality
 from .store import store
 
 SETTINGS_PATH = Path(__file__).with_name("roll_matrix.json")
 
 # name -> column, scale, unit, kind (categorical | sequential | diverging), Korean label, t column,
 # practical-floor key in thresholds.json labels, magnitude (|value|)
+# group: 품질 (PLAN H5, app/quality.py — stored layer grades, independent of the engine key) / 형상 (the rest)
 MATRIX_METRICS: dict[str, dict] = {
+    "final_grade": dict(col="final", kind="grade", label="최종 등급", unit="", quality=True),
+    "quality_score": dict(col="score", kind="sequential", label="품질 점수", unit="점", quality=True, lower=True),
+    "r_A": dict(col="r_A", scale=100.0, kind="sequential", label="A 층 비율", unit="%", quality=True, lower=True),
+    "r_le_b": dict(col="r_le_b", scale=100.0, kind="sequential", label="B 이하 층 비율", unit="%", quality=True),
+    "r_le_c": dict(col="r_le_c", scale=100.0, kind="sequential", label="C 이하 층 비율", unit="%", quality=True),
+    "r_D": dict(col="r_D", scale=100.0, kind="sequential", label="D 층 비율", unit="%", quality=True),
+    "first_drop": dict(col="first_drop", kind="sequential", label="첫 등급 하락 층", unit="층", quality=True, lower=True),
     "Tilt": dict(col="tilt_um_per_layer", scale=100.0, unit="µm/100층", kind="sequential", label="Tilt 크기 |g|",
                  floor="tilt_um_per_100"),
     "Shape": dict(col="shape_label", kind="categorical", label="형상 유형", unit=""),
@@ -116,6 +125,7 @@ def cell_table(eq: str, product: str, metric: str, col_mode: str) -> dict:
         return store.agg[key]
     spec = MATRIX_METRICS[metric]
     th = indices.thresholds()["labels"]
+    qt = quality.bar_quality() if spec.get("quality") else None
     g = agg.ordered(eq, product)
     ng_own_cell = col_mode == "cum" and bool(cfg["count_ng_layers_as_consumed"])
     rows, cells, aborted = [], [], []
@@ -149,6 +159,11 @@ def cell_table(eq: str, product: str, metric: str, col_mode: str) -> dict:
             if spec["kind"] == "categorical" or is_ng:
                 v = lo = hi = np.nan
                 sig = -1
+            elif spec.get("quality"):
+                x = qt.at[r.uid, spec["col"]] if r.uid in qt.index else np.nan
+                v = float(x) * spec.get("scale", 1.0) if x is not None and pd.notna(x) else np.nan
+                lo = hi = np.nan
+                sig = -1
             else:
                 v, lo, hi = _value_ci(spec, r)
                 sig = _sig(spec, metric, r, th) if np.isfinite(v) else -1
@@ -175,6 +190,21 @@ def cell_table(eq: str, product: str, metric: str, col_mode: str) -> dict:
     out = {"rows": rows, "cells": df, "aborted": aborted, "pitch_mm": pitch, "g": g}
     store.agg[key] = out
     return out
+
+
+def _cell_grades(uids: pd.Series) -> dict:
+    """Per cell (PLAN H5·H6): the bar's final grade letter and its layer-grade shares [A, B, C, D, E] (null = none)."""
+    q = quality.bar_quality()
+    fin, ratio = [], []
+    for u in uids:
+        if u in q.index:
+            r = q.loc[u]
+            fin.append(quality.grade_letter(r["final"]))
+            ratio.append([round(float(r[f"r_{g}"]), 4) for g in quality.GRADES])
+        else:
+            fin.append(None)
+            ratio.append(None)
+    return {"final_grade": fin, "grade_ratio": ratio}
 
 
 def _mean_ci(v: np.ndarray) -> tuple[float | None, float | None, float | None]:
@@ -299,6 +329,7 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
         info["n"] = int(np.isfinite(cu["value"]).sum()) if num else int(len(cu))
         info["mean"], info["ci_lo"], info["ci_hi"] = _mean_ci(cu["value"].to_numpy(float)) if num else (None, None, None)
         info["label_counts"] = {k: int(v) for k, v in cu["shape"].value_counts().items()}
+        info["grade_dist"] = quality.distribution(c["uid"], ["ng" if f & NG else "valid" for f in c["flags"]])  # H7
         rows.append(info)
     # column-mean profile across displayed rolls: one value per roll and bin, then mean ± t CI over rolls
     profile = []
@@ -339,7 +370,8 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
             "hi": [agg._f(v) for v in d["hi"]], "sig": d["sig"].astype(int).tolist(), "shape": d["shape"].tolist(),
             "flags": d["flags"].astype(int).tolist(), "n_layers": d["n_layers"].astype(int).tolist(),
             "ref_layers": [agg._f(v) for v in d["ref_layers"]], "aborted": d["aborted"].astype(int).tolist(),
-            "use": d["use"].astype(bool).tolist(), "epoch_id": d["epoch_id"].astype(str).tolist()},
+            "use": d["use"].astype(bool).tolist(), "epoch_id": d["epoch_id"].astype(str).tolist(),
+            **_cell_grades(d["uid"])},
         "aborted": tab["aborted"],
         "profile": profile,
         "ranges": {"auto": _pct(d.loc[d["use"], "value"].to_numpy(float)) if num else None,

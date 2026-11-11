@@ -14,6 +14,7 @@ import pandas as pd
 from barshape import indices, pooling
 from barshape.dbsource import timing
 
+from . import quality
 from .store import store
 
 # Ribbon metrics: name -> (bar_features column, scale, unit)
@@ -28,6 +29,15 @@ METRICS = {
     "Envelope": ("envelope_rms_um", 1.0, "µm"),
     "BSI": ("bsi", 1.0, ""),
     "Placement": ("b_rel_norm_um", 1.0, "µm"),
+}
+# ② quality colour indices (PLAN H3, 5.9): name -> (roll distribution key, scale, unit). "final_grade" colours each
+# bar by its final grade (stripes); zoomed out a roll takes the colour of its share of C-or-worse bars.
+QUALITY_METRICS = {
+    "final_grade": ("p_le_c", 100.0, "%"),
+    "le_c": ("p_le_c", 100.0, "%"),
+    "d_bars": ("p_d", 100.0, "%"),
+    "a_bars": ("p_a", 100.0, "%"),
+    "score": ("score", 1.0, "점"),
 }
 # Ribbon metrics backed by a t statistic → label kinds (two-tier significance)
 METRIC_KINDS = {"Tilt": {"tilt"}, "Bow": {"bow"}, "Scale": {"waist", "barrel"}, "Twist": {"twist"},
@@ -226,11 +236,12 @@ def timeline(metric: str = "Tilt") -> dict:
 GAP_MARK_S = 15 * 60  # a pause between two bars longer than this is drawn as a pale stretch (② 롤 막대)
 
 
-def bar_marks(bf: pd.DataFrame) -> dict:
+def bar_marks(bf: pd.DataFrame, grade_of: dict | None = None) -> dict:
     """The bars inside every roll bar, in one pass: (equip_id, product, roll_id) → {bars, gaps} in whole
     seconds from the roll's first bar start (kept small: 290 rolls · 4,705 bars a day at 부산).
     bars = [[start, end], …] in time order, a third item [restart, …] when the bar was restarted (its later
-    segments' starts); gaps = [[from, to], …] pauses between bars longer than GAP_MARK_S."""
+    segments' starts); gaps = [[from, to], …] pauses between bars longer than GAP_MARK_S. With grade_of
+    (content_hash → final grade letter), grades = [letter | None, …] aligned with bars (② 등급 줄무늬)."""
     keys = ["equip_id", "product", "roll_id"]
     if bf.empty or "content_hash" not in bf:
         return {}
@@ -257,13 +268,27 @@ def bar_marks(bf: pd.DataFrame) -> dict:
                 gaps.append([end, x[0]])
             end = x[1] if end is None else max(end, x[1])
         out[tuple(str(v) for v in k)] = {"bars": bars, "gaps": gaps}
+        if grade_of is not None:
+            out[tuple(str(v) for v in k)]["grades"] = [grade_of.get(h) for h in g["content_hash"]]
     return out
 
 
+def _grade_of_hash(bf: pd.DataFrame) -> dict:
+    """content_hash → the final grade letter of the bar's last segment (② stripes)."""
+    if bf.empty or "content_hash" not in bf:
+        return {}
+    q = quality.bar_quality()
+    order = ["content_hash", "seg_no"] if "seg_no" in bf else ["content_hash"]
+    last = bf.sort_values(order).groupby("content_hash", sort=False)["uid"].last()
+    fin = q["final"] if len(q) else pd.Series(dtype=float)
+    return {h: quality.grade_letter(fin.get(u)) for h, u in last.items()}
+
+
 def _timeline(metric: str) -> dict:
-    col, scale, unit = METRICS[metric]
+    qm = QUALITY_METRICS.get(metric)
+    col, scale, unit = (None, qm[1], qm[2]) if qm else METRICS[metric]
     bf = store.bf
-    marks = bar_marks(bf)
+    marks = bar_marks(bf, _grade_of_hash(bf))
     out = []
     for eq, ge in bf.groupby("equip_id", sort=True):
         rolls_ = []
@@ -271,7 +296,12 @@ def _timeline(metric: str) -> dict:
             st = pd.to_datetime(h["start_time"]).dropna()
             en = pd.to_datetime(h["end_time"]).dropna()
             valid = h[(h["status"] == "valid") & h["usable"].astype(bool)]
-            vals = pd.to_numeric(valid[col], errors="coerce").dropna() * scale if col in valid else pd.Series(dtype=float)
+            dist = quality.distribution(h["uid"], h["status"])
+            if qm:
+                v = dist.get(qm[0])
+                vals = pd.Series([v * scale] if v is not None else [], dtype=float)
+            else:
+                vals = pd.to_numeric(valid[col], errors="coerce").dropna() * scale if col in valid else pd.Series(dtype=float)
             src = [json.loads(x) for x in h["src"] if isinstance(x, str) and x] if "src" in h else []
             kinds: dict[str, int] = {}
             for k in valid["shape_label"].astype(str):
@@ -288,14 +318,17 @@ def _timeline(metric: str) -> dict:
                 "cam_off": int(sum(bool(s.get("cam_off") or s.get("cam_off_layers")) for s in src)),
                 "head_cut": int(h["bar_id"].min()) > 1 if "roll_db" in h and h["roll_db"].notna().all() else False,  # roll start not held
                 "in_progress": False,  # set per call in timeline()
+                "grade_dist": dist,
                 **marks.get((str(eq), str(product), str(rid)), {"bars": [], "gaps": []}),
             })
         rolls_.sort(key=lambda r: r["start"] or "")
         means = [abs(r["mean"]) for r in rolls_ if r["mean"] is not None]
         models = ge["product"].astype(str).value_counts()
+        edist = quality.distribution(ge["uid"], ge["status"])
         out.append({"equip_id": str(eq), "rolls": rolls_, "model": str(models.index[0]) if len(models) else None,
                     "models": sorted(models.index.tolist()), "n_rolls": len(rolls_),
-                    "worst": _f(max(means)) if means else None})
+                    "worst": _f(max(means)) if means else None,
+                    "grade_dist": edist, "le_c": edist["p_le_c"]})
     st_all = pd.to_datetime(bf["start_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
     en_all = pd.to_datetime(bf["end_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
     res = {"metric": metric, "unit": unit, "equipments": out,

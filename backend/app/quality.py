@@ -1,0 +1,113 @@
+"""Grade quality (v0.6, PLAN H1·H2, 5.9): screen aggregates from the stored layer grades — independent of the
+engine key (no barshape code), cached per dataset in memory like every screen aggregate.
+
+Layer grade = the DB GRADE (1–5 = A–E) where it has one, else ours (A–D, `grade_calc`) — the rule of
+matrix.layer_quality / lib/grade.layerGrade. Per bar (segment uid):
+  final        the grade of its last graded layer (1–5), None when no layer has a grade (회색)
+  r_A … r_E    share of graded layers per grade (sum 1); r_le_b = 1 − r_A, r_le_c = r_C + r_D + r_E
+  score        Σ w_X r_X, w from display.json quality_weights (default A100 B75 C50 D25 E0)
+  first_drop   first layer number whose grade is worse than the bar's first graded layer (None = never)
+MARGIN is a running minimum, so the grades only get worse up the stack and r_A = (first B layer − 1) / N.
+Per roll / equipment: the final-grade distribution of its bars (counts and shares A–E), p_le_c, p_d, p_a, the
+mean score — NG (미완) bars and bars without a grade left out (counted apart)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .store import store
+
+GRADES = ("A", "B", "C", "D", "E")
+DEFAULT_WEIGHTS = {"A": 100.0, "B": 75.0, "C": 50.0, "D": 25.0, "E": 0.0}
+
+
+DISPLAY_PATH = Path(__file__).with_name("display.json")  # GET /settings
+
+
+def weights() -> dict[str, float]:
+    try:
+        w = json.loads(DISPLAY_PATH.read_text(encoding="utf-8")).get("quality_weights") or {}
+    except (OSError, ValueError):
+        w = {}
+    return {g: float(w.get(g, DEFAULT_WEIGHTS[g])) for g in GRADES}
+
+
+def layer_grades(ld: pd.DataFrame) -> pd.DataFrame:
+    """uid, layer_idx, g (1–5 float, NaN = none) of every stored layer, in layer order."""
+    if ld is None or ld.empty:
+        return pd.DataFrame({"uid": [], "layer_idx": [], "g": []})
+    db = pd.to_numeric(ld["grade"], errors="coerce") if "grade" in ld else pd.Series(np.nan, index=ld.index)
+    db = db.where((db >= 1) & (db <= 5))
+    calc = pd.to_numeric(ld["grade_calc"], errors="coerce") if "grade_calc" in ld else pd.Series(np.nan, index=ld.index)
+    out = pd.DataFrame({"uid": ld["uid"].to_numpy(), "layer_idx": ld["layer_idx"].to_numpy(), "g": db.fillna(calc).to_numpy(float)})
+    return out.sort_values(["uid", "layer_idx"], kind="stable")
+
+
+def bar_quality_table(ld: pd.DataFrame, w: dict[str, float] | None = None) -> pd.DataFrame:
+    """One row per uid with a graded layer: final, n, r_A…r_E, r_le_b, r_le_c, score, first_drop."""
+    w = w or weights()
+    lg = layer_grades(ld)
+    lg = lg[np.isfinite(lg["g"])]
+    if lg.empty:
+        return pd.DataFrame(columns=["final", "n", *[f"r_{g}" for g in GRADES], "r_le_b", "r_le_c", "score", "first_drop"])
+    grp = lg.groupby("uid", sort=False)
+    n = grp.size()
+    cnt = pd.crosstab(lg["uid"], lg["g"].astype(int)).reindex(columns=range(1, 6), fill_value=0)
+    r = cnt.div(n, axis=0)
+    out = pd.DataFrame(index=n.index)
+    out["final"] = grp["g"].last().astype(int)
+    out["n"] = n
+    for i, g in enumerate(GRADES, start=1):
+        out[f"r_{g}"] = r[i].reindex(out.index).to_numpy()
+    out["r_le_b"] = 1.0 - out["r_A"]
+    out["r_le_c"] = out["r_C"] + out["r_D"] + out["r_E"]
+    out["score"] = sum(w[g] * out[f"r_{g}"] for g in GRADES)
+    first = grp["g"].transform("first")
+    worse = lg[lg["g"] > first]
+    out["first_drop"] = worse.groupby("uid", sort=False)["layer_idx"].first().reindex(out.index)
+    return out
+
+
+def bar_quality() -> pd.DataFrame:
+    """bar_quality_table of the current dataset (cached per dataset)."""
+    key = ("quality-bars", store.key)
+    if key not in store.agg:
+        store.agg[key] = bar_quality_table(store.data.layer_disp if store.data is not None else None)
+    return store.agg[key]
+
+
+def grade_letter(g) -> str | None:
+    return GRADES[int(g) - 1] if g is not None and np.isfinite(g) and 1 <= int(g) <= 5 else None
+
+
+def bar_row(uid: str) -> dict:
+    """The quality of one bar for the screens (④ header, ③ cells): letters, shares, score, first drop."""
+    q = bar_quality()
+    if uid not in q.index:
+        return {"final_grade": None}
+    r = q.loc[uid]
+    return {"final_grade": grade_letter(r["final"]), "grade_ratio": {g: round(float(r[f"r_{g}"]), 4) for g in GRADES},
+            "r_le_c": round(float(r["r_le_c"]), 4), "quality_score": round(float(r["score"]), 2),
+            "first_drop_layer": None if pd.isna(r["first_drop"]) else int(r["first_drop"])}
+
+
+def distribution(uids, status=None) -> dict:
+    """Final-grade distribution of bars (uids, with their status: 'ng' bars left out): counts and shares A–E,
+    p_le_c, p_d, p_a, mean score; n = graded bars, n_none = without a grade, n_ng = left out."""
+    q = bar_quality()
+    uids = list(uids)
+    st = list(status) if status is not None else ["valid"] * len(uids)
+    ng = sum(s == "ng" for s in st)
+    keep = [u for u, s in zip(uids, st) if s != "ng"]
+    have = [u for u in keep if u in q.index]
+    fin = q.loc[have, "final"].to_numpy(int) if have else np.zeros(0, int)
+    n = len(fin)
+    counts = {g: int((fin == i).sum()) for i, g in enumerate(GRADES, start=1)}
+    share = (lambda c: round(c / n, 4)) if n else (lambda c: None)
+    return {"n": n, "n_none": len(keep) - n, "n_ng": ng, "counts": counts, "shares": {g: share(c) for g, c in counts.items()},
+            "p_le_c": share(counts["C"] + counts["D"] + counts["E"]), "p_d": share(counts["D"]), "p_a": share(counts["A"]),
+            "score": round(float(q.loc[have, "score"].mean()), 2) if n else None}

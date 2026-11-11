@@ -151,6 +151,7 @@ class BarDetail(BaseModel):
     # our L / W margin rates from d (DB bars with L / W) — the ④ coordinate modes and the camera table
     cams: dict | None = None
     size_mm: float | None = None  # configured design side (config/equipment_sizes.yaml), display reference only
+    grade_quality: dict | None = None  # final grade, layer-grade shares, score, first drop (app/quality.bar_row, PLAN H1)
 
 
 class RibbonBar(BaseModel):

@@ -17,7 +17,7 @@ from barshape import pipeline, pooling
 from . import aggregate as agg
 from . import jobs as jobmod
 from . import db as dbapi
-from . import equipment_sizes, logs, paths
+from . import equipment_sizes, logs, paths, quality
 from . import matrix as mx
 from . import models as m
 from .store import View, bar_detail, diff_dict, feature_dict, store
@@ -227,7 +227,7 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
         quality=json.loads(row.quality) if isinstance(row.quality, str) else {},
         measurement_suspect=bool(row.measurement_suspect), layers=layers, datum=det.get("datum"),
         margin=_margin_series(uid, det["layer_idx"][sel], row), cams=_cam_series(uid, n, det["layer_idx"][sel]),
-        size_mm=equipment_sizes.size_mm(str(row.equip_id)))
+        size_mm=equipment_sizes.size_mm(str(row.equip_id)), grade_quality=quality.bar_row(uid))
 
 
 def _cam_series(uid: str, n: int | None, layer_idx: np.ndarray) -> dict | None:
@@ -405,8 +405,8 @@ def _boundary_uid(uid: str, key: str) -> str:
 @data.get("/timeline")
 def timeline(metric: str = "Tilt"):
     """② stacking-equipment view: every equipment's rolls on the time axis with a summary each."""
-    if metric not in agg.METRICS:
-        raise HTTPException(422, f"metric must be one of {list(agg.METRICS)}")
+    if metric not in agg.METRICS and metric not in agg.QUALITY_METRICS:
+        raise HTTPException(422, f"metric must be one of {[*agg.QUALITY_METRICS, *agg.METRICS]}")
     return agg.timeline(metric)
 
 
