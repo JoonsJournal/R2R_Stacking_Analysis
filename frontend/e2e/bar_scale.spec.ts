@@ -80,3 +80,8 @@ test('floor direction marks: outside the stack, an 8 px head at every zoom, ⊙ 
   await page.getByTestId('axes-mode').getByRole('button', { name: '자동' }).click();
   await expect(page.getByTestId('axis-md')).toHaveCount(1);
 });
+
+test('size chip: µm only without a configured size', async ({ page }) => {
+  await page.goto(`${BAR}?layer=60`);
+  await expect(page.getByTestId('size-chip')).toHaveText('규격 미지정 — µm 만 표시');
+});

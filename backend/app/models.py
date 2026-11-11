@@ -150,6 +150,7 @@ class BarDetail(BaseModel):
     # per camera (all used ones): actual FP (as in the DB / file), the Datum (odd / even) and d per layer,
     # our L / W margin rates from d (DB bars with L / W) — the ④ coordinate modes and the camera table
     cams: dict | None = None
+    size_mm: float | None = None  # configured design side (config/equipment_sizes.yaml), display reference only
 
 
 class RibbonBar(BaseModel):

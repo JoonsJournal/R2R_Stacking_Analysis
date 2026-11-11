@@ -244,3 +244,10 @@ def test_settings_come_from_one_place_each(client):
     assert s["metrics"] == disp["metrics"] and s["layers"] == disp["layers"]
     assert s["metrics"]["Scale"]["fixed"] == [-5, 5] and s["layers"]["s"]["max"] == 5
 
+
+def test_bar_detail_carries_the_size(client, acceptance, tmp_path, monkeypatch):
+    eq, bar, _ = acceptance
+    assert client.get(f"/bars/{eq}/{bar}").json()["size_mm"] is None
+    monkeypatch.setenv("R2R_CONFIG_DIR", str(tmp_path))
+    (tmp_path / "equipment_sizes.yaml").write_text(f"equipments: {{{eq}: 220}}\n", encoding="utf-8")
+    assert client.get(f"/bars/{eq}/{bar}").json()["size_mm"] == 220.0

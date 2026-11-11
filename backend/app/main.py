@@ -17,7 +17,7 @@ from barshape import pipeline, pooling
 from . import aggregate as agg
 from . import jobs as jobmod
 from . import db as dbapi
-from . import logs, paths
+from . import equipment_sizes, logs, paths
 from . import matrix as mx
 from . import models as m
 from .store import View, bar_detail, diff_dict, feature_dict, store
@@ -226,7 +226,8 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
         features=feature_dict(src, mode), diff=diff_dict(src), feature_notes=agg.unobservable_notes(),
         quality=json.loads(row.quality) if isinstance(row.quality, str) else {},
         measurement_suspect=bool(row.measurement_suspect), layers=layers, datum=det.get("datum"),
-        margin=_margin_series(uid, det["layer_idx"][sel], row), cams=_cam_series(uid, n, det["layer_idx"][sel]))
+        margin=_margin_series(uid, det["layer_idx"][sel], row), cams=_cam_series(uid, n, det["layer_idx"][sel]),
+        size_mm=equipment_sizes.size_mm(str(row.equip_id)))
 
 
 def _cam_series(uid: str, n: int | None, layer_idx: np.ndarray) -> dict | None:

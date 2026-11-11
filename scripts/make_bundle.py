@@ -41,7 +41,7 @@ DATA_ONLY_GITKEEP = ("data/raw/", "data/datasets/", "data/incoming/", "data/proc
 EXCLUDE_FILES = ["*.zip", "StackerLayerData_*", ".DS_Store", "*.pyc"]
 # test-only DB tooling and anything that could carry credentials never ship
 EXCLUDE_PREFIXES = ("docker/", "scripts/seed_mssql.py", "scripts/docker_env.py")
-SECRET_PATTERNS = ("config/sites.yaml", "config/secrets.yaml", "config/site_stats.json", "data/catalog/*", "data/cache/*", "*.secrets.yaml",
+SECRET_PATTERNS = ("config/sites.yaml", "config/secrets.yaml", "config/site_stats.json", "config/equipment_sizes.yaml", "data/catalog/*", "data/cache/*", "*.secrets.yaml",
                    "*.env", "*.pem", "*.key", "*.pfx")
 # site_stats.json (measured speeds of a site's DB), data/catalog/ (a site's equipment list cache) and data/cache/
 # (DB rows, measured values) stay on that PC
