@@ -58,6 +58,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const hover = useUI((s) => s.hoverLayer);
   const set = useUI((s) => s.set);
   const coord = useUI((s) => s.coord);
+  const focusCol = useUI((s) => s.focusCol); // the cause waterfall's factor column (t = t_x and t_y)
   // parity view: points, fits and moving averages of that parity only (the fits as the cards)
   const keep = shown;
   const act = useMemo(() => (detail.cams && coord !== 'rel' ? centreActual(detail.cams, n) : null), [detail.cams, coord, n]);
@@ -169,7 +170,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
           <div className="small muted" style={{ textAlign: 'right', paddingRight: 4 }}>층</div>
         </div>
         {cols.map((c) => (
-          <ProfileCol key={c.key} c={c} w={colW} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover} keep={keep} ghost={ghost}
+          <ProfileCol key={c.key} c={c} w={colW} focused={!!focusCol && (focusCol === c.key || (focusCol === 't' && (c.key === 'tx' || c.key === 'ty')))} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover} keep={keep} ghost={ghost}
             onLayer={(y, click) => {
               const i = nearest(layerAt(y));
               if (click) set({ selectedLayer: i }); else if (i !== useUI.getState().hoverLayer) set({ hoverLayer: i });
@@ -181,8 +182,8 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   );
 }
 
-function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer, onLeave }: {
-  c: Col; w: number; plotH: number; head: number; L: BarDetail['layers']; yOf: (layer: number) => number; keep: boolean[] | null; ghost: boolean;
+function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer, onLeave, focused = false }: {
+  focused?: boolean; c: Col; w: number; plotH: number; head: number; L: BarDetail['layers']; yOf: (layer: number) => number; keep: boolean[] | null; ghost: boolean;
   k: number | null; hover: number | null; onLayer: (y: number, click: boolean) => void; onLeave: () => void;
 }) {
   const data = useRef<HTMLCanvasElement>(null);
@@ -285,7 +286,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
   let nPoints = 0;
   if (main) for (let i = 0; i < n; i++) if (Number.isFinite(main.v[i]) && (!keep || keep[i])) nPoints++;
   return (
-    <div className="lp-col" style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints}
+    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0}
       data-marks={c.marks ? c.marks.map((m) => `${L.layer_idx[m.i]}${m.label}`).join(',') : undefined}>
       <div className="lp-head" style={{ height: head }}>
         <b title={c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}>{c.title}</b>

@@ -25,6 +25,9 @@ interface UIState {
   viewReady: boolean; // ref / n / ma decided for this dataset (screens wait for it: no double fetch)
   exaggeration: number; // ④ deviation magnification ×1…×500 (편차 확대)
   xyAuto: boolean; // ④ magnification = auto fit per bar (lib/ruler, the default; URL xy=n turns it off)
+  causeOpen: boolean; // ④ 원인 패널 open ([MARGIN·GRADE] card)
+  focusCol: string | null; // ④ profile column focused from the cause waterfall: t | s | theta | margin
+  focusCam: string | null; // ④ camera (TL … BR) focused from the cause panel: its 3D pillar line drawn bold
   axesMode: AxesMode; // ④ floor direction marks: auto (⊙/⊗ when end-on) | always arrows | off — this browser
   xyFitBar: string | null; // ④ label of the bar [XY 맞춤] was computed for (null = manual / default)
   perspective: boolean; // ④ iso view only: perspective camera (front / side / top always orthographic)
@@ -71,6 +74,9 @@ export const useUI = create<UIState>((set) => ({
   viewReady: false,
   exaggeration: 200,
   xyAuto: true,
+  causeOpen: false,
+  focusCol: null,
+  focusCam: null,
   axesMode: (['auto', 'always', 'off'].includes(stored('ui.axes') ?? '') ? stored('ui.axes') : 'auto') as AxesMode,
   zScale: 1,
   xyFitBar: null,

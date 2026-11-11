@@ -1,5 +1,5 @@
 import { AXIS } from '../../lib/palette';
-import type { BarDetail, CamSeries, MarginSeries } from '../../api';
+import type { BarDetail, CamSeries, MarginCause, MarginSeries } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
 import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geometry';
@@ -29,7 +29,34 @@ function sig(f: Record<string, unknown>, key: string, scale = 1): { ci: number; 
   return { ci: 1.96 * num(f, `${key}_se`) * scale, significant: Math.abs(t) > lab().t_min, t };
 }
 
-export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumulative; head: number | null }) {
+/** A9: the %p of the design margin a shape factor used at the bar's cause layer (none below 0.05 %p). */
+function marginNote(cause: MarginCause | null | undefined, ...names: string[]): string {
+  if (!cause || cause.status !== 'ok') return '';
+  const p = cause.factors.filter((f) => names.includes(f.name)).reduce((s, f) => s + (f.pct_p ?? 0), 0);
+  return Math.abs(p) < 0.05 ? '' : ` · 마진 ${fmt(Math.abs(p), 1)} %p ${p > 0 ? '사용' : '되돌림'}`;
+}
+
+/** [MARGIN·GRADE] summary card (E2): the bar's last MARGIN / GRADE (the DB's, else ours); a click opens the
+ *  cause panel. DB bars only. */
+export function MarginCard({ detail }: { detail: BarDetail }) {
+  const open = useUI((s) => s.causeOpen);
+  const set = useUI((s) => s.set);
+  const mg = detail.margin;
+  if (!mg) return null;
+  const k = detail.layers.layer_idx.length - 1;
+  const m = mg.margin_db[k] ?? mg.margin_calc[k];
+  const g = layerGrade(detail, k).grade;
+  return (
+    <button type="button" className={`card margin-card${open ? ' on' : ''}`} data-testid="card-margin" aria-pressed={open}
+      style={{ borderLeftColor: gradeColor(g) }} onClick={() => set({ causeOpen: !open })}
+      title="누르면 원인 패널 — 등급이 바뀐 층, 결정 점, 요인 폭포">
+      <div className="k"><span>MARGIN · GRADE (마지막 층)</span><span className="small muted">{open ? '원인 ▴' : '원인 ▾'}</span></div>
+      <div className="v">{fmt(m, 1)}<span className="u">%</span> <span className="grade-pill" style={{ background: gradeColor(g) }}>{g ?? '–'}</span></div>
+    </button>
+  );
+}
+
+export function IndexCards({ detail, cum, head, cause }: { detail: BarDetail; cum: Cumulative; head: number | null; cause?: MarginCause | null }) {
   const f = detail.features;
   const live = head != null;
   const k = head ?? 0;
@@ -52,10 +79,10 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
     f[`${key}_uncertain`] ? '방향 불확실' : `방향 ${fmt(num(f, key), 0)}° ± ${fmt(num(f, `${key}_ci95`), num(f, `${key}_ci95`) < 1 ? 1 : 0)}°`;
   const cards: CardDef[] = [
     { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt, ...vec('tilt_um_per_layer', 100, 'tilt'),
-      sub: `${dir('tilt_dir_deg')} (0°=+MD) · W ${fmt(num(f, 'tilt_um_per_layer_wald'), 0)}`,
+      sub: `${dir('tilt_dir_deg')} (0°=+MD) · W ${fmt(num(f, 'tilt_um_per_layer_wald'), 0)}${live ? '' : marginNote(cause, '경사')}`,
       hit: live ? tilt >= lab().tilt_um_per_100 : kinds.includes('tilt') },
     { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...vec('bow_um', 1, 'bow'),
-      sub: `중간층 처짐 · ${dir('bow_dir_deg')} · W ${fmt(num(f, 'bow_um_wald'), 1)}`,
+      sub: `중간층 처짐 · ${dir('bow_dir_deg')} · W ${fmt(num(f, 'bow_um_wald'), 1)}${live ? '' : marginNote(cause, '휨')}`,
       hit: live ? bow >= lab().bow_um : kinds.includes('bow') },
     { key: 'zigzag', title: 'Zigzag 엇갈림 드리프트', color: 'var(--c-zigzag)', unit: 'µm/100층', value: zz,
       ...vec('zigzag_um_per_100', 1, 'zigzag'),
@@ -63,7 +90,7 @@ export function IndexCards({ detail, cum, head }: { detail: BarDetail; cum: Cumu
         : `짝−홀 차의 층 방향 변화 · ${dir('zigzag_dir_deg')}`,
       hit: !live && kinds.includes('zigzag') },
     { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'µm', value: sp, ...st(sS, 'waist', 'barrel'),
-      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · 간격 변화 Δ̄ 가운데 − 양 끝 · t ${fmt(sS.t, 1)}${refNote(sp, 'ppm', size)}`,
+      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · 간격 변화 Δ̄ 가운데 − 양 끝 · t ${fmt(sS.t, 1)}${refNote(sp, 'ppm', size)}${live ? '' : marginNote(cause, '배율 profile')}`,
       hit: !live && (kinds.includes('waist') || kinds.includes('barrel')) },
     { key: 'overlap', title: '겹침 손실', color: 'var(--accent)', unit: 'µm', value: ov,
       sub: live ? '전 층 교집합이 설계보다 좁아진 폭' : `MD ${fmt(num(f, 'overlap_loss_md_um'), 1)} · CD ${fmt(num(f, 'overlap_loss_cd_um'), 1)} µm${

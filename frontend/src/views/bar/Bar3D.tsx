@@ -337,7 +337,8 @@ function CamLines({ cams, pts, shown, lo, hi, onView }: {
     setKey(drawn.join(','));
     onView?.({ az, free, face: FACE_NAMES[az], front, drawn });
   });
-  const drawn = key ? key.split(',') : [];
+  const focus = useUI((s) => s.focusCam); // the cause panel's decisive camera: always drawn, bold
+  const drawn = [...(key ? key.split(',') : []), ...(focus ? [focus] : [])];
   return (
     <group>
       {cams.filter((c) => drawn.includes(c.pos)).map((c) => {
@@ -345,7 +346,7 @@ function CamLines({ cams, pts, shown, lo, hi, onView }: {
         if (p.length < 2) return null;
         return (
           <group key={c.pos}>
-            <Line points={p} color={c.color} lineWidth={1.6} />
+            <Line points={p} color={c.color} lineWidth={focus === c.pos ? 4 : 1.6} />
             {dash && <Line points={p} color={c.color} lineWidth={1.2} dashed dashSize={0.25} gapSize={0.25} transparent opacity={0.45}
               depthFunc={THREE.GreaterDepth} depthWrite={false} />}
           </group>

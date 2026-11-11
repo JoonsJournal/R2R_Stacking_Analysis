@@ -273,6 +273,16 @@ export interface JobSnapshot {
   cancel?: CancelState | null; // E4: a cancel was asked
   wait?: WaitState | null; eta_stopped?: boolean; // E5a
 }
+/** ④ 원인 패널 (PLAN A3–A6, A9, A10, F1, F3): GET /bars/u/{uid}/margin-cause (barshape.cause). */
+export interface CauseFactor { name: string; um: number; contrib_um: number; share: number; pct_p: number | null; column: string }
+export interface MarginCause {
+  status: 'ok' | 'no_margin' | 'no_db_margin'; elapsed_ms: number; drops: { layer: number; from: string; to: string }[];
+  kind: 'drop' | 'min_margin' | 'asked'; layer: number; margin: number; rate: number; grade: string | null; db_grade: string | null;
+  limits: Record<'A' | 'B' | 'C', number | null>; next_limit: number | null; e_grade: boolean;
+  decisive: { point: string; index: number; lw: 'L' | 'W'; axis: 'x' | 'y'; design_um: number; d_um: number };
+  layer_parts: Record<string, number>; factors: CauseFactor[]; main_factor: string | null; conclusion: string;
+  datum_bias: { bias_um: number; se_um: number; ci95: [number, number]; pct_p?: number } | null;
+}
 /** E4: request → now (or → cancelled), what it waits for, the time it took, whether the socket had to be shut. */
 export interface CancelState { elapsed_s: number; waiting_for: string | null; cancel_s: number | null; forced: boolean }
 
@@ -376,6 +386,7 @@ export const api = {
     get<BarDetail>(`/bars/${encodeURIComponent(eq)}/${bar}${q({ ref, n, product, mode })}`),
   barNeighbors: (uid: string) => get<BarNeighbors>(`/bar/neighbors${q({ uid })}`),
   barPrefix: (uid: string, n: number | null) => get<BarPrefix>(`/bar/prefix${q({ uid, n })}`),
+  marginCause: (uid: string, layer: number | null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer })}`),
   barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all') =>
     get<BarDetail>(`/bar${q({ uid, ref, n, mode })}`),
   ribbon: (eq: string, metric: string, product?: string | null) => get<Ribbon>(`/equipments/${encodeURIComponent(eq)}/ribbon${q({ metric, product })}`),

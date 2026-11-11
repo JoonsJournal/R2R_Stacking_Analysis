@@ -34,7 +34,8 @@ import { type LayerColor, useUI } from '../store';
 import Bar3D, { GIZMO_MIN_W, type ViewState } from './bar/Bar3D';
 import LayerControl from './bar/LayerControl';
 import LayerProfiles, { type LayerYMap, PROFILE_PLOT_BOTTOM, PROFILE_PLOT_TOP } from './bar/LayerProfiles';
-import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff } from './bar/Panels';
+import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff, MarginCard } from './bar/Panels';
+import { CausePanel } from './bar/CausePanel';
 import ScaleControl from './bar/ScaleControl';
 
 /** 색 options; s̄ and θ are their moving average (#12: "(n층 이동평균)", the profiles and ③ show layer values). */
@@ -167,6 +168,8 @@ export default function BarView() {
   // playback cards: the backend's indices of the first k layers, the same estimator as the static cards
   // (at the last layer they are the static values)
   const [prefix] = useAsync(() => (detail ? api.barPrefix(detail.uid, null) : new Promise<never>(() => {})), [detail?.uid]);
+  // A9 + the cause panel: the bar's grade-change cause (DB bars; null otherwise)
+  const [cause] = useAsync(() => (detail?.margin ? api.marginCause(detail.uid, null) : Promise.resolve(null)), [detail?.uid, !!detail?.margin]);
   const cum = useMemo(() => cumulativeFromPrefix(prefix ?? null, n), [prefix, n]);
   const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
   // camera OFF for the bar (lib/camoff): only the 3D drawing follows the mode
@@ -307,7 +310,7 @@ export default function BarView() {
                 data-drawn={shownLayers && !ghost ? vis.length : n} data-faint={shownLayers && ghost ? n - vis.length : 0}
                 data-box-top={yMap?.boxTop?.toFixed(1)} data-box-bottom={yMap?.boxBottom?.toFixed(1)}
                 data-box-left={yMap?.boxLeft?.toFixed(1)} data-box-right={yMap?.boxRight?.toFixed(1)}
-                data-gizmo={vpW >= GIZMO_MIN_W ? 1 : 0} data-az={view?.az} data-free={view?.free ? 1 : 0} data-cam-lines={view?.drawn.join(',') ?? ''} data-hidden-dash={ui.hiddenDash ? 1 : 0}>
+                data-focus-cam={ui.focusCam ?? ''} data-gizmo={vpW >= GIZMO_MIN_W ? 1 : 0} data-az={view?.az} data-free={view?.free ? 1 : 0} data-cam-lines={view?.drawn.join(',') ?? ''} data-hidden-dash={ui.hiddenDash ? 1 : 0}>
                 <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
                   onHoverXY={setHoverXY} parity={parity} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} shown={shownLayers} ghost={ghost} vis={vis}
                   cams={cams} midPts={midPts} onView={onView} />
@@ -363,7 +366,9 @@ export default function BarView() {
           </section>
 
           <aside className="bar-side" aria-label="지수와 층 상세">
-            <IndexCards detail={detail} cum={cum} head={ui.playLayer} />
+            <MarginCard detail={detail} />
+            <IndexCards detail={detail} cum={cum} head={ui.playLayer} cause={cause} />
+            {ui.causeOpen && detail.margin && <CausePanel detail={detail} onClose={() => ui.set({ causeOpen: false, focusCol: null, focusCam: null })} />}
             <LayerDetail detail={detail} />
             <Fold id="detail-indices" title="상세 지수"><DetailIndices detail={detail} /></Fold>
             <Fold id="parity-diff" title="홀/짝 분리 진단 (짝수층 − 홀수층)"><ParityDiff detail={detail} /></Fold>
