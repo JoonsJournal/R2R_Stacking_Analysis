@@ -1,0 +1,356 @@
+// ② 적층 설비 보기 — rows = equipments, x = time (site local), one bar per roll coloured by the roll
+// mean of an index (drawing rules: RollBar.tsx). Search · sort (나쁜 순 / 이름 / 롤 수) · group by model ·
+// row height live in the URL; only the rows in view are drawn (155 equipments at 부산), the equipment
+// column and the time axis stay in place while scrolling, the minimap moves the view. Hover = roll summary;
+// click (several) → panel → [롤 보기로 비교] opens ③ with just those rolls.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { api, type TimelineRoll, useDatasetId } from '../../api';
+import { LoadState } from '../../components/LoadState';
+import { Shell } from '../../components/Shell';
+import { useAsync } from '../../hooks';
+import { fmt, SHAPE_KO } from '../../lib/format';
+import { colorOf, limitsFor, rangeScale, type Scale } from '../../lib/matrixColor';
+import { pooledQuantiles } from '../../lib/layerScale';
+import { useAnalysisSync } from '../../lib/analysisSettings';
+import { AnalysisBadges } from '../../components/AnalysisBar';
+import { useAppNav, withSticky } from '../../lib/nav';
+import { decodePick, encodePick, type PickItem, pickGroups, rollHref, saveLastPick } from '../../lib/pick';
+import { useUI } from '../../store';
+import { Minimap } from './Minimap';
+import { RollBar } from './RollBar';
+import { barAt, buildRows, DEFAULT_SORT, type Density, ms, ROW_PX, SORTS, type SortKey, TICK_PX, windowRows } from './rows';
+import { GradeDistBar, GradeLegend } from '../../components/GradeLegend';
+import { GradeNotice } from '../../components/GradeNotice';
+import { enabledKeys, pickMetric, QUALITY_DEFAULT, TL_GROUPS, TL_LOWER } from '../../lib/qualityMetrics';
+import { store as storeKey } from '../../lib/browserStore';
+
+const METRIC_KEYS = enabledKeys(TL_GROUPS);
+const METRIC_LABEL = Object.fromEntries(TL_GROUPS.flatMap((g) => g.items));
+const QUALITY = new Set(TL_GROUPS[0].items.map(([k]) => k));
+const LABEL_W = 110;
+const DIST_W = 104; // the equipment's grade distribution column (PLAN H4)
+const AXIS_H = 26;
+const RIGHT_PAD = 16; // room for a ▷ end at the right edge
+const LEFT_PAD = 16; // … and a ◁ end at the left edge
+const hhmm = (s: string | number | null) => (s == null ? '-' : typeof s === 'number'
+  ? `${String(new Date(s).getMonth() + 1).padStart(2, '0')}-${String(new Date(s).getDate()).padStart(2, '0')} ${String(new Date(s).getHours()).padStart(2, '0')}:${String(new Date(s).getMinutes()).padStart(2, '0')}`
+  : s.slice(5, 16).replace('T', ' '));
+const MINUTE_STEPS = [10, 15, 30, 60, 120, 180, 360, 720];
+
+interface Picked { equip: string; roll: TimelineRoll }
+const same = (a: PickItem, b: PickItem) => a.equip === b.equip && a.product === b.product && a.roll === b.roll;
+
+export default function TimelineView() {
+  const [sp, setSp] = useSearchParams();
+  const nav = useAppNav();
+  const metric = pickMetric(sp.get('metric'), 'r2r.metric.tl', METRIC_KEYS);
+  const model = sp.get('model');
+  const q = sp.get('q') ?? '';
+  const sort: SortKey = SORTS.some(([k]) => k === sp.get('sort')) ? (sp.get('sort') as SortKey) : DEFAULT_SORT;
+  const group = sp.get('group') === 'model';
+  const density: Density = sp.get('h') === 'dense' ? 'dense' : 'normal';
+  const rowH = ROW_PX[density];
+  const ds = useDatasetId();
+  const version = useUI((s) => s.dsVersion); // a merge into this dataset → refetch
+  const [tl, err, loading, retry] = useAsync(() => (ds ? api.timeline(metric) : new Promise<never>(() => {})), [metric, ds, version]);
+  const [hover, setHover] = useState<{ p: Picked; x: number; y: number; t: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  // the pick is the app's (store + this URL's ?pick= + the browser's last pick): ③ and the sidebar open the same rolls
+  const rollPick = useUI((s) => s.rollPick);
+  const setUI = useUI((s) => s.set);
+  const items = useMemo(() => (rollPick && rollPick.dataset === ds ? rollPick.items : []), [rollPick, ds]);
+  const setItems = (next: PickItem[]) => {
+    setUI({ rollPick: { dataset: ds, items: next } });
+    saveLastPick(ds, next);
+    setParam('pick', next.length ? encodePick(next) : null);
+  };
+  useEffect(() => {  // a link with ?pick= (reload, shared URL) selects those rolls
+    const fromUrl = decodePick(sp.get('pick'));
+    if (fromUrl.length && ds) setUI({ rollPick: { dataset: ds, items: fromUrl } });
+  }, [ds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const box = useRef<HTMLDivElement>(null);
+  const [vp, setVp] = useState({ left: 0, top: 0, w: 1000, h: 600 });
+  const setParam = (k: string, v: string | null) => setSp((cur) => {  // from the latest URL, not this render's
+    const n = new URLSearchParams(cur);
+    if (v == null || v === '') n.delete(k); else n.set(k, v);
+    return n;
+  }, { replace: true });
+
+  useEffect(() => {  // the scroll box's size → the time axis width and the rows in view
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setVp((v) => ({ ...v, w: el.clientWidth, h: el.clientHeight })));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [tl]);
+
+  const view = useMemo(() => {
+    if (!tl?.period) return null;
+    const t0 = ms(tl.period[0]), t1 = ms(tl.period[1]);
+    const pad = Math.max((t1 - t0) * 0.01, 60_000);
+    const models = [...new Set(tl.equipments.flatMap((e) => e.rolls.map((r) => r.product)))].sort();
+    return { t0: t0 - pad, t1: t1 + pad, models };
+  }, [tl]);
+  const rows = useMemo(() => (tl ? buildRows(tl, { q, sort, group, collapsed, model }) : []), [tl, q, sort, group, collapsed, model]);
+  const nEquips = rows.filter((r) => r.kind === 'equip').length;
+  useEffect(() => {  // ③ [◀ 이전 설비 | 다음 설비 ▶] follow this order (search, sort, groups)
+    if (tl) setUI({ equipOrder: { dataset: ds, list: buildRows(tl, { q, sort, group, collapsed: new Set(), model }).flatMap((r) => (r.kind === 'equip' ? [r.equip] : [])) } });
+  }, [tl, ds, q, sort, group, model]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the ③ matrix's colour rule (#11): its range mode (fixed = the display table), its inversion; auto / all =
+  // p2–p98 of the roll means shown
+  const rangeMode = useUI((s) => s.rangeMode);
+  useAnalysisSync({ range: rangeMode });
+  const lim = limitsFor(metric);
+  const quality = QUALITY.has(metric);
+  const scale = useMemo<Scale>(() => {
+    if (quality) {  // shares (%) and scores: a fixed 0…100 ramp, inverted where higher is better
+      return { kind: 'sequential', lo: 0, hi: 100, invert: TL_LOWER.has(metric) };
+    }
+    const means = Float32Array.from((tl?.equipments ?? []).flatMap((e) => e.rolls.map((r) => r.mean ?? NaN)));
+    const [p2, p98] = pooledQuantiles([means], [0.02, 0.98]);
+    const kind = lim?.abs || /_(MD|CD)$/.test(metric) ? 'diverging' : 'sequential';
+    const data: [number, number] = kind === 'sequential' && !lim?.lower ? [Math.min(0, p2), p98] : [p2, p98];
+    return rangeScale(metric, kind, rangeMode, { auto: data, all: data }, !!lim?.lower) ?? { kind, lo: 0, hi: 1, invert: false };
+  }, [tl, metric, rangeMode, lim, quality]);
+
+  const width = Math.max(600, vp.w - LABEL_W - DIST_W - LEFT_PAD - RIGHT_PAD - 2) * zoom;
+  const xOf = (t: number) => (view ? LEFT_PAD + ((t - view.t0) / (view.t1 - view.t0)) * width : 0);
+  const tOf = (x: number) => (view ? view.t0 + ((x - LEFT_PAD) / width) * (view.t1 - view.t0) : 0);
+  const svgW = LEFT_PAD + width + RIGHT_PAD;
+  // zooming keeps the time in the middle of the view where it was
+  const centre = useRef<number | null>(null);
+  const zoomTo = (z: number) => {
+    const el = box.current;
+    if (el && view) centre.current = tOf(el.scrollLeft + (el.clientWidth - LABEL_W - DIST_W) / 2);
+    setZoom(z);
+  };
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || centre.current == null) return;
+    el.scrollLeft = Math.max(0, xOf(centre.current) - (el.clientWidth - LABEL_W - DIST_W) / 2);
+    centre.current = null;
+  }, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const itemOf = (p: Picked): PickItem => ({ equip: p.equip, product: p.roll.product, roll: p.roll.roll_id });
+  const isPicked = (e: string, r: TimelineRoll) => items.some((x) => same(x, itemOf({ equip: e, roll: r })));
+  const toggle = (p: Picked) => {
+    const it = itemOf(p);
+    setItems(items.some((x) => same(x, it)) ? items.filter((x) => !same(x, it)) : [...items, it]);
+  };
+  const rollOf = useMemo(() => {
+    const m = new Map<string, TimelineRoll>();
+    tl?.equipments.forEach((e) => e.rolls.forEach((r) => m.set(`${e.equip_id}~${r.product}~${r.roll_id}`, r)));
+    return m;
+  }, [tl]);
+  const groups = useMemo(() => pickGroups(items).map((g) => ({ ...g, rolls: g.rolls.map((id) => rollOf.get(`${g.equip}~${g.product}~${id}`))
+    .filter((r): r is TimelineRoll => !!r) })), [items, rollOf]);
+  const nPicked = groups.reduce((n, g) => n + g.rolls.length, 0);
+  const openRoll = () => { const to = rollHref(items); if (to) nav(to); };
+
+  // the time axis: days always; then the finest step of 10 min … 12 h whose labels are ≥ 48 px apart
+  const axis = useMemo(() => {
+    if (!view) return { days: [] as number[], hours: [] as number[] };
+    const days: number[] = [];
+    const d = new Date(view.t0); d.setHours(0, 0, 0, 0);
+    for (let t = d.getTime() + 86400_000; t < view.t1; t += 86400_000) days.push(t);
+    const pxMin = (60_000 / (view.t1 - view.t0)) * width;
+    const step = MINUTE_STEPS.find((m) => m * pxMin >= 48);
+    const hours: number[] = [];
+    if (step && pxMin * 1440 > 120) {
+      for (let t = d.getTime(); t < view.t1; t += step * 60_000) {  // from local midnight: 03:00, 06:00 … line up
+        const x = new Date(t);
+        if (t > view.t0 && (x.getHours() * 60 + x.getMinutes()) % step === 0 && (x.getHours() || x.getMinutes())) hours.push(t);
+      }
+    }
+    return { days, hours };
+  }, [view, width]);
+
+  const [i0, i1] = windowRows(vp.top, Math.max(0, vp.h - AXIS_H), rowH, rows.length);
+  const fullH = rows.length * rowH;
+  const onScroll = () => { const el = box.current; if (el) setVp((v) => ({ ...v, left: el.scrollLeft, top: el.scrollTop })); };
+  const moveTo = (fx: number, fy: number) => {
+    const el = box.current;
+    if (!el) return;
+    el.scrollLeft = Math.max(0, fx * svgW - (el.clientWidth - LABEL_W - DIST_W) / 2);
+    el.scrollTop = Math.max(0, fy * fullH - (el.clientHeight - AXIS_H) / 2);
+  };
+  const toggleGroup = (m: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(m)) n.delete(m); else n.add(m); return n; });
+
+  const crumbs = (
+    <>
+      <span className="muted">② 적층 설비 보기{tl?.site ? ` — 사이트 ${tl.site}` : ''}</span>
+      <label htmlFor="tl-metric" className="small">색</label>
+      <select id="tl-metric" className="select sm" value={metric} onChange={(e) => {
+        storeKey('r2r.metric.tl', e.target.value);
+        setParam('metric', e.target.value === QUALITY_DEFAULT ? null : e.target.value);
+      }}>
+        {TL_GROUPS.map((g) => (
+          <optgroup key={g.label} label={g.label}>
+            {g.items.map(([k, l]) => <option key={k} value={k} disabled={g.disabled}>{l}</option>)}
+          </optgroup>
+        ))}
+      </select>
+      <label htmlFor="tl-model" className="small">모델</label>
+      <select id="tl-model" className="select sm" value={model ?? ''} onChange={(e) => setParam('model', e.target.value || null)}>
+        <option value="">전체</option>
+        {(view?.models ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
+      </select>
+    </>
+  );
+
+  if (!ds) return <Navigate to={withSticky('/data')} replace />;
+  const hb = hover ? barAt(hover.p.roll, hover.t) : null;
+  const showBar = hover && hb && (xOf(ms(hover.p.roll.end)) - xOf(ms(hover.p.roll.start))) / Math.max(1, hover.p.roll.bars.length) >= TICK_PX;
+  return (
+    <Shell crumbs={crumbs}>
+      {!tl && <LoadState err={err} label="적층 설비 타임라인을 불러오는 중…" onRetry={retry} />}
+      {tl && !view && <div className="panel empty">이 데이터셋에 시각이 있는 롤이 없습니다</div>}
+      {tl && view && (
+        <div className="tl-page">
+          <section className="panel tl-main" aria-label="적층 설비 타임라인">
+            <div className="row">
+              <span className="panel-title">설비별 롤 타임라인</span>
+              <AnalysisBadges screen="timeline" className="chip" />
+              <GradeLegend />
+              <GradeNotice />
+              <span className="row" role="tablist" aria-label="보기" style={{ gap: 4 }}>
+                <button type="button" className="btn sm primary" role="tab" aria-selected="true">롤 막대</button>
+                <button type="button" className="btn sm" role="tab" aria-selected="false" disabled title="다음 버전">히트맵 (다음)</button>
+              </span>
+              <span className="row" style={{ marginLeft: 'auto', gap: 4 }}>
+                <button type="button" className="btn sm" onClick={() => zoomTo(Math.max(1, zoom / 1.5))} disabled={zoom <= 1} aria-label="축소">−</button>
+                <button type="button" className="btn sm" onClick={() => zoomTo(Math.min(60, zoom * 1.5))} aria-label="확대">+</button>
+                <button type="button" className="btn sm" onClick={() => zoomTo(1)}>맞춤</button>
+              </span>
+            </div>
+            <div className="row tl-tools">
+              <input className="select sm" style={{ width: 180 }} aria-label="설비 검색" placeholder="설비·모델 검색" value={q}
+                onChange={(e) => setParam('q', e.target.value)} />
+              <label htmlFor="tl-sort" className="small">정렬</label>
+              <select id="tl-sort" className="select sm" value={sort} onChange={(e) => setParam('sort', e.target.value === DEFAULT_SORT ? null : e.target.value)}>
+                {SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+              <label className="small row" style={{ gap: 4 }}>
+                <input type="checkbox" checked={group} onChange={(e) => setParam('group', e.target.checked ? 'model' : null)} /> 모델별 묶기
+              </label>
+              <span className="row" role="group" aria-label="행 높이" style={{ gap: 2 }}>
+                {(['dense', 'normal'] as Density[]).map((d) => (
+                  <button key={d} type="button" className={`btn sm${density === d ? ' primary' : ''}`} aria-pressed={density === d}
+                    onClick={() => setParam('h', d === 'normal' ? null : d)}>{d === 'dense' ? '촘촘' : '보통'}</button>
+                ))}
+              </span>
+              <span className="small muted" data-testid="tl-count">설비 {nEquips}{nEquips !== tl.equipments.length ? ` / ${tl.equipments.length}` : ''}대{loading ? ' · 갱신 중…' : ''}</span>
+              <span style={{ marginLeft: 'auto' }} />
+              <Minimap rows={rows} t0={view.t0} t1={view.t1} onMove={moveTo}
+                view={{ left: vp.left, top: vp.top, width: Math.max(1, vp.w - LABEL_W - DIST_W), height: Math.max(1, vp.h - AXIS_H), fullW: svgW, fullH: Math.max(1, fullH) }} />
+            </div>
+            <div className="tl-scroll" ref={box} onScroll={onScroll} data-testid="timeline" role="img" aria-label="설비 × 시간 롤 막대">
+              <div className="tl-axis" style={{ width: LABEL_W + DIST_W + svgW, height: AXIS_H }}>
+                <div className="tl-corner" style={{ width: LABEL_W + DIST_W }}>설비 <span className="muted small">· 등급 분포</span></div>
+                <svg width={svgW} height={AXIS_H} style={{ position: 'absolute', left: LABEL_W + DIST_W, top: 0 }}>
+                  {axis.days.map((t) => (
+                    <g key={t}>
+                      <line x1={xOf(t)} x2={xOf(t)} y1={0} y2={AXIS_H} stroke="var(--border)" />
+                      <text x={xOf(t) + 3} y={12} fontSize={11} fontWeight={600} fill="var(--text)">{hhmm(t).slice(0, 5)}</text>
+                    </g>
+                  ))}
+                  {axis.hours.map((t) => (
+                    <g key={t}>
+                      <line x1={xOf(t)} x2={xOf(t)} y1={AXIS_H - 6} y2={AXIS_H} stroke="var(--border)" />
+                      <text x={xOf(t) + 2} y={AXIS_H - 3} fontSize={10} fill="var(--muted)">{hhmm(t).slice(6)}</text>
+                    </g>
+                  ))}
+                </svg>
+              </div>
+              <div className="tl-body" style={{ width: LABEL_W + DIST_W + svgW, height: fullH }}>
+                <svg width={svgW} height={fullH} style={{ position: 'absolute', left: LABEL_W + DIST_W, top: 0 }} aria-hidden>
+                  <defs>{/* bar gaps: pale hatching (never a colour of the scale) */}
+                    <pattern id="tl-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                      <rect width="5" height="5" fill="var(--panel)" /><line x1="0" y1="0" x2="0" y2="5" stroke="var(--muted)" strokeWidth="1" />
+                    </pattern>
+                  </defs>
+                  {axis.days.map((t) => <line key={t} x1={xOf(t)} x2={xOf(t)} y1={0} y2={fullH} stroke="var(--border)" />)}
+                </svg>
+                {rows.slice(i0, i1).map((row, k) => {
+                  const i = i0 + k;
+                  if (row.kind === 'group') {
+                    return (
+                      <div key={`g${row.model}`} className="tl-row tl-grouprow" style={{ top: i * rowH, height: rowH }}>
+                        <button type="button" className="tl-label tl-grouphead" style={{ width: LABEL_W + DIST_W }} aria-expanded={!row.collapsed}
+                          onClick={() => toggleGroup(row.model)} data-testid="tl-group">
+                          {row.collapsed ? '▸' : '▾'} {row.model} <span className="muted">({row.n})</span>
+                        </button>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={row.equip} className="tl-row" style={{ top: i * rowH, height: rowH }} data-testid="tl-row" data-equip={row.equip}>
+                      <div className="tl-label" style={{ width: LABEL_W + DIST_W, fontSize: density === 'dense' ? 11 : 12 }} title={row.model ?? ''}>
+                        <span className="tl-name">{row.equip}</span>
+                        <GradeDistBar dist={row.dist} width={52} height={density === 'dense' ? 6 : 8} />
+                      </div>
+                      <svg width={svgW} height={rowH} style={{ position: 'absolute', left: LABEL_W + DIST_W, top: 0 }}>
+                        <line x1={0} x2={svgW} y1={rowH - 0.5} y2={rowH - 0.5} stroke="var(--border)" strokeDasharray="2 3" />
+                        {row.rolls.map((r) => (
+                          <RollBar key={r.roll_id} roll={r} equip={row.equip} xOf={xOf} h={rowH} fill={colorOf(scale, r.mean)} picked={isPicked(row.equip, r)}
+                            gradeStripes={metric === 'final_grade'}
+                            onHover={(o, e) => {
+                              const b = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
+                              setHover({ p: { equip: row.equip, roll: o }, x: e.clientX, y: e.clientY, t: tOf(e.clientX - b.left) });
+                            }}
+                            onLeave={() => setHover(null)} onPick={(o) => toggle({ equip: row.equip, roll: o })} />
+                        ))}
+                      </svg>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            {hover && (
+              <div className="tooltip" style={{ position: 'fixed', left: hover.x, top: hover.y, zIndex: 20 }} data-testid="tl-tip">
+                <b>{hover.p.equip} · 롤 {hover.p.roll.roll_id.split('@')[0]}</b> ({hover.p.roll.product})<br />
+                {hhmm(hover.p.roll.start)} ~ {hhmm(hover.p.roll.end)}<br />
+                bar {hover.p.roll.n_bars}{hover.p.roll.n_ng ? ` · NG ${hover.p.roll.n_ng}` : ''} · bar {hover.p.roll.bar_from}–{hover.p.roll.bar_to}{hover.p.roll.layers ? ` · ${hover.p.roll.layers}층` : ''}<br />
+                {showBar && hb && <>{hb.i}번째 bar {hhmm(hb.start)} ~ {hhmm(hb.end).slice(6)}{hb.restart ? ' · 재시작 있음' : ''}<br /></>}
+                {quality ? `${METRIC_LABEL[metric]} ${fmt(hover.p.roll.mean, metric === 'score' ? 0 : 1)} ${tl.unit}` : `롤 평균 ${metric} ${fmt(hover.p.roll.mean, 2)} ${tl.unit}`}<br />
+                {hover.p.roll.grade_dist && hover.p.roll.grade_dist.n > 0 && <>최종 등급 {(['A', 'B', 'C', 'D', 'E'] as const).map((g) => `${g} ${hover.p.roll.grade_dist!.counts[g]}`).join(' · ')}<br /></>}
+                {showBar && hb && hover.p.roll.grades?.[hb.i - 1] !== undefined && <>이 bar 최종 등급 {hover.p.roll.grades[hb.i - 1] ?? '없음'}{hover.p.roll.grade_ng?.[hb.i - 1] ? ' (미완 — 그때까지의 등급, 분포 제외)' : ''}<br /></>}
+                형상: {Object.entries(hover.p.roll.shape_counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${SHAPE_KO[k] ?? k} ${n}`).join(' · ') || '-'}<br />
+                카메라 {hover.p.roll.layouts.join('/') || '-'}대{hover.p.roll.cam_off ? ` · OFF ${hover.p.roll.cam_off} bar` : ''}
+                {hover.p.roll.head_cut ? ' · 앞 잘림' : ''}{hover.p.roll.in_progress ? ' · 진행 중' : ''}
+                {hover.p.roll.gaps.length ? ` · 빈 시간 ${hover.p.roll.gaps.length}곳` : ''}
+              </div>
+            )}
+            <div className="small muted" data-testid="tl-legend">
+              막대 = 롤(첫 bar 시작 ~ 마지막 bar 끝) · {metric === 'final_grade'
+                ? '색 = bar 마다 최종 등급(줄무늬, 옅은 칸 = 미완 bar — 분포 제외) — 축소해 bar 가 2 px 보다 좁으면 롤의 C 이하 bar 비율 색'
+                : quality ? `색 = ${METRIC_LABEL[metric]} (0 → 100 ${tl.unit})` : `색 = 롤 평균 ${metric} (0 → ${lim ? `주의 ${lim.caution} · 경고 ${lim.warning}` : ''} ${tl.unit})`}
+              {' '}· ◁ 점선 = 앞 잘림 · ▷ 점선 = 진행 중 · 옅은 빗금 = bar 사이 빈 시간(15분 초과) · ▲ = 재시작 · 확대하면 bar 경계 눈금
+              {' '}· 시간 = 사이트 현지 시각 · 로드되지 않은 기간은 비어 있음 (① 에서 로드)
+            </div>
+          </section>
+          <aside className="panel tl-side" aria-label="선택한 롤">
+            <span className="panel-title">선택한 롤 {nPicked ? `(${nPicked})` : ''}</span>
+            {!nPicked && <div className="small muted">막대를 눌러 롤을 고르세요 (여러 개) — 사이드바 "롤 보기"도 이 롤들을 엽니다</div>}
+            {groups.map((g) => (
+              <div key={`${g.equip}~${g.product}`} className="tl-group">
+                <div className="small"><b>{g.equip}</b> · {g.product}</div>
+                {g.rolls.map((r) => (
+                  <div key={r.roll_id} className="row small" style={{ gap: 6 }}>
+                    <span>롤 {r.roll_id.split('@')[0]} · {hhmm(r.start)} · bar {r.n_bars}</span>
+                    <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => toggle({ equip: g.equip, roll: r })}>✕</button>
+                  </div>
+                ))}
+              </div>
+            ))}
+            {nPicked > 0 && <button type="button" className="btn sm primary" onClick={openRoll} data-testid="tl-open">③ 롤 보기로 비교 ({nPicked})</button>}
+            {groups.length > 1 && <div className="small muted">설비·모델이 다른 롤은 ③ 에서 설비·모델별 구간으로 나뉩니다 (레버 암이 다를 수 있음)</div>}
+            {nPicked > 0 && <button type="button" className="btn sm" onClick={() => setItems([])}>선택 비우기</button>}
+          </aside>
+        </div>
+      )}
+    </Shell>
+  );
+}

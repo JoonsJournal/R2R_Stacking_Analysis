@@ -1,0 +1,112 @@
+import type { PickItem } from './lib/pick';
+import { create } from 'zustand';
+
+import { clearCache, type JobSnapshot, type PreviewJob, type RefKind } from './api';
+import type { OffMode } from './lib/camoff';
+import type { GfxMode } from './lib/gpu';
+import { initialSetting, type Parity, type RangeMode } from './lib/analysisSettings';
+import { stored } from './lib/browserStore';
+import type { CamMode } from './lib/cameraLines';
+import { type Az, PRESET_AZ } from './lib/viewAngle';
+
+export type { RefKind };
+export type LayerColor = 't' | 's' | 'theta' | 'residual' | 'grade' | 'margin';
+export type ViewPreset = 'front' | 'side' | 'top' | 'iso';
+export type ViewMode = Parity;
+export type SectionMode = 'section' | 'full' | 'range';
+/** ④ coordinate display (D2 2.3): Datum-relative d | the FP values as they are | both — indices never change */
+export type CoordMode = 'rel' | 'abs' | 'both';
+
+export type AxesMode = 'auto' | 'always' | 'off';
+
+interface UIState {
+  ref: RefKind; // per viewer: URL ?ref= → this browser → dataset default (lib/viewSettings)
+  ma: number; // moving-average window (odd, 5–201): ④ profile chart MA and 3D colour s̄ / θ
+  viewReady: boolean; // ref / n / ma decided for this dataset (screens wait for it: no double fetch)
+  exaggeration: number; // ④ deviation magnification ×1…×500 (편차 확대)
+  xyAuto: boolean; // ④ magnification = auto fit per bar (lib/ruler, the default; URL xy=n turns it off)
+  axesMode: AxesMode; // ④ floor direction marks: auto (⊙/⊗ when end-on) | always arrows | off — this browser
+  xyFitBar: string | null; // ④ label of the bar [XY 맞춤] was computed for (null = manual / default)
+  perspective: boolean; // ④ iso view only: perspective camera (front / side / top always orthographic)
+  zScale: number; // ④ layer pitch exaggeration ×0.1…×20 (×1 = true thickness when known, else display default)
+  // analysis settings (lib/analysisSettings: URL → this browser → default, one way for all)
+  parity: Parity; // ③ ④ parity view: that parity's indices and only its layers shown (D2 2.8)
+  ghost: boolean; // ④ 3D and profiles: the other parity faint ([나머지 층 흐리게 겹치기])
+  az: Az; // ④ 3D azimuth step about the layer axis (D2 2.9): 0 앞면 · 90 오른쪽면 · 180 뒷면 · 270 왼쪽면
+  rotate: { step: 1 | -1; nonce: number } | null; // ⟲ ⟳ / Q E request for the 3D (animated there)
+  fpMode: CamMode; // camera lines [앞쪽만 | 모두 | 없음]
+  fpOff: string; // camera line chips switched off: positions "TL,BR"
+  hiddenDash: boolean; // camera line parts hidden behind the layers drawn dashed
+  rangeMode: RangeMode; // ② ③ ④ colour range: auto | fixed (display table) | all (③ matrix)
+  coord: CoordMode; // ④ coordinate display
+  offMode: OffMode; // ④ camera OFF for the bar drawn: 추정 | 0,0 | 실제값 (lib/camoff)
+  gfx: GfxMode; // ④ 3D quality: auto (light on a software renderer) | 고화질 | 경량 — this browser (lib/gpu)
+  layerColor: LayerColor;
+  layerRange: [number, number]; // inclusive layer indices into the bar arrays (0-based), range mode
+  sectionMode: SectionMode; // ④ 3D: section at k (layers 1…k) | full bar with k highlighted | layer range (analysis setting)
+  hoverLayer: number | null; // 0-based index into arrays
+  selectedLayer: number | null; // ④ layer k (0-based index): section, detail, profile line, URL ?layer=
+  playing: boolean;
+  playLayer: number | null; // animation head (0-based), null = full bar shown
+  playSpeed: number; // layers per second
+  preset: { name: ViewPreset; nonce: number };
+  dataset: string | null; // the dataset this viewer looks at (URL ?dataset= → this browser → server default)
+  dsVersion: number; // bumped when the dataset list changes (load, rename, delete) → lists refetch
+  notices: { id: number; text: string }[]; // toasts (components/Notice)
+  loadJob: { id: string; minimized: boolean } | null; // running / last load job (modal lives outside the routes)
+  jobSnap: JobSnapshot | null; // the load job's latest snapshot (status bar)
+  previewSnap: PreviewJob | null; // a running ① preview job (status bar)
+  dbSite: string | null; // the DB site chosen in ① (status bar follows it)
+  rollPick: { dataset: string | null; items: PickItem[] } | null; // the rolls picked in ② (lib/pick.ts)
+  equipOrder: { dataset: string | null; list: string[] } | null; // ②'s equipment order (search · sort) for ③ ◀ ▶
+  set: (p: Partial<UIState>) => void;
+  setPreset: (name: ViewPreset) => void;
+  bumpDataset: () => void;
+  notify: (text: string) => void;
+}
+
+export const useUI = create<UIState>((set) => ({
+  ref: 'datum',
+  ma: 31,
+  viewReady: false,
+  exaggeration: 200,
+  xyAuto: true,
+  axesMode: (['auto', 'always', 'off'].includes(stored('ui.axes') ?? '') ? stored('ui.axes') : 'auto') as AxesMode,
+  zScale: 1,
+  xyFitBar: null,
+  perspective: false,
+  parity: initialSetting('parity') as Parity,
+  ghost: initialSetting('ghost') === '1',
+  az: Number(initialSetting('az')) as Az,
+  rotate: null,
+  fpMode: initialSetting('fpmode') as CamMode,
+  fpOff: initialSetting('fpoff'),
+  hiddenDash: initialSetting('hidden') === '1',
+  rangeMode: initialSetting('range') as RangeMode,
+  offMode: initialSetting('off') as OffMode,
+  gfx: (['auto', 'hq', 'lite'].includes(stored('ui.gfx') ?? '') ? stored('ui.gfx') : 'auto') as GfxMode,
+  coord: initialSetting('coord') as CoordMode,
+  layerColor: 's',
+  layerRange: [0, 100000],
+  sectionMode: initialSetting('section') as SectionMode, // default 전체 표시+강조
+  hoverLayer: null,
+  selectedLayer: null,
+  playing: false,
+  playLayer: null,
+  playSpeed: 120,
+  preset: { name: 'iso', nonce: 0 },
+  dataset: null,
+  dsVersion: 0,
+  notices: [],
+  loadJob: null,
+  jobSnap: null,
+  previewSnap: null,
+  dbSite: null,
+  rollPick: null,
+  equipOrder: null,
+  set: (p) => set(p),
+  bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
+  notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),
+  // a preset sets the elevation and its azimuth (정면 0 · 측면 90 · 상면 0 · 등각 0)
+  setPreset: (name) => set((s) => ({ preset: { name, nonce: s.preset.nonce + 1 }, az: PRESET_AZ[name] })),
+}));

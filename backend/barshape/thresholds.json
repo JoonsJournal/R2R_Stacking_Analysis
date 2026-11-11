@@ -1,0 +1,53 @@
+{
+  "_comment": "Initial thresholds back-derived from synthetic generator ranges (half of the minimum generated amplitude unless noted). Recalibrate on real data.",
+  "labels": {
+    "t_min": 3.0,
+    "t_weak": 2.0,
+    "_t_note": "confirmed: |t| > t_min AND value >= practical floor; weak signal: t_weak < |t| <= t_min AND floor (shown, never labelled). SE: see 'se'.",
+    "tilt_um_per_100": 2.5,
+    "bow_um": 1.5,
+    "twist_um_per_100": 0.5,
+    "scale_profile_um": 2.0,
+    "_um_note": "v0.6 (D2 5.13): µm, independent of the design size. Provisional floors (I3, 11-11) = 2 × the proposal tied to a design margin M ≈ 100 µm (a shape using ≳ 1 %p of the corner margin): twist = rotation displacement 0.5 µm/100층 (proposal 0.25 = the old 0.25 µrad/층 × 2a at 10 mm), scale_profile = Δ̄ 2.0 µm (proposal 1.0; noise limit ≈ 0.44 µm at 1.5 µm noise, 600 layers). Recalibrate on real data (D3).",
+    "zigzag_um_per_100": 0.15,
+    "_zigzag_note": "Zigzag = drift of the even−odd difference (µm/100층), Wald χ²(2) + floor. Synthetic: 0→2-5 µm over 600 layers = 0.33-0.83 µm/100.",
+    "parity_offset_um": 1.0,
+    "_parity_note": "deviation of the even − odd stagger from the design value (µm): a number in the detail indices only — the stagger is designed, never a shape kind / BSI term",
+    "zigzag_alt_window": 51,
+    "_alt_note": "auxiliary residual-alternation RMS: moving window (layers); noise floor σ/√w subtracted; display only",
+    "periodic_amp_um": 1.5,
+    "periodic_power_ratio": 0.2
+  },
+  "bsi": {
+    "weights": {
+      "tilt": 1.0,
+      "bow": 1.0,
+      "zigzag": 1.0,
+      "scale": 1.0,
+      "twist": 1.0,
+      "overlap": 1.0
+    },
+    "overlap_ref_um": 10.0,
+    "_note": "TODO: Mahalanobis BSI-M (design §4.4). Weighted sum in label-threshold units.",
+    "scale_ref_um": 2.0,
+    "_ref_note": "BSI references (µm): scale = the scale_profile floor; overlap = overlap loss 10 µm (10 %p of M ≈ 100 µm)"
+  },
+  "epoch": {
+    "jump_um": 50.0,
+    "min_channels": 2,
+    "window": 5,
+    "min_side": 3,
+    "self_jump_um": 25.0,
+    "_self_note": "a product that did not detect a boundary itself decides it with its own L1 split around the interval when ≥ min_side bars lie on both sides and the split step exceeds this in ≥ min_channels channels; otherwise bars inside the interval are 'epoch 불확실'"
+  },
+  "loo": {
+    "abs_um": 15.0,
+    "rel": 6.0
+  },
+  "early_ref_layers": 20,
+  "se": {
+    "method": "hac",
+    "lag": "auto",
+    "_note": "Newey–West HAC SE (Bartlett kernel), lag = floor(4 (N/100)^(2/9)) = 5 for 600 layers; 'iid' for plain OLS SE"
+  }
+}

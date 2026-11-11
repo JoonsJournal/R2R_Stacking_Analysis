@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>롤 뷰</title>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F5FBF}a:hover{color:#174A97}
+</style>
+</helmet>
+<div style="font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1C1F24; background: #F4F5F7; min-height: 960px; display: flex; flex-direction: column; font-size: 13px">
+
+  <header style="height: 56px; background: #FFFFFF; border-bottom: 1px solid #D9DCE1; display: flex; align-items: center; gap: 16px; padding: 0 20px; flex-wrap: wrap">
+    <div style="font-weight: 700; font-size: 15px">R2R Bar Shape Analyzer</div>
+    <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0">
+      <label for="eq" style="color: #5B6470">설비</label>
+      <select id="eq" style="height: 32px; border: 1px solid #D9DCE1; border-radius: 6px; padding: 0 8px; background: #FFFFFF"><option>EQ01</option></select>
+      <span style="color: #5B6470">›</span>
+      <label for="roll" style="color: #5B6470">롤</label>
+      <select id="roll" style="height: 32px; border: 1px solid #D9DCE1; border-radius: 6px; padding: 0 8px; background: #FFFFFF"><option>R240101A (bar 48개)</option></select>
+    </div>
+    <span style="background: #EEF0F3; color: #5B6470; border-radius: 999px; padding: 4px 10px">데모 데이터</span>
+    <button type="button" style="height: 32px; border: 1px solid #D9DCE1; border-radius: 6px; background: #FFFFFF; padding: 0 12px">내보내기</button>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="분석 단계" style="width: 220px; background: #FFFFFF; border-right: 1px solid #D9DCE1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px">
+      <div style="color: #5B6470; font-size: 11px; padding: 4px 8px">분석 단계</div>
+      <a href="Main.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">1</span>데이터 로드</a>
+      <a href="Main.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">2</span>Bar 보기 (3D)</a>
+      <a href="Roll.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; background: #E8EFFB; color: #174A97; font-weight: 700; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #1F5FBF; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">3</span>롤 보기</a>
+      <a href="Compare.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">4</span>설비 비교</a>
+      <a href="Cause.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">5</span>원인 탐색</a>
+      <a href="Monitor.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">6</span>모니터링</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+
+      <section aria-label="롤 리본" style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+          <span style="font-weight: 700">롤 리본 · R240101A</span>
+          <span style="color: #5B6470">bar 48개 · 웹 길이 1,240 m · 타일 색 = BSI</span>
+          <div style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; align-items: center">
+            <label for="xaxis" style="color: #5B6470">X축</label>
+            <select id="xaxis" style="height: 30px; border: 1px solid #D9DCE1; border-radius: 6px; padding: 0 8px; background: #FFFFFF"><option>웹 소비 길이(m)</option><option>남은 롤 반경(mm)</option><option>bar 순번</option></select>
+            <label for="metric" style="color: #5B6470">지수</label>
+            <select id="metric" style="height: 30px; border: 1px solid #D9DCE1; border-radius: 6px; padding: 0 8px; background: #FFFFFF"><option>Tilt</option><option>Bow</option><option>Zigzag</option><option>Scale drift</option><option>Overlap</option><option>BSI</option></select>
+            <button type="button" style="height: 30px; border: 1px solid #1F5FBF; border-radius: 6px; background: #E8EFFB; color: #174A97; padding: 0 10px">▶ 롤 진행 모핑 재생</button>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="color: #5B6470; font-size: 11px; width: 70px">롤 시작<br>(외경)</span>
+          <div style="flex: 1 1 auto; overflow-x: auto">
+            <div style="display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; min-width: 760px">
+              <div style="height: 54px; border-radius: 4px; background: #CDE8CF"></div>
+              <div style="height: 54px; border-radius: 4px; background: #CDE8CF"></div>
+              <div style="height: 54px; border-radius: 4px; background: #CDE8CF"></div>
+              <div style="height: 54px; border-radius: 4px; background: #CDE8CF"></div>
+              <div style="height: 54px; border-radius: 4px; background: #DDEFDE"></div>
+              <div style="height: 54px; border-radius: 4px; background: #CDE8CF"></div>
+              <div style="height: 54px; border-radius: 4px; background: #CDE8CF"></div>
+              <div style="height: 54px; border-radius: 4px; background: #CDE8CF"></div>
+              <div style="height: 54px; border-radius: 4px; background: #CDE8CF"></div>
+              <div style="height: 54px; border-radius: 4px; background: #CDE8CF"></div>
+              <div style="height: 54px; border-radius: 4px; background: #CDE8CF"></div>
+              <div style="height: 54px; border-radius: 4px; background: #FFE3C2"></div>
+              <div style="height: 54px; border-radius: 4px; background: #FFE3C2"></div>
+              <div style="height: 54px; border-radius: 4px; background: #FFD4A3"></div>
+              <div style="height: 54px; border-radius: 4px; background: #FFD4A3"></div>
+              <div style="height: 54px; border-radius: 4px; background: #FFD4A3"></div>
+              <div style="height: 54px; border-radius: 4px; background: #FFD4A3"></div>
+              <div style="height: 54px; border-radius: 4px; background: #FFC98A; outline: 2px solid #1F5FBF; outline-offset: 1px"></div>
+              <div style="height: 54px; border-radius: 4px; background: #FFC98A"></div>
+              <div style="height: 54px; border-radius: 4px; background: #F7B7A3"></div>
+              <div style="height: 54px; border-radius: 4px; background: #F7B7A3"></div>
+              <div style="height: 54px; border-radius: 4px; background: #F2A48C"></div>
+              <div style="height: 54px; border-radius: 4px; background: #F2A48C"></div>
+              <div style="height: 54px; border-radius: 4px; background: #ED9075"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; color: #5B6470; font-size: 10px; min-width: 760px; margin-top: 4px"><span>0 m</span><span>310 m</span><span>620 m</span><span>930 m</span><span>1,240 m</span></div>
+          </div>
+          <span style="color: #5B6470; font-size: 11px; width: 70px; text-align: right">롤 끝<br>(내경)</span>
+        </div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 11px; color: #5B6470">
+          <span style="display: inline-flex; align-items: center; gap: 4px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #CDE8CF"></span>정상</span>
+          <span style="display: inline-flex; align-items: center; gap: 4px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #FFD4A3"></span>주의</span>
+          <span style="display: inline-flex; align-items: center; gap: 4px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #F2A48C"></span>경고</span>
+          <span>· 타일 클릭 → Bar 3D 뷰로 드릴다운 · 여러 타일 선택 → 나란히 비교</span>
+          <span style="margin-left: auto; color: #6B3FA0">▲ 변화점 bar #23 (웹 580 m) 감지</span>
+        </div>
+      </section>
+
+      <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+        <div style="grid-column: span 2; background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-weight: 700">Tilt 추세 (bar 순, 웹 길이 환산)</span>
+          <span style="color: #5B6470; font-size: 11px">Mann–Kendall p = 0.003 (증가 추세) · 변화점(PELT) 1개 · CUSUM 경보 bar #31</span>
+          <svg viewBox="0 0 720 200" style="width: 100%; height: auto" role="img" aria-label="롤 진행에 따른 bar별 Tilt 지수 추세. 중간에 변화점이 있고 롤 끝으로 갈수록 증가">
+            <line x1="40" y1="170" x2="700" y2="170" stroke="#D9DCE1"></line><line x1="40" y1="20" x2="40" y2="170" stroke="#D9DCE1"></line>
+            <line x1="40" y1="110" x2="700" y2="110" stroke="#B45309" stroke-dasharray="4 3"></line>
+            <text x="44" y="106" font-size="9" fill="#B45309" font-family="system-ui">주의 한계</text>
+            <line x1="40" y1="70" x2="700" y2="70" stroke="#B91C1C" stroke-dasharray="4 3"></line>
+            <text x="44" y="66" font-size="9" fill="#B91C1C" font-family="system-ui">경고 한계</text>
+            <polyline points="40,150 70,148 100,152 130,147 160,149 190,145 220,150 250,146 280,148 310,144 340,147 370,138 400,124 430,118 460,112 490,108 520,104 550,98 580,92 610,86 640,80 670,72 700,66" fill="none" stroke="#C25E00" stroke-width="2"></polyline>
+            <g fill="#C25E00"><circle cx="40" cy="150" r="2.5"></circle><circle cx="130" cy="147" r="2.5"></circle><circle cx="220" cy="150" r="2.5"></circle><circle cx="310" cy="144" r="2.5"></circle><circle cx="400" cy="124" r="2.5"></circle><circle cx="490" cy="108" r="2.5"></circle><circle cx="580" cy="92" r="2.5"></circle><circle cx="670" cy="72" r="2.5"></circle></g>
+            <line x1="355" y1="20" x2="355" y2="170" stroke="#6B3FA0" stroke-dasharray="3 3"></line>
+            <text x="359" y="32" font-size="9" fill="#6B3FA0" font-family="system-ui">변화점 bar #23</text>
+            <text x="40" y="190" font-size="9" fill="#5B6470" font-family="system-ui">bar #1 (0 m)</text>
+            <text x="630" y="190" font-size="9" fill="#5B6470" font-family="system-ui">bar #48 (1,240 m)</text>
+            <text x="4" y="30" font-size="9" fill="#5B6470" font-family="system-ui">µm/100층</text>
+          </svg>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-weight: 700">롤 요약</span>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <div style="background: #F4F5F7; border-radius: 6px; padding: 8px"><span style="color: #5B6470; font-size: 11px">정상 / 주의 / 경고</span><br><span style="font-weight: 700; font-size: 16px">30 / 12 / 6</span></div>
+            <div style="background: #F4F5F7; border-radius: 6px; padding: 8px"><span style="color: #5B6470; font-size: 11px">Tilt 평균</span><br><span style="font-weight: 700; font-size: 16px">8.9 µm</span></div>
+            <div style="background: #F4F5F7; border-radius: 6px; padding: 8px"><span style="color: #5B6470; font-size: 11px">시작↔끝 Tilt 차</span><br><span style="font-weight: 700; font-size: 16px">+6.3 µm</span></div>
+            <div style="background: #F4F5F7; border-radius: 6px; padding: 8px"><span style="color: #5B6470; font-size: 11px">Overlap 최소</span><br><span style="font-weight: 700; font-size: 16px">95.1 %</span></div>
+          </div>
+          <span style="font-weight: 700; margin-top: 6px">형상 유형 분포</span>
+          <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11px">
+            <div style="display: flex; align-items: center; gap: 6px"><span style="width: 56px; color: #5B6470">정상</span><div style="flex: 1 1 auto; height: 10px; background: #EEF0F3; border-radius: 5px"><div style="width: 62%; height: 10px; background: #2E7D32; border-radius: 5px"></div></div><span>30</span></div>
+            <div style="display: flex; align-items: center; gap: 6px"><span style="width: 56px; color: #5B6470">경사</span><div style="flex: 1 1 auto; height: 10px; background: #EEF0F3; border-radius: 5px"><div style="width: 25%; height: 10px; background: #C25E00; border-radius: 5px"></div></div><span>12</span></div>
+            <div style="display: flex; align-items: center; gap: 6px"><span style="width: 56px; color: #5B6470">호리병</span><div style="flex: 1 1 auto; height: 10px; background: #EEF0F3; border-radius: 5px"><div style="width: 8%; height: 10px; background: #2E7D32; border-radius: 5px"></div></div><span>4</span></div>
+            <div style="display: flex; align-items: center; gap: 6px"><span style="width: 56px; color: #5B6470">지그재그</span><div style="flex: 1 1 auto; height: 10px; background: #EEF0F3; border-radius: 5px"><div style="width: 4%; height: 10px; background: #0F766E; border-radius: 5px"></div></div><span>2</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+        <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-weight: 700">층 × bar 히트맵 (t_x)</span>
+          <span style="color: #5B6470; font-size: 11px">행 = bar(위=롤 시작), 열 = 층 구간 · 어느 bar부터, 어느 층 구간에서 문제인지 한눈에</span>
+          <svg viewBox="0 0 360 140" style="width: 100%; height: auto" role="img" aria-label="bar와 층 구간별 t_x 값을 색으로 표시한 히트맵. 롤 뒤쪽 bar의 상층부에서 값이 커짐">
+            <g>
+              <rect x="40" y="10" width="300" height="20" fill="#DCE9F8"></rect>
+              <rect x="40" y="32" width="300" height="20" fill="#DCE9F8"></rect>
+              <rect x="40" y="54" width="300" height="20" fill="#CFE0F7"></rect>
+              <rect x="40" y="76" width="300" height="20" fill="#BDD3F0"></rect>
+              <rect x="40" y="98" width="300" height="20" fill="#A9C4E8"></rect>
+              <rect x="190" y="76" width="150" height="20" fill="#E9B27E"></rect>
+              <rect x="160" y="98" width="180" height="20" fill="#D48835"></rect>
+              <rect x="40" y="120" width="300" height="12" fill="#95B5DF"></rect>
+              <rect x="130" y="120" width="210" height="12" fill="#C25E00"></rect>
+            </g>
+            <text x="4" y="22" font-size="9" fill="#5B6470" font-family="system-ui">bar 1</text>
+            <text x="4" y="128" font-size="9" fill="#5B6470" font-family="system-ui">bar 48</text>
+            <text x="40" y="139" font-size="9" fill="#5B6470" font-family="system-ui">1층</text>
+            <text x="320" y="139" font-size="9" fill="#5B6470" font-family="system-ui">600층</text>
+          </svg>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-weight: 700">선택 bar 나란히 비교 (small multiples)</span>
+          <span style="color: #5B6470; font-size: 11px">bar #3 · #23 · #44 — 같은 과장 배율, 같은 시점</span>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+            <div style="border: 1px solid #EEF0F3; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+              <svg viewBox="0 0 90 100" style="width: 80px; height: auto" role="img" aria-label="bar 3: 거의 직육면체"><path d="M15 90 L65 90 L80 75 L30 75 Z M15 20 L65 20 L80 5 L30 5 Z M15 20 L15 90 M65 20 L65 90 M80 5 L80 75 M30 5 L30 75" fill="none" stroke="#2E7D32" stroke-width="1.5"></path></svg>
+              <span style="font-size: 11px">#3 · 정상 · BSI 0.9</span>
+            </div>
+            <div style="border: 1px solid #EEF0F3; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+              <svg viewBox="0 0 90 100" style="width: 80px; height: auto" role="img" aria-label="bar 23: 약하게 기울어진 육면체"><path d="M10 90 L60 90 L75 75 L25 75 Z M22 20 L72 20 L87 5 L37 5 Z M10 90 L22 20 M60 90 L72 20 M75 75 L87 5 M25 75 L37 5" fill="none" stroke="#C25E00" stroke-width="1.5"></path></svg>
+              <span style="font-size: 11px">#23 · 경사 · BSI 2.1</span>
+            </div>
+            <div style="border: 1px solid #EEF0F3; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+              <svg viewBox="0 0 90 100" style="width: 80px; height: auto" role="img" aria-label="bar 44: 크게 기울고 중간이 좁은 호리병"><path d="M5 90 L55 90 L70 75 L20 75 Z M30 20 L80 20 L88 5 L45 5 Z M5 90 Q10 55 30 20 M55 90 Q62 55 80 20 M70 75 Q76 40 88 5 M20 75 Q26 40 45 5" fill="none" stroke="#B91C1C" stroke-width="1.5"></path></svg>
+              <span style="font-size: 11px">#44 · 경사+호리병 · BSI 4.6</span>
+            </div>
+          </div>
+          <a href="Main.dc.html" style="align-self: flex-start">선택 bar 3D로 열기 →</a>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1F5FBF"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#1F5FBF' };
+  }
+}
+</script>
+</body>
+</html>
