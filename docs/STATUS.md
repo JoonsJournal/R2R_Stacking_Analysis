@@ -408,9 +408,9 @@ cd ~/Developer/R2R_Stacking_Analysis && git pull   # feat/v0.6
 make install && make test && make e2e
 ```
 
-- **다음 = 11/12 오전 rc1 확인 결과 반영 → v0.6.0-rc3** (PLAN_v0.6.0.md 7.5 #4: 오전 확인 결과가 그날 저녁의 첫 항목). rc3 순서는 7.3: 0-1 E5b 대기 선택지(일시정지·상황 점검·범위 나누기) → 0-2 E6 미리보기 결과 재사용 → 1 ④ 완성(A7 화살표 분해, **A8 만약 분석**, F2·F4·F5 Datum 진단, E1 프로파일 접기) → 2 ③ 품질 사슬(H9·H8·C1·E3) → 3 마진·Grade 탭(C3·C4·H11) → 4 사건 띠(B1~B3·B5) → 5 설비 비교(G1·G2·G4·G7·D1·D2) — 마감선. rc3 릴리스는 11/16(월) 오전 확인, 일요일 18시 기능 마감.
-- 서버·Docker 는 꺼져 있다(2026-11-12 03:00). 서버는 `make serve`(:8010/:8011), 비밀번호는 `docker/.env` 에서 환경변수로만.
-- 첫 요청 예: "docs/STATUS.md 와 docs/PLAN_v0.6.0.md 를 읽고, 오전 rc1 확인 결과(아래 붙임)를 먼저 반영한 뒤 v0.6.0-rc3 작업을 시작해 줘 (계획 먼저)" + 회사에서 적어 온 rc1 확인 양식(OPERATIONS_CHECK 7절).
+- **다음 = 11/13(금) 오전 rc3 확인 결과 반영 → v0.6.0-rc4** (PLAN_v0.6.0.md 7.3, 금 저녁 ~ 일 18시 기능 마감, 11/16(월) 오전 확인). 맨 앞: rc3 확인에서 나온 문제 → rc3 에서 넘긴 **B5 결정 층 · B9 지수 카드 원인 결론 · F5 프로파일 역연장 점선** → **추세 구간 계산의 재계산 시간 줄이기**(지금 DB 1시간 +16~17 %, 파일 bar +24~47 %, 상한 15 %) → 7.3 의 나머지.
+- 서버·Docker 는 꺼져 있다(2026-11-12 24:00). 서버는 `make serve`(:8010/:8011), 비밀번호는 `docker/.env` 에서 환경변수로만.
+- 첫 요청 예: "docs/STATUS.md 와 docs/PLAN_v0.6.0.md 를 읽고, 오전 rc3 확인 결과(아래 붙임)를 먼저 반영한 뒤 v0.6.0-rc4 작업을 시작해 줘 (계획 먼저)" + 회사에서 적어 온 rc3 확인 양식(OPERATIONS_CHECK 9절).
 - 집 데이터셋 7개는 이 폴더의 `data/` 에 있다(2026-11-11 worktree 에서 옮김: `rc5-집-1h` d900e6aed3, `rc5-집-작은시드` 4e9277c14a, 옛 `집-비교-1h` 35b0686351·9aa166fb84("다시 로드 필요"), 파일 3개). 서버 캐시 `data/cache/` 도 함께.
 - 브랜치 정리(2026-11-11): feat/db-source·feat/cache·feat/roll-matrix·feat/datum-ui(로컬·원격)와 worktree `../R2R_Stacking_Analysis_datum`, bundle/v0.5.0-rc2~rc5 삭제. 남은 것: main, feat/v0.6, bundle/v0.5.0, bundle/v0.5.0-rc6, 태그 rc1~rc6·v0.5.0.
 
