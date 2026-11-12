@@ -18,9 +18,10 @@ Inputs per layer (rows in time order, the margin's order) and point (the company
 3. Layer split of its displacement d on that axis (x: d = t_x + (Δx/2)ξ − (rot/2)η + (shear/2)η + r;
    y: d = t_y + (Δy/2)η + (rot/2)ξ + (shear/2)ξ + r) — r closes the sum exactly.
 4. Shape split of each part over the whole bar (fits in z̃ = (z − Datum centre) / half span, layer order):
-     이동 → 초기(Datum) const + 경사 (z̃) + 휨 (z̃²) + 엇갈림 (odd) + 흩어짐 (the rest + r)
-     배율 → 초기 + 배율 drift (z̃) + 배율 profile (z̃²) + 배율 기타
-     회전 → 초기 + 비틀림 (z̃) + 회전 기타,   전단 → 초기 + 전단
+     이동 → 초기 (Datum offset) const + 경사 (z̃) + 휨 (z̃²) + 엇갈림 (odd) + 이동 흔들림 (Envelope, the rest)
+     배율 → 초기 + 간격 추세 (z̃) + 간격 프로파일 (z̃²) + 간격 흔들림 (the rest)
+     회전 → 초기 + 비틀림 (z̃) + 회전 흔들림,   전단 → 초기 + 전단 흔들림
+     the layer split's r → 국부 변형·측정 (Residual)   (keys and groups: labels.json, PLAN A11)
    the constants together = 초기(Datum) (F3). Every factor's value at the target layer; the sum = d (1e-9).
 5. Contribution = c·sign(d) (µm that moved the point towards its edge; negative = gave margin back),
    share = contribution / |d|, margin %p = 100 · contribution / L (or W) — 100 − Σ %p = the point's rate.

@@ -297,6 +297,23 @@ export interface MarginCause {
   layer_parts: Record<string, number>; factors: CauseFactor[]; groups: CauseGroup[];
   main_factor: string | null; main_group: string | null; conclusion: string;
   datum_bias: { bias_um: number; se_um: number; ci95: [number, number]; pct_p?: number } | null;
+  // rc3 (barshape.whatif): A7 the decisive point's group / factor vectors at the layer and on every layer
+  arrows?: { x: number; y: number; groups: { key: string; x: number; y: number; factors: { key: string; x: number; y: number }[] }[] };
+  arrow_path?: { layer_idx: number[]; point: string; groups: Record<string, ([number, number] | null)[]> };
+  // F2 the first 20 layers of the decisive point and axis
+  datum_quality?: { status: 'ok' | 'few'; n: number; sd_odd_um?: number | null; sd_even_um?: number | null; slope_um_per_100?: number;
+    parity_diff_um?: number | null; scale_span_um?: number | null; datum_se_um?: number | null; datum_se_pp?: number | null };
+  // F4 the grades with another reference (diagnostic; the judgement is the company Datum)
+  rebase?: Record<'company' | 'mid' | 'trend', { status?: string; note?: string; final_grade?: string | null; final_margin?: number | null }>;
+  // F5 the decisive camera's first 20 layers, its two Datums and the stable position
+  cloud?: { points: { layer: number; odd: boolean; x: number; y: number }[]; datum: { odd: [number, number] | null; even: [number, number] | null };
+    stable: [number, number] | null };
+}
+/** A8 만약 분석 (GET /bars/u/{uid}/whatif). */
+export interface WhatIf {
+  status: string; elapsed_ms: number; drop: string[]; layer_idx: number[]; margin: (number | null)[]; margin_orig: (number | null)[];
+  final_grade: string | null; final_grade_orig: string | null; final_margin: number | null;
+  drops: { layer: number; from: string; to: string }[]; drops_orig: { layer: number; from: string; to: string }[];
 }
 /** E4: request → now (or → cancelled), what it waits for, the time it took, whether the socket had to be shut. */
 export interface CancelState { elapsed_s: number; waiting_for: string | null; cancel_s: number | null; forced: boolean }
@@ -401,6 +418,7 @@ export const api = {
     get<BarDetail>(`/bars/${encodeURIComponent(eq)}/${bar}${q({ ref, n, product, mode })}`),
   barNeighbors: (uid: string) => get<BarNeighbors>(`/bar/neighbors${q({ uid })}`),
   barPrefix: (uid: string, n: number | null) => get<BarPrefix>(`/bar/prefix${q({ uid, n })}`),
+  whatIf: (uid: string, drop: string[]) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null })}`),
   marginCause: (uid: string, layer: number | null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer })}`),
   barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all') =>
     get<BarDetail>(`/bar${q({ uid, ref, n, mode })}`),

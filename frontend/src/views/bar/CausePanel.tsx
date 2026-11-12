@@ -3,15 +3,16 @@
 // up, µm and %p side by side, the grade limit lines), the decisive camera on the camera-chip layout, the layers
 // where the grade dropped. A factor focuses its profile column, a camera its pillar line, a layer the layer.
 // The numbers: GET /bars/u/{uid}/margin-cause (barshape.cause — the same arrays as the margin table).
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, type BarDetail, type MarginCause } from '../../api';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { gradeColor, gradeFromDb } from '../../lib/grade';
 import { useUI } from '../../store';
 import { chipLayout, camsOf } from '../../lib/cameraLines';
+import { L as name, Lshort, Ltip } from '../../lib/labels';
 
-const W = 300, ROW = 18, LABEL = 92;
+const W = 320, ROW = 18, LABEL = 118;
 
 export function CausePanel({ detail, onClose }: { detail: BarDetail; onClose: () => void }) {
   const [layer, setLayer] = useState<number | null>(null);
@@ -89,17 +90,121 @@ export function CausePanel({ detail, onClose }: { detail: BarDetail; onClose: ()
                 ))}
               </div>
             </div>
-            {r.datum_bias && (
-              <div data-testid="cause-datum" title="21층 이후 추세를 Datum 중심으로 거꾸로 연장한 값과 Datum 의 차이 (HAC 95% CI) — 판정은 항상 회사 Datum">
-                <div className="muted">초기 20층 치우침(Datum)</div>
-                {fmt(r.datum_bias.bias_um, 2)} µm [{fmt(r.datum_bias.ci95[0], 2)}, {fmt(r.datum_bias.ci95[1], 2)}]
-                {r.datum_bias.pct_p != null ? ` · 마진 ${fmt(r.datum_bias.pct_p, 1)} %p` : ''}
-              </div>
-            )}
           </div>
+          {!r.e_grade && <WhatIfBox detail={detail} r={r} />}
+          {r.rebase && <DatumBox r={r} />}
         </>
       )}
     </div>
+  );
+}
+
+const DIAG_NOTE = '진단용, 판정은 회사 Datum';
+
+/** A8 만약 분석 (What-if): check groups / factors → the bar's margin without them (GET …/whatif), drawn dashed in the
+ *  profile's margin column (ui.whatIf); the new final grade and grade-drop layers next to the original. */
+function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
+  const [drop, setDrop] = useState<string[]>([]);
+  const set = useUI((s) => s.set);
+  const w = useUI((s) => s.whatIf);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!drop.length) { set({ whatIf: null }); return; }
+    let live = true;
+    api.whatIf(detail.uid, drop).then((x) => { if (live) { set({ whatIf: x }); setErr(null); } }).catch((e) => live && setErr(String(e)));
+    return () => { live = false; };
+  }, [drop.join(','), detail.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => set({ whatIf: null }), [set]); // the panel closes: the dashed line goes
+  const toggle = (k: string) => setDrop((d) => (d.includes(k) ? d.filter((x) => x !== k) : [...d, k]));
+  return (
+    <div className="small whatif" data-testid="whatif">
+      <div className="muted">{name('what_if')} — 체크한 요인을 모든 층·카메라에서 빼고 마진을 다시 계산 (마진율 칸에 점선)</div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {(r.groups ?? []).map((g) => (
+          <span key={g.key} className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+            <label className="row" style={{ gap: 2, fontWeight: 600 }}>
+              <input type="checkbox" data-testid="whatif-group" data-key={g.key} checked={drop.includes(g.key)} onChange={() => toggle(g.key)} />{g.name}
+            </label>
+            {r.factors.filter((f) => f.group === g.key && f.pct_p != null && Math.abs(f.pct_p) >= 0.05).map((f) => (
+              <label key={f.key} className="row" style={{ gap: 2 }}>
+                <input type="checkbox" data-testid="whatif-factor" data-key={f.key} disabled={drop.includes(g.key)}
+                  checked={drop.includes(f.key) || drop.includes(g.key)} onChange={() => toggle(f.key)} />{f.name}
+              </label>
+            ))}
+          </span>
+        ))}
+      </div>
+      {w && drop.length > 0 && (
+        <div data-testid="whatif-result">
+          빼면: 최종 등급 <b>{w.final_grade ?? '–'}</b> (원래 {w.final_grade_orig ?? '–'}) · 최종 MARGIN {fmt(w.final_margin, 1)} %
+          {' '}· 등급 변화 층 {w.drops.length ? w.drops.map((x) => `${x.layer}층 →${x.to}`).join(', ') : '없음'}
+          {' '}(원래 {w.drops_orig.length ? w.drops_orig.map((x) => `${x.layer}층 →${x.to}`).join(', ') : '없음'})
+        </div>
+      )}
+      {err && <div className="warn-txt">{err}</div>}
+    </div>
+  );
+}
+
+/** F2 · F4 · F5: the first 20 layers of the decisive camera — the Datum's quality, the grades with another reference
+ *  (회사 Datum | 21~40층 | 추세 절편) and the point cloud. Diagnostic; the judgement is always the company Datum. */
+function DatumBox({ r }: { r: MarginCause }) {
+  const q = r.datum_quality;
+  const rb = r.rebase!;
+  const cell = (x: { status?: string; note?: string; final_grade?: string | null; final_margin?: number | null }) =>
+    x.status === 'no_layers' ? <span className="muted">{x.note}</span>
+      : <><b style={{ color: gradeColor((x.final_grade ?? null) as 'A' | null) }}>{x.final_grade ?? '–'}</b> · {fmt(x.final_margin ?? null, 1)} %</>;
+  return (
+    <div className="small datum-box" data-testid="cause-datum">
+      <div className="row" style={{ gap: 6 }}>
+        <span className="muted">초기 20층 진단 — 결정 카메라 {r.decisive.point}·{r.decisive.lw}</span>
+        <span className="chip" data-testid="diag-note">{DIAG_NOTE}</span>
+      </div>
+      <table className="mini" data-testid="rebase">
+        <thead><tr><th>기준</th><th>회사 Datum</th><th>21~40층</th><th>추세 절편</th></tr></thead>
+        <tbody><tr><td>최종 등급 · MARGIN</td><td>{cell(rb.company)}</td><td>{cell(rb.mid)}</td><td>{cell(rb.trend)}</td></tr></tbody>
+      </table>
+      {q && q.status === 'ok' && (
+        <div data-testid="datum-quality">
+          σ 홀 {fmt(q.sd_odd_um ?? null, 2)} · 짝 {fmt(q.sd_even_um ?? null, 2)} µm · 초기 기울기 {fmt(q.slope_um_per_100 ?? null, 1)} µm/100층
+          {' '}· 홀짝 차 {fmt(q.parity_diff_um ?? null, 2)} µm · 배율 폭 {fmt(q.scale_span_um ?? null, 2)} µm
+          {' '}· Datum 불확도 σ/√10 {fmt(q.datum_se_um ?? null, 2)} µm{q.datum_se_pp != null ? ` (마진 ${fmt(q.datum_se_pp, 2)} %p)` : ''}
+        </div>
+      )}
+      {r.datum_bias && (
+        <div className="muted">기준 치우침 (Datum bias) {fmt(r.datum_bias.bias_um, 2)} µm [{fmt(r.datum_bias.ci95[0], 2)}, {fmt(r.datum_bias.ci95[1], 2)}]
+          {r.datum_bias.pct_p != null ? ` · 마진 ${fmt(r.datum_bias.pct_p, 1)} %p` : ''}</div>
+      )}
+      {r.cloud && r.cloud.points.length > 0 && <Cloud c={r.cloud} />}
+    </div>
+  );
+}
+
+/** F5: ● odd ○ even layers 1…20 (actual FP, µm), ✕ the two Datums, ◇ the stable position (the later trend at the Datum centre). */
+function Cloud({ c }: { c: NonNullable<MarginCause['cloud']> }) {
+  const S = 60;
+  const xs = [...c.points.map((p) => p.x), ...[c.datum.odd, c.datum.even, c.stable].flatMap((v) => (v ? [v[0]] : []))];
+  const ys = [...c.points.map((p) => p.y), ...[c.datum.odd, c.datum.even, c.stable].flatMap((v) => (v ? [v[1]] : []))];
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const span = Math.max(0.5, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
+  const X = (v: number) => ((v - cx) / span) * S * 0.9, Y = (v: number) => -((v - cy) / span) * S * 0.9;
+  return (
+    <svg width={2 * S + 90} height={2 * S + 12} viewBox={`${-S - 4} ${-S - 4} ${2 * S + 90} ${2 * S + 12}`} data-testid="datum-cloud" role="img"
+      aria-label="초기 20층 점 구름 — ●홀 ○짝, ✕ Datum, ◇ 안정 위치">
+      <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="var(--line)" />
+      {c.points.map((p) => (
+        <circle key={p.layer} cx={X(p.x)} cy={Y(p.y)} r={2.5} fill={p.odd ? '#1C1F24' : 'none'} stroke="#1C1F24" data-testid="cloud-pt" data-odd={p.odd ? 1 : 0}>
+          <title>{`층 ${p.layer} (${p.odd ? '홀' : '짝'}) (${fmt(p.x, 2)}, ${fmt(p.y, 2)}) µm`}</title>
+        </circle>
+      ))}
+      {([['odd', c.datum.odd], ['even', c.datum.even]] as const).map(([k, v]) => v && (
+        <text key={k} x={X(v[0])} y={Y(v[1]) + 4} fontSize={12} textAnchor="middle" fill="#D9480F" data-testid="cloud-datum">✕<title>{`${k === 'odd' ? '홀' : '짝'} Datum`}</title></text>
+      ))}
+      {c.stable && <text x={X(c.stable[0])} y={Y(c.stable[1]) + 4} fontSize={12} textAnchor="middle" fill="#1F5FBF" data-testid="cloud-stable">◇<title>안정 위치(21층 이후 추세의 역연장)</title></text>}
+      <text x={S + 6} y={-S + 10} fontSize={9} fill="var(--muted)">● 홀 ○ 짝</text>
+      <text x={S + 6} y={-S + 22} fontSize={9} fill="#D9480F">✕ Datum</text>
+      <text x={S + 6} y={-S + 34} fontSize={9} fill="#1F5FBF">◇ 안정 위치</text>
+    </svg>
   );
 }
 
@@ -146,7 +251,8 @@ function Waterfall({ r, focus, onFactor }: { r: MarginCause; focus: string | nul
         const y = (i + 1) * ROW;
         const gave = f.pct < 0;
         const on = f.kind === 'factor' && focus === f.column;
-        const label = f.kind === 'group' ? `${f.open ? '▾' : '▸'} ${f.name}` : `  ${f.name}`;
+        // narrow rows (A12): a group by its full name, a factor by its English short name (the tooltip has "한글 (English)")
+        const label = f.kind === 'group' ? `${f.open ? '▾' : '▸'} ${f.name}` : Lshort(f.key);
         const click = () => (f.kind === 'group' ? toggle(f.key) : onFactor(f.column!));
         return (
           <g key={f.key} data-testid={f.kind === 'group' ? 'cause-group' : 'cause-factor'} data-key={f.key} data-name={f.name}
@@ -154,7 +260,7 @@ function Waterfall({ r, focus, onFactor }: { r: MarginCause; focus: string | nul
             <text x={f.kind === 'factor' ? 8 : 0} y={y + ROW - 5} fontSize={f.kind === 'group' ? 10 : 9} fontWeight={on || f.kind === 'group' ? 700 : 400}>{label}</text>
             <rect x={x(Math.min(a, b))} y={y + 3} width={Math.max(1, Math.abs(x(a) - x(b)))} height={ROW - 6}
               fill={gave ? '#2E7D32' : '#D9480F'} opacity={f.kind === 'group' ? (f.open ? 0.35 : 0.85) : on ? 1 : 0.7} stroke={on ? '#1C1F24' : 'none'} />
-            <title>{`${f.name}: ${fmt(f.um, 2)} µm · ${gave ? '되돌림 ' : ''}${fmt(Math.abs(f.pct), 1)} %p · 변위의 ${fmt(f.share * 100, 0)} %${f.kind === 'group' ? ' — 눌러 세부 요인 펼치기' : ''}`}</title>
+            <title>{`${f.kind === 'factor' ? Ltip(f.key) : f.name}: ${fmt(f.um, 2)} µm · ${gave ? '되돌림 ' : ''}${fmt(Math.abs(f.pct), 1)} %p · 변위의 ${fmt(f.share * 100, 0)} %${f.kind === 'group' ? ' — 눌러 세부 요인 펼치기' : ''}`}</title>
             <text x={W - 2} y={y + ROW - 5} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(f.um, 1)} µm · {gave ? '+' : '−'}{fmt(Math.abs(f.pct), 1)} %p</text>
           </g>
         );

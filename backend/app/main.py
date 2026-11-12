@@ -309,6 +309,24 @@ def _plain(x):
     return x
 
 
+@data.get("/bars/u/{uid}/whatif")
+def bar_whatif(uid: str, drop: str = ""):
+    """A8 만약 분석 (What-if): the bar's margin, final grade and grade-drop layers with the listed factors / groups
+    (comma separated keys: f_tilt, group_trend …) taken out of every layer and camera. Nothing = the original,
+    everything = 100 %."""
+    from .store import bar_whatif as run
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    t = time.perf_counter()
+    try:
+        r = run(uid, [k for k in drop.split(",") if k], store.key)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    if r is None:
+        return {"status": "no_db_margin", "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
+    return {**_plain(r), "status": "ok", "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
+
+
 @data.get("/bars/u/{uid}/margin-cause")
 def margin_cause(uid: str, layer: int | None = None):
     """④ 원인 패널 (PLAN A3–A6, A9, A10, F1, F3): the grade-drop layers, the decisive point and its displacement

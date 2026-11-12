@@ -528,12 +528,12 @@ def threshold_config() -> dict:
 
 
 @lru_cache(maxsize=256)
-def bar_margin_cause(uid: str, layer: int | None, key: str) -> dict | None:
-    """④ 원인 패널 (PLAN A3–A6, A9, A10, F1, F3): barshape.cause.analyze on the bar's stored arrays — the
-    margin's own displacement (the FP as stored minus the company Datum of its parity, the same numbers as our
-    margin rates), the layer decomposition of the analysis core and each camera's normalised design position.
-    None for a bar without our margin (file bars); status 'no_margin' when layers 1…20 are not in the dataset."""
-    from barshape import cause, decompose, margin
+def cause_inputs(uid: str, key: str) -> dict | None:
+    """The arrays of barshape.cause / barshape.whatif for one bar: the margin's own displacement (the FP as stored
+    minus the company Datum of its parity, the same numbers as our margin rates), the rates, design margins and
+    limits, the layer decomposition of the analysis core, each camera's normalised design position. None for a
+    bar without our margin (file bars)."""
+    from barshape import decompose, margin
     mg = bar_margin(uid, key)
     cams = bar_cams(uid, None, key)
     if mg is None or cams is None or cams.get("l_pct") is None:
@@ -552,5 +552,46 @@ def bar_margin_cause(uid: str, layer: int | None, key: str) -> dict | None:
     base = bar_layers(uid, "datum", None, key)
     lay = store.layers.get(uid) or {}
     dbg = pd.to_numeric(pd.Series(lay.get("grade", np.full(len(li), np.nan))), errors="coerce").to_numpy(float)
-    return cause.analyze(li, odd, d, cams["l_pct"], cams["w_pct"], mg["L_um"], mg["W_um"], mg["A"], mg["B"], mg["C"],
-                         cams["variant"] or "Y", base["params"], xi, db_grade=dbg, points=list(cams["channels"]), layer=layer)
+    return {"z": li, "odd": odd, "d": d, "actual": actual, "lp": np.asarray(cams["l_pct"], float), "wp": np.asarray(cams["w_pct"], float),
+            "L": mg["L_um"], "W": mg["W_um"], "A": mg["A"], "B": mg["B"], "C": mg["C"], "variant": cams["variant"] or "Y",
+            "params": base["params"], "xi": xi, "dbg": dbg, "points": list(cams["channels"])}
+
+
+@lru_cache(maxsize=64)
+def _components(uid: str, key: str):
+    from barshape import whatif
+    x = cause_inputs(uid, key)
+    return None if x is None else whatif.components(x["z"], x["odd"], x["d"], x["params"], x["xi"])
+
+
+def bar_margin_cause(uid: str, layer: int | None, key: str) -> dict | None:
+    """④ 원인 패널 (PLAN A3–A6, A9, A10, F1, F3; rc3 A7 · F2 · F4 · F5): barshape.cause.analyze on the bar's stored
+    arrays, with the decisive point's arrows at that layer, the Datum quality of its first 20 layers, the grades
+    with other references and its point cloud (barshape.whatif). None for a bar without our margin (file bars);
+    status 'no_margin' when layers 1…20 are not in the dataset."""
+    from barshape import cause, whatif
+    x = cause_inputs(uid, key)
+    if x is None:
+        return None
+    r = cause.analyze(x["z"], x["odd"], x["d"], x["lp"], x["wp"], x["L"], x["W"], x["A"], x["B"], x["C"], x["variant"],
+                      x["params"], x["xi"], db_grade=x["dbg"], points=x["points"], layer=layer)
+    if r.get("status") != "ok":
+        return r
+    j, ax, row = r["decisive"]["index"], "xy".index(r["decisive"]["axis"]), r["row"]
+    comp = _components(uid, key)
+    r["arrows"] = whatif.arrows(comp, row, j)
+    r["arrow_path"] = {"layer_idx": [int(v) for v in x["z"]], "point": r["decisive"]["point"], "groups": whatif.path(comp, j)}
+    r["datum_quality"] = whatif.datum_quality(x["z"], x["odd"], x["actual"][:, j], x["d"][:, j], x["params"], ax, r["decisive"]["design_um"])
+    r["rebase"] = whatif.rebase(x["z"], x["odd"], x["d"], x["lp"], x["wp"], x["L"], x["W"], x["A"], x["B"], x["C"], x["variant"])
+    r["cloud"] = whatif.cloud(x["z"], x["odd"], x["actual"][:, j], x["d"][:, j])
+    return r
+
+
+def bar_whatif(uid: str, drop: list[str], key: str) -> dict | None:
+    """A8: the bar's margin without the dropped factors / groups (barshape.whatif.whatif). None for file bars."""
+    from barshape import whatif
+    x = cause_inputs(uid, key)
+    if x is None:
+        return None
+    return whatif.whatif(x["z"], x["odd"], x["d"], x["lp"], x["wp"], x["L"], x["W"], x["A"], x["B"], x["C"], x["variant"],
+                         x["params"], x["xi"], drop, comp=_components(uid, key))

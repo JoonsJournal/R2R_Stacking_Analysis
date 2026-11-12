@@ -1,7 +1,7 @@
 import type { PickItem } from './lib/pick';
 import { create } from 'zustand';
 
-import { clearCache, type DbFilter, type JobSnapshot, type PreviewJob, type RefKind } from './api';
+import { clearCache, type DbFilter, type JobSnapshot, type PreviewJob, type RefKind, type WhatIf } from './api';
 import type { OffMode } from './lib/camoff';
 import type { GfxMode } from './lib/gpu';
 import { initialSetting, type Parity, type RangeMode } from './lib/analysisSettings';
@@ -26,6 +26,8 @@ interface UIState {
   exaggeration: number; // ④ deviation magnification ×1…×500 (편차 확대)
   xyAuto: boolean; // ④ magnification = auto fit per bar (lib/ruler, the default; URL xy=n turns it off)
   causeOpen: boolean; // ④ 원인 패널 open ([MARGIN·GRADE] card)
+  whatIf: WhatIf | null; // A8: the margin without the checked factors (the profile's margin column draws it dashed)
+  profFold: boolean; // E1: the profiles folded, the 3D full width (this browser)
   focusCol: string | null; // ④ profile column focused from the cause waterfall: t | s | theta | margin
   focusCam: string | null; // ④ camera (TL … BR) focused from the cause panel: its 3D pillar line drawn bold
   axesMode: AxesMode; // ④ floor direction marks: auto (⊙/⊗ when end-on) | always arrows | off — this browser
@@ -76,6 +78,8 @@ export const useUI = create<UIState>((set) => ({
   exaggeration: 200,
   xyAuto: true,
   causeOpen: false,
+  whatIf: null,
+  profFold: stored('ui.profFold') === '1',
   focusCol: null,
   focusCam: null,
   axesMode: (['auto', 'always', 'off'].includes(stored('ui.axes') ?? '') ? stored('ui.axes') : 'auto') as AxesMode,

@@ -305,7 +305,7 @@ export default function BarView() {
                 그래픽 가속이 꺼져 있어 3D 가 느릴 수 있습니다 — 브라우저 설정에서 '가능한 경우 그래픽 가속 사용'을 켜거나 Chrome 을 사용하세요
               </div>
             )}
-            <div className="bar-main">
+            <div className={`bar-main${ui.profFold ? ' prof-folded' : ''}`} data-testid="bar-main" data-fold={ui.profFold ? 1 : 0}>
               <div ref={vp} className="viewport bar-3d" data-testid="bar-3d" data-y1={yMap?.y1.toFixed(1)} data-yn={yMap?.yN.toFixed(1)}
                 data-drawn={shownLayers && !ghost ? vis.length : n} data-faint={shownLayers && ghost ? n - vis.length : 0}
                 data-box-top={yMap?.boxTop?.toFixed(1)} data-box-bottom={yMap?.boxBottom?.toFixed(1)}
@@ -349,7 +349,7 @@ export default function BarView() {
                 )}
               </div>
               <div className="bar-prof">
-                <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} />
+                {!ui.profFold && <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} />}
               </div>
             </div>
 
@@ -357,6 +357,12 @@ export default function BarView() {
               <LayerControl L={L} vis={vis} parity={ui.parity} />
               <MaInput />
               <ScaleControl thickness={detail.nominal.layer_thickness_um} />
+                {/* E1: fold the profiles — the 3D takes the full width (1280 px screens); kept in this browser */}
+                <button type="button" className="btn sm" data-testid="prof-fold" aria-pressed={ui.profFold}
+                  title={ui.profFold ? '층 프로파일 펼치기' : '층 프로파일 접기 — 3D 를 전체 폭으로'}
+                  onClick={() => { const v = !ui.profFold; ui.set({ profFold: v }); store('ui.profFold', v ? '1' : null); }}>
+                  {ui.profFold ? '◂ 프로파일' : '프로파일 접기 ▸'}
+                </button>
               <span className="row" style={{ gap: 4 }}>
                 <button type="button" className={`btn sm${ui.xyAuto ? ' on' : ''}`} data-testid="xy-auto" onClick={() => ui.set({ xyAuto: true, xyFitBar: null })} title="bar 마다 최대 편차가 사각형 폭의 약 15 % 가 되도록 편차 확대를 자동으로(기본)">자동 맞춤</button>
                 <button type="button" className="btn sm" data-testid="xy-one" aria-label="편차 확대 ×1" title="실제 비율(×1): 반듯한 기둥 — 편차는 보이지 않음" disabled={ui.exaggeration === 1 && !ui.xyAuto} onClick={() => ui.set({ exaggeration: 1, xyAuto: false, xyFitBar: null })}>×1</button>
@@ -369,7 +375,7 @@ export default function BarView() {
             <MarginCard detail={detail} />
             <IndexCards detail={detail} cum={cum} head={ui.playLayer} cause={cause} />
             {ui.causeOpen && detail.margin && <CausePanel detail={detail} onClose={() => ui.set({ causeOpen: false, focusCol: null, focusCam: null })} />}
-            <LayerDetail detail={detail} />
+            <LayerDetail detail={detail} cause={ui.causeOpen ? cause : null} />
             <Fold id="detail-indices" title="상세 지수"><DetailIndices detail={detail} /></Fold>
             <Fold id="parity-diff" title="홀/짝 분리 진단 (짝수층 − 홀수층)"><ParityDiff detail={detail} /></Fold>
           </aside>

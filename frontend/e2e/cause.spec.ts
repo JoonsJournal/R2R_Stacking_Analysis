@@ -80,6 +80,19 @@ test('the card opens the panel; factors focus columns, the camera its line, a dr
     const tilt = (drop!.cause.factors ?? []).filter((f) => f.key === 'f_tilt').reduce((x, f) => x + (f.pct_p ?? 0), 0);
     if (Math.abs(tilt) >= 0.05) await expect(page.getByTestId('card-tilt')).toContainText(`마진 ${Math.abs(tilt).toFixed(1)} %p ${tilt > 0 ? '사용' : '되돌림'}`);
     else await expect(page.getByTestId('card-tilt')).not.toContainText('%p');
+    // A8 what-if: check the main group → the margin column draws the dashed line, the panel the new final grade
+    await page.locator(`[data-testid="whatif-group"][data-key="${drop!.cause.main_group}"]`).check();
+    await expect(page.getByTestId('whatif-result')).toContainText(/빼면: 최종 등급 [A-E–] \(원래 [A-E–]\)/);
+    await expect(page.getByTestId('profile-margin')).toHaveAttribute('data-whatif', '1');
+    // F2 · F4 · F5: the Datum diagnosis, the fixed note, three references side by side, the point cloud
+    await expect(page.getByTestId('diag-note')).toHaveText('진단용, 판정은 회사 Datum');
+    await expect(page.getByTestId('rebase').locator('th')).toHaveText(['기준', '회사 Datum', '21~40층', '추세 절편']);
+    await expect(page.getByTestId('datum-cloud').getByTestId('cloud-pt')).not.toHaveCount(0);
+    // A7: the decisive camera's limit boxes and group arrows in the layer detail
+    await expect(page.getByTestId('cause-arrows')).toBeVisible();
+    await expect(page.getByTestId('limit-box')).toHaveCount(3);
+    await page.locator(`[data-testid="whatif-group"][data-key="${drop!.cause.main_group}"]`).uncheck();
+    await expect(page.getByTestId('profile-margin')).not.toHaveAttribute('data-whatif', '1');
     // no grade change: the layer that used the most margin, the next grade's limit
     // (the seeded day drops on every bar: the answer is the server's for this bar with kind = min_margin; the server
     // side of that case is test_cause.py::test_no_change_uses_the_layer_with_the_least_margin_and_the_next_limit)
@@ -113,6 +126,19 @@ test('the card opens the panel; factors focus columns, the camera its line, a dr
   } finally {
     if (ds) await request.delete(`/api/datasets/${ds}`);
   }
+});
+
+test('E1: the profiles fold, the 3D takes the width, remembered in this browser', async ({ page }) => {
+  await page.goto('/bar/u/E2E|P1|20261023T080000|Bar1|S1?layer=60');
+  const w0 = (await page.getByTestId('bar-3d').boundingBox())!.width;
+  await page.getByTestId('prof-fold').click();
+  await expect(page.getByTestId('bar-main')).toHaveAttribute('data-fold', '1');
+  await expect(page.getByTestId('profile-tx')).toHaveCount(0);
+  await expect.poll(async () => (await page.getByTestId('bar-3d').boundingBox())!.width).toBeGreaterThan(w0 + 200);
+  await page.reload();
+  await expect(page.getByTestId('bar-main')).toHaveAttribute('data-fold', '1');
+  await page.getByTestId('prof-fold').click();
+  await expect(page.getByTestId('profile-tx')).toBeVisible();
 });
 
 test('a file bar has no [MARGIN·GRADE] card (no company margin)', async ({ page }) => {

@@ -279,6 +279,16 @@ def test_the_cause_panel_matches_the_stored_margin(client):
             row = store.bf[store.bf.uid == b["uid"]].iloc[0]
         assert row["margin_cause_status"] == "ok" and int(row["margin_cause_layer"]) == r["layer"]
         assert row["margin_main_factor"] == r["main_factor"] and row["margin_decisive"] == f"{r['decisive']['point']}·{r['decisive']['lw']}"
+        assert row["margin_main_group"] == r["main_group"]
+        # rc3 A7: the decisive point's arrows add up to its displacement; A8: what-if without anything = the stored
+        # margin, without everything = 100 %, within 0.5 s; F4: the company reference = the stored final grade
+        ax = "xy".index(r["decisive"]["axis"])
+        assert [r["arrows"]["x"], r["arrows"]["y"]][ax] == pytest.approx(r["decisive"]["d_um"], abs=1e-9)
+        w0 = c.get(f"/bars/u/{b['uid']}/whatif", params={"dataset": ds}).json()
+        assert w0["elapsed_ms"] < 500 and w0["margin"][k] == pytest.approx(mg["margin_calc"][k], abs=5e-4)
+        wa = c.get(f"/bars/u/{b['uid']}/whatif", params={"dataset": ds, "drop": "group_trend,group_jitter,group_datum"}).json()
+        assert all(v is None or abs(v - 100) < 1e-6 for v in wa["margin"]) and wa["drops"] == []
+        assert r["rebase"]["company"]["final_grade"] == w0["final_grade_orig"]
         cams = d["nominal"].get("cameras") or {}
         seen_cams.add(cams.get("layout"))
         seen_st.add(cams.get("stacking"))

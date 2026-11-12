@@ -29,6 +29,7 @@ interface Col {
   bg?: (string | null)[]; // per layer: a faint background colour (A1: the layer grade band)
   marks?: { i: number; label: string }[]; // per layer index: a marked line with a label (A2: grade changes)
   zero?: boolean; // include 0 in the x domain (default true)
+  whatif?: boolean; // A8: a what-if margin line is drawn (dashed)
 }
 
 /** Pixel y of the first (y1) and last (yN) layer centre, measured from the top of the 3D canvas,
@@ -59,6 +60,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const set = useUI((s) => s.set);
   const coord = useUI((s) => s.coord);
   const focusCol = useUI((s) => s.focusCol); // the cause waterfall's factor column (t = t_x and t_y)
+  const whatIf = useUI((s) => s.whatIf); // A8: the margin without the checked factors
   // parity view: points, fits and moving averages of that parity only (the fits as the cards)
   const keep = shown;
   const act = useMemo(() => (detail.cams && coord !== 'rel' ? centreActual(detail.cams, n) : null), [detail.cams, coord, n]);
@@ -85,10 +87,11 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
     const m = (v: ArrayLike<number>) => keptMA(v, keep, win);
     const opt = (v: ArrayLike<number>, color: string): Series[] => (ma ? [{ v: m(v), color, kind: 'line' }] : []);
     // t columns follow the coordinate mode (lib/profileSeries); s and θ are Datum-based in every mode
+    const datumBand = detail.margin ? Array.from({ length: n }, (_, i) => (z[i] <= 20 ? '#9AA3AF' : null)) : undefined; // the Datum layers
     const tCol = (key: 'tx' | 'ty', title: string, rel: number[], a: Float64Array | undefined, color: string, dark: string): Col => {
       const c = tColumn(coord, title, rel, a ?? null, z, oddArray(L), { ma, win, overlay: absTrace, color, dark, keep });
       const own = c.series.filter((x) => x.own);
-      return { key, title: c.title, unit: 'µm', series: c.series, at: (i) => fmt(c.value(i), 2),
+      return { key, title: c.title, unit: 'µm', series: c.series, at: (i) => fmt(c.value(i), 2), bg: datumBand, // F5: layers 1…20 faint
         ownNote: own.length ? (() => { const [lo, hi] = domain(own, false); return `실제 ${fmt(lo, 0)}…${fmt(hi, 0)}`; })() : undefined };
     };
     // A1 · A2 (DB bars): the margin-rate column — MARGIN (thick, DB value else ours), each camera's min(L%, W%)
@@ -106,7 +109,9 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
       for (let i = 1; i < n; i++) if (g[i] && g[i - 1] && g[i] !== g[i - 1]) marks.push({ i, label: `→${g[i]}` });
       marginCol.push({ key: 'margin', title: '마진율 (%)', unit: '%', zero: false, bg: g.map((x) => (x ? GRADE_COLORS[x] : null)), marks,
         at: (i) => `MARGIN ${fmt(MARGIN[i], 1)} · ${g[i] ?? '–'}`,
-        series: [...cams.map((v) => ({ v, color: '#8A93A0', kind: 'line' as const, faint: true })), { v: MARGIN, color: '#1C1F24', kind: 'line' as const }] });
+        whatif: !!whatIf, series: [...cams.map((v) => ({ v, color: '#8A93A0', kind: 'line' as const, faint: true })), { v: MARGIN, color: '#1C1F24', kind: 'line' as const },
+          ...(whatIf ? [{ v: Float64Array.from({ length: n }, (_, i) => { const j = whatIf.layer_idx.indexOf(z[i]); return j < 0 ? NaN : whatIf.margin[j] ?? NaN; }),
+            color: '#D9480F', kind: 'dash' as const }] : [])] });
     }
     return [
       tCol('tx', 't_x (MD)', L.tx, act?.x, AXIS.md, AXIS.mdDark),
@@ -120,7 +125,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
         series: [{ v: L.rot, color: ROT.color, kind: 'points' }, ...opt(L.rot, ROT.dark), { v: fitLin(L.rot), color: ROT.dark, kind: 'dash' }] },
       ...marginCol,
     ];
-  }, [L, n, ma, win, act, coord, absTrace, keep, detail]);
+  }, [L, n, ma, win, act, coord, absTrace, keep, detail, whatIf]);
 
   // layer number → plot y (px): the 3D mapping shifted into the plot area, or an 8 % margin
   const plotH = Math.max(40, size.h - HEAD - FOOT);
@@ -286,7 +291,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
   let nPoints = 0;
   if (main) for (let i = 0; i < n; i++) if (Number.isFinite(main.v[i]) && (!keep || keep[i])) nPoints++;
   return (
-    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0}
+    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined}
       data-marks={c.marks ? c.marks.map((m) => `${L.layer_idx[m.i]}${m.label}`).join(',') : undefined}>
       <div className="lp-head" style={{ height: head }}>
         <b title={c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}>{c.title}</b>

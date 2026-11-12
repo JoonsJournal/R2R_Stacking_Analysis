@@ -2,7 +2,7 @@ import { AXIS } from '../../lib/palette';
 import type { BarDetail, CamSeries, MarginCause, MarginSeries } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
-import { L } from '../../lib/labels';
+import { L, L as label } from '../../lib/labels';
 import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geometry';
 import type { Cumulative, Pt } from '../../lib/stats';
 import { camRows, strongCols } from '../../lib/coords';
@@ -229,7 +229,9 @@ export function ParityDiff({ detail }: { detail: BarDetail }) {
 
 // ---------------------------------------------------------------- layer detail (4-point 2D)
 
-export function LayerDetail({ detail }: { detail: BarDetail }) {
+const GROUP_COLOR: Record<string, string> = { group_trend: '#D9480F', group_jitter: '#7048E8', group_datum: '#1F5FBF' };
+
+export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause?: MarginCause | null }) {
   const sel = useUI((s) => s.selectedLayer); // the detail follows the selected layer k only (hover = tooltip)
   const L = detail.layers;
   const k = sel != null && sel < L.layer_idx.length ? sel : null;
@@ -288,6 +290,7 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
         )}
       </div>
       <svg viewBox="-165 -100 330 209" style={{ width: '100%', maxWidth: 240, alignSelf: 'center' }} role="img" aria-label="층 변위와 마진 상자 확대">
+        <defs><marker id="arrowhead" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 z" fill="#555" /></marker></defs>
         <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
         {/* axis names in the axis colours of the 3D and the profiles (lib/palette) */}
         <g data-testid="detail-axes" fontSize={9} fontWeight={600}>
@@ -340,6 +343,36 @@ export function LayerDetail({ detail }: { detail: BarDetail }) {
             </g>
           );
         })}
+        {/* A7: the decisive camera — the A / B / C limit boxes (where its rate meets each limit) and its displacement as a
+            chain of group arrows (형상·추세 → 층별 흔들림 → 초기), the same split as the cause panel, at this layer */}
+        {(() => {
+          const ap = cause?.status === 'ok' ? cause.arrow_path : null;
+          if (!ap || k == null || !half || !mg) return null;
+          const mk = marks.find((m) => m.channel === ap.point);
+          const row = ap.layer_idx.indexOf(L.layer_idx[k]);
+          if (!mk || row < 0) return null;
+          const [x0, y0] = mk.pos;
+          let cx = x0, cy = y0;
+          const lims = (['A', 'B', 'C'] as const).map((g) => [g, g === 'A' ? mg.A[k] : g === 'B' ? mg.B[k] : mg.C[k]] as const).filter(([, v]) => v != null);
+          return (
+            <g data-testid="cause-arrows" data-point={ap.point} data-layer={L.layer_idx[k]}>
+              {lims.map(([g, v]) => {
+                const f = 1 - (v as number) / 100;
+                return <rect key={g} x={x0 - half[0] * f * arrowScale} y={y0 - half[1] * f * arrowScale} width={2 * half[0] * f * arrowScale}
+                  height={2 * half[1] * f * arrowScale} fill="none" stroke={gradeColor(g)} strokeDasharray="3 2" strokeWidth={1} data-testid="limit-box" data-grade={g}>
+                  <title>{`${g} 하한 ${v} % — 이 상자 밖이면 ${g} 미만`}</title></rect>;
+              })}
+              {Object.entries(ap.groups).map(([g, v]) => {
+                const p = v[row];
+                if (!p) return null;
+                const ax = cx, ay = cy;
+                cx += p[0] * arrowScale; cy -= p[1] * arrowScale;
+                return <line key={g} x1={ax} y1={ay} x2={cx} y2={cy} stroke={GROUP_COLOR[g] ?? '#333'} strokeWidth={2.5} markerEnd="url(#arrowhead)"
+                  data-testid="group-arrow" data-group={g}><title>{`${label(g)} (${fmt(p[0], 2)}, ${fmt(p[1], 2)}) µm`}</title></line>;
+              })}
+            </g>
+          );
+        })()}
         {cams && cams.points.filter((p) => p.off).map((p) => {
           // DB bar: a camera OFF for the whole bar, drawn by the OFF display mode — never in any calculation
           const x = (p.xy_um[0] / nom.a_um) * S, y = (-p.xy_um[1] / nom.b_um) * S;

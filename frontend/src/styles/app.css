@@ -219,6 +219,9 @@ tr.diff-hit td { color: var(--st-warning); font-weight: 700; }
 .bar-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(514px, 31vw, 634px); gap: 8px; }
 .viewport.bar-3d { height: auto; min-height: 0; }
 .bar-prof { min-height: 0; overflow: hidden; }
+.bar-main.prof-folded { grid-template-columns: minmax(0, 1fr); } /* E1: the profiles folded — the 3D full width */
+.bar-main.prof-folded .bar-prof { display: none; }
+.bar-page.narrow .bar-main.prof-folded { grid-template-rows: 460px; }
 .bar-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .bar-ctl .layer-ctl { gap: 4px; }
 .bar-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
