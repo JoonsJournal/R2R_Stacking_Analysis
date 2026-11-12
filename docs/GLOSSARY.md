@@ -77,7 +77,7 @@
 | **등급 분포** | — | `grade_dist` | — | 롤·설비의 bar 최종 등급 개수·비율(② 설비 행 오른쪽, ③ 오른쪽 막대·롤 요약) |
 | **등급 변화 층** | 등급 하락 층 | `drops`, `margin_drops` | 층 | MARGIN 이 A·B·C 하한 아래로 처음 내려간 층(D2 2.11) |
 | **결정 점** | 결정 카메라 | `decisive` (카메라·L/W) | — | 그 층에서 가장 작은 마진율을 만든 카메라와 방향 |
-| **요인 폭포** | — | `factors` | µm · %p | 결정 점 변위를 초기(Datum)·경사·휨·엇갈림·흩어짐·배율·비틀림·전단으로 나눈 막대. 합 = 변위, 100 − Σ %p = 마진율. 반대 방향 = 되돌린 요인 |
+| **요인 폭포** | — | `factors`, `groups` | µm · %p | 결정 점 변위를 세 갈래 — 형상·추세 (Trend) / 층별 흔들림 (Jitter) / 초기 (Datum offset) — 로 먼저 보이고, 갈래를 펼치면 세부 요인(아래 이름표 사전의 `f_*`)이 나오는 막대. 합 = 변위, 100 − Σ %p = 마진율. 반대 방향 = 되돌린 요인. 옛 이름 흩어짐·배율 기타·회전 기타·전단·분해 잔차는 쓰지 않는다(v0.6.0-rc3, PLAN A11) |
 | **초기(Datum)** | — | 요인 이름 | µm | 분해의 상수항(처음 20층이 놓인 자리) |
 | **Datum 치우침** | — | `datum_bias` | µm · %p | 21층 이후 추세를 Datum 중심으로 거꾸로 연장한 값과 Datum 의 차이(진단용, 판정은 회사 Datum) |
 | **주 요인** | — | `margin_main_factor` | — | 마진을 가장 많이 쓴 요인 |
@@ -86,6 +86,66 @@
 | **취소 중** | — | 작업 상태 `cancelling` | 초 | 취소를 누른 뒤 DB 조회를 멈추는 동안. 3초 안에 "취소됨" |
 | **DB 대기 원인** | — | `wait.cause` | — | 연결 지연 · DB 처리 중 · DB 서버 바쁨 · 네트워크 느림 · 전송 느림 · 연결 끊김 · 반영 지연. 표시등 3개(네트워크 핑 · DB 처리 · 전송)와 평소 값 비교, 문구는 "가능성이 큼" |
 | **주의·경고 한계** | 기준값 | `caution`, `warning` | 지수 단위 | ③ 색 범위 "한계값 고정" 의 값. 설비 사양이 아니다 |
+
+## 이름표 사전 (PLAN A12)
+
+지수·요인·갈래·사건·품질 이름은 **한 사전** `backend/barshape/labels.json` 에서만 가져온다(`GET /settings` 의 `names`, 프론트 `lib/labels.ts`). 화면에는 "한글 (English)" 로 함께 쓰고, 좁은 곳(축·칩)은 English 짧은 이름에 툴팁으로 "한글 (English) — 설명" 을 단다. 한글 이름만 단독으로 쓰지 않는다(e2e `glossary.spec.ts`, 예외는 그 파일의 목록). 이 표는 사전에서 만든다(`backend/tests/test_labels.py` 가 같은지 검사).
+
+| 키 | 화면 이름 (한글 (English)) | 좁은 곳 (English + 툴팁) | 설명 |
+|---|---|---|---|
+| `tilt` | **경사 (Tilt)** | Tilt | 층 중심이 층마다 한 방향으로 밀린 정도(µm/100층) |
+| `tilt_md` | **경사 MD 성분 (Tilt MD)** | Tilt MD | 경사의 MD 성분, 부호 있음(+MD 쪽으로 밀림) |
+| `tilt_cd` | **경사 CD 성분 (Tilt CD)** | Tilt CD | 경사의 CD 성분, 부호 있음(+CD 쪽으로 밀림) |
+| `bow` | **휨 (Bow)** | Bow | 가운데 층이 양 끝을 잇는 선에서 벗어난 양(µm) |
+| `zigzag` | **엇갈림 드리프트 (Zigzag)** | Zigzag | 짝수층−홀수층 차이가 층을 따라 변한 정도(µm/100층) |
+| `waist` | **호리병 (Waist)** | Waist | 가운데 층의 카메라 간격이 양 끝보다 좁음 |
+| `barrel` | **배럴 (Barrel)** | Barrel | 가운데 층의 카메라 간격이 양 끝보다 넓음 |
+| `scale_profile` | **간격 프로파일 (Scale-profile)** | Scale-profile | 평균 간격 변화의 가운데 층 − 양 끝(µm, − 호리병 · + 배럴) |
+| `scale_drift` | **간격 추세 (Scale-drift)** | Scale-drift | 평균 간격 변화의 층 방향 기울기(µm/100층) |
+| `twist` | **비틀림 (Twist)** | Twist | 회전 변위의 층 방향 기울기(µm/100층) |
+| `periodicity` | **주기 (Periodicity)** | Periodicity | 층 중심 이동의 주기 성분 진폭(µm) |
+| `overlap_loss` | **겹침 손실 (Overlap loss)** | Overlap loss | 전 층 교집합이 설계보다 좁아진 폭(µm) |
+| `bsi` | **종합 형상 지수 (BSI)** | BSI | 형상 지수를 하한 단위로 더한 값 |
+| `envelope_index` | **포락 흔들림 (Envelope RMS)** | Envelope | 추세·엇갈림·주기를 뺀 층 중심의 흔들림 RMS(µm) |
+| `translation` | **이동 (Translation)** | Translation | 층 중심의 이동 t(µm) |
+| `scale` | **간격 변화 (Scale)** | Scale | 카메라 사이 거리의 Datum 대비 변화(µm) |
+| `rotation` | **회전 변위 (Rotation)** | Rotation | 회전으로 생긴 맞은편 카메라 위치 차(µm) |
+| `shear` | **전단 변위 (Shear)** | Shear | 직각이 틀어진 양(µm) |
+| `final_grade` | **최종 등급 (Final grade)** | Final grade | bar 마지막 층의 등급 |
+| `layer_grade_ratio` | **층 등급 비율 (Layer grade ratio)** | Layer grade | 등급별 층 수 ÷ 층 수 |
+| `quality_score` | **품질 점수 (Quality score)** | Q score | Σ 가중치 × 층 등급 비율 |
+| `margin_rate` | **마진율 (Margin %)** | Margin % | (설계 마진 − 변위) ÷ 설계 마진 |
+| `final_margin` | **최종 MARGIN (Final MARGIN)** | Final MARGIN | bar 마지막 층의 MARGIN(DB, 없으면 우리 계산) |
+| `grade_drop_layer` | **등급 변화 층 (Grade-drop layer)** | Grade drop | MARGIN 이 A·B·C 하한 아래로 처음 내려간 층 |
+| `first_drop` | **첫 등급 하락 층 (First grade drop)** | First drop | 첫 층보다 나쁜 등급이 처음 나온 층 |
+| `decisive_point` | **결정 점 (Decisive point)** | Decisive | 그 층에서 가장 작은 마진율의 카메라·방향 |
+| `main_factor` | **주 요인 (Main factor)** | Main factor | 마진을 가장 많이 쓴 요인 |
+| `what_if` | **만약 분석 (What-if)** | What-if | 요인을 0 으로 두고 마진·등급을 다시 계산 |
+| `datum_bias` | **기준 치우침 (Datum bias)** | Datum bias | 21층 이후 추세를 Datum 중심으로 거꾸로 연장한 값과 Datum 의 차이 |
+| `parity_offset_error` | **홀짝 오프셋 오차 (Parity offset error)** | Parity err | 짝−홀 변위 차에서 설계 엇갈림을 뺀 나머지 |
+| `le_b` | **B 이하 bar 비율 (≤B bar share)** | ≤B | 최종 등급이 B·C·D·E 인 bar 의 비율 |
+| `le_c` | **C 이하 bar 비율 (≤C bar share)** | ≤C | 최종 등급이 C·D·E 인 bar 의 비율 |
+| `group_trend` | **형상·추세 (Trend)** | Trend | 층을 따라 꾸준히 커진 몫(경사·휨·엇갈림·간격·비틀림) |
+| `group_jitter` | **층별 흔들림 (Jitter)** | Jitter | 추세로 설명되지 않는 층마다의 흔들림 |
+| `group_datum` | **초기 (Datum offset)** | Datum | 처음 20층(Datum)이 놓인 자리의 몫 |
+| `f_datum` | **초기 (Datum offset)** | Datum | 분해의 상수항 — 처음 20층이 놓인 자리 |
+| `f_tilt` | **경사 (Tilt)** | Tilt | 이동의 1차 추세 |
+| `f_bow` | **휨 (Bow)** | Bow | 이동의 2차 추세 |
+| `f_zigzag` | **엇갈림 (Zigzag)** | Zigzag | 이동의 홀짝 차이 |
+| `f_scale_drift` | **간격 추세 (Scale-drift)** | Scale-drift | 간격 변화의 1차 추세 |
+| `f_scale_profile` | **간격 프로파일 (Scale-profile)** | Scale-profile | 간격 변화의 2차 추세 |
+| `f_twist` | **비틀림 (Twist)** | Twist | 회전 변위의 1차 추세 |
+| `f_envelope` | **이동 흔들림 (Envelope)** | Envelope | 이동의 추세 적합 나머지 |
+| `f_scale_jitter` | **간격 흔들림 (Scale jitter)** | Scale jitter | 간격 변화의 추세 적합 나머지 |
+| `f_rotation_jitter` | **회전 흔들림 (Rotation jitter)** | Rot. jitter | 회전 변위의 추세 적합 나머지 |
+| `f_shear_jitter` | **전단 흔들림 (Shear jitter)** | Shear jitter | 전단 변위(상수 제외) |
+| `f_residual` | **국부 변형·측정 (Residual)** | Residual | 층 분해로 설명되지 않는 한 점의 나머지(국부 변형 또는 측정) |
+| `event` | **사건 (Event)** | Event | 층 축 위의 점: 계단·꺾임·튐 |
+| `step` | **계단 (Step)** | Step | 수준이 바뀌어 유지 |
+| `kink` | **꺾임 (Kink)** | Kink | 기울기가 바뀜 |
+| `spike` | **튐 (Spike)** | Spike | 한두 층만 튀었다 돌아옴 |
+| `trend` | **추세 (Trend)** | Trend | 층 범위 동안 꾸준히 변한 구간 |
+| `jitter` | **층별 흔들림 (Jitter)** | Jitter | 이동 적합 나머지의 이동 표준편차 |
 
 ## 카메라와 데이터 상태
 

@@ -43,9 +43,11 @@ def test_split_closes_and_tilt_is_the_main_factor():
     assert sum(r["layer_parts"].values()) == pytest.approx(dec["d_um"], abs=1e-9)
     assert 100 - sum(f["pct_p"] for f in r["factors"]) == pytest.approx(r["rate"], abs=1e-9)
     assert r["rate"] == pytest.approx(r["margin"], abs=1e-9)  # the drop layer: the running minimum is this point
-    assert r["main_factor"] == "경사"
-    assert next(f for f in r["factors"] if f["name"] == "경사")["share"] > 0.5
-    assert "경사" in r["conclusion"] and r["conclusion"].startswith(f"{r['layer']}층 ")
+    assert r["main_factor"] == "f_tilt" and r["main_group"] == "group_trend"
+    assert next(f for f in r["factors"] if f["key"] == "f_tilt")["share"] > 0.5
+    assert sum(g["um"] for g in r["groups"]) == pytest.approx(dec["d_um"], abs=1e-9)  # the three groups close too (A11)
+    assert {g["key"] for g in r["groups"]} == {"group_trend", "group_jitter", "group_datum"}
+    assert r["conclusion"].startswith(f"{r['layer']}층 ") and "형상·추세 (Trend)" in r["conclusion"] and "경사 (Tilt)" in r["conclusion"]
 
 
 def test_an_initial_offset_is_the_datum_bias():

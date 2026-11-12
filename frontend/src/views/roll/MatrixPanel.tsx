@@ -9,6 +9,7 @@ import { store, stored } from '../../lib/nav';
 import { axisLabel, cellTip, colStep, fitKx, FLAG, meanCi } from './matrixUtil';
 import { cellColors, colorOf, NG_FILL, type Scale, shapeCss } from '../../lib/matrixColor';
 import { GRADE_COLORS, GRADES } from '../../lib/grade';
+import { currentCut, pLe } from '../../lib/qualityCut';
 
 const ROW_PX = 24; // 22 px cell + 2 px gap (wireframe)
 const MAX_H = 480;
@@ -273,7 +274,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     // roll means (right)
     const mctx = setup(means.current, 110, H);
     if (mctx && m.kind === 'grade') {
-      // PLAN H7: the roll's final-grade distribution (A…E stacked) and its C-or-worse share
+      // PLAN H7: the roll's final-grade distribution (A…E stacked) and its C-or-worse share (B-or-worse with H14's B)
+      const cut = currentCut();
       for (let d = d0; d <= d1; d++) {
         const gd = m.rows[order[d]].grade_dist;
         if (!gd || !gd.n) continue;
@@ -290,7 +292,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           mctx.fillStyle = '#5B6470';
           mctx.font = '10px system-ui';
           mctx.textAlign = 'left';
-          mctx.fillText(`C≤${fmt(100 * (gd.p_le_c ?? 0), 0)}%`, 66, y + bh - 2);
+          mctx.fillText(`${cut}≤${fmt(100 * (pLe(gd, cut) ?? 0), 0)}%`, 66, y + bh - 2);
         }
       }
     } else if (mctx && m.kind !== 'categorical') {

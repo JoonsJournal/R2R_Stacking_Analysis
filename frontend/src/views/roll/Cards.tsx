@@ -12,6 +12,7 @@ import { linfit } from '../../lib/stats';
 import { COMPARE_COLORS, DIV_STOPS, limitsFor, type Scale, SEQ_STOPS, shapeCss } from '../../lib/matrixColor';
 import { axisLabel, FLAG } from './matrixUtil';
 import { LoadState } from '../../components/LoadState';
+import { currentCut } from '../../lib/qualityCut';
 
 export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; lim: Limits | null }) {
   if (m.kind === 'grade') {
@@ -184,7 +185,7 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
             <div className="card" data-testid="sum-ng"><div className="k">NG 세그먼트 · 재시작 bar</div><div className="v" style={{ color: ng.length ? 'var(--ng)' : undefined }}>{ng.length} · {restartBars}</div><div className="s">통계·추세 제외</div></div>
             <div className="card"><div className="k">층수 불일치</div><div className="v" style={{ color: mismatch.length ? 'var(--st-caution)' : undefined }}>{mismatch.length}</div><div className="s">정상 층수 {refs.join('/') || '–'}층 · 풀링 제외</div></div>
             <div className="card" data-testid="sum-grade"><div className="k">최종 등급 분포 · 품질 점수</div>
-              <div className="v"><GradeDistBar dist={gradeDist} width={90} height={10} /></div>
+              <div className="v"><GradeDistBar dist={gradeDist} width={90} height={10} cut={currentCut()} /></div>
               <div className="s">{gradeDist?.n ? `bar ${gradeDist.n} · A ${gradeDist.counts.A} · B ${gradeDist.counts.B} · C ${gradeDist.counts.C} · D ${gradeDist.counts.D}${gradeDist.counts.E ? ` · E ${gradeDist.counts.E}` : ''} · 점수 ${fmt(gradeDist.score, 0)}` : '등급 없음'}</div></div>
             <div className="card"><div className="k">겹침 손실 최대</div><div className="v">{overlap.length ? fmt(Math.max(...overlap), 1) : '–'}<span className="u">µm</span></div></div>
             {trends.map((t) => (

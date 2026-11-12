@@ -2,6 +2,7 @@ import { AXIS } from '../../lib/palette';
 import type { BarDetail, CamSeries, MarginCause, MarginSeries } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
+import { L } from '../../lib/labels';
 import { CORNER_COLORS, cornerArms, cornerLabel, CORNERS } from '../../lib/geometry';
 import type { Cumulative, Pt } from '../../lib/stats';
 import { camRows, strongCols } from '../../lib/coords';
@@ -29,10 +30,10 @@ function sig(f: Record<string, unknown>, key: string, scale = 1): { ci: number; 
   return { ci: 1.96 * num(f, `${key}_se`) * scale, significant: Math.abs(t) > lab().t_min, t };
 }
 
-/** A9: the %p of the design margin a shape factor used at the bar's cause layer (none below 0.05 %p). */
-function marginNote(cause: MarginCause | null | undefined, ...names: string[]): string {
+/** A9: the %p of the design margin a shape factor (key f_tilt …) used at the bar's cause layer (none below 0.05 %p). */
+function marginNote(cause: MarginCause | null | undefined, ...keys: string[]): string {
   if (!cause || cause.status !== 'ok') return '';
-  const p = cause.factors.filter((f) => names.includes(f.name)).reduce((s, f) => s + (f.pct_p ?? 0), 0);
+  const p = cause.factors.filter((f) => keys.includes(f.key)).reduce((s, f) => s + (f.pct_p ?? 0), 0);
   return Math.abs(p) < 0.05 ? '' : ` · 마진 ${fmt(Math.abs(p), 1)} %p ${p > 0 ? '사용' : '되돌림'}`;
 }
 
@@ -78,21 +79,21 @@ export function IndexCards({ detail, cum, head, cause }: { detail: BarDetail; cu
   const dir = (key: string) =>
     f[`${key}_uncertain`] ? '방향 불확실' : `방향 ${fmt(num(f, key), 0)}° ± ${fmt(num(f, `${key}_ci95`), num(f, `${key}_ci95`) < 1 ? 1 : 0)}°`;
   const cards: CardDef[] = [
-    { key: 'tilt', title: 'Tilt 경사', color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt, ...vec('tilt_um_per_layer', 100, 'tilt'),
-      sub: `${dir('tilt_dir_deg')} (0°=+MD) · W ${fmt(num(f, 'tilt_um_per_layer_wald'), 0)}${live ? '' : marginNote(cause, '경사')}`,
+    { key: 'tilt', title: L('tilt'), color: 'var(--c-tilt)', unit: 'µm/100층', value: tilt, ...vec('tilt_um_per_layer', 100, 'tilt'),
+      sub: `${dir('tilt_dir_deg')} (0°=+MD) · W ${fmt(num(f, 'tilt_um_per_layer_wald'), 0)}${live ? '' : marginNote(cause, 'f_tilt')}`,
       hit: live ? tilt >= lab().tilt_um_per_100 : kinds.includes('tilt') },
-    { key: 'bow', title: 'Bow 휨', color: 'var(--c-bow)', unit: 'µm', value: bow, ...vec('bow_um', 1, 'bow'),
-      sub: `중간층 처짐 · ${dir('bow_dir_deg')} · W ${fmt(num(f, 'bow_um_wald'), 1)}${live ? '' : marginNote(cause, '휨')}`,
+    { key: 'bow', title: L('bow'), color: 'var(--c-bow)', unit: 'µm', value: bow, ...vec('bow_um', 1, 'bow'),
+      sub: `중간층 처짐 · ${dir('bow_dir_deg')} · W ${fmt(num(f, 'bow_um_wald'), 1)}${live ? '' : marginNote(cause, 'f_bow')}`,
       hit: live ? bow >= lab().bow_um : kinds.includes('bow') },
-    { key: 'zigzag', title: 'Zigzag 엇갈림 드리프트', color: 'var(--c-zigzag)', unit: 'µm/100층', value: zz,
+    { key: 'zigzag', title: L('zigzag'), color: 'var(--c-zigzag)', unit: 'µm/100층', value: zz,
       ...vec('zigzag_um_per_100', 1, 'zigzag'),
       sub: live ? '애니메이션 중 미표시' : detail.mode !== 'all' ? '전체 모드에서만 계산'
         : `짝−홀 차의 층 방향 변화 · ${dir('zigzag_dir_deg')}`,
       hit: !live && kinds.includes('zigzag') },
-    { key: 'scale', title: 'Scale-profile', color: 'var(--c-scale)', unit: 'µm', value: sp, ...st(sS, 'waist', 'barrel'),
-      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · 간격 변화 Δ̄ 가운데 − 양 끝 · t ${fmt(sS.t, 1)}${refNote(sp, 'ppm', size)}${live ? '' : marginNote(cause, '배율 profile')}`,
+    { key: 'scale', title: L('scale_profile'), color: 'var(--c-scale)', unit: 'µm', value: sp, ...st(sS, 'waist', 'barrel'),
+      sub: `${sp < 0 ? '호리병(−)' : '배럴(+)'} · 간격 변화 Δ̄ 가운데 − 양 끝 · t ${fmt(sS.t, 1)}${refNote(sp, 'ppm', size)}${live ? '' : marginNote(cause, 'f_scale_profile')}`,
       hit: !live && (kinds.includes('waist') || kinds.includes('barrel')) },
-    { key: 'overlap', title: '겹침 손실', color: 'var(--accent)', unit: 'µm', value: ov,
+    { key: 'overlap', title: L('overlap_loss'), color: 'var(--accent)', unit: 'µm', value: ov,
       sub: live ? '전 층 교집합이 설계보다 좁아진 폭' : `MD ${fmt(num(f, 'overlap_loss_md_um'), 1)} · CD ${fmt(num(f, 'overlap_loss_cd_um'), 1)} µm${
         (() => { const p = overlapPct(num(f, 'overlap_loss_md_um'), num(f, 'overlap_loss_cd_um'), size); return p == null ? '' : ` (면적 ${fmt(p, 3)} %)`; })()}`,
       hit: ov >= (appSettings().metrics.Overlap?.caution ?? 5) },
@@ -173,7 +174,7 @@ export function DetailIndices({ detail }: { detail: BarDetail }) {
           <tr><td>겹침 확장(합집합)</td><td>{fmt(num(f, 'union_gain_um'), 1)} µm</td></tr>
           <tr title={detail.feature_notes.anisotropy_mean_um}><td>Anisotropy·Shear 평균</td><td className="muted">관측 불가 (캘리브레이션 전)</td></tr>
           <tr><td>Envelope RMS</td><td>{fmt(num(f, 'envelope_rms_um'), 2)} µm</td></tr>
-          <tr><td>분해 잔차 RMS</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
+          <tr><td>국부 변형·측정 RMS (Residual)</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
           {/* the odd/even stagger is designed (removed before every index): its deviation is only a number here */}
           <tr data-testid="stagger-deviation"
             title="공통 기준(bar 전체 층의 공통 원점)으로 로드 때 계산한 값. 짝수층 − 홀수층 변위의 차에서 설계 홀짝 오프셋을 뺀 나머지(전체 층). Datum 은 홀짝을 따로 빼므로 이 값을 흡수한다 — 처음 20층만 쓰는 '설계 엇갈림 대비 편차(처음 20층)' 는 지수 카드 위에 (전체 층 모드에서만)">

@@ -1,0 +1,321 @@
+{
+ "_comment": "One place for the display names (PLAN A12, principle 9): key → ko, en, short (narrow places: English, ko in the tooltip), tip (one line). Screens, the API labels, GLOSSARY and docs/indicators follow it. Display only — not part of the engine key semantics.",
+ "tilt": {
+  "ko": "경사",
+  "en": "Tilt",
+  "short": "Tilt",
+  "tip": "층 중심이 층마다 한 방향으로 밀린 정도(µm/100층)"
+ },
+ "tilt_md": {
+  "ko": "경사 MD 성분",
+  "en": "Tilt MD",
+  "short": "Tilt MD",
+  "tip": "경사의 MD 성분, 부호 있음(+MD 쪽으로 밀림)"
+ },
+ "tilt_cd": {
+  "ko": "경사 CD 성분",
+  "en": "Tilt CD",
+  "short": "Tilt CD",
+  "tip": "경사의 CD 성분, 부호 있음(+CD 쪽으로 밀림)"
+ },
+ "bow": {
+  "ko": "휨",
+  "en": "Bow",
+  "short": "Bow",
+  "tip": "가운데 층이 양 끝을 잇는 선에서 벗어난 양(µm)"
+ },
+ "zigzag": {
+  "ko": "엇갈림 드리프트",
+  "en": "Zigzag",
+  "short": "Zigzag",
+  "tip": "짝수층−홀수층 차이가 층을 따라 변한 정도(µm/100층)"
+ },
+ "waist": {
+  "ko": "호리병",
+  "en": "Waist",
+  "short": "Waist",
+  "tip": "가운데 층의 카메라 간격이 양 끝보다 좁음"
+ },
+ "barrel": {
+  "ko": "배럴",
+  "en": "Barrel",
+  "short": "Barrel",
+  "tip": "가운데 층의 카메라 간격이 양 끝보다 넓음"
+ },
+ "scale_profile": {
+  "ko": "간격 프로파일",
+  "en": "Scale-profile",
+  "short": "Scale-profile",
+  "tip": "평균 간격 변화의 가운데 층 − 양 끝(µm, − 호리병 · + 배럴)"
+ },
+ "scale_drift": {
+  "ko": "간격 추세",
+  "en": "Scale-drift",
+  "short": "Scale-drift",
+  "tip": "평균 간격 변화의 층 방향 기울기(µm/100층)"
+ },
+ "twist": {
+  "ko": "비틀림",
+  "en": "Twist",
+  "short": "Twist",
+  "tip": "회전 변위의 층 방향 기울기(µm/100층)"
+ },
+ "periodicity": {
+  "ko": "주기",
+  "en": "Periodicity",
+  "short": "Periodicity",
+  "tip": "층 중심 이동의 주기 성분 진폭(µm)"
+ },
+ "overlap_loss": {
+  "ko": "겹침 손실",
+  "en": "Overlap loss",
+  "short": "Overlap loss",
+  "tip": "전 층 교집합이 설계보다 좁아진 폭(µm)"
+ },
+ "bsi": {
+  "ko": "종합 형상 지수",
+  "en": "BSI",
+  "short": "BSI",
+  "tip": "형상 지수를 하한 단위로 더한 값"
+ },
+ "envelope_index": {
+  "ko": "포락 흔들림",
+  "en": "Envelope RMS",
+  "short": "Envelope",
+  "tip": "추세·엇갈림·주기를 뺀 층 중심의 흔들림 RMS(µm)"
+ },
+ "translation": {
+  "ko": "이동",
+  "en": "Translation",
+  "short": "Translation",
+  "tip": "층 중심의 이동 t(µm)"
+ },
+ "scale": {
+  "ko": "간격 변화",
+  "en": "Scale",
+  "short": "Scale",
+  "tip": "카메라 사이 거리의 Datum 대비 변화(µm)"
+ },
+ "rotation": {
+  "ko": "회전 변위",
+  "en": "Rotation",
+  "short": "Rotation",
+  "tip": "회전으로 생긴 맞은편 카메라 위치 차(µm)"
+ },
+ "shear": {
+  "ko": "전단 변위",
+  "en": "Shear",
+  "short": "Shear",
+  "tip": "직각이 틀어진 양(µm)"
+ },
+ "final_grade": {
+  "ko": "최종 등급",
+  "en": "Final grade",
+  "short": "Final grade",
+  "tip": "bar 마지막 층의 등급"
+ },
+ "layer_grade_ratio": {
+  "ko": "층 등급 비율",
+  "en": "Layer grade ratio",
+  "short": "Layer grade",
+  "tip": "등급별 층 수 ÷ 층 수"
+ },
+ "quality_score": {
+  "ko": "품질 점수",
+  "en": "Quality score",
+  "short": "Q score",
+  "tip": "Σ 가중치 × 층 등급 비율"
+ },
+ "margin_rate": {
+  "ko": "마진율",
+  "en": "Margin %",
+  "short": "Margin %",
+  "tip": "(설계 마진 − 변위) ÷ 설계 마진"
+ },
+ "final_margin": {
+  "ko": "최종 MARGIN",
+  "en": "Final MARGIN",
+  "short": "Final MARGIN",
+  "tip": "bar 마지막 층의 MARGIN(DB, 없으면 우리 계산)"
+ },
+ "grade_drop_layer": {
+  "ko": "등급 변화 층",
+  "en": "Grade-drop layer",
+  "short": "Grade drop",
+  "tip": "MARGIN 이 A·B·C 하한 아래로 처음 내려간 층"
+ },
+ "first_drop": {
+  "ko": "첫 등급 하락 층",
+  "en": "First grade drop",
+  "short": "First drop",
+  "tip": "첫 층보다 나쁜 등급이 처음 나온 층"
+ },
+ "decisive_point": {
+  "ko": "결정 점",
+  "en": "Decisive point",
+  "short": "Decisive",
+  "tip": "그 층에서 가장 작은 마진율의 카메라·방향"
+ },
+ "main_factor": {
+  "ko": "주 요인",
+  "en": "Main factor",
+  "short": "Main factor",
+  "tip": "마진을 가장 많이 쓴 요인"
+ },
+ "what_if": {
+  "ko": "만약 분석",
+  "en": "What-if",
+  "short": "What-if",
+  "tip": "요인을 0 으로 두고 마진·등급을 다시 계산"
+ },
+ "datum_bias": {
+  "ko": "기준 치우침",
+  "en": "Datum bias",
+  "short": "Datum bias",
+  "tip": "21층 이후 추세를 Datum 중심으로 거꾸로 연장한 값과 Datum 의 차이"
+ },
+ "parity_offset_error": {
+  "ko": "홀짝 오프셋 오차",
+  "en": "Parity offset error",
+  "short": "Parity err",
+  "tip": "짝−홀 변위 차에서 설계 엇갈림을 뺀 나머지"
+ },
+ "le_b": {
+  "ko": "B 이하 bar 비율",
+  "en": "≤B bar share",
+  "short": "≤B",
+  "tip": "최종 등급이 B·C·D·E 인 bar 의 비율"
+ },
+ "le_c": {
+  "ko": "C 이하 bar 비율",
+  "en": "≤C bar share",
+  "short": "≤C",
+  "tip": "최종 등급이 C·D·E 인 bar 의 비율"
+ },
+ "group_trend": {
+  "ko": "형상·추세",
+  "en": "Trend",
+  "short": "Trend",
+  "tip": "층을 따라 꾸준히 커진 몫(경사·휨·엇갈림·간격·비틀림)"
+ },
+ "group_jitter": {
+  "ko": "층별 흔들림",
+  "en": "Jitter",
+  "short": "Jitter",
+  "tip": "추세로 설명되지 않는 층마다의 흔들림"
+ },
+ "group_datum": {
+  "ko": "초기",
+  "en": "Datum offset",
+  "short": "Datum",
+  "tip": "처음 20층(Datum)이 놓인 자리의 몫"
+ },
+ "f_datum": {
+  "ko": "초기",
+  "en": "Datum offset",
+  "short": "Datum",
+  "tip": "분해의 상수항 — 처음 20층이 놓인 자리"
+ },
+ "f_tilt": {
+  "ko": "경사",
+  "en": "Tilt",
+  "short": "Tilt",
+  "tip": "이동의 1차 추세"
+ },
+ "f_bow": {
+  "ko": "휨",
+  "en": "Bow",
+  "short": "Bow",
+  "tip": "이동의 2차 추세"
+ },
+ "f_zigzag": {
+  "ko": "엇갈림",
+  "en": "Zigzag",
+  "short": "Zigzag",
+  "tip": "이동의 홀짝 차이"
+ },
+ "f_scale_drift": {
+  "ko": "간격 추세",
+  "en": "Scale-drift",
+  "short": "Scale-drift",
+  "tip": "간격 변화의 1차 추세"
+ },
+ "f_scale_profile": {
+  "ko": "간격 프로파일",
+  "en": "Scale-profile",
+  "short": "Scale-profile",
+  "tip": "간격 변화의 2차 추세"
+ },
+ "f_twist": {
+  "ko": "비틀림",
+  "en": "Twist",
+  "short": "Twist",
+  "tip": "회전 변위의 1차 추세"
+ },
+ "f_envelope": {
+  "ko": "이동 흔들림",
+  "en": "Envelope",
+  "short": "Envelope",
+  "tip": "이동의 추세 적합 나머지"
+ },
+ "f_scale_jitter": {
+  "ko": "간격 흔들림",
+  "en": "Scale jitter",
+  "short": "Scale jitter",
+  "tip": "간격 변화의 추세 적합 나머지"
+ },
+ "f_rotation_jitter": {
+  "ko": "회전 흔들림",
+  "en": "Rotation jitter",
+  "short": "Rot. jitter",
+  "tip": "회전 변위의 추세 적합 나머지"
+ },
+ "f_shear_jitter": {
+  "ko": "전단 흔들림",
+  "en": "Shear jitter",
+  "short": "Shear jitter",
+  "tip": "전단 변위(상수 제외)"
+ },
+ "f_residual": {
+  "ko": "국부 변형·측정",
+  "en": "Residual",
+  "short": "Residual",
+  "tip": "층 분해로 설명되지 않는 한 점의 나머지(국부 변형 또는 측정)"
+ },
+ "event": {
+  "ko": "사건",
+  "en": "Event",
+  "short": "Event",
+  "tip": "층 축 위의 점: 계단·꺾임·튐"
+ },
+ "step": {
+  "ko": "계단",
+  "en": "Step",
+  "short": "Step",
+  "tip": "수준이 바뀌어 유지"
+ },
+ "kink": {
+  "ko": "꺾임",
+  "en": "Kink",
+  "short": "Kink",
+  "tip": "기울기가 바뀜"
+ },
+ "spike": {
+  "ko": "튐",
+  "en": "Spike",
+  "short": "Spike",
+  "tip": "한두 층만 튀었다 돌아옴"
+ },
+ "trend": {
+  "ko": "추세",
+  "en": "Trend",
+  "short": "Trend",
+  "tip": "층 범위 동안 꾸준히 변한 구간"
+ },
+ "jitter": {
+  "ko": "층별 흔들림",
+  "en": "Jitter",
+  "short": "Jitter",
+  "tip": "이동 적합 나머지의 이동 표준편차"
+ }
+}

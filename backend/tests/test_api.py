@@ -226,7 +226,8 @@ def test_file_dataset_screens_agree(client):
     from app.store import store
     c = (client, store.default(), "file")
     tc.test_layer_values_are_the_same_on_every_screen(c)
-    tc.test_roll_means_are_the_same_on_every_screen(c)
+    for metric, col in (("Tilt", "tilt_um_per_layer"), ("Tilt_MD", "tilt_x_um_per_layer"), ("Tilt_CD", "tilt_y_um_per_layer")):
+        tc.test_roll_means_are_the_same_on_every_screen(c, metric, col)
     tc.test_playback_and_the_api_n_use_the_same_core(c)
 
 

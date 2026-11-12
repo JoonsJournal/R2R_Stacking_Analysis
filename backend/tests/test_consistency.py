@@ -116,16 +116,18 @@ def test_layer_values_are_the_same_on_every_screen(client):
     assert n >= 6
 
 
-def test_roll_means_are_the_same_on_every_screen(client):
-    """(b) ② timeline roll mean = ③ matrix right-hand bar = ③ roll summary (mean of the cells) = mean of the ④ cards."""
+@pytest.mark.parametrize("metric,col", [("Tilt", "tilt_um_per_layer"), ("Tilt_MD", "tilt_x_um_per_layer"), ("Tilt_CD", "tilt_y_um_per_layer")])
+def test_roll_means_are_the_same_on_every_screen(client, metric, col):
+    """(b) ② timeline roll mean = ③ matrix right-hand bar = ③ roll summary (mean of the cells) = mean of the ④ cards;
+    H15: also the signed Tilt MD / CD components (the roll value = the mean of its bars' components)."""
     c, ds, src = client
-    tl = c.get(f"/timeline?dataset={ds}&metric=Tilt").json()
+    tl = c.get(f"/timeline?dataset={ds}&metric={metric}").json()
     checked = 0
     for e in tl["equipments"]:
         eq = e["equip_id"]
         if checked >= LIMIT[src] * 3:
             break
-        m = c.get(f"/equipments/{eq}/matrix?dataset={ds}&metric=Tilt").json()
+        m = c.get(f"/equipments/{eq}/matrix?dataset={ds}&metric={metric}").json()
         for r in e["rolls"]:
             if r.get("mean") is None or checked >= LIMIT[src] * 3:
                 continue
@@ -133,7 +135,7 @@ def test_roll_means_are_the_same_on_every_screen(client):
             row = m["rows"][ri]
             cells = [m["cells"]["value"][i] for i in range(len(m["cells"]["uid"])) if m["cells"]["row"][i] == ri and m["cells"]["value"][i] is not None]
             uids = [m["cells"]["uid"][i] for i in range(len(m["cells"]["uid"])) if m["cells"]["row"][i] == ri and m["cells"]["value"][i] is not None]
-            cards = [c.get(f"/bar?dataset={ds}&uid={u}").json()["features"]["tilt_um_per_layer"] * 100 for u in uids]
+            cards = [c.get(f"/bar?dataset={ds}&uid={u}").json()["features"][col] * 100 for u in uids]
             assert row["mean"] == pytest.approx(r["mean"], abs=1e-9), (eq, r["roll_id"])
             assert float(np.mean(cells)) == pytest.approx(r["mean"], abs=1e-9)
             assert float(np.mean(cards)) == pytest.approx(r["mean"], abs=1e-9)

@@ -3,6 +3,7 @@
 import { E_LEGEND, type Grade, GRADE_COLORS, GRADES } from '../lib/grade';
 import { fmt } from '../lib/format';
 import type { GradeDist } from '../api';
+import { type Cut, pLe } from '../lib/qualityCut';
 
 export function GradeLegend({ compact = false }: { compact?: boolean }) {
   return (
@@ -17,8 +18,8 @@ export function GradeLegend({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/** Stacked A…E shares of the bars' final grades (or of a bar's layers), with "C≤ n %". */
-export function GradeDistBar({ dist, width = 60, height = 8, label = true }: { dist: GradeDist | null | undefined; width?: number; height?: number; label?: boolean }) {
+/** Stacked A…E shares of the bars' final grades (or of a bar's layers), with "C≤ n %" (or "B≤", H14). */
+export function GradeDistBar({ dist, width = 60, height = 8, label = true, cut = 'C' }: { dist: GradeDist | null | undefined; width?: number; height?: number; label?: boolean; cut?: Cut }) {
   if (!dist || !dist.n) return <span className="small muted" data-testid="grade-dist-none">등급 없음</span>;
   let x = 0;
   return (
@@ -32,7 +33,7 @@ export function GradeDistBar({ dist, width = 60, height = 8, label = true }: { d
           return r;
         })}
       </svg>
-      {label && <span className="small" data-testid="grade-le-c">C≤ {fmt(100 * (dist.p_le_c ?? 0), 0)}%</span>}
+      {label && <span className="small" data-testid="grade-le-c" data-cut={cut}>{cut}≤ {fmt(100 * (pLe(dist, cut) ?? 0), 0)}%</span>}
     </span>
   );
 }

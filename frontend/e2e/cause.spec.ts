@@ -22,7 +22,8 @@ async function loadDay1(request: APIRequestContext): Promise<string | null> {
   throw new Error('load timeout');
 }
 
-type Cause = { status: string; kind?: string; drops: { layer: number }[]; factors?: { name: string; pct_p: number | null; column: string }[];
+type Cause = { status: string; kind?: string; drops: { layer: number }[]; factors?: { key: string; name: string; pct_p: number | null; column: string }[];
+  groups?: { key: string; name: string }[]; main_group?: string;
   decisive?: { point: string } };
 
 async function bars(request: APIRequestContext, ds: string) {
@@ -53,6 +54,13 @@ test('the card opens the panel; factors focus columns, the camera its line, a dr
     await open(page, ds!, drop!.uid);
     await expect(page.getByTestId('card-margin')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('cause-conclusion')).toContainText(/^\d+층 [A-E]→[A-E]: /);
+    // A11: the conclusion names the group first; the waterfall shows the groups, a group opens into its factors
+    const main = drop!.cause.groups!.find((g) => g.key === drop!.cause.main_group)!;
+    await expect(page.getByTestId('cause-conclusion')).toContainText(`: ${main.name} `);
+    await expect(page.getByTestId('cause-factor')).toHaveCount(0);
+    const grp = page.locator(`[data-testid="cause-group"][data-key="${main.key}"]`);
+    await grp.dispatchEvent('click');
+    await expect(grp).toHaveAttribute('data-open', '1');
     const f = page.getByTestId('cause-factor').first();
     const col = (await f.getAttribute('data-col'))!;
     await f.dispatchEvent('click'); // an SVG group (the limit lines' labels overlap its bars)
@@ -69,7 +77,7 @@ test('the card opens the panel; factors focus columns, the camera its line, a dr
     await expect(page).toHaveURL(new RegExp(`layer=${layer}(&|$)`));
     await expect(page.getByTestId('cause-conclusion')).toContainText(`${layer}층 `);
     // A9: the shape cards say how much margin their factor used
-    const tilt = (drop!.cause.factors ?? []).filter((f) => f.name === '경사').reduce((x, f) => x + (f.pct_p ?? 0), 0);
+    const tilt = (drop!.cause.factors ?? []).filter((f) => f.key === 'f_tilt').reduce((x, f) => x + (f.pct_p ?? 0), 0);
     if (Math.abs(tilt) >= 0.05) await expect(page.getByTestId('card-tilt')).toContainText(`마진 ${Math.abs(tilt).toFixed(1)} %p ${tilt > 0 ? '사용' : '되돌림'}`);
     else await expect(page.getByTestId('card-tilt')).not.toContainText('%p');
     // no grade change: the layer that used the most margin, the next grade's limit

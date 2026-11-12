@@ -1,5 +1,5 @@
 // ④ 원인 패널 (PLAN A6 · A10 · F1 · F3, 3.1 · 3.4): opened from the [MARGIN·GRADE] card — the one-line
-// conclusion, the factor waterfall from 100 % down to the decisive point's rate (factors that gave margin back go
+// conclusion, the factor waterfall (A11: the three groups first, a group opens into its factors) from 100 % down to the decisive point's rate (factors that gave margin back go
 // up, µm and %p side by side, the grade limit lines), the decisive camera on the camera-chip layout, the layers
 // where the grade dropped. A factor focuses its profile column, a camera its pillar line, a layer the layer.
 // The numbers: GET /bars/u/{uid}/margin-cause (barshape.cause — the same arrays as the margin table).
@@ -103,14 +103,34 @@ export function CausePanel({ detail, onClose }: { detail: BarDetail; onClose: ()
   );
 }
 
+/** A11: the three groups first (형상·추세 / 층별 흔들림 / 초기), each opening into its factors. */
 function Waterfall({ r, focus, onFactor }: { r: MarginCause; focus: string | null; onFactor: (col: string) => void }) {
-  const fs = r.factors.filter((f) => f.pct_p != null && Math.abs(f.pct_p) >= 0.05).sort((a, b) => (b.pct_p ?? 0) - (a.pct_p ?? 0));
-  const lims = Object.entries(r.limits).filter(([, v]) => v != null) as [string, number][];
-  const lo = Math.min(r.rate, ...lims.map(([, v]) => v), 100 - fs.reduce((s, f) => s + Math.max(0, f.pct_p ?? 0), 0)) - 2;
-  const hi = 100 + Math.max(0, ...fs.map((f) => -(f.pct_p ?? 0))) + 1;
-  const x = (v: number) => LABEL + ((v - lo) / (hi - lo)) * (W - LABEL - 4);
+  const [open, setOpen] = useState<string[]>([]);
+  const big = (p: number | null) => p != null && Math.abs(p) >= 0.05;
+  const groups = (r.groups ?? []).filter((g) => big(g.pct_p)).sort((a, b) => (b.pct_p ?? 0) - (a.pct_p ?? 0));
+  // a: where the row's step starts. An open group's factors walk its step below it; the next group starts at its end.
+  type Row = { kind: 'group' | 'factor'; key: string; name: string; um: number; share: number; pct: number; a: number; column?: string; open?: boolean };
+  const rows: Row[] = [];
   let at = 100;
-  const H = (fs.length + 2) * ROW + 14;
+  for (const g of groups) {
+    const isOpen = open.includes(g.key);
+    rows.push({ kind: 'group', key: g.key, name: g.name, um: g.um, share: g.share, pct: g.pct_p ?? 0, a: at, open: isOpen });
+    if (isOpen) {
+      let fa = at;
+      r.factors.filter((f) => f.group === g.key && big(f.pct_p)).sort((a, b) => (b.pct_p ?? 0) - (a.pct_p ?? 0)).forEach((f) => {
+        rows.push({ kind: 'factor', key: f.key, name: f.name, um: f.um, share: f.share, pct: f.pct_p ?? 0, a: fa, column: f.column });
+        fa -= f.pct_p ?? 0;
+      });
+    }
+    at -= g.pct_p ?? 0;
+  }
+  const lims = Object.entries(r.limits).filter(([, v]) => v != null) as [string, number][];
+  const used = groups.reduce((s, g) => s + Math.max(0, g.pct_p ?? 0), 0);
+  const lo = Math.min(r.rate, ...lims.map(([, v]) => v), 100 - used) - 2;
+  const hi = 100 + Math.max(0, ...groups.map((g) => -(g.pct_p ?? 0))) + 1;
+  const x = (v: number) => LABEL + ((v - lo) / (hi - lo)) * (W - LABEL - 4);
+  const H = (rows.length + 2) * ROW + 14;
+  const toggle = (k: string) => setOpen((o) => (o.includes(k) ? o.filter((q) => q !== k) : [...o, k]));
   return (
     <svg width={W} height={H} className="waterfall" data-testid="cause-waterfall" role="img" aria-label="요인 폭포 — 100 %에서 결정 점의 마진율까지">
       {lims.map(([g, v]) => (
@@ -121,25 +141,27 @@ function Waterfall({ r, focus, onFactor }: { r: MarginCause; focus: string | nul
       ))}
       <text x={0} y={ROW - 5} fontSize={10}>설계 마진</text>
       <rect x={x(lo)} y={4} width={x(100) - x(lo)} height={ROW - 8} fill="#C8CDD3" />
-      {fs.map((f, i) => {
-        const a = at, b = at - (f.pct_p ?? 0);
-        at = b;
+      {rows.map((f, i) => {
+        const a = f.a, b = f.a - f.pct;
         const y = (i + 1) * ROW;
-        const gave = (f.pct_p ?? 0) < 0;
-        const on = focus === f.column;
+        const gave = f.pct < 0;
+        const on = f.kind === 'factor' && focus === f.column;
+        const label = f.kind === 'group' ? `${f.open ? '▾' : '▸'} ${f.name}` : `  ${f.name}`;
+        const click = () => (f.kind === 'group' ? toggle(f.key) : onFactor(f.column!));
         return (
-          <g key={f.name} data-testid="cause-factor" data-name={f.name} data-col={f.column} style={{ cursor: 'pointer' }} onClick={() => onFactor(f.column)}>
-            <text x={0} y={y + ROW - 5} fontSize={10} fontWeight={on ? 700 : 400}>{f.name}</text>
+          <g key={f.key} data-testid={f.kind === 'group' ? 'cause-group' : 'cause-factor'} data-key={f.key} data-name={f.name}
+            data-col={f.column} data-open={f.kind === 'group' ? (f.open ? 1 : 0) : undefined} style={{ cursor: 'pointer' }} onClick={click}>
+            <text x={f.kind === 'factor' ? 8 : 0} y={y + ROW - 5} fontSize={f.kind === 'group' ? 10 : 9} fontWeight={on || f.kind === 'group' ? 700 : 400}>{label}</text>
             <rect x={x(Math.min(a, b))} y={y + 3} width={Math.max(1, Math.abs(x(a) - x(b)))} height={ROW - 6}
-              fill={gave ? '#2E7D32' : '#D9480F'} opacity={on ? 1 : 0.75} stroke={on ? '#1C1F24' : 'none'} />
-            <title>{`${f.name}: ${fmt(f.um, 2)} µm · ${gave ? '되돌림 ' : ''}${fmt(Math.abs(f.pct_p ?? 0), 1)} %p · 변위의 ${fmt(f.share * 100, 0)} %`}</title>
-            <text x={W - 2} y={y + ROW - 5} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(f.um, 1)} µm · {gave ? '+' : '−'}{fmt(Math.abs(f.pct_p ?? 0), 1)} %p</text>
+              fill={gave ? '#2E7D32' : '#D9480F'} opacity={f.kind === 'group' ? (f.open ? 0.35 : 0.85) : on ? 1 : 0.7} stroke={on ? '#1C1F24' : 'none'} />
+            <title>{`${f.name}: ${fmt(f.um, 2)} µm · ${gave ? '되돌림 ' : ''}${fmt(Math.abs(f.pct), 1)} %p · 변위의 ${fmt(f.share * 100, 0)} %${f.kind === 'group' ? ' — 눌러 세부 요인 펼치기' : ''}`}</title>
+            <text x={W - 2} y={y + ROW - 5} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(f.um, 1)} µm · {gave ? '+' : '−'}{fmt(Math.abs(f.pct), 1)} %p</text>
           </g>
         );
       })}
-      <text x={0} y={(fs.length + 1) * ROW + ROW - 5} fontSize={10} fontWeight={700}>결정 점 마진율</text>
-      <rect x={x(lo)} y={(fs.length + 1) * ROW + 4} width={Math.max(1, x(r.rate) - x(lo))} height={ROW - 8} fill={gradeColor((r.grade ?? null) as 'A' | null)} />
-      <text x={x(r.rate) + 3} y={(fs.length + 1) * ROW + ROW - 5} fontSize={10} data-testid="cause-rate">{fmt(r.rate, 1)} %</text>
+      <text x={0} y={(rows.length + 1) * ROW + ROW - 5} fontSize={10} fontWeight={700}>결정 점 마진율</text>
+      <rect x={x(lo)} y={(rows.length + 1) * ROW + 4} width={Math.max(1, x(r.rate) - x(lo))} height={ROW - 8} fill={gradeColor((r.grade ?? null) as 'A' | null)} />
+      <text x={x(r.rate) + 3} y={(rows.length + 1) * ROW + ROW - 5} fontSize={10} data-testid="cause-rate">{fmt(r.rate, 1)} %</text>
     </svg>
   );
 }

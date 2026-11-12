@@ -108,14 +108,16 @@ def app_settings():
     """The analysis settings every screen uses (#17), from one place each: the DB roll split and the
     still-stacking lag (barshape/loader.json), the significance levels t 값 3 / 2 and practical floors
     (barshape/thresholds.json labels), the Datum N, and the display table (app/display.json: caution /
-    warning limits and fixed colour ranges per bar index, per-layer value ranges)."""
+    warning limits and fixed colour ranges per bar index, per-layer value ranges) and the display names
+    (barshape/labels.json, PLAN A12)."""
     from barshape import dataset, indices
+    from barshape import labels as names
     lo, lab = dataset.loader_settings(), indices.thresholds()["labels"]
     disp = json.loads(DISPLAY_PATH.read_text(encoding="utf-8"))
     return {"roll_gap_minutes_db": float(lo["roll_gap_minutes_db"]), "roll_in_progress_minutes": float(lo["roll_in_progress_minutes"]),
             "datum_n": pipeline.DATUM_N, "t_min": float(lab["t_min"]), "t_weak": float(lab["t_weak"]),
             "labels": {k: v for k, v in lab.items() if not k.startswith("_")},
-            "metrics": disp["metrics"], "layers": disp["layers"]}
+            "metrics": disp["metrics"], "layers": disp["layers"], "names": names.table()}
 
 
 @app.get("/health")

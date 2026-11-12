@@ -26,15 +26,16 @@ import PeriodFilter from './roll/PeriodFilter';
 import { PickSections } from './roll/PickSections';
 import { GapInput, OverridePanel, ProgressOverlay, RollBadge } from './roll/RollControl';
 import { demoMatrix } from './roll/demo';
+import { pickCell, saveCell } from '../lib/qualityCut';
 
 const SHAPE_METRICS: [string, string][] = [
-  ['Tilt', 'Tilt 크기 |g| (µm/100층)'], ['Shape', '형상 유형 (범주)'], ['Tilt_MD', 'Tilt MD 성분 (±)'], ['Tilt_CD', 'Tilt CD 성분 (±)'],
+  ['Tilt', 'Tilt 크기 |g| (µm/100층)'], ['Shape', '형상 유형 (범주)'], ['Tilt_MD', '경사 MD 성분 (Tilt MD) ±'], ['Tilt_CD', '경사 CD 성분 (Tilt CD) ±'],
   ['Bow', 'Bow'], ['Scale', 'Scale-profile (호리병−/배럴+)'], ['Twist', 'Twist 크기'], ['Zigzag', 'Zigzag 드리프트'],
   ['Overlap', 'Overlap'], ['BSI', 'BSI'],
   ['Periodicity', 'Periodicity'], ['Envelope', 'Envelope'], ['Placement', '배치 B (R1 기준)'],
 ];
 const MX_GROUPS: MetricGroup[] = [
-  { label: '품질', items: MX_QUALITY }, { label: '원인 (다음 버전)', items: [['main_factor', '주 요인']], disabled: true },
+  { label: '품질', items: MX_QUALITY }, { label: '원인 (다음 버전)', items: [['main_factor', '주 요인 (Main factor)']], disabled: true },
   { label: '형상', items: SHAPE_METRICS },
 ];
 const MX_KEYS = enabledKeys(MX_GROUPS);
@@ -50,7 +51,7 @@ export default function RollView() {
   const ds = useDatasetId();
   const notify = useUI((s) => s.notify);
   const metric = pickMetric(sp.get('metric'), 'r2r.metric.mx', MX_KEYS); // PLAN H5: final grade unless chosen
-  const cellMode = sp.get('cell') === 'band' ? 'band' : 'final';
+  const cellMode = pickCell(sp.get('cell')); // H13: the same key as ②, remembered in this browser
   const col = (sp.get('col') as ColMode) ?? 'bar';
   const sort = sp.get('sort') === 'mean' ? 'mean' : 'time';
   const from = sp.get('from');
@@ -250,7 +251,7 @@ export default function RollView() {
             {m.kind === 'grade' && (
               <span className="seg" role="group" aria-label="셀 표시" data-testid="cell-mode">
                 {([['final', '최종 등급'], ['band', '층 등급 띠']] as const).map(([k, l]) => (
-                  <button key={k} type="button" className={cellMode === k ? 'on' : ''} onClick={() => setParam({ cell: k === 'final' ? null : k })}>{l}</button>
+                  <button key={k} type="button" className={cellMode === k ? 'on' : ''} onClick={() => { saveCell(k); setParam({ cell: k === 'final' ? null : k }); }}>{l}</button>
                 ))}
               </span>
             )}

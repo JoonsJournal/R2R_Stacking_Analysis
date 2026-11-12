@@ -2,7 +2,8 @@
 // so the timeline / matrix responses are given grades here (the server side is checked in test_quality /
 // test_consistency on the seeded DB): ② stripes per bar, the equipment distribution and the C-or-worse
 // sort by default, ③ final grade by default with the layer-grade band, the one legend, the one-time notice,
-// an earlier choice remembered, the shape indices as before.
+// an earlier choice remembered, the shape indices as before; rc3: ② [최종 등급 | 층 등급 띠] (H13), [B | C] (H14),
+// 경사 MD·CD 성분 (H15).
 import { expect, type Page, test } from '@playwright/test';
 import { watch } from './util';
 
@@ -27,11 +28,13 @@ async function grades(page: Page) {
       const all: (G | null)[] = [];
       for (const r of e.rolls) {
         r.grades = r.bars.map((_: unknown, i: number) => GR[i % GR.length]);
+        r.bands = r.grades.map((g: G | null) => (g == null ? null : g === 'A' ? [[0, 'A']] : [[0, 'A'], [0.5, g]]));
         r.grade_dist = dist(r.grades);
         all.push(...r.grades);
       }
       e.grade_dist = dist(all);
       e.le_c = e.grade_dist.p_le_c;
+      e.le_b = e.grade_dist.p_le_b;
     }
     await route.fulfill({ json: body });
   });
@@ -126,4 +129,68 @@ test('② 평균 최종 MARGIN and ③ 최종 MARGIN (rc1에서 빠진 지수)',
   await expect(page.getByTestId('tl-legend')).toContainText('평균 최종 MARGIN');
   await page.goto('/roll/E2E?metric=final_margin');
   await expect(page.locator('#metric')).toHaveValue('final_margin');
+});
+
+test('H13 ② [최종 등급 | 층 등급 띠]: same key as ③, remembered; a bar turns at its grade change', async ({ page }) => {
+  const problems = watch(page);
+  await grades(page);
+  await page.goto('/equipment');
+  const seg = page.getByTestId('cell-mode');
+  await expect(seg.getByRole('button', { name: '최종 등급' })).toHaveClass(/on/);
+  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: '확대' }).click();
+  await seg.getByRole('button', { name: '층 등급 띠' }).click();
+  await expect(page).toHaveURL(/cell=band/);
+  const st = page.getByTestId('tl-stripes').first();
+  await expect(st).toHaveAttribute('data-cell', 'band');
+  const turned = st.locator('rect[data-band][data-from="0.5"]').first();
+  await expect(turned).toHaveCount(1);
+  await expect(page.getByTestId('tl-legend')).toContainText('층 등급 띠');
+  // remembered in this browser and shared with ③
+  await page.goto('/equipment');
+  await expect(page.getByTestId('cell-mode').getByRole('button', { name: '층 등급 띠' })).toHaveClass(/on/);
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('cell-mode').getByRole('button', { name: '층 등급 띠' })).toHaveClass(/on/);
+  await page.getByTestId('cell-mode').getByRole('button', { name: '최종 등급' }).click();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  expect(problems).toEqual([]);
+});
+
+test('H14 [B | C]: the sort, the equipment column and ③ summary follow; remembered', async ({ page }) => {
+  const problems = watch(page);
+  await grades(page);
+  await page.goto('/equipment');
+  await expect(page.locator('#tl-sort')).toHaveValue('le_c');
+  await page.getByTestId('cut-mode').getByRole('button', { name: 'B', exact: true }).click();
+  await expect(page).toHaveURL(/cut=B/);
+  await expect(page.locator('#tl-sort')).toHaveValue('le_b');
+  await expect(page.getByTestId('tl-row').first().getByTestId('grade-le-c')).toHaveText(/^B≤ \d+%$/);
+  // the rows are in B-or-worse order
+  const shares = await page.getByTestId('tl-row').getByTestId('grade-le-c').allTextContents();
+  const v = shares.map((t) => Number(t.match(/(\d+)%/)![1]));
+  expect([...v].sort((a, b) => b - a)).toEqual(v);
+  await page.locator('#tl-metric').selectOption('le_c');
+  await expect(page.getByTestId('tl-legend')).toContainText('B 이하 bar 비율');
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('sum-grade').getByTestId('grade-le-c')).toHaveText(/^B≤ \d+%$/);
+  await page.goto('/equipment');
+  await page.getByTestId('cut-mode').getByRole('button', { name: 'C', exact: true }).click();
+  await expect(page).not.toHaveURL(/cut=/);
+  await expect(page.locator('#tl-sort')).toHaveValue('le_c');
+  await page.locator('#tl-metric').selectOption('final_grade');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  expect(problems).toEqual([]);
+});
+
+test('H15 경사 MD·CD 성분: ② diverging roll means with the direction, ③ the same names', async ({ page }) => {
+  await page.goto('/equipment?metric=Tilt_MD');
+  await expect(page.locator('#tl-metric')).toHaveValue('Tilt_MD');
+  await expect(page.getByTestId('tl-legend')).toContainText('경사 MD 성분 (Tilt MD)');
+  await expect(page.getByTestId('tl-legend')).toContainText('발산');
+  await page.getByTestId('tl-roll').first().hover();
+  await expect(page.getByTestId('tl-tip')).toContainText(/경사 MD 성분 \(Tilt MD\) -?[\d.−-]+ µm\/100층 \([+−]MD 방향\)/);
+  await page.goto('/roll/E2E?metric=Tilt_CD');
+  await expect(page.locator('#metric')).toHaveValue('Tilt_CD');
+  await expect(page.locator('#metric option:checked')).toHaveText('경사 CD 성분 (Tilt CD) ±');
+  await page.goto('/equipment');
+  await page.locator('#tl-metric').selectOption('final_grade');
 });

@@ -1,5 +1,7 @@
 > 초안 — 코드 대조 전([코드 확인] 표시 항목은 v0.6 작업 중 확정)
 
+> 이름: 지수·요인 이름은 `docs/GLOSSARY.md` 의 "이름표 사전"(`backend/barshape/labels.json`)을 따른다 — 화면에는 "한글 (English)". 원인 요인의 옛 이름(흩어짐·배율 기타·회전 기타)은 rc3 부터 이동·간격·회전 흔들림 (Envelope·Scale jitter·Rotation jitter).
+
 # MLCC 적층 Bar 형상 분석 시스템 — 지표 설명서 (3/3)
 ## 종합 지수 · 홀짝 진단 · 3D 형상 유형 · 비교 가능 범위
 

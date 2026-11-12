@@ -100,6 +100,41 @@ def bar_quality() -> pd.DataFrame:
     return store.agg[key]
 
 
+def layer_bands(ld: pd.DataFrame | None, lt: pd.DataFrame | None = None) -> dict[str, list]:
+    """uid → [[0, first letter], [f, next letter], …] (PLAN H13, ② 층 등급 띠): where inside the bar the layer
+    grade changes, as a fraction 0…1 of the bar — of its layer times when every graded layer has one (lt
+    time_utc), else of its layer numbers. Only bars with a graded layer."""
+    lg = layer_grades(ld)
+    lg = lg[np.isfinite(lg["g"])]
+    if lg.empty:
+        return {}
+    pos = lg["layer_idx"].astype(float)
+    if lt is not None and len(lt) and "time_utc" in lt:
+        t = lt[["uid", "layer_idx", "time_utc"]].dropna().drop_duplicates(["uid", "layer_idx"])
+        m = lg.merge(t, on=["uid", "layer_idx"], how="left")
+        tt = pd.to_datetime(m["time_utc"], errors="coerce")
+        full = tt.notna().groupby(m["uid"].to_numpy()).transform("all").to_numpy()
+        pos = pd.Series(np.where(full, tt.astype("int64") / 1e9, lg["layer_idx"].to_numpy(float)), index=lg.index)
+    lg = lg.assign(p=pos.to_numpy(float))
+    out: dict[str, list] = {}
+    for uid, g in lg.groupby("uid", sort=False):
+        p, gr = g["p"].to_numpy(float), g["g"].to_numpy(int)
+        span = p[-1] - p[0]
+        ch = np.flatnonzero(gr[1:] != gr[:-1]) + 1
+        out[str(uid)] = [[0.0, GRADES[gr[0] - 1]]] + [
+            [round(float((p[i] - p[0]) / span), 4) if span > 0 else 0.0, GRADES[gr[i] - 1]] for i in ch]
+    return out
+
+
+def bar_bands() -> dict[str, list]:
+    """layer_bands of the current dataset (cached per dataset)."""
+    key = ("quality-bands", store.key)
+    if key not in store.agg:
+        d = store.data
+        store.agg[key] = layer_bands(d.layer_disp, getattr(d, "layers", None)) if d is not None else {}
+    return store.agg[key]
+
+
 def grade_letter(g) -> str | None:
     return GRADES[int(g) - 1] if g is not None and np.isfinite(g) and 1 <= int(g) <= 5 else None
 
@@ -117,7 +152,7 @@ def bar_row(uid: str) -> dict:
 
 def distribution(uids, status=None) -> dict:
     """Final-grade distribution of bars (uids, with their status: 'ng' bars left out): counts and shares A–E,
-    p_le_c, p_d, p_a, mean score; n = graded bars, n_none = without a grade, n_ng = left out."""
+    p_le_b, p_le_c, p_d, p_a, mean score; n = graded bars, n_none = without a grade, n_ng = left out."""
     q = bar_quality()
     uids = list(uids)
     st = list(status) if status is not None else ["valid"] * len(uids)
@@ -129,6 +164,7 @@ def distribution(uids, status=None) -> dict:
     counts = {g: int((fin == i).sum()) for i, g in enumerate(GRADES, start=1)}
     share = (lambda c: round(c / n, 4)) if n else (lambda c: None)
     return {"n": n, "n_none": len(keep) - n, "n_ng": ng, "counts": counts, "shares": {g: share(c) for g, c in counts.items()},
+            "p_le_b": share(n - counts["A"]) if n else None,  # H14: B-or-worse share (the [B | C] choice)
             "p_le_c": share(counts["C"] + counts["D"] + counts["E"]), "p_d": share(counts["D"]), "p_a": share(counts["A"]),
             "score": round(float(q.loc[have, "score"].mean()), 2) if n else None,
             "margin_mean": _mean(q.loc[have, "final_margin"]) if n and "final_margin" in q else None}

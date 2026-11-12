@@ -10,7 +10,9 @@ export interface LayerRange { label: string; unit: string; kind: LayerKind; max:
 export interface AppSettings {
   roll_gap_minutes_db: number; roll_in_progress_minutes: number; datum_n: number; t_min: number; t_weak: number;
   labels: Record<string, number>; metrics: Record<string, MetricRange>; layers: Record<string, LayerRange>;
+  names?: Record<string, NameEntry>; // PLAN A12 display names (barshape/labels.json)
 }
+export interface NameEntry { ko: string; en: string; short: string; tip: string }
 
 let current: AppSettings | null = null;
 

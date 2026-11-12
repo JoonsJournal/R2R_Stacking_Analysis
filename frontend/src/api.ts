@@ -145,6 +145,7 @@ export interface Transfer { rows: number; rows_total: number; bytes: number; byt
 export interface GradeDist {
   n: number; n_none: number; n_ng: number; counts: Record<'A' | 'B' | 'C' | 'D' | 'E', number>;
   shares: Record<'A' | 'B' | 'C' | 'D' | 'E', number | null>; p_le_c: number | null; p_d: number | null; p_a: number | null; score: number | null;
+  p_le_b?: number | null; // H14
 }
 export interface TimelineRoll {
   roll_id: string; product: string; start: string | null; end: string | null; n_bars: number; n_ng: number; bar_from: number; bar_to: number;
@@ -157,10 +158,12 @@ export interface TimelineRoll {
   grades?: ('A' | 'B' | 'C' | 'D' | 'E' | null)[]; // final grade per bar, aligned with bars (② stripes)
   grade_ng?: boolean[]; // NG (미완) bar: its grade so far, faded and out of the distribution
   grade_dist?: GradeDist;
+  /** H13: per bar, where its layer grade changes — [[fraction 0…1 of the bar, letter], …] (null = no grade) */
+  bands?: ([number, 'A' | 'B' | 'C' | 'D' | 'E'][] | null)[];
 }
 export interface TimelineEquipment {
   equip_id: string; rolls: TimelineRoll[]; model?: string | null; models?: string[]; n_rolls?: number; worst?: number | null;
-  grade_dist?: GradeDist; le_c?: number | null; // C-or-worse share of its bars (sort 'C 이하 비율')
+  grade_dist?: GradeDist; le_c?: number | null; le_b?: number | null; // C- / B-or-worse share of its bars (sort, H14)
 }
 export interface Timeline { metric: string; unit: string; equipments: TimelineEquipment[]; period: [string, string] | null; site: string | null }
 export interface CameraPoint { channel: string; pos: string; xy_um: [number, number]; off: boolean }
@@ -274,13 +277,16 @@ export interface JobSnapshot {
   wait?: WaitState | null; eta_stopped?: boolean; // E5a
 }
 /** ④ 원인 패널 (PLAN A3–A6, A9, A10, F1, F3): GET /bars/u/{uid}/margin-cause (barshape.cause). */
-export interface CauseFactor { name: string; um: number; contrib_um: number; share: number; pct_p: number | null; column: string }
+export interface CauseFactor { key: string; name: string; group: string; um: number; contrib_um: number; share: number; pct_p: number | null; column: string }
+/** A11: the three groups (형상·추세 / 층별 흔들림 / 초기) — the sums of their factors. */
+export interface CauseGroup { key: string; name: string; um: number; contrib_um: number; share: number; pct_p: number | null; factors: string[] }
 export interface MarginCause {
   status: 'ok' | 'no_margin' | 'no_db_margin'; elapsed_ms: number; drops: { layer: number; from: string; to: string }[];
   kind: 'drop' | 'min_margin' | 'asked'; layer: number; margin: number; rate: number; grade: string | null; db_grade: string | null;
   limits: Record<'A' | 'B' | 'C', number | null>; next_limit: number | null; e_grade: boolean;
   decisive: { point: string; index: number; lw: 'L' | 'W'; axis: 'x' | 'y'; design_um: number; d_um: number };
-  layer_parts: Record<string, number>; factors: CauseFactor[]; main_factor: string | null; conclusion: string;
+  layer_parts: Record<string, number>; factors: CauseFactor[]; groups: CauseGroup[];
+  main_factor: string | null; main_group: string | null; conclusion: string;
   datum_bias: { bias_um: number; se_um: number; ci95: [number, number]; pct_p?: number } | null;
 }
 /** E4: request → now (or → cancelled), what it waits for, the time it took, whether the socket had to be shut. */

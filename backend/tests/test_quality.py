@@ -55,3 +55,26 @@ def test_final_margin_db_first_then_ours():
     lt = pd.DataFrame({"uid": ["a", "a"], "layer_idx": [1, 2], "margin": ["98", "94"]})
     m = quality.final_margins(ld, lt)
     assert m["a"] == 94.0 and m["b"] == 97.0  # a: the DB's, b: ours
+
+
+def test_le_b_share(monkeypatch):
+    """H14: B-or-worse = 1 − A share of the graded bars."""
+    t = quality.bar_quality_table(_ld({"a": [1] * 5, "b": [1, 2], "c": [1, 3], "d": [1, 1]}), W)
+    monkeypatch.setattr(quality, "bar_quality", lambda: t)
+    d = quality.distribution(["a", "b", "c", "d"])
+    assert d["p_le_b"] == pytest.approx(0.5) and d["p_le_c"] == pytest.approx(0.25)
+
+
+def test_layer_bands_by_layer_and_by_time():
+    """H13: where inside the bar the layer grade changes — fraction of its layers, or of its layer times when all have one."""
+    ld = _ld({"x": [1] * 5 + [2] * 4 + [3] * 2, "flat": [1] * 4})
+    b = quality.layer_bands(ld)
+    assert b["x"] == [[0.0, "A"], [0.5, "B"], [0.9, "C"]]  # layers 1…11: B from layer 6 (5/10), C from 10 (9/10)
+    assert b["flat"] == [[0.0, "A"]]
+    # times: the first 5 layers 1 s apart, the rest 10 s apart → B (layer 6) starts at 14 s of 64 s
+    t0 = pd.Timestamp("2026-11-02 08:00:00")
+    secs = [0, 1, 2, 3, 4] + [4 + 10 * k for k in range(1, 7)]
+    lt = pd.DataFrame({"uid": "x", "layer_idx": range(1, 12), "time_utc": [t0 + pd.Timedelta(seconds=s) for s in secs]})
+    bt = quality.layer_bands(ld, lt)
+    assert bt["x"][1][1] == "B" and bt["x"][1][0] == pytest.approx(14 / 64, abs=1e-4)
+    assert bt["flat"] == [[0.0, "A"]]  # no times → layer fraction

@@ -11,10 +11,11 @@ const END_PX = 12; // the dashed ◁ / ▷ ends
 export interface RollBarProps {
   roll: TimelineRoll; equip: string; xOf: (t: number) => number; h: number; fill: string; picked: boolean;
   gradeStripes?: boolean; // ② 최종 등급: each bar in its final grade's colour (merged into `fill` below STRIPE_PX per bar)
+  bands?: boolean; // H13 층 등급 띠: inside each bar, from where its layer grade changes the next grade's colour
   onHover: (r: TimelineRoll, ev: React.MouseEvent<SVGRectElement>) => void; onLeave: () => void; onPick: (r: TimelineRoll) => void;
 }
 
-export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = false, onHover, onLeave, onPick }: RollBarProps) {
+export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = false, bands = false, onHover, onLeave, onPick }: RollBarProps) {
   const t0 = ms(r.start);
   const x0 = xOf(t0), x1 = xOf(ms(r.end));
   const w = Math.max(3, x1 - x0);
@@ -40,12 +41,18 @@ export function RollBar({ roll: r, equip, xOf, h, fill, picked, gradeStripes = f
       )}
       <rect x={x0} y={pad} width={w} height={bh} rx={2} fill={striped ? GRADE_COLORS.none : fill} stroke="none" pointerEvents="none" />
       {striped && (
-        <g data-testid="tl-stripes" data-n={r.bars.length}>
-          {r.bars.map((b, i) => (
+        <g data-testid="tl-stripes" data-n={r.bars.length} data-cell={bands ? 'band' : 'final'}>
+          {r.bars.map((b, i) => (bands && r.bands?.[i]?.length ? (
+            r.bands[i]!.map(([f, g], j, all) => {  // [from, to) of the bar in its layer grade's colour
+              const a = at(b[0]), wb = at(b[1]) - a, to = j + 1 < all.length ? all[j + 1][0] : 1;
+              return <rect key={`s${b[0]}-${j}`} x={a + f * wb} y={pad} width={Math.max(0.5, (to - f) * wb)} height={bh}
+                fill={GRADE_COLORS[g]} opacity={r.grade_ng?.[i] ? 0.4 : 1} pointerEvents="none" data-band={g} data-from={f} />;
+            })
+          ) : (
             <rect key={`s${b[0]}`} x={at(b[0])} y={pad} width={Math.max(0.5, at(b[1]) - at(b[0]))} height={bh}
               fill={GRADE_COLORS[r.grades?.[i] ?? 'none']} opacity={r.grade_ng?.[i] ? 0.4 : 1} pointerEvents="none"
               data-grade={r.grades?.[i] ?? ''} data-ng={r.grade_ng?.[i] ? 1 : undefined} />
-          ))}
+          )))}
         </g>
       )}
       <rect x={x0} y={pad} width={w} height={bh} rx={2} fill="transparent" stroke={stroke} strokeWidth={picked ? 3 : 1}

@@ -45,7 +45,9 @@ export function cellTip(m: RollMatrix, i: number): string[] {
     out.push(`· 형상 유형 ${SHAPE_KO[c.shape[i]] ?? c.shape[i]} · 위치 ${axisLabel(m, c.x0[i])}`);
   } else {
     const ci = c.lo[i] != null && c.hi[i] != null ? ` (95% CI ${fmt(c.lo[i], 2)} … ${fmt(c.hi[i], 2)})` : '';
-    out.push(`${m.label} = ${fmt(c.value[i], 2)} ${m.unit}${ci}`);
+    const v = c.value[i];
+    const dir = /_(MD|CD)$/.test(m.metric) && v != null && v !== 0 ? ` (${v > 0 ? '+' : '−'}${m.metric.endsWith('MD') ? 'MD' : 'CD'} 방향)` : ''; // H15
+    out.push(`${m.label} = ${fmt(v, 2)} ${m.unit}${dir}${ci}`);
     if (c.sig[i] >= 0) out.push(`· ${SIG_KO[c.sig[i]]}`);
     out.push(`· 형상 유형 ${SHAPE_KO[c.shape[i]] ?? c.shape[i]} · 위치 ${axisLabel(m, c.x0[i])}${m.col_mode === 'cum' ? ` ~ ${axisLabel(m, c.x1[i])}` : ''}`);
   }

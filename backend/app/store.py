@@ -482,6 +482,7 @@ def bar_detail(uid: str, ref: str, n: int | None, key: str) -> dict:
 
 SKIP = {"equip_id", "bar_id", "roll_id", "epoch_id", "shape_label", "shape_kinds", "weak_kinds", "quality",
         "margin_drops", "margin_cause_status", "margin_cause_layer", "margin_decisive", "margin_factors", "margin_main_factor",
+        "margin_groups", "margin_main_group",
         "measurement_suspect", "flags", "channels", "uid", "label", "status", "product", "source", "content_hash",
         "identity", "file_ts", "start_time", "end_time", "pos", "encoding", "time_format", "active_fp", "nominal",
         "diff__kinds"}

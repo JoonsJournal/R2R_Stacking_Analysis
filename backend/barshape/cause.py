@@ -32,15 +32,24 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import labels
 from .indices import _coef_cov
 
 GRADES = "ABCDE"
 DATUM_LAYERS = 20
-SHAPE_FACTORS = ["초기(Datum)", "경사", "휨", "엇갈림", "흩어짐", "배율 drift", "배율 profile", "배율 기타", "비틀림",
-                 "회전 기타", "전단"]
+# factors (keys of barshape/labels.json) and their three groups (PLAN A11): 형상·추세 (Trend) · 층별 흔들림 (Jitter) ·
+# 초기 (Datum offset). The calculation is the split above; only the names and the grouping are for the screens.
+SHAPE_FACTORS = ["f_datum", "f_tilt", "f_bow", "f_zigzag", "f_scale_drift", "f_scale_profile", "f_twist",
+                 "f_envelope", "f_scale_jitter", "f_rotation_jitter", "f_shear_jitter", "f_residual"]
+FACTOR_GROUP = {"f_datum": "group_datum", "f_tilt": "group_trend", "f_bow": "group_trend", "f_zigzag": "group_trend",
+                "f_scale_drift": "group_trend", "f_scale_profile": "group_trend", "f_twist": "group_trend",
+                "f_envelope": "group_jitter", "f_scale_jitter": "group_jitter", "f_rotation_jitter": "group_jitter",
+                "f_shear_jitter": "group_jitter", "f_residual": "group_jitter"}
+GROUPS = ["group_trend", "group_jitter", "group_datum"]
 # the profile column of ④ each factor belongs to (the panel highlights it)
-FACTOR_COLUMN = {"초기(Datum)": "margin", "경사": "t", "휨": "t", "엇갈림": "t", "흩어짐": "t", "배율 drift": "s",
-                 "배율 profile": "s", "배율 기타": "s", "비틀림": "theta", "회전 기타": "theta", "전단": "theta"}
+FACTOR_COLUMN = {"f_datum": "margin", "f_tilt": "t", "f_bow": "t", "f_zigzag": "t", "f_envelope": "t", "f_scale_drift": "s",
+                 "f_scale_profile": "s", "f_scale_jitter": "s", "f_twist": "theta", "f_rotation_jitter": "theta",
+                 "f_shear_jitter": "theta", "f_residual": "margin"}
 
 
 def _grade(v: float, a: float, b: float, c: float) -> int | None:
@@ -164,65 +173,77 @@ def analyze(z, odd, d, lp, wp, L, W, A, B, C, variant: str, params: dict, xi, db
     one = np.ones(n)
     f: dict[str, float] = {k: 0.0 for k in SHAPE_FACTORS}
     if "이동" in series:
-        p = _fit_parts(series["이동"], {"c": one, "경사": zt, "휨": zt**2, "엇갈림": odd.astype(float) - 0.5}, i)
-        f["초기(Datum)"] += p["c"]
-        f["경사"] += p["경사"]
-        f["휨"] += p["휨"]
-        f["엇갈림"] += p["엇갈림"]
-        f["흩어짐"] += p["_rest"]
+        p = _fit_parts(series["이동"], {"c": one, "t": zt, "b": zt**2, "z": odd.astype(float) - 0.5}, i)
+        f["f_datum"] += p["c"]
+        f["f_tilt"] += p["t"]
+        f["f_bow"] += p["b"]
+        f["f_zigzag"] += p["z"]
+        f["f_envelope"] += p["_rest"]
     if "배율" in series:
         p = _fit_parts(series["배율"], {"c": one, "배율 drift": zt, "배율 profile": zt**2}, i)
-        f["초기(Datum)"] += p["c"]
-        f["배율 drift"] += p["배율 drift"]
-        f["배율 profile"] += p["배율 profile"]
-        f["배율 기타"] += p["_rest"]
+        f["f_datum"] += p["c"]
+        f["f_scale_drift"] += p["배율 drift"]
+        f["f_scale_profile"] += p["배율 profile"]
+        f["f_scale_jitter"] += p["_rest"]
     if "회전" in series:
         p = _fit_parts(series["회전"], {"c": one, "비틀림": zt}, i)
-        f["초기(Datum)"] += p["c"]
-        f["비틀림"] += p["비틀림"]
-        f["회전 기타"] += p["_rest"]
+        f["f_datum"] += p["c"]
+        f["f_twist"] += p["비틀림"]
+        f["f_rotation_jitter"] += p["_rest"]
     if "전단" in series:
         p = _fit_parts(series["전단"], {"c": one}, i)
-        f["초기(Datum)"] += p["c"]
-        f["전단"] += p["_rest"]
-    f["흩어짐"] += layer_parts["잔차"]  # the layer fit's residual (and the LOO cleaning) is scatter
-    f["흩어짐"] += dv - sum(f.values())  # numerical closure (≤ 1e-12)
+        f["f_datum"] += p["c"]
+        f["f_shear_jitter"] += p["_rest"]
+    f["f_residual"] += layer_parts["잔차"]  # the layer fit's residual (and the LOO cleaning): local deformation or measurement
+    f["f_residual"] += dv - sum(f.values())  # numerical closure (≤ 1e-12)
     factors = []
     for k in SHAPE_FACTORS:
         c = f[k]
         contrib = c * sgn
-        factors.append({"name": k, "um": c, "contrib_um": contrib, "share": contrib / abs(dv) if dv else 0.0,
+        factors.append({"key": k, "name": labels.name(k), "group": FACTOR_GROUP[k], "um": c, "contrib_um": contrib,
+                        "share": contrib / abs(dv) if dv else 0.0,
                         "pct_p": 100.0 * contrib / design if design else None, "column": FACTOR_COLUMN[k]})
+    groups = []
+    for gk in GROUPS:  # the three groups first (A11): their sums, the factors inside
+        mem = [x for x in factors if x["group"] == gk]
+        um = sum(x["um"] for x in mem)
+        contrib = um * sgn
+        groups.append({"key": gk, "name": labels.name(gk), "um": um, "contrib_um": contrib,
+                       "share": contrib / abs(dv) if dv else 0.0, "pct_p": 100.0 * contrib / design if design else None,
+                       "factors": [x["key"] for x in mem]})
     pos = [x for x in factors if x["contrib_um"] > 0]
-    main = max(pos, key=lambda x: x["contrib_um"])["name"] if pos else None
+    main = max(pos, key=lambda x: x["contrib_um"])["key"] if pos else None
+    gpos = [x for x in groups if x["contrib_um"] > 0]
+    main_group = max(gpos, key=lambda x: x["contrib_um"])["key"] if gpos else None
     bias = _datum_bias(d[:, j, ax], z, zt, odd, (zd - zd) / half)
     if bias is not None and design:
         bias["pct_p"] = 100.0 * abs(bias["bias_um"]) / design
-    out.update(layer_parts=layer_parts, factors=factors, main_factor=main, datum_bias=bias,
-               conclusion=conclusion(out, factors, main, bias))
+    out.update(layer_parts=layer_parts, factors=factors, groups=groups, main_factor=main, main_group=main_group,
+               datum_bias=bias, conclusion=conclusion(out, factors, groups, bias))
     return out
 
 
-def conclusion(r: dict, factors: list[dict], main: str | None, bias: dict | None) -> str:
-    """A10, rule based: the facts first; a factor is named when it carries ≥ 50 % of the displacement, else
-    "가능성"; E (DB slope fail) is not split."""
+def conclusion(r: dict, factors: list[dict], groups: list[dict], bias: dict | None) -> str:
+    """A10, rule based, the group first (A11): a group or factor is named alone when it carries ≥ 50 % of the
+    displacement, otherwise the largest with "가능성"; E (DB slope fail) is not split."""
     if r.get("e_grade"):
         return "DB 판정(경사 불량, E) — 분해 대상 아님"
     dec = r["decisive"]
     head = (f"{r['layer']}층 {r['drops'][-1]['from']}→{r['drops'][-1]['to']}" if r["kind"] == "drop" and r["drops"]
             else f"{r['layer']}층 (MARGIN {r['margin']:.1f} %)")
-    where = f"결정 점 {dec['point']}·{dec['lw']}"
-    top = sorted([x for x in factors if x["contrib_um"] > 0], key=lambda x: -x["contrib_um"])
-    if not top:
+    where = f"결정 점 (Decisive point) {dec['point']}·{dec['lw']}"
+    gtop = sorted([x for x in groups if x["contrib_um"] > 0], key=lambda x: -x["contrib_um"])
+    if not gtop:
         return f"{head}: {where} — 뚜렷한 요인 없음"
-    strong = [x for x in top if x["share"] >= 0.5]
-    if strong:
-        parts = ", ".join(f"{x['name']} {x['share'] * 100:.0f} %" for x in top[:2])
-        txt = f"{head}: {parts} · {where}"
+    g = gtop[0]
+    ftop = sorted([x for x in factors if x["group"] == g["key"] and x["contrib_um"] > 0], key=lambda x: -x["contrib_um"])
+    inner = f" — {ftop[0]['name']} {ftop[0]['share'] * 100:.0f} %" if ftop else ""
+    if g["share"] >= 0.5:
+        txt = f"{head}: {g['name']} {g['share'] * 100:.0f} %{inner} · {where}"
     else:
-        txt = f"{head}: {top[0]['name']} {top[0]['share'] * 100:.0f} %(가장 큼, 단독 결정은 아님 — 여러 요인 가능성) · {where}"
+        txt = f"{head}: {g['name']} {g['share'] * 100:.0f} %(가장 큼, 단독 결정은 아님 — 여러 요인 가능성){inner} · {where}"
     if bias is not None and abs(bias["bias_um"]) > 1.96 * bias["se_um"] and bias.get("pct_p", 0) >= 1:
-        txt += f" · 초기 20층 치우침 {bias['bias_um']:+.1f} µm(마진 {bias['pct_p']:.1f} %p)"
+        txt += f" · 기준 치우침 (Datum bias) {bias['bias_um']:+.1f} µm(마진 {bias['pct_p']:.1f} %p)"
     return txt
 
 
@@ -233,6 +254,6 @@ def bar_summary(r: dict) -> dict:
         return {"margin_drops": json.dumps(r.get("drops", [])), "margin_cause_status": r.get("status")}
     return {"margin_drops": json.dumps(r["drops"]), "margin_cause_status": "ok", "margin_cause_layer": r["layer"],
             "margin_decisive": f"{r['decisive']['point']}·{r['decisive']['lw']}",
-            "margin_factors": json.dumps({x["name"]: round(x["pct_p"], 3) for x in r["factors"] if x["pct_p"] is not None},
-                                         ensure_ascii=False),
-            "margin_main_factor": r["main_factor"]}
+            "margin_factors": json.dumps({x["key"]: round(x["pct_p"], 3) for x in r["factors"] if x["pct_p"] is not None}),
+            "margin_groups": json.dumps({x["key"]: round(x["pct_p"], 3) for x in r["groups"] if x["pct_p"] is not None}),
+            "margin_main_factor": r["main_factor"], "margin_main_group": r["main_group"]}

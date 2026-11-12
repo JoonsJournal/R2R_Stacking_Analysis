@@ -20,6 +20,8 @@ from .store import store
 # Ribbon metrics: name -> (bar_features column, scale, unit)
 METRICS = {
     "Tilt": ("tilt_um_per_layer", 100.0, "µm/100층"),
+    "Tilt_MD": ("tilt_x_um_per_layer", 100.0, "µm/100층"),  # H15: signed components, roll value = mean of the bars'
+    "Tilt_CD": ("tilt_y_um_per_layer", 100.0, "µm/100층"),
     "Bow": ("bow_um", 1.0, "µm"),
     "Zigzag": ("zigzag_um_per_100", 1.0, "µm/100층"),
     "Scale": ("scale_profile_um", 1.0, "µm"),
@@ -35,6 +37,7 @@ METRICS = {
 QUALITY_METRICS = {
     "final_grade": ("p_le_c", 100.0, "%"),
     "le_c": ("p_le_c", 100.0, "%"),
+    "le_b": ("p_le_b", 100.0, "%"),  # H14: the same index with the [B | C] choice on B
     "d_bars": ("p_d", 100.0, "%"),
     "a_bars": ("p_a", 100.0, "%"),
     "score": ("score", 1.0, "점"),
@@ -237,12 +240,13 @@ def timeline(metric: str = "Tilt") -> dict:
 GAP_MARK_S = 15 * 60  # a pause between two bars longer than this is drawn as a pale stretch (② 롤 막대)
 
 
-def bar_marks(bf: pd.DataFrame, grade_of: dict | None = None) -> dict:
+def bar_marks(bf: pd.DataFrame, grade_of: dict | None = None, bands: dict | None = None) -> dict:
     """The bars inside every roll bar, in one pass: (equip_id, product, roll_id) → {bars, gaps} in whole
     seconds from the roll's first bar start (kept small: 290 rolls · 4,705 bars a day at 부산).
     bars = [[start, end], …] in time order, a third item [restart, …] when the bar was restarted (its later
     segments' starts); gaps = [[from, to], …] pauses between bars longer than GAP_MARK_S. With grade_of
-    (content_hash → final grade letter), grades = [letter | None, …] aligned with bars (② 등급 줄무늬)."""
+    (content_hash → final grade letter), grades = [letter | None, …] aligned with bars (② 등급 줄무늬); with bands
+    (content_hash → quality.layer_bands of its last segment), bands = [[[f, letter], …] | None, …] (② 층 등급 띠)."""
     keys = ["equip_id", "product", "roll_id"]
     if bf.empty or "content_hash" not in bf:
         return {}
@@ -272,6 +276,8 @@ def bar_marks(bf: pd.DataFrame, grade_of: dict | None = None) -> dict:
         if grade_of is not None:  # (letter, NG) per bar: an NG (미완) bar keeps its grade so far, faded on ②
             out[tuple(str(v) for v in k)]["grades"] = [grade_of.get(h, (None, False))[0] for h in g["content_hash"]]
             out[tuple(str(v) for v in k)]["grade_ng"] = [bool(grade_of.get(h, (None, False))[1]) for h in g["content_hash"]]
+        if bands is not None:
+            out[tuple(str(v) for v in k)]["bands"] = [bands.get(h) for h in g["content_hash"]]
     return out
 
 
@@ -286,11 +292,21 @@ def _grade_of_hash(bf: pd.DataFrame) -> dict:
     return {h: (quality.grade_letter(fin.get(r.uid)), r.status == "ng") for h, r in last.iterrows()}
 
 
+def _bands_of_hash(bf: pd.DataFrame) -> dict:
+    """content_hash → the layer-grade bands of the bar's last segment (H13)."""
+    if bf.empty or "content_hash" not in bf:
+        return {}
+    bands = quality.bar_bands()
+    order = ["content_hash", "seg_no"] if "seg_no" in bf else ["content_hash"]
+    last = bf.sort_values(order).groupby("content_hash", sort=False)["uid"].last()
+    return {h: bands.get(str(u)) for h, u in last.items()}
+
+
 def _timeline(metric: str) -> dict:
     qm = QUALITY_METRICS.get(metric)
     col, scale, unit = (None, qm[1], qm[2]) if qm else METRICS[metric]
     bf = store.bf
-    marks = bar_marks(bf, _grade_of_hash(bf))
+    marks = bar_marks(bf, _grade_of_hash(bf), _bands_of_hash(bf))
     out = []
     for eq, ge in bf.groupby("equip_id", sort=True):
         rolls_ = []
@@ -330,7 +346,7 @@ def _timeline(metric: str) -> dict:
         out.append({"equip_id": str(eq), "rolls": rolls_, "model": str(models.index[0]) if len(models) else None,
                     "models": sorted(models.index.tolist()), "n_rolls": len(rolls_),
                     "worst": _f(max(means)) if means else None,
-                    "grade_dist": edist, "le_c": edist["p_le_c"]})
+                    "grade_dist": edist, "le_c": edist["p_le_c"], "le_b": edist["p_le_b"]})
     st_all = pd.to_datetime(bf["start_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
     en_all = pd.to_datetime(bf["end_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
     res = {"metric": metric, "unit": unit, "equipments": out,

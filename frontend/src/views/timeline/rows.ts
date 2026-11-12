@@ -1,9 +1,9 @@
 // ② rows: search, sort and model grouping of the equipments, and the window of rows a virtual list draws.
 import type { GradeDist, Timeline, TimelineEquipment, TimelineRoll } from '../../api';
 
-export type SortKey = 'le_c' | 'bad' | 'name' | 'rolls';
-/** 'le_c' (C 이하 bar 비율 높은 순) is the default (PLAN H4); the URL keeps any other choice. */
-export const SORTS: [SortKey, string][] = [['le_c', 'C 이하 비율 높은 순'], ['name', '이름'], ['bad', '나쁜 순'], ['rolls', '롤 수']];
+export type SortKey = 'le_c' | 'le_b' | 'bad' | 'name' | 'rolls';
+/** 'le_c' (C 이하 bar 비율 높은 순) is the default (PLAN H4), 'le_b' with the [B | C] choice on B (H14); the URL keeps any other choice. */
+export const SORTS: [SortKey, string][] = [['le_c', 'C 이하 비율 높은 순'], ['le_b', 'B 이하 비율 높은 순'], ['name', '이름'], ['bad', '나쁜 순'], ['rolls', '롤 수']];
 export const DEFAULT_SORT: SortKey = 'le_c';
 export type Density = 'dense' | 'normal';
 export const ROW_PX: Record<Density, number> = { dense: 18, normal: 30 };
@@ -26,7 +26,8 @@ export function equipOrder(tl: Timeline, o: Pick<RowOptions, 'q' | 'sort' | 'mod
     .filter((e) => !q || e.equip_id.toLowerCase().includes(q) || (e.models ?? []).some((m) => m.toLowerCase().includes(q)));
   const worst = (e: TimelineEquipment) => e.worst ?? -Infinity;
   const leC = (e: TimelineEquipment) => e.le_c ?? -Infinity;
-  return list.sort((a, b) => (o.sort === 'bad' ? worst(b) - worst(a) : o.sort === 'le_c' ? leC(b) - leC(a)
+  const leB = (e: TimelineEquipment) => e.le_b ?? -Infinity;
+  return list.sort((a, b) => (o.sort === 'bad' ? worst(b) - worst(a) : o.sort === 'le_c' ? leC(b) - leC(a) : o.sort === 'le_b' ? leB(b) - leB(a)
     : o.sort === 'rolls' ? (b.n_rolls ?? b.rolls.length) - (a.n_rolls ?? a.rolls.length) : 0) || byName(a, b));
 }
 
