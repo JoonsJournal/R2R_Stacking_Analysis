@@ -4,9 +4,27 @@
 
 **설치·점검: [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) · 바뀐 것: [../CHANGELOG.md](../CHANGELOG.md) · 다음 작업: [PLAN_v0.6.0.md](PLAN_v0.6.0.md)** (시험판 확인 절차 v5: [archive/COMPANY_TEST_v5_rc6.md](archive/COMPANY_TEST_v5_rc6.md))
 
-기준 시점: 2026-11-12 새벽 (v0.6.0-rc2 프리릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
+기준 시점: 2026-11-12 밤 (v0.6.0-rc3 프리릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
 
-**v0.6.0-rc2 릴리스 완료 → 회사 확인 11/13(금) 오전([OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) 8절, rc1 의 7절도 함께 — 11/12 오전 확인은 rc1), 다음 = v0.6.0-rc3 (작업 11/13 저녁 ~ 11/15, 확인 11/16 오전 — [PLAN_v0.6.0.md](PLAN_v0.6.0.md) 7.3, 넘긴 A8 포함)**.
+**v0.6.0-rc3 릴리스 완료 → 회사 확인 11/13(금) 오전([OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) 9절; rc1·rc2 는 11/12 확인 OK), 다음 = v0.6.0-rc4 ([PLAN_v0.6.0.md](PLAN_v0.6.0.md) 7.2 다음 단계 + 이번에 넘긴 B5·B9·F5 일부, 재계산 시간 줄이기)**.
+
+## v0.6.0-rc3 (2026-11-12)
+
+| 항목 | 값 |
+|---|---|
+| 범위 | 묶음 1 확인 반영 H13·H14·H15·A11·A12 · 묶음 2 로드 편의 E5b·E6 · 묶음 3 ④ 완성 A8·A7·F2·F4·F5·E1 · 묶음 4 ③ 품질 사슬·배치 L1·H9·H8·C1·E3 · 묶음 5 ③ 마진·Grade 탭 C3·C4·H11 · 묶음 6 사건 띠와 구간 계산 B1·B2·B3·T1·X4(저장)·X5. **rc4 로 넘김: B5 결정 층 · B9 지수 카드 원인 결론 화면 · F5 프로파일 역연장 점선**(계획의 "시간이 모자라면" 순서) |
+| 승인 보완 4건 | ① 구간·사건을 로드 때 `bar_segments`·`bar_events` 표로 저장(카메라별 구간만 API) ② 경계를 ±5층 1층 단위로 재조정, 오차 분포 보고 ③ 마진·Grade 탭은 ③ 에서 고른 롤(없으면 화면 전체), API `rolls=` ④ 일시정지 동안 연결은 풀에 반납, 핑 계속, 30분 넘으면 "받은 n 조각 유지 중" — 모두 반영 |
+| 커밋 | `e3de830` 문서 · `f76cad7` 묶음 1 · `4e55c89` 묶음 2 · `3c58401` 묶음 3 · `f9b4631` 묶음 4 · `26f9bec` 묶음 5 · `a4757c9` 묶음 6 · `96d7469` OPERATIONS_CHECK 9절 |
+| 태그 | `v0.6.0-rc3`(annotated) = `96d7469` |
+| 검사 | pytest 468 통과·2 건너뜀(DB 포함; DB 없이 340 통과·130 건너뜀), ruff·vitest 98·tsc·lint·build, e2e 254 통과 |
+| CI | 평소(묶음마다 녹색 확인) 마지막 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/43238214613 · 릴리스 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/43240156261 |
+| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.6.0-rc3 — 일반 5,206,132 B(405개) · offline 106,047,508 B(443개, wheels 37), 첨부 크기 = 로컬, `--check` OK, 한글 파일 이름 0 |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.6.0-rc3`**(`ede76f3`, orphan, 443개 중 441개가 offline 묶음과 바이트 동일 — 다른 것은 `.gitignore` 2개; 비밀 경로 0, docker/.env 비밀번호 값 0) → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.6.0-rc3.zip (받아서 비교: 443개, VERSION v0.6.0-rc3, run.bat CRLF, dist, wheels 37) |
+| 미리보기 재사용 | 시드 DB: (a) 같은 조건 → 미리보기 0초·행 집합 동일 (b) 최근 구간: 계획 뒤 행까지 받음 (c) 겹치는 기간 추가 → 없는 행만 (d) 30분 초과·조건 변경·없는 계획 → 다시 미리보기(이유 로그). 회사 규모 하루(134만 행) 미리보기 1.0~2.1 초 → 재사용 0 초(최근 구간 끝 조각만 다시 세기 0.006 초). 회사 실측(13~35 초)만큼 줄어듦 |
+| 사건 탐지 검증 | 합성 3 시드 × 120 bar(잡음 0.3 µm): 계단 100 % · 꺾임 93~100 % · 튐 100 %, 경계 오차 중앙값 0~1층 · 최대 4층, 꺾인 뒤 기울기 CI 안 29~30/30, 추세 없는 bar 확정 오검출 0/bar |
+| 데이터 | 엔진 키가 바뀜 → 이전 데이터셋은 열 때 자동 재계산(DB 재로드 없음). 집 7개, 작업자 1개 재계산: DB 1시간 분량 14.3 → 16.6~16.7초(+16~17 %), 파일 bar(600층) 12.3~13.0 → 17.4~19.1초(+41~47 %), 작은 것 1.7~1.9 → 2.1~2.2초. **계획 상한 15 % 를 넘음 — rc4 에서 줄임** |
+| 바뀐 동작 | 같은 기간을 같은 데이터셋에 다시 로드하면 DB 에서 0행(이미 있는 구간은 받지 않음) — 테스트 3개를 새 동작에 맞춤 |
+| 남은 확인 | 갈래·요인 이름과 결론 문구, 만약 분석·Datum 진단이 현장 판단과 맞는지, 사건 위치, 관리 한계 문구(9절) |
 
 ## v0.6.0-rc2 (2026-11-12)
 
