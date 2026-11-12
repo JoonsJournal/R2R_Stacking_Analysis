@@ -196,6 +196,16 @@ def cell_table(eq: str, product: str, metric: str, col_mode: str) -> dict:
     return out
 
 
+def _drops(uid: str) -> list[dict]:
+    """C4: the layers where the bar's grade dropped (bar table margin_drops: [{layer, from, to}])."""
+    bf = store.bf
+    row = bf.loc[bf["uid"] == uid, "margin_drops"] if "margin_drops" in bf else pd.Series(dtype=object)
+    try:
+        return json.loads(row.iloc[0]) if len(row) and isinstance(row.iloc[0], str) and row.iloc[0] else []
+    except ValueError:
+        return []
+
+
 def _cell_causes(uids: pd.Series) -> dict:
     """Per cell (PLAN H8): the bar's main factor and its group at the cause layer (bar table), None = no split."""
     bf = store.bf.set_index("uid") if "margin_main_group" in store.bf else None
@@ -469,7 +479,7 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
         bars.append({"uid": r.uid, "label": r.label, "pos": int(r.x0), "time": r.time, "n_layers": int(r.n_layers),
                      "ref_layers": agg._f(r.ref_layers), "layer_mismatch": bool(r.flags & MISMATCH),
                      "restarts": bool(r.aborted >= 0), "aborted": tab["aborted"][r.aborted] if r.aborted >= 0 else [],
-                     "usable": lay is not None})
+                     "usable": lay is not None, "drops": _drops(r.uid)})
         if lay is None:
             values.append([])
             continue

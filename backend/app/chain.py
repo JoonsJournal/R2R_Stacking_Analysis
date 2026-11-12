@@ -32,6 +32,11 @@ def _json(v) -> dict:
         return {}
 
 
+def _str(v) -> str | None:
+    """A bar-table text cell: None for NaN / empty (bars without a cause split)."""
+    return v if isinstance(v, str) and v else None
+
+
 def _value(spec: dict, r) -> float | None:
     v = getattr(r, spec["col"], None)
     if v is None or (isinstance(v, float) and not np.isfinite(v)) or pd.isna(v):
@@ -71,8 +76,8 @@ def chain(eq: str, product: str, roll: str, metric: str | None = None) -> dict:
         bars.append({"pos": pos, "uid": r.uid, "label": r.label, "final_grade": fin,
                      "final_margin": None if pd.isna(fm) else round(float(fm), 3),
                      "groups": _json(getattr(r, "margin_groups", None)), "factors": _json(getattr(r, "margin_factors", None)),
-                     "main_factor": getattr(r, "margin_main_factor", None) or None,
-                     "main_group": getattr(r, "margin_main_group", None) or None, "limit_a": la, "limit_b": lb, "limit_c": lc, "_r": r})
+                     "main_factor": _str(getattr(r, "margin_main_factor", None)),
+                     "main_group": _str(getattr(r, "margin_main_group", None)), "limit_a": la, "limit_b": lb, "limit_c": lc, "_r": r})
     worse = [b for b in bars if b["final_grade"] and b["final_grade"] != "A" and b["main_factor"]]
     main = Counter(b["main_factor"] for b in worse).most_common(1)[0][0] if worse else None
     if metric is None or metric not in MATRIX_METRICS or MATRIX_METRICS[metric].get("quality") or MATRIX_METRICS[metric]["kind"] == "categorical":

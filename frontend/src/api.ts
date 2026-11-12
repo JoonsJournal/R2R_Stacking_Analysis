@@ -218,6 +218,7 @@ export interface RollLayerBar {
   layer_mismatch: boolean; restarts: boolean; aborted: AbortedSegment[]; usable: boolean;
   limits?: [number | null, number | null, number | null] | null; // grade / margin_min: the bar's A / B / C
   odd?: (boolean | null)[]; // parity of layer number j+1 (the odd column), null where the bar has no layer
+  drops?: { layer: number; from: string; to: string }[]; // C4: where the bar's grade dropped (bar table)
 }
 export interface RollLayers {
   equip_id: string; product: string; roll_id: string; start: string | null; param: LayerParam; unit: string; mode: ViewMode;
@@ -310,6 +311,17 @@ export interface MarginCause {
   // F5 the decisive camera's first 20 layers, its two Datums and the stable position
   cloud?: { points: { layer: number; odd: boolean; x: number; y: number }[]; datum: { odd: [number, number] | null; even: [number, number] | null };
     stable: [number, number] | null };
+}
+/** ③ 마진·Grade 탭 (GET /equipments/{eq}/margin-grade, PLAN C3 · H11). */
+export interface MarginGrade {
+  equip_id: string; product: string; metric: string; metric_label: string; unit: string; rolls: string[]; n_bars: number; n_worse: number;
+  elapsed_ms?: number;
+  ranking: { key: string; name: string; n: number; mean_pp: number | null; factors: { key: string; name: string; n: number; mean_pp: number | null }[] }[];
+  points: { uid: string; label: string; final_grade: string | null; final_margin: number | null; value: number | null }[];
+  line: { slope: number; intercept: number; limits: { A: number | null; B: number | null }; r: number | null; n: number;
+    cuts: Record<string, { value: number; text: string } | null> } | null;
+  by_grade: Record<string, { n: number; min?: number; q1?: number; median?: number; q3?: number; max?: number }>;
+  test: { H: number; p: number; eps2: number | null; n: number; k: number } | null;
 }
 /** ③ 품질 사슬 (GET /equipments/{eq}/quality-chain, PLAN H9). */
 export interface QualityChain {
@@ -427,6 +439,8 @@ export const api = {
     get<BarDetail>(`/bars/${encodeURIComponent(eq)}/${bar}${q({ ref, n, product, mode })}`),
   barNeighbors: (uid: string) => get<BarNeighbors>(`/bar/neighbors${q({ uid })}`),
   barPrefix: (uid: string, n: number | null) => get<BarPrefix>(`/bar/prefix${q({ uid, n })}`),
+  marginGrade: (eq: string, product: string | null, metric: string, rolls: string[]) =>
+    get<MarginGrade>(`/equipments/${encodeURIComponent(eq)}/margin-grade${q({ product, metric, rolls: rolls.join(',') || null })}`),
   qualityChain: (eq: string, roll: string, product: string | null, metric: string | null) =>
     get<QualityChain>(`/equipments/${encodeURIComponent(eq)}/quality-chain${q({ roll, product, metric })}`),
   whatIf: (uid: string, drop: string[]) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null })}`),

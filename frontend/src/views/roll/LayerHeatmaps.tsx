@@ -20,6 +20,7 @@ import { fitKx } from './matrixUtil';
 import { useAppNav } from '../../lib/nav';
 import { LoadState } from '../../components/LoadState';
 import { useUI } from '../../store';
+import { gradeColor } from '../../lib/grade';
 
 type Quality = 'grade' | 'margin';
 /** The per-layer values and their ranges (display table, GET /settings). s̄ and θ here are layer values (#12). */
@@ -322,6 +323,26 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       ctx.moveTo(colX(p) + 1, 0); ctx.lineTo(colX(p) + 1 + s, 0); ctx.lineTo(colX(p) + 1, s); ctx.closePath();
       ctx.fill();
     });
+    // C4: per grade, a line through the layer where each bar dropped to it (broken where a bar did not)
+    let dropPts = 0;
+    for (const to of ['B', 'C', 'D'] as const) {
+      ctx.strokeStyle = gradeColor(to);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      let on = false;
+      g.bars.forEach((b, p) => {
+        const d = b?.drops?.find((x) => x.to === to);
+        if (!d || d.layer < l0 || d.layer > l1) { on = false; return; }
+        const x = colX(p) + kx / 2, y = layerY(d.layer) + ky / 2;
+        if (on) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        on = true;
+        dropPts++;
+        ctx.fillStyle = gradeColor(to);
+        ctx.fillRect(x - 2, y - 2, 4, 4);
+      });
+      ctx.stroke();
+    }
+    c.dataset.dropPoints = String(dropPts);
     if (hover) {
       ctx.strokeStyle = 'rgba(28,31,36,.75)';
       ctx.lineWidth = 1;

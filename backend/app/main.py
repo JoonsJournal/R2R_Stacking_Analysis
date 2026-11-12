@@ -309,6 +309,23 @@ def _plain(x):
     return x
 
 
+@data.get("/equipments/{eq}/margin-grade")
+def margin_grade(eq: str, metric: str = "Tilt", product: str | None = None, rolls: str = ""):
+    """③ 마진·Grade 탭 (PLAN C3 · H11): for the rolls chosen in ③ (rolls = comma separated roll ids; none = every roll
+    of the equipment · model) — the grade-drop cause ranking, a shape index against the final MARGIN with the
+    conversion line and its grade-limit crossings, the index per final grade with Kruskal–Wallis and ε²."""
+    from . import margin_grade as mgmod
+    product = product or agg.default_product(eq)
+    if product is None:
+        raise HTTPException(404, f"unknown equipment {eq}")
+    t = time.perf_counter()
+    try:
+        r = mgmod.margin_grade(eq, product, metric, [x for x in rolls.split(",") if x])
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    return {**r, "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
+
+
 @data.get("/equipments/{eq}/quality-chain")
 def quality_chain(eq: str, roll: str, product: str | None = None, metric: str | None = None):
     """③ 품질 사슬 (PLAN H9): one roll's bars in the matrix order — final grade, the margin each group / factor used

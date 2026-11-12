@@ -20,6 +20,7 @@ import { PooledPanel } from './roll/LayerPanels';
 import { enabledKeys, type MetricGroup, MX_QUALITY, pickMetric, QUALITY_DEFAULT } from '../lib/qualityMetrics';
 import { store, stored } from '../lib/browserStore';
 import { QualityChainTab } from './roll/QualityChain';
+import { MarginGradeTab } from './roll/MarginGrade';
 import { L } from '../lib/labels';
 import { GradeNotice } from '../components/GradeNotice';
 import MatrixPanel, { type Selection } from './roll/MatrixPanel';
@@ -42,8 +43,8 @@ const MX_GROUPS: MetricGroup[] = [
 ];
 const MX_KEYS = enabledKeys(MX_GROUPS);
 // L1 analysis panel tabs in the order of the plan (the FP chart, the Datum trend … come in rc4: not shown)
-type LowerTab = 'layers' | 'chain' | 'pooled';
-const LOWER_TABS: [LowerTab, string][] = [['layers', '층 히트맵'], ['chain', '품질 사슬'], ['pooled', '풀링 추세']];
+type LowerTab = 'layers' | 'chain' | 'margin' | 'pooled';
+const LOWER_TABS: [LowerTab, string][] = [['layers', '층 히트맵'], ['chain', '품질 사슬'], ['margin', '마진·Grade'], ['pooled', '풀링 추세']];
 const COLS: [ColMode, string][] = [
   ['bar', 'bar 순번 (bar 1 오른쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
 ];
@@ -347,6 +348,7 @@ export default function RollView() {
               {tab === 'layers'
                 ? (heatRolls.length ? <LayerHeatmaps eq={eq} product={product} rolls={heatRolls} fallback={!selected.length} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
                 : tab === 'chain' ? <QualityChainTab eq={eq} product={product} rolls={heatRolls} />
+                  : tab === 'margin' ? <MarginGradeTab eq={eq} product={product} picked={selected.length > 0} rolls={selected.length ? selected : m.rows.map((r) => r.roll_id)} />
                   : <BottomTab eq={eq} product={product} metric={metric} from={from} to={to} rev={rev} />}
             </section>
           )}

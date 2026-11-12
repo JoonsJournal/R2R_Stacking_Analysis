@@ -337,3 +337,30 @@ def test_quality_chain_matches_the_bar_table_and_the_panel(client):
                 assert f"bar {ch['first_b']}부터 B 이하" in ch["conclusion"]
                 assert "ABCDE".index(ch["bars"][ch["first_b"] - 1]["final_grade"]) >= 1
     assert n >= (3 if src == "seed" else 1)
+
+
+def test_margin_grade_tab_counts_and_scope(client):
+    """(h) PLAN C3 · H11 (+ 승인 보완 3): the ranking counts the B-or-worse bars once each (group counts = factor
+    counts = n_worse), the box counts = the bars with a grade and an index, the scope follows the chosen rolls, ≤ 1 s;
+    C4: the layer heatmap's drops = the bar table's."""
+    c, ds, src = client
+    for e in c.get(f"/equipments?dataset={ds}").json()[:2]:
+        eq = e["equip_id"]
+        m = c.get(f"/equipments/{eq}/matrix", params={"dataset": ds, "metric": "final_grade"}).json()
+        r = c.get(f"/equipments/{eq}/margin-grade", params={"dataset": ds, "product": m["product"], "metric": "Tilt"}).json()
+        assert r["elapsed_ms"] < 1000
+        assert sum(g["n"] for g in r["ranking"]) == r["n_worse"] == sum(sum(f["n"] for f in g["factors"]) for g in r["ranking"])
+        n_box = sum(b["n"] for b in r["by_grade"].values())
+        assert n_box <= r["n_bars"] and (r["test"] is None or r["test"]["n"] <= n_box)
+        one = m["rows"][0]["roll_id"]
+        r1 = c.get(f"/equipments/{eq}/margin-grade", params={"dataset": ds, "product": m["product"], "metric": "Tilt", "rolls": one}).json()
+        assert r1["rolls"] == [one] and r1["n_bars"] <= r["n_bars"]
+        if r["line"] and r["line"]["cuts"].get("B"):
+            cut = r["line"]["cuts"]["B"]["value"]
+            assert r["line"]["intercept"] + r["line"]["slope"] * cut == pytest.approx(100 - r["line"]["limits"]["A"], abs=1e-6)
+        assert c.get(f"/equipments/{eq}/margin-grade", params={"dataset": ds, "metric": "final_grade"}).status_code == 422
+        rl = c.get(f"/equipments/{eq}/roll_layers", params={"dataset": ds, "roll": one, "product": m["product"], "param": "grade"}).json()
+        with store.using(store.get(ds)):
+            for b in rl["bars"][:5]:
+                raw = store.bf.loc[store.bf.uid == b["uid"], "margin_drops"].iloc[0]
+                assert b["drops"] == (json.loads(raw) if isinstance(raw, str) and raw else [])

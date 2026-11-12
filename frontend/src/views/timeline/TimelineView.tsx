@@ -31,7 +31,7 @@ import { CAUSE_COLORS } from '../../lib/palette';
 const METRIC_KEYS = enabledKeys(TL_GROUPS);
 const METRIC_LABEL = Object.fromEntries(TL_GROUPS.flatMap((g) => g.items));
 const QUALITY = new Set(TL_GROUPS[0].items.map(([k]) => k));
-const ROLL_QUALITY_TAB = 'chain';
+const ROLL_QUALITY_TAB = 'margin'; // E3: ② quality → ③ 마진·Grade
 const LABEL_W = 110;
 const DIST_W = 104; // the equipment's grade distribution column (PLAN H4)
 const AXIS_H = 26;
