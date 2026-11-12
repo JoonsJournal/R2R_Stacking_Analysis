@@ -36,6 +36,8 @@ import LayerControl from './bar/LayerControl';
 import LayerProfiles, { type LayerYMap, PROFILE_PLOT_BOTTOM, PROFILE_PLOT_TOP } from './bar/LayerProfiles';
 import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff, MarginCard } from './bar/Panels';
 import { CausePanel } from './bar/CausePanel';
+import { EventRail } from './bar/EventRail';
+import { eventLayers } from '../lib/events';
 import ScaleControl from './bar/ScaleControl';
 
 /** 색 options; s̄ and θ are their moving average (#12: "(n층 이동평균)", the profiles and ③ show layer values). */
@@ -170,6 +172,9 @@ export default function BarView() {
   const [prefix] = useAsync(() => (detail ? api.barPrefix(detail.uid, null) : new Promise<never>(() => {})), [detail?.uid]);
   // A9 + the cause panel: the bar's grade-change cause (DB bars; null otherwise)
   const [cause] = useAsync(() => (detail?.margin ? api.marginCause(detail.uid, null) : Promise.resolve(null)), [detail?.uid, !!detail?.margin]);
+  // B2 · B3: the stored trend segments and events (every bar); [분석 표시] on from ③ (events=1) or the toggle
+  const [segs] = useAsync(() => (detail ? api.segments(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
+  useEffect(() => { if (sp.get('events') === '1') ui.set({ showAnalysis: true }); }, [sp.get('events')]); // eslint-disable-line react-hooks/exhaustive-deps
   const cum = useMemo(() => cumulativeFromPrefix(prefix ?? null, n), [prefix, n]);
   const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
   // camera OFF for the bar (lib/camoff): only the 3D drawing follows the mode
@@ -349,12 +354,16 @@ export default function BarView() {
                 )}
               </div>
               <div className="bar-prof">
-                {!ui.profFold && <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} />}
+                <EventRail detail={detail} segs={segs ?? null} yMap={yMap} on={ui.showAnalysis} />
+                {!ui.profFold && <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} segs={ui.showAnalysis ? segs ?? null : null} />}
               </div>
             </div>
 
             <div className="bar-ctl">
-              <LayerControl L={L} vis={vis} parity={ui.parity} />
+              <LayerControl L={L} vis={vis} parity={ui.parity} ticks={ui.showAnalysis ? eventLayers(segs) : []} />
+              <button type="button" className={`btn sm${ui.showAnalysis ? ' on' : ''}`} data-testid="analysis-toggle" aria-pressed={ui.showAnalysis}
+                title="사건 띠의 사건 점(● 꺾임 ■ 계단 · 튐)과 프로파일의 구간 적합선 — [ ] 로 이전·다음 사건"
+                onClick={() => ui.set({ showAnalysis: !ui.showAnalysis })}>분석 표시{segs ? ` (사건 ${eventLayers(segs).length})` : ''}</button>
               <MaInput />
               <ScaleControl thickness={detail.nominal.layer_thickness_um} />
                 {/* E1: fold the profiles — the 3D takes the full width (1280 px screens); kept in this browser */}

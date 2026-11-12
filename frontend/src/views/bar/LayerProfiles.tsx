@@ -6,7 +6,7 @@
 // Coordinate display (lib/coords): 실제 좌표 draws t_x / t_y as the centre of the used cameras in actual
 // coordinates; 둘 다 lays that over the relative trajectory as a faint line on its own scale.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { BarDetail } from '../../api';
+import type { BarSegments, BarDetail } from '../../api';
 import { fmt } from '../../lib/format';
 import { centreActual } from '../../lib/coords';
 import { isOdd, oddArray } from '../../lib/parity';
@@ -30,6 +30,7 @@ interface Col {
   marks?: { i: number; label: string }[]; // per layer index: a marked line with a label (A2: grade changes)
   zero?: boolean; // include 0 in the x domain (default true)
   whatif?: boolean; // A8: a what-if margin line is drawn (dashed)
+  segLines?: boolean; // B3: the trend segments' lines are drawn
 }
 
 /** Pixel y of the first (y1) and last (yN) layer centre, measured from the top of the 3D canvas,
@@ -47,8 +48,9 @@ function domain(series: Series[], zero = true): [number, number] {
   return [lo - pad, hi + pad];
 }
 
-export default function LayerProfiles({ detail, yMap, onHeight, shown = null, ghost = false }: {
+export default function LayerProfiles({ detail, yMap, onHeight, shown = null, ghost = false, segs = null }: {
   detail: BarDetail; yMap: LayerYMap | null; onHeight?: (h: number) => void;
+  segs?: BarSegments | null; // B3 [분석 표시]: the trend segments' fit lines and their change labels (Datum coordinates)
   shown?: boolean[] | null; ghost?: boolean; // parity view (D2 2.8): the chosen parity's layers; ghost = the others faint
 }) {
   const L = detail.layers;
@@ -113,19 +115,37 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
           ...(whatIf ? [{ v: Float64Array.from({ length: n }, (_, i) => { const j = whatIf.layer_idx.indexOf(z[i]); return j < 0 ? NaN : whatIf.margin[j] ?? NaN; }),
             color: '#D9480F', kind: 'dash' as const }] : [])] });
     }
+    // B3: per column its metric's segment lines (dashed, the fitted start → end of each segment) and, at each
+    // trending segment's start, its change (Δ µm); drawn in the Datum coordinates the segments were fitted in
+    const segLine = (metric: string): { series: Series[]; marks: { i: number; label: string }[] } => {
+      if (!segs || coord !== 'rel') return { series: [], marks: [] };
+      const v = new Float64Array(n).fill(NaN);
+      const mk: { i: number; label: string }[] = [];
+      for (const sg of segs.segments.filter((x) => x.metric === metric)) {
+        const a = z.indexOf(sg.k_start), b = z.indexOf(sg.k_end);
+        if (a < 0 || b < 0) continue;
+        for (let i = a; i <= b; i++) v[i] = sg.fit_start + (sg.fit_end - sg.fit_start) * ((z[i] - sg.k_start) / Math.max(1, sg.k_end - sg.k_start));
+        if (sg.class !== 'flat') mk.push({ i: a, label: `Δ${sg.delta_um >= 0 ? '+' : ''}${fmt(sg.delta_um, 1)}` });
+      }
+      return { series: [{ v, color: '#D9480F', kind: 'dash' as const }], marks: mk };
+    };
+    const withSeg = (c: Col, metric: string): Col => {
+      const sl = segLine(metric);
+      return sl.series.length ? { ...c, series: [...c.series, ...sl.series], marks: [...(c.marks ?? []), ...sl.marks], segLines: true } : c;
+    };
     return [
-      tCol('tx', 't_x (MD)', L.tx, act?.x, AXIS.md, AXIS.mdDark),
-      tCol('ty', 't_y (CD)', L.ty, act?.y, AXIS.cd, AXIS.cdDark),
-      { key: 's', title: '간격 변화 Δ̄ (층값, µm)', sub: DATUM_ONLY, unit: 'µm', at: (i) => `${fmt(s[i], 2)} (Δx ${fmt(L.dx[i], 2)} · Δy ${fmt(L.dy[i], 2)})`,
+      withSeg(tCol('tx', 't_x (MD)', L.tx, act?.x, AXIS.md, AXIS.mdDark), 'tilt_md'),
+      withSeg(tCol('ty', 't_y (CD)', L.ty, act?.y, AXIS.cd, AXIS.cdDark), 'tilt_cd'),
+      withSeg({ key: 's', title: '간격 변화 Δ̄ (층값, µm)', sub: DATUM_ONLY, unit: 'µm', at: (i) => `${fmt(s[i], 2)} (Δx ${fmt(L.dx[i], 2)} · Δy ${fmt(L.dy[i], 2)})`,
         series: [
           { v: L.dx, color: '#2E7D32', kind: 'points', faint: true }, { v: L.dy, color: '#86B98A', kind: 'points', faint: true },
           { v: s, color: '#1B5E20', kind: 'points' }, ...opt(L.dx, '#2E7D32'), ...opt(L.dy, '#86B98A'),
-          { v: sFit, color: '#0B3D10', kind: 'dash' }] },
-      { key: 'theta', title: '회전 변위 (µm)', sub: DATUM_ONLY, unit: 'µm', at: (i) => fmt(L.rot[i], 2),
-        series: [{ v: L.rot, color: ROT.color, kind: 'points' }, ...opt(L.rot, ROT.dark), { v: fitLin(L.rot), color: ROT.dark, kind: 'dash' }] },
+          { v: sFit, color: '#0B3D10', kind: 'dash' }] }, 'scale'),
+      withSeg({ key: 'theta', title: '회전 변위 (µm)', sub: DATUM_ONLY, unit: 'µm', at: (i) => fmt(L.rot[i], 2),
+        series: [{ v: L.rot, color: ROT.color, kind: 'points' }, ...opt(L.rot, ROT.dark), { v: fitLin(L.rot), color: ROT.dark, kind: 'dash' }] }, 'twist'),
       ...marginCol,
     ];
-  }, [L, n, ma, win, act, coord, absTrace, keep, detail, whatIf]);
+  }, [L, n, ma, win, act, coord, absTrace, keep, detail, whatIf, segs]);
 
   // layer number → plot y (px): the 3D mapping shifted into the plot area, or an 8 % margin
   const plotH = Math.max(40, size.h - HEAD - FOOT);
@@ -291,7 +311,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
   let nPoints = 0;
   if (main) for (let i = 0; i < n; i++) if (Number.isFinite(main.v[i]) && (!keep || keep[i])) nPoints++;
   return (
-    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined}
+    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined} data-seg-lines={c.segLines ? 1 : undefined}
       data-marks={c.marks ? c.marks.map((m) => `${L.layer_idx[m.i]}${m.label}`).join(',') : undefined}>
       <div className="lp-head" style={{ height: head }}>
         <b title={c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}>{c.title}</b>

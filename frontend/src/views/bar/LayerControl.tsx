@@ -11,7 +11,7 @@ import { type SectionMode, useUI } from '../../store';
 const MODES: [SectionMode, string][] = [['full', '전체 표시+강조'], ['section', '단면'], ['range', '범위']];
 
 
-export default function LayerControl({ L, vis, parity }: { L: LayerSeries; vis: number[]; parity: Parity }) {
+export default function LayerControl({ L, vis, parity, ticks = [] }: { L: LayerSeries; vis: number[]; parity: Parity; ticks?: number[] }) {
   const n = L.layer_idx.length;
   const k = useUI((s) => s.selectedLayer);
   const mode = useUI((s) => s.sectionMode);
@@ -46,7 +46,12 @@ export default function LayerControl({ L, vis, parity }: { L: LayerSeries; vis: 
       </span>
       <label className="muted small" htmlFor="layer-k">층 k</label>
       <button type="button" className="btn sm" aria-label="아래 층" onClick={() => step(-1)}>◀</button>
-      <input type="range" min={0} max={Math.max(0, nv - 1)} value={pos} aria-label="층 k 슬라이더" style={{ width: 150 }}
+      {ticks.length > 0 && (  // B2: the events as ticks on the slider (layer numbers → slider positions)
+        <datalist id="layer-event-ticks" data-testid="slider-ticks">
+          {ticks.map((t) => { const i = vis.findIndex((v) => L.layer_idx[v] === t); return i < 0 ? null : <option key={t} value={i} />; })}
+        </datalist>
+      )}
+      <input type="range" min={0} max={Math.max(0, nv - 1)} value={pos} aria-label="층 k 슬라이더" style={{ width: 150 }} list={ticks.length ? 'layer-event-ticks' : undefined}
         onChange={(e) => set({ selectedLayer: vis[Number(e.target.value)] ?? null })} />
       <button type="button" className="btn sm" aria-label="위 층" onClick={() => step(1)}>▶</button>
       <input id="layer-k" type="number" className="select sm" style={{ width: 70 }} value={text} placeholder="—"

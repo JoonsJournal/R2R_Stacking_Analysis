@@ -384,3 +384,7 @@ table.cam-tbl .dim { color: var(--muted); }
 /* ③ 마진·Grade 탭 (C3 · H11) */
 .mg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; margin-top: 8px; }
 @media (max-width: 1300px) { .mg-grid { grid-template-columns: minmax(0, 1fr); } }
+/* ④ B2 사건 띠: between the 3D and the profiles, the same layer axis */
+.bar-prof { display: flex; gap: 0; }
+.bar-prof > :last-child { flex: 1 1 auto; min-width: 0; }
+.event-rail-box { flex: 0 0 30px; height: 100%; }

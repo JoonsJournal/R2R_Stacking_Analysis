@@ -482,7 +482,7 @@ def bar_detail(uid: str, ref: str, n: int | None, key: str) -> dict:
 
 SKIP = {"equip_id", "bar_id", "roll_id", "epoch_id", "shape_label", "shape_kinds", "weak_kinds", "quality",
         "margin_drops", "margin_cause_status", "margin_cause_layer", "margin_decisive", "margin_factors", "margin_main_factor",
-        "margin_groups", "margin_main_group",
+        "margin_groups", "margin_main_group", "trend_status", "trend_events",
         "measurement_suspect", "flags", "channels", "uid", "label", "status", "product", "source", "content_hash",
         "identity", "file_ts", "start_time", "end_time", "pos", "encoding", "time_format", "active_fp", "nominal",
         "diff__kinds"}
@@ -585,6 +585,44 @@ def bar_margin_cause(uid: str, layer: int | None, key: str) -> dict | None:
     r["rebase"] = whatif.rebase(x["z"], x["odd"], x["d"], x["lp"], x["wp"], x["L"], x["W"], x["A"], x["B"], x["C"], x["variant"])
     r["cloud"] = whatif.cloud(x["z"], x["odd"], x["actual"][:, j], x["d"][:, j])
     return r
+
+
+def _rows_of(df: pd.DataFrame, uid: str, json_cols: tuple) -> list[dict]:
+    if df is None or not len(df) or "uid" not in df:
+        return []
+    out = []
+    for r in df[df["uid"] == uid].drop(columns=["uid"]).to_dict("records"):
+        for k in json_cols:
+            if isinstance(r.get(k), str):
+                r[k] = json.loads(r[k])
+        out.append({k: (None if isinstance(v, float) and not np.isfinite(v) else v) for k, v in r.items()})
+    return out
+
+
+def bar_segments(uid: str, key: str, cams: bool = False) -> dict:
+    """PLAN T1 · B1 · X4 (approval 1): the bar's stored trend segments and events (dataset tables bar_segments /
+    bar_events, computed at load); cams = the per-camera segments (FP × dx, dy), computed here (cached)."""
+    from barshape import dataset
+    d = store.data
+    out = {"segments": _rows_of(d.bar_segments if d is not None else None, uid, dataset.SEG_TABLE_JSON),
+           "events": _rows_of(d.bar_events if d is not None else None, uid, dataset.EVT_TABLE_JSON)}
+    if cams:
+        out["cam_segments"] = _cam_segments(uid, key)
+    return out
+
+
+@lru_cache(maxsize=64)
+def _cam_segments(uid: str, key: str) -> list[dict]:
+    from barshape import segments_trend
+    ld = store.data.layer_disp if store.data is not None else None
+    if ld is None or not len(ld):
+        return []
+    g = ld[ld["uid"] == uid].sort_values("layer_idx")
+    names = sorted({c[2:-2] for c in g.columns if c.startswith("d_") and c.endswith("_x")})
+    if g.empty or not names:
+        return []
+    dc = np.stack([np.stack([g[f"d_{c}_x"].to_numpy(float), g[f"d_{c}_y"].to_numpy(float)], axis=1) for c in names], axis=1)
+    return segments_trend.cam_segments(g["layer_idx"].to_numpy(float), dc, names)
 
 
 def bar_whatif(uid: str, drop: list[str], key: str) -> dict | None:

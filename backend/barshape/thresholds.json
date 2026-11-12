@@ -49,5 +49,38 @@
     "method": "hac",
     "lag": "auto",
     "_note": "Newey–West HAC SE (Bartlett kernel), lag = floor(4 (N/100)^(2/9)) = 5 for 600 layers; 'iid' for plain OLS SE"
+  },
+  "trend": {
+    "_note": "PLAN T1 · B1 · X4 (bar doc 1.1 · 2.4, D2 2.13): trend segmentation and events. Provisional; recalibrate on real data.",
+    "c": 3.0,
+    "min_len": 15,
+    "min_n": 60,
+    "grid": 5,
+    "t_strong": 3.0,
+    "t_weak": 2.0,
+    "spike_sigma": 4.0,
+    "jitter_window": 21,
+    "jitter_ratio": 2.0,
+    "zigzag_window": 5,
+    "event_window": 10,
+    "single_cam_ratio": 3.0,
+    "pattern_share": 0.6,
+    "floor_slope_per_100": {
+      "tilt_md": 0.5,
+      "tilt_cd": 0.5,
+      "scale": 0.5,
+      "twist": 0.5,
+      "zigzag": 0.3,
+      "jitter": 0.3
+    },
+    "floor_step_um": {
+      "tilt_md": 0.5,
+      "tilt_cd": 0.5,
+      "scale": 0.5,
+      "twist": 0.5,
+      "zigzag": 0.3,
+      "jitter": 0.3
+    },
+    "floor_cam_um": 0.5
   }
 }

@@ -147,6 +147,7 @@ def analyze_segment(seg: Segment, channels: list[str], active: list[str], nom: N
                 lf[k] = v
             row.update(mc["bar"])
             row.update(segment_cause(seg, channels, active, odd, mc, params, nom, chans, P))
+    row.update(segment_trend(seg, odd, params, got["d_all"], chans, P, row.pop("_decisive", None)))
     return row, lf
 
 
@@ -172,7 +173,36 @@ def segment_cause(seg: Segment, channels: list[str], active: list[str], odd: np.
                           col("grade_c"), mc["bar"]["margin_variant"] or "Y", params, xi, db_grade=dbg, points=list(channels))
     except Exception:  # noqa: BLE001 — a cause is an explanation; it never fails a load
         return {"margin_cause_status": "error"}
-    return cause.bar_summary(r)
+    out = cause.bar_summary(r)
+    if r.get("status") == "ok":  # for the trend segments' margin used (%p): the decisive point by channel name
+        dec = r["decisive"]
+        out["_decisive"] = {"channel": channels[dec["index"]], "axis": "xy".index(dec["axis"]), "design_um": dec["design_um"],
+                            "d_um": dec["d_um"], "layer": r["layer"]}
+    return out
+
+
+TREND_SUMMARY_KINDS = ("step", "kink", "spike")
+
+
+def segment_trend(seg: Segment, odd: np.ndarray, params: dict, d_all: np.ndarray, chans: list[str], P: np.ndarray,
+                  decisive: dict | None) -> dict:
+    """PLAN T1 · B1 · X4 · X5: the trend segments and events of one segment (barshape.segments_trend) — returned in
+    private keys for the dataset tables (bar_segments, bar_events) and as a short summary for the bar table."""
+    from . import decompose, segments_trend
+    try:
+        ax, by = decompose.half_extent(P)
+        xi = np.asarray(P, float) / [ax, by]
+        dec = None
+        if decisive and decisive["channel"] in chans:
+            dec = {**decisive, "index": chans.index(decisive["channel"])}
+        r = segments_trend.analyze(seg.layer_idx, odd, params, d_all, xi, list(chans), seg.src.get("stacking") if seg.src else None, dec)
+    except Exception:  # noqa: BLE001 — an explanation; it never fails a load
+        return {"trend_status": "error"}
+    ev = r["events"]
+    summ = {k: sum(1 for e in ev if e["kind"] == k) for k in TREND_SUMMARY_KINDS}
+    return {"trend_status": "ok", "trend_n_segments": sum(1 for x in r["segments"] if x["class"] not in ("flat",)),
+            "n_events": sum(summ[k] for k in ("step", "kink")), "trend_events": json.dumps(summ),
+            "_segments": r["segments"], "_events": r["events"]}
 
 
 def mark_reload(data: "Data") -> None:
@@ -437,6 +467,9 @@ class Data:
     epoch_table: pd.DataFrame = field(default_factory=pd.DataFrame)
     rolls_override: dict = field(default_factory=dict)  # rolls_override.json (manual roll corrections)
     db_rows: pd.DataFrame = field(default_factory=pd.DataFrame)  # DB source: the rows the bars were built from (stitch)
+    # PLAN T1 · B1 (approval 1): the trend segments and events of every bar, stored at load (barshape.segments_trend)
+    bar_segments: pd.DataFrame = field(default_factory=pd.DataFrame)
+    bar_events: pd.DataFrame = field(default_factory=pd.DataFrame)
 
     @property
     def fmt(self) -> str:
@@ -548,6 +581,7 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
     results = analyze_all(jobs, loader_settings()["n_workers"] if n_workers is None else n_workers,
                           progress, cancelled)
     rows = [r for r, _ in results]
+    segs_new, evs_new = _trend_tables(rows)
     lds = [l for _, l in results if l is not None]
     feat = pd.DataFrame(rows)
     seg_cols = segs_df.set_index("uid")
@@ -564,6 +598,7 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
         stage("group")
     if full:
         bf_all, ld_all = feat, (pd.concat(lds, ignore_index=True) if lds else pd.DataFrame())
+        new.bar_segments, new.bar_events = segs_new, evs_new
         affected = None
         old_ep = None
     else:
@@ -571,6 +606,12 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
         bf_all = pd.concat([old_bf, feat], ignore_index=True)
         old_ld = data.layer_disp[~data.layer_disp["uid"].isin(removed_uids)] if len(data.layer_disp) else data.layer_disp
         ld_all = pd.concat([old_ld, *lds], ignore_index=True) if lds else old_ld
+        done = removed_uids | set(feat["uid"]) if len(feat) else removed_uids
+        keep_old = lambda t: t[~t["uid"].isin(done)] if len(t) and "uid" in t else t  # noqa: E731
+        new.bar_segments = pd.concat([x for x in (keep_old(data.bar_segments), segs_new) if len(x)], ignore_index=True) \
+            if len(data.bar_segments) or len(segs_new) else pd.DataFrame()
+        new.bar_events = pd.concat([x for x in (keep_old(data.bar_events), evs_new) if len(x)], ignore_index=True) \
+            if len(data.bar_events) or len(evs_new) else pd.DataFrame()
         touched = set(feat["equip_id"]) if len(feat) else set()
         touched |= set(data.segments.loc[data.segments["uid"].isin(removed_uids), "equip_id"]) if removed_uids else set()
         affected = sorted(touched)
@@ -603,12 +644,29 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
     return new
 
 
+SEG_TABLE_JSON = ("cam_vectors", "pattern_top2")
+EVT_TABLE_JSON = ("comp_change", "cam_change", "pattern_top2")
+
+
+def _trend_tables(rows: list[dict]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """bar_segments / bar_events rows from the workers' private keys (popped from the feature rows); nested fields
+    as JSON text."""
+    segs, evs = [], []
+    for r in rows:
+        for x in r.pop("_segments", None) or []:
+            segs.append({"uid": r["uid"], **{k: (json.dumps(v) if k in SEG_TABLE_JSON else v) for k, v in x.items()}})
+        for x in r.pop("_events", None) or []:
+            evs.append({"uid": r["uid"], **{k: (json.dumps(v) if k in EVT_TABLE_JSON else v) for k, v in x.items()}})
+    return pd.DataFrame(segs), pd.DataFrame(evs)
+
+
 def regroup(data: Data, meta: io.Meta, overrides: dict, equips: list[str] | None = None) -> Data:
     """New Data with rolls re-assigned under `overrides` (no index recomputation): roll ids, layer-count
     reference, mismatch and pooling flags follow; epochs are recomputed but do not depend on rolls."""
     clean = {k: v for k, v in overrides.items() if v not in (None, [], "")}
     new = Data({**data.info, "updated": datetime.now().isoformat(timespec="seconds")}, data.segments, data.layers,
-               data.bar_features, data.layer_disp, data.epoch_table, rolls_override=clean, db_rows=data.db_rows)
+               data.bar_features, data.layer_disp, data.epoch_table, rolls_override=clean, db_rows=data.db_rows,
+               bar_segments=data.bar_segments, bar_events=data.bar_events)
     if len(data.bar_features):
         new.bar_features, new.epoch_table = group(data.bar_features, meta, equips,
                                                   data.epoch_table if equips is not None else None, clean)
@@ -625,7 +683,7 @@ def refresh(data: Data, meta: io.Meta, **kw) -> Data:
 # ---------------------------------------------------------------- persistence
 
 ROLLS_OVERRIDE = "rolls_override.json"
-TABLES = ("segments", "layers", "bar_features", "layer_disp", "epoch_table", "db_rows")
+TABLES = ("segments", "layers", "bar_features", "layer_disp", "epoch_table", "db_rows", "bar_segments", "bar_events")
 
 
 def _for_parquet(df: pd.DataFrame) -> pd.DataFrame:

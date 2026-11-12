@@ -330,6 +330,17 @@ export interface QualityChain {
   bars: { pos: number; uid: string; label: string; final_grade: string | null; final_margin: number | null; groups: Record<string, number | null>;
     factors: Record<string, number | null>; main_factor: string | null; main_group: string | null; limit_a: number | null; limit_b: number | null; limit_c: number | null; value: number | null }[];
 }
+/** ④ 추세 구간·사건 (GET /bars/u/{uid}/segments, PLAN T1 · B1 · X4 · X5; stored at load). */
+export interface TrendSegment {
+  metric: string; k_start: number; k_end: number; slope_um_per_100: number; delta_um: number; direction: number; t_hac: number;
+  ci_low: number; ci_high: number; class: string; fit_start: number; fit_end: number; margin_pp: number | null; index_share: number | null;
+  cam_vectors: { cam: string; dx_um: number | null; dy_um: number | null }[]; pattern: string; pattern_cam: string | null; pattern_top2?: string[] | null;
+}
+export interface TrendEvent {
+  layer: number; kind: 'step' | 'kink' | 'spike'; signal: string; size: number; t: number; comp_change: Record<string, number | null>;
+  cam_change: { cam: string; dx_um: number | null; dy_um: number | null }[]; pattern: string; pattern_cam: string | null; pattern_top2?: string[] | null;
+}
+export interface BarSegments { segments: TrendSegment[]; events: TrendEvent[]; cam_segments?: unknown[]; elapsed_ms?: number }
 /** A8 만약 분석 (GET /bars/u/{uid}/whatif). */
 export interface WhatIf {
   status: string; elapsed_ms: number; drop: string[]; layer_idx: number[]; margin: (number | null)[]; margin_orig: (number | null)[];
@@ -443,6 +454,7 @@ export const api = {
     get<MarginGrade>(`/equipments/${encodeURIComponent(eq)}/margin-grade${q({ product, metric, rolls: rolls.join(',') || null })}`),
   qualityChain: (eq: string, roll: string, product: string | null, metric: string | null) =>
     get<QualityChain>(`/equipments/${encodeURIComponent(eq)}/quality-chain${q({ roll, product, metric })}`),
+  segments: (uid: string) => get<BarSegments>(`/bars/u/${encodeURIComponent(uid)}/segments`),
   whatIf: (uid: string, drop: string[]) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null })}`),
   marginCause: (uid: string, layer: number | null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer })}`),
   barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all') =>

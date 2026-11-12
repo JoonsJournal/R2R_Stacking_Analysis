@@ -341,6 +341,19 @@ def quality_chain(eq: str, roll: str, product: str | None = None, metric: str | 
         raise HTTPException(404, f"unknown roll {roll}") from None
 
 
+@data.get("/bars/u/{uid}/segments")
+def bar_segments(uid: str, cams: bool = False):
+    """PLAN T1 · B1 · X4 · X5: the bar's trend segments (6 metrics: slope, change, t, CI, class, margin used, index
+    share, camera vectors, pattern) and events (layer, kind, signal, component and camera change, pattern), stored
+    at load; cams=true adds the per-camera segments (computed on demand)."""
+    from .store import bar_segments as run
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    t = time.perf_counter()
+    r = run(uid, store.key, cams)
+    return {**_plain(r), "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
+
+
 @data.get("/bars/u/{uid}/whatif")
 def bar_whatif(uid: str, drop: str = ""):
     """A8 만약 분석 (What-if): the bar's margin, final grade and grade-drop layers with the listed factors / groups

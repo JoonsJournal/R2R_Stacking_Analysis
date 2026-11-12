@@ -364,3 +364,27 @@ def test_margin_grade_tab_counts_and_scope(client):
             for b in rl["bars"][:5]:
                 raw = store.bf.loc[store.bf.uid == b["uid"], "margin_drops"].iloc[0]
                 assert b["drops"] == (json.loads(raw) if isinstance(raw, str) and raw else [])
+
+
+def test_trend_segments_are_stored_and_served(client):
+    """(i) PLAN T1 · B1 (approval 1): the trend segments and events are dataset tables written at load (bar_segments /
+    bar_events), served as stored; every usable bar has the six metrics; the bar table's summary counts match;
+    cams=true adds the per-camera segments."""
+    c, ds, src = client
+    path = store.registry.path(ds)
+    assert (path / "bar_segments.parquet").exists() and (path / "bar_events.parquet").exists()
+    n = 0
+    for _, b in _bars(c, ds, src)[:6]:
+        r = c.get(f"/bars/u/{b['uid']}/segments", params={"dataset": ds}).json()
+        assert r["elapsed_ms"] < 300
+        assert {s["metric"] for s in r["segments"]} == {"tilt_md", "tilt_cd", "scale", "twist", "zigzag", "jitter"}
+        for s in r["segments"]:
+            assert s["k_start"] <= s["k_end"] and s["class"] in ("flat", "up", "down", "weak_up", "weak_down", "jitter_up")
+            assert s["pattern"] in ("translation", "scale", "rotation", "shear", "single_cam", "mixed")
+        with store.using(store.get(ds)):
+            row = store.bf[store.bf.uid == b["uid"]].iloc[0]
+        assert int(row["n_events"]) == sum(1 for e in r["events"] if e["kind"] in ("step", "kink"))
+        n += 1
+    rc = c.get(f"/bars/u/{_bars(c, ds, src)[0][1]['uid']}/segments", params={"dataset": ds, "cams": "true"}).json()
+    assert "cam_segments" in rc and rc["cam_segments"]
+    assert n >= 1
