@@ -28,7 +28,7 @@ async function form(page: Page, site: string, day: number, models = '') {
 }
 
 async function load(page: Page) {
-  await page.getByRole('button', { name: '로드', exact: true }).click();
+  await page.getByTestId('db-load-go').click();
   return finished(page);
 }
 
@@ -86,7 +86,7 @@ test('① add to an existing dataset: new / duplicate / updated counts, ② refr
   await expect(page.getByTestId('tl-roll')).toHaveCount(new Set([...touching(D2), ...touching(D3)]).size);
   await page.getByRole('link', { name: /데이터 로드/ }).click();
   await form(page, 'merge', 4);
-  await page.getByRole('button', { name: '로드', exact: true }).click();
+  await page.getByTestId('db-load-go').click();
   await page.getByRole('button', { name: '최소화' }).click();
   await page.getByRole('link', { name: /적층 설비 보기/ }).click();
   await expect(page.getByTestId('tl-roll')).toHaveCount(rolls.length, { timeout: 90_000 });
@@ -106,7 +106,7 @@ test('① add to an existing dataset: new / duplicate / updated counts, ② refr
   await page.locator('select#db-target').selectOption(ds);
   await page.getByRole('button', { name: '조회 미리보기' }).click();
   await expect(page.getByTestId('merge-refused')).toContainText('다른 사이트(merge)');
-  await expect(page.getByRole('button', { name: '로드', exact: true })).toBeDisabled();
+  await expect(page.getByTestId('db-load-go')).toBeDisabled();
   expect((await page.request.delete(`/api/datasets/${ds}`)).ok()).toBeTruthy();
 });
 
@@ -123,7 +123,7 @@ test('① a model the dataset lacks is one warning (not blocked); a dataset othe
   await form(page, 'merge', 3);
   await page.getByRole('button', { name: '조회 미리보기' }).click();
   await expect(page.getByTestId('merge-models')).toContainText('없던 모델 1종(MODEL-X)');
-  await page.getByRole('button', { name: '로드', exact: true }).click();
+  await page.getByTestId('db-load-go').click();
   await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '여기 머물기' }).click();
   await expect(page.getByText(/데이터셋에 없던 모델 1종 추가/)).toHaveCount(1); // the load log says it once
@@ -135,7 +135,7 @@ test('① a model the dataset lacks is one warning (not blocked); a dataset othe
   await form(page, 'merge', 3, 'MODEL-Y');
   await expect(page.locator('select#db-target')).toHaveValue(ds);
   await expect(page.getByTestId('db-target')).toContainText('추가 대상:');
-  await page.getByRole('button', { name: '로드', exact: true }).click();
+  await page.getByTestId('db-load-go').click();
   await expect(page.getByRole('dialog')).toContainText('다른 데이터셋에 추가합니다 — 계속할까요?');
   await page.getByRole('dialog').getByRole('button', { name: '추가' }).click();
   expect(await finished(page)).toContain('신규');

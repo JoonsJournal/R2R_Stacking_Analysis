@@ -176,7 +176,7 @@ class Job:
                 "stages": [{"key": k, "title": t, "state": self.stage_state[k],
                             "n": self.stage_n if k == self.stage else None,
                             "total": self.stage_total if k == self.stage else None} for k, t in self.stages],
-                "source": self.source, "site": self.db.get("site"), "transfer": dict(self.transfer) or None,
+                "source": self.source, "site": self.db.get("site"), "filter": self.db.get("filter"), "transfer": dict(self.transfer) or None,
                 "merge": dict(self.merge) or None,
                 "progress": round(p, 4), "stage_progress": (self.stage_n / self.stage_total) if self.stage_total else None,
                 "current": self.current, "n": self.stage_n, "total": self.stage_total,
@@ -187,7 +187,10 @@ class Job:
                 "uploaded_at": self.uploaded_at, "queue_position": jobs.position(self.id),
                 "summary": self.summary if self.status in ("done", "cancelled", "failed") else None,
                 "wait": self.waits.state if self.waits is not None and self.status == "running" else None,
-                "eta_stopped": bool(self.waits is not None and self.waits.state and self.waits.state.get("cause")),
+                "eta_stopped": bool(self.waits is not None and self.waits.state and (self.waits.state.get("cause") or self.waits.state.get("phase") == "paused")),
+                "pause": None if self.token.paused_at is None or self.status != "running" else {  # E5b
+                    "paused_s": round(time.time() - self.token.paused_at, 1), "holding": self.token.pause_waiting,
+                    "pages": (self.transfer or {}).get("pages", 0), "rows": (self.transfer or {}).get("rows", 0)},
                 "cancel": None if self.token.requested_at is None else {
                     "elapsed_s": round(((self.finished if self.status == "cancelled" else None) or time.time()) - self.token.requested_at, 1),
                     "waiting_for": self.waiting_for() if self.status == "cancelling" else None,
@@ -408,8 +411,31 @@ def db_source(job: Job) -> list[formats.RawFile]:
     rc = rowcache.open_(site) if cached else None
     if rc is not None and rc.ignored:
         job.log("warn", rc.ignored)  # settings changed since the cache was written: this load reads the DB
+    from .. import plans
+    mode, plan, why = plans.decide(job.db.get("plan"), site, f, timing.site_now(site.tz))
+    if why:
+        job.log("info", why)
+    t_pv = time.perf_counter()
     with sp.cursor() as cur:
-        pv = rowcache.preview(cur, site, f, cancelled=job.token)
+        if mode == "reuse":  # E6: the preview's 조회 계획 as it is — no preview queries
+            import copy
+            pv = copy.deepcopy(plan.pv)
+        elif mode == "tail":  # the period reaches the last 20 minutes: the rows past the plan's largest PK only
+            pv = plans.tail(cur, site, f, plan, cancelled=job.token)
+        else:
+            pv = rowcache.preview(cur, site, f, cancelled=job.token)
+    if plan is not None:
+        job.db["reuse"] = {"mode": mode, "age_min": round(plan.age_s / 60, 1), "preview_s": round(time.perf_counter() - t_pv, 2)}
+        job.step(0, current=f"재사용({plan.age_s / 60:.0f}분 전){' · 최근 구간 끝 조각만 다시 셈' if mode == 'tail' else ''}")
+        job.log("info", f"미리보기 재사용({plan.age_s / 60:.0f}분 전){' — 최근 20분 구간이라 끝 조각만 다시 셈' if mode == 'tail' else ''} · "
+                        f"{time.perf_counter() - t_pv:.2f}초")
+    # E6: what the target dataset already holds whole is not read again (Time cut and the merge's de-duplication stay)
+    parts = [(f.t_from, f.t_to)]
+    if job.dataset_id and not job.force_new and f.boundary == "time":
+        have = plans.held(store.registry.path(job.dataset_id), site.id, f)
+        parts = plans.gaps(f, have)
+        if parts != [(f.t_from, f.t_to)]:
+            job.log("info", "이미 있는 구간은 받지 않음: " + (" · ".join(f"{a:%m-%d %H:%M}~{b:%m-%d %H:%M}" for a, b in parts) or "없음(모두 있음)"))
     est = site_stats.estimate(site, pv.rows, sum(pv.timings.values()), sp.login_ms, (pv.cache or {}).get("db_rows"))
     job.db["preview"] = pv.public()
     job.expected_s = est["expected_s"]
@@ -425,16 +451,25 @@ def db_source(job: Job) -> list[formats.RawFile]:
         with job.lock:
             job.transfer = {"rows": p.rows, "rows_total": p.rows_total, "bytes": p.bytes, "bytes_total": p.bytes_total,
                             "rate_bps": round(p.rate_bps), "rows_per_s": round(p.rows_per_s),
-                            "eta_s": None if p.eta_s is None else round(p.eta_s, 1), "method": p.method}
+                            "eta_s": None if p.eta_s is None else round(p.eta_s, 1), "method": p.method, "pages": p.pages}
         job.step(p.rows, p.rows_total, p.current)
 
     t_fetch = time.perf_counter()
     from .. import catalog as _catalog
     n_all = len(_catalog.cached(site.id).get("equipments", {})) or None  # seek when the chosen ones are < 10 %
+    subs = [query.Filter(t_from=a, t_to=b, equips=f.equips, models=f.models, boundary=f.boundary) for a, b in parts]
     if rc is not None:  # only the slices the cache lacks come from the DB; complete ones are kept
         from barshape.dbsource import cache as rcache
-        names, new_rows, cst = rcache.load_rows(sp, site, f, rc, timing.site_now(site.tz), progress=prog,
-                                                cancelled=job.token, n_equips_all=n_all)
+        frames, cst = [], {}
+        for fs in subs:
+            names, nr, c1 = rcache.load_rows(sp, site, fs, rc, timing.site_now(site.tz), progress=prog,
+                                             cancelled=job.token, n_equips_all=n_all)
+            frames.append(nr)
+            cst = {k: (cst.get(k, 0) + v if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for k, v in c1.items()} if cst else c1
+        if not subs:
+            names = [k for k, _ in query.select_columns(site)]
+            cst = {"cache_rows": 0, "db_rows": 0, "db_read": 0, "slices_written": 0}
+        new_rows = pd.concat(frames, ignore_index=True) if frames else stitch.rows_frame(names, [])
         job.db["cache"] = cst
         if cst["db_read"]:
             site_stats.record_load(site.id, cst["db_read"], time.perf_counter() - t_fetch, sp.login_ms)
@@ -443,7 +478,11 @@ def db_source(job: Job) -> list[formats.RawFile]:
         job.log("info", f"조회 {n_rows:,}행 = 캐시 {cst['cache_rows']:,}행 + DB {cst['db_rows']:,}행{kept} · "
                         f"{(job.transfer or {}).get('method', '') or '캐시만'}")
     else:
-        names, rows = fetch.fetch(sp, site, f, pv, progress=prog, cancelled=job.token, n_equips_all=n_all)
+        rows = []
+        names = [k for k, _ in query.select_columns(site)]
+        for fs in subs:  # the period, or the parts the dataset lacks (same plan: the Time condition narrows the read)
+            names, r1 = fetch.fetch(sp, site, fs, pv, progress=prog, cancelled=job.token, n_equips_all=n_all)
+            rows += r1
         site_stats.record_load(site.id, len(rows), time.perf_counter() - t_fetch, sp.login_ms)  # next estimates
         new_rows = stitch.rows_frame(names, rows)
         n_rows = len(rows)

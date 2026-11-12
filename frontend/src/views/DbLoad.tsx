@@ -140,6 +140,7 @@ export default function DbLoad() {
     setTarget(want === 'new' ? 'new' : has(want) ? want! : has(last) ? last! : 'new');
   }, [siteId, datasets]);
   const tgt = target === 'new' ? null : datasets?.find((d) => d.id === target) ?? null;
+  useEffect(() => { setPv(null); }, [target]); // E6: the plan's "이미 있음" is for that target — preview again
   const [mc, setMc] = useState<MergeCheck | null>(null);
   useEffect(() => { setMc(null); }, [siteId, target, from, to, equipsKey, modelText, boundary, version]);
   const [ask, setAsk] = useState<{ title: string; body: string; confirm: string }[]>([]);
@@ -156,6 +157,14 @@ export default function DbLoad() {
     try { setCst(await api.cacheClear(siteId)); setPv(null); } catch (e) { setPvErr(e instanceof Error ? e.message : String(e)); }
   };
   const [name, setName] = useState('');
+  // E5b 범위 나누기 from the load window: the conditions come into this form (the user starts the load)
+  const formFill = useUI((s) => s.formFill);
+  useEffect(() => {
+    if (!formFill) return;
+    setFrom(formFill.from.replace('T', ' ')); setTo(formFill.to.replace('T', ' '));
+    setEquips(formFill.equips); setTypedEquips(''); setModelText(formFill.models.join(', ')); setBoundary(formFill.boundary);
+    set({ formFill: null });
+  }, [formFill]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mergeCheck = async (): Promise<MergeCheck | null> => {
     if (!siteId || !tgt) return null;
@@ -174,7 +183,7 @@ export default function DbLoad() {
     setBusy('preview'); setPvErr(null); setFieldErr(null); setPv(null);
     try {
       mergeCheck().catch(() => {});
-      const { job_id } = await api.previewStart(siteId, f);
+      const { job_id } = await api.previewStart(siteId, { ...f, dataset: tgt?.id ?? null });
       for (;;) {
         const s = await api.previewStatus(job_id);
         if (my !== seq.current) return;
@@ -213,7 +222,8 @@ export default function DbLoad() {
     if (!siteId) return;
     setBusy('load'); setPvErr(null);
     try {
-      const r = await api.loadDb(siteId, { ...filter, dataset: tgt?.id ?? null, new_dataset: !tgt, new_dataset_name: tgt ? undefined : name.trim() || undefined });
+      const r = await api.loadDb(siteId, { ...filter, dataset: tgt?.id ?? null, new_dataset: !tgt, new_dataset_name: tgt ? undefined : name.trim() || undefined,
+        plan: pv?.plan_id }); // E6: the preview's 조회 계획 (the server checks it is still the same conditions, ≤ 30 min)
       set({ loadJob: { id: r.job_id, minimized: false } });
     } catch (e) { showErr(e); } finally { setBusy(null); }
   };
@@ -346,6 +356,12 @@ export default function DbLoad() {
             {pv.estimate ? ` · 예상 약 ${Math.max(1, Math.round(pv.estimate.expected_s))}초` : ''}
           </span>
         )}
+        {pv?.reuse && (pv.reuse.held_rows > 0 || pv.reuse.cache_rows > 0) && (
+          <span className="chip" data-testid="reuse-chip" title="추가 대상 데이터셋에 이미 있는 행과 서버 캐시의 행은 DB 에서 다시 받지 않음">
+            이미 있음 {pv.reuse.held_rows.toLocaleString()} · 캐시 {pv.reuse.cache_rows.toLocaleString()} · DB 에서 {pv.reuse.db_rows.toLocaleString()}행,
+            {' '}예상 {Math.max(1, Math.round(pv.reuse.expected_s))}초 (전체 {Math.max(1, Math.round(pv.reuse.expected_full_s))}초)
+          </span>
+        )}
         {pv?.cache && (
           <span className={`chip${pv.cache.ignored ? ' warn' : ''}`} data-testid="cache-chip"
             title={pv.cache.ignored ?? `서버 캐시: 10분 조각 ${pv.cache.cached_slices}/${pv.cache.slices}개 (${pv.cache.cache_rows.toLocaleString()}행) — 나머지만 DB 에서 읽음`}>
@@ -367,8 +383,10 @@ export default function DbLoad() {
           </optgroup>
         </select>
         {!tgt && <input className="select sm" style={{ width: 200 }} placeholder="이름 (기본: 사이트 기간)" value={name} onChange={(e) => setName(e.target.value)} aria-label="DB 데이터셋 이름" />}
-        <button type="button" className="btn primary" disabled={!ready || busy != null || !!periodErr || (pv != null && pv.rows === 0) || (mc != null && !mc.ok)} onClick={doLoad}>
-          {busy === 'load' ? '시작 중…' : '로드'}
+        <button type="button" className="btn primary" data-testid="db-load-go" data-plan={pv?.plan_id ? 1 : 0}
+          title={pv?.plan_id ? '이 미리보기 결과(조회 계획)를 그대로 써서 로드 — 미리보기 조회를 다시 하지 않음' : '로드가 먼저 미리보기 조회를 하고 받음'}
+          disabled={!ready || busy != null || !!periodErr || (pv != null && pv.rows === 0) || (mc != null && !mc.ok)} onClick={doLoad}>
+          {busy === 'load' ? '시작 중…' : pv?.plan_id ? '이 결과로 로드' : '미리보기 후 로드'}
         </button>
       </div>
       {busy === 'preview' && pj && (

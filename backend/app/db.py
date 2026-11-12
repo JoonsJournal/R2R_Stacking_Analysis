@@ -81,6 +81,18 @@ async def site_status(site_id: str, refresh: bool = False):
     return {**r, "cached": False}
 
 
+@router.get("/sites/{site_id}/quick-check")
+async def quick_check(site_id: str):
+    """E5b 상황 점검: login · ping · one row · last-hour COUNT on a connection of its own (≤ 5 s), next to the
+    site's usual values (site_stats) — while a load waits, the load untouched."""
+    from barshape.dbsource import quickcheck, timing
+
+    from . import site_stats
+    s = connectable(site_id)
+    r = await asyncio.to_thread(quickcheck.check, s, timing.site_now(s.tz).replace(tzinfo=None))
+    return {**r, "site": site_id, "usual": site_stats.usual(site_id)}
+
+
 @router.get("/sites/{site_id}/ping")
 async def ping(site_id: str):
     """Status bar (every 15 s): SELECT 1 on a pooled connection — round trip, the last SQL statement's time,
@@ -125,6 +137,11 @@ class DbLoad(DbFilter):
     dataset: str | None = None  # the dataset on screen (same site) to add to, else a new one
     new_dataset: bool = False
     new_dataset_name: str | None = None
+    plan: str | None = None  # E6: the preview's plan_id (조회 계획) — reused under the rules of app/plans.py
+
+
+class DbPreview(DbFilter):
+    dataset: str | None = None  # E6: the dataset a load would add to (its rows already held are left out)
 
 
 def _with_cursor(site_id: str, fn, stage: str = "조회"):
@@ -150,19 +167,38 @@ def _with_cursor(site_id: str, fn, stage: str = "조회"):
     return out
 
 
+def _ds_path(ds: str | None):
+    from .store import store
+    if not ds:
+        return None
+    p = store.registry.path(ds)
+    return p if (p / "dataset.json").exists() else None
+
+
 @router.post("/sites/{site_id}/preview")
-async def preview(site_id: str, body: DbFilter):
-    """What a load of this filter would read (rows, time range, equipments, rolls, estimated bytes)."""
+async def preview(site_id: str, body: DbPreview):
+    """What a load of this filter would read (rows, time range, equipments, rolls, estimated bytes), kept as a
+    조회 계획 for 30 min (plan_id, E6) with what the target dataset already holds (reuse)."""
+    from barshape.dbsource import timing
+
+    from . import plans
     f = body.query()
-    return await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: rowcache.preview(cur, s, f).public(), "미리보기")
+
+    def go(cur, s):
+        made = timing.site_now(s.tz)
+        pv = rowcache.preview(cur, s, f)
+        return {**pv.public(), "plan_id": plans.plans.put(s, f, pv, made),
+                "reuse": plans.reuse_info(s, f, pv, _ds_path(body.dataset), None)}
+    return await asyncio.to_thread(_with_cursor, site_id, go, "미리보기")
 
 
 @router.post("/sites/{site_id}/preview_jobs")
-def preview_job(site_id: str, body: DbFilter):
-    """Start a preview job (stages, progress, cancel): {job_id}. A range over a day says it may take long."""
+def preview_job(site_id: str, body: DbPreview):
+    """Start a preview job (stages, progress, cancel): {job_id}. A range over a day says it may take long.
+    Its result carries plan_id and reuse (E6)."""
     f = body.query()
     s = connectable(site_id)
-    return {"job_id": previews.previews.start(s, f).id}
+    return {"job_id": previews.previews.start(s, f, _ds_path(body.dataset)).id}
 
 
 @router.get("/preview_jobs/{job_id}")
@@ -261,7 +297,7 @@ def load_site(site_id: str, body: DbLoad):
         _, why = jobmod.merge_problems(body.dataset, site_id)
         if why:
             raise HTTPException(409, "추가할 수 없습니다 — " + "; ".join(why))
-    job = jobmod.jobs.create([], source="db", db={"site": site_id, "filter": body.jsonable()},
+    job = jobmod.jobs.create([], source="db", db={"site": site_id, "filter": body.jsonable(), "plan": body.plan},
                              dataset_id=body.dataset, force_new=body.new_dataset, new_dataset_name=body.new_dataset_name)
     jobmod.jobs.start(job)
     return {"job_id": job.id}

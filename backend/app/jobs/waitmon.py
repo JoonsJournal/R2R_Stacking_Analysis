@@ -66,6 +66,16 @@ class WaitMonitor:
             st = {"phase": "connect", "waited_s": time.time() - job.stage_t0.get("connect", job.started), "what": "login"}
         else:
             st = job.token.oldest()
+        if st is None and job.token.paused:  # E5b: paused between pages — keep pinging (when to resume)
+            if time.time() - self.last_ping >= PING_S:
+                self.last_ping = time.time()
+                threading.Thread(target=self._ping, daemon=True).start()
+            ping = self.ping if self.ping and time.time() - self.ping["at"] < 3 * PING_S else None
+            self.state = {"phase": "paused", "what": None, "waited_s": round(time.time() - (job.token.paused_at or time.time()), 1),
+                          "ping": ping and {k: ping[k] for k in ("ok", "rtt_ms")}, "usual": dict(self.usual), "rate": None,
+                          "lights": None, "cause": None}
+            self._in_wait = False
+            return
         if st is None:
             self.state, self._in_wait = None, False
             return

@@ -79,6 +79,12 @@ class CancelToken:
         self.requested_at: float | None = None
         self.forced = False
         self.first_rows: list[tuple[str, float]] = []  # (what, seconds sent → first answer) of finished statements
+        # E5b pause: the page reader stops at the next page boundary (no statement open, its connection back in
+        # the pool) until resume() or cancel(); the pages already read stay in memory
+        self.resume_event = threading.Event()
+        self.resume_event.set()
+        self.paused_at: float | None = None  # time.time() of the pause request
+        self.pause_waiting = False  # a reader is held at a page boundary now
 
     def __call__(self) -> bool:
         return self.event.is_set()
@@ -119,7 +125,35 @@ class CancelToken:
             _, what, since, phase, rows = min(self.active.values(), key=lambda a: a[2])
         return {"what": what, "phase": phase, "waited_s": time.monotonic() - since, "rows": rows}
 
+    @property
+    def paused(self) -> bool:
+        return not self.resume_event.is_set()
+
+    def pause(self) -> None:
+        if self.resume_event.is_set():
+            self.paused_at = time.time()
+            self.resume_event.clear()
+
+    def resume(self) -> None:
+        self.paused_at = None
+        self.resume_event.set()
+
+    def hold(self) -> None:
+        """At a page boundary: wait while paused (InterruptedError when cancelled meanwhile)."""
+        if self.resume_event.is_set():
+            return
+        self.pause_waiting = True
+        try:
+            while not self.resume_event.wait(0.2):
+                if self.event.is_set():
+                    raise InterruptedError
+        finally:
+            self.pause_waiting = False
+        if self.event.is_set():
+            raise InterruptedError
+
     def cancel(self) -> None:
+        self.resume_event.set()  # a paused reader wakes to see the cancel
         if self.requested_at is None:
             self.requested_at = time.time()
         self.event.set()

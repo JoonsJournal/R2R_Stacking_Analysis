@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { formLoadedInto } from '../lib/dbForm';
 import { WaitPanel } from '../components/WaitPanel';
+import { WaitChoices } from '../components/WaitChoices';
 import { waitText } from '../lib/waitText';
 import { store, stored, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
@@ -121,6 +122,7 @@ export function LoadModal() {
           {snap?.error && <span style={{ color: 'var(--st-warning)' }}>{snap.error}</span>}
         </div>
         {!finished && snap?.wait && <WaitPanel w={snap.wait} />}
+        {!finished && snap?.source === 'db' && snap.status === 'running' && <WaitChoices snap={snap} jobId={job.id} />}
         {finished && waitText(snap?.summary?.waits) && <div className="small" data-testid="wait-summary">{waitText(snap?.summary?.waits)}</div>}
         <div className="load-grid">
           <ol className="steps">

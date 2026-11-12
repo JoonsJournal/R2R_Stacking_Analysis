@@ -122,8 +122,8 @@ def test_the_same_hour_again_changes_nothing(client):
     ds = _load(c, _w(*HOURS[1]), new_dataset=True)["summary"]["dataset_id"]
     before = _bf(ds)
     s = _load(c, _w(*HOURS[1]), dataset=ds)
-    m = s["summary"]["merge"]
-    assert m["new"] == 0 and m["updated"] == 0 and m["skipped"] == len(before["content_hash"].unique())
+    m = s["summary"]["merge"] or {"new": 0, "updated": 0}  # held whole: nothing read (E6, app/plans.held)
+    assert m["new"] == 0 and m["updated"] == 0 and not (s["transfer"] or {}).get("rows")
     assert _compare(before, _bf(ds)) == 0
 
 

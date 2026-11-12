@@ -683,6 +683,28 @@ def load_cancel(job_id: str):
     return {"job_id": job_id, "status": job.status}
 
 
+@app.post("/load/{job_id}/pause")
+def load_pause(job_id: str):
+    """E5b: a DB load stops at the next page boundary (its connection back in the pool, the pings go on); the pages
+    read so far stay in memory. 409 when it is not a running DB load."""
+    job = _job(job_id)
+    if job.source != "db" or job.status != "running":
+        raise HTTPException(409, "일시정지는 진행 중인 DB 로드만 가능합니다")
+    job.token.pause()
+    job.log("info", "일시정지 — 받던 조각을 끝까지 받고 멈춤(받은 조각은 유지)")
+    return {"job_id": job_id, "paused": True}
+
+
+@app.post("/load/{job_id}/resume")
+def load_resume(job_id: str):
+    job = _job(job_id)
+    if job.token.paused:
+        paused = time.time() - (job.token.paused_at or time.time())
+        job.token.resume()
+        job.log("info", f"재개 — 다음 조각부터 받음 (멈춘 시간 {paused:.0f}초)")
+    return {"job_id": job_id, "paused": False}
+
+
 @app.post("/load/{job_id}/resolve")
 async def load_resolve(job_id: str, request: Request):
     job = _job(job_id)

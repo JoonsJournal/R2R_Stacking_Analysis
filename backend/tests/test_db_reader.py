@@ -97,7 +97,7 @@ def test_preview_load_and_merge_with_the_reader(reader_cfg, tmp_path_factory, mo
             s = load({**day, "new_dataset": True})
             assert s["status"] == "done", s["error"]
             again = load({**day, "dataset": s["summary"]["dataset_id"]})
-            assert again["status"] == "done" and again["summary"]["merge"]["new"] == 0
+            assert again["status"] == "done" and not (again["summary"]["merge"] or {}).get("new")  # held whole: nothing read (E6)
     finally:
         store.settings = old
         store.data = None

@@ -1,8 +1,8 @@
 {
  "seed": 20261106,
- "hours": 3.0,
+ "hours": 24.0,
  "t0": "2026-11-05T08:00:00",
- "n_rows": 179386,
+ "n_rows": 1339841,
  "equipments": 155,
  "cams": {
   "4": 99,
@@ -15,24 +15,24 @@
   89,
   752
  ],
- "rolls": 169,
- "bars": 727,
- "restart_share": 0.0426,
- "fp2_off_bars": 36,
- "layer_name_empty_share": 0.0999,
+ "rolls": 324,
+ "bars": 4596,
+ "restart_share": 0.0429,
+ "fp2_off_bars": 255,
+ "layer_name_empty_share": 0.0998,
  "stacking_models": {
   "Y": 47,
   "X": 37,
   "none": 7
  },
  "stacking_bars": {
-  "Y": 345,
-  "X": 312,
-  "none": 70
+  "Y": 2367,
+  "X": 1689,
+  "none": 540
  },
  "gaps": {
-  "under_15_min": 0.997,
-  "60_180_min": 2,
+  "under_15_min": 0.998,
+  "60_180_min": 10,
   "over_180_min": 0
  },
  "bar_minutes": [

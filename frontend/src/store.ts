@@ -1,7 +1,7 @@
 import type { PickItem } from './lib/pick';
 import { create } from 'zustand';
 
-import { clearCache, type JobSnapshot, type PreviewJob, type RefKind } from './api';
+import { clearCache, type DbFilter, type JobSnapshot, type PreviewJob, type RefKind } from './api';
 import type { OffMode } from './lib/camoff';
 import type { GfxMode } from './lib/gpu';
 import { initialSetting, type Parity, type RangeMode } from './lib/analysisSettings';
@@ -59,6 +59,7 @@ interface UIState {
   loadJob: { id: string; minimized: boolean } | null; // running / last load job (modal lives outside the routes)
   jobSnap: JobSnapshot | null; // the load job's latest snapshot (status bar)
   previewSnap: PreviewJob | null; // a running ① preview job (status bar)
+  formFill: DbFilter | null; // E5b 범위 나누기: conditions for the ① DB form (taken once)
   dbSite: string | null; // the DB site chosen in ① (status bar follows it)
   rollPick: { dataset: string | null; items: PickItem[] } | null; // the rolls picked in ② (lib/pick.ts)
   equipOrder: { dataset: string | null; list: string[] } | null; // ②'s equipment order (search · sort) for ③ ◀ ▶
@@ -107,6 +108,7 @@ export const useUI = create<UIState>((set) => ({
   loadJob: null,
   jobSnap: null,
   previewSnap: null,
+  formFill: null,
   dbSite: null,
   rollPick: null,
   equipOrder: null,

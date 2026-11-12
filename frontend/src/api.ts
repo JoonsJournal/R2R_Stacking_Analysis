@@ -123,6 +123,13 @@ export interface DbPreview {
   rows_time?: number; n_rolls_exact?: boolean; timings?: Record<string, number>; over_warn?: boolean; warn_rows?: number;
   estimate?: { expected_s: number; rows_per_s: number; rows_per_s_source: string; parts_s: { login: number; aggregate: number; download: number; process?: number } };
   cache?: CacheUse | null; // the site's DB row cache (time cut): slices kept, rows still to read from the DB
+  plan_id?: string; // E6: the 조회 계획 a load can name (kept 30 min on the server)
+  reuse?: { held_rows: number; cache_rows: number; db_rows: number; expected_s: number; expected_full_s: number };
+}
+/** E5b 상황 점검 (GET /sites/{id}/quick-check). */
+export interface QuickCheck {
+  steps: { key: string; title: string; ms: number | null; ok: boolean; note: string | null }[]; elapsed_s: number; timed_out: boolean;
+  limit_s: number; usual: { ping_ms: number | null; first_row_s: number | null; rows_per_s: number | null; login_ms?: number | null };
 }
 /** Periodic collection into the cache (sites.yaml auto_collect, off by default). */
 export interface CollectState {
@@ -140,7 +147,7 @@ export interface PreviewJob {
 }
 export interface MergeCount { new: number; updated: number; skipped: number }
 export interface MergeCheck { ok: boolean; reasons: string[]; new_models: string[]; target: { id: string; name: string; period: string[] | null; n_bars: number; site: string | null } | null }
-export interface Transfer { rows: number; rows_total: number; bytes: number; bytes_total: number; rate_bps: number; eta_s: number | null; rows_per_s?: number; method?: string }
+export interface Transfer { rows: number; rows_total: number; bytes: number; bytes_total: number; rate_bps: number; eta_s: number | null; rows_per_s?: number; method?: string; pages?: number }
 /** Final-grade distribution of bars (app/quality.distribution): NG bars left out, n = bars with a grade. */
 export interface GradeDist {
   n: number; n_none: number; n_ng: number; counts: Record<'A' | 'B' | 'C' | 'D' | 'E', number>;
@@ -250,9 +257,9 @@ export interface LoadSummary {
 export interface WaitSummary { n: number; total_s: number; main: string | null }
 /** E5a: the current DB wait of a load (app/jobs/waitmon.py). */
 export interface WaitState {
-  phase: 'connect' | 'first_row' | 'receive'; what: string | null; waited_s: number; rate: number | null;
+  phase: 'connect' | 'first_row' | 'receive' | 'paused'; what: string | null; waited_s: number; rate: number | null;
   ping: { ok: boolean; rtt_ms: number | null } | null; usual: { ping_ms: number | null; first_row_s: number | null; rows_per_s: number | null };
-  lights: { network: Lamp; db: Lamp; transfer: Lamp }; cause: { code: string; title: string; text: string } | null;
+  lights: { network: Lamp; db: Lamp; transfer: Lamp } | null; cause: { code: string; title: string; text: string } | null;
 }
 export type Lamp = 'ok' | 'slow' | 'bad' | 'idle';
 /** DB load: where the time went — 다운로드 (DB 연결 · 미리보기 · 조회) vs 분석 (정규화 onwards). */
@@ -275,6 +282,8 @@ export interface JobSnapshot {
   split?: TimeSplit | null;
   cancel?: CancelState | null; // E4: a cancel was asked
   wait?: WaitState | null; eta_stopped?: boolean; // E5a
+  pause?: { paused_s: number; holding: boolean; pages: number; rows: number } | null; // E5b
+  filter?: DbFilter | null; // a DB load's conditions (E5b 범위 나누기)
 }
 /** ④ 원인 패널 (PLAN A3–A6, A9, A10, F1, F3): GET /bars/u/{uid}/margin-cause (barshape.cause). */
 export interface CauseFactor { key: string; name: string; group: string; um: number; contrib_um: number; share: number; pct_p: number | null; column: string }
@@ -414,11 +423,14 @@ export const api = {
   ping: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/ping`, {}, 20_000).then((r) => r.json() as Promise<{
     ok: boolean; rtt_ms: number | null; at: string; error: string | null; reachable?: boolean; logins: number;
     last_sql: { ms: number; at: string; what: string } | null; login_ms: number | null; collect?: CollectState }>),
-  previewStart: (id: string, f: DbFilter) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/preview_jobs`, f),
+  previewStart: (id: string, f: DbFilter & { dataset?: string | null }) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/preview_jobs`, f),
   previewStatus: (job: string) => request('GET', `/preview_jobs/${job}`).then((r) => r.json() as Promise<PreviewJob>),
   previewCancel: (job: string) => send<PreviewJob>('POST', `/preview_jobs/${job}/cancel`),
   mergeCheck: (id: string, f: DbFilter & { dataset: string }) => send<MergeCheck>('POST', `/sites/${encodeURIComponent(id)}/merge_check`, f),
-  loadDb: (id: string, f: DbFilter & { dataset?: string | null; new_dataset?: boolean; new_dataset_name?: string }) =>
+  loadPause: (job: string) => send<{ paused: boolean }>('POST', `/load/${job}/pause`),
+  loadResume: (job: string) => send<{ paused: boolean }>('POST', `/load/${job}/resume`),
+  quickCheck: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/quick-check`).then((r) => r.json() as Promise<QuickCheck>), // never cached
+  loadDb: (id: string, f: DbFilter & { dataset?: string | null; new_dataset?: boolean; new_dataset_name?: string; plan?: string }) =>
     send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/load`, f),
   recompute: async (ds: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${encodeURIComponent(ds)}/recompute`); clearCache(); return r; },
   timeline: (metric = 'Tilt') => get<Timeline>(`/timeline${q({ metric })}`),

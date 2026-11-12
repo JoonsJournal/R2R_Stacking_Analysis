@@ -90,9 +90,10 @@ def test_db_load_makes_a_site_dataset_with_db_rolls(client):
     m = c.get(f"/equipments/SEQ4/matrix?dataset={ds_id}&product=MODEL-Y").json()
     # time boundary: the roll across midnight is held from 00:00 here (its 11/2 part joins when loaded)
     assert m["roll_source"] == "db" and any(r["roll_id"].startswith("2@20261103T0000") for r in m["rows"])
-    # the same period again: nothing new (duplicates by content), the dataset unchanged
+    # the same period again: the dataset already holds it whole — nothing is read (E6), the dataset unchanged
     again = _wait(c, c.post("/sites/test/load", json={**DAY2, "dataset": ds_id}).json()["job_id"])
-    assert again["status"] == "done" and again["summary"]["n_valid_bars"] == 0 and again["summary"]["n_already_loaded"] > 0
+    assert again["status"] == "done" and again["summary"]["n_valid_bars"] == 0
+    assert any("이미 있는 구간은 받지 않음" in x["msg"] for x in again["logs"]) and not (again["transfer"] or {}).get("rows")
 
 
 def test_other_site_never_joins_the_dataset(client, monkeypatch):

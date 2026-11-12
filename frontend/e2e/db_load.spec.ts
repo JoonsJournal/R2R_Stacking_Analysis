@@ -45,6 +45,7 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   await page.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check();
   await page.getByRole('group', { name: '설비' }).getByLabel('SEQ5').check();
   await page.getByLabel('모델 (부분 일치').fill('MODEL');
+  await expect(page.getByTestId('db-load-go')).toHaveText('미리보기 후 로드'); // conditions changed: no plan
   await page.getByRole('button', { name: '조회 미리보기' }).click();
   await expect(page.getByTestId('db-preview')).toContainText(/행 · 롤 3 · 설비 2/);
   await expect(page.getByTestId('db-preview')).toContainText(/예상 약 \d+초/); // login + aggregation + rows ÷ rows/s
@@ -57,8 +58,12 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   await page.getByRole('button', { name: '조회 미리보기' }).click();
   await expect(page.getByTestId('db-preview')).toContainText(/행 · 롤 3 · 설비 2/); // roll starts: SEQ4 × 2, SEQ5 × 1
   await page.getByLabel('DB 데이터셋 이름').fill(`e2e-db-${Date.now()}`);
-  await page.getByRole('button', { name: '로드', exact: true }).click();
+  // E6: after a preview the button loads with that result (no preview queries again); a change asks for a new preview
+  await expect(page.getByTestId('db-load-go')).toHaveText('이 결과로 로드');
+  await expect(page.getByTestId('db-load-go')).toHaveAttribute('data-plan', '1');
+  await page.getByTestId('db-load-go').click();
   await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByLabel('실시간 로그')).toContainText(/미리보기 재사용\(\d+분 전\)/);
   await page.getByRole('button', { name: '여기 머물기' }).click(); // the summary stays (else it moves on after 3 s)
   await expect(page.getByTestId('auto-move')).toContainText('설비 2대 → ②');
   await expect(page.getByText(/1\) DB 연결/)).toBeVisible();
@@ -105,7 +110,7 @@ test('① after a load: one equipment moves to ③ by itself, several to ② unl
   await page.getByLabel('조회 끝').fill('2026-11-03T23:59');
   await page.getByRole('group', { name: '설비' }).getByLabel('SEQ5').check();
   await page.getByLabel('DB 데이터셋 이름').fill(`e2e-db-${Date.now()}`);
-  await page.getByRole('button', { name: '로드', exact: true }).click();
+  await page.getByTestId('db-load-go').click();
   await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
   await expect(page.getByTestId('auto-move')).toContainText(/\d초 뒤 ③ 롤 보기로 이동/);
   await expect(page).toHaveURL(/\/roll\/SEQ5\?/, { timeout: 10_000 }); // nobody clicked
@@ -134,7 +139,7 @@ test('① after a load: one equipment moves to ③ by itself, several to ② unl
   await page.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check();
   await page.getByRole('combobox', { name: '추가할 데이터셋' }).selectOption('new'); // the default is now the one just loaded
   await page.getByLabel('DB 데이터셋 이름').fill(`e2e-db-${Date.now()}`);
-  await page.getByRole('button', { name: '로드', exact: true }).click();
+  await page.getByTestId('db-load-go').click();
   await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '여기 머물기' }).click();
   await expect(page.getByTestId('auto-move')).toContainText('설비 2대 → ②');

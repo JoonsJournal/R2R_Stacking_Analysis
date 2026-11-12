@@ -81,8 +81,9 @@ class Previews:
         self.jobs: dict[str, PreviewJob] = {}
         self.lock = threading.Lock()
 
-    def start(self, site, f: query.Filter) -> PreviewJob:
+    def start(self, site, f: query.Filter, ds_path=None) -> PreviewJob:
         job = PreviewJob(uuid.uuid4().hex[:12], site.id, f)
+        job.ds_path = ds_path  # E6: the dataset a load would add to (what it already holds)
         with self.lock:
             self.jobs[job.id] = job
             for old in list(self.jobs)[:-KEEP]:
@@ -147,7 +148,15 @@ class Previews:
             job.conn = c
             failed: BaseException | None = None
             try:
-                rowcache.preview(pool.TimedCursor(c.cursor(), sp), site, job.filter, on_stage=on_stage, cancelled=job.token)
+                from barshape.dbsource import timing
+                made_site = timing.site_now(site.tz)
+                pv = rowcache.preview(pool.TimedCursor(c.cursor(), sp), site, job.filter, on_stage=on_stage, cancelled=job.token)
+                from . import plans  # E6: kept 30 min as the load's 조회 계획
+                pid = plans.plans.put(site, job.filter, pv, made_site)
+                reuse = plans.reuse_info(site, job.filter, pv, getattr(job, "ds_path", None), sp.login_ms)
+                with job.lock:
+                    if job.result is not None:
+                        job.result = {**job.result, "plan_id": pid, "reuse": reuse}
             except BaseException as e:  # noqa: BLE001
                 failed = e
             finally:

@@ -8,7 +8,8 @@ Methods (부산 measurements, 2026-11-06), the one chosen is named in the progre
                EquipmentName-leading index
   롤 완결       advanced: each roll piece of the preview by an EquipmentName / Roll / Time seek
 Pages of `chunk` rows (default 50 000) in index order; a failing page is retried 3 times on a fresh
-connection (pool) before the load fails as 연결 끊김 / 시간 초과.
+connection (pool) before the load fails as 연결 끊김 / 시간 초과. A paused load (CancelToken.pause, E5b) waits
+between pages with its connection back in the pool; the pages read stay in memory, resume reads on.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ class Progress:
     elapsed_s: float
     current: str
     method: str = ""
+    pages: int = 0  # pages read (kept in memory while a load is paused)
 
     @property
     def rate_bps(self) -> float:
@@ -90,7 +92,7 @@ def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None
         if progress:
             with lock:
                 n = state["rows"]
-                progress(Progress(rows=n, rows_total=max(pv.rows, n), bytes=n * per_row, bytes_total=max(pv.rows, n) * per_row,
+                progress(Progress(pages=state.get("pages", 0), rows=n, rows_total=max(pv.rows, n), bytes=n * per_row, bytes_total=max(pv.rows, n) * per_row,
                                   elapsed_s=time.perf_counter() - t0, method=why,
                                   current=f"{why} · 조각 {state['done']}/{parts_total} · {n:,}/{pv.rows:,}행"))
 
@@ -98,7 +100,10 @@ def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None
         """Key-set pages of one part; a failing page is retried on a fresh connection (pool)."""
         out: list[tuple] = []
         last = None
+        hold = getattr(cancelled, "hold", None)  # E5b: a paused load waits here, between pages, holding no connection
         while True:
+            if hold is not None:
+                hold()
             if stop.is_set() or (cancelled and cancelled()):
                 stop.set()
                 raise InterruptedError
@@ -125,6 +130,7 @@ def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None
             last = page[-1][idx_col]
             with lock:
                 state["rows"] += len(page)
+                state["pages"] = state.get("pages", 0) + 1
             report(parts_total)
             if len(page) < chunk:
                 return out
