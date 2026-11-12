@@ -10,6 +10,7 @@ import { axisLabel, cellTip, colStep, fitKx, FLAG, meanCi } from './matrixUtil';
 import { cellColors, colorOf, NG_FILL, type Scale, shapeCss } from '../../lib/matrixColor';
 import { GRADE_COLORS, GRADES } from '../../lib/grade';
 import { currentCut, pLe } from '../../lib/qualityCut';
+import { CAUSE_COLORS } from '../../lib/palette';
 
 const ROW_PX = 24; // 22 px cell + 2 px gap (wireframe)
 const MAX_H = 480;
@@ -62,11 +63,13 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final' }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number) => void; onCell: (cell: number) => void;
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
+  maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
+  causeOverlay?: boolean; // H8 원인 겹치기: a B-or-worse cell gets its main factor group's colour as an underline
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLCanvasElement>(null);
@@ -88,7 +91,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const labels = useMemo(() => { const ids = m.rows.map((r) => r.roll_id); return m.rows.map((r) => rollLabel(r.roll_id, ids)); }, [m.rows]);
 
   const nRows = order.length;
-  const H = Math.max(120, Math.min(MAX_H, nRows * ROW_PX));
+  const H = Math.max(120, Math.min(maxH ?? MAX_H, nRows * ROW_PX));
   const xMax = Math.max(1e-9, m.axis.max || 1);
   const colors = useMemo(() => cellColors(m, scale, dim), [m, scale, dim]);
   const disp = useMemo(() => { const d = new Int32Array(m.rows.length).fill(-1); order.forEach((r, i) => { d[r] = i; }); return d; }, [order, m.rows.length]);
@@ -125,6 +128,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     const d0 = Math.max(0, Math.floor(vy));
     const d1 = Math.min(nRows - 1, Math.ceil(vy + H / ky));
     const xLeft = vx + W / kx;
+    let causeLines = 0; // H8 underlines drawn (data-cause-lines, for the tests)
     // main
     const ctx = setup(main.current, W, H);
     if (ctx) {
@@ -160,6 +164,12 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             ctx.fill();
           } else {
             ctx.fillRect(left + gapX / 2, y, Math.max(w, 0.6), Math.max(h, 0.6));
+          }
+          const fg = causeOverlay && m.kind === 'grade' && !ng ? c.final_grade?.[i] : null;
+          if (fg && fg !== 'A') {  // H8: the main factor group under a cell whose grade dropped
+            ctx.fillStyle = CAUSE_COLORS[c.main_group?.[i] ?? 'none'];
+            ctx.fillRect(left + gapX / 2, y + h - Math.max(2, Math.min(4, h / 4)), Math.max(w, 0.6), Math.max(2, Math.min(4, h / 4)));
+            causeLines++;
           }
           if (w < 8 || h < 8) continue;
           const lx = left + gapX / 2;
@@ -431,7 +441,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         timings.current = [];
       }
     }
-  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode]);
+    if (main.current) main.current.dataset.causeLines = String(causeLines);
+  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay]);
 
   // the scheduled frame always runs the latest draw (props / size may change before it fires)
   const drawRef = useRef(draw);

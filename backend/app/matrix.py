@@ -44,6 +44,8 @@ MATRIX_METRICS: dict[str, dict] = {
     "Tilt": dict(col="tilt_um_per_layer", scale=100.0, unit="µm/100층", kind="sequential", label="Tilt 크기 |g|",
                  floor="tilt_um_per_100"),
     "Shape": dict(col="shape_label", kind="categorical", label="형상 유형", unit=""),
+    # C1 원인: the bar's main factor group (its cause layer) as a category — the cell's `shape` carries the group key
+    "main_factor": dict(col="margin_main_group", kind="categorical", label="주 요인 (Main factor)", unit="", cause=True),
     "Tilt_MD": dict(col="tilt_x_um_per_layer", scale=100.0, unit="µm/100층", kind="diverging", label="경사 MD 성분 (Tilt MD) ±",
                     t="tilt_x_um_per_layer_t", floor="tilt_um_per_100"),
     "Tilt_CD": dict(col="tilt_y_um_per_layer", scale=100.0, unit="µm/100층", kind="diverging", label="경사 CD 성분 (Tilt CD) ±",
@@ -174,8 +176,9 @@ def cell_table(eq: str, product: str, metric: str, col_mode: str) -> dict:
                 aborted.append(abort_lists[i])
             # aggregates: valid usable bars; Placement (R1-relative) also excludes epoch-uncertain bars
             use = bool(r.in_stats) and not (metric == "Placement" and r.epoch_uncertain)
+            cat = getattr(r, spec["col"], None) if spec.get("cause") else r.shape_label
             cells.append((ri, x0, x1, r.uid, r.label, _iso(r.start_time), v, lo, hi, sig,
-                          r.shape_label if isinstance(r.shape_label, str) else "unusable", flags, n_lay,
+                          cat if isinstance(cat, str) and cat else ("none" if spec.get("cause") else "unusable"), flags, n_lay,
                           agg._f(r.ref_layers), ab, use, r.epoch_id))
         valid = h[h["status"] == "valid"]
         rows.append({"roll_id": str(rid), "start": _iso(h["start_time"].min()), "end": _iso(h["end_time"].max()),
@@ -191,6 +194,13 @@ def cell_table(eq: str, product: str, metric: str, col_mode: str) -> dict:
     out = {"rows": rows, "cells": df, "aborted": aborted, "pitch_mm": pitch, "g": g}
     store.agg[key] = out
     return out
+
+
+def _cell_causes(uids: pd.Series) -> dict:
+    """Per cell (PLAN H8): the bar's main factor and its group at the cause layer (bar table), None = no split."""
+    bf = store.bf.set_index("uid") if "margin_main_group" in store.bf else None
+    get = (lambda u, c: (None if bf is None or u not in bf.index or not isinstance(bf.at[u, c], str) or not bf.at[u, c] else bf.at[u, c]))
+    return {"main_group": [get(u, "margin_main_group") for u in uids], "main_factor": [get(u, "margin_main_factor") for u in uids]}
 
 
 def _cell_grades(uids: pd.Series) -> dict:
@@ -372,7 +382,7 @@ def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timesta
             "flags": d["flags"].astype(int).tolist(), "n_layers": d["n_layers"].astype(int).tolist(),
             "ref_layers": [agg._f(v) for v in d["ref_layers"]], "aborted": d["aborted"].astype(int).tolist(),
             "use": d["use"].astype(bool).tolist(), "epoch_id": d["epoch_id"].astype(str).tolist(),
-            **_cell_grades(d["uid"])},
+            **_cell_grades(d["uid"]), **_cell_causes(d["uid"])},
         "aborted": tab["aborted"],
         "profile": profile,
         "ranges": {"auto": _pct(d.loc[d["use"], "value"].to_numpy(float)) if num else None,

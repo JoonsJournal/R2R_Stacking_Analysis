@@ -1,4 +1,4 @@
-// ③ lower panels (선택 롤 요약 · 층 히트맵 · 롤 내 풀링 추세) on every way into ③ (rc3 regression: they were
+// ③ lower panels (롤 요약 · 분석 패널 층 히트맵 · 풀링 추세) on every way into ③ (rc3 regression: they were
 // gone for the rolls picked in ② on several equipments). Here: one equipment with a roll picked, no roll
 // picked (the first roll), the set picked in ② on one equipment (only=); several equipments (pick=) are in
 // scale.spec.ts and the automatic move after a load in db_load.spec.ts. Fixture: scripts/e2e_fixture.py.
@@ -7,9 +7,9 @@ import { expect, type Page, test } from '@playwright/test';
 async function lower(page: Page) {
   await expect(page.getByTestId('roll-lower')).toBeVisible();
   await expect(page.getByTestId('layer-heatmaps')).toBeVisible();
-  await page.getByRole('tab', { name: '롤 내 풀링 추세' }).click();
+  await page.getByTestId('tab-pooled').click(); // the analysis panel's tabs (L1): 층 히트맵 · 품질 사슬 · 풀링 추세
   await expect(page.getByTestId('roll-lower')).toBeVisible();
-  await page.getByRole('tab', { name: '선택 롤 층 히트맵' }).click();
+  await page.getByTestId('tab-layers').click();
   await expect(page.getByTestId('layer-heatmaps')).toBeVisible();
 }
 

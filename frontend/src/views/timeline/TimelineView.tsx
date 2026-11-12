@@ -26,10 +26,12 @@ import { enabledKeys, pickMetric, QUALITY_DEFAULT, TL_GROUPS, TL_LOWER } from '.
 import { store as storeKey } from '../../lib/browserStore';
 import { type CellMode, type Cut, pickCell, pickCut, pLe, saveCell, saveCut } from '../../lib/qualityCut';
 import { L } from '../../lib/labels';
+import { CAUSE_COLORS } from '../../lib/palette';
 
 const METRIC_KEYS = enabledKeys(TL_GROUPS);
 const METRIC_LABEL = Object.fromEntries(TL_GROUPS.flatMap((g) => g.items));
 const QUALITY = new Set(TL_GROUPS[0].items.map(([k]) => k));
+const ROLL_QUALITY_TAB = 'chain';
 const LABEL_W = 110;
 const DIST_W = 104; // the equipment's grade distribution column (PLAN H4)
 const AXIS_H = 26;
@@ -157,7 +159,8 @@ export default function TimelineView() {
   const groups = useMemo(() => pickGroups(items).map((g) => ({ ...g, rolls: g.rolls.map((id) => rollOf.get(`${g.equip}~${g.product}~${id}`))
     .filter((r): r is TimelineRoll => !!r) })), [items, rollOf]);
   const nPicked = groups.reduce((n, g) => n + g.rolls.length, 0);
-  const openRoll = () => { const to = rollHref(items); if (to) nav(to); };
+  // E3: from a quality or cause index ③ opens with its quality analysis tab (품질 사슬; 마진·Grade in 묶음 5)
+  const openRoll = () => { const to = rollHref(items); if (to) nav(QUALITY.has(metric) || metric === 'main_factor' || metric === 'first_drop' ? `${to}&tab=${ROLL_QUALITY_TAB}` : to); };
 
   // the time axis: days always; then the finest step of 10 min … 12 h whose labels are ≥ 48 px apart
   const axis = useMemo(() => {
@@ -316,7 +319,7 @@ export default function TimelineView() {
                       <svg width={svgW} height={rowH} style={{ position: 'absolute', left: LABEL_W + DIST_W, top: 0 }}>
                         <line x1={0} x2={svgW} y1={rowH - 0.5} y2={rowH - 0.5} stroke="var(--border)" strokeDasharray="2 3" />
                         {row.rolls.map((r) => (
-                          <RollBar key={r.roll_id} roll={r} equip={row.equip} xOf={xOf} h={rowH} fill={colorOf(scale, leMetric ? (pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!) : r.mean)} picked={isPicked(row.equip, r)}
+                          <RollBar key={r.roll_id} roll={r} equip={row.equip} xOf={xOf} h={rowH} fill={metric === 'main_factor' ? CAUSE_COLORS[r.main_group ?? 'none'] : colorOf(scale, leMetric ? (pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!) : r.mean)} picked={isPicked(row.equip, r)}
                             gradeStripes={metric === 'final_grade'} bands={metric === 'final_grade' && cell === 'band'}
                             onHover={(o, e) => {
                               const b = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
@@ -336,7 +339,8 @@ export default function TimelineView() {
                 {hhmm(hover.p.roll.start)} ~ {hhmm(hover.p.roll.end)}<br />
                 bar {hover.p.roll.n_bars}{hover.p.roll.n_ng ? ` · NG ${hover.p.roll.n_ng}` : ''} · bar {hover.p.roll.bar_from}–{hover.p.roll.bar_to}{hover.p.roll.layers ? ` · ${hover.p.roll.layers}층` : ''}<br />
                 {showBar && hb && <>{hb.i}번째 bar {hhmm(hb.start)} ~ {hhmm(hb.end).slice(6)}{hb.restart ? ' · 재시작 있음' : ''}<br /></>}
-                {leMetric ? `${cut} 이하 bar 비율 ${fmt(100 * (pLe(hover.p.roll.grade_dist, cut) ?? NaN), 1)} %`
+                {metric === 'main_factor' ? `주 요인 (Main factor) ${hover.p.roll.main_group ? L(hover.p.roll.main_group) : '없음(등급 하락 bar 없음)'}`
+                  : leMetric ? `${cut} 이하 bar 비율 ${fmt(100 * (pLe(hover.p.roll.grade_dist, cut) ?? NaN), 1)} %`
                   : quality ? `${metricLabel} ${fmt(hover.p.roll.mean, metric === 'score' ? 0 : 1)} ${tl.unit}`
                   : `롤 평균 ${metricLabel} ${fmt(hover.p.roll.mean, 2)} ${tl.unit}${tiltDir(metric, hover.p.roll.mean)}`}<br />
                 {hover.p.roll.grade_dist && hover.p.roll.grade_dist.n > 0 && <>최종 등급 {(['A', 'B', 'C', 'D', 'E'] as const).map((g) => `${g} ${hover.p.roll.grade_dist!.counts[g]}`).join(' · ')}<br /></>}
@@ -351,6 +355,7 @@ export default function TimelineView() {
               막대 = 롤(첫 bar 시작 ~ 마지막 bar 끝) · {metric === 'final_grade'
                 ? `색 = bar 마다 ${cell === 'band' ? '층 등급 띠(등급이 바뀐 지점부터 다음 등급 색)' : '최종 등급'}(줄무늬, 옅은 칸 = 미완 bar — 분포 제외) — 축소해 bar 가 2 px 보다 좁으면 롤의 ${cut} 이하 bar 비율 색`
                 : quality ? `색 = ${metricLabel} (0 → 100 ${tl.unit})`
+                : metric === 'main_factor' ? `색 = 롤의 B 이하 bar 에서 가장 많은 주 요인 갈래 — ${['group_trend', 'group_jitter', 'group_datum'].map((g) => L(g)).join(' · ')} · 회색 = 없음`
                 : /_(MD|CD)$/.test(metric) ? `색 = ${metricLabel} (발산: + ${metric.endsWith('MD') ? 'MD' : 'CD'} 방향 · − 반대 방향, ${tl.unit})`
                 : `색 = 롤 평균 ${metric} (0 → ${lim ? `주의 ${lim.caution} · 경고 ${lim.warning}` : ''} ${tl.unit})`}
               {' '}· ◁ 점선 = 앞 잘림 · ▷ 점선 = 진행 중 · 옅은 빗금 = bar 사이 빈 시간(15분 초과) · ▲ = 재시작 · 확대하면 bar 경계 눈금

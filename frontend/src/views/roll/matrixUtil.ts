@@ -1,6 +1,7 @@
 // Shared helpers of the ③ roll matrix view (flags, statistics, axis labels, tooltips, time strings).
 import type { EpochInfo, RollMatrix } from '../../api';
 import { fmt, SHAPE_KO } from '../../lib/format';
+import { L } from '../../lib/labels';
 
 export const FLAG = { NG: 1, MISMATCH: 2, UNCERTAIN: 4, RESTARTS: 8, SUSPECT: 16, UNUSABLE: 32 };
 
@@ -37,7 +38,7 @@ export function cellTip(m: RollMatrix, i: number): string[] {
   const ng = (f & FLAG.NG) !== 0;
   const out = [`${c.label[i]} · ${row.roll_id} · ${c.time[i] ? c.time[i]!.replace('T', ' ').slice(0, 19) : '시각 없음'}`];
   if (ng) out.push(`NG 세그먼트 (재시작으로 버려진 앞부분) — ${c.n_layers[i]}층 · 집계 제외`);
-  else if (m.kind === 'categorical') out.push(`형상 유형: ${SHAPE_KO[c.shape[i]] ?? c.shape[i]}`);
+  else if (m.kind === 'categorical') out.push(m.metric === 'main_factor' ? `주 요인 (Main factor): ${c.shape[i] === 'none' ? '분해 없음' : L(c.shape[i])}${c.main_factor?.[i] ? ` — ${L(c.main_factor[i]!)}` : ''}` : `형상 유형: ${SHAPE_KO[c.shape[i]] ?? c.shape[i]}`);
   else if (m.kind === 'grade') {
     const r = c.grade_ratio?.[i];
     out.push(`최종 등급 ${c.final_grade?.[i] ?? '없음'}`);

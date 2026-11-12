@@ -42,6 +42,8 @@ QUALITY_METRICS = {
     "a_bars": ("p_a", 100.0, "%"),
     "score": ("score", 1.0, "점"),
     "final_margin": ("margin_mean", 1.0, "%"),  # 평균 최종 MARGIN (the DB's, else ours)
+    "first_drop": ("first_drop_mean", 1.0, "층"),  # C1: 평균 첫 등급 하락 층
+    "main_factor": (None, 1.0, ""),  # C1: the roll's main factor group (the most frequent among its B-or-worse bars)
 }
 # Ribbon metrics backed by a t statistic → label kinds (two-tier significance)
 METRIC_KINDS = {"Tilt": {"tilt"}, "Bow": {"bow"}, "Scale": {"waist", "barrel"}, "Twist": {"twist"},
@@ -302,6 +304,17 @@ def _bands_of_hash(bf: pd.DataFrame) -> dict:
     return {h: bands.get(str(u)) for h, u in last.items()}
 
 
+def _main_group(h: pd.DataFrame) -> str | None:
+    """C1: the most frequent main factor group of the roll's bars whose final grade is below A (None = none)."""
+    if "margin_main_group" not in h:
+        return None
+    q = quality.bar_quality()
+    worse = [u for u in h["uid"] if u in q.index and q.at[u, "final"] > 1]
+    g = h.loc[h["uid"].isin(worse), "margin_main_group"]
+    g = g[g.apply(lambda x: isinstance(x, str) and bool(x))]
+    return str(g.value_counts().index[0]) if len(g) else None
+
+
 def _timeline(metric: str) -> dict:
     qm = QUALITY_METRICS.get(metric)
     col, scale, unit = (None, qm[1], qm[2]) if qm else METRICS[metric]
@@ -315,7 +328,9 @@ def _timeline(metric: str) -> dict:
             en = pd.to_datetime(h["end_time"]).dropna()
             valid = h[(h["status"] == "valid") & h["usable"].astype(bool)]
             dist = quality.distribution(h["uid"], h["status"])
-            if qm:
+            if qm and qm[0] is None:
+                vals = pd.Series(dtype=float)
+            elif qm:
                 v = dist.get(qm[0])
                 vals = pd.Series([v * scale] if v is not None else [], dtype=float)
             else:
@@ -336,7 +351,7 @@ def _timeline(metric: str) -> dict:
                 "cam_off": int(sum(bool(s.get("cam_off") or s.get("cam_off_layers")) for s in src)),
                 "head_cut": int(h["bar_id"].min()) > 1 if "roll_db" in h and h["roll_db"].notna().all() else False,  # roll start not held
                 "in_progress": False,  # set per call in timeline()
-                "grade_dist": dist,
+                "grade_dist": dist, "main_group": _main_group(h),
                 **marks.get((str(eq), str(product), str(rid)), {"bars": [], "gaps": []}),
             })
         rolls_.sort(key=lambda r: r["start"] or "")

@@ -13,6 +13,7 @@ import { COMPARE_COLORS, DIV_STOPS, limitsFor, type Scale, SEQ_STOPS, shapeCss }
 import { axisLabel, FLAG } from './matrixUtil';
 import { LoadState } from '../../components/LoadState';
 import { currentCut } from '../../lib/qualityCut';
+import { L as catName } from '../../lib/labels';
 
 export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; lim: Limits | null }) {
   if (m.kind === 'grade') {
@@ -28,9 +29,9 @@ export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; 
     const kinds = [...new Set(m.cells.shape)].filter((k) => k !== 'unusable');
     return (
       <div className="panel">
-        <span className="panel-title">색 범례 — 형상 유형 (범주)</span>
+        <span className="panel-title">색 범례 — {m.metric === 'main_factor' ? m.label : '형상 유형'} (범주)</span>
         <div className="row small" style={{ gap: 10 }}>
-          {kinds.map((k) => <span key={k} className="row" style={{ gap: 4 }}><span className="sw" style={{ background: shapeCss(k) }} />{SHAPE_KO[k] ?? k}</span>)}
+          {kinds.map((k) => <span key={k} className="row" style={{ gap: 4 }}><span className="sw" style={{ background: shapeCss(k) }} />{k === 'none' ? '분해 없음' : SHAPE_KO[k] ?? catName(k)}</span>)}
         </div>
       </div>
     );
@@ -201,7 +202,7 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
             {order.map(([k, n]) => (
               <div key={k} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
                 <ShapeIcon kind={k} size={18} />
-                <span style={{ minWidth: 84, whiteSpace: 'nowrap' }} className="muted">{SHAPE_KO[k] ?? k}</span>
+                <span style={{ minWidth: 84, whiteSpace: 'nowrap' }} className="muted">{SHAPE_KO[k] ?? catName(k)}</span>
                 <div className="bar-h"><div style={{ width: `${(100 * n) / Math.max(1, valid.length)}%`, background: SHAPE_COLOR[k] }} /></div>
                 <span style={{ width: 20, textAlign: 'right' }}>{n}</span>
               </div>

@@ -167,7 +167,8 @@ def distribution(uids, status=None) -> dict:
             "p_le_b": share(n - counts["A"]) if n else None,  # H14: B-or-worse share (the [B | C] choice)
             "p_le_c": share(counts["C"] + counts["D"] + counts["E"]), "p_d": share(counts["D"]), "p_a": share(counts["A"]),
             "score": round(float(q.loc[have, "score"].mean()), 2) if n else None,
-            "margin_mean": _mean(q.loc[have, "final_margin"]) if n and "final_margin" in q else None}
+            "margin_mean": _mean(q.loc[have, "final_margin"]) if n and "final_margin" in q else None,
+            "first_drop_mean": _mean(q.loc[have, "first_drop"]) if n else None}  # C1: mean first grade-drop layer
 
 
 def _mean(s: pd.Series) -> float | None:

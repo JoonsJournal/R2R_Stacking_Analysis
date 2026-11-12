@@ -8,7 +8,7 @@ export type MetricGroup = { label: string; items: [string, string][]; disabled?:
 
 export const TL_GROUPS: MetricGroup[] = [
   { label: '품질', items: [['final_grade', '최종 등급 (bar 줄무늬)'], ['le_c', '○ 이하 bar 비율 (B | C 선택)'], ['d_bars', 'D bar 비율'], ['a_bars', 'A bar 비율'], ['score', '평균 품질 점수'], ['final_margin', '평균 최종 MARGIN']] },
-  { label: '원인 (다음 버전)', items: [['main_factor', '주 요인 (Main factor)']], disabled: true },
+  { label: '원인', items: [['main_factor', '주 요인 (Main factor) — 롤의 B 이하 bar 에서 가장 많은 갈래'], ['first_drop', '평균 첫 등급 하락 층 (First grade drop)']] },
   { label: '형상', items: [['Tilt', '롤 평균 Tilt |g|'], ['Tilt_MD', '롤 평균 경사 MD 성분 (Tilt MD) ±'], ['Tilt_CD', '롤 평균 경사 CD 성분 (Tilt CD) ±'], ['Bow', '롤 평균 Bow'], ['Zigzag', '롤 평균 Zigzag'], ['BSI', '롤 평균 BSI']] },
 ];
 /** ③ matrix: 품질 (app/quality.py via /matrix) / 원인 (rc3) / 형상 (the v0.5 list, set by RollView). */

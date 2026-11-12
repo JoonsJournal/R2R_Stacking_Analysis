@@ -21,6 +21,9 @@ export const SUSPECT_COLOR = '#6B7280'; // 측정의심 layer
 export const WARNING_RED = '#B91C1C';
 export const COMPARE_COLORS = ['#1F5FBF', '#0F766E', '#6B3FA0', '#BE185D', '#A16207'];
 
+// the three cause groups (PLAN A11 / C1 / H8): 형상·추세 · 층별 흔들림 · 초기 — the waterfall's arrows use the same
+export const CAUSE_COLORS: Record<string, string> = { group_trend: '#D9480F', group_jitter: '#7048E8', group_datum: '#1F5FBF', none: '#C8CDD3' };
+
 export const SHAPE_COLORS: Record<string, string> = {
   normal: '#2E7D32', tilt: '#C25E00', bow: '#6B3FA0', waist: '#0891B2', barrel: '#65A30D',
   zigzag: '#78350F', twist: '#BE185D', periodic: '#4338CA', mixed: WARNING_RED,

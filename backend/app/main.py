@@ -309,6 +309,21 @@ def _plain(x):
     return x
 
 
+@data.get("/equipments/{eq}/quality-chain")
+def quality_chain(eq: str, roll: str, product: str | None = None, metric: str | None = None):
+    """③ 품질 사슬 (PLAN H9): one roll's bars in the matrix order — final grade, the margin each group / factor used
+    (bar table margin_groups / margin_factors = the ④ panel) with the B and C limits, a shape index (default: the
+    roll's main factor's), and the rule-based conclusion."""
+    from . import chain
+    product = product or agg.default_product(eq)
+    if product is None:
+        raise HTTPException(404, f"unknown equipment {eq}")
+    try:
+        return chain.chain(eq, product, roll, metric)
+    except KeyError:
+        raise HTTPException(404, f"unknown roll {roll}") from None
+
+
 @data.get("/bars/u/{uid}/whatif")
 def bar_whatif(uid: str, drop: str = ""):
     """A8 만약 분석 (What-if): the bar's margin, final grade and grade-drop layers with the listed factors / groups

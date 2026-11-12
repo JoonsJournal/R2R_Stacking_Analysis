@@ -165,6 +165,7 @@ export interface TimelineRoll {
   grades?: ('A' | 'B' | 'C' | 'D' | 'E' | null)[]; // final grade per bar, aligned with bars (② stripes)
   grade_ng?: boolean[]; // NG (미완) bar: its grade so far, faded and out of the distribution
   grade_dist?: GradeDist;
+  main_group?: string | null; // C1: the roll's main factor group (most frequent among its B-or-worse bars)
   /** H13: per bar, where its layer grade changes — [[fraction 0…1 of the bar, letter], …] (null = no grade) */
   bands?: ([number, 'A' | 'B' | 'C' | 'D' | 'E'][] | null)[];
 }
@@ -192,6 +193,7 @@ export interface MatrixCells {
   flags: number[]; n_layers: number[]; ref_layers: (number | null)[]; aborted: number[]; use: boolean[]; epoch_id: string[];
   final_grade?: ('A' | 'B' | 'C' | 'D' | 'E' | null)[]; // PLAN H5: the bar's final grade
   grade_ratio?: (number[] | null)[]; // PLAN H6: layer-grade shares [A, B, C, D, E]
+  main_group?: (string | null)[]; main_factor?: (string | null)[]; // H8: the bar's main factor (group) at its cause layer
 }
 export interface AbortedSegment { label: string; n_layers: number; end_time: string | null }
 export interface ProfileBin { x0: number; x1: number; mean: number | null; lo: number | null; hi: number | null; n: number }
@@ -309,6 +311,13 @@ export interface MarginCause {
   cloud?: { points: { layer: number; odd: boolean; x: number; y: number }[]; datum: { odd: [number, number] | null; even: [number, number] | null };
     stable: [number, number] | null };
 }
+/** ③ 품질 사슬 (GET /equipments/{eq}/quality-chain, PLAN H9). */
+export interface QualityChain {
+  equip_id: string; product: string; roll_id: string; metric: string; metric_label: string; unit: string; main_factor: string | null;
+  rho: number | null; first_b: number | null; first_c: number | null; conclusion: string;
+  bars: { pos: number; uid: string; label: string; final_grade: string | null; final_margin: number | null; groups: Record<string, number | null>;
+    factors: Record<string, number | null>; main_factor: string | null; main_group: string | null; limit_a: number | null; limit_b: number | null; limit_c: number | null; value: number | null }[];
+}
 /** A8 만약 분석 (GET /bars/u/{uid}/whatif). */
 export interface WhatIf {
   status: string; elapsed_ms: number; drop: string[]; layer_idx: number[]; margin: (number | null)[]; margin_orig: (number | null)[];
@@ -418,6 +427,8 @@ export const api = {
     get<BarDetail>(`/bars/${encodeURIComponent(eq)}/${bar}${q({ ref, n, product, mode })}`),
   barNeighbors: (uid: string) => get<BarNeighbors>(`/bar/neighbors${q({ uid })}`),
   barPrefix: (uid: string, n: number | null) => get<BarPrefix>(`/bar/prefix${q({ uid, n })}`),
+  qualityChain: (eq: string, roll: string, product: string | null, metric: string | null) =>
+    get<QualityChain>(`/equipments/${encodeURIComponent(eq)}/quality-chain${q({ roll, product, metric })}`),
   whatIf: (uid: string, drop: string[]) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null })}`),
   marginCause: (uid: string, layer: number | null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer })}`),
   barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all') =>

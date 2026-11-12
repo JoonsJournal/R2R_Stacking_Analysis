@@ -18,7 +18,9 @@ import { CellLegend, Legend, RollCompare, RollSummary } from './roll/Cards';
 import LayerHeatmaps from './roll/LayerHeatmaps';
 import { PooledPanel } from './roll/LayerPanels';
 import { enabledKeys, type MetricGroup, MX_QUALITY, pickMetric, QUALITY_DEFAULT } from '../lib/qualityMetrics';
-import { store } from '../lib/browserStore';
+import { store, stored } from '../lib/browserStore';
+import { QualityChainTab } from './roll/QualityChain';
+import { L } from '../lib/labels';
 import { GradeNotice } from '../components/GradeNotice';
 import MatrixPanel, { type Selection } from './roll/MatrixPanel';
 import { FLAG, POOLED_FOR } from './roll/matrixUtil';
@@ -35,10 +37,13 @@ const SHAPE_METRICS: [string, string][] = [
   ['Periodicity', 'Periodicity'], ['Envelope', 'Envelope'], ['Placement', '배치 B (R1 기준)'],
 ];
 const MX_GROUPS: MetricGroup[] = [
-  { label: '품질', items: MX_QUALITY }, { label: '원인 (다음 버전)', items: [['main_factor', '주 요인 (Main factor)']], disabled: true },
+  { label: '품질', items: MX_QUALITY }, { label: '원인', items: [['main_factor', '주 요인 (Main factor) — 갈래 범주색']] },
   { label: '형상', items: SHAPE_METRICS },
 ];
 const MX_KEYS = enabledKeys(MX_GROUPS);
+// L1 analysis panel tabs in the order of the plan (the FP chart, the Datum trend … come in rc4: not shown)
+type LowerTab = 'layers' | 'chain' | 'pooled';
+const LOWER_TABS: [LowerTab, string][] = [['layers', '층 히트맵'], ['chain', '품질 사슬'], ['pooled', '풀링 추세']];
 const COLS: [ColMode, string][] = [
   ['bar', 'bar 순번 (bar 1 오른쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
 ];
@@ -65,7 +70,21 @@ export default function RollView() {
   useAnalysisSync({ range, parity });
   const dim = sp.get('dim') !== '0';
   const selected = useMemo(() => (sp.get('rolls') ? sp.get('rolls')!.split(',').filter(Boolean) : []), [sp]);
-  const tab = sp.get('tab') === 'pooled' ? 'pooled' : 'layers';
+  // L1 analysis panel: the tab in the URL, else the last one seen in this browser, else the first (층 히트맵)
+  const tab: LowerTab = LOWER_TABS.some(([k]) => k === sp.get('tab')) ? (sp.get('tab') as LowerTab)
+    : (LOWER_TABS.some(([k]) => k === stored('roll.tab')) ? stored('roll.tab') as LowerTab : 'layers');
+  const causeOverlay = sp.get('overlay') !== '0'; // H8 원인 겹치기 (on by default)
+  const [mxH, setMxH] = useState(() => Number(stored('mxMaxH')) || 480); // L1: the divider (this browser)
+  const [sumOpen, setSumOpen] = useState(() => window.innerWidth >= 1400); // L1: the summary column folded under 1400 px
+  const mxSec = useRef<HTMLElement>(null);
+  const [mxSecH, setMxSecH] = useState(400); // the summary column scrolls within the matrix panel's height
+  useEffect(() => {
+    const el = mxSec.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setMxSecH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   const [bumps, setRev] = useState(0);
   const rev = bumps + useUI((s) => s.dsVersion); // reload button or a merge into this dataset → refetch
   const [ask, setAsk] = useState<{ body: RollsUpdate; label: string } | null>(null);
@@ -195,7 +214,7 @@ export default function RollView() {
       rolls({ split_before: m.cells.uid[i] }, `${m.cells.label[i]} 에서 새 롤 시작`);
       return;
     }
-    if (!(m.cells.flags[i] & FLAG.UNUSABLE)) nav(barHref(m.cells.uid[i]));
+    if (!(m.cells.flags[i] & FLAG.UNUSABLE)) nav(`${barHref(m.cells.uid[i])}?events=1`); // E3: ④ with the event band on (묶음 6)
   };
 
   const crumbs = (
@@ -230,7 +249,7 @@ export default function RollView() {
         <>
           <PickSections groups={groups} metric={metric} col={col} onBar={(uid) => nav(barHref(uid))} onOne={openOne} onOpen={setOpenKeys} />
           {/* the lower panels stay: they follow the first open section, else the first one */}
-          {lowerGroup && <PickLower g={lowerGroup} metric={metric} tab={tab} setTab={(t) => setParam({ tab: t })} rev={rev} />}
+          {lowerGroup && <PickLower g={lowerGroup} metric={metric} tab={tab === 'pooled' ? 'pooled' : 'layers'} setTab={(t) => setParam({ tab: t })} rev={rev} />}
         </>
       )}
       {m && !multi && (
@@ -255,6 +274,11 @@ export default function RollView() {
                 ))}
               </span>
             )}
+            {m.kind === 'grade' && (
+              <label className="row muted" style={{ gap: 4 }} title={`최종 등급 B 이하 셀 밑에 ${L('main_factor')} 갈래 색 — ${['group_trend', 'group_jitter', 'group_datum'].map((g) => L(g)).join(' · ')}`}>
+                <input type="checkbox" data-testid="cause-overlay" checked={causeOverlay} onChange={(e) => setParam({ overlay: e.target.checked ? null : '0' })} /> 원인 겹치기
+              </label>
+            )}
             <GradeNotice />
             <RangeSelect id="range" withAll disabled={m.kind === 'categorical' || m.kind === 'grade'} autoNote="p2–p98, 표시 중 롤" fixedNote="표시 범위 표" />
             <AnalysisBadges screen="matrix" className="chip" />
@@ -275,20 +299,57 @@ export default function RollView() {
           </section>
           {editMode && <OverridePanel m={m} busy={!!busy} onUndo={(u) => rolls({ undo: u }, '보정 취소')} onReset={() => rolls({ reset: true }, '롤 보정 초기화')} />}
 
-          <section className="panel" aria-label="롤 매트릭스" style={{ position: 'relative' }}>
-            <div className="row">
-              <span className="panel-title">롤 매트릭스</span>
-              <span className="small muted">
-                행 = 롤 1개 · 열 = 롤 안 {col === 'bar' ? 'bar 위치' : col === 'norm' ? '상대 위치(롤 길이 정규화)' : `누적 층수${m.axis.pitch_mm ? ` (× ${m.axis.pitch_mm} mm = m)` : ''}`} · 색 = {m.label} · 오른쪽 막대 = 롤 평균
-                {col === 'cum' && !m.axis.ng_consumed ? ' · NG 층은 웹 소비에서 제외(설정)' : ''}
-              </span>
-              {res !== m && <span className="small muted" style={{ marginLeft: 'auto' }}>갱신 중…</span>}
-            </div>
-            {m.rows.length ? (
-              <MatrixPanel m={m} scale={scale} dim={dim} lim={lim} order={order} selectedRolls={selected} editMode={editMode} cellMode={cellMode}
-                onRowHeader={onRowHeader} onCell={onCell} onSelect={setSel} demo={!!demo} />
-            ) : <div className="empty">선택한 기간에 bar 가 없습니다</div>}
-          </section>
+          {/* L1: the matrix with the roll summary on its right, the divider, the analysis panel, the roll comparison */}
+          <div className={`mx-row${sumOpen ? '' : ' sum-folded'}`} data-testid="mx-row">
+            <section ref={mxSec} className="panel" aria-label="롤 매트릭스" style={{ position: 'relative', minWidth: 0 }}>
+              <div className="row">
+                <span className="panel-title">롤 매트릭스</span>
+                <span className="small muted">
+                  행 = 롤 1개 · 열 = 롤 안 {col === 'bar' ? 'bar 위치' : col === 'norm' ? '상대 위치(롤 길이 정규화)' : `누적 층수${m.axis.pitch_mm ? ` (× ${m.axis.pitch_mm} mm = m)` : ''}`} · 색 = {m.label} · 오른쪽 막대 = 롤 평균
+                  {col === 'cum' && !m.axis.ng_consumed ? ' · NG 층은 웹 소비에서 제외(설정)' : ''}
+                </span>
+                {res !== m && <span className="small muted" style={{ marginLeft: 'auto' }}>갱신 중…</span>}
+              </div>
+              {m.rows.length ? (
+                <MatrixPanel m={m} scale={scale} dim={dim} lim={lim} order={order} selectedRolls={selected} editMode={editMode} cellMode={cellMode}
+                  causeOverlay={causeOverlay} maxH={mxH} onRowHeader={onRowHeader} onCell={onCell} onSelect={setSel} demo={!!demo} />
+              ) : <div className="empty">선택한 기간에 bar 가 없습니다</div>}
+            </section>
+            <aside className="mx-side" data-testid="mx-summary" data-open={sumOpen ? 1 : 0} style={{ maxHeight: Math.max(200, mxSecH) }}>
+              <button type="button" className="btn sm" data-testid="summary-toggle" aria-expanded={sumOpen} onClick={() => setSumOpen(!sumOpen)}>
+                {sumOpen ? '롤 요약 접기 ▸' : '◂ 롤 요약'}
+              </button>
+              {sumOpen && <RollSummary m={m} rolls={selected} bars={demo ? [] : barList?.bars ?? null} from={from} to={to} err={barErr} onRetry={barRetry} />}
+            </aside>
+          </div>
+          <div className="mx-divider" role="separator" aria-orientation="horizontal" aria-label="매트릭스 높이 조절" data-testid="mx-divider" data-h={mxH}
+            title="끌어서 매트릭스 높이 조절 (이 브라우저에 기억)"
+            onPointerDown={(e) => {
+              const y0 = e.clientY, h0 = mxH;
+              (e.target as HTMLElement).setPointerCapture(e.pointerId);
+              const mv = (ev: PointerEvent) => setMxH(Math.min(1200, Math.max(160, h0 + ev.clientY - y0)));
+              const up = (ev: PointerEvent) => {
+                const h = Math.min(1200, Math.max(160, h0 + ev.clientY - y0));
+                store('mxMaxH', String(Math.round(h)));
+                window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+              };
+              window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+            }} />
+
+          {!demo && product && (
+            <section className="panel" data-testid="roll-lower">
+              <div className="tabs" role="tablist" aria-label="분석 패널">
+                {LOWER_TABS.map(([k, l]) => (
+                  <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`tab-${k}`}
+                    onClick={() => { store('roll.tab', k); setParam({ tab: k === 'layers' ? null : k }); }}>{l}</button>
+                ))}
+              </div>
+              {tab === 'layers'
+                ? (heatRolls.length ? <LayerHeatmaps eq={eq} product={product} rolls={heatRolls} fallback={!selected.length} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
+                : tab === 'chain' ? <QualityChainTab eq={eq} product={product} rolls={heatRolls} />
+                  : <BottomTab eq={eq} product={product} metric={metric} from={from} to={to} rev={rev} />}
+            </section>
+          )}
 
           <section className="grid-3 mx-cards">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
@@ -296,20 +357,7 @@ export default function RollView() {
               <CellLegend m={m} />
             </div>
             <RollCompare m={m} rolls={selected} />
-            <RollSummary m={m} rolls={selected} bars={demo ? [] : barList?.bars ?? null} from={from} to={to} err={barErr} onRetry={barRetry} />
           </section>
-
-          {!demo && product && (
-            <section className="panel" data-testid="roll-lower">
-              <div className="tabs" role="tablist">
-                <button type="button" role="tab" aria-selected={tab === 'layers'} className={tab === 'layers' ? 'on' : ''} onClick={() => setParam({ tab: null })}>선택 롤 층 히트맵</button>
-                <button type="button" role="tab" aria-selected={tab === 'pooled'} className={tab === 'pooled' ? 'on' : ''} onClick={() => setParam({ tab: 'pooled' })}>롤 내 풀링 추세</button>
-              </div>
-              {tab === 'layers'
-                ? (heatRolls.length ? <LayerHeatmaps eq={eq} product={product} rolls={heatRolls} fallback={!selected.length} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
-                : <BottomTab eq={eq} product={product} metric={metric} from={from} to={to} rev={rev} />}
-            </section>
-          )}
         </>
       )}
       {busy && <ProgressOverlay label={busy.label} done={busy.done} />}

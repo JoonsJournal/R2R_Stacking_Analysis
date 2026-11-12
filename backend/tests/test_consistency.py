@@ -305,3 +305,35 @@ def test_the_cause_panel_matches_the_stored_margin(client):
                 if r["status"] == "no_margin":
                     return
         pytest.fail("no bar without layers 1…20 in the company-scale half hour")
+
+
+def test_quality_chain_matches_the_bar_table_and_the_panel(client):
+    """(g) PLAN H9 · H8 · C1: the ③ quality chain of every roll = the bar table = the ④ cause panel (groups' %p,
+    main factor and group), its bars in the matrix order with the matrix's final grades and main groups; the
+    conclusion names the first B-or-worse bar."""
+    c, ds, src = client
+    n = 0
+    for e in c.get(f"/equipments?dataset={ds}").json()[:3]:
+        eq = e["equip_id"]
+        m = c.get(f"/equipments/{eq}/matrix", params={"dataset": ds, "metric": "final_grade"}).json()
+        mc = c.get(f"/equipments/{eq}/matrix", params={"dataset": ds, "metric": "main_factor"}).json()
+        assert mc["kind"] == "categorical" and mc["cells"]["shape"] == [g or "none" for g in m["cells"]["main_group"]]
+        for ri, row in enumerate(m["rows"][:2]):
+            ch = c.get(f"/equipments/{eq}/quality-chain", params={"dataset": ds, "roll": row["roll_id"], "product": m["product"]}).json()
+            cells = [i for i in range(len(m["cells"]["uid"])) if m["cells"]["row"][i] == ri and not m["cells"]["flags"][i] & 1]
+            assert [b["uid"] for b in ch["bars"]] == [m["cells"]["uid"][i] for i in cells]
+            assert [b["final_grade"] for b in ch["bars"]] == [m["cells"]["final_grade"][i] for i in cells]
+            assert [b["main_group"] for b in ch["bars"]] == [m["cells"]["main_group"][i] for i in cells]
+            for b in ch["bars"][:4]:
+                r = c.get(f"/bars/u/{b['uid']}/margin-cause", params={"dataset": ds}).json()
+                if r["status"] != "ok":
+                    assert not b["groups"]
+                    continue
+                assert b["main_factor"] == r["main_factor"] and b["main_group"] == r["main_group"]
+                for g in r["groups"]:
+                    assert b["groups"][g["key"]] == pytest.approx(g["pct_p"], abs=1e-3)
+                n += 1
+            if ch["first_b"] is not None:
+                assert f"bar {ch['first_b']}부터 B 이하" in ch["conclusion"]
+                assert "ABCDE".index(ch["bars"][ch["first_b"] - 1]["final_grade"]) >= 1
+    assert n >= (3 if src == "seed" else 1)
