@@ -1,0 +1,478 @@
+// ④ Bar 보기: [work area | sidebar] filling the viewport (no page scroll). Work area = 3D (auto-fit,
+// variable width) beside four layer-profile columns sharing the 3D layer heights, controls below.
+// Sidebar (own scroll) = shape + key index cards, layer k detail, collapsible detail indices and
+// odd/even diagnostics.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { api, type BarStep, useDatasetId } from '../api';
+import { LoadState } from '../components/LoadState';
+import { MaInput, RefSelect, SaveViewDefault } from '../components/ViewSettings';
+import { AnalysisBadges, ParitySelect, RangeSelect } from '../components/AnalysisBar';
+import { GHOST_LABEL, useAnalysisSync } from '../lib/analysisSettings';
+import { nearestVisible, visibleIdx } from '../lib/parityView';
+import { type CamPos, camsOf } from '../lib/cameraLines';
+import type { BarDetail } from '../api';
+import type { OffMode } from '../lib/camoff';
+import { BadgeRow, CamPanel, DisplayMenu, ViewHead } from './bar/ViewTools';
+import type { Pt } from '../lib/stats';
+import { oddArray } from '../lib/parity';
+import { Shell } from '../components/Shell';
+import { useAsync } from '../hooks';
+import { colorAt, colorValues, cssColor, qualityColors } from '../lib/colors';
+import { E_LEGEND, GRADE_COLORS, GRADES, gradeMeaning, marginRgb } from '../lib/grade';
+import { barHref, fmt, rollLabel, shapeName } from '../lib/format';
+import { rememberScreen, store, useAppNav } from '../lib/nav';
+import { isSoftwareRenderer, lightMode, rendererName } from '../lib/gpu';
+import { useUrlState } from '../lib/urlState';
+import { cornerArms, cornerLabel } from '../lib/geometry';
+import { autoExaggeration, maxDeviation } from '../lib/ruler';
+import { isOdd } from '../lib/parity';
+import { cumulativeFromPrefix } from '../lib/stats';
+import type { ColorSpec } from '../lib/colors';
+import { offCornerIdx, offDisplay } from '../lib/camoff';
+import { type LayerColor, useUI } from '../store';
+import Bar3D, { GIZMO_MIN_W, type ViewState } from './bar/Bar3D';
+import LayerControl from './bar/LayerControl';
+import LayerProfiles, { type LayerYMap, PROFILE_PLOT_BOTTOM, PROFILE_PLOT_TOP } from './bar/LayerProfiles';
+import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff, MarginCard } from './bar/Panels';
+import { CausePanel } from './bar/CausePanel';
+import { EventRail } from './bar/EventRail';
+import { eventLayers } from '../lib/events';
+import ScaleControl from './bar/ScaleControl';
+
+/** 색 options; s̄ and θ are their moving average (#12: "(n층 이동평균)", the profiles and ③ show layer values). */
+/** Bottom band kept free for the one-line legend (10 px edge + 22 px badge + 4). */
+const LEGEND_BAND = 36;
+
+const colorLabels = (ma: number): [LayerColor, string][] => [['s', `간격 변화 Δ̄ (${ma}층 이동평균)`], ['t', '중심 이동 |t|'], ['theta', `회전 변위 (${ma}층 이동평균)`],
+  ['residual', '잔차'], ['grade', '층 등급(A~E)'], ['margin', 'min 마진율(%)']];
+
+/** True while the window is wide enough for 3D | profiles side by side (else profiles go below). */
+const num = (lo: number, hi: number) => (s: string) => { const v = Number(s); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null; };
+const oneOf = <T extends string>(xs: readonly T[]) => (s: string) => (xs.includes(s as T) ? (s as T) : null);
+
+function useWide(min = 1200): boolean {
+  const q = `(min-width: ${min}px)`;
+  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setWide(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, [q]);
+  return wide;
+}
+
+export default function BarView() {
+  const params = useParams();
+  const uid = params.uid ?? null; // /bar/u/:uid (segment uid) or legacy /bar/:eq/:bar
+  const nav = useAppNav();
+  const loc = useLocation();
+  const [sp, setSp] = useSearchParams();
+  const ui = useUI();
+  const ds = useDatasetId();
+  useEffect(() => { rememberScreen('bar', ds, loc.pathname + loc.search); }, [ds, loc.pathname, loc.search]);
+  // view settings of this screen in the URL (reload / copied link = same view); kept across bars
+  // 편차 확대: auto fit per bar unless the URL (old links too) or the control sets a number (PLAN I5)
+  useUrlState('xy', ui.xyAuto ? 0 : ui.exaggeration, (v) => ui.set({ exaggeration: v, xyFitBar: null, xyAuto: false }), num(1, 500), 0);
+  useUrlState('z', ui.zScale, (v) => ui.set({ zScale: v }), num(0.1, 20), 1);
+  // a preset sets its azimuth; an az in the URL wins when the page opens (old links: view=side → 90°)
+  useUrlState('view', ui.preset.name, (v) => {
+    const az = new URLSearchParams(window.location.search).has('az') ? useUI.getState().az : null;
+    ui.setPreset(v);
+    if (az != null) ui.set({ az });
+  }, oneOf(['front', 'side', 'top', 'iso'] as const), 'iso');
+  // the analysis settings (lib/analysisSettings): URL → this browser → default, written back here
+  useAnalysisSync({ parity: ui.parity, ghost: ui.ghost ? '1' : '0', coord: ui.coord, off: ui.offMode, section: ui.sectionMode, range: ui.rangeMode,
+    az: String(ui.az), fpmode: ui.fpMode, fpoff: ui.fpOff, hidden: ui.hiddenDash ? '1' : '0' });
+  useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual', 'grade', 'margin'] as const), 's');
+  const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
+  const [yMap, setYMap] = useState<LayerYMap | null>(null);
+  const [fitNonce, setFitNonce] = useState(0);
+  const wide = useWide();
+  const vp = useRef<HTMLDivElement>(null);
+  const [vpW, setVpW] = useState(600);
+  const [vpH, setVpH] = useState(600);
+  useEffect(() => {
+    const el = vp.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => { setVpH(el.clientHeight); setVpW(el.clientWidth); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+
+  const [eqs] = useAsync(() => api.equipments(), []);
+  const [detail, err, loading, retry] = useAsync(
+    () => (!ui.viewReady ? new Promise<never>(() => {}) // reference / N not decided yet (URL → browser → dataset)
+      : uid ? api.barByUid(uid, ui.ref, null, ui.parity)
+        : api.bar(params.eq ?? '', Number(params.bar), ui.ref, null, null, ui.parity)),
+    [uid, params.eq, params.bar, ui.ref, ui.parity, ui.viewReady]);
+  const eq = detail?.equip_id ?? params.eq ?? '';
+  const product = detail?.product ?? null;
+  const [list, listErr] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
+  // [◀ 이전 bar] [다음 bar ▶] / PageUp · PageDown: the roll's bars in bar order (NG · 미완 too); past an end, the next roll
+  const [nb] = useAsync(() => (detail ? api.barNeighbors(detail.uid) : new Promise<never>(() => {})), [detail?.uid]);
+  const rollIds = useMemo(() => [...new Set((list?.bars ?? []).map((b) => b.roll_id))], [list]);
+
+  useEffect(() => {
+    ui.set({ selectedLayer: null, hoverLayer: null, playing: false, playLayer: null, layerRange: [0, 100000] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, params.eq, params.bar]);
+
+  // ?layer=N ↔ selected layer k (also from the ③ layer heatmap). The URL is applied once per bar
+  // (synced = uid it was applied for); only after that does k write back to the URL.
+  const wantLayer = sp.get('layer');
+  const synced = useRef<string | null>(null);
+  useEffect(() => {
+    if (!detail || (uid && detail.uid !== uid) || synced.current === detail.uid) return;
+    synced.current = detail.uid;
+    if (wantLayer == null) return;
+    // the same layer number as on the previous bar; a bar without it gets the nearest layer
+    const want = Number(wantLayer);
+    const z = detail.layers.layer_idx;
+    let i = z.indexOf(want);
+    if (i < 0 && z.length && Number.isFinite(want)) i = z.reduce((b, v, j) => (Math.abs(v - want) < Math.abs(z[b] - want) ? j : b), 0);
+    if (i >= 0) ui.set({ selectedLayer: i });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail, wantLayer]);
+  // parity view (D2 2.8): the shown layers; a hidden selected layer moves to the nearest shown one (a tie: the lower)
+  const vis = useMemo(() => (detail ? visibleIdx(oddArray(detail.layers), ui.parity) : []), [detail, ui.parity]);
+  const shownLayers = useMemo(() => {
+    if (!detail || ui.parity === 'all') return null;
+    const m = new Array<boolean>(detail.layers.layer_idx.length).fill(false);
+    vis.forEach((i) => { m[i] = true; });
+    return m;
+  }, [detail, ui.parity, vis]);
+  const ghost = ui.ghost && ui.parity !== 'all';
+  useEffect(() => {
+    if (!detail || !shownLayers) return;
+    const s = useUI.getState();
+    const snap = (i: number | null) => (i == null || shownLayers[i] ? i : nearestVisible(vis, i, detail.layers.layer_idx));
+    const sel = snap(s.selectedLayer), hov = snap(s.hoverLayer), play = snap(s.playLayer);
+    if (sel !== s.selectedLayer || hov !== s.hoverLayer || play !== s.playLayer) s.set({ selectedLayer: sel, hoverLayer: hov, playLayer: play });
+  }, [detail, shownLayers, vis, ui.selectedLayer, ui.hoverLayer]);
+  const k = ui.selectedLayer;
+  useEffect(() => {
+    // not while the previous bar is still on screen (its reset k must not erase the next bar's ?layer=)
+    if (!detail || synced.current !== detail.uid || (uid && detail.uid !== uid)) return;
+    const num = k != null && k < detail.layers.layer_idx.length ? String(detail.layers.layer_idx[k]) : null;
+    const cur = new URLSearchParams(window.location.search);
+    if (num === cur.get('layer')) return;
+    if (num == null) cur.delete('layer'); else cur.set('layer', num);
+    setSp(cur, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [k, detail]);
+
+  const n = detail?.layers.layer_idx.length ?? 0;
+  const colorSpec = useMemo(() => (!detail ? null
+    : ui.layerColor === 'grade' || ui.layerColor === 'margin' ? qualityColors(detail, ui.layerColor)
+      : colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode, shownLayers)), [detail, ui.layerColor, ui.ma, ui.rangeMode, shownLayers]);
+  // playback cards: the backend's indices of the first k layers, the same estimator as the static cards
+  // (at the last layer they are the static values)
+  const [prefix] = useAsync(() => (detail ? api.barPrefix(detail.uid, null) : new Promise<never>(() => {})), [detail?.uid]);
+  // A9 + the cause panel: the bar's grade-change cause (DB bars; null otherwise)
+  const [cause] = useAsync(() => (detail?.margin ? api.marginCause(detail.uid, null) : Promise.resolve(null)), [detail?.uid, !!detail?.margin]);
+  // B2 · B3: the stored trend segments and events (every bar); [분석 표시] on from ③ (events=1) or the toggle
+  const [segs] = useAsync(() => (detail ? api.segments(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
+  useEffect(() => { if (sp.get('events') === '1') ui.set({ showAnalysis: true }); }, [sp.get('events')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cum = useMemo(() => cumulativeFromPrefix(prefix ?? null, n), [prefix, n]);
+  const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
+  // camera OFF for the bar (lib/camoff): only the 3D drawing follows the mode
+  const hasOff = !!detail?.nominal.cameras?.points.some((p) => p.off);
+  const offCorner = detail ? offCornerIdx(detail.nominal).length > 0 : false;
+  const shown = useMemo(() => (!detail || ui.offMode === 'est' ? detail
+    : { ...detail, layers: offDisplay(detail.layers, detail.nominal, detail.cams, ui.offMode, ui.exaggeration) }), [detail, ui.offMode, ui.exaggeration]);
+  const renderer = rendererName();
+  const software = isSoftwareRenderer(renderer);
+  const light = lightMode(ui.gfx, renderer);
+  // PLAN I4: the 3D never draws the camera offsets (Datum absolutes, mm against µm deviations) in any coordinate
+  // mode — always the display design square + deviation × magnification; actual coordinates in the tables / labels
+  const parity = null;
+  const autoX = useMemo(() => (detail ? autoExaggeration(maxDeviation(detail.layers.d), 2 * Math.max(...cornerArms(detail.nominal).map((p) => Math.abs(p[0])))) : null), [detail]);
+  useEffect(() => { if (ui.xyAuto && autoX != null && autoX !== ui.exaggeration) ui.set({ exaggeration: autoX }); }, [ui.xyAuto, autoX]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // camera lines (D2 2.9): the bar's cameras (DB layout, else the engine corners) and the middle cameras' points
+  const cams = useMemo(() => {
+    if (!detail) return [];
+    const pts = detail.nominal.cameras
+      ? detail.nominal.cameras.points.map((p) => ({ channel: p.channel, pos: p.pos, xy: p.xy_um as [number, number], off: p.off }))
+      : (detail.nominal.corners ?? []).map((c) => ({ channel: c.channel, pos: c.corner, xy: c.xy_um as [number, number] }));
+    return camsOf(pts);
+  }, [detail]);
+  const midPts = useMemo(() => (detail ? middlePoints(detail, ui.exaggeration, ui.offMode, false) : {}), [detail, ui.exaggeration, ui.offMode]);
+  const [view, setView] = useState<ViewState | null>(null);
+  const onView = useCallback((v: ViewState) => setView(v), []);
+  const viewShown = view ? { ...view, frontLabel: cams.filter((c) => view.front.includes(c.pos)).map((c) => c.channel).join('·') } : null;
+
+  const hover = ui.hoverLayer;
+  const L = detail?.layers;
+  // vertical fit margins: keep every layer inside the profiles' plot band (3D and profiles share layer heights)
+  // top: the profiles' plot top; bottom: the legend (one line, 10 px from the edge) — the overlays stay clear of the bar
+  const padPx: [number, number] = [Math.max(vpH * 0.08, PROFILE_PLOT_TOP + 2), Math.max(vpH * 0.06, PROFILE_PLOT_BOTTOM + 8, LEGEND_BAND)];
+  // another bar keeps this screen's settings (scale, view, reference, MA …) and the layer number k
+  const nextBarHref = (next: string) => {
+    const q = new URLSearchParams(window.location.search);
+    const num = detail && k != null && k < detail.layers.layer_idx.length ? detail.layers.layer_idx[k] : null;
+    if (num == null) q.delete('layer'); else q.set('layer', String(num));
+    const t = q.toString();
+    return `${barHref(next)}${t ? `?${t}` : ''}`;
+  };
+
+  const step = (s: BarStep | null | undefined) => {
+    if (!s) return;
+    nav(nextBarHref(s.uid));
+    if (s.crosses_roll) ui.notify(`롤 경계를 넘었습니다 → 롤 ${rollLabel(s.roll_id, rollIds)} 의 ${s.label}`);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName)) return;
+      // Q / E: ⟲ ⟳ 90° about the layer axis (D2 2.9); ↑ / ↓ layers and PageUp / PageDown bars stay as they are
+      if ((e.key === 'q' || e.key === 'Q' || e.key === 'e' || e.key === 'E') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        ui.set({ rotate: { step: e.key.toLowerCase() === 'e' ? 1 : -1, nonce: Date.now() } });
+        return;
+      }
+      if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
+      e.preventDefault();
+      step(e.key === 'PageUp' ? nb?.prev : nb?.next);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const stepTitle = (s: BarStep | null | undefined, dir: string) => (!s ? `${dir} bar 없음` : `${s.label}${s.status === 'ng' ? ' (NG·미완)' : ''}${s.crosses_roll ? ` — 롤 ${rollLabel(s.roll_id, rollIds)} 로 넘어감` : ''} (${dir === '이전' ? 'PageUp' : 'PageDown'})`);
+
+  const crumbs = (
+    <>
+      <label htmlFor="eq">설비</label>
+      <select id="eq" className="select" value={eq} onChange={(e) => nav(`/roll/${encodeURIComponent(e.target.value)}`)}>
+        {(eqs ?? [{ equip_id: eq }]).map((e) => <option key={e.equip_id}>{e.equip_id}</option>)}
+      </select>
+      {product && <span className="chip">{product}</span>}
+      <label htmlFor="bar">Bar</label>
+      {detail && nb && nb.uid === detail.uid && (
+        <span className="small muted" data-testid="bar-pos" title={`롤 ${rollLabel(detail.roll_id, rollIds)} 안의 ${nb.index}번째 / ${nb.n} · ${detail.epoch_id}`}>{nb.index}/{nb.n}</span>
+      )}
+      <button type="button" className="btn sm" data-testid="bar-prev" aria-label="이전 bar" disabled={!nb?.prev} onClick={() => step(nb?.prev)} title={stepTitle(nb?.prev, '이전')}>◀ 이전</button>
+      <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(nextBarHref(e.target.value))} style={{ maxWidth: 260 }}>
+        {(list?.bars ?? []).filter((b) => b.usable).map((b) => (
+          <option key={b.uid} value={b.uid}>
+            {b.label}{b.start_time ? ` · ${b.start_time.slice(5, 16).replace('T', ' ')}` : ''} · {rollLabel(b.roll_id, rollIds)} · {b.status === 'ng' ? 'NG·미완' : shapeName(b.shape_label, b.shape_kinds)}{b.layer_mismatch ? ` · ${b.n_layers}층` : ''}{b.measurement_suspect ? ' · 측정의심' : ''}
+          </option>
+        ))}
+      </select>
+      <button type="button" className="btn sm" data-testid="bar-next" aria-label="다음 bar" disabled={!nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 ▶</button>
+      {listErr && <span className="chip warn" title={listErr}>bar 목록 실패</span>}
+      {eqs && !eqs.length && <span className="chip warn">활성 데이터셋 없음 · ① 에서 로드</span>}
+      <button className="btn sm" onClick={() => nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`)}>③ 롤 보기로</button>
+    </>
+  );
+
+  return (
+    <Shell crumbs={crumbs}>
+      {!detail && <LoadState err={err} label="bar 데이터를 불러오는 중…" onRetry={retry} />}
+      {detail && err && <LoadState err={err} onRetry={retry} compact />}
+      {detail && colorSpec && cum && L && (
+        <div className={`bar-page${wide ? '' : ' narrow'}`} data-testid="bar-page">
+          <section className="panel bar-work" aria-label="Bar 3D 뷰">
+            {/* what to look at (analysis settings) — one line at 1440 px */}
+            <div className="row bar-tools" data-testid="bar-tools">
+              <ParitySelect />
+              <label className="small row" style={{ gap: 4 }} title={ui.parity === 'all' ? '홀수층·짝수층을 고르면 쓸 수 있습니다' : '다른 홀짝 층을 흐리게 함께 그림 (④ 3D·프로파일, 지수는 그대로)'}>
+                <input type="checkbox" data-testid="ghost" checked={ghost} disabled={ui.parity === 'all'} onChange={(e) => ui.set({ ghost: e.target.checked })} /> {GHOST_LABEL}
+              </label>
+              <RefSelect compact coord chip={false} />
+              <select className="select sm" aria-label="색" value={ui.layerColor} onChange={(e) => ui.set({ layerColor: e.target.value as LayerColor })}>
+                {colorLabels(ui.ma).map(([c, l]) => <option key={c} value={c}>색 = {l}</option>)}
+              </select>
+              <RangeSelect id="bar-range" short disabled={ui.layerColor === 'grade' || ui.layerColor === 'margin'}
+                autoNote="이 bar p2–p98" fixedNote="표시 범위 표" />
+            </div>
+            {/* how to look at it (3D view) — its own thin row, never over the canvas */}
+            <ViewHead title={<>{detail.label}{detail.status === 'ng' ? ' (NG — 진단용)' : ''}</>}
+              sub={<>{shapeName(detail.shape_label, detail.shape_kinds)} · {n}층{loading ? ' · 갱신 중…' : ''}</>}
+              view={viewShown} onFit={() => setFitNonce((v) => v + 1)}>
+              <span className="row play-ctl" style={{ gap: 4 }}>
+                <button className="btn primary sm" onClick={() => {
+                  if (ui.playing) ui.set({ playing: false });
+                  else ui.set({ playing: true, playLayer: ui.playLayer == null || ui.playLayer >= vis[vis.length - 1] ? vis[0] : ui.playLayer });
+                }}>{ui.playing ? '❚❚' : '▶ 적층'}</button>
+                <button className="btn sm" onClick={() => ui.set({ playing: false, playLayer: null })} disabled={ui.playLayer == null}>■</button>
+                <select className="select sm" aria-label="재생 속도" value={ui.playSpeed} onChange={(e) => ui.set({ playSpeed: Number(e.target.value) })}>
+                  {[30, 60, 120, 300].map((v) => <option key={v} value={v}>{v} 층/초{ui.parity === 'all' ? '' : ui.parity === 'odd' ? ' · 홀수층' : ' · 짝수층'}</option>)}
+                </select>
+                {ui.playLayer != null && <span className="badge accent">재생 {L.layer_idx[ui.playLayer]}층</span>}
+              </span>
+              <DisplayMenu hasOff={hasOff} light={light} renderer={renderer} onGfx={(m) => { ui.set({ gfx: m }); store('ui.gfx', m); }} />
+            </ViewHead>
+
+            {software && (
+              <div className="small warn-txt gfx-banner" data-testid="gfx-banner" title={`WebGL 렌더러: ${renderer}`}>
+                그래픽 가속이 꺼져 있어 3D 가 느릴 수 있습니다 — 브라우저 설정에서 '가능한 경우 그래픽 가속 사용'을 켜거나 Chrome 을 사용하세요
+              </div>
+            )}
+            <div className={`bar-main${ui.profFold ? ' prof-folded' : ''}`} data-testid="bar-main" data-fold={ui.profFold ? 1 : 0}>
+              <div ref={vp} className="viewport bar-3d" data-testid="bar-3d" data-y1={yMap?.y1.toFixed(1)} data-yn={yMap?.yN.toFixed(1)}
+                data-drawn={shownLayers && !ghost ? vis.length : n} data-faint={shownLayers && ghost ? n - vis.length : 0}
+                data-box-top={yMap?.boxTop?.toFixed(1)} data-box-bottom={yMap?.boxBottom?.toFixed(1)}
+                data-box-left={yMap?.boxLeft?.toFixed(1)} data-box-right={yMap?.boxRight?.toFixed(1)}
+                data-focus-cam={ui.focusCam ?? ''} data-gizmo={vpW >= GIZMO_MIN_W ? 1 : 0} data-az={view?.az} data-free={view?.free ? 1 : 0} data-cam-lines={view?.drawn.join(',') ?? ''} data-hidden-dash={ui.hiddenDash ? 1 : 0}>
+                <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
+                  onHoverXY={setHoverXY} parity={parity} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} shown={shownLayers} ghost={ghost} vis={vis}
+                  cams={cams} midPts={midPts} onView={onView} />
+                <BadgeRow>
+                  <span className="badge accent" data-testid="scale-badge" title="3D = 표시용 설계 사각형 + 편차 × 확대 — 사각형 크기는 실제 규격과 무관, 편차 크기는 눈금자">편차 확대 ×{ui.exaggeration}{ui.xyAuto ? ' (자동)' : ''} · Z ×{ui.zScale}</span>
+                  {ui.exaggeration === 1 && <span className="badge" data-testid="true-scale-note">실제 비율에서는 편차가 보이지 않음</span>}
+                  {detail.size_mm
+                    ? <span className="badge" data-testid="size-badge" title="config/equipment_sizes.yaml — ppm·µrad·면적 비율은 참고값">한 변 = {fmt(detail.size_mm, 0)} mm</span>
+                    : <span className="badge muted" data-testid="size-chip" title="설비 규격(220·330·440 mm)이 지정되지 않음 — 모든 지수는 µm 로 정확하고, 지정하면 ppm·µrad 참고값이 함께 보임">규격 미지정 — µm 만 표시</span>}
+                  {ui.perspective && ui.preset.name === 'iso' && <span className="badge" title="정면·측면은 항상 직교 — 층 높이 정렬은 직교에서만 정확">원근 (높이 정렬 근사)</span>}
+                  {ui.coord !== 'rel' && <span className="badge" data-testid="abs-badge" title="카메라 오프셋(Datum 절대값, 수 mm)은 3D 에 그리지 않음 — 실제 좌표 값은 층 상세 표·라벨에서">3D 는 설계 사각형 + 편차 (실제 좌표는 표)</span>}
+                  {offCorner && ui.offMode === 'zero' && <span className="badge warn" data-testid="off-zero-note">OFF 모서리가 설계 위치로 고정되어 실제 형상과 다를 수 있음</span>}
+                  {offCorner && ui.offMode === 'raw' && <span className="badge warn" data-testid="off-raw-note">OFF 모서리 = DB 값 그대로(쓰레기값, 실척)</span>}
+                  <AnalysisBadges screen="bar" off={hasOff} />
+                  {detail.measurement_suspect && <span className="badge suspect">측정의심 층 포함</span>}
+                  {detail.nominal.is_default && <span className="badge warn" title="pattern_nominal/default.json">기본 설계값</span>}
+                  {detail.nominal.cameras && (
+                    <span className="badge" data-testid="cam-badge" title="DB: 카메라 배치와 홀짝(AB) 적층 보정">
+                      카메라 {detail.nominal.cameras.layout}대
+                      {detail.nominal.cameras.points.some((p) => p.off) ? ` · ${detail.nominal.cameras.points.filter((p) => p.off).map((p) => p.channel).join(',')} OFF` : ''}
+                      {detail.nominal.cameras.stacking === 'Y' ? ` · Y 적층 보정 ${fmt(detail.nominal.cameras.ab_stack[1], 0)} µm` : detail.nominal.cameras.stacking === 'X' ? ' · X 적층(DB 보정값)' : ''}
+                    </span>
+                  )}
+                  {ui.gfx === 'auto' && light && <span className="badge" data-testid="gfx-auto">경량 (자동)</span>}
+                </BadgeRow>
+                <CamPanel cams={cams} view={view} />
+                <div className="overlay bl" data-testid="legend"><Legend spec={colorSpec} /></div>
+                {hoverXY && hover != null && hover < n && (
+                  <div className="tooltip" style={{ left: hoverXY[0], top: hoverXY[1] }}>
+                    <b>층 {L.layer_idx[hover]}</b> ({isOdd(L, hover) ? '홀수층' : '짝수층'}{L.grade ? ` · LayerGrad ${L.grade[hover]}` : ''})<br />
+                    t = ({fmt(L.tx[hover], 2)}, {fmt(L.ty[hover], 2)}) µm<br />
+                    회전 변위 {fmt(L.rot[hover], 2)} µm · 간격 변화 Δx {fmt(L.dx[hover], 2)} · Δy {fmt(L.dy[hover], 2)} µm
+                    {L.outlier_corner[hover] >= 0 && <><br />측정의심: {cornerLabel(detail.nominal, L.outlier_corner[hover])}</>}
+                    {colorSpec.quality && <><br /><span data-testid="tip-quality">{qualityTip(colorSpec, hover)}</span></>}
+                  </div>
+                )}
+              </div>
+              <div className="bar-prof">
+                <EventRail detail={detail} segs={segs ?? null} yMap={yMap} on={ui.showAnalysis} />
+                {!ui.profFold && <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} segs={ui.showAnalysis ? segs ?? null : null} />}
+              </div>
+            </div>
+
+            <div className="bar-ctl">
+              <LayerControl L={L} vis={vis} parity={ui.parity} ticks={ui.showAnalysis ? eventLayers(segs) : []} />
+              <button type="button" className={`btn sm${ui.showAnalysis ? ' on' : ''}`} data-testid="analysis-toggle" aria-pressed={ui.showAnalysis}
+                title="사건 띠의 사건 점(● 꺾임 ■ 계단 · 튐)과 프로파일의 구간 적합선 — [ ] 로 이전·다음 사건"
+                onClick={() => ui.set({ showAnalysis: !ui.showAnalysis })}>분석 표시{segs ? ` (사건 ${eventLayers(segs).length})` : ''}</button>
+              <MaInput />
+              <ScaleControl thickness={detail.nominal.layer_thickness_um} />
+                {/* E1: fold the profiles — the 3D takes the full width (1280 px screens); kept in this browser */}
+                <button type="button" className="btn sm" data-testid="prof-fold" aria-pressed={ui.profFold}
+                  title={ui.profFold ? '층 프로파일 펼치기' : '층 프로파일 접기 — 3D 를 전체 폭으로'}
+                  onClick={() => { const v = !ui.profFold; ui.set({ profFold: v }); store('ui.profFold', v ? '1' : null); }}>
+                  {ui.profFold ? '◂ 프로파일' : '프로파일 접기 ▸'}
+                </button>
+              <span className="row" style={{ gap: 4 }}>
+                <button type="button" className={`btn sm${ui.xyAuto ? ' on' : ''}`} data-testid="xy-auto" onClick={() => ui.set({ xyAuto: true, xyFitBar: null })} title="bar 마다 최대 편차가 사각형 폭의 약 15 % 가 되도록 편차 확대를 자동으로(기본)">자동 맞춤</button>
+                <button type="button" className="btn sm" data-testid="xy-one" aria-label="편차 확대 ×1" title="실제 비율(×1): 반듯한 기둥 — 편차는 보이지 않음" disabled={ui.exaggeration === 1 && !ui.xyAuto} onClick={() => ui.set({ exaggeration: 1, xyAuto: false, xyFitBar: null })}>×1</button>
+                <SaveViewDefault compact />
+              </span>
+            </div>
+          </section>
+
+          <aside className="bar-side" aria-label="지수와 층 상세">
+            <MarginCard detail={detail} />
+            <IndexCards detail={detail} cum={cum} head={ui.playLayer} cause={cause} />
+            {ui.causeOpen && detail.margin && <CausePanel detail={detail} onClose={() => ui.set({ causeOpen: false, focusCol: null, focusCam: null })} />}
+            <LayerDetail detail={detail} cause={ui.causeOpen ? cause : null} />
+            <Fold id="detail-indices" title="상세 지수"><DetailIndices detail={detail} /></Fold>
+            <Fold id="parity-diff" title="홀/짝 분리 진단 (짝수층 − 홀수층)"><ParityDiff detail={detail} /></Fold>
+          </aside>
+        </div>
+      )}
+    </Shell>
+  );
+}
+
+/** Camera lines of the 5 · 6 camera middle points (D2 2.9): design position + X · d per layer (µm); 실제 좌표 adds the
+ *  point's Datum. A camera OFF for the bar follows the OFF display: 추정 = the layer affine t + E·p, 0,0 = the design
+ *  position, 실제값 = the DB values at true scale. */
+function middlePoints(detail: BarDetail, X: number, off: OffMode, abs: boolean): Partial<Record<CamPos, Pt[]>> {
+  const out: Partial<Record<CamPos, Pt[]>> = {};
+  const L = detail.layers;
+  for (const p of detail.cams?.points ?? []) {
+    if (p.corner !== 'mid') continue;
+    const [px, py] = p.design_xy;
+    const pos: CamPos = px < 0 ? 'ML' : 'MR';
+    out[pos] = L.layer_idx.map((_, k) => {
+      const odd = isOdd(L, k);
+      const dat = abs ? (odd ? p.datum_odd : p.datum_even) : [0, 0];
+      const datum: Pt = [dat[0] ?? 0, dat[1] ?? 0];
+      if (p.off) {
+        if (off === 'zero') return [px, py];
+        if (off === 'raw') return [px + (p.x[k] ?? 0), py + (p.y[k] ?? 0)];
+        // d = t + M (ξ, η) at the normalised position (D2 5.13): m_xx = Δx/2, m_yy = Δy/2, m_yx / m_xy = (shear ± rot)/2
+        const xi = px / (detail.nominal.a_um || 1), eta = py / (detail.nominal.b_um || 1);
+        const dx = L.tx[k] + (L.dx[k] * xi + (L.shear[k] - L.rot[k]) * eta) / 2;
+        const dy = L.ty[k] + ((L.rot[k] + L.shear[k]) * xi + L.dy[k] * eta) / 2;
+        return [px + datum[0] + X * dx, py + datum[1] + X * dy];
+      }
+      return [px + datum[0] + X * (p.dx[k] ?? NaN), py + datum[1] + X * (p.dy[k] ?? NaN)];
+    });
+  }
+  return out;
+}
+
+/** 3D tooltip line of the GRADE / 마진율 colour: the value, its source (DB / 계산) and meaning. */
+function qualityTip(spec: ColorSpec, k: number): string {
+  const q = spec.quality!;
+  const src = q.src[k];
+  if (q.kind === 'grade') return q.grades[k] && src ? `GRADE ${gradeMeaning(q.grades[k]!, src)}` : 'GRADE 값 없음';
+  const v = spec.values[k];
+  return Number.isFinite(v) ? `min 마진율 ${fmt(v, 2)} % (${src === 'db' ? 'DB' : '계산'})` : 'min 마진율 값 없음';
+}
+
+function Legend({ spec }: { spec: ColorSpec }) {
+  const q = spec.quality;
+  if (q?.kind === 'grade') {
+    return (
+      <span className="badge" style={{ gap: 6 }} data-testid="legend-grade">
+        GRADE
+        {GRADES.map((g) => (
+          <span key={g} className="row" style={{ gap: 2 }} title={g === 'E' ? E_LEGEND : undefined}>
+            <span style={{ width: 10, height: 10, borderRadius: 2, background: GRADE_COLORS[g], display: 'inline-block' }} />{g === 'E' ? E_LEGEND : g}
+          </span>
+        ))}
+        <span className="row" style={{ gap: 2 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: GRADE_COLORS.none, display: 'inline-block' }} />값 없음</span>
+      </span>
+    );
+  }
+  if (q?.kind === 'margin') {
+    const [a, b, c] = q.limits ?? [97, 94, 90];
+    const stops = Array.from({ length: 21 }, (_, i) => { const [r, g, bb] = marginRgb(i * 5, a, b, c); return `rgb(${r | 0},${g | 0},${bb | 0})`; });
+    return (
+      <span className="badge" style={{ gap: 6 }} data-testid="legend-margin">
+        min 마진율
+        <span style={{ position: 'relative', display: 'inline-block', width: 120, height: 10 }}>
+          <span style={{ position: 'absolute', inset: 0, borderRadius: 3, background: `linear-gradient(90deg, ${stops.join(',')})` }} />
+          {[c, b, a].map((x, i) => (
+            <span key={i} data-testid="legend-band" title={`${'CBA'[i]} 하한 ${fmt(x, 0)} %`}
+              style={{ position: 'absolute', left: `${x}%`, top: -2, bottom: -2, width: 1, background: '#1C1F24' }} />
+          ))}
+        </span>
+        0…100 % · C {fmt(c, 0)} / B {fmt(b, 0)} / A {fmt(a, 0)}{q.limits ? '' : ' (하한 없음)'} · 0 % 미만 = 허용 상자 밖 · 회색 = 값 없음
+      </span>
+    );
+  }
+  const stops = Array.from({ length: 11 }, (_, i) => {
+    const v = spec.diverging ? -spec.vmax + (2 * spec.vmax * i) / 10 : (spec.vmax * i) / 10;
+    return cssColor(colorAt(spec, v));
+  });
+  return (
+    <span className="badge legend-1" style={{ gap: 6 }} title={`${spec.label} — ${spec.note}`}>
+      {spec.label}
+      <span style={{ display: 'inline-block', width: 60, height: 8, borderRadius: 3, flex: '0 0 auto', background: `linear-gradient(90deg, ${stops.join(',')})` }} />
+      {spec.diverging ? `−${fmt(spec.vmax, 0)}…+${fmt(spec.vmax, 0)} ${spec.unit}` : `0…${fmt(spec.vmax, 1)} ${spec.unit}`}
+    </span>
+  );
+}
