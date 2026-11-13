@@ -477,3 +477,27 @@ def test_fp_series_limits_and_raw_on_db_bars(client):
         xs = [v for v in p0["x"] if v is not None]
         assert [v for v in s["cams"][0]["raw_dx"] if v is not None][:5] == pytest.approx(xs[:5], abs=1e-3)
         assert rel["cams"][0]["dx"][:3] == pytest.approx(p0["dx"][:3], abs=1e-3)
+
+
+def test_explanation_chain_matches_the_cause_panel(client):
+    """PLAN X1 on the DB sources: a grade change explained in five steps names the cause panel's layer and decisive
+    point, its shape step the panel's largest factors; every camera's components close its change (1e-9)."""
+    c, ds, src = client
+    n = 0
+    for _, b in _bars(c, ds, src):
+        r = c.get(f"/bars/u/{b['uid']}/margin-cause", params={"dataset": ds}).json()
+        if r.get("status") != "ok":
+            continue
+        ch = c.get(f"/bars/u/{b['uid']}/chain", params={"dataset": ds, "of": "grade", "layer": r["layer"]}).json()
+        assert ch["focus"] == [r["layer"], r["layer"]]
+        shape, margin, grade = ch["steps"][2], ch["steps"][3], ch["steps"][4]
+        assert shape["decisive"]["point"] == r["decisive"]["point"] and margin["available"] and grade["available"]
+        top = sorted(r["factors"], key=lambda f: -f["contrib_um"])[:3]
+        assert [f["key"] for f in shape["factors"]] == [f["key"] for f in top]
+        for cam in ch["steps"][0]["cams"]:
+            if cam["dx_um"] is not None:
+                assert sum(v[0] for v in cam["components"].values()) == pytest.approx(cam["dx_um"], abs=1e-9)
+        n += 1
+        if n >= 3:
+            break
+    assert n > 0

@@ -51,7 +51,7 @@ export function segTitle(s: TrendSegment): string {
 export function chooseSeg(s: TrendSegment, z: number[], cur: { sectionMode: SectionMode; layerRange: [number, number]; selSeg: SelSeg | null }) {
   const idx = (k: number) => { let b = 0; for (let i = 0; i < z.length; i++) if (Math.abs(z[i] - k) < Math.abs(z[b] - k)) b = i; return b; };
   const prev = cur.selSeg?.prev ?? { sectionMode: cur.sectionMode, layerRange: cur.layerRange };
-  return { selSeg: { metric: s.metric, k0: s.k_start, k1: s.k_end, prev }, sectionMode: 'range' as SectionMode,
+  return { selSeg: { metric: s.metric, k0: s.k_start, k1: s.k_end, prev }, explain: null, sectionMode: 'range' as SectionMode,
     layerRange: [idx(s.k_start), idx(s.k_end)] as [number, number] };
 }
 /** T3 let go (Esc, empty place, ✕): the display before the choice. */

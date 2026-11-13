@@ -439,6 +439,20 @@ def bar_fp_xlsx(uid: str):
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+@data.get("/bars/u/{uid}/chain")
+def bar_chain(uid: str, of: str, layer: int | None = None, metric: str | None = None, k0: int | None = None,
+              k1: int | None = None, index: str | None = None):
+    """PLAN X1 설명 사슬: a grade change (of=grade, layer), an event (of=event, layer), a trend segment (of=segment,
+    metric, k0, k1) or an index card (of=index, index) in five steps — FP · layer · shape · margin · grade."""
+    from . import explain
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    try:
+        return explain.explain(uid, of, store.key, layer=layer, metric=metric, k0=k0, k1=k1, index=index)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
 @data.get("/bars/u/{uid}/story")
 def bar_story(uid: str, index: str):
     """PLAN B9: an index card's one-line conclusion with its trend segments, events and decisive layers."""

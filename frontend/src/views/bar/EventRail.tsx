@@ -146,7 +146,11 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide }: {
           </g>
         );
       })}
-      <MarkLayer marks={marks} axis={{ orientation: 'vertical', px: yOf, lane }} onPick={go} />
+      <MarkLayer marks={marks} axis={{ orientation: 'vertical', px: yOf, lane }} onPick={(layer, m) => {  // X1: an event / grade change → its chain
+        go(layer);
+        if (m.kind === 'kink' || m.kind === 'step') set({ explain: { of: 'event', layer } });
+        else if (m.kind === 'grade') set({ explain: { of: 'grade', layer } });
+      }} />
       {hover && (
         <text data-testid="rail-hover" x={4} y={Math.max(y1, yN) + 10} fontSize={8} fill="#1C1F24">{hover.k_start}~{hover.k_end}층</text>
       )}

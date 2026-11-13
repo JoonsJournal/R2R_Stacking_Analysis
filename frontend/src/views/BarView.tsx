@@ -39,6 +39,8 @@ import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff, MarginCard } 
 import { CausePanel } from './bar/CausePanel';
 import { IndexStory } from './bar/IndexStory';
 import { TrendTable } from './bar/TrendTable';
+import { ChainPanel } from './bar/ChainPanel';
+import { type Component, COMPONENT_KO, COMPONENTS, componentLayers } from '../lib/components';
 import { CARD_LANES, releaseSeg } from '../lib/trend';
 import { FpWindows } from './bar/FpWindow';
 import { FpAll } from './bar/FpAll';
@@ -201,6 +203,7 @@ export default function BarView() {
   useEffect(() => {  // T3: a chosen segment belongs to its bar — let go (the layer display back) on another bar
     const s = useUI.getState().selSeg;
     if (s) ui.set(releaseSeg(s));
+    if (useUI.getState().explain) ui.set({ explain: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail?.uid]);
   const dec = res?.decisive ?? null;
@@ -212,6 +215,12 @@ export default function BarView() {
   const offCorner = detail ? offCornerIdx(detail.nominal).length > 0 : false;
   const shown = useMemo(() => (!detail || ui.offMode === 'est' ? detail
     : { ...detail, layers: offDisplay(detail.layers, detail.nominal, detail.cams, ui.offMode, ui.exaggeration) }), [detail, ui.offMode, ui.exaggeration]);
+  // X2 3D 성분 보기: the corners drawn with the chosen layer components only (none = the bar as measured)
+  const shown3d = useMemo(() => {
+    const base = shown ?? detail;
+    return !base || !ui.comp3d.length ? base
+      : { ...base, layers: componentLayers(base.layers, cornerArms(base.nominal), ui.comp3d as Component[]) };
+  }, [shown, detail, ui.comp3d]);
   const renderer = rendererName();
   const software = isSoftwareRenderer(renderer);
   const light = lightMode(ui.gfx, renderer);
@@ -352,7 +361,7 @@ export default function BarView() {
                 data-box-top={yMap?.boxTop?.toFixed(1)} data-box-bottom={yMap?.boxBottom?.toFixed(1)}
                 data-box-left={yMap?.boxLeft?.toFixed(1)} data-box-right={yMap?.boxRight?.toFixed(1)}
                 data-focus-cam={ui.focusCam ?? ''} data-gizmo={vpW >= GIZMO_MIN_W ? 1 : 0} data-az={view?.az} data-free={view?.free ? 1 : 0} data-cam-lines={view?.drawn.join(',') ?? ''} data-hidden-dash={ui.hiddenDash ? 1 : 0}>
-                <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
+                <Bar3D detail={shown3d ?? detail} colorSpec={colorSpec} exaggeration={ui.exaggeration} zScale={ui.zScale} interactive
                   onHoverXY={setHoverXY} parity={parity} onYMap={onYMap} fitNonce={fitNonce} padPx={wide ? padPx : undefined} shown={shownLayers} ghost={ghost} vis={vis}
                   cams={cams} midPts={midPts} onView={onView} />
                 <BadgeRow>
@@ -422,6 +431,7 @@ export default function BarView() {
                 <button type="button" className={`btn sm${ui.xyAuto ? ' on' : ''}`} data-testid="xy-auto" onClick={() => ui.set({ xyAuto: true, xyFitBar: null })} title="bar 마다 최대 편차가 사각형 폭의 약 15 % 가 되도록 편차 확대를 자동으로(기본)">자동 맞춤</button>
                 <button type="button" className="btn sm" data-testid="xy-one" aria-label="편차 확대 ×1" title="실제 비율(×1): 반듯한 기둥 — 편차는 보이지 않음" disabled={ui.exaggeration === 1 && !ui.xyAuto} onClick={() => ui.set({ exaggeration: 1, xyAuto: false, xyFitBar: null })}>×1</button>
                 <SaveViewDefault compact />
+                <CompPicker />
               </span>
             </div>
           </section>
@@ -430,6 +440,7 @@ export default function BarView() {
             <MarginCard detail={detail} />
             <IndexCards detail={detail} cum={cum} head={ui.playLayer} cause={cause} />
             <IndexStory detail={detail} />
+            <ChainPanel detail={detail} />
             {ui.showAnalysis && <TrendTable detail={detail} segs={segs ?? null} />}
             <FpWindows detail={detail} />
             {ui.causeOpen && detail.margin && <CausePanel detail={detail} onClose={() => ui.set({ causeOpen: false, focusCol: null, focusCam: null })} />}
@@ -533,5 +544,25 @@ function Legend({ spec }: { spec: ColorSpec }) {
       <span style={{ display: 'inline-block', width: 60, height: 8, borderRadius: 3, flex: '0 0 auto', background: `linear-gradient(90deg, ${stops.join(',')})` }} />
       {spec.diverging ? `−${fmt(spec.vmax, 0)}…+${fmt(spec.vmax, 0)} ${spec.unit}` : `0…${fmt(spec.vmax, 1)} ${spec.unit}`}
     </span>
+  );
+}
+
+/** X2 3D 성분 보기: [전체] or one or more layer components (their sum drawn) — a small menu (the toolbar stays one line). */
+function CompPicker() {
+  const comp = useUI((s) => s.comp3d);
+  const set = useUI((s) => s.set);
+  const toggle = (c: Component) => set({ comp3d: comp.includes(c) ? comp.filter((x) => x !== c) : [...comp, c] });
+  const label = comp.length ? comp.map((c) => COMPONENT_KO[c as Component].split(' ')[0]).join('+') : '전체';
+  return (
+    <details className="menu comp3d" data-testid="comp3d" data-comp={comp.join(',')} title="3D 를 층 성분만으로 다시 그림 — 모든 성분의 합 = 전체">
+      <summary className={`btn sm${comp.length ? ' primary' : ''}`}>성분: {label} ▾</summary>
+      <div className="menu-pop">
+        <button type="button" className={`btn sm${comp.length ? '' : ' primary'}`} data-testid="comp3d-all" onClick={() => set({ comp3d: [] })}>전체 (측정 그대로)</button>
+        {COMPONENTS.map((c) => (
+          <label key={c} className="row small" style={{ gap: 4 }}>
+            <input type="checkbox" data-testid={`comp3d-${c}`} checked={comp.includes(c)} onChange={() => toggle(c)} />{COMPONENT_KO[c]}
+          </label>))}
+      </div>
+    </details>
   );
 }

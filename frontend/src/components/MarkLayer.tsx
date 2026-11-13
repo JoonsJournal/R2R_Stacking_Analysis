@@ -5,7 +5,7 @@ import type { Mark, MarkKind } from '../lib/marks';
 
 export interface Axis { orientation: 'vertical' | 'horizontal'; px: (layer: number) => number; lane: (kind: MarkKind, mark?: Mark) => number } // lane: by kind (and the mark: an event on its signal's lane)
 
-export function MarkLayer({ marks, axis, onPick }: { marks: Mark[]; axis: Axis; onPick?: (layer: number) => void }) {
+export function MarkLayer({ marks, axis, onPick }: { marks: Mark[]; axis: Axis; onPick?: (layer: number, mark: Mark) => void }) {
   const at = (m: Mark): [number, number] => {
     const a = axis.px(m.layer), c = axis.lane(m.kind, m);
     return axis.orientation === 'vertical' ? [c, a] : [a, c];
@@ -15,7 +15,7 @@ export function MarkLayer({ marks, axis, onPick }: { marks: Mark[]; axis: Axis; 
       {marks.map((m, i) => {
         const [x, y] = at(m);
         const attrs: Record<string, unknown> = { 'data-testid': m.testid, style: onPick ? { cursor: 'pointer' } : undefined,
-          onClick: onPick ? () => onPick(m.layer) : undefined, fill: m.color };
+          onClick: onPick ? () => onPick(m.layer, m) : undefined, fill: m.color };
         Object.entries(m.data ?? {}).forEach(([k, v]) => { attrs[`data-${k}`] = v; });
         const t = <title>{m.title}</title>;
         const key = `${m.kind}${m.layer}${i}`;

@@ -10,6 +10,8 @@ import { isOdd, oddArray } from '../../lib/parity';
 import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
+import { useSessionState } from '../../lib/viewState';
+import { LayerSplit } from './LayerSplit';
 import { openFp } from '../../lib/fpWindows';
 import { appSettings } from '../../lib/appSettings';
 import { overlapPct, refNote } from '../../lib/sizeRef';
@@ -146,8 +148,8 @@ export function IndexCards({ detail, cum, head, cause }: { detail: BarDetail; cu
             <div key={c.key} data-testid={`card-${c.key}`} className={`card clickable${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}${on ? ' on' : ''}`}
               style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }}
               title={`${tip ? `${tip} · ` : ''}누르면 이 지수의 결론 (B9)`} role="button" tabIndex={0} aria-pressed={on}
-              onClick={() => setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true })}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true }); } }}>
+              onClick={() => setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true, explain: null })}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true, explain: null }); } }}>
               <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">
                 {fmt(c.value, d)}
@@ -240,6 +242,7 @@ const GROUP_COLOR: Record<string, string> = { group_trend: '#D9480F', group_jitt
 
 export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause?: MarginCause | null }) {
   const sel = useUI((s) => s.selectedLayer); // the detail follows the selected layer k only (hover = tooltip)
+  const [splitView, setSplit] = useSessionState('bar', 'ld.split', false);
   const L = detail.layers;
   const k = sel != null && sel < L.layer_idx.length ? sel : null;
   const nom = detail.nominal;
@@ -274,10 +277,15 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
   const half = k == null || !mg ? null : boxHalf(cs?.variant ?? mg.variant, mg.L_um[k], mg.W_um[k]);
   const sc = half ? boxScale(Math.max(...half), maxD, S, nom.a_um, S * 0.4) : null;
   const arrowScale = sc ? sc.pxPerUm : (S * 0.55) / maxD;
+  const split = splitView;
   return (
     <div className="panel layer-detail" data-testid="layer-detail">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
         <span className="panel-title">{k == null ? '층 상세' : `층 ${L.layer_idx[k]} 상세`}</span>
+        <span className="seg ld-view" role="group" aria-label="층 그림">  {/* X3: the allowance box | the layer split */}
+          <button type="button" className={split ? '' : 'on'} data-testid="ld-box" onClick={() => setSplit(false)}>상자</button>
+          <button type="button" className={split ? 'on' : ''} data-testid="ld-split" onClick={() => setSplit(true)}>분해</button>
+        </span>
         {k != null && (
           <span className="row" style={{ gap: 4 }}>
             <span className="badge">{isOdd(L, k) ? '홀수층' : '짝수층'}</span>
@@ -296,6 +304,7 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
           </span>
         )}
       </div>
+      {split ? <LayerSplit detail={detail} /> : (
       <svg viewBox="-165 -100 330 209" style={{ width: '100%', maxWidth: 240, alignSelf: 'center' }} role="img" aria-label="층 변위와 마진 상자 확대">
         <defs><marker id="arrowhead" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 z" fill="#555" /></marker></defs>
         <rect x={-S} y={-S} width={2 * S} height={2 * S} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
@@ -417,6 +426,7 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
           : sc ? <text x={0} y={106} fontSize={8.5} textAnchor="middle" fill="#5B6470" data-testid="box-legend">상자 = 허용 마진 L·W (채움 = 등급), 화살표 = d · 상자·화살표 ×{fmt(sc.times, sc.times < 10 ? 1 : 0)}</text>
             : <text x={0} y={100} fontSize={9} textAnchor="middle" fill="#5B6470">화살표 = 변위 d_i (최대 {fmt(maxD, 1)} µm 기준 확대)</text>}
       </svg>
+      )}
       {cams && (
         <span className="small muted" data-testid="cam-layout">
           카메라 {cams.layout}대{cams.points.some((p) => p.off) ? ` · ${cams.points.filter((p) => p.off).map((p) => p.channel).join(', ')} OFF (나머지로 계산)` : ''}

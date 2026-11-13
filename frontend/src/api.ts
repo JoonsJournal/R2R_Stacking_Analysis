@@ -360,6 +360,21 @@ export interface BarResults extends BarSegments {
   context_keys: { equip_id: string; product: string; roll_id: string; position: number; n_in_roll: number; relative: number;
     pause_before_min: number | null; restarted: boolean; seg_no: number };
 }
+/** PLAN X1 (bar 2.1): the five-step explanation of a grade change, event, trend segment or index card. */
+export interface ChainCam { cam: string; dx_um: number | null; dy_um: number | null; components: Record<string, [number | null, number | null]> }
+export interface ExplainChain {
+  uid: string; of: 'grade' | 'event' | 'segment' | 'index'; focus: [number, number];
+  window: { before: [number, number] | null; after: [number, number] | null }; conclusion: string;
+  steps: [
+    { key: 'fp'; title: string; cams: ChainCam[]; pattern: string; pattern_cam: string | null; shares: Record<string, number>; main_cam: string | null; line: string },
+    { key: 'layer'; title: string; values: Record<string, number | null> },
+    { key: 'shape'; title: string; segment?: TrendSegment; component?: string | null; event?: TrendEvent | null; starts?: TrendSegment[];
+      factors?: { key: string; name: string; contrib_um: number; pct_p: number | null; column: string }[]; decisive?: { point: string; axis: string; lw: string };
+      index?: string; segments?: TrendSegment[]; values?: Record<string, number> },
+    { key: 'margin'; title: string; available: boolean; note?: string; before?: number | null; after?: number | null; used_pp?: number | null; segment_pp?: number },
+    { key: 'grade'; title: string; available: boolean; note?: string; final?: string | null; changes?: { layer: number; to: string }[] },
+  ];
+}
 /** PLAN W (bar 3.10): a bar's FP values per camera for the FP chart window (GET /bars/u/{uid}/fp-series). */
 export interface FpCam {
   cam: string; pos: string; off: boolean; flag: number[]; // 0 ok · 1 cleaned (measurement) · 2 missing (OFF)
@@ -566,6 +581,8 @@ export const api = {
     `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma })}`)}`,
   fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw') => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value })}`),
   fpXlsxUrl: (uid: string) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx`)}`,
+  chain: (uid: string, p: { of: string; layer?: number | null; metric?: string | null; k0?: number | null; k1?: number | null; index?: string | null }) =>
+    get<ExplainChain>(`/bars/u/${encodeURIComponent(uid)}/chain${q({ of: p.of, layer: p.layer, metric: p.metric, k0: p.k0, k1: p.k1, index: p.index })}`),
   story: (uid: string, index: string) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index })}`),
   whatIf: (uid: string, drop: string[]) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null })}`),
   marginCause: (uid: string, layer: number | null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer })}`),

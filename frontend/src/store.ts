@@ -39,6 +39,8 @@ interface UIState {
   selSeg: SelSeg | null; // ④ T3: the trend segment chosen on the rail or in the table (its layers = the range mode)
   railWide: boolean; // ④ T3 넓게 보기: the trend rail with a name per lane (this browser)
   railWeak: boolean; // ④ T2 option: the weak trends (2 < |t| ≤ 3) drawn faint
+  comp3d: string[]; // ④ X2 3D 성분 보기: the layer components drawn (empty = 전체, the bar as measured)
+  explain: { of: 'event' | 'grade'; layer: number } | null; // ④ X1: an event / grade change point chosen on the rail
   focusCam: string | null; // ④ camera (TL … BR) focused from the cause panel: its 3D pillar line drawn bold
   axesMode: AxesMode; // ④ floor direction marks: auto (⊙/⊗ when end-on) | always arrows | off — this browser
   xyFitBar: string | null; // ④ label of the bar [XY 맞춤] was computed for (null = manual / default)
@@ -98,6 +100,8 @@ export const useUI = create<UIState>((set) => ({
   selSeg: null,
   railWide: stored('ui.railWide') === '1',
   railWeak: false,
+  comp3d: [],
+  explain: null,
   focusCam: null,
   axesMode: (['auto', 'always', 'off'].includes(stored('ui.axes') ?? '') ? stored('ui.axes') : 'auto') as AxesMode,
   zScale: 1,
