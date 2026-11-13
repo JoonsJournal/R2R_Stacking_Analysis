@@ -360,6 +360,20 @@ export interface BarResults extends BarSegments {
   context_keys: { equip_id: string; product: string; roll_id: string; position: number; n_in_roll: number; relative: number;
     pause_before_min: number | null; restarted: boolean; seg_no: number };
 }
+/** PLAN G1 · G2 · G4 · D2 (5.8): ② 설비 비교. */
+export interface CompareEffect { equip: string; n_bars: number; n_rolls: number; raw: number | null; effect: number | null; ci_lo: number | null; ci_hi: number | null;
+  p: number | null; q: number | null; cls: '문제' | '보통' | '우수' | '자료 부족'; bad_ratio: number | null; bad_observed: number | null; mean: number | null }
+export type CompareResult = { available: false; note: string; n_ng: number } | {
+  available: true; cut: string; n_bars: number; n_ng: number; n_equipments: number; mean: number | null; tau2: number | null; summary: string;
+  effects: CompareEffect[]; variance: Record<string, number>; factors: { factor: string; name: string; mean_pp: number }[];
+  funnel: { rate: number; n: number[]; limits: Record<'95' | '99.8', { lo: number[]; hi: number[] }>; points: { equip: string; n: number; ratio: number | null }[] };
+  grid: { models: string[]; cells: { model: string; equip: string; mean: number | null; n: number }[] };
+};
+export type CompareEquip = { equip: string; available: false; note: string } | {
+  equip: string; available: true; effect: CompareEffect | null; n_bars: number; conclusion: string; variance: Record<string, number | null>;
+  profile: { factor: string; name: string; diff_pp: number; ci_lo: number; ci_hi: number; mean_pp: number; all_pp: number; n: number }[];
+  cameras: { cam: string; n: number }[];
+};
 /** PLAN K3 · K4 (common 2.4 · 2.5): what the roll and equipment know about a bar, and its reliability flags. */
 export interface BaselineEntry { name: string; unit: string; value: number; median: number; q1: number; q3: number; ratio: number | null; percentile: number; n: number }
 export interface BarContext {
@@ -465,7 +479,7 @@ export function setApiDataset(id: string | null) { dataset = id; }
 /** The viewer's dataset for components under the dataset gate (they remount when it changes, so a
  *  plain read is current — unlike the store, which the gate updates after its children mounted). */
 export const useDatasetId = (): string | null => dataset;
-const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline'];
+const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare'];
 
 function withDataset(path: string): string {
   if (!dataset || !DATASET_PATHS.some((p) => path.startsWith(p)) || /[?&]dataset=/.test(path)) return path;
@@ -610,6 +624,8 @@ export const api = {
     `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma })}`)}`,
   fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw') => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value })}`),
   fpXlsxUrl: (uid: string) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx`)}`,
+  compare: (cut: string) => get<CompareResult>(`/compare${q({ cut })}`),
+  compareEquip: (eq: string, cut: string) => get<CompareEquip>(`/compare/equip/${encodeURIComponent(eq)}${q({ cut })}`),
   context: (uid: string) => get<BarContext>(`/bars/u/${encodeURIComponent(uid)}/context`),
   conclusion: (uid: string) => get<{ fragments: ConclusionFragment[]; text: string }>(`/bars/u/${encodeURIComponent(uid)}/conclusion`),
   datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>

@@ -630,6 +630,25 @@ def _boundary_uid(uid: str, key: str) -> str:
     return str(same.sort_values(["pos", "seg_no"]).uid.iloc[0])
 
 
+@data.get("/compare")
+def compare_equipments(cut: str = "C"):
+    """PLAN G1 · G2 · G4 · D2: ② 설비 비교 — equipment effects on the final MARGIN after the model mix (± CI, FDR
+    classes), the funnel of the B/C-or-worse ratio, the model × equipment grid, variance shares and factor ranking."""
+    from . import compare
+    if cut not in compare.CUTS:
+        raise HTTPException(422, "cut must be B or C")
+    return compare.compare(cut)
+
+
+@data.get("/compare/equip/{eq}")
+def compare_equipment(eq: str, cut: str = "C"):
+    """PLAN G7: one equipment's diagnosis — factor profile against all, variance within it, decisive cameras."""
+    from . import compare
+    if cut not in compare.CUTS:
+        raise HTTPException(422, "cut must be B or C")
+    return compare.diagnose(eq, cut)
+
+
 @data.get("/timeline")
 def timeline(metric: str = "Tilt", detail: str = "bar", eqs: str | None = None):
     """② stacking-equipment view: every equipment's rolls on the time axis with a summary each.

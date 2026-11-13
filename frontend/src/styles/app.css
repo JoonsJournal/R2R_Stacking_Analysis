@@ -453,3 +453,9 @@ details.comp3d .menu-pop { position: absolute; bottom: 100%; left: 0; z-index: 2
 .concl-frag:disabled { cursor: default; }
 .concl-frag.weak { color: var(--muted); font-style: italic; }
 .concl-frag.caution { background: var(--st-caution-bg); color: var(--st-caution); }
+
+/* ② 설비 비교 (G1 · G2 · G4 · G7) */
+.cmp-page { display: flex; flex-direction: column; gap: 8px; }
+.cmp-grid { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(320px, 1.2fr) minmax(300px, 1fr); gap: 8px; align-items: start; }
+.cmp-cells td { text-align: right; min-width: 44px; }
+@media (max-width: 1300px) { .cmp-grid { grid-template-columns: 1fr 1fr; } }

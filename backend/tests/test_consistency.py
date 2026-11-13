@@ -501,3 +501,19 @@ def test_explanation_chain_matches_the_cause_panel(client):
         if n >= 3:
             break
     assert n > 0
+
+
+def test_equipment_compare_matches_the_bars(client):
+    """PLAN G (DB sources): the comparison counts the valid bars with a final MARGIN; an equipment's mean = the mean of
+    its bars' final MARGIN in the summary; the grid's counts add up; the diagnosis of the first equipment answers."""
+    c, ds, src = client
+    r = c.get("/compare", params={"dataset": ds}).json()
+    if not r["available"]:
+        pytest.skip(r["note"])
+    assert sum(x["n_bars"] for x in r["effects"]) == r["n_bars"] == sum(x["n"] for x in r["grid"]["cells"])
+    assert sum(r["variance"].values()) == pytest.approx(1.0, abs=1e-6)
+    e = r["effects"][0]
+    bars = [b for b in c.get(f"/equipments/{e['equip']}/bars", params={"dataset": ds}).json()["bars"] if b["status"] == "valid"]
+    assert e["n_bars"] <= len(bars)
+    d = c.get(f"/compare/equip/{e['equip']}", params={"dataset": ds}).json()
+    assert d["available"] and d["n_bars"] == e["n_bars"] and d["conclusion"]

@@ -1,0 +1,136 @@
+"""PLAN G1 · G2 · G4 · G7 · D2 (3.3 · 5.8): ② 설비 비교 — the equipments compared on the bars' final MARGIN after the
+model mix (barshape.compare), from the summary tables and the bar table only (no layer data, PLAN P):
+
+  GET /compare                 the effect ranking (G1), the funnel of the C-or-worse ratio (G2), the model ×
+                               equipment grid (G4), the variance shares and the factor ranking (D2)
+  GET /compare/equip/{eq}      the equipment's diagnosis: its factor profile against all (G7), its own variance
+                               shares, its decisive cameras, the conclusion (significant effects only)
+
+Valid bars with a final MARGIN only (DB datasets); NG bars are counted apart. Cached per dataset (store.memo).
+"""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+
+from barshape import compare as cp
+
+from .store import store
+
+CUTS = {"B": 2, "C": 3}  # "B or worse" / "C or worse" on the 1…5 grade
+FACTOR_KO = {"f_datum": "초기 (Datum)", "f_tilt": "경사", "f_bow": "휨", "f_zigzag": "엇갈림", "f_scale_drift": "간격 추세",
+             "f_scale_profile": "간격 프로파일", "f_twist": "비틀림", "f_envelope": "이동 흔들림", "f_scale_jitter": "간격 흔들림",
+             "f_rotation_jitter": "회전 흔들림", "f_shear_jitter": "전단 흔들림", "f_residual": "국부·측정"}
+
+
+def frame() -> pd.DataFrame:
+    """One row per valid bar: equip, model, roll, y (final MARGIN), grade (1…5), the factors' %p."""
+    bf = store.bf
+    v = bf[bf["status"] == "valid"]
+    summ = getattr(store.view, "summary", None) or {}
+    sb = summ.get("bar")
+    if sb is None or "final_margin" not in sb:
+        return pd.DataFrame(columns=["equip", "model", "roll", "y", "grade"])
+    d = pd.DataFrame({"uid": v["uid"].to_numpy(), "equip": v["equip_id"].astype(str).to_numpy(), "model": v["product"].astype(str).to_numpy(),
+                      "roll": (v["equip_id"].astype(str) + "|" + v["roll_id"].astype(str)).to_numpy()})
+    d["y"] = d["uid"].map(sb["final_margin"]).astype(float)
+    d["grade"] = d["uid"].map(sb["final"]).astype(float)
+    if "margin_factors" in v:
+        fac = [json.loads(s) if isinstance(s, str) and s else {} for s in v["margin_factors"]]
+        for k in FACTOR_KO:
+            d[k] = [f.get(k, np.nan) for f in fac]
+    return d
+
+
+def compare(cut: str = "C") -> dict:
+    return store.memo(("compare", cut, store.key), lambda: _compare(cut))
+
+
+def _compare(cut: str) -> dict:
+    d = frame()
+    have = d.dropna(subset=["y"]) if len(d) else d
+    n_ng = int((store.bf["status"] == "ng").sum())
+    if have.empty:
+        return {"available": False, "note": "최종 MARGIN 이 있는 bar 가 없습니다 (DB 데이터셋만)", "n_ng": n_ng}
+    have = have.assign(bad=have["grade"] >= CUTS[cut])
+    e = cp.effects(have)
+    f = cp.funnel(have)
+    g = cp.grid(have)
+    facs = [k for k in FACTOR_KO if k in have and have[k].notna().any()]
+    rank = sorted(({"factor": k, "name": FACTOR_KO[k], "mean_pp": float(have[k].mean())} for k in facs), key=lambda x: -x["mean_pp"])
+    fe = f["equipments"].set_index("equip")
+    rows = []
+    for eq, r in e.iterrows():
+        rows.append({"equip": eq, "n_bars": int(r["n_bars"]), "n_rolls": int(r["n_rolls"]), "raw": _f(r["raw"]), "effect": _f(r["effect"]),
+                     "ci_lo": _f(r["ci_lo"]), "ci_hi": _f(r["ci_hi"]), "p": _f(r["p"]), "q": _f(r["q"]), "cls": r["cls"],
+                     "bad_ratio": _f(fe.at[eq, "ratio"]) if eq in fe.index else None,
+                     "bad_observed": int(fe.at[eq, "observed"]) if eq in fe.index else None,
+                     "mean": _f(have.loc[have["equip"] == eq, "y"].mean())})
+    return {"available": True, "cut": cut, "n_bars": int(len(have)), "n_ng": n_ng, "n_equipments": int(have["equip"].nunique()),
+            "mean": _f(have["y"].mean()), "tau2": _f(e["tau2"].iloc[0]) if len(e) else None,
+            "effects": rows,
+            "funnel": {"rate": f["rate"], "n": f["n"], "limits": f["limits"],
+                       "points": [{"equip": eq, "n": int(r["n"]), "ratio": _f(r["ratio"])} for eq, r in fe.iterrows()]},
+            "grid": {"models": sorted(g["model"].unique().tolist()), "cells": [{"model": r.model, "equip": r.equip, "mean": _f(r.mean), "n": int(r.n)} for r in g.itertuples()]},
+            "variance": cp.variance_shares(have), "factors": rank,
+            "summary": _summary(cp.variance_shares(have), rank, rows)}
+
+
+def diagnose(eq: str, cut: str = "C") -> dict:
+    return store.memo(("compare-equip", eq, cut, store.key), lambda: _diagnose(eq, cut))
+
+
+def _diagnose(eq: str, cut: str) -> dict:
+    d = frame()
+    have = d.dropna(subset=["y"]) if len(d) else d
+    if have.empty or eq not in set(have["equip"]):
+        return {"equip": eq, "available": False, "note": "이 설비에 최종 MARGIN 이 있는 bar 가 없습니다"}
+    facs = [k for k in FACTOR_KO if k in have and have[k].notna().any()]
+    prof = cp.factor_profile(have, facs, eq)
+    for p in prof:
+        p["name"] = FACTOR_KO[p["factor"]]
+    mine = have[have["equip"] == eq]
+    var = cp.variance_shares(mine.assign(equip=mine["roll"]))  # within the equipment: model · roll · bar (equipment ≡ roll here)
+    var = {"model": var.get("model"), "roll": var.get("equipment"), "bar": (var.get("roll") or 0) + (var.get("bar") or 0)} if var else {}
+    bf = store.bf
+    dec = bf.loc[(bf["equip_id"].astype(str) == eq) & (bf["status"] == "valid"), "margin_decisive"] if "margin_decisive" in bf else pd.Series(dtype=str)
+    cams = dec.dropna().astype(str).str.split("·").str[0].value_counts()
+    eff = next((r for r in compare(cut)["effects"] if r["equip"] == eq), None)
+    sig = [p for p in prof if p["ci_lo"] > 0][:3]
+    parts = []
+    if eff and eff["cls"] in ("문제", "우수"):
+        parts.append(f"모델 구성을 맞춘 뒤 MARGIN 이 전체보다 {eff['raw']:+.1f} %p ({eff['cls']})")
+    elif eff:
+        parts.append("모델 구성을 맞추면 전체와 뚜렷한 차이 없음" if eff["cls"] == "보통" else "자료 부족 — bar 50개·롤 5개 이상에서 판정")
+    if sig:
+        parts.append("더 소모하는 요인: " + ", ".join(f"{p['name']} +{p['diff_pp']:.1f} %p" for p in sig))
+    if len(cams) and cams.iloc[0] / cams.sum() >= 0.5 and cams.sum() >= 10:
+        parts.append(f"결정 카메라가 {cams.index[0]} 에 몰림 ({cams.iloc[0]}/{cams.sum()}) — 그 모서리 점검 후보")
+    return {"equip": eq, "available": True, "effect": eff, "profile": prof, "variance": var,
+            "cameras": [{"cam": k, "n": int(v)} for k, v in cams.items()], "n_bars": int(len(mine)),
+            "conclusion": " · ".join(parts) or "유의한 차이 없음"}
+
+
+def _summary(var: dict, rank: list[dict], rows: list[dict]) -> str:
+    """D2: the top summary line — what varies most and which factors use the margin."""
+    if not var:
+        return ""
+    names = {"model": "모델", "equipment": "설비", "roll": "롤", "bar": "bar"}
+    top = sorted(var.items(), key=lambda kv: -kv[1])
+    bad = [r["equip"] for r in rows if r["cls"] == "문제"]
+    s = "MARGIN 변동: " + " · ".join(f"{names[k]} {v * 100:.0f} %" for k, v in top)
+    if rank:
+        s += " — 마진 소모 상위: " + ", ".join(f"{x['name']} {x['mean_pp']:.1f} %p" for x in rank[:3])
+    s += f" — 문제 설비 {len(bad)}대" + (f" ({', '.join(bad[:5])})" if bad else "")
+    return s
+
+
+def _f(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(v, 6) if np.isfinite(v) else None

@@ -19,6 +19,7 @@ import { useAppNav, withSticky } from '../../lib/nav';
 import { decodePick, encodePick, type PickItem, pickGroups, rollHref, saveLastPick } from '../../lib/pick';
 import { useUI } from '../../store';
 import { Minimap } from './Minimap';
+import { CompareView } from './CompareView';
 import { RollBar } from './RollBar';
 import { barAt, buildRows, DEFAULT_SORT, type Density, ms, ROW_PX, SORTS, type SortKey, TICK_PX, windowRows } from './rows';
 import { GradeDistBar, GradeLegend } from '../../components/GradeLegend';
@@ -52,7 +53,42 @@ const MARK_FLUSH_MS = 80; // bar marks that came meanwhile are drawn together
 interface Picked { equip: string; roll: TimelineRoll }
 const same = (a: PickItem, b: PickItem) => a.equip === b.equip && a.product === b.product && a.roll === b.roll;
 
+/** ② [타임라인 | 설비 비교] (PLAN 3.3): the compare view reads only its own answer (the timeline's data is not loaded). */
 export default function TimelineView() {
+  const [sp] = useSearchParams();
+  return sp.get('view') === 'compare' ? <CompareScreen /> : <TimelineScreen />;
+}
+
+function ViewSwitch() {
+  const [sp, setSp] = useSearchParams();
+  const v = sp.get('view') === 'compare' ? 'compare' : 'timeline';
+  const go = (k: string) => { const n = new URLSearchParams(sp); if (k === 'timeline') n.delete('view'); else n.set('view', k); setSp(n); };
+  return (
+    <span className="seg" role="group" aria-label="② 보기" data-testid="tl-view">
+      <button type="button" className={v === 'timeline' ? 'on' : ''} data-testid="tl-view-timeline" onClick={() => go('timeline')}>타임라인</button>
+      <button type="button" className={v === 'compare' ? 'on' : ''} data-testid="tl-view-compare" onClick={() => go('compare')}>설비 비교</button>
+    </span>
+  );
+}
+
+function CompareScreen() {
+  const [sp, setSp] = useSearchParams();
+  const cut: Cut = pickCut(sp.get('cut'));
+  return (
+    <Shell crumbs={<span className="muted">② 적층 설비 보기 — 설비 비교</span>}>
+      <div className="row" style={{ gap: 8, marginBottom: 8 }}>
+        <ViewSwitch />
+        <span className="seg" role="group" aria-label="등급 기준">
+          {(['B', 'C'] as const).map((c) => (
+            <button key={c} type="button" className={cut === c ? 'on' : ''} onClick={() => { const n = new URLSearchParams(sp); n.set('cut', c); setSp(n); }}>{c} 이하</button>))}
+        </span>
+      </div>
+      <CompareView cut={cut} />
+    </Shell>
+  );
+}
+
+function TimelineScreen() {
   const [sp, setSp] = useSearchParams();
   const nav = useAppNav();
   const metric = pickMetric(sp.get('metric'), 'r2r.metric.tl', METRIC_KEYS);
@@ -291,6 +327,7 @@ export default function TimelineView() {
         <div className="tl-page">
           <section className="panel tl-main" aria-label="적층 설비 타임라인">
             <div className="row">
+              <ViewSwitch />
               <span className="panel-title">설비별 롤 타임라인</span>
               <AnalysisBadges screen="timeline" className="chip" />
               <GradeLegend />
