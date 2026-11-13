@@ -304,7 +304,8 @@ class Store:
             # PLAN P2 · approval #2 #3: recompute / convert to storage 3 / summary tables in the worker process, then
             # only the bar tables in memory; a conversion skipped (disk) or failed opens the dataset the old way
             try:
-                ready = summary.prepare(path, self.settings.meta_dir, self.settings.n_workers)
+                ready = {"storage": dataset.STORAGE} if summary.ready(path, meta) else \
+                    summary.prepare(path, self.settings.meta_dir, self.settings.n_workers)
             except Exception as e:  # noqa: BLE001
                 LOG.warning("dataset %s: storage conversion failed, opened as before: %s: %s", ds_id, type(e).__name__, e)
                 ready = {"storage": None, "notice": f"저장 형식 변환에 실패해 이전 형식으로 엽니다 ({type(e).__name__}: {e})"}

@@ -191,6 +191,17 @@ def _reset_pool() -> None:
         ex.shutdown(wait=False, cancel_futures=True)
 
 
+def ready(path: Path, meta) -> bool:
+    """Nothing to prepare (checked here, no worker process): storage 3, this engine, summary tables that match."""
+    try:
+        info = json.loads((Path(path) / "dataset.json").read_text(encoding="utf-8"))
+        meta_s = json.loads((Path(path) / META).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return (info.get("storage") == dataset.STORAGE and info.get("cache_key") == dataset.engine_key(meta, info["format"])
+            and {k: meta_s.get(k) for k in signature(info)} == signature(info))
+
+
 def prepare(path: Path, meta_dir: Path, n_workers: int | None) -> dict:
     """prepare_at in the worker process (waits for it, at most PREPARE_TIMEOUT_S: then the worker is replaced and
     the caller opens the dataset the old way)."""

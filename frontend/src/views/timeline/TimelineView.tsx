@@ -46,6 +46,7 @@ const tiltDir = (metric: string, v: number | null) => (/_(MD|CD)$/.test(metric) 
 const MINUTE_STEPS = [10, 15, 30, 60, 120, 180, 360, 720];
 const MARK_MIN_PX = 2; // PLAN P3: below this per bar, roll colours only
 const MARK_CHUNK = 20; // equipments per bar-marks request
+const MARK_FLUSH_MS = 80; // bar marks that came meanwhile are drawn together
 
 interface Picked { equip: string; roll: TimelineRoll }
 const same = (a: PickItem, b: PickItem) => a.equip === b.equip && a.product === b.product && a.roll === b.roll;
@@ -206,6 +207,16 @@ export default function TimelineView() {
     if (!base || !fine) return;
     let alive = true;
     const have = new Set<string>(marksRef.current.keys());
+    // the answers are put on screen together every MARK_FLUSH_MS (one render of 155 rows per answer kept the
+    // browser from painting until all had come)
+    const pending: TimelineEquipment[] = [];
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const flush = () => {
+      timer = null;
+      if (!alive || !pending.length) return;
+      const got = pending.splice(0);
+      setMarks((m) => { const n = new Map(m); got.forEach((e) => n.set(e.equip_id, e)); return n; });
+    };
     (async () => {
       for (;;) {
         const all = [...inView.current, ...order.current, ...base.equipments.map((e) => e.equip_id)];
@@ -214,10 +225,11 @@ export default function TimelineView() {
         next.forEach((e) => have.add(e));
         const part = await api.timeline(metric, 'bar', next).catch(() => null);
         if (!alive || !part) return;
-        setMarks((m) => { const n = new Map(m); part.equipments.forEach((e) => n.set(e.equip_id, e)); return n; });
+        pending.push(...part.equipments);
+        if (!timer) timer = setTimeout(flush, MARK_FLUSH_MS);
       }
-    })();
-    return () => { alive = false; };
+    })().finally(() => { if (alive) flush(); });
+    return () => { alive = false; if (timer) clearTimeout(timer); };
   }, [base, fine, metric]);
   const nMarked = marks.size, nAll = base?.equipments.length ?? 0;
   const fullH = rows.length * rowH;
