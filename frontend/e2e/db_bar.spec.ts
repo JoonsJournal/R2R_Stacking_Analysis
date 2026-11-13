@@ -4,6 +4,9 @@
 // PageUp · PageDown walk the roll keeping the layer and the settings; the layer detail has GRADE · MARGIN and a
 // camera table (actual · Datum · d · margin rates); the coordinate modes switch the emphasised columns.
 import { type APIRequestContext, expect, test } from '@playwright/test';
+import { heatmapFirst } from './util';
+
+heatmapFirst();
 
 async function loadDay1(request: APIRequestContext): Promise<string | null> {
   const sites = (await (await request.get('/api/sites')).json()) as { sites: unknown[] };

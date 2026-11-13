@@ -2,6 +2,9 @@
 // (badges, parity view, coordinate mode, colour range), and the same bar shows the same number in the ③
 // matrix cell tooltip and on the ④ card (one stored value, Datum N = 20). Fixture: scripts/e2e_fixture.py.
 import { expect, type Page, test } from '@playwright/test';
+import { heatmapFirst } from './util';
+
+heatmapFirst();
 
 async function settled(page: Page) {
   await expect(page.getByText(/불러오는 중/)).toHaveCount(0, { timeout: 15_000 });

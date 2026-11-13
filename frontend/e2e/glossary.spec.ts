@@ -1,6 +1,9 @@
 // docs/GLOSSARY.md on the screens (4단계): ① ② ③ ④ — the visible text and every tooltip — use none of the
 // forbidden words. Fixture: scripts/e2e_fixture.py (file dataset E2E).
 import { expect, type Page, test } from '@playwright/test';
+import { heatmapFirst } from './util';
+
+heatmapFirst();
 
 const FORBIDDEN: RegExp[] = [/품번/, /장비/, /호기/, /레이어/, /A층|B층/, /기존 기준/, /\bR0\b/, /비활성/, /적층 중(?!단)/, /진행 중 구간/,
   /잘린 롤/, /잘린 bar/, /기준값/, /탐색 N/, /계산 E/, /bar 중앙값/,

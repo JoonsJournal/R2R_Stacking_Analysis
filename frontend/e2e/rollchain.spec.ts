@@ -4,7 +4,9 @@
 // B-or-worse cells in their main group's colour (grades given here — the server side is test_consistency (g));
 // the 원인 indices on ② ③; a cell opens ④ with the event band asked. The numbers: backend tests.
 import { expect, type Page, test } from '@playwright/test';
-import { watch } from './util';
+import { watch, heatmapFirst } from './util';
+
+heatmapFirst();
 
 const GR = ['A', 'B', 'C', 'D'] as const;
 const GROUPS = ['group_trend', 'group_jitter', null] as const;
@@ -52,7 +54,7 @@ test('L1: matrix | summary, the divider, the analysis panel, then the comparison
 
 test('analysis tabs in the plan order; the last tab comes back; the quality chain lines up with the roll', async ({ page }) => {
   await page.goto('/roll/E2E');
-  await expect(page.getByTestId('roll-lower').getByRole('tab')).toHaveText(['층 히트맵', '품질 사슬', '마진·Grade', '풀링 추세']);
+  await expect(page.getByTestId('roll-lower').getByRole('tab')).toHaveText(['FP 연속 차트', '층 히트맵', '품질 사슬', '마진·Grade', '풀링 추세']);
   await page.getByTestId('tab-chain').click();
   await expect(page).toHaveURL(/tab=chain/);
   const chain = page.getByTestId('quality-chain');

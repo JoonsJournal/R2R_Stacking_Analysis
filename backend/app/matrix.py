@@ -325,6 +325,19 @@ def roll_source(g: pd.DataFrame) -> str:
 
 def matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timestamp | None = None,
            t_to: pd.Timestamp | None = None, only_rolls: set[str] | None = None) -> dict:
+    """The whole answer is kept per dataset (P9: a repeated ③ request costs nothing while a load runs); the
+    settings and the roll overrides are part of the key."""
+    cfg = settings()
+    ov = store.data.rolls_override if store.data is not None else {}
+    key = ("matrix", eq, product, metric, col_mode, t_from, t_to, tuple(sorted(only_rolls or ())),
+           json.dumps(cfg, sort_keys=True, default=str), json.dumps(ov, sort_keys=True, default=str),
+           json.dumps(dataset.loader_settings(), sort_keys=True, default=str), store.nominal_for(product).pattern_pitch_mm,
+           json.dumps(indices.thresholds(), sort_keys=True, default=str), store.key)
+    return store.memo(key, lambda: _matrix(eq, product, metric, col_mode, t_from, t_to, only_rolls))
+
+
+def _matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timestamp | None,
+            t_to: pd.Timestamp | None, only_rolls: set[str] | None) -> dict:
     cfg = settings()
     spec = MATRIX_METRICS[metric]
     tab = cell_table(eq, product, metric, col_mode)

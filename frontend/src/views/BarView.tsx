@@ -138,6 +138,13 @@ export default function BarView() {
     let i = z.indexOf(want);
     if (i < 0 && z.length && Number.isFinite(want)) i = z.reduce((b, v, j) => (Math.abs(v - want) < Math.abs(z[b] - want) ? j : b), 0);
     if (i >= 0) ui.set({ selectedLayer: i });
+    // ?range=a-b (③ FP run chart's selection): the layer range mode over those layers
+    const rm = /^(\d+)-(\d+)$/.exec(sp.get('range') ?? '');
+    if (rm && z.length) {
+      const near = (v: number) => z.reduce((b, x, j) => (Math.abs(x - v) < Math.abs(z[b] - v) ? j : b), 0);
+      const a = near(Number(rm[1])), b = near(Number(rm[2]));
+      ui.set({ sectionMode: 'range', layerRange: [Math.min(a, b), Math.max(a, b)] });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail, wantLayer]);
   // parity view (D2 2.8): the shown layers; a hidden selected layer moves to the nearest shown one (a tie: the lower)

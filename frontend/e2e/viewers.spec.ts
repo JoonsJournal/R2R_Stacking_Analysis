@@ -3,6 +3,9 @@
 // with [다시 시도] instead of an endless "불러오는 중…". Fixture: scripts/e2e_fixture.py ('e2e' =
 // default with E2E/P1, 'e2e-b' with E2F/P2).
 import { type APIRequestContext, type Browser, expect, type Page, test } from '@playwright/test';
+import { heatmapFirst } from './util';
+
+heatmapFirst();
 
 async function ids(request: APIRequestContext) {
   const list = await (await request.get('/api/datasets')).json() as { id: string; name: string; default: boolean }[];

@@ -3,7 +3,9 @@
 // after following to another equipment and its way back, an address with values wins, [처음 상태로], ② keeps its zoom,
 // a reload keeps all of it (this browser tab). The address logic itself: src/lib/viewState.test.ts.
 import { expect, type Page, test } from '@playwright/test';
-import { settled, watch } from './util';
+import { settled, watch, heatmapFirst } from './util';
+
+heatmapFirst();
 
 async function openACell(page: Page) {
   const cv = page.getByTestId('mx-main');

@@ -608,6 +608,50 @@ def timeline(metric: str = "Tilt", detail: str = "bar", eqs: str | None = None):
     return agg.timeline(metric, detail=detail, eqs=[e for e in eqs.split(",") if e] if eqs else None)
 
 
+@data.get("/equipments/{eq}/fp-run")
+def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True, layers: str | None = None,
+           ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None):
+    """PLAN R (roll 2장): the roll FP run chart — every camera × axis of the chosen rolls' bars joined end to end, the
+    moving average per bar and parity, each bar's Datum (± SD) and slope; thinned to max_points columns, a window
+    x0-x1 at full detail. Only these rolls' bars are read."""
+    from . import fprun
+    if value not in ("actual", "raw", "rel"):
+        raise HTTPException(422, "value must be actual, raw or rel")
+    if not 5 <= ma <= 201:
+        raise HTTPException(422, "ma must be 5…201")
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
+    try:
+        return fprun.fp_run(eq, _product(eq, product), rl, value, ng, layers, ma | 1, max(200, max_points), x0, x1, store.key)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@data.get("/equipments/{eq}/fp-run.xlsx")
+def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True,
+                layers: str | None = None, ma: int = 31):
+    """PLAN R13: the run chart's values as xlsx — roll, bar, layer, parity, camera, X, Y and their moving averages,
+    one row per bar × layer × camera (full detail, names as text)."""
+    from fastapi.responses import Response
+
+    from . import xlsx
+    r = fp_run(eq, rolls, product, value, ng, layers, ma, 10**9)
+    cams = sorted({s["cam"] for s in r["series"]}, key=[s["cam"] for s in r["series"]].index)
+    by = {(s["cam"], s["axis"]): s for s in r["series"]}
+    lo = r["layer_of"]
+    head = ["롤", "bar", "층", "홀짝", "NG", "카메라", "X", "Y", "X 이동평균", "Y 이동평균"]
+    rows = []
+    for i in range(len(lo["bar"])):
+        b = r["bars"][lo["bar"][i]]
+        for cam in cams:
+            sx, sy = by.get((cam, "x")), by.get((cam, "y"))
+            rows.append([b["roll_id"], b["label"], lo["layer"][i], "홀" if lo["odd"][i] else "짝", "NG" if b["ng"] else "", cam,
+                         sx["v"][i] if sx else None, sy["v"][i] if sy else None, sx["ma"][i] if sx else None, sy["ma"][i] if sy else None])
+    return Response(xlsx.write(head, rows, "FP"), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="FP_run_{eq}.xlsx"'})
+
+
 @data.get("/equipments/{eq}/roll_layers")
 def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE,
                 ref: str = REF, n: int | None = REF_N):

@@ -3,6 +3,9 @@
 // the parity view keeps every layer (the other parity dimmed) with that parity's indices; badges from the
 // settings. Fixture: scripts/e2e_fixture.py (E2E, 120 layers).
 import { expect, test } from '@playwright/test';
+import { heatmapFirst } from './util';
+
+heatmapFirst();
 
 const BAR = '/bar/u/E2E|P1|20261023T080000|Bar1|S1';
 

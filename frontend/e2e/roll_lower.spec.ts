@@ -6,8 +6,10 @@ import { expect, type Page, test } from '@playwright/test';
 
 async function lower(page: Page) {
   await expect(page.getByTestId('roll-lower')).toBeVisible();
+  await expect(page.getByTestId('fprun-chart').first()).toBeVisible(); // the first tab: FP 연속 차트 (rc4)
+  await page.getByTestId('tab-layers').click();
   await expect(page.getByTestId('layer-heatmaps')).toBeVisible();
-  await page.getByTestId('tab-pooled').click(); // the analysis panel's tabs (L1): 층 히트맵 · 품질 사슬 · 풀링 추세
+  await page.getByTestId('tab-pooled').click(); // the analysis panel's tabs (L1): FP 연속 차트 · 층 히트맵 · 품질 사슬 · 풀링 추세
   await expect(page.getByTestId('roll-lower')).toBeVisible();
   await page.getByTestId('tab-layers').click();
   await expect(page.getByTestId('layer-heatmaps')).toBeVisible();

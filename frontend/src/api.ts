@@ -367,6 +367,19 @@ export interface FpCam {
   dx?: (number | null)[]; dy?: (number | null)[]; ax?: (number | null)[]; ay?: (number | null)[]; raw_dx?: (number | null)[]; raw_dy?: (number | null)[];
 }
 export interface FpSeries { value: string; layers: number[]; parity: number[]; time: (string | null)[] | null; grade: (string | null)[] | null; variant: string; datum_layers: [number, number]; cams: FpCam[] }
+/** PLAN R (roll 2장): the roll FP run chart (GET /equipments/{eq}/fp-run). Values per column of the joined axis; when
+ *  thinned (step > 1) lo / hi per column instead of v. */
+export interface FpRunBar { uid: string; label: string; roll_id: string; i0: number; i1: number; ng: boolean; restart: boolean; n_layers: number; gap_before_min: number | null }
+export interface FpRunSeries {
+  cam: string; axis: 'x' | 'y'; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[];
+  datum: { bar: number; odd: number | null; even: number | null; sd: number | null }[];
+  slope: { bar: number; slope_um_per_100: number | null; sd: number | null }[];
+}
+export interface FpRun {
+  equip_id: string; product: string; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number;
+  x: number; window: [number, number]; step: number; bars: FpRunBar[]; hidden_ng: number; missing_range: number;
+  series: FpRunSeries[]; layer_of: { bar: number[]; layer: number[]; odd: boolean[] };
+}
 /** PLAN B5: a decisive layer (GET /bars/u/{uid}/decisive). */
 export interface DecisiveLayer { layer: number; kind: 'overlap' | 'margin' | 'tilt' | 'bow'; side?: string; drop_pp?: number; final?: boolean; influence?: number }
 /** PLAN B9: an index card's conclusion (GET /bars/u/{uid}/story). */
@@ -547,6 +560,10 @@ export const api = {
   segments: (uid: string) => get<BarSegments>(`/bars/u/${encodeURIComponent(uid)}/segments`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
   results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
+  fpRun: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; max_points: number; x0?: number | null; x1?: number | null }) =>
+    get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, max_points: p.max_points, x0: p.x0, x1: p.x1 })}`),
+  fpRunXlsxUrl: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number }) =>
+    `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma })}`)}`,
   fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw') => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value })}`),
   fpXlsxUrl: (uid: string) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx`)}`,
   story: (uid: string, index: string) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index })}`),

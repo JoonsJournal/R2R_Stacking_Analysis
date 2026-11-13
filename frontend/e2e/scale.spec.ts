@@ -4,7 +4,9 @@
 // Every step: no console error, no 4xx / 5xx, no loading text left.
 import { expect, type Page, type Route, test } from '@playwright/test';
 import { SCALE, scaleTimeline } from './fixtures/scale';
-import { settled, watch } from './util';
+import { settled, watch, heatmapFirst } from './util';
+
+heatmapFirst();
 
 const tl = scaleTimeline();
 

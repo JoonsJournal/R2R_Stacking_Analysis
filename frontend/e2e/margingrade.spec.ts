@@ -3,7 +3,9 @@
 // fixture has no company margin — the numbers are backend test_margin_grade / test_consistency (h)); the layer
 // heatmap draws the grade-change layers as lines (given drops); ② quality → ③ opens this tab.
 import { expect, test } from '@playwright/test';
-import { watch } from './util';
+import { watch, heatmapFirst } from './util';
+
+heatmapFirst();
 
 const ANSWER = {
   equip_id: 'E2E', product: 'P1', metric: 'Tilt', metric_label: 'Tilt 크기 |g|', unit: 'µm/100층', rolls: ['R1'], n_bars: 6, n_worse: 3,

@@ -2,6 +2,9 @@
 // outline), steps go over them, [나머지 층 흐리게 겹치기] brings the others back faint; the profiles draw that
 // parity's points; the ③ layer heatmap redraws with only those rows. Fixture: scripts/e2e_fixture.py (120 layers).
 import { expect, type Page, test } from '@playwright/test';
+import { heatmapFirst } from './util';
+
+heatmapFirst();
 
 const BAR = '/bar/u/E2E|P1|20261023T080000|Bar1|S1';
 

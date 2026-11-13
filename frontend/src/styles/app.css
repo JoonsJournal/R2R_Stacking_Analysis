@@ -261,7 +261,7 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 .load-error .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--text); word-break: break-all; }
 .load-error .muted { flex-basis: 100%; }
 .toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 50; max-width: 420px; }
-.toast { background: var(--panel, #fff); border: 1px solid var(--border); border-left: 4px solid var(--st-warning); border-radius: 6px; padding: 8px 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); font-size: 13px; display: flex; gap: 8px; align-items: flex-start; }
+.toast { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--st-warning); border-radius: 6px; padding: 8px 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); font-size: 13px; display: flex; gap: 8px; align-items: flex-start; }
 .confirm-back { position: fixed; inset: 0; background: rgba(20, 24, 30, .35); display: flex; align-items: center; justify-content: center; z-index: 70; }
 .confirm { background: var(--panel); border-radius: 8px; padding: 16px 20px; min-width: 340px; max-width: 520px; box-shadow: 0 8px 32px rgba(0,0,0,.2); display: flex; flex-direction: column; gap: 12px; }
 .confirm .warn-line { color: var(--st-warning); font-weight: 600; }
@@ -416,3 +416,12 @@ table.cam-tbl .dim { color: var(--muted); }
 .fp-all { flex: 1; min-width: 0; overflow-x: auto; }
 
 .cam-chip-wrap { display: inline-flex; align-items: center; }
+
+/* ③ 롤 FP 연속 차트 (rc4 roll 2) */
+.fprun { display: flex; flex-direction: column; gap: 6px; }
+.fprun-chart { display: grid; grid-template-columns: 64px 1fr; align-items: start; border-top: 1px solid var(--border); }
+.fprun-label { padding: 4px 4px 0 0; line-height: 1.25; }
+.fprun-label .muted { display: block; font-size: 10px; }
+.fprun-head { margin-left: 64px; display: block; }
+.fprun-balloon, .fprun-card { position: absolute; z-index: 5; margin-left: 64px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;
+  background: var(--panel); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); border-radius: 6px; }

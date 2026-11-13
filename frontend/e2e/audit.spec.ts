@@ -2,7 +2,9 @@
 // failed API request (4xx/5xx) or a loading text left behind; a deleted / reloaded dataset updates the
 // screens at once; switching bars keeps scale · reference · MA · view and the layer number.
 import { type APIRequestContext, expect, test } from '@playwright/test';
-import { settled, watch } from './util';
+import { settled, watch, heatmapFirst } from './util';
+
+heatmapFirst();
 
 const COMBOS = [
   '',

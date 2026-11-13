@@ -119,3 +119,43 @@ def test_api_fp_series_and_xlsx(client):
     rows = xlsx.read_back(r.content)
     assert rows[0][:5] == ["층", "시각", "홀짝", "등급", "카메라"] and len(rows) == 1 + n * len(raw["cams"])
     assert rows[1][4] == raw["cams"][0]["cam"]
+
+
+def test_api_fp_run(client):
+    """PLAN roll 2 (R1 ~ R13): the rolls' bars joined in time order, one column per layer; the moving average never
+    crosses a bar; the raw values equal ④'s fp-series; a stitch range keeps only those layers; a window is asked
+    again at full detail and a long run is thinned to min / max."""
+    c, ds = client
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll = bars[0]["roll_id"]
+    prod = bars[0]["product"]
+    q = f"product={prod}&rolls={roll}&dataset={ds}"
+    r = c.get(f"/equipments/EQA/fp-run?{q}&value=raw").json()
+    b = r["bars"]
+    assert b and b[0]["i0"] == 0 and all(x["i1"] == y["i0"] for x, y in zip(b, b[1:])) and b[-1]["i1"] == r["x"]
+    assert r["step"] == 1 and len(r["layer_of"]["bar"]) == r["x"] and len(r["series"]) >= 8
+    s0 = r["series"][0]
+    one = c.get(f"/bars/u/{b[0]['uid']}/fp-series?value=raw&dataset={ds}").json()
+    cam = next(x for x in one["cams"] if x["cam"] == s0["cam"])
+    got = s0["v"][b[0]["i0"]:b[0]["i1"]]
+    want = cam["ax" if s0["axis"] == "x" else "ay"]
+    assert len(got) == len(want) and all(g is None or w is None or abs(g - w) < 2e-3 for g, w in zip(got, want))
+    # the stitch range: layers 1 … 20 only, the same number of bars
+    st = c.get(f"/equipments/EQA/fp-run?{q}&layers=1-20").json()
+    assert set(st["layer_of"]["layer"]) <= set(range(1, 21)) and len(st["bars"]) == len(b)
+    pct = c.get(f"/equipments/EQA/fp-run?{q}&layers=40-60%25").json()
+    assert pct["x"] < r["x"]
+    # thinned: min ≤ max per column; a window at full detail
+    th = c.get(f"/equipments/EQA/fp-run?{q}&max_points=200").json()
+    if th["step"] > 1:
+        s = th["series"][0]
+        assert all(lo is None or hi is None or lo <= hi for lo, hi in zip(s["lo"], s["hi"]))
+    w = c.get(f"/equipments/EQA/fp-run?{q}&x0=10&x1=60").json()
+    assert w["window"] == [10, 60] and w["step"] == 1 and len(w["series"][0]["v"]) == 50
+    assert c.get(f"/equipments/EQA/fp-run?{q}&value=nope").status_code == 422
+    assert c.get(f"/equipments/EQA/fp-run?{q}&layers=abc").status_code == 422
+    from app import xlsx
+    x = c.get(f"/equipments/EQA/fp-run.xlsx?{q}")
+    assert x.status_code == 200
+    rows = xlsx.read_back(x.content)
+    assert rows[0][:6] == ["롤", "bar", "층", "홀짝", "NG", "카메라"] and len(rows) == 1 + r["x"] * len({s["cam"] for s in r["series"]})

@@ -3,6 +3,9 @@
 // shows the CSV values, draws the 3D stack at each camera Datum and the t(z) columns as the actual centre;
 // the indices never change with the mode.
 import { expect, test } from '@playwright/test';
+import { heatmapFirst } from './util';
+
+heatmapFirst();
 
 const BAR = '/bar/u/E2E|P1|20261023T080000|Bar1|S1';
 

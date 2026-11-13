@@ -187,16 +187,21 @@ def test_screens_of_another_dataset_stay_fast_while_a_day_loads(day):
         job = c.post("/sites/test/load", json={**DAY, "new_dataset": True}).json()["job_id"]
         done = threading.Event()
 
+        stage = ["?"]
+
         def watch():
-            while c.get(f"/load/{job}").json()["status"] in ("running", "queued"):
-                time.sleep(0.5)
+            while (j := c.get(f"/load/{job}").json())["status"] in ("running", "queued"):
+                stage[0] = str(j.get("stage") or j.get("phase") or "?")
+                time.sleep(0.2)
             done.set()
         threading.Thread(target=watch, daemon=True).start()
         took = []
         while not done.is_set():
             for u in urls:
-                took.append(_t(c, u)[0])
+                st = stage[0]
+                took.append((_t(c, u)[0], f'{u.split("?")[0]}@{st}'))
             time.sleep(0.5)
     took.sort()
-    print(f"\nduring a day load: {len(took)} requests, median {took[len(took) // 2]:.3f} s, max {took[-1]:.3f} s")
-    assert took and took[-1] <= 1.0
+    print(f"\nduring a day load: {len(took)} requests, median {took[len(took) // 2][0]:.3f} s, max {took[-1][0]:.3f} s"
+          f" (slowest: {', '.join(f'{u} {t:.2f}' for t, u in took[-3:])})")
+    assert took and took[-1][0] <= 1.0

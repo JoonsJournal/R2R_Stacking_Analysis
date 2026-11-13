@@ -1,6 +1,9 @@
 // ① DB load against the seeded test SQL Server (make db-up && make db-seed; skipped when it is not
 // running): site status, catalogue, presets, preview, load with transfer progress → a site dataset.
 import { expect, type Page, test } from '@playwright/test';
+import { heatmapFirst } from './util';
+
+heatmapFirst();
 
 // a failing step must not leave its dataset behind as everybody's default
 test.afterEach(async ({ request }) => {

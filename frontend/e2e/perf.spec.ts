@@ -6,6 +6,9 @@
 // Times are taken in the page (requestAnimationFrame, from the navigation or the click): Playwright's own waiting
 // adds its polling delay.
 import { expect, type Page, test } from '@playwright/test';
+import { heatmapFirst } from './util';
+
+heatmapFirst();
 
 const WEB = process.env.PERF_WEB;
 const { PERF_DS: DS, PERF_EQ: EQ, PERF_PRODUCT: PR, PERF_ROLLS: ROLLS, PERF_UID: UID } = process.env;

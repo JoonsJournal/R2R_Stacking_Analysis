@@ -5,7 +5,9 @@
 // an earlier choice remembered, the shape indices as before; rc3: ② [최종 등급 | 층 등급 띠] (H13), [B | C] (H14),
 // 경사 MD·CD 성분 (H15).
 import { expect, type Page, test } from '@playwright/test';
-import { watch } from './util';
+import { watch, heatmapFirst } from './util';
+
+heatmapFirst();
 
 const GR = ['A', 'B', 'C', 'D', null] as const;
 type G = 'A' | 'B' | 'C' | 'D' | 'E';

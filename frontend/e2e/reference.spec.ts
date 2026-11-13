@@ -5,6 +5,9 @@
 // saved dataset default — never changes an open screen.
 // Fixture: scripts/e2e_fixture.py (120 layers).
 import { type APIRequestContext, type Browser, expect, type Page, test } from '@playwright/test';
+import { heatmapFirst } from './util';
+
+heatmapFirst();
 
 const BAR = '/bar/u/E2E|P1|20261023T080000|Bar1|S1';
 
