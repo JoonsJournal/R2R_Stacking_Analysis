@@ -107,9 +107,12 @@ test('② → ③ sections (fold, headers that fit) → ④ previous / next at c
   await settled(page);
   // a cell of the open section → ④ (bar 1 sits at the right end of a row), then 다음 / 이전
   // the server computes the section on its first request (no pre-aggregation since rc4 P0): click once it answers
+  let k = 0;
   await expect(async () => {
-    const cv = (await secs.nth(1).locator('canvas.mx-canvas').nth(3).boundingBox())!;
-    await page.mouse.click(cv.x + cv.width - 8, cv.y + 10);
+    const canvas = secs.nth(1).locator('canvas.mx-canvas').nth(3);
+    await canvas.scrollIntoViewIfNeeded();  // the tab switch below may have scrolled the page past it
+    const cv = (await canvas.boundingBox())!;
+    await page.mouse.click(cv.x + cv.width - 8 - 12 * (k++ % 6), cv.y + 10);  // a usable cell near the right end
     await expect(page).toHaveURL(/\/bar\/u\//, { timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
   await expect(page.getByTestId('bar-pos')).toContainText(/\d+\/\d+/);

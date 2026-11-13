@@ -1,0 +1,185 @@
+"""Summary tables of a dataset (PLAN 16차 P1, common 5.4): made once after a dataset is saved — the last step of a
+load or a recompute, "화면 준비" — in a worker process, and read by the screens instead of the layer tables.
+
+  bar_summary    one row per bar segment (uid): final grade, layer-grade shares, first drop, final MARGIN and the
+                 layer-grade bands (② 층 등급 띠) — what quality.bar_quality / bar_bands answered from every layer
+  roll_summary   one row per roll: the ② roll record (time span, counts, marks of its bars, grade distribution,
+                 main factor group, the roll mean of every index, mean layer-grade shares)
+  equip_summary  one row per equipment: models, roll / bar counts, grade distribution, B- / C-or-worse shares
+
+Same analysis core: the tables are made by the very functions the screens used before (quality.bar_quality_table,
+final_margins, layer_bands, aggregate.timeline_base), so the numbers cannot drift. A value that depends on a setting
+(the quality score: weights) is kept as its material (layer-grade shares) and finished per answer.
+
+The files sit in the dataset folder with summary.json = {version, id, updated, cache_key}. A save rewrites the
+folder (they are gone), a definition change bumps VERSION: either way they are made again — without recomputing
+the analysis. The dataset's own tables are not changed (stage B: files added only).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import multiprocessing
+import threading
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import pandas as pd
+
+from barshape import dataset
+
+from . import quality
+from .store import View, store
+
+LOG = logging.getLogger("r2r.api")
+
+VERSION = 2  # bump when a table's definition changes
+META = "summary.json"
+FILES = {"bar": "bar_summary.parquet", "roll": "roll_summary.parquet", "equip": "equip_summary.parquet"}
+BAR_COLS = ["final", "n", *[f"r_{g}" for g in quality.GRADES], "r_le_b", "r_le_c", "first_drop", "final_margin"]
+
+
+def signature(info: dict) -> dict:
+    return {"version": VERSION, "id": info.get("id"), "updated": info.get("updated"), "cache_key": info.get("cache_key")}
+
+
+# ---------------------------------------------------------------- make (worker process)
+
+def make(data: dataset.Data) -> dict[str, pd.DataFrame]:
+    """The three tables of a dataset in memory (the analysis core's functions on all of its layers)."""
+    v = View(data=data)  # no per-bar layer split: the tables are made from the frames
+    with store.using(v):
+        q = quality.bar_quality()  # computed from the layers (no summary yet)
+        bands = quality.bar_bands()
+        from . import aggregate  # noqa: PLC0415
+        from .main import _equipments  # noqa: PLC0415 (the /equipments answer, ③'s first request)
+        base = aggregate.timeline_base()
+        eqs = [e.model_dump(mode="json") for e in _equipments()] if len(data.bar_features) else []
+    bar = q.reindex(columns=BAR_COLS).copy()
+    bar.index.name = "uid"
+    bar["bands"] = [json.dumps(bands.get(str(u))) if bands.get(str(u)) is not None else None for u in bar.index]
+    for u in set(bands) - {str(x) for x in bar.index}:  # (a band always comes with a graded layer; kept safe)
+        bar.loc[u, "bands"] = json.dumps(bands[u])
+    bar = bar.reset_index()
+    rolls, equips = [], []
+    for e in base["equipments"]:
+        for r in e["rolls"]:
+            d = r["grade_dist"]
+            rolls.append({"equip_id": e["equip_id"], "product": r["product"], "roll_id": r["roll_id"], "start": r["start"],
+                          "end": r["end"], "n_bars": r["n_bars"], "n_ng": r["n_ng"], "p_le_b": d.get("p_le_b"),
+                          "p_le_c": d.get("p_le_c"), "main_group": r["main_group"], "rec": json.dumps(r, ensure_ascii=False)})
+        rec = {k: x for k, x in e.items() if k != "rolls"}
+        equips.append({"equip_id": e["equip_id"], "model": e["model"], "n_rolls": e["n_rolls"],
+                       "n_bars": int(sum(r["n_bars"] for r in e["rolls"])), "le_b": e["le_b"], "le_c": e["le_c"],
+                       "rec": json.dumps(rec, ensure_ascii=False)})
+    roll = pd.DataFrame(rolls, columns=["equip_id", "product", "roll_id", "start", "end", "n_bars", "n_ng", "p_le_b", "p_le_c",
+                                        "main_group", "rec"])
+    equip = pd.DataFrame(equips, columns=["equip_id", "model", "n_rolls", "n_bars", "le_b", "le_c", "rec"])
+    equip.attrs["base"] = json.dumps({"period": base["period"], "site": base["site"], "equipments": eqs}, ensure_ascii=False)
+    return {"bar": bar, "roll": roll, "equip": equip}
+
+
+def write(path: Path, info: dict, tables: dict[str, pd.DataFrame], seconds: float) -> None:
+    path = Path(path)
+    for k, f in FILES.items():
+        tmp = path / f".{f}.tmp"
+        tables[k].to_parquet(tmp, index=False)
+        tmp.replace(path / f)
+    meta = {**signature(info), "base": json.loads(tables["equip"].attrs.get("base") or "{}"), "seconds": round(seconds, 2)}
+    tmp = path / f".{META}.tmp"
+    tmp.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path / META)  # last: the tables are complete when this matches
+
+
+def build_at(path: str) -> float:
+    """Worker process entry: read the saved dataset, make and write its summary tables; seconds taken."""
+    t = time.perf_counter()
+    data = dataset.load(Path(path))
+    tables = make(data)
+    write(Path(path), data.info, tables, time.perf_counter() - t)
+    return time.perf_counter() - t
+
+
+# ---------------------------------------------------------------- read / ensure (server)
+
+def read(path: Path, info: dict) -> dict | None:
+    """The tables if they match the dataset as saved (signature), else None."""
+    path = Path(path)
+    try:
+        meta = json.loads((path / META).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if {k: meta.get(k) for k in signature(info)} != signature(info):
+        return None
+    try:
+        t = {k: pd.read_parquet(path / f) for k, f in FILES.items()}
+    except (OSError, ValueError):
+        return None
+    bar = t["bar"].set_index("uid")
+    bands = {str(u): json.loads(b) for u, b in zip(bar.index, bar["bands"]) if isinstance(b, str)}
+    return {"bar": bar[BAR_COLS], "bands": bands, "roll": t["roll"], "equip": t["equip"], "base": meta.get("base") or {},
+            "seconds": meta.get("seconds")}
+
+
+_POOL: ProcessPoolExecutor | None = None
+_POOL_LOCK = threading.Lock()
+
+
+def _pool() -> ProcessPoolExecutor:
+    """One worker process for the heavy screen preparation (approval #3: never a thread of the server, which
+    would compete with the screens' requests for the interpreter)."""
+    global _POOL
+    with _POOL_LOCK:
+        if _POOL is None:
+            _POOL = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+        return _POOL
+
+
+def build(path: Path) -> float:
+    """Make the tables of the saved dataset at `path` in the worker process (waits for it)."""
+    global _POOL
+    try:
+        return _pool().submit(build_at, str(path)).result()
+    except Exception:  # a broken pool (the worker died): one more try in a new one
+        with _POOL_LOCK:
+            _POOL = None
+        return _pool().submit(build_at, str(path)).result()
+
+
+def ensure(view: View, path: Path | None) -> float | None:
+    """Attach the summary tables to a View: read them, or make them first (worker process) when missing or stale.
+    Seconds spent making them (None = read as they were). A dataset not on disk (tests) gets none: the screens
+    then compute from the layers as before."""
+    if path is None or not (Path(path) / "dataset.json").exists():
+        view.summary = None
+        return None
+    s = read(path, view.data.info)
+    took = None
+    if s is None:
+        try:
+            took = build(path)
+        except Exception as e:  # noqa: BLE001 — the screens still work from the layers
+            LOG.warning("summary tables of %s not made: %s: %s", view.data.info.get("id"), type(e).__name__, e)
+            view.summary = None
+            return None
+        s = read(path, view.data.info)
+    view.summary = s
+    view.agg = {}
+    return took
+
+
+def timeline_base() -> dict | None:
+    """aggregate.timeline_base answered from the summary tables of the current dataset (None = it has none)."""
+    v = store.view
+    s = getattr(v, "summary", None) if v is not None else None
+    if not s:
+        return None
+    rolls: dict[str, list] = {}
+    for eq, rec in zip(s["roll"]["equip_id"], s["roll"]["rec"]):
+        rolls.setdefault(eq, []).append(json.loads(rec))
+    out = []
+    for eq, rec in zip(s["equip"]["equip_id"], s["equip"]["rec"]):
+        out.append({**json.loads(rec), "rolls": rolls.get(eq, [])})
+    return {"equipments": out, "period": s["base"].get("period"), "site": s["base"].get("site")}

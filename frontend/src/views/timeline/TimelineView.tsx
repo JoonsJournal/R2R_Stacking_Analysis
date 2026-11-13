@@ -5,7 +5,7 @@
 // click (several) → panel → [롤 보기로 비교] opens ③ with just those rolls.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { api, type TimelineRoll, useDatasetId } from '../../api';
+import { api, type TimelineEquipment, type TimelineRoll, useDatasetId } from '../../api';
 import { LoadState } from '../../components/LoadState';
 import { Shell } from '../../components/Shell';
 import { useAsync } from '../../hooks';
@@ -44,6 +44,8 @@ const hhmm = (s: string | number | null) => (s == null ? '-' : typeof s === 'num
 const tiltDir = (metric: string, v: number | null) => (/_(MD|CD)$/.test(metric) && v != null && v !== 0
   ? ` (${v > 0 ? '+' : '−'}${metric.endsWith('MD') ? 'MD' : 'CD'} 방향)` : '');
 const MINUTE_STEPS = [10, 15, 30, 60, 120, 180, 360, 720];
+const MARK_MIN_PX = 2; // PLAN P3: below this per bar, roll colours only
+const MARK_CHUNK = 20; // equipments per bar-marks request
 
 interface Picked { equip: string; roll: TimelineRoll }
 const same = (a: PickItem, b: PickItem) => a.equip === b.equip && a.product === b.product && a.roll === b.roll;
@@ -63,7 +65,12 @@ export default function TimelineView() {
   const rowH = ROW_PX[density];
   const ds = useDatasetId();
   const version = useUI((s) => s.dsVersion); // a merge into this dataset → refetch
-  const [tl, err, loading, retry] = useAsync(() => (ds ? api.timeline(metric) : new Promise<never>(() => {})), [metric, ds, version]);
+  // PLAN P3 · P4: the rows and roll colours first (detail=roll, every equipment), then the marks of the bars of
+  // the rows in view, 20 equipments a request, then the rest — the screen fills as they come
+  const [base, err, loading, retry] = useAsync(() => (ds ? api.timeline(metric, 'roll') : new Promise<never>(() => {})), [metric, ds, version]);
+  const [marks, setMarks] = useState<ReadonlyMap<string, TimelineEquipment>>(new Map());
+  useEffect(() => { setMarks(new Map()); }, [base]);
+  const tl = useMemo(() => (base ? { ...base, equipments: base.equipments.map((e) => marks.get(e.equip_id) ?? e) } : null), [base, marks]);
   const [hover, setHover] = useState<{ p: Picked; x: number; y: number; t: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   // the pick is the app's (store + this URL's ?pick= + the browser's last pick): ③ and the sidebar open the same rolls
@@ -181,6 +188,38 @@ export default function TimelineView() {
   }, [view, width]);
 
   const [i0, i1] = windowRows(vp.top, Math.max(0, vp.h - AXIS_H), rowH, rows.length);
+  // zoomed out (a bar under 2 px on average) the rolls keep their roll colour: no bar marks are asked for
+  const fine = useMemo(() => {
+    if (!base || !view) return false;
+    const per = base.equipments.flatMap((e) => e.rolls.filter((r) => r.n_bars > 0 && r.start && r.end)
+      .map((r) => (ms(r.end) - ms(r.start)) / r.n_bars)).sort((a, b) => a - b);
+    const mid = per.length ? per[Math.floor(per.length / 2)] : 0;
+    return (mid * width) / (view.t1 - view.t0) >= MARK_MIN_PX;
+  }, [base, view, width]);
+  const marksRef = useRef(marks);
+  marksRef.current = marks;
+  const inView = useRef<string[]>([]);
+  inView.current = rows.slice(i0, i1).flatMap((r) => (r.kind === 'equip' ? [r.equip] : []));
+  const order = useRef<string[]>([]);
+  order.current = rows.flatMap((r) => (r.kind === 'equip' ? [r.equip] : []));
+  useEffect(() => {
+    if (!base || !fine) return;
+    let alive = true;
+    const have = new Set<string>(marksRef.current.keys());
+    (async () => {
+      for (;;) {
+        const all = [...inView.current, ...order.current, ...base.equipments.map((e) => e.equip_id)];
+        const next = [...new Set(all)].filter((e) => !have.has(e)).slice(0, MARK_CHUNK);
+        if (!alive || !next.length) return;
+        next.forEach((e) => have.add(e));
+        const part = await api.timeline(metric, 'bar', next).catch(() => null);
+        if (!alive || !part) return;
+        setMarks((m) => { const n = new Map(m); part.equipments.forEach((e) => n.set(e.equip_id, e)); return n; });
+      }
+    })();
+    return () => { alive = false; };
+  }, [base, fine, metric]);
+  const nMarked = marks.size, nAll = base?.equipments.length ?? 0;
   const fullH = rows.length * rowH;
   const onScroll = () => { const el = box.current; if (el) setVp((v) => ({ ...v, left: el.scrollLeft, top: el.scrollTop })); };
   const moveTo = (fx: number, fy: number) => {
@@ -228,6 +267,7 @@ export default function TimelineView() {
               <AnalysisBadges screen="timeline" className="chip" />
               <GradeLegend />
               <GradeNotice />
+              {fine && nMarked < nAll && <span className="chip small" data-testid="tl-progress">설비 {nMarked} / {nAll}</span>}
               <span className="row" role="tablist" aria-label="보기" style={{ gap: 4 }}>
                 <button type="button" className="btn sm primary" role="tab" aria-selected="true">롤 막대</button>
                 <button type="button" className="btn sm" role="tab" aria-selected="false" disabled title="다음 버전">히트맵 (다음)</button>

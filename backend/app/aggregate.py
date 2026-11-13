@@ -223,7 +223,10 @@ def unobservable_notes() -> dict:
     return {k: indices.UNOBSERVABLE_NOTE for k in indices.UNOBSERVABLE}
 
 
-def timeline(metric: str = "Tilt") -> dict:
+BAR_MARKS = ("bars", "gaps", "grades", "grade_ng", "bands")
+
+
+def timeline(metric: str = "Tilt", detail: str = "bar", eqs: list[str] | None = None) -> dict:
     """Rolls of every equipment on the time axis (② 적층 설비 보기): one bar per roll with start / end
     time, model, bar counts, layers, the roll mean of `metric` (valid, usable bars), shape counts, camera
     layout / off and head-cut / still-stacking marks. Cached per dataset."""
@@ -231,9 +234,17 @@ def timeline(metric: str = "Tilt") -> dict:
     # "still stacking" moves with the clock: judged on every call (site wall clock), never cached
     tz = (store.data.info.get("tz") if store.data is not None else None) or "Asia/Seoul"
     now = timing.site_now(tz)
-    return {**res, "now": now.isoformat(timespec="seconds"), "equipments": [
-        {**e, "rolls": [{**r, "in_progress": timing.in_progress(r["end"], tz, now)} for r in e["rolls"]]}
-        for e in res["equipments"]]}
+    keep = set(eqs) if eqs is not None else None
+
+    def roll(r: dict) -> dict:
+        out = {**r, "in_progress": timing.in_progress(r["end"], tz, now)}
+        if detail == "roll":  # the marks of its bars come with a later request (rows in view first)
+            out = {k: x for k, x in out.items() if k not in BAR_MARKS}
+            out.update(bars=[], gaps=[], partial=True)
+        return out
+    return {**res, "now": now.isoformat(timespec="seconds"), "detail": detail, "equipments": [
+        {**e, "rolls": [roll(r) for r in e["rolls"]]}
+        for e in res["equipments"] if keep is None or e["equip_id"] in keep]}
 
 
 GAP_MARK_S = 15 * 60  # a pause between two bars longer than this is drawn as a pale stretch (② 롤 막대)
@@ -313,10 +324,20 @@ def _main_group(h: pd.DataFrame) -> str | None:
 
 
 def _timeline(metric: str) -> dict:
-    qm = QUALITY_METRICS.get(metric)
-    col, scale, unit = (None, qm[1], qm[2]) if qm else METRICS[metric]
+    """② rows for one colour index: the metric-independent rows (summary table when the dataset has one) finished
+    for `metric`."""
+    from . import summary  # noqa: PLC0415 (summary imports this module)
+    base = summary.timeline_base()
+    return finish_timeline(base if base is not None else timeline_base(), metric)
+
+
+def timeline_base() -> dict:
+    """The metric-independent ② rows (PLAN P1 roll / equipment summary): every roll with its time span, counts,
+    marks of its bars, grade distribution, main factor group, the roll mean of every index (`means`) and the mean
+    layer-grade shares of its graded bars (`r_mean`, the material of the quality score)."""
     bf = store.bf
     marks = bar_marks(bf, _grade_of_hash(bf), _bands_of_hash(bf))
+    q = quality.bar_quality()
     out = []
     for eq, ge in bf.groupby("equip_id", sort=True):
         rolls_ = []
@@ -325,13 +346,10 @@ def _timeline(metric: str) -> dict:
             en = pd.to_datetime(h["end_time"]).dropna()
             valid = h[(h["status"] == "valid") & h["usable"].astype(bool)]
             dist = quality.distribution(h["uid"], h["status"])
-            if qm and qm[0] is None:
-                vals = pd.Series(dtype=float)
-            elif qm:
-                v = dist.get(qm[0])
-                vals = pd.Series([v * scale] if v is not None else [], dtype=float)
-            else:
+            means = {}
+            for m, (col, scale, _) in METRICS.items():
                 vals = pd.to_numeric(valid[col], errors="coerce").dropna() * scale if col in valid else pd.Series(dtype=float)
+                means[m] = [_f(float(vals.mean())) if len(vals) else None, int(len(vals))]
             src = [json.loads(x) for x in h["src"] if isinstance(x, str) and x] if "src" in h else []
             kinds: dict[str, int] = {}
             for k in valid["shape_label"].astype(str):
@@ -342,7 +360,7 @@ def _timeline(metric: str) -> dict:
                 "n_bars": int((h["status"] == "valid").sum()), "n_ng": int((h["status"] == "ng").sum()),
                 "bar_from": int(h["bar_id"].min()), "bar_to": int(h["bar_id"].max()),
                 "layers": _f(h["ref_layers"].dropna().iloc[0]) if h["ref_layers"].notna().any() else None,
-                "mean": _f(float(vals.mean())) if len(vals) else None, "n_values": int(len(vals)),
+                "means": means, "r_mean": _r_mean(q, h),
                 "shape_counts": kinds,
                 "layouts": sorted({s.get("layout") for s in src if s.get("layout")}),
                 "cam_off": int(sum(bool(s.get("cam_off") or s.get("cam_off_layers")) for s in src)),
@@ -352,16 +370,53 @@ def _timeline(metric: str) -> dict:
                 **marks.get((str(eq), str(product), str(rid)), {"bars": [], "gaps": []}),
             })
         rolls_.sort(key=lambda r: r["start"] or "")
-        means = [abs(r["mean"]) for r in rolls_ if r["mean"] is not None]
         models = ge["product"].astype(str).value_counts()
         edist = quality.distribution(ge["uid"], ge["status"])
         out.append({"equip_id": str(eq), "rolls": rolls_, "model": str(models.index[0]) if len(models) else None,
-                    "models": sorted(models.index.tolist()), "n_rolls": len(rolls_),
-                    "worst": _f(max(means)) if means else None,
+                    "models": sorted(models.index.tolist()), "n_rolls": len(rolls_), "r_mean": _r_mean(q, ge),
                     "grade_dist": edist, "le_c": edist["p_le_c"], "le_b": edist["p_le_b"]})
     st_all = pd.to_datetime(bf["start_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
     en_all = pd.to_datetime(bf["end_time"]).dropna() if len(bf) else pd.Series(dtype="datetime64[ns]")
-    res = {"metric": metric, "unit": unit, "equipments": out,
-           "period": [st_all.min().isoformat(), en_all.max().isoformat()] if len(st_all) and len(en_all) else None,
-           "site": store.data.info.get("site") if store.data is not None else None}
-    return res
+    return {"equipments": out,
+            "period": [st_all.min().isoformat(), en_all.max().isoformat()] if len(st_all) and len(en_all) else None,
+            "site": store.data.info.get("site") if store.data is not None else None}
+
+
+def _r_mean(q: pd.DataFrame, h: pd.DataFrame) -> dict | None:
+    """Mean layer-grade shares r_A…r_E of the graded, not-NG bars of h (quality.distribution's set): the quality
+    score of the rows is Σ weight · r_mean, finished per answer (the weights are a setting)."""
+    keep = [u for u, s in zip(h["uid"], h["status"]) if s != "ng" and u in q.index]
+    if not keep:
+        return None
+    return {g: float(q.loc[keep, f"r_{g}"].mean()) for g in quality.GRADES}
+
+
+def _score(r_mean: dict | None, w: dict) -> float | None:
+    return round(float(sum(w[g] * r_mean[g] for g in quality.GRADES)), 2) if r_mean else None
+
+
+def finish_timeline(base: dict, metric: str) -> dict:
+    """The ② answer for one colour index from the metric-independent rows: each roll's `mean` / `n_values`, each
+    equipment's `worst`, and the quality score from the current weights."""
+    qm = QUALITY_METRICS.get(metric)
+    _, scale, unit = (None, qm[1], qm[2]) if qm else METRICS[metric]
+    w = quality.weights()
+    out = []
+    for e in base["equipments"]:
+        rolls_ = []
+        for r in e["rolls"]:
+            dist = {**r["grade_dist"], "score": _score(r.get("r_mean"), w)} if r["grade_dist"].get("n") else r["grade_dist"]
+            if qm and qm[0] is None:
+                mean, nv = None, 0
+            elif qm:
+                v = dist.get(qm[0])
+                mean, nv = (_f(v * scale), 1) if v is not None else (None, 0)
+            else:
+                mean, nv = r["means"][metric]
+            rec = {k: x for k, x in r.items() if k not in ("means", "r_mean")}
+            rolls_.append({**rec, "grade_dist": dist, "mean": mean, "n_values": nv})
+        means = [abs(r["mean"]) for r in rolls_ if r["mean"] is not None]
+        edist = {**e["grade_dist"], "score": _score(e.get("r_mean"), w)} if e["grade_dist"].get("n") else e["grade_dist"]
+        out.append({**{k: x for k, x in e.items() if k != "r_mean"}, "rolls": rolls_, "grade_dist": edist,
+                    "worst": _f(max(means)) if means else None})
+    return {"metric": metric, "unit": unit, "equipments": out, "period": base["period"], "site": base["site"]}

@@ -47,7 +47,8 @@ def test_start_reads_no_dataset_and_no_equipment_is_pre_aggregated(two):
     assert r.status_code == 200 and [e["equip_id"] for e in r.json()] == ["EQA"]
     v = store.views[a]
     assert not any(k[0] in ("ribbon", "pooled", "matrix-cells") for k in v.agg)  # nothing for unseen screens
-    assert ("equipments", v.data.info["id"] + (v.data.info.get("cache_key") or "") + (v.data.info.get("updated") or "")) in v.agg
+    assert v.summary is not None  # summary tables made in the worker process at the first open (화면 준비)
+    assert v.summary["base"]["equipments"] == r.json()
 
 
 def test_single_flight_one_computation_for_concurrent_requests(two, monkeypatch):
@@ -124,3 +125,21 @@ def test_answers_are_compressed(two):
     assert r.status_code == 200
     if len(r.content) >= 1024:
         assert r.headers.get("content-encoding") == "gzip"
+
+
+def test_timeline_rows_first_then_the_bar_marks_of_some_equipments(two):
+    """PLAN P3: detail=roll = every equipment's rolls without the bar marks; eqs= only those equipments; the
+    rows of both together = the full answer."""
+    c, a, _ = two
+    full = c.get(f"/timeline?metric=final_grade&dataset={a}").json()
+    rows = c.get(f"/timeline?metric=final_grade&detail=roll&dataset={a}").json()
+    assert rows["detail"] == "roll" and [e["equip_id"] for e in rows["equipments"]] == [e["equip_id"] for e in full["equipments"]]
+    for e in rows["equipments"]:
+        for r in e["rolls"]:
+            assert r["partial"] and r["bars"] == [] and r["gaps"] == [] and "grades" not in r and "bands" not in r
+    eq = full["equipments"][0]["equip_id"]
+    part = c.get(f"/timeline?metric=final_grade&eqs={eq}&dataset={a}").json()
+    assert [e["equip_id"] for e in part["equipments"]] == [eq]
+    strip = lambda e: {**e, "rolls": [{k: v for k, v in r.items() if k != "in_progress"} for r in e["rolls"]]}  # noqa: E731
+    assert strip(part["equipments"][0]) == strip(full["equipments"][0])
+    assert c.get(f"/timeline?metric=Tilt&detail=x&dataset={a}").status_code == 422

@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import threading
 from collections import OrderedDict
+from collections.abc import Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -39,32 +40,67 @@ class Settings:
     n_workers: int | None = None  # None → loader.json
 
 
+class LazyLayers(Mapping):
+    """uid -> {column: ndarray} of the layer table, split per bar on its first use (PLAN P0: splitting every bar of a
+    company-scale day when a dataset was opened took 1.9 s of its first request)."""
+
+    def __init__(self, ld: pd.DataFrame | None):
+        self._ld = ld if ld is not None else pd.DataFrame()
+        self._idx: dict | None = None
+        self._arr: dict | None = None
+        self._bars: dict = {}
+        self._lock = threading.Lock()
+
+    def _index(self) -> dict:
+        if self._idx is None:
+            with self._lock:
+                if self._idx is None:
+                    ld = self._ld
+                    self._arr = {c: ld[c].to_numpy() for c in ld.columns if c not in ("equip_id", "bar_id", "uid")}
+                    self._idx = ld.groupby("uid", sort=False).indices if len(ld) else {}
+        return self._idx
+
+    def __getitem__(self, uid):
+        lay = self._bars.get(uid)
+        if lay is None:
+            rows = self._index()[uid]
+            lay = self._bars[uid] = {c: a[rows] for c, a in self._arr.items()}
+        return lay
+
+    def __iter__(self):
+        return iter(self._index())
+
+    def __len__(self) -> int:
+        return len(self._index())
+
+    def __contains__(self, uid) -> bool:
+        return uid in self._index()
+
+
 @dataclass
 class View:
     """One dataset in memory."""
     data: dataset.Data
-    layers: dict = field(default_factory=dict)  # uid -> {column: ndarray}
+    layers: Mapping = field(default_factory=dict)  # uid -> {column: ndarray} (LazyLayers)
     agg: dict = field(default_factory=dict)  # pre-aggregated responses, key -> value
     lock: threading.RLock = field(default_factory=threading.RLock)
     flight: dict = field(default_factory=dict)  # agg key -> Event while one request computes it (single flight)
     flight_lock: threading.Lock = field(default_factory=threading.Lock)
+    summary: dict | None = None  # app.summary tables (PLAN P1) — None: the screens compute from the layers
 
     @classmethod
     def of(cls, data: dataset.Data) -> View:
-        layers = {}
-        ld = data.layer_disp
-        if len(ld):
-            for uid, g in ld.groupby("uid", sort=False):
-                layers[uid] = {c: g[c].to_numpy() for c in g.columns if c not in ("equip_id", "bar_id", "uid")}
-        return cls(data=data, layers=layers)
+        return cls(data=data, layers=LazyLayers(data.layer_disp))
 
     @property
     def id(self) -> str:
         return self.data.info["id"]
 
     def replace(self, data: dataset.Data) -> None:
-        """Same dataset, new grouping (roll correction): bar tables change, layer arrays stay."""
+        """Same dataset, new grouping (roll correction): bar tables change, layer arrays stay (the summary tables
+        are made again by the caller, app.summary.ensure)."""
         self.data = data
+        self.summary = None
         self.agg = {}
 
 
@@ -193,7 +229,10 @@ class Store:
             fresh = dataset.refresh(data, meta, n_workers=self.settings.n_workers)
             if fresh is not data:
                 dataset.save(fresh, reg.root)
-            return self.put(fresh)
+            v = self.put(fresh)
+            from . import summary  # noqa: PLC0415 (summary imports this module)
+            summary.ensure(v, reg.path(ds_id))  # read, or made in the worker process (화면 준비)
+            return v
 
     def put(self, data: dataset.Data) -> View:
         """Keep (or replace) a dataset in memory; the least recently used one leaves when full."""

@@ -158,6 +158,7 @@ export interface TimelineRoll {
   roll_id: string; product: string; start: string | null; end: string | null; n_bars: number; n_ng: number; bar_from: number; bar_to: number;
   layers: number | null; mean: number | null; n_values: number; shape_counts: Record<string, number>; layouts: number[]; cam_off: number;
   head_cut: boolean; in_progress: boolean;
+  partial?: boolean; // PLAN P3: the marks of its bars (bars · grades · bands) have not come yet
   /** bars in seconds from the roll start: [start, end] or [start, end, [restart, …]] */
   bars: ([number, number] | [number, number, number[]])[];
   /** pauses over 15 min between bars, seconds from the roll start */
@@ -173,7 +174,7 @@ export interface TimelineEquipment {
   equip_id: string; rolls: TimelineRoll[]; model?: string | null; models?: string[]; n_rolls?: number; worst?: number | null;
   grade_dist?: GradeDist; le_c?: number | null; le_b?: number | null; // C- / B-or-worse share of its bars (sort, H14)
 }
-export interface Timeline { metric: string; unit: string; equipments: TimelineEquipment[]; period: [string, string] | null; site: string | null }
+export interface Timeline { metric: string; unit: string; equipments: TimelineEquipment[]; period: [string, string] | null; site: string | null; detail?: 'bar' | 'roll' }
 export interface CameraPoint { channel: string; pos: string; xy_um: [number, number]; off: boolean }
 export interface Cameras { layout: number; stacking: 'X' | 'Y' | 'none'; ab_stack: [number, number]; off_layers: Record<string, number[]>; points: CameraPoint[] }
 export interface ServerInfo { version: string; root: string; datasets_dir: string; meta_dir: string; logs_dir: string; settings_dir: string }
@@ -548,7 +549,9 @@ export const api = {
   loadDb: (id: string, f: DbFilter & { dataset?: string | null; new_dataset?: boolean; new_dataset_name?: string; plan?: string }) =>
     send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/load`, f),
   recompute: async (ds: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${encodeURIComponent(ds)}/recompute`); clearCache(); return r; },
-  timeline: (metric = 'Tilt') => get<Timeline>(`/timeline${q({ metric })}`),
+  /** PLAN P3: detail 'roll' = every equipment's rolls without the per-bar marks; eqs = only those equipments */
+  timeline: (metric = 'Tilt', detail: 'bar' | 'roll' = 'bar', eqs?: string[]) =>
+    get<Timeline>(`/timeline${q({ metric, detail: detail === 'bar' ? null : detail, eqs: eqs?.join(',') })}`),
   viewSettings: (ds: string) => get<ViewSettings>(`/datasets/${encodeURIComponent(ds)}/view_settings`),
   saveViewSettings: async (ds: string, v: ViewSettings) => {
     const r = await send<ViewSettings>('PUT', `/datasets/${encodeURIComponent(ds)}/view_settings`, v);

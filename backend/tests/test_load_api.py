@@ -185,7 +185,7 @@ def test_sse_stream(client):
             if line.startswith("data: "):
                 events.append(json.loads(line[6:]))
     assert events[-1]["status"] == "done" and events[-1]["summary"]["n_valid_bars"] == 1
-    assert all(len(e["stages"]) == 9 for e in events)
+    assert all(len(e["stages"]) == 10 for e in events)  # … save · prepare (화면 준비, PLAN P1) · done
     assert events[-1]["progress"] == 1.0
 
 

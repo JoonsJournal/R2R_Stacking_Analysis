@@ -388,3 +388,46 @@ def test_trend_segments_are_stored_and_served(client):
     rc = c.get(f"/bars/u/{_bars(c, ds, src)[0][1]['uid']}/segments", params={"dataset": ds, "cams": "true"}).json()
     assert "cam_segments" in rc and rc["cam_segments"]
     assert n >= 1
+
+
+def _same(a, b, path="", tol=1e-9):
+    """Recursive equality of two answers; floats within tol (the quality score: its 2-decimal rounding)."""
+    if isinstance(a, dict):
+        assert isinstance(b, dict) and set(a) == set(b), (path, set(a) ^ set(b) if isinstance(b, dict) else b)
+        for k in a:
+            _same(a[k], b[k], f"{path}.{k}", 0.011 if k == "score" else tol)
+    elif isinstance(a, (list, tuple)):
+        assert isinstance(b, (list, tuple)) and len(a) == len(b), (path, len(a), b)
+        for i, (x, y) in enumerate(zip(a, b)):
+            _same(x, y, f"{path}[{i}]", tol)
+    elif isinstance(a, float) and isinstance(b, (int, float)):
+        assert (np.isnan(a) and np.isnan(b)) or abs(a - b) <= tol, (path, a, b)
+    else:
+        assert a == b, (path, a, b)
+
+
+def test_summary_tables_answer_the_same_as_the_layers(client):
+    """PLAN P1 (16차, 5.12): ② and ③ read the summary tables made at load ("화면 준비"); every ② colour index, the
+    bar quality table (③ matrix · roll summary · quality chain · margin-grade) and the layer-grade bands are the
+    same as computed from every layer (1e-9; the quality score to its 2-decimal rounding)."""
+    from app import aggregate, quality
+    from app.store import View
+    c, ds, _ = client
+    v = store.get(ds)
+    assert v.summary is not None and len(v.summary["bar"])
+    plain = View(data=v.data, layers=v.layers)  # no summary: the layer path of rc3
+
+    def answers(view):
+        with store.using(view):
+            q = quality.bar_quality().sort_index()
+            tl = {m: aggregate._timeline(m) for m in [*aggregate.METRICS, *aggregate.QUALITY_METRICS]}
+            return q, quality.bar_bands(), tl
+    qs, bs, ts = answers(v)
+    ql, bl, tl = answers(plain)
+    assert list(qs.index) == list(ql.index)
+    for col in [*qs.columns]:
+        a, b = qs[col].to_numpy(float), ql[col].reindex(qs.index).to_numpy(float)
+        assert np.allclose(a, b, equal_nan=True, atol=1e-9), col
+    assert bs == bl
+    for m in ts:
+        _same(ts[m], tl[m], m)

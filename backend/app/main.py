@@ -11,7 +11,7 @@ import pandas as pd
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import PlainTextResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 from barshape import pipeline, pooling
 
@@ -141,6 +141,9 @@ def equipments():
     equipments on every call before)."""
     if store.data is None or store.bf.empty:
         return []
+    s = store.view.summary if store.view is not None else None
+    if s and s["base"].get("equipments") is not None:  # PLAN P1: made with the summary tables
+        return JSONResponse(s["base"]["equipments"])
     return store.memo(("equipments", store.key), _equipments)
 
 
@@ -511,11 +514,15 @@ def _boundary_uid(uid: str, key: str) -> str:
 
 
 @data.get("/timeline")
-def timeline(metric: str = "Tilt"):
-    """② stacking-equipment view: every equipment's rolls on the time axis with a summary each."""
+def timeline(metric: str = "Tilt", detail: str = "bar", eqs: str | None = None):
+    """② stacking-equipment view: every equipment's rolls on the time axis with a summary each.
+    PLAN P3: detail=roll leaves out the per-bar marks (bars · gaps · grades · bands — the screen's rows and roll
+    colours first); eqs=a,b,… only those equipments (the rows in view, then the rest)."""
     if metric not in agg.METRICS and metric not in agg.QUALITY_METRICS:
         raise HTTPException(422, f"metric must be one of {[*agg.QUALITY_METRICS, *agg.METRICS]}")
-    return agg.timeline(metric)
+    if detail not in ("bar", "roll"):
+        raise HTTPException(422, "detail must be bar or roll")
+    return agg.timeline(metric, detail=detail, eqs=[e for e in eqs.split(",") if e] if eqs else None)
 
 
 @data.get("/equipments/{eq}/roll_layers")
@@ -579,6 +586,10 @@ def set_rolls(ds_id: str, body: m.RollsUpdate, request: Request):
         dataset.save(new, store.registry.root)
         timings["save_s"] = round(time.perf_counter() - t0 - timings["rolls_s"], 3)
         v.replace(new)  # the screens re-aggregate on demand (per equipment)
+        from . import summary  # noqa: PLC0415
+        t1 = time.perf_counter()
+        summary.ensure(v, store.registry.path(new.info["id"]))  # the rolls changed: summary tables made again
+        timings["summary_s"] = round(time.perf_counter() - t1, 3)
         bf = store.bf
         corrections = {k: x for k, x in new.rolls_override.items() if k not in ("version", "by")}
         return {"rolls_override": corrections, "version": ov["version"], "overwrote": overwrote,

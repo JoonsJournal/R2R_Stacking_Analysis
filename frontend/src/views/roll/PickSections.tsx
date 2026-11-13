@@ -41,8 +41,12 @@ function PickSection({ g, metric, col, open, onToggle, onBar, onOne }: {
   g: PickGroup; metric: string; col: ColMode; open: boolean; onToggle: () => void; onBar: (uid: string) => void; onOne: (g: PickGroup) => void;
 }) {
   const only = g.rolls.join(',');
-  const [m, err, , retry] = useAsync<RollMatrix>(() => api.matrix(g.equip, { product: g.product, metric, col_mode: col, from: null, to: null, only }),
-    [g.equip, g.product, metric, col, only]);
+  // PLAN P3 · P6: a folded section asks for nothing until it is opened (then it keeps its matrix)
+  const [seen, setSeen] = useState(open);
+  useEffect(() => { if (open) setSeen(true); }, [open]);
+  const [m, err, , retry] = useAsync<RollMatrix>(() => (seen
+    ? api.matrix(g.equip, { product: g.product, metric, col_mode: col, from: null, to: null, only }) : new Promise<never>(() => {})),
+  [g.equip, g.product, metric, col, only, seen]);
   const scale = useMemo(() => (m ? scaleFor(m, 'auto') : null), [m]);
   const order = useMemo(() => (m ? m.rows.map((_, i) => i) : []), [m]);
   const means = (m?.rows ?? []).map((r) => r.mean).filter((v): v is number => v != null);

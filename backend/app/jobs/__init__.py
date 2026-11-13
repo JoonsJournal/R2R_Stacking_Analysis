@@ -34,6 +34,7 @@ STAGES = [
     ("compute", "bar 지수 계산 (홀/짝/전체)"),
     ("group", "설비·모델 단위 계산"),
     ("save", "캐시 저장·메모리 적재"),
+    ("prepare", "화면 준비 (요약 표)"),
     ("done", "완료 요약"),
 ]
 # DB source (dbsource): the first four stages replace upload / extract / parse
@@ -45,7 +46,7 @@ DB_STAGES = [
     ("normalize", "정규화 (롤·bar·카메라·AB 보정)"),
     *STAGES[3:],
 ]
-WEIGHTS = {"upload": 5, "extract": 4, "parse": 16, "segments": 3, "dedup": 2, "compute": 55, "group": 10, "save": 4, "done": 1,
+WEIGHTS = {"upload": 5, "extract": 4, "parse": 16, "segments": 3, "dedup": 2, "compute": 55, "group": 10, "save": 4, "prepare": 3, "done": 1,
            "connect": 2, "preview": 3, "fetch": 22, "normalize": 4}
 
 
@@ -729,8 +730,14 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
         if (reg.path(main_ds.info["id"]) / "dataset.json").exists():
             reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last
         # no pre-aggregation of every equipment (PLAN P0: 76 s of a company-scale day, competing with the
-        # first screens for the GIL): the screens compute what they show, per equipment, on demand
-        store.activate(main_ds)
+        # first screens for the GIL): the screens read the summary tables, made now in a worker process (화면 준비)
+        v = store.activate(main_ds)
+        job.enter("prepare", 1)
+        from .. import summary  # noqa: PLC0415
+        took = summary.ensure(v, reg.path(main_ds.info["id"]))
+        if took is not None:
+            job.log("info", f"화면 준비(요약 표) {took:.1f}초 — 로드 완료 후 화면이 바로 열림")
+        job.step(1)
 
     # 9) summary
     job.enter("done", 1)
@@ -866,7 +873,8 @@ def resolve(job: Job, choices: dict[str, str]) -> dict:
         new = dataset.ingest(data, add, meta, remove_hashes=remove, n_workers=store.settings.n_workers)
         dataset.save(new, reg.root)
         if new.info["id"] in store.views:
-            store.put(new)
+            from .. import summary  # noqa: PLC0415
+            summary.ensure(store.put(new), reg.path(new.info["id"]))
         c["chosen"] = want
         changed += 1
         job.log("info", f"충돌 해결: {c['identity']} → {want[:10]}")
