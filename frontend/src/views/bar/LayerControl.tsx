@@ -40,7 +40,7 @@ export default function LayerControl({ L, vis, parity, ticks = [] }: { L: LayerS
 
   const [lo, hi] = [Math.max(0, range[0]), Math.min(n - 1, range[1])];
   return (
-    <div className="row layer-ctl" data-testid="layer-control">
+    <div className="row layer-ctl" data-testid="layer-control" data-mode={mode}>
       <span className="seg" role="group" aria-label="3D 표시">
         {MODES.map(([m, l]) => <button key={m} type="button" className={mode === m ? 'on' : ''} onClick={() => set({ sectionMode: m })}>{l}</button>)}
       </span>

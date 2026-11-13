@@ -18,7 +18,7 @@ import type { Pt } from '../lib/stats';
 import { oddArray } from '../lib/parity';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
-import { colorAt, colorValues, cssColor, qualityColors } from '../lib/colors';
+import { colorAt, colorValues, cssColor, qualityColors, segmentSpec } from '../lib/colors';
 import { E_LEGEND, GRADE_COLORS, GRADES, gradeMeaning, marginRgb } from '../lib/grade';
 import { barHref, fmt, rollLabel, shapeName } from '../lib/format';
 import { lastScreen, rememberScreen, store, useAppNav } from '../lib/nav';
@@ -38,6 +38,8 @@ import LayerProfiles, { type LayerYMap, PROFILE_PLOT_BOTTOM, PROFILE_PLOT_TOP } 
 import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff, MarginCard } from './bar/Panels';
 import { CausePanel } from './bar/CausePanel';
 import { IndexStory } from './bar/IndexStory';
+import { TrendTable } from './bar/TrendTable';
+import { CARD_LANES, releaseSeg } from '../lib/trend';
 import { FpWindows } from './bar/FpWindow';
 import { FpAll } from './bar/FpAll';
 import { EventRail } from './bar/EventRail';
@@ -50,7 +52,7 @@ import ScaleControl from './bar/ScaleControl';
 const LEGEND_BAND = 36;
 
 const colorLabels = (ma: number): [LayerColor, string][] => [['s', `간격 변화 Δ̄ (${ma}층 이동평균)`], ['t', '중심 이동 |t|'], ['theta', `회전 변위 (${ma}층 이동평균)`],
-  ['residual', '잔차'], ['grade', '층 등급(A~E)'], ['margin', 'min 마진율(%)']];
+  ['residual', '잔차'], ['grade', '층 등급(A~E)'], ['margin', 'min 마진율(%)'], ['segment', '추세 구간']];
 
 /** True while the window is wide enough for 3D | profiles side by side (else profiles go below). */
 const num = (lo: number, hi: number) => (s: string) => { const v = Number(s); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null; };
@@ -90,7 +92,7 @@ export default function BarView() {
   // the analysis settings (lib/analysisSettings): URL → this browser → default, written back here
   useAnalysisSync({ parity: ui.parity, ghost: ui.ghost ? '1' : '0', coord: ui.coord, off: ui.offMode, section: ui.sectionMode, range: ui.rangeMode,
     az: String(ui.az), fpmode: ui.fpMode, fpoff: ui.fpOff, hidden: ui.hiddenDash ? '1' : '0' });
-  useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual', 'grade', 'margin'] as const), 's');
+  useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual', 'grade', 'margin', 'segment'] as const), 's');
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
   const [yMap, setYMap] = useState<LayerYMap | null>(null);
   const [fitNonce, setFitNonce] = useState(0);
@@ -176,9 +178,6 @@ export default function BarView() {
   }, [k, detail]);
 
   const n = detail?.layers.layer_idx.length ?? 0;
-  const colorSpec = useMemo(() => (!detail ? null
-    : ui.layerColor === 'grade' || ui.layerColor === 'margin' ? qualityColors(detail, ui.layerColor)
-      : colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode, shownLayers)), [detail, ui.layerColor, ui.ma, ui.rangeMode, shownLayers]);
   // playback cards: the backend's indices of the first k layers, the same estimator as the static cards
   // (at the last layer they are the static values)
   const [prefix] = useAsync(() => (detail ? api.barPrefix(detail.uid, null) : new Promise<never>(() => {})), [detail?.uid]);
@@ -192,6 +191,18 @@ export default function BarView() {
   // K1: the bar's result bundle (segments, events, decisive layers … in one answer)
   const [res] = useAsync(() => (detail ? api.results(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
   const segs = res;
+  // T4 색 = 구간: the lane of the chosen segment (else the index card's first lane, else 경사 MD)
+  const segLane = ui.selSeg?.metric ?? (ui.storyIndex ? CARD_LANES[ui.storyIndex]?.[0] : undefined) ?? 'tilt_md';
+  const colorSpec = useMemo(() => (!detail ? null
+    : ui.layerColor === 'grade' || ui.layerColor === 'margin' ? qualityColors(detail, ui.layerColor)
+      : ui.layerColor === 'segment' ? segmentSpec(segs?.segments ?? [], segLane, detail.layers.layer_idx)
+        : colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode, shownLayers)),
+  [detail, ui.layerColor, ui.ma, ui.rangeMode, shownLayers, segs, segLane]);
+  useEffect(() => {  // T3: a chosen segment belongs to its bar — let go (the layer display back) on another bar
+    const s = useUI.getState().selSeg;
+    if (s) ui.set(releaseSeg(s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail?.uid]);
   const dec = res?.decisive ?? null;
   useEffect(() => { if (sp.get('events') === '1') ui.set({ showAnalysis: true }); }, [sp.get('events')]); // eslint-disable-line react-hooks/exhaustive-deps
   const cum = useMemo(() => cumulativeFromPrefix(prefix ?? null, n), [prefix, n]);
@@ -308,7 +319,7 @@ export default function BarView() {
               <select className="select sm" aria-label="색" value={ui.layerColor} onChange={(e) => ui.set({ layerColor: e.target.value as LayerColor })}>
                 {colorLabels(ui.ma).map(([c, l]) => <option key={c} value={c}>색 = {l}</option>)}
               </select>
-              <RangeSelect id="bar-range" short disabled={ui.layerColor === 'grade' || ui.layerColor === 'margin'}
+              <RangeSelect id="bar-range" short disabled={ui.layerColor === 'grade' || ui.layerColor === 'margin' || ui.layerColor === 'segment'}
                 autoNote="이 bar p2–p98" fixedNote="표시 범위 표" />
             </div>
             {/* how to look at it (3D view) — its own thin row, never over the canvas */}
@@ -419,6 +430,7 @@ export default function BarView() {
             <MarginCard detail={detail} />
             <IndexCards detail={detail} cum={cum} head={ui.playLayer} cause={cause} />
             <IndexStory detail={detail} />
+            {ui.showAnalysis && <TrendTable detail={detail} segs={segs ?? null} />}
             <FpWindows detail={detail} />
             {ui.causeOpen && detail.margin && <CausePanel detail={detail} onClose={() => ui.set({ causeOpen: false, focusCol: null, focusCam: null })} />}
             <LayerDetail detail={detail} cause={ui.causeOpen ? cause : null} />
@@ -471,6 +483,16 @@ function qualityTip(spec: ColorSpec, k: number): string {
 
 function Legend({ spec }: { spec: ColorSpec }) {
   const q = spec.quality;
+  if (spec.segLegend) {  // T4: one colour per trend segment of the lane
+    return (
+      <span className="badge" style={{ gap: 6 }} data-testid="legend-segment">
+        {spec.label}
+        {spec.segLegend.length ? spec.segLegend.map((g) => (
+          <span key={g.label} className="row" style={{ gap: 2 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: g.color, display: 'inline-block' }} />{g.label}</span>
+        )) : <span className="muted">추세 구간 없음 (회색 = 유지)</span>}
+      </span>
+    );
+  }
   if (q?.kind === 'grade') {
     return (
       <span className="badge" style={{ gap: 6 }} data-testid="legend-grade">

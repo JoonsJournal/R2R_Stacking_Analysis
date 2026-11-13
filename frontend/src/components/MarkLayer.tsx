@@ -3,11 +3,11 @@
 // selects the mark's layer. The caller gives the axis: px(layer) and the cross position of each kind's lane.
 import type { Mark, MarkKind } from '../lib/marks';
 
-export interface Axis { orientation: 'vertical' | 'horizontal'; px: (layer: number) => number; lane: (kind: MarkKind) => number }
+export interface Axis { orientation: 'vertical' | 'horizontal'; px: (layer: number) => number; lane: (kind: MarkKind, mark?: Mark) => number } // lane: by kind (and the mark: an event on its signal's lane)
 
 export function MarkLayer({ marks, axis, onPick }: { marks: Mark[]; axis: Axis; onPick?: (layer: number) => void }) {
   const at = (m: Mark): [number, number] => {
-    const a = axis.px(m.layer), c = axis.lane(m.kind);
+    const a = axis.px(m.layer), c = axis.lane(m.kind, m);
     return axis.orientation === 'vertical' ? [c, a] : [a, c];
   };
   return (

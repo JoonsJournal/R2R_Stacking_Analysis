@@ -146,8 +146,8 @@ export function IndexCards({ detail, cum, head, cause }: { detail: BarDetail; cu
             <div key={c.key} data-testid={`card-${c.key}`} className={`card clickable${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}${on ? ' on' : ''}`}
               style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }}
               title={`${tip ? `${tip} · ` : ''}누르면 이 지수의 결론 (B9)`} role="button" tabIndex={0} aria-pressed={on}
-              onClick={() => setUI({ storyIndex: on ? null : c.key })}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setUI({ storyIndex: on ? null : c.key }); } }}>
+              onClick={() => setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true })}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true }); } }}>
               <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">
                 {fmt(c.value, d)}

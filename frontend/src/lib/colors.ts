@@ -2,10 +2,12 @@ import type { RangeMode } from './analysisSettings';
 import { appSettings } from './appSettings';
 import { layerScale } from './layerScale';
 import { DIV_STOPS, SEQ_STOPS, SUSPECT_COLOR } from './palette';
-import type { BarDetail, LayerSeries } from '../api';
+import type { BarDetail, LayerSeries, TrendSegment } from '../api';
 import { barLimits, type Grade, GRADE_COLORS, type GradeSource, layerGrade, marginRgb } from './grade';
 import type { LayerColor } from '../store';
 import { movingAvg } from './stats';
+import { L } from './labels';
+import { segmentColours } from './trend';
 
 export type RGB = [number, number, number];
 const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
@@ -29,6 +31,15 @@ export interface ColorSpec {
   posLabel?: string;
   // GRADE / min 마진율 (DB bars, D2 2.4): an explicit colour per layer (grey = 값 없음) and what it came from
   quality?: { kind: 'grade' | 'margin'; rgb: RGB[]; grades: (Grade | null)[]; src: (GradeSource | null)[]; limits: [number, number, number] | null };
+  rgb?: RGB[]; // T4 구간: an explicit colour per layer
+  segLegend?: { label: string; color: string }[];
+}
+
+/** T4 ④ 3D 색 = 추세 구간: the lane's trend segments one colour each (flat grey). */
+export function segmentSpec(segments: TrendSegment[], metric: string, z: number[]): ColorSpec {
+  const { colour, legend } = segmentColours(segments, metric, z);
+  return { label: `구간 — ${L(metric)}`, unit: '', diverging: false, values: new Float64Array(z.length).fill(NaN), vmax: 1, note: '추세 구간',
+    rgb: colour.map((c) => hex(c ?? '#C9CED6')), segLegend: legend };
 }
 
 /** GRADE (A–E) or min 마진율 (%) per layer: the DB's value (GRADE / smallest L·W_Margin_i), else ours

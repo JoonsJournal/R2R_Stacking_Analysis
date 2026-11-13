@@ -15,6 +15,7 @@ import { ABS_TITLE, DATUM_ONLY, keptFit, keptMA, OVERLAY_NOTE, type PSeries, tCo
 import { K_COLOR } from '../../lib/geometry';
 import { AXIS, ROT } from '../../lib/palette';
 import { GRADE_COLORS, layerGrade } from '../../lib/grade';
+import { LANES } from '../../lib/trend';
 import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
@@ -32,7 +33,9 @@ interface Col {
   whatif?: boolean; // A8: a what-if margin line is drawn (dashed)
   segLines?: boolean; // B3: the trend segments' lines are drawn
   backLine?: boolean; // F5: the trend after layer 20 extended back over layers 1…20 (dotted)
+  chosen?: boolean; // T3: the chosen trend segment's layers shaded
 }
+const SEL_SHADE = '#5B8FD9'; // drawn at the band's alpha (0.22)
 
 /** Pixel y of the first (y1) and last (yN) layer centre, measured from the top of the 3D canvas,
  * which shares its top edge with this component. */
@@ -61,6 +64,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const k = useUI((s) => s.selectedLayer);
   const hover = useUI((s) => s.hoverLayer);
   const set = useUI((s) => s.set);
+  const selSeg = useUI((s) => s.selSeg);
   const coord = useUI((s) => s.coord);
   const focusCol = useUI((s) => s.focusCol); // the cause waterfall's factor column (t = t_x and t_y)
   const whatIf = useUI((s) => s.whatIf); // A8: the margin without the checked factors
@@ -145,6 +149,14 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
       const v = Float64Array.from({ length: n }, (_, i) => (z[i] <= 21 ? my + slope * (z[i] - mx) : NaN));
       return { ...c, series: [...c.series, { v, color: '#7A4FD0', kind: 'dash' as const }], backLine: true };
     };
+    // T3: the chosen trend segment shaded in the columns its lane explains, its first and last layer marked
+    const chosen = (c: Col): Col => {
+      const lane = selSeg ? LANES.find((l) => l.metric === selSeg.metric) : null;
+      if (!selSeg || !lane?.cols.includes(c.key)) return c;
+      const bg = z.map((k, i) => (k >= selSeg.k0 && k <= selSeg.k1 ? SEL_SHADE : c.bg?.[i] ?? null));
+      const edge = [selSeg.k0, selSeg.k1].map((k) => ({ i: Math.max(0, z.indexOf(k)), label: `${k}층` }));
+      return { ...c, bg, marks: [...(c.marks ?? []), ...edge], chosen: true };
+    };
     const withSeg = (c: Col, metric: string): Col => {
       const sl = segLine(metric);
       return sl.series.length ? { ...c, series: [...c.series, ...sl.series], marks: [...(c.marks ?? []), ...sl.marks], segLines: true } : c;
@@ -160,8 +172,8 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
       withSeg({ key: 'theta', title: '회전 변위 (µm)', sub: DATUM_ONLY, unit: 'µm', at: (i) => fmt(L.rot[i], 2),
         series: [{ v: L.rot, color: ROT.color, kind: 'points' }, ...opt(L.rot, ROT.dark), { v: fitLin(L.rot), color: ROT.dark, kind: 'dash' }] }, 'twist'),
       ...marginCol,
-    ];
-  }, [L, n, ma, win, act, coord, absTrace, keep, detail, whatIf, segs]);
+    ].map(chosen);
+  }, [L, n, ma, win, act, coord, absTrace, keep, detail, whatIf, segs, selSeg]);
 
   // layer number → plot y (px): the 3D mapping shifted into the plot area, or an 8 % margin
   const plotH = Math.max(40, size.h - HEAD - FOOT);
@@ -327,7 +339,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
   let nPoints = 0;
   if (main) for (let i = 0; i < n; i++) if (Number.isFinite(main.v[i]) && (!keep || keep[i])) nPoints++;
   return (
-    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined} data-seg-lines={c.segLines ? 1 : undefined} data-back-line={c.backLine ? 1 : undefined}
+    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined} data-seg-lines={c.segLines ? 1 : undefined} data-back-line={c.backLine ? 1 : undefined} data-chosen-seg={c.chosen ? 1 : undefined}
       data-marks={c.marks ? c.marks.map((m) => `${L.layer_idx[m.i]}${m.label}`).join(',') : undefined}>
       <div className="lp-head" style={{ height: head }}>
         <b title={c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}>{c.title}</b>

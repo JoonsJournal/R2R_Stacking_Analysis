@@ -401,7 +401,7 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
     const arr = attr.array as Float32Array;
     for (let k = 0; k < n; k++) {
       // GRADE / 마진율: the layer's own colour (grey = 값 없음); otherwise suspect layers are grey
-      let c = colorSpec.quality ? colorSpec.quality.rgb[k] : L.outlier_corner[k] >= 0 ? SUSPECT : colorAt(colorSpec, colorSpec.values[k]);
+      let c = colorSpec.quality ? colorSpec.quality.rgb[k] : colorSpec.rgb ? colorSpec.rgb[k] : L.outlier_corner[k] >= 0 ? SUSPECT : colorAt(colorSpec, colorSpec.values[k]);
       if (shown && !shown[k]) c = c.map((x, i) => x + (DIM_TO[i] - x) * DIM) as RGB; // ghost: faint
       for (let v = 0; v < 36; v++) arr.set(c, (k * 36 + v) * 3);
     }

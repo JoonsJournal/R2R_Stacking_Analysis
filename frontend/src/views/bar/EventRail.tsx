@@ -1,19 +1,28 @@
-// ④ 사건 띠 (PLAN B2; bar doc 1.2 · 1.3, rc3 = points only): a narrow band between the 3D and the profiles on the
-// same layer axis — the grade-change layers (▶ in the grade colour) always, and with [분석 표시] on the events of the
-// trend segmentation (● 꺾임 (Kink), ■ 계단 (Step), · 튐 (Spike)). A click selects the layer; `[` `]` move to the
-// previous / next event (the layer slider gets the same ticks). rc4: the decisive layers as ◆ (B5); the numbers come
-// with the bar's result bundle (K1, GET /bars/u/{uid}/results) and are drawn by the common marks (K6, MarkLayer).
+// ④ 추세 띠 (PLAN bar 1.2 · 1.3, T2 · T3; was the 사건 띠 B2): a band between the 3D and the profiles on the same
+// layer axis — six lanes T md · T cd · S · W · Z · J with each lane's trend segments (flat grey, up red, down blue,
+// thicker the steeper, end caps; jitter up dashed) and its events (● 꺾임 · ■ 계단 · · 튐), the decisive layers ◆
+// at the left and the layer grade band with its changes ▶ at the right. Without [분석 표시] only the grade band and
+// its changes. A segment: hover = it alone strong with its numbers; click = chosen (the 3D shows its layers, the
+// profiles shade them, the cause panel lists it); a point = its layer; `[` `]` the previous / next event or
+// decisive layer, with Shift the previous / next trend segment; Esc or an empty place = let go; the heads = 넓게
+// 보기 (a name per lane). An index card makes its lanes stand out. The marks are the common ones (K6, MarkLayer).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { BarDetail, BarSegments, DecisiveLayer } from '../../api';
-import { decisiveMarks, eventMarks, gradeMarks, type MarkKind, stopLayers } from '../../lib/marks';
+import type { BarDetail, BarSegments, DecisiveLayer, TrendSegment } from '../../api';
+import { decisiveMarks, eventMarks, gradeMarks, type Mark, type MarkKind, stopLayers } from '../../lib/marks';
 import { MarkLayer } from '../../components/MarkLayer';
+import { store as keep } from '../../lib/browserStore';
+import { GRADE_COLORS, layerGrade } from '../../lib/grade';
+import { Lko } from '../../lib/labels';
+import { CARD_LANES, chooseSeg, LANES, railWidth, releaseSeg, sameSeg, segStyle, segTitle, stepSeg } from '../../lib/trend';
 import { useUI } from '../../store';
 import type { LayerYMap } from './LayerProfiles';
 
-const RAIL_W = 30;
+const HEAD = 0; // the lane heads sit above the first layer (the profiles' top margin)
+const GRADE_W = 8;
 
 export function EventRail(props: { detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; on: boolean; decisive?: DecisiveLayer[] | null }) {
   const box = useRef<HTMLDivElement>(null);
+  const wide = useUI((s) => s.railWide);
   const [h, setH] = useState(400);
   useLayoutEffect(() => {
     const el = box.current;
@@ -23,43 +32,124 @@ export function EventRail(props: { detail: BarDetail; segs: BarSegments | null; 
     setH(el.clientHeight);
     return () => ro.disconnect();
   }, []);
-  return <div ref={box} className="event-rail-box">{h > 0 && <Rail {...props} height={h} />}</div>;
+  return <div ref={box} className="event-rail-box" style={{ flexBasis: railWidth(wide) }}>{h > 0 && <Rail {...props} height={h} wide={wide} />}</div>;
 }
 
-function Rail({ detail, segs, yMap, height, on, decisive = null }: {
-  detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; height: number; on: boolean; decisive?: DecisiveLayer[] | null;
+function Rail({ detail, segs, yMap, height, on, decisive = null, wide }: {
+  detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; height: number; on: boolean; decisive?: DecisiveLayer[] | null; wide: boolean;
 }) {
   const set = useUI((s) => s.set);
   const sel = useUI((s) => s.selectedLayer);
+  const selSeg = useUI((s) => s.selSeg);
+  const weak = useUI((s) => s.railWeak);
+  const card = useUI((s) => s.storyIndex);
+  const [hover, setHover] = useState<TrendSegment | null>(null);
   const z = detail.layers.layer_idx;
   const n = z.length;
-  const y1 = yMap?.y1 ?? height - 12, yN = yMap?.yN ?? 12;
+  const W = railWidth(wide);
+  const y1 = yMap?.y1 ?? height - 12, yN = yMap?.yN ?? 14;
   const yOf = (layer: number) => (n > 1 ? y1 + ((layer - z[0]) / (z[n - 1] - z[0] || 1)) * (yN - y1) : y1);
   const go = (layer: number) => { const i = z.indexOf(layer); if (i >= 0) set({ selectedLayer: i }); };
+  const laneX = (i: number) => (wide ? 22 + i * 34 : 12 + i * 10);
+  const gradeX = W - GRADE_W - 2;
+  const laneOf = (metric: string) => LANES.findIndex((l) => l.metric === metric);
+  const focus = card ? CARD_LANES[card] ?? null : null;
+  const pick = (s: TrendSegment) => { const u = useUI.getState(); set(chooseSeg(s, z, u)); };
+  const letGo = () => { const u = useUI.getState(); if (u.selSeg) set(releaseSeg(u.selSeg)); };
   // K6: the common marks — grade changes always, events and decisive layers with [분석 표시]
   const marks = useMemo(() => [...gradeMarks(detail), ...(on ? [...decisiveMarks(decisive), ...eventMarks(segs)] : [])],
     [detail, on, segs, decisive]);
   const stops = useMemo(() => stopLayers(marks), [marks]);
-  useEffect(() => {  // [ ] = the previous / next event or decisive layer (the analysis display on)
-    if (!on || !stops.length) return;
+  const segments = useMemo(() => (on ? segs?.segments ?? [] : []), [on, segs]);
+  useEffect(() => {  // [ ] events / decisive layers; Shift = trend segments; Esc = let go of the segment
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key !== '[' && e.key !== ']') return;
-      const cur = sel != null ? z[sel] : e.key === ']' ? -Infinity : Infinity;
-      const t = e.key === ']' ? stops.find((l) => l > cur) : [...stops].reverse().find((l) => l < cur);
+      if (e.key === 'Escape' && useUI.getState().selSeg) { letGo(); return; }
+      if (!on || (e.key !== '[' && e.key !== ']' && e.key !== '{' && e.key !== '}')) return;
+      const dir = e.key === ']' || e.key === '}' ? 1 : -1;
+      if (e.shiftKey || e.key === '{' || e.key === '}') {
+        const from = useUI.getState().selSeg?.k0 ?? (sel != null ? z[sel] : dir > 0 ? -Infinity : Infinity);
+        const t = stepSeg(segments, from, dir);
+        if (t) { pick(t); e.preventDefault(); }
+        return;
+      }
+      if (!stops.length) return;
+      const cur = sel != null ? z[sel] : dir > 0 ? -Infinity : Infinity;
+      const t = dir > 0 ? stops.find((l) => l > cur) : [...stops].reverse().find((l) => l < cur);
       if (t != null) { go(t); e.preventDefault(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  const lane = (k: MarkKind) => (k === 'grade' ? RAIL_W - 4.5 : k === 'decisive' ? 4.5 : RAIL_W / 2 - 3);
+  // events on their signal's lane, decisive ◆ at the left edge, grade ▶ beside the grade band
+  const lane = (k: MarkKind, m?: Mark) => {
+    if (k === 'grade') return gradeX - 5;
+    if (k === 'decisive') return 4.5;
+    const i = laneOf(String(m?.data?.signal ?? 'tilt_md'));
+    return laneX(Math.max(0, i));
+  };
   const nEvents = marks.filter((m) => m.kind === 'kink' || m.kind === 'step' || m.kind === 'spike').length;
+  const dimmed = (metric: string, s?: TrendSegment) => (hover ? !(s && hover === s) : focus ? !focus.includes(metric) : false);
+  // the layer grade band (DB grade, else ours)
+  const band = useMemo(() => {
+    const out: { y0: number; y1: number; c: string }[] = [];
+    const pitch = n > 1 ? Math.abs(yOf(z[1]) - yOf(z[0])) : 4;
+    for (let i = 0; i < n; i++) {
+      const g = layerGrade(detail, i).grade;
+      if (!g) continue;
+      const y = yOf(z[i]);
+      out.push({ y0: y - pitch / 2, y1: y + pitch / 2, c: GRADE_COLORS[g] });
+    }
+    return out;
+  }, [detail, n, y1, yN]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nSeg = segments.filter((s) => segStyle(s, weak)).length;
   return (
-    <svg width={RAIL_W} height={height} className="event-rail" data-testid="event-rail" data-on={on ? 1 : 0} data-events={nEvents}
-      role="img" aria-label="사건 띠 — 등급 변화와 사건">
-      <line x1={RAIL_W / 2} x2={RAIL_W / 2} y1={Math.min(y1, yN)} y2={Math.max(y1, yN)} stroke="var(--line)" />
-      {sel != null && sel < n && <line x1={0} x2={RAIL_W} y1={yOf(z[sel])} y2={yOf(z[sel])} stroke="#1F5FBF" strokeWidth={1} />}
+    <svg width={W} height={height} className="event-rail" data-testid="event-rail" data-on={on ? 1 : 0} data-events={nEvents}
+      data-segments={nSeg} data-wide={wide ? 1 : 0} role="img" aria-label="추세 띠 — 지표별 추세 구간, 사건, 등급"
+      onClick={(e) => { if (e.target === e.currentTarget) letGo(); }}>
+      {/* the heads: one letter per lane (넓게 보기: the name) — a click switches the width */}
+      <g data-testid="rail-head" style={{ cursor: 'pointer' }} onClick={() => { const v = !wide; keep('ui.railWide', v ? '1' : null); set({ railWide: v }); }}>
+        <rect x={0} y={0} width={W} height={Math.max(10, Math.min(y1, yN) - 2)} fill="transparent" />
+        {on && LANES.map((l, i) => (
+          <text key={l.metric} x={laneX(i)} y={HEAD + 8} fontSize={wide ? 9 : 8} textAnchor="middle" fill={dimmed(l.metric) ? '#B8BEC7' : '#5B6470'}>
+            <title>{Lko(l.metric)}</title>
+            {wide ? Lko(l.metric).slice(0, 6) : l.head}{!wide && l.sub ? <tspan fontSize={6} dy={2}>{l.sub}</tspan> : null}
+          </text>
+        ))}
+      </g>
+      {on && LANES.map((l, i) => (
+        <line key={l.metric} x1={laneX(i)} x2={laneX(i)} y1={Math.min(y1, yN)} y2={Math.max(y1, yN)} stroke="var(--border)" strokeWidth={0.5} />
+      ))}
+      {band.map((b, i) => <rect key={i} x={gradeX} width={GRADE_W} y={Math.min(b.y0, b.y1)} height={Math.abs(b.y1 - b.y0) + 0.5} fill={b.c} />)}
+      {sel != null && sel < n && <line x1={0} x2={W} y1={yOf(z[sel])} y2={yOf(z[sel])} stroke="#1F5FBF" strokeWidth={1} />}
+      {selSeg && [selSeg.k0, selSeg.k1].map((k) => (  // the chosen segment's start and end, across the rail
+        <g key={k} data-testid="rail-sel-edge">
+          <line x1={0} x2={W} y1={yOf(k)} y2={yOf(k)} stroke="#1C1F24" strokeDasharray="3 2" />
+          <text x={W - GRADE_W - 4} y={yOf(k) - 2} fontSize={8} textAnchor="end" fill="#1C1F24">{k}</text>
+        </g>
+      ))}
+      {segments.map((s, j) => {
+        const st = segStyle(s, weak);
+        const i = laneOf(s.metric);
+        if (!st || i < 0) return null;
+        const x = laneX(i), ya = yOf(s.k_start), yb = yOf(s.k_end);
+        const chosen = sameSeg(selSeg, s);
+        const op = st.opacity * (dimmed(s.metric, s) && !chosen ? 0.25 : 1);
+        return (
+          <g key={j} data-testid="rail-seg" data-metric={s.metric} data-class={s.class} data-k0={s.k_start} data-k1={s.k_end} data-chosen={chosen ? 1 : 0}
+            style={{ cursor: 'pointer' }} opacity={op} onMouseEnter={() => setHover(s)} onMouseLeave={() => setHover(null)}
+            onClick={(e) => { e.stopPropagation(); if (chosen) letGo(); else pick(s); }}>
+            <title>{segTitle(s)}</title>
+            <line x1={x} x2={x} y1={ya} y2={yb} stroke="transparent" strokeWidth={9} />
+            <line x1={x} x2={x} y1={ya} y2={yb} stroke={st.color} strokeWidth={chosen ? st.width + 1.5 : st.width} strokeDasharray={st.dash ?? undefined} />
+            {st.caps && [ya, yb].map((y, q) => <line key={q} x1={x - 4} x2={x + 4} y1={y} y2={y} stroke={st.color} strokeWidth={1.5} />)}
+          </g>
+        );
+      })}
       <MarkLayer marks={marks} axis={{ orientation: 'vertical', px: yOf, lane }} onPick={go} />
+      {hover && (
+        <text data-testid="rail-hover" x={4} y={Math.max(y1, yN) + 10} fontSize={8} fill="#1C1F24">{hover.k_start}~{hover.k_end}층</text>
+      )}
     </svg>
   );
 }

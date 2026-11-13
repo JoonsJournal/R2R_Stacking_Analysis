@@ -22,7 +22,7 @@ export const MARK_STYLE: Record<MarkKind, { color: string; symbol: '▶' | '●'
   segment: { color: '#D9480F', symbol: '|' },
 };
 
-const PATTERN_KO: Record<string, string> = { translation: '전체 이동', scale: '간격', rotation: '회전', shear: '전단', single_cam: '한 카메라', mixed: '섞임' };
+export const PATTERN_KO: Record<string, string> = { translation: '전체 이동', scale: '간격', rotation: '회전', shear: '전단', single_cam: '한 카메라', mixed: '섞임' };
 const DECISIVE_KO: Record<string, string> = { overlap: '교집합 변', margin: 'MARGIN 갱신', tilt: '경사 영향 상위', bow: '휨 영향 상위' };
 
 /** The layers where the layer grade gets worse (DB grade, else ours). */
@@ -45,7 +45,7 @@ export function eventMarks(segs: BarSegments | null | undefined): Mark[] {
     const name = kind === 'step' ? L('step') : kind === 'kink' ? L('kink') : L('spike');
     const title = `${e.layer}층 ${name} · ${L(e.signal)} ${fmt(e.size, 2)}${kind === 'kink' ? ' µm/100층' : ' µm'}`
       + ` · ${PATTERN_KO[e.pattern] ?? e.pattern}${e.pattern_cam ? ` (${e.pattern_cam})` : ''}`;
-    return { kind, layer: e.layer, color: MARK_STYLE[kind].color, testid: 'rail-event', title, data: { kind, layer: e.layer } };
+    return { kind, layer: e.layer, color: MARK_STYLE[kind].color, testid: 'rail-event', title, data: { kind, layer: e.layer, signal: e.signal } };
   });
 }
 

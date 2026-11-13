@@ -425,3 +425,7 @@ table.cam-tbl .dim { color: var(--muted); }
 .fprun-head { margin-left: 64px; display: block; }
 .fprun-balloon, .fprun-card { position: absolute; z-index: 5; margin-left: 64px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;
   background: var(--panel); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); border-radius: 6px; }
+
+/* ④ 추세 띠 (T2) · 구간 표 (T5) */
+.event-rail-box { flex-shrink: 0; }
+.tbl tr.sel td { background: var(--accent-bg); }

@@ -10,7 +10,9 @@ import type { CamMode } from './lib/cameraLines';
 import { type Az, PRESET_AZ } from './lib/viewAngle';
 
 export type { RefKind };
-export type LayerColor = 't' | 's' | 'theta' | 'residual' | 'grade' | 'margin';
+/** A chosen trend segment and the layer display it replaced (restored when it is let go). */
+export interface SelSeg { metric: string; k0: number; k1: number; prev: { sectionMode: SectionMode; layerRange: [number, number] } }
+export type LayerColor = 't' | 's' | 'theta' | 'residual' | 'grade' | 'margin' | 'segment';
 export type ViewPreset = 'front' | 'side' | 'top' | 'iso';
 export type ViewMode = Parity;
 export interface FpWin { cam: string; pin: { uid: string; label: string } | null; z: number }
@@ -34,6 +36,9 @@ interface UIState {
   profFold: boolean; // E1: the profiles folded, the 3D full width (this browser)
   showAnalysis: boolean; // B2 [분석 표시]: the event points on the rail and the segment lines on the profiles (off by default)
   focusCol: string | null; // ④ profile column focused from the cause waterfall: t | s | theta | margin
+  selSeg: SelSeg | null; // ④ T3: the trend segment chosen on the rail or in the table (its layers = the range mode)
+  railWide: boolean; // ④ T3 넓게 보기: the trend rail with a name per lane (this browser)
+  railWeak: boolean; // ④ T2 option: the weak trends (2 < |t| ≤ 3) drawn faint
   focusCam: string | null; // ④ camera (TL … BR) focused from the cause panel: its 3D pillar line drawn bold
   axesMode: AxesMode; // ④ floor direction marks: auto (⊙/⊗ when end-on) | always arrows | off — this browser
   xyFitBar: string | null; // ④ label of the bar [XY 맞춤] was computed for (null = manual / default)
@@ -90,6 +95,9 @@ export const useUI = create<UIState>((set) => ({
   profFold: stored('ui.profFold') === '1',
   showAnalysis: false,
   focusCol: null,
+  selSeg: null,
+  railWide: stored('ui.railWide') === '1',
+  railWeak: false,
   focusCam: null,
   axesMode: (['auto', 'always', 'off'].includes(stored('ui.axes') ?? '') ? stored('ui.axes') : 'auto') as AxesMode,
   zScale: 1,
