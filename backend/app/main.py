@@ -121,7 +121,8 @@ def app_settings():
     return {"roll_gap_minutes_db": float(lo["roll_gap_minutes_db"]), "roll_in_progress_minutes": float(lo["roll_in_progress_minutes"]),
             "datum_n": pipeline.DATUM_N, "t_min": float(lab["t_min"]), "t_weak": float(lab["t_weak"]),
             "labels": {k: v for k, v in lab.items() if not k.startswith("_")},
-            "metrics": disp["metrics"], "layers": disp["layers"], "names": names.table()}
+            "metrics": disp["metrics"], "layers": disp["layers"], "names": names.table(),
+            "app_name": disp.get("app_name", "BARo Anda"), "app_tagline": disp.get("app_tagline", "")}
 
 
 @app.get("/health")
@@ -375,6 +376,18 @@ def bar_decisive(uid: str):
     if store.bf[store.bf.uid == uid].empty:
         raise HTTPException(404, f"unknown bar {uid}")
     return {"layers": _plain(story.bar_decisive(uid, store.key))}
+
+
+@data.get("/bars/u/{uid}/results")
+def bar_results(uid: str, cams: bool = False):
+    """PLAN K1: the bar's result bundle — layers, Datum, events, segments, grade, cause, decisive layers, indices,
+    flags, context keys — from what the dataset holds (this bar's equipment part only)."""
+    from . import results
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    t = time.perf_counter()
+    r = results.bar_results(uid, store.key, cams)
+    return {**_plain(r), "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
 
 
 @data.get("/bars/u/{uid}/story")

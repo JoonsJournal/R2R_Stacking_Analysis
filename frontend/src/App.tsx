@@ -77,7 +77,11 @@ function DatasetGate({ children }: { children: ReactNode }) {
 
 /** The analysis settings (GET /settings, lib/appSettings) before any screen: no screen has its own copy. */
 function SettingsGate({ children }: { children: ReactNode }) {
-  const [s, err, , retry] = useAsync(() => api.settings().then((v) => { setAppSettings(v); return v; }), []);
+  const [s, err, , retry] = useAsync(() => api.settings().then((v) => {
+    setAppSettings(v);
+    if (v.app_name) document.title = v.app_name; // PLAN N1: the browser tab
+    return v;
+  }), []);
   if (err) return <LoadState err={err} onRetry={retry} />;
   if (!s) return <LoadState err={null} label="분석 설정을 불러오는 중…" />;
   return <>{children}</>;

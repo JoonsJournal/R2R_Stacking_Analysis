@@ -345,6 +345,21 @@ export interface TrendEvent {
   cam_change: { cam: string; dx_um: number | null; dy_um: number | null }[]; pattern: string; pattern_cam: string | null; pattern_top2?: string[] | null;
 }
 export interface BarSegments { segments: TrendSegment[]; events: TrendEvent[]; cam_segments?: unknown[]; elapsed_ms?: number }
+/** PLAN K1: a bar's result bundle (GET /bars/u/{uid}/results) — what the engine stored about it, in one answer. */
+export interface BarResults extends BarSegments {
+  uid: string; label: string; status: string;
+  layers: { layer_idx: number[]; odd: boolean[] | null; tx?: (number | null)[]; ty?: (number | null)[]; margin: (number | null)[] | null; grade_calc: (number | null)[] | null; grade: (string | null)[] | null };
+  datum: { reference: number | null; layers: number[] };
+  grade: { final: string | null; shares: Record<string, number | null> | null; first_drop: number | null; final_margin: number | null;
+    changes: { layer: number; from: string | null; to: string | null }[]; decisive_point: string | null };
+  cause: { status: string | null; layer: number | null; groups: Record<string, number> | null; factors: Record<string, number> | null;
+    main_factor: string | null; main_group: string | null; drops: unknown };
+  decisive: DecisiveLayer[];
+  indices: { features: Record<string, unknown>; shape_label: string; shape_kinds: string; bsi: number | null };
+  flags: unknown[];
+  context_keys: { equip_id: string; product: string; roll_id: string; position: number; n_in_roll: number; relative: number;
+    pause_before_min: number | null; restarted: boolean; seg_no: number };
+}
 /** PLAN B5: a decisive layer (GET /bars/u/{uid}/decisive). */
 export interface DecisiveLayer { layer: number; kind: 'overlap' | 'margin' | 'tilt' | 'bow'; side?: string; drop_pp?: number; final?: boolean; influence?: number }
 /** PLAN B9: an index card's conclusion (GET /bars/u/{uid}/story). */
@@ -524,6 +539,7 @@ export const api = {
     get<QualityChain>(`/equipments/${encodeURIComponent(eq)}/quality-chain${q({ roll, product, metric })}`),
   segments: (uid: string) => get<BarSegments>(`/bars/u/${encodeURIComponent(uid)}/segments`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
+  results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
   story: (uid: string, index: string) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index })}`),
   whatIf: (uid: string, drop: string[]) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null })}`),
   marginCause: (uid: string, layer: number | null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer })}`),

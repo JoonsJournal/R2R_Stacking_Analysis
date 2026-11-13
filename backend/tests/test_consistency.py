@@ -433,3 +433,24 @@ def test_summary_tables_answer_the_same_as_the_layers(client):
     assert bs == bl
     for m in ts:
         _same(ts[m], tl[m], m)
+
+
+def test_result_bundle_matches_the_stored_values(client):
+    """PLAN K1 on the DB sources: the bundle's grade, final MARGIN and cause are the bar table's / summary's values."""
+    from app import quality
+    c, ds, src = client
+    v = store.get(ds)
+    n = 0
+    for _, b in _bars(c, ds, src)[:4]:
+        r = c.get(f"/bars/u/{b['uid']}/results", params={"dataset": ds}).json()
+        with store.using(v):
+            q = quality.bar_quality()
+            row = store.bf[store.bf.uid == b["uid"]].iloc[0]
+        if b["uid"] in q.index:
+            assert r["grade"]["final"] == quality.grade_letter(q.at[b["uid"], "final"])
+            fm = q.at[b["uid"], "final_margin"]
+            assert (r["grade"]["final_margin"] is None and not np.isfinite(fm)) or r["grade"]["final_margin"] == pytest.approx(fm, abs=1e-9)
+        mg = row.get("margin_main_group")
+        assert r["cause"]["main_group"] == (mg if isinstance(mg, str) else None)
+        n += 1
+    assert n >= 1

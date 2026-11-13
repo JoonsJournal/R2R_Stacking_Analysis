@@ -40,6 +40,7 @@ import { CausePanel } from './bar/CausePanel';
 import { IndexStory } from './bar/IndexStory';
 import { EventRail } from './bar/EventRail';
 import { eventLayers } from '../lib/events';
+import { decisiveMarks, eventMarks, stopLayers } from '../lib/marks';
 import ScaleControl from './bar/ScaleControl';
 
 /** 색 options; s̄ and θ are their moving average (#12: "(n층 이동평균)", the profiles and ③ show layer values). */
@@ -178,8 +179,10 @@ export default function BarView() {
   useEffect(() => {  // S3: this bar is what the viewer looks at now (③ · ② follow it)
     if (detail && ds) saveTarget({ dataset: ds, equip: detail.equip_id, product: detail.product, roll: detail.roll_id, uid: detail.uid, label: detail.label });
   }, [detail, ds]);
-  const [segs] = useAsync(() => (detail ? api.segments(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
-  const [dec] = useAsync(() => (detail ? api.decisive(detail.uid).then((r) => r.layers).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
+  // K1: the bar's result bundle (segments, events, decisive layers … in one answer)
+  const [res] = useAsync(() => (detail ? api.results(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
+  const segs = res;
+  const dec = res?.decisive ?? null;
   useEffect(() => { if (sp.get('events') === '1') ui.set({ showAnalysis: true }); }, [sp.get('events')]); // eslint-disable-line react-hooks/exhaustive-deps
   const cum = useMemo(() => cumulativeFromPrefix(prefix ?? null, n), [prefix, n]);
   const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
@@ -372,7 +375,7 @@ export default function BarView() {
 
             <div className="bar-ctl">
               <LayerControl L={L} vis={vis} parity={ui.parity}
-                ticks={ui.showAnalysis ? [...new Set([...eventLayers(segs), ...(dec ?? []).map((d) => d.layer)])].sort((a, b) => a - b) : []} />
+                ticks={ui.showAnalysis ? stopLayers([...eventMarks(segs), ...decisiveMarks(dec)]) : []} />  {/* K6: the same stops as the rail */}
               <button type="button" className={`btn sm${ui.showAnalysis ? ' on' : ''}`} data-testid="analysis-toggle" aria-pressed={ui.showAnalysis}
                 title="사건 띠의 사건 점(● 꺾임 ■ 계단 · 튐)과 프로파일의 구간 적합선 — [ ] 로 이전·다음 사건"
                 onClick={() => ui.set({ showAnalysis: !ui.showAnalysis })}>분석 표시{segs ? ` (사건 ${eventLayers(segs).length})` : ''}</button>

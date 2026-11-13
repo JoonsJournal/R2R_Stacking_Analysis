@@ -21,8 +21,10 @@ const GIVEN = {
 
 test('off by default; [분석 표시] shows the points, the slider ticks and the segment lines; [ ] and a click move the layer', async ({ page }) => {
   const problems = watch(page);
-  await page.route('**/segments**', (r) => r.fulfill({ json: GIVEN }));
-  await page.route('**/decisive**', (r) => r.fulfill({ json: { layers: [] } }));  // (decisive layers: decisive.spec)
+  await page.route('**/results**', async (r) => {  // K1: the bundle, with these segments and events (decisive layers: decisive.spec)
+    const real = await (await r.fetch()).json();
+    await r.fulfill({ json: { ...real, ...GIVEN, decisive: [] } });
+  });
   await page.goto(`${BAR}?layer=20`);
   const rail = page.getByTestId('event-rail');
   await expect(rail).toHaveAttribute('data-on', '0');

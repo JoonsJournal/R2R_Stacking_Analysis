@@ -8,7 +8,10 @@ const BAR = '/bar/u/E2E|P1|20261023T080000|Bar1|S1';
 
 test('decisive layers ◆ with the analysis display, a card conclusion with its layers, the dotted back line', async ({ page }) => {
   const problems = watch(page);
-  await page.route('**/segments**', (r) => r.fulfill({ json: { segments: [], events: [] } }));
+  await page.route('**/results**', async (r) => {  // K1: the bundle without trend events (only the decisive layers)
+    const real = await (await r.fetch()).json();
+    await r.fulfill({ json: { ...real, segments: [], events: [] } });
+  });
   await page.goto(`${BAR}?layer=60`);
   const rail = page.getByTestId('event-rail');
   await expect(rail.getByTestId('rail-decisive')).toHaveCount(0); // off by default

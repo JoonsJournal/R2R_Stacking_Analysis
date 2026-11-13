@@ -39,6 +39,24 @@ STALL_DUMP_S = 60.0  # a child not listening by then dumps its stacks (diagnosis
 WIN = sys.platform == "win32"
 
 
+
+def _display() -> dict:
+    """app/display.json (the display name, PLAN N1); empty when unreadable."""
+    import json
+    from pathlib import Path
+    try:
+        return json.loads(Path(__file__).with_name("display.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def app_name() -> str:
+    return _display().get("app_name") or "BARo Anda"
+
+
+def app_tagline() -> str:
+    return _display().get("app_tagline") or ""
+
 def local_ips() -> list[str]:
     """IPv4 addresses of this PC (best effort, no network traffic)."""
     ips: set[str] = set()
@@ -82,7 +100,7 @@ def _in_use(err: OSError) -> bool:
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
     env = os.environ.get
-    p = argparse.ArgumentParser(prog="python -m app.serve", description="R2R Bar Shape Analyzer — 화면 + API 실행")
+    p = argparse.ArgumentParser(prog="python -m app.serve", description=f"{app_name()} — 화면 + API 실행")
     p.add_argument("--mode", choices=["split", "single"], default=env("R2R_MODE") or "split",
                    help="split = 화면 포트 + API 포트 (기본, 회사 배정 8010/8011), single = 한 포트 (환경변수 R2R_MODE)")
     p.add_argument("--host", default=env("R2R_HOST") or "127.0.0.1",
@@ -138,7 +156,7 @@ def run_single(args: argparse.Namespace) -> int:
             f"{args.host}:{args.port} 에 열 수 없습니다: {err}"
         print(f"\n[오류] {msg}\n", file=sys.stderr)
         return 2
-    print("\nR2R Bar Shape Analyzer (한 포트 모드)")
+    print(f"\n{app_name()} (한 포트 모드)")
     for url in _addresses(args.host, args.port):
         print(f"  화면: {url} (사용자는 이 주소로 접속)")
     if args.host in PUBLIC:
@@ -272,7 +290,7 @@ def run_split(args: argparse.Namespace) -> int:
     if origins:
         env["R2R_CORS_ORIGINS"] = ",".join(origins)
 
-    print("\nR2R Bar Shape Analyzer")
+    print(f"\n{app_name()} — {app_tagline()}")
     for url in _addresses(args.host, args.web_port):
         print(f"  화면: {url} (사용자는 이 주소로 접속)")
     if args.api_host in PUBLIC:

@@ -76,3 +76,19 @@ def test_api_decisive_and_story(client):
     assert t["sentence"] and {x["kind"] for x in t["decisive"]} <= {"tilt"}
     assert c.get(f"/bars/u/{b['uid']}/story?index=nope&dataset={ds}").status_code == 422
     assert c.get(f"/bars/u/nope/decisive?dataset={ds}").status_code == 404
+
+
+def test_api_result_bundle(client):
+    """PLAN K1: one answer with every part; the parts are the same as the separate APIs."""
+    c, ds = client
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    b = bars[1]
+    r = c.get(f"/bars/u/{b['uid']}/results?dataset={ds}").json()
+    assert {"layers", "datum", "events", "segments", "grade", "cause", "decisive", "indices", "flags", "context_keys"} <= set(r)
+    seg = c.get(f"/bars/u/{b['uid']}/segments?dataset={ds}").json()
+    assert r["segments"] == seg["segments"] and r["events"] == seg["events"]
+    assert r["decisive"] == c.get(f"/bars/u/{b['uid']}/decisive?dataset={ds}").json()["layers"]
+    assert len(r["layers"]["layer_idx"]) == len(r["layers"]["tx"]) > 0
+    k = r["context_keys"]
+    assert k["roll_id"] == b["roll_id"] and 1 <= k["position"] <= k["n_in_roll"] and r["indices"]["shape_label"]
+    assert "cam_segments" in c.get(f"/bars/u/{b['uid']}/results?cams=true&dataset={ds}").json()

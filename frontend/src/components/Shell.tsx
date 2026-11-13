@@ -6,6 +6,7 @@ import { lastScreen, useAppNav, withSticky } from '../lib/nav';
 import { barWithTarget, type FollowNotice, loadTarget, rollWithTarget, screenUrl, setNotice } from '../lib/viewState';
 import { pickForSidebar, rollHref } from '../lib/pick';
 import { FORMAT_KO, period } from '../lib/format';
+import { appSettings } from '../lib/appSettings';
 import { useUI } from '../store';
 import { StatusBar } from './StatusBar';
 
@@ -75,7 +76,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">R2R Bar Shape Analyzer</div>
+        <div className="brand" data-testid="app-name" title={appSettings().app_tagline || undefined}>{appSettings().app_name || 'BARo Anda'}</div>
         <div className="crumbs">{crumbs}</div>
         {right}
         <DatasetSwitch />
