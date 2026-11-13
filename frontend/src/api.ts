@@ -360,6 +360,22 @@ export interface BarResults extends BarSegments {
   context_keys: { equip_id: string; product: string; roll_id: string; position: number; n_in_roll: number; relative: number;
     pause_before_min: number | null; restarted: boolean; seg_no: number };
 }
+/** PLAN K3 · K4 (common 2.4 · 2.5): what the roll and equipment know about a bar, and its reliability flags. */
+export interface BaselineEntry { name: string; unit: string; value: number; median: number; q1: number; q3: number; ratio: number | null; percentile: number; n: number }
+export interface BarContext {
+  uid: string; baseline: Record<string, BaselineEntry> | null;
+  stop: { position: number | null; n_in_roll: number; pause_before_min: number | null; restarted: boolean; ng: boolean } | null;
+  recurring: { layer: number; signal: string; kind: string; n_bars: number; n_roll: number; share: number }[] | null;
+  change: { position: number; hits: { index: string; name: string; at: number; this: boolean }[] } | null;
+  datum: { index: number; magnitude: number | null; rank: number | null; n: number; translation_md: (number | null)[]; translation_cd: (number | null)[] } | null;
+  equipment: { index: string; name: string; ratio: number }[] | null;
+  flags: { key: string; text: string; why: string; affects: string; tone: string }[];
+}
+/** PLAN K5: the one-line conclusion as fragments with their links. */
+export interface ConclusionFragment {
+  rule: string; text: string; tone: 'weak' | 'caution' | 'info' | null; why?: string;
+  link: { layer?: number; segment?: string; panel?: string; view?: string; metric?: string; bar?: string } | null;
+}
 /** PLAN roll 3 (D-1 ~ D-3): ③ Datum 추세 (GET /equipments/{eq}/datum-trend). */
 export interface DatumTrend {
   equip_id: string; product: string; rolls: string[]; cams: string[];
@@ -594,6 +610,8 @@ export const api = {
     `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma })}`)}`,
   fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw') => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value })}`),
   fpXlsxUrl: (uid: string) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx`)}`,
+  context: (uid: string) => get<BarContext>(`/bars/u/${encodeURIComponent(uid)}/context`),
+  conclusion: (uid: string) => get<{ fragments: ConclusionFragment[]; text: string }>(`/bars/u/${encodeURIComponent(uid)}/conclusion`),
   datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   datumMap: (eq: string, p: { product?: string | null; rolls: string[]; a: number; b: number }) =>

@@ -20,7 +20,8 @@ import type { LayerYMap } from './LayerProfiles';
 const HEAD = 0; // the lane heads sit above the first layer (the profiles' top margin)
 const GRADE_W = 8;
 
-export function EventRail(props: { detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; on: boolean; decisive?: DecisiveLayer[] | null }) {
+export function EventRail(props: { detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; on: boolean; decisive?: DecisiveLayer[] | null;
+  recurring?: { layer: number; signal: string; n_bars: number; n_roll: number }[] | null }) {
   const box = useRef<HTMLDivElement>(null);
   const wide = useUI((s) => s.railWide);
   const [h, setH] = useState(400);
@@ -35,8 +36,9 @@ export function EventRail(props: { detail: BarDetail; segs: BarSegments | null; 
   return <div ref={box} className="event-rail-box" style={{ flexBasis: railWidth(wide) }}>{h > 0 && <Rail {...props} height={h} wide={wide} />}</div>;
 }
 
-function Rail({ detail, segs, yMap, height, on, decisive = null, wide }: {
+function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring = null }: {
   detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; height: number; on: boolean; decisive?: DecisiveLayer[] | null; wide: boolean;
+  recurring?: { layer: number; signal: string; n_bars: number; n_roll: number }[] | null;
 }) {
   const set = useUI((s) => s.set);
   const sel = useUI((s) => s.selectedLayer);
@@ -146,6 +148,9 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide }: {
           </g>
         );
       })}
+      {on && (recurring ?? []).map((r, i) => (  // K3: an event recurring in the roll — a ring around it (◎)
+        <circle key={`rec${i}`} cx={laneX(Math.max(0, laneOf(r.signal)))} cy={yOf(r.layer)} r={6.5} fill="none" stroke="#7A4FD0" strokeWidth={1.5} data-testid="rail-recurring">
+          <title>{`${r.layer}층 — 이 롤 ${r.n_bars}/${r.n_roll} bar 에서 반복`}</title></circle>))}
       <MarkLayer marks={marks} axis={{ orientation: 'vertical', px: yOf, lane }} onPick={(layer, m) => {  // X1: an event / grade change → its chain
         go(layer);
         if (m.kind === 'kink' || m.kind === 'step') set({ explain: { of: 'event', layer } });

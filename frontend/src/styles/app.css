@@ -443,3 +443,13 @@ details.comp3d > summary::-webkit-details-marker { display: none; }
 details.comp3d .menu-pop { position: absolute; bottom: 100%; left: 0; z-index: 20; background: var(--panel); border: 1px solid var(--border);
   border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; min-width: 170px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); }
 .seg.ld-view button { padding: 0 6px; font-size: 11px; line-height: 18px; min-height: 0; }
+
+/* ④ 맥락 배지 · 결론 (K3 ~ K5) */
+.ctx-badges { display: inline-flex; vertical-align: middle; }
+.card .usual { font-size: 10px; color: var(--muted); margin-left: auto; margin-right: 4px; }
+.concl-pop { position: absolute; z-index: 30; top: 100%; left: 0; min-width: 300px; max-width: 520px; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18); }
+.concl-frag { border: 1px solid var(--border); background: var(--panel); border-radius: 4px; padding: 2px 6px; font-size: 12px; cursor: pointer; text-align: left; }
+.concl-frag:disabled { cursor: default; }
+.concl-frag.weak { color: var(--muted); font-style: italic; }
+.concl-frag.caution { background: var(--st-caution-bg); color: var(--st-caution); }

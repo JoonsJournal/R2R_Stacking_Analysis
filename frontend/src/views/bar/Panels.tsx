@@ -1,5 +1,5 @@
 import { AXIS } from '../../lib/palette';
-import type { BarDetail, CamSeries, MarginCause, MarginSeries } from '../../api';
+import type { BarDetail, BaselineEntry, CamSeries, MarginCause, MarginSeries } from '../../api';
 import { ShapeIcon } from '../../components/ShapeIcon';
 import { fmt, num, SHAPE_KO, shapeName } from '../../lib/format';
 import { L, L as label } from '../../lib/labels';
@@ -60,7 +60,9 @@ export function MarginCard({ detail }: { detail: BarDetail }) {
   );
 }
 
-export function IndexCards({ detail, cum, head, cause }: { detail: BarDetail; cum: Cumulative; head: number | null; cause?: MarginCause | null }) {
+export function IndexCards({ detail, cum, head, cause, baseline = null }: {
+  detail: BarDetail; cum: Cumulative; head: number | null; cause?: MarginCause | null; baseline?: Record<string, BaselineEntry> | null; // K3 평소 값
+}) {
   const story = useUI((s) => s.storyIndex);
   const setUI = useUI((s) => s.set);
   const f = detail.features;
@@ -150,7 +152,11 @@ export function IndexCards({ detail, cum, head, cause }: { detail: BarDetail; cu
               title={`${tip ? `${tip} · ` : ''}누르면 이 지수의 결론 (B9)`} role="button" tabIndex={0} aria-pressed={on}
               onClick={() => setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true, explain: null })}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true, explain: null }); } }}>
-              <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
+              <div className="k"><span>{c.title}</span>
+                {baseline?.[c.key]?.ratio != null && head == null && (  // K3: against the usual of this equipment × model
+                  <span className="usual" data-testid="card-usual" title={`이 설비·모델 평소(중앙값 ${fmt(baseline[c.key].median, 3)}, bar ${baseline[c.key].n}개)의 배수 · 백분위 ${fmt(baseline[c.key].percentile, 0)}`}>
+                    평소 {fmt(baseline[c.key].ratio, 1)}배</span>)}
+                {c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">
                 {fmt(c.value, d)}
                 <span className="u">{c.unit}</span>

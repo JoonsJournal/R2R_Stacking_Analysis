@@ -39,6 +39,7 @@ import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff, MarginCard } 
 import { CausePanel } from './bar/CausePanel';
 import { IndexStory } from './bar/IndexStory';
 import { TrendTable } from './bar/TrendTable';
+import { ConclusionButton, ContextBadges } from './bar/ConclusionLine';
 import { ChainPanel } from './bar/ChainPanel';
 import { type Component, COMPONENT_KO, COMPONENTS, componentLayers } from '../lib/components';
 import { CARD_LANES, releaseSeg } from '../lib/trend';
@@ -193,6 +194,8 @@ export default function BarView() {
   // K1: the bar's result bundle (segments, events, decisive layers … in one answer)
   const [res] = useAsync(() => (detail ? api.results(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
   const segs = res;
+  // K3 · K4: the roll's and equipment's knowledge about this bar (badges, cards, rail) — after the bar itself
+  const [ctx] = useAsync(() => (detail ? api.context(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
   // T4 색 = 구간: the lane of the chosen segment (else the index card's first lane, else 경사 MD)
   const segLane = ui.selSeg?.metric ?? (ui.storyIndex ? CARD_LANES[ui.storyIndex]?.[0] : undefined) ?? 'tilt_md';
   const colorSpec = useMemo(() => (!detail ? null
@@ -333,7 +336,7 @@ export default function BarView() {
             </div>
             {/* how to look at it (3D view) — its own thin row, never over the canvas */}
             <ViewHead title={<>{detail.label}{detail.status === 'ng' ? ' (NG — 진단용)' : ''}</>}
-              sub={<>{shapeName(detail.shape_label, detail.shape_kinds)} · {n}층{loading ? ' · 갱신 중…' : ''}</>}
+              sub={<>{shapeName(detail.shape_label, detail.shape_kinds)} · {n}층{loading ? ' · 갱신 중…' : ''} <ContextBadges ctx={ctx ?? null} /> <ConclusionButton detail={detail} /></>}
               view={viewShown} onFit={() => setFitNonce((v) => v + 1)}>
               <span className="row play-ctl" style={{ gap: 4 }}>
                 <button className="btn primary sm" onClick={() => {
@@ -399,7 +402,7 @@ export default function BarView() {
                 )}
               </div>
               <div className="bar-prof">
-                <EventRail detail={detail} segs={segs ?? null} yMap={yMap} on={ui.showAnalysis} decisive={dec ?? null} />
+                <EventRail detail={detail} segs={segs ?? null} yMap={yMap} on={ui.showAnalysis} decisive={dec ?? null} recurring={ctx?.recurring ?? null} />
                 {!ui.profFold && profTab === 'layer' && <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} segs={ui.showAnalysis ? segs ?? null : null} />}
                 {!ui.profFold && profTab === 'fp' && <FpAll detail={detail} />}
               </div>
@@ -438,7 +441,7 @@ export default function BarView() {
 
           <aside className="bar-side" aria-label="지수와 층 상세">
             <MarginCard detail={detail} />
-            <IndexCards detail={detail} cum={cum} head={ui.playLayer} cause={cause} />
+            <IndexCards detail={detail} cum={cum} head={ui.playLayer} cause={cause} baseline={ctx?.baseline ?? null} />
             <IndexStory detail={detail} />
             <ChainPanel detail={detail} />
             {ui.showAnalysis && <TrendTable detail={detail} segs={segs ?? null} />}

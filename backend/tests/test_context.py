@@ -1,0 +1,98 @@
+"""PLAN K3 · K4 · K5 (common 2.10): the conclusion rule table on 12 input bundles (expected sentences); a weak signal
+is never asserted; a flag is always said; an event planted on the same layer of several bars of a roll is
+"recurring", on one bar it is not; the baseline needs 30 bars and equals a direct computation."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from app import context as ctxmod
+from app.conclude import conclude
+
+SEG = lambda m, a, b, cls, d=2.0: {"metric": m, "k_start": a, "k_end": b, "class": cls, "delta_um": d, "slope_um_per_100": d}  # noqa: E731
+BASE = {"tilt": {"name": "경사 (Tilt)", "ratio": 2.3}, "bow": {"name": "휨 (Bow)", "ratio": 1.1}}
+
+CASES = [
+    ("nothing", {}, {}, "특이점 없음 — 지수가 평소 범위"),
+    ("grade drop", {"grade": {"changes": [{"layer": 212, "from": "B", "to": "C"}]}}, {}, "212층 B→C"),
+    ("cause confirmed", {"cause": {"groups": {"group_trend": 7.3, "group_jitter": 2.0, "group_datum": 0.7}, "main_group": "group_trend"}}, {},
+     "형상·추세 (Trend) 73 %"),
+    ("cause weak", {"cause": {"groups": {"group_trend": 4.0, "group_jitter": 3.5, "group_datum": 2.5}, "main_group": "group_trend"}}, {},
+     "형상·추세 (Trend) 40 % (가능성)"),
+    ("trend", {"segments": [SEG("tilt_md", 120, 260, "up", 4.5), SEG("scale", 1, 300, "flat")]}, {}, "경사 MD (Tilt MD) 120~260층 ▲"),
+    ("trend weak", {"segments": [SEG("twist", 40, 90, "weak_down", -1.0)]}, {}, "비틀림 (Twist) 40~90층 ▼ (가능성)"),
+    ("baseline", {}, {"baseline": BASE}, "경사 이 설비 평소의 2.3배"),
+    ("recurring", {}, {"recurring": [{"layer": 187, "signal": "scale", "kind": "step", "n_bars": 12, "n_roll": 16, "share": 0.75}]},
+     "187층 간격 (Scale) 계단 — 이 롤 12개 bar 에서 반복 (높이에 따른 원인 가능성)"),
+    ("pause", {"uid": "u"}, {"stop": {"pause_before_min": 95.2, "restarted": False}}, "정지 95분 뒤 첫 bar"),
+    ("change", {"uid": "u"}, {"change": {"hits": [{"index": "tilt", "name": "경사 (Tilt)", "this": False}]}}, "롤 변화점 직후 (경사)"),
+    ("flag only", {}, {"flags": [{"key": "datum_uncertain", "text": "기준 불확실", "tone": "caution"}]},
+     "특이점 없음 — 지수가 평소 범위 · 기준 불확실"),
+    ("all", {"uid": "u", "grade": {"changes": [{"layer": 212, "from": "B", "to": "C"}]},
+             "cause": {"groups": {"group_trend": 7.3, "group_jitter": 2.0, "group_datum": 0.7}, "main_group": "group_trend"},
+             "segments": [SEG("tilt_md", 120, 260, "up", 4.5)]},
+     {"baseline": BASE, "stop": {"pause_before_min": 95}, "equipment": [{"index": "tilt", "name": "경사 (Tilt)", "ratio": 1.8}],
+      "flags": [{"key": "datum_uncertain", "text": "기준 불확실", "tone": "caution"}]},
+     "212층 B→C · 형상·추세 (Trend) 73 % · 경사 MD (Tilt MD) 120~260층 ▲ · 경사 이 설비 평소의 2.3배 · 정지 95분 뒤 첫 bar · 설비 공통: 경사 1.8배 · 기준 불확실"),
+]
+
+
+@pytest.mark.parametrize("name,bundle,ctx,want", CASES, ids=[c[0] for c in CASES])
+def test_rule_table(name, bundle, ctx, want):
+    r = conclude(bundle, ctx)
+    assert r["text"] == want
+    for f in r["fragments"]:
+        if "가능성" in f["text"] and f["rule"] in ("R2", "R3"):
+            assert f["tone"] == "weak"  # a weak signal is never asserted
+    if ctx.get("flags"):
+        assert r["fragments"][-1]["tone"] == "caution" and r["fragments"][-1]["link"] == {"panel": "datum"}
+
+
+def _roll(n: int, events_of) -> pd.DataFrame:
+    return pd.DataFrame({"uid": [f"b{i}" for i in range(n)]}), {f"b{i}": {"segments": [], "events": events_of(i)} for i in range(n)}
+
+
+@pytest.mark.parametrize("planted,recurring", [(range(0, 6, 2), True), ([0], False)])
+def test_recurring_layer(monkeypatch, planted, recurring):
+    ev = lambda layer: {"layer": layer, "kind": "step", "signal": "scale"}  # noqa: E731
+    roll, segs = _roll(6, lambda i: [ev(187 + (i % 3))] if i in planted else [ev(40)] if i == 5 else [])
+    monkeypatch.setattr(ctxmod, "bar_segments", lambda u, key: segs[u])
+    r = ctxmod._recurring(roll, "b0")
+    assert bool(r) is recurring
+    if recurring:
+        assert r[0]["n_bars"] == 3 and r[0]["share"] == pytest.approx(0.5)
+
+
+def test_baseline_needs_30_bars_and_matches():
+    rng = np.random.default_rng(3)
+    v = rng.normal(0.02, 0.01, 40)
+    valid = pd.DataFrame({"tilt_um_per_layer": v})
+    me = pd.Series({"tilt_um_per_layer": 0.05})
+    b = ctxmod._baseline(valid, me)["tilt"]
+    assert b["median"] == pytest.approx(np.median(np.abs(v))) and b["ratio"] == pytest.approx(0.05 / np.median(np.abs(v)))
+    assert b["percentile"] == pytest.approx((np.abs(v) <= 0.05).mean() * 100)
+    assert ctxmod._baseline(valid.iloc[:29], me) is None
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    from test_decisive import client as fx  # the small file dataset (bars of EQA)
+    yield from fx.__wrapped__(tmp_path_factory)
+
+
+def test_api_context_and_conclusion(client):
+    """K3 · K4 · K5 on the file dataset: a few bars → no baseline (< 30), the place in the roll, flags a list; the
+    conclusion's fragments each with a rule and a link (or none), the text their join."""
+    c, ds = client
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    u = bars[1]["uid"]
+    ctx = c.get(f"/bars/u/{u}/context?dataset={ds}").json()
+    assert ctx["baseline"] is None and ctx["equipment"] is None  # too few bars to say what is usual
+    assert ctx["stop"]["n_in_roll"] >= 2 and 1 <= ctx["stop"]["position"] <= ctx["stop"]["n_in_roll"]
+    assert isinstance(ctx["flags"], list) and all({"key", "text", "why"} <= set(f) for f in ctx["flags"])
+    r = c.get(f"/bars/u/{u}/conclusion?dataset={ds}").json()
+    assert r["fragments"] and r["text"] == " · ".join(f["text"] for f in r["fragments"])
+    assert all(f["rule"].startswith("R") for f in r["fragments"])
+    assert c.get(f"/bars/u/nope/context?dataset={ds}").status_code == 404

@@ -453,6 +453,26 @@ def bar_chain(uid: str, of: str, layer: int | None = None, metric: str | None = 
         raise HTTPException(422, str(e)) from None
 
 
+@data.get("/bars/u/{uid}/context")
+def bar_context(uid: str):
+    """PLAN K3 · K4: the roll's and equipment's knowledge handed to this bar (baseline, recurring layers, pause,
+    change points, Datum flow, equipment character) and its reliability flags — computed when opened, not stored."""
+    from . import context
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    return store.memo(("context", uid, store.key), lambda: context.context(uid, store.key))
+
+
+@data.get("/bars/u/{uid}/conclusion")
+def bar_conclusion(uid: str):
+    """PLAN K5: the bar's one-line conclusion from the rule table (app/conclude.py) — fragments with their links."""
+    from . import conclude, context, results
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    ctx = store.memo(("context", uid, store.key), lambda: context.context(uid, store.key))
+    return conclude.conclude(results.bar_results(uid, store.key, False), ctx)
+
+
 @data.get("/bars/u/{uid}/story")
 def bar_story(uid: str, index: str):
     """PLAN B9: an index card's one-line conclusion with its trend segments, events and decisive layers."""
