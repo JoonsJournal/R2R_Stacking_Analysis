@@ -65,7 +65,7 @@ MATRIX_METRICS: dict[str, dict] = {
 }
 COL_MODES = ("bar", "norm", "cum")
 # flag bits of a cell
-NG, MISMATCH, UNCERTAIN, RESTARTS, SUSPECT, UNUSABLE = 1, 2, 4, 8, 16, 32
+NG, MISMATCH, UNCERTAIN, RESTARTS, SUSPECT, UNUSABLE, CAM_OFF = 1, 2, 4, 8, 16, 32, 64  # CAM_OFF: C2 (a camera OFF)
 
 
 @lru_cache(maxsize=1)
@@ -160,7 +160,8 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
             fl = agg._flags(r)
             flags = ((NG if is_ng else 0) | (MISMATCH if r.layer_mismatch else 0)
                      | (UNCERTAIN if r.epoch_uncertain else 0) | (RESTARTS if fl.get("restarts", 0) else 0)
-                     | (SUSPECT if r.measurement_suspect else 0) | (UNUSABLE if not r.usable else 0))
+                     | (SUSPECT if r.measurement_suspect else 0) | (UNUSABLE if not r.usable else 0)
+                     | (CAM_OFF if fl.get("cam_off") or fl.get("cam_off_layers") else 0))
             if spec["kind"] == "categorical" or is_ng:
                 v = lo = hi = np.nan
                 sig = -1

@@ -360,6 +360,19 @@ export interface BarResults extends BarSegments {
   context_keys: { equip_id: string; product: string; roll_id: string; position: number; n_in_roll: number; relative: number;
     pause_before_min: number | null; restarted: boolean; seg_no: number };
 }
+/** PLAN roll 3 (D-1 ~ D-3): ③ Datum 추세 (GET /equipments/{eq}/datum-trend). */
+export interface DatumTrend {
+  equip_id: string; product: string; rolls: string[]; cams: string[];
+  bars: { uid: string; label: string; roll_id: string; ng: boolean; epoch: string; start: string; restart: boolean; pause_before_min: number | null; cam_off: boolean }[];
+  datum: { odd: (number | null)[][][]; even: (number | null)[][][] };
+  components: Record<string, (number | null)[]>;
+  change_points: Record<string, { starts: number[]; means: number[]; sigma: number | null; events: (string | null)[] }>;
+  quality: Record<string, (number | null)[]>; indices: Record<string, (number | null)[]>;
+  relation: { component: string; index: string; rho: number | null; rho_lag1: number | null; n: number }[];
+  conclusion: { text: string; move: { text: string; bar: number | null; component: string | null }; stability: { text: string; bars: number[] };
+    effect: { text: string; rho: number | null } };
+}
+export interface DatumMap { cams: { cam: string; dx_um: number | null; dy_um: number | null }[]; pattern: string; pattern_cam: string | null }
 /** PLAN X1 (bar 2.1): the five-step explanation of a grade change, event, trend segment or index card. */
 export interface ChainCam { cam: string; dx_um: number | null; dy_um: number | null; components: Record<string, [number | null, number | null]> }
 export interface ExplainChain {
@@ -581,6 +594,10 @@ export const api = {
     `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma })}`)}`,
   fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw') => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value })}`),
   fpXlsxUrl: (uid: string) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx`)}`,
+  datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>
+    get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+  datumMap: (eq: string, p: { product?: string | null; rolls: string[]; a: number; b: number }) =>
+    get<DatumMap>(`/equipments/${encodeURIComponent(eq)}/datum-map${q({ product: p.product, rolls: p.rolls.join(','), a: p.a, b: p.b })}`),
   chain: (uid: string, p: { of: string; layer?: number | null; metric?: string | null; k0?: number | null; k1?: number | null; index?: string | null }) =>
     get<ExplainChain>(`/bars/u/${encodeURIComponent(uid)}/chain${q({ of: p.of, layer: p.layer, metric: p.metric, k0: p.k0, k1: p.k1, index: p.index })}`),
   story: (uid: string, index: string) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index })}`),

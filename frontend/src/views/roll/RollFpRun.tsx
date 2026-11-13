@@ -26,8 +26,9 @@ interface Sel { a: number; b: number } // columns [a, b)
 
 function storeNum(k: string, d: number): number { try { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) && v > 0 ? v : d; } catch { return d; } }
 
-export function RollFpRun({ eq, product, rolls, selUid, onBar }: {
+export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum }: {
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; // R11 the matrix's outline
+  focus?: { uid: string; nonce: number } | null; onToDatum?: () => void; // D-2: from / to the Datum trend tab
 }) {
   const ui = useUI();
   const nav = useAppNav();
@@ -87,6 +88,17 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar }: {
     if (range) q.set('range', `${range[0]}-${range[1]}`);
     nav(`${barHref(bar.uid)}${q.size ? `?${q}` : ''}`);
   };
+  const applied = useRef<number | null>(null);
+  useEffect(() => { if (focus) { setStitch('1-20'); setSel(null); } }, [focus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {  // D-2: once the 1~20층 run is there, the focused bar in view (± 2 bars)
+    if (!focus || !full || stitch !== '1-20' || full.layers !== '1-20' || applied.current === focus.nonce) return; // the 1~20층 answer, not the previous one
+    const i = full.bars.findIndex((b) => b.uid === focus.uid);
+    if (i < 0) return;
+    applied.current = focus.nonce;
+    const a = full.bars[Math.max(0, i - 2)].i0, b = full.bars[Math.min(full.bars.length - 1, i + 2)].i1;
+    setZoom(b - a < full.x ? [a, b] : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.nonce, full, stitch]);
   useEffect(() => {  // Esc: the selection and the card go
     const on = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSel(null); setCard(null); } };
     window.addEventListener('keydown', on);
@@ -152,6 +164,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar }: {
       <div className="row small" style={{ gap: 6, minHeight: 22 }}>  {/* the state chips */}
         {zoom && <span className="chip accent" data-testid="fprun-chip-zoom">확대: {d.bars[barOf(zoom[0])]?.label ?? ''}~{d.bars[barOf(Math.max(zoom[0], zoom[1] - 1))]?.label ?? ''} <button type="button" className="btn sm" onClick={() => setZoom(null)}>✕</button></span>}
         {sel && <span className="chip accent" data-testid="fprun-chip-sel">선택: {d.bars[selBar![0]]?.label} · {layerOfCol(sel.a)}~{layerOfCol(sel.b - 1)}층 <button type="button" className="btn sm" onClick={() => setSel(null)}>✕</button></span>}
+        {stitch === '1-20' && onToDatum && <button type="button" className="btn sm" data-testid="fprun-to-datum" onClick={onToDatum}>Datum 추세에서 보기</button>}
         {stitch && <span className="chip accent" data-testid="fprun-chip-stitch">이어 보기: {stitch.endsWith('%') ? stitch : `${stitch}층`} <button type="button" className="btn sm" onClick={() => setStitch(null)}>✕</button></span>}
         {d.hidden_ng > 0 && <button type="button" className="chip" data-testid="fprun-hidden-ng" onClick={() => setNg(true)}>NG {d.hidden_ng}개 숨김</button>}
         {d.missing_range > 0 && <span className="chip warn">범위 없음 {d.missing_range}개</span>}

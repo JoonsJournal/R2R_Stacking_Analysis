@@ -359,6 +359,19 @@ DB bar 에서 등급이 왜 바뀌었는지를 마진율과 같은 숫자로 나
 | 마진·등급 (④⑤) | DB bar 만: MARGIN(DB, 없으면 우리 값)의 누적 최소를 앞·뒤 창에서 읽은 차 = 소모 %p, 창 ±10층 안의 층 등급 하락. 등급 변화의 ③ = 원인 분해(2.11)의 기여 상위 3요인 |
 | 3D 성분 보기 (X2) | 모서리 = 표시용 사각형 + (고른 성분의 합) × 편차 확대. 모든 성분 = 전체(측정 그대로) |
 
+### 2.16 Datum 추세 (v0.6, rc4 묶음 7 — PLAN roll 3, D-1 ~ D-3 · C2) — `barshape/datumtrend.py`, `app/datumtrend.py`
+
+| 항목 | 정의 |
+|---|---|
+| bar 의 Datum | 카메라 $i$ 마다 $\mathbf D_i = (\mathbf D_i^{홀} + \mathbf D_i^{짝})/2$ (실제 좌표, 처음 20층의 홀·짝 평균 — FP 연속 차트의 Datum 점선과 같은 값) |
+| 롤 중앙값 기준 | $\Delta\mathbf D_i = \mathbf D_i - \operatorname{median}_{\text{같은 epoch 의 bar}} \mathbf D_i$ — 카메라 오프셋이 상쇄 |
+| 성분 | $\Delta\mathbf D$ 를 층과 같은 방법(2 의 `layer_params`, 설계 위치)으로: 이동 MD·CD, 간격 $\Delta x, \Delta y$, 회전 $R$, 전단 $S$, 국부(잔차 RMS). 홀짝 차 = 카메라 평균 $(\mathbf D^{짝} - \mathbf D^{홀})$ − 그 중앙값 |
+| 변화점 (bar 순서) | 평균의 이진 분할: 나눈 뒤 제곱오차 감소 > $c\,\hat\sigma^2 \ln n$ ($\hat\sigma$ = 1차 차분 MAD $\times 1.4826/\sqrt2$, $c = 3$), 구간 최소 3 bar. 일정한 계열은 0개 |
+| 품질 | $\sigma_D$ = 처음 20층의 Datum 변위 표준편차(카메라·축 평균), $g_D$ = 처음 20층 $\lvert t\rvert$ 의 기울기(µm/층), $\beta$ = 21층 이후 $t_x, t_y$ 직선을 Datum 층 중심으로 연장한 값의 부호 반대 |
+| 형상과의 관계 | 성분과 경사·간격 프로파일·최종 MARGIN 의 Spearman 순위 상관, 시차 1(앞 bar 의 Datum ↔ 다음 bar) |
+| 사건 대조 (C2) | 변화점이 놓인 bar 의 재시작·정지(≥ 30분)·카메라 OFF 를 함께 표시. 매트릭스 셀 모서리 점(재시작 보라, OFF 주황) |
+| 결론 | 이동(가장 큰 확정 계단, 카메라 이동의 모양 판정 2.13) · 안정성(σ_D 중앙값, 2배 넘는 bar) · 영향(최종 MARGIN 과의 순위 상관, |ρ| < 0.6 이면 "가능성") |
+
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 
 **설계 홀짝 오프셋**: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = `pattern_nominal/{모델}.json` 의 `parity_offset_um` (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다(**이 차감은 반드시 유지**: 빼지 않으면 ±550 µm 교대가 층별 t, Overlap·Union, BSI, 3D·히트맵을 모두 깨뜨린다 — `test_offset_removed_no_fake_zigzag`). 설계값이 틀리면 그 차이는 Parity offset error(= "설계 엇갈림 대비 편차")로만 나타난다.

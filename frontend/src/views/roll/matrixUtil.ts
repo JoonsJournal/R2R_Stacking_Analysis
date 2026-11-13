@@ -3,7 +3,7 @@ import type { EpochInfo, RollMatrix } from '../../api';
 import { fmt, SHAPE_KO } from '../../lib/format';
 import { L } from '../../lib/labels';
 
-export const FLAG = { NG: 1, MISMATCH: 2, UNCERTAIN: 4, RESTARTS: 8, SUSPECT: 16, UNUSABLE: 32 };
+export const FLAG = { NG: 1, MISMATCH: 2, UNCERTAIN: 4, RESTARTS: 8, SUSPECT: 16, UNUSABLE: 32, CAM_OFF: 64 };
 
 /** t quantile 0.975 (Cornish–Fisher, good to ~1e-3 for df ≥ 2). */
 export function t975(df: number): number {
@@ -56,6 +56,8 @@ export function cellTip(m: RollMatrix, i: number): string[] {
   if (f & FLAG.UNCERTAIN) out.push(m.metric === 'Placement' ? 'epoch 불확실 — 배치 B 집계(열·롤 평균, 색 범위)에서 제외' : 'epoch 불확실 — 경계 구간 안에 적층 (형상 지수 집계에는 포함)');
   if (f & FLAG.SUSPECT) out.push('측정의심 (결측·이상치 층 있음)');
   if (f & FLAG.UNUSABLE) out.push('지수 계산 불가 — 집계 제외');
+  if (f & FLAG.RESTARTS) out.push('● 재시작이 있었던 bar (보라 점)');  // C2
+  if (f & FLAG.CAM_OFF) out.push('● 카메라 OFF 가 있었던 bar (주황 점)');
   if (c.aborted[i] >= 0) {
     out.push('재시작 전 중단분:');
     m.aborted[c.aborted[i]].forEach((a) => out.push(`· ${a.label} — ${a.n_layers}층, 중단 ${a.end_time ? a.end_time.replace('T', ' ').slice(5, 19) : '?'}`));

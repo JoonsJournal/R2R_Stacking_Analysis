@@ -130,6 +130,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     const d1 = Math.min(nRows - 1, Math.ceil(vy + H / ky));
     const xLeft = vx + W / kx;
     let causeLines = 0; // H8 underlines drawn (data-cause-lines, for the tests)
+    let eventDots = 0; // C2 event dots drawn (data-event-dots)
     // main
     const ctx = setup(main.current, W, H);
     if (ctx) {
@@ -174,6 +175,15 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           }
           if (w < 8 || h < 8) continue;
           const lx = left + gapX / 2;
+          // C2: the bar's events at the cell's top-right corner — restart (purple) · camera OFF (orange)
+          const evs = [(f & FLAG.RESTARTS) && '#7A4FD0', (f & FLAG.CAM_OFF) && '#D9480F'].filter(Boolean) as string[];
+          evs.forEach((col, q) => {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(lx + w - 3 - q * 5, y + 3, 2, 0, Math.PI * 2);
+            ctx.fill();
+            eventDots++;
+          });
           if (ng && w >= 18 && h >= 12) {
             ctx.fillStyle = '#5B6470';
             ctx.font = '9px system-ui';
@@ -449,7 +459,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         timings.current = [];
       }
     }
-    if (main.current) main.current.dataset.causeLines = String(causeLines);
+    if (main.current) { main.current.dataset.causeLines = String(causeLines); main.current.dataset.eventDots = String(eventDots); }
   }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, selUid]);
 
   // the scheduled frame always runs the latest draw (props / size may change before it fires)

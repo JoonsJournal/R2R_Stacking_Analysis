@@ -29,6 +29,7 @@ import { FLAG, POOLED_FOR } from './roll/matrixUtil';
 import PeriodFilter from './roll/PeriodFilter';
 import { PickSections } from './roll/PickSections';
 import { RollFpRun } from './roll/RollFpRun';
+import { RollDatum } from './roll/RollDatum';
 import { GapInput, OverridePanel, ProgressOverlay, RollBadge } from './roll/RollControl';
 import { demoMatrix } from './roll/demo';
 import { pickCell, saveCell } from '../lib/qualityCut';
@@ -45,8 +46,8 @@ const MX_GROUPS: MetricGroup[] = [
 ];
 const MX_KEYS = enabledKeys(MX_GROUPS);
 // L1 analysis panel tabs in the order of the plan (the FP run chart first and the default; the Datum trend … later)
-type LowerTab = 'fprun' | 'layers' | 'chain' | 'margin' | 'pooled';
-const LOWER_TABS: [LowerTab, string][] = [['fprun', 'FP 연속 차트'], ['layers', '층 히트맵'], ['chain', '품질 사슬'], ['margin', '마진·Grade'], ['pooled', '풀링 추세']];
+type LowerTab = 'fprun' | 'datum' | 'layers' | 'chain' | 'margin' | 'pooled';
+const LOWER_TABS: [LowerTab, string][] = [['fprun', 'FP 연속 차트'], ['datum', 'Datum 추세'], ['layers', '층 히트맵'], ['chain', '품질 사슬'], ['margin', '마진·Grade'], ['pooled', '풀링 추세']];
 const COLS: [ColMode, string][] = [
   ['bar', 'bar 순번 (bar 1 왼쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
 ];
@@ -102,6 +103,7 @@ export default function RollView() {
   useEffect(() => { if (!notice) return; setNoticeFaded(false); const t = setTimeout(() => setNoticeFaded(true), 8000); return () => clearTimeout(t); }, [notice]);
   const [follow, setFollowState] = useState(followOn);
   const selUid = sp.get('sel'); // S3: the bar seen on ④ (outlined in the matrix)
+  const [fpFocus, setFpFocus] = useState<{ uid: string; nonce: number } | null>(null); // D-2: Datum 추세 → the run chart at 1~20층
   // S2: the page scroll kept while away (per equipment · model), restored once the matrix is drawn
   const scrollKey = `${eq}~${sp.get('product') ?? ''}`;
   const scrolled = useRef<string | null>(null);
@@ -380,7 +382,10 @@ export default function RollView() {
                     onClick={() => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k }); }}>{l}</button>
                 ))}
               </div>
-              {tab === 'fprun' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} />
+              {tab === 'fprun' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} focus={fpFocus}
+                  onToDatum={() => { store('roll.tab', 'datum'); setParam({ tab: 'datum' }); }} />
+                : tab === 'datum' ? <RollDatum eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })}
+                  onToFp={(u) => { setFpFocus({ uid: u, nonce: Date.now() }); store('roll.tab', 'fprun'); setParam({ tab: null, sel: u }); }} />
                 : tab === 'layers'
                 ? (heatRolls.length ? <LayerHeatmaps eq={eq} product={product} rolls={heatRolls} fallback={!selected.length} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
                 : tab === 'chain' ? <QualityChainTab eq={eq} product={product} rolls={heatRolls} />

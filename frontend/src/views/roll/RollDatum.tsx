@@ -1,0 +1,192 @@
+// ③ Datum 추세 (PLAN roll 3, D-1 ~ D-3 · C2): the chosen rolls' bars in the run chart's order — the Datum's components
+// against the epoch's median (이동 MD · CD, 간격, 회전, 홀짝 차) with their change points (dashed) and the bars that
+// restarted, followed a pause or had a camera OFF (C2: a change point on such a bar is named); the Datum quality
+// rows (흔들림 σ, 초기 기울기, 치우침 β); the first-layer footprint (every bar's Datum square, exaggerated, played in
+// order); Datum ↔ shape (a scatter of a component against an index, Spearman); the conclusion in three parts.
+// A bar: click = chosen (shared with the matrix and the run chart) and a balloon [FP 차트에서 1~20층 보기];
+// Shift+click = a second bar → the cameras' Datum move between the two (map + pattern). GET /equipments/{eq}/datum-trend.
+import { useEffect, useMemo, useState } from 'react';
+import { api, type DatumTrend } from '../../api';
+import { LoadState } from '../../components/LoadState';
+import { useAsync } from '../../hooks';
+import { fmt } from '../../lib/format';
+import { useSessionState } from '../../lib/viewState';
+
+const CHARTS: [string, string][] = [['translation_md', '이동 MD'], ['translation_cd', '이동 CD'], ['scale_x', '간격 Δx'], ['scale_y', '간격 Δy'],
+  ['rotation', '회전 R'], ['parity_x', '홀짝 차 x'], ['parity_y', '홀짝 차 y']];
+const QUAL: [string, string, string][] = [['sigma_um', '흔들림 σ', 'µm'], ['slope_um_per_layer', '초기 기울기', 'µm/층'], ['bias_x_um', '치우침 β x', 'µm'], ['bias_y_um', '치우침 β y', 'µm']];
+const INDEX: [string, string][] = [['tilt_um_per_layer', '경사 (Tilt)'], ['scale_profile_um', '간격 프로파일'], ['final_margin', '최종 MARGIN']];
+const W = 260, H = 84, PAD = 22;
+
+export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
+  eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; onToFp?: (uid: string) => void;
+}) {
+  const [d, err, , retry] = useAsync(() => (rolls.length ? api.datumTrend(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]);
+  const [sx, setSx] = useSessionState('roll', 'datum.sx', 'translation_md');
+  const [sy, setSy] = useSessionState('roll', 'datum.sy', 'final_margin');
+  const [pair, setPair] = useState<[number, number] | null>(null);
+  const [balloon, setBalloon] = useState<number | null>(null);
+  const [play, setPlay] = useState<number | null>(null);
+  const [map] = useAsync(() => (pair ? api.datumMap(eq, { product, rolls, a: pair[0], b: pair[1] }) : Promise.resolve(null)), [eq, product, rolls.join(','), pair?.[0], pair?.[1]]);
+  useEffect(() => {  // footprint playback
+    if (play == null || !d) return;
+    const t = setTimeout(() => setPlay(play + 1 < d.bars.length ? play + 1 : null), 350);
+    return () => clearTimeout(t);
+  }, [play, d]);
+  const selIdx = useMemo(() => (d && selUid ? d.bars.findIndex((b) => b.uid === selUid) : -1), [d, selUid]);
+  if (!rolls.length) return <div className="empty small">③ 매트릭스에서 롤을 고르세요</div>;
+  if (!d) return <LoadState err={err} onRetry={retry} label="Datum 추세를 계산하는 중…" compact />;
+  if (!d.bars.length) return <div className="empty small">이 롤에 bar 가 없습니다</div>;
+  const n = d.bars.length;
+  const pick = (i: number, shift: boolean) => {
+    if (shift && selIdx >= 0 && selIdx !== i) { setPair([Math.min(selIdx, i), Math.max(selIdx, i)]); return; }
+    onBar?.(d.bars[i].uid);
+    setBalloon(i);
+    setPair(null);
+  };
+  const xs = (i: number) => PAD + (n > 1 ? (i / (n - 1)) * (W - 2 * PAD) : (W - 2 * PAD) / 2);
+  const marks = d.bars.map((b, i) => (b.restart || b.pause_before_min || b.cam_off ? i : -1)).filter((i) => i >= 0);
+  return (
+    <div className="datum-trend" data-testid="datum-trend" data-bars={n}>
+      <div className="small chain-conclusion" data-testid="datum-conclusion">
+        {(['move', 'stability', 'effect'] as const).map((k) => {
+          const p = d.conclusion[k];
+          const bar = k === 'move' ? d.conclusion.move.bar : k === 'stability' ? d.conclusion.stability.bars[0] ?? null : null;
+          return (
+            <span key={k} className={bar != null ? 'link' : undefined} data-testid={`datum-conc-${k}`} style={{ cursor: bar != null ? 'pointer' : undefined, marginRight: 8 }}
+              onClick={() => { if (bar != null) pick(bar, false); }}>{p.text}</span>
+          );
+        })}
+      </div>
+      <div className="datum-grid">
+        <div>
+          <div className="small panel-title">성분 추세 (bar 순서, 롤 중앙값 기준 µm)</div>
+          <div className="datum-charts">
+            {CHARTS.map(([k, label]) => (
+              <Spark key={k} label={label} v={d.components[k] ?? []} cp={d.change_points[k]} xs={xs} sel={selIdx} marks={marks} onPick={pick} testid={`datum-chart-${k}`} />))}
+          </div>
+          <div className="small panel-title" style={{ marginTop: 6 }}>Datum 품질 (bar 마다)</div>
+          <div className="datum-charts">
+            {QUAL.map(([k, label, unit]) => (
+              <Spark key={k} label={`${label} (${unit})`} v={d.quality[k] ?? []} xs={xs} sel={selIdx} marks={marks} onPick={pick} testid={`datum-q-${k}`} />))}
+          </div>
+        </div>
+        <div>
+          <div className="row small" style={{ gap: 6 }}>
+            <span className="panel-title">첫 층 발자국</span>
+            <button type="button" className="btn sm" data-testid="datum-play" onClick={() => setPlay(play == null ? 0 : null)}>{play == null ? '▶ 재생' : '■ 멈춤'}</button>
+          </div>
+          <Footprint d={d} cur={play ?? (selIdx >= 0 ? selIdx : null)} />
+          {pair && (
+            <div className="small" data-testid="datum-map">
+              <b>{d.bars[pair[0]].label} → {d.bars[pair[1]].label}</b> 카메라 Datum 이동
+              {map ? <MoveMap cams={map.cams} /> : ' …'}
+              {map && <div>모양: {map.pattern}{map.pattern_cam ? ` (${map.pattern_cam})` : ''}</div>}
+            </div>
+          )}
+          {!pair && <div className="small muted">bar 를 고른 뒤 Shift+클릭으로 다른 bar 를 고르면 두 bar 사이 카메라 Datum 이동</div>}
+        </div>
+      </div>
+      <div className="row small" style={{ gap: 6, marginTop: 6 }}>
+        <span className="panel-title">Datum ↔ 형상·마진</span>
+        <select className="select sm" aria-label="가로 (Datum 성분)" value={sx} onChange={(e) => setSx(e.target.value)}>
+          {CHARTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <select className="select sm" aria-label="세로 (지수)" data-testid="datum-scatter-y" value={sy} onChange={(e) => setSy(e.target.value)}>
+          {INDEX.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        {(() => {
+          const r = d.relation.find((x) => x.component === sx && x.index === sy);
+          return <span data-testid="datum-rho">순위 상관 {r?.rho == null ? '–' : fmt(r.rho, 2)} · 다음 bar {r?.rho_lag1 == null ? '–' : fmt(r.rho_lag1, 2)} (bar {r?.n ?? 0}개)</span>;
+        })()}
+      </div>
+      <Scatter x={d.components[sx] ?? []} y={d.indices[sy] ?? []} sel={selIdx} onPick={pick} />
+      {balloon != null && d.bars[balloon] && (
+        <div className="panel fprun-balloon" data-testid="datum-balloon" style={{ position: 'relative', marginLeft: 0 }}>
+          <div className="small"><b>{d.bars[balloon].label}</b> 선택</div>
+          <div className="row" style={{ gap: 4 }}>
+            <button type="button" className="btn sm" data-testid="datum-to-fp" onClick={() => onToFp?.(d.bars[balloon].uid)}>FP 차트에서 1~20층 보기</button>
+            <button type="button" className="btn sm" aria-label="닫기" onClick={() => setBalloon(null)}>✕</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Spark({ label, v, cp, xs, sel, marks, onPick, testid }: {
+  label: string; v: (number | null)[]; cp?: { starts: number[]; means: number[] }; xs: (i: number) => number; sel: number; marks: number[];
+  onPick: (i: number, shift: boolean) => void; testid: string;
+}) {
+  const vals = v.filter((x): x is number => x != null);
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  const ys = (y: number) => H - 12 - ((y - lo) / (hi - lo || 1)) * (H - 24);
+  const pts = v.map((y, i) => (y == null ? null : `${xs(i)},${ys(y)}`)).filter(Boolean).join(' ');
+  const bounds = [0, ...(cp?.starts ?? []), v.length];
+  return (
+    <svg width={W} height={H} className="datum-spark" data-testid={testid} data-cps={cp?.starts.length ?? 0} role="img" aria-label={label}>
+      <text x={2} y={9} fontSize={9} fill="#5B6470">{label}</text>
+      <line x1={PAD} x2={W - PAD} y1={ys(0)} y2={ys(0)} stroke="var(--border)" />
+      {marks.map((i) => <circle key={`m${i}`} cx={xs(i)} cy={H - 4} r={2} fill="#7A4FD0"><title>재시작·정지·카메라 OFF</title></circle>)}
+      {(cp?.starts ?? []).map((s) => <line key={s} x1={xs(s) - 3} x2={xs(s) - 3} y1={10} y2={H - 8} stroke="#1C1F24" strokeDasharray="3 2" data-testid="datum-cp" />)}
+      {cp && cp.means.map((m, j) => (
+        <line key={`s${j}`} x1={xs(bounds[j])} x2={xs(Math.max(bounds[j], bounds[j + 1] - 1))} y1={ys(m)} y2={ys(m)} stroke="#C2410C" strokeWidth={1.5} />))}
+      <polyline points={pts} fill="none" stroke="#5B6470" strokeWidth={1} />
+      {v.map((y, i) => (y == null ? null : (
+        <circle key={i} cx={xs(i)} cy={ys(y)} r={i === sel ? 4 : 2.5} fill={i === sel ? '#1F5FBF' : '#5B6470'} style={{ cursor: 'pointer' }}
+          data-testid="datum-pt" onClick={(e) => onPick(i, e.shiftKey)}><title>{`bar ${i + 1}: ${fmt(y, 2)}`}</title></circle>)))}
+    </svg>
+  );
+}
+
+function Footprint({ d, cur }: { d: DatumTrend; cur: number | null }) {
+  const S = 200, c = S / 2, half = 60;
+  const D = d.bars.map((_, i) => d.datum.odd[i].map((o, j) => [((o[0] ?? 0) + (d.datum.even[i][j][0] ?? 0)) / 2, ((o[1] ?? 0) + (d.datum.even[i][j][1] ?? 0)) / 2]));
+  const m = d.cams.map((_, j) => [median(D.map((r) => r[j][0])), median(D.map((r) => r[j][1]))]);
+  const dev = D.map((r) => r.map(([x, y], j) => [x - m[j][0], y - m[j][1]]));
+  const big = Math.max(1e-9, ...dev.flat().map(([x, y]) => Math.hypot(x, y)));
+  const k = 30 / big;
+  const corner = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+  const poly = (i: number) => dev[i].slice(0, 4).map(([x, y], j) => `${c + corner[j][0] * half + x * k},${c - corner[j][1] * half - y * k}`).join(' ');
+  return (
+    <svg width={S} height={S} data-testid="datum-footprint" data-cur={cur ?? ''} role="img" aria-label="bar 마다의 Datum 사각형">
+      <rect x={c - half} y={c - half} width={2 * half} height={2 * half} fill="none" stroke="var(--border)" strokeDasharray="3 2" />
+      {d.bars.map((_, i) => <polygon key={i} points={poly(i)} fill="none" stroke={`hsl(${210 - (i / Math.max(1, d.bars.length - 1)) * 190},60%,45%)`} strokeWidth={i === cur ? 2.5 : 0.8} opacity={cur == null || i === cur ? 0.9 : 0.25} />)}
+      <text x={4} y={S - 4} fontSize={9} fill="#5B6470">편차 ×{fmt(k * half / 60, 0)} · 색 = bar 순서</text>
+    </svg>
+  );
+}
+
+function MoveMap({ cams }: { cams: { cam: string; dx_um: number | null; dy_um: number | null }[] }) {
+  const S = 120, pad = 22;
+  const pos = [[pad, pad], [S - pad, pad], [S - pad, S - pad], [pad, S - pad]];
+  const m = Math.max(1e-9, ...cams.map((c) => Math.hypot(c.dx_um ?? 0, c.dy_um ?? 0)));
+  return (
+    <svg width={S} height={S} role="img" aria-label="카메라 Datum 이동">
+      <rect x={pad} y={pad} width={S - 2 * pad} height={S - 2 * pad} fill="none" stroke="var(--border)" strokeDasharray="3 2" />
+      {cams.slice(0, 4).map((c, i) => (
+        <g key={c.cam}>
+          <line x1={pos[i][0]} y1={pos[i][1]} x2={pos[i][0] + ((c.dx_um ?? 0) / m) * 18} y2={pos[i][1] - ((c.dy_um ?? 0) / m) * 18} stroke="#C2410C" strokeWidth={2} />
+          <text x={pos[i][0]} y={i < 2 ? pos[i][1] - 6 : pos[i][1] + 12} fontSize={8} textAnchor="middle">{c.cam} {fmt(Math.hypot(c.dx_um ?? 0, c.dy_um ?? 0), 2)}</text>
+        </g>))}
+    </svg>
+  );
+}
+
+function Scatter({ x, y, sel, onPick }: { x: (number | null)[]; y: (number | null)[]; sel: number; onPick: (i: number, shift: boolean) => void }) {
+  const S = 220, P = 24;
+  const pts = x.map((a, i) => (a != null && y[i] != null ? [a, y[i] as number, i] : null)).filter((p): p is number[] => !!p);
+  if (!pts.length) return <div className="small muted" data-testid="datum-scatter">값이 없습니다 (마진은 DB 데이터셋만)</div>;
+  const [x0, x1] = [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0]))];
+  const [y0, y1] = [Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))];
+  const sx = (v: number) => P + ((v - x0) / (x1 - x0 || 1)) * (S - 2 * P), sy = (v: number) => S - P - ((v - y0) / (y1 - y0 || 1)) * (S - 2 * P);
+  return (
+    <svg width={S} height={S} data-testid="datum-scatter" data-n={pts.length} role="img" aria-label="Datum 성분과 지수">
+      <rect x={P} y={P} width={S - 2 * P} height={S - 2 * P} fill="none" stroke="var(--border)" />
+      {pts.map(([a, b, i]) => <circle key={i} cx={sx(a)} cy={sy(b)} r={i === sel ? 4.5 : 3} fill={i === sel ? '#1F5FBF' : '#5B6470'} style={{ cursor: 'pointer' }} onClick={(e) => onPick(i, e.shiftKey)} />)}
+    </svg>
+  );
+}
+
+function median(v: number[]): number {
+  const s = v.filter(Number.isFinite).sort((a, b) => a - b);
+  return s.length ? s[Math.floor(s.length / 2)] : 0;
+}

@@ -666,6 +666,30 @@ def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "a
                     headers={"Content-Disposition": f'attachment; filename="FP_run_{eq}.xlsx"'})
 
 
+@data.get("/equipments/{eq}/datum-trend")
+def datum_trend(eq: str, rolls: str, product: str | None = None):
+    """PLAN roll 3 (D-1 · D-3 · C2): ③ Datum 추세 — the chosen rolls' bars in the run chart's order: the Datum's
+    components against the epoch's median and their change points, its quality, the relation to the shape and the
+    conclusion. Only these rolls' bars are read."""
+    from . import datumtrend
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
+    p = _product(eq, product)
+    return store.memo(("datum-trend", eq, p, tuple(rl), store.key), lambda: datumtrend.datum_trend(eq, p, rl, store.key))
+
+
+@data.get("/equipments/{eq}/datum-map")
+def datum_map(eq: str, rolls: str, a: int, b: int, product: str | None = None):
+    """PLAN roll 3.2 (D-2): each camera's Datum move between two bars of the trend (positions a, b) and its pattern."""
+    from . import datumtrend
+    rl = [r for r in rolls.split(",") if r]
+    try:
+        return datumtrend.camera_map(eq, _product(eq, product), rl, a, b, store.key)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
 @data.get("/equipments/{eq}/roll_layers")
 def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE,
                 ref: str = REF, n: int | None = REF_N):
