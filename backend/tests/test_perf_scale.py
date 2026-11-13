@@ -168,3 +168,35 @@ def test_seven_days_of_timeline_from_the_summary_tables(day):
     print(f"\n② 7 days: {n} rolls, rows + marks {took:.3f} s")
     assert n >= 7 * 280 and took <= 1.5
     assert aggregate  # (module kept imported for the summary path)
+
+
+def test_screens_of_another_dataset_stay_fast_while_a_day_loads(day):
+    """P9: while a company-scale day loads (download · normalise · compute · save · 화면 준비), the screens of
+    another dataset answer within 1 s (median and maximum reported)."""
+    import threading
+    from urllib.parse import quote
+    with _fresh() as c:
+        eq, prod, rolls = _two_rolls(c, day)
+        bars = c.get(f"/equipments/{eq}/bars?product={prod}&dataset={day}").json()["bars"]
+        uid = next(b["uid"] for b in bars if b["status"] == "valid")
+        urls = [f"/timeline?metric=final_grade&dataset={day}", f"/equipments/{eq}/matrix?product={prod}&metric=final_grade&dataset={day}",
+                f"/equipments/{eq}/roll_layers?roll={quote(rolls[0])}&product={prod}&param=tx&mode=all&dataset={day}",
+                f"/bar?uid={quote(uid)}&dataset={day}"]
+        for u in urls:
+            c.get(u)
+        job = c.post("/sites/test/load", json={**DAY, "new_dataset": True}).json()["job_id"]
+        done = threading.Event()
+
+        def watch():
+            while c.get(f"/load/{job}").json()["status"] in ("running", "queued"):
+                time.sleep(0.5)
+            done.set()
+        threading.Thread(target=watch, daemon=True).start()
+        took = []
+        while not done.is_set():
+            for u in urls:
+                took.append(_t(c, u)[0])
+            time.sleep(0.5)
+    took.sort()
+    print(f"\nduring a day load: {len(took)} requests, median {took[len(took) // 2]:.3f} s, max {took[-1]:.3f} s")
+    assert took and took[-1] <= 1.0

@@ -12,6 +12,7 @@ same content → skipped; different → the held bar(s) are replaced (updated); 
 
 from __future__ import annotations
 
+import time
 from decimal import Decimal
 
 import pandas as pd
@@ -21,11 +22,43 @@ from .. import dedup, formats
 KEY = ["equip_name", "roll", "bar_no"]
 
 
+FRAME_PIECE = 20_000  # rows per piece of rows_frame (each conversion step holds the interpreter that long, at most)
+
+
 def rows_frame(names: list[str], rows: list[tuple]) -> pd.DataFrame:
-    """DB rows as a frame with logical column names; decimals as floats (parquet-safe)."""
+    """DB rows as a frame with logical column names; decimals as floats (parquet-safe). Built in pieces of
+    FRAME_PIECE rows, the other threads let in between (rc4 P9: one frame of a company-scale day held the server's
+    interpreter for seconds — the screens' requests waited)."""
+    if len(rows) <= FRAME_PIECE:
+        return _frame(names, rows, None)
+    first = pd.DataFrame.from_records(rows[:FRAME_PIECE], columns=names)
+    dec = _decimal_columns(first, names, rows)
+    parts = []
+    for i in range(0, len(rows), FRAME_PIECE):
+        parts.append(_frame(names, rows[i:i + FRAME_PIECE], dec))
+        time.sleep(0)  # let a waiting request thread run
+    return pd.concat(parts, ignore_index=True)
+
+
+def _decimal_columns(first: pd.DataFrame, names: list[str], rows: list[tuple]) -> set[str]:
+    """Columns whose first value (of all rows) is a Decimal (decimal(7,3) columns)."""
+    out = set()
+    for j, c in enumerate(names):
+        if first[c].dtype != object:
+            continue
+        v = next((r[j] for r in rows if r[j] is not None), None)
+        if isinstance(v, Decimal):
+            out.add(c)
+    return out
+
+
+def _frame(names: list[str], rows: list[tuple], dec: set[str] | None) -> pd.DataFrame:
     df = pd.DataFrame.from_records(rows, columns=names)
     for c in df.columns:  # decimal(7,3) columns come as Decimal: look at the first value only (fast)
-        if df[c].dtype == object:
+        if dec is not None:
+            if c in dec:
+                df[c] = pd.to_numeric(df[c], errors="coerce").astype("float64")
+        elif df[c].dtype == object:
             first = df[c].dropna()
             if len(first) and isinstance(first.iloc[0], Decimal):
                 df[c] = pd.to_numeric(df[c], errors="coerce")
