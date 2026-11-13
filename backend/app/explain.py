@@ -126,8 +126,8 @@ def _index_values(feats, index: str) -> dict:
     if feats.empty:
         return {}
     r = feats.iloc[0]
-    cols = {"tilt": ["tilt_um_per_layer", "tilt_dir_deg"], "bow": ["bow_um"], "zigzag": ["zigzag_drift_um_per_100"],
-            "scale": ["scale_profile_um"], "twist": ["twist_um_per_layer"], "overlap": ["overlap_loss_um"], "bsi": ["bsi"]}.get(index, [])
+    cols = {"tilt": ["tilt_um_per_layer", "tilt_dir_deg"], "bow": ["bow_um"], "zigzag": ["zigzag_um_per_100"],
+            "scale": ["scale_profile_um"], "twist": ["twist_um_per_100"], "overlap": ["overlap_loss_um"], "bsi": ["bsi"]}.get(index, [])
     out = {}
     for c in cols:
         if c in r and r[c] is not None and np.isfinite(float(r[c])):
