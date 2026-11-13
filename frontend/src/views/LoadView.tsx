@@ -7,9 +7,10 @@ import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { isSoftwareRenderer, rendererName } from '../lib/gpu';
 import { useAppNav } from '../lib/nav';
-import { FORMAT_KO, period } from '../lib/format';
+import { bytes, FORMAT_KO, period } from '../lib/format';
 import { useUI } from '../store';
 import RecentLoads from './RecentLoads';
+import { DatasetOps } from './DatasetOps';
 
 interface Picked { file: File; path: string }
 
@@ -161,8 +162,9 @@ function Datasets() {
       <span className="panel-title">데이터셋</span>
       <span className="panel-sub">데이터셋은 서버에 보관되고 접속한 모든 사람이 함께 봅니다. 어떤 데이터셋을 볼지는 브라우저마다 따로 고릅니다(주소의 ?dataset=). 한 데이터셋에는 한 포맷만 들어갑니다.</span>
       {err && <LoadState err={err} onRetry={retry} compact />}
+      <DatasetOps stale={(list ?? []).filter((d) => d.engine_current === false).length} />
       <table className="tbl">
-        <thead><tr><th>이름</th><th>포맷</th><th>bar</th><th>파일</th><th>기간</th><th>마지막 업로드</th><th /></tr></thead>
+        <thead><tr><th>이름</th><th>포맷</th><th>bar</th><th>파일</th><th>층 행</th><th>용량</th><th>기간</th><th>마지막 업로드</th><th /></tr></thead>
         <tbody>
           {(list ?? []).map((d) => (
             <tr key={d.id} className={d.id === current ? 'active-row' : ''}>
@@ -179,11 +181,13 @@ function Datasets() {
                     {d.source === 'db' && <span className="chip" style={{ marginLeft: 6 }} title={`DB 사이트 ${d.site} · 시각 = ${d.tz ?? '사이트'} 현지`}>DB {d.site}</span>}
                     {d.notice && <span className="chip warn" style={{ marginLeft: 6 }} data-testid="storage-notice-row" title={d.notice}>이전 형식으로 열림</span>}
                     {d.needs_reload && <span className="chip warn" style={{ marginLeft: 6 }} data-testid="needs-reload-row" title="rc5 계산 규칙 이전에 로드한 DB 데이터셋 — 같은 기간을 새 데이터셋으로 다시 로드하세요 (서버 캐시가 있으면 DB 를 다시 읽지 않음)">다시 로드 필요</span>}
+                    {d.engine_current === false && <span className="chip" style={{ marginLeft: 6 }} data-testid="engine-stale" title="이 버전의 계산과 다름 — 열 때(또는 [모두 다시 계산]으로) 다시 계산됩니다">계산 필요</span>}
                     {d.schema_version < 2 && <span className="chip warn" style={{ marginLeft: 6 }} data-testid="old-schema" title="v0.5 이전에 만든 데이터셋 — 다시 계산하면 새 형식이 됩니다">이전 버전</span>}
                   </span>
                 )}
               </td>
-              <td>{FORMAT_KO[d.format] ?? d.format}</td><td>{d.n_bars}</td><td>{d.n_files}</td><td>{period(d.period)}</td>
+              <td>{FORMAT_KO[d.format] ?? d.format}</td><td>{d.n_bars}</td><td>{d.n_files}</td>
+              <td data-testid="ds-rows">{d.n_rows != null ? d.n_rows.toLocaleString() : '–'}</td><td data-testid="ds-size">{bytes(d.size_bytes)}</td><td>{period(d.period)}</td>
               <td className="small muted" title={(d.uploads ?? []).map((u) => `${u.at.replace('T', ' ')} · 파일 ${u.n_files} · 신규 ${u.n_new}`).join('\n')}>
                 {d.uploads?.length ? d.uploads[d.uploads.length - 1].at.replace('T', ' ').slice(0, 19)
                   : <span title={`업로드 기록 없음 (rc4 이전 데이터셋) · 마지막 갱신 ${(d.updated ?? '').replace('T', ' ').slice(0, 19)}`}>—</span>}
@@ -196,12 +200,12 @@ function Datasets() {
               </td>
             </tr>
           ))}
-          {list && !list.length && <tr><td colSpan={7} className="muted">데이터셋이 없습니다. 위에서 파일을 로드하세요.</td></tr>}
+          {list && !list.length && <tr><td colSpan={9} className="muted">데이터셋이 없습니다. 위에서 파일을 로드하세요.</td></tr>}
         </tbody>
       </table>
       {info && (
         <div className="small muted" data-testid="server-info">
-          서버 {info.version} · 프로젝트 폴더 {info.root} · 데이터 폴더 {info.datasets_dir} · 로그 {info.logs_dir}
+          서버 {info.version} · 프로젝트 폴더 {info.root}{info.home ? ` · 공용 폴더 ${info.home}` : ''} · 데이터 폴더 {info.datasets_dir} · 로그 {info.logs_dir}
           <span data-testid="gl-renderer" className={isSoftwareRenderer(rendererName()) ? 'warn-txt' : undefined}> · 3D 렌더러 {rendererName() ?? '알 수 없음'}{isSoftwareRenderer(rendererName()) ? ' (그래픽 가속 꺼짐 — 3D 경량 모드)' : ''}</span>
         </div>
       )}

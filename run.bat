@@ -12,6 +12,16 @@ set PYTHONUTF8=1
 set PYTHONIOENCODING=utf-8
 cd /d "%~dp0"
 echo Project folder: %CD%
+rem PLAN O1: the shared data / settings folder (R2R_HOME, else the first line of r2r_home.txt) - kept across versions
+set "R2R_HOME_SHOWN="
+if defined R2R_HOME set "R2R_HOME_SHOWN=%R2R_HOME%"
+if not defined R2R_HOME_SHOWN if exist "r2r_home.txt" for /f "usebackq eol=# delims=" %%a in ("r2r_home.txt") do if not defined R2R_HOME_SHOWN set "R2R_HOME_SHOWN=%%a"
+if defined R2R_HOME_SHOWN (
+  echo Shared folder: %R2R_HOME_SHOWN%
+  if not exist "%R2R_HOME_SHOWN%\data\datasets" echo [INFO] No data\datasets there yet - move data\ and config\ of the previous version into it to continue.
+) else (
+  echo Shared folder: none - data and config are inside this folder. To keep them across versions, write a folder path in r2r_home.txt
+)
 
 set "ARGS="
 if not "%~1"=="" set "ARGS=%ARGS% --web-port %~1"

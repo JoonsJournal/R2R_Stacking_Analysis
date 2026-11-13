@@ -39,3 +39,6 @@ export function rollLabel(id: string, all?: Iterable<string>): string {
   for (const x of all) if (rollCode(x) === code) n++;
   return n < 2 ? code : `${code} · ${t.slice(4, 6)}/${t.slice(6, 8)} ${t.slice(9, 11)}:${t.slice(11, 13)}`;
 }
+
+/** PLAN O3: a size on disk — GB from 1 GB, else MB. */
+export const bytes = (b: number | null | undefined) => (b == null ? '–' : b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${(b / 1024 ** 2).toFixed(b >= 10 * 1024 ** 2 ? 0 : 1)} MB`);

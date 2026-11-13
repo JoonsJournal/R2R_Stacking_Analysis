@@ -1,0 +1,119 @@
+"""PLAN O2 · O3 (운영 1차): recompute every dataset at once, and what the datasets take on disk.
+
+O2 모두 다시 계산: one background job walks the datasets that are not ready for this version (engine changed,
+an older storage, no summary tables — summary.ready) and prepares each in the worker process (summary.prepare:
+recompute · convert · summary tables, the same as opening it), under that dataset's open lock, then drops it from
+memory so the next request reads the new files. Progress (n / total, the current one, seconds per dataset) and a
+cancel that stops before the next dataset. One job at a time.
+
+O3 디스크: per dataset its size on disk and layer rows; the free space of the data folder's disk with a warning
+under FREE_WARN_RATIO or FREE_WARN_BYTES; the DB row cache's size and its cleanup (the cache only — it is read
+again from the DB when needed).
+"""
+
+from __future__ import annotations
+
+import shutil
+import threading
+import time
+from pathlib import Path
+
+from . import rowcache, summary
+from .logs import LOG
+from .store import store
+
+FREE_WARN_RATIO = 0.10
+FREE_WARN_BYTES = 5 * 1024**3
+
+_LOCK = threading.Lock()
+_JOB: dict = {"status": "idle"}
+
+
+def size_of(path: Path) -> int:
+    total = 0
+    for p in Path(path).rglob("*"):
+        try:
+            if p.is_file():
+                total += p.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def disk() -> dict:
+    root = Path(store.settings.datasets_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    u = shutil.disk_usage(root)
+    cache = rowcache.root()
+    ds = sum(size_of(root / d["id"]) for d in store.registry.list())
+    warn = u.free < FREE_WARN_BYTES or u.free / u.total < FREE_WARN_RATIO
+    return {"free_bytes": u.free, "total_bytes": u.total, "datasets_bytes": ds, "cache_bytes": size_of(cache) if cache.exists() else 0,
+            "cache_dir": str(cache), "warn": bool(warn),
+            "warning": f"디스크 여유 {u.free / 1024**3:.1f} GB ({u.free / u.total * 100:.0f} %) — 오래된 데이터셋이나 캐시를 정리하세요" if warn else None}
+
+
+def clear_cache() -> dict:
+    """The DB row cache only (data/cache): what it held, then empty."""
+    cache = rowcache.root()
+    before = size_of(cache) if cache.exists() else 0
+    if cache.exists():
+        for p in cache.iterdir():
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                p.unlink(missing_ok=True)
+    LOG.info("row cache cleared: %d bytes", before)
+    return {"cleared_bytes": before}
+
+
+def status() -> dict:
+    with _LOCK:
+        return dict(_JOB)
+
+
+def start() -> dict:
+    with _LOCK:
+        if _JOB.get("status") == "running":
+            raise RuntimeError("이미 다시 계산하는 중입니다")
+        meta = store.load_meta()
+        todo = [d for d in store.registry.list() if not summary.ready(store.registry.path(d["id"]), meta)]
+        _JOB.clear()
+        _JOB.update(status="running", total=len(todo), done=0, current=None, results=[], cancel=False, started=time.time(),
+                    finished=None, skipped=len(store.registry.list()) - len(todo))
+    threading.Thread(target=_run, args=([d["id"] for d in todo], {d["id"]: d["name"] for d in todo}), daemon=True,
+                     name="recompute-all").start()
+    return status()
+
+
+def cancel() -> dict:
+    with _LOCK:
+        if _JOB.get("status") == "running":
+            _JOB["cancel"] = True
+    return status()
+
+
+def _run(ids: list[str], names: dict[str, str]) -> None:
+    for ds_id in ids:
+        with _LOCK:
+            if _JOB["cancel"]:
+                _JOB.update(status="cancelled", current=None, finished=time.time())
+                return
+            _JOB["current"] = names.get(ds_id, ds_id)
+        t = time.perf_counter()
+        res = {"id": ds_id, "name": names.get(ds_id, ds_id)}
+        try:
+            with store.lock:
+                gate = store.opening.setdefault(ds_id, threading.Lock())
+            with gate:  # the same lock as opening it: a screen asking for it waits, others do not
+                r = summary.prepare(store.registry.path(ds_id), store.settings.meta_dir, store.settings.n_workers)
+                store.drop(ds_id)
+            res.update(ok=True, recomputed=bool(r.get("recomputed")), converted=bool(r.get("converted")), notice=r.get("notice"))
+        except Exception as e:  # noqa: BLE001 — one dataset failing does not stop the others
+            res.update(ok=False, error=f"{type(e).__name__}: {e}")
+            LOG.warning("recompute-all %s: %s", ds_id, res["error"])
+        res["seconds"] = round(time.perf_counter() - t, 1)
+        with _LOCK:
+            _JOB["results"].append(res)
+            _JOB["done"] += 1
+    with _LOCK:
+        _JOB.update(status="done", current=None, finished=time.time())

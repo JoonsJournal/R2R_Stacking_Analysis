@@ -251,6 +251,9 @@ class DatasetInfo(BaseModel):
     schema_version: int = 1  # 3 = rc5 tables; 2 = v0.5; 1 = made before (open → recomputed when the engine changed)
     needs_reload: bool = False  # DB dataset loaded before rc5: load it again (the cache spares the DB)
     storage: int | None = None  # 3 = layer tables per equipment (rc4 PLAN P2); None = before (converted when opened)
+    size_bytes: int | None = None  # PLAN O3: on disk
+    n_rows: int | None = None  # PLAN O3: layer rows of its files
+    engine_current: bool | None = None  # PLAN O2: computed with this version's engine (else recomputed when opened)
     notice: str | None = None  # why it was opened the old way (conversion skipped for disk space / failed)
 
 

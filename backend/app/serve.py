@@ -129,6 +129,11 @@ def _print_no_dist() -> None:
 def _print_paths() -> None:
     i = paths.info()
     print(f"  버전: {i['version']} · 프로젝트 폴더: {i['root']}")
+    h = paths.home()  # PLAN O1
+    print(f"  공용 폴더: {h} (데이터·설정 — 새 버전은 풀고 실행만)" if h else
+          f"  공용 폴더: 없음 — 데이터·설정이 프로그램 폴더 안에 있음 (버전 사이에 옮기지 않으려면 {paths.HOME_FILE} 에 경로 한 줄)")
+    if h and not (h / "data" / "datasets").is_dir():
+        print(f"  [안내] 공용 폴더에 data\\datasets 가 아직 없습니다 — 이전 버전의 data\\ 와 config\\ 를 {h} 로 옮기면 그대로 이어집니다")
     print(f"  데이터 폴더: {i['datasets_dir']}")
     print(f"  설정: {i['settings_dir']} (loader.json · thresholds.json), {i['meta_dir']}")
     print(f"  로그: {Path(i['logs_dir']) / 'api.log'}")

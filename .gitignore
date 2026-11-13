@@ -53,3 +53,6 @@ data/catalog/
 # the server's DB row cache (app/rowcache.py, measured values) — stays on that PC
 data/cache/
 *.secrets.yaml
+
+# PLAN O1: the shared data / settings folder of this PC (not part of the program)
+r2r_home.txt

@@ -109,6 +109,7 @@ export interface DatasetInfo {
   source: 'file' | 'db'; site: string | null; tz: string | null; schema_version: number;
   needs_reload?: boolean; // DB dataset loaded before rc5: load it again
   storage?: number | null; // 3 = layer tables per equipment (rc4 P2)
+  size_bytes?: number | null; n_rows?: number | null; engine_current?: boolean | null; // PLAN O2 · O3
   notice?: string | null; // opened the old way: the storage conversion was skipped (disk space) or failed
   uploads: { at: string; n_files: number; n_new: number }[];
 }
@@ -179,7 +180,11 @@ export interface TimelineEquipment {
 export interface Timeline { metric: string; unit: string; equipments: TimelineEquipment[]; period: [string, string] | null; site: string | null; detail?: 'bar' | 'roll' }
 export interface CameraPoint { channel: string; pos: string; xy_um: [number, number]; off: boolean }
 export interface Cameras { layout: number; stacking: 'X' | 'Y' | 'none'; ab_stack: [number, number]; off_layers: Record<string, number[]>; points: CameraPoint[] }
-export interface ServerInfo { version: string; root: string; datasets_dir: string; meta_dir: string; logs_dir: string; settings_dir: string }
+export interface ServerInfo { version: string; root: string; datasets_dir: string; meta_dir: string; logs_dir: string; settings_dir: string; home?: string | null }
+/** PLAN O2 · O3 */
+export interface RecomputeAll { status: 'idle' | 'running' | 'done' | 'cancelled'; total?: number; done?: number; current?: string | null; skipped?: number;
+  results?: { id: string; name: string; ok: boolean; recomputed?: boolean; converted?: boolean; error?: string; seconds: number }[]; cancel?: boolean }
+export interface DiskInfo { free_bytes: number; total_bytes: number; datasets_bytes: number; cache_bytes: number; cache_dir: string; warn: boolean; warning: string | null }
 
 // ---- ③ roll matrix
 export type ColMode = 'bar' | 'norm' | 'cum';
@@ -667,6 +672,11 @@ export const api = {
   quickCheck: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/quick-check`).then((r) => r.json() as Promise<QuickCheck>), // never cached
   loadDb: (id: string, f: DbFilter & { dataset?: string | null; new_dataset?: boolean; new_dataset_name?: string; plan?: string }) =>
     send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/load`, f),
+  recomputeAll: () => send<RecomputeAll>('POST', '/datasets/recompute-all'),
+  recomputeAllStatus: () => send<RecomputeAll>('GET', '/datasets/recompute-all'),
+  recomputeAllCancel: () => send<RecomputeAll>('DELETE', '/datasets/recompute-all'),
+  disk: () => send<DiskInfo>('GET', '/datasets/disk'),
+  clearCache: () => send<{ cleared_bytes: number }>('POST', '/datasets/cache/clear'),
   recompute: async (ds: string) => { const r = await send<DatasetInfo>('POST', `/datasets/${encodeURIComponent(ds)}/recompute`); clearCache(); return r; },
   /** PLAN P3: detail 'roll' = every equipment's rolls without the per-bar marks; eqs = only those equipments */
   timeline: (metric = 'Tilt', detail: 'bar' | 'roll' = 'bar', eqs?: string[]) =>

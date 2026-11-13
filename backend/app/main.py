@@ -131,7 +131,7 @@ def health() -> dict[str, str]:
 
 
 @app.get("/server-info")
-def server_info() -> dict[str, str]:
+def server_info() -> dict[str, str | None]:
     """Version and absolute folders of this server (two runs from different folders show here)."""
     return paths.info()
 
@@ -819,7 +819,25 @@ def _ds_info(d: dict, default: str | None) -> m.DatasetInfo:
                          default=d["id"] == default, n_files=len(d.get("files", [])),
                          uploads=d.get("uploads", []), source=d.get("source", "file"), site=d.get("site"), tz=d.get("tz"),
                          schema_version=int(d.get("schema_version", 1)), needs_reload=bool(d.get("needs_reload")),
-                         storage=d.get("storage"), notice=getattr(store.views.get(d["id"]), "notice", None))
+                         storage=d.get("storage"), notice=getattr(store.views.get(d["id"]), "notice", None),
+                         size_bytes=_size(d["id"]), n_rows=sum(int(f.get("n_rows") or 0) for f in d.get("files", [])) or None,
+                         engine_current=_engine_current(d))
+
+
+def _size(ds_id: str) -> int | None:
+    from . import ops
+    try:
+        return ops.size_of(store.registry.path(ds_id))
+    except OSError:
+        return None
+
+
+def _engine_current(d: dict) -> bool | None:
+    from barshape import dataset
+    try:
+        return d.get("cache_key") == dataset.engine_key(store.meta or store.load_meta(), d["format"])
+    except Exception:  # noqa: BLE001 — a display hint
+        return None
 
 
 @app.get("/datasets", response_model=list[m.DatasetInfo])
@@ -827,6 +845,43 @@ def datasets():
     """Every dataset on this server (shared). `default` marks the first-visit choice (loaded last)."""
     default = store.default()
     return [_ds_info(d, default) for d in store.registry.list()]
+
+
+@app.post("/datasets/recompute-all")
+def recompute_all():
+    """PLAN O2: recompute every dataset not ready for this version, in the background (one job at a time)."""
+    from . import ops
+    try:
+        return ops.start()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from None
+
+
+@app.get("/datasets/recompute-all")
+def recompute_all_status():
+    from . import ops
+    return ops.status()
+
+
+@app.delete("/datasets/recompute-all")
+def recompute_all_cancel():
+    """Stops before the next dataset (the one in progress finishes)."""
+    from . import ops
+    return ops.cancel()
+
+
+@app.get("/datasets/disk")
+def datasets_disk():
+    """PLAN O3: free space of the data folder's disk (with a warning), the datasets' and the DB row cache's size."""
+    from . import ops
+    return ops.disk()
+
+
+@app.post("/datasets/cache/clear")
+def datasets_cache_clear():
+    """PLAN O3: empty the DB row cache (read again from the DB when needed). The datasets are not touched."""
+    from . import ops
+    return ops.clear_cache()
 
 
 @app.get("/loads")
