@@ -639,10 +639,11 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
         ld_all = pd.concat([old_ld, *lds], ignore_index=True) if lds else old_ld
         done = removed_uids | set(feat["uid"]) if len(feat) else removed_uids
         keep_old = lambda t: t[~t["uid"].isin(done)] if len(t) and "uid" in t else t  # noqa: E731
-        new.bar_segments = pd.concat([x for x in (keep_old(data.bar_segments), segs_new) if len(x)], ignore_index=True) \
-            if len(data.bar_segments) or len(segs_new) else pd.DataFrame()
-        new.bar_events = pd.concat([x for x in (keep_old(data.bar_events), evs_new) if len(x)], ignore_index=True) \
-            if len(data.bar_events) or len(evs_new) else pd.DataFrame()
+        def joined(old_t, new_t):  # an empty result (every old row removed, nothing new) is an empty table
+            parts = [x for x in (keep_old(old_t), new_t) if len(x)]
+            return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+        new.bar_segments = joined(data.bar_segments, segs_new)
+        new.bar_events = joined(data.bar_events, evs_new)
         touched = set(feat["equip_id"]) if len(feat) else set()
         touched |= set(data.segments.loc[data.segments["uid"].isin(removed_uids), "equip_id"]) if removed_uids else set()
         affected = sorted(touched)

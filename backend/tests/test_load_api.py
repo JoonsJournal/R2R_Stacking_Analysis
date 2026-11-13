@@ -210,3 +210,21 @@ def test_missing_values_of_any_kind_are_null():
     from app.store import _jsonable
     assert [_jsonable(v) for v in (pd.NA, pd.NaT, np.nan, None, np.float64("inf"))] == [None] * 5
     assert _jsonable(np.bool_(True)) is True and _jsonable(np.int64(3)) == 3.0
+
+
+def test_no_full_gc_while_a_load_runs_and_back_after(monkeypatch):
+    """P9: a load suspends the full garbage collection (its pauses stalled every screen request) and the
+    thresholds come back after the grace time; nested loads restore once."""
+    import gc
+
+    from app import jobs
+    monkeypatch.setattr(jobs, "GC_GRACE_S", 0.05)
+    before = jobs._GC_SAVED or gc.get_threshold()  # an earlier test's load may still be in its grace time
+    with jobs.no_full_gc():
+        assert gc.get_threshold()[2] == 1 << 30
+        with jobs.no_full_gc():
+            assert gc.get_threshold()[2] == 1 << 30
+        time.sleep(0.2)
+        assert gc.get_threshold()[2] == 1 << 30  # the other load still runs
+    time.sleep(0.2)
+    assert gc.get_threshold() == before

@@ -7,12 +7,14 @@ atomically at stage 8, so a cancel or failure leaves the previous version active
 from __future__ import annotations
 
 import csv
+import gc
 import io as _io
 import json
 import shutil
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
@@ -372,12 +374,52 @@ def cache_lag():
     return cache.LAG
 
 
+_GC_LOCK = threading.Lock()
+_GC_JOBS = 0
+_GC_SAVED: tuple[int, int, int] | None = None
+
+
+@contextmanager
+def no_full_gc():
+    """P9: while a load runs, no full (generation 2) garbage collection. A load holds millions of live objects and
+    each full pass scans them all with the interpreter held — measured 0.3 … 2.2 s pauses of every screen request
+    (freeing nothing). The young generations still run; the full pass comes back GC_GRACE_S after the last load,
+    when what it still held for a moment (the new dataset before it is read lazily, 4.5 M objects measured) is gone."""
+    global _GC_JOBS, _GC_SAVED
+    with _GC_LOCK:
+        if _GC_JOBS == 0 and _GC_SAVED is None:
+            _GC_SAVED = gc.get_threshold()
+            gc.set_threshold(_GC_SAVED[0], _GC_SAVED[1], 1 << 30)
+        _GC_JOBS += 1
+    try:
+        yield
+    finally:
+        with _GC_LOCK:
+            _GC_JOBS -= 1
+        t = threading.Timer(GC_GRACE_S, _gc_restore)
+        t.daemon = True
+        t.start()
+
+
+GC_GRACE_S = 60.0
+
+
+def _gc_restore() -> None:
+    global _GC_SAVED
+    with _GC_LOCK:
+        if _GC_JOBS == 0 and _GC_SAVED is not None:
+            gc.set_threshold(*_GC_SAVED)
+            _GC_SAVED = None
+
+
 def run(job: Job) -> None:
-    meta = store.load_meta()
-    reg = store.registry
-    raws = db_source(job) if job.source == "db" else file_source(job)
-    fmts = sorted({r.fmt for r in raws})
-    common(job, raws, fmts, meta, reg)
+    with no_full_gc():
+        meta = store.load_meta()
+        reg = store.registry
+        raws = db_source(job) if job.source == "db" else file_source(job)
+        fmts = sorted({r.fmt for r in raws})
+        common(job, raws, fmts, meta, reg)
+        del raws
 
 
 def db_source(job: Job) -> list[formats.RawFile]:

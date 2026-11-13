@@ -205,8 +205,14 @@ def test_save_load_incremental_refresh(meta, tmp_path):
     pd.testing.assert_series_equal(d3.bar_features.tilt_um_per_layer, d2.bar_features.tilt_um_per_layer)
     # remove a file (conflict replacement path)
     h = first[0].content_hash
+    gone = set(d3.segments.loc[d3.segments["content_hash"] == h, "uid"])
+    assert gone and d3.bar_segments["uid"].isin(gone).any()
+    # the only trend rows were the removed file's (no events at all): empty tables, not a failure (CI 43500287760)
+    d3.bar_segments = d3.bar_segments[d3.bar_segments["uid"].isin(gone)]
+    d3.bar_events = d3.bar_events.iloc[0:0]
     d4 = dataset.ingest(d3, [], meta, remove_hashes={h}, n_workers=1)
     assert len(d4.bar_features) == 8 and h not in {f["content_hash"] for f in d4.info["files"]}
+    assert len(d4.bar_segments) == 0 and len(d4.bar_events) == 0
     reg.delete(d1.info["id"])
     assert reg.active is None and reg.list() == []
 
