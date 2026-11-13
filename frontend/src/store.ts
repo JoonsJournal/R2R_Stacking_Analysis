@@ -13,6 +13,7 @@ export type { RefKind };
 export type LayerColor = 't' | 's' | 'theta' | 'residual' | 'grade' | 'margin';
 export type ViewPreset = 'front' | 'side' | 'top' | 'iso';
 export type ViewMode = Parity;
+export interface FpWin { cam: string; pin: { uid: string; label: string } | null; z: number }
 export type SectionMode = 'section' | 'full' | 'range';
 /** ④ coordinate display (D2 2.3): Datum-relative d | the FP values as they are | both — indices never change */
 export type CoordMode = 'rel' | 'abs' | 'both';
@@ -27,6 +28,8 @@ interface UIState {
   xyAuto: boolean; // ④ magnification = auto fit per bar (lib/ruler, the default; URL xy=n turns it off)
   causeOpen: boolean; // ④ 원인 패널 open ([MARGIN·GRADE] card)
   storyIndex: string | null; // ④ B9: the index card whose conclusion is shown
+  fpOpen: FpWin[]; // ④ W: the open FP chart windows (camera channel, pinned bar, stacking order)
+  fpArrange: number; // ④ W2 [정렬]: a bump re-places every window
   whatIf: WhatIf | null; // A8: the margin without the checked factors (the profile's margin column draws it dashed)
   profFold: boolean; // E1: the profiles folded, the 3D full width (this browser)
   showAnalysis: boolean; // B2 [분석 표시]: the event points on the rail and the segment lines on the profiles (off by default)
@@ -81,6 +84,8 @@ export const useUI = create<UIState>((set) => ({
   xyAuto: true,
   causeOpen: false,
   storyIndex: null,
+  fpOpen: [],
+  fpArrange: 0,
   whatIf: null,
   profFold: stored('ui.profFold') === '1',
   showAnalysis: false,

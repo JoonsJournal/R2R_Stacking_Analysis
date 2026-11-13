@@ -360,6 +360,13 @@ export interface BarResults extends BarSegments {
   context_keys: { equip_id: string; product: string; roll_id: string; position: number; n_in_roll: number; relative: number;
     pause_before_min: number | null; restarted: boolean; seg_no: number };
 }
+/** PLAN W (bar 3.10): a bar's FP values per camera for the FP chart window (GET /bars/u/{uid}/fp-series). */
+export interface FpCam {
+  cam: string; pos: string; off: boolean; flag: number[]; // 0 ok · 1 cleaned (measurement) · 2 missing (OFF)
+  datum: { odd: (number | null)[]; even: (number | null)[] }; limits: { x: Record<string, number> | null; y: Record<string, number> | null } | null;
+  dx?: (number | null)[]; dy?: (number | null)[]; ax?: (number | null)[]; ay?: (number | null)[]; raw_dx?: (number | null)[]; raw_dy?: (number | null)[];
+}
+export interface FpSeries { value: string; layers: number[]; parity: number[]; time: (string | null)[] | null; grade: (string | null)[] | null; variant: string; datum_layers: [number, number]; cams: FpCam[] }
 /** PLAN B5: a decisive layer (GET /bars/u/{uid}/decisive). */
 export interface DecisiveLayer { layer: number; kind: 'overlap' | 'margin' | 'tilt' | 'bow'; side?: string; drop_pp?: number; final?: boolean; influence?: number }
 /** PLAN B9: an index card's conclusion (GET /bars/u/{uid}/story). */
@@ -540,6 +547,8 @@ export const api = {
   segments: (uid: string) => get<BarSegments>(`/bars/u/${encodeURIComponent(uid)}/segments`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
   results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
+  fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw') => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value })}`),
+  fpXlsxUrl: (uid: string) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx`)}`,
   story: (uid: string, index: string) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index })}`),
   whatIf: (uid: string, drop: string[]) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null })}`),
   marginCause: (uid: string, layer: number | null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer })}`),

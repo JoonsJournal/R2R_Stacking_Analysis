@@ -15,6 +15,7 @@ import {
 } from '../../lib/geometry';
 import type { Pt } from '../../lib/stats';
 import { type AxesMode, useUI } from '../../store';
+import { openFp } from '../../lib/fpWindows';
 import { fmtUm, rulerUm } from '../../lib/ruler';
 import type { LayerYMap } from './LayerProfiles';
 
@@ -339,6 +340,10 @@ function CamLines({ cams, pts, shown, lo, hi, onView }: {
   });
   const focus = useUI((s) => s.focusCam); // the cause panel's decisive camera: always drawn, bold
   const drawn = [...(key ? key.split(',') : []), ...(focus ? [focus] : [])];
+  // W1: a camera line opens that camera's FP chart window — thicker and a hand under the pointer; a press moved
+  // 4 px or more is a rotation, not a click
+  const [over, setOver] = useState<string | null>(null);
+  useEffect(() => { document.body.style.cursor = over ? 'pointer' : ''; return () => { document.body.style.cursor = ''; }; }, [over]);
   return (
     <group>
       {cams.filter((c) => drawn.includes(c.pos)).map((c) => {
@@ -346,7 +351,9 @@ function CamLines({ cams, pts, shown, lo, hi, onView }: {
         if (p.length < 2) return null;
         return (
           <group key={c.pos}>
-            <Line points={p} color={c.color} lineWidth={focus === c.pos ? 4 : 1.6} />
+            <Line points={p} color={c.color} lineWidth={focus === c.pos || over === c.pos ? 4 : 1.6}
+              onPointerOver={(e) => { e.stopPropagation(); setOver(c.pos); }} onPointerOut={() => setOver((o) => (o === c.pos ? null : o))}
+              onClick={(e) => { if (e.delta < 4) { e.stopPropagation(); openFp(c.channel); } }} />
             {dash && <Line points={p} color={c.color} lineWidth={1.2} dashed dashSize={0.25} gapSize={0.25} transparent opacity={0.45}
               depthFunc={THREE.GreaterDepth} depthWrite={false} />}
           </group>

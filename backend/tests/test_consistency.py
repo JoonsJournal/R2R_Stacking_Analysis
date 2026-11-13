@@ -454,3 +454,26 @@ def test_result_bundle_matches_the_stored_values(client):
         assert r["cause"]["main_group"] == (mg if isinstance(mg, str) else None)
         n += 1
     assert n >= 1
+
+
+def test_fp_series_limits_and_raw_on_db_bars(client):
+    """PLAN W on the DB sources: the window's limits are the margin formula (design margin × (1 − limit %)), on the
+    axis of its stacking; raw = the FP as stored (the analysis core's cameras); the rates computed from rel with those
+    margins are ours (L% / W%)."""
+    c, ds, src = client
+    for _, b in _bars(c, ds, src)[:3]:
+        s = c.get(f"/bars/u/{b['uid']}/fp-series", params={"dataset": ds, "value": "raw"}).json()
+        rel = c.get(f"/bars/u/{b['uid']}/fp-series", params={"dataset": ds, "value": "rel"}).json()
+        d = c.get(f"/bar?dataset={ds}&uid={b['uid']}").json()
+        mg, cams = d.get("margin"), d.get("cams")
+        if not mg or not cams:
+            continue
+        L = np.nanmedian(np.asarray(mg["L_um"], float)); W = np.nanmedian(np.asarray(mg["W_um"], float))
+        A = np.nanmedian(np.asarray(mg["A"], float))
+        lx = s["cams"][0]["limits"]["x"]["A"]
+        want = (W if s["variant"] == "Y" else L) * (1 - A / 100)
+        assert lx == pytest.approx(want, abs=1e-3)
+        p0 = next(p for p in cams["points"] if p["channel"] == s["cams"][0]["cam"])
+        xs = [v for v in p0["x"] if v is not None]
+        assert [v for v in s["cams"][0]["raw_dx"] if v is not None][:5] == pytest.approx(xs[:5], abs=1e-3)
+        assert rel["cams"][0]["dx"][:3] == pytest.approx(p0["dx"][:3], abs=1e-3)

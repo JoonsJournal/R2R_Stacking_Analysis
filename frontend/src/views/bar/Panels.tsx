@@ -10,6 +10,7 @@ import { isOdd, oddArray } from '../../lib/parity';
 import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
+import { openFp } from '../../lib/fpWindows';
 import { appSettings } from '../../lib/appSettings';
 import { overlapPct, refNote } from '../../lib/sizeRef';
 
@@ -469,7 +470,8 @@ function CamTable({ cams, mg, k, odd }: { cams: CamSeries; mg: MarginSeries | nu
             const ours = (v: number | null, db: number | null) => (v != null ? fmt(v, 3) : db != null ? none : '—');
             return (
               <tr key={r.channel} data-testid="cam-row" title={`${r.channel} ${r.corner === 'mid' ? '중간' : r.corner}`}>
-                <td>{r.channel}{r.corner === 'mid' ? '' : ` ${r.corner}`}</td>
+                <td><button type="button" className="linklike" data-testid="cam-row-fp" title={`${r.channel} FP 차트 창 열기 (W1)`}
+                  onClick={() => openFp(r.channel)}>{r.channel}</button>{r.corner === 'mid' ? '' : ` ${r.corner}`}</td>
                 <td className={cls(strong.actual)} data-testid="cam-actual">{xy(r.actual)}</td>
                 {r.off ? <td colSpan={2} className="dim" data-testid="cam-off" title="bar 전체 ENABLE = 0 — 실제 = DB 값(쓰레기값), 지수·Datum·마진율 계산에서 제외">OFF — 계산 제외</td> : (
                   <>

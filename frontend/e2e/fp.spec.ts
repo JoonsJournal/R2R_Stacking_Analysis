@@ -1,0 +1,105 @@
+// W FP 차트 창 · FP 전체 탭 (PLAN bar 3장): opened by a camera chip's chart icon, a camera name of the layer detail and
+// [3D 표시 ▾] (모두 열기 / 모두 닫기 / 정렬); moved, sized (≥ 280 × 220), brought to the front, closed by ✕ and Esc;
+// its place kept after a reload; 📌 keeps it on its bar when ④ moves on; the two charts with the odd / even lines; a
+// click selects the layer (shared, both ways); the value kind (DB 원값); the All FP tab (overlay / split, a title
+// opens the window); PNG / xlsx export controls. The values: backend test_decisive (fp-series, xlsx) and
+// test_consistency (limits, raw on DB bars). File fixture bar.
+import { expect, test } from '@playwright/test';
+import { watch } from './util';
+
+const BAR = '/bar/u/E2E|P1|20261023T080000|Bar1|S1';
+
+test('a window per camera: open, move, size, front, Esc / ✕, kept place, pin, the charts and the shared layer', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto(`${BAR}?layer=30`);
+  await expect(page.getByTestId('bar-pos')).toBeVisible();
+  if ((await page.getByTestId('cam-panel').getAttribute('data-open')) !== '1') await page.getByTestId('cam-toggle').click();
+  const icons = page.getByTestId('cam-fp');
+  await icons.first().click();
+  const win = page.getByTestId('fp-window');
+  await expect(win).toHaveCount(1);
+  const cam = await win.getAttribute('data-cam');
+  await expect(icons.first()).toHaveAttribute('data-open', '1');
+  await expect(win.getByTestId('fp-chart-x')).toBeVisible();
+  await expect(win.getByTestId('fp-chart-y')).toBeVisible();
+  await expect(win.getByTestId('fp-line-odd').first()).toBeVisible();
+  await expect(win.getByTestId('fp-line-even').first()).toBeVisible();
+  await expect(win.getByTestId('fp-selected')).toHaveCount(2); // layer 30 selected on ④ (a line in each chart)
+  // move by the title, size by the corner
+  const b0 = (await win.boundingBox())!;
+  const t = (await win.getByTestId('fp-title').boundingBox())!;
+  await page.mouse.move(t.x + 20, t.y + 8); await page.mouse.down(); await page.mouse.move(t.x + 120, t.y + 68, { steps: 4 }); await page.mouse.up();
+  const b1 = (await win.boundingBox())!;
+  expect(Math.round(b1.x - b0.x)).toBe(100);
+  const r = (await win.getByTestId('fp-resize').boundingBox())!;
+  await page.mouse.move(r.x + 5, r.y + 5); await page.mouse.down(); await page.mouse.move(r.x - 400, r.y - 400, { steps: 4 }); await page.mouse.up();
+  const b2 = (await win.boundingBox())!;
+  expect(b2.width).toBeGreaterThanOrEqual(280); expect(b2.height).toBeGreaterThanOrEqual(220); // the minimum
+  // a click on a chart selects that layer on ④
+  const ch = (await win.getByTestId('fp-chart-x').locator('svg').boundingBox())!;
+  await page.mouse.click(ch.x + ch.width / 2, ch.y + ch.height * 0.3);
+  await expect(page).not.toHaveURL(/layer=30(&|$)/);
+  // the place is kept after a reload (this browser)
+  await page.reload();
+  await expect(page.getByTestId('bar-pos')).toBeVisible();
+  await page.getByTestId('cam-fp').first().click(); // (the camera panel stays open: this browser)
+  const b3 = (await page.getByTestId('fp-window').boundingBox())!;
+  expect(Math.abs(b3.x - b2.x)).toBeLessThan(2);
+  // 📌 keeps it on this bar when ④ moves on; a second window of the camera follows ④
+  await page.getByTestId('fp-pin').click();
+  await expect(page.getByTestId('fp-window')).toHaveAttribute('data-pinned', '1');
+  await page.getByTestId('bar-next').click();
+  await expect(page.getByTestId('bar-pos')).toContainText('2/');
+  await expect(page.getByTestId('fp-window')).toHaveCount(1);
+  await expect(page.getByTestId('fp-window')).toContainText('📌 Bar1');
+  await page.getByTestId('cam-fp').first().dispatchEvent('click'); // (the pinned window may cover the chip)
+  await expect(page.getByTestId('fp-window')).toHaveCount(2);
+  // Esc closes the focused one, ✕ the other
+  await page.getByTestId('fp-window').last().click({ position: { x: 30, y: 60 } });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fp-window')).toHaveCount(1);
+  await page.getByTestId('fp-close').click();
+  await expect(page.getByTestId('fp-window')).toHaveCount(0);
+  expect(cam).toBeTruthy();
+  expect(problems).toEqual([]);
+});
+
+test('[3D 표시 ▾] opens all, places them, closes all; DB 원값; a layer detail camera name opens its window; export controls', async ({ page }) => {
+  await page.goto(`${BAR}?layer=30`);
+  await expect(page.getByTestId('bar-pos')).toBeVisible();
+  await page.getByTestId('display-menu').click();
+  await page.getByTestId('fp-open-all').click();
+  const n = await page.getByTestId('fp-window').count();
+  expect(n).toBeGreaterThanOrEqual(4);
+  await page.getByTestId('fp-arrange').click();
+  const boxes = await Promise.all((await page.getByTestId('fp-window').all()).map((w) => w.boundingBox()));
+  expect(new Set(boxes.map((b) => `${Math.round(b!.x)},${Math.round(b!.y)}`)).size).toBeGreaterThanOrEqual(4); // placed apart
+  const w = page.getByTestId('fp-window').first();
+  await w.getByTestId('fp-kind').selectOption('raw');
+  await expect(w.getByTestId('fp-chart-x').locator('circle').first()).toBeVisible(); // the DB values as points
+  await expect(w.getByTestId('fp-png')).toBeVisible();
+  await expect(w.getByTestId('fp-xlsx')).toHaveAttribute('href', /fp-series\.xlsx\?dataset=/);
+  await page.getByTestId('fp-close-all').click();
+  await expect(page.getByTestId('fp-window')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const name = page.getByTestId('cam-row-fp').first();
+  await name.click();
+  await expect(page.getByTestId('fp-window')).toHaveCount(1);
+  await expect(page.getByTestId('fp-window')).toHaveAttribute('data-cam', (await name.innerText()).trim());
+});
+
+test('FP 전체 tab: every camera, X and Y on one axis or split, a title opens the window', async ({ page }) => {
+  await page.goto(`${BAR}?layer=30`);
+  await expect(page.getByTestId('bar-pos')).toBeVisible();
+  await page.getByTestId('prof-tab-fp').click();
+  const all = page.getByTestId('fp-all');
+  await expect(all).toHaveAttribute('data-layout', 'overlay');
+  const nCams = await all.getByTestId('fp-all-col').count();
+  expect(nCams).toBeGreaterThanOrEqual(4);
+  await all.getByTestId('fp-all-split').click();
+  await expect(all.getByTestId('fp-all-col')).toHaveCount(nCams * 2);
+  await all.getByTestId('fp-col-title').first().click();
+  await expect(page.getByTestId('fp-window')).toHaveCount(1);
+  await page.getByTestId('prof-tab-layer').click();
+  await expect(page.getByTestId('profile-tx')).toBeVisible();
+});

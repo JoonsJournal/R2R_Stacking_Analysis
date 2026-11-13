@@ -92,3 +92,30 @@ def test_api_result_bundle(client):
     k = r["context_keys"]
     assert k["roll_id"] == b["roll_id"] and 1 <= k["position"] <= k["n_in_roll"] and r["indices"]["shape_label"]
     assert "cam_segments" in c.get(f"/bars/u/{b['uid']}/results?cams=true&dataset={ds}").json()
+
+
+def test_api_fp_series_and_xlsx(client):
+    """PLAN W (bar 3.10 · 3.9): per camera rel = actual − the Datum of its parity, raw = the stored values (flag 0
+    where unchanged), the xlsx holds every camera × layer with the camera as text."""
+    from app import xlsx
+    c, ds = client
+    b = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"][0]
+    u = b["uid"]
+    rel = c.get(f"/bars/u/{u}/fp-series?value=rel&dataset={ds}").json()
+    both = c.get(f"/bars/u/{u}/fp-series?value=both&dataset={ds}").json()
+    raw = c.get(f"/bars/u/{u}/fp-series?value=raw&dataset={ds}").json()
+    n = len(rel["layers"])
+    assert n > 0 and len(rel["cams"]) >= 4 and rel["layers"] == raw["layers"]
+    for j, cam in enumerate(both["cams"]):
+        for i in range(n):
+            datum = cam["datum"]["odd" if both["parity"][i] else "even"]
+            for a, k in ((0, "x"), (1, "y")):
+                if cam[f"a{k}"][i] is not None and cam[f"d{k}"][i] is not None:
+                    assert cam[f"a{k}"][i] - datum[a] == pytest.approx(cam[f"d{k}"][i], abs=2e-3)
+        assert len(raw["cams"][j]["flag"]) == n and set(raw["cams"][j]["flag"]) <= {0, 1, 2}
+    assert c.get(f"/bars/u/{u}/fp-series?value=nope&dataset={ds}").status_code == 422
+    r = c.get(f"/bars/u/{u}/fp-series.xlsx?dataset={ds}")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    rows = xlsx.read_back(r.content)
+    assert rows[0][:5] == ["층", "시각", "홀짝", "등급", "카메라"] and len(rows) == 1 + n * len(raw["cams"])
+    assert rows[1][4] == raw["cams"][0]["cam"]

@@ -390,6 +390,55 @@ def bar_results(uid: str, cams: bool = False):
     return {**_plain(r), "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
 
 
+@data.get("/bars/u/{uid}/fp-series")
+def bar_fp_series(uid: str, value: str = "rel"):
+    """PLAN W (bar 3.10): the bar's FP values per camera for the FP chart window — rel (Datum displacement), actual
+    (cleaned coordinate), raw (as stored, with flags) or both — with each parity's Datum and the grade limits."""
+    from . import fpseries
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    if value not in ("rel", "actual", "raw", "both"):
+        raise HTTPException(422, "value must be rel, actual, raw or both")
+    r = fpseries.fp_series(uid, value, store.key)
+    if r is None:
+        raise HTTPException(404, f"bar {uid} has no camera rows")
+    return r
+
+
+@data.get("/bars/u/{uid}/fp-series.xlsx")
+def bar_fp_xlsx(uid: str):
+    """PLAN W9: the bar's FP values as xlsx — layer, time, parity, grade, camera, DB value · actual · relative (x, y),
+    flag; names as text, times as date-times."""
+    from datetime import datetime
+
+    from . import fpseries, xlsx
+    from fastapi.responses import Response
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    raw = fpseries.fp_series(uid, "raw", store.key)
+    rel = fpseries.fp_series(uid, "rel", store.key)
+    if raw is None:
+        raise HTTPException(404, f"bar {uid} has no camera rows")
+    head = ["층", "시각", "홀짝", "등급", "카메라", "DB 원값 X", "DB 원값 Y", "실제 X", "실제 Y", "Datum 상대 X", "Datum 상대 Y", "표시"]
+    rows = []
+    for j, c in enumerate(raw["cams"]):
+        r2 = rel["cams"][j]
+        for i, k in enumerate(raw["layers"]):
+            t = (raw["time"] or [None] * len(raw["layers"]))[i]
+            try:
+                tt = datetime.fromisoformat(t) if t else None
+            except ValueError:
+                tt = t
+            g = (raw["grade"] or [None] * len(raw["layers"]))[i]
+            gl = None if g in (None, "") else ("ABCDE"[int(float(g)) - 1] if str(g).replace(".", "", 1).isdigit() else str(g))
+            rows.append([k, tt, "홀" if raw["parity"][i] else "짝", gl, c["cam"],
+                         c["raw_dx"][i], c["raw_dy"][i], c["ax"][i], c["ay"][i], r2["dx"][i], r2["dy"][i],
+                         ["", "측정 의심(정리됨)", "값 없음(OFF 추정)"][c["flag"][i]]])
+    name = f"FP_{uid.replace('|', '_')}.xlsx"
+    return Response(xlsx.write(head, rows, "FP"), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
 @data.get("/bars/u/{uid}/story")
 def bar_story(uid: str, index: str):
     """PLAN B9: an index card's one-line conclusion with its trend segments, events and decisive layers."""

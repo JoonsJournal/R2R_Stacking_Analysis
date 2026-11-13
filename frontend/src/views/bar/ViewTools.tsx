@@ -6,6 +6,7 @@
 import { Children, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type Cam, type CamMode, chipLayout } from '../../lib/cameraLines';
 import { OFF_MODES, OFF_TIP } from '../../lib/camoff';
+import { arrangeFp, closeAllFp, openFp, toggleFp } from '../../lib/fpWindows';
 import { store, stored } from '../../lib/nav';
 import { useUI, type ViewPreset } from '../../store';
 import type { ViewState } from './Bar3D';
@@ -45,8 +46,8 @@ export function ViewHead({ title, sub, view, onFit, children }: {
 }
 
 /** [3D 표시 ▾]: the 3D-only display options in one popover (closed by a click outside or Esc). */
-export function DisplayMenu({ hasOff, light, renderer, onGfx }: {
-  hasOff: boolean; light: boolean; renderer: string | null; onGfx: (m: 'hq' | 'lite') => void;
+export function DisplayMenu({ hasOff, light, renderer, onGfx, fpCams = [] }: {
+  hasOff: boolean; light: boolean; renderer: string | null; onGfx: (m: 'hq' | 'lite') => void; fpCams?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
@@ -96,6 +97,13 @@ export function DisplayMenu({ hasOff, light, renderer, onGfx }: {
           <label className="small row" style={{ gap: 4 }} title="카메라 선 중 층판 뒤에 가려진 구간을 옅은 점선으로">
             <input type="checkbox" data-testid="hidden-dash" checked={ui.hiddenDash} onChange={(e) => ui.set({ hiddenDash: e.target.checked })} /> 가려진 선은 점선
           </label>
+          {fpCams.length > 0 && (  // W1: the FP chart windows at once
+            <span className="row small" style={{ gap: 6 }}>FP 차트
+              <button type="button" className="btn sm" data-testid="fp-open-all" onClick={() => fpCams.forEach(openFp)}>모두 열기</button>
+              <button type="button" className="btn sm" data-testid="fp-close-all" onClick={closeAllFp}>모두 닫기</button>
+              <button type="button" className="btn sm" data-testid="fp-arrange" onClick={arrangeFp}>정렬</button>
+            </span>
+          )}
         </div>
       )}
     </span>
@@ -155,6 +163,7 @@ export function CamPanel({ cams, view }: { cams: Cam[]; view: ViewState | null }
     set({ fpOff: next.sort().join(',') });
   };
   const drawn = view?.drawn ?? [];
+  const fpOpen = useUI((s) => s.fpOpen).filter((w) => !w.pin).map((w) => w.cam); // W1: the chips' chart icons
   return (
     <div className={`overlay tr cam-panel${open ? ' open' : ''}`} data-testid="cam-panel" data-open={open ? 1 : 0}>
       <button type="button" className="badge cam-toggle" data-testid="cam-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}
@@ -173,12 +182,17 @@ export function CamPanel({ cams, view }: { cams: Cam[]; view: ViewState | null }
             {chipLayout(cams).map((row, r) => (
               <div key={r} className="cam-row">
                 {row.map((c, i) => (c ? (
-                  <button key={c.pos} type="button" data-testid="cam-chip" data-pos={c.pos} data-on={off.includes(c.pos) ? 0 : 1}
-                    data-drawn={drawn.includes(c.pos) ? 1 : 0}
-                    className={`cam-chip${off.includes(c.pos) ? ' off' : ''}`} style={{ borderColor: c.color, color: c.color }}
-                    title={`${c.channel} (${c.pos})${c.off ? ' — 카메라 OFF: 선은 OFF 표시 모드를 따름' : ''} · 눌러서 켜기/끄기`} onClick={() => toggle(c.pos)}>
-                    {c.channel}{c.off ? ' ✕' : ''}
-                  </button>
+                  <span key={c.pos} className="cam-chip-wrap">
+                    <button type="button" data-testid="cam-chip" data-pos={c.pos} data-on={off.includes(c.pos) ? 0 : 1}
+                      data-drawn={drawn.includes(c.pos) ? 1 : 0}
+                      className={`cam-chip${off.includes(c.pos) ? ' off' : ''}`} style={{ borderColor: c.color, color: c.color }}
+                      title={`${c.channel} (${c.pos})${c.off ? ' — 카메라 OFF: 선은 OFF 표시 모드를 따름' : ''} · 눌러서 켜기/끄기`} onClick={() => toggle(c.pos)}>
+                      {c.channel}{c.off ? ' ✕' : ''}
+                    </button>
+                    <button type="button" data-testid="cam-fp" data-cam={c.channel} data-open={fpOpen.includes(c.channel) ? 1 : 0}
+                      className={`cam-fp${fpOpen.includes(c.channel) ? ' on' : ''}`} style={{ color: c.color }} title={`${c.channel} FP 차트 창 열기·닫기 (W1)`}
+                      aria-label={`${c.channel} FP 차트 창`} onClick={() => toggleFp(c.channel)}><span>📈</span></button>
+                  </span>
                 ) : <span key={`e${i}`} className="cam-chip cam-gap" />))}
               </div>
             ))}

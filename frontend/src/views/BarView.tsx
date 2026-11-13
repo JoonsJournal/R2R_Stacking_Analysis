@@ -22,7 +22,7 @@ import { colorAt, colorValues, cssColor, qualityColors } from '../lib/colors';
 import { E_LEGEND, GRADE_COLORS, GRADES, gradeMeaning, marginRgb } from '../lib/grade';
 import { barHref, fmt, rollLabel, shapeName } from '../lib/format';
 import { lastScreen, rememberScreen, store, useAppNav } from '../lib/nav';
-import { rollWithTarget, saveScreen, saveTarget, screenUrl, setNotice } from '../lib/viewState';
+import { rollWithTarget, saveScreen, saveTarget, screenUrl, setNotice, useSessionState } from '../lib/viewState';
 import { isSoftwareRenderer, lightMode, rendererName } from '../lib/gpu';
 import { useUrlState } from '../lib/urlState';
 import { cornerArms, cornerLabel } from '../lib/geometry';
@@ -38,6 +38,8 @@ import LayerProfiles, { type LayerYMap, PROFILE_PLOT_BOTTOM, PROFILE_PLOT_TOP } 
 import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff, MarginCard } from './bar/Panels';
 import { CausePanel } from './bar/CausePanel';
 import { IndexStory } from './bar/IndexStory';
+import { FpWindows } from './bar/FpWindow';
+import { FpAll } from './bar/FpAll';
 import { EventRail } from './bar/EventRail';
 import { eventLayers } from '../lib/events';
 import { decisiveMarks, eventMarks, stopLayers } from '../lib/marks';
@@ -179,6 +181,7 @@ export default function BarView() {
   useEffect(() => {  // S3: this bar is what the viewer looks at now (③ · ② follow it)
     if (detail && ds) saveTarget({ dataset: ds, equip: detail.equip_id, product: detail.product, roll: detail.roll_id, uid: detail.uid, label: detail.label });
   }, [detail, ds]);
+  const [profTab, setProfTab] = useSessionState<'layer' | 'fp'>('bar', 'profTab', 'layer'); // W8
   // K1: the bar's result bundle (segments, events, decisive layers … in one answer)
   const [res] = useAsync(() => (detail ? api.results(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
   const segs = res;
@@ -316,7 +319,8 @@ export default function BarView() {
                 </select>
                 {ui.playLayer != null && <span className="badge accent">재생 {L.layer_idx[ui.playLayer]}층</span>}
               </span>
-              <DisplayMenu hasOff={hasOff} light={light} renderer={renderer} onGfx={(m) => { ui.set({ gfx: m }); store('ui.gfx', m); }} />
+              <DisplayMenu hasOff={hasOff} light={light} renderer={renderer} onGfx={(m) => { ui.set({ gfx: m }); store('ui.gfx', m); }}
+                fpCams={(detail?.cams?.points ?? []).map((p) => p.channel)} />
             </ViewHead>
 
             {software && (
@@ -369,7 +373,8 @@ export default function BarView() {
               </div>
               <div className="bar-prof">
                 <EventRail detail={detail} segs={segs ?? null} yMap={yMap} on={ui.showAnalysis} decisive={dec ?? null} />
-                {!ui.profFold && <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} segs={ui.showAnalysis ? segs ?? null : null} />}
+                {!ui.profFold && profTab === 'layer' && <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} segs={ui.showAnalysis ? segs ?? null : null} />}
+                {!ui.profFold && profTab === 'fp' && <FpAll detail={detail} />}
               </div>
             </div>
 
@@ -387,6 +392,14 @@ export default function BarView() {
                   onClick={() => { const v = !ui.profFold; ui.set({ profFold: v }); store('ui.profFold', v ? '1' : null); }}>
                   {ui.profFold ? '◂ 프로파일' : '프로파일 접기 ▸'}
                 </button>
+                {!ui.profFold && (  // W8: the profile area shows the layer components or every camera's FP
+                  <span className="seg" role="tablist" aria-label="프로파일" data-testid="prof-tabs">
+                    {([['layer', '층 성분 (Layer)'], ['fp', 'FP 전체 (All FP)']] as const).map(([k, l]) => (
+                      <button key={k} type="button" role="tab" aria-selected={profTab === k} className={profTab === k ? 'on' : ''}
+                        data-testid={`prof-tab-${k}`} onClick={() => setProfTab(k)}>{l}</button>
+                    ))}
+                  </span>
+                )}
               <span className="row" style={{ gap: 4 }}>
                 <button type="button" className={`btn sm${ui.xyAuto ? ' on' : ''}`} data-testid="xy-auto" onClick={() => ui.set({ xyAuto: true, xyFitBar: null })} title="bar 마다 최대 편차가 사각형 폭의 약 15 % 가 되도록 편차 확대를 자동으로(기본)">자동 맞춤</button>
                 <button type="button" className="btn sm" data-testid="xy-one" aria-label="편차 확대 ×1" title="실제 비율(×1): 반듯한 기둥 — 편차는 보이지 않음" disabled={ui.exaggeration === 1 && !ui.xyAuto} onClick={() => ui.set({ exaggeration: 1, xyAuto: false, xyFitBar: null })}>×1</button>
@@ -399,6 +412,7 @@ export default function BarView() {
             <MarginCard detail={detail} />
             <IndexCards detail={detail} cum={cum} head={ui.playLayer} cause={cause} />
             <IndexStory detail={detail} />
+            <FpWindows detail={detail} />
             {ui.causeOpen && detail.margin && <CausePanel detail={detail} onClose={() => ui.set({ causeOpen: false, focusCol: null, focusCam: null })} />}
             <LayerDetail detail={detail} cause={ui.causeOpen ? cause : null} />
             <Fold id="detail-indices" title="상세 지수"><DetailIndices detail={detail} /></Fold>
