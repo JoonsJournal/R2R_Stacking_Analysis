@@ -33,7 +33,7 @@ from . import indices
 METRICS = ["tilt_md", "tilt_cd", "scale", "twist", "zigzag", "jitter"]
 EVENT_SIGNALS = ("tilt_md", "tilt_cd", "scale", "twist")  # PLAN B1: events from t_x · t_y · s̄ · θ (zigzag / jitter: segments only)
 PATTERNS = ["translation", "scale", "rotation", "shear"]
-DEFAULTS = {"c": 3.0, "min_len": 15, "min_n": 60, "grid": 5, "t_strong": 3.0, "t_weak": 2.0, "spike_sigma": 4.0,
+DEFAULTS = {"c": 3.0, "min_len": 15, "min_n": 60, "grid": 5, "grid_long": 10, "long_n": 400, "min_len_smooth": 30, "t_strong": 3.0, "t_weak": 2.0, "spike_sigma": 4.0,
             "jitter_window": 21, "jitter_ratio": 2.0, "zigzag_window": 5, "event_window": 10,
             "single_cam_ratio": 3.0, "pattern_share": 0.6,
             "floor_slope_per_100": {"tilt_md": 0.5, "tilt_cd": 0.5, "scale": 0.5, "twist": 0.5, "zigzag": 0.3, "jitter": 0.3},
@@ -92,8 +92,11 @@ def _robust_sigma(y: np.ndarray) -> float:
 
 
 def _line(x: np.ndarray, y: np.ndarray, min_lag: int = 0) -> dict:
-    """OLS line with a HAC (Newey–West) slope SE and the prediction SE at the ends (at least min_lag lags: a
-    windowed signal is autocorrelated over its window)."""
+    """OLS line with a HAC (Newey–West) slope SE and the prediction SE at the ends. min_lag = the window of a
+    windowed signal (zigzag, jitter: neighbouring values share most of their layers): HAC over at least that many
+    lags, and the variance at least that of the line through the means of non-overlapping windows (n / window
+    independent values; fewer than 5 → no slope test) — rc4 0-1: Newey–West alone understated it on short
+    segments."""
     n = len(x)
     xm = x.mean()
     X = np.column_stack([np.ones(n), x - xm])
@@ -107,7 +110,27 @@ def _line(x: np.ndarray, y: np.ndarray, min_lag: int = 0) -> dict:
         G = (X[lag:] * r[lag:, None]).T @ (X[:-lag] * r[:-lag, None])
         S += w * (G + G.T)
     V = XtXi @ S @ XtXi
+    if min_lag > 1:
+        nb = n // min_lag
+        if nb < 5:  # too few independent values for a t test (≤ 2 degrees of freedom): no slope test (flat)
+            V = V * 0 + np.diag([np.inf, np.inf])
+        else:
+            xb = x[:nb * min_lag].reshape(nb, min_lag).mean(1)
+            yb = y[:nb * min_lag].reshape(nb, min_lag).mean(1)
+            Xb = np.column_stack([np.ones(nb), xb - xm])
+            cb, *_ = np.linalg.lstsq(Xb, yb, rcond=None)
+            rb = yb - Xb @ cb
+            vb = np.linalg.pinv(Xb.T @ Xb) * float(rb @ rb) / max(nb - 2, 1)
+            if vb[1, 1] > V[1, 1]:
+                V = V * (vb[1, 1] / V[1, 1]) if V[1, 1] > 0 else vb
     return {"a": float(coef[0]), "b": float(coef[1]), "xm": float(xm), "V": V, "resid": r, "n": n}
+
+
+def _ci(b: float, se: float) -> dict:
+    """95 % CI of a slope in µm/100층; None when there is no slope test (a windowed signal's short segment)."""
+    if not np.isfinite(se):
+        return {"ci_low": None, "ci_high": None}
+    return {"ci_low": (b - 1.96 * se) * 100, "ci_high": (b + 1.96 * se) * 100}
 
 
 def _at(f: dict, x: float) -> float:
@@ -201,8 +224,12 @@ def segment(z: np.ndarray, y: np.ndarray, metric: str, cfg: dict | None = None, 
         sig = _robust_sigma(y)
     beta = cfg["c"] * sig * sig * np.log(n)
     s = _Sums(z, y)
-    bounds = [] if n < cfg["min_n"] else _refine(s, n, _dp(s, n, beta, cfg["min_len"], cfg["grid"]), cfg["min_len"], cfg["grid"])
-    bounds = _collapse_short(s, n, bounds, beta, cfg["min_len"])
+    # rc4: a windowed signal's segments are at least min_len_smooth layers (30); a long bar's candidate grid is
+    # coarser (P7: the DP is quadratic in candidates) — the ±grid refinement still places a boundary layer by layer
+    min_len = int(cfg["min_len_smooth"]) if smooth else int(cfg["min_len"])
+    grid = int(cfg["grid_long"]) if n > cfg["long_n"] else int(cfg["grid"])
+    bounds = [] if n < cfg["min_n"] else _refine(s, n, _dp(s, n, beta, min_len, grid), min_len, grid)
+    bounds = _collapse_short(s, n, bounds, beta, min_len)
     memo: dict = {}
 
     def fit(a: int, b: int) -> dict:  # line fits are re-used while boundaries are dropped one by one
@@ -238,7 +265,7 @@ def segment(z: np.ndarray, y: np.ndarray, metric: str, cfg: dict | None = None, 
                 if kd[0] != "kink":
                     continue
                 left, right = (bounds[k - 1] if k else 0), (bounds[k + 1] if k + 1 < len(bounds) else n)
-                nb = _hinge(z, y, left, bounds[k], right, cfg["min_len"], 2 * cfg["grid"])
+                nb = _hinge(z, y, left, bounds[k], right, min_len, 2 * grid)
                 if nb != bounds[k]:
                     bounds[k], moved = nb, True
             if not moved or _round >= 4 * len(bounds) + 4:
@@ -258,7 +285,7 @@ def segment(z: np.ndarray, y: np.ndarray, metric: str, cfg: dict | None = None, 
         segs.append({"metric": metric, "i0": a, "i1": b, "k_start": int(z[a]), "k_end": int(z[b - 1]),
                      "slope_um_per_100": slope, "delta_um": _at(f, z[b - 1]) - _at(f, z[a]),
                      "fit_start": _at(f, z[a]), "fit_end": _at(f, z[b - 1]),
-                     "t_hac": float(t), "ci_low": (f["b"] - 1.96 * se) * 100, "ci_high": (f["b"] + 1.96 * se) * 100,
+                     "t_hac": float(t), **_ci(f["b"], se),
                      "class": _klass(t, abs(f["b"]), floor_b, cfg)})
     # neighbouring flats are one (re-fitted)
     merged = []
@@ -270,7 +297,7 @@ def segment(z: np.ndarray, y: np.ndarray, metric: str, cfg: dict | None = None, 
             se = np.sqrt(max(f["V"][1, 1], 0.0))
             merged[-1] = {**merged[-1], "i1": b, "k_end": int(z[b - 1]), "slope_um_per_100": f["b"] * 100,
                           "delta_um": _at(f, z[b - 1]) - _at(f, z[a]), "fit_start": _at(f, z[a]), "fit_end": _at(f, z[b - 1]),
-                          "t_hac": float(t), "ci_low": (f["b"] - 1.96 * se) * 100, "ci_high": (f["b"] + 1.96 * se) * 100,
+                          "t_hac": float(t), **_ci(f["b"], se),
                           "class": _klass(t, abs(f["b"]), floor_b, cfg)}
         else:
             merged.append(sg)

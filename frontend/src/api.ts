@@ -334,7 +334,8 @@ export interface QualityChain {
 /** ④ 추세 구간·사건 (GET /bars/u/{uid}/segments, PLAN T1 · B1 · X4 · X5; stored at load). */
 export interface TrendSegment {
   metric: string; k_start: number; k_end: number; slope_um_per_100: number; delta_um: number; direction: number; t_hac: number;
-  ci_low: number; ci_high: number; class: string; fit_start: number; fit_end: number; margin_pp: number | null; index_share: number | null;
+  /** ci_* null: no slope test (a windowed signal's short segment, rc4) */
+  ci_low: number | null; ci_high: number | null; class: string; fit_start: number; fit_end: number; margin_pp: number | null; index_share: number | null;
   cam_vectors: { cam: string; dx_um: number | null; dy_um: number | null }[]; pattern: string; pattern_cam: string | null; pattern_top2?: string[] | null;
 }
 export interface TrendEvent {

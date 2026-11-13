@@ -122,10 +122,14 @@ def _profile_ci(v: np.ndarray, P: np.ndarray, level: float = CHI2_1_95) -> tuple
     phi = np.linspace(0.0, 2 * np.pi, 720, endpoint=False)
     phi = np.append(phi, np.arctan2(v[1], v[0]))  # include φ̂ so prof(r̂) = 0 exactly
     U = np.stack([np.cos(phi), np.sin(phi)], axis=1)
+    # (v − r u)ᵀ P (v − r u) = vᵀPv − 2 r uᵀPv + r² uᵀPu, the three terms once (rc4 P7: the einsum per bisection
+    # step was the largest part of a recompute)
+    k_vv = float(v @ P @ v)
+    a_uv = U @ (P @ v)
+    c_uu = np.einsum("ij,jk,ik->i", U, P, U)
 
     def prof(r: float) -> float:
-        D = v[None, :] - r * U
-        return float(np.einsum("ij,jk,ik->i", D, P, D).min())
+        return float((k_vv - 2.0 * r * a_uv + r * r * c_uu).min())
 
     smax = float(np.sqrt(1.0 / max(np.linalg.eigvalsh(P).min(), 1e-300)))  # largest component SD
     r_far = r_hat + 8.0 * smax  # ‖d‖ ≥ 8 smax ⇒ dᵀΣ⁻¹d ≥ 64 > level

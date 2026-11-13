@@ -124,3 +124,28 @@ def test_a_bar_end_to_end_and_fast():
     seg = r["segments"][0]
     assert {"metric", "k_start", "k_end", "slope_um_per_100", "delta_um", "direction", "t_hac", "ci_low", "ci_high", "class",
             "margin_pp", "index_share", "cam_vectors", "pattern", "pattern_cam"} <= set(seg)
+
+
+def _noise_bar(rng, n=600):
+    z = np.arange(1, n + 1, dtype=float)
+    dc = rng.normal(0, 0.25, (n, 4, 2))
+    dc[z % 2 == 0] += rng.normal(0, 0.15, 2)  # a constant odd / even offset (no zigzag trend)
+    return z, z % 2 == 1, dc
+
+
+def test_windowed_signals_have_no_confirmed_segment_without_a_trend_and_none_shorter_than_30():
+    """rc4 0-1 (PLAN 16차): zigzag and jitter are windowed (neighbouring values share most of their layers): their
+    segments are ≥ min_len_smooth (30) layers and the slope test counts n / window independent values — on bars
+    without a trend no zigzag / jitter segment is confirmed (rc3 found 15-layer +8 / −7 µm/100층 pairs in noise)."""
+    rng = np.random.default_rng(31)
+    xi = _xi()
+    P = decompose.arms(110000.0, 110000.0)
+    confirmed, short = 0, 0
+    for _ in range(40):
+        z, odd, dc = _noise_bar(rng)
+        r = st.analyze(z, odd, decompose.layer_params(dc, P), dc, xi, ["FP1", "FP2", "FP3", "FP4"], "Y")
+        for s in r["segments"]:
+            if s["metric"] in ("zigzag", "jitter"):
+                confirmed += s["class"] in ("up", "down", "jitter_up")
+                short += (s["k_end"] - s["k_start"] + 1) < 30
+    assert confirmed == 0 and short == 0, (confirmed, short)

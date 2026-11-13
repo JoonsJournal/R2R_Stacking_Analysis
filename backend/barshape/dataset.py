@@ -285,6 +285,10 @@ def margin_summary(data: "Data", uids: list[str] | None = None) -> dict | None:
     return out
 
 
+def default_workers() -> int:
+    return max(1, min((os.cpu_count() or 2) // 2, 4))
+
+
 def _analyze_job(args):
     return analyze_segment(*args)
 
@@ -293,8 +297,8 @@ def analyze_all(jobs: list[tuple], n_workers: int = 0, progress: Callable[[int, 
                 cancelled: Callable[[], bool] | None = None) -> list[tuple[dict, pd.DataFrame | None]]:
     """jobs: (segment, channels, active, nominal). Parallel over processes unless n_workers == 1."""
     n = len(jobs)
-    if n_workers <= 0:
-        n_workers = min(os.cpu_count() or 1, 8)
+    if n_workers <= 0:  # PLAN P7: half the cores, at most 4 — the rest stays with the screens' requests
+        n_workers = default_workers()
     out: list = [None] * n
     if n_workers == 1 or n < 8:
         for i, j in enumerate(jobs):
@@ -511,22 +515,33 @@ def _json_or_empty(v) -> dict:
 def rebuild_segments(data: Data, uids: list[str] | None = None) -> list[tuple[Segment, list[str], list[str]]]:
     """Segments back from the normalised tables (for recompute after an engine/config change)."""
     sg = data.segments if uids is None else data.segments[data.segments["uid"].isin(uids)]
-    lay = {u: g for u, g in data.layers.groupby("uid", sort=False)}
+    # one sort and one split into row positions (rc4 P7: a sub-frame and a sort per segment took a third of a
+    # company-scale recompute), then array slices per segment
+    lt = data.layers.sort_values(["uid", "layer_idx"], kind="stable")
+    rows_of = lt.groupby("uid", sort=False).indices if len(lt) else {}
+    col = {c: lt[c].to_numpy() for c in lt.columns}
+    na = {c: lt[c].isna().to_numpy() for c in ("time", "grade", *EXTRA_LAYER_COLUMNS) if c in lt}
+    try:
+        times = lt["time"].to_numpy(dtype="datetime64[us]")
+    except (TypeError, ValueError):
+        times = None
     out = []
     for r in sg.itertuples():
         ch = json.loads(r.channels)
-        g = lay[r.uid].sort_values("layer_idx")
-        fp = np.stack([g[[f"{c}_x", f"{c}_y"]].to_numpy(dtype=float) for c in ch], axis=1)
-        t = g["time"].to_numpy(dtype="datetime64[us]") if g["time"].notna().all() else None
-        grade = g["grade"].to_numpy(dtype=str) if g["grade"].notna().all() else None
+        ix = rows_of[r.uid]
+        fp = np.stack([np.column_stack([col[f"{c}_x"][ix], col[f"{c}_y"][ix]]).astype(float) for c in ch], axis=1)
+        t = None
+        if not na["time"][ix].any():
+            t = times[ix] if times is not None else pd.Series(col["time"][ix]).to_numpy(dtype="datetime64[us]")
+        grade = np.asarray(col["grade"][ix], dtype=str) if not na["grade"][ix].any() else None
         seg = Segment(uid=r.uid, label=r.label, status=r.status, equip=r.equip_id, product=r.product,
                       bar_no=int(r.bar_id), file_ts=None if pd.isna(r.file_ts) else pd.Timestamp(r.file_ts).to_pydatetime(),
-                      seg_no=int(r.seg_no), n_segments=int(r.n_segments), layer_idx=g["layer_idx"].to_numpy(),
+                      seg_no=int(r.seg_no), n_segments=int(r.n_segments), layer_idx=col["layer_idx"][ix],
                       fp=fp, grade=grade, time=t,
                       start_time=None if pd.isna(r.start_time) else pd.Timestamp(r.start_time).to_pydatetime(),
                       source=r.source, content_hash=r.content_hash, flags=json.loads(r.flags),
                       roll=_str_or_none(getattr(r, "roll_db", None)), src=_json_or_empty(getattr(r, "src", None)),
-                      extra={k: g[k].to_numpy() for k in EXTRA_LAYER_COLUMNS if k in g and g[k].notna().any()})
+                      extra={k: col[k][ix] for k in EXTRA_LAYER_COLUMNS if k in col and not na[k][ix].all()})
         out.append((seg, ch, r.active_fp.split(",") if r.active_fp else []))
     return out
 
