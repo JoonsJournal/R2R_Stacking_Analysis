@@ -345,6 +345,10 @@ export interface TrendEvent {
   cam_change: { cam: string; dx_um: number | null; dy_um: number | null }[]; pattern: string; pattern_cam: string | null; pattern_top2?: string[] | null;
 }
 export interface BarSegments { segments: TrendSegment[]; events: TrendEvent[]; cam_segments?: unknown[]; elapsed_ms?: number }
+/** PLAN B5: a decisive layer (GET /bars/u/{uid}/decisive). */
+export interface DecisiveLayer { layer: number; kind: 'overlap' | 'margin' | 'tilt' | 'bow'; side?: string; drop_pp?: number; final?: boolean; influence?: number }
+/** PLAN B9: an index card's conclusion (GET /bars/u/{uid}/story). */
+export interface IndexStory { index: string; sentence: string; segments: TrendSegment[]; events: TrendEvent[]; decisive: DecisiveLayer[] }
 /** A8 만약 분석 (GET /bars/u/{uid}/whatif). */
 export interface WhatIf {
   status: string; elapsed_ms: number; drop: string[]; layer_idx: number[]; margin: (number | null)[]; margin_orig: (number | null)[];
@@ -519,6 +523,8 @@ export const api = {
   qualityChain: (eq: string, roll: string, product: string | null, metric: string | null) =>
     get<QualityChain>(`/equipments/${encodeURIComponent(eq)}/quality-chain${q({ roll, product, metric })}`),
   segments: (uid: string) => get<BarSegments>(`/bars/u/${encodeURIComponent(uid)}/segments`),
+  decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
+  story: (uid: string, index: string) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index })}`),
   whatIf: (uid: string, drop: string[]) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null })}`),
   marginCause: (uid: string, layer: number | null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer })}`),
   barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all') =>

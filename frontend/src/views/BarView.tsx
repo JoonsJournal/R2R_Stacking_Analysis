@@ -36,6 +36,7 @@ import LayerControl from './bar/LayerControl';
 import LayerProfiles, { type LayerYMap, PROFILE_PLOT_BOTTOM, PROFILE_PLOT_TOP } from './bar/LayerProfiles';
 import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff, MarginCard } from './bar/Panels';
 import { CausePanel } from './bar/CausePanel';
+import { IndexStory } from './bar/IndexStory';
 import { EventRail } from './bar/EventRail';
 import { eventLayers } from '../lib/events';
 import ScaleControl from './bar/ScaleControl';
@@ -174,6 +175,7 @@ export default function BarView() {
   const [cause] = useAsync(() => (detail?.margin ? api.marginCause(detail.uid, null) : Promise.resolve(null)), [detail?.uid, !!detail?.margin]);
   // B2 · B3: the stored trend segments and events (every bar); [분석 표시] on from ③ (events=1) or the toggle
   const [segs] = useAsync(() => (detail ? api.segments(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
+  const [dec] = useAsync(() => (detail ? api.decisive(detail.uid).then((r) => r.layers).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
   useEffect(() => { if (sp.get('events') === '1') ui.set({ showAnalysis: true }); }, [sp.get('events')]); // eslint-disable-line react-hooks/exhaustive-deps
   const cum = useMemo(() => cumulativeFromPrefix(prefix ?? null, n), [prefix, n]);
   const onYMap = useCallback((m: LayerYMap) => setYMap(m), []);
@@ -354,13 +356,14 @@ export default function BarView() {
                 )}
               </div>
               <div className="bar-prof">
-                <EventRail detail={detail} segs={segs ?? null} yMap={yMap} on={ui.showAnalysis} />
+                <EventRail detail={detail} segs={segs ?? null} yMap={yMap} on={ui.showAnalysis} decisive={dec ?? null} />
                 {!ui.profFold && <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} segs={ui.showAnalysis ? segs ?? null : null} />}
               </div>
             </div>
 
             <div className="bar-ctl">
-              <LayerControl L={L} vis={vis} parity={ui.parity} ticks={ui.showAnalysis ? eventLayers(segs) : []} />
+              <LayerControl L={L} vis={vis} parity={ui.parity}
+                ticks={ui.showAnalysis ? [...new Set([...eventLayers(segs), ...(dec ?? []).map((d) => d.layer)])].sort((a, b) => a - b) : []} />
               <button type="button" className={`btn sm${ui.showAnalysis ? ' on' : ''}`} data-testid="analysis-toggle" aria-pressed={ui.showAnalysis}
                 title="사건 띠의 사건 점(● 꺾임 ■ 계단 · 튐)과 프로파일의 구간 적합선 — [ ] 로 이전·다음 사건"
                 onClick={() => ui.set({ showAnalysis: !ui.showAnalysis })}>분석 표시{segs ? ` (사건 ${eventLayers(segs).length})` : ''}</button>
@@ -383,6 +386,7 @@ export default function BarView() {
           <aside className="bar-side" aria-label="지수와 층 상세">
             <MarginCard detail={detail} />
             <IndexCards detail={detail} cum={cum} head={ui.playLayer} cause={cause} />
+            <IndexStory detail={detail} />
             {ui.causeOpen && detail.margin && <CausePanel detail={detail} onClose={() => ui.set({ causeOpen: false, focusCol: null, focusCam: null })} />}
             <LayerDetail detail={detail} cause={ui.causeOpen ? cause : null} />
             <Fold id="detail-indices" title="상세 지수"><DetailIndices detail={detail} /></Fold>

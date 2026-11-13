@@ -1,0 +1,78 @@
+"""PLAN B5 · B9 (rc4 0-1, D2 2.14): decisive layers — leaving out a layer marked as an edge of the intersection
+widens it on that side; the MARGIN layers are where its running minimum dropped; the influence picks a planted
+outlier; the API answers a bar's layers and an index card's conclusion."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.store import Settings, store
+from barshape import dataset, decisive, indices, io
+from test_dataset import _ingest, _series
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_overlap_edges_bound_the_intersection():
+    rng = np.random.default_rng(4)
+    n = 120
+    z = np.arange(1, n + 1)
+    d = rng.normal(0, 1.0, (n, 4, 2))
+    d[57, :, 0] += 6.0  # layer 58 shifted to +MD: it bounds the −MD side
+    a, b = 1000.0, 800.0
+    marks = decisive.overlap_layers(z, d, a, b)
+    assert {m["side"] for m in marks} == {"MD+", "MD−", "CD+", "CD−"}
+    assert next(m for m in marks if m["side"] == "MD−")["layer"] == 58
+    full = indices.overlap_indices(d, a, b)
+    for m in marks:  # every marked layer, left out: the intersection is wider on that axis
+        keep = np.ones(n, bool)
+        keep[m["layer"] - 1] = False
+        part = indices.overlap_indices(d[keep], a, b)
+        ax = "overlap_loss_md_um" if m["side"].startswith("MD") else "overlap_loss_cd_um"
+        assert part[ax] < full[ax], m
+
+
+def test_margin_drops_and_influence():
+    z = np.arange(1, 11)
+    m = np.array([100, 99, 99, 95, 96, 94, 94, 94, 90, 92], float)
+    out = decisive.margin_layers(z, m)
+    by = {r["layer"]: r for r in out}
+    assert {4, 9} <= set(by) and len(out) == 3 and by[9]["final"] and by[4]["drop_pp"] == pytest.approx(4.0)  # 3 largest drops
+    rng = np.random.default_rng(2)
+    zz = np.arange(1, 101)
+    tx, ty = rng.normal(0, 0.1, 100) + 0.01 * zz, rng.normal(0, 0.1, 100)
+    tx[70] += 4.0
+    inf = decisive.influence_layers(zz, tx, ty)
+    assert inf[0]["kind"] == "tilt" and inf[0]["layer"] == 71
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    meta = io.load_meta(ROOT / "data" / "meta")
+    root = tmp_path_factory.mktemp("ds")
+    store.settings = Settings(raw_dir=tmp_path_factory.mktemp("raw"), meta_dir=ROOT / "data" / "meta", datasets_dir=root,
+                              incoming_dir=tmp_path_factory.mktemp("inc"), n_workers=1)
+    d = _ingest(_series("EQA", "P1", 4), meta, data=dataset.empty("D", "stacker_fpvalue_v1"))
+    dataset.save(d, root)
+    store.data = None
+    with TestClient(app) as c:
+        yield c, d.info["id"]
+    store.data = None
+
+
+def test_api_decisive_and_story(client):
+    c, ds = client
+    b = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"][0]
+    r = c.get(f"/bars/u/{b['uid']}/decisive?dataset={ds}").json()["layers"]
+    assert r and {x["kind"] for x in r} >= {"overlap", "tilt", "bow"} and r == sorted(r, key=lambda x: (x["layer"], x["kind"]))
+    s = c.get(f"/bars/u/{b['uid']}/story?index=overlap&dataset={ds}").json()
+    assert "교집합의 변을 만든 층" in s["sentence"] and s["decisive"] and all(x["kind"] == "overlap" for x in s["decisive"])
+    t = c.get(f"/bars/u/{b['uid']}/story?index=tilt&dataset={ds}").json()
+    assert t["sentence"] and {x["kind"] for x in t["decisive"]} <= {"tilt"}
+    assert c.get(f"/bars/u/{b['uid']}/story?index=nope&dataset={ds}").status_code == 422
+    assert c.get(f"/bars/u/nope/decisive?dataset={ds}").status_code == 404

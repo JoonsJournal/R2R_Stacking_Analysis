@@ -31,6 +31,7 @@ interface Col {
   zero?: boolean; // include 0 in the x domain (default true)
   whatif?: boolean; // A8: a what-if margin line is drawn (dashed)
   segLines?: boolean; // B3: the trend segments' lines are drawn
+  backLine?: boolean; // F5: the trend after layer 20 extended back over layers 1…20 (dotted)
 }
 
 /** Pixel y of the first (y1) and last (yN) layer centre, measured from the top of the 3D canvas,
@@ -129,13 +130,28 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
       }
       return { series: [{ v, color: '#D9480F', kind: 'dash' as const }], marks: mk };
     };
+    // F5 (rc4 0-1): the trend after the Datum layers (layers > 20, a straight line) extended back over layers 1…20
+    // as a dotted line — where the first layers would have been if they followed the later flow (Datum 치우침,
+    // PLAN 5.7); relative coordinates, bars of 40 layers or more
+    const backLine = (c: Col, vals: ArrayLike<number>): Col => {
+      if (coord !== 'rel') return c;
+      const xs: number[] = [], ys: number[] = [];
+      for (let i = 0; i < n; i++) if (z[i] > 20 && Number.isFinite(vals[i])) { xs.push(z[i]); ys.push(vals[i]); }
+      if (xs.length < 20) return c;
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      let sxy = 0, sxx = 0;
+      xs.forEach((x, k) => { sxy += (x - mx) * (ys[k] - my); sxx += (x - mx) ** 2; });
+      const slope = sxx > 0 ? sxy / sxx : 0;
+      const v = Float64Array.from({ length: n }, (_, i) => (z[i] <= 21 ? my + slope * (z[i] - mx) : NaN));
+      return { ...c, series: [...c.series, { v, color: '#7A4FD0', kind: 'dash' as const }], backLine: true };
+    };
     const withSeg = (c: Col, metric: string): Col => {
       const sl = segLine(metric);
       return sl.series.length ? { ...c, series: [...c.series, ...sl.series], marks: [...(c.marks ?? []), ...sl.marks], segLines: true } : c;
     };
     return [
-      withSeg(tCol('tx', 't_x (MD)', L.tx, act?.x, AXIS.md, AXIS.mdDark), 'tilt_md'),
-      withSeg(tCol('ty', 't_y (CD)', L.ty, act?.y, AXIS.cd, AXIS.cdDark), 'tilt_cd'),
+      backLine(withSeg(tCol('tx', 't_x (MD)', L.tx, act?.x, AXIS.md, AXIS.mdDark), 'tilt_md'), L.tx),
+      backLine(withSeg(tCol('ty', 't_y (CD)', L.ty, act?.y, AXIS.cd, AXIS.cdDark), 'tilt_cd'), L.ty),
       withSeg({ key: 's', title: '간격 변화 Δ̄ (층값, µm)', sub: DATUM_ONLY, unit: 'µm', at: (i) => `${fmt(s[i], 2)} (Δx ${fmt(L.dx[i], 2)} · Δy ${fmt(L.dy[i], 2)})`,
         series: [
           { v: L.dx, color: '#2E7D32', kind: 'points', faint: true }, { v: L.dy, color: '#86B98A', kind: 'points', faint: true },
@@ -311,7 +327,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
   let nPoints = 0;
   if (main) for (let i = 0; i < n; i++) if (Number.isFinite(main.v[i]) && (!keep || keep[i])) nPoints++;
   return (
-    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined} data-seg-lines={c.segLines ? 1 : undefined}
+    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined} data-seg-lines={c.segLines ? 1 : undefined} data-back-line={c.backLine ? 1 : undefined}
       data-marks={c.marks ? c.marks.map((m) => `${L.layer_idx[m.i]}${m.label}`).join(',') : undefined}>
       <div className="lp-head" style={{ height: head }}>
         <b title={c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}>{c.title}</b>

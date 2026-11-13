@@ -2,9 +2,9 @@
 // same layer axis — the grade-change layers (▶ in the grade colour) always, and with [분석 표시] on the events of the
 // trend segmentation (● 꺾임 (Kink), ■ 계단 (Step), · 튐 (Spike)). A click selects the layer; `[` `]` move to the
 // previous / next event (the layer slider gets the same ticks). The numbers: GET /bars/u/{uid}/segments (stored at
-// load, barshape.segments_trend).
+// load, barshape.segments_trend). rc4 B5: the decisive layers as ◆ (GET /bars/u/{uid}/decisive).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { BarDetail, BarSegments } from '../../api';
+import type { BarDetail, BarSegments, DecisiveLayer } from '../../api';
 import { fmt } from '../../lib/format';
 import { gradeColor } from '../../lib/grade';
 import { L } from '../../lib/labels';
@@ -19,7 +19,9 @@ const PATTERN_KO: Record<string, string> = {
 };
 
 
-export function EventRail(props: { detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; on: boolean }) {
+const DECISIVE_KO: Record<string, string> = { overlap: '교집합 변', margin: 'MARGIN 갱신', tilt: '경사 영향 상위', bow: '휨 영향 상위' };
+
+export function EventRail(props: { detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; on: boolean; decisive?: DecisiveLayer[] | null }) {
   const box = useRef<HTMLDivElement>(null);
   const [h, setH] = useState(400);
   useLayoutEffect(() => {
@@ -33,8 +35,8 @@ export function EventRail(props: { detail: BarDetail; segs: BarSegments | null; 
   return <div ref={box} className="event-rail-box">{h > 0 && <Rail {...props} height={h} />}</div>;
 }
 
-function Rail({ detail, segs, yMap, height, on }: {
-  detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; height: number; on: boolean;
+function Rail({ detail, segs, yMap, height, on, decisive = null }: {
+  detail: BarDetail; segs: BarSegments | null; yMap: LayerYMap | null; height: number; on: boolean; decisive?: DecisiveLayer[] | null;
 }) {
   const set = useUI((s) => s.set);
   const sel = useUI((s) => s.selectedLayer);
@@ -76,6 +78,15 @@ function Rail({ detail, segs, yMap, height, on }: {
         <path key={`d${d.layer}`} d={`M${RAIL_W - 1} ${yOf(d.layer)} l-7 -4 v8 z`} fill={gradeColor(d.to as 'A')} data-testid="rail-drop"
           style={{ cursor: 'pointer' }} onClick={() => go(d.layer)}><title>{`${d.layer}층 → ${d.to}`}</title></path>
       ))}
+      {on && Object.entries((decisive ?? []).reduce<Record<number, DecisiveLayer[]>>((m, d) => { (m[d.layer] ??= []).push(d); return m; }, {}))
+        .map(([layer, ds]) => {  // B5 결정 층 ◆ (left edge of the rail)
+          const y = yOf(Number(layer)), x = 4.5;
+          const tip = `${layer}층 결정 층 · ${ds.map((d) => `${DECISIVE_KO[d.kind] ?? d.kind}${d.side ? ` ${d.side}` : ''}${d.drop_pp ? ` −${fmt(d.drop_pp, 1)} %p` : ''}`).join(' · ')}`;
+          return (
+            <path key={`k${layer}`} d={`M${x} ${y - 4} l3.5 4 l-3.5 4 l-3.5 -4 z`} fill="#7A4FD0" data-testid="rail-decisive" data-layer={layer}
+              style={{ cursor: 'pointer' }} onClick={() => go(Number(layer))}><title>{tip}</title></path>
+          );
+        })}
       {evs.map((e, i) => {
         const y = yOf(e.layer), x = RAIL_W / 2 - 3;
         const tip = `${e.layer}층 ${e.kind === 'step' ? L('step') : e.kind === 'kink' ? L('kink') : L('spike')} · ${L(SIGNAL_KEY[e.signal] ?? e.signal)} ${fmt(e.size, 2)}${e.kind === 'kink' ? ' µm/100층' : ' µm'}`

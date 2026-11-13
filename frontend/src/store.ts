@@ -26,6 +26,7 @@ interface UIState {
   exaggeration: number; // ④ deviation magnification ×1…×500 (편차 확대)
   xyAuto: boolean; // ④ magnification = auto fit per bar (lib/ruler, the default; URL xy=n turns it off)
   causeOpen: boolean; // ④ 원인 패널 open ([MARGIN·GRADE] card)
+  storyIndex: string | null; // ④ B9: the index card whose conclusion is shown
   whatIf: WhatIf | null; // A8: the margin without the checked factors (the profile's margin column draws it dashed)
   profFold: boolean; // E1: the profiles folded, the 3D full width (this browser)
   showAnalysis: boolean; // B2 [분석 표시]: the event points on the rail and the segment lines on the profiles (off by default)
@@ -79,6 +80,7 @@ export const useUI = create<UIState>((set) => ({
   exaggeration: 200,
   xyAuto: true,
   causeOpen: false,
+  storyIndex: null,
   whatIf: null,
   profFold: stored('ui.profFold') === '1',
   showAnalysis: false,

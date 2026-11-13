@@ -367,6 +367,27 @@ def bar_segments(uid: str, cams: bool = False):
     return {**_plain(r), "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
 
 
+@data.get("/bars/u/{uid}/decisive")
+def bar_decisive(uid: str):
+    """PLAN B5: the bar's decisive layers — the edges of the all-layer intersection (overlap), the drops of the running
+    MARGIN minimum (margin), the largest influence on the tilt slope / curvature (tilt, bow)."""
+    from . import story
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    return {"layers": _plain(story.bar_decisive(uid, store.key))}
+
+
+@data.get("/bars/u/{uid}/story")
+def bar_story(uid: str, index: str):
+    """PLAN B9: an index card's one-line conclusion with its trend segments, events and decisive layers."""
+    from . import story
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    if index not in story.STORY:
+        raise HTTPException(422, f"index must be one of {list(story.STORY)}")
+    return _plain(story.index_story(uid, index, store.key))
+
+
 @data.get("/bars/u/{uid}/whatif")
 def bar_whatif(uid: str, drop: str = ""):
     """A8 만약 분석 (What-if): the bar's margin, final grade and grade-drop layers with the listed factors / groups

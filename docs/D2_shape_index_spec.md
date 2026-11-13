@@ -338,6 +338,16 @@ DB bar 에서 등급이 왜 바뀌었는지를 마진율과 같은 숫자로 나
 
 검증(합성, 3 시드 × 120 bar, 잡음 0.3 µm): 계단 100 % · 꺾임 93~100 % · 튐 100 % 검출, 경계 오차 중앙값 0~1층 · 최대 4층, 꺾인 뒤 기울기가 CI 안 29~30/30, 추세 없는 bar 의 확정 오검출 0/bar; 한 카메라 계단 → single_cam, 같은 이동 → translation, 바깥쪽 → scale, 회전 → rotation (`test_segments_trend.py`); 시드·회사 규모 DB 에서 저장·제공(`test_consistency.py` (i)).
 
+### 2.14 결정 층·지수 결론·Datum 역연장 (v0.6, rc4 0-1 — PLAN B5 · B9 · F5) — `barshape/decisive.py`, `app/story.py`
+
+| 항목 | 정의 |
+|---|---|
+| 교집합 변 (overlap) | 모든 층의 교집합 다각형(2.4 의 Overlap 과 같은 사각형 $p_i + d_i(k)$)에서, 중심을 지나는 MD 선(±)과 CD 선(±)이 만나는 변을 가진 층(최대 4개). 그 층을 빼면 그 축의 교집합 폭이 넓어진다(테스트) |
+| MARGIN 갱신 (margin) | bar 의 MARGIN(DB 값, 없으면 우리 값)의 누적 최소가 줄어든 층 중 줄어든 폭이 큰 3개 + 최종 최소가 처음 나온 층 |
+| 경사·휨 영향 (tilt · bow) | $(t_x, t_y)$ 를 층 번호(표준화)에 1차(경사)·2차(휨) 최소제곱 적합했을 때, 그 층을 빼면 최고차 계수 벡터가 바뀌는 크기 $\lVert\Delta\boldsymbol\beta\rVert = \lVert(X^\top X)^{-1}x_k\, r_k\rVert/(1-h_k)$ (닫힌 꼴) 상위 3개. 표시값 = 평균 대비 배수 |
+| 지수 결론 (B9) | 지수 카드 → 그 지수의 신호(경사: $t_x, t_y$ · 간격: $\bar\Delta$ · 비틀림 · 엇갈림 · 흔들림)에서 변화량이 가장 큰 비유지 구간 한 줄 + 가장 큰 계단·꺾임 + 관련 결정 층. 휨·겹침은 결정 층만 |
+| Datum 역연장 (F5) | 프로파일 $t_x, t_y$ (상대좌표): 21층 이후 값의 직선 적합을 1~21층으로 연장한 점선 — 첫 층들이 이후 흐름을 따랐다면 놓였을 자리(5.7 의 Datum 치우침, 화면 표시는 직선만) |
+
 ## 3. bar 지수 — `indices.bar_indices_subsets`
 
 **설계 홀짝 오프셋**: 분해 전에 FP′_i(k) = FP_i(k) − O(k) 를 뺀다. O(k) = `pattern_nominal/{모델}.json` 의 `parity_offset_um` (짝수층 even, 홀수층 odd). 이후 R0·분해·모든 지수는 FP′ 기준이다(**이 차감은 반드시 유지**: 빼지 않으면 ±550 µm 교대가 층별 t, Overlap·Union, BSI, 3D·히트맵을 모두 깨뜨린다 — `test_offset_removed_no_fake_zigzag`). 설계값이 틀리면 그 차이는 Parity offset error(= "설계 엇갈림 대비 편차")로만 나타난다.

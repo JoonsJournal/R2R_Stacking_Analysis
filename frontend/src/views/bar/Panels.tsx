@@ -58,6 +58,8 @@ export function MarginCard({ detail }: { detail: BarDetail }) {
 }
 
 export function IndexCards({ detail, cum, head, cause }: { detail: BarDetail; cum: Cumulative; head: number | null; cause?: MarginCause | null }) {
+  const story = useUI((s) => s.storyIndex);
+  const setUI = useUI((s) => s.set);
   const f = detail.features;
   const live = head != null;
   const k = head ?? 0;
@@ -138,9 +140,13 @@ export function IndexCards({ detail, cum, head, cause }: { detail: BarDetail; cu
           const weak = c.tier === 'weak';
           const d = c.key === 'overlap' ? 1 : 2;
           const tip = weak ? `약한 신호: ${lab().t_weak} < t 값 ≤ ${lab().t_min} (Tilt·Bow 는 같은 꼬리확률의 χ²(2) Wald) — 확정 라벨 아님` : ns ? `유의하지 않음 (t 값 ≤ ${lab().t_weak}) 또는 실무 하한 미만` : undefined;
+          const on = story === c.key;
           return (
-            <div key={c.key} data-testid={`card-${c.key}`} className={`card${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}`}
-              style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }} title={tip}>
+            <div key={c.key} data-testid={`card-${c.key}`} className={`card clickable${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}${on ? ' on' : ''}`}
+              style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }}
+              title={`${tip ? `${tip} · ` : ''}누르면 이 지수의 결론 (B9)`} role="button" tabIndex={0} aria-pressed={on}
+              onClick={() => setUI({ storyIndex: on ? null : c.key })}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setUI({ storyIndex: on ? null : c.key }); } }}>
               <div className="k"><span>{c.title}</span>{c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">
                 {fmt(c.value, d)}
