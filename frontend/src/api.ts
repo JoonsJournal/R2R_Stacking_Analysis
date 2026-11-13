@@ -108,6 +108,8 @@ export interface DatasetInfo {
   default: boolean; // first-visit default (the dataset loaded last) — the choice itself is per viewer
   source: 'file' | 'db'; site: string | null; tz: string | null; schema_version: number;
   needs_reload?: boolean; // DB dataset loaded before rc5: load it again
+  storage?: number | null; // 3 = layer tables per equipment (rc4 P2)
+  notice?: string | null; // opened the old way: the storage conversion was skipped (disk space) or failed
   uploads: { at: string; n_files: number; n_new: number }[];
 }
 // ---- DB source (sites)

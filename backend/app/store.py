@@ -11,6 +11,7 @@ tests, start-up) the default dataset — the one loaded last, the first-visit de
 from __future__ import annotations
 
 import json
+import logging
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -28,6 +29,7 @@ from barshape import dataset, decompose, formats, indices, io, pipeline
 from . import paths
 
 ROOT = paths.ROOT
+LOG = logging.getLogger("r2r.api")
 MAX_VIEWS = 4
 
 
@@ -41,40 +43,50 @@ class Settings:
 
 
 class LazyLayers(Mapping):
-    """uid -> {column: ndarray} of the layer table, split per bar on its first use (PLAN P0: splitting every bar of a
-    company-scale day when a dataset was opened took 1.9 s of its first request)."""
+    """uid -> {column: ndarray} of the layer_disp table, split per bar on first use from its equipment's rows
+    (PLAN P0 · P2: never every bar of a dataset at once; storage 3 reads only that equipment's part)."""
 
-    def __init__(self, ld: pd.DataFrame | None):
-        self._ld = ld if ld is not None else pd.DataFrame()
-        self._idx: dict | None = None
-        self._arr: dict | None = None
-        self._bars: dict = {}
-        self._lock = threading.Lock()
+    def __init__(self, view: View):
+        self._view = view
+        self._bars: dict = {}  # (equipment, uid) -> arrays, for the equipments still held by the View
 
-    def _index(self) -> dict:
-        if self._idx is None:
-            with self._lock:
-                if self._idx is None:
-                    ld = self._ld
-                    self._arr = {c: ld[c].to_numpy() for c in ld.columns if c not in ("equip_id", "bar_id", "uid")}
-                    self._idx = ld.groupby("uid", sort=False).indices if len(ld) else {}
-        return self._idx
+    def _split(self, eq) -> dict:
+        ld = self._view.part(eq, "layer_disp")
+        if not len(ld) or "uid" not in ld:
+            return {}
+        arr = {c: ld[c].to_numpy() for c in ld.columns if c not in ("equip_id", "bar_id", "uid")}
+        return {u: {c: a[rows] for c, a in arr.items()} for u, rows in ld.groupby("uid", sort=False).indices.items()}
+
+    def _of(self, uid) -> dict | None:
+        eq = self._view.equip_of(uid)
+        if eq is None:
+            return None
+        bars = self._bars.get(eq)
+        if bars is None or not self._view.holds(eq, "layer_disp"):
+            bars = self._bars[eq] = self._split(eq)
+            for k in [k for k in self._bars if k != eq and not self._view.holds(k, "layer_disp")]:
+                self._bars.pop(k, None)  # follows the View's part cache
+        return bars.get(uid)
 
     def __getitem__(self, uid):
-        lay = self._bars.get(uid)
+        lay = self._of(uid)
         if lay is None:
-            rows = self._index()[uid]
-            lay = self._bars[uid] = {c: a[rows] for c, a in self._arr.items()}
+            raise KeyError(uid)
         return lay
 
-    def __iter__(self):
-        return iter(self._index())
+    def __iter__(self):  # every bar of the dataset (reads every equipment: not for the screens)
+        for eq in sorted({e for e in self._view.equip_map().values() if e is not None}, key=str):
+            yield from list(self._of_eq(eq))
+
+    def _of_eq(self, eq) -> dict:
+        self._of(next(u for u, e in self._view.equip_map().items() if e == eq))
+        return self._bars.get(eq, {})
 
     def __len__(self) -> int:
-        return len(self._index())
+        return sum(1 for _ in self)
 
     def __contains__(self, uid) -> bool:
-        return uid in self._index()
+        return self._of(uid) is not None
 
 
 @dataclass
@@ -87,10 +99,71 @@ class View:
     flight: dict = field(default_factory=dict)  # agg key -> Event while one request computes it (single flight)
     flight_lock: threading.Lock = field(default_factory=threading.Lock)
     summary: dict | None = None  # app.summary tables (PLAN P1) — None: the screens compute from the layers
+    parts: OrderedDict = field(default_factory=OrderedDict)  # (equipment, table) -> rows, least recently used first
+    parts_lock: threading.Lock = field(default_factory=threading.Lock)
+    notice: str | None = None  # why the dataset was opened the old way (storage conversion skipped / failed)
+    _equips: dict | None = None
+    _full_eq: dict = field(default_factory=dict)  # (in-memory tables) table -> equipment of every row
 
     @classmethod
     def of(cls, data: dataset.Data) -> View:
-        return cls(data=data, layers=LazyLayers(data.layer_disp))
+        v = cls(data=data)
+        v.layers = LazyLayers(v)
+        return v
+
+    def equip_map(self) -> dict:
+        if self._equips is None:
+            seg = self.data.segments
+            self._equips = dict(zip(seg["uid"], seg["equip_id"])) if len(seg) and "uid" in seg else {}
+        return self._equips
+
+    def equip_of(self, uid):
+        return self.equip_map().get(uid)
+
+    def holds(self, eq, name: str) -> bool:
+        return (eq, name) in self.parts
+
+    def part(self, eq, name: str) -> pd.DataFrame:
+        """One equipment's rows of a layer-level table (PLAN P2): read from its part file (storage 3) or taken from
+        the table in memory; the last few equipments are kept (loader.json layer_cache_equips / _mb)."""
+        key = (eq, name)
+        with self.parts_lock:
+            df = self.parts.get(key)
+            if df is not None:
+                self.parts.move_to_end(key)
+                return df
+        d = self.data
+        if d.lazy_path is not None:
+            df = dataset.read_part(d.lazy_path, eq, name)
+        else:
+            full = getattr(d, name, None)
+            if full is None or not len(full):
+                df = pd.DataFrame(columns=full.columns if full is not None else None)
+            else:
+                eqs = self._full_eq.get(name)
+                if eqs is None:
+                    eqs = self._full_eq[name] = dataset._equip_of_rows(d, full).to_numpy()
+                df = full[eqs == eq].reset_index(drop=True)
+        with self.parts_lock:
+            self.parts[key] = df
+            self._trim()
+        return df
+
+    def _trim(self) -> None:
+        cfg = dataset.loader_settings()
+        n_eq, mb = int(cfg.get("layer_cache_equips", 8)), float(cfg.get("layer_cache_mb", 1024))
+        while len(self.parts) > 1:
+            eqs = {k[0] for k in self.parts}
+            size = sum(int(df.memory_usage(index=False).sum()) for df in self.parts.values()) / 2**20
+            if len(eqs) <= n_eq and size <= mb:
+                return
+            self.parts.popitem(last=False)
+
+    def rows(self, uid, name: str) -> pd.DataFrame:
+        """One bar's rows of a layer-level table (its equipment's part, then the bar)."""
+        eq = self.equip_of(uid)
+        df = self.part(eq, name) if eq is not None else pd.DataFrame()
+        return df[df["uid"] == uid] if len(df) and "uid" in df else df.iloc[0:0]
 
     @property
     def id(self) -> str:
@@ -102,6 +175,7 @@ class View:
         self.data = data
         self.summary = None
         self.agg = {}
+        self._equips = None  # (the layer parts stay: the same bars, new grouping)
 
 
 _current: ContextVar[View | None] = ContextVar("r2r_view", default=None)
@@ -222,16 +296,32 @@ class Store:
                 if v is not None:
                     return v
             reg = self.registry
-            if not (reg.path(ds_id) / "dataset.json").exists():
+            path = reg.path(ds_id)
+            if not (path / "dataset.json").exists():
                 raise KeyError(ds_id)
             meta = self.meta or self.load_meta()
-            data = dataset.load(reg.path(ds_id))
-            fresh = dataset.refresh(data, meta, n_workers=self.settings.n_workers)
-            if fresh is not data:
-                dataset.save(fresh, reg.root)
-            v = self.put(fresh)
             from . import summary  # noqa: PLC0415 (summary imports this module)
-            summary.ensure(v, reg.path(ds_id))  # read, or made in the worker process (화면 준비)
+            # PLAN P2 · approval #2 #3: recompute / convert to storage 3 / summary tables in the worker process, then
+            # only the bar tables in memory; a conversion skipped (disk) or failed opens the dataset the old way
+            try:
+                ready = summary.prepare(path, self.settings.meta_dir, self.settings.n_workers)
+            except Exception as e:  # noqa: BLE001
+                LOG.warning("dataset %s: storage conversion failed, opened as before: %s: %s", ds_id, type(e).__name__, e)
+                ready = {"storage": None, "notice": f"저장 형식 변환에 실패해 이전 형식으로 엽니다 ({type(e).__name__}: {e})"}
+            if ready.get("storage") == dataset.STORAGE:
+                v = self.put(dataset.load(path, lazy=True))
+                summary.ensure(v, path)
+                if v.summary is not None:
+                    return v
+                LOG.warning("dataset %s: no summary tables — opened with every table in memory", ds_id)
+            if ready.get("notice"):
+                LOG.warning("dataset %s: %s", ds_id, ready["notice"])
+            data = dataset.load(path)  # the old way: every table in memory, recomputed here (not saved)
+            fresh = dataset.refresh(data, meta, n_workers=self.settings.n_workers)
+            v = self.put(fresh)
+            v.notice = ready.get("notice")
+            if fresh is data:
+                summary.ensure(v, path)
             return v
 
     def put(self, data: dataset.Data) -> View:
@@ -427,11 +517,14 @@ def bar_margin(uid: str, key: str) -> dict | None:
     """DB bars: the company's margin rates per point and layer next to ours (the analysis core, official N = 20,
     this segment's rows — layer_disp), MARGIN, GRADE (ours A–D), 'outside', the design L / W and the A / B / C
     limits. None for file bars or datasets without the DB margin columns."""
-    lt = store.data.layers if store.data is not None else None
+    v = store.view
     lay = store.layers.get(uid)
-    if lt is None or lay is None or "l_margin1" not in lt or "l_calc1" not in lay:
+    if v is None or lay is None or "l_calc1" not in lay:
         return None
-    g = lt[lt["uid"] == uid].sort_values("layer_idx")
+    g = v.rows(uid, "layers")  # PLAN P2: the bar's rows of its equipment, not a scan of every layer
+    if "l_margin1" not in g:
+        return None
+    g = g.sort_values("layer_idx")
     if g.empty or not g["l_margin1"].notna().any():
         return None
     li = np.asarray(lay["layer_idx"])
@@ -461,13 +554,13 @@ def bar_cams(uid: str, n: int | None, key: str) -> dict | None:
       l_pct / w_pct = our margin rates (official N = 20 always — the company's definition)
     An OFF camera: actual only. None when the bar has no layer rows."""
     from barshape import reference
-    lt = store.data.layers if store.data is not None else None
+    v = store.view
     lay = store.layers.get(uid)
-    if lt is None or lay is None:
+    if v is None or lay is None:
         return None
     g = bar_geometry(uid)
     li = np.asarray(lay["layer_idx"])
-    raw = lt[lt["uid"] == uid].set_index("layer_idx").reindex(li)
+    raw = v.rows(uid, "layers").set_index("layer_idx").reindex(li)
     chans = [c for c in g["chans"] if f"{c}_x" in raw] + [c for c in g["off"] if f"{c}_x" in raw]
     if not g["chans"]:
         return None
@@ -672,9 +765,9 @@ def bar_segments(uid: str, key: str, cams: bool = False) -> dict:
     """PLAN T1 · B1 · X4 (approval 1): the bar's stored trend segments and events (dataset tables bar_segments /
     bar_events, computed at load); cams = the per-camera segments (FP × dx, dy), computed here (cached)."""
     from barshape import dataset
-    d = store.data
-    out = {"segments": _rows_of(d.bar_segments if d is not None else None, uid, dataset.SEG_TABLE_JSON),
-           "events": _rows_of(d.bar_events if d is not None else None, uid, dataset.EVT_TABLE_JSON)}
+    v = store.view
+    out = {"segments": _rows_of(v.rows(uid, "bar_segments") if v is not None else None, uid, dataset.SEG_TABLE_JSON),
+           "events": _rows_of(v.rows(uid, "bar_events") if v is not None else None, uid, dataset.EVT_TABLE_JSON)}
     if cams:
         out["cam_segments"] = _cam_segments(uid, key)
     return out
@@ -683,10 +776,8 @@ def bar_segments(uid: str, key: str, cams: bool = False) -> dict:
 @lru_cache(maxsize=64)
 def _cam_segments(uid: str, key: str) -> list[dict]:
     from barshape import segments_trend
-    ld = store.data.layer_disp if store.data is not None else None
-    if ld is None or not len(ld):
-        return []
-    g = ld[ld["uid"] == uid].sort_values("layer_idx")
+    v = store.view
+    g = v.rows(uid, "layer_disp").sort_values("layer_idx") if v is not None else pd.DataFrame()
     names = sorted({c[2:-2] for c in g.columns if c.startswith("d_") and c.endswith("_x")})
     if g.empty or not names:
         return []

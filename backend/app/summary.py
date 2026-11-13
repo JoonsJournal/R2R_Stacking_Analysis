@@ -21,9 +21,12 @@ from __future__ import annotations
 import json
 import logging
 import multiprocessing
+import os
+import shutil
 import threading
 import time
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import pandas as pd
@@ -133,19 +136,84 @@ def _pool() -> ProcessPoolExecutor:
     global _POOL
     with _POOL_LOCK:
         if _POOL is None:
-            _POOL = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+            _POOL = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"),
+                                        initializer=dataset.exit_with_parent, initargs=(os.getpid(),))
         return _POOL
+
+
+DISK_FACTOR = 1.5  # approval #2: free space before a conversion ≥ this × the dataset's size
+
+
+def _size(path: Path) -> int:
+    return sum(f.stat().st_size for f in Path(path).rglob("*") if f.is_file())
+
+
+def prepare_at(path: str, meta_dir: str, n_workers: int | None) -> dict:
+    """Worker process entry (opening a dataset, PLAN P2 · P7): recompute it when the engine changed, convert an
+    older one to storage 3 (verified, the old files go only after the check; skipped when the disk is short), make
+    its summary tables. → {storage, converted, recomputed, seconds, notice}."""
+    from barshape import io  # noqa: PLC0415
+    t = time.perf_counter()
+    p = Path(path)
+    info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
+    meta = io.load_meta(Path(meta_dir))
+    out = {"storage": info.get("storage"), "converted": False, "recomputed": False, "notice": None}
+    old = info.get("storage") != dataset.STORAGE
+    stale = info.get("cache_key") != dataset.engine_key(meta, info["format"])
+    if old or stale:
+        need, free = _size(p) * DISK_FACTOR, shutil.disk_usage(p.parent).free
+        if free < need:
+            out["notice"] = (f"디스크 여유가 부족해 저장 형식 변환{'·재계산 저장' if stale else ''}을 하지 않았습니다 "
+                             f"(필요 {need / 2**30:.1f} GB, 남음 {free / 2**30:.1f} GB) — 이전 형식으로 엽니다")
+            return out
+        data = dataset.load(p)
+        fresh = dataset.refresh(data, meta, n_workers=n_workers)
+        out["recomputed"] = fresh is not data
+        dataset.save(fresh, p.parent, verify=old)
+        out["converted"], out["storage"] = old, dataset.STORAGE
+        info = fresh.info
+    if read(p, info) is None:
+        build_at(str(p))
+    out["seconds"] = round(time.perf_counter() - t, 2)
+    return out
+
+
+PREPARE_TIMEOUT_S = 1800  # a company-scale day: recompute ≈ 1 min, conversion ≈ 15 s; a stuck worker is replaced
+
+
+def _reset_pool() -> None:
+    global _POOL
+    with _POOL_LOCK:
+        ex, _POOL = _POOL, None
+    if ex is not None:
+        for p in list(getattr(ex, "_processes", {}).values()):  # a stuck worker (and its own pool, by exit_with_parent)
+            p.terminate()
+        ex.shutdown(wait=False, cancel_futures=True)
+
+
+def prepare(path: Path, meta_dir: Path, n_workers: int | None) -> dict:
+    """prepare_at in the worker process (waits for it, at most PREPARE_TIMEOUT_S: then the worker is replaced and
+    the caller opens the dataset the old way)."""
+    try:
+        return _pool().submit(prepare_at, str(path), str(meta_dir), n_workers).result(timeout=PREPARE_TIMEOUT_S)
+    except BrokenProcessPool:
+        _reset_pool()
+        return _pool().submit(prepare_at, str(path), str(meta_dir), n_workers).result(timeout=PREPARE_TIMEOUT_S)
+    except TimeoutError:
+        _reset_pool()
+        raise
 
 
 def build(path: Path) -> float:
     """Make the tables of the saved dataset at `path` in the worker process (waits for it)."""
-    global _POOL
     try:
-        return _pool().submit(build_at, str(path)).result()
-    except Exception:  # a broken pool (the worker died): one more try in a new one
-        with _POOL_LOCK:
-            _POOL = None
-        return _pool().submit(build_at, str(path)).result()
+        return _pool().submit(build_at, str(path)).result(timeout=PREPARE_TIMEOUT_S)
+    except BrokenProcessPool:  # the worker died: one more try in a new one
+        _reset_pool()
+        return _pool().submit(build_at, str(path)).result(timeout=PREPARE_TIMEOUT_S)
+    except TimeoutError:
+        _reset_pool()
+        raise
 
 
 def ensure(view: View, path: Path | None) -> float | None:

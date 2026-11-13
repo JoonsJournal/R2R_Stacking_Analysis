@@ -129,7 +129,8 @@ def _profile_ci(v: np.ndarray, P: np.ndarray, level: float = CHI2_1_95) -> tuple
     c_uu = np.einsum("ij,jk,ik->i", U, P, U)
 
     def prof(r: float) -> float:
-        return float((k_vv - 2.0 * r * a_uv + r * r * c_uu).min())
+        with np.errstate(over="ignore", invalid="ignore"):  # r near r_far of a singular Σ: inf (outside)
+            return float((k_vv - 2.0 * r * a_uv + r * r * c_uu).min())
 
     smax = float(np.sqrt(1.0 / max(np.linalg.eigvalsh(P).min(), 1e-300)))  # largest component SD
     r_far = r_hat + 8.0 * smax  # ‖d‖ ≥ 8 smax ⇒ dᵀΣ⁻¹d ≥ 64 > level

@@ -104,9 +104,9 @@ def test_reading_one_dataset_does_not_hold_up_another(two, monkeypatch):
     real = dataset.load
     gate = threading.Event()
 
-    def slow_load(path):
+    def slow_load(path, lazy=False):
         gate.wait(5)
-        return real(path)
+        return real(path, lazy=lazy)
     monkeypatch.setattr(dataset, "load", slow_load)
     with ThreadPoolExecutor(2) as ex:
         fb = ex.submit(c.get, f"/equipments?dataset={b}")  # B is read from disk (held)

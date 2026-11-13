@@ -338,11 +338,24 @@ _POOLS: dict[int, ProcessPoolExecutor] = {}
 _POOLS_LOCK = threading.Lock()
 
 
+def exit_with_parent(ppid: int) -> None:
+    """Pool worker initializer: leave when the process that started the pool is gone — a server that was killed
+    must not leave its workers behind (rc4: they piled up over restarts, ~45 MB each)."""
+    def watch() -> None:
+        import time
+        while True:
+            time.sleep(2.0)
+            if os.getppid() != ppid:
+                os._exit(0)
+    threading.Thread(target=watch, daemon=True, name="exit-with-parent").start()
+
+
 def _pool(n_workers: int) -> ProcessPoolExecutor:
     with _POOLS_LOCK:
         ex = _POOLS.get(n_workers)
         if ex is None:
-            ex = _POOLS[n_workers] = ProcessPoolExecutor(max_workers=n_workers)
+            ex = _POOLS[n_workers] = ProcessPoolExecutor(max_workers=n_workers, initializer=exit_with_parent,
+                                                         initargs=(os.getpid(),))
         return ex
 
 
@@ -474,6 +487,9 @@ class Data:
     # PLAN T1 · B1 (approval 1): the trend segments and events of every bar, stored at load (barshape.segments_trend)
     bar_segments: pd.DataFrame = field(default_factory=pd.DataFrame)
     bar_events: pd.DataFrame = field(default_factory=pd.DataFrame)
+    # storage 3 read lazily (load(lazy=True), the server): the PARTED tables stay on disk, read per equipment with
+    # read_part(); never saved from this object (save refuses it)
+    lazy_path: Path | None = None
 
     @property
     def fmt(self) -> str:
@@ -699,6 +715,54 @@ def refresh(data: Data, meta: io.Meta, **kw) -> Data:
 
 ROLLS_OVERRIDE = "rolls_override.json"
 TABLES = ("segments", "layers", "bar_features", "layer_disp", "epoch_table", "db_rows", "bar_segments", "bar_events")
+# storage 3 (rc4 PLAN P2): the layer-level tables split per equipment, parts/<equipment>/<table>.parquet (a column
+# _row keeps their order); the server reads only the equipments it shows. Older datasets are converted once.
+STORAGE = 3
+PARTED = ("layers", "layer_disp", "bar_segments", "bar_events")
+LAZY_SKIP = ("db_rows",)  # the DB rows of a load (stitching the next load): never read by the screens
+PARTS = "parts"
+ROW = "_row"
+
+
+def save_info(path: Path, info: dict) -> None:
+    """Rewrite only dataset.json (a rename): the tables stay as they are."""
+    f = Path(path) / "dataset.json"
+    tmp = f.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(info, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def _write_parts(data: Data, df: pd.DataFrame, tmp: Path, name: str) -> None:
+    out = _for_parquet(df).reset_index(drop=True)
+    out[ROW] = np.arange(len(out), dtype=np.int64)
+    if not len(out):  # no rows: the columns are kept
+        (tmp / PARTS / "_empty").mkdir(parents=True, exist_ok=True)
+        out.to_parquet(tmp / PARTS / "_empty" / f"{name}.parquet", index=False)
+        return
+    eq = _equip_of_rows(data, df).reset_index(drop=True)
+    for e, idx in eq.groupby(eq.fillna("\x00"), sort=True).indices.items():
+        d = tmp / PARTS / _part_dir(None if e == "\x00" else e)
+        d.mkdir(parents=True, exist_ok=True)
+        out.iloc[idx].to_parquet(d / f"{name}.parquet", index=False)
+
+
+class StorageMismatch(RuntimeError):
+    """The tables read back after a conversion differ from the ones written (the dataset is left as it was)."""
+
+
+def _verify(data: Data, tmp: Path) -> None:
+    for name in PARTED:
+        df = getattr(data, name)
+        if df is None or not len(df.columns):
+            continue
+        back = _read_parts(tmp, name)
+        want = _for_parquet(df).reset_index(drop=True)
+        if list(back.columns) != list(want.columns) or len(back) != len(want):
+            raise StorageMismatch(f"{name}: {len(back)} rows / {len(back.columns)} columns read back, {len(want)} / {len(want.columns)} written")
+        try:
+            pd.testing.assert_frame_equal(back, want, check_dtype=False, check_index_type=False)
+        except AssertionError as e:
+            raise StorageMismatch(f"{name}: {str(e).splitlines()[0]}") from None
 
 
 def _for_parquet(df: pd.DataFrame) -> pd.DataFrame:
@@ -722,17 +786,32 @@ KEEP_FILES = ("loads.json",)  # app.jobs.record_load: the dataset's load history
 SCHEMA_VERSION = 3  # 3 = rc5: DB FP as stored in the DB + the odd column, Datum N = 20 indices; 2 = v0.5; 1 = before
 
 
-def save(data: Data, root: Path) -> Path:
-    """Write atomically: a temp dir next to the target, then swap."""
+def save(data: Data, root: Path, verify: bool = False) -> Path:
+    """Write atomically: a temp dir next to the target, then swap. Always storage 3 (the layer-level tables per
+    equipment). verify=True (the conversion of an older dataset): read the written tables back and compare them
+    with `data` before the swap — on a difference the temp dir is removed and the dataset stays as it was."""
+    if data.lazy_path is not None:
+        raise ValueError("a lazily read dataset (its layer tables on disk) cannot be saved — load it in full")
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     target = root / data.info["id"]
     tmp = root / f".{data.info['id']}.tmp-{uuid.uuid4().hex[:6]}"
     tmp.mkdir()
-    for name in TABLES:
-        df = getattr(data, name)
-        if df is not None and len(df.columns):
-            _for_parquet(df).to_parquet(tmp / f"{name}.parquet", index=False)
+    data.info["storage"] = STORAGE
+    try:
+        for name in TABLES:
+            df = getattr(data, name)
+            if df is None or not len(df.columns):
+                continue
+            if name in PARTED:
+                _write_parts(data, df, tmp, name)
+            else:
+                _for_parquet(df).to_parquet(tmp / f"{name}.parquet", index=False)
+        if verify:
+            _verify(data, tmp)
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
     (tmp / "dataset.json").write_text(json.dumps(data.info, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     if data.rolls_override:
         (tmp / ROLLS_OVERRIDE).write_text(json.dumps(data.rolls_override, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -749,15 +828,59 @@ def save(data: Data, root: Path) -> Path:
     return target
 
 
-def load(path: Path) -> Data:
+def load(path: Path, lazy: bool = False) -> Data:
+    """The dataset at path. Storage 3 (PLAN P2): the layer-level tables are read from every equipment's part (in
+    their saved order) — or, lazy=True, left on disk for read_part (the server keeps only what it shows)."""
     path = Path(path)
     info = json.loads((path / "dataset.json").read_text(encoding="utf-8"))
+    parted = info.get("storage") == STORAGE
     tabs = {}
     for name in TABLES:
+        if parted and name in PARTED:
+            tabs[name] = pd.DataFrame() if lazy else _read_parts(path, name)
+            continue
+        if parted and lazy and name in LAZY_SKIP:
+            tabs[name] = pd.DataFrame()
+            continue
         f = path / f"{name}.parquet"
         tabs[name] = pd.read_parquet(f) if f.exists() else pd.DataFrame(columns=SEG_COLUMNS if name == "segments" else None)
     ro = path / ROLLS_OVERRIDE
-    return Data(info, **tabs, rolls_override=json.loads(ro.read_text(encoding="utf-8")) if ro.exists() else {})
+    return Data(info, **tabs, rolls_override=json.loads(ro.read_text(encoding="utf-8")) if ro.exists() else {},
+                lazy_path=path if parted and lazy else None)
+
+
+def _read_parts(path: Path, name: str) -> pd.DataFrame:
+    fs = sorted((path / PARTS).glob(f"*/{name}.parquet"))
+    if not fs:
+        return pd.DataFrame()
+    df = pd.concat([pd.read_parquet(f) for f in fs], ignore_index=True)
+    if ROW in df:
+        df = df.sort_values(ROW, kind="stable").drop(columns=[ROW]).reset_index(drop=True)
+    return df
+
+
+def read_part(path: Path, equip: str, name: str) -> pd.DataFrame:
+    """One equipment's rows of a layer-level table (storage 3), in their saved order (empty if none)."""
+    f = Path(path) / PARTS / _part_dir(equip) / f"{name}.parquet"
+    if not f.exists():
+        return pd.DataFrame()
+    df = pd.read_parquet(f)
+    return df.drop(columns=[ROW]).reset_index(drop=True) if ROW in df else df
+
+
+def _part_dir(equip) -> str:
+    """A folder name for an equipment id (anything but letters, digits, - and _ escaped)."""
+    s = str(equip) if equip is not None and equip == equip else "_none"
+    return "".join(c if c.isalnum() or c in "-_" else f"%{ord(c):02X}" for c in s)
+
+
+def _equip_of_rows(data: Data, df: pd.DataFrame) -> pd.Series:
+    """The equipment of every row of a layer-level table: its equip_id, else by its uid (segments)."""
+    if "equip_id" in df:
+        return df["equip_id"]
+    if "uid" in df and len(data.segments):
+        return df["uid"].map(dict(zip(data.segments["uid"], data.segments["equip_id"])))
+    return pd.Series([None] * len(df), index=df.index)
 
 
 class Registry:

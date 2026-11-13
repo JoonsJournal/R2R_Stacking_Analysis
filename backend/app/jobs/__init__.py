@@ -731,10 +731,12 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
             reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last
         # no pre-aggregation of every equipment (PLAN P0: 76 s of a company-scale day, competing with the
         # first screens for the GIL): the screens read the summary tables, made now in a worker process (화면 준비)
-        v = store.activate(main_ds)
         job.enter("prepare", 1)
         from .. import summary  # noqa: PLC0415
-        took = summary.ensure(v, reg.path(main_ds.info["id"]))
+        p = reg.path(main_ds.info["id"])
+        # PLAN P2: the server keeps the bar tables only — the layer tables stay on disk (storage 3, just saved)
+        v = store.activate(dataset.load(p, lazy=True) if (p / "dataset.json").exists() else main_ds)
+        took = summary.ensure(v, p)
         if took is not None:
             job.log("info", f"화면 준비(요약 표) {took:.1f}초 — 로드 완료 후 화면이 바로 열림")
         job.step(1)
@@ -874,7 +876,8 @@ def resolve(job: Job, choices: dict[str, str]) -> dict:
         dataset.save(new, reg.root)
         if new.info["id"] in store.views:
             from .. import summary  # noqa: PLC0415
-            summary.ensure(store.put(new), reg.path(new.info["id"]))
+            p = reg.path(new.info["id"])
+            summary.ensure(store.put(dataset.load(p, lazy=True)), p)
         c["chosen"] = want
         changed += 1
         job.log("info", f"충돌 해결: {c['identity']} → {want[:10]}")

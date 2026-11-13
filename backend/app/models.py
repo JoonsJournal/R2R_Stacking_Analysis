@@ -250,6 +250,8 @@ class DatasetInfo(BaseModel):
     tz: str | None = None  # DB source: the site's time zone (times are shown in it)
     schema_version: int = 1  # 3 = rc5 tables; 2 = v0.5; 1 = made before (open → recomputed when the engine changed)
     needs_reload: bool = False  # DB dataset loaded before rc5: load it again (the cache spares the DB)
+    storage: int | None = None  # 3 = layer tables per equipment (rc4 PLAN P2); None = before (converted when opened)
+    notice: str | None = None  # why it was opened the old way (conversion skipped for disk space / failed)
 
 
 class RollsUpdate(BaseModel):

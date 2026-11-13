@@ -177,6 +177,7 @@ function Datasets() {
                     {d.id === current && <span className="chip" style={{ marginLeft: 6 }}>보는 중</span>}
                     {d.default && <span className="chip" style={{ marginLeft: 6 }} title="처음 접속한 브라우저가 여는 데이터셋 (마지막으로 로드한 것)">기본</span>}
                     {d.source === 'db' && <span className="chip" style={{ marginLeft: 6 }} title={`DB 사이트 ${d.site} · 시각 = ${d.tz ?? '사이트'} 현지`}>DB {d.site}</span>}
+                    {d.notice && <span className="chip warn" style={{ marginLeft: 6 }} data-testid="storage-notice-row" title={d.notice}>이전 형식으로 열림</span>}
                     {d.needs_reload && <span className="chip warn" style={{ marginLeft: 6 }} data-testid="needs-reload-row" title="rc5 계산 규칙 이전에 로드한 DB 데이터셋 — 같은 기간을 새 데이터셋으로 다시 로드하세요 (서버 캐시가 있으면 DB 를 다시 읽지 않음)">다시 로드 필요</span>}
                     {d.schema_version < 2 && <span className="chip warn" style={{ marginLeft: 6 }} data-testid="old-schema" title="v0.5 이전에 만든 데이터셋 — 다시 계산하면 새 형식이 됩니다">이전 버전</span>}
                   </span>

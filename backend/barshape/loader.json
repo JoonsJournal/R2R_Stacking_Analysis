@@ -19,6 +19,9 @@
   "epoch_merge_bars": 2,
   "keep_raw": false,
   "_keep_raw_note": "keep uploaded original files in data/incoming/{job} after loading (default: only normalised parquet is kept)",
+  "layer_cache_equips": 8,
+  "layer_cache_mb": 1024,
+  "_layer_cache_note": "server (storage 3, PLAN P2): the layer tables of at most this many equipments / MB stay in memory (least recently used dropped)",
   "n_workers": 0,
   "_n_workers_note": "process pool size for bar index computation; 0 = half the cpu count, at most 4 (PLAN P7); 1 = in-process"
 }

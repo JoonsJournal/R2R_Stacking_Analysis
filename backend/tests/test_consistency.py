@@ -244,7 +244,7 @@ def test_the_load_reproduces_the_company_margin(client):
     found on the home company-scale seed: p95 286 %p, GRADE 72 % before the fix)."""
     from barshape import dataset
     c, ds, src = client
-    s = dataset.margin_summary(store.get(ds).data)
+    s = dataset.margin_summary(dataset.load(store.registry.path(ds)))  # every table (the server keeps the bar tables)
     assert s is not None and s["n_points"] > 0
     assert s["p95_pp"] <= 0.001 and s["grade_match"] >= 0.99, s
 
@@ -372,7 +372,8 @@ def test_trend_segments_are_stored_and_served(client):
     cams=true adds the per-camera segments."""
     c, ds, src = client
     path = store.registry.path(ds)
-    assert (path / "bar_segments.parquet").exists() and (path / "bar_events.parquet").exists()
+    # storage 3 (rc4 P2): per equipment
+    assert any(path.glob("parts/*/bar_segments.parquet")) and any(path.glob("parts/*/bar_events.parquet"))
     n = 0
     for _, b in _bars(c, ds, src)[:6]:
         r = c.get(f"/bars/u/{b['uid']}/segments", params={"dataset": ds}).json()
@@ -412,10 +413,11 @@ def test_summary_tables_answer_the_same_as_the_layers(client):
     same as computed from every layer (1e-9; the quality score to its 2-decimal rounding)."""
     from app import aggregate, quality
     from app.store import View
+    from barshape import dataset
     c, ds, _ = client
     v = store.get(ds)
     assert v.summary is not None and len(v.summary["bar"])
-    plain = View(data=v.data, layers=v.layers)  # no summary: the layer path of rc3
+    plain = View.of(dataset.load(store.registry.path(ds)))  # every table, no summary: the layer path of rc3
 
     def answers(view):
         with store.using(view):

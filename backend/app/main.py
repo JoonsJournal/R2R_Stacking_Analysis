@@ -423,7 +423,7 @@ def bar_neighbors(uid: str):
         raise HTTPException(404, f"unknown bar {uid}")
     row = rows.iloc[0]
     g = agg.ordered(row.equip_id, row["product"])
-    g = g[g.uid.isin(store.layers.keys()) | (g.uid == uid)]
+    g = g[g.uid.map(lambda u: u in store.layers) | (g.uid == uid)]  # this equipment's layers only (PLAN P2)
     rid = str(row.roll_id)
     rolls_in_order = list(dict.fromkeys(g.roll_id.astype(str)))
     same = g[g.roll_id.astype(str) == rid]
@@ -540,6 +540,13 @@ def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx
         raise HTTPException(404, f"unknown roll {roll}") from None
 
 
+def _full(v: View):
+    """The View's dataset with every table in memory (a save needs them): a lazily read one (storage 3, the
+    server) is read in full from disk."""
+    from barshape import dataset
+    return v.data if v.data.lazy_path is None else dataset.load(v.data.lazy_path)
+
+
 def _view(ds_id: str) -> View:
     try:
         return store.get(ds_id)
@@ -581,10 +588,12 @@ def set_rolls(ds_id: str, body: m.RollsUpdate, request: Request):
                 ov[key] = [u for u in ov.get(key, []) if u != body.undo]
         ov["version"] = pd.Timestamp.now().isoformat()
         ov["by"] = request.client.host if request.client else None
-        new = dataset.regroup(v.data, store.meta or store.load_meta(), ov)
+        new = dataset.regroup(_full(v), store.meta or store.load_meta(), ov)
         timings["rolls_s"] = round(time.perf_counter() - t0, 3)
         dataset.save(new, store.registry.root)
         timings["save_s"] = round(time.perf_counter() - t0 - timings["rolls_s"], 3)
+        if v.data.lazy_path is not None:  # the server keeps the bar tables only (PLAN P2)
+            new = dataset.load(store.registry.path(new.info["id"]), lazy=True)
         v.replace(new)  # the screens re-aggregate on demand (per equipment)
         from . import summary  # noqa: PLC0415
         t1 = time.perf_counter()
@@ -605,7 +614,8 @@ def _ds_info(d: dict, default: str | None) -> m.DatasetInfo:
                          period=d.get("period"), created=d.get("created"), updated=d.get("updated"),
                          default=d["id"] == default, n_files=len(d.get("files", [])),
                          uploads=d.get("uploads", []), source=d.get("source", "file"), site=d.get("site"), tz=d.get("tz"),
-                         schema_version=int(d.get("schema_version", 1)), needs_reload=bool(d.get("needs_reload")))
+                         schema_version=int(d.get("schema_version", 1)), needs_reload=bool(d.get("needs_reload")),
+                         storage=d.get("storage"), notice=getattr(store.views.get(d["id"]), "notice", None))
 
 
 @app.get("/datasets", response_model=list[m.DatasetInfo])
@@ -636,7 +646,7 @@ def rename(ds_id: str, name: str):
     v = _view(ds_id)
     with v.lock:
         v.data.info["name"] = name.strip() or v.data.info["name"]
-        dataset.save(v.data, store.registry.root)
+        dataset.save_info(store.registry.path(ds_id), v.data.info)
     return _ds_info(v.data.info, store.default())
 
 
@@ -646,7 +656,7 @@ def recompute(ds_id: str):
     from barshape import dataset
     v = _view(ds_id)
     with v.lock:
-        new = dataset.ingest(v.data, [], store.meta or store.load_meta(), recompute_all=True,
+        new = dataset.ingest(_full(v), [], store.meta or store.load_meta(), recompute_all=True,
                              n_workers=store.settings.n_workers)
         dataset.save(new, store.registry.root)
         store.drop(ds_id)
