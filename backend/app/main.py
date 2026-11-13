@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
 from barshape import pipeline, pooling
@@ -27,7 +28,7 @@ from .store import View, bar_detail, diff_dict, feature_dict, store
 async def lifespan(_: FastAPI):
     logs.setup()
     logs.LOG.info("API start %s", paths.info())
-    store.startup()  # loads + pre-aggregates the default dataset
+    store.startup()  # metadata only: a dataset is read on its first request (PLAN P0)
     from .collector import collector
     collector.start()  # rounds only for sites with auto_collect.enabled (off by default)
     yield
@@ -36,6 +37,9 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.4.0", lifespan=lifespan)
 logs.install(app)
+# compressed answers (PLAN P4: the ② timeline of a company-scale day is 487 KB as JSON, 87 KB gzipped); the
+# load progress stream (text/event-stream) is left as it is
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 # CORS only when the API port is opened to other PCs (serve --api-host 0.0.0.0 sets the web origins);
 # otherwise every browser request comes same-origin through the web port (proxy / mount / vite)
 CORS_ORIGINS = [o.strip() for o in os.environ.get("R2R_CORS_ORIGINS", "").split(",") if o.strip()]
@@ -133,9 +137,15 @@ def server_info() -> dict[str, str]:
 
 @data.get("/equipments", response_model=list[m.EquipmentSummary])
 def equipments():
-    out = []
+    """Every equipment of the dataset with its rolls and models — kept per dataset (PLAN P0: 1.2 s for 154
+    equipments on every call before)."""
     if store.data is None or store.bf.empty:
-        return out
+        return []
+    return store.memo(("equipments", store.key), _equipments)
+
+
+def _equipments() -> list[m.EquipmentSummary]:
+    out = []
     for eq in sorted(store.bf.equip_id.unique()):
         p = agg.default_product(eq)
         g = agg.ordered(eq, p)
@@ -568,10 +578,7 @@ def set_rolls(ds_id: str, body: m.RollsUpdate, request: Request):
         timings["rolls_s"] = round(time.perf_counter() - t0, 3)
         dataset.save(new, store.registry.root)
         timings["save_s"] = round(time.perf_counter() - t0 - timings["rolls_s"], 3)
-        v.replace(new)
-        t1 = time.perf_counter()
-        agg.precompute()
-        timings["aggregate_s"] = round(time.perf_counter() - t1, 3)
+        v.replace(new)  # the screens re-aggregate on demand (per equipment)
         bf = store.bf
         corrections = {k: x for k, x in new.rolls_override.items() if k not in ("version", "by")}
         return {"rolls_override": corrections, "version": ov["version"], "overwrote": overwrote,
@@ -670,7 +677,6 @@ def delete_dataset(ds_id: str):
 def scan(force: bool = False):
     t0 = time.perf_counter()
     data = store.scan_raw(force=force)
-    agg.precompute()
     return m.ScanResult(n_bars=len(data.bar_features), key=store.key, elapsed_s=round(time.perf_counter() - t0, 3))
 
 

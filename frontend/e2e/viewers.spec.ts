@@ -90,12 +90,25 @@ test('a failing request shows status, path and request ID with [다시 시도]',
   await expect(page.getByTestId('roll-summary-title')).toBeVisible();
 });
 
-test('a request with no answer in 10 s ends in an error, not an endless loading text', async ({ page }) => {
+test('a slow request waits with "계산 중 (n초)" instead of failing; after a minute [계속 기다리기 | 취소] (PLAN P5)', async ({ page }) => {
   test.setTimeout(40_000);
+  await page.clock.install();
   await page.route('**/api/equipments/E2E/matrix**', () => { /* never answered */ });
   await page.goto('/roll/E2E');
   await expect(page.getByText('롤 매트릭스를 불러오는 중…')).toBeVisible();
-  await expect(page.getByTestId('load-error')).toContainText('10초 안에 응답 없음', { timeout: 15_000 });
+  await page.clock.fastForward(4_000);
+  await expect(page.getByTestId('load-wait')).toContainText('계산 중');
+  await page.clock.fastForward(12_000);  // past the old 10 s limit: still waiting, no error
+  await expect(page.getByTestId('load-error')).toHaveCount(0);
+  await expect(page.getByTestId('load-wait')).toBeVisible();
+  await page.clock.fastForward(50_000);
+  const ask = page.getByTestId('load-ask');
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: '계속 기다리기' }).click();
+  await expect(ask).toHaveCount(0);
+  await page.clock.fastForward(61_000);
+  await page.getByTestId('load-ask').getByRole('button', { name: '취소' }).click();
+  await expect(page.getByTestId('load-error')).toContainText('취소됨');
   await page.unroute('**/api/equipments/E2E/matrix**');
   await page.getByTestId('load-error').getByRole('button', { name: '다시 시도' }).click();
   await expect(page.getByTestId('load-error')).toHaveCount(0);

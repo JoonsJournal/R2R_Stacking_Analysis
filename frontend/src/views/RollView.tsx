@@ -138,12 +138,7 @@ export default function RollView() {
     }
     seenVersion.current = v;
   }, [res, demo, notify]);
-  // prefetch the other column modes of this metric
-  useEffect(() => {
-    if (!ready || demo) return;
-    const t = setTimeout(() => COLS.forEach(([c]) => c !== col && api.matrix(eq, { product, metric, col_mode: c, from, to, only }).catch(() => {})), 400);
-    return () => clearTimeout(t);
-  }, [eq, product, metric, col, from, to, only, ready, demo]);
+  // no prefetch of the other column modes (PLAN P6: only what is shown is requested)
 
   const setParam = (kv: Record<string, string | null>) => {
     const next = new URLSearchParams(sp);

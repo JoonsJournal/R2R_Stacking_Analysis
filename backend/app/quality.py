@@ -88,16 +88,15 @@ def final_margins(ld: pd.DataFrame | None, lt: pd.DataFrame | None) -> pd.Series
 
 def bar_quality() -> pd.DataFrame:
     """bar_quality_table of the current dataset with the final MARGIN (cached per dataset)."""
-    key = ("quality-bars", store.key)
-    if key not in store.agg:
+    def make() -> pd.DataFrame:
         d = store.data
         t = bar_quality_table(d.layer_disp if d is not None else None)
         if d is not None and len(t):
             t["final_margin"] = final_margins(d.layer_disp, getattr(d, "layers", None)).reindex(t.index)
         else:
             t["final_margin"] = np.nan
-        store.agg[key] = t
-    return store.agg[key]
+        return t
+    return store.memo(("quality-bars", store.key), make)
 
 
 def layer_bands(ld: pd.DataFrame | None, lt: pd.DataFrame | None = None) -> dict[str, list]:
@@ -128,11 +127,9 @@ def layer_bands(ld: pd.DataFrame | None, lt: pd.DataFrame | None = None) -> dict
 
 def bar_bands() -> dict[str, list]:
     """layer_bands of the current dataset (cached per dataset)."""
-    key = ("quality-bands", store.key)
-    if key not in store.agg:
-        d = store.data
-        store.agg[key] = layer_bands(d.layer_disp, getattr(d, "layers", None)) if d is not None else {}
-    return store.agg[key]
+    d = store.data
+    return store.memo(("quality-bands", store.key),
+                      lambda: layer_bands(d.layer_disp, getattr(d, "layers", None)) if d is not None else {})
 
 
 def grade_letter(g) -> str | None:

@@ -124,8 +124,10 @@ def cell_table(eq: str, product: str, metric: str, col_mode: str) -> dict:
     cfg = settings()
     pitch = store.nominal_for(product).pattern_pitch_mm
     key = ("matrix-cells", eq, product, metric, col_mode, bool(cfg["count_ng_layers_as_consumed"]), pitch, store.key)
-    if key in store.agg:
-        return store.agg[key]
+    return store.memo(key, lambda: _cell_table(eq, product, metric, col_mode, cfg, pitch))
+
+
+def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pitch: float) -> dict:
     spec = MATRIX_METRICS[metric]
     th = indices.thresholds()["labels"]
     qt = quality.bar_quality() if spec.get("quality") else None
@@ -191,9 +193,7 @@ def cell_table(eq: str, product: str, metric: str, col_mode: str) -> dict:
             "ref_layers", "aborted", "use", "epoch_id"]
     df = pd.DataFrame(cells, columns=cols)
     df["t"] = pd.to_datetime(df["time"], format="ISO8601")
-    out = {"rows": rows, "cells": df, "aborted": aborted, "pitch_mm": pitch, "g": g}
-    store.agg[key] = out
-    return out
+    return {"rows": rows, "cells": df, "aborted": aborted, "pitch_mm": pitch, "g": g}
 
 
 def _drops(uid: str) -> list[dict]:
@@ -462,10 +462,12 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
     parity (the odd column, None where no layer) — the screen dims the other parity of the parity view
     (#10, one meaning on ③ and ④); `mode` is kept in the answer for that view only.
     """
-    from .store import bar_params
     key = ("roll-layers", eq, product, roll_id, param, mode, ref, n, store.key)
-    if key in store.agg:
-        return store.agg[key]
+    return store.memo(key, lambda: _roll_layers(eq, product, roll_id, param, mode, ref, n))
+
+
+def _roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str, ref: str, n: int | None) -> dict:
+    from .store import bar_params
     tab = cell_table(eq, product, "Tilt", "bar")
     rows = tab["rows"]
     ri = next((i for i, r in enumerate(rows) if r["roll_id"] == roll_id), None)
@@ -506,5 +508,4 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
     out = {"equip_id": eq, "product": product, "roll_id": roll_id, "start": rows[ri]["start"], "param": param,
            "unit": LAYER_PARAMS[param], "mode": mode, "n_cols": int(max((r["n_valid"] for r in rows), default=0)),
            "max_layer": int(max((len(v) for v in values), default=0)), "bars": bars, "values": values}
-    store.agg[key] = out
     return out

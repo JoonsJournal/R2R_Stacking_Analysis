@@ -728,23 +728,9 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
     if main_ds is not None and main_ds.info.get("files"):
         if (reg.path(main_ds.info["id"]) / "dataset.json").exists():
             reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last
-        v = store.activate(main_ds)
-        affected = _affected(results)
-        if job.source == "db":
-            # 153 equipments × ribbons / pooled / heatmap / matrix took 30 of 38 s for one hour at company scale:
-            # the load is done when the data is saved; the screens compute on demand and this fills the cache
-            def warm(v=v, eqs=affected, me=job.id):
-                try:
-                    with store.using(v):  # yields to any later load (it slowed the next load 3× otherwise)
-                        aggregate.precompute(eqs, pause=lambda: any(j != me for j in jobs.queue))
-                except Exception:  # noqa: BLE001 — a cache warm-up only
-                    pass
-            threading.Thread(target=warm, daemon=True, name=f"precompute-{job.id}").start()
-            job.log("info", "사전 집계(리본·풀링·히트맵)는 뒤에서 계속 — 화면은 바로 열 수 있음")
-        else:
-            job.step(len(results), current="리본·풀링·히트맵 사전 집계")
-            with store.using(v):
-                aggregate.precompute(affected)
+        # no pre-aggregation of every equipment (PLAN P0: 76 s of a company-scale day, competing with the
+        # first screens for the GIL): the screens compute what they show, per equipment, on demand
+        store.activate(main_ds)
 
     # 9) summary
     job.enter("done", 1)
@@ -880,8 +866,7 @@ def resolve(job: Job, choices: dict[str, str]) -> dict:
         new = dataset.ingest(data, add, meta, remove_hashes=remove, n_workers=store.settings.n_workers)
         dataset.save(new, reg.root)
         if new.info["id"] in store.views:
-            with store.using(store.put(new)):
-                aggregate.precompute()
+            store.put(new)
         c["chosen"] = want
         changed += 1
         job.log("info", f"충돌 해결: {c['identity']} → {want[:10]}")

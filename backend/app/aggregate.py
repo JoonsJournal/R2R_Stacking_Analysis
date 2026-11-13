@@ -126,9 +126,10 @@ def _flags(r) -> dict:
 
 
 def ribbon(eq: str, product: str, metric: str) -> dict:
-    key = ("ribbon", eq, product, metric, store.key)
-    if key in store.agg:
-        return store.agg[key]
+    return store.memo(("ribbon", eq, product, metric, store.key), lambda: _ribbon(eq, product, metric))
+
+
+def _ribbon(eq: str, product: str, metric: str) -> dict:
     col, scale, unit = METRICS[metric]
     g = ordered(eq, product)
     vals = (g[col].to_numpy(dtype=float) if col in g else np.full(len(g), np.nan)) * scale
@@ -166,14 +167,14 @@ def ribbon(eq: str, product: str, metric: str) -> dict:
             "start_time": pd.Timestamp(r.start_time).isoformat() if pd.notna(r.start_time) else None})
     out = {"equip_id": eq, "product": product, "metric": metric, "column": col, "unit": unit, "bars": bars,
            "trend": [_f(t) for t in trend], "rolls": rl, "roll_summary": summaries, "epochs": epochs(eq, g)}
-    store.agg[key] = out
     return out
 
 
 def pooled(eq: str, product: str, metric: str, k: int) -> list[dict]:
-    key = ("pooled", eq, product, metric, k, store.key)
-    if key in store.agg:
-        return store.agg[key]
+    return store.memo(("pooled", eq, product, metric, k, store.key), lambda: _pooled(eq, product, metric, k))
+
+
+def _pooled(eq: str, product: str, metric: str, k: int) -> list[dict]:
     g = ordered(eq, product)
     nom = store.nominal_for(product)
     bars = []
@@ -191,7 +192,6 @@ def pooled(eq: str, product: str, metric: str, k: int) -> list[dict]:
         w["bar_from"], w["bar_to"] = int(bar_no[w["index_from"]]), int(bar_no[w["index_to"]])
         w["epoch_id"], w["roll_id"] = str(w["epoch_id"]), str(w["roll_id"])
         w["roll_id"] = w["roll_id"]
-    store.agg[key] = wins
     return wins
 
 
@@ -227,10 +227,7 @@ def timeline(metric: str = "Tilt") -> dict:
     """Rolls of every equipment on the time axis (② 적층 설비 보기): one bar per roll with start / end
     time, model, bar counts, layers, the roll mean of `metric` (valid, usable bars), shape counts, camera
     layout / off and head-cut / still-stacking marks. Cached per dataset."""
-    key = ("timeline", metric, store.key)
-    if key not in store.agg:
-        store.agg[key] = _timeline(metric)
-    res = store.agg[key]
+    res = store.memo(("timeline", metric, store.key), lambda: _timeline(metric))
     # "still stacking" moves with the clock: judged on every call (site wall clock), never cached
     tz = (store.data.info.get("tz") if store.data is not None else None) or "Asia/Seoul"
     now = timing.site_now(tz)

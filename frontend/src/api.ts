@@ -352,8 +352,13 @@ export interface CancelState { elapsed_s: number; waiting_for: string | null; ca
 
 // always same-origin: the dev proxy (vite), app.web (single) or app.proxy (split) forward /api — no CORS
 export const BASE = '/api';
+/** Control requests (sites, loads, …) still fail after this; screen data (get) waits as long as the server
+ *  computes (PLAN P5) — the screen shows "계산 중 (n초)" and, after a minute, [계속 기다리기 | 취소]. */
 export const TIMEOUT_MS = 10_000;
-const cache = new Map<string, Promise<unknown>>();
+/** One GET per URL, shared by every screen part that asks for it; aborted when its last cancelling user
+ *  leaves (a superseded selection, PLAN P6) unless a user that cannot cancel shares it (pinned). */
+interface Flight { p: Promise<unknown>; ctl: AbortController; users: number; pinned: boolean; settled: boolean }
+const cache = new Map<string, Flight>();
 
 /** A failed request, with what the screen shows: status, request path and the server's request ID. */
 /** A classified DB error body (backend barshape/dbsource/errors.py). */
@@ -361,8 +366,8 @@ export interface ErrorInfo { kind: 'timeout' | 'permission' | 'input' | 'connect
 
 export class ApiError extends Error {
   info: ErrorInfo | null = null;
-  constructor(public status: number | 'timeout' | 'network', public path: string, public detail: string, public requestId: string | null) {
-    super(`${status === 'timeout' ? `${TIMEOUT_MS / 1000}초 안에 응답 없음` : status === 'network' ? '서버에 연결할 수 없음' : status} ${path}${detail ? ` — ${detail}` : ''}${requestId ? ` (요청 ID ${requestId})` : ''}`);
+  constructor(public status: number | 'timeout' | 'network' | 'cancelled', public path: string, public detail: string, public requestId: string | null) {
+    super(`${status === 'timeout' ? `${TIMEOUT_MS / 1000}초 안에 응답 없음` : status === 'network' ? '서버에 연결할 수 없음' : status === 'cancelled' ? '취소됨' : status} ${path}${detail ? ` — ${detail}` : ''}${requestId ? ` (요청 ID ${requestId})` : ''}`);
   }
 }
 
@@ -382,14 +387,20 @@ function withDataset(path: string): string {
 
 async function request(method: string, path: string, init: RequestInit = {}, timeout: number | null = TIMEOUT_MS): Promise<Response> {
   const ctl = new AbortController();
-  const timer = timeout != null ? setTimeout(() => ctl.abort(), timeout) : null;
+  let timedOut = false;
+  const timer = timeout != null ? setTimeout(() => { timedOut = true; ctl.abort(); }, timeout) : null;
+  const outer = init.signal;
+  const follow = () => ctl.abort();
+  outer?.addEventListener('abort', follow, { once: true });
   let r: Response;
   try {
     r = await fetch(BASE + path, { ...init, method, signal: ctl.signal });
   } catch (e) {
-    throw new ApiError(ctl.signal.aborted ? 'timeout' : 'network', BASE + path, ctl.signal.aborted ? '' : String(e), null);
+    const status = timedOut ? 'timeout' : ctl.signal.aborted ? 'cancelled' : 'network';
+    throw new ApiError(status, BASE + path, status === 'network' ? String(e) : '', null);
   } finally {
     if (timer) clearTimeout(timer);
+    outer?.removeEventListener('abort', follow);
   }
   if (!r.ok) {
     const text = await r.text().catch(() => '');
@@ -409,15 +420,64 @@ async function request(method: string, path: string, init: RequestInit = {}, tim
   return r;
 }
 
+// the cancel signal of the screen part that is asking (useAsync sets it around its request function)
+let ambient: AbortSignal | null = null;
+export function withSignal<T>(signal: AbortSignal | null, fn: () => T): T {
+  const prev = ambient;
+  ambient = signal;
+  try { return fn(); } finally { ambient = prev; }
+}
+
+const retriable = (e: unknown) => e instanceof ApiError
+  && (e.status === 'network' || (typeof e.status === 'number' && e.status >= 500));
+
+/** Screen data: no fixed time limit (the server may compute for a while — PLAN P5), one automatic retry after a
+ *  network error or a 5xx, shared per URL, cancelled when every asking screen part has moved on (P6). */
 export function get<T>(path: string): Promise<T> {
   const url = withDataset(path);
-  let p = cache.get(url) as Promise<T> | undefined;
-  if (!p) {
-    p = request('GET', url).then((r) => r.json() as Promise<T>);
-    p.catch(() => cache.delete(url));
-    cache.set(url, p);
+  let f = cache.get(url);
+  if (!f) {
+    const ctl = new AbortController();
+    const once = () => request('GET', url, { signal: ctl.signal }, null).then((r) => r.json() as Promise<unknown>);
+    const p = once().catch((e: unknown) => {
+      if (ctl.signal.aborted || !retriable(e)) throw e;
+      return new Promise((res) => setTimeout(res, 1000)).then(once);
+    });
+    const nf: Flight = { p, ctl, users: 0, pinned: false, settled: false };
+    p.then(() => { nf.settled = true; }, () => { nf.settled = true; if (cache.get(url) === nf) cache.delete(url); });
+    cache.set(url, nf);
+    f = nf;
   }
-  return p;
+  const sig = ambient;
+  if (!sig) {
+    f.pinned = true;
+    return f.p as Promise<T>;
+  }
+  const ff = f;
+  ff.users += 1;
+  return new Promise<T>((resolve, reject) => {
+    const leave = () => {
+      ff.users -= 1;
+      if (ff.users <= 0 && !ff.pinned && !ff.settled) {
+        ff.ctl.abort();
+        if (cache.get(url) === ff) cache.delete(url);
+      }
+    };
+    const onAbort = () => { leave(); reject(new ApiError('cancelled', BASE + url.split('?')[0], '', null)); };
+    if (sig.aborted) { onAbort(); return; }
+    sig.addEventListener('abort', onAbort, { once: true });
+    ff.p.then(
+      (v) => { sig.removeEventListener('abort', onAbort); ff.users -= 1; resolve(v as T); },
+      (e: unknown) => { sig.removeEventListener('abort', onAbort); ff.users -= 1; reject(e); },
+    );
+  });
+}
+
+/** [취소] of a long wait: abort every screen request still running (each shows "취소됨" and [다시 시도]). */
+export function cancelAll() {
+  for (const [url, f] of cache) {
+    if (!f.settled) { f.ctl.abort(); cache.delete(url); }
+  }
 }
 
 let datasetsFlight: Promise<DatasetInfo[]> | null = null;

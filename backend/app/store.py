@@ -46,6 +46,8 @@ class View:
     layers: dict = field(default_factory=dict)  # uid -> {column: ndarray}
     agg: dict = field(default_factory=dict)  # pre-aggregated responses, key -> value
     lock: threading.RLock = field(default_factory=threading.RLock)
+    flight: dict = field(default_factory=dict)  # agg key -> Event while one request computes it (single flight)
+    flight_lock: threading.Lock = field(default_factory=threading.Lock)
 
     @classmethod
     def of(cls, data: dataset.Data) -> View:
@@ -76,6 +78,7 @@ class Store:
     views: OrderedDict = field(default_factory=OrderedDict)  # id -> View, least recently used first
     default_id: str | None = None
     lock: threading.RLock = field(default_factory=threading.RLock)
+    opening: dict = field(default_factory=dict)  # dataset id -> Lock while it is read from disk (per dataset)
 
     # ---------------------------------------------------------------- the dataset of this request
     @property
@@ -113,6 +116,31 @@ class Store:
         if self.view is not None:
             self.view.agg = value
 
+    def memo(self, key, make):
+        """The agg cache of the current dataset with a single flight (PLAN P5): the first request computes,
+        requests for the same key meanwhile wait for that result instead of computing it again."""
+        v = self.view
+        if v is None:
+            return make()
+        if key in v.agg:
+            return v.agg[key]
+        with v.flight_lock:
+            ev = v.flight.get(key)
+            mine = ev is None
+            if mine:
+                ev = v.flight[key] = threading.Event()
+        if not mine:
+            ev.wait()
+            return v.agg[key] if key in v.agg else self.memo(key, make)  # the first one failed: compute here
+        try:
+            out = make()
+            v.agg[key] = out
+            return out
+        finally:
+            with v.flight_lock:
+                v.flight.pop(key, None)
+            ev.set()
+
     @property
     def registry(self) -> dataset.Registry:
         return dataset.Registry(self.settings.datasets_dir)
@@ -125,7 +153,7 @@ class Store:
     @property
     def bf(self) -> pd.DataFrame:
         if self.data is None and not self.views:
-            self.startup()
+            self.startup(preload=True)
         return self.data.bar_features if self.data is not None else pd.DataFrame()
 
     # ---------------------------------------------------------------- datasets in memory
@@ -143,12 +171,20 @@ class Store:
 
     def get(self, ds_id: str) -> View:
         """The View of a dataset, loaded from disk (and refreshed if its cache key is stale) when not in
-        memory. KeyError for an unknown id."""
+        memory. KeyError for an unknown id. Reading one dataset never blocks requests for another (a lock per
+        dataset; the screens compute their aggregates on demand, per equipment — PLAN P0: pre-aggregating
+        every equipment here took 76 s of a company-scale day)."""
         with self.lock:
             v = self.views.get(ds_id)
             if v is not None:
                 self.views.move_to_end(ds_id)
                 return v
+            gate = self.opening.setdefault(ds_id, threading.Lock())
+        with gate:  # one reader per dataset; the others wait for it
+            with self.lock:
+                v = self.views.get(ds_id)
+                if v is not None:
+                    return v
             reg = self.registry
             if not (reg.path(ds_id) / "dataset.json").exists():
                 raise KeyError(ds_id)
@@ -157,11 +193,7 @@ class Store:
             fresh = dataset.refresh(data, meta, n_workers=self.settings.n_workers)
             if fresh is not data:
                 dataset.save(fresh, reg.root)
-            v = self.put(fresh)
-        from . import aggregate  # late: aggregate imports this module
-        with self.using(v):
-            aggregate.precompute()
-        return v
+            return self.put(fresh)
 
     def put(self, data: dataset.Data) -> View:
         """Keep (or replace) a dataset in memory; the least recently used one leaves when full."""
@@ -200,22 +232,20 @@ class Store:
         self.meta = io.load_meta(self.settings.meta_dir)
         return self.meta
 
-    def startup(self) -> None:
-        """Load the default dataset (recompute if its cache key is stale); bootstrap the synthetic_v0
-        dataset from raw_dir when there is none."""
+    def startup(self, preload: bool = False) -> None:
+        """Read the metadata; a dataset is read from disk on its first request (PLAN P0: preloading the default
+        one kept a company-scale server from answering for 80 s). preload=True (tests, the legacy path): load the
+        default dataset now. Bootstraps the synthetic_v0 dataset from raw_dir when there is none."""
         with self.lock:
             self.load_meta()
             reg = self.registry
             if reg.active and (reg.path(reg.active) / "dataset.json").exists():
-                self.views.pop(reg.active, None)
-                v = self.get(reg.active)
-                self.default_id = v.id
+                if preload:
+                    self.views.pop(reg.active, None)
+                    self.default_id = self.get(reg.active).id
                 return
             if any(True for _ in io.scan_dir(self.settings.raw_dir)):
                 self.scan_raw(force=True)
-                from . import aggregate
-                with self.using(self.views[self.default_id]):
-                    aggregate.precompute()
 
     def scan_raw(self, force: bool = False) -> dataset.Data:
         """Legacy: (re)load every synthetic_v0 csv in raw_dir into the dataset named synthetic_v0."""

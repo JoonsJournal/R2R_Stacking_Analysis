@@ -40,6 +40,7 @@ def client(tmp_path_factory):
     dataset.Registry(ds_dir).activate(data.info["id"])
     store.data = None
     with TestClient(app) as c:
+        store.startup(preload=True)  # these tests read store.* outside a request (the default dataset answers)
         yield DatasetClient(c)
 
 
@@ -199,7 +200,7 @@ def test_post_rolls_gap_split_merge_persist(client):
     assert [x["n_valid"] for x in _m(client)["rows"]] == [3, 7, 3]
     # reload the dataset from disk (server restart) → kept
     store.data = None
-    store.startup()
+    store.startup(preload=True)
     res = _m(client)
     assert [x["n_valid"] for x in res["rows"]] == [3, 7, 3]
     assert dataset.load(store.registry.path(ds)).rolls_override["merge_before"] == [uid_r2]

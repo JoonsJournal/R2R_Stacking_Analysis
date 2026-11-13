@@ -106,9 +106,12 @@ test('② → ③ sections (fold, headers that fit) → ④ previous / next at c
   await page.getByRole('tab', { name: '선택 롤 층 히트맵' }).click();
   await settled(page);
   // a cell of the open section → ④ (bar 1 sits at the right end of a row), then 다음 / 이전
-  const cv = (await secs.nth(1).locator('canvas.mx-canvas').nth(3).boundingBox())!;
-  await page.mouse.click(cv.x + cv.width - 8, cv.y + 10);
-  await expect(page).toHaveURL(/\/bar\/u\//);
+  // the server computes the section on its first request (no pre-aggregation since rc4 P0): click once it answers
+  await expect(async () => {
+    const cv = (await secs.nth(1).locator('canvas.mx-canvas').nth(3).boundingBox())!;
+    await page.mouse.click(cv.x + cv.width - 8, cv.y + 10);
+    await expect(page).toHaveURL(/\/bar\/u\//, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByTestId('bar-pos')).toContainText(/\d+\/\d+/);
   const pos0 = await page.getByTestId('bar-pos').innerText();
   const next = page.getByTestId('bar-next');

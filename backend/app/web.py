@@ -17,9 +17,7 @@ from .store import store
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    store.startup()  # mounted apps do not run their own lifespan
-    if store.data is not None:
-        aggregate.precompute()
+    store.startup()  # mounted apps do not run their own lifespan; datasets are read on their first request
     yield
 
 
