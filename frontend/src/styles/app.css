@@ -393,3 +393,7 @@ table.cam-tbl .dim { color: var(--muted); }
 .bar-prof { display: flex; gap: 0; }
 .bar-prof > :last-child { flex: 1 1 auto; min-width: 0; }
 .event-rail-box { flex: 0 0 30px; height: 100%; }
+
+/* S3 follow notice (common 1.6): fades after 8 s, stays until closed */
+.follow-notice { display: flex; align-items: center; gap: 8px; background: var(--accent-bg, #EEF4FF); border-left: 3px solid var(--accent); transition: opacity .6s; }
+.follow-notice.faded { opacity: .55; }

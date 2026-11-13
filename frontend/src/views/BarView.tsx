@@ -21,7 +21,8 @@ import { useAsync } from '../hooks';
 import { colorAt, colorValues, cssColor, qualityColors } from '../lib/colors';
 import { E_LEGEND, GRADE_COLORS, GRADES, gradeMeaning, marginRgb } from '../lib/grade';
 import { barHref, fmt, rollLabel, shapeName } from '../lib/format';
-import { rememberScreen, store, useAppNav } from '../lib/nav';
+import { lastScreen, rememberScreen, store, useAppNav } from '../lib/nav';
+import { rollWithTarget, saveScreen, saveTarget, screenUrl, setNotice } from '../lib/viewState';
 import { isSoftwareRenderer, lightMode, rendererName } from '../lib/gpu';
 import { useUrlState } from '../lib/urlState';
 import { cornerArms, cornerLabel } from '../lib/geometry';
@@ -72,7 +73,7 @@ export default function BarView() {
   const [sp, setSp] = useSearchParams();
   const ui = useUI();
   const ds = useDatasetId();
-  useEffect(() => { rememberScreen('bar', ds, loc.pathname + loc.search); }, [ds, loc.pathname, loc.search]);
+  useEffect(() => { rememberScreen('bar', ds, loc.pathname + loc.search); saveScreen('bar', ds, loc.pathname + loc.search); }, [ds, loc.pathname, loc.search]);
   // view settings of this screen in the URL (reload / copied link = same view); kept across bars
   // 편차 확대: auto fit per bar unless the URL (old links too) or the control sets a number (PLAN I5)
   useUrlState('xy', ui.xyAuto ? 0 : ui.exaggeration, (v) => ui.set({ exaggeration: v, xyFitBar: null, xyAuto: false }), num(1, 500), 0);
@@ -174,6 +175,9 @@ export default function BarView() {
   // A9 + the cause panel: the bar's grade-change cause (DB bars; null otherwise)
   const [cause] = useAsync(() => (detail?.margin ? api.marginCause(detail.uid, null) : Promise.resolve(null)), [detail?.uid, !!detail?.margin]);
   // B2 · B3: the stored trend segments and events (every bar); [분석 표시] on from ③ (events=1) or the toggle
+  useEffect(() => {  // S3: this bar is what the viewer looks at now (③ · ② follow it)
+    if (detail && ds) saveTarget({ dataset: ds, equip: detail.equip_id, product: detail.product, roll: detail.roll_id, uid: detail.uid, label: detail.label });
+  }, [detail, ds]);
   const [segs] = useAsync(() => (detail ? api.segments(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
   const [dec] = useAsync(() => (detail ? api.decisive(detail.uid).then((r) => r.layers).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
   useEffect(() => { if (sp.get('events') === '1') ui.set({ showAnalysis: true }); }, [sp.get('events')]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -265,7 +269,12 @@ export default function BarView() {
       <button type="button" className="btn sm" data-testid="bar-next" aria-label="다음 bar" disabled={!nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 ▶</button>
       {listErr && <span className="chip warn" title={listErr}>bar 목록 실패</span>}
       {eqs && !eqs.length && <span className="chip warn">활성 데이터셋 없음 · ① 에서 로드</span>}
-      <button className="btn sm" onClick={() => nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`)}>③ 롤 보기로</button>
+      <button className="btn sm" data-testid="to-roll" onClick={() => {  // S3: ③ as it was left, on this bar
+        const t = detail ? { dataset: ds ?? '', equip: detail.equip_id, product: detail.product, roll: detail.roll_id, uid: detail.uid, label: detail.label } : null;
+        const r = rollWithTarget(screenUrl('roll', ds) ?? lastScreen('roll', ds), t);
+        setNotice(r.notice);
+        nav(r.to ?? `/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`);
+      }}>③ 롤 보기로</button>
     </>
   );
 

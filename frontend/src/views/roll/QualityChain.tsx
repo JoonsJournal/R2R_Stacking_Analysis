@@ -3,7 +3,7 @@
 // lines are where a bar falls to B (100 − A limit) and to C (100 − B limit)), and a shape index (default: the roll's
 // main factor's index) — with the rule-based conclusion. A bar opens ④. The numbers: GET …/quality-chain (the bar
 // table = the ④ cause panel).
-import { useState } from 'react';
+import { useSessionState } from '../../lib/viewState';
 import { api, type QualityChain as Chain } from '../../api';
 import { useAsync } from '../../hooks';
 import { barHref, fmt, rollLabel } from '../../lib/format';
@@ -19,8 +19,8 @@ const METRICS: [string, string][] = [['', '주 요인의 지수 (자동)'], ['Ti
 const LABEL_W = 96, GRADE_H = 16, CONS_H = 90, IDX_H = 60, PAD = 6;
 
 export function QualityChainTab({ eq, product, rolls }: { eq: string; product: string; rolls: string[] }) {
-  const [roll, setRoll] = useState<string | null>(null);
-  const [metric, setMetric] = useState('');
+  const [roll, setRoll] = useSessionState<string | null>('roll', 'chain.roll', null); // S2: kept in this browser tab
+  const [metric, setMetric] = useSessionState('roll', 'chain.metric', '');
   const cur = roll && rolls.includes(roll) ? roll : rolls[0] ?? null;
   const [ch, err, , retry] = useAsync(() => (cur ? api.qualityChain(eq, cur, product, metric || null) : Promise.resolve(null)), [eq, product, cur, metric]);
   if (!cur) return <div className="empty small">표시 중 롤이 없습니다</div>;

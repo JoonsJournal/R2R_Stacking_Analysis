@@ -2,7 +2,8 @@
 // (cause group → factor, bar count and mean %p), a shape index against the final MARGIN with the conversion line and
 // where it meets the grade limits ("이 지수가 n 이면 B"), and the index per final grade as box plots with the
 // Kruskal–Wallis test and ε². The numbers: GET …/margin-grade (the bar table = the ④ panel = the quality chain).
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
+import { useSessionState } from '../../lib/viewState';
 import { api, type MarginGrade as MG } from '../../api';
 import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
@@ -16,7 +17,7 @@ const METRICS: [string, string][] = [['Tilt', 'Tilt'], ['Bow', 'Bow'], ['Zigzag'
 const GRADES = ['A', 'B', 'C', 'D', 'E'] as const;
 
 export function MarginGradeTab({ eq, product, rolls, picked }: { eq: string; product: string; rolls: string[]; picked: boolean }) {
-  const [metric, setMetric] = useState('Tilt');
+  const [metric, setMetric] = useSessionState('roll', 'margin.metric', 'Tilt'); // S2
   const [r, err, , retry] = useAsync(() => api.marginGrade(eq, product, metric, rolls), [eq, product, metric, rolls.join(',')]);
   return (
     <div data-testid="margin-grade">

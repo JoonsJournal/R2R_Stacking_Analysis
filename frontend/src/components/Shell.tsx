@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { api, useDatasetId } from '../api';
 import { useAsync } from '../hooks';
 import { lastScreen, useAppNav, withSticky } from '../lib/nav';
+import { barWithTarget, type FollowNotice, loadTarget, rollWithTarget, screenUrl, setNotice } from '../lib/viewState';
 import { pickForSidebar, rollHref } from '../lib/pick';
 import { FORMAT_KO, period } from '../lib/format';
 import { useUI } from '../store';
@@ -56,8 +57,21 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
   const rollPick = useUI((s) => s.rollPick);
   // ③ in the sidebar = the rolls picked in ② (else the last pick of this dataset), like [③ 롤 보기로 비교];
   // without any pick ③ / ④ return to the last equipment · model · bar of this dataset
-  const href = (to: string) => withSticky((to === '/roll' && rollHref(pickForSidebar(ds, rollPick)))
-    || ((to === '/roll' || to === '/bar') && lastScreen(to.slice(1) as 'roll' | 'bar', ds)) || to);
+  // S1 · S2 · S3 (common 1장): a screen opens in its last state (this browser tab), ③ and ④ following the bar /
+  // roll the viewer looked at last (setting "따라가기", on by default)
+  // (worked out when clicked: ④ saves what it shows after this bar was drawn)
+  const routeTo = (to: string): { to: string; notice: FollowNotice | null } => {
+    const target = loadTarget(ds);
+    if (to === '/roll') {
+      const r = rollWithTarget(screenUrl('roll', ds) ?? lastScreen('roll', ds) ?? rollHref(pickForSidebar(ds, rollPick)), target);
+      return { to: withSticky(r.to || to), notice: r.notice };
+    }
+    if (to === '/bar') return { to: withSticky(barWithTarget(screenUrl('bar', ds) ?? lastScreen('bar', ds), target) || to), notice: null };
+    if (to === '/equipment') return { to: withSticky(screenUrl('timeline', ds) || to), notice: null };
+    return { to: withSticky(to), notice: null };
+  };
+  const navigate = useNavigate();
+  const href = (to: string) => routeTo(to).to;
   return (
     <div className="app">
       <header className="topbar">
@@ -70,7 +84,14 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
         <nav className="nav" aria-label="분석 단계">
           <div className="title">분석 단계</div>
           {STEPS.map((s) => (
-            <NavLink key={s.n} to={href(s.to)} title={s.label} className={() => (loc.pathname.startsWith(s.to) ? 'active' : '')}>
+            <NavLink key={s.n} to={href(s.to)} title={s.label} className={() => (loc.pathname.startsWith(s.to) ? 'active' : '')}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // a new tab: the address as drawn
+                e.preventDefault();
+                const r = routeTo(s.to);
+                setNotice(r.notice);
+                navigate(r.to);
+              }}>
               <span className="num">{s.n}</span>
               {s.label}
             </NavLink>

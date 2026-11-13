@@ -1,6 +1,6 @@
 // ③ 롤 보기 — roll matrix (wire_02_roll). Rows = (estimated) rolls of one equipment × product,
 // columns = position in the roll with bar 1 on the right. Settings live in the URL (shareable).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api, clearCache, type ColMode, type RollMatrix, type RollsUpdate, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
@@ -9,6 +9,7 @@ import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { barHref } from '../lib/format';
 import { rememberScreen, useAppNav } from '../lib/nav';
+import { clearNotice, followOn, type FollowNotice, forgetScreen, loadScroll, saveScreen, saveScroll, saveTarget, setFollow, takeNotice } from '../lib/viewState';
 import { decodePick, type PickGroup, pickGroups, rollHref } from '../lib/pick';
 import { limitsFor, scaleFor } from '../lib/matrixColor';
 import { AnalysisBadges, RangeSelect } from '../components/AnalysisBar';
@@ -46,7 +47,7 @@ const MX_KEYS = enabledKeys(MX_GROUPS);
 type LowerTab = 'layers' | 'chain' | 'margin' | 'pooled';
 const LOWER_TABS: [LowerTab, string][] = [['layers', '층 히트맵'], ['chain', '품질 사슬'], ['margin', '마진·Grade'], ['pooled', '풀링 추세']];
 const COLS: [ColMode, string][] = [
-  ['bar', 'bar 순번 (bar 1 오른쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
+  ['bar', 'bar 순번 (bar 1 왼쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
 ];
 
 export default function RollView() {
@@ -92,7 +93,17 @@ export default function RollView() {
   const [editMode, setEditMode] = useState(false);
   const [busy, setBusy] = useState<{ label: string; done: Record<string, number> | null } | null>(null);
   const [, setSel] = useState<Selection | null>(null);
-  useEffect(() => { rememberScreen('roll', ds, loc.pathname + loc.search); }, [ds, loc.pathname, loc.search]);
+  useEffect(() => { rememberScreen('roll', ds, loc.pathname + loc.search); saveScreen('roll', ds, loc.pathname + loc.search); }, [ds, loc.pathname, loc.search]);
+  // S3: came back following the bar seen on ④ to another equipment — say so, with the way back (8 s, then faded)
+  const [notice, setNoticeState] = useState<FollowNotice | null>(() => takeNotice());
+  const [noticeFaded, setNoticeFaded] = useState(false);
+  useEffect(() => { clearNotice(); }, []);
+  useEffect(() => { if (!notice) return; setNoticeFaded(false); const t = setTimeout(() => setNoticeFaded(true), 8000); return () => clearTimeout(t); }, [notice]);
+  const [follow, setFollowState] = useState(followOn);
+  const selUid = sp.get('sel'); // S3: the bar seen on ④ (outlined in the matrix)
+  // S2: the page scroll kept while away (per equipment · model), restored once the matrix is drawn
+  const scrollKey = `${eq}~${sp.get('product') ?? ''}`;
+  const scrolled = useRef<string | null>(null);
 
   const [eqs, eqsErr, , eqsRetry] = useAsync(() => api.equipments(), [rev]);
   const eqInfo = eqs?.find((e) => e.equip_id === eq);
@@ -202,6 +213,7 @@ export default function RollView() {
     const rid = m.rows[r].roll_id;
     const next = selected.includes(rid) ? selected.filter((x) => x !== rid) : [...selected, rid].slice(-5);
     setParam({ rolls: next.length ? next.join(',') : null });
+    if (ds && !selected.includes(rid)) saveTarget({ dataset: ds, equip: eq, product, roll: rid, uid: null }); // S3
   };
   const onCell = (i: number) => {
     if (!m || demo) return;
@@ -212,6 +224,21 @@ export default function RollView() {
     }
     if (!(m.cells.flags[i] & FLAG.UNUSABLE)) nav(`${barHref(m.cells.uid[i])}?events=1`); // E3: ④ with the event band on (묶음 6)
   };
+
+  useLayoutEffect(() => {
+    const el = document.querySelector('main.main') as HTMLElement | null;
+    if (!el || !m || scrolled.current === scrollKey) return;
+    scrolled.current = scrollKey;
+    const s = loadScroll('roll', ds);
+    if (s && s[scrollKey] != null) el.scrollTop = s[scrollKey];
+  }, [m, scrollKey, ds]);
+  useEffect(() => {
+    const el = document.querySelector('main.main') as HTMLElement | null;
+    if (!el) return;
+    const onScroll = () => { if (scrolled.current === scrollKey) saveScroll('roll', ds, { ...(loadScroll('roll', ds) ?? {}), [scrollKey]: el.scrollTop }); };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [scrollKey, ds]);
 
   const crumbs = (
     <>
@@ -233,11 +260,20 @@ export default function RollView() {
       {only && <span className="chip accent" data-testid="only-rolls">② 에서 고른 롤 {only.split(',').length}개만 <button type="button" className="btn sm" onClick={() => setParam({ only: null })}>전체 보기</button></span>}
       {eqs && !eqInfo && <span className="chip warn" data-testid="no-equipment">{eqs.length ? `이 데이터셋에 설비 ${eq} 없음` : '활성 데이터셋 없음 · ① 에서 로드'}</span>}
       {eqInfo?.products.find((p) => p.product === product)?.nominal_default && <span className="chip warn" title="pattern_nominal/default.json">기본 설계값 사용 중</span>}
+      <button type="button" className="btn sm" data-testid="reset-view" title="이 화면의 설정·선택·탭을 처음 상태로 (설비·모델은 그대로)"
+        onClick={() => { forgetScreen('roll', ds); nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`); }}>처음 상태로</button>
     </>
   );
 
   return (
     <Shell crumbs={crumbs} right={m && <RollBadge m={m} />}>
+      {notice && (
+        <div className={`panel follow-notice${noticeFaded ? ' faded' : ''}`} role="status" data-testid="follow-notice">
+          Bar 보기에서 보던 <b>{notice.to}</b> 로 이동했습니다.
+          <button type="button" className="btn sm" data-testid="follow-back" onClick={() => { setNoticeState(null); nav(notice.back); }}>이전에 보던 {notice.from} 로 돌아가기</button>
+          <button type="button" className="btn sm" aria-label="안내 닫기" onClick={() => setNoticeState(null)}>✕</button>
+        </div>
+      )}
       {eqsErr && <LoadState err={eqsErr} onRetry={eqsRetry} />}
       {!eqsErr && !m && <LoadState err={err} label="롤 매트릭스를 불러오는 중…" onRetry={retry} />}
       {err && m && <LoadState err={err} onRetry={retry} compact />}
@@ -275,6 +311,9 @@ export default function RollView() {
                 <input type="checkbox" data-testid="cause-overlay" checked={causeOverlay} onChange={(e) => setParam({ overlay: e.target.checked ? null : '0' })} /> 원인 겹치기
               </label>
             )}
+            <label className="row muted" style={{ gap: 4 }} title="④ Bar 보기에서 다른 bar·롤·설비로 가면, 돌아왔을 때 롤 보기가 그 대상으로 바뀜 (설정은 그대로)">
+              <input type="checkbox" data-testid="follow-toggle" checked={follow} onChange={(e) => { setFollow(e.target.checked); setFollowState(e.target.checked); }} /> Bar 보기 따라가기
+            </label>
             <GradeNotice />
             <RangeSelect id="range" withAll disabled={m.kind === 'categorical' || m.kind === 'grade'} autoNote="p2–p98, 표시 중 롤" fixedNote="표시 범위 표" />
             <AnalysisBadges screen="matrix" className="chip" />
@@ -308,7 +347,7 @@ export default function RollView() {
               </div>
               {m.rows.length ? (
                 <MatrixPanel m={m} scale={scale} dim={dim} lim={lim} order={order} selectedRolls={selected} editMode={editMode} cellMode={cellMode}
-                  causeOverlay={causeOverlay} maxH={mxH} onRowHeader={onRowHeader} onCell={onCell} onSelect={setSel} demo={!!demo} />
+                  causeOverlay={causeOverlay} maxH={mxH} onRowHeader={onRowHeader} onCell={onCell} onSelect={setSel} demo={!!demo} selUid={selUid} />
               ) : <div className="empty">선택한 기간에 bar 가 없습니다</div>}
             </section>
             <aside className="mx-side" data-testid="mx-summary" data-open={sumOpen ? 1 : 0} style={{ maxHeight: Math.max(200, mxSecH) }}>

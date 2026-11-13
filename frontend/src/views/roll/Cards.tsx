@@ -128,7 +128,7 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
       ) : <div className="small muted mx-cardempty">행 머리글을 클릭해 롤을 선택하세요 (최대 5개)</div>}
       <div className="row small" style={{ gap: 8 }}>
         {series.map((s) => <span key={s.rid} style={{ color: COMPARE_COLORS[rolls.indexOf(s.rid) % 5], fontWeight: 700 }}>{rollLabel(s.rid, m.rows.map((x) => x.roll_id))}</span>)}
-        <span className="muted">행 머리글 클릭으로 선택(최대 5개) · 셀 클릭 → ④ Bar 뷰 · 오른쪽 = bar 1</span>
+        <span className="muted">행 머리글 클릭으로 선택(최대 5개) · 셀 클릭 → ④ Bar 뷰 · 왼쪽 = bar 1 (먼저 쌓음)</span>
       </div>
     </div>
   );

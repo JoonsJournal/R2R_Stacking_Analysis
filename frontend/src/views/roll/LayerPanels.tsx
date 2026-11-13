@@ -1,5 +1,6 @@
 // ③ roll view: in-roll pooled trend (bottom tab), kept from the ribbon view.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { useSessionState } from '../../lib/viewState';
 import {
   Area, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -14,9 +15,14 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
   eq: string; product: string; metric: string; first: number; last: number; epochs: number[]; rollStarts: number[];
   label: (i: number) => string;
 }) {
-  const [pm, setPm] = useState(POOLED_FOR[metric] ?? 'scale_profile');
-  const [k, setK] = useState(10);
-  useEffect(() => { if (POOLED_FOR[metric]) setPm(POOLED_FOR[metric]); }, [metric]);
+  const [pm, setPm] = useSessionState('roll', 'pooled.metric', POOLED_FOR[metric] ?? 'scale_profile'); // S2
+  const [k, setK] = useSessionState('roll', 'pooled.k', 10);
+  const lastMetric = useRef(metric);  // a change of the ③ index (not the first draw: the kept choice stays)
+  useEffect(() => {
+    if (lastMetric.current === metric) return;
+    lastMetric.current = metric;
+    if (POOLED_FOR[metric]) setPm(POOLED_FOR[metric]);
+  }, [metric, setPm]);
   const [pooled] = useAsync(() => api.pooled(eq, pm, k, product), [eq, pm, k, product]);
   const wins = (pooled?.windows ?? []).filter((w) => w.center >= first && w.center <= last);
   const segs = [...new Set(wins.map((w) => `${w.epoch_id}|${w.roll_id}`))];

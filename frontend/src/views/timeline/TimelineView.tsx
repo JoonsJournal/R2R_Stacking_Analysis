@@ -4,7 +4,8 @@
 // column and the time axis stay in place while scrolling, the minimap moves the view. Hover = roll summary;
 // click (several) → panel → [롤 보기로 비교] opens ③ with just those rolls.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { forgetScreen, loadScroll, saveScreen, saveScroll, saveTarget, useSessionState } from '../../lib/viewState';
 import { api, type TimelineEquipment, type TimelineRoll, useDatasetId } from '../../api';
 import { LoadState } from '../../components/LoadState';
 import { Shell } from '../../components/Shell';
@@ -73,7 +74,9 @@ export default function TimelineView() {
   useEffect(() => { setMarks(new Map()); }, [base]);
   const tl = useMemo(() => (base ? { ...base, equipments: base.equipments.map((e) => marks.get(e.equip_id) ?? e) } : null), [base, marks]);
   const [hover, setHover] = useState<{ p: Picked; x: number; y: number; t: number } | null>(null);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useSessionState('timeline', `zoom.${ds ?? '-'}`, 1); // S2: kept in this browser tab
+  const loc = useLocation();
+  useEffect(() => { saveScreen('timeline', ds, loc.pathname + loc.search); }, [ds, loc.pathname, loc.search]);
   // the pick is the app's (store + this URL's ?pick= + the browser's last pick): ③ and the sidebar open the same rolls
   const rollPick = useUI((s) => s.rollPick);
   const setUI = useUI((s) => s.set);
@@ -157,6 +160,7 @@ export default function TimelineView() {
   const isPicked = (e: string, r: TimelineRoll) => items.some((x) => same(x, itemOf({ equip: e, roll: r })));
   const toggle = (p: Picked) => {
     const it = itemOf(p);
+    if (ds && !items.some((x) => same(x, it))) saveTarget({ dataset: ds, equip: it.equip, product: it.product, roll: it.roll, uid: null }); // S3
     setItems(items.some((x) => same(x, it)) ? items.filter((x) => !same(x, it)) : [...items, it]);
   };
   const rollOf = useMemo(() => {
@@ -189,6 +193,16 @@ export default function TimelineView() {
   }, [view, width]);
 
   const [i0, i1] = windowRows(vp.top, Math.max(0, vp.h - AXIS_H), rowH, rows.length);
+  // S2: the scroll position kept while away, restored once the rows are drawn
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (restored.current || !el || !view || !rows.length) return;
+    restored.current = true;
+    const s = loadScroll('timeline', ds);
+    if (s) { el.scrollTop = s.top ?? 0; el.scrollLeft = s.left ?? 0; setVp((v) => ({ ...v, top: el.scrollTop, left: el.scrollLeft })); }
+  }, [view, rows.length, ds]);
+  useEffect(() => { if (restored.current) saveScroll('timeline', ds, { top: vp.top, left: vp.left }); }, [vp.top, vp.left, ds]);
   // zoomed out (a bar under 2 px on average) the rolls keep their roll colour: no bar marks are asked for
   const fine = useMemo(() => {
     if (!base || !view) return false;
@@ -256,6 +270,8 @@ export default function TimelineView() {
           </optgroup>
         ))}
       </select>
+      <button type="button" className="btn sm" data-testid="reset-view" title="이 화면의 색·정렬·검색·확대·스크롤을 처음 상태로"
+        onClick={() => { forgetScreen('timeline', ds); setZoom(1); restored.current = true; box.current?.scrollTo(0, 0); setSp(new URLSearchParams(ds ? { dataset: ds } : {}), { replace: true }); }}>처음 상태로</button>
       <label htmlFor="tl-model" className="small">모델</label>
       <select id="tl-model" className="select sm" value={model ?? ''} onChange={(e) => setParam('model', e.target.value || null)}>
         <option value="">전체</option>

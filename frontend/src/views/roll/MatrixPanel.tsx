@@ -1,5 +1,5 @@
 // ③ roll matrix (wire_02_roll): rows = rolls, columns = position in the roll with bar 1 (roll start,
-// MD +) on the right. Canvas rendering with its own viewport (wheel = vertical, Shift+wheel =
+// stacked first) on the left, the latest on the right (PLAN roll 1.2: every roll screen reads left → right in time). Canvas rendering with its own viewport (wheel = vertical, Shift+wheel =
 // horizontal, Ctrl+wheel = zoom), column-mean profile on top, roll means and minimap on the right.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RollMatrix } from '../../api';
@@ -63,13 +63,14 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number) => void; onCell: (cell: number) => void;
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
   causeOverlay?: boolean; // H8 원인 겹치기: a B-or-worse cell gets its main factor group's colour as an underline
+  selUid?: string | null; // S3: the bar seen on ④ — outlined (and brought into view once)
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLCanvasElement>(null);
@@ -124,7 +125,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     const t0 = performance.now();
     const { vx, vy, kx, ky } = view.current;
     const c = m.cells;
-    const sx = (x: number) => W - (x - vx) * kx;
+    const sx = (x: number) => (x - vx) * kx; // roll 1.2: left = stacked first (bar 1), right = the latest
     const d0 = Math.max(0, Math.floor(vy));
     const d1 = Math.min(nRows - 1, Math.ceil(vy + H / ky));
     const xLeft = vx + W / kx;
@@ -142,7 +143,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           const i = list[k];
           const x0 = c.x0[i], x1 = c.x1[i];
           if (x1 < vx || x0 > xLeft) continue;
-          const left = sx(x1), right = sx(x0);
+          const left = sx(x0), right = sx(x1);
           const gapX = right - left >= 8 ? (m.col_mode === 'cum' ? 1 : 2) : 0;
           const w = right - left - gapX;
           const f = c.flags[i];
@@ -211,8 +212,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         if (selSet.has(m.rows[r].roll_id)) {
           ctx.strokeStyle = '#1F5FBF';
           ctx.lineWidth = 2;
-          const left = Math.max(0, sx(m.rows[r].x_max));
-          ctx.strokeRect(left + 1, y + 0.5, Math.min(W, sx(0)) - left - 2, Math.max(1, h - 1));
+          const left = Math.max(0, sx(0)), right = Math.min(W, sx(m.rows[r].x_max));
+          ctx.strokeRect(left + 1, y + 0.5, right - left - 2, Math.max(1, h - 1));
         }
         // epoch change between consecutive displayed rows
         if (d > 0 && m.rows[order[d - 1]].epoch_id !== m.rows[r].epoch_id) {
@@ -226,21 +227,28 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           ctx.restore();
         }
       }
+      const si = selUid ? c.uid.indexOf(selUid) : -1;
+      if (si >= 0 && disp[c.row[si]] >= d0 && disp[c.row[si]] <= d1) {  // S3: the bar seen on ④
+        ctx.strokeStyle = '#1F5FBF';
+        ctx.lineWidth = 3;
+        const y = (disp[c.row[si]] - vy) * ky;
+        ctx.strokeRect(sx(c.x0[si]) + 1.5, y + 1.5, sx(c.x1[si]) - sx(c.x0[si]) - 3, ky - 5);
+      }
       const hc = hoverCell.current;
       if (hc >= 0 && disp[c.row[hc]] >= d0 && disp[c.row[hc]] <= d1) {
         ctx.strokeStyle = '#1C1F24';
         ctx.lineWidth = 2;
         const y = (disp[c.row[hc]] - vy) * ky;
-        ctx.strokeRect(sx(c.x1[hc]) + 1, y + 1, sx(c.x0[hc]) - sx(c.x1[hc]) - 2, ky - 4);
+        ctx.strokeRect(sx(c.x0[hc]) + 1, y + 1, sx(c.x1[hc]) - sx(c.x0[hc]) - 2, ky - 4);
       }
       const s = sel.current;
       if (s) {
         ctx.fillStyle = 'rgba(31,95,191,0.08)';
         ctx.strokeStyle = '#1F5FBF';
         ctx.lineWidth = 1;
-        const x = sx(s.xb), y = (s.d0 - vy) * ky;
-        ctx.fillRect(x, y, sx(s.xa) - x, (s.d1 - s.d0 + 1) * ky);
-        ctx.strokeRect(x + 0.5, y + 0.5, sx(s.xa) - x - 1, (s.d1 - s.d0 + 1) * ky - 1);
+        const x = sx(s.xa), y = (s.d0 - vy) * ky;
+        ctx.fillRect(x, y, sx(s.xb) - x, (s.d1 - s.d0 + 1) * ky);
+        ctx.strokeRect(x + 0.5, y + 0.5, sx(s.xb) - x - 1, (s.d1 - s.d0 + 1) * ky - 1);
       }
     }
     // row headers: roll code / start time (two lines when rows are tall enough) · bar count
@@ -411,17 +419,17 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       for (let x = first; x <= vx + span + 1e-9; x += step) {
         if (m.col_mode === 'bar' && x >= xMax) break;
         const px = m.col_mode === 'bar' ? sx(x + 0.5) : sx(x);
-        if (px < 10 || px > W - (m.col_mode === 'bar' ? 4 : 18)) continue;
+        if (px < (m.col_mode === 'bar' ? 4 : 18) || px > W - 10) continue;
         actx.fillText(axisLabel(m, x), px, 11);
       }
-      actx.textAlign = 'right';
+      actx.textAlign = 'left';
       actx.fillStyle = '#1C1F24';
       actx.font = 'bold 10px system-ui';
-      actx.fillText(vx < 1e-6 ? (m.col_mode === 'bar' ? 'bar 1 ▸ MD +' : '롤 시작 ▸ MD +') : `${axisLabel(m, vx)} ▸`, W, 26);
-      actx.textAlign = 'left';
+      actx.fillText(vx < 1e-6 ? (m.col_mode === 'bar' ? '◂ bar 1 (먼저 쌓음)' : '◂ 롤 시작') : `◂ ${axisLabel(m, vx)}`, 0, 26);
+      actx.textAlign = 'right';
       actx.fillStyle = '#5B6470';
       actx.font = '10px system-ui';
-      actx.fillText(m.col_mode === 'bar' ? '◂ 롤 끝 · 위치(bar 순번)' : m.col_mode === 'norm' ? '◂ 롤 끝 · 롤 길이 비율' : '◂ 롤 끝 · 누적 층수', Math.max(0, sx(xMax)), 26);
+      actx.fillText(m.col_mode === 'bar' ? '위치(bar 순번) · 최근 ▸' : m.col_mode === 'norm' ? '롤 길이 비율 · 롤 끝 ▸' : '누적 층수 · 최근 ▸', Math.min(W, sx(xMax)), 26);
     }
     // minimap viewport
     const nctx = setup(mini.current, MINI_W, MINI_H);
@@ -429,7 +437,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       nctx.drawImage(miniImg.current, 0, 0, MINI_W, MINI_H);
       nctx.strokeStyle = '#1F5FBF';
       nctx.lineWidth = 1.5;
-      const rx = MINI_W - ((vx + W / kx) / xMax) * MINI_W;
+      const rx = (vx / xMax) * MINI_W;
       nctx.strokeRect(Math.max(0.75, rx), (vy / Math.max(1, nRows)) * MINI_H + 0.75,
         Math.min(MINI_W, ((W / kx) / xMax) * MINI_W) - 1.5, Math.min(MINI_H, ((H / ky) / Math.max(1, nRows)) * MINI_H) - 1.5);
     }
@@ -442,7 +450,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       }
     }
     if (main.current) main.current.dataset.causeLines = String(causeLines);
-  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay]);
+  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, selUid]);
 
   // the scheduled frame always runs the latest draw (props / size may change before it fires)
   const drawRef = useRef(draw);
@@ -466,7 +474,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       const d = disp[c.row[i]];
       if (d < 0) continue;
       ctx.fillStyle = c.flags[i] & FLAG.NG ? NG_FILL : colors[i];
-      ctx.fillRect(img.width - c.x1[i] * kx, d * ky, Math.max(0.5, (c.x1[i] - c.x0[i]) * kx), Math.max(0.5, ky));
+      ctx.fillRect(c.x0[i] * kx, d * ky, Math.max(0.5, (c.x1[i] - c.x0[i]) * kx), Math.max(0.5, ky));
     }
     miniImg.current = img;
     redraw();
@@ -492,12 +500,22 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   }, [clamp, W, xMax, m.col_mode, redraw]);
   useEffect(() => { fit(); }, [m.col_mode, m.equip_id, m.product, W, xMax]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { view.current = clamp(view.current); redraw(); }, [m, order, colors, selectedRolls, clamp, redraw]);
+  useEffect(() => {  // S3: the bar seen on ④ brought into view (once per bar)
+    const i = selUid ? m.cells.uid.indexOf(selUid) : -1;
+    if (i < 0) return;
+    const v = view.current, r = disp[m.cells.row[i]];
+    const inX = m.cells.x0[i] >= v.vx && m.cells.x1[i] <= v.vx + W / v.kx;
+    const inY = r >= v.vy && r + 1 <= v.vy + H / v.ky;
+    if (inX && inY) return;
+    view.current = clamp({ ...v, vx: inX ? v.vx : (m.cells.x0[i] + m.cells.x1[i]) / 2 - W / v.kx / 2, vy: inY ? v.vy : r - H / v.ky / 2 });
+    redraw();
+  }, [selUid, m, disp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const zoom = useCallback((f: number, cx = W / 2, cy = H / 2) => {
     const v = view.current;
-    const wx = v.vx + (W - cx) / v.kx, wy = v.vy + cy / v.ky;
+    const wx = v.vx + cx / v.kx, wy = v.vy + cy / v.ky;
     const n = clamp({ ...v, kx: v.kx * f, ky: v.ky * f });
-    view.current = clamp({ ...n, vx: wx - (W - cx) / n.kx, vy: wy - cy / n.ky });
+    view.current = clamp({ ...n, vx: wx - cx / n.kx, vy: wy - cy / n.ky });
     redraw();
   }, [W, H, clamp, redraw]);
 
@@ -513,7 +531,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         return;
       }
       const d = e.deltaY || e.deltaX;
-      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) view.current = clamp({ ...v, vx: v.vx - d / v.kx });
+      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) view.current = clamp({ ...v, vx: v.vx + d / v.kx });
       else view.current = clamp({ ...v, vy: v.vy + d / v.ky });
       redraw();
     };
@@ -526,7 +544,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     const v = view.current;
     const d = Math.floor(v.vy + py / v.ky);
     if (d < 0 || d >= nRows) return -1;
-    const x = v.vx + (W - px) / v.kx;
+    const x = v.vx + px / v.kx;
     const list = byRow[order[d]];
     let lo = 0, hi = list.length - 1;
     while (lo <= hi) {
@@ -537,11 +555,11 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       else return i;
     }
     return -1;
-  }, [nRows, W, byRow, order, m]);
+  }, [nRows, byRow, order, m]);
 
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const local = (e: React.PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
-  const toWorld = (px: number, py: number) => { const v = view.current; return { d: Math.floor(v.vy + py / v.ky), x: v.vx + (W - px) / v.kx }; };
+  const toWorld = (px: number, py: number) => { const v = view.current; return { d: Math.floor(v.vy + py / v.ky), x: v.vx + px / v.kx }; };
 
   const finishSelection = (s: Sel) => {
     const cells: number[] = [];
@@ -569,7 +587,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const miniMove = (e: React.PointerEvent) => {
     const [px, py] = local(e);
     const v = view.current;
-    const wx = ((MINI_W - px) / MINI_W) * xMax; // world x under the pointer (centre of the viewport)
+    const wx = (px / MINI_W) * xMax; // world x under the pointer (centre of the viewport)
     const wy = (py / MINI_H) * nRows;
     view.current = clamp({ ...v, vx: wx - W / v.kx / 2, vy: wy - H / v.ky / 2 });
     redraw();
@@ -583,9 +601,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         <div className="mx-headcols"><span>롤 코드 · 시작</span><span>bar</span></div>
         <div ref={wrap} style={{ minWidth: 0 }}>
           <div className="mx-proflab">
-            <span>← 롤 끝 (내경)</span>
+            <span>← bar 1 · 롤 시작 (외경, 먼저 쌓음)</span>
             <span className="mx-proftitle">{m.kind === 'categorical' ? '롤별 형상 유형' : `열 평균 ± 95% CI (표시 중 롤 ${m.n_rolls}개, n<3 생략)`}{m.col_mode === 'cum' && m.axis.bin ? ` · ${m.axis.bin.toLocaleString()}층 구간` : ''}</span>
-            <span>롤 시작 (외경) · bar 1 →</span>
+            <span>롤 끝 (내경, 최근) →</span>
           </div>
           <canvas ref={prof} className="mx-canvas" />
         </div>
@@ -624,7 +642,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             }} />
         </div>
         <div style={{ position: 'relative', minWidth: 0 }}>
-          <canvas ref={main} className="mx-canvas" data-testid="mx-main" style={{ cursor: editMode ? 'copy' : 'crosshair', touchAction: 'none' }}
+          <canvas ref={main} className="mx-canvas" data-testid="mx-main" data-sel={selUid && m.cells.uid.includes(selUid) ? selUid : undefined} style={{ cursor: editMode ? 'copy' : 'crosshair', touchAction: 'none' }}
             onPointerDown={(e) => {
               const [x, y] = local(e);
               drag.current = { x, y, moved: false };

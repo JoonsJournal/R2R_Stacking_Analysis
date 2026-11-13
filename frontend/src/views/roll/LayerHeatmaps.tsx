@@ -1,9 +1,10 @@
-// ③ selected-roll layer heatmap: x = bar position in the roll (bar 1 right, same columns as the
+// ③ selected-roll layer heatmap: x = bar position in the roll (bar 1 left — roll 1.2, same columns as the
 // matrix), y = layer number (layer 1 at the bottom, stacking direction). Views for several rolls:
 // side by side (stacked panels, synchronised crosshair) | one at a time (◀ ▶, ←/→, play) |
 // difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useSessionState } from '../../lib/viewState';
 import { api, type LayerParam, type RollLayers } from '../../api';
 import { appSettings, type LayerRange } from '../../lib/appSettings';
 import { type Parity, useAnalysisSync } from '../../lib/analysisSettings';
@@ -77,7 +78,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
   const setParam = (v: LayerParam) => setUrl('hm_p', v, 'tx');
   const setView = (v: HeatView) => setUrl('hm_v', v, 'side');
   const [hover, setHover] = useState<Hover | null>(null);
-  const [zoom, setZoom] = useState<[number, number] | null>(null);
+  const [zoom, setZoom] = useSessionState<[number, number] | null>('roll', 'heat.zoom', null); // S2
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -141,7 +142,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
     <div className="lh" data-testid="layer-heatmaps">
       <div className="row lh-bar">
         <span className="panel-title">선택 롤 층 히트맵</span>
-        <span className="small muted">x = 롤 안 bar 위치(bar 1 오른쪽, 매트릭스와 같은 열) · y = 층(1층 아래) · 설계 홀짝 오프셋 제거 후 <b data-testid="heatmap-ref">{data?.[0]?.reference ?? '…'}</b></span>
+        <span className="small muted">x = 롤 안 bar 위치(bar 1 왼쪽, 매트릭스와 같은 열) · y = 층(1층 아래) · 설계 홀짝 오프셋 제거 후 <b data-testid="heatmap-ref">{data?.[0]?.reference ?? '…'}</b></span>
         <div className="seg" role="group" aria-label="보기 방식" style={{ marginLeft: 'auto' }}>
           {([['side', '나란히'], ['single', '한 장씩'], ['diff', '차이']] as [HeatView, string][]).map(([k, l]) => (
             <button key={k} type="button" className={view === k ? 'on' : ''} disabled={k === 'diff' && rolls.length !== 2}
@@ -238,7 +239,7 @@ function ColorBar({ scale, unit }: { scale: Scale; unit: string }) {
   );
 }
 
-/** Offscreen image: one pixel per (column, layer) in the visible layer range; bar 1 rightmost. */
+/** Offscreen image: one pixel per (column, layer) in the visible layer range; bar 1 leftmost (roll 1.2). */
 function gridImage(g: Grid, scale: Scale, l0: number, l1: number): HTMLCanvasElement {
   const rows = l1 - l0 + 1;
   const img = document.createElement('canvas');
@@ -246,7 +247,7 @@ function gridImage(g: Grid, scale: Scale, l0: number, l1: number): HTMLCanvasEle
   const ctx = img.getContext('2d')!;
   const id = ctx.createImageData(g.nCols, rows);
   for (let p = 0; p < g.nCols; p++) {
-    const xi = g.nCols - 1 - p;
+    const xi = p;
     for (let l = l0; l <= l1; l++) {
       const v = g.v[p * g.L + l - 1];
       const o = ((l1 - l) * g.nCols + xi) * 4; // top row = highest layer
@@ -295,7 +296,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   const kx = fitKx('bar', W, nCols);
   const ky = height / (l1 - l0 + 1);
   const img = useMemo(() => gridImage(g, scale, l0, l1), [g, scale, l0, l1]);
-  const colX = (p: number) => W - (p + 1) * kx;
+  const colX = (p: number) => p * kx; // roll 1.2: left = stacked first
   const layerY = (l: number) => height - (l - l0 + 1) * ky; // top of layer l's row
 
   useEffect(() => {
@@ -308,9 +309,9 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, height);
     ctx.fillStyle = '#F4F5F7';
-    ctx.fillRect(colX(nCols - 1), 0, nCols * kx, height);
+    ctx.fillRect(colX(0), 0, nCols * kx, height);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, colX(nCols - 1), 0, nCols * kx, height);
+    ctx.drawImage(img, colX(0), 0, nCols * kx, height);
     if (kx >= 6) {
       ctx.fillStyle = '#FFFFFF';
       for (let p = 0; p < nCols; p++) ctx.fillRect(colX(p) - 0.5, 0, 1, height);
@@ -350,7 +351,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       const x = colX(hover.pos) + kx / 2, y = layerY(hover.row) + ky / 2;
       ctx.beginPath();
       ctx.moveTo(x, 0); ctx.lineTo(x, height);
-      if (hover.row >= l0 && hover.row <= l1) { ctx.moveTo(colX(nCols - 1), y); ctx.lineTo(W, y); }
+      if (hover.row >= l0 && hover.row <= l1) { ctx.moveTo(colX(0), y); ctx.lineTo(colX(nCols - 1) + kx, y); }
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -378,7 +379,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   const at = (e: React.MouseEvent): Hover | null => {
     const r = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
-    const pos = Math.floor((W - x) / kx);
+    const pos = Math.floor(x / kx);
     const row = Math.floor(l0 + (height - y) / ky);
     if (pos < 0 || pos >= nCols || row < l0 || row > l1) return null;
     return { pos, row };
@@ -422,7 +423,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
           <span key={p} style={{ position: 'absolute', left: colX(p) + kx / 2, transform: 'translateX(-50%)' }}>{p + 1}</span>
         ))}
       </div>
-      <div className="small" style={{ fontWeight: 700, fontSize: 10 }}>bar 1 ▸ MD +</div>
+      <div className="small" style={{ fontWeight: 700, fontSize: 10 }}>◂ bar 1 (먼저 쌓음) · 최근 ▸</div>
     </div>
   );
 }
