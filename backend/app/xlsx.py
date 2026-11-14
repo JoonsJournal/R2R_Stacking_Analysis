@@ -5,6 +5,7 @@ with a date-time format, Pct values as percentages, empty cells left out."""
 from __future__ import annotations
 
 import io
+import numbers
 import zipfile
 from datetime import datetime
 from xml.sax.saxutils import escape
@@ -34,8 +35,10 @@ def _cell(ref: str, v) -> str:
         return f'<c r="{ref}" s="2"><v>{float(v)!r}</v></c>'
     if isinstance(v, bool):
         return f'<c r="{ref}" t="b"><v>{int(v)}</v></c>'
-    if isinstance(v, (int, float)):
-        return f'<c r="{ref}"><v>{v!r}</v></c>'
+    if isinstance(v, numbers.Integral):  # (numpy scalars too: their repr is not a number)
+        return f'<c r="{ref}"><v>{int(v)}</v></c>'
+    if isinstance(v, numbers.Real):
+        return "" if v != v else f'<c r="{ref}"><v>{float(v)!r}</v></c>'
     return f'<c r="{ref}" t="inlineStr"><is><t xml:space="preserve">{escape(str(v))}</t></is></c>'
 
 

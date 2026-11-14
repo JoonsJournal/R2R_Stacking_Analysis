@@ -187,10 +187,24 @@ def rows_of(ds: str, path: Path, view, final: pd.Series) -> list[list]:
         near = tt["score"].map(lambda s: float(np.min(np.abs(edges - s))) if len(edges) else np.inf)
         r7 = (worse | better) & (near <= unc)
         r4 = better & ~r5 & (tt["fixed"] < tt["centre"])  # (approximation: the Datum distance worse than the centred loss)
-        add(f"{ko}: 같음 R0 · 나빠짐 · 좋아짐", int(same.sum()), int(worse.sum()), int(better.sum()))
-        add(f"{ko}: 이유 R1 양쪽 벌어짐 · R2 엇갈림 오차 · R3 이웃 흔들림 · R5 측정 튐 · R6 한쪽 드리프트 · R7 경계",
-            int(r1.sum()), int(r2.sum()), int(r3.sum()), int(r5.sum()), int(r6.sum()), int(r7.sum()))
-        add(f"{ko}: R4 초기 치우침 (근사 — 좋아진 bar 중 기준 거리가 가운데 절단 손실보다 나쁜 것; 층 단위 만약 분석은 v0.7)", int(r4.sum()))
+        nw, nb = int(worse.sum()), int(better.sum())
+        add(f"{ko}: 같음 R0 · 나빠짐 · 좋아짐", int(same.sum()), nw, nb)
+        # the reasons: a bar can have several; each count over the bars it can apply to (its share in the next value)
+        sh = lambda n, d: xlsx.Pct(n / d) if d else None  # noqa: E731
+        add(f"{ko}: 나빠진 {nw} bar 의 이유 R1 양쪽 벌어짐 · 몫 · R2 엇갈림 오차 · 몫 · R3 이웃 흔들림 · 몫",
+            int(r1.sum()), sh(int(r1.sum()), nw), int(r2.sum()), sh(int(r2.sum()), nw), int(r3.sum()), sh(int(r3.sum()), nw))
+        if rule == "centre":
+            add(f"{ko}: 좋아진 {nb} bar 의 이유 R5 측정 튐 · 몫 · R6 한쪽 드리프트 · 몫 · R4 초기 치우침 (근사) · 몫",
+                int(r5.sum()), sh(int(r5.sum()), nb), int(r6.sum()), sh(int(r6.sum()), nb), int(r4.sum()), sh(int(r4.sum()), nb))
+        else:  # R6 is the centre cut's (the loss counts half); here it does not apply
+            add(f"{ko}: 좋아진 {nb} bar 의 이유 R5 측정 튐 · 몫 · R4 초기 치우침 (근사) · 몫",
+                int(r5.sum()), sh(int(r5.sum()), nb), int(r4.sum()), sh(int(r4.sum()), nb))
+        add(f"{ko}: 움직인 {nw + nb} bar 중 R7 경계 (한계까지 측정 불확도 안) · 몫", int(r7.sum()), sh(int(r7.sum()), nw + nb))
+        weak = [nm for nm, r, d in (("R1", r1, nw), ("R2", r2, nw), ("R3", r3, nw), ("R5", r5, nb), ("R6", r6 if rule == "centre" else None, nb),
+                                    ("R4", r4, nb), ("R7", r7, nw + nb)) if r is not None and d >= 5 and r.sum() >= 0.9 * d]
+        if weak:
+            add(f"{ko}: 주의 — {' · '.join(weak)} 는 해당 bar 의 90 % 이상에 걸림 (이유로서 구분력 약함 — v0.7 에서 정의 다시 봄)")
+        add(f"{ko}: R4 는 근사 (좋아진 bar 중 기준 거리가 가운데 절단 손실보다 나쁜 것) — 층 단위 만약 분석은 v0.7")
     return out
 
 

@@ -37,3 +37,11 @@ def test_the_report_has_three_formatted_sheets(client):
     assert ' s="1"' in s2  # the roll start: a date
     assert ' s="2"' in s1 or "C 이하 비율" in eq[0]  # (a share is a percentage when graded)
     assert xlsx.read_back(c.get(f"/reports/quality.xlsx?dataset={ds}&eqs=NOPE").content, 1) == [eq[0]]
+
+
+def test_numpy_scalars_are_numbers_in_the_sheet():
+    """A numpy float's repr is "np.float64(…)" (numpy 2): the writer gives every real its plain number (else Excel cannot
+    open the file); a numpy NaN is an empty cell."""
+    import numpy as np
+    rows = xlsx.read_back(xlsx.write_book([("s", ["a", "b", "c", "d"], [[np.float64(0.119), np.int64(7), xlsx.Pct(np.float64(0.5)), np.float64("nan")]])]))
+    assert rows[1] == ["0.119", "7", "0.5"]

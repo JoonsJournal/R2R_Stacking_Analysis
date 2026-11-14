@@ -39,6 +39,10 @@ INDICES = (("tilt", "tilt_um_per_layer", 100.0, False, "tilt_um_per_100", "Tilt"
            ("bsi", "bsi", 1.0, False, None, "BSI"),
            ("parity_offset_error", "parity_offset_error_um", 1.0, False, "parity_offset_um", None),
            ("변 휨 (Edge bow)", "edge_bow_um", 1.0, True, None, None))
+UNITS = {"tilt": "µm/100층", "bow": "µm", "zigzag": "µm/100층", "scale_profile": "µm", "twist": "µm/100층", "s_shape": "µm",
+         "periodicity": "µm", "envelope_index": "µm", "overlap_loss": "µm", "bsi": "점수", "parity_offset_error": "µm",
+         "변 휨 (Edge bow)": "µm"}
+METRIC_KO = {"tilt_md": "경사 MD", "tilt_cd": "경사 CD", "scale": "간격", "twist": "비틀림", "zigzag": "엇갈림", "jitter": "흔들림"}
 LAYER_BANDS = ((0, 100), (100, 200), (200, 400), (400, 600), (600, 10**9))
 PATTERNS = ("translation", "scale", "rotation", "single_cam", "mixed")
 PATTERN_KO = {"translation": "전체 이동", "scale": "간격", "rotation": "회전", "single_cam": "한 카메라", "mixed": "섞임"}
@@ -132,7 +136,7 @@ def dataset_rows(path: Path) -> list[list]:
             continue
         s = pd.to_numeric(ok[col], errors="coerce").dropna() * scale
         s = s.abs() if ab else s
-        name = labels.name(key)  # (the key itself when the dictionary has none)
+        name = f"{labels.name(key)} [{UNITS[key]}]"  # (the key itself when the dictionary has none)
         add("지수", f"{name} p50 · p90 · p95 · p99", *_q(s))
         if floor and floor in lab and len(s):
             add("지수", f"{name} 하한 {lab[floor]:g} 이상 몫", xlsx.Pct(float((s >= lab[floor]).mean())), int(len(s)))
@@ -141,13 +145,18 @@ def dataset_rows(path: Path) -> list[list]:
             add("지수", f"{name} 표시 한계 주의 {d['caution']:g} · 경고 {d['warning']:g} 넘는 몫",
                 xlsx.Pct(float((s > d["caution"]).mean())), xlsx.Pct(float((s > d["warning"]).mean())))
     # trend segments and events per bar, the pattern verdicts
-    seg = _parts(path, "bar_segments", ["uid", "class", "pattern"])
+    seg = _parts(path, "bar_segments", ["uid", "metric", "class", "pattern"])
     ev = _parts(path, "bar_events", ["uid", "kind", "pattern"])
     seg = seg[seg["uid"].isin(ok["uid"])] if len(seg) else seg
     ev = ev[ev["uid"].isin(ok["uid"])] if len(ev) else ev
     n_ok = max(1, len(ok))
     moving = seg[seg["class"].astype(str) != "flat"] if len(seg) else seg
     add("구간·사건", "bar 당 추세 구간 (움직인 구간) 평균 · bar 당 사건 평균", round(len(moving) / n_ok, 3), round(len(ev) / n_ok, 3))
+    add("구간·사건", "움직인 구간이 있는 bar 몫 · 사건이 있는 bar 몫",
+        xlsx.Pct(moving["uid"].nunique() / n_ok) if len(moving) else xlsx.Pct(0.0), xlsx.Pct(ev["uid"].nunique() / n_ok) if len(ev) else xlsx.Pct(0.0))
+    if len(moving):
+        mc = moving["metric"].astype(str).value_counts()
+        add("구간·사건", "bar 당 움직인 구간 " + " · ".join(METRIC_KO.values()), *[round(mc.get(m, 0) / n_ok, 3) for m in METRIC_KO])
     for nm, t in (("구간", moving), ("사건", ev)):
         if len(t):
             pc = t["pattern"].astype(str).value_counts()
@@ -187,9 +196,12 @@ def dataset_rows(path: Path) -> list[list]:
 HEAD = ["데이터셋", "구분", "항목", "값 1", "값 2", "값 3", "값 4", "값 5", "값 6"]
 
 
+READ_ME = ("(읽는 법)", "값 열", "항목 이름의 ' · ' 순서대로 값 1, 값 2, … — 몫은 %, [ ] 안은 단위. 데이터셋 열은 이름이 아닌 번호")
+
+
 def rows() -> list[list]:
     from .main import _dataset_files  # noqa: PLC0415 — the same listing as ①
-    out: list[list] = []
+    out: list[list] = [list(READ_ME)]
     from .store import store  # noqa: PLC0415
     for d, _ in _dataset_files():
         p = store.registry.path(str(d.get("id")))
