@@ -121,8 +121,11 @@ def _run(ids: list[str], names: dict[str, str]) -> None:
 
 # ---------------------------------------------------------------------- O7 대용량 가드
 
-LOAD_BYTES_PER_ROW = 3300  # measured (rc4 A): a company-scale day, 1.34 M layer rows → the load process peaks at ≈ 4.4 GB
-LOAD_SHARE = 0.4  # warn above this share of the free (else 60 % of the total) memory
+# measured (rc4, the load in equipment pieces): a company-scale day, 1.34 M layer rows → the load process peaks at
+# 1.5 … 2.0 GB (the fetched rows and their normalisation; the computation is held to one piece at a time)
+LOAD_BYTES_PER_ROW = 1500
+LOAD_BASE_BYTES = 200 * 2**20  # the process itself (Python, numpy, pandas, the pool)
+LOAD_SHARE = 0.5  # warn above half of the free (else 60 % of the total) memory
 
 
 def memory() -> dict:
@@ -156,10 +159,11 @@ def load_guard(rows: int) -> dict:
     """O7: the memory a load of `rows` layer rows needs (estimate) against the PC's; over LOAD_SHARE → warn and the
     number of parts to split the period into (E5b 범위 나누기)."""
     import math
-    est = int(rows) * LOAD_BYTES_PER_ROW
+    est = LOAD_BASE_BYTES + int(rows) * LOAD_BYTES_PER_ROW
     m = memory()
     base = m["avail_bytes"] or (m["total_bytes"] * 0.6 if m["total_bytes"] else None)
     if not base:
         return {"est_bytes": est, **m, "warn": False, "parts": 1}
     lim = base * LOAD_SHARE
     return {"est_bytes": est, **m, "warn": est > lim, "parts": max(1, math.ceil(est / lim)) if lim > 0 else 1}
+

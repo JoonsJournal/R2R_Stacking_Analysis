@@ -163,3 +163,24 @@ def test_the_server_keeps_a_few_equipments_layers(server, meta, monkeypatch):
     v = store.views[ds]
     assert v.data.lazy_path is not None and v.data.layer_disp.empty
     assert {k[0] for k in v.parts} <= {"EQB", "EQC"} and len({k[0] for k in v.parts}) <= 2
+
+
+def test_stream_ingest_same_as_whole(tmp_path, meta):
+    """rc4 memory: a new dataset computed in equipment pieces (each piece's layer tables written at once) is the
+    same dataset as the one computed whole."""
+    def raws():
+        return [*_series("EQA", "P1", 5), *_series("EQB", "P1", 4), *_series("EQC", "P2", 3)]
+    whole = dataset.ingest(dataset.empty("S", "stacker_fpvalue_v1", ds_id="w0"), raws(), meta, n_workers=1)
+    rs = raws()
+    st = dataset.ingest_stream(dataset.empty("S", "stacker_fpvalue_v1", ds_id="s0"), rs, meta, tmp_path / "spill",
+                               n_workers=1, piece_layers=1)
+    assert all(r is None for r in rs) and st.layers.empty and st.spill_dir is not None
+    dataset.save(whole, tmp_path)
+    dataset.save(st, tmp_path)
+    assert not (tmp_path / "spill" / "parts").exists()
+    a, b = dataset.load(tmp_path / "w0"), dataset.load(tmp_path / "s0")
+    for name in dataset.TABLES:
+        x, y = getattr(a, name), getattr(b, name)
+        if name == "segments" or len(x.columns):
+            pd.testing.assert_frame_equal(x.reset_index(drop=True), y.reset_index(drop=True), check_dtype=False)
+    assert sorted(p.name for p in (tmp_path / "s0" / "parts").iterdir()) == ["EQA", "EQB", "EQC"]

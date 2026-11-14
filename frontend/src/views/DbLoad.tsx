@@ -356,6 +356,12 @@ export default function DbLoad() {
             {pv.estimate ? ` · 예상 약 ${Math.max(1, Math.round(pv.estimate.expected_s))}초` : ''}
           </span>
         )}
+        {pv?.memory && (
+          <span className={`chip${pv.memory.warn ? ' warn' : ''}`} data-testid="mem-est"
+            title={`로드 프로세스가 쓸 메모리의 추정 (행 수 기준, 설비 묶음 단위 계산) · 이 PC ${pv.memory.avail_bytes ? `여유 ${mb(pv.memory.avail_bytes)}` : `전체 ${mb(pv.memory.total_bytes ?? 0)}`} — 여유의 절반을 넘으면 범위를 나누라고 알림`}>
+            예상 메모리 약 {mb(pv.memory.est_bytes)}
+          </span>
+        )}
         {pv?.reuse && (pv.reuse.held_rows > 0 || pv.reuse.cache_rows > 0) && (
           <span className="chip" data-testid="reuse-chip" title="추가 대상 데이터셋에 이미 있는 행과 서버 캐시의 행은 DB 에서 다시 받지 않음">
             이미 있음 {pv.reuse.held_rows.toLocaleString()} · 캐시 {pv.reuse.cache_rows.toLocaleString()} · DB 에서 {pv.reuse.db_rows.toLocaleString()}행,

@@ -6,6 +6,7 @@ atomically at stage 8, so a cancel or failure leaves the previous version active
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import gc
 import io as _io
@@ -424,13 +425,23 @@ def _gc_restore() -> None:
 def run(job: Job, activate: bool = True) -> None:
     """activate=False (a load in its own process, app/jobs/remote.py): save and make the summary tables here, the
     server opens the saved dataset afterwards."""
-    with no_full_gc():
+    # the full garbage collection is held only for a load in the server's own process (its pauses stop the
+    # screens' requests); a load in its own process collects as usual — what a piece left behind is given back
+    with no_full_gc() if activate else contextlib.nullcontext():
         meta = store.load_meta()
         reg = store.registry
-        raws = db_source(job) if job.source == "db" else file_source(job)
-        fmts = sorted({r.fmt for r in raws})
-        common(job, raws, fmts, meta, reg, activate)
-        del raws
+        try:
+            raws = db_source(job) if job.source == "db" else file_source(job)
+            fmts = sorted({r.fmt for r in raws})
+            common(job, raws, fmts, meta, reg, activate)
+            del raws
+        finally:
+            f = job.db.pop("db_rows_file", None) if isinstance(job.db, dict) else None
+            if f:  # a load that stopped before its save: no staging file left behind
+                Path(f).unlink(missing_ok=True)
+            d = job.db.pop("spill_dir", None) if isinstance(job.db, dict) else None
+            if d:
+                shutil.rmtree(d, ignore_errors=True)
 
 
 def db_source(job: Job) -> list[formats.RawFile]:
@@ -532,15 +543,17 @@ def db_source(job: Job) -> list[formats.RawFile]:
         job.log("info", f"조회 {n_rows:,}행 = 캐시 {cst['cache_rows']:,}행 + DB {cst['db_rows']:,}행{kept} · "
                         f"{(job.transfer or {}).get('method', '') or '캐시만'}")
     else:
-        rows = []
+        frames = []
         names = [k for k, _ in query.select_columns(site)]
         for fs in subs:  # the period, or the parts the dataset lacks (same plan: the Time condition narrows the read)
-            names, r1 = fetch.fetch(sp, site, fs, pv, progress=prog, cancelled=job.token, n_equips_all=n_all)
-            rows += r1
-        site_stats.record_load(site.id, len(rows), time.perf_counter() - t_fetch, sp.login_ms)  # next estimates
-        new_rows = stitch.rows_frame(names, rows)
-        n_rows = len(rows)
-        job.log("info", f"조회 {len(rows):,}행 · {(job.transfer or {}).get('method', '')}")
+            # rc4: each page a frame as it arrives — the rows of a day are never held as Python tuples (≈ 2 GB)
+            names, fr = fetch.fetch(sp, site, fs, pv, progress=prog, cancelled=job.token, n_equips_all=n_all, as_frame=True)
+            frames.append(fr)
+        new_rows = pd.concat(frames, ignore_index=True) if len(frames) > 1 else frames[0] if frames else stitch.rows_frame(names, [])
+        del frames
+        n_rows = len(new_rows)
+        site_stats.record_load(site.id, n_rows, time.perf_counter() - t_fetch, sp.login_ms)  # next estimates
+        job.log("info", f"조회 {n_rows:,}행 · {(job.transfer or {}).get('method', '')}")
     if n_rows == 0 and f.t_to >= timing.site_now(site.tz).replace(tzinfo=None) - cache_lag():
         from barshape.dbsource import waitcause
         lag = waitcause.classify("done", 0, None, {}, rows=0, recent=True)
@@ -557,7 +570,11 @@ def db_source(job: Job) -> list[formats.RawFile]:
     if held is not None and len(work) > len(new_rows):
         job.log("info", f"이어 붙이기: 데이터셋에 있던 같은 bar 의 {len(work) - len(new_rows):,}행과 합쳐 정규화")
     job.db["db_rows"] = pd.concat([rest, work], ignore_index=True) if held is not None else work
+    del new_rows, held, rest
     raws, rep = normalize.normalize(names, work, site.id, f, tz=site.tz)
+    del work
+    gc.collect()
+    _spill_db_rows(job)  # rc4: written now, moved in at save — not held through the computation
     from .. import catalog
     seen = {(r.equip, r.product): r.time.max() for r in raws}
     catalog.remember(site.id, [(e, m, str(t)[:19]) for (e, m), t in seen.items()], "로드")  # the ① lists remember them
@@ -575,6 +592,21 @@ def db_source(job: Job) -> list[formats.RawFile]:
             job.log("warn", w, r.source)
     job.step(1)
     return raws
+
+
+def _spill_db_rows(job: Job) -> None:
+    """The DB rows of the load (stitched into the dataset as db_rows.parquet) written to a staging file next to the
+    datasets and dropped from memory (a company-scale day: ≈ 0.5 GB the computation does not need)."""
+    df = job.db.get("db_rows")
+    if df is None or not len(df):
+        return
+    import uuid
+    stage = Path(store.settings.datasets_dir) / ".staging"
+    stage.mkdir(parents=True, exist_ok=True)
+    f = stage / f"db_rows-{job.id}-{uuid.uuid4().hex[:6]}.parquet"
+    dataset._for_parquet(df).to_parquet(f, index=False)
+    job.db["db_rows"] = None
+    job.db["db_rows_file"] = str(f)
 
 
 def file_source(job: Job) -> list[formats.RawFile]:
@@ -737,13 +769,32 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
             job.enter("group", 1)
             job.step(0, current="롤 추정 · 층수 일관성 · epoch · R1")
 
-        new = dataset.ingest(base, res.accepted, meta, remove_hashes=res.replace_hashes,
-                             n_workers=store.settings.n_workers, progress=prog, stage=stage,
-                             cancelled=lambda: job.cancel)
+        if job.source == "db" and not base.info.get("files") and not res.replace_hashes and len(targets) == 1:
+            # rc4 memory: a new DB dataset is computed in equipment pieces, each piece's layer tables written at
+            # once (the day's layer tables are never held); the normalised files are released as they are done
+            acc, res.accepted = res.accepted, [_Done(r.content_hash) for r in res.accepted]
+            job.raws.clear()
+            raws.clear()
+            cand = None  # noqa: F841 — (the dedup loop's last list)
+            spill = Path(store.settings.datasets_dir) / ".staging" / f"stream-{job.id}-{uuid.uuid4().hex[:6]}"
+            job.db["spill_dir"] = str(spill)
+            new = dataset.ingest_stream(base, acc, meta, spill, n_workers=store.settings.n_workers, progress=prog,
+                                        stage=stage, cancelled=lambda: job.cancel)
+            del acc
+        else:
+            new = dataset.ingest(base, res.accepted, meta, remove_hashes=res.replace_hashes,
+                                 n_workers=store.settings.n_workers, progress=prog, stage=stage,
+                                 cancelled=lambda: job.cancel)
         results.append((base, res, new, True))
     if job.stage == "compute":
         job.enter("group", 1)
     job.log("info", f"신규 파일 {total_new}개 계산")
+    if job.source == "db":  # rc4 memory: the normalised files are in the new dataset now (no conflict choice for DB loads)
+        job.raws.clear()
+        raws.clear()
+        cand = None  # noqa: F841 — (the dedup loop's last list)
+        for _, res in targets:
+            res.accepted = [r if isinstance(r, _Done) else _Done(r.content_hash) for r in res.accepted]
 
     # 8) save + activate + pre-aggregate
     job.enter("save", len(results))
@@ -758,10 +809,13 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
             if job.source == "db":
                 new.info.update(source="db", site=job.db["site"], tz=job.db.get("tz"))
                 dataset.mark_reload(new)
-                new.db_rows = job.db.get("db_rows", new.db_rows)
+                if job.db.get("db_rows_file"):
+                    new.db_rows, new.db_rows_file = new.db_rows.iloc[0:0], job.db.pop("db_rows_file")
+                else:
+                    new.db_rows = job.db.get("db_rows", new.db_rows)
                 # 마진율 재현 per segment (the analysis core's values next to the DB's, after the restart split)
                 fresh = set(new.bar_features.uid) - set(base.bar_features.uid) if len(base.bar_features) else set(new.bar_features.uid)
-                mg = dataset.margin_summary(new, sorted(fresh) or None)
+                mg = new.spill_margin if new.spill_dir is not None else dataset.margin_summary(new, sorted(fresh) or None)
                 (job.db.setdefault("report", {}))["margin"] = mg
                 if mg:
                     job.log("info", f"마진율 재현(회사 공식, 세그먼트 단위): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
@@ -788,8 +842,8 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
         from .. import summary  # noqa: PLC0415
         p = reg.path(main_ds.info["id"])
         job.db["main_ds"] = main_ds.info["id"]
-        if not activate and (p / "dataset.json").exists():  # in the load's own process: make the tables here
-            took = summary.build_at(str(p))
+        if not activate and (p / "dataset.json").exists():  # in the load's own process: the server makes the tables
+            took = None  # after this process ends (rc4 memory: never the load's tables and the dataset read again at once)
         else:
             # PLAN P2: the server keeps the bar tables only — the layer tables stay on disk (storage 3, just saved)
             v = store.activate(dataset.load(p, lazy=True) if (p / "dataset.json").exists() else main_ds)
@@ -804,6 +858,14 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
     if main_ds is not None:
         record_load(reg.path(main_ds.info["id"]), job)
     job.step(1)
+
+
+class _Done:
+    """What is kept of an accepted raw file once computed (its identity)."""
+    __slots__ = ("content_hash",)
+
+    def __init__(self, h: str) -> None:
+        self.content_hash = h
 
 
 LOADS_KEPT = 50  # per dataset, in <dataset>/loads.json

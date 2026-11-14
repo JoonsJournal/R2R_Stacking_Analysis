@@ -11,6 +11,7 @@ The computed tables are rebuilt from segments + layers whenever the cache key ch
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
 import os
@@ -487,12 +488,17 @@ class Data:
     epoch_table: pd.DataFrame = field(default_factory=pd.DataFrame)
     rolls_override: dict = field(default_factory=dict)  # rolls_override.json (manual roll corrections)
     db_rows: pd.DataFrame = field(default_factory=pd.DataFrame)  # DB source: the rows the bars were built from (stitch)
+    db_rows_file: str | None = None  # rc4: those rows already written (a parquet of _for_parquet) — moved in by save
     # PLAN T1 · B1 (approval 1): the trend segments and events of every bar, stored at load (barshape.segments_trend)
     bar_segments: pd.DataFrame = field(default_factory=pd.DataFrame)
     bar_events: pd.DataFrame = field(default_factory=pd.DataFrame)
     # storage 3 read lazily (load(lazy=True), the server): the PARTED tables stay on disk, read per equipment with
     # read_part(); never saved from this object (save refuses it)
     lazy_path: Path | None = None
+    # ingest_stream (rc4 memory): the layer tables already written per equipment there (moved in by save) and the
+    # 마진율 재현 summary made on the way (margin_summary needs the layer tables)
+    spill_dir: Path | None = None
+    spill_margin: dict | None = None
 
     @property
     def fmt(self) -> str:
@@ -679,6 +685,179 @@ def ingest(data: Data, raws: list[formats.RawFile], meta: io.Meta, remove_hashes
     return new
 
 
+STREAM_TABLES = ("layers", "layer_disp")
+
+
+def _margin_errors(ld: pd.DataFrame, lt: pd.DataFrame) -> tuple[list, list, set]:
+    """margin_summary's per-layer errors of one piece (|ours − DB| point rates, MARGIN) and the uids it covered."""
+    if ld is None or ld.empty or "l_calc1" not in ld or "l_margin1" not in lt:
+        return [], [], set()
+    m = ld.merge(lt.drop(columns=[c for c in ("grade",) if c in lt]), on=["uid", "layer_idx"], how="inner", suffixes=("", "_db"))
+    errs, merr = [], []
+    for i in range(1, 7):
+        for lw in ("l", "w"):
+            a, b = f"{lw}_calc{i}", f"{lw}_margin{i}"
+            if a in m and b in m:
+                errs.append((pd.to_numeric(m[a], errors="coerce") - pd.to_numeric(m[b], errors="coerce")).abs().dropna().to_numpy(float))
+    if "margin" in m and "margin_calc" in m:
+        dm, cm = pd.to_numeric(m["margin"], errors="coerce"), pd.to_numeric(m["margin_calc"], errors="coerce")
+        ok = dm.notna() & cm.notna()
+        merr.append((cm[ok].round() - dm[ok]).abs().to_numpy(float))
+    return errs, merr, set(m["uid"].unique())
+
+
+def _write_piece(df: pd.DataFrame, eq: pd.Series, root: Path, name: str, offset: int) -> None:
+    """The rows of one piece written per equipment (each equipment is in one piece only); _row = offset + place."""
+    eq = eq.reset_index(drop=True)
+    plan = _parquet_plan(df)
+    for e, idx in eq.groupby(eq.fillna("\x00"), sort=True).indices.items():
+        d = root / PARTS / _part_dir(None if e == "\x00" else e)
+        d.mkdir(parents=True, exist_ok=True)
+        part = _for_parquet(df.iloc[idx], plan).reset_index(drop=True)
+        part[ROW] = (idx + offset).astype(np.int64)
+        part.to_parquet(d / f"{name}.parquet", index=False)
+
+
+def ingest_stream(data: Data, raws: list, meta: io.Meta, spill: Path, n_workers: int | None = None,
+                  progress: Callable | None = None, stage: Callable | None = None,
+                  cancelled: Callable[[], bool] | None = None, piece_layers: int | None = None) -> Data:
+    """ingest() of a new (empty) dataset in equipment pieces (rc4 memory): each piece is split, computed and its
+    layer tables (layers, layer_disp) written to `spill`/parts at once — the whole day's layer tables are never in
+    memory. `raws` is consumed (its entries set to None as their piece is done). The result carries the parts
+    folder (Data.spill_dir) that save() moves in; its bar-level tables are the same as ingest()'s."""
+    from . import margin as margin_mod
+    from . import segments as segmod
+
+    if len(data.segments) or not data.bar_features.empty:
+        raise ValueError("ingest_stream: an empty dataset only")
+    spill = Path(spill)
+    spec = formats.formats()[data.fmt]
+    policy, min_layers = spec.get("restart_policy", "last_valid"), int(spec.get("min_segment_layers", 20))
+    fallback = spec.get("nominal_fallback", "default")
+    piece_layers = int(piece_layers or loader_settings().get("stream_layers", 200_000))
+    nw = loader_settings()["n_workers"] if n_workers is None else n_workers
+    # equipment pieces of ≈ piece_layers layers, in the raws' order of first appearance
+    by_eq: dict = {}
+    for i, r in enumerate(raws):
+        by_eq.setdefault(r.equip, []).append(i)
+    pieces, cur, n_cur = [], [], 0
+    for idx in by_eq.values():
+        cur += idx
+        n_cur += sum(len(raws[i].layer) for i in idx)
+        if n_cur >= piece_layers:
+            pieces.append(cur)
+            cur, n_cur = [], 0
+    if cur:
+        pieces.append(cur)
+    n_total, n_done = len(raws), 0
+    seg_rows, files, rows = [], [], []
+    errs, merr, m_uids = [], [], set()
+    offset = dict.fromkeys(STREAM_TABLES, 0)
+    ld_cols: list[str] | None = None
+    for piece in pieces:
+        new_segs, lay_frames, p_rows = [], [], []
+        for i in piece:
+            raw = raws[i]
+            if raw.fmt != data.fmt:
+                raise ValueError(f"format mismatch: {raw.fmt} into {data.fmt} dataset")
+            ident = "|".join(str(x) for x in raw.identity)
+            rm = {"identity": ident, "channels": raw.channels, "active": raw.active, "encoding": raw.encoding,
+                  "time_format": raw.time_format}
+            for seg in segmod.split(raw, policy, min_layers):
+                new_segs.append((seg, raw.channels, raw.active))
+                p_rows.append(segment_row(seg, rm))
+                lay_frames.append(_layer_rows(seg, raw.channels))
+            files.append({"name": raw.name, "source": raw.source, "content_hash": raw.content_hash, "identity": ident,
+                          "n_rows": int(len(raw.layer)), "encoding": raw.encoding, "time_format": raw.time_format,
+                          "active_fp": raw.active, "warnings": raw.warnings})
+            raws[i] = None
+        del raw
+        jobs = [(seg, ch, act, resolve(meta.nominals, seg.product, fallback)) for seg, ch, act in new_segs]
+        del new_segs
+        base_done = n_done
+
+        def prog(i, n, label, _b=base_done, _n=len(piece)):
+            if progress:
+                progress(min(n_total, _b + round(i / max(n, 1) * _n)), n_total, label)
+        results = analyze_all(jobs, nw, prog, cancelled)
+        del jobs
+        n_done += len(piece)
+        rows += [r for r, _ in results]
+        seg_rows += p_rows
+        eq_of = {r["uid"]: r["equip_id"] for r in p_rows}
+        lt = pd.concat(lay_frames, ignore_index=True) if lay_frames else pd.DataFrame()
+        del lay_frames
+        lds = [x for _, x in results if x is not None]
+        del results
+        ld = pd.concat(lds, ignore_index=True) if lds else pd.DataFrame()
+        del lds
+        a, b, u = _margin_errors(ld, lt)
+        errs += a
+        merr += b
+        m_uids |= u
+        for name, df in (("layers", lt), ("layer_disp", ld)):
+            if len(df):
+                if name == "layer_disp":
+                    df = df.drop(columns=[c for c in ("equip_id", "bar_id") if c in df])
+                    ld_cols = ld_cols or list(df.columns)
+                _write_piece(df, df["uid"].map(eq_of), spill, name, offset[name])
+                offset[name] += len(df)
+        del lt, ld, df
+        gc.collect()  # the piece's frames and segments (cycles included) given back before the next piece
+        if cancelled and cancelled():
+            raise InterruptedError
+    segs_df = pd.DataFrame(seg_rows, columns=SEG_COLUMNS).infer_objects()
+    info = {**data.info, "files": files, "updated": datetime.now().isoformat(timespec="seconds")}
+    new = Data(info, segs_df, pd.DataFrame(), rolls_override=dict(data.rolls_override), db_rows=data.db_rows)
+    segs_new, evs_new = _trend_tables(rows)
+    feat = pd.DataFrame(rows)
+    feat = segs_df.set_index("uid").loc[feat["uid"]].reset_index().merge(feat, on="uid") if len(feat) else feat
+    for c, default in (("shape_label", "unusable"), ("shape_kinds", ""), ("weak_kinds", ""), ("bsi", np.nan),
+                       ("n_outlier_layers", 0), ("n_missing_layers", 0)):
+        if len(feat) and c not in feat:
+            feat[c] = default
+    if len(feat):
+        unusable = ~feat["usable"].astype(bool)
+        feat.loc[unusable, "shape_label"] = "unusable"
+        feat.loc[unusable, ["shape_kinds", "weak_kinds"]] = ""
+    if stage:
+        stage("group")
+    new.bar_segments, new.bar_events = segs_new, evs_new
+    if len(feat):
+        new.bar_features, new.epoch_table = group(feat, meta, None, None, new.rolls_override)
+    else:
+        new.bar_features, new.epoch_table = feat, pd.DataFrame()
+    # layer_disp carries the grouped equip_id · bar_id in front (as ingest): each equipment's part rewritten
+    if ld_cols is not None and len(new.bar_features):
+        ids = new.bar_features.set_index("uid")[["equip_id", "bar_id"]]
+        front = ["equip_id", "bar_id", "uid"]
+        for f in sorted((spill / PARTS).glob("*/layer_disp.parquet")):
+            p = pd.read_parquet(f).join(ids, on="uid")
+            p[front + [c for c in p.columns if c not in front]].to_parquet(f, index=False)
+    bf = new.bar_features
+    if errs or merr:
+        bm = bf[bf.uid.isin(m_uids)] if len(bf) else bf
+        gm = int(bm["margin_grade_match"].fillna(0).sum()) if "margin_grade_match" in bm else 0
+        ng = int(bm["margin_n_grade"].fillna(0).sum()) if "margin_n_grade" in bm else 0
+        mg = margin_mod.summary(errs, gm, ng, merr)
+        if mg is not None and "margin_auto" in bm:
+            mg["auto_bars"] = int(bm["margin_auto"].fillna(False).astype(bool).sum())
+    else:
+        mg = None
+    new.spill_dir, new.spill_margin = spill, mg
+    new.info["cache_key"] = engine_key(meta, data.fmt)
+    new.info["engine_version"] = __version__
+    new.info["schema_version"] = SCHEMA_VERSION
+    mark_reload(new)
+    new.info["n_bars"] = int((bf["status"] == "valid").sum()) if len(bf) else 0
+    if len(bf) and bf["start_time"].notna().any():
+        st = pd.to_datetime(bf["start_time"])
+        new.info["period"] = [st.min().isoformat(), st.max().isoformat()]
+    else:
+        new.info["period"] = None
+    return new
+
+
 SEG_TABLE_JSON = ("cam_vectors", "pattern_top2")
 EVT_TABLE_JSON = ("comp_change", "cam_change", "pattern_top2")
 
@@ -737,17 +916,23 @@ def save_info(path: Path, info: dict) -> None:
 
 
 def _write_parts(data: Data, df: pd.DataFrame, tmp: Path, name: str) -> None:
-    out = _for_parquet(df).reset_index(drop=True)
-    out[ROW] = np.arange(len(out), dtype=np.int64)
-    if not len(out):  # no rows: the columns are kept
+    """One parquet per equipment — each part converted on its own (rc4: never a converted copy of the whole table:
+    a company-scale day's layer tables are ≈ 1 GB)."""
+    if not len(df):  # no rows: the columns are kept
+        out = _for_parquet(df).reset_index(drop=True)
+        out[ROW] = np.arange(0, dtype=np.int64)
         (tmp / PARTS / "_empty").mkdir(parents=True, exist_ok=True)
         out.to_parquet(tmp / PARTS / "_empty" / f"{name}.parquet", index=False)
         return
     eq = _equip_of_rows(data, df).reset_index(drop=True)
+    plan = _parquet_plan(df)  # the same column types in every part
     for e, idx in eq.groupby(eq.fillna("\x00"), sort=True).indices.items():
         d = tmp / PARTS / _part_dir(None if e == "\x00" else e)
         d.mkdir(parents=True, exist_ok=True)
-        out.iloc[idx].to_parquet(d / f"{name}.parquet", index=False)
+        part = _for_parquet(df.iloc[idx], plan).reset_index(drop=True)
+        part[ROW] = idx.astype(np.int64)  # the row's place in the whole table (as before)
+        part.to_parquet(d / f"{name}.parquet", index=False)
+        del part
 
 
 class StorageMismatch(RuntimeError):
@@ -769,20 +954,36 @@ def _verify(data: Data, tmp: Path) -> None:
             raise StorageMismatch(f"{name}: {str(e).splitlines()[0]}") from None
 
 
-def _for_parquet(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.copy()
+def _parquet_plan(df: pd.DataFrame) -> dict[str, str]:
+    """How each object column is written (decided on the whole table once): bool · num · time · str."""
+    plan = {}
     for c in df.columns:
         if df[c].dtype == object:
             vals = df[c].dropna()
             if len(vals) and not all(isinstance(v, str) for v in vals):
                 if all(isinstance(v, (bool, np.bool_)) for v in vals):
-                    df[c] = df[c].astype("boolean")
+                    plan[c] = "bool"
                 elif all(isinstance(v, (int, float, np.number)) and not isinstance(v, bool) for v in vals):
-                    df[c] = pd.to_numeric(df[c], errors="coerce")
+                    plan[c] = "num"
                 elif all(isinstance(v, (datetime, pd.Timestamp)) for v in vals):
-                    df[c] = pd.to_datetime(df[c])
+                    plan[c] = "time"
                 else:
-                    df[c] = df[c].map(lambda v: None if v is None else str(v))
+                    plan[c] = "str"
+    return plan
+
+
+def _for_parquet(df: pd.DataFrame, plan: dict[str, str] | None = None) -> pd.DataFrame:
+    plan = _parquet_plan(df) if plan is None else plan
+    df = df.copy()
+    for c, k in plan.items():
+        if k == "bool":
+            df[c] = df[c].astype("boolean")
+        elif k == "num":
+            df[c] = pd.to_numeric(df[c], errors="coerce")
+        elif k == "time":
+            df[c] = pd.to_datetime(df[c])
+        else:
+            df[c] = df[c].map(lambda v: None if v is None else str(v))
     return df
 
 
@@ -803,14 +1004,23 @@ def save(data: Data, root: Path, verify: bool = False) -> Path:
     tmp.mkdir()
     data.info["storage"] = STORAGE
     try:
+        spilled = ()
+        if data.spill_dir is not None and (Path(data.spill_dir) / PARTS).exists():
+            shutil.move(str(Path(data.spill_dir) / PARTS), tmp / PARTS)
+            spilled = STREAM_TABLES
+        if data.db_rows_file and Path(data.db_rows_file).exists():
+            spilled = (*spilled, "db_rows")  # the file written after the normalisation is the table (moved in below)
         for name in TABLES:
             df = getattr(data, name)
-            if df is None or not len(df.columns):
+            if name in spilled or df is None or not len(df.columns):
                 continue
             if name in PARTED:
                 _write_parts(data, df, tmp, name)
             else:
                 _for_parquet(df).to_parquet(tmp / f"{name}.parquet", index=False)
+        if data.db_rows_file and Path(data.db_rows_file).exists():
+            shutil.move(data.db_rows_file, tmp / "db_rows.parquet")  # written once after the normalisation (rc4)
+            data.db_rows_file = None
         if verify:
             _verify(data, tmp)
     except Exception:

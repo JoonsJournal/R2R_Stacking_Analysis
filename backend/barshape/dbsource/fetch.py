@@ -73,9 +73,11 @@ def split(lo: int, hi: int, k: int) -> list[tuple[int, int]]:
 
 def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None = None,
           progress: Callable[[Progress], None] | None = None, cancelled: Callable[[], bool] | None = None,
-          connections: int | None = None, n_equips_all: int | None = None) -> tuple[list[str], list[tuple]]:
+          connections: int | None = None, n_equips_all: int | None = None, as_frame: bool = False):
     """(logical column names, rows in index order). `src` = a SitePool (pooled connections, parallel,
-    retries) or one cursor (single connection, no retry). InterruptedError on cancel."""
+    retries) or one cursor (single connection, no retry). InterruptedError on cancel. as_frame: each page made a
+    frame as it arrives (stitch.rows_frame's conversion) and the rows returned as one frame — the tuples of a
+    company-scale day (≈ 2 GB of Python objects) are never held together (rc4 load memory)."""
     names = [k for k, _ in query.select_columns(site)]
     per_row = query.row_bytes(site)
     chunk = int(chunk or site.chunk_rows or CHUNK_ROWS)
@@ -98,7 +100,7 @@ def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None
 
     def pages(cur_ctx, make_sql, parts_total: int) -> list[tuple]:
         """Key-set pages of one part; a failing page is retried on a fresh connection (pool)."""
-        out: list[tuple] = []
+        out: list = []
         last = None
         hold = getattr(cancelled, "hold", None)  # E5b: a paused load waits here, between pages, holding no connection
         while True:
@@ -126,13 +128,19 @@ def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None
                     time.sleep(0.2 * (attempt + 1))
             if not page:
                 return out
-            out.extend(page)
+            n_page = len(page)
             last = page[-1][idx_col]
+            if as_frame:
+                from .stitch import _frame
+                out.append(_frame(names, page, None))
+                del page
+            else:
+                out.extend(page)
             with lock:
-                state["rows"] += len(page)
+                state["rows"] += n_page
                 state["pages"] = state.get("pages", 0) + 1
             report(parts_total)
-            if len(page) < chunk:
+            if n_page < chunk:
                 return out
 
     if pooled:
@@ -172,6 +180,22 @@ def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None
             results.append(j())
             with lock:
                 state["done"] += 1
+    if as_frame:
+        import pandas as pd
+
+        from .stitch import rows_frame
+        frames = [fr for part in results for fr in part]
+        # a decimal column all-NULL in some page comes as object there: numeric wherever any page made it numeric
+        num = {c for fr in frames for c in fr.columns if fr[c].dtype.kind == "f"}
+        df = pd.concat(frames, ignore_index=True) if frames else rows_frame(names, [])
+        for c in num:
+            if df[c].dtype == object:
+                df[c] = pd.to_numeric(df[c], errors="coerce").astype("float64")
+        del frames, results
+        if method != "range" and len(df):
+            df = df.sort_values("index", kind="stable", ignore_index=True)
+        report(len(jobs))
+        return names, df
     out = [r for part in results for r in part]
     if method != "range":
         out.sort(key=lambda r: r[idx_col])

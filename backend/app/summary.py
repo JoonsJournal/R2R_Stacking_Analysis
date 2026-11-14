@@ -50,10 +50,13 @@ def signature(info: dict) -> dict:
 
 # ---------------------------------------------------------------- make (worker process)
 
-def make(data: dataset.Data) -> dict[str, pd.DataFrame]:
-    """The three tables of a dataset in memory (the analysis core's functions on all of its layers)."""
+def make(data: dataset.Data, parts: tuple[pd.DataFrame, dict] | None = None) -> dict[str, pd.DataFrame]:
+    """The three tables of a dataset in memory (the analysis core's functions on all of its layers); `parts` = the
+    bar quality and bands already made part by part (_per_part)."""
     v = View(data=data)  # no per-bar layer split: the tables are made from the frames
     with store.using(v):
+        if parts is not None:
+            v.agg[("quality-bars", store.key)], v.agg[("quality-bands", store.key)] = parts
         q = quality.bar_quality()  # computed from the layers (no summary yet)
         bands = quality.bar_bands()
         from . import aggregate  # noqa: PLC0415
@@ -96,11 +99,36 @@ def write(path: Path, info: dict, tables: dict[str, pd.DataFrame], seconds: floa
     tmp.replace(path / META)  # last: the tables are complete when this matches
 
 
+def _per_part(data: dataset.Data) -> tuple[pd.DataFrame, dict]:
+    """bar_quality and bar_bands of a lazily read dataset, one equipment's layer tables at a time (rc4 memory: a
+    company-scale day is never read whole) — the same per-bar functions, so the same values."""
+    qs, bands = [], {}
+    for d in sorted((Path(data.lazy_path) / dataset.PARTS).iterdir()):
+        if not (d / "layer_disp.parquet").exists():
+            continue
+        ld = pd.read_parquet(d / "layer_disp.parquet")
+        lt = pd.read_parquet(d / "layers.parquet") if (d / "layers.parquet").exists() else None
+        t = quality.bar_quality_table(ld)
+        if len(t):
+            t["final_margin"] = quality.final_margins(ld, lt).reindex(t.index)
+            qs.append(t)
+        bands.update(quality.layer_bands(ld, lt))
+        del ld, lt
+    q = pd.concat(qs) if qs else pd.DataFrame(columns=[*BAR_COLS, "score"])
+    return q, bands
+
+
 def build_at(path: str) -> float:
     """Worker process entry: read the saved dataset, make and write its summary tables; seconds taken."""
     t = time.perf_counter()
-    data = dataset.load(Path(path))
-    tables = make(data)
+    p = Path(path)
+    info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
+    if info.get("storage") == dataset.STORAGE:  # storage 3: the bar tables only, the layer tables part by part
+        data = dataset.load(p, lazy=True)
+        tables = make(data, _per_part(data))
+    else:
+        data = dataset.load(p)
+        tables = make(data)
     write(Path(path), data.info, tables, time.perf_counter() - t)
     return time.perf_counter() - t
 
@@ -128,6 +156,7 @@ def read(path: Path, info: dict) -> dict | None:
 
 _POOL: ProcessPoolExecutor | None = None
 _POOL_LOCK = threading.Lock()
+_RUN_LOCK = threading.Lock()
 
 
 def _pool() -> ProcessPoolExecutor:
@@ -202,29 +231,42 @@ def ready(path: Path, meta) -> bool:
             and {k: meta_s.get(k) for k in signature(info)} == signature(info))
 
 
+def _in_worker(fn, *args):
+    """fn(*args) in the worker process (waits for it, at most PREPARE_TIMEOUT_S). The worker leaves when it is done
+    (rc4 memory: a day's tables took ≈ 1 GB that an idle process would keep from the PC) — the next call starts a
+    new one (≈ 1 s). One more try in a new worker when it died."""
+    with _RUN_LOCK:  # one preparation at a time, as with the one-worker pool before
+        for attempt in (0, 1):
+            try:
+                return _pool().submit(fn, *args).result(timeout=PREPARE_TIMEOUT_S)
+            except BrokenProcessPool:
+                _reset_pool()
+                if attempt:
+                    raise
+            except TimeoutError:
+                _reset_pool()
+                raise
+            finally:
+                _close_pool()
+
+
+def _close_pool() -> None:
+    global _POOL
+    with _POOL_LOCK:
+        ex, _POOL = _POOL, None
+    if ex is not None:
+        ex.shutdown(wait=False)
+
+
 def prepare(path: Path, meta_dir: Path, n_workers: int | None) -> dict:
-    """prepare_at in the worker process (waits for it, at most PREPARE_TIMEOUT_S: then the worker is replaced and
-    the caller opens the dataset the old way)."""
-    try:
-        return _pool().submit(prepare_at, str(path), str(meta_dir), n_workers).result(timeout=PREPARE_TIMEOUT_S)
-    except BrokenProcessPool:
-        _reset_pool()
-        return _pool().submit(prepare_at, str(path), str(meta_dir), n_workers).result(timeout=PREPARE_TIMEOUT_S)
-    except TimeoutError:
-        _reset_pool()
-        raise
+    """prepare_at in the worker process (at most PREPARE_TIMEOUT_S: then the worker is stopped and the caller opens
+    the dataset the old way)."""
+    return _in_worker(prepare_at, str(path), str(meta_dir), n_workers)
 
 
 def build(path: Path) -> float:
     """Make the tables of the saved dataset at `path` in the worker process (waits for it)."""
-    try:
-        return _pool().submit(build_at, str(path)).result(timeout=PREPARE_TIMEOUT_S)
-    except BrokenProcessPool:  # the worker died: one more try in a new one
-        _reset_pool()
-        return _pool().submit(build_at, str(path)).result(timeout=PREPARE_TIMEOUT_S)
-    except TimeoutError:
-        _reset_pool()
-        raise
+    return _in_worker(build_at, str(path))
 
 
 def ensure(view: View, path: Path | None) -> float | None:

@@ -133,7 +133,19 @@ def run_remote(job, abandoned=lambda: False) -> str:
             job.error, job.error_info = end.get("error"), end.get("error_info")
         raise RemoteFailed(end.get("error") or "실패")
     if end["status"] == "done" and job.db.get("main_ds"):
+        with job.lock:  # rc4: the summary tables are made here, after the load's process has ended (its memory free)
+            job.stage = "prepare"
+            job.stage_state["prepare"] = "running"
+            job.stage_state["done"] = "pending"
+        t = time.perf_counter()
         _open(job)
+        took = time.perf_counter() - t
+        with job.lock:
+            job.stage_state["prepare"] = "done"
+            job.stage_s["prepare"] = round(took, 2)
+            job.stage = "done"
+            job.stage_state["done"] = "done"
+        job.log("info", f"화면 준비(요약 표) {took:.1f}초 — 로드 완료 후 화면이 바로 열림")
     return end["status"]
 
 
