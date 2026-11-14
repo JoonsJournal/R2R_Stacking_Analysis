@@ -28,6 +28,8 @@ from .store import View, bar_detail, diff_dict, feature_dict, store
 async def lifespan(_: FastAPI):
     logs.setup()
     logs.LOG.info("API start %s", paths.info())
+    from .store import recover_leftovers
+    recover_leftovers(Path(store.settings.datasets_dir))  # a save cut by a stopped server (11/14 install check)
     store.startup()  # metadata only: a dataset is read on its first request (PLAN P0)
     from .accumulate import accumulator
     from .collector import collector

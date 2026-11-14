@@ -12,7 +12,10 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import shutil
 import threading
+import time
 from collections import OrderedDict
 from collections.abc import Mapping
 from contextlib import contextmanager
@@ -31,6 +34,57 @@ from . import paths
 ROOT = paths.ROOT
 LOG = logging.getLogger("r2r.api")
 MAX_VIEWS = 4
+
+
+LEFTOVER_AGE_S = 3600  # a save / conversion writes its folder well within this; older = left by a stopped server
+STAGING_AGE_S = 12 * 3600  # a load's staging files (its DB rows, its spilled pieces) live while it runs
+
+
+def recover_leftovers(root: Path, now: float | None = None) -> list[str]:
+    """At server start (item 3 of the 11/14 install check): what a server stopped in the middle of a save left in
+    the datasets folder (dataset.save writes ".<id>.tmp-*", swaps the folder through ".<id>.old-*").
+    - ".<id>.old-*" with no "<id>": the server stopped between the two renames — renamed back (the dataset is the
+      one before the save, which the next open converts again);
+    - ".<id>.tmp-*", ".<id>.old-*" (with "<id>") and ".staging/*" older than their age: removed (an unfinished
+      copy; a folder another server on the same shared folder is still writing is younger).
+    → what was done, one line each (logged)."""
+    root, now = Path(root), time.time() if now is None else now
+    out: list[str] = []
+    if not root.is_dir():
+        return out
+
+    def age(p: Path) -> float:
+        try:
+            return now - max([p.stat().st_mtime, *(f.stat().st_mtime for f in p.rglob("*"))])
+        except OSError:
+            return 0.0
+    for p in sorted(root.iterdir()):
+        m = re.fullmatch(r"\.(.+)\.(tmp|old)-[0-9a-f]{6}", p.name)
+        if not m or not p.is_dir():
+            continue
+        target = root / m.group(1)
+        try:
+            if m.group(2) == "old" and not target.exists() and (p / "dataset.json").exists():
+                p.rename(target)
+                out.append(f"되살림: {m.group(1)} (저장 도중 멈춘 서버가 남긴 이전 폴더)")
+            elif age(p) > LEFTOVER_AGE_S:
+                size = sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
+                shutil.rmtree(p)
+                out.append(f"지움: {p.name} ({size / 2**20:.0f} MB, 끝나지 않은 저장)")
+        except OSError as e:
+            out.append(f"정리 못 함: {p.name} ({e})")
+    st = root / ".staging"
+    if st.is_dir():
+        for p in st.iterdir():
+            if age(p) > STAGING_AGE_S:
+                try:
+                    shutil.rmtree(p) if p.is_dir() else p.unlink()
+                    out.append(f"지움: .staging/{p.name} (끝나지 않은 로드)")
+                except OSError as e:
+                    out.append(f"정리 못 함: .staging/{p.name} ({e})")
+    for line in out:
+        LOG.warning("datasets folder: %s", line)
+    return out
 
 
 @dataclass
