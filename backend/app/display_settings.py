@@ -108,7 +108,7 @@ def save(ov: dict, note: str | None = None) -> dict:
     p.write_text(json.dumps(ov, ensure_ascii=False, indent=1), encoding="utf-8")
     if changes:
         with _history_path().open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"at": datetime.now().isoformat(timespec="seconds"), "changes": changes, "note": note,
+            fh.write(json.dumps({"at": datetime.now().isoformat(timespec="milliseconds"), "changes": changes, "note": note,
                                  "previous": prev}, ensure_ascii=False) + "\n")
     return {"changes": changes}
 

@@ -77,8 +77,8 @@ export function DisplayPanel() {
       </div>
       {info.history.length > 0 && (
         <div style={{ marginTop: 6 }} data-testid="disp-history"><b>변경 이력</b>
-          {info.history.slice(0, 8).map((h) => (
-            <div key={h.at} className="row" style={{ gap: 6 }} data-testid="disp-history-row">
+          {info.history.slice(0, 8).map((h, i) => (
+            <div key={`${i}-${h.at}`} className="row" style={{ gap: 6 }} data-testid="disp-history-row">
               <span className="muted">{h.at.replace('T', ' ')}</span>
               <span>{h.changes.map((c) => `${c.path} ${c.old ?? '—'} → ${c.new ?? '—'}`).join(' · ')}{h.note ? ` (${h.note})` : ''}</span>
               <button type="button" className="btn sm" onClick={() => done(api.revertDisplaySettings(h.at))}>되돌리기</button>
