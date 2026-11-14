@@ -57,7 +57,8 @@ test('the real context and conclusion answer for a file bar (no baseline: too fe
   const problems = watch(page);
   await page.goto(`${BAR}?layer=20`);
   await expect(page.getByTestId('ctx-position')).toBeVisible();
-  await expect(page.getByTestId('card-tilt').getByTestId('card-usual')).toHaveCount(0);
+  const usual = page.getByTestId('card-tilt').getByTestId('card-usual'); // fix 24: 15 … 29 bars → faint "참고 n배", fewer → none
+  if (await usual.count()) { await expect(usual).toHaveAttribute('data-few', '1'); await expect(usual).toContainText('참고'); }
   await page.getByTestId('concl-open').click();
   await expect(page.getByTestId('concl-frag').first()).toBeVisible();
   expect(problems).toEqual([]);

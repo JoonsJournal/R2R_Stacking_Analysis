@@ -26,6 +26,12 @@ CASES = [
     ("baseline", {}, {"baseline": BASE}, "경사 이 설비 평소의 2.3배"),
     ("recurring", {}, {"recurring": [{"layer": 187, "signal": "scale", "kind": "step", "n_bars": 12, "n_roll": 16, "share": 0.75}]},
      "187층 간격 (Scale) 계단 — 이 롤 12개 bar 에서 반복 (높이에 따른 원인 가능성)"),
+    ("baseline few", {}, {"baseline": {"tilt": {"name": "경사 (Tilt)", "ratio": 2.3, "few": True}}}, "경사 이 설비 평소의 2.3배 (표본 적음, 참고)"),
+    ("equipment common", {"cause": {"main_factor": "f_tilt"}, "grade": {"decisive_point": "FP3·L"}},
+     {"equip_profile": {"factor": "f_tilt", "factor_name": "경사 (Tilt)", "camera": "FP3"}},
+     "주 요인 경사 — 이 설비 공통 · 결정 카메라 FP3 — 이 설비 공통 (그 모서리 점검 후보)"),
+    ("this bar alone", {"cause": {"main_factor": "f_bow"}}, {"equip_profile": {"factor": "f_tilt", "factor_name": "경사 (Tilt)", "camera": None}},
+     "주 요인 휨 — 이 bar 만의 것"),
     ("pause", {"uid": "u"}, {"stop": {"pause_before_min": 95.2, "restarted": False}}, "정지 95분 뒤 첫 bar"),
     ("change", {"uid": "u"}, {"change": {"hits": [{"index": "tilt", "name": "경사 (Tilt)", "this": False}]}}, "롤 변화점 직후 (경사)"),
     ("flag only", {}, {"flags": [{"key": "datum_uncertain", "text": "기준 불확실", "tone": "caution"}]},
@@ -65,7 +71,7 @@ def test_recurring_layer(monkeypatch, planted, recurring):
         assert r[0]["n_bars"] == 3 and r[0]["share"] == pytest.approx(0.5)
 
 
-def test_baseline_needs_30_bars_and_matches():
+def test_baseline_two_levels_and_matches():
     rng = np.random.default_rng(3)
     v = rng.normal(0.02, 0.01, 40)
     valid = pd.DataFrame({"tilt_um_per_layer": v})
@@ -73,7 +79,10 @@ def test_baseline_needs_30_bars_and_matches():
     b = ctxmod._baseline(valid, me)["tilt"]
     assert b["median"] == pytest.approx(np.median(np.abs(v))) and b["ratio"] == pytest.approx(0.05 / np.median(np.abs(v)))
     assert b["percentile"] == pytest.approx((np.abs(v) <= 0.05).mean() * 100)
-    assert ctxmod._baseline(valid.iloc[:29], me) is None
+    assert b["few"] is False
+    few = ctxmod._baseline(valid.iloc[:29], me)["tilt"]  # fix 24: 15 … 29 bars → shown faint ("참고")
+    assert few["few"] is True and few["n"] == 29
+    assert ctxmod._baseline(valid.iloc[:14], me) is None
 
 
 @pytest.fixture(scope="module")

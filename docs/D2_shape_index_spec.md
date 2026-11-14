@@ -338,6 +338,14 @@ DB bar 에서 등급이 왜 바뀌었는지를 마진율과 같은 숫자로 나
 
 검증(합성, 3 시드 × 120 bar, 잡음 0.3 µm): 계단 100 % · 꺾임 93~100 % · 튐 100 % 검출, 경계 오차 중앙값 0~1층 · 최대 4층, 꺾인 뒤 기울기가 CI 안 29~30/30, 추세 없는 bar 의 확정 오검출 0/bar; 한 카메라 계단 → single_cam, 같은 이동 → translation, 바깥쪽 → scale, 회전 → rotation (`test_segments_trend.py`); 시드·회사 규모 DB 에서 저장·제공(`test_consistency.py` (i)).
 
+### 2.13a ③ 마진·Grade 환산선 (v0.6, rc4 C 19) — `app/margin_grade.py`
+
+| 항목 | 정의 |
+|---|---|
+| 환산선 | 마진 소모 $u = 100 - $ 최종 MARGIN 을 지수 $x$ 에 Theil–Sen 직선 $u = b_0 + b_1 x$ (벗어난 bar 에 강함) |
+| 관리 한계 | 등급 한계 $L$ (B: $100 - L_A$, C: $100 - L_B$ %p 소모)와 직선의 교점 $x^* = (100 - L - b_0)/b_1$. $b_0 \ge 100 - L$ 이면 값 없이 "이 지수와 무관하게 이미 B 이하 (다른 요인 $b_0$ %p)". $x^*$ 가 bar 값들과 0 의 반대쪽이면 한계 없음 |
+| 지렛대 | $h_i = 1/n + (x_i - \bar x)^2/\sum (x - \bar x)^2 > 4/n$ 인 점(최대 3개)을 빼고 다시 맞춘 기울기가 부호가 바뀌거나 50 % 넘게 달라지면 "점 n개가 좌우함", 한계 문구는 "(가능성)" |
+
 ### 2.14 결정 층·지수 결론·Datum 역연장 (v0.6, rc4 0-1 — PLAN B5 · B9 · F5) — `barshape/decisive.py`, `app/story.py`
 
 | 항목 | 정의 |
@@ -367,6 +375,7 @@ DB bar 에서 등급이 왜 바뀌었는지를 마진율과 같은 숫자로 나
 | 롤 중앙값 기준 | $\Delta\mathbf D_i = \mathbf D_i - \operatorname{median}_{\text{같은 epoch 의 bar}} \mathbf D_i$ — 카메라 오프셋이 상쇄 |
 | 성분 | $\Delta\mathbf D$ 를 층과 같은 방법(2 의 `layer_params`, 설계 위치)으로: 이동 MD·CD, 간격 $\Delta x, \Delta y$, 회전 $R$, 전단 $S$, 국부(잔차 RMS). 홀짝 차 = 카메라 평균 $(\mathbf D^{짝} - \mathbf D^{홀})$ − 그 중앙값 |
 | 변화점 (bar 순서) | 평균의 이진 분할: 나눈 뒤 제곱오차 감소 > $c\,\hat\sigma^2 \ln n$ ($\hat\sigma$ = 1차 차분 MAD $\times 1.4826/\sqrt2$, $c = 3$), 구간 최소 3 bar. 일정한 계열은 0개 |
+| 제외 (변화점·관계·결론) | NG·재시작 bar, 그리고 성분마다 이웃과 동떨어진 bar: 앞뒤 5 bar 이동 중앙값과의 차 $r$ 가 $\max(5 \times 1.4826\,\mathrm{MAD}(r),\ 1\,\mu m)$ 초과. 계열에는 남기고 회색으로 표시 |
 | 품질 | $\sigma_D$ = 처음 20층의 Datum 변위 표준편차(카메라·축 평균), $g_D$ = 처음 20층 $\lvert t\rvert$ 의 기울기(µm/층), $\beta$ = 21층 이후 $t_x, t_y$ 직선을 Datum 층 중심으로 연장한 값의 부호 반대 |
 | 형상과의 관계 | 성분과 경사·간격 프로파일·최종 MARGIN 의 Spearman 순위 상관, 시차 1(앞 bar 의 Datum ↔ 다음 bar) |
 | 사건 대조 (C2) | 변화점이 놓인 bar 의 재시작·정지(≥ 30분)·카메라 OFF 를 함께 표시. 매트릭스 셀 모서리 점(재시작 보라, OFF 주황) |

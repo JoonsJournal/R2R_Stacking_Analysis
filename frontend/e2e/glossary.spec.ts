@@ -7,7 +7,8 @@ heatmapFirst();
 
 const FORBIDDEN: RegExp[] = [/품번/, /장비/, /호기/, /레이어/, /A층|B층/, /기존 기준/, /\bR0\b/, /비활성/, /적층 중(?!단)/, /진행 중 구간/,
   /잘린 롤/, /잘린 bar/, /기준값/, /탐색 N/, /계산 E/, /bar 중앙값/,
-  /\|t\|\s*[>≤<]/, /기준 [\d–]/]; // significance is 't 값'; '기준' is the Datum's word only
+  /\|t\|\s*[>≤<]/, /기준 [\d–]/, // significance is 't 값'; '기준' is the Datum's word only
+  /\((?:[A-QS-Z]\d{1,2})(?:[,·)\s])/]; // fix 22 (R1 = a roll): no plan codes ("(G3)", "(G6, …") on the screens
 
 // PLAN A12: an index / factor name of the dictionary (GET /settings names) never stands in Korean alone — it is
 // "한글 (English)", or English with a tooltip in narrow places. Checked for the names below; the exceptions are
@@ -32,6 +33,10 @@ for (const [name, url, ready] of [
   ['② 설비', '/equipment', 'ab-datum'],
   ['③ 롤', '/roll/E2E?rolls=R1&parity=odd&range=fixed', 'layer-heatmaps'],
   ['④ Bar', '/bar/u/E2E|P1|20261023T080000|Bar1|S1?layer=60&parity=odd', 'bar-page'],
+  ['③ 품질 사슬', '/roll/E2E?rolls=R1&tab=chain', 'quality-chain'],  // fix 22: these screens too
+  ['③ 마진·Grade', '/roll/E2E?rolls=R1&tab=margin', 'margin-grade'],
+  ['③ Datum 추세', '/roll/E2E?rolls=R1&tab=datum', 'datum-trend'],
+  ['② 설비 비교', '/equipment?view=compare', 'cmp-none'],
 ] as const) {
   test(`${name}: no forbidden term (docs/GLOSSARY.md)`, async ({ page }) => {
     await page.goto(url);

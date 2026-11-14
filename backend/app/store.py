@@ -517,10 +517,11 @@ def _datum_info(g: dict, lay: dict, d_all: np.ndarray | None, li: np.ndarray, od
 def bar_margin(uid: str, key: str) -> dict | None:
     """DB bars: the company's margin rates per point and layer next to ours (the analysis core, official N = 20,
     this segment's rows — layer_disp), MARGIN, GRADE (ours A–D), 'outside', the design L / W and the A / B / C
-    limits. None for file bars or datasets without the DB margin columns."""
+    limits. None for file bars or datasets without the DB margin columns. A bar without layers 1…20 keeps the DB's
+    MARGIN · GRADE (ours NaN, no_datum = True — fix 21: "원인 분해 불가 — 앞 시간대를 추가 로드")."""
     v = store.view
     lay = store.layers.get(uid)
-    if v is None or lay is None or "l_calc1" not in lay:
+    if v is None or lay is None:
         return None
     g = v.rows(uid, "layers")  # PLAN P2: the bar's rows of its equipment, not a scan of every layer
     if "l_margin1" not in g:
@@ -541,6 +542,7 @@ def bar_margin(uid: str, key: str) -> dict | None:
                     ("C", "grade_c", col)):
         out[k] = f(c)
     out["outside"] = np.asarray(lay["outside"], dtype=float) if "outside" in lay else np.full(len(li), np.nan)
+    out["no_datum"] = not (np.isfinite(out["l_calc"]).any() or np.isfinite(out["w_calc"]).any())  # no rate of ours (= cause no_margin)
     return out
 
 

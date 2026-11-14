@@ -152,7 +152,7 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
           </g>
         );
       })}
-      {on && (recurring ?? []).map((r, i) => (  // K3: an event recurring in the roll — a ring around it (◎)
+      {(recurring ?? []).map((r, i) => (  // K3: an event recurring in the roll — a ring around it (◎), shown always (fix 25)
         <circle key={`rec${i}`} cx={laneX(Math.max(0, laneOf(r.signal)))} cy={yOf(r.layer)} r={6.5} fill="none" stroke="#7A4FD0" strokeWidth={1.5} data-testid="rail-recurring">
           <title>{`${r.layer}층 — 이 롤 ${r.n_bars}/${r.n_roll} bar 에서 반복`}</title></circle>))}
       <MarkLayer marks={marks} axis={{ orientation: 'vertical', px: yOf, lane }} onPick={(layer, m) => {  // X1: an event / grade change → its chain

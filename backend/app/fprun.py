@@ -65,8 +65,9 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
     bf = store.frame(eq, product)
     bf = bf[bf["roll_id"].astype(str).isin(rolls) & bf["status"].isin(["valid", "ng"])]
     # one row per bar: its last segment (a restarted bar keeps only the segment that went on)
-    bf = bf.sort_values(["start_time", "seg_no"]).groupby("bar_id", sort=False).tail(1)
-    roll_order = {r: i for i, r in enumerate(rolls)}
+    bf = bf.sort_values(["start_time", "seg_no"]).groupby(["roll_id", "bar_id"], sort=False).tail(1)  # bar numbers repeat in every roll (fix 8)
+    first = bf.groupby(bf["roll_id"].astype(str))["start_time"].min()  # the rolls joined in the order they ran
+    roll_order = {r: i for i, r in enumerate(sorted(rolls, key=lambda r: (str(first.get(r, "")), r)))}
     bf = bf.assign(_ro=bf["roll_id"].astype(str).map(roll_order)).sort_values(["_ro", "start_time"])
     bars, cols_bar, cols_layer, cols_odd = [], [], [], []
     vals: dict[tuple[str, str], list] = {}
@@ -133,7 +134,8 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
     span = max(1, hi - lo)
     step = int(np.ceil(span / max(1, max_points)))
     out_series = []
-    for (ch, ax) in sorted(vals, key=lambda k: (cams_seen.index(k[0]), k[1])):
+    num = lambda ch: (int(m.group()) if (m := re.search(r"\d+", ch)) else 10**6, ch)  # noqa: E731 — FP1 … FP6 in number order (fix 9)
+    for (ch, ax) in sorted(vals, key=lambda k: (num(k[0]), k[1])):
         v = np.asarray([np.nan if x is None else x for x in vals[(ch, ax)][lo:hi]], float)
         m = np.asarray([np.nan if x is None else x for x in ma_v[(ch, ax)][lo:hi]], float)
         s = {"cam": ch, "axis": ax, "datum": datum.get((ch, ax), []), "slope": slope.get((ch, ax), [])}

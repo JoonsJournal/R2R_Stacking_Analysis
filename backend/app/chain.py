@@ -80,6 +80,11 @@ def chain(eq: str, product: str, roll: str, metric: str | None = None) -> dict:
                      "main_group": _str(getattr(r, "margin_main_group", None)), "limit_a": la, "limit_b": lb, "limit_c": lc, "_r": r})
     worse = [b for b in bars if b["final_grade"] and b["final_grade"] != "A" and b["main_factor"]]
     main = Counter(b["main_factor"] for b in worse).most_common(1)[0][0] if worse else None
+    # fix 20: the main group first, then the factor inside it (the rule table Q1)
+    gw = Counter(b["main_group"] for b in worse if b["main_group"])
+    mgroup, gn = gw.most_common(1)[0] if gw else (None, 0)
+    fin = Counter(b["main_factor"] for b in worse if b["main_group"] == mgroup) if mgroup else Counter()
+    mfac = fin.most_common(1)[0][0] if fin else main
     if metric is None or metric not in MATRIX_METRICS or MATRIX_METRICS[metric].get("quality") or MATRIX_METRICS[metric]["kind"] == "categorical":
         metric = FACTOR_METRIC.get(main or "", "Tilt")
     spec = MATRIX_METRICS[metric]
@@ -96,7 +101,13 @@ def chain(eq: str, product: str, roll: str, metric: str | None = None) -> dict:
         rho = float(pd.Series(x).rank().corr(pd.Series(y).rank()))
     return _clean({"equip_id": eq, "product": product, "roll_id": str(roll), "metric": metric, "metric_label": spec["label"],
             "unit": spec["unit"], "main_factor": main, "rho": rho, "first_b": first["B"], "first_c": first["C"],
-            "conclusion": conclusion(main, rho, first, any(b["final_grade"] for b in bars)), "bars": bars})
+            **_conclusion_of(mgroup, gn / len(worse) if worse else 0.0, mfac, rho, first, any(b["final_grade"] for b in bars)), "bars": bars})
+
+
+def _conclusion_of(group, share, factor, rho, first, graded) -> dict:
+    from .conclude import conclude_chain  # noqa: PLC0415
+    c = conclude_chain(group, share, factor, rho, first, graded)
+    return {"conclusion": c["text"], "conclusion_fragments": c["fragments"]}
 
 
 def _clean(x):
@@ -112,13 +123,8 @@ def _clean(x):
     return x
 
 
-def conclusion(main: str | None, rho: float | None, first: dict, graded: bool = True) -> str:
-    """Rule based: the roll's main factor, its trend over the bars, the first B-or-worse and C-or-worse bar."""
-    if not graded:
-        return "등급 없음 — 회사 MARGIN·GRADE 가 없는 롤(파일 데이터 등)"
-    if first["B"] is None:
-        return "모든 bar 최종 등급 A — 등급 하락 없음"
-    trend = "" if rho is None or abs(rho) < TREND_RHO else (" 이(가) 커지며" if rho > 0 else " 이(가) 작아지며")
-    who = f"{labels.name(main)}{trend}" if main else "주 요인 미상"
-    parts = [f"bar {first['B']}부터 B 이하"] + ([f"bar {first['C']}부터 C 이하"] if first["C"] is not None else [])
-    return f"{who} " + ", ".join(parts)
+def conclusion(main: str | None, rho: float | None, first: dict, graded: bool = True, group: str | None = None,
+               share: float = 1.0) -> str:
+    """The conclusion line (docs/D3_conclusion_rules.md 4장 Q rules, app/conclude.conclude_chain)."""
+    from .conclude import conclude_chain  # noqa: PLC0415
+    return conclude_chain(group, share, main, rho, first, graded)["text"]

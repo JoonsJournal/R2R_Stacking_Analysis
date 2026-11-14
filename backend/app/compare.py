@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from barshape import compare as cp
+from barshape import labels
 
 from .store import store
 
@@ -94,7 +95,7 @@ def _compare(cut: str, lv: dict) -> dict:
     f = cp.funnel(have)
     g = cp.grid(have)
     facs = [k for k in FACTOR_KO if k in have and have[k].notna().any()]
-    rank = sorted(({"factor": k, "name": FACTOR_KO[k], "mean_pp": float(have[k].mean())} for k in facs), key=lambda x: -x["mean_pp"])
+    rank = sorted(({"factor": k, "name": labels.name(k), "mean_pp": float(have[k].mean())} for k in facs), key=lambda x: -x["mean_pp"])
     fe = f["equipments"].set_index("equip")
     trends = {eq: cp.trend(g) for eq, g in have.groupby("equip")}  # G3: every equipment's daily trend
     rows = []
@@ -127,7 +128,7 @@ def _diagnose(eq: str, cut: str) -> dict:
     facs = [k for k in FACTOR_KO if k in have and have[k].notna().any()]
     prof = cp.factor_profile(have, facs, eq)
     for p in prof:
-        p["name"] = FACTOR_KO[p["factor"]]
+        p["name"] = labels.name(p["factor"])  # fix 22: ko (en) from the one dictionary
     mine = have[have["equip"] == eq]
     var = cp.variance_shares(mine.assign(equip=mine["roll"]))  # within the equipment: model · roll · bar (equipment ≡ roll here)
     var = {"model": var.get("model"), "roll": var.get("equipment"), "bar": (var.get("roll") or 0) + (var.get("bar") or 0)} if var else {}

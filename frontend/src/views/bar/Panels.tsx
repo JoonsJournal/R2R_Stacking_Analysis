@@ -56,6 +56,8 @@ export function MarginCard({ detail }: { detail: BarDetail }) {
       title="누르면 원인 패널 — 등급이 바뀐 층, 결정 점, 요인 폭포">
       <div className="k"><span>MARGIN · GRADE (마지막 층)</span><span className="small muted">{open ? '원인 ▴' : '원인 ▾'}</span></div>
       <div className="v">{fmt(m, 1)}<span className="u">%</span> <span className="grade-pill" style={{ background: gradeColor(g) }}>{g ?? '–'}</span></div>
+      {mg.no_datum && <div className="small warn-txt" data-testid="margin-no-datum" title="1~20층(Datum)이 이 데이터셋에 없음 — 회사 MARGIN·GRADE 는 그대로, 우리 마진율·원인 분해는 계산하지 않음">
+        원인 분해 불가 — 앞 시간대를 추가 로드</div>}
     </button>
   );
 }
@@ -149,13 +151,14 @@ export function IndexCards({ detail, cum, head, cause, baseline = null }: {
           return (
             <div key={c.key} data-testid={`card-${c.key}`} className={`card clickable${c.hit ? ' hit' : ''}${ns ? ' ns' : ''}${weak ? ' weak' : ''}${on ? ' on' : ''}`}
               style={{ borderLeftColor: ns ? 'var(--border)' : c.color, ['--tier' as string]: c.color }}
-              title={`${tip ? `${tip} · ` : ''}누르면 이 지수의 결론 (B9)`} role="button" tabIndex={0} aria-pressed={on}
+              title={`${tip ? `${tip} · ` : ''}누르면 이 지수의 결론`} role="button" tabIndex={0} aria-pressed={on}
               onClick={() => setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true, explain: null })}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setUI(on ? { storyIndex: null } : { storyIndex: c.key, showAnalysis: true, explain: null }); } }}>
               <div className="k"><span>{c.title}</span>
                 {baseline?.[c.key]?.ratio != null && head == null && (  // K3: against the usual of this equipment × model
-                  <span className="usual" data-testid="card-usual" title={`이 설비·모델 평소(중앙값 ${fmt(baseline[c.key].median, 3)}, bar ${baseline[c.key].n}개)의 배수 · 백분위 ${fmt(baseline[c.key].percentile, 0)}`}>
-                    평소 {fmt(baseline[c.key].ratio, 1)}배</span>)}
+                  <span className={`usual${baseline[c.key].few ? ' muted' : ''}`} data-testid="card-usual" data-few={baseline[c.key].few ? 1 : undefined}
+                    title={`이 설비·모델 평소(중앙값 ${fmt(baseline[c.key].median, 3)}, bar ${baseline[c.key].n}개)의 배수 · 백분위 ${fmt(baseline[c.key].percentile, 0)}${baseline[c.key].few ? ' — 표본 적음(bar 30개 미만), 참고만' : ''}`}>
+                    {baseline[c.key].few ? '참고' : '평소'} {fmt(baseline[c.key].ratio, 1)}배</span>)}
                 {c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">
                 {fmt(c.value, d)}
@@ -486,7 +489,7 @@ function CamTable({ cams, mg, k, odd }: { cams: CamSeries; mg: MarginSeries | nu
             const ours = (v: number | null, db: number | null) => (v != null ? fmt(v, 3) : db != null ? none : '—');
             return (
               <tr key={r.channel} data-testid="cam-row" title={`${r.channel} ${r.corner === 'mid' ? '중간' : r.corner}`}>
-                <td><button type="button" className="linklike" data-testid="cam-row-fp" title={`${r.channel} FP 차트 창 열기 (W1)`}
+                <td><button type="button" className="linklike" data-testid="cam-row-fp" title={`${r.channel} FP 차트 창 열기`}
                   onClick={() => openFp(r.channel)}>{r.channel}</button>{r.corner === 'mid' ? '' : ` ${r.corner}`}</td>
                 <td className={cls(strong.actual)} data-testid="cam-actual">{xy(r.actual)}</td>
                 {r.off ? <td colSpan={2} className="dim" data-testid="cam-off" title="bar 전체 ENABLE = 0 — 실제 = DB 값(쓰레기값), 지수·Datum·마진율 계산에서 제외">OFF — 계산 제외</td> : (

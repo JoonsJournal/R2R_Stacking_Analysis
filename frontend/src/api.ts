@@ -74,6 +74,7 @@ export interface MarginSeries {
   points: string[]; variant: 'X' | 'Y' | null; auto: boolean;
   l_db: (number | null)[][]; w_db: (number | null)[][]; l_calc: (number | null)[][]; w_calc: (number | null)[][];
   margin_db: (number | null)[]; margin_calc: (number | null)[]; grade_calc: (number | null)[];
+  no_datum?: boolean; // fix 21: no layers 1…20 here — the DB MARGIN · GRADE only, no cause split
   L_um: (number | null)[]; W_um: (number | null)[]; A: (number | null)[]; B: (number | null)[]; C: (number | null)[];
   outside?: (boolean | null)[]; // a rate below 0 % (the arrow leaves its box) — apart from GRADE
 }
@@ -327,7 +328,8 @@ export interface MarginGrade {
   ranking: { key: string; name: string; n: number; mean_pp: number | null; factors: { key: string; name: string; n: number; mean_pp: number | null }[] }[];
   points: { uid: string; label: string; final_grade: string | null; final_margin: number | null; value: number | null }[];
   line: { slope: number; intercept: number; limits: { A: number | null; B: number | null }; r: number | null; n: number;
-    cuts: Record<string, { value: number; text: string } | null> } | null;
+    method?: string; leverage?: number; leverage_note?: string | null;
+    cuts: Record<string, { value: number | null; text: string; already?: boolean; weak?: boolean } | null> } | null;
   by_grade: Record<string, { n: number; min?: number; q1?: number; median?: number; q3?: number; max?: number }>;
   test: { H: number; p: number; eps2: number | null; n: number; k: number } | null;
 }
@@ -389,7 +391,7 @@ export type CompareEquip = { equip: string; available: false; note: string } | {
   direction?: { counts: number[]; bin_deg: number; mean_deg: number; R: number; z: number; p: number; n: number } | null;
 };
 /** PLAN K3 · K4 (common 2.4 · 2.5): what the roll and equipment know about a bar, and its reliability flags. */
-export interface BaselineEntry { name: string; unit: string; value: number; median: number; q1: number; q3: number; ratio: number | null; percentile: number; n: number }
+export interface BaselineEntry { name: string; unit: string; value: number; median: number; q1: number; q3: number; ratio: number | null; percentile: number; n: number; few?: boolean }
 export interface BarContext {
   uid: string; baseline: Record<string, BaselineEntry> | null;
   stop: { position: number | null; n_in_roll: number; pause_before_min: number | null; restarted: boolean; ng: boolean } | null;
@@ -407,7 +409,9 @@ export interface ConclusionFragment {
 /** PLAN roll 3 (D-1 ~ D-3): ③ Datum 추세 (GET /equipments/{eq}/datum-trend). */
 export interface DatumTrend {
   equip_id: string; product: string; rolls: string[]; cams: string[];
-  bars: { uid: string; label: string; roll_id: string; ng: boolean; epoch: string; start: string; restart: boolean; pause_before_min: number | null; cam_off: boolean }[];
+  bars: { uid: string; label: string; roll_id: string; ng: boolean; epoch: string; start: string; restart: boolean; pause_before_min: number | null; cam_off: boolean;
+    excluded?: string | null }[]; // fix 17: left out of the change points and the conclusion (NG · 재시작 · 벗어남)
+  outliers?: Record<string, number[]>;
   datum: { odd: (number | null)[][][]; even: (number | null)[][][] };
   components: Record<string, (number | null)[]>;
   change_points: Record<string, { starts: number[]; means: number[]; sigma: number | null; events: (string | null)[] }>;

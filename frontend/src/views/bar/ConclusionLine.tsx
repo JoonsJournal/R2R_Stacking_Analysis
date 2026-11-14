@@ -23,12 +23,10 @@ export function ContextBadges({ ctx }: { ctx: BarContext | null }) {
   );
 }
 
-export function ConclusionButton({ detail }: { detail: BarDetail }) {
-  const [open, setOpen] = useState(false);
-  const [r] = useAsync(() => api.conclusion(detail.uid), [detail.uid]);
+function useGo(detail: BarDetail, done?: () => void) {
   const set = useUI((s) => s.set);
   const nav = useAppNav();
-  const go = (f: ConclusionFragment) => {
+  return (f: ConclusionFragment) => {
     const l = f.link;
     if (!l) return;
     const z = detail.layers.layer_idx;
@@ -43,8 +41,29 @@ export function ConclusionButton({ detail }: { detail: BarDetail }) {
     if (l.panel === 'datum') set({ causeOpen: true });
     if (l.view === 'roll') nav(`/roll/${encodeURIComponent(detail.equip_id)}?product=${encodeURIComponent(detail.product)}&rolls=${encodeURIComponent(detail.roll_id)}&sel=${encodeURIComponent(detail.uid)}`);
     if (l.view === 'equip') nav('/equipment');
-    setOpen(false);
+    done?.();
   };
+}
+
+/** Fix 27: the conclusion always under the bar's title — one line (the rest on hover), each fragment a link. */
+export function ConclusionStrip({ detail }: { detail: BarDetail }) {
+  const [r] = useAsync(() => api.conclusion(detail.uid), [detail.uid]);
+  const go = useGo(detail);
+  if (!r) return <div className="concl-strip small muted" data-testid="concl-strip"> </div>;
+  return (
+    <div className="concl-strip small" data-testid="concl-strip" title={r.text}>
+      <b>결론</b>{' '}
+      {r.fragments.map((f, i) => (
+        <button key={i} type="button" className={`concl-frag${f.tone ? ` ${f.tone}` : ''}`} data-testid="concl-strip-frag" data-rule={f.rule}
+          disabled={!f.link} title={f.why ?? undefined} onClick={() => go(f)}>{f.text}</button>))}
+    </div>
+  );
+}
+
+export function ConclusionButton({ detail }: { detail: BarDetail }) {
+  const [open, setOpen] = useState(false);
+  const [r] = useAsync(() => api.conclusion(detail.uid), [detail.uid]);
+  const go = useGo(detail, () => setOpen(false));
   if (!r) return null;
   return (
     <span className="concl" style={{ position: 'relative' }}>

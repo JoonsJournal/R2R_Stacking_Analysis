@@ -19,7 +19,7 @@ export function RollBadge({ m }: { m: RollMatrix }) {
     <span className={m.roll_source === 'estimated' ? 'chip est' : 'chip'} data-testid="roll-badge"
       title={m.roll_source === 'db'
         ? `같은 설비·롤 코드의 bar 를 시각순으로 잇고, bar 사이가 ${m.gap_db ?? appSettings().roll_gap_minutes_db}분 넘게 비면 다른 롤로 나눕니다 (같은 코드가 다시 쓰인 경우). 로드 순서와 무관합니다.`
-        : 'bar 번호가 1 인 파일에서 새 롤이 시작됩니다 (D1 §5). 하루가 바뀌거나 오래 멈춰도 bar 1 이 오기 전에는 같은 롤입니다. 정지 시간 기준은 선택 사항이고, 수동 보정은 데이터셋 폴더의 rolls_override.json 에 저장됩니다.'}>
+        : 'bar 번호가 1 인 파일에서 새 롤이 시작됩니다. 하루가 바뀌거나 오래 멈춰도 bar 1 이 오기 전에는 같은 롤입니다. 정지 시간 기준은 선택 사항이고, 수동 보정은 데이터셋 폴더의 rolls_override.json 에 저장됩니다.'}>
       {rollRuleText(m)}
     </span>
   );

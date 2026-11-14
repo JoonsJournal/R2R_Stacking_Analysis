@@ -183,11 +183,11 @@ function FpWindow({ win, detail, n }: { win: FpWin; detail: BarDetail; n: number
           onPointerDown={(e) => e.stopPropagation()} onClick={() => closeFp(win.cam, win.pin?.uid ?? null)}>✕</button>
       </div>
       <div className="row small fp-tools">
-          <select className="select sm" value={kind} onChange={(e) => setKind(e.target.value as Kind)} title="값 종류 (W4)" data-testid="fp-kind">
+          <select className="select sm" value={kind} onChange={(e) => setKind(e.target.value as Kind)} title="값 종류" data-testid="fp-kind">
             <option value="coord">{ui.coord === 'abs' ? '실제 좌표' : ui.coord === 'both' ? '실제 + 상대' : 'Datum 상대'}</option>
             <option value="raw">DB 원값</option>
           </select>
-          <button type="button" className={`btn sm${linked ? ' primary' : ''}`} title="층 범위를 3D 와 함께 (W7)" data-testid="fp-link" onClick={() => setLinked(!linked)}>🔗</button>
+          <button type="button" className={`btn sm${linked ? ' primary' : ''}`} title="층 범위를 3D 와 함께" data-testid="fp-link" onClick={() => setLinked(!linked)}>🔗</button>
           <button type="button" className={`btn sm${win.pin ? ' primary' : ''}`} title="이 bar 로 고정 (다른 bar 로 넘어가도 남음)" data-testid="fp-pin"
             onClick={() => pinFp(win.cam, win.pin ? null : { uid: detail.uid, label: detail.label })}>📌</button>
           <button type="button" className="btn sm" title="그림 (PNG)" data-testid="fp-png" onClick={exportPng}>PNG</button>

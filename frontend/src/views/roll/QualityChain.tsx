@@ -1,4 +1,4 @@
-// ③ 품질 사슬 (PLAN H9): one roll's bars in the matrix order (bar 1 on the right, as the matrix) in three rows that
+// ③ 품질 사슬 (PLAN H9): one roll's bars in the matrix order (bar 1 on the left, as the matrix) in three rows that
 // line up — the final grade, the margin each cause group used at the bar's cause layer (stacked, %p; the dashed
 // lines are where a bar falls to B (100 − A limit) and to C (100 − B limit)), and a shape index (default: the roll's
 // main factor's index) — with the rule-based conclusion. A bar opens ④. The numbers: GET …/quality-chain (the bar
@@ -14,8 +14,10 @@ import { CAUSE_COLORS } from '../../lib/palette';
 import { LoadState } from '../../components/LoadState';
 
 const GROUPS = ['group_trend', 'group_jitter', 'group_datum'];
-const METRICS: [string, string][] = [['', '주 요인의 지수 (자동)'], ['Tilt', 'Tilt'], ['Bow', 'Bow'], ['Zigzag', 'Zigzag'], ['Scale', 'Scale-profile'],
-  ['Twist', 'Twist'], ['Envelope', 'Envelope'], ['Overlap', 'Overlap'], ['BSI', 'BSI']];
+// fix 22: the names from the one dictionary (ko (en))
+// (a function: the dictionary comes with GET /settings, after this module loads)
+const METRICS = (): [string, string][] => [['', `${L('main_factor')} 의 지수 (자동)`], ['Tilt', L('tilt')], ['Bow', L('bow')], ['Zigzag', L('zigzag')], ['Scale', L('scale_profile')],
+  ['Twist', L('twist')], ['Envelope', L('envelope_index')], ['Overlap', L('overlap_loss')], ['BSI', L('bsi')]];
 const LABEL_W = 96, GRADE_H = 16, CONS_H = 90, IDX_H = 60, PAD = 6;
 
 export function QualityChainTab({ eq, product, rolls }: { eq: string; product: string; rolls: string[] }) {
@@ -33,7 +35,7 @@ export function QualityChainTab({ eq, product, rolls }: { eq: string; product: s
         </select>
         <label htmlFor="qc-metric" className="muted">셋째 줄 지수</label>
         <select id="qc-metric" className="select sm" value={metric} onChange={(e) => setMetric(e.target.value)}>
-          {METRICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          {METRICS().map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
         {GROUPS.map((g) => <span key={g} className="row" style={{ gap: 3 }}><i className="sw" style={{ background: CAUSE_COLORS[g] }} />{L(g)}</span>)}
       </div>
@@ -47,7 +49,7 @@ function ChainSvg({ ch }: { ch: Chain }) {
   const n = ch.bars.length;
   const W = Math.max(480, Math.min(1400, n * 22 + LABEL_W + 10));
   const cw = (W - LABEL_W - 4) / Math.max(1, n);
-  const x = (pos: number) => W - 4 - pos * cw; // bar 1 on the right (the matrix order)
+  const x = (pos: number) => LABEL_W + (pos - 1) * cw; // fix 18: bar 1 on the left, as the matrix (roll 1.2)
   const used = ch.bars.map((b) => GROUPS.reduce((s, g) => s + Math.max(0, b.groups[g] ?? 0), 0));
   const lines = ch.bars.flatMap((b) => [b.limit_a, b.limit_b].filter((v): v is number => v != null).map((v) => 100 - v));
   const cmax = Math.max(5, ...used, ...lines) * 1.08;
@@ -94,7 +96,7 @@ function ChainSvg({ ch }: { ch: Chain }) {
         })}
         <line x1={LABEL_W} x2={W} y1={y3 + IDX_H / 2} y2={y3 + IDX_H / 2} stroke="var(--line)" />
       </svg>
-      <div className="small muted">← 나중에 쌓은 bar · bar 1 → (매트릭스와 같은 순서) · 막대를 누르면 ④ Bar 보기</div>
+      <div className="small muted">← bar 1 (먼저 쌓은 bar) · 나중에 쌓은 bar → (매트릭스와 같은 순서) · 막대를 누르면 ④ Bar 보기</div>
     </>
   );
 }

@@ -30,6 +30,12 @@ test('the first tab: a chart per camera × axis, chips, bundles and value kinds'
   const n = await page.getByTestId('fprun-chip').count();
   expect(n).toBeGreaterThanOrEqual(8); // 4 corner cameras × X · Y
   await expect(page.getByTestId('fprun-chart')).toHaveCount(n);
+  // fix 9 · 10 · 11: the chips in camera number order, on = pressed (filled); the summary rows named beside the chart
+  const names = await page.getByTestId('fprun-chip').allTextContents();
+  const nums = names.map((t) => Number(/\d+/.exec(t)?.[0] ?? 0));
+  expect(nums).toEqual([...nums].sort((a, b) => a - b));
+  await expect(page.getByTestId('fprun-chip').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fprun-chart').first().getByTestId('fprun-rowname')).toHaveText(['기울기', 'Datum', '흔들림']);
   await page.getByTestId('fprun-bundle-x').click();
   await expect(page.getByTestId('fprun-chart')).toHaveCount(n / 2);
   await page.getByTestId('fprun-bundle-none').click();

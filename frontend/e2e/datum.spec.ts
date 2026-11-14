@@ -15,6 +15,9 @@ test('Datum trend tab: charts, conclusion, footprint, scatter, both ways to the 
   await expect(dt.getByTestId('datum-chart-translation_md').getByTestId('datum-pt')).toHaveCount(n);
   await expect(dt.getByTestId('datum-q-sigma_um')).toBeVisible();
   await expect(dt.getByTestId('datum-conclusion')).not.toBeEmpty();
+  // fix 14 · 16: the footprint scaled to its moves (never ×0); min · max with the unit on the small charts
+  await expect(dt.getByTestId('datum-footprint-scale')).not.toContainText('×0 ');
+  await expect(dt.getByTestId('datum-chart-translation_md').getByTestId('datum-spark-axis')).toContainText('µm');
   // footprint playback
   await dt.getByTestId('datum-play').click();
   await expect(dt.getByTestId('datum-footprint')).not.toHaveAttribute('data-cur', '');

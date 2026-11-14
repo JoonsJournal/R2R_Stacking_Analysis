@@ -262,7 +262,7 @@ export default function RollView() {
       {multi && <span className="chip accent" data-testid="pick-chip">② 에서 고른 롤 · 설비·모델 {groups.length}개 <button type="button" className="btn sm" onClick={() => setParam({ pick: null })}>이 설비 전체 보기</button></span>}
       {only && <span className="chip accent" data-testid="only-rolls">② 에서 고른 롤 {only.split(',').length}개만 <button type="button" className="btn sm" onClick={() => setParam({ only: null })}>전체 보기</button></span>}
       {eqs && !eqInfo && <span className="chip warn" data-testid="no-equipment">{eqs.length ? `이 데이터셋에 설비 ${eq} 없음` : '활성 데이터셋 없음 · ① 에서 로드'}</span>}
-      {eqInfo?.products.find((p) => p.product === product)?.nominal_default && <span className="chip warn" title="pattern_nominal/default.json">기본 설계값 사용 중</span>}
+      {eqInfo?.products.find((p) => p.product === product)?.nominal_default && <span className="badge muted" data-testid="roll-size-chip" title="이 모델의 설계값 파일이 없어 pattern_nominal/default.json 을 씀 — 모든 지수는 µm 로 정확 (④ 와 같은 표시)">규격 미지정 — µm 만 표시</span>}
       <button type="button" className="btn sm" data-testid="reset-view" title="이 화면의 설정·선택·탭을 처음 상태로 (설비·모델은 그대로)"
         onClick={() => { forgetScreen('roll', ds); nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`); }}>처음 상태로</button>
     </>
@@ -395,10 +395,13 @@ export default function RollView() {
           )}
 
           <section className="grid-3 mx-cards">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
-              <Legend m={m} scale={scale} lim={lim} />
-              <CellLegend m={m} />
-            </div>
+            <details className="mx-legend-fold" data-testid="mx-legend-fold" style={{ minWidth: 0 }}>  {/* fix 27: folded by default */}
+              <summary className="small muted" style={{ cursor: 'pointer' }}>색 범례 · 셀 표시 설명 ▾</summary>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, marginTop: 6 }}>
+                <Legend m={m} scale={scale} lim={lim} />
+                <CellLegend m={m} />
+              </div>
+            </details>
             <RollCompare m={m} rolls={selected} />
           </section>
         </>

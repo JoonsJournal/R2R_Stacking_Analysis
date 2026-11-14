@@ -44,6 +44,22 @@ def test_constant_datum_no_change_point_and_epochs_apart():
     assert abs(np.nanmedian(r[15:])) < 0.2
 
 
+def test_outlying_bars_do_not_make_change_points():
+    """Fix 17: a flat Datum with three bars far below (≈ −14 µm, as a bar with a big tilt) — the plain split finds
+    steps around them; the bars are flagged and, left out, no change point remains; a real step stays found and
+    its edge bars are not flagged."""
+    from app.datumtrend import outliers
+    rng = np.random.default_rng(3)
+    y = rng.normal(0, 0.2, 30)
+    y[[5, 14, 22]] = -14.0
+    assert dt.change_points(y)["starts"]  # the spikes alone make steps
+    o = outliers(y)
+    assert set(np.flatnonzero(o)) == {5, 14, 22}
+    assert dt.change_points(np.where(o, np.nan, y))["starts"] == []
+    step = np.r_[rng.normal(0, 0.2, 15), rng.normal(4.0, 0.2, 15)]
+    assert not outliers(step).any() and dt.change_points(step)["starts"] == [15]
+
+
 def test_spearman():
     a = np.arange(10.0)
     assert dt.spearman(a, a ** 2)[0] == pytest.approx(1.0)

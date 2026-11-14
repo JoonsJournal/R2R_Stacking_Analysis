@@ -25,6 +25,7 @@ from barshape import datumtrend as dt
 from .store import bar_segments, store
 
 BASELINE_MIN = 30
+BASELINE_FEW = 15  # fix 24: 15 … 29 bars → the usual shown faint ("표본 적음, 참고")
 RECUR_LAYERS = 5
 RECUR_BARS = 3
 RECUR_SHARE = 0.3
@@ -49,7 +50,8 @@ def context(uid: str, key: str) -> dict:
     valid = same[same["status"] == "valid"]
     roll = _roll_bars(same, r)
     out = {"uid": uid, "baseline": _baseline(valid, r), "stop": _stop(roll, r), "recurring": _recurring(roll, uid),
-           "change": _change(roll, uid), "datum": _datum(roll, uid, key), "equipment": _equipment(bf, valid, r)}
+           "change": _change(roll, uid), "datum": _datum(roll, uid, key), "equipment": _equipment(bf, valid, r),
+           "equip_profile": _equip_profile(str(r["equip_id"]))}
     out["flags"] = flags(uid, r, out, key)
     return out
 
@@ -68,7 +70,7 @@ def _num(v) -> float:
 
 
 def _baseline(valid: pd.DataFrame, r) -> dict | None:
-    if len(valid) < BASELINE_MIN:
+    if len(valid) < BASELINE_FEW:
         return None
     out = {}
     for k, (col, name, unit, absolute) in INDICES.items():
@@ -78,11 +80,12 @@ def _baseline(valid: pd.DataFrame, r) -> dict | None:
         s = s.abs() if absolute else s
         v = _num(r.get(col))
         v = abs(v) if absolute and np.isfinite(v) else v
-        if len(s) < BASELINE_MIN or not np.isfinite(v):
+        if len(s) < BASELINE_FEW or not np.isfinite(v):
             continue
         med = float(s.median())
         out[k] = {"name": name, "unit": unit, "value": v, "median": med, "q1": float(s.quantile(0.25)), "q3": float(s.quantile(0.75)),
-                  "ratio": v / med if med else None, "percentile": float((s <= v).mean() * 100), "n": int(len(s))}
+                  "ratio": v / med if med else None, "percentile": float((s <= v).mean() * 100), "n": int(len(s)),
+                  "few": bool(len(s) < BASELINE_MIN)}
     return out or None
 
 
@@ -167,6 +170,23 @@ def _equipment(bf: pd.DataFrame, valid: pd.DataFrame, r) -> list[dict] | None:
         if ref and np.isfinite(mine) and mine / ref >= EQUIP_CHARACTER:
             out.append({"index": k, "name": name, "ratio": mine / ref})
     return out
+
+
+def _equip_profile(eq: str) -> dict | None:
+    """Fix 24: what is common on this equipment (② 진단): the factor it uses more than all (CI above 0, the largest)
+    and the camera its bars' decisive points gather on (≥ 50 % of ≥ 10). None without DB margins."""
+    from . import compare  # noqa: PLC0415
+    try:
+        d = compare.diagnose(eq)
+    except Exception:  # noqa: BLE001 — a hint
+        return None
+    if not d.get("available"):
+        return None
+    top = next((p for p in d.get("profile", []) if p["ci_lo"] > 0), None)
+    cams = d.get("cameras") or []
+    tot = sum(c["n"] for c in cams)
+    cam = cams[0]["cam"] if cams and tot >= 10 and cams[0]["n"] / tot >= 0.5 else None
+    return {"factor": top["factor"] if top else None, "factor_name": top["name"] if top else None, "camera": cam} if top or cam else None
 
 
 def flags(uid: str, r, ctx: dict, key: str) -> list[dict]:

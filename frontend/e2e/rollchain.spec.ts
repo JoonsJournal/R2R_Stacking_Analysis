@@ -62,6 +62,10 @@ test('analysis tabs in the plan order; the last tab comes back; the quality chai
   const n = Number(await chain.getByTestId('chain-svg').getAttribute('data-n'));
   expect(n).toBeGreaterThan(0);
   await expect(chain.getByTestId('chain-bar')).toHaveCount(n);
+  // fix 18: left = stacked first (bar 1), as the matrix — x grows with the bar's position
+  const xs = await chain.getByTestId('chain-bar').evaluateAll((els) => els.map((e) => [Number(e.getAttribute('data-pos')), e.getBoundingClientRect().left]));
+  const byPos = [...xs].sort((a, b) => a[0] - b[0]);
+  expect(byPos.map((p) => p[1])).toEqual([...byPos.map((p) => p[1])].sort((a, b) => a - b));
   await page.goto('/roll/E2E');
   await expect(page.getByTestId('tab-chain')).toHaveAttribute('aria-selected', 'true');
   await page.getByTestId('tab-layers').click();
@@ -81,6 +85,7 @@ test('H8 원인 겹치기 underlines the B-or-worse cells; C1 주 요인 on ③ 
   await expect(page.locator('#metric optgroup[label="원인"] option')).toHaveText(['주 요인 (Main factor) — 갈래 범주색']);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await page.locator('#metric').selectOption('main_factor');
+  if ((await page.getByTestId('mx-legend-fold').getAttribute('open')) == null) await page.getByTestId('mx-legend-fold').locator('summary').click(); // fix 27: folded by default
   await expect(page.getByText('색 범례 — 주 요인 (Main factor) (범주)')).toBeVisible();
   await page.locator('#metric').selectOption('final_grade');
   // ② the 원인 group is on

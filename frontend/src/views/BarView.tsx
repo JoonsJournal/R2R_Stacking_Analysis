@@ -39,7 +39,7 @@ import { DetailIndices, Fold, IndexCards, LayerDetail, ParityDiff, MarginCard } 
 import { CausePanel } from './bar/CausePanel';
 import { IndexStory } from './bar/IndexStory';
 import { TrendTable } from './bar/TrendTable';
-import { ConclusionButton, ContextBadges } from './bar/ConclusionLine';
+import { ConclusionButton, ConclusionStrip, ContextBadges } from './bar/ConclusionLine';
 import { ChainPanel } from './bar/ChainPanel';
 import { type Component, COMPONENT_KO, COMPONENTS, componentLayers } from '../lib/components';
 import { CARD_LANES, releaseSeg } from '../lib/trend';
@@ -355,6 +355,7 @@ export default function BarView() {
               <DisplayMenu hasOff={hasOff} light={light} renderer={renderer} onGfx={(m) => { ui.set({ gfx: m }); store('ui.gfx', m); }}
                 fpCams={(detail?.cams?.points ?? []).map((p) => p.channel)} />
             </ViewHead>
+            <ConclusionStrip detail={detail} />
 
             {software && (
               <div className="small warn-txt gfx-banner" data-testid="gfx-banner" title={`WebGL 렌더러: ${renderer}`}>
@@ -447,7 +448,7 @@ export default function BarView() {
           </section>
 
           <aside className="bar-side" aria-label="지수와 층 상세">
-            <MarginCard detail={detail} />
+            {detail.margin && <div className="bar-side-top" data-testid="bar-side-top"><MarginCard detail={detail} /></div>}  {/* fix 27: always at the top */}
             <IndexCards detail={detail} cum={cum} head={ui.playLayer} cause={cause} baseline={ctx?.baseline ?? null} />
             <IndexStory detail={detail} />
             <ChainPanel detail={detail} />

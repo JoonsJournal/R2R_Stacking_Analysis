@@ -288,6 +288,7 @@ def _margin_series(uid: str, layer_idx: np.ndarray, row) -> dict | None:
     for k in ("l_db", "w_db", "l_calc", "w_calc", "margin_db", "margin_calc"):
         out[k] = pick(mg[k], 3)
     out["outside"] = [None if v is None else bool(v) for v in pick(mg["outside"], 0)]
+    out["no_datum"] = bool(mg.get("no_datum"))
     for k in ("grade_calc", "L_um", "W_um", "A", "B", "C"):
         out[k] = pick(mg[k], 1)
     return out

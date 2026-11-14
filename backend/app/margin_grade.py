@@ -70,6 +70,49 @@ def crossing(b0: float, b1: float, used: float) -> float | None:
     return None if not np.isfinite(b1) or abs(b1) < 1e-12 else (used - b0) / b1
 
 
+LEVER_MAX, LEVER_CHANGE = 3, 0.5  # fix 19: up to 3 high-leverage points; "좌우함" when the slope moves by half without them
+
+
+def conversion(xv: np.ndarray, used: np.ndarray, la: float | None, lb: float | None, unit: str) -> dict | None:
+    """Fix 19 (D2 2.18): the conversion line by Theil–Sen (robust to outlying bars). A grade limit the line's intercept
+    (the index at 0 — the other factors) already uses → "이 지수와 무관하게 이미 B 이하 (다른 요인 n %p)", no value;
+    a crossing on the far side of 0 from the bars' values is no limit either. Leverage: the points with
+    h > 4 / n (at most LEVER_MAX); when the slope without them moves by more than LEVER_CHANGE of itself (or turns),
+    "점 n개가 좌우함" and the limits are only "가능성"."""
+    if len(xv) < 3 or np.ptp(xv) <= 0:
+        return None
+    b1, b0, *_ = stats.theilslopes(used, xv)
+    n = len(xv)
+    h = 1 / n + (xv - xv.mean()) ** 2 / float(((xv - xv.mean()) ** 2).sum())
+    hi = [int(i) for i in np.argsort(-h) if h[i] > 4 / n][:LEVER_MAX]
+    lever = 0
+    if hi and n - len(hi) >= 3:
+        rest = np.setdiff1d(np.arange(n), hi)
+        if np.ptp(xv[rest]) > 0:
+            s1 = stats.theilslopes(used[rest], xv[rest])[0]
+            if np.sign(s1) != np.sign(b1) or abs(s1 - b1) > LEVER_CHANGE * abs(b1):
+                lever = len(hi)
+    side = np.sign(np.median(xv)) or 1.0
+    cuts = {}
+    for grade, lim in (("B", la), ("C", lb)):
+        if lim is None:
+            continue
+        target = 100.0 - lim
+        if b0 >= target:
+            cuts[grade] = {"value": None, "already": True, "weak": False,
+                           "text": f"이 지수와 무관하게 이미 {grade} 이하 (다른 요인 {b0:.1f} %p)"}
+            continue
+        x = crossing(b0, b1, target)
+        if x is None or np.sign(x) != side:
+            cuts[grade] = None
+            continue
+        cuts[grade] = {"value": float(x), "already": False, "weak": bool(lever),
+                       "text": f"이 지수가 {x:.3g} {unit}이면 {grade}".replace("  ", " ") + (" (가능성)" if lever else "")}
+    return {"slope": float(b1), "intercept": float(b0), "limits": {"A": la, "B": lb}, "cuts": cuts, "method": "theil-sen",
+            "leverage": lever, "leverage_note": f"점 {lever}개가 좌우함" if lever else None,
+            "r": float(np.corrcoef(xv, used)[0, 1]) if np.ptp(used) > 0 else None, "n": int(n)}
+
+
 def margin_grade(eq: str, product: str, metric: str, rolls: list[str] | None = None) -> dict:
     if metric not in MATRIX_METRICS or MATRIX_METRICS[metric].get("quality") or MATRIX_METRICS[metric]["kind"] == "categorical":
         raise ValueError(f"metric must be a shape index, not {metric!r}")
@@ -112,18 +155,10 @@ def margin_grade(eq: str, product: str, metric: str, rolls: list[str] | None = N
     pts = [x for x in rows if x["value"] is not None and x["final_margin"] is not None]
     line = None
     if len(pts) >= 3:
-        xv = np.array([p["value"] for p in pts])
-        used = 100.0 - np.array([p["final_margin"] for p in pts])
-        if np.ptp(xv) > 0:
-            b1, b0 = np.polyfit(xv, used, 1)
-            la, lb, _ = _limits(pts[0]["uid"])
-            cuts = {}
-            for grade, lim in (("B", la), ("C", lb)):
-                if lim is not None:
-                    x = crossing(b0, b1, 100.0 - lim)
-                    cuts[grade] = None if x is None else {"value": x, "text": f"이 지수가 {x:.3g} {spec['unit']}이면 {grade}".replace("  ", " ")}
-            line = {"slope": float(b1), "intercept": float(b0), "limits": {"A": la, "B": lb}, "cuts": cuts,
-                    "r": float(np.corrcoef(xv, used)[0, 1]) if np.ptp(used) > 0 else None, "n": len(pts)}
+        xv = np.array([p["value"] for p in pts], float)
+        used = 100.0 - np.array([p["final_margin"] for p in pts], float)
+        la, lb, _ = _limits(pts[0]["uid"])
+        line = conversion(xv, used, la, lb, spec["unit"])
     # H11: the index per final grade
     by = {gr: np.array([x["value"] for x in rows if x["final_grade"] == gr and x["value"] is not None], float) for gr in GRADES}
     from .chain import _clean

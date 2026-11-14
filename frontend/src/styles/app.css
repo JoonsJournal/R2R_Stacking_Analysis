@@ -422,6 +422,10 @@ table.cam-tbl .dim { color: var(--muted); }
 .fprun-chart { display: grid; grid-template-columns: 64px 1fr; align-items: start; border-top: 1px solid var(--border); }
 .fprun-label { padding: 4px 4px 0 0; line-height: 1.25; }
 .fprun-label .muted { display: block; font-size: 10px; }
+/* fix 10: a camera chip on = filled, off = outline only */
+.chip.cam-chip { border: 1px solid var(--border); background: transparent; color: var(--muted); }
+.chip.cam-chip.on { background: var(--accent, #2F6FDE); border-color: var(--accent, #2F6FDE); color: #fff; }
+.fprun-rowname { position: absolute; right: 6px; font-size: 10px; color: var(--muted, #5B6470); }
 .fprun-head { margin-left: 64px; display: block; }
 .fprun-balloon, .fprun-card { position: absolute; z-index: 5; margin-left: 64px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;
   background: var(--panel); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); border-radius: 6px; }
@@ -471,3 +475,12 @@ details.rail-opts > summary { list-style: none; }
 details.rail-opts > summary::-webkit-details-marker { display: none; }
 details.rail-opts .menu-pop { position: absolute; bottom: 100%; left: 0; z-index: 20; background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
   padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; min-width: 200px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); }
+
+/* fix 27: ④ the conclusion line under the title (one line); the MARGIN · GRADE card fixed at the top of the side */
+.concl-strip { display: flex; gap: 4px; align-items: center; overflow: hidden; white-space: nowrap; min-height: 20px; padding: 2px 8px; }
+.concl-strip .concl-frag { flex: 0 0 auto; }
+.bar-side-top { position: sticky; top: 0; z-index: 3; background: var(--bg, #fff); }
+/* fix 24: the usual badge never wraps a card's head (the title shortens instead) */
+.side-cards .card .k { display: flex; flex-wrap: nowrap; min-width: 0; }
+.side-cards .card .k > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.side-cards .card .k .usual { flex: none; white-space: nowrap; }

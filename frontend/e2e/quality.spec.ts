@@ -108,6 +108,7 @@ test('③ default = final grade, [최종 등급 | 층 등급 띠], the roll dist
   await expect(page.locator('#metric optgroup')).toHaveCount(3);
   await expect(page.locator('#metric optgroup[label="품질"] option')).toHaveCount(8);
   await expect(page.locator('#metric optgroup[label="품질"] option').last()).toHaveText('최종 MARGIN');
+  if ((await page.getByTestId('mx-legend-fold').getAttribute('open')) == null) await page.getByTestId('mx-legend-fold').locator('summary').click(); // fix 27: folded by default
   await expect(page.getByText('색 범례 — 최종 등급')).toBeVisible();
   const seg = page.getByTestId('cell-mode');
   await expect(seg.getByRole('button', { name: '최종 등급' })).toHaveClass(/on/);

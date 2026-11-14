@@ -115,7 +115,7 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
           <ResponsiveContainer width="100%" height="100%">
             <LineChart margin={{ top: 6, right: 8, bottom: 0, left: -12 }}>
               <CartesianGrid stroke="#EEF0F3" />
-              <XAxis dataKey="x" type="number" reversed domain={[0, m.axis.max]} tick={{ fontSize: 9 }} tickFormatter={(x) => axisLabel(m, m.col_mode === 'bar' ? Math.floor(x) : x)} />
+              <XAxis dataKey="x" type="number" domain={[0, m.axis.max]} tick={{ fontSize: 9 }} tickFormatter={(x) => axisLabel(m, m.col_mode === 'bar' ? Math.floor(x) : x)} />
               <YAxis tick={{ fontSize: 9 }} width={44} />
               <Tooltip formatter={(v) => fmt(Number(v), 2)} labelFormatter={(x) => `위치 ${axisLabel(m, m.col_mode === 'bar' ? Math.floor(Number(x)) : Number(x))}`} />
               {series.map((s) => (
@@ -157,7 +157,14 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
   const mismatch = (bars ?? []).filter((b) => shown.has(b.uid) && b.layer_mismatch);
   const refs = [...new Set((bars ?? []).filter((b) => shown.has(b.uid)).map((b) => b.ref_layers).filter((x): x is number => x != null))];
   const st = { ok: 0, caution: 0, warning: 0 };
-  if (lim && m.kind !== 'categorical') {
+  const isGrade = m.kind === 'grade'; // fix 13: the final grade — A = 정상, B = 주의, C 이하 = 경고
+  if (isGrade) {
+    cells.forEach((i) => {
+      const v = c.value[i];
+      if (!c.use[i] || v == null) return;
+      if (v <= 1) st.ok++; else if (v <= 2) st.caution++; else st.warning++;
+    });
+  } else if (lim && m.kind !== 'categorical') {
     cells.forEach((i) => {
       if (!c.use[i] || c.value[i] == null) return;
       const s = status(c.sig[i] >= 0 && c.sig[i] < 2 ? 0 : c.value[i], lim);
@@ -182,7 +189,7 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
       {!bars ? <LoadState err={err} onRetry={onRetry} compact /> : (
         <>
           <div className="cards">
-            <div className="card" data-testid="sum-status"><div className="k">정상 / 주의 / 경고 ({m.label})</div><div className="v">{lim && m.kind !== 'categorical' ? `${st.ok} / ${st.caution} / ${st.warning}` : '–'}</div><div className="s">확정(t 값 &gt; {appSettings().t_min})만 색 반영 · bar {valid.length}</div></div>
+            <div className="card" data-testid="sum-status"><div className="k">정상 / 주의 / 경고 ({m.label})</div><div className="v">{isGrade || (lim && m.kind !== 'categorical') ? `${st.ok} / ${st.caution} / ${st.warning}` : '–'}</div><div className="s">{isGrade ? `A / B / C 이하 · bar ${st.ok + st.caution + st.warning}` : <>확정(t 값 &gt; {appSettings().t_min})만 색 반영 · bar {valid.length}</>}</div></div>
             <div className="card" data-testid="sum-ng"><div className="k">NG 세그먼트 · 재시작 bar</div><div className="v" style={{ color: ng.length ? 'var(--ng)' : undefined }}>{ng.length} · {restartBars}</div><div className="s">통계·추세 제외</div></div>
             <div className="card"><div className="k">층수 불일치</div><div className="v" style={{ color: mismatch.length ? 'var(--st-caution)' : undefined }}>{mismatch.length}</div><div className="s">정상 층수 {refs.join('/') || '–'}층 · 풀링 제외</div></div>
             <div className="card" data-testid="sum-grade"><div className="k">최종 등급 분포 · 품질 점수</div>

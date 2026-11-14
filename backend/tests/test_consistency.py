@@ -303,6 +303,9 @@ def test_the_cause_panel_matches_the_stored_margin(client):
             for b in c.get(f"/equipments/{e['equip_id']}/bars?dataset={ds}").json()["bars"]:
                 r = c.get(f"/bars/u/{b['uid']}/margin-cause", params={"dataset": ds}).json()
                 if r["status"] == "no_margin":
+                    # fix 21: ④ still has the DB's MARGIN · GRADE (the card), flagged "no cause split"
+                    mg = c.get("/bar", params={"dataset": ds, "uid": b["uid"]}).json()["margin"]
+                    assert mg is not None and mg["no_datum"] is True and any(v is not None for v in mg["margin_db"])
                     return
         pytest.fail("no bar without layers 1…20 in the company-scale half hour")
 
@@ -334,7 +337,8 @@ def test_quality_chain_matches_the_bar_table_and_the_panel(client):
                     assert b["groups"][g["key"]] == pytest.approx(g["pct_p"], abs=1e-3)
                 n += 1
             if ch["first_b"] is not None:
-                assert f"bar {ch['first_b']}부터 B 이하" in ch["conclusion"]
+                first = "C" if ch["first_c"] == ch["first_b"] else "B"  # fix 20: the same first bar is said once (C)
+                assert f"bar {ch['first_b']}부터 {first} 이하" in ch["conclusion"]
                 assert "ABCDE".index(ch["bars"][ch["first_b"] - 1]["final_grade"]) >= 1
     assert n >= (3 if src == "seed" else 1)
 
@@ -355,9 +359,11 @@ def test_margin_grade_tab_counts_and_scope(client):
         one = m["rows"][0]["roll_id"]
         r1 = c.get(f"/equipments/{eq}/margin-grade", params={"dataset": ds, "product": m["product"], "metric": "Tilt", "rolls": one}).json()
         assert r1["rolls"] == [one] and r1["n_bars"] <= r["n_bars"]
-        if r["line"] and r["line"]["cuts"].get("B"):
-            cut = r["line"]["cuts"]["B"]["value"]
-            assert r["line"]["intercept"] + r["line"]["slope"] * cut == pytest.approx(100 - r["line"]["limits"]["A"], abs=1e-6)
+        cb = (r["line"] or {}).get("cuts", {}).get("B")
+        if cb and cb["value"] is not None:
+            assert r["line"]["intercept"] + r["line"]["slope"] * cb["value"] == pytest.approx(100 - r["line"]["limits"]["A"], abs=1e-6)
+        elif cb:  # fix 19: the intercept already uses the B limit — no value, "이미 B 이하"
+            assert cb["already"] and r["line"]["intercept"] >= 100 - r["line"]["limits"]["A"] and "이미 B 이하" in cb["text"]
         assert c.get(f"/equipments/{eq}/margin-grade", params={"dataset": ds, "metric": "final_grade"}).status_code == 422
         rl = c.get(f"/equipments/{eq}/roll_layers", params={"dataset": ds, "roll": one, "product": m["product"], "param": "grade"}).json()
         with store.using(store.get(ds)):
@@ -542,3 +548,29 @@ def test_roll_whatif_gathers_the_bars(client):
         want_g += (w.get("final_grade") or "") in "CDE"
     assert n == r["n"] and r["now"] == pytest.approx(want_now / n) and g["share"] == pytest.approx(want_g / n)
     assert c.get(f"/equipments/{eq}/whatif-rolls", params={"dataset": ds, "rolls": roll, "cut": "X"}).status_code == 422
+
+
+def test_fp_run_and_datum_trend_join_two_rolls(client):
+    """Fix 8: two rolls chosen → both rolls' bars, joined in the order the rolls ran (bar numbers start again in
+    every roll — one row per roll and bar, not per bar number); the Datum trend has the same bars."""
+    c, ds, src = client
+    eqs = c.get(f"/equipments?dataset={ds}").json()
+    for e in sorted(eqs, key=lambda e: -e["n_bars"]):
+        bars = [b for b in c.get(f"/equipments/{e['equip_id']}/bars?dataset={ds}").json()["bars"] if b["status"] in ("valid", "ng")]
+        rolls: dict[str, list] = {}
+        for b in bars:
+            rolls.setdefault(b["roll_id"], []).append(b)
+        if len(rolls) >= 2:
+            break
+    else:
+        pytest.skip("no equipment with two rolls")
+    two = sorted(rolls, key=lambda r: min(b["start_time"] for b in rolls[r]))[:2]
+    prod = rolls[two[0]][0]["product"]
+    q = {"dataset": ds, "rolls": ",".join(reversed(two)), "product": prod, "ng": "true"}  # asked in the other order
+    run = c.get(f"/equipments/{e['equip_id']}/fp-run", params=q).json()
+    got = [b["roll_id"] for b in run["bars"]]
+    want = {r: len({b["bar_id"] for b in rolls[r] if b["product"] == prod}) for r in two}
+    assert set(got) == set(two) and got == sorted(got, key=two.index)  # the earlier roll first
+    assert {r: got.count(r) for r in two} == want
+    dt = c.get(f"/equipments/{e['equip_id']}/datum-trend", params={k: v for k, v in q.items() if k != "ng"}).json()
+    assert [b["roll_id"] for b in dt["bars"]] == got

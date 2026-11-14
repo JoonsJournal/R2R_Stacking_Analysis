@@ -4,6 +4,7 @@
 // 자료 부족 without a value (A-3: the two sample levels, app/display.json compare_levels) or the B/C-or-worse ratio against the
 // bar count with its limits; the model × equipment grid of the adjusted MARGIN; a click on an equipment opens its
 // diagnosis (factor profile against all, variance within it, decisive cameras, conclusion) with [③ 에서 이 설비 보기].
+import { useState } from 'react';
 import { api, type CompareEquip, type CompareResult, type EquipTrend } from '../../api';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
@@ -105,21 +106,31 @@ function Funnel({ r, sel, onPick, cut }: { r: Ok; sel: string | null; onPick: (e
   );
 }
 
+/** Fix 26: only the filled cells — the models run on several equipments first (most first), the one-equipment
+ *  models folded; the rows = the equipments with a value in the shown models. */
 function Grid({ r, sel, onPick }: { r: Ok; sel: string | null; onPick: (e: string) => void }) {
-  const eqs = r.effects.map((e) => e.equip);
+  const [all, setAll] = useState(false);
   const by = new Map(r.grid.cells.map((c) => [`${c.model}|${c.equip}`, c]));
+  const nEq = (m: string) => r.grid.cells.filter((c) => c.model === m && c.mean != null).length;
+  const multi = r.grid.models.filter((m) => nEq(m) > 1).sort((a, b) => nEq(b) - nEq(a));
+  const single = r.grid.models.filter((m) => nEq(m) === 1);
+  const models = all ? [...multi, ...single] : multi.length ? multi : single;
+  const eqs = r.effects.map((e) => e.equip).filter((e) => models.some((m) => by.get(`${m}|${e}`)?.mean != null));
   const vals = r.grid.cells.map((c) => c.mean ?? NaN).filter(Number.isFinite);
   const lo = Math.min(...vals), hi = Math.max(...vals);
   const col = (v: number) => `hsl(${((v - lo) / (hi - lo || 1)) * 120}, 55%, 55%)`;
   return (
     <div style={{ overflow: 'auto', maxHeight: 540 }} data-testid="cmp-gridbox">
+      {multi.length > 0 && single.length > 0 && (
+        <button type="button" className="btn sm" data-testid="cmp-grid-singles" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? '설비 1대뿐인 모델 접기 ▴' : `설비 1대뿐인 모델 ${single.length}개 ▾`}</button>)}
       <table className="tbl small cmp-cells" data-testid="cmp-grid">
-        <thead><tr><th>설비</th>{r.grid.models.map((m) => <th key={m}>{m}</th>)}</tr></thead>
+        <thead><tr><th>설비</th>{models.map((m) => <th key={m} title={`설비 ${nEq(m)}대`}>{m}</th>)}</tr></thead>
         <tbody>
           {eqs.map((e) => (
             <tr key={e} className={e === sel ? 'sel' : undefined} style={{ cursor: 'pointer' }} onClick={() => onPick(e)}>
               <td>{e}</td>
-              {r.grid.models.map((m) => {
+              {models.map((m) => {
                 const c = by.get(`${m}|${e}`);
                 return <td key={m} style={{ background: c?.mean != null ? col(c.mean) : undefined }} title={c ? `${e} · ${m}: ${fmt(c.mean ?? NaN, 2)} % (bar ${c.n})` : '없음'}>
                   {c?.mean != null ? fmt(c.mean, 1) : ''}</td>;
@@ -138,7 +149,8 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
     <section className="panel cmp-diag" data-testid="cmp-diag" data-equip={eq}>
       <div className="row">
         <span className="panel-title">설비 진단 — {eq}</span>
-        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} aria-label="진단 닫기" onClick={onClose}>✕</button>
+        <button type="button" className="btn sm primary" style={{ marginLeft: 'auto' }} data-testid="cmp-to-roll" onClick={() => nav(`/roll/${encodeURIComponent(eq)}?tab=margin`)}>③ 에서 이 설비 보기 (마진·Grade)</button>
+        <button type="button" className="btn sm" aria-label="진단 닫기" onClick={onClose}>✕</button>
       </div>
       {!d ? <LoadState err={err} onRetry={retry} compact /> : !d.available ? <div className="small muted">{d.note}</div> : (
         <>
@@ -163,14 +175,13 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
           {d.trend && d.trend.days.length > 1 && <TrendSpark t={d.trend} />}
           {d.tests && d.tests.length > 0 && (
             <table className="tbl small" data-testid="cmp-tests">
-              <thead><tr><th>변동 (G5)</th><th>몫</th><th>p</th></tr></thead>
+              <thead><tr><th>변동</th><th>몫</th><th>p</th></tr></thead>
               <tbody>{d.tests.map((t) => (
                 <tr key={t.part}><td>{t.part}</td><td>{fmt(t.share * 100, 0)} %</td>
                   <td className={t.p != null && t.p < 0.05 ? 'warn-txt' : undefined}>{t.p == null ? '–' : t.p < 0.001 ? '< 0.001' : fmt(t.p, 3)}</td></tr>))}</tbody>
             </table>)}
           {d.position && <PositionCurve pos={d.position} />}
           {d.direction && <Rose r={d.direction} />}
-          <button type="button" className="btn sm primary" data-testid="cmp-to-roll" onClick={() => nav(`/roll/${encodeURIComponent(eq)}?tab=margin`)}>③ 에서 이 설비 보기 (마진·Grade)</button>
         </>
       )}
     </section>
@@ -185,7 +196,7 @@ function TrendSpark({ t }: { t: EquipTrend }) {  // G3: daily mean MARGIN (dots)
   const col = t.call === '악화' ? '#C2410C' : t.call === '개선' ? '#2E7D32' : '#5B6470';
   return (
     <div className="small" data-testid="cmp-trend-spark" data-call={t.call}>
-      일 단위 MARGIN 추세 (G3): <b style={{ color: col }}>{t.call}</b>{t.p != null ? ` (Mann–Kendall p ${fmt(t.p, 3)})` : ''} · {t.days[0]} ~ {t.days[t.days.length - 1]}
+      일 단위 MARGIN 추세: <b style={{ color: col }}>{t.call}</b>{t.p != null ? ` (Mann–Kendall p ${fmt(t.p, 3)})` : ''} · {t.days[0]} ~ {t.days[t.days.length - 1]}
       <svg width={W} height={H} role="img" aria-label="일 단위 추세">
         {t.mean.map((y, i) => <circle key={i} cx={xs(i)} cy={ys(y)} r={2} fill="#B8BEC7" />)}
         <polyline points={t.ewma.map((y, i) => `${xs(i)},${ys(y)}`).join(' ')} fill="none" stroke={col} strokeWidth={1.8} />
@@ -203,7 +214,7 @@ function PositionCurve({ pos }: { pos: NonNullable<Extract<CompareEquip, { avail
   const xs = (f: number) => P + f * (W - 2 * P), ys = (y: number) => H - P - ((y - lo) / (hi - lo || 1)) * (H - 2 * P);
   return (
     <div className="small" data-testid="cmp-position">
-      롤 위치 (G6, 시작 → 끝, 모델 보정 %p){pos.pause ? ` · 정지 직후 bar ${pos.pause.diff >= 0 ? '+' : ''}${fmt(pos.pause.diff, 2)} %p (p ${fmt(pos.pause.p, 3)}, ${pos.pause.n_after}개)` : ''}
+      롤 위치 (시작 → 끝, 모델 보정 %p){pos.pause ? ` · 정지 직후 bar ${pos.pause.diff >= 0 ? '+' : ''}${fmt(pos.pause.diff, 2)} %p (p ${fmt(pos.pause.p, 3)}, ${pos.pause.n_after}개)` : ''}
       <svg width={W} height={H} role="img" aria-label="롤 위치 곡선">
         <line x1={P} x2={W - P} y1={ys(0)} y2={ys(0)} stroke="var(--border)" />
         {pts.map((c, i) => { const x = xs((c.from + c.to) / 2); return (
@@ -224,7 +235,7 @@ function Rose({ r }: { r: NonNullable<Extract<CompareEquip, { available: true }>
   const sig = r.p < 0.05 && r.R >= 0.5;
   return (
     <div className="small" data-testid="cmp-rose" data-sig={sig ? 1 : 0}>
-      경사 방향 (G8): 평균 {fmt(r.mean_deg, 0)}° · R {fmt(r.R, 2)} · Rayleigh p {r.p < 0.001 ? '< 0.001' : fmt(r.p, 3)}{sig ? ' — 체계적 치우침' : ''}
+      경사 방향: 평균 {fmt(r.mean_deg, 0)}° · R {fmt(r.R, 2)} · Rayleigh p {r.p < 0.001 ? '< 0.001' : fmt(r.p, 3)}{sig ? ' — 체계적 치우침' : ''}
       <svg width={S} height={S} role="img" aria-label="경사 방향 장미">
         <circle cx={c} cy={c} r={R} fill="none" stroke="var(--border)" />
         <text x={S - 2} y={c - 2} fontSize={8} textAnchor="end" fill="#5B6470">+MD</text>

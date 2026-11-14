@@ -29,9 +29,30 @@ PATTERN_KO = {"translation": "층 전체 이동", "scale": "간격 변화", "rot
 def _bars(eq: str, product: str, rolls: list[str]) -> pd.DataFrame:
     bf = store.frame(eq, product)
     bf = bf[bf["roll_id"].astype(str).isin(rolls) & bf["status"].isin(["valid", "ng"])]
-    bf = bf.sort_values(["start_time", "seg_no"]).groupby("bar_id", sort=False).tail(1)
-    order = {r: i for i, r in enumerate(rolls)}
+    bf = bf.sort_values(["start_time", "seg_no"]).groupby(["roll_id", "bar_id"], sort=False).tail(1)  # bar numbers repeat in every roll (fix 8)
+    first = bf.groupby(bf["roll_id"].astype(str))["start_time"].min()
+    order = {r: i for i, r in enumerate(sorted(rolls, key=lambda r: (str(first.get(r, "")), r)))}
     return bf.assign(_ro=bf["roll_id"].astype(str).map(order)).sort_values(["_ro", "start_time"])
+
+
+OUT_WIN, OUT_K, OUT_FLOOR = 5, 5.0, 1.0
+
+
+def outliers(y: np.ndarray, win: int = OUT_WIN, k: float = OUT_K, floor: float = OUT_FLOOR) -> np.ndarray:
+    """Fix 17 (D2 2.16): the bars far from their neighbours (bool; NaN = False) — |y − the running median of win
+    bars| > max(k · 1.4826 · MAD of those residuals, floor µm)."""
+    y = np.asarray(y, float)
+    out = np.zeros(len(y), bool)
+    idx = np.flatnonzero(np.isfinite(y))
+    if len(idx) < win:
+        return out
+    v = y[idx]
+    h = win // 2
+    med = np.array([np.median(v[max(0, i - h):i + h + 1]) for i in range(len(v))])
+    r = v - med
+    s = 1.4826 * float(np.median(np.abs(r - np.median(r))))
+    out[idx] = np.abs(r) > max(k * s, floor)
+    return out
 
 
 def datum_trend(eq: str, product: str, rolls: list[str], key: str) -> dict:
@@ -76,7 +97,21 @@ def datum_trend(eq: str, product: str, rolls: list[str], key: str) -> dict:
     par = np.nanmean(De - Do, axis=1)  # (B, 2) odd / even difference
     par = dt.relative(par[:, None, :], epoch)[:, 0, :]
     comp["parity_x"], comp["parity_y"] = par[:, 0], par[:, 1]
-    cps = {k: dt.change_points(v) for k, v in comp.items()}
+    # fix 17: NG / restarted bars and each component's outlying bars out of the change points, relation and conclusion
+    skip = np.array([b["ng"] or b["restart"] for b in rows])
+    clean, outl = {}, {}
+    for k, v in comp.items():
+        y = np.where(skip, np.nan, v)
+        o = outliers(y)
+        outl[k] = [int(i) for i in np.flatnonzero(o)]
+        clean[k] = np.where(o, np.nan, y)
+    for i, b in enumerate(rows):
+        why = ["NG"] if b["ng"] else ["재시작"] if b["restart"] else []
+        far = [k for k in ("translation_md", "translation_cd", "scale_x", "scale_y", "rotation", "shear") if i in outl[k]]
+        if far:
+            why.append("벗어남 (" + ", ".join(COMP_KO[k] for k in far) + ")")
+        b["excluded"] = " · ".join(why) or None
+    cps = {k: dt.change_points(v) for k, v in clean.items()}
     for c in cps.values():  # C2: a change point on a bar that restarted, followed a pause or had a camera OFF
         c["events"] = [_event_of(rows[s]) for s in c["starts"]]
     # the shape: the bar table and the summary's final MARGIN
@@ -92,15 +127,16 @@ def datum_trend(eq: str, product: str, rolls: list[str], key: str) -> dict:
     relation = []
     for k in ("translation_md", "translation_cd", "scale_x", "scale_y", "rotation", "parity_x", "parity_y"):
         for col, name in INDEX_COLS.items():
-            rho, n = dt.spearman(comp[k], idx_vals[col])
-            lag, _ = dt.spearman(comp[k][:-1], idx_vals[col][1:]) if len(rows) > 4 else (None, 0)
+            rho, n = dt.spearman(clean[k], idx_vals[col])
+            lag, _ = dt.spearman(clean[k][:-1], idx_vals[col][1:]) if len(rows) > 4 else (None, 0)
             relation.append({"component": k, "index": col, "rho": rho, "rho_lag1": lag, "n": n})
     q = {k: [x[k] for x in qual] for k in ("sigma_um", "slope_um_per_layer", "bias_x_um", "bias_y_um")}
     out = {"equip_id": eq, "product": product, "rolls": rolls, "bars": rows, "cams": names,
            "datum": {"odd": _l3(Do), "even": _l3(De)},
            "components": {k: _l(v) for k, v in comp.items()}, "change_points": cps, "quality": q,
-           "indices": {k: _l(v) for k, v in idx_vals.items()}, "relation": relation}
-    out["conclusion"] = _conclusion(rows, comp, cps, q, idx_vals, dD, P, names)
+           "indices": {k: _l(v) for k, v in idx_vals.items()}, "relation": relation, "outliers": outl}
+    use = ~skip & ~np.any([np.isin(np.arange(len(rows)), outl[k]) for k in ("translation_md", "translation_cd", "scale_x", "scale_y", "rotation", "shear")], axis=0)
+    out["conclusion"] = _conclusion(rows, clean, cps, q, idx_vals, np.where(use[:, None, None], dD, np.nan), P, names)
     return out
 
 

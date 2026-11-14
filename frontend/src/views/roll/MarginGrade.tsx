@@ -11,6 +11,7 @@ import { gradeColor } from '../../lib/grade';
 import { useAppNav } from '../../lib/nav';
 import { CAUSE_COLORS } from '../../lib/palette';
 import { LoadState } from '../../components/LoadState';
+import { L } from '../../lib/labels';
 
 const METRICS: [string, string][] = [['Tilt', 'Tilt'], ['Bow', 'Bow'], ['Zigzag', 'Zigzag'], ['Scale', 'Scale-profile'], ['Twist', 'Twist'],
   ['Envelope', 'Envelope'], ['Overlap', 'Overlap'], ['BSI', 'BSI'], ['Tilt_MD', 'Tilt MD'], ['Tilt_CD', 'Tilt CD']];
@@ -52,9 +53,9 @@ function RollWhatIf({ eq, product, rolls, picked }: { eq: string; product: strin
   const [r, err, , retry] = useAsync(() => (on ? api.rollWhatIf(eq, { product, rolls, cut: 'C' }) : Promise.resolve(null)), [eq, product, rolls.join(','), on]);
   return (
     <div className="panel" data-testid="mg-whatif">
-      <span className="panel-title">롤 만약 분석 — 갈래를 없애면 C 이하 비율</span>
-      {!can ? <div className="small muted">③ 매트릭스에서 롤을 {WI_MAX}개까지 고르면 계산합니다 (bar 마다 만약 분석)</div>
-        : !on ? <div className="row small" style={{ gap: 8 }}><span className="muted">고른 롤 {rolls.length}개의 bar 마다 만약 분석 (몇 초 걸릴 수 있음)</span>
+      <span className="panel-title">롤 {L('what_if')} — 갈래를 없애면 C 이하 비율</span>
+      {!can ? <div className="small muted">③ 매트릭스에서 롤을 {WI_MAX}개까지 고르면 계산합니다 (bar 마다 {L('what_if')})</div>
+        : !on ? <div className="row small" style={{ gap: 8 }}><span className="muted">고른 롤 {rolls.length}개의 bar 마다 {L('what_if')} (몇 초 걸릴 수 있음)</span>
           <button type="button" className="btn sm" data-testid="mg-whatif-run" onClick={() => setAsked(key)}>계산</button></div>
         : !r ? <LoadState err={err} onRetry={retry} compact /> : (
           <table className="tbl small">
@@ -79,7 +80,7 @@ function Ranking({ r }: { r: MG }) {
   return (
     <div className="panel" data-testid="mg-ranking">
       <span className="panel-title">등급 하락 요인 순위</span>
-      <div className="small muted">B 이하 bar 의 주 요인 (원인 층 기준) — bar 수 · 평균 마진 소모</div>
+      <div className="small muted">B 이하 bar 의 {L('main_factor')} (원인 층 기준) — bar 수 · 평균 마진 소모</div>
       {!r.ranking.length && <div className="small muted">B 이하 bar 가 없거나 원인 분해가 없습니다</div>}
       <table className="mini">
         <tbody>
@@ -105,7 +106,7 @@ function Scatter({ r }: { r: MG }) {
   const pts = r.points;
   if (!pts.length) return <div className="panel small muted">지수와 최종 MARGIN 이 함께 있는 bar 가 없습니다</div>;
   const xs = pts.map((p) => p.value!), ys = pts.map((p) => 100 - p.final_margin!);
-  const cuts = Object.values(r.line?.cuts ?? {}).filter((c): c is { value: number; text: string } => !!c).map((c) => c.value);
+  const cuts = Object.values(r.line?.cuts ?? {}).map((c) => c?.value).filter((v): v is number => v != null);
   const lims = [r.line?.limits.A, r.line?.limits.B].filter((v): v is number => v != null).map((v) => 100 - v);
   const x0 = Math.min(...xs, ...cuts.filter((c) => Math.abs(c) < 10 * Math.max(...xs.map(Math.abs)))), x1 = Math.max(...xs, ...cuts.filter((c) => Math.abs(c) < 10 * Math.max(...xs.map(Math.abs))));
   const y0 = 0, y1 = Math.max(...ys, ...lims) * 1.1 || 1;
@@ -132,8 +133,10 @@ function Scatter({ r }: { r: MG }) {
       </svg>
       {r.line ? (
         <div className="small" data-testid="mg-cuts">
-          환산선: 마진 소모 = {fmt(r.line.intercept, 2)} + {fmt(r.line.slope, 3)} × 지수 (r {fmt(r.line.r, 2)}, bar {r.line.n})
-          {Object.entries(r.line.cuts).map(([g, c]) => c && <div key={g} data-testid="mg-cut" data-grade={g}><b>관리 한계</b>: {c.text}</div>)}
+          환산선 (Theil–Sen, 벗어난 bar 에 강함): 마진 소모 = {fmt(r.line.intercept, 2)} + {fmt(r.line.slope, 3)} × 지수 (r {fmt(r.line.r, 2)}, bar {r.line.n})
+          {r.line.leverage_note && <span className="warn-txt" data-testid="mg-leverage"> · {r.line.leverage_note} — 한계는 가능성 수준</span>}
+          {Object.entries(r.line.cuts).map(([g, c]) => c && <div key={g} data-testid="mg-cut" data-grade={g} data-already={c.already ? 1 : undefined}
+            className={c.weak ? 'muted' : undefined}><b>관리 한계</b>: {c.text}</div>)}
         </div>
       ) : <div className="small muted">환산선 없음 (bar 3개 미만 또는 지수가 모두 같음)</div>}
     </div>

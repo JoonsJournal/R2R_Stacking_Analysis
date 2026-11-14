@@ -145,6 +145,8 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
       <div className="row lh-bar">
         <span className="panel-title">선택 롤 층 히트맵</span>
         <span className="small muted">x = 롤 안 bar 위치(bar 1 왼쪽, 매트릭스와 같은 열) · y = 층(1층 아래) · 설계 홀짝 오프셋 제거 후 <b data-testid="heatmap-ref">{data?.[0]?.reference ?? '…'}</b></span>
+        {recurring && <span className="small" data-testid="lh-recurring" data-n={recurring.length} title="같은 신호의 계단·꺾임이 ±5층 안에 bar 3개 이상·롤의 30 % 이상 — 보라 점선"
+          style={{ color: recurring.length ? '#7A4FD0' : 'var(--muted)' }}>{recurring.length ? `◎ 반복 층 ${recurring.length}` : '반복 층 없음'}</span>}
         <div className="seg" role="group" aria-label="보기 방식" style={{ marginLeft: 'auto' }}>
           {([['side', '나란히'], ['single', '한 장씩'], ['diff', '차이']] as [HeatView, string][]).map(([k, l]) => (
             <button key={k} type="button" className={view === k ? 'on' : ''} disabled={k === 'diff' && rolls.length !== 2}

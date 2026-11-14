@@ -23,6 +23,44 @@ SIGNAL_KO = {**METRIC_KO}
 KIND_KO = {"step": "계단", "kink": "꺾임", "spike": "튐"}
 
 
+def _fname(k: str) -> str:
+    from barshape import labels  # noqa: PLC0415
+    return labels.name(k).split(" (")[0]
+
+
+def conclude_chain(group: str | None, share: float, factor: str | None, rho: float | None, first: dict,
+                   graded: bool = True) -> dict:
+    """Fix 20 ③ 품질 사슬 (Q rules): Q1 the B-or-worse bars' main group → the factor inside it (weak under 50 %),
+    Q2 its trend along the bars (|ρ| ≥ TREND_RHO), Q3 the first B-or-worse / C-or-worse bar — once when the same bar;
+    Q0 every bar A, QX no grades."""
+    from barshape import labels  # noqa: PLC0415
+
+    from .chain import TREND_RHO  # noqa: PLC0415
+    if not graded:
+        f = [{"rule": "QX", "text": "등급 없음 — 회사 MARGIN·GRADE 가 없는 롤(파일 데이터 등)", "link": None, "tone": "info"}]
+        return {"fragments": f, "text": f[0]["text"]}
+    if first.get("B") is None:
+        f = [{"rule": "Q0", "text": "모든 bar 최종 등급 A — 등급 하락 없음", "link": None, "tone": None}]
+        return {"fragments": f, "text": f[0]["text"]}
+    frags: list[dict] = []
+    who = " → ".join(x for x in (labels.name(group) if group else None, labels.name(factor) if factor else None) if x)
+    if who:
+        weak = bool(group) and share < 0.5
+        frags.append({"rule": "Q1", "text": who + (f" ({share * 100:.0f} %, 가능성)" if weak else ""), "link": {"panel": "cause"},
+                      "tone": "weak" if weak else None})
+    else:
+        frags.append({"rule": "Q1", "text": "주 요인 미상", "link": None, "tone": "weak"})
+    if factor and rho is not None and abs(rho) >= TREND_RHO:
+        frags.append({"rule": "Q2", "text": f"{labels.name(factor).split(' (')[0]} 이(가) bar 순서로 {'커짐' if rho > 0 else '작아짐'} (ρ {rho:+.2f})",
+                      "link": None, "tone": None})
+    b, c = first.get("B"), first.get("C")
+    if c is not None and c == b:
+        frags.append({"rule": "Q3", "text": f"bar {b}부터 C 이하", "link": {"bar_pos": b}, "tone": None})
+    else:
+        frags.append({"rule": "Q3", "text": f"bar {b}부터 B 이하" + (f", bar {c}부터 C 이하" if c is not None else ""), "link": {"bar_pos": b}, "tone": None})
+    return {"fragments": frags, "text": " · ".join(f["text"] for f in frags)}
+
+
 def conclude(bundle: dict, ctx: dict) -> dict:
     frags: list[dict] = []
     grade = bundle.get("grade") or {}
@@ -45,8 +83,10 @@ def conclude(bundle: dict, ctx: dict) -> dict:
                       "link": {"segment": f"{s['metric']}:{s['k_start']}-{s['k_end']}"}, "tone": "weak" if weak else None})
     base = ctx.get("baseline") or {}
     far = [(k, b) for k, b in base.items() if b.get("ratio") is not None and (b["ratio"] >= 2 or 0 < b["ratio"] <= 0.5)]
-    for k, b in sorted(far, key=lambda kb: -abs((kb[1]["ratio"] or 1) - 1))[:2]:  # R4
-        frags.append({"rule": "R4", "text": f"{b['name'].split(' (')[0]} 이 설비 평소의 {b['ratio']:.1f}배", "link": {"view": "equip", "metric": k}})
+    for k, b in sorted(far, key=lambda kb: (bool(kb[1].get("few")), -abs((kb[1]["ratio"] or 1) - 1)))[:2]:  # R4 (15 … 29 bars: 참고)
+        few = bool(b.get("few"))
+        frags.append({"rule": "R4", "text": f"{b['name'].split(' (')[0]} 이 설비 평소의 {b['ratio']:.1f}배" + (" (표본 적음, 참고)" if few else ""),
+                      "link": {"view": "equip", "metric": k}, "tone": "weak" if few else None})
     rec = ctx.get("recurring") or []
     if rec:  # R5
         r = max(rec, key=lambda r: r["n_bars"])
@@ -62,6 +102,15 @@ def conclude(bundle: dict, ctx: dict) -> dict:
         names = ", ".join(sorted({h["name"].split(" (")[0] for h in ch}))
         where = "롤 변화점" if any(h["this"] for h in ch) else "롤 변화점 직후"
         frags.append({"rule": "R7", "text": f"{where} ({names})", "link": {"view": "roll", "bar": bundle.get("uid")}})
+    ep = ctx.get("equip_profile") or {}
+    mf = (bundle.get("cause") or {}).get("main_factor")
+    if mf and ep.get("factor"):  # R8a: the bar's main factor — this equipment's own or this bar's alone
+        common = mf == ep["factor"]
+        frags.append({"rule": "R8", "text": f"주 요인 {_fname(mf)} — " + ("이 설비 공통" if common else "이 bar 만의 것"),
+                      "link": {"view": "equip"}, "tone": None if common else "info"})
+    cam = str((bundle.get("grade") or {}).get("decisive_point") or "").split("·")[0]
+    if cam and ep.get("camera") and cam == ep["camera"]:  # R8b: the decisive camera this equipment gathers on
+        frags.append({"rule": "R8", "text": f"결정 카메라 {cam} — 이 설비 공통 (그 모서리 점검 후보)", "link": {"view": "equip"}})
     for e in (ctx.get("equipment") or [])[:1]:  # R8
         frags.append({"rule": "R8", "text": f"설비 공통: {e['name'].split(' (')[0]} {e['ratio']:.1f}배", "link": {"view": "equip", "metric": e["index"]}})
     if not frags:  # R0

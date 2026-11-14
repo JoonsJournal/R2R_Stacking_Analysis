@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type FpRun, type FpRunSeries } from '../../api';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
-import { barHref, fmt } from '../../lib/format';
+import { barHref, fmt, rollCode } from '../../lib/format';
 import { useAppNav } from '../../lib/nav';
 import { useSessionState } from '../../lib/viewState';
 import { useUI } from '../../store';
@@ -27,6 +27,7 @@ const HEAD = 34; // the bar names / ticks band above the first chart
 const ROW_H = 18; // R10: one per-bar summary row (slope · Datum · spread)
 const SUM_ROWS = 3;
 const SUM_H = ROW_H * SUM_ROWS;
+const SUM_NAMES = ['기울기', 'Datum', '흔들림']; // the per-bar summary rows, in their order
 const LABEL_W = 66; // the chart label column (64 px) + border
 type Tool = 'select' | 'zoom' | 'pan';
 
@@ -182,7 +183,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
           <button key={k} type="button" className="btn sm" data-testid={`fprun-bundle-${k}`} onClick={() => bundle(k)}>{{ all: '모두', x: 'X만', y: 'Y만', corner: '모서리만', none: '없음' }[k]}</button>))}
         {d.series.map((s) => {
           const on = !shown || shown.includes(keyOf(s));
-          return <button key={keyOf(s)} type="button" className={`chip${on ? ' on' : ''}`} data-testid="fprun-chip" data-on={on ? 1 : 0}
+          return <button key={keyOf(s)} type="button" className={`chip cam-chip${on ? ' on' : ''}`} aria-pressed={on} data-testid="fprun-chip" data-on={on ? 1 : 0}
             onClick={() => setShown(on ? (shown ?? d.series.map(keyOf)).filter((k) => k !== keyOf(s)) : [...(shown ?? []), keyOf(s)])}>{s.cam} {s.axis.toUpperCase()}</button>;
         })}
       </div>
@@ -338,12 +339,20 @@ function Chart({ s, d, W, H, xs, colAt, common, parity, hoverCol, setHoverCol, s
     const ctx = c.getContext('2d')!;
     ctx.scale(r, r);
     ctx.clearRect(0, 0, W, TH);
-    // NG bars faint, separators
-    d.bars.forEach((b) => {
+    // NG bars faint, separators; a roll boundary thick with the roll's order and code (fix 8)
+    const order: string[] = [];
+    const multi = new Set(d.bars.map((x) => x.roll_id)).size > 1;
+    d.bars.forEach((b, j) => {
+      if (!order.includes(b.roll_id)) order.push(b.roll_id);
       const a = xs(b.i0), e = xs(b.i1);
       if (e < 0 || a > W) return;
       if (b.ng) { ctx.fillStyle = 'rgba(180,83,9,0.07)'; ctx.fillRect(a, 0, e - a, H); }
-      ctx.fillStyle = '#D5DAE1'; ctx.fillRect(a, 0, 1, H);
+      const newRoll = j === 0 || d.bars[j - 1].roll_id !== b.roll_id;
+      ctx.fillStyle = newRoll && j > 0 ? '#1C1F24' : '#D5DAE1'; ctx.fillRect(a - (newRoll && j > 0 ? 1 : 0), 0, newRoll && j > 0 ? 2.5 : 1, H);
+      if (newRoll && multi) {
+        ctx.fillStyle = '#1C1F24'; ctx.font = 'bold 10px system-ui'; ctx.textBaseline = 'top';
+        ctx.fillText(`R${order.length} ${rollCode(b.roll_id)}`, Math.max(2, a + 4), 2);
+      }
     });
     // Datum per bar (dashed, ± SD band)
     s.datum.forEach((dd) => {
@@ -409,8 +418,7 @@ function Chart({ s, d, W, H, xs, colAt, common, parity, hoverCol, setHoverCol, s
           ctx.fillStyle = !row.signed ? '#7A8390' : x.v >= 0 ? '#C2410C' : '#1F5FBF';
           ctx.fillRect(a + 1, Math.min(base, base - h), Math.max(1, e - a - 2), Math.abs(h));
         });
-        ctx.fillStyle = '#E5E7EB'; ctx.fillRect(0, top, W, 1);
-        ctx.fillStyle = '#8A93A0'; ctx.font = '9px system-ui'; ctx.textBaseline = 'top'; ctx.fillText(row.name, 2, top + 2);
+        ctx.fillStyle = '#E5E7EB'; ctx.fillRect(0, top, W, 1); // (the row's name: in the label column, fix 11)
       });
     }
   }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, hoverCol, summary]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -419,7 +427,8 @@ function Chart({ s, d, W, H, xs, colAt, common, parity, hoverCol, setHoverCol, s
   return (
     <div className="fprun-chart" data-testid="fprun-chart" data-key={`${s.cam}${s.axis}`}>
       <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={yz.toFixed(2)} title="휠 = 값 확대·축소 · 두 번 클릭 = 원래대로"
-        onDoubleClick={() => setYz(1)}><b>{s.cam} {s.axis === 'x' ? 'X · MD' : 'Y · CD'}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span></div>
+        onDoubleClick={() => setYz(1)} style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{s.cam} {s.axis === 'x' ? 'X · MD' : 'Y · CD'}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
+        {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
       <canvas ref={ref} style={{ cursor: tool === 'pan' ? 'grab' : 'crosshair', touchAction: 'none' }}
         onMouseDown={(e) => {
           const [x] = px(e); const c = colAt(x);

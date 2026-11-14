@@ -24,3 +24,24 @@ def test_box_and_crossing():
     assert mg.box(np.array([np.nan]))["n"] == 0
     assert mg.crossing(1.0, 0.5, 3.0) == pytest.approx(4.0)  # used = 1 + 0.5 x = 3 → x = 4
     assert mg.crossing(1.0, 0.0, 3.0) is None
+
+
+def test_conversion_line_is_robust_and_honest():
+    """Fix 19: Theil–Sen (an outlying bar does not tilt it); the intercept already over a limit → "이미 B 이하",
+    no value; a crossing on the other side of 0 → no limit; 2 high-leverage points steering it → "좌우함" + 가능성."""
+    rng = np.random.default_rng(1)
+    x = rng.uniform(1, 5, 40)
+    used = 2.0 + 1.0 * x + rng.normal(0, 0.1, 40)
+    used[0] += 30
+    L = mg.conversion(x, used, 95.0, 90.0, "µm")  # B at 5 %p used, C at 10 %p
+    assert L["slope"] == pytest.approx(1.0, abs=0.05) and L["cuts"]["B"]["value"] == pytest.approx(3.0, abs=0.15)
+    assert not L["cuts"]["B"]["already"] and L["leverage"] == 0
+    hi = mg.conversion(x, used + 4.0, 95.0, 90.0, "µm")  # intercept 6 ≥ 5 → already B or worse
+    assert hi["cuts"]["B"]["already"] and hi["cuts"]["B"]["value"] is None and "이미 B 이하 (다른 요인 6." in hi["cuts"]["B"]["text"]
+    neg = mg.conversion(x, 6.0 - 0.5 * x, 95.0, 90.0, "µm")  # used falls with the index: B would be at x < 0
+    assert neg["cuts"]["B"]["already"] or neg["cuts"]["B"] is None
+    flat = rng.uniform(1, 1.2, 20)
+    xs = np.r_[flat, 9.0, 10.0]
+    us = np.r_[3.0 + rng.normal(0, 0.05, 20), 12.0, 13.0]  # two far points make the slope
+    lv = mg.conversion(xs, us, 95.0, 90.0, "µm")
+    assert lv["leverage"] == 2 and lv["leverage_note"] == "점 2개가 좌우함" and "(가능성)" in (lv["cuts"]["C"] or {}).get("text", "(가능성)")

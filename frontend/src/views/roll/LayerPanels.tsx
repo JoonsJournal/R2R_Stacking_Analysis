@@ -56,7 +56,7 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -4 }}>
             <CartesianGrid stroke="#EEF0F3" />
-            <XAxis dataKey="x" type="number" domain={[first, last]} reversed tick={{ fontSize: 10 }} allowDecimals={false} label={{ value: '창 중심 (적층 순서)', fontSize: 10, position: 'insideBottomRight', dy: 8 }} />
+            <XAxis dataKey="x" type="number" domain={[first, last]} tick={{ fontSize: 10 }} allowDecimals={false} label={{ value: '창 중심 (적층 순서)', fontSize: 10, position: 'insideBottomRight', dy: 8 }} />
             <YAxis tick={{ fontSize: 10 }} width={48} label={{ value: pooled?.unit ?? '', angle: -90, position: 'insideLeft', fontSize: 10, dx: 12 }} />
             <Tooltip formatter={(v) => (Array.isArray(v) ? v.map((x) => fmt(Number(x), 1)).join(' … ') : fmt(Number(v), 1))}
               labelFormatter={(_, p) => (p?.[0]?.payload?.label as string) ?? ''} />

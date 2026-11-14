@@ -52,7 +52,7 @@ test('ranking · funnel · grid; an equipment → diagnosis → ③ 마진·Grad
   await page.getByTestId('cmp-funnel').click();
   await expect(page.getByTestId('cmp-funnel-pt')).toHaveCount(3);
   await page.getByTestId('cmp-rank').click();
-  await expect(page.getByTestId('cmp-grid').locator('tbody tr')).toHaveCount(5);
+  await expect(page.getByTestId('cmp-grid').locator('tbody tr')).toHaveCount(3); // fix 26: the equipments with a value only
   await page.locator('[data-testid="cmp-row"][data-equip="EQ1"]').dispatchEvent('click');
   const diag = page.getByTestId('cmp-diag');
   await expect(diag).toHaveAttribute('data-equip', 'EQ1');
