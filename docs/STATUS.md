@@ -4,9 +4,21 @@
 
 **설치·점검: [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) · 바뀐 것: [../CHANGELOG.md](../CHANGELOG.md) · 다음 작업: [PLAN_v0.6.0.md](PLAN_v0.6.0.md)** (시험판 확인 절차 v5: [archive/COMPANY_TEST_v5_rc6.md](archive/COMPANY_TEST_v5_rc6.md))
 
-기준 시점: 2026-11-14 새벽 (v0.6.0-rc4 작업 중, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로 · 태그는 일요일 18시 기능 마감 뒤)
+기준 시점: 2026-11-15 (v0.6.0-rc4 릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
 
-**v0.6.0-rc4 작업 중** — 11/13 회사 확인(154대·하루): rc3 기능 OK, 대용량 지연 2건(② 첫 화면 시간 초과, ③ 롤 선택 지연) → PLAN 16차 우선 0 **P 대용량 처리 완료**, 다음 P9 → 0-1 → 7.3 순서.
+**v0.6.0-rc4 릴리스 (11/15)** — 회사 확인 11/16(월), 받는 곳 `bundle/v0.6.0-rc4` → Download ZIP, 절차 OPERATIONS_CHECK 10절. 일요일 화면 확인에서 나온 수정은 **rc5** 로.
+
+## v0.6.0-rc4 릴리스 (2026-11-15)
+
+| 항목 | 값 |
+|---|---|
+| 동결 뒤 수정 | `8262a85` D2 2.13 사건 줄·"§5.13" 인용 · `ce5eadb` BACKLOG 사전 조사 메모 · `ad7003c` 분석 통계 시트(단위·이유 분모·xlsx numpy 숫자) · `23640a3` FP 띠 높이·접기 · `5446cf2` 끊긴 저장·변환 정리 · `70025f5` CHANGELOG |
+| 태그 | `v0.6.0-rc4`(annotated) = `70025f5` (한 번) |
+| 검사 | 전체 검사 녹색: pytest 590 · ruff · vitest 114 · tsc · lint · build · e2e 352(flaky 0), 1481 s |
+| CI | 평소 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/43611561505 · 릴리스 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/43613790266 — 1회차 DB 2019 에서 `test_pause_holds_between_pages_and_resume_reads_the_same_rows` 간헐 실패(일시정지가 내려받기 끝난 뒤 닿는 타이밍, 값 비교 전), 실패 작업만 다시 돌려 2회차 전부 녹색. 원인·대책 BACKLOG 2.2 (`b41795f`) |
+| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.6.0-rc4 — 일반 5,658,574 B(504개) · offline 106,499,950 B(542개), `--check` OK, 한글 파일 이름 0 |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.6.0-rc4`**(`3ccc65f`, orphan, 542개 중 540개가 offline 묶음과 바이트 동일 — 다른 것은 `.gitignore` 2개; 비밀 경로 0(`config/secrets.example.yaml` 은 자리표시만), docker/.env 비밀번호 값 0, pre-commit 비밀 검사는 압축 JS·테스트 표기 오탐이라 이 커밋만 `--no-verify`) → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.6.0-rc4.zip (받아서 비교: 106,583,609 B, 542개, offline 묶음과 `.gitignore` 2개 외 동일, VERSION v0.6.0-rc4, 최상위 폴더 이름만 바꿔 `--check` OK) |
+| 처음 열 때 | 엔진 키가 바뀜 → 이전 데이터셋은 처음 열 때 재계산 + 저장 형식 3 변환(DB 재로드 없음, "계산 중 (n초)"). 집 맥: rc3 하루치 79 초, rc2 데이터셋 22 초, 서버 첫 시작 17 초(그 뒤 2 초). 디스크 여유 1.5배 미만이면 옛 형식으로 열고 매번 다시 계산 |
 
 ## v0.6.0-rc4 진행 (2026-11-13 ~)
 
