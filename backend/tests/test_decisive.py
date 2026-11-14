@@ -143,6 +143,8 @@ def test_api_fp_run(client):
     # the stitch range: layers 1 … 20 only, the same number of bars
     st = c.get(f"/equipments/EQA/fp-run?{q}&layers=1-20").json()
     assert set(st["layer_of"]["layer"]) <= set(range(1, 21)) and len(st["bars"]) == len(b)
+    end = c.get(f"/equipments/EQA/fp-run?{q}&layers=e50").json()  # 끝 50층: every bar's last 50 layers
+    assert all(b["i1"] - b["i0"] == min(50, b["n_layers"]) for b in end["bars"])
     pct = c.get(f"/equipments/EQA/fp-run?{q}&layers=40-60%25").json()
     assert pct["x"] < r["x"]
     # thinned: min ≤ max per column; a window at full detail

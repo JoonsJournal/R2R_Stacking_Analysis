@@ -459,3 +459,5 @@ details.comp3d .menu-pop { position: absolute; bottom: 100%; left: 0; z-index: 2
 .cmp-grid { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(320px, 1.2fr) minmax(300px, 1fr); gap: 8px; align-items: start; }
 .cmp-cells td { text-align: right; min-width: 44px; }
 @media (max-width: 1300px) { .cmp-grid { grid-template-columns: 1fr 1fr; } }
+.fprun-resize { height: 8px; cursor: ns-resize; background: linear-gradient(var(--border), var(--border)) center / 40px 2px no-repeat; }
+.fprun-two { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }

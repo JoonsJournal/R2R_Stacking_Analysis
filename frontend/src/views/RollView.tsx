@@ -387,7 +387,7 @@ export default function RollView() {
                 : tab === 'datum' ? <RollDatum eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })}
                   onToFp={(u) => { setFpFocus({ uid: u, nonce: Date.now() }); store('roll.tab', 'fprun'); setParam({ tab: null, sel: u }); }} />
                 : tab === 'layers'
-                ? (heatRolls.length ? <LayerHeatmaps eq={eq} product={product} rolls={heatRolls} fallback={!selected.length} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
+                ? (heatRolls.length ? <LayerHeatmaps eq={eq} product={product} rolls={heatRolls} fallback={!selected.length} selUid={selUid} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
                 : tab === 'chain' ? <QualityChainTab eq={eq} product={product} rolls={heatRolls} />
                   : tab === 'margin' ? <MarginGradeTab eq={eq} product={product} picked={selected.length > 0} rolls={selected.length ? selected : m.rows.map((r) => r.roll_id)} />
                   : <BottomTab eq={eq} product={product} metric={metric} from={from} to={to} rev={rev} />}

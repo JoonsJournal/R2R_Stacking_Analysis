@@ -43,12 +43,16 @@ def _ma(v: np.ndarray, odd: np.ndarray, n: int) -> np.ndarray:
 
 
 def _layers_filter(spec: str | None, z: np.ndarray) -> np.ndarray:
-    """R8 이어 보기: layers k1-k2, or p1-p2% of the bar's height; all when empty."""
+    """R8 이어 보기: layers k1-k2, or p1-p2% of the bar's height, or eN = the last N layers of each bar; all when empty."""
     if not spec:
         return np.ones(len(z), bool)
+    e = re.fullmatch(r"\s*e(\d+)\s*", spec)
+    if e:
+        top = float(np.nanmax(z)) if len(z) else 0.0
+        return z > top - int(e[1])
     m = re.fullmatch(r"\s*([\d.]+)\s*-\s*([\d.]+)\s*(%?)\s*", spec)
     if not m:
-        raise ValueError("layers must be k1-k2 or p1-p2%")
+        raise ValueError("layers must be k1-k2, p1-p2% or eN")
     a, b, pct = float(m[1]), float(m[2]), m[3] == "%"
     if pct:
         top = float(np.nanmax(z)) if len(z) else 0.0

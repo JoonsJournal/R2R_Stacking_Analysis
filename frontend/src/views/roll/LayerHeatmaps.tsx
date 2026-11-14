@@ -54,8 +54,8 @@ function toGrid(d: RollLayers, nCols: number, rows: number[], parity: Parity, q?
 }
 
 
-export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
-  eq: string; product: string; rolls: string[]; fallback: boolean;
+export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = null }: {
+  eq: string; product: string; rolls: string[]; fallback: boolean; selUid?: string | null; // R11 the bar chosen elsewhere: outlined
 }) {
   const nav = useAppNav();
   // value · odd/even · colour range · view are in the URL with the rest of ③ (hm_*)
@@ -134,7 +134,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback }: {
     const b = g.bars[h.pos];
     if (b && view !== 'diff') nav(`${barHref(b.uid)}?layer=${g.rows[h.row - 1]}`); // the cell's own layer number
   };
-  const panelProps = { scale, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open };
+  const panelProps = { scale, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open, selUid };
   const H_AVAIL = 560;
   const sideH = Math.max(160, Math.floor(H_AVAIL / Math.max(1, grids.length)));
 
@@ -275,10 +275,10 @@ function Thumb({ g, scale }: { g: Grid; scale: Scale }) {
   return <canvas ref={ref} width={96} height={48} />;
 }
 
-function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols, unit, onOpen }: {
+function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols, unit, onOpen, selUid = null }: {
   g: Grid; height: number; scale: Scale; hover: Hover | null; setHover: (h: Hover | null) => void;
   zoom: [number, number] | null; setZoom: (z: [number, number] | null) => void; L: number; nCols: number; unit: string;
-  onOpen: (g: Grid, h: Hover) => void;
+  onOpen: (g: Grid, h: Hover) => void; selUid?: string | null;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -344,6 +344,9 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       ctx.stroke();
     }
     c.dataset.dropPoints = String(dropPts);
+    const sp = selUid ? g.bars.findIndex((b) => b?.uid === selUid) : -1;  // R11: the bar chosen on the run chart / ④
+    c.dataset.selCol = String(sp);
+    if (sp >= 0) { ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.strokeRect(colX(sp) + 1, 1, Math.max(2, kx - 2), height - 2); }
     if (hover) {
       ctx.strokeStyle = 'rgba(28,31,36,.75)';
       ctx.lineWidth = 1;

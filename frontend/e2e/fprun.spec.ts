@@ -79,3 +79,61 @@ test('a selection inside one bar opens ④ with that range; a double click opens
   await c.dblclick({ position: { x: b.width * 0.5, y: 40 } });
   await expect(page).toHaveURL(/\/bar\/.*[?&]layer=\d+/);
 });
+
+test('끝 50층, the drag tools (이동 · middle button), value zoom on a label, the height handle, 2열', async ({ page }) => {
+  await page.setViewportSize({ width: 1700, height: 1000 });
+  await open(page);
+  await page.getByTestId('fprun-stitch').filter({ hasText: '끝 50층' }).click();
+  await expect(page.getByTestId('fprun-chip-stitch')).toContainText('끝 50층');
+  await page.getByTestId('fprun-chip-stitch').getByRole('button').click();
+  // zoom, then pan with the 이동 tool: the window moves, its width stays
+  const fr = page.getByTestId('fprun');
+  await drag(page, 0.3, 0.5, true);
+  await expect(fr).not.toHaveAttribute('data-zoom', '');
+  const z = async () => (await fr.getAttribute('data-zoom'))!.split('-').map(Number);
+  const w0 = await z();
+  await page.getByTestId('fprun-tool-pan').click();
+  await drag(page, 0.6, 0.4);
+  await expect.poll(async () => (await z())[0]).toBeGreaterThan(w0[0]);
+  const w1 = await z();
+  expect(w1[1] - w1[0]).toBe(w0[1] - w0[0]);
+  await page.getByTestId('fprun-tool-select').click();
+  // the middle button pans too
+  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const b = (await c.boundingBox())!;
+  await page.mouse.move(b.x + b.width * 0.4, b.y + 30);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(b.x + b.width * 0.6, b.y + 30, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  await expect.poll(async () => (await z())[0]).toBeLessThan(w1[0]);
+  // the wheel over a label zooms that chart's values; a double click puts it back
+  const label = page.getByTestId('fprun-label').first();
+  await label.hover();
+  await page.mouse.wheel(0, -200);
+  await expect(label).not.toHaveAttribute('data-yz', '1.00');
+  await label.dblclick();
+  await expect(label).toHaveAttribute('data-yz', '1.00');
+  // the handle sets the height
+  const h0 = (await c.boundingBox())!.height;
+  await page.getByTestId('fprun-resize').scrollIntoViewIfNeeded();
+  const hd = (await page.getByTestId('fprun-resize').boundingBox())!;
+  await page.mouse.move(hd.x + hd.width / 2, hd.y + 3);
+  await page.mouse.down();
+  await page.mouse.move(hd.x + hd.width / 2, hd.y + 63, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await c.boundingBox())!.height).toBeGreaterThan(h0 + 40);
+  // 2열: X left, Y right
+  await page.getByTestId('fprun-two').check();
+  await expect(page.getByTestId('fprun-two-grid')).toBeVisible();
+  const xs = await page.getByTestId('fprun-chart').evaluateAll((els) => els.slice(0, 2).map((e) => e.getAttribute('data-key')));
+  expect(xs[0]!.endsWith('x') && xs[1]!.endsWith('y')).toBe(true);
+});
+
+test('a point picked on the run chart is outlined in the layer heatmap', async ({ page }) => {
+  await open(page);
+  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  await c.click({ position: { x: 40, y: 40 } });
+  await expect(page).toHaveURL(/sel=/);
+  await page.getByTestId('tab-layers').click();
+  await expect(page.getByTestId('layer-heatmaps').locator('canvas').first()).not.toHaveAttribute('data-sel-col', '-1');
+});
