@@ -14,7 +14,7 @@ import { cornerArms } from '../../lib/geometry';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { autoRect, clampRect, closeFp, front, loadRect, openDetached, pinFp, type Rect, saveRect, setFpPlace } from '../../lib/fpWindows';
-import { type FpWin, useUI } from '../../store';
+import { DOCK_H_MAX, DOCK_H_MIN, type FpWin, useUI } from '../../store';
 import { FpChart, type FpTrack } from './FpChart';
 
 type Kind = 'coord' | 'raw';
@@ -64,6 +64,8 @@ export function FpDock({ detail }: { detail: BarDetail }) {
   const place = useUI((s) => s.fpPlace);
   const side = useUI((s) => s.fpDockSide);
   const tab = useUI((s) => s.fpDockTab);
+  const h = useUI((s) => s.fpDockH);
+  const fold = useUI((s) => s.fpDockFold);
   const box = useRef<HTMLDivElement | null>(null);
   const [w, setW] = useState(900);
   useLayoutEffect(() => {
@@ -77,9 +79,28 @@ export function FpDock({ detail }: { detail: BarDetail }) {
   const cur = wins.find((x) => `${x.cam}~${x.pin?.uid ?? ''}` === tab) ?? wins[0];
   const shown = side ? wins : [cur];
   const each = Math.floor((w - 8 * (shown.length - 1)) / shown.length);
+  // the band's top edge: drag up for taller charts (the 3D above gives the room), kept in this browser
+  const drag = (e: React.PointerEvent) => {
+    if (fold) return;
+    e.preventDefault();
+    const y0 = e.clientY, h0 = h;
+    const at = (ev: PointerEvent) => Math.round(Math.min(DOCK_H_MAX, Math.min(window.innerHeight * 0.75, Math.max(DOCK_H_MIN, h0 - (ev.clientY - y0)))));
+    const mv = (ev: PointerEvent) => useUI.getState().set({ fpDockH: at(ev) });
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+      keep('ui.fpDockH', String(at(ev)));
+    };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  };
+  const setFold = (v: boolean) => { keep('ui.fpDockFold', v ? '1' : null); useUI.getState().set({ fpDockFold: v }); };
   return (
-    <div className="panel fp-dock" data-testid="fp-dock" data-side={side ? 1 : 0} ref={box}>
+    <div className="panel fp-dock" data-testid="fp-dock" data-side={side ? 1 : 0} data-fold={fold ? 1 : 0} data-h={h} ref={box}>
+      {!fold && <div className="fp-dock-drag" data-testid="fp-dock-drag" onPointerDown={drag} role="separator" aria-orientation="horizontal"
+        aria-label="FP 차트 높이" title="끌어서 FP 차트 높이 조절 (위로 = 크게)"
+        onDoubleClick={() => { keep('ui.fpDockH', null); useUI.getState().set({ fpDockH: 340 }); }} />}
       <div className="row small" style={{ gap: 6 }}>
+        <button type="button" className="btn sm" data-testid="fp-dock-fold" aria-expanded={!fold} onClick={() => setFold(!fold)}
+          title={fold ? 'FP 차트 펼치기' : 'FP 차트 접기 — 3D 를 크게'}>{fold ? '▸' : '▾'}</button>
         <b>FP 차트</b>
         {!side && <span className="seg" role="tablist" aria-label="카메라">
           {wins.map((x) => { const k = `${x.cam}~${x.pin?.uid ?? ''}`; return (
@@ -90,9 +111,9 @@ export function FpDock({ detail }: { detail: BarDetail }) {
           onChange={(e) => { keep('ui.fpDockSide', e.target.checked ? '1' : null); useUI.getState().set({ fpDockSide: e.target.checked }); }} /> 나란히</label>
         <span style={{ marginLeft: 'auto' }} /><FpPlaceButtons here="dock" />
       </div>
-      <div className="row" style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-        {shown.map((x) => <FpWindow key={`${x.cam}~${x.pin?.uid ?? ''}`} win={x} detail={detail} n={wins.length} docked={{ w: each, h: side && shown.length > 2 ? 300 : 340 }} />)}
-      </div>
+      {!fold && <div className="row" style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+        {shown.map((x) => <FpWindow key={`${x.cam}~${x.pin?.uid ?? ''}`} win={x} detail={detail} n={wins.length} docked={{ w: each, h }} />)}
+      </div>}
     </div>
   );
 }

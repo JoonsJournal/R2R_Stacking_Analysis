@@ -403,7 +403,11 @@ table.cam-tbl .dim { color: var(--muted); }
 .fp-win:focus { box-shadow: 0 6px 24px rgba(0,0,0,.25), 0 0 0 2px var(--accent); }
 /* rc4 10: the band under the profiles and the detached window — the same window, in the page's flow */
 .fp-win.docked { position: relative; box-shadow: none; border: 1px solid var(--border); }
-.fp-dock { margin-top: 6px; padding: 6px 8px; overflow-x: auto; }
+.fp-dock { position: relative; margin-top: 6px; padding: 6px 8px; overflow-x: auto; }
+.fp-dock[data-fold="1"] { padding-bottom: 4px; }
+.fp-dock-drag { position: absolute; left: 0; right: 0; top: 0; height: 8px; cursor: row-resize; z-index: 2;
+  background: linear-gradient(var(--line), var(--line)) center / 60px 2px no-repeat; }
+.fp-dock-drag:hover { background-color: color-mix(in srgb, var(--line) 40%, transparent); }
 .fp-detached { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; }
 .fp-detached-page { background: var(--bg, #fff); min-height: 100vh; }
 .fp-title { cursor: move; gap: 6px; padding-bottom: 2px; user-select: none; flex-wrap: nowrap; }

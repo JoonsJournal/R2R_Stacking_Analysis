@@ -48,6 +48,8 @@ interface UIState {
   fpPlace: 'float' | 'dock' | 'detach'; // ④ rc4 10: the FP windows floating · in a band under the profiles · in their own browser window (this browser)
   fpDockSide: boolean; // ④ rc4 10 the band: several cameras side by side (else tabs)
   fpDockTab: string | null; // the band's tab (a camera)
+  fpDockH: number; // the band's chart height (px, dragged at its top edge; this browser)
+  fpDockFold: boolean; // the band folded to its head row (this browser)
   fpBar: string | null; // the bar ④ shows (the detached FP window follows it)
   fpChipMode: 'icon' | 'cycle'; // ④ W1 the camera chips: 📈 apart | a click cycles off → line → line + window
   comp3d: string[]; // ④ X2 3D 성분 보기: the layer components drawn (empty = 전체, the bar as measured)
@@ -95,6 +97,8 @@ interface UIState {
   notify: (text: string) => void;
 }
 
+export const DOCK_H_MIN = 180, DOCK_H_MAX = 720; // ④ the FP band's chart height (px)
+
 export const useUI = create<UIState>((set) => ({
   ref: 'datum',
   ma: 31,
@@ -121,6 +125,8 @@ export const useUI = create<UIState>((set) => ({
   fpPlace: (['dock', 'detach'].includes(stored('ui.fpPlace') ?? '') ? stored('ui.fpPlace') : 'float') as 'float' | 'dock' | 'detach',
   fpDockSide: stored('ui.fpDockSide') === '1',
   fpDockTab: null,
+  fpDockH: Math.min(DOCK_H_MAX, Math.max(DOCK_H_MIN, Number(stored('ui.fpDockH')) || 340)),
+  fpDockFold: stored('ui.fpDockFold') === '1',
   fpBar: null,
   fpChipMode: stored('ui.fpChipMode') === 'cycle' ? 'cycle' : 'icon',
   comp3d: [],

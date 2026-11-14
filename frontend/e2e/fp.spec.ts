@@ -186,6 +186,36 @@ test('a link with fp= and no layer= opens that camera\'s window (③ run chart �
   expect(problems).toEqual([]);
 });
 
+test('rc4 10: the band\'s height dragged at its top edge, folded to its head (the 3D gets the room), both remembered', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto(`${BAR}?layer=30&fp=FP1`);
+  await page.getByTestId('fp-window').first().getByTestId('fp-place-dock').click();
+  const dock = page.getByTestId('fp-dock');
+  await expect(dock).toHaveAttribute('data-h', '340');
+  const canvas = page.getByTestId('bar-3d');
+  const h3d = async () => (await canvas.boundingBox())?.height ?? 0;
+  const before = await h3d();
+  const bar = (await dock.getByTestId('fp-dock-drag').boundingBox())!;
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2 - 100, { steps: 5 });  // up = taller
+  await page.mouse.up();
+  await expect(dock).toHaveAttribute('data-h', '440');
+  expect(Math.round((await dock.getByTestId('fp-window').boundingBox())!.height)).toBe(440);
+  await page.reload();
+  await expect(page.getByTestId('fp-dock')).toHaveAttribute('data-h', '440');
+  // folded: the head row only, the 3D taller than with the band open
+  await page.getByTestId('fp-dock-fold').click();
+  await expect(page.getByTestId('fp-dock')).toHaveAttribute('data-fold', '1');
+  await expect(page.getByTestId('fp-dock').getByTestId('fp-window')).toHaveCount(0);
+  await expect.poll(h3d).toBeGreaterThan(before);
+  await page.reload();
+  await expect(page.getByTestId('fp-dock')).toHaveAttribute('data-fold', '1');
+  await page.getByTestId('fp-dock-fold').click();
+  await expect(page.getByTestId('fp-dock').getByTestId('fp-window')).toHaveCount(1);
+  expect(problems).toEqual([]);
+});
+
 test('rc4 10: 아래에 붙이기 (tabs · side by side) and 별도 창 (linked both ways), the choice remembered', async ({ page, context }) => {
   const problems = watch(page);
   await page.goto(`${BAR}?layer=30&fp=FP1,FP2`);
