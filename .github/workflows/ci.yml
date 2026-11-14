@@ -210,5 +210,25 @@ jobs:
           $o3 = Get-Content "$env:RUNNER_TEMP\run3.out" -Raw -Encoding utf8
           if ($o3 -notmatch "Building backend") { throw "run 3 did not rebuild the venv for a changed wheel set" }
           Stop-R2R $p
-          Write-Host "offline: venv built from wheels, reused, rebuilt on a new wheel set; drivers import"
+          # PLAN O1 shared folder: r2r_home.txt names it -> run.bat says so, the server keeps data\ there
+          $shared = "$env:RUNNER_TEMP\shared home"
+          New-Item -ItemType Directory -Force $shared | Out-Null
+          Set-Content "$env:ROOT\r2r_home.txt" "# the shared folder`r`n$shared" -Encoding utf8
+          $p = Start-Run 4
+          $o4 = Get-Content "$env:RUNNER_TEMP\run4.out" -Raw -Encoding utf8
+          if ($o4 -notmatch [regex]::Escape("Shared folder: $shared")) { Write-Host $o4; throw "run 4 did not name the shared folder" }
+          if ($o4 -notmatch "No data\\datasets there yet") { Write-Host $o4; throw "run 4 did not say the shared folder is empty" }
+          $disk = Invoke-RestMethod http://127.0.0.1:8010/api/datasets/disk
+          if (-not $disk.cache_dir.StartsWith($shared)) { throw "run 4: the server keeps its data in $($disk.cache_dir), not in the shared folder" }
+          if (-not (Test-Path "$shared\data\datasets")) { throw "run 4: no data\datasets in the shared folder" }
+          Stop-R2R $p
+          # the way before: no r2r_home.txt -> data\ inside the program folder
+          Remove-Item "$env:ROOT\r2r_home.txt"
+          $p = Start-Run 5
+          $o5 = Get-Content "$env:RUNNER_TEMP\run5.out" -Raw -Encoding utf8
+          if ($o5 -notmatch "Shared folder: none") { Write-Host $o5; throw "run 5 did not say there is no shared folder" }
+          $disk = Invoke-RestMethod http://127.0.0.1:8010/api/datasets/disk
+          if (-not $disk.cache_dir.StartsWith($env:ROOT)) { throw "run 5: data in $($disk.cache_dir), not in the program folder" }
+          Stop-R2R $p
+          Write-Host "offline: venv built from wheels, reused, rebuilt on a new wheel set; drivers import; shared folder and the way before"
           exit 0
