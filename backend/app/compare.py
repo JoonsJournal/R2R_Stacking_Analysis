@@ -36,7 +36,8 @@ def levels() -> dict:
     """A-3: the two sample levels of the comparison (app/display.json compare_levels; barshape defaults)."""
     dflt = dict(zip(LEVEL_KEYS, (cp.MIN_BARS, cp.MIN_ROLLS, cp.SHOW_BARS, cp.SHOW_ROLLS), strict=True))
     try:
-        got = json.loads(Path(__file__).with_name("display.json").read_text(encoding="utf-8")).get("compare_levels") or {}
+        from .display_settings import display  # noqa: PLC0415 — O8: with the screen's overrides
+        got = display().get("compare_levels") or {}
     except (OSError, ValueError):
         got = {}
     return {k: int(got.get(k, v)) for k, v in dflt.items()}

@@ -4,7 +4,8 @@
 // 자료 부족 without a value (A-3: the two sample levels, app/display.json compare_levels) or the B/C-or-worse ratio against the
 // bar count with its limits; the model × equipment grid of the adjusted MARGIN; a click on an equipment opens its
 // diagnosis (factor profile against all, variance within it, decisive cameras, conclusion) with [③ 에서 이 설비 보기].
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { visit } from '../../lib/recent';
 import { api, type CompareEquip, type CompareResult, type EquipTrend } from '../../api';
 import { FragmentLine } from '../../components/FragmentLine';
 import { EarlyLine, TopFactors } from '../../components/AnalysisLines';
@@ -147,6 +148,7 @@ function Grid({ r, sel, onPick }: { r: Ok; sel: string | null; onPick: (e: strin
 function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: () => void }) {
   const [d, err, , retry] = useAsync(() => api.compareEquip(eq, cut), [eq, cut]);
   const nav = useAppNav();
+  useEffect(() => { visit('equip', `② ${eq} 진단`, `/equipment?view=compare`); }, [eq]); // S4
   return (
     <section className="panel cmp-diag" data-testid="cmp-diag" data-equip={eq}>
       <div className="row">

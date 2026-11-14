@@ -1,6 +1,7 @@
 // ③ 롤 보기 — roll matrix (wire_02_roll). Rows = (estimated) rolls of one equipment × product,
 // columns = position in the roll with bar 1 on the right. Settings live in the URL (shareable).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { visit } from '../lib/recent';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api, clearCache, type ColMode, type RollMatrix, type RollsUpdate, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
@@ -74,6 +75,11 @@ export default function RollView() {
   useAnalysisSync({ range, parity });
   const dim = sp.get('dim') !== '0';
   const selected = useMemo(() => (sp.get('rolls') ? sp.get('rolls')!.split(',').filter(Boolean) : []), [sp]);
+  useEffect(() => {  // S4: the equipment · rolls looked at (not the tab or the selected bar)
+    if (!eq) return;
+    const q = new URLSearchParams(); if (sp.get('product')) q.set('product', sp.get('product')!); if (selected.length) q.set('rolls', selected.join(','));
+    visit('roll', `③ ${eq}${selected.length ? ` · 롤 ${selected.length}개` : ''}`, `/roll/${encodeURIComponent(eq)}${q.size ? `?${q}` : ''}`);
+  }, [eq, selected.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   // L1 analysis panel: the tab in the URL, else the last one seen in this browser, else the first (층 히트맵)
   const tab: LowerTab = LOWER_TABS.some(([k]) => k === sp.get('tab')) ? (sp.get('tab') as LowerTab)
     : (LOWER_TABS.some(([k]) => k === stored('roll.tab')) ? stored('roll.tab') as LowerTab : 'fprun');

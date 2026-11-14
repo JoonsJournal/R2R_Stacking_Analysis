@@ -47,3 +47,58 @@ def size_mm(equip: str | None, cfg: dict | None = None) -> float | None:
     except (TypeError, ValueError):
         return None
     return v if v and v > 0 else None
+
+
+SIZE_RANGE = (10.0, 2000.0)  # mm: a typing slip outside this is refused (the values themselves come from the user)
+
+
+def parse_text(text: str) -> tuple[dict, list[str]]:
+    """PLAN I7: pasted or loaded lines → the file's content. Each line "<name or pattern> <side mm>" (tab, comma,
+    spaces or ':'); a name with * ? [ ] is a rule (fnmatch, in order), else an exact name; '#' starts a comment.
+    Returns ({equipments, rules}, problems) — nothing is written here."""
+    import re
+    eq: dict[str, float] = {}
+    rules: list[dict] = []
+    bad: list[str] = []
+    for n, raw in enumerate(text.splitlines(), start=1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = [p for p in re.split(r"[\t,:;]+|\s{1,}", line) if p]
+        if len(parts) > 2 and parts[-1].lower() == "mm":  # "EQ02, 440 mm"
+            parts = parts[:-1]
+        if len(parts) < 2:
+            bad.append(f"{n}줄: 이름과 규격(mm) 두 칸이 필요합니다 — {raw.strip()!r}")
+            continue
+        name, val = " ".join(parts[:-1]), parts[-1].lower().removesuffix("mm")
+        try:
+            mm = float(val)
+        except ValueError:
+            bad.append(f"{n}줄: 규격이 숫자가 아닙니다 — {parts[-1]!r}")
+            continue
+        if not SIZE_RANGE[0] <= mm <= SIZE_RANGE[1]:
+            bad.append(f"{n}줄: 규격 {mm:g} mm 는 {SIZE_RANGE[0]:g}~{SIZE_RANGE[1]:g} mm 밖입니다")
+            continue
+        if any(c in name for c in "*?["):
+            rules.append({"match": name, "size_mm": mm})
+        else:
+            if name in eq and eq[name] != mm:
+                bad.append(f"{n}줄: {name} 이(가) 두 번 — {eq[name]:g} 와 {mm:g}")
+            eq[name] = mm
+    return {"equipments": eq, "rules": rules}, bad
+
+
+def to_text(cfg: dict) -> str:
+    lines = [f"{k}\t{v:g}" for k, v in (cfg.get("equipments") or {}).items()]
+    lines += [f"{r['match']}\t{float(r['size_mm']):g}" for r in cfg.get("rules") or [] if isinstance(r, dict) and r.get("match")]
+    return "\n".join(lines)
+
+
+def save(cfg: dict) -> None:
+    """Write config/equipment_sizes.yaml (the previous file kept as .bak)."""
+    f = paths.config_dir() / FILE
+    f.parent.mkdir(parents=True, exist_ok=True)
+    if f.exists():
+        f.with_suffix(".yaml.bak").write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
+    head = "# PLAN I7: written by ① 설비 규격 — exact names first, then the first matching pattern (mm = the full side)\n"
+    f.write_text(head + yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")

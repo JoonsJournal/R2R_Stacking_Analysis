@@ -62,3 +62,36 @@ test('O4 진단 묶음: the link on ① answers a zip', async ({ page }) => {
   expect(r.status()).toBe(200);
   expect(r.headers()['content-type']).toBe('application/zip');
 });
+
+test('I7 설비 규격: a bad line named with its number, a good text saved and read back, then cleared', async ({ page }) => {
+  await page.goto('/data');
+  const p = page.getByTestId('sizes-panel');
+  await p.locator('summary').click();
+  await p.getByTestId('sizes-text').fill('EQ01 9999\nEQ02');
+  await p.getByTestId('sizes-check').click();
+  await expect(p.getByTestId('sizes-result')).toContainText('1줄');
+  await expect(p.getByTestId('sizes-result')).toContainText('2줄');
+  await p.getByTestId('sizes-text').fill('ZZ01\t330\nZZ9*\t220');
+  await p.getByTestId('sizes-save').click();
+  await expect(p.getByTestId('sizes-result')).toContainText('설비 1개 · 규칙 1개 — 저장함');
+  await expect(p.locator('summary')).toContainText('설비 1개 · 규칙 1개');
+  await p.getByTestId('sizes-text').fill('');  // leave the e2e server as it was (no sizes)
+  await p.getByTestId('sizes-save').click();
+  await expect(p.locator('summary')).toContainText('설비 0개 · 규칙 0개');
+});
+
+test('O8 표시 한계: a weight saved, in the history, undone; the floors read-only with the current distribution', async ({ page }) => {
+  await page.goto('/data');
+  const p = page.getByTestId('display-panel');
+  await p.locator('summary').click();
+  await expect(p.getByTestId('floors-tool').getByTestId('floor-row').first()).toBeVisible();
+  await p.getByTestId('disp-w-B').fill('70');
+  await p.getByTestId('disp-save').click();
+  await expect(p.getByTestId('disp-history-row').first()).toContainText('quality_weights.B 75 → 70');
+  await p.getByTestId('disp-lv-show_min_bars').fill('999');
+  await p.getByTestId('disp-save').click();
+  await expect(p.getByTestId('disp-error')).toContainText('표본 적음 기준 ≤ 판정 기준');
+  await p.getByRole('button', { name: '고친 것 버리기' }).click();
+  await p.getByTestId('disp-reset').click();  // leave the e2e server as it was
+  await expect(p.locator('summary')).toContainText('화면에서 바꾼 값 없음');
+});

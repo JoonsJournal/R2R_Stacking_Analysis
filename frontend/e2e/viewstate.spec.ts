@@ -105,3 +105,20 @@ test('roll 1.2: left = stacked first (bar 1), right = the latest — matrix and 
   await settled(page);
   await expect(page.getByTestId('layer-heatmaps')).toContainText('bar 1 왼쪽');
 });
+
+test('S4 최근 본 위치: a bar and a roll recorded (a layer move is not), a click goes back there', async ({ page }) => {
+  await page.goto('/bar/u/E2E|P1|20261023T080000|Bar1|S1?layer=30');
+  await expect(page.getByTestId('bar-pos')).toBeVisible();
+  await page.getByTestId('bar-next').click();
+  await expect(page.getByTestId('bar-pos')).toContainText('2/');
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('mx-row').first()).toBeVisible();
+  const r = page.getByTestId('recent');
+  await r.locator('summary').click();
+  const items = r.getByTestId('recent-item');
+  await expect(items.first()).toContainText('③ E2E');
+  await expect(items.nth(1)).toContainText('Bar2');
+  await expect(items.nth(2)).toContainText('Bar1');
+  await items.nth(2).click();
+  await expect(page.getByTestId('bar-pos')).toContainText('1/');
+});

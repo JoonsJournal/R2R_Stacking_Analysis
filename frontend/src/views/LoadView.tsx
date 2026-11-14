@@ -11,6 +11,8 @@ import { bytes, FORMAT_KO, period } from '../lib/format';
 import { useUI } from '../store';
 import RecentLoads from './RecentLoads';
 import { AccumulatePanel } from './AccumulatePanel';
+import { DisplayPanel } from './DisplayPanel';
+import { SizesPanel } from './SizesPanel';
 import { DatasetOps } from './DatasetOps';
 
 interface Picked { file: File; path: string }
@@ -165,6 +167,8 @@ function Datasets() {
       {err && <LoadState err={err} onRetry={retry} compact />}
       <DatasetOps stale={(list ?? []).filter((d) => d.engine_current === false).length} />
       <AccumulatePanel datasets={list ?? null} />
+      <SizesPanel />
+      <DisplayPanel />
       <table className="tbl">
         <thead><tr><th>이름</th><th>포맷</th><th>bar</th><th>파일</th><th>층 행</th><th>용량</th><th>기간</th><th>마지막 업로드</th><th /></tr></thead>
         <tbody>

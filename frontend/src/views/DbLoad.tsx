@@ -411,6 +411,19 @@ export default function DbLoad() {
           예상 {pv.rows.toLocaleString()}행 — 경고 한계 {site.warn_rows.toLocaleString()}행을 넘습니다. 설비를 나눠 로드하는 것을 권장합니다
         </div>
       )}
+      {pv?.memory?.warn && (  // O7 대용량 가드: the memory a load of this size needs against this PC's
+        <div className="small warn-txt" data-testid="mem-warn">
+          메모리 약 {mb(pv.memory.est_bytes)} 필요 (이 PC {pv.memory.avail_bytes ? `여유 ${mb(pv.memory.avail_bytes)}` : `전체 ${mb(pv.memory.total_bytes ?? 0)}`}) — 기간을 {pv.memory.parts}개로 나눠 받기를 권장합니다
+          {' '}<button type="button" className="btn sm" data-testid="mem-split" onClick={() => {
+            const a = new Date(from.replace(' ', 'T')), b = new Date(to.replace(' ', 'T'));
+            if (!(b > a)) return;
+            const end = new Date(a.getTime() + (b.getTime() - a.getTime()) / (pv.memory!.parts));
+            const p2 = (n: number) => String(n).padStart(2, '0');
+            setTo(`${end.getFullYear()}-${p2(end.getMonth() + 1)}-${p2(end.getDate())} ${p2(end.getHours())}:${p2(end.getMinutes())}`);
+            useUI.getState().notify(`첫 1/${pv.memory!.parts} 기간으로 줄였습니다 — 로드한 뒤 나머지 기간을 같은 데이터셋에 [추가] 하세요`);
+          }}>{pv.memory.parts}개로 나눠 받기 (첫 부분)</button>
+        </div>
+      )}
       {pvErr && <div className="small" style={{ color: 'var(--st-warning)' }} data-testid="db-error">{pvErr}</div>}
       {cst && (
         <div className="small muted row" style={{ gap: 6 }} data-testid="cache-status">

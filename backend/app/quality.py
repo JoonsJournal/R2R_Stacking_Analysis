@@ -30,7 +30,8 @@ DISPLAY_PATH = Path(__file__).with_name("display.json")  # GET /settings
 
 def weights() -> dict[str, float]:
     try:
-        w = json.loads(DISPLAY_PATH.read_text(encoding="utf-8")).get("quality_weights") or {}
+        from .display_settings import display  # noqa: PLC0415 — O8
+        w = display().get("quality_weights") or {}
     except (OSError, ValueError):
         w = {}
     return {g: float(w.get(g, DEFAULT_WEIGHTS[g])) for g in GRADES}

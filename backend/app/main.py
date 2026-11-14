@@ -120,7 +120,8 @@ def app_settings():
     from barshape import dataset, indices
     from barshape import labels as names
     lo, lab = dataset.loader_settings(), indices.thresholds()["labels"]
-    disp = json.loads(DISPLAY_PATH.read_text(encoding="utf-8"))
+    from .display_settings import display  # noqa: PLC0415 — O8: app/display.json with the screen's overrides
+    disp = display()
     return {"roll_gap_minutes_db": float(lo["roll_gap_minutes_db"]), "roll_in_progress_minutes": float(lo["roll_in_progress_minutes"]),
             "datum_n": pipeline.DATUM_N, "t_min": float(lab["t_min"]), "t_weak": float(lab["t_weak"]),
             "labels": {k: v for k, v in lab.items() if not k.startswith("_")},
@@ -971,6 +972,90 @@ def _dataset_files() -> list[tuple[dict, int | None]]:
     for k in set(_DS_FILES) - seen:
         _DS_FILES.pop(k, None)
     return out
+
+
+@app.get("/changelog")
+def changelog():
+    """PLAN O9: this version's section of docs/CHANGELOG.md ("## v…" matching the running version; else the first)."""
+    import re
+    f = paths.ROOT / "docs" / "CHANGELOG.md"
+    try:
+        text = f.read_text(encoding="utf-8")
+    except OSError:
+        return {"version": paths.version(), "key": None, "markdown": ""}
+    secs = re.split(r"(?m)^## ", text)[1:]
+    ver = paths.version().lstrip("v")
+    pick = next((x for x in secs if ver.startswith(x.split("\n", 1)[0].strip().lstrip("v"))), secs[0] if secs else "")
+    head = pick.split("\n", 1)[0].strip()
+    return {"version": paths.version(), "key": head or None, "markdown": "## " + pick if pick else ""}
+
+
+@app.get("/settings/display")
+def display_settings_get():
+    """PLAN O8: the display table (built-in, overrides, in use) and its change history."""
+    from . import display_settings as ds
+    return {"base": ds.base(), "overrides": ds.overrides(), "display": ds.display(), "history": ds.history()}
+
+
+@app.put("/settings/display")
+def display_settings_put(body: dict):
+    """PLAN O8: replace the overrides (checked; one history line with what changed). The cached screen answers are
+    dropped so every screen uses the new limits / weights at once."""
+    from . import display_settings as ds
+    try:
+        r = ds.save(body.get("overrides") or {}, body.get("note"))
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    _drop_caches()
+    return {**r, "display": ds.display(), "history": ds.history()}
+
+
+@app.post("/settings/display/revert")
+def display_settings_revert(body: dict):
+    """PLAN O8: undo one change (`at` of a history line) or back to the built-in values (`at` null)."""
+    from . import display_settings as ds
+    try:
+        r = ds.revert(body.get("at"))
+    except KeyError:
+        raise HTTPException(404, "그 변경을 찾을 수 없습니다") from None
+    _drop_caches()
+    return {**r, "display": ds.display(), "history": ds.history()}
+
+
+def _drop_caches() -> None:
+    for v in list(store.views.values()):
+        agg = getattr(v, "agg", None)
+        if isinstance(agg, dict):
+            agg.clear()
+    from . import quality  # noqa: PLC0415
+    for f in (getattr(quality, n, None) for n in dir(quality)):
+        if hasattr(f, "cache_clear"):
+            f.cache_clear()
+
+
+@data.get("/settings/floors")
+def floors_tool():
+    """D3 재보정 도구 (tool only): the engine floors with the current dataset's distribution and the share over each."""
+    from . import display_settings as ds
+    return ds.floors_tool()
+
+
+@app.get("/settings/equipment-sizes")
+def equipment_sizes_get():
+    """PLAN I7: the design sizes as editable text ("이름 규격" per line) and as parsed."""
+    cfg = equipment_sizes.load()
+    return {"text": equipment_sizes.to_text(cfg), "config": cfg}
+
+
+@app.put("/settings/equipment-sizes")
+def equipment_sizes_put(body: dict):
+    """PLAN I7: pasted / loaded text → checked → config/equipment_sizes.yaml (dry_run: check only)."""
+    cfg, bad = equipment_sizes.parse_text(str(body.get("text") or ""))
+    if bad:
+        raise HTTPException(422, "\n".join(bad))  # one problem per line (the screen lists them)
+    if not body.get("dry_run"):
+        equipment_sizes.save(cfg)
+    return {"config": cfg, "saved": not body.get("dry_run")}
 
 
 @app.get("/ops/diagnostic.zip")

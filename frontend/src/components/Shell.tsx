@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { RecentMenu } from './RecentMenu';
+import { ChangelogButton } from './Changelog';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { api, useDatasetId } from '../api';
 import { useAsync } from '../hooks';
@@ -79,6 +81,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
         <div className="brand" data-testid="app-name" title={appSettings().app_tagline || undefined}>{appSettings().app_name || 'BARo Anda'}</div>
         <div className="crumbs">{crumbs}</div>
         {right}
+        <ChangelogButton />
         <DatasetSwitch />
       </header>
       <div className="body">
@@ -98,6 +101,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
             </NavLink>
           ))}
           <StatusBar />
+          <RecentMenu />
           <div className="nav-foot">로드 후: 설비 1대 → ③ 롤 보기, 여러 대 → ② 적층 설비 보기 (로드 창에서 "항상 ③")</div>
         </nav>
         <main className="main">{children}</main>

@@ -78,3 +78,18 @@ def test_disk_and_cache(client, tmp_path):
     r = c.post("/datasets/cache/clear").json()
     assert r["cleared_bytes"] == 2048 and c.get("/datasets/disk").json()["cache_bytes"] == 0
     assert len(c.get("/datasets").json()) == 2  # the datasets are untouched
+
+
+def test_load_guard_warns_by_memory(monkeypatch):
+    """O7: a load's memory estimate (rows × the measured bytes per row) against the PC's memory — over 40 % of the
+    available (else 60 % of the total) → warn and how many parts to split into."""
+    from app import ops
+    monkeypatch.setattr(ops, "memory", lambda: {"total_bytes": 16 * 2**30, "avail_bytes": 8 * 2**30})
+    small = ops.load_guard(100_000)
+    assert not small["warn"] and small["parts"] == 1 and small["est_bytes"] == 100_000 * ops.LOAD_BYTES_PER_ROW
+    day = ops.load_guard(1_340_000)  # ≈ 4.4 GB against 40 % of 8 GB
+    assert day["warn"] and day["parts"] == 2
+    monkeypatch.setattr(ops, "memory", lambda: {"total_bytes": 16 * 2**30, "avail_bytes": None})
+    assert ops.load_guard(1_340_000)["parts"] == 2  # 40 % of 60 % of 16 GB ≈ 3.8 GB
+    monkeypatch.setattr(ops, "memory", lambda: {"total_bytes": None, "avail_bytes": None})
+    assert ops.load_guard(10**9)["warn"] is False  # unknown: no guess

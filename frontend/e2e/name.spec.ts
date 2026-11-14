@@ -7,3 +7,18 @@ test('the header and the browser tab say BARo Anda', async ({ page }) => {
   await expect(page.getByTestId('app-name')).toHaveAttribute('title', '쌓는 즉시, 바로 안다.');
   await expect(page).toHaveTitle('BARo Anda');
 });
+
+test('O9 바뀐 것: once per version on its own, again from the header', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));  // as a person's browser
+  await page.goto('/data');
+  const box = page.getByTestId('changelog');
+  await expect(box).toBeVisible();
+  await expect(box).toContainText('v0.6.0-rc4');
+  await page.getByTestId('changelog-close').click();
+  await expect(box).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('changelog-open')).toBeVisible();
+  await expect(box).toHaveCount(0);  // seen: not again
+  await page.getByTestId('changelog-open').click();
+  await expect(box).toBeVisible();
+});

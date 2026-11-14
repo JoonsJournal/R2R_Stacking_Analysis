@@ -117,3 +117,49 @@ def _run(ids: list[str], names: dict[str, str]) -> None:
             _JOB["done"] += 1
     with _LOCK:
         _JOB.update(status="done", current=None, finished=time.time())
+
+
+# ---------------------------------------------------------------------- O7 대용량 가드
+
+LOAD_BYTES_PER_ROW = 3300  # measured (rc4 A): a company-scale day, 1.34 M layer rows → the load process peaks at ≈ 4.4 GB
+LOAD_SHARE = 0.4  # warn above this share of the free (else 60 % of the total) memory
+
+
+def memory() -> dict:
+    """The PC's physical memory: total and available bytes (available None where the OS does not say)."""
+    import os
+    import sys
+    total = avail = None
+    try:
+        if sys.platform.startswith("win"):
+            import ctypes
+
+            class MS(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
+                            ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            m = MS()
+            m.dwLength = ctypes.sizeof(MS)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):  # type: ignore[attr-defined]
+                total, avail = int(m.ullTotalPhys), int(m.ullAvailPhys)
+        elif Path("/proc/meminfo").exists():
+            info = {ln.split(":")[0]: int(ln.split()[1]) * 1024 for ln in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines() if ln.split()[1:]}
+            total, avail = info.get("MemTotal"), info.get("MemAvailable")
+        else:
+            total = int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))
+    except (OSError, ValueError, AttributeError):
+        pass
+    return {"total_bytes": total, "avail_bytes": avail}
+
+
+def load_guard(rows: int) -> dict:
+    """O7: the memory a load of `rows` layer rows needs (estimate) against the PC's; over LOAD_SHARE → warn and the
+    number of parts to split the period into (E5b 범위 나누기)."""
+    import math
+    est = int(rows) * LOAD_BYTES_PER_ROW
+    m = memory()
+    base = m["avail_bytes"] or (m["total_bytes"] * 0.6 if m["total_bytes"] else None)
+    if not base:
+        return {"est_bytes": est, **m, "warn": False, "parts": 1}
+    lim = base * LOAD_SHARE
+    return {"est_bytes": est, **m, "warn": est > lim, "parts": max(1, math.ceil(est / lim)) if lim > 0 else 1}

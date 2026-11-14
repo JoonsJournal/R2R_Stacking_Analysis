@@ -125,6 +125,7 @@ export interface DbFilter { from: string; to: string; equips: string[]; models: 
 export interface DbPreview {
   rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number;
   rows_time?: number; n_rolls_exact?: boolean; timings?: Record<string, number>; over_warn?: boolean; warn_rows?: number;
+  memory?: { est_bytes: number; total_bytes: number | null; avail_bytes: number | null; warn: boolean; parts: number }; // O7
   estimate?: { expected_s: number; rows_per_s: number; rows_per_s_source: string; parts_s: { login: number; aggregate: number; download: number; process?: number } };
   cache?: CacheUse | null; // the site's DB row cache (time cut): slices kept, rows still to read from the DB
   plan_id?: string; // E6: the 조회 계획 a load can name (kept 30 min on the server)
@@ -406,6 +407,11 @@ export interface BarContext {
 /** K7: bars' share (B / C-or-worse) now and without each factor group / each of the top 5 factors. */
 export interface WhatIfShare { n: number; now?: number; groups?: WhatIfItem[]; factors?: WhatIfItem[] }
 export interface WhatIfItem { key: string; name: string; share: number; gain_pp: number }
+/** PLAN O8 (GET /settings/display). */
+export interface DisplayInfo {
+  base: Record<string, unknown>; overrides: Record<string, unknown>; display: Record<string, unknown>;
+  history: { at: string; changes: { path: string; old: unknown; new: unknown }[]; note: string | null }[];
+}
 /** F7 초기 20층 예측력 (② 진단 · ③ 마진·Grade). */
 export interface EarlyPower { available: boolean; n?: number; note?: string; r2_loo?: number | null; auc?: number | null; n_bad?: number }
 /** PLAN O6 자동 누적 (GET /accumulate). */
@@ -510,7 +516,7 @@ export function setApiDataset(id: string | null) { dataset = id; }
 /** The viewer's dataset for components under the dataset gate (they remount when it changes, so a
  *  plain read is current — unlike the store, which the gate updates after its children mounted). */
 export const useDatasetId = (): string | null => dataset;
-const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports'];
+const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports', '/settings/floors'];
 
 function withDataset(path: string): string {
   if (!dataset || !DATASET_PATHS.some((p) => path.startsWith(p)) || /[?&]dataset=/.test(path)) return path;
@@ -714,6 +720,14 @@ export const api = {
   loadDb: (id: string, f: DbFilter & { dataset?: string | null; new_dataset?: boolean; new_dataset_name?: string; plan?: string }) =>
     send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/load`, f),
   diagnosticUrl: () => `${BASE}/ops/diagnostic.zip`,
+  changelog: () => send<{ version: string; key: string | null; markdown: string }>('GET', '/changelog'),
+  displaySettings: () => send<DisplayInfo>('GET', '/settings/display'),
+  setDisplaySettings: (overrides: Record<string, unknown>, note?: string) => send<DisplayInfo>('PUT', '/settings/display', { overrides, note }),
+  revertDisplaySettings: (at: string | null) => send<DisplayInfo>('POST', '/settings/display/revert', { at }),
+  floorsTool: () => get<{ floors: { key: string; name: string; floor: number; n: number; p50: number | null; p90: number | null; p95: number | null; over: number | null }[]; t_min: number; t_weak: number; note: string }>('/settings/floors'),
+  equipmentSizes: () => send<{ text: string; config: { equipments?: Record<string, number>; rules?: { match: string; size_mm: number }[] } }>('GET', '/settings/equipment-sizes'),
+  setEquipmentSizes: (text: string, dryRun: boolean) =>
+    send<{ config: { equipments: Record<string, number>; rules: { match: string; size_mm: number }[] }; saved: boolean }>('PUT', '/settings/equipment-sizes', { text, dry_run: dryRun }),
   accumulate: () => send<AccumulateInfo>('GET', '/accumulate'),
   setAccumulate: (c: AccumulateInfo['config']) => send<AccumulateInfo>('PUT', '/accumulate', c),
   runAccumulate: () => send<AccumulateInfo>('POST', '/accumulate/run'),

@@ -45,6 +45,7 @@ import { type Component, COMPONENT_KO, COMPONENTS, componentLayers, type Part, P
 import { CARD_LANES, releaseSeg } from '../lib/trend';
 import { FpWindows } from './bar/FpWindow';
 import { OverlapView } from './bar/OverlapView';
+import { visit } from '../lib/recent';
 import { openFp } from '../lib/fpWindows';
 import { FpAll } from './bar/FpAll';
 import { EventRail, RailOptions } from './bar/EventRail';
@@ -124,6 +125,7 @@ export default function BarView() {
   const [list, listErr] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
   // [◀ 이전 bar] [다음 bar ▶] / PageUp · PageDown: the roll's bars in bar order (NG · 미완 too); past an end, the next roll
   const [nb] = useAsync(() => (detail ? api.barNeighbors(detail.uid) : new Promise<never>(() => {})), [detail?.uid]);
+  useEffect(() => { if (detail) visit('bar', `④ ${detail.equip_id} ${detail.label}`, barHref(detail.uid)); }, [detail?.uid]); // eslint-disable-line react-hooks/exhaustive-deps -- S4
   const rollIds = useMemo(() => [...new Set((list?.bars ?? []).map((b) => b.roll_id))], [list]);
 
   useEffect(() => {
