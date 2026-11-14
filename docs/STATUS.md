@@ -8,6 +8,54 @@
 
 **v0.6.0-rc4 릴리스 (11/15)** — 회사 확인 11/16(월), 받는 곳 `bundle/v0.6.0-rc4` → Download ZIP, 절차 OPERATIONS_CHECK 10절. 일요일 화면 확인에서 나온 수정은 **rc5** 로.
 
+## 다음에 이어서 (2026-11-15 기준)
+
+**지금 상태**
+- `feat/v0.6` = `f4c13e9`, 평소 CI 녹색, 작업 폴더 깨끗함.
+- 추적되지 않은 `docs/indicators/*.docx`·`figures_png/`·`~$…` 는 사용자 파일이다. 건드리지도, 커밋하지도 않는다.
+- main 은 v0.5.0 그대로다(병합 금지).
+- 기능 동결은 계속된다. rc5 에서는 확인 수정·버그·문서·점검만 한다.
+
+**다음 할 일**
+1. 사용자의 일요일 화면 확인에서 나온 수정을 **rc5** 로 낸다.
+   - 한 주제에 한 커밋, 전체 검사 → 커밋 → push → CI 녹색 → 한 줄 보고.
+   - 수식이 바뀌면 D2 와 부록 D 에 적는다.
+2. rc5 후보로 이미 적어 둔 것:
+   - BACKLOG 2.2 의 일시정지 DB 테스트 간헐 실패. DB 작업 8번 중 2번 실패했고, 대책 4가지가 적혀 있다.
+   - 아래 "v0.6.0-rc4 진행" 표 밑의 "남은 것" 두 줄: 하루치 재계산 51.7 s, 로드 중 최대 응답.
+3. 회사 확인(11/16 월)의 결과는 OPERATIONS_CHECK 10절 양식으로 받는다.
+
+**릴리스 절차** (rc4 에서 한 그대로)
+1. 전체 검사: pytest(DB 포함) · ruff · vitest · tsc · lint · build · e2e.
+2. CHANGELOG 의 그 버전 절을 쓰고 커밋한다. 평소 CI 가 녹색인지 확인한다.
+3. `git tag -a v0.6.0-rcN -m …` 로 태그를 **한 번** 만들고 `git push origin --tags`.
+   - 릴리스 CI 를 확인한다(Windows pytest·스모크·묶음·게이트).
+   - 실패해도 태그는 다시 만들지 않는다. 원인을 보고, 시간·타이밍 문제면 `gh run rerun <id> --failed`.
+4. 묶음 2종을 만든다: `scripts/make_bundle.py --ref <tag>` 와 `--offline`.
+   - 둘 다 `--check` 를 돌리고, 한글 파일 이름이 0개인지 본다.
+   - 결과는 `release/` 에 남는다(git-ignore).
+5. `gh release create <tag> --verify-tag --prerelease` 로 두 zip 을 첨부한다.
+   - 노트 첫 줄에 받는 곳, 확인 절차 절, 처음 열 때 걸리는 시간을 적는다.
+   - 그다음에 CHANGELOG 의 그 절을 붙인다.
+6. bundle 브랜치를 만든다.
+   - offline zip 을 풀어 orphan 브랜치 `bundle/<tag>` 를 만든다(git worktree, scratchpad 에서).
+   - `.gitignore` 2개를 고쳐 `frontend/dist`·`wheels` 를 남긴다.
+   - zip 과 바이트 비교한다. 다른 것은 `.gitignore` 2개뿐이어야 한다.
+   - 비밀 검사: docker/.env 의 비밀번호 값을 담은 파일이 0개, 비밀 경로가 0개(값은 출력하지 않는다).
+   - pre-commit 은 압축 JS 와 테스트 표기를 오탐하므로 **이 커밋만** `--no-verify` 로 넣고 push 한다.
+7. Download ZIP 을 확인한다.
+   - `gh api repos/…/zipball/bundle/<tag>` 로 받아 offline 묶음과 비교한다.
+   - `--check` 는 최상위 폴더를 `R2R_Stacking_Analysis` 로 바꿔 다시 묶은 뒤에 돌린다.
+8. STATUS 에 릴리스 표를 만들고, 메모리를 갱신하고, 서버와 Docker 를 정리한다.
+
+**환경**
+- SQL Server 컨테이너는 멈춰 있다(볼륨 유지).
+  - 다시 켜기: `docker start r2r-mssql r2r-mssql19`. 2022 는 11433, 2019 는 11434 포트다.
+  - 2019 로 테스트할 때는 `R2R_TEST_MSSQL_PORT=11434` 를 준다.
+- 비밀번호는 docker/.env 에서 실행할 때만 읽는다. 어떤 파일에도 쓰지 않는다.
+- 설치 점검용 스크립트(walk.mjs 등)는 지난 세션의 scratchpad 에만 있었다. 필요하면 다시 만든다.
+  - 순서는 이 문서의 rc4 릴리스 표 "처음 열 때"와 OPERATIONS_CHECK 10절에 있다.
+
 ## v0.6.0-rc4 릴리스 (2026-11-15)
 
 | 항목 | 값 |
