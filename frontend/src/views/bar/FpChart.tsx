@@ -101,7 +101,8 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   }, [r0, r1]);
   const sel = selected != null ? z[selected] : null;
   return (
-    <div className="fp-chart" data-testid={testid} data-span={(x1 - x0).toFixed(3)} data-vzoom={vz ? 1 : 0}>
+    <div className="fp-chart" data-testid={testid} data-span={(x1 - x0).toFixed(3)} data-vzoom={vz ? 1 : 0} data-sel={sel ?? ''} data-parity={parity}
+      data-range={`${range[0]}-${range[1]}`}>
       <svg ref={svg} width={W} height={H} style={{ display: 'block', userSelect: 'none' }}
         onMouseMove={(e) => { const [px, py] = pt(e); setHover(near(py)); if (drag) setDrag([drag[0], py]); if (hz) setHz({ ...hz, b: px }); }}
         onMouseLeave={() => { setHover(null); setDrag(null); setHz(null); }}

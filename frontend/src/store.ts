@@ -45,6 +45,10 @@ interface UIState {
   fpXScale: 'auto' | 'xy' | 'all'; // ④ W7 FP windows' value axis: own · X and Y the same · every open window the same (this browser)
   fpSpans: Record<string, number>; // ④ W7 each open window's value span (for "열린 창 공통")
   fpOverlays: { others: boolean; comp: boolean; segs: boolean }; // ④ W6 [표시 ▾] of the FP windows (this browser)
+  fpPlace: 'float' | 'dock' | 'detach'; // ④ rc4 10: the FP windows floating · in a band under the profiles · in their own browser window (this browser)
+  fpDockSide: boolean; // ④ rc4 10 the band: several cameras side by side (else tabs)
+  fpDockTab: string | null; // the band's tab (a camera)
+  fpBar: string | null; // the bar ④ shows (the detached FP window follows it)
   fpChipMode: 'icon' | 'cycle'; // ④ W1 the camera chips: 📈 apart | a click cycles off → line → line + window
   comp3d: string[]; // ④ X2 3D 성분 보기: the layer components drawn (empty = 전체, the bar as measured)
   comp3dPart: string; // X2 [추세 | 흔들림 | 둘 다] of those components (lib/components Part)
@@ -114,6 +118,10 @@ export const useUI = create<UIState>((set) => ({
   fpXScale: (['auto', 'xy', 'all'].includes(stored('ui.fpXScale') ?? '') ? stored('ui.fpXScale') : 'auto') as 'auto' | 'xy' | 'all',
   fpSpans: {},
   fpOverlays: (() => { try { return { others: false, comp: false, segs: false, ...JSON.parse(stored('ui.fpOverlays') ?? '{}') }; } catch { return { others: false, comp: false, segs: false }; } })(),
+  fpPlace: (['dock', 'detach'].includes(stored('ui.fpPlace') ?? '') ? stored('ui.fpPlace') : 'float') as 'float' | 'dock' | 'detach',
+  fpDockSide: stored('ui.fpDockSide') === '1',
+  fpDockTab: null,
+  fpBar: null,
   fpChipMode: stored('ui.fpChipMode') === 'cycle' ? 'cycle' : 'icon',
   comp3d: [],
   comp3dPart: 'both',

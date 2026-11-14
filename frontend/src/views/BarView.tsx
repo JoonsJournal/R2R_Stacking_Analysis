@@ -43,7 +43,8 @@ import { ConclusionButton, ConclusionStrip, ContextBadges } from './bar/Conclusi
 import { ChainPanel } from './bar/ChainPanel';
 import { type Component, COMPONENT_KO, COMPONENTS, componentLayers, type Part, PART_KO, PARTS } from '../lib/components';
 import { CARD_LANES, releaseSeg } from '../lib/trend';
-import { FpWindows } from './bar/FpWindow';
+import { FpDock, FpWindows } from './bar/FpWindow';
+import { startFpSync } from '../lib/fpWindows';
 import { OverlapView } from './bar/OverlapView';
 import { visit } from '../lib/recent';
 import { openFp } from '../lib/fpWindows';
@@ -133,6 +134,9 @@ export default function BarView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, params.eq, params.bar]);
 
+  useEffect(() => { if (detail) ui.set({ fpBar: detail.uid }); }, [detail?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fpPlace = useUI((x) => x.fpPlace);
+  useEffect(() => (fpPlace === 'detach' ? startFpSync('main') : undefined), [fpPlace]); // rc4 10: the detached FP window follows ④
   // ?layer=N ↔ selected layer k (also from the ③ layer heatmap). The URL is applied once per bar
   // (synced = uid it was applied for); only after that does k write back to the URL.
   const wantLayer = sp.get('layer');
@@ -449,6 +453,7 @@ export default function BarView() {
                 <CompPicker />
               </span>
             </div>
+            <FpDock detail={detail} />  {/* rc4 10 아래에 붙이기: the FP windows in a band under the profiles */}
           </section>
 
           <aside className="bar-side" aria-label="지수와 층 상세">

@@ -185,3 +185,45 @@ test('a link with fp= and no layer= opens that camera\'s window (③ run chart �
   await expect(page.getByTestId('fp-window')).toHaveCount(2);
   expect(problems).toEqual([]);
 });
+
+test('rc4 10: 아래에 붙이기 (tabs · side by side) and 별도 창 (linked both ways), the choice remembered', async ({ page, context }) => {
+  const problems = watch(page);
+  await page.goto(`${BAR}?layer=30&fp=FP1,FP2`);
+  await expect(page.getByTestId('fp-window')).toHaveCount(2);
+  // the band under the profiles: tabs by default, side by side on choice
+  await page.getByTestId('fp-window').first().getByTestId('fp-place-dock').click();
+  const dock = page.getByTestId('fp-dock');
+  await expect(dock).toBeVisible();
+  await expect(dock.getByTestId('fp-window')).toHaveCount(1);
+  await expect(dock.getByTestId('fp-window')).toHaveAttribute('data-place', 'dock');
+  await dock.locator('[data-testid="fp-dock-tab"][data-cam="FP2"]').click();
+  await expect(dock.getByTestId('fp-window')).toHaveAttribute('data-cam', 'FP2');
+  await dock.getByTestId('fp-dock-side').check();
+  await expect(dock.getByTestId('fp-window')).toHaveCount(2);
+  await page.reload();  // remembered in this browser
+  await expect(page.getByTestId('fp-dock')).toBeVisible();
+  // its own browser window: the bar's cameras there, the layer and the parity linked both ways
+  const popup = context.waitForEvent('page');
+  await page.getByTestId('fp-dock').getByTestId('fp-place-detach').click();
+  const w = await popup;
+  await expect(w.getByTestId('fp-detached')).toBeVisible();
+  await expect(w.getByTestId('fp-window')).toHaveCount(2);
+  await expect(page.getByTestId('fp-detached-chip')).toBeVisible();
+  await expect(page.getByTestId('fp-dock')).toHaveCount(0);
+  await expect(w.getByTestId('fp-chart-x').first()).toHaveAttribute('data-sel', '30');
+  // a layer picked there is ④'s selected layer
+  const chart = w.getByTestId('fp-chart-x').first().locator('svg');
+  const b = (await chart.boundingBox())!;
+  await w.mouse.click(b.x + b.width / 2, b.y + b.height * 0.3);
+  const picked = await w.getByTestId('fp-chart-x').first().getAttribute('data-sel');
+  expect(picked).not.toBe('30');
+  await expect(page).toHaveURL(new RegExp(`layer=${picked}(&|$)`));
+  // ④'s parity view reaches the detached window
+  await page.getByTestId('parity-select').getByRole('button').nth(1).click();
+  await expect(w.getByTestId('fp-chart-x').first()).not.toHaveAttribute('data-parity', 'all');
+  // back: the detached window gives them to ④ and closes
+  await w.getByTestId('fp-back-float').click();
+  await expect(page.getByTestId('fp-window').first()).toHaveAttribute('data-place', 'float');
+  await expect(page.getByTestId('fp-detached-chip')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

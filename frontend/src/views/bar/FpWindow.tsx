@@ -13,7 +13,7 @@ import { cornerXi, part } from '../../lib/components';
 import { cornerArms } from '../../lib/geometry';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
-import { autoRect, clampRect, closeFp, front, loadRect, pinFp, type Rect, saveRect } from '../../lib/fpWindows';
+import { autoRect, clampRect, closeFp, front, loadRect, openDetached, pinFp, type Rect, saveRect, setFpPlace } from '../../lib/fpWindows';
 import { type FpWin, useUI } from '../../store';
 import { FpChart, type FpTrack } from './FpChart';
 
@@ -27,12 +27,79 @@ function valueOf(coord: string, kind: Kind): 'rel' | 'actual' | 'both' | 'raw' {
 
 export function FpWindows({ detail }: { detail: BarDetail }) {
   const wins = useUI((s) => s.fpOpen);
+  const place = useUI((s) => s.fpPlace);
+  if (place === 'detach') return wins.length ? <FpDetachedChip /> : null;
+  if (place !== 'float') return null; // (the band: FpDock under the profiles)
   return <>{wins.map((w) => <FpWindow key={`${w.cam}~${w.pin?.uid ?? ''}`} win={w} detail={detail} n={wins.length} />)}</>;
+}
+
+/** rc4 10 the place buttons of a window's head (and of the band's / the detached window's). */
+export function FpPlaceButtons({ here, compact = false }: { here: 'float' | 'dock' | 'detach'; compact?: boolean }) {
+  const stop = (e: React.PointerEvent) => e.stopPropagation();
+  const b = (k: 'float' | 'dock' | 'detach', icon: string, text: string, tip: string) => (
+    <button type="button" className="btn sm" data-testid={`fp-place-${k}`} title={tip} aria-label={text} onClick={() => setFpPlace(k)}>{compact ? icon : `${icon} ${text}`}</button>);
+  return (  // (a floating window's head: icons only — the names in the tooltip; the head stays one line at 280 px)
+    <span className="row" style={{ gap: 2 }} onPointerDown={stop}>
+      {here !== 'float' && b('float', '▢', '떠 있는 창', '떠 있는 창으로 (④ 위)')}
+      {here !== 'dock' && b('dock', '▤', '아래에 붙이기', '아래에 붙이기 — 프로파일 아래 띠에 고정, 카메라는 탭 또는 나란히')}
+      {here !== 'detach' && b('detach', '⧉', '별도 창으로 떼기', '별도 브라우저 창으로 떼기 — 두 번째 모니터용, 고른 층·범위·홀짝·좌표가 ④ 와 연동')}
+    </span>
+  );
+}
+
+/** rc4 10 the windows are in their own browser window: a chip to bring it to the front or back here. */
+function FpDetachedChip() {
+  return (
+    <div className="chip fp-detached" data-testid="fp-detached-chip">
+      FP 차트 창: 별도 창에서 보는 중
+      <button type="button" className="btn sm" data-testid="fp-detached-open" onClick={() => openDetached()?.focus()}>별도 창 열기</button>
+      <FpPlaceButtons here="detach" />
+    </div>
+  );
+}
+
+/** rc4 10 아래에 붙이기: a band fixed under the profiles — the open cameras as tabs or side by side. */
+export function FpDock({ detail }: { detail: BarDetail }) {
+  const wins = useUI((s) => s.fpOpen);
+  const place = useUI((s) => s.fpPlace);
+  const side = useUI((s) => s.fpDockSide);
+  const tab = useUI((s) => s.fpDockTab);
+  const box = useRef<HTMLDivElement | null>(null);
+  const [w, setW] = useState(900);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(320, Math.floor(el.clientWidth))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [place, wins.length]);
+  if (place !== 'dock' || !wins.length) return null;
+  const cur = wins.find((x) => `${x.cam}~${x.pin?.uid ?? ''}` === tab) ?? wins[0];
+  const shown = side ? wins : [cur];
+  const each = Math.floor((w - 8 * (shown.length - 1)) / shown.length);
+  return (
+    <div className="panel fp-dock" data-testid="fp-dock" data-side={side ? 1 : 0} ref={box}>
+      <div className="row small" style={{ gap: 6 }}>
+        <b>FP 차트</b>
+        {!side && <span className="seg" role="tablist" aria-label="카메라">
+          {wins.map((x) => { const k = `${x.cam}~${x.pin?.uid ?? ''}`; return (
+            <button key={k} type="button" role="tab" aria-selected={x === cur} className={x === cur ? 'on' : ''} data-testid="fp-dock-tab" data-cam={x.cam}
+              onClick={() => useUI.getState().set({ fpDockTab: k })}>{x.cam}{x.pin ? ` 📌${x.pin.label}` : ''}</button>); })}
+        </span>}
+        <label className="row" style={{ gap: 3 }}><input type="checkbox" data-testid="fp-dock-side" checked={side}
+          onChange={(e) => { keep('ui.fpDockSide', e.target.checked ? '1' : null); useUI.getState().set({ fpDockSide: e.target.checked }); }} /> 나란히</label>
+        <span style={{ marginLeft: 'auto' }} /><FpPlaceButtons here="dock" />
+      </div>
+      <div className="row" style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+        {shown.map((x) => <FpWindow key={`${x.cam}~${x.pin?.uid ?? ''}`} win={x} detail={detail} n={wins.length} docked={{ w: each, h: side && shown.length > 2 ? 300 : 340 }} />)}
+      </div>
+    </div>
+  );
 }
 
 const FP_MA = 21; // the window's moving average when ④'s is off (layers)
 
-function FpWindow({ win, detail, n }: { win: FpWin; detail: BarDetail; n: number }) {
+export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWin; detail: BarDetail; n: number; docked?: { w: number; h: number }; here?: 'float' | 'dock' | 'detach' }) {
   const ui = useUI();
   const uid = win.pin?.uid ?? detail.uid;
   const [kind, setKind] = useState<Kind>('coord');
@@ -43,7 +110,7 @@ function FpWindow({ win, detail, n }: { win: FpWin; detail: BarDetail; n: number
   const arrange = useUI((x) => x.fpArrange);
   const [rect, setRect] = useState<Rect>(() => loadRect(win.cam) ?? { x: 80, y: 120, w: 420, h: 360 });
   useLayoutEffect(() => {  // W2 automatic place (unless moved by the viewer)
-    if (loadRect(win.cam)) return;
+    if (docked || loadRect(win.cam)) return;
     // over the 3D (fix 1): never on the right panel (MARGIN · GRADE · index cards)
     const area = (document.querySelector('[data-testid="bar-3d"]') as HTMLElement | null)?.getBoundingClientRect()
       ?? (document.querySelector('main.main') as HTMLElement | null)?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
@@ -170,16 +237,20 @@ function FpWindow({ win, detail, n }: { win: FpWin; detail: BarDetail; n: number
   const xSpan = useMemo(() => (xscale === 'xy' ? Math.max(sx, sy) || undefined : xscale === 'all' ? Math.max(0, ...Object.values(spans)) || undefined : undefined),
     [xscale, sx, sy, spans]);
   const setOv = (k: 'others' | 'comp' | 'segs', v: boolean) => { const n = { ...ov, [k]: v }; keep('ui.fpOverlays', JSON.stringify(n)); ui.set({ fpOverlays: n }); };
-  const cw = Math.floor((rect.w - 24) / 2), ch = rect.h - 84;
+  const fw = docked?.w ?? rect.w, fh = docked?.h ?? rect.h;
+  const cw = Math.floor((fw - 24) / 2), ch = fh - 84;
+  const place = docked ? (here === 'detach' ? 'detach' : 'dock') : 'float';
   return (
-    <div ref={box} className="fp-win panel" data-testid="fp-window" data-cam={win.cam} data-pinned={win.pin ? 1 : 0} tabIndex={0}
-      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: 50 + win.z }}
+    <div ref={box} className={`fp-win panel${docked ? ' docked' : ''}`} data-testid="fp-window" data-cam={win.cam} data-pinned={win.pin ? 1 : 0} data-place={place} tabIndex={0}
+      style={docked ? { position: 'relative', left: 0, top: 0, width: fw, height: fh, flex: 'none' } : { left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: 50 + win.z }}
       onPointerDown={() => front(win.cam, win.pin?.uid ?? null)}
       onKeyDown={(e) => { if (e.key === 'Escape') closeFp(win.cam, win.pin?.uid ?? null); }}>
-      <div className="fp-title row" onPointerDown={moveBy('move')} data-testid="fp-title">
+      <div className="fp-title row" onPointerDown={docked ? undefined : moveBy('move')} data-testid="fp-title" style={docked ? { cursor: 'default' } : undefined}>
         <b>{win.cam}</b>{cam && <span className="muted small">({cam.pos})</span>}
         <span className="small">{win.pin ? `📌 ${win.pin.label}` : detail.label}</span>
-        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} aria-label="창 닫기" data-testid="fp-close"
+        <span style={{ marginLeft: 'auto' }} />
+        {!docked && <FpPlaceButtons here="float" compact />}
+        <button type="button" className="btn sm" aria-label="창 닫기" data-testid="fp-close"
           onPointerDown={(e) => e.stopPropagation()} onClick={() => closeFp(win.cam, win.pin?.uid ?? null)}>✕</button>
       </div>
       <div className="row small fp-tools">
@@ -221,7 +292,7 @@ function FpWindow({ win, detail, n }: { win: FpWin; detail: BarDetail; n: number
           ))}
         </div>
       )}
-      <div className="fp-resize" onPointerDown={moveBy('size')} data-testid="fp-resize" />
+      {!docked && <div className="fp-resize" onPointerDown={moveBy('size')} data-testid="fp-resize" />}
     </div>
   );
 }

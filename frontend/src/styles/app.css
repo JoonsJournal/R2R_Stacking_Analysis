@@ -401,6 +401,11 @@ table.cam-tbl .dim { color: var(--muted); }
 /* W FP chart windows (PLAN bar 3.2) */
 .fp-win { position: fixed; padding: 6px 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); overflow: hidden; outline: none; }
 .fp-win:focus { box-shadow: 0 6px 24px rgba(0,0,0,.25), 0 0 0 2px var(--accent); }
+/* rc4 10: the band under the profiles and the detached window — the same window, in the page's flow */
+.fp-win.docked { position: relative; box-shadow: none; border: 1px solid var(--border); }
+.fp-dock { margin-top: 6px; padding: 6px 8px; overflow-x: auto; }
+.fp-detached { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; }
+.fp-detached-page { background: var(--bg, #fff); min-height: 100vh; }
 .fp-title { cursor: move; gap: 6px; padding-bottom: 2px; user-select: none; flex-wrap: nowrap; }
 .fp-tools { gap: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); margin-bottom: 4px; flex-wrap: nowrap; }
 .fp-resize { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize;
