@@ -370,12 +370,13 @@ export interface BarResults extends BarSegments {
 }
 /** PLAN G1 · G2 · G4 · D2 (5.8): ② 설비 비교. */
 export interface CompareEffect { equip: string; n_bars: number; n_rolls: number; raw: number | null; effect: number | null; ci_lo: number | null; ci_hi: number | null;
-  p: number | null; q: number | null; cls: '문제' | '보통' | '우수' | '자료 부족'; bad_ratio: number | null; bad_observed: number | null; mean: number | null;
+  p: number | null; q: number | null; cls: '문제' | '보통' | '우수' | '표본 적음' | '자료 부족'; bad_ratio: number | null; bad_observed: number | null; mean: number | null;
   trend?: '악화' | '개선' | '안정' | '자료 부족' | null; trend_tau?: number | null }
 export interface EquipTrend { days: string[]; mean: number[]; ewma: number[]; n?: number[]; tau: number | null; p: number | null; call: string }
 export type CompareResult = { available: false; note: string; n_ng: number } | {
   available: true; cut: string; n_bars: number; n_ng: number; n_equipments: number; mean: number | null; tau2: number | null; summary: string;
-  effects: CompareEffect[]; variance: Record<string, number>; factors: { factor: string; name: string; mean_pp: number }[];
+  effects: CompareEffect[]; variance: Record<string, number>;
+  levels?: { judge_min_bars: number; judge_min_rolls: number; show_min_bars: number; show_min_rolls: number; counts: Record<string, number> }; factors: { factor: string; name: string; mean_pp: number }[];
   funnel: { rate: number; n: number[]; limits: Record<'95' | '99.8', { lo: number[]; hi: number[] }>; points: { equip: string; n: number; ratio: number | null }[] };
   grid: { models: string[]; cells: { model: string; equip: string; mean: number | null; n: number }[] };
 };

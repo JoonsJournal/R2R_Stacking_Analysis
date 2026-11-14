@@ -12,6 +12,7 @@ Valid bars with a final MARGIN only (DB datasets); NG bars are counted apart. Ca
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -25,6 +26,19 @@ PAUSE_MIN = 30.0  # the same pause as the run chart (⏸)  # "B or worse" / "C o
 FACTOR_KO = {"f_datum": "초기 (Datum)", "f_tilt": "경사", "f_bow": "휨", "f_zigzag": "엇갈림", "f_scale_drift": "간격 추세",
              "f_scale_profile": "간격 프로파일", "f_twist": "비틀림", "f_envelope": "이동 흔들림", "f_scale_jitter": "간격 흔들림",
              "f_rotation_jitter": "회전 흔들림", "f_shear_jitter": "전단 흔들림", "f_residual": "국부·측정"}
+
+
+LEVEL_KEYS = ("judge_min_bars", "judge_min_rolls", "show_min_bars", "show_min_rolls")
+
+
+def levels() -> dict:
+    """A-3: the two sample levels of the comparison (app/display.json compare_levels; barshape defaults)."""
+    dflt = dict(zip(LEVEL_KEYS, (cp.MIN_BARS, cp.MIN_ROLLS, cp.SHOW_BARS, cp.SHOW_ROLLS), strict=True))
+    try:
+        got = json.loads(Path(__file__).with_name("display.json").read_text(encoding="utf-8")).get("compare_levels") or {}
+    except (OSError, ValueError):
+        got = {}
+    return {k: int(got.get(k, v)) for k, v in dflt.items()}
 
 
 def frame() -> pd.DataFrame:
@@ -64,17 +78,19 @@ def _ordered(bf: pd.DataFrame) -> pd.DataFrame:
 
 
 def compare(cut: str = "C") -> dict:
-    return store.memo(("compare", cut, store.key), lambda: _compare(cut))
+    lv = levels()
+    return store.memo(("compare", cut, tuple(lv.values()), store.key), lambda: _compare(cut, lv))
 
 
-def _compare(cut: str) -> dict:
+def _compare(cut: str, lv: dict) -> dict:
     d = frame()
     have = d.dropna(subset=["y"]) if len(d) else d
     n_ng = int((store.bf["status"] == "ng").sum())
     if have.empty:
         return {"available": False, "note": "최종 MARGIN 이 있는 bar 가 없습니다 (DB 데이터셋만)", "n_ng": n_ng}
     have = have.assign(bad=have["grade"] >= CUTS[cut])
-    e = cp.effects(have)
+    e = cp.effects(have, min_bars=lv["judge_min_bars"], min_rolls=lv["judge_min_rolls"], show_bars=lv["show_min_bars"],
+                   show_rolls=lv["show_min_rolls"])
     f = cp.funnel(have)
     g = cp.grid(have)
     facs = [k for k in FACTOR_KO if k in have and have[k].notna().any()]
@@ -91,7 +107,7 @@ def _compare(cut: str) -> dict:
                      "trend_tau": _f(trends.get(eq, {}).get("tau"))})
     return {"available": True, "cut": cut, "n_bars": int(len(have)), "n_ng": n_ng, "n_equipments": int(have["equip"].nunique()),
             "mean": _f(have["y"].mean()), "tau2": _f(e["tau2"].iloc[0]) if len(e) else None,
-            "effects": rows,
+            "effects": rows, "levels": {**lv, "counts": {c: int((e["cls"] == c).sum()) for c in ("문제", "보통", "우수", "표본 적음", "자료 부족")}},
             "funnel": {"rate": f["rate"], "n": f["n"], "limits": f["limits"],
                        "points": [{"equip": eq, "n": int(r["n"]), "ratio": _f(r["ratio"])} for eq, r in fe.iterrows()]},
             "grid": {"models": sorted(g["model"].unique().tolist()), "cells": [{"model": r.model, "equip": r.equip, "mean": _f(r.mean), "n": int(r.n)} for r in g.itertuples()]},
@@ -128,7 +144,11 @@ def _diagnose(eq: str, cut: str) -> dict:
     if eff and eff["cls"] in ("문제", "우수"):
         parts.append(f"모델 구성을 맞춘 뒤 MARGIN 이 전체보다 {eff['raw']:+.1f} %p ({eff['cls']})")
     elif eff:
-        parts.append("모델 구성을 맞추면 전체와 뚜렷한 차이 없음" if eff["cls"] == "보통" else "자료 부족 — bar 50개·롤 5개 이상에서 판정")
+        lv = levels()
+        judge = f"bar {lv['judge_min_bars']}개·롤 {lv['judge_min_rolls']}개 이상에서 판정"
+        parts.append("모델 구성을 맞추면 전체와 뚜렷한 차이 없음" if eff["cls"] == "보통"
+                     else f"표본 적음 — 판정하지 않음 (보정 전 {eff['raw']:+.1f} %p, {judge})" if eff["cls"] == "표본 적음" and eff["raw"] is not None
+                     else f"자료 부족 — {judge}")
     if sig:
         parts.append("더 소모하는 요인: " + ", ".join(f"{p['name']} +{p['diff_pp']:.1f} %p" for p in sig))
     if len(cams) and cams.iloc[0] / cams.sum() >= 0.5 and cams.sum() >= 10:

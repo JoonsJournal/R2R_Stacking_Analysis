@@ -379,7 +379,7 @@ DB bar 에서 등급이 왜 바뀌었는지를 마진율과 같은 숫자로 나
 | 결과 변수 | 유효 bar 의 최종 MARGIN $y$ (요약 표, DB 데이터셋). NG 는 따로 센다 |
 | 모델 보정 | $r = y - \bar y_{\text{모델}}$ (설비마다 모델 구성이 다름) |
 | 설비 효과 (G1) | 롤 평균 잔차의 설비 평균 $\hat u$, $SE = s_{\text{롤}}/\sqrt{n_{\text{롤}}}$; $\tau^2 = \max(\operatorname{var}(\hat u) - \overline{SE^2}, 0)$; 수축 $B = \tau^2/(\tau^2 + SE^2)$, 효과 $= B\hat u$, 95 % CI $= B\hat u \pm 1.96\sqrt B\,SE$ |
-| 분류 | $p = 2\Phi(-\lvert\hat u/SE\rvert)$, BH-FDR 5 %: 유의하고 < 0 = 문제, > 0 = 우수, 그 밖 보통. bar 50개·롤 5개 미만 = 자료 부족 |
+| 분류 | $p = 2\Phi(-\lvert\hat u/SE\rvert)$, BH-FDR 5 %: 유의하고 < 0 = 문제, > 0 = 우수, 그 밖 보통 — bar 50개·롤 5개 이상만 판정(τ²·FDR 집합도 이 설비들). bar 15개·롤 2개 이상 ~ 판정 기준 미만 = **표본 적음**: 수축 없는 $\hat u \pm 1.96\,SE$ 를 흐리게 보이고 판정·FDR 에서 뺀다. 그 아래 = 자료 부족(값 없음). 네 기준은 `app/display.json` `compare_levels` |
 | 깔때기 (G2) | 관측 = 설비의 B/C 이하 bar 수, 기대 = 그 bar 들의 모델 전체 비율 합, 비 = 관측/기대; 한계 $1 \pm z\sqrt{p(1-p)/n}/p$ ($z$ = 1.96, 3.09) |
 | 모델 × 설비 (G4) | 셀 = $r$ + 전체 평균의 평균과 bar 수 |
 | 변동 비율 (D2) | $y$ 의 제곱합을 모델(모델 평균) · 설비($r$ 의 설비 평균) · 롤(설비 안 롤 평균) · bar(나머지)로 — 합 1 |

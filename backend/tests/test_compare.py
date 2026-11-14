@@ -56,7 +56,28 @@ def test_too_few_bars_is_not_judged():
     d = _seed(n_eq=10, seed=7)
     d = d[~((d["equip"] == "EQ00") & (d["roll"] > "EQ00-R2"))]  # 3 rolls left
     e = cp.effects(d)
-    assert e.at["EQ00", "cls"] == "자료 부족"
+    assert e.at["EQ00", "cls"] == "표본 적음"  # 3 rolls · 30 bars: shown, not judged (A-3)
+    assert cp.effects(d, show_rolls=4).at["EQ00", "cls"] == "자료 부족"
+
+
+def test_two_sample_levels():
+    """A-3: 3 rolls · 30 bars = 표본 적음 (raw ± 1.96 SE, not judged, outside the FDR set); 1 roll = 자료 부족 (no
+    value); the FDR set is the judged equipments only."""
+    d = _seed(n_eq=12, seed=3, planted={"EQ01": -2.5})
+    few = d[~((d["equip"] == "EQ00") & (d["roll"] > "EQ00-R2"))]  # 3 rolls, 30 bars
+    few = few[~((few["equip"] == "EQ02") & (few["roll"] > "EQ02-R0"))]  # 1 roll, 10 bars
+    e = cp.effects(few)
+    a = e.loc["EQ00"]
+    assert a["cls"] == "표본 적음" and np.isnan(a["q"]) and np.isnan(a["p"])
+    assert a["effect"] == pytest.approx(a["raw"]) and a["ci_hi"] - a["ci_lo"] == pytest.approx(2 * 1.96 * a["se"])
+    b = e.loc["EQ02"]
+    assert b["cls"] == "자료 부족" and np.isnan(b["effect"]) and np.isnan(b["ci_lo"])
+    assert e.at["EQ01", "cls"] == "문제"
+    judged = e[e["cls"].isin(["문제", "보통", "우수"])]
+    assert judged["q"].to_numpy() == pytest.approx(cp._bh(judged["p"].to_numpy()))
+    assert list(e["cls"].iloc[-2:]) == ["표본 적음", "자료 부족"]  # judged first, then the small ones
+    strict = cp.effects(few, show_bars=40)
+    assert strict.at["EQ00", "cls"] == "자료 부족"
 
 
 def test_variance_shares_and_grid():

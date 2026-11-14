@@ -6,7 +6,9 @@ Model:  y_bar = μ_model + u_equipment + v_roll(equipment) + e_bar   — two sta
      τ² (between equipments) by moments: var(û) − mean(SE²) (≥ 0); shrinkage B = τ² / (τ² + SE²), effect = B · û,
      95 % CI = B · û ± 1.96 · √B · SE.
   3. p = 2 Φ(−|û / SE|), Benjamini–Hochberg at FDR 5 % over the equipments with enough data: significant and < 0 →
-     문제 (problem), > 0 → 우수 (good), else 보통; fewer than MIN_BARS bars or MIN_ROLLS rolls → 자료 부족.
+     문제 (problem), > 0 → 우수 (good), else 보통 — only with MIN_BARS bars and MIN_ROLLS rolls. Between SHOW_BARS /
+     SHOW_ROLLS and that → 표본 적음: the unshrunk û ± 1.96 SE shown faintly, not judged, outside τ² and the FDR set;
+     below → 자료 부족 (no value).
 Funnel (G2): per equipment the C-or-worse count O against its expectation E = Σ over its bars of the model's overall
   C-or-worse rate; ratio O / E; limits around 1 for n bars at the overall rate p: 1 ± z √(p(1−p)/n) / p, z = 1.96, 3.09.
 Grid (G4): model × equipment mean of the adjusted outcome (r + the overall mean) and its bar count.
@@ -28,6 +30,8 @@ from scipy import stats
 
 MIN_BARS = 50
 MIN_ROLLS = 5
+SHOW_BARS = 15
+SHOW_ROLLS = 2
 FDR = 0.05
 
 
@@ -36,8 +40,10 @@ def adjust(df: pd.DataFrame, y: str = "y") -> pd.Series:
     return df[y] - df.groupby("model")[y].transform("mean")
 
 
-def effects(df: pd.DataFrame, min_bars: int = MIN_BARS, min_rolls: int = MIN_ROLLS, fdr: float = FDR) -> pd.DataFrame:
-    """df: equip, model, roll, y → per equipment n_bars, n_rolls, raw (û), se, tau2, shrink, effect, ci_lo, ci_hi, p, q, cls."""
+def effects(df: pd.DataFrame, min_bars: int = MIN_BARS, min_rolls: int = MIN_ROLLS, fdr: float = FDR,
+            show_bars: int = SHOW_BARS, show_rolls: int = SHOW_ROLLS) -> pd.DataFrame:
+    """df: equip, model, roll, y → per equipment n_bars, n_rolls, raw (û), se, tau2, shrink, effect, ci_lo, ci_hi, p, q, cls
+    (문제 · 보통 · 우수 judged; 표본 적음 shown, not judged; 자료 부족 no value)."""
     d = df.dropna(subset=["y"]).copy()
     d["r"] = adjust(d)
     rm = d.groupby(["equip", "roll"])["r"].mean().rename("rm").reset_index()
@@ -62,7 +68,16 @@ def effects(df: pd.DataFrame, min_bars: int = MIN_BARS, min_rolls: int = MIN_ROL
     out.loc[enough, "cls"] = "보통"
     out.loc[sig & (out["raw"] < 0), "cls"] = "문제"
     out.loc[sig & (out["raw"] > 0), "cls"] = "우수"
-    return out.sort_values("effect")
+    few = ~enough & (out["n_bars"] >= show_bars) & (out["n_rolls"] >= show_rolls) & np.isfinite(out["se"]) & (out["se"] > 0)
+    out.loc[few, "cls"] = "표본 적음"
+    out.loc[few, "effect"] = out.loc[few, "raw"]
+    out.loc[few, "ci_lo"] = out.loc[few, "raw"] - 1.96 * out.loc[few, "se"]
+    out.loc[few, "ci_hi"] = out.loc[few, "raw"] + 1.96 * out.loc[few, "se"]
+    out.loc[few, ["shrink", "p"]] = np.nan
+    none = ~enough & ~few
+    out.loc[none, ["effect", "ci_lo", "ci_hi", "shrink", "p"]] = np.nan
+    out["_lvl"] = np.where(enough, 0, np.where(few, 1, 2))
+    return out.sort_values(["_lvl", "effect", "n_bars"], ascending=[True, True, False]).drop(columns="_lvl")
 
 
 def _bh(p: np.ndarray) -> np.ndarray:

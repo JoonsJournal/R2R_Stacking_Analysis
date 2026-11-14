@@ -1,6 +1,7 @@
 // ② 설비 비교 (PLAN 3.3 · 5.8, G1 · G2 · G4 · G7 · D2): the equipments compared on the final MARGIN after the model mix —
 // the summary line (variance shares, the factors that use the margin, the problem equipments), [순위 | 깔때기]:
-// the effect ± CI per equipment coloured 문제 · 보통 · 우수 · 자료 부족 (FDR 5 %) or the B/C-or-worse ratio against the
+// the effect ± CI per equipment coloured 문제 · 보통 · 우수 (FDR 5 %), 표본 적음 faint (the value ± CI, not judged),
+// 자료 부족 without a value (A-3: the two sample levels, app/display.json compare_levels) or the B/C-or-worse ratio against the
 // bar count with its limits; the model × equipment grid of the adjusted MARGIN; a click on an equipment opens its
 // diagnosis (factor profile against all, variance within it, decisive cameras, conclusion) with [③ 에서 이 설비 보기].
 import { api, type CompareEquip, type CompareResult, type EquipTrend } from '../../api';
@@ -11,7 +12,8 @@ import { useAppNav } from '../../lib/nav';
 import { useSessionState } from '../../lib/viewState';
 
 type Ok = Extract<CompareResult, { available: true }>;
-const CLS_COLOR: Record<string, string> = { 문제: '#C2410C', 보통: '#9AA3AF', 우수: '#2E7D32', '자료 부족': '#D5DAE1' };
+const CLS_COLOR: Record<string, string> = { 문제: '#C2410C', 보통: '#9AA3AF', 우수: '#2E7D32', '표본 적음': '#B8C0CC', '자료 부족': '#D5DAE1' };
+const JUDGED = new Set(['문제', '보통', '우수']);
 
 export function CompareView({ cut }: { cut: 'B' | 'C' }) {
   const [r, err, , retry] = useAsync(() => api.compare(cut), [cut]);
@@ -32,8 +34,11 @@ export function CompareView({ cut }: { cut: 'B' | 'C' }) {
               <button type="button" className={mode === 'funnel' ? 'on' : ''} data-testid="cmp-funnel" onClick={() => setMode('funnel')}>깔때기</button>
             </span>
           </div>
-          {r.effects.length > 0 && r.effects.every((e) => e.cls === '자료 부족') && (
-            <div className="small warn-txt" data-testid="cmp-few">모든 설비가 자료 부족 — 판정은 설비마다 bar 50개·롤 5개 이상(대개 1~2주치 데이터)에서 합니다. 지금은 깔때기·격자·진단만 참고하세요</div>)}
+          {r.effects.length > 0 && !r.effects.some((e) => JUDGED.has(e.cls)) && (
+            <div className="small warn-txt" data-testid="cmp-few">판정한 설비 없음 — 판정은 설비마다 bar {r.levels?.judge_min_bars ?? 50}개·롤 {r.levels?.judge_min_rolls ?? 5}개 이상(대개 1~2주치 데이터)에서 합니다.
+              {r.effects.some((e) => e.cls === '표본 적음') ? ' 흐린 점은 표본 적음 — 값과 CI 만 보이고 판정하지 않습니다.' : ''} 깔때기·격자·진단을 참고하세요</div>)}
+          {r.levels && <div className="small muted" data-testid="cmp-levels">{['문제', '보통', '우수', '표본 적음', '자료 부족'].map((k) => `${k} ${r.levels!.counts[k] ?? 0}`).join(' · ')}
+            {` (판정 bar ${r.levels.judge_min_bars}·롤 ${r.levels.judge_min_rolls} 이상, 표본 적음 bar ${r.levels.show_min_bars}·롤 ${r.levels.show_min_rolls} 이상)`}</div>}
           {mode === 'rank' ? <Ranking r={r} sel={eq} onPick={setEq} /> : <Funnel r={r} sel={eq} onPick={setEq} cut={cut} />}
           <div className="row small muted" style={{ gap: 8 }}>
             {Object.entries(CLS_COLOR).map(([k, c]) => <span key={k}><span style={{ display: 'inline-block', width: 10, height: 10, background: c, borderRadius: 2 }} /> {k}</span>)}
@@ -62,9 +67,14 @@ function Ranking({ r, sel, onPick }: { r: Ok; sel: string | null; onPick: (e: st
             <text x={84} y={4} fontSize={10} textAnchor="end" fontWeight={x.equip === sel ? 700 : 400}>{x.equip}</text>
             {x.trend === '악화' && <text x={W - 4} y={4} fontSize={11} textAnchor="end" fill="#C2410C" data-testid="cmp-trend" data-call="악화">↘</text>}
             {x.trend === '개선' && <text x={W - 4} y={4} fontSize={11} textAnchor="end" fill="#2E7D32" data-testid="cmp-trend" data-call="개선">↗</text>}
-            {x.ci_lo != null && x.ci_hi != null && <line x1={X(x.ci_lo)} x2={X(x.ci_hi)} y1={0} y2={0} stroke={CLS_COLOR[x.cls]} strokeWidth={2} />}
-            {x.effect != null && <circle cx={X(x.effect)} cy={0} r={4} fill={CLS_COLOR[x.cls]} />}
-            <title>{`${x.equip} · ${x.cls} · 효과 ${fmt(x.effect ?? NaN, 2)} %p (보정 전 ${fmt(x.raw ?? NaN, 2)}) · bar ${x.n_bars} · 롤 ${x.n_rolls}${x.q != null ? ` · q ${fmt(x.q, 3)}` : ''}`}</title>
+            <g opacity={x.cls === '표본 적음' ? 0.45 : 1}>
+              {x.ci_lo != null && x.ci_hi != null && <line x1={X(x.ci_lo)} x2={X(x.ci_hi)} y1={0} y2={0} stroke={CLS_COLOR[x.cls]} strokeWidth={2} strokeDasharray={x.cls === '표본 적음' ? '3 2' : undefined} />}
+              {x.effect != null && <circle cx={X(x.effect)} cy={0} r={4} fill={x.cls === '표본 적음' ? 'none' : CLS_COLOR[x.cls]} stroke={CLS_COLOR[x.cls]} />}
+            </g>
+            {x.cls === '자료 부족' && <text x={X(0) + 4} y={4} fontSize={9} fill="var(--muted)" data-testid="cmp-none-row">자료 부족</text>}
+            <title>{x.cls === '자료 부족' ? `${x.equip} · 자료 부족 · bar ${x.n_bars} · 롤 ${x.n_rolls}`
+              : x.cls === '표본 적음' ? `${x.equip} · 표본 적음 — 판정하지 않음 · 보정 전 ${fmt(x.raw ?? NaN, 2)} %p ± ${fmt(((x.ci_hi ?? 0) - (x.ci_lo ?? 0)) / 2, 2)} · bar ${x.n_bars} · 롤 ${x.n_rolls}`
+              : `${x.equip} · ${x.cls} · 효과 ${fmt(x.effect ?? NaN, 2)} %p (보정 전 ${fmt(x.raw ?? NaN, 2)}) · bar ${x.n_bars} · 롤 ${x.n_rolls}${x.q != null ? ` · q ${fmt(x.q, 3)}` : ''}`}</title>
           </g>
         ))}
       </svg>

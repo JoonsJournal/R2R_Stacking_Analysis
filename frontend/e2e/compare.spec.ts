@@ -9,7 +9,9 @@ const eff = (equip: string, effect: number, cls: string) => ({ equip, n_bars: 80
 const R = {
   available: true, cut: 'C', n_bars: 240, n_ng: 3, n_equipments: 3, mean: 95, tau2: 0.5,
   summary: 'MARGIN 변동: bar 60 % · 모델 25 % · 설비 10 % · 롤 5 % — 마진 소모 상위: 경사 2.1 %p — 문제 설비 1대 (EQ1)',
-  effects: [eff('EQ1', -1.8, '문제'), eff('EQ2', 0.1, '보통'), eff('EQ3', 1.2, '우수')],
+  effects: [eff('EQ1', -1.8, '문제'), eff('EQ2', 0.1, '보통'), eff('EQ3', 1.2, '우수'), { ...eff('EQ4', 0.6, '표본 적음'), n_bars: 30, n_rolls: 3, p: null, q: null },
+    { ...eff('EQ5', 0, '자료 부족'), n_bars: 8, n_rolls: 1, effect: null, ci_lo: null, ci_hi: null, p: null, q: null }],
+  levels: { judge_min_bars: 50, judge_min_rolls: 5, show_min_bars: 15, show_min_rolls: 2, counts: { 문제: 1, 보통: 1, 우수: 1, '표본 적음': 1, '자료 부족': 1 } },
   variance: { bar: 0.6, model: 0.25, equipment: 0.1, roll: 0.05 }, factors: [{ factor: 'f_tilt', name: '경사', mean_pp: 2.1 }],
   funnel: { rate: 0.2, n: [1, 40, 80], limits: { '95': { lo: [0, 0.4, 0.6], hi: [3, 1.6, 1.4] }, '99.8': { lo: [0, 0.2, 0.4], hi: [4, 1.9, 1.6] } },
     points: [{ equip: 'EQ1', n: 80, ratio: 1.7 }, { equip: 'EQ2', n: 80, ratio: 1.0 }, { equip: 'EQ3', n: 80, ratio: 0.5 }] },
@@ -40,12 +42,17 @@ test('ranking · funnel · grid; an equipment → diagnosis → ③ 마진·Grad
   await page.route(/\/api\/compare\?/, (r) => r.fulfill({ json: R }));
   await page.goto('/equipment?view=compare');
   await expect(page.getByTestId('cmp-summary')).toContainText('문제 설비 1대');
-  await expect(page.getByTestId('cmp-row')).toHaveCount(3);
+  await expect(page.getByTestId('cmp-row')).toHaveCount(5);
   await expect(page.locator('[data-testid="cmp-row"][data-equip="EQ1"]')).toHaveAttribute('data-cls', '문제');
+  // A-3: 표본 적음 drawn faintly (not judged), 자료 부족 without a value; the counts per level
+  await expect(page.locator('[data-testid="cmp-row"][data-equip="EQ4"] g[opacity="0.45"] circle')).toHaveCount(1);
+  await expect(page.locator('[data-testid="cmp-row"][data-equip="EQ5"] circle')).toHaveCount(0);
+  await expect(page.locator('[data-testid="cmp-row"][data-equip="EQ5"]')).toContainText('자료 부족');
+  await expect(page.getByTestId('cmp-levels')).toContainText('표본 적음 1');
   await page.getByTestId('cmp-funnel').click();
   await expect(page.getByTestId('cmp-funnel-pt')).toHaveCount(3);
   await page.getByTestId('cmp-rank').click();
-  await expect(page.getByTestId('cmp-grid').locator('tbody tr')).toHaveCount(3);
+  await expect(page.getByTestId('cmp-grid').locator('tbody tr')).toHaveCount(5);
   await page.locator('[data-testid="cmp-row"][data-equip="EQ1"]').dispatchEvent('click');
   const diag = page.getByTestId('cmp-diag');
   await expect(diag).toHaveAttribute('data-equip', 'EQ1');
