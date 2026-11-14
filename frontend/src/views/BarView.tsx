@@ -491,7 +491,7 @@ function middlePoints(detail: BarDetail, X: number, off: OffMode, abs: boolean):
       if (p.off) {
         if (off === 'zero') return [px, py];
         if (off === 'raw') return [px + (p.x[k] ?? 0), py + (p.y[k] ?? 0)];
-        // d = t + M (ξ, η) at the normalised position (D2 5.13): m_xx = Δx/2, m_yy = Δy/2, m_yx / m_xy = (shear ± rot)/2
+        // d = t + M (ξ, η) at the normalised position (D2 2.10): m_xx = Δx/2, m_yy = Δy/2, m_yx / m_xy = (shear ± rot)/2
         const xi = px / (detail.nominal.a_um || 1), eta = py / (detail.nominal.b_um || 1);
         const dx = L.tx[k] + (L.dx[k] * xi + (L.shear[k] - L.rot[k]) * eta) / 2;
         const dy = L.ty[k] + ((L.rot[k] + L.shear[k]) * xi + L.dy[k] * eta) / 2;

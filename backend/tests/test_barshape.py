@@ -64,7 +64,7 @@ def test_closed_form_recovers_affine(gen):
           "sx": np.array([25.0]), "sy": np.array([-15.0]), "gamma": np.array([7.0])}
     d = gen.project_to_corners(lp, p)
     out = decompose.closed_form(d, a, b)
-    # µm (D2 5.13): spacing change = s·2a, rotation displacement = θ·2a, shear = γ·2a (ppm / µrad × 1e-6)
+    # µm (D2 2.10): spacing change = s·2a, rotation displacement = θ·2a, shear = γ·2a (ppm / µrad × 1e-6)
     want = {"tx": 3.0, "ty": -2.0, "dx": 25.0 * 2 * a * 1e-6, "dy": -15.0 * 2 * b * 1e-6,
             "rot": 40.0 * 2 * a * 1e-6, "shear": 7.0 * 2 * a * 1e-6}
     for k, v in want.items():

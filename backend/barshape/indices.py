@@ -2,7 +2,7 @@
 
 Inputs are per-layer decomposition parameters from `decompose.layer_params` and the
 layer numbers z (Stacking_num, may have gaps). Units: µm, µm/100 layers, layers — none depends on the
-design size a, b (v0.6, D2 §5.13); ppm / µrad are display references only when a size is configured.
+design size a, b (v0.6, D2 §2.10); ppm / µrad are display references only when a size is configured.
 """
 
 from __future__ import annotations

@@ -8,7 +8,7 @@
     "bow_um": 1.5,
     "twist_um_per_100": 0.5,
     "scale_profile_um": 2.0,
-    "_um_note": "v0.6 (D2 5.13): µm, independent of the design size. Provisional floors (I3, 11-11) = 2 × the proposal tied to a design margin M ≈ 100 µm (a shape using ≳ 1 %p of the corner margin): twist = rotation displacement 0.5 µm/100층 (proposal 0.25 = the old 0.25 µrad/층 × 2a at 10 mm), scale_profile = Δ̄ 2.0 µm (proposal 1.0; noise limit ≈ 0.44 µm at 1.5 µm noise, 600 layers). Recalibrate on real data (D3).",
+    "_um_note": "v0.6 (D2 2.10): µm, independent of the design size. Provisional floors (I3, 11-11) = 2 × the proposal tied to a design margin M ≈ 100 µm (a shape using ≳ 1 %p of the corner margin): twist = rotation displacement 0.5 µm/100층 (proposal 0.25 = the old 0.25 µrad/층 × 2a at 10 mm), scale_profile = Δ̄ 2.0 µm (proposal 1.0; noise limit ≈ 0.44 µm at 1.5 µm noise, 600 layers). Recalibrate on real data (D3).",
     "zigzag_um_per_100": 0.15,
     "_zigzag_note": "Zigzag = drift of the even−odd difference (µm/100층), Wald χ²(2) + floor. Synthetic: 0→2-5 µm over 600 layers = 0.33-0.83 µm/100.",
     "parity_offset_um": 1.0,

@@ -1,4 +1,4 @@
-"""Layer-level small-displacement affine decomposition (design v0.3 §4.2, appendix A; D2 §5.13 in µm).
+"""Layer-level small-displacement affine decomposition (design v0.3 §4.2, appendix A; D2 §2.10 in µm).
 
 Only design coordinates are used — never camera positions. Point coordinates P come from the
 product's channel→corner mapping (nominal.Nominal.design_points); the 4-corner symmetric case

@@ -1,4 +1,4 @@
-"""Size-free µm indices (v0.6, D2 5.13 / PLAN I2): the same FP data analysed with the design size
+"""Size-free µm indices (v0.6, D2 2.10 / PLAN I2): the same FP data analysed with the design size
 a = b = 110 / 165 / 220 mm (or the old 5 mm placeholder) gives the same µm indices, shape labels and
 4-corner displacements for 4 / 5 / 6 cameras; the invariant indices (Tilt · Bow · Zigzag · t values) as
 well. Only a ppm / µrad reference (µm ÷ 2a) would scale inversely with the size."""

@@ -13,7 +13,7 @@ A, B = 5000.0, 4000.0  # the nominal's half lever arms (_nom)
 
 
 def _um(lp, a=A, b=B):
-    """The size-free µm parameters (D2 5.13) of strains lp: dx = s_x·2a, rot = m_yx − m_xy with
+    """The size-free µm parameters (D2 2.10) of strains lp: dx = s_x·2a, rot = m_yx − m_xy with
     m_yx = ε_yx·a, m_xy = ε_xy·b (ε_yx = γ + θ, ε_xy = γ − θ)."""
     sx, sy, th, ga = (np.asarray(lp[k]) * 1e-6 for k in ("sx", "sy", "theta", "gamma"))
     myx, mxy = (ga + th) * a, (ga - th) * b

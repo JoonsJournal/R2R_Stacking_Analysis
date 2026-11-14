@@ -29,7 +29,7 @@ export interface BarSummary {
 }
 export interface LayerSeries {
   layer_idx: number[]; d: Record<string, number[]>;
-  // µm, size-free (D2 5.13): rot = rotation displacement, shear, dx / dy = camera spacing changes
+  // µm, size-free (D2 2.10): rot = rotation displacement, shear, dx / dy = camera spacing changes
   tx: number[]; ty: number[]; rot: number[]; shear: number[]; dx: number[]; dy: number[];
   residual: number[]; outlier_corner: number[]; grade: string[] | null;
   odd?: boolean[] | null; // the normalised odd column (LAYER_NAME first, else the layer number — D4)
