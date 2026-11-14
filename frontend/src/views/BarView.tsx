@@ -140,13 +140,14 @@ export default function BarView() {
   useEffect(() => {
     if (!detail || (uid && detail.uid !== uid) || synced.current === detail.uid) return;
     synced.current = detail.uid;
-    if (wantLayer == null) return;
-    // the same layer number as on the previous bar; a bar without it gets the nearest layer
-    const want = Number(wantLayer);
     const z = detail.layers.layer_idx;
-    let i = z.indexOf(want);
-    if (i < 0 && z.length && Number.isFinite(want)) i = z.reduce((b, v, j) => (Math.abs(v - want) < Math.abs(z[b] - want) ? j : b), 0);
-    if (i >= 0) ui.set({ selectedLayer: i });
+    if (wantLayer != null) {  // the same layer number as on the previous bar; a bar without it gets the nearest layer
+      const want = Number(wantLayer);
+      let i = z.indexOf(want);
+      if (i < 0 && z.length && Number.isFinite(want)) i = z.reduce((b, v, j) => (Math.abs(v - want) < Math.abs(z[b] - want) ? j : b), 0);
+      if (i >= 0) ui.set({ selectedLayer: i });
+    }
+    // (rc4: range= and fp= apply without layer= too — ③'s run chart links "…?events=1&fp=FP3")
     // ?range=a-b (③ FP run chart's selection): the layer range mode over those layers
     const rm = /^(\d+)-(\d+)$/.exec(sp.get('range') ?? '');
     if (rm && z.length) {

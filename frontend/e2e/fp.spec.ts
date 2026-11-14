@@ -172,3 +172,16 @@ test('W6 · W7: the value axis modes, the overlays, Shift-drag value zoom; W1 th
   await page.getByTestId('chip-mode').selectOption('icon');
   expect(problems).toEqual([]);
 });
+
+test('a link with fp= and no layer= opens that camera\'s window (③ run chart → ④ "…?events=1&fp=FP3")', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto(`${BAR}?events=1&fp=FP3`);
+  await expect(page.getByTestId('bar-pos')).toBeVisible();
+  const win = page.getByTestId('fp-window');
+  await expect(win).toHaveCount(1);
+  await expect(win).toHaveAttribute('data-cam', 'FP3');
+  await expect(win.getByTestId('fp-chart-x')).toBeVisible();
+  await page.goto(`${BAR}?fp=FP1,FP2`);  // two cameras
+  await expect(page.getByTestId('fp-window')).toHaveCount(2);
+  expect(problems).toEqual([]);
+});
