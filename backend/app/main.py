@@ -741,6 +741,46 @@ def roll_recurring(eq: str, rolls: str, product: str | None = None):
     return store.memo(("recurring", eq, p, tuple(rl), store.key), lambda: context.roll_recurring(eq, p, rl))
 
 
+@data.get("/equipments/{eq}/roll-conclusion")
+def roll_conclusion(eq: str, rolls: str, product: str | None = None):
+    """G9 ③ 롤 요약의 한 줄 결론 (docs/D3_conclusion_rules.md 4장 L rules): the chosen rolls' C-or-worse share against
+    the equipment, the B-or-worse bars' main factor group, the recurring layers, the Datum movement, the NG count."""
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required")
+    p = _product(eq, product)
+    return store.memo(("roll-conclusion", eq, p, tuple(rl), store.key), lambda: _roll_conclusion(eq, p, rl))
+
+
+def _roll_conclusion(eq: str, p: str, rl: list[str]) -> dict:
+    from . import aggregate, conclude, quality, summary
+    s = getattr(store.view, "summary", None)
+    if s:  # the summary tables: only this equipment's rows
+        rt, et = s["roll"], s["equip"]
+        rows = [json.loads(x) for x in rt.loc[rt["equip_id"].astype(str) == eq, "rec"]]
+        erec = et.loc[et["equip_id"].astype(str) == eq, "rec"]
+        e = json.loads(erec.iloc[0]) if len(erec) else None
+    else:
+        base = summary.timeline_base() or aggregate.timeline_base()
+        e = next((x for x in base["equipments"] if x["equip_id"] == eq), None)
+        rows = e["rolls"] if e else []
+    rows = [r for r in rows if r["roll_id"] in rl and r["product"] == p]
+    bf = store.bf
+    h = bf[(bf["equip_id"].astype(str) == eq) & (bf["product"].astype(str) == p) & bf["roll_id"].astype(str).isin(rl) & (bf["status"] == "valid")]
+    worse: dict[str, int] = {}
+    if "margin_main_group" in h and len(h):
+        q = quality.bar_quality()
+        for u, g in zip(h["uid"], h["margin_main_group"], strict=True):
+            if u in q.index and q.at[u, "final"] > 1 and isinstance(g, str) and g:
+                worse[g] = worse.get(g, 0) + 1
+    rec = roll_recurring(eq, ",".join(rl), p)
+    try:
+        dat = datum_trend(eq, ",".join(rl), p)["conclusion"]
+    except Exception:  # noqa: BLE001 — the Datum part is optional (a file dataset without Datum layers)
+        dat = None
+    return conclude.conclude_roll(rows, e, worse, rec, dat)
+
+
 @data.get("/equipments/{eq}/whatif-rolls")
 def roll_whatif(eq: str, rolls: str, product: str | None = None, cut: str = "C"):
     """PLAN K7: per chosen roll, the B / C-or-worse share now and with each factor group taken out (DB bars)."""
@@ -752,6 +792,15 @@ def roll_whatif(eq: str, rolls: str, product: str | None = None, cut: str = "C")
         raise HTTPException(422, "rolls= is required")
     p = _product(eq, product)
     return store.memo(("whatif-rolls", eq, p, tuple(rl), cut, store.key), lambda: rollwhatif.roll_whatif(eq, p, rl, cut))
+
+
+@data.get("/equipments/{eq}/whatif-equip")
+def equip_whatif(eq: str, product: str | None = None, cut: str = "C"):
+    """rc4 D-1 (K7): ② 진단's what-if — the equipment's latest bars without each group and each top factor."""
+    from . import rollwhatif
+    if cut not in rollwhatif.CUT:
+        raise HTTPException(422, "cut must be B or C")
+    return store.memo(("whatif-equip", eq, product, cut, store.key), lambda: rollwhatif.equip_whatif(eq, product, cut))
 
 
 @data.get("/equipments/{eq}/roll_layers")

@@ -18,6 +18,8 @@ const R = {
   grid: { models: ['M1', 'M2'], cells: [{ model: 'M1', equip: 'EQ1', mean: 93, n: 40 }, { model: 'M2', equip: 'EQ1', mean: 94, n: 40 }, { model: 'M1', equip: 'EQ2', mean: 95, n: 80 }, { model: 'M2', equip: 'EQ3', mean: 96, n: 80 }] },
 };
 const D = { equip: 'EQ1', available: true, effect: R.effects[0], n_bars: 80, conclusion: '모델 구성을 맞춘 뒤 MARGIN 이 전체보다 -2.0 %p (문제) · 더 소모하는 요인: 경사 +1.2 %p',
+  fragments: [{ rule: 'E1', text: '모델 구성을 맞춘 뒤 MARGIN 이 전체보다 -2.0 %p (문제)', link: { panel: 'rank' }, tone: null },
+    { rule: 'E2', text: '더 소모하는 요인: 경사 +1.2 %p', link: { panel: 'profile' }, tone: null }],
   variance: { model: 0.1, roll: 0.3, bar: 0.6 }, cameras: [{ cam: 'FP3', n: 30 }, { cam: 'FP1', n: 5 }],
   trend: { days: ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'], mean: [95, 94.6, 94.1, 93.9, 93.2], ewma: [95, 94.9, 94.7, 94.5, 94.2], tau: -1, p: 0.01, call: '악화' },
   tests: [{ part: '모델', share: 0.1, p: 0.2, k: 2 }, { part: '롤', share: 0.3, p: 0.001, k: 8 }, { part: '롤 위치', share: 0.1, p: 0.02, k: 5 }, { part: 'bar', share: 0.5, p: null, k: 80 }],
@@ -57,6 +59,15 @@ test('ranking · funnel · grid; an equipment → diagnosis → ③ 마진·Grad
   const diag = page.getByTestId('cmp-diag');
   await expect(diag).toHaveAttribute('data-equip', 'EQ1');
   await expect(diag.getByTestId('cmp-diag-conclusion')).toContainText('경사');
+  // G9: the conclusion as rule fragments; E2 → the factor profile
+  await expect(diag.getByTestId('cmp-diag-conclusion-frag')).toHaveCount(2);
+  await diag.locator('[data-testid="cmp-diag-conclusion-frag"][data-rule="E2"]').click();
+  // K7 설비 만약 분석 on [계산]
+  await page.route('**/whatif-equip?**', (r) => r.fulfill({ json: { cut: 'C', equip: 'EQ1', cap: 150, n: 80, now: 0.3,
+    groups: [{ key: 'group_trend', name: '형상·추세 (Trend)', share: 0.1, gain_pp: 20 }], factors: [{ key: 'f_tilt', name: '경사', share: 0.12, gain_pp: 18 }] } }));
+  await expect(diag.getByTestId('cmp-whatif-result')).toHaveCount(0);
+  await diag.getByTestId('cmp-whatif-run').click();
+  await expect(diag.getByTestId('cmp-whatif-result')).toContainText('경사 −18');
   await expect(diag.getByTestId('cmp-factor')).toHaveCount(2);
   await expect(page.locator('[data-testid="cmp-trend"][data-call="악화"]')).toHaveCount(1);  // G3 in the ranking
   await expect(diag.getByTestId('cmp-trend-spark')).toHaveAttribute('data-call', '악화');

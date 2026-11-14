@@ -548,6 +548,16 @@ def test_roll_whatif_gathers_the_bars(client):
         want_g += (w.get("final_grade") or "") in "CDE"
     assert n == r["n"] and r["now"] == pytest.approx(want_now / n) and g["share"] == pytest.approx(want_g / n)
     assert c.get(f"/equipments/{eq}/whatif-rolls", params={"dataset": ds, "rolls": roll, "cut": "X"}).status_code == 422
+    # the top factors: at most 5, best first, each = the bars' what-if without that factor
+    fs = r["factors"]
+    assert len(fs) <= 5 and [f["gain_pp"] for f in fs] == sorted((f["gain_pp"] for f in fs), reverse=True)
+    if fs:
+        f = fs[0]
+        got = [c.get(f"/bars/u/{u}/whatif", params={"dataset": ds, "drop": f["key"]}).json() for u in uids]
+        got = [w for w in got if w and w.get("final_grade_orig") is not None]
+        assert f["share"] == pytest.approx(sum((w.get("final_grade") or "") in "CDE" for w in got) / n)
+    e = c.get(f"/equipments/{eq}/whatif-equip", params={"dataset": ds}).json()
+    assert e["n"] >= r["n"] and e["cap"] == 150 and len(e.get("factors", [])) <= 5
 
 
 def test_fp_run_and_datum_trend_join_two_rolls(client):

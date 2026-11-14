@@ -11,6 +11,7 @@ import { gradeColor } from '../../lib/grade';
 import { L } from '../../lib/labels';
 import { useAppNav } from '../../lib/nav';
 import { CAUSE_COLORS } from '../../lib/palette';
+import { FragmentLine } from '../../components/FragmentLine';
 import { LoadState } from '../../components/LoadState';
 
 const GROUPS = ['group_trend', 'group_jitter', 'group_datum'];
@@ -61,7 +62,10 @@ function ChainSvg({ ch }: { ch: Chain }) {
   const la = lim('limit_a'), lb = lim('limit_b');
   return (
     <>
-      <div className="cause-line" data-testid="chain-conclusion">{ch.conclusion}</div>
+      {ch.conclusion_fragments ? <FragmentLine frags={ch.conclusion_fragments} testid="chain-conclusion" onLink={(l) => {  // G9 · fix 20: the rule table
+        const b = l.bar_pos != null ? ch.bars.find((x) => x.pos === l.bar_pos) : null;
+        if (b) nav(barHref(b.uid));
+      }} /> : <div className="cause-line" data-testid="chain-conclusion">{ch.conclusion}</div>}
       <svg width={W} height={H} role="img" aria-label="품질 사슬 — 등급, 갈래별 마진 소모, 형상 지수" data-testid="chain-svg" data-n={n}>
         <text x={0} y={y1 + 12} fontSize={10}>최종 등급</text>
         <text x={0} y={y2 + 12} fontSize={10}>마진 소모 (%p)</text>

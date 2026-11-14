@@ -224,6 +224,8 @@ def _conclusion(rows, comp, cps, q, idx_vals, dD, P, names) -> dict:
     else:
         parts["effect"] = {"text": "마진 값이 없어 영향은 계산하지 않음 (파일 데이터셋)", "rho": None}
     parts["text"] = " · ".join(p["text"] for p in (parts["move"], parts["stability"], parts["effect"]))
+    from .conclude import datum_fragments  # noqa: PLC0415
+    parts["fragments"] = datum_fragments(parts, [r["uid"] for r in rows])
     return parts
 
 

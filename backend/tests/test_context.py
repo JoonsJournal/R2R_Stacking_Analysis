@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from app import context as ctxmod
-from app.conclude import conclude
+from app.conclude import conclude, conclude_roll, datum_fragments
 
 SEG = lambda m, a, b, cls, d=2.0: {"metric": m, "k_start": a, "k_end": b, "class": cls, "delta_um": d, "slope_um_per_100": d}  # noqa: E731
 BASE = {"tilt": {"name": "경사 (Tilt)", "ratio": 2.3}, "bow": {"name": "휨 (Bow)", "ratio": 1.1}}
@@ -118,3 +118,32 @@ def test_roll_recurring_clusters(monkeypatch):
     monkeypatch.setattr(ctxmod, "bar_segments", lambda u, key: {"events": evs[u], "segments": []})
     r = ctxmod.roll_recurring("EQ", "P", ["R1"])
     assert len(r) == 1 and r[0]["layer"] == 187 and r[0]["n_bars"] == 3 and r[0]["from"] == 186 and r[0]["to"] == 189
+
+
+def _rrow(n, le_c, ng=0):
+    return {"grade_dist": {"n": n, "p_le_c": le_c}, "n_ng": ng}
+
+
+def test_roll_rule_table():
+    """G9 (D3 4장) L rules: the rolls' C-or-worse share against the equipment, the B-or-worse bars' main group
+    (weak under 50 %), a recurring layer, the Datum move, NG; nothing → L0."""
+    eq = {"grade_dist": {"p_le_c": 0.1}}
+    r = conclude_roll([_rrow(10, 0.3), _rrow(10, 0.5)], eq, {"group_trend": 6, "group_jitter": 4}, [
+        {"layer": 187, "signal": "scale", "kind": "step", "n_bars": 4, "n_roll": 10}], {"move": {"text": "Datum 이 Bar3 이후 이동", "bar": 2}})
+    rules = [f["rule"] for f in r["fragments"]]
+    assert rules == ["L1", "L2", "L3", "L4"]
+    assert "C 이하 40 % (bar 20) — 설비 전체 10 % 의 4.0배" == r["fragments"][0]["text"]
+    assert r["fragments"][1]["tone"] is None and "60 %" in r["fragments"][1]["text"]
+    assert r["fragments"][2]["link"] == {"tab": "layers", "layer": 187}
+    w = conclude_roll([_rrow(10, 0.1, ng=2)], eq, {"group_trend": 4, "group_jitter": 3, "group_datum": 3}, [], {"move": {"text": "", "bar": None}})
+    assert [f["rule"] for f in w["fragments"]] == ["L1", "L2", "L5"] and w["fragments"][1]["tone"] == "weak" and "가능성" in w["fragments"][1]["text"]
+    assert w["fragments"][0]["tone"] == "info" and "비슷" in w["fragments"][0]["text"]
+    z = conclude_roll([_rrow(10, 0.1)], eq, {}, [], None)
+    assert z["fragments"][0]["rule"] == "L0"
+
+
+def test_datum_fragments_link_their_bars():
+    parts = {"move": {"text": "m", "bar": 1}, "stability": {"text": "s", "bars": [2]}, "effect": {"text": "e", "rho": 0.4}}
+    f = datum_fragments(parts, ["u0", "u1", "u2"])
+    assert [x["rule"] for x in f] == ["D1", "D2", "D3"] and f[0]["link"] == {"bar": "u1"} and f[1]["link"] == {"bar": "u2"}
+    assert f[2]["tone"] == "weak"

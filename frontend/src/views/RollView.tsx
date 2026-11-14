@@ -357,7 +357,8 @@ export default function RollView() {
               <button type="button" className="btn sm" data-testid="summary-toggle" aria-expanded={sumOpen} onClick={() => setSumOpen(!sumOpen)}>
                 {sumOpen ? '롤 요약 접기 ▸' : '◂ 롤 요약'}
               </button>
-              {sumOpen && <RollSummary m={m} rolls={selected} bars={demo ? [] : barList?.bars ?? null} from={from} to={to} err={barErr} onRetry={barRetry} />}
+              {sumOpen && <RollSummary m={m} rolls={selected} bars={demo ? [] : barList?.bars ?? null} from={from} to={to} err={barErr} onRetry={barRetry}
+                onLink={(l) => { if (l.tab) { store('roll.tab', l.tab); setParam({ tab: l.tab === 'fprun' ? null : l.tab }); } }} />}
             </aside>
           </div>
           <div className="mx-divider" role="separator" aria-orientation="horizontal" aria-label="매트릭스 높이 조절" data-testid="mx-divider" data-h={mxH}

@@ -77,11 +77,13 @@ test('K7 롤 만약 분석: only for picked rolls; the file fixture says there i
   await expect(page.getByTestId('mg-whatif-row')).toContainText('마진 값이 있는 bar 없음');
   await page.route('**/whatif-rolls?**', (r) => r.fulfill({ json: { cut: 'C', rolls: [{ roll_id: roll, n: 20, now: 0.55,
     groups: [{ key: 'group_trend', name: '형상·추세 (Trend)', share: 0.12, gain_pp: 43 }, { key: 'group_jitter', name: '층별 흔들림 (Jitter)', share: 0.5, gain_pp: 5 },
-      { key: 'group_datum', name: '초기 (Datum offset)', share: 0.55, gain_pp: 0 }] }] } }));
+      { key: 'group_datum', name: '초기 (Datum offset)', share: 0.55, gain_pp: 0 }],
+    factors: [{ key: 'f_tilt', name: '경사', share: 0.2, gain_pp: 35 }, { key: 'f_bow', name: '휨', share: 0.5, gain_pp: 5 }] }] } }));
   await page.reload();
   await page.getByTestId('mg-whatif-run').click();
   const row = page.getByTestId('mg-whatif-row');
   await expect(row).toContainText('55 %');
   await expect(row).toContainText('12 % (−43 %p)');
+  await expect(row.getByTestId('mg-whatif-factors')).toContainText('경사 −35 · 휨 −5');
   expect(problems).toEqual([]);
 });

@@ -6,6 +6,8 @@
 // diagnosis (factor profile against all, variance within it, decisive cameras, conclusion) with [③ 에서 이 설비 보기].
 import { useState } from 'react';
 import { api, type CompareEquip, type CompareResult, type EquipTrend } from '../../api';
+import { FragmentLine } from '../../components/FragmentLine';
+import { TopFactors } from '../roll/MarginGrade';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
@@ -154,8 +156,12 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
       </div>
       {!d ? <LoadState err={err} onRetry={retry} compact /> : !d.available ? <div className="small muted">{d.note}</div> : (
         <>
-          <div className="small chain-conclusion" data-testid="cmp-diag-conclusion">{d.conclusion}</div>
-          <div className="small panel-title">요인 프로파일 (설비 평균 − 전체, %p, 모델 구성 보정)</div>
+          {d.fragments ? <FragmentLine frags={d.fragments} testid="cmp-diag-conclusion" onLink={(l) => {
+            const el = l.panel === 'rank' ? document.querySelector(`[data-testid="cmp-row"][data-equip="${eq}"]`)
+              : document.querySelector(`[data-testid="cmp-diag"] [data-part="${l.panel}"]`);
+            el?.scrollIntoView({ block: 'nearest' });
+          }} /> : <div className="small chain-conclusion" data-testid="cmp-diag-conclusion">{d.conclusion}</div>}
+          <div className="small panel-title" data-part="profile">요인 프로파일 (설비 평균 − 전체, %p, 모델 구성 보정)</div>
           {d.profile.map((p) => {
             const m = Math.max(0.5, ...d.profile.map((x) => Math.abs(x.ci_hi)), ...d.profile.map((x) => Math.abs(x.ci_lo)));
             return (
@@ -171,8 +177,8 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
           })}
           {d.variance && Object.keys(d.variance).length > 0 && (
             <div className="small">설비 안 변동: {Object.entries(d.variance).map(([k, v]) => `${{ model: '모델', roll: '롤', bar: 'bar' }[k] ?? k} ${fmt((v ?? 0) * 100, 0)} %`).join(' · ')}</div>)}
-          {d.cameras.length > 0 && <div className="small">결정 카메라: {d.cameras.map((c) => `${c.cam} ${c.n}`).join(' · ')}</div>}
-          {d.trend && d.trend.days.length > 1 && <TrendSpark t={d.trend} />}
+          {d.cameras.length > 0 && <div className="small" data-part="cameras">결정 카메라: {d.cameras.map((c) => `${c.cam} ${c.n}`).join(' · ')}</div>}
+          {d.trend && d.trend.days.length > 1 && <div data-part="trend"><TrendSpark t={d.trend} /></div>}
           {d.tests && d.tests.length > 0 && (
             <table className="tbl small" data-testid="cmp-tests">
               <thead><tr><th>변동</th><th>몫</th><th>p</th></tr></thead>
@@ -180,8 +186,9 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
                 <tr key={t.part}><td>{t.part}</td><td>{fmt(t.share * 100, 0)} %</td>
                   <td className={t.p != null && t.p < 0.05 ? 'warn-txt' : undefined}>{t.p == null ? '–' : t.p < 0.001 ? '< 0.001' : fmt(t.p, 3)}</td></tr>))}</tbody>
             </table>)}
-          {d.position && <PositionCurve pos={d.position} />}
-          {d.direction && <Rose r={d.direction} />}
+          <EquipWhatIf eq={eq} cut={cut} />
+          {d.position && <div data-part="position"><PositionCurve pos={d.position} /></div>}
+          {d.direction && <div data-part="direction"><Rose r={d.direction} /></div>}
         </>
       )}
     </section>
@@ -242,6 +249,24 @@ function Rose({ r }: { r: NonNullable<Extract<CompareEquip, { available: true }>
         <text x={c + 2} y={10} fontSize={8} fill="#5B6470">+CD</text>
         {r.counts.map((_, i) => <path key={i} d={wedge(i)} fill={sig ? '#C2410C' : '#9AA3AF'} opacity={0.7} />)}
       </svg>
+    </div>
+  );
+}
+
+/** K7 설비 만약 분석: the equipment's latest bars without each factor group and each top factor (on [계산]). */
+function EquipWhatIf({ eq, cut }: { eq: string; cut: 'B' | 'C' }) {
+  const [asked, setAsked] = useState<string | null>(null);
+  const key = `${eq}|${cut}`, on = asked === key;
+  const [r, err, , retry] = useAsync(() => (on ? api.equipWhatIf(eq, cut) : Promise.resolve(null)), [eq, cut, on]);
+  return (
+    <div className="small" data-part="whatif" data-testid="cmp-whatif">
+      <b>설비 만약 분석</b> — 없애면 {cut} 이하 비율{' '}
+      {!on ? <button type="button" className="btn sm" data-testid="cmp-whatif-run" onClick={() => setAsked(key)}>계산</button>
+        : !r ? <LoadState err={err} onRetry={retry} compact /> : !r.n ? <span className="muted">마진 값이 있는 bar 없음 (DB 데이터셋만)</span> : (
+          <div data-testid="cmp-whatif-result">
+            지금 {fmt((r.now ?? 0) * 100, 0)} % (최근 bar {r.n}{r.n >= r.cap ? `, 최대 ${r.cap}` : ''}) · {(r.groups ?? []).map((g) => `${g.name.split(' (')[0]} ${fmt(g.share * 100, 0)} %`).join(' · ')}
+            <div>요인 상위 5: <TopFactors f={r.factors} /></div>
+          </div>)}
     </div>
   );
 }

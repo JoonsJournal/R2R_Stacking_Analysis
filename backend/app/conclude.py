@@ -12,6 +12,9 @@ conclusion — a list of fragments, each with what it links to. The table (docs/
   R9 flags      every reliability flag (always)         "기준 불확실"                       {panel: datum}   tone caution
   R0 nothing    none of R1 … R8                         "특이점 없음 — 지수가 평소 범위"
 A fragment is asserted only when confirmed (significant, share ≥ 50 %); a weak one says "가능성".
+
+G9 (D3 4장) — the same fragments for ③ and ②: L1~L5 the rolls' summary (conclude_roll), D1~D3 Datum 종합
+(datum_fragments), E0~E7 the equipment diagnosis (app/compare.py diagnose).
 """
 
 from __future__ import annotations
@@ -59,6 +62,62 @@ def conclude_chain(group: str | None, share: float, factor: str | None, rho: flo
     else:
         frags.append({"rule": "Q3", "text": f"bar {b}부터 B 이하" + (f", bar {c}부터 C 이하" if c is not None else ""), "link": {"bar_pos": b}, "tone": None})
     return {"fragments": frags, "text": " · ".join(f["text"] for f in frags)}
+
+
+ROLL_RATIO = 1.5  # L1: the rolls' C-or-worse share against the equipment's (× or ÷)
+
+
+def conclude_roll(rolls: list[dict], equip: dict | None, worse_groups: dict[str, int], recurring: list[dict],
+                  datum: dict | None) -> dict:
+    """G9 ③ 롤 요약: rolls = the timeline rows of the chosen rolls (grade_dist, n_bars, n_ng), equip = the equipment's
+    row (grade_dist), worse_groups = the B-or-worse bars' main factor groups counted, recurring = the rolls' recurring
+    layers (K3), datum = the Datum trend's conclusion (or None)."""
+    frags: list[dict] = []
+    n = sum(int((r.get("grade_dist") or {}).get("n") or 0) for r in rolls)
+    le_c = sum(float((r.get("grade_dist") or {}).get("p_le_c") or 0) * int((r.get("grade_dist") or {}).get("n") or 0) for r in rolls) / n if n else None
+    eq_c = (equip or {}).get("grade_dist", {}).get("p_le_c") if equip else None
+    if le_c is not None:  # L1
+        txt, tone = f"C 이하 {le_c * 100:.0f} % (bar {n})", None
+        if eq_c:
+            ratio = le_c / eq_c
+            if ratio >= ROLL_RATIO:
+                txt += f" — 설비 전체 {eq_c * 100:.0f} % 의 {ratio:.1f}배"
+            elif ratio <= 1 / ROLL_RATIO:
+                txt += f" — 설비 전체 {eq_c * 100:.0f} % 보다 낮음"
+            else:
+                txt += f" — 설비 전체 {eq_c * 100:.0f} % 와 비슷"
+                tone = "info"
+        frags.append({"rule": "L1", "text": txt, "link": {"tab": "margin"}, "tone": tone})
+    tot = sum(worse_groups.values())
+    if tot:  # L2
+        g, k = max(worse_groups.items(), key=lambda kv: kv[1])
+        share = k / tot
+        frags.append({"rule": "L2", "text": f"B 이하 bar 의 주 요인 {GROUP_KO.get(g, g)} {share * 100:.0f} % ({k}/{tot})" + ("" if share >= 0.5 else " (가능성)"),
+                      "link": {"tab": "margin"}, "tone": None if share >= 0.5 else "weak"})
+    if recurring:  # L3
+        r = max(recurring, key=lambda r: r["n_bars"] / max(r["n_roll"], 1))
+        frags.append({"rule": "L3", "text": f"{r['layer']}층 {SIGNAL_KO.get(r['signal'], r['signal'])} {KIND_KO.get(r['kind'], r['kind'])} 반복 ({r['n_bars']}/{r['n_roll']} bar) — 높이에 따른 원인 가능성",
+                      "link": {"tab": "layers", "layer": r["layer"]}, "tone": None})
+    if datum and (datum.get("move") or {}).get("bar") is not None:  # L4
+        frags.append({"rule": "L4", "text": datum["move"]["text"], "link": {"tab": "datum"}, "tone": None})
+    ng = sum(int(r.get("n_ng") or 0) for r in rolls)
+    if ng:  # L5
+        frags.append({"rule": "L5", "text": f"NG 세그먼트 {ng}개 (통계·추세 제외)", "link": None, "tone": "info"})
+    if not [f for f in frags if f["tone"] != "info"]:  # L0
+        frags.insert(0, {"rule": "L0", "text": "특이점 없음 — 등급·반복·Datum 이 평소 범위", "link": None, "tone": None})
+    return {"fragments": frags, "text": " · ".join(f["text"] for f in frags)}
+
+
+def datum_fragments(parts: dict, uids: list[str]) -> list[dict]:
+    """G9 Datum 종합: D1 movement (its bar), D2 stability (the first unstable bar), D3 effect (weak under |ρ| 0.6)."""
+    mv, st, ef = parts["move"], parts["stability"], parts["effect"]
+    out = [{"rule": "D1", "text": mv["text"], "link": {"bar": uids[mv["bar"]]} if mv.get("bar") is not None else None,
+            "tone": None if mv.get("bar") is not None else "info"},
+           {"rule": "D2", "text": st["text"], "link": {"bar": uids[st["bars"][0]]} if st.get("bars") else None,
+            "tone": None if st.get("bars") else "info"},
+           {"rule": "D3", "text": ef["text"], "link": None,
+            "tone": None if ef.get("rho") is not None and abs(ef["rho"]) >= 0.6 else "weak"}]
+    return out
 
 
 def conclude(bundle: dict, ctx: dict) -> dict:

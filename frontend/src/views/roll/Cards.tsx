@@ -2,7 +2,9 @@
 // selected-roll profile comparison (up to 5 rolls).
 import { appSettings } from '../../lib/appSettings';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { BarSummary, RollMatrix } from '../../api';
+import { api, type BarSummary, type ConclusionFragment, type RollMatrix } from '../../api';
+import { useAsync } from '../../hooks';
+import { FragmentLine } from '../../components/FragmentLine';
 import { sumDist } from '../../lib/qualityMetrics';
 import { GradeDistBar, GradeLegend } from '../../components/GradeLegend';
 import { ShapeIcon } from '../../components/ShapeIcon';
@@ -136,9 +138,9 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
 
 /** Summary of the selected rolls (≤ 5), or of every roll shown in the period when none is selected
  * (format of the former ④ roll-summary card). Trend = start↔end difference of the current index. */
-export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
+export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry, onLink }: {
   m: RollMatrix; rolls: string[]; bars: BarSummary[] | null; from: string | null; to: string | null;
-  err?: string | null; onRetry?: () => void;
+  err?: string | null; onRetry?: () => void; onLink?: (l: NonNullable<ConclusionFragment['link']>) => void;
 }) {
   const target = rolls.length ? rolls.filter((r) => m.rows.some((x) => x.roll_id === r)) : m.rows.map((r) => r.roll_id);
   const title = rolls.length ? `선택 롤 ${target.map((r) => rollLabel(r, m.rows.map((x) => x.roll_id))).join('·') || '(기간 밖)'}` : `표시 중 롤 ${target.length}개`;
@@ -186,6 +188,7 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
   return (
     <div className="panel" data-testid="roll-summary">
       <span className="panel-title" data-testid="roll-summary-title">{title} 요약</span>
+      <RollConclusion m={m} rolls={target} onLink={onLink} />
       {!bars ? <LoadState err={err} onRetry={onRetry} compact /> : (
         <>
           <div className="cards">
@@ -219,4 +222,13 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry }: {
       )}
     </div>
   );
+}
+
+/** G9: the rolls' one-line conclusion (L rules; up to CONCL_MAX rolls — each reads its bars' events). */
+const CONCL_MAX = 5;
+function RollConclusion({ m, rolls, onLink }: { m: RollMatrix; rolls: string[]; onLink?: (l: NonNullable<ConclusionFragment['link']>) => void }) {
+  const on = rolls.length > 0 && rolls.length <= CONCL_MAX && !!m.equip_id;
+  const [r] = useAsync(() => (on ? api.rollConclusion(m.equip_id, { product: m.product, rolls }) : Promise.resolve(null)), [m.equip_id, m.product, rolls.join(','), on]);
+  if (!on) return rolls.length > CONCL_MAX ? <div className="small muted" data-testid="roll-conclusion-many">롤을 {CONCL_MAX}개까지 고르면 한 줄 결론</div> : null;
+  return r ? <FragmentLine frags={r.fragments} onLink={onLink} testid="roll-conclusion" /> : null;
 }

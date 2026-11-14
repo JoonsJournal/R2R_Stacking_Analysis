@@ -141,32 +141,37 @@ def _diagnose(eq: str, cut: str) -> dict:
     pos = cp.roll_position(mine)  # G6
     rose = cp.direction(mine["tilt_dir"].to_numpy()) if "tilt_dir" in mine else None  # G8
     sig = [p for p in prof if p["ci_lo"] > 0][:3]
-    parts = []
+    parts: list[dict] = []  # G9: the rule table's E rules (docs/D3_conclusion_rules.md 4장)
+
+    def add(rule: str, text: str, link: dict | None, tone: str | None = None) -> None:
+        parts.append({"rule": rule, "text": text, "link": link, "tone": tone})
     if eff and eff["cls"] in ("문제", "우수"):
-        parts.append(f"모델 구성을 맞춘 뒤 MARGIN 이 전체보다 {eff['raw']:+.1f} %p ({eff['cls']})")
+        add("E1", f"모델 구성을 맞춘 뒤 MARGIN 이 전체보다 {eff['raw']:+.1f} %p ({eff['cls']})", {"panel": "rank"})
     elif eff:
         lv = levels()
         judge = f"bar {lv['judge_min_bars']}개·롤 {lv['judge_min_rolls']}개 이상에서 판정"
-        parts.append("모델 구성을 맞추면 전체와 뚜렷한 차이 없음" if eff["cls"] == "보통"
-                     else f"표본 적음 — 판정하지 않음 (보정 전 {eff['raw']:+.1f} %p, {judge})" if eff["cls"] == "표본 적음" and eff["raw"] is not None
-                     else f"자료 부족 — {judge}")
+        add("E1", "모델 구성을 맞추면 전체와 뚜렷한 차이 없음" if eff["cls"] == "보통"
+            else f"표본 적음 — 판정하지 않음 (보정 전 {eff['raw']:+.1f} %p, {judge})" if eff["cls"] == "표본 적음" and eff["raw"] is not None
+            else f"자료 부족 — {judge}", {"panel": "rank"}, None if eff["cls"] == "보통" else "weak")
     if sig:
-        parts.append("더 소모하는 요인: " + ", ".join(f"{p['name']} +{p['diff_pp']:.1f} %p" for p in sig))
+        add("E2", "더 소모하는 요인: " + ", ".join(f"{p['name']} +{p['diff_pp']:.1f} %p" for p in sig), {"panel": "profile"})
     if len(cams) and cams.iloc[0] / cams.sum() >= 0.5 and cams.sum() >= 10:
-        parts.append(f"결정 카메라가 {cams.index[0]} 에 몰림 ({cams.iloc[0]}/{cams.sum()}) — 그 모서리 점검 후보")
+        add("E3", f"결정 카메라가 {cams.index[0]} 에 몰림 ({cams.iloc[0]}/{cams.sum()}) — 그 모서리 점검 후보", {"panel": "cameras"})
     if tr["call"] in ("악화", "개선"):
-        parts.append(f"일 단위 MARGIN 이 {tr['call']} 추세 (Mann–Kendall p {tr['p']:.3f})")
+        add("E4", f"일 단위 MARGIN 이 {tr['call']} 추세 (Mann–Kendall p {tr['p']:.3f})", {"panel": "trend"})
     sig_pos = next((x for x in tests if x["part"] == "롤 위치" and x["p"] is not None and x["p"] < 0.05), None)
     if sig_pos and pos["curve"][0]["mean"] is not None and pos["curve"][-1]["mean"] is not None:
-        parts.append(f"롤 위치에 따라 다름 (시작 {pos['curve'][0]['mean']:+.1f} → 끝 {pos['curve'][-1]['mean']:+.1f} %p)")
+        add("E5", f"롤 위치에 따라 다름 (시작 {pos['curve'][0]['mean']:+.1f} → 끝 {pos['curve'][-1]['mean']:+.1f} %p)", {"panel": "position"})
     if pos["pause"] and pos["pause"]["p"] < 0.05:
-        parts.append(f"정지 직후 bar 가 {pos['pause']['diff']:+.1f} %p")
+        add("E6", f"정지 직후 bar 가 {pos['pause']['diff']:+.1f} %p", {"panel": "position"})
     if rose and rose["p"] < 0.05 and rose["R"] >= 0.5:
-        parts.append(f"경사 방향이 {rose['mean_deg']:.0f}° 로 몰림 (R {rose['R']:.2f}) — 체계적 치우침")
+        add("E7", f"경사 방향이 {rose['mean_deg']:.0f}° 로 몰림 (R {rose['R']:.2f}) — 체계적 치우침", {"panel": "direction"})
+    if not parts:
+        add("E0", "유의한 차이 없음", None)
     return {"equip": eq, "available": True, "effect": eff, "profile": prof, "variance": var, "trend": tr, "tests": tests,
             "position": pos, "direction": rose,
             "cameras": [{"cam": k, "n": int(v)} for k, v in cams.items()], "n_bars": int(len(mine)),
-            "conclusion": " · ".join(parts) or "유의한 차이 없음"}
+            "conclusion": " · ".join(p["text"] for p in parts), "fragments": parts}
 
 
 def _summary(var: dict, rank: list[dict], rows: list[dict]) -> str:

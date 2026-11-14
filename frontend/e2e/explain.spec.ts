@@ -49,8 +49,14 @@ test('segment · event · index card: five steps and a conclusion; links; 3D com
   await chain.locator('[data-testid="chain-comp"][data-key="rotation"]').click();
   await expect(page.getByTestId('comp3d')).toHaveAttribute('data-comp', 'rotation');
   await page.getByTestId('comp3d').locator('summary').click();
+  await page.getByTestId('comp3d-part-trend').click(); // X2 [추세 | 흔들림 | 둘 다]
+  await expect(page.getByTestId('comp3d')).toHaveAttribute('data-part', 'trend');
+  await expect(page.getByTestId('comp3d').locator('summary')).toContainText('회전 · 추세');
+  await page.getByTestId('comp3d-part-jitter').click();
+  await expect(page.getByTestId('comp3d').locator('summary')).toContainText('회전 · 흔들림');
   await page.getByTestId('comp3d-all').click();
   await expect(page.getByTestId('comp3d')).toHaveAttribute('data-comp', '');
+  await expect(page.getByTestId('comp3d')).toHaveAttribute('data-part', 'both');
   // an event point
   await page.locator('body').press('Escape');
   await page.getByTestId('event-rail').locator('[data-testid="rail-event"][data-kind="step"]').dispatchEvent('click');

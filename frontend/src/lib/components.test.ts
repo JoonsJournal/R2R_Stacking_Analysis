@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayerSeries } from '../api';
-import { COMPONENTS, componentLayers, cornerXi, part } from './components';
+import { COMPONENTS, componentLayers, cornerXi, part, piecewiseFit, pieces } from './components';
 import type { Pt } from './stats';
 
 const ARMS: Pt[] = [[-500, 400], [500, 400], [500, -400], [-500, -400]];
@@ -29,5 +29,20 @@ describe('layer components (X2 · X3)', () => {
     expect(t.d.l3_x).toEqual(L.tx);
     const r = componentLayers(L, ARMS, ['rotation']);
     expect(r.d.l1_x[2]).toBeCloseTo((-L.rot[2] / 2) * 1, 12); // TL: η = +1
+  });
+  it('추세 + 흔들림 = the component (1e-9); 추세 is a line in each segment of its signal', () => {
+    const L = layers();
+    const segs = [{ metric: 'twist', k_start: 1, k_end: 2 }, { metric: 'twist', k_start: 3, k_end: 5 }, { metric: 'tilt_md', k_start: 4, k_end: 5 }] as never;
+    expect(pieces(L.layer_idx, segs, 'rotation')).toEqual([[0, 1], [2, 4]]);
+    expect(pieces(L.layer_idx, segs, 'shear')).toEqual([[0, 1], [2, 2], [3, 4]]);
+    expect(pieces(L.layer_idx, null, 'scale')).toEqual([[0, 4]]);
+    const f = piecewiseFit([1, 3, 10, 11, 12], [[0, 1], [2, 4]]);
+    f.forEach((v, k) => expect(v).toBeCloseTo([1, 3, 10, 11, 12][k], 12));
+    for (const c of COMPONENTS) {
+      const a = componentLayers(L, ARMS, [c]), t = componentLayers(L, ARMS, [c], 'trend', segs), j = componentLayers(L, ARMS, [c], 'jitter', segs);
+      for (const key of Object.keys(L.d)) a.d[key].forEach((v, k) => expect(t.d[key][k] + j.d[key][k]).toBeCloseTo(v, 9));
+    }
+    const all = componentLayers(L, ARMS, [], 'jitter', segs), tr = componentLayers(L, ARMS, [], 'trend', segs);
+    for (const key of Object.keys(L.d)) L.d[key].forEach((v, k) => expect(all.d[key][k] + tr.d[key][k]).toBeCloseTo(v, 9));
   });
 });

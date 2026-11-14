@@ -47,6 +47,7 @@ interface UIState {
   fpOverlays: { others: boolean; comp: boolean; segs: boolean }; // ④ W6 [표시 ▾] of the FP windows (this browser)
   fpChipMode: 'icon' | 'cycle'; // ④ W1 the camera chips: 📈 apart | a click cycles off → line → line + window
   comp3d: string[]; // ④ X2 3D 성분 보기: the layer components drawn (empty = 전체, the bar as measured)
+  comp3dPart: string; // X2 [추세 | 흔들림 | 둘 다] of those components (lib/components Part)
   explain: { of: 'event' | 'grade'; layer: number } | null; // ④ X1: an event / grade change point chosen on the rail
   focusCam: string | null; // ④ camera (TL … BR) focused from the cause panel: its 3D pillar line drawn bold
   axesMode: AxesMode; // ④ floor direction marks: auto (⊙/⊗ when end-on) | always arrows | off — this browser
@@ -115,6 +116,7 @@ export const useUI = create<UIState>((set) => ({
   fpOverlays: (() => { try { return { others: false, comp: false, segs: false, ...JSON.parse(stored('ui.fpOverlays') ?? '{}') }; } catch { return { others: false, comp: false, segs: false }; } })(),
   fpChipMode: stored('ui.fpChipMode') === 'cycle' ? 'cycle' : 'icon',
   comp3d: [],
+  comp3dPart: 'both',
   explain: null,
   focusCam: null,
   axesMode: (['auto', 'always', 'off'].includes(stored('ui.axes') ?? '') ? stored('ui.axes') : 'auto') as AxesMode,

@@ -41,7 +41,7 @@ import { IndexStory } from './bar/IndexStory';
 import { TrendTable } from './bar/TrendTable';
 import { ConclusionButton, ConclusionStrip, ContextBadges } from './bar/ConclusionLine';
 import { ChainPanel } from './bar/ChainPanel';
-import { type Component, COMPONENT_KO, COMPONENTS, componentLayers } from '../lib/components';
+import { type Component, COMPONENT_KO, COMPONENTS, componentLayers, type Part, PART_KO, PARTS } from '../lib/components';
 import { CARD_LANES, releaseSeg } from '../lib/trend';
 import { FpWindows } from './bar/FpWindow';
 import { openFp } from '../lib/fpWindows';
@@ -224,9 +224,9 @@ export default function BarView() {
   // X2 3D 성분 보기: the corners drawn with the chosen layer components only (none = the bar as measured)
   const shown3d = useMemo(() => {
     const base = shown ?? detail;
-    return !base || !ui.comp3d.length ? base
-      : { ...base, layers: componentLayers(base.layers, cornerArms(base.nominal), ui.comp3d as Component[]) };
-  }, [shown, detail, ui.comp3d]);
+    return !base || (!ui.comp3d.length && ui.comp3dPart === 'both') ? base
+      : { ...base, layers: componentLayers(base.layers, cornerArms(base.nominal), ui.comp3d as Component[], ui.comp3dPart as Part, segs?.segments) };
+  }, [shown, detail, ui.comp3d, ui.comp3dPart, segs]);
   const renderer = rendererName();
   const software = isSoftwareRenderer(renderer);
   const light = lightMode(ui.gfx, renderer);
@@ -561,14 +561,20 @@ function Legend({ spec }: { spec: ColorSpec }) {
 /** X2 3D 성분 보기: [전체] or one or more layer components (their sum drawn) — a small menu (the toolbar stays one line). */
 function CompPicker() {
   const comp = useUI((s) => s.comp3d);
+  const which = useUI((s) => s.comp3dPart) as Part;
   const set = useUI((s) => s.set);
   const toggle = (c: Component) => set({ comp3d: comp.includes(c) ? comp.filter((x) => x !== c) : [...comp, c] });
-  const label = comp.length ? comp.map((c) => COMPONENT_KO[c as Component].split(' ')[0]).join('+') : '전체';
+  const label = (comp.length ? comp.map((c) => COMPONENT_KO[c as Component].split(' ')[0]).join('+') : '전체') + (which === 'both' ? '' : ` · ${PART_KO[which]}`);
+  const on = comp.length > 0 || which !== 'both';
   return (
-    <details className="menu comp3d" data-testid="comp3d" data-comp={comp.join(',')} title="3D 를 층 성분만으로 다시 그림 — 모든 성분의 합 = 전체">
-      <summary className={`btn sm${comp.length ? ' primary' : ''}`}>성분: {label} ▾</summary>
+    <details className="menu comp3d" data-testid="comp3d" data-comp={comp.join(',')} data-part={which} title="3D 를 층 성분만으로 다시 그림 — 모든 성분의 합 = 전체, 추세 + 흔들림 = 성분">
+      <summary className={`btn sm${on ? ' primary' : ''}`}>성분: {label} ▾</summary>
       <div className="menu-pop">
-        <button type="button" className={`btn sm${comp.length ? '' : ' primary'}`} data-testid="comp3d-all" onClick={() => set({ comp3d: [] })}>전체 (측정 그대로)</button>
+        <button type="button" className={`btn sm${on ? '' : ' primary'}`} data-testid="comp3d-all" onClick={() => set({ comp3d: [], comp3dPart: 'both' })}>전체 (측정 그대로)</button>
+        <span className="seg" role="group" aria-label="추세 · 흔들림">
+          {PARTS.map((p) => <button key={p} type="button" className={which === p ? 'on' : ''} data-testid={`comp3d-part-${p}`} title={p === 'trend' ? '추세 구간마다 맞춘 직선' : p === 'jitter' ? '성분 − 추세' : undefined}
+            onClick={() => set({ comp3dPart: p })}>{PART_KO[p]}</button>)}
+        </span>
         {COMPONENTS.map((c) => (
           <label key={c} className="row small" style={{ gap: 4 }}>
             <input type="checkbox" data-testid={`comp3d-${c}`} checked={comp.includes(c)} onChange={() => toggle(c)} />{COMPONENT_KO[c]}

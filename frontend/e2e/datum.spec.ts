@@ -15,6 +15,9 @@ test('Datum trend tab: charts, conclusion, footprint, scatter, both ways to the 
   await expect(dt.getByTestId('datum-chart-translation_md').getByTestId('datum-pt')).toHaveCount(n);
   await expect(dt.getByTestId('datum-q-sigma_um')).toBeVisible();
   await expect(dt.getByTestId('datum-conclusion')).not.toBeEmpty();
+  await expect(dt.getByTestId('datum-conclusion-frag')).toHaveCount(3); // G9: D1 · D2 · D3
+  // ③ 롤 요약: the rolls' one-line conclusion (G9 L rules), a fragment with a tab link opens that tab
+  await expect(page.getByTestId('roll-conclusion-frag').first()).toBeVisible();
   // fix 14 · 16: the footprint scaled to its moves (never ×0); min · max with the unit on the small charts
   await expect(dt.getByTestId('datum-footprint-scale')).not.toContainText('×0 ');
   await expect(dt.getByTestId('datum-chart-translation_md').getByTestId('datum-spark-axis')).toContainText('µm');

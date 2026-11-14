@@ -336,7 +336,7 @@ export interface MarginGrade {
 /** ③ 품질 사슬 (GET /equipments/{eq}/quality-chain, PLAN H9). */
 export interface QualityChain {
   equip_id: string; product: string; roll_id: string; metric: string; metric_label: string; unit: string; main_factor: string | null;
-  rho: number | null; first_b: number | null; first_c: number | null; conclusion: string;
+  rho: number | null; first_b: number | null; first_c: number | null; conclusion: string; conclusion_fragments?: ConclusionFragment[];
   bars: { pos: number; uid: string; label: string; final_grade: string | null; final_margin: number | null; groups: Record<string, number | null>;
     factors: Record<string, number | null>; main_factor: string | null; main_group: string | null; limit_a: number | null; limit_b: number | null; limit_c: number | null; value: number | null }[];
 }
@@ -383,7 +383,7 @@ export type CompareResult = { available: false; note: string; n_ng: number } | {
   grid: { models: string[]; cells: { model: string; equip: string; mean: number | null; n: number }[] };
 };
 export type CompareEquip = { equip: string; available: false; note: string } | {
-  equip: string; available: true; effect: CompareEffect | null; n_bars: number; conclusion: string; variance: Record<string, number | null>;
+  equip: string; available: true; effect: CompareEffect | null; n_bars: number; conclusion: string; fragments?: ConclusionFragment[]; variance: Record<string, number | null>;
   profile: { factor: string; name: string; diff_pp: number; ci_lo: number; ci_hi: number; mean_pp: number; all_pp: number; n: number }[];
   cameras: { cam: string; n: number }[];
   trend?: EquipTrend; tests?: { part: string; share: number; p: number | null; k: number }[];
@@ -401,10 +401,13 @@ export interface BarContext {
   equipment: { index: string; name: string; ratio: number }[] | null;
   flags: { key: string; text: string; why: string; affects: string; tone: string }[];
 }
+/** K7: bars' share (B / C-or-worse) now and without each factor group / each of the top 5 factors. */
+export interface WhatIfShare { n: number; now?: number; groups?: WhatIfItem[]; factors?: WhatIfItem[] }
+export interface WhatIfItem { key: string; name: string; share: number; gain_pp: number }
 /** PLAN K5: the one-line conclusion as fragments with their links. */
 export interface ConclusionFragment {
   rule: string; text: string; tone: 'weak' | 'caution' | 'info' | null; why?: string;
-  link: { layer?: number; segment?: string; panel?: string; view?: string; metric?: string; bar?: string } | null;
+  link: { layer?: number; segment?: string; panel?: string; view?: string; metric?: string; bar?: string; tab?: string; bar_pos?: number } | null;
 }
 /** PLAN roll 3 (D-1 ~ D-3): ③ Datum 추세 (GET /equipments/{eq}/datum-trend). */
 export interface DatumTrend {
@@ -417,7 +420,7 @@ export interface DatumTrend {
   change_points: Record<string, { starts: number[]; means: number[]; sigma: number | null; events: (string | null)[] }>;
   quality: Record<string, (number | null)[]>; indices: Record<string, (number | null)[]>;
   relation: { component: string; index: string; rho: number | null; rho_lag1: number | null; n: number }[];
-  conclusion: { text: string; move: { text: string; bar: number | null; component: string | null }; stability: { text: string; bars: number[] };
+  conclusion: { text: string; fragments?: ConclusionFragment[]; move: { text: string; bar: number | null; component: string | null }; stability: { text: string; bars: number[] };
     effect: { text: string; rho: number | null } };
 }
 export interface DatumMap { cams: { cam: string; dx_um: number | null; dy_um: number | null }[]; pattern: string; pattern_cam: string | null }
@@ -647,8 +650,12 @@ export const api = {
   compareEquip: (eq: string, cut: string) => get<CompareEquip>(`/compare/equip/${encodeURIComponent(eq)}${q({ cut })}`),
   context: (uid: string) => get<BarContext>(`/bars/u/${encodeURIComponent(uid)}/context`),
   conclusion: (uid: string) => get<{ fragments: ConclusionFragment[]; text: string }>(`/bars/u/${encodeURIComponent(uid)}/conclusion`),
+  rollConclusion: (eq: string, p: { product?: string | null; rolls: string[] }) =>
+    get<{ fragments: ConclusionFragment[]; text: string }>(`/equipments/${encodeURIComponent(eq)}/roll-conclusion${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+  equipWhatIf: (eq: string, cut: string) =>
+    get<{ cut: string; equip: string; cap: number } & WhatIfShare>(`/equipments/${encodeURIComponent(eq)}/whatif-equip${q({ cut })}`),
   rollWhatIf: (eq: string, p: { product?: string | null; rolls: string[]; cut: string }) =>
-    get<{ cut: string; rolls: { roll_id: string; n: number; now?: number; groups?: { key: string; name: string; share: number; gain_pp: number }[] }[] }>(
+    get<{ cut: string; rolls: ({ roll_id: string } & WhatIfShare)[] }>(
       `/equipments/${encodeURIComponent(eq)}/whatif-rolls${q({ product: p.product, rolls: p.rolls.join(','), cut: p.cut })}`),
   recurring: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<{ roll_id: string; layer: number; from: number; to: number; signal: string; kind: string; n_bars: number; n_roll: number }[]>(

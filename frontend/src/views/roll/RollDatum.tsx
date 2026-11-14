@@ -7,6 +7,7 @@
 // Shift+click = a second bar → the cameras' Datum move between the two (map + pattern). GET /equipments/{eq}/datum-trend.
 import { useEffect, useMemo, useState } from 'react';
 import { api, type DatumTrend } from '../../api';
+import { FragmentLine } from '../../components/FragmentLine';
 import { LoadState } from '../../components/LoadState';
 import { L } from '../../lib/labels';
 import { useAsync } from '../../hooks';
@@ -49,7 +50,8 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
   const marks = d.bars.map((b, i) => (b.restart || b.pause_before_min || b.cam_off ? i : -1)).filter((i) => i >= 0);
   return (
     <div className="datum-trend" data-testid="datum-trend" data-bars={n}>
-      <div className="small chain-conclusion" data-testid="datum-conclusion">
+      {d.conclusion.fragments ? <FragmentLine frags={d.conclusion.fragments} testid="datum-conclusion"
+        onLink={(l) => { const i = d.bars.findIndex((b) => b.uid === l.bar); if (i >= 0) pick(i, false); }} /> : <div className="small chain-conclusion" data-testid="datum-conclusion">
         {(['move', 'stability', 'effect'] as const).map((k) => {
           const p = d.conclusion[k];
           const bar = k === 'move' ? d.conclusion.move.bar : k === 'stability' ? d.conclusion.stability.bars[0] ?? null : null;
@@ -58,7 +60,7 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
               onClick={() => { if (bar != null) pick(bar, false); }}>{p.text}</span>
           );
         })}
-      </div>
+      </div>}
       <div className="datum-grid">
         <div>
           <div className="small panel-title">성분 추세 (bar 순서, 롤 중앙값 기준 µm)</div>

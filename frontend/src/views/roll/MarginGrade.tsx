@@ -4,7 +4,7 @@
 // Kruskal–Wallis test and ε². The numbers: GET …/margin-grade (the bar table = the ④ panel = the quality chain).
 import { Fragment, useState } from 'react';
 import { useSessionState } from '../../lib/viewState';
-import { api, type MarginGrade as MG } from '../../api';
+import { api, type MarginGrade as MG, type WhatIfItem } from '../../api';
 import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
 import { gradeColor } from '../../lib/grade';
@@ -59,7 +59,7 @@ function RollWhatIf({ eq, product, rolls, picked }: { eq: string; product: strin
           <button type="button" className="btn sm" data-testid="mg-whatif-run" onClick={() => setAsked(key)}>계산</button></div>
         : !r ? <LoadState err={err} onRetry={retry} compact /> : (
           <table className="tbl small">
-            <thead><tr><th>롤</th><th>bar</th><th>지금</th>{(r.rolls.find((x) => x.groups)?.groups ?? []).map((g) => <th key={g.key}>{g.name} 없애면</th>)}</tr></thead>
+            <thead><tr><th>롤</th><th>bar</th><th>지금</th>{(r.rolls.find((x) => x.groups)?.groups ?? []).map((g) => <th key={g.key}>{g.name} 없애면</th>)}<th>요인 상위 5 (없애면 %p)</th></tr></thead>
             <tbody>
               {r.rolls.map((x) => (
                 <tr key={x.roll_id} data-testid="mg-whatif-row">
@@ -67,6 +67,7 @@ function RollWhatIf({ eq, product, rolls, picked }: { eq: string; product: strin
                   {!x.n ? <td colSpan={4} className="muted">마진 값이 있는 bar 없음 (DB 데이터셋만)</td> : <>
                     <td>{fmt((x.now ?? 0) * 100, 0)} %</td>
                     {(x.groups ?? []).map((g) => <td key={g.key} className={g.gain_pp >= 10 ? 'warn-txt' : undefined}>{fmt(g.share * 100, 0)} % <span className="muted">({g.gain_pp >= 0 ? '−' : '+'}{fmt(Math.abs(g.gain_pp), 0)} %p)</span></td>)}
+                    <td data-testid="mg-whatif-factors"><TopFactors f={x.factors} /></td>
                   </>}
                 </tr>))}
             </tbody>
@@ -176,4 +177,10 @@ function Boxes({ r }: { r: MG }) {
       </div>
     </div>
   );
+}
+
+/** K7: the top factors taken out one by one (best first). */
+export function TopFactors({ f }: { f?: WhatIfItem[] }) {
+  if (!f?.length) return <span className="muted">–</span>;
+  return <>{f.map((x, i) => <span key={x.key} className={x.gain_pp >= 10 ? 'warn-txt' : undefined}>{i ? ' · ' : ''}{x.name} −{fmt(Math.max(0, x.gain_pp), 0)}</span>)}</>;
 }
