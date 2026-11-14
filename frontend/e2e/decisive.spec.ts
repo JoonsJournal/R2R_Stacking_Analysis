@@ -38,3 +38,17 @@ test('decisive layers ◆ with the analysis display, a card conclusion with its 
   await expect(page.getByTestId('profile-ty')).toHaveAttribute('data-back-line', '1');
   expect(problems).toEqual([]);
 });
+
+test('B7 상면 겹침: the intersection with its edges; an edge selects the layer that makes it', async ({ page }) => {
+  await page.goto('/bar/u/E2E|P1|20261023T080000|Bar1|S1?layer=30');
+  await expect(page.getByTestId('bar-pos')).toBeVisible();
+  const fold = page.locator('details.fold').filter({ hasText: '상세 지수 · 상면 겹침' });
+  if ((await fold.getAttribute('open')) == null) await fold.locator('summary').first().click();
+  await page.getByTestId('overlap-view').locator('summary').click();
+  const edge = page.getByTestId('overlap-edge').first();
+  await expect(edge).toBeVisible();
+  const layer = await edge.getAttribute('data-layer');
+  await edge.dispatchEvent('click');
+  await expect(page.getByTestId('overlap-edge').first()).toHaveAttribute('stroke-width', '4');
+  await expect(page.getByTestId('overlap-body')).toContainText(`${layer}`);
+});

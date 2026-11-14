@@ -75,8 +75,18 @@ def db_site(cfg: Path) -> None:
             print("test SQL Server not running — DB e2e skipped")
             return
     ca = ROOT / "docker" / "tls" / "mssql.pem"
+    # O10: the e2e sites read their own copy of the seed (pytest re-seeds log.BarsData while an e2e may run)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("seed_mssql", ROOT / "scripts" / "seed_mssql.py")
+    seedmod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = seedmod  # (its dataclasses look their module up)
+    spec.loader.exec_module(seedmod)
+    try:
+        seedmod.e2e_base()
+    except (Exception, SystemExit) as e:  # noqa: BLE001 — no password / server trouble: the DB e2e skip on their own
+        print(f"e2e base table not seeded ({type(e).__name__}) — DB e2e may fail")
     base = {"name": "테스트DB", "country": "KR", "tz": "Asia/Seoul", "host": "127.0.0.1", "port": 11433, "database": "R2R_TEST",
-            "user": "sa", "cafile": str(ca) if ca.exists() else None, "validate_host": False}
+            "table": seedmod.E2E_BASE, "user": "sa", "cafile": str(ca) if ca.exists() else None, "validate_host": False}
     # merge e2e: "merge" reads the copy it appends to, "test2" plays another site (same server)
     (cfg / "sites.yaml").write_text(json.dumps({"default_site": "test", "sites": {
         "test": base, "merge": {**base, "name": "병합테스트DB", "table": "log.BarsData_e2e", "cache": False},  # rows appended with old times

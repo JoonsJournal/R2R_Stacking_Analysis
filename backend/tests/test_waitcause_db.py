@@ -44,8 +44,24 @@ def test_a_held_query_reads_db_busy(client, monkeypatch):  # noqa: F811
     assert done["summary"]["waits"]["n"] >= 1 and done["summary"]["waits"]["main"] == "DB 처리 중"
 
 
+def _e2e_running() -> bool:
+    """O10: an e2e server on this machine (ports.json e2e_api) — pausing the shared SQL Server would break it."""
+    import json
+    import socket
+    from pathlib import Path
+    try:
+        port = int(json.loads((Path(__file__).resolve().parents[2] / "ports.json").read_text(encoding="utf-8"))["e2e_api"])
+    except (OSError, ValueError, KeyError):
+        port = 18011
+    with socket.socket() as so:
+        so.settimeout(0.3)
+        return so.connect_ex(("127.0.0.1", port)) == 0
+
+
 @pytest.mark.skipif(not shutil.which("docker"), reason="docker CLI needed to pause the server")
 def test_a_paused_server_reads_disconnected(client, monkeypatch):  # noqa: F811
+    if _e2e_running():
+        pytest.skip("an e2e run uses the same SQL Server now (O10: no pause under it)")
     c, drv = client
     if drv != "pymssql":
         pytest.skip("one driver is enough")

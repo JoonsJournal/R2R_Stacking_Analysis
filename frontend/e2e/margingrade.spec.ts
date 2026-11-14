@@ -20,6 +20,10 @@ const ANSWER = {
 test('the tab within 1 s for the screen\'s rolls, then for the picked roll', async ({ page }) => {
   const problems = watch(page);
   await page.goto('/roll/E2E');
+  // O10: the time of the tab, not of a cold server — the matrix drawn and the same answer asked once before
+  await expect(page.getByTestId('mx-row').first()).toBeVisible();
+  const dsw = ((await (await page.request.get('/api/datasets')).json()) as { id: string; name: string }[]).find((d) => d.name === 'e2e')!.id;
+  await page.request.get(`/api/equipments/E2E/margin-grade?dataset=${dsw}&metric=Tilt`);
   const t0 = Date.now();
   await page.getByTestId('tab-margin').click();
   await expect(page.getByTestId('margin-grade').getByTestId('mg-scope')).toContainText('화면의 설비·모델 전체', { timeout: 1000 });

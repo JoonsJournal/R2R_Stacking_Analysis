@@ -47,6 +47,14 @@ def bar_decisive(uid: str, key: str) -> list[dict]:
     return decisive.decisive(z, base["d"], g["nom"].a, g["nom"].b, p["tx"], p["ty"], margin)
 
 
+def bar_overlap(uid: str, key: str) -> dict | None:
+    """B7: the bar's all-layer intersection polygon and its edges' layers (barshape.decisive.overlap_polygon)."""
+    g = bar_geometry(uid)
+    base = bar_layers(uid, "datum", None, key)
+    z = np.asarray(store.layers[uid]["layer_idx"])
+    return decisive.overlap_polygon(z, base["d"], g["nom"].a, g["nom"].b)
+
+
 def _num(v, nd=2) -> str:
     return f"{v:+.{nd}f}" if v is not None and np.isfinite(v) else "–"
 

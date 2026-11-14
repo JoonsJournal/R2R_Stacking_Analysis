@@ -232,3 +232,42 @@ function RollConclusion({ m, rolls, onLink }: { m: RollMatrix; rolls: string[]; 
   if (!on) return rolls.length > CONCL_MAX ? <div className="small muted" data-testid="roll-conclusion-many">롤을 {CONCL_MAX}개까지 고르면 한 줄 결론</div> : null;
   return r ? <FragmentLine frags={r.fragments} onLink={onLink} testid="roll-conclusion" /> : null;
 }
+
+/** C9 롤 비교: each roll's mean of the matrix value ± 95 % CI (bars of the period, NG and unusable left out) and how
+ *  the bar-to-bar variance splits into 롤 (between the roll means) and bar (within the rolls). One model on ③ —
+ *  the 설비 · 모델 shares are in ② 설비 비교. */
+export function RollStats({ m }: { m: RollMatrix }) {
+  if (m.kind === 'categorical') return null;
+  const c = m.cells;
+  const per = m.rows.map((row, r) => {
+    const v: number[] = [];
+    for (let i = 0; i < c.uid.length; i++) if (c.row[i] === r && c.use[i] && c.value[i] != null && !(c.flags[i] & FLAG.NG)) v.push(c.value[i]!);
+    const n = v.length, mean = n ? v.reduce((a, b) => a + b, 0) / n : NaN;
+    const sd = n > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : NaN;
+    return { roll: row.roll_id, n, mean, ci: n > 1 ? (1.96 * sd) / Math.sqrt(n) : NaN, v };
+  }).filter((x) => x.n > 0);
+  if (per.length < 2) return null;
+  const all = per.flatMap((x) => x.v), g = all.reduce((a, b) => a + b, 0) / all.length;
+  const ssT = all.reduce((a, b) => a + (b - g) ** 2, 0), ssR = per.reduce((a, x) => a + x.n * (x.mean - g) ** 2, 0);
+  const shareR = ssT > 0 ? ssR / ssT : 0;
+  const lo = Math.min(...per.map((x) => x.mean - (Number.isFinite(x.ci) ? x.ci : 0))), hi = Math.max(...per.map((x) => x.mean + (Number.isFinite(x.ci) ? x.ci : 0)));
+  const W = 360, H = 120, P = 28, X = (i: number) => P + (per.length > 1 ? (i / (per.length - 1)) * (W - 2 * P) : (W - 2 * P) / 2);
+  const Y = (v: number) => H - 18 - ((v - lo) / (hi - lo || 1)) * (H - 30);
+  const ids = m.rows.map((x) => x.roll_id);
+  return (
+    <div className="panel" data-testid="roll-stats" data-share-roll={shareR.toFixed(3)}>
+      <span className="panel-title">롤 비교 — {m.label} 롤 평균 ± 95 % CI</span>
+      <div className="small muted">변동 몫: 롤 {Math.round(shareR * 100)} % · bar {Math.round((1 - shareR) * 100)} % (bar {all.length}개, 롤 {per.length}개 · 설비·모델 몫은 ② 설비 비교)</div>
+      <svg width={W} height={H} role="img" aria-label="롤 평균과 신뢰구간">
+        <text x={2} y={Y(hi) + 3} fontSize={8} fill="#8A93A0">{fmt(hi, 2)}</text><text x={2} y={Y(lo) + 3} fontSize={8} fill="#8A93A0">{fmt(lo, 2)}</text>
+        <line x1={P} x2={W - P} y1={Y(g)} y2={Y(g)} stroke="var(--border)" strokeDasharray="3 2" />
+        {per.map((x, i) => (
+          <g key={x.roll} data-testid="roll-stats-pt">
+            {Number.isFinite(x.ci) && <line x1={X(i)} x2={X(i)} y1={Y(x.mean - x.ci)} y2={Y(x.mean + x.ci)} stroke="#5B6470" strokeWidth={2} />}
+            <circle cx={X(i)} cy={Y(x.mean)} r={3.5} fill="#1F5FBF"><title>{`${rollLabel(x.roll, ids)}: ${fmt(x.mean, 3)} ± ${fmt(x.ci, 3)} ${m.unit} (bar ${x.n})`}</title></circle>
+            <text x={X(i)} y={H - 4} fontSize={8} textAnchor="middle" fill="#5B6470">{rollLabel(x.roll, ids).split(' ')[0]}</text>
+          </g>))}
+      </svg>
+    </div>
+  );
+}

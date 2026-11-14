@@ -44,6 +44,7 @@ import { ChainPanel } from './bar/ChainPanel';
 import { type Component, COMPONENT_KO, COMPONENTS, componentLayers, type Part, PART_KO, PARTS } from '../lib/components';
 import { CARD_LANES, releaseSeg } from '../lib/trend';
 import { FpWindows } from './bar/FpWindow';
+import { OverlapView } from './bar/OverlapView';
 import { openFp } from '../lib/fpWindows';
 import { FpAll } from './bar/FpAll';
 import { EventRail, RailOptions } from './bar/EventRail';
@@ -456,7 +457,7 @@ export default function BarView() {
             <FpWindows detail={detail} />
             {ui.causeOpen && detail.margin && <CausePanel detail={detail} flow={ctx?.datum ?? null} onClose={() => ui.set({ causeOpen: false, focusCol: null, focusCam: null })} />}
             <LayerDetail detail={detail} cause={ui.causeOpen ? cause : null} />
-            <Fold id="detail-indices" title="상세 지수"><DetailIndices detail={detail} /></Fold>
+            <Fold id="detail-indices" title="상세 지수 · 상면 겹침"><DetailIndices detail={detail} /><OverlapView detail={detail} />{/* B7 */}</Fold>
             <Fold id="parity-diff" title="홀/짝 분리 진단 (짝수층 − 홀수층)"><ParityDiff detail={detail} /></Fold>
           </aside>
         </div>

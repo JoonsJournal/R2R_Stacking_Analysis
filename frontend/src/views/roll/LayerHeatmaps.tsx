@@ -20,6 +20,7 @@ const hexRgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => par
 import { fitKx } from './matrixUtil';
 import { useAppNav } from '../../lib/nav';
 import { LoadState } from '../../components/LoadState';
+import { barDiff, rank1, rowR2, toTimeGrid } from '../../lib/heatDecomp';
 import { useUI } from '../../store';
 import { gradeColor } from '../../lib/grade';
 
@@ -28,13 +29,16 @@ type Quality = 'grade' | 'margin';
 const cfg = (): Record<LayerParam, LayerRange> => appSettings().layers as Record<LayerParam, LayerRange>;
 const optionLabel = (k: LayerParam, c: LayerRange) => (k === 's' || k === 'rot' ? `${c.label} (층값)` : c.label);
 type HeatView = 'side' | 'single' | 'diff';
+type HeatTx = 'raw' | 'bardiff' | 'shape' | 'rest';
+const TX: [HeatTx, string, string][] = [['raw', '원값', ''], ['bardiff', '이웃 bar 차이', '각 bar − 바로 앞 bar (같은 층)'],
+  ['shape', '모양 × 크기', '공통 층 모양 × bar 별 크기 (최적 1차 근사)'], ['rest', '나머지', '원값 − 모양 × 크기']];
 /** row = 1-based row of the grid (rows[row − 1] = its layer number) */
 interface Hover { pos: number; row: number }
 
 /** Dense grid of the shown layers (parity view, D2 2.8): row r (1-based) = layer number rows[r − 1] — all layers 1…L for
  *  전체, that parity's layer numbers for 홀수층 / 짝수층 (each row twice as tall, no blank rows); value of position p
  *  at row r = v[p * L + r − 1] (NaN = none), L = the number of rows. */
-interface Grid { nCols: number; L: number; rows: number[]; v: Float32Array; bars: (RollLayers['bars'][number] | null)[]; title: string; sub: string; q?: Quality }
+interface Grid { nCols: number; L: number; rows: number[]; v: Float32Array; bars: (RollLayers['bars'][number] | null)[]; title: string; sub: string; q?: Quality; explained?: number | null }
 
 function toGrid(d: RollLayers, nCols: number, rows: number[], parity: Parity, q?: Quality): Grid {
   const L = rows.length;
@@ -70,6 +74,8 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const rangeMode = range === 'fixed' ? 'fixed' : 'auto';
   useAnalysisSync({ parity, range });
   const view = pick<HeatView>('hm_v', ['side', 'single', 'diff'], 'side');
+  const tx = pick<HeatTx>('hm_t', ['raw', 'bardiff', 'shape', 'rest'], 'raw'); // C7 · C8: what each roll's grid shows
+  const yAxis = pick<'layer' | 'time'>('hm_y', ['layer', 'time'], 'layer'); // C5: rows = layer number or minutes since the bar's start
   const setUrl = (key: string, v: string, d: string) => {
     const next = new URLSearchParams(window.location.search);
     if (v === d) next.delete(key); else next.set(key, v);
@@ -102,6 +108,23 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const L = Math.max(1, rows.length);
   const grids = useMemo(() => (data ? data.map((d) => toGrid(d, nCols, rows, parity, q)) : []), [data, nCols, rows, parity, q]);
   const noQuality = !!q && !!data && data.every((d) => d.values.every((col) => col.every((x) => x == null)));
+  // C7 · C8: the grids as shown (the 차이 view compares the rolls' values as they are)
+  const shown = useMemo<Grid[]>(() => (tx === 'raw' || q ? grids : grids.map((g) => {
+    if (tx === 'bardiff') return { ...g, v: barDiff(g.v, g.nCols, g.L), sub: `${g.sub} · 이웃 bar 차이` };
+    const r = rank1(g.v, g.nCols, g.L);
+    const pct = r.explained == null ? '' : ` — 모양 × 크기가 ${Math.round(r.explained * 100)} % 설명`;
+    return { ...g, v: tx === 'shape' ? r.fit : r.rest, sub: `${g.sub} · ${tx === 'shape' ? '모양 × 크기' : '나머지'}${pct}`, explained: r.explained };
+  })), [grids, tx, q]);
+  // C5: the same cells on the minutes axis, and which axis explains the pattern (R² of the row means)
+  const timeAxis = useMemo(() => {
+    const tOf = (g: Grid) => (p: number, r: number) => g.bars[p]?.t_min?.[g.rows[r] - 1] ?? null;
+    const maxT = Math.max(0, ...shown.flatMap((g) => g.bars.flatMap((b) => (b?.t_min ?? []).filter((x): x is number => x != null))));
+    if (!(maxT > 0)) return null;
+    const tg = shown.map((g) => ({ ...g, v: toTimeGrid(g.v, g.nCols, g.L, tOf(g), maxT), rows: g.rows.map((_, r) => Math.round((r * maxT) / g.L)),
+      sub: `${g.sub} · 세로 = 경과 분 (0~${Math.round(maxT)})` }));
+    return { grids: tg, r2Layer: rowR2(shown.map((g) => g.v), nCols, L), r2Time: rowR2(tg.map((g) => g.v), nCols, L) };
+  }, [shown, nCols, L]);
+  const panels = yAxis === 'time' && timeAxis ? timeAxis.grids : shown;
   const diff = useMemo<Grid | null>(() => {
     if (grids.length !== 2) return null;
     const [a, b] = grids; // production order: b is the later roll
@@ -111,8 +134,8 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   }, [grids, nCols, L, rows]);
 
   // one colour range for every selected roll (never per roll)
-  const scale = useMemo<Scale>(() => layerScale(grids.map((g) => g.v), c.kind === 'diverging' ? 'diverging' : 'sequential', rangeMode, c.max, view === 'diff' && diff ? diff.v : null),
-    [grids, diff, view, rangeMode, c]);
+  const scale = useMemo<Scale>(() => layerScale(shown.map((g) => g.v), c.kind === 'diverging' || tx === 'bardiff' || tx === 'rest' ? 'diverging' : 'sequential',
+    tx === 'raw' ? rangeMode : 'auto', c.max, view === 'diff' && diff ? diff.v : null), [shown, diff, view, rangeMode, c, tx]);
 
   // keyboard ←/→ and play in the one-at-a-time view
   useEffect(() => {
@@ -134,7 +157,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
 
   const open = (g: Grid, h: Hover) => {
     const b = g.bars[h.pos];
-    if (b && view !== 'diff') nav(`${barHref(b.uid)}?layer=${g.rows[h.row - 1]}`); // the cell's own layer number
+    if (b && view !== 'diff') nav(yAxis === 'time' ? barHref(b.uid) : `${barHref(b.uid)}?layer=${g.rows[h.row - 1]}`); // the cell's own layer number (the minutes axis: the bar)
   };
   const panelProps = { scale, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open, selUid, recurring: recurring ?? [] };
   const H_AVAIL = 560;
@@ -147,7 +170,22 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
         <span className="small muted">x = 롤 안 bar 위치(bar 1 왼쪽, 매트릭스와 같은 열) · y = 층(1층 아래) · 설계 홀짝 오프셋 제거 후 <b data-testid="heatmap-ref">{data?.[0]?.reference ?? '…'}</b></span>
         {recurring && <span className="small" data-testid="lh-recurring" data-n={recurring.length} title="같은 신호의 계단·꺾임이 ±5층 안에 bar 3개 이상·롤의 30 % 이상 — 보라 점선"
           style={{ color: recurring.length ? '#7A4FD0' : 'var(--muted)' }}>{recurring.length ? `◎ 반복 층 ${recurring.length}` : '반복 층 없음'}</span>}
-        <div className="seg" role="group" aria-label="보기 방식" style={{ marginLeft: 'auto' }}>
+        {timeAxis && view !== 'diff' && (
+          <div className="seg" role="group" aria-label="세로축" data-testid="hm-y" data-y={yAxis}>
+            {([['layer', '층'], ['time', '경과 시간']] as const).map(([k, l]) => <button key={k} type="button" className={yAxis === k ? 'on' : ''} data-testid={`hm-y-${k}`}
+              title={k === 'time' ? '세로 = bar 의 첫 층부터 지난 분 (쌓는 속도가 다르면 층 번호와 다름)' : undefined} onClick={() => setUrl('hm_y', k, 'layer')}>{l}</button>)}
+          </div>)}
+        {timeAxis && timeAxis.r2Layer != null && timeAxis.r2Time != null && (
+          <span className="small muted" data-testid="hm-y-verdict" title="행(층 또는 시간 구간) 평균이 칸 값의 변동을 설명하는 몫 R²">
+            {Math.max(timeAxis.r2Layer, timeAxis.r2Time) < 0.05 ? '세로축: 어느 쪽으로도 뚜렷한 무늬 없음'
+              : timeAxis.r2Layer >= timeAxis.r2Time ? `세로축: 층 번호가 무늬를 더 설명 (R² 층 ${timeAxis.r2Layer.toFixed(2)} · 시간 ${timeAxis.r2Time.toFixed(2)}) — 높이에 따른 원인 가능성`
+                : `세로축: 경과 시간이 무늬를 더 설명 (R² 시간 ${timeAxis.r2Time.toFixed(2)} · 층 ${timeAxis.r2Layer.toFixed(2)}) — 시간에 따른 원인(온도·정지 뒤) 가능성`}</span>)}
+        {!q && view !== 'diff' && (
+          <div className="seg" role="group" aria-label="가공" data-testid="hm-tx" data-tx={tx} style={{ marginLeft: 'auto' }}>
+            {TX.map(([k, l, t]) => <button key={k} type="button" className={tx === k ? 'on' : ''} data-testid={`hm-tx-${k}`} title={t || undefined}
+              onClick={() => setUrl('hm_t', k, 'raw')}>{l}</button>)}
+          </div>)}
+        <div className="seg" role="group" aria-label="보기 방식" style={{ marginLeft: !q && view !== 'diff' ? 6 : 'auto' }}>
           {([['side', '나란히'], ['single', '한 장씩'], ['diff', '차이']] as [HeatView, string][]).map(([k, l]) => (
             <button key={k} type="button" className={view === k ? 'on' : ''} disabled={k === 'diff' && rolls.length !== 2}
               title={k === 'diff' && rolls.length !== 2 ? '롤을 정확히 2개 선택하면 쓸 수 있습니다' : undefined} onClick={() => setView(k)}>{l}</button>
@@ -175,10 +213,10 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
 
       {data && view === 'side' && (
         <div className="lh-stack" style={{ maxHeight: H_AVAIL + 40 }}>
-          {grids.map((g) => <HeatPanel key={g.title} g={g} height={sideH} {...panelProps} />)}
+          {panels.map((g) => <HeatPanel key={g.title} g={g} height={sideH} {...panelProps} />)}
         </div>
       )}
-      {data && view === 'single' && grids[idx] && (
+      {data && view === 'single' && panels[idx] && (
         <>
           <div className="row lh-bar">
             <button type="button" className="btn sm" aria-label="이전 롤" onClick={() => setIdx((i) => (i - 1 + grids.length) % grids.length)}>◀</button>
@@ -197,7 +235,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
               </button>
             ))}
           </div>
-          <HeatPanel g={grids[idx]} height={H_AVAIL - 80} {...panelProps} />
+          <HeatPanel g={panels[idx]} height={H_AVAIL - 80} {...panelProps} />
         </>
       )}
       {data && view === 'diff' && diff && <HeatPanel g={diff} height={H_AVAIL - 60} {...panelProps} />}

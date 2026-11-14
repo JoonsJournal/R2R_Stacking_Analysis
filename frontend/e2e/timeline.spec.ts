@@ -115,3 +115,13 @@ test('② draws ▷ for a roll still stacking and ◁ for a roll cut at the star
   await live.hover();
   await expect(page.getByTestId('tl-tip')).toContainText('진행 중');
 });
+
+test('O5 품질 보고서 xlsx: the link on ② answers an xlsx of three sheets', async ({ page }) => {
+  await page.goto('/equipment');
+  const a = page.getByTestId('quality-report');
+  await expect(a).toHaveAttribute('href', /\/api\/reports\/quality\.xlsx/);
+  const r = await page.request.get((await a.getAttribute('href'))!);
+  expect(r.status()).toBe(200);
+  expect(r.headers()['content-type']).toContain('spreadsheetml');
+  expect((await r.body()).length).toBeGreaterThan(1000);
+});

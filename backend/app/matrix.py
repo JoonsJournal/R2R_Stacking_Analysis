@@ -480,6 +480,22 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
     return store.memo(key, lambda: _roll_layers(eq, product, roll_id, param, mode, ref, n))
 
 
+def _layer_minutes(uid: str, z: np.ndarray) -> list | None:
+    """C5: per layer number (1 … max) the minutes since the bar's first layer (None where unknown or no time)."""
+    v = store.view
+    rows = v.rows(uid, "layers") if v is not None else None
+    if rows is None or not len(rows) or "time" not in rows:
+        return None
+    t = pd.to_datetime(rows.set_index("layer_idx")["time"], errors="coerce", format="ISO8601")
+    t = t[~t.index.duplicated()].reindex(z)
+    if t.notna().sum() < 2:
+        return None
+    m = (t - t.min()).dt.total_seconds() / 60.0
+    out = np.full(int(z.max()) if len(z) else 0, np.nan)
+    out[z - 1] = m.to_numpy(float)
+    return [None if not np.isfinite(x) else round(float(x), 2) for x in out]
+
+
 def _roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str, ref: str, n: int | None) -> dict:
     from .store import bar_params
     tab = cell_table(eq, product, "Tilt", "bar")
@@ -503,6 +519,7 @@ def _roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str, ref
         par = np.full(int(z.max()) if len(z) else 0, None, dtype=object)
         par[z - 1] = _odd_of(lay).tolist()
         bars[-1]["odd"] = par.tolist()
+        bars[-1]["t_min"] = _layer_minutes(r.uid, z)  # C5: the heatmap's 경과 시간 axis
         if param in QUALITY_PARAMS:
             v, bars[-1]["limits"] = layer_quality(r.uid, param, z)
             col = np.full(int(z.max()) if len(z) else 0, np.nan)

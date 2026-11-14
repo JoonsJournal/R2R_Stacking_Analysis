@@ -37,6 +37,37 @@ def test_overlap_edges_bound_the_intersection():
         assert part[ax] < full[ax], m
 
 
+def test_overlap_polygon_edges_and_area():
+    """B7: the intersection polygon — every vertex inside every layer's quad (1e-6), the edge owners include the
+    planted layer on the −MD side, the area kept < 1; no overlap → None; the API answers it for a bar."""
+    from shapely.geometry import Point, Polygon
+    rng = np.random.default_rng(4)
+    n = 120
+    z = np.arange(1, n + 1)
+    d = rng.normal(0, 1.0, (n, 4, 2))
+    d[57, :, 0] += 6.0
+    a, b = 1000.0, 800.0
+    r = decisive.overlap_polygon(z, d, a, b)
+    assert r is not None and 0 < r["area_kept"] < 1 and len(r["polygon"]) >= 4
+    xs, ys = decisive._quads(d, a, b)
+    for v in r["polygon"]:
+        for k in range(n):
+            assert Polygon(np.stack([xs[k], ys[k]], axis=1)).buffer(1e-6).contains(Point(v))
+    left = [e for e in r["edges"] if min(r["polygon"][e["from"]][0], r["polygon"][e["to"]][0]) < -a + 10]
+    assert 58 in {e["layer"] for e in left}
+    assert sum(e["length_um"] for e in r["edges"]) == pytest.approx(Polygon(r["polygon"]).length, rel=1e-6)
+    far = d.copy()
+    far[10, :, 0] += 3 * a
+    assert decisive.overlap_polygon(z, far, a, b) is None
+
+
+def test_api_overlap(client):
+    c, ds = client
+    b = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"][0]
+    r = c.get(f"/bars/u/{b['uid']}/overlap?dataset={ds}").json()
+    assert r["edges"] and all(1 <= e["layer"] for e in r["edges"]) and len(r["design"]) == 4
+
+
 def test_margin_drops_and_influence():
     z = np.arange(1, 11)
     m = np.array([100, 99, 99, 95, 96, 94, 94, 94, 90, 92], float)

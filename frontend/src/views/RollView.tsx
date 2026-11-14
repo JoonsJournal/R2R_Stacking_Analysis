@@ -15,7 +15,7 @@ import { limitsFor, scaleFor } from '../lib/matrixColor';
 import { AnalysisBadges, RangeSelect } from '../components/AnalysisBar';
 import { useAnalysisSync } from '../lib/analysisSettings';
 import { useUI } from '../store';
-import { CellLegend, Legend, RollCompare, RollSummary } from './roll/Cards';
+import { CellLegend, Legend, RollCompare, RollStats, RollSummary } from './roll/Cards';
 import LayerHeatmaps from './roll/LayerHeatmaps';
 import { PooledPanel } from './roll/LayerPanels';
 import { enabledKeys, type MetricGroup, MX_QUALITY, pickMetric, QUALITY_DEFAULT } from '../lib/qualityMetrics';
@@ -404,6 +404,7 @@ export default function RollView() {
               </div>
             </details>
             <RollCompare m={m} rolls={selected} />
+            <RollStats m={m} />  {/* C9 */}
           </section>
         </>
       )}

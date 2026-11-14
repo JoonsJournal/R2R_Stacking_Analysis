@@ -390,6 +390,15 @@ dbcheck [3] 은 이름이 아니라 키 순서로 세 가지를 판정한다(clu
 | 실패 | 분류해 기록하고(diag), 빠진 조각은 다음 회차가 메운다. 사용자 로드가 돌거나 대기 중이면 그 회차는 건너뜀 |
 | 표시 | `GET /sites/{id}/collect`, ping 의 collect, 상태 줄 "자동 수집 n분 전 완료" / "자동 수집 실패 — 분류 · 다음 회차에 재시도" |
 
+**자동 누적 (PLAN O6, rc4)** — 자동 수집 위에서, 정한 설비를 매일 정한 시각에 데이터셋 하나에 [추가] 한다.
+
+| 항목 | 내용 |
+|---|---|
+| 설정 | `config/accumulate.json` `{enabled, site, at ("07:30"), dataset, equips, boundary, max_days}` — **기본 꺼짐**. ① 데이터의 "자동 누적" 칸 또는 `PUT /accumulate` |
+| 동작 | 사이트 현지 `at` 이후 하루 한 번: 기간 = 지난 성공의 끝(없으면 `at` − 24 h) ~ 지금 − 20분(최대 `max_days`일) → ① [추가] 와 같은 DB 로드 작업(대기열·취소·작업자 프로세스). 사용자 로드가 돌거나 대기 중이면 30초 뒤 다시 |
+| 상태 | `<data>/accumulate_state.json` (마지막 회차·성공·받은 데까지·오류·작업). `GET /accumulate`, ping 의 accumulate, 상태 줄 "자동 누적 11-14 07:31 완료" / "자동 누적 실패 — ① 데이터에서 확인" |
+| 실패 | 작업 실패·취소는 받은 데까지를 옮기지 않음 → 다음 날 같은 기간부터 다시 |
+
 테스트: `tests/test_db_*.py`, `test_dbcheck.py`, `test_encrypt.py`, `test_margin.py`, `test_timeline_marks.py`, `test_cache.py`, `test_collector.py`(테스트 SQL Server — `make db-up && make db-seed`. CI 작업 "pytest DB" 를 SQL Server 2019·2022 둘 다에서 실행), `frontend/e2e/db_*.spec.ts`·`timeline.spec.ts`·`scale.spec.ts`·`status.spec.ts`.
 
 ## 16. 3D 렌더링과 그래픽 가속 (feat/datum-ui, 2026-11-08)

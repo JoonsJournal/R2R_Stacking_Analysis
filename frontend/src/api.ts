@@ -227,6 +227,7 @@ export interface RollLayerBar {
   layer_mismatch: boolean; restarts: boolean; aborted: AbortedSegment[]; usable: boolean;
   limits?: [number | null, number | null, number | null] | null; // grade / margin_min: the bar's A / B / C
   odd?: (boolean | null)[]; // parity of layer number j+1 (the odd column), null where the bar has no layer
+  t_min?: (number | null)[] | null; // C5: minutes since the bar's first layer, per layer number j+1
   drops?: { layer: number; from: string; to: string }[]; // C4: where the bar's grade dropped (bar table)
 }
 export interface RollLayers {
@@ -404,6 +405,12 @@ export interface BarContext {
 /** K7: bars' share (B / C-or-worse) now and without each factor group / each of the top 5 factors. */
 export interface WhatIfShare { n: number; now?: number; groups?: WhatIfItem[]; factors?: WhatIfItem[] }
 export interface WhatIfItem { key: string; name: string; share: number; gain_pp: number }
+/** PLAN O6 자동 누적 (GET /accumulate). */
+export interface AccumulateInfo {
+  config: { enabled: boolean; site: string | null; at: string; dataset: string | null; equips: string[]; boundary: string; max_days: number };
+  state: { last_round?: string; last_ok?: string; last_to?: string; last_result?: string; error?: string | null; job?: string; job_status?: string };
+  next: string | null;
+}
 /** PLAN K5: the one-line conclusion as fragments with their links. */
 export interface ConclusionFragment {
   rule: string; text: string; tone: 'weak' | 'caution' | 'info' | null; why?: string;
@@ -500,7 +507,7 @@ export function setApiDataset(id: string | null) { dataset = id; }
 /** The viewer's dataset for components under the dataset gate (they remount when it changes, so a
  *  plain read is current — unlike the store, which the gate updates after its children mounted). */
 export const useDatasetId = (): string | null => dataset;
-const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare'];
+const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports'];
 
 function withDataset(path: string): string {
   if (!dataset || !DATASET_PATHS.some((p) => path.startsWith(p)) || /[?&]dataset=/.test(path)) return path;
@@ -638,10 +645,13 @@ export const api = {
     get<QualityChain>(`/equipments/${encodeURIComponent(eq)}/quality-chain${q({ roll, product, metric })}`),
   segments: (uid: string) => get<BarSegments>(`/bars/u/${encodeURIComponent(uid)}/segments`),
   camSegments: (uid: string) => get<Omit<BarSegments, 'cam_segments'> & { cam_segments: CamSegment[] }>(`/bars/u/${encodeURIComponent(uid)}/segments?cams=true`),
+  overlap: (uid: string) => get<{ design: number[][]; polygon: number[][]; area_kept: number; edges: { layer: number; from: number; to: number; length_um: number }[] } | null>(
+    `/bars/u/${encodeURIComponent(uid)}/overlap`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
   results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
   fpRun: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; max_points: number; x0?: number | null; x1?: number | null }) =>
     get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, max_points: p.max_points, x0: p.x0, x1: p.x1 })}`),
+  qualityReportUrl: (eqs?: string[]) => `${BASE}${withDataset(`/reports/quality.xlsx${q({ eqs: eqs?.length ? eqs.join(',') : null })}`)}`,
   fpRunXlsxUrl: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number }) =>
     `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma })}`)}`,
   fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw') => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value })}`),
@@ -689,7 +699,8 @@ export const api = {
   preview: (id: string, f: DbFilter) => send<DbPreview>('POST', `/sites/${encodeURIComponent(id)}/preview`, f),
   ping: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/ping`, {}, 20_000).then((r) => r.json() as Promise<{
     ok: boolean; rtt_ms: number | null; at: string; error: string | null; reachable?: boolean; logins: number;
-    last_sql: { ms: number; at: string; what: string } | null; login_ms: number | null; collect?: CollectState }>),
+    last_sql: { ms: number; at: string; what: string } | null; login_ms: number | null; collect?: CollectState;
+    accumulate?: { last_ok: string | null; last_result: string | null; error: string | null; at: string } | null }>),
   previewStart: (id: string, f: DbFilter & { dataset?: string | null }) => send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/preview_jobs`, f),
   previewStatus: (job: string) => request('GET', `/preview_jobs/${job}`).then((r) => r.json() as Promise<PreviewJob>),
   previewCancel: (job: string) => send<PreviewJob>('POST', `/preview_jobs/${job}/cancel`),
@@ -699,6 +710,10 @@ export const api = {
   quickCheck: (id: string) => request('GET', `/sites/${encodeURIComponent(id)}/quick-check`).then((r) => r.json() as Promise<QuickCheck>), // never cached
   loadDb: (id: string, f: DbFilter & { dataset?: string | null; new_dataset?: boolean; new_dataset_name?: string; plan?: string }) =>
     send<{ job_id: string }>('POST', `/sites/${encodeURIComponent(id)}/load`, f),
+  diagnosticUrl: () => `${BASE}/ops/diagnostic.zip`,
+  accumulate: () => send<AccumulateInfo>('GET', '/accumulate'),
+  setAccumulate: (c: AccumulateInfo['config']) => send<AccumulateInfo>('PUT', '/accumulate', c),
+  runAccumulate: () => send<AccumulateInfo>('POST', '/accumulate/run'),
   recomputeAll: () => send<RecomputeAll>('POST', '/datasets/recompute-all'),
   recomputeAllStatus: () => send<RecomputeAll>('GET', '/datasets/recompute-all'),
   recomputeAllCancel: () => send<RecomputeAll>('DELETE', '/datasets/recompute-all'),

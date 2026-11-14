@@ -59,6 +59,48 @@ def overlap_layers(z: np.ndarray, d: np.ndarray, a: float, b: float) -> list[dic
     return out
 
 
+def overlap_polygon(z: np.ndarray, d: np.ndarray, a: float, b: float) -> dict | None:
+    """B7 상면 겹침 그림 (D2 2.14): the all-layer intersection (design rectangle + each layer's displacement) as its
+    vertices, its edges merged by the layer that makes them (the layer whose quad boundary is nearest the edge's
+    middle), the design rectangle and the share of its area kept. None when the layers do not overlap."""
+    xs, ys = _quads(np.asarray(d, float), a, b)
+    quads, inter = [], None
+    for k in range(len(xs)):
+        if not (np.isfinite(xs[k]).all() and np.isfinite(ys[k]).all()):
+            quads.append(None)
+            continue
+        q = Polygon(np.stack([xs[k], ys[k]], axis=1))
+        if not q.is_valid:
+            q = q.buffer(0)
+        quads.append(q)
+        inter = q if inter is None else inter.intersection(q)
+        if inter.is_empty:
+            return None
+    if inter is None or inter.geom_type != "Polygon":
+        return None
+    v = np.asarray(inter.exterior.coords)[:-1]
+    owners = []
+    for i in range(len(v)):
+        mid = Point((v[i] + v[(i + 1) % len(v)]) / 2)
+        dist = np.array([q.exterior.distance(mid) if q is not None else np.inf for q in quads])
+        owners.append(int(np.argmin(dist)))
+    edges = []
+    for i, k in enumerate(owners):
+        seg = float(np.hypot(*(v[(i + 1) % len(v)] - v[i])))
+        if edges and edges[-1]["k"] == k:
+            edges[-1]["to"] = (i + 1) % len(v)
+            edges[-1]["length_um"] += seg
+        else:
+            edges.append({"k": k, "from": i, "to": (i + 1) % len(v), "length_um": seg})
+    if len(edges) > 1 and edges[0]["k"] == edges[-1]["k"]:  # the ring closes on the same layer
+        edges[0]["from"] = edges[-1]["from"]
+        edges[0]["length_um"] += edges[-1]["length_um"]
+        edges.pop()
+    p = arms(a, b)
+    return {"design": p.tolist(), "polygon": v.tolist(), "area_kept": float(inter.area / Polygon(p).area),
+            "edges": [{"layer": int(z[e["k"]]), "from": e["from"], "to": e["to"], "length_um": round(e["length_um"], 3)} for e in edges]}
+
+
 def margin_layers(z: np.ndarray, margin: np.ndarray) -> list[dict]:
     """Where the running minimum of the MARGIN dropped: the TOP largest drops and the layer of the final minimum."""
     m = np.asarray(margin, float)

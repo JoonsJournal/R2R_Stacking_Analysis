@@ -56,6 +56,11 @@ export function StatusBar() {
               : '자동 수집 켜짐 · 첫 회차 대기'}
         </span>
       )}
+      {ping?.accumulate && (
+        <span data-testid="sb-accumulate" className={ping.accumulate.error ? 'warn-txt' : undefined} title={`매일 ${ping.accumulate.at} 자동 누적${ping.accumulate.last_result ? ` · 마지막 회차: ${ping.accumulate.last_result}` : ''}`}>
+          {ping.accumulate.error ? '자동 누적 실패 — ① 데이터에서 확인' : ping.accumulate.last_ok ? `자동 누적 ${ping.accumulate.last_ok.slice(5, 16).replace('T', ' ')} 완료` : `자동 누적 켜짐 · 매일 ${ping.accumulate.at}`}
+        </span>
+      )}
       {(loadRunning || pRunning) && (
         <span data-testid="sb-job">
           {loadRunning ? '로드' : '미리보기'} · {cancelling ? `취소 중…(경과 ${Math.floor((loadRunning ? job!.cancel : pj!.cancel)?.elapsed_s ?? 0)}초)` : stage}

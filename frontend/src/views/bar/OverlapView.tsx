@@ -1,0 +1,62 @@
+// ④ 상면 겹침 그림 (PLAN B7; D2 2.14): the all-layer intersection seen from above — the design rectangle (dashed)
+// and the intersection, its deviation from the rectangle drawn enlarged (the same idea as the 3D's 편차 확대); each
+// edge coloured by the layer that makes it, a click selects that layer on ④. Only fetched when the panel is open.
+import { useState } from 'react';
+import { api, type BarDetail } from '../../api';
+import { useAsync } from '../../hooks';
+import { fmt } from '../../lib/format';
+import { useUI } from '../../store';
+
+const S = 220, HALF = 90;
+
+export function OverlapView({ detail }: { detail: BarDetail }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="overlap-fold" data-testid="overlap-view" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary className="small" style={{ cursor: 'pointer' }}><b>상면 겹침</b> (모든 층의 교집합 — 변을 누르면 그 층)</summary>
+      {open && <Body detail={detail} />}
+    </details>
+  );
+}
+
+function Body({ detail }: { detail: BarDetail }) {
+  const [r, err, loading] = useAsync(() => api.overlap(detail.uid), [detail.uid]);
+  const set = useUI((s) => s.set);
+  const sel = useUI((s) => s.selectedLayer);
+  if (err) return <div className="small warn-txt">{err}</div>;
+  if (loading) return <div className="small muted">계산 중…</div>;
+  if (!r) return <div className="small muted" data-testid="overlap-none">층들이 겹치지 않음 (교집합 없음)</div>;
+  const a = Math.max(...r.design.map((p) => Math.abs(p[0]))), b = Math.max(...r.design.map((p) => Math.abs(p[1])));
+  // the deviation from the rectangle enlarged so the largest is ~12 % of the drawing
+  const dev = Math.max(1e-6, ...r.polygon.map(([x, y]) => Math.max(Math.abs(Math.abs(x) - a), Math.abs(Math.abs(y) - b))));
+  const k = (0.12 * 2 * HALF) / dev;
+  const map = ([x, y]: number[]): [number, number] => {
+    const mx = Math.abs(x) > a / 2 ? Math.sign(x) * HALF + k * (x - Math.sign(x) * a) : (x / a) * HALF;
+    const my = Math.abs(y) > b / 2 ? Math.sign(y) * HALF + k * (y - Math.sign(y) * b) : (y / b) * HALF;
+    return [S / 2 + mx, S / 2 - my];
+  };
+  const z = detail.layers.layer_idx;
+  const selLayer = sel != null ? z[sel] : null;
+  const pts = r.polygon.map(map);
+  const hue = (i: number) => `hsl(${(i * 67) % 360},65%,42%)`;
+  return (
+    <div className="small" data-testid="overlap-body" data-edges={r.edges.length}>
+      <svg width={S} height={S} role="img" aria-label="상면 겹침">
+        <rect x={S / 2 - HALF} y={S / 2 - HALF} width={2 * HALF} height={2 * HALF} fill="none" stroke="#9AA3AF" strokeDasharray="4 3" />
+        <polygon points={pts.map((p) => p.join(',')).join(' ')} fill="rgba(31,95,191,0.08)" stroke="none" />
+        {r.edges.map((e, i) => {
+          const idx: number[] = [];
+          for (let j = e.from; ; j = (j + 1) % pts.length) { idx.push(j); if (j === e.to) break; if (idx.length > pts.length) break; }
+          const d = idx.map((j, q) => `${q ? 'L' : 'M'}${pts[j][0].toFixed(1)} ${pts[j][1].toFixed(1)}`).join(' ');
+          const on = selLayer === e.layer;
+          return (
+            <path key={i} d={d} fill="none" stroke={hue(i)} strokeWidth={on ? 4 : 2.2} style={{ cursor: 'pointer' }} data-testid="overlap-edge" data-layer={e.layer}
+              onClick={() => { const j = z.indexOf(e.layer); if (j >= 0) set({ selectedLayer: j }); }}>
+              <title>{`${e.layer}층 — 이 변을 만든 층 (길이 ${fmt(e.length_um / 1000, 2)} mm) · 누르면 그 층`}</title></path>);
+        })}
+      </svg>
+      <div className="muted">넓이 유지 {fmt(r.area_kept * 100, 2)} % · 편차 ×{fmt(k, k >= 10 ? 0 : 1)} (점선 = 설계 사각형) · 변 {r.edges.length}개를 만든 층:{' '}
+        {[...new Set(r.edges.map((e) => e.layer))].sort((x, y) => x - y).join(', ')}층</div>
+    </div>
+  );
+}

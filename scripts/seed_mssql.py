@@ -72,6 +72,7 @@ COLUMNS = schema.insert_columns()  # TABLE order of backend/barshape/dbsource/sc
 TABLE = "log.BarsData"
 MIDNIGHT_TABLE = "log.BarsData_midnight"  # every equipment has a roll across 00:00 (preview roll count)
 E2E_TABLE = "log.BarsData_e2e"  # copy of the seed the merge e2e appends to (--e2e-reset / --e2e-append)
+E2E_BASE = "log.BarsData_e2e_base"  # O10: the e2e sites' own read-only copy — pytest re-seeding log.BarsData never disturbs a running e2e
 # design margins (µm) and grade A/B/C lower limits (%) per model — synthetic values, in the rows like the
 # company table (L_MARGIN / W_MARGIN / A / B / C)
 DESIGN = {"MODEL-Y": {"L_MARGIN": 120, "W_MARGIN": 100}, "MODEL-X": {"L_MARGIN": 150, "W_MARGIN": 110}}
@@ -309,6 +310,11 @@ def seed(rows: list[tuple], host: str = HOST, port: int = PORT, table: str = TAB
         print(f"{table}: {cur.fetchone()[0]}행 ({DATABASE} @ {host}:{port})")
     if table == TABLE and ensure_reader(host, port):  # the grant goes with the re-created table
         print(f"{READER}: log.BarsData SELECT 만 (VIEW SERVER STATE 없음)")
+
+
+def e2e_base(host: str = HOST, port: int = PORT) -> None:
+    """log.BarsData_e2e_base = the seed, for the e2e sites "test" / "test2" (scripts/e2e_fixture.py, every e2e start)."""
+    seed(generate()[0], host, port, E2E_BASE)
 
 
 def e2e_reset(host: str = HOST, port: int = PORT) -> None:

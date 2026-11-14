@@ -5,7 +5,7 @@ FRONTEND := frontend
 # ports.json: web 8010 / api 8011 (work PC), e2e 18010 / 18011
 API_PORT := $(or $(shell python3 -c "import json; print(json.load(open('ports.json'))['api'])" 2>/dev/null),8011)
 
-.PHONY: lint gen fixtures gen-stacker inspect api web serve test build install hooks e2e bundle db-env db-up db-down db-seed
+.PHONY: lint gen fixtures gen-stacker inspect api web serve test build install hooks e2e bundle db-env db-up db-down db-seed push-ci
 
 install: hooks
 	cd $(BACKEND) && $(UV) sync
@@ -72,3 +72,11 @@ db-down:
 db-seed:
 	cd $(BACKEND) && $(UV) run python ../scripts/seed_mssql.py
 
+
+# O10: push, then wait for this commit's CI run and fail when it is not green (the step after every bundle)
+push-ci:
+	git push
+	@sleep 5
+	@run=$$(gh run list -b $$(git rev-parse --abbrev-ref HEAD) -c $$(git rev-parse HEAD) -L 1 --json databaseId -q '.[0].databaseId'); \
+	  if [ -z "$$run" ]; then echo "CI run not found for $$(git rev-parse --short HEAD)"; exit 1; fi; \
+	  gh run watch $$run --exit-status >/dev/null && echo "CI green: $$run" || { echo "CI failed: $$run"; exit 1; }

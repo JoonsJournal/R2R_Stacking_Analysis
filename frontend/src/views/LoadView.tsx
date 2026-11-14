@@ -10,6 +10,7 @@ import { useAppNav } from '../lib/nav';
 import { bytes, FORMAT_KO, period } from '../lib/format';
 import { useUI } from '../store';
 import RecentLoads from './RecentLoads';
+import { AccumulatePanel } from './AccumulatePanel';
 import { DatasetOps } from './DatasetOps';
 
 interface Picked { file: File; path: string }
@@ -163,6 +164,7 @@ function Datasets() {
       <span className="panel-sub">데이터셋은 서버에 보관되고 접속한 모든 사람이 함께 봅니다. 어떤 데이터셋을 볼지는 브라우저마다 따로 고릅니다(주소의 ?dataset=). 한 데이터셋에는 한 포맷만 들어갑니다.</span>
       {err && <LoadState err={err} onRetry={retry} compact />}
       <DatasetOps stale={(list ?? []).filter((d) => d.engine_current === false).length} />
+      <AccumulatePanel datasets={list ?? null} />
       <table className="tbl">
         <thead><tr><th>이름</th><th>포맷</th><th>bar</th><th>파일</th><th>층 행</th><th>용량</th><th>기간</th><th>마지막 업로드</th><th /></tr></thead>
         <tbody>

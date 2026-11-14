@@ -47,7 +47,7 @@ test('file dataset: GRADE / 마진율 have no values — grey 3D, a note in the 
 
 test('the parity offset error is the common-reference value (as rc3 / ②③), labelled so', async ({ page, request }) => {
   await page.goto(`${BAR}?layer=60`);
-  await page.getByText('상세 지수', { exact: true }).click();
+  await page.getByText('상세 지수 · 상면 겹침', { exact: true }).click();
   const row = page.getByTestId('stagger-deviation');
   await expect(row).toContainText('홀짝 오프셋 오차(공통 기준)');
   await expect(row).toHaveAttribute('title', /공통 기준\(bar 전체 층의 공통 원점\)으로 로드 때 계산한 값/);

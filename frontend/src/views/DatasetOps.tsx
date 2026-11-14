@@ -44,6 +44,8 @@ export function DatasetOps({ stale }: { stale: number }) {
           <span className={`muted${disk.warn ? ' warn-txt' : ''}`} data-testid="disk-line" style={{ marginLeft: 'auto' }}>
             {disk.warning ?? `디스크 여유 ${bytes(disk.free_bytes)} / ${bytes(disk.total_bytes)}`} · 데이터셋 {bytes(disk.datasets_bytes)} · DB 캐시 {bytes(disk.cache_bytes)}
             <button type="button" className="btn sm" style={{ marginLeft: 6 }} data-testid="cache-clear" disabled={!disk.cache_bytes} onClick={() => setAsk(true)}>캐시 정리</button>
+            <a className="btn sm" style={{ marginLeft: 6, textDecoration: 'none' }} data-testid="diag-bundle" href={api.diagnosticUrl()} download
+              title="문제가 생겼을 때 개발자에게 보낼 한 파일 — 버전·설정·로그(가림)·최근 작업·데이터셋 모양. 측정값·설비/모델 이름·호스트·계정·비밀번호는 넣지 않음">진단 묶음 내보내기</a>
           </span>)}
       </div>
       {ask && disk && (

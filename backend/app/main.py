@@ -29,10 +29,13 @@ async def lifespan(_: FastAPI):
     logs.setup()
     logs.LOG.info("API start %s", paths.info())
     store.startup()  # metadata only: a dataset is read on its first request (PLAN P0)
+    from .accumulate import accumulator
     from .collector import collector
     collector.start()  # rounds only for sites with auto_collect.enabled (off by default)
+    accumulator.start()  # O6: a round only when config/accumulate.json says enabled (off by default)
     yield
     collector.stop()
+    accumulator.stop()
 
 
 app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.4.0", lifespan=lifespan)
@@ -379,6 +382,16 @@ def bar_decisive(uid: str):
     return {"layers": _plain(story.bar_decisive(uid, store.key))}
 
 
+@data.get("/bars/u/{uid}/overlap")
+def bar_overlap(uid: str):
+    """PLAN B7: the top view of the all-layer intersection — its polygon (µm, design frame), the design rectangle,
+    the share of area kept and each edge's layer (a click on ④ goes to it)."""
+    from . import story
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    return _plain(store.memo(("overlap", uid, store.key), lambda: story.bar_overlap(uid, store.key)))
+
+
 @data.get("/bars/u/{uid}/results")
 def bar_results(uid: str, cams: bool = False):
     """PLAN K1: the bar's result bundle — layers, Datum, events, segments, grade, cause, decisive layers, indices,
@@ -404,6 +417,19 @@ def bar_fp_series(uid: str, value: str = "rel"):
     if r is None:
         raise HTTPException(404, f"bar {uid} has no camera rows")
     return r
+
+
+@data.get("/reports/quality.xlsx")
+def quality_report(eqs: str | None = None):
+    """PLAN O5: the equipment · roll · bar grade distributions, B / C-or-worse shares and main factors as one xlsx."""
+    from . import report
+    keep = [e for e in (eqs or "").split(",") if e] or None
+    from datetime import datetime  # noqa: PLC0415
+
+    from fastapi.responses import Response  # noqa: PLC0415
+    stamp = datetime.now().strftime("%Y%m%d_%H%M")
+    return Response(report.workbook(keep), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="quality_report_{stamp}.xlsx"'})
 
 
 @data.get("/bars/u/{uid}/fp-series.xlsx")
@@ -945,6 +971,44 @@ def _dataset_files() -> list[tuple[dict, int | None]]:
     for k in set(_DS_FILES) - seen:
         _DS_FILES.pop(k, None)
     return out
+
+
+@app.get("/ops/diagnostic.zip")
+def diagnostic_bundle():
+    """PLAN O4: version · settings (secrets and names masked) · masked logs · recent jobs · datasets' shape, one zip."""
+    from datetime import datetime  # noqa: PLC0415
+
+    from fastapi.responses import Response  # noqa: PLC0415
+
+    from . import diagbundle
+    stamp = datetime.now().strftime("%Y%m%d_%H%M")
+    return Response(diagbundle.build(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="r2r_diagnostic_{stamp}.zip"'})
+
+
+@app.get("/accumulate")
+def accumulate_get():
+    """PLAN O6 자동 누적: the setting, the state (last run · success · error · job) and the next run."""
+    from .accumulate import accumulator
+    return accumulator.public()
+
+
+@app.put("/accumulate")
+def accumulate_put(body: dict):
+    from .accumulate import accumulator, set_config
+    try:
+        set_config(body)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(422, str(e)) from None
+    return accumulator.public()
+
+
+@app.post("/accumulate/run")
+def accumulate_run():
+    """[지금 실행]: one round now (the same as the daily one)."""
+    from .accumulate import accumulator
+    accumulator.run_once(force=True)
+    return accumulator.public()
 
 
 @app.post("/datasets/recompute-all")

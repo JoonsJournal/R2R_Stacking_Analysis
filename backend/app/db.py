@@ -108,7 +108,14 @@ async def ping(site_id: str):
     if col.get("last_ok"):  # minutes on the site clock (the browser may sit in another time zone)
         from barshape.dbsource import timing
         col["ago_min"] = max(0, int((timing.site_now(s.tz) - datetime.fromisoformat(col["last_ok"])).total_seconds() // 60))
-    return {**r, "site": site_id, "last_sql": sp.last_sql or None, "login_ms": sp.login_ms, "logins": sp.logins, "collect": col}
+    from .accumulate import accumulator, config as acc_config
+    ac = acc_config()
+    acc = None
+    if ac["enabled"] and ac["site"] == site_id:  # O6: the status line's "자동 누적 …"
+        st = accumulator.state()
+        acc = {"last_ok": st.get("last_ok"), "last_result": st.get("last_result"), "error": st.get("error"), "at": ac["at"]}
+    return {**r, "site": site_id, "last_sql": sp.last_sql or None, "login_ms": sp.login_ms, "logins": sp.logins, "collect": col,
+            "accumulate": acc}
 
 
 class DbFilter(BaseModel):
