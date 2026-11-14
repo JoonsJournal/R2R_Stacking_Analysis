@@ -78,3 +78,28 @@ test('an index card makes its lanes stand out and turns the analysis display on'
   await expect(md).toHaveAttribute('opacity', '1');
   await expect(sc).toHaveAttribute('opacity', '0.25');
 });
+
+test('the rail options: spikes and a lane off; a chain component focuses its profile column', async ({ page }) => {
+  const problems = watch(page);
+  await page.route('**/results**', async (r) => {
+    const real = await (await r.fetch()).json();
+    await r.fulfill({ json: { ...real, ...GIVEN, events: [{ layer: 70, kind: 'spike', signal: 'tilt_md', size: 1, t: 5, comp_change: {}, cam_change: [], pattern: 'mixed', pattern_cam: null }], decisive: [] } });
+  });
+  await page.goto(`${BAR}?layer=20`);
+  await page.getByTestId('analysis-toggle').click();
+  const rail = page.getByTestId('event-rail');
+  await expect(rail.locator('[data-testid="rail-event"][data-kind="spike"]')).toHaveCount(1);
+  await page.getByTestId('rail-opts').locator('summary').click();
+  await page.getByTestId('rail-spike').uncheck();
+  await expect(rail.locator('[data-testid="rail-event"][data-kind="spike"]')).toHaveCount(0);
+  const n = await rail.getByTestId('rail-seg').count();
+  await page.locator('[data-testid="rail-lane"][data-metric="tilt_md"]').uncheck();
+  await expect(rail.getByTestId('rail-seg')).toHaveCount(n - 3);
+  await page.locator('[data-testid="rail-lane"][data-metric="tilt_md"]').check();
+  await page.getByTestId('rail-opts').locator('summary').click();
+  // a chain component → its profile column focused
+  await page.getByTestId('card-tilt').click();
+  await page.getByTestId('chain').locator('[data-testid="chain-comp"][data-key="scale_x"]').click();
+  await expect(page.getByTestId('profile-s')).toHaveAttribute('data-focused', '1');
+  expect(problems).toEqual([]);
+});

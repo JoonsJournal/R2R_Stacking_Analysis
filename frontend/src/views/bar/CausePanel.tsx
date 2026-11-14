@@ -4,7 +4,7 @@
 // where the grade dropped. A factor focuses its profile column, a camera its pillar line, a layer the layer.
 // The numbers: GET /bars/u/{uid}/margin-cause (barshape.cause — the same arrays as the margin table).
 import { useEffect, useMemo, useState } from 'react';
-import { api, type BarDetail, type MarginCause } from '../../api';
+import { api, type BarDetail, type BarContext, type MarginCause } from '../../api';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { gradeColor, gradeFromDb } from '../../lib/grade';
@@ -14,7 +14,7 @@ import { L as name, Lshort, Ltip } from '../../lib/labels';
 
 const W = 320, ROW = 18, LABEL = 118;
 
-export function CausePanel({ detail, onClose }: { detail: BarDetail; onClose: () => void }) {
+export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail; onClose: () => void; flow?: BarContext['datum'] }) {
   const [layer, setLayer] = useState<number | null>(null);
   const [r, err] = useAsync(() => api.marginCause(detail.uid, layer), [detail.uid, layer]);
   const set = useUI((s) => s.set);
@@ -92,7 +92,7 @@ export function CausePanel({ detail, onClose }: { detail: BarDetail; onClose: ()
             </div>
           </div>
           {!r.e_grade && <WhatIfBox detail={detail} r={r} />}
-          {r.rebase && <DatumBox r={r} />}
+          {r.rebase && <DatumBox r={r} flow={flow} />}
         </>
       )}
     </div>
@@ -148,7 +148,7 @@ function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
 
 /** F2 · F4 · F5: the first 20 layers of the decisive camera — the Datum's quality, the grades with another reference
  *  (회사 Datum | 21~40층 | 추세 절편) and the point cloud. Diagnostic; the judgement is always the company Datum. */
-function DatumBox({ r }: { r: MarginCause }) {
+function DatumBox({ r, flow }: { r: MarginCause; flow: BarContext['datum'] }) {
   const q = r.datum_quality;
   const rb = r.rebase!;
   const cell = (x: { status?: string; note?: string; final_grade?: string | null; final_margin?: number | null }) =>
@@ -171,6 +171,7 @@ function DatumBox({ r }: { r: MarginCause }) {
           {' '}· Datum 불확도 σ/√10 {fmt(q.datum_se_um ?? null, 2)} µm{q.datum_se_pp != null ? ` (마진 ${fmt(q.datum_se_pp, 2)} %p)` : ''}
         </div>
       )}
+      {flow && <DatumFlow f={flow} />}
       {r.datum_bias && (
         <div className="muted">기준 치우침 (Datum bias) {fmt(r.datum_bias.bias_um, 2)} µm [{fmt(r.datum_bias.ci95[0], 2)}, {fmt(r.datum_bias.ci95[1], 2)}]
           {r.datum_bias.pct_p != null ? ` · 마진 ${fmt(r.datum_bias.pct_p, 1)} %p` : ''}</div>
@@ -269,5 +270,23 @@ function Waterfall({ r, focus, onFactor }: { r: MarginCause; focus: string | nul
       <rect x={x(lo)} y={(rows.length + 1) * ROW + 4} width={Math.max(1, x(r.rate) - x(lo))} height={ROW - 8} fill={gradeColor((r.grade ?? null) as 'A' | null)} />
       <text x={x(r.rate) + 3} y={(rows.length + 1) * ROW + ROW - 5} fontSize={10} data-testid="cause-rate">{fmt(r.rate, 1)} %</text>
     </svg>
+  );
+}
+
+/** K3 Datum 흐름: this roll's Datum moves (|이동| against the roll's median, bar order) with this bar marked. */
+function DatumFlow({ f }: { f: NonNullable<BarContext['datum']> }) {
+  const v = f.translation_md.map((x, i) => (x == null || f.translation_cd[i] == null ? null : Math.hypot(x, f.translation_cd[i] as number)));
+  const ok = v.filter((x): x is number => x != null);
+  if (ok.length < 2) return null;
+  const W = 200, H = 34, P = 4, m = Math.max(...ok) || 1;
+  const xs = (i: number) => P + (i / Math.max(1, v.length - 1)) * (W - 2 * P), ys = (y: number) => H - P - (y / m) * (H - 2 * P);
+  return (
+    <div className="small" data-testid="datum-flow">
+      롤 안 Datum 흐름 (롤 중앙값과의 거리, bar 순서) — 이 bar {f.rank != null ? `${f.rank}/${f.n}번째로 큼` : ''}
+      <svg width={W} height={H} role="img" aria-label="Datum 흐름">
+        <polyline points={v.map((y, i) => (y == null ? '' : `${xs(i)},${ys(y)}`)).filter(Boolean).join(' ')} fill="none" stroke="#9AA3AF" />
+        {v[f.index] != null && <circle cx={xs(f.index)} cy={ys(v[f.index] as number)} r={3.5} fill="#1F5FBF" />}
+      </svg>
+    </div>
   );
 }

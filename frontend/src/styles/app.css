@@ -466,3 +466,8 @@ details.fp-show > summary { list-style: none; }
 details.fp-show > summary::-webkit-details-marker { display: none; }
 details.fp-show .menu-pop { position: absolute; top: 100%; right: 0; z-index: 5; background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
   padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; min-width: 200px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); }
+details.rail-opts { position: relative; display: inline-block; }
+details.rail-opts > summary { list-style: none; }
+details.rail-opts > summary::-webkit-details-marker { display: none; }
+details.rail-opts .menu-pop { position: absolute; bottom: 100%; left: 0; z-index: 20; background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; min-width: 200px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); }

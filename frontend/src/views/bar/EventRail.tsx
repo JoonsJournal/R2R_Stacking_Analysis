@@ -44,6 +44,8 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
   const sel = useUI((s) => s.selectedLayer);
   const selSeg = useUI((s) => s.selSeg);
   const weak = useUI((s) => s.railWeak);
+  const spikes = useUI((s) => s.railSpike);
+  const hide = useUI((s) => s.railHide);
   const card = useUI((s) => s.storyIndex);
   const [hover, setHover] = useState<TrendSegment | null>(null);
   const z = detail.layers.layer_idx;
@@ -59,10 +61,11 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
   const pick = (s: TrendSegment) => { const u = useUI.getState(); set(chooseSeg(s, z, u)); };
   const letGo = () => { const u = useUI.getState(); if (u.selSeg) set(releaseSeg(u.selSeg)); };
   // K6: the common marks — grade changes always, events and decisive layers with [분석 표시]
-  const marks = useMemo(() => [...gradeMarks(detail), ...(on ? [...decisiveMarks(decisive), ...eventMarks(segs)] : [])],
-    [detail, on, segs, decisive]);
+  const marks = useMemo(() => [...gradeMarks(detail), ...(on ? [...decisiveMarks(decisive),
+    ...eventMarks(segs).filter((m) => (spikes || m.kind !== 'spike') && !hide.includes(String(m.data?.signal)))] : [])],
+  [detail, on, segs, decisive, spikes, hide]);
   const stops = useMemo(() => stopLayers(marks), [marks]);
-  const segments = useMemo(() => (on ? segs?.segments ?? [] : []), [on, segs]);
+  const segments = useMemo(() => (on ? (segs?.segments ?? []).filter((x) => !hide.includes(x.metric)) : []), [on, segs, hide]);
   useEffect(() => {  // [ ] events / decisive layers; Shift = trend segments; Esc = let go of the segment
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
@@ -160,5 +163,27 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
         <text data-testid="rail-hover" x={4} y={Math.max(y1, yN) + 10} fontSize={8} fill="#1C1F24">{hover.k_start}~{hover.k_end}층</text>
       )}
     </svg>
+  );
+}
+
+/** T3 options (분석 표시 ▾): weak trends drawn faint, the spikes, each lane on / off. */
+export function RailOptions() {
+  const weak = useUI((s) => s.railWeak);
+  const spikes = useUI((s) => s.railSpike);
+  const hide = useUI((s) => s.railHide);
+  const set = useUI((s) => s.set);
+  return (
+    <details className="menu rail-opts" data-testid="rail-opts">
+      <summary className="btn sm" title="추세 띠 옵션">▾</summary>
+      <div className="menu-pop">
+        <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="rail-weak" checked={weak} onChange={(e) => set({ railWeak: e.target.checked })} /> 약한 신호 (2 &lt; |t| ≤ 3, 옅게)</label>
+        <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="rail-spike" checked={spikes} onChange={(e) => set({ railSpike: e.target.checked })} /> 튐 (Spike)</label>
+        <span className="small muted">줄</span>
+        {LANES.map((l) => (
+          <label key={l.metric} className="row small" style={{ gap: 4 }}>
+            <input type="checkbox" data-testid="rail-lane" data-metric={l.metric} checked={!hide.includes(l.metric)}
+              onChange={(e) => set({ railHide: e.target.checked ? hide.filter((m) => m !== l.metric) : [...hide, l.metric] })} /> {Lko(l.metric)}</label>))}
+      </div>
+    </details>
   );
 }

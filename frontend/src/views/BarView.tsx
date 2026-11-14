@@ -45,7 +45,7 @@ import { type Component, COMPONENT_KO, COMPONENTS, componentLayers } from '../li
 import { CARD_LANES, releaseSeg } from '../lib/trend';
 import { FpWindows } from './bar/FpWindow';
 import { FpAll } from './bar/FpAll';
-import { EventRail } from './bar/EventRail';
+import { EventRail, RailOptions } from './bar/EventRail';
 import { eventLayers } from '../lib/events';
 import { decisiveMarks, eventMarks, stopLayers } from '../lib/marks';
 import ScaleControl from './bar/ScaleControl';
@@ -414,6 +414,7 @@ export default function BarView() {
               <button type="button" className={`btn sm${ui.showAnalysis ? ' on' : ''}`} data-testid="analysis-toggle" aria-pressed={ui.showAnalysis}
                 title="사건 띠의 사건 점(● 꺾임 ■ 계단 · 튐)과 프로파일의 구간 적합선 — [ ] 로 이전·다음 사건"
                 onClick={() => ui.set({ showAnalysis: !ui.showAnalysis })}>분석 표시{segs ? ` (사건 ${eventLayers(segs).length})` : ''}</button>
+              {ui.showAnalysis && <RailOptions />}
               <MaInput />
               <ScaleControl thickness={detail.nominal.layer_thickness_um} />
                 {/* E1: fold the profiles — the 3D takes the full width (1280 px screens); kept in this browser */}
@@ -446,7 +447,7 @@ export default function BarView() {
             <ChainPanel detail={detail} />
             {ui.showAnalysis && <TrendTable detail={detail} segs={segs ?? null} />}
             <FpWindows detail={detail} />
-            {ui.causeOpen && detail.margin && <CausePanel detail={detail} onClose={() => ui.set({ causeOpen: false, focusCol: null, focusCam: null })} />}
+            {ui.causeOpen && detail.margin && <CausePanel detail={detail} flow={ctx?.datum ?? null} onClose={() => ui.set({ causeOpen: false, focusCol: null, focusCam: null })} />}
             <LayerDetail detail={detail} cause={ui.causeOpen ? cause : null} />
             <Fold id="detail-indices" title="상세 지수"><DetailIndices detail={detail} /></Fold>
             <Fold id="parity-diff" title="홀/짝 분리 진단 (짝수층 − 홀수층)"><ParityDiff detail={detail} /></Fold>

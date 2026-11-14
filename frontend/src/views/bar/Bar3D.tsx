@@ -250,11 +250,11 @@ const Ghost = memo(function Ghost({ arms, H }: { arms: Pt[]; H: number }) {
 });
 
 
-function LayerRing({ detail, plan, k, color, h, width = 3 }: { detail: BarDetail; plan: Pt[][]; k: number; color: string; h: number; width?: number }) {
+function LayerRing({ detail, plan, k, color, h, width = 3, dashed = false }: { detail: BarDetail; plan: Pt[][]; k: number; color: string; h: number; width?: number; dashed?: boolean }) {
   const y = layerY(detail.layers, k, h) + h * 0.4;
   const pts = [0, 1, 2, 3, 0].map((i) => [plan[k][i][0] / 1000, y, -plan[k][i][1] / 1000] as [number, number, number]);
   // drawn over the slabs (an edge-on ring would hide inside its own layer in front / side views)
-  return <Line points={pts} color={color} lineWidth={width} depthTest={false} renderOrder={10} />;
+  return <Line points={pts} color={color} lineWidth={width} depthTest={false} renderOrder={10} dashed={dashed} dashSize={0.02} gapSize={0.012} />;
 }
 
 const ROTATE_MS = 300;
@@ -372,6 +372,9 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
   const sectionMode = useUI((s) => s.sectionMode);
   const hover = useUI((s) => s.hoverLayer);
   const selected = useUI((s) => s.selectedLayer);
+  const selSeg = useUI((s) => s.selSeg); // T3: the chosen trend segment's first and last layer (dashed rings)
+  const segEdges = useMemo(() => (!selSeg ? [] : [selSeg.k0, selSeg.k1].map((l) => detail.layers.layer_idx.indexOf(l)).filter((k) => k >= 0)),
+    [selSeg, detail.layers.layer_idx]);
   const set = useUI((s) => s.set);
   // drawn layers: section → 1…k, full → all, range → [lo, hi]
   const [lo, hi] = range ?? (sectionMode === 'range' ? [Math.max(0, layerRange[0]), Math.min(n - 1, layerRange[1])]
@@ -444,6 +447,7 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
       {cams && <CamLines cams={cams} pts={linePts} shown={shown} lo={lo} hi={hi} onView={onView} />}
       {interactive && hover != null && hover <= n - 1 && <LayerRing detail={detail} plan={plan} k={hover} color="#1C1F24" h={h} width={2} />}
       {interactive && selected != null && selected <= n - 1 && <LayerRing detail={detail} plan={plan} k={selected} color={K_COLOR} h={h} width={4} />}
+      {interactive && segEdges.map((k) => <LayerRing key={`seg${k}`} detail={detail} plan={plan} k={k} color="#1C1F24" h={h} width={2} dashed />)}
     </group>
   );
 }

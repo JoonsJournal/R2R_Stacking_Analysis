@@ -34,6 +34,7 @@ const VALUE_KO: Record<string, [string, string]> = {
   tilt_um_per_layer: ['경사 (Tilt)', 'µm/층'], tilt_dir_deg: ['경사 방향', '°'], bow_um: ['휨 (Bow)', 'µm'], zigzag_drift_um_per_100: ['엇갈림 드리프트', 'µm/100층'],
   scale_profile_um: ['간격 프로파일', 'µm'], twist_um_per_layer: ['비틀림 (Twist)', 'µm/층'], overlap_loss_um: ['겹침 손실', 'µm'], bsi: ['BSI', ''],
 };
+const COMP_COL: Record<Component, string | null> = { translation: 't', scale: 's', rotation: 'theta', shear: 'theta', residual: null }; // X1 → the profile column
 const OF_KO = { event: '사건', grade: '등급 변화', segment: '추세 구간', index: '지수 카드' };
 
 export function ChainPanel({ detail }: { detail: BarDetail }) {
@@ -80,7 +81,7 @@ function Steps({ r, go }: { r: ExplainChain; go: (layer: number) => void }) {
           const v = layer.values[k];
           return (
             <div key={k} className="row small chain-bar" data-testid="chain-comp" data-key={k} style={{ cursor: 'pointer' }}
-              title={`3D 를 ${COMPONENT_KO[comp]} 만으로 그리기`} onClick={() => set({ comp3d: [comp] })}>
+              title={`3D 를 ${COMPONENT_KO[comp]} 만으로 그리기 · 그 프로파일 칸 강조`} onClick={() => set({ comp3d: [comp], focusCol: COMP_COL[comp] })}>
               <span style={{ width: 96 }}>{label}</span>
               <span className="chain-track"><span style={{ width: `${(Math.abs(v ?? 0) / max) * 100}%`, background: (v ?? 0) >= 0 ? '#C2410C' : '#1F5FBF' }} /></span>
               <span style={{ width: 56, textAlign: 'right' }}>{sg(v)}</span>
