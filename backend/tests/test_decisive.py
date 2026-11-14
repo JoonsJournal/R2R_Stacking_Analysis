@@ -185,6 +185,16 @@ def test_api_fp_run(client):
         assert all(lo is None or hi is None or lo <= hi for lo, hi in zip(s["lo"], s["hi"]))
     w = c.get(f"/equipments/EQA/fp-run?{q}&x0=10&x1=60").json()
     assert w["window"] == [10, 60] and w["step"] == 1 and len(w["series"][0]["v"]) == 50
+    # R14: a grade per column, the layer components on the same columns (the core's tx · ty · scale · rot of ④),
+    # each bar's times; the grade limits only when asked (file bars: none)
+    assert len(w["layer_of"]["grade"]) == 50 and [x["key"] for x in w["components"]] == ["tx", "ty", "scale", "rot"]
+    assert all(len(x["v"]) == 50 for x in w["components"]) and all(x["t0"] and x["t1"] for x in r["bars"])
+    lay0 = c.get(f"/bars/u/{b[0]['uid']}?dataset={ds}").json()
+    tx = next(x for x in r["components"] if x["key"] == "tx")["v"][b[0]["i0"]:b[0]["i1"]]
+    want_tx = lay0["layers"]["tx"] if "tx" in lay0.get("layers", {}) else None
+    if want_tx is not None:
+        assert all(g is None or v is None or abs(g - v) < 2e-3 for g, v in zip(tx, want_tx))
+    assert "limits" not in r["bars"][0] and all(x["limits"] is None for x in c.get(f"/equipments/EQA/fp-run?{q}&limits=1").json()["bars"])
     assert c.get(f"/equipments/EQA/fp-run?{q}&value=nope").status_code == 422
     assert c.get(f"/equipments/EQA/fp-run?{q}&layers=abc").status_code == 422
     from app import xlsx

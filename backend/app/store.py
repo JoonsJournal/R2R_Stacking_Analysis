@@ -420,7 +420,13 @@ store = Store()
 
 def bar_geometry(uid: str) -> dict:
     """The bar's nominal (DB: camera layout + AB stacking), used cameras (corners first), their design
-    points and the corner columns — the same as the load's analysis (dataset.analyze_segment)."""
+    points and the corner columns — the same as the load's analysis (dataset.analyze_segment). Cached per dataset
+    key (rc4: ③ FP run chart asks for 2 × 50 bars at once; each call scanned the bar table)."""
+    return _bar_geometry(uid, store.key)
+
+
+@lru_cache(maxsize=4096)
+def _bar_geometry(uid: str, key: str) -> dict:
     row = store.bf[store.bf.uid == uid].iloc[0]
     src = json.loads(row["src"]) if isinstance(row.get("src"), str) and row.get("src") else {}
     db = src.get("source") == "db"
@@ -547,14 +553,14 @@ def bar_margin(uid: str, key: str) -> dict | None:
 
 
 @lru_cache(maxsize=256)
-def bar_cams(uid: str, n: int | None, key: str) -> dict | None:
+def bar_cams(uid: str, n: int | None, key: str, margin: bool = True) -> dict | None:
     """Per camera (all used ones + a camera OFF for the whole bar), per layer (D2 2.3):
       actual = the FP value as in the DB / file (rc5 DB datasets store it as is; older ones carry the AB
                correction — 'needs reload')
       d      = the analysis core's cleaned Datum displacement (official N, or the exploration N) — the same
                numbers as the corners and the indices
       datum  = per parity, the mean of (actual − d) over that parity's layers without an outlier
-      l_pct / w_pct = our margin rates (official N = 20 always — the company's definition)
+      l_pct / w_pct = our margin rates (official N = 20 always — the company's definition); margin=False: left out
     An OFF camera: actual only. None when the bar has no layer rows."""
     from barshape import reference
     v = store.view
@@ -572,7 +578,7 @@ def bar_cams(uid: str, n: int | None, key: str) -> dict | None:
     d_all = base.get("d_all")
     odd = base["odd"]
     clean = np.asarray(lay.get("outlier_corner", np.full(len(li), -1))) < 0
-    mg = bar_margin(uid, key)
+    mg = bar_margin(uid, key) if margin else None
     fp, d, dat_o, dat_e, off, lp, wp = [], [], [], [], [], [], []
     for c in chans:
         a = raw[[f"{c}_x", f"{c}_y"]].to_numpy(float)
@@ -776,7 +782,7 @@ def bar_segments(uid: str, key: str, cams: bool = False) -> dict:
     return out
 
 
-@lru_cache(maxsize=64)
+@lru_cache(maxsize=512)  # (② 진단 gathers an equipment's latest 150 bars, ③ a run chart's rolls)
 def _cam_segments(uid: str, key: str) -> list[dict]:
     from barshape import segments_trend
     v = store.view

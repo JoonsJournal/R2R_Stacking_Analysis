@@ -691,7 +691,7 @@ def timeline(metric: str = "Tilt", detail: str = "bar", eqs: str | None = None):
 
 @data.get("/equipments/{eq}/fp-run")
 def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True, layers: str | None = None,
-           ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None):
+           ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None, limits: bool = False):
     """PLAN R (roll 2장): the roll FP run chart — every camera × axis of the chosen rolls' bars joined end to end, the
     moving average per bar and parity, each bar's Datum (± SD) and slope; thinned to max_points columns, a window
     x0-x1 at full detail. Only these rolls' bars are read."""
@@ -704,7 +704,7 @@ def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     try:
-        return fprun.fp_run(eq, _product(eq, product), rl, value, ng, layers, ma | 1, max(200, max_points), x0, x1, store.key)
+        return fprun.fp_run(eq, _product(eq, product), rl, value, ng, layers, ma | 1, max(200, max_points), x0, x1, store.key, limits)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
 
