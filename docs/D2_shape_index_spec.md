@@ -467,15 +467,15 @@ DB bar 에서 등급이 왜 바뀌었는지를 마진율과 같은 숫자로 나
 | 교대 잔차 RMS (보조) | `zigzag_alt_rms_um` | 위 적합 잔차 e 에 s 를 곱해 w=51층(`labels.zigzag_alt_window`) 이동평균한 값의 RMS 에서 잡음 하한 σ²/w 를 뺀 √ × 2. **표시만, 라벨 미사용** | µm |
 | Periodicity | `period_layers`, `period_wavelength_mm`, `period_amp_um`, `period_power_ratio` | **중심 궤적 c(z)** 에서 2차 추세와 지그재그 성분을 뺀 뒤 x,y FFT 파워를 합한다(16배 zero-pad). 탐색 대역은 주기 4층 ~ N/3층. 피크 주파수 f 에서 사인을 최소자승 적합해 진폭을 구하고, 파장 = layer_pitch_mm / f, power_ratio = 피크 ±1.5/N 의 파워 / 대역 전체 파워 | 층, mm, µm, — |
 | Envelope | `envelope_rms_um`, `envelope_p99_um` | 추세·지그재그·주 주기 성분을 뺀 c 잔차 크기의 RMS / p99 | µm |
-| Scale-profile | `scale_profile_ppm` (+ `_x_ppm`, `_y_ppm`) | s̄=(s_x+s_y)/2 를 u 에 대해 2차 적합(c₀+c₁u+c₂u²), 값 = −c₂ = 중간층 − 양끝 층. **waist < 0, barrel > 0**. 합성 manifest 의 `amp_ppm` 과 같은 정의(s_x = s_y = ∓amp·(1−u²) → 값 = ∓amp; `test_scale_profile_matches_manifest_definition`) | ppm |
-| Scale-drift | `scale_drift_ppm_per_layer` | s̄ 의 1차 기울기 | ppm/층 |
-| Twist | `twist_urad_per_layer` | θ 의 1차 기울기 (부호 있음) | µrad/층 |
-| Anisotropy 기울기 | `anisotropy_drift_ppm_per_layer` | (s_x−s_y)(z) 의 1차 기울기 | ppm/층 |
-| Anisotropy 프로파일 | `anisotropy_profile_ppm` | (s_x−s_y)(z) 를 u 에 2차 적합, −c₂ (중간층 − 양끝) | ppm |
-| Shear 기울기 | `shear_drift_urad_per_layer` | γ(z) 의 1차 기울기 | µrad/층 |
-| (평균 수준) | `anisotropy_mean_ppm`, `shear_mean_urad`, `theta_mean_urad`, `scale_mean_ppm` | **계산하지 않음 → null**, note "캘리브레이션 전 관측 불가" (7절) | — |
-| Overlap ratio | `overlap_ratio` | 가상 복원 사각형 Q_k = {p_i + d_i(k)} (과장 없음) 전 층 교집합 면적 / 4ab (shapely) | — |
-| Union-to-nominal | `union_to_nominal` | 전 층 모서리점의 볼록껍질 면적 / 4ab (볼록 근사) | — |
+| Scale-profile | `scale_profile_um` (+ `_x_um`, `_y_um`) | 평균 간격 변화 Δ̄ 를 u 에 대해 2차 적합(c₀+c₁u+c₂u²), 값 = −c₂ = 중간층 − 양끝 층. **waist < 0, barrel > 0** (v0.6 이전 `scale_profile_ppm` = 이 값 ÷ 2a, 2.10 절) | µm |
+| Scale-drift | `scale_drift_um_per_100` | Δ̄ 의 1차 기울기 × 100 | µm/100층 |
+| Twist | `twist_um_per_100` | 회전 변위의 1차 기울기 × 100 (부호 있음) | µm/100층 |
+| Anisotropy 기울기 | `anisotropy_drift_um_per_100` | (Δx−Δy)(z) 의 1차 기울기 × 100 | µm/100층 |
+| Anisotropy 프로파일 | `anisotropy_profile_um` | (Δx−Δy)(z) 를 u 에 2차 적합, −c₂ (중간층 − 양끝) | µm |
+| Shear 기울기 | `shear_drift_um_per_100` | 전단 변위의 1차 기울기 × 100 | µm/100층 |
+| (평균 수준) | `anisotropy_mean_um`, `shear_mean_um`, `rot_mean_um`, `scale_mean_um` | **계산하지 않음 → null**, note "캘리브레이션 전 관측 불가" (7절) | — |
+| Overlap loss | `overlap_loss_um` (+ `_md_um`, `_cd_um`) | 가상 복원 사각형 Q_k = {p_i + d_i(k)} (과장 없음) 전 층 교집합이 설계(2a, 2b)보다 가운데를 지나는 선에서 좁아진 폭, MD·CD 중 큰 쪽 (shapely) | µm |
+| Union gain | `union_gain_um` | 전 층 모서리점의 볼록껍질이 설계보다 넓어진 폭 (MD·CD 중 큰 쪽, 볼록 근사) | µm |
 | Residual | `residual_rms_um` | 층 residual 의 RMS | µm |
 | BSI | `bsi` | Σ w_j·(|f_j| / 라벨 임계_j) / Σ w_j, 대상 f = {tilt, bow, zigzag, |scale|, |twist|, (1−overlap)/0.01} (parity 는 v0.3.6 에서 제외). **TODO: Mahalanobis BSI-M** | 임계 단위 |
 
@@ -534,15 +534,15 @@ tilt/bow/twist/waist/barrel 은 **통계적 유의성(|t| > t_min = 3)** 과 **�
 |---|---|---|---|
 | tilt | Wald 등가 t > 3 (W > 11.83) 이고 tilt × 100 ≥ 하한 | 2.5 µm/100층 | 5–20 |
 | bow | Wald 등가 t > 3 (W > 11.83) 이고 bow_um ≥ 하한 | 1.5 µm | 3–8 |
-| waist / barrel | scale_profile 의 t < −3 → waist, t > +3 → barrel | 0 (없음) | 20–50. 층별 s 잡음 ~106 ppm(σ=1.5 µm, a=5000) → 600층 SE ≈ 14.5 ppm → 유의 진폭 ≈ 44 ppm |
-| twist | \|t\| > 3 이고 \|twist\| ≥ 하한 | 0.25 µrad/층 | 0.5–2 |
+| waist / barrel | scale_profile 의 t < −3 → waist, t > +3 → barrel, 그리고 \|값\| ≥ 하한 | 2.0 µm (`scale_profile_um`; v0.6 이전 없음) | 20–50. 층별 s 잡음 ~106 ppm(σ=1.5 µm, a=5000) → 600층 SE ≈ 14.5 ppm → 유의 진폭 ≈ 44 ppm |
+| twist | \|t\| > 3 이고 \|twist\| ≥ 하한 | 0.5 µm/100층 (`thresholds.json` `twist_um_per_100`; 옛 0.25 µrad/층) | 0.5–2 |
 | zigzag | Wald 등가 t > 3 이고 zigzag ≥ 하한 | 0.15 µm/100층 | 짝−홀 차가 −span/2 → +span/2 로 선형 변화, span 2–5 µm (0.33–0.83 µm/100층) |
 | periodic | period_amp ≥ 1.5 µm 이고 power_ratio ≥ 0.2 | — | 3 µm, 31.4층 |
 
 **2단계 판정**: 위 조건(|t| > 3 + 실무 하한)을 만족하면 **확정**(`shape_kinds`)이다. 실무 하한은 만족하지만 2 < |t| ≤ 3 이면 **약한 신호**(`weak_kinds`)다. 약한 신호는 표시만 하고 라벨·BSI·리본 타일 색에는 넣지 않는다. bar 하나에서 판정하는 항목이 5개 이상이라, |t| > 2 하나로 확정하면 정상 bar 전체의 오검출률이 판정 수만큼 커진다(하한이 없을 때 최대 약 20%).
 UI 표시: ② 카드에서 확정은 색, 약한 신호는 빗금 + "약한 신호" 툴팁, 그 외는 회색이다. ③ 리본은 t 통계가 있는 지수(Tilt·Bow·Scale·Twist)일 때 확정만 타일 색에 반영하고, 약한 신호는 타일 모서리에 점으로 표시한다.
 
-확정 라벨이 없으면 `normal`, 하나면 그 이름, 둘 이상이면 `mixed`(`shape_kinds` 에 목록)로 둔다. BSI 의 scale 항은 `bsi.scale_ref_ppm` = 30 ppm 으로 정규화한다.
+확정 라벨이 없으면 `normal`, 하나면 그 이름, 둘 이상이면 `mixed`(`shape_kinds` 에 목록)로 둔다. BSI 의 scale 항은 `bsi.scale_ref_um` = 2.0 µm 으로 정규화한다(옛 `scale_ref_ppm` 30 ppm).
 
 ### 4.3 합성 데이터 성능 (seed 20261029, 생성기 0.3.0, HAC SE, `test_scale_significance`)
 scale 을 뺀 라벨은 240/240 이 정답과 일치한다(zigzag 포함; 생성기 성분 parity 는 v0.3.6 부터 형상 유형이 아니므로 정답에서도 뺀다). waist/barrel 은 아래와 같다(t_min=3 이 채택값, 나머지 열은 참고). waist 20–30 ppm 에는 manifest `waist_episodes` 의 에피소드 bar 10개(현재 EQ03 bar 46–55)가 포함되어 있다.
