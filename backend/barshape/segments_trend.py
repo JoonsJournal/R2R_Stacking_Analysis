@@ -559,7 +559,8 @@ def cam_segments(z, dc: np.ndarray, names: list[str], cfg: dict | None = None) -
         for a, ax in ((0, "dx"), (1, "dy")):
             r = segment(z, dc[:, j, a], "tilt_md" if a == 0 else "tilt_cd", cfg)
             for s in r["segments"]:
-                out.append({"cam": n, "axis": ax, **{k: s[k] for k in ("k_start", "k_end", "slope_um_per_100", "delta_um", "class", "t_hac")}})
+                out.append({"cam": n, "axis": ax, **{k: s.get(k) for k in ("k_start", "k_end", "slope_um_per_100", "delta_um", "class", "t_hac",
+                                                                      "fit_start", "fit_end")}})  # fit_*: the W6 fit line
             for b in r["boundaries"]:
                 out.append({"cam": n, "axis": ax, "event": b["kind"], "layer": b["layer"], "size": b["size"]})
     return out

@@ -349,6 +349,9 @@ export interface TrendEvent {
   layer: number; kind: 'step' | 'kink' | 'spike'; signal: string; size: number; t: number; comp_change: Record<string, number | null>;
   cam_change: { cam: string; dx_um: number | null; dy_um: number | null }[]; pattern: string; pattern_cam: string | null; pattern_top2?: string[] | null;
 }
+/** A camera's own trend segment (or boundary event) of d_x / d_y (W6 fit line). */
+export interface CamSegment { cam: string; axis: 'dx' | 'dy'; k_start?: number; k_end?: number; slope_um_per_100?: number; delta_um?: number; class?: string;
+  fit_start?: number; fit_end?: number; event?: string; layer?: number; size?: number }
 export interface BarSegments { segments: TrendSegment[]; events: TrendEvent[]; cam_segments?: unknown[]; elapsed_ms?: number }
 /** PLAN K1: a bar's result bundle (GET /bars/u/{uid}/results) — what the engine stored about it, in one answer. */
 export interface BarResults extends BarSegments {
@@ -626,6 +629,7 @@ export const api = {
   qualityChain: (eq: string, roll: string, product: string | null, metric: string | null) =>
     get<QualityChain>(`/equipments/${encodeURIComponent(eq)}/quality-chain${q({ roll, product, metric })}`),
   segments: (uid: string) => get<BarSegments>(`/bars/u/${encodeURIComponent(uid)}/segments`),
+  camSegments: (uid: string) => get<Omit<BarSegments, 'cam_segments'> & { cam_segments: CamSegment[] }>(`/bars/u/${encodeURIComponent(uid)}/segments?cams=true`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
   results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
   fpRun: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; max_points: number; x0?: number | null; x1?: number | null }) =>

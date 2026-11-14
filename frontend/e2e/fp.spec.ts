@@ -103,3 +103,56 @@ test('FP 전체 tab: every camera, X and Y on one axis or split, a title opens t
   await page.getByTestId('prof-tab-layer').click();
   await expect(page.getByTestId('profile-tx')).toBeVisible();
 });
+
+test('W6 · W7: the value axis modes, the overlays, Shift-drag value zoom; W1 the chip cycle mode', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto(`${BAR}?layer=30`);
+  await expect(page.getByTestId('bar-pos')).toBeVisible();
+  if ((await page.getByTestId('cam-panel').getAttribute('data-open')) !== '1') await page.getByTestId('cam-toggle').click();
+  await page.getByTestId('cam-fp').first().click();
+  const win = page.getByTestId('fp-window');
+  await expect(win.getByTestId('fp-chart-x')).toBeVisible();
+  // [표시 ▾]: X·Y 공통 = the two charts one span
+  await win.getByTestId('fp-show').locator('summary').click();
+  await win.getByTestId('fp-xscale').selectOption('xy');
+  await expect.poll(async () => (await win.getByTestId('fp-chart-x').getAttribute('data-span')) === (await win.getByTestId('fp-chart-y').getAttribute('data-span'))).toBe(true);
+  await win.getByTestId('fp-xscale').selectOption('auto');
+  // overlays
+  await win.getByTestId('fp-ov-others').check();
+  await expect(win.getByTestId('fp-chart-x').getByTestId('fp-overlay').first()).toBeAttached();
+  await win.getByTestId('fp-ov-others').uncheck();
+  await win.getByTestId('fp-ov-comp').check();
+  await expect(win.getByTestId('fp-chart-x').locator('[data-testid="fp-overlay"][data-label^="층 성분"]')).toHaveCount(1);
+  await win.getByTestId('fp-ov-comp').uncheck();
+  await win.getByTestId('fp-ov-segs').check();
+  await expect(win.getByTestId('fp-chart-x').locator('[data-testid="fp-overlay"][data-label^="이 카메라"]')).toHaveCount(1);
+  await win.getByTestId('fp-ov-segs').uncheck();
+  await win.getByTestId('fp-show').locator('summary').click();
+  // Shift-drag zooms the values; a double click goes back
+  const svg = win.getByTestId('fp-chart-x').locator('svg');
+  const b = (await svg.boundingBox())!;
+  await page.keyboard.down('Shift');
+  await page.mouse.move(b.x + b.width * 0.35, b.y + b.height * 0.5); await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.65, b.y + b.height * 0.5, { steps: 4 }); await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect(win.getByTestId('fp-chart-x')).toHaveAttribute('data-vzoom', '1');
+  await svg.dblclick();
+  await expect(win.getByTestId('fp-chart-x')).toHaveAttribute('data-vzoom', '0');
+  await win.getByTestId('fp-close').click();
+  // the chip cycle mode: off → line → line + window
+  await page.getByTestId('display-menu').click();
+  await page.getByTestId('chip-mode').selectOption('cycle');
+  await page.getByTestId('display-menu').click();
+  const chip = page.getByTestId('cam-chip').first();
+  await expect(chip).toHaveAttribute('data-on', '1');
+  await chip.dispatchEvent('click');  // (an opened window may lie over the chips)
+  await expect(page.getByTestId('fp-window')).toHaveCount(1);  // line → line + window
+  await chip.dispatchEvent('click');  // (an opened window may lie over the chips)
+  await expect(page.getByTestId('fp-window')).toHaveCount(0);
+  await expect(chip).toHaveAttribute('data-on', '0');  // → off
+  await chip.dispatchEvent('click');  // (an opened window may lie over the chips)
+  await expect(chip).toHaveAttribute('data-on', '1');  // → line
+  await page.getByTestId('display-menu').click();
+  await page.getByTestId('chip-mode').selectOption('icon');
+  expect(problems).toEqual([]);
+});

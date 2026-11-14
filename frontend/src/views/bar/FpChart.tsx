@@ -2,11 +2,13 @@
 // bottom, as the profiles), the FP value across. Odd layers red, even blue, following the parity view (the other
 // parity faint when "겹치기"); the Datum of each parity as a vertical line with layers 1…20 shaded; the grade
 // limits A · B · C on both sides of the Datum; the moving average; the selected layer dotted (shared with every
-// screen); a hover tip; a click selects the layer; wheel / drag zoom the layer axis, double click resets.
+// screen); a hover tip; a click selects the layer; wheel / drag zoom the layer axis, Shift-drag zooms the values (W7),
+// double click resets both.
 import { useMemo, useRef, useState } from 'react';
 import type { Parity } from '../../lib/analysisSettings';
 
-export interface FpTrack { v: (number | null)[]; color?: string; faint?: boolean; hollow?: boolean; alt?: boolean; label: string } // alt: own value axis (top)
+export interface FpTrack { v: (number | null)[]; color?: string; faint?: boolean; hollow?: boolean; alt?: boolean; label: string; // alt: own value axis (top)
+  overlay?: boolean; dash?: string; both?: boolean } // W6 overlays: not in the axis span; dash; one line through both parities
 export interface FpLimits { A?: number; B?: number; C?: number }
 
 const ODD = '#C2410C', EVEN = '#1F5FBF';
@@ -36,6 +38,8 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   const svg = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [drag, setDrag] = useState<[number, number] | null>(null);
+  const [hz, setHz] = useState<{ a: number; b: number } | null>(null); // Shift-drag on the value axis (px), then
+  const [vz, setVz] = useState<[number, number] | null>(null); // the value window it set (µm)
   const W = Math.max(120, width), H = Math.max(120, height);
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   const [r0, r1] = range;
@@ -46,14 +50,15 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   // x domain: every drawn value in range, the Datum ± the widest limit
   const [x0, x1] = useMemo(() => {
     let lo = Infinity, hi = -Infinity;
-    tracks.filter((t) => !t.alt).forEach((t) => t.v.forEach((v, i) => { if (v != null && shown(i)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
+    if (vz) return vz;
+    tracks.filter((t) => !t.alt && !t.overlay).forEach((t) => t.v.forEach((v, i) => { if (v != null && shown(i)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
     const lim = limits?.A ?? 0; // the A limit always in view; B · C drawn where they fall inside
     [datum?.odd, datum?.even].forEach((d) => { if (d != null && lim) { lo = Math.min(lo, d - lim); hi = Math.max(hi, d + lim); } });
     if (!Number.isFinite(lo)) return [-1, 1];
     if (xSpan) { const c = (lo + hi) / 2; return [c - xSpan / 2, c + xSpan / 2]; }
     const pad = (hi - lo) * 0.06 || 1;
     return [lo - pad, hi + pad];
-  }, [tracks, limits, datum, r0, r1, xSpan]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tracks, limits, datum, r0, r1, xSpan, vz]); // eslint-disable-line react-hooks/exhaustive-deps
   const xs = (v: number) => PAD.l + ((v - x0) / (x1 - x0)) * iw;
   // W4 "둘 다": the actual coordinate on its own axis (top), the Datum displacement on the main one (bottom)
   const alt = tracks.find((t) => t.alt);
@@ -67,6 +72,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   const xa = (v: number) => PAD.l + ((v - a0) / (a1 - a0)) * iw;
   const ys = (layer: number) => PAD.t + (1 - (layer - r0) / Math.max(1, r1 - r0)) * ih;
   const layerAt = (py: number) => Math.round(r0 + (1 - (py - PAD.t) / ih) * (r1 - r0));
+  const valAt = (px: number) => x0 + ((px - PAD.l) / iw) * (x1 - x0);
   const line = (v: (number | null)[], keep: boolean[], sx = xs) => {
     let d = '', pen = false;
     z.forEach((layer, i) => {
@@ -92,20 +98,25 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   }, [r0, r1]);
   const sel = selected != null ? z[selected] : null;
   return (
-    <div className="fp-chart" data-testid={testid}>
+    <div className="fp-chart" data-testid={testid} data-span={(x1 - x0).toFixed(3)} data-vzoom={vz ? 1 : 0}>
       <svg ref={svg} width={W} height={H} style={{ display: 'block', userSelect: 'none' }}
-        onMouseMove={(e) => { const [, py] = pt(e); setHover(near(py)); if (drag) setDrag([drag[0], py]); }}
-        onMouseLeave={() => { setHover(null); setDrag(null); }}
-        onMouseDown={(e) => { const [, py] = pt(e); setDrag([py, py]); }}
+        onMouseMove={(e) => { const [px, py] = pt(e); setHover(near(py)); if (drag) setDrag([drag[0], py]); if (hz) setHz({ ...hz, b: px }); }}
+        onMouseLeave={() => { setHover(null); setDrag(null); setHz(null); }}
+        onMouseDown={(e) => { const [px, py] = pt(e); if (e.shiftKey) setHz({ a: px, b: px }); else setDrag([py, py]); }}
         onMouseUp={(e) => {
-          const [, py] = pt(e);
+          const [px, py] = pt(e);
+          if (hz) {  // W7 Shift-drag = zoom the values
+            if (Math.abs(hz.a - px) > 6) setVz([valAt(Math.min(hz.a, px)), valAt(Math.max(hz.a, px))]);
+            setHz(null);
+            return;
+          }
           if (drag && Math.abs(drag[0] - py) > 6) {  // drag = zoom the layer range
             const a = layerAt(Math.max(drag[0], py)), b = layerAt(Math.min(drag[0], py));
             if (b - a >= 2) onRange([a, b]);
           } else { const i = near(py); if (i >= 0) onPick(z[i]); } // (from this event: the hover state may lag)
           setDrag(null);
         }}
-        onDoubleClick={() => onRange(null)}
+        onDoubleClick={() => { setVz(null); onRange(null); }}
         onWheel={(e) => {  // wheel = zoom the layer axis around the pointer
           const [, py] = pt(e);
           const c = layerAt(py), f = e.deltaY > 0 ? 1.25 : 0.8;
@@ -135,14 +146,17 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
           t.hollow
             ? <g key={`${k}${p}`}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
               ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={2.2} fill="none" stroke={p === 'odd' ? ODD : EVEN} opacity={0.8} /> : null))}</g>
-            : <path key={`${k}${p}`} data-testid={`fp-line-${p}`} data-alt={t.alt ? 1 : undefined} d={line(t.v, p === 'odd' ? keepOdd : keepEven, t.alt ? xa : xs)} fill="none"
-              stroke={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} strokeDasharray={dashEven && p === 'even' ? '4 3' : undefined}
-              strokeWidth={t.faint ? 1 : 1.4} opacity={faint[p] ? 0.2 : t.faint ? 0.45 : 1} />
+            : t.both && p === 'even' ? null
+            : <path key={`${k}${p}`} data-testid={t.overlay ? 'fp-overlay' : `fp-line-${p}`} data-label={t.overlay ? t.label : undefined} data-alt={t.alt ? 1 : undefined}
+              d={line(t.v, t.both ? z.map(() => true) : p === 'odd' ? keepOdd : keepEven, t.alt ? xa : xs)} fill="none"
+              stroke={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} strokeDasharray={t.dash ?? (dashEven && p === 'even' ? '4 3' : undefined)}
+              strokeWidth={t.faint ? 1 : 1.4} opacity={faint[p] ? 0.2 : t.faint ? 0.45 : 1}>{t.overlay && <title>{t.label}</title>}</path>
         ))))}
-        {maWin && tracks.filter((t) => !t.faint && !t.hollow).slice(0, 1).map((t) => (['odd', 'even'] as const).map((p) => (show[p] ? (
+        {maWin && tracks.filter((t) => !t.faint && !t.hollow && !t.overlay).slice(0, 1).map((t) => (['odd', 'even'] as const).map((p) => (show[p] ? (
           <path key={`ma${p}`} data-testid="fp-ma" d={line(ma(z, t.v, p === 'odd' ? keepOdd : keepEven, maWin), p === 'odd' ? keepOdd : keepEven)}
             fill="none" stroke={p === 'odd' ? '#7C2D12' : '#1E3A8A'} strokeWidth={2} opacity={0.75} />) : null)))}
         {sel != null && sel >= r0 && sel <= r1 && <line data-testid="fp-selected" x1={PAD.l} x2={PAD.l + iw} y1={ys(sel)} y2={ys(sel)} stroke="#1F5FBF" strokeDasharray="3 2" />}
+        {hz && Math.abs(hz.a - hz.b) > 6 && <rect x={Math.min(hz.a, hz.b)} width={Math.abs(hz.a - hz.b)} y={PAD.t} height={ih} fill="rgba(122,79,208,.12)" />}
         {drag && Math.abs(drag[0] - drag[1]) > 6 && <rect x={PAD.l} width={iw} y={Math.min(...drag)} height={Math.abs(drag[0] - drag[1])} fill="rgba(31,95,191,.1)" />}
         <line x1={PAD.l} x2={PAD.l + iw} y1={PAD.t + ih} y2={PAD.t + ih} stroke="#C9CED6" />
         <text x={PAD.l} y={H - 6} fontSize={9} fill="#5B6470">{x0.toFixed(1)}</text>

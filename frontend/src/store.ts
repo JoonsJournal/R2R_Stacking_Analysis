@@ -39,6 +39,10 @@ interface UIState {
   selSeg: SelSeg | null; // ④ T3: the trend segment chosen on the rail or in the table (its layers = the range mode)
   railWide: boolean; // ④ T3 넓게 보기: the trend rail with a name per lane (this browser)
   railWeak: boolean; // ④ T2 option: the weak trends (2 < |t| ≤ 3) drawn faint
+  fpXScale: 'auto' | 'xy' | 'all'; // ④ W7 FP windows' value axis: own · X and Y the same · every open window the same (this browser)
+  fpSpans: Record<string, number>; // ④ W7 each open window's value span (for "열린 창 공통")
+  fpOverlays: { others: boolean; comp: boolean; segs: boolean }; // ④ W6 [표시 ▾] of the FP windows (this browser)
+  fpChipMode: 'icon' | 'cycle'; // ④ W1 the camera chips: 📈 apart | a click cycles off → line → line + window
   comp3d: string[]; // ④ X2 3D 성분 보기: the layer components drawn (empty = 전체, the bar as measured)
   explain: { of: 'event' | 'grade'; layer: number } | null; // ④ X1: an event / grade change point chosen on the rail
   focusCam: string | null; // ④ camera (TL … BR) focused from the cause panel: its 3D pillar line drawn bold
@@ -100,6 +104,10 @@ export const useUI = create<UIState>((set) => ({
   selSeg: null,
   railWide: stored('ui.railWide') === '1',
   railWeak: false,
+  fpXScale: (['auto', 'xy', 'all'].includes(stored('ui.fpXScale') ?? '') ? stored('ui.fpXScale') : 'auto') as 'auto' | 'xy' | 'all',
+  fpSpans: {},
+  fpOverlays: (() => { try { return { others: false, comp: false, segs: false, ...JSON.parse(stored('ui.fpOverlays') ?? '{}') }; } catch { return { others: false, comp: false, segs: false }; } })(),
+  fpChipMode: stored('ui.fpChipMode') === 'cycle' ? 'cycle' : 'icon',
   comp3d: [],
   explain: null,
   focusCam: null,

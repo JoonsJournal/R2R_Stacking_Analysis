@@ -104,6 +104,11 @@ export function DisplayMenu({ hasOff, light, renderer, onGfx, fpCams = [] }: {
               <button type="button" className="btn sm" data-testid="fp-arrange" onClick={arrangeFp}>정렬</button>
             </span>
           )}
+          <label className="small row" style={{ gap: 4 }} title="카메라 칩: 📈 로 창을 따로 열기, 또는 칩을 누를 때마다 꺼짐 → 선 → 선 + 창 (W1)">카메라 칩
+            <select className="select sm" data-testid="chip-mode" value={ui.fpChipMode}
+              onChange={(e) => { const v = e.target.value as 'icon' | 'cycle'; store('ui.fpChipMode', v); ui.set({ fpChipMode: v }); }}>
+              <option value="icon">선 · 📈 창 따로</option><option value="cycle">누를 때마다 순환</option>
+            </select></label>
         </div>
       )}
     </span>
@@ -164,6 +169,14 @@ export function CamPanel({ cams, view }: { cams: Cam[]; view: ViewState | null }
   };
   const drawn = view?.drawn ?? [];
   const fpOpen = useUI((s) => s.fpOpen).filter((w) => !w.pin).map((w) => w.cam); // W1: the chips' chart icons
+  const chipMode = useUI((s) => s.fpChipMode);
+  const click = (c: Cam) => {  // W1 cycle mode: off → line → line + window → off
+    if (chipMode !== 'cycle') { toggle(c.pos); return; }
+    const isOff = off.includes(c.pos), win = fpOpen.includes(c.channel);
+    if (isOff) toggle(c.pos);
+    else if (!win) openFp(c.channel);
+    else { toggleFp(c.channel); toggle(c.pos); }
+  };
   return (
     <div className={`overlay tr cam-panel${open ? ' open' : ''}`} data-testid="cam-panel" data-open={open ? 1 : 0}>
       <button type="button" className="badge cam-toggle" data-testid="cam-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}
@@ -186,12 +199,14 @@ export function CamPanel({ cams, view }: { cams: Cam[]; view: ViewState | null }
                     <button type="button" data-testid="cam-chip" data-pos={c.pos} data-on={off.includes(c.pos) ? 0 : 1}
                       data-drawn={drawn.includes(c.pos) ? 1 : 0}
                       className={`cam-chip${off.includes(c.pos) ? ' off' : ''}`} style={{ borderColor: c.color, color: c.color }}
-                      title={`${c.channel} (${c.pos})${c.off ? ' — 카메라 OFF: 선은 OFF 표시 모드를 따름' : ''} · 눌러서 켜기/끄기`} onClick={() => toggle(c.pos)}>
+                      data-mode={chipMode}
+                      title={`${c.channel} (${c.pos})${c.off ? ' — 카메라 OFF: 선은 OFF 표시 모드를 따름' : ''} · ${chipMode === 'cycle' ? '누를 때마다 꺼짐 → 선 → 선 + 창' : '눌러서 켜기/끄기'}`} onClick={() => click(c)}>
                       {c.channel}{c.off ? ' ✕' : ''}
                     </button>
-                    <button type="button" data-testid="cam-fp" data-cam={c.channel} data-open={fpOpen.includes(c.channel) ? 1 : 0}
+                    {chipMode === 'icon' && <button type="button" data-testid="cam-fp" data-cam={c.channel} data-open={fpOpen.includes(c.channel) ? 1 : 0}
                       className={`cam-fp${fpOpen.includes(c.channel) ? ' on' : ''}`} style={{ color: c.color }} title={`${c.channel} FP 차트 창 열기·닫기 (W1)`}
-                      aria-label={`${c.channel} FP 차트 창`} onClick={() => toggleFp(c.channel)}><span>📈</span></button>
+                      aria-label={`${c.channel} FP 차트 창`} onClick={() => toggleFp(c.channel)}><span>📈</span></button>}
+                    {chipMode === 'cycle' && fpOpen.includes(c.channel) && <span className="cam-fp on" style={{ color: c.color }} aria-hidden>📈</span>}
                   </span>
                 ) : <span key={`e${i}`} className="cam-chip cam-gap" />))}
               </div>
