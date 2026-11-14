@@ -13,6 +13,8 @@ GRADE_k  = 1 (A) if MARGIN_k ≥ A, 2 (B) if ≥ B, 3 (C) if ≥ C, else 4 (D) �
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 DATUM_LAYERS = 20
@@ -51,7 +53,8 @@ def point_rates(fp: np.ndarray, odd: np.ndarray, layer_no: np.ndarray, enable: n
 
 def layer_margin(lp: np.ndarray, wp: np.ndarray) -> np.ndarray:
     """MARGIN per row (time order): cumulative minimum of the smallest point rate."""
-    with np.errstate(all="ignore"):
+    with np.errstate(all="ignore"), warnings.catch_warnings():  # a row without any rate (cameras off): NaN, said once by the screens
+        warnings.simplefilter("ignore", RuntimeWarning)
         m = np.nanmin(np.concatenate([lp, wp], axis=1), axis=1)
     m = np.where(np.isfinite(m), m, np.inf)
     out = np.minimum.accumulate(m)

@@ -205,3 +205,29 @@ def test_screens_of_another_dataset_stay_fast_while_a_day_loads(day):
     print(f"\nduring a day load: {len(took)} requests, median {took[len(took) // 2][0]:.3f} s, max {took[-1][0]:.3f} s"
           f" (slowest: {', '.join(f'{u} {t:.2f}' for t, u in took[-3:])})")
     assert took and took[-1][0] <= 1.0
+
+
+def test_rc4_screens_stay_within_half_of_the_limits(day):
+    """rc4 bundles 4 ~ 15 on the company-scale day, a fresh server: ③ FP 연속 차트 (2 rolls) · Datum 추세 · 반복 층,
+    ② 설비 비교 and one equipment's diagnosis, ④ the result bundle · context · conclusion · an index chain — each
+    within half of its screen limit (③ 1.5 s, ② 2 s, ④ 1 s; approval #4)."""
+    from urllib.parse import quote
+    with _fresh() as c:
+        eq, prod, rolls = _two_rolls(c, day)
+        rq = f"product={prod}&rolls={quote(','.join(rolls))}&dataset={day}"
+        t_run, run = _t(c, f"/equipments/{eq}/fp-run?{rq}&max_points=3200")
+        t_dt, _ = _t(c, f"/equipments/{eq}/datum-trend?{rq}")
+        t_rec, _ = _t(c, f"/equipments/{eq}/recurring?{rq}")
+        t_cmp, cmp = _t(c, f"/compare?dataset={day}")
+        t_diag, _ = _t(c, f"/compare/equip/{eq}?dataset={day}")
+        uid = run["bars"][0]["uid"]
+        u = quote(uid, safe="")
+        t0 = time.perf_counter()
+        for p in (f"/bars/u/{u}/results", f"/bars/u/{u}/context", f"/bars/u/{u}/conclusion", f"/bars/u/{u}/chain?of=index&index=tilt"):
+            _t(c, f"{p}{'&' if '?' in p else '?'}dataset={day}")
+        t_bar = time.perf_counter() - t0
+    print(f"\nrc4 ③ fp-run {t_run:.3f} s ({len(run['bars'])} bars, {run['x']} columns) · datum-trend {t_dt:.3f} s · recurring {t_rec:.3f} s · "
+          f"② compare {t_cmp:.3f} s ({cmp.get('n_equipments')} equipments) · diagnosis {t_diag:.3f} s · ④ results+context+conclusion+chain {t_bar:.3f} s")
+    assert t_run <= 0.75 and t_dt <= 0.75 and t_rec <= 0.5
+    assert t_cmp <= 1.0 and t_diag <= 0.5
+    assert t_bar <= 0.5
