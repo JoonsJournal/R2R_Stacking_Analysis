@@ -16,6 +16,11 @@ const DB_PW = (() => {
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
+  // O10 (rc4): the full check runs pytest's DB loads and the e2e servers on one PC — a locator waits up to 10 s (5 s
+  // timed out now and then under that load), and a test that fails once is run once more and reported "flaky"
+  // (never hidden: the list shows it; a second failure fails the run)
+  expect: { timeout: 10_000 },
+  retries: 1,
   fullyParallel: false,
   workers: 1,
   reporter: 'list',
