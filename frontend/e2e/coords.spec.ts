@@ -68,8 +68,9 @@ test('the profile columns follow the mode buttons: titles, the overlay box only 
   await expect(tx).toContainText('t_x (MD)');
   await expect(tx).not.toContainText('실제 좌표');
   await expect(page.getByTestId('abs-trace')).toHaveCount(0);
-  await expect(page.getByTestId('profile-s')).toContainText('간격 변화 Δ̄ (층값, µm) · Datum 기준');
-  await expect(page.getByTestId('profile-theta')).toContainText('회전 변위 (µm) · Datum 기준');
+  await expect(page.getByTestId('profile-s')).toContainText('간격 Δ̄ µm · Datum');  // short names (fix 7), the full one on hover
+  await expect(page.getByTestId('profile-s').getByTestId('profile-title')).toHaveAttribute('title', /간격 변화 Δ̄ \(층값, µm\) · Datum 기준/);
+  await expect(page.getByTestId('profile-theta')).toContainText('회전 µm · Datum');
   await expect(page.getByTestId('profile-margin')).toHaveCount(0); // a file bar: no margin-rate column (A1 = DB bars)
   await expect(page.getByTestId('profile-s').getByTestId('profile-sub')).toHaveAttribute('title', 'Datum 기준(모드 무관)');
   await expect(page.getByTestId('profile-datum-note')).toHaveText('배율·회전 = Datum 기준(모드 무관)');

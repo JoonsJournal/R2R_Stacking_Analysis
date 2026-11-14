@@ -41,6 +41,7 @@ interface UIState {
   railWeak: boolean; // ④ T2 option: the weak trends (2 < |t| ≤ 3) drawn faint
   railSpike: boolean; // ④ T3 option: the spikes (튐) on the rail and the [ ] stops
   railHide: string[]; // ④ T3 option: lanes switched off (metrics)
+  fpMark: 'dot' | 'line'; // ④ FP windows: the values as points (default) or a thin line (this browser)
   fpXScale: 'auto' | 'xy' | 'all'; // ④ W7 FP windows' value axis: own · X and Y the same · every open window the same (this browser)
   fpSpans: Record<string, number>; // ④ W7 each open window's value span (for "열린 창 공통")
   fpOverlays: { others: boolean; comp: boolean; segs: boolean }; // ④ W6 [표시 ▾] of the FP windows (this browser)
@@ -108,6 +109,7 @@ export const useUI = create<UIState>((set) => ({
   railWeak: false,
   railSpike: true,
   railHide: [],
+  fpMark: stored('ui.fpMark') === 'line' ? 'line' : 'dot',
   fpXScale: (['auto', 'xy', 'all'].includes(stored('ui.fpXScale') ?? '') ? stored('ui.fpXScale') : 'auto') as 'auto' | 'xy' | 'all',
   fpSpans: {},
   fpOverlays: (() => { try { return { others: false, comp: false, segs: false, ...JSON.parse(stored('ui.fpOverlays') ?? '{}') }; } catch { return { others: false, comp: false, segs: false }; } })(),

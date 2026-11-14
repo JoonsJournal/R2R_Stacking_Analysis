@@ -54,7 +54,7 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
   const y1 = yMap?.y1 ?? height - 12, yN = yMap?.yN ?? 14;
   const yOf = (layer: number) => (n > 1 ? y1 + ((layer - z[0]) / (z[n - 1] - z[0] || 1)) * (yN - y1) : y1);
   const go = (layer: number) => { const i = z.indexOf(layer); if (i >= 0) set({ selectedLayer: i }); };
-  const laneX = (i: number) => (wide ? 22 + i * 34 : 12 + i * 10);
+  const laneX = (i: number) => (wide ? 22 + i * 34 : 12 + i * 12); // 12 px apart: the heads (two lines) do not touch
   const gradeX = W - GRADE_W - 2;
   const laneOf = (metric: string) => LANES.findIndex((l) => l.metric === metric);
   const focus = card ? CARD_LANES[card] ?? null : null;
@@ -107,7 +107,7 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
     }
     return out;
   }, [detail, n, y1, yN]); // eslint-disable-line react-hooks/exhaustive-deps
-  const nSeg = segments.filter((s) => segStyle(s, weak)).length;
+  const nSeg = segments.filter((s) => { const st = segStyle(s, weak); return st && !st.hidden; }).length;
   return (
     <svg width={W} height={height} className="event-rail" data-testid="event-rail" data-on={on ? 1 : 0} data-events={nEvents}
       data-segments={nSeg} data-wide={wide ? 1 : 0} role="img" aria-label="추세 띠 — 지표별 추세 구간, 사건, 등급"
@@ -116,9 +116,10 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
       <g data-testid="rail-head" style={{ cursor: 'pointer' }} onClick={() => { const v = !wide; keep('ui.railWide', v ? '1' : null); set({ railWide: v }); }}>
         <rect x={0} y={0} width={W} height={Math.max(10, Math.min(y1, yN) - 2)} fill="transparent" />
         {on && LANES.map((l, i) => (
-          <text key={l.metric} x={laneX(i)} y={HEAD + 8} fontSize={wide ? 9 : 8} textAnchor="middle" fill={dimmed(l.metric) ? '#B8BEC7' : '#5B6470'}>
+          <text key={l.metric} x={laneX(i)} y={HEAD + 10} fontSize={wide ? 10 : 11} fontWeight={600} textAnchor="middle" fill={dimmed(l.metric) ? '#B8BEC7' : '#3D4550'} data-testid="rail-head-lane">
             <title>{Lko(l.metric)}</title>
-            {wide ? Lko(l.metric).slice(0, 6) : l.head}{!wide && l.sub ? <tspan fontSize={6} dy={2}>{l.sub}</tspan> : null}
+            {wide ? Lko(l.metric).slice(0, 6) : l.head}
+            {!wide && l.sub ? <tspan x={laneX(i)} dy={9} fontSize={8} fontWeight={400}>{l.sub}</tspan> : null}
           </text>
         ))}
       </g>
@@ -141,7 +142,7 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
         const chosen = sameSeg(selSeg, s);
         const op = st.opacity * (dimmed(s.metric, s) && !chosen ? 0.25 : 1);
         return (
-          <g key={j} data-testid="rail-seg" data-metric={s.metric} data-class={s.class} data-k0={s.k_start} data-k1={s.k_end} data-chosen={chosen ? 1 : 0}
+          <g key={j} data-testid={st.hidden ? 'rail-seg-hidden' : 'rail-seg'} data-metric={s.metric} data-class={s.class} data-k0={s.k_start} data-k1={s.k_end} data-chosen={chosen ? 1 : 0}
             style={{ cursor: 'pointer' }} opacity={op} onMouseEnter={() => setHover(s)} onMouseLeave={() => setHover(null)}
             onClick={(e) => { e.stopPropagation(); if (chosen) letGo(); else pick(s); }}>
             <title>{segTitle(s)}</title>

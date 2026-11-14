@@ -19,11 +19,24 @@ test('a window per camera: open, move, size, front, Esc / ✕, kept place, pin, 
   const win = page.getByTestId('fp-window');
   await expect(win).toHaveCount(1);
   const cam = await win.getAttribute('data-cam');
+  // fix 1: the first place is over the 3D, never over the right panel
+  const w0 = (await win.boundingBox())!, a3 = (await page.getByTestId('bar-3d').boundingBox())!;
+  expect(w0.x + w0.width).toBeLessThanOrEqual(a3.x + a3.width + 1);
   await expect(icons.first()).toHaveAttribute('data-open', '1');
   await expect(win.getByTestId('fp-chart-x')).toBeVisible();
   await expect(win.getByTestId('fp-chart-y')).toBeVisible();
+  // points + the moving average by default; A · B · C on the limits, the axis name, the top layer
+  await expect(win.getByTestId('fp-dots-odd').first()).toBeVisible();
+  await expect(win.getByTestId('fp-ma').first()).toHaveAttribute('stroke-width', '2');
+  await expect(win.getByTestId('fp-axis-name').first()).toHaveText('층');
+  if (await win.getByTestId('fp-limit').count()) await expect(win.getByTestId('fp-limit-label').first()).toHaveText(/[ABC]/);
+  await win.getByTestId('fp-show').locator('summary').click();
+  await win.getByTestId('fp-mark-line').click();
   await expect(win.getByTestId('fp-line-odd').first()).toBeVisible();
+  await expect(win.getByTestId('fp-line-odd').first()).toHaveAttribute('stroke-width', '1');
   await expect(win.getByTestId('fp-line-even').first()).toBeVisible();
+  await win.getByTestId('fp-mark-dot').click();
+  await win.getByTestId('fp-show').locator('summary').click();
   await expect(win.getByTestId('fp-selected')).toHaveCount(2); // layer 30 selected on ④ (a line in each chart)
   // move by the title, size by the corner
   const b0 = (await win.boundingBox())!;
@@ -42,7 +55,9 @@ test('a window per camera: open, move, size, front, Esc / ✕, kept place, pin, 
   // the place is kept after a reload (this browser)
   await page.reload();
   await expect(page.getByTestId('bar-pos')).toBeVisible();
-  await page.getByTestId('cam-fp').first().click(); // (the camera panel stays open: this browser)
+  await expect(page.getByTestId('cam-panel')).toHaveAttribute('data-open', '0'); // fix 23: a bar opens with the camera menu closed
+  await page.getByTestId('cam-toggle').click();
+  await page.getByTestId('cam-fp').first().click();
   const b3 = (await page.getByTestId('fp-window').boundingBox())!;
   expect(Math.abs(b3.x - b2.x)).toBeLessThan(2);
   // 📌 keeps it on this bar when ④ moves on; a second window of the camera follows ④
@@ -52,7 +67,8 @@ test('a window per camera: open, move, size, front, Esc / ✕, kept place, pin, 
   await expect(page.getByTestId('bar-pos')).toContainText('2/');
   await expect(page.getByTestId('fp-window')).toHaveCount(1);
   await expect(page.getByTestId('fp-window')).toContainText('📌 Bar1');
-  await page.getByTestId('cam-fp').first().dispatchEvent('click'); // (the pinned window may cover the chip)
+  await page.getByTestId('cam-toggle').dispatchEvent('click'); // (closed on the next bar; the pinned window may cover the chip)
+  await page.getByTestId('cam-fp').first().dispatchEvent('click');
   await expect(page.getByTestId('fp-window')).toHaveCount(2);
   // Esc closes the focused one, ✕ the other
   await page.getByTestId('fp-window').last().click({ position: { x: 30, y: 60 } });

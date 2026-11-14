@@ -55,7 +55,7 @@ export function decisiveMarks(dec: DecisiveLayer[] | null | undefined): Mark[] {
   (dec ?? []).forEach((d) => by.set(d.layer, [...(by.get(d.layer) ?? []), d]));
   return [...by.entries()].map(([layer, ds]) => ({
     kind: 'decisive' as const, layer, color: MARK_STYLE.decisive.color, testid: 'rail-decisive', data: { layer },
-    title: `${layer}층 결정 층 · ${ds.map((d) => `${DECISIVE_KO[d.kind] ?? d.kind}${d.side ? ` ${d.side}` : ''}${d.drop_pp ? ` −${fmt(d.drop_pp, 1)} %p` : ''}`).join(' · ')}`,
+    title: `${ds.map((d) => `${DECISIVE_KO[d.kind] ?? d.kind}${d.side ? ` ${d.side}` : ''} 층 ${layer}${d.drop_pp ? ` −${fmt(d.drop_pp, 1)} %p` : ''}`).join(' · ')} — 결정 층 ◆`,
   }));
 }
 

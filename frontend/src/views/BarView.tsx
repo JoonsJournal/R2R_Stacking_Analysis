@@ -48,7 +48,7 @@ import { openFp } from '../lib/fpWindows';
 import { FpAll } from './bar/FpAll';
 import { EventRail, RailOptions } from './bar/EventRail';
 import { eventLayers } from '../lib/events';
-import { decisiveMarks, eventMarks, stopLayers } from '../lib/marks';
+import { decisiveMarks, eventMarks, MARK_STYLE, stopLayers } from '../lib/marks';
 import ScaleControl from './bar/ScaleControl';
 
 /** 색 options; s̄ and θ are their moving average (#12: "(n층 이동평균)", the profiles and ③ show layer values). */
@@ -392,7 +392,7 @@ export default function BarView() {
                   )}
                   {ui.gfx === 'auto' && light && <span className="badge" data-testid="gfx-auto">경량 (자동)</span>}
                 </BadgeRow>
-                <CamPanel cams={cams} view={view} />
+                <CamPanel cams={cams} view={view} uid={detail.uid} />
                 <div className="overlay bl" data-testid="legend"><Legend spec={colorSpec} /></div>
                 {hoverXY && hover != null && hover < n && (
                   <div className="tooltip" style={{ left: hoverXY[0], top: hoverXY[1] }}>
@@ -415,8 +415,11 @@ export default function BarView() {
               <LayerControl L={L} vis={vis} parity={ui.parity}
                 ticks={ui.showAnalysis ? stopLayers([...eventMarks(segs), ...decisiveMarks(dec)]) : []} />  {/* K6: the same stops as the rail */}
               <button type="button" className={`btn sm${ui.showAnalysis ? ' on' : ''}`} data-testid="analysis-toggle" aria-pressed={ui.showAnalysis}
-                title="사건 띠의 사건 점(● 꺾임 ■ 계단 · 튐)과 프로파일의 구간 적합선 — [ ] 로 이전·다음 사건"
-                onClick={() => ui.set({ showAnalysis: !ui.showAnalysis })}>분석 표시{segs ? ` (사건 ${eventLayers(segs).length})` : ''}</button>
+                title="사건 띠의 사건 점(● 꺾임 ■ 계단 · 튐), 결정 층 ◆ 과 프로파일의 구간 적합선 — [ ] 로 이전·다음 사건·결정 층"
+                onClick={() => ui.set({ showAnalysis: !ui.showAnalysis })}>분석 표시{segs ? ` (사건 ${eventLayers(segs).length}${dec ? ` · 결정 층 ${new Set(dec.map((d) => d.layer)).size}` : ''})` : ''}</button>
+              {ui.showAnalysis && dec && dec.length > 0 && (
+                <span className="small muted" data-testid="decisive-legend" title="MARGIN 갱신 층 · 교집합 변을 만든 층 · 경사·휨 영향 상위 층 — 띠 왼쪽 ◆ 에 마우스를 올리면 종류와 층">
+                  <span style={{ color: MARK_STYLE.decisive.color }}>◆</span> 결정 층</span>)}
               {ui.showAnalysis && <RailOptions />}
               <MaInput />
               <ScaleControl thickness={detail.nominal.layer_thickness_um} />

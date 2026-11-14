@@ -7,7 +7,7 @@ import { Children, type ReactNode, useEffect, useLayoutEffect, useRef, useState 
 import { type Cam, type CamMode, chipLayout } from '../../lib/cameraLines';
 import { OFF_MODES, OFF_TIP } from '../../lib/camoff';
 import { arrangeFp, closeAllFp, openFp, toggleFp } from '../../lib/fpWindows';
-import { store, stored } from '../../lib/nav';
+import { store } from '../../lib/nav';
 import { useUI, type ViewPreset } from '../../store';
 import type { ViewState } from './Bar3D';
 
@@ -155,12 +155,12 @@ export function BadgeRow({ children }: { children: ReactNode }) {
 const MODE_LABEL: Record<CamMode, string> = { front: '앞쪽만', all: '모두', none: '없음' };
 
 /** Camera lines: collapsed by default (this browser remembers it open); chips laid out like the equipment's cameras. */
-export function CamPanel({ cams, view }: { cams: Cam[]; view: ViewState | null }) {
+export function CamPanel({ cams, view, uid }: { cams: Cam[]; view: ViewState | null; uid?: string }) {
   const mode = useUI((s) => s.fpMode);
   const offPos = useUI((s) => s.fpOff);
   const set = useUI((s) => s.set);
-  const [open, setOpen] = useState(() => stored('ui.campanel') === '1');
-  useEffect(() => { store('ui.campanel', open ? '1' : '0'); }, [open]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [uid]); // fix 23: another bar opens with the camera menu closed
   const off = offPos ? offPos.split(',') : [];
   const on = cams.filter((c) => !off.includes(c.pos)).length;
   const toggle = (pos: string) => {

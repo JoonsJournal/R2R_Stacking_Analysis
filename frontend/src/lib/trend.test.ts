@@ -14,7 +14,7 @@ describe('trend rail (T2 · T3 · T5)', () => {
     expect(a.width).toBeCloseTo(2.5 + 3 * 0.25);
     expect(b.width).toBe(5.5);
     expect(segStyle(seg('scale', 1, 50, 'down', -1), false)!.color).not.toBe(a.color);
-    expect(segStyle(seg('tilt_md', 1, 50, 'weak_up'), false)).toBeNull();
+    expect(segStyle(seg('tilt_md', 1, 50, 'weak_up'), false)).toMatchObject({ hidden: true, width: 1 }); // a thin grey line, no gap
     expect(segStyle(seg('tilt_md', 1, 50, 'weak_up'), true)!.opacity).toBeLessThan(1);
     expect(segStyle(seg('jitter', 1, 50, 'jitter_up'), false)).toMatchObject({ width: 5, dash: '3 2' });
   });

@@ -3,7 +3,8 @@
 // parity faint when "겹치기"); the Datum of each parity as a vertical line with layers 1…20 shaded; the grade
 // limits A · B · C on both sides of the Datum; the moving average; the selected layer dotted (shared with every
 // screen); a hover tip; a click selects the layer; wheel / drag zoom the layer axis, Shift-drag zooms the values (W7),
-// double click resets both.
+// double click resets both. The values as points (default) or a thin faint line, the moving average 2 px on top;
+// A · B · C at the top of the limit lines, the layer axis named with the top layer, 0 when the values are relative.
 import { useMemo, useRef, useState } from 'react';
 import type { Parity } from '../../lib/analysisSettings';
 
@@ -26,7 +27,7 @@ function ma(z: number[], v: (number | null)[], keep: boolean[], w: number): (num
   return out;
 }
 
-export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, selected, range, maWin, onPick, onRange, width, height, info, testid, dashEven = false, onTitle, xSpan }: {
+export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, selected, range, maWin, onPick, onRange, width, height, info, testid, dashEven = false, onTitle, xSpan, mark = 'line', zero = false }: {
   title: string; z: number[]; odd: boolean[]; tracks: FpTrack[]; datum: { odd: number | null; even: number | null } | null;
   limits: FpLimits | null; parity: Parity; ghost: boolean; selected: number | null; range: [number, number];
   maWin: number | null; onPick: (layer: number) => void; onRange: (r: [number, number] | null) => void;
@@ -34,6 +35,8 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   dashEven?: boolean; // W8: parity by line style (odd solid, even dashed), colour by the track (MD / CD)
   onTitle?: () => void; // W8: the column title opens the camera's window
   xSpan?: number; // W8: a value span shared by the columns (centre per column)
+  mark?: 'line' | 'dot'; // the main values: a thin faint line or points
+  zero?: boolean; // the 0 line (relative values)
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -131,6 +134,10 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
           <g key={t}><line x1={PAD.l - 3} x2={PAD.l} y1={ys(t)} y2={ys(t)} stroke="#9AA3AF" />
             <text x={PAD.l - 5} y={ys(t) + 3} fontSize={9} textAnchor="end" fill="#5B6470">{t}</text></g>
         ))}
+        <text x={4} y={PAD.t - 6} fontSize={9} fill="#5B6470" data-testid="fp-axis-name">층</text>
+        {z.length > 0 && z[z.length - 1] >= r0 && z[z.length - 1] <= r1 && !ticks.includes(z[z.length - 1]) && (
+          <text x={PAD.l - 5} y={ys(z[z.length - 1]) + 3} fontSize={9} fontWeight={700} textAnchor="end" fill="#1C1F24" data-testid="fp-top-layer">{z[z.length - 1]}</text>)}
+        {zero && x0 < 0 && x1 > 0 && <line data-testid="fp-zero" x1={xs(0)} x2={xs(0)} y1={PAD.t} y2={PAD.t + ih} stroke="#8A93A0" strokeWidth={1} />}
         {/* grade limits around each parity's Datum, and the Datum lines */}
         {datum && (['odd', 'even'] as const).map((p) => (datum[p] == null || !show[p] ? null : (
           <g key={p} data-testid={`fp-datum-${p}`}>
@@ -140,6 +147,11 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
                 y1={PAD.t} y2={PAD.t + ih} stroke={g === 'A' ? '#2E7D32' : g === 'B' ? '#B7791F' : '#C53030'} strokeDasharray="2 3" opacity={p === 'odd' ? 0.8 : 0.45}>
                 <title>{`${g} 한계 (${p === 'odd' ? '홀' : '짝'} Datum ± ${(limits[g] as number).toFixed(2)} µm)`}</title></line>
             ))))}
+            {limits && (p === 'odd' || !show.odd) && (['A', 'B', 'C'] as const).map((g) => (limits[g] == null ? null : [-1, 1].map((s) => {
+              const x = xs((datum[p] as number) + s * (limits[g] as number));
+              return x < PAD.l || x > PAD.l + iw ? null : <text key={`t${g}${s}`} data-testid="fp-limit-label" x={x} y={PAD.t - 2} fontSize={8} fontWeight={700} textAnchor="middle"
+                fill={g === 'A' ? '#2E7D32' : g === 'B' ? '#B7791F' : '#C53030'}>{g}</text>;
+            })))}
           </g>
         )))}
         {tracks.map((t, k) => (['odd', 'even'] as const).map((p) => (!show[p] && !faint[p] ? null : (
@@ -147,14 +159,17 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
             ? <g key={`${k}${p}`}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
               ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={2.2} fill="none" stroke={p === 'odd' ? ODD : EVEN} opacity={0.8} /> : null))}</g>
             : t.both && p === 'even' ? null
+            : mark === 'dot' && !t.overlay && !t.alt && !t.faint
+              ? <g key={`${k}${p}`} data-testid={`fp-dots-${p}`} opacity={faint[p] ? 0.2 : 0.55}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
+                ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={1.5} fill={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} /> : null))}</g>
             : <path key={`${k}${p}`} data-testid={t.overlay ? 'fp-overlay' : `fp-line-${p}`} data-label={t.overlay ? t.label : undefined} data-alt={t.alt ? 1 : undefined}
               d={line(t.v, t.both ? z.map(() => true) : p === 'odd' ? keepOdd : keepEven, t.alt ? xa : xs)} fill="none"
               stroke={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} strokeDasharray={t.dash ?? (dashEven && p === 'even' ? '4 3' : undefined)}
-              strokeWidth={t.faint ? 1 : 1.4} opacity={faint[p] ? 0.2 : t.faint ? 0.45 : 1}>{t.overlay && <title>{t.label}</title>}</path>
+              strokeWidth={1} opacity={faint[p] ? 0.2 : t.faint || !t.overlay ? 0.45 : 1}>{t.overlay && <title>{t.label}</title>}</path>
         ))))}
         {maWin && tracks.filter((t) => !t.faint && !t.hollow && !t.overlay).slice(0, 1).map((t) => (['odd', 'even'] as const).map((p) => (show[p] ? (
           <path key={`ma${p}`} data-testid="fp-ma" d={line(ma(z, t.v, p === 'odd' ? keepOdd : keepEven, maWin), p === 'odd' ? keepOdd : keepEven)}
-            fill="none" stroke={p === 'odd' ? '#7C2D12' : '#1E3A8A'} strokeWidth={2} opacity={0.75} />) : null)))}
+            fill="none" stroke={p === 'odd' ? '#7C2D12' : '#1E3A8A'} strokeWidth={2} opacity={1} />) : null)))}
         {sel != null && sel >= r0 && sel <= r1 && <line data-testid="fp-selected" x1={PAD.l} x2={PAD.l + iw} y1={ys(sel)} y2={ys(sel)} stroke="#1F5FBF" strokeDasharray="3 2" />}
         {hz && Math.abs(hz.a - hz.b) > 6 && <rect x={Math.min(hz.a, hz.b)} width={Math.abs(hz.a - hz.b)} y={PAD.t} height={ih} fill="rgba(122,79,208,.12)" />}
         {drag && Math.abs(drag[0] - drag[1]) > 6 && <rect x={PAD.l} width={iw} y={Math.min(...drag)} height={Math.abs(drag[0] - drag[1])} fill="rgba(31,95,191,.1)" />}

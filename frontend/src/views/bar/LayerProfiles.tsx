@@ -52,6 +52,9 @@ function domain(series: Series[], zero = true): [number, number] {
   return [lo - pad, hi + pad];
 }
 
+/** Fix 7: the short column names (the full name on hover) — the heads never cut. */
+const SHORT: Record<string, string> = { s: '간격 Δ̄ µm', theta: '회전 µm', margin: '마진율 %' };
+
 export default function LayerProfiles({ detail, yMap, onHeight, shown = null, ghost = false, segs = null }: {
   detail: BarDetail; yMap: LayerYMap | null; onHeight?: (h: number) => void;
   segs?: BarSegments | null; // B3 [분석 표시]: the trend segments' fit lines and their change labels (Datum coordinates)
@@ -342,8 +345,8 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
     <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined} data-seg-lines={c.segLines ? 1 : undefined} data-back-line={c.backLine ? 1 : undefined} data-chosen-seg={c.chosen ? 1 : undefined}
       data-marks={c.marks ? c.marks.map((m) => `${L.layer_idx[m.i]}${m.label}`).join(',') : undefined}>
       <div className="lp-head" style={{ height: head }}>
-        <b title={c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}>{c.title}</b>
-        {c.sub ? <span className="muted small" data-testid="profile-sub" title={DATUM_ONLY}> · Datum 기준</span> : <span className="muted"> {c.unit}</span>}
+        <b className="lp-title" data-testid="profile-title" title={`${c.title}${c.sub ? ' · Datum 기준' : ''} — ${c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}`}>{SHORT[c.key] ?? c.title}</b>
+        {c.sub ? <span className="muted small" data-testid="profile-sub" title={DATUM_ONLY}> · Datum</span> : SHORT[c.key] ? null : <span className="muted"> {c.unit}</span>}
         {c.ownNote && <span className="muted small"> · {c.ownNote}</span>}
         <div className="small" style={{ color: show === k ? '#174A97' : '#1C1F24' }}>{show != null && show < n ? `${L.layer_idx[show]}층 ${c.at(show)}` : ' '}</div>
       </div>

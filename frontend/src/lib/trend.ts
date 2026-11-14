@@ -22,10 +22,11 @@ export const TREND_UP = '#C2410C', TREND_DOWN = '#1F5FBF', TREND_FLAT = '#9AA3AF
 /** An index card (B9 storyIndex) → the lanes it is read from. */
 export const CARD_LANES: Record<string, string[]> = { tilt: ['tilt_md', 'tilt_cd'], scale: ['scale'], twist: ['twist'], zigzag: ['zigzag'] };
 
-export interface SegStyle { color: string; width: number; dash: string | null; opacity: number; caps: boolean }
+export interface SegStyle { color: string; width: number; dash: string | null; opacity: number; caps: boolean; hidden?: boolean }
 
 /** T2: flat grey 1.5 px; up red / down blue 2.5 + 3 × min(1, |slope| ÷ (floor × 4)); jitter up grey dashed 5 px;
- *  weak trends only when asked (faint). null = not drawn. */
+ *  weak trends faint when asked, else a thin grey line (hidden: the lane goes on without a gap). null = not drawn. */
+const HIDDEN: SegStyle = { color: TREND_FLAT, width: 1, dash: null, opacity: 0.7, caps: false, hidden: true };
 export function segStyle(s: TrendSegment, weak: boolean): SegStyle | null {
   const w = 2.5 + 3 * Math.min(1, Math.abs(s.slope_um_per_100) / ((FLOOR[s.metric] ?? 0.5) * 4));
   switch (s.class) {
@@ -33,8 +34,8 @@ export function segStyle(s: TrendSegment, weak: boolean): SegStyle | null {
     case 'up': return { color: TREND_UP, width: w, dash: null, opacity: 1, caps: true };
     case 'down': return { color: TREND_DOWN, width: w, dash: null, opacity: 1, caps: true };
     case 'jitter_up': return { color: TREND_FLAT, width: 5, dash: '3 2', opacity: 1, caps: true };
-    case 'weak_up': return weak ? { color: TREND_UP, width: w, dash: null, opacity: 0.4, caps: true } : null;
-    case 'weak_down': return weak ? { color: TREND_DOWN, width: w, dash: null, opacity: 0.4, caps: true } : null;
+    case 'weak_up': return weak ? { color: TREND_UP, width: w, dash: null, opacity: 0.4, caps: true } : HIDDEN;
+    case 'weak_down': return weak ? { color: TREND_DOWN, width: w, dash: null, opacity: 0.4, caps: true } : HIDDEN;
     default: return null;
   }
 }

@@ -215,7 +215,7 @@ test('④ margin-rate column (PLAN A1 · A2): MARGIN = the DB value, the grade d
     const api = await (await request.get(`/api/bar?dataset=${ds}&uid=${encodeURIComponent(six.uid)}`)).json();
     await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}`);
     const col = page.getByTestId('profile-margin');
-    await expect(col).toContainText('마진율 (%)');
+    await expect(col).toContainText('마진율 %');
     // the expected drops: the layer grade (DB first, else ours) changes from the layer below
     const g = api.layers.layer_idx.map((_: number, i: number) => {
       const db = Number(api.layers.grade?.[i]);

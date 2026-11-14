@@ -94,8 +94,8 @@ test('camera lines: collapsed button, 앞쪽만 follows the view, 모두 / 없�
   await expect(page).toHaveURL(/hidden=0/);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('display-popover')).toHaveCount(0);
-  await page.reload(); // this browser keeps the panel open
-  await expect(panel).toHaveAttribute('data-open', '1');
+  await page.reload(); // fix 23: a bar (re)opens with the camera menu closed; the camera choices stay
+  await expect(panel).toHaveAttribute('data-open', '0');
 });
 
 test('DB 4 / 5 / 6 cameras: chips like the equipment, the OFF camera marked ✕, front cameras per face', async ({ page, request }) => {

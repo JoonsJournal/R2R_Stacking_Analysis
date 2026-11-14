@@ -30,6 +30,8 @@ export function FpWindows({ detail }: { detail: BarDetail }) {
   return <>{wins.map((w) => <FpWindow key={`${w.cam}~${w.pin?.uid ?? ''}`} win={w} detail={detail} n={wins.length} />)}</>;
 }
 
+const FP_MA = 21; // the window's moving average when ④'s is off (layers)
+
 function FpWindow({ win, detail, n }: { win: FpWin; detail: BarDetail; n: number }) {
   const ui = useUI();
   const uid = win.pin?.uid ?? detail.uid;
@@ -42,7 +44,9 @@ function FpWindow({ win, detail, n }: { win: FpWin; detail: BarDetail; n: number
   const [rect, setRect] = useState<Rect>(() => loadRect(win.cam) ?? { x: 80, y: 120, w: 420, h: 360 });
   useLayoutEffect(() => {  // W2 automatic place (unless moved by the viewer)
     if (loadRect(win.cam)) return;
-    const area = (document.querySelector('main.main') as HTMLElement | null)?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+    // over the 3D (fix 1): never on the right panel (MARGIN · GRADE · index cards)
+    const area = (document.querySelector('[data-testid="bar-3d"]') as HTMLElement | null)?.getBoundingClientRect()
+      ?? (document.querySelector('main.main') as HTMLElement | null)?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
     const pt = detail.cams?.points.find((p) => p.channel === win.cam);
     setRect(clampRect(autoRect(pt?.corner ?? 'mid', n, area, pt?.design_xy?.[0] ?? 0)));
   }, [n, arrange]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -198,7 +202,11 @@ function FpWindow({ win, detail, n }: { win: FpWin; detail: BarDetail; n: number
               <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="fp-ov-others" checked={ov.others} onChange={(e) => setOv('others', e.target.checked)} /> 다른 카메라 (옅게)</label>
               <label className="row small" style={{ gap: 4 }} title="모서리 카메라만 — 층 분해의 적합값, 실제와의 차이 = 국부"><input type="checkbox" data-testid="fp-ov-comp" checked={ov.comp} onChange={(e) => setOv('comp', e.target.checked)} /> 층 성분으로 설명되는 부분</label>
               <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="fp-ov-segs" checked={ov.segs} onChange={(e) => setOv('segs', e.target.checked)} /> 추세 구간 적합선</label>
-              <span className="small muted">Shift+끌기 = 값 확대 · 두 번 클릭 = 처음으로</span>
+              <span className="seg" role="group" aria-label="값 표시">
+                {(['dot', 'line'] as const).map((m) => <button key={m} type="button" className={ui.fpMark === m ? 'on' : ''} data-testid={`fp-mark-${m}`}
+                  onClick={() => { keep('ui.fpMark', m === 'dot' ? null : m); ui.set({ fpMark: m }); }}>{m === 'dot' ? '점' : '선'}</button>)}
+              </span>
+              <span className="small muted">점(또는 1 px 선) + 이동평균 {ui.ma || FP_MA}층 · Shift+끌기 = 값 확대 · 두 번 클릭 = 처음으로</span>
             </div>
           </details>
       </div>
@@ -208,8 +216,8 @@ function FpWindow({ win, detail, n }: { win: FpWin; detail: BarDetail; n: number
           {(['x', 'y'] as const).map((axis, k) => (
             <FpChart key={axis} testid={`fp-chart-${axis}`} title={axis === 'x' ? `X · MD (${win.cam}_DX)` : `Y · CD (${win.cam}_DY)`}
               z={z} odd={odd} tracks={tracks(axis)} datum={datumOf(k as 0 | 1)} limits={cam.limits?.[axis] ?? null}
-              parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={ui.ma}
-              onPick={pick} onRange={onRange} width={cw} height={ch} info={info(axis)} xSpan={xSpan} />
+              parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={ui.ma || FP_MA}
+              onPick={pick} onRange={onRange} width={cw} height={ch} info={info(axis)} xSpan={xSpan} mark={ui.fpMark} zero={value === 'rel' || value === 'both'} />
           ))}
         </div>
       )}
