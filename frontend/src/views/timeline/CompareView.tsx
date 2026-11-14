@@ -1,0 +1,297 @@
+// ② 설비 비교 (PLAN 3.3 · 5.8, G1 · G2 · G4 · G7 · D2): the equipments compared on the final MARGIN after the model mix —
+// the summary line (variance shares, the factors that use the margin, the problem equipments), [순위 | 깔때기]:
+// the effect ± CI per equipment coloured 문제 · 보통 · 우수 (FDR 5 %), 표본 적음 faint (the value ± CI, not judged),
+// 자료 부족 without a value (A-3: the two sample levels, app/display.json compare_levels) or the B/C-or-worse ratio against the
+// bar count with its limits; the model × equipment grid of the adjusted MARGIN; a click on an equipment opens its
+// diagnosis (factor profile against all, variance within it, decisive cameras, conclusion) with [③ 에서 이 설비 보기].
+import { useEffect, useState } from 'react';
+import { visit } from '../../lib/recent';
+import { api, type CompareEquip, type CompareResult, type EquipTrend } from '../../api';
+import { FragmentLine } from '../../components/FragmentLine';
+import { EarlyLine, TopFactors } from '../../components/AnalysisLines';
+import { LoadState } from '../../components/LoadState';
+import { useAsync } from '../../hooks';
+import { fmt } from '../../lib/format';
+import { useAppNav } from '../../lib/nav';
+import { useSessionState } from '../../lib/viewState';
+
+type Ok = Extract<CompareResult, { available: true }>;
+const CLS_COLOR: Record<string, string> = { 문제: '#C2410C', 보통: '#9AA3AF', 우수: '#2E7D32', '표본 적음': '#B8C0CC', '자료 부족': '#D5DAE1' };
+const JUDGED = new Set(['문제', '보통', '우수']);
+
+export function CompareView({ cut }: { cut: 'B' | 'C' }) {
+  const [r, err, , retry] = useAsync(() => api.compare(cut), [cut]);
+  const [mode, setMode] = useSessionState<'rank' | 'funnel'>('timeline', 'cmp.mode', 'rank');
+  const [eq, setEq] = useSessionState<string | null>('timeline', 'cmp.eq', null);
+  if (!r) return <LoadState err={err} onRetry={retry} label="설비 비교를 계산하는 중…" />;
+  if (!r.available) return <div className="panel empty" data-testid="cmp-none">{r.note}</div>;
+  return (
+    <div className="cmp-page" data-testid="compare">
+      <div className="panel small" data-testid="cmp-summary">{r.summary}
+        <span className="muted"> · bar {r.n_bars}개 · 설비 {r.n_equipments}대 · NG {r.n_ng}개 별도</span></div>
+      <div className="cmp-grid">
+        <section className="panel">
+          <div className="row">
+            <span className="panel-title">설비 효과 (모델 구성 보정 MARGIN, %p)</span>
+            <span className="seg" role="group" aria-label="보기" style={{ marginLeft: 'auto' }}>
+              <button type="button" className={mode === 'rank' ? 'on' : ''} data-testid="cmp-rank" onClick={() => setMode('rank')}>순위</button>
+              <button type="button" className={mode === 'funnel' ? 'on' : ''} data-testid="cmp-funnel" onClick={() => setMode('funnel')}>깔때기</button>
+            </span>
+          </div>
+          {r.effects.length > 0 && !r.effects.some((e) => JUDGED.has(e.cls)) && (
+            <div className="small warn-txt" data-testid="cmp-few">판정한 설비 없음 — 판정은 설비마다 bar {r.levels?.judge_min_bars ?? 50}개·롤 {r.levels?.judge_min_rolls ?? 5}개 이상(대개 1~2주치 데이터)에서 합니다.
+              {r.effects.some((e) => e.cls === '표본 적음') ? ' 흐린 점은 표본 적음 — 값과 CI 만 보이고 판정하지 않습니다.' : ''} 깔때기·격자·진단을 참고하세요</div>)}
+          {r.levels && <div className="small muted" data-testid="cmp-levels">{['문제', '보통', '우수', '표본 적음', '자료 부족'].map((k) => `${k} ${r.levels!.counts[k] ?? 0}`).join(' · ')}
+            {` (판정 bar ${r.levels.judge_min_bars}·롤 ${r.levels.judge_min_rolls} 이상, 표본 적음 bar ${r.levels.show_min_bars}·롤 ${r.levels.show_min_rolls} 이상)`}</div>}
+          {mode === 'rank' ? <Ranking r={r} sel={eq} onPick={setEq} /> : <Funnel r={r} sel={eq} onPick={setEq} cut={cut} />}
+          <div className="row small muted" style={{ gap: 8 }}>
+            {Object.entries(CLS_COLOR).map(([k, c]) => <span key={k}><span style={{ display: 'inline-block', width: 10, height: 10, background: c, borderRadius: 2 }} /> {k}</span>)}
+          </div>
+        </section>
+        <section className="panel">
+          <span className="panel-title">모델 × 설비 (보정 MARGIN)</span>
+          <Grid r={r} sel={eq} onPick={setEq} />
+        </section>
+        {eq && <Diagnosis eq={eq} cut={cut} onClose={() => setEq(null)} />}
+      </div>
+    </div>
+  );
+}
+
+function Ranking({ r, sel, onPick }: { r: Ok; sel: string | null; onPick: (e: string) => void }) {
+  const rows = r.effects;
+  const lim = Math.max(0.5, ...rows.flatMap((x) => [Math.abs(x.ci_lo ?? 0), Math.abs(x.ci_hi ?? 0)]));
+  const W = 360, X = (v: number) => 90 + ((v + lim) / (2 * lim)) * (W - 100);
+  return (
+    <div className="cmp-rank" data-testid="cmp-ranking" style={{ maxHeight: 520, overflowY: 'auto' }}>
+      <svg width={W} height={rows.length * 16 + 10} role="img" aria-label="설비 효과 순위">
+        <line x1={X(0)} x2={X(0)} y1={0} y2={rows.length * 16 + 10} stroke="var(--border)" />
+        {rows.map((x, i) => (
+          <g key={x.equip} transform={`translate(0,${i * 16 + 8})`} style={{ cursor: 'pointer' }} onClick={() => onPick(x.equip)} data-testid="cmp-row" data-equip={x.equip} data-cls={x.cls}>
+            <text x={84} y={4} fontSize={10} textAnchor="end" fontWeight={x.equip === sel ? 700 : 400}>{x.equip}</text>
+            {x.trend === '악화' && <text x={W - 4} y={4} fontSize={11} textAnchor="end" fill="#C2410C" data-testid="cmp-trend" data-call="악화">↘</text>}
+            {x.trend === '개선' && <text x={W - 4} y={4} fontSize={11} textAnchor="end" fill="#2E7D32" data-testid="cmp-trend" data-call="개선">↗</text>}
+            <g opacity={x.cls === '표본 적음' ? 0.45 : 1}>
+              {x.ci_lo != null && x.ci_hi != null && <line x1={X(x.ci_lo)} x2={X(x.ci_hi)} y1={0} y2={0} stroke={CLS_COLOR[x.cls]} strokeWidth={2} strokeDasharray={x.cls === '표본 적음' ? '3 2' : undefined} />}
+              {x.effect != null && <circle cx={X(x.effect)} cy={0} r={4} fill={x.cls === '표본 적음' ? 'none' : CLS_COLOR[x.cls]} stroke={CLS_COLOR[x.cls]} />}
+            </g>
+            {x.cls === '자료 부족' && <text x={X(0) + 4} y={4} fontSize={9} fill="var(--muted)" data-testid="cmp-none-row">자료 부족</text>}
+            <title>{x.cls === '자료 부족' ? `${x.equip} · 자료 부족 · bar ${x.n_bars} · 롤 ${x.n_rolls}`
+              : x.cls === '표본 적음' ? `${x.equip} · 표본 적음 — 판정하지 않음 · 보정 전 ${fmt(x.raw ?? NaN, 2)} %p ± ${fmt(((x.ci_hi ?? 0) - (x.ci_lo ?? 0)) / 2, 2)} · bar ${x.n_bars} · 롤 ${x.n_rolls}`
+              : `${x.equip} · ${x.cls} · 효과 ${fmt(x.effect ?? NaN, 2)} %p (보정 전 ${fmt(x.raw ?? NaN, 2)}) · bar ${x.n_bars} · 롤 ${x.n_rolls}${x.q != null ? ` · q ${fmt(x.q, 3)}` : ''}`}</title>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+function Funnel({ r, sel, onPick, cut }: { r: Ok; sel: string | null; onPick: (e: string) => void; cut: string }) {
+  const W = 380, H = 260, P = 34;
+  const nmax = Math.max(...r.funnel.n, 1);
+  const ymax = Math.max(2, ...r.funnel.points.map((p) => p.ratio ?? 0)) * 1.05;
+  const xs = (n: number) => P + (n / nmax) * (W - P - 8), ys = (v: number) => H - P + 4 - (v / ymax) * (H - P - 8);
+  const path = (a: number[]) => a.map((v, i) => `${i ? 'L' : 'M'}${xs(r.funnel.n[i])},${ys(Math.min(v, ymax))}`).join(' ');
+  const cls = Object.fromEntries(r.effects.map((e) => [e.equip, e.cls]));
+  return (
+    <svg width={W} height={H} data-testid="cmp-funnel-svg" role="img" aria-label="깔때기 그림">
+      <text x={4} y={12} fontSize={10} fill="#5B6470">{cut} 이하 비율 ÷ 모델 구성 기대 (전체 {fmt(r.funnel.rate * 100, 1)} %)</text>
+      <line x1={xs(0)} x2={xs(nmax)} y1={ys(1)} y2={ys(1)} stroke="#5B6470" />
+      {(['95', '99.8'] as const).map((k) => (
+        <g key={k} stroke={k === '95' ? '#B8BEC7' : '#7A8390'} fill="none" strokeDasharray={k === '95' ? '3 2' : undefined}>
+          <path d={path(r.funnel.limits[k].hi)} /><path d={path(r.funnel.limits[k].lo)} />
+        </g>))}
+      {r.funnel.points.map((p) => p.ratio == null ? null : (
+        <circle key={p.equip} cx={xs(p.n)} cy={ys(Math.min(p.ratio, ymax))} r={p.equip === sel ? 5 : 3.5} fill={CLS_COLOR[cls[p.equip] ?? '보통']}
+          style={{ cursor: 'pointer' }} data-testid="cmp-funnel-pt" onClick={() => onPick(p.equip)}><title>{`${p.equip}: ${fmt(p.ratio, 2)}배 · bar ${p.n}`}</title></circle>))}
+      <text x={W - 8} y={H - 6} fontSize={10} textAnchor="end" fill="#5B6470">bar 수 →</text>
+    </svg>
+  );
+}
+
+/** Fix 26: only the filled cells — the models run on several equipments first (most first), the one-equipment
+ *  models folded; the rows = the equipments with a value in the shown models. */
+function Grid({ r, sel, onPick }: { r: Ok; sel: string | null; onPick: (e: string) => void }) {
+  const [all, setAll] = useState(false);
+  const by = new Map(r.grid.cells.map((c) => [`${c.model}|${c.equip}`, c]));
+  const nEq = (m: string) => r.grid.cells.filter((c) => c.model === m && c.mean != null).length;
+  const multi = r.grid.models.filter((m) => nEq(m) > 1).sort((a, b) => nEq(b) - nEq(a));
+  const single = r.grid.models.filter((m) => nEq(m) === 1);
+  const models = all ? [...multi, ...single] : multi.length ? multi : single;
+  const eqs = r.effects.map((e) => e.equip).filter((e) => models.some((m) => by.get(`${m}|${e}`)?.mean != null));
+  const vals = r.grid.cells.map((c) => c.mean ?? NaN).filter(Number.isFinite);
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const col = (v: number) => `hsl(${((v - lo) / (hi - lo || 1)) * 120}, 55%, 55%)`;
+  return (
+    <div style={{ overflow: 'auto', maxHeight: 540 }} data-testid="cmp-gridbox">
+      {multi.length > 0 && single.length > 0 && (
+        <button type="button" className="btn sm" data-testid="cmp-grid-singles" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? '설비 1대뿐인 모델 접기 ▴' : `설비 1대뿐인 모델 ${single.length}개 ▾`}</button>)}
+      <table className="tbl small cmp-cells" data-testid="cmp-grid">
+        <thead><tr><th>설비</th>{models.map((m) => <th key={m} title={`설비 ${nEq(m)}대`}>{m}</th>)}</tr></thead>
+        <tbody>
+          {eqs.map((e) => (
+            <tr key={e} className={e === sel ? 'sel' : undefined} style={{ cursor: 'pointer' }} onClick={() => onPick(e)}>
+              <td>{e}</td>
+              {models.map((m) => {
+                const c = by.get(`${m}|${e}`);
+                return <td key={m} style={{ background: c?.mean != null ? col(c.mean) : undefined }} title={c ? `${e} · ${m}: ${fmt(c.mean ?? NaN, 2)} % (bar ${c.n})` : '없음'}>
+                  {c?.mean != null ? fmt(c.mean, 1) : ''}</td>;
+              })}
+            </tr>))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: () => void }) {
+  const [d, err, , retry] = useAsync(() => api.compareEquip(eq, cut), [eq, cut]);
+  const nav = useAppNav();
+  useEffect(() => { visit('equip', `② ${eq} 진단`, `/equipment?view=compare`); }, [eq]); // S4
+  return (
+    <section className="panel cmp-diag" data-testid="cmp-diag" data-equip={eq}>
+      <div className="row">
+        <span className="panel-title">설비 진단 — {eq}</span>
+        <button type="button" className="btn sm primary" style={{ marginLeft: 'auto' }} data-testid="cmp-to-roll" onClick={() => nav(`/roll/${encodeURIComponent(eq)}?tab=margin`)}>③ 에서 이 설비 보기 (마진·Grade)</button>
+        <button type="button" className="btn sm" aria-label="진단 닫기" onClick={onClose}>✕</button>
+      </div>
+      {!d ? <LoadState err={err} onRetry={retry} compact /> : !d.available ? <div className="small muted">{d.note}</div> : (
+        <>
+          {d.fragments ? <FragmentLine frags={d.fragments} testid="cmp-diag-conclusion" onLink={(l) => {
+            const el = l.panel === 'rank' ? document.querySelector(`[data-testid="cmp-row"][data-equip="${eq}"]`)
+              : document.querySelector(`[data-testid="cmp-diag"] [data-part="${l.panel}"]`);
+            el?.scrollIntoView({ block: 'nearest' });
+          }} /> : <div className="small chain-conclusion" data-testid="cmp-diag-conclusion">{d.conclusion}</div>}
+          <div className="small panel-title" data-part="profile">요인 프로파일 (설비 평균 − 전체, %p, 모델 구성 보정)</div>
+          {d.profile.map((p) => {
+            const m = Math.max(0.5, ...d.profile.map((x) => Math.abs(x.ci_hi)), ...d.profile.map((x) => Math.abs(x.ci_lo)));
+            return (
+              <div key={p.factor} className="row small chain-bar" data-testid="cmp-factor" data-factor={p.factor}>
+                <span style={{ width: 92 }}>{p.name}</span>
+                <span className="chain-track" style={{ position: 'relative' }}>
+                  <span style={{ position: 'absolute', left: `${50 + Math.min(0, p.diff_pp) / m * 50}%`, width: `${Math.abs(p.diff_pp) / m * 50}%`,
+                    background: p.ci_lo > 0 ? '#C2410C' : p.ci_hi < 0 ? '#2E7D32' : '#9AA3AF' }} />
+                </span>
+                <span style={{ width: 64, textAlign: 'right' }}>{p.diff_pp >= 0 ? '+' : ''}{fmt(p.diff_pp, 2)}</span>
+              </div>
+            );
+          })}
+          {d.variance && Object.keys(d.variance).length > 0 && (
+            <div className="small">설비 안 변동: {Object.entries(d.variance).map(([k, v]) => `${{ model: '모델', roll: '롤', bar: 'bar' }[k] ?? k} ${fmt((v ?? 0) * 100, 0)} %`).join(' · ')}</div>)}
+          {d.cameras.length > 0 && <div className="small" data-part="cameras">결정 카메라: {d.cameras.map((c) => `${c.cam} ${c.n}`).join(' · ')}</div>}
+          <CamLeadLine eq={eq} />
+          {d.trend && d.trend.days.length > 1 && <div data-part="trend"><TrendSpark t={d.trend} /></div>}
+          {d.tests && d.tests.length > 0 && (
+            <table className="tbl small" data-testid="cmp-tests">
+              <thead><tr><th>변동</th><th>몫</th><th>p</th></tr></thead>
+              <tbody>{d.tests.map((t) => (
+                <tr key={t.part}><td>{t.part}</td><td>{fmt(t.share * 100, 0)} %</td>
+                  <td className={t.p != null && t.p < 0.05 ? 'warn-txt' : undefined}>{t.p == null ? '–' : t.p < 0.001 ? '< 0.001' : fmt(t.p, 3)}</td></tr>))}</tbody>
+            </table>)}
+          <EquipWhatIf eq={eq} cut={cut} />
+          <EarlyLine e={d.early} />
+          {d.position && <div data-part="position"><PositionCurve pos={d.position} /></div>}
+          {d.direction && <div data-part="direction"><Rose r={d.direction} /></div>}
+        </>
+      )}
+    </section>
+  );
+}
+
+function TrendSpark({ t }: { t: EquipTrend }) {  // G3: daily mean MARGIN (dots), its EWMA (line), the call
+  const W = 260, H = 60, P = 6;
+  const v = [...t.mean, ...t.ewma].filter(Number.isFinite);
+  const lo = Math.min(...v), hi = Math.max(...v);
+  const xs = (i: number) => P + (i / Math.max(1, t.days.length - 1)) * (W - 2 * P), ys = (y: number) => H - P - ((y - lo) / (hi - lo || 1)) * (H - 2 * P);
+  const col = t.call === '악화' ? '#C2410C' : t.call === '개선' ? '#2E7D32' : '#5B6470';
+  return (
+    <div className="small" data-testid="cmp-trend-spark" data-call={t.call}>
+      일 단위 MARGIN 추세: <b style={{ color: col }}>{t.call}</b>{t.p != null ? ` (Mann–Kendall p ${fmt(t.p, 3)})` : ''} · {t.days[0]} ~ {t.days[t.days.length - 1]}
+      <svg width={W} height={H} role="img" aria-label="일 단위 추세">
+        {t.mean.map((y, i) => <circle key={i} cx={xs(i)} cy={ys(y)} r={2} fill="#B8BEC7" />)}
+        <polyline points={t.ewma.map((y, i) => `${xs(i)},${ys(y)}`).join(' ')} fill="none" stroke={col} strokeWidth={1.8} />
+      </svg>
+    </div>
+  );
+}
+
+function PositionCurve({ pos }: { pos: NonNullable<Extract<CompareEquip, { available: true }>['position']> }) {  // G6
+  const W = 260, H = 70, P = 8;
+  const pts = pos.curve.filter((c) => c.mean != null);
+  if (!pts.length) return null;
+  const v = pts.flatMap((c) => [c.mean! - (c.ci ?? 0), c.mean! + (c.ci ?? 0)]);
+  const lo = Math.min(0, ...v), hi = Math.max(0, ...v);
+  const xs = (f: number) => P + f * (W - 2 * P), ys = (y: number) => H - P - ((y - lo) / (hi - lo || 1)) * (H - 2 * P);
+  return (
+    <div className="small" data-testid="cmp-position">
+      롤 위치 (시작 → 끝, 모델 보정 %p){pos.pause ? ` · 정지 직후 bar ${pos.pause.diff >= 0 ? '+' : ''}${fmt(pos.pause.diff, 2)} %p (p ${fmt(pos.pause.p, 3)}, ${pos.pause.n_after}개)` : ''}
+      <svg width={W} height={H} role="img" aria-label="롤 위치 곡선">
+        <line x1={P} x2={W - P} y1={ys(0)} y2={ys(0)} stroke="var(--border)" />
+        {pts.map((c, i) => { const x = xs((c.from + c.to) / 2); return (
+          <g key={i}>{c.ci != null && <line x1={x} x2={x} y1={ys(c.mean! - c.ci)} y2={ys(c.mean! + c.ci)} stroke="#9AA3AF" />}<circle cx={x} cy={ys(c.mean!)} r={3} fill="#1F5FBF" /></g>); })}
+        <polyline points={pts.map((c) => `${xs((c.from + c.to) / 2)},${ys(c.mean!)}`).join(' ')} fill="none" stroke="#1F5FBF" />
+      </svg>
+    </div>
+  );
+}
+
+function Rose({ r }: { r: NonNullable<Extract<CompareEquip, { available: true }>['direction']> }) {  // G8: tilt direction (0° = +MD)
+  const S = 120, c = S / 2, R = S / 2 - 12;
+  const m = Math.max(1, ...r.counts);
+  const wedge = (i: number) => {
+    const a0 = (i * r.bin_deg * Math.PI) / 180, a1 = ((i + 1) * r.bin_deg * Math.PI) / 180, rr = (r.counts[i] / m) * R;
+    return `M${c},${c} L${c + rr * Math.cos(a0)},${c - rr * Math.sin(a0)} A${rr},${rr} 0 0 0 ${c + rr * Math.cos(a1)},${c - rr * Math.sin(a1)} Z`;
+  };
+  const sig = r.p < 0.05 && r.R >= 0.5;
+  return (
+    <div className="small" data-testid="cmp-rose" data-sig={sig ? 1 : 0}>
+      경사 방향: 평균 {fmt(r.mean_deg, 0)}° · R {fmt(r.R, 2)} · Rayleigh p {r.p < 0.001 ? '< 0.001' : fmt(r.p, 3)}{sig ? ' — 체계적 치우침' : ''}
+      <svg width={S} height={S} role="img" aria-label="경사 방향 장미">
+        <circle cx={c} cy={c} r={R} fill="none" stroke="var(--border)" />
+        <text x={S - 2} y={c - 2} fontSize={8} textAnchor="end" fill="#5B6470">+MD</text>
+        <text x={c + 2} y={10} fontSize={8} fill="#5B6470">+CD</text>
+        {r.counts.map((_, i) => <path key={i} d={wedge(i)} fill={sig ? '#C2410C' : '#9AA3AF'} opacity={0.7} />)}
+      </svg>
+    </div>
+  );
+}
+
+/** rc4 카메라별 구간의 설비 활용: over the equipment's latest bars, how often each camera's own segment starts first
+ *  (ahead of the others by ≥ n layers) and its share of the events; 표본 적음 below the judging level. */
+function CamLeadLine({ eq }: { eq: string }) {
+  const [r, err, , retry] = useAsync(() => api.camLead(eq), [eq]);
+  if (!r) return <LoadState err={err} onRetry={retry} compact />;
+  if (!r.n_moved) return <div className="small muted" data-part="cam-lead" data-testid="cmp-camlead">먼저 움직이는 카메라: 움직인 bar 없음 (최근 bar {r.n_bars})</div>;
+  return (
+    <div className="small" data-part="cam-lead" data-testid="cmp-camlead" data-few={r.few ? 1 : 0} data-top={r.top ?? ''}
+      title={`카메라마다 자기 변위의 추세 구간·사건 중 첫 움직임이 다른 카메라보다 ${r.lead_layers}층 이상 먼저인 bar 의 몫 · 사건 몫 = 그 카메라의 사건 ÷ 모든 사건`}>
+      <b>먼저 움직이는 카메라</b>{r.top ? ` ${r.top}` : ' 없음'}{r.few && <span className="chip warn" data-testid="cmp-camlead-few" style={{ marginLeft: 4 }}>표본 적음 (움직인 bar {r.n_moved} &lt; {r.min_bars})</span>}
+      <table className="tbl small" data-testid="cmp-camlead-table">
+        <thead><tr><th>카메라</th><th>먼저 움직임</th><th>사건 몫</th></tr></thead>
+        <tbody>{r.cams.map((c) => (
+          <tr key={c.cam} data-cam={c.cam}><td>{c.cam}</td><td>{c.lead} ({fmt((c.lead_share ?? 0) * 100, 0)} %)</td><td>{c.events} ({fmt((c.event_share ?? 0) * 100, 0)} %)</td></tr>))}</tbody>
+      </table>
+      <span className="muted">움직인 bar {r.n_moved} / 최근 bar {r.n_bars} · 한 카메라가 먼저 {r.n_led} · 사건 {r.n_events}</span>
+    </div>
+  );
+}
+
+/** K7 설비 만약 분석: the equipment's latest bars without each factor group and each top factor (on [계산]). */
+function EquipWhatIf({ eq, cut }: { eq: string; cut: 'B' | 'C' }) {
+  const [asked, setAsked] = useState<string | null>(null);
+  const key = `${eq}|${cut}`, on = asked === key;
+  const [r, err, , retry] = useAsync(() => (on ? api.equipWhatIf(eq, cut) : Promise.resolve(null)), [eq, cut, on]);
+  return (
+    <div className="small" data-part="whatif" data-testid="cmp-whatif">
+      <b>설비 만약 분석</b> — 없애면 {cut} 이하 비율{' '}
+      {!on ? <button type="button" className="btn sm" data-testid="cmp-whatif-run" onClick={() => setAsked(key)}>계산</button>
+        : !r ? <LoadState err={err} onRetry={retry} compact /> : !r.n ? <span className="muted">마진 값이 있는 bar 없음 (DB 데이터셋만)</span> : (
+          <div data-testid="cmp-whatif-result">
+            지금 {fmt((r.now ?? 0) * 100, 0)} % (최근 bar {r.n}{r.n >= r.cap ? `, 최대 ${r.cap}` : ''}) · {(r.groups ?? []).map((g) => `${g.name.split(' (')[0]} ${fmt(g.share * 100, 0)} %`).join(' · ')}
+            <div>요인 상위 5: <TopFactors f={r.factors} /></div>
+          </div>)}
+    </div>
+  );
+}
+

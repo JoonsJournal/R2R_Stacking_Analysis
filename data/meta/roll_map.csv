@@ -1,0 +1,9 @@
+equip_id,roll_id,bar_from,bar_to
+EQ01,R1,1,30
+EQ01,R2,31,60
+EQ02,R1,1,30
+EQ02,R2,31,60
+EQ03,R1,1,30
+EQ03,R2,31,60
+EQ04,R1,1,30
+EQ04,R2,31,60

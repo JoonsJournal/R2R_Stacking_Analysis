@@ -1,0 +1,55 @@
+{
+  "_comment": "Design constants for the synthetic_v0 dataset (gen_synthetic.py). ALL VALUES ARE PLACEHOLDERS [확인필요] (design v0.3 §3.5, §10.1).",
+  "a_um": 5000.0,
+  "b_um": 5000.0,
+  "_a_b_note": "[확인필요] half lever arms: corners at (±a, ±b) in µm, x = MD, y = CD. Placeholder 5000 µm.",
+  "fp_corner": {
+    "FP1": "TL",
+    "FP2": "TR",
+    "FP3": "BR",
+    "FP4": "BL"
+  },
+  "_fp_corner_note": "[확인필요] mark number ↔ corner mapping. TL=(-a,+b), TR=(+a,+b), BR=(+a,-b), BL=(-a,-b).",
+  "cam_axis": {
+    "FP1": {
+      "x": "+MD",
+      "y": "+CD"
+    },
+    "FP2": {
+      "x": "+MD",
+      "y": "+CD"
+    },
+    "FP3": {
+      "x": "+MD",
+      "y": "+CD"
+    },
+    "FP4": {
+      "x": "+MD",
+      "y": "+CD"
+    }
+  },
+  "_cam_axis_note": "[확인필요] assumed all four cameras aligned with MD/CD, no flips/rotations.",
+  "unit": "um",
+  "_unit_note": "[확인필요] FP values assumed already converted to µm; pixel→µm source unknown.",
+  "layer_pitch_mm": 10.0,
+  "_layer_pitch_note": "[확인필요] web length advanced per stacked layer (index pitch). Placeholder 10 mm.",
+  "pattern_pitch_mm": null,
+  "_pattern_pitch_note": "[확인필요] web (pattern sheet) length consumed per stacked layer, mm. Display only: ② roll matrix cumulative-layer axis in m when set. Not part of the engine cache key.",
+  "layer_thickness_um": null,
+  "_layer_thickness_note": "[확인필요] stacked layer thickness in µm. Display only: ③ 3D Z scale ×1 = true thickness and the [실제 비율] button. Not part of the engine cache key.",
+  "roller_circumference_mm": [
+    314.0
+  ],
+  "_roller_note": "[확인필요] candidate roller circumferences for periodicity matching. Placeholder 314 mm (Ø100 mm).",
+  "parity_offset_um": {
+    "even": {
+      "dx": 0.0,
+      "dy": 0.0
+    },
+    "odd": {
+      "dx": 0.0,
+      "dy": 0.0
+    }
+  },
+  "_parity_note": "synthetic_v0 has no designed odd/even stagger."
+}

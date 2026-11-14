@@ -1,0 +1,1364 @@
+import asyncio
+import json
+import os
+import re
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path, PurePosixPath
+
+import numpy as np
+import pandas as pd
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+
+from barshape import pipeline, pooling
+
+from . import aggregate as agg
+from . import jobs as jobmod
+from . import db as dbapi
+from . import equipment_sizes, logs, paths, quality
+from . import matrix as mx
+from . import models as m
+from .store import View, bar_detail, diff_dict, feature_dict, store
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    logs.setup()
+    logs.LOG.info("API start %s", paths.info())
+    from .store import recover_leftovers
+    recover_leftovers(Path(store.settings.datasets_dir))  # a save cut by a stopped server (11/14 install check)
+    store.startup()  # metadata only: a dataset is read on its first request (PLAN P0)
+    from .accumulate import accumulator
+    from .collector import collector
+    collector.start()  # rounds only for sites with auto_collect.enabled (off by default)
+    accumulator.start()  # O6: a round only when config/accumulate.json says enabled (off by default)
+    yield
+    collector.stop()
+    accumulator.stop()
+
+
+app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.4.0", lifespan=lifespan)
+logs.install(app)
+# compressed answers (PLAN P4: the ② timeline of a company-scale day is 487 KB as JSON, 87 KB gzipped); the
+# load progress stream (text/event-stream) is left as it is
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+@app.middleware("http")
+async def _request_time(request, call_next):
+    """분석 통계: every answered request's time per route template (no values of the path)."""
+    t = time.perf_counter()
+    resp = await call_next(request)
+    route = request.scope.get("route")
+    if getattr(route, "path", None):
+        from . import ops  # noqa: PLC0415
+        ops.record_request(route.path, time.perf_counter() - t)
+    return resp
+# CORS only when the API port is opened to other PCs (serve --api-host 0.0.0.0 sets the web origins);
+# otherwise every browser request comes same-origin through the web port (proxy / mount / vite)
+CORS_ORIGINS = [o.strip() for o in os.environ.get("R2R_CORS_ORIGINS", "").split(",") if o.strip()]
+if CORS_ORIGINS:
+    app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+
+
+async def use_dataset(dataset: str = Query(..., description="dataset id — every viewer chooses their own")) -> View:
+    """Select the request's dataset (shared on the server, chosen per browser; no server-wide active one)."""
+    try:
+        v = await asyncio.to_thread(store.get, dataset)  # first query of a dataset not in memory: load it
+    except KeyError:
+        raise HTTPException(404, f"데이터셋 {dataset} 이 없습니다 — 삭제되었을 수 있습니다. ① 에서 다른 데이터셋을 고르세요") from None
+    store.select(v)  # this request only (context variable; sync endpoints run in a copy of this context)
+    return v
+
+
+# every query of dataset content: ?dataset=<id> is required
+data = APIRouter(dependencies=[Depends(use_dataset)])
+
+
+def _product(eq: str, product: str | None) -> str:
+    ps = store.products(eq)
+    if not ps:
+        raise HTTPException(404, f"unknown equipment {eq}")
+    if product is None:
+        return ps[0]
+    if product not in ps:
+        raise HTTPException(404, f"unknown product {product} for {eq}")
+    return product
+
+
+def _iso(t) -> str | None:
+    return t.isoformat() if hasattr(t, "isoformat") and t == t else None
+
+
+def _summary(row) -> m.BarSummary:
+    fl = json.loads(row["flags"]) if isinstance(row["flags"], str) else {}
+    return m.BarSummary(
+        uid=row.uid, label=row.label, status=row.status, product=row["product"], equip_id=row.equip_id,
+        bar_id=int(row.bar_id), roll_id=str(row.roll_id), epoch_id=str(row.epoch_id), start_time=_iso(row.start_time),
+        n_layers=int(row.n_layers), ref_layers=agg._f(row.ref_layers), layer_mismatch=bool(row.layer_mismatch),
+        restarts=int(fl.get("restarts", 0)), usable=bool(row.usable),
+        epoch_uncertain=bool(row.get("epoch_uncertain", False)),
+        shape_label=row.shape_label if isinstance(row.shape_label, str) else "unusable",
+        shape_kinds=agg.kinds(row.shape_kinds), weak_kinds=agg.kinds(row.weak_kinds),
+        bsi=agg._f(row.bsi), measurement_suspect=bool(row.measurement_suspect), features=feature_dict(row),
+        feature_notes=agg.unobservable_notes())
+
+
+def _product_summaries(eq: str) -> list[m.ProductSummary]:
+    out = []
+    for p in store.products(eq):
+        g = store.frame(eq, p)
+        v = g[g.status == "valid"]
+        st = v.start_time.dropna()
+        nom = store.nominal_for(p)
+        out.append(m.ProductSummary(product=p, n_bars=len(v), n_ng=int((g.status == "ng").sum()),
+                                    n_layer_mismatch=int(g.layer_mismatch.sum()),
+                                    period=[st.min().isoformat(), st.max().isoformat()] if len(st) else None,
+                                    nominal=nom.name, nominal_default=bool(nom.is_default)))
+    return out
+
+
+DISPLAY_PATH = Path(__file__).with_name("display.json")
+
+
+@app.get("/settings")
+def app_settings():
+    """The analysis settings every screen uses (#17), from one place each: the DB roll split and the
+    still-stacking lag (barshape/loader.json), the significance levels t 값 3 / 2 and practical floors
+    (barshape/thresholds.json labels), the Datum N, and the display table (app/display.json: caution /
+    warning limits and fixed colour ranges per bar index, per-layer value ranges) and the display names
+    (barshape/labels.json, PLAN A12)."""
+    from barshape import dataset, indices
+    from barshape import labels as names
+    lo, lab = dataset.loader_settings(), indices.thresholds()["labels"]
+    from .display_settings import display  # noqa: PLC0415 — O8: app/display.json with the screen's overrides
+    disp = display()
+    return {"roll_gap_minutes_db": float(lo["roll_gap_minutes_db"]), "roll_in_progress_minutes": float(lo["roll_in_progress_minutes"]),
+            "datum_n": pipeline.DATUM_N, "t_min": float(lab["t_min"]), "t_weak": float(lab["t_weak"]),
+            "labels": {k: v for k, v in lab.items() if not k.startswith("_")},
+            "metrics": disp["metrics"], "layers": disp["layers"], "names": names.table(),
+            "app_name": disp.get("app_name", "BARo Anda"), "app_tagline": disp.get("app_tagline", "")}
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/server-info")
+def server_info() -> dict[str, str | None]:
+    """Version and absolute folders of this server (two runs from different folders show here)."""
+    return paths.info()
+
+
+@data.get("/equipments", response_model=list[m.EquipmentSummary])
+def equipments():
+    """Every equipment of the dataset with its rolls and models — kept per dataset (PLAN P0: 1.2 s for 154
+    equipments on every call before)."""
+    if store.data is None or store.bf.empty:
+        return []
+    s = store.view.summary if store.view is not None else None
+    if s and s["base"].get("equipments") is not None:  # PLAN P1: made with the summary tables
+        return JSONResponse(s["base"]["equipments"])
+    return store.memo(("equipments", store.key), _equipments)
+
+
+def _equipments() -> list[m.EquipmentSummary]:
+    out = []
+    for eq in sorted(store.bf.equip_id.unique()):
+        p = agg.default_product(eq)
+        g = agg.ordered(eq, p)
+        v = g[g.status == "valid"]
+        out.append(m.EquipmentSummary(
+            equip_id=eq, n_bars=len(v), bar_from=int(v.bar_id.min()) if len(v) else 0,
+            bar_to=int(v.bar_id.max()) if len(v) else 0, rolls=agg.rolls(g), epochs=agg.epochs(eq, g),
+            label_counts={k: int(c) for k, c in v.shape_label.value_counts().items()},
+            products=_product_summaries(eq)))
+    return out
+
+
+@data.get("/equipments/{eq}/products", response_model=list[m.ProductSummary])
+def products(eq: str):
+    _product(eq, None)
+    return _product_summaries(eq)
+
+
+@data.get("/equipments/{eq}/bars", response_model=m.BarList)
+def bars(eq: str, product: str | None = None):
+    p = _product(eq, product)
+    g = agg.ordered(eq, p)
+    return m.BarList(equip_id=eq, product=p, bars=[_summary(r) for _, r in g.iterrows()])
+
+
+def reference_label(ref: str = "datum", n: int | None = None, n_layers: int | None = None) -> str:
+    from barshape import reference
+    return f"Datum: 처음 {reference.datum_n(n)}층 홀짝 각각 평균"
+
+
+def _ref(ref: str, n: int | None) -> tuple[str, int]:
+    """The one calculation reference (company Datum); rc3 values (median / mean / raw / early) read as it."""
+    from barshape import reference
+    return reference.normalize_ref(ref), reference.datum_n(n)
+
+
+def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
+    uid = row.uid
+    if uid not in store.layers:
+        raise HTTPException(409, f"{row.label}: 지수를 계산할 수 없는 세그먼트 ({row['flags']})")
+    det = bar_detail(uid, ref, n, store.key)
+    p, d = det["params"], det["d"]
+    nl = len(det["layer_idx"])
+    ref_info = m.ReferenceInfo(kind=ref, n_layers=det["n"], label=reference_label(ref, det["n"], nl))
+    # indices of the Datum displacements (official N = the stored row, the same numbers as ②③) — except the
+    # parity offset error: the Datum absorbs the odd / even difference it measures, so it is the common
+    # reference's value stored beside them (common__*, 공통 기준)
+    feats = det["features"]
+    feats = feats.to_dict() if hasattr(feats, "to_dict") else dict(feats)
+    pre_c = pipeline.COMMON_PREFIX
+    src = {**feats, **{k[len(pre_c):]: row[k] for k in row.index if str(k).startswith(pre_c)}}
+    # parity view (#10): the indices are the odd__ / even__ ones (that parity's layers only); every layer is
+    # still sent — the screen dims the other parity
+    odd = np.asarray(det["odd"], dtype=bool)
+    sel = np.ones(len(det["layer_idx"]), bool)
+    grade = det.get("grade")
+    layers = m.LayerSeries(
+        layer_idx=det["layer_idx"][sel].astype(int).tolist(),
+        d={c: np.round(d.reshape(-1, 8)[sel, i], 4).tolist() for i, c in enumerate(pipeline.L_COLUMNS)},
+        **{k: np.round(np.asarray(p[k], dtype=float)[sel], 4).tolist()
+           for k in ("tx", "ty", "rot", "shear", "dx", "dy", "residual")},
+        outlier_corner=det["outlier_corner"][sel].astype(int).tolist(),
+        grade=[str(x) for x in np.asarray(grade)[sel]] if grade is not None else None,
+        odd=odd[sel].tolist())
+    nom = store.nominal_for(row["product"])
+    seg_src = json.loads(row["src"]) if isinstance(row.get("src"), str) and row.get("src") else {}
+    stagger = {"even": nom.parity_even.tolist(), "odd": nom.parity_odd.tolist()}
+    cameras = None
+    if seg_src.get("source") == "db":  # this bar's camera layout; the drawn stagger is its AB stacking
+        lay_nom = nom.for_source(seg_src.get("layout"), design_offset=False)
+        aby = float((seg_src.get("ab_stack") or [0, 0])[1])
+        stagger = {"even": [0.0, 0.0], "odd": [0.0, -aby]} if seg_src.get("stacking") == "Y" else {"even": [0.0, 0.0], "odd": [0.0, 0.0]}
+        off = set(seg_src.get("cam_off") or [])
+        cameras = {"layout": seg_src.get("layout"), "stacking": seg_src.get("stacking"), "ab_stack": seg_src.get("ab_stack"),
+                   "off_layers": seg_src.get("cam_off_layers") or {},
+                   "points": [{"channel": ch, "pos": pos or "mid", "xy_um": lay_nom.channel_xy(ch).tolist(), "off": ch in off}
+                              for ch, pos in (lay_nom.channels | {k: None for k in lay_nom.extra_xy}).items()
+                              if lay_nom.channel_xy(ch) is not None]}
+        nom = lay_nom
+    pre = "" if mode == "all" else f"{mode}__"
+    return m.BarDetail(
+        uid=uid, label=row.label, status=row.status, product=row["product"], equip_id=row.equip_id,
+        bar_id=int(row.bar_id), roll_id=str(row.roll_id), epoch_id=str(row.epoch_id), mode=mode, reference=ref_info,
+        nominal={"name": nom.name, "is_default": bool(nom.is_default), "a_um": nom.a, "b_um": nom.b,
+                 "layer_pitch_mm": nom.layer_pitch_mm, "layer_thickness_um": nom.layer_thickness_um,
+                 "corners": nom.corners(),
+                 "parity_offset_um": stagger, "cameras": cameras},
+        shape_label=str(src.get(f"{pre}shape_label", "unusable")), shape_kinds=agg.kinds(src.get(f"{pre}shape_kinds")),
+        weak_kinds=agg.kinds(src.get(f"{pre}weak_kinds")), bsi=agg._f(src.get(f"{pre}bsi")),
+        features=feature_dict(src, mode), diff=diff_dict(src), feature_notes=agg.unobservable_notes(),
+        quality=json.loads(row.quality) if isinstance(row.quality, str) else {},
+        measurement_suspect=bool(row.measurement_suspect), layers=layers, datum=det.get("datum"),
+        margin=_margin_series(uid, det["layer_idx"][sel], row), cams=_cam_series(uid, n, det["layer_idx"][sel]),
+        size_mm=equipment_sizes.size_mm(str(row.equip_id)), grade_quality=quality.bar_row(uid))
+
+
+def _cam_series(uid: str, n: int | None, layer_idx: np.ndarray) -> dict | None:
+    """store.bar_cams on the layers on screen, column-oriented per camera (None = no value)."""
+    from .store import bar_cams
+    c = bar_cams(uid, n, store.key)
+    if c is None:
+        return None
+    at = {int(x): i for i, x in enumerate(c["layer_idx"])}
+    idx = np.array([at.get(int(x), -1) for x in layer_idx])
+
+    def col(a: np.ndarray | None, j: int, ax: int | None = None, nd: int = 3):
+        if a is None:
+            return None
+        v = a[np.maximum(idx, 0), j] if ax is None else a[np.maximum(idx, 0), j, ax]
+        v = np.where(idx >= 0, v, np.nan)
+        return np.where(np.isfinite(v), np.round(v, nd), None).tolist()
+    r = lambda v: None if not np.isfinite(v) else round(float(v), 3)  # noqa: E731
+    return {"n": c["n"], "variant": c["variant"], "fp_raw": c["fp_raw"],
+            "points": [{"channel": ch, "corner": c["corner"][j], "design_xy": c["design_xy"][j], "off": bool(c["off"][j]),
+                        "x": col(c["actual"], j, 0), "y": col(c["actual"], j, 1), "dx": col(c["d"], j, 0), "dy": col(c["d"], j, 1),
+                        "datum_odd": [r(c["datum_odd"][j, 0]), r(c["datum_odd"][j, 1])],
+                        "datum_even": [r(c["datum_even"][j, 0]), r(c["datum_even"][j, 1])],
+                        "l_pct": col(c["l_pct"], j), "w_pct": col(c["w_pct"], j)}
+                       for j, ch in enumerate(c["channels"])]}
+
+
+def _margin_series(uid: str, layer_idx: np.ndarray, row) -> dict | None:
+    """The layers on screen of store.bar_margin, as lists (None = no value)."""
+    from .store import bar_margin
+    mg = bar_margin(uid, store.key)
+    if mg is None:
+        return None
+    at = {int(x): i for i, x in enumerate(mg["layer_idx"])}
+    idx = np.array([at.get(int(x), -1) for x in layer_idx])
+
+    def pick(a: np.ndarray, nd: int = 2):
+        v = np.where(idx[:, None] >= 0, a[np.maximum(idx, 0)], np.nan) if a.ndim == 2 else np.where(idx >= 0, a[np.maximum(idx, 0)], np.nan)
+        return np.where(np.isfinite(v), np.round(v, nd), None).tolist()
+    out = {"points": mg["points"], "variant": row.get("margin_variant") if isinstance(row.get("margin_variant"), str) else None,
+           "auto": bool(row.get("margin_auto")) if pd.notna(row.get("margin_auto")) else False}
+    for k in ("l_db", "w_db", "l_calc", "w_calc", "margin_db", "margin_calc"):
+        out[k] = pick(mg[k], 3)
+    out["outside"] = [None if v is None else bool(v) for v in pick(mg["outside"], 0)]
+    out["no_datum"] = bool(mg.get("no_datum"))
+    for k in ("grade_calc", "L_um", "W_um", "A", "B", "C"):
+        out[k] = pick(mg[k], 1)
+    return out
+
+
+MODE = Query("all", pattern="^(all|odd|even)$")
+# calculation reference (D2 §2.1): the company Datum only; the rc3 values median / mean / raw / early are
+# accepted (saved URLs) and read as datum. N: layers 1…N, even, 4…100 (default 20; others are brought in)
+REF = Query("datum", pattern="^(median|mean|raw|early|datum)$")
+REF_N = Query(None, ge=1, le=100000, description="Datum: layers 1…N, odd and even averaged apart (default 20, even 4…100)")
+
+
+@data.get("/bar", response_model=m.BarDetail)
+def bar_by_uid(uid: str, ref: str = REF, n: int | None = REF_N, mode: str = MODE):
+    rows = store.bf[store.bf.uid == uid]
+    if rows.empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    return _detail(rows.iloc[0], *_ref(ref, n), mode)
+
+
+def _plain(x):
+    """JSON-safe: numpy scalars to Python, NaN / ±inf to null (recursive)."""
+    if isinstance(x, dict):
+        return {k: _plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_plain(v) for v in x]
+    if isinstance(x, (np.floating, float)):
+        return float(x) if np.isfinite(x) else None
+    if isinstance(x, np.integer):
+        return int(x)
+    if isinstance(x, np.bool_):
+        return bool(x)
+    return x
+
+
+@data.get("/equipments/{eq}/margin-grade")
+def margin_grade(eq: str, metric: str = "Tilt", product: str | None = None, rolls: str = ""):
+    """③ 마진·Grade 탭 (PLAN C3 · H11): for the rolls chosen in ③ (rolls = comma separated roll ids; none = every roll
+    of the equipment · model) — the grade-drop cause ranking, a shape index against the final MARGIN with the
+    conversion line and its grade-limit crossings, the index per final grade with Kruskal–Wallis and ε²."""
+    from . import margin_grade as mgmod
+    product = product or agg.default_product(eq)
+    if product is None:
+        raise HTTPException(404, f"unknown equipment {eq}")
+    t = time.perf_counter()
+    try:
+        r = mgmod.margin_grade(eq, product, metric, [x for x in rolls.split(",") if x])
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    return {**r, "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
+
+
+@data.get("/equipments/{eq}/quality-chain")
+def quality_chain(eq: str, roll: str, product: str | None = None, metric: str | None = None):
+    """③ 품질 사슬 (PLAN H9): one roll's bars in the matrix order — final grade, the margin each group / factor used
+    (bar table margin_groups / margin_factors = the ④ panel) with the B and C limits, a shape index (default: the
+    roll's main factor's), and the rule-based conclusion."""
+    from . import chain
+    product = product or agg.default_product(eq)
+    if product is None:
+        raise HTTPException(404, f"unknown equipment {eq}")
+    try:
+        return chain.chain(eq, product, roll, metric)
+    except KeyError:
+        raise HTTPException(404, f"unknown roll {roll}") from None
+
+
+@data.get("/bars/u/{uid}/segments")
+def bar_segments(uid: str, cams: bool = False):
+    """PLAN T1 · B1 · X4 · X5: the bar's trend segments (6 metrics: slope, change, t, CI, class, margin used, index
+    share, camera vectors, pattern) and events (layer, kind, signal, component and camera change, pattern), stored
+    at load; cams=true adds the per-camera segments (computed on demand)."""
+    from .store import bar_segments as run
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    t = time.perf_counter()
+    r = run(uid, store.key, cams)
+    return {**_plain(r), "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
+
+
+@data.get("/bars/u/{uid}/decisive")
+def bar_decisive(uid: str):
+    """PLAN B5: the bar's decisive layers — the edges of the all-layer intersection (overlap), the drops of the running
+    MARGIN minimum (margin), the largest influence on the tilt slope / curvature (tilt, bow)."""
+    from . import story
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    return {"layers": _plain(story.bar_decisive(uid, store.key))}
+
+
+@data.get("/bars/u/{uid}/overlap")
+def bar_overlap(uid: str):
+    """PLAN B7: the top view of the all-layer intersection — its polygon (µm, design frame), the design rectangle,
+    the share of area kept and each edge's layer (a click on ④ goes to it)."""
+    from . import story
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    return _plain(store.memo(("overlap", uid, store.key), lambda: story.bar_overlap(uid, store.key)))
+
+
+@data.get("/bars/u/{uid}/results")
+def bar_results(uid: str, cams: bool = False):
+    """PLAN K1: the bar's result bundle — layers, Datum, events, segments, grade, cause, decisive layers, indices,
+    flags, context keys — from what the dataset holds (this bar's equipment part only)."""
+    from . import results
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    t = time.perf_counter()
+    r = results.bar_results(uid, store.key, cams)
+    return {**_plain(r), "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
+
+
+@data.get("/bars/u/{uid}/fp-series")
+def bar_fp_series(uid: str, value: str = "rel"):
+    """PLAN W (bar 3.10): the bar's FP values per camera for the FP chart window — rel (Datum displacement), actual
+    (cleaned coordinate), raw (as stored, with flags) or both — with each parity's Datum and the grade limits."""
+    from . import fpseries
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    if value not in ("rel", "actual", "raw", "both"):
+        raise HTTPException(422, "value must be rel, actual, raw or both")
+    r = fpseries.fp_series(uid, value, store.key)
+    if r is None:
+        raise HTTPException(404, f"bar {uid} has no camera rows")
+    return r
+
+
+@data.get("/reports/quality.xlsx")
+def quality_report(eqs: str | None = None):
+    """PLAN O5: the equipment · roll · bar grade distributions, B / C-or-worse shares and main factors as one xlsx."""
+    from . import report
+    keep = [e for e in (eqs or "").split(",") if e] or None
+    from datetime import datetime  # noqa: PLC0415
+
+    from fastapi.responses import Response  # noqa: PLC0415
+    stamp = datetime.now().strftime("%Y%m%d_%H%M")
+    return Response(report.workbook(keep), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="quality_report_{stamp}.xlsx"'})
+
+
+@data.get("/bars/u/{uid}/fp-series.xlsx")
+def bar_fp_xlsx(uid: str):
+    """PLAN W9: the bar's FP values as xlsx — layer, time, parity, grade, camera, DB value · actual · relative (x, y),
+    flag; names as text, times as date-times."""
+    from datetime import datetime
+
+    from . import fpseries, xlsx
+    from fastapi.responses import Response
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    raw = fpseries.fp_series(uid, "raw", store.key)
+    rel = fpseries.fp_series(uid, "rel", store.key)
+    if raw is None:
+        raise HTTPException(404, f"bar {uid} has no camera rows")
+    head = ["층", "시각", "홀짝", "등급", "카메라", "DB 원값 X", "DB 원값 Y", "실제 X", "실제 Y", "Datum 상대 X", "Datum 상대 Y", "표시"]
+    rows = []
+    for j, c in enumerate(raw["cams"]):
+        r2 = rel["cams"][j]
+        for i, k in enumerate(raw["layers"]):
+            t = (raw["time"] or [None] * len(raw["layers"]))[i]
+            try:
+                tt = datetime.fromisoformat(t) if t else None
+            except ValueError:
+                tt = t
+            g = (raw["grade"] or [None] * len(raw["layers"]))[i]
+            gl = None if g in (None, "") else ("ABCDE"[int(float(g)) - 1] if str(g).replace(".", "", 1).isdigit() else str(g))
+            rows.append([k, tt, "홀" if raw["parity"][i] else "짝", gl, c["cam"],
+                         c["raw_dx"][i], c["raw_dy"][i], c["ax"][i], c["ay"][i], r2["dx"][i], r2["dy"][i],
+                         ["", "측정 의심(정리됨)", "값 없음(OFF 추정)"][c["flag"][i]]])
+    name = f"FP_{uid.replace('|', '_')}.xlsx"
+    return Response(xlsx.write(head, rows, "FP"), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@data.get("/bars/u/{uid}/chain")
+def bar_chain(uid: str, of: str, layer: int | None = None, metric: str | None = None, k0: int | None = None,
+              k1: int | None = None, index: str | None = None):
+    """PLAN X1 설명 사슬: a grade change (of=grade, layer), an event (of=event, layer), a trend segment (of=segment,
+    metric, k0, k1) or an index card (of=index, index) in five steps — FP · layer · shape · margin · grade."""
+    from . import explain
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    try:
+        return explain.explain(uid, of, store.key, layer=layer, metric=metric, k0=k0, k1=k1, index=index)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@data.get("/bars/u/{uid}/context")
+def bar_context(uid: str):
+    """PLAN K3 · K4: the roll's and equipment's knowledge handed to this bar (baseline, recurring layers, pause,
+    change points, Datum flow, equipment character) and its reliability flags — computed when opened, not stored."""
+    from . import context
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    return store.memo(("context", uid, store.key), lambda: context.context(uid, store.key))
+
+
+@data.get("/bars/u/{uid}/conclusion")
+def bar_conclusion(uid: str):
+    """PLAN K5: the bar's one-line conclusion from the rule table (app/conclude.py) — fragments with their links."""
+    from . import conclude, context, results
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    ctx = store.memo(("context", uid, store.key), lambda: context.context(uid, store.key))
+    return conclude.conclude(results.bar_results(uid, store.key, False), ctx)
+
+
+@data.get("/bars/u/{uid}/story")
+def bar_story(uid: str, index: str):
+    """PLAN B9: an index card's one-line conclusion with its trend segments, events and decisive layers."""
+    from . import story
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    if index not in story.STORY:
+        raise HTTPException(422, f"index must be one of {list(story.STORY)}")
+    return _plain(story.index_story(uid, index, store.key))
+
+
+@data.get("/bars/u/{uid}/whatif")
+def bar_whatif(uid: str, drop: str = ""):
+    """A8 만약 분석 (What-if): the bar's margin, final grade and grade-drop layers with the listed factors / groups
+    (comma separated keys: f_tilt, group_trend …) taken out of every layer and camera. Nothing = the original,
+    everything = 100 %."""
+    from .store import bar_whatif as run
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    t = time.perf_counter()
+    try:
+        r = run(uid, [k for k in drop.split(",") if k], store.key)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    if r is None:
+        return {"status": "no_db_margin", "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
+    return {**_plain(r), "status": "ok", "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
+
+
+@data.get("/bars/u/{uid}/margin-cause")
+def margin_cause(uid: str, layer: int | None = None):
+    """④ 원인 패널 (PLAN A3–A6, A9, A10, F1, F3): the grade-drop layers, the decisive point and its displacement
+    split into factors (µm, %p). layer = a layer number; none = the last grade drop, else the layer that used the
+    most margin. status: ok | no_margin (layers 1…20 not in the dataset) | no_db_margin (a file bar)."""
+    from .store import bar_margin_cause
+    if store.bf[store.bf.uid == uid].empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    t = time.perf_counter()
+    try:
+        r = bar_margin_cause(uid, layer, store.key)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    out = _plain(r) if r is not None else {"status": "no_db_margin", "drops": []}
+    out["elapsed_ms"] = round((time.perf_counter() - t) * 1000, 1)
+    return out
+
+
+@data.get("/bar/prefix")
+def bar_prefix_route(uid: str, ref: str = REF, n: int | None = REF_N):
+    """④ playback: indices of the first k layers, the same estimator as the cards (k = prefix length)."""
+    from .store import bar_prefix
+    if store.bf[store.bf.uid == uid].empty or uid not in store.layers:
+        raise HTTPException(404, f"unknown bar {uid}")
+    _, nn = _ref(ref, n)
+    return bar_prefix(uid, nn, store.key)
+
+
+@data.get("/bar/neighbors")
+def bar_neighbors(uid: str):
+    """④ [◀ 이전 bar] [다음 bar ▶]: the bars of this bar's roll in bar order (NG and incomplete ones too, with
+    their status); past either end, the neighbouring roll's last / first bar of the same equipment · model
+    (crosses_roll). Bars that cannot be drawn (no layers) are left out."""
+    rows = store.bf[store.bf.uid == uid]
+    if rows.empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    row = rows.iloc[0]
+    g = agg.ordered(row.equip_id, row["product"])
+    g = g[g.uid.map(lambda u: u in store.layers) | (g.uid == uid)]  # this equipment's layers only (PLAN P2)
+    rid = str(row.roll_id)
+    rolls_in_order = list(dict.fromkeys(g.roll_id.astype(str)))
+    same = g[g.roll_id.astype(str) == rid]
+    uids = same.uid.tolist()
+    i = uids.index(uid)
+
+    def item(r, crosses: bool) -> dict:
+        return {"uid": r.uid, "label": r.label, "status": r.status, "bar_id": int(r.bar_id), "roll_id": str(r.roll_id),
+                "crosses_roll": crosses}
+
+    def other(step: int) -> dict | None:
+        k = rolls_in_order.index(rid) + step
+        if not 0 <= k < len(rolls_in_order):
+            return None
+        h = g[g.roll_id.astype(str) == rolls_in_order[k]]
+        return item(h.iloc[-1 if step < 0 else 0], True) if len(h) else None
+    return {"uid": uid, "roll_id": rid, "index": i + 1, "n": len(uids),
+            "prev": item(same.iloc[i - 1], False) if i > 0 else other(-1),
+            "next": item(same.iloc[i + 1], False) if i < len(uids) - 1 else other(1)}
+
+
+@data.get("/bars/{eq}/{bar}", response_model=m.BarDetail)
+def bar(eq: str, bar: int, product: str | None = None, ref: str = REF, n: int | None = REF_N,
+        mode: str = MODE):
+    """By bar number: the first valid segment with that number in the product (legacy URL)."""
+    p = _product(eq, product)
+    g = agg.ordered(eq, p)
+    rows = g[(g.bar_id == bar) & (g.status == "valid")]
+    if rows.empty:
+        raise HTTPException(404, f"unknown bar {eq}/{bar}")
+    return _detail(rows.iloc[0], *_ref(ref, n), mode)
+
+
+@data.get("/equipments/{eq}/ribbon", response_model=m.Ribbon)
+def ribbon(eq: str, metric: str = "Tilt", product: str | None = None):
+    if metric not in agg.METRICS:
+        raise HTTPException(422, f"metric must be one of {list(agg.METRICS)}")
+    return agg.ribbon(eq, _product(eq, product), metric)
+
+
+
+
+@data.get("/equipments/{eq}/pooled", response_model=m.Pooled)
+def pooled(eq: str, metric: str = "scale_profile", k: int = Query(10, ge=2, le=60), product: str | None = None):
+    if metric not in pooling.POOLED_METRICS:
+        raise HTTPException(422, f"metric must be one of {list(pooling.POOLED_METRICS)}")
+    p = _product(eq, product)
+    wins = agg.pooled(eq, p, metric, k)
+    return m.Pooled(equip_id=eq, product=p, metric=metric, unit=pooling.POOLED_METRICS[metric][2], k=k,
+                    note="연속 k개 bar 의 층 프로파일 평균(같은 모델·epoch·롤, NG·층수 불일치 제외), HAC SE · 확정 |t|>3",
+                    windows=[m.PooledWindow(**w) for w in wins])
+
+
+def _ts(v: str | None, name: str):
+    if not v:
+        return None
+    try:
+        return pd.Timestamp(v).tz_localize(None) if pd.Timestamp(v).tzinfo else pd.Timestamp(v)
+    except ValueError:
+        raise HTTPException(422, f"{name}: not a datetime ({v})") from None
+
+
+@data.get("/equipments/{eq}/matrix")
+def roll_matrix(eq: str, product: str | None = None, metric: str = "Tilt",
+                col_mode: str = Query("bar", pattern="^(bar|norm|cum)$"),
+                from_: str | None = Query(None, alias="from"), to: str | None = None,
+                only: str | None = Query(None, description="comma-separated roll ids: show only these rows (② → ③)")):
+    """② roll matrix: cells (one per segment), roll rows, column-mean profile, colour ranges,
+    period histogram and roll-override status in one response (columnar cells)."""
+    if metric not in mx.MATRIX_METRICS:
+        raise HTTPException(422, f"metric must be one of {list(mx.MATRIX_METRICS)}")
+    keep = {r for r in (only or "").split(",") if r} or None
+    return mx.matrix(eq, _product(eq, product), metric, col_mode, _ts(from_, "from"), _ts(to, "to"), keep)
+
+
+def _boundary_uid(uid: str, key: str) -> str:
+    """Segment where a roll boundary actually sits: a split goes before the first attempt of the clicked
+    bar's file (aborted segments stay with their completion); a merge removes the boundary at the
+    first segment of the clicked roll."""
+    bf = store.bf
+    hit = bf[bf.uid == uid]
+    if hit.empty:
+        raise HTTPException(404, f"unknown segment {uid}")
+    r = hit.iloc[0]
+    g = bf[(bf.equip_id == r.equip_id) & (bf["product"] == r["product"])]
+    same = g[g.identity == r.identity] if key == "split_before" else g[g.roll_id == r.roll_id]
+    return str(same.sort_values(["pos", "seg_no"]).uid.iloc[0])
+
+
+@data.get("/compare")
+def compare_equipments(cut: str = "C"):
+    """PLAN G1 · G2 · G4 · D2: ② 설비 비교 — equipment effects on the final MARGIN after the model mix (± CI, FDR
+    classes), the funnel of the B/C-or-worse ratio, the model × equipment grid, variance shares and factor ranking."""
+    from . import compare
+    if cut not in compare.CUTS:
+        raise HTTPException(422, "cut must be B or C")
+    return compare.compare(cut)
+
+
+@data.get("/compare/equip/{eq}")
+def compare_equipment(eq: str, cut: str = "C"):
+    """PLAN G7: one equipment's diagnosis — factor profile against all, variance within it, decisive cameras."""
+    from . import compare
+    if cut not in compare.CUTS:
+        raise HTTPException(422, "cut must be B or C")
+    return compare.diagnose(eq, cut)
+
+
+@data.get("/timeline")
+def timeline(metric: str = "Tilt", detail: str = "bar", eqs: str | None = None):
+    """② stacking-equipment view: every equipment's rolls on the time axis with a summary each.
+    PLAN P3: detail=roll leaves out the per-bar marks (bars · gaps · grades · bands — the screen's rows and roll
+    colours first); eqs=a,b,… only those equipments (the rows in view, then the rest)."""
+    if metric not in agg.METRICS and metric not in agg.QUALITY_METRICS:
+        raise HTTPException(422, f"metric must be one of {[*agg.QUALITY_METRICS, *agg.METRICS]}")
+    if detail not in ("bar", "roll"):
+        raise HTTPException(422, "detail must be bar or roll")
+    return agg.timeline(metric, detail=detail, eqs=[e for e in eqs.split(",") if e] if eqs else None)
+
+
+@data.get("/equipments/{eq}/fp-run")
+def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True, layers: str | None = None,
+           ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None, limits: bool = False):
+    """PLAN R (roll 2장): the roll FP run chart — every camera × axis of the chosen rolls' bars joined end to end, the
+    moving average per bar and parity, each bar's Datum (± SD) and slope; thinned to max_points columns, a window
+    x0-x1 at full detail. Only these rolls' bars are read."""
+    from . import fprun
+    if value not in ("actual", "raw", "rel"):
+        raise HTTPException(422, "value must be actual, raw or rel")
+    if not 5 <= ma <= 201:
+        raise HTTPException(422, "ma must be 5…201")
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
+    try:
+        return fprun.fp_run(eq, _product(eq, product), rl, value, ng, layers, ma | 1, max(200, max_points), x0, x1, store.key, limits)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@data.get("/equipments/{eq}/fp-run.xlsx")
+def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True,
+                layers: str | None = None, ma: int = 31):
+    """PLAN R13: the run chart's values as xlsx — roll, bar, layer, parity, camera, X, Y and their moving averages,
+    one row per bar × layer × camera (full detail, names as text)."""
+    from fastapi.responses import Response
+
+    from . import xlsx
+    r = fp_run(eq, rolls, product, value, ng, layers, ma, 10**9)
+    cams = sorted({s["cam"] for s in r["series"]}, key=[s["cam"] for s in r["series"]].index)
+    by = {(s["cam"], s["axis"]): s for s in r["series"]}
+    lo = r["layer_of"]
+    head = ["롤", "bar", "층", "홀짝", "NG", "카메라", "X", "Y", "X 이동평균", "Y 이동평균"]
+    rows = []
+    for i in range(len(lo["bar"])):
+        b = r["bars"][lo["bar"][i]]
+        for cam in cams:
+            sx, sy = by.get((cam, "x")), by.get((cam, "y"))
+            rows.append([b["roll_id"], b["label"], lo["layer"][i], "홀" if lo["odd"][i] else "짝", "NG" if b["ng"] else "", cam,
+                         sx["v"][i] if sx else None, sy["v"][i] if sy else None, sx["ma"][i] if sx else None, sy["ma"][i] if sy else None])
+    return Response(xlsx.write(head, rows, "FP"), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="FP_run_{eq}.xlsx"'})
+
+
+@data.get("/equipments/{eq}/datum-trend")
+def datum_trend(eq: str, rolls: str, product: str | None = None):
+    """PLAN roll 3 (D-1 · D-3 · C2): ③ Datum 추세 — the chosen rolls' bars in the run chart's order: the Datum's
+    components against the epoch's median and their change points, its quality, the relation to the shape and the
+    conclusion. Only these rolls' bars are read."""
+    from . import datumtrend
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
+    p = _product(eq, product)
+    return store.memo(("datum-trend", eq, p, tuple(rl), store.key), lambda: datumtrend.datum_trend(eq, p, rl, store.key))
+
+
+@data.get("/equipments/{eq}/datum-map")
+def datum_map(eq: str, rolls: str, a: int, b: int, product: str | None = None):
+    """PLAN roll 3.2 (D-2): each camera's Datum move between two bars of the trend (positions a, b) and its pattern."""
+    from . import datumtrend
+    rl = [r for r in rolls.split(",") if r]
+    try:
+        return datumtrend.camera_map(eq, _product(eq, product), rl, a, b, store.key)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@data.get("/equipments/{eq}/recurring")
+def roll_recurring(eq: str, rolls: str, product: str | None = None):
+    """PLAN K3 반복 층 (③ layer heatmap): per roll the event layers recurring in its bars (the bar context's rule)."""
+    from . import context
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required")
+    p = _product(eq, product)
+    return store.memo(("recurring", eq, p, tuple(rl), store.key), lambda: context.roll_recurring(eq, p, rl))
+
+
+@data.get("/equipments/{eq}/roll-conclusion")
+def roll_conclusion(eq: str, rolls: str, product: str | None = None):
+    """G9 ③ 롤 요약의 한 줄 결론 (docs/D3_conclusion_rules.md 4장 L rules): the chosen rolls' C-or-worse share against
+    the equipment, the B-or-worse bars' main factor group, the recurring layers, the Datum movement, the NG count."""
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required")
+    p = _product(eq, product)
+    return store.memo(("roll-conclusion", eq, p, tuple(rl), store.key), lambda: _roll_conclusion(eq, p, rl))
+
+
+def _roll_conclusion(eq: str, p: str, rl: list[str]) -> dict:
+    from . import aggregate, conclude, quality, summary
+    s = getattr(store.view, "summary", None)
+    if s:  # the summary tables: only this equipment's rows
+        rt, et = s["roll"], s["equip"]
+        rows = [json.loads(x) for x in rt.loc[rt["equip_id"].astype(str) == eq, "rec"]]
+        erec = et.loc[et["equip_id"].astype(str) == eq, "rec"]
+        e = json.loads(erec.iloc[0]) if len(erec) else None
+    else:
+        base = summary.timeline_base() or aggregate.timeline_base()
+        e = next((x for x in base["equipments"] if x["equip_id"] == eq), None)
+        rows = e["rolls"] if e else []
+    rows = [r for r in rows if r["roll_id"] in rl and r["product"] == p]
+    bf = store.bf
+    h = bf[(bf["equip_id"].astype(str) == eq) & (bf["product"].astype(str) == p) & bf["roll_id"].astype(str).isin(rl) & (bf["status"] == "valid")]
+    worse: dict[str, int] = {}
+    if "margin_main_group" in h and len(h):
+        q = quality.bar_quality()
+        for u, g in zip(h["uid"], h["margin_main_group"], strict=True):
+            if u in q.index and q.at[u, "final"] > 1 and isinstance(g, str) and g:
+                worse[g] = worse.get(g, 0) + 1
+    rec = roll_recurring(eq, ",".join(rl), p)
+    try:
+        dat = datum_trend(eq, ",".join(rl), p)["conclusion"]
+    except Exception:  # noqa: BLE001 — the Datum part is optional (a file dataset without Datum layers)
+        dat = None
+    return conclude.conclude_roll(rows, e, worse, rec, dat)
+
+
+@data.get("/equipments/{eq}/whatif-rolls")
+def roll_whatif(eq: str, rolls: str, product: str | None = None, cut: str = "C"):
+    """PLAN K7: per chosen roll, the B / C-or-worse share now and with each factor group taken out (DB bars)."""
+    from . import rollwhatif
+    if cut not in rollwhatif.CUT:
+        raise HTTPException(422, "cut must be B or C")
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required")
+    p = _product(eq, product)
+    return store.memo(("whatif-rolls", eq, p, tuple(rl), cut, store.key), lambda: rollwhatif.roll_whatif(eq, p, rl, cut))
+
+
+@data.get("/equipments/{eq}/whatif-equip")
+def equip_whatif(eq: str, product: str | None = None, cut: str = "C"):
+    """rc4 D-1 (K7): ② 진단's what-if — the equipment's latest bars without each group and each top factor."""
+    from . import rollwhatif
+    if cut not in rollwhatif.CUT:
+        raise HTTPException(422, "cut must be B or C")
+    return store.memo(("whatif-equip", eq, product, cut, store.key), lambda: rollwhatif.equip_whatif(eq, product, cut))
+
+
+@data.get("/equipments/{eq}/cam-lead")
+def cam_lead(eq: str, product: str | None = None):
+    """rc4 (FLOW_TRACE 연결 1): ② 진단's "먼저 움직이는 카메라" — over the equipment's latest bars, how often each
+    camera's own segment starts first and its share of the events (표본 적음 below the judging level)."""
+    from . import camlead
+    if not store.products(eq):
+        raise HTTPException(404, f"unknown equipment {eq}")
+    return store.memo(("cam-lead", eq, product, store.key), lambda: camlead.equip_lead(eq, product))
+
+
+@data.get("/equipments/{eq}/fp-run-cams")
+def fp_run_cams(eq: str, rolls: str, product: str | None = None, ng: bool = True):
+    """rc4: ③ FP 연속 차트's per-camera overlay — each bar's cameras' moving segments and events (layer numbers;
+    the chart places them with its bars' columns)."""
+    from . import camlead
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
+    prod = _product(eq, product)
+    bf = store.frame(eq, prod)
+    uids = bf[bf["roll_id"].astype(str).isin(rl) & bf["status"].isin(["valid", "ng"] if ng else ["valid"])]["uid"].tolist()
+    return store.memo(("fp-run-cams", eq, prod, tuple(rl), ng, store.key), lambda: {"bars": camlead.roll_cams(uids, store.key)})
+
+
+@data.get("/equipments/{eq}/roll_layers")
+def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE,
+                ref: str = REF, n: int | None = REF_N):
+    """Layer × bar values of one roll for the ③ layer heatmap (bar positions as in the matrix), in the
+    same calculation reference as ③."""
+    if param not in mx.LAYER_PARAMS:
+        raise HTTPException(422, f"param must be one of {list(mx.LAYER_PARAMS)}")
+    ref, n = _ref(ref, n)
+    try:
+        out = mx.roll_layers(eq, _product(eq, product), roll, param, mode, ref, n)
+        return {**out, "reference": reference_label(ref, n)}
+    except KeyError:
+        raise HTTPException(404, f"unknown roll {roll}") from None
+
+
+def _full(v: View):
+    """The View's dataset with every table in memory (a save needs them): a lazily read one (storage 3, the
+    server) is read in full from disk."""
+    from barshape import dataset
+    return v.data if v.data.lazy_path is None else dataset.load(v.data.lazy_path)
+
+
+def _view(ds_id: str) -> View:
+    try:
+        return store.get(ds_id)
+    except KeyError:
+        raise HTTPException(404, f"데이터셋 {ds_id} 이 없습니다") from None
+
+
+@app.post("/datasets/{ds_id}/rolls")
+def set_rolls(ds_id: str, body: m.RollsUpdate, request: Request):
+    """Roll re-estimation / manual correction of a dataset (saved to rolls_override.json, shared by every
+    viewer). Concurrent changes: the later one wins; `overwrote` tells the client whose change it replaced.
+    Only the grouping is recomputed (roll ids → layer-count reference → pooling flags → aggregates)."""
+    from barshape import dataset
+    v = _view(ds_id)
+    t0 = time.perf_counter()
+    timings = {}
+    with v.lock, store.using(v):
+        ov = {k: list(x) if isinstance(x, list) else x for k, x in v.data.rolls_override.items()}
+        before = {"version": ov.get("version"), "by": ov.get("by")}
+        overwrote = before if body.base_version is not None and before["version"] and body.base_version != before["version"] \
+            else None
+        if body.reset:
+            ov = {}
+        cfg = dataset.loader_settings()
+        if body.gap_enabled is not None:
+            ov["gap_enabled"] = None if body.gap_enabled == bool(cfg.get("roll_gap_enabled", False)) else bool(body.gap_enabled)
+        if body.gap_minutes is not None:
+            ov["gap_minutes"] = None if body.gap_minutes == cfg["roll_gap_minutes"] else float(body.gap_minutes)
+            if body.gap_enabled is None and ov.get("gap_enabled") is None:  # a stop length alone keeps its meaning
+                ov["gap_enabled"] = bool(cfg.get("roll_gap_enabled", False))
+        for key, uid in (("split_before", body.split_before), ("merge_before", body.merge_before)):
+            if uid:
+                uid = _boundary_uid(uid, key)
+                other = "merge_before" if key == "split_before" else "split_before"
+                ov[other] = [u for u in ov.get(other, []) if u != uid]
+                ov[key] = [*[u for u in ov.get(key, []) if u != uid], uid]
+        if body.undo:
+            for key in ("split_before", "merge_before"):
+                ov[key] = [u for u in ov.get(key, []) if u != body.undo]
+        ov["version"] = pd.Timestamp.now().isoformat()
+        ov["by"] = request.client.host if request.client else None
+        new = dataset.regroup(_full(v), store.meta or store.load_meta(), ov)
+        timings["rolls_s"] = round(time.perf_counter() - t0, 3)
+        dataset.save(new, store.registry.root)
+        timings["save_s"] = round(time.perf_counter() - t0 - timings["rolls_s"], 3)
+        if v.data.lazy_path is not None:  # the server keeps the bar tables only (PLAN P2)
+            new = dataset.load(store.registry.path(new.info["id"]), lazy=True)
+        v.replace(new)  # the screens re-aggregate on demand (per equipment)
+        from . import summary  # noqa: PLC0415
+        t1 = time.perf_counter()
+        summary.ensure(v, store.registry.path(new.info["id"]))  # the rolls changed: summary tables made again
+        timings["summary_s"] = round(time.perf_counter() - t1, 3)
+        bf = store.bf
+        corrections = {k: x for k, x in new.rolls_override.items() if k not in ("version", "by")}
+        return {"rolls_override": corrections, "version": ov["version"], "overwrote": overwrote,
+                "n_rolls": int(bf.groupby(["equip_id", "product"])["roll_id"].nunique().sum()),
+                "status": mx.rolls.override_status(bf, new.rolls_override),
+                "elapsed_s": round(time.perf_counter() - t0, 3), "timings": timings}
+
+
+# ---------------------------------------------------------------- datasets
+
+def _ds_info(d: dict, default: str | None, size: int | None = None) -> m.DatasetInfo:
+    return m.DatasetInfo(id=d["id"], name=d["name"], format=d["format"], n_bars=d.get("n_bars", 0),
+                         period=d.get("period"), created=d.get("created"), updated=d.get("updated"),
+                         default=d["id"] == default, n_files=len(d.get("files", [])),
+                         uploads=d.get("uploads", []), source=d.get("source", "file"), site=d.get("site"), tz=d.get("tz"),
+                         schema_version=int(d.get("schema_version", 1)), needs_reload=bool(d.get("needs_reload")),
+                         storage=d.get("storage"), notice=getattr(store.views.get(d["id"]), "notice", None),
+                         size_bytes=size if size is not None else _size(d["id"]), n_rows=sum(int(f.get("n_rows") or 0) for f in d.get("files", [])) or None,
+                         engine_current=_engine_current(d))
+
+
+def _size(ds_id: str) -> int | None:
+    from . import ops
+    try:
+        return ops.size_of(store.registry.path(ds_id))
+    except OSError:
+        return None
+
+
+def _engine_current(d: dict) -> bool | None:
+    from barshape import dataset
+    try:
+        return d.get("cache_key") == dataset.engine_key(store.meta or store.load_meta(), d["format"])
+    except Exception:  # noqa: BLE001 — a display hint
+        return None
+
+
+@app.get("/datasets", response_model=list[m.DatasetInfo])
+def datasets():
+    """Every dataset on this server (shared). `default` marks the first-visit choice (loaded last). Each dataset.json
+    and folder size is read again only when that dataset.json changed (A-2: the first request of every screen)."""
+    default = store.default()
+    return [_ds_info(d, default, size) for d, size in _dataset_files()]
+
+
+_DS_FILES: dict[str, tuple[tuple[int, int], dict, int | None]] = {}
+
+
+def _dataset_files() -> list[tuple[dict, int | None]]:
+    root = store.registry.root
+    out, seen = [], set()
+    for p in sorted(root.iterdir()) if root.exists() else []:
+        f = p / "dataset.json"
+        try:
+            st = f.stat()
+        except OSError:
+            continue
+        if not p.is_dir() or p.name.startswith("."):
+            continue
+        seen.add(p.name)
+        stamp = (st.st_mtime_ns, st.st_size)
+        hit = _DS_FILES.get(p.name)
+        if hit is None or hit[0] != stamp:
+            hit = _DS_FILES[p.name] = (stamp, json.loads(f.read_text(encoding="utf-8")), _size(p.name))
+        out.append((hit[1], hit[2]))
+    for k in set(_DS_FILES) - seen:
+        _DS_FILES.pop(k, None)
+    return out
+
+
+@app.get("/changelog")
+def changelog():
+    """PLAN O9: this version's section of docs/CHANGELOG.md ("## v…" matching the running version; else the first)."""
+    import re
+    f = paths.ROOT / "docs" / "CHANGELOG.md"
+    try:
+        text = f.read_text(encoding="utf-8")
+    except OSError:
+        return {"version": paths.version(), "key": None, "markdown": ""}
+    secs = re.split(r"(?m)^## ", text)[1:]
+    ver = paths.version().lstrip("v")
+    pick = next((x for x in secs if ver.startswith(x.split("\n", 1)[0].strip().lstrip("v"))), secs[0] if secs else "")
+    head = pick.split("\n", 1)[0].strip()
+    return {"version": paths.version(), "key": head or None, "markdown": "## " + pick if pick else ""}
+
+
+@app.get("/settings/display")
+def display_settings_get():
+    """PLAN O8: the display table (built-in, overrides, in use) and its change history."""
+    from . import display_settings as ds
+    return {"base": ds.base(), "overrides": ds.overrides(), "display": ds.display(), "history": ds.history()}
+
+
+@app.put("/settings/display")
+def display_settings_put(body: dict):
+    """PLAN O8: replace the overrides (checked; one history line with what changed). The cached screen answers are
+    dropped so every screen uses the new limits / weights at once."""
+    from . import display_settings as ds
+    try:
+        r = ds.save(body.get("overrides") or {}, body.get("note"))
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    _drop_caches()
+    return {**r, "display": ds.display(), "history": ds.history()}
+
+
+@app.post("/settings/display/revert")
+def display_settings_revert(body: dict):
+    """PLAN O8: undo one change (`at` of a history line) or back to the built-in values (`at` null)."""
+    from . import display_settings as ds
+    try:
+        r = ds.revert(body.get("at"))
+    except KeyError:
+        raise HTTPException(404, "그 변경을 찾을 수 없습니다") from None
+    _drop_caches()
+    return {**r, "display": ds.display(), "history": ds.history()}
+
+
+def _drop_caches() -> None:
+    for v in list(store.views.values()):
+        agg = getattr(v, "agg", None)
+        if isinstance(agg, dict):
+            agg.clear()
+    from . import quality  # noqa: PLC0415
+    for f in (getattr(quality, n, None) for n in dir(quality)):
+        if hasattr(f, "cache_clear"):
+            f.cache_clear()
+
+
+@data.get("/settings/floors")
+def floors_tool():
+    """D3 재보정 도구 (tool only): the engine floors with the current dataset's distribution and the share over each."""
+    from . import display_settings as ds
+    return ds.floors_tool()
+
+
+@app.get("/settings/equipment-sizes")
+def equipment_sizes_get():
+    """PLAN I7: the design sizes as editable text ("이름 규격" per line) and as parsed."""
+    cfg = equipment_sizes.load()
+    return {"text": equipment_sizes.to_text(cfg), "config": cfg}
+
+
+@app.put("/settings/equipment-sizes")
+def equipment_sizes_put(body: dict):
+    """PLAN I7: pasted / loaded text → checked → config/equipment_sizes.yaml (dry_run: check only)."""
+    cfg, bad = equipment_sizes.parse_text(str(body.get("text") or ""))
+    if bad:
+        raise HTTPException(422, "\n".join(bad))  # one problem per line (the screen lists them)
+    if not body.get("dry_run"):
+        equipment_sizes.save(cfg)
+    return {"config": cfg, "saved": not body.get("dry_run")}
+
+
+@app.get("/ops/diagnostic.zip")
+def diagnostic_bundle():
+    """PLAN O4: version · settings (secrets and names masked) · masked logs · recent jobs · datasets' shape, one zip."""
+    from datetime import datetime  # noqa: PLC0415
+
+    from fastapi.responses import Response  # noqa: PLC0415
+
+    from . import diagbundle
+    stamp = datetime.now().strftime("%Y%m%d_%H%M")
+    return Response(diagbundle.build(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="r2r_diagnostic_{stamp}.zip"'})
+
+
+@app.get("/accumulate")
+def accumulate_get():
+    """PLAN O6 자동 누적: the setting, the state (last run · success · error · job) and the next run."""
+    from .accumulate import accumulator
+    return accumulator.public()
+
+
+@app.put("/accumulate")
+def accumulate_put(body: dict):
+    from .accumulate import accumulator, set_config
+    try:
+        set_config(body)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(422, str(e)) from None
+    return accumulator.public()
+
+
+@app.post("/accumulate/run")
+def accumulate_run():
+    """[지금 실행]: one round now (the same as the daily one)."""
+    from .accumulate import accumulator
+    accumulator.run_once(force=True)
+    return accumulator.public()
+
+
+@app.post("/datasets/recompute-all")
+def recompute_all():
+    """PLAN O2: recompute every dataset not ready for this version, in the background (one job at a time)."""
+    from . import ops
+    try:
+        return ops.start()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from None
+
+
+@app.get("/datasets/recompute-all")
+def recompute_all_status():
+    from . import ops
+    return ops.status()
+
+
+@app.delete("/datasets/recompute-all")
+def recompute_all_cancel():
+    """Stops before the next dataset (the one in progress finishes)."""
+    from . import ops
+    return ops.cancel()
+
+
+@app.get("/datasets/disk")
+def datasets_disk():
+    """PLAN O3: free space of the data folder's disk (with a warning), the datasets' and the DB row cache's size."""
+    from . import ops
+    return ops.disk()
+
+
+@app.post("/datasets/cache/clear")
+def datasets_cache_clear():
+    """PLAN O3: empty the DB row cache (read again from the DB when needed). The datasets are not touched."""
+    from . import ops
+    return ops.clear_cache()
+
+
+@app.get("/loads")
+def recent_loads(limit: int = Query(20, ge=1, le=200)):
+    """① 최근 로드: the last loads into any dataset on this server, newest first (<dataset>/loads.json)."""
+    out = []
+    root = store.registry.root
+    for d in store.registry.list():
+        f = root / d["id"] / "loads.json"
+        if f.exists():
+            try:
+                out += [{**x, "dataset_name": d.get("name", x.get("dataset_name"))} for x in json.loads(f.read_text(encoding="utf-8"))]
+            except ValueError:
+                continue
+    return sorted(out, key=lambda x: x.get("finished_at") or "", reverse=True)[:limit]
+
+
+@app.patch("/datasets/{ds_id}", response_model=m.DatasetInfo)
+def rename(ds_id: str, name: str):
+    from barshape import dataset
+    v = _view(ds_id)
+    with v.lock:
+        v.data.info["name"] = name.strip() or v.data.info["name"]
+        dataset.save_info(store.registry.path(ds_id), v.data.info)
+    return _ds_info(v.data.info, store.default())
+
+
+@app.post("/datasets/{ds_id}/recompute", response_model=m.DatasetInfo)
+def recompute(ds_id: str):
+    """Recompute every index of a dataset with this version (an old schema-1 dataset → schema 2)."""
+    from barshape import dataset
+    v = _view(ds_id)
+    with v.lock:
+        new = dataset.ingest(_full(v), [], store.meta or store.load_meta(), recompute_all=True,
+                             n_workers=store.settings.n_workers)
+        dataset.save(new, store.registry.root)
+        store.drop(ds_id)
+    return _ds_info(new.info, store.default())
+
+
+@app.get("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)
+def get_view_settings(ds_id: str):
+    """Dataset default of the view settings (used by a viewer with no own choice in the URL or browser)."""
+    _view(ds_id)
+    f = store.registry.path(ds_id) / "view_settings.json"
+    if f.exists():  # rc3 files may hold another reference: read as the Datum (models.ViewSettings)
+        return m.ViewSettings(**json.loads(f.read_text(encoding="utf-8")))
+    return m.ViewSettings()  # file and DB datasets: the company Datum
+
+
+@app.put("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)
+def put_view_settings(ds_id: str, body: m.ViewSettings):
+    """Only from the explicit [이 설정을 데이터셋 기본값으로 저장] button (changes every viewer's default)."""
+    _view(ds_id)
+    f = store.registry.path(ds_id) / "view_settings.json"
+    f.write_text(body.model_dump_json(indent=1), encoding="utf-8")
+    return body
+
+
+@app.delete("/datasets/{ds_id}")
+def delete_dataset(ds_id: str):
+    reg = store.registry
+    with store.lock:
+        try:
+            reg.delete(ds_id)
+        except KeyError:
+            raise HTTPException(404, f"unknown dataset {ds_id}") from None
+        store.drop(ds_id)
+    return {"deleted": ds_id, "default": store.default()}
+
+
+@app.post("/datasets/scan", response_model=m.ScanResult)
+def scan(force: bool = False):
+    t0 = time.perf_counter()
+    data = store.scan_raw(force=force)
+    return m.ScanResult(n_bars=len(data.bar_features), key=store.key, elapsed_s=round(time.perf_counter() - t0, 3))
+
+
+# ---------------------------------------------------------------- load jobs
+
+def _safe_rel(name: str) -> str:
+    parts = [p for p in PurePosixPath(name.replace("\\", "/")).parts if p not in ("", ".", "..", "/")]
+    return "/".join(re.sub(r"[\x00-\x1f]", "_", p) for p in parts) or "upload"
+
+
+@app.post("/load")
+async def load(request: Request):
+    """multipart: files (several .zip/.csv; folder drops send relative paths as file names), optional
+    fields dataset (target id), new_dataset_name, new_dataset (true = never accumulate), overrides (json)."""
+    form = await request.form(max_files=20000, max_fields=1000)
+    files: list[UploadFile] = [f for f in form.getlist("files") if hasattr(f, "filename")]
+    if not files:
+        raise HTTPException(422, "no files")
+    job = jobmod.jobs.create(
+        [], dataset_id=(form.get("dataset") or None), new_dataset_name=(form.get("new_dataset_name") or None),
+        force_new=str(form.get("new_dataset") or "").lower() in ("1", "true", "yes"),
+        overrides=json.loads(form.get("overrides") or "{}"))
+    root = store.settings.incoming_dir / job.id
+    root.mkdir(parents=True, exist_ok=True)
+    for i, f in enumerate(files):
+        rel = _safe_rel(f.filename or f"file{i}")
+        dest = root / f"{i:05d}"
+        size = 0
+        with dest.open("wb") as out:
+            while chunk := await f.read(1 << 20):
+                out.write(chunk)
+                size += len(chunk)
+        job.uploads.append({"name": rel, "path": str(dest), "size": size})
+    jobmod.jobs.start(job)
+    return {"job_id": job.id, "n_files": len(job.uploads)}
+
+
+def _job(job_id: str) -> jobmod.Job:
+    job = jobmod.jobs.jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, f"unknown job {job_id}")
+    return job
+
+
+@app.get("/load/{job_id}")
+def load_status(job_id: str):
+    return _job(job_id).snapshot()
+
+
+@app.get("/load/{job_id}/events")
+async def load_events(job_id: str, request: Request):
+    job = _job(job_id)
+
+    async def gen():
+        sent = 0
+        while True:
+            snap = job.snapshot(since=sent)
+            sent = snap["log_count"]
+            yield f"data: {json.dumps(snap, ensure_ascii=False, default=str)}\n\n"
+            # end on the status that was *sent* (the job may finish between snapshot and this check)
+            if snap["status"] in ("done", "failed", "cancelled") or await request.is_disconnected():
+                break
+            await asyncio.sleep(0.25)
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/load/{job_id}/cancel")
+def load_cancel(job_id: str):
+    job = _job(job_id)
+    jobmod.jobs.cancel(job)  # E4: running SQL is stopped at once, the job ends within ABANDON_S
+    return {"job_id": job_id, "status": job.status}
+
+
+@app.post("/load/{job_id}/pause")
+def load_pause(job_id: str):
+    """E5b: a DB load stops at the next page boundary (its connection back in the pool, the pings go on); the pages
+    read so far stay in memory. 409 when it is not a running DB load."""
+    job = _job(job_id)
+    if job.source != "db" or job.status != "running":
+        raise HTTPException(409, "일시정지는 진행 중인 DB 로드만 가능합니다")
+    job.token.pause()
+    job.log("info", "일시정지 — 받던 조각을 끝까지 받고 멈춤(받은 조각은 유지)")
+    return {"job_id": job_id, "paused": True}
+
+
+@app.post("/load/{job_id}/resume")
+def load_resume(job_id: str):
+    job = _job(job_id)
+    if job.token.paused:
+        paused = time.time() - (job.token.paused_at or time.time())
+        job.token.resume()
+        job.log("info", f"재개 — 다음 조각부터 받음 (멈춘 시간 {paused:.0f}초)")
+    return {"job_id": job_id, "paused": False}
+
+
+@app.post("/load/{job_id}/resolve")
+async def load_resolve(job_id: str, request: Request):
+    job = _job(job_id)
+    if job.status != "done":
+        raise HTTPException(409, "job not finished")
+    body = await request.json()
+    return await asyncio.to_thread(jobmod.resolve, job, body.get("choices", body))
+
+
+@app.get("/load/{job_id}/report")
+def load_report(job_id: str, fmt: str = Query("json", pattern="^(json|csv)$")):
+    job = _job(job_id)
+    if fmt == "csv":
+        return PlainTextResponse(jobmod.report_csv(job), media_type="text/csv; charset=utf-8",
+                                 headers={"Content-Disposition": f'attachment; filename="load_{job_id}.csv"'})
+    return PlainTextResponse(jobmod.report_json(job), media_type="application/json",
+                             headers={"Content-Disposition": f'attachment; filename="load_{job_id}.json"'})
+
+
+app.include_router(data)
+app.include_router(dbapi.router)

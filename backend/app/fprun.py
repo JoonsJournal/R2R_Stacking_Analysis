@@ -1,0 +1,252 @@
+"""R 롤 FP 연속 차트 (PLAN roll 2장): the FP of every camera × axis of a roll's bars, the bars joined end to end in
+stacking order (one column per layer) — the way the company has read a roll. Only the bars of the asked rolls are read
+(their equipment's part, PLAN P2); a long run is thinned to `max_points` columns (min / max per column, the moving
+average's mean), a zoomed window `x0-x1` asked again at full detail.
+
+  bars      in time order: uid, label, [i0, i1) of the joined axis, NG, restarted, the pause before it (min), layers
+            shown, "no such layers" when the stitch range is not in the bar
+  series    per camera × axis: the values (actual · raw · rel), the moving average per bar and parity (never across a
+            bar), the Datum of each bar (odd, even, ± SD of its layers 1…20), the slope inside each bar (µm/100층) and
+            its spread (SD)
+  layer_of  per column: the bar (index) and its layer number
+"""
+
+from __future__ import annotations
+
+import re
+import warnings
+
+import numpy as np
+import pandas as pd
+
+from .store import bar_cams, bar_layers, bar_margin, store
+
+PAUSE_MIN = 30.0  # a stop longer than this is marked between bars (⏸ n분)
+
+
+def _ma(v: np.ndarray, odd: np.ndarray, n: int) -> np.ndarray:
+    """Centred moving average of one bar, odd and even layers apart; the window shrinks at the bar's ends (≥ 5)."""
+    out = np.full(len(v), np.nan)
+    h = max(2, n // 2)
+    for par in (True, False):
+        idx = np.flatnonzero((odd == par) & np.isfinite(v))
+        x = v[idx]
+        if not len(x):
+            continue
+        c = np.concatenate([[0.0], np.cumsum(x)])
+        hh = max(1, h // 2)  # same-parity neighbours are two layers apart
+        n_x = len(x)
+        k = np.arange(n_x)
+        a, b = np.maximum(0, k - hh), np.minimum(n_x, k + hh + 1)
+        if n_x >= 3:  # at least 3 points near the ends (the window moved inwards)
+            short = b - a < 3
+            a = np.where(short, np.maximum(0, np.minimum(a, n_x - 3)), a)
+            b = np.where(short, np.maximum(b, min(n_x, 3)), b)
+        out[idx] = (c[b] - c[a]) / (b - a)
+    return out
+
+
+def _layers_filter(spec: str | None, z: np.ndarray) -> np.ndarray:
+    """R8 이어 보기: layers k1-k2, or p1-p2% of the bar's height, or eN = the last N layers of each bar; all when empty."""
+    if not spec:
+        return np.ones(len(z), bool)
+    e = re.fullmatch(r"\s*e(\d+)\s*", spec)
+    if e:
+        top = float(np.nanmax(z)) if len(z) else 0.0
+        return z > top - int(e[1])
+    m = re.fullmatch(r"\s*([\d.]+)\s*-\s*([\d.]+)\s*(%?)\s*", spec)
+    if not m:
+        raise ValueError("layers must be k1-k2, p1-p2% or eN")
+    a, b, pct = float(m[1]), float(m[2]), m[3] == "%"
+    if pct:
+        top = float(np.nanmax(z)) if len(z) else 0.0
+        a, b = top * a / 100.0, top * b / 100.0
+    return (z >= a) & (z <= b)
+
+
+def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers: str | None, ma: int,
+           max_points: int, x0: int | None, x1: int | None, key: str, limits: bool = False) -> dict:
+    """The run thinned to max_points columns over the window x0-x1. The joined columns are made once per choice
+    (dataset cache) — a zoom or another screen width only cuts them again."""
+    a = store.memo(("fp-run", eq, product, tuple(rolls), value, ng, layers, ma),
+                   lambda: _assemble(eq, product, rolls, value, ng, layers, ma, key))
+    lim = store.memo(("fp-run-limits", eq, product, tuple(b["uid"] for b in a["bars"])),
+                     lambda: _limits([b["uid"] for b in a["bars"]], key)) if limits else None
+    total = a["x"]
+    lo, hi = (x0 or 0), (x1 if x1 is not None else total)
+    lo, hi = max(0, min(lo, total)), max(0, min(hi, total))
+    span = max(1, hi - lo)
+    step = int(np.ceil(span / max(1, max_points)))
+    def cut(s0: dict, head: dict) -> dict:
+        v, m = s0["v"][lo:hi], s0["m"][lo:hi]
+        s = dict(head)
+        if step > 1:  # thinned: min / max per column, the moving average's mean
+            nb = int(np.ceil(len(v) / step))
+            pad = nb * step - len(v)
+            vv = np.concatenate([v, np.full(pad, np.nan)]).reshape(nb, step)
+            mm = np.concatenate([m, np.full(pad, np.nan)]).reshape(nb, step)
+            with np.errstate(all="ignore"), warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)  # all-empty columns (a camera missing there)
+                s.update(lo=_l(np.nanmin(vv, 1)), hi=_l(np.nanmax(vv, 1)), ma=_l(np.nanmean(mm, 1)))
+        else:
+            s.update(v=_l(v), ma=_l(m))
+        return s
+    out_series = [cut(s0, {"cam": s0["cam"], "axis": s0["axis"], "datum": s0["datum"], "slope": s0["slope"]}) for s0 in a["series"]]
+    comps = [cut(s0, {"key": s0["key"], "name": s0["name"], "unit": "µm"}) for s0 in a["components"]]
+    cb, cl, co = a["cols_bar"][lo:hi], a["cols_layer"][lo:hi], a["cols_odd"][lo:hi]
+    g = np.asarray(a["cols_grade"][lo:hi], float)
+    if step > 1:
+        cb, cl, co = cb[::step], cl[::step], co[::step]
+        nb = int(np.ceil(len(g) / step))  # a thinned column shows its worst layer grade
+        gg = np.concatenate([g, np.full(nb * step - len(g), np.nan)]).reshape(nb, step)
+        with np.errstate(all="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            g = np.nanmax(gg, 1)
+    bars = [{**b, "limits": lim.get(b["uid"])} for b in a["bars"]] if lim is not None else a["bars"]
+    return {"equip_id": eq, "product": product, "rolls": rolls, "value": value, "ng": ng, "layers": layers, "ma": ma,
+            "x": total, "window": [lo, hi], "step": step, "bars": bars, "hidden_ng": a["hidden_ng"], "missing_range": a["missing"],
+            "series": out_series, "components": comps,
+            "layer_of": {"bar": cb, "layer": cl, "odd": co, "grade": [None if not np.isfinite(x) else int(x) for x in g]}}
+
+
+def _grades(lay: dict, n: int) -> np.ndarray:
+    """The layer grades 1 … 5 of a bar (the DB's GRADE, else ours — quality.layer_grades), NaN where none."""
+    def num(k):
+        v = lay.get(k)
+        if v is None or len(v) != n:
+            return np.full(n, np.nan)
+        x = pd.to_numeric(pd.Series(v), errors="coerce").to_numpy(float)
+        return np.where((x >= 1) & (x <= 5), x, np.nan)
+    db = num("grade")
+    return np.where(np.isfinite(db), db, num("grade_calc"))
+
+
+COMPONENTS = (("tx", "이동 MD (Translation MD)"), ("ty", "이동 CD (Translation CD)"), ("scale", "간격 (Scale)"), ("rot", "회전 (Rotation)"))
+
+
+def _limits(uids: list[str], key: str) -> dict[str, dict | None]:
+    """R14 등급 허용 띠: per bar the allowed displacement from its Datum per grade and axis (fpseries' limits)."""
+    from .fpseries import _med  # noqa: PLC0415
+    out = {}
+    for u in uids:
+        mg = bar_margin(u, key)
+        if mg is None:
+            out[u] = None
+            continue
+        cams = bar_cams(u, None, key)
+        variant = (cams or {}).get("variant") or "Y"
+        L, W = _med(mg["L_um"]), _med(mg["W_um"])
+        g = {k: _med(mg[k]) for k in ("A", "B", "C")}
+        ax = {"x": W, "y": L} if variant == "Y" else {"x": L, "y": W}
+        out[u] = {a: ({k: round(m * (1 - p / 100.0), 3) for k, p in g.items() if p is not None} if m else None) for a, m in ax.items()}
+    return out
+
+
+def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers: str | None, ma: int, key: str) -> dict:
+    """Every camera × axis of the rolls' bars joined end to end at full detail (numpy), the bars, Datum and slopes."""
+    bf = store.frame(eq, product)
+    bf = bf[bf["roll_id"].astype(str).isin(rolls) & bf["status"].isin(["valid", "ng"])]
+    # one row per bar: its last segment (a restarted bar keeps only the segment that went on)
+    bf = bf.sort_values(["start_time", "seg_no"]).groupby(["roll_id", "bar_id"], sort=False).tail(1)  # bar numbers repeat in every roll (fix 8)
+    first = bf.groupby(bf["roll_id"].astype(str))["start_time"].min()  # the rolls joined in the order they ran
+    roll_order = {r: i for i, r in enumerate(sorted(rolls, key=lambda r: (str(first.get(r, "")), r)))}
+    bf = bf.assign(_ro=bf["roll_id"].astype(str).map(roll_order)).sort_values(["_ro", "start_time"])
+    bars, cols_bar, cols_layer, cols_odd, cols_grade = [], [], [], [], []
+    comp: dict[str, list] = {k: [] for k, _ in COMPONENTS}
+    comp_ma: dict[str, list] = {k: [] for k, _ in COMPONENTS}
+    vals: dict[tuple[str, str], list] = {}  # chunks of columns (numpy), joined at the end
+    ma_v: dict[tuple[str, str], list] = {}
+    datum: dict[tuple[str, str], list] = {}
+    slope: dict[tuple[str, str], list] = {}
+    spread: dict[tuple[str, str], list] = {}
+    hidden_ng, prev_end, pos, missing = 0, None, 0, 0
+    cams_seen: list[str] = []
+    for r in bf.itertuples():
+        st, en = pd.to_datetime(r.start_time), pd.to_datetime(r.end_time)
+        gap = (st - prev_end).total_seconds() / 60 if prev_end is not None and pd.notna(st) and pd.notna(prev_end) else None
+        prev_end = en if pd.notna(en) else prev_end
+        is_ng = r.status == "ng"
+        if is_ng and not ng:
+            hidden_ng += 1
+            continue
+        c = bar_cams(r.uid, None, key, False)  # (no margin rates: the run chart does not draw them)
+        if c is None:
+            continue
+        z = np.asarray(c["layer_idx"])
+        odd = np.asarray(c["odd"], dtype=bool)
+        keep = _layers_filter(layers, z)
+        if not keep.any():
+            missing += 1
+            continue
+        raw, d = np.asarray(c["actual"], float), np.asarray(c["d"], float)
+        dat = np.where(odd[:, None, None], np.asarray(c["datum_odd"], float)[None], np.asarray(c["datum_even"], float)[None])
+        series = {"raw": raw, "actual": dat + d, "rel": d}[value]
+        n = int(keep.sum())
+        bars.append({"uid": r.uid, "label": str(r.label), "roll_id": str(r.roll_id), "i0": pos, "i1": pos + n, "ng": bool(is_ng),
+                     "restart": bool(int(getattr(r, "n_segments", 1) or 1) > 1), "n_layers": int(len(z)),
+                     "gap_before_min": round(gap, 1) if gap is not None and gap >= PAUSE_MIN else None,
+                     "t0": st.isoformat() if pd.notna(st) else None, "t1": en.isoformat() if pd.notna(en) else None,
+                     "l0": int(z[keep][0]), "l1": int(z[keep][-1])})
+        bi = len(bars) - 1
+        cols_bar += [bi] * n
+        cols_layer += [int(k) for k in z[keep]]
+        cols_odd += [bool(o) for o in odd[keep]]
+        lay = store.layers.get(r.uid) or {}
+        gr = _grades(lay, len(z))
+        cols_grade.append(gr[keep])
+        p = bar_layers(r.uid, "datum", None, key)["params"]  # R14 the layer components (the analysis core's, official N)
+        for k, _ in COMPONENTS:
+            x = (np.asarray(p["dx"], float) + np.asarray(p["dy"], float)) / 2 if k == "scale" else np.asarray(p[k], float)
+            x = x if len(x) == len(z) else np.full(len(z), np.nan)
+            comp[k].append(x[keep])
+            comp_ma[k].append(_ma(x, odd, ma)[keep])
+        pos += n
+        first = z <= 20
+        D_odd, D_even = np.asarray(c["datum_odd"], float), np.asarray(c["datum_even"], float)
+        for j, ch in enumerate(c["channels"]):
+            if ch not in cams_seen:
+                cams_seen.append(ch)
+            for a, ax in enumerate("xy"):
+                k = (ch, ax)
+                v = series[:, j, a]
+                m = _ma(v, odd, ma)  # over the whole bar, then cut (R8: the range does not change the average)
+                if k not in vals:  # a camera first seen here: the columns before it empty
+                    vals[k], ma_v[k] = [np.full(pos - n, np.nan)], [np.full(pos - n, np.nan)]
+                vals[k].append(v[keep])
+                ma_v[k].append(m[keep])
+                fin = np.isfinite(v)
+                b = sdv = None
+                if fin.sum() >= 3:
+                    coef = np.polyfit(z[fin], v[fin], 1)  # (one fit: the slope and the spread around it)
+                    b, sdv = float(coef[0] * 100), float(np.nanstd(v - np.polyval(coef, z)))
+                do = D_odd[j, a] if value != "rel" else 0.0
+                de = D_even[j, a] if value != "rel" else 0.0
+                sdd = float(np.nanstd(d[first, j, a])) if first.any() else None  # around its own parity's Datum
+                datum.setdefault(k, []).append({"bar": bi, "odd": _f(do), "even": _f(de), "sd": _f(sdd)})
+                slope.setdefault(k, []).append({"bar": bi, "slope_um_per_100": _f(b), "sd": _f(sdv)})
+        for k in vals:  # cameras missing in this bar: empty columns
+            have = sum(len(x) for x in vals[k])
+            if have < pos:
+                vals[k].append(np.full(pos - have, np.nan))
+                ma_v[k].append(np.full(pos - have, np.nan))
+    num = lambda ch: (int(m.group()) if (m := re.search(r"\d+", ch)) else 10**6, ch)  # noqa: E731 — FP1 … FP6 in number order (fix 9)
+    series = [{"cam": ch, "axis": ax, "v": np.concatenate(vals[(ch, ax)]).astype(float), "m": np.concatenate(ma_v[(ch, ax)]).astype(float),
+               "datum": datum.get((ch, ax), []), "slope": slope.get((ch, ax), [])} for (ch, ax) in sorted(vals, key=lambda k: (num(k[0]), k[1]))]
+    return {"x": pos, "bars": bars, "hidden_ng": hidden_ng, "missing": missing, "series": series,
+            "cols_bar": cols_bar, "cols_layer": cols_layer, "cols_odd": cols_odd,
+            "cols_grade": np.concatenate(cols_grade) if cols_grade else np.zeros(0),
+            "components": [{"key": k, "name": nm, "v": np.concatenate(comp[k]) if comp[k] else np.zeros(0),
+                            "m": np.concatenate(comp_ma[k]) if comp_ma[k] else np.zeros(0)} for k, nm in COMPONENTS]}
+
+
+def _f(x):
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return None
+    return round(x, 4) if np.isfinite(x) else None
+
+
+def _l(a) -> list:
+    a = np.round(np.asarray(a, float), 4)
+    return np.where(np.isfinite(a), a, None).tolist()
