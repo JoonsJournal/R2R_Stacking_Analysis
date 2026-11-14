@@ -517,3 +517,28 @@ def test_equipment_compare_matches_the_bars(client):
     assert e["n_bars"] <= len(bars)
     d = c.get(f"/compare/equip/{e['equip']}", params={"dataset": ds}).json()
     assert d["available"] and d["n_bars"] == e["n_bars"] and d["conclusion"]
+
+
+def test_roll_whatif_gathers_the_bars(client):
+    """PLAN K7 on the DB sources: a roll's share now = its bars' final grades (B / C-or-worse); each group's share =
+    the bars' what-if final grades without that group (the same as asking each bar)."""
+    c, ds, src = client
+    eqs = c.get(f"/equipments?dataset={ds}").json()
+    eq = max(eqs, key=lambda e: e["n_bars"])["equip_id"]
+    bars = [b for b in c.get(f"/equipments/{eq}/bars?dataset={ds}").json()["bars"] if b["status"] == "valid"]
+    roll = bars[0]["roll_id"]
+    r = c.get(f"/equipments/{eq}/whatif-rolls", params={"dataset": ds, "rolls": roll}).json()["rolls"][0]
+    if not r["n"]:
+        pytest.skip("no bar with our margin in the roll")
+    uids = [b["uid"] for b in bars if b["roll_id"] == roll]
+    g = r["groups"][0]
+    want_now = want_g = n = 0
+    for u in uids:
+        w = c.get(f"/bars/u/{u}/whatif", params={"dataset": ds, "drop": g["key"]}).json()
+        if not w or w.get("final_grade_orig") is None:
+            continue
+        n += 1
+        want_now += w["final_grade_orig"] in "CDE"
+        want_g += (w.get("final_grade") or "") in "CDE"
+    assert n == r["n"] and r["now"] == pytest.approx(want_now / n) and g["share"] == pytest.approx(want_g / n)
+    assert c.get(f"/equipments/{eq}/whatif-rolls", params={"dataset": ds, "rolls": roll, "cut": "X"}).status_code == 422

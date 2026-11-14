@@ -63,3 +63,22 @@ test('C4: the layer heatmap draws the grade-change layers; ② quality → ③ �
   await expect(page).toHaveURL(/tab=margin/);
   await expect(page.getByTestId('tab-margin')).toHaveAttribute('aria-selected', 'true');
 });
+
+test('K7 롤 만약 분석: only for picked rolls; the file fixture says there is no margin; a given DB answer', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto('/roll/E2E?tab=margin');
+  await expect(page.getByTestId('mg-whatif')).toContainText('롤을 4개까지 고르면');
+  const ds = ((await (await page.request.get('/api/datasets')).json()) as { id: string; name: string }[]).find((d) => d.name === 'e2e')!.id;
+  const m = await (await page.request.get(`/api/equipments/E2E/matrix?dataset=${ds}`)).json() as { rows: { roll_id: string }[] };
+  const roll = m.rows[0].roll_id;
+  await page.goto(`/roll/E2E?tab=margin&rolls=${encodeURIComponent(roll)}`);
+  await expect(page.getByTestId('mg-whatif-row')).toContainText('마진 값이 있는 bar 없음');
+  await page.route('**/whatif-rolls?**', (r) => r.fulfill({ json: { cut: 'C', rolls: [{ roll_id: roll, n: 20, now: 0.55,
+    groups: [{ key: 'group_trend', name: '형상·추세 (Trend)', share: 0.12, gain_pp: 43 }, { key: 'group_jitter', name: '층별 흔들림 (Jitter)', share: 0.5, gain_pp: 5 },
+      { key: 'group_datum', name: '초기 (Datum offset)', share: 0.55, gain_pp: 0 }] }] } }));
+  await page.reload();
+  const row = page.getByTestId('mg-whatif-row');
+  await expect(row).toContainText('55 %');
+  await expect(row).toContainText('12 % (−43 %p)');
+  expect(problems).toEqual([]);
+});

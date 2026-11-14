@@ -36,6 +36,36 @@ export function MarginGradeTab({ eq, product, rolls, picked }: { eq: string; pro
           <Boxes r={r} />
         </div>
       )}
+      <RollWhatIf eq={eq} product={product} rolls={rolls} picked={picked} />
+    </div>
+  );
+}
+
+/** K7 롤 만약 분석 (common 2.8): per picked roll, the C-or-worse share now and with each factor group taken out (the
+ *  bars' what-if, DB bars) — at most WI_MAX rolls (computed on request). */
+const WI_MAX = 4;
+function RollWhatIf({ eq, product, rolls, picked }: { eq: string; product: string; rolls: string[]; picked: boolean }) {
+  const on = picked && rolls.length <= WI_MAX;
+  const [r, err, , retry] = useAsync(() => (on ? api.rollWhatIf(eq, { product, rolls, cut: 'C' }) : Promise.resolve(null)), [eq, product, rolls.join(','), on]);
+  return (
+    <div className="panel" data-testid="mg-whatif">
+      <span className="panel-title">롤 만약 분석 — 갈래를 없애면 C 이하 비율</span>
+      {!on ? <div className="small muted">③ 매트릭스에서 롤을 {WI_MAX}개까지 고르면 계산합니다 (bar 마다 만약 분석)</div>
+        : !r ? <LoadState err={err} onRetry={retry} compact /> : (
+          <table className="tbl small">
+            <thead><tr><th>롤</th><th>bar</th><th>지금</th>{(r.rolls.find((x) => x.groups)?.groups ?? []).map((g) => <th key={g.key}>{g.name} 없애면</th>)}</tr></thead>
+            <tbody>
+              {r.rolls.map((x) => (
+                <tr key={x.roll_id} data-testid="mg-whatif-row">
+                  <td>{x.roll_id}</td><td>{x.n}</td>
+                  {!x.n ? <td colSpan={4} className="muted">마진 값이 있는 bar 없음 (DB 데이터셋만)</td> : <>
+                    <td>{fmt((x.now ?? 0) * 100, 0)} %</td>
+                    {(x.groups ?? []).map((g) => <td key={g.key} className={g.gain_pp >= 10 ? 'warn-txt' : undefined}>{fmt(g.share * 100, 0)} % <span className="muted">({g.gain_pp >= 0 ? '−' : '+'}{fmt(Math.abs(g.gain_pp), 0)} %p)</span></td>)}
+                  </>}
+                </tr>))}
+            </tbody>
+          </table>
+        )}
     </div>
   );
 }

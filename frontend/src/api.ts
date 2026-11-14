@@ -642,6 +642,9 @@ export const api = {
   compareEquip: (eq: string, cut: string) => get<CompareEquip>(`/compare/equip/${encodeURIComponent(eq)}${q({ cut })}`),
   context: (uid: string) => get<BarContext>(`/bars/u/${encodeURIComponent(uid)}/context`),
   conclusion: (uid: string) => get<{ fragments: ConclusionFragment[]; text: string }>(`/bars/u/${encodeURIComponent(uid)}/conclusion`),
+  rollWhatIf: (eq: string, p: { product?: string | null; rolls: string[]; cut: string }) =>
+    get<{ cut: string; rolls: { roll_id: string; n: number; now?: number; groups?: { key: string; name: string; share: number; gain_pp: number }[] }[] }>(
+      `/equipments/${encodeURIComponent(eq)}/whatif-rolls${q({ product: p.product, rolls: p.rolls.join(','), cut: p.cut })}`),
   recurring: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<{ roll_id: string; layer: number; from: number; to: number; signal: string; kind: string; n_bars: number; n_roll: number }[]>(
       `/equipments/${encodeURIComponent(eq)}/recurring${q({ product: p.product, rolls: p.rolls.join(',') })}`),

@@ -740,6 +740,19 @@ def roll_recurring(eq: str, rolls: str, product: str | None = None):
     return store.memo(("recurring", eq, p, tuple(rl), store.key), lambda: context.roll_recurring(eq, p, rl))
 
 
+@data.get("/equipments/{eq}/whatif-rolls")
+def roll_whatif(eq: str, rolls: str, product: str | None = None, cut: str = "C"):
+    """PLAN K7: per chosen roll, the B / C-or-worse share now and with each factor group taken out (DB bars)."""
+    from . import rollwhatif
+    if cut not in rollwhatif.CUT:
+        raise HTTPException(422, "cut must be B or C")
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required")
+    p = _product(eq, product)
+    return store.memo(("whatif-rolls", eq, p, tuple(rl), cut, store.key), lambda: rollwhatif.roll_whatif(eq, p, rl, cut))
+
+
 @data.get("/equipments/{eq}/roll_layers")
 def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE,
                 ref: str = REF, n: int | None = REF_N):
