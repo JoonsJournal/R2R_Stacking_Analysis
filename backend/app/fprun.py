@@ -70,7 +70,7 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
     roll_order = {r: i for i, r in enumerate(sorted(rolls, key=lambda r: (str(first.get(r, "")), r)))}
     bf = bf.assign(_ro=bf["roll_id"].astype(str).map(roll_order)).sort_values(["_ro", "start_time"])
     bars, cols_bar, cols_layer, cols_odd = [], [], [], []
-    vals: dict[tuple[str, str], list] = {}
+    vals: dict[tuple[str, str], list] = {}  # chunks of columns (numpy), joined at the end
     ma_v: dict[tuple[str, str], list] = {}
     datum: dict[tuple[str, str], list] = {}
     slope: dict[tuple[str, str], list] = {}
@@ -107,6 +107,7 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
         cols_odd += [bool(o) for o in odd[keep]]
         pos += n
         first = z <= 20
+        D_odd, D_even = np.asarray(c["datum_odd"], float), np.asarray(c["datum_even"], float)
         for j, ch in enumerate(c["channels"]):
             if ch not in cams_seen:
                 cams_seen.append(ch)
@@ -114,20 +115,25 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
                 k = (ch, ax)
                 v = series[:, j, a]
                 m = _ma(v, odd, ma)  # over the whole bar, then cut (R8: the range does not change the average)
-                vals.setdefault(k, [None] * (pos - n)).extend(v[keep].tolist())
-                ma_v.setdefault(k, [None] * (pos - n)).extend(m[keep].tolist())
-                zz, vv = z[np.isfinite(v)], v[np.isfinite(v)]
-                b = float(np.polyfit(zz, vv, 1)[0] * 100) if len(vv) >= 3 else None
-                sdv = float(np.nanstd(v - (np.polyval(np.polyfit(zz, vv, 1), z)))) if len(vv) >= 3 else None
-                do = np.asarray(c["datum_odd"], float)[j, a] if value != "rel" else 0.0
-                de = np.asarray(c["datum_even"], float)[j, a] if value != "rel" else 0.0
+                if k not in vals:  # a camera first seen here: the columns before it empty
+                    vals[k], ma_v[k] = [np.full(pos - n, np.nan)], [np.full(pos - n, np.nan)]
+                vals[k].append(v[keep])
+                ma_v[k].append(m[keep])
+                fin = np.isfinite(v)
+                b = sdv = None
+                if fin.sum() >= 3:
+                    coef = np.polyfit(z[fin], v[fin], 1)  # (one fit: the slope and the spread around it)
+                    b, sdv = float(coef[0] * 100), float(np.nanstd(v - np.polyval(coef, z)))
+                do = D_odd[j, a] if value != "rel" else 0.0
+                de = D_even[j, a] if value != "rel" else 0.0
                 sdd = float(np.nanstd(d[first, j, a])) if first.any() else None  # around its own parity's Datum
                 datum.setdefault(k, []).append({"bar": bi, "odd": _f(do), "even": _f(de), "sd": _f(sdd)})
                 slope.setdefault(k, []).append({"bar": bi, "slope_um_per_100": _f(b), "sd": _f(sdv)})
         for k in vals:  # cameras missing in this bar: empty columns
-            if len(vals[k]) < pos:
-                vals[k] += [None] * (pos - len(vals[k]))
-                ma_v[k] += [None] * (pos - len(ma_v[k]))
+            have = sum(len(x) for x in vals[k])
+            if have < pos:
+                vals[k].append(np.full(pos - have, np.nan))
+                ma_v[k].append(np.full(pos - have, np.nan))
     total = pos
     lo, hi = (x0 or 0), (x1 if x1 is not None else total)
     lo, hi = max(0, min(lo, total)), max(0, min(hi, total))
@@ -136,8 +142,8 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
     out_series = []
     num = lambda ch: (int(m.group()) if (m := re.search(r"\d+", ch)) else 10**6, ch)  # noqa: E731 — FP1 … FP6 in number order (fix 9)
     for (ch, ax) in sorted(vals, key=lambda k: (num(k[0]), k[1])):
-        v = np.asarray([np.nan if x is None else x for x in vals[(ch, ax)][lo:hi]], float)
-        m = np.asarray([np.nan if x is None else x for x in ma_v[(ch, ax)][lo:hi]], float)
+        v = np.concatenate(vals[(ch, ax)])[lo:hi].astype(float)
+        m = np.concatenate(ma_v[(ch, ax)])[lo:hi].astype(float)
         s = {"cam": ch, "axis": ax, "datum": datum.get((ch, ax), []), "slope": slope.get((ch, ax), [])}
         if step > 1:  # thinned: min / max per column, the moving average's mean
             nb = int(np.ceil(len(v) / step))
