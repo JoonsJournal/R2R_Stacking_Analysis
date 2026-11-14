@@ -10,6 +10,8 @@ it logged and what it did lately — without measured data, equipment or model n
   logs/errors.jsonl the last ERR_LINES classified errors (already masked when written)
   jobs.json         the recent loads: source, status, stage times, the error's category and stage
   datasets.json     per dataset: format, source, storage, bars, size, engine current — no names, the id hashed
+  analysis_stats.xlsx  분석 통계: the real data's shape in aggregates only (app/analysis_stats.py) — counts, shares,
+                    quantiles; response times per screen, the loads' time and peak memory
 """
 
 from __future__ import annotations
@@ -148,4 +150,9 @@ def build() -> bytes:
         z.writestr("logs/errors.jsonl", "\n".join(_tail(logs / "errors.jsonl", ERR_LINES)) + "\n")
         z.writestr("jobs.json", json.dumps(_jobs(), ensure_ascii=False, indent=1))
         z.writestr("datasets.json", json.dumps(_datasets(), ensure_ascii=False, indent=1))
+        try:
+            from . import analysis_stats  # noqa: PLC0415
+            z.writestr("analysis_stats.xlsx", analysis_stats.workbook())
+        except Exception as e:  # noqa: BLE001 — the bundle is still made
+            z.writestr("analysis_stats_error.txt", f"{type(e).__name__}\n")
     return buf.getvalue()

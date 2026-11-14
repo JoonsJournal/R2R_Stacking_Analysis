@@ -883,7 +883,13 @@ def load_record(job: Job) -> dict:
             "n_layer_mismatch": s.get("n_layer_mismatch"), "n_duplicates": s.get("n_duplicates"),
             "n_already_loaded": s.get("n_already_loaded"), "n_equipments": len({t["equip_id"] for t in s.get("equip_products", [])}),
             "margin_check": s.get("margin_check"), "cache": s.get("cache"), "waits": s.get("waits"),
-            "n_warnings": len(warns), "warnings": warns[:30]}
+            "n_warnings": len(warns), "warnings": warns[:30], "peak_mb": _peak_mb()}
+
+
+def _peak_mb():
+    """The peak memory of the process that ran the load (its own process: the load's peak; analysis 통계)."""
+    from ..ops import peak_mb  # noqa: PLC0415
+    return peak_mb()
 
 
 def record_load(ds_dir, job: Job) -> None:

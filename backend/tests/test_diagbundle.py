@@ -10,7 +10,7 @@ import zipfile
 import pytest
 
 from app import logs as applogs
-from app import paths
+from app import paths, xlsx
 
 
 @pytest.fixture(scope="module")
@@ -42,8 +42,16 @@ def test_the_bundle_has_its_parts_and_no_names_or_secrets(client, tmp_path, monk
         allt = "\n".join(z.read(n).decode("utf-8", errors="replace") for n in names)
         sites = json.loads(z.read("settings/sites.json"))
         ver = json.loads(z.read("version.json"))
+        stats = xlsx.read_back(z.read("analysis_stats.xlsx"))
     assert sites["sites"]["plant"]["host"] == "***" and sites["sites"]["plant"]["user"] == "***" and sites["sites"]["plant"]["port"] == 1433
     for bad in ("secret-host", "reader_x", "PRODDB", "log.Secret", "hunter2", "EQA|", "/EQA/", " P1 "):
         assert bad not in allt, bad
     assert "R2R_DB_PW_PLANT" in ver["env_set"] and ver["version"] and ver["packages"]["numpy"]
     assert paths.logs_dir().exists()
+    # 분석 통계: aggregates of the dataset and the server's response times — no names, no bar's value
+    flat = "\n".join("\t".join(map(str, r)) for r in stats)
+    assert stats[0][:3] == ["데이터셋", "구분", "항목"]
+    kinds = {r[1] for r in stats[1:]}
+    assert {"bar · 층수", "등급", "지수", "구간·사건", "Datum·품질"} <= kinds and any(k.startswith("응답 시간") for k in kinds)
+    for bad in ("EQA", "P1|", ds):
+        assert bad not in flat, bad

@@ -43,6 +43,18 @@ logs.install(app)
 # compressed answers (PLAN P4: the ② timeline of a company-scale day is 487 KB as JSON, 87 KB gzipped); the
 # load progress stream (text/event-stream) is left as it is
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+@app.middleware("http")
+async def _request_time(request, call_next):
+    """분석 통계: every answered request's time per route template (no values of the path)."""
+    t = time.perf_counter()
+    resp = await call_next(request)
+    route = request.scope.get("route")
+    if getattr(route, "path", None):
+        from . import ops  # noqa: PLC0415
+        ops.record_request(route.path, time.perf_counter() - t)
+    return resp
 # CORS only when the API port is opened to other PCs (serve --api-host 0.0.0.0 sets the web origins);
 # otherwise every browser request comes same-origin through the web port (proxy / mount / vite)
 CORS_ORIGINS = [o.strip() for o in os.environ.get("R2R_CORS_ORIGINS", "").split(",") if o.strip()]

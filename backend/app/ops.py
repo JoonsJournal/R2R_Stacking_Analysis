@@ -167,3 +167,62 @@ def load_guard(rows: int) -> dict:
     lim = base * LOAD_SHARE
     return {"est_bytes": est, **m, "warn": est > lim, "parts": max(1, math.ceil(est / lim)) if lim > 0 else 1}
 
+
+# ---------------------------------------------------------------------- 분석 통계: response times, peak memory
+
+REQ_KEEP = 300  # the last requests kept per route
+_REQ: dict[str, "collections.deque"] = {}
+_REQ_LOCK = threading.Lock()
+
+
+def record_request(path: str, seconds: float) -> None:
+    """One answered request of a route template (`/bars/u/{uid}/results`, never the values in it)."""
+    import collections
+    with _REQ_LOCK:
+        q = _REQ.get(path)
+        if q is None:
+            q = _REQ[path] = collections.deque(maxlen=REQ_KEEP)
+        q.append(seconds)
+
+
+def request_times() -> dict[str, dict]:
+    import numpy as np
+    with _REQ_LOCK:
+        snap = {k: list(v) for k, v in _REQ.items()}
+    return {k: {"n": len(v), "p50_s": round(float(np.percentile(v, 50)), 3), "p95_s": round(float(np.percentile(v, 95)), 3),
+                "max_s": round(max(v), 3)} for k, v in snap.items() if v}
+
+
+SCREENS = (("/timeline", "② 설비"), ("/compare", "② 설비"), ("/bars/", "④ Bar"), ("/equipments/", "③ 롤"),
+           ("/datasets", "① 데이터"), ("/sites", "① 데이터"), ("/load", "① 데이터"))
+
+
+def screen_of(path: str) -> str:
+    return next((s for p, s in SCREENS if path.startswith(p)), "기타")
+
+
+def peak_mb() -> float | None:
+    """This process's peak memory (MB): getrusage where there is one, the peak working set on Windows."""
+    import sys
+    try:
+        import resource
+        r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return round(r / (2**20 if sys.platform == "darwin" else 1024))
+    except ImportError:
+        pass
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class PMC(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t),
+                        ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+        c = PMC()
+        c.cb = ctypes.sizeof(PMC)
+        if ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb):
+            return round(c.PeakWorkingSetSize / 2**20)
+    except Exception:  # noqa: BLE001
+        return None
+    return None
