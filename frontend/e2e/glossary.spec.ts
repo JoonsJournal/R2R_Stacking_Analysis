@@ -61,6 +61,23 @@ for (const [name, url, ready] of [
   });
 }
 
+test('③ 품질 사슬 third row: the index named "한글 (English)" of the dictionary for every choice (rc4: never "Envelope")', async ({ page }) => {
+  await page.goto('/roll/E2E?rolls=R1&tab=chain');
+  await expect(page.getByTestId('quality-chain').first()).toBeVisible();
+  const names = Object.values((await (await page.request.get('/api/settings')).json()).names as Record<string, { ko: string; en: string }>)
+    .map((e) => `${e.ko} (${e.en})`);
+  const label = page.getByTestId('chain-metric-label');
+  const opts = await page.locator('#qc-metric option').evaluateAll((es) => es.map((e) => (e as HTMLOptionElement).value));
+  expect(opts.length).toBeGreaterThan(5);
+  for (const v of opts) {
+    await page.locator('#qc-metric').selectOption(v);
+    await expect(label).toHaveText(/\S+ \(.+\)$/);
+    expect(names, `${v} → ${await label.textContent()}`).toContain(await label.textContent());
+  }
+  await page.locator('#qc-metric').selectOption('Envelope');
+  await expect(label).toHaveText('포락 흔들림 (Envelope RMS)');
+});
+
 test('④ layer detail names its axes in the axis colours of the 3D and the profiles (#13)', async ({ page }) => {
   await page.goto('/bar/u/E2E|P1|20261023T080000|Bar1|S1?layer=60');
   const ax = page.getByTestId('detail-axes');

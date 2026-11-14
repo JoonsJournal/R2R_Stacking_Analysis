@@ -22,6 +22,9 @@ from .store import store
 FACTOR_METRIC = {"f_tilt": "Tilt", "f_bow": "Bow", "f_zigzag": "Zigzag", "f_scale_profile": "Scale", "f_scale_drift": "Scale",
                  "f_twist": "Twist", "f_envelope": "Envelope", "f_scale_jitter": "Envelope", "f_rotation_jitter": "Envelope",
                  "f_shear_jitter": "Envelope", "f_residual": "Envelope", "f_datum": "Overlap"}
+# the third row's name: the dictionary's "한글 (English)" of the index shown (rc4: never the bare matrix key)
+METRIC_NAME = {"Tilt": "tilt", "Bow": "bow", "Zigzag": "zigzag", "Scale": "scale_profile", "Twist": "twist",
+               "Envelope": "envelope_index", "Overlap": "overlap_loss", "BSI": "bsi", "Tilt_MD": "tilt_md", "Tilt_CD": "tilt_cd"}
 TREND_RHO = 0.3  # |Spearman ρ| over the bars for "커지며 / 작아지며"
 
 
@@ -99,7 +102,8 @@ def chain(eq: str, product: str, roll: str, metric: str | None = None) -> dict:
     if len(vals) >= 5:
         x, y = np.array(vals, float).T
         rho = float(pd.Series(x).rank().corr(pd.Series(y).rank()))
-    return _clean({"equip_id": eq, "product": product, "roll_id": str(roll), "metric": metric, "metric_label": spec["label"],
+    return _clean({"equip_id": eq, "product": product, "roll_id": str(roll), "metric": metric,
+            "metric_label": labels.name(METRIC_NAME[metric]) if metric in METRIC_NAME else spec["label"],
             "unit": spec["unit"], "main_factor": main, "rho": rho, "first_b": first["B"], "first_c": first["C"],
             **_conclusion_of(mgroup, gn / len(worse) if worse else 0.0, mfac, rho, first, any(b["final_grade"] for b in bars)), "bars": bars})
 

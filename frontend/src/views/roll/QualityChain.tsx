@@ -70,7 +70,7 @@ function ChainSvg({ ch }: { ch: Chain }) {
         <text x={0} y={y1 + 12} fontSize={10}>최종 등급</text>
         <text x={0} y={y2 + 12} fontSize={10}>마진 소모 (%p)</text>
         <text x={0} y={y2 + 24} fontSize={9} fill="var(--muted)">원인 층 기준</text>
-        <text x={0} y={y3 + 12} fontSize={10}>{ch.metric_label}</text>
+        <text x={0} y={y3 + 12} fontSize={10} data-testid="chain-metric-label">{ch.metric_label}</text>
         <text x={0} y={y3 + 24} fontSize={9} fill="var(--muted)">{ch.unit}</text>
         {la != null && <><line x1={LABEL_W} x2={W} y1={cy(100 - la)} y2={cy(100 - la)} stroke={gradeColor('B')} strokeDasharray="4 3" data-testid="chain-line-b" />
           <text x={LABEL_W - 4} y={cy(100 - la) + 3} fontSize={9} textAnchor="end" fill="var(--muted)">→B</text></>}
