@@ -111,6 +111,7 @@
 | `zigzag` | **엇갈림 드리프트 (Zigzag)** | Zigzag | 짝수층−홀수층 차이가 층을 따라 변한 정도(µm/100층) |
 | `waist` | **호리병 (Waist)** | Waist | 가운데 층의 카메라 간격이 양 끝보다 좁음 |
 | `barrel` | **배럴 (Barrel)** | Barrel | 가운데 층의 카메라 간격이 양 끝보다 넓음 |
+| `s_shape` | **S자형 (S-shape)** | S-shape | 중심선이 한쪽으로 휘었다가 반대로 휨 — 3차 항(유의, 굽는 점이 가운데 60 % 안) |
 | `scale_profile` | **간격 프로파일 (Scale-profile)** | Scale-profile | 평균 간격 변화의 가운데 층 − 양 끝(µm, − 호리병 · + 배럴) |
 | `scale_drift` | **간격 추세 (Scale-drift)** | Scale-drift | 평균 간격 변화의 층 방향 기울기(µm/100층) |
 | `twist` | **비틀림 (Twist)** | Twist | 회전 변위의 층 방향 기울기(µm/100층) |
