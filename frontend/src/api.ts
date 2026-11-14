@@ -367,7 +367,9 @@ export interface BarResults extends BarSegments {
 }
 /** PLAN G1 · G2 · G4 · D2 (5.8): ② 설비 비교. */
 export interface CompareEffect { equip: string; n_bars: number; n_rolls: number; raw: number | null; effect: number | null; ci_lo: number | null; ci_hi: number | null;
-  p: number | null; q: number | null; cls: '문제' | '보통' | '우수' | '자료 부족'; bad_ratio: number | null; bad_observed: number | null; mean: number | null }
+  p: number | null; q: number | null; cls: '문제' | '보통' | '우수' | '자료 부족'; bad_ratio: number | null; bad_observed: number | null; mean: number | null;
+  trend?: '악화' | '개선' | '안정' | '자료 부족' | null; trend_tau?: number | null }
+export interface EquipTrend { days: string[]; mean: number[]; ewma: number[]; n?: number[]; tau: number | null; p: number | null; call: string }
 export type CompareResult = { available: false; note: string; n_ng: number } | {
   available: true; cut: string; n_bars: number; n_ng: number; n_equipments: number; mean: number | null; tau2: number | null; summary: string;
   effects: CompareEffect[]; variance: Record<string, number>; factors: { factor: string; name: string; mean_pp: number }[];
@@ -378,6 +380,9 @@ export type CompareEquip = { equip: string; available: false; note: string } | {
   equip: string; available: true; effect: CompareEffect | null; n_bars: number; conclusion: string; variance: Record<string, number | null>;
   profile: { factor: string; name: string; diff_pp: number; ci_lo: number; ci_hi: number; mean_pp: number; all_pp: number; n: number }[];
   cameras: { cam: string; n: number }[];
+  trend?: EquipTrend; tests?: { part: string; share: number; p: number | null; k: number }[];
+  position?: { curve: { from: number; to: number; mean: number | null; ci: number | null; n: number }[]; pause: { diff: number; p: number; n_after: number } | null };
+  direction?: { counts: number[]; bin_deg: number; mean_deg: number; R: number; z: number; p: number; n: number } | null;
 };
 /** PLAN K3 · K4 (common 2.4 · 2.5): what the roll and equipment know about a bar, and its reliability flags. */
 export interface BaselineEntry { name: string; unit: string; value: number; median: number; q1: number; q3: number; ratio: number | null; percentile: number; n: number }

@@ -97,3 +97,49 @@ def test_api_on_a_file_dataset_says_why(client):
     assert r["available"] is False and "DB" in r["note"]
     assert c.get(f"/compare/equip/EQA?dataset={ds}").json()["available"] is False
     assert c.get(f"/compare?cut=X&dataset={ds}").status_code == 422
+
+
+# ---- G3 · G5 · G6 · G8 (rc4 묶음 12) ----
+
+def test_trend_calls_a_planted_worsening_and_a_flat_one_stable():
+    rng = np.random.default_rng(11)
+    days = pd.date_range("2026-11-01", periods=14).date
+    worse = pd.DataFrame({"day": np.repeat(days, 10), "y": np.repeat(95 - 0.3 * np.arange(14), 10) + rng.normal(0, 0.5, 140)})
+    flat = pd.DataFrame({"day": np.repeat(days, 10), "y": 95 + rng.normal(0, 0.5, 140)})
+    t = cp.trend(worse)
+    assert t["call"] == "악화" and t["tau"] < 0 and len(t["ewma"]) == 14
+    assert cp.trend(flat)["call"] == "안정"
+    assert cp.trend(worse.iloc[:25])["call"] == "자료 부족"
+
+
+def test_variance_tests_find_the_model_and_the_position():
+    rng = np.random.default_rng(12)
+    rows = []
+    for r in range(10):
+        for i in range(12):
+            m = "M1" if r % 2 else "M2"
+            pos = i / 11
+            rows.append({"model": m, "roll": f"R{r}", "pos": pos, "y": (95 if m == "M1" else 92) - 2.0 * pos + rng.normal(0, 0.5)})
+    v = {x["part"]: x for x in cp.variance_tests(pd.DataFrame(rows))}
+    assert v["모델"]["p"] < 1e-6 and v["롤 위치"]["p"] < 1e-3
+    assert sum(x["share"] for x in v.values()) == pytest.approx(1.0, abs=0.05)
+
+
+def test_roll_position_curve_and_the_pause():
+    rng = np.random.default_rng(13)
+    n = 400
+    pos = rng.uniform(0, 1, n)
+    after = rng.uniform(0, 1, n) < 0.1
+    d = pd.DataFrame({"model": "M1", "pos": pos, "after_pause": after, "y": 95 - 1.5 * pos - 1.0 * after + rng.normal(0, 0.4, n)})
+    r = cp.roll_position(d)
+    assert r["curve"][0]["mean"] > r["curve"][-1]["mean"] + 1.0
+    assert r["pause"]["diff"] == pytest.approx(-1.0, abs=0.3) and r["pause"]["p"] < 1e-3
+
+
+def test_direction_concentrated_or_not():
+    rng = np.random.default_rng(14)
+    tight = cp.direction(rng.normal(90, 15, 60))
+    loose = cp.direction(rng.uniform(0, 360, 60))
+    assert tight["R"] > 0.8 and tight["p"] < 1e-6 and abs(tight["mean_deg"] - 90) < 10 and sum(tight["counts"]) == 60
+    assert loose["p"] > 0.01
+    assert cp.direction([10, 20]) is None

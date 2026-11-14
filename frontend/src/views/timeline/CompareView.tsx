@@ -3,7 +3,7 @@
 // the effect ± CI per equipment coloured 문제 · 보통 · 우수 · 자료 부족 (FDR 5 %) or the B/C-or-worse ratio against the
 // bar count with its limits; the model × equipment grid of the adjusted MARGIN; a click on an equipment opens its
 // diagnosis (factor profile against all, variance within it, decisive cameras, conclusion) with [③ 에서 이 설비 보기].
-import { api, type CompareResult } from '../../api';
+import { api, type CompareEquip, type CompareResult, type EquipTrend } from '../../api';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
@@ -58,6 +58,8 @@ function Ranking({ r, sel, onPick }: { r: Ok; sel: string | null; onPick: (e: st
         {rows.map((x, i) => (
           <g key={x.equip} transform={`translate(0,${i * 16 + 8})`} style={{ cursor: 'pointer' }} onClick={() => onPick(x.equip)} data-testid="cmp-row" data-equip={x.equip} data-cls={x.cls}>
             <text x={84} y={4} fontSize={10} textAnchor="end" fontWeight={x.equip === sel ? 700 : 400}>{x.equip}</text>
+            {x.trend === '악화' && <text x={W - 4} y={4} fontSize={11} textAnchor="end" fill="#C2410C" data-testid="cmp-trend" data-call="악화">↘</text>}
+            {x.trend === '개선' && <text x={W - 4} y={4} fontSize={11} textAnchor="end" fill="#2E7D32" data-testid="cmp-trend" data-call="개선">↗</text>}
             {x.ci_lo != null && x.ci_hi != null && <line x1={X(x.ci_lo)} x2={X(x.ci_hi)} y1={0} y2={0} stroke={CLS_COLOR[x.cls]} strokeWidth={2} />}
             {x.effect != null && <circle cx={X(x.effect)} cy={0} r={4} fill={CLS_COLOR[x.cls]} />}
             <title>{`${x.equip} · ${x.cls} · 효과 ${fmt(x.effect ?? NaN, 2)} %p (보정 전 ${fmt(x.raw ?? NaN, 2)}) · bar ${x.n_bars} · 롤 ${x.n_rolls}${x.q != null ? ` · q ${fmt(x.q, 3)}` : ''}`}</title>
@@ -146,9 +148,77 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
           {d.variance && Object.keys(d.variance).length > 0 && (
             <div className="small">설비 안 변동: {Object.entries(d.variance).map(([k, v]) => `${{ model: '모델', roll: '롤', bar: 'bar' }[k] ?? k} ${fmt((v ?? 0) * 100, 0)} %`).join(' · ')}</div>)}
           {d.cameras.length > 0 && <div className="small">결정 카메라: {d.cameras.map((c) => `${c.cam} ${c.n}`).join(' · ')}</div>}
+          {d.trend && d.trend.days.length > 1 && <TrendSpark t={d.trend} />}
+          {d.tests && d.tests.length > 0 && (
+            <table className="tbl small" data-testid="cmp-tests">
+              <thead><tr><th>변동 (G5)</th><th>몫</th><th>p</th></tr></thead>
+              <tbody>{d.tests.map((t) => (
+                <tr key={t.part}><td>{t.part}</td><td>{fmt(t.share * 100, 0)} %</td>
+                  <td className={t.p != null && t.p < 0.05 ? 'warn-txt' : undefined}>{t.p == null ? '–' : t.p < 0.001 ? '< 0.001' : fmt(t.p, 3)}</td></tr>))}</tbody>
+            </table>)}
+          {d.position && <PositionCurve pos={d.position} />}
+          {d.direction && <Rose r={d.direction} />}
           <button type="button" className="btn sm primary" data-testid="cmp-to-roll" onClick={() => nav(`/roll/${encodeURIComponent(eq)}?tab=margin`)}>③ 에서 이 설비 보기 (마진·Grade)</button>
         </>
       )}
     </section>
+  );
+}
+
+function TrendSpark({ t }: { t: EquipTrend }) {  // G3: daily mean MARGIN (dots), its EWMA (line), the call
+  const W = 260, H = 60, P = 6;
+  const v = [...t.mean, ...t.ewma].filter(Number.isFinite);
+  const lo = Math.min(...v), hi = Math.max(...v);
+  const xs = (i: number) => P + (i / Math.max(1, t.days.length - 1)) * (W - 2 * P), ys = (y: number) => H - P - ((y - lo) / (hi - lo || 1)) * (H - 2 * P);
+  const col = t.call === '악화' ? '#C2410C' : t.call === '개선' ? '#2E7D32' : '#5B6470';
+  return (
+    <div className="small" data-testid="cmp-trend-spark" data-call={t.call}>
+      일 단위 MARGIN 추세 (G3): <b style={{ color: col }}>{t.call}</b>{t.p != null ? ` (Mann–Kendall p ${fmt(t.p, 3)})` : ''} · {t.days[0]} ~ {t.days[t.days.length - 1]}
+      <svg width={W} height={H} role="img" aria-label="일 단위 추세">
+        {t.mean.map((y, i) => <circle key={i} cx={xs(i)} cy={ys(y)} r={2} fill="#B8BEC7" />)}
+        <polyline points={t.ewma.map((y, i) => `${xs(i)},${ys(y)}`).join(' ')} fill="none" stroke={col} strokeWidth={1.8} />
+      </svg>
+    </div>
+  );
+}
+
+function PositionCurve({ pos }: { pos: NonNullable<Extract<CompareEquip, { available: true }>['position']> }) {  // G6
+  const W = 260, H = 70, P = 8;
+  const pts = pos.curve.filter((c) => c.mean != null);
+  if (!pts.length) return null;
+  const v = pts.flatMap((c) => [c.mean! - (c.ci ?? 0), c.mean! + (c.ci ?? 0)]);
+  const lo = Math.min(0, ...v), hi = Math.max(0, ...v);
+  const xs = (f: number) => P + f * (W - 2 * P), ys = (y: number) => H - P - ((y - lo) / (hi - lo || 1)) * (H - 2 * P);
+  return (
+    <div className="small" data-testid="cmp-position">
+      롤 위치 (G6, 시작 → 끝, 모델 보정 %p){pos.pause ? ` · 정지 직후 bar ${pos.pause.diff >= 0 ? '+' : ''}${fmt(pos.pause.diff, 2)} %p (p ${fmt(pos.pause.p, 3)}, ${pos.pause.n_after}개)` : ''}
+      <svg width={W} height={H} role="img" aria-label="롤 위치 곡선">
+        <line x1={P} x2={W - P} y1={ys(0)} y2={ys(0)} stroke="var(--border)" />
+        {pts.map((c, i) => { const x = xs((c.from + c.to) / 2); return (
+          <g key={i}>{c.ci != null && <line x1={x} x2={x} y1={ys(c.mean! - c.ci)} y2={ys(c.mean! + c.ci)} stroke="#9AA3AF" />}<circle cx={x} cy={ys(c.mean!)} r={3} fill="#1F5FBF" /></g>); })}
+        <polyline points={pts.map((c) => `${xs((c.from + c.to) / 2)},${ys(c.mean!)}`).join(' ')} fill="none" stroke="#1F5FBF" />
+      </svg>
+    </div>
+  );
+}
+
+function Rose({ r }: { r: NonNullable<Extract<CompareEquip, { available: true }>['direction']> }) {  // G8: tilt direction (0° = +MD)
+  const S = 120, c = S / 2, R = S / 2 - 12;
+  const m = Math.max(1, ...r.counts);
+  const wedge = (i: number) => {
+    const a0 = (i * r.bin_deg * Math.PI) / 180, a1 = ((i + 1) * r.bin_deg * Math.PI) / 180, rr = (r.counts[i] / m) * R;
+    return `M${c},${c} L${c + rr * Math.cos(a0)},${c - rr * Math.sin(a0)} A${rr},${rr} 0 0 0 ${c + rr * Math.cos(a1)},${c - rr * Math.sin(a1)} Z`;
+  };
+  const sig = r.p < 0.05 && r.R >= 0.5;
+  return (
+    <div className="small" data-testid="cmp-rose" data-sig={sig ? 1 : 0}>
+      경사 방향 (G8): 평균 {fmt(r.mean_deg, 0)}° · R {fmt(r.R, 2)} · Rayleigh p {r.p < 0.001 ? '< 0.001' : fmt(r.p, 3)}{sig ? ' — 체계적 치우침' : ''}
+      <svg width={S} height={S} role="img" aria-label="경사 방향 장미">
+        <circle cx={c} cy={c} r={R} fill="none" stroke="var(--border)" />
+        <text x={S - 2} y={c - 2} fontSize={8} textAnchor="end" fill="#5B6470">+MD</text>
+        <text x={c + 2} y={10} fontSize={8} fill="#5B6470">+CD</text>
+        {r.counts.map((_, i) => <path key={i} d={wedge(i)} fill={sig ? '#C2410C' : '#9AA3AF'} opacity={0.7} />)}
+      </svg>
+    </div>
   );
 }

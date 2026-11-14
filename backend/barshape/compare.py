@@ -14,6 +14,10 @@ Variance shares (D2): sums of squares of y — model (between model means), equi
   roll (between roll means of r within equipment), bar (the rest) — as fractions of the total.
 Factor profile (G7): per factor the mean margin used (%p) of the equipment's bars minus the overall mean, both after
   the model means are taken off (the same model mix), ± 1.96 SE.
+Trend (G3): daily means, their EWMA (λ 0.2) and the Mann–Kendall test → 악화 · 개선 · 안정 (p < 0.05).
+Within an equipment (G5 · G6 · G8): one-way F tests of model · roll · roll position; the adjusted outcome by relative
+  roll position ± CI and the first bars after a pause against the rest (Welch); the tilt directions' rose, mean
+  direction, R and Rayleigh's p.
 """
 
 from __future__ import annotations
@@ -126,3 +130,112 @@ def factor_profile(df: pd.DataFrame, factors: list[str], equip: str) -> list[dic
         out.append({"factor": f, "diff_pp": diff, "ci_lo": diff - 1.96 * se, "ci_hi": diff + 1.96 * se,
                     "mean_pp": float(d.loc[d["equip"] == equip, f].mean()), "all_pp": float(d[f].mean()), "n": int(len(mine))})
     return sorted(out, key=lambda x: -x["diff_pp"])
+
+
+# ---- PLAN G3 · G5 · G6 · G8 (5.8; D2 2.17, rc4 묶음 12) --------------------------------------------------------
+
+EWMA_LAMBDA = 0.2
+MK_ALPHA = 0.05
+POS_BINS = 5
+
+
+def mann_kendall(y: np.ndarray) -> tuple[float, float]:
+    """Mann–Kendall trend test (no tie correction beyond the variance's) → (S / pairs = Kendall's τ, two-sided p)."""
+    y = np.asarray(y, float)
+    y = y[np.isfinite(y)]
+    n = len(y)
+    if n < 4:
+        return 0.0, 1.0
+    s = float(np.sum(np.sign(y[None, :] - y[:, None])[np.triu_indices(n, 1)]))
+    _, counts = np.unique(y, return_counts=True)
+    var = (n * (n - 1) * (2 * n + 5) - np.sum(counts * (counts - 1) * (2 * counts + 5))) / 18.0
+    z = 0.0 if var <= 0 else (s - np.sign(s)) / np.sqrt(var)
+    return s / (n * (n - 1) / 2), float(2 * stats.norm.sf(abs(z)))
+
+
+def ewma(y: np.ndarray, lam: float = EWMA_LAMBDA) -> np.ndarray:
+    out = np.empty(len(y))
+    acc = np.nan
+    for i, v in enumerate(np.asarray(y, float)):
+        acc = v if not np.isfinite(acc) else (lam * v + (1 - lam) * acc if np.isfinite(v) else acc)
+        out[i] = acc
+    return out
+
+
+def trend(df: pd.DataFrame, higher_is_better: bool = True, alpha: float = MK_ALPHA) -> dict:
+    """G3: df with day, y (and bad) of one equipment → daily means, their EWMA, Mann–Kendall τ and p and the call:
+    악화 (worse) · 개선 (better) · 안정 (stable), 자료 부족 under 4 days."""
+    d = df.dropna(subset=["y"]).groupby("day").agg(y=("y", "mean"), n=("y", "size"),
+                                                   bad=("bad", "mean") if "bad" in df else ("y", "size")).reset_index()
+    if len(d) < 4:
+        return {"days": d["day"].astype(str).tolist(), "mean": d["y"].tolist(), "ewma": d["y"].tolist(), "tau": None, "p": None, "call": "자료 부족"}
+    tau, p = mann_kendall(d["y"].to_numpy())
+    call = "안정"
+    if p < alpha:
+        call = "개선" if (tau > 0) == higher_is_better else "악화"
+    return {"days": d["day"].astype(str).tolist(), "mean": d["y"].round(4).tolist(), "ewma": np.round(ewma(d["y"].to_numpy()), 4).tolist(),
+            "n": d["n"].astype(int).tolist(), "tau": float(tau), "p": float(p), "call": call}
+
+
+def variance_tests(df: pd.DataFrame) -> list[dict]:
+    """G5 within one equipment: the share of each part (model · roll · roll position · bar) of y's sum of squares and
+    a one-way F test of model (on y), roll (on r = y − the model's mean) and roll position (bins of pos, on r)."""
+    d = df.dropna(subset=["y"]).copy()
+    if len(d) < 6:
+        return []
+    tot = float(((d["y"] - d["y"].mean()) ** 2).sum()) or 1e-12
+    d["r"] = d["y"] - d.groupby("model")["y"].transform("mean")
+    out = []
+
+    def one(name: str, key: str, col: str) -> None:
+        groups = [g[col].to_numpy() for _, g in d.groupby(key) if len(g) >= 2]
+        if len(groups) < 2:
+            out.append({"part": name, "share": 0.0, "p": None, "k": len(groups)})
+            return
+        m = d.groupby(key)[col].transform("mean")
+        ss = float(((m - d[col].mean()) ** 2).sum())
+        p = float(stats.f_oneway(*groups).pvalue)
+        out.append({"part": name, "share": ss / tot, "p": p if np.isfinite(p) else None, "k": len(groups)})
+    one("모델", "model", "y")
+    one("롤", "roll", "r")
+    if "pos" in d:
+        d["pos_bin"] = np.minimum((d["pos"].clip(0, 1) * POS_BINS).astype(int), POS_BINS - 1)
+        one("롤 위치", "pos_bin", "r")
+    out.append({"part": "bar", "share": max(0.0, 1 - sum(x["share"] for x in out)), "p": None, "k": int(len(d))})
+    return out
+
+
+def roll_position(df: pd.DataFrame, bins: int = POS_BINS) -> dict:
+    """G6: the model-adjusted outcome by relative position in the roll (0 = first bar, 1 = last; bins) ± 95 % CI, and
+    the first bars after a pause against the rest (difference, Welch t test)."""
+    d = df.dropna(subset=["y", "pos"]).copy()
+    d["r"] = d["y"] - d.groupby("model")["y"].transform("mean")
+    d["b"] = np.minimum((d["pos"].clip(0, 1) * bins).astype(int), bins - 1)
+    curve = []
+    for k in range(bins):
+        g = d.loc[d["b"] == k, "r"]
+        se = float(g.std(ddof=1) / np.sqrt(len(g))) if len(g) >= 2 else np.nan
+        curve.append({"from": k / bins, "to": (k + 1) / bins, "mean": float(g.mean()) if len(g) else None,
+                      "ci": 1.96 * se if np.isfinite(se) else None, "n": int(len(g))})
+    pause = None
+    if "after_pause" in d and d["after_pause"].any() and (~d["after_pause"]).sum() >= 2 and d["after_pause"].sum() >= 2:
+        a, b = d.loc[d["after_pause"], "r"], d.loc[~d["after_pause"], "r"]
+        t = stats.ttest_ind(a, b, equal_var=False)
+        pause = {"diff": float(a.mean() - b.mean()), "p": float(t.pvalue), "n_after": int(len(a))}
+    return {"curve": curve, "pause": pause}
+
+
+def direction(deg: np.ndarray, bins: int = 12) -> dict | None:
+    """G8: tilt directions (°, 0 = +MD) → a rose (counts per 30°), the mean direction, R (0 … 1) and Rayleigh's p."""
+    a = np.deg2rad(np.asarray(deg, float))
+    a = a[np.isfinite(a)]
+    n = len(a)
+    if n < 5:
+        return None
+    C, S = np.cos(a).sum(), np.sin(a).sum()
+    R = float(np.hypot(C, S) / n)
+    z = n * R ** 2
+    p = float(np.exp(np.sqrt(1 + 4 * n + 4 * (n ** 2 - (n * R) ** 2)) - (1 + 2 * n)))  # Zar (1999) Rayleigh approximation
+    counts = np.histogram(np.mod(np.rad2deg(a), 360), bins=bins, range=(0, 360))[0]
+    return {"counts": counts.astype(int).tolist(), "bin_deg": 360 / bins, "mean_deg": float(np.mod(np.rad2deg(np.arctan2(S, C)), 360)),
+            "R": R, "z": float(z), "p": min(1.0, max(0.0, p)), "n": n}

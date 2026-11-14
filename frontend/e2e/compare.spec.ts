@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import { watch } from './util';
 
 const eff = (equip: string, effect: number, cls: string) => ({ equip, n_bars: 80, n_rolls: 8, raw: effect * 1.1, effect, ci_lo: effect - 0.5, ci_hi: effect + 0.5,
-  p: 0.01, q: 0.03, cls, bad_ratio: 1 - effect / 4, bad_observed: 10, mean: 95 + effect });
+  p: 0.01, q: 0.03, cls, bad_ratio: 1 - effect / 4, bad_observed: 10, mean: 95 + effect, trend: effect < 0 ? '악화' : '안정', trend_tau: effect < 0 ? -0.5 : 0 });
 const R = {
   available: true, cut: 'C', n_bars: 240, n_ng: 3, n_equipments: 3, mean: 95, tau2: 0.5,
   summary: 'MARGIN 변동: bar 60 % · 모델 25 % · 설비 10 % · 롤 5 % — 마진 소모 상위: 경사 2.1 %p — 문제 설비 1대 (EQ1)',
@@ -17,6 +17,10 @@ const R = {
 };
 const D = { equip: 'EQ1', available: true, effect: R.effects[0], n_bars: 80, conclusion: '모델 구성을 맞춘 뒤 MARGIN 이 전체보다 -2.0 %p (문제) · 더 소모하는 요인: 경사 +1.2 %p',
   variance: { model: 0.1, roll: 0.3, bar: 0.6 }, cameras: [{ cam: 'FP3', n: 30 }, { cam: 'FP1', n: 5 }],
+  trend: { days: ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'], mean: [95, 94.6, 94.1, 93.9, 93.2], ewma: [95, 94.9, 94.7, 94.5, 94.2], tau: -1, p: 0.01, call: '악화' },
+  tests: [{ part: '모델', share: 0.1, p: 0.2, k: 2 }, { part: '롤', share: 0.3, p: 0.001, k: 8 }, { part: '롤 위치', share: 0.1, p: 0.02, k: 5 }, { part: 'bar', share: 0.5, p: null, k: 80 }],
+  position: { curve: [0, 1, 2, 3, 4].map((k) => ({ from: k / 5, to: (k + 1) / 5, mean: 0.5 - k * 0.3, ci: 0.2, n: 16 })), pause: { diff: -0.8, p: 0.01, n_after: 9 } },
+  direction: { counts: [1, 2, 8, 12, 6, 2, 1, 0, 0, 0, 0, 1], bin_deg: 30, mean_deg: 95, R: 0.7, z: 12, p: 0.0001, n: 33 },
   profile: [{ factor: 'f_tilt', name: '경사', diff_pp: 1.2, ci_lo: 0.6, ci_hi: 1.8, mean_pp: 3.3, all_pp: 2.1, n: 80 }, { factor: 'f_bow', name: '휨', diff_pp: -0.1, ci_lo: -0.4, ci_hi: 0.2, mean_pp: 1, all_pp: 1.1, n: 80 }] };
 
 test('a file dataset says why there is no comparison; the switch goes back to the timeline', async ({ page }) => {
@@ -47,6 +51,11 @@ test('ranking · funnel · grid; an equipment → diagnosis → ③ 마진·Grad
   await expect(diag).toHaveAttribute('data-equip', 'EQ1');
   await expect(diag.getByTestId('cmp-diag-conclusion')).toContainText('경사');
   await expect(diag.getByTestId('cmp-factor')).toHaveCount(2);
+  await expect(page.locator('[data-testid="cmp-trend"][data-call="악화"]')).toHaveCount(1);  // G3 in the ranking
+  await expect(diag.getByTestId('cmp-trend-spark')).toHaveAttribute('data-call', '악화');
+  await expect(diag.getByTestId('cmp-tests').locator('tbody tr')).toHaveCount(4);
+  await expect(diag.getByTestId('cmp-position')).toContainText('정지 직후 bar');
+  await expect(diag.getByTestId('cmp-rose')).toHaveAttribute('data-sig', '1');
   await diag.getByTestId('cmp-to-roll').click();
   await expect(page).toHaveURL(/\/roll\/EQ1.*tab=margin/);
   expect(problems.filter((p) => !p.includes('/roll') && !p.includes('EQ1'))).toEqual([]);

@@ -20,7 +20,8 @@ from barshape import compare as cp
 
 from .store import store
 
-CUTS = {"B": 2, "C": 3}  # "B or worse" / "C or worse" on the 1…5 grade
+CUTS = {"B": 2, "C": 3}
+PAUSE_MIN = 30.0  # the same pause as the run chart (⏸)  # "B or worse" / "C or worse" on the 1…5 grade
 FACTOR_KO = {"f_datum": "초기 (Datum)", "f_tilt": "경사", "f_bow": "휨", "f_zigzag": "엇갈림", "f_scale_drift": "간격 추세",
              "f_scale_profile": "간격 프로파일", "f_twist": "비틀림", "f_envelope": "이동 흔들림", "f_scale_jitter": "간격 흔들림",
              "f_rotation_jitter": "회전 흔들림", "f_shear_jitter": "전단 흔들림", "f_residual": "국부·측정"}
@@ -29,13 +30,17 @@ FACTOR_KO = {"f_datum": "초기 (Datum)", "f_tilt": "경사", "f_bow": "휨", "f
 def frame() -> pd.DataFrame:
     """One row per valid bar: equip, model, roll, y (final MARGIN), grade (1…5), the factors' %p."""
     bf = store.bf
-    v = bf[bf["status"] == "valid"]
+    v = _ordered(bf[bf["status"].isin(["valid", "ng"])])
+    v = v[v["status"] == "valid"]
     summ = getattr(store.view, "summary", None) or {}
     sb = summ.get("bar")
     if sb is None or "final_margin" not in sb:
         return pd.DataFrame(columns=["equip", "model", "roll", "y", "grade"])
     d = pd.DataFrame({"uid": v["uid"].to_numpy(), "equip": v["equip_id"].astype(str).to_numpy(), "model": v["product"].astype(str).to_numpy(),
                       "roll": (v["equip_id"].astype(str) + "|" + v["roll_id"].astype(str)).to_numpy()})
+    d["day"] = pd.to_datetime(v["start_time"]).dt.date.to_numpy()
+    d["pos"], d["after_pause"] = v["_pos"].to_numpy(), v["_after_pause"].to_numpy()
+    d["tilt_dir"] = pd.to_numeric(v["tilt_dir_deg"], errors="coerce").to_numpy() if "tilt_dir_deg" in v else np.nan
     d["y"] = d["uid"].map(sb["final_margin"]).astype(float)
     d["grade"] = d["uid"].map(sb["final"]).astype(float)
     if "margin_factors" in v:
@@ -43,6 +48,19 @@ def frame() -> pd.DataFrame:
         for k in FACTOR_KO:
             d[k] = [f.get(k, np.nan) for f in fac]
     return d
+
+
+def _ordered(bf: pd.DataFrame) -> pd.DataFrame:
+    """G6: each bar's relative position in its roll (0 = first … 1 = last, NG bars counted) and whether a pause of
+    PAUSE_MIN or more came before it on its equipment."""
+    v = bf.sort_values(["equip_id", "start_time", "seg_no"]).copy()
+    st, en = pd.to_datetime(v["start_time"]), pd.to_datetime(v["end_time"])
+    gap = (st - en.groupby(v["equip_id"]).shift(1)).dt.total_seconds() / 60
+    v["_after_pause"] = (gap >= PAUSE_MIN).to_numpy()
+    key = [v["equip_id"], v["roll_id"]]
+    k, n = v.groupby(key).cumcount(), v.groupby(key)["uid"].transform("size")
+    v["_pos"] = (k / (n - 1).where(n > 1)).fillna(0.0).to_numpy()
+    return v
 
 
 def compare(cut: str = "C") -> dict:
@@ -62,13 +80,15 @@ def _compare(cut: str) -> dict:
     facs = [k for k in FACTOR_KO if k in have and have[k].notna().any()]
     rank = sorted(({"factor": k, "name": FACTOR_KO[k], "mean_pp": float(have[k].mean())} for k in facs), key=lambda x: -x["mean_pp"])
     fe = f["equipments"].set_index("equip")
+    trends = {eq: cp.trend(g) for eq, g in have.groupby("equip")}  # G3: every equipment's daily trend
     rows = []
     for eq, r in e.iterrows():
         rows.append({"equip": eq, "n_bars": int(r["n_bars"]), "n_rolls": int(r["n_rolls"]), "raw": _f(r["raw"]), "effect": _f(r["effect"]),
                      "ci_lo": _f(r["ci_lo"]), "ci_hi": _f(r["ci_hi"]), "p": _f(r["p"]), "q": _f(r["q"]), "cls": r["cls"],
                      "bad_ratio": _f(fe.at[eq, "ratio"]) if eq in fe.index else None,
                      "bad_observed": int(fe.at[eq, "observed"]) if eq in fe.index else None,
-                     "mean": _f(have.loc[have["equip"] == eq, "y"].mean())})
+                     "mean": _f(have.loc[have["equip"] == eq, "y"].mean()), "trend": trends.get(eq, {}).get("call"),
+                     "trend_tau": _f(trends.get(eq, {}).get("tau"))})
     return {"available": True, "cut": cut, "n_bars": int(len(have)), "n_ng": n_ng, "n_equipments": int(have["equip"].nunique()),
             "mean": _f(have["y"].mean()), "tau2": _f(e["tau2"].iloc[0]) if len(e) else None,
             "effects": rows,
@@ -99,6 +119,10 @@ def _diagnose(eq: str, cut: str) -> dict:
     dec = bf.loc[(bf["equip_id"].astype(str) == eq) & (bf["status"] == "valid"), "margin_decisive"] if "margin_decisive" in bf else pd.Series(dtype=str)
     cams = dec.dropna().astype(str).str.split("·").str[0].value_counts()
     eff = next((r for r in compare(cut)["effects"] if r["equip"] == eq), None)
+    tr = cp.trend(mine.assign(bad=mine["grade"] >= CUTS[cut]))  # G3
+    tests = cp.variance_tests(mine)  # G5
+    pos = cp.roll_position(mine)  # G6
+    rose = cp.direction(mine["tilt_dir"].to_numpy()) if "tilt_dir" in mine else None  # G8
     sig = [p for p in prof if p["ci_lo"] > 0][:3]
     parts = []
     if eff and eff["cls"] in ("문제", "우수"):
@@ -109,7 +133,17 @@ def _diagnose(eq: str, cut: str) -> dict:
         parts.append("더 소모하는 요인: " + ", ".join(f"{p['name']} +{p['diff_pp']:.1f} %p" for p in sig))
     if len(cams) and cams.iloc[0] / cams.sum() >= 0.5 and cams.sum() >= 10:
         parts.append(f"결정 카메라가 {cams.index[0]} 에 몰림 ({cams.iloc[0]}/{cams.sum()}) — 그 모서리 점검 후보")
-    return {"equip": eq, "available": True, "effect": eff, "profile": prof, "variance": var,
+    if tr["call"] in ("악화", "개선"):
+        parts.append(f"일 단위 MARGIN 이 {tr['call']} 추세 (Mann–Kendall p {tr['p']:.3f})")
+    sig_pos = next((x for x in tests if x["part"] == "롤 위치" and x["p"] is not None and x["p"] < 0.05), None)
+    if sig_pos and pos["curve"][0]["mean"] is not None and pos["curve"][-1]["mean"] is not None:
+        parts.append(f"롤 위치에 따라 다름 (시작 {pos['curve'][0]['mean']:+.1f} → 끝 {pos['curve'][-1]['mean']:+.1f} %p)")
+    if pos["pause"] and pos["pause"]["p"] < 0.05:
+        parts.append(f"정지 직후 bar 가 {pos['pause']['diff']:+.1f} %p")
+    if rose and rose["p"] < 0.05 and rose["R"] >= 0.5:
+        parts.append(f"경사 방향이 {rose['mean_deg']:.0f}° 로 몰림 (R {rose['R']:.2f}) — 체계적 치우침")
+    return {"equip": eq, "available": True, "effect": eff, "profile": prof, "variance": var, "trend": tr, "tests": tests,
+            "position": pos, "direction": rose,
             "cameras": [{"cam": k, "n": int(v)} for k, v in cams.items()], "n_bars": int(len(mine)),
             "conclusion": " · ".join(parts) or "유의한 차이 없음"}
 
