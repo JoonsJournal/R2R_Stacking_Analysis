@@ -1,6 +1,6 @@
 export const SHAPE_KO: Record<string, string> = {
   normal: '정상', tilt: '경사', bow: '휨', waist: '호리병', barrel: '배럴', zigzag: '엇갈림 드리프트',
-  twist: '비틀림', periodic: '주기', mixed: '복합',
+  twist: '비틀림', periodic: '주기', s_shape: 'S자', step: '계단', kink: '꺾임', mixed: '복합',
 };
 export { SHAPE_COLORS as SHAPE_COLOR } from './palette'; // one colour per shape kind (#13)
 export function shapeName(label: string, kinds: string[]): string {

@@ -4,7 +4,7 @@
 // Kruskal–Wallis test and ε². The numbers: GET …/margin-grade (the bar table = the ④ panel = the quality chain).
 import { Fragment, useState } from 'react';
 import { useSessionState } from '../../lib/viewState';
-import { api, type MarginGrade as MG, type WhatIfItem } from '../../api';
+import { api, type MarginGrade as MG } from '../../api';
 import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
 import { gradeColor } from '../../lib/grade';
@@ -12,6 +12,7 @@ import { useAppNav } from '../../lib/nav';
 import { CAUSE_COLORS } from '../../lib/palette';
 import { LoadState } from '../../components/LoadState';
 import { L } from '../../lib/labels';
+import { EarlyLine, TopFactors } from '../../components/AnalysisLines';
 
 const METRICS: [string, string][] = [['Tilt', 'Tilt'], ['Bow', 'Bow'], ['Zigzag', 'Zigzag'], ['Scale', 'Scale-profile'], ['Twist', 'Twist'],
   ['Envelope', 'Envelope'], ['Overlap', 'Overlap'], ['BSI', 'BSI'], ['Tilt_MD', 'Tilt MD'], ['Tilt_CD', 'Tilt CD']];
@@ -38,6 +39,7 @@ export function MarginGradeTab({ eq, product, rolls, picked }: { eq: string; pro
         </div>
       )}
       <RollWhatIf eq={eq} product={product} rolls={rolls} picked={picked} />
+      <EarlyOfEquip eq={eq} />
     </div>
   );
 }
@@ -179,8 +181,9 @@ function Boxes({ r }: { r: MG }) {
   );
 }
 
-/** K7: the top factors taken out one by one (best first). */
-export function TopFactors({ f }: { f?: WhatIfItem[] }) {
-  if (!f?.length) return <span className="muted">–</span>;
-  return <>{f.map((x, i) => <span key={x.key} className={x.gain_pp >= 10 ? 'warn-txt' : undefined}>{i ? ' · ' : ''}{x.name} −{fmt(Math.max(0, x.gain_pp), 0)}</span>)}</>;
+
+/** F7 on ③: the equipment's 초기 20층 예측력 (the same answer as ② 진단). */
+function EarlyOfEquip({ eq }: { eq: string }) {
+  const [d] = useAsync(() => api.compareEquip(eq, 'C').catch(() => null), [eq]);
+  return d && d.available ? <EarlyLine e={d.early} /> : null;
 }

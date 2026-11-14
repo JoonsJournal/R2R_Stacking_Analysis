@@ -42,6 +42,12 @@
   "short": "Barrel",
   "tip": "가운데 층의 카메라 간격이 양 끝보다 넓음"
  },
+ "s_shape": {
+  "ko": "S자형",
+  "en": "S-shape",
+  "short": "S-shape",
+  "tip": "중심선이 한쪽으로 휘었다가 반대로 휨 — 3차 항(유의, 굽는 점이 가운데 60 % 안)"
+ },
  "scale_profile": {
   "ko": "간격 프로파일",
   "en": "Scale-profile",

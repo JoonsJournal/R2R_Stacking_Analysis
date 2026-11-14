@@ -148,6 +148,9 @@ def analyze_segment(seg: Segment, channels: list[str], active: list[str], nom: N
             row.update(mc["bar"])
             row.update(segment_cause(seg, channels, active, odd, mc, params, nom, chans, P))
     row.update(segment_trend(seg, odd, params, got["d_all"], chans, P, row.pop("_decisive", None)))
+    indices.add_event_kinds(row, row.get("_events") or [])  # B8 계단형 · 꺾임형
+    if len(chans) >= 5:  # B11 변 휨: 5 · 6 cameras only
+        row.update(indices.edge_bow(seg.layer_idx, got["d_all"], P))
     return row, lf
 
 

@@ -384,7 +384,8 @@ export type CompareResult = { available: false; note: string; n_ng: number } | {
   grid: { models: string[]; cells: { model: string; equip: string; mean: number | null; n: number }[] };
 };
 export type CompareEquip = { equip: string; available: false; note: string } | {
-  equip: string; available: true; effect: CompareEffect | null; n_bars: number; conclusion: string; fragments?: ConclusionFragment[]; variance: Record<string, number | null>;
+  equip: string; available: true; effect: CompareEffect | null; n_bars: number; conclusion: string; fragments?: ConclusionFragment[];
+  early?: EarlyPower; variance: Record<string, number | null>;
   profile: { factor: string; name: string; diff_pp: number; ci_lo: number; ci_hi: number; mean_pp: number; all_pp: number; n: number }[];
   cameras: { cam: string; n: number }[];
   trend?: EquipTrend; tests?: { part: string; share: number; p: number | null; k: number }[];
@@ -405,6 +406,8 @@ export interface BarContext {
 /** K7: bars' share (B / C-or-worse) now and without each factor group / each of the top 5 factors. */
 export interface WhatIfShare { n: number; now?: number; groups?: WhatIfItem[]; factors?: WhatIfItem[] }
 export interface WhatIfItem { key: string; name: string; share: number; gain_pp: number }
+/** F7 초기 20층 예측력 (② 진단 · ③ 마진·Grade). */
+export interface EarlyPower { available: boolean; n?: number; note?: string; r2_loo?: number | null; auc?: number | null; n_bad?: number }
 /** PLAN O6 자동 누적 (GET /accumulate). */
 export interface AccumulateInfo {
   config: { enabled: boolean; site: string | null; at: string; dataset: string | null; equips: string[]; boundary: string; max_days: number };

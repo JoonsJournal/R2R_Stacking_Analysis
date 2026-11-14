@@ -164,3 +164,24 @@ def test_direction_concentrated_or_not():
     assert tight["R"] > 0.8 and tight["p"] < 1e-6 and abs(tight["mean_deg"] - 90) < 10 and sum(tight["counts"]) == 60
     assert loose["p"] > 0.01
     assert cp.direction([10, 20]) is None
+
+
+def test_early_power_is_honest(monkeypatch):
+    """F7: the first 20 layers' indicators predict a MARGIN that depends on them (LOO R² high, AUC high) and not one
+    that does not (LOO R² ≤ ~0); fewer than 20 bars → 자료 부족."""
+    import types
+
+    from app import compare as appcmp
+    rng = np.random.default_rng(5)
+    n = 60
+    uids = [f"u{i}" for i in range(n)]
+    X = rng.normal(0, 1, (n, 8))
+    bf = pd.DataFrame(X, columns=appcmp.EARLY_COLS)
+    bf["uid"] = uids
+    monkeypatch.setattr(appcmp, "store", types.SimpleNamespace(bf=bf))
+    y = 95 - 1.5 * X[:, 0] + 0.8 * X[:, 3] + rng.normal(0, 0.5, n)
+    r = appcmp.early_power(uids, y, y < 94)
+    assert r["available"] and r["r2_loo"] > 0.7 and r["auc"] > 0.9
+    z = appcmp.early_power(uids, rng.normal(95, 1, n), rng.random(n) < 0.3)
+    assert z["r2_loo"] < 0.1 and 0.2 < z["auc"] < 0.8
+    assert appcmp.early_power(uids[:10], y[:10], y[:10] < 94)["available"] is False

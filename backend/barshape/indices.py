@@ -21,7 +21,10 @@ THRESHOLDS_PATH = Path(__file__).with_name("thresholds.json")
 # The odd/even stagger is the designed stacking (even layers −1100 µm): it is removed before every index
 # (pipeline.analyze_fp) and is never a shape kind. Its deviation from the design value
 # (parity_offset_error_*) is still computed and shown as a number in the detail indices only.
-SHAPE_KINDS = ["tilt", "bow", "waist", "barrel", "zigzag", "twist", "periodic"]
+SHAPE_KINDS = ["tilt", "bow", "s_shape", "waist", "barrel", "zigzag", "twist", "periodic", "step", "kink"]
+EVENT_KINDS = {"step": "step", "kink": "kink"}  # B8: a confirmed event of the trend segmentation → that shape kind
+EVENT_SIGNALS = ("tilt_md", "tilt_cd", "scale", "twist")
+S_PEAK = 2.0 / (3.0 * np.sqrt(3.0))  # max |u³ − u| on [−1, 1]: the S bulge of a unit cubic term
 
 
 @lru_cache(maxsize=1)
@@ -315,6 +318,18 @@ def centre_indices(z: np.ndarray, tx: np.ndarray, ty: np.ndarray, pitch_mm: floa
     _with_vector(out, "bow_um", "bow_dir_deg", h, cov_h, scale=k_bow, flip_dir=True)
     out["_bow_vec"], out["_bow_cov"] = -h * k_bow, cov_h * k_bow**2
 
+    # B8 S-shape: the cubic coefficient c (per u³, u ∈ [−1, 1]) × S_PEAK = the S bulge off the line (µm), its HAC
+    # Wald test, and where it bends: u* = −a₂ / (3 a₃) on the axis with the larger cubic term (inside the middle 60 %)
+    if len(z) >= 8:
+        c3, cov3 = _vector_coef(np.vander(u, 4, increasing=True), tx, ty, 3)
+        _with_vector(out, "s_shape_um", "s_shape_dir_deg", c3, cov3, scale=S_PEAK)
+        V4 = np.vander(u, 4, increasing=True)
+        ax_ = int(np.argmax(np.abs(c3)))
+        coef = np.linalg.lstsq(V4, (tx, ty)[ax_], rcond=None)[0]
+        out["s_shape_bend"] = float(-coef[2] / (3 * coef[3])) if coef[3] != 0 else float("nan")
+    else:
+        out.update(s_shape_um=float("nan"), s_shape_um_t=float("nan"), s_shape_bend=float("nan"))
+
     # Periodicity on the detrended, de-alternated trajectory (full integer grid)
     grid, px = _on_grid(z, rx)
     _, py = _on_grid(z, ry)
@@ -482,6 +497,9 @@ def classify(f: dict, th: dict | None = None) -> tuple[str, list[str], list[str]
 
     tier("tilt", f["tilt_um_per_layer_t"], f["tilt_um_per_layer"] * 100 >= th["tilt_um_per_100"])
     tier("bow", f["bow_um_t"], f["bow_um"] >= th["bow_um"])
+    bend = f.get("s_shape_bend", np.nan)
+    tier("s_shape", f.get("s_shape_um_t", np.nan), f.get("s_shape_um", np.nan) >= th.get("s_shape_um", np.inf)
+         and np.isfinite(bend) and abs(bend) <= 0.6)
     sp = f["scale_profile_um"]
     tier("waist" if sp < 0 else "barrel", f["scale_profile_um_t"], abs(sp) >= th["scale_profile_um"])
     tier("zigzag", f["zigzag_um_per_100_t"], f["zigzag_um_per_100"] >= th["zigzag_um_per_100"])
@@ -493,6 +511,73 @@ def classify(f: dict, th: dict | None = None) -> tuple[str, list[str], list[str]
     weak.sort(key=order.get)
     label = "normal" if not confirmed else confirmed[0] if len(confirmed) == 1 else "mixed"
     return label, confirmed, weak
+
+
+def edge_bow(z: np.ndarray, d: np.ndarray, P: np.ndarray) -> dict:
+    """B11 변 휨 (Edge bow, D2 2.22), 5 · 6 cameras only: a middle camera (|η| < 0.5 on a side) against the straight line
+    joining the two corner cameras of its side, at its height: e = d_mid − (d_bottom + λ (d_top − d_bottom)),
+    λ = (y_mid − y_bottom) / (y_top − y_bottom); outward (+) = along the side's x. Per side: the mean over layers
+    (µm, HAC SE) and its trend (µm/100층, HAC); the index = the side with the larger |mean|. NaN with fewer cameras."""
+    z = np.asarray(z, float)
+    d = np.asarray(d, float)
+    P = np.asarray(P, float)
+    nan = {"edge_bow_um": float("nan"), "edge_bow_per_100": float("nan"), "edge_bow_side": None, "edge_bow_n_mid": 0}
+    if d.ndim != 3 or d.shape[1] < 5 or not np.isfinite(P).all():
+        return nan
+    by = float(np.abs(P[:, 1]).max()) or 1.0
+    best = None
+    n_mid = 0
+    for s in (-1.0, 1.0):
+        side = [j for j in range(len(P)) if np.sign(P[j, 0]) == s]
+        mids = [j for j in side if abs(P[j, 1]) < 0.5 * by]
+        ends = [j for j in side if abs(P[j, 1]) >= 0.5 * by]
+        if not mids or len(ends) < 2:
+            continue
+        top, bot = max(ends, key=lambda j: P[j, 1]), min(ends, key=lambda j: P[j, 1])
+        for m in mids:
+            n_mid += 1
+            lam = (P[m, 1] - P[bot, 1]) / (P[top, 1] - P[bot, 1])
+            e = s * (d[:, m, 0] - (d[:, bot, 0] + lam * (d[:, top, 0] - d[:, bot, 0])))
+            ok = np.isfinite(e)
+            if ok.sum() < 10:
+                continue
+            zz = z[ok] - z[ok].mean()
+            coef, cov = _coef_cov(np.vander(zz, 2, increasing=True), e[ok])
+            se = np.sqrt(np.clip(np.diag(cov), 0, None))
+            r = {"mean": float(coef[0, 0]), "mean_se": float(se[0]), "slope": float(coef[1, 0]) * 100, "slope_se": float(se[1]) * 100,
+                 "side": "MD+" if s > 0 else "MD−"}
+            if best is None or abs(r["mean"]) > abs(best["mean"]):
+                best = r
+    if best is None:
+        return {**nan, "edge_bow_n_mid": n_mid}
+    out = {"edge_bow_side": best["side"], "edge_bow_n_mid": n_mid}
+    _with_ci(out, "edge_bow_um", best["mean"], best["mean_se"])
+    _with_ci(out, "edge_bow_per_100", best["slope"], best["slope_se"])
+    return out
+
+
+def add_event_kinds(row: dict, events: list[dict], th: dict | None = None) -> None:
+    """B8: a confirmed step / kink event (the trend segmentation's HAC |t| > 3 and floor) on the tilt, scale or twist
+    lane, at least the shape floor in size (step µm, kink µm/100층 change of slope), makes the bar 계단형 / 꺾임형 —
+    added to its kinds and label (normal → that kind, else mixed). Not for a bar already 휨 / S자 / 주기 (the
+    segmentation cuts a curve or a wave into kinked / stepped pieces)."""
+    lab = (th or thresholds())["labels"]
+    floor = {"step": lab.get("step_shape_um", 2.0), "kink": lab.get("kink_shape_um_per_100", 2.5)}
+    kinds = [k for k in row.get("shape_kinds", "").split(",") if k]
+    # a curve or a wave is cut into kinked / stepped pieces by the segmentation: the curve / wave already says it
+    explained = {"bow", "s_shape", "periodic"} & set(kinds)
+    for e in events:
+        k = EVENT_KINDS.get(e.get("kind"))
+        if (k and e.get("signal") in EVENT_SIGNALS and k not in kinds and not explained
+                and abs(float(e.get("size") or 0.0)) >= floor[k]):
+            kinds.append(k)
+    if not kinds or kinds == [k for k in row.get("shape_kinds", "").split(",") if k]:
+        return
+    order = {k: i for i, k in enumerate(SHAPE_KINDS)}
+    kinds.sort(key=order.get)
+    row["shape_kinds"] = ",".join(kinds)
+    if row.get("shape_label") not in (None, "unusable"):
+        row["shape_label"] = kinds[0] if len(kinds) == 1 else "mixed"
 
 
 def bsi(f: dict, th: dict | None = None) -> float:

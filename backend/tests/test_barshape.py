@@ -634,3 +634,63 @@ def test_datum_n_rules_and_old_references():
     assert {reference.normalize_ref(k) for k in ("median", "mean", "raw", "early", "datum", None)} == {"datum"}
     with pytest.raises(ValueError):
         reference.normalize_ref("nope")
+
+
+def test_s_shape_is_its_own_kind_and_events_make_step_and_kink():
+    """B8: a centre track that bends one way then the other (u³ − u, 4 µm) is 'S자형' — not tilt, not bow; a pure bow
+    is not S; a bend at the very end (outside the middle 60 %) is not S; a confirmed step / kink event on a tilt,
+    scale or twist lane adds 계단형 / 꺾임형 (the label: that kind alone, else mixed); a jitter-lane event does not."""
+    rng = np.random.default_rng(8)
+    z = np.arange(1, 401, dtype=float)
+    u = (z - z.mean()) / ((z.max() - z.min()) / 2)
+    noise = lambda: rng.normal(0, 0.15, len(z))  # noqa: E731
+    s_amp = 4.0 / indices.S_PEAK
+    zero = np.zeros(len(z))
+
+    def feats(tx, ty):
+        f = indices.centre_indices(z, tx, ty, 10.0)
+        f.update(indices.scale_indices(z, zero + noise() * 0.1, zero + noise() * 0.1, zero + noise() * 0.01, zero + noise() * 0.01))
+        return f
+    f = feats(s_amp * (u ** 3 - u) + noise(), noise())
+    label, kinds, _ = indices.classify(f)
+    assert "s_shape" in kinds and f["s_shape_um"] == pytest.approx(4.0, rel=0.15) and abs(f["s_shape_bend"]) < 0.2, (f["s_shape_um"], f["s_shape_bend"])
+    assert "tilt" not in kinds
+    fb = feats(6.0 * u ** 2 + noise(), noise())
+    assert "s_shape" not in indices.classify(fb)[1]
+    late = (u - 0.9)
+    fl = feats(30.0 * late ** 3 + noise(), noise())
+    assert not (abs(fl["s_shape_bend"]) <= 0.6 and "s_shape" in indices.classify(fl)[1])
+    row = {"shape_label": "normal", "shape_kinds": ""}
+    indices.add_event_kinds(row, [{"kind": "step", "signal": "tilt_md", "size": 0.8}])  # under the floor
+    assert row == {"shape_label": "normal", "shape_kinds": ""}
+    indices.add_event_kinds(row, [{"kind": "step", "signal": "tilt_md", "size": 3.0}, {"kind": "spike", "signal": "tilt_md", "size": 9.0}])
+    assert row == {"shape_label": "step", "shape_kinds": "step"}
+    indices.add_event_kinds(row, [{"kind": "kink", "signal": "twist", "size": -4.0}, {"kind": "kink", "signal": "jitter", "size": 9.0}])
+    assert row["shape_kinds"] == "step,kink" and row["shape_label"] == "mixed"
+    keep = {"shape_label": "unusable", "shape_kinds": ""}
+    indices.add_event_kinds(keep, [{"kind": "step", "signal": "scale", "size": 5.0}])
+    assert keep["shape_label"] == "unusable"
+    wave = {"shape_label": "periodic", "shape_kinds": "periodic"}
+    indices.add_event_kinds(wave, [{"kind": "step", "signal": "tilt_md", "size": 5.0}])
+    assert wave["shape_kinds"] == "periodic"  # the wave's own steps
+
+
+def test_edge_bow_five_and_six_cameras():
+    """B11: a middle camera pushed out by a growing amount (0 → 4 µm over 300 layers) on the MD+ side is found there
+    (mean ≈ 2 µm, trend ≈ 1.33 µm/100층, both significant); the corner line itself moving (a translation, a tilt of the
+    side) gives no edge bow; four cameras → NaN."""
+    rng = np.random.default_rng(3)
+    z = np.arange(1, 301, dtype=float)
+    P = np.array([[-50000.0, 40000.0], [50000.0, 40000.0], [50000.0, -40000.0], [-50000.0, -40000.0], [50000.0, 0.0], [-50000.0, 0.0]])
+    n = len(z)
+    t = rng.normal(0, 0.5, (n, 1, 2)) + np.linspace(0, 6, n)[:, None, None]
+    d = np.repeat(t, 6, axis=1) + rng.normal(0, 0.2, (n, 6, 2))
+    d[:, 1, 0] += np.linspace(0, 3, n)  # the MD+ top corner moves on its own: the line follows, no edge bow
+    d[:, 4, 0] += np.linspace(0, 1.5, n) + np.linspace(0, 4, n)  # the MD+ middle: half the corner move + its own bulge
+    r = indices.edge_bow(z, d, P)
+    assert r["edge_bow_side"] == "MD+" and r["edge_bow_n_mid"] == 2
+    assert r["edge_bow_um"] == pytest.approx(2.0, abs=0.15) and abs(r["edge_bow_um_t"]) > 3
+    assert r["edge_bow_per_100"] == pytest.approx(4.0 / 3.0, abs=0.15) and abs(r["edge_bow_per_100_t"]) > 3
+    flat = np.repeat(t, 6, axis=1) + rng.normal(0, 0.2, (n, 6, 2))
+    assert abs(indices.edge_bow(z, flat, P)["edge_bow_um_t"]) < 3
+    assert np.isnan(indices.edge_bow(z, flat[:, :4], P[:4])["edge_bow_um"])

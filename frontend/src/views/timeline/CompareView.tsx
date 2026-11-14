@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { api, type CompareEquip, type CompareResult, type EquipTrend } from '../../api';
 import { FragmentLine } from '../../components/FragmentLine';
-import { TopFactors } from '../roll/MarginGrade';
+import { EarlyLine, TopFactors } from '../../components/AnalysisLines';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
@@ -187,6 +187,7 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
                   <td className={t.p != null && t.p < 0.05 ? 'warn-txt' : undefined}>{t.p == null ? '–' : t.p < 0.001 ? '< 0.001' : fmt(t.p, 3)}</td></tr>))}</tbody>
             </table>)}
           <EquipWhatIf eq={eq} cut={cut} />
+          <EarlyLine e={d.early} />
           {d.position && <div data-part="position"><PositionCurve pos={d.position} /></div>}
           {d.direction && <div data-part="direction"><Rose r={d.direction} /></div>}
         </>
@@ -270,3 +271,4 @@ function EquipWhatIf({ eq, cut }: { eq: string; cut: 'B' | 'C' }) {
     </div>
   );
 }
+

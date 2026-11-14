@@ -26,5 +26,5 @@ export const CAUSE_COLORS: Record<string, string> = { group_trend: '#D9480F', gr
 
 export const SHAPE_COLORS: Record<string, string> = {
   normal: '#2E7D32', tilt: '#C25E00', bow: '#6B3FA0', waist: '#0891B2', barrel: '#65A30D',
-  zigzag: '#78350F', twist: '#BE185D', periodic: '#4338CA', mixed: WARNING_RED,
+  zigzag: '#78350F', twist: '#BE185D', periodic: '#4338CA', s_shape: '#0E7490', step: '#9A3412', kink: '#7C2D12', mixed: WARNING_RED,
 };

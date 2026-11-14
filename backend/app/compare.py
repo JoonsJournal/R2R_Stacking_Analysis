@@ -116,6 +116,43 @@ def _compare(cut: str, lv: dict) -> dict:
             "summary": _summary(cp.variance_shares(have), rank, rows)}
 
 
+EARLY_COLS = [f"datum_dev_l{j}_{ax}" for j in range(1, 5) for ax in "xy"]  # F7: what layers 1 … 20 say (D2 2.23)
+EARLY_MIN = 20
+
+
+def early_power(uids: list[str], y: np.ndarray, bad: np.ndarray) -> dict:
+    """F7 초기 20층 예측력: the first 20 layers' indicators (the stagger deviation per corner, x · y at N = 20) against
+    the final MARGIN — leave-one-out R² of a ridge fit (λ = 1 on standardised columns) and the AUC of its prediction
+    for C-or-worse. Honest: every bar is predicted by a fit without it. Fewer than EARLY_MIN bars → 자료 부족."""
+    bf = store.bf.set_index("uid")
+    cols = [c for c in EARLY_COLS if c in bf]
+    if not cols:
+        return {"available": False, "note": "초기 20층 지표 없음"}
+    X = bf.reindex(uids)[cols].to_numpy(float)
+    ok = np.isfinite(X).all(axis=1) & np.isfinite(y)
+    n = int(ok.sum())
+    if n < EARLY_MIN:
+        return {"available": False, "n": n, "note": f"자료 부족 — bar {EARLY_MIN}개 이상에서 계산"}
+    X, yy, bb = X[ok], y[ok], bad[ok]
+    mu, sd = X.mean(axis=0), X.std(axis=0)
+    sd[sd == 0] = 1.0
+    Z = np.c_[np.ones(n), (X - mu) / sd]
+    lam = np.eye(Z.shape[1]) * 1.0
+    lam[0, 0] = 0.0
+    pred = np.empty(n)
+    for i in range(n):
+        k = np.arange(n) != i
+        beta = np.linalg.solve(Z[k].T @ Z[k] + lam, Z[k].T @ yy[k])
+        pred[i] = Z[i] @ beta
+    ss = float(((yy - yy.mean()) ** 2).sum())
+    r2 = 1 - float(((yy - pred) ** 2).sum()) / ss if ss > 0 else None
+    auc = None
+    if bb.any() and (~bb).any():  # P(the prediction of a C-or-worse bar < that of a better one), ties ½
+        p, q = pred[bb], pred[~bb]
+        auc = float(((p[:, None] < q[None, :]).sum() + 0.5 * (p[:, None] == q[None, :]).sum()) / (len(p) * len(q)))
+    return {"available": True, "n": n, "r2_loo": r2, "auc": auc, "n_bad": int(bb.sum()), "features": cols}
+
+
 def diagnose(eq: str, cut: str = "C") -> dict:
     return store.memo(("compare-equip", eq, cut, store.key), lambda: _diagnose(eq, cut))
 
@@ -168,7 +205,8 @@ def _diagnose(eq: str, cut: str) -> dict:
         add("E7", f"경사 방향이 {rose['mean_deg']:.0f}° 로 몰림 (R {rose['R']:.2f}) — 체계적 치우침", {"panel": "direction"})
     if not parts:
         add("E0", "유의한 차이 없음", None)
-    return {"equip": eq, "available": True, "effect": eff, "profile": prof, "variance": var, "trend": tr, "tests": tests,
+    early = early_power(mine["uid"].tolist(), mine["y"].to_numpy(float), (mine["grade"] >= CUTS[cut]).to_numpy())  # F7
+    return {"equip": eq, "available": True, "effect": eff, "profile": prof, "variance": var, "trend": tr, "tests": tests, "early": early,
             "position": pos, "direction": rose,
             "cameras": [{"cam": k, "n": int(v)} for k, v in cams.items()], "n_bars": int(len(mine)),
             "conclusion": " · ".join(p["text"] for p in parts), "fragments": parts}

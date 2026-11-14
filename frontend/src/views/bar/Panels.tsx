@@ -191,6 +191,12 @@ export function DetailIndices({ detail }: { detail: BarDetail }) {
           <tr><td>Shear 기울기</td><td>{fmt(num(f, 'shear_drift_um_per_100'), 2)} µm/100층</td></tr>
           <tr><td>겹침 확장(합집합)</td><td>{fmt(num(f, 'union_gain_um'), 1)} µm</td></tr>
           <tr title={detail.feature_notes.anisotropy_mean_um}><td>Anisotropy·Shear 평균</td><td className="muted">관측 불가 (캘리브레이션 전)</td></tr>
+          {Number.isFinite(num(f, 'edge_bow_um')) && (  // B11: 5 · 6 cameras only
+            <tr data-testid="edge-bow" className={Math.abs(num(f, 'edge_bow_um_t')) > lab().t_min ? '' : 'muted'}
+              title="가운데 카메라가 같은 쪽 위·아래 모서리 카메라를 잇는 직선에서 벗어난 양 (바깥 +), 층 평균과 층 추세 — 5·6대 카메라만">
+              <td>변 휨 (Edge bow) {String(f.edge_bow_side ?? '')}</td>
+              <td>{fmt(num(f, 'edge_bow_um'), 2)} ± {fmt(1.96 * num(f, 'edge_bow_um_se'), 2)} µm · 추세 {fmt(num(f, 'edge_bow_per_100'), 2)} µm/100층</td>
+            </tr>)}
           <tr><td>Envelope RMS</td><td>{fmt(num(f, 'envelope_rms_um'), 2)} µm</td></tr>
           <tr><td>국부 변형·측정 RMS (Residual)</td><td>{fmt(num(f, 'residual_rms_um'), 2)} µm</td></tr>
           {/* the odd/even stagger is designed (removed before every index): its deviation is only a number here */}

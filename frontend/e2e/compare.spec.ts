@@ -18,6 +18,7 @@ const R = {
   grid: { models: ['M1', 'M2'], cells: [{ model: 'M1', equip: 'EQ1', mean: 93, n: 40 }, { model: 'M2', equip: 'EQ1', mean: 94, n: 40 }, { model: 'M1', equip: 'EQ2', mean: 95, n: 80 }, { model: 'M2', equip: 'EQ3', mean: 96, n: 80 }] },
 };
 const D = { equip: 'EQ1', available: true, effect: R.effects[0], n_bars: 80, conclusion: '모델 구성을 맞춘 뒤 MARGIN 이 전체보다 -2.0 %p (문제) · 더 소모하는 요인: 경사 +1.2 %p',
+  early: { available: true, n: 80, r2_loo: 0.12, auc: 0.64, n_bad: 20 },
   fragments: [{ rule: 'E1', text: '모델 구성을 맞춘 뒤 MARGIN 이 전체보다 -2.0 %p (문제)', link: { panel: 'rank' }, tone: null },
     { rule: 'E2', text: '더 소모하는 요인: 경사 +1.2 %p', link: { panel: 'profile' }, tone: null }],
   variance: { model: 0.1, roll: 0.3, bar: 0.6 }, cameras: [{ cam: 'FP3', n: 30 }, { cam: 'FP1', n: 5 }],
@@ -68,6 +69,7 @@ test('ranking · funnel · grid; an equipment → diagnosis → ③ 마진·Grad
   await expect(diag.getByTestId('cmp-whatif-result')).toHaveCount(0);
   await diag.getByTestId('cmp-whatif-run').click();
   await expect(diag.getByTestId('cmp-whatif-result')).toContainText('경사 −18');
+  await expect(diag.getByTestId('early-power')).toContainText('R² 0.12 (교차검증) · C 이하 판별 AUC 0.64 · bar 80'); // F7
   await expect(diag.getByTestId('cmp-factor')).toHaveCount(2);
   await expect(page.locator('[data-testid="cmp-trend"][data-call="악화"]')).toHaveCount(1);  // G3 in the ranking
   await expect(diag.getByTestId('cmp-trend-spark')).toHaveAttribute('data-call', '악화');

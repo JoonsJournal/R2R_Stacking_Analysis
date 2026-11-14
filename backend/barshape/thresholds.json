@@ -16,6 +16,11 @@
     "zigzag_alt_window": 51,
     "_alt_note": "auxiliary residual-alternation RMS: moving window (layers); noise floor σ/√w subtracted; display only",
     "periodic_amp_um": 1.5,
+    "s_shape_um": 1.5,
+    "step_shape_um": 2.0,
+    "kink_shape_um_per_100": 2.5,
+    "_event_shape_note": "B8 계단형 / 꺾임형: a confirmed step (µm) / kink (change of slope, µm/100층) event of the trend segmentation at least this size on tilt / scale / twist. Provisional (= the bow / tilt floors); recalibrate on real data (D3).",
+    "_s_shape_note": "B8 S자형: the cubic S bulge off the line (µm) with |t| > t_min and the bend inside the middle 60 % of the layers. Provisional floor = the bow floor; recalibrate on real data (D3).",
     "periodic_power_ratio": 0.2
   },
   "bsi": {
