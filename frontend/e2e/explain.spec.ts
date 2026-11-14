@@ -44,6 +44,7 @@ test('segment · event · index card: five steps and a conclusion; links; 3D com
   await expect(chain.getByTestId('chain-conclusion')).not.toBeEmpty();
   await expect(chain.getByTestId('chain-step-margin')).toContainText('파일 bar');
   await expect(chain.getByTestId('chain-cam')).toHaveCount(4);
+  await expect(chain.getByTestId('chain-cam-map')).toHaveAttribute('data-n', '4');  // every camera at its design place
   // ② a component → the 3D with it alone; 전체 back
   await chain.locator('[data-testid="chain-comp"][data-key="rotation"]').click();
   await expect(page.getByTestId('comp3d')).toHaveAttribute('data-comp', 'rotation');

@@ -108,6 +108,8 @@ def explain(uid: str, of: str, key: str, layer: int | None = None, metric: str |
                  "component": INDEX_COMPONENT.get(index), "values": _index_values(feats, index)}
         focus = (int(z.min()), int(z.max()))
     ch = core.change(x["d"], x["parts"], x["params"], before, after, x["names"])
+    for c, xy in zip(ch["cams"], x["xi"]):  # ① the map places each camera at its design position (corners ±1, middles)
+        c["xi"] = [None if not np.isfinite(v) else round(float(v), 4) for v in xy]
     pat = segments_trend.pattern(ch["vec"], x["xi"], x["names"])
     main = _main_cam(ch["cams"])
     fp = {"cams": ch["cams"], "pattern": pat["pattern"], "pattern_cam": pat.get("pattern_cam"), "shares": pat.get("shares") or {},

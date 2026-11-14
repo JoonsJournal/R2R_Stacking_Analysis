@@ -417,7 +417,7 @@ export interface DatumTrend {
 }
 export interface DatumMap { cams: { cam: string; dx_um: number | null; dy_um: number | null }[]; pattern: string; pattern_cam: string | null }
 /** PLAN X1 (bar 2.1): the five-step explanation of a grade change, event, trend segment or index card. */
-export interface ChainCam { cam: string; dx_um: number | null; dy_um: number | null; components: Record<string, [number | null, number | null]> }
+export interface ChainCam { cam: string; dx_um: number | null; dy_um: number | null; components: Record<string, [number | null, number | null]>; xi?: [number | null, number | null] }
 export interface ExplainChain {
   uid: string; of: 'grade' | 'event' | 'segment' | 'index'; focus: [number, number];
   window: { before: [number, number] | null; after: [number, number] | null }; conclusion: string;

@@ -32,6 +32,8 @@ export function CompareView({ cut }: { cut: 'B' | 'C' }) {
               <button type="button" className={mode === 'funnel' ? 'on' : ''} data-testid="cmp-funnel" onClick={() => setMode('funnel')}>깔때기</button>
             </span>
           </div>
+          {r.effects.length > 0 && r.effects.every((e) => e.cls === '자료 부족') && (
+            <div className="small warn-txt" data-testid="cmp-few">모든 설비가 자료 부족 — 판정은 설비마다 bar 50개·롤 5개 이상(대개 1~2주치 데이터)에서 합니다. 지금은 깔때기·격자·진단만 참고하세요</div>)}
           {mode === 'rank' ? <Ranking r={r} sel={eq} onPick={setEq} /> : <Funnel r={r} sel={eq} onPick={setEq} cut={cut} />}
           <div className="row small muted" style={{ gap: 8 }}>
             {Object.entries(CLS_COLOR).map(([k, c]) => <span key={k}><span style={{ display: 'inline-block', width: 10, height: 10, background: c, borderRadius: 2 }} /> {k}</span>)}

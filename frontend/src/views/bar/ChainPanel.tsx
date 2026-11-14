@@ -124,24 +124,28 @@ function Steps({ r, go }: { r: ExplainChain; go: (layer: number) => void }) {
   );
 }
 
-/** ① the cameras' change as arrows at their places (corners by the sign of the change's camera order). */
+/** ① the cameras' change as arrows at their design places (ξ, η: corners ±1, middle cameras between). */
 function CamMap({ cams, main }: { cams: ChainCam[]; main: string | null }) {
-  const S = 120, pad = 22;
-  const pos: [number, number][] = [[pad, pad], [S - pad, pad], [S - pad, S - pad], [pad, S - pad]];
+  const S = 120, pad = 22, half = (S - 2 * pad) / 2;
+  const fallback: [number, number][] = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+  const at = (c: ChainCam, i: number): [number, number] => {
+    const [x, y] = c.xi && c.xi[0] != null && c.xi[1] != null ? [c.xi[0], c.xi[1]] : fallback[i] ?? [0, 0];
+    return [S / 2 + x * half, S / 2 - y * half];
+  };
   const m = Math.max(1e-9, ...cams.map((c) => Math.hypot(c.dx_um ?? 0, c.dy_um ?? 0)));
   const k = 18 / m;
   return (
-    <svg width={S} height={S} data-testid="chain-cam-map" role="img" aria-label="카메라 변위 지도">
+    <svg width={S} height={S} data-testid="chain-cam-map" data-n={cams.length} role="img" aria-label="카메라 변위 지도">
       <rect x={pad} y={pad} width={S - 2 * pad} height={S - 2 * pad} fill="none" stroke="var(--border)" strokeDasharray="3 2" />
-      {cams.slice(0, 4).map((c, i) => {
-        const [x, y] = pos[i];
+      {cams.map((c, i) => {
+        const [x, y] = at(c, i);
         const dx = (c.dx_um ?? 0) * k, dy = -(c.dy_um ?? 0) * k;
         const col = c.cam === main ? '#C2410C' : '#5B6470';
         return (
           <g key={c.cam}>
             <circle cx={x} cy={y} r={2.5} fill={col} />
             <line x1={x} y1={y} x2={x + dx} y2={y + dy} stroke={col} strokeWidth={2} markerEnd="url(#chain-arrow)" />
-            <text x={x} y={i < 2 ? y - 6 : y + 12} fontSize={8} textAnchor="middle" fill={col}>{c.cam}</text>
+            <text x={x} y={y < S / 2 ? y - 6 : y + 12} fontSize={8} textAnchor="middle" fill={col}>{c.cam}</text>
           </g>
         );
       })}
