@@ -2,7 +2,7 @@
 // (cause group → factor, bar count and mean %p), a shape index against the final MARGIN with the conversion line and
 // where it meets the grade limits ("이 지수가 n 이면 B"), and the index per final grade as box plots with the
 // Kruskal–Wallis test and ε². The numbers: GET …/margin-grade (the bar table = the ④ panel = the quality chain).
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { useSessionState } from '../../lib/viewState';
 import { api, type MarginGrade as MG } from '../../api';
 import { useAsync } from '../../hooks';
@@ -42,15 +42,20 @@ export function MarginGradeTab({ eq, product, rolls, picked }: { eq: string; pro
 }
 
 /** K7 롤 만약 분석 (common 2.8): per picked roll, the C-or-worse share now and with each factor group taken out (the
- *  bars' what-if, DB bars) — at most WI_MAX rolls (computed on request). */
+ *  bars' what-if, DB bars) — at most WI_MAX rolls, computed only when [계산] is pressed (A-2: the tab draws first). */
 const WI_MAX = 4;
 function RollWhatIf({ eq, product, rolls, picked }: { eq: string; product: string; rolls: string[]; picked: boolean }) {
-  const on = picked && rolls.length <= WI_MAX;
+  const can = picked && rolls.length <= WI_MAX;
+  const key = `${eq}|${product}|${rolls.join(',')}`;
+  const [asked, setAsked] = useState<string | null>(null);
+  const on = can && asked === key;
   const [r, err, , retry] = useAsync(() => (on ? api.rollWhatIf(eq, { product, rolls, cut: 'C' }) : Promise.resolve(null)), [eq, product, rolls.join(','), on]);
   return (
     <div className="panel" data-testid="mg-whatif">
       <span className="panel-title">롤 만약 분석 — 갈래를 없애면 C 이하 비율</span>
-      {!on ? <div className="small muted">③ 매트릭스에서 롤을 {WI_MAX}개까지 고르면 계산합니다 (bar 마다 만약 분석)</div>
+      {!can ? <div className="small muted">③ 매트릭스에서 롤을 {WI_MAX}개까지 고르면 계산합니다 (bar 마다 만약 분석)</div>
+        : !on ? <div className="row small" style={{ gap: 8 }}><span className="muted">고른 롤 {rolls.length}개의 bar 마다 만약 분석 (몇 초 걸릴 수 있음)</span>
+          <button type="button" className="btn sm" data-testid="mg-whatif-run" onClick={() => setAsked(key)}>계산</button></div>
         : !r ? <LoadState err={err} onRetry={retry} compact /> : (
           <table className="tbl small">
             <thead><tr><th>롤</th><th>bar</th><th>지금</th>{(r.rolls.find((x) => x.groups)?.groups ?? []).map((g) => <th key={g.key}>{g.name} 없애면</th>)}</tr></thead>

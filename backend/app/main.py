@@ -837,14 +837,14 @@ def set_rolls(ds_id: str, body: m.RollsUpdate, request: Request):
 
 # ---------------------------------------------------------------- datasets
 
-def _ds_info(d: dict, default: str | None) -> m.DatasetInfo:
+def _ds_info(d: dict, default: str | None, size: int | None = None) -> m.DatasetInfo:
     return m.DatasetInfo(id=d["id"], name=d["name"], format=d["format"], n_bars=d.get("n_bars", 0),
                          period=d.get("period"), created=d.get("created"), updated=d.get("updated"),
                          default=d["id"] == default, n_files=len(d.get("files", [])),
                          uploads=d.get("uploads", []), source=d.get("source", "file"), site=d.get("site"), tz=d.get("tz"),
                          schema_version=int(d.get("schema_version", 1)), needs_reload=bool(d.get("needs_reload")),
                          storage=d.get("storage"), notice=getattr(store.views.get(d["id"]), "notice", None),
-                         size_bytes=_size(d["id"]), n_rows=sum(int(f.get("n_rows") or 0) for f in d.get("files", [])) or None,
+                         size_bytes=size if size is not None else _size(d["id"]), n_rows=sum(int(f.get("n_rows") or 0) for f in d.get("files", [])) or None,
                          engine_current=_engine_current(d))
 
 
@@ -866,9 +866,35 @@ def _engine_current(d: dict) -> bool | None:
 
 @app.get("/datasets", response_model=list[m.DatasetInfo])
 def datasets():
-    """Every dataset on this server (shared). `default` marks the first-visit choice (loaded last)."""
+    """Every dataset on this server (shared). `default` marks the first-visit choice (loaded last). Each dataset.json
+    and folder size is read again only when that dataset.json changed (A-2: the first request of every screen)."""
     default = store.default()
-    return [_ds_info(d, default) for d in store.registry.list()]
+    return [_ds_info(d, default, size) for d, size in _dataset_files()]
+
+
+_DS_FILES: dict[str, tuple[tuple[int, int], dict, int | None]] = {}
+
+
+def _dataset_files() -> list[tuple[dict, int | None]]:
+    root = store.registry.root
+    out, seen = [], set()
+    for p in sorted(root.iterdir()) if root.exists() else []:
+        f = p / "dataset.json"
+        try:
+            st = f.stat()
+        except OSError:
+            continue
+        if not p.is_dir() or p.name.startswith("."):
+            continue
+        seen.add(p.name)
+        stamp = (st.st_mtime_ns, st.st_size)
+        hit = _DS_FILES.get(p.name)
+        if hit is None or hit[0] != stamp:
+            hit = _DS_FILES[p.name] = (stamp, json.loads(f.read_text(encoding="utf-8")), _size(p.name))
+        out.append((hit[1], hit[2]))
+    for k in set(_DS_FILES) - seen:
+        _DS_FILES.pop(k, None)
+    return out
 
 
 @app.post("/datasets/recompute-all")

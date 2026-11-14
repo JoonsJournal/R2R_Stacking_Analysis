@@ -13,6 +13,8 @@ heatmapFirst();
 const WEB = process.env.PERF_WEB;
 const { PERF_DS: DS, PERF_EQ: EQ, PERF_PRODUCT: PR, PERF_ROLLS: ROLLS, PERF_UID: UID } = process.env;
 const HALF = { first: 0.5, filled: 1.0, roll: 0.75, tab: 0.5, bar: 0.5 }; // s — half of 1 · 2 · 1.5 · 1 · 1
+// A-2 first draws (the user's targets): ③ the matrix ≤ 0.4 s, ④ the 3D and the profiles ≤ 0.3 s; ③ tabs ≤ 0.5 s
+const FIRST = { roll: 0.4, bar: 0.3 };
 
 test.skip(!WEB, 'PERF_WEB not set (a company-scale server)');
 
@@ -50,23 +52,27 @@ test('② first draw and filled, ③ two rolls and tabs, ④ a bar — within ha
   const tl = await times(page, ['first', 'filled']);
   const [r1, r2] = (ROLLS ?? '').split(',');
   const rolls = encodeURIComponent(`${r1},${r2}`);
+  await page.waitForTimeout(1500); // the previous screen's requests end on the server (they are not cancelled there)
   await page.goto(`${WEB}/roll/${EQ}?product=${PR}&only=${rolls}&rolls=${rolls}&dataset=${DS}`);
-  await want(page, { roll: '[data-testid=layer-heatmaps] canvas' }, false);
-  const roll = await times(page, ['roll']);
+  await want(page, { rollFirst: '[data-testid=mx-row] canvas', roll: '[data-testid=layer-heatmaps] canvas' }, false);
+  const roll = await times(page, ['rollFirst', 'roll']);
   const tabs: number[] = [];
-  for (const tab of ['chain', 'margin']) {
+  for (const tab of ['datum', 'chain', 'margin', 'fprun', 'layers']) {
     await want(page, { tab: `[data-testid=tab-${tab}][aria-selected=true]` }, true);
     await page.getByTestId(`tab-${tab}`).click();
     tabs.push((await times(page, ['tab'])).tab);
   }
+  await page.waitForTimeout(1500);
   await page.goto(`${WEB}/bar/u/${encodeURIComponent(UID ?? '')}?dataset=${DS}`);
-  await want(page, { bar: '[data-testid=bar-pos]' }, false);
-  const bar = await times(page, ['bar']);
+  await want(page, { barFirst: '[data-testid=profile-tx] canvas', bar: '[data-testid=ctx-badges]' }, false);
+  const bar = await times(page, ['barFirst', 'bar']);
   const out = { ...tl, ...roll, tab: Math.max(...tabs), ...bar };
   console.log(`perf (s): ${JSON.stringify(out)}`);
   expect(out.first).toBeLessThanOrEqual(HALF.first);
   expect(out.filled).toBeLessThanOrEqual(HALF.filled);
+  expect(out.rollFirst).toBeLessThanOrEqual(FIRST.roll);
   expect(out.roll).toBeLessThanOrEqual(HALF.roll);
   expect(out.tab).toBeLessThanOrEqual(HALF.tab);
+  expect(out.barFirst).toBeLessThanOrEqual(FIRST.bar);
   expect(out.bar).toBeLessThanOrEqual(HALF.bar);
 });

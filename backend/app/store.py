@@ -353,7 +353,7 @@ class Store:
     def default(self) -> str | None:
         """First-visit default: the dataset loaded last (registry), if it still exists."""
         reg = self.registry
-        ids = {d["id"] for d in reg.list()}
+        ids = {p.name for p in reg.root.iterdir() if (p / "dataset.json").exists()} if reg.root.exists() else set()
         if reg.active in ids:
             return reg.active
         return next(iter(sorted(ids)), None) if ids else None
