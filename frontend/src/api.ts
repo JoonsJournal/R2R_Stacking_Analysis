@@ -464,7 +464,21 @@ export interface FpCam {
 export interface FpSeries { value: string; layers: number[]; parity: number[]; time: (string | null)[] | null; grade: (string | null)[] | null; variant: string; datum_layers: [number, number]; cams: FpCam[] }
 /** PLAN R (roll 2장): the roll FP run chart (GET /equipments/{eq}/fp-run). Values per column of the joined axis; when
  *  thinned (step > 1) lo / hi per column instead of v. */
-export interface FpRunBar { uid: string; label: string; roll_id: string; i0: number; i1: number; ng: boolean; restart: boolean; n_layers: number; gap_before_min: number | null }
+export interface FpRunBar {
+  uid: string; label: string; roll_id: string; i0: number; i1: number; ng: boolean; restart: boolean; n_layers: number; gap_before_min: number | null;
+  t0?: string | null; t1?: string | null; l0?: number; l1?: number; // R14 the bar's times, its first / last layer shown
+  limits?: { x: Record<string, number> | null; y: Record<string, number> | null } | null; // R14 limits=1: allowed displacement per grade
+}
+/** R14 a layer component on the run's columns (이동 MD · CD, 간격, 회전; µm). */
+export interface FpRunComponent { key: string; name: string; unit: string; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[] }
+/** rc4: a bar's cameras' own moving segments and events (GET /equipments/{eq}/fp-run-cams). */
+export interface FpRunCams { bars: Record<string, { segments: { cam: string; axis: 'dx' | 'dy'; k_start: number; k_end: number; class: string; slope_um_per_100: number | null }[];
+  events: { cam: string; axis: 'dx' | 'dy'; layer: number; kind: string }[] }> }
+/** rc4: ② 진단 "먼저 움직이는 카메라" (GET /equipments/{eq}/cam-lead). */
+export interface CamLead {
+  equip_id: string; n_bars: number; n_moved: number; n_led: number; n_events: number; few: boolean; min_bars: number; lead_layers: number;
+  cams: { cam: string; lead: number; lead_share: number | null; events: number; event_share: number | null }[]; top: string | null;
+}
 export interface FpRunSeries {
   cam: string; axis: 'x' | 'y'; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[];
   datum: { bar: number; odd: number | null; even: number | null; sd: number | null }[];
@@ -473,7 +487,7 @@ export interface FpRunSeries {
 export interface FpRun {
   equip_id: string; product: string; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number;
   x: number; window: [number, number]; step: number; bars: FpRunBar[]; hidden_ng: number; missing_range: number;
-  series: FpRunSeries[]; layer_of: { bar: number[]; layer: number[]; odd: boolean[] };
+  series: FpRunSeries[]; components?: FpRunComponent[]; layer_of: { bar: number[]; layer: number[]; odd: boolean[]; grade?: (number | null)[] };
 }
 /** PLAN B5: a decisive layer (GET /bars/u/{uid}/decisive). */
 export interface DecisiveLayer { layer: number; kind: 'overlap' | 'margin' | 'tilt' | 'bow'; side?: string; drop_pp?: number; final?: boolean; influence?: number }
@@ -658,8 +672,11 @@ export const api = {
     `/bars/u/${encodeURIComponent(uid)}/overlap`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
   results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
-  fpRun: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; max_points: number; x0?: number | null; x1?: number | null }) =>
-    get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, max_points: p.max_points, x0: p.x0, x1: p.x1 })}`),
+  fpRun: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; max_points: number; x0?: number | null; x1?: number | null; limits?: boolean }) =>
+    get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, max_points: p.max_points, x0: p.x0, x1: p.x1, limits: p.limits ? 1 : null })}`),
+  fpRunCams: (eq: string, p: { product?: string | null; rolls: string[]; ng: boolean }) =>
+    get<FpRunCams>(`/equipments/${encodeURIComponent(eq)}/fp-run-cams${q({ product: p.product, rolls: p.rolls.join(','), ng: p.ng ? 1 : 0 })}`),
+  camLead: (eq: string) => get<CamLead>(`/equipments/${encodeURIComponent(eq)}/cam-lead`),
   qualityReportUrl: (eqs?: string[]) => `${BASE}${withDataset(`/reports/quality.xlsx${q({ eqs: eqs?.length ? eqs.join(',') : null })}`)}`,
   fpRunXlsxUrl: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number }) =>
     `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma })}`)}`,

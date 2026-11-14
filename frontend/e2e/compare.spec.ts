@@ -43,6 +43,8 @@ test('ranking · funnel · grid; an equipment → diagnosis → ③ 마진·Grad
   const problems = watch(page);
   await page.route('**/compare/equip/**', (r) => r.fulfill({ json: D }));
   await page.route(/\/api\/compare\?/, (r) => r.fulfill({ json: R }));
+  await page.route('**/cam-lead?**', (r) => r.fulfill({ json: { equip_id: 'EQ1', n_bars: 30, n_moved: 20, n_led: 12, n_events: 10, few: true, min_bars: 50,
+    lead_layers: 5, top: 'FP3', cams: [{ cam: 'FP1', lead: 2, lead_share: 0.1, events: 1, event_share: 0.1 }, { cam: 'FP3', lead: 10, lead_share: 0.5, events: 9, event_share: 0.9 }] } }));
   await page.goto('/equipment?view=compare');
   await expect(page.getByTestId('cmp-summary')).toContainText('문제 설비 1대');
   await expect(page.getByTestId('cmp-row')).toHaveCount(5);
@@ -76,6 +78,11 @@ test('ranking · funnel · grid; an equipment → diagnosis → ③ 마진·Grad
   await expect(diag.getByTestId('cmp-tests').locator('tbody tr')).toHaveCount(4);
   await expect(diag.getByTestId('cmp-position')).toContainText('정지 직후 bar');
   await expect(diag.getByTestId('cmp-rose')).toHaveAttribute('data-sig', '1');
+  // rc4 먼저 움직이는 카메라: the top camera, each camera's share, 표본 적음 below the judging level
+  const lead = diag.getByTestId('cmp-camlead');
+  await expect(lead).toHaveAttribute('data-top', 'FP3');
+  await expect(lead.getByTestId('cmp-camlead-few')).toContainText('표본 적음');
+  await expect(lead.locator('tr[data-cam="FP3"]')).toContainText('10 (50 %)');
   await diag.getByTestId('cmp-to-roll').click();
   await expect(page).toHaveURL(/\/roll\/EQ1.*tab=margin/);
   expect(problems.filter((p) => !p.includes('/roll') && !p.includes('EQ1'))).toEqual([]);

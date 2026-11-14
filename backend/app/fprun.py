@@ -185,7 +185,8 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
         bars.append({"uid": r.uid, "label": str(r.label), "roll_id": str(r.roll_id), "i0": pos, "i1": pos + n, "ng": bool(is_ng),
                      "restart": bool(int(getattr(r, "n_segments", 1) or 1) > 1), "n_layers": int(len(z)),
                      "gap_before_min": round(gap, 1) if gap is not None and gap >= PAUSE_MIN else None,
-                     "t0": st.isoformat() if pd.notna(st) else None, "t1": en.isoformat() if pd.notna(en) else None})
+                     "t0": st.isoformat() if pd.notna(st) else None, "t1": en.isoformat() if pd.notna(en) else None,
+                     "l0": int(z[keep][0]), "l1": int(z[keep][-1])})
         bi = len(bars) - 1
         cols_bar += [bi] * n
         cols_layer += [int(k) for k in z[keep]]

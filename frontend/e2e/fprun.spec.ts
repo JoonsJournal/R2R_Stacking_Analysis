@@ -148,3 +148,37 @@ test('a point picked on the run chart is outlined in the layer heatmap', async (
   await page.getByTestId('tab-layers').click();
   await expect(page.getByTestId('layer-heatmaps').locator('canvas').first()).not.toHaveAttribute('data-sel-col', '-1');
 });
+
+test('R14 · rc4: the grade band, the time axis, the layer component rows and each camera\'s own segments', async ({ page }) => {
+  const problems = watch(page);
+  await open(page);
+  const root = page.getByTestId('fprun');
+  await expect(page.getByTestId('fprun-grade-band')).toBeVisible(); // on by default (file bars: no grade → an empty band)
+  await page.getByTestId('fprun-band').uncheck();
+  await expect(page.getByTestId('fprun-grade-band')).toHaveCount(0);
+  await page.getByTestId('fprun-band').check();
+  // the real time axis: the bars at their times (the stops become gaps); back to joined
+  await page.getByTestId('fprun-x-time').click();
+  await expect(root).toHaveAttribute('data-xmode', 'time');
+  await expect(page.getByTestId('fprun-chart').first()).toBeVisible();
+  await page.getByTestId('fprun-x-join').click();
+  await expect(root).toHaveAttribute('data-xmode', 'join');
+  // the layer components on the same axis
+  await page.getByTestId('fprun-comps').check();
+  await expect(page.getByTestId('fprun-comp')).toHaveCount(4);
+  await expect(page.getByTestId('fprun-comp').first().getByTestId('fprun-label')).toContainText('이동 MD (Translation MD)');
+  await page.getByTestId('fprun-comps').uncheck();
+  await expect(page.getByTestId('fprun-comp')).toHaveCount(0);
+  // the grade limits: asked for (file bars have no design margin: none drawn)
+  const asked = page.waitForRequest((r) => r.url().includes('/fp-run?') && r.url().includes('limits=1'));
+  await page.getByTestId('fprun-lim').check();
+  await asked;
+  await expect(page.getByTestId('fprun-chart').first()).toHaveAttribute('data-limits', '0');
+  await page.getByTestId('fprun-lim').uncheck();
+  // each camera's own segments and events: counted on its charts
+  await page.getByTestId('fprun-camsegs').check();
+  await expect(page.getByTestId('fprun-chart').first()).toHaveAttribute('data-camsegs', /^\d+$/);
+  await page.getByTestId('fprun-camsegs').uncheck();
+  await expect(page.getByTestId('fprun-chart').first()).toHaveAttribute('data-camsegs', '');
+  expect(problems).toEqual([]);
+});

@@ -180,6 +180,7 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
           {d.variance && Object.keys(d.variance).length > 0 && (
             <div className="small">설비 안 변동: {Object.entries(d.variance).map(([k, v]) => `${{ model: '모델', roll: '롤', bar: 'bar' }[k] ?? k} ${fmt((v ?? 0) * 100, 0)} %`).join(' · ')}</div>)}
           {d.cameras.length > 0 && <div className="small" data-part="cameras">결정 카메라: {d.cameras.map((c) => `${c.cam} ${c.n}`).join(' · ')}</div>}
+          <CamLeadLine eq={eq} />
           {d.trend && d.trend.days.length > 1 && <div data-part="trend"><TrendSpark t={d.trend} /></div>}
           {d.tests && d.tests.length > 0 && (
             <table className="tbl small" data-testid="cmp-tests">
@@ -252,6 +253,26 @@ function Rose({ r }: { r: NonNullable<Extract<CompareEquip, { available: true }>
         <text x={c + 2} y={10} fontSize={8} fill="#5B6470">+CD</text>
         {r.counts.map((_, i) => <path key={i} d={wedge(i)} fill={sig ? '#C2410C' : '#9AA3AF'} opacity={0.7} />)}
       </svg>
+    </div>
+  );
+}
+
+/** rc4 카메라별 구간의 설비 활용: over the equipment's latest bars, how often each camera's own segment starts first
+ *  (ahead of the others by ≥ n layers) and its share of the events; 표본 적음 below the judging level. */
+function CamLeadLine({ eq }: { eq: string }) {
+  const [r, err, , retry] = useAsync(() => api.camLead(eq), [eq]);
+  if (!r) return <LoadState err={err} onRetry={retry} compact />;
+  if (!r.n_moved) return <div className="small muted" data-part="cam-lead" data-testid="cmp-camlead">먼저 움직이는 카메라: 움직인 bar 없음 (최근 bar {r.n_bars})</div>;
+  return (
+    <div className="small" data-part="cam-lead" data-testid="cmp-camlead" data-few={r.few ? 1 : 0} data-top={r.top ?? ''}
+      title={`카메라마다 자기 변위의 추세 구간·사건 중 첫 움직임이 다른 카메라보다 ${r.lead_layers}층 이상 먼저인 bar 의 몫 · 사건 몫 = 그 카메라의 사건 ÷ 모든 사건`}>
+      <b>먼저 움직이는 카메라</b>{r.top ? ` ${r.top}` : ' 없음'}{r.few && <span className="chip warn" data-testid="cmp-camlead-few" style={{ marginLeft: 4 }}>표본 적음 (움직인 bar {r.n_moved} &lt; {r.min_bars})</span>}
+      <table className="tbl small" data-testid="cmp-camlead-table">
+        <thead><tr><th>카메라</th><th>먼저 움직임</th><th>사건 몫</th></tr></thead>
+        <tbody>{r.cams.map((c) => (
+          <tr key={c.cam} data-cam={c.cam}><td>{c.cam}</td><td>{c.lead} ({fmt((c.lead_share ?? 0) * 100, 0)} %)</td><td>{c.events} ({fmt((c.event_share ?? 0) * 100, 0)} %)</td></tr>))}</tbody>
+      </table>
+      <span className="muted">움직인 bar {r.n_moved} / 최근 bar {r.n_bars} · 한 카메라가 먼저 {r.n_led} · 사건 {r.n_events}</span>
     </div>
   );
 }

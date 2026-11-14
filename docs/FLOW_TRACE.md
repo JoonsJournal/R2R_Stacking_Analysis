@@ -13,7 +13,7 @@
 | API | `GET /bars/u/{uid}/segments?cams=true`, `GET /bars/u/{uid}/results?cams=true` |
 | 화면 | ④ `frontend/src/views/bar/FpWindow.tsx` (추세 구간 적합선 겹쳐 그리기) |
 | 테스트 | `backend/tests/test_consistency.py::test_trend_segments_are_stored_and_served`, `backend/tests/test_decisive.py` · e2e (없음) |
-| **롤·설비 활용** | **미구현** — ③·② 에서 카메라별 구간을 모으지 않음 (rc5 후보: 롤 안에서 같은 카메라가 먼저 움직이는 bar, 설비의 "먼저 움직이는 카메라") |
+| **롤·설비 활용** | rc4 12: `backend/app/camlead.py` — ③ FP 연속 차트 [카메라별 구간·사건] (`GET /equipments/{eq}/fp-run-cams`, 차트 위쪽 굵은 선·▼), ② 진단 "먼저 움직이는 카메라"·카메라별 사건 몫·표본 적음 (`GET /equipments/{eq}/cam-lead`, `CompareView.tsx` `cmp-camlead`) · 테스트 `test_camlead.py`, e2e `fprun.spec.ts` · `compare.spec.ts` |
 
 ## 연결 2 — 평소 값 (Baseline)
 
@@ -83,8 +83,8 @@
 
 | # | 칸 | 상태 |
 |---|---|---|
-| 1 | 카메라별 구간의 롤·설비 활용 | **미구현** (④ FP 창에서만 씀) |
-| 2 | 카메라별 구간의 e2e | 없음 |
+| 1 | 카메라별 구간의 롤·설비 활용 | rc4 12 에서 구현 (③ 연속 차트 겹치기, ② 진단 먼저 움직이는 카메라) |
+| 2 | 카메라별 구간의 e2e | 있음 (`fprun.spec.ts` 카메라별 구간 수, `compare.spec.ts` 먼저 움직이는 카메라) |
 | 3 | ④ Datum 진단의 작은 추세선 (`datum-flow`) | e2e 있음 (rc4, `context_flow.spec.ts`) · backend 단독 테스트는 없음 |
 | 4 | ④ 설비 특성 조각 (R8) 의 e2e | 있음 (rc4, `context_flow.spec.ts`) |
 | 5 | K7 "로드 때 미리 계산해 저장" | 하지 않음 — 요청할 때 계산(위 4 의 이유) |

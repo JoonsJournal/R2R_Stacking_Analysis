@@ -830,6 +830,30 @@ def equip_whatif(eq: str, product: str | None = None, cut: str = "C"):
     return store.memo(("whatif-equip", eq, product, cut, store.key), lambda: rollwhatif.equip_whatif(eq, product, cut))
 
 
+@data.get("/equipments/{eq}/cam-lead")
+def cam_lead(eq: str, product: str | None = None):
+    """rc4 (FLOW_TRACE 연결 1): ② 진단's "먼저 움직이는 카메라" — over the equipment's latest bars, how often each
+    camera's own segment starts first and its share of the events (표본 적음 below the judging level)."""
+    from . import camlead
+    if not store.products(eq):
+        raise HTTPException(404, f"unknown equipment {eq}")
+    return store.memo(("cam-lead", eq, product, store.key), lambda: camlead.equip_lead(eq, product))
+
+
+@data.get("/equipments/{eq}/fp-run-cams")
+def fp_run_cams(eq: str, rolls: str, product: str | None = None, ng: bool = True):
+    """rc4: ③ FP 연속 차트's per-camera overlay — each bar's cameras' moving segments and events (layer numbers;
+    the chart places them with its bars' columns)."""
+    from . import camlead
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
+    prod = _product(eq, product)
+    bf = store.frame(eq, prod)
+    uids = bf[bf["roll_id"].astype(str).isin(rl) & bf["status"].isin(["valid", "ng"] if ng else ["valid"])]["uid"].tolist()
+    return store.memo(("fp-run-cams", eq, prod, tuple(rl), ng, store.key), lambda: {"bars": camlead.roll_cams(uids, store.key)})
+
+
 @data.get("/equipments/{eq}/roll_layers")
 def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE,
                 ref: str = REF, n: int | None = REF_N):
