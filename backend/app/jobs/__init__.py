@@ -280,7 +280,12 @@ class JobManager:
         try:
             job.status = "running"
             try:
-                run(job)
+                from . import remote
+                if remote.enabled(job):  # rc4 A: the DB load in its own process (the server keeps a mirror)
+                    if remote.run_remote(job, abandoned=lambda: job.abandoned) == "cancelled":
+                        raise InterruptedError
+                else:
+                    run(job)
                 with job.lock:
                     if job.status in ("running", "cancelling") and (job.saving or not job.cancel):
                         job.stage_state["done"] = "done"
@@ -289,6 +294,10 @@ class JobManager:
                     raise InterruptedError
             except InterruptedError:
                 self._cancelled(job)
+            except remote.RemoteFailed:  # classified in the load's process (job.error · error_info set)
+                with job.lock:
+                    job.stage_state[job.stage] = "warn"
+                    job.status = "failed"
             except Exception as e:  # noqa: BLE001 — reported to the user, previous dataset stays active
                 if job.cancel:  # the driver error of a statement stopped on purpose
                     self._cancelled(job)
@@ -412,13 +421,15 @@ def _gc_restore() -> None:
             _GC_SAVED = None
 
 
-def run(job: Job) -> None:
+def run(job: Job, activate: bool = True) -> None:
+    """activate=False (a load in its own process, app/jobs/remote.py): save and make the summary tables here, the
+    server opens the saved dataset afterwards."""
     with no_full_gc():
         meta = store.load_meta()
         reg = store.registry
         raws = db_source(job) if job.source == "db" else file_source(job)
         fmts = sorted({r.fmt for r in raws})
-        common(job, raws, fmts, meta, reg)
+        common(job, raws, fmts, meta, reg, activate)
         del raws
 
 
@@ -616,7 +627,7 @@ def file_source(job: Job) -> list[formats.RawFile]:
     return raws
 
 
-def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) -> None:
+def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, activate: bool = True) -> None:
     """Stages shared by every source: restart split → duplicates → indices → grouping → save → summary."""
     # 4) restart split / NG
     job.enter("segments", len(raws))
@@ -776,9 +787,13 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg) ->
         job.enter("prepare", 1)
         from .. import summary  # noqa: PLC0415
         p = reg.path(main_ds.info["id"])
-        # PLAN P2: the server keeps the bar tables only — the layer tables stay on disk (storage 3, just saved)
-        v = store.activate(dataset.load(p, lazy=True) if (p / "dataset.json").exists() else main_ds)
-        took = summary.ensure(v, p)
+        job.db["main_ds"] = main_ds.info["id"]
+        if not activate and (p / "dataset.json").exists():  # in the load's own process: make the tables here
+            took = summary.build_at(str(p))
+        else:
+            # PLAN P2: the server keeps the bar tables only — the layer tables stay on disk (storage 3, just saved)
+            v = store.activate(dataset.load(p, lazy=True) if (p / "dataset.json").exists() else main_ds)
+            took = summary.ensure(v, p)
         if took is not None:
             job.log("info", f"화면 준비(요약 표) {took:.1f}초 — 로드 완료 후 화면이 바로 열림")
         job.step(1)

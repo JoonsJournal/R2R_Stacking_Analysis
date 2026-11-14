@@ -93,6 +93,7 @@ def test_b_rows_after_the_preview_are_read(client, monkeypatch):
     c = client
     from barshape.dbsource import timing
     monkeypatch.setattr(timing, "site_now", lambda tz: datetime(2026, 11, 3, 23, 50))
+    monkeypatch.setenv("R2R_LOAD_INPROC", "1")  # the patched clock must reach the load (in this process)
     pv = c.post("/sites/test/preview", json=DAY).json()
     p = plans.plans.get(pv["plan_id"])
     full = _load(c, {**DAY, "new_dataset": True, "new_dataset_name": "full"})

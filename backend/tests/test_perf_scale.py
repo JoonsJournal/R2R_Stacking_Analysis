@@ -204,7 +204,7 @@ def test_screens_of_another_dataset_stay_fast_while_a_day_loads(day):
     took.sort()
     print(f"\nduring a day load: {len(took)} requests, median {took[len(took) // 2][0]:.3f} s, max {took[-1][0]:.3f} s"
           f" (slowest: {', '.join(f'{u} {t:.2f}' for t, u in took[-3:])})")
-    assert took and took[-1][0] <= 1.0
+    assert took and took[-1][0] <= 0.3  # rc4 A: the DB load runs in its own process
 
 
 def test_rc4_screens_stay_within_half_of_the_limits(day):

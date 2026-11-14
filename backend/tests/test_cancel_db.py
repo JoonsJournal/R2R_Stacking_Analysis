@@ -98,6 +98,7 @@ def _slow(monkeypatch, *names, slow: str = SLOW):
     for n in names:
         f = getattr(query, n)
         monkeypatch.setattr(query, n, lambda *a, _f=f, **k: (lambda r: (slow + r[0], r[1]))(_f(*a, **k)))
+    monkeypatch.setenv("R2R_TEST_SLOW_SQL", f"{slow}|{','.join(names)}")  # the same in a load's own process
 
 
 def test_cancel_a_download_on_two_connections(client, monkeypatch):

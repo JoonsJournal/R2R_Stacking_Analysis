@@ -78,6 +78,11 @@ test('a selection inside one bar opens ④ with that range; a double click opens
   const b = (await c.boundingBox())!;
   await c.dblclick({ position: { x: b.width * 0.5, y: 40 } });
   await expect(page).toHaveURL(/\/bar\/.*[?&]layer=\d+/);
+  // the point's camera comes along (&fp=): its FP chart window is open in ④
+  await expect(page).toHaveURL(/[?&]fp=FP\d+/);
+  const cam = new URL(page.url()).searchParams.get('fp');
+  await expect(page.getByTestId('fp-window')).toHaveCount(1);
+  await expect(page.getByTestId('fp-window')).toHaveAttribute('data-cam', cam!);
 });
 
 test('끝 50층, the drag tools (이동 · middle button), value zoom on a label, the height handle, 2열', async ({ page }) => {

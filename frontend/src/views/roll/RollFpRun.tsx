@@ -53,7 +53,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
   const [tool, setTool] = useSessionState<Tool>('roll', 'fprun.tool', 'select');
   const [twoCol, setTwoCol] = useSessionState('roll', 'fprun.two', false);
   const [sel, setSel] = useState<Sel | null>(null);
-  const [card, setCard] = useState<{ col: number; x: number; y: number } | null>(null);
+  const [card, setCard] = useState<{ col: number; x: number; y: number; cam: string } | null>(null);
   const [hoverCol, setHoverCol] = useState<number | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const [W, setW] = useState(900);
@@ -99,12 +99,13 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
       if (v.length && w.length) m = Math.max(m, Math.max(...v) - Math.min(...w)); });
     return m * 1.05 || 1;
   }, [charts]);
-  const toBar = (b: number, layer: number | null, range?: [number, number]) => {
+  const toBar = (b: number, layer: number | null, range?: [number, number], cam?: string) => {
     const bar = d?.bars[b];
     if (!bar) return;
     const q = new URLSearchParams();
     if (layer != null) q.set('layer', String(layer));
     if (range) q.set('range', `${range[0]}-${range[1]}`);
+    if (cam) q.set('fp', cam); // ④ opens that camera's FP chart window
     nav(`${barHref(bar.uid)}${q.size ? `?${q}` : ''}`);
   };
   const applied = useRef<number | null>(null);
@@ -202,7 +203,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
               onSelect={(a, b, zoomIt) => { if (zoomIt) { setZoom([a, b]); setSel(null); } else { setSel({ a, b }); } }}
               onWheel={(c2, f) => { const a0 = zoom?.[0] ?? 0, a1 = zoom?.[1] ?? d.x, w = Math.max(20, (a1 - a0) * f); const a = Math.max(0, Math.round(c2 - (c2 - a0) * (w / (a1 - a0)))); setZoom(w >= d.x ? null : [a, Math.min(d.x, Math.round(a + w))]); }}
               onReset={() => setZoom(null)}
-              onPoint={(col, x, y, dbl) => { const ci = colInfo(col); if (!ci) return; if (dbl) toBar(ci.bar, ci.layer); else { setCard({ col, x, y }); const u = d.bars[ci.bar]?.uid; if (u) onBar?.(u); } }} />
+              onPoint={(col, x, y, dbl) => { const ci = colInfo(col); if (!ci) return; if (dbl) toBar(ci.bar, ci.layer, undefined, c.cam); else { setCard({ col, x, y, cam: c.cam }); const u = d.bars[ci.bar]?.uid; if (u) onBar?.(u); } }} />
           );
           if (!two) return <><Head d={d} W={CW} xs={xs} selUid={selUid ?? null} />{charts.map(chart)}</>;
           const cams = charts.map((c) => c.cam).filter((c, i, a) => a.indexOf(c) === i);
@@ -247,7 +248,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
             <div className="fprun-card panel small" data-testid="fprun-card" style={{ left: Math.min(CW - 220, card.x + 8), top: card.y + 8 }}>
               <div><b>{bar.label}</b> · {ci.layer}층 ({ci.odd ? '홀' : '짝'}){bar.ng ? ' · NG' : ''}</div>
               <div className="row" style={{ gap: 4 }}>
-                <button type="button" className="btn sm" data-testid="fprun-card-open" onClick={() => toBar(ci.bar, ci.layer)}>Bar 보기에서 열기</button>
+                <button type="button" className="btn sm" data-testid="fprun-card-open" onClick={() => toBar(ci.bar, ci.layer, undefined, card.cam)}>Bar 보기에서 열기</button>
                 <button type="button" className="btn sm" aria-label="닫기" onClick={() => setCard(null)}>✕</button>
               </div>
             </div>

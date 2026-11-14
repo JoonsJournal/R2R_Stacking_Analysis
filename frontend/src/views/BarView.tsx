@@ -44,6 +44,7 @@ import { ChainPanel } from './bar/ChainPanel';
 import { type Component, COMPONENT_KO, COMPONENTS, componentLayers } from '../lib/components';
 import { CARD_LANES, releaseSeg } from '../lib/trend';
 import { FpWindows } from './bar/FpWindow';
+import { openFp } from '../lib/fpWindows';
 import { FpAll } from './bar/FpAll';
 import { EventRail, RailOptions } from './bar/EventRail';
 import { eventLayers } from '../lib/events';
@@ -150,6 +151,8 @@ export default function BarView() {
       const a = near(Number(rm[1])), b = near(Number(rm[2]));
       ui.set({ sectionMode: 'range', layerRange: [Math.min(a, b), Math.max(a, b)] });
     }
+    // ?fp=FP1[,FP3] (③ FP run chart's point): those cameras' FP chart windows open
+    (sp.get('fp') ?? '').split(',').filter((c) => /^FP\d+$/.test(c) && (detail.cams == null || Number(c.slice(2)) <= detail.cams.n)).forEach(openFp);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail, wantLayer]);
   // parity view (D2 2.8): the shown layers; a hidden selected layer moves to the nearest shown one (a tie: the lower)
