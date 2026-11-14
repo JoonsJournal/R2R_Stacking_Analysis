@@ -27,12 +27,14 @@ function Body({ detail }: { detail: BarDetail }) {
   if (loading) return <div className="small muted">계산 중…</div>;
   if (!r) return <div className="small muted" data-testid="overlap-none">층들이 겹치지 않음 (교집합 없음)</div>;
   const a = Math.max(...r.design.map((p) => Math.abs(p[0]))), b = Math.max(...r.design.map((p) => Math.abs(p[1])));
-  // the deviation from the rectangle enlarged so the largest is ~12 % of the drawing
-  const dev = Math.max(1e-6, ...r.polygon.map(([x, y]) => Math.max(Math.abs(Math.abs(x) - a), Math.abs(Math.abs(y) - b))));
+  // the deviation from the rectangle enlarged (the largest ≈ 12 % of the drawing): an axis is enlarged where the vertex
+  // lies near that side (within 10 % of the half side), else drawn to scale along the side
+  const nearX = (x: number) => Math.abs(Math.abs(x) - a) < 0.1 * a, nearY = (y: number) => Math.abs(Math.abs(y) - b) < 0.1 * b;
+  const dev = Math.max(1e-6, ...r.polygon.flatMap(([x, y]) => [nearX(x) ? Math.abs(Math.abs(x) - a) : 0, nearY(y) ? Math.abs(Math.abs(y) - b) : 0]));
   const k = (0.12 * 2 * HALF) / dev;
   const map = ([x, y]: number[]): [number, number] => {
-    const mx = Math.abs(x) > a / 2 ? Math.sign(x) * HALF + k * (x - Math.sign(x) * a) : (x / a) * HALF;
-    const my = Math.abs(y) > b / 2 ? Math.sign(y) * HALF + k * (y - Math.sign(y) * b) : (y / b) * HALF;
+    const mx = nearX(x) ? Math.sign(x) * (HALF + k * (Math.abs(x) - a)) : (x / a) * HALF;
+    const my = nearY(y) ? Math.sign(y) * (HALF + k * (Math.abs(y) - b)) : (y / b) * HALF;
     return [S / 2 + mx, S / 2 - my];
   };
   const z = detail.layers.layer_idx;

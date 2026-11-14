@@ -68,7 +68,7 @@ function ViewSwitch() {
       <button type="button" className={v === 'timeline' ? 'on' : ''} data-testid="tl-view-timeline" onClick={() => go('timeline')}>타임라인</button>
       <button type="button" className={v === 'compare' ? 'on' : ''} data-testid="tl-view-compare" onClick={() => go('compare')}>설비 비교</button>
       <a className="btn sm" style={{ textDecoration: 'none', marginLeft: 6 }} data-testid="quality-report" href={api.qualityReportUrl()} download
-        title="설비·롤·bar 의 등급 분포, B·C 이하 비율, 주 갈래·주 요인 (xlsx, 시트 3개 — 이름은 텍스트, 날짜는 날짜 형식)">품질 보고서 xlsx</a>
+        title="설비·롤·bar 의 등급 분포, B·C 이하 비율, 주 갈래와 주 요인 (Main factor) (xlsx, 시트 3개 — 이름은 텍스트, 날짜는 날짜 형식)">품질 보고서 xlsx</a>
     </span>
   );
 }
