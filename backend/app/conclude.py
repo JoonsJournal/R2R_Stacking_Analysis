@@ -26,9 +26,9 @@ SIGNAL_KO = {**METRIC_KO}
 KIND_KO = {"step": "계단", "kink": "꺾임", "spike": "튐"}
 
 
-def _fname(k: str) -> str:
+def _lname(k: str) -> str:
     from barshape import labels  # noqa: PLC0415
-    return labels.name(k).split(" (")[0]
+    return labels.name(k)  # ko (en): a name never stands in Korean alone (fix 22)
 
 
 def conclude_chain(group: str | None, share: float, factor: str | None, rho: float | None, first: dict,
@@ -144,7 +144,7 @@ def conclude(bundle: dict, ctx: dict) -> dict:
     far = [(k, b) for k, b in base.items() if b.get("ratio") is not None and (b["ratio"] >= 2 or 0 < b["ratio"] <= 0.5)]
     for k, b in sorted(far, key=lambda kb: (bool(kb[1].get("few")), -abs((kb[1]["ratio"] or 1) - 1)))[:2]:  # R4 (15 … 29 bars: 참고)
         few = bool(b.get("few"))
-        frags.append({"rule": "R4", "text": f"{b['name'].split(' (')[0]} 이 설비 평소의 {b['ratio']:.1f}배" + (" (표본 적음, 참고)" if few else ""),
+        frags.append({"rule": "R4", "text": f"{b['name']} 이 설비 평소의 {b['ratio']:.1f}배" + (" (표본 적음, 참고)" if few else ""),
                       "link": {"view": "equip", "metric": k}, "tone": "weak" if few else None})
     rec = ctx.get("recurring") or []
     if rec:  # R5
@@ -165,7 +165,7 @@ def conclude(bundle: dict, ctx: dict) -> dict:
     mf = (bundle.get("cause") or {}).get("main_factor")
     if mf and ep.get("factor"):  # R8a: the bar's main factor — this equipment's own or this bar's alone
         common = mf == ep["factor"]
-        frags.append({"rule": "R8", "text": f"주 요인 {_fname(mf)} — " + ("이 설비 공통" if common else "이 bar 만의 것"),
+        frags.append({"rule": "R8", "text": f"주 요인 {_lname(mf)} — " + ("이 설비 공통" if common else "이 bar 만의 것"),
                       "link": {"view": "equip"}, "tone": None if common else "info"})
     cam = str((bundle.get("grade") or {}).get("decisive_point") or "").split("·")[0]
     if cam and ep.get("camera") and cam == ep["camera"]:  # R8b: the decisive camera this equipment gathers on

@@ -23,15 +23,15 @@ CASES = [
      "형상·추세 (Trend) 40 % (가능성)"),
     ("trend", {"segments": [SEG("tilt_md", 120, 260, "up", 4.5), SEG("scale", 1, 300, "flat")]}, {}, "경사 MD (Tilt MD) 120~260층 ▲"),
     ("trend weak", {"segments": [SEG("twist", 40, 90, "weak_down", -1.0)]}, {}, "비틀림 (Twist) 40~90층 ▼ (가능성)"),
-    ("baseline", {}, {"baseline": BASE}, "경사 이 설비 평소의 2.3배"),
+    ("baseline", {}, {"baseline": BASE}, "경사 (Tilt) 이 설비 평소의 2.3배"),
     ("recurring", {}, {"recurring": [{"layer": 187, "signal": "scale", "kind": "step", "n_bars": 12, "n_roll": 16, "share": 0.75}]},
      "187층 간격 (Scale) 계단 — 이 롤 12개 bar 에서 반복 (높이에 따른 원인 가능성)"),
-    ("baseline few", {}, {"baseline": {"tilt": {"name": "경사 (Tilt)", "ratio": 2.3, "few": True}}}, "경사 이 설비 평소의 2.3배 (표본 적음, 참고)"),
+    ("baseline few", {}, {"baseline": {"tilt": {"name": "경사 (Tilt)", "ratio": 2.3, "few": True}}}, "경사 (Tilt) 이 설비 평소의 2.3배 (표본 적음, 참고)"),
     ("equipment common", {"cause": {"main_factor": "f_tilt"}, "grade": {"decisive_point": "FP3·L"}},
      {"equip_profile": {"factor": "f_tilt", "factor_name": "경사 (Tilt)", "camera": "FP3"}},
-     "주 요인 경사 — 이 설비 공통 · 결정 카메라 FP3 — 이 설비 공통 (그 모서리 점검 후보)"),
+     "주 요인 경사 (Tilt) — 이 설비 공통 · 결정 카메라 FP3 — 이 설비 공통 (그 모서리 점검 후보)"),
     ("this bar alone", {"cause": {"main_factor": "f_bow"}}, {"equip_profile": {"factor": "f_tilt", "factor_name": "경사 (Tilt)", "camera": None}},
-     "주 요인 휨 — 이 bar 만의 것"),
+     "주 요인 휨 (Bow) — 이 bar 만의 것"),
     ("pause", {"uid": "u"}, {"stop": {"pause_before_min": 95.2, "restarted": False}}, "정지 95분 뒤 첫 bar"),
     ("change", {"uid": "u"}, {"change": {"hits": [{"index": "tilt", "name": "경사 (Tilt)", "this": False}]}}, "롤 변화점 직후 (경사)"),
     ("flag only", {}, {"flags": [{"key": "datum_uncertain", "text": "기준 불확실", "tone": "caution"}]},
@@ -41,7 +41,7 @@ CASES = [
              "segments": [SEG("tilt_md", 120, 260, "up", 4.5)]},
      {"baseline": BASE, "stop": {"pause_before_min": 95}, "equipment": [{"index": "tilt", "name": "경사 (Tilt)", "ratio": 1.8}],
       "flags": [{"key": "datum_uncertain", "text": "기준 불확실", "tone": "caution"}]},
-     "212층 B→C · 형상·추세 (Trend) 73 % · 경사 MD (Tilt MD) 120~260층 ▲ · 경사 이 설비 평소의 2.3배 · 정지 95분 뒤 첫 bar · 설비 공통: 경사 1.8배 · 기준 불확실"),
+     "212층 B→C · 형상·추세 (Trend) 73 % · 경사 MD (Tilt MD) 120~260층 ▲ · 경사 (Tilt) 이 설비 평소의 2.3배 · 정지 95분 뒤 첫 bar · 설비 공통: 경사 1.8배 · 기준 불확실"),
 ]
 
 
