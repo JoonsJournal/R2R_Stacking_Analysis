@@ -26,6 +26,8 @@ CASES = [
     ("baseline", {}, {"baseline": BASE}, "경사 (Tilt) 이 설비 평소의 2.3배"),
     ("recurring", {}, {"recurring": [{"layer": 187, "signal": "scale", "kind": "step", "n_bars": 12, "n_roll": 16, "share": 0.75}]},
      "187층 간격 (Scale) 계단 — 이 롤 12개 bar 에서 반복 (높이에 따른 원인 가능성)"),
+    ("baseline small ratio", {}, {"baseline": {"tilt": {"name": "경사 (Tilt)", "ratio": 0.3}, "bow": {"name": "휨 (Bow)", "ratio": 0.1}}},
+     "특이점 없음 — 지수가 평소 범위"),  # rc4: 0.3× · 0.1× stay on the index cards only
     ("baseline few", {}, {"baseline": {"tilt": {"name": "경사 (Tilt)", "ratio": 2.3, "few": True}}}, "경사 (Tilt) 이 설비 평소의 2.3배 (표본 적음, 참고)"),
     ("equipment common", {"cause": {"main_factor": "f_tilt"}, "grade": {"decisive_point": "FP3·L"}},
      {"equip_profile": {"factor": "f_tilt", "factor_name": "경사 (Tilt)", "camera": "FP3"}},

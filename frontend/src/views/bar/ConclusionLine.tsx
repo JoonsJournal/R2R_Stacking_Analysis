@@ -2,7 +2,7 @@
 // pause before it and every reliability flag as small badges; [결론 ▾] opens the one-line conclusion of the rule
 // table (GET /bars/u/{uid}/conclusion) — each fragment a link: a layer → selected, a segment → chosen on the trend
 // rail, the cause / Datum panel → opened, the roll → ③ at that bar, the equipment → ②. Never taller than the row.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, type BarContext, type BarDetail, type ConclusionFragment } from '../../api';
 import { useAsync } from '../../hooks';
 import { useAppNav } from '../../lib/nav';
@@ -45,17 +45,26 @@ function useGo(detail: BarDetail, done?: () => void) {
   };
 }
 
-/** Fix 27: the conclusion always under the bar's title — one line (the rest on hover), each fragment a link. */
+const STRIP_MAX = 3; // rc4: the strip's fragments by default (the rest behind 더 보기)
+
+/** Fix 27: the conclusion always under the bar's title — one line (the rest on hover), each fragment a link; at
+ *  most STRIP_MAX fragments until [더 보기]. */
 export function ConclusionStrip({ detail }: { detail: BarDetail }) {
   const [r] = useAsync(() => api.conclusion(detail.uid), [detail.uid]);
+  const [all, setAll] = useState(false);
   const go = useGo(detail);
+  useEffect(() => setAll(false), [detail.uid]);
   if (!r) return <div className="concl-strip small muted" data-testid="concl-strip"> </div>;
+  const shown = all ? r.fragments : r.fragments.slice(0, STRIP_MAX);
+  const more = r.fragments.length - shown.length;
   return (
     <div className="concl-strip small" data-testid="concl-strip" title={r.text}>
       <b>결론</b>{' '}
-      {r.fragments.map((f, i) => (
+      {shown.map((f, i) => (
         <button key={i} type="button" className={`concl-frag${f.tone ? ` ${f.tone}` : ''}`} data-testid="concl-strip-frag" data-rule={f.rule}
           disabled={!f.link} title={f.why ?? undefined} onClick={() => go(f)}>{f.text}</button>))}
+      {more > 0 && <button type="button" className="btn sm" data-testid="concl-more" onClick={() => setAll(true)}>더 보기 (+{more})</button>}
+      {all && r.fragments.length > STRIP_MAX && <button type="button" className="btn sm" data-testid="concl-less" onClick={() => setAll(false)}>접기</button>}
     </div>
   );
 }

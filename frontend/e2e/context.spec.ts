@@ -42,6 +42,12 @@ test('badges, the usual, the recurring ring and the conclusion links', async ({ 
   await expect(page.getByTestId('card-tilt').getByTestId('card-usual')).toHaveText('평소 2.5배');
   await page.getByTestId('analysis-toggle').click();
   await expect(page.getByTestId('event-rail').getByTestId('rail-recurring')).toHaveCount(1);
+  // rc4: the strip under the title shows 3 fragments, the 4th behind 더 보기 (the [결론 ▾] list has all)
+  await expect(page.getByTestId('concl-strip-frag')).toHaveCount(3);
+  await page.getByTestId('concl-more').click();
+  await expect(page.getByTestId('concl-strip-frag')).toHaveCount(4);
+  await page.getByTestId('concl-less').click();
+  await expect(page.getByTestId('concl-strip-frag')).toHaveCount(3);
   // the conclusion: a segment link chooses it on the rail; a layer link selects the layer
   await page.getByTestId('concl-open').click();
   await expect(page.getByTestId('concl-frag')).toHaveCount(4);

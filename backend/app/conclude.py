@@ -4,7 +4,7 @@ conclusion — a list of fragments, each with what it links to. The table (docs/
   R1 grade      the grade drops                         "212층 B→C"                        {layer}
   R2 cause      the cause's main group (share)          "형상·추세 (Trend) 73 %"            {panel: cause}   < 50 % → "가능성"
   R3 trend      the largest confirmed trend segment     "경사 MD (Tilt MD) 120~260층 ▲"     {segment}        weak → "가능성"
-  R4 baseline   an index ≥ 2× the usual (or ≤ 0.5×)     "경사 이 설비 평소의 2.3배"          {view: equip}
+  R4 baseline   an index ≥ 2× the usual                  "경사 이 설비 평소의 2.3배"          {view: equip}
   R5 recurring  an event recurring in the roll          "이 롤 12개 bar 에서 반복 (높이에 따른 원인 가능성)"  {view: roll}
   R6 stop       the first bar after a pause / restarted "정지 95분 뒤 첫 bar"               {view: roll, bar}
   R7 change     a roll change point at this bar         "롤 변화점 직후 (경사)"              {view: roll, bar}
@@ -141,7 +141,8 @@ def conclude(bundle: dict, ctx: dict) -> dict:
         frags.append({"rule": "R3", "text": f"{METRIC_KO.get(s['metric'], s['metric'])} {s['k_start']}~{s['k_end']}층 {arrow}" + (" (가능성)" if weak else ""),
                       "link": {"segment": f"{s['metric']}:{s['k_start']}-{s['k_end']}"}, "tone": "weak" if weak else None})
     base = ctx.get("baseline") or {}
-    far = [(k, b) for k, b in base.items() if b.get("ratio") is not None and (b["ratio"] >= 2 or 0 < b["ratio"] <= 0.5)]
+    # only ≥ 2× (rc4: a small ratio — 0.1×, 0.3× — stays on the index card's "평소 n배", not in the conclusion)
+    far = [(k, b) for k, b in base.items() if b.get("ratio") is not None and b["ratio"] >= 2]
     for k, b in sorted(far, key=lambda kb: (bool(kb[1].get("few")), -abs((kb[1]["ratio"] or 1) - 1)))[:2]:  # R4 (15 … 29 bars: 참고)
         few = bool(b.get("few"))
         frags.append({"rule": "R4", "text": f"{b['name']} 이 설비 평소의 {b['ratio']:.1f}배" + (" (표본 적음, 참고)" if few else ""),
