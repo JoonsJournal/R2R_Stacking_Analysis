@@ -214,3 +214,35 @@ def flags(uid: str, r, ctx: dict, key: str) -> list[dict]:
     if st.get("restarted") or st.get("ng"):
         out.append({"key": "restart", "text": "미완 (NG)" if st.get("ng") else "재시작", "why": "짧은 층 수의 지수", "affects": "지수", "tone": "info"})
     return out
+
+
+def roll_recurring(eq: str, product: str, rolls: list[str]) -> list[dict]:
+    """K3 반복 층 for ③ (the layer heatmap's lines): per roll, the step / kink layers of the same signal found within
+    ±RECUR_LAYERS layers in ≥ RECUR_BARS bars and ≥ RECUR_SHARE of the roll's bars — one entry per cluster (its
+    median layer), the same rule as a bar's context."""
+    same = store.frame(eq, product)
+    out = []
+    for roll in rolls:
+        g = same[(same["roll_id"].astype(str) == str(roll)) & same["status"].isin(["valid", "ng"])]
+        g = g.sort_values(["start_time", "seg_no"]).groupby("bar_id", sort=False).tail(1)
+        n = len(g)
+        if n < RECUR_BARS:
+            continue
+        evs = []
+        for u in g["uid"]:
+            for e in bar_segments(u, store.key)["events"]:
+                if e["kind"] in ("step", "kink"):
+                    evs.append((e["signal"], e["kind"], int(e["layer"]), u))
+        used: set[int] = set()
+        evs.sort(key=lambda x: (x[0], x[1], x[2]))
+        for i, (sig, kind, layer, _u) in enumerate(evs):
+            if i in used:
+                continue
+            members = [j for j, x in enumerate(evs) if j not in used and x[0] == sig and x[1] == kind and abs(x[2] - layer) <= RECUR_LAYERS]
+            bars = {evs[j][3] for j in members}
+            if len(bars) >= RECUR_BARS and len(bars) / n >= RECUR_SHARE:
+                used.update(members)
+                layers = sorted(evs[j][2] for j in members)
+                out.append({"roll_id": str(roll), "layer": layers[len(layers) // 2], "from": layers[0], "to": layers[-1],
+                            "signal": sig, "kind": kind, "n_bars": len(bars), "n_roll": n})
+    return out

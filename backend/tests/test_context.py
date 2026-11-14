@@ -96,3 +96,16 @@ def test_api_context_and_conclusion(client):
     assert r["fragments"] and r["text"] == " · ".join(f["text"] for f in r["fragments"])
     assert all(f["rule"].startswith("R") for f in r["fragments"])
     assert c.get(f"/bars/u/nope/context?dataset={ds}").status_code == 404
+
+
+def test_roll_recurring_clusters(monkeypatch):
+    """K3 for ③: events of the same signal and kind within ±5 layers in 3 of 6 bars of a roll = one recurring layer
+    (its median); an event in one bar is not."""
+    ev = lambda layer, sig="scale": {"layer": layer, "kind": "step", "signal": sig}  # noqa: E731
+    bars = pd.DataFrame({"uid": [f"b{i}" for i in range(6)], "roll_id": "R1", "status": "valid", "bar_id": range(6),
+                         "start_time": pd.date_range("2026-11-01", periods=6, freq="h"), "seg_no": 1})
+    evs = {"b0": [ev(187)], "b1": [ev(189), ev(40, "twist")], "b2": [ev(186)], "b3": [], "b4": [], "b5": []}
+    monkeypatch.setattr(ctxmod.store, "frame", lambda eq, p: bars, raising=False)
+    monkeypatch.setattr(ctxmod, "bar_segments", lambda u, key: {"events": evs[u], "segments": []})
+    r = ctxmod.roll_recurring("EQ", "P", ["R1"])
+    assert len(r) == 1 and r[0]["layer"] == 187 and r[0]["n_bars"] == 3 and r[0]["from"] == 186 and r[0]["to"] == 189

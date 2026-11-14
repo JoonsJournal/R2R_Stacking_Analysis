@@ -729,6 +729,17 @@ def datum_map(eq: str, rolls: str, a: int, b: int, product: str | None = None):
         raise HTTPException(422, str(e)) from None
 
 
+@data.get("/equipments/{eq}/recurring")
+def roll_recurring(eq: str, rolls: str, product: str | None = None):
+    """PLAN K3 반복 층 (③ layer heatmap): per roll the event layers recurring in its bars (the bar context's rule)."""
+    from . import context
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required")
+    p = _product(eq, product)
+    return store.memo(("recurring", eq, p, tuple(rl), store.key), lambda: context.roll_recurring(eq, p, rl))
+
+
 @data.get("/equipments/{eq}/roll_layers")
 def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE,
                 ref: str = REF, n: int | None = REF_N):

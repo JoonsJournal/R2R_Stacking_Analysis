@@ -29,6 +29,7 @@ async function fake(page: Page) {
     await route.fulfill({ json: { ...body, equip_id: eq } });
   };
   await page.route(/\/api\/equipments\/EQ\d+\/(matrix|bars|roll_layers|ribbon|pooled)/, asE2E);
+  await page.route(/\/api\/equipments\/EQ\d+\/recurring/, (route) => route.fulfill({ json: [] }));  // K3 반복 층: none in the fake roll
 }
 
 test('② at company scale: 155 rows drawn only in view, sort · search · groups · minimap', async ({ page }) => {

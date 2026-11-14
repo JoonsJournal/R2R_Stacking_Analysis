@@ -85,6 +85,8 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   // same calculation reference as ④ (per-viewer view setting, shared selector)
   const ref = useUI((s) => s.ref);
   const viewReady = useUI((s) => s.viewReady);
+  // K3 반복 층 (the bars' recurring event layers per roll): a dashed line with its count
+  const [recurring] = useAsync(() => (rolls.length ? api.recurring(eq, { product, rolls }).catch(() => []) : Promise.resolve([])), [eq, product, rolls.join(',')]);
   const [data, err, , retry] = useAsync(() => (!viewReady ? new Promise<never>(() => {})
     : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, 'all', ref)))), // every layer: the view dims
   [eq, product, rolls.join('|'), param, ref, viewReady]);
@@ -134,7 +136,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
     const b = g.bars[h.pos];
     if (b && view !== 'diff') nav(`${barHref(b.uid)}?layer=${g.rows[h.row - 1]}`); // the cell's own layer number
   };
-  const panelProps = { scale, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open, selUid };
+  const panelProps = { scale, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open, selUid, recurring: recurring ?? [] };
   const H_AVAIL = 560;
   const sideH = Math.max(160, Math.floor(H_AVAIL / Math.max(1, grids.length)));
 
@@ -275,10 +277,11 @@ function Thumb({ g, scale }: { g: Grid; scale: Scale }) {
   return <canvas ref={ref} width={96} height={48} />;
 }
 
-function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols, unit, onOpen, selUid = null }: {
+function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols, unit, onOpen, selUid = null, recurring = [] }: {
   g: Grid; height: number; scale: Scale; hover: Hover | null; setHover: (h: Hover | null) => void;
   zoom: [number, number] | null; setZoom: (z: [number, number] | null) => void; L: number; nCols: number; unit: string;
   onOpen: (g: Grid, h: Hover) => void; selUid?: string | null;
+  recurring?: { roll_id: string; layer: number; signal: string; kind: string; n_bars: number; n_roll: number }[];
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -346,6 +349,16 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     c.dataset.dropPoints = String(dropPts);
     const sp = selUid ? g.bars.findIndex((b) => b?.uid === selUid) : -1;  // R11: the bar chosen on the run chart / ④
     c.dataset.selCol = String(sp);
+    // K3 반복 층: an event layer recurring in this roll's bars — a dashed line across with its count
+    const rec = recurring.filter((r) => r.roll_id === g.title && r.layer >= l0 && r.layer <= l1);
+    c.dataset.recurring = String(rec.length);
+    rec.forEach((r) => {
+      const y = layerY(r.layer) + ky / 2;
+      ctx.strokeStyle = '#7A4FD0'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.moveTo(colX(0), y); ctx.lineTo(colX(nCols - 1) + kx, y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#7A4FD0'; ctx.font = '10px system-ui'; ctx.textBaseline = 'bottom';
+      ctx.fillText(`◎ ${r.layer}층 ${r.kind === 'step' ? '계단' : '꺾임'} ${r.n_bars}/${r.n_roll} bar`, colX(0) + 3, y - 2);
+    });
     if (sp >= 0) { ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.strokeRect(colX(sp) + 1, 1, Math.max(2, kx - 2), height - 2); }
     if (hover) {
       ctx.strokeStyle = 'rgba(28,31,36,.75)';
