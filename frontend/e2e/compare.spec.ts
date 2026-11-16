@@ -57,7 +57,22 @@ test('ranking · funnel · grid; an equipment → diagnosis → ③ 마진·Grad
   await page.getByTestId('cmp-funnel').click();
   await expect(page.getByTestId('cmp-funnel-pt')).toHaveCount(3);
   await page.getByTestId('cmp-rank').click();
-  await expect(page.getByTestId('cmp-grid').locator('tbody tr')).toHaveCount(3); // fix 26: the equipments with a value only
+  await expect(page.getByTestId('cmp-grid')).toHaveAttribute('data-rows', '3'); // fix 26: the equipments with a value only
+  // RC5 6.5: the grid's zoom buttons, the row orders, a cell's tooltip and a click → the diagnosis
+  const k0 = (await page.getByTestId('cmp-grid').getAttribute('data-k'))!;
+  const rowH = async () => Number(((await page.getByTestId('cmp-grid').getAttribute('data-k')) ?? '0x0').split('x')[1]);
+  const h0 = await rowH();
+  await page.getByTestId('cmp-zoom-in').click();
+  await expect.poll(rowH).toBeGreaterThan(h0);
+  await page.getByTestId('cmp-zoom-fit').click();
+  await expect(page.getByTestId('cmp-grid')).toHaveAttribute('data-k', k0);
+  await page.getByTestId('cmp-order-name').click();
+  await expect(page.getByTestId('cmp-grid-order')).toHaveAttribute('data-order', 'name');
+  await page.getByTestId('cmp-order-group').click();
+  const g = (await page.getByTestId('cmp-grid').boundingBox())!;
+  await page.mouse.move(g.x + 3, g.y + 3);
+  await expect(page.getByTestId('cmp-grid-tip')).toContainText('보정 MARGIN');
+  await expect(page.getByTestId('cmp-diag-empty')).toBeVisible();
   await page.locator('[data-testid="cmp-row"][data-equip="EQ1"]').dispatchEvent('click');
   const diag = page.getByTestId('cmp-diag');
   await expect(diag).toHaveAttribute('data-equip', 'EQ1');

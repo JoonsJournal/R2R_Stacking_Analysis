@@ -470,9 +470,11 @@ details.comp3d .menu-pop { position: absolute; bottom: 100%; left: 0; z-index: 2
 
 /* ② 설비 비교 (G1 · G2 · G4 · G7) */
 .cmp-page { display: flex; flex-direction: column; gap: 8px; }
-.cmp-grid { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(320px, 1.2fr) minmax(300px, 1fr); gap: 8px; align-items: start; }
+.cmp-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 8px; align-items: start; } /* RC5 6.5 */
+.cmp-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cmp-side { position: sticky; top: 8px; }
 .cmp-cells td { text-align: right; min-width: 44px; }
-@media (max-width: 1300px) { .cmp-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 1100px) { .cmp-layout { grid-template-columns: 1fr; } }
 .fprun-resize { height: 8px; cursor: ns-resize; background: linear-gradient(var(--border), var(--border)) center / 40px 2px no-repeat; }
 .fprun-two { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
 details.fp-show { position: relative; }

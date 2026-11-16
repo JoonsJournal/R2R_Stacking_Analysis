@@ -4,6 +4,8 @@
 // 자료 부족 without a value (A-3: the two sample levels, app/display.json compare_levels) or the B/C-or-worse ratio against the
 // bar count with its limits; the model × equipment grid of the adjusted MARGIN; a click on an equipment opens its
 // diagnosis (factor profile against all, variance within it, decisive cameras, conclusion) with [③ 에서 이 설비 보기].
+// RC5 6.5 the layout: the summary line, then the grid wide (CompareGrid) with the effect ranking under it, the
+// diagnosis on the right.
 import { useEffect, useState } from 'react';
 import { visit } from '../../lib/recent';
 import { api, type CompareEquip, type CompareResult, type EquipTrend } from '../../api';
@@ -14,6 +16,7 @@ import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { useAppNav } from '../../lib/nav';
 import { useSessionState } from '../../lib/viewState';
+import { CompareGrid } from './CompareGrid';
 
 type Ok = Extract<CompareResult, { available: true }>;
 const CLS_COLOR: Record<string, string> = { 문제: '#C2410C', 보통: '#9AA3AF', 우수: '#2E7D32', '표본 적음': '#B8C0CC', '자료 부족': '#D5DAE1' };
@@ -29,7 +32,12 @@ export function CompareView({ cut }: { cut: 'B' | 'C' }) {
     <div className="cmp-page" data-testid="compare">
       <div className="panel small" data-testid="cmp-summary">{r.summary}
         <span className="muted"> · bar {r.n_bars}개 · 설비 {r.n_equipments}대 · NG {r.n_ng}개 별도</span></div>
-      <div className="cmp-grid">
+      <div className="cmp-layout">
+        <div className="cmp-main">
+        <section className="panel">
+          <span className="panel-title">모델 × 설비 (보정 MARGIN)</span>
+          <CompareGrid r={r} sel={eq} onPick={setEq} />
+        </section>
         <section className="panel">
           <div className="row">
             <span className="panel-title">설비 효과 (모델 구성 보정 MARGIN, %p)</span>
@@ -48,11 +56,11 @@ export function CompareView({ cut }: { cut: 'B' | 'C' }) {
             {Object.entries(CLS_COLOR).map(([k, c]) => <span key={k}><span style={{ display: 'inline-block', width: 10, height: 10, background: c, borderRadius: 2 }} /> {k}</span>)}
           </div>
         </section>
-        <section className="panel">
-          <span className="panel-title">모델 × 설비 (보정 MARGIN)</span>
-          <Grid r={r} sel={eq} onPick={setEq} />
-        </section>
-        {eq && <Diagnosis eq={eq} cut={cut} onClose={() => setEq(null)} />}
+        </div>
+        <div className="cmp-side">
+          {eq ? <Diagnosis eq={eq} cut={cut} onClose={() => setEq(null)} />
+            : <section className="panel empty small" data-testid="cmp-diag-empty">격자의 칸·설비 이름이나 순위의 설비를 누르면 그 설비의 진단</section>}
+        </div>
       </div>
     </div>
   );
@@ -106,42 +114,6 @@ function Funnel({ r, sel, onPick, cut }: { r: Ok; sel: string | null; onPick: (e
           style={{ cursor: 'pointer' }} data-testid="cmp-funnel-pt" onClick={() => onPick(p.equip)}><title>{`${p.equip}: ${fmt(p.ratio, 2)}배 · bar ${p.n}`}</title></circle>))}
       <text x={W - 8} y={H - 6} fontSize={10} textAnchor="end" fill="#5B6470">bar 수 →</text>
     </svg>
-  );
-}
-
-/** Fix 26: only the filled cells — the models run on several equipments first (most first), the one-equipment
- *  models folded; the rows = the equipments with a value in the shown models. */
-function Grid({ r, sel, onPick }: { r: Ok; sel: string | null; onPick: (e: string) => void }) {
-  const [all, setAll] = useState(false);
-  const by = new Map(r.grid.cells.map((c) => [`${c.model}|${c.equip}`, c]));
-  const nEq = (m: string) => r.grid.cells.filter((c) => c.model === m && c.mean != null).length;
-  const multi = r.grid.models.filter((m) => nEq(m) > 1).sort((a, b) => nEq(b) - nEq(a));
-  const single = r.grid.models.filter((m) => nEq(m) === 1);
-  const models = all ? [...multi, ...single] : multi.length ? multi : single;
-  const eqs = r.effects.map((e) => e.equip).filter((e) => models.some((m) => by.get(`${m}|${e}`)?.mean != null));
-  const vals = r.grid.cells.map((c) => c.mean ?? NaN).filter(Number.isFinite);
-  const lo = Math.min(...vals), hi = Math.max(...vals);
-  const col = (v: number) => `hsl(${((v - lo) / (hi - lo || 1)) * 120}, 55%, 55%)`;
-  return (
-    <div style={{ overflow: 'auto', maxHeight: 540 }} data-testid="cmp-gridbox">
-      {multi.length > 0 && single.length > 0 && (
-        <button type="button" className="btn sm" data-testid="cmp-grid-singles" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? '설비 1대뿐인 모델 접기 ▴' : `설비 1대뿐인 모델 ${single.length}개 ▾`}</button>)}
-      <table className="tbl small cmp-cells" data-testid="cmp-grid">
-        <thead><tr><th>설비</th>{models.map((m) => <th key={m} title={`설비 ${nEq(m)}대`}>{m}</th>)}</tr></thead>
-        <tbody>
-          {eqs.map((e) => (
-            <tr key={e} className={e === sel ? 'sel' : undefined} style={{ cursor: 'pointer' }} onClick={() => onPick(e)}>
-              <td>{e}</td>
-              {models.map((m) => {
-                const c = by.get(`${m}|${e}`);
-                return <td key={m} style={{ background: c?.mean != null ? col(c.mean) : undefined }} title={c ? `${e} · ${m}: ${fmt(c.mean ?? NaN, 2)} % (bar ${c.n})` : '없음'}>
-                  {c?.mean != null ? fmt(c.mean, 1) : ''}</td>;
-              })}
-            </tr>))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
