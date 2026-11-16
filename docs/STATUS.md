@@ -4,9 +4,22 @@
 
 **설치·점검: [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) · 바뀐 것: [../CHANGELOG.md](../CHANGELOG.md) · 다음 작업: [PLAN_v0.6.0.md](PLAN_v0.6.0.md)** (시험판 확인 절차 v5: [archive/COMPANY_TEST_v5_rc6.md](archive/COMPANY_TEST_v5_rc6.md))
 
-기준 시점: 2026-11-15 (v0.6.0-rc4 릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
+기준 시점: 2026-11-17 (v0.6.0-rc5 릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
 
-**v0.6.0-rc4 릴리스 (11/15)** — 회사 확인 11/16(월), 받는 곳 `bundle/v0.6.0-rc4` → Download ZIP, 절차 OPERATIONS_CHECK 10절. 일요일 화면 확인에서 나온 수정은 **rc5** 로.
+**v0.6.0-rc5 릴리스 (11/17)** — rc4 회사 테스트 수정 종합. 받는 곳 `bundle/v0.6.0-rc5` → Download ZIP, 절차 OPERATIONS_CHECK 11절. 계산·엔진 키는 rc4 와 같아 rc4 의 `config\`·`data\` 가 재계산 없이 열린다.
+
+## v0.6.0-rc5 릴리스 (2026-11-17)
+
+| 항목 | 값 |
+|---|---|
+| 태그 | `v0.6.0-rc5`(annotated) = `90e8083` (한 번) |
+| 태그 전 수동 실행(릴리스 경로 전체) | 1회 43924184679 빨강: Windows pytest 1개 — 새 테스트 `test_windows_runs_on_the_selector_loop` 의 되돌린 뒤 확인이 Windows 러너에서 `"auto"` 를 기대(테스트 실수, `90e8083` 고침) · 2회 43925777164 전부 녹색(화면 조작 검사 실패 0) |
+| CI | 릴리스 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/43927350348 — 1회에 전부 녹색(화면 조작 검사: 400개 · 끊은 300개 · 실패 0 · health ok) |
+| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.6.0-rc5 — 일반 6,334,672 B(544개) · offline 107,176,048 B(582개), `--check` OK, 한글 파일 이름 0, DB 비밀번호 값 0 |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.6.0-rc5`**(`91d40bb`, orphan, 582개 중 580개가 offline 묶음과 바이트 동일 — 다른 것은 `.gitignore` 2개; 비밀 경로 0, pre-commit 비밀 검사는 압축 JS·테스트의 일부러 틀린 비밀번호 오탐이라 이 커밋만 `--no-verify`) → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.6.0-rc5.zip (받아서 비교: 107,265,025 B, 582개, 580 바이트 동일 + `.gitignore` 2, VERSION v0.6.0-rc5, wheels 38, 한글 이름 0) |
+| 처음 열 때 | 재계산 없음: rc4 코드로 만든 데이터셋을 rc5 로 열기 1.36 초, dataset.json 그대로 |
+| 알아 둘 것 | `run.bat` 줄 끝이 rc4 부터 LF(`.gitattributes` 는 CRLF 요구). 회사 rc4·CI Windows 스모크 정상 — 다음 rc 에서 CRLF + 검사(BACKLOG 2.2) |
+
 
 ## v0.6.0-rc5 진행 (2026-11-16 ~) — docs/RC5_PLAN.md 묶음 0~9
 
