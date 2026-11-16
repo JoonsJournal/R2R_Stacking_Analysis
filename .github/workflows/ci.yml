@@ -230,5 +230,17 @@ jobs:
           $disk = Invoke-RestMethod http://127.0.0.1:8010/api/datasets/disk
           if (-not $disk.cache_dir.StartsWith($env:ROOT)) { throw "run 5: data in $($disk.cache_dir), not in the program folder" }
           Stop-R2R $p
-          Write-Host "offline: venv built from wheels, reused, rebuilt on a new wheel set; drivers import; shared folder and the way before"
+          # RC5 6.6 화면 조작 검사: requests a browser cuts off (a cancelled request, a closed tab) — the terminal must show
+          # no "Exception in callback" (the WinError 10054 noise the company saw on 11/16)
+          $p = Start-Run 6
+          python "$env:GITHUB_WORKSPACE\scripts\win_noise_check.py" http://127.0.0.1:8010 --n 400
+          $chk = $LASTEXITCODE
+          Start-Sleep 3
+          Stop-R2R $p
+          $o6 = (Get-Content "$env:RUNNER_TEMP\run6.out", "$env:RUNNER_TEMP\run6.err" -Raw -Encoding utf8 -ErrorAction SilentlyContinue) -join "`n"
+          $hits = ([regex]::Matches($o6, "Exception in callback")).Count
+          "화면 조작 검사: 끊은 요청 300개 뒤 서버 출력의 'Exception in callback' $hits 건" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($hits -gt 0) { Write-Host ($o6.Substring(0, [Math]::Min(4000, $o6.Length))); throw "화면 조작 검사: 'Exception in callback' $hits times on the terminal (WinError 10054 noise)" }
+          if ($chk -ne 0) { throw "화면 조작 검사: the app did not answer after the cut requests" }
+          Write-Host "offline: venv built from wheels, reused, rebuilt on a new wheel set; drivers import; shared folder and the way before; 화면 조작 검사 0"
           exit 0
