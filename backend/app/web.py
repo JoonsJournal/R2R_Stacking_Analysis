@@ -10,13 +10,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import aggregate, spa
+from . import aggregate, quiet, spa
 from .main import app as api
 from .store import store
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    quiet.install()  # RC5 6.6 (single mode: the browser's connections end here) — and the log file
     store.startup()  # mounted apps do not run their own lifespan; datasets are read on their first request
     yield
 

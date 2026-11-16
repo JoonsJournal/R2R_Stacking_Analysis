@@ -29,7 +29,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import paths, ports
+from . import paths, ports, quiet
 
 BACKEND = Path(__file__).resolve().parents[1]
 PUBLIC = ("0.0.0.0", "")
@@ -172,7 +172,7 @@ def run_single(args: argparse.Namespace) -> int:
 
     import uvicorn
 
-    uvicorn.run("app.web:app", host=args.host, port=args.port, log_level="warning")
+    uvicorn.run("app.web:app", host=args.host, port=args.port, log_level="warning", loop=quiet.LOOP)
     return 0
 
 
@@ -226,9 +226,9 @@ def run_child(args: argparse.Namespace) -> int:
     import uvicorn
 
     if args.role == "api":
-        uvicorn.run("app.main:app", host=args.api_host, port=args.api_port, log_level="warning")
+        uvicorn.run("app.main:app", host=args.api_host, port=args.api_port, log_level="warning", loop=quiet.LOOP)
     else:
-        uvicorn.run("app.proxy:app", host=args.host, port=args.web_port, log_level="warning")
+        uvicorn.run("app.proxy:app", host=args.host, port=args.web_port, log_level="warning", loop=quiet.LOOP)
     return 0
 
 

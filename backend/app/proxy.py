@@ -28,6 +28,8 @@ METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from . import quiet
+    quiet.install()  # RC5 6.6: the browser's cancelled requests end here (split mode) — no terminal noise
     # read=None: the progress stream and a long upload have no fixed duration
     # loopback to our own API: never through HTTP(S)_PROXY of the PC (a company proxy without NO_PROXY
     # would otherwise receive every screen request)

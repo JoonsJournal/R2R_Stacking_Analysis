@@ -26,7 +26,8 @@ from .store import View, bar_detail, diff_dict, feature_dict, store
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    logs.setup()
+    from . import quiet
+    quiet.install()  # RC5 6.6: a reset connection's clean-up is not printed on the terminal (counted in the log)
     logs.LOG.info("API start %s", paths.info())
     from .store import recover_leftovers
     recover_leftovers(Path(store.settings.datasets_dir))  # a save cut by a stopped server (11/14 install check)
