@@ -7,7 +7,7 @@ import { fmt } from '../../lib/format';
 import { cornerArms, CORNERS } from '../../lib/geometry';
 import { useUI } from '../../store';
 
-const NAME: Record<'actual' | Component, string> = { actual: '실제', translation: '이동', scale: '간격', rotation: '회전', shear: '전단', residual: '국부' };
+const NAME: Record<'actual' | Component, string> = { actual: 'Datum 상대값', translation: '이동', scale: '간격', rotation: '회전', shear: '전단', residual: '국부' };
 
 export function LayerSplit({ detail }: { detail: BarDetail }) {
   const sel = useUI((s) => s.selectedLayer);

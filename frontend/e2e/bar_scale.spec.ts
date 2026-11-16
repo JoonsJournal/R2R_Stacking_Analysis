@@ -21,7 +21,7 @@ test('×1 in the top view: the outline is the square, in the relative and the ac
     const w = b.r - b.l, h = b.b - b.t;
     expect(Math.abs(w - h) / w, coord).toBeLessThan(0.03);
   }
-  await expect(page.getByTestId('abs-badge')).toHaveText('3D 는 설계 사각형 + 편차 (실제 좌표는 표)');
+  await expect(page.getByTestId('abs-badge')).toHaveText('3D 는 설계 사각형 + 편차 (보정값은 표)');
 });
 
 test('ruler: a 1·2·5 µm length drawn at the magnification', async ({ page }) => {

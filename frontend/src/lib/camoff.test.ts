@@ -14,7 +14,7 @@ describe('camera OFF display', () => {
     expect(offCornerIdx(nom)).toEqual([3]);
     expect(['est', 'zero', 'raw', 'x'].map(parseOff)).toEqual(['est', 'zero', 'raw', null]);
   });
-  it('추정 keeps the engine estimate; 0,0 puts the corner at its design position; 실제값 at the DB value (true scale)', () => {
+  it('추정 keeps the engine estimate; 0,0 puts the corner at its design position; 측정값 at the DB value (true scale)', () => {
     expect(offDisplay(L, nom, cams, 'est', 200)).toBe(L);
     const z = offDisplay(L, nom, cams, 'zero', 200);
     expect(z.d.l4_x).toEqual([0, 0]);

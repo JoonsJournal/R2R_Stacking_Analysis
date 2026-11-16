@@ -39,10 +39,10 @@ test('④ draws the camera layout of DB bars and marks the off camera', async ({
     await expect(page.getByTestId('cam-badge')).toContainText('카메라 5대 · FP2 OFF · X 적층');
     await expect(page.getByTestId('fp-off')).toContainText('FP2 OFF');
     await expect(page.getByTestId('cam-layout')).toContainText('FP2 OFF (나머지로 계산)');
-    // the OFF display [추정 | 0,0 | 실제값]: only the drawing changes, every calculation leaves FP2 out
+    // the OFF display [추정 | 0,0 | 측정값]: only the drawing changes, every calculation leaves FP2 out
     await page.getByTestId('display-menu').click(); // the OFF display lives in [3D 표시 ▾] (D2 2.9)
     const og = page.getByRole('group', { name: 'OFF 카메라' });
-    await expect(og.getByRole('button')).toHaveText(['OFF 추정', 'OFF 0,0', 'OFF 실제값']);
+    await expect(og.getByRole('button')).toHaveText(['OFF 추정', 'OFF 0,0', 'OFF 측정값']);
     await expect(og).toHaveAttribute('title', /계산은 세 모드 모두 OFF 채널을 뺀다/);
     const fpOff = page.getByTestId('layer-detail').getByTestId('fp-off');
     await expect(fpOff).toHaveAttribute('data-mode', 'est');
@@ -51,9 +51,9 @@ test('④ draws the camera layout of DB bars and marks the off camera', async ({
     await expect(page).toHaveURL(/off=zero/);
     await expect(fpOff).toHaveAttribute('data-mode', 'zero');
     await expect(fpOff).toContainText('FP2 OFF (0,0)');
-    await og.getByRole('button', { name: 'OFF 실제값' }).click();
+    await og.getByRole('button', { name: 'OFF 측정값' }).click();
     await expect(fpOff).toHaveAttribute('data-mode', 'raw');
-    await expect(fpOff).toContainText(/FP2 OFF 실제 \(-?\d+, -?\d+\)/);
+    await expect(fpOff).toContainText(/FP2 OFF 측정값 \(-?\d+, -?\d+\)/);
     await expect(page.getByTestId('cam-table').getByTestId('cam-off')).toHaveText('OFF — 계산 제외');
     expect(await page.locator('.side-cards').innerText()).toBe(cards); // the indices do not follow the mode
     await page.goto(`/bar/u/${encodeURIComponent(off.uid)}?dataset=${ds}&layer=60`); // no ?off=: this browser keeps it
@@ -109,7 +109,7 @@ test('④ previous / next bar: buttons and PageUp / PageDown keep the layer, sca
     await expect(det.getByTestId('margin-badge')).toContainText(/MARGIN \d+(\.\d)? %/);
     const ct = det.getByTestId('cam-table');
     await expect(ct.getByTestId('cam-row')).toHaveCount(6);
-    await expect(ct.locator('thead')).toContainText('실제 (x, y)Datum (x̄, ȳ)d (dx, dy)L DBL 우리W DBW 우리차이');
+    await expect(ct.locator('thead')).toContainText(/(측정값|보정값) \(x, y\)Datum \(x̄, ȳ\)d \(dx, dy\)L DBL 우리W DBW 우리차이/);
     await expect(ct.locator('.warn-txt')).toHaveCount(0);
     const t = page.getByTestId('margin-table');
     await expect(t).toContainText('MARGIN·GRADE 재현 — 우리 계산 | DB 값');
@@ -127,26 +127,26 @@ test('④ coordinate modes on DB bars: 5 / 6 camera rows, actual = DB values, th
     const five = (await (await request.get(`/api/equipments/SEQ5/bars?dataset=${ds}`)).json()).bars.find((b: { bar_id: number; status: string }) => b.bar_id === 1 && b.status === 'valid');
     await page.goto(`/bar/u/${encodeURIComponent(five.uid)}?dataset=${ds}&layer=30`);
     const sel = page.getByTestId('ref-select');
-    await expect(sel.getByRole('group', { name: '좌표 표시' }).getByRole('button')).toHaveText(['Datum 상대좌표', '실제 좌표', '둘 다']);
-    await expect(sel.getByRole('button', { name: 'Datum 상대좌표' })).toHaveClass(/on/);
+    await expect(sel.getByRole('group', { name: '좌표 표시' }).getByRole('button')).toHaveText(['보정값', 'Datum 상대값', '둘 다']);
+    await expect(sel.getByRole('button', { name: 'Datum 상대값' })).toHaveClass(/on/);
     const ct = page.getByTestId('cam-table');
     await expect(ct.getByTestId('cam-row')).toHaveCount(5);
     await expect(ct.locator('td.hl')).toHaveCount(5); // d column
     await expect(ct.getByTestId('cam-d').first()).toHaveClass(/hl/);
-    await sel.getByRole('button', { name: '실제 좌표' }).click();
+    await sel.getByRole('button', { name: '보정값' }).click();
     await expect(page).toHaveURL(/coord=abs/);
     await expect(ct.getByTestId('cam-actual').first()).toHaveClass(/hl/);
     await expect(ct.getByTestId('cam-d').first()).not.toHaveClass(/hl/);
     await expect(page.getByTestId('abs-badge')).toHaveCount(1); // on the badge row (or folded into "+n")
-    await expect(page.getByTestId('profile-tx')).toContainText('t_x (MD) · 실제 좌표');
-    await expect(page.getByTestId('layer-detail').getByTestId('fp-label').first()).toContainText('실제 (');
+    await expect(page.getByTestId('profile-tx')).toContainText('t_x (MD) · 보정값');
+    await expect(page.getByTestId('layer-detail').getByTestId('fp-label').first()).toContainText('보정값 (');
     await sel.getByRole('button', { name: '둘 다' }).click();
     await expect(ct.locator('td.hl')).toHaveCount(15);
     await expect(page.getByTestId('abs-trace')).not.toBeChecked(); // 둘 다: relative first, the overlay off by default
     await page.getByTestId('abs-trace').check();
-    await expect(page.getByTestId('profile-actual-note')).toHaveText('실제 = 카메라 기준 값 · 두 선 간격 = 홀짝 엇갈림');
+    await expect(page.getByTestId('profile-actual-note')).toHaveText('보정값 = 카메라 기준 값 · 두 선 간격 = 홀짝 엇갈림');
     await page.getByTestId('abs-trace').uncheck();
-    await expect(page.getByTestId('abs-badge')).toHaveText('3D 는 설계 사각형 + 편차 (실제 좌표는 표)'); // PLAN I4: never the offsets
+    await expect(page.getByTestId('abs-badge')).toHaveText('3D 는 설계 사각형 + 편차 (보정값은 표)'); // PLAN I4: never the offsets
     // this browser keeps the mode for the next bar opened without ?coord=
     const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
     await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=30`);

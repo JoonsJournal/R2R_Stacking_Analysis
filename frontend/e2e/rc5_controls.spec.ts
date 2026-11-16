@@ -99,7 +99,7 @@ test('③ FP 연속 차트 and ④ FP 차트 창: one tool row, the same buttons
   const row = async (name: string) => {
     const t = page.getByTestId(`${name}-tools`);
     const groups: string[][] = [];
-    for (const g of ['value', 'parity', 'tool']) groups.push((await t.getByTestId(`${name}-${g}`).getByRole('button').allInnerTexts()).map((x) => x.trim()));
+    for (const g of ['value', 'parity', 'tool']) groups.push((await t.getByTestId(`${name}-${g}`).getByRole('button').allInnerTexts()).map((x) => x.split(' · ')[0].trim())); // (the [보정값] note aside)
     groups.push([(await t.getByTestId(`${name}-full`).innerText()).trim(), (await t.getByTestId(`${name}-fit`).innerText()).trim()]);
     return { groups, order: await t.getAttribute('data-order') };
   };
@@ -111,4 +111,15 @@ test('③ FP 연속 차트 and ④ FP 차트 창: one tool row, the same buttons
   expect(a.groups[0]).toEqual(['측정값', '보정값', 'Datum 상대값']);
   expect(a.groups[2]).toEqual(['이동', '확대·축소', '구간 선택', 'Bar 보기']);
   expect(a.order).toBe(b.order);
+});
+
+test('RC5 3 names: 측정값 · 보정값 · Datum 상대값 in that order; [보정값] says "측정값과 같음" when cleaning changed nothing', async ({ page }) => {
+  await roll(page);
+  await expect(page.getByTestId('fprun-value').getByRole('button')).toHaveText(['측정값', /^보정값/, 'Datum 상대값']);
+  await expect(page.getByTestId('fprun-value-actual').getByTestId('corr-note')).toHaveText(/측정값과 같음|보정 \d+층/);
+  await page.goto(`${BAR}?layer=30&fp=FP1`);
+  const sel = page.getByTestId('ref-select');
+  await expect(sel.getByRole('button')).toHaveText(['보정값', 'Datum 상대값', '둘 다']);
+  await expect(sel.getByRole('button', { name: '둘 다' })).toHaveAttribute('title', /보정값 \+ Datum 상대값/);
+  await expect(page.getByTestId('fp-window').first().getByTestId('corr-note')).toBeVisible();
 });

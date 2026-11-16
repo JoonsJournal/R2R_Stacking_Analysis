@@ -30,8 +30,8 @@ const cfg = (): Record<LayerParam, LayerRange> => appSettings().layers as Record
 const optionLabel = (k: LayerParam, c: LayerRange) => (k === 's' || k === 'rot' ? `${c.label} (층값)` : c.label);
 type HeatView = 'side' | 'single' | 'diff';
 type HeatTx = 'raw' | 'bardiff' | 'shape' | 'rest';
-const TX: [HeatTx, string, string][] = [['raw', '원값', ''], ['bardiff', '이웃 bar 차이', '각 bar − 바로 앞 bar (같은 층)'],
-  ['shape', '모양 × 크기', '공통 층 모양 × bar 별 크기 (최적 1차 근사)'], ['rest', '나머지', '원값 − 모양 × 크기']];
+const TX: [HeatTx, string, string][] = [['raw', '그대로', '가공하지 않은 층 값'], ['bardiff', '이웃 bar 차이', '각 bar − 바로 앞 bar (같은 층)'],
+  ['shape', '모양 × 크기', '공통 층 모양 × bar 별 크기 (최적 1차 근사)'], ['rest', '나머지', '그대로 − 모양 × 크기']];
 /** row = 1-based row of the grid (rows[row − 1] = its layer number) */
 interface Hover { pos: number; row: number }
 

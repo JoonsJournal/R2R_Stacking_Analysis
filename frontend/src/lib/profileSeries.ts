@@ -1,9 +1,9 @@
 // ④ t(z) profile columns in step with the coordinate mode (D2 2.3):
-//   rel  (Datum 상대좌표): the engine t — points + MA + linear fit, no actual line
-//   abs  (실제 좌표): the centre of the used cameras in actual coordinates as points (● odd ○ even, never one
+//   rel  (Datum 상대값): the engine t — points + MA + linear fit, no actual line
+//   abs  (보정값): the centre of the used cameras in actual coordinates as points (● odd ○ even, never one
 //        line through both parities); the fit is the relative one moved by each parity's Datum (same shape);
 //        with the moving average, two lines: odd solid, even dotted
-//   both (둘 다): relative first; [실제 좌표 겹치기] (off by default) adds the actual values faint as two lines
+//   both (둘 다): relative first; [보정값 겹치기] (off by default) adds the actual values faint as two lines
 //        (odd solid, even dotted) on their own scale
 // The scale (s) and rotation (θ) columns are Datum-based in every mode.
 import type { CoordMode } from '../store';
@@ -14,8 +14,8 @@ export interface PSeries {
 }
 export interface TCol { title: string; series: PSeries[]; actualLines: number; value: (i: number) => number }
 
-export const ABS_TITLE = '실제 좌표(카메라 기준, 설치 오프셋 포함)';
-export const OVERLAY_NOTE = '실제 = 카메라 기준 값 · 두 선 간격 = 홀짝 엇갈림';
+export const ABS_TITLE = '보정값 (카메라 기준, 설치 오프셋 포함)';
+export const OVERLAY_NOTE = '보정값 = 카메라 기준 값 · 두 선 간격 = 홀짝 엇갈림';
 export const DATUM_ONLY = 'Datum 기준(모드 무관)';
 
 /** v on the layers of one parity (`isOdd` = the odd column, D4), NaN on the others; with `win`, its moving
@@ -86,7 +86,7 @@ export function tColumn(mode: CoordMode, name: string, rel: ArrayLike<number>, a
     };
     const lines: PSeries[] = opt.ma ? both((o) => ({ v: parityLine(act, isOdd, o, win), color: opt.dark, kind: o ? 'line' : 'dot' })) : [];
     return {
-      title: `${name} · 실제 좌표`, actualLines: lines.length, value: (i) => act[i],
+      title: `${name} · 보정값`, actualLines: lines.length, value: (i) => act[i],
       series: [{ v: act, color: opt.color, kind: 'points' }, ...lines, ...both((o) => ({ v: shifted(o), color: opt.dark, kind: 'dash' }))],
     };
   }

@@ -111,7 +111,7 @@ $$\mathbf{d}_i(k) = \mathbf{FP}'_i(k) - \mathbf{D}_i^{\,\text{parity}(k)}$$
 ### 2.3 물리적 의미 · 단위
 
 - $\mathbf{D}_i$: 카메라 $i$ 화면에서 "바닥 층들의 마크가 찍힌 평균 위치". 단위 µm. 값 자체는 카메라 설치 오프셋이 섞여 있어 설비 간 비교에 쓰지 않는다.
-- $\mathbf{d}_i(k)$: 층 $k$ 의 마크가 바닥 기준 위치에서 벗어난 거리. 단위 µm. **회사의 마진율·GRADE 가 쓰는 변위와 같은 양**이다(마진율은 LOO 정리 없이 DB 원값으로 계산, 4장).
+- $\mathbf{d}_i(k)$: 층 $k$ 의 마크가 바닥 기준 위치에서 벗어난 거리. 단위 µm. **회사의 마진율·GRADE 가 쓰는 변위와 같은 양**이다(마진율은 LOO 정리 없이 측정값으로 계산, 4장).
 
 ### 2.4 카메라 4·5·6대
 
@@ -123,7 +123,7 @@ bar 마다의 Datum 을 롤 안에서 bar 순서로 늘어놓아 본다.
 
 | 항목 | 정의 | 단위 |
 |---|---|---|
-| bar 의 Datum | 카메라 $i$ 마다 $\mathbf D_i = (\mathbf D_i^{홀} + \mathbf D_i^{짝})/2$ (실제 좌표) | µm |
+| bar 의 Datum | 카메라 $i$ 마다 $\mathbf D_i = (\mathbf D_i^{홀} + \mathbf D_i^{짝})/2$ (보정값) | µm |
 | 롤 중앙값 기준 | $\Delta\mathbf D_i = \mathbf D_i - \operatorname{median}_{\text{같은 epoch 의 bar}} \mathbf D_i$ — 카메라 오프셋이 상쇄 | µm |
 | 성분 | $\Delta\mathbf D$ 를 층과 같은 분해(3장)로: 이동 MD·CD, 간격 $\Delta x, \Delta y$, 회전 $R$, 전단 $S$, 국부(잔차 RMS). 홀짝 차 = 카메라 평균 $(\mathbf D^{짝} - \mathbf D^{홀})$ − 그 중앙값 | µm |
 | 변화점 | bar 순서 계열 평균의 이진 분할: 제곱오차 감소 $> c\,\hat\sigma^2 \ln n$ ($c$ = 3, $\hat\sigma$ = 1차 차분 MAD × 1.4826/√2), 구간 최소 3 bar | bar |
@@ -247,7 +247,7 @@ r_{\text{RMS}} = \sqrt{\frac{\sum_i \lVert\mathbf{r}_i\rVert^2}{2n - 6}} \quad (
 
 ### 4.1 수식 · 계산 방법
 
-카메라(점)마다, 층마다 Datum 변위 $\mathbf{d}_i(k)$ 가 **설계 마진을 얼마나 남겼는가**를 백분율로 낸다. 설계 마진 $L$(`L_MARGIN`), $W$(`W_MARGIN`)는 DB 행의 값(µm)을 그대로 쓴다. 이 변위는 **DB 원값 FP** 에서 그 점의 홀짝 Datum(ENABLE = 1 인 LAYER_NO 1…20 의 홀·짝 평균)을 뺀 것이다(LOO 정리 없음 — 회사 계산과 같게).
+카메라(점)마다, 층마다 Datum 변위 $\mathbf{d}_i(k)$ 가 **설계 마진을 얼마나 남겼는가**를 백분율로 낸다. 설계 마진 $L$(`L_MARGIN`), $W$(`W_MARGIN`)는 DB 행의 값(µm)을 그대로 쓴다. 이 변위는 **측정값 FP** 에서 그 점의 홀짝 Datum(ENABLE = 1 인 LAYER_NO 1…20 의 홀·짝 평균)을 뺀 것이다(LOO 정리 없음 — 회사 계산과 같게).
 
 - **Y 축 적층**: $\quad L\%_i = 100\cdot\dfrac{L - |d_{iy}|}{L}, \qquad W\%_i = 100\cdot\dfrac{W - |d_{ix}|}{W}$
 - **X 축 적층**: $\quad L\%_i = 100\cdot\dfrac{L - |d_{ix}|}{L}, \qquad W\%_i = 100\cdot\dfrac{W - |d_{iy}|}{W}$

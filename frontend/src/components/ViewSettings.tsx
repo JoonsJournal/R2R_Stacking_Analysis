@@ -55,7 +55,7 @@ export function ViewSettingsSync({ ds }: { ds: string | null }) {
 }
 
 /** The one calculation reference, the company Datum with N = 20; with `coord` (④) also the coordinate
- *  display [Datum 상대좌표 | 실제 좌표 | 둘 다] (lib/coords, kept in this browser). */
+ *  display [보정값 | Datum 상대값 | 둘 다] (lib/coords, kept in this browser). */
 export function RefSelect({ coord, chip = true }: { compact?: boolean; coord?: boolean; chip?: boolean }) {
   const mode = useUI((s) => s.coord);
   const set = useUI((s) => s.set);

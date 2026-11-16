@@ -38,7 +38,7 @@ export function offsetAt(parity: ParityOffset | null | undefined, odd: boolean, 
 }
 
 /** Exaggerated corner positions in µm (plan view), per layer: [layer][corner] -> [x, y].
- *  With `parity`, the odd/even offset is added at true scale (④ 실제 좌표: each corner's Datum);
+ *  With `parity`, the odd/even offset is added at true scale (④ 보정값: each corner's Datum);
  *  only the deviations d are exaggerated ×X. */
 export function planCorners(L: LayerSeries, arms: Pt[], X: number, parity?: ParityOffset | null): Pt[][] {
   const n = L.layer_idx.length;

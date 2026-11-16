@@ -86,8 +86,8 @@ export function badges(screen: Screen, st: { parity: Parity; coord: string; offM
   if ((screen === 'heatmap' || screen === 'bar') && st.parity !== 'all') {
     out.push({ key: 'parity', text: st.parity === 'odd' ? '홀수층만' : '짝수층만', title: PARITY_MEANING, accent: true });
   }
-  if (screen === 'bar' && st.coord !== 'rel') out.push({ key: 'coord', text: st.coord === 'abs' ? '실제 좌표' : '둘 다(상대·실제)', title: '좌표 표시만 바뀝니다 — 지수는 항상 Datum 기준' });
-  if (screen === 'bar' && ctx.off && st.offMode !== 'est') out.push({ key: 'off', text: st.offMode === 'zero' ? 'OFF 0,0' : 'OFF 실제값', title: 'OFF 카메라를 그리는 방법만 바뀝니다 — 계산은 OFF 채널을 뺌' });
+  if (screen === 'bar' && st.coord !== 'rel') out.push({ key: 'coord', text: st.coord === 'abs' ? '보정값' : '둘 다 (보정값 + Datum 상대값)', title: '좌표 표시만 바뀝니다 — 지수는 항상 Datum 기준' });
+  if (screen === 'bar' && ctx.off && st.offMode !== 'est') out.push({ key: 'off', text: st.offMode === 'zero' ? 'OFF 0,0' : 'OFF 측정값', title: 'OFF 카메라를 그리는 방법만 바뀝니다 — 계산은 OFF 채널을 뺌' });
   if (st.rangeMode === 'fixed' || (st.rangeMode === 'all' && screen === 'matrix')) {
     out.push({ key: 'range', text: st.rangeMode === 'fixed' ? '색 범위 고정' : '색 범위 = 설비·모델 전체', title: '색 범위 고정 = 표시 범위 표(display.json)의 값' });
   }

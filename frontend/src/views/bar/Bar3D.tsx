@@ -27,7 +27,7 @@ interface Props {
   interactive?: boolean;
   onHoverXY?: (xy: [number, number] | null) => void;
   range?: [number, number];
-  parity?: ParityOffset | null; // ④ 실제 좌표: each corner's Datum (stagger + camera offset) at true scale
+  parity?: ParityOffset | null; // ④ 보정값: each corner's Datum (stagger + camera offset) at true scale
   onYMap?: (m: LayerYMap) => void; // screen y (px) of the first / last layer centre on the stack axis + box
   fitNonce?: number; // bump to re-fit the camera ([맞춤])
   padPx?: [number, number]; // vertical fit margins (top, bottom) in px; default 8 % each

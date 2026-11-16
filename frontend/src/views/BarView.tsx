@@ -386,7 +386,7 @@ export default function BarView() {
                     ? <span className="badge" data-testid="size-badge" title="config/equipment_sizes.yaml — ppm·µrad·면적 비율은 참고값">한 변 = {fmt(detail.size_mm, 0)} mm</span>
                     : <span className="badge muted" data-testid="size-chip" title="설비 규격(220·330·440 mm)이 지정되지 않음 — 모든 지수는 µm 로 정확하고, 지정하면 ppm·µrad 참고값이 함께 보임">규격 미지정 — µm 만 표시</span>}
                   {ui.perspective && ui.preset.name === 'iso' && <span className="badge" title="정면·측면은 항상 직교 — 층 높이 정렬은 직교에서만 정확">원근 (높이 정렬 근사)</span>}
-                  {ui.coord !== 'rel' && <span className="badge" data-testid="abs-badge" title="카메라 오프셋(Datum 절대값, 수 mm)은 3D 에 그리지 않음 — 실제 좌표 값은 층 상세 표·라벨에서">3D 는 설계 사각형 + 편차 (실제 좌표는 표)</span>}
+                  {ui.coord !== 'rel' && <span className="badge" data-testid="abs-badge" title="카메라 오프셋(Datum 절대값, 수 mm)은 3D 에 그리지 않음 — 보정값은 층 상세 표·라벨에서">3D 는 설계 사각형 + 편차 (보정값은 표)</span>}
                   {offCorner && ui.offMode === 'zero' && <span className="badge warn" data-testid="off-zero-note">OFF 모서리가 설계 위치로 고정되어 실제 형상과 다를 수 있음</span>}
                   {offCorner && ui.offMode === 'raw' && <span className="badge warn" data-testid="off-raw-note">OFF 모서리 = DB 값 그대로(쓰레기값, 실척)</span>}
                   <AnalysisBadges screen="bar" off={hasOff} />
@@ -474,9 +474,9 @@ export default function BarView() {
   );
 }
 
-/** Camera lines of the 5 · 6 camera middle points (D2 2.9): design position + X · d per layer (µm); 실제 좌표 adds the
+/** Camera lines of the 5 · 6 camera middle points (D2 2.9): design position + X · d per layer (µm); 보정값 adds the
  *  point's Datum. A camera OFF for the bar follows the OFF display: 추정 = the layer affine t + E·p, 0,0 = the design
- *  position, 실제값 = the DB values at true scale. */
+ *  position, 측정값 = the DB values at true scale. */
 function middlePoints(detail: BarDetail, X: number, off: OffMode, abs: boolean): Partial<Record<CamPos, Pt[]>> {
   const out: Partial<Record<CamPos, Pt[]>> = {};
   const L = detail.layers;

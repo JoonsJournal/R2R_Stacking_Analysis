@@ -10,15 +10,15 @@ const o = { ma: false, win: 3, overlay: false, color: '#c', dark: '#d' };
 const lines = (c: ReturnType<typeof tColumn>) => c.series.filter((s) => s.kind === 'line' || s.kind === 'dot').length;
 
 describe('t(z) columns follow the coordinate mode', () => {
-  it('Datum 상대좌표: the relative values, no actual line', () => {
+  it('Datum 상대값: the relative values, no actual line', () => {
     const c = tColumn('rel', 't_x (MD)', rel, act, z, zo, o);
     expect(c.value(2)).toBe(0.3);
     expect(c.actualLines).toBe(0);
     expect(lines(c)).toBe(0);
   });
-  it('실제 좌표: actual points (no line through both parities), fit moved per parity onto them; MA = odd + even lines', () => {
+  it('보정값: actual points (no line through both parities), fit moved per parity onto them; MA = odd + even lines', () => {
     const c = tColumn('abs', 't_x (MD)', rel, act, z, zo, o);
-    expect(c.title).toBe('t_x (MD) · 실제 좌표');
+    expect(c.title).toBe('t_x (MD) · 보정값');
     expect(c.value(1)).toBeCloseTo(1766.8);
     expect(c.actualLines).toBe(0);
     expect(c.series[0].kind).toBe('points');

@@ -1,18 +1,19 @@
 // ④ coordinate display modes (D2 2.3). Only how coordinates are shown changes; rotation, scale, shear
 // and every shape index are always computed from the Datum (actual coordinates carry the camera
 // alignment error, so they mean nothing by themselves).
-//   rel  (Datum 상대좌표, default): d = actual − Datum of the layer's parity
-//   abs  (실제 좌표): the FP value as in the DB / file (camera image centre, camera offset included)
+//   rel  (Datum 상대값, default): d = corrected − Datum of the layer's parity
+//   abs  (보정값): the FP value from the DB / file after the zigzag correction and cleaning (camera image centre,
+//        camera offset included) — RC5 3 names: 측정값 · 보정값 · Datum 상대값
 //   both (둘 다)
 import type { CamPoint, CamSeries } from '../api';
 import type { CoordMode } from '../store';
 import type { ParityOffset } from './geometry';
 import type { Pt } from './stats';
 
-export const COORD_MODES: [CoordMode, string, string][] = [
-  ['rel', 'Datum 상대좌표', 'd = 실제 좌표 − Datum(그 층 홀짝의 처음 20층 평균). 지수·회전·배율은 모드와 무관하게 항상 Datum 기준'],
-  ['abs', '실제 좌표', 'DB(또는 파일)의 FP 값 그대로 — 카메라 이미지 중심 기준, 카메라 설치 오프셋 포함. 지수·회전·배율은 모드와 무관하게 항상 Datum 기준'],
-  ['both', '둘 다', '실제 좌표·Datum·변위 d 를 모두 표시. 지수·회전·배율은 모드와 무관하게 항상 Datum 기준'],
+export const COORD_MODES: [CoordMode, string, string][] = [  // (RC5 3: in the order 보정값 · Datum 상대값; "둘 다" last)
+  ['abs', '보정값', '보정값 (Corrected) — 측정값에서 엇갈림 보정과 측정 의심 정리를 거친 값. 카메라 이미지 중심 기준, 카메라 설치 오프셋 포함. 지수·회전·배율은 모드와 무관하게 항상 Datum 기준'],
+  ['rel', 'Datum 상대값', 'Datum 상대값 (Datum-relative) — d = 보정값 − Datum(그 층 홀짝의 처음 20층 평균). 지수·회전·배율은 모드와 무관하게 항상 Datum 기준'],
+  ['both', '둘 다', '보정값 + Datum 상대값 — 보정값·Datum·변위 d 를 모두 표시. 지수·회전·배율은 모드와 무관하게 항상 Datum 기준'],
 ];
 
 export function parseCoord(s: string): CoordMode | null {
@@ -61,7 +62,7 @@ export function centreActual(c: CamSeries, n: number): { x: Float64Array; y: Flo
   return { x, y };
 }
 
-/** Datum of the four engine corners (TL, TR, BR, BL) per parity, for the 3D "실제 좌표" stack: corner =
+/** Datum of the four engine corners (TL, TR, BR, BL) per parity, for the 3D "보정값" stack: corner =
  *  design arm + Datum (true scale: odd / even stagger and camera offsets) + X · d. Null when a corner
  *  camera has no Datum (the bar is cut at the start); an OFF corner gets 0 (lib/camoff draws it). */
 export function cornerDatums(c: CamSeries): ParityOffset | null {

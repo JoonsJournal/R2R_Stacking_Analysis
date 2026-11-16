@@ -166,7 +166,7 @@ test('old links still open (view · off · mode · coord · xy)', async ({ page 
   await page.goto(`${BAR}?view=side&off=raw&mode=odd&coord=abs&xy=120&layer=59`);
   await expect(v3(page)).toHaveAttribute('data-az', '90'); // 측면 without az = the 90° step
   await expect(page.getByTestId('ab-parity')).toHaveText('홀수층만');
-  await expect(page.getByRole('group', { name: '좌표 표시' }).getByRole('button', { name: '실제 좌표' })).toHaveClass(/on/);
+  await expect(page.getByRole('group', { name: '좌표 표시' }).getByRole('button', { name: '보정값' })).toHaveClass(/on/);
   await expect(page.getByTestId('scale-badge')).toContainText('편차 확대 ×120'); // old links keep their number
   await expect(page).toHaveURL(/off=raw/);
   await expect(page).toHaveURL(/parity=odd/);

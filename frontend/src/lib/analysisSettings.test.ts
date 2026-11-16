@@ -24,7 +24,7 @@ describe('badges from the settings (D5)', () => {
   it('Datum N=20 always, the rest only when set and where they act', () => {
     expect(badges('timeline', st).map((b) => b.text)).toEqual(['Datum N=20']);
     expect(badges('bar', { ...st, parity: 'odd', coord: 'abs', offMode: 'zero', rangeMode: 'fixed' }, { off: true }).map((b) => b.text))
-      .toEqual(['Datum N=20', '홀수층만', '실제 좌표', 'OFF 0,0', '색 범위 고정']);
+      .toEqual(['Datum N=20', '홀수층만', '보정값', 'OFF 0,0', '색 범위 고정']);
     expect(badges('matrix', { ...st, parity: 'odd' }).map((b) => b.key)).toEqual(['datum']); // the matrix has no parity view
     expect(badges('bar', { ...st, offMode: 'zero' }).map((b) => b.key)).toEqual(['datum']); // no OFF camera on this bar
   });

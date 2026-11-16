@@ -33,10 +33,10 @@ test('② → ③ → ④ → ③: badges, parity, coordinates and colour range 
   const bar = page.getByTestId('bar-page');
   await expect(bar.getByTestId('ab-datum')).toHaveText('Datum N=20');
   await expect(bar.getByTestId('ab-parity')).toHaveText('홀수층만');
-  await expect(bar.getByTestId('ab-coord')).toHaveText('실제 좌표');
+  await expect(bar.getByTestId('ab-coord')).toHaveText('보정값');
   await expect(bar.getByTestId('ab-range')).toHaveText('색 범위 고정');
   await expect(page.getByTestId('parity-select').getByRole('button', { name: '홀수층' })).toHaveClass(/on/);
-  await expect(page.getByRole('group', { name: '좌표 표시' }).getByRole('button', { name: '실제 좌표' })).toHaveClass(/on/);
+  await expect(page.getByRole('group', { name: '좌표 표시' }).getByRole('button', { name: '보정값' })).toHaveClass(/on/);
   await expect(page.locator('#bar-range')).toHaveValue('fixed');
   // ④ → ③
   await page.getByRole('button', { name: '③ 롤 보기로' }).click();

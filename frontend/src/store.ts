@@ -70,7 +70,7 @@ interface UIState {
   hiddenDash: boolean; // camera line parts hidden behind the layers drawn dashed
   rangeMode: RangeMode; // ② ③ ④ colour range: auto | fixed (display table) | all (③ matrix)
   coord: CoordMode; // ④ coordinate display
-  offMode: OffMode; // ④ camera OFF for the bar drawn: 추정 | 0,0 | 실제값 (lib/camoff)
+  offMode: OffMode; // ④ camera OFF for the bar drawn: 추정 | 0,0 | 측정값 (lib/camoff)
   gfx: GfxMode; // ④ 3D quality: auto (light on a software renderer) | 고화질 | 경량 — this browser (lib/gpu)
   layerColor: LayerColor;
   layerRange: [number, number]; // inclusive layer indices into the bar arrays (0-based), range mode

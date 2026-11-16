@@ -8,7 +8,8 @@ average's mean), a zoomed window `x0-x1` asked again at full detail.
   series    per camera × axis: the values (actual · raw · rel), the moving average per bar and parity (never across a
             bar), the Datum of each bar (odd, even, ± SD of its layers 1…20), the slope inside each bar (µm/100층) and
             its spread (SD)
-  layer_of  per column: the bar (index) and its layer number
+  layer_of  per column: the bar (index) and its layer number; `corrected` where the 보정값 differs from the 측정값
+            (any camera — RC5 3: the [보정값] button says "측정값과 같음" or "보정 n층", per bar `n_corrected`)
 """
 
 from __future__ import annotations
@@ -94,9 +95,11 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
     out_series = [cut(s0, {"cam": s0["cam"], "axis": s0["axis"], "datum": s0["datum"], "slope": s0["slope"]}) for s0 in a["series"]]
     comps = [cut(s0, {"key": s0["key"], "name": s0["name"], "unit": "µm"}) for s0 in a["components"]]
     cb, cl, co = a["cols_bar"][lo:hi], a["cols_layer"][lo:hi], a["cols_odd"][lo:hi]
+    cc = list(a.get("cols_corr", [False] * len(a["cols_bar"]))[lo:hi])
     g = np.asarray(a["cols_grade"][lo:hi], float)
     if step > 1:
         cb, cl, co = cb[::step], cl[::step], co[::step]
+        cc = [any(cc[i:i + step]) for i in range(0, len(cc), step)]  # a thinned column: corrected when any of its layers is
         nb = int(np.ceil(len(g) / step))  # a thinned column shows its worst layer grade
         gg = np.concatenate([g, np.full(nb * step - len(g), np.nan)]).reshape(nb, step)
         with np.errstate(all="ignore"), warnings.catch_warnings():
@@ -106,7 +109,7 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
     return {"equip_id": eq, "product": product, "rolls": rolls, "value": value, "ng": ng, "layers": layers, "ma": ma,
             "x": total, "window": [lo, hi], "step": step, "bars": bars, "hidden_ng": a["hidden_ng"], "missing_range": a["missing"],
             "series": out_series, "components": comps,
-            "layer_of": {"bar": cb, "layer": cl, "odd": co, "grade": [None if not np.isfinite(x) else int(x) for x in g]}}
+            "layer_of": {"bar": cb, "layer": cl, "odd": co, "grade": [None if not np.isfinite(x) else int(x) for x in g], "corrected": cc}}
 
 
 def _grades(lay: dict, n: int) -> np.ndarray:
@@ -151,7 +154,7 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
     first = bf.groupby(bf["roll_id"].astype(str))["start_time"].min()  # the rolls joined in the order they ran
     roll_order = {r: i for i, r in enumerate(sorted(rolls, key=lambda r: (str(first.get(r, "")), r)))}
     bf = bf.assign(_ro=bf["roll_id"].astype(str).map(roll_order)).sort_values(["_ro", "start_time"])
-    bars, cols_bar, cols_layer, cols_odd, cols_grade = [], [], [], [], []
+    bars, cols_bar, cols_layer, cols_odd, cols_grade, cols_corr = [], [], [], [], [], []
     comp: dict[str, list] = {k: [] for k, _ in COMPONENTS}
     comp_ma: dict[str, list] = {k: [] for k, _ in COMPONENTS}
     vals: dict[tuple[str, str], list] = {}  # chunks of columns (numpy), joined at the end
@@ -181,16 +184,19 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
         raw, d = np.asarray(c["actual"], float), np.asarray(c["d"], float)
         dat = np.where(odd[:, None, None], np.asarray(c["datum_odd"], float)[None], np.asarray(c["datum_even"], float)[None])
         series = {"raw": raw, "actual": dat + d, "rel": d}[value]
+        with np.errstate(invalid="ignore"):
+            corr = np.any(np.abs(raw - (dat + d)) > 1e-6, axis=(1, 2))  # (the same test as fp-series' flag 1)
         n = int(keep.sum())
         bars.append({"uid": r.uid, "label": str(r.label), "roll_id": str(r.roll_id), "i0": pos, "i1": pos + n, "ng": bool(is_ng),
                      "restart": bool(int(getattr(r, "n_segments", 1) or 1) > 1), "n_layers": int(len(z)),
                      "gap_before_min": round(gap, 1) if gap is not None and gap >= PAUSE_MIN else None,
                      "t0": st.isoformat() if pd.notna(st) else None, "t1": en.isoformat() if pd.notna(en) else None,
-                     "l0": int(z[keep][0]), "l1": int(z[keep][-1])})
+                     "l0": int(z[keep][0]), "l1": int(z[keep][-1]), "n_corrected": int(corr[keep].sum())})
         bi = len(bars) - 1
         cols_bar += [bi] * n
         cols_layer += [int(k) for k in z[keep]]
         cols_odd += [bool(o) for o in odd[keep]]
+        cols_corr += [bool(x) for x in corr[keep]]
         lay = store.layers.get(r.uid) or {}
         gr = _grades(lay, len(z))
         cols_grade.append(gr[keep])
@@ -233,7 +239,7 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
     series = [{"cam": ch, "axis": ax, "v": np.concatenate(vals[(ch, ax)]).astype(float), "m": np.concatenate(ma_v[(ch, ax)]).astype(float),
                "datum": datum.get((ch, ax), []), "slope": slope.get((ch, ax), [])} for (ch, ax) in sorted(vals, key=lambda k: (num(k[0]), k[1]))]
     return {"x": pos, "bars": bars, "hidden_ng": hidden_ng, "missing": missing, "series": series,
-            "cols_bar": cols_bar, "cols_layer": cols_layer, "cols_odd": cols_odd,
+            "cols_bar": cols_bar, "cols_layer": cols_layer, "cols_odd": cols_odd, "cols_corr": cols_corr,
             "cols_grade": np.concatenate(cols_grade) if cols_grade else np.zeros(0),
             "components": [{"key": k, "name": nm, "v": np.concatenate(comp[k]) if comp[k] else np.zeros(0),
                             "m": np.concatenate(comp_ma[k]) if comp_ma[k] else np.zeros(0)} for k, nm in COMPONENTS]}

@@ -90,6 +90,12 @@ export function FpDock({ detail }: { detail: BarDetail }) {
   );
 }
 
+/** RC5 3 on the [보정값] button: "측정값과 같음" or "보정 n층" (layers where cleaning changed the value). */
+export function CorrNote({ n }: { n: number | null }) {
+  if (n == null) return null;
+  return <small className="corr-note" data-testid="corr-note" data-n={n}>{n ? ` · 보정 ${n}층` : ' · 측정값과 같음'}</small>;
+}
+
 const FP_MA = 21; // the window's moving average when ④'s is off (layers)
 
 export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWin; detail: BarDetail; n: number; docked?: { w: number; h: number }; here?: 'float' | 'dock' | 'detach' }) {
@@ -260,7 +266,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
         <button type="button" className="btn sm" aria-label="창 닫기" data-testid="fp-close"
           onPointerDown={(e) => e.stopPropagation()} onClick={() => closeFp(win.cam, win.pin?.uid ?? null)}>✕</button>
       </div>
-      <ChartTools name="fp" compact value={{ cur: kind, set: setKind }} tool={tool} setTool={setTool}
+      <ChartTools name="fp" compact value={{ cur: kind, set: setKind, note: { actual: <CorrNote n={cam ? cam.flag.filter((f) => f === 1).length : null} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => onRange(null)} onValueFit={() => setFit((n) => n + 1)}
         place={{ cur: place, set: (p) => (here === 'detach' ? backFromDetached(p) : setFpPlace(p)) }} png={exportPng} xlsx={api.fpXlsxUrl(uid)}
         show={<>
@@ -298,7 +304,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
               parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={maOn ? ui.ma || FP_MA : null}
               onPick={pick} onRange={onRange} width={cw} height={ch} info={info(axis)} xSpan={xSpan} mark={ui.fpMark} zero={value === 'rel' || value === 'both'}
               tool={tool} setTool={setTool} fit={fit} autoFit={autoFit} span={span} onSpan={(a, b) => setSpan([a, b])}
-              onOpenSpan={(a, b) => onRange([a, b])} onClear={() => setSpan(null)} />
+              onOpenSpan={(a, b) => onRange([a, b])} onClear={() => setSpan(null)} corrected={cam.flag.map((f) => f === 1)} />
           ))}
         </div>
       )}

@@ -60,6 +60,8 @@
 | 테스트 | `profileSeries.test.ts` · `analysisSettings.test.ts` · `camoff.test.ts` | 화면 문구 기대값 |
 | 문서 | `docs/GLOSSARY.md` · `docs/D2_shape_index_spec.md` · `docs/indicators/01_coordinates_datum_layer.md` · `CHANGELOG.md` | 원값 · 실제 좌표 · 실제값 · Datum 상대 |
 
+**고친 뒤 (묶음 2):** 위 모두 측정값 · 보정값 · Datum 상대값으로. 화면·내보내기의 옛 이름 0건 — `backend/tests/test_terms.py` 가 `frontend/src`·`backend/app` 전체를 검사. API 값 `raw`·`actual`·`rel` 은 그대로. ④ 좌표 선택은 [보정값 | Datum 상대값 | 둘 다](둘 다 툴팁 "보정값 + Datum 상대값"), 층 상세 카메라 표 머리는 저장값이 측정값이면 "측정값 (x, y)". [보정값] 버튼에 "측정값과 같음" / "보정 n층", 차트에 보정된 층 표시(주황 눈금). ③ 층 히트맵의 가공 없는 값 "원값" 은 측정값이 아니므로 "그대로" 로(RC5_UI_REVIEW 4).
+
 ## ④ 엔진 키
 
 | 항목 | 내용 |

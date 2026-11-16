@@ -467,6 +467,7 @@ export interface FpSeries { value: string; layers: number[]; parity: number[]; t
 export interface FpRunBar {
   uid: string; label: string; roll_id: string; i0: number; i1: number; ng: boolean; restart: boolean; n_layers: number; gap_before_min: number | null;
   t0?: string | null; t1?: string | null; l0?: number; l1?: number; // R14 the bar's times, its first / last layer shown
+  n_corrected?: number; // RC5 3: its shown layers whose 보정값 differs from the 측정값
   limits?: { x: Record<string, number> | null; y: Record<string, number> | null } | null; // R14 limits=1: allowed displacement per grade
 }
 /** R14 a layer component on the run's columns (이동 MD · CD, 간격, 회전; µm). */
@@ -487,7 +488,7 @@ export interface FpRunSeries {
 export interface FpRun {
   equip_id: string; product: string; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number;
   x: number; window: [number, number]; step: number; bars: FpRunBar[]; hidden_ng: number; missing_range: number;
-  series: FpRunSeries[]; components?: FpRunComponent[]; layer_of: { bar: number[]; layer: number[]; odd: boolean[]; grade?: (number | null)[] };
+  series: FpRunSeries[]; components?: FpRunComponent[]; layer_of: { bar: number[]; layer: number[]; odd: boolean[]; grade?: (number | null)[]; corrected?: boolean[] }; // RC5 3
 }
 /** PLAN B5: a decisive layer (GET /bars/u/{uid}/decisive). */
 export interface DecisiveLayer { layer: number; kind: 'overlap' | 'margin' | 'tilt' | 'bow'; side?: string; drop_pp?: number; final?: boolean; influence?: number }

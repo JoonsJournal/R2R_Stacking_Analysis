@@ -463,7 +463,7 @@ def bar_fp_xlsx(uid: str):
     rel = fpseries.fp_series(uid, "rel", store.key)
     if raw is None:
         raise HTTPException(404, f"bar {uid} has no camera rows")
-    head = ["층", "시각", "홀짝", "등급", "카메라", "DB 원값 X", "DB 원값 Y", "실제 X", "실제 Y", "Datum 상대 X", "Datum 상대 Y", "표시"]
+    head = ["층", "시각", "홀짝", "등급", "카메라", "측정값 X", "측정값 Y", "보정값 X", "보정값 Y", "Datum 상대값 X", "Datum 상대값 Y", "표시"]  # RC5 3 names
     rows = []
     for j, c in enumerate(raw["cams"]):
         r2 = rel["cams"][j]
@@ -737,7 +737,8 @@ def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "a
     cams = sorted({s["cam"] for s in r["series"]}, key=[s["cam"] for s in r["series"]].index)
     by = {(s["cam"], s["axis"]): s for s in r["series"]}
     lo = r["layer_of"]
-    head = ["롤", "bar", "층", "홀짝", "NG", "카메라", "X", "Y", "X 이동평균", "Y 이동평균"]
+    kind = {"raw": "측정값", "actual": "보정값", "rel": "Datum 상대값"}[value]  # RC5 3: the value kind named in the columns
+    head = ["롤", "bar", "층", "홀짝", "NG", "카메라", f"X {kind}", f"Y {kind}", f"X {kind} 이동평균", f"Y {kind} 이동평균"]
     rows = []
     for i in range(len(lo["bar"])):
         b = r["bars"][lo["bar"][i]]

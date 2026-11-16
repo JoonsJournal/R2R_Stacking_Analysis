@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type FpRun, type FpRunCams, type FpRunSeries } from '../../api';
 import { ChartHint, ChartTools } from '../../components/ChartTools';
+import { CorrNote } from '../bar/FpWindow';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { barHref, fmt, rollCode } from '../../lib/format';
@@ -228,7 +229,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
   return (
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
       data-tool={tool}>
-      <ChartTools name="fprun" value={{ cur: value, set: setValue }} tool={tool} setTool={setTool}
+      <ChartTools name="fprun" value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => setZoom(null)} onValueFit={() => setFit((n) => n + 1)} show={showMenu}
         place={{ cur: 'dock', set: () => {}, allowed: ['dock'] }}
         png={() => exportPng(box.current, eq)} xlsx={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma })}>
@@ -507,6 +508,8 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, setHoverCol, sel, sum
     if (sel) sh(sel.a, sel.b, 'rgba(31,95,191,0.12)');
     if (drag && drag.mode !== 'pan') sh(Math.min(drag.a, drag.b), Math.max(drag.a, drag.b), dragFill(drag));
     if (pointCol != null) { ctx.fillStyle = '#1F5FBF'; for (let y = 0; y < H; y += 6) ctx.fillRect(xs(pointCol), y, 1.5, 3); } // the chosen point
+    const corr = d.layer_of.corrected; // RC5 3: the columns whose 보정값 differs from the 측정값 — an orange tick at the bottom
+    if (corr) { ctx.fillStyle = '#B45309'; corr.forEach((c, k) => { if (c) ctx.fillRect(xs(colOf(k)) - 0.5, H - 5, 2, 5); }); }
     if (hoverCol != null) { ctx.fillStyle = '#1C1F24'; ctx.fillRect(xs(hoverCol), 0, 1, H); }
     // R10 the per-bar summary rows: slope (µm/100층, sign colours) · Datum against the run's median · spread (SD)
     if (summary) {

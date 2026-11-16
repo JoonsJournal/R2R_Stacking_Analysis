@@ -1,16 +1,16 @@
-// ④ display of a camera OFF for the whole bar (D2 2.5): [추정 (default) | 0,0 | 실제값]. Only the
+// ④ display of a camera OFF for the whole bar (D2 2.5): [추정 (default) | 0,0 | 측정값]. Only the
 // drawing changes — the indices, the Datum and the margin rates always leave the OFF camera out.
 //   est  (추정): 3D corner = the affine estimate from the other cameras (the engine's), layer detail = a
 //               faint ✕ at the camera's Datum point
 //   zero (0,0) : 3D and layer detail at displacement (0, 0) = the design position, faint
-//   raw  (실제값): the DB value (junk while off) as it is, grey ✕ "FPn OFF"
+//   raw  (측정값): the DB value (junk while off) as it is, grey ✕ "FPn OFF"
 import type { CamSeries, LayerSeries, Nominal } from '../api';
 import { CORNERS } from './geometry';
 
 export type OffMode = 'est' | 'zero' | 'raw';
-export const OFF_MODES: [OffMode, string][] = [['est', '추정'], ['zero', '0,0'], ['raw', '실제값']];
+export const OFF_MODES: [OffMode, string][] = [['est', '추정'], ['zero', '0,0'], ['raw', '측정값']];
 export const OFF_TIP = 'OFF 카메라(bar 전체 ENABLE = 0)를 그리는 방법만 바꾼다 — 지수·Datum·마진율 계산은 세 모드 모두 OFF 채널을 뺀다. '
-  + '추정 = 나머지 카메라로 추정한 위치(3D), 0,0 = 설계 위치에 고정, 실제값 = DB 값(OFF 중 쓰레기값) 그대로';
+  + '추정 = 나머지 카메라로 추정한 위치(3D), 0,0 = 설계 위치에 고정, 측정값 = DB 값(OFF 중 쓰레기값) 그대로';
 
 export function parseOff(s: string): OffMode | null {
   return s === 'est' || s === 'zero' || s === 'raw' ? s : null;

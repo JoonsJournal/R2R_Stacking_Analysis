@@ -347,7 +347,7 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
           const out = half ? outside([dx, dy], half) : false;
           const act = cp && cp.x[k] != null && cp.y[k] != null ? [cp.x[k]!, cp.y[k]!] as Pt : null;
           const dat = cp ? (isOdd(L, k) ? cp.datum_odd : cp.datum_even) : null;
-          const tip = [`${m.label}`, act ? `실제 (${fmt(act[0], 1)}, ${fmt(act[1], 1)}) µm` : null,
+          const tip = [`${m.label}`, act ? `보정값 (${fmt(act[0], 1)}, ${fmt(act[1], 1)}) µm` : null,
             dat && dat[0] != null ? `Datum (${fmt(dat[0], 1)}, ${fmt(dat[1], 1)}) µm` : null, `d (${fmt(dx, 2)}, ${fmt(dy, 2)}) µm`,
             lp != null || wp != null ? `우리 L ${fmt(lp, 2)} % · W ${fmt(wp, 2)} %` : null,
             j >= 0 ? `DB L ${fmt(mg!.l_db[k]?.[j] ?? null, 2)} % · W ${fmt(mg!.w_db[k]?.[j] ?? null, 2)} %` : null,
@@ -364,7 +364,7 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
               <line x1={x} y1={y} x2={ex} y2={ey} stroke={m.color} strokeWidth={2} />
               <circle cx={ex} cy={ey} r={half ? 2.5 : 4} fill={m.color} />
               <text x={lx} y={ly} fontSize={10} textAnchor={anchor} fill="#5B6470" data-testid="fp-label">
-                {m.label} {coord === 'abs' && act ? `실제 (${fmt(act[0], 1)}, ${fmt(act[1], 1)})` : `(${fmt(dx, 1)}, ${fmt(dy, 1)})`}
+                {m.label} {coord === 'abs' && act ? `보정값 (${fmt(act[0], 1)}, ${fmt(act[1], 1)})` : `(${fmt(dx, 1)}, ${fmt(dy, 1)})`}
               </text>
               {half && (lp != null || wp != null) && (
                 <text x={lx} y={ly + (y < 0 ? -11 : 11)} fontSize={9} textAnchor={anchor} fill="#1C1F24" data-testid="box-label">
@@ -425,7 +425,7 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
                 <title>{`${name} OFF — DB 값 그대로 (${fmt(raw[0], 1)}, ${fmt(raw[1], 1)}) µm. 계산(지수·Datum·마진율)에서는 제외`}</title>
                 <line x1={x} y1={y} x2={x + ex} y2={y + ey} stroke="#9AA3AF" strokeWidth={1.5} strokeDasharray="3 2" />
                 {cross(x + ex, y + ey, 1)}
-                <text x={Math.max(-95, Math.min(95, x))} y={y + 16} fontSize={9} textAnchor="middle" fill="#6B7280">{p.channel} OFF 실제 ({fmt(raw[0], 0)}, {fmt(raw[1], 0)}){clipped ? ' · 축척 밖' : ''}</text>
+                <text x={Math.max(-95, Math.min(95, x))} y={y + 16} fontSize={9} textAnchor="middle" fill="#6B7280">{p.channel} OFF 측정값 ({fmt(raw[0], 0)}, {fmt(raw[1], 0)}){clipped ? ' · 축척 밖' : ''}</text>
               </g>
             );
           }
@@ -466,7 +466,7 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
 
 const xy = (p: [number, number] | null, dg = 1) => (p ? `${fmt(p[0], dg)}, ${fmt(p[1], dg)}` : '—');
 
-/** Per camera of layer k: [실제 (x, y) | Datum (x̄, ȳ) | 변위 d] (the coordinate mode's columns bold)
+/** Per camera of layer k: [보정값 (x, y) | Datum (x̄, ȳ) | 변위 d] (the coordinate mode's columns bold)
  *  and, for DB bars, L / W margin rates — the DB's, ours (from d, the current N) and the difference. */
 function CamTable({ cams, mg, k, odd }: { cams: CamSeries; mg: MarginSeries | null; k: number; odd: boolean }) {
   const coord = useUI((s) => s.coord);
@@ -480,7 +480,7 @@ function CamTable({ cams, mg, k, odd }: { cams: CamSeries; mg: MarginSeries | nu
       <table className="cam-tbl" data-testid="cam-table">
         <thead>
           <tr>
-            <th>점</th><th className={cls(strong.actual)} title={cams.fp_raw ? '실제 = DB·파일 값 그대로' : undefined}>실제 (x, y)</th><th className={cls(strong.datum)}>Datum (x̄, ȳ)</th>
+            <th>점</th><th className={cls(strong.actual)} title={cams.fp_raw ? '측정값 = DB·파일 값 그대로' : '보정값 = 측정값에서 엇갈림 보정과 측정 의심 정리를 거친 값'}>{cams.fp_raw ? '측정값' : '보정값'} (x, y)</th><th className={cls(strong.datum)}>Datum (x̄, ȳ)</th>
             <th className={cls(strong.d)}>d (dx, dy)</th>
             {margin && <><th>L DB</th><th>L 우리</th><th>W DB</th><th>W 우리</th><th>차이</th></>}
           </tr>

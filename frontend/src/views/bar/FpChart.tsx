@@ -32,7 +32,7 @@ function ma(z: number[], v: (number | null)[], keep: boolean[], w: number): (num
 }
 
 export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, selected, range, maWin, onPick, onRange, width, height, info, testid, dashEven = false, onTitle, xSpan, mark = 'line', zero = false,
-  tool = 'pan', setTool = () => {}, fit = 0, autoFit = true, span = null, onSpan, onOpenSpan, onClear }: {
+  tool = 'pan', setTool = () => {}, fit = 0, autoFit = true, span = null, onSpan, onOpenSpan, onClear, corrected }: {
   title: string; z: number[]; odd: boolean[]; tracks: FpTrack[]; datum: { odd: number | null; even: number | null } | null;
   limits: FpLimits | null; parity: Parity; ghost: boolean; selected: number | null; range: [number, number];
   maWin: number | null; onPick: (layer: number) => void; onRange: (r: [number, number] | null) => void;
@@ -46,6 +46,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   fit?: number; autoFit?: boolean; // [값 맞춤] (a bump) and the automatic fit when the layer range changes
   span?: [number, number] | null; // [구간 선택]: the chosen layers, shaded
   onSpan?: (a: number, b: number) => void; onOpenSpan?: (a: number, b: number) => void; onClear?: () => void;
+  corrected?: boolean[]; // RC5 3: the layers whose 보정값 differs from the 측정값 (an orange tick by the layer axis)
 }) {
   const svg = useRef<SVGSVGElement | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -72,7 +73,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
     return [lo - pad, hi + pad];
   }, [tracks, limits, datum, r0, r1, xSpan, vz]); // eslint-disable-line react-hooks/exhaustive-deps
   const xs = (v: number) => PAD.l + ((v - x0) / (x1 - x0)) * iw;
-  // W4 "둘 다": the actual coordinate on its own axis (top), the Datum displacement on the main one (bottom)
+  // W4 "둘 다": the 보정값 on its own axis (top), the Datum displacement on the main one (bottom)
   const alt = tracks.find((t) => t.alt);
   const [a0, a1] = useMemo(() => {
     let lo = Infinity, hi = -Infinity;
@@ -177,10 +178,12 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         {span && <rect data-testid="fp-span" x={PAD.l} width={iw} y={ys(Math.max(span[0], span[1]))} height={Math.abs(ys(span[0]) - ys(span[1]))} fill="rgba(31,95,191,.12)" />}
         {drag && drag.mode !== 'pan' && <rect x={PAD.l} width={iw} y={Math.min(ys(drag.a), ys(drag.b))} height={Math.abs(ys(drag.a) - ys(drag.b))}
           fill={drag.mode === 'zoom' ? 'rgba(122,79,208,.12)' : drag.mode === 'bar' ? 'rgba(46,125,50,.12)' : 'rgba(31,95,191,.1)'} />}
+        {corrected && <g data-testid="fp-corrected" data-n={corrected.filter(Boolean).length}>{z.map((layer, i) => (corrected[i] && shown(i)
+          ? <rect key={i} x={PAD.l} y={ys(layer) - 1} width={5} height={2} fill="#B45309"><title>{`${layer}층: 보정값 ≠ 측정값`}</title></rect> : null))}</g>}
         <line x1={PAD.l} x2={PAD.l + iw} y1={PAD.t + ih} y2={PAD.t + ih} stroke="#C9CED6" />
         <text x={PAD.l} y={H - 6} fontSize={9} fill="#5B6470">{x0.toFixed(1)}</text>
         <text x={PAD.l + iw} y={H - 6} fontSize={9} fill="#5B6470" textAnchor="end">{x1.toFixed(1)} µm</text>
-        {alt && <text x={PAD.l + iw} y={12} fontSize={9} fill="#8A93A0" textAnchor="end" data-testid="fp-alt-axis">실제 {a0.toFixed(0)}…{a1.toFixed(0)} µm (옅은 선)</text>}
+        {alt && <text x={PAD.l + iw} y={12} fontSize={9} fill="#8A93A0" textAnchor="end" data-testid="fp-alt-axis">보정값 {a0.toFixed(0)}…{a1.toFixed(0)} µm (옅은 선)</text>}
       </svg>
       {hover != null && <div className="fp-tip small" data-testid="fp-tip">{info(hover)}</div>}
     </div>

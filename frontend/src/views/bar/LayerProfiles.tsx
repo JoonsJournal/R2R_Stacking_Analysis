@@ -3,7 +3,7 @@
 // share y: t_x (MD) | t_y (CD) | spacing change Δx·Δy·Δ̄ + quadratic fit | rotation displacement + linear fit
 // | (DB bars, PLAN A1·A2) margin rate: MARGIN, each camera's min(L%, W%), the grade band, grade drops.
 // ● odd ○ even layers, dashed fits, optional N-layer moving average (view setting ma); k and hover lines in all.
-// Coordinate display (lib/coords): 실제 좌표 draws t_x / t_y as the centre of the used cameras in actual
+// Coordinate display (lib/coords): 보정값 draws t_x / t_y as the centre of the used cameras in actual
 // coordinates; 둘 다 lays that over the relative trajectory as a faint line on its own scale.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BarSegments, BarDetail } from '../../api';
@@ -74,7 +74,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   // parity view: points, fits and moving averages of that parity only (the fits as the cards)
   const keep = shown;
   const act = useMemo(() => (detail.cams && coord !== 'rel' ? centreActual(detail.cams, n) : null), [detail.cams, coord, n]);
-  // 둘 다: [실제 좌표 겹치기] (off by default, this browser)
+  // 둘 다: [보정값 겹치기] (off by default, this browser)
   const [absTrace, setAbsTrace] = useState(() => stored('ui.absTrace') === '1');
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 480, h: 400 });
@@ -208,7 +208,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
         {act && coord === 'both' && (
           <label className="small row" style={{ gap: 4 }} title="쓰는 카메라 실제 값 평균을 옅은 선(홀수 실선 · 짝수 점선, 자기 축)으로 겹침">
             <input type="checkbox" data-testid="abs-trace" checked={absTrace}
-              onChange={(e) => { setAbsTrace(e.target.checked); store('ui.absTrace', e.target.checked ? '1' : '0'); }} /> 실제 좌표 겹치기
+              onChange={(e) => { setAbsTrace(e.target.checked); store('ui.absTrace', e.target.checked ? '1' : '0'); }} /> 보정값 겹치기
           </label>
         )}
         {/* 둘 다 + overlay: the overlay legend first (the line is clipped at the column width) */}
@@ -345,7 +345,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
     <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined} data-seg-lines={c.segLines ? 1 : undefined} data-back-line={c.backLine ? 1 : undefined} data-chosen-seg={c.chosen ? 1 : undefined}
       data-marks={c.marks ? c.marks.map((m) => `${L.layer_idx[m.i]}${m.label}`).join(',') : undefined}>
       <div className="lp-head" style={{ height: head }}>
-        <b className="lp-title" data-testid="profile-title" title={`${c.title}${c.sub ? ' · Datum 기준' : ''} — ${c.key === 'tx' || c.key === 'ty' ? (c.title.includes('실제') ? ABS_TITLE : 'Datum 상대좌표') : DATUM_ONLY}`}>{SHORT[c.key] ?? c.title}</b>
+        <b className="lp-title" data-testid="profile-title" title={`${c.title}${c.sub ? ' · Datum 기준' : ''} — ${c.key === 'tx' || c.key === 'ty' ? (c.title.includes('보정값') ? ABS_TITLE : 'Datum 상대값') : DATUM_ONLY}`}>{SHORT[c.key] ?? c.title}</b>
         {c.sub ? <span className="muted small" data-testid="profile-sub" title={DATUM_ONLY}> · Datum</span> : SHORT[c.key] ? null : <span className="muted"> {c.unit}</span>}
         {c.ownNote && <span className="muted small"> · {c.ownNote}</span>}
         <div className="small" style={{ color: show === k ? '#174A97' : '#1C1F24' }}>{show != null && show < n ? `${L.layer_idx[show]}층 ${c.at(show)}` : ' '}</div>

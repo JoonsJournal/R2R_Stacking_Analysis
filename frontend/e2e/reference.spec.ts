@@ -30,7 +30,7 @@ test('the selector holds the Datum N=20 chip and no N input; ?n= and rc3 referen
   await page.goto(`${BAR}?n=40`);
   const sel = page.getByTestId('ref-select');
   await expect(page.getByTestId('bar-3d').getByTestId('ab-datum')).toHaveText('Datum N=20'); // the 3D badge (no chip on the bar)
-  await expect(sel.getByRole('button')).toHaveText(['Datum 상대좌표', '실제 좌표', '둘 다']);
+  await expect(sel.getByRole('button')).toHaveText(['보정값', 'Datum 상대값', '둘 다']);
   await expect(sel.locator('input')).toHaveCount(0);
   await expect(page.getByLabel('Datum N층')).toHaveCount(0);
   await expect(page.getByTestId('cards-ref')).toHaveText(D20);

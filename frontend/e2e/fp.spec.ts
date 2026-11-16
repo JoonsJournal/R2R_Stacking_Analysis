@@ -1,7 +1,7 @@
 // W FP 차트 창 · FP 전체 탭 (PLAN bar 3장): opened by a camera chip's chart icon, a camera name of the layer detail and
 // [3D 표시 ▾] (모두 열기 / 모두 닫기 / 정렬); moved, sized (≥ 280 × 220), brought to the front, closed by ✕ and Esc;
 // its place kept after a reload; 📌 keeps it on its bar when ④ moves on; the two charts with the odd / even lines; a
-// click selects the layer (shared, both ways); the value kind (DB 원값); the All FP tab (overlay / split, a title
+// click selects the layer (shared, both ways); the value kind (측정값); the All FP tab (overlay / split, a title
 // opens the window); PNG / xlsx export controls. The values: backend test_decisive (fp-series, xlsx) and
 // test_consistency (limits, raw on DB bars). File fixture bar.
 import { expect, test } from '@playwright/test';
