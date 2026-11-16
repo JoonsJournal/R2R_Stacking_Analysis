@@ -1,0 +1,35 @@
+// RC5 2.6 ③ FP 연속 차트 in its own browser window (/roll-fp): the rolls ③ shows (followed unless 📌), the chosen bar
+// given back to ③, the parity · zoom · bar width · mouse position kept the same both ways (lib/fprunWindow). Its head:
+// 📌 · [▢ 떠 있는 창으로] · [▤ ③ 에 붙이기] (this window closes).
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { backFromFprunDetached, pickFromDetached, startFprunSync } from '../../lib/fprunWindow';
+import { useUI } from '../../store';
+import { RollFpRun } from './RollFpRun';
+
+export default function FprunDetached() {
+  const [sp] = useSearchParams();
+  const ctx = useUI((s) => s.fprunCtx);
+  const [pin, setPin] = useState(false);
+  const pinned = useRef(false);
+  pinned.current = pin;
+  useEffect(() => {  // the first context from the address, then ③'s
+    if (!useUI.getState().fprunCtx) useUI.getState().set({ fprunCtx: { eq: sp.get('eq') ?? '', product: sp.get('product'), rolls: (sp.get('rolls') ?? '').split(',').filter(Boolean),
+      sel: sp.get('sel'), dataset: sp.get('dataset') } });
+    document.title = 'FP 연속 차트';
+    return startFprunSync('detached', () => pinned.current);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!ctx?.eq) return <div className="empty">③ 롤 보기에서 FP 연속 차트를 [별도 창] 으로 여세요</div>;
+  return (
+    <div className="fprun-detached-page" data-testid="fprun-detached" data-rolls={ctx.rolls.join(',')} style={{ padding: 8 }}>
+      <div className="row small" style={{ gap: 6, marginBottom: 6 }}>
+        <b>FP 연속 차트 — {ctx.eq}</b><span className="muted">{ctx.rolls.join(' · ')} · ③ 와 연동 (롤·선택·홀짝·확대)</span>
+        <span style={{ marginLeft: 'auto' }} />
+        <button type="button" className={`btn sm${pin ? ' primary' : ''}`} data-testid="fprun-detached-pin" title="이 롤들에 고정 (③ 에서 롤을 바꿔도 남음)" onClick={() => setPin(!pin)}>📌</button>
+        <button type="button" className="btn sm" data-testid="fprun-back-float" onClick={() => backFromFprunDetached('float')}>▢ 떠 있는 창으로</button>
+        <button type="button" className="btn sm" data-testid="fprun-back-dock-w" onClick={() => backFromFprunDetached('dock')}>▤ ③ 에 붙이기</button>
+      </div>
+      <RollFpRun eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={(u) => pickFromDetached(u)} here="detach" />
+    </div>
+  );
+}

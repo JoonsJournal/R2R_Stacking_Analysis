@@ -32,6 +32,8 @@ import { PickSections } from './roll/PickSections';
 import { RollFpRun } from './roll/RollFpRun';
 import { RollDatum } from './roll/RollDatum';
 import { AxisControls } from '../components/BarAxisHead';
+import { ChartWindow } from '../components/ChartWindow';
+import { openFprunDetached, setFprunPlace, startFprunSync } from '../lib/fprunWindow';
 import { GapInput, OverridePanel, ProgressOverlay, RollBadge } from './roll/RollControl';
 import { demoMatrix } from './roll/demo';
 import { pickCell, saveCell } from '../lib/qualityCut';
@@ -188,6 +190,13 @@ export default function RollView() {
     const at = new Map(m.rows.map((r, i) => [r.roll_id, i]));
     return [...selected].sort((a, b) => (at.get(a) ?? 1e9) - (at.get(b) ?? 1e9) || a.localeCompare(b, undefined, { numeric: true }));
   }, [m, selected]);
+
+  // RC5 2.6 the FP run chart's place; the separate window follows what ③ shows (and gives back a bar chosen there)
+  const fprunPlace = useUI((s) => s.fprunPlace);
+  const fprunPick = useUI((s) => s.fprunPick);
+  useEffect(() => { useUI.getState().set({ fprunCtx: product ? { eq, product, rolls: heatRolls, sel: selUid, dataset: ds } : null }); }, [eq, product, heatRolls.join('|'), selUid, ds]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => startFprunSync('main'), []);
+  useEffect(() => { if (fprunPick) setParam({ sel: fprunPick.uid }); }, [fprunPick?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a roll correction changes the shared dataset: confirm first (every viewer gets it)
   const rolls = (body: RollsUpdate, label: string) => setAsk({ body, label });
@@ -382,6 +391,14 @@ export default function RollView() {
               window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
             }} />
 
+          {!demo && product && fprunPlace === 'float' && (  // RC5 2.6: the FP run chart in a floating window (the shared frame)
+            <ChartWindow id="fprun" title={<b>FP 연속 차트</b>} testid="fprun-window" titleTestid="fprun-window-title" resizeTestid="fprun-window-resize"
+              initial={() => ({ x: Math.max(8, window.innerWidth - 1060), y: 90, w: Math.min(1040, window.innerWidth - 16), h: Math.min(700, window.innerHeight - 100) })}
+              onClose={() => setFprunPlace('dock')}>
+              {({ h }) => <div style={{ height: h - 44, overflow: 'auto', padding: '0 6px' }}>
+                <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} here="float" /></div>}
+            </ChartWindow>
+          )}
           {!demo && product && (
             <section className="panel" data-testid="roll-lower">
               <div className="tabs" role="tablist" aria-label="분석 패널">
@@ -391,8 +408,11 @@ export default function RollView() {
                 ))}
                 {['fprun', 'datum', 'layers', 'chain'].includes(tab) && <span style={{ marginLeft: 'auto' }}><AxisControls axis={null} /></span>}
               </div>
-              {tab === 'fprun' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} focus={fpFocus}
+              {tab === 'fprun' ? (fprunPlace === 'dock' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} focus={fpFocus}
                   onToDatum={() => { store('roll.tab', 'datum'); setParam({ tab: 'datum' }); }} />
+                : <div className="empty small row" style={{ gap: 6 }} data-testid="fprun-away">FP 연속 차트: {fprunPlace === 'float' ? '떠 있는 창' : '별도 창'}에서 보는 중
+                  <button type="button" className="btn sm" data-testid="fprun-back-dock" onClick={() => setFprunPlace('dock')}>▤ 여기에 붙이기</button>
+                  {fprunPlace === 'detach' && <button type="button" className="btn sm" onClick={() => openFprunDetached()?.focus()}>별도 창 앞으로</button>}</div>)
                 : tab === 'datum' ? <RollDatum eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })}
                   onToFp={(u) => { setFpFocus({ uid: u, nonce: Date.now() }); store('roll.tab', 'fprun'); setParam({ tab: null, sel: u }); }} />
                 : tab === 'layers'

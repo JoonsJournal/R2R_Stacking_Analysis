@@ -20,6 +20,7 @@ import { useAsync } from '../../hooks';
 import { barHref, fmt, rollCode } from '../../lib/format';
 import { GRADE_COLORS } from '../../lib/grade';
 import { useAppNav } from '../../lib/nav';
+import { backFromFprunDetached, type FprunPlace, setFprunPlace } from '../../lib/fprunWindow';
 import { interaction, keyName, type Tool } from '../../lib/interaction';
 import { Lko, Ltip } from '../../lib/labels';
 import { type DragShown, useChartNav } from '../../lib/useChartNav';
@@ -45,9 +46,10 @@ interface Sel { a: number; b: number } // columns [a, b)
 
 function storeNum(k: string, d: number): number { try { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) && v > 0 ? v : d; } catch { return d; } }
 
-export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum }: {
+export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock' }: {
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; // R11 the matrix's outline
   focus?: { uid: string; nonce: number } | null; onToDatum?: () => void; // D-2: from / to the Datum trend tab
+  here?: FprunPlace; // RC5 2.6 where this chart is shown (the analysis tab · a floating window · the separate window)
 }) {
   const ui = useUI();
   const nav = useAppNav();
@@ -245,7 +247,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
       data-tool={tool}>
       <ChartTools name="fprun" value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => setZoom(null)} onValueFit={() => setFit((n) => n + 1)} show={showMenu}
-        place={{ cur: 'dock', set: () => {}, allowed: ['dock'] }}
+        place={{ cur: here, set: (p) => (here === 'detach' ? backFromFprunDetached(p) : setFprunPlace(p)) }}
         png={() => exportPng(box.current, eq)} xlsx={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma })}>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" data-testid="fprun-ng" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>
         <span className="seg" role="group" aria-label="가로축" title="실제 시각: bar 를 시작~끝 시각에 놓음 — 정지는 빈칸">

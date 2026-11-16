@@ -16,6 +16,7 @@ import TimelineView from './views/timeline/TimelineView';
 
 const BarView = lazy(() => import('./views/BarView'));
 const FpDetached = lazy(() => import('./views/bar/FpDetached'));
+const FprunDetached = lazy(() => import('./views/roll/FprunDetached'));
 
 /** First equipment of the viewer's dataset (or ① when there is no data yet). */
 function FirstEquipment({ to }: { to: 'roll' | 'bar' }) {
@@ -100,6 +101,7 @@ export default function App() {
             <Route path="/bar" element={<FirstEquipment to="bar" />} />
             <Route path="/bar/u/:uid" element={<BarView />} />
             <Route path="/fp-window" element={<FpDetached />} />
+            <Route path="/roll-fp" element={<FprunDetached />} />
             <Route path="/bar/:eq/:bar" element={<BarView />} />
             <Route path="/roll" element={<FirstEquipment to="roll" />} />
             <Route path="/roll/:eq" element={<RollView />} />

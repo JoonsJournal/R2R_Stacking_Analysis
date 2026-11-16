@@ -11,6 +11,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type BarDetail } from '../../api';
 import { ChartTools, type ValueKind } from '../../components/ChartTools';
+import { ChartWindow } from '../../components/ChartWindow';
 import { interaction, type Tool } from '../../lib/interaction';
 import { Lko, Ltip } from '../../lib/labels';
 import { store as keep } from '../../lib/browserStore';
@@ -18,7 +19,7 @@ import { cornerXi, part } from '../../lib/components';
 import { cornerArms } from '../../lib/geometry';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
-import { autoRect, backFromDetached, clampRect, closeFp, front, loadRect, pinFp, type Rect, saveRect, setFpPlace } from '../../lib/fpWindows';
+import { autoRect, backFromDetached, clampRect, closeFp, front, pinFp, type Rect, setFpPlace } from '../../lib/fpWindows';
 import { DOCK_H_MAX, DOCK_H_MIN, type FpWin, useUI } from '../../store';
 import { FpChart, type FpTrack } from './FpChart';
 
@@ -121,33 +122,11 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   const cam = s?.cams.find((c) => c.cam === win.cam) ?? null;
   const box = useRef<HTMLDivElement>(null);
   const arrange = useUI((x) => x.fpArrange);
-  const [rect, setRect] = useState<Rect>(() => loadRect(win.cam) ?? { x: 80, y: 120, w: 420, h: 360 });
-  useLayoutEffect(() => {  // W2 automatic place (unless moved by the viewer)
-    if (docked || loadRect(win.cam)) return;
-    // over the 3D (fix 1): never on the right panel (MARGIN · GRADE · index cards)
+  const initialRect = (): Rect => {  // W2 automatic place: over the 3D (fix 1), never on the right panel (MARGIN · GRADE · index cards)
     const area = (document.querySelector('[data-testid="bar-3d"]') as HTMLElement | null)?.getBoundingClientRect()
       ?? (document.querySelector('main.main') as HTMLElement | null)?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
     const pt = detail.cams?.points.find((p) => p.channel === win.cam);
-    setRect(clampRect(autoRect(pt?.corner ?? 'mid', n, area, pt?.design_xy?.[0] ?? 0)));
-  }, [n, arrange]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {  // kept inside when the browser gets smaller
-    const onR = () => setRect((r) => clampRect(r));
-    window.addEventListener('resize', onR);
-    return () => window.removeEventListener('resize', onR);
-  }, []);
-  const moveBy = (mode: 'move' | 'size') => (e: React.PointerEvent) => {
-    e.preventDefault();
-    front(win.cam, win.pin?.uid ?? null);
-    const s0 = { ...rect }, x0 = e.clientX, y0 = e.clientY;
-    const mv = (ev: PointerEvent) => {
-      const dx = ev.clientX - x0, dy = ev.clientY - y0;
-      setRect(clampRect(mode === 'move' ? { ...s0, x: s0.x + dx, y: s0.y + dy } : { ...s0, w: s0.w + dx, h: s0.h + dy }));
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
-      setRect((r) => { saveRect(win.cam, { ...r, moved: true }); return r; });
-    };
-    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+    return clampRect(autoRect(pt?.corner ?? 'mid', n, area, pt?.design_xy?.[0] ?? 0));
   };
   // W7 the layer range: linked (🔗, default) with the 3D range mode, or this window's own
   const [linked, setLinked] = useState(true);
@@ -250,22 +229,11 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   const xSpan = useMemo(() => (xscale === 'xy' ? Math.max(sx, sy) || undefined : xscale === 'all' ? Math.max(0, ...Object.values(spans)) || undefined : undefined),
     [xscale, sx, sy, spans]);
   const setOv = (k: 'others' | 'comp' | 'segs', v: boolean) => { const n = { ...ov, [k]: v }; keep('ui.fpOverlays', JSON.stringify(n)); ui.set({ fpOverlays: n }); };
-  const fw = docked?.w ?? rect.w, fh = docked?.h ?? rect.h;
-  const cw = Math.floor((fw - 24) / 2), ch = Math.max(120, fh - headH - 16);
   const place = docked ? (here === 'detach' ? 'detach' : 'dock') : 'float';
-  return (
-    <div ref={box} className={`fp-win panel${docked ? ' docked' : ''}`} data-testid="fp-window" data-cam={win.cam} data-pinned={win.pin ? 1 : 0} data-place={place} tabIndex={0}
-      style={docked ? { position: 'relative', left: 0, top: 0, width: fw, height: fh, flex: 'none' } : { left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: 50 + win.z }}
-      onPointerDown={() => front(win.cam, win.pin?.uid ?? null)}
-      onKeyDown={(e) => { if (e.key === 'Escape') closeFp(win.cam, win.pin?.uid ?? null); }}>
-      <div ref={head}>
-      <div className="fp-title row" onPointerDown={docked ? undefined : moveBy('move')} data-testid="fp-title" style={docked ? { cursor: 'default' } : undefined}>
-        <b>{win.cam}</b>{cam && <span className="muted small">({cam.pos})</span>}
-        <span className="small">{win.pin ? `📌 ${win.pin.label}` : detail.label}</span>
-        <span style={{ marginLeft: 'auto' }} />
-        <button type="button" className="btn sm" aria-label="창 닫기" data-testid="fp-close"
-          onPointerDown={(e) => e.stopPropagation()} onClick={() => closeFp(win.cam, win.pin?.uid ?? null)}>✕</button>
-      </div>
+  const titleBits = <><b>{win.cam}</b>{cam && <span className="muted small">({cam.pos})</span>}
+    <span className="small">{win.pin ? `📌 ${win.pin.label}` : detail.label}</span></>;
+  const tools = (
+    <div ref={head}>
       <ChartTools name="fp" compact value={{ cur: kind, set: setKind, note: { actual: <CorrNote n={cam ? cam.flag.filter((f) => f === 1).length : null} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => onRange(null)} onValueFit={() => setFit((n) => n + 1)}
         place={{ cur: place, set: (p) => (here === 'detach' ? backFromDetached(p) : setFpPlace(p)) }} png={exportPng} xlsx={api.fpXlsxUrl(uid)}
@@ -294,7 +262,11 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
       {span && <div className="row small chart-sel" data-testid="fp-sel">선택: {span[0]}~{span[1]}층
         <button type="button" className="btn sm" data-testid="fp-sel-range" onClick={() => { onRange(span); setSpan(null); }}>3D 범위로</button>
         <button type="button" className="btn sm" data-testid="fp-sel-clear" onClick={() => setSpan(null)}>해제</button></div>}
-      </div>
+    </div>
+  );
+  const body = (fw: number, fh: number) => {
+    const cw = Math.floor((fw - 24) / 2), ch = Math.max(120, fh - headH - 48); // (the title row ≈ 32 px)
+    return (<>
       {err && <div className="small warn-txt">{err}</div>}
       {s && cam && (
         <div className="row" style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
@@ -308,7 +280,26 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
           ))}
         </div>
       )}
-      {!docked && <div className="fp-resize" onPointerDown={moveBy('size')} data-testid="fp-resize" />}
+    </>);
+  };
+  if (!docked) return (  // RC5 2.6: the floating window is the shared window frame
+    <ChartWindow id={win.cam} title={titleBits} initial={initialRect} relayout={arrange * 1000 + n} z={win.z}
+      onFront={() => front(win.cam, win.pin?.uid ?? null)} onClose={() => closeFp(win.cam, win.pin?.uid ?? null)}
+      testid="fp-window" titleTestid="fp-title" resizeTestid="fp-resize" data={{ cam: win.cam, pinned: win.pin ? 1 : 0 }}>
+      {({ w, h }) => <div ref={box}>{tools}{body(w, h)}</div>}
+    </ChartWindow>
+  );
+  return (
+    <div ref={box} className="fp-win panel docked" data-testid="fp-window" data-cam={win.cam} data-pinned={win.pin ? 1 : 0} data-place={place} tabIndex={0}
+      style={{ position: 'relative', left: 0, top: 0, width: docked.w, height: docked.h, flex: 'none' }}
+      onKeyDown={(e) => { if (e.key === 'Escape') closeFp(win.cam, win.pin?.uid ?? null); }}>
+      <div className="fp-title row" data-testid="fp-title" style={{ cursor: 'default' }}>
+        {titleBits}
+        <span style={{ marginLeft: 'auto' }} />
+        <button type="button" className="btn sm" aria-label="창 닫기" data-testid="fp-close" onClick={() => closeFp(win.cam, win.pin?.uid ?? null)}>✕</button>
+      </div>
+      {tools}
+      {body(docked.w, docked.h)}
     </div>
   );
 }
