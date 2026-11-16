@@ -47,6 +47,8 @@ def whole(url: str) -> bool:
 
 
 def main() -> int:
+    # the summary is Korean: a Windows console (cp1252 on the CI runner, cp949 at the company) cannot print it as is
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("base")
     ap.add_argument("--n", type=int, default=300)
