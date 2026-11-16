@@ -88,7 +88,8 @@ def db_site(cfg: Path) -> None:
     except (Exception, SystemExit) as e:  # noqa: BLE001 — no seed script / password / server: the DB e2e skip on their own
         print(f"e2e base table not seeded ({type(e).__name__}) — DB e2e may fail")
     base = {"name": "테스트DB", "country": "KR", "tz": "Asia/Seoul", "host": "127.0.0.1", "port": 11433, "database": "R2R_TEST",
-            "table": table, "user": "sa", "cafile": str(ca) if ca.exists() else None, "validate_host": False}
+            "table": table, "user": "sa", "cafile": str(ca) if ca.exists() else None, "validate_host": False,
+            "cache": {"enabled": True, "days": 36500}}  # the seed's fixed days stay in the row cache (14 days by default)
     # merge e2e: "merge" reads the copy it appends to, "test2" plays another site (same server)
     (cfg / "sites.yaml").write_text(json.dumps({"default_site": "test", "sites": {
         "test": base, "merge": {**base, "name": "병합테스트DB", "table": "log.BarsData_e2e", "cache": False},  # rows appended with old times

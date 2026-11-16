@@ -38,8 +38,11 @@ def seeded() -> tuple[sites.Site, dict]:
 
 
 def site_yaml(config_dir: Path) -> None:
-    """config/sites.yaml for the seeded server (password through R2R_DB_PW_TEST)."""
+    """config/sites.yaml for the seeded server (password through R2R_DB_PW_TEST), its row cache keeping the seed's days."""
     s, _ = seeded()
     (config_dir / "sites.yaml").write_text(json.dumps({"default_site": "test", "sites": {"test": {
         "name": s.name, "country": "KR", "tz": "Asia/Seoul", "host": HOST, "port": PORT, "database": s.target.database,
-        "user": "sa", "cafile": s.target.cafile, "validate_host": False}}}), encoding="utf-8")
+        "user": "sa", "cafile": s.target.cafile, "validate_host": False,
+        # the seed's days are fixed (2026-11-02 … 04): a row cache that keeps 14 days (the default) would drop them as the
+        # calendar moves on — the tests' cache keeps them (found 11/16: test_cache failed from that morning)
+        "cache": {"enabled": True, "days": 36500}}}}), encoding="utf-8")

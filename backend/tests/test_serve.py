@@ -3,6 +3,8 @@
 import json
 import socket
 
+import pytest
+
 from app import serve
 
 

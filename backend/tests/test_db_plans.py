@@ -18,11 +18,13 @@ from app.main import app
 from app.store import Settings, store
 from conftest import DatasetClient
 from dbtest import needs_db, seeded, site_yaml
+from test_cancel_db import _slow
 from test_db_conn import _password
 
 pytestmark = needs_db
 
 DAY = {"from": "2026-11-03T00:00:00", "to": "2026-11-03T23:59:59"}
+DAYS3 = {"from": "2026-11-02T00:00:00", "to": "2026-11-04T23:59:59"}  # the pause test: several pages in a row
 TIMINGS: dict[str, float] = {}
 
 
@@ -34,10 +36,14 @@ def client(tmp_path_factory):
     import json
     y = json.loads((cfg / "sites.yaml").read_text(encoding="utf-8"))  # no row cache: every load asks the DB (E6 timings)
     y["sites"]["test"]["cache"] = {"enabled": False}
+    # the pause test's site: the same server read in small pages on one connection, so pages follow each other and
+    # a pause always finds a boundary to hold at (RC5 6.7 — on two connections a day of the seed is one page each)
+    y["sites"]["small"] = {**y["sites"]["test"], "name": "테스트 (작은 조각)", "chunk_rows": 1000, "download_connections": 1}
     (cfg / "sites.yaml").write_text(json.dumps(y), encoding="utf-8")
     mp = pytest.MonkeyPatch()
     mp.setenv("R2R_CONFIG_DIR", str(cfg))
     mp.setenv("R2R_DB_PW_TEST", _password())
+    mp.setenv("R2R_DB_PW_SMALL", _password())
     store.settings = Settings(raw_dir=tmp_path_factory.mktemp("raw0"), meta_dir=store.settings.meta_dir,
                               datasets_dir=tmp_path_factory.mktemp("ds"), incoming_dir=tmp_path_factory.mktemp("inc"),
                               n_workers=1)
@@ -134,10 +140,23 @@ def test_d_old_plan_or_other_conditions_preview_again(client):
     assert "조회 계획이 없음" in _logs(s)
 
 
-def test_pause_holds_between_pages_and_resume_reads_the_same_rows(client):
+def test_pause_holds_between_pages_and_resume_reads_the_same_rows(client, monkeypatch):
     c = client
-    plain = _load(c, {**DAY, "new_dataset": True, "new_dataset_name": "p0"})
-    job = c.post("/sites/test/load", json={**DAY, "new_dataset": True, "new_dataset_name": "p1"}).json()["job_id"]
+    plain = _load(c, {**DAYS3, "new_dataset": True, "new_dataset_name": "p0"})
+    # pages of 1000 rows that each take 0.3 s: the worker's state (sent every 0.25 s) shows the download under way
+    _slow(monkeypatch, "range_rows_sql", "window_rows_sql", "equip_rows_sql", slow="WAITFOR DELAY '00:00:00.300';\n")
+    job = c.post("/sites/small/load", json={**DAYS3, "new_dataset": True, "new_dataset_name": "p1"}).json()["job_id"]
+
+    def brief(s):  # the state a failure shows (RC5 6.7: the 11/14 failures left none)
+        return {k: s.get(k) for k in ("status", "stage", "pause", "error")} | {"pages": (s.get("transfer") or {}).get("pages")}
+
+    t = time.time()  # pause once the download is under way: a page read, more to come
+    while time.time() - t < 60:
+        s = c.get(f"/load/{job}").json()
+        if s["stage"] == "fetch" and (s["transfer"] or {}).get("pages", 0) >= 1 or s["status"] != "running" and s["status"] != "queued":
+            break
+        time.sleep(0.01)
+    assert s["status"] == "running" and s["stage"] == "fetch", brief(s)
     assert c.post(f"/load/{job}/pause").json()["paused"]
     t = time.time()
     while time.time() - t < 30:
@@ -145,14 +164,14 @@ def test_pause_holds_between_pages_and_resume_reads_the_same_rows(client):
         if s.get("pause") and s["pause"]["holding"]:
             break
         time.sleep(0.05)
-    assert s["pause"]["holding"], s
+    assert s.get("pause") and s["pause"]["holding"], brief(s)
     r0 = (s["transfer"] or {}).get("rows", 0)
     time.sleep(1.0)
     s = c.get(f"/load/{job}").json()
-    assert (s["transfer"] or {}).get("rows", 0) == r0 and s["status"] == "running" and s["eta_stopped"]
+    assert (s["transfer"] or {}).get("rows", 0) == r0 and s["status"] == "running" and s["eta_stopped"], brief(s)
     assert c.post(f"/load/{job}/resume").json()["paused"] is False
     s = _wait(c, job)
-    assert s["status"] == "done" and "재개" in _logs(s)
+    assert s["status"] == "done" and "재개" in _logs(s), brief(s)
     assert _index(s["summary"]["dataset_id"]) == _index(plain["summary"]["dataset_id"])
     assert c.post(f"/load/{job}/pause").status_code == 409  # finished
 
