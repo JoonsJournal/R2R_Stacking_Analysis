@@ -131,3 +131,10 @@ export function startFpSync(side: 'main' | 'detached'): () => void {
   ch.postMessage({ from: side, hello: true });
   return () => { unsub(); ch.close(); };
 }
+
+/** From the separate window: ④ takes the windows back (float or dock, its own setting) and this window closes. */
+export function backFromDetached(place: 'float' | 'dock' | 'detach'): void {
+  if (place === 'detach') return;
+  if (typeof BroadcastChannel !== 'undefined') { const ch = new BroadcastChannel('r2r-fp'); ch.postMessage({ from: 'detached', place }); ch.close(); }
+  window.close();
+}

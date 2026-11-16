@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 
 import numpy as np
 import pandas as pd
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
@@ -129,10 +129,11 @@ def app_settings():
     """The analysis settings every screen uses (#17), from one place each: the DB roll split and the
     still-stacking lag (barshape/loader.json), the significance levels t 값 3 / 2 and practical floors
     (barshape/thresholds.json labels), the Datum N, and the display table (app/display.json: caution /
-    warning limits and fixed colour ranges per bar index, per-layer value ranges) and the display names
-    (barshape/labels.json, PLAN A12)."""
+    warning limits and fixed colour ranges per bar index, per-layer value ranges, the chart controls RC5 2.7) and
+    the display names (barshape/labels.json with app/labels_ui.json on top, PLAN A12 · RC5 5.4)."""
     from barshape import dataset, indices
-    from barshape import labels as names
+
+    from . import ui_names as names
     lo, lab = dataset.loader_settings(), indices.thresholds()["labels"]
     from .display_settings import display  # noqa: PLC0415 — O8: app/display.json with the screen's overrides
     disp = display()
@@ -140,7 +141,8 @@ def app_settings():
             "datum_n": pipeline.DATUM_N, "t_min": float(lab["t_min"]), "t_weak": float(lab["t_weak"]),
             "labels": {k: v for k, v in lab.items() if not k.startswith("_")},
             "metrics": disp["metrics"], "layers": disp["layers"], "names": names.table(),
-            "app_name": disp.get("app_name", "BARo Anda"), "app_tagline": disp.get("app_tagline", "")}
+            "app_name": disp.get("app_name", "BARo Anda"), "app_tagline": disp.get("app_tagline", ""),
+            "interaction": {k: v for k, v in disp.get("interaction", {}).items() if not k.startswith("_")}}
 
 
 @app.get("/health")
@@ -1094,6 +1096,14 @@ def equipment_sizes_put(body: dict):
     if not body.get("dry_run"):
         equipment_sizes.save(cfg)
     return {"config": cfg, "saved": not body.get("dry_run")}
+
+
+@app.post("/ops/usage")
+def usage_add(body: dict = Body(...)):
+    """RC5 2.7: the chart tools' use counts a screen gathered (counts only — who and when are not kept)."""
+    from . import usage  # noqa: PLC0415
+    usage.add(body.get("counts") or {})
+    return {"ok": True}
 
 
 @app.get("/ops/diagnostic.zip")

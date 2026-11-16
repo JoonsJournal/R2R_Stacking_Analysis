@@ -212,6 +212,9 @@ def rows() -> list[list]:
                 out.append([hashlib.sha1(str(d.get("id")).encode()).hexdigest()[:8], "오류", type(e).__name__])
     for path, t in sorted(ops.request_times().items()):
         out.append(["(서버)", f"응답 시간 {ops.screen_of(path)}", path, t["n"], t["p50_s"], t["p95_s"], t["max_s"]])
+    from . import usage  # noqa: PLC0415 — RC5 2.7: the chart tools and shortcuts, counts only
+    for k, n in sorted(usage.counts().items()):
+        out.append(["(서버)", "조작 사용 · 횟수", k, n])
     return out
 
 

@@ -2,11 +2,15 @@
 // bottom, as the profiles), the FP value across. Odd layers red, even blue, following the parity view (the other
 // parity faint when "겹치기"); the Datum of each parity as a vertical line with layers 1…20 shaded; the grade
 // limits A · B · C on both sides of the Datum; the moving average; the selected layer dotted (shared with every
-// screen); a hover tip; a click selects the layer; wheel / drag zoom the layer axis, Shift-drag zooms the values (W7),
-// double click resets both. The values as points (default) or a thin faint line, the moving average 2 px on top;
+// screen); a hover tip. RC5 2: the controls are every chart's (useChartNav) — the layers are the main axis (up the
+// side): a click selects the layer, a double click opens its detail, the zoom key + wheel zooms the layers (over the
+// value axis' numbers at the bottom: the values), Shift + wheel pans, a drag does the chosen tool, [값 맞춤] sets
+// the values back. The values as points (default) or a thin faint line, the moving average 2 px on top;
 // A · B · C at the top of the limit lines, the layer axis named with the top layer, 0 when the values are relative.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Parity } from '../../lib/analysisSettings';
+import type { Tool } from '../../lib/interaction';
+import { useChartNav } from '../../lib/useChartNav';
 
 export interface FpTrack { v: (number | null)[]; color?: string; faint?: boolean; hollow?: boolean; alt?: boolean; label: string; // alt: own value axis (top)
   overlay?: boolean; dash?: string; both?: boolean } // W6 overlays: not in the axis span; dash; one line through both parities
@@ -27,7 +31,8 @@ function ma(z: number[], v: (number | null)[], keep: boolean[], w: number): (num
   return out;
 }
 
-export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, selected, range, maWin, onPick, onRange, width, height, info, testid, dashEven = false, onTitle, xSpan, mark = 'line', zero = false }: {
+export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, selected, range, maWin, onPick, onRange, width, height, info, testid, dashEven = false, onTitle, xSpan, mark = 'line', zero = false,
+  tool = 'pan', setTool = () => {}, fit = 0, autoFit = true, span = null, onSpan, onOpenSpan, onClear }: {
   title: string; z: number[]; odd: boolean[]; tracks: FpTrack[]; datum: { odd: number | null; even: number | null } | null;
   limits: FpLimits | null; parity: Parity; ghost: boolean; selected: number | null; range: [number, number];
   maWin: number | null; onPick: (layer: number) => void; onRange: (r: [number, number] | null) => void;
@@ -37,12 +42,16 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   xSpan?: number; // W8: a value span shared by the columns (centre per column)
   mark?: 'line' | 'dot'; // the main values: a thin faint line or points
   zero?: boolean; // the 0 line (relative values)
+  tool?: Tool; setTool?: (t: Tool) => void; // RC5 2.3 the window's tool
+  fit?: number; autoFit?: boolean; // [값 맞춤] (a bump) and the automatic fit when the layer range changes
+  span?: [number, number] | null; // [구간 선택]: the chosen layers, shaded
+  onSpan?: (a: number, b: number) => void; onOpenSpan?: (a: number, b: number) => void; onClear?: () => void;
 }) {
-  const svg = useRef<SVGSVGElement>(null);
+  const svg = useRef<SVGSVGElement | null>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const [drag, setDrag] = useState<[number, number] | null>(null);
-  const [hz, setHz] = useState<{ a: number; b: number } | null>(null); // Shift-drag on the value axis (px), then
-  const [vz, setVz] = useState<[number, number] | null>(null); // the value window it set (µm)
+  const [vz, setVz] = useState<[number, number] | null>(null); // the value window (µm): zoom key + wheel over the numbers, [이동] drag across
+  useEffect(() => { setVz(null); }, [fit]);
+  useEffect(() => { if (autoFit) setVz(null); }, [range[0], range[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const W = Math.max(120, width), H = Math.max(120, height);
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   const [r0, r1] = range;
@@ -75,7 +84,6 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   const xa = (v: number) => PAD.l + ((v - a0) / (a1 - a0)) * iw;
   const ys = (layer: number) => PAD.t + (1 - (layer - r0) / Math.max(1, r1 - r0)) * ih;
   const layerAt = (py: number) => Math.round(r0 + (1 - (py - PAD.t) / ih) * (r1 - r0));
-  const valAt = (px: number) => x0 + ((px - PAD.l) / iw) * (x1 - x0);
   const line = (v: (number | null)[], keep: boolean[], sx = xs) => {
     let d = '', pen = false;
     z.forEach((layer, i) => {
@@ -92,7 +100,21 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
     z.forEach((layer, i) => { if (shown(i) && Math.abs(layer - l) < bd) { bd = Math.abs(layer - l); best = i; } });
     return best;
   };
-  const pt = (e: React.MouseEvent) => { const r = svg.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const pt = (e: { clientX: number; clientY: number }) => { const r = svg.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const full: [number, number] = z.length ? [z[0], z[z.length - 1]] : [r0, r1];
+  const { ref: navRef, drag } = useChartNav({
+    axis: 'y', full, range: r0 <= full[0] && r1 >= full[1] ? null : range, minSpan: 3, name: 'fpwin',
+    setRange: (r) => onRange(r ? [Math.round(r[0]), Math.round(r[1])] : null),
+    unitAt: (cx, cy) => r0 + (1 - (pt({ clientX: cx, clientY: cy })[1] - PAD.t) / ih) * (r1 - r0),
+    tool, setTool, onClear,
+    onPoint: (u) => { const i = near(ys(u)); if (i >= 0) onPick(z[i]); },
+    onOpen: (u) => { const i = near(ys(u)); if (i >= 0) onPick(z[i]); }, // ④: the layer selected = its detail
+    onSpan: onSpan ? (a, b) => onSpan(Math.round(a), Math.round(b)) : undefined,
+    onOpenSpan: onOpenSpan ? (a, b) => onOpenSpan(Math.round(a), Math.round(b)) : undefined,
+    valueZone: (_t, cx, cy) => pt({ clientX: cx, clientY: cy })[1] > PAD.t + ih,
+    onValueZoom: (f) => { const c = (x0 + x1) / 2, h = ((x1 - x0) / 2) * f; setVz([c - h, c + h]); },
+    onValuePan: (dPx) => { const du = (dPx / iw) * (x1 - x0); if (du) setVz([x0 - du, x1 - du]); },
+  });
   const ticks = useMemo(() => {
     const span = r1 - r0, step = [1, 2, 5, 10, 20, 25, 50, 100, 200].find((s) => span / s <= 6) ?? 500;
     const out: number[] = [];
@@ -103,32 +125,12 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   return (
     <div className="fp-chart" data-testid={testid} data-span={(x1 - x0).toFixed(3)} data-vzoom={vz ? 1 : 0} data-sel={sel ?? ''} data-parity={parity}
       data-range={`${range[0]}-${range[1]}`}>
-      <svg ref={svg} width={W} height={H} style={{ display: 'block', userSelect: 'none' }}
-        onMouseMove={(e) => { const [px, py] = pt(e); setHover(near(py)); if (drag) setDrag([drag[0], py]); if (hz) setHz({ ...hz, b: px }); }}
-        onMouseLeave={() => { setHover(null); setDrag(null); setHz(null); }}
-        onMouseDown={(e) => { const [px, py] = pt(e); if (e.shiftKey) setHz({ a: px, b: px }); else setDrag([py, py]); }}
-        onMouseUp={(e) => {
-          const [px, py] = pt(e);
-          if (hz) {  // W7 Shift-drag = zoom the values
-            if (Math.abs(hz.a - px) > 6) setVz([valAt(Math.min(hz.a, px)), valAt(Math.max(hz.a, px))]);
-            setHz(null);
-            return;
-          }
-          if (drag && Math.abs(drag[0] - py) > 6) {  // drag = zoom the layer range
-            const a = layerAt(Math.max(drag[0], py)), b = layerAt(Math.min(drag[0], py));
-            if (b - a >= 2) onRange([a, b]);
-          } else { const i = near(py); if (i >= 0) onPick(z[i]); } // (from this event: the hover state may lag)
-          setDrag(null);
-        }}
-        onDoubleClick={() => { setVz(null); onRange(null); }}
-        onWheel={(e) => {  // wheel = zoom the layer axis around the pointer
-          const [, py] = pt(e);
-          const c = layerAt(py), f = e.deltaY > 0 ? 1.25 : 0.8;
-          const a = Math.round(c - (c - r0) * f), b = Math.round(c + (r1 - c) * f);
-          onRange([Math.max(z[0], a), Math.min(z[z.length - 1], Math.max(a + 3, b))]);
-        }}>
+      <svg ref={(el) => { svg.current = el; navRef(el as unknown as HTMLElement | null); }} width={W} height={H}
+        style={{ display: 'block', userSelect: 'none', touchAction: 'none', cursor: tool === 'pan' ? 'grab' : tool === 'zoom' ? 'zoom-in' : 'crosshair' }} data-tool={tool}
+        onMouseMove={(e) => { const [, py] = pt(e); setHover(near(py)); }}
+        onMouseLeave={() => setHover(null)}>
         <text x={PAD.l} y={12} fontSize={11} fontWeight={700} fill={onTitle ? '#1F5FBF' : '#1C1F24'} style={onTitle ? { cursor: 'pointer' } : undefined}
-          onMouseDown={(e) => e.stopPropagation()} onClick={onTitle} data-testid={onTitle ? 'fp-col-title' : undefined}>{title}{onTitle ? ' ↗' : ''}</text>
+          onMouseDown={(e) => e.stopPropagation()} onClick={onTitle} data-nav-skip={onTitle ? 1 : undefined} data-testid={onTitle ? 'fp-col-title' : undefined}>{title}{onTitle ? ' ↗' : ''}</text>
         {/* Datum layers 1…20 shaded */}
         <rect x={PAD.l} width={iw} y={ys(Math.min(20, r1))} height={Math.max(0, ys(Math.max(1, r0)) - ys(Math.min(20, r1)))} fill="#9AA3AF" opacity={r0 <= 20 ? 0.12 : 0} />
         {ticks.map((t) => (
@@ -172,8 +174,9 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
           <path key={`ma${p}`} data-testid="fp-ma" d={line(ma(z, t.v, p === 'odd' ? keepOdd : keepEven, maWin), p === 'odd' ? keepOdd : keepEven)}
             fill="none" stroke={p === 'odd' ? '#7C2D12' : '#1E3A8A'} strokeWidth={2} opacity={1} />) : null)))}
         {sel != null && sel >= r0 && sel <= r1 && <line data-testid="fp-selected" x1={PAD.l} x2={PAD.l + iw} y1={ys(sel)} y2={ys(sel)} stroke="#1F5FBF" strokeDasharray="3 2" />}
-        {hz && Math.abs(hz.a - hz.b) > 6 && <rect x={Math.min(hz.a, hz.b)} width={Math.abs(hz.a - hz.b)} y={PAD.t} height={ih} fill="rgba(122,79,208,.12)" />}
-        {drag && Math.abs(drag[0] - drag[1]) > 6 && <rect x={PAD.l} width={iw} y={Math.min(...drag)} height={Math.abs(drag[0] - drag[1])} fill="rgba(31,95,191,.1)" />}
+        {span && <rect data-testid="fp-span" x={PAD.l} width={iw} y={ys(Math.max(span[0], span[1]))} height={Math.abs(ys(span[0]) - ys(span[1]))} fill="rgba(31,95,191,.12)" />}
+        {drag && drag.mode !== 'pan' && <rect x={PAD.l} width={iw} y={Math.min(ys(drag.a), ys(drag.b))} height={Math.abs(ys(drag.a) - ys(drag.b))}
+          fill={drag.mode === 'zoom' ? 'rgba(122,79,208,.12)' : drag.mode === 'bar' ? 'rgba(46,125,50,.12)' : 'rgba(31,95,191,.1)'} />}
         <line x1={PAD.l} x2={PAD.l + iw} y1={PAD.t + ih} y2={PAD.t + ih} stroke="#C9CED6" />
         <text x={PAD.l} y={H - 6} fontSize={9} fill="#5B6470">{x0.toFixed(1)}</text>
         <text x={PAD.l + iw} y={H - 6} fontSize={9} fill="#5B6470" textAnchor="end">{x1.toFixed(1)} µm</text>

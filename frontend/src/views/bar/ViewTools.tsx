@@ -6,7 +6,8 @@
 import { Children, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type Cam, type CamMode, chipLayout } from '../../lib/cameraLines';
 import { OFF_MODES, OFF_TIP } from '../../lib/camoff';
-import { arrangeFp, closeAllFp, openFp, toggleFp } from '../../lib/fpWindows';
+import { arrangeFp, closeAllFp, openDetached, openFp, setFpPlace, toggleFp } from '../../lib/fpWindows';
+import { Lko, Ltip } from '../../lib/labels';
 import { store } from '../../lib/nav';
 import { useUI, type ViewPreset } from '../../store';
 import type { ViewState } from './Bar3D';
@@ -170,6 +171,7 @@ export function CamPanel({ cams, view, uid }: { cams: Cam[]; view: ViewState | n
   const drawn = view?.drawn ?? [];
   const fpOpen = useUI((s) => s.fpOpen).filter((w) => !w.pin).map((w) => w.cam); // W1: the chips' chart icons
   const chipMode = useUI((s) => s.fpChipMode);
+  const fpPlace = useUI((s) => s.fpPlace);
   const click = (c: Cam) => {  // W1 cycle mode: off → line → line + window → off
     if (chipMode !== 'cycle') { toggle(c.pos); return; }
     const isOff = off.includes(c.pos), win = fpOpen.includes(c.channel);
@@ -211,6 +213,15 @@ export function CamPanel({ cams, view, uid }: { cams: Cam[]; view: ViewState | n
                 ) : <span key={`e${i}`} className="cam-chip cam-gap" />))}
               </div>
             ))}
+          </div>
+          <div className="row small" style={{ gap: 4 }} data-testid="cam-fp-place" data-place={fpPlace}>  {/* RC5 2.6 / #13: the FP windows' place, right under the chips */}
+            <span className="muted">FP 차트 창</span>
+            <span className="seg" role="group" aria-label="FP 차트 창 방식">
+              {([['dock', 'place_dock', '▤'], ['float', 'place_float', '▢'], ['detach', 'place_detach', '⧉']] as const).map(([k, l, icon]) => (
+                <button key={k} type="button" className={`btn sm${fpPlace === k ? ' primary' : ''}`} aria-pressed={fpPlace === k} data-testid={`cam-place-${k}`}
+                  title={Ltip(l)} onClick={() => setFpPlace(k)}>{icon} {Lko(l)}</button>))}
+            </span>
+            {fpPlace === 'detach' && <button type="button" className="btn sm" data-testid="cam-detached-open" onClick={() => openDetached()?.focus()}>별도 창 앞으로</button>}
           </div>
         </div>
       )}

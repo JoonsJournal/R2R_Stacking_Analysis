@@ -3,7 +3,8 @@ the config folder (config/display_overrides.json, survives a new version in the 
 history (config/display_history.jsonl) that can be undone. app/display.json stays the built-in default.
 
 Editable: per index the caution / warning limits (`metrics.<key>.caution|warning`), the quality score weights
-(`quality_weights.A…E`), the comparison's sample levels (`compare_levels.*`). The engine floors (barshape
+(`quality_weights.A…E`), the comparison's sample levels (`compare_levels.*`), the chart controls (`interaction.*`,
+RC5 2.7 — a choice from a fixed list each). The engine floors (barshape
 thresholds.json labels) are shown read-only with the D3 tool next to them — the current data's distribution and the
 share of bars over each floor — and are never changed here (a change would recompute every dataset).
 """
@@ -18,7 +19,9 @@ from pathlib import Path
 from . import paths
 
 BASE = Path(__file__).with_name("display.json")
-EDIT_TOP = ("metrics", "quality_weights", "compare_levels")
+EDIT_TOP = ("metrics", "quality_weights", "compare_levels", "interaction")
+INTERACTION = {"zoom_key": ("auto", "ctrl", "meta"), "wheel_plain": ("scroll",), "default_tool": ("pan", "zoom", "select", "bar"),
+               "dblclick": ("open_bar",), "auto_value_fit": (True, False)}
 
 
 def _overrides_path() -> Path:
@@ -72,7 +75,10 @@ def validate(ov: dict) -> list[str]:
     for top in ov:
         if top not in EDIT_TOP:
             bad.append(f"{top}: 화면에서 바꿀 수 없는 항목")
-    for path, v in _flat({k: ov[k] for k in ov if k in EDIT_TOP}).items():
+    for k, v in _flat(ov.get("interaction") or {}).items():
+        if k not in INTERACTION or v not in INTERACTION[k] or (isinstance(v, bool) != isinstance(INTERACTION[k][0], bool)):
+            bad.append(f"interaction.{k}: {INTERACTION.get(k, '없는 항목')} 중 하나 ({v!r})")
+    for path, v in _flat({k: ov[k] for k in ov if k in EDIT_TOP and k != "interaction"}).items():
         if not isinstance(v, (int, float)) or isinstance(v, bool) or v != v:
             bad.append(f"{path}: 숫자가 아님 ({v!r})")
     for key, m in (merged.get("metrics") or {}).items():

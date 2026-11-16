@@ -3,19 +3,24 @@
 // stacked on a shared axis (bar names and ticks at the top); bar separators, ⏸ pauses, NG bars faint (or hidden),
 // the raw values thin grey (min / max when thinned), the moving average per bar and parity (odd red, even blue —
 // the parity view shared with ④), each bar's Datum dashed with its ± SD band, a per-bar slope row under each chart.
-// Drag = select → a balloon [Bar 보기에서 열기 | 확대 | 이어 보기]; Shift-drag = zoom; wheel = zoom; double click =
-// whole run; ← → a bar at a time when zoomed; a click = a card, a double click = ④ at that layer; the state chips
-// (확대 · 선택 · 이어 보기) each with ✕. [선택 | 확대 | 이동] sets what a drag does; the middle button or Space+drag
-// pans; the wheel over a chart's label zooms its values (double click = back); the handle under the charts sets the
-// height; 2열 (≥ 1600 px) = X left, Y right; the summary rows: slope · Datum (against the run's median) · spread.
+// RC5 2: the controls are every chart's (useChartNav, the tool row ChartTools): a plain wheel scrolls the page, the
+// zoom key + wheel zooms (over a chart's label: its values), Shift + wheel pans; a drag does the chosen tool [이동 |
+// 확대·축소 | 구간 선택 | Bar 보기]; a click selects the point (the state line: [Bar 보기에서 열기]), a double click opens
+// it in ④; a chosen span shows in the state line [Bar 보기에서 열기 | 이 구간 이어 보기 | 해제]; ← → a bar; Home the
+// whole run; Esc lets go. The handle under the charts sets the height; 2열 (≥ 1600 px) = X left, Y right; the summary
+// rows: slope · Datum (against the run's median) · spread.
 // The numbers: GET /equipments/{eq}/fp-run (only these rolls are read).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type FpRun, type FpRunCams, type FpRunSeries } from '../../api';
+import { ChartHint, ChartTools } from '../../components/ChartTools';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { barHref, fmt, rollCode } from '../../lib/format';
 import { GRADE_COLORS } from '../../lib/grade';
 import { useAppNav } from '../../lib/nav';
+import { interaction, keyName, type Tool } from '../../lib/interaction';
+import { Lko, Ltip } from '../../lib/labels';
+import { type DragShown, useChartNav } from '../../lib/useChartNav';
 import { useSessionState } from '../../lib/viewState';
 import { useUI } from '../../store';
 
@@ -32,7 +37,7 @@ const SUM_ROWS = 3;
 const SUM_H = ROW_H * SUM_ROWS;
 const SUM_NAMES = ['기울기', 'Datum', '흔들림']; // the per-bar summary rows, in their order
 const LABEL_W = 66; // the chart label column (64 px) + border
-type Tool = 'select' | 'zoom' | 'pan';
+const MIN_COLS = 20; // the narrowest zoom (columns)
 
 interface Sel { a: number; b: number } // columns [a, b)
 
@@ -54,7 +59,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
   const [summary, setSummary] = useSessionState('roll', 'fprun.summary', true); // R10
   const [shown, setShown] = useSessionState<string[] | null>('roll', 'fprun.shown', null); // chart keys "FP1x" (null = all)
   const [zoom, setZoom] = useSessionState<[number, number] | null>('roll', 'fprun.zoom', null);
-  const [tool, setTool] = useSessionState<Tool>('roll', 'fprun.tool', 'select');
+  const [tool, setTool] = useSessionState<Tool>('roll', 'fprun.tool2', interaction().default_tool);
+  const [maOn, setMaOn] = useSessionState('roll', 'fprun.maOn', true); // RC5 #6 the moving average drawn
+  const [datumOn, setDatumOn] = useSessionState('roll', 'fprun.datumOn', true);
+  const [autoFit, setAutoFit] = useSessionState('roll', 'fprun.autoFit', interaction().auto_value_fit);
+  const [fit, setFit] = useState(0); // [값 맞춤]: a bump sets every chart's value zoom back to its values
   const [twoCol, setTwoCol] = useSessionState('roll', 'fprun.two', false);
   const [band, setBand] = useSessionState('roll', 'fprun.band', true); // R14 the layer grade colour band
   const [lim, setLim] = useSessionState('roll', 'fprun.lim', false); // R14 each bar's grade limits around its Datum
@@ -62,7 +71,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
   const [comps, setComps] = useSessionState('roll', 'fprun.comps', false); // R14 the layer components on the same axis
   const [camOn, setCamOn] = useSessionState('roll', 'fprun.camsegs', false); // rc4 each camera's own segments and events
   const [sel, setSel] = useState<Sel | null>(null);
-  const [card, setCard] = useState<{ col: number; x: number; y: number; cam: string } | null>(null);
+  const [point, setPoint] = useState<{ col: number; cam: string } | null>(null); // a click: the chosen point (the state line)
   const [hoverCol, setHoverCol] = useState<number | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const [W, setW] = useState(900);
@@ -119,12 +128,6 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
     const t0 = timeOf!.at(x0), t1 = timeOf!.at(x1);
     return Math.round(timeOf!.back(t0 + (px / CW) * (t1 - t0)));
   };
-  const pan = (dPx: number) => {  // R7 이동: the window moves (zoomed only)
-    if (!zoom || !full) return;
-    const w = zoom[1] - zoom[0], dc = Math.round((dPx / CW) * w);
-    const a = Math.max(0, Math.min(full.x - w, zoom[0] + dc));
-    if (a !== zoom[0]) setZoom([a, a + w]);
-  };
   const barOf = (col: number) => (d ? d.bars.findIndex((b) => col >= b.i0 && col < b.i1) : -1);
   const colInfo = (col: number) => {
     if (!d) return null;
@@ -158,11 +161,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
     setZoom(b - a < full.x ? [a, b] : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.nonce, full, stitch]);
-  useEffect(() => {  // Esc: the selection and the card go
-    const on = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSel(null); setCard(null); } };
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, []);
+  useEffect(() => { if (autoFit) setFit((n) => n + 1); }, [autoFit, zoom?.[0], zoom?.[1], stitch]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {  // R11 a bar picked in the matrix: a zoomed chart moves to it
     if (!zoom || !full || !selUid) return;
     const b = full.bars.find((x) => x.uid === selUid);
@@ -171,17 +170,26 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
     setZoom([Math.max(0, Math.min(full.x - w, b.i0)), Math.min(full.x, Math.max(0, Math.min(full.x - w, b.i0)) + w)]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selUid, full]);
-  useEffect(() => {  // ← → a bar at a time (zoomed)
-    if (!zoom || !d) return;
-    const on = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const b = barOf(Math.round((zoom[0] + zoom[1]) / 2)), nb = d.bars[b + (e.key === 'ArrowRight' ? 1 : -1)];
-      if (nb) { const w = zoom[1] - zoom[0]; setZoom([nb.i0, nb.i0 + w]); e.preventDefault(); }
-    };
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  });
+  const step = (dir: -1 | 1) => {  // ← → a bar: the zoomed window moves a bar, else the chosen point goes to the next bar
+    if (!d) return;
+    if (zoom) {
+      const b = barOf(Math.round((zoom[0] + zoom[1]) / 2)), nb = d.bars[b + dir];
+      if (nb) { const w = zoom[1] - zoom[0]; setZoom([Math.max(0, Math.min(d.x - w, nb.i0)), Math.max(0, Math.min(d.x - w, nb.i0)) + w]); }
+      return;
+    }
+    const b = point ? barOf(point.col) : dir > 0 ? -1 : d.bars.length, nb = d.bars[b + dir];
+    if (nb) choose(nb.i0, point?.cam ?? charts[0]?.cam ?? '');
+  };
+  const choose = (col: number, cam: string) => {  // a click: that point chosen, its bar outlined in the matrix
+    setPoint({ col, cam });
+    const ci = colInfo(col), u = ci ? d?.bars[ci.bar]?.uid : undefined;
+    if (u) onBar?.(u);
+  };
+  const openSpan = (a: number, b: number) => {  // [Bar 보기] drag / the state line's button: the first bar, its layers as the range
+    const bA = barOf(a), bB = barOf(Math.max(a, b - 1)), l0 = layerOfCol(a), l1 = layerOfCol(b - 1);
+    toBar(bA, l0 != null && l1 != null ? Math.round((l0 + l1) / 2) : null, l0 != null && l1 != null && bA === bB ? [l0, l1] : undefined);
+  };
+  const openAt = (col: number, cam?: string) => { const ci = colInfo(col); if (ci) toBar(ci.bar, ci.layer, undefined, cam); };
   const bundle = (k: 'all' | 'x' | 'y' | 'corner' | 'none') => {
     if (!d) return;
     const corner = new Set(d.series.map((s) => s.cam).filter((c, i, a) => a.indexOf(c) === i).slice(0, 4));
@@ -191,39 +199,47 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
   const layerOfCol = (c: number) => colInfo(c)?.layer ?? null;
   if (!rolls.length) return <div className="empty small">③ 매트릭스에서 롤을 고르세요 (행 머리글 클릭)</div>;
   if (!d) return <LoadState err={null} label="롤 FP 연속 차트를 불러오는 중…" compact />;
+  const showMenu = (
+    <>
+      <label className="row" style={{ gap: 4 }} title={Ltip('moving_avg')}><input type="checkbox" data-testid="fprun-ma-on" checked={maOn} onChange={(e) => setMaOn(e.target.checked)} /> {Lko('moving_avg')}
+        <input type="number" className="input sm" style={{ width: 52 }} min={5} max={101} step={2} value={ma} data-testid="fprun-ma" disabled={!maOn} onChange={(e) => setMa(Number(e.target.value))} />층</label>
+      <label className="row" style={{ gap: 4 }} title={Ltip('datum_line')}><input type="checkbox" data-testid="fprun-datum-on" checked={datumOn} onChange={(e) => setDatumOn(e.target.checked)} /> {Lko('datum_line')}</label>
+      <label className="row" style={{ gap: 4 }} title={Ltip('limit_lines')}><input type="checkbox" data-testid="fprun-lim" checked={lim} onChange={(e) => setLim(e.target.checked)} /> {Lko('limit_lines')}·허용 띠</label>
+      <label className="row" style={{ gap: 4 }} title={Ltip('grade_band')}><input type="checkbox" data-testid="fprun-band" checked={band} onChange={(e) => setBand(e.target.checked)} /> {Lko('grade_band')}</label>
+      <label className="row" style={{ gap: 4 }} title={Ltip('events_segs')}><input type="checkbox" data-testid="fprun-camsegs" checked={camOn} onChange={(e) => setCamOn(e.target.checked)} /> {Lko('events_segs')}</label>
+      <label className="row" style={{ gap: 4 }} title={Ltip('bar_summary_rows')}><input type="checkbox" data-testid="fprun-summary" checked={summary} onChange={(e) => setSummary(e.target.checked)} /> {Lko('bar_summary_rows')}</label>
+      <label className="row" style={{ gap: 4 }} title={Ltip('auto_value_fit')}><input type="checkbox" data-testid="fprun-autofit" checked={autoFit} onChange={(e) => setAutoFit(e.target.checked)} /> {Lko('auto_value_fit')}</label>
+      <hr />
+      <label className="row" style={{ gap: 4 }} title="모든 차트의 세로 1칸 = 같은 µm (가운데는 차트마다)"><input type="checkbox" checked={common} onChange={(e) => setCommon(e.target.checked)} /> 눈금 폭 공통</label>
+      <label className="row" style={{ gap: 4 }} title="같은 가로축에 층 성분: 이동 MD · CD, 간격, 회전 (µm)"><input type="checkbox" data-testid="fprun-comps" checked={comps} onChange={(e) => setComps(e.target.checked)} /> 층 성분 줄</label>
+      {wide && <label className="row" style={{ gap: 4 }} title="X 왼쪽 · Y 오른쪽, 같은 카메라가 같은 줄"><input type="checkbox" data-testid="fprun-two" checked={twoCol} onChange={(e) => setTwoCol(e.target.checked)} /> 2열</label>}
+      <span className="row" style={{ gap: 4 }}>높이 <span className="seg" role="group" aria-label="높이">
+        {HEIGHTS.map(([l, h]) => <button key={h} type="button" className={height === h ? 'on' : ''} onClick={() => { setHeight(h); try { localStorage.setItem('r2r.roll.fp.h', String(h)); } catch { /* not kept */ } }}>{l}</button>)}
+      </span></span>
+    </>
+  );
+  const pointInfo = point ? colInfo(point.col) : null;
+  const pointBar = pointInfo ? d.bars[pointInfo.bar] : null;
+  const nav2 = { full: [0, full?.x ?? d.x] as [number, number], zoom, tool,
+    setZoom: (r: [number, number] | null) => setZoom(r ? [Math.round(r[0]), Math.round(r[1])] : null), // whole columns (the API)
+    setTool, colAt, onStep: step,
+    onPoint: choose, onOpen: openAt, onSpan: (a: number, b: number) => setSel({ a, b: b + 1 }), onOpenSpan: (a: number, b: number) => openSpan(a, b + 1),
+    onClear: () => { setSel(null); setPoint(null); }, fit };
   return (
-    <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}>
-      <div className="row small fprun-tools" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <span className="seg" role="group" aria-label="값 종류">
-          {([['actual', '실제 좌표'], ['raw', 'DB 원값'], ['rel', 'Datum 상대']] as const).map(([k, l]) => (
-            <button key={k} type="button" className={value === k ? 'on' : ''} data-testid={`fprun-value-${k}`} onClick={() => setValue(k)}>{l}</button>))}
-        </span>
+    <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
+      data-tool={tool}>
+      <ChartTools name="fprun" value={{ cur: value, set: setValue }} tool={tool} setTool={setTool}
+        onFullRange={() => setZoom(null)} onValueFit={() => setFit((n) => n + 1)} show={showMenu}
+        place={{ cur: 'dock', set: () => {}, allowed: ['dock'] }}
+        png={() => exportPng(box.current, eq)} xlsx={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma })}>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" data-testid="fprun-ng" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>
-        <label className="row" style={{ gap: 3 }} title="bar 마다·홀짝 따로, bar 경계를 넘지 않음 (5~101)">이동평균
-          <input type="number" className="input sm" style={{ width: 52 }} min={5} max={101} step={2} value={ma} data-testid="fprun-ma" onChange={(e) => setMa(Number(e.target.value))} />층</label>
-        <span className="seg" role="group" aria-label="높이">
-          {HEIGHTS.map(([l, h]) => <button key={h} type="button" className={height === h ? 'on' : ''} onClick={() => { setHeight(h); try { localStorage.setItem('r2r.roll.fp.h', String(h)); } catch { /* not kept */ } }}>{l}</button>)}
-        </span>
-        <label className="row" style={{ gap: 3 }} title="모든 차트의 세로 1칸 = 같은 µm (가운데는 차트마다)"><input type="checkbox" checked={common} onChange={(e) => setCommon(e.target.checked)} /> 눈금 폭 공통</label>
-        <label className="row" style={{ gap: 3 }} title="bar 마다: 기울기 (µm/100층) · Datum (실행 중앙값 대비) · 흔들림 (직선 둘레 SD)"><input type="checkbox" checked={summary} onChange={(e) => setSummary(e.target.checked)} /> bar 별 요약 줄</label>
-        {wide && <label className="row" style={{ gap: 3 }} title="X 왼쪽 · Y 오른쪽, 같은 카메라가 같은 줄"><input type="checkbox" data-testid="fprun-two" checked={twoCol} onChange={(e) => setTwoCol(e.target.checked)} /> 2열</label>}
         <span className="seg" role="group" aria-label="가로축" title="실제 시각: bar 를 시작~끝 시각에 놓음 — 정지는 빈칸">
           {([['join', '이어 붙이기'], ['time', '실제 시각']] as const).map(([k, l]) => (
             <button key={k} type="button" className={xMode === k ? 'on' : ''} data-testid={`fprun-x-${k}`} disabled={k === 'time' && !timeOf} onClick={() => setXMode(k)}>{l}</button>))}
         </span>
-        <label className="row" style={{ gap: 3 }} title="층 등급(DB GRADE, 없으면 우리 계산) 색 띠 — 좁힌 열은 가장 나쁜 등급"><input type="checkbox" data-testid="fprun-band" checked={band} onChange={(e) => setBand(e.target.checked)} /> 등급 띠</label>
-        <label className="row" style={{ gap: 3 }} title="bar 마다 Datum ± 등급 허용 폭 (A 초록 띠 · B · C 선) — 설계 마진 × (1 − 한계 %)"><input type="checkbox" data-testid="fprun-lim" checked={lim} onChange={(e) => setLim(e.target.checked)} /> 허용 띠</label>
-        <label className="row" style={{ gap: 3 }} title="같은 가로축에 층 성분: 이동 MD · CD, 간격, 회전 (µm)"><input type="checkbox" data-testid="fprun-comps" checked={comps} onChange={(e) => setComps(e.target.checked)} /> 층 성분 줄</label>
-        <label className="row" style={{ gap: 3 }} title="카메라마다 자기 변위의 추세 구간(위쪽 굵은 선, 증가 빨강·감소 파랑)과 사건(▼)"><input type="checkbox" data-testid="fprun-camsegs" checked={camOn} onChange={(e) => setCamOn(e.target.checked)} /> 카메라별 구간·사건</label>
-        <span className="seg" role="group" aria-label="끌기">
-          {([['select', '선택'], ['zoom', '확대'], ['pan', '이동']] as const).map(([k, l]) => (
-            <button key={k} type="button" className={tool === k ? 'on' : ''} data-testid={`fprun-tool-${k}`} onClick={() => setTool(k)}>{l}</button>))}
-        </span>
         <span className="muted">이어 보기</span>
         {STITCH.map(([l, s]) => <button key={l} type="button" className={`btn sm${stitch === s ? ' primary' : ''}`} data-testid="fprun-stitch" onClick={() => { setStitch(s); setZoom(null); }}>{l}</button>)}
-        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} data-testid="fprun-png" onClick={() => exportPng(box.current, eq)}>PNG</button>
-        <a className="btn sm" style={{ textDecoration: 'none' }} data-testid="fprun-xlsx" href={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma })} download>xlsx</a>
-      </div>
+      </ChartTools>
       <div className="row small" style={{ gap: 4, flexWrap: 'wrap' }}>
         {(['all', 'x', 'y', 'corner', 'none'] as const).map((k) => (
           <button key={k} type="button" className="btn sm" data-testid={`fprun-bundle-${k}`} onClick={() => bundle(k)}>{{ all: '모두', x: 'X만', y: 'Y만', corner: '모서리만', none: '없음' }[k]}</button>))}
@@ -233,30 +249,34 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
             onClick={() => setShown(on ? (shown ?? d.series.map(keyOf)).filter((k) => k !== keyOf(s)) : [...(shown ?? []), keyOf(s)])}>{s.cam} {s.axis.toUpperCase()}</button>;
         })}
       </div>
-      <div className="row small" style={{ gap: 6, minHeight: 22 }}>  {/* the state chips */}
-        {zoom && <span className="chip accent" data-testid="fprun-chip-zoom">확대: {d.bars[barOf(zoom[0])]?.label ?? ''}~{d.bars[barOf(Math.max(zoom[0], zoom[1] - 1))]?.label ?? ''} <button type="button" className="btn sm" onClick={() => setZoom(null)}>✕</button></span>}
-        {sel && <span className="chip accent" data-testid="fprun-chip-sel">선택: {d.bars[selBar![0]]?.label} · {layerOfCol(sel.a)}~{layerOfCol(sel.b - 1)}층 <button type="button" className="btn sm" onClick={() => setSel(null)}>✕</button></span>}
+      <div className="row small chart-sel" style={{ minHeight: 26, flexWrap: 'wrap' }}>  {/* the state line: zoom · selection · point · stitch */}
+        {zoom && <span className="chip accent" data-testid="fprun-chip-zoom">확대: {d.bars[barOf(zoom[0])]?.label ?? ''}~{d.bars[barOf(Math.max(zoom[0], zoom[1] - 1))]?.label ?? ''} <button type="button" className="btn sm" aria-label="확대 해제" onClick={() => setZoom(null)}>✕</button></span>}
+        {sel && selBar && <span className="chip accent row" style={{ gap: 4 }} data-testid="fprun-chip-sel">
+          선택: {selBar[1] === selBar[0] ? `${d.bars[selBar[0]]?.label} · ${layerOfCol(sel.a)}~${layerOfCol(sel.b - 1)}층`
+            : `${d.bars[selBar[0]]?.label} ${layerOfCol(sel.a)}층 ~ ${d.bars[selBar[1]]?.label} ${layerOfCol(sel.b - 1)}층`}
+          <button type="button" className="btn sm" data-testid="fprun-open" onClick={() => openSpan(sel.a, sel.b)}>{selBar[0] === selBar[1] ? 'Bar 보기에서 열기' : '첫 bar 를 Bar 보기에서 열기'}</button>
+          {selBar[0] === selBar[1] && <button type="button" className="btn sm" data-testid="fprun-stitch-sel" onClick={() => { setStitch(`${layerOfCol(sel.a)}-${layerOfCol(sel.b - 1)}`); setZoom(null); setSel(null); }}>이 구간 이어 보기</button>}
+          <button type="button" className="btn sm" data-testid="fprun-sel-clear" onClick={() => setSel(null)}>해제</button></span>}
+        {point && pointInfo && pointBar && <span className="chip row" style={{ gap: 4 }} data-testid="fprun-point">
+          점: <b>{pointBar.label}</b> · {pointInfo.layer}층 ({pointInfo.odd ? '홀' : '짝'}){pointBar.ng ? ' · NG' : ''}
+          <button type="button" className="btn sm" data-testid="fprun-point-open" onClick={() => openAt(point.col, point.cam)}>Bar 보기에서 열기</button>
+          <button type="button" className="btn sm" aria-label="점 해제" onClick={() => setPoint(null)}>✕</button></span>}
         {stitch === '1-20' && onToDatum && <button type="button" className="btn sm" data-testid="fprun-to-datum" onClick={onToDatum}>Datum 추세에서 보기</button>}
-        {stitch && <span className="chip accent" data-testid="fprun-chip-stitch">이어 보기: {stitchLabel(stitch)} <button type="button" className="btn sm" onClick={() => setStitch(null)}>✕</button></span>}
+        {stitch && <span className="chip accent" data-testid="fprun-chip-stitch">이어 보기: {stitchLabel(stitch)} <button type="button" className="btn sm" aria-label="이어 보기 해제" onClick={() => setStitch(null)}>✕</button></span>}
         {d.hidden_ng > 0 && <button type="button" className="chip" data-testid="fprun-hidden-ng" onClick={() => setNg(true)}>NG {d.hidden_ng}개 숨김</button>}
         {d.missing_range > 0 && <span className="chip warn">범위 없음 {d.missing_range}개</span>}
-        <span className="muted" data-testid="fprun-info">{hoverCol != null ? info(d, hoverCol, colInfo) : '끌기 = 범위 선택 · Shift+끌기 = 확대 · 가운데 버튼·Space+끌기 = 이동 · 휠 = 확대 · 이름 위 휠 = 값 확대 · 두 번 클릭 = 전체 · ← → bar 이동'}</span>
       </div>
+      <div className="small" data-testid="fprun-info" style={{ minHeight: 18 }}>{hoverCol != null ? <span>{info(d, hoverCol, colInfo)}</span> : <ChartHint main="bar" />}</div>
       <div style={{ position: 'relative' }}>
         {(() => {
           const chart = (c: FpRunSeries) => (
-            <Chart key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} colAt={colAt} common={common ? span : null} parity={ui.parity} limits={lim} cams={camOn ? camData ?? null : null}
-              hoverCol={hoverCol} setHoverCol={setHoverCol} sel={sel} summary={summary} tool={tool} onPan={pan}
-              onSelect={(a, b, zoomIt) => { if (zoomIt) { setZoom([a, b]); setSel(null); } else { setSel({ a, b }); } }}
-              onWheel={(c2, f) => { const a0 = zoom?.[0] ?? 0, a1 = zoom?.[1] ?? d.x, w = Math.max(20, (a1 - a0) * f); const a = Math.max(0, Math.round(c2 - (c2 - a0) * (w / (a1 - a0)))); setZoom(w >= d.x ? null : [a, Math.min(d.x, Math.round(a + w))]); }}
-              onReset={() => setZoom(null)}
-              onPoint={(col, x, y, dbl) => { const ci = colInfo(col); if (!ci) return; if (dbl) toBar(ci.bar, ci.layer, undefined, c.cam); else { setCard({ col, x, y, cam: c.cam }); const u = d.bars[ci.bar]?.uid; if (u) onBar?.(u); } }} />
+            <Chart key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span : null} parity={ui.parity} limits={lim} cams={camOn ? camData ?? null : null}
+              hoverCol={hoverCol} setHoverCol={setHoverCol} sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
           );
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis
             <Chart key={`comp-${cp.key}`} s={{ cam: cp.key, axis: 'x', v: cp.v, lo: cp.lo, hi: cp.hi, ma: cp.ma, datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
-              xs={xs} colAt={colAt} common={null} parity={ui.parity} hoverCol={hoverCol} setHoverCol={setHoverCol} sel={sel} summary={false} tool={tool} onPan={pan}
-              onSelect={(a, b, zoomIt) => { if (zoomIt) { setZoom([a, b]); setSel(null); } else { setSel({ a, b }); } }}
-              onWheel={() => { /* (the FP charts zoom) */ }} onReset={() => setZoom(null)} onPoint={() => { /* no card */ }} />)) : null;
+              xs={xs} common={null} parity={ui.parity} hoverCol={hoverCol} setHoverCol={setHoverCol} sel={sel} summary={false} maOn={maOn} datumOn={false}
+              pointCol={point?.col ?? null} nav={nav2} />)) : null;
           const top = <><Head d={d} W={CW} xs={xs} selUid={selUid ?? null} />{band && <GradeBand d={d} W={CW} xs={xs} />}</>;
           if (!two) return <>{top}{charts.map(chart)}{compRows}</>;
           const cams = charts.map((c) => c.cam).filter((c, i, a) => a.indexOf(c) === i);
@@ -282,35 +302,15 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
             };
             window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
           }} />
-        {sel && selBar && (  // R7 the balloon
-          <div className="fprun-balloon panel" data-testid="fprun-balloon" style={{ left: Math.min(CW - 260, Math.max(0, xs(sel.b))), top: HEAD + 8 }}>
-            <div className="small"><b>{d.bars[selBar[0]]?.label}{selBar[1] !== selBar[0] ? ` ~ ${d.bars[selBar[1]]?.label}` : ''}</b> · {layerOfCol(sel.a)}~{layerOfCol(sel.b - 1)}층 선택</div>
-            <div className="row" style={{ gap: 4 }}>
-              <button type="button" className="btn sm" data-testid="fprun-open" onClick={() => { const l0 = layerOfCol(sel.a), l1 = layerOfCol(sel.b - 1); toBar(selBar[0], l0 != null && l1 != null ? Math.round((l0 + l1) / 2) : null, l0 != null && l1 != null && selBar[0] === selBar[1] ? [l0, l1] : undefined); }}>
-                {selBar[0] === selBar[1] ? 'Bar 보기에서 열기' : '첫 bar 를 Bar 보기에서 열기'}</button>
-              <button type="button" className="btn sm" data-testid="fprun-zoom" onClick={() => { setZoom([sel.a, sel.b]); setSel(null); }}>확대</button>
-              {selBar[0] === selBar[1] && <button type="button" className="btn sm" data-testid="fprun-stitch-sel" onClick={() => { setStitch(`${layerOfCol(sel.a)}-${layerOfCol(sel.b - 1)}`); setZoom(null); setSel(null); }}>모든 bar 에서 이 구간 이어 보기</button>}
-              <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setSel(null)}>✕</button>
-            </div>
-          </div>
-        )}
-        {card && (() => {  // R9 a click: the point's card
-          const ci = colInfo(card.col);
-          const bar = ci ? d.bars[ci.bar] : null;
-          if (!ci || !bar) return null;
-          return (
-            <div className="fprun-card panel small" data-testid="fprun-card" style={{ left: Math.min(CW - 220, card.x + 8), top: card.y + 8 }}>
-              <div><b>{bar.label}</b> · {ci.layer}층 ({ci.odd ? '홀' : '짝'}){bar.ng ? ' · NG' : ''}</div>
-              <div className="row" style={{ gap: 4 }}>
-                <button type="button" className="btn sm" data-testid="fprun-card-open" onClick={() => toBar(ci.bar, ci.layer, undefined, card.cam)}>Bar 보기에서 열기</button>
-                <button type="button" className="btn sm" aria-label="닫기" onClick={() => setCard(null)}>✕</button>
-              </div>
-            </div>
-          );
-        })()}
       </div>
     </div>
   );
+}
+
+interface ChartNav {
+  full: [number, number]; zoom: [number, number] | null; setZoom: (r: [number, number] | null) => void; tool: Tool; setTool: (t: Tool) => void;
+  colAt: (px: number) => number; onStep: (dir: -1 | 1) => void; onPoint: (col: number, cam: string) => void; onOpen: (col: number, cam?: string) => void;
+  onSpan: (a: number, b: number) => void; onOpenSpan: (a: number, b: number) => void; onClear: () => void; fit: number;
 }
 
 function info(d: FpRun, col: number, colInfo: (c: number) => { bar: number; layer: number; odd: boolean } | null) {
@@ -369,31 +369,25 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     title="층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)" />;
 }
 
-function Chart({ s, d, W, H, xs, colAt, common, parity, hoverCol, setHoverCol, sel, summary, tool, onPan, onSelect, onWheel, onReset, onPoint, limits = false, cams = null, title }: {
+function Chart({ s, d, W, H, xs, common, parity, hoverCol, setHoverCol, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title }: {
   limits?: boolean; cams?: FpRunCams | null; title?: string;
-  s: FpRunSeries; d: FpRun; W: number; H: number; xs: (c: number) => number; colAt: (px: number) => number; common: number | null;
-  parity: string; hoverCol: number | null; setHoverCol: (c: number | null) => void; sel: Sel | null; summary: boolean; tool: Tool;
-  onPan: (dPx: number) => void; onSelect: (a: number, b: number, zoom: boolean) => void; onWheel: (col: number, f: number) => void;
-  onReset: () => void; onPoint: (col: number, x: number, y: number, dbl: boolean) => void;
+  s: FpRunSeries; d: FpRun; W: number; H: number; xs: (c: number) => number; common: number | null;
+  parity: string; hoverCol: number | null; setHoverCol: (c: number | null) => void; sel: Sel | null; summary: boolean;
+  maOn: boolean; datumOn: boolean; pointCol: number | null; nav: ChartNav;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<{ a: number; b: number; mode: Tool; lastX: number } | null>(null);
-  const [yz, setYz] = useState(1); // the value zoom of this chart (wheel over its label)
-  const space = useRef(false);
-  useEffect(() => {  // Space held = pan while dragging
-    const dn = (e: KeyboardEvent) => { if (e.key === ' ' && !(e.target instanceof HTMLInputElement)) space.current = true; };
-    const up = (e: KeyboardEvent) => { if (e.key === ' ') space.current = false; };
-    window.addEventListener('keydown', dn); window.addEventListener('keyup', up);
-    return () => { window.removeEventListener('keydown', dn); window.removeEventListener('keyup', up); };
-  }, []);
-  useEffect(() => {  // a native, non-passive wheel on the label: the page does not scroll while zooming the values
-    const el = label.current;
-    if (!el) return;
-    const on = (e: WheelEvent) => { e.preventDefault(); setYz((z) => Math.max(0.05, Math.min(20, z * (e.deltaY > 0 ? 1.25 : 0.8)))); };
-    el.addEventListener('wheel', on, { passive: false });
-    return () => el.removeEventListener('wheel', on);
-  }, []);
+  const [yz, setYz] = useState(1); // the value zoom of this chart (zoom key + wheel over its label)
+  useEffect(() => { setYz(1); }, [nav.fit]); // [값 맞춤] (and the automatic fit when the shown span changes)
+  const colAtClient = (cx: number) => nav.colAt(cx - (ref.current?.getBoundingClientRect().left ?? 0));
+  const { ref: navRef, drag } = useChartNav({
+    axis: 'x', full: nav.full, range: nav.zoom, setRange: nav.setZoom, unitAt: (cx) => colAtClient(cx), minSpan: MIN_COLS,
+    tool: nav.tool, setTool: nav.setTool, name: 'fprun',
+    onPoint: (c) => nav.onPoint(c, s.cam), onOpen: (c) => nav.onOpen(c, title ? undefined : s.cam), onSpan: nav.onSpan, onOpenSpan: nav.onOpenSpan,
+    onStep: nav.onStep, onClear: nav.onClear,
+    valueZone: (t) => !!label.current && t instanceof Node && label.current.contains(t),
+    onValueZoom: (f) => setYz((z) => Math.max(0.05, Math.min(20, z * f))),
+  });
   const x0 = d.window[0];
   const step = d.step;
   const n = (s.v ?? s.lo ?? []).length;
@@ -432,7 +426,7 @@ function Chart({ s, d, W, H, xs, colAt, common, parity, hoverCol, setHoverCol, s
       }
     });
     // Datum per bar (dashed, ± SD band)
-    s.datum.forEach((dd) => {
+    if (datumOn) s.datum.forEach((dd) => {
       const b = d.bars[dd.bar];
       if (!b) return;
       const a = Math.max(0, xs(b.i0)), e = Math.min(W, xs(b.i1));
@@ -474,7 +468,7 @@ function Chart({ s, d, W, H, xs, colAt, common, parity, hoverCol, setHoverCol, s
     }
     ctx.stroke();
     // the moving average per parity (never across a bar: the server cut it)
-    (['odd', 'even'] as const).forEach((p) => {
+    if (maOn) (['odd', 'even'] as const).forEach((p) => {
       if ((parity === 'odd' && p === 'even') || (parity === 'even' && p === 'odd')) return;
       ctx.strokeStyle = p === 'odd' ? ODD : EVEN; ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -511,7 +505,8 @@ function Chart({ s, d, W, H, xs, colAt, common, parity, hoverCol, setHoverCol, s
     // selection / drag / crosshair
     const sh = (a: number, b: number, col: string) => { ctx.fillStyle = col; ctx.fillRect(xs(a), 0, Math.max(1, xs(b) - xs(a)), H); };
     if (sel) sh(sel.a, sel.b, 'rgba(31,95,191,0.12)');
-    if (drag && drag.mode !== 'pan') sh(Math.min(drag.a, drag.b), Math.max(drag.a, drag.b), drag.mode === 'zoom' ? 'rgba(122,79,208,0.15)' : 'rgba(31,95,191,0.15)');
+    if (drag && drag.mode !== 'pan') sh(Math.min(drag.a, drag.b), Math.max(drag.a, drag.b), dragFill(drag));
+    if (pointCol != null) { ctx.fillStyle = '#1F5FBF'; for (let y = 0; y < H; y += 6) ctx.fillRect(xs(pointCol), y, 1.5, 3); } // the chosen point
     if (hoverCol != null) { ctx.fillStyle = '#1C1F24'; ctx.fillRect(xs(hoverCol), 0, 1, H); }
     // R10 the per-bar summary rows: slope (µm/100층, sign colours) · Datum against the run's median · spread (SD)
     if (summary) {
@@ -536,43 +531,25 @@ function Chart({ s, d, W, H, xs, colAt, common, parity, hoverCol, setHoverCol, s
         ctx.fillStyle = '#E5E7EB'; ctx.fillRect(0, top, W, 1); // (the row's name: in the label column, fix 11)
       });
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, hoverCol, summary, limits, cams]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, hoverCol, summary, limits, cams, maOn, datumOn, pointCol]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
-  const px = (e: React.MouseEvent) => { const r = ref.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const tip = `이름 위 ${keyName()}+휠 = 값 확대·축소 · [${Lko('value_fit')}] = 원래대로`;
   return (
-    <div className="fprun-chart" data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`}
-      data-limits={limits && d.bars.some((b) => b.limits?.[s.axis]) ? 1 : 0}
+    <div className="fprun-chart" ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`}
+      data-limits={limits && d.bars.some((b) => b.limits?.[s.axis]) ? 1 : 0} data-yz={yz.toFixed(2)}
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
-      <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={yz.toFixed(2)} title="휠 = 값 확대·축소 · 두 번 클릭 = 원래대로"
-        onDoubleClick={() => setYz(1)} style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
+      <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={yz.toFixed(2)} title={tip}
+        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
-      <canvas ref={ref} style={{ cursor: tool === 'pan' ? 'grab' : 'crosshair', touchAction: 'none' }}
-        onMouseDown={(e) => {
-          const [x] = px(e); const c = colAt(x);
-          const mode: Tool = e.button === 1 || space.current || tool === 'pan' ? 'pan' : e.shiftKey || tool === 'zoom' ? 'zoom' : 'select';
-          if (e.button === 1) e.preventDefault();
-          setDrag({ a: c, b: c, mode, lastX: x });
-        }}
-        onMouseMove={(e) => {
-          const [x] = px(e); const c = colAt(x); setHoverCol(c);
-          if (!drag) return;
-          if (drag.mode === 'pan') { onPan(drag.lastX - x); setDrag({ ...drag, lastX: x }); } else setDrag({ ...drag, b: c });
-        }}
-        onMouseLeave={() => setHoverCol(null)}
-        onMouseUp={(e) => {
-          const [x, y] = px(e);
-          if (drag?.mode === 'pan') { setDrag(null); return; }
-          if (drag && Math.abs(xs(drag.b) - xs(drag.a)) > 5) onSelect(Math.min(drag.a, drag.b), Math.max(drag.a, drag.b) + 1, drag.mode === 'zoom');
-          else onPoint(colAt(x), x, y, false);
-          setDrag(null);
-        }}
-        onDoubleClick={(e) => { const [x, y] = px(e); if (y > H) { onReset(); return; } onPoint(colAt(x), x, y, true); }}
-        onWheel={(e) => { const [x] = px(e); onWheel(colAt(x), e.deltaY > 0 ? 1.3 : 0.75); }}
-        onContextMenu={(e) => { e.preventDefault(); onReset(); }} />
+      <canvas ref={ref} style={{ cursor: nav.tool === 'pan' ? 'grab' : nav.tool === 'zoom' ? 'zoom-in' : 'crosshair', touchAction: 'none' }}
+        onMouseMove={(e) => setHoverCol(colAtClient(e.clientX))}
+        onMouseLeave={() => setHoverCol(null)} />
     </div>
   );
 }
+
+const dragFill = (g: DragShown) => (g.mode === 'zoom' ? 'rgba(122,79,208,0.15)' : g.mode === 'bar' ? 'rgba(46,125,50,0.15)' : 'rgba(31,95,191,0.15)');
 
 function exportPng(root: HTMLElement | null, eq: string) {
   if (!root) return;

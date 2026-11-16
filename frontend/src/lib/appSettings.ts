@@ -12,6 +12,7 @@ export interface AppSettings {
   labels: Record<string, number>; metrics: Record<string, MetricRange>; layers: Record<string, LayerRange>;
   names?: Record<string, NameEntry>; // PLAN A12 display names (barshape/labels.json)
   app_name?: string; app_tagline?: string; // PLAN N1 (app/display.json)
+  interaction?: Partial<import('./interaction').Interaction>; // RC5 2.7 the chart controls (app/display.json)
 }
 export interface NameEntry { ko: string; en: string; short: string; tip: string }
 

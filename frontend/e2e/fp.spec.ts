@@ -5,7 +5,7 @@
 // opens the window); PNG / xlsx export controls. The values: backend test_decisive (fp-series, xlsx) and
 // test_consistency (limits, raw on DB bars). File fixture bar.
 import { expect, test } from '@playwright/test';
-import { watch } from './util';
+import { watch, ZOOM_KEY } from './util';
 
 const BAR = '/bar/u/E2E|P1|20261023T080000|Bar1|S1';
 
@@ -80,7 +80,7 @@ test('a window per camera: open, move, size, front, Esc / ✕, kept place, pin, 
   expect(problems).toEqual([]);
 });
 
-test('[3D 표시 ▾] opens all, places them, closes all; DB 원값; a layer detail camera name opens its window; export controls', async ({ page }) => {
+test('[3D 표시 ▾] opens all, places them, closes all; 측정값; a layer detail camera name opens its window; export controls', async ({ page }) => {
   await page.goto(`${BAR}?layer=30`);
   await expect(page.getByTestId('bar-pos')).toBeVisible();
   await page.getByTestId('display-menu').click();
@@ -91,10 +91,11 @@ test('[3D 표시 ▾] opens all, places them, closes all; DB 원값; a layer det
   const boxes = await Promise.all((await page.getByTestId('fp-window').all()).map((w) => w.boundingBox()));
   expect(new Set(boxes.map((b) => `${Math.round(b!.x)},${Math.round(b!.y)}`)).size).toBeGreaterThanOrEqual(4); // placed apart
   const w = page.getByTestId('fp-window').first();
-  await w.getByTestId('fp-kind').selectOption('raw');
-  await expect(w.getByTestId('fp-chart-x').locator('circle').first()).toBeVisible(); // the DB values as points
+  await w.getByTestId('fp-value-raw').click();
+  await expect(w.getByTestId('fp-chart-x').locator('circle').first()).toBeVisible(); // the measured values as points
   await expect(w.getByTestId('fp-png')).toBeVisible();
   await expect(w.getByTestId('fp-xlsx')).toHaveAttribute('href', /fp-series\.xlsx\?dataset=/);
+  if (!(await page.getByTestId('fp-close-all').isVisible())) await page.getByTestId('display-menu').click(); // (a click in a window closes the menu)
   await page.getByTestId('fp-close-all').click();
   await expect(page.getByTestId('fp-window')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -120,7 +121,7 @@ test('FP 전체 tab: every camera, X and Y on one axis or split, a title opens t
   await expect(page.getByTestId('profile-tx')).toBeVisible();
 });
 
-test('W6 · W7: the value axis modes, the overlays, Shift-drag value zoom; W1 the chip cycle mode', async ({ page }) => {
+test('W6 · W7: the value axis modes, the overlays, the value zoom (zoom key + wheel on the numbers, [값 맞춤]); W1 the chip cycle mode', async ({ page }) => {
   const problems = watch(page);
   await page.goto(`${BAR}?layer=30`);
   await expect(page.getByTestId('bar-pos')).toBeVisible();
@@ -144,15 +145,13 @@ test('W6 · W7: the value axis modes, the overlays, Shift-drag value zoom; W1 th
   await expect(win.getByTestId('fp-chart-x').locator('[data-testid="fp-overlay"][data-label^="이 카메라"]')).toHaveCount(1);
   await win.getByTestId('fp-ov-segs').uncheck();
   await win.getByTestId('fp-show').locator('summary').click();
-  // Shift-drag zooms the values; a double click goes back
+  // RC5 2.2: the zoom key + wheel over the value numbers zooms the values; [값 맞춤] puts them back
   const svg = win.getByTestId('fp-chart-x').locator('svg');
   const b = (await svg.boundingBox())!;
-  await page.keyboard.down('Shift');
-  await page.mouse.move(b.x + b.width * 0.35, b.y + b.height * 0.5); await page.mouse.down();
-  await page.mouse.move(b.x + b.width * 0.65, b.y + b.height * 0.5, { steps: 4 }); await page.mouse.up();
-  await page.keyboard.up('Shift');
+  await page.mouse.move(b.x + b.width * 0.5, b.y + b.height - 8);
+  await page.keyboard.down(ZOOM_KEY); await page.mouse.wheel(0, -200); await page.keyboard.up(ZOOM_KEY);
   await expect(win.getByTestId('fp-chart-x')).toHaveAttribute('data-vzoom', '1');
-  await svg.dblclick();
+  await win.getByTestId('fp-fit').click();
   await expect(win.getByTestId('fp-chart-x')).toHaveAttribute('data-vzoom', '0');
   await win.getByTestId('fp-close').click();
   // the chip cycle mode: off → line → line + window
@@ -234,11 +233,11 @@ test('rc4 10: 아래에 붙이기 (tabs · side by side) and 별도 창 (linked 
   await expect(page.getByTestId('fp-dock')).toBeVisible();
   // its own browser window: the bar's cameras there, the layer and the parity linked both ways
   const popup = context.waitForEvent('page');
-  await page.getByTestId('fp-dock').getByTestId('fp-place-detach').click();
+  await page.getByTestId('fp-dock').getByTestId('fp-place-detach').first().click(); // (side by side: a tool row per window)
   const w = await popup;
   await expect(w.getByTestId('fp-detached')).toBeVisible();
   await expect(w.getByTestId('fp-window')).toHaveCount(2);
-  await expect(page.getByTestId('fp-detached-chip')).toBeVisible();
+  await expect(page.getByTestId('fp-window')).toHaveCount(0); // (none on ④ — the camera menu says where they are)
   await expect(page.getByTestId('fp-dock')).toHaveCount(0);
   await expect(w.getByTestId('fp-chart-x').first()).toHaveAttribute('data-sel', '30');
   // a layer picked there is ④'s selected layer
@@ -254,6 +253,5 @@ test('rc4 10: 아래에 붙이기 (tabs · side by side) and 별도 창 (linked 
   // back: the detached window gives them to ④ and closes
   await w.getByTestId('fp-back-float').click();
   await expect(page.getByTestId('fp-window').first()).toHaveAttribute('data-place', 'float');
-  await expect(page.getByTestId('fp-detached-chip')).toHaveCount(0);
   expect(problems).toEqual([]);
 });

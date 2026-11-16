@@ -100,7 +100,7 @@
 
 ## 이름표 사전 (PLAN A12)
 
-지수·요인·갈래·사건·품질 이름은 **한 사전** `backend/barshape/labels.json` 에서만 가져온다(`GET /settings` 의 `names`, 프론트 `lib/labels.ts`). 화면에는 "한글 (English)" 로 함께 쓰고, 좁은 곳(축·칩)은 English 짧은 이름에 툴팁으로 "한글 (English) — 설명" 을 단다. 한글 이름만 단독으로 쓰지 않는다(e2e `glossary.spec.ts`, 예외는 그 파일의 목록). 이 표는 사전에서 만든다(`backend/tests/test_labels.py` 가 같은지 검사).
+지수·요인·갈래·사건·품질 이름은 **한 사전** `backend/barshape/labels.json` 에서, 화면 전용 이름(차트 도구·값 종류·창 방식)은 `backend/app/labels_ui.json` 에서 가져온다(RC5 5.4 — 앞의 것은 엔진 키에 들어가므로 화면 이름 때문에 고치지 않는다)(`GET /settings` 의 `names`, 프론트 `lib/labels.ts`). 화면에는 "한글 (English)" 로 함께 쓰고, 좁은 곳(축·칩)은 English 짧은 이름에 툴팁으로 "한글 (English) — 설명" 을 단다. 한글 이름만 단독으로 쓰지 않는다(e2e `glossary.spec.ts`, 예외는 그 파일의 목록). 이 표는 사전에서 만든다(`backend/tests/test_labels.py` 가 같은지 검사).
 
 | 키 | 화면 이름 (한글 (English)) | 좁은 곳 (English + 툴팁) | 설명 |
 |---|---|---|---|
@@ -158,6 +158,31 @@
 | `spike` | **튐 (Spike)** | Spike | 한두 층만 튀었다 돌아옴 |
 | `trend` | **추세 (Trend)** | Trend | 층 범위 동안 꾸준히 변한 구간 |
 | `jitter` | **층별 흔들림 (Jitter)** | Jitter | 이동 적합 나머지의 이동 표준편차 |
+| `value_measured` | **측정값 (Measured)** | Measured | DB 에서 가져온 값 그대로 |
+| `value_corrected` | **보정값 (Corrected)** | Corrected | 측정값에서 엇갈림 보정과 측정 의심 정리를 거친 값 |
+| `value_rel` | **Datum 상대값 (Datum-relative)** | Datum-rel | 보정값에서 그 층의 홀짝 Datum 을 뺀 값 (변위) |
+| `value_both` | **둘 다 (Both)** | Both | 보정값 + Datum 상대값 |
+| `parity_all` | **전체 (All layers)** | All | 홀수층과 짝수층 모두 |
+| `parity_odd` | **홀수층 (Odd layers)** | Odd | 홀수층만 — 프로그램 전체가 같은 선택 |
+| `parity_even` | **짝수층 (Even layers)** | Even | 짝수층만 — 프로그램 전체가 같은 선택 |
+| `tool_pan` | **이동 (Pan)** | Pan | 끌기 = 주축·값 축 방향으로 이동, 클릭 = 점 선택 |
+| `tool_zoom` | **확대·축소 (Zoom)** | Zoom | 끌기 = 끈 범위로 확대, 클릭 = 그 자리를 중심으로 한 단계 확대, 휠 = 확대·축소 |
+| `tool_select` | **구간 선택 (Select range)** | Select | 끌기 = 구간을 고름 (상태 줄에 선택과 할 일) |
+| `tool_bar` | **Bar 보기 (Open in Bar view)** | Bar | 끌기 = 끈 구간을 ④ 에서 엶 (범위 모드), 클릭 = 그 bar·층을 ④ 에서 엶 |
+| `full_range` | **전체 범위 (Full range)** | Full | 주축을 처음 범위로 |
+| `value_fit` | **값 맞춤 (Fit values)** | Fit | 보이는 구간의 값에 맞게 값 축을 조정 |
+| `auto_value_fit` | **구간이 바뀌면 자동으로 값 맞춤 (Auto fit values)** | Auto fit | 확대·이동·이어 보기로 보이는 구간이 바뀔 때마다 값 축을 맞춤 |
+| `show_menu` | **표시 (Display)** | Display | 그림에 겹쳐 그릴 것 |
+| `place_dock` | **붙이기 (Docked)** | Dock | 화면 안에 붙여 보기 |
+| `place_float` | **떠 있는 창 (Floating)** | Float | 화면 위에 떠 있는 창 (이동·크기 조절, 위치 기억) |
+| `place_detach` | **별도 창 (Separate window)** | Window | 다른 브라우저 창 (두 번째 모니터용) — 선택·범위·홀짝·값 종류가 연동 |
+| `help_keys` | **조작표 (Controls)** | ? | 키·마우스·도구 버튼의 조작을 한 화면에 |
+| `moving_avg` | **이동평균선 (Moving average)** | MA | bar 마다·홀짝 따로, bar 경계를 넘지 않음 |
+| `datum_line` | **Datum 선 (Datum line)** | Datum | 홀짝 Datum 의 점선 (± SD 띠) |
+| `limit_lines` | **등급 한계선 (Grade limits)** | Limits | Datum ± 등급 허용 폭 (A 초록 띠 · B · C 선) |
+| `grade_band` | **등급 띠 (Grade band)** | Grades | 층 등급 색 띠 — 좁힌 열은 가장 나쁜 등급 |
+| `events_segs` | **사건·구간 (Events & segments)** | Events | 카메라마다 추세 구간(증가 빨강·감소 파랑)과 사건(▽) |
+| `bar_summary_rows` | **bar 별 요약 줄 (Per-bar rows)** | Rows | 기울기 (µm/100층) · Datum (실행 중앙값 대비) · 흔들림 (직선 둘레 SD) |
 
 ## 카메라와 데이터 상태
 

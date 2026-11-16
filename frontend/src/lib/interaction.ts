@@ -1,0 +1,78 @@
+// RC5 2.1 · 2.7 the chart controls, one place for every chart: the zoom key (Windows · Linux Ctrl, Mac ⌘ — found from
+// the computer, or fixed by the setting interaction.zoom_key), its name on the screen (tooltips, hint lines), the other
+// settings (default tool, auto value fit …) and the use counts (tool buttons and shortcuts, counts only — sent every
+// 30 s, POST /ops/usage, into analysis_stats.xlsx "조작 사용").
+import { appSettings } from './appSettings';
+
+export type Tool = 'pan' | 'zoom' | 'select' | 'bar';
+export const TOOLS: Tool[] = ['pan', 'zoom', 'select', 'bar']; // the order of the tool buttons (2.4)
+export interface Interaction { zoom_key: 'auto' | 'ctrl' | 'meta'; wheel_plain: 'scroll'; default_tool: Tool; dblclick: 'open_bar'; auto_value_fit: boolean }
+const DEFAULT: Interaction = { zoom_key: 'auto', wheel_plain: 'scroll', default_tool: 'pan', dblclick: 'open_bar', auto_value_fit: true };
+
+export function interaction(): Interaction {
+  let s: Partial<Interaction> | undefined;
+  try { s = appSettings().interaction; } catch { s = undefined; }
+  return { ...DEFAULT, ...(s ?? {}) };
+}
+
+/** This computer is a Mac (the zoom key is ⌘ there; Ctrl+click is a right click). */
+export function isMac(): boolean {
+  const n = typeof navigator === 'undefined' ? null : navigator as Navigator & { userAgentData?: { platform?: string } };
+  const p = n?.userAgentData?.platform || n?.platform || '';
+  return /mac|iphone|ipad/i.test(p);
+}
+
+export function zoomKey(): 'ctrl' | 'meta' {
+  const k = interaction().zoom_key;
+  return k === 'auto' ? (isMac() ? 'meta' : 'ctrl') : k;
+}
+
+/** The zoom key's name on the screen: "⌘" or "Ctrl". */
+export const keyName = (): string => (zoomKey() === 'meta' ? '⌘' : 'Ctrl');
+
+interface Mods { ctrlKey: boolean; metaKey: boolean }
+/** A click or drag with the zoom key held. */
+export const zoomHeld = (e: Mods): boolean => (zoomKey() === 'meta' ? e.metaKey : e.ctrlKey);
+/** A wheel that zooms: the zoom key — and a ctrlKey wheel always (a trackpad pinch arrives so, 2.1). */
+export const wheelZooms = (e: Mods): boolean => e.ctrlKey || zoomHeld(e);
+
+/** The shortcut of each tool for its tooltip (2.3), in this computer's key names. */
+export function toolTip(t: Tool, name: string, tip: string): string {
+  const k = keyName();
+  const keys: Record<Tool, string> = {
+    pan: 'Space+끌기 · 휠 버튼 끌기 · Shift+휠',
+    zoom: `${k}+휠 · ${k}+끌기`,
+    select: 'Shift+끌기 · Shift+클릭',
+    bar: '두 번 클릭',
+  };
+  return `${name} — ${keys[t]}\n${tip}`;
+}
+
+/** The hint line under every chart (2.4: the same words everywhere, made here). */
+export function hintLine(opts: { main: 'bar' | 'layer'; threeD?: boolean } = { main: 'bar' }): string {
+  const k = keyName(), unit = opts.main === 'bar' ? 'bar' : '층';
+  return `휠 = 페이지 · ${k}+휠 = 확대 · Shift+휠 = 이동 · 끌기 = 고른 도구 · ${k}+끌기 = 확대 · Shift+끌기 = 구간 선택 · Space+끌기 = 이동 · `
+    + `클릭 = 선택 · 두 번 클릭 = ${opts.main === 'bar' ? 'Bar 보기에서 열기' : '층 상세'} · ← → = ${unit} 한 칸 · Home = 전체 범위 · Esc = 해제`;
+}
+
+// ---------------------------------------------------------------- use counts (2.7)
+const pending: Record<string, number> = {};
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+/** Count one use ("tool.zoom", "key.zoom+wheel", "btn.value_fit" …). */
+export function countUse(key: string): void {
+  pending[key] = (pending[key] ?? 0) + 1;
+  if (timer == null && typeof window !== 'undefined') timer = setTimeout(flushUse, 30_000);
+}
+
+export function flushUse(): void {
+  timer = null;
+  const counts = { ...pending };
+  if (!Object.keys(counts).length) return;
+  Object.keys(pending).forEach((k) => delete pending[k]);
+  try {
+    void fetch('/api/ops/usage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ counts }), keepalive: true }).catch(() => {});
+  } catch { /* counts are a help only */ }
+}
+
+if (typeof window !== 'undefined') window.addEventListener('pagehide', flushUse);

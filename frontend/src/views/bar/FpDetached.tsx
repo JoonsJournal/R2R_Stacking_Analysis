@@ -7,7 +7,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
-import { startFpSync } from '../../lib/fpWindows';
+import { backFromDetached, startFpSync } from '../../lib/fpWindows';
 import { useUI } from '../../store';
 import { FpWindow } from './FpWindow';
 
@@ -29,10 +29,6 @@ export default function FpDetached() {
   const uid = ui.fpBar;
   const [detail, err, , retry] = useAsync(() => (uid ? api.barByUid(uid, ui.ref, null, ui.parity) : Promise.resolve(null)), [uid, ui.ref, ui.parity]);
   const wins = ui.fpOpen;
-  const back = (place: 'float' | 'dock') => {  // ④ takes them back (its own setting), this window closes
-    if (typeof BroadcastChannel !== 'undefined') { const ch = new BroadcastChannel('r2r-fp'); ch.postMessage({ from: 'detached', place }); ch.close(); }
-    window.close();
-  };
   const cols = Math.min(3, Math.max(1, wins.length)), rows = Math.ceil(wins.length / cols) || 1;
   const w = Math.floor((size[0] - 24 - 8 * (cols - 1)) / cols), h = Math.max(240, Math.floor((size[1] - 56 - 8 * (rows - 1)) / rows));
   return (
@@ -40,8 +36,8 @@ export default function FpDetached() {
       <div className="row small" style={{ gap: 6, marginBottom: 6 }}>
         <b>FP 차트 — {detail?.label ?? ''}</b><span className="muted">{detail ? `${detail.equip_id} · ${detail.roll_id}` : ''} · ④ 와 연동 (층·범위·홀짝·좌표)</span>
         <span style={{ marginLeft: 'auto' }} />
-        <button type="button" className="btn sm" data-testid="fp-back-float" onClick={() => back('float')}>▢ ④ 로 (떠 있는 창)</button>
-        <button type="button" className="btn sm" data-testid="fp-back-dock" onClick={() => back('dock')}>▤ ④ 아래에 붙이기</button>
+        <button type="button" className="btn sm" data-testid="fp-back-float" onClick={() => backFromDetached('float')}>▢ ④ 로 (떠 있는 창)</button>
+        <button type="button" className="btn sm" data-testid="fp-back-dock" onClick={() => backFromDetached('dock')}>▤ ④ 아래에 붙이기</button>
       </div>
       {!detail ? <LoadState err={err} onRetry={retry} label="bar 를 불러오는 중…" /> : !wins.length ? <div className="empty small">④ 에서 카메라의 FP 창을 여세요</div> : (
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, ${w}px)`, gap: 8 }}>

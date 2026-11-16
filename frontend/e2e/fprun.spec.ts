@@ -1,14 +1,19 @@
 // ③ 롤 FP 연속 차트 (rc4 roll 2, R1 ~ R13): the first analysis tab; the chosen rolls' bars joined in stacking order,
-// one chart per camera × axis; chips and bundles, value kinds, NG, the stitch presets; a drag = the balloon
-// (open in ④ with the range, zoom); Shift-drag = zoom with its state chip; a double click on a point = ④ at that
-// layer. Fixture: scripts/e2e_fixture.py.
+// one chart per camera × axis; chips and bundles, value kinds, NG, the stitch presets; RC5 2: the tools [이동 |
+// 확대·축소 | 구간 선택 | Bar 보기] (the chosen span in the state line — no balloon), the zoom key + wheel, a click =
+// the point, a double click = ④ at that layer. Fixture: scripts/e2e_fixture.py.
 import { expect, type Page, test } from '@playwright/test';
-import { watch } from './util';
+import { watch, ZOOM_KEY } from './util';
 
 async function open(page: Page) {
   await page.goto('/roll/E2E');
   await expect(page.getByTestId('tab-fprun')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('fprun-chart').first()).toBeVisible();
+}
+
+async function show(page: Page) {  // [표시 ▾] open
+  const m = page.getByTestId('fprun-show');
+  if (!(await m.getAttribute('open') !== null)) await m.locator('summary').click();
 }
 
 async function drag(page: Page, from: number, to: number, shift = false) {
@@ -54,25 +59,36 @@ test('the first tab: a chart per camera × axis, chips, bundles and value kinds'
   expect(problems).toEqual([]);
 });
 
-test('drag = the balloon → zoom; Shift-drag = zoom with its chip; ✕ = whole run', async ({ page }) => {
+test('the tools: [구간 선택] drag = the state line (no balloon); [확대·축소] drag zooms with its chip; ✕ · [전체 범위] = whole run', async ({ page }) => {
   await open(page);
   const fr = page.getByTestId('fprun');
   const whole = await fr.getAttribute('data-window');
+  await expect(fr).toHaveAttribute('data-tool', 'pan'); // RC5 2.3 [이동] first
+  await page.getByTestId('fprun-tool-select').click();
   await drag(page, 0.1, 0.2);
-  await expect(page.getByTestId('fprun-balloon')).toBeVisible();
   await expect(page.getByTestId('fprun-chip-sel')).toBeVisible();
-  await page.getByTestId('fprun-zoom').click();
+  await expect(page.getByTestId('fprun-balloon')).toHaveCount(0);
+  await page.getByTestId('fprun-sel-clear').click();
+  await expect(page.getByTestId('fprun-chip-sel')).toHaveCount(0);
+  await page.getByTestId('fprun-tool-zoom').click();
+  await drag(page, 0.1, 0.3);
   await expect(page.getByTestId('fprun-chip-zoom')).toBeVisible();
   await expect(fr).not.toHaveAttribute('data-window', whole!);
   await page.getByTestId('fprun-chip-zoom').getByRole('button').click();
   await expect(fr).toHaveAttribute('data-window', whole!);
-  await drag(page, 0.3, 0.5, true);
+  await page.getByTestId('fprun-tool-pan').click();
+  await drag(page, 0.3, 0.5, true); // Shift + drag = select whatever the tool
+  await expect(page.getByTestId('fprun-chip-sel')).toBeVisible();
+  await drag(page, 0.2, 0.4);
+  await page.keyboard.down(ZOOM_KEY); await drag(page, 0.2, 0.4); await page.keyboard.up(ZOOM_KEY); // the zoom key + drag = zoom
   await expect(page.getByTestId('fprun-chip-zoom')).toBeVisible();
-  await expect(page.getByTestId('fprun-balloon')).toHaveCount(0);
+  await page.getByTestId('fprun-full').click();
+  await expect(fr).toHaveAttribute('data-window', whole!);
 });
 
 test('a selection inside one bar opens ④ with that range; a double click opens ④ at the layer', async ({ page }) => {
   await open(page);
+  await page.getByTestId('fprun-tool-select').click();
   await drag(page, 0.02, 0.05);
   await expect(page.getByTestId('fprun-open')).toHaveText('Bar 보기에서 열기');
   await page.getByTestId('fprun-open').click();
@@ -91,7 +107,7 @@ test('a selection inside one bar opens ④ with that range; a double click opens
   await expect(page.getByTestId('fp-window')).toHaveAttribute('data-cam', cam!);
 });
 
-test('끝 50층, the drag tools (이동 · middle button), value zoom on a label, the height handle, 2열', async ({ page }) => {
+test('끝 50층, panning ([이동] · the middle button), the value zoom on a label and [값 맞춤], the height handle, 2열', async ({ page }) => {
   await page.setViewportSize({ width: 1700, height: 1000 });
   await open(page);
   await page.getByTestId('fprun-stitch').filter({ hasText: '끝 50층' }).click();
@@ -99,7 +115,8 @@ test('끝 50층, the drag tools (이동 · middle button), value zoom on a label
   await page.getByTestId('fprun-chip-stitch').getByRole('button').click();
   // zoom, then pan with the 이동 tool: the window moves, its width stays
   const fr = page.getByTestId('fprun');
-  await drag(page, 0.3, 0.5, true);
+  await page.getByTestId('fprun-tool-zoom').click();
+  await drag(page, 0.3, 0.5);
   await expect(fr).not.toHaveAttribute('data-zoom', '');
   const z = async () => (await fr.getAttribute('data-zoom'))!.split('-').map(Number);
   const w0 = await z();
@@ -117,12 +134,14 @@ test('끝 50층, the drag tools (이동 · middle button), value zoom on a label
   await page.mouse.move(b.x + b.width * 0.6, b.y + 30, { steps: 4 });
   await page.mouse.up({ button: 'middle' });
   await expect.poll(async () => (await z())[0]).toBeLessThan(w1[0]);
-  // the wheel over a label zooms that chart's values; a double click puts it back
+  // a plain wheel over a label leaves it; the zoom key + wheel zooms that chart's values; [값 맞춤] puts them back
   const label = page.getByTestId('fprun-label').first();
   await label.hover();
   await page.mouse.wheel(0, -200);
+  await expect(label).toHaveAttribute('data-yz', '1.00');
+  await page.keyboard.down(ZOOM_KEY); await page.mouse.wheel(0, -200); await page.keyboard.up(ZOOM_KEY);
   await expect(label).not.toHaveAttribute('data-yz', '1.00');
-  await label.dblclick();
+  await page.getByTestId('fprun-fit').click();
   await expect(label).toHaveAttribute('data-yz', '1.00');
   // the handle sets the height
   const h0 = (await c.boundingBox())!.height;
@@ -134,6 +153,7 @@ test('끝 50층, the drag tools (이동 · middle button), value zoom on a label
   await page.mouse.up();
   await expect.poll(async () => (await c.boundingBox())!.height).toBeGreaterThan(h0 + 40);
   // 2열: X left, Y right
+  await show(page);
   await page.getByTestId('fprun-two').check();
   await expect(page.getByTestId('fprun-two-grid')).toBeVisible();
   const xs = await page.getByTestId('fprun-chart').evaluateAll((els) => els.slice(0, 2).map((e) => e.getAttribute('data-key')));
@@ -154,9 +174,11 @@ test('R14 · rc4: the grade band, the time axis, the layer component rows and ea
   await open(page);
   const root = page.getByTestId('fprun');
   await expect(page.getByTestId('fprun-grade-band')).toBeVisible(); // on by default (file bars: no grade → an empty band)
+  await show(page);
   await page.getByTestId('fprun-band').uncheck();
   await expect(page.getByTestId('fprun-grade-band')).toHaveCount(0);
   await page.getByTestId('fprun-band').check();
+  await page.keyboard.press('Escape'); // ([표시 ▾] closes)
   // the real time axis: the bars at their times (the stops become gaps); back to joined
   await page.getByTestId('fprun-x-time').click();
   await expect(root).toHaveAttribute('data-xmode', 'time');
@@ -164,6 +186,7 @@ test('R14 · rc4: the grade band, the time axis, the layer component rows and ea
   await page.getByTestId('fprun-x-join').click();
   await expect(root).toHaveAttribute('data-xmode', 'join');
   // the layer components on the same axis
+  await show(page);
   await page.getByTestId('fprun-comps').check();
   await expect(page.getByTestId('fprun-comp')).toHaveCount(4);
   await expect(page.getByTestId('fprun-comp').first().getByTestId('fprun-label')).toContainText('이동 MD (Translation MD)');

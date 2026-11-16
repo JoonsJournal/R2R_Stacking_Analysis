@@ -25,3 +25,6 @@ export function heatmapFirst(): void {
     await page.addInitScript(() => { try { if (!localStorage.getItem('r2r.roll.tab')) localStorage.setItem('r2r.roll.tab', 'layers'); } catch { /* none */ } });
   });
 }
+
+/** RC5 2.1 the zoom key of the browser the tests run in (the app finds it the same way: Mac ⌘, else Ctrl). */
+export const ZOOM_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';

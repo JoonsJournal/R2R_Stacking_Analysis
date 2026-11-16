@@ -1,61 +1,34 @@
 // W FP 차트 창 (PLAN bar 3.2 · 3.3 · 3.4 · 3.6 · 3.7 · 3.9): a floating window per camera with its X · MD and Y · CD charts
 // (FpChart) — moved by its title, sized from its lower right corner (≥ 280 × 220), closed by ✕ or Esc, brought to the
 // front when clicked, kept inside the browser; its place remembered per camera; placed by the camera's corner when
-// opened ([정렬] places them again); 📌 keeps it on the bar it shows; the value kind follows the coordinate setting
-// with "DB 원값" added; the layer range linked with the 3D (🔗); PNG and xlsx export. [표시 ▾] (W6 · W7): the value
+// opened ([정렬] places them again); 📌 keeps it on the bar it shows; the layer range linked with the 3D (🔗); PNG and
+// xlsx export. RC5 2.4: the tool row is every chart's (ChartTools — value kind [측정값 | 보정값 | Datum 상대값],
+// parity, tools, range, [표시 ▾], window place, export, [?]); the place is chosen there and in ④'s camera line menu
+// (no longer under the right panel). [표시 ▾] (W6 · W7): the value
 // axis [자동 | X·Y 공통 | 열린 창 공통] and overlays — the other cameras faint, the part the layer components explain
 // (이동 + 간격 + 회전 + 전단, corners) and this camera's trend segment lines. The numbers:
 // GET /bars/u/{uid}/fp-series (that bar's rows only), /segments?cams=true for the segment lines.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type BarDetail } from '../../api';
+import { ChartTools, type ValueKind } from '../../components/ChartTools';
+import { interaction, type Tool } from '../../lib/interaction';
+import { Lko, Ltip } from '../../lib/labels';
 import { store as keep } from '../../lib/browserStore';
 import { cornerXi, part } from '../../lib/components';
 import { cornerArms } from '../../lib/geometry';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
-import { autoRect, clampRect, closeFp, front, loadRect, openDetached, pinFp, type Rect, saveRect, setFpPlace } from '../../lib/fpWindows';
+import { autoRect, backFromDetached, clampRect, closeFp, front, loadRect, pinFp, type Rect, saveRect, setFpPlace } from '../../lib/fpWindows';
 import { DOCK_H_MAX, DOCK_H_MIN, type FpWin, useUI } from '../../store';
 import { FpChart, type FpTrack } from './FpChart';
 
-type Kind = 'coord' | 'raw';
 const FLAG = ['', ' · 측정 의심(정리됨)', ' · 값 없음(OFF 추정)'];
-
-function valueOf(coord: string, kind: Kind): 'rel' | 'actual' | 'both' | 'raw' {
-  if (kind === 'raw') return 'raw';
-  return coord === 'abs' ? 'actual' : coord === 'both' ? 'both' : 'rel';
-}
 
 export function FpWindows({ detail }: { detail: BarDetail }) {
   const wins = useUI((s) => s.fpOpen);
   const place = useUI((s) => s.fpPlace);
-  if (place === 'detach') return wins.length ? <FpDetachedChip /> : null;
-  if (place !== 'float') return null; // (the band: FpDock under the profiles)
+  if (place !== 'float') return null; // (the band: FpDock under the profiles; the separate window: its own page)
   return <>{wins.map((w) => <FpWindow key={`${w.cam}~${w.pin?.uid ?? ''}`} win={w} detail={detail} n={wins.length} />)}</>;
-}
-
-/** rc4 10 the place buttons of a window's head (and of the band's / the detached window's). */
-export function FpPlaceButtons({ here, compact = false }: { here: 'float' | 'dock' | 'detach'; compact?: boolean }) {
-  const stop = (e: React.PointerEvent) => e.stopPropagation();
-  const b = (k: 'float' | 'dock' | 'detach', icon: string, text: string, tip: string) => (
-    <button type="button" className="btn sm" data-testid={`fp-place-${k}`} title={tip} aria-label={text} onClick={() => setFpPlace(k)}>{compact ? icon : `${icon} ${text}`}</button>);
-  return (  // (a floating window's head: icons only — the names in the tooltip; the head stays one line at 280 px)
-    <span className="row" style={{ gap: 2 }} onPointerDown={stop}>
-      {here !== 'float' && b('float', '▢', '떠 있는 창', '떠 있는 창으로 (④ 위)')}
-      {here !== 'dock' && b('dock', '▤', '아래에 붙이기', '아래에 붙이기 — 프로파일 아래 띠에 고정, 카메라는 탭 또는 나란히')}
-      {here !== 'detach' && b('detach', '⧉', '별도 창으로 떼기', '별도 브라우저 창으로 떼기 — 두 번째 모니터용, 고른 층·범위·홀짝·좌표가 ④ 와 연동')}
-    </span>
-  );
-}
-
-/** rc4 10 the windows are in their own browser window: a chip to bring it to the front or back here. */
-function FpDetachedChip() {
-  return (
-    <div className="chip fp-detached" data-testid="fp-detached-chip">
-      FP 차트 창: 별도 창에서 보는 중
-      <button type="button" className="btn sm" data-testid="fp-detached-open" onClick={() => openDetached()?.focus()}>별도 창 열기</button>
-      <FpPlaceButtons here="detach" />
-    </div>
-  );
 }
 
 /** rc4 10 아래에 붙이기: a band fixed under the profiles — the open cameras as tabs or side by side. */
@@ -109,7 +82,6 @@ export function FpDock({ detail }: { detail: BarDetail }) {
         </span>}
         <label className="row" style={{ gap: 3 }}><input type="checkbox" data-testid="fp-dock-side" checked={side}
           onChange={(e) => { keep('ui.fpDockSide', e.target.checked ? '1' : null); useUI.getState().set({ fpDockSide: e.target.checked }); }} /> 나란히</label>
-        <span style={{ marginLeft: 'auto' }} /><FpPlaceButtons here="dock" />
       </div>
       {!fold && <div className="row" style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
         {shown.map((x) => <FpWindow key={`${x.cam}~${x.pin?.uid ?? ''}`} win={x} detail={detail} n={wins.length} docked={{ w: each, h }} />)}
@@ -123,8 +95,22 @@ const FP_MA = 21; // the window's moving average when ④'s is off (layers)
 export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWin; detail: BarDetail; n: number; docked?: { w: number; h: number }; here?: 'float' | 'dock' | 'detach' }) {
   const ui = useUI();
   const uid = win.pin?.uid ?? detail.uid;
-  const [kind, setKind] = useState<Kind>('coord');
-  const value = valueOf(ui.coord, kind);
+  const [kind, setKind] = useState<ValueKind>(() => (ui.coord === 'abs' ? 'actual' : 'rel'));
+  const value = kind === 'rel' && ui.coord === 'both' ? 'both' : kind; // ④'s "둘 다": 보정값 + Datum 상대값
+  const [tool, setTool] = useState<Tool>(() => interaction().default_tool);
+  const [fit, setFit] = useState(0);
+  const [span, setSpan] = useState<[number, number] | null>(null); // [구간 선택]
+  const [maOn, setMaOn] = useState(true), [datumOn, setDatumOn] = useState(true), [limOn, setLimOn] = useState(true);
+  const [autoFit, setAutoFit] = useState(() => interaction().auto_value_fit);
+  const head = useRef<HTMLDivElement>(null); // the title and the tool row: the charts take the rest of the window
+  const [headH, setHeadH] = useState(96);
+  useLayoutEffect(() => {
+    const el = head.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHeadH(Math.ceil(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [s, err] = useAsync(() => api.fpSeries(uid, value), [uid, value]);
   const cam = s?.cams.find((c) => c.cam === win.cam) ?? null;
   const box = useRef<HTMLDivElement>(null);
@@ -209,17 +195,17 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   const baseTracks = (axis: 'x' | 'y'): FpTrack[] => {
     if (!cam) return [];
     const d = axis === 'x' ? cam.dx : cam.dy, a = axis === 'x' ? cam.ax : cam.ay, r = axis === 'x' ? cam.raw_dx : cam.raw_dy;
-    if (value === 'rel') return [{ v: d ?? [], label: 'Datum 상대' }];
-    if (value === 'actual') return [{ v: a ?? [], label: '실제' }];
-    if (value === 'both') return [{ v: a ?? [], alt: true, faint: true, label: '실제' }, { v: d ?? [], label: 'Datum 상대' }];
-    return [{ v: a ?? [], label: '실제(정리)' }, { v: r ?? [], hollow: true, label: 'DB 원값' }];
+    if (value === 'rel') return [{ v: d ?? [], label: Lko('value_rel') }];
+    if (value === 'actual') return [{ v: a ?? [], label: Lko('value_corrected') }];
+    if (value === 'both') return [{ v: a ?? [], alt: true, faint: true, label: Lko('value_corrected') }, { v: d ?? [], label: Lko('value_rel') }];
+    return [{ v: r ?? [], label: Lko('value_measured') }];
   };
   const datumOf = (axis: 0 | 1) => (!cam ? null : value === 'rel' || value === 'both' ? { odd: 0, even: 0 }
     : { odd: cam.datum.odd[axis], even: cam.datum.even[axis] });
   const info = (axis: 'x' | 'y') => (i: number) => {
     if (!s || !cam) return '';
     const t = baseTracks(axis).filter((x) => !x.alt);
-    const v = t[t.length > 1 && value === 'raw' ? 1 : 0]?.v[i];
+    const v = t[0]?.v[i];
     const g = s.grade?.[i];
     return `${z[i]}층 · ${fmt(v ?? NaN, 2)} µm${s.time?.[i] ? ` · ${s.time[i]!.slice(5, 19)}` : ''}${g ? ` · 등급 ${'ABCDE'[Number(g) - 1] ?? g}` : ''}${FLAG[cam.flag[i]] ?? ''}`;
   };
@@ -259,57 +245,60 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     [xscale, sx, sy, spans]);
   const setOv = (k: 'others' | 'comp' | 'segs', v: boolean) => { const n = { ...ov, [k]: v }; keep('ui.fpOverlays', JSON.stringify(n)); ui.set({ fpOverlays: n }); };
   const fw = docked?.w ?? rect.w, fh = docked?.h ?? rect.h;
-  const cw = Math.floor((fw - 24) / 2), ch = fh - 84;
+  const cw = Math.floor((fw - 24) / 2), ch = Math.max(120, fh - headH - 16);
   const place = docked ? (here === 'detach' ? 'detach' : 'dock') : 'float';
   return (
     <div ref={box} className={`fp-win panel${docked ? ' docked' : ''}`} data-testid="fp-window" data-cam={win.cam} data-pinned={win.pin ? 1 : 0} data-place={place} tabIndex={0}
       style={docked ? { position: 'relative', left: 0, top: 0, width: fw, height: fh, flex: 'none' } : { left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: 50 + win.z }}
       onPointerDown={() => front(win.cam, win.pin?.uid ?? null)}
       onKeyDown={(e) => { if (e.key === 'Escape') closeFp(win.cam, win.pin?.uid ?? null); }}>
+      <div ref={head}>
       <div className="fp-title row" onPointerDown={docked ? undefined : moveBy('move')} data-testid="fp-title" style={docked ? { cursor: 'default' } : undefined}>
         <b>{win.cam}</b>{cam && <span className="muted small">({cam.pos})</span>}
         <span className="small">{win.pin ? `📌 ${win.pin.label}` : detail.label}</span>
         <span style={{ marginLeft: 'auto' }} />
-        {!docked && <FpPlaceButtons here="float" compact />}
         <button type="button" className="btn sm" aria-label="창 닫기" data-testid="fp-close"
           onPointerDown={(e) => e.stopPropagation()} onClick={() => closeFp(win.cam, win.pin?.uid ?? null)}>✕</button>
       </div>
-      <div className="row small fp-tools">
-          <select className="select sm" value={kind} onChange={(e) => setKind(e.target.value as Kind)} title="값 종류" data-testid="fp-kind">
-            <option value="coord">{ui.coord === 'abs' ? '실제 좌표' : ui.coord === 'both' ? '실제 + 상대' : 'Datum 상대'}</option>
-            <option value="raw">DB 원값</option>
-          </select>
-          <button type="button" className={`btn sm${linked ? ' primary' : ''}`} title="층 범위를 3D 와 함께" data-testid="fp-link" onClick={() => setLinked(!linked)}>🔗</button>
-          <button type="button" className={`btn sm${win.pin ? ' primary' : ''}`} title="이 bar 로 고정 (다른 bar 로 넘어가도 남음)" data-testid="fp-pin"
-            onClick={() => pinFp(win.cam, win.pin ? null : { uid: detail.uid, label: detail.label })}>📌</button>
-          <button type="button" className="btn sm" title="그림 (PNG)" data-testid="fp-png" onClick={exportPng}>PNG</button>
-          <a className="btn sm" title="값 (xlsx)" data-testid="fp-xlsx" href={api.fpXlsxUrl(uid)} download>xlsx</a>
-          <details className="menu fp-show" data-testid="fp-show" onPointerDown={(e) => e.stopPropagation()}>
-            <summary className="btn sm">표시 ▾</summary>
-            <div className="menu-pop">
-              <label className="row small" style={{ gap: 4 }}>가로 눈금
-                <select className="select sm" value={xscale} data-testid="fp-xscale" onChange={(e) => { const v = e.target.value as 'auto' | 'xy' | 'all'; keep('ui.fpXScale', v); ui.set({ fpXScale: v }); }}>
-                  <option value="auto">자동</option><option value="xy">X·Y 공통</option><option value="all">열린 창 공통</option>
-                </select></label>
-              <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="fp-ov-others" checked={ov.others} onChange={(e) => setOv('others', e.target.checked)} /> 다른 카메라 (옅게)</label>
-              <label className="row small" style={{ gap: 4 }} title="모서리 카메라만 — 층 분해의 적합값, 실제와의 차이 = 국부"><input type="checkbox" data-testid="fp-ov-comp" checked={ov.comp} onChange={(e) => setOv('comp', e.target.checked)} /> 층 성분으로 설명되는 부분</label>
-              <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="fp-ov-segs" checked={ov.segs} onChange={(e) => setOv('segs', e.target.checked)} /> 추세 구간 적합선</label>
-              <span className="seg" role="group" aria-label="값 표시">
-                {(['dot', 'line'] as const).map((m) => <button key={m} type="button" className={ui.fpMark === m ? 'on' : ''} data-testid={`fp-mark-${m}`}
-                  onClick={() => { keep('ui.fpMark', m === 'dot' ? null : m); ui.set({ fpMark: m }); }}>{m === 'dot' ? '점' : '선'}</button>)}
-              </span>
-              <span className="small muted">점(또는 1 px 선) + 이동평균 {ui.ma || FP_MA}층 · Shift+끌기 = 값 확대 · 두 번 클릭 = 처음으로</span>
-            </div>
-          </details>
+      <ChartTools name="fp" compact value={{ cur: kind, set: setKind }} tool={tool} setTool={setTool}
+        onFullRange={() => onRange(null)} onValueFit={() => setFit((n) => n + 1)}
+        place={{ cur: place, set: (p) => (here === 'detach' ? backFromDetached(p) : setFpPlace(p)) }} png={exportPng} xlsx={api.fpXlsxUrl(uid)}
+        show={<>
+          <label className="row small" style={{ gap: 4 }} title={Ltip('moving_avg')}><input type="checkbox" data-testid="fp-ma-on" checked={maOn} onChange={(e) => setMaOn(e.target.checked)} /> {Lko('moving_avg')} {ui.ma || FP_MA}층</label>
+          <label className="row small" style={{ gap: 4 }} title={Ltip('datum_line')}><input type="checkbox" data-testid="fp-datum-on" checked={datumOn} onChange={(e) => setDatumOn(e.target.checked)} /> {Lko('datum_line')}</label>
+          <label className="row small" style={{ gap: 4 }} title={Ltip('limit_lines')}><input type="checkbox" data-testid="fp-lim-on" checked={limOn} onChange={(e) => setLimOn(e.target.checked)} /> {Lko('limit_lines')}</label>
+          <label className="row small" style={{ gap: 4 }} title={Ltip('auto_value_fit')}><input type="checkbox" data-testid="fp-autofit" checked={autoFit} onChange={(e) => setAutoFit(e.target.checked)} /> {Lko('auto_value_fit')}</label>
+          <hr />
+          <label className="row small" style={{ gap: 4 }}>가로 눈금
+            <select className="select sm" value={xscale} data-testid="fp-xscale" onChange={(e) => { const v = e.target.value as 'auto' | 'xy' | 'all'; keep('ui.fpXScale', v); ui.set({ fpXScale: v }); }}>
+              <option value="auto">자동</option><option value="xy">X·Y 공통</option><option value="all">열린 창 공통</option>
+            </select></label>
+          <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="fp-ov-others" checked={ov.others} onChange={(e) => setOv('others', e.target.checked)} /> 다른 카메라 (옅게)</label>
+          <label className="row small" style={{ gap: 4 }} title="모서리 카메라만 — 층 분해의 적합값, 실제와의 차이 = 국부"><input type="checkbox" data-testid="fp-ov-comp" checked={ov.comp} onChange={(e) => setOv('comp', e.target.checked)} /> 층 성분으로 설명되는 부분</label>
+          <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="fp-ov-segs" checked={ov.segs} onChange={(e) => setOv('segs', e.target.checked)} /> 추세 구간 적합선</label>
+          <span className="seg" role="group" aria-label="값 표시">
+            {(['dot', 'line'] as const).map((m) => <button key={m} type="button" className={ui.fpMark === m ? 'on' : ''} data-testid={`fp-mark-${m}`}
+              onClick={() => { keep('ui.fpMark', m === 'dot' ? null : m); ui.set({ fpMark: m }); }}>{m === 'dot' ? '점' : '선'}</button>)}
+          </span>
+        </>}>
+        <button type="button" className={`btn sm${linked ? ' primary' : ''}`} title="층 범위를 3D 와 함께" data-testid="fp-link" onClick={() => setLinked(!linked)}>🔗</button>
+        <button type="button" className={`btn sm${win.pin ? ' primary' : ''}`} title="이 bar 로 고정 (다른 bar 로 넘어가도 남음)" data-testid="fp-pin"
+          onClick={() => pinFp(win.cam, win.pin ? null : { uid: detail.uid, label: detail.label })}>📌</button>
+      </ChartTools>
+      {span && <div className="row small chart-sel" data-testid="fp-sel">선택: {span[0]}~{span[1]}층
+        <button type="button" className="btn sm" data-testid="fp-sel-range" onClick={() => { onRange(span); setSpan(null); }}>3D 범위로</button>
+        <button type="button" className="btn sm" data-testid="fp-sel-clear" onClick={() => setSpan(null)}>해제</button></div>}
       </div>
       {err && <div className="small warn-txt">{err}</div>}
       {s && cam && (
         <div className="row" style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
           {(['x', 'y'] as const).map((axis, k) => (
             <FpChart key={axis} testid={`fp-chart-${axis}`} title={axis === 'x' ? `X · MD (${win.cam}_DX)` : `Y · CD (${win.cam}_DY)`}
-              z={z} odd={odd} tracks={tracks(axis)} datum={datumOf(k as 0 | 1)} limits={cam.limits?.[axis] ?? null}
-              parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={ui.ma || FP_MA}
-              onPick={pick} onRange={onRange} width={cw} height={ch} info={info(axis)} xSpan={xSpan} mark={ui.fpMark} zero={value === 'rel' || value === 'both'} />
+              z={z} odd={odd} tracks={tracks(axis)} datum={datumOn ? datumOf(k as 0 | 1) : null} limits={limOn ? cam.limits?.[axis] ?? null : null}
+              parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={maOn ? ui.ma || FP_MA : null}
+              onPick={pick} onRange={onRange} width={cw} height={ch} info={info(axis)} xSpan={xSpan} mark={ui.fpMark} zero={value === 'rel' || value === 'both'}
+              tool={tool} setTool={setTool} fit={fit} autoFit={autoFit} span={span} onSpan={(a, b) => setSpan([a, b])}
+              onOpenSpan={(a, b) => onRange([a, b])} onClear={() => setSpan(null)} />
           ))}
         </div>
       )}

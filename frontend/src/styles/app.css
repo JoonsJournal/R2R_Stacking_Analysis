@@ -493,3 +493,16 @@ details.rail-opts .menu-pop { position: absolute; bottom: 100%; left: 0; z-index
 .side-cards .card .k { display: flex; flex-wrap: nowrap; min-width: 0; }
 .side-cards .card .k > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .side-cards .card .k .usual { flex: none; white-space: nowrap; }
+
+/* RC5 2.4 the chart tool row (components/ChartTools) */
+.chart-tools { gap: 6px; flex-wrap: wrap; align-items: center; }
+.chart-tools .btn.held { box-shadow: 0 0 0 2px var(--accent) inset; }
+details.chart-show { position: relative; }
+details.chart-show > summary { list-style: none; }
+details.chart-show .menu-pop { position: absolute; top: 100%; left: 0; z-index: 30; background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+  padding: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 240px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+.chart-help-wrap { position: relative; }
+.chart-help { position: absolute; top: 100%; right: 0; z-index: 40; width: 520px; max-width: 90vw; padding: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+.chart-help td { padding: 2px 6px; vertical-align: top; }
+.chart-sel { gap: 6px; align-items: center; }
+a.btn { display: inline-flex; align-items: center; }
