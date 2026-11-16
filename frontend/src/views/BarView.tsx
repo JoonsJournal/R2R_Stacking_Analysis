@@ -363,7 +363,21 @@ export default function BarView() {
               <DisplayMenu hasOff={hasOff} light={light} renderer={renderer} onGfx={(m) => { ui.set({ gfx: m }); store('ui.gfx', m); }}
                 fpCams={(detail?.cams?.points ?? []).map((p) => p.channel)} />
             </ViewHead>
-            <ConclusionStrip detail={detail} />
+            <div className="row bar-analysis-row" data-testid="bar-analysis-row">  {/* RC5 6.4: the conclusion, [분석 표시] and [원인] on one line */}
+              <ConclusionStrip detail={detail} />
+              <span className="row" style={{ gap: 6, marginLeft: 'auto', flex: 'none' }}>
+                <button type="button" className={`btn sm${ui.showAnalysis ? ' on primary' : ''}`} data-testid="analysis-toggle" aria-pressed={ui.showAnalysis}
+                  title="사건 띠의 사건 점(● 꺾임 ■ 계단 · 튐), 결정 층 ◆ 과 프로파일의 구간 적합선 — [ ] 로 이전·다음 사건·결정 층"
+                  onClick={() => ui.set({ showAnalysis: !ui.showAnalysis })}>{ui.showAnalysis ? '☑' : '☐'} 분석 표시{segs ? ` · 사건 ${eventLayers(segs).length}${dec ? ` · 결정 층 ${new Set(dec.map((d) => d.layer)).size}` : ''}` : ''}</button>
+                {ui.showAnalysis && dec && dec.length > 0 && (
+                  <span className="small muted" data-testid="decisive-legend" title="MARGIN 갱신 층 · 교집합 변을 만든 층 · 경사·휨 영향 상위 층 — 띠 왼쪽 ◆ 에 마우스를 올리면 종류와 층">
+                    <span style={{ color: MARK_STYLE.decisive.color }}>◆</span> 결정 층</span>)}
+                {ui.showAnalysis && <RailOptions />}
+                <button type="button" className={`btn sm${ui.causeOpen ? ' primary' : ''}`} data-testid="cause-toggle" aria-expanded={ui.causeOpen}
+                  title="원인 패널 — 마진을 쓴 요인, Datum 진단, 추세 구간 (MARGIN 카드의 [원인] 과 같음)"
+                  onClick={() => ui.set({ causeOpen: !ui.causeOpen })}>원인 {ui.causeOpen ? '▴' : '▾'}</button>
+              </span>
+            </div>
 
             {software && (
               <div className="small warn-txt gfx-banner" data-testid="gfx-banner" title={`WebGL 렌더러: ${renderer}`}>
@@ -423,13 +437,6 @@ export default function BarView() {
             <div className="bar-ctl">
               <LayerControl L={L} vis={vis} parity={ui.parity}
                 ticks={ui.showAnalysis ? stopLayers([...eventMarks(segs), ...decisiveMarks(dec)]) : []} />  {/* K6: the same stops as the rail */}
-              <button type="button" className={`btn sm${ui.showAnalysis ? ' on' : ''}`} data-testid="analysis-toggle" aria-pressed={ui.showAnalysis}
-                title="사건 띠의 사건 점(● 꺾임 ■ 계단 · 튐), 결정 층 ◆ 과 프로파일의 구간 적합선 — [ ] 로 이전·다음 사건·결정 층"
-                onClick={() => ui.set({ showAnalysis: !ui.showAnalysis })}>분석 표시{segs ? ` (사건 ${eventLayers(segs).length}${dec ? ` · 결정 층 ${new Set(dec.map((d) => d.layer)).size}` : ''})` : ''}</button>
-              {ui.showAnalysis && dec && dec.length > 0 && (
-                <span className="small muted" data-testid="decisive-legend" title="MARGIN 갱신 층 · 교집합 변을 만든 층 · 경사·휨 영향 상위 층 — 띠 왼쪽 ◆ 에 마우스를 올리면 종류와 층">
-                  <span style={{ color: MARK_STYLE.decisive.color }}>◆</span> 결정 층</span>)}
-              {ui.showAnalysis && <RailOptions />}
               <MaInput />
               <ScaleControl thickness={detail.nominal.layer_thickness_um} />
                 {/* E1: fold the profiles — the 3D takes the full width (1280 px screens); kept in this browser */}

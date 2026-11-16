@@ -107,11 +107,17 @@ test('a selection inside one bar opens ④ with that range; a double click opens
   await expect(page.getByTestId('fp-window')).toHaveAttribute('data-cam', cam!);
 });
 
-test('끝 50층, panning ([이동] · the middle button), the value zoom on a label and [값 맞춤], the height handle, 2열', async ({ page }) => {
+test('이어 보기 input, panning ([이동] · the middle button), the value zoom on a label and [값 맞춤], the height handle, 2열', async ({ page }) => {
   await page.setViewportSize({ width: 1700, height: 1000 });
   await open(page);
-  await page.getByTestId('fprun-stitch').filter({ hasText: '끝 50층' }).click();
-  await expect(page.getByTestId('fprun-chip-stitch')).toContainText('끝 50층');
+  // RC5 6.1 이어 보기 by input: a wrong range is not applied (and says why); 40~60 % applies
+  await page.getByTestId('fprun-stitch-a').fill('60'); await page.getByTestId('fprun-stitch-b').fill('40');
+  await expect(page.getByTestId('fprun-stitch-apply')).toBeDisabled();
+  await expect(page.getByTestId('fprun-stitch-why')).toHaveText('시작이 끝보다 큽니다');
+  await page.getByTestId('fprun-stitch-a').fill('40'); await page.getByTestId('fprun-stitch-b').fill('60');
+  await page.getByTestId('fprun-stitch-pct').click();
+  await page.getByTestId('fprun-stitch-apply').click();
+  await expect(page.getByTestId('fprun-chip-stitch')).toContainText('40~60 %');
   await page.getByTestId('fprun-chip-stitch').getByRole('button').click();
   // zoom, then pan with the 이동 tool: the window moves, its width stays
   const fr = page.getByTestId('fprun');

@@ -46,14 +46,15 @@ def bar_lead(uid: str, key: str) -> dict:
 
 
 def roll_cams(uids: list[str], key: str) -> dict[str, dict]:
-    """uid → {segments: the moving ones [cam, axis, k_start, k_end, class, slope], events: [cam, axis, layer, kind]}."""
+    """uid → {segments: the moving ones [cam, axis, k_start, k_end, class, slope], events: [cam, axis, layer, kind, size]}."""
     out = {}
     for u in uids:
         segs = _cam_segments(u, key)
         out[u] = {"segments": [{"cam": s["cam"], "axis": s["axis"], "k_start": int(s["k_start"]), "k_end": int(s["k_end"]),
                                 "class": s["class"], "slope_um_per_100": _f(s.get("slope_um_per_100"))}
                                for s in segs if "event" not in s and s.get("class") not in (None, "flat")],
-                  "events": [{"cam": s["cam"], "axis": s["axis"], "layer": int(s["layer"]), "kind": s["event"]} for s in segs if "event" in s]}
+                  "events": [{"cam": s["cam"], "axis": s["axis"], "layer": int(s["layer"]), "kind": s["event"], "size_um": _f(s.get("size"))}  # RC5 6.3 the tooltip
+                             for s in segs if "event" in s]}
     return out
 
 

@@ -474,7 +474,7 @@ export interface FpRunBar {
 export interface FpRunComponent { key: string; name: string; unit: string; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[] }
 /** rc4: a bar's cameras' own moving segments and events (GET /equipments/{eq}/fp-run-cams). */
 export interface FpRunCams { bars: Record<string, { segments: { cam: string; axis: 'dx' | 'dy'; k_start: number; k_end: number; class: string; slope_um_per_100: number | null }[];
-  events: { cam: string; axis: 'dx' | 'dy'; layer: number; kind: string }[] }> }
+  events: { cam: string; axis: 'dx' | 'dy'; layer: number; kind: string; size_um?: number | null }[] }> }
 /** rc4: ② 진단 "먼저 움직이는 카메라" (GET /equipments/{eq}/cam-lead). */
 export interface CamLead {
   equip_id: string; n_bars: number; n_moved: number; n_led: number; n_events: number; few: boolean; min_bars: number; lead_layers: number;

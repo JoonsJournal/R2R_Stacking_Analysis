@@ -29,7 +29,7 @@ test('off by default; [분석 표시] shows the points, the slider ticks and the
   const rail = page.getByTestId('event-rail');
   await expect(rail).toHaveAttribute('data-on', '0');
   await expect(rail.getByTestId('rail-event')).toHaveCount(0);
-  await expect(page.getByTestId('analysis-toggle')).toHaveText(/^분석 표시 \(사건 2( · 결정 층 [0-9]+)?\)$/);
+  await expect(page.getByTestId('analysis-toggle')).toHaveText(/^☐ 분석 표시 · 사건 2( · 결정 층 [0-9]+)?$/);
   await page.getByTestId('analysis-toggle').click();
   await expect(rail).toHaveAttribute('data-on', '1');
   await expect(rail.locator('[data-testid="rail-event"][data-kind="kink"]')).toHaveCount(1);

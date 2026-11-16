@@ -40,7 +40,7 @@ test('Datum trend tab: charts, conclusion, footprint, scatter, both ways to the 
   await pts.nth(1).dispatchEvent('click');
   await dt.getByTestId('datum-to-fp').click();
   await expect(page.getByTestId('tab-fprun')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('fprun-chip-stitch')).toContainText('1-20');
+  await expect(page.getByTestId('fprun-chip-stitch')).toContainText('1~20층');
   await expect(page.getByTestId('fprun-chip-zoom')).toBeVisible();
   await page.getByTestId('fprun-to-datum').click();
   await expect(page.getByTestId('tab-datum')).toHaveAttribute('aria-selected', 'true');

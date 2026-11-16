@@ -123,3 +123,22 @@ test('RC5 3 names: 측정값 · 보정값 · Datum 상대값 in that order; [보
   await expect(sel.getByRole('button', { name: '둘 다' })).toHaveAttribute('title', /보정값 \+ Datum 상대값/);
   await expect(page.getByTestId('fp-window').first().getByTestId('corr-note')).toBeVisible();
 });
+
+test('RC5 6.2 · 6.4: the values under the mouse on ③ and ④; ④ [분석 표시] and [원인] on the conclusion line', async ({ page }) => {
+  await roll(page);
+  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  await c.scrollIntoViewIfNeeded();
+  const b = (await c.boundingBox())!;
+  await page.mouse.move(b.x + b.width * 0.3, b.y + 40);
+  await expect(page.getByTestId('fprun-values')).toContainText(/층\((홀|짝)\).* — FP\d [XY] -?\d/);
+  await page.goto(`${BAR}?layer=30&fp=FP1`);
+  const row = page.getByTestId('bar-analysis-row');
+  await expect(row.getByTestId('analysis-toggle')).toBeVisible();
+  await expect(row.getByTestId('cause-toggle')).toBeVisible();
+  await row.getByTestId('cause-toggle').click();
+  await expect(row.getByTestId('cause-toggle')).toHaveAttribute('aria-expanded', 'true');
+  const svg = page.getByTestId('fp-window').first().getByTestId('fp-chart-x').locator('svg');
+  const s = (await svg.boundingBox())!;
+  await page.mouse.move(s.x + s.width / 2, s.y + s.height * 0.4);
+  await expect(page.getByTestId('fp-window').first().getByTestId('fp-hover').first()).toBeVisible();
+});

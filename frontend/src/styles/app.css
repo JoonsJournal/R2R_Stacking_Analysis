@@ -428,7 +428,7 @@ table.cam-tbl .dim { color: var(--muted); }
 
 /* ③ 롤 FP 연속 차트 (rc4 roll 2) */
 .fprun { display: flex; flex-direction: column; gap: 6px; }
-.fprun-chart { display: grid; grid-template-columns: 96px 1fr; /* RC5 4 the common axis' name column (AXIS_L) */ align-items: start; border-top: 1px solid var(--border); }
+.fprun-chart { position: relative; display: grid; grid-template-columns: 96px 1fr; /* RC5 4 the common axis' name column (AXIS_L) */ align-items: start; border-top: 1px solid var(--border); }
 .fprun-label { padding: 4px 4px 0 0; line-height: 1.25; }
 .fprun-label .muted { display: block; font-size: 10px; }
 /* fix 10: a camera chip on = filled, off = outline only */
@@ -508,3 +508,9 @@ details.chart-show .menu-pop { position: absolute; top: 100%; left: 0; z-index: 
 .chart-sel { gap: 6px; align-items: center; }
 a.btn { display: inline-flex; align-items: center; }
 .lh-sub { margin-bottom: 2px; }
+.input.invalid { border-color: var(--bad, #C53030); background: #FFF5F5; }
+.bar-analysis-row { gap: 8px; align-items: center; flex-wrap: nowrap; }
+.bar-analysis-row .concl-strip { flex: 1; min-width: 0; }
+.viewport .overlay.br.hint-3d { bottom: 40px; right: 10px; font-size: 10px; background: rgba(255,255,255,.75); padding: 1px 6px; border-radius: 4px; }
+.lh-sub { margin-bottom: 2px; }
+.bar-analysis-row details.rail-opts .menu-pop { bottom: auto; top: 100%; left: auto; right: 0; } /* RC5 6.4: under the top row */

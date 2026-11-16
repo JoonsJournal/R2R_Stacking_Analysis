@@ -174,6 +174,17 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         {maWin && tracks.filter((t) => !t.faint && !t.hollow && !t.overlay).slice(0, 1).map((t) => (['odd', 'even'] as const).map((p) => (show[p] ? (
           <path key={`ma${p}`} data-testid="fp-ma" d={line(ma(z, t.v, p === 'odd' ? keepOdd : keepEven, maWin), p === 'odd' ? keepOdd : keepEven)}
             fill="none" stroke={p === 'odd' ? '#7C2D12' : '#1E3A8A'} strokeWidth={2} opacity={1} />) : null)))}
+        {hover != null && shown(hover) && (() => {  // RC5 6.2: the hovered layer across, and a line at its value with the number (the value axis is across here)
+          const main = tracks.find((t) => !t.alt && !t.overlay && !t.hollow);
+          const v = main?.v[hover];
+          return (<g data-testid="fp-hover">
+            <line x1={PAD.l} x2={PAD.l + iw} y1={ys(z[hover])} y2={ys(z[hover])} stroke="#1C1F24" strokeWidth={0.8} opacity={0.6} />
+            {v != null && xs(v) >= PAD.l && xs(v) <= PAD.l + iw && <>
+              <line x1={xs(v)} x2={xs(v)} y1={PAD.t} y2={PAD.t + ih} stroke="#1C1F24" strokeDasharray="3 3" opacity={0.55} />
+              <rect x={xs(v) - 20} y={PAD.t + ih + 2} width={40} height={13} fill="#1C1F24" />
+              <text x={xs(v)} y={PAD.t + ih + 12} fontSize={9} fill="#fff" textAnchor="middle" data-testid="fp-hover-value">{v.toFixed(1)}</text></>}
+          </g>);
+        })()}
         {sel != null && sel >= r0 && sel <= r1 && <line data-testid="fp-selected" x1={PAD.l} x2={PAD.l + iw} y1={ys(sel)} y2={ys(sel)} stroke="#1F5FBF" strokeDasharray="3 2" />}
         {span && <rect data-testid="fp-span" x={PAD.l} width={iw} y={ys(Math.max(span[0], span[1]))} height={Math.abs(ys(span[0]) - ys(span[1]))} fill="rgba(31,95,191,.12)" />}
         {drag && drag.mode !== 'pan' && <rect x={PAD.l} width={iw} y={Math.min(ys(drag.a), ys(drag.b))} height={Math.abs(ys(drag.a) - ys(drag.b))}

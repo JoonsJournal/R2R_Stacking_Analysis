@@ -31,8 +31,7 @@ import { useUI } from '../../store';
 type Value = 'actual' | 'raw' | 'rel';
 const ODD = '#C2410C', EVEN = '#1F5FBF';
 const HEIGHTS: [string, number][] = [['낮게', 80], ['보통', 140], ['높게', 220]];
-const STITCH: [string, string | null][] = [['Datum 1~20층', '1-20'], ['초반 21~100층', '21-100'], ['중간 40~60 %', '40-60%'], ['끝 50층', 'e50'], ['전체', null]];
-const stitchLabel = (s: string) => (s.startsWith('e') ? `끝 ${s.slice(1)}층` : s.endsWith('%') ? s : `${s}층`);
+const stitchLabel = (s: string) => (s.startsWith('e') ? `끝 ${s.slice(1)}층` : s.endsWith('%') ? s.replace('-', '~').replace('%', ' %') : `${s.replace('-', '~')}층`);
 const HEAD = 34; // the bar names / ticks band above the first chart
 const BAND_H = 8; // R14 the layer grade colour band under the names
 const COMP_H = 70; // R14 a layer component row
@@ -253,8 +252,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
           {([['join', '이어 붙이기'], ['time', '실제 시각']] as const).map(([k, l]) => (
             <button key={k} type="button" className={xMode === k ? 'on' : ''} data-testid={`fprun-x-${k}`} disabled={k === 'time' && !timeOf} onClick={() => setXMode(k)}>{l}</button>))}
         </span>
-        <span className="muted">이어 보기</span>
-        {STITCH.map(([l, s]) => <button key={l} type="button" className={`btn sm${stitch === s ? ' primary' : ''}`} data-testid="fprun-stitch" onClick={() => { setStitch(s); setZoom(null); }}>{l}</button>)}
+        <StitchInput cur={stitch} set={(v) => { setStitch(v); setZoom(null); }} />
       </ChartTools>
       <div className="row small" style={{ gap: 4, flexWrap: 'wrap' }}>
         {(['all', 'x', 'y', 'corner', 'none'] as const).map((k) => (
@@ -282,7 +280,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
         {d.hidden_ng > 0 && <button type="button" className="chip" data-testid="fprun-hidden-ng" onClick={() => setNg(true)}>NG {d.hidden_ng}개 숨김</button>}
         {d.missing_range > 0 && <span className="chip warn">범위 없음 {d.missing_range}개</span>}
       </div>
-      <div className="small" data-testid="fprun-info" style={{ minHeight: 18 }}>{hoverCol != null ? <span>{info(d, hoverCol, colInfo)}</span> : <ChartHint main="bar" />}</div>
+      <div className="small" data-testid="fprun-info" style={{ minHeight: 18 }}>{hoverCol != null ? <span data-testid="fprun-values">{info(d, hoverCol, colInfo, charts, timeOf?.at)}</span> : <ChartHint main="bar" />}</div>
       <div style={{ position: 'relative' }}>
         {(() => {
           const chart = (c: FpRunSeries) => (
@@ -332,11 +330,53 @@ interface ChartNav {  // (units: the common bar axis — u; the chart's columns 
   onSpan: (a: number, b: number) => void; onOpenSpan: (a: number, b: number) => void; onClear: () => void; onHover: (col: number | null) => void; fit: number;
 }
 
-function info(d: FpRun, col: number, colInfo: (c: number) => { bar: number; layer: number; odd: boolean } | null) {
+/** RC5 6.1 이어 보기: [시작] ~ [끝] [층 | %] [적용] [해제] and the [Datum 1~20층] button (the server's layers= k1-k2 · p1-p2%).
+ *  A wrong range (start > end, negative, empty) is not applied — the fields say so. */
+function StitchInput({ cur, set }: { cur: string | null; set: (v: string | null) => void }) {
+  const m = cur ? /^([\d.]+)-([\d.]+)(%?)$/.exec(cur) : null;
+  const [a, setA] = useState(m?.[1] ?? ''), [b, setB] = useState(m?.[2] ?? ''), [unit, setUnit] = useState<'layer' | 'pct'>(m?.[3] ? 'pct' : 'layer');
+  useEffect(() => { const x = cur ? /^([\d.]+)-([\d.]+)(%?)$/.exec(cur) : null; if (x) { setA(x[1]); setB(x[2]); setUnit(x[3] ? 'pct' : 'layer'); } }, [cur]);
+  const na = Number(a), nb = Number(b);
+  const bad = a === '' || b === '' || !Number.isFinite(na) || !Number.isFinite(nb) || na < 0 || nb < 0 || na > nb || (unit === 'pct' && nb > 100);
+  const why = a === '' || b === '' ? '시작과 끝을 넣으세요' : na < 0 || nb < 0 ? '음수는 안 됩니다' : na > nb ? '시작이 끝보다 큽니다' : unit === 'pct' && nb > 100 ? '% 는 100 까지' : '';
+  const apply = () => { if (!bad) set(`${na}-${nb}${unit === 'pct' ? '%' : ''}`); };
+  return (
+    <span className="row stitch-in" style={{ gap: 3 }} data-testid="fprun-stitch-in" data-bad={bad ? 1 : 0}>
+      <span className="muted">이어 보기</span>
+      <button type="button" className={`btn sm${cur === '1-20' ? ' primary' : ''}`} data-testid="fprun-stitch" onClick={() => set('1-20')}>Datum 1~20층</button>
+      <input className={`input sm${bad && (a || b) ? ' invalid' : ''}`} style={{ width: 52 }} inputMode="decimal" aria-label="이어 보기 시작" data-testid="fprun-stitch-a" value={a}
+        onChange={(e) => setA(e.target.value.trim())} onKeyDown={(e) => { if (e.key === 'Enter') apply(); }} title={bad ? why : undefined} />
+      ~
+      <input className={`input sm${bad && (a || b) ? ' invalid' : ''}`} style={{ width: 52 }} inputMode="decimal" aria-label="이어 보기 끝" data-testid="fprun-stitch-b" value={b}
+        onChange={(e) => setB(e.target.value.trim())} onKeyDown={(e) => { if (e.key === 'Enter') apply(); }} title={bad ? why : undefined} />
+      <span className="seg" role="group" aria-label="단위">
+        {([['layer', '층'], ['pct', '%']] as const).map(([k, l]) => <button key={k} type="button" className={unit === k ? 'on' : ''} data-testid={`fprun-stitch-${k}`} onClick={() => setUnit(k)}>{l}</button>)}
+      </span>
+      <button type="button" className="btn sm" data-testid="fprun-stitch-apply" disabled={bad} title={bad ? why : '모든 bar 에서 이 층 범위만 이어 보기'} onClick={apply}>적용</button>
+      <button type="button" className="btn sm" data-testid="fprun-stitch-clear" disabled={!cur} onClick={() => set(null)}>해제</button>
+      {bad && (a || b) && <span className="small warn-txt" data-testid="fprun-stitch-why">{why}</span>}
+    </span>
+  );
+}
+
+function info(d: FpRun, col: number, colInfo: (c: number) => { k: number; bar: number; layer: number; odd: boolean } | null, charts: FpRunSeries[], at?: (c: number) => number) {
   const ci = colInfo(col);
   if (!ci) return '';
   const b = d.bars[ci.bar];
-  return `${b?.label ?? ''} · ${ci.layer}층 (${ci.odd ? '홀' : '짝'})${b?.ng ? ' · NG' : ''}${b?.restart ? ' · 재시작 ↻' : ''}`;
+  const t = at ? new Date(at(col)) : null;
+  const when = t && Number.isFinite(t.getTime()) ? ` · ${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
+  // RC5 6.2: the values of the charts shown, in the chosen value kind
+  const vals = charts.map((s) => { const v = valueAt(s, ci.k); return v == null ? null : `${s.cam} ${s.axis.toUpperCase()} ${fmt(v, 1)}`; }).filter(Boolean).join(' · ');
+  return `${b?.label ?? ''} · ${ci.layer}층(${ci.odd ? '홀' : '짝'})${when}${b?.ng ? ' · NG' : ''}${b?.restart ? ' · 재시작 ↻' : ''}${vals ? ` — ${vals}` : ''}`;
+}
+
+/** A chart's value at column index k (a thinned column: the moving average there, else the middle of min · max). */
+function valueAt(s: FpRunSeries, k: number): number | null {
+  if (s.v) return s.v[k] ?? null;
+  const m = s.ma[k];
+  if (m != null) return m;
+  const a = s.lo?.[k], b = s.hi?.[k];
+  return a != null && b != null ? (a + b) / 2 : null;
 }
 
 function Head({ d, W, xs, selUid }: { d: FpRun; W: number; xs: (c: number) => number; selUid: string | null }) {
@@ -398,8 +438,30 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
   const label = useRef<HTMLDivElement>(null);
   const [yz, setYz] = useState(1); // the value zoom of this chart (zoom key + wheel over its label)
   const [drag, setDragCols] = useState<DragShown | null>(null);
+  const [markTip, setMarkTip] = useState<{ x: number; text: string } | null>(null); // RC5 6.3 an event ▽ / a segment under the mouse
   useEffect(() => { setYz(1); }, [nav.fit]); // [값 맞춤] (and the automatic fit when the shown span changes)
   const px = (cx: number) => cx - (ref.current?.getBoundingClientRect().left ?? 0);
+  const camMarks = useMemo(() => {  // RC5 6.3: this camera's events (▽, top 6–12 px) and segments (top bar) with their words
+    const out: { a: number; e: number; ev: boolean; text: string }[] = [];
+    if (!cams) return out;
+    const ax = s.axis === 'x' ? 'dx' : 'dy', axName = s.axis === 'x' ? 'X' : 'Y';
+    const KIND: Record<string, string> = { step: '계단 (Step)', kink: '꺾임 (Kink)', spike: '튐 (Spike)' };
+    d.bars.forEach((b) => {
+      const c = cams.bars[b.uid];
+      if (!c || b.l0 == null || b.l1 == null) return;
+      const colOf2 = (L: number) => b.i0 + ((Math.max(b.l0!, Math.min(b.l1!, L)) - b.l0!) / Math.max(1, b.l1! - b.l0!)) * Math.max(0, b.i1 - b.i0 - 1);
+      c.events.filter((ev) => ev.cam === s.cam && ev.axis === ax && ev.layer >= b.l0! && ev.layer <= b.l1!).forEach((ev) => {
+        const x = xs(colOf2(ev.layer));
+        out.push({ a: x - 5, e: x + 5, ev: true, text: `${s.cam} ${axName} · ${b.label} ${ev.layer}층 · ${KIND[ev.kind] ?? ev.kind}${ev.size_um != null ? ` ${ev.size_um >= 0 ? '+' : ''}${fmt(ev.size_um, 1)} µm` : ''}` });
+      });
+      c.segments.filter((g) => g.cam === s.cam && g.axis === ax && g.k_end >= b.l0! && g.k_start <= b.l1!).forEach((g) => {
+        const sl = g.slope_um_per_100;
+        out.push({ a: xs(colOf2(g.k_start)), e: xs(colOf2(g.k_end)), ev: false,
+          text: `${s.cam} ${axName} · ${b.label} ${g.k_start}~${g.k_end}층 · ${sl == null ? '추세' : sl >= 0 ? '증가' : '감소'}${sl != null ? ` ${sl >= 0 ? '+' : ''}${fmt(sl, 1)} µm/100층` : ''}` });
+      });
+    });
+    return out;
+  }, [cams, d, s, xs]);
   const colAtClient = (cx: number) => nav.colAt(px(cx));
   const { ref: navRef, drag: dragU } = useChartNav({
     axis: 'x', full: nav.full, range: nav.zoom, setRange: nav.setZoom, unitAt: (cx) => nav.uAt(px(cx)), minSpan: MIN_BARS,
@@ -532,7 +594,18 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
     if (pointCol != null) { ctx.fillStyle = '#1F5FBF'; for (let y = 0; y < H; y += 6) ctx.fillRect(xs(pointCol), y, 1.5, 3); } // the chosen point
     const corr = d.layer_of.corrected; // RC5 3: the columns whose 보정값 differs from the 측정값 — an orange tick at the bottom
     if (corr) { ctx.fillStyle = '#B45309'; corr.forEach((c, k) => { if (c) ctx.fillRect(xs(colOf(k)) - 0.5, H - 5, 2, 5); }); }
-    if (hoverCol != null) { ctx.fillStyle = '#1C1F24'; ctx.fillRect(xs(hoverCol), 0, 1, H); }
+    if (hoverCol != null) {
+      ctx.fillStyle = '#1C1F24'; ctx.fillRect(xs(hoverCol), 0, 1, H);
+      const v = valueAt(s, Math.floor((hoverCol - x0) / step));  // RC5 6.2: a line at the value's height and its number on the left
+      if (v != null && ys(v) >= 0 && ys(v) <= H) {
+        ctx.strokeStyle = 'rgba(28,31,36,0.55)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, ys(v)); ctx.lineTo(W, ys(v)); ctx.stroke(); ctx.setLineDash([]);
+        const t = fmt(v, 1);
+        ctx.font = '10px system-ui'; const tw = ctx.measureText(t).width + 6;
+        ctx.fillStyle = '#1C1F24'; ctx.fillRect(0, ys(v) - 7, tw, 14);
+        ctx.fillStyle = '#FFFFFF'; ctx.textBaseline = 'middle'; ctx.fillText(t, 3, ys(v));
+      }
+    }
     // R10 the per-bar summary rows: slope (µm/100층, sign colours) · Datum against the run's median · spread (SD)
     if (summary) {
       const datum = s.datum.map((x) => ({ bar: x.bar, v: x.odd != null && x.even != null ? (x.odd + x.even) / 2 : x.odd ?? x.even }));
@@ -569,8 +642,14 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
       <canvas ref={ref} style={{ cursor: nav.tool === 'pan' ? 'grab' : nav.tool === 'zoom' ? 'zoom-in' : 'crosshair', touchAction: 'none' }}
         data-bar-x={JSON.stringify(d.bars.map((b) => [b.uid, Math.round(xs(b.i0) * 10) / 10]))} /* RC5 4: where this chart drew each bar (px from its left) */
-        onMouseMove={(e) => nav.onHover(colAtClient(e.clientX))}
-        onMouseLeave={() => nav.onHover(null)} />
+        onMouseMove={(e) => {
+          nav.onHover(colAtClient(e.clientX));
+          const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+          const hit = y <= 14 ? camMarks.find((m) => m.ev && x >= m.a && x <= m.e) ?? camMarks.find((m) => !m.ev && y <= 6 && x >= m.a && x <= m.e) : undefined;
+          setMarkTip(hit ? { x, text: hit.text } : null);
+        }}
+        onMouseLeave={() => { nav.onHover(null); setMarkTip(null); }} />
+      {markTip && <div className="fp-tip small" data-testid="fprun-mark-tip" style={{ position: 'absolute', left: AXIS_L + Math.min(markTip.x + 10, W - 260), top: 16 }}>{markTip.text}</div>}
     </div>
   );
 }
