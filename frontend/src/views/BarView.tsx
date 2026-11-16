@@ -417,6 +417,7 @@ export default function BarView() {
                 </BadgeRow>
                 <CamPanel cams={cams} view={view} uid={detail.uid} />
                 <div className="overlay bl" data-testid="legend"><Legend spec={colorSpec} /></div>
+                <div className="overlay br small muted hint-3d" data-testid="hint-3d" title="RC5 2.5: 3D 만 차트 조작 규칙의 예외">3D: 끌기 = 회전 · 휠 = 확대 · 오른쪽 끌기 = 이동</div>
                 {hoverXY && hover != null && hover < n && (
                   <div className="tooltip" style={{ left: hoverXY[0], top: hoverXY[1] }}>
                     <b>층 {L.layer_idx[hover]}</b> ({isOdd(L, hover) ? '홀수층' : '짝수층'}{L.grade ? ` · LayerGrad ${L.grade[hover]}` : ''})<br />

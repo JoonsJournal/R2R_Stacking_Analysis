@@ -4,6 +4,7 @@
 // column and the time axis stay in place while scrolling, the minimap moves the view. Hover = roll summary;
 // click (several) → panel → [롤 보기로 비교] opens ③ with just those rolls.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { countUse, keyName, wheelZooms } from '../../lib/interaction';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { forgetScreen, loadScroll, saveScreen, saveScroll, saveTarget, useSessionState } from '../../lib/viewState';
 import { api, type TimelineEquipment, type TimelineRoll, useDatasetId } from '../../api';
@@ -187,6 +188,18 @@ function TimelineScreen() {
     if (el && view) centre.current = tOf(el.scrollLeft + (el.clientWidth - LABEL_W - DIST_W) / 2);
     setZoom(z);
   };
+  useEffect(() => {  // RC5 2.5: the zoom key + wheel zooms the time axis (a plain wheel scrolls the list, Shift + wheel across)
+    const el = box.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (!wheelZooms(e)) return;
+      e.preventDefault();
+      countUse('timeline.key.zoom+wheel');
+      zoomTo(Math.max(1, Math.min(60, zoom * (e.deltaY > 0 ? 1 / 1.25 : 1.25))));
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  });
   useLayoutEffect(() => {
     const el = box.current;
     if (!el || centre.current == null) return;
@@ -343,6 +356,7 @@ function TimelineScreen() {
                 <button type="button" className="btn sm" onClick={() => zoomTo(Math.max(1, zoom / 1.5))} disabled={zoom <= 1} aria-label="축소">−</button>
                 <button type="button" className="btn sm" onClick={() => zoomTo(Math.min(60, zoom * 1.5))} aria-label="확대">+</button>
                 <button type="button" className="btn sm" onClick={() => zoomTo(1)}>맞춤</button>
+                <span className="small muted" data-testid="tl-hint">휠 = 위아래 · {keyName()}+휠 = 확대 · Shift+휠 = 가로</span>
               </span>
             </div>
             <div className="row tl-tools">
@@ -425,8 +439,8 @@ function TimelineScreen() {
                       </div>
                       <svg width={svgW} height={rowH} style={{ position: 'absolute', left: LABEL_W + DIST_W, top: 0 }}>
                         <line x1={0} x2={svgW} y1={rowH - 0.5} y2={rowH - 0.5} stroke="var(--border)" strokeDasharray="2 3" />
-                        {row.rolls.map((r) => (
-                          <RollBar key={r.roll_id} roll={r} equip={row.equip} xOf={xOf} h={rowH} fill={metric === 'main_factor' ? CAUSE_COLORS[r.main_group ?? 'none'] : colorOf(scale, leMetric ? (pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!) : r.mean)} picked={isPicked(row.equip, r)}
+                        {row.rolls.map((r, k) => (  // (a roll name can repeat within an equipment's row: one per model)
+                          <RollBar key={`${k}:${r.roll_id}`} roll={r} equip={row.equip} xOf={xOf} h={rowH} fill={metric === 'main_factor' ? CAUSE_COLORS[r.main_group ?? 'none'] : colorOf(scale, leMetric ? (pLe(r.grade_dist, cut) == null ? null : 100 * pLe(r.grade_dist, cut)!) : r.mean)} picked={isPicked(row.equip, r)}
                             gradeStripes={metric === 'final_grade'} bands={metric === 'final_grade' && cell === 'band'}
                             onHover={(o, e) => {
                               const b = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();

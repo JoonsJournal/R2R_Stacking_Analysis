@@ -8,7 +8,7 @@
 // the footprint and the scatter below. A bar: click = chosen (shared with the matrix and the run chart; the state line
 // [FP 차트에서 1~20층 보기 | 해제] — no balloon); Shift+click = a second bar → the cameras' Datum move between the two
 // (map + pattern). GET /equipments/{eq}/datum-trend.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type DatumTrend } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { FragmentLine } from '../../components/FragmentLine';
@@ -17,7 +17,10 @@ import { L } from '../../lib/labels';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
-import { useRollAxis } from '../../lib/useRollAxis';
+import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
+import { barHref } from '../../lib/format';
+import { keyName } from '../../lib/interaction';
+import { useAppNav } from '../../lib/nav';
 import { useSessionState } from '../../lib/viewState';
 import { useUI } from '../../store';
 
@@ -71,14 +74,15 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
           );
         })}
       </div>}
-      {balloon != null && d.bars[balloon] && (  /* the state line (RC5 2.3: no balloon) */
-        <div className="row small chart-sel" data-testid="datum-balloon">
+      <div className="row small chart-sel" style={{ minHeight: 30 }}>  {/* the state line (RC5 2.3: no balloon) — its room kept, so a choice never moves the rows */}
+        {balloon != null && d.bars[balloon] && (<span className="row" style={{ gap: 6 }} data-testid="datum-balloon">
           선택: <b>{d.bars[balloon].label}</b>
           <button type="button" className="btn sm" data-testid="datum-to-fp" onClick={() => onToFp?.(d.bars[balloon].uid)}>FP 차트에서 1~20층 보기</button>
           <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setBalloon(null)}>해제</button>
-        </div>
-      )}
-      <div className="small panel-title">성분 추세 (bar 순서, 롤 중앙값 기준) · Datum 품질 (bar 마다)</div>
+        </span>)}
+      </div>
+      <div className="small panel-title">성분 추세 (bar 순서, 롤 중앙값 기준) · Datum 품질 (bar 마다)
+        <span className="muted" style={{ fontWeight: 400 }} data-testid="datum-hint"> · 휠 = 페이지 · {keyName()}+휠 = 확대 · Shift+휠·끌기 = 이동 · 클릭 = 선택 (Shift+클릭 = 두 bar 비교) · 두 번 클릭 = ④</span></div>
       <BarAxisHead axis={axis} selUid={selUid} testid="datum-head" />
       <div className="datum-rows" data-testid="datum-rows">
         {CHARTS.map(([k, label]) => (
@@ -128,6 +132,12 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   unit?: string; out?: boolean[]; why?: (i: number) => string | null; quality?: boolean; // fix 17: bars left out of the change points (grey)
 }) {
   const hover = useUI((s) => s.rollHover);
+  const nav = useAppNav();
+  const svgEl = useRef<SVGSVGElement | null>(null);
+  // RC5 2.5: the common axis' controls — click = that bar chosen, double click = ④, the zoom key + wheel = the shared zoom
+  const { ref: navRef } = useAxisNav(axis, 'datum', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + AXIS_L, {
+    onPick: (u) => { const i = bars.findIndex((b) => b.uid === u); if (i >= 0) onPick(i, false); }, onOpen: (u) => nav(barHref(u)) });
+  const setSvg = useCallback((el: SVGSVGElement | null) => { svgEl.current = el; navRef(el as unknown as HTMLElement | null); }, [navRef]);
   const W = AXIS_L + axis.plotW + AXIS_R, H = ROW_H;
   const X = (i: number) => AXIS_L + xs(i);
   if (!v) return (  // no such component (전단: the Datum has none computed)
@@ -141,7 +151,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   const bounds = [0, ...(cp?.starts ?? []), v.length];
   const hi_ = hover ? bars.findIndex((b) => b.uid === hover) : -1;
   return (
-    <svg width={W} height={H} className="datum-spark" data-testid={testid} data-cps={cp?.starts.length ?? 0} role="img" aria-label={label} style={{ display: 'block', borderTop: '1px solid var(--border)' }}
+    <svg ref={setSvg} width={W} height={H} className="datum-spark" data-testid={testid} data-cps={cp?.starts.length ?? 0} role="img" aria-label={label} style={{ display: 'block', borderTop: '1px solid var(--border)', touchAction: 'none' }}
       data-bar-x={JSON.stringify(bars.map((b, i) => [b.uid, Math.round((AXIS_L + x0s(i)) * 10) / 10]).filter((x) => (x[1] as number) >= AXIS_L - 0.5))}
       onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), u = axis.u(e.clientX - r.left - AXIS_L), b = axis.bars[Math.floor(u)];
         useUI.getState().set({ rollHover: b && e.clientX - r.left >= AXIS_L ? b.uid : null }); }}
@@ -162,7 +172,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
       <polyline points={pts} fill="none" stroke="#5B6470" strokeWidth={1} />
       {v.map((y, i) => (y == null || X(i) < AXIS_L ? null : (
         <circle key={i} cx={X(i)} cy={ys(y)} r={i === sel ? 4 : 2.5} fill={i === sel ? '#1F5FBF' : out?.[i] ? '#fff' : '#5B6470'} stroke={out?.[i] ? '#B8BEC7' : undefined}
-          style={{ cursor: 'pointer' }} data-testid="datum-pt" data-uid={bars[i]?.uid} data-out={out?.[i] ? 1 : undefined} onClick={(e) => onPick(i, e.shiftKey)}>
+          style={{ cursor: 'pointer' }} data-testid="datum-pt" data-uid={bars[i]?.uid} data-out={out?.[i] ? 1 : undefined} onClick={(e) => onPick(i, e.shiftKey)}> {/* (the row's controls pick it too — the same bar, no harm) */}
           <title>{`${bars[i]?.label ?? `bar ${i + 1}`}: ${fmt(y, 2)} ${unit}${out?.[i] ? ` — 변화점·결론에서 제외 (${why?.(i) ?? ''})` : ''}`}</title></circle>)))}
     </svg>
   );

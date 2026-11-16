@@ -4,8 +4,9 @@
 // difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { AXIS_L, type BarAxis } from '../../lib/barAxis';
-import { useRollAxis } from '../../lib/useRollAxis';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
+import { keyName, wheelZooms } from '../../lib/interaction';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSessionState } from '../../lib/viewState';
 import { api, type LayerParam, type RollLayers } from '../../api';
@@ -61,7 +62,8 @@ function toGrid(d: RollLayers, nCols: number, rows: number[], parity: Parity, q?
 }
 
 
-export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = null }: {
+export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = null, onBar }: {
+  onBar?: (uid: string) => void; // RC5 2.2: a click = that bar chosen (the matrix outline, ④ follows)
   eq: string; product: string; rolls: string[]; fallback: boolean; selUid?: string | null; // R11 the bar chosen elsewhere: outlined
 }) {
   const nav = useAppNav();
@@ -164,7 +166,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   };
   const { axis, box } = useRollAxis(eq, product, rolls); // RC5 4: the bars on the analysis tabs' common axis (the 차이 view: by position)
   const panelProps = { scale, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open, selUid, recurring: recurring ?? [],
-    axis: view === 'diff' ? null : axis };
+    axis: view === 'diff' ? null : axis, onBar };
   const H_AVAIL = 560;
   const sideH = Math.max(160, Math.floor(H_AVAIL / Math.max(1, grids.length)));
 
@@ -211,7 +213,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
           : <ColorBar scale={scale} unit={view === 'diff' ? `Δ ${c.unit}` : c.unit} />}
         {noQuality && <span className="small warn-txt" data-testid="lh-quality-none">GRADE·마진율은 DB 데이터셋만 (이 데이터셋에는 값 없음)</span>}
         {zoom && <button type="button" className="btn sm" onClick={() => setZoom(null)}>층 확대 해제 ({rows[zoom[0] - 1]}–{rows[zoom[1] - 1]}층)</button>}
-        <span className="small muted">Ctrl+휠 = 층 확대 · 더블클릭 = 해제 · 클릭 → ④ Bar 뷰(그 층 선택)</span>
+        <span className="small muted" data-testid="lh-hint">휠 = 페이지 · {keyName()}+휠 = bar 확대 (왼쪽 층 눈금 위 = 층 확대) · Shift+휠·끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④ Bar 보기(그 층)</span>
       </div>
       {fallback && <div className="small warn-txt">행 머리글을 클릭해 롤 선택 — 지금은 첫 롤 {rolls[0]} 을 보여 줍니다</div>}
       {!data && <LoadState err={err} onRetry={retry} compact />}
@@ -323,16 +325,22 @@ function Thumb({ g, scale }: { g: Grid; scale: Scale }) {
   return <canvas ref={ref} width={96} height={48} />;
 }
 
-function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols, unit, onOpen, selUid = null, recurring = [], axis = null }: {
-  axis?: BarAxis | null; // RC5 4: each bar at its slot on the common axis (null: by position, the 차이 view)
+function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols, unit, onOpen, selUid = null, recurring = [], axis = null, onBar }: {
+  axis?: BarAxis | null; onBar?: (uid: string) => void; // RC5 4: each bar at its slot on the common axis (null: by position, the 차이 view)
   g: Grid; height: number; scale: Scale; hover: Hover | null; setHover: (h: Hover | null) => void;
   zoom: [number, number] | null; setZoom: (z: [number, number] | null) => void; L: number; nCols: number; unit: string;
   onOpen: (g: Grid, h: Hover) => void; selUid?: string | null;
   recurring?: { roll_id: string; layer: number; signal: string; kind: string; n_bars: number; n_roll: number }[];
 }) {
   const wrap = useRef<HTMLDivElement>(null);
-  const cv = useRef<HTMLCanvasElement>(null);
+  const cv = useRef<HTMLCanvasElement | null>(null);
+  const leftEl = useRef<HTMLDivElement>(null);
   const hoverUid = useUI((s) => s.rollHover);
+  const lastHover = useRef<Hover | null>(null);
+  const { ref: navRef } = useAxisNav(axis, 'heatmap', () => cv.current?.getBoundingClientRect().left ?? 0, {
+    onPick: (u) => onBar?.(u), onOpen: () => { if (lastHover.current) onOpen(g, lastHover.current); } });
+  const hasAxis = !!axis;
+  const setCanvas = useCallback((el: HTMLCanvasElement | null) => { cv.current = el; navRef(hasAxis ? el : null); }, [navRef, hasAxis]);
   const [W, setW] = useState(800);
   const [local, setLocal] = useState<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
@@ -431,10 +439,11 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   }); // cheap: redraw on every render (hover is shared across panels)
 
   useEffect(() => {
-    const c = cv.current;
+    const c = cv.current, left = leftEl.current;
     if (!c) return;
     const onWheel = (e: WheelEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return; // plain wheel scrolls the page / panel stack
+      if (!wheelZooms(e)) return; // a plain wheel scrolls the page (RC5 2.2)
+      if (axis && e.currentTarget !== left) return; // on the common axis the plot zooms the bars (useAxisNav); the layer numbers zoom the layers
       e.preventDefault();
       const r = c.getBoundingClientRect();
       const at = l0 + (height - (e.clientY - r.top)) / ky;
@@ -445,9 +454,10 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       const b = Math.min(L, a + Math.round(span) - 1);
       setZoom(a <= 1 && b >= L ? null : [a, b]);
     };
-    c.addEventListener('wheel', onWheel, { passive: false });
-    return () => c.removeEventListener('wheel', onWheel);
-  }, [l0, l1, ky, height, L, setZoom]);
+    const els = [c, left].filter(Boolean) as HTMLElement[];
+    els.forEach((el) => el.addEventListener('wheel', onWheel, { passive: false }));
+    return () => els.forEach((el) => el.removeEventListener('wheel', onWheel));
+  }, [l0, l1, ky, height, L, setZoom, axis]);
 
   const at = (e: React.MouseEvent): Hover | null => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -471,7 +481,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     <div className="lh-panel" data-testid="lh-panel" data-roll={g.title} data-rows={g.L} data-first={g.rows[0]} data-last={g.rows[g.L - 1]}
       style={{ gridTemplateColumns: `${AXIS_L}px minmax(0, 1fr)`, columnGap: 0 }}>  {/* RC5 4: the name column of the common axis */}
       <div className="small muted lh-sub" style={{ gridColumn: '1 / -1' }} data-testid="lh-sub">{g.sub}</div>
-      <div className="lh-left" style={{ display: 'flex', flexDirection: 'column', gap: 4, height, paddingRight: 6, minWidth: 0 }}>
+      <div ref={leftEl} className="lh-left" style={{ display: 'flex', flexDirection: 'column', gap: 4, height, paddingRight: 6, minWidth: 0 }}>
       <div className="lh-head" title={g.sub}>
         <b>{g.title}</b><span className="small muted">{g.bars.filter(Boolean).length} bar</span>
       </div>
@@ -482,18 +492,19 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       </div>
       </div>
       <div ref={wrap} style={{ position: 'relative', minWidth: 0 }}>
-        <canvas ref={cv} style={{ display: 'block', cursor: 'crosshair' }}
+        <canvas ref={setCanvas} style={{ display: 'block', cursor: 'crosshair', touchAction: axis ? 'none' : undefined }}
           data-bar-x={JSON.stringify(cols.map((p) => [g.bars[p]?.uid ?? '', Math.round(colX(p) * 10) / 10]))} /* RC5 4: each bar's x (px from the canvas' left) */
           onPointerMove={(e) => {
             const h = at(e);
             setHover(h);
+            lastHover.current = h;
             if (axis) useUI.getState().set({ rollHover: h ? g.bars[h.pos]?.uid ?? null : null });
             const r = e.currentTarget.getBoundingClientRect();
             setLocal(h ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
           }}
           onPointerLeave={() => { setHover(null); setLocal(null); if (axis) useUI.getState().set({ rollHover: null }); }}
-          onClick={(e) => { const h = at(e); if (h) onOpen(g, h); }}
-          onDoubleClick={() => setZoom(null)} />
+          onClick={axis ? undefined : (e) => { const h = at(e); if (h) onOpen(g, h); }} // (the 차이 view: as before)
+          onDoubleClick={axis ? undefined : () => setZoom(null)} />
         {tip && local && <div className="mx-tip" style={{ left: Math.min(local.x + 12, W - 300), top: local.y + 12 }}>{tip}</div>}
       </div>
       <div />

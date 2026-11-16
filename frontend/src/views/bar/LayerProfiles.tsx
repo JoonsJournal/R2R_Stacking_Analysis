@@ -16,6 +16,8 @@ import { K_COLOR } from '../../lib/geometry';
 import { AXIS, ROT } from '../../lib/palette';
 import { GRADE_COLORS, layerGrade } from '../../lib/grade';
 import { LANES } from '../../lib/trend';
+import { rangeOf, setRange3d } from '../../lib/layerRange';
+import { useChartNav } from '../../lib/useChartNav';
 import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
@@ -76,7 +78,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const act = useMemo(() => (detail.cams && coord !== 'rel' ? centreActual(detail.cams, n) : null), [detail.cams, coord, n]);
   // 둘 다: [보정값 겹치기] (off by default, this browser)
   const [absTrace, setAbsTrace] = useState(() => stored('ui.absTrace') === '1');
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ w: 480, h: 400 });
   useLayoutEffect(() => {
     const el = box.current;
@@ -186,6 +188,19 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const yOf = (layer: number) => ym.y1 + ((layer - l1) / Math.max(1, lN - l1)) * (ym.yN - ym.y1);
   const layerAt = (y: number) => l1 + ((y - ym.y1) / (ym.yN - ym.y1)) * (lN - l1);
 
+  // RC5 2.5 the layer axis' controls: the zoom key + wheel = the 3D range about the mouse, Shift + drag = a range,
+  // a drag (when a range is shown) moves it, Home = the whole bar; a click = the layer, a double click = its detail
+  const li = L.layer_idx;
+  const secMode = useUI((s) => s.sectionMode), secRange = useUI((s) => s.layerRange);
+  const range3d = useMemo(() => (secMode === 'range' ? rangeOf(li) : null), [secMode, secRange, li]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { ref: navRef } = useChartNav({
+    axis: 'y', full: [l1, lN], range: range3d, minSpan: 3, name: 'profile',
+    setRange: (r) => setRange3d(li, r ? [Math.round(r[0]), Math.round(r[1])] : null),
+    unitAt: (_cx, cy) => layerAt(cy - ((box.current?.getBoundingClientRect().top ?? 0) + HEAD)),
+    tool: 'pan', setTool: () => {},
+    onPoint: (u) => set({ selectedLayer: nearest(u) }), onOpen: (u) => set({ selectedLayer: nearest(u) }),
+    onSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]), onOpenSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]),
+  });
   const AXIS_W = 34;
   const colW = Math.max(60, (size.w - AXIS_W) / cols.length);
   const nearest = (layer: number) => {
@@ -218,7 +233,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
         {!(coord === 'both' && absTrace) && <span className="small muted">● 홀 ○ 짝 · 점선 = 적합</span>}
         <span className="small muted" data-testid="profile-datum-note">배율·회전 = {DATUM_ONLY}</span>
       </div>
-      <div ref={box} className="lp-body">
+      <div ref={(el) => { box.current = el; navRef(el); }} className="lp-body" style={{ touchAction: 'none' }} data-testid="lp-body">
         <div className="lp-axis" style={{ width: AXIS_W, paddingTop: HEAD }}>
           <div style={{ position: 'relative', height: plotH }}>
             {ticks.map((t) => <span key={t} style={{ position: 'absolute', right: 4, top: yOf(t) - 6 }}>{t}</span>)}
@@ -352,8 +367,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
       </div>
       <div style={{ position: 'relative', height: plotH, cursor: 'crosshair' }}
         onPointerMove={(e) => onLayer(e.clientY - e.currentTarget.getBoundingClientRect().top, false)}
-        onPointerLeave={onLeave}
-        onClick={(e) => onLayer(e.clientY - e.currentTarget.getBoundingClientRect().top, true)}>
+        onPointerLeave={onLeave}>
         <canvas ref={data} style={{ position: 'absolute', inset: 0 }} />
         <canvas ref={over} style={{ position: 'absolute', inset: 0 }} data-testid="profile-overlay" />
       </div>

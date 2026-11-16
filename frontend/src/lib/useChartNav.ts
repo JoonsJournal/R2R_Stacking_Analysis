@@ -51,7 +51,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
   const ref = useCallback((x: HTMLElement | null) => setEl(x), []);
   useEffect(() => {
     if (!el) return;
-    let hover = false, down: { id: number; clientX: number; clientY: number; u: number; mode: Tool; lastX: number; lastY: number } | null = null;
+    let hover = el.matches(':hover'), down: { id: number; clientX: number; clientY: number; u: number; mode: Tool; lastX: number; lastY: number } | null = null;
     let lastPoint: number | null = null;
     const along = (e: { clientX: number; clientY: number }) => (s.current.axis === 'x' ? e.clientX : e.clientY);
     const across = (e: { clientX: number; clientY: number }) => (s.current.axis === 'x' ? e.clientY : e.clientX);

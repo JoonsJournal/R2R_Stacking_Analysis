@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { RollMatrix } from '../../api';
 import type { Limits } from '../../lib/colors';
 import { fmt, rollCode, rollLabel, SHAPE_KO } from '../../lib/format';
+import { countUse, keyName, wheelZooms } from '../../lib/interaction';
 import { store, stored } from '../../lib/nav';
 import { axisLabel, cellTip, colStep, fitKx, FLAG, meanCi } from './matrixUtil';
 import { cellColors, colorOf, NG_FILL, type Scale, shapeCss } from '../../lib/matrixColor';
@@ -529,20 +530,23 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     redraw();
   }, [W, H, clamp, redraw]);
 
-  // wheel: vertical scroll, Shift = horizontal, Ctrl/⌘ = zoom (non-passive listener to stop page scroll)
+  // RC5 2.2 wheel: a plain wheel scrolls the page (the matrix never takes it), Shift = across the bars, the zoom key =
+  // zoom; the rows move by Space / middle-button drag, the minimap or [맞춤]
   useEffect(() => {
     const els = [main.current, head.current, means.current, prof.current].filter(Boolean) as HTMLCanvasElement[];
     const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
       const v = view.current;
       const r = main.current!.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey) {
+      if (wheelZooms(e)) {
+        e.preventDefault();
+        countUse('matrix.key.zoom+wheel');
         zoom(Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, Math.max(0, Math.min(H, e.clientY - r.top)));
         return;
       }
+      if (!e.shiftKey && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // the page scrolls
+      e.preventDefault();
       const d = e.deltaY || e.deltaX;
-      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) view.current = clamp({ ...v, vx: v.vx + d / v.kx });
-      else view.current = clamp({ ...v, vy: v.vy + d / v.ky });
+      view.current = clamp({ ...v, vx: v.vx + d / v.kx });
       redraw();
     };
     els.forEach((el) => el.addEventListener('wheel', onWheel, { passive: false }));
@@ -567,7 +571,13 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     return -1;
   }, [nRows, byRow, order, m]);
 
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; moved: boolean; pan?: boolean; vx: number; vy: number } | null>(null);
+  const spaceDown = useRef(false); // RC5 2.2 Space + drag = move
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === ' ') spaceDown.current = e.type === 'keydown'; };
+    window.addEventListener('keydown', on); window.addEventListener('keyup', on);
+    return () => { window.removeEventListener('keydown', on); window.removeEventListener('keyup', on); };
+  }, []);
   const local = (e: React.PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
   const toWorld = (px: number, py: number) => { const v = view.current; return { d: Math.floor(v.vy + py / v.ky), x: v.vx + px / v.kx }; };
 
@@ -655,12 +665,20 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           <canvas ref={main} className="mx-canvas" data-testid="mx-main" data-sel={selUid && m.cells.uid.includes(selUid) ? selUid : undefined} style={{ cursor: editMode ? 'copy' : 'crosshair', touchAction: 'none' }}
             onPointerDown={(e) => {
               const [x, y] = local(e);
-              drag.current = { x, y, moved: false };
+              const pan = e.button === 1 || spaceDown.current; // RC5 2.2 Space / middle-button drag = move (rows and bars)
+              if (e.button === 1) e.preventDefault();
+              drag.current = { x, y, moved: false, pan, vx: view.current.vx, vy: view.current.vy };
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
             onPointerMove={(e) => {
               const [x, y] = local(e);
               const dr = drag.current;
+              if (dr?.pan) {
+                const v = view.current;
+                view.current = clamp({ ...v, vx: dr.vx - (x - dr.x) / v.kx, vy: dr.vy - (y - dr.y) / v.ky });
+                dr.moved = true; setTip(null); redraw();
+                return;
+              }
               if (dr) {
                 if (Math.hypot(x - dr.x, y - dr.y) > 4) dr.moved = true;
                 if (dr.moved) {
@@ -678,7 +696,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             onPointerUp={(e) => {
               const dr = drag.current;
               drag.current = null;
-              if (!dr) return;
+              if (!dr || dr.pan) return;
               if (dr.moved && sel.current) { finishSelection(sel.current); return; }
               const [x, y] = local(e);
               const i = hit(x, y);
@@ -718,7 +736,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             <button type="button" className="btn sm" onClick={() => { sel.current = null; setSelInfo(null); onSelect(null); redraw(); }}>선택 해제</button>
           </>
         ) : (
-          <span className="muted">휠: 세로 스크롤 · Shift+휠: 가로 · Ctrl+휠: 확대 · 드래그: 영역 선택 · {editMode ? '셀 클릭 = 이 bar 에서 새 롤 시작 · 행 머리글 클릭 = 위 롤과 병합' : '셀 클릭 → ④ Bar 뷰 · 행 머리글 클릭 = 롤 선택(최대 5개)'}</span>
+          <span className="muted" data-testid="mx-hint">휠 = 페이지 · Shift+휠 = 가로 이동 · {keyName()}+휠 = 확대 · Space+끌기·휠 버튼 끌기 = 이동 · 끌기 = 영역 선택 · {editMode ? '셀 클릭 = 이 bar 에서 새 롤 시작 · 행 머리글 클릭 = 위 롤과 병합' : '셀 클릭 → ④ Bar 뷰 · 행 머리글 클릭 = 롤 선택(최대 5개)'}</span>
         )}
       </div>
     </div>

@@ -142,3 +142,25 @@ test('RC5 6.2 · 6.4: the values under the mouse on ③ and ④; ④ [분석 표
   await page.mouse.move(s.x + s.width / 2, s.y + s.height * 0.4);
   await expect(page.getByTestId('fp-window').first().getByTestId('fp-hover').first()).toBeVisible();
 });
+
+test('RC5 2.5 the other charts: the matrix lets a plain wheel scroll the page; heatmap · chain: click = select, double click = ④', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await roll(page);
+  const mx = page.getByTestId('mx-main');
+  const b = (await mx.boundingBox())!;
+  const y0 = await page.evaluate(() => document.scrollingElement!.scrollTop);
+  await page.mouse.move(b.x + b.width / 2, b.y + 10);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.evaluate(() => document.scrollingElement!.scrollTop)).toBeGreaterThan(y0);
+  await expect(page.getByTestId('mx-hint')).toContainText('휠 = 페이지');
+  await page.getByTestId('tab-chain').click();
+  const svg = page.getByTestId('chain-svg');
+  await svg.scrollIntoViewIfNeeded();
+  const s = (await svg.boundingBox())!;
+  const x0 = await svg.evaluate((e) => (JSON.parse(e.getAttribute('data-bar-x') || '[]') as [string, number][])[0][1]);
+  await page.mouse.click(s.x + x0 + 6, s.y + 12);
+  await expect(page).toHaveURL(/\/roll\/.*sel=/);
+  await expect(page.getByTestId('chain-sel')).toHaveCount(1);
+  await page.mouse.dblclick(s.x + x0 + 6, s.y + 12);
+  await expect(page).toHaveURL(/\/bar\//);
+});

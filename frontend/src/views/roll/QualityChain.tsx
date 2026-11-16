@@ -16,7 +16,9 @@ import { FragmentLine } from '../../components/FragmentLine';
 import { LoadState } from '../../components/LoadState';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
-import { useRollAxis } from '../../lib/useRollAxis';
+import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
+import { keyName } from '../../lib/interaction';
+import { useCallback, useRef } from 'react';
 import { useUI } from '../../store';
 
 const GROUPS = ['group_trend', 'group_jitter', 'group_datum'];
@@ -26,7 +28,7 @@ const METRICS = (): [string, string][] => [['', `${L('main_factor')} 의 지수 
   ['Twist', L('twist')], ['Envelope', L('envelope_index')], ['Overlap', L('overlap_loss')], ['BSI', L('bsi')]];
 const LABEL_W = AXIS_L, GRADE_H = 16, CONS_H = 90, IDX_H = 60, PAD = 6;
 
-export function QualityChainTab({ eq, product, rolls }: { eq: string; product: string; rolls: string[] }) {
+export function QualityChainTab({ eq, product, rolls, selUid = null, onBar }: { eq: string; product: string; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void }) {
   const [roll, setRoll] = useSessionState<string | null>('roll', 'chain.roll', null); // S2: kept in this browser tab
   const [metric, setMetric] = useSessionState('roll', 'chain.metric', '');
   const cur = roll && rolls.includes(roll) ? roll : rolls[0] ?? null;
@@ -46,13 +48,19 @@ export function QualityChainTab({ eq, product, rolls }: { eq: string; product: s
         </select>
         {GROUPS.map((g) => <span key={g} className="row" style={{ gap: 3 }}><i className="sw" style={{ background: CAUSE_COLORS[g] }} />{L(g)}</span>)}
       </div>
-      {!ch || !axis ? <LoadState err={err} onRetry={retry} compact /> : <ChainSvg ch={ch} axis={axis} />}
+      {!ch || !axis ? <LoadState err={err} onRetry={retry} compact /> : <ChainSvg ch={ch} axis={axis} selUid={selUid} onBar={onBar} />}
     </div>
   );
 }
 
-function ChainSvg({ ch, axis }: { ch: Chain; axis: BarAxis }) {
+function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUid: string | null; onBar?: (uid: string) => void }) {
   const nav = useAppNav();
+  const svgEl = useRef<SVGSVGElement | null>(null);
+  // RC5 2.5: click = the bar chosen (the matrix outline, ④ follows), double click = ④, the zoom key + wheel = the shared zoom
+  const setSvg = useCallback((el: SVGSVGElement | null) => { svgEl.current = el; navRefC.current?.(el as unknown as HTMLElement | null); }, []);
+  const navRefC = useRef<((el: HTMLElement | null) => void) | null>(null);
+  const { ref: navRef } = useAxisNav(axis, 'chain', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + LABEL_W, { onPick: onBar, onOpen: (u) => nav(barHref(u)) });
+  navRefC.current = navRef;
   const hover = useUI((s) => s.rollHover);
   const n = ch.bars.length;
   const W = LABEL_W + axis.plotW + AXIS_R; // RC5 4 (#12): the panel's full width, the common axis
@@ -73,7 +81,7 @@ function ChainSvg({ ch, axis }: { ch: Chain; axis: BarAxis }) {
         if (b) nav(barHref(b.uid));
       }} /> : <div className="cause-line" data-testid="chain-conclusion">{ch.conclusion}</div>}
       <BarAxisHead axis={axis} testid="chain-head" />
-      <svg width={W} height={H} role="img" aria-label="품질 사슬 — 등급, 갈래별 마진 소모, 형상 지수" data-testid="chain-svg" data-n={n} style={{ display: 'block' }}
+      <svg ref={setSvg} width={W} height={H} role="img" aria-label="품질 사슬 — 등급, 갈래별 마진 소모, 형상 지수" data-testid="chain-svg" data-n={n} style={{ display: 'block', touchAction: 'none' }}
         data-bar-x={JSON.stringify(ch.bars.map((b) => [b.uid, slot(b.uid)?.[0] ?? null]).filter((x) => x[1] != null).map(([u, x]) => [u, Math.round((x as number) * 10) / 10]))}>
         <text x={0} y={y1 + 12} fontSize={10}>최종 등급</text>
         <text x={0} y={y2 + 12} fontSize={10}>마진 소모 (%p)</text>
@@ -90,10 +98,11 @@ function ChainSvg({ ch, axis }: { ch: Chain; axis: BarAxis }) {
           const x0 = sl[0] + 1, w = Math.max(1, sl[1] - sl[0] - 2), cw = sl[1] - sl[0];
           let acc = 0;
           return (
-            <g key={b.uid} data-testid="chain-bar" data-pos={b.pos} data-uid={b.uid} data-grade={b.final_grade ?? ''} style={{ cursor: 'pointer' }} onClick={() => nav(barHref(b.uid))}
+            <g key={b.uid} data-testid="chain-bar" data-pos={b.pos} data-uid={b.uid} data-grade={b.final_grade ?? ''} style={{ cursor: 'pointer' }}
               onMouseEnter={() => useUI.getState().set({ rollHover: b.uid })} onMouseLeave={() => useUI.getState().set({ rollHover: null })}>
               <title>{`${b.label} · 최종 등급 ${b.final_grade ?? '없음'} · 최종 MARGIN ${fmt(b.final_margin, 1)} %\n${GROUPS.map((g) => `${L(g)} ${fmt(b.groups[g] ?? null, 1)} %p`).join('\n')}${b.main_factor ? `\n주 요인 ${L(b.main_factor)}` : ''}\n${ch.metric_label} ${fmt(b.value, 2)} ${ch.unit}`}</title>
               <rect x={x0} y={y1} width={w} height={GRADE_H} fill={gradeColor((b.final_grade ?? null) as 'A' | null)} />
+              {b.uid === selUid && <rect x={x0 - 1} y={y1 - 1} width={w + 2} height={H - 18} fill="none" stroke="#1F5FBF" strokeWidth={2} data-testid="chain-sel" />}
               {GROUPS.map((g) => {
                 const p = Math.max(0, b.groups[g] ?? 0);
                 if (!p) return null;
@@ -112,7 +121,7 @@ function ChainSvg({ ch, axis }: { ch: Chain; axis: BarAxis }) {
         <line x1={LABEL_W} x2={W} y1={y3 + IDX_H / 2} y2={y3 + IDX_H / 2} stroke="var(--line)" />
         {(() => { const sl = hover ? slot(hover) : null; return sl ? <line data-testid="chain-hover" x1={(sl[0] + sl[1]) / 2} x2={(sl[0] + sl[1]) / 2} y1={0} y2={H} stroke="#1C1F24" strokeWidth={1} /> : null; })()}
       </svg>
-      <div className="small muted">← bar 1 (먼저 쌓은 bar) · 나중에 쌓은 bar → (매트릭스와 같은 순서) · 막대를 누르면 ④ Bar 보기</div>
+      <div className="small muted" data-testid="chain-hint">← bar 1 (먼저 쌓은 bar) · 나중에 쌓은 bar → · 휠 = 페이지 · {keyName()}+휠 = 확대 · Shift+휠·끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④ Bar 보기 · Home = 전체</div>
     </>
   );
 }

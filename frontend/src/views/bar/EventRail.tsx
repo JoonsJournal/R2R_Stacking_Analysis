@@ -14,6 +14,9 @@ import { store as keep } from '../../lib/browserStore';
 import { GRADE_COLORS, layerGrade } from '../../lib/grade';
 import { Lko } from '../../lib/labels';
 import { CARD_LANES, chooseSeg, LANES, railWidth, releaseSeg, sameSeg, segStyle, segTitle, stepSeg } from '../../lib/trend';
+import { panBy, wheelFactor, wheelPan, zoomAt } from '../../lib/chartNav';
+import { countUse, wheelZooms } from '../../lib/interaction';
+import { rangeOf, setRange3d } from '../../lib/layerRange';
 import { useUI } from '../../store';
 import type { LayerYMap } from './LayerProfiles';
 
@@ -54,6 +57,30 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
   const y1 = yMap?.y1 ?? height - 12, yN = yMap?.yN ?? 14;
   const yOf = (layer: number) => (n > 1 ? y1 + ((layer - z[0]) / (z[n - 1] - z[0] || 1)) * (yN - y1) : y1);
   const go = (layer: number) => { const i = z.indexOf(layer); if (i >= 0) set({ selectedLayer: i }); };
+  // RC5 2.5 the rail's wheel: plain = the page; the zoom key = the 3D range about the mouse; Shift = move that range
+  const svgEl = useRef<SVGSVGElement | null>(null);
+  useEffect(() => {
+    const el = svgEl.current;
+    if (!el || n < 2) return;
+    const full: [number, number] = [z[0], z[n - 1]];
+    const wheel = (e: WheelEvent) => {
+      const zoomIt = wheelZooms(e);
+      if (!zoomIt && !e.shiftKey) return;
+      e.preventDefault();
+      const r = rangeOf(z);
+      if (zoomIt) {
+        countUse('rail.key.zoom+wheel');
+        const y = e.clientY - el.getBoundingClientRect().top, at = z[0] + ((y - y1) / (yN - y1 || 1)) * (z[n - 1] - z[0]);
+        const nr = zoomAt(r, full, at, wheelFactor(e.deltaY), 3);
+        setRange3d(z, nr ? [Math.round(nr[0]), Math.round(nr[1])] : null);
+      } else {
+        const nr = panBy(r, full, -wheelPan(r, full, e.deltaX || e.deltaY), 3);
+        if (nr) setRange3d(z, [Math.round(nr[0]), Math.round(nr[1])]);
+      }
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, [z, n, y1, yN]);
   const laneX = (i: number) => (wide ? 22 + i * 34 : 12 + i * 12); // 12 px apart: the heads (two lines) do not touch
   const gradeX = W - GRADE_W - 2;
   const laneOf = (metric: string) => LANES.findIndex((l) => l.metric === metric);
@@ -109,7 +136,7 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
   }, [detail, n, y1, yN]); // eslint-disable-line react-hooks/exhaustive-deps
   const nSeg = segments.filter((s) => { const st = segStyle(s, weak); return st && !st.hidden; }).length;
   return (
-    <svg width={W} height={height} className="event-rail" data-testid="event-rail" data-on={on ? 1 : 0} data-events={nEvents}
+    <svg ref={svgEl} width={W} height={height} className="event-rail" data-testid="event-rail" data-on={on ? 1 : 0} data-events={nEvents}
       data-segments={nSeg} data-wide={wide ? 1 : 0} role="img" aria-label="추세 띠 — 지표별 추세 구간, 사건, 등급"
       onClick={(e) => { if (e.target === e.currentTarget) letGo(); }}>
       {/* the heads: one letter per lane (넓게 보기: the name) — a click switches the width */}

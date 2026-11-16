@@ -6,6 +6,7 @@ import { useAsync } from '../hooks';
 import { useUI } from '../store';
 import { AXIS_L, AXIS_R, type AxisBar, axisBars, type BarAxis, makeAxis } from './barAxis';
 import { store as keep } from './browserStore';
+import { useChartNav } from './useChartNav';
 
 export function useRollAxis(eq: string, product: string | null, rolls: string[]): {
   axis: BarAxis | null; box: (el: HTMLElement | null) => void; boxW: number;
@@ -34,4 +35,19 @@ export function useRollAxis(eq: string, product: string | null, rolls: string[])
 export function setAxisMode(m: 'layers' | 'equal'): void {
   keep('ui.rollAxisMode', m === 'layers' ? null : m);
   useUI.getState().set({ rollAxisMode: m });
+}
+
+/** RC5 2.5 the controls of a ③ tab on the common axis (useChartNav in axis units): the zoom key + wheel zooms the bars
+ *  (shared by the tabs), Shift + wheel / a drag moves them, Home = all, ← → a bar; a click selects the bar under the
+ *  mouse (`onPick`), a double click opens it in ④ (`onOpen`). `plotLeft` = the plot's left edge (page px). */
+export function useAxisNav(axis: BarAxis | null, name: string, plotLeft: () => number, on: { onPick?: (uid: string) => void; onOpen?: (uid: string) => void }) {
+  const zoom = useUI((s) => s.rollZoom);
+  const uid = (u: number) => axis?.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]?.uid ?? null;
+  return useChartNav({
+    axis: 'x', full: [0, Math.max(1, axis?.bars.length ?? 1)], range: zoom, minSpan: 0.5, name,
+    setRange: (r) => useUI.getState().set({ rollZoom: r }), unitAt: (cx) => (axis ? axis.u(cx - plotLeft()) : 0),
+    tool: 'pan', setTool: () => {},
+    onPoint: (u) => { const k = uid(u); if (k) on.onPick?.(k); }, onOpen: (u) => { const k = uid(u); if (k) on.onOpen?.(k); },
+    onStep: (dir) => { if (!axis || !zoom) return; const w = zoom[1] - zoom[0], a = Math.max(0, Math.min(axis.bars.length - w, zoom[0] + dir)); useUI.getState().set({ rollZoom: [a, a + w] }); },
+  });
 }

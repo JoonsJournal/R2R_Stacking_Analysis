@@ -90,7 +90,7 @@ test('③ layer heatmap 홀수층: 60 rows of odd layer numbers (no blank rows),
   await page.waitForTimeout(150);
   const tip = await panel.locator('.mx-tip').innerText();
   const layer = /(\d+)층/.exec(tip.split(' · ')[1])![1];
-  await page.mouse.click(cv.x + cv.width - 6, cv.y + cv.height * 0.53);
+  await page.mouse.dblclick(cv.x + cv.width - 6, cv.y + cv.height * 0.53); // RC5 2.2: a double click opens ④ at that layer
   await expect(page).toHaveURL(new RegExp(`/bar/u/.*layer=${layer}`));
   await expect(page.getByLabel('층 번호 (Enter)')).toHaveValue(layer);
   // 짝수층 and 전체
@@ -113,7 +113,7 @@ test('③ → ④ → ③ keeps 홀수층 and the ghost box; the heatmap never g
   const panel = page.getByTestId('lh-panel').first();
   await panel.locator('canvas').scrollIntoViewIfNeeded();
   const cv = (await panel.locator('canvas').boundingBox())!;
-  await page.mouse.click(cv.x + cv.width - 6, cv.y + cv.height * 0.53);
+  await page.mouse.dblclick(cv.x + cv.width - 6, cv.y + cv.height * 0.53); // RC5 2.2: a double click opens ④ (a click selects)
   await expect(page).toHaveURL(/\/bar\/u\/.*parity=odd/);
   await expect(page.getByTestId('ghost')).toBeChecked();
   await expect(page.getByTestId('bar-3d')).toHaveAttribute('data-faint', '60');
