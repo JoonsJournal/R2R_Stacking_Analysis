@@ -56,7 +56,7 @@ def test_windows_runs_on_the_selector_loop(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(quiet)
-    assert quiet.LOOP == "auto"
+    assert quiet.LOOP == ("app.quiet:selector_loop" if sys.platform == "win32" else "auto")  # restored (CI also runs on Windows)
 
 
 def test_serve_passes_the_loop_to_every_server():
