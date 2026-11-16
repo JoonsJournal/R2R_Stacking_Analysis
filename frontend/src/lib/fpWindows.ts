@@ -48,12 +48,15 @@ export function saveRect(cam: string, r: Rect | null): void {
 /** W2 automatic place: by the camera's corner (FP1 top left …, a middle camera half way down), the size by how
  *  many windows are open; inside `area` (the ④ main area). */
 export function autoRect(pos: string, n: number, area: DOMRect, designX = 0): Rect {
-  const [w, h] = n <= 2 ? [420, 360] : n <= 4 ? [340, 280] : [300, 240];
+  const [w0, h0] = n <= 2 ? [460, 400] : n <= 4 ? [360, 300] : [300, 240]; // (RC5: the tool row takes 2–3 lines)
+  const w = Math.max(280, Math.min(w0, area.width - 16)); // never past the 3D (fix 1: not over the right panel)
+  const h = Math.max(220, Math.min(h0, n >= 2 ? (area.height - 90) / 2 : area.height - 90)); // a top and a bottom window never overlap
   const left = pos === 'TL' || pos === 'BL', top = pos === 'TL' || pos === 'TR';
   // a middle camera half way down, on its own side (several middle cameras do not stack)
   const midX = designX < 0 ? area.left + area.width * 0.3 - w / 2 : designX > 0 ? area.left + area.width * 0.7 - w / 2 : area.left + (area.width - w) / 2;
   const x = left ? area.left + 8 : pos === 'mid' ? midX : area.right - w - 8;
-  const y = pos === 'mid' ? area.top + (area.height - h) / 2 : top ? area.top + 8 : area.bottom - h - 8;
+  // RC5 5.5: below the 3D's badge row (편차 확대 · 규격 …) and above its legend line
+  const y = pos === 'mid' ? area.top + (area.height - h) / 2 : top ? area.top + 40 : area.bottom - h - 40;
   return { x, y, w, h };
 }
 

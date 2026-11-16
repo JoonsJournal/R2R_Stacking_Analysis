@@ -513,6 +513,5 @@ a.btn { display: inline-flex; align-items: center; }
 .input.invalid { border-color: var(--bad, #C53030); background: #FFF5F5; }
 .bar-analysis-row { gap: 8px; align-items: center; flex-wrap: nowrap; }
 .bar-analysis-row .concl-strip { flex: 1; min-width: 0; }
-.viewport .overlay.br.hint-3d { bottom: 40px; right: 10px; font-size: 10px; background: rgba(255,255,255,.75); padding: 1px 6px; border-radius: 4px; }
-.lh-sub { margin-bottom: 2px; }
+.viewport .overlay.br.hint-3d { bottom: 84px; right: 10px; /* above the axis gizmo */ font-size: 10px; background: rgba(255,255,255,.75); padding: 1px 6px; border-radius: 4px; }
 .bar-analysis-row details.rail-opts .menu-pop { bottom: auto; top: 100%; left: auto; right: 0; } /* RC5 6.4: under the top row */

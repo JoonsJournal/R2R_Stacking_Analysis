@@ -26,11 +26,13 @@ export function FpAll({ detail }: { detail: BarDetail }) {
   const [s, err, , retry] = useAsync(() => api.fpSeries(detail.uid, value), [detail.uid, value]);
   const [layout, setLayout] = useSessionState<'overlay' | 'split'>('bar', 'fpAll.layout', 'overlay');
   const box = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null); // the tool row and the legend: the charts take the rest (RC5 5.5)
+  const [headH, setHeadH] = useState(70);
   const [size, setSize] = useState({ w: 600, h: 420 });
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: Math.max(320, el.clientHeight) }));
+    const ro = new ResizeObserver(() => { setSize({ w: el.clientWidth, h: Math.max(320, el.clientHeight) }); if (head.current) setHeadH(Math.ceil(head.current.getBoundingClientRect().height)); });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -62,6 +64,7 @@ export function FpAll({ detail }: { detail: BarDetail }) {
   const w = Math.max(84, Math.floor((size.w - 8) / Math.max(1, cols.length))); // every camera in view when it fits
   return (
     <div className="fp-all" data-testid="fp-all" data-layout={layout} ref={box}>
+      <div ref={head}>
       <ChartTools name="fpall" value={{ cur: value, set: setValue }} tool={tool} setTool={setTool}
         onFullRange={() => onRange(null)} onValueFit={() => setFit((n) => n + 1)}>
         <span className="seg" role="group" aria-label="FP 전체 배치">
@@ -74,11 +77,12 @@ export function FpAll({ detail }: { detail: BarDetail }) {
         <button type="button" className="btn sm" onClick={() => { onRange(chosen); setChosen(null); }}>3D 범위로</button>
         <button type="button" className="btn sm" onClick={() => setChosen(null)}>해제</button></div>}
       <div className="small muted">{Lko(value === 'actual' ? 'value_corrected' : value === 'raw' ? 'value_measured' : 'value_rel')} · 주황 = X·MD, 파랑 = Y·CD · 실선 홀 / 점선 짝 · 가로 폭 {fmt(span, 1)} µm 공통</div>
+      </div>
       <div className="row" style={{ gap: 0, alignItems: 'flex-start' }}>
         {cols.map((c) => (
           <FpChart key={c.key} testid="fp-all-col" title={c.title} z={z} odd={odd} tracks={c.tracks} datum={null} limits={null}
             parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={null} dashEven
-            onPick={pick} onRange={onRange} width={w} height={size.h - 64} xSpan={span * 1.08 || undefined} onTitle={() => openFp(c.cam)}
+            onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span * 1.08 || undefined} onTitle={() => openFp(c.cam)}
             tool={tool} setTool={setTool} fit={fit} onOpenSpan={(a, b) => onRange([a, b])} span={chosen} onSpan={(a, b) => setChosen([a, b])} onClear={() => setChosen(null)}
             info={(i) => `${z[i]}층 · ${c.tracks.map((t) => `${t.label} ${fmt(t.v[i] ?? NaN, 2)}`).join(' · ')}`} />
         ))}
