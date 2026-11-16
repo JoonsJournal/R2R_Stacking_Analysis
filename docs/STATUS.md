@@ -16,7 +16,7 @@
 | 태그 전 수동 실행(릴리스 경로 전체) | 1회 43924184679 빨강: Windows pytest 1개 — 새 테스트 `test_windows_runs_on_the_selector_loop` 의 되돌린 뒤 확인이 Windows 러너에서 `"auto"` 를 기대(테스트 실수, `90e8083` 고침) · 2회 43925777164 전부 녹색(화면 조작 검사 실패 0) |
 | CI | 릴리스 https://github.com/JoonsJournal/R2R_Stacking_Analysis/actions/runs/43927350348 — 1회에 전부 녹색(화면 조작 검사: 400개 · 끊은 300개 · 실패 0 · health ok) |
 | 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.6.0-rc5 — 일반 6,334,672 B(544개) · offline 107,176,048 B(582개), `--check` OK, 한글 파일 이름 0, DB 비밀번호 값 0 |
-| **회사에서 받는 곳** | 브랜치 **`bundle/v0.6.0-rc5`**(`91d40bb`, orphan, 582개 중 580개가 offline 묶음과 바이트 동일 — 다른 것은 `.gitignore` 2개; 비밀 경로 0, pre-commit 비밀 검사는 압축 JS·테스트의 일부러 틀린 비밀번호 오탐이라 이 커밋만 `--no-verify`) → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.6.0-rc5.zip (받아서 비교: 107,265,025 B, 582개, 580 바이트 동일 + `.gitignore` 2, VERSION v0.6.0-rc5, wheels 38, 한글 이름 0) |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.6.0-rc5`**(`91d40bb`, orphan, 582개 중 580개가 offline 묶음과 바이트 동일 — 다른 것은 `.gitignore` 2개; 비밀 경로 0, pre-commit 비밀 검사는 압축 JS·테스트의 일부러 틀린 비밀번호 오탐이라 이 커밋만 `--no-verify`) → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.6.0-rc5.zip (받아서 비교: 107,265,025 B, 582개, 580 바이트 동일 + `.gitignore` 2, VERSION v0.6.0-rc5, wheels 38, 한글 이름 0, 최상위 폴더 이름을 바꿔 다시 묶은 뒤 `--check` OK) |
 | 처음 열 때 | 재계산 없음: rc4 코드로 만든 데이터셋을 rc5 로 열기 1.36 초, dataset.json 그대로 |
 | 알아 둘 것 | `run.bat` 줄 끝이 rc4 부터 LF(`.gitattributes` 는 CRLF 요구). 회사 rc4·CI Windows 스모크 정상 — 다음 rc 에서 CRLF + 검사(BACKLOG 2.2) |
 
@@ -39,26 +39,37 @@
 | 9 화면 전체 점검 | `b752a9b` `ec76e92` | 실제 Chrome(1920·1366 × seed·하루치 × ⌘·Ctrl): RC5_UI_REVIEW 고친 것 17 · 제안 2 · 손으로 확인할 것 5, ANALYSIS_STATS_LAYOUT, RC5_AUDIT 고친 뒤 열. rc4 데이터셋 rc5 로 열기 1.36 s · 재계산 없음 · 전체 검사 녹색(pytest 600 · e2e 372 · DB 없이 458), CI 43922742729 녹색 |
 | 릴리스 준비 | (문서) | R2R_PERF=1 성능 + 같은 값 대조(test_perf_scale · test_consistency · test_parity) `ec76e92` 에서 50 통과 · 1 건너뜀(시드에 해당 조건 없음), 8분 15초. rc4 데이터셋(rc4 코드로 만든 e1b975c969)을 rc5 로 열기 1.36 초 · dataset.json 그대로 · 재계산 0. CHANGELOG rc5 |
 
-## 다음에 이어서 (2026-11-15 기준)
+## 다음에 이어서 (2026-11-17 기준)
 
 **지금 상태**
-- `feat/v0.6` = `f4c13e9`, 평소 CI 녹색, 작업 폴더 깨끗함.
-- 추적되지 않은 `docs/indicators/*.docx`·`figures_png/`·`~$…` 는 사용자 파일이다. 건드리지도, 커밋하지도 않는다.
-- main 은 v0.5.0 그대로다(병합 금지).
-- 기능 동결은 계속된다. rc5 에서는 확인 수정·버그·문서·점검만 한다.
+- v0.6.0-rc5 릴리스가 끝났다. 다시 릴리스하지 않는다. 태그 `v0.6.0-rc5` = `90e8083`, `bundle/v0.6.0-rc5` = `91d40bb`, 프리릴리스 첨부 2개 — 모두 건드리지 않는다.
+- `feat/v0.6` = 원격과 같음. 마지막 평소 CI 43929173302 녹색. 작업 폴더 깨끗함.
+- 추적되지 않은 `docs/*.docx`·`docs/indicators/*.docx`·`figures_png/`·`~$…` 는 사용자 파일이다. 건드리지도, 커밋하지도 않는다.
+- main 은 v0.5.0 그대로다(병합 금지). 기존 bundle 브랜치(rc1~rc5)는 건드리지 않는다.
+- 꺼 둔 것: 개발 서버(8010/8011), 측정 서버(18110/18111), caffeinate, 임시 worktree·검사용 사본. Docker 도 꺼져 있다.
+- rc5 의 결정·기록: docs/RC5_PLAN.md(기준), docs/RC5_AUDIT.md(조사·고친 뒤·Windows 검사), docs/RC5_UI_REVIEW.md(고친 것 17 · 제안 2 · 손으로 확인할 것 5), docs/ANALYSIS_STATS_LAYOUT.md.
 
 **다음 할 일**
-1. 사용자의 일요일 화면 확인에서 나온 수정을 **rc5** 로 낸다.
-   - 한 주제에 한 커밋, 전체 검사 → 커밋 → push → CI 녹색 → 한 줄 보고.
-   - 수식이 바뀌면 D2 와 부록 D 에 적는다.
-2. rc5 후보로 이미 적어 둔 것:
-   - BACKLOG 2.2 의 일시정지 DB 테스트 간헐 실패. DB 작업 8번 중 2번 실패했고, 대책 4가지가 적혀 있다.
-   - 아래 "v0.6.0-rc4 진행" 표 밑의 "남은 것" 두 줄: 하루치 재계산 51.7 s, 로드 중 최대 응답.
-3. 회사 확인(11/16 월)의 결과는 OPERATIONS_CHECK 10절 양식으로 받는다.
+1. 회사 rc5 확인 결과를 OPERATIONS_CHECK **11절** 양식으로 받는다. 특히 볼 것:
+   - 9번: 서버 터미널에 `WinError 10054`·"Exception in callback" 이 더 뜨지 않는지, 화면을 빠르게 넘긴 뒤에도 화면이 계속 열리는지(selector 루프). 이 소음 줄 자체는 CI 에서 재현하지 못했다.
+   - 손으로 확인할 것 H1~H5(Ctrl+휠이 브라우저 전체 확대를 막는지, 트랙패드, 관성 스크롤, Windows 키보드, 휠 버튼 끌기).
+   - 10번: rc4 데이터셋이 재계산 없이 열리는지(집에서는 1.36 초).
+2. rc6 후보(결과를 받은 뒤 사용자가 정한다):
+   - `run.bat` 줄 끝 LF → CRLF, `make_bundle --check`·테스트에 ".bat 은 CRLF" 검사(BACKLOG 2.2). rc4 부터 LF 지만 회사 rc4·CI Windows 스모크는 정상.
+   - RC5_UI_REVIEW 제안 P1(④ 프로파일 머리 줄 1366 폭 잘림 — 3D 맞춤과 함께), P2(② 격자 [맞춤] 이 1366 에서 작음 — 배치 결정은 사용자).
+   - 아래 "v0.6.0-rc4 진행" 표 밑의 "남은 것" 두 줄(하루치 재계산 시간, 로드 중 최대 응답).
+3. 계산·엔진 키를 바꾸지 않는 한 `backend/barshape/` 는 rc4·rc5 와 바이트 동일하게 둔다(`test_engine_key_is_rc4`). 화면 이름은 `backend/app/labels_ui.json` 에 넣는다.
 
-**릴리스 절차** (rc4 에서 한 그대로)
+**Windows 에서 알아 둘 것 (rc5 묶음 7)**
+- Windows 의 asyncio Proactor 루프는 받기(accept) 전에 끊긴 연결에 `[WinError 64]` 를 낸 뒤 듣는 소켓을 닫는다 → 서버가 살아 있는데 모든 연결 거부. rc5 는 Windows 에서 세 서버 모두 `uvicorn.run(loop=quiet.LOOP)` = `app.quiet:selector_loop`.
+- 릴리스 CI Windows 스모크의 "화면 조작 검사"(`scripts/win_noise_check.py`, 요청 400 · 끊은 300)가 이것을 지킨다. 서버 쪽 루프·소켓 코드를 바꾸면 태그 전에 `gh workflow run ci.yml --ref feat/v0.6`(릴리스 경로 전체)로 먼저 돌린다.
+- 같은 브랜치의 새 실행이 이전 실행을 취소한다(concurrency). 수동 실행 직후의 push CI 는 "cancelled" 로 보인다.
+
+**릴리스 절차** (rc4·rc5 에서 한 그대로)
 1. 전체 검사: pytest(DB 포함) · ruff · vitest · tsc · lint · build · e2e.
 2. CHANGELOG 의 그 버전 절을 쓰고 커밋한다. 평소 CI 가 녹색인지 확인한다.
+   - R2R_PERF=1 성능과 같은 값 대조: `R2R_PERF=1 uv run pytest tests/test_perf_scale.py tests/test_consistency.py tests/test_parity.py`(DB 필요, 약 8분).
+   - 태그 전에 `gh workflow run ci.yml --ref feat/v0.6` 으로 릴리스 경로 전체를 한 번 녹색으로 — 릴리스 CI 에서 처음 도는 단계가 없게.
 3. `git tag -a v0.6.0-rcN -m …` 로 태그를 **한 번** 만들고 `git push origin --tags`.
    - 릴리스 CI 를 확인한다(Windows pytest·스모크·묶음·게이트).
    - 실패해도 태그는 다시 만들지 않는다. 원인을 보고, 시간·타이밍 문제면 `gh run rerun <id> --failed`.
@@ -70,12 +81,12 @@
    - 그다음에 CHANGELOG 의 그 절을 붙인다.
 6. bundle 브랜치를 만든다.
    - offline zip 을 풀어 orphan 브랜치 `bundle/<tag>` 를 만든다(git worktree, scratchpad 에서).
-   - `.gitignore` 2개를 고쳐 `frontend/dist`·`wheels` 를 남긴다.
+   - `.gitignore` 2개는 이전 bundle 브랜치의 것을 가져와 첫 줄의 버전만 바꾼다(`git show bundle/<이전>:.gitignore`, `frontend/.gitignore`) — `frontend/dist`·`wheels` 가 남는다.
    - zip 과 바이트 비교한다. 다른 것은 `.gitignore` 2개뿐이어야 한다.
    - 비밀 검사: docker/.env 의 비밀번호 값을 담은 파일이 0개, 비밀 경로가 0개(값은 출력하지 않는다).
    - pre-commit 은 압축 JS 와 테스트 표기를 오탐하므로 **이 커밋만** `--no-verify` 로 넣고 push 한다.
 7. Download ZIP 을 확인한다.
-   - `gh api repos/…/zipball/bundle/<tag>` 로 받아 offline 묶음과 비교한다.
+   - 저장소가 비공개라 브라우저 주소를 curl 로 받으면 "Not Found" 다. `gh api repos/…/zipball/bundle/<tag>` 로 받아 offline 묶음과 비교한다.
    - `--check` 는 최상위 폴더를 `R2R_Stacking_Analysis` 로 바꿔 다시 묶은 뒤에 돌린다.
 8. STATUS 에 릴리스 표를 만들고, 메모리를 갱신하고, 서버와 Docker 를 정리한다.
 
@@ -84,7 +95,8 @@
   - 다시 켜기: `docker start r2r-mssql r2r-mssql19`. 2022 는 11433, 2019 는 11434 포트다.
   - 2019 로 테스트할 때는 `R2R_TEST_MSSQL_PORT=11434` 를 준다.
 - 비밀번호는 docker/.env 에서 실행할 때만 읽는다. 어떤 파일에도 쓰지 않는다.
-- 설치 점검용 스크립트(walk.mjs 등)는 지난 세션의 scratchpad 에만 있었다. 필요하면 다시 만든다.
+- 검사 보조 스크립트(전체 검사 대기열 check_queue.sh, push 대기열 push_queue.sh, 실제 Chrome 화면 순회 ui/tour.mjs, 설치 점검 walk.mjs)는 세션 scratchpad 에만 있었다. 필요하면 다시 만든다.
+  - 전체 검사는 원본 폴더가 아니라 별도 worktree 에서(docker/.env·docker/tls 는 복사하지 말고 심볼릭 링크), e2e 와 R2R_PERF 측정은 동시에 돌리지 않는다.
   - 순서는 이 문서의 rc4 릴리스 표 "처음 열 때"와 OPERATIONS_CHECK 10절에 있다.
 
 ## v0.6.0-rc4 릴리스 (2026-11-15)
