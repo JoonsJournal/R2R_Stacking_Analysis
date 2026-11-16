@@ -1,8 +1,9 @@
 // ③ 품질 사슬 (PLAN H9): one roll's bars in the matrix order (bar 1 on the left, as the matrix) in three rows that
 // line up — the final grade, the margin each cause group used at the bar's cause layer (stacked, %p; the dashed
 // lines are where a bar falls to B (100 − A limit) and to C (100 − B limit)), and a shape index (default: the roll's
-// main factor's index) — with the rule-based conclusion. A bar opens ④. The numbers: GET …/quality-chain (the bar
-// table = the ④ cause panel).
+// main factor's index) — with the rule-based conclusion. A bar opens ④. RC5 4: the bars on the common bar axis of the
+// analysis tabs (the panel's full width, a bar at the same x as on the FP run chart). The numbers: GET …/quality-chain
+// (the bar table = the ④ cause panel).
 import { useSessionState } from '../../lib/viewState';
 import { api, type QualityChain as Chain } from '../../api';
 import { useAsync } from '../../hooks';
@@ -13,22 +14,27 @@ import { useAppNav } from '../../lib/nav';
 import { CAUSE_COLORS } from '../../lib/palette';
 import { FragmentLine } from '../../components/FragmentLine';
 import { LoadState } from '../../components/LoadState';
+import { BarAxisHead } from '../../components/BarAxisHead';
+import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
+import { useRollAxis } from '../../lib/useRollAxis';
+import { useUI } from '../../store';
 
 const GROUPS = ['group_trend', 'group_jitter', 'group_datum'];
 // fix 22: the names from the one dictionary (ko (en))
 // (a function: the dictionary comes with GET /settings, after this module loads)
 const METRICS = (): [string, string][] => [['', `${L('main_factor')} 의 지수 (자동)`], ['Tilt', L('tilt')], ['Bow', L('bow')], ['Zigzag', L('zigzag')], ['Scale', L('scale_profile')],
   ['Twist', L('twist')], ['Envelope', L('envelope_index')], ['Overlap', L('overlap_loss')], ['BSI', L('bsi')]];
-const LABEL_W = 96, GRADE_H = 16, CONS_H = 90, IDX_H = 60, PAD = 6;
+const LABEL_W = AXIS_L, GRADE_H = 16, CONS_H = 90, IDX_H = 60, PAD = 6;
 
 export function QualityChainTab({ eq, product, rolls }: { eq: string; product: string; rolls: string[] }) {
   const [roll, setRoll] = useSessionState<string | null>('roll', 'chain.roll', null); // S2: kept in this browser tab
   const [metric, setMetric] = useSessionState('roll', 'chain.metric', '');
   const cur = roll && rolls.includes(roll) ? roll : rolls[0] ?? null;
   const [ch, err, , retry] = useAsync(() => (cur ? api.qualityChain(eq, cur, product, metric || null) : Promise.resolve(null)), [eq, product, cur, metric]);
+  const { axis, box } = useRollAxis(eq, product, rolls);
   if (!cur) return <div className="empty small">표시 중 롤이 없습니다</div>;
   return (
-    <div data-testid="quality-chain">
+    <div data-testid="quality-chain" ref={box}>
       <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
         <label htmlFor="qc-roll" className="muted">롤</label>
         <select id="qc-roll" className="select sm" value={cur} onChange={(e) => setRoll(e.target.value)}>
@@ -40,17 +46,17 @@ export function QualityChainTab({ eq, product, rolls }: { eq: string; product: s
         </select>
         {GROUPS.map((g) => <span key={g} className="row" style={{ gap: 3 }}><i className="sw" style={{ background: CAUSE_COLORS[g] }} />{L(g)}</span>)}
       </div>
-      {!ch ? <LoadState err={err} onRetry={retry} compact /> : <ChainSvg ch={ch} />}
+      {!ch || !axis ? <LoadState err={err} onRetry={retry} compact /> : <ChainSvg ch={ch} axis={axis} />}
     </div>
   );
 }
 
-function ChainSvg({ ch }: { ch: Chain }) {
+function ChainSvg({ ch, axis }: { ch: Chain; axis: BarAxis }) {
   const nav = useAppNav();
+  const hover = useUI((s) => s.rollHover);
   const n = ch.bars.length;
-  const W = Math.max(480, Math.min(1400, n * 22 + LABEL_W + 10));
-  const cw = (W - LABEL_W - 4) / Math.max(1, n);
-  const x = (pos: number) => LABEL_W + (pos - 1) * cw; // fix 18: bar 1 on the left, as the matrix (roll 1.2)
+  const W = LABEL_W + axis.plotW + AXIS_R; // RC5 4 (#12): the panel's full width, the common axis
+  const slot = (uid: string) => { const s = axis.slot(uid); return s && s[1] > 0 && s[0] < axis.plotW ? [LABEL_W + Math.max(0, s[0]), LABEL_W + Math.min(axis.plotW, s[1])] : null; }
   const used = ch.bars.map((b) => GROUPS.reduce((s, g) => s + Math.max(0, b.groups[g] ?? 0), 0));
   const lines = ch.bars.flatMap((b) => [b.limit_a, b.limit_b].filter((v): v is number => v != null).map((v) => 100 - v));
   const cmax = Math.max(5, ...used, ...lines) * 1.08;
@@ -66,7 +72,9 @@ function ChainSvg({ ch }: { ch: Chain }) {
         const b = l.bar_pos != null ? ch.bars.find((x) => x.pos === l.bar_pos) : null;
         if (b) nav(barHref(b.uid));
       }} /> : <div className="cause-line" data-testid="chain-conclusion">{ch.conclusion}</div>}
-      <svg width={W} height={H} role="img" aria-label="품질 사슬 — 등급, 갈래별 마진 소모, 형상 지수" data-testid="chain-svg" data-n={n}>
+      <BarAxisHead axis={axis} testid="chain-head" />
+      <svg width={W} height={H} role="img" aria-label="품질 사슬 — 등급, 갈래별 마진 소모, 형상 지수" data-testid="chain-svg" data-n={n} style={{ display: 'block' }}
+        data-bar-x={JSON.stringify(ch.bars.map((b) => [b.uid, slot(b.uid)?.[0] ?? null]).filter((x) => x[1] != null).map(([u, x]) => [u, Math.round((x as number) * 10) / 10]))}>
         <text x={0} y={y1 + 12} fontSize={10}>최종 등급</text>
         <text x={0} y={y2 + 12} fontSize={10}>마진 소모 (%p)</text>
         <text x={0} y={y2 + 24} fontSize={9} fill="var(--muted)">원인 층 기준</text>
@@ -77,10 +85,13 @@ function ChainSvg({ ch }: { ch: Chain }) {
         {lb != null && <><line x1={LABEL_W} x2={W} y1={cy(100 - lb)} y2={cy(100 - lb)} stroke={gradeColor('C')} strokeDasharray="4 3" data-testid="chain-line-c" />
           <text x={LABEL_W - 4} y={cy(100 - lb) + 3} fontSize={9} textAnchor="end" fill="var(--muted)">→C</text></>}
         {ch.bars.map((b, i) => {
-          const x0 = x(b.pos) + 1, w = Math.max(1, cw - 2);
+          const sl = slot(b.uid);
+          if (!sl) return null;
+          const x0 = sl[0] + 1, w = Math.max(1, sl[1] - sl[0] - 2), cw = sl[1] - sl[0];
           let acc = 0;
           return (
-            <g key={b.uid} data-testid="chain-bar" data-pos={b.pos} data-grade={b.final_grade ?? ''} style={{ cursor: 'pointer' }} onClick={() => nav(barHref(b.uid))}>
+            <g key={b.uid} data-testid="chain-bar" data-pos={b.pos} data-uid={b.uid} data-grade={b.final_grade ?? ''} style={{ cursor: 'pointer' }} onClick={() => nav(barHref(b.uid))}
+              onMouseEnter={() => useUI.getState().set({ rollHover: b.uid })} onMouseLeave={() => useUI.getState().set({ rollHover: null })}>
               <title>{`${b.label} · 최종 등급 ${b.final_grade ?? '없음'} · 최종 MARGIN ${fmt(b.final_margin, 1)} %\n${GROUPS.map((g) => `${L(g)} ${fmt(b.groups[g] ?? null, 1)} %p`).join('\n')}${b.main_factor ? `\n주 요인 ${L(b.main_factor)}` : ''}\n${ch.metric_label} ${fmt(b.value, 2)} ${ch.unit}`}</title>
               <rect x={x0} y={y1} width={w} height={GRADE_H} fill={gradeColor((b.final_grade ?? null) as 'A' | null)} />
               {GROUPS.map((g) => {
@@ -99,6 +110,7 @@ function ChainSvg({ ch }: { ch: Chain }) {
           );
         })}
         <line x1={LABEL_W} x2={W} y1={y3 + IDX_H / 2} y2={y3 + IDX_H / 2} stroke="var(--line)" />
+        {(() => { const sl = hover ? slot(hover) : null; return sl ? <line data-testid="chain-hover" x1={(sl[0] + sl[1]) / 2} x2={(sl[0] + sl[1]) / 2} y1={0} y2={H} stroke="#1C1F24" strokeWidth={1} /> : null; })()}
       </svg>
       <div className="small muted">← bar 1 (먼저 쌓은 bar) · 나중에 쌓은 bar → (매트릭스와 같은 순서) · 막대를 누르면 ④ Bar 보기</div>
     </>

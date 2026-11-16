@@ -31,6 +31,7 @@ import PeriodFilter from './roll/PeriodFilter';
 import { PickSections } from './roll/PickSections';
 import { RollFpRun } from './roll/RollFpRun';
 import { RollDatum } from './roll/RollDatum';
+import { AxisControls } from '../components/BarAxisHead';
 import { GapInput, OverridePanel, ProgressOverlay, RollBadge } from './roll/RollControl';
 import { demoMatrix } from './roll/demo';
 import { pickCell, saveCell } from '../lib/qualityCut';
@@ -388,6 +389,7 @@ export default function RollView() {
                   <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`tab-${k}`}
                     onClick={() => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k }); }}>{l}</button>
                 ))}
+                {['fprun', 'datum', 'layers', 'chain'].includes(tab) && <span style={{ marginLeft: 'auto' }}><AxisControls axis={null} /></span>}
               </div>
               {tab === 'fprun' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} focus={fpFocus}
                   onToDatum={() => { store('roll.tab', 'datum'); setParam({ tab: 'datum' }); }} />

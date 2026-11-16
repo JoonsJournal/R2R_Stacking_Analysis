@@ -91,6 +91,9 @@ interface UIState {
   dbSite: string | null; // the DB site chosen in ① (status bar follows it)
   rollPick: { dataset: string | null; items: PickItem[] } | null; // the rolls picked in ② (lib/pick.ts)
   equipOrder: { dataset: string | null; list: string[] } | null; // ②'s equipment order (search · sort) for ③ ◀ ▶
+  rollAxisMode: 'layers' | 'equal'; // RC5 4 ③ analysis tabs: a bar's width ∝ its layers | the same (this browser)
+  rollZoom: [number, number] | null; // RC5 4 the bars shown (axis units, bar i = [i, i+1)), shared by the tabs
+  rollHover: string | null; // RC5 4 the bar under the mouse on any tab (its line on every tab)
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
   bumpDataset: () => void;
@@ -167,6 +170,9 @@ export const useUI = create<UIState>((set) => ({
   dbSite: null,
   rollPick: null,
   equipOrder: null,
+  rollAxisMode: stored('ui.rollAxisMode') === 'equal' ? 'equal' : 'layers',
+  rollZoom: null,
+  rollHover: null,
   set: (p) => set(p),
   bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
   notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),

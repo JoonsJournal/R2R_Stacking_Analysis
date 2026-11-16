@@ -428,14 +428,15 @@ table.cam-tbl .dim { color: var(--muted); }
 
 /* ③ 롤 FP 연속 차트 (rc4 roll 2) */
 .fprun { display: flex; flex-direction: column; gap: 6px; }
-.fprun-chart { display: grid; grid-template-columns: 64px 1fr; align-items: start; border-top: 1px solid var(--border); }
+.fprun-chart { display: grid; grid-template-columns: 96px 1fr; /* RC5 4 the common axis' name column (AXIS_L) */ align-items: start; border-top: 1px solid var(--border); }
 .fprun-label { padding: 4px 4px 0 0; line-height: 1.25; }
 .fprun-label .muted { display: block; font-size: 10px; }
 /* fix 10: a camera chip on = filled, off = outline only */
 .chip.cam-chip { border: 1px solid var(--border); background: transparent; color: var(--muted); }
 .chip.cam-chip.on { background: var(--accent, #2F6FDE); border-color: var(--accent, #2F6FDE); color: #fff; }
 .fprun-rowname { position: absolute; right: 6px; font-size: 10px; color: var(--muted, #5B6470); }
-.fprun-head { margin-left: 64px; display: block; }
+.fprun-head, .fprun-band { margin-left: 96px; display: block; } /* RC5 4: the band on the chart's axis (was 64 px left, #10) */
+.axis-head canvas { display: block; }
 .fprun-balloon, .fprun-card { position: absolute; z-index: 5; margin-left: 64px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;
   background: var(--panel); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); border-radius: 6px; }
 
@@ -506,3 +507,4 @@ details.chart-show .menu-pop { position: absolute; top: 100%; left: 0; z-index: 
 .chart-help td { padding: 2px 6px; vertical-align: top; }
 .chart-sel { gap: 6px; align-items: center; }
 a.btn { display: inline-flex; align-items: center; }
+.lh-sub { margin-bottom: 2px; }

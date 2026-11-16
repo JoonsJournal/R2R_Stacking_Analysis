@@ -12,6 +12,7 @@
 // The numbers: GET /equipments/{eq}/fp-run (only these rolls are read).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type FpRun, type FpRunCams, type FpRunSeries } from '../../api';
+import { BarAxisHead } from '../../components/BarAxisHead';
 import { ChartHint, ChartTools } from '../../components/ChartTools';
 import { CorrNote } from '../bar/FpWindow';
 import { LoadState } from '../../components/LoadState';
@@ -22,6 +23,8 @@ import { useAppNav } from '../../lib/nav';
 import { interaction, keyName, type Tool } from '../../lib/interaction';
 import { Lko, Ltip } from '../../lib/labels';
 import { type DragShown, useChartNav } from '../../lib/useChartNav';
+import { AXIS_L, AXIS_R, makeAxis } from '../../lib/barAxis';
+import { useRollAxis } from '../../lib/useRollAxis';
 import { useSessionState } from '../../lib/viewState';
 import { useUI } from '../../store';
 
@@ -37,8 +40,7 @@ const ROW_H = 18; // R10: one per-bar summary row (slope · Datum · spread)
 const SUM_ROWS = 3;
 const SUM_H = ROW_H * SUM_ROWS;
 const SUM_NAMES = ['기울기', 'Datum', '흔들림']; // the per-bar summary rows, in their order
-const LABEL_W = 66; // the chart label column (64 px) + border
-const MIN_COLS = 20; // the narrowest zoom (columns)
+const MIN_BARS = 0.2; // the narrowest zoom (bars, on the common axis)
 
 interface Sel { a: number; b: number } // columns [a, b)
 
@@ -59,7 +61,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
   const [common, setCommon] = useSessionState('roll', 'fprun.common', true); // R3: one µm scale for every chart
   const [summary, setSummary] = useSessionState('roll', 'fprun.summary', true); // R10
   const [shown, setShown] = useSessionState<string[] | null>('roll', 'fprun.shown', null); // chart keys "FP1x" (null = all)
-  const [zoom, setZoom] = useSessionState<[number, number] | null>('roll', 'fprun.zoom', null);
+  const zoom = useUI((s) => s.rollZoom); // RC5 4: the bars shown (common axis units), shared with the other tabs
+  const setZoom = (r: [number, number] | null) => useUI.getState().set({ rollZoom: r });
   const [tool, setTool] = useSessionState<Tool>('roll', 'fprun.tool2', interaction().default_tool);
   const [maOn, setMaOn] = useSessionState('roll', 'fprun.maOn', true); // RC5 #6 the moving average drawn
   const [datumOn, setDatumOn] = useSessionState('roll', 'fprun.datumOn', true);
@@ -75,21 +78,24 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
   const [point, setPoint] = useState<{ col: number; cam: string } | null>(null); // a click: the chosen point (the state line)
   const [hoverCol, setHoverCol] = useState<number | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
-  const [W, setW] = useState(900);
-  const ro = useRef<ResizeObserver | null>(null);
-  const boxRef = useCallback((el: HTMLDivElement | null) => { // the box appears once the data is there
-    box.current = el;
-    ro.current?.disconnect();
-    if (!el) return;
-    ro.current = new ResizeObserver(() => setW(Math.max(400, Math.floor(el.clientWidth) - LABEL_W)));
-    ro.current.observe(el);
-  }, []);
-  useEffect(() => () => ro.current?.disconnect(), []);
+  const { axis, box: axisBox } = useRollAxis(eq, product, rolls); // RC5 4 the common bar axis (every analysis tab)
+  const boxRef = useCallback((el: HTMLDivElement | null) => { box.current = el; axisBox(el); }, [axisBox]);
+  const W = axis?.plotW ?? 900;
   // the whole run first (thinned to the width), a zoomed window again at full detail
   const [full] = useAsync(() => (rolls.length ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, max_points: W * 2, limits: lim }) : Promise.resolve(null)),
     [eq, product, rolls.join(','), value, ng, stitch, ma, W, lim]);
-  const [part] = useAsync(() => (zoom && full && zoom[1] - zoom[0] < full.x ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, max_points: W * 2, x0: zoom[0], x1: zoom[1], limits: lim }) : Promise.resolve(null)),
-    [eq, product, rolls.join(','), value, ng, stitch, ma, W, zoom?.[0], zoom?.[1], full?.x, lim]);
+  // the common axis' bars ↔ this run's columns (a bar left out here — NG hidden — has no columns)
+  const colOfU = (u: number, bars: FpRun['bars']): number | null => {
+    if (!axis || !bars.length) return null;
+    const n = axis.bars.length, i = Math.max(0, Math.min(n - 1, Math.floor(u))), f = Math.max(0, Math.min(1, u - i));
+    const at = new Map(bars.map((b) => [b.uid, b]));
+    for (let k = i; k < n; k++) { const b = at.get(axis.bars[k].uid); if (b) return Math.round(k === i ? b.i0 + f * (b.i1 - b.i0) : b.i0); }
+    for (let k = i - 1; k >= 0; k--) { const b = at.get(axis.bars[k].uid); if (b) return b.i1; }
+    return null;
+  };
+  const win = zoom && full ? [colOfU(zoom[0], full.bars), colOfU(zoom[1], full.bars)] : null;
+  const [part] = useAsync(() => (win && win[0] != null && win[1] != null && win[1] > win[0] && full ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, max_points: W * 2, x0: win[0], x1: win[1], limits: lim }) : Promise.resolve(null)),
+    [eq, product, rolls.join(','), value, ng, stitch, ma, W, win?.[0], win?.[1], full?.x, lim]);
   const [camData] = useAsync(() => (camOn && rolls.length ? api.fpRunCams(eq, { product, rolls, ng }) : Promise.resolve(null)), [eq, product, rolls.join(','), ng, camOn]);
   const d: FpRun | null = (zoom && part) ? part : full;
   const [x0, x1] = d ? d.window : [0, 1];
@@ -97,7 +103,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
   const charts = useMemo(() => (d ? d.series.filter((s) => !shown || shown.includes(keyOf(s))) : []), [d, shown]);
   const wide = window.innerWidth >= 1600; // R3 2열: a wide screen (re-read whenever the chart box resizes)
   const two = twoCol && wide;
-  const CW = two ? Math.floor((W + LABEL_W) / 2) - LABEL_W - 4 : W; // a chart's canvas width
+  const CW = two ? Math.floor((W + AXIS_L + AXIS_R) / 2) - AXIS_L - 4 : W; // a chart's canvas width
+  const ax = useMemo(() => (axis && two ? makeAxis(axis.bars, ui.rollAxisMode, CW, zoom) : axis), [axis, two, CW, ui.rollAxisMode, zoom]);
   // R14 실제 시각: a column at its time (within its bar from the bar's start to end), stops left as gaps
   const timeOf = useMemo(() => {
     if (!d) return null;
@@ -119,13 +126,20 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
     return { at, back };
   }, [d]);
   const timeAxis = xMode === 'time' && timeOf != null;
+  const uOfCol = (col: number) => {  // a column → common axis units (its bar's slot, the column's share of the bar)
+    if (!d || !ax) return 0;
+    let lo = 0, hi = d.bars.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (d.bars[m].i0 <= col) lo = m; else hi = m - 1; }
+    const b = d.bars[lo], k = ax.index.get(b?.uid ?? '');
+    return k == null ? 0 : k + Math.max(0, Math.min(1, (col - b.i0) / Math.max(1, b.i1 - b.i0)));
+  };
   const xs = (col: number) => {
-    if (!timeAxis) return ((col - x0) / Math.max(1, x1 - x0)) * CW; // column (joined axis) → px
-    const t0 = timeOf!.at(x0), t1 = timeOf!.at(x1);
+    if (!timeAxis) return ax ? ax.x(uOfCol(col)) : ((col - x0) / Math.max(1, x1 - x0)) * CW; // RC5 4: on the common axis
+    const t0 = timeOf!.at(x0), t1 = timeOf!.at(x1); // 실제 시각: this chart's own axis (the other tabs keep the common one)
     return ((timeOf!.at(col) - t0) / Math.max(1, t1 - t0)) * CW;
   };
   const colAt = (px: number) => {
-    if (!timeAxis) return Math.round(x0 + (px / CW) * (x1 - x0));
+    if (!timeAxis) { const c = ax && d ? colOfU(ax.u(px), d.bars) : null; return c ?? Math.round(x0 + (px / CW) * (x1 - x0)); }
     const t0 = timeOf!.at(x0), t1 = timeOf!.at(x1);
     return Math.round(timeOf!.back(t0 + (px / CW) * (t1 - t0)));
   };
@@ -157,25 +171,26 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
     if (!focus || !full || stitch !== '1-20' || full.layers !== '1-20' || applied.current === focus.nonce) return; // the 1~20층 answer, not the previous one
     const i = full.bars.findIndex((b) => b.uid === focus.uid);
     if (i < 0) return;
+    const k = axis?.index.get(focus.uid);
+    if (k == null || !axis) return; // (the common axis not there yet: again when it is)
     applied.current = focus.nonce;
-    const a = full.bars[Math.max(0, i - 2)].i0, b = full.bars[Math.min(full.bars.length - 1, i + 2)].i1;
-    setZoom(b - a < full.x ? [a, b] : null);
+    const a = Math.max(0, k - 2), b = Math.min(axis.bars.length, k + 3);
+    setZoom(b - a < axis.bars.length ? [a, b] : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.nonce, full, stitch]);
+  }, [focus?.nonce, full, stitch, axis]);
   useEffect(() => { if (autoFit) setFit((n) => n + 1); }, [autoFit, zoom?.[0], zoom?.[1], stitch]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {  // R11 a bar picked in the matrix: a zoomed chart moves to it
-    if (!zoom || !full || !selUid) return;
-    const b = full.bars.find((x) => x.uid === selUid);
-    if (!b || (b.i0 >= zoom[0] && b.i1 <= zoom[1])) return;
-    const w = zoom[1] - zoom[0];
-    setZoom([Math.max(0, Math.min(full.x - w, b.i0)), Math.min(full.x, Math.max(0, Math.min(full.x - w, b.i0)) + w)]);
+    const k = selUid ? axis?.index.get(selUid) : undefined;
+    if (!zoom || !axis || k == null || (k >= zoom[0] && k + 1 <= zoom[1])) return;
+    const w = zoom[1] - zoom[0], a = Math.max(0, Math.min(axis.bars.length - w, k));
+    setZoom([a, a + w]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selUid, full]);
+  }, [selUid, axis?.bars]);
   const step = (dir: -1 | 1) => {  // ← → a bar: the zoomed window moves a bar, else the chosen point goes to the next bar
     if (!d) return;
-    if (zoom) {
-      const b = barOf(Math.round((zoom[0] + zoom[1]) / 2)), nb = d.bars[b + dir];
-      if (nb) { const w = zoom[1] - zoom[0]; setZoom([Math.max(0, Math.min(d.x - w, nb.i0)), Math.max(0, Math.min(d.x - w, nb.i0)) + w]); }
+    if (zoom && axis) {
+      const w = zoom[1] - zoom[0], a = Math.max(0, Math.min(axis.bars.length - w, zoom[0] + dir));
+      setZoom([a, a + w]);
       return;
     }
     const b = point ? barOf(point.col) : dir > 0 ? -1 : d.bars.length, nb = d.bars[b + dir];
@@ -221,10 +236,10 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
   );
   const pointInfo = point ? colInfo(point.col) : null;
   const pointBar = pointInfo ? d.bars[pointInfo.bar] : null;
-  const nav2 = { full: [0, full?.x ?? d.x] as [number, number], zoom, tool,
-    setZoom: (r: [number, number] | null) => setZoom(r ? [Math.round(r[0]), Math.round(r[1])] : null), // whole columns (the API)
-    setTool, colAt, onStep: step,
+  const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
+    uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step,
     onPoint: choose, onOpen: openAt, onSpan: (a: number, b: number) => setSel({ a, b: b + 1 }), onOpenSpan: (a: number, b: number) => openSpan(a, b + 1),
+    onHover: (col: number | null) => { setHoverCol(col); const ci = col == null ? null : colInfo(col); useUI.getState().set({ rollHover: ci ? d.bars[ci.bar]?.uid ?? null : null }); },
     onClear: () => { setSel(null); setPoint(null); }, fit };
   return (
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
@@ -272,13 +287,15 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
         {(() => {
           const chart = (c: FpRunSeries) => (
             <Chart key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span : null} parity={ui.parity} limits={lim} cams={camOn ? camData ?? null : null}
-              hoverCol={hoverCol} setHoverCol={setHoverCol} sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
+              hoverCol={hoverCol} sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
           );
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis
             <Chart key={`comp-${cp.key}`} s={{ cam: cp.key, axis: 'x', v: cp.v, lo: cp.lo, hi: cp.hi, ma: cp.ma, datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
-              xs={xs} common={null} parity={ui.parity} hoverCol={hoverCol} setHoverCol={setHoverCol} sel={sel} summary={false} maOn={maOn} datumOn={false}
+              xs={xs} common={null} parity={ui.parity} hoverCol={hoverCol} sel={sel} summary={false} maOn={maOn} datumOn={false}
               pointCol={point?.col ?? null} nav={nav2} />)) : null;
-          const top = <><Head d={d} W={CW} xs={xs} selUid={selUid ?? null} />{band && <GradeBand d={d} W={CW} xs={xs} />}</>;
+          const pauses = Object.fromEntries(d.bars.map((b) => [b.uid, b.gap_before_min]));
+          const top = <>{ax && !timeAxis ? <BarAxisHead axis={ax} pauses={pauses} selUid={selUid ?? null} testid="fprun-head" /> : <Head d={d} W={CW} xs={xs} selUid={selUid ?? null} />}
+            {band && <GradeBand d={d} W={CW} xs={xs} />}</>;
           if (!two) return <>{top}{charts.map(chart)}{compRows}</>;
           const cams = charts.map((c) => c.cam).filter((c, i, a) => a.indexOf(c) === i);
           return (  // 2열: X left, Y right, a camera per line
@@ -308,10 +325,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum 
   );
 }
 
-interface ChartNav {
+interface ChartNav {  // (units: the common bar axis — u; the chart's columns through colOfU)
   full: [number, number]; zoom: [number, number] | null; setZoom: (r: [number, number] | null) => void; tool: Tool; setTool: (t: Tool) => void;
-  colAt: (px: number) => number; onStep: (dir: -1 | 1) => void; onPoint: (col: number, cam: string) => void; onOpen: (col: number, cam?: string) => void;
-  onSpan: (a: number, b: number) => void; onOpenSpan: (a: number, b: number) => void; onClear: () => void; fit: number;
+  uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number;
+  onStep: (dir: -1 | 1) => void; onPoint: (col: number, cam: string) => void; onOpen: (col: number, cam?: string) => void;
+  onSpan: (a: number, b: number) => void; onOpenSpan: (a: number, b: number) => void; onClear: () => void; onHover: (col: number | null) => void; fit: number;
 }
 
 function info(d: FpRun, col: number, colInfo: (c: number) => { bar: number; layer: number; odd: boolean } | null) {
@@ -370,25 +388,29 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     title="층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)" />;
 }
 
-function Chart({ s, d, W, H, xs, common, parity, hoverCol, setHoverCol, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title }: {
+function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title }: {
   limits?: boolean; cams?: FpRunCams | null; title?: string;
   s: FpRunSeries; d: FpRun; W: number; H: number; xs: (c: number) => number; common: number | null;
-  parity: string; hoverCol: number | null; setHoverCol: (c: number | null) => void; sel: Sel | null; summary: boolean;
+  parity: string; hoverCol: number | null; sel: Sel | null; summary: boolean;
   maOn: boolean; datumOn: boolean; pointCol: number | null; nav: ChartNav;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLDivElement>(null);
   const [yz, setYz] = useState(1); // the value zoom of this chart (zoom key + wheel over its label)
+  const [drag, setDragCols] = useState<DragShown | null>(null);
   useEffect(() => { setYz(1); }, [nav.fit]); // [값 맞춤] (and the automatic fit when the shown span changes)
-  const colAtClient = (cx: number) => nav.colAt(cx - (ref.current?.getBoundingClientRect().left ?? 0));
-  const { ref: navRef, drag } = useChartNav({
-    axis: 'x', full: nav.full, range: nav.zoom, setRange: nav.setZoom, unitAt: (cx) => colAtClient(cx), minSpan: MIN_COLS,
+  const px = (cx: number) => cx - (ref.current?.getBoundingClientRect().left ?? 0);
+  const colAtClient = (cx: number) => nav.colAt(px(cx));
+  const { ref: navRef, drag: dragU } = useChartNav({
+    axis: 'x', full: nav.full, range: nav.zoom, setRange: nav.setZoom, unitAt: (cx) => nav.uAt(px(cx)), minSpan: MIN_BARS,
     tool: nav.tool, setTool: nav.setTool, name: 'fprun',
-    onPoint: (c) => nav.onPoint(c, s.cam), onOpen: (c) => nav.onOpen(c, title ? undefined : s.cam), onSpan: nav.onSpan, onOpenSpan: nav.onOpenSpan,
+    onPoint: (u) => nav.onPoint(nav.colOfU(u), s.cam), onOpen: (u) => nav.onOpen(nav.colOfU(u), title ? undefined : s.cam),
+    onSpan: (a, b) => nav.onSpan(nav.colOfU(a), nav.colOfU(b)), onOpenSpan: (a, b) => nav.onOpenSpan(nav.colOfU(a), nav.colOfU(b)),
     onStep: nav.onStep, onClear: nav.onClear,
     valueZone: (t) => !!label.current && t instanceof Node && label.current.contains(t),
     onValueZoom: (f) => setYz((z) => Math.max(0.05, Math.min(20, z * f))),
   });
+  useEffect(() => { setDragCols(dragU ? { ...dragU, a: nav.colOfU(dragU.a), b: nav.colOfU(dragU.b) } : null); }, [dragU?.a, dragU?.b, dragU?.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const x0 = d.window[0];
   const step = d.step;
   const n = (s.v ?? s.lo ?? []).length;
@@ -546,8 +568,9 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, setHoverCol, sel, sum
         style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
       <canvas ref={ref} style={{ cursor: nav.tool === 'pan' ? 'grab' : nav.tool === 'zoom' ? 'zoom-in' : 'crosshair', touchAction: 'none' }}
-        onMouseMove={(e) => setHoverCol(colAtClient(e.clientX))}
-        onMouseLeave={() => setHoverCol(null)} />
+        data-bar-x={JSON.stringify(d.bars.map((b) => [b.uid, Math.round(xs(b.i0) * 10) / 10]))} /* RC5 4: where this chart drew each bar (px from its left) */
+        onMouseMove={(e) => nav.onHover(colAtClient(e.clientX))}
+        onMouseLeave={() => nav.onHover(null)} />
     </div>
   );
 }
