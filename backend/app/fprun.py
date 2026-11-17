@@ -78,17 +78,24 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
     lo, hi = max(0, min(lo, total)), max(0, min(hi, total))
     span = max(1, hi - lo)
     step = int(np.ceil(span / max(1, max_points)))
+    odd_w = np.asarray(a["cols_odd"][lo:hi], bool)
+
     def cut(s0: dict, head: dict) -> dict:
         v, m = s0["v"][lo:hi], s0["m"][lo:hi]
         s = dict(head)
-        if step > 1:  # thinned: min / max per column, the moving average's mean
+        if step > 1:  # thinned: min / max per column, the moving average's mean — also per parity (RC6 4.2, 4.8)
             nb = int(np.ceil(len(v) / step))
             pad = nb * step - len(v)
             vv = np.concatenate([v, np.full(pad, np.nan)]).reshape(nb, step)
             mm = np.concatenate([m, np.full(pad, np.nan)]).reshape(nb, step)
+            oo = np.concatenate([odd_w, np.zeros(pad, bool)]).reshape(nb, step)
             with np.errstate(all="ignore"), warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)  # all-empty columns (a camera missing there)
                 s.update(lo=_l(np.nanmin(vv, 1)), hi=_l(np.nanmax(vv, 1)), ma=_l(np.nanmean(mm, 1)))
+                for name, k in (("odd", oo), ("even", ~oo)):
+                    pv, pm = np.where(k, vv, np.nan), np.where(k, mm, np.nan)
+                    s[f"lo_{name}"], s[f"hi_{name}"] = _l(np.nanmin(pv, 1)), _l(np.nanmax(pv, 1))
+                    s[f"ma_{name}"] = _l(np.nanmean(pm, 1))
         else:
             s.update(v=_l(v), ma=_l(m))
         return s

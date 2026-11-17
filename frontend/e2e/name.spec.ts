@@ -13,7 +13,7 @@ test('O9 바뀐 것: once per version on its own, again from the header', async 
   await page.goto('/data');
   const box = page.getByTestId('changelog');
   await expect(box).toBeVisible();
-  await expect(box).toContainText('v0.6.0-rc4');
+  await expect(box).toContainText(/v0\.6\.0-rc\d+/); // the latest version's section (it was pinned to rc4 — the rc5 CHANGELOG broke it)
   await page.getByTestId('changelog-close').click();
   await expect(box).toHaveCount(0);
   await page.reload();

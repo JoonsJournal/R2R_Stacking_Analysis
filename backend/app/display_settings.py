@@ -21,7 +21,9 @@ from . import paths
 BASE = Path(__file__).with_name("display.json")
 EDIT_TOP = ("metrics", "quality_weights", "compare_levels", "interaction")
 INTERACTION = {"zoom_key": ("auto", "ctrl", "meta"), "wheel_plain": ("scroll",), "default_tool": ("pan", "zoom", "select", "bar"),
-               "dblclick": ("open_bar",), "auto_value_fit": (True, False)}
+               "dblclick": ("open_bar",), "auto_value_fit": (True, False),
+               "fit_trim": (True, False), "equal_scale": (True, False), "axis_keys": ("role", "screen")}
+INTERACTION_NUM = {"fit_fill": (0.5, 0.98), "fit_min_span_um": (0.01, 1000.0)}  # RC6 4.7: the value fit's share of the axis, its narrowest span
 
 
 def _overrides_path() -> Path:
@@ -76,6 +78,11 @@ def validate(ov: dict) -> list[str]:
         if top not in EDIT_TOP:
             bad.append(f"{top}: 화면에서 바꿀 수 없는 항목")
     for k, v in _flat(ov.get("interaction") or {}).items():
+        if k in INTERACTION_NUM:
+            lo, hi = INTERACTION_NUM[k]
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi:
+                bad.append(f"interaction.{k}: {lo:g} ~ {hi:g} 사이의 숫자 ({v!r})")
+            continue
         if k not in INTERACTION or v not in INTERACTION[k] or (isinstance(v, bool) != isinstance(INTERACTION[k][0], bool)):
             bad.append(f"interaction.{k}: {INTERACTION.get(k, '없는 항목')} 중 하나 ({v!r})")
     for path, v in _flat({k: ov[k] for k in ov if k in EDIT_TOP and k != "interaction"}).items():

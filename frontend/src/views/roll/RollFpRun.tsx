@@ -27,6 +27,8 @@ import { type DragShown, useChartNav } from '../../lib/useChartNav';
 import { AXIS_L, AXIS_R, makeAxis } from '../../lib/barAxis';
 import { useRollAxis } from '../../lib/useRollAxis';
 import { useSessionState } from '../../lib/viewState';
+import { fitOpts } from '../../lib/valueFit';
+import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import { useUI } from '../../store';
 
 type Value = 'actual' | 'raw' | 'rel';
@@ -59,7 +61,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [ma, setMaState] = useState(() => storeNum('r2r.roll.fp.ma', 31)); // R5: apart from ④'s setting
   const setMa = (n: number) => { const v = Math.max(5, Math.min(101, n | 1)); setMaState(v); try { localStorage.setItem('r2r.roll.fp.ma', String(v)); } catch { /* not kept */ } };
   const [height, setHeight] = useState(() => storeNum('r2r.roll.fp.h', 140));
-  const [common, setCommon] = useSessionState('roll', 'fprun.common', true); // R3: one µm scale for every chart
+  const [common, setCommon] = useSessionState('roll', 'fprun.common2', interaction().equal_scale); // R3 / RC6 4.5: one µm scale for every chart — off at first (each row its own fit, D5)
   const [summary, setSummary] = useSessionState('roll', 'fprun.summary', true); // R10
   const [shown, setShown] = useSessionState<string[] | null>('roll', 'fprun.shown', null); // chart keys "FP1x" (null = all)
   const zoom = useUI((s) => s.rollZoom); // RC5 4: the bars shown (common axis units), shared with the other tabs
@@ -145,18 +147,22 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     return Math.round(timeOf!.back(t0 + (px / CW) * (t1 - t0)));
   };
   const barOf = (col: number) => (d ? d.bars.findIndex((b) => col >= b.i0 && col < b.i1) : -1);
+  // the zoom is in common-axis units (a bar's slot), not columns: the bar at u for the zoom chip (it said Bar1~Bar1 — rc6 1-1)
+  const barAtU = (u: number) => (axis?.bars.length ? axis.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))].label : '');
   const colInfo = (col: number) => {
     if (!d) return null;
     const k = Math.floor((col - x0) / d.step);
     return { k, bar: d.layer_of.bar[k], layer: d.layer_of.layer[k], odd: d.layer_of.odd[k] };
   };
-  // R3 the µm per pixel shared by the charts (each centred on its own values)
+  // R3 / RC6 4.5 the µm per pixel shared by the charts ("모든 줄을 같은 눈금으로"): the widest row's shown values, each centred
+  // on its own — the same shown values as each chart's value fit (4.2)
   const span = useMemo(() => {
+    if (!d) return 1;
+    const fo = fitOpts(), inView = (k: number) => { const x = xs(d.window[0] + k * d.step); return x >= 0 && x <= CW; };
     let m = 0;
-    charts.forEach((s) => { const v = (s.v ?? s.hi ?? []).filter((x): x is number => x != null), w = (s.v ?? s.lo ?? []).filter((x): x is number => x != null);
-      if (v.length && w.length) m = Math.max(m, Math.max(...v) - Math.min(...w)); });
-    return m * 1.05 || 1;
-  }, [charts]);
+    charts.forEach((s) => { const v = visibleValues(s, ui.parity as Parity, d.layer_of.odd, inView, interaction().fit_trim); if (v.n) m = Math.max(m, v.max - v.min, fo.minSpan); });
+    return m / fo.fill || 1;
+  }, [charts, d, ui.parity, ax, zoom, CW, timeAxis]); // eslint-disable-line react-hooks/exhaustive-deps
   const toBar = (b: number, layer: number | null, range?: [number, number], cam?: string) => {
     const bar = d?.bars[b];
     if (!bar) return;
@@ -266,7 +272,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         })}
       </div>
       <div className="row small chart-sel" style={{ minHeight: 26, flexWrap: 'wrap' }}>  {/* the state line: zoom · selection · point · stitch */}
-        {zoom && <span className="chip accent" data-testid="fprun-chip-zoom">확대: {d.bars[barOf(zoom[0])]?.label ?? ''}~{d.bars[barOf(Math.max(zoom[0], zoom[1] - 1))]?.label ?? ''} <button type="button" className="btn sm" aria-label="확대 해제" onClick={() => setZoom(null)}>✕</button></span>}
+        {zoom && <span className="chip accent" data-testid="fprun-chip-zoom">확대: {barAtU(zoom[0])}~{barAtU(zoom[1] - 1e-6)} <button type="button" className="btn sm" aria-label="확대 해제" onClick={() => setZoom(null)}>✕</button></span>}
         {sel && selBar && <span className="chip accent row" style={{ gap: 4 }} data-testid="fprun-chip-sel">
           선택: {selBar[1] === selBar[0] ? `${d.bars[selBar[0]]?.label} · ${layerOfCol(sel.a)}~${layerOfCol(sel.b - 1)}층`
             : `${d.bars[selBar[0]]?.label} ${layerOfCol(sel.a)}층 ~ ${d.bars[selBar[1]]?.label} ${layerOfCol(sel.b - 1)}층`}
@@ -479,14 +485,19 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
   const step = d.step;
   const n = (s.v ?? s.lo ?? []).length;
   const colOf = (k: number) => x0 + k * step;
+  // RC6 4.1 · 4.2 값 맞춤 on this row's shown values: the parity's layers in the span on the screen now (the current zoom, not
+  // the span of the answer still loading — C3), 80 % of the axis; no value in the span → the axis stays (4.7)
+  const par = parity as Parity;
+  const inView = (k: number) => { const x = xs(colOf(k)); return x >= -0.5 && x <= W + 0.5; };
+  const fitted = fitRow(s, par, d.layer_of.odd, inView, { ...fitOpts(), trim: interaction().fit_trim });
+  const kept = useRef<[number, number]>([-1, 1]);
+  const dom: [number, number] = fitted ? fitted.domain : kept.current;
+  useEffect(() => { kept.current = dom; });
   const [lo, hi] = useMemo(() => {
-    const a = (s.v ?? s.lo ?? []).filter((x): x is number => x != null), b = (s.v ?? s.hi ?? []).filter((x): x is number => x != null);
-    if (!a.length) return [-1, 1];
-    const mn = Math.min(...a), mx = Math.max(...b);
-    const c = (mn + mx) / 2;
-    const half = (common ? common / 2 : (mx - mn) * 0.525 || 1) * yz;
+    const c = (dom[0] + dom[1]) / 2;
+    const half = (common ? common / 2 : (dom[1] - dom[0]) / 2) * yz;
     return [c - half, c + half];
-  }, [s, common, yz]);
+  }, [dom[0], dom[1], common, yz]); // eslint-disable-line react-hooks/exhaustive-deps
   const ys = useCallback((v: number) => 4 + (1 - (v - lo) / (hi - lo)) * (H - 8), [lo, hi, H]);
   const draw = useCallback(() => {
     const c = ref.current;
@@ -545,13 +556,14 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
         });
       });
     });
-    // raw: thin grey (min / max columns when thinned)
+    // raw: thin grey (min / max columns when thinned) — the shown values only (RC6 4.2: this parity, C5 · C6)
     ctx.strokeStyle = '#B8BEC7'; ctx.lineWidth = 1;
     ctx.beginPath();
     for (let k = 0; k < n; k++) {
+      const c = columnValues(s, k, par, d.layer_of.odd);
+      if (!c) continue;
       const x = xs(colOf(k));
-      if (s.v) { const v = s.v[k]; if (v == null) continue; ctx.moveTo(x, ys(v) - 0.5); ctx.lineTo(x, ys(v) + 0.5); }
-      else { const a = s.lo![k], b = s.hi![k]; if (a == null || b == null) continue; ctx.moveTo(x, ys(b)); ctx.lineTo(x, ys(a) + 0.5); }
+      if (c[0] === c[1]) { ctx.moveTo(x, ys(c[0]) - 0.5); ctx.lineTo(x, ys(c[0]) + 0.5); } else { ctx.moveTo(x, ys(c[1])); ctx.lineTo(x, ys(c[0]) + 0.5); }
     }
     ctx.stroke();
     // the moving average per parity (never across a bar: the server cut it)
@@ -561,8 +573,8 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
       ctx.beginPath();
       let pen = false, lastBar = -1;
       for (let k = 0; k < n; k++) {
-        const isOdd = d.layer_of.odd[k], v = s.ma[k], bar = d.layer_of.bar[k];
-        if ((p === 'odd') !== isOdd && step === 1) continue;
+        if (s.v && (p === 'odd') !== !!d.layer_of.odd[k]) continue; // (the other parity's layer: the line goes on over it)
+        const v = maValue(s, k, p, d.layer_of.odd), bar = d.layer_of.bar[k];
         if (v == null || bar !== lastBar) { pen = false; lastBar = bar; if (v == null) continue; }
         const x = xs(colOf(k)), y = ys(v);
         if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
@@ -637,6 +649,10 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
   return (
     <div className="fprun-chart" ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`}
       data-limits={limits && d.bars.some((b) => b.limits?.[s.axis]) ? 1 : 0} data-yz={yz.toFixed(2)}
+      data-value-min={lo.toFixed(4)} data-value-max={hi.toFixed(4)} data-value-axis="vertical" data-parity={par}
+      data-fit-min={fitted ? fitted.vis.min.toFixed(4) : ''} data-fit-max={fitted ? fitted.vis.max.toFixed(4) : ''} data-fit-n={fitted?.vis.n ?? 0}
+      data-fit-mode={yz === 1 ? 'auto' : 'manual'} data-main-start={fitted?.vis.first != null ? colOf(fitted.vis.first) : ''} data-main-end={fitted?.vis.last != null ? colOf(fitted.vis.last) : ''}
+      data-drawn={fitted?.vis.n ?? 0} data-drawn-kind={step > 1 ? 'band' : 'points'}
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
       <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={yz.toFixed(2)} title={tip}

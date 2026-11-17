@@ -471,7 +471,8 @@ export interface FpRunBar {
   limits?: { x: Record<string, number> | null; y: Record<string, number> | null } | null; // R14 limits=1: allowed displacement per grade
 }
 /** R14 a layer component on the run's columns (이동 MD · CD, 간격, 회전; µm). */
-export interface FpRunComponent { key: string; name: string; unit: string; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[] }
+export interface FpRunComponent { key: string; name: string; unit: string; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[];
+  lo_odd?: (number | null)[]; hi_odd?: (number | null)[]; ma_odd?: (number | null)[]; lo_even?: (number | null)[]; hi_even?: (number | null)[]; ma_even?: (number | null)[] }
 /** rc4: a bar's cameras' own moving segments and events (GET /equipments/{eq}/fp-run-cams). */
 export interface FpRunCams { bars: Record<string, { segments: { cam: string; axis: 'dx' | 'dy'; k_start: number; k_end: number; class: string; slope_um_per_100: number | null }[];
   events: { cam: string; axis: 'dx' | 'dy'; layer: number; kind: string; size_um?: number | null }[] }> }
@@ -482,6 +483,8 @@ export interface CamLead {
 }
 export interface FpRunSeries {
   cam: string; axis: 'x' | 'y'; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[];
+  /** RC6 4.8: a thinned answer's columns per parity (min · max · moving average of the odd / the even layers only) */
+  lo_odd?: (number | null)[]; hi_odd?: (number | null)[]; ma_odd?: (number | null)[]; lo_even?: (number | null)[]; hi_even?: (number | null)[]; ma_even?: (number | null)[];
   datum: { bar: number; odd: number | null; even: number | null; sd: number | null }[];
   slope: { bar: number; slope_um_per_100: number | null; sd: number | null }[];
 }
