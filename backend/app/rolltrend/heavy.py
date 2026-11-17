@@ -53,7 +53,7 @@ def make(eq: str, product: str, roll: str) -> dict:
     rows = roll_bars(eq, product, roll)
     bars, rels, lays = [], [], []
     prev_end = None
-    chans, xi, eta = None, None, None
+    chans, xi, eta, lever = None, None, None, (None, None)
     for r in rows.itertuples():
         st, en = pd.to_datetime(r.start_time), pd.to_datetime(r.end_time)
         gap = (st - prev_end).total_seconds() / 60 if prev_end is not None and pd.notna(st) and pd.notna(prev_end) else None
@@ -61,7 +61,9 @@ def make(eq: str, product: str, roll: str) -> dict:
         c = bar_cams(r.uid, None, store.key, False)
         if c is None:
             continue
-        use = [i for i, off in enumerate(c["off"]) if not off][:4]  # the cameras used (rc6: four, design 4.3)
+        on = [i for i, off in enumerate(c["off"]) if not off]  # the four corner cameras (design 4.3; middle ones: rc6 leaves them out)
+        use = [next((i for i in on if c["corner"][i] == k), None) for k in ("TL", "BL", "TR", "BR")]  # FP1 (−,+) · FP2 (−,−) · FP3 (+,+) · FP4 (+,−)
+        use = [i for i in use if i is not None]
         if len(use) < 4:
             bars.append({"uid": r.uid, "label": str(r.label), "status": r.status, "skip": "카메라 OFF", "gap_before_min": gap})
             continue
@@ -69,6 +71,7 @@ def make(eq: str, product: str, roll: str) -> dict:
             chans = [c["channels"][i] for i in use]
             xy = np.asarray([c["design_xy"][i] for i in use], float)
             xi, eta = np.sign(xy[:, 0]).tolist(), np.sign(xy[:, 1]).tolist()
+            lever = (float(np.mean(np.abs(xy[:, 0]))), float(np.mean(np.abs(xy[:, 1]))))  # (a, b): the rotation test (4.3)
         d = np.asarray(c["d"], float)[:, use]
         f = bar_features(c["layer_idx"], c["odd"], d, np.asarray(c["datum_odd"])[use], np.asarray(c["datum_even"])[use], s["fit_max_points"])
         n = int(len(c["layer_idx"]))
@@ -79,7 +82,7 @@ def make(eq: str, product: str, roll: str) -> dict:
         lays.append(np.asarray(c["layer_idx"], int))
     k, R = repeat_component(rels, lays, [b.get("skip") is None for b in bars if "f" in b])
     out = {"roll": str(roll), "equip_id": eq, "product": product, "signals": [f"{c} X" for c in chans or []] + [f"{c} Y" for c in chans or []],
-           "channels": chans or [], "xi": xi, "eta": eta, "bars": bars, "repeat": {"k": k, "R": R.T if R.size else []},
+           "channels": chans or [], "xi": xi, "eta": eta, "a": lever[0], "b": lever[1], "bars": bars, "repeat": {"k": k, "R": R.T if R.size else []},
            "ms": round((time.perf_counter() - t0) * 1000)}
     return _jsonable(out)
 

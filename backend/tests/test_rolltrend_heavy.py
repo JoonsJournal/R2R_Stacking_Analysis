@@ -120,3 +120,51 @@ def test_the_kept_features_stay_out_of_the_diagnosis_bundle(client_heavy):
     z = zipfile.ZipFile(io.BytesIO(c.get("/ops/diagnostic.zip").content))
     assert not [n for n in z.namelist() if "rolltrend" in n]
     assert all(b"rolltrend" not in z.read(n) for n in z.namelist() if n.endswith((".json", ".txt", ".jsonl", ".log")))
+
+
+def test_modes_equal_the_engines_layer_decomposition(client_heavy):
+    """Design 12: the analyzer's modes per layer equal the engine's layer decomposition (4 cameras): tx = Tx, ty = Ty,
+    dx = 2·Sx, dy = 2·Sy, rot = By − Ax, shear = Ax + By — within 1e-9."""
+    from app.rolltrend.modes import modes
+    from app.store import bar_cams, bar_layers
+    c, ds, heavy, store_ = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    checked = 0
+    for b in bars[:4]:
+        cc = bar_cams(b["uid"], None, store_.key, False)
+        if cc is None or sum(not o for o in cc["off"]) != 4:
+            continue
+        p = bar_layers(b["uid"], "datum", None, store_.key)["params"]
+        d = np.asarray(cc["d"], float)
+        xy = np.asarray(cc["design_xy"], float)
+        xi, eta = np.sign(xy[:, 0]), np.sign(xy[:, 1])
+        M = [modes(d[k, :, 0], d[k, :, 1], xi, eta) for k in range(len(d))]
+        get = lambda key: np.array([m[key] for m in M])  # noqa: E731
+        for eng, ours in (("tx", get("Tx")), ("ty", get("Ty")), ("dx", 2 * get("Sx")), ("dy", 2 * get("Sy")),
+                          ("rot", get("By") - get("Ax")), ("shear", get("Ax") + get("By"))):
+            e = np.asarray(p[eng], float)
+            ok = np.isfinite(e) & np.isfinite(ours)
+            assert np.max(np.abs(e[ok] - ours[ok])) < 1e-9, eng
+        checked += 1
+    assert checked >= 1
+
+
+def test_light_part1_is_quick_and_words_the_growth():
+    """A synthetic roll of A17 (the back edge moves +MD): the wording "뒤쪽 변 X", ρ of the shift ≈ 1 (a sawtooth);
+    20 bars in well under 0.15 s."""
+    import time
+
+    from app.rolltrend.features import bar_features
+    from app.rolltrend.light import light_part1
+    from app.rolltrend.settings import settings
+    rc.set_nb(20)
+    c = next(x for x in rc.CASES if x["id"] == "A17")
+    bars = []
+    for b in range(20):
+        layers, odd, rel, do, de = _bar(c, b, scale=5.0, sigma=0.5)
+        bars.append({"uid": f"b{b}", "n_layers": 300, "gap_before_min": 1.0, "f": bar_features(layers, odd, rel, do, de)})
+    feat = {"xi": [-1, -1, 1, 1], "eta": [1, -1, 1, -1], "a": 1.0, "b": 0.5, "bars": bars}
+    t = time.perf_counter()
+    r = light_part1(feat, settings())
+    assert time.perf_counter() - t < 0.15
+    assert r["enough"] and r["wording"]["kind"] == "edge" and r["wording"]["words"] == ["back_X"]
