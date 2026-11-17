@@ -172,6 +172,21 @@
 | `full_range` | **전체 범위 (Full range)** | Full | 주축을 처음 범위로 |
 | `value_fit` | **값 맞춤 (Fit values)** | Fit | 보이는 구간의 값에 맞게 값 축을 조정 |
 | `auto_value_fit` | **구간이 바뀌면 자동으로 값 맞춤 (Auto fit values)** | Auto fit | 확대·이동·이어 보기로 보이는 구간이 바뀔 때마다 값 축을 맞춤 |
+| `menu_open_bar` | **Bar 보기에서 열기 (Open in Bar view)** | Open | 그 bar 를 ④ 에서 열고 그 층을 선택 — 두 번 클릭과 같음 |
+| `menu_open_tab` | **Bar 보기를 새 탭에서 열기 (연동 없음) (Open Bar view in a new tab (not linked))** | New tab | 다른 탭에 ④ 를 엶. 이 창과 함께 움직이지 않음 |
+| `menu_open_chain` | **Bar 보기에서 차례로 보기 (Open the bars in turn in Bar view)** | In turn | 첫 bar 를 열고, ④ 의 이전·다음이 고른 bar 들 안에서 넘어감 |
+| `menu_zoom_bar` | **이 bar 로 확대 (Zoom to this bar)** | Zoom bar | 주축을 그 bar 전체에 맞춤 |
+| `menu_zoom_span` | **이 구간으로 확대 (Zoom to the span)** | Zoom span | 주축을 고른 구간에 맞춤 |
+| `menu_fit_span` | **값 맞춤 (이 구간) (Fit values (this span))** | Fit span | 구간 안의 값으로 줄마다 값 맞춤 — 그 줄들은 수동 |
+| `menu_stitch` | **이 구간 이어 보기 (Stitch this span)** | Stitch | 같은 층 범위를 모든 bar 에서 이어 보기 |
+| `menu_anim_span` | **애니메이션 보기 (이 구간) (Animation (this span))** | Animate | 구간의 시작 층부터 끝 층까지 애니메이션 창에서 재생 |
+| `menu_copy` | **값 복사 (Copy values)** | Copy | 층별 값을 탭으로 구분해 클립보드에 — 엑셀에 바로 붙음 |
+| `menu_xlsx_span` | **xlsx 로 내보내기 (이 구간) (Export xlsx (this span))** | xlsx | 구간의 층별 값을 파일로 |
+| `menu_clear` | **선택 해제 (Clear selection)** | Clear | 고른 점·구간을 풂 |
+| `menu_range_input` | **범위 직접 입력… (Enter the range…)** | Range | 한 줄의 값 축 최소·최대를 숫자로 — 그 줄은 수동 |
+| `menu_row_only` | **이 줄만 보기 (Show this row only)** | Only | 다른 줄을 숨김 |
+| `menu_row_hide` | **이 줄 숨기기 (Hide this row)** | Hide | 이 줄을 숨김 |
+| `menu_row_all` | **모든 줄 보기 (Show all rows)** | All | 숨긴 줄을 다시 보임 |
 | `equal_scale` | **모든 줄을 같은 눈금으로 (Same scale for all rows)** | Same scale | 줄들 가운데 가장 넓은 범위를 모든 줄에 — 가운데는 줄마다 자기 값의 가운데. 카메라끼리 움직인 크기를 견줄 때 |
 | `value_manual` | **값 축을 직접 정함 (Value axis set by hand)** | Manual | 값 축을 직접 정함 — [값 맞춤] 을 누르면 자동으로 |
 | `series_centre` | **계열마다 가운데를 0 으로 (Centre each series)** | Centre | 한 칸의 X · Y 가 멀리 떨어져 납작할 때: 계열마다 보이는 구간의 중앙값을 빼고 그림(그림만, 값은 그대로) |

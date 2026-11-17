@@ -9,8 +9,9 @@ import { useUI } from '../store';
 
 export const HEAD_H = 34;
 
-export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head' }: {
+export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarContext }: {
   axis: BarAxis; pauses?: Record<string, number | null>; selUid?: string | null; testid?: string;
+  onBarContext?: (bi: number, uid: string, x: number, y: number) => void; // RC6 3 ⑥ a right click on a bar's name
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const hover = useUI((s) => s.rollHover);
@@ -42,7 +43,13 @@ export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head' }: {
   }, [axis, pauses, selUid, hover]);
   return (
     <div className="axis-head" style={{ marginLeft: AXIS_L }} data-testid={testid}>
-      <canvas ref={ref} />
+      <canvas ref={ref} onContextMenu={onBarContext ? (e) => {
+        const r = e.currentTarget.getBoundingClientRect(), k = Math.floor(axis.u(e.clientX - r.left));
+        const b = axis.bars[k];
+        if (!b) return;
+        e.preventDefault();
+        onBarContext(k, b.uid, e.clientX, e.clientY);
+      } : undefined} />
     </div>
   );
 }

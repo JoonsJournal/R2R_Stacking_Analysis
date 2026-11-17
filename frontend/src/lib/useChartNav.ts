@@ -29,6 +29,9 @@ export interface NavSpec {
   onStep?: (dir: -1 | 1) => void; // ← → (↑ ↓ on a vertical main axis) when the chart has no onNudge
   onNudge?: (dir: -1 | 1, big: boolean) => void; // RC6 1: ← → the chosen point a layer; with the zoom key a bar
   hasSelection?: () => boolean; // Esc: a selection is let go first, then the tool goes back to [선택]
+  onContext?: (u: number, clientX: number, clientY: number, target: EventTarget | null) => boolean; // RC6 3 a right click (true = handled: no browser menu)
+  onMenuKey?: () => void; // the menu key · Shift + F10: the menu of the selection
+  onCopy?: () => void; // the zoom key + C: the selection's values (tab separated)
   onClear?: () => void; // Esc
   valueZone?: (target: EventTarget | null, clientX: number, clientY: number) => boolean; // the value axis' names · ticks
   onValueZoom?: (factor: number, at?: number) => void; // at = the value under the pointer (the zoom's centre)
@@ -160,6 +163,11 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       lastPoint = u;
       c.onPoint?.(u); // selected at once; the same point again stays selected (no toggle: no clash with a double click)
     };
+    const ctx = (e: MouseEvent) => {  // RC6 3: on the chart only (text and inputs keep the browser's menu)
+      const c = s.current;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (c.onContext?.(c.unitAt(e.clientX, e.clientY), e.clientX, e.clientY, e.target)) e.preventDefault();
+    };
     const dbl = (e: MouseEvent) => {
       const c = s.current;
       if (c.valueZone?.(e.target, e.clientX, e.clientY)) return;
@@ -173,6 +181,8 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       const c = s.current;
       const back = c.axis === 'x' ? 'ArrowLeft' : 'ArrowDown', fwd = c.axis === 'x' ? 'ArrowRight' : 'ArrowUp';
       if (e.key === ' ') { e.preventDefault(); return; } // Space + drag pans; the page does not scroll
+      if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && c.onMenuKey) { e.preventDefault(); count('key.menu'); c.onMenuKey(); return; }
+      if ((e.key === 'c' || e.key === 'C') && zoomHeld(e) && c.onCopy && !window.getSelection()?.toString()) { e.preventDefault(); count('key.copy'); c.onCopy(); return; }
       if (e.key === 'Escape') {  // one step a press: the selection, then the tool back to [선택] (a menu closes itself first)
         count('key.esc');
         if (c.hasSelection?.()) c.onClear?.(); else { c.onClear?.(); c.setTool('select'); }
@@ -206,6 +216,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
     el.addEventListener('pointerup', pup);
     el.addEventListener('pointercancel', pup);
     el.addEventListener('dblclick', dbl);
+    el.addEventListener('contextmenu', ctx);
     el.addEventListener('pointerenter', enter);
     el.addEventListener('pointerleave', leave);
     el.addEventListener('mousedown', aux);
@@ -220,6 +231,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       el.removeEventListener('pointerup', pup);
       el.removeEventListener('pointercancel', pup);
       el.removeEventListener('dblclick', dbl);
+      el.removeEventListener('contextmenu', ctx);
       el.removeEventListener('pointerenter', enter);
       el.removeEventListener('pointerleave', leave);
       el.removeEventListener('mousedown', aux);

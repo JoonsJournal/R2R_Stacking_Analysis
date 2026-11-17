@@ -731,10 +731,11 @@ def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual
 
 @data.get("/equipments/{eq}/fp-run.xlsx")
 def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True,
-                layers: str | None = None, ma: int = 31, parity: str = "all"):
+                layers: str | None = None, ma: int = 31, parity: str = "all", x0: int | None = None, x1: int | None = None):
     """PLAN R13: the run chart's values as xlsx — roll, bar, layer, parity, camera, X, Y and their moving averages,
     one row per bar × layer × camera (full detail, names as text). RC6 5: parity = odd / even exports only those layers
-    (their moving average counted in that parity's layers, as on the screen)."""
+    (their moving average counted in that parity's layers, as on the screen). RC6 3: x0-x1 = a span's columns only
+    ("xlsx 로 내보내기 (이 구간)")."""
     from fastapi.responses import Response
 
     from . import xlsx
@@ -747,7 +748,10 @@ def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "a
     kind = {"raw": "측정값", "actual": "보정값", "rel": "Datum 상대값"}[value]  # RC5 3: the value kind named in the columns
     head = ["롤", "bar", "층", "홀짝", "NG", "카메라", f"X {kind}", f"Y {kind}", f"X {kind} 이동평균", f"Y {kind} 이동평균"]
     rows = []
+    a0, a1 = (x0 or 0), (x1 if x1 is not None else len(lo["bar"]))
     for i in range(len(lo["bar"])):
+        if not a0 <= i < a1:
+            continue
         if parity != "all" and bool(lo["odd"][i]) != (parity == "odd"):
             continue
         b = r["bars"][lo["bar"][i]]

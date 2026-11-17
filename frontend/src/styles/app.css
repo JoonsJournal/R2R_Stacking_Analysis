@@ -515,3 +515,13 @@ a.btn { display: inline-flex; align-items: center; }
 .bar-analysis-row .concl-strip { flex: 1; min-width: 0; }
 .viewport .overlay.br.hint-3d { bottom: 84px; right: 10px; /* above the axis gizmo */ font-size: 10px; background: rgba(255,255,255,.75); padding: 1px 6px; border-radius: 4px; }
 .bar-analysis-row details.rail-opts .menu-pop { bottom: auto; top: 100%; left: auto; right: 0; } /* RC5 6.4: under the top row */
+
+/* RC6 3 the right-click menu (components/ContextMenu) */
+.ctx-menu { min-width: 220px; padding: 4px 0; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.ctx-head { padding: 4px 10px 6px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); margin-bottom: 2px; }
+.ctx-item { display: flex; width: 100%; justify-content: space-between; gap: 16px; padding: 4px 10px; background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: var(--text); }
+.ctx-item.cur, .ctx-item:hover:not(:disabled) { background: var(--accent-bg); }
+.ctx-item:disabled { color: var(--none); cursor: default; }
+.ctx-key { color: var(--muted); }
+.ctx-line { height: 1px; background: var(--border); margin: 3px 0; }
+.ctx-range { display: flex; gap: 6px; align-items: center; padding: 6px 10px; }

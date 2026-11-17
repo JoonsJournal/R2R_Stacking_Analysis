@@ -29,6 +29,7 @@ import { useRollAxis } from '../../lib/useRollAxis';
 import { useSessionState } from '../../lib/viewState';
 import { fitOpts } from '../../lib/valueFit';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
+import { openMenu } from '../../lib/contextMenu';
 import { useUI } from '../../store';
 
 type Value = 'actual' | 'raw' | 'rel';
@@ -85,7 +86,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [comps, setComps] = useSessionState('roll', 'fprun.comps', false); // R14 the layer components on the same axis
   const [camOn, setCamOn] = useSessionState('roll', 'fprun.camsegs', false); // rc4 each camera's own segments and events
   const [sel, setSel] = useState<Sel | null>(null);
-  const [point, setPoint] = useState<{ col: number; cam: string } | null>(null); // a click: the chosen point (the state line)
+  const [point, setPoint] = useState<{ col: number; cam: string } | null>(null);
+  const [copied, setCopied] = useState<string | null>(null); // RC6 3 값 복사: a short note on the state line
+  const [rangeEdit, setRangeEdit] = useState<{ key: string; name: string; x: number; y: number } | null>(null); // 범위 직접 입력… // a click: the chosen point (the state line)
   const [hoverCol, setHoverCol] = useState<number | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const { axis, box: axisBox } = useRollAxis(eq, product, rolls); // RC5 4 the common bar axis (every analysis tab)
@@ -188,15 +191,16 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     charts.forEach((s) => { const v = visibleValues(s, ui.parity as Parity, d.layer_of.odd, inView, interaction().fit_trim); if (v.n) m = Math.max(m, v.max - v.min, fo.minSpan); });
     return m / fo.fill || 1;
   }, [charts, d, ui.parity, ax, zoom, CW, timeAxis]); // eslint-disable-line react-hooks/exhaustive-deps
-  const toBar = (b: number, layer: number | null, range?: [number, number], cam?: string) => {
+  const hrefOf = (b: number, layer: number | null, range?: [number, number], cam?: string) => {
     const bar = d?.bars[b];
-    if (!bar) return;
+    if (!bar) return null;
     const q = new URLSearchParams();
     if (layer != null) q.set('layer', String(layer));
     if (range) q.set('range', `${range[0]}-${range[1]}`);
     if (cam) q.set('fp', cam); // ④ opens that camera's FP chart window
-    nav(`${barHref(bar.uid)}${q.size ? `?${q}` : ''}`);
+    return `${barHref(bar.uid)}${q.size ? `?${q}` : ''}`;
   };
+  const toBar = (b: number, layer: number | null, range?: [number, number], cam?: string) => { const h = hrefOf(b, layer, range, cam); if (h) nav(h); };
   const applied = useRef<number | null>(null);
   useEffect(() => { if (focus) { setStitch('1-20'); setSel(null); } }, [focus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {  // D-2: once the 1~20층 run is there, the focused bar in view (± 2 bars)
@@ -278,6 +282,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       <label className="row" style={{ gap: 4 }} title={Ltip('auto_value_fit')}><input type="checkbox" data-testid="fprun-autofit" checked={autoFit} onChange={(e) => setAutoFit(e.target.checked)} /> {Lko('auto_value_fit')}</label>
       <hr />
       <label className="row" style={{ gap: 4 }} title={Ltip('equal_scale')}><input type="checkbox" data-testid="fprun-equal" checked={common} onChange={(e) => setCommon(e.target.checked)} /> {Lko('equal_scale')}</label>
+      <label className="row" style={{ gap: 4 }} title="한 줄의 값 축 최소·최대를 숫자로 (그 줄은 수동) — 값 축의 오른쪽 클릭 메뉴와 같음">값 축 범위 직접 입력
+        <select className="select sm" data-testid="fprun-range-row" value="" onChange={(e) => { const c = charts.find((x) => keyOf(x) === e.target.value); const r = document.querySelector("[data-testid=fprun]")?.getBoundingClientRect();
+          if (c) setRangeEdit({ key: keyOf(c), name: `${c.cam} ${c.axis.toUpperCase()}`, x: (r?.left ?? 200) + 200, y: (r?.top ?? 200) + 40 }); }}>
+          <option value="">줄…</option>{charts.map((c) => <option key={keyOf(c)} value={keyOf(c)}>{c.cam} {c.axis.toUpperCase()}</option>)}
+        </select></label>
       <label className="row" style={{ gap: 4 }} title="같은 가로축에 층 성분: 이동 MD · CD, 간격, 회전 (µm)"><input type="checkbox" data-testid="fprun-comps" checked={comps} onChange={(e) => setComps(e.target.checked)} /> 층 성분 줄</label>
       {wide && <label className="row" style={{ gap: 4 }} title="X 왼쪽 · Y 오른쪽, 같은 카메라가 같은 줄"><input type="checkbox" data-testid="fprun-two" checked={twoCol} onChange={(e) => setTwoCol(e.target.checked)} /> 2열</label>}
       <span className="row" style={{ gap: 4 }}>높이 <span className="seg" role="group" aria-label="높이">
@@ -287,13 +296,125 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   );
   const pointInfo = point ? colInfo(point.col) : null;
   const pointBar = pointInfo ? d.bars[pointInfo.bar] : null;
+  // ---------------------------------------------------------------- RC6 3 오른쪽 클릭 메뉴 (every item also a button)
+  const zoomToCols = (a: number, b: number) => { const ua = uOfCol(a), ub = uOfCol(Math.max(a + 1, b)); if (ub > ua) setZoom([ua, ub]); };
+  const zoomToBar = (bi: number) => { const k = axis?.index.get(d.bars[bi]?.uid ?? ''); if (k != null) setZoom([k, k + 1]); };
+  const fitSpan = (a: number, b: number) => {  // 값 맞춤 (이 구간): every row on the span's values (those rows then 수동, 🔒)
+    const n = { ...vref.current };
+    charts.forEach((c) => { const r = fitRow(c, ui.parity as Parity, d.layer_of.odd, (k) => { const col = x0 + k * d.step; return col >= a && col < b; }, fitOpts()); if (r) n[keyOf(c)] = r.domain; });
+    vref.current = n; setVaxes(n);
+  };
+  const noAnim = '애니메이션 보기는 아직 없음 (rc6 애니메이션 단계에서)';
+  const tsvHead = (cs: FpRunSeries[]) => ['롤', 'bar', '층', '홀짝', '시각', ...cs.map((c) => `${c.cam} ${c.axis.toUpperCase()} ${Lko(value === 'raw' ? 'value_measured' : value === 'actual' ? 'value_corrected' : 'value_rel')} µm`)].join('\t');
+  const tsvRow = (r: FpRun, k: number, cs: FpRunSeries[]) => {
+    const b = r.bars[r.layer_of.bar[k]], t = timeOf ? new Date(timeOf.at(r.window[0] + k * r.step)) : null;
+    return [b?.roll_id ?? '', b?.label ?? '', r.layer_of.layer[k], r.layer_of.odd[k] ? '홀' : '짝', t && Number.isFinite(t.getTime()) ? t.toISOString() : '',
+      ...cs.map((c) => { const v = c.v?.[k]; return v == null ? '' : String(v); })].join('\t');
+  };
+  const copyCols = async (a: number, b: number) => {  // 값 복사: the layer values (all shown rows, tab separated — pastes into a spreadsheet)
+    const r = await api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: 1e9, x0: a, x1: b });
+    const cs = r.series.filter((c) => !shown || shown.includes(keyOf(c)));
+    const lines = [tsvHead(cs)];
+    for (let k = 0; k < (cs[0]?.v?.length ?? 0); k++) if (ui.parity === 'all' || (ui.parity === 'odd') === r.layer_of.odd[k]) lines.push(tsvRow(r, k, cs));
+    try { await navigator.clipboard.writeText(lines.join('\n')); setCopied(`${lines.length - 1}층 복사함`); } catch { setCopied('복사하지 못함 (브라우저가 막음)'); }
+    window.setTimeout(() => setCopied(null), 2500);
+  };
+  const xlsxCols = (a: number, b: number) => { window.location.href = api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity, x0: a, x1: b }); };
+  const chain = (bis: number[]) => {  // Bar 보기에서 차례로 보기: the first bar, ④'s 이전 · 다음 within these bars (RC6 7)
+    const uids = bis.map((i) => d.bars[i]?.uid).filter(Boolean) as string[];
+    useUI.getState().set({ barChain: uids });
+    toBar(bis[0], null);
+  };
+  const pointMenu = (col: number, cam: string, x: number, y: number) => {
+    const ci = colInfo(col); if (!ci) return;
+    const b = d.bars[ci.bar];
+    openMenu({ x, y, kind: 'point', name: 'fprun', head: `${b?.label ?? ''} · ${ci.layer}층(${ci.odd ? '홀' : '짝'})`, items: [
+      { key: 'open', group: 'open', label: Lko('menu_open_bar'), shortcut: '두 번 클릭', run: () => openAt(col, cam) },
+      { key: 'open_tab', group: 'open', label: Lko('menu_open_tab'), run: () => { const h = hrefOf(ci.bar, ci.layer); if (h) window.open(h, '_blank'); } },
+      { key: 'zoom_bar', group: 'range', label: Lko('menu_zoom_bar'), run: () => zoomToBar(ci.bar) },
+      { key: 'fit', group: 'range', label: Lko('value_fit'), run: () => { setVaxes({}); vref.current = {}; setFit((n) => n + 1); } },
+      { key: 'full', group: 'range', label: Lko('full_range'), shortcut: 'Home', run: () => setZoom(null) },
+      { key: 'copy', group: 'export', label: Lko('menu_copy'), shortcut: `${keyName()}+C`, run: () => { void copyCols(col, col + 1); } },
+      { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: () => { setPoint(null); setSel(null); } },
+    ] });
+  };
+  const spanMenu = (a: number, b: number, x: number, y: number) => {
+    const ba = barOf(a), bb = barOf(Math.max(a, b - 1)), la = layerOfCol(a), lb = layerOfCol(b - 1);
+    if (ba < 0) return;
+    const one = ba === bb, bis = Array.from({ length: bb - ba + 1 }, (_, i) => ba + i);
+    openMenu({ x, y, kind: one ? 'span' : 'span_bars', name: 'fprun', head: one ? `${d.bars[ba]?.label} · ${la}~${lb}층 (${(lb ?? 0) - (la ?? 0) + 1}층)` : `${d.bars[ba]?.label} ${la}층 ~ ${d.bars[bb]?.label} ${lb}층`, items: [
+      ...(one ? [{ key: 'open', group: 'open' as const, label: Lko('menu_open_bar'), run: () => openSpan(a, b) }]
+        : [{ key: 'open_chain', group: 'open' as const, label: `${Lko('menu_open_chain')} (${bis.length}개)`, run: () => chain(bis) }]),
+      { key: 'zoom_span', group: 'range', label: Lko('menu_zoom_span'), run: () => zoomToCols(a, b) },
+      { key: 'fit_span', group: 'range', label: Lko('menu_fit_span'), run: () => fitSpan(a, b) },
+      ...(one ? [{ key: 'stitch', group: 'range' as const, label: Lko('menu_stitch'), run: () => { setStitch(`${la}-${lb}`); setZoom(null); setSel(null); } }] : []),
+      { key: 'anim', group: 'play', label: Lko('menu_anim_span'), off: noAnim, run: () => {} },
+      { key: 'copy', group: 'export', label: `${Lko('menu_copy')} (이 구간)`, shortcut: `${keyName()}+C`, run: () => { void copyCols(a, b); } },
+      { key: 'xlsx', group: 'export', label: Lko('menu_xlsx_span'), run: () => xlsxCols(a, b) },
+      { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: () => setSel(null) },
+    ] });
+  };
+  const rowMenu = (c: FpRunSeries, zone: 'value' | 'name', x: number, y: number) => {
+    const k = keyOf(c), name = `${c.cam} ${c.axis.toUpperCase()}`;
+    if (zone === 'name') {
+      openMenu({ x, y, kind: 'row_name', name: 'fprun', head: name, items: [
+        { key: 'only', group: 'range', label: Lko('menu_row_only'), run: () => setShown([k]) },
+        { key: 'hide', group: 'range', label: Lko('menu_row_hide'), run: () => setShown((shown ?? d.series.map(keyOf)).filter((x) => x !== k)) },
+        { key: 'all', group: 'range', label: Lko('menu_row_all'), run: () => setShown(null) },
+      ] });
+      return;
+    }
+    openMenu({ x, y, kind: 'value_axis', name: 'fprun', head: `${name} 값 축`, items: [
+      { key: 'fit_row', group: 'range', label: `${Lko('value_fit')} (이 줄)`, run: () => setManualOf(k)(null) },
+      { key: 'equal', group: 'range', label: `${Lko('equal_scale')} ${common ? '끄기' : '켜기'}`, run: () => setCommon(!common) },
+      { key: 'range_input', group: 'range', label: Lko('menu_range_input'), run: () => setRangeEdit({ key: k, name, x, y }) },
+      { key: 'autofit', group: 'range', label: `${Lko('auto_value_fit')} ${autoFit ? '끄기' : '켜기'}`, run: () => setAutoFit(!autoFit) },
+    ] });
+  };
+  const barNameMenu = (bi: number, x: number, y: number) => {
+    const b = d.bars[bi]; if (!b) return;
+    openMenu({ x, y, kind: 'bar_name', name: 'fprun', head: b.label, items: [
+      { key: 'open', group: 'open', label: Lko('menu_open_bar'), run: () => toBar(bi, null) },
+      { key: 'zoom_bar', group: 'range', label: Lko('menu_zoom_bar'), run: () => zoomToBar(bi) },
+      { key: 'anim', group: 'play', label: '애니메이션 보기 (이 bar)', off: noAnim, run: () => {} },
+    ] });
+  };
+  /** A right click on a chart (3.1): a row's name / value axis → its menu; on the plot — inside the span → the span's menu;
+   *  outside the span → the span let go, no menu; else the point under the mouse chosen and its menu. */
+  const onContext = (col: number, c: FpRunSeries, zone: 'plot' | 'value' | 'name', x: number, y: number) => {
+    if (zone !== 'plot') { rowMenu(c, zone, x, y); return; }
+    const k = snap(col);
+    if (sel && k >= sel.a && k < sel.b) { spanMenu(sel.a, sel.b, x, y); return; }
+    if (sel) { setSel(null); return; }
+    choose(k, c.cam); pointMenu(k, c.cam, x, y);
+  };
+  const onMenuKey = (rect: DOMRect) => {  // the menu key · Shift + F10: the selection's menu at the chart
+    const x = rect.left + rect.width / 3, y = rect.top + rect.height / 2;
+    if (sel) spanMenu(sel.a, sel.b, x, y); else if (point) pointMenu(point.col, point.cam, x, y);
+  };
+  const onCopy = () => { if (sel) void copyCols(sel.a, sel.b); else if (point) void copyCols(point.col, point.col + 1); };
+  // the span's numbers on the state line (as a spreadsheet's status bar): the first shown row's mean · range · slope
+  const selStats = (() => {
+    if (!sel || !charts[0]) return null;
+    const c = charts[0], xs0: number[] = [], ys0: number[] = [];
+    for (let k = 0; k < (c.v ?? c.lo ?? []).length; k++) {
+      const col = x0 + k * d.step; if (col < sel.a || col >= sel.b) continue;
+      const cv = columnValues(c, k, ui.parity as Parity, d.layer_of.odd); if (!cv) continue;
+      xs0.push(d.layer_of.layer[k]); ys0.push((cv[0] + cv[1]) / 2);
+    }
+    if (ys0.length < 2) return null;
+    const mx = xs0.reduce((a, b) => a + b, 0) / xs0.length, my = ys0.reduce((a, b) => a + b, 0) / ys0.length;
+    const sxx = xs0.reduce((a, x) => a + (x - mx) ** 2, 0), sxy = xs0.reduce((a, x, i) => a + (x - mx) * (ys0[i] - my), 0);
+    const one = barOf(sel.a) === barOf(Math.max(sel.a, sel.b - 1));
+    return { name: `${c.cam} ${c.axis.toUpperCase()}`, mean: my, range: Math.max(...ys0) - Math.min(...ys0), slope: one && sxx ? (sxy / sxx) * 100 : null };
+  })();
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
     uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
     hasSel: () => !!(sel || point),
     onPoint: (col: number, cam: string) => choose(snap(col), cam), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
     onSpan: (a: number, b: number) => setSel({ a: snap(a), b: snap(b) + 1 }), onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); setHoverCol(col); const ci = col == null ? null : colInfo(col); useUI.getState().set({ rollHover: ci ? d.bars[ci.bar]?.uid ?? null : null }); },
-    onClear: () => { setSel(null); setPoint(null); }, fit };
+    onClear: () => { setSel(null); setPoint(null); }, fit, onContext, onMenuKey, onCopy };
   return (
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
       data-tool={tool}>
@@ -323,12 +444,23 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         {sel && selBar && <span className="chip accent row" style={{ gap: 4 }} data-testid="fprun-chip-sel">
           선택: {selBar[1] === selBar[0] ? `${d.bars[selBar[0]]?.label} · ${layerOfCol(sel.a)}~${layerOfCol(sel.b - 1)}층`
             : `${d.bars[selBar[0]]?.label} ${layerOfCol(sel.a)}층 ~ ${d.bars[selBar[1]]?.label} ${layerOfCol(sel.b - 1)}층`}
-          <button type="button" className="btn sm" data-testid="fprun-open" onClick={() => openSpan(sel.a, sel.b)}>{selBar[0] === selBar[1] ? 'Bar 보기에서 열기' : '첫 bar 를 Bar 보기에서 열기'}</button>
+          {selStats && <span className="muted" data-testid="fprun-sel-stats"> · {selStats.name} 평균 {fmt(selStats.mean, 2)} µm · 범위 {fmt(selStats.range, 2)} µm{selStats.slope != null ? ` · 기울기 ${fmt(selStats.slope, 2)} µm/100층` : ''}</span>}
+          <button type="button" className="btn sm" data-testid="fprun-open" onClick={() => (selBar[0] === selBar[1] ? openSpan(sel.a, sel.b) : chain(Array.from({ length: selBar[1] - selBar[0] + 1 }, (_, i) => selBar[0] + i)))}>{selBar[0] === selBar[1] ? 'Bar 보기에서 열기' : `Bar 보기에서 차례로 보기 (${selBar[1] - selBar[0] + 1}개)`}</button>
+          <button type="button" className="btn sm" data-testid="fprun-sel-zoom" onClick={() => zoomToCols(sel.a, sel.b)}>확대</button>
           {selBar[0] === selBar[1] && <button type="button" className="btn sm" data-testid="fprun-stitch-sel" onClick={() => { setStitch(`${layerOfCol(sel.a)}-${layerOfCol(sel.b - 1)}`); setZoom(null); setSel(null); }}>이 구간 이어 보기</button>}
+          <button type="button" className="btn sm" data-testid="fprun-sel-fit" onClick={() => fitSpan(sel.a, sel.b)} title="구간 안의 값으로 값 맞춤">값 맞춤</button>
+          <button type="button" className="btn sm" disabled title={noAnim}>재생</button>
+          <button type="button" className="btn sm" data-testid="fprun-sel-copy" onClick={() => { void copyCols(sel.a, sel.b); }} title={`값 복사 — ${keyName()}+C`}>복사</button>
+          <a className="btn sm" data-testid="fprun-sel-xlsx" href={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity, x0: sel.a, x1: sel.b })}>xlsx</a>
           <button type="button" className="btn sm" data-testid="fprun-sel-clear" onClick={() => setSel(null)}>해제</button></span>}
+        {copied && <span className="chip small" data-testid="fprun-copied">{copied}</span>}
+        {rangeEdit && <RangeEdit at={rangeEdit} cur={vaxes[rangeEdit.key] ?? null} onDone={(v) => { if (v) setManualOf(rangeEdit.key)(v); setRangeEdit(null); }} />}
         {point && pointInfo && pointBar && <span className="chip row" style={{ gap: 4 }} data-testid="fprun-point">
           점: <b>{pointBar.label}</b> · {pointInfo.layer}층 ({pointInfo.odd ? '홀' : '짝'}){pointBar.ng ? ' · NG' : ''}
           <button type="button" className="btn sm" data-testid="fprun-point-open" onClick={() => openAt(point.col, point.cam)}>Bar 보기에서 열기</button>
+          <button type="button" className="btn sm" data-testid="fprun-point-tab" title="Bar 보기를 새 탭에서 열기 (연동 없음)" onClick={() => { const h = hrefOf(pointInfo.bar, pointInfo.layer); if (h) window.open(h, '_blank'); }}>새 탭</button>
+          <button type="button" className="btn sm" data-testid="fprun-point-zoom" onClick={() => zoomToBar(pointInfo.bar)}>이 bar 로 확대</button>
+          <button type="button" className="btn sm" data-testid="fprun-point-copy" title={`값 복사 — ${keyName()}+C`} onClick={() => { void copyCols(point.col, point.col + 1); }}>복사</button>
           <button type="button" className="btn sm" aria-label="점 해제" onClick={() => setPoint(null)}>✕</button></span>}
         {stitch === '1-20' && onToDatum && <button type="button" className="btn sm" data-testid="fprun-to-datum" onClick={onToDatum}>Datum 추세에서 보기</button>}
         {stitch && <span className="chip accent" data-testid="fprun-chip-stitch">이어 보기: {stitchLabel(stitch)} <button type="button" className="btn sm" aria-label="이어 보기 해제" onClick={() => setStitch(null)}>✕</button></span>}
@@ -347,7 +479,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
               xs={xs} common={null} parity={ui.parity} hoverCol={hoverCol} sel={sel} summary={false} maOn={maOn} datumOn={false}
               pointCol={point?.col ?? null} nav={nav2} />)) : null;
           const pauses = Object.fromEntries(d.bars.map((b) => [b.uid, b.gap_before_min]));
-          const top = <>{ax && !timeAxis ? <BarAxisHead axis={ax} pauses={pauses} selUid={selUid ?? null} testid="fprun-head" /> : <Head d={d} W={CW} xs={xs} selUid={selUid ?? null} />}
+          const top = <>{ax && !timeAxis ? <BarAxisHead axis={ax} pauses={pauses} selUid={selUid ?? null} testid="fprun-head" onBarContext={(_k, uid, x, y) => { const bi = d.bars.findIndex((b) => b.uid === uid); if (bi >= 0) barNameMenu(bi, x, y); }} /> : <Head d={d} W={CW} xs={xs} selUid={selUid ?? null} />}
             {band && <GradeBand d={d} W={CW} xs={xs} />}</>;
           if (!two) return <>{top}{charts.map(chart)}{compRows}</>;
           const cams = charts.map((c) => c.cam).filter((c, i, a) => a.indexOf(c) === i);
@@ -381,7 +513,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
 interface ChartNav {  // (units: the common bar axis — u; the chart's columns through colOfU)
   full: [number, number]; zoom: [number, number] | null; setZoom: (r: [number, number] | null) => void; tool: Tool; setTool: (t: Tool) => void;
   uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number;
-  onStep: (dir: -1 | 1) => void; onNudge: (dir: -1 | 1, big: boolean) => void; hasSel: () => boolean; onPoint: (col: number, cam: string) => void; onOpen: (col: number, cam?: string) => void;
+  onStep: (dir: -1 | 1) => void; onNudge: (dir: -1 | 1, big: boolean) => void; hasSel: () => boolean;
+  onContext: (col: number, c: FpRunSeries, zone: 'plot' | 'value' | 'name', x: number, y: number) => void; onMenuKey: (rect: DOMRect) => void; onCopy: () => void; onPoint: (col: number, cam: string) => void; onOpen: (col: number, cam?: string) => void;
   onSpan: (a: number, b: number) => void; onOpenSpan: (a: number, b: number) => void; onClear: () => void; onHover: (col: number | null) => void; fit: number;
 }
 
@@ -526,6 +659,14 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
     onPoint: (u) => nav.onPoint(nav.colOfU(u), s.cam), onOpen: (u) => nav.onOpen(nav.colOfU(u), title ? undefined : s.cam),
     onSpan: (a, b) => nav.onSpan(nav.colOfU(a), nav.colOfU(b)), onOpenSpan: (a, b) => nav.onOpenSpan(nav.colOfU(a), nav.colOfU(b)),
     onStep: nav.onStep, onNudge: nav.onNudge, hasSelection: nav.hasSel, onClear: nav.onClear,
+    onContext: (u, cx, cy, target) => {  // RC6 3: the name (bold) → the row's menu; the rest of the label → the value axis' menu
+      const inLabel = !!label.current && target instanceof Node && label.current.contains(target);
+      const zone = !inLabel ? 'plot' : target instanceof Element && target.closest('b') ? 'name' : 'value';
+      nav.onContext(nav.colOfU(u), s, zone, cx, cy);
+      return true;
+    },
+    onMenuKey: () => { const r = ref.current?.getBoundingClientRect(); if (r) nav.onMenuKey(r); },
+    onCopy: nav.onCopy,
     valueZone: (t) => !!label.current && t instanceof Node && label.current.contains(t),
     // RC6 4.6: the value axis made by hand (Shift + wheel over the row, the zoom key over its name, a pan across) → this row 수동
     onValueZoom: (f, at) => { const c = at ?? (lo + hi) / 2, k = Math.max(0.05, Math.min(20, f)); setManual([c - (c - lo) * k, c + (hi - c) * k]); },
@@ -742,4 +883,26 @@ function exportPng(root: HTMLElement | null, eq: string) {
   let y = 0;
   cs.forEach((c) => { ctx.drawImage(c, 0, y); y += c.height; });
   const a = document.createElement('a'); a.download = `FP_run_${eq}.png`; a.href = out.toDataURL('image/png'); a.click();
+}
+
+/** RC6 3 ④ 범위 직접 입력…: a row's value axis by numbers (that row 수동). */
+function RangeEdit({ at, cur, onDone }: { at: { name: string; x: number; y: number }; cur: [number, number] | null; onDone: (v: [number, number] | null) => void }) {
+  const [lo, setLo] = useState(cur ? String(+cur[0].toFixed(3)) : '');
+  const [hi, setHi] = useState(cur ? String(+cur[1].toFixed(3)) : '');
+  const a = Number(lo), b = Number(hi), ok = lo !== '' && hi !== '' && Number.isFinite(a) && Number.isFinite(b) && b > a;
+  return (
+    <div className="panel ctx-menu small" role="dialog" aria-label={`${at.name} 값 축 범위`} data-testid="fprun-range-edit"
+      style={{ position: 'fixed', left: Math.min(at.x, window.innerWidth - 300), top: Math.min(at.y, window.innerHeight - 90), zIndex: 1000 }}>
+      <div className="ctx-head">{at.name} 값 축 — 범위 직접 입력</div>
+      <div className="ctx-range">
+        <input className="input sm" style={{ width: 80 }} type="number" aria-label="최소" data-testid="fprun-range-lo" value={lo} autoFocus onChange={(e) => setLo(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && ok) onDone([a, b]); if (e.key === 'Escape') onDone(null); }} />
+        ~
+        <input className="input sm" style={{ width: 80 }} type="number" aria-label="최대" data-testid="fprun-range-hi" value={hi} onChange={(e) => setHi(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && ok) onDone([a, b]); if (e.key === 'Escape') onDone(null); }} /> µm
+        <button type="button" className="btn sm primary" disabled={!ok} data-testid="fprun-range-ok" onClick={() => onDone([a, b])}>적용</button>
+        <button type="button" className="btn sm" onClick={() => onDone(null)}>취소</button>
+      </div>
+    </div>
+  );
 }

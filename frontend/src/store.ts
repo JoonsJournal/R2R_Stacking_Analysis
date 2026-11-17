@@ -97,6 +97,7 @@ interface UIState {
   fprunPlace: 'dock' | 'float' | 'detach'; // RC5 2.6 ③ FP 연속 차트: the analysis tab · a floating window · its own browser window (this browser)
   fprunCtx: { eq: string; product: string | null; rolls: string[]; sel: string | null; dataset: string | null } | null; // what ③ shows (the windows follow)
   fprunPick: { uid: string; nonce: number } | null; // a bar chosen in the separate window (③ takes it)
+  barChain: string[] | null; // RC6 3 · 7 "Bar 보기에서 차례로 보기": ④'s 이전 · 다음 go within these bars
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
   bumpDataset: () => void;
@@ -179,6 +180,7 @@ export const useUI = create<UIState>((set) => ({
   fprunPlace: (['float', 'detach'].includes(stored('ui.fprunPlace') ?? '') ? stored('ui.fprunPlace') : 'dock') as 'dock' | 'float' | 'detach',
   fprunCtx: null,
   fprunPick: null,
+  barChain: null,
   set: (p) => set(p),
   bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
   notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),

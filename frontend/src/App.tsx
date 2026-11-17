@@ -1,3 +1,4 @@
+import { ContextMenuHost } from './components/ContextMenu';
 import { type ReactNode, lazy, Suspense, useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { api, setApiDataset, useDatasetId } from './api';
@@ -110,6 +111,7 @@ export default function App() {
             <Route path="/monitor" element={<Placeholder title="⑥ 모니터링" note="설비 타일 · 알람 (설계서 8.7)" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <ContextMenuHost />
         </Suspense>
       </DatasetGate>
       <LoadModal />

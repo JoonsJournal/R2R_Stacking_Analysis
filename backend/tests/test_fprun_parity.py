@@ -94,3 +94,16 @@ def test_xlsx_parity_keeps_that_parity_only(client):
         r = c.get(f"/equipments/EQA/fp-run.xlsx?{q}&parity={parity}")
         rows = xlsx.read_back(r.content)
         assert {row[3] for row in rows[1:]} == want
+
+
+def test_xlsx_span_keeps_those_columns_only(client):
+    """RC6 3 "xlsx 로 내보내기 (이 구간)": x0-x1 = those columns (layers) only."""
+    from app import xlsx
+    c, ds = client
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    q = f"product={bars[0]['product']}&rolls={bars[0]['roll_id']}&dataset={ds}"
+    allr = xlsx.read_back(c.get(f"/equipments/EQA/fp-run.xlsx?{q}").content)[1:]
+    part = xlsx.read_back(c.get(f"/equipments/EQA/fp-run.xlsx?{q}&x0=10&x1=30").content)[1:]
+    ncam = len({r[5] for r in allr})
+    assert len(part) == 20 * ncam
+    assert {r[2] for r in part} == {r[2] for r in allr[10 * ncam:30 * ncam]}
