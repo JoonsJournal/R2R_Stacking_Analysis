@@ -10,7 +10,7 @@
 // GET /bars/u/{uid}/fp-series (that bar's rows only), /segments?cams=true for the segment lines.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type BarDetail } from '../../api';
-import { ChartTools, type ValueKind } from '../../components/ChartTools';
+import { ChartTools, MarkChoice, type ValueKind } from '../../components/ChartTools';
 import { ChartWindow } from '../../components/ChartWindow';
 import { interaction, type Tool } from '../../lib/interaction';
 import { Lko, Ltip } from '../../lib/labels';
@@ -253,10 +253,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
           <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="fp-ov-others" checked={ov.others} onChange={(e) => setOv('others', e.target.checked)} /> 다른 카메라 (옅게)</label>
           <label className="row small" style={{ gap: 4 }} title="모서리 카메라만 — 층 분해의 적합값, 실제와의 차이 = 국부"><input type="checkbox" data-testid="fp-ov-comp" checked={ov.comp} onChange={(e) => setOv('comp', e.target.checked)} /> 층 성분으로 설명되는 부분</label>
           <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="fp-ov-segs" checked={ov.segs} onChange={(e) => setOv('segs', e.target.checked)} /> 추세 구간 적합선</label>
-          <span className="seg" role="group" aria-label="값 표시">
-            {(['dot', 'line'] as const).map((m) => <button key={m} type="button" className={ui.fpMark === m ? 'on' : ''} data-testid={`fp-mark-${m}`}
-              onClick={() => { keep('ui.fpMark', m === 'dot' ? null : m); ui.set({ fpMark: m }); }}>{m === 'dot' ? '점' : '선'}</button>)}
-          </span>
+          <MarkChoice />
         </>}>
         <button type="button" className={`btn sm${linked ? ' primary' : ''}`} title="층 범위를 3D 와 함께" data-testid="fp-link" onClick={() => setLinked(!linked)}>🔗</button>
         <button type="button" className={`btn sm${win.pin ? ' primary' : ''}`} title="이 bar 로 고정 (다른 bar 로 넘어가도 남음)" data-testid="fp-pin"
@@ -277,7 +274,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
             <FpChart key={axis} testid={`fp-chart-${axis}`} title={axis === 'x' ? `X · MD (${win.cam}_DX)` : `Y · CD (${win.cam}_DY)`}
               z={z} odd={odd} tracks={tracks(axis)} datum={datumOn ? datumOf(k as 0 | 1) : null} limits={limOn ? cam.limits?.[axis] ?? null : null}
               parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={maOn ? ui.ma || FP_MA : null}
-              onPick={pick} onRange={onRange} width={cw} height={ch} info={info(axis)} xSpan={xSpan} mark={ui.fpMark} zero={value === 'rel' || value === 'both'}
+              onPick={pick} onRange={onRange} width={cw} height={ch} info={info(axis)} xSpan={xSpan} mark={ui.fpMark} joinAll={ui.fpJoinAll} zero={value === 'rel' || value === 'both'}
               tool={tool} setTool={setTool} fit={fit} autoFit={autoFit} span={span} onSpan={(a, b) => setSpan([a, b])}
               onOpenSpan={(a, b) => onRange([a, b])} onClear={() => setSpan(null)} corrected={cam.flag.map((f) => f === 1)} />
           ))}

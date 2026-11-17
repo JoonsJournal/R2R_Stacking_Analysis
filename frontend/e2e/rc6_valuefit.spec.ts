@@ -75,7 +75,7 @@ test('V4 zoomed: the axis follows the new span right away; V6 thinned or not, th
   await page.mouse.move(bb.x + bb.width * 0.2, bb.y + 30); await page.mouse.down(); await page.mouse.move(bb.x + bb.width * 0.4, bb.y + 30, { steps: 5 }); await page.mouse.up();
   await expect(page.getByTestId('axis-zoom')).toBeVisible();
   await check(page, 'V4 zoomed');
-  expect([kind0, await row.getAttribute('data-drawn-kind')]).toContain('points'); // (one of the two drawings is per layer)
+  for (const k of [kind0, await row.getAttribute('data-drawn-kind')]) expect(['points', 'band']).toContain(k); // (RC6 8: points from 3 px a layer, else the band)
 });
 
 test('V5 · 5장: 홀수층 then a pan — the axis from the moved span\'s odd layers; the mouse goes to the nearest odd layer', async ({ page }) => {

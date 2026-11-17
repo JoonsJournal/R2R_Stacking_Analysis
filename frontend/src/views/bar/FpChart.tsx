@@ -32,7 +32,7 @@ function ma(z: number[], v: (number | null)[], keep: boolean[], w: number): (num
   return out;
 }
 
-export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, selected, range, maWin, onPick, onRange, width, height, info, testid, dashEven = false, onTitle, xSpan, mark = 'line', zero = false,
+export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, selected, range, maWin, onPick, onRange, width, height, info, testid, dashEven = false, onTitle, xSpan, mark = 'line', joinAll = false, zero = false,
   tool = 'pan', setTool = () => {}, fit = 0, autoFit = true, span = null, onSpan, onOpenSpan, onClear, corrected }: {
   title: string; z: number[]; odd: boolean[]; tracks: FpTrack[]; datum: { odd: number | null; even: number | null } | null;
   limits: FpLimits | null; parity: Parity; ghost: boolean; selected: number | null; range: [number, number];
@@ -41,7 +41,8 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   dashEven?: boolean; // W8: parity by line style (odd solid, even dashed), colour by the track (MD / CD)
   onTitle?: () => void; // W8: the column title opens the camera's window
   xSpan?: number; // W8: a value span shared by the columns (centre per column)
-  mark?: 'line' | 'dot'; // the main values: a thin faint line or points
+  mark?: 'line' | 'dot' | 'both' | 'hide'; // RC6 8.1 the main values: points · a thin line · both · none (the moving average apart)
+  joinAll?: boolean; // RC6 8.1 전체: every layer in order on one line (else odd and even each their own)
   zero?: boolean; // the 0 line (relative values)
   tool?: Tool; setTool?: (t: Tool) => void; // RC5 2.3 the window's tool
   fit?: number; autoFit?: boolean; // [값 맞춤] (a bump) and the automatic fit when the layer range changes
@@ -133,7 +134,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
     <div className="fp-chart" data-testid={testid} data-span={(x1 - x0).toFixed(3)} data-vzoom={vz ? 1 : 0} data-sel={sel ?? ''} data-parity={parity}
       data-value-min={x0.toFixed(4)} data-value-max={x1.toFixed(4)} data-value-axis="horizontal" data-fit-mode={vz ? 'manual' : 'auto'}
       data-fit-min={fitVals.n ? fitVals.min.toFixed(4) : ''} data-fit-max={fitVals.n ? fitVals.max.toFixed(4) : ''} data-fit-n={fitVals.n}
-      data-main-start={r0} data-main-end={r1} data-drawn={fitVals.n} data-drawn-kind={mark === 'dot' ? 'points' : 'line'}
+      data-main-start={r0} data-main-end={r1} data-drawn={fitVals.n} data-drawn-kind={mark} data-join={joinAll && parity === 'all' ? 'all' : 'parity'}
       data-range={`${range[0]}-${range[1]}`}>
       <svg ref={(el) => { svg.current = el; navRef(el as unknown as HTMLElement | null); }} width={W} height={H}
         style={{ display: 'block', userSelect: 'none', touchAction: 'none' }} data-tool={tool} /* (the pointer's look: useChartNav) */
@@ -172,13 +173,16 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
             ? <g key={`${k}${p}`}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
               ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={2.2} fill="none" stroke={p === 'odd' ? ODD : EVEN} opacity={0.8} /> : null))}</g>
             : t.both && p === 'even' ? null
-            : mark === 'dot' && !t.overlay && !t.alt && !t.faint
-              ? <g key={`${k}${p}`} data-testid={`fp-dots-${p}`} opacity={faint[p] ? 0.2 : 0.55}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
-                ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={1.5} fill={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} /> : null))}</g>
-            : <path key={`${k}${p}`} data-testid={t.overlay ? 'fp-overlay' : `fp-line-${p}`} data-label={t.overlay ? t.label : undefined} data-alt={t.alt ? 1 : undefined}
-              d={line(t.v, t.both ? z.map(() => true) : p === 'odd' ? keepOdd : keepEven, t.alt ? xa : xs)} fill="none"
-              stroke={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} strokeDasharray={t.dash ?? (dashEven && p === 'even' ? '4 3' : undefined)}
-              strokeWidth={1} opacity={faint[p] ? 0.2 : t.faint || !t.overlay ? 0.45 : 1}>{t.overlay && <title>{t.label}</title>}</path>
+            : <g key={`${k}${p}`}>
+              {(t.overlay || t.alt || t.faint || mark === 'line' || mark === 'both') && !(mark === 'hide' && !t.overlay && !t.alt && !t.faint) && !(joinAll && parity === 'all' && p === 'even' && !t.overlay && !t.alt)
+                && <path data-testid={t.overlay ? 'fp-overlay' : `fp-line-${p}`} data-label={t.overlay ? t.label : undefined} data-alt={t.alt ? 1 : undefined}
+                  d={line(t.v, t.both || (joinAll && parity === 'all' && !t.overlay && !t.alt) ? z.map(() => true) : p === 'odd' ? keepOdd : keepEven, t.alt ? xa : xs)} fill="none"
+                  stroke={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} strokeDasharray={t.dash ?? (dashEven && p === 'even' ? '4 3' : undefined)}
+                  strokeWidth={1} opacity={faint[p] ? 0.2 : t.faint || !t.overlay ? (p === 'even' && !t.overlay ? 0.32 : 0.45) : 1}>{t.overlay && <title>{t.label}</title>}</path>}
+              {(mark === 'dot' || mark === 'both') && !t.overlay && !t.alt && !t.faint
+                && <g data-testid={`fp-dots-${p}`} opacity={faint[p] ? 0.2 : 0.55}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
+                  ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={1.5} fill={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} /> : null))}</g>}
+            </g>
         ))))}
         {maWin && tracks.filter((t) => !t.faint && !t.hollow && !t.overlay).slice(0, 1).map((t) => (['odd', 'even'] as const).map((p) => (show[p] ? (
           <path key={`ma${p}`} data-testid="fp-ma" d={line(ma(z, t.v, p === 'odd' ? keepOdd : keepEven, maWin), p === 'odd' ? keepOdd : keepEven)}

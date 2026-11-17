@@ -2,6 +2,7 @@
 // variable width) beside four layer-profile columns sharing the 3D layer heights, controls below.
 // Sidebar (own scroll) = shape + key index cards, layer k detail, collapsible detail indices and
 // odd/even diagnostics.
+import { announceBarSel } from '../lib/mainLink';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api, type BarStep, useDatasetId } from '../api';
@@ -135,6 +136,14 @@ export default function BarView() {
   }, [uid, params.eq, params.bar]);
 
   useEffect(() => { if (detail) ui.set({ fpBar: detail.uid }); }, [detail?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  // RC6 7: ④'s bar · layer (range) → the separate windows' selection (when following)
+  useEffect(() => {
+    if (!detail || !ui.followWindows) return;
+    const z = detail.layers.layer_idx, k = ui.selectedLayer;
+    const rng: [number, number] | null = ui.sectionMode === 'range' && z.length
+      ? [z[Math.max(0, Math.min(z.length - 1, ui.layerRange[0]))], z[Math.max(0, Math.min(z.length - 1, ui.layerRange[1]))]] : null;
+    announceBarSel({ uid: detail.uid, layer: k != null && k < z.length ? z[k] : null, range: rng });
+  }, [detail?.uid, ui.selectedLayer, ui.sectionMode, ui.layerRange[0], ui.layerRange[1], ui.followWindows]); // eslint-disable-line react-hooks/exhaustive-deps
   const fpPlace = useUI((x) => x.fpPlace);
   useEffect(() => (fpPlace === 'detach' ? startFpSync('main') : undefined), [fpPlace]); // rc4 10: the detached FP window follows ④
   // ?layer=N ↔ selected layer k (also from the ③ layer heatmap). The URL is applied once per bar
@@ -271,7 +280,12 @@ export default function BarView() {
     return `${barHref(next)}${t ? `?${t}` : ''}`;
   };
 
+  // RC6 7 "Bar 보기에서 차례로 보기": 이전 · 다음 (and PageUp · PageDown) go within the chosen bars
+  const chainList = useUI((x) => x.barChain);
+  const chainAt = chainList && detail ? chainList.indexOf(detail.uid) : -1;
+  const chainStep = (dir: -1 | 1) => { const u = chainList?.[chainAt + dir]; if (u) nav(nextBarHref(u)); };
   const step = (s: BarStep | null | undefined) => {
+    if (chainAt >= 0 && s) { chainStep(s === nb?.prev ? -1 : 1); return; }
     if (!s) return;
     nav(nextBarHref(s.uid));
     if (s.crosses_roll) ui.notify(`롤 경계를 넘었습니다 → 롤 ${rollLabel(s.roll_id, rollIds)} 의 ${s.label}`);
@@ -305,7 +319,7 @@ export default function BarView() {
       {detail && nb && nb.uid === detail.uid && (
         <span className="small muted" data-testid="bar-pos" title={`롤 ${rollLabel(detail.roll_id, rollIds)} 안의 ${nb.index}번째 / ${nb.n} · ${detail.epoch_id}`}>{nb.index}/{nb.n}</span>
       )}
-      <button type="button" className="btn sm" data-testid="bar-prev" aria-label="이전 bar" disabled={!nb?.prev} onClick={() => step(nb?.prev)} title={stepTitle(nb?.prev, '이전')}>◀ 이전</button>
+      <button type="button" className="btn sm" data-testid="bar-prev" aria-label="이전 bar" disabled={chainAt >= 0 ? chainAt === 0 : !nb?.prev} onClick={() => step(nb?.prev)} title={stepTitle(nb?.prev, '이전')}>◀ 이전</button>
       <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(nextBarHref(e.target.value))} style={{ maxWidth: 260 }}>
         {(list?.bars ?? []).filter((b) => b.usable).map((b) => (
           <option key={b.uid} value={b.uid}>
@@ -313,7 +327,11 @@ export default function BarView() {
           </option>
         ))}
       </select>
-      <button type="button" className="btn sm" data-testid="bar-next" aria-label="다음 bar" disabled={!nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 ▶</button>
+      <button type="button" className="btn sm" data-testid="bar-next" aria-label="다음 bar" disabled={chainAt >= 0 ? chainAt === (chainList?.length ?? 0) - 1 : !nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 ▶</button>
+      {chainAt >= 0 && chainList && <span className="chip accent" data-testid="bar-chain">선택한 {chainList.length}개 중 {chainAt + 1}번째
+        <button type="button" className="btn sm" aria-label="차례로 보기 끝내기" onClick={() => ui.set({ barChain: null })}>✕</button></span>}
+      <button type="button" className={`btn sm${ui.followWindows ? ' on' : ''}`} data-testid="follow-windows" aria-pressed={ui.followWindows}
+        title="창 따라가기 — 별도 창(③ FP 연속 차트)에서 고른 점·구간을 ④ 가 따라가고, ④ 의 bar·층이 별도 창의 선택이 됨" onClick={() => ui.set({ followWindows: !ui.followWindows })}>⇄ 창 따라가기</button>
       {listErr && <span className="chip warn" title={listErr}>bar 목록 실패</span>}
       {eqs && !eqs.length && <span className="chip warn">활성 데이터셋 없음 · ① 에서 로드</span>}
       <button className="btn sm" data-testid="to-roll" onClick={() => {  // S3: ③ as it was left, on this bar

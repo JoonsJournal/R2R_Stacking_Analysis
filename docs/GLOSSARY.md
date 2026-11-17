@@ -187,6 +187,12 @@
 | `menu_row_only` | **이 줄만 보기 (Show this row only)** | Only | 다른 줄을 숨김 |
 | `menu_row_hide` | **이 줄 숨기기 (Hide this row)** | Hide | 이 줄을 숨김 |
 | `menu_row_all` | **모든 줄 보기 (Show all rows)** | All | 숨긴 줄을 다시 보임 |
+| `mark_values` | **층별 값 (Layer values)** | Values | 층마다의 FP 값을 그리는 법 — 이동평균선은 따로 켜고 끔 |
+| `mark_dot` | **점 (Points)** | Points | 층마다 점(층 간격 3 px 이상), 좁으면 화면 한 칸의 최소~최대 띠 |
+| `mark_line` | **선 (Line)** | Line | 같은 홀짝의 층끼리 이음(층 간격 1 px 이상), 좁으면 띠 |
+| `mark_both` | **점 + 선 (Points and line)** | Both | 점과 선을 함께 |
+| `mark_hide` | **숨김 (Hidden)** | Hide | 층별 값을 그리지 않음(이동평균선만 볼 때) |
+| `join_all` | **전체 보기에서 모든 층을 차례로 잇기 (Join every layer in order (all layers view))** | Join all | 켜면 전체 보기에서 선 하나로 층 순서대로 — Datum 상대값처럼 홀짝의 차가 작을 때. 끄면 홀수층끼리·짝수층끼리 따로 |
 | `equal_scale` | **모든 줄을 같은 눈금으로 (Same scale for all rows)** | Same scale | 줄들 가운데 가장 넓은 범위를 모든 줄에 — 가운데는 줄마다 자기 값의 가운데. 카메라끼리 움직인 크기를 견줄 때 |
 | `value_manual` | **값 축을 직접 정함 (Value axis set by hand)** | Manual | 값 축을 직접 정함 — [값 맞춤] 을 누르면 자동으로 |
 | `series_centre` | **계열마다 가운데를 0 으로 (Centre each series)** | Centre | 한 칸의 X · Y 가 멀리 떨어져 납작할 때: 계열마다 보이는 구간의 중앙값을 빼고 그림(그림만, 값은 그대로) |

@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type FpRun, type FpRunCams, type FpRunSeries } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
-import { ChartHint, ChartTools } from '../../components/ChartTools';
+import { ChartHint, ChartTools, MarkChoice } from '../../components/ChartTools';
 import { CorrNote } from '../bar/FpWindow';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
@@ -30,6 +30,7 @@ import { useSessionState } from '../../lib/viewState';
 import { fitOpts } from '../../lib/valueFit';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import { openMenu } from '../../lib/contextMenu';
+import { followInMain, onBarSel, openInMain } from '../../lib/mainLink';
 import { useUI } from '../../store';
 
 type Value = 'actual' | 'raw' | 'rel';
@@ -157,6 +158,19 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     return Math.round(timeOf!.back(t0 + (px / CW) * (t1 - t0)));
   };
   const barOf = (col: number) => (d ? d.bars.findIndex((b) => col >= b.i0 && col < b.i1) : -1);
+  // RC6 7: in the separate window, ④'s bar · layer (range) becomes this chart's selection (the zoom is left as it is)
+  const dRef = useRef(d);
+  dRef.current = d;
+  useEffect(() => (here !== 'detach' ? undefined : onBarSel((m) => {
+    const dd = dRef.current;
+    if (!dd || !useUI.getState().followWindows) return;
+    const b = dd.bars.find((x) => x.uid === m.uid);
+    if (!b) return;
+    const colOfLayer = (L: number) => (b.l0 != null ? Math.max(b.i0, Math.min(b.i1 - 1, b.i0 + (L - b.l0))) : b.i0);
+    if (m.range) { setSel({ a: colOfLayer(m.range[0]), b: colOfLayer(m.range[1]) + 1 }); setPoint(null); return; }
+    setSel(null);
+    setPoint((p) => ({ col: colOfLayer(m.layer ?? b.l0 ?? 1), cam: p?.cam ?? dd.series[0]?.cam ?? '' }));
+  })), [here]);
   // RC6 5: 홀수층 / 짝수층 — the mouse, a click and a span's ends go to the nearest layer of that parity (the data's odd flag;
   // a thinned column holds both parities and stays)
   const snap = (col: number) => {
@@ -200,7 +214,13 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (cam) q.set('fp', cam); // ④ opens that camera's FP chart window
     return `${barHref(bar.uid)}${q.size ? `?${q}` : ''}`;
   };
-  const toBar = (b: number, layer: number | null, range?: [number, number], cam?: string) => { const h = hrefOf(b, layer, range, cam); if (h) nav(h); };
+  // RC6 7.1: in the separate window every "go to ④" is asked of the main window — this window never changes its own screen
+  const detached = here === 'detach';
+  const go = (h: string, chainUids: string[] | null = null) => {
+    if (!detached) { useUI.getState().set({ barChain: chainUids }); nav(h); return; }
+    void openInMain(h, chainUids).then((r) => { setCopied(r === 'main' ? '본 창에서 열었습니다' : '본 창이 없어 새 창으로 열었습니다'); window.setTimeout(() => setCopied(null), 2000); });
+  };
+  const toBar = (b: number, layer: number | null, range?: [number, number], cam?: string) => { const h = hrefOf(b, layer, range, cam); if (h) go(h); };
   const applied = useRef<number | null>(null);
   useEffect(() => { if (focus) { setStitch('1-20'); setSel(null); } }, [focus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {  // D-2: once the 1~20층 run is there, the focused bar in view (± 2 bars)
@@ -255,6 +275,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     setPoint({ col, cam });
     const ci = colInfo(col), u = ci ? d?.bars[ci.bar]?.uid : undefined;
     if (u) onBar?.(u);
+    if (u && ci && detached) followInMain({ uid: u, layer: ci.layer, range: null }); // RC6 7: ④ (if open) follows
   };
   const openSpan = (a: number, b: number) => {  // [Bar 보기] drag / the state line's button: the first bar, its layers as the range
     const bA = barOf(a), bB = barOf(Math.max(a, b - 1)), l0 = layerOfCol(a), l1 = layerOfCol(b - 1);
@@ -272,6 +293,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   if (!d) return <LoadState err={null} label="롤 FP 연속 차트를 불러오는 중…" compact />;
   const showMenu = (
     <>
+      <MarkChoice />
       <label className="row" style={{ gap: 4 }} title={Ltip('moving_avg')}><input type="checkbox" data-testid="fprun-ma-on" checked={maOn} onChange={(e) => setMaOn(e.target.checked)} /> {Lko('moving_avg')}
         <input type="number" className="input sm" style={{ width: 52 }} min={5} max={101} step={2} value={ma} data-testid="fprun-ma" disabled={!maOn} onChange={(e) => setMa(Number(e.target.value))} />층</label>
       <label className="row" style={{ gap: 4 }} title={Ltip('datum_line')}><input type="checkbox" data-testid="fprun-datum-on" checked={datumOn} onChange={(e) => setDatumOn(e.target.checked)} /> {Lko('datum_line')}</label>
@@ -296,6 +318,14 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   );
   const pointInfo = point ? colInfo(point.col) : null;
   const pointBar = pointInfo ? d.bars[pointInfo.bar] : null;
+  // RC6 7: a span chosen in the separate window → ④ shows its first bar with that bar's part as the range
+  const followSpan = (v: Sel) => {
+    if (!detached) return;
+    const ba = barOf(v.a), bb = barOf(Math.max(v.a, v.b - 1)), b = d.bars[ba];
+    if (!b) return;
+    const la = layerOfCol(v.a), lb = ba === bb ? layerOfCol(v.b - 1) : b.l1 ?? null;
+    followInMain({ uid: b.uid, layer: la, range: la != null && lb != null ? [la, lb] : null });
+  };
   // ---------------------------------------------------------------- RC6 3 오른쪽 클릭 메뉴 (every item also a button)
   const zoomToCols = (a: number, b: number) => { const ua = uOfCol(a), ub = uOfCol(Math.max(a + 1, b)); if (ub > ua) setZoom([ua, ub]); };
   const zoomToBar = (bi: number) => { const k = axis?.index.get(d.bars[bi]?.uid ?? ''); if (k != null) setZoom([k, k + 1]); };
@@ -322,8 +352,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const xlsxCols = (a: number, b: number) => { window.location.href = api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity, x0: a, x1: b }); };
   const chain = (bis: number[]) => {  // Bar 보기에서 차례로 보기: the first bar, ④'s 이전 · 다음 within these bars (RC6 7)
     const uids = bis.map((i) => d.bars[i]?.uid).filter(Boolean) as string[];
-    useUI.getState().set({ barChain: uids });
-    toBar(bis[0], null);
+    const h = hrefOf(bis[0], null); if (h) go(h, uids);
   };
   const pointMenu = (col: number, cam: string, x: number, y: number) => {
     const ci = colInfo(col); if (!ci) return;
@@ -412,7 +441,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
     hasSel: () => !!(sel || point),
     onPoint: (col: number, cam: string) => choose(snap(col), cam), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
-    onSpan: (a: number, b: number) => setSel({ a: snap(a), b: snap(b) + 1 }), onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
+    onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); setHoverCol(col); const ci = col == null ? null : colInfo(col); useUI.getState().set({ rollHover: ci ? d.bars[ci.bar]?.uid ?? null : null }); },
     onClear: () => { setSel(null); setPoint(null); }, fit, onContext, onMenuKey, onCopy };
   return (
@@ -697,6 +726,15 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
     return [c - common / 2, c + common / 2];
   }, [dom[0], dom[1], common, manual?.[0], manual?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const ys = useCallback((v: number) => 4 + (1 - (v - lo) / (hi - lo)) * (H - 8), [lo, hi, H]);
+  // RC6 8: how the layer values are drawn now — a layer's width on the screen decides (points ≥ 3 px with a 2.5 … 3.5 px
+  // margin so a zoom at the edge does not flicker; a line ≥ 1 px; else the band), with the choice 층별 값 (8.1)
+  const mark = useUI((x) => x.fpMark), joinAll = useUI((x) => x.fpJoinAll);
+  const pxLayer = n > 1 && step === 1 ? Math.abs(xs(colOf(1)) - xs(colOf(0))) : 0;
+  const wide = useRef(false);
+  if (pxLayer >= 3.5) wide.current = true; else if (pxLayer < 2.5) wide.current = false;
+  const drawKind: 'points' | 'line' | 'both' | 'band' | 'hide' = mark === 'hide' ? 'hide'
+    : wide.current ? (mark === 'dot' ? 'points' : mark)
+    : pxLayer >= 1 && (mark === 'line' || mark === 'both') ? 'line' : 'band';
   const draw = useCallback(() => {
     const c = ref.current;
     if (!c) return;
@@ -754,16 +792,38 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
         });
       });
     });
-    // raw: thin grey (min / max columns when thinned) — the shown values only (RC6 4.2: this parity, C5 · C6)
-    ctx.strokeStyle = '#B8BEC7'; ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let k = 0; k < n; k++) {
-      const c = columnValues(s, k, par, d.layer_of.odd);
-      if (!c) continue;
-      const x = xs(colOf(k));
-      if (c[0] === c[1]) { ctx.moveTo(x, ys(c[0]) - 0.5); ctx.lineTo(x, ys(c[0]) + 0.5); } else { ctx.moveTo(x, ys(c[1])); ctx.lineTo(x, ys(c[0]) + 0.5); }
+    // RC6 8 · 8.1 the layer values (the shown values only — this parity, C5 · C6): points when a layer is ≥ 3 px wide, a line
+    // (odd and even each their own, or every layer in order) when ≥ 1 px, else a faint min … max band per screen pixel —
+    // never gone between two zooms; 숨김 draws none (the moving average apart)
+    if (drawKind === 'band') {
+      const lo: number[] = [], hi: number[] = [];
+      for (let k = 0; k < n; k++) {
+        const c = columnValues(s, k, par, d.layer_of.odd);
+        if (!c) continue;
+        const px = Math.round(xs(colOf(k)));
+        if (px < -1 || px > W + 1) continue;
+        lo[px] = lo[px] == null ? c[0] : Math.min(lo[px], c[0]); hi[px] = hi[px] == null ? c[1] : Math.max(hi[px], c[1]);
+      }
+      ctx.fillStyle = 'rgba(122,131,144,0.55)';
+      hi.forEach((h, px) => { if (h == null) return; const yt = ys(h), yb = ys(lo[px]); ctx.fillRect(px, yt, 1, Math.max(1, yb - yt)); });
     }
-    ctx.stroke();
+    if (drawKind === 'line' || drawKind === 'both') {
+      (joinAll && par === 'all' ? (['all'] as const) : (['odd', 'even'] as const)).forEach((p) => {
+        if (p !== 'all' && par !== 'all' && p !== par) return;
+        ctx.strokeStyle = p === 'even' ? 'rgba(107,114,128,0.45)' : 'rgba(75,85,99,0.7)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        let pen = false, lastBar = -1;
+        for (let k = 0; k < n; k++) {
+          if (p !== 'all' && (p === 'odd') !== !!d.layer_of.odd[k]) continue; // (the other parity: this line goes on over it)
+          const c = columnValues(s, k, par, d.layer_of.odd), bar = d.layer_of.bar[k];
+          if (!c || bar !== lastBar) { pen = false; lastBar = bar; if (!c) continue; } // a bar's end, a stitched piece, a camera off: the line breaks
+          const x = xs(colOf(k)), y = ys(c[0]);
+          if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+          pen = true;
+        }
+        ctx.stroke();
+      });
+    }
     // the moving average per parity (never across a bar: the server cut it)
     if (maOn) (['odd', 'even'] as const).forEach((p) => {
       if ((parity === 'odd' && p === 'even') || (parity === 'even' && p === 'odd')) return;
@@ -780,6 +840,15 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
       }
       ctx.stroke();
     });
+    // the points over the moving average: a layer's value is never hidden under it (bands and lines stay beneath it)
+    if (drawKind === 'points' || drawKind === 'both') {
+      for (let k = 0; k < n; k++) {
+        const c = columnValues(s, k, par, d.layer_of.odd);
+        if (!c) continue;
+        ctx.fillStyle = d.layer_of.odd[k] ? 'rgba(55,65,81,0.85)' : 'rgba(75,85,99,0.65)';
+        ctx.beginPath(); ctx.arc(xs(colOf(k)), ys(c[0]), 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     // rc4 this camera's own segments (a thick line along the top, up red · down blue) and events (▼)
     if (cams) {
       const ax = s.axis === 'x' ? 'dx' : 'dy';
@@ -841,7 +910,7 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
         ctx.fillStyle = '#E5E7EB'; ctx.fillRect(0, top, W, 1); // (the row's name: in the label column, fix 11)
       });
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, hoverCol, summary, limits, cams, maOn, datumOn, pointCol]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, hoverCol, summary, limits, cams, maOn, datumOn, pointCol, drawKind, joinAll]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
   const tip = `Shift+휠 (이 줄 위) · 이름 위 ${keyName()}+휠 = 값 확대·축소 — 이 줄만 수동 · [${Lko('value_fit')}] = 자동으로`;
   return (
@@ -850,7 +919,7 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
       data-value-min={lo.toFixed(4)} data-value-max={hi.toFixed(4)} data-value-axis="vertical" data-parity={par}
       data-fit-min={fitted ? fitted.vis.min.toFixed(4) : ''} data-fit-max={fitted ? fitted.vis.max.toFixed(4) : ''} data-fit-n={fitted?.vis.n ?? 0}
       data-fit-mode={manual ? 'manual' : 'auto'} data-main-start={fitted?.vis.first != null ? colOf(fitted.vis.first) : ''} data-main-end={fitted?.vis.last != null ? colOf(fitted.vis.last) : ''}
-      data-drawn={fitted?.vis.n ?? 0} data-drawn-kind={step > 1 ? 'band' : 'points'}
+      data-drawn={fitted?.vis.n ?? 0} data-drawn-kind={drawKind} data-px-layer={pxLayer.toFixed(2)}
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
       <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} title={tip}

@@ -5,6 +5,7 @@
 // [?] shows the controls on one page. The parity is the program's one choice (④'s too).
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PARITY_LABELS, type Parity } from '../lib/analysisSettings';
+import { store as keep } from '../lib/browserStore';
 import { countUse, hintLine, interaction, keyName, type Tool, TOOLS, toolTip } from '../lib/interaction';
 import { Lko, Ltip } from '../lib/labels';
 import { useHeldTool } from '../lib/useChartNav';
@@ -131,4 +132,21 @@ function HelpButton({ name }: { name: string }) {
 /** The hint line under a chart (the same words everywhere). */
 export function ChartHint({ main, testid, children }: { main: 'bar' | 'layer'; testid?: string; children?: ReactNode }) {
   return <span className="muted chart-hint" data-testid={testid}>{children ?? hintLine({ main })}</span>;
+}
+
+/** RC6 8.1 층별 값 [점 | 선 | 점 + 선 | 숨김] and "전체 보기에서 모든 층을 차례로 잇기" — one choice for every FP chart (③ · ④ ·
+ *  the separate windows), kept in this browser. */
+export function MarkChoice() {
+  const mark = useUI((s) => s.fpMark), joinAll = useUI((s) => s.fpJoinAll), set = useUI((s) => s.set);
+  return (
+    <span className="row" style={{ gap: 6, flexWrap: 'wrap' }} data-testid="mark-choice" data-mark={mark}>
+      <span className="muted" title={Ltip('mark_values')}>{Lko('mark_values')}</span>
+      <span className="seg" role="group" aria-label={Lko('mark_values')}>
+        {(['dot', 'line', 'both', 'hide'] as const).map((m) => <button key={m} type="button" className={mark === m ? 'on' : ''} data-testid={`fp-mark-${m}`} title={Ltip(`mark_${m}`)}
+          onClick={() => { countUse(`mark.${m}`); keep('ui.fpMark', m === 'dot' ? null : m); set({ fpMark: m }); }}>{Lko(`mark_${m}`)}</button>)}
+      </span>
+      <label className="row" style={{ gap: 4 }} title={Ltip('join_all')}><input type="checkbox" data-testid="fp-join-all" checked={joinAll}
+        onChange={(e) => { keep('ui.fpJoinAll', e.target.checked ? '1' : null); set({ fpJoinAll: e.target.checked }); }} /> {Lko('join_all')}</label>
+    </span>
+  );
 }

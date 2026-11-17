@@ -1,3 +1,4 @@
+import { MainLink } from './components/MainLink';
 import { ContextMenuHost } from './components/ContextMenu';
 import { type ReactNode, lazy, Suspense, useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
@@ -112,6 +113,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <ContextMenuHost />
+          <MainLink />
         </Suspense>
       </DatasetGate>
       <LoadModal />

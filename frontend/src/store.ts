@@ -41,7 +41,8 @@ interface UIState {
   railWeak: boolean; // ④ T2 option: the weak trends (2 < |t| ≤ 3) drawn faint
   railSpike: boolean; // ④ T3 option: the spikes (튐) on the rail and the [ ] stops
   railHide: string[]; // ④ T3 option: lanes switched off (metrics)
-  fpMark: 'dot' | 'line'; // ④ FP windows: the values as points (default) or a thin line (this browser)
+  fpMark: 'dot' | 'line' | 'both' | 'hide'; // RC6 8.1 층별 값 [점 | 선 | 점 + 선 | 숨김]: ③ FP 연속 차트 · ④ FP 창 · FP 전체 · 층 성분, the separate windows (this browser; first 점 as rc4 ④)
+  fpJoinAll: boolean; // RC6 8.1 "전체 보기에서 모든 층을 차례로 잇기" (off: odd and even each their own line)
   fpXScale: 'auto' | 'xy' | 'all'; // ④ W7 FP windows' value axis: own · X and Y the same · every open window the same (this browser)
   fpSpans: Record<string, number>; // ④ W7 each open window's value span (for "열린 창 공통")
   fpOverlays: { others: boolean; comp: boolean; segs: boolean }; // ④ W6 [표시 ▾] of the FP windows (this browser)
@@ -98,6 +99,7 @@ interface UIState {
   fprunCtx: { eq: string; product: string | null; rolls: string[]; sel: string | null; dataset: string | null } | null; // what ③ shows (the windows follow)
   fprunPick: { uid: string; nonce: number } | null; // a bar chosen in the separate window (③ takes it)
   barChain: string[] | null; // RC6 3 · 7 "Bar 보기에서 차례로 보기": ④'s 이전 · 다음 go within these bars
+  followWindows: boolean; // RC6 7 창 따라가기: ④ follows a separate window's selection (and they follow ④)
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
   bumpDataset: () => void;
@@ -125,7 +127,8 @@ export const useUI = create<UIState>((set) => ({
   railWeak: false,
   railSpike: true,
   railHide: [],
-  fpMark: stored('ui.fpMark') === 'line' ? 'line' : 'dot',
+  fpMark: (['line', 'both', 'hide'] as const).find((m) => m === stored('ui.fpMark')) ?? 'dot',
+  fpJoinAll: stored('ui.fpJoinAll') === '1',
   fpXScale: (['auto', 'xy', 'all'].includes(stored('ui.fpXScale') ?? '') ? stored('ui.fpXScale') : 'auto') as 'auto' | 'xy' | 'all',
   fpSpans: {},
   fpOverlays: (() => { try { return { others: false, comp: false, segs: false, ...JSON.parse(stored('ui.fpOverlays') ?? '{}') }; } catch { return { others: false, comp: false, segs: false }; } })(),
@@ -181,6 +184,7 @@ export const useUI = create<UIState>((set) => ({
   fprunCtx: null,
   fprunPick: null,
   barChain: null,
+  followWindows: true,
   set: (p) => set(p),
   bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
   notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),

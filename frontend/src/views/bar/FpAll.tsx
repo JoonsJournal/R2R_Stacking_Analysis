@@ -5,7 +5,7 @@
 // layer range is the 3D's range mode, as in the FP windows. The numbers: GET /bars/u/{uid}/fp-series.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { api, type BarDetail } from '../../api';
-import { ChartTools, type ValueKind } from '../../components/ChartTools';
+import { ChartTools, MarkChoice, type ValueKind } from '../../components/ChartTools';
 import { LoadState } from '../../components/LoadState';
 import { interaction, type Tool } from '../../lib/interaction';
 import { Lko, Ltip } from '../../lib/labels';
@@ -82,7 +82,7 @@ export function FpAll({ detail }: { detail: BarDetail }) {
     <div className="fp-all" data-testid="fp-all" data-layout={layout} ref={box}>
       <div ref={head}>
       <ChartTools name="fpall" value={{ cur: value, set: setValue }} tool={tool} setTool={setTool}
-        onFullRange={() => onRange(null)} onValueFit={() => setFit((n) => n + 1)}>
+        onFullRange={() => onRange(null)} onValueFit={() => setFit((n) => n + 1)} show={<MarkChoice />}>
         <span className="seg" role="group" aria-label="FP 전체 배치">
           {([['overlay', '겹치기'], ['split', '나누기']] as const).map(([k, l]) => (
             <button key={k} type="button" className={layout === k ? 'on' : ''} data-testid={`fp-all-${k}`} onClick={() => setLayout(k)}>{l}</button>
@@ -99,7 +99,7 @@ export function FpAll({ detail }: { detail: BarDetail }) {
         {cols.map((c) => (
           <FpChart key={c.key} testid="fp-all-col" title={c.title} z={z} odd={odd} tracks={c.tracks} datum={null} limits={null}
             parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={null} dashEven
-            onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span || undefined} onTitle={() => openFp(c.cam)}
+            mark={ui.fpMark} joinAll={ui.fpJoinAll} onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span || undefined} onTitle={() => openFp(c.cam)}
             tool={tool} setTool={setTool} fit={fit} onOpenSpan={(a, b) => onRange([a, b])} span={chosen} onSpan={(a, b) => setChosen([a, b])} onClear={() => setChosen(null)}
             info={(i) => `${z[i]}층 · ${c.tracks.map((t, j) => `${t.label} ${fmt(c.raw[j][i] ?? NaN, 2)}`).join(' · ')}`} />
         ))}
