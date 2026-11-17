@@ -12,7 +12,7 @@ import make_bundle  # noqa: E402
 
 
 def test_every_bat_is_crlf():
-    bats = subprocess.run(["git", "ls-files", "*.bat"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    bats = subprocess.run(["git", "ls-files", "*.bat"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.split()
     assert "run.bat" in bats
     for b in bats:
         raw = (ROOT / b).read_bytes()
