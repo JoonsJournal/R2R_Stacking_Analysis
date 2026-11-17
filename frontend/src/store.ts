@@ -94,7 +94,6 @@ interface UIState {
   equipOrder: { dataset: string | null; list: string[] } | null; // ②'s equipment order (search · sort) for ③ ◀ ▶
   rollAxisMode: 'layers' | 'equal'; // RC5 4 ③ analysis tabs: a bar's width ∝ its layers | the same (this browser)
   rollZoom: [number, number] | null; // RC5 4 the bars shown (axis units, bar i = [i, i+1)), shared by the tabs
-  rollHover: string | null; // RC5 4 the bar under the mouse on any tab (its line on every tab)
   fprunPlace: 'dock' | 'float' | 'detach'; // RC5 2.6 ③ FP 연속 차트: the analysis tab · a floating window · its own browser window (this browser)
   fprunCtx: { eq: string; product: string | null; rolls: string[]; sel: string | null; dataset: string | null } | null; // what ③ shows (the windows follow)
   fprunPick: { uid: string; nonce: number } | null; // a bar chosen in the separate window (③ takes it)
@@ -179,7 +178,6 @@ export const useUI = create<UIState>((set) => ({
   equipOrder: null,
   rollAxisMode: stored('ui.rollAxisMode') === 'equal' ? 'equal' : 'layers',
   rollZoom: null,
-  rollHover: null,
   fprunPlace: (['float', 'detach'].includes(stored('ui.fprunPlace') ?? '') ? stored('ui.fprunPlace') : 'dock') as 'dock' | 'float' | 'detach',
   fprunCtx: null,
   fprunPick: null,

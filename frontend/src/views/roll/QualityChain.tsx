@@ -19,7 +19,7 @@ import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { keyName } from '../../lib/interaction';
 import { useCallback, useRef } from 'react';
-import { useUI } from '../../store';
+import { setPointer, usePointer } from '../../lib/link';
 
 const GROUPS = ['group_trend', 'group_jitter', 'group_datum'];
 // fix 22: the names from the one dictionary (ko (en))
@@ -61,7 +61,7 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
   const navRefC = useRef<((el: HTMLElement | null) => void) | null>(null);
   const { ref: navRef } = useAxisNav(axis, 'chain', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + LABEL_W, { onPick: onBar, onOpen: (u) => nav(barHref(u)) });
   navRefC.current = navRef;
-  const hover = useUI((s) => s.rollHover);
+  const hover = usePointer((p) => p.uid);
   const n = ch.bars.length;
   const W = LABEL_W + axis.plotW + AXIS_R; // RC5 4 (#12): the panel's full width, the common axis
   const slot = (uid: string) => { const s = axis.slot(uid); return s && s[1] > 0 && s[0] < axis.plotW ? [LABEL_W + Math.max(0, s[0]), LABEL_W + Math.min(axis.plotW, s[1])] : null; }
@@ -99,7 +99,7 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
           let acc = 0;
           return (
             <g key={b.uid} data-testid="chain-bar" data-pos={b.pos} data-uid={b.uid} data-grade={b.final_grade ?? ''} style={{ cursor: 'pointer' }}
-              onMouseEnter={() => useUI.getState().set({ rollHover: b.uid })} onMouseLeave={() => useUI.getState().set({ rollHover: null })}>
+              onMouseEnter={() => setPointer(b.uid)} onMouseLeave={() => setPointer(null)}>
               <title>{`${b.label} · 최종 등급 ${b.final_grade ?? '없음'} · 최종 MARGIN ${fmt(b.final_margin, 1)} %\n${GROUPS.map((g) => `${L(g)} ${fmt(b.groups[g] ?? null, 1)} %p`).join('\n')}${b.main_factor ? `\n주 요인 ${L(b.main_factor)}` : ''}\n${ch.metric_label} ${fmt(b.value, 2)} ${ch.unit}`}</title>
               <rect x={x0} y={y1} width={w} height={GRADE_H} fill={gradeColor((b.final_grade ?? null) as 'A' | null)} />
               {b.uid === selUid && <rect x={x0 - 1} y={y1 - 1} width={w + 2} height={H - 18} fill="none" stroke="#1F5FBF" strokeWidth={2} data-testid="chain-sel" />}

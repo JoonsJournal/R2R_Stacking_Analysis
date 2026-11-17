@@ -27,6 +27,7 @@ import { LoadState } from '../../components/LoadState';
 import { barDiff, rank1, rowR2, toTimeGrid } from '../../lib/heatDecomp';
 import { useUI } from '../../store';
 import { gradeColor } from '../../lib/grade';
+import { setPointer, usePointer } from '../../lib/link';
 
 type Quality = 'grade' | 'margin';
 /** The per-layer values and their ranges (display table, GET /settings). s̄ and θ here are layer values (#12). */
@@ -335,7 +336,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement | null>(null);
   const leftEl = useRef<HTMLDivElement>(null);
-  const hoverUid = useUI((s) => s.rollHover);
+  const hoverUid = usePointer((p) => p.uid);
   const lastHover = useRef<Hover | null>(null);
   const { ref: navRef } = useAxisNav(axis, 'heatmap', () => cv.current?.getBoundingClientRect().left ?? 0, {
     onPick: (u) => onBar?.(u), onOpen: () => { if (lastHover.current) onOpen(g, lastHover.current); } });
@@ -498,11 +499,11 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
             const h = at(e);
             setHover(h);
             lastHover.current = h;
-            if (axis) useUI.getState().set({ rollHover: h ? g.bars[h.pos]?.uid ?? null : null });
+            if (axis) setPointer(h ? g.bars[h.pos]?.uid ?? null : null, h ? g.rows[h.row - 1] ?? null : null);
             const r = e.currentTarget.getBoundingClientRect();
             setLocal(h ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
           }}
-          onPointerLeave={() => { setHover(null); setLocal(null); if (axis) useUI.getState().set({ rollHover: null }); }}
+          onPointerLeave={() => { setHover(null); setLocal(null); if (axis) setPointer(null); }}
           onClick={axis ? undefined : (e) => { const h = at(e); if (h) onOpen(g, h); }} // (the 차이 view: as before)
           onDoubleClick={axis ? undefined : () => setZoom(null)} />
         {tip && local && <div className="mx-tip" style={{ left: Math.min(local.x + 12, W - 300), top: local.y + 12 }}>{tip}</div>}

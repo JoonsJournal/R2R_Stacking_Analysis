@@ -6,6 +6,7 @@ import { AXIS_L, type BarAxis } from '../lib/barAxis';
 import { setAxisMode } from '../lib/useRollAxis';
 import { rollCode } from '../lib/format';
 import { useUI } from '../store';
+import { usePointer } from '../lib/link';
 
 export const HEAD_H = 34;
 
@@ -14,7 +15,7 @@ export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarC
   onBarContext?: (bi: number, uid: string, x: number, y: number) => void; // RC6 3 ⑥ a right click on a bar's name
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const hover = useUI((s) => s.rollHover);
+  const hover = usePointer((p) => p.uid);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;

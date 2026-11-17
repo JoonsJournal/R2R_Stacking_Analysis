@@ -1,6 +1,6 @@
 // RC5 2.6 ③ FP 연속 차트 in three places — the analysis tab (붙이기), a floating window over ③, or its own browser
-// window (a second monitor). The separate window and ③ keep the same rolls, chosen bar, parity, zoom (common axis),
-// bar width and mouse position (a BroadcastChannel, this browser only); 📌 keeps the separate window on its rolls.
+// window (a second monitor). The separate window takes ③'s rolls (맥락, the main window decides — 📌 keeps its own);
+// the pointer, parity, zoom and axis mode go through lib/link (RC6 MULTIWINDOW 2) like every other window.
 import { useUI } from '../store';
 import { store as keep } from './browserStore';
 
@@ -24,10 +24,9 @@ export function openFprunDetached(): Window | null {
   return window.open(`/roll-fp?${q}`, FPRUN_WINDOW, 'popup,width=1500,height=900');
 }
 
-interface Shared { parity: string; rollZoom: [number, number] | null; rollAxisMode: string; rollHover: string | null; ctx?: unknown }
+interface Shared { ctx?: unknown }
 function snap(side: 'main' | 'detached'): Shared {
-  const s = useUI.getState();
-  return { parity: s.parity, rollZoom: s.rollZoom, rollAxisMode: s.rollAxisMode, rollHover: s.rollHover, ...(side === 'main' ? { ctx: s.fprunCtx } : {}) };
+  return side === 'main' ? { ctx: useUI.getState().fprunCtx } : {};
 }
 
 /** Both sides: send this side's state when it changes, apply the other's. `pinned` (separate window): its rolls stay. */
@@ -50,9 +49,7 @@ export function startFprunSync(side: 'main' | 'detached', pinned: () => boolean 
     if (hello) { last = ''; send(); return; }
     if (!state) return;
     applying = true;
-    const patch: Record<string, unknown> = { parity: state.parity, rollZoom: state.rollZoom, rollAxisMode: state.rollAxisMode, rollHover: state.rollHover };
-    if (side === 'detached' && state.ctx && !pinned()) patch.fprunCtx = state.ctx;
-    useUI.getState().set(patch as never);
+    if (side === 'detached' && state.ctx && !pinned()) useUI.getState().set({ fprunCtx: state.ctx as never });
     last = JSON.stringify(snap(side));
     applying = false;
   };

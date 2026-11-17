@@ -31,6 +31,7 @@ import { fitOpts } from '../../lib/valueFit';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import { openMenu } from '../../lib/contextMenu';
 import { followInMain, onBarSel, openInMain } from '../../lib/mainLink';
+import { setPointer } from '../../lib/link';
 import { useUI } from '../../store';
 
 type Value = 'actual' | 'raw' | 'rel';
@@ -442,7 +443,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     hasSel: () => !!(sel || point),
     onPoint: (col: number, cam: string) => choose(snap(col), cam), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
-    onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); setHoverCol(col); const ci = col == null ? null : colInfo(col); useUI.getState().set({ rollHover: ci ? d.bars[ci.bar]?.uid ?? null : null }); },
+    onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); setHoverCol(col); const ci = col == null ? null : colInfo(col); setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); },
     onClear: () => { setSel(null); setPoint(null); }, fit, onContext, onMenuKey, onCopy };
   return (
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}

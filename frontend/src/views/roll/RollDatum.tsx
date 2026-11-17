@@ -22,7 +22,7 @@ import { barHref } from '../../lib/format';
 import { keyName } from '../../lib/interaction';
 import { useAppNav } from '../../lib/nav';
 import { useSessionState } from '../../lib/viewState';
-import { useUI } from '../../store';
+import { setPointer, usePointer } from '../../lib/link';
 
 // RC5 4: the rows in this order (전단: no Datum shear component is computed — the row says so, nothing is added)
 const CHARTS: [string, string][] = [['translation_md', '이동 MD'], ['translation_cd', '이동 CD'], ['scale_x', '간격 Δx'], ['scale_y', '간격 Δy'],
@@ -131,7 +131,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   bars: DatumTrend['bars']; sel: number; marks: number[]; onPick: (i: number, shift: boolean) => void; testid: string;
   unit?: string; out?: boolean[]; why?: (i: number) => string | null; quality?: boolean; // fix 17: bars left out of the change points (grey)
 }) {
-  const hover = useUI((s) => s.rollHover);
+  const hover = usePointer((p) => p.uid);
   const nav = useAppNav();
   const svgEl = useRef<SVGSVGElement | null>(null);
   // RC5 2.5: the common axis' controls — click = that bar chosen, double click = ④, the zoom key + wheel = the shared zoom
@@ -154,8 +154,8 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
     <svg ref={setSvg} width={W} height={H} className="datum-spark" data-testid={testid} data-cps={cp?.starts.length ?? 0} role="img" aria-label={label} style={{ display: 'block', borderTop: '1px solid var(--border)', touchAction: 'none' }}
       data-bar-x={JSON.stringify(bars.map((b, i) => [b.uid, Math.round((AXIS_L + x0s(i)) * 10) / 10]).filter((x) => (x[1] as number) >= AXIS_L - 0.5))}
       onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), u = axis.u(e.clientX - r.left - AXIS_L), b = axis.bars[Math.floor(u)];
-        useUI.getState().set({ rollHover: b && e.clientX - r.left >= AXIS_L ? b.uid : null }); }}
-      onMouseLeave={() => useUI.getState().set({ rollHover: null })}>
+        setPointer(b && e.clientX - r.left >= AXIS_L ? b.uid : null); }}
+      onMouseLeave={() => setPointer(null)}>
       <text x={2} y={12} fontSize={10} fill={quality ? '#5B6470' : '#1C1F24'} fontWeight={quality ? 400 : 700}>{label}</text>
       <line x1={AXIS_L} x2={W - AXIS_R} y1={ys(0)} y2={ys(0)} stroke="var(--border)" />
       {vals.length > 0 && <g data-testid="datum-spark-axis" fontSize={8} fill="#8A93A0" textAnchor="end">  {/* fix 16: min · max with the unit */}
