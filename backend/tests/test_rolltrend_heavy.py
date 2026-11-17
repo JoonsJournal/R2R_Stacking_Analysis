@@ -1,0 +1,122 @@
+"""RC6 3-1 롤 경향 분석기 — the heavy step (P1 · P2 · P4; docs/RC6_DESIGN_ROLL_TREND.md 4.2 · 4.4 · 10): bar features on
+synthetic bars recover what was put in (also on whole-µm values), the reset ratio of a sawtooth and of a flow, the repeat
+component, and a roll's features kept per roll in the dataset folder."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent))
+import rolltrend_cases as rc  # noqa: E402
+
+from app.rolltrend.features import bar_features  # noqa: E402
+from app.rolltrend.modes import describe, modes  # noqa: E402
+from app.rolltrend.repeat import repeat_component, reset_ratio  # noqa: E402
+
+
+def _bar(case, b, L=300, scale=5.0, sigma=1.5, seed=0, integer=False):
+    layers = np.arange(1, L + 1)
+    u = (layers - 1) / (L - 1)
+    dx, dy = zip(*[rc.value(case, b, x) for x in u])
+    v = np.stack([np.array(dx), np.array(dy)], axis=2) * scale + np.random.default_rng(seed + b).normal(0, sigma, (L, 4, 2))
+    if integer:
+        v = np.round(v)
+    odd = layers % 2 == 1
+    do, de = v[:20][odd[:20]].mean(0), v[:20][~odd[:20]].mean(0)
+    rel = v - np.where(odd[:, None, None], do[None], de[None])
+    return layers, odd, rel, do, de
+
+
+@pytest.mark.parametrize("integer", [False, True])
+def test_features_recover_the_growth(integer):
+    rc.set_nb(20)
+    c = next(x for x in rc.CASES if x["id"] == "A1")  # every DX grows, DY still
+    f = bar_features(*_bar(c, 5, integer=integer))
+    g, se = f["g"], f["se_g"]
+    assert np.all(g[:4] > 3 * se[:4]) and np.all(np.abs(g[4:]) < 3 * se[4:] + 0.5)
+    assert np.allclose(f["E"], f["g"] * 300 / 100)
+    assert np.all(np.abs(f["sigma"] - 1.5) < 0.4)  # σ as put in
+
+
+def test_modes_match_the_corner_formulas():
+    u, v = np.array([1.0, 2.0, 3.0, 4.0]), np.array([0.5, -0.5, 1.5, -1.5])
+    m = modes(u, v)
+    assert m["Tx"] == pytest.approx(2.5) and m["Sx"] == pytest.approx((-1 - 2 + 3 + 4) / 4)
+    assert m["Sy"] == pytest.approx((0.5 + 0.5 + 1.5 + 1.5) / 4) and m["Ax"] == pytest.approx((1 - 2 + 3 - 4) / 4)
+    assert m["By"] == pytest.approx((-0.5 + 0.5 + 1.5 - 1.5) / 4) and m["Kx"] == pytest.approx((-1 + 2 + 3 - 4) / 4)
+
+
+def test_wording_of_the_design_example():
+    """4.3: DX slopes FP1 > FP2 > FP3 > 0 > FP4 → "뒤쪽 변 X" (not "FP4 differs")."""
+    r = describe([3.0, 2.6, 0.5, -0.4], [0, 0, 0, 0])
+    assert r["kind"] == "edge" and r["words"] == ["back_X"] and r["share"] >= 0.8
+
+
+@pytest.mark.parametrize("cid,kind,word", [("A1", "global", "Tx"), ("A3", "global", "Sx"), ("A5", "global", "iso"), ("A6", "global", "pull"),
+                                           ("A7", "global", "rot"), ("A8", "global", "shear_md"), ("A10", "corner", "FP4"), ("A17", "edge", "back_X")])
+def test_wording_of_the_cases(cid, kind, word):
+    c = next(x for x in rc.CASES if x["id"] == cid)
+    u = np.array(rc.value(c, 0, 1.0)[0]) - np.array(rc.value(c, 0, 0.0)[0])
+    v = np.array(rc.value(c, 0, 1.0)[1]) - np.array(rc.value(c, 0, 0.0)[1])
+    r = describe(u, v)
+    assert (r["kind"], r["words"][0]) == (kind, word)
+
+
+def test_reset_ratio_sawtooth_and_flow():
+    rng = np.random.default_rng(3)
+    E = 5 + rng.normal(0, 0.3, 20)
+    saw = reset_ratio(np.cumsum(np.r_[0, np.zeros(19)]) + rng.normal(0, 0.2, 20), E)  # every bar starts where the first did
+    flow = reset_ratio(np.cumsum(np.r_[0, E[:-1]]), E)  # every bar starts where the last ended
+    assert saw["rho"] == pytest.approx(1.0, abs=0.1) and flow["rho"] == pytest.approx(0.0, abs=0.1)
+    gaps = np.r_[np.nan, np.full(19, 1.0)]
+    gaps[5:15] = 60  # long stops: those pairs left out
+    assert reset_ratio(np.cumsum(np.r_[0, E[:-1]]), E, gaps, 5)["n"] == 9
+
+
+def test_repeat_component_is_the_median_shape():
+    z = np.arange(1, 101)
+    shape = np.sin(np.pi * z / 100)[:, None] * np.ones((1, 8))
+    bars = [shape + 0.01 * i for i in range(9)] + [shape * 0 + 50]  # one outlier bar
+    k, R = repeat_component(bars, [z] * 10, [True] * 9 + [False])
+    assert len(k) == 100 and np.allclose(R, shape + 0.04)
+
+
+def test_a_roll_heavy_step_is_kept(client_heavy):
+    c, ds, heavy, store_ = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll, prod = bars[0]["roll_id"], bars[0]["product"]
+    out = heavy.make("EQA", prod, roll)
+    assert out["signals"] and len(out["xi"]) == 4 and out["ms"] < 1000
+    a = heavy.features("EQA", prod, roll)
+    files = list((store_.registry.path(store_.data.info["id"]) / "rolltrend").glob("*.json"))
+    assert files and heavy.features("EQA", prod, roll) == a
+
+
+@pytest.fixture(scope="module")
+def client_heavy(tmp_path_factory):
+    from test_decisive import client as fx  # the small file dataset (bars of EQA)
+    gen = fx.__wrapped__(tmp_path_factory)
+    c, ds = next(gen)
+    from app.rolltrend import heavy
+    from app.store import store
+    store.select(store.get(ds))
+    yield c, ds, heavy, store
+    try:
+        next(gen)
+    except StopIteration:
+        pass
+
+
+def test_the_kept_features_stay_out_of_the_diagnosis_bundle(client_heavy):
+    """D17 · D31: <dataset>/rolltrend/ (layer-derived numbers of a roll) is never in the diagnosis bundle nor its stats."""
+    import io
+    import zipfile
+    c, ds, heavy, store_ = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    heavy.features("EQA", bars[0]["product"], bars[0]["roll_id"])
+    z = zipfile.ZipFile(io.BytesIO(c.get("/ops/diagnostic.zip").content))
+    assert not [n for n in z.namelist() if "rolltrend" in n]
+    assert all(b"rolltrend" not in z.read(n) for n in z.namelist() if n.endswith((".json", ".txt", ".jsonl", ".log")))

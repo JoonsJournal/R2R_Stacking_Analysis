@@ -1,0 +1,106 @@
+"""The heavy step (docs/RC6_DESIGN_ROLL_TREND.md 10 · RC6_MULTIWINDOW 5): one roll's layer values → its bars' features
+(P1 · P2) and the repeat component's lines (P4), made once and kept per roll in <dataset>/rolltrend/ (key = the roll,
+the dataset's state and the settings' hash; deleting it only makes it again). The light step reads only this."""
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+
+import numpy as np
+import pandas as pd
+
+from ..store import bar_cams, store
+from .features import bar_features
+from .repeat import repeat_component
+from .settings import digest, settings
+
+
+def _jsonable(x):
+    if isinstance(x, dict):
+        return {k: _jsonable(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_jsonable(v) for v in x]
+    if isinstance(x, np.ndarray):
+        return _jsonable(x.tolist())
+    if isinstance(x, (np.floating, float)):
+        return None if not np.isfinite(x) else round(float(x), 5)
+    if isinstance(x, np.integer):
+        return int(x)
+    return x
+
+
+def _dir():
+    d = store.data
+    if d is None:
+        return None
+    p = store.registry.path(d.info["id"]) / "rolltrend"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def roll_bars(eq: str, product: str, roll: str) -> pd.DataFrame:
+    """The roll's bars in the order they ran — one row per bar (a restarted bar: its last segment, as the run chart)."""
+    bf = store.frame(eq, product)
+    bf = bf[(bf["roll_id"].astype(str) == str(roll)) & bf["status"].isin(["valid", "ng"])]
+    return bf.sort_values(["start_time", "seg_no"]).groupby(["roll_id", "bar_id"], sort=False).tail(1).sort_values("start_time")
+
+
+def make(eq: str, product: str, roll: str) -> dict:
+    """The roll's heavy features (not stored)."""
+    t0 = time.perf_counter()
+    s = settings()
+    rows = roll_bars(eq, product, roll)
+    bars, rels, lays = [], [], []
+    prev_end = None
+    chans, xi, eta = None, None, None
+    for r in rows.itertuples():
+        st, en = pd.to_datetime(r.start_time), pd.to_datetime(r.end_time)
+        gap = (st - prev_end).total_seconds() / 60 if prev_end is not None and pd.notna(st) and pd.notna(prev_end) else None
+        prev_end = en if pd.notna(en) else prev_end
+        c = bar_cams(r.uid, None, store.key, False)
+        if c is None:
+            continue
+        use = [i for i, off in enumerate(c["off"]) if not off][:4]  # the cameras used (rc6: four, design 4.3)
+        if len(use) < 4:
+            bars.append({"uid": r.uid, "label": str(r.label), "status": r.status, "skip": "카메라 OFF", "gap_before_min": gap})
+            continue
+        if chans is None:
+            chans = [c["channels"][i] for i in use]
+            xy = np.asarray([c["design_xy"][i] for i in use], float)
+            xi, eta = np.sign(xy[:, 0]).tolist(), np.sign(xy[:, 1]).tolist()
+        d = np.asarray(c["d"], float)[:, use]
+        f = bar_features(c["layer_idx"], c["odd"], d, np.asarray(c["datum_odd"])[use], np.asarray(c["datum_even"])[use], s["fit_max_points"])
+        n = int(len(c["layer_idx"]))
+        bars.append({"uid": r.uid, "label": str(r.label), "status": r.status, "n_layers": n, "gap_before_min": gap,
+                     "t0": st.isoformat() if pd.notna(st) else None, "t1": en.isoformat() if pd.notna(en) else None,
+                     "skip": "층 수 부족" if n < s["min_layers"] else None, "f": f})
+        rels.append(np.concatenate([d[:, :, 0], d[:, :, 1]], axis=1))
+        lays.append(np.asarray(c["layer_idx"], int))
+    k, R = repeat_component(rels, lays, [b.get("skip") is None for b in bars if "f" in b])
+    out = {"roll": str(roll), "equip_id": eq, "product": product, "signals": [f"{c} X" for c in chans or []] + [f"{c} Y" for c in chans or []],
+           "channels": chans or [], "xi": xi, "eta": eta, "bars": bars, "repeat": {"k": k, "R": R.T if R.size else []},
+           "ms": round((time.perf_counter() - t0) * 1000)}
+    return _jsonable(out)
+
+
+def features(eq: str, product: str, roll: str) -> dict:
+    """The roll's heavy features — read from <dataset>/rolltrend/ when made for this dataset state and these settings,
+    else made and kept."""
+    key = hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest()}".encode()).hexdigest()[:16]
+    d = _dir()
+    p = d / f"{key}.json" if d is not None else None
+    if p is not None and p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    out = make(eq, product, roll)
+    if p is not None:
+        try:
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+            tmp.replace(p)
+        except OSError:
+            pass  # (a full disk: it is made again next time)
+    return out
