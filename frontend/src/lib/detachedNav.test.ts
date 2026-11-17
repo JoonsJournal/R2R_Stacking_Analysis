@@ -2,14 +2,20 @@
 import { describe, expect, it } from 'vitest';
 
 // the sources as text (vite's raw import: no node types in the app's TypeScript)
-const files = import.meta.glob(['../views/roll/FprunDetached.tsx', '../views/bar/FpDetached.tsx', '../views/roll/RollFpRun.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const files = import.meta.glob(['../views/roll/FprunDetached.tsx', '../views/bar/FpDetached.tsx', '../views/roll/RollFpRun.tsx', '../views/bar/FpWindow.tsx', '../components/ChartTools.tsx', '../components/ChartWindow.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const src = (p: string) => files[`../${p}`];
 
 describe('separate windows: no own navigation', () => {
-  it('FprunDetached and FpDetached have no navigate / location / link', () => {
+  it('조작 12 · 13: FprunDetached and FpDetached have no navigate / location / link', () => {
     for (const f of ['views/roll/FprunDetached.tsx', 'views/bar/FpDetached.tsx']) {
       const s = src(f);
       expect(s, f).not.toMatch(/useNavigate|useAppNav|\bnav\(|location\.(href|assign|replace)|<Link\b|href=/);
+    }
+  });
+  it('검토 R1-2: no code a separate window runs sets its own address (downloads go through lib/download)', () => {
+    for (const [f, s] of Object.entries(files)) {
+      expect(s, f).not.toMatch(/location\.href\s*=(?!=)|location\.(assign|replace)\(|window\.open\([^)]*xlsx/);
+      expect(s, f).not.toMatch(/<a\b[^>]*\bhref=\{api\./); // (a link to a server file: an error answer would replace the page)
     }
   });
   it('RollFpRun goes to another screen only through go() (openInMain in the separate window)', () => {

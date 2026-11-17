@@ -9,6 +9,7 @@ import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type L
 import { STALL_S, useStall } from '../lib/stall';
 import { useUI } from '../store';
 import { period } from '../lib/format';
+import { downloadUrl } from '../lib/download';
 
 const STATE_ICON: Record<string, string> = { pending: '○', running: '◐', done: '●', warn: '▲' };
 const LEVEL_KO: Record<JobLog['level'], string> = { info: '정보', warn: '경고', error: '오류', dup: '중복', ng: 'NG 분할' };
@@ -277,8 +278,8 @@ function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: string; s: L
       <Fold title={`격리 (${s.quarantined.length})`} rows={s.quarantined} />
       <Fold title={`무시한 파일 (${s.ignored.length})`} rows={s.ignored} />
       <div className="row">
-        <a className="btn sm" href={api.reportUrl(jobId, 'json')} download>리포트 JSON</a>
-        <a className="btn sm" href={api.reportUrl(jobId, 'csv')} download>리포트 CSV</a>
+        <button type="button" className="btn sm" data-href={api.reportUrl(jobId, 'json')} onClick={() => { void downloadUrl(api.reportUrl(jobId, 'json'), 'report.json'); }}>리포트 JSON</button>
+        <button type="button" className="btn sm" data-href={api.reportUrl(jobId, 'csv')} onClick={() => { void downloadUrl(api.reportUrl(jobId, 'csv'), 'report.csv'); }}>리포트 CSV</button>
         {first && <button className={`btn${toRoll ? ' primary' : ''}`} style={{ marginLeft: 'auto' }} onClick={() => onRoll(first.equip_id, first.product)}>③ 롤 보기로</button>}
         <button className={`btn${toRoll ? '' : ' primary'}`} onClick={onTimeline}>② 적층 설비 보기로 이동 →</button>
       </div>

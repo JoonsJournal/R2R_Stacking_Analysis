@@ -8,7 +8,7 @@ const ZOOM_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 
 async function open(page: Page) {
   await page.goto('/roll/E2E');
-  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const c = page.getByTestId('fprun-chart').first().locator('canvas').first();
   await expect(c).toBeVisible();
   await c.scrollIntoViewIfNeeded();
   return (await c.boundingBox())!;

@@ -77,8 +77,8 @@ test('③ layer heatmap 홀수층: 60 rows of odd layer numbers (no blank rows),
   await expect(panel).toHaveAttribute('data-first', '1');
   await expect(panel).toHaveAttribute('data-last', '119');
   await expect(panel.locator('.lh-axis')).toContainText('119층');
-  await panel.locator('canvas').scrollIntoViewIfNeeded();
-  const cv = (await panel.locator('canvas').boundingBox())!;
+  await panel.locator('canvas').first().scrollIntoViewIfNeeded();
+  const cv = (await panel.locator('canvas').first().boundingBox())!;
   for (const fy of [0.11, 0.37, 0.53, 0.83]) { // off the row boundaries
     await page.mouse.move(cv.x + cv.width - 6, cv.y + cv.height * fy);
     await page.waitForTimeout(150); // the tooltip follows the pointer on the next render
@@ -111,8 +111,8 @@ test('③ → ④ → ③ keeps 홀수층 and the ghost box; the heatmap never g
   await expect(page).toHaveURL(/ghost=1/);
   await expect(page.getByTestId('lh-panel').first()).toHaveAttribute('data-rows', '60'); // ghost does not apply here
   const panel = page.getByTestId('lh-panel').first();
-  await panel.locator('canvas').scrollIntoViewIfNeeded();
-  const cv = (await panel.locator('canvas').boundingBox())!;
+  await panel.locator('canvas').first().scrollIntoViewIfNeeded();
+  const cv = (await panel.locator('canvas').first().boundingBox())!;
   await page.mouse.dblclick(cv.x + cv.width - 6, cv.y + cv.height * 0.53); // RC5 2.2: a double click opens ④ (a click selects)
   await expect(page).toHaveURL(/\/bar\/u\/.*parity=odd/);
   await expect(page.getByTestId('ghost')).toBeChecked();

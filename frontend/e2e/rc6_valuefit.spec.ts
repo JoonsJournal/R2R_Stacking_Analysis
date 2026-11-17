@@ -68,7 +68,7 @@ test('V4 zoomed: the axis follows the new span right away; V6 thinned or not, th
   await expect(row).toBeVisible();
   const kind0 = await row.getAttribute('data-drawn-kind');
   await check(page, 'V6 whole roll');
-  const cv = row.locator('canvas');
+  const cv = row.locator('canvas').first();
   await cv.scrollIntoViewIfNeeded();
   const bb = (await cv.boundingBox())!;
   await page.getByTestId('fprun-tool-zoom').click();
@@ -82,7 +82,7 @@ test('V5 · 5장: 홀수층 then a pan — the axis from the moved span\'s odd l
   await page.goto('/roll/E2E');
   const row = page.getByTestId('fprun-chart').first();
   await expect(row).toBeVisible();
-  const cv = row.locator('canvas');
+  const cv = row.locator('canvas').first();
   await cv.scrollIntoViewIfNeeded();
   const bb = (await cv.boundingBox())!;
   await page.getByTestId('fprun-tool-zoom').click();
@@ -113,7 +113,7 @@ test('V11 · V12 · V13: Shift + wheel makes that row 수동 (kept over a pan an
   const rows = page.getByTestId('fprun-chart');
   const r0 = rows.first(), r1 = rows.nth(1);
   await expect(r0).toHaveAttribute('data-fit-mode', 'auto');
-  const cv = r0.locator('canvas');
+  const cv = r0.locator('canvas').first();
   await cv.scrollIntoViewIfNeeded();
   const bb = (await cv.boundingBox())!;
   const w1 = await r1.getAttribute('data-value-min');

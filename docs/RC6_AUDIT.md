@@ -288,3 +288,37 @@
 | 확대 직후 잠깐 어긋남 | C3 | 응답 전 낡은 데이터 | 응답의 다시 쓰기 표식·낡은 응답 버림(1-1, 2-5) |
 | 홀짝 보기 이동평균이 덜 매끄러움 / 창 뜻 | C18 | 31층 → 같은 홀짝 15~16개 | "그 홀짝의 개수"로(1-1, 8장) |
 | 확대할 때 점·선이 보였다 안 보였다 | C6 + 솎기 경계 + C3 | 열당 0.5 px 경계 | 3 px 경계의 점 ↔ 띠 규칙(1-8) |
+
+## 9. 완료 기준 ↔ 자동 테스트 대조표 (검토 R1-1, 2-1b)
+
+`RC6_INTERACTION.md` 10.1 의 번호마다 그것을 지키는 자동 테스트다. **2-1b 에서 넣음**은 이번에 새로 넣었거나 이름에 번호를 단 것이다. 조작 19~22 는 단계 5·6 에서 넣는다.
+
+| 기준 | 테스트 (파일 › 이름의 앞부분) | 비고 |
+|---|---|---|
+| F1 ~ F6 | `src/lib/valueFit.test.ts` › F1 … F6 | |
+| V1 · V2 · V3 | `valueFit.test.ts` › V1 · V2 · V3 (함수), `e2e/rc6_valuefit.spec.ts` › V1 · V2 · V3 · V9 · V7 · V10 (화면) | |
+| V4 · V6 | `rc6_valuefit.spec.ts` › V4 zoomed … V6 | |
+| V5 | `rc6_valuefit.spec.ts` › V5 · 5장 | |
+| V7 · V9 · V10 | `rc6_valuefit.spec.ts` › V1 · V2 · V3 · V9 · V7 · V10 | |
+| **V8** | `e2e/rc6_criteria.spec.ts` › V8 | 2-1b 에서 넣음 |
+| V11 · V12 · V13 | `rc6_valuefit.spec.ts` › V11 · V12 · V13 | |
+| **V14** | `rc6_criteria.spec.ts` › V14 … V15 (별도 창, 📌 로 그 창만 확대) | 2-1b 에서 넣음. 떠 있는 창은 같은 부품(RollFpRun)이라 따로 두지 않음 |
+| **V15** | `rc6_criteria.spec.ts` › V14 … V15 | 2-1b 에서 넣음(전에는 `rc6_menu` 가 "수동이 됨"만 봄) |
+| V16 · V17 · V18 | `e2e/rc6_bar_valuefit.spec.ts` › V16 · V17 · V18 | |
+| V19 · V20 | `rc6_bar_valuefit.spec.ts` › V19 … V20 | |
+| V21 | `valueFit.test.ts` › V21 | |
+| **조작 1** | `e2e/rc5_controls.spec.ts` › RC6 조작 1 | rc5 의 테스트에 번호 |
+| 조작 2 · 3 | `e2e/rc6_controls.spec.ts` › 조작 2 · 조작 3 | |
+| 조작 4 · 23 | `e2e/rc6_menu.spec.ts` › 조작 4 · 23 | |
+| 조작 5 | `rc6_menu.spec.ts` › 조작 5 | |
+| 조작 6 · 11 | `e2e/rc6_windows.spec.ts` › 조작 11 · 6 | |
+| 조작 7 | `rc6_bar_valuefit.spec.ts` › 조작 7 | |
+| **조작 8** | `rc5_controls.spec.ts` › RC6 조작 8 (툴팁·안내 줄), `rc6_menu.spec.ts` › 조작 4 · 23 (메뉴의 지름길 글), `src/lib/interaction.test.ts` | 2-1b 에서 메뉴 글을 더함 |
+| **조작 9** | `rc6_criteria.spec.ts` › 조작 9 | 2-1b 에서 넣음. 그리기가 줄에 남기는 `data-ma-pts` · `data-drawn` |
+| 조작 10 | `rc6_windows.spec.ts` › 조작 10 | |
+| **조작 12 · 13** | `src/lib/detachedNav.test.ts` › 조작 12 · 13, › 검토 R1-2 | 12 는 ④ 의 별도 창(FpDetached)에 주소를 바꾸는 코드가 없음으로 고정 |
+| 조작 14 | `e2e/rc6_marks.spec.ts` › 조작 14 · 15 | |
+| **조작 15 · 16 · 17** | `rc6_criteria.spec.ts` › 조작 15 · 16 · 17 | 2-1b 에서 넣음. `data-line-runs` · `data-line-pts` · `data-line-bars` · `data-line-mixed`. 17 의 "NG 로 빠진 층을 건너뛰어 잇기"는 NG 가 bar 단위(D9)라 bar 경계와 같음 |
+| **조작 18** | `rc6_criteria.spec.ts` › 조작 18 | 2-1b 에서 넣음 |
+| 조작 19 ~ 22 | — | 단계 5(애니메이션) · 6(원인 분석)에서 |
+| 7.1 다운로드 (검토 R1-2) | `rc6_windows.spec.ts` › 검토 R1-2, `detachedNav.test.ts` › 검토 R1-2 | 2-1a |

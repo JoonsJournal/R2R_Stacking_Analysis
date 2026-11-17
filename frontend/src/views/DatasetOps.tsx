@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../components/Notice';
 import { useAsync } from '../hooks';
 import { bytes } from '../lib/format';
 import { useUI } from '../store';
+import { downloadUrl } from '../lib/download';
 
 export function DatasetOps({ stale }: { stale: number }) {
   const bump = useUI((s) => s.bumpDataset);
@@ -66,19 +67,8 @@ function DiagButton() {
   }, [state]);
   const go = async () => {
     setState({ t: 'busy', s: 0 });
-    try {
-      const r = await fetch(api.diagnosticUrl());
-      if (!r.ok) throw new Error(`서버 응답 ${r.status}`);
-      const name = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') ?? '')?.[1] ?? 'r2r_diagnostic.zip';
-      const blob = await r.blob();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = name;
-      document.body.appendChild(a); a.click(); a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      setState({ t: 'done', name, size: blob.size });
-    } catch (e) {
-      setState({ t: 'fail', msg: e instanceof Error ? e.message : String(e) });
-    }
+    const r = await downloadUrl(api.diagnosticUrl(), 'r2r_diagnostic.zip');
+    setState(r.ok ? { t: 'done', name: r.name, size: r.size } : { t: 'fail', msg: r.msg });
   };
   const mac = /Mac/.test(navigator.platform);
   return (

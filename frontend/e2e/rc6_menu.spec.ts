@@ -7,7 +7,7 @@ const ORDER = ['open', 'range', 'play', 'analyse', 'export', 'clear'];
 
 async function open(page: Page) {
   await page.goto('/roll/E2E');
-  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const c = page.getByTestId('fprun-chart').first().locator('canvas').first();
   await expect(c).toBeVisible();
   await c.scrollIntoViewIfNeeded();
   return (await c.boundingBox())!;
@@ -29,6 +29,10 @@ test('조작 4 · 23: a point, a span (inside / outside), the value axis, a row 
   await expect(page.getByTestId('fprun-point')).toBeVisible();
   await expect(page.getByTestId('ctx-head')).toContainText('층(');
   expect(inOrder(await groups(page))).toBe(true);
+  // 조작 8: the shortcuts in the menu name the zoom key of this computer
+  const keys = (await page.getByTestId('ctx-menu').locator('.ctx-key').allTextContents()).join(' ');
+  expect(keys).toMatch(process.platform === 'darwin' ? /⌘/ : /Ctrl/);
+  expect(keys).not.toMatch(process.platform === 'darwin' ? /Ctrl/ : /⌘/);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(page.getByTestId('fprun-point')).toBeVisible(); // Esc closed the menu only
@@ -55,7 +59,7 @@ test('조작 4 · 23: a point, a span (inside / outside), the value axis, a row 
   await page.getByTestId('ctx-hide').click();
   await expect(page.getByTestId('fprun-chart')).toHaveCount((await page.getByTestId('fprun-chip').count()) - 1);
   // a bar's name → ⑥
-  const head = page.getByTestId('fprun-head').locator('canvas');
+  const head = page.getByTestId('fprun-head').locator('canvas').first();
   const hb = (await head.boundingBox())!;
   await page.mouse.click(hb.x + 20, hb.y + 6, { button: 'right' });
   await expect(menu).toHaveAttribute('data-kind', 'bar_name');

@@ -44,7 +44,7 @@ test('a zoom on one tab is the others\' too; [같은 폭] makes every bar the sa
   await page.goto('/roll/E2E');
   await expect(page.getByTestId('fprun-chart').first()).toBeVisible();
   await page.getByTestId('fprun-tool-zoom').click();
-  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const c = page.getByTestId('fprun-chart').first().locator('canvas').first();
   await c.scrollIntoViewIfNeeded();
   const b = (await c.boundingBox())!;
   await page.mouse.move(b.x + b.width * 0.1, b.y + 30); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.45, b.y + 30, { steps: 5 }); await page.mouse.up();

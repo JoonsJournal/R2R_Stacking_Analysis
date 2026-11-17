@@ -11,12 +11,12 @@ async function roll(page: Page) {
   await expect(page.getByTestId('fprun-chart').first()).toBeVisible();
 }
 
-test('a plain wheel scrolls the page over every chart; no chart zooms', async ({ page }) => {
+test('RC6 조작 1: a plain wheel scrolls the page over every chart; no chart zooms', async ({ page }) => {
   const problems = watch(page);
   await page.setViewportSize({ width: 1366, height: 768 });
   await roll(page);
   const fr = page.getByTestId('fprun');
-  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const c = page.getByTestId('fprun-chart').first().locator('canvas').first();
   await c.scrollIntoViewIfNeeded();
   const b = (await c.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + 20);
@@ -42,7 +42,7 @@ test('by the buttons alone: zoom → pan → select → Bar 보기 → whole ran
   await roll(page);
   const fr = page.getByTestId('fprun');
   const whole = await fr.getAttribute('data-window');
-  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const c = page.getByTestId('fprun-chart').first().locator('canvas').first();
   await c.scrollIntoViewIfNeeded();
   const b = (await c.boundingBox())!;
   const at = (f: number) => [b.x + b.width * f, b.y + b.height / 3] as const;
@@ -87,7 +87,7 @@ async function tipsOn(browser: Browser, platform: 'Win32' | 'MacIntel') {
   return { tip: tip ?? '', hint };
 }
 
-test('the tooltips and the hint line name Ctrl on Windows and ⌘ on a Mac', async ({ browser }) => {
+test('RC6 조작 8: the tooltips and the hint line name Ctrl on Windows and ⌘ on a Mac', async ({ browser }) => {
   const win = await tipsOn(browser, 'Win32'), mac = await tipsOn(browser, 'MacIntel');
   expect(win.tip).toContain('Ctrl+휠');
   expect(win.hint).toContain('Ctrl+휠');
@@ -128,7 +128,7 @@ test('RC5 3 names: 측정값 · 보정값 · Datum 상대값 in that order; [보
 
 test('RC5 6.2 · 6.4: the values under the mouse on ③ and ④; ④ [분석 표시] and [원인] on the conclusion line', async ({ page }) => {
   await roll(page);
-  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const c = page.getByTestId('fprun-chart').first().locator('canvas').first();
   await c.scrollIntoViewIfNeeded();
   const b = (await c.boundingBox())!;
   await page.mouse.move(b.x + b.width * 0.3, b.y + 40);

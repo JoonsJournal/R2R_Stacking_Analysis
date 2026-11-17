@@ -10,6 +10,7 @@ import { countUse, hintLine, interaction, keyName, type Tool, TOOLS, toolTip } f
 import { Lko, Ltip } from '../lib/labels';
 import { useHeldTool } from '../lib/useChartNav';
 import { useUI } from '../store';
+import { downloadUrl } from '../lib/download';
 
 export type ValueKind = 'raw' | 'actual' | 'rel';
 export type Place = 'dock' | 'float' | 'detach';
@@ -66,7 +67,7 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
       </span>}
       {(png || xlsx) && <span className="row" style={{ gap: 2 }}>
         {png && btn('png', false, '그림 (PNG)', png, 'PNG', 'png')}
-        {xlsx && <a className="btn sm" style={{ textDecoration: 'none' }} data-testid={`${name}-xlsx`} title="값 (xlsx)" href={xlsx} download onClick={() => countUse(`${name}.btn.xlsx`)}>xlsx</a>}
+        {xlsx && <button type="button" className="btn sm" data-testid={`${name}-xlsx`} data-href={xlsx} title="값 (xlsx)" onClick={() => { countUse(`${name}.btn.xlsx`); void downloadUrl(xlsx, `${name}.xlsx`); }}>xlsx</button>}
       </span>}
       <HelpButton name={name} />
       {children}

@@ -131,7 +131,6 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   bars: DatumTrend['bars']; sel: number; marks: number[]; onPick: (i: number, shift: boolean) => void; testid: string;
   unit?: string; out?: boolean[]; why?: (i: number) => string | null; quality?: boolean; // fix 17: bars left out of the change points (grey)
 }) {
-  const hover = usePointer((p) => p.uid);
   const nav = useAppNav();
   const svgEl = useRef<SVGSVGElement | null>(null);
   // RC5 2.5: the common axis' controls — click = that bar chosen, double click = ④, the zoom key + wheel = the shared zoom
@@ -149,7 +148,6 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   const ys = (y: number) => H - 6 - ((y - lo) / (hi - lo || 1)) * (H - 12);
   const pts = v.map((y, i) => (y == null || X(i) < AXIS_L ? null : `${X(i)},${ys(y)}`)).filter(Boolean).join(' ');
   const bounds = [0, ...(cp?.starts ?? []), v.length];
-  const hi_ = hover ? bars.findIndex((b) => b.uid === hover) : -1;
   return (
     <svg ref={setSvg} width={W} height={H} className="datum-spark" data-testid={testid} data-cps={cp?.starts.length ?? 0} role="img" aria-label={label} style={{ display: 'block', borderTop: '1px solid var(--border)', touchAction: 'none' }}
       data-bar-x={JSON.stringify(bars.map((b, i) => [b.uid, Math.round((AXIS_L + x0s(i)) * 10) / 10]).filter((x) => (x[1] as number) >= AXIS_L - 0.5))}
@@ -164,7 +162,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
         <text x={AXIS_L - 4} y={ys(lo) + 3}>{fmt(lo, Math.abs(lo) < 10 ? 2 : 1)}</text>
         <text x={2} y={24} textAnchor="start" fontSize={9}>{unit}</text>
       </g>}
-      {hi_ >= 0 && <line x1={X(hi_)} x2={X(hi_)} y1={0} y2={H} stroke="#1C1F24" strokeWidth={1} data-testid="datum-hover" />}
+      <DatumHover bars={bars} X={X} H={H} />
       {marks.map((i) => <circle key={`m${i}`} cx={X(i)} cy={H - 3} r={2} fill="#7A4FD0"><title>재시작·정지·카메라 OFF</title></circle>)}
       {(cp?.starts ?? []).map((s) => <line key={s} x1={AXIS_L + x0s(s)} x2={AXIS_L + x0s(s)} y1={2} y2={H - 2} stroke="#1C1F24" strokeDasharray="3 2" data-testid="datum-cp" />)}
       {cp && cp.means.map((m, j) => (
@@ -244,4 +242,11 @@ function Scatter({ x, y, sel, onPick }: { x: (number | null)[]; y: (number | nul
 function median(v: number[]): number {
   const s = v.filter(Number.isFinite).sort((a, b) => a - b);
   return s.length ? s[Math.floor(s.length / 2)] : 0;
+}
+
+/** The pointer's bar on the Datum trend (MULTIWINDOW 4.1 표시 겹): only this line re-renders when the pointer moves. */
+function DatumHover({ bars, X, H }: { bars: { uid: string }[]; X: (i: number) => number; H: number }) {
+  const hover = usePointer((p) => p.uid);
+  const i = hover ? bars.findIndex((b) => b.uid === hover) : -1;
+  return i >= 0 ? <line x1={X(i)} x2={X(i)} y1={0} y2={H} stroke="#1C1F24" strokeWidth={1} data-testid="datum-hover" /> : null;
 }

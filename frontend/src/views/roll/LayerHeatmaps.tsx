@@ -27,7 +27,7 @@ import { LoadState } from '../../components/LoadState';
 import { barDiff, rank1, rowR2, toTimeGrid } from '../../lib/heatDecomp';
 import { useUI } from '../../store';
 import { gradeColor } from '../../lib/grade';
-import { setPointer, usePointer } from '../../lib/link';
+import { getPointer, setPointer, subscribePointer } from '../../lib/link';
 
 type Quality = 'grade' | 'margin';
 /** The per-layer values and their ranges (display table, GET /settings). s̄ and θ here are layer values (#12). */
@@ -336,7 +336,6 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement | null>(null);
   const leftEl = useRef<HTMLDivElement>(null);
-  const hoverUid = usePointer((p) => p.uid);
   const lastHover = useRef<Hover | null>(null);
   const { ref: navRef } = useAxisNav(axis, 'heatmap', () => cv.current?.getBoundingClientRect().left ?? 0, {
     onPick: (u) => onBar?.(u), onOpen: () => { if (lastHover.current) onOpen(g, lastHover.current); } });
@@ -424,9 +423,8 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       ctx.fillText(`◎ ${r.layer}층 ${r.kind === 'step' ? '계단' : '꺾임'} ${r.n_bars}/${r.n_roll} bar`, xMin + 3, y - 2);
     });
     if (sp >= 0 && slotOf(sp)) { ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.strokeRect(colX(sp) + 1, 1, Math.max(2, colW(sp) - 2), height - 2); }
-    const ah = axis && hoverUid ? g.bars.findIndex((b) => b?.uid === hoverUid) : -1; // the bar under the mouse on another tab
-    if (ah >= 0 && slotOf(ah) && !hover) { ctx.fillStyle = '#1C1F24'; ctx.fillRect(colX(ah) + colW(ah) / 2, 0, 1, height); }
-    if (hover && slotOf(hover.pos)) {
+    c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
+    if (!axis && hover && slotOf(hover.pos)) {  // (the 차이 view: its own hover; the axis mode: the marks layer)
       ctx.strokeStyle = 'rgba(28,31,36,.75)';
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 2]);
@@ -438,6 +436,39 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       ctx.setLineDash([]);
     }
   }); // cheap: redraw on every render (hover is shared across panels)
+
+  // RC6 MULTIWINDOW 4.1 표시 겹 (the axis mode): the pointer's bar · layer — this panel's mouse, another panel's, another
+  // window's — on a canvas over the map, redrawn once per frame from the pointer store; the map itself is not redrawn
+  const ov = useRef<HTMLCanvasElement>(null);
+  const geo = useRef({ slotOf, colX, colW, layerY, l0, l1, ky, xMin, xMax, W, height, g });
+  geo.current = { slotOf, colX, colW, layerY, l0, l1, ky, xMin, xMax, W, height, g };
+  const drawMarks = useCallback(() => {
+    const c = ov.current, q = geo.current;
+    if (!c || !hasAxis) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (c.width !== Math.round(q.W * dpr) || c.height !== Math.round(q.height * dpr)) { c.width = Math.round(q.W * dpr); c.height = Math.round(q.height * dpr); c.style.width = `${q.W}px`; c.style.height = `${q.height}px`; }
+    const ctx = c.getContext('2d')!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, q.W, q.height);
+    const pt = getPointer();
+    const pos = pt.uid ? q.g.bars.findIndex((b) => b?.uid === pt.uid) : -1;
+    const row = pos >= 0 && pt.layer != null ? q.g.rows.indexOf(pt.layer) + 1 : 0;
+    c.dataset.pointer = pos >= 0 ? `${pos}|${row}` : '';
+    c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
+    if (pos < 0 || !q.slotOf(pos)) return;
+    ctx.strokeStyle = 'rgba(28,31,36,.75)'; ctx.lineWidth = 1; ctx.setLineDash([3, 2]);
+    const x = q.colX(pos) + q.colW(pos) / 2;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, q.height);
+    if (row >= q.l0 && row <= q.l1) { const y = q.layerY(row) + q.ky / 2; ctx.moveTo(q.xMin, y); ctx.lineTo(q.xMax, y); }
+    ctx.stroke(); ctx.setLineDash([]);
+  }, [hasAxis]);
+  useEffect(() => { drawMarks(); }); // (this panel's own changes: zoom, size, data)
+  useEffect(() => {
+    let raf = 0;
+    const off = subscribePointer(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawMarks(); }); });
+    return () => { off(); if (raf) cancelAnimationFrame(raf); };
+  }, [drawMarks]);
+  const tipSet = useRef<((t: { text: string; x: number; y: number } | null) => void) | null>(null);
 
   useEffect(() => {
     const c = cv.current, left = leftEl.current;
@@ -469,14 +500,15 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     if (pos < 0 || pos >= nCols || row < l0 || row > l1) return null;
     return { pos, row };
   };
-  const tip = (() => {
-    if (!hover || !local) return null;
+  const tipOf = (hover: Hover | null) => {
+    if (!hover) return null;
     const b = g.bars[hover.pos];
     const v = g.v[hover.pos * g.L + hover.row - 1];
     const val = !Number.isFinite(v) ? '값 없음' : g.q === 'grade' ? `GRADE ${GRADES[Math.round(v) - 1]} (DB, 없으면 계산: 로드 시 N=20 기준)`
       : g.q === 'margin' ? `${fmt(v, 2)} % (DB, 없으면 계산: 로드 시 N=20 기준)` : `${fmt(v, 2)} ${unit}`;
     return `${b?.label ?? `위치 ${hover.pos + 1}`} · ${g.rows[hover.row - 1]}층 · ${val}${b?.layer_mismatch ? ` · 층수 불일치 ${b.n_layers}/${b.ref_layers ?? '?'}` : ''}${b?.restarts ? ` · 재시작(중단 ${b.aborted.map((a) => `${a.label} ${a.n_layers}층`).join(', ')})` : ''}`;
-  })();
+  };
+  const tip = local ? tipOf(hover) : null;
 
   return (
     <div className="lh-panel" data-testid="lh-panel" data-roll={g.title} data-rows={g.L} data-first={g.rows[0]} data-last={g.rows[g.L - 1]}
@@ -497,16 +529,23 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
           data-bar-x={JSON.stringify(cols.map((p) => [g.bars[p]?.uid ?? '', Math.round(colX(p) * 10) / 10]))} /* RC5 4: each bar's x (px from the canvas' left) */
           onPointerMove={(e) => {
             const h = at(e);
-            setHover(h);
             lastHover.current = h;
-            if (axis) setPointer(h ? g.bars[h.pos]?.uid ?? null : null, h ? g.rows[h.row - 1] ?? null : null);
             const r = e.currentTarget.getBoundingClientRect();
+            if (axis) {  // RC6 MULTIWINDOW 4.1: no state of this panel — the marks layers and the tip listen
+              setPointer(h ? g.bars[h.pos]?.uid ?? null : null, h ? g.rows[h.row - 1] ?? null : null);
+              const t = tipOf(h);
+              tipSet.current?.(t ? { text: t, x: e.clientX - r.left, y: e.clientY - r.top } : null);
+              return;
+            }
+            setHover(h);
             setLocal(h ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
           }}
-          onPointerLeave={() => { setHover(null); setLocal(null); if (axis) setPointer(null); }}
+          onPointerLeave={() => { if (axis) { setPointer(null); tipSet.current?.(null); return; } setHover(null); setLocal(null); }}
           onClick={axis ? undefined : (e) => { const h = at(e); if (h) onOpen(g, h); }} // (the 차이 view: as before)
           onDoubleClick={axis ? undefined : () => setZoom(null)} />
+        <canvas ref={ov} data-testid="lh-marks" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }} />
         {tip && local && <div className="mx-tip" style={{ left: Math.min(local.x + 12, W - 300), top: local.y + 12 }}>{tip}</div>}
+        <HeatTip bind={(f) => { tipSet.current = f; }} W={W} />
       </div>
       <div />
       <div className="lh-ticks small muted" style={{ position: 'relative', height: 14 }}>
@@ -517,4 +556,11 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       <div className="small" style={{ fontWeight: 700, fontSize: 10 }}>◂ bar 1 (먼저 쌓음) · 최근 ▸</div>
     </div>
   );
+}
+
+/** The heatmap's tip in the axis mode — its own small state, set from the panel's mouse (the panel never re-renders). */
+function HeatTip({ bind, W }: { bind: (f: (t: { text: string; x: number; y: number } | null) => void) => void; W: number }) {
+  const [t, setT] = useState<{ text: string; x: number; y: number } | null>(null);
+  useEffect(() => { bind(setT); }, [bind]);
+  return t ? <div className="mx-tip" data-testid="lh-tip" style={{ left: Math.min(t.x + 12, W - 300), top: t.y + 12 }}>{t.text}</div> : null;
 }

@@ -8,7 +8,7 @@ async function setup(page: Page) {
   await expect(page.getByTestId('fprun-chart').first()).toBeVisible();
   const [det] = await Promise.all([page.context().waitForEvent('page'), page.getByTestId('fprun-place-detach').click()]);
   await det.waitForLoadState();
-  const c = det.getByTestId('fprun-chart').first().locator('canvas');
+  const c = det.getByTestId('fprun-chart').first().locator('canvas').first();
   await expect(c).toBeVisible();
   return { det, c };
 }
@@ -49,4 +49,21 @@ test('조작 11 · 6: the main window closed → a new main window with ④; a s
   await fresh.waitForLoadState();
   await expect(fresh).toHaveURL(/\/bar\//);
   await expect(det).toHaveURL(/\/roll-fp/);
+});
+
+test('검토 R1-2: the separate window\'s xlsx answered with a server error — a notice, the window keeps its page and chart', async ({ page }) => {
+  const { det, c } = await setup(page);
+  await det.route(/fp-run\.xlsx/, (r) => r.fulfill({ status: 500, json: { detail: '시험용 오류' } }));
+  const url = det.url();
+  const b = (await c.boundingBox())!;
+  await det.mouse.move(b.x + b.width * 0.1, b.y + 40); await det.mouse.down(); await det.mouse.move(b.x + b.width * 0.15, b.y + 42, { steps: 4 }); await det.mouse.up();
+  await det.getByTestId('fprun-sel-xlsx').click();
+  await expect(det.getByText(/파일을 받지 못했습니다: 서버 응답 500/)).toBeVisible();
+  expect(det.url()).toBe(url);
+  await expect(det.getByTestId('fprun-chart').first()).toBeVisible();
+  // the menu's xlsx too
+  await det.mouse.click(b.x + b.width * 0.12, b.y + 40, { button: 'right' });
+  await det.getByTestId('ctx-xlsx').click();
+  expect(det.url()).toBe(url);
+  await expect(det.getByTestId('fprun-chart').first()).toBeVisible();
 });

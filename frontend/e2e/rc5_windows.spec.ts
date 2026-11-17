@@ -28,7 +28,7 @@ test('the FP run chart floating, in its own window and back', async ({ page, con
   await d.getByTestId('fprun-parity-odd').click();
   await expect(page).toHaveURL(/parity=odd/);
   // a bar chosen there is ③'s chosen bar
-  const c = d.getByTestId('fprun-chart').first().locator('canvas');
+  const c = d.getByTestId('fprun-chart').first().locator('canvas').first();
   const b = (await c.boundingBox())!;
   await d.mouse.click(b.x + b.width * 0.5, b.y + 30);
   await expect(page).toHaveURL(/sel=/);

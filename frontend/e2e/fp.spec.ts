@@ -94,7 +94,7 @@ test('[3D 표시 ▾] opens all, places them, closes all; 측정값; a layer det
   await w.getByTestId('fp-value-raw').click();
   await expect(w.getByTestId('fp-chart-x').locator('circle').first()).toBeVisible(); // the measured values as points
   await expect(w.getByTestId('fp-png')).toBeVisible();
-  await expect(w.getByTestId('fp-xlsx')).toHaveAttribute('href', /fp-series\.xlsx\?dataset=/);
+  await expect(w.getByTestId('fp-xlsx')).toHaveAttribute('data-href', /fp-series\.xlsx\?dataset=/);
   if (!(await page.getByTestId('fp-close-all').isVisible())) await page.getByTestId('display-menu').click(); // (a click in a window closes the menu)
   await page.getByTestId('fp-close-all').click();
   await expect(page.getByTestId('fp-window')).toHaveCount(0);

@@ -61,7 +61,6 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
   const navRefC = useRef<((el: HTMLElement | null) => void) | null>(null);
   const { ref: navRef } = useAxisNav(axis, 'chain', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + LABEL_W, { onPick: onBar, onOpen: (u) => nav(barHref(u)) });
   navRefC.current = navRef;
-  const hover = usePointer((p) => p.uid);
   const n = ch.bars.length;
   const W = LABEL_W + axis.plotW + AXIS_R; // RC5 4 (#12): the panel's full width, the common axis
   const slot = (uid: string) => { const s = axis.slot(uid); return s && s[1] > 0 && s[0] < axis.plotW ? [LABEL_W + Math.max(0, s[0]), LABEL_W + Math.min(axis.plotW, s[1])] : null; }
@@ -82,6 +81,8 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
       }} /> : <div className="cause-line" data-testid="chain-conclusion">{ch.conclusion}</div>}
       <BarAxisHead axis={axis} testid="chain-head" />
       <svg ref={setSvg} width={W} height={H} role="img" aria-label="품질 사슬 — 등급, 갈래별 마진 소모, 형상 지수" data-testid="chain-svg" data-n={n} style={{ display: 'block', touchAction: 'none' }}
+        onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left - LABEL_W, b = x >= 0 ? axis.bars[Math.floor(axis.u(x))] : undefined; setPointer(b?.uid ?? null); }} /* (from the shared axis, as the Datum trend: one bar under the mouse, never cleared by a neighbour's leave) */
+        onMouseLeave={() => setPointer(null)}
         data-bar-x={JSON.stringify(ch.bars.map((b) => [b.uid, slot(b.uid)?.[0] ?? null]).filter((x) => x[1] != null).map(([u, x]) => [u, Math.round((x as number) * 10) / 10]))}>
         <text x={0} y={y1 + 12} fontSize={10}>최종 등급</text>
         <text x={0} y={y2 + 12} fontSize={10}>마진 소모 (%p)</text>
@@ -99,7 +100,7 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
           let acc = 0;
           return (
             <g key={b.uid} data-testid="chain-bar" data-pos={b.pos} data-uid={b.uid} data-grade={b.final_grade ?? ''} style={{ cursor: 'pointer' }}
-              onMouseEnter={() => setPointer(b.uid)} onMouseLeave={() => setPointer(null)}>
+>
               <title>{`${b.label} · 최종 등급 ${b.final_grade ?? '없음'} · 최종 MARGIN ${fmt(b.final_margin, 1)} %\n${GROUPS.map((g) => `${L(g)} ${fmt(b.groups[g] ?? null, 1)} %p`).join('\n')}${b.main_factor ? `\n주 요인 ${L(b.main_factor)}` : ''}\n${ch.metric_label} ${fmt(b.value, 2)} ${ch.unit}`}</title>
               <rect x={x0} y={y1} width={w} height={GRADE_H} fill={gradeColor((b.final_grade ?? null) as 'A' | null)} />
               {b.uid === selUid && <rect x={x0 - 1} y={y1 - 1} width={w + 2} height={H - 18} fill="none" stroke="#1F5FBF" strokeWidth={2} data-testid="chain-sel" />}
@@ -119,9 +120,16 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
           );
         })}
         <line x1={LABEL_W} x2={W} y1={y3 + IDX_H / 2} y2={y3 + IDX_H / 2} stroke="var(--line)" />
-        {(() => { const sl = hover ? slot(hover) : null; return sl ? <line data-testid="chain-hover" x1={(sl[0] + sl[1]) / 2} x2={(sl[0] + sl[1]) / 2} y1={0} y2={H} stroke="#1C1F24" strokeWidth={1} /> : null; })()}
+        <ChainHover slot={slot} H={H} />
       </svg>
       <div className="small muted" data-testid="chain-hint">← bar 1 (먼저 쌓은 bar) · 나중에 쌓은 bar → · 휠 = 페이지 · {keyName()}+휠 = 확대 · Shift+휠·끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④ Bar 보기 · Home = 전체</div>
     </>
   );
+}
+
+/** The pointer's bar on the chain (MULTIWINDOW 4.1 표시 겹): only this line re-renders when the pointer moves. */
+function ChainHover({ slot, H }: { slot: (uid: string) => number[] | null; H: number }) {
+  const hover = usePointer((p) => p.uid);
+  const sl = hover ? slot(hover) : null;
+  return sl ? <line data-testid="chain-hover" x1={(sl[0] + sl[1]) / 2} x2={(sl[0] + sl[1]) / 2} y1={0} y2={H} stroke="#1C1F24" strokeWidth={1} /> : null;
 }

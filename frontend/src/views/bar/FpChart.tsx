@@ -51,7 +51,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   corrected?: boolean[]; // RC5 3: the layers whose 보정값 differs from the 측정값 (an orange tick by the layer axis)
 }) {
   const svg = useRef<SVGSVGElement | null>(null);
-  const [hover, setHover] = useState<number | null>(null);
+  const hoverSet = useRef<((h: number | null) => void) | null>(null); // RC6 MULTIWINDOW 4.1: the hover is the hover layer's own state (FpHover)
   const [vz, setVz] = useState<[number, number] | null>(null); // the value window (µm): zoom key + wheel over the numbers, [이동] drag across
   useEffect(() => { setVz(null); }, [fit]);
   useEffect(() => { if (autoFit) setVz(null); }, [range[0], range[1]]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -130,6 +130,8 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
     return out;
   }, [r0, r1]);
   const sel = selected != null ? z[selected] : null;
+  const geo = useRef({ shown, tracks, z, xs, ys, iw, ih, info });
+  geo.current = { shown, tracks, z, xs, ys, iw, ih, info };
   return (
     <div className="fp-chart" data-testid={testid} data-span={(x1 - x0).toFixed(3)} data-vzoom={vz ? 1 : 0} data-sel={sel ?? ''} data-parity={parity}
       data-value-min={x0.toFixed(4)} data-value-max={x1.toFixed(4)} data-value-axis="horizontal" data-fit-mode={vz ? 'manual' : 'auto'}
@@ -138,8 +140,8 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
       data-range={`${range[0]}-${range[1]}`}>
       <svg ref={(el) => { svg.current = el; navRef(el as unknown as HTMLElement | null); }} width={W} height={H}
         style={{ display: 'block', userSelect: 'none', touchAction: 'none' }} data-tool={tool} /* (the pointer's look: useChartNav) */
-        onMouseMove={(e) => { const [, py] = pt(e); setHover(near(py)); }}
-        onMouseLeave={() => setHover(null)}>
+        onMouseMove={(e) => { const [, py] = pt(e); hoverSet.current?.(near(py)); }}
+        onMouseLeave={() => hoverSet.current?.(null)}>
         <text x={PAD.l} y={12} fontSize={11} fontWeight={700} fill={onTitle ? '#1F5FBF' : '#1C1F24'} style={onTitle ? { cursor: 'pointer' } : undefined}
           onMouseDown={(e) => e.stopPropagation()} onClick={onTitle} data-nav-skip={onTitle ? 1 : undefined} data-testid={onTitle ? 'fp-col-title' : undefined}>{title}{onTitle ? ' ↗' : ''}</text>
         {/* Datum layers 1…20 shaded */}
@@ -187,17 +189,6 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         {maWin && tracks.filter((t) => !t.faint && !t.hollow && !t.overlay).slice(0, 1).map((t) => (['odd', 'even'] as const).map((p) => (show[p] ? (
           <path key={`ma${p}`} data-testid="fp-ma" d={line(ma(z, t.v, p === 'odd' ? keepOdd : keepEven, maWin), p === 'odd' ? keepOdd : keepEven)}
             fill="none" stroke={p === 'odd' ? '#7C2D12' : '#1E3A8A'} strokeWidth={2} opacity={1} />) : null)))}
-        {hover != null && shown(hover) && (() => {  // RC5 6.2: the hovered layer across, and a line at its value with the number (the value axis is across here)
-          const main = tracks.find((t) => !t.alt && !t.overlay && !t.hollow);
-          const v = main?.v[hover];
-          return (<g data-testid="fp-hover">
-            <line x1={PAD.l} x2={PAD.l + iw} y1={ys(z[hover])} y2={ys(z[hover])} stroke="#1C1F24" strokeWidth={0.8} opacity={0.6} />
-            {v != null && xs(v) >= PAD.l && xs(v) <= PAD.l + iw && <>
-              <line x1={xs(v)} x2={xs(v)} y1={PAD.t} y2={PAD.t + ih} stroke="#1C1F24" strokeDasharray="3 3" opacity={0.55} />
-              <rect x={xs(v) - 20} y={PAD.t + ih + 2} width={40} height={13} fill="#1C1F24" />
-              <text x={xs(v)} y={PAD.t + ih + 12} fontSize={9} fill="#fff" textAnchor="middle" data-testid="fp-hover-value">{v.toFixed(1)}</text></>}
-          </g>);
-        })()}
         {sel != null && sel >= r0 && sel <= r1 && <line data-testid="fp-selected" x1={PAD.l} x2={PAD.l + iw} y1={ys(sel)} y2={ys(sel)} stroke="#1F5FBF" strokeDasharray="3 2" />}
         {span && <rect data-testid="fp-span" x={PAD.l} width={iw} y={ys(Math.max(span[0], span[1]))} height={Math.abs(ys(span[0]) - ys(span[1]))} fill="rgba(31,95,191,.12)" />}
         {drag && drag.mode !== 'pan' && <rect x={PAD.l} width={iw} y={Math.min(ys(drag.a), ys(drag.b))} height={Math.abs(ys(drag.a) - ys(drag.b))}
@@ -209,7 +200,33 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         <text x={PAD.l + iw} y={H - 6} fontSize={9} fill="#5B6470" textAnchor="end">{x1.toFixed(1)} µm</text>
         {alt && <text x={PAD.l + iw} y={12} fontSize={9} fill="#8A93A0" textAnchor="end" data-testid="fp-alt-axis">보정값 {a0.toFixed(0)}…{a1.toFixed(0)} µm (옅은 선)</text>}
       </svg>
-      {hover != null && <div className="fp-tip small" data-testid="fp-tip">{info(hover)}</div>}
+      <FpHover bind={(f) => { hoverSet.current = f; }} geo={geo} W={W} H={H} />
     </div>
   );
+}
+
+type FpGeo = { shown: (i: number) => boolean; tracks: FpTrack[]; z: number[]; xs: (v: number) => number; ys: (l: number) => number; iw: number; ih: number; info: (i: number) => string };
+/** The hover layer of a ④ FP chart (MULTIWINDOW 4.1 표시 겹): its own state, an svg over the chart and the tip — the chart
+ *  (hundreds of points) is not re-rendered while the mouse moves. RC5 6.2: the hovered layer across, and a line at its
+ *  value with the number (the value axis is across here). */
+function FpHover({ bind, geo, W, H }: { bind: (f: (h: number | null) => void) => void; geo: { current: FpGeo }; W: number; H: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  useEffect(() => { bind(setHover); }, [bind]);
+  const { shown, tracks, z, xs, ys, iw, ih, info } = geo.current;
+  if (hover == null || !shown(hover)) return null;
+  const draw = (() => {
+          const main = tracks.find((t) => !t.alt && !t.overlay && !t.hollow);
+          const v = main?.v[hover];
+          return (<g data-testid="fp-hover">
+            <line x1={PAD.l} x2={PAD.l + iw} y1={ys(z[hover])} y2={ys(z[hover])} stroke="#1C1F24" strokeWidth={0.8} opacity={0.6} />
+            {v != null && xs(v) >= PAD.l && xs(v) <= PAD.l + iw && <>
+              <line x1={xs(v)} x2={xs(v)} y1={PAD.t} y2={PAD.t + ih} stroke="#1C1F24" strokeDasharray="3 3" opacity={0.55} />
+              <rect x={xs(v) - 20} y={PAD.t + ih + 2} width={40} height={13} fill="#1C1F24" />
+              <text x={xs(v)} y={PAD.t + ih + 12} fontSize={9} fill="#fff" textAnchor="middle" data-testid="fp-hover-value">{v.toFixed(1)}</text></>}
+          </g>);
+  })();
+  return (<>
+    <svg width={W} height={H} style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}>{draw}</svg>
+    <div className="fp-tip small" data-testid="fp-tip">{info(hover)}</div>
+  </>);
 }

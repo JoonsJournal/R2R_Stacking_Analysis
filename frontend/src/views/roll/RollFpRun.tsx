@@ -10,7 +10,7 @@
 // whole run; Esc lets go. The handle under the charts sets the height; 2열 (≥ 1600 px) = X left, Y right; the summary
 // rows: slope · Datum (against the run's median) · spread.
 // The numbers: GET /equipments/{eq}/fp-run (only these rolls are read).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type FpRun, type FpRunCams, type FpRunSeries } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { ChartHint, ChartTools, MarkChoice } from '../../components/ChartTools';
@@ -31,8 +31,10 @@ import { fitOpts } from '../../lib/valueFit';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import { openMenu } from '../../lib/contextMenu';
 import { followInMain, onBarSel, openInMain } from '../../lib/mainLink';
-import { setPointer } from '../../lib/link';
+import { getPointer, setPointer, subscribePointer, usePointer } from '../../lib/link';
+import { PLAYHEAD } from '../../lib/palette';
 import { useUI } from '../../store';
+import { downloadUrl } from '../../lib/download';
 
 type Value = 'actual' | 'raw' | 'rel';
 const ODD = '#C2410C', EVEN = '#1F5FBF';
@@ -91,7 +93,6 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [point, setPoint] = useState<{ col: number; cam: string } | null>(null);
   const [copied, setCopied] = useState<string | null>(null); // RC6 3 값 복사: a short note on the state line
   const [rangeEdit, setRangeEdit] = useState<{ key: string; name: string; x: number; y: number } | null>(null); // 범위 직접 입력… // a click: the chosen point (the state line)
-  const [hoverCol, setHoverCol] = useState<number | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const { axis, box: axisBox } = useRollAxis(eq, product, rolls); // RC5 4 the common bar axis (every analysis tab)
   const boxRef = useCallback((el: HTMLDivElement | null) => { box.current = el; axisBox(el); }, [axisBox]);
@@ -350,7 +351,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     try { await navigator.clipboard.writeText(lines.join('\n')); setCopied(`${lines.length - 1}층 복사함`); } catch { setCopied('복사하지 못함 (브라우저가 막음)'); }
     window.setTimeout(() => setCopied(null), 2500);
   };
-  const xlsxCols = (a: number, b: number) => { window.location.href = api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity, x0: a, x1: b }); };
+  const xlsxCols = (a: number, b: number) => { void downloadUrl(api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity, x0: a, x1: b }), 'fp-run.xlsx'); }; // (7.1: never the window's address)
   const chain = (bis: number[]) => {  // Bar 보기에서 차례로 보기: the first bar, ④'s 이전 · 다음 within these bars (RC6 7)
     const uids = bis.map((i) => d.bars[i]?.uid).filter(Boolean) as string[];
     const h = hrefOf(bis[0], null); if (h) go(h, uids);
@@ -443,11 +444,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     hasSel: () => !!(sel || point),
     onPoint: (col: number, cam: string) => choose(snap(col), cam), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
-    onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); setHoverCol(col); const ci = col == null ? null : colInfo(col); setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); },
+    onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
     onClear: () => { setSel(null); setPoint(null); }, fit, onContext, onMenuKey, onCopy };
   return (
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
-      data-tool={tool}>
+      data-tool={tool} data-sel={sel ? `${sel.a}-${sel.b}` : ''}>
       <ChartTools name="fprun" value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => setZoom(null)} onValueFit={() => { setVaxes({}); setFit((n) => n + 1); }} show={showMenu}
         openBar={{ can: !!(point || sel), run: () => { if (point) openAt(point.col, point.cam); else if (sel) openSpan(sel.a, sel.b); } }}
@@ -481,7 +482,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           <button type="button" className="btn sm" data-testid="fprun-sel-fit" onClick={() => fitSpan(sel.a, sel.b)} title="구간 안의 값으로 값 맞춤">값 맞춤</button>
           <button type="button" className="btn sm" disabled title={noAnim}>재생</button>
           <button type="button" className="btn sm" data-testid="fprun-sel-copy" onClick={() => { void copyCols(sel.a, sel.b); }} title={`값 복사 — ${keyName()}+C`}>복사</button>
-          <a className="btn sm" data-testid="fprun-sel-xlsx" href={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity, x0: sel.a, x1: sel.b })}>xlsx</a>
+          <button type="button" className="btn sm" data-testid="fprun-sel-xlsx" data-href={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity, x0: sel.a, x1: sel.b })} onClick={() => xlsxCols(sel.a, sel.b)}>xlsx</button>
           <button type="button" className="btn sm" data-testid="fprun-sel-clear" onClick={() => setSel(null)}>해제</button></span>}
         {copied && <span className="chip small" data-testid="fprun-copied">{copied}</span>}
         {rangeEdit && <RangeEdit at={rangeEdit} cur={vaxes[rangeEdit.key] ?? null} onDone={(v) => { if (v) setManualOf(rangeEdit.key)(v); setRangeEdit(null); }} />}
@@ -497,16 +498,16 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         {d.hidden_ng > 0 && <button type="button" className="chip" data-testid="fprun-hidden-ng" onClick={() => setNg(true)}>NG {d.hidden_ng}개 숨김</button>}
         {d.missing_range > 0 && <span className="chip warn">범위 없음 {d.missing_range}개</span>}
       </div>
-      <div className="small" data-testid="fprun-info" style={{ minHeight: 18 }}>{hoverCol != null ? <span data-testid="fprun-values">{info(d, hoverCol, colInfo, charts, timeOf?.at, ui.parity as Parity)}</span> : <ChartHint main="bar" />}</div>
+      <FprunInfo d={d} colInfo={colInfo} charts={charts} at={timeOf?.at} parity={ui.parity as Parity} hint={<ChartHint main="bar" />} />
       <div style={{ position: 'relative' }}>
         {(() => {
           const chart = (c: FpRunSeries) => (
             <Chart key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span : null} parity={ui.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
-              hoverCol={hoverCol} sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
+              sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
           );
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis
             <Chart key={`comp-${cp.key}`} s={{ cam: cp.key, axis: 'x', v: cp.v, lo: cp.lo, hi: cp.hi, ma: cp.ma, datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
-              xs={xs} common={null} parity={ui.parity} hoverCol={hoverCol} sel={sel} summary={false} maOn={maOn} datumOn={false}
+              xs={xs} common={null} parity={ui.parity} sel={sel} summary={false} maOn={maOn} datumOn={false}
               pointCol={point?.col ?? null} nav={nav2} />)) : null;
           const pauses = Object.fromEntries(d.bars.map((b) => [b.uid, b.gap_before_min]));
           const top = <>{ax && !timeAxis ? <BarAxisHead axis={ax} pauses={pauses} selUid={selUid ?? null} testid="fprun-head" onBarContext={(_k, uid, x, y) => { const bi = d.bars.findIndex((b) => b.uid === uid); if (bi >= 0) barNameMenu(bi, x, y); }} /> : <Head d={d} W={CW} xs={xs} selUid={selUid ?? null} />}
@@ -647,11 +648,11 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     title="층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)" />;
 }
 
-function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, manual = null, setManual = () => {}, autoFit = true }: {
+function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, manual = null, setManual = () => {}, autoFit = true }: {
   limits?: boolean; cams?: FpRunCams | null; title?: string;
   manual?: [number, number] | null; setManual?: (d: [number, number] | null) => void; autoFit?: boolean; // RC6 4.6 this row's own value axis (수동)
   s: FpRunSeries; d: FpRun; W: number; H: number; xs: (c: number) => number; common: number | null;
-  parity: string; hoverCol: number | null; sel: Sel | null; summary: boolean;
+  parity: string; sel: Sel | null; summary: boolean;
   maOn: boolean; datumOn: boolean; pointCol: number | null; nav: ChartNav;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -748,6 +749,8 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
     const ctx = c.getContext('2d')!;
     ctx.scale(r, r);
     ctx.clearRect(0, 0, W, TH);
+    c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
+    const drawn = { lineRuns: { odd: 0, even: 0, all: 0 }, linePts: { odd: 0, even: 0, all: 0 }, linePar: new Set<string>(), maPts: 0, bars: new Set<number>() }; // (marks for the checks, 10.1 조작 9 · 15 ~ 17)
     // NG bars faint, separators; a roll boundary thick with the roll's order and code (fix 8)
     const order: string[] = [];
     const multi = new Set(d.bars.map((x) => x.roll_id)).size > 1;
@@ -824,8 +827,9 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
           const c = columnValues(s, k, par, d.layer_of.odd), bar = d.layer_of.bar[k];
           if (!c || bar !== lastBar) { pen = false; lastBar = bar; if (!c) continue; } // a bar's end, a stitched piece, a camera off: the line breaks
           const x = xs(colOf(k)), y = ys(c[0]);
-          if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-          pen = true;
+          if (pen) ctx.lineTo(x, y); else { ctx.moveTo(x, y); drawn.lineRuns[p]++; }
+          pen = true; drawn.linePts[p]++; drawn.bars.add(bar);
+          if (p !== 'all') { if ((p === 'odd') !== !!d.layer_of.odd[k]) drawn.linePar.add('mixed'); } else drawn.linePar.add(d.layer_of.odd[k] ? 'odd' : 'even');
         }
         ctx.stroke();
       });
@@ -842,7 +846,7 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
         if (v == null || bar !== lastBar) { pen = false; lastBar = bar; if (v == null) continue; }
         const x = xs(colOf(k)), y = ys(v);
         if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-        pen = true;
+        pen = true; if (x >= 0 && x <= W) drawn.maPts++;
       }
       ctx.stroke();
     });
@@ -881,18 +885,6 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
     if (pointCol != null) { ctx.fillStyle = '#1F5FBF'; for (let y = 0; y < H; y += 6) ctx.fillRect(xs(pointCol), y, 1.5, 3); } // the chosen point
     const corr = d.layer_of.corrected; // RC5 3: the columns whose 보정값 differs from the 측정값 — an orange tick at the bottom
     if (corr) { ctx.fillStyle = '#B45309'; corr.forEach((c, k) => { if (c) ctx.fillRect(xs(colOf(k)) - 0.5, H - 5, 2, 5); }); }
-    if (hoverCol != null) {
-      ctx.fillStyle = '#1C1F24'; ctx.fillRect(xs(hoverCol), 0, 1, H);
-      const v = valueAt(s, Math.floor((hoverCol - x0) / step), par, d.layer_of.odd);  // RC5 6.2: a line at the value's height and its number on the left
-      if (v != null && ys(v) >= 0 && ys(v) <= H) {
-        ctx.strokeStyle = 'rgba(28,31,36,0.55)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(0, ys(v)); ctx.lineTo(W, ys(v)); ctx.stroke(); ctx.setLineDash([]);
-        const t = fmt(v, 1);
-        ctx.font = '10px system-ui'; const tw = ctx.measureText(t).width + 6;
-        ctx.fillStyle = '#1C1F24'; ctx.fillRect(0, ys(v) - 7, tw, 14);
-        ctx.fillStyle = '#FFFFFF'; ctx.textBaseline = 'middle'; ctx.fillText(t, 3, ys(v));
-      }
-    }
     // R10 the per-bar summary rows: slope (µm/100층, sign colours) · Datum against the run's median · spread (SD)
     if (summary) {
       const datum = s.datum.map((x) => ({ bar: x.bar, v: x.odd != null && x.even != null ? (x.odd + x.even) / 2 : x.odd ?? x.even }));
@@ -916,8 +908,66 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
         ctx.fillStyle = '#E5E7EB'; ctx.fillRect(0, top, W, 1); // (the row's name: in the label column, fix 11)
       });
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, hoverCol, summary, limits, cams, maOn, datumOn, pointCol, drawKind, joinAll]); // eslint-disable-line react-hooks/exhaustive-deps
+    const row = c.closest('[data-testid="fprun-chart"]');
+    if (row) {
+      row.setAttribute('data-line-runs', `${drawn.lineRuns.odd},${drawn.lineRuns.even},${drawn.lineRuns.all}`);
+      row.setAttribute('data-line-pts', `${drawn.linePts.odd},${drawn.linePts.even},${drawn.linePts.all}`);
+      row.setAttribute('data-line-bars', String(drawn.bars.size));
+      row.setAttribute('data-line-mixed', drawn.linePar.has('mixed') ? '1' : '0');
+      row.setAttribute('data-ma-pts', String(drawn.maPts));
+    }
+  }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, summary, limits, cams, maOn, datumOn, pointCol, drawKind, joinAll]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
+  // RC6 MULTIWINDOW 4.1 표시 겹: the pointer (this window's mouse or another window's — the same bar · layer) and the 재생
+  // 위치, on their own canvas over the chart; redrawn from the pointer store once per frame, the chart under it never
+  const ov = useRef<HTMLCanvasElement>(null);
+  const barIx = useMemo(() => new Map(d.bars.map((b, i) => [b.uid, i])), [d]);
+  const kOf = useCallback((uid: string | null, layer: number | null): [number, number] | null => {  // a bar · layer → its columns k (from … to)
+    const bi = uid == null ? undefined : barIx.get(uid);
+    if (bi == null) return null;
+    const b = d.bars[bi];
+    const ka = Math.max(0, Math.ceil((b.i0 - x0) / step)), kb = Math.min(n - 1, Math.floor((b.i1 - 1 - x0) / step));
+    if (ka > kb) return null;
+    if (layer == null) return [ka, kb];
+    let k = ka;
+    while (k < kb && (d.layer_of.layer[k + 1] ?? Infinity) <= layer) k++;
+    return [k, k];
+  }, [barIx, d, x0, step, n]);
+  const drawMarks = useCallback(() => {
+    const c = ov.current;
+    if (!c) return;
+    const r = window.devicePixelRatio || 1;
+    if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); c.style.width = `${W}px`; c.style.height = `${H}px`; }
+    const ctx = c.getContext('2d')!;
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const p = getPointer();
+    const at = kOf(p.uid, p.layer);
+    if (at && p.layer == null) { ctx.fillStyle = 'rgba(28,31,36,0.06)'; ctx.fillRect(xs(colOf(at[0])), 0, Math.max(1, xs(colOf(at[1])) - xs(colOf(at[0]))), H); } // a bar as a whole (2.2)
+    else if (at) {
+      const k = at[0];
+      ctx.fillStyle = '#1C1F24'; ctx.fillRect(xs(colOf(k)), 0, 1, H);
+      const v = valueAt(s, k, par, d.layer_of.odd);  // RC5 6.2: a line at the value's height and its number on the left
+      if (v != null && ys(v) >= 0 && ys(v) <= H) {
+        ctx.strokeStyle = 'rgba(28,31,36,0.55)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, ys(v)); ctx.lineTo(W, ys(v)); ctx.stroke(); ctx.setLineDash([]);
+        const t = fmt(v, 1);
+        ctx.font = '10px system-ui'; const tw = ctx.measureText(t).width + 6;
+        ctx.fillStyle = '#1C1F24'; ctx.fillRect(0, ys(v) - 7, tw, 14);
+        ctx.fillStyle = '#FFFFFF'; ctx.textBaseline = 'middle'; ctx.fillText(t, 3, ys(v));
+      }
+    }
+    const pl = p.play ? kOf(p.play.uid, p.play.layer) : null;  // the 재생 위치 (MULTIWINDOW 2.3 · 2.5): a solid line in the playhead colour, a white edge
+    if (pl) { const x = xs(colOf(pl[0])); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x - 2, 0, 4, H); ctx.fillStyle = PLAYHEAD; ctx.fillRect(x - 1, 0, 2, H); }
+    c.dataset.pointer = at ? `${p.uid}|${p.layer ?? ''}|${colOf(at[0])}` : ''; // (marks for the checks)
+    c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
+  }, [W, H, kOf, xs, ys, s, par, d]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    drawMarks();
+    let raf = 0;
+    const off = subscribePointer(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawMarks(); }); });
+    return () => { off(); if (raf) cancelAnimationFrame(raf); };
+  }, [drawMarks]);
   const tip = `Shift+휠 (이 줄 위) · 이름 위 ${keyName()}+휠 = 값 확대·축소 — 이 줄만 수동 · [${Lko('value_fit')}] = 자동으로`;
   return (
     <div className="fprun-chart" ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`}
@@ -941,9 +991,26 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
           setMarkTip(hit ? { x, text: hit.text } : null);
         }}
         onMouseLeave={() => { nav.onHover(null); setMarkTip(null); }} />
+      <canvas ref={ov} className="fprun-marks" data-testid="fprun-marks" style={{ position: 'absolute', left: AXIS_L, top: 0, pointerEvents: 'none' }} />
       {markTip && <div className="fp-tip small" data-testid="fprun-mark-tip" style={{ position: 'absolute', left: AXIS_L + Math.min(markTip.x + 10, W - 260), top: 16 }}>{markTip.text}</div>}
     </div>
   );
+}
+
+/** The values under the pointer (this window's or another's) — re-renders by itself, never the charts (MULTIWINDOW 4.1). */
+function FprunInfo({ d, colInfo, charts, at, parity, hint }: { d: FpRun; colInfo: (c: number) => { k: number; bar: number; layer: number; odd: boolean } | null;
+  charts: FpRunSeries[]; at?: (c: number) => number; parity: Parity; hint: ReactNode }) {
+  const key = usePointer((p) => `${p.uid ?? ''}§${p.layer ?? ''}`);
+  const [uid, layer] = key.split('§');
+  const bi = uid ? d.bars.findIndex((b) => b.uid === uid) : -1;
+  let col: number | null = null;
+  if (bi >= 0 && layer !== '') {
+    const b = d.bars[bi], x0 = d.window[0], step = d.step, L = Number(layer);
+    let k = Math.max(0, Math.ceil((b.i0 - x0) / step));
+    const kb = Math.min(d.layer_of.layer.length - 1, Math.floor((b.i1 - 1 - x0) / step));
+    if (k <= kb) { while (k < kb && (d.layer_of.layer[k + 1] ?? Infinity) <= L) k++; col = x0 + k * step; }
+  }
+  return <div className="small" data-testid="fprun-info" style={{ minHeight: 18 }}>{col != null ? <span data-testid="fprun-values">{info(d, col, colInfo, charts, at, parity)}</span> : hint}</div>;
 }
 
 const dragFill = (g: DragShown) => (g.mode === 'zoom' ? 'rgba(122,79,208,0.15)' : 'rgba(31,95,191,0.15)');

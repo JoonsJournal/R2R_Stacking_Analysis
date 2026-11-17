@@ -17,7 +17,7 @@ async function show(page: Page) {  // [표시 ▾] open
 }
 
 async function drag(page: Page, from: number, to: number, shift = false) {
-  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const c = page.getByTestId('fprun-chart').first().locator('canvas').first();
   await c.scrollIntoViewIfNeeded();
   const b = (await c.boundingBox())!;
   if (shift) await page.keyboard.down('Shift');
@@ -97,7 +97,7 @@ test('a selection inside one bar opens ④ with that range; a double click opens
   await expect(page).toHaveURL(/[?&]layer=\d+/);
   await page.goBack();
   await expect(page.getByTestId('fprun-chart').first()).toBeVisible();
-  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const c = page.getByTestId('fprun-chart').first().locator('canvas').first();
   const b = (await c.boundingBox())!;
   await c.dblclick({ position: { x: b.width * 0.5, y: 40 } });
   await expect(page).toHaveURL(/\/bar\/.*[?&]layer=\d+/);
@@ -134,7 +134,7 @@ test('이어 보기 input, panning ([이동] · the middle button), the value zo
   expect(w1[1] - w1[0]).toBe(w0[1] - w0[0]);
   await page.getByTestId('fprun-tool-select').click();
   // the middle button pans too
-  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const c = page.getByTestId('fprun-chart').first().locator('canvas').first();
   const b = (await c.boundingBox())!;
   await page.mouse.move(b.x + b.width * 0.4, b.y + 30);
   await page.mouse.down({ button: 'middle' });
@@ -169,7 +169,7 @@ test('이어 보기 input, panning ([이동] · the middle button), the value zo
 
 test('a point picked on the run chart is outlined in the layer heatmap', async ({ page }) => {
   await open(page);
-  const c = page.getByTestId('fprun-chart').first().locator('canvas');
+  const c = page.getByTestId('fprun-chart').first().locator('canvas').first();
   await c.click({ position: { x: 40, y: 40 } });
   await expect(page).toHaveURL(/sel=/);
   await page.getByTestId('tab-layers').click();
