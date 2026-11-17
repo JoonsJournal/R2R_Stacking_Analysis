@@ -28,3 +28,8 @@ export const SHAPE_COLORS: Record<string, string> = {
   normal: '#2E7D32', tilt: '#C25E00', bow: '#6B3FA0', waist: '#0891B2', barrel: '#65A30D',
   zigzag: '#78350F', twist: '#BE185D', periodic: '#4338CA', s_shape: '#0E7490', step: '#9A3412', kink: '#7C2D12', mixed: WARNING_RED,
 };
+
+// RC6 (검토 R0-1, MULTIWINDOW 2.5): the layer roles · the play position · the cause sides (tokens.css --layer-* · --playhead · --side-*)
+export const LAYER = { ref: '#5F6B7A', barStart: '#666600', now: '#D100B0', arrow: '#9D0085' } as const;
+export const PLAYHEAD = LAYER.now; // the play position is "the layer now" (the same meaning, the same colour): a solid line, ▼ handle, white edge
+export const SIDE = { equipment: '#804038', roll: '#243B6B', camera: SUSPECT_COLOR, other: NONE_COLOR } as const;

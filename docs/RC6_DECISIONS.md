@@ -75,3 +75,4 @@
 | P7 | 1-3 | ④ 층 성분 칸의 값 축 | rc5(1~99 % + 0 을 늘 넣음) / 4.1 | 4.1: 그 칸의 층별 값(점·선)으로 80 %, 맞춤선·추세선·옅은 배경선은 빼고, 0 은 억지로 넣지 않음 | V20, 4.2 | `LayerProfiles` |
 | P8 | 1-4 | Shift + 휠(값 축 확대)을 언제 | 1-5(키 2판) / 1-4 로 당김 | 1-4 로 당김. Shift + 휠 = 마우스가 놓인 줄의 값 축(마우스 위치 중심), 옆으로 쓸기 = 주축 이동 | V11 이 Shift + 휠로 수동을 만듦. rc5 의 Shift + 휠 = 이동은 끝(안내 줄·툴팁·조작표 글도 함께) | `useChartNav` wheel |
 | P9 | 1-3·1-4 | 묶음의 커밋 | 따로 / 함께 | 함께 한 커밋(같은 파일 useChartNav · interaction · ChartTools 를 건드려 나누면 전체 검사 두 번) | 시간. Chrome 점검은 묶음마다 따로 적음 | — |
+| D11 닫힘 | 1-4a | 층의 역할 · 재생 선 · 원인의 쪽 색 | — | **검토 R0-1 로 정함**: layer.ref `#5F6B7A` · layer.bar_start `#666600` · layer.now = playhead `#D100B0` · 화살표 `#9D0085` · side.equipment `#804038` · side.roll `#243B6B` · side.camera `#6B7280` · side.other `#C8CDD3` | 지금 쓰는 색 28개와 ΔE 가 가장 큼(MD 축·③ 홀짝·카메라 TL 과 겹치지 않음) | tokens.css · palette.ts |

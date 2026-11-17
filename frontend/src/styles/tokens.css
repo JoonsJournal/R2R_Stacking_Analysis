@@ -33,4 +33,8 @@
 }
 :root { --ng: #7C3AED; --ng-bg: rgba(156, 163, 175, .45); }
 /* grades A–E (lib/grade.ts GRADE_COLORS): E = the DB's GRADE 5 (경사 불량) only */
+:root { /* RC6 (검토 R0-1, MULTIWINDOW 2.5): the layer roles, the play position and the cause sides — the farthest colours (ΔE) from
+   every colour above; the same name = the same meaning in every window (the animation, the roll trend tab, the cause analysis) */
+  --layer-ref: #5F6B7A; --layer-bar-start: #666600; --layer-now: #D100B0; --playhead: #D100B0; --layer-arrow: #9D0085;
+  --side-equipment: #804038; --side-roll: #243B6B; --side-camera: #6B7280; --side-other: #C8CDD3; }
 :root { --grade-a: #2E7D32; --grade-b: #8BC34A; --grade-c: #FBC02D; --grade-d: #F57C00; --grade-e: #D32F2F; --grade-none: #C8CDD3; }
