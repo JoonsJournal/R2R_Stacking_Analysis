@@ -28,8 +28,8 @@ const CONCL = {
 
 test('badges, the usual, the recurring ring and the conclusion links', async ({ page }) => {
   const problems = watch(page);
-  await page.route('**/context?**', (r) => r.fulfill({ json: { uid: 'x', ...CTX } }));
-  await page.route('**/conclusion?**', (r) => r.fulfill({ json: CONCL }));
+  await page.route(/\/api\/.*\/context\?/, (r) => r.fulfill({ json: { uid: 'x', ...CTX } }));
+  await page.route(/\/api\/.*\/conclusion\?/, (r) => r.fulfill({ json: CONCL }));
   await page.route('**/results**', async (r) => {
     const real = await (await r.fetch()).json();
     await r.fulfill({ json: { ...real, segments: [seg('tilt_md', 1, 40, 'flat'), seg('tilt_md', 41, 90, 'up'), seg('tilt_md', 91, 120, 'flat')],

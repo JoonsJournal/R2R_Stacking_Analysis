@@ -49,7 +49,7 @@ test('④ the Datum flow line: the roll\'s bars in order, this bar marked, its r
   test.skip(!got, 'test SQL Server not running');
   const problems = watch(page);
   try {
-    await page.route('**/context?**', (r) => r.fulfill({ json: { uid: 'x', ...CTX } }));
+    await page.route(/\/api\/.*\/context\?/, (r) => r.fulfill({ json: { uid: 'x', ...CTX } }));
     await page.goto(`/bar/u/${encodeURIComponent(got!.uid)}?dataset=${got!.ds}`);
     await page.getByTestId('card-margin').click();
     const flow = page.getByTestId('datum-flow');
@@ -67,8 +67,8 @@ test('④ the Datum flow line: the roll\'s bars in order, this bar marked, its r
 
 test('④ the conclusion\'s equipment-character fragment: shown on the strip, a link to ②', async ({ page }) => {
   const problems = watch(page);
-  await page.route('**/context?**', (r) => r.fulfill({ json: { uid: 'x', ...CTX } }));
-  await page.route('**/conclusion?**', (r) => r.fulfill({ json: CONCL }));
+  await page.route(/\/api\/.*\/context\?/, (r) => r.fulfill({ json: { uid: 'x', ...CTX } }));
+  await page.route(/\/api\/.*\/conclusion\?/, (r) => r.fulfill({ json: CONCL }));
   await page.goto(`${BAR}?layer=20`);
   const frag = page.locator('[data-testid="concl-strip-frag"][data-rule="R8"]');
   await expect(frag).toHaveText('설비 공통: 경사 1.8배');

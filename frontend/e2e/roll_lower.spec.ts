@@ -43,7 +43,7 @@ test('K3 반복 층: a recurring event layer of the roll is a dashed line on its
   const ds = ((await (await request.get('/api/datasets')).json()) as { id: string; name: string }[]).find((d) => d.name === 'e2e')!.id;
   const m = await (await request.get(`/api/equipments/E2E/matrix?dataset=${ds}`)).json() as { rows: { roll_id: string }[] };
   const roll = m.rows[0].roll_id;
-  await page.route('**/recurring?**', (r) => r.fulfill({ json: [{ roll_id: roll, layer: 60, from: 58, to: 62, signal: 'scale', kind: 'step', n_bars: 3, n_roll: 4 }] }));
+  await page.route(/\/api\/.*\/recurring\?/, (r) => r.fulfill({ json: [{ roll_id: roll, layer: 60, from: 58, to: 62, signal: 'scale', kind: 'step', n_bars: 3, n_roll: 4 }] }));
   await page.goto(`/roll/E2E?rolls=${encodeURIComponent(roll)}&tab=layers`);
   await expect(page.getByTestId('layer-heatmaps').locator('canvas[data-recurring="1"]').first()).toBeAttached();
 });

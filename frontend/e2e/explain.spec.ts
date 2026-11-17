@@ -24,7 +24,7 @@ test('segment · event · index card: five steps and a conclusion; links; 3D com
     const real = await (await r.fetch()).json();
     await r.fulfill({ json: { ...real, ...GIVEN, decisive: [] } });
   });
-  await page.route('**/chain?**', async (r) => {
+  await page.route(/\/api\/.*\/chain\?/, async (r) => {
     const u = new URL(r.request().url());
     if (u.searchParams.get('of') === 'segment') {  // the file bar's stored segments differ from the given ones
       u.searchParams.set('of', 'index');
