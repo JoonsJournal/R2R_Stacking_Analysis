@@ -92,6 +92,11 @@ function receive(m: Msg) {
   const patch: Record<string, unknown> = {};
   for (const k of VIEW_KEYS) if (k in m.v && !(pinned && PIN_KEYS.has(k))) patch[k] = m.v[k];
   if (!Object.keys(patch).length) return;
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') { held = { ...held, ...patch }; return; } // (MULTIWINDOW 4.3: no data fetched nor drawn while hidden)
+  applyView(patch);
+}
+let held: Record<string, unknown> | null = null; // the view changes taken while this window was hidden
+function applyView(patch: Record<string, unknown>) {
   applying = true;
   try { useUI.getState().set(patch as never); } finally { applying = false; }
 }
@@ -109,13 +114,17 @@ export function startLink(): () => void {
     prev = Object.fromEntries(VIEW_KEYS.map((k) => [k, s[k]])) as Record<ViewKey, unknown>;
     onView(changed);
   });
-  const vis = () => { if (document.visibilityState === 'visible') deliver(pointer); }; // shown again: draw the last state once
+  const vis = () => {  // shown again: the last view and pointer, once
+    if (document.visibilityState !== 'visible') return;
+    if (held) { const h = held; held = null; applyView(h); }
+    deliver(pointer);
+  };
   document.addEventListener('visibilitychange', vis);
   return () => { ch.removeEventListener('message', on); unsub(); document.removeEventListener('visibilitychange', vis); };
 }
 
 /** Tests: the parts without a channel. */
-export const __test = { receive, reset: () => { lastIn = new Map(); pointer = { uid: null, layer: null, from: WIN_ID, play: null }; linked = true; pinned = false; } };
+export const __test = { receive, held: () => held, reset: () => { held = null; lastIn = new Map(); pointer = { uid: null, layer: null, from: WIN_ID, play: null }; linked = true; pinned = false; } };
 
 /** A small part that shows the pointer (a mark, a chip) — re-renders that part only, never the chart under it. */
 export function usePointer<T>(pick: (p: Pointer) => T): T {

@@ -38,6 +38,18 @@ describe('lib/link receive', () => {
     expect(useUI.getState().parity).toBe('even');
     expect(getPointer().uid).toBeNull();
   });
+  it('MULTIWINDOW 4.3: a hidden window holds the view (no fetch, no draw) and the pointer; nothing is lost', () => {
+    const g = globalThis as { document?: unknown };
+    const had = g.document;
+    g.document = { visibilityState: 'hidden' };
+    try {
+      __test.receive(view('w3', 1, { parity: 'odd', rollZoom: [2, 4] }));
+      __test.receive(ptr('w3', 2, 'B7', 7));
+      expect(useUI.getState().parity).toBe('all');      // not applied yet
+      expect(__test.held()).toEqual({ parity: 'odd', rollZoom: [2, 4] });
+      expect(getPointer()).toMatchObject({ uid: 'B7', layer: 7 }); // kept, drawn when shown
+    } finally { g.document = had; }
+  });
   it('the pointer is not in the React store', () => {
     expect('rollHover' in useUI.getState()).toBe(false);
   });

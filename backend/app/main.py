@@ -11,7 +11,7 @@ import pandas as pd
 from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 
 from barshape import pipeline, pooling
 
@@ -44,8 +44,9 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.4.0", lifespan=lifespan)
 logs.install(app)
 # compressed answers (PLAN P4: the ② timeline of a company-scale day is 487 KB as JSON, 87 KB gzipped); the
-# load progress stream (text/event-stream) is left as it is
-app.add_middleware(GZipMiddleware, minimum_size=1024)
+# load progress stream (text/event-stream) is left as it is. RC6 검토 R1-3: level 4, not the default 9 — a zoomed FP run of
+# a day (2.3 MB) took 619 ms to compress at 9 and 30 ms at 4 (383 → 440 KB); the zoom's answer is the screen's wait
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=4)
 
 
 @app.middleware("http")
@@ -706,7 +707,33 @@ def timeline(metric: str = "Tilt", detail: str = "bar", eqs: str | None = None):
     return agg.timeline(metric, detail=detail, eqs=[e for e in eqs.split(",") if e] if eqs else None)
 
 
+def _json_default(o):
+    """numpy scalars and arrays in an answer written with json.dumps (non-finite → null)."""
+    import numpy as np
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    if isinstance(o, np.generic):
+        v = o.item()
+        return None if isinstance(v, float) and not np.isfinite(v) else v
+    raise TypeError(f"not JSON: {type(o).__name__}")
+
+
 @data.get("/equipments/{eq}/fp-run")
+def fp_run_api(request: Request, eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True,
+               layers: str | None = None, ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None,
+               limits: bool = False, ma_by: str = "layers"):
+    """The FP run chart (fp_run below) answered as JSON at once — RC6 검토 R1-3: FastAPI's encoder walking these long
+    lists took 127 of a zoom's ms. MULTIWINDOW 4.3: a content mark (the dataset's state + the question) so a second window
+    asking the same gets "not changed" (304) without the server making it again; the browser keeps the body."""
+    import hashlib
+    tag = '"' + hashlib.sha1(f"{store.key}|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    head = {"ETag": tag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=head)
+    out = fp_run(eq, rolls, product, value, ng, layers, ma, max_points, x0, x1, limits, ma_by)
+    return Response(json.dumps(out, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
+
+
 def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True, layers: str | None = None,
            ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None, limits: bool = False,
            ma_by: str = "layers"):

@@ -107,3 +107,40 @@ def test_xlsx_span_keeps_those_columns_only(client):
     ncam = len({r[5] for r in allr})
     assert len(part) == 20 * ncam
     assert {r[2] for r in part} == {r[2] for r in allr[10 * ncam:30 * ncam]}
+
+
+def test_answer_is_strict_json_and_quick(client):
+    """RC6 검토 R1-3: the answer is written at once (not FastAPI's encoder) — still strict JSON (no NaN / Infinity, which
+    the browser's JSON.parse refuses) and a thinned one well under a fifth of a second here."""
+    import json
+    import time
+
+    def refuse(x):
+        raise ValueError(f"non-JSON constant {x}")
+
+    c, ds = client
+    q = _q(c, ds)
+    for extra in ("&max_points=50", "&max_points=1000000", "&max_points=50&value=rel&ng=false&layers=1-20&limits=true"):
+        url = f"/equipments/EQA/fp-run?{q}{extra}"
+        c.get(url)
+        t = time.perf_counter()
+        r = c.get(url)
+        ms = (time.perf_counter() - t) * 1000
+        assert r.status_code == 200 and r.headers["content-type"].startswith("application/json")
+        d = json.loads(r.text, parse_constant=refuse)
+        assert d["series"] and d["layer_of"]["bar"]
+        assert ms < 200, ms
+
+
+def test_a_second_window_gets_not_changed(client):
+    """MULTIWINDOW 4.3: the same question again with the answer's mark → 304 (the browser reuses what it has); another
+    question → another mark."""
+    c, ds = client
+    q = _q(c, ds)
+    r = c.get(f"/equipments/EQA/fp-run?{q}&max_points=50")
+    tag = r.headers["etag"]
+    assert r.headers["cache-control"] == "no-cache"
+    again = c.get(f"/equipments/EQA/fp-run?{q}&max_points=50", headers={"If-None-Match": tag})
+    assert again.status_code == 304 and not again.content
+    other = c.get(f"/equipments/EQA/fp-run?{q}&max_points=60")
+    assert other.headers["etag"] != tag
