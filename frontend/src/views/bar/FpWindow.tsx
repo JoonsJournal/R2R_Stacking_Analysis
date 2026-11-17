@@ -19,6 +19,7 @@ import { cornerXi, part } from '../../lib/components';
 import { cornerArms } from '../../lib/geometry';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
+import { fitOpts, minMax } from '../../lib/valueFit';
 import { autoRect, backFromDetached, clampRect, closeFp, front, pinFp, type Rect, setFpPlace } from '../../lib/fpWindows';
 import { DOCK_H_MAX, DOCK_H_MIN, type FpWin, useUI } from '../../store';
 import { FpChart, type FpTrack } from './FpChart';
@@ -213,10 +214,12 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     });
   };
   // W7 the value axis: each chart its own (자동), X and Y with the wider span, or the widest of every open window
+  // (RC6 4.5: the same shown values as each chart's value fit — the layer range, the parity — at 80 %)
   const spanOf = (axis: 'x' | 'y') => {
-    let lo = Infinity, hi = -Infinity;
-    baseTracks(axis).filter((t) => !t.alt).forEach((t) => t.v.forEach((v, i) => { if (v != null && z[i] >= range[0] && z[i] <= range[1]) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
-    return Number.isFinite(lo) ? (hi - lo) * 1.12 || 1 : 0;
+    const fo = fitOpts(), vals: (number | null)[] = [];
+    baseTracks(axis).filter((t) => !t.alt && !t.overlay).forEach((t) => t.v.forEach((v, i) => { if (z[i] >= range[0] && z[i] <= range[1] && (ui.parity === 'all' || (ui.parity === 'odd') === !!odd[i])) vals.push(v); }));
+    const m = minMax(vals);
+    return m.n ? Math.max(m.max - m.min, fo.minSpan) / fo.fill : 0;
   };
   const sx = spanOf('x'), sy = spanOf('y');
   const key = `${win.cam}~${win.pin?.uid ?? ''}`;

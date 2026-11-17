@@ -24,7 +24,7 @@ test('a plain wheel scrolls the page over every chart; no chart zooms', async ({
   for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, 240); await page.waitForTimeout(60); }
   await expect.poll(() => page.evaluate(() => document.scrollingElement!.scrollTop)).toBeGreaterThan(y0);
   await expect(fr).toHaveAttribute('data-zoom', '');
-  for (const l of await page.getByTestId('fprun-label').all()) await expect(l).toHaveAttribute('data-yz', '1.00');
+  for (const l of await page.getByTestId('fprun-label').all()) await expect(l).toHaveAttribute('data-yz', '1');
   // ④: a plain wheel over an FP window leaves its layer range
   await page.goto(`${BAR}?layer=30&fp=FP1`);
   const x = page.getByTestId('fp-window').first().getByTestId('fp-chart-x');

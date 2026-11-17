@@ -144,11 +144,11 @@ test('이어 보기 input, panning ([이동] · the middle button), the value zo
   const label = page.getByTestId('fprun-label').first();
   await label.hover();
   await page.mouse.wheel(0, -200);
-  await expect(label).toHaveAttribute('data-yz', '1.00');
+  await expect(label).toHaveAttribute('data-yz', '1');
   await page.keyboard.down(ZOOM_KEY); await page.mouse.wheel(0, -200); await page.keyboard.up(ZOOM_KEY);
-  await expect(label).not.toHaveAttribute('data-yz', '1.00');
+  await expect(label).not.toHaveAttribute('data-yz', '1');
   await page.getByTestId('fprun-fit').click();
-  await expect(label).toHaveAttribute('data-yz', '1.00');
+  await expect(label).toHaveAttribute('data-yz', '1');
   // the handle sets the height
   const h0 = (await c.boundingBox())!.height;
   await page.getByTestId('fprun-resize').scrollIntoViewIfNeeded();

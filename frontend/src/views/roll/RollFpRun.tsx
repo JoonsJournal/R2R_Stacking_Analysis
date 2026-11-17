@@ -71,6 +71,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [maOn, setMaOn] = useSessionState('roll', 'fprun.maOn', true); // RC5 #6 the moving average drawn
   const [datumOn, setDatumOn] = useSessionState('roll', 'fprun.datumOn', true);
   const [autoFit, setAutoFit] = useSessionState('roll', 'fprun.autoFit', interaction().auto_value_fit);
+  // RC6 4.6: the rows whose value axis was made by hand (수동) and that axis — the only value axes kept with the view;
+  // an 자동 row is fitted again whenever it opens (an old axis never comes back over a fit)
+  const [vaxes, setVaxes] = useSessionState<Record<string, [number, number]>>('roll', 'fprun.vaxes', {});
+  const vref = useRef(vaxes);
+  vref.current = vaxes;
+  const setManualOf = (k: string) => (dm: [number, number] | null) => { const n = { ...vref.current }; if (dm) n[k] = dm; else delete n[k]; vref.current = n; setVaxes(n); };
   const [fit, setFit] = useState(0); // [값 맞춤]: a bump sets every chart's value zoom back to its values
   const [twoCol, setTwoCol] = useSessionState('roll', 'fprun.two', false);
   const [band, setBand] = useSessionState('roll', 'fprun.band', true); // R14 the layer grade colour band
@@ -254,7 +260,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       <label className="row" style={{ gap: 4 }} title={Ltip('bar_summary_rows')}><input type="checkbox" data-testid="fprun-summary" checked={summary} onChange={(e) => setSummary(e.target.checked)} /> {Lko('bar_summary_rows')}</label>
       <label className="row" style={{ gap: 4 }} title={Ltip('auto_value_fit')}><input type="checkbox" data-testid="fprun-autofit" checked={autoFit} onChange={(e) => setAutoFit(e.target.checked)} /> {Lko('auto_value_fit')}</label>
       <hr />
-      <label className="row" style={{ gap: 4 }} title="모든 차트의 세로 1칸 = 같은 µm (가운데는 차트마다)"><input type="checkbox" checked={common} onChange={(e) => setCommon(e.target.checked)} /> 눈금 폭 공통</label>
+      <label className="row" style={{ gap: 4 }} title={Ltip('equal_scale')}><input type="checkbox" data-testid="fprun-equal" checked={common} onChange={(e) => setCommon(e.target.checked)} /> {Lko('equal_scale')}</label>
       <label className="row" style={{ gap: 4 }} title="같은 가로축에 층 성분: 이동 MD · CD, 간격, 회전 (µm)"><input type="checkbox" data-testid="fprun-comps" checked={comps} onChange={(e) => setComps(e.target.checked)} /> 층 성분 줄</label>
       {wide && <label className="row" style={{ gap: 4 }} title="X 왼쪽 · Y 오른쪽, 같은 카메라가 같은 줄"><input type="checkbox" data-testid="fprun-two" checked={twoCol} onChange={(e) => setTwoCol(e.target.checked)} /> 2열</label>}
       <span className="row" style={{ gap: 4 }}>높이 <span className="seg" role="group" aria-label="높이">
@@ -274,7 +280,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
       data-tool={tool}>
       <ChartTools name="fprun" value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
-        onFullRange={() => setZoom(null)} onValueFit={() => setFit((n) => n + 1)} show={showMenu}
+        onFullRange={() => setZoom(null)} onValueFit={() => { setVaxes({}); setFit((n) => n + 1); }} show={showMenu}
         place={{ cur: here, set: (p) => (here === 'detach' ? backFromFprunDetached(p) : setFprunPlace(p)) }}
         png={() => exportPng(box.current, eq)} xlsx={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity })}>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" data-testid="fprun-ng" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>
@@ -314,7 +320,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       <div style={{ position: 'relative' }}>
         {(() => {
           const chart = (c: FpRunSeries) => (
-            <Chart key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span : null} parity={ui.parity} limits={lim} cams={camOn ? camData ?? null : null}
+            <Chart key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span : null} parity={ui.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
               hoverCol={hoverCol} sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
           );
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis
@@ -459,18 +465,17 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     title="층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)" />;
 }
 
-function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title }: {
+function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, manual = null, setManual = () => {}, autoFit = true }: {
   limits?: boolean; cams?: FpRunCams | null; title?: string;
+  manual?: [number, number] | null; setManual?: (d: [number, number] | null) => void; autoFit?: boolean; // RC6 4.6 this row's own value axis (수동)
   s: FpRunSeries; d: FpRun; W: number; H: number; xs: (c: number) => number; common: number | null;
   parity: string; hoverCol: number | null; sel: Sel | null; summary: boolean;
   maOn: boolean; datumOn: boolean; pointCol: number | null; nav: ChartNav;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLDivElement>(null);
-  const [yz, setYz] = useState(1); // the value zoom of this chart (zoom key + wheel over its label)
   const [drag, setDragCols] = useState<DragShown | null>(null);
   const [markTip, setMarkTip] = useState<{ x: number; text: string } | null>(null); // RC5 6.3 an event ▽ / a segment under the mouse
-  useEffect(() => { setYz(1); }, [nav.fit]); // [값 맞춤] (and the automatic fit when the shown span changes)
   const px = (cx: number) => cx - (ref.current?.getBoundingClientRect().left ?? 0);
   // RC6 5 사건 표시: an event of the other parity's layer is not shown (an event's layer number: odd = 1, 3, …)
   const layerShown = (layer: number) => parity === 'all' || (parity === 'odd') === (layer % 2 === 1);
@@ -503,7 +508,10 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
     onSpan: (a, b) => nav.onSpan(nav.colOfU(a), nav.colOfU(b)), onOpenSpan: (a, b) => nav.onOpenSpan(nav.colOfU(a), nav.colOfU(b)),
     onStep: nav.onStep, onClear: nav.onClear,
     valueZone: (t) => !!label.current && t instanceof Node && label.current.contains(t),
-    onValueZoom: (f) => setYz((z) => Math.max(0.05, Math.min(20, z * f))),
+    // RC6 4.6: the value axis made by hand (Shift + wheel over the row, the zoom key over its name, a pan across) → this row 수동
+    onValueZoom: (f, at) => { const c = at ?? (lo + hi) / 2, k = Math.max(0.05, Math.min(20, f)); setManual([c - (c - lo) * k, c + (hi - c) * k]); },
+    valueAt: (_cx, cy) => { const r = ref.current?.getBoundingClientRect(); return r ? lo + (1 - (cy - r.top - 4) / (H - 8)) * (hi - lo) : (lo + hi) / 2; },
+    onValuePan: (dPx) => { if (!dPx) return; const du = (dPx / (H - 8)) * (hi - lo); setManual([lo + du, hi + du]); },
   });
   useEffect(() => { setDragCols(dragU ? { ...dragU, a: nav.colOfU(dragU.a), b: nav.colOfU(dragU.b) } : null); }, [dragU?.a, dragU?.b, dragU?.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const x0 = d.window[0];
@@ -515,14 +523,19 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
   const par = parity as Parity;
   const inView = (k: number) => { const x = xs(colOf(k)); return x >= -0.5 && x <= W + 0.5; };
   const fitted = fitRow(s, par, d.layer_of.odd, inView, { ...fitOpts(), trim: interaction().fit_trim });
+  // RC6 4.6 자동 · 수동: a 수동 row keeps the axis it was given; an 자동 row fits now — or, with "자동 값 맞춤" off, keeps its
+  // last axis until [값 맞춤] (nav.fit) fits it once
   const kept = useRef<[number, number]>([-1, 1]);
-  const dom: [number, number] = fitted ? fitted.domain : kept.current;
-  useEffect(() => { kept.current = dom; });
-  const [lo, hi] = useMemo(() => {
+  const lastFit = useRef(nav.fit);
+  const fitNow = autoFit || lastFit.current !== nav.fit;
+  const dom: [number, number] = fitNow && fitted ? fitted.domain : kept.current;
+  useEffect(() => { kept.current = dom; lastFit.current = nav.fit; });
+  const [lo, hi] = useMemo((): [number, number] => {
+    if (manual) return manual;
+    if (!common) return dom;
     const c = (dom[0] + dom[1]) / 2;
-    const half = (common ? common / 2 : (dom[1] - dom[0]) / 2) * yz;
-    return [c - half, c + half];
-  }, [dom[0], dom[1], common, yz]); // eslint-disable-line react-hooks/exhaustive-deps
+    return [c - common / 2, c + common / 2];
+  }, [dom[0], dom[1], common, manual?.[0], manual?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const ys = useCallback((v: number) => 4 + (1 - (v - lo) / (hi - lo)) * (H - 8), [lo, hi, H]);
   const draw = useCallback(() => {
     const c = ref.current;
@@ -670,18 +683,19 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
     }
   }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, hoverCol, summary, limits, cams, maOn, datumOn, pointCol]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
-  const tip = `이름 위 ${keyName()}+휠 = 값 확대·축소 · [${Lko('value_fit')}] = 원래대로`;
+  const tip = `Shift+휠 (이 줄 위) · 이름 위 ${keyName()}+휠 = 값 확대·축소 — 이 줄만 수동 · [${Lko('value_fit')}] = 자동으로`;
   return (
     <div className="fprun-chart" ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`}
-      data-limits={limits && d.bars.some((b) => b.limits?.[s.axis]) ? 1 : 0} data-yz={yz.toFixed(2)}
+      data-limits={limits && d.bars.some((b) => b.limits?.[s.axis]) ? 1 : 0} data-yz={manual ? 'manual' : '1'}
       data-value-min={lo.toFixed(4)} data-value-max={hi.toFixed(4)} data-value-axis="vertical" data-parity={par}
       data-fit-min={fitted ? fitted.vis.min.toFixed(4) : ''} data-fit-max={fitted ? fitted.vis.max.toFixed(4) : ''} data-fit-n={fitted?.vis.n ?? 0}
-      data-fit-mode={yz === 1 ? 'auto' : 'manual'} data-main-start={fitted?.vis.first != null ? colOf(fitted.vis.first) : ''} data-main-end={fitted?.vis.last != null ? colOf(fitted.vis.last) : ''}
+      data-fit-mode={manual ? 'manual' : 'auto'} data-main-start={fitted?.vis.first != null ? colOf(fitted.vis.first) : ''} data-main-end={fitted?.vis.last != null ? colOf(fitted.vis.last) : ''}
       data-drawn={fitted?.vis.n ?? 0} data-drawn-kind={step > 1 ? 'band' : 'points'}
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
-      <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={yz.toFixed(2)} title={tip}
+      <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} title={tip}
         style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
+          {manual && <span className="fprun-lock" data-testid="fprun-lock" title={Ltip('value_manual')}> 🔒</span>}
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
       <canvas ref={ref} style={{ cursor: nav.tool === 'pan' ? 'grab' : nav.tool === 'zoom' ? 'zoom-in' : 'crosshair', touchAction: 'none' }}
         data-bar-x={JSON.stringify(d.bars.map((b) => [b.uid, Math.round(xs(b.i0) * 10) / 10]))} /* RC5 4: where this chart drew each bar (px from its left) */

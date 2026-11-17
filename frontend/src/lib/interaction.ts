@@ -45,8 +45,8 @@ export const wheelZooms = (e: Mods): boolean => e.ctrlKey || zoomHeld(e);
 export function toolTip(t: Tool, name: string, tip: string): string {
   const k = keyName();
   const keys: Record<Tool, string> = {
-    pan: 'Space+끌기 · 휠 버튼 끌기 · Shift+휠',
-    zoom: `${k}+휠 · ${k}+끌기`,
+    pan: 'Space+끌기 · 휠 버튼 끌기',
+    zoom: `${k}+휠 · Shift+휠(값 축) · ${k}+끌기`,
     select: 'Shift+끌기 · Shift+클릭',
     bar: '두 번 클릭',
   };
@@ -56,7 +56,9 @@ export function toolTip(t: Tool, name: string, tip: string): string {
 /** The hint line under every chart (2.4: the same words everywhere, made here). */
 export function hintLine(opts: { main: 'bar' | 'layer'; threeD?: boolean } = { main: 'bar' }): string {
   const k = keyName(), unit = opts.main === 'bar' ? 'bar' : '층';
-  return `휠 = 페이지 · ${k}+휠 = 확대 · Shift+휠 = 이동 · 끌기 = 고른 도구 · ${k}+끌기 = 확대 · Shift+끌기 = 구간 선택 · Space+끌기 = 이동 · `
+  // RC6 6: ④ (layers up) says which axis the zoom key takes — the layers (axis_keys = role) or the values across (screen)
+  const zoom = opts.main === 'layer' ? (interaction().axis_keys === 'screen' ? '값(가로) 확대' : '층 확대') : '확대';
+  return `휠 = 페이지 · ${k}+휠 = ${zoom} · Shift+휠 = 값 확대(그 줄) · 끌기 = 고른 도구 · ${k}+끌기 = 확대 · Shift+끌기 = 구간 선택 · Space+끌기 = 이동 · `
     + `클릭 = 선택 · 두 번 클릭 = ${opts.main === 'bar' ? 'Bar 보기에서 열기' : '층 상세'} · ← → = ${unit} 한 칸 · Home = 전체 범위 · Esc = 해제`;
 }
 

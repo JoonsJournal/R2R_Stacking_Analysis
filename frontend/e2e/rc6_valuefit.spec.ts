@@ -107,3 +107,39 @@ test('V5 · 5장: 홀수층 then a pan — the axis from the moved span\'s odd l
   await page.getByTestId('fprun').getByRole('button', { name: '짝수층', exact: true }).click();
   await expect(page.getByTestId('fprun-point')).toContainText(`${odd - 1}층 (짝)`);
 });
+
+test('V11 · V12 · V13: Shift + wheel makes that row 수동 (kept over a pan and a tab), [값 맞춤] = 자동; the same scale', async ({ page }) => {
+  await page.goto('/roll/E2E');
+  const rows = page.getByTestId('fprun-chart');
+  const r0 = rows.first(), r1 = rows.nth(1);
+  await expect(r0).toHaveAttribute('data-fit-mode', 'auto');
+  const cv = r0.locator('canvas');
+  await cv.scrollIntoViewIfNeeded();
+  const bb = (await cv.boundingBox())!;
+  const w1 = await r1.getAttribute('data-value-min');
+  await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height * 0.4);
+  await page.keyboard.down('Shift'); await page.mouse.wheel(0, -240); await page.keyboard.up('Shift');
+  await expect(r0).toHaveAttribute('data-fit-mode', 'manual');
+  await expect(r0.getByTestId('fprun-lock')).toBeVisible();
+  await expect(r1).toHaveAttribute('data-fit-mode', 'auto');
+  expect(await r1.getAttribute('data-value-min')).toBe(w1); // only the row under the mouse
+  const man = [await r0.getAttribute('data-value-min'), await r0.getAttribute('data-value-max')];
+  // a pan of the main axis ([이동] drag): the 수동 row keeps its axis
+  await page.getByTestId('fprun-tool-pan').click();
+  await page.mouse.move(bb.x + bb.width * 0.6, bb.y + 60); await page.mouse.down(); await page.mouse.move(bb.x + bb.width * 0.5, bb.y + 60, { steps: 4 }); await page.mouse.up();
+  expect([await r0.getAttribute('data-value-min'), await r0.getAttribute('data-value-max')]).toEqual(man);
+  // V12: another tab and back
+  await page.getByTestId('tab-datum').click();
+  await page.getByTestId('tab-fprun').click();
+  await expect(rows.first()).toHaveAttribute('data-fit-mode', 'manual');
+  expect([await rows.first().getAttribute('data-value-min'), await rows.first().getAttribute('data-value-max')]).toEqual(man);
+  // [값 맞춤]: every row 자동 again
+  await page.getByTestId('fprun').getByRole('button', { name: '값 맞춤', exact: true }).click();
+  await expect(rows.first()).toHaveAttribute('data-fit-mode', 'auto');
+  await expect(rows.first().getByTestId('fprun-lock')).toHaveCount(0);
+  // V13: one span for every row (the widest)
+  await page.getByTestId('fprun-show').locator('summary').click();
+  await page.getByTestId('fprun-equal').check();
+  const spans = await rows.evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-value-max')) - Number(e.getAttribute('data-value-min'))));
+  expect(new Set(spans.map((x) => x.toFixed(3))).size).toBe(1);
+});

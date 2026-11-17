@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Parity } from '../../lib/analysisSettings';
 import type { Tool } from '../../lib/interaction';
 import { useChartNav } from '../../lib/useChartNav';
+import { fitDomain, fitOpts, minMax } from '../../lib/valueFit';
 
 export interface FpTrack { v: (number | null)[]; color?: string; faint?: boolean; hollow?: boolean; alt?: boolean; label: string; // alt: own value axis (top)
   overlay?: boolean; dash?: string; both?: boolean } // W6 overlays: not in the axis span; dash; one line through both parities
@@ -57,21 +58,26 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   const [r0, r1] = range;
   const shown = (i: number) => z[i] >= r0 && z[i] <= r1;
+  const pShown = (i: number) => parity === 'all' || (parity === 'odd') === !!odd[i]; // RC6 5: the chosen parity's layers
   const keepOdd = odd.map((o) => o), keepEven = odd.map((o) => !o);
   const show = { odd: parity !== 'even', even: parity !== 'odd' };
   const faint = { odd: parity === 'even' && ghost, even: parity === 'odd' && ghost };
-  // x domain: every drawn value in range, the Datum ± the widest limit
-  const [x0, x1] = useMemo(() => {
-    let lo = Infinity, hi = -Infinity;
+  // RC6 4.1 · 6 값 맞춤 on the value axis (here the horizontal one): the shown layer values only — the layer range on the
+  // screen, the chosen parity (5장), the main tracks; never the Datum · limit lines (C12) — at 80 % (4.1). A layer range with
+  // no value keeps the axis (4.7).
+  const fitVals = useMemo(() => {
+    const vals: (number | null)[] = [];
+    tracks.filter((t) => !t.alt && !t.overlay).forEach((t) => t.v.forEach((v, i) => { if (shown(i) && pShown(i)) vals.push(v); }));
+    return minMax(vals);
+  }, [tracks, r0, r1, parity]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kept = useRef<[number, number]>([-1, 1]);
+  const [x0, x1] = useMemo((): [number, number] => {
     if (vz) return vz;
-    tracks.filter((t) => !t.alt && !t.overlay).forEach((t) => t.v.forEach((v, i) => { if (v != null && shown(i)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
-    const lim = limits?.A ?? 0; // the A limit always in view; B · C drawn where they fall inside
-    [datum?.odd, datum?.even].forEach((d) => { if (d != null && lim) { lo = Math.min(lo, d - lim); hi = Math.max(hi, d + lim); } });
-    if (!Number.isFinite(lo)) return [-1, 1];
-    if (xSpan) { const c = (lo + hi) / 2; return [c - xSpan / 2, c + xSpan / 2]; }
-    const pad = (hi - lo) * 0.06 || 1;
-    return [lo - pad, hi + pad];
-  }, [tracks, limits, datum, r0, r1, xSpan, vz]); // eslint-disable-line react-hooks/exhaustive-deps
+    const d = fitDomain(fitVals.min, fitVals.max, fitOpts()) ?? kept.current;
+    if (xSpan) { const c = (d[0] + d[1]) / 2; return [c - xSpan / 2, c + xSpan / 2]; } // W7 one span for the columns (each its own centre)
+    return d;
+  }, [fitVals, xSpan, vz]);
+  useEffect(() => { if (!vz) kept.current = [x0, x1]; });
   const xs = (v: number) => PAD.l + ((v - x0) / (x1 - x0)) * iw;
   // W4 "둘 다": the 보정값 on its own axis (top), the Datum displacement on the main one (bottom)
   const alt = tracks.find((t) => t.alt);
@@ -125,6 +131,9 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   const sel = selected != null ? z[selected] : null;
   return (
     <div className="fp-chart" data-testid={testid} data-span={(x1 - x0).toFixed(3)} data-vzoom={vz ? 1 : 0} data-sel={sel ?? ''} data-parity={parity}
+      data-value-min={x0.toFixed(4)} data-value-max={x1.toFixed(4)} data-value-axis="horizontal" data-fit-mode={vz ? 'manual' : 'auto'}
+      data-fit-min={fitVals.n ? fitVals.min.toFixed(4) : ''} data-fit-max={fitVals.n ? fitVals.max.toFixed(4) : ''} data-fit-n={fitVals.n}
+      data-main-start={r0} data-main-end={r1} data-drawn={fitVals.n} data-drawn-kind={mark === 'dot' ? 'points' : 'line'}
       data-range={`${range[0]}-${range[1]}`}>
       <svg ref={(el) => { svg.current = el; navRef(el as unknown as HTMLElement | null); }} width={W} height={H}
         style={{ display: 'block', userSelect: 'none', touchAction: 'none', cursor: tool === 'pan' ? 'grab' : tool === 'zoom' ? 'zoom-in' : 'crosshair' }} data-tool={tool}

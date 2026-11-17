@@ -10,6 +10,7 @@ import type { BarSegments, BarDetail } from '../../api';
 import { fmt } from '../../lib/format';
 import { centreActual } from '../../lib/coords';
 import { isOdd, oddArray } from '../../lib/parity';
+import { fitDomain, fitOpts, minMax } from '../../lib/valueFit';
 import { store, stored } from '../../lib/nav';
 import { ABS_TITLE, DATUM_ONLY, keptFit, keptMA, OVERLAY_NOTE, type PSeries, tColumn } from '../../lib/profileSeries';
 import { K_COLOR } from '../../lib/geometry';
@@ -259,7 +260,13 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
 }) {
   const data = useRef<HTMLCanvasElement>(null);
   const over = useRef<HTMLCanvasElement>(null);
-  const [lo, hi] = useMemo(() => domain(c.series.filter((s) => !s.own), c.zero ?? true), [c.series, c.zero]);
+  // RC6 4.1 · 6 값 맞춤 per cell on its value axis (horizontal): the shown layer values — the chosen parity, the cell's
+  // own values (points · lines), not its fit lines, trend lines or the faint background lines (4.2) — at 80 %
+  const [lo, hi] = useMemo((): [number, number] => {
+    const main = c.series.filter((s) => !s.own && s.kind !== 'dash' && !s.faint);
+    const m = minMax((main.length ? main : c.series.filter((s) => !s.own)).flatMap((s) => Array.from(s.v).filter((_, i) => !keep || keep[i])));
+    return fitDomain(m.min, m.max, fitOpts()) ?? domain(c.series.filter((s) => !s.own), c.zero ?? true);
+  }, [c.series, c.zero, keep]);
   const [olo, ohi] = useMemo(() => domain(c.series.filter((s) => s.own), false), [c.series]);
   const xOf = (v: number) => 4 + ((v - lo) / (hi - lo)) * (w - 8);
   const xOwn = (v: number) => 4 + ((v - olo) / (ohi - olo || 1)) * (w - 8);
@@ -357,7 +364,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
   let nPoints = 0;
   if (main) for (let i = 0; i < n; i++) if (Number.isFinite(main.v[i]) && (!keep || keep[i])) nPoints++;
   return (
-    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined} data-seg-lines={c.segLines ? 1 : undefined} data-back-line={c.backLine ? 1 : undefined} data-chosen-seg={c.chosen ? 1 : undefined}
+    <div className={`lp-col${focused ? ' focused' : ''}`} style={{ width: w }} data-testid={`profile-${c.key}`} data-points={nPoints} data-value-min={lo.toFixed(4)} data-value-max={hi.toFixed(4)} data-value-axis="horizontal" data-focused={focused ? 1 : 0} data-whatif={c.whatif ? 1 : undefined} data-seg-lines={c.segLines ? 1 : undefined} data-back-line={c.backLine ? 1 : undefined} data-chosen-seg={c.chosen ? 1 : undefined}
       data-marks={c.marks ? c.marks.map((m) => `${L.layer_idx[m.i]}${m.label}`).join(',') : undefined}>
       <div className="lp-head" style={{ height: head }}>
         <b className="lp-title" data-testid="profile-title" title={`${c.title}${c.sub ? ' · Datum 기준' : ''} — ${c.key === 'tx' || c.key === 'ty' ? (c.title.includes('보정값') ? ABS_TITLE : 'Datum 상대값') : DATUM_ONLY}`}>{SHORT[c.key] ?? c.title}</b>

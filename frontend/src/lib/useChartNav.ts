@@ -11,7 +11,7 @@
 // A zoom-key wheel or Space over a chart never reaches the browser (no whole-page zoom, no page scroll).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clampRange, panBy, type Range, wheelFactor, wheelPan, zoomAt } from './chartNav';
-import { countUse, type Tool, wheelZooms, zoomHeld, zoomKey } from './interaction';
+import { countUse, interaction, type Tool, wheelZooms, zoomHeld, zoomKey } from './interaction';
 
 export interface NavSpec {
   axis: 'x' | 'y'; // the main axis on the screen (③ bars across, ④ layers up)
@@ -29,7 +29,8 @@ export interface NavSpec {
   onStep?: (dir: -1 | 1) => void; // ← → (↑ ↓ on a vertical main axis)
   onClear?: () => void; // Esc
   valueZone?: (target: EventTarget | null, clientX: number, clientY: number) => boolean; // the value axis' names · ticks
-  onValueZoom?: (factor: number) => void;
+  onValueZoom?: (factor: number, at?: number) => void; // at = the value under the pointer (the zoom's centre)
+  valueAt?: (clientX: number, clientY: number) => number; // a pointer → the value axis' units (RC6 1: Shift + wheel about the mouse)
   onValuePan?: (dPx: number) => void; // [이동] drag across the main axis
   name?: string; // for the use counts ("fprun", "fpwin" …)
 }
@@ -62,13 +63,22 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       if (zoomIt) {
         e.preventDefault(); // (also keeps Ctrl+wheel from zooming the whole page)
         count(wheelZooms(e) ? 'key.zoom+wheel' : 'tool.zoom+wheel');
-        if (c.onValueZoom && c.valueZone?.(e.target, e.clientX, e.clientY)) { c.onValueZoom(wheelFactor(e.deltaY)); return; }
+        if (c.onValueZoom && c.valueZone?.(e.target, e.clientX, e.clientY)) { c.onValueZoom(wheelFactor(e.deltaY), c.valueAt?.(e.clientX, e.clientY)); return; }
+        // RC6 6 axis_keys = screen: the zoom key zooms the screen's horizontal axis — on ④ (main axis up) that is the values
+        if (c.onValueZoom && c.axis === 'y' && wheelZooms(e) && interaction().axis_keys === 'screen') { c.onValueZoom(wheelFactor(e.deltaY), c.valueAt?.(e.clientX, e.clientY)); return; }
         c.setRange(zoomAt(c.range, c.full, c.unitAt(e.clientX, e.clientY), wheelFactor(e.deltaY), c.minSpan));
         return;
       }
-      if (e.shiftKey) {
-        e.preventDefault();
+      if (e.shiftKey && c.onValueZoom) {  // RC6 1: Shift + wheel = the value axis of the row under the mouse, about the mouse
+        e.preventDefault(); // (a Windows browser gives Shift + wheel as deltaX: either way it is the value zoom)
         count('key.shift+wheel');
+        const d = e.deltaY || e.deltaX;
+        if (d) c.onValueZoom(wheelFactor(d), c.valueAt?.(e.clientX, e.clientY));
+        return;
+      }
+      if (e.shiftKey || (e.deltaX && !e.deltaY)) {  // a chart without a value zoom: Shift + wheel pans; a sideways swipe pans
+        e.preventDefault();
+        count(e.shiftKey ? 'key.shift+wheel' : 'wheel.sideways');
         const d = e.deltaX || e.deltaY;
         c.setRange(panBy(c.range, c.full, (c.axis === 'y' ? -1 : 1) * wheelPan(c.range, c.full, d), c.minSpan));
       }

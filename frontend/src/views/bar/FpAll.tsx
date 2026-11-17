@@ -8,11 +8,12 @@ import { api, type BarDetail } from '../../api';
 import { ChartTools, type ValueKind } from '../../components/ChartTools';
 import { LoadState } from '../../components/LoadState';
 import { interaction, type Tool } from '../../lib/interaction';
-import { Lko } from '../../lib/labels';
+import { Lko, Ltip } from '../../lib/labels';
 import { useAsync } from '../../hooks';
 import { AXIS } from '../../lib/palette';
 import { openFp } from '../../lib/fpWindows';
 import { fmt } from '../../lib/format';
+import { fitOpts, minMax } from '../../lib/valueFit';
 import { useSessionState } from '../../lib/viewState';
 import { useUI } from '../../store';
 import { FpChart, type FpTrack } from './FpChart';
@@ -25,6 +26,7 @@ export function FpAll({ detail }: { detail: BarDetail }) {
   const [chosen, setChosen] = useState<[number, number] | null>(null); // [구간 선택]
   const [s, err, , retry] = useAsync(() => api.fpSeries(detail.uid, value), [detail.uid, value]);
   const [layout, setLayout] = useSessionState<'overlay' | 'split'>('bar', 'fpAll.layout', 'overlay');
+  const [centre, setCentre] = useSessionState<boolean>('bar', 'fpAll.centre', false); // RC6 4.5 계열마다 가운데를 0 으로
   const box = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null); // the tool row and the legend: the charts take the rest (RC5 5.5)
   const [headH, setHeadH] = useState(70);
@@ -51,16 +53,30 @@ export function FpAll({ detail }: { detail: BarDetail }) {
   };
   const val = (c: (typeof s.cams)[number], axis: 'x' | 'y') => (value === 'actual' ? (axis === 'x' ? c.ax : c.ay)
     : value === 'raw' ? (axis === 'x' ? c.raw_dx : c.raw_dy) : (axis === 'x' ? c.dx : c.dy)) ?? [];
-  // the span shared by the columns: the widest of any camera's values (centre per column)
-  let span = 0;
-  s.cams.forEach((c) => (['x', 'y'] as const).forEach((a) => {
-    const v = val(c, a).filter((x): x is number => x != null);
-    if (v.length) span = Math.max(span, Math.max(...v) - Math.min(...v));
-  }));
+  // RC6 4.5: a column fits its own shown values (both series of a column together, 80 %); "모든 줄을 같은 눈금으로"
+  // (equal_scale) gives every column the widest column's span (centre per column). The shown values: the layer range on the
+  // screen and the chosen parity.
+  const inShown = (i: number) => z[i] >= range[0] && z[i] <= range[1] && (ui.parity === 'all' || (ui.parity === 'odd') === odd[i]);
+  // "계열마다 가운데를 0 으로" (측정값 · 보정값: X and Y sit far apart in one cell): each series less its shown median —
+  // the drawing only; the values in the info line stay as they are
+  const centred = centre && value !== 'rel';
+  // (a series is a drawn line: odd and even layers are separate lines here — solid · dashed — and may sit far apart, so each
+  // parity of a series has its own centre)
+  const shift = (v: (number | null)[]) => {
+    if (!centred) return v;
+    const med = (p: boolean) => { const a = v.filter((x, i): x is number => x != null && odd[i] === p && inShown(i)).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : 0; };
+    const mo = med(true), me = med(false);
+    return v.map((x, i) => (x == null ? null : x - (odd[i] ? mo : me)));
+  };
   const cols = s.cams.flatMap((c) => (layout === 'overlay'
-    ? [{ key: c.cam, cam: c.cam, title: `${c.cam}`, tracks: [{ v: val(c, 'x'), color: AXIS.md, label: 'X · MD' }, { v: val(c, 'y'), color: AXIS.cd, label: 'Y · CD' }] as FpTrack[] }]
-    : (['x', 'y'] as const).map((a) => ({ key: `${c.cam}${a}`, cam: c.cam, title: `${c.cam} ${a === 'x' ? 'X · MD' : 'Y · CD'}`,
-      tracks: [{ v: val(c, a), color: a === 'x' ? AXIS.md : AXIS.cd, label: a }] as FpTrack[] }))));
+    ? [{ key: c.cam, cam: c.cam, title: `${c.cam}`, raw: [val(c, 'x'), val(c, 'y')], tracks: [{ v: shift(val(c, 'x')), color: AXIS.md, label: 'X · MD' }, { v: shift(val(c, 'y')), color: AXIS.cd, label: 'Y · CD' }] as FpTrack[] }]
+    : (['x', 'y'] as const).map((a) => ({ key: `${c.cam}${a}`, cam: c.cam, title: `${c.cam} ${a === 'x' ? 'X · MD' : 'Y · CD'}`, raw: [val(c, a)],
+      tracks: [{ v: shift(val(c, a)), color: a === 'x' ? AXIS.md : AXIS.cd, label: a }] as FpTrack[] }))));
+  const fo = fitOpts();
+  const span = interaction().equal_scale ? Math.max(0, ...cols.map((c) => {
+    const m = minMax(c.tracks.flatMap((t) => t.v.filter((_, i) => inShown(i))));
+    return m.n ? Math.max(m.max - m.min, fo.minSpan) / fo.fill : 0;
+  })) : 0;
   const w = Math.max(84, Math.floor((size.w - 8) / Math.max(1, cols.length))); // every camera in view when it fits
   return (
     <div className="fp-all" data-testid="fp-all" data-layout={layout} ref={box}>
@@ -76,15 +92,16 @@ export function FpAll({ detail }: { detail: BarDetail }) {
       {chosen && <div className="row small chart-sel" data-testid="fpall-sel">선택: {chosen[0]}~{chosen[1]}층
         <button type="button" className="btn sm" onClick={() => { onRange(chosen); setChosen(null); }}>3D 범위로</button>
         <button type="button" className="btn sm" onClick={() => setChosen(null)}>해제</button></div>}
-      <div className="small muted">{Lko(value === 'actual' ? 'value_corrected' : value === 'raw' ? 'value_measured' : 'value_rel')} · 주황 = X·MD, 파랑 = Y·CD · 실선 홀 / 점선 짝 · 가로 폭 {fmt(span, 1)} µm 공통</div>
+      <div className="small muted row" style={{ gap: 8 }}>{Lko(value === 'actual' ? 'value_corrected' : value === 'raw' ? 'value_measured' : 'value_rel')} · 주황 = X·MD, 파랑 = Y·CD · 실선 홀 / 점선 짝{span ? ` · 가로 폭 ${fmt(span, 1)} µm 공통` : ''}
+        {value !== 'rel' && <label className="row" style={{ gap: 4 }} title={Ltip('series_centre')}><input type="checkbox" data-testid="fpall-centre" checked={centre} onChange={(e) => setCentre(e.target.checked)} /> {Lko('series_centre')}</label>}</div>
       </div>
       <div className="row" style={{ gap: 0, alignItems: 'flex-start' }}>
         {cols.map((c) => (
           <FpChart key={c.key} testid="fp-all-col" title={c.title} z={z} odd={odd} tracks={c.tracks} datum={null} limits={null}
             parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={null} dashEven
-            onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span * 1.08 || undefined} onTitle={() => openFp(c.cam)}
+            onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span || undefined} onTitle={() => openFp(c.cam)}
             tool={tool} setTool={setTool} fit={fit} onOpenSpan={(a, b) => onRange([a, b])} span={chosen} onSpan={(a, b) => setChosen([a, b])} onClear={() => setChosen(null)}
-            info={(i) => `${z[i]}층 · ${c.tracks.map((t) => `${t.label} ${fmt(t.v[i] ?? NaN, 2)}`).join(' · ')}`} />
+            info={(i) => `${z[i]}층 · ${c.tracks.map((t, j) => `${t.label} ${fmt(c.raw[j][i] ?? NaN, 2)}`).join(' · ')}`} />
         ))}
       </div>
     </div>

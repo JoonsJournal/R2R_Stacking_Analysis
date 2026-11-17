@@ -172,6 +172,9 @@
 | `full_range` | **전체 범위 (Full range)** | Full | 주축을 처음 범위로 |
 | `value_fit` | **값 맞춤 (Fit values)** | Fit | 보이는 구간의 값에 맞게 값 축을 조정 |
 | `auto_value_fit` | **구간이 바뀌면 자동으로 값 맞춤 (Auto fit values)** | Auto fit | 확대·이동·이어 보기로 보이는 구간이 바뀔 때마다 값 축을 맞춤 |
+| `equal_scale` | **모든 줄을 같은 눈금으로 (Same scale for all rows)** | Same scale | 줄들 가운데 가장 넓은 범위를 모든 줄에 — 가운데는 줄마다 자기 값의 가운데. 카메라끼리 움직인 크기를 견줄 때 |
+| `value_manual` | **값 축을 직접 정함 (Value axis set by hand)** | Manual | 값 축을 직접 정함 — [값 맞춤] 을 누르면 자동으로 |
+| `series_centre` | **계열마다 가운데를 0 으로 (Centre each series)** | Centre | 한 칸의 X · Y 가 멀리 떨어져 납작할 때: 계열마다 보이는 구간의 중앙값을 빼고 그림(그림만, 값은 그대로) |
 | `show_menu` | **표시 (Display)** | Display | 그림에 겹쳐 그릴 것 |
 | `place_dock` | **붙이기 (Docked)** | Dock | 화면 안에 붙여 보기 |
 | `place_float` | **떠 있는 창 (Floating)** | Float | 화면 위에 떠 있는 창 (이동·크기 조절, 위치 기억) |

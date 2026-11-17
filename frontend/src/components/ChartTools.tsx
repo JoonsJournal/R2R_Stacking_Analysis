@@ -5,7 +5,7 @@
 // [?] shows the controls on one page. The parity is the program's one choice (④'s too).
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PARITY_LABELS, type Parity } from '../lib/analysisSettings';
-import { countUse, hintLine, keyName, type Tool, TOOLS, toolTip } from '../lib/interaction';
+import { countUse, hintLine, interaction, keyName, type Tool, TOOLS, toolTip } from '../lib/interaction';
 import { Lko, Ltip } from '../lib/labels';
 import { useHeldTool } from '../lib/useChartNav';
 import { useUI } from '../store';
@@ -91,8 +91,10 @@ function HelpButton({ name }: { name: string }) {
   const k = keyName();
   const rows: [string, string][] = [
     ['휠', '페이지 스크롤 (차트가 가로채지 않음)'],
-    [`${k} + 휠`, '마우스 위치를 중심으로 확대·축소 — 그림 위 = 주축(bar·층), 값 축 이름·눈금 위 = 값 축'],
-    ['Shift + 휠', '주축 방향으로 이동'],
+    [`${k} + 휠`, interaction().axis_keys === 'screen' // RC6 6: which axis the zoom key takes on ④
+      ? '마우스 위치를 중심으로 확대·축소 — 화면의 가로축: ③ bar · ④ 값(가로), 값 축 이름·눈금 위 = 값 축'
+      : '마우스 위치를 중심으로 확대·축소 — 그림 위 = 주축(③ bar · ④ 층), 값 축 이름·눈금 위 = 값 축'],
+    ['Shift + 휠', '값 축 확대·축소 — 마우스가 놓인 줄만, 마우스 위치 중심 (그 줄은 수동 🔒 · [값 맞춤] 으로 자동)'],
     ['[확대·축소] 를 고르고 휠', '확대·축소'],
     ['끌기', '고른 도구: [이동] 이동 · [확대·축소] 끈 범위로 확대 · [구간 선택] 구간을 고름 · [Bar 보기] 끈 구간을 ④ 에서 엶'],
     [`${k} + 끌기`, '끈 범위로 확대'],
