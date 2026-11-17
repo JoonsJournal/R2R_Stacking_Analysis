@@ -911,6 +911,34 @@ def fp_run_cams(eq: str, rolls: str, product: str | None = None, ng: bool = True
     return store.memo(("fp-run-cams", eq, prod, tuple(rl), ng, store.key), lambda: {"bars": camlead.roll_cams(uids, store.key)})
 
 
+@data.get("/equipments/{eq}/bar-results")
+def bar_results(eq: str, rolls: str, product: str | None = None, ng: bool = True):
+    """RC6 MULTIWINDOW 2.3 위치 정보 줄: the chosen rolls' bars' results in one small table (bar count × a few numbers),
+    taken once per window — the line under every chart reads the pointed bar from it, never the server on a mouse move.
+    Columns: label · roll · final grade · final MARGIN (%) · shape · BSI · events · moving segments (all cameras)."""
+    from . import camlead, quality
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
+    prod = _product(eq, product)
+
+    def make():
+        bf = store.frame(eq, prod)
+        h = bf[bf["roll_id"].astype(str).isin(rl) & bf["status"].isin(["valid", "ng"] if ng else ["valid"])]
+        q = quality.bar_quality()
+        cams = camlead.roll_cams(h["uid"].tolist(), store.key)
+        rows = {}
+        for r in h.itertuples():
+            fin = quality.grade_letter(q.at[r.uid, "final"]) if r.uid in q.index else None
+            fm = q.at[r.uid, "final_margin"] if r.uid in q.index and "final_margin" in q else None
+            c = cams.get(r.uid, {})
+            rows[r.uid] = [r.label, str(r.roll_id), fin, None if fm is None or pd.isna(fm) else round(float(fm), 2),
+                           None if pd.isna(r.shape_label) else str(r.shape_label), None if pd.isna(r.bsi) else round(float(r.bsi), 3),
+                           len(c.get("events", [])), len(c.get("segments", []))]
+        return {"cols": ["label", "roll", "grade", "margin", "shape", "bsi", "events", "moving"], "bars": rows}
+    return store.memo(("bar-results", eq, prod, tuple(rl), ng, store.key), make)
+
+
 @data.get("/equipments/{eq}/roll_layers")
 def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE,
                 ref: str = REF, n: int | None = REF_N):

@@ -28,6 +28,7 @@ import { barDiff, rank1, rowR2, toTimeGrid } from '../../lib/heatDecomp';
 import { useUI } from '../../store';
 import { gradeColor } from '../../lib/grade';
 import { getPointer, setPointer, subscribePointer } from '../../lib/link';
+import { PositionLine } from '../../components/PositionLine';
 
 type Quality = 'grade' | 'margin';
 /** The per-layer values and their ranges (display table, GET /settings). s̄ and θ here are layer values (#12). */
@@ -173,6 +174,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
 
   return (
     <div className="lh" data-testid="layer-heatmaps" ref={box}>
+      <PositionLine eq={eq} product={product} rolls={rolls} testid="lh-position" />
       <div className="row lh-bar">
         <span className="panel-title">선택 롤 층 히트맵</span>
         <span className="small muted">x = 롤 안 bar 위치(bar 1 왼쪽, 매트릭스와 같은 열) · y = 층(1층 아래) · 설계 홀짝 오프셋 제거 후 <b data-testid="heatmap-ref">{data?.[0]?.reference ?? '…'}</b></span>

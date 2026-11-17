@@ -144,3 +144,17 @@ def test_a_second_window_gets_not_changed(client):
     assert again.status_code == 304 and not again.content
     other = c.get(f"/equipments/EQA/fp-run?{q}&max_points=60")
     assert other.headers["etag"] != tag
+
+
+def test_bar_results_small_table(client):
+    """MULTIWINDOW 2.3 위치 정보 줄: the chosen rolls' bars in one small table — every bar of the run chart once, the
+    columns named, numbers only (no layer values)."""
+    c, ds = client
+    q = _q(c, ds)
+    run = c.get(f"/equipments/EQA/fp-run?{q}&max_points=50").json()
+    t = c.get(f"/equipments/EQA/bar-results?{q.replace('&value=actual', '')}").json()
+    assert t["cols"] == ["label", "roll", "grade", "margin", "shape", "bsi", "events", "moving"]
+    assert {b["uid"] for b in run["bars"]} <= set(t["bars"])
+    for row in t["bars"].values():
+        assert len(row) == 8 and isinstance(row[6], int) and isinstance(row[7], int)
+    assert c.get(f"/equipments/EQA/bar-results?dataset={ds}&rolls=").status_code == 422

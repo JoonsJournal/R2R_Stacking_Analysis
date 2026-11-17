@@ -20,6 +20,7 @@ import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { keyName } from '../../lib/interaction';
 import { useCallback, useRef } from 'react';
 import { setPointer, usePointer } from '../../lib/link';
+import { PositionLine } from '../../components/PositionLine';
 
 const GROUPS = ['group_trend', 'group_jitter', 'group_datum'];
 // fix 22: the names from the one dictionary (ko (en))
@@ -37,6 +38,7 @@ export function QualityChainTab({ eq, product, rolls, selUid = null, onBar }: { 
   if (!cur) return <div className="empty small">표시 중 롤이 없습니다</div>;
   return (
     <div data-testid="quality-chain" ref={box}>
+      <PositionLine eq={eq} product={product} rolls={rolls} testid="chain-position" />
       <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
         <label htmlFor="qc-roll" className="muted">롤</label>
         <select id="qc-roll" className="select sm" value={cur} onChange={(e) => setRoll(e.target.value)}>

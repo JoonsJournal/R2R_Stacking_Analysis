@@ -35,6 +35,7 @@ import { getPointer, setPointer, subscribePointer, usePointer } from '../../lib/
 import { PLAYHEAD } from '../../lib/palette';
 import { useUI } from '../../store';
 import { downloadUrl } from '../../lib/download';
+import { PositionLine } from '../../components/PositionLine';
 
 type Value = 'actual' | 'raw' | 'rel';
 const ODD = '#C2410C', EVEN = '#1F5FBF';
@@ -498,7 +499,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         {d.hidden_ng > 0 && <button type="button" className="chip" data-testid="fprun-hidden-ng" onClick={() => setNg(true)}>NG {d.hidden_ng}개 숨김</button>}
         {d.missing_range > 0 && <span className="chip warn">범위 없음 {d.missing_range}개</span>}
       </div>
-      <FprunInfo d={d} colInfo={colInfo} charts={charts} at={timeOf?.at} parity={ui.parity as Parity} hint={<ChartHint main="bar" />} />
+      <FprunInfo d={d} colInfo={colInfo} charts={charts} at={timeOf?.at} parity={ui.parity as Parity} place={{ eq, product: product ?? null, rolls }} hint={<ChartHint main="bar" />} />
       <div style={{ position: 'relative' }}>
         {(() => {
           const chart = (c: FpRunSeries) => (
@@ -998,8 +999,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
 }
 
 /** The values under the pointer (this window's or another's) — re-renders by itself, never the charts (MULTIWINDOW 4.1). */
-function FprunInfo({ d, colInfo, charts, at, parity, hint }: { d: FpRun; colInfo: (c: number) => { k: number; bar: number; layer: number; odd: boolean } | null;
-  charts: FpRunSeries[]; at?: (c: number) => number; parity: Parity; hint: ReactNode }) {
+function FprunInfo({ d, colInfo, charts, at, parity, hint, place }: { d: FpRun; colInfo: (c: number) => { k: number; bar: number; layer: number; odd: boolean } | null;
+  charts: FpRunSeries[]; at?: (c: number) => number; parity: Parity; hint: ReactNode; place?: { eq: string; product: string | null; rolls: string[] } }) {
   const key = usePointer((p) => `${p.uid ?? ''}§${p.layer ?? ''}`);
   const [uid, layer] = key.split('§');
   const bi = uid ? d.bars.findIndex((b) => b.uid === uid) : -1;
@@ -1010,7 +1011,13 @@ function FprunInfo({ d, colInfo, charts, at, parity, hint }: { d: FpRun; colInfo
     const kb = Math.min(d.layer_of.layer.length - 1, Math.floor((b.i1 - 1 - x0) / step));
     if (k <= kb) { while (k < kb && (d.layer_of.layer[k + 1] ?? Infinity) <= L) k++; col = x0 + k * step; }
   }
-  return <div className="small" data-testid="fprun-info" style={{ minHeight: 18 }}>{col != null ? <span data-testid="fprun-values">{info(d, col, colInfo, charts, at, parity)}</span> : hint}</div>;
+  const txt = col != null ? info(d, col, colInfo, charts, at, parity) : '';
+  const cut = txt.indexOf(' — ');
+  // (always mounted: its small table is asked for once, not on every entry of the mouse)
+  return <div className="small" data-testid="fprun-info" style={{ minHeight: 18 }}>{place
+    ? <span data-testid={col != null ? 'fprun-values' : undefined}><PositionLine eq={place.eq} product={place.product} rolls={place.rolls} empty={hint}
+      head={() => (col == null ? null : cut >= 0 ? txt.slice(0, cut) : txt)} tail={col != null && cut >= 0 ? () => txt.slice(cut + 3) : undefined} /></span>
+    : col != null ? <span data-testid="fprun-values">{txt}</span> : hint}</div>;
 }
 
 const dragFill = (g: DragShown) => (g.mode === 'zoom' ? 'rgba(122,79,208,0.15)' : 'rgba(31,95,191,0.15)');

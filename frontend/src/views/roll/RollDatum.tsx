@@ -23,6 +23,7 @@ import { keyName } from '../../lib/interaction';
 import { useAppNav } from '../../lib/nav';
 import { useSessionState } from '../../lib/viewState';
 import { setPointer, usePointer } from '../../lib/link';
+import { PositionLine } from '../../components/PositionLine';
 
 // RC5 4: the rows in this order (전단: no Datum shear component is computed — the row says so, nothing is added)
 const CHARTS: [string, string][] = [['translation_md', '이동 MD'], ['translation_cd', '이동 CD'], ['scale_x', '간격 Δx'], ['scale_y', '간격 Δy'],
@@ -63,6 +64,7 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
   const marks = d.bars.map((b, i) => (b.restart || b.pause_before_min || b.cam_off ? i : -1)).filter((i) => i >= 0);
   return (
     <div className="datum-trend" data-testid="datum-trend" data-bars={n} ref={box}>
+      <PositionLine eq={eq} product={product} rolls={rolls} testid="datum-position" />
       {d.conclusion.fragments ? <FragmentLine frags={d.conclusion.fragments} testid="datum-conclusion"
         onLink={(l) => { const i = d.bars.findIndex((b) => b.uid === l.bar); if (i >= 0) pick(i, false); }} /> : <div className="small chain-conclusion" data-testid="datum-conclusion">
         {(['move', 'stability', 'effect'] as const).map((k) => {
