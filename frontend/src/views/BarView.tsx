@@ -54,6 +54,7 @@ import { EventRail, RailOptions } from './bar/EventRail';
 import { eventLayers } from '../lib/events';
 import { decisiveMarks, eventMarks, MARK_STYLE, stopLayers } from '../lib/marks';
 import ScaleControl from './bar/ScaleControl';
+import { setPointer, subscribePointer, usePointer, WIN_ID } from '../lib/link';
 
 /** 색 options; s̄ and θ are their moving average (#12: "(n층 이동평균)", the profiles and ③ show layer values). */
 /** Bottom band kept free for the one-line legend (10 px edge + 22 px badge + 4). */
@@ -144,6 +145,41 @@ export default function BarView() {
       ? [z[Math.max(0, Math.min(z.length - 1, ui.layerRange[0]))], z[Math.max(0, Math.min(z.length - 1, ui.layerRange[1]))]] : null;
     announceBarSel({ uid: detail.uid, layer: k != null && k < z.length ? z[k] : null, range: rng });
   }, [detail?.uid, ui.selectedLayer, ui.sectionMode, ui.layerRange[0], ui.layerRange[1], ui.followWindows]); // eslint-disable-line react-hooks/exhaustive-deps
+  // RC6 MULTIWINDOW 2.2 · 4.4: another window's pointer on this bar's layer → that layer highlighted (the 3D moves its one
+  // mark, ≤ 30 a second; the bar is never changed by a pointer); this window's own hover → the pointer for the others
+  const fromLink = useRef<number | null>(null);
+  useEffect(() => {
+    if (!detail) return;
+    const z = detail.layers.layer_idx, uid0 = detail.uid;
+    let last = 0, timer: ReturnType<typeof setTimeout> | null = null, want: number | null | undefined, applying = false;
+    const put = () => {
+      timer = null; last = performance.now();
+      const s = useUI.getState();
+      if (want === undefined) return;
+      applying = true; // (what comes from another window is never sent back as this window's own hover)
+      try {
+        if (want == null) { if (s.hoverLayer != null && s.hoverLayer === fromLink.current) s.set({ hoverLayer: null }); fromLink.current = null; }
+        else if (s.hoverLayer !== want) { fromLink.current = want; s.set({ hoverLayer: want }); }
+      } finally { applying = false; }
+      want = undefined;
+    };
+    const offIn = subscribePointer((p) => {
+      if (p.from === WIN_ID) return;
+      if (p.uid === uid0 && p.layer != null) {
+        let k = z.indexOf(p.layer);
+        if (k < 0) { k = 0; while (k < z.length - 1 && z[k + 1] <= p.layer) k++; }
+        want = k;
+      } else want = null;
+      const wait = 33 - (performance.now() - last);
+      if (wait <= 0) put(); else if (!timer) timer = setTimeout(put, wait);
+    });
+    const offOut = useUI.subscribe((s, prev) => {
+      if (applying || s.hoverLayer === prev.hoverLayer || s.hoverLayer === fromLink.current) return;
+      fromLink.current = null;
+      setPointer(s.hoverLayer == null ? null : uid0, s.hoverLayer == null ? null : z[s.hoverLayer] ?? null);
+    });
+    return () => { offIn(); offOut(); if (timer) clearTimeout(timer); };
+  }, [detail?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const fpPlace = useUI((x) => x.fpPlace);
   useEffect(() => (fpPlace === 'detach' ? startFpSync('main') : undefined), [fpPlace]); // rc4 10: the detached FP window follows ④
   // ?layer=N ↔ selected layer k (also from the ③ layer heatmap). The URL is applied once per bar
@@ -328,6 +364,8 @@ export default function BarView() {
         ))}
       </select>
       <button type="button" className="btn sm" data-testid="bar-next" aria-label="다음 bar" disabled={chainAt >= 0 ? chainAt === (chainList?.length ?? 0) - 1 : !nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 ▶</button>
+      {detail && <PointerChip uid={detail.uid} />}
+      <span hidden data-testid="bar-hover-layer" data-k={ui.hoverLayer ?? ''} data-layer={ui.hoverLayer != null ? detail?.layers.layer_idx[ui.hoverLayer] ?? '' : ''} />
       {chainAt >= 0 && chainList && <span className="chip accent" data-testid="bar-chain">선택한 {chainList.length}개 중 {chainAt + 1}번째
         <button type="button" className="btn sm" aria-label="차례로 보기 끝내기" onClick={() => ui.set({ barChain: null })}>✕</button></span>}
       <button type="button" className={`btn sm${ui.followWindows ? ' on' : ''}`} data-testid="follow-windows" aria-pressed={ui.followWindows}
@@ -616,5 +654,16 @@ function CompPicker() {
           </label>))}
       </div>
     </details>
+  );
+}
+
+/** RC6 MULTIWINDOW 2.2: another window points at another bar → a chip only (④ never follows a pointer); [열기] opens it. */
+function PointerChip({ uid }: { uid: string }) {
+  const other = usePointer((p) => (p.from !== WIN_ID && p.uid && p.uid !== uid ? p.uid : ''));
+  const nav = useAppNav();
+  if (!other) return null;
+  return (
+    <span className="chip small" data-testid="bar-pointer-chip" data-uid={other}>가리키는 곳: {other.split('|')[3] ?? other}
+      <button type="button" className="btn sm" style={{ marginLeft: 4 }} data-testid="bar-pointer-open" onClick={() => nav(barHref(other))}>열기</button></span>
   );
 }
