@@ -53,5 +53,10 @@ def test_the_bundle_has_its_parts_and_no_names_or_secrets(client, tmp_path, monk
     assert stats[0][:3] == ["데이터셋", "구분", "항목"]
     kinds = {r[1] for r in stats[1:]}
     assert {"bar · 층수", "등급", "지수", "구간·사건", "Datum·품질"} <= kinds and any(k.startswith("응답 시간") for k in kinds)
+    # RC6 1-9 (#11): the period, equipments and rolls as numbers (no names)
+    size = {r[2]: r[3:] for r in stats[1:] if r[1] == "규모"}
+    per, cnt = size["기간: 첫 날 · 끝 날 · 날 수"], size["설비 수 · 롤 수 · 설비 하루당 롤"]
+    assert per[0] and per[0] <= per[1] and int(per[2]) >= 1
+    assert int(cnt[0]) >= 1 and int(cnt[1]) >= 1
     for bad in ("EQA", "P1|", ds):
         assert bad not in flat, bad

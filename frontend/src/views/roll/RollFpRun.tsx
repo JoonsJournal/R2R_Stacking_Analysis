@@ -795,17 +795,19 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
     // RC6 8 · 8.1 the layer values (the shown values only — this parity, C5 · C6): points when a layer is ≥ 3 px wide, a line
     // (odd and even each their own, or every layer in order) when ≥ 1 px, else a faint min … max band per screen pixel —
     // never gone between two zooms; 숨김 draws none (the moving average apart)
-    if (drawKind === 'band') {
-      const lo: number[] = [], hi: number[] = [];
-      for (let k = 0; k < n; k++) {
-        const c = columnValues(s, k, par, d.layer_of.odd);
-        if (!c) continue;
-        const px = Math.round(xs(colOf(k)));
-        if (px < -1 || px > W + 1) continue;
-        lo[px] = lo[px] == null ? c[0] : Math.min(lo[px], c[0]); hi[px] = hi[px] == null ? c[1] : Math.max(hi[px], c[1]);
-      }
-      ctx.fillStyle = 'rgba(122,131,144,0.55)';
-      hi.forEach((h, px) => { if (h == null) return; const yt = ys(h), yb = ys(lo[px]); ctx.fillRect(px, yt, 1, Math.max(1, yb - yt)); });
+    if (drawKind === 'band') {  // 전체: a band per parity (odd and even lie apart — one band would fill the gap), unless joined
+      (par === 'all' && !joinAll ? (['odd', 'even'] as const) : [par]).forEach((bp) => {
+        const lo: number[] = [], hi: number[] = [];
+        for (let k = 0; k < n; k++) {
+          const c = columnValues(s, k, bp, d.layer_of.odd);
+          if (!c) continue;
+          const px = Math.round(xs(colOf(k)));
+          if (px < -1 || px > W + 1) continue;
+          lo[px] = lo[px] == null ? c[0] : Math.min(lo[px], c[0]); hi[px] = hi[px] == null ? c[1] : Math.max(hi[px], c[1]);
+        }
+        ctx.fillStyle = 'rgba(122,131,144,0.55)';
+        hi.forEach((h, px) => { if (h == null) return; const yt = ys(h), yb = ys(lo[px]); ctx.fillRect(px, yt, 1, Math.max(1, yb - yt)); });
+      });
     }
     if (drawKind === 'line' || drawKind === 'both') {
       (joinAll && par === 'all' ? (['all'] as const) : (['odd', 'even'] as const)).forEach((p) => {

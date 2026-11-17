@@ -54,10 +54,12 @@ test('O6 자동 누적: off by default; turning it on needs a site and a dataset
   expect(problems.filter((x) => !x.includes('422'))).toEqual([]); // (the refused save above)
 });
 
-test('O4 진단 묶음: the link on ① answers a zip', async ({ page }) => {
+test('O4 진단 묶음: the button on ① shows it is working, downloads the zip and says where it went (RC6 #12)', async ({ page }) => {
   await page.goto('/data');
-  const a = page.getByTestId('diag-bundle');
-  await expect(a).toHaveAttribute('href', '/api/ops/diagnostic.zip');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('diag-bundle').click()]);
+  expect(dl.suggestedFilename()).toMatch(/^r2r_diagnostic_.*\.zip$/);
+  await expect(page.getByTestId('diag-saved')).toContainText('다운로드 폴더');
+  await expect(page.getByTestId('diag-saved')).toContainText(dl.suggestedFilename());
   const r = await page.request.get('/api/ops/diagnostic.zip');
   expect(r.status()).toBe(200);
   expect(r.headers()['content-type']).toBe('application/zip');

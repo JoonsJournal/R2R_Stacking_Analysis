@@ -44,8 +44,7 @@ export function DatasetOps({ stale }: { stale: number }) {
           <span className={`muted${disk.warn ? ' warn-txt' : ''}`} data-testid="disk-line" style={{ marginLeft: 'auto' }}>
             {disk.warning ?? `디스크 여유 ${bytes(disk.free_bytes)} / ${bytes(disk.total_bytes)}`} · 데이터셋 {bytes(disk.datasets_bytes)} · DB 캐시 {bytes(disk.cache_bytes)}
             <button type="button" className="btn sm" style={{ marginLeft: 6 }} data-testid="cache-clear" disabled={!disk.cache_bytes} onClick={() => setAsk(true)}>캐시 정리</button>
-            <a className="btn sm" style={{ marginLeft: 6, textDecoration: 'none' }} data-testid="diag-bundle" href={api.diagnosticUrl()} download
-              title="문제가 생겼을 때 개발자에게 보낼 한 파일 — 버전·설정·로그(가림)·최근 작업·데이터셋 모양. 측정값·설비/모델 이름·호스트·계정·비밀번호는 넣지 않음">진단 묶음 내보내기</a>
+            <DiagButton />
           </span>)}
       </div>
       {ask && disk && (
@@ -53,5 +52,43 @@ export function DatasetOps({ stale }: { stale: number }) {
           confirm="정리" onConfirm={() => { setAsk(false); api.clearCache().then((r) => { notify(`캐시 ${bytes(r.cleared_bytes)} 정리됨`); setNonce((n) => n + 1); }); }}
           onCancel={() => setAsk(false)} />)}
     </div>
+  );
+}
+
+/** RC6 1-9 (#12): [진단 묶음 내보내기] — while the server makes the file "만드는 중… n 초", then where it went: the
+ *  browser's download folder under its name (the browser decides the folder; Ctrl+J / ⌘+⇧+J shows it). */
+function DiagButton() {
+  const [state, setState] = useState<{ t: 'idle' } | { t: 'busy'; s: number } | { t: 'done'; name: string; size: number } | { t: 'fail'; msg: string }>({ t: 'idle' });
+  useEffect(() => {
+    if (state.t !== 'busy') return;
+    const id = window.setTimeout(() => setState({ t: 'busy', s: state.s + 1 }), 1000);
+    return () => window.clearTimeout(id);
+  }, [state]);
+  const go = async () => {
+    setState({ t: 'busy', s: 0 });
+    try {
+      const r = await fetch(api.diagnosticUrl());
+      if (!r.ok) throw new Error(`서버 응답 ${r.status}`);
+      const name = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') ?? '')?.[1] ?? 'r2r_diagnostic.zip';
+      const blob = await r.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      setState({ t: 'done', name, size: blob.size });
+    } catch (e) {
+      setState({ t: 'fail', msg: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  const mac = /Mac/.test(navigator.platform);
+  return (
+    <>
+      <button type="button" className="btn sm" style={{ marginLeft: 6 }} data-testid="diag-bundle" disabled={state.t === 'busy'} onClick={go}
+        title="문제가 생겼을 때 개발자에게 보낼 한 파일 — 버전·설정·로그(가림)·최근 작업·데이터셋 모양. 측정값·설비/모델 이름·호스트·계정·비밀번호는 넣지 않음">
+        {state.t === 'busy' ? `만드는 중… ${state.s} 초` : '진단 묶음 내보내기'}</button>
+      {state.t === 'done' && <span className="small" data-testid="diag-saved" style={{ marginLeft: 6, color: 'var(--text)' }}>
+        저장함: 브라우저의 <b>다운로드 폴더</b>에 <code>{state.name}</code> ({state.size < 1 << 20 ? `${Math.max(1, Math.round(state.size / 1024))} KB` : bytes(state.size)}) — {mac ? '⌘+⇧+J' : 'Ctrl+J'} 로 다운로드 목록 열기</span>}
+      {state.t === 'fail' && <span className="small warn-txt" data-testid="diag-saved" style={{ marginLeft: 6 }}>만들지 못함: {state.msg}</span>}
+    </>
   );
 }

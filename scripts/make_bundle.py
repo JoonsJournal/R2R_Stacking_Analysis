@@ -161,6 +161,10 @@ def check_bundle(zip_path: Path, offline: bool | None = None) -> list[str]:
         problems.append("frontend/dist/assets/*.js 없음")
     if f"{TOP}/backend/app/web.py" not in names:
         problems.append("backend/app/web.py 없음")
+    with zipfile.ZipFile(zip_path) as z:  # RC6 1-9: Windows cmd misreads labels · goto in an LF batch file
+        lf_bat = sorted(n[len(TOP) + 1:] for n in names if n.endswith(".bat") and b"\n" in z.read(n).replace(b"\r\n", b""))
+    if lf_bat:
+        problems.append(f".bat 이 CRLF 가 아님 {lf_bat}")
     rels = [n[len(TOP) + 1:] for n in names if n.startswith(f"{TOP}/")]
     leaked = sorted(r for r in rels if r.startswith(EXCLUDE_PREFIXES) or any(fnmatch.fnmatch(r, p) for p in SECRET_PATTERNS))
     if leaked:

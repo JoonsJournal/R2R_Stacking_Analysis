@@ -101,6 +101,65 @@ def dataset_rows(path: Path) -> list[list]:
     add("bar · 층수", "bar 수 (유효 · NG · 전체)", int(len(valid)), int((bf["status"] == "ng").sum()), int(len(bf)))
     add("bar · 층수", "층수 p50 · p90 · p95 · p99", *_q(valid["n_layers"]))
     for a, b in LAYER_BANDS:
+        if a <= n < b:
+            return f"{a}~{b - 1}층" if b < 10**9 else f"{a}층 이상"
+    return "모름"
+
+
+def _json(v) -> dict:
+    try:
+        return json.loads(v) if isinstance(v, str) and v else {}
+    except ValueError:
+        return {}
+
+
+def _q(s: pd.Series) -> list:
+    s = pd.to_numeric(s, errors="coerce").dropna()
+    return [round(float(np.percentile(s, p)), 4) for p in QS] if len(s) >= MIN_N else [None] * len(QS)
+
+
+def _grades(fin: pd.Series) -> list:
+    """A … E shares and n of final grades (1 … 5)."""
+    fin = pd.to_numeric(fin, errors="coerce").dropna().astype(int)
+    n = len(fin)
+    return [n, *[xlsx.Pct((fin == i).sum() / n) if n else None for i in range(1, 6)]]
+
+
+def _parts(path: Path, name: str, cols: list[str]) -> pd.DataFrame:
+    fs = sorted((path / dataset.PARTS).glob(f"*/{name}.parquet"))
+    out = []
+    for f in fs:
+        try:
+            out.append(pd.read_parquet(f, columns=cols))
+        except (ValueError, KeyError, OSError):
+            continue
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=cols)
+
+
+def dataset_rows(path: Path) -> list[list]:
+    """The rows of one dataset: [dataset, 구분, 항목, 값 / n, …]."""
+    path = Path(path)
+    info = json.loads((path / "dataset.json").read_text(encoding="utf-8"))
+    ds = hashlib.sha1(str(info.get("id")).encode()).hexdigest()[:8]
+    bf = pd.read_parquet(path / "bar_features.parquet")
+    rows: list[list] = []
+
+    def add(group, item, *vals):
+        rows.append([ds, group, item, *vals])
+    valid = bf[bf["status"] == "valid"]
+    add("bar · 층수", "bar 수 (유효 · NG · 전체)", int(len(valid)), int((bf["status"] == "ng").sum()), int(len(bf)))
+    add("bar · 층수", "층수 p50 · p90 · p95 · p99", *_q(valid["n_layers"]))
+    # RC6 1-9 (#11, M1 ~ M3): the period, the number of equipments and rolls — counts only, no names
+    t = pd.to_datetime(bf.get("start_time"), errors="coerce") if "start_time" in bf else pd.Series(dtype="datetime64[ns]")
+    t = t.dropna()
+    days = (t.dt.normalize().nunique()) if len(t) else 0
+    add("규모", "기간: 첫 날 · 끝 날 · 날 수", t.min().strftime("%Y-%m-%d") if len(t) else None, t.max().strftime("%Y-%m-%d") if len(t) else None, int(days))
+    n_eq = int(bf["equip_id"].nunique()) if "equip_id" in bf else None
+    rk = [c for c in ("equip_id", "product", "roll_id") if c in bf]
+    n_roll = int(bf.dropna(subset=["roll_id"]).drop_duplicates(rk).shape[0]) if "roll_id" in bf else None
+    add("규모", "설비 수 · 롤 수 · 설비 하루당 롤", n_eq, n_roll,
+        round(n_roll / n_eq / days, 2) if n_eq and n_roll is not None and days else None)
+    for a, b in LAYER_BANDS:
         nm = _band(a)
         add("bar · 층수", f"층수 {nm}", int(((valid["n_layers"] >= a) & (valid["n_layers"] < b)).sum()))
     # grades: the summary table (the same as ② ③), else from nothing
