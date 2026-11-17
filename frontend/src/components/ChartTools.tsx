@@ -14,14 +14,15 @@ export type ValueKind = 'raw' | 'actual' | 'rel';
 export type Place = 'dock' | 'float' | 'detach';
 const VALUE_KINDS: [ValueKind, string][] = [['raw', 'value_measured'], ['actual', 'value_corrected'], ['rel', 'value_rel']];
 const PLACES: [Place, string, string][] = [['dock', 'place_dock', '▤'], ['float', 'place_float', '▢'], ['detach', 'place_detach', '⧉']];
-const TOOL_KEY: Record<Tool, string> = { pan: 'tool_pan', zoom: 'tool_zoom', select: 'tool_select', bar: 'tool_bar' };
+const TOOL_KEY: Record<Tool, string> = { select: 'tool_select', pan: 'tool_pan', zoom: 'tool_zoom' };
 const PARITY_KEY: Record<Parity, string> = { all: 'parity_all', odd: 'parity_odd', even: 'parity_even' };
 
-export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit, show, place, png, xlsx, children, compact = false }: {
+export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit, openBar, show, place, png, xlsx, children, compact = false }: {
   name: string; // test ids and use counts: "fprun", "fp" …
   value?: { cur: ValueKind; set: (v: ValueKind) => void; note?: Partial<Record<ValueKind, ReactNode>> };
   tool: Tool; setTool: (t: Tool) => void;
   onFullRange: () => void; onValueFit: () => void;
+  openBar?: { can: boolean; run: () => void }; // RC6 2 [Bar 보기]: an action on the chosen point / span (off with nothing chosen)
   show?: ReactNode; // the [표시 ▾] menu
   place?: { cur: Place; set: (p: Place) => void; allowed?: Place[] };
   png?: () => void; xlsx?: string;
@@ -36,7 +37,7 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
       onClick={() => { countUse(`${name}.btn.${key}`); click(); }}>{text}</button>);
   return (
     <div className="row small chart-tools" data-testid={`${name}-tools`} data-order={[
-      value ? 'value' : '', 'parity', 'tools', 'range', show ? 'show' : '', place ? 'place' : '', 'export', 'help'].filter(Boolean).join(',')}>
+      value ? 'value' : '', 'parity', 'tools', openBar ? 'open' : '', 'range', show ? 'show' : '', place ? 'place' : '', 'export', 'help'].filter(Boolean).join(',')}>
       {value && <span className="seg" role="group" aria-label="값 종류" data-testid={`${name}-value`} data-value={value.cur}>
         {VALUE_KINDS.map(([k, l]) => btn(`value_${k}`, value.cur === k, Ltip(l), () => value.set(k), <>{Lko(l)}{value.note?.[k]}</>, `value-${k}`))}
       </span>}
@@ -49,6 +50,10 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
             data-testid={`${name}-tool-${t}`} title={toolTip(t, Lko(TOOL_KEY[t]), Ltip(TOOL_KEY[t]))}
             onClick={() => { countUse(`${name}.tool.${t}`); setTool(t); }}>{Lko(TOOL_KEY[t])}</button>))}
       </span>
+      {openBar && <span className="seg" role="group" aria-label="실행">
+        <button type="button" className="btn sm" data-testid={`${name}-open-bar`} disabled={!openBar.can}
+          title={openBar.can ? `${Ltip('tool_bar')} — 두 번 클릭 · 오른쪽 클릭 메뉴` : '먼저 점이나 구간을 고르세요'}
+          onClick={() => { countUse(`${name}.btn.open_bar`); openBar.run(); }}>{Lko('tool_bar')}</button></span>}
       <span className="seg" role="group" aria-label="범위">
         {btn('full_range', false, `${Ltip('full_range')} — Home`, onFullRange, Lko('full_range'), 'full')}
         {btn('value_fit', false, Ltip('value_fit'), onValueFit, Lko('value_fit'), 'fit')}

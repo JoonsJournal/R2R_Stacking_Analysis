@@ -136,7 +136,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
       data-main-start={r0} data-main-end={r1} data-drawn={fitVals.n} data-drawn-kind={mark === 'dot' ? 'points' : 'line'}
       data-range={`${range[0]}-${range[1]}`}>
       <svg ref={(el) => { svg.current = el; navRef(el as unknown as HTMLElement | null); }} width={W} height={H}
-        style={{ display: 'block', userSelect: 'none', touchAction: 'none', cursor: tool === 'pan' ? 'grab' : tool === 'zoom' ? 'zoom-in' : 'crosshair' }} data-tool={tool}
+        style={{ display: 'block', userSelect: 'none', touchAction: 'none' }} data-tool={tool} /* (the pointer's look: useChartNav) */
         onMouseMove={(e) => { const [, py] = pt(e); setHover(near(py)); }}
         onMouseLeave={() => setHover(null)}>
         <text x={PAD.l} y={12} fontSize={11} fontWeight={700} fill={onTitle ? '#1F5FBF' : '#1C1F24'} style={onTitle ? { cursor: 'pointer' } : undefined}
@@ -197,7 +197,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         {sel != null && sel >= r0 && sel <= r1 && <line data-testid="fp-selected" x1={PAD.l} x2={PAD.l + iw} y1={ys(sel)} y2={ys(sel)} stroke="#1F5FBF" strokeDasharray="3 2" />}
         {span && <rect data-testid="fp-span" x={PAD.l} width={iw} y={ys(Math.max(span[0], span[1]))} height={Math.abs(ys(span[0]) - ys(span[1]))} fill="rgba(31,95,191,.12)" />}
         {drag && drag.mode !== 'pan' && <rect x={PAD.l} width={iw} y={Math.min(ys(drag.a), ys(drag.b))} height={Math.abs(ys(drag.a) - ys(drag.b))}
-          fill={drag.mode === 'zoom' ? 'rgba(122,79,208,.12)' : drag.mode === 'bar' ? 'rgba(46,125,50,.12)' : 'rgba(31,95,191,.1)'} />}
+          fill={drag.mode === 'zoom' ? 'rgba(122,79,208,.12)' : 'rgba(31,95,191,.1)'} />}
         {corrected && <g data-testid="fp-corrected" data-n={corrected.filter(Boolean).length}>{z.map((layer, i) => (corrected[i] && shown(i)
           ? <rect key={i} x={PAD.l} y={ys(layer) - 1} width={5} height={2} fill="#B45309"><title>{`${layer}층: 보정값 ≠ 측정값`}</title></rect> : null))}</g>}
         <line x1={PAD.l} x2={PAD.l + iw} y1={PAD.t + ih} y2={PAD.t + ih} stroke="#C9CED6" />

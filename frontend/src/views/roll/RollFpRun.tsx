@@ -67,7 +67,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [shown, setShown] = useSessionState<string[] | null>('roll', 'fprun.shown', null); // chart keys "FP1x" (null = all)
   const zoom = useUI((s) => s.rollZoom); // RC5 4: the bars shown (common axis units), shared with the other tabs
   const setZoom = (r: [number, number] | null) => useUI.getState().set({ rollZoom: r });
-  const [tool, setTool] = useSessionState<Tool>('roll', 'fprun.tool2', interaction().default_tool);
+  const [tool, setTool] = useSessionState<Tool>('roll', 'fprun.tool3', interaction().default_tool); // (rc6: a new key — rc5 kept 'pan')
   const [maOn, setMaOn] = useSessionState('roll', 'fprun.maOn', true); // RC5 #6 the moving average drawn
   const [datumOn, setDatumOn] = useSessionState('roll', 'fprun.datumOn', true);
   const [autoFit, setAutoFit] = useSessionState('roll', 'fprun.autoFit', interaction().auto_value_fit);
@@ -230,6 +230,23 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const b = point ? barOf(point.col) : dir > 0 ? -1 : d.bars.length, nb = d.bars[b + dir];
     if (nb) choose(nb.i0, point?.cam ?? charts[0]?.cam ?? '');
   };
+  // RC6 1 ← →: the chosen point a layer (of the parity shown); with the zoom key, a bar (as before); no point: the zoomed window
+  const nudge = (dir: -1 | 1, big: boolean) => {
+    if (!d || !point) { step(dir); return; }
+    if (big) {  // the zoom key: the next bar at the same place in it (its last layer if shorter); the window follows when needed
+      const bi = barOf(point.col), b = d.bars[bi], nb = d.bars[bi + dir];
+      if (!b || !nb) return;
+      const col = Math.min(nb.i1 - 1, nb.i0 + (point.col - b.i0));
+      setPoint({ ...point, col: snap(col) });
+      const k = axis?.index.get(nb.uid);
+      if (zoom && k != null && !(k + 1 > zoom[0] && k < zoom[1])) step(dir);
+      return;
+    }
+    // a layer (the next of the same parity in 홀수층 / 짝수층); a thinned chart shows a column of several layers — one column
+    const by = d.step > 1 ? d.step : ui.parity === 'all' ? 1 : 2;
+    const col = Math.max(0, Math.min(d.x - 1, point.col + dir * by));
+    setPoint({ ...point, col: snap(col) });
+  };
   const choose = (col: number, cam: string) => {  // a click: that point chosen, its bar outlined in the matrix
     setPoint({ col, cam });
     const ci = colInfo(col), u = ci ? d?.bars[ci.bar]?.uid : undefined;
@@ -271,7 +288,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const pointInfo = point ? colInfo(point.col) : null;
   const pointBar = pointInfo ? d.bars[pointInfo.bar] : null;
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
-    uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step,
+    uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
+    hasSel: () => !!(sel || point),
     onPoint: (col: number, cam: string) => choose(snap(col), cam), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
     onSpan: (a: number, b: number) => setSel({ a: snap(a), b: snap(b) + 1 }), onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); setHoverCol(col); const ci = col == null ? null : colInfo(col); useUI.getState().set({ rollHover: ci ? d.bars[ci.bar]?.uid ?? null : null }); },
@@ -281,6 +299,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       data-tool={tool}>
       <ChartTools name="fprun" value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => setZoom(null)} onValueFit={() => { setVaxes({}); setFit((n) => n + 1); }} show={showMenu}
+        openBar={{ can: !!(point || sel), run: () => { if (point) openAt(point.col, point.cam); else if (sel) openSpan(sel.a, sel.b); } }}
         place={{ cur: here, set: (p) => (here === 'detach' ? backFromFprunDetached(p) : setFprunPlace(p)) }}
         png={() => exportPng(box.current, eq)} xlsx={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity })}>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" data-testid="fprun-ng" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>
@@ -362,7 +381,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
 interface ChartNav {  // (units: the common bar axis — u; the chart's columns through colOfU)
   full: [number, number]; zoom: [number, number] | null; setZoom: (r: [number, number] | null) => void; tool: Tool; setTool: (t: Tool) => void;
   uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number;
-  onStep: (dir: -1 | 1) => void; onPoint: (col: number, cam: string) => void; onOpen: (col: number, cam?: string) => void;
+  onStep: (dir: -1 | 1) => void; onNudge: (dir: -1 | 1, big: boolean) => void; hasSel: () => boolean; onPoint: (col: number, cam: string) => void; onOpen: (col: number, cam?: string) => void;
   onSpan: (a: number, b: number) => void; onOpenSpan: (a: number, b: number) => void; onClear: () => void; onHover: (col: number | null) => void; fit: number;
 }
 
@@ -506,7 +525,7 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
     tool: nav.tool, setTool: nav.setTool, name: 'fprun',
     onPoint: (u) => nav.onPoint(nav.colOfU(u), s.cam), onOpen: (u) => nav.onOpen(nav.colOfU(u), title ? undefined : s.cam),
     onSpan: (a, b) => nav.onSpan(nav.colOfU(a), nav.colOfU(b)), onOpenSpan: (a, b) => nav.onOpenSpan(nav.colOfU(a), nav.colOfU(b)),
-    onStep: nav.onStep, onClear: nav.onClear,
+    onStep: nav.onStep, onNudge: nav.onNudge, hasSelection: nav.hasSel, onClear: nav.onClear,
     valueZone: (t) => !!label.current && t instanceof Node && label.current.contains(t),
     // RC6 4.6: the value axis made by hand (Shift + wheel over the row, the zoom key over its name, a pan across) → this row 수동
     onValueZoom: (f, at) => { const c = at ?? (lo + hi) / 2, k = Math.max(0.05, Math.min(20, f)); setManual([c - (c - lo) * k, c + (hi - c) * k]); },
@@ -697,7 +716,7 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
         style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
           {manual && <span className="fprun-lock" data-testid="fprun-lock" title={Ltip('value_manual')}> 🔒</span>}
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
-      <canvas ref={ref} style={{ cursor: nav.tool === 'pan' ? 'grab' : nav.tool === 'zoom' ? 'zoom-in' : 'crosshair', touchAction: 'none' }}
+      <canvas ref={ref} style={{ touchAction: 'none' }} /* (the pointer's look: useChartNav on the row) */
         data-bar-x={JSON.stringify(d.bars.map((b) => [b.uid, Math.round(xs(b.i0) * 10) / 10]))} /* RC5 4: where this chart drew each bar (px from its left) */
         onMouseMove={(e) => {
           nav.onHover(colAtClient(e.clientX));
@@ -711,7 +730,7 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
   );
 }
 
-const dragFill = (g: DragShown) => (g.mode === 'zoom' ? 'rgba(122,79,208,0.15)' : g.mode === 'bar' ? 'rgba(46,125,50,0.15)' : 'rgba(31,95,191,0.15)');
+const dragFill = (g: DragShown) => (g.mode === 'zoom' ? 'rgba(122,79,208,0.15)' : 'rgba(31,95,191,0.15)');
 
 function exportPng(root: HTMLElement | null, eq: string) {
   if (!root) return;

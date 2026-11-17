@@ -104,7 +104,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
           <RecentMenu />
           <div className="nav-foot">로드 후: 설비 1대 → ③ 롤 보기, 여러 대 → ② 적층 설비 보기 (로드 창에서 "항상 ③")</div>
         </nav>
-        <main className="main">{children}</main>
+        <main className="main" data-zoom-guard={/^\/(roll|bar|roll-fp|fp-window)/.test(loc.pathname) ? 1 : undefined}>{children}</main>
       </div>
     </div>
   );

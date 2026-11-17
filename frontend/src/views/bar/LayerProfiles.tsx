@@ -372,7 +372,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
         {c.ownNote && <span className="muted small"> · {c.ownNote}</span>}
         <div className="small" style={{ color: show === k ? '#174A97' : '#1C1F24' }}>{show != null && show < n ? `${L.layer_idx[show]}층 ${c.at(show)}` : ' '}</div>
       </div>
-      <div style={{ position: 'relative', height: plotH, cursor: 'crosshair' }}
+      <div style={{ position: 'relative', height: plotH }}
         onPointerMove={(e) => onLayer(e.clientY - e.currentTarget.getBoundingClientRect().top, false)}
         onPointerLeave={onLeave}>
         <canvas ref={data} style={{ position: 'absolute', inset: 0 }} />

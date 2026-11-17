@@ -4,20 +4,24 @@
 // 30 s, POST /ops/usage, into analysis_stats.xlsx "조작 사용").
 import { appSettings } from './appSettings';
 
-export type Tool = 'pan' | 'zoom' | 'select' | 'bar';
-export const TOOLS: Tool[] = ['pan', 'zoom', 'select', 'bar']; // the order of the tool buttons (2.4)
+// RC6 2: three tools that set what a drag does — [선택] (click = a point, drag = a span; the first) · [이동] · [확대·축소];
+// [Bar 보기] is an action button now (ChartTools openBar), not a tool
+export type Tool = 'select' | 'pan' | 'zoom';
+export const TOOLS: Tool[] = ['select', 'pan', 'zoom']; // the order of the tool buttons
 export interface Interaction {
   zoom_key: 'auto' | 'ctrl' | 'meta'; wheel_plain: 'scroll'; default_tool: Tool; dblclick: 'open_bar'; auto_value_fit: boolean;
   /** RC6 4.7: the value fit's share of the axis, its narrowest span (µm), 1–99 % instead of min–max, every row one span, ④'s zoom key = the layer axis (role) or the screen's horizontal axis */
   fit_fill: number; fit_min_span_um: number; fit_trim: boolean; equal_scale: boolean; axis_keys: 'role' | 'screen';
 }
-const DEFAULT: Interaction = { zoom_key: 'auto', wheel_plain: 'scroll', default_tool: 'pan', dblclick: 'open_bar', auto_value_fit: true,
+const DEFAULT: Interaction = { zoom_key: 'auto', wheel_plain: 'scroll', default_tool: 'select', dblclick: 'open_bar', auto_value_fit: true,
   fit_fill: 0.8, fit_min_span_um: 2, fit_trim: false, equal_scale: false, axis_keys: 'role' };
 
 export function interaction(): Interaction {
   let s: Partial<Interaction> | undefined;
   try { s = appSettings().interaction; } catch { s = undefined; }
-  return { ...DEFAULT, ...(s ?? {}) };
+  const r = { ...DEFAULT, ...(s ?? {}) };
+  if (!TOOLS.includes(r.default_tool)) r.default_tool = 'select'; // an rc5 setting ('bar' was a tool then)
+  return r;
 }
 
 /** This computer is a Mac (the zoom key is ⌘ there; Ctrl+click is a right click). */
@@ -45,10 +49,9 @@ export const wheelZooms = (e: Mods): boolean => e.ctrlKey || zoomHeld(e);
 export function toolTip(t: Tool, name: string, tip: string): string {
   const k = keyName();
   const keys: Record<Tool, string> = {
-    pan: 'Space+끌기 · 휠 버튼 끌기',
+    select: '클릭 = 점 · 끌기 = 구간 · Shift+클릭 = 앞 점부터 구간',
+    pan: 'Shift+끌기(방향 잠금) · Space+끌기 · 휠 버튼 끌기',
     zoom: `${k}+휠 · Shift+휠(값 축) · ${k}+끌기`,
-    select: 'Shift+끌기 · Shift+클릭',
-    bar: '두 번 클릭',
   };
   return `${name} — ${keys[t]}\n${tip}`;
 }
@@ -58,8 +61,8 @@ export function hintLine(opts: { main: 'bar' | 'layer'; threeD?: boolean } = { m
   const k = keyName(), unit = opts.main === 'bar' ? 'bar' : '층';
   // RC6 6: ④ (layers up) says which axis the zoom key takes — the layers (axis_keys = role) or the values across (screen)
   const zoom = opts.main === 'layer' ? (interaction().axis_keys === 'screen' ? '값(가로) 확대' : '층 확대') : '확대';
-  return `휠 = 페이지 · ${k}+휠 = ${zoom} · Shift+휠 = 값 확대(그 줄) · 끌기 = 고른 도구 · ${k}+끌기 = 확대 · Shift+끌기 = 구간 선택 · Space+끌기 = 이동 · `
-    + `클릭 = 선택 · 두 번 클릭 = ${opts.main === 'bar' ? 'Bar 보기에서 열기' : '층 상세'} · ← → = ${unit} 한 칸 · Home = 전체 범위 · Esc = 해제`;
+  return `휠 = 페이지 · ${k}+휠 = ${zoom} · Shift+휠 = 값 확대(그 줄) · 끌기 = 구간 선택 · Shift+끌기 = 이동 · ${k}+끌기 = 확대 · `
+    + `클릭 = 선택 · 두 번 클릭 = ${opts.main === 'bar' ? 'Bar 보기에서 열기' : '층 상세'} · ← → = 층 한 칸(${k} = ${unit === 'bar' ? 'bar' : '열 층'}) · Home = 전체 범위 · Esc = 해제`;
 }
 
 // ---------------------------------------------------------------- use counts (2.7)

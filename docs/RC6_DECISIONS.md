@@ -76,3 +76,6 @@
 | P8 | 1-4 | Shift + 휠(값 축 확대)을 언제 | 1-5(키 2판) / 1-4 로 당김 | 1-4 로 당김. Shift + 휠 = 마우스가 놓인 줄의 값 축(마우스 위치 중심), 옆으로 쓸기 = 주축 이동 | V11 이 Shift + 휠로 수동을 만듦. rc5 의 Shift + 휠 = 이동은 끝(안내 줄·툴팁·조작표 글도 함께) | `useChartNav` wheel |
 | P9 | 1-3·1-4 | 묶음의 커밋 | 따로 / 함께 | 함께 한 커밋(같은 파일 useChartNav · interaction · ChartTools 를 건드려 나누면 전체 검사 두 번) | 시간. Chrome 점검은 묶음마다 따로 적음 | — |
 | D11 닫힘 | 1-4a | 층의 역할 · 재생 선 · 원인의 쪽 색 | — | **검토 R0-1 로 정함**: layer.ref `#5F6B7A` · layer.bar_start `#666600` · layer.now = playhead `#D100B0` · 화살표 `#9D0085` · side.equipment `#804038` · side.roll `#243B6B` · side.camera `#6B7280` · side.other `#C8CDD3` | 지금 쓰는 색 28개와 ΔE 가 가장 큼(MD 축·③ 홀짝·카메라 TL 과 겹치지 않음) | tokens.css · palette.ts |
+| P10 | 1-5 | 솎인 그림(열 하나 = 여러 층)에서 ← → | 한 층 / 열 하나 | 열 하나(그 열의 층 수). 솎이지 않으면 한 층, 홀짝 보기면 같은 홀짝의 다음 층 | 솎인 그림에서 고른 점은 열 단위라 한 층은 화면에 보이지 않음 | `RollFpRun.nudge` |
+| P11 | 1-5 | ⌘(Ctrl)+← → 와 확대 창 | 창을 옮김(rc5) / 고른 점을 bar 하나 | 고른 점이 다음 bar 의 같은 자리로, 그 bar 가 안 보이면 창도 한 bar. 고른 점이 없으면 창을 옮김(rc5) | 1장 "Ctrl 과 함께면 한 bar 씩" | 같음 |
+| P12 | 1-5 | 저장된 rc5 의 도구 값(`fprun.tool2` = 이동, `default_tool: bar`) | 그대로 / 새 열쇠 | 새 열쇠(`fprun.tool3`, `fpAll.tool2`) — 처음은 [선택]. 설정의 `bar` 는 [선택] 으로 읽음 | rc5 의 기억이 2판의 처음 값을 덮지 않게 | 열쇠 이름 |

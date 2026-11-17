@@ -165,10 +165,10 @@
 | `parity_all` | **전체 (All layers)** | All | 홀수층과 짝수층 모두 |
 | `parity_odd` | **홀수층 (Odd layers)** | Odd | 홀수층만 — 프로그램 전체가 같은 선택 |
 | `parity_even` | **짝수층 (Even layers)** | Even | 짝수층만 — 프로그램 전체가 같은 선택 |
-| `tool_pan` | **이동 (Pan)** | Pan | 끌기 = 주축·값 축 방향으로 이동, 클릭 = 점 선택 |
+| `tool_pan` | **이동 (Pan)** | Pan | 끌기 = 주축 이동(Shift+끌기는 방향을 잠금: 가로 = 주축, 세로 = 그 줄의 값 축) |
 | `tool_zoom` | **확대·축소 (Zoom)** | Zoom | 끌기 = 끈 범위로 확대, 클릭 = 그 자리를 중심으로 한 단계 확대, 휠 = 확대·축소 |
-| `tool_select` | **구간 선택 (Select range)** | Select | 끌기 = 구간을 고름 (상태 줄에 선택과 할 일) |
-| `tool_bar` | **Bar 보기 (Open in Bar view)** | Bar | 끌기 = 끈 구간을 ④ 에서 엶 (범위 모드), 클릭 = 그 bar·층을 ④ 에서 엶 |
+| `tool_select` | **선택 (Select)** | Select | 클릭 = 그 점을 선택, 끌기 = 구간 선택 (상태 줄에 선택과 할 일) |
+| `tool_bar` | **Bar 보기 (Open in Bar view)** | Bar | 고른 점·구간을 ④ Bar 보기에서 엶 (구간이면 범위 모드) |
 | `full_range` | **전체 범위 (Full range)** | Full | 주축을 처음 범위로 |
 | `value_fit` | **값 맞춤 (Fit values)** | Fit | 보이는 구간의 값에 맞게 값 축을 조정 |
 | `auto_value_fit` | **구간이 바뀌면 자동으로 값 맞춤 (Auto fit values)** | Auto fit | 확대·이동·이어 보기로 보이는 구간이 바뀔 때마다 값 축을 맞춤 |

@@ -59,12 +59,11 @@ test('the first tab: a chart per camera × axis, chips, bundles and value kinds'
   expect(problems).toEqual([]);
 });
 
-test('the tools: [구간 선택] drag = the state line (no balloon); [확대·축소] drag zooms with its chip; ✕ · [전체 범위] = whole run', async ({ page }) => {
+test('the tools (RC6 2): [선택] drag = the state line (no balloon); [확대·축소] drag zooms with its chip; ✕ · [전체 범위] = whole run; Shift + drag pans', async ({ page }) => {
   await open(page);
   const fr = page.getByTestId('fprun');
   const whole = await fr.getAttribute('data-window');
-  await expect(fr).toHaveAttribute('data-tool', 'pan'); // RC5 2.3 [이동] first
-  await page.getByTestId('fprun-tool-select').click();
+  await expect(fr).toHaveAttribute('data-tool', 'select'); // RC6 2: [선택] first
   await drag(page, 0.1, 0.2);
   await expect(page.getByTestId('fprun-chip-sel')).toBeVisible();
   await expect(page.getByTestId('fprun-balloon')).toHaveCount(0);
@@ -76,12 +75,14 @@ test('the tools: [구간 선택] drag = the state line (no balloon); [확대·�
   await expect(fr).not.toHaveAttribute('data-window', whole!);
   await page.getByTestId('fprun-chip-zoom').getByRole('button').click();
   await expect(fr).toHaveAttribute('data-window', whole!);
-  await page.getByTestId('fprun-tool-pan').click();
-  await drag(page, 0.3, 0.5, true); // Shift + drag = select whatever the tool
+  await page.getByTestId('fprun-tool-select').click();
+  await drag(page, 0.3, 0.5); // [선택]: a drag = a span
   await expect(page.getByTestId('fprun-chip-sel')).toBeVisible();
-  await drag(page, 0.2, 0.4);
   await page.keyboard.down(ZOOM_KEY); await drag(page, 0.2, 0.4); await page.keyboard.up(ZOOM_KEY); // the zoom key + drag = zoom
   await expect(page.getByTestId('fprun-chip-zoom')).toBeVisible();
+  const zw = await fr.getAttribute('data-window');
+  await drag(page, 0.6, 0.3, true); // RC6 1: Shift + drag along = the main axis pans (whatever the tool)
+  await expect(fr).not.toHaveAttribute('data-window', zw!);
   await page.getByTestId('fprun-full').click();
   await expect(fr).toHaveAttribute('data-window', whole!);
 });

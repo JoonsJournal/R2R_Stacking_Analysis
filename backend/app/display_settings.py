@@ -20,7 +20,7 @@ from . import paths
 
 BASE = Path(__file__).with_name("display.json")
 EDIT_TOP = ("metrics", "quality_weights", "compare_levels", "interaction")
-INTERACTION = {"zoom_key": ("auto", "ctrl", "meta"), "wheel_plain": ("scroll",), "default_tool": ("pan", "zoom", "select", "bar"),
+INTERACTION = {"zoom_key": ("auto", "ctrl", "meta"), "wheel_plain": ("scroll",), "default_tool": ("select", "pan", "zoom", "bar"),  # (bar: an rc5 setting, read as select)
                "dblclick": ("open_bar",), "auto_value_fit": (True, False),
                "fit_trim": (True, False), "equal_scale": (True, False), "axis_keys": ("role", "screen")}
 INTERACTION_NUM = {"fit_fill": (0.5, 0.98), "fit_min_span_um": (0.01, 1000.0)}  # RC6 4.7: the value fit's share of the axis, its narrowest span

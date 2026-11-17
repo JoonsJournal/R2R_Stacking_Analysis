@@ -26,7 +26,9 @@ export interface NavSpec {
   onOpen?: (u: number) => void; // a double click / [Bar 보기] click
   onSpan?: (a: number, b: number) => void; // [구간 선택]
   onOpenSpan?: (a: number, b: number) => void; // [Bar 보기] drag
-  onStep?: (dir: -1 | 1) => void; // ← → (↑ ↓ on a vertical main axis)
+  onStep?: (dir: -1 | 1) => void; // ← → (↑ ↓ on a vertical main axis) when the chart has no onNudge
+  onNudge?: (dir: -1 | 1, big: boolean) => void; // RC6 1: ← → the chosen point a layer; with the zoom key a bar
+  hasSelection?: () => boolean; // Esc: a selection is let go first, then the tool goes back to [선택]
   onClear?: () => void; // Esc
   valueZone?: (target: EventTarget | null, clientX: number, clientY: number) => boolean; // the value axis' names · ticks
   onValueZoom?: (factor: number, at?: number) => void; // at = the value under the pointer (the zoom's centre)
@@ -36,9 +38,22 @@ export interface NavSpec {
 }
 
 export interface DragShown { a: number; b: number; mode: Tool }
+export { last as lastPointer };
 
 let spaceHeld = false;
+let active: HTMLElement | null = null; // the chart the pointer is in (entered, not left)
+let last: { x: number; y: number } | null = null; // the pointer's last place on the page (any element)
+if (typeof window !== 'undefined') window.addEventListener('pointermove', (e) => { last = { x: e.clientX, y: e.clientY }; }, { capture: true, passive: true });
+/** The chart under the mouse now (by the pointer's last place — enter / leave events miss a re-drawn chart). */
+const under = (el: HTMLElement) => { if (active === el) return true; if (!last) return false; const r = el.getBoundingClientRect(); return last.x >= r.left && last.x <= r.right && last.y >= r.top && last.y <= r.bottom; };
+const keysHeld = { zoom: false, shift: false };
+type Mode = Tool | 'shiftpan';
 if (typeof window !== 'undefined') {
+  // RC6 1: a zoom-key wheel never zooms the whole page over the analysis screens (③ ④ and their windows, data-zoom-guard) —
+  // also between the charts and over the tool rows; the browser's zoom is Ctrl + + / − there
+  window.addEventListener('wheel', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.target instanceof Element && e.target.closest('[data-zoom-guard]')) e.preventDefault();
+  }, { passive: false });
   window.addEventListener('keydown', (e) => { if (e.key === ' ') spaceHeld = true; });
   window.addEventListener('keyup', (e) => { if (e.key === ' ') spaceHeld = false; });
   window.addEventListener('blur', () => { spaceHeld = false; });
@@ -52,7 +67,9 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
   const ref = useCallback((x: HTMLElement | null) => setEl(x), []);
   useEffect(() => {
     if (!el) return;
-    let hover = el.matches(':hover'), down: { id: number; clientX: number; clientY: number; u: number; mode: Tool; lastX: number; lastY: number } | null = null;
+    let down: { id: number; clientX: number; clientY: number; u: number; mode: Mode; lastX: number; lastY: number; lock: 'main' | 'value' | null; moved: boolean } | null = null;
+    let zoomOutUntil = 0;
+    if (el.matches(':hover')) active = el;
     let lastPoint: number | null = null;
     const along = (e: { clientX: number; clientY: number }) => (s.current.axis === 'x' ? e.clientX : e.clientY);
     const across = (e: { clientX: number; clientY: number }) => (s.current.axis === 'x' ? e.clientY : e.clientX);
@@ -67,6 +84,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
         // RC6 6 axis_keys = screen: the zoom key zooms the screen's horizontal axis — on ④ (main axis up) that is the values
         if (c.onValueZoom && c.axis === 'y' && wheelZooms(e) && interaction().axis_keys === 'screen') { c.onValueZoom(wheelFactor(e.deltaY), c.valueAt?.(e.clientX, e.clientY)); return; }
         c.setRange(zoomAt(c.range, c.full, c.unitAt(e.clientX, e.clientY), wheelFactor(e.deltaY), c.minSpan));
+        if (e.deltaY > 0) { zoomOutUntil = Date.now() + 300; cursor(); setTimeout(cursor, 320); }
         return;
       }
       if (e.shiftKey && c.onValueZoom) {  // RC6 1: Shift + wheel = the value axis of the row under the mouse, about the mouse
@@ -84,27 +102,41 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       }
       // a plain wheel: the page scrolls
     };
+    // RC6 1 (조작 2판): left drag = the tool (선택 → a span, 이동 → pan, 확대·축소 → zoom to the span); the zoom key + drag =
+    // zoom; Shift + drag = pan, locked at 8 px to its direction (along the main axis = the main range, across = that row's
+    // values); Space + drag · the middle button = pan; a click (under 4 px) = select that point, Shift + click = a span
     const pdown = (e: PointerEvent) => {
       if (e.button !== 0 && e.button !== 1) return;
       const c = s.current;
       if (c.valueZone?.(e.target, e.clientX, e.clientY)) return; // the value axis' zone: no drag (its own wheel)
       if (e.target instanceof Element && e.target.closest('[data-nav-skip]')) return; // a link inside the chart (a column title …)
-      const mode: Tool = e.button === 1 || spaceHeld ? 'pan' : zoomHeld(e) ? 'zoom' : e.shiftKey ? 'select' : c.tool;
+      const mode: Mode = e.button === 1 || spaceHeld ? 'pan' : zoomHeld(e) ? 'zoom' : e.shiftKey ? 'shiftpan' : c.tool;
       if (e.button === 1) e.preventDefault();
-      down = { id: e.pointerId, clientX: e.clientX, clientY: e.clientY, u: c.unitAt(e.clientX, e.clientY), mode, lastX: e.clientX, lastY: e.clientY };
+      down = { id: e.pointerId, clientX: e.clientX, clientY: e.clientY, u: c.unitAt(e.clientX, e.clientY), mode, lastX: e.clientX, lastY: e.clientY, lock: null, moved: false };
       try { el.setPointerCapture(e.pointerId); } catch { /* the drag still ends on pointerup */ }
+      cursor();
     };
     const pmove = (e: PointerEvent) => {
+      last = { x: e.clientX, y: e.clientY };
+      active = el;
       if (!down || e.pointerId !== down.id) return;
       const c = s.current;
-      if (down.mode === 'pan') {
-        const du = c.unitAt(down.lastX, down.lastY) - c.unitAt(e.clientX, e.clientY);
-        if (du) c.setRange(panBy(c.range, c.full, du, c.minSpan));
-        if (c.onValuePan) c.onValuePan(across(e) - across({ clientX: down.lastX, clientY: down.lastY }));
+      if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 4) down.moved = true;
+      if (down.mode === 'shiftpan' && !down.lock) {  // the direction at 8 px, kept until the button is let go
+        const da = Math.abs(along(e) - along(down)), dx = Math.abs(across(e) - across(down));
+        if (Math.max(da, dx) < 8) return;
+        down.lock = da >= dx ? 'main' : 'value';
+      }
+      if (down.mode === 'pan' || down.mode === 'shiftpan') {
+        if (down.mode === 'pan' || down.lock === 'main') {
+          const du = c.unitAt(down.lastX, down.lastY) - c.unitAt(e.clientX, e.clientY);
+          if (du) c.setRange(panBy(c.range, c.full, du, c.minSpan));
+        }
+        if (c.onValuePan && (down.mode === 'pan' || down.lock === 'value')) c.onValuePan(across(e) - across({ clientX: down.lastX, clientY: down.lastY }));
         down.lastX = e.clientX; down.lastY = e.clientY;
         return;
       }
-      if (Math.abs(along(e) - along(down)) > 4) setDrag({ a: down.u, b: c.unitAt(e.clientX, e.clientY), mode: down.mode });
+      if (Math.abs(along(e) - along(down)) > 4) setDrag({ a: down.u, b: c.unitAt(e.clientX, e.clientY), mode: down.mode === 'zoom' ? 'zoom' : 'select' });
     };
     const pup = (e: PointerEvent) => {
       if (!down || e.pointerId !== down.id) return;
@@ -112,20 +144,19 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       down = null;
       setDrag(null);
       try { el.releasePointerCapture(e.pointerId); } catch { /* released */ }
+      cursor();
       const u = c.unitAt(e.clientX, e.clientY);
-      const moved = Math.abs(along(e) - along(d)) > 4 || (d.mode === 'pan' && Math.abs(across(e) - across(d)) > 4);
       const [a, b] = [Math.min(d.u, u), Math.max(d.u, u)];
-      if (moved) {
+      if (d.moved && Math.abs(along(e) - along(d)) > 4 && (d.mode === 'zoom' || d.mode === 'select')) {
         count(`drag.${d.mode}`);
         if (d.mode === 'zoom') c.setRange(clampRange([a, b], c.full, c.minSpan));
-        else if (d.mode === 'select') c.onSpan?.(a, b);
-        else if (d.mode === 'bar') c.onOpenSpan?.(a, b);
+        else c.onSpan?.(a, b);
         return;
       }
+      if (d.moved) { count(`drag.${d.mode}`); return; } // a pan
       if (d.mode === 'pan' && (e.button === 1 || spaceHeld)) return;
       if (e.shiftKey && lastPoint != null) { count('key.shift+click'); c.onSpan?.(Math.min(lastPoint, u), Math.max(lastPoint, u)); return; }
-      if (d.mode === 'zoom') { count('click.zoom'); c.setRange(zoomAt(c.range, c.full, u, 0.5, c.minSpan)); return; }
-      if (d.mode === 'bar') { count('click.bar'); c.onOpen?.(u); return; }
+      if (d.mode === 'zoom' && c.tool === 'zoom' && !zoomHeld(e)) { count('click.zoom'); c.setRange(zoomAt(c.range, c.full, u, 0.5, c.minSpan)); return; }
       lastPoint = u;
       c.onPoint?.(u); // selected at once; the same point again stays selected (no toggle: no clash with a double click)
     };
@@ -135,18 +166,39 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       count('click.double');
       c.onOpen?.(c.unitAt(e.clientX, e.clientY));
     };
+    // keys: the chart under the mouse (or the one holding the focus) takes them — RC6 1
     const key = (e: KeyboardEvent) => {
-      if (!hover && !el.contains(document.activeElement)) return;
+      if (!under(el) && !el.contains(document.activeElement)) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
       const c = s.current;
       const back = c.axis === 'x' ? 'ArrowLeft' : 'ArrowDown', fwd = c.axis === 'x' ? 'ArrowRight' : 'ArrowUp';
       if (e.key === ' ') { e.preventDefault(); return; } // Space + drag pans; the page does not scroll
-      if (e.key === 'Escape') { count('key.esc'); c.onClear?.(); c.setTool('pan'); return; }
+      if (e.key === 'Escape') {  // one step a press: the selection, then the tool back to [선택] (a menu closes itself first)
+        count('key.esc');
+        if (c.hasSelection?.()) c.onClear?.(); else { c.onClear?.(); c.setTool('select'); }
+        return;
+      }
       if (e.key === 'Home') { e.preventDefault(); count('key.home'); c.setRange(null); return; }
-      if ((e.key === back || e.key === fwd) && c.onStep) { e.preventDefault(); count('key.arrow'); c.onStep(e.key === fwd ? 1 : -1); }
+      if (e.key === back || e.key === fwd) {
+        const dir = e.key === fwd ? 1 : -1, big = zoomHeld(e);
+        if (c.onNudge) { e.preventDefault(); count(big ? 'key.zoom+arrow' : 'key.arrow'); c.onNudge(dir, big); return; } // (⌘ + ← on a Mac would go back a page)
+        if (c.onStep) { e.preventDefault(); count('key.arrow'); c.onStep(dir); }
+      }
     };
-    const enter = () => { hover = true; };
-    const leave = () => { hover = false; };
+    // the pointer's look (RC6 1): the tool, the zoom key (magnifier), Shift (hand), a zoom-out wheel (magnifier −) for 0.3 s
+    const cursor = () => {
+      const c = s.current;
+      if (down) { el.style.cursor = down.mode === 'pan' || down.mode === 'shiftpan' ? 'grabbing' : ''; if (el.style.cursor) return; }
+      el.style.cursor = zoomOutUntil > Date.now() ? 'zoom-out' : keysHeld.zoom ? 'zoom-in' : keysHeld.shift ? 'grab'
+        : c.tool === 'pan' ? 'grab' : c.tool === 'zoom' ? 'zoom-in' : 'crosshair';
+    };
+    const keyLook = (e: KeyboardEvent) => {
+      keysHeld.zoom = zoomKey() === 'meta' ? e.metaKey : e.ctrlKey;
+      keysHeld.shift = e.shiftKey;
+      if (under(el)) cursor();
+    };
+    const enter = () => { active = el; cursor(); };
+    const leave = () => { if (active === el) active = null; };
     const aux = (e: MouseEvent) => { if (e.button === 1) e.preventDefault(); }; // no auto-scroll on a middle click
     el.addEventListener('wheel', wheel, { passive: false });
     el.addEventListener('pointerdown', pdown);
@@ -158,6 +210,9 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
     el.addEventListener('pointerleave', leave);
     el.addEventListener('mousedown', aux);
     window.addEventListener('keydown', key);
+    window.addEventListener('keydown', keyLook);
+    window.addEventListener('keyup', keyLook);
+    cursor();
     return () => {
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('pointerdown', pdown);
@@ -169,18 +224,21 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       el.removeEventListener('pointerleave', leave);
       el.removeEventListener('mousedown', aux);
       window.removeEventListener('keydown', key);
+      window.removeEventListener('keydown', keyLook);
+      window.removeEventListener('keyup', keyLook);
+      if (active === el) active = null;
     };
   }, [el]);
   return { ref, drag };
 }
 
-/** The tool a held key stands for (its button lights while held, 2.3): zoom key → 확대·축소, Shift → 구간 선택, Space → 이동. */
+/** The tool a held key stands for (its button lights while held, 2.3): zoom key → 확대·축소, Shift · Space → 이동 (RC6 1). */
 export function useHeldTool(): Tool | null {
   const [held, setHeld] = useState<Tool | null>(null);
   useEffect(() => {
     const zk = zoomKey() === 'meta' ? 'Meta' : 'Control';
     const of = (e: KeyboardEvent): Tool | null => (e.type === 'keyup' ? null
-      : e.key === zk ? 'zoom' : e.key === 'Shift' ? 'select' : e.key === ' ' && !(e.target instanceof HTMLInputElement) ? 'pan' : null);
+      : e.key === zk ? 'zoom' : e.key === 'Shift' || (e.key === ' ' && !(e.target instanceof HTMLInputElement)) ? 'pan' : null); // RC6 1: Shift + drag = 이동
     const on = (e: KeyboardEvent) => { const t = of(e); if (e.type === 'keydown' && t) setHeld(t); if (e.type === 'keyup') setHeld(null); };
     const off = () => setHeld(null);
     window.addEventListener('keydown', on); window.addEventListener('keyup', on); window.addEventListener('blur', off);

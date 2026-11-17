@@ -21,7 +21,7 @@ import { FpChart, type FpTrack } from './FpChart';
 export function FpAll({ detail }: { detail: BarDetail }) {
   const ui = useUI();
   const [value, setValue] = useSessionState<ValueKind>('bar', 'fpAll.value', ui.coord === 'abs' ? 'actual' : 'rel');
-  const [tool, setTool] = useSessionState<Tool>('bar', 'fpAll.tool', interaction().default_tool);
+  const [tool, setTool] = useSessionState<Tool>('bar', 'fpAll.tool2', interaction().default_tool); // (rc6: a new key — rc5 kept 'pan')
   const [fit, setFit] = useState(0);
   const [chosen, setChosen] = useState<[number, number] | null>(null); // [구간 선택]
   const [s, err, , retry] = useAsync(() => api.fpSeries(detail.uid, value), [detail.uid, value]);

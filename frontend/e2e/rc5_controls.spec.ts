@@ -60,9 +60,11 @@ test('by the buttons alone: zoom → pan → select → Bar 보기 → whole ran
   const c2 = (await c.boundingBox())!;
   await page.mouse.move(c2.x + c2.width * 0.3, c2.y + 30); await page.mouse.down(); await page.mouse.move(c2.x + c2.width * 0.35, c2.y + 30, { steps: 5 }); await page.mouse.up();
   await expect(page.getByTestId('fprun-chip-sel')).toBeVisible();
-  // [Bar 보기]: a click opens that bar · layer in ④
-  await page.getByTestId('fprun-tool-bar').click();
+  // [Bar 보기] (RC6 2: an action on the chosen point · span): a point chosen, then the button
+  await page.getByTestId('fprun-sel-clear').click();
+  await expect(page.getByTestId('fprun-open-bar')).toBeDisabled(); // nothing chosen
   await page.mouse.click(c2.x + c2.width * 0.5, c2.y + 30);
+  await page.getByTestId('fprun-open-bar').click();
   await expect(page).toHaveURL(/\/bar\/.*[?&]layer=\d+/);
   await page.goBack();
   await expect(page.getByTestId('fprun-chart').first()).toBeVisible();
@@ -109,8 +111,8 @@ test('③ FP 연속 차트 and ④ FP 차트 창: one tool row, the same buttons
   const b = await row('fp');
   expect(a.groups).toEqual(b.groups);
   expect(a.groups[0]).toEqual(['측정값', '보정값', 'Datum 상대값']);
-  expect(a.groups[2]).toEqual(['이동', '확대·축소', '구간 선택', 'Bar 보기']);
-  expect(a.order).toBe(b.order);
+  expect(a.groups[2]).toEqual(['선택', '이동', '확대·축소']); // RC6 2: three tools; [Bar 보기] is an action (③)
+  expect(a.order.replace(',open', '')).toBe(b.order);
 });
 
 test('RC5 3 names: 측정값 · 보정값 · Datum 상대값 in that order; [보정값] says "측정값과 같음" when cleaning changed nothing', async ({ page }) => {
