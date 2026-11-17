@@ -23,10 +23,11 @@ test('조작 10: from the separate window every way to Bar 보기 moves the main
   ];
   for (const [name, act] of ways) {
     await page.goto('/roll/E2E');
+    await expect(page.getByTestId('fprun-away')).toBeVisible(); // (the main window is up and listening again; its chart is in the separate window)
     await act();
     await expect(page, name).toHaveURL(/\/bar\//);
     await expect(det, name).toHaveURL(/\/roll-fp/);
-    await expect(det.getByTestId('fprun-chart').first()).toBeVisible();
+    await expect(det.getByTestId('fprun-chart').first(), name).toBeVisible();
   }
 });
 

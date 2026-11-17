@@ -91,9 +91,9 @@ test('the menu key · Shift + F10 open the selection\'s menu; ↑ ↓ Enter choo
   await page.keyboard.press('Shift+F10');
   await expect(page.getByTestId('ctx-menu')).toHaveAttribute('data-kind', /^span/);
   // ↓ to "값 맞춤 (이 구간)" and Enter
-  for (let i = 0; i < 6; i++) {
-    if ((await page.locator('.ctx-item.cur').getAttribute('data-testid')) === 'ctx-fit_span') break;
+  for (let i = 0; i < 8; i++) { // (opened by a key: nothing chosen until ↓)
     await page.keyboard.press('ArrowDown');
+    if ((await page.locator('.ctx-item.cur').getAttribute('data-testid')) === 'ctx-fit_span') break;
   }
   await expect(page.locator('.ctx-item.cur')).toHaveAttribute('data-testid', 'ctx-fit_span');
   await page.keyboard.press('Enter');
