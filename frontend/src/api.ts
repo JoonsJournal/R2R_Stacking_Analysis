@@ -676,14 +676,14 @@ export const api = {
     `/bars/u/${encodeURIComponent(uid)}/overlap`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
   results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
-  fpRun: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; max_points: number; x0?: number | null; x1?: number | null; limits?: boolean }) =>
-    get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, max_points: p.max_points, x0: p.x0, x1: p.x1, limits: p.limits ? 1 : null })}`),
+  fpRun: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; ma_by?: 'layers' | 'parity'; max_points: number; x0?: number | null; x1?: number | null; limits?: boolean }) =>
+    get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, ma_by: p.ma_by && p.ma_by !== 'layers' ? p.ma_by : null, max_points: p.max_points, x0: p.x0, x1: p.x1, limits: p.limits ? 1 : null })}`),
   fpRunCams: (eq: string, p: { product?: string | null; rolls: string[]; ng: boolean }) =>
     get<FpRunCams>(`/equipments/${encodeURIComponent(eq)}/fp-run-cams${q({ product: p.product, rolls: p.rolls.join(','), ng: p.ng ? 1 : 0 })}`),
   camLead: (eq: string) => get<CamLead>(`/equipments/${encodeURIComponent(eq)}/cam-lead`),
   qualityReportUrl: (eqs?: string[]) => `${BASE}${withDataset(`/reports/quality.xlsx${q({ eqs: eqs?.length ? eqs.join(',') : null })}`)}`,
-  fpRunXlsxUrl: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number }) =>
-    `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma })}`)}`,
+  fpRunXlsxUrl: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; parity?: string }) =>
+    `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, parity: p.parity && p.parity !== 'all' ? p.parity : null })}`)}`,
   fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw') => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value })}`),
   fpXlsxUrl: (uid: string) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx`)}`,
   compare: (cut: string) => get<CompareResult>(`/compare${q({ cut })}`),

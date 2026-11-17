@@ -25,8 +25,10 @@ from .store import bar_cams, bar_layers, bar_margin, store
 PAUSE_MIN = 30.0  # a stop longer than this is marked between bars (⏸ n분)
 
 
-def _ma(v: np.ndarray, odd: np.ndarray, n: int) -> np.ndarray:
-    """Centred moving average of one bar, odd and even layers apart; the window shrinks at the bar's ends (≥ 5)."""
+def _ma(v: np.ndarray, odd: np.ndarray, n: int, by: str = "layers") -> np.ndarray:
+    """Centred moving average of one bar, odd and even layers apart; the window shrinks at the bar's ends (≥ 5).
+    by = "layers": n counts layers (전체: n layers = about n/2 of each parity); "parity": n counts that parity's own
+    layers (RC6 4.3 · 5: 홀수층 view, window 10 = ten odd layers)."""
     out = np.full(len(v), np.nan)
     h = max(2, n // 2)
     for par in (True, False):
@@ -35,7 +37,7 @@ def _ma(v: np.ndarray, odd: np.ndarray, n: int) -> np.ndarray:
         if not len(x):
             continue
         c = np.concatenate([[0.0], np.cumsum(x)])
-        hh = max(1, h // 2)  # same-parity neighbours are two layers apart
+        hh = max(1, h // 2) if by == "layers" else max(1, n // 2)  # same-parity neighbours are two layers apart
         n_x = len(x)
         k = np.arange(n_x)
         a, b = np.maximum(0, k - hh), np.minimum(n_x, k + hh + 1)
@@ -66,11 +68,11 @@ def _layers_filter(spec: str | None, z: np.ndarray) -> np.ndarray:
 
 
 def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers: str | None, ma: int,
-           max_points: int, x0: int | None, x1: int | None, key: str, limits: bool = False) -> dict:
+           max_points: int, x0: int | None, x1: int | None, key: str, limits: bool = False, ma_by: str = "layers") -> dict:
     """The run thinned to max_points columns over the window x0-x1. The joined columns are made once per choice
     (dataset cache) — a zoom or another screen width only cuts them again."""
-    a = store.memo(("fp-run", eq, product, tuple(rolls), value, ng, layers, ma),
-                   lambda: _assemble(eq, product, rolls, value, ng, layers, ma, key))
+    a = store.memo(("fp-run", eq, product, tuple(rolls), value, ng, layers, ma, ma_by),
+                   lambda: _assemble(eq, product, rolls, value, ng, layers, ma, key, ma_by))
     lim = store.memo(("fp-run-limits", eq, product, tuple(b["uid"] for b in a["bars"])),
                      lambda: _limits([b["uid"] for b in a["bars"]], key)) if limits else None
     total = a["x"]
@@ -152,7 +154,8 @@ def _limits(uids: list[str], key: str) -> dict[str, dict | None]:
     return out
 
 
-def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers: str | None, ma: int, key: str) -> dict:
+def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers: str | None, ma: int, key: str,
+              ma_by: str = "layers") -> dict:
     """Every camera × axis of the rolls' bars joined end to end at full detail (numpy), the bars, Datum and slopes."""
     bf = store.frame(eq, product)
     bf = bf[bf["roll_id"].astype(str).isin(rolls) & bf["status"].isin(["valid", "ng"])]
@@ -212,7 +215,7 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
             x = (np.asarray(p["dx"], float) + np.asarray(p["dy"], float)) / 2 if k == "scale" else np.asarray(p[k], float)
             x = x if len(x) == len(z) else np.full(len(z), np.nan)
             comp[k].append(x[keep])
-            comp_ma[k].append(_ma(x, odd, ma)[keep])
+            comp_ma[k].append(_ma(x, odd, ma, ma_by)[keep])
         pos += n
         first = z <= 20
         D_odd, D_even = np.asarray(c["datum_odd"], float), np.asarray(c["datum_even"], float)
@@ -222,7 +225,7 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
             for a, ax in enumerate("xy"):
                 k = (ch, ax)
                 v = series[:, j, a]
-                m = _ma(v, odd, ma)  # over the whole bar, then cut (R8: the range does not change the average)
+                m = _ma(v, odd, ma, ma_by)  # over the whole bar, then cut (R8: the range does not change the average)
                 if k not in vals:  # a camera first seen here: the columns before it empty
                     vals[k], ma_v[k] = [np.full(pos - n, np.nan)], [np.full(pos - n, np.nan)]
                 vals[k].append(v[keep])

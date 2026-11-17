@@ -77,3 +77,33 @@ test('V4 zoomed: the axis follows the new span right away; V6 thinned or not, th
   await check(page, 'V4 zoomed');
   expect([kind0, await row.getAttribute('data-drawn-kind')]).toContain('points'); // (one of the two drawings is per layer)
 });
+
+test('V5 · 5장: 홀수층 then a pan — the axis from the moved span\'s odd layers; the mouse goes to the nearest odd layer', async ({ page }) => {
+  await page.goto('/roll/E2E');
+  const row = page.getByTestId('fprun-chart').first();
+  await expect(row).toBeVisible();
+  const cv = row.locator('canvas');
+  await cv.scrollIntoViewIfNeeded();
+  const bb = (await cv.boundingBox())!;
+  await page.getByTestId('fprun-tool-zoom').click();
+  await page.mouse.move(bb.x + bb.width * 0.3, bb.y + 30); await page.mouse.down(); await page.mouse.move(bb.x + bb.width * 0.36, bb.y + 30, { steps: 5 }); await page.mouse.up();
+  await expect(page.getByTestId('axis-zoom')).toBeVisible();
+  await page.getByTestId('fprun').getByRole('button', { name: '홀수층', exact: true }).click();
+  await expect(row).toHaveAttribute('data-parity', 'odd');
+  await page.getByTestId('fprun-tool-pan').click();
+  const before = await row.getAttribute('data-main-start');
+  await page.mouse.move(bb.x + bb.width * 0.6, bb.y + 60); await page.mouse.down(); await page.mouse.move(bb.x + bb.width * 0.45, bb.y + 60, { steps: 6 }); await page.mouse.up();
+  await expect(row).not.toHaveAttribute('data-main-start', before!);
+  await check(page, 'V5 홀수층 이동');
+  // the mouse over the chart: the value line names an odd layer only
+  for (const f of [0.2, 0.41, 0.63, 0.8]) {
+    await page.mouse.move(bb.x + bb.width * f, bb.y + bb.height / 2);
+    await expect(page.getByTestId('fprun-values')).toContainText('층(홀)');
+  }
+  // a click picks an odd layer; 짝수층 then moves the chosen point to the nearest even layer (the lower on a tie, as ④)
+  await page.mouse.click(bb.x + bb.width * 0.5, bb.y + bb.height / 2);
+  await expect(page.getByTestId('fprun-point')).toContainText('(홀)');
+  const odd = Number(/(\d+)층/.exec((await page.getByTestId('fprun-point').textContent())!)![1]);
+  await page.getByTestId('fprun').getByRole('button', { name: '짝수층', exact: true }).click();
+  await expect(page.getByTestId('fprun-point')).toContainText(`${odd - 1}층 (짝)`);
+});

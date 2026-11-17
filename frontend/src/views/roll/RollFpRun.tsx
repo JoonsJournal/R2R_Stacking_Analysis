@@ -54,6 +54,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   here?: FprunPlace; // RC5 2.6 where this chart is shown (the analysis tab · a floating window · the separate window)
 }) {
   const ui = useUI();
+  const maBy = ui.parity === 'all' ? 'layers' : 'parity'; // RC6 4.3 · 5: 홀수층 view, the window counts odd layers (C18)
   const nav = useAppNav();
   const [value, setValue] = useSessionState<Value>('roll', 'fprun.value', 'actual');
   const [ng, setNg] = useSessionState('roll', 'fprun.ng', true);
@@ -85,8 +86,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const boxRef = useCallback((el: HTMLDivElement | null) => { box.current = el; axisBox(el); }, [axisBox]);
   const W = axis?.plotW ?? 900;
   // the whole run first (thinned to the width), a zoomed window again at full detail
-  const [full] = useAsync(() => (rolls.length ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, max_points: W * 2, limits: lim }) : Promise.resolve(null)),
-    [eq, product, rolls.join(','), value, ng, stitch, ma, W, lim]);
+  const [full] = useAsync(() => (rolls.length ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, limits: lim }) : Promise.resolve(null)),
+    [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, lim]);
   // the common axis' bars ↔ this run's columns (a bar left out here — NG hidden — has no columns)
   const colOfU = (u: number, bars: FpRun['bars']): number | null => {
     if (!axis || !bars.length) return null;
@@ -97,8 +98,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     return null;
   };
   const win = zoom && full ? [colOfU(zoom[0], full.bars), colOfU(zoom[1], full.bars)] : null;
-  const [part] = useAsync(() => (win && win[0] != null && win[1] != null && win[1] > win[0] && full ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, max_points: W * 2, x0: win[0], x1: win[1], limits: lim }) : Promise.resolve(null)),
-    [eq, product, rolls.join(','), value, ng, stitch, ma, W, win?.[0], win?.[1], full?.x, lim]);
+  const [part] = useAsync(() => (win && win[0] != null && win[1] != null && win[1] > win[0] && full ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, x0: win[0], x1: win[1], limits: lim }) : Promise.resolve(null)),
+    [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, win?.[0], win?.[1], full?.x, lim]);
   const [camData] = useAsync(() => (camOn && rolls.length ? api.fpRunCams(eq, { product, rolls, ng }) : Promise.resolve(null)), [eq, product, rolls.join(','), ng, camOn]);
   const d: FpRun | null = (zoom && part) ? part : full;
   const [x0, x1] = d ? d.window : [0, 1];
@@ -147,6 +148,24 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     return Math.round(timeOf!.back(t0 + (px / CW) * (t1 - t0)));
   };
   const barOf = (col: number) => (d ? d.bars.findIndex((b) => col >= b.i0 && col < b.i1) : -1);
+  // RC6 5: 홀수층 / 짝수층 — the mouse, a click and a span's ends go to the nearest layer of that parity (the data's odd flag;
+  // a thinned column holds both parities and stays)
+  const snap = (col: number) => {
+    if (!d || ui.parity === 'all' || d.step !== 1) return col;
+    const want = ui.parity === 'odd', k = col - d.window[0], odd = d.layer_of.odd;
+    if (odd[k] === want) return col;
+    if (odd[k - 1] === want) return col - 1;
+    return odd[k + 1] === want ? col + 1 : col;
+  };
+  // a chosen point on a layer the new parity hides goes to the nearest shown layer, the lower one on a tie (as ④ does —
+  // rc5 2.8); a span's ends too
+  useEffect(() => {
+    if (!d || ui.parity === 'all' || d.step !== 1) return;
+    const down = (col: number) => { const want = ui.parity === 'odd', k = col - d.window[0], odd = d.layer_of.odd;
+      return odd[k] === undefined || odd[k] === want ? col : odd[k - 1] === want ? col - 1 : col + 1; };
+    setPoint((p) => (p ? { ...p, col: down(p.col) } : p));
+    setSel((v) => (v ? { a: down(v.a), b: down(v.b - 1) + 1 } : v));
+  }, [ui.parity]); // eslint-disable-line react-hooks/exhaustive-deps
   // the zoom is in common-axis units (a bar's slot), not columns: the bar at u for the zoom chip (it said Bar1~Bar1 — rc6 1-1)
   const barAtU = (u: number) => (axis?.bars.length ? axis.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))].label : '');
   const colInfo = (col: number) => {
@@ -188,7 +207,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   useEffect(() => { if (autoFit) setFit((n) => n + 1); }, [autoFit, zoom?.[0], zoom?.[1], stitch]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {  // R11 a bar picked in the matrix: a zoomed chart moves to it
     const k = selUid ? axis?.index.get(selUid) : undefined;
-    if (!zoom || !axis || k == null || (k >= zoom[0] && k + 1 <= zoom[1])) return;
+    // (only when the bar is not on the screen at all: a click inside a zoom that shows part of the bar must not move the view
+    // — it lost the clicked point, rc6 1-2)
+    if (!zoom || !axis || k == null || (k + 1 > zoom[0] && k < zoom[1])) return;
     const w = zoom[1] - zoom[0], a = Math.max(0, Math.min(axis.bars.length - w, k));
     setZoom([a, a + w]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -245,8 +266,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const pointBar = pointInfo ? d.bars[pointInfo.bar] : null;
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
     uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step,
-    onPoint: choose, onOpen: openAt, onSpan: (a: number, b: number) => setSel({ a, b: b + 1 }), onOpenSpan: (a: number, b: number) => openSpan(a, b + 1),
-    onHover: (col: number | null) => { setHoverCol(col); const ci = col == null ? null : colInfo(col); useUI.getState().set({ rollHover: ci ? d.bars[ci.bar]?.uid ?? null : null }); },
+    onPoint: (col: number, cam: string) => choose(snap(col), cam), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
+    onSpan: (a: number, b: number) => setSel({ a: snap(a), b: snap(b) + 1 }), onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
+    onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); setHoverCol(col); const ci = col == null ? null : colInfo(col); useUI.getState().set({ rollHover: ci ? d.bars[ci.bar]?.uid ?? null : null }); },
     onClear: () => { setSel(null); setPoint(null); }, fit };
   return (
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
@@ -254,7 +276,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       <ChartTools name="fprun" value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => setZoom(null)} onValueFit={() => setFit((n) => n + 1)} show={showMenu}
         place={{ cur: here, set: (p) => (here === 'detach' ? backFromFprunDetached(p) : setFprunPlace(p)) }}
-        png={() => exportPng(box.current, eq)} xlsx={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma })}>
+        png={() => exportPng(box.current, eq)} xlsx={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity })}>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" data-testid="fprun-ng" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>
         <span className="seg" role="group" aria-label="가로축" title="실제 시각: bar 를 시작~끝 시각에 놓음 — 정지는 빈칸">
           {([['join', '이어 붙이기'], ['time', '실제 시각']] as const).map(([k, l]) => (
@@ -288,7 +310,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         {d.hidden_ng > 0 && <button type="button" className="chip" data-testid="fprun-hidden-ng" onClick={() => setNg(true)}>NG {d.hidden_ng}개 숨김</button>}
         {d.missing_range > 0 && <span className="chip warn">범위 없음 {d.missing_range}개</span>}
       </div>
-      <div className="small" data-testid="fprun-info" style={{ minHeight: 18 }}>{hoverCol != null ? <span data-testid="fprun-values">{info(d, hoverCol, colInfo, charts, timeOf?.at)}</span> : <ChartHint main="bar" />}</div>
+      <div className="small" data-testid="fprun-info" style={{ minHeight: 18 }}>{hoverCol != null ? <span data-testid="fprun-values">{info(d, hoverCol, colInfo, charts, timeOf?.at, ui.parity as Parity)}</span> : <ChartHint main="bar" />}</div>
       <div style={{ position: 'relative' }}>
         {(() => {
           const chart = (c: FpRunSeries) => (
@@ -367,24 +389,25 @@ function StitchInput({ cur, set }: { cur: string | null; set: (v: string | null)
   );
 }
 
-function info(d: FpRun, col: number, colInfo: (c: number) => { k: number; bar: number; layer: number; odd: boolean } | null, charts: FpRunSeries[], at?: (c: number) => number) {
+function info(d: FpRun, col: number, colInfo: (c: number) => { k: number; bar: number; layer: number; odd: boolean } | null, charts: FpRunSeries[], at?: (c: number) => number, parity: Parity = 'all') {
   const ci = colInfo(col);
   if (!ci) return '';
   const b = d.bars[ci.bar];
   const t = at ? new Date(at(col)) : null;
   const when = t && Number.isFinite(t.getTime()) ? ` · ${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
   // RC5 6.2: the values of the charts shown, in the chosen value kind
-  const vals = charts.map((s) => { const v = valueAt(s, ci.k); return v == null ? null : `${s.cam} ${s.axis.toUpperCase()} ${fmt(v, 1)}`; }).filter(Boolean).join(' · ');
+  const vals = charts.map((s) => { const v = valueAt(s, ci.k, parity, d.layer_of.odd); return v == null ? null : `${s.cam} ${s.axis.toUpperCase()} ${fmt(v, 1)}`; }).filter(Boolean).join(' · ');
   return `${b?.label ?? ''} · ${ci.layer}층(${ci.odd ? '홀' : '짝'})${when}${b?.ng ? ' · NG' : ''}${b?.restart ? ' · 재시작 ↻' : ''}${vals ? ` — ${vals}` : ''}`;
 }
 
-/** A chart's value at column index k (a thinned column: the moving average there, else the middle of min · max). */
-function valueAt(s: FpRunSeries, k: number): number | null {
-  if (s.v) return s.v[k] ?? null;
-  const m = s.ma[k];
+/** A chart's shown value at column index k for the parity (RC6 4.2: from the shown values — a thinned column: that parity's
+ *  moving average there, else the middle of its min · max). */
+function valueAt(s: FpRunSeries, k: number, parity: Parity = 'all', odd: readonly boolean[] = []): number | null {
+  if (s.v) { const c = columnValues(s, k, parity, odd); return c ? c[0] : null; }
+  const m = parity === 'all' ? s.ma[k] : maValue(s, k, parity, odd);
   if (m != null) return m;
-  const a = s.lo?.[k], b = s.hi?.[k];
-  return a != null && b != null ? (a + b) / 2 : null;
+  const c = columnValues(s, k, parity, odd);
+  return c ? (c[0] + c[1]) / 2 : null;
 }
 
 function Head({ d, W, xs, selUid }: { d: FpRun; W: number; xs: (c: number) => number; selUid: string | null }) {
@@ -449,6 +472,8 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
   const [markTip, setMarkTip] = useState<{ x: number; text: string } | null>(null); // RC5 6.3 an event ▽ / a segment under the mouse
   useEffect(() => { setYz(1); }, [nav.fit]); // [값 맞춤] (and the automatic fit when the shown span changes)
   const px = (cx: number) => cx - (ref.current?.getBoundingClientRect().left ?? 0);
+  // RC6 5 사건 표시: an event of the other parity's layer is not shown (an event's layer number: odd = 1, 3, …)
+  const layerShown = (layer: number) => parity === 'all' || (parity === 'odd') === (layer % 2 === 1);
   const camMarks = useMemo(() => {  // RC5 6.3: this camera's events (▽, top 6–12 px) and segments (top bar) with their words
     const out: { a: number; e: number; ev: boolean; text: string }[] = [];
     if (!cams) return out;
@@ -458,7 +483,7 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
       const c = cams.bars[b.uid];
       if (!c || b.l0 == null || b.l1 == null) return;
       const colOf2 = (L: number) => b.i0 + ((Math.max(b.l0!, Math.min(b.l1!, L)) - b.l0!) / Math.max(1, b.l1! - b.l0!)) * Math.max(0, b.i1 - b.i0 - 1);
-      c.events.filter((ev) => ev.cam === s.cam && ev.axis === ax && ev.layer >= b.l0! && ev.layer <= b.l1!).forEach((ev) => {
+      c.events.filter((ev) => ev.cam === s.cam && ev.axis === ax && ev.layer >= b.l0! && ev.layer <= b.l1! && layerShown(ev.layer)).forEach((ev) => {
         const x = xs(colOf2(ev.layer));
         out.push({ a: x - 5, e: x + 5, ev: true, text: `${s.cam} ${axName} · ${b.label} ${ev.layer}층 · ${KIND[ev.kind] ?? ev.kind}${ev.size_um != null ? ` ${ev.size_um >= 0 ? '+' : ''}${fmt(ev.size_um, 1)} µm` : ''}` });
       });
@@ -469,7 +494,7 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
       });
     });
     return out;
-  }, [cams, d, s, xs]);
+  }, [cams, d, s, xs, parity]); // eslint-disable-line react-hooks/exhaustive-deps
   const colAtClient = (cx: number) => nav.colAt(px(cx));
   const { ref: navRef, drag: dragU } = useChartNav({
     axis: 'x', full: nav.full, range: nav.zoom, setRange: nav.setZoom, unitAt: (cx) => nav.uAt(px(cx)), minSpan: MIN_BARS,
@@ -594,7 +619,7 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
           const a = xs(colOf2(g.k_start)), e = xs(colOf2(g.k_end));
           ctx.fillRect(a, 1, Math.max(2, e - a), String(g.class).startsWith('weak') ? 2 : 4);
         });
-        c.events.filter((ev) => ev.cam === s.cam && ev.axis === ax && ev.layer >= b.l0! && ev.layer <= b.l1!).forEach((ev) => {
+        c.events.filter((ev) => ev.cam === s.cam && ev.axis === ax && ev.layer >= b.l0! && ev.layer <= b.l1! && layerShown(ev.layer)).forEach((ev) => {
           const x = xs(colOf2(ev.layer));
           ctx.fillStyle = '#7A4FD0';
           ctx.beginPath(); ctx.moveTo(x - 4, 6); ctx.lineTo(x + 4, 6); ctx.lineTo(x, 12); ctx.closePath(); ctx.fill();
@@ -610,7 +635,7 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
     if (corr) { ctx.fillStyle = '#B45309'; corr.forEach((c, k) => { if (c) ctx.fillRect(xs(colOf(k)) - 0.5, H - 5, 2, 5); }); }
     if (hoverCol != null) {
       ctx.fillStyle = '#1C1F24'; ctx.fillRect(xs(hoverCol), 0, 1, H);
-      const v = valueAt(s, Math.floor((hoverCol - x0) / step));  // RC5 6.2: a line at the value's height and its number on the left
+      const v = valueAt(s, Math.floor((hoverCol - x0) / step), par, d.layer_of.odd);  // RC5 6.2: a line at the value's height and its number on the left
       if (v != null && ys(v) >= 0 && ys(v) <= H) {
         ctx.strokeStyle = 'rgba(28,31,36,0.55)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(0, ys(v)); ctx.lineTo(W, ys(v)); ctx.stroke(); ctx.setLineDash([]);

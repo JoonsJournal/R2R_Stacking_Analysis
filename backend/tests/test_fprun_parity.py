@@ -66,3 +66,31 @@ def test_value_fit_settings_are_checked(ov, ok):
 def test_value_fit_defaults():
     it = display_settings.display()["interaction"]
     assert it["fit_fill"] == 0.8 and it["fit_min_span_um"] == 2 and it["equal_scale"] is False and it["axis_keys"] == "role"
+
+
+def test_parity_view_counts_the_window_in_its_own_layers(client):
+    """RC6 4.3 · 5 · C18: 홀수층 view, window 9 = nine odd layers (the 전체 view's 9 layers = about five of each parity)."""
+    c, ds = client
+    q = _q(c, ds) + "&max_points=1000000&ma=9"
+    a = c.get(f"/equipments/EQA/fp-run?{q}").json()
+    p = c.get(f"/equipments/EQA/fp-run?{q}&ma_by=parity").json()
+    odd = np.asarray(a["layer_of"]["odd"], bool)
+    bar = np.asarray(a["layer_of"]["bar"])
+    v = np.array([np.nan if x is None else x for x in a["series"][0]["v"]])
+    k = int(np.flatnonzero(odd & (bar == bar[0]))[10])  # an odd layer well inside the first bar
+    same = np.flatnonzero(odd & (bar == bar[k]) & np.isfinite(v))
+    j = int(np.searchsorted(same, k))
+    assert p["series"][0]["ma"][k] == pytest.approx(v[same[j - 4:j + 5]].mean(), abs=1e-3)  # 9 odd layers
+    assert a["series"][0]["ma"][k] == pytest.approx(v[same[j - 2:j + 3]].mean(), abs=1e-3)  # 9 layers = 5 odd
+    assert c.get(f"/equipments/EQA/fp-run?{q}&ma_by=x").status_code == 422
+
+
+def test_xlsx_parity_keeps_that_parity_only(client):
+    from app import xlsx
+    c, ds = client
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    q = f"product={bars[0]['product']}&rolls={bars[0]['roll_id']}&dataset={ds}"
+    for parity, want in (("odd", {"홀"}), ("even", {"짝"}), ("all", {"홀", "짝"})):
+        r = c.get(f"/equipments/EQA/fp-run.xlsx?{q}&parity={parity}")
+        rows = xlsx.read_back(r.content)
+        assert {row[3] for row in rows[1:]} == want
