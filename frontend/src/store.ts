@@ -95,6 +95,7 @@ interface UIState {
   rollAxisMode: 'layers' | 'equal'; // RC5 4 ③ analysis tabs: a bar's width ∝ its layers | the same (this browser)
   rollZoom: [number, number] | null; // RC5 4 the bars shown (axis units, bar i = [i, i+1)), shared by the tabs
   fprunPlace: 'dock' | 'float' | 'detach'; // RC5 2.6 ③ FP 연속 차트: the analysis tab · a floating window · its own browser window (this browser)
+  chartPlace: Partial<Record<'layers' | 'chain' | 'datum', 'dock' | 'float' | 'detach'>>; // RC6 MULTIWINDOW 1: the other ③ charts likewise (lib/chartWindow, this browser)
   fprunCtx: { eq: string; product: string | null; rolls: string[]; sel: string | null; dataset: string | null } | null; // what ③ shows (the windows follow)
   fprunPick: { uid: string; nonce: number } | null; // a bar chosen in the separate window (③ takes it)
   barChain: string[] | null; // RC6 3 · 7 "Bar 보기에서 차례로 보기": ④'s 이전 · 다음 go within these bars
@@ -179,6 +180,7 @@ export const useUI = create<UIState>((set) => ({
   rollAxisMode: stored('ui.rollAxisMode') === 'equal' ? 'equal' : 'layers',
   rollZoom: null,
   fprunPlace: (['float', 'detach'].includes(stored('ui.fprunPlace') ?? '') ? stored('ui.fprunPlace') : 'dock') as 'dock' | 'float' | 'detach',
+  chartPlace: (() => { try { return JSON.parse(stored('ui.chartPlace') ?? '{}'); } catch { return {}; } })(),
   fprunCtx: null,
   fprunPick: null,
   barChain: null,

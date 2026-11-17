@@ -8,7 +8,7 @@ import { useUI } from '../store';
 
 const CH = 'r2r-main';
 const KEY = 'r2r.mainId';
-export const isDetachedPath = (p = typeof location === 'undefined' ? '' : location.pathname) => /^\/(roll-fp|fp-window)\b/.test(p);
+export const isDetachedPath = (p = typeof location === 'undefined' ? '' : location.pathname) => /^\/(roll-fp|roll-chart|fp-window)\b/.test(p);
 const me = Math.random().toString(36).slice(2);
 const ch = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CH);
 const claim = () => { try { localStorage.setItem(KEY, me); } catch { /* one main window anyway */ } };

@@ -3,6 +3,7 @@
 // the pointer, parity, zoom and axis mode go through lib/link (RC6 MULTIWINDOW 2) like every other window.
 import { useUI } from '../store';
 import { store as keep } from './browserStore';
+import { type ChartKind, setChartPlace } from './chartWindow';
 
 export type FprunPlace = 'dock' | 'float' | 'detach';
 const CHANNEL = 'r2r-fprun';
@@ -42,9 +43,9 @@ export function startFprunSync(side: 'main' | 'detached', pinned: () => boolean 
     ch.postMessage({ from: side, state: m });
   };
   ch.onmessage = (e: MessageEvent) => {
-    const { from, state, hello, place, pick } = (e.data ?? {}) as { from: string; state?: Shared; hello?: boolean; place?: FprunPlace; pick?: string };
+    const { from, state, hello, place, pick, kind } = (e.data ?? {}) as { from: string; state?: Shared; hello?: boolean; place?: FprunPlace; pick?: string; kind?: ChartKind };
     if (from === side) return;
-    if (side === 'main' && place) { setFprunPlace(place); return; } // the separate window gives the chart back
+    if (side === 'main' && place) { if (kind) setChartPlace(kind, place); else setFprunPlace(place); return; } // a separate window gives its chart back
     if (side === 'main' && pick) { useUI.getState().set({ fprunPick: { uid: pick, nonce: Date.now() } }); return; }
     if (hello) { last = ''; send(); return; }
     if (!state) return;

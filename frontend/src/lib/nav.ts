@@ -6,6 +6,7 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { currentDataset } from '../api';
 import { STICKY_SETTINGS } from './analysisSettings';
+import { isDetachedPath, openInMain } from './mainLink';
 
 /** URL keys carried from page to page (everything else belongs to one screen). */
 export const STICKY = ['dataset', 'ref', 'ma', ...STICKY_SETTINGS];
@@ -26,7 +27,9 @@ export function withSticky(to: string, search: string = window.location.search):
 
 export function useAppNav() {
   const nav = useNavigate();
-  return useCallback((to: string, opts?: { replace?: boolean }) => nav(withSticky(to), opts), [nav]);
+  // RC6 7.1 · MULTIWINDOW 1: a separate window never goes to another screen itself — the main window is asked (a new one
+  // opens when none answers); the separate window stays as it is
+  return useCallback((to: string, opts?: { replace?: boolean }) => (isDetachedPath() ? void openInMain(withSticky(to)) : nav(withSticky(to), opts)), [nav]);
 }
 
 // last screen of ③ / ④ per dataset, so the sidebar returns to the same equipment · model · bar

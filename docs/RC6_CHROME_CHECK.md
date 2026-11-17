@@ -450,3 +450,37 @@
 | 2-2 | 사진 | 모든 줄 | — | — | Playwright 의 화면 사진은 마우스를 페이지 밖으로 옮겨 가리킴이 지워진 뒤 찍힌다 → 표시 겹은 값(data-pointer · 팁 글)과 M1-v 의 그림판 저장으로 확인 | — | — |
 
 **2-2 점검: 12줄 · 맞음 11 · 고침 1** — 마우스가 움직이는 동안 바탕 겹 다시 그림 0(③ FP 연속 차트 · 층 히트맵), 화면 간격 p95 ③ 9.2~9.3 · 히트맵 9.9~10.3 · 사슬 10.1~10.3 · Datum 9.9~10.2 · ④ 10.0~10.3 ms(하루치 ③ 이 단계 1 끝 18.5 → 9.2)
+
+| 2-3 | layers-F | seed · 1700 창 둘 | [layers] [떠 있는 창] | 떠 있는 창에 차트, 탭에는 "보는 중" | 창 1 · 창 안 차트 2 · 탭 "층 히트맵: 떠 있는 창에서 보는 중▤ 여기" | 맞음 | `~/r2r_rc6_shots/c23_seed_layers-F.png` |
+| 2-3 | layers-D | seed · 1700 창 둘 | [layers] [별도 창] | 별도 창에 그 차트, 본 창 탭 "별도 창에서 보는 중", 떠 있는 창 닫힘 | 별도 창 /roll-chart?kind=layers · 차트 2 · 본 창 떠 있는 창 0 · 탭 "층 히트맵: 별도 창에서 보는 중▤ 여기에 " | 맞음 | `~/r2r_rc6_shots/c23_seed_layers-D.png` |
+| 2-3 | layers-P | seed · 1700 창 둘 | 별도 창 [layers] 위로 마우스 | 본 창이 같은 bar 를 가리킴 | 별도 창 Bar3 · 본 창 Bar3 | 맞음 | `~/r2r_rc6_shots/c23_seed_layers-P.png` |
+| 2-3 | layers-O | seed · 1700 창 둘 | 별도 창 [layers] 두 번 클릭 | 본 창이 ④, 별도 창은 그대로 | 본 창 /bar/u/SK07/CL05A405MA5EU9B/20261023T082 · 별도 창 그대로 · 차트 2 | 맞음 | `~/r2r_rc6_shots/c23_seed_layers-O.png` |
+| 2-3 | layers-B | seed · 1700 창 둘 | 별도 창 [▤ ③ 에 붙이기] | 별도 창 닫힘, 탭에 차트 | 별도 창 닫힘 · 탭 차트 2 | 맞음 | `~/r2r_rc6_shots/c23_seed_layers-B.png` |
+| 2-3 | chain-F | seed · 1700 창 둘 | [chain] [떠 있는 창] | 떠 있는 창에 차트, 탭에는 "보는 중" | 창 1 · 창 안 차트 1 · 탭 "품질 사슬: 떠 있는 창에서 보는 중▤ 여기" | 맞음 | `~/r2r_rc6_shots/c23_seed_chain-F.png` |
+| 2-3 | chain-D | seed · 1700 창 둘 | [chain] [별도 창] | 별도 창에 그 차트, 본 창 탭 "별도 창에서 보는 중", 떠 있는 창 닫힘 | 별도 창 /roll-chart?kind=chain · 차트 1 · 본 창 떠 있는 창 0 · 탭 "품질 사슬: 별도 창에서 보는 중▤ 여기에 " | 맞음 | `~/r2r_rc6_shots/c23_seed_chain-D.png` |
+| 2-3 | chain-P | seed · 1700 창 둘 | 별도 창 [chain] 위로 마우스 | 본 창이 같은 bar 를 가리킴 | 별도 창 Bar2 · 본 창 Bar2 | 맞음 | `~/r2r_rc6_shots/c23_seed_chain-P.png` |
+| 2-3 | chain-O | seed · 1700 창 둘 | 별도 창 [chain] 두 번 클릭 | 본 창이 ④, 별도 창은 그대로 | 본 창 /bar/u/SK07/CL05A405MA5EU9B/20261023T082 · 별도 창 그대로 · 차트 1 | 맞음 | `~/r2r_rc6_shots/c23_seed_chain-O.png` |
+| 2-3 | chain-B | seed · 1700 창 둘 | 별도 창 [▤ ③ 에 붙이기] | 별도 창 닫힘, 탭에 차트 | 별도 창 닫힘 · 탭 차트 1 | 맞음 | `~/r2r_rc6_shots/c23_seed_chain-B.png` |
+| 2-3 | datum-F | seed · 1700 창 둘 | [datum] [떠 있는 창] | 떠 있는 창에 차트, 탭에는 "보는 중" | 창 1 · 창 안 차트 12 · 탭 "Datum 추세: 떠 있는 창에서 보는 중▤" | 맞음 | `~/r2r_rc6_shots/c23_seed_datum-F.png` |
+| 2-3 | datum-D | seed · 1700 창 둘 | [datum] [별도 창] | 별도 창에 그 차트, 본 창 탭 "별도 창에서 보는 중", 떠 있는 창 닫힘 | 별도 창 /roll-chart?kind=datum · 차트 12 · 본 창 떠 있는 창 0 · 탭 "Datum 추세: 별도 창에서 보는 중▤ 여" | 맞음 | `~/r2r_rc6_shots/c23_seed_datum-D.png` |
+| 2-3 | datum-P | seed · 1700 창 둘 | 별도 창 [datum] 위로 마우스 | 본 창이 같은 bar 를 가리킴 | 별도 창 Bar2 · 본 창 Bar2 | 맞음 | `~/r2r_rc6_shots/c23_seed_datum-P.png` |
+| 2-3 | datum-O | seed · 1700 창 둘 | 별도 창 [datum] 두 번 클릭 | 본 창이 ④, 별도 창은 그대로 | 본 창 /bar/u/SK07/CL05A405MA5EU9B/20261023T081 · 별도 창 그대로 · 차트 12 | 맞음 | `~/r2r_rc6_shots/c23_seed_datum-O.png` |
+| 2-3 | datum-B | seed · 1700 창 둘 | 별도 창 [▤ ③ 에 붙이기] | 별도 창 닫힘, 탭에 차트 | 별도 창 닫힘 · 탭 차트 12 | 맞음 | `~/r2r_rc6_shots/c23_seed_datum-B.png` |
+| 2-3 | layers-F | 하루치 · 1700 창 둘 | [layers] [떠 있는 창] | 떠 있는 창에 차트, 탭에는 "보는 중" | 창 1 · 창 안 차트 4 · 탭 "층 히트맵: 떠 있는 창에서 보는 중▤ 여기" | 맞음 | `~/r2r_rc6_shots/c23_day_layers-F.png` |
+| 2-3 | layers-D | 하루치 · 1700 창 둘 | [layers] [별도 창] | 별도 창에 그 차트, 본 창 탭 "별도 창에서 보는 중", 떠 있는 창 닫힘 | 별도 창 /roll-chart?kind=layers · 차트 4 · 본 창 떠 있는 창 0 · 탭 "층 히트맵: 별도 창에서 보는 중▤ 여기에 " | 맞음 | `~/r2r_rc6_shots/c23_day_layers-D.png` |
+| 2-3 | layers-P | 하루치 · 1700 창 둘 | 별도 창 [layers] 위로 마우스 | 본 창이 같은 bar 를 가리킴 | 별도 창 Bar29 · 본 창 Bar29 | 맞음 | `~/r2r_rc6_shots/c23_day_layers-P.png` |
+| 2-3 | layers-O | 하루치 · 1700 창 둘 | 별도 창 [layers] 두 번 클릭 | 본 창이 ④, 별도 창은 그대로 | 본 창 /bar/u/EQ080/M082/20261105T140904/Bar29/ · 별도 창 그대로 · 차트 4 | 맞음 | `~/r2r_rc6_shots/c23_day_layers-O.png` |
+| 2-3 | layers-B | 하루치 · 1700 창 둘 | 별도 창 [▤ ③ 에 붙이기] | 별도 창 닫힘, 탭에 차트 | 별도 창 닫힘 · 탭 차트 4 | 맞음 | `~/r2r_rc6_shots/c23_day_layers-B.png` |
+| 2-3 | chain-F | 하루치 · 1700 창 둘 | [chain] [떠 있는 창] | 떠 있는 창에 차트, 탭에는 "보는 중" | 창 1 · 창 안 차트 1 · 탭 "품질 사슬: 떠 있는 창에서 보는 중▤ 여기" | 맞음 | `~/r2r_rc6_shots/c23_day_chain-F.png` |
+| 2-3 | chain-D | 하루치 · 1700 창 둘 | [chain] [별도 창] | 별도 창에 그 차트, 본 창 탭 "별도 창에서 보는 중", 떠 있는 창 닫힘 | 별도 창 /roll-chart?kind=chain · 차트 1 · 본 창 떠 있는 창 0 · 탭 "품질 사슬: 별도 창에서 보는 중▤ 여기에 " | 맞음 | `~/r2r_rc6_shots/c23_day_chain-D.png` |
+| 2-3 | chain-P | 하루치 · 1700 창 둘 | 별도 창 [chain] 위로 마우스 | 본 창이 같은 bar 를 가리킴 | 별도 창 Bar27 · 본 창 Bar27 | 맞음 | `~/r2r_rc6_shots/c23_day_chain-P.png` |
+| 2-3 | chain-O | 하루치 · 1700 창 둘 | 별도 창 [chain] 두 번 클릭 | 본 창이 ④, 별도 창은 그대로 | 본 창 /bar/u/EQ080/M082/20261105T084833/Bar14/ · 별도 창 그대로 · 차트 1 | 맞음 | `~/r2r_rc6_shots/c23_day_chain-O.png` |
+| 2-3 | chain-B | 하루치 · 1700 창 둘 | 별도 창 [▤ ③ 에 붙이기] | 별도 창 닫힘, 탭에 차트 | 별도 창 닫힘 · 탭 차트 1 | 맞음 | `~/r2r_rc6_shots/c23_day_chain-B.png` |
+| 2-3 | datum-F | 하루치 · 1700 창 둘 | [datum] [떠 있는 창] | 떠 있는 창에 차트, 탭에는 "보는 중" | 창 1 · 창 안 차트 12 · 탭 "Datum 추세: 떠 있는 창에서 보는 중▤" | 맞음 | `~/r2r_rc6_shots/c23_day_datum-F.png` |
+| 2-3 | datum-D | 하루치 · 1700 창 둘 | [datum] [별도 창] | 별도 창에 그 차트, 본 창 탭 "별도 창에서 보는 중", 떠 있는 창 닫힘 | 별도 창 /roll-chart?kind=datum · 차트 12 · 본 창 떠 있는 창 0 · 탭 "Datum 추세: 별도 창에서 보는 중▤ 여" | 맞음 | `~/r2r_rc6_shots/c23_day_datum-D.png` |
+| 2-3 | datum-P | 하루치 · 1700 창 둘 | 별도 창 [datum] 위로 마우스 | 본 창이 같은 bar 를 가리킴 | 별도 창 Bar27 · 본 창 Bar27 | 맞음 | `~/r2r_rc6_shots/c23_day_datum-P.png` |
+| 2-3 | datum-O | 하루치 · 1700 창 둘 | 별도 창 [datum] 두 번 클릭 | 본 창이 ④, 별도 창은 그대로 | 본 창 /bar/u/EQ080/M082/20261105T132620/Bar27/ · 별도 창 그대로 · 차트 12 | 맞음 | `~/r2r_rc6_shots/c23_day_datum-O.png` |
+| 2-3 | datum-B | 하루치 · 1700 창 둘 | 별도 창 [▤ ③ 에 붙이기] | 별도 창 닫힘, 탭에 차트 | 별도 창 닫힘 · 탭 차트 12 | 맞음 | `~/r2r_rc6_shots/c23_day_datum-B.png` |
+| 2-3 | F-0 | seed · 1700 | 떠 있는 창을 연 채 탭 줄의 [별도 창] | 별도 창이 열림 | 떠 있는 창이 탭 줄 오른쪽(창 방식 단추)을 덮어 누를 수 없음 | 어긋남 → 고침 | 떠 있는 창의 머리에 [▤ 붙이기] [⧉ 별도 창] (FP 연속 차트의 떠 있는 창과 같게) |
+
+**2-3 점검: 31줄 · 맞음 30 · 고침 1** (`c23_day_chain-D.png` 그림으로 봄: 별도 창의 머리 🔗 📌 [떠 있는 창으로] [③ 에 붙이기], 사슬은 붙였을 때와 같음)

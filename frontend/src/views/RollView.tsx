@@ -23,7 +23,7 @@ import { enabledKeys, type MetricGroup, MX_QUALITY, pickMetric, QUALITY_DEFAULT 
 import { store, stored } from '../lib/browserStore';
 import { QualityChainTab } from './roll/QualityChain';
 import { MarginGradeTab } from './roll/MarginGrade';
-import { L } from '../lib/labels';
+import { L, Lko, Ltip } from '../lib/labels';
 import { GradeNotice } from '../components/GradeNotice';
 import MatrixPanel, { type Selection } from './roll/MatrixPanel';
 import { FLAG, POOLED_FOR } from './roll/matrixUtil';
@@ -37,6 +37,7 @@ import { openFprunDetached, setFprunPlace, startFprunSync } from '../lib/fprunWi
 import { GapInput, OverridePanel, ProgressOverlay, RollBadge } from './roll/RollControl';
 import { demoMatrix } from './roll/demo';
 import { pickCell, saveCell } from '../lib/qualityCut';
+import { CHART_KINDS, CHART_TITLE, type ChartKind, openChartDetached, setChartPlace } from '../lib/chartWindow';
 
 const SHAPE_METRICS: [string, string][] = [
   ['Tilt', 'Tilt 크기 |g| (µm/100층)'], ['Shape', '형상 유형 (범주)'], ['Tilt_MD', '경사 MD 성분 (Tilt MD) ±'], ['Tilt_CD', '경사 CD 성분 (Tilt CD) ±'],
@@ -193,6 +194,13 @@ export default function RollView() {
 
   // RC5 2.6 the FP run chart's place; the separate window follows what ③ shows (and gives back a bar chosen there)
   const fprunPlace = useUI((s) => s.fprunPlace);
+  const chartPlace = useUI((s) => s.chartPlace); // RC6 MULTIWINDOW 1 · 2-3
+  const chartOf = (k: ChartKind) => (!product ? null
+    : k === 'datum' ? <RollDatum eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })}
+      onToFp={(u) => { setFpFocus({ uid: u, nonce: Date.now() }); store('roll.tab', 'fprun'); setParam({ tab: null, sel: u }); }} />
+    : k === 'layers'
+      ? (heatRolls.length ? <LayerHeatmaps eq={eq} product={product} rolls={heatRolls} fallback={!selected.length} selUid={selUid} onBar={(u) => setParam({ sel: u })} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
+      : <QualityChainTab eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} />);
   const fprunPick = useUI((s) => s.fprunPick);
   useEffect(() => { useUI.getState().set({ fprunCtx: product ? { eq, product, rolls: heatRolls, sel: selUid, dataset: ds } : null }); }, [eq, product, heatRolls.join('|'), selUid, ds]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startFprunSync('main'), []);
@@ -399,6 +407,16 @@ export default function RollView() {
                 <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} here="float" /></div>}
             </ChartWindow>
           )}
+          {!demo && product && CHART_KINDS.filter((k) => chartPlace[k] === 'float').map((k, i) => (  // RC6 2-3: 층 히트맵 · 품질 사슬 · Datum 추세 floating
+            <ChartWindow key={k} id={`chart-${k}`} title={<b>{CHART_TITLE[k]}</b>} testid={`chart-window-${k}`} titleTestid={`chart-window-${k}-title`}
+              initial={() => ({ x: Math.max(8, window.innerWidth - 1000 - i * 30), y: 110 + i * 30, w: Math.min(980, window.innerWidth - 16), h: Math.min(560, window.innerHeight - 120) })}
+              onClose={() => setChartPlace(k, 'dock')}
+              head={<>
+                <button type="button" className="btn sm" data-testid={`chart-window-${k}-dock`} title={Ltip('place_dock')} onClick={() => setChartPlace(k, 'dock')}>▤ {Lko('place_dock')}</button>
+                <button type="button" className="btn sm" data-testid={`chart-window-${k}-detach`} title={Ltip('place_detach')} onClick={() => setChartPlace(k, 'detach')}>⧉ {Lko('place_detach')}</button></>}>
+              {({ h }) => <div style={{ height: h - 44, overflow: 'auto', padding: '0 6px' }}>{chartOf(k)}</div>}
+            </ChartWindow>
+          ))}
           {!demo && product && (
             <section className="panel" data-testid="roll-lower">
               <div className="tabs" role="tablist" aria-label="분석 패널">
@@ -407,17 +425,20 @@ export default function RollView() {
                     onClick={() => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k }); }}>{l}</button>
                 ))}
                 {['fprun', 'datum', 'layers', 'chain'].includes(tab) && <span style={{ marginLeft: 'auto' }}><AxisControls axis={null} /></span>}
+                {CHART_KINDS.includes(tab as ChartKind) && <span className="seg" role="group" aria-label="창 방식" data-testid="chart-place" data-kind={tab}>
+                  {(['dock', 'float', 'detach'] as const).map((k) => <button key={k} type="button" className={(chartPlace[tab as ChartKind] ?? 'dock') === k ? 'on' : ''} data-testid={`chart-place-${k}`}
+                    title={Ltip(`place_${k}`)} onClick={() => setChartPlace(tab as ChartKind, k)}>{k === 'dock' ? '▤' : k === 'float' ? '▢' : '⧉'} {Lko(`place_${k}`)}</button>)}
+                </span>}
               </div>
               {tab === 'fprun' ? (fprunPlace === 'dock' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} focus={fpFocus}
                   onToDatum={() => { store('roll.tab', 'datum'); setParam({ tab: 'datum' }); }} />
                 : <div className="empty small row" style={{ gap: 6 }} data-testid="fprun-away">FP 연속 차트: {fprunPlace === 'float' ? '떠 있는 창' : '별도 창'}에서 보는 중
                   <button type="button" className="btn sm" data-testid="fprun-back-dock" onClick={() => setFprunPlace('dock')}>▤ 여기에 붙이기</button>
                   {fprunPlace === 'detach' && <button type="button" className="btn sm" onClick={() => openFprunDetached()?.focus()}>별도 창 앞으로</button>}</div>)
-                : tab === 'datum' ? <RollDatum eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })}
-                  onToFp={(u) => { setFpFocus({ uid: u, nonce: Date.now() }); store('roll.tab', 'fprun'); setParam({ tab: null, sel: u }); }} />
-                : tab === 'layers'
-                ? (heatRolls.length ? <LayerHeatmaps eq={eq} product={product} rolls={heatRolls} fallback={!selected.length} selUid={selUid} onBar={(u) => setParam({ sel: u })} /> : <div className="empty small">표시 중 롤이 없습니다</div>)
-                : tab === 'chain' ? <QualityChainTab eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} />
+                : CHART_KINDS.includes(tab as ChartKind) ? ((chartPlace[tab as ChartKind] ?? 'dock') === 'dock' ? chartOf(tab as ChartKind)
+                  : <div className="empty small row" style={{ gap: 6 }} data-testid="chart-away">{CHART_TITLE[tab as ChartKind]}: {chartPlace[tab as ChartKind] === 'float' ? '떠 있는 창' : '별도 창'}에서 보는 중
+                    <button type="button" className="btn sm" data-testid="chart-back-here" onClick={() => setChartPlace(tab as ChartKind, 'dock')}>▤ 여기에 붙이기</button>
+                    {chartPlace[tab as ChartKind] === 'detach' && <button type="button" className="btn sm" onClick={() => openChartDetached(tab as ChartKind)?.focus()}>별도 창 앞으로</button>}</div>)
                   : tab === 'margin' ? <MarginGradeTab eq={eq} product={product} picked={selected.length > 0} rolls={selected.length ? selected : m.rows.map((r) => r.roll_id)} />
                   : <BottomTab eq={eq} product={product} metric={metric} from={from} to={to} rev={rev} />}
             </section>
