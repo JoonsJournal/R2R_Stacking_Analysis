@@ -147,11 +147,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const b = d.bars[lo], k = ax.index.get(b?.uid ?? '');
     return k == null ? 0 : k + Math.max(0, Math.min(1, (col - b.i0) / Math.max(1, b.i1 - b.i0)));
   };
-  const xs = (col: number) => {
+  const xs = useCallback((col: number) => {  // (the same function until the axis changes: the rows' fits keep across a hover)
     if (!timeAxis) return ax ? ax.x(uOfCol(col)) : ((col - x0) / Math.max(1, x1 - x0)) * CW; // RC5 4: on the common axis
     const t0 = timeOf!.at(x0), t1 = timeOf!.at(x1); // 실제 시각: this chart's own axis (the other tabs keep the common one)
     return ((timeOf!.at(col) - t0) / Math.max(1, t1 - t0)) * CW;
-  };
+  }, [timeAxis, ax, d, x0, x1, CW, timeOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const colAt = (px: number) => {
     if (!timeAxis) { const c = ax && d ? colOfU(ax.u(px), d.bars) : null; return c ?? Math.round(x0 + (px / CW) * (x1 - x0)); }
     const t0 = timeOf!.at(x0), t1 = timeOf!.at(x1);
@@ -710,8 +710,11 @@ function Chart({ s, d, W, H, xs, common, parity, hoverCol, sel, summary, maOn, d
   // RC6 4.1 · 4.2 값 맞춤 on this row's shown values: the parity's layers in the span on the screen now (the current zoom, not
   // the span of the answer still loading — C3), 80 % of the axis; no value in the span → the axis stays (4.7)
   const par = parity as Parity;
-  const inView = (k: number) => { const x = xs(colOf(k)); return x >= -0.5 && x <= W + 0.5; };
-  const fitted = fitRow(s, par, d.layer_of.odd, inView, { ...fitOpts(), trim: interaction().fit_trim });
+  const fo = { ...fitOpts(), trim: interaction().fit_trim }, foKey = JSON.stringify(fo);
+  const fitted = useMemo(() => {  // (once per data · span · parity — not on every mouse move: a hover re-renders every row)
+    const inView = (k: number) => { const x = xs(x0 + k * step); return x >= -0.5 && x <= W + 0.5; };
+    return fitRow(s, par, d.layer_of.odd, inView, fo);
+  }, [s, par, d.layer_of.odd, xs, x0, step, W, foKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // RC6 4.6 자동 · 수동: a 수동 row keeps the axis it was given; an 자동 row fits now — or, with "자동 값 맞춤" off, keeps its
   // last axis until [값 맞춤] (nav.fit) fits it once
   const kept = useRef<[number, number]>([-1, 1]);
