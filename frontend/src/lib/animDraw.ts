@@ -22,6 +22,7 @@ export function buildSeq(d: FpLayers, parity: Parity, ng: boolean, span: Span | 
       if (on && (parity === 'all' || (parity === 'odd') === b.odd[ki])) { bar.push(bi); k.push(ki); }
       if (span && b.uid === span.to[0] && L >= span.to[1]) on = false;
     });
+    if (span && b.uid === span.to[0]) on = false; // (the span's last bar ends it — "to the end of bar Z" asks a layer past its last)
   });
   const barFirst: number[] = [], barLast: number[] = [], barOf: number[] = [];
   bar.forEach((b, i) => { if (i === 0 || bar[i - 1] !== b) { barFirst.push(i); barOf.push(b); } });
@@ -86,6 +87,7 @@ export interface Draw {
   ref: ([number, number] | null)[]; start: ([number, number] | null)[]; now: ([number, number] | null)[];
   startsAgo: ([number, number] | null)[][]; sameAgo: ([number, number] | null)[][]; trail: ([number, number] | null)[][];
   join: boolean; arrows: 'split' | 'one' | 'off'; maxUm: number; agePhase: number; flash: string | null; stopped: boolean; square: boolean;
+  modes?: boolean; // 2.6 the mode bars (the layer's move in the eight modes of the corner cameras)
 }
 
 /** One frame on the canvas (7.1 rule 5: only drawing — no state, nothing allocated beyond the few points). */
@@ -166,6 +168,36 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, d: FpL
     const p = at(c, s.now[c]);
     if (hl === c && p) { ctx.beginPath(); ctx.arc(p[0], p[1], 11, 0, Math.PI * 2); ctx.strokeStyle = ctx.fillStyle as string; ctx.lineWidth = 2; ctx.stroke(); }
   });
+  if (s.modes) drawModes(ctx, H, d, s.now, s.maxUm);
   if (s.flash) { ctx.font = 'bold 28px system-ui, sans-serif'; ctx.fillStyle = LAYER.now; ctx.globalAlpha = 0.8; ctx.fillText(s.flash, cx, cy + 10); ctx.globalAlpha = 1; }
   return { pts: s.now.map((m, c) => at(c, m) ?? [-1e6, -1e6]) };
+}
+
+const MODE_LABEL = ['MD', 'CD', 'Δx', 'Δy', '회전', '전단', '사X', '사Y']; // (이동 MD · 이동 CD · 간격 Δx · Δy · 회전 · 전단 · 사다리꼴 X · Y)
+/** 2.6 the mode bars: the layer's move in the eight modes of the four corner cameras (the roll-trend analyzer's — Tx = mean
+ *  DX, Sx = mean ξ·DX …, rot = By − Ax, shear = Ax + By), against the playback's largest move; bottom left. */
+export function modesOf(d: FpLayers, now: ([number, number] | null)[]): number[] | null {
+  const c = d.cams.map((cm, i) => ({ cm, m: now[i] })).filter((x) => x.cm.corner && x.cm.corner !== 'mid' && x.m);
+  if (c.length !== 4) return null;
+  const mean = (f: (x: typeof c[number]) => number) => c.reduce((a, x) => a + f(x), 0) / 4;
+  const xi = (x: typeof c[number]) => Math.sign(x.cm.xy[0]) || 1, eta = (x: typeof c[number]) => Math.sign(x.cm.xy[1]) || 1;
+  const Ax = mean((x) => eta(x) * x.m![0]), By = mean((x) => xi(x) * x.m![1]);
+  return [mean((x) => x.m![0]), mean((x) => x.m![1]), mean((x) => xi(x) * x.m![0]), mean((x) => eta(x) * x.m![1]), By - Ax, Ax + By,
+    mean((x) => xi(x) * eta(x) * x.m![0]), mean((x) => xi(x) * eta(x) * x.m![1])];
+}
+
+function drawModes(ctx: CanvasRenderingContext2D, H: number, d: FpLayers, now: ([number, number] | null)[], maxUm: number) {
+  const m = modesOf(d, now);
+  if (!m || maxUm <= 0) return;
+  const x0 = 12, y0 = H - 12, w = 24, h = 34;
+  ctx.font = '9px system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#5B6470'; ctx.fillText(`모드 (막대 끝 = ${maxUm.toFixed(1)} µm)`, x0 + 4 * (w + 4), y0 - 2 * h - 8);
+  ctx.strokeStyle = '#C8CDD3'; ctx.beginPath(); ctx.moveTo(x0, y0 - h - 10); ctx.lineTo(x0 + 8 * (w + 4), y0 - h - 10); ctx.stroke();
+  m.forEach((v, i) => {
+    const bh = Math.max(-h, Math.min(h, (v / maxUm) * h)), x = x0 + i * (w + 4);
+    ctx.fillStyle = LAYER.now; ctx.globalAlpha = 0.8;
+    ctx.fillRect(x, y0 - h - 10 - Math.max(0, bh), w, Math.abs(bh));
+    ctx.globalAlpha = 1; ctx.fillStyle = '#5B6470';
+    ctx.fillText(MODE_LABEL[i], x + w / 2, y0);
+  });
 }

@@ -20,6 +20,7 @@ describe('animation model', () => {
     expect(s.n).toBe(20);
     expect(s.barOf).toEqual([0, 2]);
     expect(buildSeq(D, 'all', true, { from: ['B1', 5], to: ['B2', 3] }).n).toBe(6 + 3);
+    expect(buildSeq(D, 'all', true, { from: ['B1', 1], to: ['B2', 100000] }).n).toBe(20); // (to the end of B2, not beyond)
   });
   it('gives the afterimages the ten steps of 2.5 by age', () => {
     expect([1, 2, 3, 10].map((n) => +ageStyle(n).a.toFixed(2))).toEqual([0.9, 0.81, 0.72, 0.09]);
@@ -33,7 +34,7 @@ describe('animation model', () => {
     expect(moveAt(D, 'rel', refOf(D, 'rel'), 2, 3)[0]![0]).toBe(23);
   });
   it('takes the usual largest move, not one camera jumping', () => {
-    const J: FpLayers = { ...D, bars: D.bars.map((b) => ({ ...b, actual: b.actual.map((row) => [row[0], [row[1][0] + (b.uid === 'B3' ? 300 : 0), 0]]) })) };
+    const J: FpLayers = { ...D, bars: D.bars.map((b) => ({ ...b, actual: b.actual.map((row) => [row[0], [(row[1][0] ?? 0) + (b.uid === 'B3' ? 300 : 0), 0]]) })) };
     const m = maxMove(J, 'actual', refOf(J, 'actual'), buildSeq(J, 'all', true, null));
     expect(m).toBeLessThan(50);
   });

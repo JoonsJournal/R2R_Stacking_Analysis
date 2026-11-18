@@ -12,15 +12,17 @@ export function openAnimation(ctx: FprunCtx, span: AnimSpan | null = null): Wind
   const q = new URLSearchParams({ eq: ctx.eq, rolls: ctx.rolls.join(',') });
   if (ctx.product) q.set('product', ctx.product);
   if (ctx.dataset) q.set('dataset', ctx.dataset);
-  if (span) q.set('span', `${span.from[0]}|${span.from[1]}|${span.to[0]}|${span.to[1]}`);
+  if (span) q.set('span', JSON.stringify(span)); // (JSON: a bar uid holds '|' itself)
   const w = window.open(`/roll-anim?${q}`, 'r2r-anim', 'popup,width=1100,height=980');
   if (span) ch?.postMessage({ t: 'span', span } satisfies Msg); // (an animation already open takes the span)
   return w;
 }
 
 export function parseSpan(s: string | null): AnimSpan | null {
-  const p = s?.split('|');
-  return p && p.length === 4 ? { from: [p[0], Number(p[1])], to: [p[2], Number(p[3])] } : null;
+  try {
+    const v = s ? JSON.parse(s) : null;
+    return v && Array.isArray(v.from) && Array.isArray(v.to) ? { from: [String(v.from[0]), Number(v.from[1])], to: [String(v.to[0]), Number(v.to[1])] } : null;
+  } catch { return null; }
 }
 
 /** The run chart: a layer chosen / a span chosen (the animation follows them while not playing). */

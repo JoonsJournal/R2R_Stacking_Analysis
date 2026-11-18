@@ -21,6 +21,8 @@ import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { useSessionState } from '../../lib/viewState';
 import { condText, setRtCond, useDiagnosis } from '../../lib/rollTrend';
 import { DiagLine } from '../../components/DiagLine';
+import { openAnimation } from '../../lib/animLink';
+import { currentDataset } from '../../api';
 import { useUI } from '../../store';
 
 const MODE_ROWS = ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky'];
@@ -116,6 +118,8 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
           <button type="button" className="btn sm" data-testid="rt-span-only" onClick={() => { setRtCond({ only: spanUids(span), drop: [] }); setSpan(null); }}>이 구간만 분석</button>
           <button type="button" className="btn sm" data-testid="rt-span-drop" onClick={() => { setRtCond({ drop: [...new Set([...cond.drop, ...spanUids(span)])] }); setSpan(null); }}>이 구간 빼고 분석</button>
           <button type="button" className="btn sm" data-testid="rt-span-bar" onClick={() => nav(barHref(span[0]))}>Bar 보기에서 열기</button>
+          <button type="button" className="btn sm" data-testid="rt-span-anim" title="고른 bar 들을 애니메이션으로 재생 (새 창 — RC6_ANIMATION 8)"
+            onClick={() => { const s = spanUids(span), a = bars.find((b) => b.uid === s[0]), z = bars.find((b) => b.uid === s[s.length - 1]); if (a && z) openAnimation({ eq, product, rolls, sel: null, dataset: currentDataset() }, { from: [a.uid, 1], to: [z.uid, 100000] }); }}>애니메이션 보기 (이 구간)</button>
           <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setSpan(null)}>해제</button></span>)}
         {condText(cond, lab, outliers.size) && <span className="chip accent row" style={{ gap: 4 }} data-testid="rt-cond">분석 조건: {condText(cond, lab, outliers.size)}
           <button type="button" className="btn sm" data-testid="rt-cond-reset" onClick={() => setRtCond({ out: 'in', only: null, drop: [] })}>모든 bar 로</button></span>}

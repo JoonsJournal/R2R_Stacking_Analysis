@@ -18,6 +18,8 @@ import { setPlayhead } from '../../lib/link';
 import { followInMain } from '../../lib/mainLink';
 import { openMenu } from '../../lib/contextMenu';
 import { useSessionState } from '../../lib/viewState';
+import { useRollTrend } from '../../lib/rollTrend';
+import { Lko } from '../../lib/labels';
 import { useUI } from '../../store';
 
 type State = 'stopped' | 'playing' | 'paused';
@@ -45,6 +47,11 @@ export default function AnimWindow() {
   const [smooth, setSmooth] = useSessionState('roll', 'anim.smooth', true);
   const [square, setSquare] = useSessionState('roll', 'anim.square', false);
   const [autoF, setAutoF] = useSessionState('roll', 'anim.autoF', true);
+  const [modesOn, setModesOn] = useSessionState('roll', 'anim.modes', true);
+  const [diagOn, setDiagOn] = useSessionState('roll', 'anim.diag', true);
+  const { d: rt } = useRollTrend(eq, product, rolls, diagOn); // (2.6 the diagnosis on the info line)
+  const cellOf = useMemo(() => { const m = new Map<string, string>(); rt?.rolls.forEach((ro) => { const outs = new Map((ro.outlier_bars ?? []).map((o) => [o.uid, o])); ro.series?.uids.forEach((u, i) => { const c = ro.series!.cell[i], o = outs.get(u); m.set(u, o ? `이상 bar — ${o.kinds.map((k) => ({ start: '시작값', slope: '기울기', shape: '모양', jitter: '흔들림' }[k] ?? k)).join(' · ')}` : c.kind === 'grow' ? `자람 — ${Lko(`rtmode_${c.mode}`)} ${c.E >= 0 ? '+' : ''}${fmt(c.E, 1)} µm` : ''); }); }); return m; }, [rt]);
+  const diagEl = useRef<HTMLSpanElement | null>(null);
   const [factorM, setFactorM] = useSessionState('roll', 'anim.factor', 200);
   const [state, setState] = useState<State>('stopped');
   const [hl, setHl] = useState<number | null>(null);
@@ -100,8 +107,9 @@ export default function AnimWindow() {
     if (canvas.width !== Math.round(W * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); }
     ctx.save(); ctx.scale(r, r);
     draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: moveBetween(d, kind, ref, seq, sp_, smooth && c.playing),
-      startsAgo, sameAgo, trail, join, arrows, maxUm, agePhase, flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square }, hl);
+      startsAgo, sameAgo, trail, join, arrows, maxUm, agePhase, flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn }, hl);
     ctx.restore();
+    if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
     // the playback bar's handle and "Bar · 층" every frame; the time ten times a second (7.1 rule 8)
     if (handle.current) handle.current.style.left = `${(100 * p) / Math.max(1, last)}%`;
     if (info.current) info.current.textContent = `${d.bars[bi].label} · ${d.bars[seq.bar[i]].layer[seq.k[i]]}층(${d.bars[seq.bar[i]].odd[seq.k[i]] ? '홀' : '짝'}) · ${d.bars[bi].roll}`;
@@ -113,7 +121,7 @@ export default function AnimWindow() {
     }
     const key = `${d.bars[seq.bar[i]].uid}|${d.bars[seq.bar[i]].layer[seq.k[i]]}`;
     if (key !== c.sentKey && state !== 'stopped') { c.sentKey = key; setPlayhead({ uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]] }); }
-  }, [d, seq, ref, kind, nStart, nSame, nTrail, gap, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos]);  
+  }, [d, seq, ref, kind, nStart, nSame, nTrail, gap, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf]);  
   const frameRef = useRef(frame);
   frameRef.current = frame;
   useEffect(() => {  // one loop for the window's life: it draws what frameRef holds now
@@ -295,7 +303,7 @@ export default function AnimWindow() {
     <div className="anim-page" data-testid="anim" data-state={state} data-steps={seq.n} data-kind={kind} style={{ padding: 8 }} onContextMenu={menu}>
       <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
         <b>애니메이션 — {eq}</b><span className="muted">{rolls.join(' · ')}</span>
-        {span && <span className="chip accent" data-testid="anim-span">구간: {d.bars.find((b) => b.uid === span.from[0])?.label} {span.from[1]}층 ~ {d.bars.find((b) => b.uid === span.to[0])?.label} {span.to[1]}층
+        {span && <span className="chip accent" data-testid="anim-span">구간: {d.bars.find((b) => b.uid === span.from[0])?.label} {span.from[1] <= 1 ? '처음' : `${span.from[1]}층`} ~ {d.bars.find((b) => b.uid === span.to[0])?.label} {span.to[1] >= (d.bars.find((b) => b.uid === span.to[0])?.layer.slice(-1)[0] ?? 0) ? '끝까지' : `${span.to[1]}층`}
           <button type="button" className="btn sm" onClick={() => { setSpan(null); stop(); }}>롤 전체로</button></span>}
         <span style={{ marginLeft: 'auto' }} /><LinkButtons onPin={() => {}} />
       </div>
@@ -309,6 +317,8 @@ export default function AnimWindow() {
         <details className="menu chart-show"><summary className="btn sm">표시 ▾</summary><div className="menu-pop">
           <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} /> 층 사이를 부드럽게</label>
           <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={square} onChange={(e) => setSquare(e.target.checked)} /> 정사각형으로</label>
+          <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={modesOn} data-testid="anim-modes" onChange={(e) => setModesOn(e.target.checked)} /> 모드 막대</label>
+          <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={diagOn} data-testid="anim-diag-on" onChange={(e) => setDiagOn(e.target.checked)} /> 진단 표시 (bar 의 유형 · 이상 bar)</label>
           <span className="row" style={{ gap: 4 }}>화살표 <span className="seg">{([['split', '가로·세로'], ['one', '하나로'], ['off', '끔']] as const).map(([k, l]) => (
             <button key={k} type="button" className={arrows === k ? 'on' : ''} data-testid={`anim-arrows-${k}`} onClick={() => setArrows(k)}>{l}</button>))}</span></span>
         </div></details>
@@ -317,6 +327,7 @@ export default function AnimWindow() {
         <span className="muted">{keyName()}+휠 = 확대 · Shift+끌기 = 이동 · Shift+휠 = 편차 배율 · Space = 재생/일시정지 · ← → 층 · {keyName()}+← → bar · Home · End</span>
       </div>
       <div className="row small" style={{ gap: 8, minHeight: 22 }} data-testid="anim-info"><b ref={info} data-testid="anim-pos" /> <span ref={timeEl} className="muted" />
+        <span ref={diagEl} className="chip" data-testid="anim-diag" />
         <span className="muted">· 편차 ×{factor} · 화살표 최대 = {fmt(maxUm, 1)} µm{kind === 'rel' ? ' · Datum 상대값: bar 의 시작 = 기준(겹침)' : ''}</span></div>
       <div style={{ position: 'relative' }}>
         <canvas ref={cv} data-testid="anim-canvas" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
