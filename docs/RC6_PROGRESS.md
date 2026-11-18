@@ -94,3 +94,4 @@
 | 목 01:41 | **[릴리스 멈춤 · 목 01:41]** 태그 v0.6.0-rc6(4412e36)를 단 뒤 묶음에서 사용자의 추적하지 않던 docx 7 · png 20 을 찾음 — 제가 1b22678 에서 `git add docs` 로 함께 커밋한 것. 프리릴리스 · bundle 브랜치 · Download ZIP 은 만들지 않음, 태그는 그대로(다시 만들지 · 지우지 않음). docs/rc6_review/NOTE_rc6_release_stopped.md |
 | 목 02:24 | [릴리스 전 점검 끝 · 목 02:24] 애니메이션 30분 다시: 멈춤 0(RB12 닫음) · 모르는 눈 2(45분): 버그 27 · 불편 23 · 기능 9 기록만(rc7) · 끝 보고 docs/rc6_reports/PRERELEASE_DONE.md. 릴리스는 멈춘 그대로(NOTE) |
 | 목 02:57 | **[v0.6.0-rc6 릴리스 · 목 02:57]** 사용자 결정(셋째 — 이 태그 그대로): 프리릴리스(릴리스 CI 묶음 둘) · bundle/v0.6.0-rc6 = 79ce95b(731/733 바이트 같음, 비밀 0, --no-verify) · Download ZIP --check OK · run.bat CRLF. 그 뒤 사용자 파일 27개 추적만 뺌 · .gitignore · 수신함 #53 ~ #58(rc7) |
+| 목 03:11 | [정리 · 목 03:11] STATUS "다음에 이어서 (2026-11-19)" — rc7 수신함 #53 ~ #58 · 회사 확인 12절 · IDEA #13 · #16 은 사용자 결정. 점검 도구를 ~/r2r_rc6_shots/prerelease/tools/ 로. 시험 DB 멈춤(stop -t 60) |
