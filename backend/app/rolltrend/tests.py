@@ -55,8 +55,8 @@ def physics(st: dict | None, s: dict) -> dict:
     return {"values": out, "need": need}
 
 
-def run(analysis: dict, feat: dict, s: dict, bars: list[dict]) -> list[dict]:
-    """T1 … T11 for one roll."""
+def run(analysis: dict, feat: dict, s: dict, bars: list[dict], all_bars: list[dict] | None = None) -> list[dict]:
+    """T1 … T11 for one roll. bars: the kept ones (no outlier bars); all_bars: every usable bar (T4's stops)."""
     res: list[dict] = []
     st = strain(analysis, feat, bars)
     ids = {f["id"] for f in analysis.get("findings", [])}
@@ -87,7 +87,7 @@ def run(analysis: dict, feat: dict, s: dict, bars: list[dict]) -> list[dict]:
     res.append(_unknown("T3", "롤이 3개 미만이고 정지 뒤 다시 자리 잡기가 없음", "같은 설비의 다른 롤") if "B6" not in ids else
                {"id": "T3", "result": "시간 (정지 뒤 다시 자리 잡음)", "value": None})
     # T4 — after a long stop mid-roll, does the shape come again
-    long_stop = [b for b in bars[1:] if (b.get("gap_before_min") or 0) >= tt.get("long_stop_minutes", 30)]
+    long_stop = [b for b in (all_bars or bars)[1:] if (b.get("gap_before_min") or 0) >= tt.get("long_stop_minutes", 30)]
     if not long_stop:
         res.append(_unknown("T4", "롤 중간의 긴 정지가 없음"))
     else:

@@ -85,6 +85,8 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
             <b>{ro.roll}</b>: {ro.series && !ro.series.used.some(Boolean) ? ' 분석 조건 밖 — 이 롤의 bar 는 모두 뺌' : !ro.enough ? `판정 못 함 — ${ro.why ?? ''}` : ro.findings.some((f) => f.show)
               ? ro.findings.filter((f) => f.show).map((f) => <span key={f.id} className="chip" title={L(`case_${f.id}`)} data-testid={`rt-case-${f.id}`} style={{ marginLeft: 4 }}>{f.id} {Lko(`case_${f.id}`)}</span>)
               : ro.none ? ' 경향 없음' : ' 섞임 — 유형 없음'}
+            {ro.enough && (ro.not_judged?.length ?? 0) > 0 && <span className="muted" data-testid="rt-not-judged" title={(ro.not_judged ?? []).map((k) => `${k} ${Lko(`case_${k}`)}`).join(' · ')}>
+              {' '}· bar {ro.n_bars}개 — 롤 방향 유형 {ro.not_judged?.length}개는 판정하지 않음 (bar 가 더 필요 — 없다는 뜻이 아님)</span>}
           </span>))}
       </div>
       <div className="row small chart-tools" style={{ gap: 8, flexWrap: 'wrap' }} data-testid="rt-tools">

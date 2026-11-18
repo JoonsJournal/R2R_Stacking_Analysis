@@ -99,6 +99,42 @@ def _words(s: dict, a, b, xi, eta):
             "share_pair": s["share_pair"], "rot_angle_deg": s["rot_angle_deg"], "sig_k": s["sig_k"]}
 
 
+def _explained(found: list[dict], use: list[dict], bm: dict, me: float) -> list[dict]:
+    """검토 R3-1: what one roll-direction case already explains is not said as another (a wrong case raises a wrong
+    candidate): B12 (settling early) — not B4 · B1 · B2 on its mode, the change stops early; B5 (a step) — not B1 · B2,
+    unless a trend is left once the step is taken out; B6 (a jump at a stop) — not C3 · C6 on its bar; C5 (the case
+    changes mid-roll) — not the whole roll's A cases (C5 carries the two parts' words)."""
+    by = {f["id"]: f for f in found}
+    drop: set[str] = set()
+    if "B12" in by:
+        m = by["B12"].get("mode")
+        drop |= {f["id"] for f in found if f["id"] in ("B1", "B2") and f.get("mode") == m} | ({"B4"} if m == "Sx" else set())
+    if "B5" in by:
+        uids = [b["uid"] for b in use]
+        at = uids.index(by["B5"]["at"]) if by["B5"]["at"] in uids else None
+        for f in found:
+            if f["id"] in ("B1", "B2") and at is not None:
+                y = np.asarray(bm["D"][f.get("mode") or "Tx"], float)
+                rest = y - np.where(np.arange(len(y)) >= at, _nanmed(y[at:]), _nanmed(y[:at]))
+                t = trend(rest)
+                if not (t["p"] is not None and t["p"] < 0.01 and abs(t["change"] or 0) >= me):
+                    drop.add(f["id"])
+    if "B6" in by:
+        b6 = by["B6"]["at"]
+        drop |= {f["id"] for f in found if f["id"] in ("C3", "C6") and b6 in (f.get("bars") or [])}
+    if "C5" in by:
+        drop |= {f["id"] for f in found if f["id"].startswith("A") or f["id"] in ("B1", "B2", "B4")}
+    if "B12" in by:
+        drop.add("C5")  # (the early settling makes the parts look different)
+    if "A13" in by:
+        drop.add("A19")  # (a bend at one layer: the early part departs by its shape)
+    if "A19" in by:
+        drop.add("A14")  # (a jump right after the start reads as a step)
+    if {"A16", "B8"} & set(by):
+        drop.add("A15")  # (a growing jitter makes the odd / even difference noisier)
+    return [f for f in found if f["id"] not in drop]
+
+
 def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[int, int] | None = None) -> dict:
     """One roll → {enough, findings [...], outlier_bars, wording, reset, start_wording, numbers}. exclude: uids left out by
     the person; part: a range of bar positions (from, to) to analyse alone ("이 구간만 분석")."""
@@ -306,6 +342,15 @@ def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[in
         seE = max(_rse(bm["E"][m]), 1e-6)
         sl = D_tr[m]["slope"]
         rho_all[m] = (1 - sl / aggE) if sl is not None and abs(aggE) > s["sig_k"] * seE and abs(aggE) > 0.05 else None
+        if rho_all[m] is not None:  # 검토 R3-2: ρ only when its own error is small (±0.15) — else "계산 못 함", never a noisy number
+            y = np.asarray(Dm[m], float)
+            i = np.arange(len(y), dtype=float)
+            ok_ = np.isfinite(y)
+            if ok_.sum() >= 4:
+                res_ = y[ok_] - np.polyval(np.polyfit(i[ok_], y[ok_], 1), i[ok_])
+                se_sl = float(np.std(res_) / np.sqrt(max(1e-9, ((i[ok_] - i[ok_].mean()) ** 2).sum())))
+                if np.hypot(se_sl / abs(aggE), sl * seE / aggE ** 2) > 0.15:
+                    rho_all[m] = None
         flowing[m] = sl is not None and abs(sl) > 0 and abs(aggE - sl) / seE < abs(aggE) / seE
     t0 = np.array([np.datetime64(b["t0"]).astype("datetime64[s]").astype(float) / 60 if b.get("t0") else np.nan for b in keep])
     if start_word and start_word["kind"] != "none":
@@ -360,7 +405,7 @@ def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[in
             found.append({"id": "B12", "level": "roll", "mode": m, "size": ap["A"], "tau_bars": ap["tau"]})
             break
     jt = trend(_nanmed(_arr(keep, "sigma"), axis=1))
-    if jt["p"] is not None and jt["p"] < 0.01 and abs(jt["change"] or 0) >= 0.3 * max(noise, 0.1) and not grows and not any(sig_tr(m) for m in MODES):
+    if jt["p"] is not None and jt["p"] < 0.01 and abs(jt["change"] or 0) >= 0.3 * max(noise, 0.1):  # (검토 R3-2 섞음: the jitter is measured around the growth — a growth does not hide it)
         found.append({"id": "B8", "level": "roll", "change": jt["change"]})
     zt = trend(_nanmed(np.abs(_arr(keep, "z")), axis=1))
     if zt["p"] is not None and zt["p"] < 0.01 and abs(zt["change"] or 0) >= me:
@@ -431,15 +476,21 @@ def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[in
         cam = str(a19.get("signal", "")).split(" ")[0]
         drop |= {"A10"} if any(f["id"] == "A10" and f.get("camera") == cam for f in found) else set()
     found = [f for f in found if f["id"] not in drop]
+    found = _explained(found, use, bm_use, me)
+    # 검토 R3-3: a roll-direction case needs enough bars — on a shorter roll it is not judged (and said so), never "none"
+    need = {k: v for k, v in (s.get("case_min_bars") or {}).items() if not k.startswith("_")}
+    not_judged = sorted((k for k, v in need.items() if len(use) < v), key=lambda k: (k[0], int(k[1:])))
+    found = [f for f in found if f["id"] not in not_judged]
     show = s.get("show", {})
     for f in found:
         f["show"] = bool(show.get(f["id"], True))
     tb = trends(keep, s)
     out = {"enough": True, "n_bars": len(use), "n_used": len(keep), "findings": found, "outlier_bars": out_bars, "wording": wording,
            "reset": reset, "rho_all": rho_all, "start_wording": start_word, "trend_bars": float(tb.any(axis=1).mean()) if tb.size else 0.0,
-           "none": not found and not grows}
+           "none": not found and not grows, "not_judged": not_judged,
+           "detect_um": float(max(me, s["sig_k"] * _nanmed(bm_use["se_E"])))}  # (the smallest change this roll can show)
     from . import tests as discrimination  # (7.4 · 7.5: on what was found)
-    out["tests"] = discrimination.run(out, feat, s, keep)
+    out["tests"] = discrimination.run(out, feat, s, keep, use)  # (T4 looks for the stops on every usable bar: the bar after one is often a start outlier)
     out["strain"] = discrimination.strain(out, feat, keep)
     out["physics"] = discrimination.physics(out["strain"], s)
     return out

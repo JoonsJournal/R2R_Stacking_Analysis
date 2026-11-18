@@ -66,3 +66,23 @@ def test_position_words_not_camera_numbers():
     f = sy.roll("A10", seed=2)
     d = diagnose("X", "P", [{**analyse(f, S), "roll": "S"}], [f], S)
     assert "모서리(카메라 또는 시트)" in d["head"]["inside"]
+
+
+def test_a_short_roll_says_what_it_did_not_judge():
+    """검토 R3-3: 10 bars — the roll-direction cases that need more (a step 12, a recovery 16, a change of case 12) are not
+    judged and the diagnosis says so with the smallest change this roll can show; on 20 bars the step is found."""
+    f = sy.roll("B5", nb=10, seed=2)
+    a = analyse(f, S)
+    assert "B5" in a["not_judged"] and "B5" not in {x["id"] for x in a["findings"]} and a["detect_um"] >= S["min_effect_um"]
+    d = diagnose("X", "P", [{**a, "roll": "S"}], [f], S)
+    assert any("판정하지 않은 것" in x and "계단" in x and "필요한 bar" in x for x in d["trust"]["limits"])
+    assert any("가장 작은 변화" in x for x in d["trust"]["limits"])
+    assert "B5" in {x["id"] for x in analyse(sy.roll("B5", nb=20, seed=2), S)["findings"]}
+
+
+@pytest.mark.parametrize("cid,with_,without", [("B12", "B12", {"B4", "B1", "B2"}), ("B5", "B5", {"B1", "B2"}), ("B6", "B6", {"C3", "C6"})])
+def test_what_one_case_explains_is_not_another(cid, with_, without):
+    """검토 R3-1: B12 · B5 · B6 do not bring the cases they explain (a wrong case raises a wrong candidate)."""
+    for seed in range(4):
+        ids = {x["id"] for x in analyse(sy.roll(cid, seed=seed), S)["findings"]}
+        assert with_ in ids and not (ids & without), (seed, ids)

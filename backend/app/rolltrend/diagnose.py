@@ -37,6 +37,29 @@ MORE = {"per_height": ("층당·높이당", {"E1": +1, "E2": -1, "M5": +1}), "pe
         "common": ("여러 롤", {h: (+1 if "common" in v[2] else -1) for h, v in H.items() if "common" in v[2] or "common" in v[3]})}
 
 
+NJ_WORD = {"B1": "조금씩 옮겨 감", "B2": "흐름", "B3": "사행", "B4": "간격의 변화", "B5": "계단", "B6": "회복", "B7": "사행", "B8": "흔들림의 추세",
+           "B9": "물결", "B10": "홀짝 차의 추세", "B11": "한 카메라의 흐름", "B12": "초반의 자리 잡기", "C1": "톱니 + 흐름", "C2": "기울기의 추세", "C4": "톱니 + 사행",
+           "C5": "유형 바뀜", "C6": "되풀이되는 이상", "C8": "초반의 자리 잡기", "A13": "같은 층의 꺾임", "A14": "같은 층의 뜀"}
+
+
+def _middle_cams(analyses: list[dict]) -> int:
+    """검토 R3-5: the cameras of the rolls' bars that the analysis left out (6 cameras: corners 4 + middle 2)."""
+    import json as _json
+
+    from ..store import store
+    bf = store.bf
+    uids = [b["uid"] for a in analyses for b in a.get("bars", [])]
+    if bf is None or not uids or "channels" not in bf:
+        return 0
+    try:
+        ch = bf.set_index("uid").reindex(uids[:1])["channels"].iloc[0]
+        n = len(_json.loads(ch)) if isinstance(ch, str) else 0
+    except Exception:  # noqa: BLE001
+        return 0
+    used = max((len(a.get("channels") or []) for a in analyses), default=4)
+    return max(0, n - used)
+
+
 def _requests(cands: list[dict], facts: dict, analyses: list[dict]) -> list[dict]:
     """7.6: the close candidates (within 2 points of the best), two by two; the bundles still unknown in which they expect
     differently → the data for them; most pairs split first, then the easiest. Five at most."""
@@ -111,6 +134,18 @@ def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: 
     limits = []
     if level == 1:
         limits.append(("롤 1개" if ev["n_rolls"] <= 1 else f"롤 {ev['n_rolls']}개") + "의 결과라 설비인지 롤인지는 아직 가를 수 없음 — 같은 설비의 롤 3개 이상으로 가를 수 있음")
+    nj = sorted({k for a in ok for k in a.get("not_judged", [])}, key=lambda k: (k[0], int(k[1:])))
+    if nj:  # 검토 R3-3: said, so a missing step is never read as "no step"
+        few = min(a.get("n_bars", 0) for a in ok)
+        need = [v for k, v in (s.get("case_min_bars") or {}).items() if k in nj and isinstance(v, int)]
+        rng = f"{min(need)} ~ {max(need)}" if need and min(need) != max(need) else str(need[0]) if need else "20"
+        limits.append(f"bar 가 {few}개라 판정하지 않은 것: " + " · ".join(dict.fromkeys(NJ_WORD.get(k, k) for k in nj)) + f" (필요한 bar: {rng}개) — 없다는 뜻이 아님")
+    det = [a.get("detect_um") for a in ok if a.get("detect_um")]
+    if det:
+        limits.append(f"이 롤에서 볼 수 있는 가장 작은 변화: 약 {max(det):.1f} µm (층별 흔들림과 층수에서)")
+    mid = _middle_cams(analyses)
+    if mid:
+        limits.append(f"가운데 카메라 {mid}대는 이 분석에 쓰지 않았습니다 (모서리 넷만 — P49)")
     hidden = sorted({x["id"] for a in ok for x in a.get("findings", []) if not x.get("show", True)})
     if hidden:
         limits.append(f"찾았지만 이름을 붙이지 않은 유형: {', '.join(hidden)} (합성 검증 95 % 미만)")

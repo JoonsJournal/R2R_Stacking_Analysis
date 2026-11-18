@@ -484,7 +484,7 @@ export type RtOutlier = { uid: string; label: string; kinds: string[]; events: n
 export type RollTrendRoll = {
   roll: string; bars: { uid: string; label: string; skip: string | null }[]; channels: string[]; enough: boolean; why?: string; n_bars: number; n_used?: number;
   findings: RtFinding[]; outlier_bars?: RtOutlier[]; wording?: { kind: string; words: string[]; share: number; shares?: Record<string, number> };
-  reset?: Record<string, { rho: number | null }>; trend_bars?: number; none?: boolean;
+  reset?: Record<string, { rho: number | null }>; trend_bars?: number; none?: boolean; not_judged?: string[]; detect_um?: number; // (검토 R3-3)
   series?: { uids: string[]; labels: string[]; used: boolean[]; rows: Record<string, RtRow>; cams: Record<string, RtRow>; main: string;
     rho: (number | null)[]; jitter: (number | null)[]; parity: (number | null)[]; cell: RtCell[] };
 };

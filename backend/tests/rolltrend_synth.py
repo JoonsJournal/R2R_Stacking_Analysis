@@ -13,22 +13,38 @@ TRACE_BINS = 40
 
 
 def roll(cid: str, size: float = 5.0, sigma: float = 1.5, layers: int = 300, nb: int = 20, seed: int = 0, zig: float = 0.3,
-         integer: bool = False, gap_min: float = 1.0) -> dict:
+         integer: bool = False, gap_min: float = 1.0, mix: str | None = None, out: list[tuple[int, str]] | None = None,
+         ng: int = 0, vary_len: bool = False) -> dict:
     """zig: the design odd/even offset (× size, constant); a case's own odd/even difference (zig) and jitter (jit) are
     evaluated at every layer (× size); C7 gets bars of different layer counts (its _LEN), B6 a 30-minute stop before
-    its jump (its condition "정지 기록과 일치")."""
+    its jump (its condition "정지 기록과 일치").
+    검토 R3-2 (12 의 섞음): mix = a second case added (both shapes, both sizes); out = outlier bars [(bar, "start" |
+    "slope")] — a start jump of 15 µm, or a growth of 10 µm inside that bar; ng = that many junk bars (a random
+    walk, as a broken bar), at the end of the roll's middle; vary_len = every bar 60 ~ 100 % of the layers."""
     rc.set_nb(nb)
     c = next(x for x in rc.CASES if x["id"] == cid)
+    c2 = next(x for x in rc.CASES if x["id"] == mix) if mix else None
     rng = np.random.default_rng(seed)
-    stops = {int(round(rc._at(3))): 30.0} if cid == "B6" else {}
+    stops = {int(round(rc._at(3))): 30.0} if "B6" in (cid, mix) else {}
+    outs = dict(out or [])
+    junk = set(range(nb // 2, nb // 2 + ng))
     bars, rels, lays = [], [], []
     for b in range(nb):
-        L = int(round(layers * rc._LEN[b % len(rc._LEN)])) if cid == "C7" else layers
+        L = int(round(layers * rc._LEN[b % len(rc._LEN)])) if cid == "C7" else int(round(layers * rng.uniform(0.6, 1.0))) if vary_len else layers
         z = np.arange(1, L + 1)
         odd = z % 2 == 1
         u = (z - 1) / (L - 1)
         dx, dy = zip(*[rc.value(c, b, x) for x in u])
         v = np.stack([np.array(dx), np.array(dy)], axis=2) * size
+        if c2 is not None:
+            dx2, dy2 = zip(*[rc.value(c2, b, x) for x in u])
+            v = v + np.stack([np.array(dx2), np.array(dy2)], axis=2) * size
+        if outs.get(b) == "start":  # (absolute sizes: an outlier bar is there even on a roll without a trend)
+            v = v + 15.0 * np.array([1.0, 1.0])[None, None, :]
+        elif outs.get(b) == "slope":
+            v = v + 10.0 * u[:, None, None] * np.array([1.0, 0.0])[None, None, :]
+        if b in junk:
+            v = v + np.cumsum(rng.normal(0, 0.3 * size, (L, 4, 2)), axis=0)
         ex = [rc.extras(c, b, x) for x in u]
         zg = np.array([e[0] for e in ex], float).reshape(L, 2, 4).transpose(0, 2, 1)  # [L × cams × axis]
         jt = np.array([e[1] for e in ex], float).reshape(L, 2, 4).transpose(0, 2, 1)
