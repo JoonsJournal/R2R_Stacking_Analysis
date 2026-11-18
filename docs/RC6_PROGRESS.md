@@ -82,3 +82,6 @@
 | 수 17:10 | [8-4 · 수 17:10] 릴리스 경로 수동 실행(Run workflow, bb78dc4, 태그 없음) — **모두 녹색**(44263094863: 묶음 둘 --check · Windows offline 스모크 · pytest ubuntu · Windows · DB 2019 · 2022 · release gate, 11분) · 0.4 h / 1.5 h |
 | 수 17:10 | **[단계 8 완료 · RC6_PLAN 단계 0 ~ 8 끝 · 수 17:10]** 보고 docs/rc6_reports/STAGE_8.md — 계획 120 h / 실제 21.1 h. 태그 · 릴리스 · main 병합은 하지 않음. 남은 것: Mac 다시 시동 뒤 DB 를 넣은 전체 검사, 회사 확인(OPERATIONS_CHECK 12절), 사용자의 "릴리스" |
 | 수 19:54 | [다시 시동 전 · 수 19:54] 단계 0~8 끝, push d987801+. 다시 시동 뒤 할 일: 검토 REVIEW_STAGE_7_8 의 R8-1(DB 전체 검사) · R8-2(회사 확인표 보강) |
+| 수 20:04 | [다시 시동 뒤 · 수 20:04] DB 두 컨테이너 "Recovery is complete"(r2r-mssql 은 137 로 끝났으나 복구 정상, 연결 시험은 pytest DB 줄로 통과). 앞으로 멈출 때 `docker compose stop -t 60`. 세마포어 남은 수 9991 / 10000 |
+| 수 20:20 | [R8-2 · 수 20:20] OPERATIONS_CHECK 12절 앞에 "rc5 에서 지적한 것" ⓐ ~ ⓙ, 14 애니 잔상 처음 값 · 색, 15 원인 사전 몫, 13 에 PC 메모리, 메모 블록도 — ba2b0c8 |
+| 수 21:16 | [R8-1 · 수 21:16] DB 를 넣은 전체 검사: pytest 742 · 같은 값 대조 37 통과(값 다름 0) · ruff · vitest 158 · lint · build 녹색; R2R_PERF 1 실패(시험 코드의 encoding) · e2e 2 실패(1280 폭 머리줄 두 줄 → ④ 3D 79.4 %) → 고쳐서 R2R_PERF 5 통과 · e2e 450 통과(P126). 세마포어 9991 → 8851 (DB e2e spec 하나에 약 45 샘 — STATUS) |
