@@ -63,6 +63,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   here?: FprunPlace; // RC5 2.6 where this chart is shown (the analysis tab · a floating window · the separate window)
 }) {
   const ui = useUI();
+  const split2 = useUI((s) => s.paritySplit) && ui.parity === 'all'; // RC6 7-0 두 칸
   const maBy = ui.parity === 'all' ? 'layers' : 'parity'; // RC6 4.3 · 5: 홀수층 view, the window counts odd layers (C18)
   const nav = useAppNav();
   const [value, setValueOwn] = useSessionState<Value>('roll', 'fprun.value', 'actual');
@@ -260,9 +261,20 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (!d) return 1;
     const fo = fitOpts(), inView = (k: number) => { const x = xs(d.window[0] + k * d.step); return x >= 0 && x <= CW; };
     let m = 0;
-    charts.forEach((s) => { const v = visibleValues(s, ui.parity as Parity, d.layer_of.odd, inView, interaction().fit_trim); if (v.n) m = Math.max(m, v.max - v.min, fo.minSpan); });
+    const pars: Parity[] = split2 ? ['odd', 'even'] : [ui.parity as Parity]; // (두 칸: each lane's own values — 같은 눈금 makes the lanes' widths equal too)
+    charts.forEach((s) => pars.forEach((pp) => { const v = visibleValues(s, pp, d.layer_of.odd, inView, interaction().fit_trim); if (v.n) m = Math.max(m, v.max - v.min, fo.minSpan); }));
     return m / fo.fill || 1;
-  }, [charts, d, ui.parity, ax, zoom, CW, timeAxis]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [charts, d, ui.parity, split2, ax, zoom, CW, timeAxis]); // eslint-disable-line react-hooks/exhaustive-deps
+  // RC6 7-0 (수신함 #25 · 검토 N1-1): in 전체, when the odd and the even band each take under 15 % of the axis, say so
+  const farApart = useMemo(() => {
+    if (!d || ui.parity !== 'all' || split2 || !charts.length) return false;
+    const inView = (k: number) => { const x = xs(d.window[0] + k * d.step); return x >= 0 && x <= CW; };
+    return charts.slice(0, 4).some((s) => {
+      const a = visibleValues(s, 'all', d.layer_of.odd, inView, false), o = visibleValues(s, 'odd', d.layer_of.odd, inView, false), e = visibleValues(s, 'even', d.layer_of.odd, inView, false);
+      const all = a.max - a.min;
+      return a.n > 0 && o.n > 0 && e.n > 0 && all > 0 && (o.max - o.min) / all < 0.15 && (e.max - e.min) / all < 0.15;
+    });
+  }, [charts, d, ui.parity, split2, ax, zoom, CW, timeAxis]); // eslint-disable-line react-hooks/exhaustive-deps
   const hrefOf = (b: number, layer: number | null, range?: [number, number], cam?: string) => {
     const bar = d?.bars[b];
     if (!bar) return null;
@@ -524,7 +536,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
       data-tool={tool} data-sel={sel ? `${sel.a}-${sel.b}` : ''}>
       <DiagLine diag={diag} outliers={[...rtOut]} testid="fprun-diag" />
-      <ChartTools name="fprun" value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
+      <ChartTools name="fprun" split value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => setZoom(null)} onValueFit={() => { setVaxes({}); setFit((n) => n + 1); }} show={showMenu}
         openBar={{ can: !!(point || sel), run: () => { if (point) openAt(point.col, point.cam); else if (sel) openSpan(sel.a, sel.b); } }}
         place={{ cur: here, set: (p) => (here === 'detach' ? backFromFprunDetached(p) : setFprunPlace(p)) }}
@@ -559,6 +571,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         })}
       </div>}
       <div className="row small chart-sel" style={{ minHeight: 26, flexWrap: 'wrap' }}>  {/* the state line: zoom · selection · point · stitch */}
+        {farApart && <span className="chip row" style={{ gap: 4 }} data-testid="fprun-far-apart">홀수층과 짝수층이 멀리 떨어져 있습니다
+          <button type="button" className="btn sm" data-testid="fprun-far-apart-two" onClick={() => useUI.getState().set({ paritySplit: true })}>두 칸으로 보기</button></span>}
         {zoom && <span className="chip accent" data-testid="fprun-chip-zoom">확대: {barAtU(zoom[0])}~{barAtU(zoom[1] - 1e-6)} <button type="button" className="btn sm" aria-label="확대 해제" onClick={() => setZoom(null)}>✕</button></span>}
         {sel && selBar && <span className="chip accent row" style={{ gap: 4 }} data-testid="fprun-chip-sel">
           선택: {selBar[1] === selBar[0] ? `${d.bars[selBar[0]]?.label} · ${layerOfCol(sel.a)}~${layerOfCol(sel.b - 1)}층`
@@ -593,10 +607,17 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       <FprunInfo d={d} colInfo={colInfo} charts={charts} at={timeOf?.at} parity={ui.parity as Parity} place={{ eq, product: product ?? null, rolls }} hint={<ChartHint main="bar" />} />
       <div style={{ position: 'relative' }}>
         {(() => {
-          const chart = (c: FpRunSeries) => (
+          const chart = (c: FpRunSeries) => (split2 ? (  // 두 칸: the row in two lanes, 1.5 × its height — above the odd layers, below the even, each with its own value axis
+            <div key={keyOf(c)} className="fprun-split" data-testid="fprun-split-row">
+              {(['odd', 'even'] as const).map((pp) => (
+                <Chart key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span : null} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
+                  setManual={setManualOf(`${keyOf(c)}|${pp}`)} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
+                  sel={sel} summary={summary && pp === 'even'} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />))}{/* (the row's strips once, under the lower lane) */}
+            </div>
+          ) : (
             <Chart key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span : null} parity={ui.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
               sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
-          );
+          ));
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis
             <Chart key={`comp-${cp.key}`} s={{ cam: cp.key, axis: 'x', v: cp.v, lo: cp.lo, hi: cp.hi, ma: cp.ma, datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
               xs={xs} common={null} parity={ui.parity} sel={sel} summary={false} maOn={maOn} datumOn={false}
@@ -787,8 +808,8 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     title="층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)" />;
 }
 
-function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, manual = null, setManual = () => {}, autoFit = true }: {
-  limits?: boolean; cams?: FpRunCams | null; title?: string;
+function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true }: {
+  limits?: boolean; cams?: FpRunCams | null; title?: string; lane?: 'odd' | 'even'; // (lane: RC6 7-0 두 칸 — a row's odd or even lane)
   manual?: [number, number] | null; setManual?: (d: [number, number] | null) => void; autoFit?: boolean; // RC6 4.6 this row's own value axis (수동)
   s: FpRunSeries; d: FpRun; W: number; H: number; xs: (c: number) => number; common: number | null;
   parity: string; sel: Sel | null; summary: boolean;
@@ -1115,7 +1136,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   }, [drawMarks]);
   const tip = `Shift+휠 (이 줄 위) · 이름 위 ${keyName()}+휠 = 값 확대·축소 — 이 줄만 수동 · [${Lko('value_fit')}] = 자동으로`;
   return (
-    <div className="fprun-chart" ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`}
+    <div className={`fprun-chart${lane ? ` lane-${lane}` : ''}`} ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`} data-lane={lane ?? ''}
       data-limits={limits && s.axis !== 'm' && d.bars.some((b) => b.limits?.[s.axis as 'x' | 'y']) ? 1 : 0} data-yz={manual ? 'manual' : '1'}
       data-value-min={lo.toFixed(4)} data-value-max={hi.toFixed(4)} data-value-axis="vertical" data-parity={par}
       data-fit-min={fitted ? fitted.vis.min.toFixed(4) : ''} data-fit-max={fitted ? fitted.vis.max.toFixed(4) : ''} data-fit-n={fitted?.vis.n ?? 0}
@@ -1124,7 +1145,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
       <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} title={tip}
-        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowName(s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
+        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowName(s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}{lane && <span className="lane-tag"> · {lane === 'odd' ? '홀' : '짝'}</span>}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
           {manual && <span className="fprun-lock" data-testid="fprun-lock" title={Ltip('value_manual')}> 🔒</span>}
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
       <canvas ref={ref} style={{ touchAction: 'none' }} /* (the pointer's look: useChartNav on the row) */

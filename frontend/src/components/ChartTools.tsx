@@ -19,7 +19,7 @@ const PLACES: [Place, string, string][] = [['dock', 'place_dock', '▤'], ['floa
 const TOOL_KEY: Record<Tool, string> = { select: 'tool_select', pan: 'tool_pan', zoom: 'tool_zoom' };
 const PARITY_KEY: Record<Parity, string> = { all: 'parity_all', odd: 'parity_odd', even: 'parity_even' };
 
-export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit, openBar, show, place, png, xlsx, children, compact = false }: {
+export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit, openBar, show, place, png, xlsx, children, compact = false, split = false }: {
   name: string; // test ids and use counts: "fprun", "fp" …
   value?: { cur: ValueKind; set: (v: ValueKind) => void; note?: Partial<Record<ValueKind, ReactNode>> };
   tool: Tool; setTool: (t: Tool) => void;
@@ -30,8 +30,9 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
   png?: () => void; xlsx?: string;
   children?: ReactNode; // the chart's own items, after the common ones
   compact?: boolean; // a narrow window: the place buttons as icons
+  split?: boolean; // RC6 7-0: [한 칸 | 두 칸] next to the parity choice, in 전체 only
 }) {
-  const parity = useUI((s) => s.parity);
+  const parity = useUI((s) => s.parity), paritySplit = useUI((s) => s.paritySplit);
   const set = useUI((s) => s.set);
   const held = useHeldTool();
   const btn = (key: string, on: boolean, title: string, click: () => void, text: ReactNode, id: string) => (
@@ -46,6 +47,10 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
       <span className="seg" role="group" aria-label="홀짝" data-testid={`${name}-parity`} data-parity={parity}>
         {PARITY_LABELS.map(([k]) => btn(`parity_${k}`, parity === k, Ltip(PARITY_KEY[k]), () => set({ parity: k }), Lko(PARITY_KEY[k]), `parity-${k}`))}
       </span>
+      {split && parity === 'all' && <span className="seg" role="group" aria-label="전체 보기의 칸" data-testid={`${name}-split`} data-split={paritySplit ? 'two' : 'one'}>
+        {btn('split_one', !paritySplit, '한 칸 — 홀수층과 짝수층을 한 값 축에', () => set({ paritySplit: false }), '한 칸', 'split-one')}
+        {btn('split_two', paritySplit, '두 칸 — 위 홀수층 · 아래 짝수층, 칸마다 값 축(그 칸의 값이 80 %)', () => set({ paritySplit: true }), '두 칸', 'split-two')}
+      </span>}
       <span className="seg" role="group" aria-label="도구" data-testid={`${name}-tool`} data-tool={tool} data-held={held ?? ''}>
         {TOOLS.map((t) => (
           <button key={t} type="button" className={`btn sm${tool === t ? ' primary' : ''}${held === t && tool !== t ? ' held' : ''}`} aria-pressed={tool === t}

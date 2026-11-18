@@ -98,6 +98,7 @@ interface UIState {
   equipOrder: { dataset: string | null; list: string[] } | null; // ②'s equipment order (search · sort) for ③ ◀ ▶
   rollAxisMode: 'layers' | 'equal'; // RC5 4 ③ analysis tabs: a bar's width ∝ its layers | the same (this browser)
   rollZoom: [number, number] | null; // RC5 4 the bars shown (axis units, bar i = [i, i+1)), shared by the tabs
+  paritySplit: boolean; // RC6 7-0 (수신함 #25): ③ 전체 보기 — [한 칸 | 두 칸] (위 홀수층 · 아래 짝수층, 칸마다 값 축)
   rtFocus: { bars: string[]; label: string } | null; // RC6 4-6 the diagnosis item stressed (every window — lib/link 보기)
   diagOpen: boolean; // RC6 4-6 the diagnosis panel open (this window)
   animState: 'stopped' | 'playing' | 'paused'; // RC6 5-4 the animation (every window — the charts hold their value axes while not stopped)
@@ -188,6 +189,7 @@ export const useUI = create<UIState>((set) => ({
   rollAxisMode: stored('ui.rollAxisMode') === 'equal' ? 'equal' : 'layers',
   rtCond: { out: 'in', only: null, drop: [] },
   rtFocus: null,
+  paritySplit: false,
   diagOpen: false,
   animState: 'stopped',
   rollZoom: null,
