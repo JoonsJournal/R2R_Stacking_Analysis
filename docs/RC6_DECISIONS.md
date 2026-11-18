@@ -128,3 +128,5 @@
 | P59 | 3-4 | 흔들림이 자람(A16)의 기준 `jitter_ratio` | 1.5 / 1.3 | 1.3 — 생성기의 A16 은 크기 5 µm · σ 1.5 에서 뒤 ÷ 앞이 약 1.53 으로 1.5 경계에 걸림. 경향 없는 롤에서 한 bar 의 비가 1.3 을 넘을 확률은 약 6 %라 bar 의 60 % 는 거의 없음 | 합성 격자 | `app/rolltrend.json` |
 | P60 | 3-5 | 롤 경향의 API 주소(D16) | /rolls/trend / /equipments/{eq}/roll-trend | `/equipments/{eq}/roll-trend?rolls=&product=&exclude=&part=` — 롤마다 분석, 조건마다 기억, ETag 304 | D16 | `main.roll_trend` |
 | P61 | 3-5 | [롤 경향 조정 요약]이 무거운 단계를 만드는 법 | 한꺼번에 / 나눠서 | 이미 만든 롤로 요약, [20개 더 계산]은 한 번에 20개까지(하루치 324 롤을 한 요청에 만들면 수 분) | 요청이 끝없이 걸리지 않게 | `rolltrend/summary.py` |
+| P62 | 3-4 | 합성 검증의 시드 수(D23 은 20) | 20 / 10 | 10 — 20 시드는 8 프로세스에서 한 번 끝나지 못함(프로세스 사이의 관이 끊김). 유형마다 120 롤이라 95 % 의 판정에는 충분. 다시 만들기는 시드 수를 인자로 | 시간 | `tests/rolltrend_validate.py` |
+| P63 | 3-4 | 95 % 에 못 미친 C3 · C6 | 기준값을 낮춤 / show 끔 | show 끔(D24) — `outlier_k` 를 낮추면 경향 없는 롤에 이상 bar 가 생김. 회사 요약 8번을 보고 다시 정함 | D23 · D24 | `app/rolltrend.json` show |

@@ -62,3 +62,12 @@ def test_a_part_of_the_roll_alone():
     first = {x["id"] for x in analyse(f, S, part=(0, 9))["findings"]}
     second = {x["id"] for x in analyse(f, S, part=(10, 19))["findings"]}
     assert "A1" in first and "A3" in second
+
+
+def test_cases_under_the_bar_are_hidden_not_dropped():
+    """3-4 · D24: a case that fell under 95 % in the synthetic verification (C3 · C6) is still computed and recorded, but
+    its finding carries show = false (the screens and the probabilities leave it out); the outlier bars stay listed."""
+    r = analyse(sy.roll("C3", seed=2), S)
+    c3 = [f for f in r["findings"] if f["id"] == "C3"]
+    assert c3 and not c3[0]["show"] and r["outlier_bars"]
+    assert all(f["show"] for f in r["findings"] if f["id"] not in ("C3", "C6"))
