@@ -11,7 +11,7 @@
 // rows: slope · Datum (against the run's median) · spread.
 // The numbers: GET /equipments/{eq}/fp-run (only these rolls are read).
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, type FpRun, type FpRunCams, type FpRunSeries } from '../../api';
+import { api, type FpRun, type FpRunCams, type FpRunSeries, type RollTrend, type RtCell, type RtOutlier } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { ChartHint, ChartTools, MarkChoice } from '../../components/ChartTools';
 import { CorrNote } from '../bar/FpWindow';
@@ -32,7 +32,8 @@ import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../..
 import { openMenu } from '../../lib/contextMenu';
 import { followInMain, onBarSel, openInMain } from '../../lib/mainLink';
 import { getPointer, setPointer, subscribePointer, usePointer } from '../../lib/link';
-import { PLAYHEAD } from '../../lib/palette';
+import { LAYER, NONE_COLOR, PLAYHEAD, WARNING_RED } from '../../lib/palette';
+import { condText, setRtCond, useRollTrend } from '../../lib/rollTrend';
 import { useUI } from '../../store';
 import { downloadUrl } from '../../lib/download';
 import { PositionLine } from '../../components/PositionLine';
@@ -90,6 +91,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [xMode, setXMode] = useSessionState<'join' | 'time'>('roll', 'fprun.xmode', 'join'); // R14 joined | real time (stops = gaps)
   const [comps, setComps] = useSessionState('roll', 'fprun.comps', false); // R14 the layer components on the same axis
   const [camOn, setCamOn] = useSessionState('roll', 'fprun.camsegs', false); // rc4 each camera's own segments and events
+  const [rowsKind, setRowsKind] = useSessionState<'cams' | 'modes'>('roll', 'fprun.rows', 'cams'); // RC6 4-2 [카메라별 | 모드별]
+  const [partKind, setPartKind] = useSessionState<'all' | 'repeat' | 'flow'>('roll', 'fprun.part', 'all'); // RC6 4-2 [전체 | 반복 | 흐름]
+  const [rtShow, setRtShow] = useSessionState<Record<string, boolean>>('roll', 'fprun.rt', { band: true, reset: false, out: true }); // RC6 4-2 the analyzer's rows
   const [sel, setSel] = useState<Sel | null>(null);
   const [point, setPoint] = useState<{ col: number; cam: string } | null>(null);
   const [copied, setCopied] = useState<string | null>(null); // RC6 3 값 복사: a short note on the state line
@@ -99,8 +103,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const boxRef = useCallback((el: HTMLDivElement | null) => { box.current = el; axisBox(el); }, [axisBox]);
   const W = axis?.plotW ?? 900;
   // the whole run first (thinned to the width), a zoomed window again at full detail
-  const [full] = useAsync(() => (rolls.length ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, limits: lim }) : Promise.resolve(null)),
-    [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, lim]);
+  const partQ = partKind === 'flow' && value === 'rel' ? 'all' : partKind; // (the Datum-relative value has no start values: no flow)
+  const [full] = useAsync(() => (rolls.length ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, limits: lim, rows: rowsKind, part: partQ }) : Promise.resolve(null)),
+    [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, lim, rowsKind, partQ]);
+  const rtOn = !!(rtShow.band || rtShow.reset || rtShow.out);
+  const { d: rt, cond: rtc, outliers: rtOut } = useRollTrend(eq, product, rolls, rtOn); // (RC6 4-3: under the shared analysis condition)
   // the common axis' bars ↔ this run's columns (a bar left out here — NG hidden — has no columns)
   const colOfU = (u: number, bars: FpRun['bars']): number | null => {
     if (!axis || !bars.length) return null;
@@ -111,13 +118,13 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     return null;
   };
   const win = zoom && full ? [colOfU(zoom[0], full.bars), colOfU(zoom[1], full.bars)] : null;
-  const [part] = useAsync(() => (win && win[0] != null && win[1] != null && win[1] > win[0] && full ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, x0: win[0], x1: win[1], limits: lim }) : Promise.resolve(null)),
-    [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, win?.[0], win?.[1], full?.x, lim]);
+  const [part] = useAsync(() => (win && win[0] != null && win[1] != null && win[1] > win[0] && full ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, x0: win[0], x1: win[1], limits: lim, rows: rowsKind, part: partQ }) : Promise.resolve(null)),
+    [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, win?.[0], win?.[1], full?.x, lim, rowsKind, partQ]);
   const [camData] = useAsync(() => (camOn && rolls.length ? api.fpRunCams(eq, { product, rolls, ng }) : Promise.resolve(null)), [eq, product, rolls.join(','), ng, camOn]);
   const d: FpRun | null = (zoom && part) ? part : full;
   const [x0, x1] = d ? d.window : [0, 1];
   const keyOf = (s: FpRunSeries) => `${s.cam}${s.axis}`;
-  const charts = useMemo(() => (d ? d.series.filter((s) => !shown || shown.includes(keyOf(s))) : []), [d, shown]);
+  const charts = useMemo(() => (d ? d.series.filter((s) => !shown || s.axis === 'm' || shown.includes(keyOf(s))) : []), [d, shown]); // (the mode rows: all eight)
   const wide = window.innerWidth >= 1600; // R3 2열: a wide screen (re-read whenever the chart box resizes)
   const two = twoCol && wide;
   const CW = two ? Math.floor((W + AXIS_L + AXIS_R) / 2) - AXIS_L - 4 : W; // a chart's canvas width
@@ -291,6 +298,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     setShown(k === 'all' ? null : k === 'none' ? [] : d.series.filter((s) => (k === 'x' ? s.axis === 'x' : k === 'y' ? s.axis === 'y' : corner.has(s.cam))).map(keyOf));
   };
   const selBar = sel ? [barOf(sel.a), barOf(Math.max(sel.a, sel.b - 1))] : null;
+  const selBars = () => (selBar && selBar[0] >= 0 && selBar[1] >= 0 ? Array.from({ length: selBar[1] - selBar[0] + 1 }, (_, i) => selBar[0] + i) : []); // (RC6 4-3)
   const layerOfCol = (c: number) => colInfo(c)?.layer ?? null;
   if (!rolls.length) return <div className="empty small">③ 매트릭스에서 롤을 고르세요 (행 머리글 클릭)</div>;
   if (!d) return <LoadState err={null} label="롤 FP 연속 차트를 불러오는 중…" compact />;
@@ -309,10 +317,17 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       <label className="row" style={{ gap: 4 }} title={Ltip('equal_scale')}><input type="checkbox" data-testid="fprun-equal" checked={common} onChange={(e) => setCommon(e.target.checked)} /> {Lko('equal_scale')}</label>
       <label className="row" style={{ gap: 4 }} title="한 줄의 값 축 최소·최대를 숫자로 (그 줄은 수동) — 값 축의 오른쪽 클릭 메뉴와 같음">값 축 범위 직접 입력
         <select className="select sm" data-testid="fprun-range-row" value="" onChange={(e) => { const c = charts.find((x) => keyOf(x) === e.target.value); const r = document.querySelector("[data-testid=fprun]")?.getBoundingClientRect();
-          if (c) setRangeEdit({ key: keyOf(c), name: `${c.cam} ${c.axis.toUpperCase()}`, x: (r?.left ?? 200) + 200, y: (r?.top ?? 200) + 40 }); }}>
-          <option value="">줄…</option>{charts.map((c) => <option key={keyOf(c)} value={keyOf(c)}>{c.cam} {c.axis.toUpperCase()}</option>)}
+          if (c) setRangeEdit({ key: keyOf(c), name: rowName(c), x: (r?.left ?? 200) + 200, y: (r?.top ?? 200) + 40 }); }}>
+          <option value="">줄…</option>{charts.map((c) => <option key={keyOf(c)} value={keyOf(c)}>{rowName(c)}</option>)}
         </select></label>
       <label className="row" style={{ gap: 4 }} title="같은 가로축에 층 성분: 이동 MD · CD, 간격, 회전 (µm)"><input type="checkbox" data-testid="fprun-comps" checked={comps} onChange={(e) => setComps(e.target.checked)} /> 층 성분 줄</label>
+      <hr />
+      <span className="row" style={{ gap: 4 }} title={Ltip('rt_out_mode')}>{Lko('rt_out_mode')} <span className="seg" role="group" aria-label={Lko('rt_out_mode')}>
+        {([['in', '포함'], ['out', '제외'], ['only', '이상만']] as const).map(([k, l]) => (
+          <button key={k} type="button" className={rtc.out === k ? 'on' : ''} data-testid={`fprun-rt-outmode-${k}`} onClick={() => setRtCond({ out: k })}>{l}</button>))}</span></span>
+      {([['band', '유형 띠', 'bar 마다 하는 것: 자람(가장 큰 모드) · 이상 bar · 없음 — 롤 경향 분석기'], ['reset', '되돌아감 줄', 'bar 경계마다: 앞 bar 에서 자란 만큼 다음 bar 가 처음으로 돌아갔나 (0 ~ 100 %)'],
+        ['out', '이상 bar 줄', '주변 추세에서 벗어난 bar: ▲ 시작값 · ◆ 기울기 · ● 모양 · ■ 흔들림']] as const).map(([k, l, t]) => (
+        <label key={k} className="row" style={{ gap: 4 }} title={t}><input type="checkbox" data-testid={`fprun-rtshow-${k}`} checked={!!rtShow[k]} onChange={(e) => setRtShow({ ...rtShow, [k]: e.target.checked })} /> {l}</label>))}
       {wide && <label className="row" style={{ gap: 4 }} title="X 왼쪽 · Y 오른쪽, 같은 카메라가 같은 줄"><input type="checkbox" data-testid="fprun-two" checked={twoCol} onChange={(e) => setTwoCol(e.target.checked)} /> 2열</label>}
       <span className="row" style={{ gap: 4 }}>높이 <span className="seg" role="group" aria-label="높이">
         {HEIGHTS.map(([l, h]) => <button key={h} type="button" className={height === h ? 'on' : ''} onClick={() => { setHeight(h); try { localStorage.setItem('r2r.roll.fp.h', String(h)); } catch { /* not kept */ } }}>{l}</button>)}
@@ -381,6 +396,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       { key: 'fit_span', group: 'range', label: Lko('menu_fit_span'), run: () => fitSpan(a, b) },
       ...(one ? [{ key: 'stitch', group: 'range' as const, label: Lko('menu_stitch'), run: () => { setStitch(`${la}-${lb}`); setZoom(null); setSel(null); } }] : []),
       { key: 'anim', group: 'play', label: Lko('menu_anim_span'), off: noAnim, run: () => {} },
+      { key: 'rt_only', group: 'analyse', label: Lko('menu_rt_only'), testid: 'menu-rt-only', run: () => { setRtCond({ only: bis.map((i) => d.bars[i].uid), drop: [] }); setSel(null); } },
+      { key: 'rt_drop', group: 'analyse', label: Lko('menu_rt_drop'), testid: 'menu-rt-drop', run: () => { setRtCond({ drop: [...new Set([...rtc.drop, ...bis.map((i) => d.bars[i].uid)])] }); setSel(null); } },
       { key: 'copy', group: 'export', label: `${Lko('menu_copy')} (이 구간)`, shortcut: `${keyName()}+C`, run: () => { void copyCols(a, b); } },
       { key: 'xlsx', group: 'export', label: Lko('menu_xlsx_span'), run: () => xlsxCols(a, b) },
       { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: () => setSel(null) },
@@ -438,7 +455,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const mx = xs0.reduce((a, b) => a + b, 0) / xs0.length, my = ys0.reduce((a, b) => a + b, 0) / ys0.length;
     const sxx = xs0.reduce((a, x) => a + (x - mx) ** 2, 0), sxy = xs0.reduce((a, x, i) => a + (x - mx) * (ys0[i] - my), 0);
     const one = barOf(sel.a) === barOf(Math.max(sel.a, sel.b - 1));
-    return { name: `${c.cam} ${c.axis.toUpperCase()}`, mean: my, range: Math.max(...ys0) - Math.min(...ys0), slope: one && sxx ? (sxy / sxx) * 100 : null };
+    return { name: rowName(c), mean: my, range: Math.max(...ys0) - Math.min(...ys0), slope: one && sxx ? (sxy / sxx) * 100 : null };
   })();
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
     uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
@@ -461,16 +478,27 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
             <button key={k} type="button" className={xMode === k ? 'on' : ''} data-testid={`fprun-x-${k}`} disabled={k === 'time' && !timeOf} onClick={() => setXMode(k)}>{l}</button>))}
         </span>
         <StitchInput cur={stitch} set={(v) => { setStitch(v); setZoom(null); }} />
+        <span className="seg" role="group" aria-label="줄" title="모드별: 네 모서리 카메라에서 이동 MD · CD, 간격 Δx · Δy, 회전 · 전단, 사다리꼴 X · Y (롤 경향 분석기와 같은 모드)">
+          {([['cams', '카메라별'], ['modes', '모드별']] as const).map(([k, l]) => (
+            <button key={k} type="button" className={rowsKind === k ? 'on' : ''} data-testid={`fprun-rows-${k}`} onClick={() => { setRowsKind(k); setVaxes({}); }}>{l}</button>))}
+        </span>
+        <span className="seg" role="group" aria-label="성분">
+          {([['all', '전체', '값 그대로'], ['repeat', '반복', '모든 bar 에 같은 층 번호의 중앙값 R(k) 만 — bar 안에서 되풀이되는 모양'], ['flow', '흐름', '값 − R(k): 톱니를 뺀 이어진 선 — bar 를 넘는 흐름']] as const).map(([k, l, t]) => (
+            <button key={k} type="button" className={partQ === k ? 'on' : ''} data-testid={`fprun-part-${k}`} disabled={k === 'flow' && value === 'rel'}
+              title={k === 'flow' && value === 'rel' ? 'Datum 상대값에는 시작값이 없어 흐름을 볼 수 없음 — 값 종류를 보정값·측정값으로' : t} onClick={() => setPartKind(k)}>{l}</button>))}
+        </span>
       </ChartTools>
-      <div className="row small" style={{ gap: 4, flexWrap: 'wrap' }}>
+      {rowsKind === 'modes' ? <div className="row small muted" style={{ gap: 4 }} data-testid="fprun-modes-note">
+        {d.series.length ? '모드 8줄 — 네 모서리 카메라의 DX · DY 에서 (µm, 롤 경향 분석기와 같은 모드)' : '모서리 카메라 넷이 없어 모드로 나눌 수 없음 — [카메라별] 로 보세요'}</div>
+        : <div className="row small" style={{ gap: 4, flexWrap: 'wrap' }}>
         {(['all', 'x', 'y', 'corner', 'none'] as const).map((k) => (
           <button key={k} type="button" className="btn sm" data-testid={`fprun-bundle-${k}`} onClick={() => bundle(k)}>{{ all: '모두', x: 'X만', y: 'Y만', corner: '모서리만', none: '없음' }[k]}</button>))}
         {d.series.map((s) => {
           const on = !shown || shown.includes(keyOf(s));
           return <button key={keyOf(s)} type="button" className={`chip cam-chip${on ? ' on' : ''}`} aria-pressed={on} data-testid="fprun-chip" data-on={on ? 1 : 0}
-            onClick={() => setShown(on ? (shown ?? d.series.map(keyOf)).filter((k) => k !== keyOf(s)) : [...(shown ?? []), keyOf(s)])}>{s.cam} {s.axis.toUpperCase()}</button>;
+            onClick={() => setShown(on ? (shown ?? d.series.map(keyOf)).filter((k) => k !== keyOf(s)) : [...(shown ?? []), keyOf(s)])}>{rowName(s)}</button>;
         })}
-      </div>
+      </div>}
       <div className="row small chart-sel" style={{ minHeight: 26, flexWrap: 'wrap' }}>  {/* the state line: zoom · selection · point · stitch */}
         {zoom && <span className="chip accent" data-testid="fprun-chip-zoom">확대: {barAtU(zoom[0])}~{barAtU(zoom[1] - 1e-6)} <button type="button" className="btn sm" aria-label="확대 해제" onClick={() => setZoom(null)}>✕</button></span>}
         {sel && selBar && <span className="chip accent row" style={{ gap: 4 }} data-testid="fprun-chip-sel">
@@ -482,10 +510,14 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           {selBar[0] === selBar[1] && <button type="button" className="btn sm" data-testid="fprun-stitch-sel" onClick={() => { setStitch(`${layerOfCol(sel.a)}-${layerOfCol(sel.b - 1)}`); setZoom(null); setSel(null); }}>이 구간 이어 보기</button>}
           <button type="button" className="btn sm" data-testid="fprun-sel-fit" onClick={() => fitSpan(sel.a, sel.b)} title="구간 안의 값으로 값 맞춤">값 맞춤</button>
           <button type="button" className="btn sm" disabled title={noAnim}>재생</button>
+          <button type="button" className="btn sm" data-testid="fprun-rt-only" title={Ltip('menu_rt_only')} onClick={() => { setRtCond({ only: selBars().map((i) => d.bars[i].uid), drop: [] }); setSel(null); }}>{Lko('menu_rt_only')}</button>
+          <button type="button" className="btn sm" data-testid="fprun-rt-drop" title={Ltip('menu_rt_drop')} onClick={() => { setRtCond({ drop: [...new Set([...rtc.drop, ...selBars().map((i) => d.bars[i].uid)])] }); setSel(null); }}>{Lko('menu_rt_drop')}</button>
           <button type="button" className="btn sm" data-testid="fprun-sel-copy" onClick={() => { void copyCols(sel.a, sel.b); }} title={`값 복사 — ${keyName()}+C`}>복사</button>
           <button type="button" className="btn sm" data-testid="fprun-sel-xlsx" data-href={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity, x0: sel.a, x1: sel.b })} onClick={() => xlsxCols(sel.a, sel.b)}>xlsx</button>
           <button type="button" className="btn sm" data-testid="fprun-sel-clear" onClick={() => setSel(null)}>해제</button></span>}
         {copied && <span className="chip small" data-testid="fprun-copied">{copied}</span>}
+        {condText(rtc, (u) => d.bars.find((b) => b.uid === u)?.label ?? u, rtOut.size) && <span className="chip accent row" style={{ gap: 4 }} data-testid="fprun-rt-cond">분석 조건: {condText(rtc, (u) => d.bars.find((b) => b.uid === u)?.label ?? u, rtOut.size)}
+          <button type="button" className="btn sm" onClick={() => setRtCond({ out: 'in', only: null, drop: [] })}>모든 bar 로</button></span>}
         {rangeEdit && <RangeEdit at={rangeEdit} cur={vaxes[rangeEdit.key] ?? null} onDone={(v) => { if (v) setManualOf(rangeEdit.key)(v); setRangeEdit(null); }} />}
         {point && pointInfo && pointBar && <span className="chip row" style={{ gap: 4 }} data-testid="fprun-point">
           점: <b>{pointBar.label}</b> · {pointInfo.layer}층 ({pointInfo.odd ? '홀' : '짝'}){pointBar.ng ? ' · NG' : ''}
@@ -512,7 +544,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
               pointCol={point?.col ?? null} nav={nav2} />)) : null;
           const pauses = Object.fromEntries(d.bars.map((b) => [b.uid, b.gap_before_min]));
           const top = <>{ax && !timeAxis ? <BarAxisHead axis={ax} pauses={pauses} selUid={selUid ?? null} testid="fprun-head" onBarContext={(_k, uid, x, y) => { const bi = d.bars.findIndex((b) => b.uid === uid); if (bi >= 0) barNameMenu(bi, x, y); }} /> : <Head d={d} W={CW} xs={xs} selUid={selUid ?? null} />}
-            {band && <GradeBand d={d} W={CW} xs={xs} />}</>;
+            {band && <GradeBand d={d} W={CW} xs={xs} />}
+            {rt && rtOn && <TrendStrips d={d} rt={rt} W={CW} xs={xs} show={rtShow} sel={selUid ?? null} onBar={onBar} onOpen={(bi) => openAt(d.bars[bi].i0)} only={rtc.out === 'only' ? rtOut : null} />}</>;
           if (!two) return <>{top}{charts.map(chart)}{compRows}</>;
           const cams = charts.map((c) => c.cam).filter((c, i, a) => a.indexOf(c) === i);
           return (  // 2열: X left, Y right, a camera per line
@@ -586,7 +619,7 @@ function info(d: FpRun, col: number, colInfo: (c: number) => { k: number; bar: n
   const t = at ? new Date(at(col)) : null;
   const when = t && Number.isFinite(t.getTime()) ? ` · ${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
   // RC5 6.2: the values of the charts shown, in the chosen value kind
-  const vals = charts.map((s) => { const v = valueAt(s, ci.k, parity, d.layer_of.odd); return v == null ? null : `${s.cam} ${s.axis.toUpperCase()} ${fmt(v, 1)}`; }).filter(Boolean).join(' · ');
+  const vals = charts.map((s) => { const v = valueAt(s, ci.k, parity, d.layer_of.odd); return v == null ? null : `${rowName(s)} ${fmt(v, 1)}`; }).filter(Boolean).join(' · ');
   return `${b?.label ?? ''} · ${ci.layer}층(${ci.odd ? '홀' : '짝'})${when}${b?.ng ? ' · NG' : ''}${b?.restart ? ' · 재시작 ↻' : ''}${vals ? ` — ${vals}` : ''}`;
 }
 
@@ -627,6 +660,52 @@ function Head({ d, W, xs, selUid }: { d: FpRun; W: number; xs: (c: number) => nu
 }
 
 /** R14 the layer grade of every column as a colour band (a thinned column: its worst layer). */
+/** A row's name: a camera's axis (FP1 X) or a mode (이동 MD — RC6 4-2, from the dictionary). */
+const rowName = (s: FpRunSeries) => (s.axis === 'm' ? Lko(`rtmode_${s.cam}`) : `${s.cam} ${s.axis.toUpperCase()}`);
+const OUT_MARK: Record<string, string> = { start: '▲', slope: '◆', shape: '●', jitter: '■' };
+const OUT_NAME: Record<string, string> = { start: '시작값', slope: '기울기', shape: '모양', jitter: '흔들림' };
+
+/** RC6 4-2 (design 9.1) the roll-trend analyzer's rows under the grade band, a slot per bar on this chart's columns: the
+ *  type band (what the bar does — grows: its largest mode · an outlier bar · nothing), the reset row (a bar per boundary,
+ *  0 ~ 100 %) and the outlier row (its kinds' marks). Click = that bar, double click = ④. */
+function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { d: FpRun; rt: RollTrend; W: number; xs: (c: number) => number; show: Record<string, boolean>;
+  sel: string | null; onBar?: (uid: string) => void; onOpen: (bar: number) => void; only?: Set<string> | null }) {
+  const at = useMemo(() => {
+    const m = new Map<string, { cell: RtCell; rho: number | null; main: string; out?: RtOutlier }>();
+    rt.rolls.forEach((ro) => {
+      const s = ro.series, outs = new Map((ro.outlier_bars ?? []).map((o) => [o.uid, o]));
+      s?.uids.forEach((u, i) => m.set(u, { cell: s.cell[i], rho: s.rho[i], main: s.main, out: outs.get(u) }));
+    });
+    return m;
+  }, [rt]);
+  const rows: ('band' | 'reset' | 'out')[] = (['band', 'reset', 'out'] as const).filter((k) => show[k]);
+  const RH = { band: 10, reset: 14, out: 11 } as const;
+  const H = rows.reduce((h, k) => h + RH[k] + 2, 0);
+  let y = 0;
+  const top = Object.fromEntries(rows.map((k) => { const t = y; y += RH[k] + 2; return [k, t]; }));
+  return (
+    <svg width={W} height={H} className="fprun-band" data-testid="fprun-rt" role="img" aria-label="유형 띠 · 되돌아감 · 이상 bar" style={{ overflow: 'hidden' }}>
+      {d.bars.map((b, bi) => {
+        const a = at.get(b.uid), x0 = xs(b.i0), x1 = xs(b.i1);
+        if (!a || x1 < 0 || x0 > W || (only && !only.has(b.uid))) return null; // (이상만: the outlier bars alone)
+        const w = Math.max(1, x1 - x0 - 1), c = a.cell;
+        const tip = `${b.label} · ${c.kind === 'grow' ? `자람 — ${Lko(`rtmode_${c.mode}`)} ${c.E >= 0 ? '+' : ''}${fmt(c.E, 2)} µm` : c.kind === 'bar' ? `이상 bar — ${c.what.map((k) => OUT_NAME[k] ?? k).join(' · ')}` : '경향 없음'}`
+          + `${a.rho != null ? ` · 되돌아감 ${Math.round(a.rho * 100)} % (${Lko(`rtmode_${a.main}`)})` : ''}`;
+        return (
+          <g key={b.uid} style={{ cursor: 'pointer' }} onClick={() => onBar?.(b.uid)} onDoubleClick={() => onOpen(bi)} data-testid="fprun-rt-bar" data-uid={b.uid} data-kind={c.kind}>
+            <title>{tip}</title>
+            <rect x={x0} y={0} width={Math.max(1, x1 - x0)} height={H} fill="transparent" />  {/* (the whole slot answers the mouse, not only the marks) */}
+            {show.band && <rect x={x0 + 0.5} y={top.band} width={w} height={RH.band} fill={c.kind === 'grow' ? LAYER.now : c.kind === 'bar' ? WARNING_RED : '#ECEEF1'}
+              opacity={c.kind === 'grow' ? 0.75 : 1} stroke={b.uid === sel ? '#1F5FBF' : undefined} strokeWidth={b.uid === sel ? 2 : 0} data-testid="fprun-rt-cell" />}
+            {show.reset && (a.rho != null ? <rect x={x0 - 1.5} y={top.reset + RH.reset * (1 - Math.max(0, Math.min(1, a.rho)))} width={3} height={Math.max(0.5, RH.reset * Math.max(0, Math.min(1, a.rho)))}
+              fill="#5B6470" data-testid="fprun-rt-rho" /> : <rect x={x0 - 0.5} y={top.reset + RH.reset - 1} width={1} height={1} fill={NONE_COLOR} />)}
+            {show.out && a.out && <text x={(x0 + x1) / 2} y={top.out + RH.out - 1} fontSize={9} textAnchor="middle" fill={WARNING_RED} data-testid="fprun-rt-out">{a.out.kinds.map((k) => OUT_MARK[k] ?? '·').join('')}</text>}
+          </g>);
+      })}
+    </svg>
+  );
+}
+
 function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const g = useMemo(() => d.layer_of.grade ?? [], [d]);
@@ -783,7 +862,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     });
     // R14 each bar's grade limits around its Datum: A a green band, B · C lines
     if (limits) d.bars.forEach((b, bi) => {
-      const lm = b.limits?.[s.axis];
+      const lm = s.axis === 'm' ? null : b.limits?.[s.axis]; // (a mode row has no grade limits)
       const dd = s.datum.find((x) => x.bar === bi);
       if (!lm || !dd) return;
       const a = Math.max(0, xs(b.i0)), e = Math.min(W, xs(b.i1));
@@ -972,7 +1051,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   const tip = `Shift+휠 (이 줄 위) · 이름 위 ${keyName()}+휠 = 값 확대·축소 — 이 줄만 수동 · [${Lko('value_fit')}] = 자동으로`;
   return (
     <div className="fprun-chart" ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`}
-      data-limits={limits && d.bars.some((b) => b.limits?.[s.axis]) ? 1 : 0} data-yz={manual ? 'manual' : '1'}
+      data-limits={limits && s.axis !== 'm' && d.bars.some((b) => b.limits?.[s.axis as 'x' | 'y']) ? 1 : 0} data-yz={manual ? 'manual' : '1'}
       data-value-min={lo.toFixed(4)} data-value-max={hi.toFixed(4)} data-value-axis="vertical" data-parity={par}
       data-fit-min={fitted ? fitted.vis.min.toFixed(4) : ''} data-fit-max={fitted ? fitted.vis.max.toFixed(4) : ''} data-fit-n={fitted?.vis.n ?? 0}
       data-fit-mode={manual ? 'manual' : 'auto'} data-main-start={fitted?.vis.first != null ? colOf(fitted.vis.first) : ''} data-main-end={fitted?.vis.last != null ? colOf(fitted.vis.last) : ''}
@@ -980,7 +1059,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
       <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} title={tip}
-        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
+        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowName(s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
           {manual && <span className="fprun-lock" data-testid="fprun-lock" title={Ltip('value_manual')}> 🔒</span>}
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
       <canvas ref={ref} style={{ touchAction: 'none' }} /* (the pointer's look: useChartNav on the row) */

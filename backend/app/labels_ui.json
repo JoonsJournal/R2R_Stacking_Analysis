@@ -104,5 +104,8 @@
   "rtmode_Ky": {"ko": "사다리꼴 Y", "en": "Trapezoid Y", "short": "사다리꼴 Y", "tip": "롤 경향의 모드 (bar 형상의 성분)"},
   "rtmode_Ax": {"ko": "가로 밀림", "en": "Shear A", "short": "가로 밀림", "tip": "롤 경향의 모드 (bar 형상의 성분)"},
   "rtmode_By": {"ko": "세로 밀림", "en": "Shear B", "short": "세로 밀림", "tip": "롤 경향의 모드 (bar 형상의 성분)"},
-  "tab_rolltrend": {"ko": "롤 경향", "en": "Roll trend", "short": "Roll trend", "tip": "bar 가 가로축 — bar 마다 성장 기울기·시작값, 추세선과 변화점 (RC6_MULTIWINDOW 3장)"}
+  "tab_rolltrend": {"ko": "롤 경향", "en": "Roll trend", "short": "Roll trend", "tip": "bar 가 가로축 — bar 마다 성장 기울기·시작값, 추세선과 변화점 (RC6_MULTIWINDOW 3장)"},
+  "menu_rt_only": {"ko": "이 구간만 분석", "en": "Analyse this range only", "short": "Only", "tip": "롤 경향 분석을 고른 bar 들만으로 — 모든 창에 함께"},
+  "menu_rt_drop": {"ko": "이 구간 빼고 분석", "en": "Analyse without this range", "short": "Without", "tip": "고른 bar 들을 빼고 롤 경향을 다시 분석 — 모든 창에 함께"},
+  "rt_out_mode": {"ko": "이상 bar", "en": "Outlier bars", "short": "Outliers", "tip": "포함 = 그대로 분석 · 제외 = 빼고 다시 분석 · 이상만 = 이상 bar 만 보기 (모든 창)"}
 }

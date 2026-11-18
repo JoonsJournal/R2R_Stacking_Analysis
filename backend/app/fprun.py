@@ -68,11 +68,17 @@ def _layers_filter(spec: str | None, z: np.ndarray) -> np.ndarray:
 
 
 def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers: str | None, ma: int,
-           max_points: int, x0: int | None, x1: int | None, key: str, limits: bool = False, ma_by: str = "layers") -> dict:
+           max_points: int, x0: int | None, x1: int | None, key: str, limits: bool = False, ma_by: str = "layers",
+           rows: str = "cams", part: str = "all") -> dict:
     """The run thinned to max_points columns over the window x0-x1. The joined columns are made once per choice
-    (dataset cache) — a zoom or another screen width only cuts them again."""
+    (dataset cache) — a zoom or another screen width only cuts them again. RC6 4-2: rows = cams | modes (the eight
+    mode rows of the roll-trend analyzer), part = all | repeat | flow (design 9.1)."""
     a = store.memo(("fp-run", eq, product, tuple(rolls), value, ng, layers, ma, ma_by),
                    lambda: _assemble(eq, product, rolls, value, ng, layers, ma, key, ma_by))
+    if rows != "cams" or part != "all":
+        base = a
+        a = store.memo(("fp-run-derived", eq, product, tuple(rolls), value, ng, layers, ma, ma_by, rows, part),
+                       lambda: {**base, "series": _derive(base, rows, part, ma, ma_by)})
     lim = store.memo(("fp-run-limits", eq, product, tuple(b["uid"] for b in a["bars"])),
                      lambda: _limits([b["uid"] for b in a["bars"]], key)) if limits else None
     total = a["x"]
@@ -115,10 +121,79 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
             warnings.simplefilter("ignore", RuntimeWarning)
             g = np.nanmax(gg, 1)
     bars = [{**b, "limits": lim.get(b["uid"])} for b in a["bars"]] if lim is not None else a["bars"]
-    return {"equip_id": eq, "product": product, "rolls": rolls, "value": value, "ng": ng, "layers": layers, "ma": ma,
+    return {"equip_id": eq, "product": product, "rolls": rolls, "value": value, "ng": ng, "layers": layers, "ma": ma, "rows": rows, "part": part,
             "x": total, "window": [lo, hi], "step": step, "bars": bars, "hidden_ng": a["hidden_ng"], "missing_range": a["missing"],
             "series": out_series, "components": comps,
             "layer_of": {"bar": cb, "layer": cl, "odd": co, "grade": [None if not np.isfinite(x) else int(x) for x in g], "corrected": cc}}
+
+
+# RC6 4-2 the mode rows (as the roll-trend tab, rolltrend/modes.py): per row the weights of the four corner cameras' DX
+# (u) and DY (v) — Tx = mean u, Sx = mean ξ·u, Ax = mean η·u, Kx = mean ξη·u …; rot = By − Ax, shear = Ax + By
+MODE_ROWS = ("Tx", "Ty", "Sx", "Sy", "rot", "shear", "Kx", "Ky")
+
+
+def _mode_weights(xi: np.ndarray, eta: np.ndarray) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    z = np.zeros(4)
+    ax, by = (eta / 4, z), (z, xi / 4)
+    return {"Tx": (np.full(4, 0.25), z), "Ty": (z, np.full(4, 0.25)), "Sx": (xi / 4, z), "Sy": (z, eta / 4),
+            "rot": (-ax[0], by[1]), "shear": (ax[0], by[1]), "Kx": (xi * eta / 4, z), "Ky": (z, xi * eta / 4)}
+
+
+def _derive(a: dict, rows: str, part: str, ma: int, ma_by: str) -> list[dict]:
+    """The run's rows as modes and / or only their repeat part R(k) (the median over the bars of the Datum-relative value
+    at each layer number — the same in every bar) or their flow (the value minus R(k): the sawtooth taken out).
+    Full columns, before any thinning; the moving average made again per bar and parity."""
+    series = a["series"]
+    cb, cl, co = (np.asarray(a[k]) for k in ("cols_bar", "cols_layer", "cols_odd"))
+    co = co.astype(bool)
+    nbar = len(a["bars"])
+    if rows == "modes":
+        sign = a.get("corner_sign", {})
+        by_ch = {(s0["cam"], s0["axis"]): s0 for s0 in series}
+        chans = [ch for ch in sign if (ch, "x") in by_ch and (ch, "y") in by_ch][:4]
+        if len(chans) < 4:
+            return []  # (no four corner cameras: no mode rows — the screen says so)
+        xi, eta = np.array([sign[ch][0] for ch in chans]), np.array([sign[ch][1] for ch in chans])
+        U, V = [by_ch[(ch, "x")] for ch in chans], [by_ch[(ch, "y")] for ch in chans]
+
+        def comb(get, wu, wv):
+            return sum(wu[i] * get(U[i]) + wv[i] * get(V[i]) for i in range(4))
+
+        def per_bar(key: str, field: str, wu, wv) -> list:
+            out = []
+            for b in range(nbar):
+                vals = [(w, next((e[field] for e in s0[key] if e["bar"] == b), None)) for w, s0 in zip(list(wu) + list(wv), U + V, strict=True) if w]
+                out.append(None if any(x is None for _, x in vals) else float(sum(w * x for w, x in vals)))
+            return out
+        new = []
+        for m, (wu, wv) in _mode_weights(xi, eta).items():
+            do, de, sl = per_bar("datum", "odd", wu, wv), per_bar("datum", "even", wu, wv), per_bar("slope", "slope_um_per_100", wu, wv)
+            new.append({"cam": m, "axis": "m", "v": comb(lambda s0: s0["v"], wu, wv), "m": comb(lambda s0: s0["m"], wu, wv),
+                        "datum": [{"bar": b, "odd": do[b], "even": de[b], "sd": None} for b in range(nbar)],
+                        "slope": [{"bar": b, "slope_um_per_100": sl[b], "sd": None} for b in range(nbar)]})
+        series = new
+    if part == "all":
+        return series
+    out = []
+    for s0 in series:
+        v = np.asarray(s0["v"], float)
+        dcol = np.full(len(v), np.nan)
+        for e in s0["datum"]:
+            idx = cb == e["bar"]
+            dcol[idx] = np.where(co[idx], np.nan if e["odd"] is None else e["odd"], np.nan if e["even"] is None else e["even"])
+        rel = v - dcol
+        fin = np.isfinite(rel)
+        R = pd.Series(rel[fin]).groupby(cl[fin]).median()  # R(k): the same layer number in every bar
+        rk = R.reindex(cl).to_numpy(float)
+        nv = rk if part == "repeat" else v - rk
+        nm = np.full(len(v), np.nan)
+        for b in range(nbar):
+            idx = np.flatnonzero(cb == b)
+            if len(idx):
+                nm[idx] = _ma(nv[idx], co[idx], ma, ma_by)
+        dat = [{"bar": e["bar"], "odd": 0.0, "even": 0.0, "sd": None} for e in s0["datum"]] if part == "repeat" else s0["datum"]
+        out.append({**s0, "v": nv, "m": nm, "datum": dat, "slope": [{"bar": e["bar"], "slope_um_per_100": None, "sd": None} for e in s0["slope"]]})
+    return out
 
 
 def _grades(lay: dict, n: int) -> np.ndarray:
@@ -174,6 +249,7 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
     spread: dict[tuple[str, str], list] = {}
     hidden_ng, prev_end, pos, missing = 0, None, 0, 0
     cams_seen: list[str] = []
+    corner_sign: dict[str, list[float]] = {}  # RC6 4-2: the corner cameras' (ξ, η) for the mode rows
     for r in bf.itertuples():
         st, en = pd.to_datetime(r.start_time), pd.to_datetime(r.end_time)
         gap = (st - prev_end).total_seconds() / 60 if prev_end is not None and pd.notna(st) and pd.notna(prev_end) else None
@@ -187,6 +263,10 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
             continue
         z = np.asarray(c["layer_idx"])
         odd = np.asarray(c["odd"], dtype=bool)
+        for i, ch in enumerate(c["channels"]):
+            if ch not in corner_sign and c.get("corner") and c["corner"][i] in ("TL", "BL", "TR", "BR") and c.get("design_xy"):
+                xy = c["design_xy"][i]
+                corner_sign[ch] = [float(np.sign(xy[0])), float(np.sign(xy[1]))]
         keep = _layers_filter(layers, z)
         if not keep.any():
             missing += 1
@@ -250,7 +330,7 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
                "datum": datum.get((ch, ax), []), "slope": slope.get((ch, ax), [])} for (ch, ax) in sorted(vals, key=lambda k: (num(k[0]), k[1]))]
     return {"x": pos, "bars": bars, "hidden_ng": hidden_ng, "missing": missing, "series": series,
             "cols_bar": cols_bar, "cols_layer": cols_layer, "cols_odd": cols_odd, "cols_corr": cols_corr,
-            "cols_grade": np.concatenate(cols_grade) if cols_grade else np.zeros(0),
+            "cols_grade": np.concatenate(cols_grade) if cols_grade else np.zeros(0), "corner_sign": corner_sign,
             "components": [{"key": k, "name": nm, "v": np.concatenate(comp[k]) if comp[k] else np.zeros(0),
                             "m": np.concatenate(comp_ma[k]) if comp_ma[k] else np.zeros(0)} for k, nm in COMPONENTS]}
 

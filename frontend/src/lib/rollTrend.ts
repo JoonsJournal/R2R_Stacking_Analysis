@@ -1,0 +1,39 @@
+// RC6 4-3 the roll-trend analysis under the shared condition (store rtCond, every window — lib/link 보기): outlier bars in /
+// out / only, "이 구간만 분석" (only these bars) and "이 구간 빼고 분석" (without these). The plain answer names the outlier
+// bars; when the condition leaves bars out, the analysis is asked again with them (GET roll-trend?exclude=…; the server
+// keeps each condition, ETag 304 for a second window). The roll-trend tab, the FP run chart's rows and the diagnosis use it.
+import { useMemo } from 'react';
+import { api, type RollTrend } from '../api';
+import { useAsync } from '../hooks';
+import { type RtCond, useUI } from '../store';
+
+export function excludeOf(base: RollTrend | null, c: RtCond): string[] {
+  if (!base) return [];
+  const all = base.rolls.flatMap((r) => r.series?.uids ?? []);
+  const out = c.out === 'out' ? base.rolls.flatMap((r) => (r.outlier_bars ?? []).map((o) => o.uid)) : [];
+  const shown = c.only?.filter((u) => all.includes(u)); // (bars of rolls no longer shown: ignored — never "leave out every bar")
+  const keep = shown?.length ? new Set(shown) : null;
+  return [...new Set([...out, ...c.drop, ...(keep ? all.filter((u) => !keep.has(u)) : [])])].filter((u) => all.includes(u)).sort();
+}
+
+export function useRollTrend(eq: string, product: string | null, rolls: string[], on = true) {
+  const cond = useUI((s) => s.rtCond);
+  const [base, err, , retry] = useAsync(() => (on && rolls.length ? api.rollTrend(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(','), on]);
+  const exclude = useMemo(() => excludeOf(base, cond), [base, cond]);
+  const [cut, err2] = useAsync(() => (base && exclude.length ? api.rollTrend(eq, { product, rolls, exclude }) : Promise.resolve(null)), [base, exclude.join(',')]);
+  const d = exclude.length ? cut : base;
+  const outliers = useMemo(() => new Set((base?.rolls ?? []).flatMap((r) => (r.outlier_bars ?? []).map((o) => o.uid))), [base]);
+  return { d, base, err: err ?? err2, retry, cond, exclude, outliers, waiting: !!exclude.length && !cut };
+}
+
+export const setRtCond = (c: Partial<RtCond>) => useUI.getState().set({ rtCond: { ...useUI.getState().rtCond, ...c } });
+
+/** The condition in words for the state lines ("" when the analysis takes every bar as it is). */
+export function condText(c: RtCond, lab: (u: string) => string, nOut: number): string {
+  const p: string[] = [];
+  if (c.only?.length) p.push(`${lab(c.only[0])} ~ ${lab(c.only[c.only.length - 1])} 만`);
+  if (c.drop.length) p.push(c.drop.length === 1 ? `${lab(c.drop[0])} 뺌` : `${lab(c.drop[0])} ~ ${lab(c.drop[c.drop.length - 1])} 뺌 (${c.drop.length}개)`);
+  if (c.out === 'out') p.push(`이상 bar ${nOut}개 뺌`);
+  if (c.out === 'only') p.push('이상 bar 만 보기');
+  return p.join(' · ');
+}

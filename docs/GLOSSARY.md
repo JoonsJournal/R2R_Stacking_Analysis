@@ -263,6 +263,9 @@
 | `rtmode_Ax` | **가로 밀림 (Shear A)** | 가로 밀림 | 롤 경향의 모드 (bar 형상의 성분) |
 | `rtmode_By` | **세로 밀림 (Shear B)** | 세로 밀림 | 롤 경향의 모드 (bar 형상의 성분) |
 | `tab_rolltrend` | **롤 경향 (Roll trend)** | Roll trend | bar 가 가로축 — bar 마다 성장 기울기·시작값, 추세선과 변화점 (RC6_MULTIWINDOW 3장) |
+| `menu_rt_only` | **이 구간만 분석 (Analyse this range only)** | Only | 롤 경향 분석을 고른 bar 들만으로 — 모든 창에 함께 |
+| `menu_rt_drop` | **이 구간 빼고 분석 (Analyse without this range)** | Without | 고른 bar 들을 빼고 롤 경향을 다시 분석 — 모든 창에 함께 |
+| `rt_out_mode` | **이상 bar (Outlier bars)** | Outliers | 포함 = 그대로 분석 · 제외 = 빼고 다시 분석 · 이상만 = 이상 bar 만 보기 (모든 창) |
 
 ## 카메라와 데이터 상태
 

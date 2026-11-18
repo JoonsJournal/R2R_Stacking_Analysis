@@ -6,11 +6,10 @@
 // the parity difference, the type band and the outlier row. Click = that bar, drag = a bar range (the state line),
 // double click = ④, the zoom key + wheel = the shared zoom. GET /equipments/{eq}/roll-trend.
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { api, type RollTrendRoll, type RtLine, type RtRow } from '../../api';
+import { type RollTrendRoll, type RtLine, type RtRow } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { LoadState } from '../../components/LoadState';
 import { PositionLine } from '../../components/PositionLine';
-import { useAsync } from '../../hooks';
 import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { barHref, fmt } from '../../lib/format';
 import { keyName } from '../../lib/interaction';
@@ -20,6 +19,7 @@ import { useAppNav } from '../../lib/nav';
 import { LAYER, NONE_COLOR, WARNING_RED } from '../../lib/palette';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { useSessionState } from '../../lib/viewState';
+import { condText, setRtCond, useRollTrend } from '../../lib/rollTrend';
 
 const MODE_ROWS = ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky'];
 const ROW_H = 46;
@@ -40,7 +40,9 @@ function flat(rolls: RollTrendRoll[]) {
 export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void;
 }) {
-  const [d, err, , retry] = useAsync(() => (rolls.length ? api.rollTrend(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]);
+  const { d, err, retry, cond, outliers } = useRollTrend(eq, product, rolls);
+  const nav = useAppNav();
+  const onlyOut = cond.out === 'only';
   const { axis, box } = useRollAxis(eq, product, rolls);
   const [view, setView] = useSessionState<'modes' | 'cams'>('roll', 'rt.view', 'modes');
   const [value, setValue] = useSessionState<Value>('roll', 'rt.value', 'g');
@@ -53,7 +55,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   const rowOf = (ro: RollTrendRoll, k: string): RtRow | undefined => (view === 'modes' ? ro.series?.rows[k] : ro.series?.cams[k]);
   const pts = (k: string, key: 'g' | 'd'): Pt[] => bars.map((b) => {
     const s = d.rolls[b.r].series!, row = rowOf(d.rolls[b.r], k);
-    return { uid: b.uid, v: row?.[key][b.i] ?? null, se: key === 'g' ? row?.se[b.i] ?? null : null, used: s.used[b.i] };
+    return { uid: b.uid, v: onlyOut && !outliers.has(b.uid) ? null : row?.[key][b.i] ?? null, se: key === 'g' ? row?.se[b.i] ?? null : null, used: s.used[b.i] };
   });
   const lines = (k: string, key: 'g' | 'd'): { ln: Ln[]; cp: Cp[] } => {
     const ln: Ln[] = [], cp: Cp[] = [];
@@ -67,7 +69,8 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   };
   const name = (k: string) => (view === 'modes' ? Lko(`rtmode_${k}`) : k);
   const lab = (u: string) => bars.find((b) => b.uid === u)?.label ?? u;
-  const misc = (key: 'rho' | 'jitter' | 'parity'): Pt[] => bars.map((b) => ({ uid: b.uid, v: d.rolls[b.r].series![key][b.i] ?? null, se: null, used: d.rolls[b.r].series!.used[b.i] }));
+  const spanUids = (s: [string, string]) => { const a = bars.findIndex((b) => b.uid === s[0]), e = bars.findIndex((b) => b.uid === s[1]); return a < 0 || e < 0 ? [] : bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
+  const misc = (key: 'rho' | 'jitter' | 'parity'): Pt[] => bars.map((b) => ({ uid: b.uid, v: onlyOut && !outliers.has(b.uid) ? null : d.rolls[b.r].series![key][b.i] ?? null, se: null, used: d.rolls[b.r].series!.used[b.i] }));
   const found = d.rolls.flatMap((ro) => ro.findings.filter((f) => f.show).map((f) => ({ ...f, roll: ro.roll })));
   return (
     <div className="roll-trend" data-testid="roll-trend" data-bars={bars.length} data-view={view} data-value={value} ref={box}>
@@ -75,7 +78,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
       <div className="small chain-conclusion" data-testid="rt-found">  {/* (4-5 makes this the 진단 줄; here what was found, per roll) */}
         {d.rolls.map((ro) => (
           <span key={ro.roll} style={{ marginRight: 10 }} data-testid="rt-found-roll">
-            <b>{ro.roll}</b>: {!ro.enough ? `판정 못 함 — ${ro.why ?? ''}` : ro.findings.some((f) => f.show)
+            <b>{ro.roll}</b>: {ro.series && !ro.series.used.some(Boolean) ? ' 분석 조건 밖 — 이 롤의 bar 는 모두 뺌' : !ro.enough ? `판정 못 함 — ${ro.why ?? ''}` : ro.findings.some((f) => f.show)
               ? ro.findings.filter((f) => f.show).map((f) => <span key={f.id} className="chip" title={L(`case_${f.id}`)} data-testid={`rt-case-${f.id}`} style={{ marginLeft: 4 }}>{f.id} {Lko(`case_${f.id}`)}</span>)
               : ro.none ? ' 경향 없음' : ' 섞임 — 유형 없음'}
           </span>))}
@@ -89,6 +92,10 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
           {([['g', '성장 기울기'], ['d', '시작값'], ['both', '둘 다']] as [Value, string][]).map(([k, l]) => (
             <button key={k} type="button" className={value === k ? 'on' : ''} data-testid={`rt-value-${k}`} onClick={() => setValue(k)}>{l}</button>))}
         </span>
+        <span className="seg" role="group" aria-label="이상 bar" title="이상 bar: 포함 = 그대로 분석 · 제외 = 빼고 다시 분석(모든 창) · 이상만 = 이상 bar 만 보기">
+          {([['in', '이상 bar 포함'], ['out', '제외'], ['only', '이상만']] as const).map(([k, l]) => (
+            <button key={k} type="button" className={cond.out === k ? 'on' : ''} data-testid={`rt-out-${k}`} onClick={() => setRtCond({ out: k })}>{l}</button>))}
+        </span>
         <details className="menu-details" data-testid="rt-show">
           <summary className="btn sm">표시 ▾</summary>
           <div className="menu-pop">
@@ -100,7 +107,12 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
       </div>
       <div className="row small chart-sel" style={{ minHeight: 30 }} data-testid="rt-state">  {/* the state line (no balloon); its room kept */}
         {span && (<span className="row" style={{ gap: 6 }} data-testid="rt-span">선택: <b>{lab(span[0])} ~ {lab(span[1])}</b>
+          <button type="button" className="btn sm" data-testid="rt-span-only" onClick={() => { setRtCond({ only: spanUids(span), drop: [] }); setSpan(null); }}>이 구간만 분석</button>
+          <button type="button" className="btn sm" data-testid="rt-span-drop" onClick={() => { setRtCond({ drop: [...new Set([...cond.drop, ...spanUids(span)])] }); setSpan(null); }}>이 구간 빼고 분석</button>
+          <button type="button" className="btn sm" data-testid="rt-span-bar" onClick={() => nav(barHref(span[0]))}>Bar 보기에서 열기</button>
           <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setSpan(null)}>해제</button></span>)}
+        {condText(cond, lab, outliers.size) && <span className="chip accent row" style={{ gap: 4 }} data-testid="rt-cond">분석 조건: {condText(cond, lab, outliers.size)}
+          <button type="button" className="btn sm" data-testid="rt-cond-reset" onClick={() => setRtCond({ out: 'in', only: null, drop: [] })}>모든 bar 로</button></span>}
       </div>
       <div className="small panel-title">
         {value === 'd' ? '시작값 (µm, 롤 중앙값 기준)' : value === 'g' ? '성장 기울기 (µm/100층)' : '성장 기울기 (µm/100층, 진한 점) · 시작값 (µm, 옅은 점)'} — bar 순서, 점 = bar 하나, 막대 = ±2 오차</div>

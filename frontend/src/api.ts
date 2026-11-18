@@ -507,7 +507,8 @@ export interface CamLead {
   cams: { cam: string; lead: number; lead_share: number | null; events: number; event_share: number | null }[]; top: string | null;
 }
 export interface FpRunSeries {
-  cam: string; axis: 'x' | 'y'; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[];
+  /** axis 'm': a mode row (RC6 4-2 — cam = Tx · Ty · Sx · Sy · rot · shear · Kx · Ky) */
+  cam: string; axis: 'x' | 'y' | 'm'; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[];
   /** RC6 4.8: a thinned answer's columns per parity (min · max · moving average of the odd / the even layers only) */
   lo_odd?: (number | null)[]; hi_odd?: (number | null)[]; ma_odd?: (number | null)[]; lo_even?: (number | null)[]; hi_even?: (number | null)[]; ma_even?: (number | null)[];
   datum: { bar: number; odd: number | null; even: number | null; sd: number | null }[];
@@ -701,8 +702,10 @@ export const api = {
     `/bars/u/${encodeURIComponent(uid)}/overlap`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
   results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
-  fpRun: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; ma_by?: 'layers' | 'parity'; max_points: number; x0?: number | null; x1?: number | null; limits?: boolean }) =>
-    get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, ma_by: p.ma_by && p.ma_by !== 'layers' ? p.ma_by : null, max_points: p.max_points, x0: p.x0, x1: p.x1, limits: p.limits ? 1 : null })}`),
+  fpRun: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; ma_by?: 'layers' | 'parity'; max_points: number; x0?: number | null; x1?: number | null; limits?: boolean;
+    rows?: 'cams' | 'modes'; part?: 'all' | 'repeat' | 'flow' }) =>  // (RC6 4-2: the mode rows · the repeat / flow part)
+    get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, ma_by: p.ma_by && p.ma_by !== 'layers' ? p.ma_by : null, max_points: p.max_points, x0: p.x0, x1: p.x1, limits: p.limits ? 1 : null,
+      rows: p.rows && p.rows !== 'cams' ? p.rows : null, part: p.part && p.part !== 'all' ? p.part : null })}`),
   /** RC6 MULTIWINDOW 2.3: the chosen rolls' bars' results in one small table (the 위치 정보 줄). */
   barResults: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<BarResults>(`/equipments/${encodeURIComponent(eq)}/bar-results${q({ product: p.product, rolls: p.rolls.join(',') })}`),

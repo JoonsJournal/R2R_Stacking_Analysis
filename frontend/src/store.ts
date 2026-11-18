@@ -9,6 +9,10 @@ import { stored } from './lib/browserStore';
 import type { CamMode } from './lib/cameraLines';
 import { type Az, PRESET_AZ } from './lib/viewAngle';
 
+/** RC6 4-3 the roll-trend analysis condition: outlier bars in (as they are) · out (left out of the analysis) · only (the
+ *  screens show the outlier bars alone — the analysis keeps them); `only` = the bars of "이 구간만 분석" (null = all),
+ *  `drop` = the bars of "이 구간 빼고 분석". Shared by every window (the view layer). */
+export interface RtCond { out: 'in' | 'out' | 'only'; only: string[] | null; drop: string[] }
 export type { RefKind };
 /** A chosen trend segment and the layer display it replaced (restored when it is let go). */
 export interface SelSeg { metric: string; k0: number; k1: number; prev: { sectionMode: SectionMode; layerRange: [number, number] } }
@@ -94,6 +98,7 @@ interface UIState {
   equipOrder: { dataset: string | null; list: string[] } | null; // ②'s equipment order (search · sort) for ③ ◀ ▶
   rollAxisMode: 'layers' | 'equal'; // RC5 4 ③ analysis tabs: a bar's width ∝ its layers | the same (this browser)
   rollZoom: [number, number] | null; // RC5 4 the bars shown (axis units, bar i = [i, i+1)), shared by the tabs
+  rtCond: RtCond; // RC6 4-3 the roll-trend analyzer's condition (outlier bars · a part of the roll) — every window (lib/link 보기)
   fprunPlace: 'dock' | 'float' | 'detach'; // RC5 2.6 ③ FP 연속 차트: the analysis tab · a floating window · its own browser window (this browser)
   chartPlace: Partial<Record<'layers' | 'chain' | 'datum' | 'trend', 'dock' | 'float' | 'detach'>>; // RC6 MULTIWINDOW 1: the other ③ charts likewise (lib/chartWindow, this browser)
   fprunCtx: { eq: string; product: string | null; rolls: string[]; sel: string | null; dataset: string | null } | null; // what ③ shows (the windows follow)
@@ -178,6 +183,7 @@ export const useUI = create<UIState>((set) => ({
   rollPick: null,
   equipOrder: null,
   rollAxisMode: stored('ui.rollAxisMode') === 'equal' ? 'equal' : 'layers',
+  rtCond: { out: 'in', only: null, drop: [] },
   rollZoom: null,
   fprunPlace: (['float', 'detach'].includes(stored('ui.fprunPlace') ?? '') ? stored('ui.fprunPlace') : 'dock') as 'dock' | 'float' | 'detach',
   chartPlace: (() => { try { return JSON.parse(stored('ui.chartPlace') ?? '{}'); } catch { return {}; } })(),

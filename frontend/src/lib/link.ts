@@ -60,7 +60,7 @@ export function setPlayhead(play: { uid: string; layer: number } | null): void {
 }
 
 // ---- 보기 --------------------------------------------------------------------------------------------------------------
-const VIEW_KEYS = ['parity', 'rollZoom', 'rollAxisMode'] as const;
+const VIEW_KEYS = ['parity', 'rollZoom', 'rollAxisMode', 'rtCond'] as const; // (rtCond: RC6 4-3 the analysis condition)
 type ViewKey = typeof VIEW_KEYS[number];
 const PIN_KEYS: ReadonlySet<ViewKey> = new Set(['rollZoom']); // 📌: the zoom stays (the rolls: fprunCtx, mainLink)
 let applying = false;

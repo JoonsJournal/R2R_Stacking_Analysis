@@ -37,3 +37,46 @@ test('roll-trend tab: rows on the common bar axis, views, values, pick, range, �
   await expect(page).toHaveURL(/\/bar\//);
   expect(problems).toEqual([]);
 });
+
+test('FP run chart (RC6 4-2): [모드별] rows, [반복 | 흐름], the analyzer rows under the grade band', async ({ page }) => {
+  const problems = watch(page);
+  await page.addInitScript(() => { try { localStorage.setItem('r2r.roll.tab', 'fprun'); } catch { /* none */ } });
+  await page.goto('/roll/E2E');
+  const fp = page.getByTestId('fprun');
+  await expect(fp).toBeVisible({ timeout: 30000 });
+  await page.getByTestId('fprun-rows-modes').click();
+  await expect(page.getByTestId('fprun-modes-note')).toBeVisible();
+  await expect(fp.locator('b', { hasText: /^이동 MD$/ }).first()).toBeVisible();
+  await page.getByTestId('fprun-part-repeat').click();
+  await expect(page.getByTestId('fprun-part-repeat')).toHaveClass(/on/);
+  await page.getByTestId('fprun-rows-cams').click();
+  await page.getByTestId('fprun-part-all').click();
+  await expect(page.getByTestId('fprun-rt-cell').first()).toBeVisible();
+  const bar = page.getByTestId('fprun-rt-bar').nth(1);
+  const uid = await bar.getAttribute('data-uid');
+  await bar.click();
+  await expect(page).toHaveURL(new RegExp(`sel=${encodeURIComponent(uid!).replace(/[|%]/g, '.')}`));
+  expect(problems).toEqual([]);
+});
+
+test('analysis condition (RC6 4-3): a range only · without, outlier bars out — the same on the FP run chart, back to all bars', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto('/roll/E2E?tab=trend');
+  const rt = page.getByTestId('roll-trend');
+  await expect(rt).toBeVisible({ timeout: 30000 });
+  const n = Number(await rt.getAttribute('data-bars'));
+  const rb = (await rt.getByTestId('rt-row-Tx').boundingBox())!;
+  const c0 = (await rt.getByTestId('rt-cell').nth(0).boundingBox())!, c1 = (await rt.getByTestId('rt-cell').nth(Math.min(n - 1, 2)).boundingBox())!;
+  await page.mouse.move(c0.x + 2, rb.y + 20); await page.mouse.down(); await page.mouse.move(c1.x + c1.width - 2, rb.y + 20, { steps: 6 }); await page.mouse.up();
+  await rt.getByTestId('rt-span-drop').click();
+  await expect(rt.getByTestId('rt-cond')).toContainText('뺌');
+  await expect(rt.getByTestId('rt-row-Tx').locator('[data-testid=rt-pt][data-out]')).toHaveCount(Math.min(n, 3));
+  await rt.getByTestId('rt-out-out').click();
+  await expect(rt.getByTestId('rt-cond')).toContainText('이상 bar');
+  // the FP run chart (same window, another tab) shows the same condition
+  await page.getByTestId('tab-fprun').click();
+  await expect(page.getByTestId('fprun-rt-cond')).toContainText('뺌');
+  await page.getByTestId('fprun-rt-cond').getByRole('button', { name: '모든 bar 로' }).click();
+  await expect(page.getByTestId('fprun-rt-cond')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
