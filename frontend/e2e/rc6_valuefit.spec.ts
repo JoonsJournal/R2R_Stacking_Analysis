@@ -51,7 +51,7 @@ test('V1 · V2 · V3 · V9 · V7 · V10: the value axis is 80 % of the shown val
   await check(page, 'V2 홀수층');
   await page.getByTestId('fprun').getByRole('button', { name: '짝수층', exact: true }).click();
   await check(page, 'V3 짝수층');
-  await page.getByTestId('fprun').getByRole('button', { name: '전체', exact: true }).click();
+  await page.getByTestId('fprun-parity').getByRole('button', { name: '전체', exact: true }).click(); // (the parity's — 4-2 added [전체 | 반복 | 흐름])
   await page.getByTestId('fprun').getByRole('button', { name: 'Datum 상대값', exact: true }).click();
   await check(page, 'V9 값 종류');
   await page.getByTestId('fprun-ng').uncheck();

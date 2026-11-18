@@ -98,6 +98,8 @@ interface UIState {
   equipOrder: { dataset: string | null; list: string[] } | null; // ②'s equipment order (search · sort) for ③ ◀ ▶
   rollAxisMode: 'layers' | 'equal'; // RC5 4 ③ analysis tabs: a bar's width ∝ its layers | the same (this browser)
   rollZoom: [number, number] | null; // RC5 4 the bars shown (axis units, bar i = [i, i+1)), shared by the tabs
+  rtFocus: { bars: string[]; label: string } | null; // RC6 4-6 the diagnosis item stressed (every window — lib/link 보기)
+  diagOpen: boolean; // RC6 4-6 the diagnosis panel open (this window)
   rtCond: RtCond; // RC6 4-3 the roll-trend analyzer's condition (outlier bars · a part of the roll) — every window (lib/link 보기)
   fprunPlace: 'dock' | 'float' | 'detach'; // RC5 2.6 ③ FP 연속 차트: the analysis tab · a floating window · its own browser window (this browser)
   chartPlace: Partial<Record<'layers' | 'chain' | 'datum' | 'trend', 'dock' | 'float' | 'detach'>>; // RC6 MULTIWINDOW 1: the other ③ charts likewise (lib/chartWindow, this browser)
@@ -184,6 +186,8 @@ export const useUI = create<UIState>((set) => ({
   equipOrder: null,
   rollAxisMode: stored('ui.rollAxisMode') === 'equal' ? 'equal' : 'layers',
   rtCond: { out: 'in', only: null, drop: [] },
+  rtFocus: null,
+  diagOpen: false,
   rollZoom: null,
   fprunPlace: (['float', 'detach'].includes(stored('ui.fprunPlace') ?? '') ? stored('ui.fprunPlace') : 'dock') as 'dock' | 'float' | 'detach',
   chartPlace: (() => { try { return JSON.parse(stored('ui.chartPlace') ?? '{}'); } catch { return {}; } })(),

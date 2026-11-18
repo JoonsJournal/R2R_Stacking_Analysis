@@ -525,3 +525,20 @@ a.btn { display: inline-flex; align-items: center; }
 .ctx-key { color: var(--muted); }
 .ctx-line { height: 1px; background: var(--border); margin: 3px 0; }
 .ctx-range { display: flex; gap: 6px; align-items: center; padding: 6px 10px; }
+
+/* RC6 4-5 · 4-6 the diagnosis line and panel */
+.diag-line { padding: 2px 0 4px; height: 30px; box-sizing: border-box; flex-wrap: nowrap !important; overflow: hidden; } /* one line, fixed: the charts never move when it arrives */
+.diag-line .chip { max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; }
+.lower-body { display: flex; gap: 8px; align-items: flex-start; }
+.lower-main { flex: 1; min-width: 0; }
+.diag-panel { width: 360px; flex: 0 0 360px; max-height: 80vh; overflow: auto; border-left: 1px solid var(--border); padding: 4px 8px; font-size: 12px; background: var(--panel); }
+.diag-panel h4 { margin: 10px 0 4px; font-size: 12px; }
+.diag-panel p { margin: 2px 0; }
+.diag-panel ul, .diag-panel ol { margin: 2px 0; padding-left: 18px; }
+.diag-ev.oppose { color: #9B2C2C; } .diag-ev.unknown { color: var(--muted, #8A93A0); } .diag-ev.support { color: #22543D; }
+.diag-ev .link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline dotted; cursor: pointer; text-align: left; font: inherit; }
+.diag-bar { display: inline-block; width: 80px; height: 8px; border: 1px solid var(--border); background: linear-gradient(90deg, #5B6470 var(--w), transparent var(--w)); }
+.diag-bar.hatched { background: repeating-linear-gradient(45deg, #C8CDD3 0 3px, transparent 3px 6px); }
+.diag-cand summary { cursor: pointer; }
+.diag-table { border-collapse: collapse; width: 100%; } .diag-table th, .diag-table td { border-top: 1px solid var(--border); padding: 2px 3px; vertical-align: top; text-align: left; }
+.diag-factor { border-top: 1px solid var(--border); padding: 3px 0; }

@@ -26,6 +26,14 @@ export function useRollTrend(eq: string, product: string | null, rolls: string[]
   return { d, base, err: err ?? err2, retry, cond, exclude, outliers, waiting: !!exclude.length && !cut };
 }
 
+/** The diagnosis (4-5) under the same condition as the roll-trend tab and the run chart (one exclude list). */
+export function useDiagnosis(eq: string, product: string | null, rolls: string[], on = true) {
+  const t = useRollTrend(eq, product, rolls, on);
+  const [diag, err] = useAsync(() => (on && rolls.length && t.base ? api.rollDiagnosis(eq, { product, rolls, exclude: t.exclude }) : Promise.resolve(null)),
+    [eq, product, rolls.join(','), on, !!t.base, t.exclude.join(',')]);
+  return { ...t, diag, diagErr: err };
+}
+
 export const setRtCond = (c: Partial<RtCond>) => useUI.getState().set({ rtCond: { ...useUI.getState().rtCond, ...c } });
 
 /** The condition in words for the state lines ("" when the analysis takes every bar as it is). */

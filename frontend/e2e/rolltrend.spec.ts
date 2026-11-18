@@ -80,3 +80,21 @@ test('analysis condition (RC6 4-3): a range only · without, outlier bars out �
   await expect(page.getByTestId('fprun-rt-cond')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('diagnosis (RC6 4-5 · 4-6): the line on the tab and the run chart, the panel ① ~ ⑦, a chip stressing its bars, no "원인은"', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto('/roll/E2E?tab=trend');
+  const line = page.getByTestId('rt-diag');
+  await expect(line.getByTestId('rt-diag-verdict')).toBeVisible({ timeout: 30000 });
+  await line.getByTestId('rt-diag-open').click();
+  const panel = page.getByTestId('diag-panel');
+  for (const k of ['diag-head', 'diag-impact', 'diag-evidence', 'diag-cands', 'diag-factors', 'diag-requests', 'diag-trust']) await expect(panel.getByTestId(k)).toBeVisible();
+  await expect(panel.getByTestId('diag-trust')).toContainText('가를 수 없음');
+  await expect(panel).not.toContainText('원인은');
+  await line.getByTestId('rt-diag-inside').click();
+  await expect(line.getByTestId('rt-diag-inside')).toHaveClass(/accent/);
+  await page.getByTestId('tab-fprun').click();
+  await expect(page.getByTestId('fprun-diag-inside')).toHaveClass(/accent/); // (the stressed item: every chart, every window)
+  await expect(page.getByTestId('diag-panel')).toBeVisible(); // (the drawer stays beside the tabs)
+  expect(problems).toEqual([]);
+});

@@ -84,7 +84,8 @@ test('조작 5: every menu item has a button doing the same (item ↔ button tab
   const spanItems = await page.getByTestId('ctx-menu').locator('[role=menuitem]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
   await page.keyboard.press('Escape');
   const SPAN: Record<string, string> = { 'ctx-open': 'fprun-open', 'ctx-open_chain': 'fprun-open', 'ctx-zoom_span': 'fprun-sel-zoom', 'ctx-fit_span': 'fprun-sel-fit',
-    'ctx-stitch': 'fprun-stitch-sel', 'ctx-anim': 'fprun-chip-sel', 'ctx-copy': 'fprun-sel-copy', 'ctx-xlsx': 'fprun-sel-xlsx', 'ctx-clear': 'fprun-sel-clear' };
+    'ctx-stitch': 'fprun-stitch-sel', 'ctx-anim': 'fprun-chip-sel', 'ctx-copy': 'fprun-sel-copy', 'ctx-xlsx': 'fprun-sel-xlsx', 'ctx-clear': 'fprun-sel-clear',
+    'ctx-rt_only': 'fprun-rt-only', 'ctx-rt_drop': 'fprun-rt-drop' }; // (RC6 4-3 the analysis condition)
   for (const it of spanItems) expect(SPAN[it!], `${it} has a button`).toBeTruthy();
   for (const it of spanItems) await expect(page.getByTestId(SPAN[it!])).toBeVisible();
 });

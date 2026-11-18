@@ -489,6 +489,18 @@ export type RollTrendRoll = {
     rho: (number | null)[]; jitter: (number | null)[]; parity: (number | null)[]; cell: RtCell[] };
 };
 export type RollTrend = { equip_id: string; product: string; rolls: RollTrendRoll[]; settings: string };
+/** RC6 4-5 진단 (design 8.1 — GET /equipments/{eq}/roll-diagnosis). */
+export type DiagEvidence = { id: string; text: string; kind: 'info' | 'support' | 'oppose' | 'unknown'; link?: { tab?: string; bar?: string; row?: string } | null; need?: string };
+export type DiagCand = { id: string; side: 'roll' | 'equip' | 'camera'; cases: string[]; score: number; p: number; pct: string; range: [string, string]; strength: string;
+  support: { fact: string; text: string; bundle: string }[]; oppose: { fact: string; text: string; bundle: string }[]; check: string; lean?: string | null };
+export type Diagnosis = {
+  equip_id: string; product: string; rolls: string[]; level: number; head: { inside: string; rho: string | null; along: string }; impact: string;
+  evidence: DiagEvidence[]; found: string[]; candidates: DiagCand[]; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
+  other: string; undecided: string | null; verdict: string;
+  factors: { id: string; quantity: string | null; match: string[]; against: string[]; unknown: string[]; strength: string; excluded: boolean }[];
+  requests: { id: string; what: string; ease: number; where: string; link: string | null; why: string; pairs: string[][] }[];
+  trust: { rolls: number; bars: number; used: number; limits: string[] };
+};
 
 export interface RolltrendSummary {
   rolls: { all: number; made: number; analysed: number; bars: number; too_few: number };
@@ -733,6 +745,8 @@ export const api = {
       `/equipments/${encodeURIComponent(eq)}/recurring${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+  rollDiagnosis: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }) =>
+    get<Diagnosis>(`/equipments/${encodeURIComponent(eq)}/roll-diagnosis${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`),
   /** RC6 롤 경향 분석기 (D16): per roll the analysis and the tab's series; exclude = bar uids left out, part = "from-to" */
   rollTrend: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[]; part?: [number, number] | null }) =>
     get<RollTrend>(`/equipments/${encodeURIComponent(eq)}/roll-trend${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(','), part: p.part ? `${p.part[0]}-${p.part[1]}` : null })}`),

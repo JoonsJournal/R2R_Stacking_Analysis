@@ -12,6 +12,7 @@ import LayerHeatmaps from './LayerHeatmaps';
 import { QualityChainTab } from './QualityChain';
 import { RollDatum } from './RollDatum';
 import { RollTrend } from './RollTrend';
+import { DiagDrawer } from './DiagPanel';
 
 export default function ChartDetached() {
   const [sp] = useSearchParams();
@@ -37,10 +38,12 @@ export default function ChartDetached() {
         <button type="button" className="btn sm" data-testid="chart-back-float" onClick={() => backFromChartDetached(kind, 'float')}>▢ 떠 있는 창으로</button>
         <button type="button" className="btn sm" data-testid="chart-back-dock" onClick={() => backFromChartDetached(kind, 'dock')}>▤ ③ 에 붙이기</button>
       </div>
+      <div className="lower-body"><div className="lower-main">
       {kind === 'layers' ? <LayerHeatmaps eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} fallback={false} selUid={ctx.sel} onBar={onBar} />
         : kind === 'chain' ? <QualityChainTab eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={onBar} />
           : kind === 'trend' ? <RollTrend eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={onBar} />
             : <RollDatum eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={onBar} />}
+      </div><DiagDrawer eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} onTab={() => {}} onBar={onBar} /></div>
     </div>
   );
 }

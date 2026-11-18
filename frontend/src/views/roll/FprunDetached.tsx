@@ -7,6 +7,7 @@ import { backFromFprunDetached, pickFromDetached, startFprunSync } from '../../l
 import { useUI } from '../../store';
 import { LinkButtons } from '../../components/LinkButtons';
 import { RollFpRun } from './RollFpRun';
+import { DiagDrawer } from './DiagPanel';
 
 export default function FprunDetached() {
   const [sp] = useSearchParams();
@@ -30,7 +31,9 @@ export default function FprunDetached() {
         <button type="button" className="btn sm" data-testid="fprun-back-float" onClick={() => backFromFprunDetached('float')}>▢ 떠 있는 창으로</button>
         <button type="button" className="btn sm" data-testid="fprun-back-dock-w" onClick={() => backFromFprunDetached('dock')}>▤ ③ 에 붙이기</button>
       </div>
-      <RollFpRun eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={(u) => pickFromDetached(u)} here="detach" />
+      <div className="lower-body"><div className="lower-main">
+        <RollFpRun eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={(u) => pickFromDetached(u)} here="detach" />
+      </div><DiagDrawer eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} onTab={() => {}} onBar={(u) => pickFromDetached(u)} /></div>{/* (RC6 4-6) */}
     </div>
   );
 }

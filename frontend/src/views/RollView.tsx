@@ -32,6 +32,7 @@ import { PickSections } from './roll/PickSections';
 import { RollFpRun } from './roll/RollFpRun';
 import { RollDatum } from './roll/RollDatum';
 import { RollTrend } from './roll/RollTrend';
+import { DiagDrawer } from './roll/DiagPanel';
 import { AxisControls } from '../components/BarAxisHead';
 import { ChartWindow } from '../components/ChartWindow';
 import { openFprunDetached, setFprunPlace, startFprunSync } from '../lib/fprunWindow';
@@ -432,6 +433,7 @@ export default function RollView() {
                     title={Ltip(`place_${k}`)} onClick={() => setChartPlace(tab as ChartKind, k)}>{k === 'dock' ? '▤' : k === 'float' ? '▢' : '⧉'} {Lko(`place_${k}`)}</button>)}
                 </span>}
               </div>
+              <div className="lower-body">{/* RC6 4-6: the tab · the diagnosis drawer beside it */}<div className="lower-main">
               {tab === 'fprun' ? (fprunPlace === 'dock' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} focus={fpFocus}
                   onToDatum={() => { store('roll.tab', 'datum'); setParam({ tab: 'datum' }); }} />
                 : <div className="empty small row" style={{ gap: 6 }} data-testid="fprun-away">FP 연속 차트: {fprunPlace === 'float' ? '떠 있는 창' : '별도 창'}에서 보는 중
@@ -443,6 +445,7 @@ export default function RollView() {
                     {chartPlace[tab as ChartKind] === 'detach' && <button type="button" className="btn sm" onClick={() => openChartDetached(tab as ChartKind)?.focus()}>별도 창 앞으로</button>}</div>)
                   : tab === 'margin' ? <MarginGradeTab eq={eq} product={product} picked={selected.length > 0} rolls={selected.length ? selected : m.rows.map((r) => r.roll_id)} />
                   : <BottomTab eq={eq} product={product} metric={metric} from={from} to={to} rev={rev} />}
+              </div><DiagDrawer eq={eq} product={product} rolls={heatRolls} onTab={(k) => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k }); }} onBar={(u) => setParam({ sel: u })} /></div>
             </section>
           )}
 

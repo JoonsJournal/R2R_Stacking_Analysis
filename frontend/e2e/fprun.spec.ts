@@ -146,6 +146,7 @@ test('이어 보기 input, panning ([이동] · the middle button), the value zo
   await label.hover();
   await page.mouse.wheel(0, -200);
   await expect(label).toHaveAttribute('data-yz', '1');
+  await label.hover(); // (the plain wheel may have scrolled the page: the label is under the mouse again)
   await page.keyboard.down(ZOOM_KEY); await page.mouse.wheel(0, -200); await page.keyboard.up(ZOOM_KEY);
   await expect(label).not.toHaveAttribute('data-yz', '1');
   await page.getByTestId('fprun-fit').click();

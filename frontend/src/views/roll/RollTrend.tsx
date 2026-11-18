@@ -19,7 +19,9 @@ import { useAppNav } from '../../lib/nav';
 import { LAYER, NONE_COLOR, WARNING_RED } from '../../lib/palette';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { useSessionState } from '../../lib/viewState';
-import { condText, setRtCond, useRollTrend } from '../../lib/rollTrend';
+import { condText, setRtCond, useDiagnosis } from '../../lib/rollTrend';
+import { DiagLine } from '../../components/DiagLine';
+import { useUI } from '../../store';
 
 const MODE_ROWS = ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky'];
 const ROW_H = 46;
@@ -40,7 +42,8 @@ function flat(rolls: RollTrendRoll[]) {
 export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void;
 }) {
-  const { d, err, retry, cond, outliers } = useRollTrend(eq, product, rolls);
+  const { d, err, retry, cond, outliers, diag } = useDiagnosis(eq, product, rolls);
+  const focus = useUI((s) => s.rtFocus);
   const nav = useAppNav();
   const onlyOut = cond.out === 'only';
   const { axis, box } = useRollAxis(eq, product, rolls);
@@ -74,6 +77,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   const found = d.rolls.flatMap((ro) => ro.findings.filter((f) => f.show).map((f) => ({ ...f, roll: ro.roll })));
   return (
     <div className="roll-trend" data-testid="roll-trend" data-bars={bars.length} data-view={view} data-value={value} ref={box}>
+      <DiagLine diag={diag} outliers={[...outliers]} testid="rt-diag" />
       <PositionLine eq={eq} product={product} rolls={rolls} testid="rt-position" />
       <div className="small chain-conclusion" data-testid="rt-found">  {/* (4-5 makes this the 진단 줄; here what was found, per roll) */}
         {d.rolls.map((ro) => (
@@ -120,15 +124,15 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
       <div className="rt-rows" data-testid="rt-rows">
         {names.map((k) => {
           const g = value !== 'd' ? { p: pts(k, 'g'), ...lines(k, 'g') } : null, s = value !== 'g' ? { p: pts(k, 'd'), ...lines(k, 'd') } : null;
-          return <Row key={`${view}-${k}`} testid={`rt-row-${k.replace(' ', '')}`} label={name(k)} axis={axis} sel={selUid ?? null} show={show} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span}
+          return <Row key={`${view}-${k}`} testid={`rt-row-${k.replace(' ', '')}`} label={name(k)} axis={axis} sel={selUid ?? null} show={show} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span} focus={focus?.bars}
             main={g ?? s!} second={g && s ? s : null} unit={value === 'd' ? 'µm' : 'µm/100층'} color={value === 'd' ? LAYER.barStart : LAYER.now} />;
         })}
-        <Row testid="rt-row-rho" label="되돌아감" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span}
+        <Row testid="rt-row-rho" label="되돌아감" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span} focus={focus?.bars}
           main={{ p: misc('rho'), ln: [], cp: [] }} unit={`${Lko(`rtmode_${d.rolls[0]?.series?.main ?? 'Tx'}`)} · %`} color="#5B6470" bars kind="rho"
           empty="계산 못 함 — bar 안에서 자란 양이 작음 (앞 bar 가 자라야 다음 bar 가 돌아갔는지 셈)" />
-        <Row testid="rt-row-jitter" label="흔들림" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span}
+        <Row testid="rt-row-jitter" label="흔들림" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span} focus={focus?.bars}
           main={{ p: misc('jitter'), ln: [], cp: [] }} unit="µm" color="#5B6470" />
-        <Row testid="rt-row-parity" label="홀짝 차 변화" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span}
+        <Row testid="rt-row-parity" label="홀짝 차 변화" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span} focus={focus?.bars}
           main={{ p: misc('parity'), ln: [], cp: [] }} unit="µm" color="#5B6470" />
         <Band d={d.rolls} bars={bars} axis={axis} sel={selUid ?? null} onPick={onBar} />
       </div>
@@ -138,10 +142,10 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   );
 }
 
-function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan, testid, bars: asBars = false, kind, span, empty }: {
+function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan, testid, bars: asBars = false, kind, span, empty, focus }: {
   label: string; axis: BarAxis; main: { p: Pt[]; ln: Ln[]; cp: Cp[] }; second?: { p: Pt[]; ln: Ln[]; cp: Cp[] } | null; unit: string; color: string;
   sel: string | null; show: Record<string, boolean>; onPick?: (uid: string) => void; onSpan: (a: string, b: string) => void; testid: string; bars?: boolean; kind?: string;
-  span?: [string, string] | null; empty?: string;
+  span?: [string, string] | null; empty?: string; focus?: string[];
 }) {
   const nav = useAppNav();
   const svgEl = useRef<SVGSVGElement | null>(null);
@@ -191,6 +195,7 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
         {B && <text x={W - 2} y={10} fontSize={8}>{`시작값 ${fmt(B.lo, 1)} ~ ${fmt(B.hi, 1)} µm`}</text>}
       </g>
       {span && axis.slot(span[0]) && axis.slot(span[1]) && <rect x={x0(span[0])} width={Math.max(1, x1(span[1]) - x0(span[0]))} y={0} height={H} fill="#1F5FBF" opacity={0.08} data-testid="rt-span-shade" />}
+      {(focus ?? []).map((u) => axis.slot(u) && <rect key={`f${u}`} x={x0(u)} width={Math.max(1, x1(u) - x0(u))} y={0} height={H} fill="#DD6B20" opacity={0.12} data-testid="rt-focus" />)}
       <line x1={AXIS_L} x2={W - AXIS_R} y1={A.y(0)} y2={A.y(0)} stroke="var(--border)" />
       {empty && main.p.every((q) => q.v == null) && <text x={AXIS_L + 8} y={H / 2 + 3} fontSize={10} fill="#8A93A0" data-testid="rt-empty">{empty}</text>}
       <Hover axis={axis} H={H} />
