@@ -1068,6 +1068,8 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
         for r in order:
             prod = prod_of.get(r) or _product(eq, None)
             f = heavy.features(eq, prod, r)
+            if ex:  # (the analysis condition: the bars left out are left out of every measurement — not only the roll trend's)
+                f = {**f, "bars": [b for b in f["bars"] if b.get("uid") not in ex]}
             a = _rt_one(eq, prod, r, ex, None)
             lay = fprun.fp_layers(eq, prod, [r], store.key)
             names = [c["name"] for c in lay["cams"]]
@@ -1078,6 +1080,23 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
         return cause.analyze(out, settings(), cfg)
     res = store.memo(("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True)), make)
     return Response(json.dumps({"equip_id": eq, **res}, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
+
+
+@data.get("/equipments/{eq}/cause/cases")
+def cause_cases(eq: str):
+    """RC6 6.11 확정 사례 of this equipment (newest last)."""
+    from .causeanalysis import cases
+    return {"equip_id": eq, "cases": cases.load(eq)}
+
+
+@data.post("/equipments/{eq}/cause/cases")
+def cause_case_add(eq: str, item: dict):
+    """RC6 6.11 a checked candidate: {family, candidate, answer 맞음|아님|모름, memo, rolls}."""
+    from .causeanalysis import cases
+    try:
+        return cases.add(eq, item)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
 
 
 @data.get("/ops/rolltrend-summary")

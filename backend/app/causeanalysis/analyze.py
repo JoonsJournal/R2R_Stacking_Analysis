@@ -189,7 +189,7 @@ def _radius(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     me = s["min_effect_um"]
     dims = cfg.get("roll_dims") or {}
     C = 1 - (dims["core_mm"] / dims["outer_mm"]) ** 2 if dims.get("core_mm") and dims.get("outer_mm") else None
-    per, shapes, firsts, lasts, mode = [], [], [], [], None
+    per, shapes, firsts, lasts, r2, mode = [], [], [], [], [], None
     usable = [r for r in rolls if len(_bars(r["feat"])) >= 8]
     if not usable:
         return None
@@ -226,20 +226,29 @@ def _radius(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             mode = max(cand, key=lambda x: abs(x[1]))[0]
         y = np.asarray(D[mode], float)
         s_ = (np.arange(len(y)) + 0.5) / len(y)
-        f = _shape_fits(y - np.nanmedian(y), s_, C)
+        yc = y - np.nanmedian(y)
+        f = _shape_fits(yc, s_, C)
         shapes.append(min(f, key=f.get) if f else None)
+        sst = float(((yc - yc.mean()) ** 2).sum())
+        r2.append(1 - min(f.values()) / sst if f and sst > 0 else 0.0)
         per.append(float(np.nanmedian(y[-3:]) - np.nanmedian(y[:3])))
         firsts.append(float(np.nanmedian(y[:2])))
         lasts.append(float(np.nanmedian(y[-2:])))
         if C is not None:
             # 1/r only when it clearly beats a line and fits at least as well as the core end alone (both rise at the end)
             shapes[-1] = "radius" if f["radius"] < 0.7 * f["linear"] and f["radius"] <= f["end_only"] and shapes[-1] in ("radius", "linear") else shapes[-1]
+    # a roll-position shape must explain the curve (a wave over the bars is not one — 6.3), and a change only at the roll's
+    # start is the settling (its own phenomenon, 6.6)
+    if not r2 or float(np.median(r2)) < cfg["shape"].get("min_r2", 0.5):
+        return None
+    vals = [x for x in shapes if x]
+    if vals and max(set(vals), key=vals.count) == "early_only" and vals.count("early_only") > len(vals) / 2:
+        return None
     facts, tests = {}, {}
     sh = _share(per)
     n = sum(1 for x in per if x is not None)
     facts.update(_size_fact(sh, cfg, n))
     tests["T5"] = "same" if facts.get("common") else "differs" if facts.get("differs") else None
-    vals = [x for x in shapes if x]
     if vals:
         top = max(set(vals), key=vals.count)
         if vals.count(top) > len(vals) / 2:
@@ -326,12 +335,11 @@ def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     return {"key": "sway", "per_roll": amps, "share": sh, "facts": facts, "tests": tests, "period_layers": int(np.median(periods)) if periods else None, "ridges": ridges}
 
 
-def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+def _rel_matrix(rolls: list[dict], s: dict) -> np.ndarray | None:
     """6.4 one camera against the others: its moves against the mean of the other three (per axis — the sheet moves all
     four together) through the origin; −1 = its axis flipped (M1). The moves that stand clear of the jitter: each bar's
     growth E and the start values' step from bar to bar (the trace's bin-to-bin steps are mostly jitter — the slope
     would shrink towards 0)."""
-    rel = np.full((4, 2), np.nan)
     pts = []
     for r in rolls:
         bars = _bars(r["feat"])
@@ -342,13 +350,21 @@ def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     if not pts:
         return None
     P = np.concatenate(pts)
+    rel = np.full((4, 2), np.nan)
     for c in range(4):
         for ax in range(2):
             sig = P[:, ax * 4:(ax + 1) * 4]
-            x, y = np.delete(sig, c, axis=1).mean(axis=1), sig[:, c]
+            x, y = np.median(np.delete(sig, c, axis=1), axis=1), sig[:, c]  # (the median: one flipped camera does not pull the others' reference)
             ok = np.isfinite(x) & np.isfinite(y)
             if ok.sum() > 10 and (x[ok] ** 2).sum() > 0 and float(np.sqrt((x[ok] ** 2).mean())) >= 0.5 * s["min_effect_um"]:
                 rel[c, ax] = float((x[ok] * y[ok]).sum() / (x[ok] ** 2).sum())
+    return rel
+
+
+def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+    rel = _rel_matrix(rolls, s)
+    if rel is None:
+        return None
     flips = [(c, ax) for c in range(4) for ax in range(2) if np.isfinite(rel[c, ax]) and rel[c, ax] <= cfg["camera"]["flip"]]
     # one camera against three that agree: two flipped on one axis is a shape (two corners moving apart), not a camera
     flips = [(c, ax) for c, ax in flips if sum(1 for c2, a2 in flips if a2 == ax) == 1]
@@ -358,16 +374,20 @@ def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
             "tests": {"relation": [f"{(rolls[0]['feat'].get('channels') or ['FP1', 'FP2', 'FP3', 'FP4'])[c]} {'XY'[ax]}" for c, ax in flips]}, "relation": np.round(rel, 2).tolist()}
 
 
+def _noise_ratio(rs: list[dict]) -> np.ndarray | None:
+    """a camera's own jitter ÷ the cameras' median (per camera, X and Y averaged; the median over bars)."""
+    sig = [_arr(_bars(r["feat"]), "sigma") for r in rs if _bars(r["feat"])]
+    if not sig:
+        return None
+    S = np.nanmedian(np.concatenate(sig), axis=0)
+    per = np.array([np.nanmean([S[c], S[c + 4]]) for c in range(4)])
+    return per / np.nanmedian(per)
+
+
 def _cam_noise(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     """6.4 T15 a camera's own jitter against the others' (per signal, the median over bars), per model: every model →
     the camera (M6); one model → the mark's print (R10)."""
-    def ratio(rs: list[dict]) -> np.ndarray | None:
-        sig = [_arr(_bars(r["feat"]), "sigma") for r in rs if _bars(r["feat"])]
-        if not sig:
-            return None
-        S = np.nanmedian(np.concatenate(sig), axis=0)
-        per = np.array([np.nanmean([S[c], S[c + 4]]) for c in range(4)])
-        return per / np.nanmedian(per)
+    ratio = _noise_ratio
     allr = ratio(rolls)
     if allr is None:
         return None
@@ -395,6 +415,11 @@ def _cam_step(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
         y = firsts[:, j] - others
         cp = change_point(y, 2, 3.0)
         if cp and abs(cp["size"]) >= s["min_effect_um"]:
+            ax = (j // 4) * 4  # one camera moved, its axis' others stayed: its step against theirs at the same roll boundary
+            others_ = [abs(float(np.nanmean(firsts[cp["at"]:, ax + c]) - np.nanmean(firsts[:cp["at"], ax + c]))) for c in range(4) if ax + c != j]
+            mine = abs(float(np.nanmean(firsts[cp["at"]:, j]) - np.nanmean(firsts[:cp["at"], j])))
+            if others_ and mine < cfg["camera"].get("step_alone", 2.5) * max(others_):
+                continue
             after = y[cp["at"]:]
             stays = bool(np.all(np.abs(after - cp["after"]) < 0.5 * abs(cp["size"])))
             return {"key": "cam_step", "per_roll": [], "share": {"share": None}, "facts": {"cam_step": True, "step_stays" if stays else "step_returns": True},
@@ -509,9 +534,24 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None) -> dict:
                 cands = _score(f, level)
                 f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg))
                 fams.append(f)
+    flip = next((f for f in fams if f["key"] == "cam_flip"), None)
+    if flip:  # (6.4 the camera first: one camera moving against the others makes the other phenomena of its axis — they wait)
+        axes = {name.split()[-1].lower() for name in flip["tests"].get("relation", [])}
+        for f in fams:
+            if f is not flip and (f.get("mode") or "ty")[-1].lower() in axes:
+                f.update(verdict="카메라 확인이 먼저 — 한 대가 반대로 움직여 생긴 모양일 수 있음", after_camera=True)
     found = sorted({x["id"] for r in rolls for x in r["analysis"].get("findings", []) if x.get("show", True)})
     real = [x for x in found if x != "C7"]  # (C7: the bars' layer counts differ — not a phenomenon)
     something = bool(real) or any((r["analysis"].get("wording") or {}).get("kind") not in (None, "none") for r in rolls)
+    def camera() -> dict:  # (6.4 the camera tab's tables — also when no camera phenomenon was found)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            rel, nz = _rel_matrix(rolls, s), _noise_ratio(rolls)
+            starts = [np.nanmedian(_arr(_bars(r["feat"]), "D"), axis=0) if _bars(r["feat"]) else np.full(8, np.nan) for r in rolls]
+            off = [(st - np.concatenate([np.repeat(np.nanmean(st[:4]), 4), np.repeat(np.nanmean(st[4:]), 4)])) for st in starts]
+        clean = lambda a: [[None if not np.isfinite(v) else round(float(v), 2) for v in row] for row in np.atleast_2d(a)]  # noqa: E731
+        return {"channels": (rolls[0]["feat"].get("channels") if rolls else None) or ["FP1", "FP2", "FP3", "FP4"],
+                "relation": clean(rel) if rel is not None else None, "noise": clean(nz)[0] if nz is not None else None, "start_offset": clean(np.array(off)) if off else []}
     def summary(r: dict) -> dict:  # (6.1 · 6.5 the roll × mode table and the timeline: per roll its medians)
         bars = _bars(r["feat"])
         if not bars:
@@ -520,7 +560,7 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None) -> dict:
         return {"E": {m: round(float(np.nanmedian(v)), 3) for m, v in bm["E"].items()}, "D0": {m: round(float(np.nanmedian(v[:3])), 3) for m, v in bm["D"].items()},
                 "jitter": round(float(np.nanmedian(_arr(bars, "sigma"))), 3), "t0": bars[0].get("t0")}
     return {"level": level, "rolls": [{"roll": r["roll"], "model": r.get("model"), "n_bars": len(_bars(r["feat"])), "enough": bool(r["analysis"].get("enough")), **summary(r)} for r in rolls],
-            "families": fams, "found": found, "none": not fams and not something, "unexplained": not fams and something,
+            "families": fams, "camera": camera(), "found": found, "none": not fams and not something, "unexplained": not fams and something,
             "verdict": fams[0]["verdict"] if fams else ("찾은 것 없음" if not something else "사전에 맞는 후보가 없음")}
 
 

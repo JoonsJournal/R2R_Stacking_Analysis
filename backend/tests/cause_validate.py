@@ -38,13 +38,14 @@ def one(job):
     fam = next((f for f in a["families"] if f["key"] == TARGET.get(sid)), None)
     out = {"sid": sid, "seed": seed, "level": a["level"], "verdict": (fam or {}).get("verdict") or a["verdict"], "families": [f["key"] for f in a["families"]],
            "any_high": [HIGH[f["verdict"]] for f in a["families"] if f["verdict"] in HIGH and (f["key"] == TARGET.get(sid) or sid not in TARGET)],  # (a scene with no target: any family's "높음" is wrong)
+           "other_high": [HIGH[f["verdict"]] for f in a["families"] if f["verdict"] in HIGH and f["key"] != TARGET.get(sid) and sid in TARGET],
            "cands": [(c["id"], c["p"]) for c in (fam or {}).get("candidates", [])], "tests": (fam or {}).get("tests", {}), "none": a["none"], "unexplained": a["unexplained"]}
     return out
 
 
 def report(res: list[dict]) -> str:
     rows, wrong, top_ok, top_n, cap_bad, buckets, tests = [], 0, 0, 0, 0, {i: [0, 0] for i in range(4)}, {}
-    by = {}
+    by, other_wrong = {}, {}
     for r in res:
         by.setdefault(r["sid"], []).append(r)
     for sid, rs in sorted(by.items(), key=lambda x: int(x[0][1:])):
@@ -56,6 +57,7 @@ def report(res: list[dict]) -> str:
             from app.causeanalysis.analyze import RULES
             ok_sides = {RULES[t][0] for t in (exp["top"] if isinstance(exp["top"], tuple) else (exp["top"],))}
         w = sum(1 for r in rs for h in r["any_high"] if h not in ok_sides)
+        other_wrong[sid] = sum(1 for r in rs for h in r.get("other_high", []) if h not in ok_sides)  # (a by-product family saying "높음" on a wrong side)
         wrong += w
         tops = exp.get("top")
         tops = tops if isinstance(tops, tuple) else (tops,) if tops else ()
@@ -94,7 +96,8 @@ def report(res: list[dict]) -> str:
     out += ["", "| 기준 (10장) | 결과 | 기준값 | 통과 |", "|---|---|---|---|",
             f"| 틀린 쪽을 \"가능성이 높음\" 이라 한 장면 | {wrong} | 0 | {'✓' if wrong == 0 else '✗'} |",
             f"| 기대한 1위 후보가 1위 또는 2위 | {top_ok}/{top_n} ({round(100 * top_ok / max(1, top_n))} %) | ≥ 90 % | {'✓' if top_ok >= 0.9 * top_n else '✗'} |",
-            f"| 롤 1개 장면에서 60 % 넘는 후보 | {cap_bad} | 0 | {'✓' if cap_bad == 0 else '✗'} |"]
+            f"| 롤 1개 장면에서 60 % 넘는 후보 | {cap_bad} | 0 | {'✓' if cap_bad == 0 else '✗'} |",
+            f"| (참고) 넣은 것이 아닌 현상이 틀린 쪽을 \"높음\" | {sum(other_wrong.values())} ({', '.join(f'{k} {v}' for k, v in other_wrong.items() if v) or '없음'}) | 0 | {'✓' if not sum(other_wrong.values()) else '✗'} |"]
     for i, (a, n) in buckets.items():
         lo = 25 * i
         out.append(f"| 추정 확률 {lo} ~ {lo + 25} % 의 후보가 실제 1위인 비율 | {a}/{n} ({round(100 * a / max(1, n))} %) | ≥ {lo} % | {'✓' if n == 0 or a / n >= lo / 100 else '✗'} |")

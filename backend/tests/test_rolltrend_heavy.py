@@ -245,3 +245,27 @@ def test_cause_api(client_heavy):
         assert f["verdict"] and all(k["pct"] and len(k["range"]) == 2 for k in f["candidates"])
     assert c.get(url, headers={"If-None-Match": r.headers["etag"]}).status_code == 304
     assert c.get(f"/equipments/EQA/cause?rolls=&dataset={ds}").status_code == 422
+
+
+def test_cause_cases_are_kept_per_dataset(client_heavy):
+    """RC6 6.11 확정 사례: kept in the dataset folder, read back per equipment; a wrong answer is 422."""
+    c, ds, heavy, store_ = client_heavy
+    url = f"/equipments/EQA/cause/cases?dataset={ds}"
+    before = len(c.get(url).json()["cases"])
+    r = c.post(url, json={"family": "settle", "candidate": "E14", "answer": "맞음", "memo": "예열 절차 바꾼 뒤 사라짐", "rolls": ["R1"]})
+    assert r.status_code == 200 and r.json()["answer"] == "맞음"
+    got = c.get(url).json()["cases"]
+    assert len(got) == before + 1 and got[-1]["candidate"] == "E14" and got[-1]["memo"].startswith("예열")
+    assert c.post(url, json={"candidate": "E14", "answer": "그럴걸"}).status_code == 422
+    assert c.get(f"/equipments/OTHER/cause/cases?dataset={ds}").json()["cases"] == []
+
+
+def test_cause_api_leaves_the_excluded_bars_out(client_heavy):
+    """the analysis condition reaches the cause step's own measurements (a roll's bar count drops with exclude=)."""
+    c, ds, heavy, store_ = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll = bars[0]["roll_id"]
+    mine = [b["uid"] for b in bars if b["roll_id"] == roll]
+    base = c.get(f"/equipments/EQA/cause?rolls={roll}&dataset={ds}").json()["rolls"][0]["n_bars"]
+    less = c.get(f"/equipments/EQA/cause?rolls={roll}&exclude={','.join(mine[:2])}&dataset={ds}").json()["rolls"][0]["n_bars"]
+    assert less <= base - 1

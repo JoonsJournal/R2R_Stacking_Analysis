@@ -496,7 +496,9 @@ export type CauseFamily = { key: string; title: string; mode?: string; per_roll:
   facts: Record<string, boolean>; tests: Record<string, unknown>; candidates: CauseCand[]; verdict: string; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
   other: string; undecided: string | null; curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[] };
 export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
-export type Cause = { equip_id: string; level: number; rolls: CauseRoll[]; families: CauseFamily[]; found: string[]; none: boolean; unexplained: boolean; verdict: string };
+export type CauseCamera = { channels: string[]; relation: (number | null)[][] | null; noise: (number | null)[] | null; start_offset: (number | null)[][] };
+export type Cause = { equip_id: string; level: number; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string };
+export type CauseCase = { eq: string; family: string; candidate: string; answer: '맞음' | '아님' | '모름'; memo: string; rolls: string[]; at: string };
 /** RC6 5-1 · D31 every layer at once (GET /equipments/{eq}/fp-layers): values [layer][camera][x, y] µm, three kinds. */
 export type FpLayersBar = { uid: string; label: string; roll: string; ng: boolean; t0: string | null; t1: string | null; layer: number[]; odd: boolean[];
   raw: (number | null)[][][]; actual: (number | null)[][][]; rel: (number | null)[][][]; datum_odd: (number | null)[][]; datum_even: (number | null)[][] };
@@ -759,6 +761,11 @@ export const api = {
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   cause: (eq: string, p: { rolls: string[]; exclude?: string[] }) =>
     get<Cause>(`/equipments/${encodeURIComponent(eq)}/cause${q({ rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`),
+  causeCases: (eq: string) => get<{ equip_id: string; cases: CauseCase[] }>(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`),
+  causeCaseAdd: (eq: string, c: Omit<CauseCase, 'eq' | 'at'>) => {
+    const path = withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases`);
+    return send<CauseCase>('POST', path, c).then((r) => { cache.delete(withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`)); return r; }); // (the list read again)
+  },
   fpLayers: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<FpLayers>(`/equipments/${encodeURIComponent(eq)}/fp-layers${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   rollDiagnosis: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }) =>

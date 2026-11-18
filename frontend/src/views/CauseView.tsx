@@ -5,7 +5,7 @@
 // Reads top to bottom: which side → which candidate → why → what more. Takes ③'s choice (sidebar) or the address.
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, type Cause, type CauseCand, type CauseFamily } from '../api';
+import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily } from '../api';
 import { LoadState } from '../components/LoadState';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
@@ -20,6 +20,7 @@ const SIDE_COLOR = { equip: '#804038', roll: '#243B6B', camera: '#6B7280' } as c
 const PRIOR = { equip: 0.40, roll: 0.40, camera: 0.12, other: 0.08 };
 const SAYT: Record<string, string> = { same: '같음', differs: '다름', again: '다시 나옴', not_again: '안 나옴', grows: '길수록 큼', no: '관계 없음', fixed: '늘 같음',
   unwind: '풀릴수록 짧아짐', radius: '반지름(1/r)을 따름', line: '직선', end_only: '심 쪽(끝)에서만', early_only: '초반에서만', linear: '처음부터 끝까지 한 방향', pull: '당김' };
+const localTime = (iso: string) => { const t = new Date(iso); const p = (n: number) => String(n).padStart(2, '0'); return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`; };
 const say = (v: unknown, none = '판정 불가') => (v == null ? none : SAYT[String(v)] ?? String(v));
 const TABS = [['eq_roll', '설비 대 롤'], ['position', '롤 위치'], ['sway', '사행'], ['camera', '카메라'], ['timeline', '설비 시간표'], ['restart', '다시 시작'],
   ['jig', '받침'], ['impact', '먼저 확인할 것'], ['data', '자료']] as const;
@@ -43,6 +44,8 @@ export default function CauseView() {
   const [trend] = useAsync(() => (eq && rolls.length ? api.rollTrend(eq, { rolls }) : Promise.resolve(null)), [eq, rolls.join(',')]);
   const exclude = useMemo(() => excludeOf(trend, cond), [trend, cond]);
   const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.cause(eq, { rolls, exclude }) : Promise.resolve(null)), [eq, rolls.join(','), exclude.join(',')]);
+  const [casesTick, setCasesTick] = useState(0);
+  const [cases] = useAsync(() => (eq ? api.causeCases(eq) : Promise.resolve(null)), [eq, casesTick]);
   const [famKey, setFamKey] = useState<string | null>(sp.get('focus'));
   const fam = d?.families.find((f) => f.key === famKey) ?? d?.families[0] ?? null;
   const [tab, setTab] = useState<string>('eq_roll');
@@ -66,12 +69,12 @@ export default function CauseView() {
           </aside>
           <main style={{ minWidth: 0 }}>
             {fam ? <Verdict f={fam} level={d.level} /> : <div className="small muted">찾은 것이 없어 판정하지 않음</div>}
-            {fam && <Candidates f={fam} onPick={setStair} picked={stair?.id ?? null} />}
-            {stair && fam && <Staircase c={stair} f={fam} level={d.level} onClose={() => setStair(null)} />}
+            {fam && <Candidates f={fam} onPick={setStair} picked={stair?.id ?? null} cases={cases?.cases ?? []} />}
+            {stair && fam && <Staircase c={stair} f={fam} level={d.level} onClose={() => setStair(null)} eq={eq} rolls={rolls} cases={cases?.cases ?? []} onCase={() => setCasesTick((t) => t + 1)} />}
             <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
               {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
             </div>
-            <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}><TabBody tab={tab} d={d} f={fam} /></section>
+            <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}><TabBody tab={tab} d={d} cases={cases?.cases ?? []} /></section>
           </main>
         </div>)}
     </div>
@@ -126,27 +129,57 @@ function Verdict({ f, level }: { f: CauseFamily; level: number }) {
   );
 }
 
-function Candidates({ f, onPick, picked }: { f: CauseFamily; onPick: (c: CauseCand) => void; picked: string | null }) {
+function Candidates({ f, onPick, picked, cases }: { f: CauseFamily; onPick: (c: CauseCand) => void; picked: string | null; cases: CauseCase[] }) {
+  const [tree, setTree] = useState(false);
+  const last = (id: string) => [...cases].reverse().find((x) => x.candidate === id && x.family === f.key);
   const col = (sides: ('equip' | 'roll' | 'camera')[], title: string) => (
     <div style={{ flex: 1, minWidth: 0 }} data-testid={`cause-cands-${sides[0]}`}>
       <div className="panel-title small">{title}</div>
       {f.candidates.filter((c) => sides.includes(c.side)).map((c) => (
         <button key={c.id} type="button" className={`cause-cand${picked === c.id ? ' on' : ''}`} data-testid="cause-cand" data-id={c.id} onClick={() => onPick(c)}>
           <div className="row" style={{ gap: 6 }}><b>{c.id}</b> {Lko(`hyp_${c.id}`)}{c.side === 'camera' && <span className="chip">카메라</span>}
+            {last(c.id) && <span className="chip" data-testid="cause-cand-case" title={last(c.id)!.memo}>확인함: {last(c.id)!.answer}</span>}
             <span style={{ marginLeft: 'auto', ['--w' as string]: `${Math.round(c.p * 100)}%`, background: `linear-gradient(90deg, ${SIDE_COLOR[c.side]} ${Math.round(c.p * 100)}%, transparent ${Math.round(c.p * 100)}%)` }} className="diag-bar" /><span>{c.pct}</span></div>
           <div className="small">{c.support.map((x) => <span key={x} className="ok">✔ {x} </span>)}{c.oppose.map((x) => <span key={x} className="bad">✘ {x} </span>)}
             {c.unknown.map((x) => <span key={x} className="muted">? {x} </span>)}</div>
         </button>))}
     </div>);
   return (
-    <section className="panel" data-testid="cause-cands" style={{ display: 'flex', gap: 12 }}>
-      {col(['equip', 'camera'], '설비 쪽 후보 (카메라 포함)')}
-      {col(['roll'], '롤 쪽 후보')}
+    <section className="panel" data-testid="cause-cands">
+      <div className="row" style={{ justifyContent: 'flex-end' }}><button type="button" className="btn sm" data-testid="cause-tree-toggle" onClick={() => setTree(!tree)}>{tree ? '나란히 보기' : '요인 나무 보기'}</button></div>
+      {tree ? <FactorTree f={f} /> : <div style={{ display: 'flex', gap: 12 }}>
+        {col(['equip', 'camera'], '설비 쪽 후보 (카메라 포함)')}
+        {col(['roll'], '롤 쪽 후보')}
+      </div>}
     </section>);
 }
 
+/** 7 요인 나무: 현상 → 쪽(추정 확률) → 후보(확률) → 근거(✔ ✘ ?). */
+function FactorTree({ f }: { f: CauseFamily }) {
+  const sides = (['equip', 'camera', 'roll'] as const).filter((s) => f.candidates.some((c) => c.side === s));
+  return (
+    <ul className="small cause-tree" data-testid="cause-tree">
+      <li><b>{f.title}</b> — {f.verdict}
+        <ul>{sides.map((s) => (
+          <li key={s}><b style={{ color: SIDE_COLOR[s] }}>{SIDE[s]}</b> {f.sides[s]?.pct ?? ''}
+            <ul>{f.candidates.filter((c) => c.side === s).map((c) => (
+              <li key={c.id} data-testid="cause-tree-cand">{c.id} {Lko(`hyp_${c.id}`)} — {c.pct}
+                <ul>{c.support.map((x) => <li key={x} className="ok">✔ {x}</li>)}{c.oppose.map((x) => <li key={x} className="bad">✘ {x}</li>)}{c.unknown.map((x) => <li key={x} className="muted">? {x}</li>)}</ul>
+              </li>))}</ul>
+          </li>))}
+          {f.undecided && <li className="muted">아직 가르지 못한 몫 {f.undecided}</li>}
+        </ul>
+      </li>
+    </ul>);
+}
+
 /** 7 근거 풀이: the candidate's way from its side's prior to now — × 2 per point, ÷ 4 for an opposing bundle. */
-function Staircase({ c, f, level, onClose }: { c: CauseCand; f: CauseFamily; level: number; onClose: () => void }) {
+function Staircase({ c, f, level, onClose, eq, rolls, cases, onCase }: { c: CauseCand; f: CauseFamily; level: number; onClose: () => void; eq: string; rolls: string[];
+  cases: CauseCase[]; onCase: () => void }) {
+  const [memo, setMemo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const mine = cases.filter((x) => x.candidate === c.id && x.family === f.key);
+  const answer = (a: CauseCase['answer']) => { setBusy(true); void api.causeCaseAdd(eq, { family: f.key, candidate: c.id, answer: a, memo, rolls }).then(() => { setMemo(''); onCase(); }).finally(() => setBusy(false)); };
   const n = f.candidates.filter((x) => x.side === c.side).length || 1;
   const w0 = PRIOR[c.side] / n;
   const steps = Object.entries(c.bundles);
@@ -160,6 +193,12 @@ function Staircase({ c, f, level, onClose }: { c: CauseCand; f: CauseFamily; lev
         <li>점수 {c.score}{level <= 1 ? ' (근거 수준 1: −4 ~ +2 로 막음)' : ' (−4 ~ +4 로 막음)'} → 모든 무게의 합으로 나누어 <b>{c.pct}</b> (범위 {c.range[0]} ~ {c.range[1]}){c.lean ? ` · 근거 하나에 크게 기댐(${c.lean})` : ''}</li>
       </ol>
       {c.check && <div className="small">더 확인할 것: {c.check}</div>}
+      <div className="row small" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }} data-testid="cause-case">
+        <b>확인해 보니</b>
+        <input type="text" className="input" style={{ flex: '1 1 240px' }} placeholder="메모 (무엇을 보았나)" value={memo} onChange={(e) => setMemo(e.target.value)} data-testid="cause-case-memo" />
+        {(['맞음', '아님', '모름'] as const).map((a) => <button key={a} type="button" className="btn sm" disabled={busy} data-testid={`cause-case-${a}`} onClick={() => answer(a)}>{a}</button>)}
+      </div>
+      {mine.length > 0 && <ul className="small" data-testid="cause-case-list">{mine.map((x) => <li key={x.at + x.memo}>{localTime(x.at)} · <b>{x.answer}</b>{x.memo ? ` — ${x.memo}` : ''}</li>)}</ul>}
     </section>);
 }
 
@@ -170,7 +209,7 @@ function tabMark(d: Cause, k: string): string {
   return k in m ? (m[k] ? ' ✔' : ' –') : '';
 }
 
-function TabBody({ tab, d, f }: { tab: string; d: Cause; f: CauseFamily | null }) {
+function TabBody({ tab, d, cases }: { tab: string; d: Cause; cases: CauseCase[] }) {
   const fam = (k: string) => d.families.find((x) => x.key === k);
   const head = (what: string) => <div className="small muted" style={{ marginBottom: 6 }}>{what}</div>;
   if (tab === 'eq_roll') {
@@ -180,7 +219,12 @@ function TabBody({ tab, d, f }: { tab: string; d: Cause; f: CauseFamily | null }
         <tbody>{d.rolls.map((r) => (<tr key={r.roll}><td>{r.roll}</td><td>{r.model}</td><td>{r.n_bars}</td>
           {modes.map((m) => { const v = r.E?.[m]; return <td key={m} style={{ background: v == null ? undefined : `rgba(${v > 0 ? '209,0,176' : '31,95,191'},${Math.min(0.6, Math.abs(v) / 5)})` }}>{v == null ? '—' : fmt(v, 2)}</td>; })}
           <td>{r.jitter != null ? fmt(r.jitter, 2) : '—'}</td></tr>))}</tbody></table>
-      {f && <div className="small" style={{ marginTop: 6 }}>{f.title}: 롤마다의 크기(T5) {say(f.tests.T5)} · 모양(T13) {say(f.tests.T13)}</div>}
+      {d.families.some((g) => g.per_roll.length) && <><div className="panel-title small" style={{ marginTop: 8 }}>판정표 — 현상마다 롤의 크기 (µm)</div>
+        <table className="diag-table small" data-testid="cause-judge"><thead><tr><th>현상</th>{d.rolls.map((r) => <th key={r.roll} title={r.roll}>{r.roll.split('@')[0].slice(-4)}</th>)}<th>공통</th><th>롤마다</th><th>크기(T5)</th><th>모양(T13)</th><th>판정</th></tr></thead>
+          <tbody>{d.families.filter((g) => g.per_roll.length).map((g) => (<tr key={g.key}><td>{g.title}</td>
+            {d.rolls.map((r, i) => <td key={r.roll}>{g.per_roll[i] != null ? fmt(g.per_roll[i]!, 1) : '—'}</td>)}
+            <td>{g.share.common != null ? fmt(g.share.common, 1) : '—'}</td><td>{g.share.spread != null ? `±${fmt(g.share.spread, 1)}` : '—'}</td>
+            <td>{say(g.tests.T5)}</td><td>{say(g.tests.T13, '—')}</td><td>{g.verdict}</td></tr>))}</tbody></table></>}
       {d.level < 2 && <div className="small muted">롤이 3개 미만 — [같은 설비의 최근 10개] 로 더하면 가를 수 있음</div>}</div>);
   }
   if (tab === 'position') {
@@ -198,8 +242,16 @@ function TabBody({ tab, d, f }: { tab: string; d: Cause; f: CauseFamily | null }
         : <div className="small muted">사행(이동 CD 의 주기)을 찾지 못함</div>}</div>);
   }
   if (tab === 'camera') {
-    const fl = fam('cam_flip'), nz = fam('cam_noise'), st = fam('cam_step');
+    const fl = fam('cam_flip'), nz = fam('cam_noise'), st = fam('cam_step'), cam = d.camera;
+    const tint = (bad: boolean) => (bad ? { background: 'rgba(209,0,176,0.25)' } : undefined);
     return (<div data-testid="cause-camera">{head('가르는 것: 카메라의 설치 · 인식(측정)인가 실제 변형인가 — 측정값은 고치지 않고 보이기만 함')}
+      {cam && <table className="diag-table small" data-testid="cause-cam-table"><thead><tr><th>카메라</th><th>다른 셋과의 관계 X</th><th>관계 Y</th><th>고유 흔들림 (가운데 = 1)</th></tr></thead>
+        <tbody>{cam.channels.map((ch, c) => { const rx = cam.relation?.[c]?.[0], ry = cam.relation?.[c]?.[1], nzv = cam.noise?.[c]; return (
+          <tr key={ch}><td>{ch}</td><td style={tint(rx != null && rx <= -0.6)}>{rx ?? '—'}</td><td style={tint(ry != null && ry <= -0.6)}>{ry ?? '—'}</td><td style={tint(nzv != null && nzv >= 1.5)}>{nzv ?? '—'}</td></tr>); })}</tbody></table>}
+      <div className="small muted">관계 = 다른 세 카메라의 움직임에 대한 이 카메라의 움직임(1 = 함께, −1 = 반대 — 축이 뒤집혔을 수 있음)</div>
+      {cam && cam.start_offset.length > 1 && <table className="diag-table small" data-testid="cause-cam-starts"><thead><tr><th>롤</th>{cam.channels.flatMap((ch) => [`${ch} X`, `${ch} Y`]).map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{cam.start_offset.map((row, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td>{[0, 4, 1, 5, 2, 6, 3, 7].map((j) => <td key={j}>{row[j] != null ? fmt(row[j]!, 1) : '—'}</td>)}</tr>)}</tbody></table>}
+      {cam && cam.start_offset.length > 1 && <div className="small muted">칸 = 롤의 시작값이 같은 축의 다른 카메라 평균에서 떨어진 양(µm) — 한 열만 롤 사이에서 뛰면 그 카메라를 만진 것일 수 있음</div>}
       <div className="small">한 대가 반대로: {fl ? String((fl.tests.relation as string[] | undefined)?.join(', ')) : '없음'}</div>
       <div className="small">한 대만 흔들림(T15): {nz ? `카메라 ${Number(nz.tests.T15) + 1}번 · 큰 모델 ${((nz.tests.models as string[] | undefined) ?? []).join(', ') || '—'}` : '없음'}</div>
       <div className="small">롤 경계에서 한 대의 시작값이 뜀: {st ? `신호 ${String((st.tests.step as { signal: number })?.signal)} · 롤 ${String((st.tests.step as { at_roll: number })?.at_roll)} 부터` : '없음'}</div></div>);
@@ -234,7 +286,9 @@ function TabBody({ tab, d, f }: { tab: string; d: Cause; f: CauseFamily | null }
       <li>정지의 사유, 유지보수 · 카메라 조정 날짜 <span className="muted">· 넣는 곳: 설비 기록 표 (준비 중)</span></li>
       <li>층당 이송 길이, 롤러 둘레 — 사행의 주기를 부품과 견줌 <span className="muted">· 넣는 곳: physics 설정</span></li>
     </ul>
-    <div className="small muted">확정 사례(맞음 · 아님 · 모름과 메모)는 다음 묶음에서</div></div>);
+    <div className="panel-title small" style={{ marginTop: 8 }}>확정 사례 — 이 설비</div>
+    {cases.length ? <ul className="small" data-testid="cause-cases">{cases.map((x) => <li key={x.at + x.candidate + x.memo}>{localTime(x.at)} · {Lko(`hyp_${x.candidate}`)} · <b>{x.answer}</b>{x.memo ? ` — ${x.memo}` : ''}</li>)}</ul>
+      : <div className="small muted">아직 없음 — 후보를 눌러 근거 풀이에서 [맞음 · 아님 · 모름]</div>}</div>);
 }
 
 function Overlay({ curves }: { curves: number[][] }) {

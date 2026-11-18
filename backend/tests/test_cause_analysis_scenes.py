@@ -56,3 +56,16 @@ def test_nothing_and_nothing_in_the_dictionary():
     assert run("X14")["none"]
     a = run("X15")
     assert a["unexplained"] and not a["families"] and a["verdict"] == "사전에 맞는 후보가 없음"
+
+
+@pytest.mark.parametrize("sid", ["X3", "X9", "X10"])
+def test_no_by_product_says_high_on_another_side(sid):
+    """a phenomenon not put in never says "가능성이 높음" (X9 · X10: the meander base is no roll-position shape; X3: the
+    settling's per-roll sizes are no camera step); the camera table reads 1 for the cameras that move with the others."""
+    a = run(sid)
+    keys = [f["key"] for f in a["families"]]
+    assert "cam_step" not in keys or sid == "X12"
+    assert all(f["key"] in ("settle", "cam_flip", "cam_noise") for f in a["families"]), keys
+    if sid == "X9":
+        rel = a["camera"]["relation"]
+        assert rel[2][0] <= -0.6 and all(abs(rel[c][0] - 1) < 0.3 for c in (0, 1, 3))
