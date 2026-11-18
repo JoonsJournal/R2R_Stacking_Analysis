@@ -1,0 +1,123 @@
+"""P9 — the diagnosis (docs/RC6_DESIGN_ROLL_TREND.md 8.1): ① the one-line conclusion ② the impact ③ the evidence ④ the
+candidates per side with the estimated probability and strength ⑤ the factor table (7.4 · 7.5) ⑥ the data that would split
+the close candidates (7.6) ⑦ how far to trust it. Words follow 8.2: candidates and possibilities, never "the cause is";
+positions, not camera numbers; sizes with units; every sentence has its evidence; one roll says it cannot tell equipment
+from roll."""
+from __future__ import annotations
+
+import itertools
+
+from ..causeanalysis.prob import pct, probability, strength, verdict
+from .evidence import B_WORD, collect, words
+from .hypotheses import BUNDLE, H, score
+
+# 7.6 the data dictionary: (what, ease 1 easy · 2 medium · 3 hard, where it goes, the place's link)
+DATA = {
+    "D1": ("같은 설비의 다른 롤 (3개 이상, 가능하면 5개)", 1, "롤 더 고르기", "rolls"),
+    "D2": ("긴 정지가 든 롤, 설비를 오래 세운 뒤 시작한 롤", 1, "롤 더 고르기", "rolls"),
+    "D3": ("층 두께가 다른 모델의 롤", 1, "롤 더 고르기", "rolls"),
+    "D4": ("마크 간격 a · b, 층 두께", 1, "모델 설정", "settings"),
+    "D5": ("캐리어 필름의 두께 · 탄성률, 열팽창 · 흡습 팽창 계수", 2, "physics 설정", "settings"),
+    "D6": ("층당 이송 길이, 이송 · 가이드 · 인쇄 롤러의 둘레", 2, "physics 설정", "settings"),
+    "D7": ("롤 이력: 제조일, 보관 기간, 인쇄 로트, 감긴 방향", 2, "롤 이력 표 (원인 분석 [자료] — 단계 6)", "data"),
+    "D8": ("정지의 사유, 유지보수 · 카메라 조정 날짜", 2, "설비 기록 표 (원인 분석 [자료] — 단계 6)", "data"),
+    "D9": ("장력 기록 (시각, 장력)", 3, "기록 올리기 — 다음 판에서", None),
+    "D10": ("온도 · 습도 기록 (시각, 값)", 3, "기록 올리기 — 다음 판에서", None),
+    "D11": ("받침 · 지그 번호 (bar 마다)", 2, "DB 에 있으면 읽음", None),
+    "D12": ("기준 시편을 되풀이해 잰 값", 3, "다음 판에서", None),
+    "D13": ("설비의 정렬 방식 (언제 재는가, 무엇에 맞추는가)", 1, "설비 설정", "settings"),
+    "D14": ("롤 치수: 심의 지름, 바깥 지름", 1, "롤 이력 표 또는 모델 설정", "data"),
+}
+NEED = {"여러 롤": ["D1"], "다시 시작": ["D2", "D8"], "층당·높이당": ["D3", "D4"], "주기": ["D6"], "롤 경계": ["D1", "D7"], "카메라": ["D1"],
+        "자리 잡는 단위": ["D2"], "크기": ["D5"]}
+# the facts only more data can give (7.6) — the rules that would read them (hypothesis: support, oppose)
+MORE = {"per_height": ("층당·높이당", {"E1": +1, "E2": -1, "M5": +1}), "per_layer": ("층당·높이당", {"E2": +1, "E1": -1, "M5": -1}),
+        "new_roll_reset": ("롤 경계", {"R2": +1, "R6": +1, "R11": +1, "E8": -1, "E11": -1}),
+        "stop_repeat": ("다시 시작", {"E14": +1, "E8": +1, "R13": -1, "R11": -1}),
+        "common": ("여러 롤", {h: (+1 if "common" in v[2] else -1) for h, v in H.items() if "common" in v[2] or "common" in v[3]})}
+
+
+def _requests(cands: list[dict], facts: dict, analyses: list[dict]) -> list[dict]:
+    """7.6: the close candidates (within 2 points of the best), two by two; the bundles still unknown in which they expect
+    differently → the data for them; most pairs split first, then the easiest. Five at most."""
+    if not cands:
+        return []
+    best = max(c["score"] for c in cands)
+    top = [c for c in cands if c["score"] >= best - 2][:8]
+    split: dict[str, set] = {}
+    for a, b in itertools.combinations(top, 2):
+        for f, (bundle, rule) in MORE.items():
+            if f in facts:
+                continue
+            if rule.get(a["id"], 0) != rule.get(b["id"], 0):
+                for d in NEED.get(bundle, []):
+                    split.setdefault(d, set()).add((a["id"], b["id"]))
+        for c in (a, b):  # a rule of either on a fact not known
+            for f in H[c["id"]][2] + H[c["id"]][3]:
+                if f not in facts and BUNDLE.get(f) in NEED:
+                    for d in NEED[BUNDLE[f]]:
+                        split.setdefault(d, set()).add((a["id"], b["id"]))
+    if any((r.get("physics") or {}).get("need") for r in analyses):
+        split.setdefault("D5", set())
+    order = sorted(split, key=lambda d: (-len(split[d]), DATA[d][1], int(d[1:])))[:5]
+    out = []
+    for d in order:
+        what, ease, where, link = DATA[d]
+        pairs = sorted(split[d])
+        out.append({"id": d, "what": what, "ease": ease, "where": where, "link": link, "pairs": [list(p) for p in pairs[:3]],
+                    "why": "가르는 후보: " + " · ".join(f"{a} ↔ {b}" for a, b in pairs[:3]) if pairs else "요인을 물리량(장력 · 온도)으로 옮김"})
+    return out
+
+
+def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: dict) -> dict:
+    ev = collect(eq, product, analyses, feats, s)
+    facts, found = ev["facts"], set(ev["ids"])
+    level = 2 if ev["n_rolls"] >= 3 else 1
+    cands = score(facts, found, level)
+    res = probability(cands, level) if cands else {"p": {}, "side": {}, "other": 1.0, "undecided": 0.0, "range": {}, "side_range": {}, "leans": {}}
+    for c in cands:
+        p = res["p"][c["id"]]
+        st_ = strength(p)
+        st_ = "보통" if level == 1 and st_ == "강함" else st_  # (D21: evidence level 1 says "보통" at most)
+        c.update(p=p, pct=pct(p), range=[pct(x) for x in res["range"][c["id"]]], strength=st_, lean=res["leans"].get(c["id"]))
+    cands.sort(key=lambda c: -c["p"])
+    ok = [a for a in analyses if a.get("enough")]
+    # ① the one-line conclusion
+    inside = [f"{a['roll']}: {words(a.get('wording'))}" for a in ok]
+    along = sorted({i for a in ok for i in (x["id"] for x in a.get("findings", []) if x.get("show", True)) if i.startswith("B")})
+    rho = next((i["value"] for i in ev["items"] if i["id"] == "E1" and "value" in i), None)
+    head = {"inside": " / ".join(inside) if inside else "판정할 롤 없음",
+            "rho": None if rho is None else f"되돌아감 {min(100, max(0, round(100 * rho)))} %",  # (ρ beyond 0 … 1 is its noise)
+            "along": " · ".join(B_WORD.get(i, i) for i in along) or "변화 없음"}
+    impact = next((i["text"] for i in ev["items"] if i["id"] == "E17"), "MARGIN 영향: 계산하지 않음 (마진 값 없음)")
+    # ⑤ the factors: each shown candidate with the physical quantity (when its mechanism is a strain) and its tests
+    st = next((a.get("strain") for a in ok if a.get("strain")), None)
+    phys = next((a.get("physics") for a in ok if a.get("physics")), None)
+    factors = []
+    for c in cands:
+        unknown = sorted({BUNDLE[f] for f in H[c["id"]][2] + H[c["id"]][3] if f not in facts and f in BUNDLE})
+        q = None
+        if st and c["id"] in ("R2", "R3", "E4", "E5", "E8", "E14", "R13", "R11"):
+            q = f"MD {st['md_ppm']:+.0f} ppm · CD {st['cd_ppm']:+.0f} ppm ({st['source']})"
+            vals = (phys or {}).get("values") or {}
+            if vals:
+                q += " — " + " · ".join({"tension_n_per_m": f"장력 ≈ {v:.1f} N/m", "temperature_c": f"온도 ≈ {v:.1f} °C", "humidity_rh": f"습도 ≈ {v:.0f} %RH",
+                                         "frame_temperature_c": f"구조물 ≈ {v:.1f} °C"}.get(k, k) for k, v in vals.items())
+        factors.append({"id": c["id"], "quantity": q, "match": [x["text"] for x in c["support"]], "against": [x["text"] for x in c["oppose"]],
+                        "unknown": unknown, "strength": c["strength"], "excluded": c["strength"] == "배제"})
+    reqs = _requests(cands, facts, ok)
+    n_bars = sum(a.get("n_bars", 0) for a in analyses)
+    n_used = sum(a.get("n_used", a.get("n_bars", 0)) for a in ok)
+    limits = []
+    if level == 1:
+        limits.append(("롤 1개" if ev["n_rolls"] <= 1 else f"롤 {ev['n_rolls']}개") + "의 결과라 설비인지 롤인지는 아직 가를 수 없음 — 같은 설비의 롤 3개 이상으로 가를 수 있음")
+    hidden = sorted({x["id"] for a in ok for x in a.get("findings", []) if not x.get("show", True)})
+    if hidden:
+        limits.append(f"찾았지만 이름을 붙이지 않은 유형: {', '.join(hidden)} (합성 검증 95 % 미만)")
+    return {"level": level, "head": head, "impact": impact, "evidence": ev["items"], "facts": facts, "found": sorted(found),
+            "candidates": [{k: v for k, v in c.items() if k not in ("raw",)} for c in cands],
+            "sides": {k: {"p": v, "pct": pct(v), "range": [pct(x) for x in res["side_range"].get(k, [v, v])]} for k, v in res["side"].items()},
+            "other": pct(res["other"]), "undecided": pct(res["undecided"]) if res["undecided"] >= 0.05 else None,
+            "verdict": verdict(res, level) if cands else "후보 없음 — 찾은 유형이 가설 사전의 관련 유형에 없음",
+            "factors": factors, "requests": reqs, "tests": [t for a in ok for t in a.get("tests", [])][:11],
+            "trust": {"rolls": ev["n_rolls"], "bars": n_bars, "used": n_used, "limits": limits}}

@@ -951,8 +951,7 @@ def roll_trend(request: Request, eq: str, rolls: str, product: str | None = None
     Kept per condition; a second window asking the same gets 304."""
     import hashlib
 
-    from .rolltrend import cases, heavy, series
-    from .rolltrend.settings import digest, settings
+    from .rolltrend.settings import digest
     rl = [r for r in rolls.split(",") if r]
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
@@ -970,16 +969,49 @@ def roll_trend(request: Request, eq: str, rolls: str, product: str | None = None
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
 
-    def one(roll: str) -> dict:
-        f = heavy.features(eq, prod, roll)
-        def make() -> dict:
-            a = cases.analyse(f, settings(), set(ex), rng)
-            return {**a, "series": series.series(f, settings(), a, set(ex), rng)}  # (4-1: what the roll-trend tab draws)
-        r = store.memo(("roll-trend", eq, prod, roll, ex, rng, store.key, digest()), make)
-        return {"roll": roll, "bars": [{"uid": b["uid"], "label": b["label"], "skip": b.get("skip")} for b in f["bars"]], "channels": f["channels"],
-                "heavy_ms": f.get("ms"), **r}
-    out = {"equip_id": eq, "product": prod, "rolls": [one(r) for r in rl], "settings": digest()}
+    out = {"equip_id": eq, "product": prod, "rolls": [_rt_one(eq, prod, r, ex, rng) for r in rl], "settings": digest()}
     return Response(json.dumps(out, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
+
+
+def _rt_one(eq: str, prod: str, roll: str, ex: frozenset, rng: tuple[int, int] | None) -> dict:
+    """One roll's analysis under a condition (kept per condition) with the tab's series — roll-trend and roll-diagnosis."""
+    from .rolltrend import cases, heavy, series
+    from .rolltrend.settings import digest, settings
+    f = heavy.features(eq, prod, roll)
+
+    def make() -> dict:
+        a = cases.analyse(f, settings(), set(ex), rng)
+        return {**a, "series": series.series(f, settings(), a, set(ex), rng)}  # (4-1: what the roll-trend tab draws)
+    r = store.memo(("roll-trend", eq, prod, roll, ex, rng, store.key, digest()), make)
+    return {"roll": roll, "bars": [{"uid": b["uid"], "label": b["label"], "skip": b.get("skip")} for b in f["bars"]], "channels": f["channels"],
+            "heavy_ms": f.get("ms"), **r}
+
+
+@data.get("/equipments/{eq}/roll-diagnosis")
+def roll_diagnosis(request: Request, eq: str, rolls: str, product: str | None = None, exclude: str = ""):
+    """RC6 4-4 · 4-5 진단 (design 8.1): the chosen rolls' analyses (the same as roll-trend, under the same condition) →
+    the evidence (P8), the hypotheses' scores and estimated probabilities (P9, RC6_CAUSE_ANALYSIS 5), the factor table,
+    the data that would split the close candidates, how far to trust it. ETag 304 for a second window."""
+    import hashlib
+
+    from .rolltrend import diagnose, heavy
+    from .rolltrend.settings import digest, settings
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
+    prod = _product(eq, product)
+    ex = frozenset(x for x in exclude.split(",") if x)
+    tag = '"' + hashlib.sha1(f"{store.key}|{digest()}|diag|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    head = {"ETag": tag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=head)
+
+    def make() -> dict:
+        an = [_rt_one(eq, prod, r, ex, None) for r in rl]
+        return diagnose.diagnose(eq, prod, an, [heavy.features(eq, prod, r) for r in rl], settings())
+    out = store.memo(("roll-diagnosis", eq, prod, tuple(rl), ex, store.key, digest()), make)
+    return Response(json.dumps({"equip_id": eq, "product": prod, "rolls": rl, **out}, separators=(",", ":"), default=_json_default),
+                    media_type="application/json", headers=head)
 
 
 @data.get("/ops/rolltrend-summary")

@@ -212,3 +212,19 @@ def test_roll_trend_api_carries_the_tab_series(client_heavy):
     s = d["series"]
     n = len(s["uids"])
     assert n and len(s["rows"]["Tx"]["g"]) == n and len(s["cell"]) == n and set(s["uids"]) <= {b["uid"] for b in d["bars"]}
+
+
+def test_roll_diagnosis_api(client_heavy):
+    """4-5: the diagnosis per chosen rolls — level, verdict, evidence, candidates (each with a probability and range),
+    the requests; the same question again with its mark → 304."""
+    c, ds, heavy, store_ = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll, prod = bars[0]["roll_id"], bars[0]["product"]
+    url = f"/equipments/EQA/roll-diagnosis?rolls={roll}&product={prod}&dataset={ds}"
+    r = c.get(url)
+    assert r.status_code == 200
+    d = r.json()
+    assert d["level"] == 1 and d["verdict"] and d["evidence"] and "limits" in d["trust"]
+    for k in d["candidates"]:
+        assert k["pct"] and len(k["range"]) == 2
+    assert c.get(url, headers={"If-None-Match": r.headers["etag"]}).status_code == 304

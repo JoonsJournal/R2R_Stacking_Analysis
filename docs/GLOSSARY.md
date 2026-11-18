@@ -266,6 +266,45 @@
 | `menu_rt_only` | **이 구간만 분석 (Analyse this range only)** | Only | 롤 경향 분석을 고른 bar 들만으로 — 모든 창에 함께 |
 | `menu_rt_drop` | **이 구간 빼고 분석 (Analyse without this range)** | Without | 고른 bar 들을 빼고 롤 경향을 다시 분석 — 모든 창에 함께 |
 | `rt_out_mode` | **이상 bar (Outlier bars)** | Outliers | 포함 = 그대로 분석 · 제외 = 빼고 다시 분석 · 이상만 = 이상 bar 만 보기 (모든 창) |
+| `hyp_R1` | **시트 두께가 한 방향으로 쐐기형 (Wedge-shaped sheet thickness)** | R1 | 가설 R1 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R2` | **시트의 고른 신축 (잔류 용제·흡습·온도) (Even sheet expansion (solvent, moisture, heat))** | R2 | 가설 R2 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R3` | **시트가 MD 로 당겨져 늘어남 (Sheet stretched along MD)** | R3 | 가설 R3 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R4` | **한쪽 가장자리가 늘어진 시트 (캠버) (Sheet with one slack edge (camber))** | R4 | 가설 R4 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R5` | **감김 불량 (단면 불균일, 옆으로 밀려 감김) (Winding defect (uneven, telescoped))** | R5 | 가설 R5 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R6` | **인쇄 패턴의 피치·위치가 길이 방향으로 변함 (Print pitch changing along the length)** | R6 | 가설 R6 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R7` | **인쇄 패턴이 비스듬하거나 직각이 아님 (Print pattern skewed or not square)** | R7 | 가설 R7 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R8` | **그 구간의 시트 결함 (주름·이물·두께) (Local sheet defect (wrinkle, particle, thickness))** | R8 | 가설 R8 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R9` | **필름 이음매 (Film splice)** | R9 | 가설 R9 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R10` | **한 모서리 마크의 인쇄 품질 (Print quality of one corner mark)** | R10 | 가설 R10 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R11` | **롤 안쪽으로 갈수록 시트 상태가 변함 (Sheet changing toward the roll core)** | R11 | 가설 R11 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R12` | **홀수층·짝수층 패턴의 상대 위치 차 (Odd/even pattern registration)** | R12 | 가설 R12 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_R13` | **롤 바깥쪽의 시트가 안쪽과 다름 (Outer wraps differ from the inner sheet)** | R13 | 가설 R13 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E1` | **적층 테이블의 상하 이동이 수직이 아니거나 돌아감 (Table's vertical travel not square or rotating)** | E1 | 가설 E1 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E2` | **층마다 위치 결정·정렬 목표의 치우침이 쌓임 (Per-layer alignment bias accumulating)** | E2 | 가설 E2 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E3` | **회전 정렬의 치우침·누적 (Rotation alignment bias)** | E3 | 가설 E3 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E4` | **가압 조건 (압력·온도·기울기) (Pressing conditions (pressure, heat, tilt))** | E4 | 가설 E4 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E5` | **장력 제어 (롤 지름 보상, 조절부) (Tension control (diameter compensation, dancer))** | E5 | 가설 E5 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E6` | **가장자리 제어·가이드 롤 (Edge control / guide roll)** | E6 | 가설 E6 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E7` | **이송 롤러의 편심·구동의 주기 오차 (Feed roller eccentricity / drive period)** | E7 | 가설 E7 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E8` | **가동 시간에 따른 열 변형 (Thermal drift with running time)** | E8 | 가설 E8 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E9` | **흡착·이송 때 시트가 미끄러지거나 돎 (Sheet slipping during suction / transfer)** | E9 | 가설 E9 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E10` | **동작 순서의 단계 (레시피·중간 가압·재정렬) (A recipe step (mid press, realignment))** | E10 | 가설 E10 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E11` | **소모품의 마모·오염 (Consumable wear or contamination)** | E11 | 가설 E11 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E12` | **정지·재시작의 영향 (Stop / restart effect)** | E12 | 가설 E12 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E13` | **bar 를 시작할 때의 위치 결정 (Positioning at the bar start)** | E13 | 가설 E13 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E14` | **롤 교체·재가동 뒤 장력·온도가 자리 잡는 구간 (Settling after a roll change / restart)** | E14 | 가설 E14 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E15` | **bar 의 첫 층들이 받침 위에 놓일 때의 자리 잡기 (First layers settling on the carrier)** | E15 | 가설 E15 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_E16` | **쌓이는 높이에 따라 되풀이되는 동작이 시트를 밀었다 놓음 (A height-linked motion pushing the sheet)** | E16 | 가설 E16 (설비 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_M1` | **카메라 좌표계가 뒤집히거나 X·Y 가 바뀜 (Camera axes flipped or swapped)** | M1 | 가설 M1 (측정(카메라), docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_M2` | **카메라 배율 설정 오차 (Camera scale setting error)** | M2 | 가설 M2 (측정(카메라), docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_M3` | **카메라 번호와 위치 설정이 다름 (Camera number / place mismatch)** | M3 | 가설 M3 (측정(카메라), docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_M4` | **한 카메라의 지지대 변위·고정 풀림 (One camera's mount shifted or loose)** | M4 | 가설 M4 (측정(카메라), docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_M5` | **한 카메라의 광축 기울기·초점 (One camera's optical tilt / focus)** | M5 | 가설 M5 (측정(카메라), docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_M6` | **한 카메라의 인식 불량 (조명·오염·멈춘 값) (One camera's recognition (light, dirt, stuck))** | M6 | 가설 M6 (측정(카메라), docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `hyp_M7` | **유지보수 뒤 카메라 재조정 (Camera readjusted after maintenance)** | M7 | 가설 M7 (측정(카메라), docs/RC6_DESIGN_ROLL_TREND.md 7장) |
+| `side_roll` | **롤 쪽 (Roll side)** | Roll | 시트 · 감김 · 인쇄 패턴 |
+| `side_equip` | **설비 쪽 (Equipment side)** | Equipment | 적층부 · 이송·장력 · 가이드 · 열 · 동작 순서 · 소모품 |
+| `side_camera` | **설비 쪽 — 카메라 (Equipment — camera)** | Camera | 측정: 실제 변형이 아닐 수 있음 |
 
 ## 카메라와 데이터 상태
 
