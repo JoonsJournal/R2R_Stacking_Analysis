@@ -27,7 +27,7 @@ export function RolltrendSummary() {
     ['9', '기준값 가까이에서 갈린 판정', pct(d.near_threshold)],
     ['10', '주기가 잡힌 롤 · 주기의 중앙값', `${pct(d.periodic.share)} · ${d.periodic.median_layers ?? '—'} 층`],
     ['11', '카메라 의심이 나온 설비 수', String(d.camera_suspect_equipments)],
-    ['12', '설비 분석', '원인 분석(단계 6)에서'],
+    ['12', '설비 분석', '원인 분석에서'],
   ] : [];
   return (
     <details className="panel" data-testid="rolltrend-summary">

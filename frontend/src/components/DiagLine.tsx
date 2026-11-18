@@ -21,7 +21,7 @@ export function DiagLine({ diag, outliers, testid = 'diag-line' }: { diag: Diagn
       <span className="chip" data-testid={`${testid}-verdict`} title={top ? `가장 앞선 후보 ${top.id} ${top.pct}` : ''}>{diag.verdict}</span>
       <span style={{ marginLeft: 'auto' }} />
       <button type="button" className={`btn sm${open ? ' on' : ''}`} data-testid={`${testid}-open`} onClick={() => useUI.getState().set({ diagOpen: !open })}>진단 {open ? '닫기' : '열기'} ▸</button>
-      <button type="button" className="btn sm" disabled title="원인 분석 메뉴는 단계 6 에서 — 지금의 설비·롤·조건을 넘겨줌">원인 분석 ▸</button>
+      <button type="button" className="btn sm" disabled title="원인 분석 메뉴 (준비 중) — 지금의 설비·롤·조건을 넘겨줌">원인 분석 ▸</button>
     </div>
   );
 }

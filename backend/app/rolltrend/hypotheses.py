@@ -19,6 +19,12 @@ SAY = {"height": "높이를 따라감", "time": "시간을 따라감", "bar_flat
        "one_cam": "한 카메라만", "four_cam_jitter": "네 대가 함께 흔들림", "corner": "한 모서리에만", "jitter_grows": "흔들림이 커짐",
        "same_layer": "같은 층 번호에서 되풀이", "parity_only": "홀짝 차만 변함", "parity": "홀짝 차가 변함", "index_agrees": "형상 지수가 같은 방향",
        "early": "롤 초반의 자리 잡기"}
+SAY_AGAINST = {"early": "변화가 롤 초반에서 멈춤 — 롤 전체에서 변해야 함", "md_only": "MD 에만 변함 — 당김이면 CD 가 반대로 변해야 함",
+               "height": "높이를 따라감 — 이 요인이면 시간(다음 bar 로 이어짐)을 따라가야 함", "time": "시간을 따라감 — 이 요인이면 높이(bar 마다 처음으로)를 따라가야 함",
+               "pull": "Δx · Δy 반대 부호(당겨짐) — 고른 신축이면 같은 부호", "iso": "Δx · Δy 같은 부호 — 당김이면 반대 부호",
+               "stop_match": "정지 기록과 맞음 — 시트 쪽이면 정지와 무관해야 함", "no_stop": "정지 기록 없음 — 이 요인이면 정지와 맞아야 함",
+               "one_cam": "한 카메라만 — 이 요인이면 네 대가 함께", "four_cam_jitter": "네 대가 함께 흔들림 — 이 요인이면 한 카메라만",
+               "flow": "흐름이 bar 를 넘어 이어짐 — 이 요인이면 bar 안은 그대로"}  # (an oppose reason in the design's 7.6 wording: what was seen — what this factor would show)  # (an oppose reason worded as the design's 7.6 example)
 
 # id: (side, related cases, support facts, oppose facts, what to check) — side: roll · equip · camera (M: shown on the equipment side with "카메라")
 H: dict[str, tuple[str, set[str], list[str], list[str], str]] = {
@@ -39,7 +45,7 @@ H: dict[str, tuple[str, set[str], list[str], list[str], str]] = {
     "E2": ("equip", {"A1", "A2", "A17"}, ["common"], ["differs"], "정렬 보정 설정, 이송량"),
     "E3": ("equip", {"A7"}, ["common"], [], "회전 보정 기록"),
     "E4": ("equip", {"A5", "A3", "A4", "A8", "A9", "A11", "A12"}, ["iso", "common"], ["time"], "가압판 평행도, 온도 분포"),
-    "E5": ("equip", {"A6", "B4", "B8", "B9"}, ["pull"], ["differs"], "장력 기록"),
+    "E5": ("equip", {"A6", "B4", "B8", "B9"}, ["pull"], ["differs", "early"], "장력 기록"),
     "E6": ("equip", {"B3", "B7", "A8"}, ["common", "period_roller"], ["differs"], "가이드 롤 평행도, 센서"),
     "E7": ("equip", {"B9"}, ["period_roller", "common"], ["differs"], "롤러 둘레와 주기 비교"),
     "E8": ("equip", {"B2", "B6", "B11", "A12"}, ["stop_match"], [], "가동 시작 뒤 경과 시간과 비교"),
@@ -82,7 +88,7 @@ def score(facts: dict[str, bool], found: set[str], level: int) -> list[dict]:
                 b = BUNDLE[f]
                 if 2 >= abs(pts.get(b, 0)):
                     pts[b] = -2
-                why_o.append({"fact": f, "text": SAY[f], "bundle": b})
+                why_o.append({"fact": f, "text": SAY_AGAINST.get(f, SAY[f]), "bundle": b})
         if facts.get("index_agrees") and any(c.startswith("A") for c in cases):  # 다른 화면과 맞음: +1 at most
             pts.setdefault("다른 화면과 맞음", 1)
             why_s.append({"fact": "index_agrees", "text": SAY["index_agrees"], "bundle": "다른 화면과 맞음"})

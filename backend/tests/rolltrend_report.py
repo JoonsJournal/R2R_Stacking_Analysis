@@ -108,7 +108,14 @@ def main(path: str) -> None:
     rows.append(("섞음: 망가진 bar 1개 (20 · 40 bar 의 5 · 2.5 %) — 유형은 그대로, 다른 것 없음", sum(ng), len(ng), 0.90))
     ln = [(r["cid"] in r["found"] and not extra(r["cid"], r["found"], {"C7"})) for r in by["lens"]]
     rows.append(("섞음: bar 마다 층수 60 ~ 100 % — 유형은 그대로 (C7 은 함께 나와도 됨)", sum(ln), len(ln), 0.90))
-    out += ["", "| 기준 (설계 12장 · 검토 R3-2) | 결과 | 기준값 | 통과 |", "|---|---|---|---|"]
+    want = {"A6": "당겨서 늘어남", "A5": "고르게 팽창", "A3": "MD 에만 작용", "B12": "MD 에만 작용"}  # (검토 R4-3: the case put in, or 판정 불가)
+    for cid in want:
+        for sz in (2, 5, 10):
+            rr = [r for r in by["t1"] if r["cid"] == cid and json.loads(r["cond"])["size"] == sz]
+            okk = [r["tests"]["T1"] in (want[cid], None) for r in rr]
+            said = sum(1 for r in rr if r["tests"]["T1"] == want[cid])
+            rows.append((f"판별 시험 T1: {cid} {sz} µm → \"{want[cid]}\" 또는 판정 불가 (그 말로 {said}/{len(rr)})", sum(okk), len(okk), 0.95))
+    out += ["", "| 기준 (설계 12장 · 검토 R3-2 · R4-3) | 결과 | 기준값 | 통과 |", "|---|---|---|---|"]
     for name, a, b, th in rows:
         okr = (a / b >= th) if th > 0 else (a / b <= -th) if th < 0 and b else None
         out.append(f"| {name} | {a}/{b} ({pct(a, b)}) | {'참고' if th == 0 else ('≥' if th > 0 else '≤') + f' {round(abs(th) * 100)} %'} | {'—' if okr is None else '✓' if okr else '✗'} |")

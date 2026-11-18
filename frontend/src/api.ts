@@ -502,7 +502,7 @@ export type Diagnosis = {
   evidence: DiagEvidence[]; found: string[]; candidates: DiagCand[]; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
   other: string; undecided: string | null; verdict: string;
   factors: { id: string; quantity: string | null; match: string[]; against: string[]; unknown: string[]; strength: string; excluded: boolean }[];
-  requests: { id: string; what: string; ease: number; where: string; link: string | null; why: string; pairs: string[][] }[];
+  requests: { id: string; what: string; ease: number; where: string; link: string | null; ready: boolean; why: string; pairs: string[][] }[]; // (ready: the place exists now — 검토 R4-2)
   trust: { rolls: number; bars: number; used: number; limits: string[] };
 };
 

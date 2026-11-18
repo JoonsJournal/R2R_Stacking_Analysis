@@ -58,6 +58,7 @@ def jobs(seeds: int) -> list:
             j += [("A16", {**c, "size": 0.0, "out": out}, 3000 + s, "outlier"), ("A1", {**c, "out": out}, 3500 + s, "outlier")]
     j += [(cid, {**c, "ng": 1}, 4000 + s, "ng") for cid in ("A1", "A3", "B3", "B5", "B12", "A17") for c in MIXED for s in range(seeds)]
     j += [(cid, {**c, "vary_len": True}, 5000 + s, "lens") for cid in ("A1", "A3", "A17", "B1", "B5", "A10") for c in MIXED for s in range(seeds)]
+    j += [(cid, {**c, "size": sz}, 6000 + s, "t1") for cid in ("A6", "A5", "A3", "B12") for sz in (2, 5, 10) for c in MIXED for s in range(seeds)]  # (검토 R4-3)
     return j
 
 

@@ -69,11 +69,17 @@ def run(analysis: dict, feat: dict, s: dict, bars: list[dict], all_bars: list[di
         if abs(st["md_um"]) < lim_um:
             res.append(_unknown("T1", f"MD 변화가 검출 한계 아래 ({lim_um / st['a_um'] * 1e6:.0f} ppm)"))
         elif abs(st["cd_um"]) < lim_um:
-            res.append({"id": "T1", "result": "MD 에만 작용", "value": 0.0, "note": f"CD 변화가 검출 한계 아래 ({lim_um / st['b_um'] * 1e6:.0f} ppm)"})
+            # 검토 R4-3: a pull would show CD at 0.3 ~ 0.45 × MD — only when that would be over the CD limit is "MD only" said
+            cd_lim_ppm = lim_um / st["b_um"] * 1e6
+            if 0.45 * abs(st["md_ppm"]) > cd_lim_ppm:
+                res.append({"id": "T1", "result": "MD 에만 작용", "value": 0.0, "note": f"CD 변화가 검출 한계 아래 ({cd_lim_ppm:.0f} ppm) — 당김이었다면 보였을 크기"})
+            else:
+                res.append(_unknown("T1", f"CD 변화가 검출 한계 {cd_lim_ppm:.0f} ppm 아래 — MD 변화가 더 크거나 CD 가 덜 흔들려야 가를 수 있음"))
         else:
             r = st["cd_ppm"] / st["md_ppm"]
-            pull, iso, none = tt.get("poisson_pull", [-0.45, -0.3]), tt.get("poisson_iso", [0.7, 1.3]), tt.get("poisson_none", 0.15)
-            kind = "당겨서 늘어남" if pull[0] - 0.1 <= r <= pull[1] + 0.1 or r < 0 and r > -0.6 else "고르게 팽창" if iso[0] <= r <= iso[1] else "MD 에만 작용" if abs(r) <= none else "섞임"
+            iso, none = tt.get("poisson_iso", [0.7, 1.3]), tt.get("poisson_none", 0.15)
+            # (the order matters — 검토 R4-3: a ratio near 0 is "MD only", not "pulled")
+            kind = "MD 에만 작용" if abs(r) <= none else "당겨서 늘어남" if -0.6 <= r <= -0.2 else "고르게 팽창" if iso[0] <= r <= iso[1] else "섞임"
             res.append({"id": "T1", "result": kind, "value": r})
     # T2 — where the movement is zero along MD (the reference the alignment holds)
     if st is None or abs(st["md_um"]) < s["min_effect_um"]:

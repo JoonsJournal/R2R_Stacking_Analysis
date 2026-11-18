@@ -66,5 +66,5 @@ def roll(cid: str, size: float = 5.0, sigma: float = 1.5, layers: int = 300, nb:
         rels.append(np.concatenate([rel[:, :, 0], rel[:, :, 1]], axis=1))
         lays.append(z)
     k, R = repeat_component(rels, lays)
-    return {"roll": cid, "channels": ["FP1", "FP2", "FP3", "FP4"], "xi": rc.XI, "eta": rc.ETA, "a": 1.0, "b": 1.0, "bars": bars,
+    return {"roll": cid, "channels": ["FP1", "FP2", "FP3", "FP4"], "xi": rc.XI, "eta": rc.ETA, "a": 50000.0, "b": 50000.0, "bars": bars,  # (검토 R4-4: company-scale lever arms — a = b keeps P58)
             "repeat": {"k": k.tolist(), "R": R.T.tolist()}}

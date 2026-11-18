@@ -86,3 +86,59 @@ def test_what_one_case_explains_is_not_another(cid, with_, without):
     for seed in range(4):
         ids = {x["id"] for x in analyse(sy.roll(cid, seed=seed), S)["findings"]}
         assert with_ in ids and not (ids & without), (seed, ids)
+
+
+def test_requests_name_hypotheses_and_hold_no_work_in_progress():
+    """검토 R4-1 · R4-2: what the equipment · material people read — the request's why by names (numbers only in pairs),
+    no "단계 n" in any place, a place not there yet marked (the screen says "(준비 중)", the letter leaves it out)."""
+    import re
+    f = sy.roll("C8", seed=2)
+    d = diagnose("X", "P", [{**analyse(f, S), "roll": "S"}], [f], S)
+    assert d["requests"]
+    for r in d["requests"]:
+        assert not re.search(r"\b[REM][0-9]+\b", r["why"]), r["why"]
+        assert "단계" not in r["where"] and "ready" in r
+    assert any(not r["ready"] for r in d["requests"]) or all(r["link"] in ("rolls", "settings") for r in d["requests"])
+
+
+def test_ruled_out_nearby_factors_with_their_reason():
+    """검토 R4-5: on the settling roll (C8), the tension change (E5) is shown ruled out — the change stops early."""
+    f = sy.roll("C8", seed=2)
+    d = diagnose("X", "P", [{**analyse(f, S), "roll": "S"}], [f], S)
+    e5 = next((x for x in d["factors"] if x["id"] == "E5"), None)
+    assert e5 and e5["excluded"] and any("초반" in t for t in e5["against"])
+    assert "E5" not in {c["id"] for c in d["candidates"]}
+
+
+@pytest.mark.parametrize("cid,want", [("A6", "당겨서 늘어남"), ("A5", "고르게 팽창"), ("A3", "MD 에만 작용")])
+def test_t1_says_its_case_or_cannot_tell(cid, want):
+    """검토 R4-3: CD ÷ MD — the case put in, or "판정 불가" when CD would hide under its limit; never another case."""
+    for size in (2, 5, 10):
+        t1 = next(t for t in analyse(sy.roll(cid, size=size, seed=3), S)["tests"] if t["id"] == "T1")
+        assert t1["result"] in (want, None), (size, t1)
+    t1 = next(t for t in analyse(sy.roll(cid, size=10, seed=3), S)["tests"] if t["id"] == "T1")
+    assert t1["result"] == want
+
+
+def test_strain_and_tension_at_company_scale():
+    """검토 R4-4: the synthetic lever arms are company-sized (50,000 µm), so ppm and the tension are checked: ppm = µm ÷ a,
+    tension = strain × E × t (design 7.4)."""
+    f = sy.roll("B12", size=6, seed=2)
+    s2 = {**S, "physics": {**S.get("physics", {}), "film_thickness_um": 40, "film_modulus_gpa": 4}}
+    a = analyse(f, s2)
+    st = a["strain"]
+    assert st["md_ppm"] == pytest.approx(st["md_um"] / 50000 * 1e6) and 30 <= abs(st["md_ppm"]) <= 200
+    assert a["physics"]["values"]["tension_n_per_m"] == pytest.approx(abs(st["md_ppm"]) * 1e-6 * 4e9 * 40e-6)
+
+
+def test_no_work_in_progress_words_in_user_strings():
+    """검토 R4-2 · 수신함 #31: no "단계 n" in the strings of the server and the screens (comments aside)."""
+    import re
+    root = Path(__file__).resolve().parents[2]
+    bad = []
+    for p in list((root / "backend" / "app").rglob("*.py")) + [q for q in (root / "frontend" / "src").rglob("*.ts*") if ".test." not in q.name]:
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            code = line.split("#")[0] if p.suffix == ".py" else line.split("//")[0]
+            if re.search(r"""['"`][^'"`]*단계 ?[0-9]""", code):
+                bad.append(f"{p.name}:{i}")
+    assert not bad, bad

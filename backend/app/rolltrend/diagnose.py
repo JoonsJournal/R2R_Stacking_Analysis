@@ -9,7 +9,7 @@ import itertools
 
 from ..causeanalysis.prob import pct, probability, strength, verdict
 from .evidence import B_WORD, collect, words
-from .hypotheses import BUNDLE, H, score
+from .hypotheses import BUNDLE, H, SAY, SAY_AGAINST, score
 
 # 7.6 the data dictionary: (what, ease 1 easy · 2 medium · 3 hard, where it goes, the place's link)
 DATA = {
@@ -19,15 +19,26 @@ DATA = {
     "D4": ("마크 간격 a · b, 층 두께", 1, "모델 설정", "settings"),
     "D5": ("캐리어 필름의 두께 · 탄성률, 열팽창 · 흡습 팽창 계수", 2, "physics 설정", "settings"),
     "D6": ("층당 이송 길이, 이송 · 가이드 · 인쇄 롤러의 둘레", 2, "physics 설정", "settings"),
-    "D7": ("롤 이력: 제조일, 보관 기간, 인쇄 로트, 감긴 방향", 2, "롤 이력 표 (원인 분석 [자료] — 단계 6)", "data"),
-    "D8": ("정지의 사유, 유지보수 · 카메라 조정 날짜", 2, "설비 기록 표 (원인 분석 [자료] — 단계 6)", "data"),
-    "D9": ("장력 기록 (시각, 장력)", 3, "기록 올리기 — 다음 판에서", None),
-    "D10": ("온도 · 습도 기록 (시각, 값)", 3, "기록 올리기 — 다음 판에서", None),
+    "D7": ("롤 이력: 제조일, 보관 기간, 인쇄 로트, 감긴 방향", 2, "원인 분석 [자료] — 롤 이력 표", "data"),
+    "D8": ("정지의 사유, 유지보수 · 카메라 조정 날짜", 2, "원인 분석 [자료] — 설비 기록 표", "data"),
+    "D9": ("장력 기록 (시각, 장력)", 3, "기록 올리기", None),
+    "D10": ("온도 · 습도 기록 (시각, 값)", 3, "기록 올리기", None),
     "D11": ("받침 · 지그 번호 (bar 마다)", 2, "DB 에 있으면 읽음", None),
-    "D12": ("기준 시편을 되풀이해 잰 값", 3, "다음 판에서", None),
+    "D12": ("기준 시편을 되풀이해 잰 값", 3, "따로 롤처럼 넣음", None),
     "D13": ("설비의 정렬 방식 (언제 재는가, 무엇에 맞추는가)", 1, "설비 설정", "settings"),
     "D14": ("롤 치수: 심의 지름, 바깥 지름", 1, "롤 이력 표 또는 모델 설정", "data"),
 }
+NEAR = {"B12": {"B4", "B2"}, "C8": {"B4", "B2"}, "A3": {"A6", "A5"}, "A6": {"A3", "A5"}, "A5": {"A3", "A6"}, "A17": {"A1", "A3"},
+        "B5": {"B1"}, "B6": {"B5"}, "B3": {"B7", "B9"}, "A10": {"A9", "D6"}}  # (검토 R4-5: the cases a found one is easily taken for)
+READY = {"rolls", "settings"}  # (the places that exist now; the others show "(준비 중)" on the screen and stay out of the letter — 검토 R4-2)
+
+
+def _hname(h: str) -> str:
+    """검토 R4-1: a hypothesis by its name (the dictionary's Korean), never its number, in what people read."""
+    from ..ui_names import ui_table
+    return (ui_table().get(f"hyp_{h}") or {}).get("ko") or h
+
+
 NEED = {"여러 롤": ["D1"], "다시 시작": ["D2", "D8"], "층당·높이당": ["D3", "D4"], "주기": ["D6"], "롤 경계": ["D1", "D7"], "카메라": ["D1"],
         "자리 잡는 단위": ["D2"], "크기": ["D5"]}
 # the facts only more data can give (7.6) — the rules that would read them (hypothesis: support, oppose)
@@ -87,8 +98,9 @@ def _requests(cands: list[dict], facts: dict, analyses: list[dict]) -> list[dict
     for d in order:
         what, ease, where, link = DATA[d]
         pairs = sorted(split[d])
-        out.append({"id": d, "what": what, "ease": ease, "where": where, "link": link, "pairs": [list(p) for p in pairs[:3]],
-                    "why": "가르는 후보: " + " · ".join(f"{a} ↔ {b}" for a, b in pairs[:3]) if pairs else "요인을 물리량(장력 · 온도)으로 옮김"})
+        shown = [f"{_hname(a)} ↔ {_hname(b)}" for a, b in pairs[:2]]
+        why = ("가르는 후보: " + " · ".join(shown) + (f" 외 {len(pairs) - 2}" if len(pairs) > 2 else "")) if pairs else "요인을 물리량(장력 · 온도)으로 옮김"
+        out.append({"id": d, "what": what, "ease": ease, "where": where, "link": link, "ready": link in READY, "pairs": [list(p) for p in pairs], "why": why})
     return out
 
 
@@ -128,6 +140,15 @@ def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: 
                                          "frame_temperature_c": f"구조물 ≈ {v:.1f} °C"}.get(k, k) for k, v in vals.items())
         factors.append({"id": c["id"], "quantity": q, "match": [x["text"] for x in c["support"]], "against": [x["text"] for x in c["oppose"]],
                         "unknown": unknown, "strength": c["strength"], "excluded": c["strength"] == "배제"})
+    # 검토 R4-5: the hypotheses of a nearby case (the same mode or side) that the evidence opposes — shown as ruled out with
+    # the reason, outside the probabilities ("why is the tension not a candidate?")
+    have = {c["id"] for c in cands}
+    for h, (side, rel, _sup, opp, _chk) in H.items():
+        if h in have or not (rel & {n for f in found for n in NEAR.get(f, ())}):
+            continue
+        why = [SAY_AGAINST.get(f, SAY[f]) for f in opp if facts.get(f)]
+        if why:
+            factors.append({"id": h, "quantity": None, "match": [], "against": why, "unknown": [], "strength": "배제", "excluded": True, "near": True})
     reqs = _requests(cands, facts, ok)
     n_bars = sum(a.get("n_bars", 0) for a in analyses)
     n_used = sum(a.get("n_used", a.get("n_bars", 0)) for a in ok)
