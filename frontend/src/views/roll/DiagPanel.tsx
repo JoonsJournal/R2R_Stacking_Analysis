@@ -11,7 +11,7 @@ import { useUI } from '../../store';
 
 const SIDE_KEY: Record<string, string> = { roll: 'side_roll', equip: 'side_equip', camera: 'side_camera' };
 
-export function DiagPanel({ diag, onTab, onBar }: { diag: Diagnosis | null; onTab: (tab: string) => void; onBar: (uid: string) => void }) {
+export function DiagPanel({ diag, onTab, onBar }: { diag: Diagnosis | null; onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void }) {
   const [copied, setCopied] = useState(false);
   if (!diag) return <aside className="diag-panel" data-testid="diag-panel">진단을 계산하는 중…</aside>;
   const one = diag.level <= 1;
@@ -29,7 +29,7 @@ export function DiagPanel({ diag, onTab, onBar }: { diag: Diagnosis | null; onTa
       <section data-testid="diag-evidence"><h4>③ 근거</h4>
         <ul>{diag.evidence.map((e, i) => (
           <li key={i} className={`diag-ev ${e.kind}`} data-testid="diag-ev" data-id={e.id}>
-            <span className="muted">{e.id}</span> {e.link ? <button type="button" className="link" onClick={() => { if (e.link?.tab) onTab(e.link.tab); if (e.link?.bar) onBar(e.link.bar); }}>{e.text}</button> : e.text}
+            <span className="muted">{e.id}</span> {e.link ? <button type="button" className="link" onClick={() => { if (e.link?.tab) onTab(e.link.tab, e.link.row); if (e.link?.bar) onBar(e.link.bar); }}>{e.text}</button> : e.text}
           </li>))}</ul></section>
       <section data-testid="diag-cands"><h4>④ 후보 — {diag.verdict}</h4>
         {sides.length === 0 && <p className="muted">후보 없음 — 찾은 유형({diag.found.join(', ') || '없음'})이 가설 사전의 관련 유형에 없음</p>}
@@ -84,7 +84,7 @@ function Cand({ c }: { c: DiagCand }) {
 }
 
 /** ③ (and the separate chart window): the panel when [진단 열기] was pressed in this window. */
-export function DiagDrawer({ eq, product, rolls, onTab, onBar }: { eq: string; product: string | null; rolls: string[]; onTab: (tab: string) => void; onBar: (uid: string) => void }) {
+export function DiagDrawer({ eq, product, rolls, onTab, onBar }: { eq: string; product: string | null; rolls: string[]; onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void }) {
   const open = useUI((s) => s.diagOpen);
   const { diag } = useDiagnosis(eq, product, rolls, open && rolls.length > 0);
   return open && rolls.length ? <DiagPanel diag={diag} onTab={onTab} onBar={onBar} /> : null;

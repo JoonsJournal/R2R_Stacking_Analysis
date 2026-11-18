@@ -168,7 +168,7 @@ def collect(eq: str, product: str, rolls: list[dict], feats: list[dict], s: dict
                 sh.append((vr / tot, vd / tot, vj / tot))
     if sh:
         a, b_, c = (round(100 * float(np.mean([x[i] for x in sh]))) for i in range(3))
-        add("E12", f"층 히트맵의 무늬: 가로 띠 {a} % · 세로 줄 {b_} % · 나머지 {c} %", link={"tab": "layers"})
+        add("E12", f"층 히트맵의 무늬: 가로 띠 {a} % · 세로 줄 {b_} % · 나머지 {c} %", link={"tab": "layers", "row": "mode"})  # (RC6 7-2: the heatmap opens coloured by the modes)
     # E13 — the Datum trend's conclusion (as it is)
     try:
         from ..datumtrend import datum_trend

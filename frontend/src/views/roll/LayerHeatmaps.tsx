@@ -9,7 +9,9 @@ import { keyName, wheelZooms } from '../../lib/interaction';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSessionState } from '../../lib/viewState';
-import { api, type LayerParam, type RollLayers } from '../../api';
+import { api, type FpLayers, type LayerParam, type RollLayers } from '../../api';
+import { modesOf } from '../../lib/animDraw';
+import { Lko } from '../../lib/labels';
 import { appSettings, type LayerRange } from '../../lib/appSettings';
 import { type Parity, useAnalysisSync } from '../../lib/analysisSettings';
 import { heatRows } from '../../lib/parityView';
@@ -45,6 +47,47 @@ interface Hover { pos: number; row: number }
  *  전체, that parity's layer numbers for 홀수층 / 짝수층 (each row twice as tall, no blank rows); value of position p
  *  at row r = v[p * L + r − 1] (NaN = none), L = the number of rows. */
 interface Grid { nCols: number; L: number; rows: number[]; v: Float32Array; bars: (RollLayers['bars'][number] | null)[]; title: string; sub: string; q?: Quality; explained?: number | null }
+
+/** RC6 7-2: the fp-layers of the rolls as the engine's per-roll layer grids — one value a bar · layer: a mode of the four
+ *  corner cameras (modesOf) or one camera's X / Y, Datum-relative. The bars keep the engine's positions (by uid). */
+function fromFpLayers(engine: RollLayers[], f: FpLayers, colour: 'mode' | 'cam', key: string): RollLayers[] {
+  const MODES = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
+  const ci = f.cams.findIndex((c) => key.startsWith(c.name) && key.length === c.name.length + 1), ai = key.endsWith('y') ? 1 : 0, mj = MODES.indexOf(key);
+  const byUid = new Map(f.bars.map((b) => [b.uid, b]));
+  return engine.map((e) => ({ ...e, values: e.bars.map((eb) => {
+    const b = byUid.get(eb.uid), out: (number | null)[] = new Array(e.max_layer).fill(null);
+    if (!b) return out;
+    b.layer.forEach((L, k) => {
+      if (L < 1 || L > e.max_layer) return;
+      if (colour === 'cam') { out[L - 1] = ci >= 0 ? b.rel[k]?.[ci]?.[ai] ?? null : null; return; }
+      const m = modesOf(f, f.cams.map((_c, c) => { const v = b.rel[k]?.[c]; return v && v[0] != null && v[1] != null ? [v[0], v[1]] as [number, number] : null; }));
+      out[L - 1] = m && mj >= 0 ? m[mj] : null;
+    });
+    return out;
+  }) }));
+}
+
+/** RC6 7-2 the pattern chip: the shown cells' spread split into the layers' means (horizontal bands — the same layer
+ *  number again in every bar), the bars' means (vertical lines — the bar's start) and the rest (an additive two-way
+ *  split; percent of the total). */
+function patternShares(grids: Grid[]): [number, number, number] | null {
+  let row = 0, col = 0, tot = 0;
+  for (const g of grids) {
+    const rs = new Float64Array(g.L), rn = new Float64Array(g.L), cs = new Float64Array(g.nCols), cn = new Float64Array(g.nCols);
+    let sum = 0, n = 0;
+    for (let p = 0; p < g.nCols; p++) for (let r = 0; r < g.L; r++) { const v = g.v[p * g.L + r]; if (Number.isFinite(v)) { rs[r] += v; rn[r]++; cs[p] += v; cn[p]++; sum += v; n++; } }
+    if (n < 4) continue;
+    const mu = sum / n;
+    for (let p = 0; p < g.nCols; p++) for (let r = 0; r < g.L; r++) {
+      const v = g.v[p * g.L + r]; if (!Number.isFinite(v)) continue;
+      const a = rs[r] / rn[r] - mu, b = cs[p] / cn[p] - mu;
+      row += a * a; col += b * b; tot += (v - mu) * (v - mu);
+    }
+  }
+  if (!(tot > 0)) return null;
+  const a = Math.min(100, Math.round((100 * row) / tot)), b = Math.min(100 - a, Math.round((100 * col) / tot));
+  return [a, b, Math.max(0, 100 - a - b)];
+}
 
 function toGrid(d: RollLayers, nCols: number, rows: number[], parity: Parity, q?: Quality): Grid {
   const L = rows.length;
@@ -89,6 +132,12 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
     setSp(next, { replace: true });
   };
   const setParam = (v: LayerParam) => setUrl('hm_p', v, 'tx');
+  // RC6 7-2 (design 9.2 층 히트맵 연결): the colour from [지금 값 | 모드(8) | 카메라별] — the modes and the cameras from the
+  // layer values of fp-layers (Datum-relative), laid out like the engine's layer values
+  const colour = pick<'now' | 'mode' | 'cam'>('hm_c', ['now', 'mode', 'cam'], 'now');
+  const sub = sp.get('hm_m') ?? (colour === 'mode' ? 'Tx' : '');
+  const setColour = (v: 'now' | 'mode' | 'cam') => { const next = new URLSearchParams(window.location.search); if (v === 'now') next.delete('hm_c'); else next.set('hm_c', v); next.delete('hm_m'); setSp(next, { replace: true }); };
+  const setSub = (v: string) => setUrl('hm_m', v, colour === 'mode' ? 'Tx' : '');
   const setView = (v: HeatView) => setUrl('hm_v', v, 'side');
   const [hover, setHover] = useState<Hover | null>(null);
   const [zoom, setZoom] = useSessionState<[number, number] | null>('roll', 'heat.zoom', null); // S2
@@ -100,15 +149,19 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const viewReady = useUI((s) => s.viewReady);
   // K3 반복 층 (the bars' recurring event layers per roll): a dashed line with its count
   const [recurring] = useAsync(() => (rolls.length ? api.recurring(eq, { product, rolls }).catch(() => []) : Promise.resolve([])), [eq, product, rolls.join(',')]);
-  const [data, err, , retry] = useAsync(() => (!viewReady ? new Promise<never>(() => {})
-    : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, param, 'all', ref)))), // every layer: the view dims
-  [eq, product, rolls.join('|'), param, ref, viewReady]);
+  const [engine, err, , retry] = useAsync(() => (!viewReady ? new Promise<never>(() => {})
+    : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, colour === 'now' ? param : 'tx', 'all', ref)))), // every layer: the view dims
+  [eq, product, rolls.join('|'), param, ref, viewReady, colour]);
+  const [fpl] = useAsync(() => (colour !== 'now' && rolls.length ? api.fpLayers(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join('|'), colour]);
+  const cams = fpl?.cams.map((cm) => cm.name) ?? [];
+  const subKey = colour === 'cam' ? (sub || (cams[0] ? `${cams[0]}x` : '')) : sub;
+  const data = useMemo<RollLayers[] | null>(() => (colour === 'now' ? engine ?? null : engine && fpl ? fromFpLayers(engine, fpl, colour, subKey) : null), [engine, fpl, colour, subKey]);
   useEffect(() => { setIdx((i) => Math.min(i, Math.max(0, rolls.length - 1))); }, [rolls.length]);
   useEffect(() => { if (view === 'diff' && rolls.length !== 2) setView('side'); }, [rolls.length, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nCols = data?.[0]?.n_cols ?? 1;
   const maxLayer = Math.max(1, ...(data ?? []).map((d) => d.max_layer));
-  const c = CFG[param];
+  const c = useMemo(() => (colour === 'now' ? CFG[param] : { ...CFG.tx, label: colour === 'mode' ? Lko(`rtmode_${subKey}`) : subKey.replace(/([xy])$/, (m) => ` ${m.toUpperCase()}`) }), [colour, param, subKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const q: Quality | undefined = c.kind === 'grade' || c.kind === 'margin' ? c.kind : undefined;
   // one row list for every selected roll (the 차이 view compares the same layers)
   const rows = useMemo(() => heatRows((data ?? []).flatMap((d) => d.bars.map((b) => b.odd)), maxLayer, parity), [data, maxLayer, parity]);
@@ -122,6 +175,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
     const pct = r.explained == null ? '' : ` — 모양 × 크기가 ${Math.round(r.explained * 100)} % 설명`;
     return { ...g, v: tx === 'shape' ? r.fit : r.rest, sub: `${g.sub} · ${tx === 'shape' ? '모양 × 크기' : '나머지'}${pct}`, explained: r.explained };
   })), [grids, tx, q]);
+  const pattern = useMemo(() => (q || !shown.length ? null : patternShares(shown)), [shown, q]);
   // C5: the same cells on the minutes axis, and which axis explains the pattern (R² of the row means)
   const timeAxis = useMemo(() => {
     const tOf = (g: Grid) => (p: number, r: number) => g.bars[p]?.t_min?.[g.rows[r] - 1] ?? null;
@@ -207,9 +261,19 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
       </div>
       <div className="row lh-bar">
         <label className="small muted" htmlFor="lhp">값</label>
-        <select id="lhp" className="select sm" value={param} onChange={(e) => setParam(e.target.value as LayerParam)}>
+        <span className="seg" role="group" aria-label="색" data-testid="lh-colour" data-colour={colour}>
+          {([['now', '지금 값'], ['mode', '모드(8)'], ['cam', '카메라별']] as const).map(([k, l]) => (
+            <button key={k} type="button" className={colour === k ? 'on' : ''} data-testid={`lh-colour-${k}`} onClick={() => setColour(k)}>{l}</button>))}
+        </span>
+        {colour === 'now' && <select id="lhp" className="select sm" value={param} onChange={(e) => setParam(e.target.value as LayerParam)}>
           {PARAMS.map((k) => <option key={k} value={k}>{optionLabel(k, CFG[k])}</option>)}
-        </select>
+        </select>}
+        {colour === 'mode' && <select className="select sm" data-testid="lh-mode" value={subKey} onChange={(e) => setSub(e.target.value)}>
+          {['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'].map((m) => <option key={m} value={m}>{Lko(`rtmode_${m}`)}</option>)}</select>}
+        {colour === 'cam' && <select className="select sm" data-testid="lh-cam" value={subKey} onChange={(e) => setSub(e.target.value)}>
+          {cams.flatMap((n) => [`${n}x`, `${n}y`]).map((k) => <option key={k} value={k}>{k.replace(/([xy])$/, (m) => ` ${m.toUpperCase()}`)}</option>)}</select>}
+        {pattern && <span className="chip" data-testid="lh-pattern" title="보이는 칸의 흩어짐을 나눔: 층마다의 평균(가로 띠 — 같은 층 번호에서 되풀이) · bar 마다의 평균(세로 줄 — bar 의 시작값) · 나머지">
+          가로 띠 {pattern[0]} % · 세로 줄 {pattern[1]} % · 나머지 {pattern[2]} %</span>}
         <ParitySelect />
         {!q && <RangeSelect id="lhr" autoNote="p2–p98, 선택 롤 전체" fixedNote={`${c.kind === 'diverging' ? '±' : '0…'}${c.max} ${c.unit}`} />}
         {q && view !== 'diff' ? <QualityBar q={q} limits={grids.find((g) => g.bars.some((b) => b?.limits))?.bars.find((b) => b?.limits)?.limits ?? null} />

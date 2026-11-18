@@ -445,7 +445,7 @@ export default function RollView() {
                     {chartPlace[tab as ChartKind] === 'detach' && <button type="button" className="btn sm" onClick={() => openChartDetached(tab as ChartKind)?.focus()}>별도 창 앞으로</button>}</div>)
                   : tab === 'margin' ? <MarginGradeTab eq={eq} product={product} picked={selected.length > 0} rolls={selected.length ? selected : m.rows.map((r) => r.roll_id)} />
                   : <BottomTab eq={eq} product={product} metric={metric} from={from} to={to} rev={rev} />}
-              </div><DiagDrawer eq={eq} product={product} rolls={heatRolls} onTab={(k) => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k }); }} onBar={(u) => setParam({ sel: u })} /></div>
+              </div><DiagDrawer eq={eq} product={product} rolls={heatRolls} onTab={(k, row) => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k, ...(k === 'layers' && (row === 'mode' || row === 'cam') ? { hm_c: row, hm_m: null } : {}) }); }} onBar={(u) => setParam({ sel: u })} /></div>
             </section>
           )}
 
