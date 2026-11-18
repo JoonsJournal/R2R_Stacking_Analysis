@@ -8,6 +8,19 @@
 
 **v0.6.0-rc5 릴리스 (11/17)** — rc4 회사 테스트 수정 종합. 받는 곳 `bundle/v0.6.0-rc5` → Download ZIP, 절차 OPERATIONS_CHECK 11절. 계산·엔진 키는 rc4 와 같아 rc4 의 `config\`·`data\` 가 재계산 없이 열린다.
 
+## v0.6.0-rc6 릴리스 전 점검 · 릴리스 멈춤 (2026-11-18 21:35 ~ 11-19)
+
+**릴리스하지 않았음 — 멈춤.** 태그 `v0.6.0-rc6`(annotated, 한 번) = `4412e36` 은 달았습니다. 그 뒤 묶음에서 사용자의 추적하지 않던 docx 7 · png 20 을 찾았습니다(`1b22678` 의 `git add docs`). 프리릴리스 · `bundle/v0.6.0-rc6` · Download ZIP 은 만들지 않았습니다. 정할 것은 `docs/rc6_review/NOTE_rc6_release_stopped.md` 에 있습니다.
+
+| 항목 | 값 |
+|---|---|
+| 점검 | `docs/RC6_PRERELEASE_TEST.md` — 조합 210 상태 · 1470 조작, 메뉴, 창 연동 무작위 1500, 애니메이션, 화면 대조판 91, 오류 주입, 모르는 눈, 넓힌 점검(④ · 롤 경향) 상태 45 |
+| 버그 | `docs/RC6_BUGS.md` — 막음 11 모두 고침(재현 e2e `rc6_prerelease.spec.ts`: 고치기 전 실패 · 고친 뒤 통과), 고침 16, 제안은 `docs/RC6_IDEAS.md` 19 |
+| 검사 | DB 를 넣은 전체 검사(87adaa4): pytest 743 · 같은 값 대조 37(값 다름 0) · R2R_PERF 5 · vitest 158 · e2e 478 |
+| CI | push 44345551817 녹색 · 릴리스 경로 수동 실행 44347451596 녹색 · 태그 릴리스 CI 44349710077 녹색 |
+| 엔진 키 | `git diff v0.6.0-rc5 -- backend/barshape` 0줄, 이전 데이터셋 넷이 재계산 없이 열림 |
+| 묶음(로컬, 쓰지 않음) | 일반 13.8 MB · 695개, offline 114.7 MB · 733개, 둘 다 `--check` OK, 한글 이름 0 — 사용자 파일이 들어 있어 내보내지 않음 |
+
 ## v0.6.0-rc6 진행 (2026-11-17 ~) — docs/RC6_PLAN.md 단계 0 ~ 8
 
 진행은 `docs/RC6_PROGRESS.md`, 단계 보고는 `docs/rc6_reports/STAGE_n.md`. 2026-11-18 17:00 기준 **단계 0 ~ 8 완료**(태그 · 릴리스는 하지 않음 — 사용자의 "릴리스" 를 기다림). 빠르기 한 표 `docs/RC6_SPEED.md`, 화면 전체 점검 `docs/RC6_UI_REVIEW.md`, 회사 확인표 `docs/OPERATIONS_CHECK.md` 12절. **Mac 다시 시동 뒤 DB 를 넣은 전체 검사(검토 R8-1, 11/18 20:05 ~ 21:12) — 녹색.** 남은 것: 사용자의 "릴리스".
