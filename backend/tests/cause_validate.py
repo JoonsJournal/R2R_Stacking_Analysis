@@ -108,8 +108,15 @@ def report(res: list[dict]) -> str:
 
 def main(seeds: int, size: float, out: str | None) -> None:
     jobs = [(sid, s, size) for sid in rc.SCENES for s in range(seeds)]
-    with Pool(8) as p:
+    p = Pool(8)
+    try:  # (end the workers normally — terminate() kills them before they release their named semaphores: macOS leaks them, RC6 N2-2)
         res = p.map(one, jobs, chunksize=2)
+        p.close()
+    except BaseException:
+        p.terminate()
+        raise
+    finally:
+        p.join()
     if out:
         Path(out).write_text(json.dumps(res), encoding="utf-8")
     print(report(res))
