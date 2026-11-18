@@ -28,7 +28,7 @@ async function fake(page: Page) {
     const body = await r.json();
     await route.fulfill({ json: { ...body, equip_id: eq } });
   };
-  await page.route(/\/api\/equipments\/EQ\d+\/(matrix|bars|roll_layers|ribbon|pooled)/, asE2E);
+  await page.route(/\/api\/equipments\/EQ\d+\/(matrix|bars|roll_layers|ribbon|pooled|bar-results)/, asE2E);
   await page.route(/\/api\/equipments\/EQ\d+\/recurring/, (route) => route.fulfill({ json: [] }));  // K3 반복 층: none in the fake roll
   await page.route(/\/api\/equipments\/EQ\d+\/roll-conclusion/, (route) => route.fulfill({ json: { fragments: [], text: '' } }));  // G9 롤 결론
   await page.route(/\/api\/bars\/u\/[^/]+\/overlap/, (route) => route.fulfill({ json: null }));  // B7
