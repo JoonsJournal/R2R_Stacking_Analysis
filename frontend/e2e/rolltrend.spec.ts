@@ -1,0 +1,39 @@
+// RC6 4-1 ③ 롤 경향 탭 (RC6_MULTIWINDOW 3): rows with the bars across — eight mode rows (or eight camera rows), ρ ·
+// jitter · parity change, the type band; [성장 기울기 | 시작값 | 둘 다]; click = that bar, drag = a bar range on the state
+// line, double click = ④. Values: backend test_rolltrend_series. File fixture.
+import { expect, test } from '@playwright/test';
+import { watch } from './util';
+
+test('roll-trend tab: rows on the common bar axis, views, values, pick, range, ④', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto('/roll/E2E?tab=trend');
+  const rt = page.getByTestId('roll-trend');
+  await expect(rt).toBeVisible({ timeout: 30000 });
+  const n = Number(await rt.getAttribute('data-bars'));
+  expect(n).toBeGreaterThan(1);
+  await expect(rt.getByTestId('rt-rows').locator('svg')).toHaveCount(12);
+  await expect(rt.getByTestId('rt-row-Tx').getByTestId('rt-pt')).toHaveCount(n);
+  await expect(rt.getByTestId('rt-cell')).toHaveCount(n);
+  await rt.getByTestId('rt-view-cams').click();
+  await expect(rt).toHaveAttribute('data-view', 'cams');
+  await expect(rt.getByTestId('rt-rows').locator('svg')).toHaveCount(12);
+  await rt.getByTestId('rt-view-modes').click();
+  await rt.getByTestId('rt-value-both').click();
+  await expect(rt.getByTestId('rt-row-Tx').getByTestId('rt-pt2')).toHaveCount(n);
+  await rt.getByTestId('rt-value-g').click();
+  // a click on a row picks the bar under the mouse
+  const cell = rt.getByTestId('rt-cell').nth(1);
+  const uid = await cell.getAttribute('data-uid');
+  const cb = (await cell.boundingBox())!, rb = (await rt.getByTestId('rt-row-Tx').boundingBox())!;
+  await page.mouse.click(cb.x + cb.width / 2, rb.y + rb.height / 2);
+  await expect(page).toHaveURL(new RegExp(`sel=${encodeURIComponent(uid!).replace(/[|%]/g, '.')}`));
+  // a drag picks a range (the state line, no balloon)
+  const c0 = (await rt.getByTestId('rt-cell').nth(0).boundingBox())!, c1 = (await rt.getByTestId('rt-cell').nth(n - 1).boundingBox())!;
+  await page.mouse.move(c0.x + 2, rb.y + 20); await page.mouse.down(); await page.mouse.move(c1.x + c1.width - 2, rb.y + 20, { steps: 6 }); await page.mouse.up();
+  await expect(rt.getByTestId('rt-span')).toContainText('선택:');
+  await expect(rt.getByTestId('rt-span-shade').first()).toBeVisible();
+  // double click on the band → ④
+  await rt.getByTestId('rt-cell').nth(0).dblclick();
+  await expect(page).toHaveURL(/\/bar\//);
+  expect(problems).toEqual([]);
+});

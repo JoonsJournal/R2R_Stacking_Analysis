@@ -11,6 +11,7 @@ import { useUI } from '../../store';
 import LayerHeatmaps from './LayerHeatmaps';
 import { QualityChainTab } from './QualityChain';
 import { RollDatum } from './RollDatum';
+import { RollTrend } from './RollTrend';
 
 export default function ChartDetached() {
   const [sp] = useSearchParams();
@@ -38,7 +39,8 @@ export default function ChartDetached() {
       </div>
       {kind === 'layers' ? <LayerHeatmaps eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} fallback={false} selUid={ctx.sel} onBar={onBar} />
         : kind === 'chain' ? <QualityChainTab eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={onBar} />
-          : <RollDatum eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={onBar} />}
+          : kind === 'trend' ? <RollTrend eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={onBar} />
+            : <RollDatum eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={onBar} />}
     </div>
   );
 }

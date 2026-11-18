@@ -31,6 +31,7 @@ import PeriodFilter from './roll/PeriodFilter';
 import { PickSections } from './roll/PickSections';
 import { RollFpRun } from './roll/RollFpRun';
 import { RollDatum } from './roll/RollDatum';
+import { RollTrend } from './roll/RollTrend';
 import { AxisControls } from '../components/BarAxisHead';
 import { ChartWindow } from '../components/ChartWindow';
 import { openFprunDetached, setFprunPlace, startFprunSync } from '../lib/fprunWindow';
@@ -51,8 +52,8 @@ const MX_GROUPS: MetricGroup[] = [
 ];
 const MX_KEYS = enabledKeys(MX_GROUPS);
 // L1 analysis panel tabs in the order of the plan (the FP run chart first and the default; the Datum trend … later)
-type LowerTab = 'fprun' | 'datum' | 'layers' | 'chain' | 'margin' | 'pooled';
-const LOWER_TABS: [LowerTab, string][] = [['fprun', 'FP 연속 차트'], ['datum', 'Datum 추세'], ['layers', '층 히트맵'], ['chain', '품질 사슬'], ['margin', '마진·Grade'], ['pooled', '풀링 추세']];
+type LowerTab = 'fprun' | 'trend' | 'datum' | 'layers' | 'chain' | 'margin' | 'pooled';
+const LOWER_TABS: [LowerTab, string][] = [['fprun', 'FP 연속 차트'], ['trend', '롤 경향'], ['datum', 'Datum 추세'], ['layers', '층 히트맵'], ['chain', '품질 사슬'], ['margin', '마진·Grade'], ['pooled', '풀링 추세']];
 const COLS: [ColMode, string][] = [
   ['bar', 'bar 순번 (bar 1 왼쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
 ];
@@ -196,6 +197,7 @@ export default function RollView() {
   const fprunPlace = useUI((s) => s.fprunPlace);
   const chartPlace = useUI((s) => s.chartPlace); // RC6 MULTIWINDOW 1 · 2-3
   const chartOf = (k: ChartKind) => (!product ? null
+    : k === 'trend' ? <RollTrend eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} />
     : k === 'datum' ? <RollDatum eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })}
       onToFp={(u) => { setFpFocus({ uid: u, nonce: Date.now() }); store('roll.tab', 'fprun'); setParam({ tab: null, sel: u }); }} />
     : k === 'layers'
@@ -424,7 +426,7 @@ export default function RollView() {
                   <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`tab-${k}`}
                     onClick={() => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k }); }}>{l}</button>
                 ))}
-                {['fprun', 'datum', 'layers', 'chain'].includes(tab) && <span style={{ marginLeft: 'auto' }}><AxisControls axis={null} /></span>}
+                {['fprun', 'trend', 'datum', 'layers', 'chain'].includes(tab) && <span style={{ marginLeft: 'auto' }}><AxisControls axis={null} /></span>}
                 {CHART_KINDS.includes(tab as ChartKind) && <span className="seg" role="group" aria-label="창 방식" data-testid="chart-place" data-kind={tab}>
                   {(['dock', 'float', 'detach'] as const).map((k) => <button key={k} type="button" className={(chartPlace[tab as ChartKind] ?? 'dock') === k ? 'on' : ''} data-testid={`chart-place-${k}`}
                     title={Ltip(`place_${k}`)} onClick={() => setChartPlace(tab as ChartKind, k)}>{k === 'dock' ? '▤' : k === 'float' ? '▢' : '⧉'} {Lko(`place_${k}`)}</button>)}

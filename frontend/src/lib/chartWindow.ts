@@ -6,9 +6,9 @@ import { useUI } from '../store';
 import { store as keep } from './browserStore';
 import type { FprunPlace } from './fprunWindow';
 
-export type ChartKind = 'layers' | 'chain' | 'datum';
-export const CHART_KINDS: ChartKind[] = ['layers', 'chain', 'datum'];
-export const CHART_TITLE: Record<ChartKind, string> = { layers: '층 히트맵', chain: '품질 사슬', datum: 'Datum 추세' };
+export type ChartKind = 'layers' | 'chain' | 'datum' | 'trend';
+export const CHART_KINDS: ChartKind[] = ['layers', 'chain', 'datum', 'trend'];
+export const CHART_TITLE: Record<ChartKind, string> = { layers: '층 히트맵', chain: '품질 사슬', datum: 'Datum 추세', trend: '롤 경향' }; // (RC6 4-1 롤 경향)
 const CHANNEL = 'r2r-fprun'; // (the rolls already go this way to the FP run's separate window)
 
 export function chartPlaceOf(kind: ChartKind): FprunPlace { return useUI.getState().chartPlace[kind] ?? 'dock'; }

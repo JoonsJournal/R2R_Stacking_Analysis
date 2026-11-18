@@ -475,6 +475,21 @@ export interface FpRunComponent { key: string; name: string; unit: string; v?: (
   lo_odd?: (number | null)[]; hi_odd?: (number | null)[]; ma_odd?: (number | null)[]; lo_even?: (number | null)[]; hi_even?: (number | null)[]; ma_even?: (number | null)[] }
 /** RC6 MULTIWINDOW 2.3 (GET /equipments/{eq}/bar-results): uid → [label, roll, grade, margin %, shape, BSI, events, moving segments]. */
 /** RC6 [롤 경향 조정 요약]: shares · medians only (no name, no measured value). */
+export type RtLine = { slope: number | null; p: number | null; line: { from: number; to: number; y0: number; y1: number } | null;
+  cp: { at: number; before: number; after: number } | null };
+export type RtRow = { g: (number | null)[]; se: (number | null)[]; d: (number | null)[]; g_line: RtLine; d_line: RtLine };
+export type RtCell = { kind: 'none' } | { kind: 'grow'; mode: string; E: number } | { kind: 'bar'; what: string[] };
+export type RtFinding = { id: string; level: string; show: boolean; bars?: string[]; label?: string; camera?: string; signal?: string; [k: string]: unknown };
+export type RtOutlier = { uid: string; label: string; kinds: string[]; events: number; kinked: boolean; stop: boolean };
+export type RollTrendRoll = {
+  roll: string; bars: { uid: string; label: string; skip: string | null }[]; channels: string[]; enough: boolean; why?: string; n_bars: number; n_used?: number;
+  findings: RtFinding[]; outlier_bars?: RtOutlier[]; wording?: { kind: string; words: string[]; share: number; shares?: Record<string, number> };
+  reset?: Record<string, { rho: number | null }>; trend_bars?: number; none?: boolean;
+  series?: { uids: string[]; labels: string[]; used: boolean[]; rows: Record<string, RtRow>; cams: Record<string, RtRow>; main: string;
+    rho: (number | null)[]; jitter: (number | null)[]; parity: (number | null)[]; cell: RtCell[] };
+};
+export type RollTrend = { equip_id: string; product: string; rolls: RollTrendRoll[]; settings: string };
+
 export interface RolltrendSummary {
   rolls: { all: number; made: number; analysed: number; bars: number; too_few: number };
   growth_um: { p50: number | null; p90: number | null; p99: number | null }; jitter_um: number | null; trend_bar_share: number | null;
@@ -715,6 +730,9 @@ export const api = {
       `/equipments/${encodeURIComponent(eq)}/recurring${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+  /** RC6 롤 경향 분석기 (D16): per roll the analysis and the tab's series; exclude = bar uids left out, part = "from-to" */
+  rollTrend: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[]; part?: [number, number] | null }) =>
+    get<RollTrend>(`/equipments/${encodeURIComponent(eq)}/roll-trend${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(','), part: p.part ? `${p.part[0]}-${p.part[1]}` : null })}`),
   datumMap: (eq: string, p: { product?: string | null; rolls: string[]; a: number; b: number }) =>
     get<DatumMap>(`/equipments/${encodeURIComponent(eq)}/datum-map${q({ product: p.product, rolls: p.rolls.join(','), a: p.a, b: p.b })}`),
   chain: (uid: string, p: { of: string; layer?: number | null; metric?: string | null; k0?: number | null; k1?: number | null; index?: string | null }) =>

@@ -40,13 +40,15 @@ export function setAxisMode(m: 'layers' | 'equal'): void {
 /** RC5 2.5 the controls of a ③ tab on the common axis (useChartNav in axis units): the zoom key + wheel zooms the bars
  *  (shared by the tabs), Shift + wheel / a drag moves them, Home = all, ← → a bar; a click selects the bar under the
  *  mouse (`onPick`), a double click opens it in ④ (`onOpen`). `plotLeft` = the plot's left edge (page px). */
-export function useAxisNav(axis: BarAxis | null, name: string, plotLeft: () => number, on: { onPick?: (uid: string) => void; onOpen?: (uid: string) => void }) {
+export function useAxisNav(axis: BarAxis | null, name: string, plotLeft: () => number,
+  on: { onPick?: (uid: string) => void; onOpen?: (uid: string) => void; onSpan?: (a: string, b: string) => void }) {
   const zoom = useUI((s) => s.rollZoom);
   const uid = (u: number) => axis?.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]?.uid ?? null;
   return useChartNav({
     axis: 'x', full: [0, Math.max(1, axis?.bars.length ?? 1)], range: zoom, minSpan: 0.5, name,
     setRange: (r) => useUI.getState().set({ rollZoom: r }), unitAt: (cx) => (axis ? axis.u(cx - plotLeft()) : 0),
-    tool: 'pan', setTool: () => {},
+    tool: on.onSpan ? 'select' : 'pan', setTool: () => {}, // (RC6 4-1: with onSpan a drag picks a bar range — 조작 2판; Shift + drag moves)
+    onSpan: on.onSpan ? (a, b) => { const x = uid(Math.min(a, b)), y = uid(Math.max(a, b) - 1e-6); if (x && y) on.onSpan?.(x, y); } : undefined,
     onPoint: (u) => { const k = uid(u); if (k) on.onPick?.(k); }, onOpen: (u) => { const k = uid(u); if (k) on.onOpen?.(k); },
     onStep: (dir) => { if (!axis || !zoom) return; const w = zoom[1] - zoom[0], a = Math.max(0, Math.min(axis.bars.length - w, zoom[0] + dir)); useUI.getState().set({ rollZoom: [a, a + w] }); },
   });

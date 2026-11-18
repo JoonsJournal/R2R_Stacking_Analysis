@@ -207,6 +207,62 @@
 | `grade_band` | **등급 띠 (Grade band)** | Grades | 층 등급 색 띠 — 좁힌 열은 가장 나쁜 등급 |
 | `events_segs` | **사건·구간 (Events & segments)** | Events | 카메라마다 추세 구간(증가 빨강·감소 파랑)과 사건(▽) |
 | `bar_summary_rows` | **bar 별 요약 줄 (Per-bar rows)** | Rows | 기울기 (µm/100층) · Datum (실행 중앙값 대비) · 흔들림 (직선 둘레 SD) |
+| `case_A1` | **MD 이동이 자람 (MD shift grows)** | A1 | 롤 경향 유형 A1 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A2` | **CD 이동이 자람 (CD shift grows)** | A2 | 롤 경향 유형 A2 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A3` | **간격 Δx 가 자람 (MD 길이) (Δx grows (MD length))** | A3 | 롤 경향 유형 A3 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A4` | **간격 Δy 가 자람 (CD 폭) (Δy grows (CD width))** | A4 | 롤 경향 유형 A4 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A5` | **Δx 와 Δy 가 함께 자람 (고른 팽창·수축) (Δx and Δy grow together (even expansion))** | A5 | 롤 경향 유형 A5 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A6` | **Δx 는 늘고 Δy 는 줄어듦 (당겨짐) (Δx up, Δy down (pulled))** | A6 | 롤 경향 유형 A6 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A7` | **회전이 자람 (Rotation grows)** | A7 | 롤 경향 유형 A7 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A8` | **전단이 자람 (Shear grows)** | A8 | 롤 경향 유형 A8 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A9` | **사다리꼴이 자람 (Trapezoid grows)** | A9 | 롤 경향 유형 A9 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A10` | **한 카메라만 자람 (One camera grows)** | A10 | 롤 경향 유형 A10 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A11` | **사다리꼴이 자람 (CD 쪽) (Trapezoid grows (CD))** | A11 | 롤 경향 유형 A11 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A12` | **처음에 빠르고 뒤에 완만하게 자람 (Fast then slow growth)** | A12 | 롤 경향 유형 A12 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A13` | **모든 bar 가 같은 층에서 꺾임 (All bars bend at one layer)** | A13 | 롤 경향 유형 A13 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A14` | **모든 bar 가 같은 층에서 뜀 (All bars jump at one layer)** | A14 | 롤 경향 유형 A14 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A15` | **홀짝 엇갈림이 자람 (Odd/even offset grows)** | A15 | 롤 경향 유형 A15 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A16` | **흔들림이 자람 (Jitter grows)** | A16 | 롤 경향 유형 A16 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A17` | **한쪽 변만 움직임 (한쪽 고정) (One edge moves (other fixed))** | A17 | 롤 경향 유형 A17 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A18` | **bar 안에서 한 번 오르내림 (S자) (One rise and fall in the bar (S))** | A18 | 롤 경향 유형 A18 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_A19` | **bar 시작 직후 튀었다 가라앉음 (Jump right after the bar start)** | A19 | 롤 경향 유형 A19 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B1` | **시작값이 bar 마다 조금씩 옮겨 감 (Start value creeps bar by bar)** | B1 | 롤 경향 유형 B1 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B2` | **bar 경계를 넘어 이어지는 흐름 (Flow across bar boundaries)** | B2 | 롤 경향 유형 B2 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B3` | **사행 (Meander)** | B3 | 롤 경향 유형 B3 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B4` | **간격이 롤을 따라 변함 (Spacing changes along the roll)** | B4 | 롤 경향 유형 B4 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B5` | **계단 변화 (Step change)** | B5 | 롤 경향 유형 B5 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B6` | **뛴 뒤 서서히 돌아옴 (Jump, then slow return)** | B6 | 롤 경향 유형 B6 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B7` | **사행에 회전이 따라옴 (Meander with rotation)** | B7 | 롤 경향 유형 B7 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B8` | **흔들림이 롤을 따라 커짐 (Jitter grows along the roll)** | B8 | 롤 경향 유형 B8 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B9` | **MD 로 짧은 주기의 물결 (Short-period wave in MD)** | B9 | 롤 경향 유형 B9 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B10` | **홀짝 차가 롤을 따라 변함 (Odd/even difference changes along the roll)** | B10 | 롤 경향 유형 B10 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B11` | **한 카메라만 롤을 따라 흐름 (One camera drifts along the roll)** | B11 | 롤 경향 유형 B11 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_B12` | **롤 초반에만 변하고 자리 잡음 (Changes early in the roll, then settles)** | B12 | 롤 경향 유형 B12 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_C1` | **톱니 + 흐름 (Sawtooth + flow)** | C1 | 롤 경향 유형 C1 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_C2` | **자라는 기울기가 롤을 따라 변함 (Growth slope changes along the roll)** | C2 | 롤 경향 유형 C2 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_C3` | **이상 bar (Outlier bar)** | C3 | 롤 경향 유형 C3 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_C4` | **톱니(MD) + 사행(CD) (Sawtooth (MD) + meander (CD))** | C4 | 롤 경향 유형 C4 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_C5` | **롤 중간에 유형이 바뀜 (Case changes mid-roll)** | C5 | 롤 경향 유형 C5 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_C6` | **몇 bar 마다 되풀이되는 이상 (Outliers every few bars)** | C6 | 롤 경향 유형 C6 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_C7` | **bar 마다 층수가 다름 (이상이 아님) (Layer count differs per bar (not an outlier))** | C7 | 롤 경향 유형 C7 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_C8` | **실제 사례 1 — 롤 초반의 자리 잡기 + bar 안의 S자·처음 튐 (Real case 1 — early settling + S / early jump)** | C8 | 롤 경향 유형 C8 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_D1` | **카메라 좌표계가 뒤집힘 (Camera axis flipped)** | D1 | 롤 경향 유형 D1 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_D2` | **카메라의 X·Y 가 바뀜 (Camera X/Y swapped)** | D2 | 롤 경향 유형 D2 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_D3` | **한 카메라의 배율이 다름 (One camera's scale differs)** | D3 | 롤 경향 유형 D3 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_D4` | **카메라 번호와 위치가 뒤바뀜 (Camera number and place swapped)** | D4 | 롤 경향 유형 D4 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_D5` | **한 카메라가 멈춘 값 (One camera stuck)** | D5 | 롤 경향 유형 D5 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `case_D6` | **한 카메라만 흔들림이 큼 (One camera jitters more)** | D6 | 롤 경향 유형 D6 (docs/RC6_DESIGN_ROLL_TREND.md 5장) |
+| `rtmode_Tx` | **이동 MD (Shift MD)** | 이동 MD | 롤 경향의 모드 (bar 형상의 성분) |
+| `rtmode_Ty` | **이동 CD (Shift CD)** | 이동 CD | 롤 경향의 모드 (bar 형상의 성분) |
+| `rtmode_Sx` | **간격 Δx (Spacing Δx)** | 간격 Δx | 롤 경향의 모드 (bar 형상의 성분) |
+| `rtmode_Sy` | **간격 Δy (Spacing Δy)** | 간격 Δy | 롤 경향의 모드 (bar 형상의 성분) |
+| `rtmode_rot` | **회전 (Rotation)** | 회전 | 롤 경향의 모드 (bar 형상의 성분) |
+| `rtmode_shear` | **전단 (Shear)** | 전단 | 롤 경향의 모드 (bar 형상의 성분) |
+| `rtmode_Kx` | **사다리꼴 X (Trapezoid X)** | 사다리꼴 X | 롤 경향의 모드 (bar 형상의 성분) |
+| `rtmode_Ky` | **사다리꼴 Y (Trapezoid Y)** | 사다리꼴 Y | 롤 경향의 모드 (bar 형상의 성분) |
+| `rtmode_Ax` | **가로 밀림 (Shear A)** | 가로 밀림 | 롤 경향의 모드 (bar 형상의 성분) |
+| `rtmode_By` | **세로 밀림 (Shear B)** | 세로 밀림 | 롤 경향의 모드 (bar 형상의 성분) |
+| `tab_rolltrend` | **롤 경향 (Roll trend)** | Roll trend | bar 가 가로축 — bar 마다 성장 기울기·시작값, 추세선과 변화점 (RC6_MULTIWINDOW 3장) |
 
 ## 카메라와 데이터 상태
 

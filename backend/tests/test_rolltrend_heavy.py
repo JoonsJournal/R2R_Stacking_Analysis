@@ -201,3 +201,14 @@ def test_the_tuning_summary_has_no_names(client_heavy):
     for name in {"EQA", bars[0]["product"], str(bars[0]["roll_id"])}:
         assert f'"{name}"' not in txt
     assert c.post(f"/ops/rolltrend-summary/more?max_new=0&dataset={ds}").status_code == 422
+
+
+def test_roll_trend_api_carries_the_tab_series(client_heavy):
+    """4-1: each roll's answer has the series the roll-trend tab draws, one value per bar of the roll."""
+    c, ds, heavy, store_ = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll, prod = bars[0]["roll_id"], bars[0]["product"]
+    d = c.get(f"/equipments/EQA/roll-trend?rolls={roll}&product={prod}&dataset={ds}").json()["rolls"][0]
+    s = d["series"]
+    n = len(s["uids"])
+    assert n and len(s["rows"]["Tx"]["g"]) == n and len(s["cell"]) == n and set(s["uids"]) <= {b["uid"] for b in d["bars"]}

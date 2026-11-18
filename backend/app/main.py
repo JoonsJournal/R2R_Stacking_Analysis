@@ -947,7 +947,7 @@ def roll_trend(request: Request, eq: str, rolls: str, product: str | None = None
     Kept per condition; a second window asking the same gets 304."""
     import hashlib
 
-    from .rolltrend import cases, heavy
+    from .rolltrend import cases, heavy, series
     from .rolltrend.settings import digest, settings
     rl = [r for r in rolls.split(",") if r]
     if not rl:
@@ -968,7 +968,10 @@ def roll_trend(request: Request, eq: str, rolls: str, product: str | None = None
 
     def one(roll: str) -> dict:
         f = heavy.features(eq, prod, roll)
-        r = store.memo(("roll-trend", eq, prod, roll, ex, rng, store.key, digest()), lambda: cases.analyse(f, settings(), set(ex), rng))
+        def make() -> dict:
+            a = cases.analyse(f, settings(), set(ex), rng)
+            return {**a, "series": series.series(f, settings(), a, set(ex), rng)}  # (4-1: what the roll-trend tab draws)
+        r = store.memo(("roll-trend", eq, prod, roll, ex, rng, store.key, digest()), make)
         return {"roll": roll, "bars": [{"uid": b["uid"], "label": b["label"], "skip": b.get("skip")} for b in f["bars"]], "channels": f["channels"],
                 "heavy_ms": f.get("ms"), **r}
     out = {"equip_id": eq, "product": prod, "rolls": [one(r) for r in rl], "settings": digest()}
