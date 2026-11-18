@@ -718,6 +718,11 @@ def _json_default(o):
     raise TypeError(f"not JSON: {type(o).__name__}")
 
 
+# RC6 5-1: every content mark (ETag) carries the server's start — after a server change a browser never takes an old
+# body back for "not changed" (the marks are for a second window within one run)
+_BOOT = f"{os.getpid()}-{time.time():.0f}"
+
+
 @data.get("/equipments/{eq}/fp-run")
 def fp_run_api(request: Request, eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True,
                layers: str | None = None, ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None,
@@ -726,7 +731,7 @@ def fp_run_api(request: Request, eq: str, rolls: str, product: str | None = None
     lists took 127 of a zoom's ms. MULTIWINDOW 4.3: a content mark (the dataset's state + the question) so a second window
     asking the same gets "not changed" (304) without the server making it again; the browser keeps the body."""
     import hashlib
-    tag = '"' + hashlib.sha1(f"{store.key}|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|{request.url.query}".encode()).hexdigest()[:20] + '"'
     head = {"ETag": tag, "Cache-Control": "no-cache"}
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
@@ -758,6 +763,24 @@ def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual
         return fprun.fp_run(eq, _product(eq, product), rl, value, ng, layers, ma | 1, max(200, max_points), x0, x1, store.key, limits, ma_by, rows, part)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
+
+
+@data.get("/equipments/{eq}/fp-layers")
+def fp_layers_api(request: Request, eq: str, rolls: str, product: str | None = None):
+    """RC6 5-1 · D31 애니메이션: every layer of the chosen rolls (three value kinds, parity, NG, Datum, the cameras' design
+    positions) — one answer, the animation never asks again for another kind or parity. ETag 304."""
+    import hashlib
+
+    from . import fprun
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
+    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|layers|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    head = {"ETag": tag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=head)
+    out = fprun.fp_layers(eq, _product(eq, product), rl, store.key)
+    return Response(json.dumps(out, separators=(",", ":"), default=_json_default).replace("NaN", "null"), media_type="application/json", headers=head)
 
 
 @data.get("/equipments/{eq}/fp-run.xlsx")
@@ -964,7 +987,7 @@ def roll_trend(request: Request, eq: str, rolls: str, product: str | None = None
             rng = (min(a, b), max(a, b))
         except ValueError:
             raise HTTPException(422, "part must be from-to (bar positions)") from None
-    tag = '"' + hashlib.sha1(f"{store.key}|{digest()}|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|{digest()}|{request.url.query}".encode()).hexdigest()[:20] + '"'
     head = {"ETag": tag, "Cache-Control": "no-cache"}
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
@@ -1001,7 +1024,7 @@ def roll_diagnosis(request: Request, eq: str, rolls: str, product: str | None = 
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     prod = _product(eq, product)
     ex = frozenset(x for x in exclude.split(",") if x)
-    tag = '"' + hashlib.sha1(f"{store.key}|{digest()}|diag|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|{digest()}|diag|{request.url.query}".encode()).hexdigest()[:20] + '"'
     head = {"ETag": tag, "Cache-Control": "no-cache"}
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)

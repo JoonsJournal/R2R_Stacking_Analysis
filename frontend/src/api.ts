@@ -489,6 +489,10 @@ export type RollTrendRoll = {
     rho: (number | null)[]; jitter: (number | null)[]; parity: (number | null)[]; cell: RtCell[] };
 };
 export type RollTrend = { equip_id: string; product: string; rolls: RollTrendRoll[]; settings: string };
+/** RC6 5-1 · D31 every layer at once (GET /equipments/{eq}/fp-layers): values [layer][camera][x, y] µm, three kinds. */
+export type FpLayersBar = { uid: string; label: string; roll: string; ng: boolean; t0: string | null; t1: string | null; layer: number[]; odd: boolean[];
+  raw: (number | null)[][][]; actual: (number | null)[][][]; rel: (number | null)[][][]; datum_odd: (number | null)[][]; datum_even: (number | null)[][] };
+export type FpLayers = { equip_id: string; product: string; rolls: string[]; cams: { name: string; corner: string | null; xy: [number, number] }[]; bars: FpLayersBar[] };
 /** RC6 4-5 진단 (design 8.1 — GET /equipments/{eq}/roll-diagnosis). */
 export type DiagEvidence = { id: string; text: string; kind: 'info' | 'support' | 'oppose' | 'unknown'; link?: { tab?: string; bar?: string; row?: string } | null; need?: string };
 export type DiagCand = { id: string; side: 'roll' | 'equip' | 'camera'; cases: string[]; score: number; p: number; pct: string; range: [string, string]; strength: string;
@@ -745,6 +749,8 @@ export const api = {
       `/equipments/${encodeURIComponent(eq)}/recurring${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+  fpLayers: (eq: string, p: { product?: string | null; rolls: string[] }) =>
+    get<FpLayers>(`/equipments/${encodeURIComponent(eq)}/fp-layers${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   rollDiagnosis: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }) =>
     get<Diagnosis>(`/equipments/${encodeURIComponent(eq)}/roll-diagnosis${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`),
   /** RC6 롤 경향 분석기 (D16): per roll the analysis and the tab's series; exclude = bar uids left out, part = "from-to" */

@@ -12,9 +12,11 @@ export interface Interaction {
   zoom_key: 'auto' | 'ctrl' | 'meta'; wheel_plain: 'scroll'; default_tool: Tool; dblclick: 'open_bar'; auto_value_fit: boolean;
   /** RC6 4.7: the value fit's share of the axis, its narrowest span (µm), 1–99 % instead of min–max, every row one span, ④'s zoom key = the layer axis (role) or the screen's horizontal axis */
   fit_fill: number; fit_min_span_um: number; fit_trim: boolean; equal_scale: boolean; axis_keys: 'role' | 'screen';
+  /** RC6 ANIMATION 7.2: the fastest playback (layers / s), measured (5-5) */
+  anim_speed_max: number;
 }
 const DEFAULT: Interaction = { zoom_key: 'auto', wheel_plain: 'scroll', default_tool: 'select', dblclick: 'open_bar', auto_value_fit: true,
-  fit_fill: 0.8, fit_min_span_um: 2, fit_trim: false, equal_scale: false, axis_keys: 'role' };
+  fit_fill: 0.8, fit_min_span_um: 2, fit_trim: false, equal_scale: false, axis_keys: 'role', anim_speed_max: 480 };
 
 export function interaction(): Interaction {
   let s: Partial<Interaction> | undefined;

@@ -98,3 +98,26 @@ test('diagnosis (RC6 4-5 · 4-6): the line on the tab and the run chart, the pan
   await expect(page.getByTestId('diag-panel')).toBeVisible(); // (the drawer stays beside the tabs)
   expect(problems).toEqual([]);
 });
+
+test('animation (RC6 5-1 ~ 5-4): opens from the run chart, plays, pauses, stops; the run chart shows the play line', async ({ page, context }) => {
+  const problems = watch(page);
+  await page.addInitScript(() => { try { localStorage.setItem('r2r.roll.tab', 'fprun'); } catch { /* none */ } });
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('fprun-anim')).toBeVisible({ timeout: 30000 });
+  const [aw] = await Promise.all([context.waitForEvent('page'), page.getByTestId('fprun-anim').click()]);
+  const a = aw.getByTestId('anim');
+  await expect(a).toHaveAttribute('data-state', 'stopped', { timeout: 30000 });
+  expect(Number(await a.getAttribute('data-steps'))).toBeGreaterThan(10);
+  const p0 = await aw.getByTestId('anim-pos').textContent();
+  await aw.getByTestId('anim-speed').fill('120'); await aw.getByTestId('anim-speed').press('Enter');
+  await aw.getByTestId('anim-play').click();
+  await expect(a).toHaveAttribute('data-state', 'playing');
+  await expect.poll(async () => aw.getByTestId('anim-pos').textContent()).not.toBe(p0);
+  await expect.poll(async () => page.evaluate(() => [...document.querySelectorAll('[data-testid=fprun-marks]')].some((c) => !!c.getAttribute('data-play')))).toBe(true);
+  await aw.getByTestId('anim-pause').click();
+  await expect(a).toHaveAttribute('data-state', 'paused');
+  await aw.getByTestId('anim-stop').click();
+  await expect(a).toHaveAttribute('data-state', 'stopped');
+  await expect.poll(async () => page.evaluate(() => [...document.querySelectorAll('[data-testid=fprun-marks]')].some((c) => !!c.getAttribute('data-play')))).toBe(false);
+  expect(problems).toEqual([]);
+});

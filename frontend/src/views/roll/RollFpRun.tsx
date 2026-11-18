@@ -11,7 +11,7 @@
 // rows: slope · Datum (against the run's median) · spread.
 // The numbers: GET /equipments/{eq}/fp-run (only these rolls are read).
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, type FpRun, type FpRunCams, type FpRunSeries, type RollTrend, type RtCell, type RtOutlier } from '../../api';
+import { api, currentDataset, type FpRun, type FpRunCams, type FpRunSeries, type RollTrend, type RtCell, type RtOutlier } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { ChartHint, ChartTools, MarkChoice } from '../../components/ChartTools';
 import { CorrNote } from '../bar/FpWindow';
@@ -34,6 +34,7 @@ import { followInMain, onBarSel, openInMain } from '../../lib/mainLink';
 import { getPointer, setPointer, subscribePointer, usePointer } from '../../lib/link';
 import { LAYER, NONE_COLOR, PLAYHEAD, WARNING_RED } from '../../lib/palette';
 import { condText, setRtCond, useDiagnosis } from '../../lib/rollTrend';
+import { type AnimSpan, announcePoint, announceSpan, openAnimation } from '../../lib/animLink';
 import { DiagLine } from '../../components/DiagLine';
 import { useUI } from '../../store';
 import { downloadUrl } from '../../lib/download';
@@ -124,6 +125,24 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [camData] = useAsync(() => (camOn && rolls.length ? api.fpRunCams(eq, { product, rolls, ng }) : Promise.resolve(null)), [eq, product, rolls.join(','), ng, camOn]);
   const d: FpRun | null = (zoom && part) ? part : full;
   const [x0, x1] = d ? d.window : [0, 1];
+  // RC6 5-4 (ANIMATION 4.1 · 3.2): while the animation plays or is paused the rows' value axes stay as they were when it
+  // started (each row fitted once on what it shows, 수동); ⏹ gives the axes back. A zoomed chart turns a page when the
+  // play line leaves it (쪽 넘기기 — a scroll per frame would ask the server for every new window here)
+  const animState = useUI((s) => s.animState);
+  const heldV = useRef<Record<string, [number, number]> | null>(null);
+  const fitSpanRef = useRef<((a: number, b: number) => void) | null>(null);
+  useEffect(() => {
+    if (animState === 'playing' && heldV.current == null) { heldV.current = { ...vref.current }; fitSpanRef.current?.(x0, x1); }
+    if (animState === 'stopped' && heldV.current != null) { const h = heldV.current; heldV.current = null; vref.current = h; setVaxes(h); }
+  }, [animState]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => subscribePointer((p) => {
+    const z = useUI.getState().rollZoom;
+    if (!p.play || useUI.getState().animState !== 'playing' || !z || !axis) return;
+    const k = axis.index.get(p.play.uid);
+    if (k == null || (k >= z[0] && k + 1 <= z[1] + 1e-9)) return;
+    const w = z[1] - z[0], a = Math.max(0, Math.min(axis.bars.length - w, k));
+    useUI.getState().set({ rollZoom: [a, a + w] });
+  }), [axis]);
   const keyOf = (s: FpRunSeries) => `${s.cam}${s.axis}`;
   const charts = useMemo(() => (d ? d.series.filter((s) => !shown || s.axis === 'm' || shown.includes(keyOf(s))) : []), [d, shown]); // (the mode rows: all eight)
   const wide = window.innerWidth >= 1600; // R3 2열: a wide screen (re-read whenever the chart box resizes)
@@ -285,6 +304,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const choose = (col: number, cam: string) => {  // a click: that point chosen, its bar outlined in the matrix
     setPoint({ col, cam });
     const ci = colInfo(col), u = ci ? d?.bars[ci.bar]?.uid : undefined;
+    if (u && ci) announcePoint(u, ci.layer); // (RC6 5-4: an animation not playing goes there)
     if (u) onBar?.(u);
     if (u && ci && detached) followInMain({ uid: u, layer: ci.layer, range: null }); // RC6 7: ④ (if open) follows
   };
@@ -339,6 +359,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const pointBar = pointInfo ? d.bars[pointInfo.bar] : null;
   // RC6 7: a span chosen in the separate window → ④ shows its first bar with that bar's part as the range
   const followSpan = (v: Sel) => {
+    announceSpan(animSpan(v.a, v.b)); // (RC6 5-4: an animation not playing takes the span)
     if (!detached) return;
     const ba = barOf(v.a), bb = barOf(Math.max(v.a, v.b - 1)), b = d.bars[ba];
     if (!b) return;
@@ -353,7 +374,13 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     charts.forEach((c) => { const r = fitRow(c, ui.parity as Parity, d.layer_of.odd, (k) => { const col = x0 + k * d.step; return col >= a && col < b; }, fitOpts()); if (r) n[keyOf(c)] = r.domain; });
     vref.current = n; setVaxes(n);
   };
-  const noAnim = '애니메이션 보기는 아직 없음 (rc6 애니메이션 단계에서)';
+  fitSpanRef.current = fitSpan;
+  // RC6 5-1 애니메이션: the whole roll (tool row), a span or a bar (menus, the state line's [재생])
+  const animCtx = () => ({ eq, product: product ?? null, rolls, sel: selUid ?? null, dataset: currentDataset() });
+  const animSpan = (a: number, b: number): AnimSpan | null => {
+    const ba = barOf(a), bb = barOf(Math.max(a, b - 1)), la = layerOfCol(a), lb = layerOfCol(b - 1);
+    return ba < 0 || bb < 0 || la == null || lb == null ? null : { from: [d.bars[ba].uid, la], to: [d.bars[bb].uid, lb] };
+  };
   const tsvHead = (cs: FpRunSeries[]) => ['롤', 'bar', '층', '홀짝', '시각', ...cs.map((c) => `${c.cam} ${c.axis.toUpperCase()} ${Lko(value === 'raw' ? 'value_measured' : value === 'actual' ? 'value_corrected' : 'value_rel')} µm`)].join('\t');
   const tsvRow = (r: FpRun, k: number, cs: FpRunSeries[]) => {
     const b = r.bars[r.layer_of.bar[k]], t = timeOf ? new Date(timeOf.at(r.window[0] + k * r.step)) : null;
@@ -396,7 +423,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       { key: 'zoom_span', group: 'range', label: Lko('menu_zoom_span'), run: () => zoomToCols(a, b) },
       { key: 'fit_span', group: 'range', label: Lko('menu_fit_span'), run: () => fitSpan(a, b) },
       ...(one ? [{ key: 'stitch', group: 'range' as const, label: Lko('menu_stitch'), run: () => { setStitch(`${la}-${lb}`); setZoom(null); setSel(null); } }] : []),
-      { key: 'anim', group: 'play', label: Lko('menu_anim_span'), off: noAnim, run: () => {} },
+      { key: 'anim', group: 'play', label: Lko('menu_anim_span'), run: () => { openAnimation(animCtx(), animSpan(a, b)); } },
       { key: 'rt_only', group: 'analyse', label: Lko('menu_rt_only'), run: () => { setRtCond({ only: bis.map((i) => d.bars[i].uid), drop: [] }); setSel(null); } },
       { key: 'rt_drop', group: 'analyse', label: Lko('menu_rt_drop'), run: () => { setRtCond({ drop: [...new Set([...rtc.drop, ...bis.map((i) => d.bars[i].uid)])] }); setSel(null); } },
       { key: 'copy', group: 'export', label: `${Lko('menu_copy')} (이 구간)`, shortcut: `${keyName()}+C`, run: () => { void copyCols(a, b); } },
@@ -426,7 +453,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     openMenu({ x, y, kind: 'bar_name', name: 'fprun', head: b.label, items: [
       { key: 'open', group: 'open', label: Lko('menu_open_bar'), run: () => toBar(bi, null) },
       { key: 'zoom_bar', group: 'range', label: Lko('menu_zoom_bar'), run: () => zoomToBar(bi) },
-      { key: 'anim', group: 'play', label: '애니메이션 보기 (이 bar)', off: noAnim, run: () => {} },
+      { key: 'anim', group: 'play', label: '애니메이션 보기 (이 bar)', run: () => { openAnimation(animCtx(), b.l0 != null && b.l1 != null ? { from: [b.uid, b.l0], to: [b.uid, b.l1] } : null); } },
     ] });
   };
   /** A right click on a chart (3.1): a row's name / value axis → its menu; on the plot — inside the span → the span's menu;
@@ -489,6 +516,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
             <button key={k} type="button" className={partQ === k ? 'on' : ''} data-testid={`fprun-part-${k}`} disabled={k === 'flow' && value === 'rel'}
               title={k === 'flow' && value === 'rel' ? 'Datum 상대값에는 시작값이 없어 흐름을 볼 수 없음 — 값 종류를 보정값·측정값으로' : t} onClick={() => setPartKind(k)}>{l}</button>))}
         </span>
+        <button type="button" className="btn sm" data-testid="fprun-anim" title="애니메이션 보기 — 화면의 롤 전체를 새 창에서 재생 (구간은 오른쪽 클릭 메뉴 · 상태 줄의 [재생])"
+          onClick={() => openAnimation(animCtx())}>▶ 애니메이션 보기</button>{/* (RC6 5-1: the tool row's end) */}
       </ChartTools>
       {rowsKind === 'modes' ? <div className="row small muted" style={{ gap: 4 }} data-testid="fprun-modes-note">
         {d.series.length ? '모드 8줄 — 네 모서리 카메라의 DX · DY 에서 (µm, 롤 경향 분석기와 같은 모드)' : '모서리 카메라 넷이 없어 모드로 나눌 수 없음 — [카메라별] 로 보세요'}</div>
@@ -511,7 +540,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           <button type="button" className="btn sm" data-testid="fprun-sel-zoom" onClick={() => zoomToCols(sel.a, sel.b)}>확대</button>
           {selBar[0] === selBar[1] && <button type="button" className="btn sm" data-testid="fprun-stitch-sel" onClick={() => { setStitch(`${layerOfCol(sel.a)}-${layerOfCol(sel.b - 1)}`); setZoom(null); setSel(null); }}>이 구간 이어 보기</button>}
           <button type="button" className="btn sm" data-testid="fprun-sel-fit" onClick={() => fitSpan(sel.a, sel.b)} title="구간 안의 값으로 값 맞춤">값 맞춤</button>
-          <button type="button" className="btn sm" disabled title={noAnim}>재생</button>
+          <button type="button" className="btn sm" data-testid="fprun-sel-play" title="이 구간을 애니메이션으로 재생 (새 창)" onClick={() => openAnimation(animCtx(), animSpan(sel.a, sel.b))}>재생</button>
           <button type="button" className="btn sm" data-testid="fprun-rt-only" title={Ltip('menu_rt_only')} onClick={() => { setRtCond({ only: selBars().map((i) => d.bars[i].uid), drop: [] }); setSel(null); }}>{Lko('menu_rt_only')}</button>
           <button type="button" className="btn sm" data-testid="fprun-rt-drop" title={Ltip('menu_rt_drop')} onClick={() => { setRtCond({ drop: [...new Set([...rtc.drop, ...selBars().map((i) => d.bars[i].uid)])] }); setSel(null); }}>{Lko('menu_rt_drop')}</button>
           <button type="button" className="btn sm" data-testid="fprun-sel-copy" onClick={() => { void copyCols(sel.a, sel.b); }} title={`값 복사 — ${keyName()}+C`}>복사</button>
@@ -1040,7 +1069,11 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       }
     }
     const pl = p.play ? kOf(p.play.uid, p.play.layer) : null;  // the 재생 위치 (MULTIWINDOW 2.3 · 2.5): a solid line in the playhead colour, a white edge
-    if (pl) { const x = xs(colOf(pl[0])); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x - 2, 0, 4, H); ctx.fillStyle = PLAYHEAD; ctx.fillRect(x - 1, 0, 2, H); }
+    if (pl) {
+      const x = xs(colOf(pl[0])); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x - 2, 0, 4, H); ctx.fillStyle = PLAYHEAD; ctx.fillRect(x - 1, 0, 2, H);
+      ctx.beginPath(); ctx.moveTo(x - 5, 0); ctx.lineTo(x + 5, 0); ctx.lineTo(x, 7); ctx.closePath(); ctx.fill(); // (▼ the handle — RC6 ANIMATION 4.1)
+    }
+    c.dataset.play = pl && p.play ? `${p.play.uid}|${p.play.layer}` : '';
     c.dataset.pointer = at ? `${p.uid}|${p.layer ?? ''}|${colOf(at[0])}` : ''; // (marks for the checks)
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
   }, [W, H, kOf, xs, ys, s, par, d]); // eslint-disable-line react-hooks/exhaustive-deps

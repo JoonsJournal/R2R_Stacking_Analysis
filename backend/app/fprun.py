@@ -346,3 +346,40 @@ def _f(x):
 def _l(a) -> list:
     a = np.round(np.asarray(a, float), 4)
     return np.where(np.isfinite(a), a, None).tolist()
+
+
+def fp_layers(eq: str, product: str, rolls: list[str], key: str) -> dict:
+    """RC6 5-1 · D31 (RC6_ANIMATION 7.3): every layer of the rolls' bars at once for the animation — no thinning. Per bar:
+    its layers, odd flags, the values of the three kinds (측정값 raw · 보정값 actual · Datum 상대값 rel) as
+    [layer][camera][x, y] rounded to 0.001 µm, its odd / even Datum; per camera its design position and corner. The
+    animation picks the kind · parity · NG from these without asking again (7.3)."""
+    def make() -> dict:
+        bf = store.frame(eq, product)
+        bf = bf[bf["roll_id"].astype(str).isin(rolls) & bf["status"].isin(["valid", "ng"])]
+        bf = bf.sort_values(["start_time", "seg_no"]).groupby(["roll_id", "bar_id"], sort=False).tail(1)
+        first = bf.groupby(bf["roll_id"].astype(str))["start_time"].min()
+        order = {r: i for i, r in enumerate(sorted(rolls, key=lambda r: (str(first.get(r, "")), r)))}
+        bf = bf.assign(_ro=bf["roll_id"].astype(str).map(order)).sort_values(["_ro", "start_time"])
+        bars, cams = [], None
+        for r in bf.itertuples():
+            c = bar_cams(r.uid, None, key, False)
+            if c is None:
+                continue
+            if cams is None:
+                cams = [{"name": ch, "corner": (c.get("corner") or [None] * len(c["channels"]))[i],
+                         "xy": [float(v) for v in (c.get("design_xy") or [[0, 0]] * len(c["channels"]))[i]]} for i, ch in enumerate(c["channels"])]
+            raw, d = np.asarray(c["actual"], float), np.asarray(c["d"], float)
+            odd = np.asarray(c["odd"], dtype=bool)
+            dat = np.where(odd[:, None, None], np.asarray(c["datum_odd"], float)[None], np.asarray(c["datum_even"], float)[None])
+            off = np.asarray(c.get("off") or [False] * raw.shape[1], dtype=bool)  # a camera OFF in this bar: no value (its numbers mean nothing)
+            raw, d, dat = (np.where(off[None, :, None], np.nan, a) for a in (raw, d, dat))
+            r3 = lambda a: np.round(np.where(np.isfinite(a), a, np.nan), 3)  # noqa: E731
+            bars.append({"uid": r.uid, "label": str(r.label), "roll": str(r.roll_id), "ng": r.status == "ng",
+                         "t0": pd.to_datetime(r.start_time).isoformat() if pd.notna(r.start_time) else None,
+                         "t1": pd.to_datetime(r.end_time).isoformat() if pd.notna(r.end_time) else None,
+                         "layer": [int(k) for k in c["layer_idx"]], "odd": [bool(o) for o in odd],
+                         "raw": r3(raw).tolist(), "actual": r3(dat + d).tolist(), "rel": r3(d).tolist(),
+                         "datum_odd": r3(np.where(off[:, None], np.nan, np.asarray(c["datum_odd"], float))).tolist(),
+                         "datum_even": r3(np.where(off[:, None], np.nan, np.asarray(c["datum_even"], float))).tolist(), "off": [bool(x) for x in off]})
+        return {"equip_id": eq, "product": product, "rolls": rolls, "cams": cams or [], "bars": bars}
+    return store.memo(("fp-layers", eq, product, tuple(rolls), key), make)

@@ -41,7 +41,7 @@ test('조작 4 · 23: a point, a span (inside / outside), the value axis, a row 
   await expect(page.getByTestId('fprun-chip-sel')).toBeVisible();
   await page.mouse.click(b.x + b.width * 0.14, b.y + 40, { button: 'right' });
   await expect(menu).toHaveAttribute('data-kind', /^span/);
-  await expect(page.getByTestId('ctx-anim')).toBeDisabled();
+  await expect(page.getByTestId('ctx-anim')).toBeEnabled(); // (RC6 5-1: the animation is there)
   expect(inOrder(await groups(page))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('fprun-chip-sel')).toBeVisible();
@@ -84,7 +84,7 @@ test('조작 5: every menu item has a button doing the same (item ↔ button tab
   const spanItems = await page.getByTestId('ctx-menu').locator('[role=menuitem]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
   await page.keyboard.press('Escape');
   const SPAN: Record<string, string> = { 'ctx-open': 'fprun-open', 'ctx-open_chain': 'fprun-open', 'ctx-zoom_span': 'fprun-sel-zoom', 'ctx-fit_span': 'fprun-sel-fit',
-    'ctx-stitch': 'fprun-stitch-sel', 'ctx-anim': 'fprun-chip-sel', 'ctx-copy': 'fprun-sel-copy', 'ctx-xlsx': 'fprun-sel-xlsx', 'ctx-clear': 'fprun-sel-clear',
+    'ctx-stitch': 'fprun-stitch-sel', 'ctx-anim': 'fprun-sel-play', 'ctx-copy': 'fprun-sel-copy', 'ctx-xlsx': 'fprun-sel-xlsx', 'ctx-clear': 'fprun-sel-clear',
     'ctx-rt_only': 'fprun-rt-only', 'ctx-rt_drop': 'fprun-rt-drop' }; // (RC6 4-3 the analysis condition)
   for (const it of spanItems) expect(SPAN[it!], `${it} has a button`).toBeTruthy();
   for (const it of spanItems) await expect(page.getByTestId(SPAN[it!])).toBeVisible();

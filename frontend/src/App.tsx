@@ -20,6 +20,7 @@ const BarView = lazy(() => import('./views/BarView'));
 const FpDetached = lazy(() => import('./views/bar/FpDetached'));
 const FprunDetached = lazy(() => import('./views/roll/FprunDetached'));
 const ChartDetached = lazy(() => import('./views/roll/ChartDetached'));
+const AnimWindow = lazy(() => import('./views/roll/AnimWindow')); // RC6 5-1 애니메이션
 
 /** First equipment of the viewer's dataset (or ① when there is no data yet). */
 function FirstEquipment({ to }: { to: 'roll' | 'bar' }) {
@@ -106,6 +107,7 @@ export default function App() {
             <Route path="/fp-window" element={<FpDetached />} />
             <Route path="/roll-fp" element={<FprunDetached />} />
             <Route path="/roll-chart" element={<ChartDetached />} />
+            <Route path="/roll-anim" element={<AnimWindow />} />
             <Route path="/bar/:eq/:bar" element={<BarView />} />
             <Route path="/roll" element={<FirstEquipment to="roll" />} />
             <Route path="/roll/:eq" element={<RollView />} />
