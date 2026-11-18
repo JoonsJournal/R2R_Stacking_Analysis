@@ -542,3 +542,11 @@ a.btn { display: inline-flex; align-items: center; }
 .diag-cand summary { cursor: pointer; }
 .diag-table { border-collapse: collapse; width: 100%; } .diag-table th, .diag-table td { border-top: 1px solid var(--border); padding: 2px 3px; vertical-align: top; text-align: left; }
 .diag-factor { border-top: 1px solid var(--border); padding: 3px 0; }
+
+/* RC6 6 ⑤ 원인 분석 */
+.cause-fam { display: block; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--panel); padding: 6px; margin-bottom: 4px; border-radius: 4px; cursor: pointer; }
+.cause-fam.on, .cause-cand.on { outline: 2px solid #1F5FBF; }
+.cause-fam span { display: block; }
+.cause-cand { display: block; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--panel); padding: 4px 6px; margin-bottom: 4px; border-radius: 4px; cursor: pointer; }
+.cause-cand .ok { color: #22543D; } .cause-cand .bad { color: #9B2C2C; }
+

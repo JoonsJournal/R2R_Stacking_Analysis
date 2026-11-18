@@ -1,0 +1,260 @@
+// RC6 ⑤ 원인 분석 (docs/RC6_CAUSE_ANALYSIS.md 2 · 3 · 5 · 6 · 7): the analysis target line (equipment · rolls · condition ·
+// evidence level), what was found (one phenomenon each), the verdict per side with the estimated probability and its range
+// (evidence level 1: hatched grey, "가를 수 없음"), the size's shares (5.7), the candidates side by side (✔ support · ✘ oppose
+// · ? not seen), a candidate's scoring staircase (prior → each bundle × 2^points → now), and the tabs that split the pairs.
+// Reads top to bottom: which side → which candidate → why → what more. Takes ③'s choice (sidebar) or the address.
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { api, type Cause, type CauseCand, type CauseFamily } from '../api';
+import { LoadState } from '../components/LoadState';
+import { Shell } from '../components/Shell';
+import { useAsync } from '../hooks';
+import { fmt } from '../lib/format';
+import { Lko } from '../lib/labels';
+import { useAppNav } from '../lib/nav';
+import { excludeOf } from '../lib/rollTrend';
+import { useUI } from '../store';
+
+const SIDE = { equip: '설비 쪽', roll: '롤 쪽', camera: '카메라' } as const;
+const SIDE_COLOR = { equip: '#804038', roll: '#243B6B', camera: '#6B7280' } as const; // (MULTIWINDOW 2.5 — 밤색 · 남색 · 회색)
+const PRIOR = { equip: 0.40, roll: 0.40, camera: 0.12, other: 0.08 };
+const SAYT: Record<string, string> = { same: '같음', differs: '다름', again: '다시 나옴', not_again: '안 나옴', grows: '길수록 큼', no: '관계 없음', fixed: '늘 같음',
+  unwind: '풀릴수록 짧아짐', radius: '반지름(1/r)을 따름', line: '직선', end_only: '심 쪽(끝)에서만', early_only: '초반에서만', linear: '처음부터 끝까지 한 방향', pull: '당김' };
+const say = (v: unknown, none = '판정 불가') => (v == null ? none : SAYT[String(v)] ?? String(v));
+const TABS = [['eq_roll', '설비 대 롤'], ['position', '롤 위치'], ['sway', '사행'], ['camera', '카메라'], ['timeline', '설비 시간표'], ['restart', '다시 시작'],
+  ['jig', '받침'], ['impact', '먼저 확인할 것'], ['data', '자료']] as const;
+
+export default function CauseView() {
+  const [sp, setSp] = useSearchParams();
+  const ctx = useUI((s) => s.fprunCtx), cond = useUI((s) => s.rtCond);
+  const eq = sp.get('eq') ?? ctx?.eq ?? '';
+  const [rolls, setRolls] = useState<string[]>(() => (sp.get('rolls') ?? (ctx?.rolls ?? []).join(',')).split(',').filter(Boolean));
+  useEffect(() => { if (!sp.get('rolls') && ctx?.rolls.length && !rolls.length) setRolls(ctx.rolls); }, [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [list] = useAsync(() => (eq ? api.bars(eq, null) : Promise.resolve(null)), [eq]);
+  const allRolls = useMemo(() => {
+    const m = new Map<string, { roll: string; product: string; n: number; t: string }>();
+    for (const b of list?.bars ?? []) {
+      const r = m.get(b.roll_id) ?? { roll: b.roll_id, product: b.product, n: 0, t: b.start_time ?? '' };
+      r.n += 1; if ((b.start_time ?? '') < r.t) r.t = b.start_time ?? r.t;
+      m.set(b.roll_id, r);
+    }
+    return [...m.values()].sort((a, b) => a.t.localeCompare(b.t));
+  }, [list]);
+  const [trend] = useAsync(() => (eq && rolls.length ? api.rollTrend(eq, { rolls }) : Promise.resolve(null)), [eq, rolls.join(',')]);
+  const exclude = useMemo(() => excludeOf(trend, cond), [trend, cond]);
+  const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.cause(eq, { rolls, exclude }) : Promise.resolve(null)), [eq, rolls.join(','), exclude.join(',')]);
+  const [famKey, setFamKey] = useState<string | null>(sp.get('focus'));
+  const fam = d?.families.find((f) => f.key === famKey) ?? d?.families[0] ?? null;
+  const [tab, setTab] = useState<string>('eq_roll');
+  const [stair, setStair] = useState<CauseCand | null>(null);
+  const nav = useAppNav();
+  const setRollList = (r: string[]) => { setRolls(r); const n = new URLSearchParams(sp); n.set('eq', eq); n.set('rolls', r.join(',')); setSp(n, { replace: true }); };
+  if (!eq) return <Shell><div className="empty" data-testid="cause-empty">③ 롤 보기에서 설비와 롤을 고른 뒤 오세요 — 또는 주소에 eq=…&amp;rolls=…</div></Shell>;
+  return (
+    <Shell>
+    <div className="cause-view" data-testid="cause" data-level={d?.level ?? ''} style={{ padding: 12 }}>
+      <TargetLine eq={eq} rolls={rolls} all={allRolls} level={d?.level ?? null} cond={exclude.length ? `분석 조건: bar ${exclude.length}개 뺌` : '조건: 모든 bar'}
+        onRolls={setRollList} onOpenRoll={() => nav(`/roll/${encodeURIComponent(eq)}?rolls=${encodeURIComponent(rolls.join(','))}`)} />
+      {!d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중… (롤마다 처음 한 번 1 ~ 3초)" /> : (
+        <div className="cause-body" style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 220px) 1fr', gap: 12, marginTop: 8 }}>
+          <aside data-testid="cause-found">
+            <div className="panel-title small">찾은 것</div>
+            {d.families.length === 0 && <p className="small muted" data-testid="cause-nothing">{d.none ? '찾은 것 없음 — 롤마다 경향이 없음' : '사전에 맞는 후보가 없음 — 찾은 모양이 가설의 기대와 맞지 않음'}</p>}
+            {d.families.map((f) => (
+              <button key={f.key} type="button" className={`cause-fam${fam?.key === f.key ? ' on' : ''}`} data-testid={`cause-fam-${f.key}`} onClick={() => { setFamKey(f.key); setStair(null); }}>
+                <b>{f.title}</b><span className="small muted">{f.verdict}</span></button>))}
+          </aside>
+          <main style={{ minWidth: 0 }}>
+            {fam ? <Verdict f={fam} level={d.level} /> : <div className="small muted">찾은 것이 없어 판정하지 않음</div>}
+            {fam && <Candidates f={fam} onPick={setStair} picked={stair?.id ?? null} />}
+            {stair && fam && <Staircase c={stair} f={fam} level={d.level} onClose={() => setStair(null)} />}
+            <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
+              {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
+            </div>
+            <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}><TabBody tab={tab} d={d} f={fam} /></section>
+          </main>
+        </div>)}
+    </div>
+    </Shell>
+  );
+}
+
+function TargetLine({ eq, rolls, all, level, cond, onRolls, onOpenRoll }: { eq: string; rolls: string[]; all: { roll: string; product: string; n: number; t: string }[]; level: number | null;
+  cond: string; onRolls: (r: string[]) => void; onOpenRoll: () => void }) {
+  const [open, setOpen] = useState(false);
+  const recent = (n: number) => all.slice(-n).map((r) => r.roll);
+  return (
+    <div className="row small cause-target" style={{ gap: 8, flexWrap: 'wrap' }} data-testid="cause-target">
+      <b>설비 {eq}</b>
+      <span className="chip" data-testid="cause-rolls" title={rolls.join(' · ')}>롤 {rolls[0] ?? '—'}{rolls.length > 1 ? ` 외 ${rolls.length - 1}개` : ''}</span>
+      <button type="button" className="btn sm" data-testid="cause-rolls-open" onClick={() => setOpen(!open)}>롤 고르기 ▾</button>
+      <button type="button" className="btn sm" data-testid="cause-recent" title="같은 설비의 최근 롤 10개 — 근거 수준 2(롤 3개 이상)" onClick={() => onRolls(recent(10))}>같은 설비의 최근 10개</button>
+      <span className="chip">{cond}</span>
+      <span className="chip" data-testid="cause-level" title="근거 수준: 1 롤 1개 · 2 같은 설비의 롤 3개 이상 · 3 다른 모델 · 설비 · 로트 · 4 정지 · 이력 · 5 바깥 기록">
+        근거 수준 {'●'.repeat(level ?? 0)}{'○'.repeat(5 - (level ?? 0))}</span>
+      <span style={{ marginLeft: 'auto' }} />
+      <button type="button" className="btn sm" data-testid="cause-open-roll" onClick={onOpenRoll}>롤 보기에서 열기</button>
+      {open && <div className="cause-roll-list" data-testid="cause-roll-list" style={{ flexBasis: '100%', maxHeight: 180, overflow: 'auto', border: '1px solid var(--border)', padding: 4 }}>
+        {all.map((r) => (
+          <label key={r.roll} className="row" style={{ gap: 6 }}><input type="checkbox" checked={rolls.includes(r.roll)}
+            onChange={(e) => onRolls(e.target.checked ? [...rolls, r.roll] : rolls.filter((x) => x !== r.roll))} />{r.roll} · {r.product} · bar {r.n} · {r.t.slice(0, 16)}</label>))}
+      </div>}
+    </div>
+  );
+}
+
+function Verdict({ f, level }: { f: CauseFamily; level: number }) {
+  const one = level <= 1;
+  const sides = (['equip', 'roll', 'camera'] as const).filter((s) => f.sides[s]);
+  const sh = f.share;
+  return (
+    <section className="panel cause-verdict" data-testid="cause-verdict">
+      <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+        {sides.map((s) => (
+          <span key={s} className="row small" style={{ gap: 4 }} data-testid={`cause-side-${s}`}>
+            <b style={{ color: SIDE_COLOR[s] }}>{SIDE[s]}</b>
+            <span className={`diag-bar${one ? ' hatched' : ''}`} style={{ ['--w' as string]: `${Math.round(f.sides[s].p * 100)}%`, background: one ? undefined : `linear-gradient(90deg, ${SIDE_COLOR[s]} ${Math.round(f.sides[s].p * 100)}%, transparent ${Math.round(f.sides[s].p * 100)}%)` }} />
+            {one ? <span className="muted">{f.sides[s].range[0]} ~ {f.sides[s].range[1]}</span> : <span>{f.sides[s].pct} <span className="muted">({f.sides[s].range[0]} ~ {f.sides[s].range[1]})</span></span>}
+          </span>))}
+        <span className="small muted">그 밖 {f.other}{f.undecided ? ` · 아직 가르지 못한 몫 ${f.undecided}` : ''}</span>
+      </div>
+      <div style={{ fontSize: 16, marginTop: 4 }} data-testid="cause-verdict-word"><b>{f.verdict}</b></div>
+      {sh.common != null && sh.share != null && <div className="small" data-testid="cause-share">크기 {fmt(Math.abs(sh.common) + (sh.spread ?? 0), 1)} µm 가운데 <b>모든 롤에 공통 {fmt(Math.abs(sh.common), 1)} µm</b> · 롤마다 ±{fmt(sh.spread ?? 0, 1)} µm (공통 몫 {Math.round(sh.share * 100)} %)</div>}
+      {one && <div className="small muted">롤 1개 — 설비인지 롤인지는 같은 설비의 롤 3개 이상으로 가를 수 있음 (근거 수준 2)</div>}
+      <div className="small muted">추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배, 사전 몫 설비 40 · 롤 40 · 카메라 12 · 그 밖 8 %) — 과거에 맞은 비율이 아님</div>
+    </section>
+  );
+}
+
+function Candidates({ f, onPick, picked }: { f: CauseFamily; onPick: (c: CauseCand) => void; picked: string | null }) {
+  const col = (sides: ('equip' | 'roll' | 'camera')[], title: string) => (
+    <div style={{ flex: 1, minWidth: 0 }} data-testid={`cause-cands-${sides[0]}`}>
+      <div className="panel-title small">{title}</div>
+      {f.candidates.filter((c) => sides.includes(c.side)).map((c) => (
+        <button key={c.id} type="button" className={`cause-cand${picked === c.id ? ' on' : ''}`} data-testid="cause-cand" data-id={c.id} onClick={() => onPick(c)}>
+          <div className="row" style={{ gap: 6 }}><b>{c.id}</b> {Lko(`hyp_${c.id}`)}{c.side === 'camera' && <span className="chip">카메라</span>}
+            <span style={{ marginLeft: 'auto', ['--w' as string]: `${Math.round(c.p * 100)}%`, background: `linear-gradient(90deg, ${SIDE_COLOR[c.side]} ${Math.round(c.p * 100)}%, transparent ${Math.round(c.p * 100)}%)` }} className="diag-bar" /><span>{c.pct}</span></div>
+          <div className="small">{c.support.map((x) => <span key={x} className="ok">✔ {x} </span>)}{c.oppose.map((x) => <span key={x} className="bad">✘ {x} </span>)}
+            {c.unknown.map((x) => <span key={x} className="muted">? {x} </span>)}</div>
+        </button>))}
+    </div>);
+  return (
+    <section className="panel" data-testid="cause-cands" style={{ display: 'flex', gap: 12 }}>
+      {col(['equip', 'camera'], '설비 쪽 후보 (카메라 포함)')}
+      {col(['roll'], '롤 쪽 후보')}
+    </section>);
+}
+
+/** 7 근거 풀이: the candidate's way from its side's prior to now — × 2 per point, ÷ 4 for an opposing bundle. */
+function Staircase({ c, f, level, onClose }: { c: CauseCand; f: CauseFamily; level: number; onClose: () => void }) {
+  const n = f.candidates.filter((x) => x.side === c.side).length || 1;
+  const w0 = PRIOR[c.side] / n;
+  const steps = Object.entries(c.bundles);
+  let w = w0;
+  return (
+    <section className="panel cause-stair" data-testid="cause-stair">
+      <div className="row"><b>{c.id} {Lko(`hyp_${c.id}`)} — 근거 풀이</b><button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={onClose}>닫기</button></div>
+      <ol className="small">
+        <li>출발: {SIDE[c.side]} 사전 몫 {Math.round(PRIOR[c.side] * 100)} % ÷ 후보 {n} = 무게 {fmt(w0, 3)}</li>
+        {steps.map(([b, p]) => { w *= 2 ** p; return <li key={b} data-testid="cause-stair-step">{b}: {p > 0 ? `+${p} → × ${2 ** p}` : `${p} → ÷ ${2 ** -p}`} = 무게 {fmt(w, 3)}</li>; })}
+        <li>점수 {c.score}{level <= 1 ? ' (근거 수준 1: −4 ~ +2 로 막음)' : ' (−4 ~ +4 로 막음)'} → 모든 무게의 합으로 나누어 <b>{c.pct}</b> (범위 {c.range[0]} ~ {c.range[1]}){c.lean ? ` · 근거 하나에 크게 기댐(${c.lean})` : ''}</li>
+      </ol>
+      {c.check && <div className="small">더 확인할 것: {c.check}</div>}
+    </section>);
+}
+
+function tabMark(d: Cause, k: string): string {
+  const has = (key: string) => d.families.some((f) => f.key === key);
+  const m: Record<string, boolean> = { eq_roll: d.level >= 2, position: has('settle') || has('radius'), sway: has('sway'), camera: has('cam_flip') || has('cam_noise') || has('cam_step'),
+    timeline: d.rolls.length >= 2, restart: has('settle'), jig: has('jig') };
+  return k in m ? (m[k] ? ' ✔' : ' –') : '';
+}
+
+function TabBody({ tab, d, f }: { tab: string; d: Cause; f: CauseFamily | null }) {
+  const fam = (k: string) => d.families.find((x) => x.key === k);
+  const head = (what: string) => <div className="small muted" style={{ marginBottom: 6 }}>{what}</div>;
+  if (tab === 'eq_roll') {
+    const modes = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
+    return (<div data-testid="cause-eqroll">{head('가르는 것: 모든 롤에 공통인가(설비) 롤마다 다른가(롤) — 칸 = bar 안에서 자라는 양의 중앙값 (µm, 롤 × 모드)')}
+      <table className="diag-table small"><thead><tr><th>롤</th><th>모델</th><th>bar</th>{modes.map((m) => <th key={m}>{Lko(`rtmode_${m}`)}</th>)}<th>흔들림</th></tr></thead>
+        <tbody>{d.rolls.map((r) => (<tr key={r.roll}><td>{r.roll}</td><td>{r.model}</td><td>{r.n_bars}</td>
+          {modes.map((m) => { const v = r.E?.[m]; return <td key={m} style={{ background: v == null ? undefined : `rgba(${v > 0 ? '209,0,176' : '31,95,191'},${Math.min(0.6, Math.abs(v) / 5)})` }}>{v == null ? '—' : fmt(v, 2)}</td>; })}
+          <td>{r.jitter != null ? fmt(r.jitter, 2) : '—'}</td></tr>))}</tbody></table>
+      {f && <div className="small" style={{ marginTop: 6 }}>{f.title}: 롤마다의 크기(T5) {say(f.tests.T5)} · 모양(T13) {say(f.tests.T13)}</div>}
+      {d.level < 2 && <div className="small muted">롤이 3개 미만 — [같은 설비의 최근 10개] 로 더하면 가를 수 있음</div>}</div>);
+  }
+  if (tab === 'position') {
+    const g = fam('settle') ?? fam('radius');
+    if (!g?.curves?.length) return <div className="small muted">{head('가르는 것: 롤 바깥쪽(처음)과 심 쪽(끝) — 롤 위치(풀린 비율)로 겹침')}롤 위치에 따라 변하는 것을 찾지 못함</div>;
+    return (<div data-testid="cause-position">{head(`가르는 것: 롤 위치에 따른 모양이 롤마다 같은가 · 반지름(1/r)을 따르는가 — ${Lko(`rtmode_${g.mode ?? 'Sx'}`)} 의 시작값, 가로 = 풀린 비율 0 % (바깥) ~ 100 % (심)`)}
+      <Overlay curves={g.curves} />
+      <div className="small">모양: {say(g.tests.shape ?? g.tests.T13, '—')} · 반지름을 따르는가(T17): {say(g.tests.T17, '판정 불가 — 롤 치수(심 · 바깥 지름)가 필요 (D14)')}</div></div>);
+  }
+  if (tab === 'sway') {
+    const g = fam('sway');
+    return (<div data-testid="cause-sway">{head('가르는 것: 가이드 · 롤러(주기가 늘 같음)인가 감김(주기가 풀릴수록 짧아짐)인가 — 2층보다 짧은 주기는 볼 수 없음')}
+      {g ? <><div className="small">주기 약 {g.period_layers ?? '—'}층 · 주기의 변화(T12) {say(g.tests.T12)} · 롤마다의 진폭(T5) {say(g.tests.T5)}</div>
+        <table className="diag-table small"><tbody>{(g.ridges ?? []).map((rd, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td><td>{rd.map((p) => (p ? p : '·')).join(' ')}</td></tr>)}</tbody></table></>
+        : <div className="small muted">사행(이동 CD 의 주기)을 찾지 못함</div>}</div>);
+  }
+  if (tab === 'camera') {
+    const fl = fam('cam_flip'), nz = fam('cam_noise'), st = fam('cam_step');
+    return (<div data-testid="cause-camera">{head('가르는 것: 카메라의 설치 · 인식(측정)인가 실제 변형인가 — 측정값은 고치지 않고 보이기만 함')}
+      <div className="small">한 대가 반대로: {fl ? String((fl.tests.relation as string[] | undefined)?.join(', ')) : '없음'}</div>
+      <div className="small">한 대만 흔들림(T15): {nz ? `카메라 ${Number(nz.tests.T15) + 1}번 · 큰 모델 ${((nz.tests.models as string[] | undefined) ?? []).join(', ') || '—'}` : '없음'}</div>
+      <div className="small">롤 경계에서 한 대의 시작값이 뜀: {st ? `신호 ${String((st.tests.step as { signal: number })?.signal)} · 롤 ${String((st.tests.step as { at_roll: number })?.at_roll)} 부터` : '없음'}</div></div>);
+  }
+  if (tab === 'timeline') {
+    return (<div data-testid="cause-timeline">{head('가르는 것: 언제부터인가 · 무엇을 한 뒤인가 — 롤 하나가 점 하나 (날짜 순)')}
+      <table className="diag-table small"><thead><tr><th>롤</th><th>시작</th><th>시작값 이동 MD</th><th>자라는 양 이동 MD</th><th>흔들림</th></tr></thead>
+        <tbody>{d.rolls.map((r) => <tr key={r.roll}><td>{r.roll}</td><td>{(r.t0 ?? '').slice(0, 16)}</td><td>{r.D0?.Tx != null ? fmt(r.D0.Tx, 2) : '—'}</td><td>{r.E?.Tx != null ? fmt(r.E.Tx, 2) : '—'}</td><td>{r.jitter != null ? fmt(r.jitter, 2) : '—'}</td></tr>)}</tbody></table>
+      <div className="small muted">유지보수 · 카메라 조정 날짜는 설비 기록 표(준비 중)를 넣으면 세로선으로 겹침</div></div>);
+  }
+  if (tab === 'restart') {
+    const g = fam('settle');
+    return (<div data-testid="cause-restart">{head('가르는 것: 열 · 안정(정지 뒤 다시 나옴)인가 시트(안 나옴)인가')}
+      {g ? <div className="small">정지 {String((g as { stops?: number }).stops ?? 0)}번 · 정지 뒤(T4) {say(g.tests.T4, '판정 불가 — 롤 안의 긴 정지가 필요 (D2)')} · 정지 길이와 크기(T14) {say(g.tests.T14, '판정 불가 — 긴 정지 3번 이상')}</div>
+        : <div className="small muted">롤 초반의 자리 잡기를 찾지 못함</div>}</div>);
+  }
+  if (tab === 'jig') {
+    const g = fam('jig');
+    return (<div data-testid="cause-jig">{head('가르는 것: 받침 · 지그(bar 번호의 주기) — 받침 번호가 DB 에 있으면 받침별로')}
+      {g ? <div className="small">시작값이 bar {String(g.tests.T16)}개마다 되풀이 — 받침이 {String(g.tests.T16)}개일 수 있음</div> : <div className="small muted">bar 번호의 주기 없음</div>}</div>);
+  }
+  if (tab === 'impact') {
+    const rows = d.families.flatMap((g) => g.candidates.filter((c) => c.p >= 0.05).map((c) => ({ g, c }))).sort((a, b) => b.c.p - a.c.p).slice(0, 8);
+    return (<div data-testid="cause-impact">{head('먼저 확인할 것 — 추정 확률 순 (영향 · 확인하기 쉬움은 회사 확인 뒤 더함)')}
+      <ol className="small">{rows.map(({ g, c }) => <li key={g.key + c.id} data-testid="cause-check"><b>{Lko(`hyp_${c.id}`)}</b> ({c.pct}, {g.title}) — {c.check ?? '—'}</li>)}</ol>
+      <CopyReport d={d} /></div>);
+  }
+  return (<div data-testid="cause-data">{head('더 필요한 자료 — 넣으면 다시 계산')}
+    <ul className="small">
+      {d.level < 2 && <li>같은 설비의 다른 롤 3개 이상 — 공통인가 롤마다인가 (롤 고르기)</li>}
+      {d.families.some((g) => g.needs?.includes('D14')) && <li>롤 치수: 심 · 바깥 지름 — 반지름(1/r)을 따르는가 (T17) <span className="muted">· 넣는 곳: 롤 이력 표 (준비 중)</span></li>}
+      <li>정지의 사유, 유지보수 · 카메라 조정 날짜 <span className="muted">· 넣는 곳: 설비 기록 표 (준비 중)</span></li>
+      <li>층당 이송 길이, 롤러 둘레 — 사행의 주기를 부품과 견줌 <span className="muted">· 넣는 곳: physics 설정</span></li>
+    </ul>
+    <div className="small muted">확정 사례(맞음 · 아님 · 모름과 메모)는 다음 묶음에서</div></div>);
+}
+
+function Overlay({ curves }: { curves: number[][] }) {
+  const W = 520, H = 160, P = 24;
+  const all = curves.flat().filter(Number.isFinite);
+  if (!all.length) return null;
+  const lo = Math.min(...all), hi = Math.max(...all);
+  const y = (v: number) => H - P - ((v - lo) / (hi - lo || 1)) * (H - 2 * P);
+  return (
+    <svg width={W} height={H} role="img" aria-label="롤 위치로 겹친 선" data-testid="cause-overlay">
+      <rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} fill="none" stroke="var(--border)" />
+      {curves.map((c, i) => <polyline key={i} fill="none" stroke="#5B6470" strokeOpacity={0.6} points={c.map((v, j) => `${P + (j + 0.5) / c.length * (W - 2 * P)},${y(v)}`).join(' ')} />)}
+      <text x={P} y={H - 6} fontSize={9} fill="#8A93A0">0 % (바깥)</text><text x={W - P} y={H - 6} fontSize={9} fill="#8A93A0" textAnchor="end">100 % (심)</text>
+      <text x={4} y={P + 4} fontSize={9} fill="#8A93A0">{fmt(hi, 1)}</text><text x={4} y={H - P} fontSize={9} fill="#8A93A0">{fmt(lo, 1)}</text>
+    </svg>);
+}
+
+function CopyReport({ d }: { d: Cause }) {
+  const [ok, setOk] = useState(false);
+  const text = () => [`[원인 분석] ${d.equip_id} · 롤 ${d.rolls.length}개 · 근거 수준 ${d.level}`, ...d.families.map((f) =>
+    `- ${f.title}: ${f.verdict} — ${f.candidates.slice(0, 3).map((c) => `${Lko(`hyp_${c.id}`)} ${c.pct} (${c.range[0]} ~ ${c.range[1]})`).join(' · ')}`)].join('\n');
+  return <button type="button" className="btn sm" data-testid="cause-copy" onClick={() => { void navigator.clipboard?.writeText(text()).then(() => setOk(true)); }}>{ok ? '복사함' : '보고서 복사'}</button>;
+}

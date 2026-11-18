@@ -489,6 +489,14 @@ export type RollTrendRoll = {
     rho: (number | null)[]; jitter: (number | null)[]; parity: (number | null)[]; cell: RtCell[] };
 };
 export type RollTrend = { equip_id: string; product: string; rolls: RollTrendRoll[]; settings: string };
+/** RC6 원인 분석 (GET /equipments/{eq}/cause — docs/RC6_CAUSE_ANALYSIS.md). */
+export type CauseCand = { id: string; side: 'roll' | 'equip' | 'camera'; score: number; bundles: Record<string, number>; support: string[]; oppose: string[]; unknown: string[]; check?: string | null;
+  p: number; pct: string; range: [string, string]; strength: string; lean?: string | null };
+export type CauseFamily = { key: string; title: string; mode?: string; per_roll: (number | null)[]; share: { common?: number | null; spread?: number | null; share: number | null; n?: number };
+  facts: Record<string, boolean>; tests: Record<string, unknown>; candidates: CauseCand[]; verdict: string; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
+  other: string; undecided: string | null; curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[] };
+export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
+export type Cause = { equip_id: string; level: number; rolls: CauseRoll[]; families: CauseFamily[]; found: string[]; none: boolean; unexplained: boolean; verdict: string };
 /** RC6 5-1 · D31 every layer at once (GET /equipments/{eq}/fp-layers): values [layer][camera][x, y] µm, three kinds. */
 export type FpLayersBar = { uid: string; label: string; roll: string; ng: boolean; t0: string | null; t1: string | null; layer: number[]; odd: boolean[];
   raw: (number | null)[][][]; actual: (number | null)[][][]; rel: (number | null)[][][]; datum_odd: (number | null)[][]; datum_even: (number | null)[][] };
@@ -749,6 +757,8 @@ export const api = {
       `/equipments/${encodeURIComponent(eq)}/recurring${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+  cause: (eq: string, p: { rolls: string[]; exclude?: string[] }) =>
+    get<Cause>(`/equipments/${encodeURIComponent(eq)}/cause${q({ rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`),
   fpLayers: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<FpLayers>(`/equipments/${encodeURIComponent(eq)}/fp-layers${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   rollDiagnosis: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }) =>

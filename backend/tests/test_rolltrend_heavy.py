@@ -228,3 +228,20 @@ def test_roll_diagnosis_api(client_heavy):
     for k in d["candidates"]:
         assert k["pct"] and len(k["range"]) == 2
     assert c.get(url, headers={"If-None-Match": r.headers["etag"]}).status_code == 304
+
+
+def test_cause_api(client_heavy):
+    """RC6 6 원인 분석 API: the chosen rolls → level, per roll its medians, a verdict; 304 on the same mark; rolls= required."""
+    c, ds, heavy, store_ = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    rolls = sorted({b["roll_id"] for b in bars})
+    url = f"/equipments/EQA/cause?rolls={','.join(rolls)}&dataset={ds}"
+    r = c.get(url)
+    assert r.status_code == 200
+    d = r.json()
+    assert d["level"] == (1 if len(rolls) < 3 else 2) and d["verdict"] and len(d["rolls"]) == len(rolls)
+    assert all("E" in x and "jitter" in x for x in d["rolls"] if x["n_bars"])
+    for f in d["families"]:
+        assert f["verdict"] and all(k["pct"] and len(k["range"]) == 2 for k in f["candidates"])
+    assert c.get(url, headers={"If-None-Match": r.headers["etag"]}).status_code == 304
+    assert c.get(f"/equipments/EQA/cause?rolls=&dataset={ds}").status_code == 422

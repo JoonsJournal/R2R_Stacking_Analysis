@@ -1037,6 +1037,49 @@ def roll_diagnosis(request: Request, eq: str, rolls: str, product: str | None = 
                     media_type="application/json", headers=head)
 
 
+@data.get("/equipments/{eq}/cause")
+def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
+    """RC6 원인 분석 (docs/RC6_CAUSE_ANALYSIS.md 5 · 6 · 8, D25 · D26): the chosen rolls of one equipment (each with its
+    own model) → per phenomenon the measurement in every roll, the discrimination tests, the candidates with the
+    estimated probabilities and ranges, the verdict, the size's shares; the tabs' drawing data. The rolls' analyses are
+    the roll-trend's (the same condition, the same memo); the layer values (meander) from fp-layers. ETag 304."""
+    import hashlib
+
+    from . import fprun
+    from .causeanalysis import analyze as cause
+    from .rolltrend import heavy
+    from .rolltrend.settings import digest, settings
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls to compare)")
+    ex = frozenset(x for x in exclude.split(",") if x)
+    cfg = cause.settings()
+    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|{digest()}|cause|{json.dumps(cfg, sort_keys=True)}|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    head = {"ETag": tag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=head)
+
+    def make() -> dict:
+        bf = store.frame(eq, None)
+        prod_of = {str(r): str(p) for r, p in bf[["roll_id", "product"]].drop_duplicates().itertuples(index=False)} if bf is not None and len(bf) else {}
+        first = bf.groupby(bf["roll_id"].astype(str))["start_time"].min() if bf is not None and len(bf) else {}
+        order = sorted(rl, key=lambda r: (str(first.get(r, "")) if len(first) else "", r))
+        out = []
+        for r in order:
+            prod = prod_of.get(r) or _product(eq, None)
+            f = heavy.features(eq, prod, r)
+            a = _rt_one(eq, prod, r, ex, None)
+            lay = fprun.fp_layers(eq, prod, [r], store.key)
+            names = [c["name"] for c in lay["cams"]]
+            idx = [names.index(ch) for ch in (f.get("channels") or []) if ch in names]
+            layers = [{"layer": b["layer"], "odd": b["odd"], "v": np.asarray(b["actual"], dtype=float)[:, idx, :] if len(idx) == 4 else np.asarray(b["actual"], dtype=float)}
+                      for b in lay["bars"] if b["uid"] not in ex]
+            out.append({"roll": r, "model": prod, "feat": f, "analysis": a, "layers": layers})
+        return cause.analyze(out, settings(), cfg)
+    res = store.memo(("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True)), make)
+    return Response(json.dumps({"equip_id": eq, **res}, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
+
+
 @data.get("/ops/rolltrend-summary")
 def rolltrend_summary():
     """RC6 [롤 경향 조정 요약] (design 12.1): aggregates only — no name, no measured value — over the rolls made so far."""

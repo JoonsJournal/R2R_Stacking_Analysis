@@ -1,0 +1,528 @@
+"""RC6 원인 단계 (docs/RC6_CAUSE_ANALYSIS.md 5 · 6 · 8): above the roll-trend analyzer's light step — several rolls of one
+equipment → per phenomenon (a "family": settling at the roll's start · the spacing along the roll · a meander · a camera ·
+the bar number's period · the growth inside the bars) its measurement in every roll, the discrimination tests (T4 T5 T12
+T13 T14 T15 T16 T17), the facts they give, the candidates' scores and the estimated probabilities (prob.py — the same as
+the roll view's diagnosis). One probability per phenomenon (13: the relations between phenomena are not judged).
+
+Input per roll: {roll, model, feat (the heavy step's features — bars with "f", "trace"), analysis (cases.analyse), layers
+(optional: per bar {layer, odd, v [L × camera × x/y]} — the meander and the cameras)}. Never the engine."""
+from __future__ import annotations
+
+import json
+import math
+import warnings
+from pathlib import Path
+
+import numpy as np
+
+from ..rolltrend.light import _arr, bar_modes
+from ..rolltrend.roll import approach, change_point, trend
+from .prob import pct, probability, strength
+
+BASE = Path(__file__).resolve().parents[1] / "cause.json"
+
+
+def settings() -> dict:
+    s = json.loads(BASE.read_text(encoding="utf-8"))
+    try:
+        from .. import paths
+        ov = paths.config_dir() / "cause_overrides.json"
+        if ov.exists():
+            for k, v in json.loads(ov.read_text(encoding="utf-8")).items():
+                s[k] = {**s.get(k, {}), **v} if isinstance(v, dict) and isinstance(s.get(k), dict) else v
+    except Exception:  # noqa: BLE001 — a broken override never stops the analysis (the base stays)
+        pass
+    return s
+
+
+FAM = {  # family → (title, candidate hypotheses — design 6.1 ~ 6.8, 7)
+    "settle": ("롤 초반의 자리 잡기", ["E14", "R13", "E8", "E12"]),
+    "radius": ("롤을 따라 변하는 간격 (내경 · 외경)", ["E5", "R11", "R6", "R1", "E11"]),
+    "sway": ("사행", ["E6", "E7", "R5", "R4"]),
+    "cam_flip": ("카메라 — 한 대가 반대로 움직임", ["M1"]),
+    "cam_noise": ("카메라 — 한 대만 흔들림이 큼", ["M6", "R10"]),
+    "cam_step": ("카메라 — 롤 경계에서 한 대의 시작값이 뜀", ["M7", "M4"]),
+    "jig": ("bar 번호의 주기 (받침)", ["E13", "E15"]),
+}
+# hypothesis → (side, support facts, oppose facts) — the multi-roll rules (design 6.1 ~ 6.8's "보이는 모습 → 후보")
+RULES = {
+    "E14": ("equip", ["common", "same_shape", "stop_again", "stop_grows"], ["differs", "stop_not_again"]),
+    "R13": ("roll", ["differs", "stop_not_again"], ["stop_again", "common"]),
+    "E8": ("equip", ["stop_again", "continues"], ["reset_new_roll", "stop_not_again"]),
+    "E12": ("equip", ["stop_again"], ["stop_not_again"]),
+    "E5": ("equip", ["radius", "pull", "common"], ["differs", "end_only", "early_only"]),
+    "R11": ("roll", ["end_only", "differs"], ["common", "radius"]),
+    "R6": ("roll", ["linear", "reset_new_roll"], ["radius", "end_only"]),
+    "R1": ("roll", ["linear", "differs"], ["common", "radius"]),
+    "E11": ("equip", ["continues", "linear"], ["reset_new_roll"]),
+    "E6": ("equip", ["period_fixed", "common"], ["period_unwind", "differs"]),
+    "E7": ("equip", ["period_fixed", "common"], ["period_unwind", "differs"]),
+    "R5": ("roll", ["period_unwind", "differs"], ["period_fixed", "common"]),
+    "R4": ("roll", ["no_period", "differs"], ["period_fixed", "period_unwind"]),
+    "M1": ("camera", ["cam_flip"], []),
+    "M6": ("camera", ["cam_noise", "noise_all_models"], ["noise_by_model"]),
+    "R10": ("roll", ["cam_noise", "noise_by_model"], ["noise_all_models"]),
+    "M7": ("camera", ["cam_step", "step_stays"], ["step_returns"]),
+    "M4": ("camera", ["cam_step", "step_returns"], ["step_stays"]),
+    "E13": ("equip", ["jig_period"], []),
+    "E15": ("equip", ["jig_period"], ["jig_none"]),
+}
+BUNDLE = {"common": "여러 롤", "differs": "여러 롤", "same_shape": "여러 롤", "stop_again": "다시 시작", "stop_not_again": "다시 시작",
+          "stop_grows": "다시 시작", "radius": "롤 위치", "end_only": "롤 위치", "early_only": "롤 위치", "linear": "롤 위치",
+          "pull": "가로·세로", "period_fixed": "주기", "period_unwind": "주기", "no_period": "주기", "cam_flip": "카메라",
+          "cam_noise": "카메라", "cam_step": "카메라", "noise_all_models": "모델", "noise_by_model": "모델", "jig_period": "받침",
+          "jig_none": "받침", "continues": "롤 경계", "reset_new_roll": "롤 경계", "step_stays": "롤 경계", "step_returns": "롤 경계"}
+SAY = {"common": "모든 롤에서 같은 크기", "differs": "롤마다 크기가 다름", "same_shape": "롤마다 모양이 같음", "stop_again": "정지 뒤 다시 나옴",
+       "stop_not_again": "정지 뒤에는 안 나옴", "stop_grows": "정지가 길수록 큼", "radius": "반지름(1/r)을 따름", "end_only": "심 쪽(끝)에서만 벗어남",
+       "early_only": "롤 초반에서만 변함", "linear": "롤 처음부터 끝까지 한 방향", "pull": "가로 · 세로가 반대 부호(당김)", "period_fixed": "주기가 롤 내내 같음",
+       "period_unwind": "주기가 풀릴수록 짧아짐(풀림 롤 한 바퀴)", "no_period": "주기 없이 한쪽으로", "cam_flip": "한 카메라가 나머지와 반대로 움직임",
+       "cam_noise": "한 카메라만 흔들림이 큼", "cam_step": "롤 경계에서 한 카메라의 시작값이 뛰고 유지", "noise_all_models": "모든 모델에서 같은 카메라",
+       "noise_by_model": "한 모델에서만", "jig_period": "bar 몇 개마다 되풀이", "jig_none": "bar 번호의 주기 없음",
+       "continues": "다음 롤로 이어짐", "reset_new_roll": "새 롤에서 처음 값으로", "step_stays": "그 뒤 모든 롤에서 유지", "step_returns": "몇 롤 뒤 돌아옴"}
+
+
+def _bars(feat: dict) -> list[dict]:
+    return [b for b in feat["bars"] if "f" in b and not b.get("skip")]
+
+
+def _share(m: list[float]) -> dict:
+    """5.7 the size's shares: common = the rolls' median, spread = 1.4826 × MAD; common share = common² ÷ (common² + spread²)."""
+    v = np.asarray([x for x in m if x is not None and np.isfinite(x)], float)
+    if len(v) < 2:
+        return {"common": None, "spread": None, "share": None, "n": len(v)}
+    c = float(np.median(v))
+    sp = float(1.4826 * np.median(np.abs(v - c)))
+    sh = c * c / (c * c + sp * sp) if c * c + sp * sp > 0 else None
+    return {"common": c, "spread": sp, "share": sh, "n": len(v)}
+
+
+def _size_fact(sh: dict, cfg: dict, n_rolls: int) -> dict:
+    """T5 the sizes per roll: the spread against the common size (CV) — same / different / (between) not decided."""
+    if n_rolls < cfg["level"]["rolls_compare"] or sh["common"] is None or not sh["common"]:
+        return {}
+    cv = sh["spread"] / abs(sh["common"])
+    if cv <= cfg["share"]["same_cv"]:
+        return {"common": True}
+    if cv >= cfg["share"]["differs_cv"]:
+        return {"differs": True}
+    return {}
+
+
+# ---------------------------------------------------------------- the families
+def _settle(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+    """6.2 · 6.6 settling at the roll's start: the start values approach their level (an approach fits better than a line,
+    most of the change in the first third) — per roll its size A; T5 (sizes), T13 (shapes), T4 (after a stop again), T14
+    (the longer the stop, the larger)."""
+    me = s["min_effect_um"]
+    per, curves, stops, mode = [], [], [], None
+    for r in rolls:
+        bars = _bars(r["feat"])
+        if len(bars) < 6:
+            per.append(None)
+            continue
+        D = bar_modes(r["feat"], bars)["D"]
+        if mode is None:  # (the mode the first roll settles in — the same mode in every roll)
+            best = None
+            for m in ("Sx", "Tx", "Ty", "Sy"):
+                ap = approach(np.arange(len(bars), dtype=float), D[m])
+                if ap and ap["better"] and ap["early"] and abs(ap["A"]) >= me and (best is None or abs(ap["A"]) > abs(best[1]["A"])):
+                    best = (m, ap)
+            if best is None:
+                return None
+            mode = best[0]
+        y = np.asarray(D[mode], float)
+        first_stop = next((j for j in range(1, len(bars)) if (bars[j].get("gap_before_min") or 0) >= cfg["stop"]["min_minutes"]), len(bars))
+        k0 = max(6, min(first_stop, 12))  # (the roll's start alone — a restart later would bend the fit)
+        ap = approach(np.arange(k0, dtype=float), y[:k0])
+        per.append(ap["A"] if ap and abs(ap["A"]) >= 0.3 * me else 0.0)
+        k = min(12, len(y))
+        curves.append((y[:k] - np.nanmedian(y[k // 2:])) / (abs(per[-1]) or 1.0))
+        for j in range(3, len(bars)):  # the stops inside the roll: the start value's jump against its settling size
+            g = bars[j].get("gap_before_min") or 0
+            if g >= cfg["stop"]["min_minutes"] and per[-1]:
+                jump = float(y[j] - np.nanmedian(y[max(0, j - 3):j]))
+                stops.append((g, jump / per[-1]))
+    facts, tests = {}, {}
+    sh = _share(per)
+    n = sum(1 for x in per if x is not None)
+    facts.update(_size_fact(sh, cfg, n))
+    tests["T5"] = "same" if facts.get("common") else "differs" if facts.get("differs") else None
+    if n >= cfg["level"]["rolls_compare"] and len(curves) >= 2:
+        L = min(len(c) for c in curves)
+        cc = [float(np.corrcoef(a[:L], b[:L])[0, 1]) for i, a in enumerate(curves) for b in curves[i + 1:] if np.std(a[:L]) > 0 and np.std(b[:L]) > 0]
+        if cc:
+            med = float(np.median(cc))
+            tests["T13"] = "same" if med >= cfg["shape"]["match_same"] else "differs" if med <= cfg["shape"]["match_diff"] else None
+            facts["same_shape"] = tests["T13"] == "same"
+    if stops:
+        rat = np.array([x[1] for x in stops])
+        if np.mean(rat >= cfg["stop"]["again"]) > 0.5:
+            facts["stop_again"], tests["T4"] = True, "again"
+        elif np.all(np.abs(rat) < cfg["stop"]["not_again"]):
+            facts["stop_not_again"], tests["T4"] = True, "not_again"
+        if len(stops) >= cfg["stop"]["min_count"]:
+            from scipy.stats import spearmanr
+            rho = float(spearmanr([x[0] for x in stops], rat).statistic)
+            tests["T14"] = "grows" if rho >= 0.6 else "no" if rho <= 0.2 else None
+            if tests["T14"] == "grows":
+                facts["stop_grows"] = True
+    ys = [np.asarray(bar_modes(r["feat"], _bars(r["feat"]))["D"][mode], float).round(3).tolist() if len(_bars(r["feat"])) >= 6 else [] for r in rolls]
+    return {"key": "settle", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "stops": len(stops), "curves": ys}
+
+
+def _shape_fits(y: np.ndarray, s_: np.ndarray, C: float | None) -> dict:
+    """6.2 the roll position's shapes on y(s): a line, the end only, the start only, 1/r (when the roll's sizes are known)."""
+    fits = {"linear": s_, "end_only": np.exp(-(1 - s_) / 0.07), "early_only": np.exp(-s_ / 0.1)}
+    if C is not None:
+        fits["radius"] = 1 / np.sqrt(np.maximum(1 - C * s_, 1e-6))
+    out = {}
+    for k, g in fits.items():
+        X = np.column_stack([np.ones(len(s_)), g])
+        coef, *_ = np.linalg.lstsq(X, y, rcond=None)
+        out[k] = float(((y - X @ coef) ** 2).sum())
+    return out
+
+
+def _radius(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+    """6.2 the spacing along the roll (the unwound share s = 0 outside … 1 core): per roll the change and the best shape;
+    T17 (1/r against a line — needs the roll's sizes, D14), T5, the roll's start against the previous roll's end."""
+    me = s["min_effect_um"]
+    dims = cfg.get("roll_dims") or {}
+    C = 1 - (dims["core_mm"] / dims["outer_mm"]) ** 2 if dims.get("core_mm") and dims.get("outer_mm") else None
+    per, shapes, firsts, lasts, mode = [], [], [], [], None
+    usable = [r for r in rolls if len(_bars(r["feat"])) >= 8]
+    if not usable:
+        return None
+    Ds = [bar_modes(r["feat"], _bars(r["feat"]))["D"] for r in usable]
+
+    def change(D, m):
+        y = np.asarray(D[m], float)
+        k = max(2, len(y) // 3)
+        third_ = float(np.nanmedian(y[-k:]) - np.nanmedian(y[:k]))
+        end_ = float(np.nanmedian(y[-3:]) - np.nanmedian(y[:max(3, 2 * len(y) // 3)]))
+        return max(third_, end_, key=abs)
+    med = {m: float(np.median([abs(change(D, m)) for D in Ds])) for m in ("Sx", "Sy", "Tx", "Ty")}
+    mode = max(med, key=med.get)  # (the mode that changes most over the rolls — the first roll may be the smallest)
+    if med[mode] < me:
+        return None
+    for r in rolls:
+        bars = _bars(r["feat"])
+        if len(bars) < 8:
+            per.append(None)
+            continue
+        D = bar_modes(r["feat"], bars)["D"]
+        if mode is None:
+            def third(m):  # the last third against the first (a change bunched at the end — the core — is no trend for Mann–Kendall)
+                y = np.asarray(D[m], float)
+                k = max(2, len(y) // 3)
+                return float(np.nanmedian(y[-k:]) - np.nanmedian(y[:k]))
+            def end(m):  # (the last bars against the first two thirds — the core end alone)
+                y = np.asarray(D[m], float)
+                return float(np.nanmedian(y[-3:]) - np.nanmedian(y[:max(3, 2 * len(y) // 3)]))
+            cand = [(m, max(third(m), end(m), key=abs), trend(D[m])) for m in ("Sx", "Sy", "Tx", "Ty")]
+            cand = [(m, c) for m, c, t in cand if abs(c) >= me and ((t["p"] is not None and t["p"] < 0.01) or abs(c) >= 2 * me)]
+            if not cand:
+                return None
+            mode = max(cand, key=lambda x: abs(x[1]))[0]
+        y = np.asarray(D[mode], float)
+        s_ = (np.arange(len(y)) + 0.5) / len(y)
+        f = _shape_fits(y - np.nanmedian(y), s_, C)
+        shapes.append(min(f, key=f.get) if f else None)
+        per.append(float(np.nanmedian(y[-3:]) - np.nanmedian(y[:3])))
+        firsts.append(float(np.nanmedian(y[:2])))
+        lasts.append(float(np.nanmedian(y[-2:])))
+        if C is not None:
+            # 1/r only when it clearly beats a line and fits at least as well as the core end alone (both rise at the end)
+            shapes[-1] = "radius" if f["radius"] < 0.7 * f["linear"] and f["radius"] <= f["end_only"] and shapes[-1] in ("radius", "linear") else shapes[-1]
+    facts, tests = {}, {}
+    sh = _share(per)
+    n = sum(1 for x in per if x is not None)
+    facts.update(_size_fact(sh, cfg, n))
+    tests["T5"] = "same" if facts.get("common") else "differs" if facts.get("differs") else None
+    vals = [x for x in shapes if x]
+    if vals:
+        top = max(set(vals), key=vals.count)
+        if vals.count(top) > len(vals) / 2:
+            facts[top] = True
+            tests["shape"] = top
+    tests["T17"] = ("radius" if facts.get("radius") else "line") if C is not None else None
+    if len(firsts) >= 2:  # a new roll: back to its first level (reset) or on from the last roll's end (continues)
+        reset = sum(abs(firsts[i] - firsts[i - 1]) < 0.5 * abs(firsts[i] - lasts[i - 1]) for i in range(1, len(firsts)))
+        facts["reset_new_roll" if reset > (len(firsts) - 1) / 2 else "continues"] = True
+    t1 = [next((t for t in r["analysis"].get("tests", []) if t["id"] == "T1"), {}).get("result") for r in rolls]
+    if t1.count("당겨서 늘어남") > len(t1) / 2:
+        facts["pull"], tests["T1"] = True, "pull"
+    ys = [np.asarray(bar_modes(r["feat"], _bars(r["feat"]))["D"][mode], float).round(3).tolist() if len(_bars(r["feat"])) >= 8 else [] for r in rolls]
+    return {"key": "radius", "mode": mode, "per_roll": per, "share": sh, "facts": facts, "tests": tests, "needs": [] if C is not None else ["D14"], "curves": ys}
+
+
+def _period(x: np.ndarray, lo: int, hi: int) -> tuple[int | None, float]:
+    """The first autocorrelation peak in [lo, hi] after a trough below 0 (as roll.period) — (lag, height)."""
+    x = x[np.isfinite(x)]
+    n = len(x)
+    if n < 3 * lo:
+        return None, 0.0
+    x = x - np.polyval(np.polyfit(np.arange(n), x, 1), np.arange(n))
+    v = float((x * x).sum())
+    if v <= 0:
+        return None, 0.0
+    acf = np.array([float((x[:n - k] * x[k:]).sum()) / v for k in range(min(hi + 2, n // 2))])
+    for k in range(lo, len(acf) - 1):
+        if acf[k] >= 0.3 and acf[k] >= acf[k - 1] and acf[k] >= acf[k + 1] and float(acf[1:k].min()) < 0:
+            return k, float(acf[k])
+    return None, 0.0
+
+
+def _sway(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+    """6.3 the meander: the CD shift's flow on the layers (each bar's start value kept, the growth inside the bar taken
+    out), windows of a few bars → the period ridge; T12 fixed (the same period all along) / unwind (it shortens as the
+    roll unwinds, 2π·r(s) ÷ the feed — shown as the ratio of the last to the first); amplitude per roll (T5)."""
+    if not all(r.get("layers") for r in rolls):
+        return None
+    win = cfg["sway"]["window_bars"]
+    amps, ridges = [], []
+    for r in rolls:
+        L = r["layers"]
+        ty = []
+        for b in L:
+            v = np.asarray(b["v"], float)  # [L × cam × axis]
+            y = np.nanmean(v[:, :4, 1], axis=1) if v.shape[1] >= 4 else np.nanmean(v[:, :, 1], axis=1)
+            odd = np.asarray(b["odd"], bool)
+            y = y - np.where(odd, np.nanmean(y[odd][:10]), np.nanmean(y[~odd][:10]))  # (the parity's own start: no sawtooth of odd / even)
+            ty.append(y)
+        per_win = []
+        for i in range(0, max(1, len(ty) - win + 1), max(1, win // 2)):
+            seg = np.concatenate(ty[i:i + win])
+            lag, h = _period(seg, 2, min(len(seg) // 3, 400))
+            per_win.append(lag if lag and h >= 0.3 else None)
+        found = [p for p in per_win if p]
+        ridges.append(per_win)
+        amps.append(float(np.nanstd(np.concatenate(ty))) if found else None)
+    hits = sum(1 for rd in ridges if sum(1 for p in rd if p) >= max(1, len(rd) // 2))
+    if hits < max(1, len(rolls) // 2 + (1 if len(rolls) > 1 else 0) - 1):
+        return None
+    facts, tests = {}, {}
+    sh = _share([a for a in amps if a])
+    facts.update(_size_fact(sh, cfg, len([a for a in amps if a])))
+    tests["T5"] = "same" if facts.get("common") else "differs" if facts.get("differs") else None
+    # T12: in each roll, the periods' change from the first windows to the last
+    ratios = []
+    for rd in ridges:
+        p = [x for x in rd if x]
+        if len(p) >= 3:
+            a, b = float(np.median(p[:max(1, len(p) // 3)])), float(np.median(p[-max(1, len(p) // 3):]))
+            ratios.append(b / a if a else 1.0)
+    if ratios:
+        med = float(np.median(ratios))
+        tests["T12"] = "fixed" if 0.85 <= med <= 1.18 else "unwind" if med < 0.75 else None
+        if tests["T12"]:
+            facts["period_" + tests["T12"]] = True
+    periods = [x for rd in ridges for x in rd if x]
+    bar_len = float(np.median([len(b["layer"]) for r in rolls for b in r["layers"]]))
+    if periods and tests.get("T12") != "unwind":  # a fixed period that divides the bar (locked to the bar's start) is a repeating shape inside the bars, not a meander
+        q = bar_len / float(np.median(periods))
+        if round(q) >= 1 and abs(q - round(q)) < 0.08:
+            return None
+    return {"key": "sway", "per_roll": amps, "share": sh, "facts": facts, "tests": tests, "period_layers": int(np.median(periods)) if periods else None, "ridges": ridges}
+
+
+def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+    """6.4 one camera against the others: its moves against the mean of the other three (per axis — the sheet moves all
+    four together) through the origin; −1 = its axis flipped (M1). The moves that stand clear of the jitter: each bar's
+    growth E and the start values' step from bar to bar (the trace's bin-to-bin steps are mostly jitter — the slope
+    would shrink towards 0)."""
+    rel = np.full((4, 2), np.nan)
+    pts = []
+    for r in rolls:
+        bars = _bars(r["feat"])
+        if len(bars) < 3:
+            continue
+        E, D = _arr(bars, "E"), _arr(bars, "D")
+        pts.append(np.concatenate([E, np.diff(D, axis=0)], axis=0))  # [moves × signal]
+    if not pts:
+        return None
+    P = np.concatenate(pts)
+    for c in range(4):
+        for ax in range(2):
+            sig = P[:, ax * 4:(ax + 1) * 4]
+            x, y = np.delete(sig, c, axis=1).mean(axis=1), sig[:, c]
+            ok = np.isfinite(x) & np.isfinite(y)
+            if ok.sum() > 10 and (x[ok] ** 2).sum() > 0 and float(np.sqrt((x[ok] ** 2).mean())) >= 0.5 * s["min_effect_um"]:
+                rel[c, ax] = float((x[ok] * y[ok]).sum() / (x[ok] ** 2).sum())
+    flips = [(c, ax) for c in range(4) for ax in range(2) if np.isfinite(rel[c, ax]) and rel[c, ax] <= cfg["camera"]["flip"]]
+    # one camera against three that agree: two flipped on one axis is a shape (two corners moving apart), not a camera
+    flips = [(c, ax) for c, ax in flips if sum(1 for c2, a2 in flips if a2 == ax) == 1]
+    if not flips:
+        return None
+    return {"key": "cam_flip", "per_roll": [], "share": {"share": None}, "facts": {"cam_flip": True},
+            "tests": {"relation": [f"{(rolls[0]['feat'].get('channels') or ['FP1', 'FP2', 'FP3', 'FP4'])[c]} {'XY'[ax]}" for c, ax in flips]}, "relation": np.round(rel, 2).tolist()}
+
+
+def _cam_noise(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+    """6.4 T15 a camera's own jitter against the others' (per signal, the median over bars), per model: every model →
+    the camera (M6); one model → the mark's print (R10)."""
+    def ratio(rs: list[dict]) -> np.ndarray | None:
+        sig = [_arr(_bars(r["feat"]), "sigma") for r in rs if _bars(r["feat"])]
+        if not sig:
+            return None
+        S = np.nanmedian(np.concatenate(sig), axis=0)
+        per = np.array([np.nanmean([S[c], S[c + 4]]) for c in range(4)])
+        return per / np.nanmedian(per)
+    allr = ratio(rolls)
+    if allr is None:
+        return None
+    lim = cfg["camera"]["noise_ratio"] * 0.75
+    models = sorted({r.get("model") for r in rolls if r.get("model")})
+    by = {m: ratio([r for r in rolls if r.get("model") == m]) for m in models} if len(models) >= 2 else {}
+    top = int(np.nanargmax(allr))
+    hi = [m for m, v in by.items() if v is not None and v[top] >= lim]
+    if allr[top] < lim and not hi:
+        return None
+    facts = {"cam_noise": True}
+    if by:
+        facts["noise_all_models" if len(hi) == len(models) else "noise_by_model"] = True
+    return {"key": "cam_noise", "per_roll": [], "share": {"share": None}, "facts": facts, "tests": {"T15": top, "models": hi}, "ratio": np.round(allr, 2).tolist()}
+
+
+def _cam_step(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+    """6.5 one camera's start value jumps at a roll boundary (against the other cameras of its axis): stays (M7) or comes
+    back (M4)."""
+    if len(rolls) < 4:
+        return None
+    firsts = np.array([np.nanmedian(_arr(_bars(r["feat"]), "D"), axis=0) for r in rolls])  # [roll × signal]
+    for j in range(8):
+        others = np.delete(firsts[:, (j // 4) * 4:(j // 4) * 4 + 4], j % 4, axis=1).mean(axis=1)
+        y = firsts[:, j] - others
+        cp = change_point(y, 2, 3.0)
+        if cp and abs(cp["size"]) >= s["min_effect_um"]:
+            after = y[cp["at"]:]
+            stays = bool(np.all(np.abs(after - cp["after"]) < 0.5 * abs(cp["size"])))
+            return {"key": "cam_step", "per_roll": [], "share": {"share": None}, "facts": {"cam_step": True, "step_stays" if stays else "step_returns": True},
+                    "tests": {"step": {"signal": j, "at_roll": cp["at"]}}, "series": np.round(y, 3).tolist()}
+    return None
+
+
+def _jig(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+    """6.8 T16: the start values against the bar number — do they repeat every n bars (the carriers / jigs)?"""
+    found = []
+    for r in rolls:
+        bars = _bars(r["feat"])
+        if len(bars) < 12:
+            continue
+        D = bar_modes(r["feat"], bars)["D"]
+        best = None
+        for m in ("Tx", "Ty", "Sx", "Sy"):
+            y = np.asarray(D[m], float)
+            y = y - np.polyval(np.polyfit(np.arange(len(y)), y, 1), np.arange(len(y)))
+            if np.nanstd(y) < 0.3 * s["min_effect_um"]:
+                continue
+            lag, h = _period(y, 2, 8)
+            if lag and h >= 0.5 and (best is None or h > best[1]):
+                # a carrier's repeat is flat inside the bars; a meander moves inside them as much as between them
+                inside = np.nanmedian([np.nanstd(np.asarray(b["f"]["trace"], float)[[k for k in range(8) if (m in ("Tx", "Sx")) == (k < 4)]].mean(axis=0))
+                                       for b in bars if b["f"].get("trace") is not None])
+                if inside < 0.5 * float(np.nanstd(y)):
+                    best = (lag, h)
+        found.append(best[0] if best else None)
+    p = [x for x in found if x]
+    if not p or len(p) < max(1, len(found) // 2):
+        return None
+    lag = max(set(p), key=p.count)
+    if p.count(lag) < max(1, math.ceil(2 * len(found) / 3)):  # (the same lag in most rolls — a meander of 3.4 bars gives 3 or 4)
+        return None
+    return {"key": "jig", "per_roll": found, "share": {"share": None}, "facts": {"jig_period": True}, "tests": {"T16": lag}}
+
+
+# ---------------------------------------------------------------- the verdict per family
+def _level(rolls: list[dict], cfg: dict) -> int:
+    n = sum(1 for r in rolls if r["analysis"].get("enough"))
+    if n < cfg["level"]["rolls_compare"]:
+        return 1
+    return 3 if len({r.get("model") for r in rolls if r.get("model")}) >= 2 else 2
+
+
+def _score(fam: dict, level: int) -> list[dict]:
+    from .prob import clip
+    out = []
+    for h in FAM[fam["key"]][1]:
+        side, sup, opp = RULES[h]
+        pts: dict[str, int] = {}
+        why_s, why_o = [], []
+        for f in sup:
+            if fam["facts"].get(f):
+                p = 2 if BUNDLE[f] == "여러 롤" else 1
+                if abs(p) > abs(pts.get(BUNDLE[f], 0)):
+                    pts[BUNDLE[f]] = p
+                why_s.append(SAY[f])
+        for f in opp:
+            if fam["facts"].get(f):
+                pts[BUNDLE[f]] = -2
+                why_o.append(SAY[f])
+        known = {BUNDLE[f] for f, v in fam["facts"].items() if v is not None and f in BUNDLE}
+        unknown = sorted({BUNDLE[f] for f in sup + opp} - known)  # (a bundle is known when any of its facts is)
+        from ..rolltrend.hypotheses import H as HYP
+        out.append({"id": h, "side": side, "score": clip(sum(pts.values()), level), "bundles": pts, "support": why_s, "oppose": why_o, "unknown": unknown,
+                    "check": HYP[h][4] if h in HYP else None})
+    return out
+
+
+def verdict_of(cands: list[dict], level: int, cfg: dict) -> dict:
+    if not cands:
+        return {"verdict": "사전에 맞는 후보가 없음", "sides": {}, "other": "90 % 이상"}
+    res = probability(cands, level, prior=cfg["prior"])
+    for c in cands:
+        p = res["p"][c["id"]]
+        st = strength(p)
+        c.update(p=p, pct=pct(p), range=[pct(x) for x in res["range"][c["id"]]], strength="보통" if level == 1 and st == "강함" else st, lean=res["leans"].get(c["id"]))
+    cands.sort(key=lambda c: -c["p"])
+    side, sr = res["side"], res["side_range"]
+    v = cfg["verdict"]
+    if level <= 1:
+        word = "가를 수 없음 (롤 1개)" if len({c["side"] for c in cands}) > 1 or True else "가를 수 없음"
+    elif side.get("equip", 0) >= v["side"] and sr.get("equip", [0])[0] >= v["side_low"]:
+        word = "설비 쪽 가능성이 높음"
+    elif side.get("roll", 0) >= v["side"] and sr.get("roll", [0])[0] >= v["side_low"]:
+        word = "롤 쪽 가능성이 높음"
+    elif side.get("camera", 0) >= v["camera"]:
+        word = "측정(카메라)일 가능성 — 실제 변형이 아닐 수 있음"
+    elif res["other"] >= v["other"]:
+        word = "사전에 맞는 후보가 없음"
+    else:
+        word = "가를 수 없음"
+    return {"verdict": word, "sides": {k: {"p": x, "pct": pct(x), "range": [pct(y) for y in sr.get(k, [x, x])]} for k, x in side.items()},
+            "other": pct(res["other"]), "undecided": pct(res["undecided"]) if res["undecided"] >= 0.05 else None}
+
+
+def analyze(rolls: list[dict], s: dict, cfg: dict | None = None) -> dict:
+    """rolls: [{roll, model, feat, analysis, layers?}] (time order) → {level, families [...], found, none, unexplained}."""
+    cfg = cfg or settings()
+    level = _level(rolls, cfg)
+    fams = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        for fn in (_settle, _radius, _sway, _cam_relation, _cam_noise, _cam_step, _jig):
+            try:
+                f = fn(rolls, s, cfg)
+            except Exception:  # noqa: BLE001 — one tab's measurement failing never stops the others
+                f = None
+            if f:
+                cands = _score(f, level)
+                f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg))
+                fams.append(f)
+    found = sorted({x["id"] for r in rolls for x in r["analysis"].get("findings", []) if x.get("show", True)})
+    real = [x for x in found if x != "C7"]  # (C7: the bars' layer counts differ — not a phenomenon)
+    something = bool(real) or any((r["analysis"].get("wording") or {}).get("kind") not in (None, "none") for r in rolls)
+    def summary(r: dict) -> dict:  # (6.1 · 6.5 the roll × mode table and the timeline: per roll its medians)
+        bars = _bars(r["feat"])
+        if not bars:
+            return {}
+        bm = bar_modes(r["feat"], bars)
+        return {"E": {m: round(float(np.nanmedian(v)), 3) for m, v in bm["E"].items()}, "D0": {m: round(float(np.nanmedian(v[:3])), 3) for m, v in bm["D"].items()},
+                "jitter": round(float(np.nanmedian(_arr(bars, "sigma"))), 3), "t0": bars[0].get("t0")}
+    return {"level": level, "rolls": [{"roll": r["roll"], "model": r.get("model"), "n_bars": len(_bars(r["feat"])), "enough": bool(r["analysis"].get("enough")), **summary(r)} for r in rolls],
+            "families": fams, "found": found, "none": not fams and not something, "unexplained": not fams and something,
+            "verdict": fams[0]["verdict"] if fams else ("찾은 것 없음" if not something else "사전에 맞는 후보가 없음")}
+
+
+def rms(x) -> float:
+    return math.sqrt(float(np.nanmean(np.square(x))))

@@ -21,6 +21,7 @@ const FpDetached = lazy(() => import('./views/bar/FpDetached'));
 const FprunDetached = lazy(() => import('./views/roll/FprunDetached'));
 const ChartDetached = lazy(() => import('./views/roll/ChartDetached'));
 const AnimWindow = lazy(() => import('./views/roll/AnimWindow')); // RC6 5-1 애니메이션
+const CauseView = lazy(() => import('./views/CauseView'));
 
 /** First equipment of the viewer's dataset (or ① when there is no data yet). */
 function FirstEquipment({ to }: { to: 'roll' | 'bar' }) {
@@ -112,7 +113,7 @@ export default function App() {
             <Route path="/roll" element={<FirstEquipment to="roll" />} />
             <Route path="/roll/:eq" element={<RollView />} />
             <Route path="/equipment" element={<TimelineView />} />
-            <Route path="/cause" element={<Placeholder title="⑤ 원인 탐색" note="설비 파라미터 정렬 · SHAP · 가설 카드 (설계서 8.6)" />} />
+            <Route path="/cause" element={<CauseView />} />{/* RC6 6 ⑤ 원인 분석 (D25) */}
             <Route path="/monitor" element={<Placeholder title="⑥ 모니터링" note="설비 타일 · 알람 (설계서 8.7)" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

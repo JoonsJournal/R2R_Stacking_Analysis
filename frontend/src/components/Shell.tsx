@@ -17,7 +17,7 @@ const STEPS = [
   { n: 2, label: '적층 설비 보기', to: '/equipment' },
   { n: 3, label: '롤 보기', to: '/roll' },
   { n: 4, label: 'Bar 보기 (3D)', to: '/bar' },
-  { n: 5, label: '원인 탐색', to: '/cause' },
+  { n: 5, label: '원인 분석', to: '/cause' }, // (RC6 D25: 원인 탐색 → 원인 분석)
   { n: 6, label: '모니터링', to: '/monitor' },
 ];
 
