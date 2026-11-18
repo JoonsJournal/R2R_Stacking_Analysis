@@ -8,8 +8,10 @@ import { useUI } from '../../store';
 import { LinkButtons } from '../../components/LinkButtons';
 import { RollFpRun } from './RollFpRun';
 import { DiagDrawer } from './DiagPanel';
+import { useRememberWindow } from '../../lib/windowLayout';
 
 export default function FprunDetached() {
+  useRememberWindow(); // RC6 7-4 창 배치
   const [sp] = useSearchParams();
   const ctx = useUI((s) => s.fprunCtx);
   const [pin, setPin] = useState(false);

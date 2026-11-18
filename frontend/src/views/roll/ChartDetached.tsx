@@ -13,8 +13,10 @@ import { QualityChainTab } from './QualityChain';
 import { RollDatum } from './RollDatum';
 import { RollTrend } from './RollTrend';
 import { DiagDrawer } from './DiagPanel';
+import { useRememberWindow } from '../../lib/windowLayout';
 
 export default function ChartDetached() {
+  useRememberWindow(); // RC6 7-4 창 배치
   const [sp] = useSearchParams();
   const kind = (CHART_KINDS.find((k) => k === sp.get('kind')) ?? 'layers') as ChartKind;
   const ctx = useUI((s) => s.fprunCtx);

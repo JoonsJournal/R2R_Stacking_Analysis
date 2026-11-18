@@ -10,8 +10,10 @@ import { useAsync } from '../../hooks';
 import { backFromDetached, startFpSync } from '../../lib/fpWindows';
 import { useUI } from '../../store';
 import { FpWindow } from './FpWindow';
+import { useRememberWindow } from '../../lib/windowLayout';
 
 export default function FpDetached() {
+  useRememberWindow(); // RC6 7-4 창 배치
   const [sp] = useSearchParams();
   const ui = useUI();
   useEffect(() => {

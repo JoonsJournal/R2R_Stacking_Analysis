@@ -22,12 +22,14 @@ import { useRollTrend } from '../../lib/rollTrend';
 import { Lko } from '../../lib/labels';
 import { LAYER, PLAYHEAD } from '../../lib/palette';
 import { useUI } from '../../store';
+import { useRememberWindow } from '../../lib/windowLayout';
 
 type State = 'stopped' | 'playing' | 'paused';
 const TICKS = [1, 5, 10, 30, 60, 120, 240, 480, 960, 1920, 3840];
 const BAR_TICKS = [1, 2, 3, 5, 10, 15, 20, 30];
 
 export default function AnimWindow() {
+  useRememberWindow(); // RC6 7-4 창 배치
   (window as unknown as { __animRenders?: number }).__animRenders = ((window as unknown as { __animRenders?: number }).__animRenders ?? 0) + 1; // (ANIMATION 10.1 #24: no re-render while playing)
   const [sp] = useSearchParams();
   const eq = sp.get('eq') ?? '', product = sp.get('product'), rolls = (sp.get('rolls') ?? '').split(',').filter(Boolean);

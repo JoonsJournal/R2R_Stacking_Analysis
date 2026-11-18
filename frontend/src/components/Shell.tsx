@@ -11,6 +11,7 @@ import { FORMAT_KO, period } from '../lib/format';
 import { appSettings } from '../lib/appSettings';
 import { useUI } from '../store';
 import { StatusBar } from './StatusBar';
+import { WindowLayoutMenu } from './WindowLayoutMenu';
 
 const STEPS = [
   { n: 1, label: '데이터 로드', to: '/data' },
@@ -82,6 +83,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
         <div className="crumbs">{crumbs}</div>
         {right}
         <ChangelogButton />
+        <WindowLayoutMenu />{/* RC6 7-4 */}
         <DatasetSwitch />
       </header>
       <div className="body">
