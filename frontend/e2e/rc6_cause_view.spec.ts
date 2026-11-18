@@ -18,7 +18,7 @@ test('⑤ 원인 분석: from ③ the diagnosis line hands over equipment and ro
   await expect(page.getByTestId('cause-level')).toContainText('근거 수준');
   await page.getByTestId('cause-rolls-open').click();
   await expect(page.getByTestId('cause-roll-list').locator('input').first()).toBeVisible({ timeout: 30000 });
-  await expect(page.getByTestId('cause-tabs').getByRole('tab')).toHaveCount(9);
+  await expect(page.getByTestId('cause-tabs').getByRole('tab')).toHaveCount(10);
   await page.getByTestId('cause-tab-data').click();
   await expect(page.getByTestId('cause-data')).toBeVisible();
   expect(problems).toEqual([]);

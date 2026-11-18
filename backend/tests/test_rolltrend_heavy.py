@@ -269,3 +269,11 @@ def test_cause_api_leaves_the_excluded_bars_out(client_heavy):
     base = c.get(f"/equipments/EQA/cause?rolls={roll}&dataset={ds}").json()["rolls"][0]["n_bars"]
     less = c.get(f"/equipments/EQA/cause?rolls={roll}&exclude={','.join(mine[:2])}&dataset={ds}").json()["rolls"][0]["n_bars"]
     assert less <= base - 1
+
+
+def test_cause_cases_of_other_equipments_are_the_similar_ones(client_heavy):
+    """6.10 비슷한 사례: another equipment's confirmed cases come back as "others", never as this one's."""
+    c, ds, heavy, store_ = client_heavy
+    c.post(f"/equipments/EQB/cause/cases?dataset={ds}", json={"family": "settle", "candidate": "E14", "answer": "아님", "memo": "다른 설비"})
+    got = c.get(f"/equipments/EQA/cause/cases?dataset={ds}").json()
+    assert any(x["eq"] == "EQB" for x in got["others"]) and all(x["eq"] == "EQA" for x in got["cases"])

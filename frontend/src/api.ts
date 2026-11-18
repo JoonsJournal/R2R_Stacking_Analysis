@@ -761,7 +761,7 @@ export const api = {
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   cause: (eq: string, p: { rolls: string[]; exclude?: string[] }) =>
     get<Cause>(`/equipments/${encodeURIComponent(eq)}/cause${q({ rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`),
-  causeCases: (eq: string) => get<{ equip_id: string; cases: CauseCase[] }>(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`),
+  causeCases: (eq: string) => get<{ equip_id: string; cases: CauseCase[]; others?: CauseCase[] }>(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`),
   causeCaseAdd: (eq: string, c: Omit<CauseCase, 'eq' | 'at'>) => {
     const path = withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases`);
     return send<CauseCase>('POST', path, c).then((r) => { cache.delete(withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`)); return r; }); // (the list read again)

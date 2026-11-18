@@ -23,7 +23,7 @@ const SAYT: Record<string, string> = { same: '같음', differs: '다름', again:
 const localTime = (iso: string) => { const t = new Date(iso); const p = (n: number) => String(n).padStart(2, '0'); return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`; };
 const say = (v: unknown, none = '판정 불가') => (v == null ? none : SAYT[String(v)] ?? String(v));
 const TABS = [['eq_roll', '설비 대 롤'], ['position', '롤 위치'], ['sway', '사행'], ['camera', '카메라'], ['timeline', '설비 시간표'], ['restart', '다시 시작'],
-  ['jig', '받침'], ['impact', '먼저 확인할 것'], ['data', '자료']] as const;
+  ['jig', '받침'], ['similar', '비슷한 사례'], ['impact', '먼저 확인할 것'], ['data', '자료']] as const;
 
 export default function CauseView() {
   const [sp, setSp] = useSearchParams();
@@ -74,7 +74,7 @@ export default function CauseView() {
             <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
               {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
             </div>
-            <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}><TabBody tab={tab} d={d} cases={cases?.cases ?? []} /></section>
+            <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}><TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} /></section>
           </main>
         </div>)}
     </div>
@@ -209,7 +209,7 @@ function tabMark(d: Cause, k: string): string {
   return k in m ? (m[k] ? ' ✔' : ' –') : '';
 }
 
-function TabBody({ tab, d, cases }: { tab: string; d: Cause; cases: CauseCase[] }) {
+function TabBody({ tab, d, cases, others }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[] }) {
   const fam = (k: string) => d.families.find((x) => x.key === k);
   const head = (what: string) => <div className="small muted" style={{ marginBottom: 6 }}>{what}</div>;
   if (tab === 'eq_roll') {
@@ -272,6 +272,13 @@ function TabBody({ tab, d, cases }: { tab: string; d: Cause; cases: CauseCase[] 
     const g = fam('jig');
     return (<div data-testid="cause-jig">{head('가르는 것: 받침 · 지그(bar 번호의 주기) — 받침 번호가 DB 에 있으면 받침별로')}
       {g ? <div className="small">시작값이 bar {String(g.tests.T16)}개마다 되풀이 — 받침이 {String(g.tests.T16)}개일 수 있음</div> : <div className="small muted">bar 번호의 주기 없음</div>}</div>);
+  }
+  if (tab === 'similar') {
+    const keys = new Set(d.families.map((g) => g.key));
+    const rows = others.filter((x) => keys.has(x.family));
+    return (<div data-testid="cause-similar">{head('같은 현상을 다른 설비에서 확인한 사례 — 이 데이터셋의 확정 사례')}
+      {rows.length ? <ul className="small">{rows.map((x) => <li key={x.at + x.eq + x.candidate}>{x.eq} · {localTime(x.at)} · {Lko(`hyp_${x.candidate}`)} · <b>{x.answer}</b>{x.memo ? ` — ${x.memo}` : ''}</li>)}</ul>
+        : <div className="small muted">아직 없음 — 다른 설비에서 같은 현상의 후보를 확인하면 여기에 모임</div>}</div>);
   }
   if (tab === 'impact') {
     const rows = d.families.flatMap((g) => g.candidates.filter((c) => c.p >= 0.05).map((c) => ({ g, c }))).sort((a, b) => b.c.p - a.c.p).slice(0, 8);

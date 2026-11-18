@@ -1086,7 +1086,7 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
 def cause_cases(eq: str):
     """RC6 6.11 확정 사례 of this equipment (newest last)."""
     from .causeanalysis import cases
-    return {"equip_id": eq, "cases": cases.load(eq)}
+    return {"equip_id": eq, "cases": cases.load(eq), "others": [c for c in cases.load() if c.get("eq") != eq]}  # (6.10 비슷한 사례: the other equipments')
 
 
 @data.post("/equipments/{eq}/cause/cases")
