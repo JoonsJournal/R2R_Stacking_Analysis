@@ -41,6 +41,8 @@ const flush = () => {
   outPtr = null;
 };
 const deliver = (p: Pointer) => { pointer = p; ptrSubs.forEach((f) => f(p)); };
+/** Send what waits for the next frame now — a closing window draws no next frame (RC6 ANIMATION 10.1 #21). */
+export function flushNow(): void { flush(); }
 
 /** This window's mouse: the bar · layer it points at (null = left the chart). Shown here at once, sent to the others
  *  once per frame. */

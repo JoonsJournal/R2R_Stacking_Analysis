@@ -2,12 +2,12 @@
 import { describe, expect, it } from 'vitest';
 
 // the sources as text (vite's raw import: no node types in the app's TypeScript)
-const files = import.meta.glob(['../views/roll/FprunDetached.tsx', '../views/roll/ChartDetached.tsx', './chartWindow.ts', '../views/bar/FpDetached.tsx', './nav.ts', '../views/roll/RollFpRun.tsx', '../views/bar/FpWindow.tsx', '../components/ChartTools.tsx', '../components/ChartWindow.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const files = import.meta.glob(['../views/roll/AnimWindow.tsx', '../views/roll/FprunDetached.tsx', '../views/roll/ChartDetached.tsx', './chartWindow.ts', '../views/bar/FpDetached.tsx', './nav.ts', '../views/roll/RollFpRun.tsx', '../views/bar/FpWindow.tsx', '../components/ChartTools.tsx', '../components/ChartWindow.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const src = (p: string) => files[`../${p}`];
 
 describe('separate windows: no own navigation', () => {
   it('조작 12 · 13: FprunDetached and FpDetached have no navigate / location / link', () => {
-    for (const f of ['views/roll/FprunDetached.tsx', 'views/roll/ChartDetached.tsx', 'views/bar/FpDetached.tsx']) {
+    for (const f of ['views/roll/FprunDetached.tsx', 'views/roll/ChartDetached.tsx', 'views/bar/FpDetached.tsx', 'views/roll/AnimWindow.tsx']) { // (+ ANIMATION 10.1 #22)
       const s = src(f);
       expect(s, f).not.toMatch(/useNavigate|useAppNav|\bnav\(|location\.(href|assign|replace)|<Link\b|href=/);
     }

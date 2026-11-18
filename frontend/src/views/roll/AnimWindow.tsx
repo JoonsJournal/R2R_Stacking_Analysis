@@ -14,12 +14,13 @@ import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBet
 import { downloadUrl } from '../../lib/download';
 import { fmt } from '../../lib/format';
 import { interaction, keyName } from '../../lib/interaction';
-import { setPlayhead } from '../../lib/link';
+import { flushNow, setPlayhead } from '../../lib/link';
 import { followInMain } from '../../lib/mainLink';
 import { openMenu } from '../../lib/contextMenu';
 import { useSessionState } from '../../lib/viewState';
 import { useRollTrend } from '../../lib/rollTrend';
 import { Lko } from '../../lib/labels';
+import { LAYER, PLAYHEAD } from '../../lib/palette';
 import { useUI } from '../../store';
 
 type State = 'stopped' | 'playing' | 'paused';
@@ -27,6 +28,7 @@ const TICKS = [1, 5, 10, 30, 60, 120, 240, 480, 960, 1920, 3840];
 const BAR_TICKS = [1, 2, 3, 5, 10, 15, 20, 30];
 
 export default function AnimWindow() {
+  (window as unknown as { __animRenders?: number }).__animRenders = ((window as unknown as { __animRenders?: number }).__animRenders ?? 0) + 1; // (ANIMATION 10.1 #24: no re-render while playing)
   const [sp] = useSearchParams();
   const eq = sp.get('eq') ?? '', product = sp.get('product'), rolls = (sp.get('rolls') ?? '').split(',').filter(Boolean);
   const [span, setSpan] = useState<Span | null>(parseSpan(sp.get('span')));
@@ -112,6 +114,7 @@ export default function AnimWindow() {
     if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
     // the playback bar's handle and "Bar · 층" every frame; the time ten times a second (7.1 rule 8)
     if (handle.current) handle.current.style.left = `${(100 * p) / Math.max(1, last)}%`;
+    if (info.current) info.current.dataset.pos = String(i); // (the step in the sequence — 10.1 #13)
     if (info.current) info.current.textContent = `${d.bars[bi].label} · ${d.bars[seq.bar[i]].layer[seq.k[i]]}층(${d.bars[seq.bar[i]].odd[seq.k[i]] ? '홀' : '짝'}) · ${d.bars[bi].roll}`;
     if (timeEl.current && (t - Number(timeEl.current.dataset.t || 0) > 100)) {
       timeEl.current.dataset.t = String(t);
@@ -161,7 +164,13 @@ export default function AnimWindow() {
     const c = clk.current; c.playing = false; c.pos = 0; c.sentKey = '';
     setState('stopped'); useUI.getState().set({ animState: 'stopped' }); setPlayhead(null);
   };
-  const goto = (p: number) => { const c = clk.current; const was = c.playing; if (was) pause(false); c.pos = Math.max(0, Math.min(stepsOf(), p)); if (state === 'stopped') setState('paused'); };
+  const goto = (p: number, keepPlaying = false) => {
+    const c = clk.current, to = Math.max(0, Math.min(stepsOf(), p));
+    if (c.playing && keepPlaying) { c.pos = to; c.pos0 = to; c.t0 = performance.now(); c.v0 = c.v1; return; } // (10.1 #7: ⏮ while playing plays on from the first layer)
+    if (c.playing) pause(false);
+    c.pos = to;
+    if (state === 'stopped') setState('paused');
+  };
   const barStep = (dir: -1 | 1) => {
     if (!seq) return;
     const c = clk.current, s = toSeqPos(c.pos);
@@ -171,9 +180,10 @@ export default function AnimWindow() {
   };
   useEffect(() => () => { setPlayhead(null); useUI.getState().set({ animState: 'stopped' }); }, []);
   useEffect(() => {
-    const bye = () => { setPlayhead(null); useUI.getState().set({ animState: 'stopped' }); };
+    const bye = () => { setPlayhead(null); useUI.getState().set({ animState: 'stopped' }); flushNow(); }; // (now: no next frame comes)
     window.addEventListener('beforeunload', bye);
-    return () => window.removeEventListener('beforeunload', bye);
+    window.addEventListener('pagehide', bye);
+    return () => { window.removeEventListener('beforeunload', bye); window.removeEventListener('pagehide', bye); };
   }, []);
   // while not playing, the run chart's choices come here (4.2): a layer → paused there; a span → the playback span
   useEffect(() => onChartChoice((m) => {
@@ -334,9 +344,9 @@ export default function AnimWindow() {
         <canvas ref={cv} data-testid="anim-canvas" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
           onWheel={onWheel} onPointerDown={onDown} onMouseMove={onMove} onMouseLeave={() => setTip(null)} />
         <div className="small anim-legend" style={{ position: 'absolute', right: 8, top: 6, background: 'var(--panel)', padding: '2px 6px', opacity: 0.9 }}>
-          <div><span style={{ borderTop: '1.5px dashed #5F6B7A', display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 롤의 첫 층 (기준)</div>
-          <div><span style={{ borderTop: '1.5px solid #666600', display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 이 bar 의 시작</div>
-          <div><span style={{ borderTop: '3px solid #D100B0', display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 지금 층</div>
+          <div><span style={{ borderTop: `1.5px dashed ${LAYER.ref}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 롤의 첫 층 (기준)</div>
+          <div><span style={{ borderTop: `1.5px solid ${LAYER.barStart}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 이 bar 의 시작</div>
+          <div><span style={{ borderTop: `3px solid ${LAYER.now}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 지금 층</div>
         </div>
         {tip && <div className="chip" style={{ position: 'fixed', left: tip.x + 12, top: tip.y + 12, pointerEvents: 'none', zIndex: 40 }} data-testid="anim-tip">{tip.text}</div>}
       </div>
@@ -353,7 +363,7 @@ export default function AnimWindow() {
         <span className="muted" title="나이 1 · 2 · 3 … 10 의 투명도">({[1, 2, 3].map((n) => ageStyle(n).a.toFixed(2)).join(' · ')} …)</span>
       </div>
       <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }} data-testid="anim-buttons">
-        {btn('first', '⏮ 처음으로', '처음으로 — Home', () => goto(0))}
+        {btn('first', '⏮ 처음으로', '처음으로 — Home', () => goto(0, true))}
         {btn('prevbar', '⏪', `앞 bar 의 시작 — ${keyName()}+←`, () => barStep(-1))}
         {btn('prev', '◀', '한 층 뒤로 — ←', () => goto(Math.round(clk.current.pos) - 1))}
         {btn('play', '▶ 재생', '재생 — Space', play, state === 'playing')}
@@ -376,8 +386,8 @@ export default function AnimWindow() {
       </div>
       <div className="anim-scrub" data-testid="anim-scrub" onPointerDown={scrub}
         style={{ position: 'relative', height: 26, marginTop: 6, background: 'var(--grid, #EEF0F3)', border: '1px solid var(--border)', borderRadius: 4, cursor: 'pointer', touchAction: 'none' }}>
-        {seq.barFirst.map((f, j) => <span key={j} style={{ position: 'absolute', left: `${(100 * (unit === 'bar' ? 2 * j : f)) / Math.max(1, stepsOf())}%`, top: 0, bottom: 0, borderLeft: '1px solid #B8BEC7' }} />)}
-        <div ref={handle} data-testid="anim-handle" style={{ position: 'absolute', top: -3, bottom: -3, width: 4, marginLeft: -2, background: '#D100B0', boxShadow: '0 0 0 1.5px #fff', left: '0%' }} />
+        {seq.barFirst.map((f, j) => <span key={j} style={{ position: 'absolute', left: `${(100 * (unit === 'bar' ? 2 * j : f)) / Math.max(1, stepsOf())}%`, top: 0, bottom: 0, borderLeft: '1px solid var(--border, #B8BEC7)' }} />)}
+        <div ref={handle} data-testid="anim-handle" style={{ position: 'absolute', top: -3, bottom: -3, width: 4, marginLeft: -2, background: PLAYHEAD, boxShadow: '0 0 0 1.5px #fff', left: '0%' }} />
       </div>
       <div className="small muted" style={{ marginTop: 2 }}>{nBars} bar · {seq.n.toLocaleString()} 층{parity !== 'all' ? ` (${parity === 'odd' ? '홀수층' : '짝수층'}만)` : ''}</div>
     </div>

@@ -139,12 +139,15 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const animState = useUI((s) => s.animState);
   const heldV = useRef<Record<string, [number, number]> | null>(null);
   const fitSpanRef = useRef<((a: number, b: number) => void) | null>(null);
+  const heldZ = useRef<[number, number] | null | undefined>(undefined); // (the zoom before playing — ⏹ brings it back: 10.1 #6)
+  useEffect(() => { if (useUI.getState().animState === 'paused' && heldZ.current !== undefined) heldZ.current = zoom; }, [zoom]); // (a zoom made by hand while paused is kept by ⏹ — the flow moves it only while playing)
   const playRef = useRef<{ t: number; u: number; v: number } | null>(null);
   const cwRef = useRef(1);
   useEffect(() => { if (animState === 'stopped') { setPlayWin(null); playRef.current = null; } }, [animState]);
   useEffect(() => {
-    if (animState === 'playing' && heldV.current == null) { heldV.current = { ...vref.current }; fitSpanRef.current?.(x0, x1); }
+    if (animState === 'playing' && heldV.current == null) { heldV.current = { ...vref.current }; fitSpanRef.current?.(x0, x1); heldZ.current = useUI.getState().rollZoom; }
     if (animState === 'stopped' && heldV.current != null) { const h = heldV.current; heldV.current = null; vref.current = h; setVaxes(h); }
+    if (animState === 'stopped' && heldZ.current !== undefined) { useUI.getState().set({ rollZoom: heldZ.current }); heldZ.current = undefined; }
   }, [animState]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => subscribePointer((p) => {
     const z = useUI.getState().rollZoom;
@@ -1096,9 +1099,11 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     const pl = p.play ? kOf(p.play.uid, p.play.layer) : null;  // the 재생 위치 (MULTIWINDOW 2.3 · 2.5): a solid line in the playhead colour, a white edge
     if (pl) {
       const x = xs(colOf(pl[0])); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x - 2, 0, 4, H); ctx.fillStyle = PLAYHEAD; ctx.fillRect(x - 1, 0, 2, H);
+      c.dataset.playX = `${Math.round(x)}/${W}`; // (10.1 #15: the line's x on the chart's width)
       ctx.beginPath(); ctx.moveTo(x - 5, 0); ctx.lineTo(x + 5, 0); ctx.lineTo(x, 7); ctx.closePath(); ctx.fill(); // (▼ the handle — RC6 ANIMATION 4.1)
     }
     c.dataset.play = pl && p.play ? `${p.play.uid}|${p.play.layer}` : '';
+    if (!pl) c.dataset.playX = '';
     c.dataset.pointer = at ? `${p.uid}|${p.layer ?? ''}|${colOf(at[0])}` : ''; // (marks for the checks)
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
   }, [W, H, kOf, xs, ys, s, par, d]); // eslint-disable-line react-hooks/exhaustive-deps

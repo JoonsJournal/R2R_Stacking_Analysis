@@ -1,6 +1,9 @@
 // RC6 5-1 · 5-4 (RC6_ANIMATION 0 · 4.2): opening the animation window (/roll-anim — the whole roll from the run chart's tool
 // row, a span from its right-click menu or state line), and the run chart's choices it follows while not playing: a layer
 // chosen → the animation goes there (paused); a span chosen → it becomes the playback span (stopped).
+import { setPlayhead } from './link';
+import { useUI } from '../store';
+
 type FprunCtx = { eq: string; product: string | null; rolls: string[]; sel: string | null; dataset: string | null }; // (the store's fprunCtx)
 
 const CH = 'r2r-anim';
@@ -14,6 +17,9 @@ export function openAnimation(ctx: FprunCtx, span: AnimSpan | null = null): Wind
   if (ctx.dataset) q.set('dataset', ctx.dataset);
   if (span) q.set('span', JSON.stringify(span)); // (JSON: a bar uid holds '|' itself)
   const w = window.open(`/roll-anim?${q}`, 'r2r-anim', 'popup,width=1100,height=980');
+  if (w) {  // (10.1 #21 also when it could not say goodbye — closed hard: the play line goes, the axes are given back)
+    const t = setInterval(() => { if (w.closed) { clearInterval(t); setPlayhead(null); useUI.getState().set({ animState: 'stopped' }); } }, 1000);
+  }
   if (span) ch?.postMessage({ t: 'span', span } satisfies Msg); // (an animation already open takes the span)
   return w;
 }

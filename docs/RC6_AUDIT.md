@@ -323,6 +323,37 @@
 | 조작 19 ~ 22 | — | 단계 5(애니메이션) · 6(원인 분석)에서 |
 | 7.1 다운로드 (검토 R1-2) | `rc6_windows.spec.ts` › 검토 R1-2, `detachedNav.test.ts` › 검토 R1-2 | 2-1a |
 
+### 9.1 ANIMATION 10.1 ↔ 자동 테스트 (검토 R5-2, 6-11b)
+
+**6-11b 에서 넣음** 은 이번에 새로 넣은 것이다. `e2e/rc6_anim.spec.ts` 는 줄여 `anim.spec`, `src/lib/animDraw.draw.test.ts` 는 `draw.test` 로 적는다.
+
+| # | 기준 | 테스트 | 비고 |
+|---|---|---|---|
+| 1 | [애니메이션 보기] → 새 창, 구간 → 그 구간 | `e2e/rolltrend.spec.ts` › animation (RC6 5-1 ~ 5-4); `animDraw.test.ts` › keeps to a span | 구간 메뉴의 화면은 Chrome 5-6 |
+| 2 | 점의 자리 = 설계 위치 + (값 − 기준) × 배율, 가장 작은 배율에서 2 px 안 | **`draw.test` › #2** | 6-11b 에서 넣음 |
+| 3 | 홀 · 짝만 밟음, 홀짝 기준 따로 | `animDraw.test.ts` › steps by parity · joins a layer to the next of its own parity | |
+| 4 | NG 건너뜀, 값 종류를 바꾸면 차트도 | `animDraw.test.ts` › leaves NG bars out; 값 종류의 두 창 연동은 Chrome 6-11a P3 · P4 | |
+| 5 | 화살표 길이 · 5 % 아래 없음 | **`draw.test` › #5** | 6-11b 에서 넣음 |
+| 6 | 버튼 다섯 이름 · 상태 표 | **`anim.spec` › #6 · #7 · #8 · #12**, `rolltrend.spec.ts` › animation | 6-11b 에서 넣음 |
+| 7 | ⏮ · ⏭ · 끝에서 ▶ | **`anim.spec` › #6 · #7** | 6-11b 에서 넣음 |
+| 8 | 잔상 최대 10 | **`anim.spec` › #6 · #7 · #8 · #12** | 6-11b 에서 넣음 |
+| 9 | 잔상의 알파 · 반지름 | `animDraw.test.ts` › ten steps of 2.5, **`draw.test` › #9 · #11** | |
+| 10 | 끝이 사라지게 3개 → 0.09 | `animDraw.test.ts` › ten steps of 2.5 | |
+| 11 | bar 가 바뀔 때 0.25초 전환 | **`draw.test` › #9 · #11**(나이 사이의 알파) | 끌어 옮긴 직후 전환 없음은 Chrome |
+| 12 | 속도 137 · 최대 | **`anim.spec` › #6 · #7 · #8 · #12** | |
+| 13 | 시간으로 나아감, 늦은 화면 뒤에도 | **`anim.spec` › #13**(가짜 시계, 0.5초 건너뜀) | 6-11b 에서 넣음 |
+| 14 | 층 사이 부드럽게 · 일시정지는 실제 층 | `animDraw.test.ts` › joins a layer to the next | 위치 정보 줄의 숫자는 실제 층(코드) |
+| 15 | 재생 선 = 애니의 층, 확대된 차트에서 가운데 ± 2 px | **`anim.spec` › #15 · #17 · #21 · #24** (`data-play-x`) | 6-11a 의 흐름 |
+| 16 | 2배/초 넘으면 쪽 넘기기 | Chrome 6-11a P2 | 합성 자료가 작아 e2e 로 못 만듦 |
+| 17 | 차트의 층 선택 → 애니 | **`anim.spec` › #15 · #17 · #21 · #24** | |
+| 18 | 재생 · 일시정지 중 값 축 고정, 정지하면 풀림 | **`anim.spec` › #6 …**(held) | |
+| 19 | 키 · 단위 · 되풀이 | Chrome 5-1 A3 · A4 | |
+| 20 | 확대 · 이동 · 맞춤 | Chrome 5-1 | |
+| 21 | 창을 닫으면 재생 선 · 값 축 고정이 사라짐 | **`anim.spec` › #15 · #17 · #21 · #24** | |
+| 22 | 별도 창이 스스로 넘어가지 않음 | **`detachedNav.test.ts` › 조작 12 · 13**(AnimWindow 를 더함) | |
+| 23 | 색은 테마 이름, 화면 코드에 색 값 없음 | **`draw.test` › #23** | 고침: 범례 · 재생 막대 손잡이의 색 값을 `LAYER` · `PLAYHEAD` 로 |
+| 24 | 재생 중 다시 짜기 0 | **`anim.spec` › #15 · #17 · #21 · #24** (`__animRenders`) | |
+
 ## 10. 롤 경향 분석기 합성 검증 (3-4)
 
 `docs/RC6_ROLLTREND_VALIDATION.md`. 판정 칸(D23: σ 1.5 · 크기 5 · 10 µm · bar 20 · 40 · 층 150 · 300 · 555, 시드 10)에서 유형 39 가운데 37 이 95 % 이상. **C3(91 %) · C6(94 %) 은 `show` 를 끔** — 층 150 에서 이상 bar 의 기울기 판정이 약함. 이상 bar 줄은 그대로 보인다. 경향 없는 롤 99 % 깨끗.

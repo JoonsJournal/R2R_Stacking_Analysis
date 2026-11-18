@@ -16,7 +16,7 @@ export interface Interaction {
   anim_speed_max: number;
 }
 const DEFAULT: Interaction = { zoom_key: 'auto', wheel_plain: 'scroll', default_tool: 'select', dblclick: 'open_bar', auto_value_fit: true,
-  fit_fill: 0.8, fit_min_span_um: 2, fit_trim: false, equal_scale: false, axis_keys: 'role', anim_speed_max: 1920 };
+  fit_fill: 0.8, fit_min_span_um: 2, fit_trim: false, equal_scale: false, axis_keys: 'role', anim_speed_max: 480 };
 
 export function interaction(): Interaction {
   let s: Partial<Interaction> | undefined;
