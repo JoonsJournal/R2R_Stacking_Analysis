@@ -14,6 +14,7 @@ from __future__ import annotations
 import numpy as np
 
 SHAPES = ("line", "curve", "s", "spike")
+VERSION = 2  # the stored features' form (heavy step key): 2 = the spike as a bump
 
 
 def _theil_sen(x: np.ndarray, y: np.ndarray, max_points: int) -> tuple[float, float, float]:
@@ -67,10 +68,11 @@ def _jitter(y: np.ndarray) -> float:
 
 def _basis(u: np.ndarray) -> np.ndarray:
     """The repeating shape's parts on u ∈ [0, 1] (columns): a line, a curve (fast first, slow after — what is left of
-    1 − e^(−4u) after the line), one up-and-down (S: sin 2πu), an early spike (the first 10 %, falling off)."""
+    1 − e^(−4u) after the line), one up-and-down (S: sin 2πu), an early spike (a bump that rises and falls within about
+    the first tenth: (u/w)·e^(1 − u/w), w = 0.05 — a decay from u = 0 is too close to the curve)."""
     curve = (1 - np.exp(-4 * u)) / (1 - np.exp(-4)) - u
     s = np.sin(2 * np.pi * u)
-    spike = np.exp(-u / 0.035)
+    spike = (u / 0.05) * np.exp(1 - u / 0.05)
     return np.stack([u, curve, s, spike], axis=1)
 
 

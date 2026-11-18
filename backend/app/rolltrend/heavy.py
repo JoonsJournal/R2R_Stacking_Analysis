@@ -10,10 +10,14 @@ import time
 import numpy as np
 import pandas as pd
 
+from .. import camlead
 from ..store import bar_cams, store
+from .features import VERSION as FEATURES_VERSION
 from .features import bar_features
 from .repeat import repeat_component
 from .settings import digest, settings
+
+TRACE_BINS = 40
 
 
 def _jsonable(x):
@@ -75,6 +79,22 @@ def make(eq: str, product: str, roll: str) -> dict:
         d = np.asarray(c["d"], float)[:, use]
         f = bar_features(c["layer_idx"], c["odd"], d, np.asarray(c["datum_odd"])[use], np.asarray(c["datum_even"])[use], s["fit_max_points"])
         n = int(len(c["layer_idx"]))
+        full = np.concatenate([d[:, :, 0], d[:, :, 1]], axis=1) + f["D"][None, :]  # start + Datum-relative, per signal
+        edges = np.linspace(0, n, min(TRACE_BINS, n) + 1).round().astype(int)
+        with np.errstate(all="ignore"):
+            import warnings
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                oddv = np.asarray(c["odd"], bool)  # (odd and even weigh the same in every bin: the odd/even difference stays out)
+                trace = np.array([(np.nanmean(full[a:b_][oddv[a:b_]], axis=0) + np.nanmean(full[a:b_][~oddv[a:b_]], axis=0)) / 2
+                                  for a, b_ in zip(edges[:-1], edges[1:], strict=True)]).T  # [S × bins]
+        mid = np.asarray(c["layer_idx"], float)[np.clip(((edges[:-1] + edges[1:]) // 2), 0, n - 1)]
+        f["trace"], f["trace_k"] = trace, mid  # the roll's values along it, ~40 points a bar (P5's flow and periods)
+        try:  # the bar's events (step · kink · spike) from the existing camera analysis (A13 · A14 · C3)
+            ev = camlead.roll_cams([r.uid], store.key).get(r.uid, {}).get("events", [])
+        except Exception:  # noqa: BLE001 — events are a support, not a must
+            ev = []
+        f["events"] = [[int(e["layer"]), str(e["kind"]), e["cam"]] for e in ev]
         bars.append({"uid": r.uid, "label": str(r.label), "status": r.status, "n_layers": n, "gap_before_min": gap,
                      "t0": st.isoformat() if pd.notna(st) else None, "t1": en.isoformat() if pd.notna(en) else None,
                      "skip": "층 수 부족" if n < s["min_layers"] else None, "f": f})
@@ -90,7 +110,7 @@ def make(eq: str, product: str, roll: str) -> dict:
 def features(eq: str, product: str, roll: str) -> dict:
     """The roll's heavy features — read from <dataset>/rolltrend/ when made for this dataset state and these settings,
     else made and kept."""
-    key = hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest()}".encode()).hexdigest()[:16]
+    key = hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest()}|v{FEATURES_VERSION}".encode()).hexdigest()[:16]
     d = _dir()
     p = d / f"{key}.json" if d is not None else None
     if p is not None and p.exists():
