@@ -42,3 +42,13 @@
 1. 사용자 파일 27개를 어떻게 할지 — `docs/rc6_review/NOTE_rc6_release_stopped.md` 의 셋 가운데 하나. 정해 주시면 그대로 릴리스를 마칩니다(태그는 그대로 또는 새 이름).
 2. 모르는 눈 2 의 막음 후보 7(N1 ~ N4 · N8 · N10 · N11)을 rc6 에 넣을지, rc7 으로 둘지.
 3. IDEA #13 · #16.
+
+## 릴리스 (목 11/19, 사용자 결정 "셋째 — 이 태그 그대로")
+
+| 항목 | 기대값 | 실제값 |
+|---|---|---|
+| 프리릴리스 | 만듦 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.6.0-rc6 — 태그 릴리스 CI 44349710077 의 묶음 둘(로컬 묶음과 파일 단위로 같음) |
+| bundle 커밋 | 바이트 비교 · 비밀 0 · 그 커밋만 `--no-verify` | `bundle/v0.6.0-rc6` = `79ce95b`: 733개 중 731개 같음(다른 것 `.gitignore` 2개), 시험 DB 비밀번호 값 0 · 비밀 경로 0 · 비밀번호 꼴 대입은 코드 한 줄(`password_for(...)`)뿐 |
+| Download ZIP | `--check` · run.bat CRLF | https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.6.0-rc6.zip — API 로 받음 114,759,546 B, 731개 같음, VERSION v0.6.0-rc6, run.bat CRLF, `--check` OK |
+| 태그 · main | 다시 만들지 않음 · 병합 안 함 | 그대로 · 안 함 |
+| 릴리스 뒤 feat/v0.6 | 사용자 파일 추적만 뺌 · 수신함 | 27개 `git rm --cached`(파일은 그대로) + `.gitignore`, RC6_PLAN 수신함 #53 ~ #58(rc7) |

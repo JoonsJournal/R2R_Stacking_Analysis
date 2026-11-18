@@ -4,22 +4,24 @@
 
 **설치·점검: [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) · 바뀐 것: [../CHANGELOG.md](../CHANGELOG.md) · 다음 작업: [PLAN_v0.6.0.md](PLAN_v0.6.0.md)** (시험판 확인 절차 v5: [archive/COMPANY_TEST_v5_rc6.md](archive/COMPANY_TEST_v5_rc6.md))
 
-기준 시점: 2026-11-17 (v0.6.0-rc5 릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
+기준 시점: 2026-11-19 (v0.6.0-rc6 릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
 
 **v0.6.0-rc5 릴리스 (11/17)** — rc4 회사 테스트 수정 종합. 받는 곳 `bundle/v0.6.0-rc5` → Download ZIP, 절차 OPERATIONS_CHECK 11절. 계산·엔진 키는 rc4 와 같아 rc4 의 `config\`·`data\` 가 재계산 없이 열린다.
 
-## v0.6.0-rc6 릴리스 전 점검 · 릴리스 멈춤 (2026-11-18 21:35 ~ 11-19)
+## v0.6.0-rc6 릴리스 (2026-11-19)
 
-**릴리스하지 않았음 — 멈춤.** 태그 `v0.6.0-rc6`(annotated, 한 번) = `4412e36` 은 달았습니다. 그 뒤 묶음에서 사용자의 추적하지 않던 docx 7 · png 20 을 찾았습니다(`1b22678` 의 `git add docs`). 프리릴리스 · `bundle/v0.6.0-rc6` · Download ZIP 은 만들지 않았습니다. 정할 것은 `docs/rc6_review/NOTE_rc6_release_stopped.md` 에 있습니다.
+**받는 곳: 브랜치 `bundle/v0.6.0-rc6` → Download ZIP**(https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.6.0-rc6.zip). 확인 절차는 OPERATIONS_CHECK 12절. 계산 · 엔진 키는 rc4 · rc5 와 같아, 이전 `config\` · `data\` 가 재계산 없이 열린다.
 
 | 항목 | 값 |
 |---|---|
-| 점검 | `docs/RC6_PRERELEASE_TEST.md` — 조합 210 상태 · 1470 조작, 메뉴, 창 연동 무작위 1500, 애니메이션, 화면 대조판 91, 오류 주입, 모르는 눈, 넓힌 점검(④ · 롤 경향) 상태 45 |
-| 버그 | `docs/RC6_BUGS.md` — 막음 11 모두 고침(재현 e2e `rc6_prerelease.spec.ts`: 고치기 전 실패 · 고친 뒤 통과), 고침 16, 제안은 `docs/RC6_IDEAS.md` 19 |
-| 검사 | DB 를 넣은 전체 검사(87adaa4): pytest 743 · 같은 값 대조 37(값 다름 0) · R2R_PERF 5 · vitest 158 · e2e 478 |
-| CI | push 44345551817 녹색 · 릴리스 경로 수동 실행 44347451596 녹색 · 태그 릴리스 CI 44349710077 녹색 |
-| 엔진 키 | `git diff v0.6.0-rc5 -- backend/barshape` 0줄, 이전 데이터셋 넷이 재계산 없이 열림 |
-| 묶음(로컬, 쓰지 않음) | 일반 13.8 MB · 695개, offline 114.7 MB · 733개, 둘 다 `--check` OK, 한글 이름 0 — 사용자 파일이 들어 있어 내보내지 않음 |
+| 태그 | `v0.6.0-rc6`(annotated, 한 번) = `4412e36` |
+| 태그 전 | 릴리스 전 점검(`docs/RC6_PRERELEASE_TEST.md` · `RC6_BUGS.md` 막음 11 고침), DB 를 넣은 전체 검사(pytest 743 · 같은 값 대조 37 값 다름 0 · R2R_PERF 5 · e2e 478), CI 44345551817, 릴리스 경로 수동 실행 44347451596 — 모두 녹색 |
+| 릴리스 CI | 44349710077 한 번에 녹색(묶음 둘 `--check` · Windows offline 스모크 · pytest ubuntu · Windows · DB 2019 · 2022 · gate) |
+| 사용자 파일 | 태그에 사용자의 docx 7 · png 20 이 들어 있음(`1b22678` 의 실수). 한때 멈췄다가 사용자가 "그대로 릴리스"로 정함(측정값 없음을 사용자가 확인). 그 뒤 feat/v0.6 에서 추적만 뺌 |
+| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.6.0-rc6 — 릴리스 CI 의 묶음: 일반 13,808,719 B(695개) · offline 114,650,095 B(733개). 로컬에서 같은 태그로 만든 묶음과 파일 단위로 같음(다른 것 0) |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.6.0-rc6`**(`79ce95b`, orphan, 733개 중 731개가 offline 묶음과 바이트 동일 — 다른 것은 `.gitignore` 2개, 시험 DB 비밀번호 값 0 · 비밀 경로 0, 이 커밋만 `--no-verify`) |
+| Download ZIP 확인 | `gh api …/zipball/bundle/v0.6.0-rc6` 114,759,546 B: 733개 중 731개가 offline 묶음과 같음(`.gitignore` 2개만 다름), VERSION v0.6.0-rc6, run.bat CRLF, 최상위 폴더 이름을 바꿔 다시 묶은 뒤 `--check` OK |
+| 다음 | rc7 수신함 #53 ~ #58(모르는 눈 2 의 막음 후보 N1 ~ N4 · N8 · N10 · N11 등), IDEA #13 · #16 은 사용자가 정함 |
 
 ## v0.6.0-rc6 진행 (2026-11-17 ~) — docs/RC6_PLAN.md 단계 0 ~ 8
 

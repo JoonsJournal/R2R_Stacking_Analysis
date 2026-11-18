@@ -56,3 +56,8 @@ data/cache/
 
 # PLAN O1: the shared data / settings folder of this PC (not part of the program)
 r2r_home.txt
+
+# The user's own documents (never committed — prerelease 11/19)
+docs/indicators/
+docs/*.docx
+docs/~$*
