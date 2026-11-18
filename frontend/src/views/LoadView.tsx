@@ -14,6 +14,7 @@ import { AccumulatePanel } from './AccumulatePanel';
 import { DisplayPanel } from './DisplayPanel';
 import { SizesPanel } from './SizesPanel';
 import { DatasetOps } from './DatasetOps';
+import { RolltrendSummary } from './RolltrendSummary';
 
 interface Picked { file: File; path: string }
 
@@ -168,6 +169,7 @@ function Datasets() {
       <DatasetOps stale={(list ?? []).filter((d) => d.engine_current === false).length} />
       <AccumulatePanel datasets={list ?? null} />
       <SizesPanel />
+      <RolltrendSummary />
       <DisplayPanel />
       <table className="tbl">
         <thead><tr><th>이름</th><th>포맷</th><th>bar</th><th>파일</th><th>층 행</th><th>용량</th><th>기간</th><th>마지막 업로드</th><th /></tr></thead>

@@ -474,6 +474,14 @@ export interface FpRunBar {
 export interface FpRunComponent { key: string; name: string; unit: string; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[];
   lo_odd?: (number | null)[]; hi_odd?: (number | null)[]; ma_odd?: (number | null)[]; lo_even?: (number | null)[]; hi_even?: (number | null)[]; ma_even?: (number | null)[] }
 /** RC6 MULTIWINDOW 2.3 (GET /equipments/{eq}/bar-results): uid → [label, roll, grade, margin %, shape, BSI, events, moving segments]. */
+/** RC6 [롤 경향 조정 요약]: shares · medians only (no name, no measured value). */
+export interface RolltrendSummary {
+  rolls: { all: number; made: number; analysed: number; bars: number; too_few: number };
+  growth_um: { p50: number | null; p90: number | null; p99: number | null }; jitter_um: number | null; trend_bar_share: number | null;
+  reset: Record<string, number>; wording: Record<string, number>; cases_top: [string, number][]; outlier_bar_share: Record<string, number>;
+  near_threshold: number | null; periodic: { share: number | null; median_layers: number | null }; camera_suspect_equipments: number;
+  recommend: { key: string; now: number | null; suggest: number | null; why: string }[]; settings: Record<string, number>;
+}
 export interface BarResults { cols: string[]; bars: Record<string, [string, string, string | null, number | null, string | null, number | null, number, number]> }
 /** rc4: a bar's cameras' own moving segments and events (GET /equipments/{eq}/fp-run-cams). */
 export interface FpRunCams { bars: Record<string, { segments: { cam: string; axis: 'dx' | 'dy'; k_start: number; k_end: number; class: string; slope_um_per_100: number | null }[];
@@ -536,7 +544,7 @@ export function setApiDataset(id: string | null) { dataset = id; }
 /** The viewer's dataset for components under the dataset gate (they remount when it changes, so a
  *  plain read is current — unlike the store, which the gate updates after its children mounted). */
 export const useDatasetId = (): string | null => dataset;
-const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports', '/settings/floors'];
+const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports', '/settings/floors', '/ops/rolltrend'];
 
 function withDataset(path: string): string {
   if (!dataset || !DATASET_PATHS.some((p) => path.startsWith(p)) || /[?&]dataset=/.test(path)) return path;
@@ -758,6 +766,9 @@ export const api = {
   setAccumulate: (c: AccumulateInfo['config']) => send<AccumulateInfo>('PUT', '/accumulate', c),
   runAccumulate: () => send<AccumulateInfo>('POST', '/accumulate/run'),
   recomputeAll: () => send<RecomputeAll>('POST', '/datasets/recompute-all'),
+  /** RC6 [롤 경향 조정 요약] (design 12.1): aggregates over the rolls analysed; more rolls on request. */
+  rolltrendSummary: () => get<RolltrendSummary>(`/ops/rolltrend-summary${q({})}`),
+  rolltrendMore: (n: number) => send<{ made: number; left: number }>('POST', `/ops/rolltrend-summary/more?max_new=${n}`),
   recomputeAllStatus: () => send<RecomputeAll>('GET', '/datasets/recompute-all'),
   recomputeAllCancel: () => send<RecomputeAll>('DELETE', '/datasets/recompute-all'),
   disk: () => send<DiskInfo>('GET', '/datasets/disk'),

@@ -16,7 +16,7 @@
   "recur_layer_tol": 5,
   "recur_share": 0.60,
   "curve_ratio": 2.0,
-  "jitter_ratio": 1.5,
+  "jitter_ratio": 1.3,
   "period_acf": 0.4,
   "equip_rolls_trend": 3,
   "equip_rolls_judge": 5,

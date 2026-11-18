@@ -97,3 +97,12 @@ test('O8 표시 한계: a weight saved, in the history, undone; the floors read-
   await p.getByTestId('disp-reset').click();  // leave the e2e server as it was
   await expect(p.locator('summary')).toContainText('화면에서 바꾼 값 없음');
 });
+
+test('RC6 [롤 경향 조정 요약]: twelve rows of aggregates on ①, no equipment or model name, [더 계산] when rolls are left', async ({ page }) => {
+  await page.goto('/data');
+  const box = page.getByTestId('rolltrend-summary');
+  await box.locator('summary').click();
+  await expect(page.getByTestId('rolltrend-summary-table').locator('tr')).toHaveCount(12);
+  await expect(page.getByTestId('rts-1')).toContainText('계산한 롤');
+  await expect(box).not.toContainText('E2E');
+});

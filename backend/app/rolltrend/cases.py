@@ -146,7 +146,7 @@ def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[in
         dom = int(np.nanargmax(dev)) if np.isfinite(dev).any() else int(np.nanargmax(np.nanstd(tr, axis=1)))
         bd = _bends(tr[dom])
         nt = int(np.isfinite(tr[dom]).sum())
-        kinked = max(_f_better(bd["line_sse"], bd["kink"][0], nt), _f_better(bd["line_sse"], bd["step"][0], nt)) >= 20
+        kinked = max(_f_better(bd["line_sse"], bd["kink"][0], nt), _f_better(bd["line_sse"], bd["step"][0], nt)) >= 12
         out_bars.append({"uid": use[i]["uid"], "label": use[i]["label"], "kinds": [n for n, m in marks.items() if m[i]],
                          "events": len(use[i]["f"].get("events", [])), "kinked": bool(kinked), "stop": bool((use[i].get("gap_before_min") or 0) > s["gap_minutes"])})
     for ob in out_bars:
@@ -183,7 +183,8 @@ def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[in
     main_mode = max(shares, key=shares.get) if shares else None
     rho_main = rho.get(main_mode) if main_mode else None
     g_trend = {m: trend(bm["g"][m]) for m in MODES}
-    const_g = lambda m: not (g_trend[m]["p"] is not None and g_trend[m]["p"] < 0.01 and abs(g_trend[m]["change"] or 0) >= me)  # noqa: E731
+    n_med = float(np.median([b["n_layers"] for b in keep]))
+    const_g = lambda m: not (g_trend[m]["p"] is not None and g_trend[m]["p"] < 0.01 and abs(g_trend[m]["change"] or 0) * n_med / 100 >= me)  # noqa: E731  (µm over a bar)
     saw = rho_main is not None and rho_main >= hi
     A_MAP = {"Tx": "A1", "Ty": "A2", "Sx": "A3", "Sy": "A4", "iso": "A5", "pull": "A6", "rot": "A7", "shear_md": "A8", "shear_cd": "A8", "Kx": "A9", "Ky": "A11"}
     if grows and wording["kind"] == "global" and words[0] in A_MAP:
@@ -296,24 +297,27 @@ def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[in
     if any(sig_tr(m) for m in MODES) or any(sig_sig):  # (a single camera's drift spreads over several modes)
         ch = np.array([trend(Dsig[:, j])["change"] or 0.0 for j in range(Dsig.shape[1])])
         start_word = describe(ch[:4], ch[4:], **W)
-    # ρ from the growth over all bars together, per mode: 1 − (start value's slope per bar) ÷ (median growth)
-    rho_all = {}
+    # ρ from the growth over all bars together, per mode: 1 − (start value's slope per bar) ÷ (median growth); "continuous"
+    # (B2 · B4) when the median growth is nearer the start values' slope per bar than 0 (each by its error) — a staircase
+    # with no growth inside (B1) the other way
+    rho_all, flowing = {}, {}
     for m in MODES:
         aggE = float(_nanmed(bm["E"][m]))
-        seE = _rse(bm["E"][m])
+        seE = max(_rse(bm["E"][m]), 1e-6)
         sl = D_tr[m]["slope"]
         rho_all[m] = (1 - sl / aggE) if sl is not None and abs(aggE) > s["sig_k"] * seE and abs(aggE) > 0.05 else None
+        flowing[m] = sl is not None and abs(sl) > 0 and abs(aggE - sl) / seE < abs(aggE) / seE
     t0 = np.array([np.datetime64(b["t0"]).astype("datetime64[s]").astype(float) / 60 if b.get("t0") else np.nan for b in keep])
     if start_word and start_word["kind"] != "none":
         sw, w0 = start_word["kind"], (start_word["words"] or [None])[0]
         mode_of = {"Tx": "Tx", "Ty": "Ty", "Sx": "Sx", "Sy": "Sy"}.get(w0)
         r_all = rho_all.get(mode_of) if mode_of else None
-        cont = r_all is not None and r_all <= lo
+        cont = bool(flowing.get(mode_of)) if mode_of else False
         if sw == "global" and w0 in ("Tx", "Ty") and cont:
             found.append({"id": "B2", "level": "roll", "mode": w0, "rho": r_all})
         elif sw == "global" and w0 == "Sx" and cont:
             found.append({"id": "B4", "level": "roll", "rho": r_all})
-        elif sw == "corner" and (cont or not grows):
+        elif sw == "corner" and (any(flowing.values()) or not grows):
             found.append({"id": "B11", "level": "roll", "camera": w0})
         elif sw == "global" and w0 in ("Tx", "Ty") and not grows and sig_tr(w0):
             found.append({"id": "B1", "level": "roll", "mode": w0, "change": float(D_tr[w0]["change"] or 0)})

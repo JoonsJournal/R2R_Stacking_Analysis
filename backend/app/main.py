@@ -939,6 +939,58 @@ def bar_results(eq: str, rolls: str, product: str | None = None, ng: bool = True
     return store.memo(("bar-results", eq, prod, tuple(rl), ng, store.key), make)
 
 
+@data.get("/equipments/{eq}/roll-trend")
+def roll_trend(request: Request, eq: str, rolls: str, product: str | None = None, exclude: str = "", part: str | None = None):
+    """RC6 롤 경향 분석기 (docs/RC6_DESIGN_ROLL_TREND.md 10, D16): per chosen roll the analysis — the heavy step (bar features)
+    from <dataset>/rolltrend/ (made once a roll), the light step (wording, ρ, along the roll, outlier bars, cases, the
+    discrimination tests) for these conditions only: exclude = bar uids left out, part = "from-to" bar positions alone.
+    Kept per condition; a second window asking the same gets 304."""
+    import hashlib
+
+    from .rolltrend import cases, heavy
+    from .rolltrend.settings import digest, settings
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
+    prod = _product(eq, product)
+    ex = frozenset(x for x in exclude.split(",") if x)
+    rng = None
+    if part:
+        try:
+            a, b = (int(x) for x in part.split("-", 1))
+            rng = (min(a, b), max(a, b))
+        except ValueError:
+            raise HTTPException(422, "part must be from-to (bar positions)") from None
+    tag = '"' + hashlib.sha1(f"{store.key}|{digest()}|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    head = {"ETag": tag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=head)
+
+    def one(roll: str) -> dict:
+        f = heavy.features(eq, prod, roll)
+        r = store.memo(("roll-trend", eq, prod, roll, ex, rng, store.key, digest()), lambda: cases.analyse(f, settings(), set(ex), rng))
+        return {"roll": roll, "bars": [{"uid": b["uid"], "label": b["label"], "skip": b.get("skip")} for b in f["bars"]], "channels": f["channels"],
+                "heavy_ms": f.get("ms"), **r}
+    out = {"equip_id": eq, "product": prod, "rolls": [one(r) for r in rl], "settings": digest()}
+    return Response(json.dumps(out, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
+
+
+@data.get("/ops/rolltrend-summary")
+def rolltrend_summary():
+    """RC6 [롤 경향 조정 요약] (design 12.1): aggregates only — no name, no measured value — over the rolls made so far."""
+    from .rolltrend import summary
+    return summary.summary()
+
+
+@data.post("/ops/rolltrend-summary/more")
+def rolltrend_summary_more(max_new: int = 20):
+    """Make the heavy step of up to max_new more rolls (bounded, so one click never runs for minutes)."""
+    from .rolltrend import summary
+    if not 1 <= max_new <= 200:
+        raise HTTPException(422, "max_new must be 1…200")
+    return summary.make_more(max_new)
+
+
 @data.get("/equipments/{eq}/roll_layers")
 def roll_layers(eq: str, roll: str, product: str | None = None, param: str = "tx", mode: str = MODE,
                 ref: str = REF, n: int | None = REF_N):

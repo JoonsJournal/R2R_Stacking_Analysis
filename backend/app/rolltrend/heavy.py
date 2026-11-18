@@ -107,12 +107,22 @@ def make(eq: str, product: str, roll: str) -> dict:
     return _jsonable(out)
 
 
+def _path(eq: str, product: str, roll: str):
+    key = hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest()}|v{FEATURES_VERSION}".encode()).hexdigest()[:16]
+    d = _dir()
+    return d / f"{key}.json" if d is not None else None
+
+
+def stored(eq: str, product: str, roll: str) -> bool:
+    """The roll's heavy step is made for this dataset state and these settings."""
+    p = _path(eq, product, roll)
+    return p is not None and p.exists()
+
+
 def features(eq: str, product: str, roll: str) -> dict:
     """The roll's heavy features — read from <dataset>/rolltrend/ when made for this dataset state and these settings,
     else made and kept."""
-    key = hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest()}|v{FEATURES_VERSION}".encode()).hexdigest()[:16]
-    d = _dir()
-    p = d / f"{key}.json" if d is not None else None
+    p = _path(eq, product, roll)
     if p is not None and p.exists():
         try:
             return json.loads(p.read_text(encoding="utf-8"))
