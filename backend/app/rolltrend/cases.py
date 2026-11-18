@@ -431,6 +431,11 @@ def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[in
     for f in found:
         f["show"] = bool(show.get(f["id"], True))
     tb = trends(keep, s)
-    return {"enough": True, "n_bars": len(use), "n_used": len(keep), "findings": found, "outlier_bars": out_bars, "wording": wording,
-            "reset": reset, "rho_all": rho_all, "start_wording": start_word, "trend_bars": float(tb.any(axis=1).mean()) if tb.size else 0.0,
-            "none": not found and not grows}
+    out = {"enough": True, "n_bars": len(use), "n_used": len(keep), "findings": found, "outlier_bars": out_bars, "wording": wording,
+           "reset": reset, "rho_all": rho_all, "start_wording": start_word, "trend_bars": float(tb.any(axis=1).mean()) if tb.size else 0.0,
+           "none": not found and not grows}
+    from . import tests as discrimination  # (7.4 · 7.5: on what was found)
+    out["tests"] = discrimination.run(out, feat, s, keep)
+    out["strain"] = discrimination.strain(out, feat, keep)
+    out["physics"] = discrimination.physics(out["strain"], s)
+    return out
