@@ -54,7 +54,7 @@ test('L1: matrix | summary, the divider, the analysis panel, then the comparison
 
 test('analysis tabs in the plan order; the last tab comes back; the quality chain lines up with the roll', async ({ page }) => {
   await page.goto('/roll/E2E');
-  await expect(page.getByTestId('roll-lower').getByRole('tab')).toHaveText(['FP 연속 차트', 'Datum 추세', '층 히트맵', '품질 사슬', '마진·Grade', '풀링 추세']);
+  await expect(page.getByTestId('roll-lower').getByRole('tab')).toHaveText(['FP 연속 차트', '롤 경향', 'Datum 추세', '층 히트맵', '품질 사슬', '마진·Grade', '풀링 추세']); // (RC6 4-1: 롤 경향 beside the run chart — design 9.2)
   await page.getByTestId('tab-chain').click();
   await expect(page).toHaveURL(/tab=chain/);
   const chain = page.getByTestId('quality-chain');
