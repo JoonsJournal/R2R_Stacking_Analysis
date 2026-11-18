@@ -263,8 +263,11 @@
 | `rtmode_Ax` | **가로 밀림 (Shear A)** | 가로 밀림 | 롤 경향의 모드 (bar 형상의 성분) |
 | `rtmode_By` | **세로 밀림 (Shear B)** | 세로 밀림 | 롤 경향의 모드 (bar 형상의 성분) |
 | `tab_rolltrend` | **롤 경향 (Roll trend)** | Roll trend | bar 가 가로축 — bar 마다 성장 기울기·시작값, 추세선과 변화점 (RC6_MULTIWINDOW 3장) |
-| `menu_rt_only` | **이 구간만 분석 (Analyse this range only)** | Only | 롤 경향 분석을 고른 bar 들만으로 — 모든 창에 함께 |
-| `menu_rt_drop` | **이 구간 빼고 분석 (Analyse without this range)** | Without | 고른 bar 들을 빼고 롤 경향을 다시 분석 — 모든 창에 함께 |
+| `menu_rt_only` | **이 bar 들만 분석 (Analyse these bars only)** | Only | 롤 경향 분석을 고른 구간이 걸친 bar 들만으로(bar 전체 — 층 구간이 아님) — 모든 창에 함께 |
+| `menu_rt_cause` | **이 bar 들의 원인 분석 (Cause analysis of these bars)** | Cause | 고른 구간이 걸친 bar 들만으로 ⑤ 원인 분석을 엽니다(본 창) |
+| `menu_rt_bar_out` | **이 bar 를 분석에서 빼기 (Leave this bar out)** | Out | 이 bar 를 빼고 롤 경향을 다시 분석 — 모든 창에 함께 |
+| `menu_rt_bar_in` | **이 bar 를 분석에 다시 넣기 (Take this bar back in)** | In | 뺀 bar 를 다시 넣어 분석 |
+| `menu_rt_drop` | **이 bar 들 빼고 분석 (Analyse without these bars)** | Without | 고른 구간이 걸친 bar 들을 빼고 롤 경향을 다시 분석 — 모든 창에 함께 |
 | `rt_out_mode` | **이상 bar (Outlier bars)** | Outliers | 포함 = 그대로 분석 · 제외 = 빼고 다시 분석 · 이상만 = 이상 bar 만 보기 (모든 창) |
 | `hyp_R1` | **시트 두께가 한 방향으로 쐐기형 (Wedge-shaped sheet thickness)** | R1 | 가설 R1 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |
 | `hyp_R2` | **시트의 고른 신축 (잔류 용제·흡습·온도) (Even sheet expansion (solvent, moisture, heat))** | R2 | 가설 R2 (롤 쪽, docs/RC6_DESIGN_ROLL_TREND.md 7장) |

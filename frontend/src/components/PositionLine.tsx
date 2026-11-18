@@ -13,7 +13,7 @@ export function PositionLine({ eq, product, rolls, head, tail, empty = null, tes
   head?: (uid: string, layer: number | null) => string | null; // the chart's own "Bar · 층" (with what it knows: 홀짝, 시각) — else the table's
   tail?: (uid: string, layer: number | null) => ReactNode; // the chart's own value
 }) {
-  const [t] = useAsync(() => api.barResults(eq, { product, rolls }), [eq, product, rolls.join(',')]); // (the api shares one request per address among the window's charts)
+  const [t] = useAsync(() => (rolls.length ? api.barResults(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]); // (no rolls yet — a window just reloaded — asks nothing: it was a 422, prerelease RB11) // (the api shares one request per address among the window's charts)
   const key = usePointer((p) => `${p.uid ?? ''}§${p.layer ?? ''}`);
   const [uid, ls] = key.split('§');
   const r = uid ? t?.bars[uid] : undefined;

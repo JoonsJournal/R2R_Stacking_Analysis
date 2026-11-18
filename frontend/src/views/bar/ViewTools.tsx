@@ -29,7 +29,8 @@ export function ViewHead({ title, sub, view, onFit, children }: {
       <span className="muted small bar-sub">{sub}</span>
       {view && (
         <span className="chip face-chip" data-testid="face-chip" data-az={view.az} data-free={view.free ? 1 : 0}
-          title="0° = 정면 방향, 90° 씩 오른쪽면·뒷면·왼쪽면. 보이는 쪽 = bar 중심보다 앞에 있는 카메라">
+          style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} /* (narrow: cut with … and said whole on hover — RF6) */
+          title={`${face}${view.frontLabel ? ` · 보이는 쪽: ${view.frontLabel}` : ''} — 0° = 정면 방향, 90° 씩 오른쪽면·뒷면·왼쪽면. 보이는 쪽 = bar 중심보다 앞에 있는 카메라`}>
           {face}{view.frontLabel ? ` · 보이는 쪽: ${view.frontLabel}` : ''}
         </span>
       )}

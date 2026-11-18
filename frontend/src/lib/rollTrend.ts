@@ -13,7 +13,9 @@ export function excludeOf(base: RollTrend | null, c: RtCond): string[] {
   const out = c.out === 'out' ? base.rolls.flatMap((r) => (r.outlier_bars ?? []).map((o) => o.uid)) : [];
   const shown = c.only?.filter((u) => all.includes(u)); // (bars of rolls no longer shown: ignored — never "leave out every bar")
   const keep = shown?.length ? new Set(shown) : null;
-  return [...new Set([...out, ...c.drop, ...(keep ? all.filter((u) => !keep.has(u)) : [])])].filter((u) => all.includes(u)).sort();
+  const ex = [...new Set([...out, ...c.drop, ...(keep ? all.filter((u) => !keep.has(u)) : [])])].filter((u) => all.includes(u)).sort();
+  // never "leave out every bar" (prerelease RB9: 이 구간만 then 이 구간 빼고 on the same bars asked for an analysis of nothing)
+  return ex.length >= all.length ? [...new Set([...out, ...c.drop])].filter((u) => all.includes(u)).sort().slice(0, Math.max(0, all.length - 1)) : ex;
 }
 
 export function useRollTrend(eq: string, product: string | null, rolls: string[], on = true) {
@@ -35,6 +37,12 @@ export function useDiagnosis(eq: string, product: string | null, rolls: string[]
 }
 
 export const setRtCond = (c: Partial<RtCond>) => useUI.getState().set({ rtCond: { ...useUI.getState().rtCond, ...c } });
+/** 이 구간 빼고: these bars out — and out of an "이 구간만" list too, so the later choice changes the earlier (RB9). */
+export function dropBars(uids: string[]): void {
+  const c = useUI.getState().rtCond;
+  const only = c.only ? c.only.filter((u) => !uids.includes(u)) : null;
+  setRtCond({ drop: [...new Set([...c.drop, ...uids])], only: only && only.length ? only : null });
+}
 
 /** The condition in words for the state lines ("" when the analysis takes every bar as it is). */
 export function condText(c: RtCond, lab: (u: string) => string, nOut: number): string {

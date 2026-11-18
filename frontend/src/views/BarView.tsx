@@ -186,6 +186,7 @@ export default function BarView() {
   // (synced = uid it was applied for); only after that does k write back to the URL.
   const wantLayer = sp.get('layer');
   const synced = useRef<string | null>(null);
+  const asked = useRef<{ uid: string; want: number; got: number } | null>(null); // (prerelease RB8: an NG piece's 97 stuck to the bars after it)
   useEffect(() => {
     if (!detail || (uid && detail.uid !== uid) || synced.current === detail.uid) return;
     synced.current = detail.uid;
@@ -195,6 +196,7 @@ export default function BarView() {
       let i = z.indexOf(want);
       if (i < 0 && z.length && Number.isFinite(want)) i = z.reduce((b, v, j) => (Math.abs(v - want) < Math.abs(z[b] - want) ? j : b), 0);
       if (i >= 0) ui.set({ selectedLayer: i });
+      asked.current = i >= 0 && z[i] !== want ? { uid: detail.uid, want, got: z[i] } : null; // (the nearest, not the asked one)
     }
     // (rc4: range= and fp= apply without layer= too — ③'s run chart links "…?events=1&fp=FP3")
     // ?range=a-b (③ FP run chart's selection): the layer range mode over those layers
@@ -310,7 +312,8 @@ export default function BarView() {
   // another bar keeps this screen's settings (scale, view, reference, MA …) and the layer number k
   const nextBarHref = (next: string) => {
     const q = new URLSearchParams(window.location.search);
-    const num = detail && k != null && k < detail.layers.layer_idx.length ? detail.layers.layer_idx[k] : null;
+    let num = detail && k != null && k < detail.layers.layer_idx.length ? detail.layers.layer_idx[k] : null;
+    if (num != null && asked.current && detail && asked.current.uid === detail.uid && asked.current.got === num) num = asked.current.want; // (not moved here: the layer asked for goes on)
     if (num == null) q.delete('layer'); else q.set('layer', String(num));
     const t = q.toString();
     return `${barHref(next)}${t ? `?${t}` : ''}`;

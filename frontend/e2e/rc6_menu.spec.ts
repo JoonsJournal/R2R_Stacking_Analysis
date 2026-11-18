@@ -75,6 +75,7 @@ test('조작 5: every menu item has a button doing the same (item ↔ button tab
   const BUTTON: Record<string, string> = { // menu item → its button
     'ctx-open': 'fprun-point-open', 'ctx-open_tab': 'fprun-point-tab', 'ctx-zoom_bar': 'fprun-point-zoom', 'ctx-fit': 'fprun-fit',
     'ctx-full': 'fprun-full', 'ctx-copy': 'fprun-point-copy', 'ctx-clear': 'fprun-point',
+    'ctx-rt_bar_out': 'fprun-point-rt', 'ctx-rt_bar_in': 'fprun-point-rt', // (prerelease RF1: 이 bar 를 분석에서 빼기 · 다시 넣기)
   };
   for (const it of pointItems) expect(BUTTON[it!], `${it} has a button`).toBeTruthy();
   for (const id of Object.values(BUTTON)) await expect(page.getByTestId(id)).toBeVisible();
@@ -85,7 +86,7 @@ test('조작 5: every menu item has a button doing the same (item ↔ button tab
   await page.keyboard.press('Escape');
   const SPAN: Record<string, string> = { 'ctx-open': 'fprun-open', 'ctx-open_chain': 'fprun-open', 'ctx-zoom_span': 'fprun-sel-zoom', 'ctx-fit_span': 'fprun-sel-fit',
     'ctx-stitch': 'fprun-stitch-sel', 'ctx-anim': 'fprun-sel-play', 'ctx-copy': 'fprun-sel-copy', 'ctx-xlsx': 'fprun-sel-xlsx', 'ctx-clear': 'fprun-sel-clear',
-    'ctx-rt_only': 'fprun-rt-only', 'ctx-rt_drop': 'fprun-rt-drop' }; // (RC6 4-3 the analysis condition)
+    'ctx-rt_only': 'fprun-rt-only', 'ctx-rt_drop': 'fprun-rt-drop', 'ctx-rt_cause': 'fprun-rt-cause' }; // (RC6 4-3 the analysis condition · prerelease RF1 the cause)
   for (const it of spanItems) expect(SPAN[it!], `${it} has a button`).toBeTruthy();
   for (const it of spanItems) await expect(page.getByTestId(SPAN[it!])).toBeVisible();
 });

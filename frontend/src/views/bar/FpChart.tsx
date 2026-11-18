@@ -7,7 +7,7 @@
 // value axis' numbers at the bottom: the values), Shift + wheel pans, a drag does the chosen tool, [값 맞춤] sets
 // the values back. The values as points (default) or a thin faint line, the moving average 2 px on top;
 // A · B · C at the top of the limit lines, the layer axis named with the top layer, 0 when the values are relative.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Parity } from '../../lib/analysisSettings';
 import type { Tool } from '../../lib/interaction';
 import { useChartNav } from '../../lib/useChartNav';
@@ -52,6 +52,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
 }) {
   const svg = useRef<SVGSVGElement | null>(null);
   const hoverSet = useRef<((h: number | null) => void) | null>(null); // RC6 MULTIWINDOW 4.1: the hover is the hover layer's own state (FpHover)
+  const clipId = `fpclip-${useId().replace(/:/g, '')}`;
   const [vz, setVz] = useState<[number, number] | null>(null); // the value window (µm): zoom key + wheel over the numbers, [이동] drag across
   useEffect(() => { setVz(null); }, [fit]);
   useEffect(() => { if (autoFit) setVz(null); }, [range[0], range[1]]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -170,6 +171,8 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
             })))}
           </g>
         )))}
+        <defs><clipPath id={clipId}><rect x={PAD.l} y={PAD.t} width={iw} height={ih} /></clipPath></defs>
+        <g clipPath={`url(#${clipId})`}>{/* (values outside a hand-made value axis stay in the plot — prerelease RB6) */}
         {tracks.map((t, k) => (['odd', 'even'] as const).map((p) => (!show[p] && !faint[p] ? null : (
           t.hollow
             ? <g key={`${k}${p}`}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
@@ -189,6 +192,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         {maWin && tracks.filter((t) => !t.faint && !t.hollow && !t.overlay).slice(0, 1).map((t) => (['odd', 'even'] as const).map((p) => (show[p] ? (
           <path key={`ma${p}`} data-testid="fp-ma" d={line(ma(z, t.v, p === 'odd' ? keepOdd : keepEven, maWin), p === 'odd' ? keepOdd : keepEven)}
             fill="none" stroke={p === 'odd' ? '#7C2D12' : '#1E3A8A'} strokeWidth={2} opacity={1} />) : null)))}
+        </g>
         {sel != null && sel >= r0 && sel <= r1 && <line data-testid="fp-selected" x1={PAD.l} x2={PAD.l + iw} y1={ys(sel)} y2={ys(sel)} stroke="#1F5FBF" strokeDasharray="3 2" />}
         {span && <rect data-testid="fp-span" x={PAD.l} width={iw} y={ys(Math.max(span[0], span[1]))} height={Math.abs(ys(span[0]) - ys(span[1]))} fill="rgba(31,95,191,.12)" />}
         {drag && drag.mode !== 'pan' && <rect x={PAD.l} width={iw} y={Math.min(ys(drag.a), ys(drag.b))} height={Math.abs(ys(drag.a) - ys(drag.b))}

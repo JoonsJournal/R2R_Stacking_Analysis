@@ -9,7 +9,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
 import { LinkButtons } from '../../components/LinkButtons';
 import { useAsync } from '../../hooks';
-import { announceValue, onChartChoice, parseSpan } from '../../lib/animLink';
+import { announceHello, announceValue, onChartChoice, parseSpan } from '../../lib/animLink';
 import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBetween, refOf, type Span, type View } from '../../lib/animDraw';
 import { downloadUrl } from '../../lib/download';
 import { fmt } from '../../lib/format';
@@ -37,6 +37,7 @@ export default function AnimWindow() {
   const [d, err] = useAsync(() => (eq && rolls.length ? api.fpLayers(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]);
   const parity = useUI((s) => s.parity) as 'all' | 'odd' | 'even';
   const [kind, setKind] = useSessionState<Kind>('roll', 'anim.kind', 'actual');
+  const kindRef = useRef(kind); kindRef.current = kind;
   const [ng, setNg] = useSessionState('roll', 'anim.ng', true);
   const [unit, setUnit] = useSessionState<'layer' | 'bar'>('roll', 'anim.unit', 'layer');
   const [speedL, setSpeedL] = useSessionState('roll', 'anim.speed', 0);
@@ -187,9 +188,11 @@ export default function AnimWindow() {
     window.addEventListener('pagehide', bye);
     return () => { window.removeEventListener('beforeunload', bye); window.removeEventListener('pagehide', bye); };
   }, []);
+  useEffect(() => { announceHello(); }, []); // (opened or reloaded: the run chart says its value kind — RB7)
   // while not playing, the run chart's choices come here (4.2): a layer → paused there; a span → the playback span
   useEffect(() => onChartChoice((m) => {
     if (m.t === 'value') { setKind(m.v); return; } // (the run chart's value kind — also while playing)
+    if (m.t === 'hello') { announceValue(kindRef.current); return; } // (a window just opened asks — RB7)
     if (clk.current.playing || !d || !seq) return;
     if (m.t === 'span') { setSpan(m.span); clk.current.pos = 0; setState('stopped'); setPlayhead(null); return; }
     const bi = d.bars.findIndex((b) => b.uid === m.uid);

@@ -27,7 +27,7 @@ export default function ChartDetached() {
     if (!useUI.getState().fprunCtx) useUI.getState().set({ fprunCtx: { eq: sp.get('eq') ?? '', product: sp.get('product'), rolls: (sp.get('rolls') ?? '').split(',').filter(Boolean),
       sel: sp.get('sel'), dataset: sp.get('dataset') } });
     document.title = `BARo Anda — ${CHART_TITLE[kind]} · ${sp.get('eq') ?? ''}`;
-    return startFprunSync('detached', () => pinned.current);
+    return startFprunSync('detached', () => pinned.current, kind);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ctx?.eq || !ctx.product) return <div className="empty">③ 롤 보기에서 {CHART_TITLE[kind]} 을 [별도 창] 으로 여세요</div>;
   const onBar = (u: string) => pickFromDetached(u);

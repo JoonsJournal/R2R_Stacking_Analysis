@@ -575,10 +575,26 @@ const cache = new Map<string, Flight>();
 /** A classified DB error body (backend barshape/dbsource/errors.py). */
 export interface ErrorInfo { kind: 'timeout' | 'permission' | 'input' | 'connection' | 'internal'; category: string; stage: string; elapsed_s: number; field?: string | null; code?: number | null }
 
+// prerelease RF3: no English on a screen — the status in words, the server's common English details in Korean
+const STATUS_KO: Record<number, string> = { 400: '요청이 맞지 않음', 404: '찾을 수 없음', 409: '다른 작업과 겹침', 413: '너무 큼', 422: '요청이 맞지 않음', 500: '서버 오류', 502: '서버 오류', 503: '서버가 바쁨' };
+const DETAIL_KO: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^unknown equipment (.+)$/i, (m) => `설비 ${m[1]} 이(가) 이 데이터셋에 없음`],
+  [/^unknown bar (.+)$/i, (m) => `bar ${m[1]} 이(가) 이 데이터셋에 없음`],
+  [/^unknown dataset (.+)$/i, (m) => `데이터셋 ${m[1]} 이(가) 없음`],
+  [/^unknown job (.+)$/i, (m) => `작업 ${m[1]} 이(가) 없음 (서버를 다시 켰을 수 있음)`],
+  [/^unknown roll (.+)$/i, (m) => `롤 ${m[1]} 이(가) 없음`],
+  [/^unknown product (.+) for (.+)$/i, (m) => `모델 ${m[1]} 이(가) 설비 ${m[2]} 에 없음`],
+  [/^unknown segment (.+)$/i, (m) => `조각 ${m[1]} 이(가) 없음`],
+  [/^bar (.+) has no camera rows$/i, (m) => `bar ${m[1]} 에 카메라 값이 없음`],
+  [/^rolls= is required/i, () => '롤을 고르지 않음'],
+  [/^not found$/i, () => '없음'],
+];
+function koDetail(d: string): string { for (const [re, f] of DETAIL_KO) { const m = d.match(re); if (m) return f(m); } return d; }
+
 export class ApiError extends Error {
   info: ErrorInfo | null = null;
   constructor(public status: number | 'timeout' | 'network' | 'cancelled', public path: string, public detail: string, public requestId: string | null) {
-    super(`${status === 'timeout' ? `${TIMEOUT_MS / 1000}초 안에 응답 없음` : status === 'network' ? '서버에 연결할 수 없음' : status === 'cancelled' ? '취소됨' : status} ${path}${detail ? ` — ${detail}` : ''}${requestId ? ` (요청 ID ${requestId})` : ''}`);
+    super(`${status === 'timeout' ? `${TIMEOUT_MS / 1000}초 안에 응답 없음` : status === 'network' ? '서버에 연결할 수 없음 (서버가 꺼졌거나 네트워크가 끊김)' : status === 'cancelled' ? '취소됨' : `${status}${STATUS_KO[status] ? ` ${STATUS_KO[status]}` : ''}`} ${path}${detail ? ` — ${koDetail(detail)}` : ''}${requestId ? ` (요청 ID ${requestId})` : ''}`);
   }
 }
 
@@ -606,9 +622,9 @@ async function request(method: string, path: string, init: RequestInit = {}, tim
   let r: Response;
   try {
     r = await fetch(BASE + path, { ...init, method, signal: ctl.signal });
-  } catch (e) {
+  } catch {
     const status = timedOut ? 'timeout' : ctl.signal.aborted ? 'cancelled' : 'network';
-    throw new ApiError(status, BASE + path, status === 'network' ? String(e) : '', null);
+    throw new ApiError(status, BASE + path, '', null); // (the browser's own words — "TypeError: Failed to fetch" — say nothing more: RF3)
   } finally {
     if (timer) clearTimeout(timer);
     outer?.removeEventListener('abort', follow);

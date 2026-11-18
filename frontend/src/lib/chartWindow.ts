@@ -28,7 +28,9 @@ export function openChartDetached(kind: ChartKind): Window | null {
   if (c.product) q.set('product', c.product);
   if (c.dataset) q.set('dataset', c.dataset);
   if (c.sel) q.set('sel', c.sel);
-  return window.open(`/roll-chart?${q}`, `r2r-chart-${kind}`, 'popup,width=1500,height=800');
+  const w = window.open(`/roll-chart?${q}`, `r2r-chart-${kind}`, 'popup,width=1500,height=800');
+  if (w) { const t = setInterval(() => { if (!w.closed) return; clearInterval(t); if (chartPlaceOf(kind) === 'detach') setChartPlace(kind, 'dock'); }, 1000); } // (closed: the chart comes back — RB5)
+  return w;
 }
 
 /** The separate window gives its chart back (float or dock) and closes. */

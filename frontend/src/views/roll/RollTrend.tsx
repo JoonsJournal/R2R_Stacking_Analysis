@@ -19,7 +19,7 @@ import { useAppNav } from '../../lib/nav';
 import { LAYER, NONE_COLOR, WARNING_RED } from '../../lib/palette';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { useSessionState } from '../../lib/viewState';
-import { condText, setRtCond, useDiagnosis } from '../../lib/rollTrend';
+import { condText, dropBars, setRtCond, useDiagnosis } from '../../lib/rollTrend';
 import { DiagLine } from '../../components/DiagLine';
 import { openAnimation } from '../../lib/animLink';
 import { currentDataset } from '../../api';
@@ -115,8 +115,8 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
       </div>
       <div className="row small chart-sel" style={{ minHeight: 30 }} data-testid="rt-state">  {/* the state line (no balloon); its room kept */}
         {span && (<span className="row" style={{ gap: 6 }} data-testid="rt-span">선택: <b>{lab(span[0])} ~ {lab(span[1])}</b>
-          <button type="button" className="btn sm" data-testid="rt-span-only" onClick={() => { setRtCond({ only: spanUids(span), drop: [] }); setSpan(null); }}>이 구간만 분석</button>
-          <button type="button" className="btn sm" data-testid="rt-span-drop" onClick={() => { setRtCond({ drop: [...new Set([...cond.drop, ...spanUids(span)])] }); setSpan(null); }}>이 구간 빼고 분석</button>
+          <button type="button" className="btn sm" data-testid="rt-span-only" onClick={() => { setRtCond({ only: spanUids(span), drop: [] }); setSpan(null); }}>{Lko('menu_rt_only')}</button>
+          <button type="button" className="btn sm" data-testid="rt-span-drop" onClick={() => { dropBars(spanUids(span)); setSpan(null); }}>{Lko('menu_rt_drop')}</button>
           <button type="button" className="btn sm" data-testid="rt-span-bar" onClick={() => nav(barHref(span[0]))}>Bar 보기에서 열기</button>
           <button type="button" className="btn sm" data-testid="rt-span-anim" title="고른 bar 들을 애니메이션으로 재생 (새 창 — RC6_ANIMATION 8)"
             onClick={() => { const s = spanUids(span), a = bars.find((b) => b.uid === s[0]), z = bars.find((b) => b.uid === s[s.length - 1]); if (a && z) openAnimation({ eq, product, rolls, sel: null, dataset: currentDataset() }, { from: [a.uid, 1], to: [z.uid, 100000] }); }}>애니메이션 보기 (이 구간)</button>

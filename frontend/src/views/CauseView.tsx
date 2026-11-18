@@ -13,7 +13,7 @@ import { fmt } from '../lib/format';
 import { Lko } from '../lib/labels';
 import { countUse } from '../lib/interaction';
 import { useAppNav } from '../lib/nav';
-import { excludeOf } from '../lib/rollTrend';
+import { condText, excludeOf } from '../lib/rollTrend';
 import { useUI } from '../store';
 
 const SIDE = { equip: '설비 쪽', roll: '롤 쪽', camera: '카메라' } as const;
@@ -42,10 +42,13 @@ export default function CauseView() {
     }
     return [...m.values()].sort((a, b) => a.t.localeCompare(b.t));
   }, [list]);
-  const [trend] = useAsync(() => (eq && rolls.length ? api.rollTrend(eq, { rolls }) : Promise.resolve(null)), [eq, rolls.join(',')]);
+  // a roll the address names but the equipment has not: said, and left out (prerelease RF10 — it went silently)
+  const missing = list ? rolls.filter((r) => !allRolls.some((x) => x.roll === r)) : [];
+  const useRolls = missing.length ? rolls.filter((r) => !missing.includes(r)) : rolls;
+  const [trend] = useAsync(() => (eq && useRolls.length ? api.rollTrend(eq, { rolls: useRolls }) : Promise.resolve(null)), [eq, useRolls.join(',')]);
   const exclude = useMemo(() => excludeOf(trend, cond), [trend, cond]);
   const [rev, setRev] = useState(0); // (7-5': a table written in [자료] — read the result again)
-  const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.cause(eq, { rolls, exclude }) : Promise.resolve(null)), [eq, rolls.join(','), exclude.join(','), rev]);
+  const [d, err, busy, retry] = useAsync(() => (eq && useRolls.length ? api.cause(eq, { rolls: useRolls, exclude }) : Promise.resolve(null)), [eq, useRolls.join(','), exclude.join(','), rev]);
   const [casesTick, setCasesTick] = useState(0);
   const [cases] = useAsync(() => (eq ? api.causeCases(eq) : Promise.resolve(null)), [eq, casesTick]);
   useEffect(() => { if (eq) countUse('cause.open'); }, [eq]); // (RC6 8-1: counts only)
@@ -59,10 +62,12 @@ export default function CauseView() {
   return (
     <Shell>
     <div className="cause-view" data-testid="cause" data-level={d?.level ?? ''} style={{ padding: 12 }}>
-      <TargetLine eq={eq} rolls={rolls} all={allRolls} level={d?.level ?? null} trend={d?.trend ? d.n_ok ?? null : null} cond={exclude.length ? `분석 조건: bar ${exclude.length}개 뺌` : '조건: 모든 bar'}
+      <TargetLine eq={eq} rolls={rolls} all={allRolls} level={d?.level ?? null} trend={d?.trend ? d.n_ok ?? null : null} cond={exclude.length ? `분석 조건: ${condText(cond, (u) => u.split('|')[3] ?? u, (trend?.rolls ?? []).reduce((k, r) => k + (r.outlier_bars?.length ?? 0), 0)) || `bar ${exclude.length}개 뺌`}` : '조건: 모든 bar'}
         onRolls={setRollList} onOpenRoll={() => nav(`/roll/${encodeURIComponent(eq)}?rolls=${encodeURIComponent(rolls.join(','))}`)} />
+      {missing.length > 0 && <div className="small warn" role="status" data-testid="cause-missing">이 설비에 없는 롤: {missing.join(', ')} — 빼고 분석합니다</div>}
+      {d && busy && <div className="small muted" role="status" data-testid="cause-busy">고른 롤로 다시 계산하는 중… 아래는 이전 결과</div>}{/* (RF10: the head said "R1 외 5개" while the body kept "롤 1개" for seconds, unsaid) */}
       {!d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중… (롤마다 처음 한 번 1 ~ 3초)" /> : (
-        <div className="cause-body" style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 220px) 1fr', gap: 12, marginTop: 8 }}>
+        <div className="cause-body" style={{ opacity: busy ? 0.55 : 1, display: 'grid', gridTemplateColumns: 'minmax(180px, 220px) 1fr', gap: 12, marginTop: 8 }}>
           <aside data-testid="cause-found">
             <div className="panel-title small">찾은 것</div>
             {d.families.length === 0 && <p className="small muted" data-testid="cause-nothing">{d.none ? '찾은 것 없음 — 롤마다 경향이 없음' : '사전에 맞는 후보가 없음 — 찾은 모양이 가설의 기대와 맞지 않음'}</p>}

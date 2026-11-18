@@ -19,7 +19,7 @@ let seq = 0;
 let linked = true, pinned = false;
 const flagSubs = new Set<() => void>();
 export const linkFlags = () => ({ linked, pinned });
-export function setLinked(v: boolean): void { linked = v; flagSubs.forEach((f) => f()); }
+export function setLinked(v: boolean): void { const was = linked; linked = v; flagSubs.forEach((f) => f()); if (v && !was) hello(); } // (linked again: catch up — RB7)
 export function setPinned(v: boolean): void { pinned = v; flagSubs.forEach((f) => f()); }
 export function subscribeFlags(f: () => void): () => void { flagSubs.add(f); return () => { flagSubs.delete(f); }; }
 
@@ -79,10 +79,14 @@ function onView(keys: Partial<Record<ViewKey, unknown>>) {
 }
 
 // ---- receiving ---------------------------------------------------------------------------------------------------------
-type Msg = { t: 'ptr'; from: string; seq: number; p: Omit<Pointer, 'from'> } | { t: 'view'; from: string; seq: number; v: Partial<Record<ViewKey, unknown>> };
+type Msg = { t: 'ptr'; from: string; seq: number; p: Omit<Pointer, 'from'> } | { t: 'view'; from: string; seq: number; v: Partial<Record<ViewKey, unknown>> } | { t: 'hello'; from: string; seq: number };
 
 function receive(m: Msg) {
   if (!m || m.from === WIN_ID || !linked) return; // (never one's own; 🔗 off: nothing)
+  if (m.t === 'hello') { // a window just opened, reloaded or linked again asks for the view now (prerelease RB7: it kept its own)
+    if (ch) ch.postMessage({ t: 'view', from: WIN_ID, seq: ++seq, v: Object.fromEntries(VIEW_KEYS.map((k) => [k, useUI.getState()[k]])) });
+    return;
+  }
   const last = lastIn.get(m.from) ?? 0;
   if (m.seq <= last) return; // a late one never overwrites a newer one
   lastIn.set(m.from, m.seq);
@@ -103,11 +107,13 @@ function applyView(patch: Record<string, unknown>) {
   try { useUI.getState().set(patch as never); } finally { applying = false; }
 }
 
+function hello() { if (ch && linked) ch.postMessage({ t: 'hello', from: WIN_ID, seq: ++seq }); }
 /** Mounted once per window (App): sends this window's view changes, takes the others'. */
 export function startLink(): () => void {
   if (!ch) return () => undefined;
   const on = (e: MessageEvent<Msg>) => receive(e.data);
   ch.addEventListener('message', on);
+  hello();
   let prev = Object.fromEntries(VIEW_KEYS.map((k) => [k, useUI.getState()[k]])) as Record<ViewKey, unknown>;
   const unsub = useUI.subscribe((s) => {
     const changed: Partial<Record<ViewKey, unknown>> = {};

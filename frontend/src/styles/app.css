@@ -554,3 +554,15 @@ a.btn { display: inline-flex; align-items: center; }
 
 .cause-tree ul { margin: 2px 0 2px 16px; padding: 0; } .cause-tree .ok { color: #22543D; } .cause-tree .bad { color: #9B2C2C; }
 .fprun-split .fprun-chart.lane-odd { border-bottom: 1px dashed var(--border, #C8CDD3); } .fprun-chart .lane-tag { color: var(--muted, #5B6470); font-weight: 600; }
+
+/* IDEA #4 (prerelease): the 🔒 of a hand-made value axis is a button — back to the automatic fit */
+.fprun-lock { border: 0; background: none; padding: 0 2px; cursor: pointer; font: inherit; }
+.fprun-lock:hover { background: var(--hover, rgba(0,0,0,.06)); border-radius: 4px; }
+/* RF5 (prerelease): ③ wrapped the header at 1280 · 1366 · browser zoom 125 · 150 % — the head chips and pickers give way */
+@media (max-width: 1600px) {
+  .topbar .chip:not(:has(button)) { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* (a chip with a button — "2개만 [전체 보기]" — is never cut) */
+  .topbar .badge { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .crumbs select { max-width: 190px !important; }
+  .topbar #ds { max-width: 130px !important; }
+  .topbar .crumbs { flex-basis: auto; }
+}

@@ -2,7 +2,7 @@
 // row, a span from its right-click menu or state line), and the run chart's choices it follows while not playing: a layer
 // chosen → the animation goes there (paused); a span chosen → it becomes the playback span (stopped).
 import { countUse } from './interaction';
-import { setPlayhead } from './link';
+import { linkFlags, setPlayhead } from './link';
 import { useUI } from '../store';
 
 type FprunCtx = { eq: string; product: string | null; rolls: string[]; sel: string | null; dataset: string | null }; // (the store's fprunCtx)
@@ -10,7 +10,7 @@ type FprunCtx = { eq: string; product: string | null; rolls: string[]; sel: stri
 const CH = 'r2r-anim';
 const ch = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CH);
 export type AnimSpan = { from: [string, number]; to: [string, number] }; // [bar uid, layer]
-type Msg = { t: 'point'; uid: string; layer: number } | { t: 'span'; span: AnimSpan | null } | { t: 'value'; v: 'raw' | 'actual' | 'rel' };
+type Msg = { t: 'point'; uid: string; layer: number } | { t: 'span'; span: AnimSpan | null } | { t: 'value'; v: 'raw' | 'actual' | 'rel' } | { t: 'hello' };
 
 export function openAnimation(ctx: FprunCtx, span: AnimSpan | null = null): Window | null {
   const q = new URLSearchParams({ eq: ctx.eq, rolls: ctx.rolls.join(',') });
@@ -34,14 +34,18 @@ export function parseSpan(s: string | null): AnimSpan | null {
 }
 
 /** The run chart: a layer chosen / a span chosen (the animation follows them while not playing). */
-export const announcePoint = (uid: string, layer: number) => ch?.postMessage({ t: 'point', uid, layer } satisfies Msg);
-export const announceSpan = (span: AnimSpan | null) => ch?.postMessage({ t: 'span', span } satisfies Msg);
+// (🔗 off = this window gives and takes nothing here either — MULTIWINDOW 2.4, prerelease RF12)
+const post = (m: Msg) => { if (linkFlags().linked) ch?.postMessage(m); };
+export const announcePoint = (uid: string, layer: number) => post({ t: 'point', uid, layer });
+export const announceSpan = (span: AnimSpan | null) => post({ t: 'span', span });
 /** RC6 R5-1 ② (user, 11/17): the value kind follows between the run chart and the animation window, both ways. */
-export const announceValue = (v: 'raw' | 'actual' | 'rel') => ch?.postMessage({ t: 'value', v } satisfies Msg);
+export const announceValue = (v: 'raw' | 'actual' | 'rel') => post({ t: 'value', v });
+/** A window just opened (or reloaded) asks the others for their value kind (prerelease RB7: it started at its own). */
+export const announceHello = () => post({ t: 'hello' });
 
 export function onChartChoice(f: (m: Msg) => void): () => void {
   if (!ch) return () => undefined;
-  const on = (e: MessageEvent<Msg>) => f(e.data);
+  const on = (e: MessageEvent<Msg>) => { if (linkFlags().linked) f(e.data); };
   ch.addEventListener('message', on);
   return () => ch.removeEventListener('message', on);
 }
