@@ -11,6 +11,7 @@ import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
 import { Lko } from '../lib/labels';
+import { countUse } from '../lib/interaction';
 import { useAppNav } from '../lib/nav';
 import { excludeOf } from '../lib/rollTrend';
 import { useUI } from '../store';
@@ -47,6 +48,7 @@ export default function CauseView() {
   const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.cause(eq, { rolls, exclude }) : Promise.resolve(null)), [eq, rolls.join(','), exclude.join(','), rev]);
   const [casesTick, setCasesTick] = useState(0);
   const [cases] = useAsync(() => (eq ? api.causeCases(eq) : Promise.resolve(null)), [eq, casesTick]);
+  useEffect(() => { if (eq) countUse('cause.open'); }, [eq]); // (RC6 8-1: counts only)
   const [famKey, setFamKey] = useState<string | null>(sp.get('focus'));
   const fam = d?.families.find((f) => f.key === famKey) ?? d?.families[0] ?? null;
   const [tab, setTab] = useState<string>('eq_roll');
@@ -182,7 +184,7 @@ function Staircase({ c, f, level, onClose, eq, rolls, cases, onCase }: { c: Caus
   const [memo, setMemo] = useState('');
   const [busy, setBusy] = useState(false);
   const mine = cases.filter((x) => x.candidate === c.id && x.family === f.key);
-  const answer = (a: CauseCase['answer']) => { setBusy(true); void api.causeCaseAdd(eq, { family: f.key, candidate: c.id, answer: a, memo, rolls }).then(() => { setMemo(''); onCase(); }).finally(() => setBusy(false)); };
+  const answer = (a: CauseCase['answer']) => { countUse(`cause.case.${a}`); setBusy(true); void api.causeCaseAdd(eq, { family: f.key, candidate: c.id, answer: a, memo, rolls }).then(() => { setMemo(''); onCase(); }).finally(() => setBusy(false)); };
   const n = f.candidates.filter((x) => x.side === c.side).length || 1;
   const w0 = PRIOR[c.side] / n;
   const steps = Object.entries(c.bundles);

@@ -100,55 +100,6 @@ def dataset_rows(path: Path) -> list[list]:
     valid = bf[bf["status"] == "valid"]
     add("bar · 층수", "bar 수 (유효 · NG · 전체)", int(len(valid)), int((bf["status"] == "ng").sum()), int(len(bf)))
     add("bar · 층수", "층수 p50 · p90 · p95 · p99", *_q(valid["n_layers"]))
-    for a, b in LAYER_BANDS:
-        if a <= n < b:
-            return f"{a}~{b - 1}층" if b < 10**9 else f"{a}층 이상"
-    return "모름"
-
-
-def _json(v) -> dict:
-    try:
-        return json.loads(v) if isinstance(v, str) and v else {}
-    except ValueError:
-        return {}
-
-
-def _q(s: pd.Series) -> list:
-    s = pd.to_numeric(s, errors="coerce").dropna()
-    return [round(float(np.percentile(s, p)), 4) for p in QS] if len(s) >= MIN_N else [None] * len(QS)
-
-
-def _grades(fin: pd.Series) -> list:
-    """A … E shares and n of final grades (1 … 5)."""
-    fin = pd.to_numeric(fin, errors="coerce").dropna().astype(int)
-    n = len(fin)
-    return [n, *[xlsx.Pct((fin == i).sum() / n) if n else None for i in range(1, 6)]]
-
-
-def _parts(path: Path, name: str, cols: list[str]) -> pd.DataFrame:
-    fs = sorted((path / dataset.PARTS).glob(f"*/{name}.parquet"))
-    out = []
-    for f in fs:
-        try:
-            out.append(pd.read_parquet(f, columns=cols))
-        except (ValueError, KeyError, OSError):
-            continue
-    return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=cols)
-
-
-def dataset_rows(path: Path) -> list[list]:
-    """The rows of one dataset: [dataset, 구분, 항목, 값 / n, …]."""
-    path = Path(path)
-    info = json.loads((path / "dataset.json").read_text(encoding="utf-8"))
-    ds = hashlib.sha1(str(info.get("id")).encode()).hexdigest()[:8]
-    bf = pd.read_parquet(path / "bar_features.parquet")
-    rows: list[list] = []
-
-    def add(group, item, *vals):
-        rows.append([ds, group, item, *vals])
-    valid = bf[bf["status"] == "valid"]
-    add("bar · 층수", "bar 수 (유효 · NG · 전체)", int(len(valid)), int((bf["status"] == "ng").sum()), int(len(bf)))
-    add("bar · 층수", "층수 p50 · p90 · p95 · p99", *_q(valid["n_layers"]))
     # RC6 1-9 (#11, M1 ~ M3): the period, the number of equipments and rolls — counts only, no names
     t = pd.to_datetime(bf.get("start_time"), errors="coerce") if "start_time" in bf else pd.Series(dtype="datetime64[ns]")
     t = t.dropna()
@@ -249,6 +200,15 @@ def dataset_rows(path: Path) -> list[list]:
         add("로드", f"로드 ({(r.get('finished_at') or '')[:10]}) 시간 s · 내려받기 s · 분석 s · 최대 메모리 MB · bar",
             r.get("elapsed_s"), (r.get("split") or {}).get("download_s"), (r.get("split") or {}).get("analysis_s"),
             r.get("peak_mb"), r.get("n_valid_bars"))
+    # RC6 8-1: the roll trend and the cause analysis of this dataset — how many, never what (the screens' uses are in 사용)
+    rt = path / "rolltrend"
+    add("RC6 분석", "롤 경향 — 계산해 둔 롤 수", len(list(rt.glob("*.json"))) if rt.exists() else 0)
+    def lines(name: str) -> int:
+        try:
+            return len(json.loads((path / name).read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            return 0
+    add("RC6 분석", "원인 분석 — 확정 사례 · 롤 이력 줄 · 설비 기록 (건수)", lines("cause_cases.json"), lines("roll_history.json"), lines("equip_records.json"))
     return rows
 
 
