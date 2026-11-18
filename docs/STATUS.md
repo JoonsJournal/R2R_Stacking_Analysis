@@ -10,7 +10,7 @@
 
 ## v0.6.0-rc6 진행 (2026-11-17 ~) — docs/RC6_PLAN.md 단계 0 ~ 8
 
-진행은 `docs/RC6_PROGRESS.md`, 단계 보고는 `docs/rc6_reports/STAGE_n.md`. 2026-11-18 14:40 기준 단계 6(원인 분석) 완료, 끼움 6-11 진행 중.
+진행은 `docs/RC6_PROGRESS.md`, 단계 보고는 `docs/rc6_reports/STAGE_n.md`. 2026-11-18 17:00 기준 **단계 0 ~ 8 완료**(태그 · 릴리스는 하지 않음 — 사용자의 "릴리스" 를 기다림). 빠르기 한 표 `docs/RC6_SPEED.md`, 화면 전체 점검 `docs/RC6_UI_REVIEW.md`, 회사 확인표 `docs/OPERATIONS_CHECK.md` 12절. **남은 것: Mac 다시 시동 뒤 DB 를 넣은 전체 검사**(같은 값 대조 · DB 성능 포함 — 세마포어 때문에 이 Mac 에서 못 돌린 것).
 
 - **애니메이션 최대 속도(5-5)**: 1920 층/초 — 구성 A(창 3) · B(창 5) × seed · 하루치 × 보통 · CPU 4배에서 모든 후보 통과. 표: `docs/RC6_ANIM_SPEED.md`.
 - **이 Mac 의 POSIX 세마포어가 바닥난 까닭(검토 N2-2, 6-11)**: 이름 있는 세마포어(시스템 전체 10,000)를 하나씩 만들어 남은 수를 셈.
