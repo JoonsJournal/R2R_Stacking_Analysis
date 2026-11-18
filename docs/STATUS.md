@@ -8,6 +8,12 @@
 
 **v0.6.0-rc5 릴리스 (11/17)** — rc4 회사 테스트 수정 종합. 받는 곳 `bundle/v0.6.0-rc5` → Download ZIP, 절차 OPERATIONS_CHECK 11절. 계산·엔진 키는 rc4 와 같아 rc4 의 `config\`·`data\` 가 재계산 없이 열린다.
 
+## v0.6.0-rc6 진행 (2026-11-17 ~) — docs/RC6_PLAN.md 단계 0 ~ 8
+
+진행은 `docs/RC6_PROGRESS.md`, 단계 보고는 `docs/rc6_reports/STAGE_n.md`. 2026-11-18 12:40 기준 단계 5(애니메이션) 진행 중.
+
+- **애니메이션 최대 속도(5-5)**: 1920 층/초 — 구성 A(창 3) · B(창 5) × seed · 하루치 × 보통 · CPU 4배에서 모든 후보 통과. 표: `docs/RC6_ANIM_SPEED.md`.
+
 ## v0.6.0-rc5 릴리스 (2026-11-17)
 
 | 항목 | 값 |
