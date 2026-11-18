@@ -183,3 +183,5 @@
 | P114 | 6-11 | 세마포어가 새는 쪽(검토 N2-2) | — | 잼: Pool 이 도는 무리를 SIGKILL 하면 6개 샘(16 → 10), 정상 끝 · terminate · 정상 e2e 는 0. 막음: Playwright 서버를 SIGTERM + 기다림으로, API 가 끝날 때 작업 무리를 닫음, 검증의 일꾼을 정상으로 닫음, 개발 서버를 SIGTERM 으로. STATUS 에 표 | 잰 값 | `playwright.config.ts` · `main.lifespan` |
 | P115 | 6-11 | 최대 속도의 처음 값(검토 R5-4) | 1920 / 480 | **480** — 1920 은 이 Mac 의 120 Hz 화면에서 잰 값이고, 60 Hz 화면에서는 재지 못함(화면 설정을 명령으로 바꿀 수 없음). 회사 PC 에서 가장 빠른 속도로 끊기지 않으면 `config/display_overrides.json` 의 `interaction.anim_speed_max` 로 1920 까지 | 검토 R5-4 | `display.json` · `interaction.ts` |
 | P116 | 6-11 | ANIMATION 10.1 의 #16(2배/초 넘으면 쪽 넘기기) · #19 · #20 | e2e / Chrome | Chrome 점검으로 — 합성 자료(E2E)가 작아 쪽 넘기기 조건을 만들 수 없음, 키 · 확대는 5-1 에서 봄. 나머지 21개는 자동 테스트(AUDIT 9.1) | 크기 | `rc6_anim.spec.ts` |
+| P117 | 7-1 | 겹쳐 보기의 값과 반복 성분 | 고른 값 / Datum 상대값 | Datum 상대값(bar 마다 첫 층들 · 홀짝 따로) — 모양을 겹쳐 보는 창이라 bar 사이의 시작값 차이를 뺌. 반복 성분 = 층마다 모든 bar 의 가운데 값(서버의 반복 성분 대신 — 같은 뜻, 화면에서 바로) | 설계 9.2 | `OverlayView` |
+| P118 | 7-1 | 겹쳐 보기를 여는 곳 | 붙이기 · 떠 있는 창 · 별도 창 | 떠 있는 창만(rc5 창 틀) — 붙이기 · 별도 창은 다음 판(BACKLOG) | 시간 | `RollFpRun` |

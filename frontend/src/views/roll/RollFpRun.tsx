@@ -36,6 +36,8 @@ import { LAYER, NONE_COLOR, PLAYHEAD, WARNING_RED } from '../../lib/palette';
 import { condText, setRtCond, useDiagnosis } from '../../lib/rollTrend';
 import { type AnimSpan, announcePoint, announceSpan, announceValue, onChartChoice, openAnimation } from '../../lib/animLink';
 import { DiagLine } from '../../components/DiagLine';
+import { ChartWindow } from '../../components/ChartWindow';
+import { OverlayView } from './OverlayView';
 import { useUI } from '../../store';
 import { downloadUrl } from '../../lib/download';
 import { PositionLine } from '../../components/PositionLine';
@@ -96,7 +98,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [xMode, setXMode] = useSessionState<'join' | 'time'>('roll', 'fprun.xmode', 'join'); // R14 joined | real time (stops = gaps)
   const [comps, setComps] = useSessionState('roll', 'fprun.comps', false); // R14 the layer components on the same axis
   const [camOn, setCamOn] = useSessionState('roll', 'fprun.camsegs', false); // rc4 each camera's own segments and events
-  const [rowsKind, setRowsKind] = useSessionState<'cams' | 'modes'>('roll', 'fprun.rows', 'cams'); // RC6 4-2 [카메라별 | 모드별]
+  const [rowsKind, setRowsKind] = useSessionState<'cams' | 'modes'>('roll', 'fprun.rows', 'cams');
+  const [overlayOn, setOverlayOn] = useSessionState<boolean>('roll', 'fprun.overlay', false); // RC6 7-1 겹쳐 보기 // RC6 4-2 [카메라별 | 모드별]
   const [partKind, setPartKind] = useSessionState<'all' | 'repeat' | 'flow'>('roll', 'fprun.part', 'all'); // RC6 4-2 [전체 | 반복 | 흐름]
   const [rtShow, setRtShow] = useSessionState<Record<string, boolean>>('roll', 'fprun.rt', { band: true, reset: false, out: true }); // RC6 4-2 the analyzer's rows
   const [sel, setSel] = useState<Sel | null>(null);
@@ -558,7 +561,18 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         </span>
         <button type="button" className="btn sm" data-testid="fprun-anim" title="애니메이션 보기 — 화면의 롤 전체를 새 창에서 재생 (구간은 오른쪽 클릭 메뉴 · 상태 줄의 [재생])"
           onClick={() => openAnimation(animCtx())}>▶ 애니메이션 보기</button>{/* (RC6 5-1: the tool row's end) */}
+        <button type="button" className={`btn sm${overlayOn ? ' on' : ''}`} aria-pressed={overlayOn} data-testid="fprun-overlay" title="겹쳐 보기 — 모든 bar 를 층 축 위에 겹침(반복 성분 · 이상 bar), 떠 있는 창"
+          onClick={() => setOverlayOn(!overlayOn)}>겹쳐 보기</button>
       </ChartTools>
+      {overlayOn && (  // RC6 7-1 겹쳐 보기 (design 9.2) — the shared window frame
+        <ChartWindow id="overlay" title={<b>겹쳐 보기</b>} testid="overlay-window" titleTestid="overlay-window-title" resizeTestid="overlay-window-resize"
+          initial={() => ({ x: Math.max(8, window.innerWidth - 900), y: 100, w: Math.min(880, window.innerWidth - 16), h: Math.min(720, window.innerHeight - 110) })}
+          onClose={() => setOverlayOn(false)}>
+          {({ w, h }) => <div style={{ height: h - 44, overflow: 'auto', padding: '0 6px' }}
+            onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>{/* (a child of the run chart in React: its own drag · wheel handlers must not take these) */}
+            <OverlayView eq={eq} product={product} rolls={rolls} kind={rowsKind} outliers={rtOut} selUid={selUid ?? null} onBar={(u) => onBar?.(u)} W={w - 24} /></div>}
+        </ChartWindow>
+      )}
       {rowsKind === 'modes' ? <div className="row small muted" style={{ gap: 4 }} data-testid="fprun-modes-note">
         {d.series.length ? '모드 8줄 — 네 모서리 카메라의 DX · DY 에서 (µm, 롤 경향 분석기와 같은 모드)' : '모서리 카메라 넷이 없어 모드로 나눌 수 없음 — [카메라별] 로 보세요'}</div>
         : <div className="row small" style={{ gap: 4, flexWrap: 'wrap' }}>
