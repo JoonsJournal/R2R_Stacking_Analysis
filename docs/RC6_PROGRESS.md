@@ -81,3 +81,4 @@
 | 수 16:58 | [push · 수 16:58] bb78dc4 까지 보냄 — 줄인 검사 녹색(ea0653b, e2e 409 통과 · datum.spec 1번 다시 해서 통과) · **CI 녹색**(44262069141). 29dbbf0 ~ bb78dc4 모두 |
 | 수 17:10 | [8-4 · 수 17:10] 릴리스 경로 수동 실행(Run workflow, bb78dc4, 태그 없음) — **모두 녹색**(44263094863: 묶음 둘 --check · Windows offline 스모크 · pytest ubuntu · Windows · DB 2019 · 2022 · release gate, 11분) · 0.4 h / 1.5 h |
 | 수 17:10 | **[단계 8 완료 · RC6_PLAN 단계 0 ~ 8 끝 · 수 17:10]** 보고 docs/rc6_reports/STAGE_8.md — 계획 120 h / 실제 21.1 h. 태그 · 릴리스 · main 병합은 하지 않음. 남은 것: Mac 다시 시동 뒤 DB 를 넣은 전체 검사, 회사 확인(OPERATIONS_CHECK 12절), 사용자의 "릴리스" |
+| 수 19:54 | [다시 시동 전 · 수 19:54] 단계 0~8 끝, push d987801+. 다시 시동 뒤 할 일: 검토 REVIEW_STAGE_7_8 의 R8-1(DB 전체 검사) · R8-2(회사 확인표 보강) |
