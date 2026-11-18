@@ -313,6 +313,8 @@ details.fold > summary { cursor: pointer; list-style: revert; }
 .warn-list { margin: 4px 0 0 16px; padding: 0; color: var(--st-warning); }
 .auto-move { gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; }
 @media (max-width: 1440px) { .topbar #ds { max-width: 240px !important; } }
+/* R8-1: at 1280 the header (with RC6 [창 따라가기] · [창 배치 ▾]) wrapped to two rows and squeezed ④ — a narrower dataset pick keeps it on one row; the list shows full names */
+@media (max-width: 1300px) { .topbar #ds { max-width: 160px !important; } }
 
 /* ④ layer detail: camera table (lib/coords) and grade badge (lib/grade) */
 .cam-wrap { overflow-x: auto; }

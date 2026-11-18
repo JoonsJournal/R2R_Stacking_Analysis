@@ -71,7 +71,7 @@ def day(tmp_path_factory):
 
 
 def _rss_mb() -> float:
-    out = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True).stdout.strip()
+    out = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     return int(out or 0) / 1024
 
 
