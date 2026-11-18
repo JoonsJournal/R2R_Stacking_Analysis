@@ -15,6 +15,7 @@ import { decodePick, type PickGroup, pickGroups, rollHref } from '../lib/pick';
 import { limitsFor, scaleFor } from '../lib/matrixColor';
 import { AnalysisBadges, RangeSelect } from '../components/AnalysisBar';
 import { useAnalysisSync } from '../lib/analysisSettings';
+import { useSessionState } from '../lib/viewState';
 import { useUI } from '../store';
 import { CellLegend, Legend, RollCompare, RollStats, RollSummary } from './roll/Cards';
 import LayerHeatmaps from './roll/LayerHeatmaps';
@@ -54,6 +55,7 @@ const MX_GROUPS: MetricGroup[] = [
 const MX_KEYS = enabledKeys(MX_GROUPS);
 // L1 analysis panel tabs in the order of the plan (the FP run chart first and the default; the Datum trend … later)
 type LowerTab = 'fprun' | 'trend' | 'datum' | 'layers' | 'chain' | 'margin' | 'pooled';
+const SIDE_TABS: [string, string][] = [['fprun', 'FP 연속 차트'], ['trend', '롤 경향'], ['datum', 'Datum 추세'], ['layers', '층 히트맵'], ['chain', '품질 사슬']]; // RC6 7-3 나란히
 const LOWER_TABS: [LowerTab, string][] = [['fprun', 'FP 연속 차트'], ['trend', '롤 경향'], ['datum', 'Datum 추세'], ['layers', '층 히트맵'], ['chain', '품질 사슬'], ['margin', '마진·Grade'], ['pooled', '풀링 추세']];
 const COLS: [ColMode, string][] = [
   ['bar', 'bar 순번 (bar 1 왼쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
@@ -87,6 +89,7 @@ export default function RollView() {
     visit('roll', `③ ${eq}${selected.length ? ` · 롤 ${selected.length}개` : ''}`, `/roll/${encodeURIComponent(eq)}${q.size ? `?${q}` : ''}`);
   }, [eq, selected.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   // L1 analysis panel: the tab in the URL, else the last one seen in this browser, else the first (층 히트맵)
+  const [stack, setStack] = useSessionState<string[]>('roll', 'side.stack', []); // RC6 7-3 나란히 보기
   const tab: LowerTab = LOWER_TABS.some(([k]) => k === sp.get('tab')) ? (sp.get('tab') as LowerTab)
     : (LOWER_TABS.some(([k]) => k === stored('roll.tab')) ? stored('roll.tab') as LowerTab : 'fprun');
   const causeOverlay = sp.get('overlay') !== '0'; // H8 원인 겹치기 (on by default)
@@ -427,6 +430,15 @@ export default function RollView() {
                   <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`tab-${k}`}
                     onClick={() => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k }); }}>{l}</button>
                 ))}
+                <details className="menu-inline" data-testid="side-menu" style={{ marginLeft: 8 }}>{/* RC6 7-3 나란히 보기 (MULTIWINDOW 6): two or three tabs stacked on the common bar axis */}
+                  <summary className="btn sm" data-testid="side-open" title="나란히 보기 — 탭 두세 개를 위아래로 쌓아 봄(가로축이 같아 표시선 하나가 모든 차트를 지남)">나란히{stack.length >= 2 ? ` ${stack.length}` : ''} ▾</summary>
+                  <div className="menu-pop small" style={{ position: 'absolute', zIndex: 30, background: 'var(--panel, #fff)', border: '1px solid var(--border)', padding: 6 }}>
+                    {SIDE_TABS.map(([k, l]) => <label key={k} className="row" style={{ gap: 6 }}><input type="checkbox" data-testid={`side-${k}`} checked={stack.includes(k)}
+                      disabled={!stack.includes(k) && stack.length >= 3} onChange={(e) => setStack(e.target.checked ? [...stack, k] : stack.filter((x) => x !== k))} />{l}</label>)}
+                    <div className="muted">두세 개를 고르면 위아래로 쌓음 · 칸 아래 끝을 끌어 높이 조절</div>
+                    {stack.length > 0 && <button type="button" className="btn sm" data-testid="side-clear" onClick={() => setStack([])}>나란히 끄기</button>}
+                  </div>
+                </details>
                 {['fprun', 'trend', 'datum', 'layers', 'chain'].includes(tab) && <span style={{ marginLeft: 'auto' }}><AxisControls axis={null} /></span>}
                 {CHART_KINDS.includes(tab as ChartKind) && <span className="seg" role="group" aria-label="창 방식" data-testid="chart-place" data-kind={tab}>
                   {(['dock', 'float', 'detach'] as const).map((k) => <button key={k} type="button" className={(chartPlace[tab as ChartKind] ?? 'dock') === k ? 'on' : ''} data-testid={`chart-place-${k}`}
@@ -434,7 +446,16 @@ export default function RollView() {
                 </span>}
               </div>
               <div className="lower-body">{/* RC6 4-6: the tab · the diagnosis drawer beside it */}<div className="lower-main">
-              {tab === 'fprun' ? (fprunPlace === 'dock' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} focus={fpFocus}
+              {stack.length >= 2 ? (
+                <div className="side-stack" data-testid="side-stack" data-tabs={stack.join(',')}>{/* RC6 7-3: the chosen tabs stacked, each pane resizable at its bottom edge */}
+                  {stack.map((k) => (
+                    <div key={k} className="side-pane" data-testid={`side-pane-${k}`} style={{ height: k === 'fprun' ? 520 : 380, resize: 'vertical', overflow: 'auto', borderBottom: '2px solid var(--border, #C8CDD3)', marginBottom: 6 }}>
+                      <div className="row small" style={{ gap: 6, position: 'sticky', top: 0, zIndex: 5, background: 'var(--panel, #fff)' }}><b>{SIDE_TABS.find(([x]) => x === k)?.[1]}</b>
+                        <button type="button" className="btn sm" aria-label="이 칸 빼기" data-testid={`side-close-${k}`} onClick={() => setStack(stack.filter((x) => x !== k))}>✕</button></div>
+                      {k === 'fprun' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} /> : chartOf(k as ChartKind)}
+                    </div>))}
+                </div>
+              ) : tab === 'fprun' ? (fprunPlace === 'dock' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={(u) => setParam({ sel: u })} focus={fpFocus}
                   onToDatum={() => { store('roll.tab', 'datum'); setParam({ tab: 'datum' }); }} />
                 : <div className="empty small row" style={{ gap: 6 }} data-testid="fprun-away">FP 연속 차트: {fprunPlace === 'float' ? '떠 있는 창' : '별도 창'}에서 보는 중
                   <button type="button" className="btn sm" data-testid="fprun-back-dock" onClick={() => setFprunPlace('dock')}>▤ 여기에 붙이기</button>
