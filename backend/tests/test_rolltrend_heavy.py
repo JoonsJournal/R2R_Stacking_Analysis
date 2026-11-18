@@ -100,10 +100,12 @@ def client_heavy(tmp_path_factory):
     from test_decisive import client as fx  # the small file dataset (bars of EQA)
     gen = fx.__wrapped__(tmp_path_factory)
     c, ds = next(gen)
+    from app import store as store_mod
     from app.rolltrend import heavy
     from app.store import store
-    store.select(store.get(ds))
+    token = store_mod._current.set(store.get(ds))  # (this module only — the next modules keep their own dataset)
     yield c, ds, heavy, store
+    store_mod._current.reset(token)
     try:
         next(gen)
     except StopIteration:
@@ -168,3 +170,34 @@ def test_light_part1_is_quick_and_words_the_growth():
     r = light_part1(feat, settings())
     assert time.perf_counter() - t < 0.15
     assert r["enough"] and r["wording"]["kind"] == "edge" and r["wording"]["words"] == ["back_X"]
+
+
+def test_roll_trend_api_and_its_mark(client_heavy):
+    """D16 /equipments/{eq}/roll-trend: per roll the analysis (enough · findings · tests · bars); the same question again
+    with the answer's mark → 304; a bar left out changes the answer; a bad part → 422."""
+    c, ds, heavy, store_ = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll, prod = bars[0]["roll_id"], bars[0]["product"]
+    url = f"/equipments/EQA/roll-trend?rolls={roll}&product={prod}&dataset={ds}"
+    r = c.get(url)
+    assert r.status_code == 200
+    d = r.json()["rolls"][0]
+    assert d["roll"] == roll and "enough" in d and d["bars"]
+    assert c.get(url, headers={"If-None-Match": r.headers["etag"]}).status_code == 304
+    assert c.get(url + f"&exclude={d['bars'][0]['uid']}").headers["etag"] != r.headers["etag"]
+    assert c.get(url + "&part=x").status_code == 422
+
+
+def test_the_tuning_summary_has_no_names(client_heavy):
+    """12.1 [롤 경향 조정 요약]: twelve kinds of aggregate, no equipment / model / roll name; [더 계산] makes more rolls."""
+    import json
+    c, ds, heavy, store_ = client_heavy
+    more = c.post(f"/ops/rolltrend-summary/more?max_new=5&dataset={ds}").json()
+    assert more["made"] >= 0 and more["left"] >= 0
+    s = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
+    assert {"rolls", "growth_um", "jitter_um", "reset", "wording", "cases_top", "outlier_bar_share", "near_threshold", "periodic", "recommend"} <= set(s)
+    txt = json.dumps(s, ensure_ascii=False)
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    for name in {"EQA", bars[0]["product"], str(bars[0]["roll_id"])}:
+        assert f'"{name}"' not in txt
+    assert c.post(f"/ops/rolltrend-summary/more?max_new=0&dataset={ds}").status_code == 422
