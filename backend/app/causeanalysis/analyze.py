@@ -62,7 +62,7 @@ RULES = {
     "M1": ("camera", ["cam_flip"], []),
     "M6": ("camera", ["cam_noise", "noise_all_models"], ["noise_by_model"]),
     "R10": ("roll", ["cam_noise", "noise_by_model"], ["noise_all_models"]),
-    "M7": ("camera", ["cam_step", "step_stays"], ["step_returns"]),
+    "M7": ("camera", ["cam_step", "step_stays", "record_at_step"], ["step_returns"]),
     "M4": ("camera", ["cam_step", "step_returns"], ["step_stays"]),
     "E13": ("equip", ["jig_period"], []),
     "E15": ("equip", ["jig_period"], ["jig_none"]),
@@ -71,14 +71,15 @@ BUNDLE = {"common": "여러 롤", "differs": "여러 롤", "same_shape": "여러
           "stop_grows": "다시 시작", "radius": "롤 위치", "end_only": "롤 위치", "early_only": "롤 위치", "linear": "롤 위치",
           "pull": "가로·세로", "period_fixed": "주기", "period_unwind": "주기", "no_period": "주기", "cam_flip": "카메라",
           "cam_noise": "카메라", "cam_step": "카메라", "noise_all_models": "모델", "noise_by_model": "모델", "jig_period": "받침",
-          "jig_none": "받침", "continues": "롤 경계", "reset_new_roll": "롤 경계", "step_stays": "롤 경계", "step_returns": "롤 경계"}
+          "jig_none": "받침", "continues": "롤 경계", "reset_new_roll": "롤 경계", "step_stays": "롤 경계", "step_returns": "롤 경계", "record_at_step": "기록"}
 SAY = {"common": "모든 롤에서 같은 크기", "differs": "롤마다 크기가 다름", "same_shape": "롤마다 모양이 같음", "stop_again": "정지 뒤 다시 나옴",
        "stop_not_again": "정지 뒤에는 안 나옴", "stop_grows": "정지가 길수록 큼", "radius": "반지름(1/r)을 따름", "end_only": "심 쪽(끝)에서만 벗어남",
        "early_only": "롤 초반에서만 변함", "linear": "롤 처음부터 끝까지 한 방향", "pull": "가로 · 세로가 반대 부호(당김)", "period_fixed": "주기가 롤 내내 같음",
        "period_unwind": "주기가 풀릴수록 짧아짐(풀림 롤 한 바퀴)", "no_period": "주기 없이 한쪽으로", "cam_flip": "한 카메라가 나머지와 반대로 움직임",
        "cam_noise": "한 카메라만 흔들림이 큼", "cam_step": "롤 경계에서 한 카메라의 시작값이 뛰고 유지", "noise_all_models": "모든 모델에서 같은 카메라",
        "noise_by_model": "한 모델에서만", "jig_period": "bar 몇 개마다 되풀이", "jig_none": "bar 번호의 주기 없음",
-       "continues": "다음 롤로 이어짐", "reset_new_roll": "새 롤에서 처음 값으로", "step_stays": "그 뒤 모든 롤에서 유지", "step_returns": "몇 롤 뒤 돌아옴"}
+       "continues": "다음 롤로 이어짐", "reset_new_roll": "새 롤에서 처음 값으로", "step_stays": "그 뒤 모든 롤에서 유지", "step_returns": "몇 롤 뒤 돌아옴",
+       "record_at_step": "그 두 롤 사이에 유지보수 · 카메라 조정 기록이 있음"}
 
 
 def _bars(feat: dict) -> list[dict]:
@@ -491,10 +492,14 @@ def _score(fam: dict, level: int) -> list[dict]:
     return out
 
 
-def verdict_of(cands: list[dict], level: int, cfg: dict) -> dict:
+def verdict_of(cands: list[dict], level: int, cfg: dict, n_rolls: int = 99) -> dict:
+    """n_rolls: the rolls with enough bars — 3 ~ 4 (rolls_compare … rolls_judge − 1) give a tendency only (검토 R6-1:
+    capped at level.cap_trend, "… 쪽으로 기움 — 롤 5개면 판정")."""
     if not cands:
         return {"verdict": "사전에 맞는 후보가 없음", "sides": {}, "other": "90 % 이상"}
-    res = probability(cands, level, prior=cfg["prior"])
+    lv = cfg["level"]
+    trend = level >= 2 and n_rolls < lv["rolls_judge"]
+    res = probability(cands, level, prior=cfg["prior"], cap=lv.get("cap_trend", 0.70) if trend else None)
     for c in cands:
         p = res["p"][c["id"]]
         st = strength(p)
@@ -503,11 +508,11 @@ def verdict_of(cands: list[dict], level: int, cfg: dict) -> dict:
     side, sr = res["side"], res["side_range"]
     v = cfg["verdict"]
     if level <= 1:
-        word = "가를 수 없음 (롤 1개)" if len({c["side"] for c in cands}) > 1 or True else "가를 수 없음"
+        word = "가를 수 없음 (롤 1개)"
     elif side.get("equip", 0) >= v["side"] and sr.get("equip", [0])[0] >= v["side_low"]:
-        word = "설비 쪽 가능성이 높음"
+        word = f"설비 쪽으로 기움 — 롤 {lv['rolls_judge']}개면 판정" if trend else "설비 쪽 가능성이 높음"
     elif side.get("roll", 0) >= v["side"] and sr.get("roll", [0])[0] >= v["side_low"]:
-        word = "롤 쪽 가능성이 높음"
+        word = f"롤 쪽으로 기움 — 롤 {lv['rolls_judge']}개면 판정" if trend else "롤 쪽 가능성이 높음"
     elif side.get("camera", 0) >= v["camera"]:
         word = "측정(카메라)일 가능성 — 실제 변형이 아닐 수 있음"
     elif res["other"] >= v["other"]:
@@ -518,10 +523,15 @@ def verdict_of(cands: list[dict], level: int, cfg: dict) -> dict:
             "other": pct(res["other"]), "undecided": pct(res["undecided"]) if res["undecided"] >= 0.05 else None}
 
 
-def analyze(rolls: list[dict], s: dict, cfg: dict | None = None) -> dict:
-    """rolls: [{roll, model, feat, analysis, layers?}] (time order) → {level, families [...], found, none, unexplained}."""
+def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[dict] | None = None, n_history: int = 0) -> dict:
+    """rolls: [{roll, model, feat, analysis, layers?}] (time order) → {level, families [...], found, none, unexplained}.
+    records: the equipment record table (D8), n_history: the roll history lines given (D7 · D14) — RC6 검토 R6-2 · R6-5:
+    a record between the two rolls of a camera's step supports M7; either raises the evidence level to 4 (정지 · 이력)."""
     cfg = cfg or settings()
     level = _level(rolls, cfg)
+    if level >= 2 and (records or n_history):
+        level = 4
+    n_ok = sum(1 for r in rolls if r["analysis"].get("enough"))  # (the rolls a verdict stands on — 5 for one, 3 ~ 4 a tendency)
     fams = []
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
@@ -531,8 +541,13 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None) -> dict:
             except Exception:  # noqa: BLE001 — one tab's measurement failing never stops the others
                 f = None
             if f:
+                if f["key"] == "cam_step" and records:  # (the step's two rolls: a maintenance or camera record between their starts)
+                    at = f["tests"]["step"]["at_roll"]
+                    t = [(_bars(r["feat"])[0].get("t0") or "") if _bars(r["feat"]) else "" for r in rolls]
+                    if 0 < at < len(t) and t[at - 1] and t[at] and any(x.get("kind") in ("maintenance", "camera") and t[at - 1] <= str(x.get("at", "")) <= t[at] for x in records):
+                        f["facts"]["record_at_step"] = True
                 cands = _score(f, level)
-                f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg))
+                f.update(title=FAM[f["key"]][0], candidates=cands, **verdict_of(cands, level, cfg, n_ok))
                 fams.append(f)
     flip = next((f for f in fams if f["key"] == "cam_flip"), None)
     if flip:  # (6.4 the camera first: one camera moving against the others makes the other phenomena of its axis — they wait)
@@ -559,7 +574,7 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None) -> dict:
         bm = bar_modes(r["feat"], bars)
         return {"E": {m: round(float(np.nanmedian(v)), 3) for m, v in bm["E"].items()}, "D0": {m: round(float(np.nanmedian(v[:3])), 3) for m, v in bm["D"].items()},
                 "jitter": round(float(np.nanmedian(_arr(bars, "sigma"))), 3), "t0": bars[0].get("t0")}
-    return {"level": level, "rolls": [{"roll": r["roll"], "model": r.get("model"), "n_bars": len(_bars(r["feat"])), "enough": bool(r["analysis"].get("enough")), **summary(r)} for r in rolls],
+    return {"level": level, "n_ok": n_ok, "trend": level >= 2 and n_ok < cfg["level"]["rolls_judge"], "rolls": [{"roll": r["roll"], "model": r.get("model"), "n_bars": len(_bars(r["feat"])), "enough": bool(r["analysis"].get("enough")), **summary(r)} for r in rolls],
             "families": fams, "camera": camera(), "found": found, "none": not fams and not something, "unexplained": not fams and something,
             "verdict": fams[0]["verdict"] if fams else ("찾은 것 없음" if not something else "사전에 맞는 후보가 없음")}
 

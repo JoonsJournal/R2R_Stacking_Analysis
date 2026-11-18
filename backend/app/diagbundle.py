@@ -102,8 +102,24 @@ def _datasets() -> list[dict]:
     for d, size in _dataset_files():
         out.append({"id": hashlib.sha1(str(d.get("id")).encode()).hexdigest()[:8], "format": d.get("format"), "source": d.get("source", "file"),
                     "storage": d.get("storage"), "n_bars": d.get("n_bars"), "size_mb": round((size or 0) / 2**20, 1),
-                    "schema_version": d.get("schema_version"), "files": len(d.get("files", []))})
+                    "schema_version": d.get("schema_version"), "files": len(d.get("files", [])), "hand_tables": _hand_counts(d.get("id"))})
     return out
+
+
+def _hand_counts(ds_id) -> dict:
+    """RC6 검토 R6-2: the tables written by hand in ⑤ [자료] — how many lines only, never what they say."""
+    from .store import store  # noqa: PLC0415
+    try:
+        p = store.registry.path(ds_id)
+    except Exception:  # noqa: BLE001
+        return {}
+    def n(name: str) -> int:
+        try:
+            v = json.loads((p / name).read_text(encoding="utf-8"))
+            return len(v)
+        except (OSError, ValueError):
+            return 0
+    return {"roll_history": n("roll_history.json"), "equip_records": n("equip_records.json"), "cause_cases": n("cause_cases.json")}
 
 
 def _names() -> list[str]:

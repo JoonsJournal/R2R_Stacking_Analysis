@@ -15,13 +15,13 @@ CAP = {1: 0.60, 2: 0.80, 3: 0.90}
 SCORE = {1: (-4, 2), 2: (-4, 4), 3: (-4, 4)}
 
 
-def _p(cands: list[dict], prior: dict[str, float], level: int) -> dict:
+def _p(cands: list[dict], prior: dict[str, float], level: int, cap_: float | None = None) -> dict:
     sides = {c["side"] for c in cands}
     n = {s: sum(1 for c in cands if c["side"] == s) for s in sides}
     w = {c["id"]: prior[c["side"]] / n[c["side"]] * 2.0 ** c["score"] for c in cands}
     tot = sum(w.values()) + prior["other"]
     p = {k: v / tot for k, v in w.items()}
-    cap = CAP[min(level, 3)]
+    cap = min(CAP[min(level, 3)], cap_) if cap_ is not None else CAP[min(level, 3)]  # (cap_: RC6 검토 R6-1 — 3 ~ 4 rolls a tendency only)
     undecided = 0.0
     for k in p:  # a candidate over the cap
         if p[k] > cap:
@@ -44,19 +44,19 @@ def clip(score: float, level: int) -> float:
     return max(lo, min(hi, score))
 
 
-def probability(cands: list[dict], level: int, prior: dict[str, float] | None = None) -> dict:
+def probability(cands: list[dict], level: int, prior: dict[str, float] | None = None, cap: float | None = None) -> dict:
     """cands: [{id, side ('roll' | 'equip' | 'camera'), score, bundles {name: points}}] (score = the clipped sum of the
     bundles). → {p {id}, side {side}, other, undecided, range {id: [lo, hi]}, side_range, leans {id: bundle}}."""
     prior = prior or PRIOR
-    base = _p(cands, prior, level)
+    base = _p(cands, prior, level, cap)
     tries = []
     for b in sorted({b for c in cands for b in c.get("bundles", {})}):  # each bundle left out once
         cc = [{**c, "score": clip(c["score"] - c.get("bundles", {}).get(b, 0), level)} for c in cands]
-        tries.append((b, _p(cc, prior, level)))
+        tries.append((b, _p(cc, prior, level, cap)))
     for r, e in ((2, 1), (1, 2)):  # the priors roll : equipment at 2 : 1 and 1 : 2
         tot = prior["roll"] + prior["equip"]
         pr = {**prior, "roll": tot * r / (r + e), "equip": tot * e / (r + e)}
-        tries.append((f"prior {r}:{e}", _p(cands, pr, level)))
+        tries.append((f"prior {r}:{e}", _p(cands, pr, level, cap)))
     rng, leans = {}, {}
     for c in cands:
         vals = [base["p"][c["id"]]] + [t["p"][c["id"]] for _, t in tries]

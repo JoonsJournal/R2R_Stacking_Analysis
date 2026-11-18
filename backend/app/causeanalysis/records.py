@@ -11,7 +11,7 @@ import uuid
 
 from ..store import store
 
-KINDS = ("stop", "maintenance", "camera", "other")
+KINDS = ("stop", "maintenance", "camera", "consumable", "other")  # (consumable: 소모품 교체 — 검토 R6-2)
 WOUND = ("", "outer_first", "outer_last")  # (the outside of the roll is where printing started · ended)
 HIST_FIELDS = {"made": str, "stored_days": float, "print_lot": str, "wound": str, "core_mm": float, "outer_mm": float, "memo": str}
 
@@ -97,7 +97,7 @@ def records(eq: str) -> list[dict]:
 def add_record(eq: str, item: dict) -> dict:
     kind = item.get("kind")
     if kind not in KINDS:
-        raise ValueError("종류는 정지 사유 · 유지보수 · 카메라 조정 · 기타")
+        raise ValueError("종류는 긴 정지 · 유지보수 · 카메라 조정 · 소모품 교체 · 기타")
     at = str(item.get("at") or "")
     if len(at) < 10:
         raise ValueError("날짜(YYYY-MM-DD) 또는 날짜와 시각이 필요함")

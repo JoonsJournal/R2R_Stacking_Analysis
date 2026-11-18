@@ -18,7 +18,7 @@ export function DiagPanel({ diag, onTab, onBar }: { diag: Diagnosis | null; onTa
   const sides = (['roll', 'equip', 'camera'] as const).filter((s) => diag.sides[s]);
   const shown = (c: DiagCand) => c.strength === '강함' || c.strength === '보통';
   // the letter for the equipment · material people: names, never hypothesis numbers; a place not there yet left out (검토 R4-1 · R4-2)
-  const reqText = () => [`[롤 경향 진단 — 더 필요한 자료] ${diag.equip_id} · ${diag.rolls.length}롤`, ...diag.requests.map((r, i) => `${i + 1}. ${r.what} — ${r.why}${r.ready ? ` (넣는 곳: ${r.where})` : ''}`)].join('\n');
+  const reqText = () => [`[롤 경향 진단 — 더 필요한 자료] ${diag.equip_id} · ${diag.rolls.length}롤`, ...diag.requests.filter((r) => !r.received).map((r, i) => `${i + 1}. ${r.what} — ${r.why}${r.ready ? ` (넣는 곳: ${r.where})` : ''}`)].join('\n'); // (받은 것은 요청서에서 뺌)
   return (
     <aside className="diag-panel" data-testid="diag-panel" data-level={diag.level}>
       <div className="row" style={{ gap: 6 }}><b>진단</b><span className="muted small">근거 수준 {'●'.repeat(diag.level)}{'○'.repeat(5 - diag.level)}</span>
@@ -57,7 +57,7 @@ export function DiagPanel({ diag, onTab, onBar }: { diag: Diagnosis | null; onTa
           <ul>{diag.factors.filter((f) => f.excluded).map((f) => <li key={f.id}>{f.id} {Lko(`hyp_${f.id}`)} — {f.against.join(' · ') || '점수가 낮음'}</li>)}</ul></details>}</section>
       <section data-testid="diag-requests"><h4>⑥ 더 필요한 자료</h4>
         <ol>{diag.requests.map((r) => (
-          <li key={r.id} data-testid="diag-req" data-id={r.id} title={r.pairs.map((p) => p.join(' ↔ ')).join(' · ')}><b>{r.what}</b> — {r.why} <span className="muted">· 넣는 곳: {r.where}{r.ready ? '' : ' (준비 중)'}</span></li>))}</ol>
+          <li key={r.id} data-testid="diag-req" data-id={r.id} title={r.pairs.map((p) => p.join(' ↔ ')).join(' · ')}><b>{r.what}</b> — {r.why} {r.received ? <span className="chip ok" data-testid="diag-req-got">받음 — 결과에 반영</span> : <span className="muted">· 넣는 곳: {r.where}{r.ready ? '' : ' (준비 중)'}</span>}</li>))}</ol>
         {diag.requests.length > 0 && <button type="button" className="btn sm" data-testid="diag-copy" onClick={() => { void navigator.clipboard?.writeText(reqText()).then(() => setCopied(true), () => setCopied(false)); }}>
           {copied ? '복사함' : '요청서 복사'}</button>}</section>
       <section data-testid="diag-trust"><h4>⑦ 믿을 만한 정도</h4>

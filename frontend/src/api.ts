@@ -498,8 +498,8 @@ export type CauseFamily = { key: string; title: string; mode?: string; per_roll:
 export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
 export type CauseCamera = { channels: string[]; relation: (number | null)[][] | null; noise: (number | null)[] | null; start_offset: (number | null)[][] };
 export type RollHistory = { made?: string; stored_days?: number; print_lot?: string; wound?: '' | 'outer_first' | 'outer_last'; core_mm?: number; outer_mm?: number; memo?: string };
-export type EquipRecord = { id: string; eq: string; at: string; kind: 'stop' | 'maintenance' | 'camera' | 'other'; memo: string };
-export type Cause = { equip_id: string; level: number; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string;
+export type EquipRecord = { id: string; eq: string; at: string; kind: 'stop' | 'maintenance' | 'camera' | 'consumable' | 'other'; memo: string };
+export type Cause = { equip_id: string; level: number; n_ok?: number; trend?: boolean; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string;
   records?: EquipRecord[]; roll_dims?: { core_mm: number; outer_mm: number; n: number } | null };
 export type CauseCase = { eq: string; family: string; candidate: string; answer: '맞음' | '아님' | '모름'; memo: string; rolls: string[]; at: string };
 /** RC6 5-1 · D31 every layer at once (GET /equipments/{eq}/fp-layers): values [layer][camera][x, y] µm, three kinds. */
@@ -515,7 +515,7 @@ export type Diagnosis = {
   evidence: DiagEvidence[]; found: string[]; candidates: DiagCand[]; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
   other: string; undecided: string | null; verdict: string;
   factors: { id: string; quantity: string | null; match: string[]; against: string[]; unknown: string[]; strength: string; excluded: boolean }[];
-  requests: { id: string; what: string; ease: number; where: string; link: string | null; ready: boolean; why: string; pairs: string[][] }[]; // (ready: the place exists now — 검토 R4-2)
+  requests: { id: string; what: string; ease: number; where: string; link: string | null; ready: boolean; received?: boolean; why: string; pairs: string[][] }[]; // (ready: the place exists now — 검토 R4-2)
   trust: { rolls: number; bars: number; used: number; limits: string[] };
 };
 

@@ -3,7 +3,7 @@
 no scene whose verdict calls the wrong side "가능성이 높음"; the expected first candidate first or second ≥ 90 %; one roll
 never over 60 %; the estimated probabilities not too large (per 25 %-bucket, the share right ≥ the bucket's floor); each
 test T4 T5 T12 T13 T14 T15 T16 T17 as expected or "판정 불가" ≥ 90 %.
-Run: uv run python tests/cause_validate.py <seeds> <size µm> [out.json]"""
+Run: uv run python tests/cause_validate.py <seeds> <size µm> [out.json | -] [rolls (3: 검토 R6-1)]"""
 from __future__ import annotations
 
 import json
@@ -19,7 +19,8 @@ import rolltrend_synth as sy  # noqa: E402
 TARGET = {"X1": "settle", "X2": "settle", "X3": "settle", "X4": "settle", "X5": "sway", "X6": "sway", "X7": "radius", "X8": "radius",
           "X9": "cam_flip", "X10": "cam_noise", "X11": "cam_noise", "X12": "cam_step", "X13": "jig"}
 SIDE = {"equipment": "equip", "roll": "roll", "camera": "camera"}
-HIGH = {"설비 쪽 가능성이 높음": "equip", "롤 쪽 가능성이 높음": "roll", "측정(카메라)일 가능성 — 실제 변형이 아닐 수 있음": "camera"}
+HIGH = {"설비 쪽 가능성이 높음": "equip", "롤 쪽 가능성이 높음": "roll", "측정(카메라)일 가능성 — 실제 변형이 아닐 수 있음": "camera",
+        "설비 쪽으로 기움 — 롤 5개면 판정": "equip", "롤 쪽으로 기움 — 롤 5개면 판정": "roll"}  # (검토 R6-1: a tendency counts as a claim too)
 TESTMAP = {"T4": {"again": "again", "not_again": "not_again"}, "T5": {"same": "same", "differs": "differs"}, "T13": {"same": "same"},
            "T14": {"grows": "grows"}, "T12": {"fixed": "fixed", "unwind": "unwind"}, "T17": {"radius": "radius"}, "shape": {"end": "end_only"}}
 
@@ -29,10 +30,10 @@ def one(job):
     from app.rolltrend.cases import analyse
     from app.rolltrend.settings import settings
     warnings.simplefilter("ignore")
-    sid, seed, size = job
+    sid, seed, size, nr = job
     S = settings()
     C = {**csettings(), "roll_dims": {"core_mm": 1.0, "outer_mm": 3.0}}  # (the scenes' roll: core ÷ outside = 1/3 — D14 given)
-    rolls = sy.scene_rolls(sid, size=size, seed=seed, n_rolls=1 if sid == "X4" else None)
+    rolls = sy.scene_rolls(sid, size=size, seed=seed, n_rolls=1 if sid == "X4" else nr)
     rr = [{"roll": f["roll"], "model": f["model"], "feat": f, "analysis": analyse(f, S), "layers": [b["layers"] for b in f["bars"]]} for f in rolls]
     a = analyze(rr, S, C)
     fam = next((f for f in a["families"] if f["key"] == TARGET.get(sid)), None)
@@ -106,8 +107,8 @@ def report(res: list[dict]) -> str:
     return "\n".join(out)
 
 
-def main(seeds: int, size: float, out: str | None) -> None:
-    jobs = [(sid, s, size) for sid in rc.SCENES for s in range(seeds)]
+def main(seeds: int, size: float, out: str | None, n_rolls: int | None = None) -> None:
+    jobs = [(sid, s, size, n_rolls) for sid in rc.SCENES for s in range(seeds)]
     p = Pool(8)
     try:  # (end the workers normally — terminate() kills them before they release their named semaphores: macOS leaks them, RC6 N2-2)
         res = p.map(one, jobs, chunksize=2)
@@ -123,4 +124,4 @@ def main(seeds: int, size: float, out: str | None) -> None:
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]), float(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else None)
+    main(int(sys.argv[1]), float(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != "-" else None, int(sys.argv[4]) if len(sys.argv) > 4 else None)

@@ -69,3 +69,41 @@ def test_no_by_product_says_high_on_another_side(sid):
     if sid == "X9":
         rel = a["camera"]["relation"]
         assert rel[2][0] <= -0.6 and all(abs(rel[c][0] - 1) < 0.3 for c in (0, 1, 3))
+
+
+def _rolls(sid: str, n_rolls: int | None = None):
+    warnings.simplefilter("ignore")
+    rolls = sy.scene_rolls(sid, size=10, seed=0, n_rolls=n_rolls)
+    return [{"roll": f["roll"], "model": f["model"], "feat": f, "analysis": analyse(f, S), "layers": [b["layers"] for b in f["bars"]]} for f in rolls], rolls
+
+
+def test_three_rolls_give_a_tendency_only():
+    """검토 R6-1: 3 rolls (rolls_compare … rolls_judge − 1) — "… 쪽으로 기움 — 롤 5개면 판정", nothing over 70 %."""
+    rr, _ = _rolls("X1", n_rolls=3)
+    a = analyze(rr, S, C)
+    f = fam(a, "settle")
+    assert a["trend"] and f["verdict"] == "설비 쪽으로 기움 — 롤 5개면 판정", f["verdict"]
+    assert all(c["p"] <= 0.70 + 1e-9 for c in f["candidates"]) and f["sides"]["equip"]["p"] <= 0.70 + 1e-9
+    assert fam(run("X1"), "settle")["verdict"] == "설비 쪽 가능성이 높음"  # (6 rolls: a verdict)
+
+
+def test_roll_sizes_let_t17_be_judged():
+    """검토 R6-2: without the rolls' sizes (D14) T17 cannot be judged; with them X7 follows the radius."""
+    rr, _ = _rolls("X7")
+    no = analyze(rr, S, {k: v for k, v in C.items() if k != "roll_dims"})
+    assert fam(no, "radius")["tests"]["T17"] is None and "D14" in fam(no, "radius")["needs"]
+    assert fam(analyze(rr, S, C), "radius")["tests"]["T17"] == "radius"
+
+
+def test_a_record_between_the_step_rolls_supports_m7_and_raises_the_level():
+    """검토 R6-2 · R6-5: X12 (FP2's start jumps between rolls 3 and 4) — a camera record between those rolls' starts is one more
+    bundle for M7; any record makes the evidence level 4."""
+    rr, raw = _rolls("X12")
+    base = analyze(rr, S, C)
+    at = fam(base, "cam_step")["tests"]["step"]["at_roll"]
+    t0, t1 = raw[at - 1]["bars"][0]["t0"], raw[at]["bars"][0]["t0"]
+    rec = [{"eq": "E", "at": t0[:11] + "23:59:00" if t0[:10] < t1[:10] else t0, "kind": "camera", "memo": ""}]
+    with_rec = analyze(rr, S, C, records=rec)
+    m7 = lambda a: next(c for c in fam(a, "cam_step")["candidates"] if c["id"] == "M7")  # noqa: E731
+    assert with_rec["level"] == 4 and base["level"] == 2
+    assert "기록" in m7(with_rec)["bundles"] and m7(with_rec)["p"] >= m7(base)["p"]

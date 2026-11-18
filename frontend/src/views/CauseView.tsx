@@ -57,7 +57,7 @@ export default function CauseView() {
   return (
     <Shell>
     <div className="cause-view" data-testid="cause" data-level={d?.level ?? ''} style={{ padding: 12 }}>
-      <TargetLine eq={eq} rolls={rolls} all={allRolls} level={d?.level ?? null} cond={exclude.length ? `분석 조건: bar ${exclude.length}개 뺌` : '조건: 모든 bar'}
+      <TargetLine eq={eq} rolls={rolls} all={allRolls} level={d?.level ?? null} trend={d?.trend ? d.n_ok ?? null : null} cond={exclude.length ? `분석 조건: bar ${exclude.length}개 뺌` : '조건: 모든 bar'}
         onRolls={setRollList} onOpenRoll={() => nav(`/roll/${encodeURIComponent(eq)}?rolls=${encodeURIComponent(rolls.join(','))}`)} />
       {!d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중… (롤마다 처음 한 번 1 ~ 3초)" /> : (
         <div className="cause-body" style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 220px) 1fr', gap: 12, marginTop: 8 }}>
@@ -70,7 +70,7 @@ export default function CauseView() {
           </aside>
           <main style={{ minWidth: 0 }}>
             {fam ? <Verdict f={fam} level={d.level} /> : <div className="small muted">찾은 것이 없어 판정하지 않음</div>}
-            {fam && <Candidates f={fam} onPick={setStair} picked={stair?.id ?? null} cases={cases?.cases ?? []} />}
+            {fam && <Candidates f={fam} onPick={setStair} picked={stair?.id ?? null} cases={cases?.cases ?? []} level={d.level} />}
             {stair && fam && <Staircase c={stair} f={fam} level={d.level} onClose={() => setStair(null)} eq={eq} rolls={rolls} cases={cases?.cases ?? []} onCase={() => setCasesTick((t) => t + 1)} />}
             <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
               {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
@@ -83,7 +83,7 @@ export default function CauseView() {
   );
 }
 
-function TargetLine({ eq, rolls, all, level, cond, onRolls, onOpenRoll }: { eq: string; rolls: string[]; all: { roll: string; product: string; n: number; t: string }[]; level: number | null;
+function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll }: { eq: string; rolls: string[]; all: { roll: string; product: string; n: number; t: string }[]; level: number | null; trend: number | null;
   cond: string; onRolls: (r: string[]) => void; onOpenRoll: () => void }) {
   const [open, setOpen] = useState(false);
   const recent = (n: number) => all.slice(-n).map((r) => r.roll);
@@ -96,6 +96,7 @@ function TargetLine({ eq, rolls, all, level, cond, onRolls, onOpenRoll }: { eq: 
       <span className="chip">{cond}</span>
       <span className="chip" data-testid="cause-level" title="근거 수준: 1 롤 1개 · 2 같은 설비의 롤 3개 이상 · 3 다른 모델 · 설비 · 로트 · 4 정지 · 이력 · 5 바깥 기록">
         근거 수준 {'●'.repeat(level ?? 0)}{'○'.repeat(5 - (level ?? 0))}</span>
+      {trend != null && <span className="chip warn" data-testid="cause-trend" title="롤 3 ~ 4개: 쪽과 후보를 70 % 까지만 — 판정은 같은 설비의 롤 5개부터">롤 {trend}개: 경향만</span>}
       <span style={{ marginLeft: 'auto' }} />
       <button type="button" className="btn sm" data-testid="cause-open-roll" onClick={onOpenRoll}>롤 보기에서 열기</button>
       {open && <div className="cause-roll-list" data-testid="cause-roll-list" style={{ flexBasis: '100%', maxHeight: 180, overflow: 'auto', border: '1px solid var(--border)', padding: 4 }}>
@@ -130,7 +131,7 @@ function Verdict({ f, level }: { f: CauseFamily; level: number }) {
   );
 }
 
-function Candidates({ f, onPick, picked, cases }: { f: CauseFamily; onPick: (c: CauseCand) => void; picked: string | null; cases: CauseCase[] }) {
+function Candidates({ f, onPick, picked, cases, level }: { f: CauseFamily; onPick: (c: CauseCand) => void; picked: string | null; cases: CauseCase[]; level: number }) {
   const [tree, setTree] = useState(false);
   const last = (id: string) => [...cases].reverse().find((x) => x.candidate === id && x.family === f.key);
   const col = (sides: ('equip' | 'roll' | 'camera')[], title: string) => (
@@ -140,7 +141,8 @@ function Candidates({ f, onPick, picked, cases }: { f: CauseFamily; onPick: (c: 
         <button key={c.id} type="button" className={`cause-cand${picked === c.id ? ' on' : ''}`} data-testid="cause-cand" data-id={c.id} onClick={() => onPick(c)}>
           <div className="row" style={{ gap: 6 }}><b>{c.id}</b> {Lko(`hyp_${c.id}`)}{c.side === 'camera' && <span className="chip">카메라</span>}
             {last(c.id) && <span className="chip" data-testid="cause-cand-case" title={last(c.id)!.memo}>확인함: {last(c.id)!.answer}</span>}
-            <span style={{ marginLeft: 'auto', ['--w' as string]: `${Math.round(c.p * 100)}%`, background: `linear-gradient(90deg, ${SIDE_COLOR[c.side]} ${Math.round(c.p * 100)}%, transparent ${Math.round(c.p * 100)}%)` }} className="diag-bar" /><span>{c.pct}</span></div>
+            {level <= 1 ? <span style={{ marginLeft: 'auto' }} className="muted" data-testid="cause-cand-strength">{c.strength} · 근거 {c.support.length}{c.oppose.length ? ` · 반대 ${c.oppose.length}` : ''}</span>  /* (검토 R6-4: one roll — a candidate's % only shows the prior's shape) */
+              : <><span style={{ marginLeft: 'auto', ['--w' as string]: `${Math.round(c.p * 100)}%`, background: `linear-gradient(90deg, ${SIDE_COLOR[c.side]} ${Math.round(c.p * 100)}%, transparent ${Math.round(c.p * 100)}%)` }} className="diag-bar" /><span>{c.pct}</span></>}</div>
           <div className="small">{c.support.map((x) => <span key={x} className="ok">✔ {x} </span>)}{c.oppose.map((x) => <span key={x} className="bad">✘ {x} </span>)}
             {c.unknown.map((x) => <span key={x} className="muted">? {x} </span>)}</div>
         </button>))}
@@ -191,7 +193,7 @@ function Staircase({ c, f, level, onClose, eq, rolls, cases, onCase }: { c: Caus
       <ol className="small">
         <li>출발: {SIDE[c.side]} 사전 몫 {Math.round(PRIOR[c.side] * 100)} % ÷ 후보 {n} = 무게 {fmt(w0, 3)}</li>
         {steps.map(([b, p]) => { w *= 2 ** p; return <li key={b} data-testid="cause-stair-step">{b}: {p > 0 ? `+${p} → × ${2 ** p}` : `${p} → ÷ ${2 ** -p}`} = 무게 {fmt(w, 3)}</li>; })}
-        <li>점수 {c.score}{level <= 1 ? ' (근거 수준 1: −4 ~ +2 로 막음)' : ' (−4 ~ +4 로 막음)'} → 모든 무게의 합으로 나누어 <b>{c.pct}</b> (범위 {c.range[0]} ~ {c.range[1]}){c.lean ? ` · 근거 하나에 크게 기댐(${c.lean})` : ''}</li>
+        <li>점수 {c.score}{level <= 1 ? ' (근거 수준 1: −4 ~ +2 로 막음)' : ' (−4 ~ +4 로 막음)'} → 모든 무게의 합으로 나누어 {level <= 1 ? <b>{c.strength}</b> : <><b>{c.pct}</b> (범위 {c.range[0]} ~ {c.range[1]})</>}{c.lean ? ` · 근거 하나에 크게 기댐(${c.lean})` : ''}</li>
       </ol>
       {c.check && <div className="small">더 확인할 것: {c.check}</div>}
       <div className="row small" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }} data-testid="cause-case">
@@ -312,7 +314,7 @@ function TabBody({ tab, d, cases, others, onData }: { tab: string; d: Cause; cas
       : <div className="small muted">아직 없음 — 후보를 눌러 근거 풀이에서 [맞음 · 아님 · 모름]</div>}</div>);
 }
 
-const KIND: Record<EquipRecord['kind'], string> = { stop: '정지 사유', maintenance: '유지보수', camera: '카메라 조정', other: '기타' };
+const KIND: Record<EquipRecord['kind'], string> = { stop: '긴 정지 (사유)', maintenance: '유지보수', camera: '카메라 조정', consumable: '소모품 교체', other: '기타' };
 
 /** 7-5' D7 · D14 the roll history table: one line a chosen roll, written by hand (the sizes reach T17). */
 function RollHistoryTable({ eq, rolls, dims, onSaved }: { eq: string; rolls: string[]; dims: { core_mm: number; outer_mm: number; n: number } | null; onSaved: () => void }) {

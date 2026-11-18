@@ -1026,7 +1026,8 @@ def roll_diagnosis(request: Request, eq: str, rolls: str, product: str | None = 
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     prod = _product(eq, product)
     ex = frozenset(x for x in exclude.split(",") if x)
-    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|{digest()}|diag|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    from .causeanalysis import records as rec
+    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|{digest()}|diag|{rec.digest()}|{request.url.query}".encode()).hexdigest()[:20] + '"'
     head = {"ETag": tag, "Cache-Control": "no-cache"}
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
@@ -1035,6 +1036,8 @@ def roll_diagnosis(request: Request, eq: str, rolls: str, product: str | None = 
         an = [_rt_one(eq, prod, r, ex, None) for r in rl]
         return diagnose.diagnose(eq, prod, an, [heavy.features(eq, prod, r) for r in rl], settings())
     out = store.memo(("roll-diagnosis", eq, prod, tuple(rl), ex, store.key, digest()), make)
+    got = {"D7": any(rec.history(eq, rl).values()), "D8": bool(rec.records(eq)), "D14": rec.roll_dims(eq, rl) is not None}  # (검토 R6-2: "받음 — 결과에 반영")
+    out = {**out, "requests": [{**r, "received": bool(got.get(r["id"]))} for r in out.get("requests", [])]}
     return Response(json.dumps({"equip_id": eq, "product": prod, "rolls": rl, **out}, separators=(",", ":"), default=_json_default),
                     media_type="application/json", headers=head)
 
@@ -1083,7 +1086,8 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
             layers = [{"layer": b["layer"], "odd": b["odd"], "v": np.asarray(b["actual"], dtype=float)[:, idx, :] if len(idx) == 4 else np.asarray(b["actual"], dtype=float)}
                       for b in lay["bars"] if b["uid"] not in ex]
             out.append({"roll": r, "model": prod, "feat": f, "analysis": a, "layers": layers})
-        return {**cause.analyze(out, settings(), cfg), "records": rec.records(eq), "roll_dims": dims}
+        hist = rec.history(eq, rl)
+        return {**cause.analyze(out, settings(), cfg, records=rec.records(eq), n_history=sum(1 for v in hist.values() if v)), "records": rec.records(eq), "roll_dims": dims}
     res = store.memo(("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True), rec.digest()), make)
     return Response(json.dumps({"equip_id": eq, **res}, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
 

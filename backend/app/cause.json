@@ -4,7 +4,7 @@
   "cap": {"level1": 0.60, "level2": 0.80, "level3": 0.90},
   "verdict": {"side": 0.70, "side_low": 0.50, "camera": 0.50, "other": 0.40},
   "range": {"warn_width": 0.30},
-  "level": {"rolls_compare": 3, "rolls_judge": 5},
+  "level": {"rolls_compare": 3, "rolls_judge": 5, "cap_trend": 0.70},
   "shape": {"match_same": 0.8, "match_diff": 0.4, "min_r2": 0.5},
   "share": {"same_cv": 0.25, "differs_cv": 0.45, "_doc": "T5 (롤마다의 크기): 퍼짐 ÷ 공통이 0.25 이하 = 같음, 0.45 이상 = 다름. 크기의 몫(5.7)은 보이기만"},
   "stop": {"min_minutes": 10, "min_count": 3, "again": 0.30, "not_again": 0.15},
