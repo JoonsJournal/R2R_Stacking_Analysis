@@ -147,6 +147,20 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   useEffect(() => { if (useUI.getState().animState === 'paused' && heldZ.current !== undefined) heldZ.current = zoom; }, [zoom]); // (a zoom made by hand while paused is kept by ⏹ — the flow moves it only while playing)
   const playRef = useRef<{ t: number; u: number; v: number } | null>(null);
   const cwRef = useRef(1);
+  // RC6 8-2: following the line redraws the chart every frame — on a slow computer (this window's frames over 22 ms for
+  // half a second, CPU 4× measured 110 ~ 135 ms) it turns pages instead until the playback stops (latched: no flip-flop)
+  const slow = useRef({ ema: 0, since: 0, latched: false });
+  useEffect(() => {
+    if (animState !== 'playing') { if (animState === 'stopped') slow.current = { ema: 0, since: 0, latched: false }; return; }
+    let raf = 0, last = 0;
+    const tick = (t: number) => {
+      const sl = slow.current;
+      if (last) { sl.ema = sl.ema ? 0.85 * sl.ema + 0.15 * (t - last) : t - last; if (sl.ema > 22) { if (!sl.since) sl.since = t; else if (t - sl.since > 500) sl.latched = true; } else sl.since = 0; }
+      last = t; raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [animState]);
   useEffect(() => { if (animState === 'stopped') { setPlayWin(null); playRef.current = null; } }, [animState]);
   useEffect(() => {
     if (animState === 'playing' && heldV.current == null) { heldV.current = { ...vref.current }; fitSpanRef.current?.(x0, x1); heldZ.current = useUI.getState().rollZoom; }
@@ -163,7 +177,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const w = z[1] - z[0], n = axis.bars.length, now = performance.now(), prev = playRef.current;
     const v = prev && now > prev.t ? 0.8 * prev.v + 0.2 * (Math.abs(u - prev.u) / ((now - prev.t) / 1000)) : 0; // bars a second, smoothed
     playRef.current = { t: now, u, v };
-    if (v > 2 * w) {  // too fast to follow by eye: turn a page when the line leaves the view
+    if (v > 2 * w || slow.current.latched) {  // too fast to follow by eye, or a slow computer: turn a page when the line leaves the view
       if (k >= z[0] && k + 1 <= z[1] + 1e-9) return;
       const a = Math.max(0, Math.min(n - w, k));
       useUI.getState().set({ rollZoom: [a, a + w] });
