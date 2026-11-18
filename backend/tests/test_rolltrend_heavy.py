@@ -277,3 +277,28 @@ def test_cause_cases_of_other_equipments_are_the_similar_ones(client_heavy):
     c.post(f"/equipments/EQB/cause/cases?dataset={ds}", json={"family": "settle", "candidate": "E14", "answer": "아님", "memo": "다른 설비"})
     got = c.get(f"/equipments/EQA/cause/cases?dataset={ds}").json()
     assert any(x["eq"] == "EQB" for x in got["others"]) and all(x["eq"] == "EQA" for x in got["cases"])
+
+
+def test_roll_history_and_equipment_records(client_heavy):
+    """RC6 7-5' D7 · D14 · D8: the roll history table (a wrong value is 422, the sizes reach the cause step's T17) and the
+    equipment record table (added, listed in time order, deleted) — per dataset, by hand."""
+    c, ds, heavy, store_ = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll = bars[0]["roll_id"]
+    u = f"/equipments/EQA/roll-history/{roll}?dataset={ds}"
+    assert c.put(u, json={"wound": "sideways"}).status_code == 422
+    assert c.put(u, json={"core_mm": 300, "outer_mm": 200}).status_code == 422
+    r = c.put(u, json={"made": "2026-10-01", "stored_days": 30, "wound": "outer_first", "core_mm": 152.4, "outer_mm": 450})
+    assert r.status_code == 200 and r.json()["row"]["core_mm"] == 152.4
+    assert c.get(f"/equipments/EQA/roll-history?rolls={roll}&dataset={ds}").json()["history"][roll]["outer_mm"] == 450
+    d = c.get(f"/equipments/EQA/cause?rolls={roll}&dataset={ds}").json()
+    assert d["roll_dims"]["core_mm"] == 152.4
+    rr = f"/equipments/EQA/equip-records?dataset={ds}"
+    assert c.post(rr, json={"at": "2026-11-05T09:00", "kind": "wizard"}).status_code == 422
+    a = c.post(rr, json={"at": "2026-11-05T09:00", "kind": "camera", "memo": "FP2 조정"}).json()
+    c.post(rr, json={"at": "2026-11-04", "kind": "maintenance"})
+    got = c.get(rr).json()["records"]
+    assert [x["kind"] for x in got] == ["maintenance", "camera"]
+    assert c.get(f"/equipments/EQA/cause?rolls={roll}&dataset={ds}").json()["records"][-1]["memo"] == "FP2 조정"
+    assert c.delete(f"/equipments/EQA/equip-records/{a['id']}?dataset={ds}").status_code == 200
+    assert len(c.get(rr).json()["records"]) == 1

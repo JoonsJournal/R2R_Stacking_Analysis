@@ -1055,8 +1055,12 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls to compare)")
     ex = frozenset(x for x in exclude.split(",") if x)
+    from .causeanalysis import records as rec
     cfg = cause.settings()
-    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|{digest()}|cause|{json.dumps(cfg, sort_keys=True)}|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    dims = rec.roll_dims(eq, rl)
+    if dims:  # (D14 written in the roll history table: T17 can be judged)
+        cfg = {**cfg, "roll_dims": {"core_mm": dims["core_mm"], "outer_mm": dims["outer_mm"]}}
+    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|{digest()}|cause|{json.dumps(cfg, sort_keys=True)}|{rec.digest()}|{request.url.query}".encode()).hexdigest()[:20] + '"'
     head = {"ETag": tag, "Cache-Control": "no-cache"}
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
@@ -1079,9 +1083,51 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
             layers = [{"layer": b["layer"], "odd": b["odd"], "v": np.asarray(b["actual"], dtype=float)[:, idx, :] if len(idx) == 4 else np.asarray(b["actual"], dtype=float)}
                       for b in lay["bars"] if b["uid"] not in ex]
             out.append({"roll": r, "model": prod, "feat": f, "analysis": a, "layers": layers})
-        return cause.analyze(out, settings(), cfg)
-    res = store.memo(("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True)), make)
+        return {**cause.analyze(out, settings(), cfg), "records": rec.records(eq), "roll_dims": dims}
+    res = store.memo(("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True), rec.digest()), make)
     return Response(json.dumps({"equip_id": eq, **res}, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
+
+
+@data.get("/equipments/{eq}/roll-history")
+def roll_history_get(eq: str, rolls: str = ""):
+    """RC6 7-5' D7 · D14 the roll history table (by hand, per dataset)."""
+    from .causeanalysis import records
+    rl = [r for r in rolls.split(",") if r]
+    return {"equip_id": eq, "history": records.history(eq, rl or None)}
+
+
+@data.put("/equipments/{eq}/roll-history/{roll}")
+def roll_history_put(eq: str, roll: str, row: dict):
+    """RC6 7-5' one roll's history: made · stored_days · print_lot · wound (outer_first | outer_last) · core_mm · outer_mm · memo."""
+    from .causeanalysis import records
+    try:
+        return {"roll": roll, "row": records.set_history(eq, roll, row)}
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@data.get("/equipments/{eq}/equip-records")
+def equip_records_get(eq: str):
+    """RC6 7-5' D8 the equipment record table: stop reasons, maintenance, camera adjustments (by hand)."""
+    from .causeanalysis import records
+    return {"equip_id": eq, "records": records.records(eq)}
+
+
+@data.post("/equipments/{eq}/equip-records")
+def equip_records_add(eq: str, item: dict):
+    from .causeanalysis import records
+    try:
+        return records.add_record(eq, item)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@data.delete("/equipments/{eq}/equip-records/{rid}")
+def equip_records_delete(eq: str, rid: str):
+    from .causeanalysis import records
+    if not records.delete_record(eq, rid):
+        raise HTTPException(404, "no such record")
+    return {"deleted": rid}
 
 
 @data.get("/equipments/{eq}/cause/cases")

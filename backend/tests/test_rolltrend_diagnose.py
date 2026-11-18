@@ -98,7 +98,7 @@ def test_requests_name_hypotheses_and_hold_no_work_in_progress():
     for r in d["requests"]:
         assert not re.search(r"\b[REM][0-9]+\b", r["why"]), r["why"]
         assert "단계" not in r["where"] and "ready" in r
-    assert any(not r["ready"] for r in d["requests"]) or all(r["link"] in ("rolls", "settings") for r in d["requests"])
+    assert any(not r["ready"] for r in d["requests"]) or all(r["link"] in ("rolls", "settings", "data") for r in d["requests"])  # (7-5': the data tables are there)
 
 
 def test_ruled_out_nearby_factors_with_their_reason():

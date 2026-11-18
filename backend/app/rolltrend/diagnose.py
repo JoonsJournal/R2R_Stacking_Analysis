@@ -25,12 +25,12 @@ DATA = {
     "D10": ("온도 · 습도 기록 (시각, 값)", 3, "기록 올리기", None),
     "D11": ("받침 · 지그 번호 (bar 마다)", 2, "DB 에 있으면 읽음", None),
     "D12": ("기준 시편을 되풀이해 잰 값", 3, "따로 롤처럼 넣음", None),
-    "D13": ("설비의 정렬 방식 (언제 재는가, 무엇에 맞추는가)", 1, "설비 설정", "settings"),
+    "D13": ("설비의 정렬 방식 (언제 재는가, 무엇에 맞추는가)", 1, "설비 설정", None),  # (7-5': no such setting yet — not ready)
     "D14": ("롤 치수: 심의 지름, 바깥 지름", 1, "롤 이력 표 또는 모델 설정", "data"),
 }
 NEAR = {"B12": {"B4", "B2"}, "C8": {"B4", "B2"}, "A3": {"A6", "A5"}, "A6": {"A3", "A5"}, "A5": {"A3", "A6"}, "A17": {"A1", "A3"},
         "B5": {"B1"}, "B6": {"B5"}, "B3": {"B7", "B9"}, "A10": {"A9", "D6"}}  # (검토 R4-5: the cases a found one is easily taken for)
-READY = {"rolls", "settings"}  # (the places that exist now; the others show "(준비 중)" on the screen and stay out of the letter — 검토 R4-2)
+READY = {"rolls", "settings", "data"}  # (RC6 7-5': + the roll history · equipment record tables — the places that exist now; the others show "(준비 중)" on the screen and stay out of the letter — 검토 R4-2)
 
 
 def _hname(h: str) -> str:

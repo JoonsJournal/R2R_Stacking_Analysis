@@ -5,7 +5,7 @@
 // Reads top to bottom: which side → which candidate → why → what more. Takes ③'s choice (sidebar) or the address.
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily } from '../api';
+import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory } from '../api';
 import { LoadState } from '../components/LoadState';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
@@ -43,7 +43,8 @@ export default function CauseView() {
   }, [list]);
   const [trend] = useAsync(() => (eq && rolls.length ? api.rollTrend(eq, { rolls }) : Promise.resolve(null)), [eq, rolls.join(',')]);
   const exclude = useMemo(() => excludeOf(trend, cond), [trend, cond]);
-  const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.cause(eq, { rolls, exclude }) : Promise.resolve(null)), [eq, rolls.join(','), exclude.join(',')]);
+  const [rev, setRev] = useState(0); // (7-5': a table written in [자료] — read the result again)
+  const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.cause(eq, { rolls, exclude }) : Promise.resolve(null)), [eq, rolls.join(','), exclude.join(','), rev]);
   const [casesTick, setCasesTick] = useState(0);
   const [cases] = useAsync(() => (eq ? api.causeCases(eq) : Promise.resolve(null)), [eq, casesTick]);
   const [famKey, setFamKey] = useState<string | null>(sp.get('focus'));
@@ -74,7 +75,7 @@ export default function CauseView() {
             <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
               {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
             </div>
-            <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}><TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} /></section>
+            <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}><TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} /></section>
           </main>
         </div>)}
     </div>
@@ -209,7 +210,7 @@ function tabMark(d: Cause, k: string): string {
   return k in m ? (m[k] ? ' ✔' : ' –') : '';
 }
 
-function TabBody({ tab, d, cases, others }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[] }) {
+function TabBody({ tab, d, cases, others, onData }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[]; onData: () => void }) {
   const fam = (k: string) => d.families.find((x) => x.key === k);
   const head = (what: string) => <div className="small muted" style={{ marginBottom: 6 }}>{what}</div>;
   if (tab === 'eq_roll') {
@@ -260,7 +261,11 @@ function TabBody({ tab, d, cases, others }: { tab: string; d: Cause; cases: Caus
     return (<div data-testid="cause-timeline">{head('가르는 것: 언제부터인가 · 무엇을 한 뒤인가 — 롤 하나가 점 하나 (날짜 순)')}
       <table className="diag-table small"><thead><tr><th>롤</th><th>시작</th><th>시작값 이동 MD</th><th>자라는 양 이동 MD</th><th>흔들림</th></tr></thead>
         <tbody>{d.rolls.map((r) => <tr key={r.roll}><td>{r.roll}</td><td>{(r.t0 ?? '').slice(0, 16)}</td><td>{r.D0?.Tx != null ? fmt(r.D0.Tx, 2) : '—'}</td><td>{r.E?.Tx != null ? fmt(r.E.Tx, 2) : '—'}</td><td>{r.jitter != null ? fmt(r.jitter, 2) : '—'}</td></tr>)}</tbody></table>
-      <div className="small muted">유지보수 · 카메라 조정 날짜는 설비 기록 표(준비 중)를 넣으면 세로선으로 겹침</div></div>);
+      <div className="panel-title small" style={{ marginTop: 8 }}>설비 기록 (D8 — [자료] 에서 넣음)</div>
+      {(d.records ?? []).length ? <ul className="small" data-testid="cause-timeline-records">{(d.records ?? []).map((r) => {
+        const next = d.rolls.find((x) => (x.t0 ?? '') >= r.at);
+        return <li key={r.id}><b>{r.at.replace('T', ' ')}</b> · {KIND[r.kind]}{r.memo ? ` — ${r.memo}` : ''} <span className="muted">{next ? `(롤 ${next.roll} 앞)` : '(고른 롤 뒤)'}</span></li>; })}</ul>
+        : <div className="small muted">설비 기록이 없음 — [자료] 의 설비 기록 표에 정지 사유 · 유지보수 · 카메라 조정 날짜를 넣으면 여기에 롤과 함께</div>}</div>);
   }
   if (tab === 'restart') {
     const g = fam('settle');
@@ -289,13 +294,78 @@ function TabBody({ tab, d, cases, others }: { tab: string; d: Cause; cases: Caus
   return (<div data-testid="cause-data">{head('더 필요한 자료 — 넣으면 다시 계산')}
     <ul className="small">
       {d.level < 2 && <li>같은 설비의 다른 롤 3개 이상 — 공통인가 롤마다인가 (롤 고르기)</li>}
-      {d.families.some((g) => g.needs?.includes('D14')) && <li>롤 치수: 심 · 바깥 지름 — 반지름(1/r)을 따르는가 (T17) <span className="muted">· 넣는 곳: 롤 이력 표 (준비 중)</span></li>}
-      <li>정지의 사유, 유지보수 · 카메라 조정 날짜 <span className="muted">· 넣는 곳: 설비 기록 표 (준비 중)</span></li>
-      <li>층당 이송 길이, 롤러 둘레 — 사행의 주기를 부품과 견줌 <span className="muted">· 넣는 곳: physics 설정</span></li>
+      {d.families.some((g) => g.needs?.includes('D14')) && <li>롤 치수: 심 · 바깥 지름 — 반지름(1/r)을 따르는가 (T17) <span className="muted">· 넣는 곳: 아래 롤 이력 표</span></li>}
+      <li>정지의 사유, 유지보수 · 카메라 조정 날짜 <span className="muted">· 넣는 곳: 아래 설비 기록 표</span></li>
     </ul>
+    <RollHistoryTable eq={d.equip_id} rolls={d.rolls.map((r) => r.roll)} dims={d.roll_dims ?? null} onSaved={onData} />
+    <EquipRecordTable eq={d.equip_id} onSaved={onData} />
+    <div className="panel-title small" style={{ marginTop: 8 }}>설정에 넣는 것</div>
+    <table className="diag-table small" data-testid="cause-settings-places"><tbody>
+      <tr><td>D4 마크 간격 a · b</td><td>카메라 자리 — <code>data/meta/pattern_nominal/모델.json</code></td></tr>
+      <tr><td>D4 층 두께</td><td><code>config/rolltrend_overrides.json</code> 의 <code>physics.layer_thickness_um</code></td></tr>
+      <tr><td>D5 필름 두께 · 탄성률 · 열 · 흡습 팽창 계수</td><td>같은 곳의 <code>physics.film_thickness_um · film_modulus_gpa · cte_ppm_per_c · che_ppm_per_rh</code></td></tr>
+      <tr><td>D6 층당 이송 길이 · 롤러 둘레</td><td>같은 곳의 <code>physics.feed_mm_per_layer · roller_circumference_mm</code></td></tr>
+      <tr><td>D13 설비의 정렬 방식(S1 ~ S10)</td><td className="muted">넣는 곳 없음 — 다음 판(설비 담당에게 물을 것)</td></tr>
+    </tbody></table>
     <div className="panel-title small" style={{ marginTop: 8 }}>확정 사례 — 이 설비</div>
     {cases.length ? <ul className="small" data-testid="cause-cases">{cases.map((x) => <li key={x.at + x.candidate + x.memo}>{localTime(x.at)} · {Lko(`hyp_${x.candidate}`)} · <b>{x.answer}</b>{x.memo ? ` — ${x.memo}` : ''}</li>)}</ul>
       : <div className="small muted">아직 없음 — 후보를 눌러 근거 풀이에서 [맞음 · 아님 · 모름]</div>}</div>);
+}
+
+const KIND: Record<EquipRecord['kind'], string> = { stop: '정지 사유', maintenance: '유지보수', camera: '카메라 조정', other: '기타' };
+
+/** 7-5' D7 · D14 the roll history table: one line a chosen roll, written by hand (the sizes reach T17). */
+function RollHistoryTable({ eq, rolls, dims, onSaved }: { eq: string; rolls: string[]; dims: { core_mm: number; outer_mm: number; n: number } | null; onSaved: () => void }) {
+  const [h, , , reload] = useAsync(() => api.rollHistory(eq, rolls), [eq, rolls.join(',')]);
+  const [edit, setEdit] = useState<Record<string, RollHistory>>({});
+  const [msg, setMsg] = useState<string | null>(null);
+  const row = (r: string): RollHistory => ({ ...(h?.history[r] ?? {}), ...(edit[r] ?? {}) });
+  const set = (r: string, k: keyof RollHistory, v: string) => setEdit((e) => ({ ...e, [r]: { ...(e[r] ?? {}), [k]: v } as RollHistory }));
+  const save = async () => {
+    try {
+      for (const r of Object.keys(edit)) await api.rollHistorySet(eq, r, row(r));
+      setEdit({}); setMsg('저장함 — 다시 계산'); forgetCached('/roll-history'); reload(); onSaved();
+    } catch (e) { setMsg(`저장 못 함: ${(e as Error).message.split(' — ').slice(-1)[0]}`); }
+  };
+  const cell = (r: string, k: keyof RollHistory, w: number, ph = '') => (
+    <td><input className="input sm" style={{ width: w }} placeholder={ph} value={String(row(r)[k] ?? '')} data-testid={`rh-${k}`} onChange={(e) => set(r, k, e.target.value)} /></td>);
+  return (
+    <div data-testid="cause-roll-history" style={{ marginTop: 8 }}>
+      <div className="panel-title small">롤 이력 표 (D7 · D14 — 롤마다 손으로) {dims && <span className="chip" data-testid="rh-dims">반지름 시험(T17)에 씀: 심 {dims.core_mm} · 바깥 {dims.outer_mm} mm (롤 {dims.n}개)</span>}</div>
+      <table className="diag-table small"><thead><tr><th>롤</th><th>제조일</th><th>보관(일)</th><th>인쇄 로트</th><th>감긴 방향</th><th>심 지름 mm</th><th>바깥 지름 mm</th><th>메모</th></tr></thead>
+        <tbody>{rolls.map((r) => (<tr key={r}><td>{r}</td>{cell(r, 'made', 96, 'YYYY-MM-DD')}{cell(r, 'stored_days', 56)}{cell(r, 'print_lot', 80)}
+          <td><select className="select sm" value={row(r).wound ?? ''} data-testid="rh-wound" onChange={(e) => set(r, 'wound', e.target.value)}>
+            <option value="">—</option><option value="outer_first">바깥 = 인쇄의 시작</option><option value="outer_last">바깥 = 인쇄의 끝</option></select></td>
+          {cell(r, 'core_mm', 64)}{cell(r, 'outer_mm', 64)}{cell(r, 'memo', 140)}</tr>))}</tbody></table>
+      <div className="row" style={{ gap: 6, marginTop: 4 }}><button type="button" className="btn sm" data-testid="rh-save" disabled={!Object.keys(edit).length} onClick={() => { void save(); }}>저장</button>
+        {msg && <span className="small" data-testid="rh-msg">{msg}</span>}</div>
+    </div>);
+}
+
+/** 7-5' D8 the equipment record table: stop reasons, maintenance, camera adjustments — added, listed, deleted. */
+function EquipRecordTable({ eq, onSaved }: { eq: string; onSaved: () => void }) {
+  const [list, , , reload] = useAsync(() => api.equipRecords(eq), [eq]);
+  const [at, setAt] = useState(''), [kind, setKind] = useState<EquipRecord['kind']>('maintenance'), [memo, setMemo] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const done = () => { forgetCached('/equip-records'); reload(); onSaved(); };
+  const add = async () => {
+    try { await api.equipRecordAdd(eq, { at, kind, memo }); setAt(''); setMemo(''); setMsg(null); done(); } catch (e) { setMsg(`넣지 못 함: ${(e as Error).message.split(' — ').slice(-1)[0]}`); }
+  };
+  return (
+    <div data-testid="cause-equip-records" style={{ marginTop: 8 }}>
+      <div className="panel-title small">설비 기록 표 (D8 — 설비 {eq})</div>
+      <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <input type="datetime-local" className="input sm" value={at} data-testid="er-at" onChange={(e) => setAt(e.target.value)} />
+        <select className="select sm" value={kind} data-testid="er-kind" onChange={(e) => setKind(e.target.value as EquipRecord['kind'])}>
+          {(Object.keys(KIND) as EquipRecord['kind'][]).map((k) => <option key={k} value={k}>{KIND[k]}</option>)}</select>
+        <input className="input sm" style={{ width: 240 }} placeholder="메모 (무엇을 했나 · 왜 멈췄나)" value={memo} data-testid="er-memo" onChange={(e) => setMemo(e.target.value)} />
+        <button type="button" className="btn sm" data-testid="er-add" disabled={at.length < 10} onClick={() => { void add(); }}>넣기</button>
+        {msg && <span className="warn-txt">{msg}</span>}
+      </div>
+      {list?.records.length ? <ul className="small" data-testid="er-list">{list.records.map((r) => (
+        <li key={r.id}>{r.at.replace('T', ' ')} · <b>{KIND[r.kind]}</b>{r.memo ? ` — ${r.memo}` : ''} <button type="button" className="btn sm" aria-label="지우기" data-testid="er-del"
+          onClick={() => { void api.equipRecordDelete(eq, r.id).then(done); }}>✕</button></li>))}</ul> : <div className="small muted">아직 없음</div>}
+    </div>);
 }
 
 function Overlay({ curves }: { curves: number[][] }) {

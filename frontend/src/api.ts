@@ -497,7 +497,10 @@ export type CauseFamily = { key: string; title: string; mode?: string; per_roll:
   other: string; undecided: string | null; curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[] };
 export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
 export type CauseCamera = { channels: string[]; relation: (number | null)[][] | null; noise: (number | null)[] | null; start_offset: (number | null)[][] };
-export type Cause = { equip_id: string; level: number; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string };
+export type RollHistory = { made?: string; stored_days?: number; print_lot?: string; wound?: '' | 'outer_first' | 'outer_last'; core_mm?: number; outer_mm?: number; memo?: string };
+export type EquipRecord = { id: string; eq: string; at: string; kind: 'stop' | 'maintenance' | 'camera' | 'other'; memo: string };
+export type Cause = { equip_id: string; level: number; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string;
+  records?: EquipRecord[]; roll_dims?: { core_mm: number; outer_mm: number; n: number } | null };
 export type CauseCase = { eq: string; family: string; candidate: string; answer: '맞음' | '아님' | '모름'; memo: string; rolls: string[]; at: string };
 /** RC6 5-1 · D31 every layer at once (GET /equipments/{eq}/fp-layers): values [layer][camera][x, y] µm, three kinds. */
 export type FpLayersBar = { uid: string; label: string; roll: string; ng: boolean; t0: string | null; t1: string | null; layer: number[]; odd: boolean[];
@@ -690,6 +693,9 @@ export function cancelAll() {
 
 let datasetsFlight: Promise<DatasetInfo[]> | null = null;
 
+/** Drop the kept answers whose address holds `part` (after an edit the next read asks the server again). */
+export function forgetCached(part: string) { for (const k of [...cache.keys()]) if (k.includes(part)) cache.delete(k); }
+
 export function clearCache() {
   cache.clear();
   datasetsFlight = null;
@@ -761,6 +767,11 @@ export const api = {
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   cause: (eq: string, p: { rolls: string[]; exclude?: string[] }) =>
     get<Cause>(`/equipments/${encodeURIComponent(eq)}/cause${q({ rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`),
+  rollHistory: (eq: string, rolls: string[]) => get<{ equip_id: string; history: Record<string, RollHistory> }>(`/equipments/${encodeURIComponent(eq)}/roll-history${q({ rolls: rolls.join(',') })}`),
+  rollHistorySet: (eq: string, roll: string, row: RollHistory) => send<{ roll: string; row: RollHistory }>('PUT', withDataset(`/equipments/${encodeURIComponent(eq)}/roll-history/${encodeURIComponent(roll)}`), row),
+  equipRecords: (eq: string) => get<{ equip_id: string; records: EquipRecord[] }>(`/equipments/${encodeURIComponent(eq)}/equip-records${q({})}`),
+  equipRecordAdd: (eq: string, r: { at: string; kind: EquipRecord['kind']; memo: string }) => send<EquipRecord>('POST', withDataset(`/equipments/${encodeURIComponent(eq)}/equip-records`), r),
+  equipRecordDelete: (eq: string, id: string) => send<{ deleted: string }>('DELETE', withDataset(`/equipments/${encodeURIComponent(eq)}/equip-records/${encodeURIComponent(id)}`)),
   causeCases: (eq: string) => get<{ equip_id: string; cases: CauseCase[]; others?: CauseCase[] }>(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`),
   causeCaseAdd: (eq: string, c: Omit<CauseCase, 'eq' | 'at'>) => {
     const path = withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases`);
