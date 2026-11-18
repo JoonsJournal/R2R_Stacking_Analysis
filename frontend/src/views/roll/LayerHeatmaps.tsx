@@ -272,7 +272,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
           {['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'].map((m) => <option key={m} value={m}>{Lko(`rtmode_${m}`)}</option>)}</select>}
         {colour === 'cam' && <select className="select sm" data-testid="lh-cam" value={subKey} onChange={(e) => setSub(e.target.value)}>
           {cams.flatMap((n) => [`${n}x`, `${n}y`]).map((k) => <option key={k} value={k}>{k.replace(/([xy])$/, (m) => ` ${m.toUpperCase()}`)}</option>)}</select>}
-        {pattern && <span className="chip" data-testid="lh-pattern" title="보이는 칸의 흩어짐을 나눔: 층마다의 평균(가로 띠 — 같은 층 번호에서 되풀이) · bar 마다의 평균(세로 줄 — bar 의 시작값) · 나머지">
+        {pattern && <span className="chip" data-testid="lh-pattern" title="보이는 칸 값의 분산을 나눔: 층마다의 평균(가로 띠 — 같은 층 번호에서 되풀이) · bar 마다의 평균(세로 줄 — bar 의 시작값) · 나머지">
           가로 띠 {pattern[0]} % · 세로 줄 {pattern[1]} % · 나머지 {pattern[2]} %</span>}
         <ParitySelect />
         {!q && <RangeSelect id="lhr" autoNote="p2–p98, 선택 롤 전체" fixedNote={`${c.kind === 'diverging' ? '±' : '0…'}${c.max} ${c.unit}`} />}
