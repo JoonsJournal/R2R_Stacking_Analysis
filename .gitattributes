@@ -1,0 +1,3 @@
+# Windows batch files need CRLF; store them as-is (also inside GitHub ZIP downloads)
+*.bat -text
+*.sh text eol=lf

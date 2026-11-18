@@ -1,0 +1,19 @@
+# SQL Server source (log.BarsData, docs/PLAN_v2_db.md 2.4–2.7): not read from files — rows are
+# turned into one RawFile per (roll instance, BAR_NO) by barshape.dbsource.normalize.
+name: mssql_barsdata_v1
+description: "SQL Server log.BarsData (DB 조회)"
+source: db
+columns:
+  layer: [LAYER_NO]
+  grade: [GRADE]
+  time: [Time]
+  channels:
+    FP1: [[FP1_DX], [FP1_DY]]
+    FP2: [[FP2_DX], [FP2_DY]]
+    FP3: [[FP3_DX], [FP3_DY]]
+    FP4: [[FP4_DX], [FP4_DY]]
+    FP5: [[FP5_DX], [FP5_DY]]
+    FP6: [[FP6_DX], [FP6_DY]]
+restart_policy: last_valid   # LAYER_NO going back to ≤ the previous layer inside one BAR_NO = restart
+min_segment_layers: 20
+nominal_fallback: default

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>원인 탐색</title>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F5FBF}a:hover{color:#174A97}
+</style>
+</helmet>
+<div style="font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1C1F24; background: #F4F5F7; min-height: 960px; display: flex; flex-direction: column; font-size: 13px">
+
+  <header style="height: 56px; background: #FFFFFF; border-bottom: 1px solid #D9DCE1; display: flex; align-items: center; gap: 16px; padding: 0 20px; flex-wrap: wrap">
+    <div style="font-weight: 700; font-size: 15px">R2R Bar Shape Analyzer</div>
+    <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0">
+      <label for="target" style="color: #5B6470">대상</label>
+      <select id="target" style="height: 32px; border: 1px solid #D9DCE1; border-radius: 6px; padding: 0 8px; background: #FFFFFF"><option>EQ03 › R240118C › Bar #44 (경사+호리병, BSI 4.6)</option></select>
+    </div>
+    <span style="background: #EEF0F3; color: #5B6470; border-radius: 999px; padding: 4px 10px">데모 데이터</span>
+    <button type="button" style="height: 32px; border: 1px solid #D9DCE1; border-radius: 6px; background: #FFFFFF; padding: 0 12px">가설 저장</button>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="분석 단계" style="width: 220px; background: #FFFFFF; border-right: 1px solid #D9DCE1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px">
+      <div style="color: #5B6470; font-size: 11px; padding: 4px 8px">분석 단계</div>
+      <a href="Main.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">1</span>데이터 로드</a>
+      <a href="Main.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">2</span>Bar 보기 (3D)</a>
+      <a href="Roll.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">3</span>롤 보기</a>
+      <a href="Compare.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">4</span>설비 비교</a>
+      <a href="Cause.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; background: #E8EFFB; color: #174A97; font-weight: 700; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #1F5FBF; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">5</span>원인 탐색</a>
+      <a href="Monitor.dc.html" style="display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 6px; color: #1C1F24; text-decoration: none"><span style="width: 24px; height: 24px; border-radius: 999px; background: #EEF0F3; display: inline-flex; align-items: center; justify-content: center; font-size: 11px">6</span>모니터링</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+
+      <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+        <div style="grid-column: span 2; background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+            <span style="font-weight: 700">지수와 설비 파라미터를 같은 시간축에</span>
+            <span style="color: #5B6470; font-size: 11px">세로 점선 = 층 타임스탬프 · 드래그로 구간 확대 · 지연(lag) 슬라이더</span>
+            <label for="lag" style="margin-left: auto; color: #5B6470">lag</label>
+            <input id="lag" type="range" min="0" max="60" value="12" style="width: 120px">
+            <span style="color: #5B6470">12 s</span>
+          </div>
+          <svg viewBox="0 0 720 300" style="width: 100%; height: auto" role="img" aria-label="세 개의 시간축 정렬 트랙: Tilt 누적 오차, 장력 구간2 로드셀, 챔버 온도. 장력이 떨어지는 시점 뒤에 Tilt가 증가">
+            <g font-family="system-ui" font-size="9" fill="#5B6470">
+              <text x="4" y="40">t_x 누적</text><text x="4" y="52">(µm)</text>
+              <text x="4" y="140">장력 Z2</text><text x="4" y="152">(N)</text>
+              <text x="4" y="240">챔버</text><text x="4" y="252">온도(°C)</text>
+            </g>
+            <line x1="70" y1="80" x2="710" y2="80" stroke="#D9DCE1"></line>
+            <line x1="70" y1="180" x2="710" y2="180" stroke="#D9DCE1"></line>
+            <line x1="70" y1="280" x2="710" y2="280" stroke="#D9DCE1"></line>
+            <polyline points="70,72 140,70 210,69 280,66 350,60 420,48 490,38 560,30 630,24 710,18" fill="none" stroke="#C25E00" stroke-width="2"></polyline>
+            <polyline points="70,120 140,121 210,119 280,122 320,124 340,150 360,158 420,156 490,160 560,158 630,162 710,160" fill="none" stroke="#1F5FBF" stroke-width="2"></polyline>
+            <line x1="70" y1="150" x2="710" y2="150" stroke="#1F5FBF" stroke-dasharray="3 3" opacity="0.5"></line>
+            <text x="74" y="147" font-size="9" fill="#1F5FBF" font-family="system-ui">설정 12.0 N</text>
+            <polyline points="70,230 140,229 210,228 280,226 350,224 420,221 490,218 560,215 630,212 710,210" fill="none" stroke="#6B7280" stroke-width="2"></polyline>
+            <line x1="340" y1="10" x2="340" y2="285" stroke="#B91C1C" stroke-dasharray="4 3"></line>
+            <text x="344" y="100" font-size="9" fill="#B91C1C" font-family="system-ui">장력 −2.4 N 급락 (층 212)</text>
+            <g stroke="#9AA3AE" stroke-dasharray="1 4"><line x1="140" y1="10" x2="140" y2="285"></line><line x1="210" y1="10" x2="210" y2="285"></line><line x1="280" y1="10" x2="280" y2="285"></line><line x1="420" y1="10" x2="420" y2="285"></line><line x1="490" y1="10" x2="490" y2="285"></line><line x1="560" y1="10" x2="560" y2="285"></line><line x1="630" y1="10" x2="630" y2="285"></line></g>
+            <text x="70" y="296" font-size="9" fill="#5B6470" font-family="system-ui">08:12:00</text><text x="660" y="296" font-size="9" fill="#5B6470" font-family="system-ui">08:19:30</text>
+          </svg>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px">
+            <span style="border: 1px solid #D9DCE1; border-radius: 999px; padding: 3px 10px; font-size: 11px; background: #E8EFFB">장력 Z2 ✓</span>
+            <span style="border: 1px solid #D9DCE1; border-radius: 999px; padding: 3px 10px; font-size: 11px; background: #E8EFFB">챔버 온도 ✓</span>
+            <span style="border: 1px solid #D9DCE1; border-radius: 999px; padding: 3px 10px; font-size: 11px">장력 Z1</span>
+            <span style="border: 1px solid #D9DCE1; border-radius: 999px; padding: 3px 10px; font-size: 11px">댄서 위치</span>
+            <span style="border: 1px solid #D9DCE1; border-radius: 999px; padding: 3px 10px; font-size: 11px">인덱스 모터 잔차</span>
+            <span style="border: 1px solid #D9DCE1; border-radius: 999px; padding: 3px 10px; font-size: 11px">테이블 서보 잔차</span>
+            <span style="border: 1px solid #D9DCE1; border-radius: 999px; padding: 3px 10px; font-size: 11px">금형 온도</span>
+            <span style="border: 1px solid #D9DCE1; border-radius: 999px; padding: 3px 10px; font-size: 11px">습도</span>
+            <span style="border: 1px solid #D9DCE1; border-radius: 999px; padding: 3px 10px; font-size: 11px; color: #5B6470">+ 트랙 추가</span>
+          </div>
+        </div>
+
+        <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-weight: 700">이 bar의 Tilt에 기여한 변수 (SHAP)</span>
+          <span style="color: #5B6470; font-size: 11px">GBDT 회귀 · 설명력 R² 0.71</span>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 11px">
+            <div style="display: flex; align-items: center; gap: 6px"><span style="width: 96px; color: #5B6470">장력 Z2 평균</span><div style="flex: 1 1 auto; height: 12px; background: #EEF0F3; border-radius: 6px"><div style="width: 78%; height: 12px; background: #C25E00; border-radius: 6px"></div></div><span style="width: 36px; text-align: right">+4.9</span></div>
+            <div style="display: flex; align-items: center; gap: 6px"><span style="width: 96px; color: #5B6470">남은 롤 반경</span><div style="flex: 1 1 auto; height: 12px; background: #EEF0F3; border-radius: 6px"><div style="width: 52%; height: 12px; background: #C25E00; border-radius: 6px"></div></div><span style="width: 36px; text-align: right">+3.2</span></div>
+            <div style="display: flex; align-items: center; gap: 6px"><span style="width: 96px; color: #5B6470">챔버 온도</span><div style="flex: 1 1 auto; height: 12px; background: #EEF0F3; border-radius: 6px"><div style="width: 30%; height: 12px; background: #C25E00; border-radius: 6px"></div></div><span style="width: 36px; text-align: right">+1.8</span></div>
+            <div style="display: flex; align-items: center; gap: 6px"><span style="width: 96px; color: #5B6470">settle 시간</span><div style="flex: 1 1 auto; height: 12px; background: #EEF0F3; border-radius: 6px"><div style="width: 14%; height: 12px; background: #9AA3AE; border-radius: 6px"></div></div><span style="width: 36px; text-align: right">+0.9</span></div>
+            <div style="display: flex; align-items: center; gap: 6px"><span style="width: 96px; color: #5B6470">금형 온도</span><div style="flex: 1 1 auto; height: 12px; background: #EEF0F3; border-radius: 6px"><div style="width: 10%; height: 12px; background: #1F5FBF; border-radius: 6px"></div></div><span style="width: 36px; text-align: right">−0.6</span></div>
+          </div>
+          <span style="color: #5B6470; font-size: 11px">단위 µm/100층 · 주황 = 증가 방향, 파랑 = 감소 방향</span>
+        </div>
+      </section>
+
+      <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+        <div style="grid-column: span 2; background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-weight: 700">가설 카드 — 관측 서명 → 유력 원인 → 확인 방법</span>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <div style="border: 1px solid #D9DCE1; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; align-items: center; gap: 8px"><span style="background: #FFF4E5; color: #8A4B00; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 500">1순위 · 신뢰도 높음</span></div>
+              <span style="font-weight: 500">장력 과도 → PET 탄성 신장 변화 (Tilt + Scale)</span>
+              <span style="color: #5B6470; font-size: 11px">서명: 장력 급락 시점(층 212) 이후 t_x 기울기 2.3배 증가, s_x 동시 변화. 남은 롤 반경과도 상관.</span>
+              <span style="font-size: 11px"><b>확인:</b> 댄서 위치 로그 대조 → 장력 설정 ±10% 롤 DOE → 물리 트윈 예측치와 비교</span>
+              <div style="display: flex; gap: 6px"><button type="button" style="height: 28px; border: 1px solid #1F5FBF; border-radius: 6px; background: #E8EFFB; color: #174A97; padding: 0 10px; font-size: 11px">채택</button><button type="button" style="height: 28px; border: 1px solid #D9DCE1; border-radius: 6px; background: #FFFFFF; padding: 0 10px; font-size: 11px">기각</button></div>
+            </div>
+            <div style="border: 1px solid #D9DCE1; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; align-items: center; gap: 8px"><span style="background: #EEF0F3; color: #5B6470; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 500">2순위</span></div>
+              <span style="font-weight: 500">가이드롤 #3 편심 (주기 성분)</span>
+              <span style="color: #5B6470; font-size: 11px">서명: 파장 314 mm 피크 = 롤러 둘레. EQ03에서만 검출.</span>
+              <span style="font-size: 11px"><b>확인:</b> 롤러 런아웃 측정, 정렬 점검 후 재생산 bar 스펙트럼 재확인</span>
+              <div style="display: flex; gap: 6px"><button type="button" style="height: 28px; border: 1px solid #1F5FBF; border-radius: 6px; background: #E8EFFB; color: #174A97; padding: 0 10px; font-size: 11px">채택</button><button type="button" style="height: 28px; border: 1px solid #D9DCE1; border-radius: 6px; background: #FFFFFF; padding: 0 10px; font-size: 11px">기각</button></div>
+            </div>
+            <div style="border: 1px solid #D9DCE1; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; align-items: center; gap: 8px"><span style="background: #EEF0F3; color: #5B6470; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 500">3순위</span></div>
+              <span style="font-weight: 500">적층 높이에 따른 광학 배율 (측정계)</span>
+              <span style="color: #5B6470; font-size: 11px">서명: s_x, s_y가 높이에 단조 상관이지만 4개 설비 공통은 아님 → 가능성 낮음</span>
+              <span style="font-size: 11px"><b>확인:</b> 포커스/배율 캘리브레이션 로그, 동일 층 반복 촬영</span>
+              <div style="display: flex; gap: 6px"><button type="button" style="height: 28px; border: 1px solid #1F5FBF; border-radius: 6px; background: #E8EFFB; color: #174A97; padding: 0 10px; font-size: 11px">채택</button><button type="button" style="height: 28px; border: 1px solid #D9DCE1; border-radius: 6px; background: #FFFFFF; padding: 0 10px; font-size: 11px">기각</button></div>
+            </div>
+            <div style="border: 1px dashed #D9DCE1; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #5B6470">
+              <span style="font-size: 11px">6.1 증상→원인 매트릭스 전체 보기</span>
+              <button type="button" style="height: 28px; border: 1px solid #D9DCE1; border-radius: 6px; background: #FFFFFF; padding: 0 10px; font-size: 11px">직접 가설 추가</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-weight: 700">What-if (물리 트윈)</span>
+          <span style="color: #5B6470; font-size: 11px">슬라이더를 바꾸면 예측 bar 형상이 즉시 갱신</span>
+          <div style="display: flex; flex-direction: column; gap: 8px; font-size: 11px">
+            <div style="display: flex; align-items: center; gap: 8px"><label for="wt" style="width: 70px; color: #5B6470">장력 Z2</label><input id="wt" type="range" min="8" max="16" value="12" style="flex: 1 1 auto"><span style="width: 44px; text-align: right">12.0 N</span></div>
+            <div style="display: flex; align-items: center; gap: 8px"><label for="ws" style="width: 70px; color: #5B6470">settle 시간</label><input id="ws" type="range" min="50" max="400" value="150" style="flex: 1 1 auto"><span style="width: 44px; text-align: right">150 ms</span></div>
+            <div style="display: flex; align-items: center; gap: 8px"><label for="wr" style="width: 70px; color: #5B6470">롤 반경</label><input id="wr" type="range" min="80" max="300" value="120" style="flex: 1 1 auto"><span style="width: 44px; text-align: right">120 mm</span></div>
+            <div style="display: flex; align-items: center; gap: 8px"><label for="wc" style="width: 70px; color: #5B6470">챔버 온도</label><input id="wc" type="range" min="20" max="28" value="24" style="flex: 1 1 auto"><span style="width: 44px; text-align: right">24 °C</span></div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+              <svg viewBox="0 0 90 100" style="width: 76px; height: auto" role="img" aria-label="실측 bar: 기울어짐"><path d="M5 90 L55 90 L70 75 L20 75 Z M28 20 L78 20 L88 5 L43 5 Z M5 90 L28 20 M55 90 L78 20 M70 75 L88 5 M20 75 L43 5" fill="none" stroke="#B91C1C" stroke-width="1.5"></path></svg>
+              <span style="font-size: 11px; color: #5B6470">실측</span>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+              <svg viewBox="0 0 90 100" style="width: 76px; height: auto" role="img" aria-label="예측 bar: 장력 보정 후 거의 직육면체"><path d="M12 90 L62 90 L77 75 L27 75 Z M16 20 L66 20 L81 5 L31 5 Z M12 90 L16 20 M62 90 L66 20 M77 75 L81 5 M27 75 L31 5" fill="none" stroke="#2E7D32" stroke-width="1.5"></path></svg>
+              <span style="font-size: 11px; color: #5B6470">예측 (장력 12.0 N 유지 시)</span>
+            </div>
+          </div>
+          <span style="color: #5B6470; font-size: 11px">모델 잔차 1.2 µm — 설명되지 않은 오차 작음</span>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1F5FBF"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#1F5FBF' };
+  }
+}
+</script>
+</body>
+</html>

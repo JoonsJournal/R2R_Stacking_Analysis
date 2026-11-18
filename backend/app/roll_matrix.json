@@ -1,0 +1,12 @@
+{
+  "_comment": "② roll matrix display/aggregation settings (app level, not part of the engine cache key).",
+  "count_ng_layers_as_consumed": true,
+  "_count_ng_note": "[확인필요] whether an aborted (NG) segment's sheets consumed web. true: NG segments take their own width on the cumulative-layer axis; false: they are skipped (shown as a marker on the following bar)",
+  "cum_layer_bin": 2000,
+  "_cum_layer_bin_note": "column-mean profile bin on the cumulative-layer axis (layers)",
+  "norm_bins": 20,
+  "min_profile_n": 3,
+  "_min_profile_n_note": "column means with fewer displayed rolls are not drawn",
+  "hist_bin_minutes": 60,
+  "hist_max_bins": 300
+}
