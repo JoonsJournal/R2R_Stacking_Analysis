@@ -39,6 +39,8 @@ async def lifespan(_: FastAPI):
     yield
     collector.stop()
     accumulator.stop()
+    from .summary import _reset_pool
+    _reset_pool()  # RC6 N2-2: the worker pool ends with the server (macOS keeps the named semaphores of a pool that is killed)
 
 
 app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.4.0", lifespan=lifespan)

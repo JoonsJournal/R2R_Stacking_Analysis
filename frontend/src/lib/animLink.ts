@@ -6,7 +6,7 @@ type FprunCtx = { eq: string; product: string | null; rolls: string[]; sel: stri
 const CH = 'r2r-anim';
 const ch = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CH);
 export type AnimSpan = { from: [string, number]; to: [string, number] }; // [bar uid, layer]
-type Msg = { t: 'point'; uid: string; layer: number } | { t: 'span'; span: AnimSpan | null };
+type Msg = { t: 'point'; uid: string; layer: number } | { t: 'span'; span: AnimSpan | null } | { t: 'value'; v: 'raw' | 'actual' | 'rel' };
 
 export function openAnimation(ctx: FprunCtx, span: AnimSpan | null = null): Window | null {
   const q = new URLSearchParams({ eq: ctx.eq, rolls: ctx.rolls.join(',') });
@@ -28,6 +28,8 @@ export function parseSpan(s: string | null): AnimSpan | null {
 /** The run chart: a layer chosen / a span chosen (the animation follows them while not playing). */
 export const announcePoint = (uid: string, layer: number) => ch?.postMessage({ t: 'point', uid, layer } satisfies Msg);
 export const announceSpan = (span: AnimSpan | null) => ch?.postMessage({ t: 'span', span } satisfies Msg);
+/** RC6 R5-1 ② (user, 11/17): the value kind follows between the run chart and the animation window, both ways. */
+export const announceValue = (v: 'raw' | 'actual' | 'rel') => ch?.postMessage({ t: 'value', v } satisfies Msg);
 
 export function onChartChoice(f: (m: Msg) => void): () => void {
   if (!ch) return () => undefined;

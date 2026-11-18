@@ -9,7 +9,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
 import { LinkButtons } from '../../components/LinkButtons';
 import { useAsync } from '../../hooks';
-import { onChartChoice, parseSpan } from '../../lib/animLink';
+import { announceValue, onChartChoice, parseSpan } from '../../lib/animLink';
 import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBetween, refOf, type Span, type View } from '../../lib/animDraw';
 import { downloadUrl } from '../../lib/download';
 import { fmt } from '../../lib/format';
@@ -177,6 +177,7 @@ export default function AnimWindow() {
   }, []);
   // while not playing, the run chart's choices come here (4.2): a layer → paused there; a span → the playback span
   useEffect(() => onChartChoice((m) => {
+    if (m.t === 'value') { setKind(m.v); return; } // (the run chart's value kind — also while playing)
     if (clk.current.playing || !d || !seq) return;
     if (m.t === 'span') { setSpan(m.span); clk.current.pos = 0; setState('stopped'); setPlayhead(null); return; }
     const bi = d.bars.findIndex((b) => b.uid === m.uid);
@@ -186,7 +187,7 @@ export default function AnimWindow() {
     if (best < 0) return;
     clk.current.pos = unit === 'bar' ? 2 * Math.max(0, seq.barOf.indexOf(bi)) : best;
     setState('paused');
-  }), [d, seq, unit]);
+  }), [d, seq, unit, setKind]);
   // the keys (3.1 · 5): Space ▶/⏸, ← → a layer, the zoom key + ← → a bar, Home · End, ↑ ↓ a speed step
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -309,7 +310,7 @@ export default function AnimWindow() {
       </div>
       <div className="row small chart-tools" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
         <span className="seg" role="group" aria-label="값 종류">{([['raw', '측정값'], ['actual', '보정값'], ['rel', 'Datum 상대값']] as const).map(([k, l]) => (
-          <button key={k} type="button" className={kind === k ? 'on' : ''} data-testid={`anim-kind-${k}`} onClick={() => setKind(k)}>{l}</button>))}</span>
+          <button key={k} type="button" className={kind === k ? 'on' : ''} data-testid={`anim-kind-${k}`} onClick={() => { setKind(k); announceValue(k); }}>{l}</button>))}</span>
         <span className="seg" role="group" aria-label="홀짝">{([['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']] as const).map(([k, l]) => (
           <button key={k} type="button" className={parity === k ? 'on' : ''} data-testid={`anim-parity-${k}`} onClick={() => useUI.getState().set({ parity: k })}>{l}</button>))}</span>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>

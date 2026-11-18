@@ -34,7 +34,7 @@ import { followInMain, onBarSel, openInMain } from '../../lib/mainLink';
 import { getPointer, setPointer, subscribePointer, usePointer } from '../../lib/link';
 import { LAYER, NONE_COLOR, PLAYHEAD, WARNING_RED } from '../../lib/palette';
 import { condText, setRtCond, useDiagnosis } from '../../lib/rollTrend';
-import { type AnimSpan, announcePoint, announceSpan, openAnimation } from '../../lib/animLink';
+import { type AnimSpan, announcePoint, announceSpan, announceValue, onChartChoice, openAnimation } from '../../lib/animLink';
 import { DiagLine } from '../../components/DiagLine';
 import { useUI } from '../../store';
 import { downloadUrl } from '../../lib/download';
@@ -65,7 +65,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const ui = useUI();
   const maBy = ui.parity === 'all' ? 'layers' : 'parity'; // RC6 4.3 · 5: 홀수층 view, the window counts odd layers (C18)
   const nav = useAppNav();
-  const [value, setValue] = useSessionState<Value>('roll', 'fprun.value', 'actual');
+  const [value, setValueOwn] = useSessionState<Value>('roll', 'fprun.value', 'actual');
+  const setValue = (v: Value) => { setValueOwn(v); announceValue(v); }; // (RC6 R5-1 ②: the animation window follows)
+  useEffect(() => onChartChoice((m) => { if (m.t === 'value') setValueOwn(m.v); }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [ng, setNg] = useSessionState('roll', 'fprun.ng', true);
   const [stitch, setStitch] = useSessionState<string | null>('roll', 'fprun.stitch', null);
   const [ma, setMaState] = useState(() => storeNum('r2r.roll.fp.ma', 31)); // R5: apart from ④'s setting
@@ -119,8 +121,14 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     for (let k = i - 1; k >= 0; k--) { const b = at.get(axis.bars[k].uid); if (b) return b.i1; }
     return null;
   };
-  const win = zoom && full ? [colOfU(zoom[0], full.bars), colOfU(zoom[1], full.bars)] : null;
-  const [part] = useAsync(() => (win && win[0] != null && win[1] != null && win[1] > win[0] && full ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, x0: win[0], x1: win[1], limits: lim, rows: rowsKind, part: partQ }) : Promise.resolve(null)),
+  // RC6 R5-1 ① (user, 11/17 · ANIMATION 4.1 · 7.3): while playing, a zoomed chart keeps the play line in the middle and
+  // slides like a video editor — about five screen widths are fetched once (playWin) and the view moves inside them; the
+  // next ones are asked for only near their end (a request every couple of seconds at most). Faster than two screen
+  // widths a second: pages are turned instead.
+  const [playWin, setPlayWin] = useState<[number, number] | null>(null);
+  const fz = playWin ?? zoom;
+  const win = fz && full ? [colOfU(fz[0], full.bars), colOfU(fz[1], full.bars)] : null;
+  const [part] = useAsync(() => (win && win[0] != null && win[1] != null && win[1] > win[0] && full ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2 * (playWin && zoom ? Math.max(1, Math.round((playWin[1] - playWin[0]) / Math.max(1e-6, zoom[1] - zoom[0]))) : 1), x0: win[0], x1: win[1], limits: lim, rows: rowsKind, part: partQ }) : Promise.resolve(null)),
     [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, win?.[0], win?.[1], full?.x, lim, rowsKind, partQ]);
   const [camData] = useAsync(() => (camOn && rolls.length ? api.fpRunCams(eq, { product, rolls, ng }) : Promise.resolve(null)), [eq, product, rolls.join(','), ng, camOn]);
   const d: FpRun | null = (zoom && part) ? part : full;
@@ -131,6 +139,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const animState = useUI((s) => s.animState);
   const heldV = useRef<Record<string, [number, number]> | null>(null);
   const fitSpanRef = useRef<((a: number, b: number) => void) | null>(null);
+  const playRef = useRef<{ t: number; u: number; v: number } | null>(null);
+  const cwRef = useRef(1);
+  useEffect(() => { if (animState === 'stopped') { setPlayWin(null); playRef.current = null; } }, [animState]);
   useEffect(() => {
     if (animState === 'playing' && heldV.current == null) { heldV.current = { ...vref.current }; fitSpanRef.current?.(x0, x1); }
     if (animState === 'stopped' && heldV.current != null) { const h = heldV.current; heldV.current = null; vref.current = h; setVaxes(h); }
@@ -139,15 +150,29 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const z = useUI.getState().rollZoom;
     if (!p.play || useUI.getState().animState !== 'playing' || !z || !axis) return;
     const k = axis.index.get(p.play.uid);
-    if (k == null || (k >= z[0] && k + 1 <= z[1] + 1e-9)) return;
-    const w = z[1] - z[0], a = Math.max(0, Math.min(axis.bars.length - w, k));
+    if (k == null) return;
+    const b = full?.bars.find((x) => x.uid === p.play!.uid);
+    const u = k + (b && b.l0 != null ? Math.max(0, Math.min(1, (p.play.layer - b.l0) / Math.max(1, b.i1 - b.i0))) : 0);
+    const w = z[1] - z[0], n = axis.bars.length, now = performance.now(), prev = playRef.current;
+    const v = prev && now > prev.t ? 0.8 * prev.v + 0.2 * (Math.abs(u - prev.u) / ((now - prev.t) / 1000)) : 0; // bars a second, smoothed
+    playRef.current = { t: now, u, v };
+    if (v > 2 * w) {  // too fast to follow by eye: turn a page when the line leaves the view
+      if (k >= z[0] && k + 1 <= z[1] + 1e-9) return;
+      const a = Math.max(0, Math.min(n - w, k));
+      useUI.getState().set({ rollZoom: [a, a + w] });
+      return;
+    }
+    const a = Math.max(0, Math.min(n - w, u - w / 2));
+    if ((Math.abs(a - z[0]) / w) * cwRef.current < 1) return; // (under a pixel)
     useUI.getState().set({ rollZoom: [a, a + w] });
-  }), [axis]);
+    setPlayWin((pw) => (pw && a >= pw[0] && a + w <= pw[1] - w ? pw : [Math.max(0, a - w), Math.min(n, a + 4 * w)]));
+  }), [axis, full]);
   const keyOf = (s: FpRunSeries) => `${s.cam}${s.axis}`;
   const charts = useMemo(() => (d ? d.series.filter((s) => !shown || s.axis === 'm' || shown.includes(keyOf(s))) : []), [d, shown]); // (the mode rows: all eight)
   const wide = window.innerWidth >= 1600; // R3 2열: a wide screen (re-read whenever the chart box resizes)
   const two = twoCol && wide;
   const CW = two ? Math.floor((W + AXIS_L + AXIS_R) / 2) - AXIS_L - 4 : W; // a chart's canvas width
+  cwRef.current = CW;
   const ax = useMemo(() => (axis && two ? makeAxis(axis.bars, ui.rollAxisMode, CW, zoom) : axis), [axis, two, CW, ui.rollAxisMode, zoom]);
   // R14 실제 시각: a column at its time (within its bar from the bar's start to end), stops left as gaps
   const timeOf = useMemo(() => {

@@ -10,9 +10,25 @@
 
 ## v0.6.0-rc6 진행 (2026-11-17 ~) — docs/RC6_PLAN.md 단계 0 ~ 8
 
-진행은 `docs/RC6_PROGRESS.md`, 단계 보고는 `docs/rc6_reports/STAGE_n.md`. 2026-11-18 12:40 기준 단계 5(애니메이션) 진행 중.
+진행은 `docs/RC6_PROGRESS.md`, 단계 보고는 `docs/rc6_reports/STAGE_n.md`. 2026-11-18 14:40 기준 단계 6(원인 분석) 완료, 끼움 6-11 진행 중.
 
 - **애니메이션 최대 속도(5-5)**: 1920 층/초 — 구성 A(창 3) · B(창 5) × seed · 하루치 × 보통 · CPU 4배에서 모든 후보 통과. 표: `docs/RC6_ANIM_SPEED.md`.
+- **이 Mac 의 POSIX 세마포어가 바닥난 까닭(검토 N2-2, 6-11)**: 이름 있는 세마포어(시스템 전체 10,000)를 하나씩 만들어 남은 수를 셈.
+
+  | 해 본 것 | 전 → 후 |
+  |---|---|
+  | 합성 검증(Pool 8, `with` → `terminate()`) | 16 → 16 |
+  | e2e spec 몇 개(정상으로 끝남) | 16 → 16, 10 → 10 |
+  | **Pool 이 도는 프로세스 무리를 SIGKILL** | **16 → 10** (resource tracker 도 함께 죽어 아무도 지우지 않음) |
+
+  → 새는 것은 **도는 중의 무리를 SIGKILL 로 끊을 때**다. Playwright 는 따로 정하지 않으면 webServer 를 무리째 SIGKILL 로 끈다. 멈춘 명령을 시간 제한으로 끊을 때도 같다.
+  막음:
+  - `playwright.config.ts` 의 두 서버에 `gracefulShutdown: SIGTERM`(15 초 · 5 초 기다림).
+  - API 가 끝날 때(`lifespan`) 작업 프로세스 무리를 닫는다.
+  - 합성 검증은 일꾼을 정상으로 닫는다(`close()` · `join()`).
+  - 개발 서버와 멈춘 명령은 SIGTERM 으로 끈다(`kill -9` 를 쓰지 않음).
+
+  회사 Windows 는 커널 개체라 생기지 않는다. 이미 샌 것은 Mac 을 다시 시동해야 풀린다(지금 10 남음).
 
 ## v0.6.0-rc5 릴리스 (2026-11-17)
 
