@@ -559,6 +559,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
             <button key={k} type="button" className={partQ === k ? 'on' : ''} data-testid={`fprun-part-${k}`} disabled={k === 'flow' && value === 'rel'}
               title={k === 'flow' && value === 'rel' ? 'Datum 상대값에는 시작값이 없어 흐름을 볼 수 없음 — 값 종류를 보정값·측정값으로' : t} onClick={() => setPartKind(k)}>{l}</button>))}
         </span>
+        {farApart && <span className="chip row" style={{ gap: 4 }} data-testid="fprun-far-apart" title="두 띠가 각각 값 축의 15 % 아래만 차지 — 움직임이 평평해 보임">홀수층과 짝수층이 멀리 떨어져 있습니다
+          <button type="button" className="btn sm" data-testid="fprun-far-apart-two" onClick={() => useUI.getState().set({ paritySplit: true })}>두 칸으로 보기</button></span>}{/* (RC6 7-0: in the tool row — on the state line it made the line wrap when a selection came, moving the charts) */}
         <button type="button" className="btn sm" data-testid="fprun-anim" title="애니메이션 보기 — 화면의 롤 전체를 새 창에서 재생 (구간은 오른쪽 클릭 메뉴 · 상태 줄의 [재생])"
           onClick={() => openAnimation(animCtx())}>▶ 애니메이션 보기</button>{/* (RC6 5-1: the tool row's end) */}
         <button type="button" className={`btn sm${overlayOn ? ' on' : ''}`} aria-pressed={overlayOn} data-testid="fprun-overlay" title="겹쳐 보기 — 모든 bar 를 층 축 위에 겹침(반복 성분 · 이상 bar), 떠 있는 창"
@@ -585,8 +587,6 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         })}
       </div>}
       <div className="row small chart-sel" style={{ minHeight: 26, flexWrap: 'wrap' }}>  {/* the state line: zoom · selection · point · stitch */}
-        {farApart && <span className="chip row" style={{ gap: 4 }} data-testid="fprun-far-apart">홀수층과 짝수층이 멀리 떨어져 있습니다
-          <button type="button" className="btn sm" data-testid="fprun-far-apart-two" onClick={() => useUI.getState().set({ paritySplit: true })}>두 칸으로 보기</button></span>}
         {zoom && <span className="chip accent" data-testid="fprun-chip-zoom">확대: {barAtU(zoom[0])}~{barAtU(zoom[1] - 1e-6)} <button type="button" className="btn sm" aria-label="확대 해제" onClick={() => setZoom(null)}>✕</button></span>}
         {sel && selBar && <span className="chip accent row" style={{ gap: 4 }} data-testid="fprun-chip-sel">
           선택: {selBar[1] === selBar[0] ? `${d.bars[selBar[0]]?.label} · ${layerOfCol(sel.a)}~${layerOfCol(sel.b - 1)}층`
