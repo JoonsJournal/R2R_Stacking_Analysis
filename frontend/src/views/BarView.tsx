@@ -54,7 +54,7 @@ import { EventRail, RailOptions } from './bar/EventRail';
 import { eventLayers } from '../lib/events';
 import { decisiveMarks, eventMarks, MARK_STYLE, stopLayers } from '../lib/marks';
 import ScaleControl from './bar/ScaleControl';
-import { setPointer, subscribePointer, usePointer, WIN_ID } from '../lib/link';
+import { choose, getSelection, setPointer, subscribePointer, subscribeSelection, usePointer, WIN_ID } from '../lib/link';
 
 /** 색 options; s̄ and θ are their moving average (#12: "(n층 이동평균)", the profiles and ③ show layer values). */
 /** Bottom band kept free for the one-line legend (10 px edge + 22 px badge + 4). */
@@ -141,7 +141,8 @@ export default function BarView() {
   useEffect(() => {
     if (!detail || !ui.followWindows) return;
     const z = detail.layers.layer_idx, k = ui.selectedLayer;
-    const rng: [number, number] | null = ui.sectionMode === 'range' && z.length
+    const whole = ui.layerRange[0] <= 0 && ui.layerRange[1] >= z.length - 1; // (RC7: the whole bar is no range)
+    const rng: [number, number] | null = ui.sectionMode === 'range' && z.length && !whole
       ? [z[Math.max(0, Math.min(z.length - 1, ui.layerRange[0]))], z[Math.max(0, Math.min(z.length - 1, ui.layerRange[1]))]] : null;
     announceBarSel({ uid: detail.uid, layer: k != null && k < z.length ? z[k] : null, range: rng });
   }, [detail?.uid, ui.selectedLayer, ui.sectionMode, ui.layerRange[0], ui.layerRange[1], ui.followWindows]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -182,6 +183,39 @@ export default function BarView() {
   }, [detail?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const fpPlace = useUI((x) => x.fpPlace);
   useEffect(() => (fpPlace === 'detach' ? startFpSync('main') : undefined), [fpPlace]); // rc4 10: the detached FP window follows ④
+  // RC7 2-1 · 2-2: ④'s layer · range (the 3D, the layer components, the trend band) is the one selection — written when
+  // the person changes it here (after the address was applied; what came from the selection equals it and is not sent
+  // back), and a choice for this bar made elsewhere becomes the layer · range here
+  useEffect(() => {
+    if (!detail || synced.current !== detail.uid) return;
+    const z = detail.layers.layer_idx, k = ui.selectedLayer;
+    const layer = k != null && k < z.length ? z[k] : null;
+    const whole = ui.layerRange[0] <= 0 && ui.layerRange[1] >= z.length - 1; // (the range mode over the whole bar is no span — it was sent as one)
+    const rng: [number, number] | null = ui.sectionMode === 'range' && z.length && !whole
+      ? [z[Math.max(0, Math.min(z.length - 1, ui.layerRange[0]))], z[Math.max(0, Math.min(z.length - 1, ui.layerRange[1]))]] : null;
+    const cur = getSelection();
+    const same = cur.uid === detail.uid && cur.layer === layer && (cur.span?.layers ?? null)?.join('-') === rng?.join('-');
+    if (!same && (layer != null || rng != null || cur.uid === detail.uid)) choose({ roll: detail.roll_id, uid: detail.uid, layer, span: rng ? { bars: null, layers: rng } : null });
+  }, [detail?.uid, ui.selectedLayer, ui.sectionMode, ui.layerRange[0], ui.layerRange[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (!detail ? undefined : subscribeSelection(() => {
+    const s0 = getSelection(), z = detail.layers.layer_idx;
+    if (!s0.uid || !z.length) return;
+    if (s0.uid.replace(/\|S\d+$/, '') !== detail.uid.replace(/\|S\d+$/, '')) {  // another bar chosen in another window: ④ goes there (⇄ 창 따라가기)
+      if (s0.from !== WIN_ID && useUI.getState().followWindows && s0.uid.startsWith(`${detail.equip_id}|`)) {
+        const qq = new URLSearchParams();
+        if (s0.layer != null) qq.set('layer', String(s0.layer));
+        if (s0.span?.layers) qq.set('range', `${s0.span.layers[0]}-${s0.span.layers[1]}`); // (a span on that bar: its range — RC7 2-2)
+        nav(`${barHref(s0.uid)}${qq.size ? `?${qq}` : ''}`);
+      }
+      return;
+    }
+    const near = (v: number) => z.reduce((b, x, j) => (Math.abs(x - v) < Math.abs(z[b] - v) ? j : b), 0);
+    const patch: Record<string, unknown> = {};
+    if (s0.span?.layers) { const a = near(s0.span.layers[0]), b = near(s0.span.layers[1]); patch.sectionMode = 'range'; patch.layerRange = [Math.min(a, b), Math.max(a, b)]; }
+    else if (useUI.getState().sectionMode === 'range') patch.layerRange = [0, z.length - 1]; // (a point chosen: the span goes — one selection)
+    patch.selectedLayer = s0.layer != null ? near(s0.layer) : null;
+    useUI.getState().set(patch as never);
+  })), [detail?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   // ?layer=N ↔ selected layer k (also from the ③ layer heatmap). The URL is applied once per bar
   // (synced = uid it was applied for); only after that does k write back to the URL.
   const wantLayer = sp.get('layer');
@@ -369,6 +403,8 @@ export default function BarView() {
       <button type="button" className="btn sm" data-testid="bar-next" aria-label="다음 bar" disabled={chainAt >= 0 ? chainAt === (chainList?.length ?? 0) - 1 : !nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 ▶</button>
       {detail && <PointerChip uid={detail.uid} />}
       <span hidden data-testid="bar-hover-layer" data-k={ui.hoverLayer ?? ''} data-layer={ui.hoverLayer != null ? detail?.layers.layer_idx[ui.hoverLayer] ?? '' : ''} />
+      <span hidden data-testid="bar-sel-layer" data-layer={ui.selectedLayer != null ? detail?.layers.layer_idx[ui.selectedLayer] ?? '' : ''}
+        data-range={ui.sectionMode === 'range' && detail ? `${detail.layers.layer_idx[ui.layerRange[0]] ?? ''}-${detail.layers.layer_idx[ui.layerRange[1]] ?? ''}` : ''} />
       {chainAt >= 0 && chainList && <span className="chip accent" data-testid="bar-chain">선택한 {chainList.length}개 중 {chainAt + 1}번째
         <button type="button" className="btn sm" aria-label="차례로 보기 끝내기" onClick={() => ui.set({ barChain: null })}>✕</button></span>}
       <button type="button" className={`btn sm${ui.followWindows ? ' on' : ''}`} data-testid="follow-windows" aria-pressed={ui.followWindows}

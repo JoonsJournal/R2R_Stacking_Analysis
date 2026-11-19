@@ -15,7 +15,7 @@ import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBet
 import { downloadUrl } from '../../lib/download';
 import { fmt } from '../../lib/format';
 import { interaction, keyName } from '../../lib/interaction';
-import { flushNow, setPlayhead } from '../../lib/link';
+import { WIN_ID, choose as linkChoose, flushNow, getSelection, setPlayhead, subscribeSelection } from '../../lib/link';
 import { followInMain } from '../../lib/mainLink';
 import { openMenu } from '../../lib/contextMenu';
 import { useSessionState } from '../../lib/viewState';
@@ -70,7 +70,8 @@ export default function AnimWindow() {
   const factor = autoF && maxUm > 0 ? Math.max(1, Math.round((0.25 * Math.max(1, ...(d?.cams ?? []).map((c) => Math.abs(c.xy[0])))) / maxUm)) : factorM;
   const cv = useRef<HTMLCanvasElement | null>(null), handle = useRef<HTMLDivElement | null>(null), info = useRef<HTMLSpanElement | null>(null), timeEl = useRef<HTMLSpanElement | null>(null);
   // the clock (7.1 rule 1 · 6): pos = pos0 + the integral of the speed since t0; a new speed is reached over 0.2 s
-  const clk = useRef({ pos: 0, pos0: 0, t0: 0, v0: 0, v1: 0, playing: false, lastBar: -1, barT: 0, flashT: 0, sentKey: '', view: { factor: 200, zoom: 1, tx: 0, ty: 0 } as View, prevState: 'stopped' as State });
+  const mineN = useRef(0); // (RC7 2-1: this window's own last choice)
+  const clk = useRef({ pos: 0, pos0: 0, t0: 0, v0: 0, v1: 0, playing: false, lastBar: -1, barT: 0, flashT: 0, sentKey: '', selKey: '', view: { factor: 200, zoom: 1, tx: 0, ty: 0 } as View, prevState: 'stopped' as State });
   const stepsOf = useCallback(() => (unit === 'bar' && seq ? seq.barFirst.length * 2 - 1 : (seq?.n ?? 1) - 1), [unit, seq]);
   const toSeqPos = useCallback((p: number) => {  // [bar 마다]: a step is a bar's start or end
     if (unit !== 'bar' || !seq) return p;
@@ -128,6 +129,9 @@ export default function AnimWindow() {
     }
     const key = `${d.bars[seq.bar[i]].uid}|${d.bars[seq.bar[i]].layer[seq.k[i]]}`;
     if (key !== c.sentKey && state !== 'stopped') { c.sentKey = key; setPlayhead({ uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]] }); }
+    // RC7 2-2: paused, a place the person set here (the bar, a step, a key) is the one selection; one that came from the
+    // selection is not sent back (selKey); playing, only the 재생 위치 goes (the selection does not move with the play)
+    if (!c.playing && state === 'paused' && key !== c.selKey) { c.selKey = key; linkChoose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], span: null }); mineN.current = getSelection().n; }
   }, [d, seq, ref, kind, nStart, nSame, nTrail, gap, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf]);  
   const frameRef = useRef(frame);
   frameRef.current = frame;
@@ -196,14 +200,38 @@ export default function AnimWindow() {
     if (m.t === 'hello') { announceValue(kindRef.current); return; } // (a window just opened asks — RB7)
     if (clk.current.playing || !d || !seq) return;
     if (m.t === 'span') { setSpan(m.span); clk.current.pos = 0; setState('stopped'); setPlayhead(null); return; }
-    const bi = d.bars.findIndex((b) => b.uid === m.uid);
-    if (bi < 0) return;
+    goTo(m.uid, m.layer);
+  }), [d, seq, unit, setKind]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a bar · layer chosen elsewhere (any view or window — RC7 2-1): not playing, the animation goes there and stays paused
+  function goTo(uid: string, layer: number | null) {
+    if (!d || !seq) return;
+    const base = uid.replace(/\|S\d+$/, '');
+    let bi = d.bars.findIndex((b) => b.uid === uid);
+    if (bi < 0) bi = d.bars.findIndex((b) => b.uid.replace(/\|S\d+$/, '') === base);
+    if (bi < 0 || !seq.barOf.includes(bi)) {  // (outside the span being played: the whole rolls again, then there — RC7 2-2)
+      if (bi >= 0 && span) { pending.current = { uid, layer }; setSpan(null); }
+      return;
+    }
     let best = -1, bd = Infinity;
-    for (let s = 0; s < seq.n; s++) if (seq.bar[s] === bi) { const dd = Math.abs(d.bars[bi].layer[seq.k[s]] - m.layer); if (dd < bd) { bd = dd; best = s; } }
+    for (let s = 0; s < seq.n; s++) if (seq.bar[s] === bi) { const dd = layer == null ? (seq.k[s] === 0 ? 0 : 1) : Math.abs(d.bars[bi].layer[seq.k[s]] - layer); if (dd < bd) { bd = dd; best = s; } }
     if (best < 0) return;
     clk.current.pos = unit === 'bar' ? 2 * Math.max(0, seq.barOf.indexOf(bi)) : best;
+    const i = Math.round(best);
+    clk.current.selKey = `${d.bars[seq.bar[i]].uid}|${d.bars[seq.bar[i]].layer[seq.k[i]]}`; // (not sent back as this window's own choice)
     setState('paused');
-  }), [d, seq, unit, setKind]);
+  }
+  const pending = useRef<{ uid: string; layer: number | null } | null>(null);
+  useEffect(() => { const p = pending.current; if (p && seq && !span) { pending.current = null; goTo(p.uid, p.layer); } }, [seq, span]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {  // (a selection made before this window had its layers: there once they are — RC7 2-1)
+    const sel = getSelection();
+    if (!seq || clk.current.playing || !sel.uid || (sel.from === WIN_ID && sel.n === mineN.current)) return;
+    goTo(sel.uid, sel.layer);
+  }, [seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => subscribeSelection(() => {
+    const sel = getSelection();
+    if (clk.current.playing || !sel.uid || (sel.from === WIN_ID && sel.n === mineN.current)) return;
+    goTo(sel.uid, sel.layer);
+  }), [d, seq, unit]); // eslint-disable-line react-hooks/exhaustive-deps
   // the keys (3.1 · 5): Space ▶/⏸, ← → a layer, the zoom key + ← → a bar, Home · End, ↑ ↓ a speed step
   useEffect(() => {
     const k = (e: KeyboardEvent) => {

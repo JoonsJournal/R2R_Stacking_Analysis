@@ -44,7 +44,7 @@ export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarC
     });
   }, [axis, pauses, selUid, hover]);
   return (
-    <div className="axis-head" style={{ marginLeft: AXIS_L }} data-testid={testid}>
+    <div className="axis-head" style={{ marginLeft: AXIS_L }} data-testid={testid} data-sel-uid={selUid ?? ''}>
       <canvas ref={ref} onContextMenu={onBarContext ? (e) => {
         const r = e.currentTarget.getBoundingClientRect(), k = Math.floor(axis.u(e.clientX - r.left));
         const b = axis.bars[k];

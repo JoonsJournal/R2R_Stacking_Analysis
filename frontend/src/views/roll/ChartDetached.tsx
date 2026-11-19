@@ -7,6 +7,7 @@ import { useSearchParams } from 'react-router-dom';
 import { LinkButtons } from '../../components/LinkButtons';
 import { backFromChartDetached, CHART_KINDS, CHART_TITLE, type ChartKind } from '../../lib/chartWindow';
 import { pickFromDetached, startFprunSync } from '../../lib/fprunWindow';
+import { choose, useSelection } from '../../lib/link';
 import { appSettings } from '../../lib/appSettings';
 import { useUI } from '../../store';
 import LayerHeatmaps from './LayerHeatmaps';
@@ -21,6 +22,8 @@ export default function ChartDetached() {
   const [sp] = useSearchParams();
   const kind = (CHART_KINDS.find((k) => k === sp.get('kind')) ?? 'layers') as ChartKind;
   const ctx = useUI((s) => s.fprunCtx);
+  const sel = useSelection();
+  const selUid = sel.uid && ctx && sel.uid.startsWith(`${ctx.eq}|`) ? sel.uid : ctx?.sel ?? null; // (RC7 2-1: a choice made in any window, else the main window's)
   const [pin, setPin] = useState(false);
   const pinned = useRef(false);
   pinned.current = pin;
@@ -31,7 +34,7 @@ export default function ChartDetached() {
     return startFprunSync('detached', () => pinned.current, kind);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ctx?.eq || !ctx.product) return <div className="empty">③ 롤 보기에서 {CHART_TITLE[kind]} 을 [별도 창] 으로 여세요</div>;
-  const onBar = (u: string) => pickFromDetached(u);
+  const onBar = (u: string) => { pickFromDetached(u); choose({ uid: u }); }; // (RC7 2-1: the one selection)
   return (
     <div className="chart-detached-page" data-testid="chart-detached" data-kind={kind} data-rolls={ctx.rolls.join(',')} style={{ padding: 8 }}>
       <div className="row small" style={{ gap: 6, marginBottom: 6 }}>
@@ -42,10 +45,10 @@ export default function ChartDetached() {
         <button type="button" className="btn sm" data-testid="chart-back-dock" onClick={() => backFromChartDetached(kind, 'dock')}>▤ ③ 에 붙이기</button>
       </div>
       <div className="lower-body"><div className="lower-main">
-      {kind === 'layers' ? <LayerHeatmaps eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} fallback={false} selUid={ctx.sel} onBar={onBar} />
-        : kind === 'chain' ? <QualityChainTab eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={onBar} />
-          : kind === 'trend' ? <RollTrend eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={onBar} />
-            : <RollDatum eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={ctx.sel} onBar={onBar} />}
+      {kind === 'layers' ? <LayerHeatmaps eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} fallback={false} selUid={selUid} onBar={onBar} />
+        : kind === 'chain' ? <QualityChainTab eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={selUid} onBar={onBar} />
+          : kind === 'trend' ? <RollTrend eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={selUid} onBar={onBar} />
+            : <RollDatum eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={selUid} onBar={onBar} />}
       </div><DiagDrawer eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} onTab={() => {}} onBar={onBar} /></div>
     </div>
   );

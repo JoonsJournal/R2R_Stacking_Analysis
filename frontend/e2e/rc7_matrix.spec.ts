@@ -11,7 +11,7 @@ const CHARTS: Record<string, Chart> = {
   fprun: { url: '/roll/E2E?tab=fprun', el: '[data-testid="fprun-chart"] canvas', panel: '[data-testid="roll-lower"]', vertical: false },
   trend: { url: '/roll/E2E?tab=trend', el: '[data-testid="rt-rows"] canvas, [data-testid="rt-rows"] svg', panel: '[data-testid="roll-lower"]', vertical: false },
   datum: { url: '/roll/E2E?tab=datum', el: '[data-testid="datum-rows"] canvas, [data-testid="datum-rows"] svg', panel: '[data-testid="roll-lower"]', vertical: false },
-  layers: { url: '/roll/E2E?tab=layers', el: '[data-testid="layer-heatmaps"] canvas', panel: '[data-testid="roll-lower"]', vertical: false },
+  layers: { url: '/roll/E2E?tab=layers', el: '[data-testid="layer-heatmaps"] canvas[style*="touch-action: none"]', panel: '[data-testid="roll-lower"]', vertical: false },
   chain: { url: '/roll/E2E?tab=chain', el: '[data-testid="chain-svg"]', panel: '[data-testid="roll-lower"]', vertical: false },
   layercomp: { url: `/bar/u/${UID}`, el: '[data-testid="layer-profiles"] canvas', panel: '[data-testid="layer-profiles"]', vertical: true,
     pre: async (p) => { const t = p.getByTestId('prof-tab-layer'); if (await t.count()) await t.click(); } },
@@ -21,7 +21,7 @@ const MENU_FIT = ['shiftwheel', 'menuIn', 'menuOut', 'menuNone', 'esc', 'fitbtn'
 export const TODO = new Set<string>([
   ...MENU_FIT.map((o) => `trend.${o}`),
   ...['drag', ...MENU_FIT].map((o) => `datum.${o}`),
-  ...['click', 'drag', 'shiftdrag', 'ctrlwheel', ...MENU_FIT].map((o) => `layers.${o}`),
+  ...['drag', ...MENU_FIT].map((o) => `layers.${o}`), // (11/20 01:45: measured again on the heatmap itself — 11/19 had measured its bar head strip)
   ...['drag', ...MENU_FIT].map((o) => `chain.${o}`),
   ...['drag', 'shiftdrag', 'ctrlwheel', ...MENU_FIT].map((o) => `layercomp.${o}`),
 ]);

@@ -4,6 +4,7 @@
 // difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { AXIS_L, type BarAxis } from '../../lib/barAxis';
+import { choose, useSelection } from '../../lib/link';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { keyName, wheelZooms } from '../../lib/interaction';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -402,9 +403,14 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement | null>(null);
   const leftEl = useRef<HTMLDivElement>(null);
+  const picked = useSelection(); // (RC7 2-2: redrawn when the selection changes)
   const lastHover = useRef<Hover | null>(null);
   const { ref: navRef } = useAxisNav(axis, 'heatmap', () => cv.current?.getBoundingClientRect().left ?? 0, {
-    onPick: (u) => onBar?.(u), onOpen: () => { if (lastHover.current) onOpen(g, lastHover.current); } });
+    onPick: (u) => {  // RC7 2-2: the cell's bar and its layer are the one selection (the animation and the other windows follow)
+      onBar?.(u);
+      const h = lastHover.current, L = h && g.bars[h.pos]?.uid === u ? g.rows[h.row - 1] : null;
+      if (L != null) choose({ uid: u, layer: L, span: null });
+    }, onOpen: () => { if (lastHover.current) onOpen(g, lastHover.current); } });
   const hasAxis = !!axis;
   const setCanvas = useCallback((el: HTMLCanvasElement | null) => { cv.current = el; navRef(hasAxis ? el : null); }, [navRef, hasAxis]);
   const [W, setW] = useState(800);
@@ -489,6 +495,11 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       ctx.fillText(`◎ ${r.layer}층 ${r.kind === 'step' ? '계단' : '꺾임'} ${r.n_bars}/${r.n_roll} bar`, xMin + 3, y - 2);
     });
     if (sp >= 0 && slotOf(sp)) { ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.strokeRect(colX(sp) + 1, 1, Math.max(2, colW(sp) - 2), height - 2); }
+    // RC7 2-2: the chosen layer of that bar (from any view or window) — a line across its column
+    const base = (u: string | null | undefined) => (u ?? '').replace(/\|S\d+$/, '');
+    const sl = sp >= 0 && picked.layer != null && base(picked.uid) === base(g.bars[sp]?.uid) && picked.layer >= l0 && picked.layer <= l1 ? picked.layer : null;
+    c.dataset.selLayer = sl == null ? '' : String(sl);
+    if (sl != null && slotOf(sp)) { const y = layerY(sl) + ky / 2; ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(colX(sp) - 3, y); ctx.lineTo(colX(sp) + colW(sp) + 3, y); ctx.stroke(); }
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
     if (!axis && hover && slotOf(hover.pos)) {  // (the 차이 view: its own hover; the axis mode: the marks layer)
       ctx.strokeStyle = 'rgba(28,31,36,.75)';

@@ -30,8 +30,8 @@ import { useSessionState } from '../../lib/viewState';
 import { fitOpts } from '../../lib/valueFit';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import { openMenu } from '../../lib/contextMenu';
-import { followInMain, onBarSel, openInMain } from '../../lib/mainLink';
-import { getPointer, setPointer, subscribePointer, usePointer } from '../../lib/link';
+import { followInMain, openInMain } from '../../lib/mainLink';
+import { WIN_ID, choose as linkChoose, clearSelection, getPointer, getSelection, setPointer, subscribePointer, subscribeSelection, usePointer, type SelSpan } from '../../lib/link';
 import { LAYER, NONE_COLOR, PLAYHEAD, WARNING_RED } from '../../lib/palette';
 import { condText, dropBars, setRtCond, useDiagnosis } from '../../lib/rollTrend';
 import { type AnimSpan, announceHello, announcePoint, announceSpan, announceValue, onChartChoice, openAnimation } from '../../lib/animLink';
@@ -120,7 +120,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [partKind, setPartKind] = useSessionState<'all' | 'repeat' | 'flow'>('roll', 'fprun.part', 'all'); // RC6 4-2 [전체 | 반복 | 흐름]
   const [rtShow, setRtShow] = useSessionState<Record<string, boolean>>('roll', 'fprun.rt', { band: true, reset: false, out: true }); // RC6 4-2 the analyzer's rows
   const [sel, setSel] = useState<Sel | null>(null);
-  const [point, setPoint] = useState<{ col: number; cam: string } | null>(null);
+  const [point, setPoint] = useState<{ col: number; cam: string; layer?: number } | null>(null); // (layer: the exact one chosen elsewhere — a thinned column holds two)
   const [copied, setCopied] = useState<string | null>(null); // RC6 3 값 복사: a short note on the state line
   const [rangeEdit, setRangeEdit] = useState<{ key: string; name: string; x: number; y: number } | null>(null); // 범위 직접 입력… // a click: the chosen point (the state line)
   const box = useRef<HTMLDivElement | null>(null);
@@ -251,21 +251,33 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     return Math.round(timeOf!.back(t0 + (px / CW) * (t1 - t0)));
   };
   const barOf = (col: number) => (d ? d.bars.findIndex((b) => col >= b.i0 && col < b.i1) : -1);
-  // RC6 7: in the separate window, ④'s bar · layer (range) becomes this chart's selection (the zoom is left as it is)
+  // (RC6 7's separate-window path from ④ — `onBarSel` — is replaced by the one selection, RC7 2-1: it put a bar chosen
+  // without a layer on the bar's first layer)
   const dRef = useRef(d);
   dRef.current = d;
-  useEffect(() => (here !== 'detach' ? undefined : onBarSel((m) => {
-    const dd = dRef.current;
-    if (!dd || !useUI.getState().followWindows) return;
-    // an NG piece (Bar3-NG1 = …|S1) is not a bar of this chart: its bar's shown piece (…|S2); none → the old point goes (RB8 ⓖ)
-    const base = m.uid.replace(/\|S\d+$/, '');
-    const b = dd.bars.find((x) => x.uid === m.uid) ?? dd.bars.find((x) => x.uid.replace(/\|S\d+$/, '') === base);
-    if (!b) { setSel(null); setPoint(null); return; }
-    const colOfLayer = (L: number) => (b.l0 != null ? Math.max(b.i0, Math.min(b.i1 - 1, b.i0 + (L - b.l0))) : b.i0);
-    if (m.range) { setSel({ a: colOfLayer(m.range[0]), b: colOfLayer(m.range[1]) + 1 }); setPoint(null); return; }
+  // RC7 2-1 · 2-2: the one selection — a choice made in any other view or window (④ 3D · layer components · the trend
+  // band, the heatmap, the animation paused, the other tabs) becomes this chart's point or span; a bar not in this chart
+  // leaves what it shows (2-3). This chart's own choices are not taken back (mine).
+  const mine = useRef(0);
+  const pick = (c: { uid: string; layer: number | null; span: SelSpan | null } | null) => { if (c) linkChoose(c); else clearSelection(); mine.current = getSelection().n; };
+  const applySel = (again = false) => {  // (again: after the columns were reset — this chart's own choice too)
+    const s = getSelection(), dd = dRef.current;
+    if (!dd || (!again && s.from === WIN_ID && s.n === mine.current)) return;
+    if (!s.uid) { setSel(null); setPoint(null); return; }
+    const find = (u: string) => dd.bars.find((x) => x.uid === u) ?? dd.bars.find((x) => x.uid.replace(/\|S\d+$/, '') === u.replace(/\|S\d+$/, ''));
+    const b = find(s.uid);
+    if (!b) return;
+    const colOf = (bb: typeof b, L: number) => (bb.l0 != null ? Math.max(bb.i0, Math.min(bb.i1 - 1, bb.i0 + (L - bb.l0))) : bb.i0);
+    if (s.span) {
+      const A = (s.span.bars && find(s.span.bars[0])) || b, B = (s.span.bars && find(s.span.bars[1])) || b;
+      setSel(s.span.layers && A === B ? { a: colOf(A, s.span.layers[0]), b: colOf(A, s.span.layers[1]) + 1 } : { a: Math.min(A.i0, B.i0), b: Math.max(A.i1, B.i1) });
+      setPoint(null);
+      return;
+    }
     setSel(null);
-    setPoint((p) => ({ col: colOfLayer(m.layer ?? b.l0 ?? 1), cam: p?.cam ?? dd.series[0]?.cam ?? '' }));
-  })), [here]);
+    setPoint((p) => (s.layer != null ? { col: colOf(b, s.layer), cam: p?.cam ?? dd.series[0]?.cam ?? '', layer: s.layer } : null));
+  };
+  useEffect(() => subscribeSelection(() => applySel()), []);
   // RC6 5: 홀수층 / 짝수층 — the mouse, a click and a span's ends go to the nearest layer of that parity (the data's odd flag;
   // a thinned column holds both parities and stays)
   const snap = (col: number) => {
@@ -279,6 +291,10 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const colsKey = `${eq}|${product}|${rolls.join(',')}|${ng}|${stitch ?? ''}`;
   const colsKey0 = useRef(colsKey);
   useEffect(() => { if (colsKey0.current === colsKey) return; colsKey0.current = colsKey; setSel(null); setPoint(null); }, [colsKey]);
+  // RC7 2-1: the selection made before this chart had its data (a window opened or reloaded later, new columns) — shown
+  // once the data is there
+  const dKey = d ? `${colsKey}|${d.bars.length}|${d.bars[0]?.uid ?? ''}` : '';
+  useEffect(() => { if (dKey) applySel(true); }, [dKey]);
   // RF9: the span and point go with the chart to its separate window (a window opened by this one starts with a copy of
   // this one's session storage) — taken there once, only for the same columns
   const handOff = () => { try { sessionStorage.setItem(HANDOFF, JSON.stringify({ k: colsKey, sel, point })); } catch { /* not kept */ } };
@@ -296,7 +312,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (!d || ui.parity === 'all' || d.step !== 1) return;
     const down = (col: number) => { const want = ui.parity === 'odd', k = col - d.window[0], odd = d.layer_of.odd;
       return odd[k] === undefined || odd[k] === want ? col : odd[k - 1] === want ? col - 1 : col + 1; };
-    setPoint((p) => (p ? { ...p, col: down(p.col) } : p));
+    setPoint((p) => (p ? { cam: p.cam, col: down(p.col) } : p));
     setSel((v) => (v ? { a: down(v.a), b: down(v.b - 1) + 1 } : v));
   }, [ui.parity]); // eslint-disable-line react-hooks/exhaustive-deps
   // the zoom is in common-axis units (a bar's slot), not columns: the bar at u for the zoom chip (it said Bar1~Bar1 — rc6 1-1)
@@ -385,7 +401,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       const bi = barOf(point.col), b = d.bars[bi], nb = d.bars[bi + dir];
       if (!b || !nb) return;
       const col = Math.min(nb.i1 - 1, nb.i0 + (point.col - b.i0));
-      setPoint({ ...point, col: snap(col) });
+      setPoint({ cam: point.cam, col: snap(col) });
       const k = axis?.index.get(nb.uid);
       if (zoom && k != null && !(k + 1 > zoom[0] && k < zoom[1])) step(dir);
       return;
@@ -393,11 +409,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     // a layer (the next of the same parity in 홀수층 / 짝수층); a thinned chart shows a column of several layers — one column
     const by = d.step > 1 ? d.step : ui.parity === 'all' ? 1 : 2;
     const col = Math.max(0, Math.min(d.x - 1, point.col + dir * by));
-    setPoint({ ...point, col: snap(col) });
+    setPoint({ cam: point.cam, col: snap(col) });
   };
   const choose = (col: number, cam: string) => {  // a click: that point chosen, its bar outlined in the matrix
     setPoint({ col, cam });
     const ci = colInfo(col), u = ci ? d?.bars[ci.bar]?.uid : undefined;
+    if (u && ci) pick({ uid: u, layer: ci.layer, span: null }); // (RC7 2-1: the one selection — every view and window follows)
     if (u && ci) announcePoint(u, ci.layer); // (RC6 5-4: an animation not playing goes there)
     if (u) onBar?.(u);
     if (u && ci && detached) followInMain({ uid: u, layer: ci.layer, range: null }); // RC6 7: ④ (if open) follows
@@ -457,6 +474,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   // RC6 7: a span chosen in the separate window → ④ shows its first bar with that bar's part as the range
   const followSpan = (v: Sel) => {
     announceSpan(animSpan(v.a, v.b)); // (RC6 5-4: an animation not playing takes the span)
+    { const ba = barOf(v.a), bb = barOf(Math.max(v.a, v.b - 1)), la = layerOfCol(v.a), lb = layerOfCol(v.b - 1);
+      if (d.bars[ba] && d.bars[bb]) pick({ uid: d.bars[ba].uid, layer: null, span: { bars: [d.bars[ba].uid, d.bars[bb].uid], layers: ba === bb && la != null && lb != null ? [la, lb] : null } }); }
     if (!detached) return;
     const ba = barOf(v.a), bb = barOf(Math.max(v.a, v.b - 1)), b = d.bars[ba];
     if (!b) return;
@@ -596,7 +615,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     onPoint: (col: number, cam: string) => choose(snap(col), cam), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
-    onClear: () => { setSel(null); setPoint(null); }, fit, onContext, onMenuKey, onCopy };
+    onClear: () => { setSel(null); setPoint(null); if (getSelection().uid) pick(null); }, fit, onContext, onMenuKey, onCopy };
   return (
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
       data-tool={tool} data-sel={sel ? `${sel.a}-${sel.b}` : ''}>
@@ -670,7 +689,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           <button type="button" className="btn sm" onClick={() => setRtCond({ out: 'in', only: null, drop: [] })}>모든 bar 로</button></span>}
         {rangeEdit && <RangeEdit at={rangeEdit} cur={vaxes[rangeEdit.key] ?? null} onDone={(v) => { if (v) setManualOf(rangeEdit.key)(v); setRangeEdit(null); }} />}
         {point && pointInfo && pointBar && <span className="chip row" style={{ gap: 4 }} data-testid="fprun-point">
-          점: <b>{pointBar.label}</b> · {pointInfo.layer}층 ({pointInfo.odd ? '홀' : '짝'}){pointBar.ng ? ' · NG' : ''}
+          점: <b>{pointBar.label}</b> · {point.layer ?? pointInfo.layer}층 ({(point.layer != null ? point.layer % 2 === 1 : pointInfo.odd) ? '홀' : '짝'}){pointBar.ng ? ' · NG' : ''}
           <button type="button" className="btn sm" data-testid="fprun-point-open" onClick={() => openAt(point.col, point.cam)}>Bar 보기에서 열기</button>
           <button type="button" className="btn sm" data-testid="fprun-point-tab" title="Bar 보기를 새 탭에서 열기 (연동 없음)" onClick={() => { const h = hrefOf(pointInfo.bar, pointInfo.layer); if (h) window.open(h, '_blank'); }}>새 탭</button>
           <button type="button" className="btn sm" data-testid="fprun-point-zoom" onClick={() => zoomToBar(pointInfo.bar)}>이 bar 로 확대</button>
@@ -704,11 +723,20 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           const top = <>{ax && !timeAxis ? <BarAxisHead axis={ax} pauses={pauses} selUid={selUid ?? null} testid="fprun-head" onBarContext={(_k, uid, x, y) => { const bi = d.bars.findIndex((b) => b.uid === uid); if (bi >= 0) barNameMenu(bi, x, y); }} /> : <Head d={d} W={CW} xs={xs} selUid={selUid ?? null} />}
             {band && <GradeBand d={d} W={CW} xs={xs} />}
             {rt && rtOn && <TrendStrips d={d} rt={rt} W={CW} xs={xs} show={rtShow} sel={selUid ?? null} onBar={onBar} onOpen={(bi) => openAt(d.bars[bi].i0)} only={rtc.out === 'only' ? rtOut : null} />}</>;
-          if (!two) return <>{top}{charts.map(chart)}{compRows}</>;
+          // RC7 2-5: the selection outside the shown part — a mark at that edge (a click brings it into view)
+          const offA = sel ? sel.a : point?.col ?? null, offB = sel ? sel.b - 1 : point?.col ?? null;
+          const off = offA == null || offB == null ? null : xs(offB) < 0 ? 'left' : xs(offA) > CW ? 'right' : null;
+          const offBar = offA != null ? d.bars[barOf(offA)] : undefined;
+          const edge = off && offBar ? (
+            <div className="row small" data-testid="fprun-edge" data-side={off} style={{ justifyContent: off === 'left' ? 'flex-start' : 'flex-end' }}>
+              <button type="button" className="btn sm" title="선택이 보이는 곳 밖에 있습니다 — 누르면 그 자리로"
+                onClick={() => (sel ? zoomToCols(sel.a, sel.b) : zoomToCols(offBar.i0, offBar.i1))}>
+                {off === 'left' ? '◀ ' : ''}선택: {offBar.label}{point && !sel ? ` · ${pointInfo?.layer ?? ''}층` : ''} (화면 밖){off === 'right' ? ' ▶' : ''}</button></div>) : null;
+          if (!two) return <>{top}{edge}{charts.map(chart)}{compRows}</>;
           const cams = charts.map((c) => c.cam).filter((c, i, a) => a.indexOf(c) === i);
           return (  // 2열: X left, Y right, a camera per line
             <div className="fprun-two" data-testid="fprun-two-grid">
-              <div>{top}</div><div>{top}</div>
+              <div>{top}{edge}</div><div>{top}</div>
               {cams.flatMap((cam) => (['x', 'y'] as const).map((ax) => {
                 const c = charts.find((x) => x.cam === cam && x.axis === ax);
                 return c ? chart(c) : <div key={`${cam}${ax}`} />;

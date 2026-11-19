@@ -4,6 +4,8 @@
 //                     state (4.1): only the marks layer of each chart listens (subscribePointer) and draws it
 //   보기 (view)       parity · zoom · axis mode — when the person acts; each window redraws from the data it has
 //   맥락 (context)    dataset · equipment · rolls — rarely; only the main window decides (the others ask, mainLink)
+//   선택 (selection)  RC7 2-1: the one chosen roll · bar · layer · span, whichever view or window chose it — every view
+//                     reads this one and writes it on the person's own act only (a view never writes back what it got)
 // Each message carries this window's id and a sequence number: a window never takes back its own, a late one never
 // overwrites a newer one (2.1). 🔗 off = this window gives and takes nothing; 📌 = its zoom and rolls stay (2.4).
 // A BroadcastChannel: this browser only, no server.
@@ -61,6 +63,45 @@ export function setPlayhead(play: { uid: string; layer: number } | null): void {
   if (!rafOn) { rafOn = true; (typeof requestAnimationFrame === 'undefined' ? (f: () => void) => setTimeout(f, 16) : requestAnimationFrame)(flush); }
 }
 
+// ---- 선택 (RC7 2-1 · 2-3 · 2-4) -------------------------------------------------------------------------------------------
+/** A span: a bar range (first · last uid) and/or a layer range; either may be absent. */
+export interface SelSpan { bars: [string, string] | null; layers: [number, number] | null }
+/** The selection: `n` counts this window's own choices, `at` orders the windows' (the later act wins, also when the
+ *  same thing is chosen again — 2-4). */
+export interface Selection { roll: string | null; uid: string | null; layer: number | null; span: SelSpan | null; from: string; at: number; n: number }
+const NO_SEL: Selection = { roll: null, uid: null, layer: null, span: null, from: '', at: 0, n: 0 };
+let selection: Selection = NO_SEL, selN = 0, lastAt = 0;
+const selSubs = new Set<() => void>();
+export const getSelection = (): Selection => selection;
+export function subscribeSelection(f: () => void): () => void { selSubs.add(f); return () => { selSubs.delete(f); }; }
+/** React: the selection (re-renders on every choice, here or in another window). */
+export const useSelection = (): Selection => useSyncExternalStore(subscribeSelection, getSelection);
+const setSel = (s: Selection) => { selection = s; selSubs.forEach((f) => f()); };
+/** The person chose in this window. A value left out stays; a new bar without a layer or span clears them (the old
+ *  layer belonged to the other bar) — the same bar again keeps them (2-3: a chart that cannot draw layers passes the
+ *  bar on and keeps what it got). Sent to the other windows at once (a choice is rare, unlike the pointer). */
+export function choose(c: { roll?: string | null; uid?: string | null; layer?: number | null; span?: SelSpan | null }): void {
+  const same = c.uid === undefined || c.uid === selection.uid;
+  const at = Math.max(Date.now(), lastAt + 1); // (two choices in one millisecond: still in order)
+  lastAt = at;
+  const s: Selection = {
+    roll: c.roll !== undefined ? c.roll : selection.roll,
+    uid: c.uid !== undefined ? c.uid : selection.uid,
+    layer: c.layer !== undefined ? c.layer : same ? selection.layer : null,
+    span: c.span !== undefined ? c.span : same ? selection.span : null,
+    from: WIN_ID, at, n: ++selN,
+  };
+  setSel(s);
+  if (ch && linked) ch.postMessage({ t: 'sel', from: WIN_ID, seq: ++seq, s });
+}
+/** Let go of the selection here and everywhere (Esc · [해제]). */
+export function clearSelection(): void { choose({ roll: selection.roll, uid: null, layer: null, span: null }); }
+function takeSel(s: Selection) {
+  if (s.at < selection.at || (s.at === selection.at && s.from <= selection.from)) return; // (the later act wins; a tie: one order for all)
+  lastAt = Math.max(lastAt, s.at);
+  setSel(s);
+}
+
 // ---- 보기 --------------------------------------------------------------------------------------------------------------
 const VIEW_KEYS = ['parity', 'paritySplit', 'rollZoom', 'rollAxisMode', 'rtCond', 'rtFocus', 'animState'] as const; // (rtCond: RC6 4-3 the analysis condition · rtFocus: 4-6 the stressed item)
 type ViewKey = typeof VIEW_KEYS[number];
@@ -79,14 +120,17 @@ function onView(keys: Partial<Record<ViewKey, unknown>>) {
 }
 
 // ---- receiving ---------------------------------------------------------------------------------------------------------
-type Msg = { t: 'ptr'; from: string; seq: number; p: Omit<Pointer, 'from'> } | { t: 'view'; from: string; seq: number; v: Partial<Record<ViewKey, unknown>> } | { t: 'hello'; from: string; seq: number };
+type Msg = { t: 'ptr'; from: string; seq: number; p: Omit<Pointer, 'from'> } | { t: 'view'; from: string; seq: number; v: Partial<Record<ViewKey, unknown>> } | { t: 'hello'; from: string; seq: number }
+  | { t: 'sel'; from: string; seq: number; s: Selection };
 
 function receive(m: Msg) {
   if (!m || m.from === WIN_ID || !linked) return; // (never one's own; 🔗 off: nothing)
   if (m.t === 'hello') { // a window just opened, reloaded or linked again asks for the view now (prerelease RB7: it kept its own)
     if (ch) ch.postMessage({ t: 'view', from: WIN_ID, seq: ++seq, v: Object.fromEntries(VIEW_KEYS.map((k) => [k, useUI.getState()[k]])) });
+    if (ch && selection.at && selection.from === WIN_ID) ch.postMessage({ t: 'sel', from: WIN_ID, seq: ++seq, s: selection }); // (and the selection it made)
     return;
   }
+  if (m.t === 'sel') { takeSel(m.s); return; } // (ordered by the time of the act, not per window: lastIn is not used)
   const last = lastIn.get(m.from) ?? 0;
   if (m.seq <= last) return; // a late one never overwrites a newer one
   lastIn.set(m.from, m.seq);
@@ -132,7 +176,7 @@ export function startLink(): () => void {
 }
 
 /** Tests: the parts without a channel. */
-export const __test = { receive, held: () => held, reset: () => { held = null; lastIn = new Map(); pointer = { uid: null, layer: null, from: WIN_ID, play: null }; linked = true; pinned = false; } };
+export const __test = { receive, held: () => held, reset: () => { held = null; lastIn = new Map(); pointer = { uid: null, layer: null, from: WIN_ID, play: null }; linked = true; pinned = false; selection = NO_SEL; lastAt = 0; } };
 
 /** A small part that shows the pointer (a mark, a chip) — re-renders that part only, never the chart under it. */
 export function usePointer<T>(pick: (p: Pointer) => T): T {
