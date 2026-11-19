@@ -119,3 +119,22 @@ test('#15 · #17 · #21 · #24: the play line in the middle of a zoomed chart, t
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('[data-testid=fprun-marks]')].some((c) => !!c.getAttribute('data-play')))).toBe(false);
   await expect.poll(() => held(page)).toBe(0);
 });
+
+test('RC7 N11: the playback bar takes every click and drag — middle, then 90 %, then a drag, after [⏭], while playing', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const aw = await openAnim(page, context);
+  const steps = Number(await aw.getByTestId('anim').getAttribute('data-steps'));
+  const s = aw.getByTestId('anim-scrub');
+  const bb = (await s.boundingBox())!;
+  const y = bb.y + bb.height / 2, X = (f: number) => bb.x + bb.width * f;
+  const near = async (f: number) => expect.poll(async () => Math.abs((await pos(aw)) / steps - f), { timeout: 3000 }).toBeLessThan(0.03);
+  await aw.mouse.click(X(0.5), y); await near(0.5);
+  expect((await s.boundingBox())!.y).toBe(bb.y); // (the cause: the row above wrapped after the first click and the bar moved down)
+  await aw.mouse.click(X(0.9), y); await near(0.9);
+  await aw.mouse.move(X(0.2), y); await aw.mouse.down(); await aw.mouse.move(X(0.6), y, { steps: 8 }); await aw.mouse.up(); await near(0.6);
+  await aw.getByTestId('anim-last').click();
+  await aw.mouse.click(X(0.3), y); await near(0.3);
+  await aw.getByTestId('anim-play').click();
+  await aw.mouse.click(X(0.7), y);
+  await expect.poll(async () => (await pos(aw)) / steps, { timeout: 3000 }).toBeGreaterThan(0.65);
+});

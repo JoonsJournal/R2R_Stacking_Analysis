@@ -3,7 +3,7 @@
 // (evidence level 1: hatched grey, "가를 수 없음"), the size's shares (5.7), the candidates side by side (✔ support · ✘ oppose
 // · ? not seen), a candidate's scoring staircase (prior → each bundle × 2^points → now), and the tabs that split the pairs.
 // Reads top to bottom: which side → which candidate → why → what more. Takes ③'s choice (sidebar) or the address.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory } from '../api';
 import { LoadState } from '../components/LoadState';
@@ -58,7 +58,8 @@ export default function CauseView() {
   const [stair, setStair] = useState<CauseCand | null>(null);
   const nav = useAppNav();
   const setRollList = (r: string[]) => { setRolls(r); const n = new URLSearchParams(sp); n.set('eq', eq); n.set('rolls', r.join(',')); setSp(n, { replace: true }); };
-  if (!eq) return <Shell><div className="empty" data-testid="cause-empty">③ 롤 보기에서 설비와 롤을 고른 뒤 오세요 — 또는 주소에 eq=…&amp;rolls=…</div></Shell>;
+  if (!eq) return <Shell><div className="empty" data-testid="cause-empty">원인 분석에 넣을 설비와 롤이 없습니다 — ③ 롤 보기에서 설비와 롤을 고른 뒤 오세요{' '}
+    <button type="button" className="btn sm" data-testid="cause-go-roll" onClick={() => nav('/roll')}>③ 롤 보기로</button></div></Shell>;
   return (
     <Shell>
     <div className="cause-view" data-testid="cause" data-level={d?.level ?? ''} style={{ padding: 12 }}>
@@ -66,7 +67,12 @@ export default function CauseView() {
         onRolls={setRollList} onOpenRoll={() => nav(`/roll/${encodeURIComponent(eq)}?rolls=${encodeURIComponent(rolls.join(','))}`)} />
       {missing.length > 0 && <div className="small warn" role="status" data-testid="cause-missing">이 설비에 없는 롤: {missing.join(', ')} — 빼고 분석합니다</div>}
       {d && busy && <div className="small muted" role="status" data-testid="cause-busy">고른 롤로 다시 계산하는 중… 아래는 이전 결과</div>}{/* (RF10: the head said "R1 외 5개" while the body kept "롤 1개" for seconds, unsaid) */}
-      {!d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중… (롤마다 처음 한 번 1 ~ 3초)" /> : (
+      {!useRolls.length ? (  // RC7 1-3 N8: no roll — nothing is computed, and the screen says what to do (it said "계산하는 중" for ever)
+        <div className="panel empty" role="status" data-testid="cause-norolls">원인 분석에 넣을 롤이 없습니다. 롤 보기에서 같은 설비의 롤을 고르세요{' '}
+          <button type="button" className="btn sm" data-testid="cause-norolls-roll" onClick={() => nav(`/roll/${encodeURIComponent(eq)}`)}>롤 보기에서 고르기</button>{' '}
+          {allRolls.length > 0 && <button type="button" className="btn sm" data-testid="cause-norolls-recent" onClick={() => setRollList(allRolls.slice(-10).map((r) => r.roll))}>같은 설비의 최근 {Math.min(10, allRolls.length)}개로</button>}
+          {list && !allRolls.length && <span className="muted"> — 이 설비에는 롤이 없습니다</span>}</div>
+      ) : !d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중… (롤마다 처음 한 번 1 ~ 3초)" /> : (
         <div className="cause-body" style={{ opacity: busy ? 0.55 : 1, display: 'grid', gridTemplateColumns: 'minmax(180px, 220px) 1fr', gap: 12, marginTop: 8 }}>
           <aside data-testid="cause-found">
             <div className="panel-title small">찾은 것</div>
@@ -82,7 +88,7 @@ export default function CauseView() {
             <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
               {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`cause-tab-${k}`} onClick={() => setTab(k)}>{l}{tabMark(d, k)}</button>)}
             </div>
-            <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}><TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} /></section>
+            <section className="panel" data-testid={`cause-tabpane-${tab}`} style={{ minHeight: 160 }}><TabBody tab={tab} d={d} cases={cases?.cases ?? []} others={cases?.others ?? []} onData={() => { forgetCached('/cause?'); setRev((x) => x + 1); }} onCase={() => setCasesTick((t) => t + 1)} /></section>
           </main>
         </div>)}
     </div>
@@ -188,8 +194,15 @@ function Staircase({ c, f, level, onClose, eq, rolls, cases, onCase }: { c: Caus
   cases: CauseCase[]; onCase: () => void }) {
   const [memo, setMemo] = useState('');
   const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState<string | null>(null);
+  const going = useRef(false); // (N10: a second click before the first answer came back sent a second row)
   const mine = cases.filter((x) => x.candidate === c.id && x.family === f.key);
-  const answer = (a: CauseCase['answer']) => { countUse(`cause.case.${a}`); setBusy(true); void api.causeCaseAdd(eq, { family: f.key, candidate: c.id, answer: a, memo, rolls }).then(() => { setMemo(''); onCase(); }).finally(() => setBusy(false)); };
+  const answer = (a: CauseCase['answer']) => {
+    if (going.current) return;
+    going.current = true; countUse(`cause.case.${a}`); setBusy(true); setFail(null);
+    void api.causeCaseAdd(eq, { family: f.key, candidate: c.id, answer: a, memo, rolls }).then(() => { setMemo(''); onCase(); })
+      .catch((e: unknown) => setFail(`저장 못 함: ${e instanceof Error ? e.message : String(e)}`)).finally(() => { going.current = false; setBusy(false); });
+  };
   const n = f.candidates.filter((x) => x.side === c.side).length || 1;
   const w0 = PRIOR[c.side] / n;
   const steps = Object.entries(c.bundles);
@@ -208,8 +221,18 @@ function Staircase({ c, f, level, onClose, eq, rolls, cases, onCase }: { c: Caus
         <input type="text" className="input" style={{ flex: '1 1 240px' }} placeholder="메모 (무엇을 보았나)" value={memo} onChange={(e) => setMemo(e.target.value)} data-testid="cause-case-memo" />
         {(['맞음', '아님', '모름'] as const).map((a) => <button key={a} type="button" className="btn sm" disabled={busy} data-testid={`cause-case-${a}`} onClick={() => answer(a)}>{a}</button>)}
       </div>
-      {mine.length > 0 && <ul className="small" data-testid="cause-case-list">{mine.map((x) => <li key={x.at + x.memo}>{localTime(x.at)} · <b>{x.answer}</b>{x.memo ? ` — ${x.memo}` : ''}</li>)}</ul>}
+      {fail && <div className="small warn-txt" role="alert">{fail}</div>}
+      {mine.length > 0 && <ul className="small" data-testid="cause-case-list">{mine.map((x) => <li key={x.id}>{localTime(x.at)} · <b>{x.answer}</b>{x.memo ? ` — ${x.memo}` : ''}{' '}
+        <CaseDelete eq={eq} id={x.id} onDone={onCase} /></li>)}</ul>}
     </section>);
+}
+
+/** RC7 N10: take one checked candidate back (one click — a second click while it goes is ignored). */
+function CaseDelete({ eq, id, onDone }: { eq: string; id: string; onDone: () => void }) {
+  const [state, setState] = useState<'idle' | 'going' | 'failed'>('idle');
+  return <button type="button" className="btn sm" data-testid="cause-case-delete" disabled={state === 'going'} title="이 확인을 지웁니다"
+    onClick={() => { if (state === 'going') return; setState('going'); void api.causeCaseDelete(eq, id).then(onDone, () => setState('failed')); }}>
+    {state === 'going' ? '지우는 중…' : state === 'failed' ? '못 지움 — 다시' : '지우기'}</button>;
 }
 
 function tabMark(d: Cause, k: string): string {
@@ -219,7 +242,7 @@ function tabMark(d: Cause, k: string): string {
   return k in m ? (m[k] ? ' ✔' : ' –') : '';
 }
 
-function TabBody({ tab, d, cases, others, onData }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[]; onData: () => void }) {
+function TabBody({ tab, d, cases, others, onData, onCase }: { tab: string; d: Cause; cases: CauseCase[]; others: CauseCase[]; onData: () => void; onCase: () => void }) {
   const fam = (k: string) => d.families.find((x) => x.key === k);
   const head = (what: string) => <div className="small muted" style={{ marginBottom: 6 }}>{what}</div>;
   if (tab === 'eq_roll') {
@@ -317,7 +340,8 @@ function TabBody({ tab, d, cases, others, onData }: { tab: string; d: Cause; cas
       <tr><td>D13 설비의 정렬 방식(S1 ~ S10)</td><td className="muted">넣는 곳 없음 — 다음 판(설비 담당에게 물을 것)</td></tr>
     </tbody></table>
     <div className="panel-title small" style={{ marginTop: 8 }}>확정 사례 — 이 설비</div>
-    {cases.length ? <ul className="small" data-testid="cause-cases">{cases.map((x) => <li key={x.at + x.candidate + x.memo}>{localTime(x.at)} · {Lko(`hyp_${x.candidate}`)} · <b>{x.answer}</b>{x.memo ? ` — ${x.memo}` : ''}</li>)}</ul>
+    {cases.length ? <ul className="small" data-testid="cause-cases">{cases.map((x) => <li key={x.id}>{localTime(x.at)} · {Lko(`hyp_${x.candidate}`)} · <b>{x.answer}</b>{x.memo ? ` — ${x.memo}` : ''}{' '}
+      <CaseDelete eq={d.equip_id} id={x.id} onDone={onCase} /></li>)}</ul>
       : <div className="small muted">아직 없음 — 후보를 눌러 근거 풀이에서 [맞음 · 아님 · 모름]</div>}</div>);
 }
 

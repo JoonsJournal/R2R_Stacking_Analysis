@@ -57,3 +57,11 @@ def test_the_parity_change_leaves_the_design_stagger_out():
     f = sy.roll("A1", seed=2)
     r = series(f, S, analyse(f, S))
     assert np.nanmedian([x for x in r["parity"] if x is not None]) < 1.0
+
+
+def test_a_roll_without_usable_bars_has_the_full_shape():
+    """RC7 (bundle 1 Chrome check): a roll whose bars are all skipped (too few layers) — the same keys as any roll, so
+    ③'s roll-trend tab does not break on it (it emptied the whole screen on the 1100-roll seed)."""
+    full = {"uids", "labels", "used", "rows", "cams", "main", "rho", "jitter", "parity", "cell"}
+    out = series({"bars": [{"uid": "u1", "label": "Bar1", "skip": "층 부족"}]}, settings(), {"enough": False})
+    assert set(out) == full and out["uids"] == [] and out["used"] == []

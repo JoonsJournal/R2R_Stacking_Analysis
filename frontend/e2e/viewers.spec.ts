@@ -93,7 +93,7 @@ test('a failing request shows status, path and request ID with [다시 시도]',
   await expect(page.getByTestId('roll-summary-title')).toBeVisible();
 });
 
-test('a slow request waits with "계산 중 (n초)" instead of failing; after a minute [계속 기다리기 | 취소] (PLAN P5)', async ({ page }) => {
+test('a slow request waits with "계산 중 (n초)" and [취소] instead of failing; after a minute [계속 기다리기 | 취소] (PLAN P5)', async ({ page }) => {
   test.setTimeout(40_000);
   await page.clock.install();
   await page.route('**/api/equipments/E2E/matrix**', () => { /* never answered */ });
@@ -101,6 +101,7 @@ test('a slow request waits with "계산 중 (n초)" instead of failing; after a 
   await expect(page.getByText('롤 매트릭스를 불러오는 중…')).toBeVisible();
   await page.clock.fastForward(4_000);
   await expect(page.getByTestId('load-wait')).toContainText('계산 중');
+  await expect(page.getByTestId('load-cancel')).toBeVisible(); // (RC7 1-1: a wait over 3 s can be cancelled)
   await page.clock.fastForward(12_000);  // past the old 10 s limit: still waiting, no error
   await expect(page.getByTestId('load-error')).toHaveCount(0);
   await expect(page.getByTestId('load-wait')).toBeVisible();

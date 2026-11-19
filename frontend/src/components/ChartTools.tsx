@@ -72,7 +72,7 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
       </span>}
       {(png || xlsx) && <span className="row" style={{ gap: 2 }}>
         {png && btn('png', false, '그림 (PNG)', png, 'PNG', 'png')}
-        {xlsx && <button type="button" className="btn sm" data-testid={`${name}-xlsx`} data-href={xlsx} title="값 (xlsx)" onClick={() => { countUse(`${name}.btn.xlsx`); void downloadUrl(xlsx, `${name}.xlsx`); }}>xlsx</button>}
+        {xlsx && <XlsxButton name={name} url={xlsx} />}
       </span>}
       <HelpButton name={name} />
       {children}
@@ -155,4 +155,25 @@ export function MarkChoice() {
         onChange={(e) => { keep('ui.fpJoinAll', e.target.checked ? '1' : null); set({ fpJoinAll: e.target.checked }); }} /> {Lko('join_all')}</label>
     </span>
   );
+}
+
+/** RC7 1-1: the xlsx is made on the server — after 1 s "만드는 중 (n초)", after 3 s [취소] (ends at once); a failure is a notice. */
+function XlsxButton({ name, url }: { name: string; url: string }) {
+  const [t0, setT0] = useState<number | null>(null);
+  const [, tick] = useState(0);
+  const ctl = useRef<AbortController | null>(null);
+  useEffect(() => { if (t0 == null) return undefined; const id = setInterval(() => tick((x) => x + 1), 500); return () => clearInterval(id); }, [t0]);
+  useEffect(() => () => ctl.current?.abort(), []);
+  const s = t0 == null ? 0 : (Date.now() - t0) / 1000;
+  const go = () => {
+    if (ctl.current) return;
+    countUse(`${name}.btn.xlsx`);
+    const c = new AbortController(); ctl.current = c; setT0(Date.now());
+    void downloadUrl(url, `${name}.xlsx`, c.signal).finally(() => { ctl.current = null; setT0(null); });
+  };
+  return <>
+    <button type="button" className="btn sm" data-testid={`${name}-xlsx`} data-href={url} title="값 (xlsx)" disabled={t0 != null} onClick={go}>
+      {t0 != null && s >= 1 ? `xlsx 만드는 중 (${Math.floor(s)}초)` : 'xlsx'}</button>
+    {t0 != null && s >= 3 && <button type="button" className="btn sm" data-testid={`${name}-xlsx-cancel`} onClick={() => ctl.current?.abort()}>취소</button>}
+  </>;
 }

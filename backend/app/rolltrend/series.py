@@ -37,8 +37,8 @@ def _line(y: np.ndarray, used: np.ndarray) -> dict:
 def series(feat: dict, s: dict, analysis: dict, exclude: set[str] | None = None, part: tuple[int, int] | None = None) -> dict:
     exclude = exclude or set()
     bars = [b for b in feat["bars"] if "f" in b and not b.get("skip")]
-    if not bars:
-        return {"uids": [], "rows": {}}
+    if not bars:  # (RC7: the same shape as below — a roll whose bars are all skipped emptied ③'s screen)
+        return {"uids": [], "labels": [], "used": [], "rows": {}, "cams": {}, "main": "Tx", "rho": [], "jitter": [], "parity": [], "cell": []}
     n = len(bars)
     pos = np.arange(n)
     used = np.array([b["uid"] not in exclude for b in bars]) & ((pos >= part[0]) & (pos <= part[1]) if part else True)

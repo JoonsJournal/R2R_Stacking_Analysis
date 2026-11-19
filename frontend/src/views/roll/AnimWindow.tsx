@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
 import { LinkButtons } from '../../components/LinkButtons';
+import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
 import { announceHello, announceValue, onChartChoice, parseSpan } from '../../lib/animLink';
 import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBetween, refOf, type Span, type View } from '../../lib/animDraw';
@@ -34,7 +35,7 @@ export default function AnimWindow() {
   const [sp] = useSearchParams();
   const eq = sp.get('eq') ?? '', product = sp.get('product'), rolls = (sp.get('rolls') ?? '').split(',').filter(Boolean);
   const [span, setSpan] = useState<Span | null>(parseSpan(sp.get('span')));
-  const [d, err] = useAsync(() => (eq && rolls.length ? api.fpLayers(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]);
+  const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.fpLayers(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]);
   const parity = useUI((s) => s.parity) as 'all' | 'odd' | 'even';
   const [kind, setKind] = useSessionState<Kind>('roll', 'anim.kind', 'actual');
   const kindRef = useRef(kind); kindRef.current = kind;
@@ -285,7 +286,9 @@ export default function AnimWindow() {
   };
   const png = () => { const c = cv.current; if (c) void downloadUrl(c.toDataURL('image/png'), `animation_${eq}.png`); };
   const [rec, setRec] = useState(false);
-  const canRec = typeof MediaRecorder !== 'undefined' && !!cv.current?.captureStream;
+  // (not from the canvas itself: it is not there on the first render, so the button came later, the row wrapped and the
+  // playback bar moved down under the mouse — RC7 N11 "only the first click")
+  const canRec = typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype;
   const video = () => {  // 6: the playback span as it is set now, recorded from the canvas (webm)
     const c = cv.current; if (!c || rec) return;
     const stream = c.captureStream(60), mr = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
@@ -306,8 +309,8 @@ export default function AnimWindow() {
       { key: 'png', group: 'export', label: 'PNG 로 저장', run: png },
     ] });
   };
-  if (err) return <div className="empty">층별 값을 받지 못했습니다 — {String(err)}</div>;
-  if (!d || !seq) return <div className="empty">층별 값을 받는 중… (롤마다 처음 한 번 1 ~ 2초)</div>;
+  if (!eq || !rolls.length) return <div className="empty" data-testid="anim-norolls">재생할 롤이 없습니다 — ③ 롤 보기에서 롤을 고른 뒤 [▶ 애니메이션 보기] 를 누르세요</div>;
+  if (err || !d || !seq) return <LoadState err={err} onRetry={retry} label="층별 값을 받는 중… (롤마다 처음 한 번 1 ~ 2초)" />; // (RC7 1-1: time · 취소 · 다시 시도)
   const nBars = seq.barFirst.length, durS = (unit === 'bar' ? nBars : seq.n) / Math.max(1, speed), perBar = seq.n / Math.max(1, nBars) / Math.max(1, speed);
   const slider = (label: string, v: number, set: (v: number) => void, max: number, testid: string, min = 0) => (
     <label className="row small" style={{ gap: 4 }}>{label}<input type="range" min={min} max={max} value={v} data-testid={`${testid}-range`} onChange={(e) => set(Number(e.target.value))} />
@@ -340,9 +343,11 @@ export default function AnimWindow() {
         </div></details>
         <button type="button" className="btn sm" data-testid="anim-png" onClick={png}>PNG</button>
         {canRec && <button type="button" className="btn sm" data-testid="anim-video" disabled={rec} title={(unit === 'bar' ? nBars : seq.n) / speed > 120 ? '길어요 — [bar 마다] 로 바꾸면 짧아집니다' : '재생 구간을 지금 설정으로 녹화(webm)'} onClick={video}>{rec ? '녹화 중…' : '동영상'}</button>}
-        <span className="muted">{keyName()}+휠 = 확대 · Shift+끌기 = 이동 · Shift+휠 = 편차 배율 · Space = 재생/일시정지 · ← → 층 · {keyName()}+← → bar · Home · End</span>
       </div>
-      <div className="row small" style={{ gap: 8, minHeight: 22 }} data-testid="anim-info"><b ref={info} data-testid="anim-pos" /> <span ref={timeEl} className="muted" />
+      <div className="small muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} data-testid="anim-hint"
+        title="휠 = 확대 · Shift+끌기 = 이동 · Shift+휠 = 편차 배율 · Space = 재생/일시정지 · ← → 층 · bar · Home · End">
+        {keyName()}+휠 = 확대 · Shift+끌기 = 이동 · Shift+휠 = 편차 배율 · Space = 재생/일시정지 · ← → 층 · {keyName()}+← → bar · Home · End</div>
+      <div className="row small" style={{ gap: 8, minHeight: 24 }} data-testid="anim-info"><b ref={info} data-testid="anim-pos" /> <span ref={timeEl} className="muted" />
         <span ref={diagEl} className="chip" data-testid="anim-diag" />
         <span className="muted">· 편차 ×{factor} · 화살표 최대 = {fmt(maxUm, 1)} µm{kind === 'rel' ? ' · Datum 상대값: bar 의 시작 = 기준(겹침)' : ''}</span></div>
       <div style={{ position: 'relative' }}>

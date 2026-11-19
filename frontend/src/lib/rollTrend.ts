@@ -31,9 +31,9 @@ export function useRollTrend(eq: string, product: string | null, rolls: string[]
 /** The diagnosis (4-5) under the same condition as the roll-trend tab and the run chart (one exclude list). */
 export function useDiagnosis(eq: string, product: string | null, rolls: string[], on = true) {
   const t = useRollTrend(eq, product, rolls, on);
-  const [diag, err] = useAsync(() => (on && rolls.length && t.base ? api.rollDiagnosis(eq, { product, rolls, exclude: t.exclude }) : Promise.resolve(null)),
+  const [diag, err, , retry] = useAsync(() => (on && rolls.length && t.base ? api.rollDiagnosis(eq, { product, rolls, exclude: t.exclude }) : Promise.resolve(null)),
     [eq, product, rolls.join(','), on, !!t.base, t.exclude.join(',')]);
-  return { ...t, diag, diagErr: err };
+  return { ...t, diag, diagErr: err ?? t.err, diagRetry: err ? retry : t.retry }; // (RC7 1-1: the panel says a failure of either step)
 }
 
 export const setRtCond = (c: Partial<RtCond>) => useUI.getState().set({ rtCond: { ...useUI.getState().rtCond, ...c } });

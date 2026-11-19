@@ -5,15 +5,17 @@
 // A candidate or evidence line stresses its bars in every window (rtFocus). Names from the dictionary (hyp_*).
 import { useState } from 'react';
 import type { DiagCand, Diagnosis } from '../../api';
+import { LoadState } from '../../components/LoadState';
 import { L, Lko } from '../../lib/labels';
 import { useDiagnosis } from '../../lib/rollTrend';
 import { useUI } from '../../store';
 
 const SIDE_KEY: Record<string, string> = { roll: 'side_roll', equip: 'side_equip', camera: 'side_camera' };
 
-export function DiagPanel({ diag, onTab, onBar }: { diag: Diagnosis | null; onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void }) {
+export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: Diagnosis | null; err?: string | null; onRetry?: () => void;
+  onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void }) {
   const [copied, setCopied] = useState(false);
-  if (!diag) return <aside className="diag-panel" data-testid="diag-panel">진단을 계산하는 중…</aside>;
+  if (!diag) return <aside className="diag-panel" data-testid="diag-panel"><LoadState err={err} onRetry={onRetry} compact label="진단을 계산하는 중… (롤마다 처음 한 번 1 ~ 3초)" /></aside>;
   const one = diag.level <= 1;
   const sides = (['roll', 'equip', 'camera'] as const).filter((s) => diag.sides[s]);
   const shown = (c: DiagCand) => c.strength === '강함' || c.strength === '보통';
@@ -32,7 +34,7 @@ export function DiagPanel({ diag, onTab, onBar }: { diag: Diagnosis | null; onTa
             <span className="muted">{e.id}</span> {e.link ? <button type="button" className="link" onClick={() => { if (e.link?.tab) onTab(e.link.tab, e.link.row); if (e.link?.bar) onBar(e.link.bar); }}>{e.text}</button> : e.text}
           </li>))}</ul></section>
       <section data-testid="diag-cands"><h4>④ 후보 — {diag.verdict}</h4>
-        {sides.length === 0 && <p className="muted">후보 없음 — 찾은 유형({diag.found.join(', ') || '없음'})이 가설 사전의 관련 유형에 없음</p>}
+        {sides.length === 0 && <p className="muted">후보 없음 — 찾은 유형: {diag.found.join(', ') || '없음'}</p>}
         {sides.map((s) => (
           <div key={s} className="diag-side" data-testid={`diag-side-${s}`}>
             <div className="row small" style={{ gap: 6 }}><b>{Lko(SIDE_KEY[s])}</b>
@@ -43,7 +45,8 @@ export function DiagPanel({ diag, onTab, onBar }: { diag: Diagnosis | null; onTa
             {diag.candidates.some((c) => c.side === s && !shown(c)) && <details className="small"><summary className="muted">약함 · 배제 {diag.candidates.filter((c) => c.side === s && !shown(c)).length}개</summary>
               {diag.candidates.filter((c) => c.side === s && !shown(c)).map((c) => <Cand key={c.id} c={c} />)}</details>}
           </div>))}
-        <p className="small muted">그 밖의 원인 {diag.other}{diag.undecided ? ` · 아직 가르지 못한 몫 ${diag.undecided}` : ''} · 추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배), 과거 빈도가 아님</p></section>
+        {diag.other != null && <p className="small muted">그 밖의 원인 {diag.other}{diag.undecided ? ` · 아직 가르지 못한 몫 ${diag.undecided}` : ''} · 추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배), 과거 빈도가 아님</p>}
+        <p className="small muted" data-testid="diag-from-cause">⑤ 원인 분석과 같은 계산{(diag.families?.length ?? 0) > 1 ? ` — 찾은 것 ${diag.families!.length}개 가운데 첫째(${diag.families![0].title}). 나머지는 ⑤ 에서` : ''}</p></section>
       <section data-testid="diag-factors"><h4>⑤ 요인 풀이</h4>
         {diag.factors.length === 0 ? <p className="muted">후보가 없어 풀 요인이 없음</p> : (
           <div className="diag-factors small">{diag.factors.filter((f) => !f.excluded).map((f) => (  // (a block per factor: six columns do not fit 360 px)
@@ -86,6 +89,6 @@ function Cand({ c }: { c: DiagCand }) {
 /** ③ (and the separate chart window): the panel when [진단 열기] was pressed in this window. */
 export function DiagDrawer({ eq, product, rolls, onTab, onBar }: { eq: string; product: string | null; rolls: string[]; onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void }) {
   const open = useUI((s) => s.diagOpen);
-  const { diag } = useDiagnosis(eq, product, rolls, open && rolls.length > 0);
-  return open && rolls.length ? <DiagPanel diag={diag} onTab={onTab} onBar={onBar} /> : null;
+  const { diag, diagErr, diagRetry } = useDiagnosis(eq, product, rolls, open && rolls.length > 0);
+  return open && rolls.length ? <DiagPanel diag={diag} err={diagErr} onRetry={diagRetry} onTab={onTab} onBar={onBar} /> : null;
 }

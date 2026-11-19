@@ -6,9 +6,9 @@ import { useUI } from '../store';
 export type Downloaded = { ok: true; name: string; size: number } | { ok: false; msg: string };
 
 /** Fetch `url` and save it (the browser's download folder). `fallback` names the file when the server gives no name. */
-export async function downloadUrl(url: string, fallback = 'download'): Promise<Downloaded> {
+export async function downloadUrl(url: string, fallback = 'download', signal?: AbortSignal): Promise<Downloaded> {
   try {
-    const r = await fetch(url);
+    const r = await fetch(url, { signal });
     if (!r.ok) {
       let detail = '';
       try { const j = await r.json(); detail = typeof j?.detail === 'string' ? j.detail : ''; } catch { /* not JSON */ }
@@ -24,6 +24,7 @@ export async function downloadUrl(url: string, fallback = 'download'): Promise<D
     window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     return { ok: true, name, size: blob.size };
   } catch (e) {
+    if (signal?.aborted) return { ok: false, msg: '취소됨' }; // (RC7 1-1: cancelled by the user — not a failure to report)
     const msg = e instanceof Error ? e.message : String(e);
     useUI.getState().notify(`파일을 받지 못했습니다: ${msg}`);
     return { ok: false, msg };

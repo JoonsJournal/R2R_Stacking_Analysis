@@ -203,6 +203,67 @@ def test_the_tuning_summary_has_no_names(client_heavy):
     assert c.post(f"/ops/rolltrend-summary/more?max_new=0&dataset={ds}").status_code == 422
 
 
+def test_more_goes_past_a_failing_roll_and_counts_it(client_heavy, monkeypatch):
+    """RC7 1-4: a roll that fails does not stop the rest; it is counted by the kind of reason (no name) and not tried
+    again; a failed save counts too (it is not "made"); the rolls left = all − made − failed."""
+    import json
+    from pathlib import Path
+    from app.rolltrend import summary
+    c, ds, heavy, store_ = client_heavy
+    d = heavy._dir()
+    for p in d.glob("*.json"):
+        p.unlink()
+    real_make, real_replace = heavy.make, Path.replace
+    (eq0, prod0, roll0), = summary._rolls()  # (the small dataset has one roll: two more names stand in for it)
+    rolls = [(eq0, prod0, roll0), (eq0, prod0, "RX"), (eq0, prod0, "RY")]
+    bad, nosave = rolls[1], rolls[2]
+    monkeypatch.setattr(summary, "_rolls", lambda: rolls)
+
+    def make(eq, prod, roll):
+        if (eq, prod, roll) == bad:
+            raise ValueError("boom")
+        return real_make(eq, prod, roll0)
+
+    def replace(self, target):
+        if Path(target).name == f"{heavy.key(*nosave)}.json":
+            raise OSError("locked")
+        return real_replace(self, target)
+    monkeypatch.setattr(heavy, "make", make)
+    monkeypatch.setattr(Path, "replace", replace)
+    try:
+        r = c.post(f"/ops/rolltrend-summary/more?max_new=200&dataset={ds}").json()
+        assert r == {"made": len(rolls) - 2, "failed": 2, "left": 0}
+        assert c.post(f"/ops/rolltrend-summary/more?max_new=200&dataset={ds}").json() == {"made": 0, "failed": 0, "left": 0}
+        s = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
+        assert s["rolls"]["failed"] == 2 and s["rolls"]["failed_kinds"] == {"계산 오류 (ValueError)": 1, "저장 못 함": 1}
+        assert s["rolls"]["all"] - s["rolls"]["made"] - s["rolls"]["failed"] == 0 and s["rolls"]["made"] == len(rolls) - 2
+        txt = json.dumps(s, ensure_ascii=False)
+        assert "boom" not in txt and "locked" not in txt and f'"{bad[2]}"' not in txt
+    finally:
+        for p in d.glob("*.json"):
+            p.unlink()
+
+
+def test_more_one_at_a_time_counts_down(client_heavy, monkeypatch):
+    """RC7 1-4: the screen asks one roll per call — each call makes one and the rolls left go down by one; the summary
+    read twice is the same (its per-roll rows are kept)."""
+    from app.rolltrend import summary
+    c, ds, heavy, store_ = client_heavy
+    d = heavy._dir()
+    for p in d.glob("*.json"):
+        p.unlink()
+    real_make = heavy.make
+    (eq0, prod0, roll0), = summary._rolls()
+    monkeypatch.setattr(summary, "_rolls", lambda: [(eq0, prod0, r) for r in (roll0, "RX", "RY", "RZ")])
+    monkeypatch.setattr(heavy, "make", lambda eq, prod, roll: real_make(eq, prod, roll0))
+    n = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()["rolls"]["all"]
+    lefts = [c.post(f"/ops/rolltrend-summary/more?max_new=1&dataset={ds}").json()["left"] for _ in range(n)]
+    assert lefts == list(range(n - 1, -1, -1))
+    a = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
+    assert a["rolls"]["made"] == n and list(d.glob("*.row*.json"))
+    assert c.get(f"/ops/rolltrend-summary?dataset={ds}").json() == a
+
+
 def test_roll_trend_api_carries_the_tab_series(client_heavy):
     """4-1: each roll's answer has the series the roll-trend tab draws, one value per bar of the roll."""
     c, ds, heavy, store_ = client_heavy
@@ -228,6 +289,29 @@ def test_roll_diagnosis_api(client_heavy):
     for k in d["candidates"]:
         assert k["pct"] and len(k["range"]) == 2
     assert c.get(url, headers={"If-None-Match": r.headers["etag"]}).status_code == 304
+
+
+def test_diagnosis_concludes_as_the_cause_page(client_heavy):
+    """RC7 N1 ~ N3: for the same rolls and condition the panel's verdict, sides and candidates are ⑤'s (its first
+    finding); ⑤ finding nothing → the panel judges nothing. N4: with five rolls or more no "다른 롤 3개 이상" request."""
+    from app.rolltrend import diagnose
+    c, ds, heavy, store_ = client_heavy
+    bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
+    roll, prod = bars[0]["roll_id"], bars[0]["product"]
+    d = c.get(f"/equipments/EQA/roll-diagnosis?rolls={roll}&product={prod}&dataset={ds}").json()
+    k = c.get(f"/equipments/EQA/cause?rolls={roll}&dataset={ds}").json()
+    if k["families"]:
+        f = k["families"][0]
+        assert d["verdict"].startswith(f["verdict"]) and d["sides"] == f["sides"]
+        assert [(x["id"], x["pct"], x["range"]) for x in d["candidates"]] == [(x["id"], x["pct"], x["range"]) for x in f["candidates"]]
+    else:
+        assert d["candidates"] == [] and d["verdict"].startswith("찾은 것이 없어 판정하지 않음")
+    base = {"trust": {"rolls": 6}, "requests": [{"id": "D1"}, {"id": "D7"}], "factors": [], "facts": {}, "level": 2}
+    fam = {"key": "settle", "title": "t", "verdict": "v", "sides": {}, "other": "5 %", "undecided": None,
+           "candidates": [{"id": "E14", "side": "equip", "support": ["a"], "oppose": [], "strength": "보통", "pct": "55 %", "range": ["25 %", "55 %"]}]}
+    out = diagnose.with_cause(base, {"families": [fam], "level": 2}, [])
+    assert all(r["id"] != "D1" for r in out["requests"]) and out["candidates"][0]["support"] == [{"text": "a"}]
+    assert all(r["id"] != "D1" for r in diagnose.with_cause(base, {"families": [], "level": 2}, [])["requests"])
 
 
 def test_cause_api(client_heavy):
@@ -258,6 +342,33 @@ def test_cause_cases_are_kept_per_dataset(client_heavy):
     assert len(got) == before + 1 and got[-1]["candidate"] == "E14" and got[-1]["memo"].startswith("예열")
     assert c.post(url, json={"candidate": "E14", "answer": "그럴걸"}).status_code == 422
     assert c.get(f"/equipments/OTHER/cause/cases?dataset={ds}").json()["cases"] == []
+
+
+def test_cause_cases_quick_answers_all_kept_and_taken_back(client_heavy):
+    """RC7 N10: answers sent together are all kept (none lost), each has its own id and can be taken back; another
+    equipment's id or an unknown one is 404; a row kept before ids has one from its content."""
+    import json
+    from concurrent.futures import ThreadPoolExecutor
+    from app.causeanalysis import cases
+    c, ds, heavy, store_ = client_heavy
+    url = f"/equipments/EQA/cause/cases?dataset={ds}"
+    before = len(c.get(url).json()["cases"])
+    with ThreadPoolExecutor(6) as ex:
+        rs = list(ex.map(lambda a: c.post(url, json={"family": "settle", "candidate": "E14", "answer": a, "memo": ""}).json(), ["맞음", "아님", "모름"] * 2))
+    got = c.get(url).json()["cases"]
+    assert len(got) == before + 6 and len({x["id"] for x in got}) == len(got)
+    for r in rs:
+        assert c.delete(f"/equipments/EQA/cause/cases/{r['id']}?dataset={ds}").status_code == 200
+    assert len(c.get(url).json()["cases"]) == before
+    assert c.delete(f"/equipments/EQA/cause/cases/{rs[0]['id']}?dataset={ds}").status_code == 404
+    other = c.post(f"/equipments/EQB/cause/cases?dataset={ds}", json={"candidate": "E14", "answer": "모름"}).json()
+    assert c.delete(f"/equipments/EQA/cause/cases/{other['id']}?dataset={ds}").status_code == 404
+    p = cases._path()
+    rows = json.loads(p.read_text(encoding="utf-8"))
+    old = {k: v for k, v in rows[-1].items() if k != "id"}
+    p.write_text(json.dumps(rows[:-1] + [old], ensure_ascii=False), encoding="utf-8")
+    oid = cases.load("EQB")[-1]["id"]
+    assert oid == cases.load("EQB")[-1]["id"] and c.delete(f"/equipments/EQB/cause/cases/{oid}?dataset={ds}").status_code == 200
 
 
 def test_cause_api_leaves_the_excluded_bars_out(client_heavy):

@@ -1034,39 +1034,34 @@ def roll_diagnosis(request: Request, eq: str, rolls: str, product: str | None = 
 
     def make() -> dict:
         an = [_rt_one(eq, prod, r, ex, None) for r in rl]
-        return diagnose.diagnose(eq, prod, an, [heavy.features(eq, prod, r) for r in rl], settings())
-    out = store.memo(("roll-diagnosis", eq, prod, tuple(rl), ex, store.key, digest()), make)
+        d = diagnose.diagnose(eq, prod, an, [heavy.features(eq, prod, r) for r in rl], settings())
+        return diagnose.with_cause(d, _cause(eq, rl, ex), [a for a in an if a.get("enough")])
+    out = store.memo(("roll-diagnosis", eq, prod, tuple(rl), ex, store.key, digest(), rec.digest()), make)
     got = {"D7": any(rec.history(eq, rl).values()), "D8": bool(rec.records(eq)), "D14": rec.roll_dims(eq, rl) is not None}  # (검토 R6-2: "받음 — 결과에 반영")
     out = {**out, "requests": [{**r, "received": bool(got.get(r["id"]))} for r in out.get("requests", [])]}
     return Response(json.dumps({"equip_id": eq, "product": prod, "rolls": rl, **out}, separators=(",", ":"), default=_json_default),
                     media_type="application/json", headers=head)
 
 
-@data.get("/equipments/{eq}/cause")
-def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
-    """RC6 원인 분석 (docs/RC6_CAUSE_ANALYSIS.md 5 · 6 · 8, D25 · D26): the chosen rolls of one equipment (each with its
-    own model) → per phenomenon the measurement in every roll, the discrimination tests, the candidates with the
-    estimated probabilities and ranges, the verdict, the size's shares; the tabs' drawing data. The rolls' analyses are
-    the roll-trend's (the same condition, the same memo); the layer values (meander) from fp-layers. ETag 304."""
-    import hashlib
-
-    from . import fprun
+def _cause_cfg(eq: str, rl: list[str]) -> tuple[dict, dict | None]:
     from .causeanalysis import analyze as cause
-    from .rolltrend import heavy
-    from .rolltrend.settings import digest, settings
-    rl = [r for r in rolls.split(",") if r]
-    if not rl:
-        raise HTTPException(422, "rolls= is required (the rolls to compare)")
-    ex = frozenset(x for x in exclude.split(",") if x)
     from .causeanalysis import records as rec
     cfg = cause.settings()
     dims = rec.roll_dims(eq, rl)
     if dims:  # (D14 written in the roll history table: T17 can be judged)
         cfg = {**cfg, "roll_dims": {"core_mm": dims["core_mm"], "outer_mm": dims["outer_mm"]}}
-    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|{digest()}|cause|{json.dumps(cfg, sort_keys=True)}|{rec.digest()}|{request.url.query}".encode()).hexdigest()[:20] + '"'
-    head = {"ETag": tag, "Cache-Control": "no-cache"}
-    if request.headers.get("if-none-match") == tag:
-        return Response(status_code=304, headers=head)
+    return cfg, dims
+
+
+def _cause(eq: str, rl: list[str], ex: frozenset) -> dict:
+    """⑤'s analysis of these rolls under this condition (kept per condition) — the cause page and the diagnosis panel's
+    conclusion read this one result (RC7 N1 ~ N4: two calculations gave two answers for the same rolls)."""
+    from . import fprun
+    from .causeanalysis import analyze as cause
+    from .causeanalysis import records as rec
+    from .rolltrend import heavy
+    from .rolltrend.settings import digest, settings
+    cfg, dims = _cause_cfg(eq, rl)
 
     def make() -> dict:
         bf = store.frame(eq, None)
@@ -1088,7 +1083,29 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
             out.append({"roll": r, "model": prod, "feat": f, "analysis": a, "layers": layers})
         hist = rec.history(eq, rl)
         return {**cause.analyze(out, settings(), cfg, records=rec.records(eq), n_history=sum(1 for v in hist.values() if v)), "records": rec.records(eq), "roll_dims": dims}
-    res = store.memo(("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True), rec.digest()), make)
+    return store.memo(("cause", eq, tuple(rl), ex, store.key, digest(), json.dumps(cfg, sort_keys=True), rec.digest()), make)
+
+
+@data.get("/equipments/{eq}/cause")
+def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
+    """RC6 원인 분석 (docs/RC6_CAUSE_ANALYSIS.md 5 · 6 · 8, D25 · D26): the chosen rolls of one equipment (each with its
+    own model) → per phenomenon the measurement in every roll, the discrimination tests, the candidates with the
+    estimated probabilities and ranges, the verdict, the size's shares; the tabs' drawing data. The rolls' analyses are
+    the roll-trend's (the same condition, the same memo); the layer values (meander) from fp-layers. ETag 304."""
+    import hashlib
+
+    from .causeanalysis import records as rec
+    from .rolltrend.settings import digest
+    rl = [r for r in rolls.split(",") if r]
+    if not rl:
+        raise HTTPException(422, "rolls= is required (the rolls to compare)")
+    ex = frozenset(x for x in exclude.split(",") if x)
+    cfg, _dims = _cause_cfg(eq, rl)
+    tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|{digest()}|cause|{json.dumps(cfg, sort_keys=True)}|{rec.digest()}|{request.url.query}".encode()).hexdigest()[:20] + '"'
+    head = {"ETag": tag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=head)
+    res = _cause(eq, rl, ex)
     return Response(json.dumps({"equip_id": eq, **res}, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
 
 
@@ -1149,6 +1166,15 @@ def cause_case_add(eq: str, item: dict):
         return cases.add(eq, item)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+
+
+@data.delete("/equipments/{eq}/cause/cases/{cid}")
+def cause_case_delete(eq: str, cid: str):
+    """RC7 N10: take a checked candidate back."""
+    from .causeanalysis import cases
+    if not cases.delete(eq, cid):
+        raise HTTPException(404, "no such case")
+    return {"deleted": cid}
 
 
 @data.get("/ops/rolltrend-summary")

@@ -177,3 +177,28 @@ def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: 
             "verdict": verdict(res, level) if cands else "후보 없음 — 찾은 유형이 가설 사전의 관련 유형에 없음",
             "factors": factors, "requests": reqs, "tests": [t for a in ok for t in a.get("tests", [])][:11],
             "trust": {"rolls": ev["n_rolls"], "bars": n_bars, "used": n_used, "limits": limits}}
+
+
+def with_cause(d: dict, c: dict, ok: list[dict]) -> dict:
+    """RC7 N1 ~ N4: the panel's conclusion is ⑤'s — its first finding's verdict, sides and candidates (the panel's own
+    evidence, impact and limits stay). The factor table and the requested data follow those candidates; with five rolls
+    or more the panel no longer asks for "다른 롤 3개 이상" (N4). ⑤ found nothing → nothing is judged (as on ⑤)."""
+    fams = c.get("families") or []
+    n = d["trust"]["rolls"]
+    out = {**d, "level": c.get("level", d["level"]), "families": [{"key": f["key"], "title": f.get("title", f["key"]), "verdict": f.get("verdict", "")} for f in fams]}
+    if not fams:
+        out.update(candidates=[], sides={}, other=None, undecided=None, factors=[], requests=[r for r in d["requests"] if r["id"] != "D1" or n < 5],
+                   verdict="찾은 것이 없어 판정하지 않음" + (" — 롤마다 경향이 없음" if c.get("none") else " — 찾은 모양이 가설의 기대와 맞지 않음"))
+        return out
+    f = fams[0]
+    cands = [{**x, "support": [{"text": t} for t in x.get("support", [])], "oppose": [{"text": t} for t in x.get("oppose", [])],
+              "cases": sorted(H[x["id"]][1]) if x["id"] in H else []} for x in f.get("candidates", [])]
+    q = {x["id"]: x.get("quantity") for x in d["factors"]}
+    factors = [{"id": x["id"], "quantity": q.get(x["id"]), "match": [t["text"] for t in x["support"]], "against": [t["text"] for t in x["oppose"]],
+                "unknown": x.get("unknown", []), "strength": x["strength"], "excluded": x["strength"] == "배제"} for x in cands]
+    reqs = _requests([{**x, "score": x.get("score", 0)} for x in cands if x["id"] in H], d["facts"], ok) if cands else []
+    if n >= 5:
+        reqs = [r for r in reqs if r["id"] != "D1"]
+    out.update(candidates=cands, sides=f.get("sides") or {}, other=f.get("other"), undecided=f.get("undecided"), factors=factors, requests=reqs,
+               verdict=f.get("verdict", "") + (f" — {f.get('title')}" if len(fams) > 1 else ""))
+    return out

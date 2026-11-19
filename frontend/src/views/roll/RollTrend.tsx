@@ -84,7 +84,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
       <div className="small chain-conclusion" data-testid="rt-found">  {/* (4-5 makes this the 진단 줄; here what was found, per roll) */}
         {d.rolls.map((ro) => (
           <span key={ro.roll} style={{ marginRight: 10 }} data-testid="rt-found-roll">
-            <b>{ro.roll}</b>: {ro.series && !ro.series.used.some(Boolean) ? ' 분석 조건 밖 — 이 롤의 bar 는 모두 뺌' : !ro.enough ? `판정 못 함 — ${ro.why ?? ''}` : ro.findings.some((f) => f.show)
+            <b>{ro.roll}</b>: {(ro.series?.uids.length ?? 0) > 0 && !(ro.series?.used ?? []).some(Boolean) ? ' 분석 조건 밖 — 이 롤의 bar 는 모두 뺌' : !ro.enough ? `판정 못 함 — ${ro.why ?? ''}` : ro.findings.some((f) => f.show)
               ? ro.findings.filter((f) => f.show).map((f) => <span key={f.id} className="chip" title={L(`case_${f.id}`)} data-testid={`rt-case-${f.id}`} style={{ marginLeft: 4 }}>{f.id} {Lko(`case_${f.id}`)}</span>)
               : ro.none ? ' 경향 없음' : ' 섞임 — 유형 없음'}
             {ro.enough && (ro.not_judged?.length ?? 0) > 0 && <span className="muted" data-testid="rt-not-judged" title={(ro.not_judged ?? []).map((k) => `${k} ${Lko(`case_${k}`)}`).join(' · ')}>

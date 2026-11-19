@@ -107,10 +107,14 @@ def make(eq: str, product: str, roll: str) -> dict:
     return _jsonable(out)
 
 
+def key(eq: str, product: str, roll: str) -> str:
+    """The roll's key for this dataset state and these settings (the kept file's name)."""
+    return hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest()}|v{FEATURES_VERSION}".encode()).hexdigest()[:16]
+
+
 def _path(eq: str, product: str, roll: str):
-    key = hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest()}|v{FEATURES_VERSION}".encode()).hexdigest()[:16]
     d = _dir()
-    return d / f"{key}.json" if d is not None else None
+    return d / f"{key(eq, product, roll)}.json" if d is not None else None
 
 
 def stored(eq: str, product: str, roll: str) -> bool:
@@ -119,9 +123,9 @@ def stored(eq: str, product: str, roll: str) -> bool:
     return p is not None and p.exists()
 
 
-def features(eq: str, product: str, roll: str) -> dict:
+def features(eq: str, product: str, roll: str, must_keep: bool = False) -> dict:
     """The roll's heavy features — read from <dataset>/rolltrend/ when made for this dataset state and these settings,
-    else made and kept."""
+    else made and kept. must_keep: a failed save raises (the tuning summary counts kept rolls only — RC7 1-4)."""
     p = _path(eq, product, roll)
     if p is not None and p.exists():
         try:
@@ -135,5 +139,7 @@ def features(eq: str, product: str, roll: str) -> dict:
             tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
             tmp.replace(p)
         except OSError:
-            pass  # (a full disk: it is made again next time)
+            if must_keep:
+                raise
+            # (a full disk: it is made again next time)
     return out

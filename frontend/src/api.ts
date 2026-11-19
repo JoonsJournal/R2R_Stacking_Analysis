@@ -501,7 +501,7 @@ export type RollHistory = { made?: string; stored_days?: number; print_lot?: str
 export type EquipRecord = { id: string; eq: string; at: string; kind: 'stop' | 'maintenance' | 'camera' | 'consumable' | 'other'; memo: string };
 export type Cause = { equip_id: string; level: number; n_ok?: number; trend?: boolean; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string;
   records?: EquipRecord[]; roll_dims?: { core_mm: number; outer_mm: number; n: number } | null };
-export type CauseCase = { eq: string; family: string; candidate: string; answer: '맞음' | '아님' | '모름'; memo: string; rolls: string[]; at: string };
+export type CauseCase = { id: string; eq: string; family: string; candidate: string; answer: '맞음' | '아님' | '모름'; memo: string; rolls: string[]; at: string };
 /** RC6 5-1 · D31 every layer at once (GET /equipments/{eq}/fp-layers): values [layer][camera][x, y] µm, three kinds. */
 export type FpLayersBar = { uid: string; label: string; roll: string; ng: boolean; t0: string | null; t1: string | null; layer: number[]; odd: boolean[];
   raw: (number | null)[][][]; actual: (number | null)[][][]; rel: (number | null)[][][]; datum_odd: (number | null)[][]; datum_even: (number | null)[][] };
@@ -513,14 +513,15 @@ export type DiagCand = { id: string; side: 'roll' | 'equip' | 'camera'; cases: s
 export type Diagnosis = {
   equip_id: string; product: string; rolls: string[]; level: number; head: { inside: string; rho: string | null; along: string }; impact: string;
   evidence: DiagEvidence[]; found: string[]; candidates: DiagCand[]; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
-  other: string; undecided: string | null; verdict: string;
+  other: string | null; undecided: string | null; verdict: string; families?: { key: string; title: string; verdict: string }[]; // (RC7 N1 ~ N4: ⑤'s findings — the conclusion is the first one's)
+  
   factors: { id: string; quantity: string | null; match: string[]; against: string[]; unknown: string[]; strength: string; excluded: boolean }[];
   requests: { id: string; what: string; ease: number; where: string; link: string | null; ready: boolean; received?: boolean; why: string; pairs: string[][] }[]; // (ready: the place exists now — 검토 R4-2)
   trust: { rolls: number; bars: number; used: number; limits: string[] };
 };
 
 export interface RolltrendSummary {
-  rolls: { all: number; made: number; analysed: number; bars: number; too_few: number };
+  rolls: { all: number; made: number; analysed: number; bars: number; too_few: number; failed: number; failed_kinds: Record<string, number> };
   growth_um: { p50: number | null; p90: number | null; p99: number | null }; jitter_um: number | null; trend_bar_share: number | null;
   reset: Record<string, number>; wording: Record<string, number>; cases_top: [string, number][]; outlier_bar_share: Record<string, number>;
   near_threshold: number | null; periodic: { share: number | null; median_layers: number | null }; camera_suspect_equipments: number;
@@ -789,10 +790,14 @@ export const api = {
   equipRecordAdd: (eq: string, r: { at: string; kind: EquipRecord['kind']; memo: string }) => send<EquipRecord>('POST', withDataset(`/equipments/${encodeURIComponent(eq)}/equip-records`), r),
   equipRecordDelete: (eq: string, id: string) => send<{ deleted: string }>('DELETE', withDataset(`/equipments/${encodeURIComponent(eq)}/equip-records/${encodeURIComponent(id)}`)),
   causeCases: (eq: string) => get<{ equip_id: string; cases: CauseCase[]; others?: CauseCase[] }>(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`),
-  causeCaseAdd: (eq: string, c: Omit<CauseCase, 'eq' | 'at'>) => {
+  causeCaseAdd: (eq: string, c: Omit<CauseCase, 'id' | 'eq' | 'at'>) => {
     const path = withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases`);
     return send<CauseCase>('POST', path, c).then((r) => { cache.delete(withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`)); return r; }); // (the list read again)
   },
+  /** RC7 N10: take a checked candidate back. */
+  causeCaseDelete: (eq: string, id: string) =>
+    send<{ deleted: string }>('DELETE', withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases/${encodeURIComponent(id)}`))
+      .then((r) => { cache.delete(withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`)); return r; }),
   fpLayers: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<FpLayers>(`/equipments/${encodeURIComponent(eq)}/fp-layers${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   rollDiagnosis: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }) =>
@@ -853,7 +858,11 @@ export const api = {
   recomputeAll: () => send<RecomputeAll>('POST', '/datasets/recompute-all'),
   /** RC6 [롤 경향 조정 요약] (design 12.1): aggregates over the rolls analysed; more rolls on request. */
   rolltrendSummary: () => get<RolltrendSummary>(`/ops/rolltrend-summary${q({})}`),
-  rolltrendMore: (n: number) => send<{ made: number; left: number }>('POST', `/ops/rolltrend-summary/more?max_new=${n}`),
+  /** RC7 1-4: one call makes up to n rolls; the dataset is named (a POST went without it: 422) and a roll that
+   *  takes more than two minutes counts as a time-out. */
+  rolltrendMore: (n: number, signal?: AbortSignal) =>
+    request('POST', withDataset(`/ops/rolltrend-summary/more?max_new=${n}`), { signal }, 120_000)
+      .then((r) => r.json() as Promise<{ made: number; failed: number; left: number }>),
   recomputeAllStatus: () => send<RecomputeAll>('GET', '/datasets/recompute-all'),
   recomputeAllCancel: () => send<RecomputeAll>('DELETE', '/datasets/recompute-all'),
   disk: () => send<DiskInfo>('GET', '/datasets/disk'),
