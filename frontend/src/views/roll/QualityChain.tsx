@@ -55,7 +55,7 @@ export function QualityChainTab({ eq, product, rolls, selUid = null, onBar }: { 
         </select>
         {GROUPS.map((g) => <span key={g} className="row" style={{ gap: 3 }}><i className="sw" style={{ background: CAUSE_COLORS[g] }} />{L(g)}</span>)}
       </div>
-      <ChartTools name="chain" tool={axisTool} setTool={(t) => useUI.getState().set({ axisTool: t })} onFullRange={() => useUI.getState().set({ rollZoom: null })} noParity />
+      <ChartTools name="chain" tool={axisTool} setTool={(t) => useUI.getState().set({ axisTool: t })} onFullRange={() => useUI.getState().set({ rollZoom: null })} onValueFit={() => useUI.getState().set({ chainCmax: null })} noParity />
       {!ch || !axis ? <LoadState err={err} onRetry={retry} compact /> : <ChainSvg ch={ch} axis={axis} selUid={selUid} onBar={onBar} />}
     </div>
   );
@@ -69,6 +69,7 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
   const navRefC = useRef<((el: HTMLElement | null) => void) | null>(null);
   // RC7 3-2 · 3-4: drag = a bar range (the one selection), right click = the menu (lib/chartMenus), Esc = let it go
   const [span, setSpan] = useState<[string, string] | null>(null);
+  const cManual = useUI((st) => st.chainCmax), cmaxRef = useRef(5);
   // (on the common axis: the chain draws one roll, the axis holds every roll shown)
   const spanUids = (sp: [string, string]) => { const a = axis.index.get(sp[0]), e = axis.index.get(sp[1]); return a == null || e == null ? [] : axis.bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
   const lab = (u: string) => axis.bars.find((b) => b.uid === u)?.label ?? u.split('|')[3] ?? u;
@@ -82,19 +83,23 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
       openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => setSpan(null) }, x, y, 'chain'));
       return true;
     }
-    openMenu(barPointMenu({ label: lab(uid), open: () => nav(barHref(uid)), full: () => useUI.getState().set({ rollZoom: null }) }, x, y, 'chain'));
+    openMenu(barPointMenu({ label: lab(uid), open: () => nav(barHref(uid)), fit: () => useUI.getState().set({ chainCmax: null }), full: () => useUI.getState().set({ rollZoom: null }) }, x, y, 'chain'));
     return true;
   };
   const { ref: navRef } = useAxisNav(axis, 'chain', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + LABEL_W,
     { onPick: onBar, onOpen: (u) => nav(barHref(u)), onSpan: (a, b) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); } },
-    { onContext, hasSelection: () => !!span, onClear: () => setSpan(null) });
+    { onContext, hasSelection: () => !!span, onClear: () => setSpan(null),
+      onValueZoom: (f) => useUI.getState().set({ chainCmax: Math.max(1, cmaxRef.current * f) }) }); // (from 0: the zoom keeps 0 at the bottom)
   navRefC.current = navRef;
   const n = ch.bars.length;
   const W = LABEL_W + axis.plotW + AXIS_R; // RC5 4 (#12): the panel's full width, the common axis
   const slot = (uid: string) => { const s = axis.slot(uid); return s && s[1] > 0 && s[0] < axis.plotW ? [LABEL_W + Math.max(0, s[0]), LABEL_W + Math.min(axis.plotW, s[1])] : null; }
   const used = ch.bars.map((b) => GROUPS.reduce((s, g) => s + Math.max(0, b.groups[g] ?? 0), 0));
   const lines = ch.bars.flatMap((b) => [b.limit_a, b.limit_b].filter((v): v is number => v != null).map((v) => 100 - v));
-  const cmax = Math.max(5, ...used, ...lines) * 1.08;
+  // RC7 3-3: the consumption band (%p, from 0) fits the bars shown (80 %) — Shift + wheel sets it by hand, [값 맞춤] back
+  const shownUsed = used.filter((_, i) => slot(ch.bars[i].uid) != null);
+  const cmax = cManual ?? Math.max(5, ...(shownUsed.length ? shownUsed : used), ...lines) / 0.8;
+  cmaxRef.current = cmax;
   const vals = ch.bars.map((b) => b.value).filter((v): v is number => v != null);
   const vmax = Math.max(1e-9, ...vals.map(Math.abs));
   const y1 = PAD, y2 = y1 + GRADE_H + PAD, y3 = y2 + CONS_H + PAD, H = y3 + IDX_H + 18;

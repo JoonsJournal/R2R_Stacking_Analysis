@@ -461,7 +461,17 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     }, onOpen: () => { if (lastHover.current) onOpen(g, lastHover.current); }, onSpan: (a, b) => onSpan?.(a, b) }, {
     onContext: (u, x, y) => { const b = axis?.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]; const h = lastHover.current;
       return b ? menuAt?.(b.uid, x, y, h && g.bars[h.pos]?.uid === b.uid ? g.rows[h.row - 1] : null) ?? false : false; },
-    hasSelection: () => hasSel?.() ?? false, onClear: () => clearSel?.() });
+    hasSelection: () => hasSel?.() ?? false, onClear: () => clearSel?.(),
+    // RC7 3-2: Shift + wheel = the vertical (layer) axis about the mouse, as the value axis of the other charts (the
+    // layer numbers at the left keep the zoom key + wheel)
+    valueAt: (_x, y) => { const r = cv.current?.getBoundingClientRect(), g0 = geo.current; return r ? g0.l0 + (g0.height - (y - r.top)) / g0.ky : 1; },
+    onValueZoom: (f, at) => {
+      const { l0: a0, l1: b0 } = geo.current, c0 = at ?? (a0 + b0) / 2, span = Math.max(10, Math.min(L, (b0 - a0 + 1) * f));
+      let a = Math.round(c0 - (c0 - a0) * (span / (b0 - a0 + 1)));
+      a = Math.max(1, Math.min(L - Math.round(span) + 1, a));
+      const b = Math.min(L, a + Math.round(span) - 1);
+      setZoom(a <= 1 && b >= L ? null : [a, b]);
+    } });
   const hasAxis = !!axis;
   const setCanvas = useCallback((el: HTMLCanvasElement | null) => { cv.current = el; navRef(hasAxis ? el : null); }, [navRef, hasAxis]);
   const [W, setW] = useState(800);
@@ -545,11 +555,18 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       ctx.fillStyle = '#7A4FD0'; ctx.font = '10px system-ui'; ctx.textBaseline = 'bottom';
       ctx.fillText(`◎ ${r.layer}층 ${r.kind === 'step' ? '계단' : '꺾임'} ${r.n_bars}/${r.n_roll} bar`, xMin + 3, y - 2);
     });
-    if (span && axis) {  // RC7 3-2: the chosen bar range
-      const a = axis.slot(span[0]), z = axis.slot(span[1]);
-      if (a && z) { const l = Math.max(0, Math.min(a[0], z[0])), r = Math.min(axis.plotW, Math.max(a[1], z[1])); ctx.fillStyle = 'rgba(31,95,191,0.15)'; ctx.fillRect(l, 0, Math.max(1, r - l), height); }
+    // RC7 3-2 · 2-2: the chosen bar range — this chart's own, else the one selection's (chosen on the run chart, the trend band,
+    // a separate window); a layer range of one bar is a band across its rows
+    const spanShown = span ?? picked.span?.bars ?? (picked.span?.layers && picked.uid ? [picked.uid, picked.uid] as [string, string] : null); // (④'s layer range: on its bar)
+    if (spanShown && axis) {
+      const a = axis.slot(spanShown[0]), z = axis.slot(spanShown[1]);
+      if (a && z) {
+        const l = Math.max(0, Math.min(a[0], z[0])), r = Math.min(axis.plotW, Math.max(a[1], z[1]));
+        const ly = !span && picked.span?.layers ? [layerY(Math.min(picked.span.layers[1], l1)), layerY(Math.max(picked.span.layers[0], l0)) + ky] : [0, height];
+        ctx.fillStyle = 'rgba(31,95,191,0.15)'; ctx.fillRect(l, ly[0], Math.max(1, r - l), Math.max(1, ly[1] - ly[0]));
+      }
     }
-    c.dataset.span = span ? span.join('~') : '';
+    c.dataset.span = spanShown ? spanShown.join('~') : '';
     if (sp >= 0 && slotOf(sp)) { ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.strokeRect(colX(sp) + 1, 1, Math.max(2, colW(sp) - 2), height - 2); }
     // RC7 2-2: the chosen layer of that bar (from any view or window) — a line across its column
     const base = (u: string | null | undefined) => (u ?? '').replace(/\|S\d+$/, '');

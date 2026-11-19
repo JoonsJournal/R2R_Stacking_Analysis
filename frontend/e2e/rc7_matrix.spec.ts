@@ -19,9 +19,6 @@ const CHARTS: Record<string, Chart> = {
 // the cells not working yet (RC7_MATRIX.md 1) — each bundle removes the ones it makes work. 11/20 bundle 3 (so far): the
 // bar-axis charts got the value fit · Shift + wheel (롤 경향 · Datum), drag = bar range, the menu and Esc (lib/chartMenus)
 export const TODO = new Set<string>([
-  'layers.shiftwheel', 'chain.shiftwheel', 'chain.fitbtn',
-  // (층 성분: the drag sets ④'s layer range — no "선택:" chip for these probes to read; checked in Chrome instead)
-  ...['drag', 'menuOut', 'esc'].map((o) => `layercomp.${o}`),
 ]);
 
 async function open(p: Page, c: Chart) {
@@ -35,8 +32,9 @@ async function open(p: Page, c: Chart) {
 }
 async function snap(p: Page, el: Locator) {
   const s = await p.evaluate(() => ({ url: location.pathname + location.search, y: Math.round(scrollY),
-    sels: [...document.querySelectorAll('[data-sel]')].map((e) => e.getAttribute('data-sel')).join('|'),
-    zooms: [...document.querySelectorAll('[data-zoom],[data-span],[data-window]')].map((e) => `${e.getAttribute('data-zoom') ?? ''}${e.getAttribute('data-span') ?? ''}${e.getAttribute('data-window') ?? ''}`).join('|'),
+    sels: [...document.querySelectorAll('[data-sel]')].map((e) => e.getAttribute('data-sel')).join('|') + (document.querySelector('[data-testid="bar-sel-layer"]')?.getAttribute('data-range') ?? ''), // (④: its layer range is the selection)
+    zooms: [...document.querySelectorAll('[data-zoom],[data-span],[data-window]')].map((e) => `${e.getAttribute('data-zoom') ?? ''}${e.getAttribute('data-span') ?? ''}${e.getAttribute('data-window') ?? ''}`).join('|')
+      + (document.querySelector('[data-testid="bar-sel-layer"]')?.getAttribute('data-range') ?? ''), // (④: the layer range is its zoom too)
     vals: [...document.querySelectorAll('[data-value-min]')].map((e) => `${e.getAttribute('data-value-min')}${e.getAttribute('data-value-max')}`).join('|'),
     menu: document.querySelectorAll('[data-testid="ctx-menu"]').length, menuKind: document.querySelector('[data-testid="ctx-menu"]')?.getAttribute('data-kind') ?? '',
     chips: [...document.querySelectorAll('[data-testid$="-sel"],[data-testid="fprun-point"],[data-testid$="-focus"],[data-testid$="-span"]')].filter((e) => (e as HTMLElement).offsetParent).map((e) => e.textContent?.slice(0, 40)).join('|') }));
