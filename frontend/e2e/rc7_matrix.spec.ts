@@ -16,14 +16,12 @@ const CHARTS: Record<string, Chart> = {
   layercomp: { url: `/bar/u/${UID}`, el: '[data-testid="layer-profiles"] canvas', panel: '[data-testid="layer-profiles"]', vertical: true,
     pre: async (p) => { const t = p.getByTestId('prof-tab-layer'); if (await t.count()) await t.click(); } },
 };
-// the cells not working yet (RC7_MATRIX.md 1, measured 11/19 before bundle 3) — each bundle removes the ones it makes work
-const MENU_FIT = ['shiftwheel', 'menuIn', 'menuOut', 'menuNone', 'esc', 'fitbtn', 'buttons'];
+// the cells not working yet (RC7_MATRIX.md 1) — each bundle removes the ones it makes work. 11/20 bundle 3 (so far): the
+// bar-axis charts got the value fit · Shift + wheel (롤 경향 · Datum), drag = bar range, the menu and Esc (lib/chartMenus)
 export const TODO = new Set<string>([
-  ...MENU_FIT.map((o) => `trend.${o}`),
-  ...['drag', ...MENU_FIT].map((o) => `datum.${o}`),
-  ...['drag', ...MENU_FIT].map((o) => `layers.${o}`), // (11/20 01:45: measured again on the heatmap itself — 11/19 had measured its bar head strip)
-  ...['drag', ...MENU_FIT].map((o) => `chain.${o}`),
-  ...['drag', 'shiftdrag', 'ctrlwheel', ...MENU_FIT].map((o) => `layercomp.${o}`),
+  'layers.shiftwheel', 'chain.shiftwheel', 'chain.fitbtn',
+  // (층 성분: the drag sets ④'s layer range — no "선택:" chip for these probes to read; checked in Chrome instead)
+  ...['drag', 'menuOut', 'esc'].map((o) => `layercomp.${o}`),
 ]);
 
 async function open(p: Page, c: Chart) {

@@ -6,7 +6,7 @@ import { useAsync } from '../hooks';
 import { useUI } from '../store';
 import { AXIS_L, AXIS_R, type AxisBar, axisBars, type BarAxis, makeAxis } from './barAxis';
 import { store as keep } from './browserStore';
-import { useChartNav } from './useChartNav';
+import { type NavSpec, useChartNav } from './useChartNav';
 
 export function useRollAxis(eq: string, product: string | null, rolls: string[]): {
   axis: BarAxis | null; box: (el: HTMLElement | null) => void; boxW: number;
@@ -41,15 +41,18 @@ export function setAxisMode(m: 'layers' | 'equal'): void {
  *  (shared by the tabs), Shift + wheel / a drag moves them, Home = all, ← → a bar; a click selects the bar under the
  *  mouse (`onPick`), a double click opens it in ④ (`onOpen`). `plotLeft` = the plot's left edge (page px). */
 export function useAxisNav(axis: BarAxis | null, name: string, plotLeft: () => number,
-  on: { onPick?: (uid: string) => void; onOpen?: (uid: string) => void; onSpan?: (a: string, b: string) => void }) {
+  on: { onPick?: (uid: string) => void; onOpen?: (uid: string) => void; onSpan?: (a: string, b: string) => void },
+  more: Pick<NavSpec, 'onValueZoom' | 'valueAt' | 'valueZone' | 'onContext' | 'onClear' | 'hasSelection'> = {}) { // (RC7 3-1: the run chart's other operations)
   const zoom = useUI((s) => s.rollZoom);
+  const tool = useUI((s) => s.axisTool);
   const uid = (u: number) => axis?.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]?.uid ?? null;
   return useChartNav({
     axis: 'x', full: [0, Math.max(1, axis?.bars.length ?? 1)], range: zoom, minSpan: 0.5, name,
     setRange: (r) => useUI.getState().set({ rollZoom: r }), unitAt: (cx) => (axis ? axis.u(cx - plotLeft()) : 0),
-    tool: on.onSpan ? 'select' : 'pan', setTool: () => {}, // (RC6 4-1: with onSpan a drag picks a bar range — 조작 2판; Shift + drag moves)
+    tool: on.onSpan ? tool : tool === 'select' ? 'pan' : tool, setTool: (t) => useUI.getState().set({ axisTool: t }), // (RC7 3-5: [선택 | 이동 | 확대·축소] of the tabs; select = a drag picks a bar range)
     onSpan: on.onSpan ? (a, b) => { const x = uid(Math.min(a, b)), y = uid(Math.max(a, b) - 1e-6); if (x && y) on.onSpan?.(x, y); } : undefined,
     onPoint: (u) => { const k = uid(u); if (k) on.onPick?.(k); }, onOpen: (u) => { const k = uid(u); if (k) on.onOpen?.(k); },
     onStep: (dir) => { if (!axis || !zoom) return; const w = zoom[1] - zoom[0], a = Math.max(0, Math.min(axis.bars.length - w, zoom[0] + dir)); useUI.getState().set({ rollZoom: [a, a + w] }); },
+    ...more,
   });
 }

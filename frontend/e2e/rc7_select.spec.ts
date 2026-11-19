@@ -96,6 +96,7 @@ test('2-2: a bar chosen on the trend tab — the separate window outlines that b
   await page.getByTestId('tab-trend').click();
   const svg = page.locator('[data-testid="rt-rows"] svg').first();
   await expect(svg).toBeVisible({ timeout: 60000 });
+  await svg.scrollIntoViewIfNeeded(); // (RC7 3-6: rows are 180 px — the first can start below the window)
   const bb = (await svg.boundingBox())!;
   await page.mouse.click(bb.x + bb.width * 0.75, bb.y + Math.min(bb.height / 2, 40));
   await expect(page).toHaveURL(/sel=/);

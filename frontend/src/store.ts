@@ -109,6 +109,7 @@ interface UIState {
   fprunPick: { uid: string; nonce: number } | null; // a bar chosen in the separate window (③ takes it)
   barChain: string[] | null; // RC6 3 · 7 "Bar 보기에서 차례로 보기": ④'s 이전 · 다음 go within these bars
   followWindows: boolean; // RC6 7 창 따라가기: ④ follows a separate window's selection (and they follow ④)
+  axisTool: 'select' | 'pan' | 'zoom'; // RC7 3-5: the tool of ③'s bar-axis tabs (롤 경향 · Datum · 층 히트맵 · 품질 사슬) — [선택 | 이동 | 확대·축소]
   set: (p: Partial<UIState>) => void;
   setPreset: (name: ViewPreset) => void;
   bumpDataset: () => void;
@@ -199,6 +200,7 @@ export const useUI = create<UIState>((set) => ({
   fprunPick: null,
   barChain: null,
   followWindows: true,
+  axisTool: 'select',
   set: (p) => set(p),
   bumpDataset: () => { clearCache(); set((s) => ({ dsVersion: s.dsVersion + 1 })); },
   notify: (text) => set((s) => ({ notices: [...s.notices.slice(-3), { id: Date.now() + Math.random(), text }] })),

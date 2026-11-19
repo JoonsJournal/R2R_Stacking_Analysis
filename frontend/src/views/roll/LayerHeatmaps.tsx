@@ -2,6 +2,7 @@
 // matrix), y = layer number (layer 1 at the bottom, stacking direction). Views for several rolls:
 // side by side (stacked panels, synchronised crosshair) | one at a time (◀ ▶, ←/→, play) |
 // difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
+import { ChartTools } from '../../components/ChartTools';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { AXIS_L, type BarAxis } from '../../lib/barAxis';
 import { choose, useSelection } from '../../lib/link';
@@ -27,6 +28,8 @@ const hexRgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => par
 import { fitKx } from './matrixUtil';
 import { useAppNav } from '../../lib/nav';
 import { LoadState } from '../../components/LoadState';
+import { openMenu } from '../../lib/contextMenu';
+import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { barDiff, rank1, rowR2, toTimeGrid } from '../../lib/heatDecomp';
 import { useUI } from '../../store';
 import { gradeColor } from '../../lib/grade';
@@ -222,8 +225,46 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
     if (b && view !== 'diff') nav(yAxis === 'time' ? barHref(b.uid) : `${barHref(b.uid)}?layer=${g.rows[h.row - 1]}`); // the cell's own layer number (the minutes axis: the bar)
   };
   const { axis, box } = useRollAxis(eq, product, rolls); // RC5 4: the bars on the analysis tabs' common axis (the 차이 view: by position)
-  const panelProps = { scale, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open, selUid, recurring: recurring ?? [],
-    axis: view === 'diff' ? null : axis, onBar };
+  // RC7 3-3: [색 맞춤] — the colour range from the cells in view (the bars in the zoom × the layers in the layer zoom), and it
+  // follows the zoom while on; off = the selected rolls' whole range (as before)
+  const [fitVis, setFitVis] = useState(false);
+  const axisTool = useUI((st) => st.axisTool);
+  const rollZoom = useUI((st) => st.rollZoom);
+  const fitScale = useMemo<Scale | null>(() => {
+    if (!fitVis || view === 'diff' || !axis) return null;
+    const [r0, r1] = zoom ?? [1, L];
+    const sub = shown.map((g) => {
+      const out: number[] = [];
+      g.bars.forEach((b, p) => {
+        const sl = b ? axis.slot(b.uid) : null;
+        if (!sl || sl[1] <= 0 || sl[0] >= axis.plotW) return;
+        for (let l = r0; l <= r1; l++) { const v = g.v[p * g.L + l - 1]; if (Number.isFinite(v)) out.push(v); }
+      });
+      return Float32Array.from(out);
+    });
+    if (scale.kind !== 'diverging' && scale.kind !== 'sequential') return null; // (the grade colours: no range to fit)
+    return layerScale(sub, scale.kind, 'auto', c.max, null);
+  }, [fitVis, view, axis, zoom, L, shown, scale.kind, c.max, rollZoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sc = fitScale ?? scale;
+  // RC7 3-2 · 3-4: drag = a bar range (the one selection), right click = the menu (lib/chartMenus), Esc = let it go
+  const [span, setSpan] = useState<[string, string] | null>(null);
+  const spanUids = (sp: [string, string]) => { if (!axis) return []; const a = axis.index.get(sp[0]), e = axis.index.get(sp[1]); return a == null || e == null ? [] : axis.bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
+  const lab = (u: string) => axis?.bars.find((b) => b.uid === u)?.label ?? u.split('|')[3] ?? u;
+  const zoomTo = (sp: string[]) => { const ka = axis?.index.get(sp[0]), kz = axis?.index.get(sp[sp.length - 1]); if (ka != null && kz != null) useUI.getState().set({ rollZoom: [ka, kz + 1] }); };
+  const menuAt = (uid: string, x: number, y: number, layer: number | null) => {
+    if (span) {
+      const sp = spanUids(span);
+      if (!sp.includes(uid)) { setSpan(null); return true; }
+      openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => setSpan(null) }, x, y, 'heatmap'));
+      return true;
+    }
+    openMenu(barPointMenu({ label: `${lab(uid)}${layer != null ? ` · ${layer}층` : ''}`, open: () => nav(`${barHref(uid)}${layer != null ? `?layer=${layer}` : ''}`), fit: () => setFitVis(true),
+      full: () => { useUI.getState().set({ rollZoom: null }); setZoom(null); }, layers: false }, x, y, 'heatmap'));
+    return true;
+  };
+  const panelProps = { scale: sc, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open, selUid, recurring: recurring ?? [],
+    axis: view === 'diff' ? null : axis, onBar, span, menuAt,
+    onSpan: (a: string, b: string) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); }, hasSel: () => !!span, clearSel: () => setSpan(null) };
   const H_AVAIL = 560;
   const sideH = Math.max(160, Math.floor(H_AVAIL / Math.max(1, grids.length)));
 
@@ -278,9 +319,15 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
         <ParitySelect />
         {!q && <RangeSelect id="lhr" autoNote="p2–p98, 선택 롤 전체" fixedNote={`${c.kind === 'diverging' ? '±' : '0…'}${c.max} ${c.unit}`} />}
         {q && view !== 'diff' ? <QualityBar q={q} limits={grids.find((g) => g.bars.some((b) => b?.limits))?.bars.find((b) => b?.limits)?.limits ?? null} />
-          : <ColorBar scale={scale} unit={view === 'diff' ? `Δ ${c.unit}` : c.unit} />}
+          : <ColorBar scale={sc} unit={view === 'diff' ? `Δ ${c.unit}` : c.unit} />}
         {noQuality && <span className="small warn-txt" data-testid="lh-quality-none">GRADE·마진율은 DB 데이터셋만 (이 데이터셋에는 값 없음)</span>}
+        <ChartTools name="heatmap" tool={axisTool} setTool={(t) => useUI.getState().set({ axisTool: t })} onFullRange={() => useUI.getState().set({ rollZoom: null })} onValueFit={() => setFitVis(true)} noParity />
+        {view !== 'diff' && <button type="button" className={`btn sm${fitVis ? ' on' : ''}`} aria-pressed={fitVis} data-testid="lh-fit" title="색 범위를 보이는 칸(확대한 bar · 층)에 맞춤 — 다시 누르면 고른 롤 전체" onClick={() => setFitVis(!fitVis)}>색 맞춤</button>}
         {zoom && <button type="button" className="btn sm" onClick={() => setZoom(null)}>층 확대 해제 ({rows[zoom[0] - 1]}–{rows[zoom[1] - 1]}층)</button>}
+        {span && <span className="row" style={{ gap: 6 }} data-testid="lh-span">선택: <b>{lab(spanUids(span)[0] ?? span[0])} ~ {lab(spanUids(span).slice(-1)[0] ?? span[1])}</b> ({spanUids(span).length}개)
+          <button type="button" className="btn sm" onClick={() => nav(barHref(spanUids(span)[0] ?? span[0]))}>Bar 보기에서 열기</button>
+          <button type="button" className="btn sm" onClick={() => zoomTo(spanUids(span))}>이 구간 확대</button>
+          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setSpan(null)}>해제</button></span>}
         <span className="small muted" data-testid="lh-hint">휠 = 페이지 · {keyName()}+휠 = bar 확대 (왼쪽 층 눈금 위 = 층 확대) · Shift+휠·끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④ Bar 보기(그 층)</span>
       </div>
       {fallback && <div className="small warn-txt">행 머리글을 클릭해 롤 선택 — 지금은 첫 롤 {rolls[0]} 을 보여 줍니다</div>}
@@ -393,8 +440,9 @@ function Thumb({ g, scale }: { g: Grid; scale: Scale }) {
   return <canvas ref={ref} width={96} height={48} />;
 }
 
-function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols, unit, onOpen, selUid = null, recurring = [], axis = null, onBar }: {
+function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols, unit, onOpen, selUid = null, recurring = [], axis = null, onBar, span = null, menuAt, onSpan, hasSel, clearSel }: {
   axis?: BarAxis | null; onBar?: (uid: string) => void; // RC5 4: each bar at its slot on the common axis (null: by position, the 차이 view)
+  span?: [string, string] | null; menuAt?: (uid: string, x: number, y: number, layer: number | null) => boolean; onSpan?: (a: string, b: string) => void; hasSel?: () => boolean; clearSel?: () => void; // (RC7 3-2 · 3-4)
   g: Grid; height: number; scale: Scale; hover: Hover | null; setHover: (h: Hover | null) => void;
   zoom: [number, number] | null; setZoom: (z: [number, number] | null) => void; L: number; nCols: number; unit: string;
   onOpen: (g: Grid, h: Hover) => void; selUid?: string | null;
@@ -410,7 +458,10 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       onBar?.(u);
       const h = lastHover.current, L = h && g.bars[h.pos]?.uid === u ? g.rows[h.row - 1] : null;
       if (L != null) choose({ uid: u, layer: L, span: null });
-    }, onOpen: () => { if (lastHover.current) onOpen(g, lastHover.current); } });
+    }, onOpen: () => { if (lastHover.current) onOpen(g, lastHover.current); }, onSpan: (a, b) => onSpan?.(a, b) }, {
+    onContext: (u, x, y) => { const b = axis?.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]; const h = lastHover.current;
+      return b ? menuAt?.(b.uid, x, y, h && g.bars[h.pos]?.uid === b.uid ? g.rows[h.row - 1] : null) ?? false : false; },
+    hasSelection: () => hasSel?.() ?? false, onClear: () => clearSel?.() });
   const hasAxis = !!axis;
   const setCanvas = useCallback((el: HTMLCanvasElement | null) => { cv.current = el; navRef(hasAxis ? el : null); }, [navRef, hasAxis]);
   const [W, setW] = useState(800);
@@ -494,6 +545,11 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       ctx.fillStyle = '#7A4FD0'; ctx.font = '10px system-ui'; ctx.textBaseline = 'bottom';
       ctx.fillText(`◎ ${r.layer}층 ${r.kind === 'step' ? '계단' : '꺾임'} ${r.n_bars}/${r.n_roll} bar`, xMin + 3, y - 2);
     });
+    if (span && axis) {  // RC7 3-2: the chosen bar range
+      const a = axis.slot(span[0]), z = axis.slot(span[1]);
+      if (a && z) { const l = Math.max(0, Math.min(a[0], z[0])), r = Math.min(axis.plotW, Math.max(a[1], z[1])); ctx.fillStyle = 'rgba(31,95,191,0.15)'; ctx.fillRect(l, 0, Math.max(1, r - l), height); }
+    }
+    c.dataset.span = span ? span.join('~') : '';
     if (sp >= 0 && slotOf(sp)) { ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.strokeRect(colX(sp) + 1, 1, Math.max(2, colW(sp) - 2), height - 2); }
     // RC7 2-2: the chosen layer of that bar (from any view or window) — a line across its column
     const base = (u: string | null | undefined) => (u ?? '').replace(/\|S\d+$/, '');

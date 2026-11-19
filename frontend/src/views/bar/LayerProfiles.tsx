@@ -19,6 +19,9 @@ import { GRADE_COLORS, layerGrade } from '../../lib/grade';
 import { LANES } from '../../lib/trend';
 import { rangeOf, setRange3d } from '../../lib/layerRange';
 import { useChartNav } from '../../lib/useChartNav';
+import { openMenu } from '../../lib/contextMenu';
+import { type Tool } from '../../lib/interaction';
+import { Lko } from '../../lib/labels';
 import { useUI } from '../../store';
 
 export const PROFILE_PAD = 0.08; // default vertical margin (fraction), same as the 3D auto-fit
@@ -194,13 +197,41 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const li = L.layer_idx;
   const secMode = useUI((s) => s.sectionMode), secRange = useUI((s) => s.layerRange);
   const range3d = useMemo(() => (secMode === 'range' ? rangeOf(li) : null), [secMode, secRange, li]); // eslint-disable-line react-hooks/exhaustive-deps
+  // RC7 3-7: the same set as the run chart, on a vertical layer axis — [선택] a drag = a layer range (④'s range, the one
+  // selection's span), [이동] · [확대·축소]; right click = the menu, Esc = the range goes; Ctrl + wheel = layers (the zoom key)
+  const [tool, setTool] = useState<Tool>('select');
+  const [vdom, setVdom] = useState<Record<string, [number, number]>>({}); // RC7 3-3: a column's value axis set by hand (Shift + wheel); [값 맞춤] clears
+  const colDom = useRef<Record<string, [number, number]>>({}), overCol = useRef<string | null>(null);
+  const menuAt = (u: number, x: number, y: number) => {
+    const at = Math.round(u);
+    if (range3d) {
+      if (at < range3d[0] || at > range3d[1]) { setRange3d(li, null); return true; } // (a range and a click outside it: let go)
+      openMenu({ x, y, head: `${range3d[0]} ~ ${range3d[1]}층`, kind: 'span', name: 'profile', items: [
+        { key: 'one', group: 'open', label: '이 층으로', run: () => set({ selectedLayer: nearest(at) }), testid: 'cm-open' },
+        { key: 'full', group: 'range', label: '전체 보기', shortcut: 'Home', run: () => setRange3d(li, null), testid: 'cm-full' },
+        { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: () => setRange3d(li, null), testid: 'cm-clear' }] });
+      return true;
+    }
+    openMenu({ x, y, head: `${at}층`, kind: 'point', name: 'profile', items: [
+      { key: 'one', group: 'open', label: '이 층으로', run: () => set({ selectedLayer: nearest(at) }), testid: 'cm-open' },
+      { key: 'full', group: 'range', label: '전체 보기', shortcut: 'Home', run: () => setRange3d(li, null), testid: 'cm-full' }] });
+    return true;
+  };
   const { ref: navRef } = useChartNav({
     axis: 'y', full: [l1, lN], range: range3d, minSpan: 3, name: 'profile',
     setRange: (r) => setRange3d(li, r ? [Math.round(r[0]), Math.round(r[1])] : null),
     unitAt: (_cx, cy) => layerAt(cy - ((box.current?.getBoundingClientRect().top ?? 0) + HEAD)),
-    tool: 'pan', setTool: () => {},
+    tool, setTool,
     onPoint: (u) => set({ selectedLayer: nearest(u) }), onOpen: (u) => set({ selectedLayer: nearest(u) }),
     onSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]), onOpenSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]),
+    onContext: (u, x, y) => menuAt(u, x, y), hasSelection: () => !!range3d, onClear: () => setRange3d(li, null),
+    valueAt: (cx) => {  // the column under the mouse and its value there (Shift + wheel zooms that column about it)
+      const r = box.current?.getBoundingClientRect(), i = r ? Math.floor((cx - r.left - AXIS_W) / colW) : -1, col = cols[i];
+      overCol.current = col?.key ?? null;
+      const d = col ? colDom.current[col.key] : null;
+      return d && r ? d[0] + ((cx - r.left - AXIS_W - i * colW - 4) / Math.max(1, colW - 8)) * (d[1] - d[0]) : 0;
+    },
+    onValueZoom: (f, at) => { const key = overCol.current, d = key ? colDom.current[key] : null; if (!key || !d) return; const c0 = at ?? (d[0] + d[1]) / 2; setVdom((m) => ({ ...m, [key]: [c0 - (c0 - d[0]) * f, c0 + (d[1] - c0) * f] })); },
   });
   const AXIS_W = 34;
   const colW = Math.max(60, (size.w - AXIS_W) / cols.length);
@@ -220,6 +251,12 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   return (
     <div className="lp" data-testid="layer-profiles" data-k-y={k != null && k < n ? (yOf(L.layer_idx[k]) + PROFILE_PLOT_TOP).toFixed(1) : undefined}>
       <div className="lp-bar" style={{ height: BAR_H }}>
+        <span className="seg" role="group" aria-label="도구" data-testid="profile-tool" data-tool={tool}>  {/* RC7 3-5: each operation has its button */}
+          {([['select', '선택', '끌기 = 층 구간'], ['pan', '이동', '끌기 = 층 방향 이동'], ['zoom', '확대·축소', '끌기 = 그 층들로 확대']] as const).map(([t, l, tip]) => (
+            <button key={t} type="button" className={`btn sm${tool === t ? ' primary' : ''}`} aria-pressed={tool === t} data-testid={`profile-tool-${t}`} title={tip} onClick={() => setTool(t)}>{l}</button>))}
+        </span>
+        <button type="button" className="btn sm" data-testid="profile-full" title="층 전체 — Home" onClick={() => setRange3d(li, null)}>전체 보기</button>
+        <button type="button" className="btn sm" data-testid="profile-fit" title="칸마다 보이는 층의 값이 값 축의 80 % — Shift + 휠로 바꾼 칸도 자동으로" onClick={() => setVdom({})}>값 맞춤</button>
         <label className="small row" style={{ gap: 4 }}><input type="checkbox" checked={ma} onChange={(e) => setMa(e.target.checked)} /> {win}층 이동평균</label>
         {act && coord === 'both' && (
           <label className="small row" style={{ gap: 4 }} title="쓰는 카메라 실제 값 평균을 옅은 선(홀수 실선 · 짝수 점선, 자기 축)으로 겹침">
@@ -242,7 +279,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
           <div className="small muted" style={{ textAlign: 'right', paddingRight: 4 }}>층</div>
         </div>
         {cols.map((c) => (
-          <ProfileCol key={c.key} c={c} w={colW} focused={!!focusCol && (focusCol === c.key || (focusCol === 't' && (c.key === 'tx' || c.key === 'ty')))} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover} keep={keep} ghost={ghost}
+          <ProfileCol key={c.key} c={c} w={colW} manual={vdom[c.key] ?? null} onDom={(d) => { colDom.current[c.key] = d; }} focused={!!focusCol && (focusCol === c.key || (focusCol === 't' && (c.key === 'tx' || c.key === 'ty')))} plotH={plotH} head={HEAD} L={L} yOf={yOf} k={k} hover={hover} keep={keep} ghost={ghost}
             onLayer={(y, click) => {
               const i = nearest(layerAt(y));
               if (click) set({ selectedLayer: i }); else if (i !== useUI.getState().hoverLayer) set({ hoverLayer: i });
@@ -254,7 +291,8 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   );
 }
 
-function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer, onLeave, focused = false }: {
+function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer, onLeave, focused = false, manual = null, onDom }: {
+  manual?: [number, number] | null; onDom?: (d: [number, number]) => void; // (RC7 3-3: a value axis set by hand · the one drawn)
   focused?: boolean; c: Col; w: number; plotH: number; head: number; L: BarDetail['layers']; yOf: (layer: number) => number; keep: boolean[] | null; ghost: boolean;
   k: number | null; hover: number | null; onLayer: (y: number, click: boolean) => void; onLeave: () => void;
 }) {
@@ -262,11 +300,13 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
   const over = useRef<HTMLCanvasElement>(null);
   // RC6 4.1 · 6 값 맞춤 per cell on its value axis (horizontal): the shown layer values — the chosen parity, the cell's
   // own values (points · lines), not its fit lines, trend lines or the faint background lines (4.2) — at 80 %
-  const [lo, hi] = useMemo((): [number, number] => {
+  const auto = useMemo((): [number, number] => {
     const main = c.series.filter((s) => !s.own && s.kind !== 'dash' && !s.faint);
     const m = minMax((main.length ? main : c.series.filter((s) => !s.own)).flatMap((s) => Array.from(s.v).filter((_, i) => !keep || keep[i])));
     return fitDomain(m.min, m.max, fitOpts()) ?? domain(c.series.filter((s) => !s.own), c.zero ?? true);
   }, [c.series, c.zero, keep]);
+  const [lo, hi] = manual ?? auto;
+  onDom?.([lo, hi]);
   const [olo, ohi] = useMemo(() => domain(c.series.filter((s) => s.own), false), [c.series]);
   const xOf = (v: number) => 4 + ((v - lo) / (hi - lo)) * (w - 8);
   const xOwn = (v: number) => 4 + ((v - olo) / (ohi - olo || 1)) * (w - 8);

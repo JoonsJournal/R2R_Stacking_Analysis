@@ -4,6 +4,7 @@
 // main factor's index) — with the rule-based conclusion. A bar opens ④. RC5 4: the bars on the common bar axis of the
 // analysis tabs (the panel's full width, a bar at the same x as on the FP run chart). The numbers: GET …/quality-chain
 // (the bar table = the ④ cause panel).
+import { ChartTools } from '../../components/ChartTools';
 import { useSessionState } from '../../lib/viewState';
 import { api, type QualityChain as Chain } from '../../api';
 import { useAsync } from '../../hooks';
@@ -18,8 +19,11 @@ import { BarAxisHead } from '../../components/BarAxisHead';
 import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { keyName } from '../../lib/interaction';
-import { useCallback, useRef } from 'react';
-import { setPointer, usePointer } from '../../lib/link';
+import { useCallback, useRef, useState } from 'react';
+import { choose, setPointer, usePointer } from '../../lib/link';
+import { openMenu } from '../../lib/contextMenu';
+import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
+import { useUI } from '../../store';
 import { PositionLine } from '../../components/PositionLine';
 
 const GROUPS = ['group_trend', 'group_jitter', 'group_datum'];
@@ -35,6 +39,7 @@ export function QualityChainTab({ eq, product, rolls, selUid = null, onBar }: { 
   const cur = roll && rolls.includes(roll) ? roll : rolls[0] ?? null;
   const [ch, err, , retry] = useAsync(() => (cur ? api.qualityChain(eq, cur, product, metric || null) : Promise.resolve(null)), [eq, product, cur, metric]);
   const { axis, box } = useRollAxis(eq, product, rolls);
+  const axisTool = useUI((st) => st.axisTool);
   if (!cur) return <div className="empty small">표시 중 롤이 없습니다</div>;
   return (
     <div data-testid="quality-chain" ref={box}>
@@ -50,6 +55,7 @@ export function QualityChainTab({ eq, product, rolls, selUid = null, onBar }: { 
         </select>
         {GROUPS.map((g) => <span key={g} className="row" style={{ gap: 3 }}><i className="sw" style={{ background: CAUSE_COLORS[g] }} />{L(g)}</span>)}
       </div>
+      <ChartTools name="chain" tool={axisTool} setTool={(t) => useUI.getState().set({ axisTool: t })} onFullRange={() => useUI.getState().set({ rollZoom: null })} noParity />
       {!ch || !axis ? <LoadState err={err} onRetry={retry} compact /> : <ChainSvg ch={ch} axis={axis} selUid={selUid} onBar={onBar} />}
     </div>
   );
@@ -61,7 +67,27 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
   // RC5 2.5: click = the bar chosen (the matrix outline, ④ follows), double click = ④, the zoom key + wheel = the shared zoom
   const setSvg = useCallback((el: SVGSVGElement | null) => { svgEl.current = el; navRefC.current?.(el as unknown as HTMLElement | null); }, []);
   const navRefC = useRef<((el: HTMLElement | null) => void) | null>(null);
-  const { ref: navRef } = useAxisNav(axis, 'chain', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + LABEL_W, { onPick: onBar, onOpen: (u) => nav(barHref(u)) });
+  // RC7 3-2 · 3-4: drag = a bar range (the one selection), right click = the menu (lib/chartMenus), Esc = let it go
+  const [span, setSpan] = useState<[string, string] | null>(null);
+  // (on the common axis: the chain draws one roll, the axis holds every roll shown)
+  const spanUids = (sp: [string, string]) => { const a = axis.index.get(sp[0]), e = axis.index.get(sp[1]); return a == null || e == null ? [] : axis.bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
+  const lab = (u: string) => axis.bars.find((b) => b.uid === u)?.label ?? u.split('|')[3] ?? u;
+  const zoomTo = (sp: string[]) => { const ka = axis.index.get(sp[0]), kz = axis.index.get(sp[sp.length - 1]); if (ka != null && kz != null) useUI.getState().set({ rollZoom: [ka, kz + 1] }); };
+  const onContext = (u: number, x: number, y: number) => {
+    const uid = axis.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]?.uid;
+    if (!uid) return false;
+    if (span) {
+      const sp = spanUids(span);
+      if (!sp.includes(uid)) { setSpan(null); return true; }
+      openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => setSpan(null) }, x, y, 'chain'));
+      return true;
+    }
+    openMenu(barPointMenu({ label: lab(uid), open: () => nav(barHref(uid)), full: () => useUI.getState().set({ rollZoom: null }) }, x, y, 'chain'));
+    return true;
+  };
+  const { ref: navRef } = useAxisNav(axis, 'chain', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + LABEL_W,
+    { onPick: onBar, onOpen: (u) => nav(barHref(u)), onSpan: (a, b) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); } },
+    { onContext, hasSelection: () => !!span, onClear: () => setSpan(null) });
   navRefC.current = navRef;
   const n = ch.bars.length;
   const W = LABEL_W + axis.plotW + AXIS_R; // RC5 4 (#12): the panel's full width, the common axis
@@ -123,7 +149,14 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
         })}
         <line x1={LABEL_W} x2={W} y1={y3 + IDX_H / 2} y2={y3 + IDX_H / 2} stroke="var(--line)" />
         <ChainHover slot={slot} H={H} />
+        {span && (() => { const a = slot(span[0]), b = slot(span[1]); return a && b ? <rect x={Math.min(a[0], b[0])} width={Math.max(1, Math.max(a[1], b[1]) - Math.min(a[0], b[0]))} y={0} height={H} fill="#1F5FBF" opacity={0.08} data-testid="chain-span-shade" /> : null; })()}
       </svg>
+      <div className="row small chart-sel" style={{ minHeight: 28 }}>
+        {span && <span className="row" style={{ gap: 6 }} data-testid="chain-span">선택: <b>{lab(spanUids(span)[0] ?? span[0])} ~ {lab(spanUids(span).slice(-1)[0] ?? span[1])}</b> ({spanUids(span).length}개)
+          <button type="button" className="btn sm" onClick={() => nav(barHref(spanUids(span)[0] ?? span[0]))}>Bar 보기에서 열기</button>
+          <button type="button" className="btn sm" onClick={() => zoomTo(spanUids(span))}>이 구간 확대</button>
+          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setSpan(null)}>해제</button></span>}
+      </div>
       <div className="small muted" data-testid="chain-hint">← bar 1 (먼저 쌓은 bar) · 나중에 쌓은 bar → · 휠 = 페이지 · {keyName()}+휠 = 확대 · Shift+휠·끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④ Bar 보기 · Home = 전체</div>
     </>
   );

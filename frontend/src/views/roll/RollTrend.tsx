@@ -5,7 +5,8 @@
 // the trend line and the change point (dashed), the bars left out grey; below, ρ at each bar boundary, the jitter and
 // the parity difference, the type band and the outlier row. Click = that bar, drag = a bar range (the state line),
 // double click = ④, the zoom key + wheel = the shared zoom. GET /equipments/{eq}/roll-trend.
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { ChartTools } from '../../components/ChartTools';
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { type RollTrendRoll, type RtLine, type RtRow } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { LoadState } from '../../components/LoadState';
@@ -14,7 +15,9 @@ import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { barHref, fmt } from '../../lib/format';
 import { keyName } from '../../lib/interaction';
 import { L, Lko } from '../../lib/labels';
-import { setPointer, usePointer } from '../../lib/link';
+import { choose, setPointer, usePointer } from '../../lib/link';
+import { openMenu } from '../../lib/contextMenu';
+import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { useAppNav } from '../../lib/nav';
 import { LAYER, NONE_COLOR, WARNING_RED } from '../../lib/palette';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
@@ -24,9 +27,13 @@ import { DiagLine } from '../../components/DiagLine';
 import { openAnimation } from '../../lib/animLink';
 import { currentDataset } from '../../api';
 import { useUI } from '../../store';
+import { fitDomain } from '../../lib/valueFit';
 
 const MODE_ROWS = ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky'];
-const ROW_H = 46;
+/** RC7 3-3: each row's value axis set by hand (Shift + wheel) — none = fitted to the bars shown (80 %); [값 맞춤] clears them. */
+const VDom = createContext<{ dom: Record<string, [number, number]>; set: (k: string, d: [number, number] | null) => void;
+  menu?: (uid: string, x: number, y: number) => boolean; hasSel?: () => boolean; clearSel?: () => void }>({ dom: {}, set: () => {} }); // (RC7 3-4: the rows' menu · Esc)
+const ROW_H = 180; // RC7 3-6: a value row at least 180 px (1920 × 1080) — the page scrolls rather than squeezing
 type Value = 'g' | 'd' | 'both';
 type Pt = { uid: string; v: number | null; se: number | null; used: boolean };
 type Ln = { a: string; b: string; y0: number; y1: number };
@@ -45,6 +52,11 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void;
 }) {
   const { d, err, retry, cond, outliers, diag } = useDiagnosis(eq, product, rolls);
+  const [vdom, setVdom] = useState<Record<string, [number, number]>>({});
+  const axisTool = useUI((st) => st.axisTool);
+  const menuRef = useRef<{ menu: (uid: string, x: number, y: number) => boolean; hasSel: () => boolean; clearSel: () => void } | null>(null);
+  const vdomCtx = useMemo(() => ({ dom: vdom, set: (k: string, v: [number, number] | null) => setVdom((m) => { const n = { ...m }; if (v) n[k] = v; else delete n[k]; return n; }),
+    menu: (uid: string, x: number, y: number) => menuRef.current?.menu(uid, x, y) ?? false, hasSel: () => menuRef.current?.hasSel() ?? false, clearSel: () => menuRef.current?.clearSel() }), [vdom]);
   const focus = useUI((s) => s.rtFocus);
   const nav = useAppNav();
   const onlyOut = cond.out === 'only';
@@ -75,6 +87,29 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   const name = (k: string) => (view === 'modes' ? Lko(`rtmode_${k}`) : k);
   const lab = (u: string) => bars.find((b) => b.uid === u)?.label ?? u;
   const spanUids = (s: [string, string]) => { const a = bars.findIndex((b) => b.uid === s[0]), e = bars.findIndex((b) => b.uid === s[1]); return a < 0 || e < 0 ? [] : bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
+  // RC7 3-4 · 2-1: the right-click menu of a row (lib/chartMenus), Esc lets the span go, a span is the one selection's bar range
+  const pickSpan = (a: string, b: string) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); };
+  menuRef.current = {
+    hasSel: () => !!span,
+    clearSel: () => setSpan(null),
+    menu: (uid, x, y) => {
+      if (span) {
+        const s = spanUids(span);
+        if (!s.includes(uid)) { setSpan(null); return true; } // (a selection and a click outside it: let go)
+        const a = bars.find((b) => b.uid === s[0]), z = bars.find((b) => b.uid === s[s.length - 1]);
+        const ka = axis?.index.get(s[0]), kz = axis?.index.get(s[s.length - 1]);
+        openMenu(barSpanMenu({ first: lab(s[0]), last: lab(s[s.length - 1]), n: s.length, open: () => nav(barHref(s[0])), clear: () => setSpan(null),
+          zoom: () => { if (ka != null && kz != null) useUI.getState().set({ rollZoom: [ka, kz + 1] }); },
+          only: () => { setRtCond({ only: s, drop: [] }); setSpan(null); }, drop: () => { dropBars(s); setSpan(null); },
+          anim: a && z ? () => openAnimation({ eq, product, rolls, sel: null, dataset: currentDataset() }, { from: [a.uid, 1], to: [z.uid, 100000] }) : undefined,
+          cause: () => { const rs = [...new Set(bars.filter((b) => s.includes(b.uid)).map((b) => d!.rolls[b.r].roll))]; setRtCond({ only: s, drop: [] }); setSpan(null);
+            nav(`/cause?eq=${encodeURIComponent(eq)}&rolls=${encodeURIComponent(rs.join(','))}`); } }, x, y, 'rolltrend'));
+        return true;
+      }
+      openMenu(barPointMenu({ label: lab(uid), open: () => nav(barHref(uid)), fit: () => setVdom({}), full: () => useUI.getState().set({ rollZoom: null }) }, x, y, 'rolltrend'));
+      return true;
+    },
+  };
   const misc = (key: 'rho' | 'jitter' | 'parity'): Pt[] => bars.map((b) => ({ uid: b.uid, v: onlyOut && !outliers.has(b.uid) ? null : d.rolls[b.r].series![key][b.i] ?? null, se: null, used: d.rolls[b.r].series!.used[b.i] }));
   const found = d.rolls.flatMap((ro) => ro.findings.filter((f) => f.show).map((f) => ({ ...f, roll: ro.roll })));
   return (
@@ -104,6 +139,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
           {([['in', '이상 bar 포함'], ['out', '제외'], ['only', '이상만']] as const).map(([k, l]) => (
             <button key={k} type="button" className={cond.out === k ? 'on' : ''} data-testid={`rt-out-${k}`} onClick={() => setRtCond({ out: k })}>{l}</button>))}
         </span>
+        <ChartTools name="rolltrend" tool={axisTool} setTool={(t) => useUI.getState().set({ axisTool: t })} onFullRange={() => useUI.getState().set({ rollZoom: null })} onValueFit={() => setVdom({})} noParity />
         <details className="menu-details" data-testid="rt-show">
           <summary className="btn sm">표시 ▾</summary>
           <div className="menu-pop">
@@ -130,21 +166,23 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
       <div className="small panel-title">
         {value === 'd' ? '시작값 (µm, 롤 중앙값 기준)' : value === 'g' ? '성장 기울기 (µm/100층)' : '성장 기울기 (µm/100층, 진한 점) · 시작값 (µm, 옅은 점)'} — bar 순서, 점 = bar 하나, 막대 = ±2 오차</div>
       <BarAxisHead axis={axis} selUid={selUid} testid="rt-head" />
+      <VDom.Provider value={vdomCtx}>
       <div className="rt-rows" data-testid="rt-rows">
         {names.map((k) => {
           const g = value !== 'd' ? { p: pts(k, 'g'), ...lines(k, 'g') } : null, s = value !== 'g' ? { p: pts(k, 'd'), ...lines(k, 'd') } : null;
-          return <Row key={`${view}-${k}`} testid={`rt-row-${k.replace(' ', '')}`} label={name(k)} axis={axis} sel={selUid ?? null} show={show} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span} focus={focus?.bars}
+          return <Row key={`${view}-${k}`} testid={`rt-row-${k.replace(' ', '')}`} label={name(k)} axis={axis} sel={selUid ?? null} show={show} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
             main={g ?? s!} second={g && s ? s : null} unit={value === 'd' ? 'µm' : 'µm/100층'} color={value === 'd' ? LAYER.barStart : LAYER.now} />;
         })}
-        <Row testid="rt-row-rho" label="되돌아감" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span} focus={focus?.bars}
+        <Row testid="rt-row-rho" label="되돌아감" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
           main={{ p: misc('rho'), ln: [], cp: [] }} unit={`${Lko(`rtmode_${d.rolls[0]?.series?.main ?? 'Tx'}`)} · %`} color="#5B6470" bars kind="rho"
           empty="계산 못 함 — bar 안에서 자란 양이 작음 (앞 bar 가 자라야 다음 bar 가 돌아갔는지 셈)" />
-        <Row testid="rt-row-jitter" label="흔들림" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span} focus={focus?.bars}
+        <Row testid="rt-row-jitter" label="흔들림" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
           main={{ p: misc('jitter'), ln: [], cp: [] }} unit="µm" color="#5B6470" />
-        <Row testid="rt-row-parity" label="홀짝 차 변화" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={(a, b) => setSpan([a, b])} span={span} focus={focus?.bars}
+        <Row testid="rt-row-parity" label="홀짝 차 변화" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
           main={{ p: misc('parity'), ln: [], cp: [] }} unit="µm" color="#5B6470" />
         <Band d={d.rolls} bars={bars} axis={axis} sel={selUid ?? null} onPick={onBar} />
       </div>
+      </VDom.Provider>
       {found.length === 0 && d.rolls.some((r) => r.findings.some((f) => !f.show)) && <div className="small muted" data-testid="rt-none">
         찾았지만 보이지 않는 유형: {[...new Set(d.rolls.flatMap((r) => r.findings.filter((f) => !f.show).map((f) => f.id)))].join(' · ')} — 합성 검증 95 % 에 못 미쳐 이름은 붙이지 않음 (이상 bar 줄은 그대로)</div>}
     </div>
@@ -158,24 +196,34 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
 }) {
   const nav = useAppNav();
   const svgEl = useRef<SVGSVGElement | null>(null);
+  const vd = useContext(VDom), manual = vd.dom[testid] ?? null;
+  const domRef = useRef<{ lo: number; hi: number }>({ lo: 0, hi: 1 }); // (this row's value axis as drawn — Shift + wheel zooms it about the mouse)
   const { ref: navRef } = useAxisNav(axis, 'rolltrend', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + AXIS_L,
-    { onPick: (u) => onPick?.(u), onOpen: (u) => nav(barHref(u)), onSpan });
+    { onPick: (u) => onPick?.(u), onOpen: (u) => nav(barHref(u)), onSpan },
+    { onContext: (u, x, y) => { const b = axis.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]; return b ? vd.menu?.(b.uid, x, y) ?? false : false; },
+      hasSelection: () => vd.hasSel?.() ?? false, onClear: () => vd.clearSel?.(),
+      ...(kind === 'rho' ? {} : {
+      valueAt: (_x, y) => { const r = svgEl.current?.getBoundingClientRect(), { lo, hi } = domRef.current; return r ? lo + ((H - 5 - (y - r.top)) / (H - 10)) * (hi - lo) : (lo + hi) / 2; },
+      onValueZoom: (f, at) => { const { lo, hi } = domRef.current, c = at ?? (lo + hi) / 2; vd.set(testid, [c - (c - lo) * f, c + (hi - c) * f]); },
+    }) });
   const setSvg = useCallback((el: SVGSVGElement | null) => { svgEl.current = el; navRef(el as unknown as HTMLElement | null); }, [navRef]);
   const W = AXIS_L + axis.plotW + AXIS_R, H = ROW_H;
   const cx = (u: string) => { const s = axis.slot(u); return s ? AXIS_L + (s[0] + s[1]) / 2 : -1e6; };
   const x0 = (u: string) => AXIS_L + (axis.slot(u)?.[0] ?? -1e6), x1 = (u: string) => AXIS_L + (axis.slot(u)?.[1] ?? -1e6);
-  const scale = (p: Pt[]) => {
-    const v = p.flatMap((q) => (q.v == null || !q.used ? [] : show.err !== false && q.se != null ? [q.v - 2 * q.se, q.v + 2 * q.se] : [q.v]));
-    if (kind === 'rho') return { lo: 0, hi: 1, y: (y: number) => H - 5 - Math.max(0, Math.min(1, y)) * (H - 10) };
-    // the usual bars fill the row (5–95 %, widened by a quarter, 0 kept in view); a far bar sits on the edge, hollow
-    const s = [...v].sort((a, b) => a - b), q = (f: number) => s[Math.min(s.length - 1, Math.max(0, Math.round(f * (s.length - 1))))];
-    const a = s.length ? q(0.05) : -1, b = s.length ? q(0.95) : 1, w = (b - a) * 0.25 || Math.abs(a) * 0.1 || 0.5;
-    const lo = Math.min(0, Math.max(s[0] ?? -1, a - w)), hi = Math.max(0, Math.min(s[s.length - 1] ?? 1, b + w)) + (b - a === 0 && a === 0 ? 0.5 : 0);
-    return { lo, hi, y: (y: number) => H - 5 - ((Math.max(lo, Math.min(hi, y)) - lo) / (hi - lo)) * (H - 10) };
-  };
-  const A = scale(main.p), B = second ? scale(second.p) : null;
-  const far = (S: typeof A, v: number) => v < S.lo || v > S.hi;
   const vis = (u: string) => cx(u) >= AXIS_L - 0.5 && cx(u) <= W - AXIS_R + 0.5;
+  const scale = (p: Pt[], own = false) => {
+    if (kind === 'rho') return { lo: 0, hi: 1, y: (y: number) => H - 5 - Math.max(0, Math.min(1, y)) * (H - 10) };
+    const mk = (lo: number, hi: number) => ({ lo, hi, y: (y: number) => H - 5 - ((Math.max(lo, Math.min(hi, y)) - lo) / (hi - lo)) * (H - 10) });
+    if (own && manual) return mk(manual[0], manual[1]);
+    // RC7 3-3 값 맞춤: the bars shown (the zoom) fill 80 % of the row, as the run chart; a bar beyond sits on the edge, hollow
+    const v = p.flatMap((q) => (q.v == null || !q.used || !vis(q.uid) ? [] : show.err !== false && q.se != null ? [q.v - 2 * q.se, q.v + 2 * q.se] : [q.v]));
+    if (!v.length) return mk(-1, 1);
+    const lo0 = Math.min(...v), hi0 = Math.max(...v), f = fitDomain(lo0, hi0, { fill: 0.8, minSpan: Math.max(1e-6, Math.abs(hi0) * 0.02, Math.abs(lo0) * 0.02) });
+    return f ? mk(f[0], f[1]) : mk(-1, 1);
+  };
+  const A = scale(main.p, true), B = second ? scale(second.p) : null;
+  domRef.current = { lo: A.lo, hi: A.hi };
+  const far = (S: typeof A, v: number) => v < S.lo || v > S.hi;
   const draw = (set: { p: Pt[]; ln: Ln[]; cp: Cp[] }, S: typeof A, c: string, faint: boolean) => (<g data-set={faint ? 'second' : 'main'}>
     {show.line !== false && set.ln.map((l, j) => <line key={`l${j}`} x1={cx(l.a)} x2={cx(l.b)} y1={S.y(l.y0)} y2={S.y(l.y1)} stroke={c} strokeWidth={1} opacity={0.6} data-testid="rt-trend" />)}
     {show.cp !== false && set.cp.map((p, j) => (<g key={`c${j}`} data-testid="rt-cp">

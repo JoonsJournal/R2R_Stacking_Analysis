@@ -19,11 +19,11 @@ const PLACES: [Place, string, string][] = [['dock', 'place_dock', '▤'], ['floa
 const TOOL_KEY: Record<Tool, string> = { select: 'tool_select', pan: 'tool_pan', zoom: 'tool_zoom' };
 const PARITY_KEY: Record<Parity, string> = { all: 'parity_all', odd: 'parity_odd', even: 'parity_even' };
 
-export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit, openBar, show, place, png, xlsx, children, compact = false, split = false }: {
+export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit, openBar, show, place, png, xlsx, children, compact = false, split = false, noParity = false }: {
   name: string; // test ids and use counts: "fprun", "fp" …
   value?: { cur: ValueKind; set: (v: ValueKind) => void; note?: Partial<Record<ValueKind, ReactNode>> };
   tool: Tool; setTool: (t: Tool) => void;
-  onFullRange: () => void; onValueFit: () => void;
+  onFullRange: () => void; onValueFit?: () => void; // (none: [값 맞춤] greyed — the chart's value axes are fixed)
   openBar?: { can: boolean; run: () => void }; // RC6 2 [Bar 보기]: an action on the chosen point / span (off with nothing chosen)
   show?: ReactNode; // the [표시 ▾] menu
   place?: { cur: Place; set: (p: Place) => void; allowed?: Place[] };
@@ -31,6 +31,7 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
   children?: ReactNode; // the chart's own items, after the common ones
   compact?: boolean; // a narrow window: the place buttons as icons
   split?: boolean; // RC6 7-0: [한 칸 | 두 칸] next to the parity choice, in 전체 only
+  noParity?: boolean; // RC7 3-5: a chart without layers (the bar-axis tabs) — no 홀짝 choice
 }) {
   const parity = useUI((s) => s.parity), paritySplit = useUI((s) => s.paritySplit);
   const set = useUI((s) => s.set);
@@ -44,9 +45,9 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
       {value && <span className="seg" role="group" aria-label="값 종류" data-testid={`${name}-value`} data-value={value.cur}>
         {VALUE_KINDS.map(([k, l]) => btn(`value_${k}`, value.cur === k, Ltip(l), () => value.set(k), <>{Lko(l)}{value.note?.[k]}</>, `value-${k}`))}
       </span>}
-      <span className="seg" role="group" aria-label="홀짝" data-testid={`${name}-parity`} data-parity={parity}>
+      {!noParity && <span className="seg" role="group" aria-label="홀짝" data-testid={`${name}-parity`} data-parity={parity}>
         {PARITY_LABELS.map(([k]) => btn(`parity_${k}`, parity === k, Ltip(PARITY_KEY[k]), () => set({ parity: k }), Lko(PARITY_KEY[k]), `parity-${k}`))}
-      </span>
+      </span>}
       {split && parity === 'all' && <span className="seg" role="group" aria-label="전체 보기의 칸" data-testid={`${name}-split`} data-split={paritySplit ? 'two' : 'one'}>
         {btn('split_one', !paritySplit, '한 칸 — 홀수층과 짝수층을 한 값 축에', () => set({ paritySplit: false }), '한 칸', 'split-one')}
         {btn('split_two', paritySplit, '두 칸 — 위 홀수층 · 아래 짝수층, 칸마다 값 축(그 칸의 값이 80 %)', () => set({ paritySplit: true }), '두 칸', 'split-two')}
@@ -63,7 +64,8 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
           onClick={() => { countUse(`${name}.btn.open_bar`); openBar.run(); }}>{Lko('tool_bar')}</button></span>}
       <span className="seg" role="group" aria-label="범위">
         {btn('full_range', false, `${Ltip('full_range')} — Home`, onFullRange, Lko('full_range'), 'full')}
-        {btn('value_fit', false, Ltip('value_fit'), onValueFit, Lko('value_fit'), 'fit')}
+        {onValueFit ? btn('value_fit', false, Ltip('value_fit'), onValueFit, Lko('value_fit'), 'fit')
+          : <button type="button" className="btn sm" data-testid={`${name}-fit`} disabled title="이 차트의 값 축은 고정 — 맞출 것이 없음">{Lko('value_fit')}</button>}
       </span>
       {show && <ShowMenu name={name}>{show}</ShowMenu>}
       {place && <span className="seg" role="group" aria-label="창 방식" data-testid={`${name}-place`} data-place={place.cur}>

@@ -24,6 +24,7 @@ test('roll-trend tab: rows on the common bar axis, views, values, pick, range, â
   // a click on a row picks the bar under the mouse
   const cell = rt.getByTestId('rt-cell').nth(1);
   const uid = await cell.getAttribute('data-uid');
+  await rt.getByTestId('rt-row-Tx').scrollIntoViewIfNeeded(); // (RC7 3-6: a row is 180 px â€” its middle can be below the window)
   const cb = (await cell.boundingBox())!, rb = (await rt.getByTestId('rt-row-Tx').boundingBox())!;
   await page.mouse.click(cb.x + cb.width / 2, rb.y + rb.height / 2);
   await expect(page).toHaveURL(new RegExp(`sel=${encodeURIComponent(uid!).replace(/[|%]/g, '.')}`));
@@ -65,6 +66,7 @@ test('analysis condition (RC6 4-3): a range only Â· without, outlier bars out â€
   const rt = page.getByTestId('roll-trend');
   await expect(rt).toBeVisible({ timeout: 30000 });
   const n = Number(await rt.getAttribute('data-bars'));
+  await rt.getByTestId('rt-row-Tx').scrollIntoViewIfNeeded(); // (RC7 3-6: 180 px rows)
   const rb = (await rt.getByTestId('rt-row-Tx').boundingBox())!;
   const c0 = (await rt.getByTestId('rt-cell').nth(0).boundingBox())!, c1 = (await rt.getByTestId('rt-cell').nth(Math.min(n - 1, 2)).boundingBox())!;
   await page.mouse.move(c0.x + 2, rb.y + 20); await page.mouse.down(); await page.mouse.move(c1.x + c1.width - 2, rb.y + 20, { steps: 6 }); await page.mouse.up();
