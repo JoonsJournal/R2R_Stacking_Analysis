@@ -44,13 +44,13 @@ test('조작 9: zooming whole → one bar → a few layers in steps, the moving 
     expect(await num(row, 'data-ma-pts'), `step ${i}: the moving average`).toBeGreaterThan(0);
     expect(await num(row, 'data-drawn'), `step ${i}: the layer values`).toBeGreaterThan(0);
     const k = (await row.getAttribute('data-drawn-kind'))!;
-    expect(['points', 'band']).toContain(k);
+    expect(['points', 'thin']).toContain(k); // (RC7 5-1: narrow layers are thinned points, not a band)
     kinds.push(k);
     const [a, c] = (await page.getByTestId('fprun').getAttribute('data-window'))!.split('-').map(Number);
     if (c - a <= 30) break;
     await page.keyboard.down(ZOOM_KEY); await page.mouse.wheel(0, -160); await page.keyboard.up(ZOOM_KEY);
   }
-  expect(kinds[0]).toBe('band');
+  expect(kinds[0]).toBe('thin');
   expect(kinds.at(-1)).toBe('points');
 });
 

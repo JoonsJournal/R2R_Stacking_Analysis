@@ -63,10 +63,11 @@ const HANDOFF = 'r2r.fprun.handoff';
 
 function storeNum(k: string, d: number): number { try { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) && v > 0 ? v : d; } catch { return d; } }
 
-export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock' }: {
+export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock', onlyCam }: {
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; // R11 the matrix's outline
   focus?: { uid: string; nonce: number } | null; onToDatum?: () => void; // D-2: from / to the Datum trend tab
   here?: FprunPlace; // RC5 2.6 where this chart is shown (the analysis tab · a floating window · the separate window)
+  onlyCam?: string | null; // RC7 5-3: opened from ④'s 3D corner — that camera's X · Y rows first (the [카메라] choice can widen it)
 }) {
   const ui = useUI();
   const split2 = useUI((s) => s.paritySplit) && ui.parity === 'all'; // RC6 7-0 두 칸
@@ -208,6 +209,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     setPlayWin((pw) => (pw && a >= pw[0] && a + w <= pw[1] - w ? pw : [Math.max(0, a - w), Math.min(n, a + 4 * w)]));
   }), [axis, full]);
   const keyOf = (s: FpRunSeries) => `${s.cam}${s.axis}`;
+  useEffect(() => { if (onlyCam && /^FP\d+$/.test(onlyCam)) setShown([`${onlyCam}x`, `${onlyCam}y`]); }, [onlyCam]); // eslint-disable-line react-hooks/exhaustive-deps
   const charts = useMemo(() => (d ? d.series.filter((s) => !shown || s.axis === 'm' || shown.includes(keyOf(s))) : []), [d, shown]); // (the mode rows: all eight)
   const wide = window.innerWidth >= 1600; // R3 2열: a wide screen (re-read whenever the chart box resizes)
   const two = twoCol && wide;
@@ -724,8 +726,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
             <Chart key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span : null} parity={ui.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
               sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
           ));
-          const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis
-            <Chart key={`comp-${cp.key}`} s={{ cam: cp.key, axis: 'x', v: cp.v, lo: cp.lo, hi: cp.hi, ma: cp.ma, datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
+          const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis (RC7 5-2: with the per-parity columns — without them a thinned row drew nothing)
+            <Chart key={`comp-${cp.key}`} s={{ ...cp, cam: cp.key, axis: 'x', datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
               xs={xs} common={null} parity={ui.parity} sel={sel} summary={false} maOn={maOn} datumOn={false}
               pointCol={point?.col ?? null} nav={nav2} />)) : null;
           const pauses = Object.fromEntries(d.bars.map((b) => [b.uid, b.gap_before_min]));
@@ -1013,9 +1015,11 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   const pxLayer = n > 1 && step === 1 ? Math.abs(xs(colOf(1)) - xs(colOf(0))) : 0;
   const wide = useRef(false);
   if (pxLayer >= 3.5) wide.current = true; else if (pxLayer < 2.5) wide.current = false;
-  const drawKind: 'points' | 'line' | 'both' | 'band' | 'hide' = mark === 'hide' ? 'hide'
+  // RC7 5-1: zoomed far out (a layer under a few px) the choice still shows — [점] = points thinned per pixel column (its
+  // smallest and largest kept, 홀 · 짝 apart), [선] = a line, [점 + 선] = both; the min–max band is gone (점 and 선 looked the same)
+  const drawKind: 'points' | 'line' | 'both' | 'thin' | 'thinline' | 'hide' = mark === 'hide' ? 'hide'
     : wide.current ? (mark === 'dot' ? 'points' : mark)
-    : pxLayer >= 1 && (mark === 'line' || mark === 'both') ? 'line' : 'band';
+    : mark === 'line' ? 'line' : mark === 'both' ? 'thinline' : 'thin';
   const draw = useCallback(() => {
     const c = ref.current;
     if (!c) return;
@@ -1079,21 +1083,29 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     // RC6 8 · 8.1 the layer values (the shown values only — this parity, C5 · C6): points when a layer is ≥ 3 px wide, a line
     // (odd and even each their own, or every layer in order) when ≥ 1 px, else a faint min … max band per screen pixel —
     // never gone between two zooms; 숨김 draws none (the moving average apart)
-    if (drawKind === 'band') {  // 전체: a band per parity (odd and even lie apart — one band would fill the gap), unless joined
-      (par === 'all' && !joinAll ? (['odd', 'even'] as const) : [par]).forEach((bp) => {
+    let thinned = 0;
+    if (drawKind === 'thin' || drawKind === 'thinline') {  // RC7 5-1: thinned points — per pixel column and parity its min and max
+      (par === 'all' ? (['odd', 'even'] as const) : [par]).forEach((bp) => {
         const lo: number[] = [], hi: number[] = [];
         for (let k = 0; k < n; k++) {
           const c = columnValues(s, k, bp, d.layer_of.odd);
           if (!c) continue;
-          const px = Math.round(xs(colOf(k)));
-          if (px < -1 || px > W + 1) continue;
+          const px = Math.round(xs(colOf(k)) / 2) * 2; // (a dot every 2 px: dots, not a band)
+          if (px < -2 || px > W + 2) continue;
           lo[px] = lo[px] == null ? c[0] : Math.min(lo[px], c[0]); hi[px] = hi[px] == null ? c[1] : Math.max(hi[px], c[1]);
         }
-        ctx.fillStyle = 'rgba(122,131,144,0.55)';
-        hi.forEach((h, px) => { if (h == null) return; const yt = ys(h), yb = ys(lo[px]); ctx.fillRect(px, yt, 1, Math.max(1, yb - yt)); });
+        ctx.fillStyle = bp === 'even' ? 'rgba(75,85,99,0.65)' : 'rgba(55,65,81,0.85)';
+        hi.forEach((h, px) => {
+          if (h == null) return;
+          const yt = ys(h), yb = ys(lo[px]);
+          ctx.beginPath(); ctx.arc(px, yt, 1.4, 0, Math.PI * 2); ctx.fill(); thinned++;
+          if (yb - yt > 2) { ctx.beginPath(); ctx.arc(px, yb, 1.4, 0, Math.PI * 2); ctx.fill(); thinned++; }
+        });
       });
     }
-    if (drawKind === 'line' || drawKind === 'both') {
+    c.dataset.marks = drawKind; c.dataset.thinned = String(thinned); // (RC7 5-1 · 5-2: the dots drawn — the checks read them)
+    if (thinned) { ctx.save(); ctx.fillStyle = '#8A93A0'; ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('축소되어 점을 솎아 그림', W - 4, H - 3); ctx.restore(); }
+    if (drawKind === 'line' || drawKind === 'both' || drawKind === 'thinline') {
       (joinAll && par === 'all' ? (['all'] as const) : (['odd', 'even'] as const)).forEach((p) => {
         if (p !== 'all' && par !== 'all' && p !== par) return;
         ctx.strokeStyle = p === 'even' ? 'rgba(107,114,128,0.45)' : 'rgba(75,85,99,0.7)'; ctx.lineWidth = 1;

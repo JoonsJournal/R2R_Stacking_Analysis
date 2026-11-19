@@ -81,6 +81,7 @@ test('a window per camera: open, move, size, front, Esc / ✕, kept place, pin, 
 });
 
 test('[3D 표시 ▾] opens all, places them, closes all; 측정값; a layer detail camera name opens its window; export controls', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('r2r.ui.barFp', '1'); } catch { /* none */ } }); // (RC7 5-3: ④'s own FP charts are off at first)
   await page.goto(`${BAR}?layer=30`);
   await expect(page.getByTestId('bar-pos')).toBeVisible();
   await page.getByTestId('display-menu').click();
@@ -106,6 +107,7 @@ test('[3D 표시 ▾] opens all, places them, closes all; 측정값; a layer det
 });
 
 test('FP 전체 tab: every camera, X and Y on one axis or split, a title opens the window', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('r2r.ui.barFp', '1'); } catch { /* none */ } }); // (RC7 5-3: ④'s own FP charts are off at first)
   await page.goto(`${BAR}?layer=30`);
   await expect(page.getByTestId('bar-pos')).toBeVisible();
   await page.getByTestId('prof-tab-fp').click();

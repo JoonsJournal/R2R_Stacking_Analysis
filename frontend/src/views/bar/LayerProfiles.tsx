@@ -16,7 +16,7 @@ import { ABS_TITLE, DATUM_ONLY, keptFit, keptMA, OVERLAY_NOTE, type PSeries, tCo
 import { K_COLOR } from '../../lib/geometry';
 import { AXIS, ROT } from '../../lib/palette';
 import { GRADE_COLORS, layerGrade } from '../../lib/grade';
-import { LANES } from '../../lib/trend';
+import { LANES, releaseSeg } from '../../lib/trend';
 import { rangeOf, setRange3d } from '../../lib/layerRange';
 import { useChartNav } from '../../lib/useChartNav';
 import { openMenu } from '../../lib/contextMenu';
@@ -224,7 +224,8 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
     tool, setTool,
     onPoint: (u) => set({ selectedLayer: nearest(u) }), onOpen: (u) => set({ selectedLayer: nearest(u) }),
     onSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]), onOpenSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]),
-    onContext: (u, x, y) => menuAt(u, x, y), hasSelection: () => !!range3d, onClear: () => setRange3d(li, null),
+    onContext: (u, x, y) => menuAt(u, x, y), hasSelection: () => !!range3d || !!useUI.getState().selSeg,
+    onClear: () => { const u = useUI.getState(); if (u.selSeg) u.set(releaseSeg(u.selSeg)); else setRange3d(li, null); }, // (a chosen segment first — RC7 묶음 5)
     valueAt: (cx) => {  // the column under the mouse and its value there (Shift + wheel zooms that column about it)
       const r = box.current?.getBoundingClientRect(), i = r ? Math.floor((cx - r.left - AXIS_W) / colW) : -1, col = cols[i];
       overCol.current = col?.key ?? null;

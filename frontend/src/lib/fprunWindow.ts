@@ -28,6 +28,16 @@ export function openFprunDetached(): Window | null {
   return w;
 }
 
+/** RC7 5-3: from ④ — the FP run chart of that bar's roll in its own window, that camera only, the bar chosen (📌: it
+ *  stays on this roll while ③ shows others). A window of its own name: ③'s separate window is not replaced. */
+export function openFprunForBar(b: { eq: string; product: string | null; roll: string; uid: string }, cam: string): Window | null {
+  const q = new URLSearchParams({ eq: b.eq, rolls: b.roll, sel: b.uid, cam, from: 'bar' });
+  if (b.product) q.set('product', b.product);
+  const ds = currentDataset();
+  if (ds) q.set('dataset', ds);
+  return window.open(`/roll-fp?${q}`, 'r2r-fprun-bar', 'popup,width=1500,height=900');
+}
+
 interface Shared { ctx?: unknown }
 function snap(side: 'main' | 'detached'): Shared {
   return side === 'main' ? { ctx: useUI.getState().fprunCtx } : {};

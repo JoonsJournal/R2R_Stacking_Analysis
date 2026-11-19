@@ -525,8 +525,8 @@ export default function BarView() {
               </div>
               <div className="bar-prof">
                 <EventRail detail={detail} segs={segs ?? null} yMap={yMap} on={ui.showAnalysis} decisive={dec ?? null} recurring={ctx?.recurring ?? null} />
-                {!ui.profFold && profTab === 'layer' && <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} segs={ui.showAnalysis ? segs ?? null : null} />}
-                {!ui.profFold && profTab === 'fp' && <FpAll detail={detail} />}
+                {!ui.profFold && (profTab === 'layer' || !ui.barFp) && <LayerProfiles detail={detail} yMap={wide ? yMap : null} shown={shownLayers} ghost={ghost} segs={ui.showAnalysis ? segs ?? null : null} />}
+                {!ui.profFold && profTab === 'fp' && ui.barFp && <FpAll detail={detail} />}
               </div>
             </div>
 
@@ -541,7 +541,7 @@ export default function BarView() {
                   onClick={() => { const v = !ui.profFold; ui.set({ profFold: v }); store('ui.profFold', v ? '1' : null); }}>
                   {ui.profFold ? '◂ 프로파일' : '프로파일 접기 ▸'}
                 </button>
-                {!ui.profFold && (  // W8: the profile area shows the layer components or every camera's FP
+                {!ui.profFold && ui.barFp && (  // W8: the profile area shows the layer components or every camera's FP (RC7 5-3: only with [3D 표시 ▾] ④ 의 FP 차트)
                   <span className="seg" role="tablist" aria-label="프로파일" data-testid="prof-tabs">
                     {([['layer', '층 성분 (Layer)'], ['fp', 'FP 전체 (All FP)']] as const).map(([k, l]) => (
                       <button key={k} type="button" role="tab" aria-selected={profTab === k} className={profTab === k ? 'on' : ''}

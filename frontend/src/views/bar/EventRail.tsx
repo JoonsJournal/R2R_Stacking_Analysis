@@ -96,7 +96,7 @@ function Rail({ detail, segs, yMap, height, on, decisive = null, wide, recurring
   useEffect(() => {  // [ ] events / decisive layers; Shift = trend segments; Esc = let go of the segment
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === 'Escape' && useUI.getState().selSeg) { letGo(); return; }
+      if (e.key === 'Escape' && useUI.getState().selSeg) { e.stopImmediatePropagation(); letGo(); return; } // (one step a press: the layer profiles' Esc must not clear the range it restores — RC7 묶음 5)
       if (!on || (e.key !== '[' && e.key !== ']' && e.key !== '{' && e.key !== '}')) return;
       const dir = e.key === ']' || e.key === '}' ? 1 : -1;
       if (e.shiftKey || e.key === '{' || e.key === '}') {

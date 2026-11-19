@@ -99,7 +99,10 @@ export function DisplayMenu({ hasOff, light, renderer, onGfx, fpCams = [] }: {
           <label className="small row" style={{ gap: 4 }} title="카메라 선 중 층판 뒤에 가려진 구간을 옅은 점선으로">
             <input type="checkbox" data-testid="hidden-dash" checked={ui.hiddenDash} onChange={(e) => ui.set({ hiddenDash: e.target.checked })} /> 가려진 선은 점선
           </label>
-          {fpCams.length > 0 && (  // W1: the FP chart windows at once
+          <label className="small row" style={{ gap: 4 }} title="RC7 5-3: 켜면 프로파일의 [FP 전체] 탭과 3D 모서리 선을 눌러 여는 FP 창 — 끄면(처음) 모서리 선은 롤 보기의 FP 연속 차트를 그 bar · 그 카메라로 엶 (지울지는 v0.7.0 에서)">
+            <input type="checkbox" data-testid="bar-fp-on" checked={ui.barFp} onChange={(e) => { store('ui.barFp', e.target.checked ? '1' : null); ui.set({ barFp: e.target.checked }); }} /> ④ 의 FP 차트 (FP 전체 탭 · FP 창)
+          </label>
+          {ui.barFp && fpCams.length > 0 && (  // W1: the FP chart windows at once
             <span className="row small" style={{ gap: 6 }}>FP 차트
               <button type="button" className="btn sm" data-testid="fp-open-all" onClick={() => fpCams.forEach(openFp)}>모두 열기</button>
               <button type="button" className="btn sm" data-testid="fp-close-all" onClick={closeAllFp}>모두 닫기</button>

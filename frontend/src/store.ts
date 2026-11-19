@@ -38,6 +38,7 @@ interface UIState {
   fpArrange: number; // ④ W2 [정렬]: a bump re-places every window
   whatIf: WhatIf | null; // A8: the margin without the checked factors (the profile's margin column draws it dashed)
   profFold: boolean; // E1: the profiles folded, the 3D full width (this browser)
+  barFp: boolean; // RC7 5-3: ④'s own FP charts (the [FP 전체] tab, a 3D corner opening a floating FP window) — off: a 3D corner opens ③'s FP run chart
   showAnalysis: boolean; // B2 [분석 표시]: the event points on the rail and the segment lines on the profiles (off by default)
   focusCol: string | null; // ④ profile column focused from the cause waterfall: t | s | theta | margin
   selSeg: SelSeg | null; // ④ T3: the trend segment chosen on the rail or in the table (its layers = the range mode)
@@ -131,6 +132,7 @@ export const useUI = create<UIState>((set) => ({
   fpArrange: 0,
   whatIf: null,
   profFold: stored('ui.profFold') === '1',
+  barFp: stored('ui.barFp') === '1',
   showAnalysis: false,
   focusCol: null,
   selSeg: null,

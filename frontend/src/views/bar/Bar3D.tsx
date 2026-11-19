@@ -16,6 +16,7 @@ import {
 import type { Pt } from '../../lib/stats';
 import { type AxesMode, useUI } from '../../store';
 import { openFp } from '../../lib/fpWindows';
+import { openFprunForBar } from '../../lib/fprunWindow';
 import { fmtUm, rulerUm } from '../../lib/ruler';
 import type { LayerYMap } from './LayerProfiles';
 
@@ -311,9 +312,9 @@ function Rotator({ controls }: { controls: React.RefObject<OrbitControlsImpl | n
 /** Camera lines (D2 2.9): a line per camera through the shown layers in its colour; [앞쪽만] keeps the cameras on the
  *  viewer's side (re-judged as the view turns), chips switch cameras off; the part hidden behind the layers dashed.
  *  Also reports the view (azimuth step, free rotation, face, front cameras, lines drawn) when it changes. */
-function CamLines({ cams, pts, shown, lo, hi, onView }: {
+function CamLines({ cams, pts, shown, lo, hi, onView, onCorner }: {
   cams: Cam[]; pts: Partial<Record<CamPos, [number, number, number][]>>; shown?: boolean[] | null; lo: number; hi: number;
-  onView?: (v: ViewState) => void;
+  onView?: (v: ViewState) => void; onCorner: (channel: string) => void;
 }) {
   const { camera } = useThree();
   const controls = useThree((st) => st.controls) as unknown as OrbitControlsImpl | null;
@@ -353,7 +354,7 @@ function CamLines({ cams, pts, shown, lo, hi, onView }: {
           <group key={c.pos}>
             <Line points={p} color={c.color} lineWidth={focus === c.pos || over === c.pos ? 4 : 1.6}
               onPointerOver={(e) => { e.stopPropagation(); setOver(c.pos); }} onPointerOut={() => setOver((o) => (o === c.pos ? null : o))}
-              onClick={(e) => { if (e.delta < 4) { e.stopPropagation(); openFp(c.channel); } }} />
+              onClick={(e) => { if (e.delta < 4) { e.stopPropagation(); onCorner(c.channel); } }} />
             {dash && <Line points={p} color={c.color} lineWidth={1.2} dashed dashSize={0.25} gapSize={0.25} transparent opacity={0.45}
               depthFunc={THREE.GreaterDepth} depthWrite={false} />}
           </group>
@@ -444,7 +445,8 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
       >
         <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.85} metalness={0} flatShading />
       </mesh>
-      {cams && <CamLines cams={cams} pts={linePts} shown={shown} lo={lo} hi={hi} onView={onView} />}
+      {cams && <CamLines cams={cams} pts={linePts} shown={shown} lo={lo} hi={hi} onView={onView}
+        onCorner={(ch) => (useUI.getState().barFp ? openFp(ch) : openFprunForBar({ eq: detail.equip_id, product: detail.product, roll: detail.roll_id, uid: detail.uid }, ch))} />}
       {interactive && hover != null && hover <= n - 1 && <LayerRing detail={detail} plan={plan} k={hover} color="#1C1F24" h={h} width={2} />}
       {interactive && selected != null && selected <= n - 1 && <LayerRing detail={detail} plan={plan} k={selected} color={K_COLOR} h={h} width={4} />}
       {interactive && segEdges.map((k) => <LayerRing key={`seg${k}`} detail={detail} plan={plan} k={k} color="#1C1F24" h={h} width={2} dashed />)}

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { backFromFprunDetached, pickFromDetached, startFprunSync } from '../../lib/fprunWindow';
-import { useSelection } from '../../lib/link';
+import { setPinned, useSelection } from '../../lib/link';
 import { useUI } from '../../store';
 import { LinkButtons } from '../../components/LinkButtons';
 import { RollFpRun } from './RollFpRun';
@@ -18,12 +18,14 @@ export default function FprunDetached() {
   const ctx = useUI((s) => s.fprunCtx);
   const sel = useSelection();
   const selUid = sel.uid && ctx && sel.uid.startsWith(`${ctx.eq}|`) ? sel.uid : ctx?.sel ?? null; // (RC7 2-1: a choice made in any window, else the main window's)
-  const [pin, setPin] = useState(false);
+  const fromBar = sp.get('from') === 'bar'; // (RC7 5-3: opened from ④'s 3D corner — stays on that roll)
+  const [pin, setPin] = useState(fromBar);
   const pinned = useRef(false);
   pinned.current = pin;
   useEffect(() => {  // the first context from the address, then ③'s
     if (!useUI.getState().fprunCtx) useUI.getState().set({ fprunCtx: { eq: sp.get('eq') ?? '', product: sp.get('product'), rolls: (sp.get('rolls') ?? '').split(',').filter(Boolean),
       sel: sp.get('sel'), dataset: sp.get('dataset') } });
+    if (fromBar) setPinned(true);
     document.title = `${appSettings().app_name || 'Sherlock BARo ANDA'} — FP 연속 차트`;
     return startFprunSync('detached', () => pinned.current);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -38,7 +40,7 @@ export default function FprunDetached() {
         <button type="button" className="btn sm" data-testid="fprun-back-dock-w" onClick={() => backFromFprunDetached('dock')}>▤ ③ 에 붙이기</button>
       </div>
       <div className="lower-body"><div className="lower-main">
-        <RollFpRun eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={selUid} onBar={(u) => pickFromDetached(u)} here="detach" />
+        <RollFpRun eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} selUid={selUid} onBar={(u) => pickFromDetached(u)} here="detach" onlyCam={sp.get('cam')} />
       </div><DiagDrawer eq={ctx.eq} product={ctx.product} rolls={ctx.rolls} onTab={() => {}} onBar={(u) => pickFromDetached(u)} /></div>{/* (RC6 4-6) */}
     </div>
   );

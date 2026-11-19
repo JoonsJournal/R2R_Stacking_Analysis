@@ -4,15 +4,21 @@ import { expect, test } from '@playwright/test';
 
 const ZOOM_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 
-test('조작 14 · 15: the four marks, the band when layers are narrow, the choice kept over a zoom', async ({ page }) => {
+test('조작 14 · 15 · RC7 5-1: the four marks, narrow layers still show the choice (thinned points · a line), the choice kept over a zoom', async ({ page }) => {
   await page.goto('/roll/E2E');
   const row = page.getByTestId('fprun-chart').first();
   const cv = row.locator('canvas').first();
   await expect(cv).toBeVisible();
   await cv.scrollIntoViewIfNeeded();
   const b = (await cv.boundingBox())!;
-  // whole roll: narrow layers → the band
-  await expect(row).toHaveAttribute('data-drawn-kind', 'band');
+  // whole roll: narrow layers → [점] thinned points (RC7 5-1: no band — 점 and 선 looked the same), [선] a line, [점 + 선] both
+  await expect(row).toHaveAttribute('data-drawn-kind', 'thin');
+  await page.getByTestId('fprun-show').locator('summary').click();
+  for (const [m, kind] of [['line', 'line'], ['both', 'thinline'], ['dot', 'thin']] as const) {
+    await page.getByTestId(`fp-mark-${m}`).click();
+    await expect(row).toHaveAttribute('data-drawn-kind', kind);
+  }
+  await page.getByTestId('fprun-show').locator('summary').click();
   // zoomed in to a few layers: points (the first choice)
   await page.mouse.move(b.x + b.width * 0.3, b.y + b.height / 2);
   for (let i = 0; i < 12 && Number(await row.getAttribute('data-px-layer')) < 4; i++) {
