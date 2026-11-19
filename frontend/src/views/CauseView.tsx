@@ -137,10 +137,47 @@ function Verdict({ f, level }: { f: CauseFamily; level: number }) {
         <span className="small muted">그 밖 {f.other}{f.undecided ? ` · 아직 가르지 못한 몫 ${f.undecided}` : ''}</span>
       </div>
       <div style={{ fontSize: 16, marginTop: 4 }} data-testid="cause-verdict-word"><b>{f.verdict}</b></div>
+      {f.note && <div className="small warn-txt" data-testid="cause-fam-note">{f.note}</div>}
+      {f.arrows && <CamArrows f={f} />}
       {sh.common != null && sh.share != null && <div className="small" data-testid="cause-share">크기 {fmt(Math.abs(sh.common) + (sh.spread ?? 0), 1)} µm 가운데 <b>모든 롤에 공통 {fmt(Math.abs(sh.common), 1)} µm</b> · 롤마다 ±{fmt(sh.spread ?? 0, 1)} µm (공통 몫 {Math.round(sh.share * 100)} %)</div>}
       {one && <div className="small muted">롤 1개 — 설비인지 롤인지는 같은 설비의 롤 3개 이상으로 가를 수 있음 (근거 수준 2)</div>}
       <div className="small muted">추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배, 사전 몫 설비 40 · 롤 40 · 카메라 12 · 그 밖 8 %) — 과거에 맞은 비율이 아님</div>
     </section>
+  );
+}
+
+/** RC7 6-4: the camera hypothesis's evidence in one small figure — the bar seen from above (MD →, CD ↑), at each corner
+ *  the camera's mean move per bar (solid) and what the other three say it should have been (dashed), with one sentence. */
+function CamArrows({ f }: { f: CauseFamily }) {
+  const A = f.arrows ?? [];
+  const at: Record<string, [number, number]> = { TL: [40, 30], BL: [40, 110], TR: [160, 30], BR: [160, 110] };
+  const big = Math.max(1e-9, ...A.flatMap((a) => [...a.actual, ...a.expected].map((v) => Math.abs(v ?? 0))));
+  const k = 26 / big;
+  const flip = new Set((f.tests.relation as string[] | undefined) ?? []);
+  const arrow = (x: number, y: number, v: (number | null)[], dash: boolean, col: string, key: string) => {
+    const dx = (v[0] ?? 0) * k, dy = -(v[1] ?? 0) * k;
+    if (Math.hypot(dx, dy) < 1) return null;
+    return <line key={key} x1={x} y1={y} x2={x + dx} y2={y + dy} stroke={col} strokeWidth={dash ? 1.5 : 2.2} strokeDasharray={dash ? '4 3' : undefined} markerEnd={`url(#ca-${dash ? 'd' : 's'})`} />;
+  };
+  return (
+    <div className="row" style={{ gap: 10, alignItems: 'center', marginTop: 4 }} data-testid="cause-cam-arrows">
+      <svg width={200} height={140} role="img" aria-label="카메라마다 실제 움직임(실선)과 다른 셋으로 본 움직임(점선)">
+        <defs>{(['s', 'd'] as const).map((m) => <marker key={m} id={`ca-${m}`} viewBox="0 0 6 6" refX={5} refY={3} markerWidth={4} markerHeight={4} orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="context-stroke" /></marker>)}</defs>
+        <rect x={40} y={30} width={120} height={80} fill="none" stroke="var(--border, #D5DAE1)" />
+        <text x={100} y={136} fontSize={10} textAnchor="middle" fill="var(--muted, #8A93A0)">MD →</text>
+        {A.map((a, c) => {
+          const [x, y] = at[a.corner] ?? [0, 0];
+          const bad = [...flip].some((s) => s.startsWith(`${a.camera ?? `FP${c + 1}`} `));
+          return <g key={a.corner} data-corner={a.corner} data-bad={bad ? 1 : 0}>
+            {arrow(x, y, a.expected, true, '#8A93A0', 'e')}{arrow(x, y, a.actual, false, bad ? '#D100B0' : '#1C1F24', 'a')}
+            <circle cx={x} cy={y} r={2.5} fill={bad ? '#D100B0' : '#1C1F24'} /></g>;
+        })}
+      </svg>
+      <div className="small">
+        {(f.say ?? []).map((t) => <div key={t} data-testid="cause-cam-say">{t}</div>)}
+        <div className="muted">실선 = 이 카메라가 실제로 움직인 방향(bar 마다 평균), 점선 = 다른 카메라 셋으로 볼 때 움직였어야 할 방향</div>
+      </div>
+    </div>
   );
 }
 
@@ -277,15 +314,25 @@ function TabBody({ tab, d, cases, others, onData, onCase }: { tab: string; d: Ca
   if (tab === 'camera') {
     const fl = fam('cam_flip'), nz = fam('cam_noise'), st = fam('cam_step'), cam = d.camera;
     const tint = (bad: boolean) => (bad ? { background: 'rgba(209,0,176,0.25)' } : undefined);
+    // RC7 6-1: the table pools the rolls — a "반대" counts (pink) only when every readable roll says so; else it is the
+    // jitter's ("읽을 수 없음", grey)
+    const kept = new Set((fl?.tests.relation as string[] | undefined) ?? []);
+    const relCell = (ch: string, a: 'X' | 'Y', v: number | null | undefined) => {
+      const low = v != null && v <= -0.6, ok = kept.has(`${ch} ${a}`);
+      return <td key={a} data-testid="cause-rel-cell" data-flip={low ? (ok ? 'kept' : 'unread') : ''} style={low && !ok ? { color: '#8A93A0' } : tint(low && ok)}>
+        {v ?? '—'}{low && !ok ? ' (읽을 수 없음)' : ''}</td>;
+    };
     return (<div data-testid="cause-camera">{head('가르는 것: 카메라의 설치 · 인식(측정)인가 실제 변형인가 — 측정값은 고치지 않고 보이기만 함')}
       {cam && <table className="diag-table small" data-testid="cause-cam-table"><thead><tr><th>카메라</th><th>다른 셋과의 관계 X</th><th>관계 Y</th><th>고유 흔들림 (가운데 = 1)</th></tr></thead>
         <tbody>{cam.channels.map((ch, c) => { const rx = cam.relation?.[c]?.[0], ry = cam.relation?.[c]?.[1], nzv = cam.noise?.[c]; return (
-          <tr key={ch}><td>{ch}</td><td style={tint(rx != null && rx <= -0.6)}>{rx ?? '—'}</td><td style={tint(ry != null && ry <= -0.6)}>{ry ?? '—'}</td><td style={tint(nzv != null && nzv >= 1.5)}>{nzv ?? '—'}</td></tr>); })}</tbody></table>}
+          <tr key={ch}><td>{ch}</td>{([['X', rx], ['Y', ry]] as const).map(([a, v]) => relCell(ch, a, v))}<td style={tint(nzv != null && nzv >= 1.5)}>{nzv ?? '—'}</td></tr>); })}</tbody></table>}
       <div className="small muted">관계 = 다른 세 카메라의 움직임에 대한 이 카메라의 움직임(1 = 함께, −1 = 반대 — 축이 뒤집혔을 수 있음)</div>
       {cam && cam.start_offset.length > 1 && <table className="diag-table small" data-testid="cause-cam-starts"><thead><tr><th>롤</th>{cam.channels.flatMap((ch) => [`${ch} X`, `${ch} Y`]).map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{cam.start_offset.map((row, i) => <tr key={i}><td>{d.rolls[i]?.roll}</td>{[0, 4, 1, 5, 2, 6, 3, 7].map((j) => <td key={j}>{row[j] != null ? fmt(row[j]!, 1) : '—'}</td>)}</tr>)}</tbody></table>}
       {cam && cam.start_offset.length > 1 && <div className="small muted">칸 = 롤의 시작값이 같은 축의 다른 카메라 평균에서 떨어진 양(µm) — 한 열만 롤 사이에서 뛰면 그 카메라를 만진 것일 수 있음</div>}
-      <div className="small">한 대가 반대로: {fl ? String((fl.tests.relation as string[] | undefined)?.join(', ')) : '없음'}</div>
+      <div className="small">한 대가 반대로: {fl ? String((fl.tests.relation as string[] | undefined)?.join(', ')) : '없음'}{fl?.note ? ` — ${fl.note}` : ''}</div>
+      {cam?.per_roll_flip && cam.per_roll_flip.length > 1 && <div className="small muted" data-testid="cause-cam-per-roll">롤마다(RC7 — 모든 롤에서 같아야 카메라의 성질): {cam.per_roll_flip.map((r) => `${r.roll} ${r.flipped.join(' · ') || '없음'}`).join(' / ')}</div>}
+      {cam?.unreadable && cam.unreadable.length > 0 && <ul className="small" data-testid="cause-cam-unreadable">{cam.unreadable.map((u, i) => <li key={i}>{u.roll} · {u.camera} {u.axis}: {u.why}</li>)}</ul>}
       <div className="small">한 대만 흔들림(T15): {nz ? `카메라 ${Number(nz.tests.T15) + 1}번 · 큰 모델 ${((nz.tests.models as string[] | undefined) ?? []).join(', ') || '—'}` : '없음'}</div>
       <div className="small">롤 경계에서 한 대의 시작값이 뜀: {st ? `신호 ${String((st.tests.step as { signal: number })?.signal)} · 롤 ${String((st.tests.step as { at_roll: number })?.at_roll)} 부터` : '없음'}</div></div>);
   }

@@ -494,9 +494,11 @@ export type CauseCand = { id: string; side: 'roll' | 'equip' | 'camera'; score: 
   p: number; pct: string; range: [string, string]; strength: string; lean?: string | null };
 export type CauseFamily = { key: string; title: string; mode?: string; per_roll: (number | null)[]; share: { common?: number | null; spread?: number | null; share: number | null; n?: number };
   facts: Record<string, boolean>; tests: Record<string, unknown>; candidates: CauseCand[]; verdict: string; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
-  other: string; undecided: string | null; curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[] };
+  other: string; undecided: string | null; curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[]; note?: string;
+  arrows?: { corner: string; camera?: string; actual: (number | null)[]; expected: (number | null)[] }[]; say?: string[] }; // (RC7 6-4: cam_flip only)
 export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
-export type CauseCamera = { channels: string[]; relation: (number | null)[][] | null; noise: (number | null)[] | null; start_offset: (number | null)[][] };
+export type CauseCamera = { channels: string[]; relation: (number | null)[][] | null; noise: (number | null)[] | null; start_offset: (number | null)[][];
+  unreadable?: { roll: string; camera: string; axis: string; why: string }[]; per_roll_flip?: { roll: string; flipped: string[] }[] }; // (RC7 6-1 · 6-2)
 export type RollHistory = { made?: string; stored_days?: number; print_lot?: string; wound?: '' | 'outer_first' | 'outer_last'; core_mm?: number; outer_mm?: number; memo?: string };
 export type EquipRecord = { id: string; eq: string; at: string; kind: 'stop' | 'maintenance' | 'camera' | 'consumable' | 'other'; memo: string };
 export type Cause = { equip_id: string; level: number; n_ok?: number; trend?: boolean; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string;

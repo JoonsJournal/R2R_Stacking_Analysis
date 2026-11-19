@@ -1,4 +1,4 @@
-"""RC6 6-2 원인 분석의 합성 장면 검증 (docs/RC6_CAUSE_ANALYSIS.md 10): the scenes X1 ~ X15 of rolltrend_cases.SCENES
+"""RC6 6-2 원인 분석의 합성 장면 검증 (docs/RC6_CAUSE_ANALYSIS.md 10): the scenes X1 ~ X18 of rolltrend_cases.SCENES
 (6 rolls × 24 bars × 200 layers, stops and models as written there) × seeds → the cause step → the 10's pass criteria:
 no scene whose verdict calls the wrong side "가능성이 높음"; the expected first candidate first or second ≥ 90 %; one roll
 never over 60 %; the estimated probabilities not too large (per 25 %-bucket, the share right ≥ the bucket's floor); each
@@ -17,7 +17,7 @@ import rolltrend_cases as rc  # noqa: E402
 import rolltrend_synth as sy  # noqa: E402
 
 TARGET = {"X1": "settle", "X2": "settle", "X3": "settle", "X4": "settle", "X5": "sway", "X6": "sway", "X7": "radius", "X8": "radius",
-          "X9": "cam_flip", "X10": "cam_noise", "X11": "cam_noise", "X12": "cam_step", "X13": "jig"}
+          "X9": "cam_flip", "X10": "cam_noise", "X11": "cam_noise", "X12": "cam_step", "X13": "jig", "X16": "cam_flip", "X18": "cam_noise"}  # (X17: no camera candidate — RC7 6-1)
 SIDE = {"equipment": "equip", "roll": "roll", "camera": "camera"}
 HIGH = {"설비 쪽 가능성이 높음": "equip", "롤 쪽 가능성이 높음": "roll", "측정(카메라)일 가능성 — 실제 변형이 아닐 수 있음": "camera",
         "설비 쪽으로 기움 — 롤 5개면 판정": "equip", "롤 쪽으로 기움 — 롤 5개면 판정": "roll"}  # (검토 R6-1: a tendency counts as a claim too)

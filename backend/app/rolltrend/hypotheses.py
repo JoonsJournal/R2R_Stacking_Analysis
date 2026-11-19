@@ -33,12 +33,12 @@ H: dict[str, tuple[str, set[str], list[str], list[str], str]] = {
     "R3": ("roll", {"A6", "A3", "B4"}, ["pull"], ["md_only"], "장력 설정이 다른 롤과 비교"),
     "R4": ("roll", {"A8", "A9", "A11", "B7", "B3"}, ["meander", "differs"], ["common"], "시트를 펴 놓고 휨 확인"),
     "R5": ("roll", {"B3", "B7", "B8"}, ["differs"], ["common"], "롤 단면"),
-    "R6": ("roll", {"B2", "B4", "B9", "B1"}, ["time"], ["height"], "인쇄 공정의 피치 기록"),
+    "R6": ("roll", {"B2", "B4", "B9", "B1"}, ["time"], ["height"], "인쇄 공정의 피치 기록 · 앞 공정(인쇄와 그 밖의 롤투롤)에서 롤을 감을 때 안쪽 · 바깥쪽의 장력 차"),  # (RC7 6-5: words only)
     "R7": ("roll", {"A7", "A8", "B7"}, ["differs"], ["common"], "패턴 직각도 측정"),
     "R8": ("roll", {"C3", "C6", "A10"}, ["no_stop"], ["stop_match"], "그 bar 의 외관"),
     "R9": ("roll", {"B5", "C5", "C3"}, ["no_stop"], ["stop_match"], "이음 위치 기록"),
-    "R10": ("roll", {"A10", "D6", "D5"}, ["one_cam"], ["common"], "마크 확대 사진"),
-    "R11": ("roll", {"C2", "B8", "A16"}, ["roll_trend"], [], "롤 바깥쪽과 안쪽의 시트 비교"),
+    "R10": ("roll", {"A10", "D6", "D5"}, ["one_cam"], ["common"], "마크 확대 사진 (패턴이 흐림 — 일부 롤에서만 흔들림)"),  # (RC7 6-3: words)
+    "R11": ("roll", {"C2", "B8", "A16"}, ["roll_trend"], [], "롤 바깥쪽과 안쪽의 시트 비교 · 앞 공정(인쇄와 그 밖의 롤투롤)에서 감을 때 롤 안쪽 · 바깥쪽의 장력과 내부 응력이 다름"),  # (RC7 6-5: words only)
     "R12": ("roll", {"A15", "B10"}, ["parity_only"], [], "인쇄 정합 기록"),
     "R13": ("roll", {"B12", "C8"}, ["differs"], ["stop_match"], "롤의 보관 기간과 조건"),
     "E1": ("equip", {"A1", "A2", "A7"}, ["height", "common"], ["differs"], "상하 축 직각도"),
@@ -62,7 +62,7 @@ H: dict[str, tuple[str, set[str], list[str], list[str], str]] = {
     "M3": ("camera", {"D4"}, ["common"], [], "배선·설정 대조"),
     "M4": ("camera", {"B11", "A10"}, ["common", "stop_match"], [], "지지대 고정 상태"),
     "M5": ("camera", {"A10", "A16"}, ["height", "common"], [], "초점, 작업 거리"),
-    "M6": ("camera", {"D5", "D6"}, ["one_cam", "common"], ["four_cam_jitter"], "조명, 렌즈 오염, 인식 설정"),
+    "M6": ("camera", {"D5", "D6"}, ["one_cam", "common"], ["four_cam_jitter"], "조명, 렌즈 오염, 인식 설정, 카메라 고정(헐거움 — 같은 설비의 모든 롤에서 흔들림)"),  # (RC7 6-3: words)
     "M7": ("camera", {"B5"}, ["common"], [], "유지보수 날짜"),
 }
 

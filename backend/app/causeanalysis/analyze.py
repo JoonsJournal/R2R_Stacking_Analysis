@@ -60,8 +60,8 @@ RULES = {
     "R5": ("roll", ["period_unwind", "differs"], ["period_fixed", "common"]),
     "R4": ("roll", ["no_period", "differs"], ["period_fixed", "period_unwind"]),
     "M1": ("camera", ["cam_flip"], []),
-    "M6": ("camera", ["cam_noise", "noise_all_models"], ["noise_by_model"]),
-    "R10": ("roll", ["cam_noise", "noise_by_model"], ["noise_all_models"]),
+    "M6": ("camera", ["cam_noise", "noise_all_models", "noise_all_rolls"], ["noise_by_model", "noise_some_rolls"]),  # (RC7 6-3: every roll → the camera's mount)
+    "R10": ("roll", ["cam_noise", "noise_by_model", "noise_some_rolls"], ["noise_all_models", "noise_all_rolls"]),  # (some rolls only → the roll's pattern)
     "M7": ("camera", ["cam_step", "step_stays", "record_at_step"], ["step_returns"]),
     "M4": ("camera", ["cam_step", "step_returns"], ["step_stays"]),
     "E13": ("equip", ["jig_period"], []),
@@ -70,14 +70,14 @@ RULES = {
 BUNDLE = {"common": "여러 롤", "differs": "여러 롤", "same_shape": "여러 롤", "stop_again": "다시 시작", "stop_not_again": "다시 시작",
           "stop_grows": "다시 시작", "radius": "롤 위치", "end_only": "롤 위치", "early_only": "롤 위치", "linear": "롤 위치",
           "pull": "가로·세로", "period_fixed": "주기", "period_unwind": "주기", "no_period": "주기", "cam_flip": "카메라",
-          "cam_noise": "카메라", "cam_step": "카메라", "noise_all_models": "모델", "noise_by_model": "모델", "jig_period": "받침",
+          "cam_noise": "카메라", "cam_step": "카메라", "noise_all_models": "모델", "noise_by_model": "모델", "noise_all_rolls": "여러 롤", "noise_some_rolls": "여러 롤", "jig_period": "받침",
           "jig_none": "받침", "continues": "롤 경계", "reset_new_roll": "롤 경계", "step_stays": "롤 경계", "step_returns": "롤 경계", "record_at_step": "기록"}
 SAY = {"common": "모든 롤에서 같은 크기", "differs": "롤마다 크기가 다름", "same_shape": "롤마다 모양이 같음", "stop_again": "정지 뒤 다시 나옴",
        "stop_not_again": "정지 뒤에는 안 나옴", "stop_grows": "정지가 길수록 큼", "radius": "반지름(1/r)을 따름", "end_only": "심 쪽(끝)에서만 벗어남",
        "early_only": "롤 초반에서만 변함", "linear": "롤 처음부터 끝까지 한 방향", "pull": "가로 · 세로가 반대 부호(당김)", "period_fixed": "주기가 롤 내내 같음",
        "period_unwind": "주기가 풀릴수록 짧아짐(풀림 롤 한 바퀴)", "no_period": "주기 없이 한쪽으로", "cam_flip": "한 카메라가 나머지와 반대로 움직임",
        "cam_noise": "한 카메라만 흔들림이 큼", "cam_step": "롤 경계에서 한 카메라의 시작값이 뛰고 유지", "noise_all_models": "모든 모델에서 같은 카메라",
-       "noise_by_model": "한 모델에서만", "jig_period": "bar 몇 개마다 되풀이", "jig_none": "bar 번호의 주기 없음",
+       "noise_by_model": "한 모델에서만", "noise_all_rolls": "같은 설비의 모든 롤에서 같은 카메라 (고정이 헐거울 수 있음)", "noise_some_rolls": "일부 롤에서만 (그 롤의 패턴이 흐릴 수 있음)", "jig_period": "bar 몇 개마다 되풀이", "jig_none": "bar 번호의 주기 없음",
        "continues": "다음 롤로 이어짐", "reset_new_roll": "새 롤에서 처음 값으로", "step_stays": "그 뒤 모든 롤에서 유지", "step_returns": "몇 롤 뒤 돌아옴",
        "record_at_step": "그 두 롤 사이에 유지보수 · 카메라 조정 기록이 있음"}
 
@@ -362,17 +362,94 @@ def _rel_matrix(rolls: list[dict], s: dict) -> np.ndarray | None:
     return rel
 
 
+def _rel_roll(feat: dict, s: dict, cfg: dict) -> tuple[np.ndarray, np.ndarray] | None:
+    """RC7 6-1 · 6-2: one roll's relation (as _rel_matrix) and whether each camera · axis can be read there — the others'
+    moves (RMS) at least read_k × this camera's layer jitter, and above the smallest effect (a direction read in the
+    noise is no direction: "검출이 믿기 어려우면 결론에 넣지 않는다")."""
+    bars = _bars(feat)
+    if len(bars) < 3:
+        return None
+    E, D = _arr(bars, "E"), _arr(bars, "D")
+    P = np.concatenate([E, np.diff(D, axis=0)], axis=0)
+    jit = np.nanmedian(_arr(bars, "sigma"), axis=0)  # [8] the layer jitter per signal
+    rel, ok = np.full((4, 2), np.nan), np.zeros((4, 2), bool)
+    for c in range(4):
+        for ax in range(2):
+            sig = P[:, ax * 4:(ax + 1) * 4]
+            x, y = np.median(np.delete(sig, c, axis=1), axis=1), sig[:, c]
+            m = np.isfinite(x) & np.isfinite(y)
+            if m.sum() < 5 or (x[m] ** 2).sum() <= 0:
+                continue
+            rel[c, ax] = float((x[m] * y[m]).sum() / (x[m] ** 2).sum())
+            move = float(np.sqrt((x[m] ** 2).mean()))
+            ok[c, ax] = move >= 0.5 * s["min_effect_um"] and move >= cfg["camera"].get("read_k", 1.0) * float(jit[ax * 4 + c] if np.isfinite(jit[ax * 4 + c]) else np.inf)
+    return rel, ok
+
+
+def _cam_reads(rolls: list[dict], s: dict, cfg: dict) -> dict:
+    """RC7 6-1: a flipped or swapped axis is the camera's own — it must show in every roll of the equipment where it can be
+    read. → {flips (kept), one_roll, unreadable [{roll, camera, axis, why}], per_roll [{roll, flipped [names]}]}."""
+    names = (rolls[0]["feat"].get("channels") if rolls else None) or ["FP1", "FP2", "FP3", "FP4"]
+    per = [(r["roll"], rr) for r in rolls if (rr := _rel_roll(r["feat"], s, cfg)) is not None]
+    def flipped(rel: np.ndarray, ok: np.ndarray) -> set[tuple[int, int]]:
+        f = {(c, ax) for c in range(4) for ax in range(2) if ok[c, ax] and rel[c, ax] <= cfg["camera"]["flip"]}
+        return {(c, ax) for c, ax in f if sum(1 for _, a2 in f if a2 == ax) == 1}  # (one camera against three: two flipped on one axis is a shape)
+    fl = [flipped(*rr) for _, rr in per]
+    keep, unread = [], []
+    for c, ax in sorted(set().union(*fl) if fl else set()):
+        readable = [i for i, (_, (rel, ok)) in enumerate(per) if ok[c, ax]]
+        hit = [i for i in readable if (c, ax) in fl[i]]
+        if len(per) == 1 or (len(readable) >= 2 and len(hit) == len(readable)):
+            keep.append((c, ax))
+        else:  # (only in some rolls: no camera's property — those rolls' reading is taken as the jitter's)
+            unread += [{"roll": per[i][0], "camera": names[c], "axis": "XY"[ax], "why": "흔들림이 커서 방향을 읽을 수 없음 — 같은 설비의 다른 롤에서는 그렇지 않음"} for i in hit]
+    for i, (roll, (rel, ok)) in enumerate(per):
+        unread += [{"roll": roll, "camera": names[c], "axis": "XY"[ax], "why": "움직임이 이 카메라의 층별 흔들림보다 작아 방향을 읽을 수 없음"}
+                   for c in range(4) for ax in range(2) if np.isfinite(rel[c, ax]) and not ok[c, ax] and rel[c, ax] <= cfg["camera"]["flip"]]
+    return {"flips": keep, "one_roll": len(per) == 1, "unreadable": unread, "names": names,
+            "per_roll": [{"roll": roll, "flipped": [f"{names[c]} {'XY'[ax]}" for c, ax in sorted(f)]} for (roll, _), f in zip(per, fl, strict=True)]}
+
+
+CORNERS = (("TL", "왼쪽 위"), ("BL", "왼쪽 아래"), ("TR", "오른쪽 위"), ("BR", "오른쪽 아래"))  # (the channels' order — heavy.py)
+
+
+def _arrows(rolls: list[dict]) -> list[dict]:
+    """RC7 6-4: per camera and axis, its mean move per bar (growth and start steps, µm) and the move the other three say
+    it should have had (their median) — the figure's solid and dashed arrows."""
+    xs: list[list[float]] = [[[], []] for _ in range(4)]  # type: ignore[misc]
+    ys: list[list[float]] = [[[], []] for _ in range(4)]  # type: ignore[misc]
+    for r in rolls:
+        bars = _bars(r["feat"])
+        if len(bars) < 3:
+            continue
+        P = np.concatenate([_arr(bars, "E"), np.diff(_arr(bars, "D"), axis=0)], axis=0)
+        for c in range(4):
+            for ax in range(2):
+                sig = P[:, ax * 4:(ax + 1) * 4]
+                xs[c][ax] += list(np.median(np.delete(sig, c, axis=1), axis=1))
+                ys[c][ax] += list(sig[:, c])
+    m = lambda a: round(float(np.nanmean(a)), 2) if len(a) and np.isfinite(np.nanmean(a)) else None  # noqa: E731
+    return [{"corner": CORNERS[c][0], "actual": [m(ys[c][0]), m(ys[c][1])], "expected": [m(xs[c][0]), m(xs[c][1])]} for c in range(4)]
+
+
 def _cam_relation(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
+    rd = _cam_reads(rolls, s, cfg)
+    if not rd["flips"]:
+        return None
     rel = _rel_matrix(rolls, s)
-    if rel is None:
-        return None
-    flips = [(c, ax) for c in range(4) for ax in range(2) if np.isfinite(rel[c, ax]) and rel[c, ax] <= cfg["camera"]["flip"]]
-    # one camera against three that agree: two flipped on one axis is a shape (two corners moving apart), not a camera
-    flips = [(c, ax) for c, ax in flips if sum(1 for c2, a2 in flips if a2 == ax) == 1]
-    if not flips:
-        return None
-    return {"key": "cam_flip", "per_roll": [], "share": {"share": None}, "facts": {"cam_flip": True},
-            "tests": {"relation": [f"{(rolls[0]['feat'].get('channels') or ['FP1', 'FP2', 'FP3', 'FP4'])[c]} {'XY'[ax]}" for c, ax in flips]}, "relation": np.round(rel, 2).tolist()}
+    out = {"key": "cam_flip", "per_roll": [], "share": {"share": None}, "facts": {"cam_flip": True},
+           "tests": {"relation": [f"{rd['names'][c]} {'XY'[ax]}" for c, ax in rd["flips"]], "rolls": rd["per_roll"]},
+           "relation": np.round(rel, 2).tolist() if rel is not None else None}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        out["arrows"] = [{**a, "camera": rd["names"][c]} for c, a in enumerate(_arrows(rolls))]
+    sign = lambda v: "+" if (v or 0) >= 0 else "−"  # noqa: E731
+    out["say"] = [f"{rd['names'][c]} · {CORNERS[c][1]} ({CORNERS[c][0]}) 가 {'MD' if ax == 0 else 'CD'} 로 {sign(out['arrows'][c]['actual'][ax])} 쪽으로 움직였는데, "
+                  f"다른 셋으로 보면 {sign(out['arrows'][c]['expected'][ax])} 쪽이어야 함" for c, ax in rd["flips"]]  # (RC7 6-4: one sentence)
+    if rd["one_roll"]:  # (6-1: one roll cannot tell a camera's property — ask for more rolls of the equipment)
+        out["needs"] = ["D1"]
+        out["note"] = "롤 1개에서만 본 것 — 같은 설비의 롤을 더 넣으면 카메라의 성질인지 확인할 수 있음"
+    return out
 
 
 def _noise_ratio(rs: list[dict]) -> np.ndarray | None:
@@ -396,13 +473,23 @@ def _cam_noise(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
     models = sorted({r.get("model") for r in rolls if r.get("model")})
     by = {m: ratio([r for r in rolls if r.get("model") == m]) for m in models} if len(models) >= 2 else {}
     top = int(np.nanargmax(allr))
+    # RC7 6-3: per roll too — the same camera in every roll of the equipment → its mount (equipment side), in some rolls
+    # only → those rolls' pattern (roll side; pooled, one loud roll is diluted below the limit); a roll whose own ratio
+    # cannot be computed does not count
+    per = [(r["roll"], ratio([r])) for r in rolls] if len(rolls) >= 2 else []
+    per = [(roll, v) for roll, v in per if v is not None and np.all(np.isfinite(v))]
+    if allr[top] < lim and per:
+        top = int(np.argmax(np.max([v for _, v in per], axis=0)))
+    loud = [roll for roll, v in per if v[top] >= lim]
     hi = [m for m, v in by.items() if v is not None and v[top] >= lim]
-    if allr[top] < lim and not hi:
+    if allr[top] < lim and not hi and not loud:
         return None
     facts = {"cam_noise": True}
     if by:
         facts["noise_all_models" if len(hi) == len(models) else "noise_by_model"] = True
-    return {"key": "cam_noise", "per_roll": [], "share": {"share": None}, "facts": facts, "tests": {"T15": top, "models": hi}, "ratio": np.round(allr, 2).tolist()}
+    if len(per) >= 2 and loud:
+        facts["noise_all_rolls" if len(loud) == len(per) else "noise_some_rolls"] = True
+    return {"key": "cam_noise", "per_roll": [], "share": {"share": None}, "facts": facts, "tests": {"T15": top, "models": hi, "rolls": loud, "of_rolls": len(per)}, "ratio": np.round(allr, 2).tolist()}
 
 
 def _cam_step(rolls: list[dict], s: dict, cfg: dict) -> dict | None:
@@ -564,9 +651,11 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
             rel, nz = _rel_matrix(rolls, s), _noise_ratio(rolls)
             starts = [np.nanmedian(_arr(_bars(r["feat"]), "D"), axis=0) if _bars(r["feat"]) else np.full(8, np.nan) for r in rolls]
             off = [(st - np.concatenate([np.repeat(np.nanmean(st[:4]), 4), np.repeat(np.nanmean(st[4:]), 4)])) for st in starts]
+            rd = _cam_reads(rolls, s, cfg)
         clean = lambda a: [[None if not np.isfinite(v) else round(float(v), 2) for v in row] for row in np.atleast_2d(a)]  # noqa: E731
         return {"channels": (rolls[0]["feat"].get("channels") if rolls else None) or ["FP1", "FP2", "FP3", "FP4"],
-                "relation": clean(rel) if rel is not None else None, "noise": clean(nz)[0] if nz is not None else None, "start_offset": clean(np.array(off)) if off else []}
+                "relation": clean(rel) if rel is not None else None, "noise": clean(nz)[0] if nz is not None else None, "start_offset": clean(np.array(off)) if off else [],
+                "unreadable": rd["unreadable"], "per_roll_flip": rd["per_roll"]}  # (RC7 6-1 · 6-2)
     def summary(r: dict) -> dict:  # (6.1 · 6.5 the roll × mode table and the timeline: per roll its medians)
         bars = _bars(r["feat"])
         if not bars:

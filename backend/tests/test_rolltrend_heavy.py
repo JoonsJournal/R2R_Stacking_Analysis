@@ -329,6 +329,8 @@ def test_cause_api(client_heavy):
         assert f["verdict"] and all(k["pct"] and len(k["range"]) == 2 for k in f["candidates"])
     assert c.get(url, headers={"If-None-Match": r.headers["etag"]}).status_code == 304
     assert c.get(f"/equipments/EQA/cause?rolls=&dataset={ds}").status_code == 422
+    twice = c.get(f"/equipments/EQA/cause?rolls={rolls[0]},{','.join(rolls)}&dataset={ds}").json()  # (RC7 묶음 7: a roll named twice counts once)
+    assert twice["level"] == d["level"] and [x["roll"] for x in twice["rolls"]] == [x["roll"] for x in d["rolls"]]
 
 
 def test_cause_cases_are_kept_per_dataset(client_heavy):

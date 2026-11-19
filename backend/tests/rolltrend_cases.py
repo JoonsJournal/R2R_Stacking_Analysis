@@ -626,9 +626,10 @@ _S6 = [0.3, 0.6, 1.0, 1.4, 2.0, 0.8]               # 롤마다의 크기 배수
 SCENES = {}
 
 
-def scene(sid, name, fn, n_rolls=6, nb=24, layers=200, stops=None, models=None, post=None, jitter=None, expect=None):
+def scene(sid, name, fn, n_rolls=6, nb=24, layers=200, stops=None, models=None, post=None, jitter=None, expect=None, post_r=None):
+    # post_r(dx, dy, r): RC7 6-6 — a change in some rolls only (the earlier scenes do not use it)
     SCENES[sid] = dict(id=sid, name=name, fn=fn, n_rolls=n_rolls, nb=nb, layers=layers, stops=stops or {},
-                       models=models, post=post, jitter=jitter, expect=expect or {})
+                       models=models, post=post, jitter=jitter, expect=expect or {}, post_r=post_r)
 
 
 def _since(sc, r, b, u):
@@ -740,6 +741,21 @@ scene("X12", "조정 — 롤 3과 4 사이에서 FP2 의 시작값이 뛰고 유
       expect=dict(top="M7", changepoint=3))
 scene("X13", "받침 — 시작값이 bar 4개마다 되풀이", _x13,
       expect=dict(top=("E13", "E15"), tests={"T16": 4}))
+def _one_roll_noisy(dx, dy, r):  # RC7 6-6: roll 2 only — the moves 5× and FP3's X against the others (in its large jitter)
+    if r != 1:
+        return dx, dy
+    dx, dy = [5 * v for v in dx], [5 * v for v in dy]
+    dx[2] = -dx[2]
+    return dx, dy
+
+
+scene("X16", "카메라 뒤집힘 — 롤 3개 모두 FP3 의 X 부호 반대 (RC7 6-1)", _x9, n_rolls=3, post=_flip,
+      expect=dict(side="camera", top="M1"))
+scene("X17", "한 롤만 흔들림이 큼 — 롤 2 에서만 FP3 X 가 반대로 보임 (RC7 6-1 · 6-2, 회사 11/19)", _x9, n_rolls=3, post_r=_one_roll_noisy,
+      jitter=lambda r: [1, 1, 8, 1, 1, 1, 1, 1] if r == 1 else [1] * 8,
+      expect=dict(no="cam_flip"))
+scene("X18", "한 롤만 FP4 흔들림 3배 — 그 롤의 패턴 (RC7 6-3)", _x9, n_rolls=3, jitter=lambda r: _J4 if r == 1 else [1] * 8,
+      expect=dict(side="roll", top="R10"))
 scene("X14", "아무것도 없음 — 흔들림만", lambda sc, r, b, u: {},
       expect=dict(side="none"))
 scene("X15", "사전에 없는 것", _x15,
@@ -751,6 +767,8 @@ def scene_value(sid, r, b, u):
     dx, dy = corners(sc["fn"](sc, r, b, u))
     if sc["post"]:
         dx, dy = sc["post"](list(dx), list(dy))
+    if sc.get("post_r"):
+        dx, dy = sc["post_r"](list(dx), list(dy), r)
     return dx, dy
 
 

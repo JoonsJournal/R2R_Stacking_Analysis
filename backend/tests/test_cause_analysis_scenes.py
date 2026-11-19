@@ -107,3 +107,42 @@ def test_a_record_between_the_step_rolls_supports_m7_and_raises_the_level():
     m7 = lambda a: next(c for c in fam(a, "cam_step")["candidates"] if c["id"] == "M7")  # noqa: E731
     assert with_rec["level"] == 4 and base["level"] == 2
     assert "기록" in m7(with_rec)["bundles"] and m7(with_rec)["p"] >= m7(base)["p"]
+
+
+def test_a_camera_flipped_in_every_roll_is_a_candidate_one_roll_asks_for_more():
+    """RC7 6-1: FP3's X against the others in all three rolls (X16) — the camera candidate; in one roll only (X9 with one
+    roll) — still shown, with "같은 설비의 롤을 더" asked for (needs D1)."""
+    a = run("X16")
+    f = fam(a, "cam_flip")
+    assert f["candidates"][0]["id"] == "M1" and f["tests"]["relation"] == ["FP3 X"]
+    assert all(x["flipped"] == ["FP3 X"] for x in f["tests"]["rolls"])
+    tr = next(a for a in f["arrows"] if a["corner"] == "TR")  # (RC7 6-4: the figure's arrows and its sentence)
+    assert tr["camera"] == "FP3" and tr["actual"][0] < 0 < tr["expected"][0]
+    assert f["say"] == ["FP3 · 오른쪽 위 (TR) 가 MD 로 − 쪽으로 움직였는데, 다른 셋으로 보면 + 쪽이어야 함"]
+    one = fam(run("X9", n_rolls=1), "cam_flip")
+    assert one.get("needs") == ["D1"] and "롤을 더" in one["note"]
+
+
+def test_one_noisy_roll_does_not_make_a_camera_candidate():
+    """RC7 6-1 · 6-2 (회사 11/19: 롤 3개 가운데 1개에서만 "카메라 한 대가 반대로"): roll 2 moves 5× with FP3's X
+    flipped in its large jitter — pooled, the rolls would say "flipped"; per roll only roll 2 does, so no camera candidate,
+    and roll 2's FP3 X is "읽을 수 없음"."""
+    from app.causeanalysis.analyze import _rel_matrix
+    warnings.simplefilter("ignore")
+    rolls = sy.scene_rolls("X17", size=10, seed=0)
+    pooled = _rel_matrix([{"feat": f} for f in rolls], S)
+    assert pooled[2, 0] <= C["camera"]["flip"]  # (the old way: one roll's large moves make it a "flip")
+    a = run("X17")
+    assert all(f["key"] != "cam_flip" for f in a["families"])
+    un = a["camera"]["unreadable"]
+    assert any(u["camera"] == "FP3" and u["axis"] == "X" and u["roll"] == rolls[1]["roll"] for u in un), un
+
+
+def test_jitter_in_every_roll_is_the_camera_in_one_roll_the_roll():
+    """RC7 6-3: FP4's jitter 3× in all rolls (X10) → M6 first with "모든 롤에서"; in one of three rolls (X18) → R10 first
+    with "일부 롤에서만"."""
+    a = fam(run("X10"), "cam_noise")
+    assert a["facts"].get("noise_all_rolls") and a["candidates"][0]["id"] == "M6"
+    b = fam(run("X18"), "cam_noise")
+    assert b["facts"].get("noise_some_rolls") and len(b["tests"]["rolls"]) == 1, b["tests"]
+    assert max(b["candidates"], key=lambda c: c["score"])["id"] == "R10", b["candidates"]

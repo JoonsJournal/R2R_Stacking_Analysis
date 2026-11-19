@@ -725,6 +725,11 @@ def _json_default(o):
 _BOOT = f"{os.getpid()}-{time.time():.0f}"
 
 
+def _roll_list(rolls: str) -> list[str]:
+    """The rolls= list, each once in its order (RC7 묶음 7: "R1,R1,R2" counted R1 twice — ⑤ raised its evidence level)."""
+    return list(dict.fromkeys(r for r in rolls.split(",") if r))
+
+
 @data.get("/equipments/{eq}/fp-run")
 def fp_run_api(request: Request, eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True,
                layers: str | None = None, ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None,
@@ -758,7 +763,7 @@ def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual
         raise HTTPException(422, "rows must be cams or modes, part all, repeat or flow")
     if part == "flow" and value == "rel":
         raise HTTPException(422, "part=flow needs the start values (value actual or raw) — the Datum-relative value has none")
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     try:
@@ -774,7 +779,7 @@ def fp_layers_api(request: Request, eq: str, rolls: str, product: str | None = N
     import hashlib
 
     from . import fprun
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     tag = '"' + hashlib.sha1(f"{_BOOT}|{store.key}|layers|{request.url.query}".encode()).hexdigest()[:20] + '"'
@@ -825,7 +830,7 @@ def datum_trend(eq: str, rolls: str, product: str | None = None):
     components against the epoch's median and their change points, its quality, the relation to the shape and the
     conclusion. Only these rolls' bars are read."""
     from . import datumtrend
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     p = _product(eq, product)
@@ -836,7 +841,7 @@ def datum_trend(eq: str, rolls: str, product: str | None = None):
 def datum_map(eq: str, rolls: str, a: int, b: int, product: str | None = None):
     """PLAN roll 3.2 (D-2): each camera's Datum move between two bars of the trend (positions a, b) and its pattern."""
     from . import datumtrend
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     try:
         return datumtrend.camera_map(eq, _product(eq, product), rl, a, b, store.key)
     except ValueError as e:
@@ -847,7 +852,7 @@ def datum_map(eq: str, rolls: str, a: int, b: int, product: str | None = None):
 def roll_recurring(eq: str, rolls: str, product: str | None = None):
     """PLAN K3 반복 층 (③ layer heatmap): per roll the event layers recurring in its bars (the bar context's rule)."""
     from . import context
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required")
     p = _product(eq, product)
@@ -858,7 +863,7 @@ def roll_recurring(eq: str, rolls: str, product: str | None = None):
 def roll_conclusion(eq: str, rolls: str, product: str | None = None):
     """G9 ③ 롤 요약의 한 줄 결론 (docs/D3_conclusion_rules.md 4장 L rules): the chosen rolls' C-or-worse share against
     the equipment, the B-or-worse bars' main factor group, the recurring layers, the Datum movement, the NG count."""
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required")
     p = _product(eq, product)
@@ -900,7 +905,7 @@ def roll_whatif(eq: str, rolls: str, product: str | None = None, cut: str = "C")
     from . import rollwhatif
     if cut not in rollwhatif.CUT:
         raise HTTPException(422, "cut must be B or C")
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required")
     p = _product(eq, product)
@@ -931,7 +936,7 @@ def fp_run_cams(eq: str, rolls: str, product: str | None = None, ng: bool = True
     """rc4: ③ FP 연속 차트's per-camera overlay — each bar's cameras' moving segments and events (layer numbers;
     the chart places them with its bars' columns)."""
     from . import camlead
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     prod = _product(eq, product)
@@ -946,7 +951,7 @@ def bar_results(eq: str, rolls: str, product: str | None = None, ng: bool = True
     taken once per window — the line under every chart reads the pointed bar from it, never the server on a mouse move.
     Columns: label · roll · final grade · final MARGIN (%) · shape · BSI · events · moving segments (all cameras)."""
     from . import camlead, quality
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     prod = _product(eq, product)
@@ -977,7 +982,7 @@ def roll_trend(request: Request, eq: str, rolls: str, product: str | None = None
     import hashlib
 
     from .rolltrend.settings import digest
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     prod = _product(eq, product)
@@ -1021,7 +1026,7 @@ def roll_diagnosis(request: Request, eq: str, rolls: str, product: str | None = 
 
     from .rolltrend import diagnose, heavy
     from .rolltrend.settings import digest, settings
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     prod = _product(eq, product)
@@ -1096,7 +1101,7 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
 
     from .causeanalysis import records as rec
     from .rolltrend.settings import digest
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls to compare)")
     ex = frozenset(x for x in exclude.split(",") if x)
@@ -1113,7 +1118,7 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
 def roll_history_get(eq: str, rolls: str = ""):
     """RC6 7-5' D7 · D14 the roll history table (by hand, per dataset)."""
     from .causeanalysis import records
-    rl = [r for r in rolls.split(",") if r]
+    rl = _roll_list(rolls)
     return {"equip_id": eq, "history": records.history(eq, rl or None)}
 
 
