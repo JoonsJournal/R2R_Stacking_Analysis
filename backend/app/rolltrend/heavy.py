@@ -1,0 +1,151 @@
+"""The heavy step (docs/RC6_DESIGN_ROLL_TREND.md 10 · RC6_MULTIWINDOW 5): one roll's layer values → its bars' features
+(P1 · P2) and the repeat component's lines (P4), made once and kept per roll in <dataset>/rolltrend/ (key = the roll,
+the dataset's state and the settings' hash; deleting it only makes it again). The light step reads only this."""
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+
+import numpy as np
+import pandas as pd
+
+from .. import camlead
+from ..store import bar_cams, store
+from .features import VERSION as FEATURES_VERSION
+from .features import bar_features
+from .repeat import repeat_component
+from .settings import digest, settings
+
+TRACE_BINS = 40
+
+
+def _jsonable(x):
+    if isinstance(x, dict):
+        return {k: _jsonable(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_jsonable(v) for v in x]
+    if isinstance(x, np.ndarray):
+        return _jsonable(x.tolist())
+    if isinstance(x, (np.floating, float)):
+        return None if not np.isfinite(x) else round(float(x), 5)
+    if isinstance(x, np.integer):
+        return int(x)
+    return x
+
+
+def _dir():
+    d = store.data
+    if d is None:
+        return None
+    p = store.registry.path(d.info["id"]) / "rolltrend"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def roll_bars(eq: str, product: str, roll: str) -> pd.DataFrame:
+    """The roll's bars in the order they ran — one row per bar (a restarted bar: its last segment, as the run chart)."""
+    bf = store.frame(eq, product)
+    bf = bf[(bf["roll_id"].astype(str) == str(roll)) & bf["status"].isin(["valid", "ng"])]
+    return bf.sort_values(["start_time", "seg_no"]).groupby(["roll_id", "bar_id"], sort=False).tail(1).sort_values("start_time")
+
+
+def make(eq: str, product: str, roll: str) -> dict:
+    """The roll's heavy features (not stored)."""
+    t0 = time.perf_counter()
+    s = settings()
+    rows = roll_bars(eq, product, roll)
+    bars, rels, lays = [], [], []
+    prev_end = None
+    chans, xi, eta, lever = None, None, None, (None, None)
+    for r in rows.itertuples():
+        st, en = pd.to_datetime(r.start_time), pd.to_datetime(r.end_time)
+        gap = (st - prev_end).total_seconds() / 60 if prev_end is not None and pd.notna(st) and pd.notna(prev_end) else None
+        prev_end = en if pd.notna(en) else prev_end
+        c = bar_cams(r.uid, None, store.key, False)
+        if c is None:
+            continue
+        on = [i for i, off in enumerate(c["off"]) if not off]  # the four corner cameras (design 4.3; middle ones: rc6 leaves them out)
+        use = [next((i for i in on if c["corner"][i] == k), None) for k in ("TL", "BL", "TR", "BR")]  # FP1 (−,+) · FP2 (−,−) · FP3 (+,+) · FP4 (+,−)
+        use = [i for i in use if i is not None]
+        if len(use) < 4:
+            bars.append({"uid": r.uid, "label": str(r.label), "status": r.status, "skip": "카메라 OFF", "gap_before_min": gap})
+            continue
+        if chans is None:
+            chans = [c["channels"][i] for i in use]
+            xy = np.asarray([c["design_xy"][i] for i in use], float)
+            xi, eta = np.sign(xy[:, 0]).tolist(), np.sign(xy[:, 1]).tolist()
+            lever = (float(np.mean(np.abs(xy[:, 0]))), float(np.mean(np.abs(xy[:, 1]))))  # (a, b): the rotation test (4.3)
+        d = np.asarray(c["d"], float)[:, use]
+        f = bar_features(c["layer_idx"], c["odd"], d, np.asarray(c["datum_odd"])[use], np.asarray(c["datum_even"])[use], s["fit_max_points"])
+        n = int(len(c["layer_idx"]))
+        full = np.concatenate([d[:, :, 0], d[:, :, 1]], axis=1) + f["D"][None, :]  # start + Datum-relative, per signal
+        edges = np.linspace(0, n, min(TRACE_BINS, n) + 1).round().astype(int)
+        with np.errstate(all="ignore"):
+            import warnings
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                oddv = np.asarray(c["odd"], bool)  # (odd and even weigh the same in every bin: the odd/even difference stays out)
+                trace = np.array([(np.nanmean(full[a:b_][oddv[a:b_]], axis=0) + np.nanmean(full[a:b_][~oddv[a:b_]], axis=0)) / 2
+                                  for a, b_ in zip(edges[:-1], edges[1:], strict=True)]).T  # [S × bins]
+        mid = np.asarray(c["layer_idx"], float)[np.clip(((edges[:-1] + edges[1:]) // 2), 0, n - 1)]
+        f["trace"], f["trace_k"] = trace, mid  # the roll's values along it, ~40 points a bar (P5's flow and periods)
+        try:  # the bar's events (step · kink · spike) from the existing camera analysis (A13 · A14 · C3)
+            ev = camlead.roll_cams([r.uid], store.key).get(r.uid, {}).get("events", [])
+        except Exception:  # noqa: BLE001 — events are a support, not a must
+            ev = []
+        f["events"] = [[int(e["layer"]), str(e["kind"]), e["cam"]] for e in ev]
+        bars.append({"uid": r.uid, "label": str(r.label), "status": r.status, "n_layers": n, "gap_before_min": gap,
+                     "t0": st.isoformat() if pd.notna(st) else None, "t1": en.isoformat() if pd.notna(en) else None,
+                     "skip": "층 수 부족" if n < s["min_layers"] else None, "f": f})
+        rels.append(np.concatenate([d[:, :, 0], d[:, :, 1]], axis=1))
+        lays.append(np.asarray(c["layer_idx"], int))
+    k, R = repeat_component(rels, lays, [b.get("skip") is None for b in bars if "f" in b])
+    out = {"roll": str(roll), "equip_id": eq, "product": product, "signals": [f"{c} X" for c in chans or []] + [f"{c} Y" for c in chans or []],
+           "channels": chans or [], "xi": xi, "eta": eta, "a": lever[0], "b": lever[1], "bars": bars, "repeat": {"k": k, "R": R.T if R.size else []},
+           "ms": round((time.perf_counter() - t0) * 1000)}
+    return _jsonable(out)
+
+
+# the settings make() reads — only these are in the key (검토 R1-1: a threshold of the light step changed in config made every
+# roll's heavy step "not made" again; test_heavy_reads_only_its_keys fails when make() reads another one)
+HEAVY_KEYS = ("fit_max_points", "min_layers")
+
+
+def key(eq: str, product: str, roll: str) -> str:
+    """The roll's key for this dataset state and the heavy step's settings (the kept file's name)."""
+    s = settings()
+    return hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest({k: s[k] for k in HEAVY_KEYS})}|v{FEATURES_VERSION}".encode()).hexdigest()[:16]
+
+
+def _path(eq: str, product: str, roll: str):
+    d = _dir()
+    return d / f"{key(eq, product, roll)}.json" if d is not None else None
+
+
+def stored(eq: str, product: str, roll: str) -> bool:
+    """The roll's heavy step is made for this dataset state and these settings."""
+    p = _path(eq, product, roll)
+    return p is not None and p.exists()
+
+
+def features(eq: str, product: str, roll: str, must_keep: bool = False) -> dict:
+    """The roll's heavy features — read from <dataset>/rolltrend/ when made for this dataset state and these settings,
+    else made and kept. must_keep: a failed save raises (the tuning summary counts kept rolls only — RC7 1-4)."""
+    p = _path(eq, product, roll)
+    if p is not None and p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    out = make(eq, product, roll)
+    if p is not None:
+        try:
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+            tmp.replace(p)
+        except OSError:
+            if must_keep:
+                raise
+            # (a full disk: it is made again next time)
+    return out

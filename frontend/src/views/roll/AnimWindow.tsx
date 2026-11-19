@@ -1,0 +1,405 @@
+// RC6 5-1 ~ 5-4 애니메이션 (docs/RC6_ANIMATION.md): its own window (/roll-anim) — the cameras' squares seen from above, the
+// roll's first layer (grey dashed) · this bar's start (olive) · the layer now (magenta), arrows, afterimages; playback with
+// five buttons and four states (3.1 · 3.2), speed in layers / s (a slide bar + a number, 3.3), the playback bar. The
+// position follows the clock, not the frame count (7.1); each frame redraws one canvas and two text spots — no React state.
+// The play position goes to every window as the pointer's 재생 (lib/link setPlayhead); paused, ④ follows its bar · layer;
+// while not playing, a layer or a span chosen on the run chart comes here (lib/animLink).
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { api } from '../../api';
+import { LinkButtons } from '../../components/LinkButtons';
+import { LoadState } from '../../components/LoadState';
+import { useAsync } from '../../hooks';
+import { announceHello, announceValue, onChartChoice, parseSpan } from '../../lib/animLink';
+import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBetween, refOf, type Span, type View } from '../../lib/animDraw';
+import { downloadUrl } from '../../lib/download';
+import { fmt } from '../../lib/format';
+import { interaction, keyName } from '../../lib/interaction';
+import { flushNow, setPlayhead } from '../../lib/link';
+import { followInMain } from '../../lib/mainLink';
+import { openMenu } from '../../lib/contextMenu';
+import { useSessionState } from '../../lib/viewState';
+import { useRollTrend } from '../../lib/rollTrend';
+import { Lko } from '../../lib/labels';
+import { LAYER, PLAYHEAD } from '../../lib/palette';
+import { useUI } from '../../store';
+import { useRememberWindow } from '../../lib/windowLayout';
+
+type State = 'stopped' | 'playing' | 'paused';
+const TICKS = [1, 5, 10, 30, 60, 120, 240, 480, 960, 1920, 3840];
+const BAR_TICKS = [1, 2, 3, 5, 10, 15, 20, 30];
+
+export default function AnimWindow() {
+  useRememberWindow(); // RC6 7-4 창 배치
+  (window as unknown as { __animRenders?: number }).__animRenders = ((window as unknown as { __animRenders?: number }).__animRenders ?? 0) + 1; // (ANIMATION 10.1 #24: no re-render while playing)
+  const [sp] = useSearchParams();
+  const eq = sp.get('eq') ?? '', product = sp.get('product'), rolls = (sp.get('rolls') ?? '').split(',').filter(Boolean);
+  const [span, setSpan] = useState<Span | null>(parseSpan(sp.get('span')));
+  const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.fpLayers(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]);
+  const parity = useUI((s) => s.parity) as 'all' | 'odd' | 'even';
+  const [kind, setKind] = useSessionState<Kind>('roll', 'anim.kind', 'actual');
+  const kindRef = useRef(kind); kindRef.current = kind;
+  const [ng, setNg] = useSessionState('roll', 'anim.ng', true);
+  const [unit, setUnit] = useSessionState<'layer' | 'bar'>('roll', 'anim.unit', 'layer');
+  const [speedL, setSpeedL] = useSessionState('roll', 'anim.speed', 0);
+  const [speedB, setSpeedB] = useSessionState('roll', 'anim.speedBar', 3);
+  const [loop, setLoop] = useSessionState('roll', 'anim.loop', false);
+  const [nStart, setNStart] = useSessionState('roll', 'anim.nStart', 5);
+  const [nSame, setNSame] = useSessionState('roll', 'anim.nSame', 3);
+  const [nTrail, setNTrail] = useSessionState('roll', 'anim.nTrail', 0);
+  const [gap, setGap] = useSessionState('roll', 'anim.gap', 10);
+  const [join, setJoin] = useSessionState('roll', 'anim.join', true);
+  const [arrows, setArrows] = useSessionState<'split' | 'one' | 'off'>('roll', 'anim.arrows', 'split');
+  const [smooth, setSmooth] = useSessionState('roll', 'anim.smooth', true);
+  const [square, setSquare] = useSessionState('roll', 'anim.square', false);
+  const [autoF, setAutoF] = useSessionState('roll', 'anim.autoF', true);
+  const [modesOn, setModesOn] = useSessionState('roll', 'anim.modes', true);
+  const [diagOn, setDiagOn] = useSessionState('roll', 'anim.diag', true);
+  const { d: rt } = useRollTrend(eq, product, rolls, diagOn); // (2.6 the diagnosis on the info line)
+  const cellOf = useMemo(() => { const m = new Map<string, string>(); rt?.rolls.forEach((ro) => { const outs = new Map((ro.outlier_bars ?? []).map((o) => [o.uid, o])); ro.series?.uids.forEach((u, i) => { const c = ro.series!.cell[i], o = outs.get(u); m.set(u, o ? `이상 bar — ${o.kinds.map((k) => ({ start: '시작값', slope: '기울기', shape: '모양', jitter: '흔들림' }[k] ?? k)).join(' · ')}` : c.kind === 'grow' ? `자람 — ${Lko(`rtmode_${c.mode}`)} ${c.E >= 0 ? '+' : ''}${fmt(c.E, 1)} µm` : ''); }); }); return m; }, [rt]);
+  const diagEl = useRef<HTMLSpanElement | null>(null);
+  const [factorM, setFactorM] = useSessionState('roll', 'anim.factor', 200);
+  const [state, setState] = useState<State>('stopped');
+  const [hl, setHl] = useState<number | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const smax = interaction().anim_speed_max;
+  const seq = useMemo(() => (d ? buildSeq(d, parity, ng, span) : null), [d, parity, ng, span]);
+  const ref = useMemo(() => (d ? refOf(d, kind) : null), [d, kind]);
+  const maxUm = useMemo(() => (d && ref && seq ? maxMove(d, kind, ref, seq) : 0), [d, kind, ref, seq]);
+  const speed = unit === 'bar' ? Math.min(30, Math.max(1, speedB)) : Math.min(smax, Math.max(1, speedL || ((seq?.n ?? 0) <= 2000 ? 60 : 240)));
+  const factor = autoF && maxUm > 0 ? Math.max(1, Math.round((0.25 * Math.max(1, ...(d?.cams ?? []).map((c) => Math.abs(c.xy[0])))) / maxUm)) : factorM;
+  const cv = useRef<HTMLCanvasElement | null>(null), handle = useRef<HTMLDivElement | null>(null), info = useRef<HTMLSpanElement | null>(null), timeEl = useRef<HTMLSpanElement | null>(null);
+  // the clock (7.1 rule 1 · 6): pos = pos0 + the integral of the speed since t0; a new speed is reached over 0.2 s
+  const clk = useRef({ pos: 0, pos0: 0, t0: 0, v0: 0, v1: 0, playing: false, lastBar: -1, barT: 0, flashT: 0, sentKey: '', view: { factor: 200, zoom: 1, tx: 0, ty: 0 } as View, prevState: 'stopped' as State });
+  const stepsOf = useCallback(() => (unit === 'bar' && seq ? seq.barFirst.length * 2 - 1 : (seq?.n ?? 1) - 1), [unit, seq]);
+  const toSeqPos = useCallback((p: number) => {  // [bar 마다]: a step is a bar's start or end
+    if (unit !== 'bar' || !seq) return p;
+    const j = Math.floor(p / 2), f = p - Math.floor(p), even = Math.floor(p) % 2 === 0;
+    const a = even ? seq.barFirst[j] : seq.barLast[j], b = even ? seq.barLast[j] : seq.barFirst[Math.min(seq.barFirst.length - 1, j + 1)];
+    return a + (b - a) * f;
+  }, [unit, seq]);
+  const posNow = (t: number) => {
+    const c = clk.current;
+    if (!c.playing) return c.pos;
+    const dt = Math.max(0, (t - c.t0) / 1000), T = 0.2; // (a frame's time can be a little before the click's)
+    const x = dt < T ? c.v0 * dt + ((c.v1 - c.v0) * dt * dt) / (2 * T) : c.v0 * T + ((c.v1 - c.v0) * T) / 2 + c.v1 * (dt - T);
+    return c.pos0 + x;
+  };
+  const frame = useCallback((t: number) => {
+    const c = clk.current, canvas = cv.current;
+    if (!d || !seq || !ref || !canvas || !seq.n) return;
+    let p = Math.max(0, posNow(t));
+    const last = stepsOf();
+    if (p >= last) {
+      if (c.playing && loop) { c.pos0 = 0; c.t0 = t; c.v0 = c.v1; p = 0; } else { p = last; if (c.playing) { c.playing = false; c.pos = last; setState('paused'); useUI.getState().set({ animState: 'paused' }); } }
+    }
+    c.pos = p;
+    const sp_ = toSeqPos(p), i = Math.max(0, Math.min(seq.n - 1, Math.round(sp_))), bi = seq.bar[Math.floor(Math.min(seq.n - 1, sp_))], ki = seq.k[Math.floor(Math.min(seq.n - 1, sp_))];
+    const odd = d.bars[bi].odd[ki];
+    // the afterimages: the earlier bars' starts and their same layer number, this bar's layers just passed (2.5)
+    const curBarIdx = seq.barOf.indexOf(bi);
+    if (c.lastBar !== bi) { if (c.lastBar >= 0 && c.playing) { c.barT = t; c.flashT = t; } c.lastBar = bi; }
+    const L = d.bars[bi].layer[ki];
+    const prevBars = seq.barOf.slice(Math.max(0, curBarIdx - 10), curBarIdx).reverse();
+    const startsAgo = prevBars.slice(0, nStart).map((b) => barStart(d, kind, ref, b, odd));
+    const sameAgo = prevBars.slice(0, nSame).map((b) => { const kk = d.bars[b].layer.indexOf(L); return kk >= 0 ? moveAt(d, kind, ref, b, kk) : d.cams.map(() => null); });
+    const trail: ReturnType<typeof moveAt>[] = [];
+    for (let n = 1; n <= nTrail; n++) { const kk = ki - n * gap; if (kk < 0) break; trail.push(moveAt(d, kind, ref, bi, kk)); }
+    const agePhase = c.playing && t - c.barT < 250 && speed / Math.max(1, d.bars[bi].layer.length) < 4 ? (t - c.barT) / 250 : 1;
+    c.view.factor = factor;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const r = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+    if (canvas.width !== Math.round(W * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); }
+    ctx.save(); ctx.scale(r, r);
+    draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: moveBetween(d, kind, ref, seq, sp_, smooth && c.playing),
+      startsAgo, sameAgo, trail, join, arrows, maxUm, agePhase, flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn }, hl);
+    ctx.restore();
+    if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
+    // the playback bar's handle and "Bar · 층" every frame; the time ten times a second (7.1 rule 8)
+    if (handle.current) handle.current.style.left = `${(100 * p) / Math.max(1, last)}%`;
+    if (info.current) info.current.dataset.pos = String(i); // (the step in the sequence — 10.1 #13)
+    if (info.current) info.current.textContent = `${d.bars[bi].label} · ${d.bars[seq.bar[i]].layer[seq.k[i]]}층(${d.bars[seq.bar[i]].odd[seq.k[i]] ? '홀' : '짝'}) · ${d.bars[bi].roll}`;
+    if (timeEl.current && (t - Number(timeEl.current.dataset.t || 0) > 100)) {
+      timeEl.current.dataset.t = String(t);
+      const b = d.bars[bi], f = b.layer.length > 1 ? ki / (b.layer.length - 1) : 0;
+      const t0 = b.t0 ? Date.parse(b.t0) : NaN, t1 = b.t1 ? Date.parse(b.t1) : NaN;
+      timeEl.current.textContent = Number.isFinite(t0) && Number.isFinite(t1) ? new Date(t0 + (t1 - t0) * f).toLocaleTimeString('ko-KR', { hour12: false }) : '';
+    }
+    const key = `${d.bars[seq.bar[i]].uid}|${d.bars[seq.bar[i]].layer[seq.k[i]]}`;
+    if (key !== c.sentKey && state !== 'stopped') { c.sentKey = key; setPlayhead({ uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]] }); }
+  }, [d, seq, ref, kind, nStart, nSame, nTrail, gap, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf]);  
+  const frameRef = useRef(frame);
+  frameRef.current = frame;
+  useEffect(() => {  // one loop for the window's life: it draws what frameRef holds now
+    let on = true;
+    const tick = (t: number) => {
+      if (!on) return;
+      try { frameRef.current(t); } catch (e) { console.warn('animation frame', e); } // (one bad frame never stops the loop)
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    return () => { on = false; };
+  }, []);
+  const stepsPerSec = unit === 'bar' ? speed * 2 : speed;
+  useEffect(() => {  // a new speed while playing: reached over 0.2 s from where it is (3.3)
+    const c = clk.current;
+    if (!c.playing) return;
+    const t = performance.now(); c.pos0 = posNow(t); c.t0 = t; c.v0 = c.v1; c.v1 = stepsPerSec;
+  }, [stepsPerSec]);  
+  const play = () => {
+    const c = clk.current, t = performance.now();
+    if (c.pos >= stepsOf()) c.pos = 0;
+    c.pos0 = c.pos; c.t0 = t; c.v0 = stepsPerSec; c.v1 = stepsPerSec; c.playing = true;
+    setState('playing'); useUI.getState().set({ animState: 'playing' });
+  };
+  const pause = (snap = true) => {
+    const c = clk.current;
+    if (c.playing) c.pos = posNow(performance.now());
+    c.playing = false;
+    if (snap) c.pos = Math.round(c.pos); // (a measured layer's place within 0.1 s — 7.1 rule 3)
+    setState('paused'); useUI.getState().set({ animState: 'paused' });
+    if (d && seq && seq.n) {  // ④ follows the paused bar · layer (4.1)
+      const s = Math.round(toSeqPos(c.pos)), b = d.bars[seq.bar[s]];
+      if (b) followInMain({ uid: b.uid, layer: b.layer[seq.k[s]], range: null });
+    }
+  };
+  const stop = () => {
+    const c = clk.current; c.playing = false; c.pos = 0; c.sentKey = '';
+    setState('stopped'); useUI.getState().set({ animState: 'stopped' }); setPlayhead(null);
+  };
+  const goto = (p: number, keepPlaying = false) => {
+    const c = clk.current, to = Math.max(0, Math.min(stepsOf(), p));
+    if (c.playing && keepPlaying) { c.pos = to; c.pos0 = to; c.t0 = performance.now(); c.v0 = c.v1; return; } // (10.1 #7: ⏮ while playing plays on from the first layer)
+    if (c.playing) pause(false);
+    c.pos = to;
+    if (state === 'stopped') setState('paused');
+  };
+  const barStep = (dir: -1 | 1) => {
+    if (!seq) return;
+    const c = clk.current, s = toSeqPos(c.pos);
+    let j = seq.barFirst.findIndex((f, x) => s >= f && s <= seq.barLast[x]);
+    j = Math.max(0, Math.min(seq.barFirst.length - 1, j + dir));
+    goto(unit === 'bar' ? j * 2 : seq.barFirst[j]);
+  };
+  useEffect(() => () => { setPlayhead(null); useUI.getState().set({ animState: 'stopped' }); }, []);
+  useEffect(() => {
+    const bye = () => { setPlayhead(null); useUI.getState().set({ animState: 'stopped' }); flushNow(); }; // (now: no next frame comes)
+    window.addEventListener('beforeunload', bye);
+    window.addEventListener('pagehide', bye);
+    return () => { window.removeEventListener('beforeunload', bye); window.removeEventListener('pagehide', bye); };
+  }, []);
+  useEffect(() => { announceHello(); }, []); // (opened or reloaded: the run chart says its value kind — RB7)
+  // while not playing, the run chart's choices come here (4.2): a layer → paused there; a span → the playback span
+  useEffect(() => onChartChoice((m) => {
+    if (m.t === 'value') { setKind(m.v); return; } // (the run chart's value kind — also while playing)
+    if (m.t === 'hello') { announceValue(kindRef.current); return; } // (a window just opened asks — RB7)
+    if (clk.current.playing || !d || !seq) return;
+    if (m.t === 'span') { setSpan(m.span); clk.current.pos = 0; setState('stopped'); setPlayhead(null); return; }
+    const bi = d.bars.findIndex((b) => b.uid === m.uid);
+    if (bi < 0) return;
+    let best = -1, bd = Infinity;
+    for (let s = 0; s < seq.n; s++) if (seq.bar[s] === bi) { const dd = Math.abs(d.bars[bi].layer[seq.k[s]] - m.layer); if (dd < bd) { bd = dd; best = s; } }
+    if (best < 0) return;
+    clk.current.pos = unit === 'bar' ? 2 * Math.max(0, seq.barOf.indexOf(bi)) : best;
+    setState('paused');
+  }), [d, seq, unit, setKind]);
+  // the keys (3.1 · 5): Space ▶/⏸, ← → a layer, the zoom key + ← → a bar, Home · End, ↑ ↓ a speed step
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      const zk = e.ctrlKey || e.metaKey;
+      if (e.key === ' ') { e.preventDefault(); if (clk.current.playing) pause(); else play(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); if (zk) barStep(-1); else goto(Math.round(clk.current.pos) - 1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); if (zk) barStep(1); else goto(Math.round(clk.current.pos) + 1); }
+      else if (e.key === 'Home') { e.preventDefault(); goto(0); }
+      else if (e.key === 'End') { e.preventDefault(); goto(stepsOf()); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudgeSpeed(e.key === 'ArrowUp' ? 1 : -1); }
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
+  const ticks = unit === 'bar' ? BAR_TICKS : TICKS.filter((x) => x <= smax);
+  const nudgeSpeed = (dir: 1 | -1) => {
+    const i = ticks.findIndex((x) => x >= speed);
+    const j = Math.max(0, Math.min(ticks.length - 1, (i < 0 ? ticks.length - 1 : ticks[i] === speed ? i : dir > 0 ? i - 1 : i) + dir));
+    if (unit === 'bar') setSpeedB(ticks[j]); else setSpeedL(ticks[j]);
+  };
+  const setSpeed = (v: number) => {
+    const max = unit === 'bar' ? 30 : smax, x = Math.round(v);
+    if (x > max) { setNote(`최대 ${max} ${unit === 'bar' ? 'bar' : '층'}/초`); setTimeout(() => setNote(null), 1500); }
+    const y = Math.max(1, Math.min(max, x));
+    if (unit === 'bar') setSpeedB(y); else setSpeedL(y);
+  };
+  // the playback bar: drag = there (paused while dragging, the state before comes back when let go)
+  const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const at = (x: number) => (Math.max(0, Math.min(1, (x - box.left) / box.width))) * stepsOf();
+    const wasPlaying = clk.current.playing;
+    if (wasPlaying) pause(false);
+    clk.current.pos = at(e.clientX);
+    const mv = (ev: PointerEvent) => { clk.current.pos = at(ev.clientX); };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); clk.current.pos = Math.round(clk.current.pos); if (wasPlaying) play(); else if (state === 'stopped') setState('paused'); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  };
+  // the picture: zoom key + wheel = zoom about the mouse, Shift + drag = move, [맞춤]; Shift + wheel = the deviation factor (5)
+  const onWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    const v = clk.current.view;
+    if (e.ctrlKey || e.metaKey) { const f = Math.exp(-e.deltaY * 0.0015), r = e.currentTarget.getBoundingClientRect(), mx = e.clientX - r.left - r.width / 2, my = e.clientY - r.top - r.height / 2;
+      v.tx = mx - (mx - v.tx) * f; v.ty = my - (my - v.ty) * f; v.zoom *= f; }
+    else if (e.shiftKey) { setAutoF(false); setFactorM(Math.max(1, Math.min(5000, Math.round(factor * Math.exp(-e.deltaY * 0.002))))); }
+  };
+  useEffect(() => {  // (the zoom key + wheel never zooms the whole page here)
+    const c = cv.current; if (!c) return;
+    const w = (e: WheelEvent) => { if (e.ctrlKey || e.metaKey || e.shiftKey) e.preventDefault(); };
+    c.addEventListener('wheel', w, { passive: false });
+    return () => c.removeEventListener('wheel', w);
+  }, [d]);
+  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    const v = clk.current.view;
+    if (e.shiftKey) {
+      const x0 = e.clientX, y0 = e.clientY, tx = v.tx, ty = v.ty;
+      const mv = (ev: PointerEvent) => { v.tx = tx + ev.clientX - x0; v.ty = ty + ev.clientY - y0; };
+      const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+      return;
+    }
+    const pick = pointAt(e); setHl(pick === hl ? null : pick);
+  };
+  const pointAt = (e: React.MouseEvent<HTMLCanvasElement>): number | null => {
+    if (!d || !seq || !ref || !cv.current) return null;
+    const r = cv.current.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const s = Math.round(toSeqPos(clk.current.pos)), bi = seq.bar[s], ki = seq.k[s];
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    const out = draw(ctx, r.width, r.height, d, clk.current.view, { ref: [], start: [], now: moveAt(d, kind, ref, bi, ki), startsAgo: [], sameAgo: [], trail: [], join: false, arrows: 'off', maxUm, agePhase: 1, flash: null, stopped: true, square }, null);
+    let best: number | null = null, bd = 14;
+    out.pts.forEach((p, c) => { const dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = c; } });
+    return best;
+  };
+  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  const onMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const c = pointAt(e);
+    if (c == null || !d || !seq || !ref) { if (tip) setTip(null); return; }
+    const s = Math.round(toSeqPos(clk.current.pos)), m = moveAt(d, kind, ref, seq.bar[s], seq.k[s])[c];
+    setTip({ x: e.clientX, y: e.clientY, text: m ? `${d.cams[c].name} · DX ${m[0] >= 0 ? '+' : ''}${fmt(m[0], 2)} µm · DY ${m[1] >= 0 ? '+' : ''}${fmt(m[1], 2)} µm (롤의 첫 층 대비)` : `${d.cams[c].name} · 값 없음` });
+  };
+  const png = () => { const c = cv.current; if (c) void downloadUrl(c.toDataURL('image/png'), `animation_${eq}.png`); };
+  const [rec, setRec] = useState(false);
+  // (not from the canvas itself: it is not there on the first render, so the button came later, the row wrapped and the
+  // playback bar moved down under the mouse — RC7 N11 "only the first click")
+  const canRec = typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype;
+  const video = () => {  // 6: the playback span as it is set now, recorded from the canvas (webm)
+    const c = cv.current; if (!c || rec) return;
+    const stream = c.captureStream(60), mr = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
+    const chunks: Blob[] = [];
+    mr.ondataavailable = (ev) => chunks.push(ev.data);
+    mr.onstop = () => { setRec(false); void downloadUrl(URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })), `animation_${eq}.webm`); };
+    clk.current.pos = 0; play(); setRec(true); mr.start();
+    const wait = setInterval(() => { if (!clk.current.playing) { clearInterval(wait); mr.stop(); } }, 200);
+  };
+  const menu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const s = seq ? Math.round(toSeqPos(clk.current.pos)) : 0, b = d && seq ? d.bars[seq.bar[s]] : null;
+    openMenu({ x: e.clientX, y: e.clientY, kind: 'anim', name: 'anim', head: b ? `${b.label} · ${b.layer[seq!.k[s]]}층` : '애니메이션', items: [
+      { key: 'play', group: 'play', label: '재생', shortcut: 'Space', run: play }, { key: 'pause', group: 'play', label: '일시정지', shortcut: 'Space', run: () => pause() },
+      { key: 'stop', group: 'play', label: '정지', run: stop }, { key: 'first', group: 'range', label: '처음으로', shortcut: 'Home', run: () => goto(0) },
+      { key: 'last', group: 'range', label: '마지막으로', shortcut: 'End', run: () => goto(stepsOf()) }, { key: 'fit', group: 'range', label: '맞춤', run: () => Object.assign(clk.current.view, { zoom: 1, tx: 0, ty: 0 }) },
+      ...(b ? [{ key: 'open', group: 'open' as const, label: '이 층을 Bar 보기에서 열기', run: () => followInMain({ uid: b.uid, layer: b.layer[seq!.k[s]], range: null }) }] : []),
+      { key: 'png', group: 'export', label: 'PNG 로 저장', run: png },
+    ] });
+  };
+  if (!eq || !rolls.length) return <div className="empty" data-testid="anim-norolls">재생할 롤이 없습니다 — ③ 롤 보기에서 롤을 고른 뒤 [▶ 애니메이션 보기] 를 누르세요</div>;
+  if (err || !d || !seq) return <LoadState err={err} onRetry={retry} label="층별 값을 받는 중… (롤마다 처음 한 번 1 ~ 2초)" />; // (RC7 1-1: time · 취소 · 다시 시도)
+  const nBars = seq.barFirst.length, durS = (unit === 'bar' ? nBars : seq.n) / Math.max(1, speed), perBar = seq.n / Math.max(1, nBars) / Math.max(1, speed);
+  const slider = (label: string, v: number, set: (v: number) => void, max: number, testid: string, min = 0) => (
+    <label className="row small" style={{ gap: 4 }}>{label}<input type="range" min={min} max={max} value={v} data-testid={`${testid}-range`} onChange={(e) => set(Number(e.target.value))} />
+      <input type="number" className="input sm" style={{ width: 48 }} min={min} max={max} value={v} data-testid={testid} onChange={(e) => set(Math.max(min, Math.min(max, Number(e.target.value) || 0)))} /></label>);
+  const btn = (k: string, label: string, title: string, on: () => void, pressed = false) => (
+    <button type="button" className={`btn sm${pressed ? ' on' : ''}`} aria-pressed={pressed} data-testid={`anim-${k}`} title={title} onClick={on}>{label}</button>);
+  const spIdx = Math.max(0, ticks.findIndex((x) => x >= speed));
+  return (
+    <div className="anim-page" data-testid="anim" data-state={state} data-steps={seq.n} data-kind={kind} style={{ padding: 8 }} onContextMenu={menu}>
+      <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <b>애니메이션 — {eq}</b><span className="muted">{rolls.join(' · ')}</span>
+        {span && <span className="chip accent" data-testid="anim-span">구간: {d.bars.find((b) => b.uid === span.from[0])?.label} {span.from[1] <= 1 ? '처음' : `${span.from[1]}층`} ~ {d.bars.find((b) => b.uid === span.to[0])?.label} {span.to[1] >= (d.bars.find((b) => b.uid === span.to[0])?.layer.slice(-1)[0] ?? 0) ? '끝까지' : `${span.to[1]}층`}
+          <button type="button" className="btn sm" onClick={() => { setSpan(null); stop(); }}>롤 전체로</button></span>}
+        <span style={{ marginLeft: 'auto' }} /><LinkButtons onPin={() => {}} />
+      </div>
+      <div className="row small chart-tools" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+        <span className="seg" role="group" aria-label="값 종류">{([['raw', '측정값'], ['actual', '보정값'], ['rel', 'Datum 상대값']] as const).map(([k, l]) => (
+          <button key={k} type="button" className={kind === k ? 'on' : ''} data-testid={`anim-kind-${k}`} onClick={() => { setKind(k); announceValue(k); }}>{l}</button>))}</span>
+        <span className="seg" role="group" aria-label="홀짝">{([['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']] as const).map(([k, l]) => (
+          <button key={k} type="button" className={parity === k ? 'on' : ''} data-testid={`anim-parity-${k}`} onClick={() => useUI.getState().set({ parity: k })}>{l}</button>))}</span>
+        <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>
+        <button type="button" className="btn sm" data-testid="anim-fit" onClick={() => Object.assign(clk.current.view, { zoom: 1, tx: 0, ty: 0 })}>맞춤</button>
+        <details className="menu chart-show"><summary className="btn sm">표시 ▾</summary><div className="menu-pop">
+          <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} /> 층 사이를 부드럽게</label>
+          <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={square} onChange={(e) => setSquare(e.target.checked)} /> 정사각형으로</label>
+          <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={modesOn} data-testid="anim-modes" onChange={(e) => setModesOn(e.target.checked)} /> 모드 막대</label>
+          <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={diagOn} data-testid="anim-diag-on" onChange={(e) => setDiagOn(e.target.checked)} /> 진단 표시 (bar 의 유형 · 이상 bar)</label>
+          <span className="row" style={{ gap: 4 }}>화살표 <span className="seg">{([['split', '가로·세로'], ['one', '하나로'], ['off', '끔']] as const).map(([k, l]) => (
+            <button key={k} type="button" className={arrows === k ? 'on' : ''} data-testid={`anim-arrows-${k}`} onClick={() => setArrows(k)}>{l}</button>))}</span></span>
+        </div></details>
+        <button type="button" className="btn sm" data-testid="anim-png" onClick={png}>PNG</button>
+        {canRec && <button type="button" className="btn sm" data-testid="anim-video" disabled={rec} title={(unit === 'bar' ? nBars : seq.n) / speed > 120 ? '길어요 — [bar 마다] 로 바꾸면 짧아집니다' : '재생 구간을 지금 설정으로 녹화(webm)'} onClick={video}>{rec ? '녹화 중…' : '동영상'}</button>}
+      </div>
+      <div className="small muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} data-testid="anim-hint"
+        title="휠 = 확대 · Shift+끌기 = 이동 · Shift+휠 = 편차 배율 · Space = 재생/일시정지 · ← → 층 · bar · Home · End">
+        {keyName()}+휠 = 확대 · Shift+끌기 = 이동 · Shift+휠 = 편차 배율 · Space = 재생/일시정지 · ← → 층 · {keyName()}+← → bar · Home · End</div>
+      <div className="row small" style={{ gap: 8, minHeight: 24 }} data-testid="anim-info"><b ref={info} data-testid="anim-pos" /> <span ref={timeEl} className="muted" />
+        <span ref={diagEl} className="chip" data-testid="anim-diag" />
+        <span className="muted">· 편차 ×{factor} · 화살표 최대 = {fmt(maxUm, 1)} µm{kind === 'rel' ? ' · Datum 상대값: bar 의 시작 = 기준(겹침)' : ''}</span></div>
+      <div style={{ position: 'relative' }}>
+        <canvas ref={cv} data-testid="anim-canvas" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
+          onWheel={onWheel} onPointerDown={onDown} onMouseMove={onMove} onMouseLeave={() => setTip(null)} />
+        <div className="small anim-legend" style={{ position: 'absolute', right: 8, top: 6, background: 'var(--panel)', padding: '2px 6px', opacity: 0.9 }}>
+          <div><span style={{ borderTop: `1.5px dashed ${LAYER.ref}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 롤의 첫 층 (기준)</div>
+          <div><span style={{ borderTop: `1.5px solid ${LAYER.barStart}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 이 bar 의 시작</div>
+          <div><span style={{ borderTop: `3px solid ${LAYER.now}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 지금 층</div>
+        </div>
+        {tip && <div className="chip" style={{ position: 'fixed', left: tip.x + 12, top: tip.y + 12, pointerEvents: 'none', zIndex: 40 }} data-testid="anim-tip">{tip.text}</div>}
+      </div>
+      <div className="row small" style={{ gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
+        <label className="row" style={{ gap: 4 }}>편차 배율<input type="range" min={0} max={100} value={Math.round((Math.log(factor) / Math.log(5000)) * 100)} data-testid="anim-factor-range"
+          onChange={(e) => { setAutoF(false); setFactorM(Math.max(1, Math.round(Math.exp((Number(e.target.value) / 100) * Math.log(5000))))); }} />
+          <input type="number" className="input sm" style={{ width: 64 }} min={1} max={5000} value={factor} data-testid="anim-factor" onChange={(e) => { setAutoF(false); setFactorM(Math.max(1, Math.min(5000, Number(e.target.value) || 1))); }} />
+          <button type="button" className={`btn sm${autoF ? ' on' : ''}`} data-testid="anim-factor-auto" onClick={() => setAutoF(true)}>자동</button></label>
+      </div>
+      <div className="row small" style={{ gap: 10, flexWrap: 'wrap', marginTop: 4 }} data-testid="anim-after">
+        잔상 {slider('bar 의 시작', nStart, setNStart, 10, 'anim-n-start')} {slider('같은 층', nSame, setNSame, 10, 'anim-n-same')} {slider('지나온 층', nTrail, setNTrail, 10, 'anim-n-trail')}
+        {slider('간격', gap, setGap, 50, 'anim-gap', 1)}
+        <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={join} data-testid="anim-join" onChange={(e) => setJoin(e.target.checked)} /> 잇는 선</label>
+        <span className="muted" title="나이 1 · 2 · 3 … 10 의 투명도">({[1, 2, 3].map((n) => ageStyle(n).a.toFixed(2)).join(' · ')} …)</span>
+      </div>
+      <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }} data-testid="anim-buttons">
+        {btn('first', '⏮ 처음으로', '처음으로 — Home', () => goto(0, true))}
+        {btn('prevbar', '⏪', `앞 bar 의 시작 — ${keyName()}+←`, () => barStep(-1))}
+        {btn('prev', '◀', '한 층 뒤로 — ←', () => goto(Math.round(clk.current.pos) - 1))}
+        {btn('play', '▶ 재생', '재생 — Space', play, state === 'playing')}
+        {btn('pause', '⏸ 일시정지', '일시정지 — Space (그 자리에 멈춤)', () => pause(), state === 'paused')}
+        {btn('stop', '⏹ 정지', '정지 — 처음으로 돌아가고 차트를 재생 전으로 되돌립니다', stop, state === 'stopped')}
+        {btn('next', '▶', '한 층 앞으로 — →', () => goto(Math.round(clk.current.pos) + 1))}
+        {btn('nextbar', '⏩', `다음 bar 의 시작 — ${keyName()}+→`, () => barStep(1))}
+        {btn('last', '⏭ 마지막으로', '마지막으로 — End', () => goto(stepsOf()))}
+        <label className="row small" style={{ gap: 3 }}><input type="checkbox" checked={loop} data-testid="anim-loop" onChange={(e) => setLoop(e.target.checked)} /> 되풀이</label>
+        <span className="seg" role="group" aria-label="재생 단위">{([['layer', '층마다'], ['bar', 'bar 마다']] as const).map(([k, l]) => (
+          <button key={k} type="button" className={unit === k ? 'on' : ''} data-testid={`anim-unit-${k}`} onClick={() => { stop(); setUnit(k); }}>{l}</button>))}</span>
+      </div>
+      <div className="row small" style={{ gap: 6, marginTop: 4 }} data-testid="anim-speed-row">속도
+        <input type="range" min={0} max={ticks.length - 1} step={0.01} value={spIdx} data-testid="anim-speed-range" style={{ width: 220 }}
+          onChange={(e) => setSpeed(ticks[Math.round(Number(e.target.value))])} />
+        <input type="number" className="input sm" style={{ width: 64 }} min={1} max={unit === 'bar' ? 30 : smax} defaultValue={speed} key={`${unit}-${speed}`} data-testid="anim-speed"
+          onKeyDown={(e) => { if (e.key === 'Enter') setSpeed(Number((e.target as HTMLInputElement).value)); }} onBlur={(e) => setSpeed(Number(e.target.value))} /> {unit === 'bar' ? 'bar/초' : '층/초'}
+        <span className="muted" data-testid="anim-dur">한 bar 약 {Math.round(unit === 'bar' ? 1 / speed : perBar)}초 · 구간 전체 약 {Math.floor(durS / 60)}분 {Math.round(durS % 60)}초</span>
+        {note && <span className="chip warn" data-testid="anim-note">{note}</span>}
+      </div>
+      <div className="anim-scrub" data-testid="anim-scrub" onPointerDown={scrub}
+        style={{ position: 'relative', height: 26, marginTop: 6, background: 'var(--grid, #EEF0F3)', border: '1px solid var(--border)', borderRadius: 4, cursor: 'pointer', touchAction: 'none' }}>
+        {seq.barFirst.map((f, j) => <span key={j} style={{ position: 'absolute', left: `${(100 * (unit === 'bar' ? 2 * j : f)) / Math.max(1, stepsOf())}%`, top: 0, bottom: 0, borderLeft: '1px solid var(--border, #B8BEC7)' }} />)}
+        <div ref={handle} data-testid="anim-handle" style={{ position: 'absolute', top: -3, bottom: -3, width: 4, marginLeft: -2, background: PLAYHEAD, boxShadow: '0 0 0 1.5px #fff', left: '0%' }} />
+      </div>
+      <div className="small muted" style={{ marginTop: 2 }}>{nBars} bar · {seq.n.toLocaleString()} 층{parity !== 'all' ? ` (${parity === 'odd' ? '홀수층' : '짝수층'}만)` : ''}</div>
+    </div>
+  );
+}

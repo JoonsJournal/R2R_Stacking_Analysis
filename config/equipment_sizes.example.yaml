@@ -1,0 +1,9 @@
+# Copy to config/equipment_sizes.yaml (git- and bundle-ignored) to show ppm / µrad / area-ratio references
+# next to the µm indices (v0.6). Optional: without it every value is shown in µm only, which is exact.
+# Side of the design square in mm (220 / 330 / 440). Exact equipment names first, then the first rule
+# whose pattern (* ? [..]) matches the name.
+equipments:
+  EQ01: 220
+  EQ02: 330
+rules:
+  - {match: "EQ1*", size_mm: 440}
