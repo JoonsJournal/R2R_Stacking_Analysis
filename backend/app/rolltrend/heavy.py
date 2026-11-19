@@ -107,9 +107,15 @@ def make(eq: str, product: str, roll: str) -> dict:
     return _jsonable(out)
 
 
+# the settings make() reads — only these are in the key (검토 R1-1: a threshold of the light step changed in config made every
+# roll's heavy step "not made" again; test_heavy_reads_only_its_keys fails when make() reads another one)
+HEAVY_KEYS = ("fit_max_points", "min_layers")
+
+
 def key(eq: str, product: str, roll: str) -> str:
-    """The roll's key for this dataset state and these settings (the kept file's name)."""
-    return hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest()}|v{FEATURES_VERSION}".encode()).hexdigest()[:16]
+    """The roll's key for this dataset state and the heavy step's settings (the kept file's name)."""
+    s = settings()
+    return hashlib.sha1(f"{eq}|{product}|{roll}|{store.key}|{digest({k: s[k] for k in HEAVY_KEYS})}|v{FEATURES_VERSION}".encode()).hexdigest()[:16]
 
 
 def _path(eq: str, product: str, roll: str):

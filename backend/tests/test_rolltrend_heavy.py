@@ -413,3 +413,30 @@ def test_roll_history_and_equipment_records(client_heavy):
     assert c.get(f"/equipments/EQA/cause?rolls={roll}&dataset={ds}").json()["records"][-1]["memo"] == "FP2 조정"
     assert c.delete(f"/equipments/EQA/equip-records/{a['id']}?dataset={ds}").status_code == 200
     assert len(c.get(rr).json()["records"]) == 1
+
+
+def test_heavy_reads_only_its_keys(client_heavy, monkeypatch):
+    """검토 R1-1: the heavy step's key holds only the settings make() reads — a light-step threshold changed in config keeps
+    every made roll made; make() reading another setting fails here (then add it to HEAVY_KEYS)."""
+    from app.rolltrend import summary
+    c, ds, heavy, store_ = client_heavy
+    (eq0, prod0, roll0), = summary._rolls()
+    seen: set[str] = set()
+    base = heavy.settings()
+
+    class Rec(dict):
+        def __getitem__(self, k):
+            seen.add(k)
+            return super().__getitem__(k)
+
+        def get(self, k, default=None):
+            seen.add(k)
+            return super().get(k, default)
+    monkeypatch.setattr(heavy, "settings", lambda: Rec(base))
+    heavy.make(eq0, prod0, roll0)
+    assert seen <= set(heavy.HEAVY_KEYS), seen - set(heavy.HEAVY_KEYS)
+    k0 = heavy.key(eq0, prod0, roll0)
+    monkeypatch.setattr(heavy, "settings", lambda: {**base, "min_effect_um": base["min_effect_um"] + 1, "reset_high": 0.5})
+    assert heavy.key(eq0, prod0, roll0) == k0
+    monkeypatch.setattr(heavy, "settings", lambda: {**base, "min_layers": base["min_layers"] + 1})
+    assert heavy.key(eq0, prod0, roll0) != k0

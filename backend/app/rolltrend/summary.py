@@ -13,7 +13,7 @@ from ..store import store
 from . import cases, heavy
 from .light import _arr, bar_modes, trends
 from .modes import MODES
-from .settings import settings
+from .settings import digest, settings
 
 
 def _rolls() -> list[tuple[str, str, str]]:
@@ -89,7 +89,7 @@ def make_more(max_new: int = 20) -> dict:
 def _row(eq: str, prod: str, roll: str, s: dict) -> dict:
     """One made roll's part of the summary (kept beside its heavy features, so a summary over 1000 rolls only adds)."""
     d = heavy._dir()
-    p = d / f"{heavy.key(eq, prod, roll)}.row{ROW_VERSION}.json" if d is not None else None
+    p = d / f"{heavy.key(eq, prod, roll)}.row{ROW_VERSION}.{digest(s)}.json" if d is not None else None  # (a row depends on every threshold)
     if p is not None and p.exists():
         try:
             return json.loads(p.read_text(encoding="utf-8"))
