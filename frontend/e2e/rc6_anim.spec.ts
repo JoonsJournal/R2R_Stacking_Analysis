@@ -50,10 +50,11 @@ test('#6 · #7 · #8 · #12: five buttons and their states, the afterimage and s
   await expect.poll(() => pos(aw)).toBe(0); // (⏹ = the first layer, also on the position line)
   await expect.poll(() => held(page)).toBe(0); // (#18 ⏹ gives the axes back)
   expect(await page.getByTestId('fprun').getAttribute('data-zoom')).toBe(zoom0); // (the chart's range as before)
-  // #8 at most ten afterimages: 11 becomes 10
-  await aw.getByTestId('anim-n-trail').fill('11'); await aw.getByTestId('anim-n-trail').blur();
-  await expect(aw.getByTestId('anim-n-trail')).toHaveValue('10');
-  expect(await aw.getByTestId('anim-n-trail-range').getAttribute('max')).toBe('10');
+  // #8 · RC7 4-5 the trail is time (0 … 5 s): 6 becomes 5; the layers it covers = speed × time (at least 10)
+  await aw.getByTestId('anim-trail-sec').fill('6'); await aw.getByTestId('anim-trail-sec').blur();
+  await expect(aw.getByTestId('anim-trail-sec')).toHaveValue('5');
+  expect(await aw.getByTestId('anim-trail-sec-range').getAttribute('max')).toBe('5');
+  await expect(aw.getByTestId('anim-trail-layers')).toContainText('층');
   // #12 the slider and the number say the same; 137 is 137; over the maximum is the maximum
   await aw.getByTestId('anim-speed').fill('137'); await aw.getByTestId('anim-speed').press('Enter');
   await expect(aw.getByTestId('anim-speed')).toHaveValue('137');

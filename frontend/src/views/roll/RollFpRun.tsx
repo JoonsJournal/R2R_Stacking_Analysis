@@ -125,6 +125,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [rangeEdit, setRangeEdit] = useState<{ key: string; name: string; x: number; y: number } | null>(null); // 범위 직접 입력… // a click: the chosen point (the state line)
   const box = useRef<HTMLDivElement | null>(null);
   const { axis, box: axisBox } = useRollAxis(eq, product, rolls); // RC5 4 the common bar axis (every analysis tab)
+  const axisRef = useRef(axis);
+  axisRef.current = axis;
   const boxRef = useCallback((el: HTMLDivElement | null) => { box.current = el; axisBox(el); }, [axisBox]);
   const W = axis?.plotW ?? 900;
   // the whole run first (thinned to the width), a zoomed window again at full detail
@@ -276,6 +278,13 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     }
     setSel(null);
     setPoint((p) => (s.layer != null ? { col: colOf(b, s.layer), cam: p?.cam ?? dd.series[0]?.cam ?? '', layer: s.layer } : null));
+    // (RC7 4-1: a choice outside a zoomed view moves the view there, the zoom's width kept — also when the same bar is chosen
+    // again, e.g. ⏮ after ⏹; not while the animation plays: the flow moves the view then)
+    const z = useUI.getState().rollZoom, ax = axisRef.current, k = ax?.index.get(b.uid);
+    if (z && ax && k != null && useUI.getState().animState !== 'playing' && !(k + 1 > z[0] && k < z[1])) {
+      const w = z[1] - z[0], a = Math.max(0, Math.min(ax.bars.length - w, k));
+      useUI.getState().set({ rollZoom: [a, a + w] });
+    }
   };
   useEffect(() => subscribeSelection(() => applySel()), []);
   // RC6 5: 홀수층 / 짝수층 — the mouse, a click and a span's ends go to the nearest layer of that parity (the data's odd flag;

@@ -14,9 +14,10 @@ export interface Interaction {
   fit_fill: number; fit_min_span_um: number; fit_trim: boolean; equal_scale: boolean; axis_keys: 'role' | 'screen';
   /** RC6 ANIMATION 7.2: the fastest playback (layers / s), measured (5-5) */
   anim_speed_max: number;
+  anim_trail_sec: number; // RC7 4-5: the animation's trail in seconds (0 … 5)
 }
 const DEFAULT: Interaction = { zoom_key: 'auto', wheel_plain: 'scroll', default_tool: 'select', dblclick: 'open_bar', auto_value_fit: true,
-  fit_fill: 0.8, fit_min_span_um: 2, fit_trim: false, equal_scale: false, axis_keys: 'role', anim_speed_max: 480 };
+  fit_fill: 0.8, fit_min_span_um: 2, fit_trim: false, equal_scale: false, axis_keys: 'role', anim_speed_max: 480, anim_trail_sec: 2.5 };
 
 export function interaction(): Interaction {
   let s: Partial<Interaction> | undefined;

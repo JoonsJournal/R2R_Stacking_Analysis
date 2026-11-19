@@ -86,7 +86,9 @@ export interface View { factor: number; zoom: number; tx: number; ty: number }
 export interface Draw {
   ref: ([number, number] | null)[]; start: ([number, number] | null)[]; now: ([number, number] | null)[];
   startsAgo: ([number, number] | null)[][]; sameAgo: ([number, number] | null)[][]; trail: ([number, number] | null)[][];
+  trailLine?: ([number, number] | null)[][]; // RC7 4-5: every layer of the trail (now → back), a line per corner fading in ten steps
   join: boolean; arrows: 'split' | 'one' | 'off'; maxUm: number; agePhase: number; flash: string | null; stopped: boolean; square: boolean;
+  tag?: string; // RC7 4-4: "Bar5 · 132층" on the picture in every state (the line above can scroll away in a small window)
   modes?: boolean; // 2.6 the mode bars (the layer's move in the eight modes of the corner cameras)
 }
 
@@ -130,6 +132,26 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, d: FpL
     });
     ctx.globalAlpha = 1;
   };
+  if (!s.stopped && s.trailLine?.length) {  // RC7 4-5: a corner's past places joined, near = dark, far = faint (ten alpha steps)
+    const ln = s.trailLine, n = ln.length;
+    ctx.strokeStyle = LAYER.now; ctx.lineWidth = 1.5;
+    for (const c of order) {  // (one path per alpha step: 4 corners × 10 strokes a frame, also at 480 층/초 × 2.5 s = 1200 points)
+      for (let b = 0; b < 10; b++) {
+        const i0 = Math.floor((b * n) / 10), i1 = Math.floor(((b + 1) * n) / 10);
+        if (i1 <= i0) continue;
+        ctx.globalAlpha = 0.85 * (1 - b / 10);
+        ctx.beginPath();
+        let prev = i0 === 0 ? at(c, s.now[c]) : at(c, ln[i0 - 1][c]), open = false;
+        for (let i = i0; i < i1; i++) {
+          const p = at(c, ln[i][c]);
+          if (p && prev) { if (!open) { ctx.moveTo(prev[0], prev[1]); open = true; } ctx.lineTo(p[0], p[1]); } else open = false;
+          prev = p;
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
   if (!s.stopped) {  // (stopped: no afterimages — ⏹ clears them)
     trails(s.startsAgo, s.start, LAYER.barStart, true);
     trails(s.sameAgo, s.now, LAYER.now, true);
@@ -170,6 +192,7 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, d: FpL
   });
   if (s.modes) drawModes(ctx, H, d, s.now, s.maxUm);
   if (s.flash) { ctx.font = 'bold 28px system-ui, sans-serif'; ctx.fillStyle = LAYER.now; ctx.globalAlpha = 0.8; ctx.fillText(s.flash, cx, cy + 10); ctx.globalAlpha = 1; }
+  if (s.tag) { ctx.save(); ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#1C1F24'; ctx.fillText(s.tag, 10, 8); ctx.restore(); }
   return { pts: s.now.map((m, c) => at(c, m) ?? [-1e6, -1e6]) };
 }
 

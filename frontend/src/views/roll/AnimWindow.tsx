@@ -46,8 +46,9 @@ export default function AnimWindow() {
   const [loop, setLoop] = useSessionState('roll', 'anim.loop', false);
   const [nStart, setNStart] = useSessionState('roll', 'anim.nStart', 5);
   const [nSame, setNSame] = useSessionState('roll', 'anim.nSame', 3);
-  const [nTrail, setNTrail] = useSessionState('roll', 'anim.nTrail', 0);
-  const [gap, setGap] = useSessionState('roll', 'anim.gap', 10);
+  // RC7 4-5: the trail is time — the layers played in the last trailSec seconds (speed × time, at least 10 layers): a line
+  // through every corner's past places (fading in ten steps) and at most ten afterimage squares spread over it
+  const [trailSec, setTrailSec] = useSessionState('roll', 'anim.trailSec', interaction().anim_trail_sec);
   const [join, setJoin] = useSessionState('roll', 'anim.join', true);
   const [arrows, setArrows] = useSessionState<'split' | 'one' | 'off'>('roll', 'anim.arrows', 'split');
   const [smooth, setSmooth] = useSessionState('roll', 'anim.smooth', true);
@@ -105,7 +106,11 @@ export default function AnimWindow() {
     const startsAgo = prevBars.slice(0, nStart).map((b) => barStart(d, kind, ref, b, odd));
     const sameAgo = prevBars.slice(0, nSame).map((b) => { const kk = d.bars[b].layer.indexOf(L); return kk >= 0 ? moveAt(d, kind, ref, b, kk) : d.cams.map(() => null); });
     const trail: ReturnType<typeof moveAt>[] = [];
-    for (let n = 1; n <= nTrail; n++) { const kk = ki - n * gap; if (kk < 0) break; trail.push(moveAt(d, kind, ref, bi, kk)); }
+    const lps = unit === 'bar' ? speed * Math.max(1, d.bars[bi].layer.length) : speed; // (layers a second)
+    const nL = trailSec > 0 ? Math.max(10, Math.round(lps * trailSec)) : 0;
+    const line: ReturnType<typeof moveAt>[] = [];
+    for (let n = 1; n <= nL; n++) { const kk = ki - n; if (kk < 0) break; line.push(moveAt(d, kind, ref, bi, kk)); } // (this bar only: the line breaks where the bar changes)
+    for (let j = 1, m = Math.min(10, line.length); j <= m; j++) trail.push(line[Math.round((j * line.length) / m) - 1]);
     const agePhase = c.playing && t - c.barT < 250 && speed / Math.max(1, d.bars[bi].layer.length) < 4 ? (t - c.barT) / 250 : 1;
     c.view.factor = factor;
     const ctx = canvas.getContext('2d');
@@ -114,7 +119,7 @@ export default function AnimWindow() {
     if (canvas.width !== Math.round(W * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); }
     ctx.save(); ctx.scale(r, r);
     draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: moveBetween(d, kind, ref, seq, sp_, smooth && c.playing),
-      startsAgo, sameAgo, trail, join, arrows, maxUm, agePhase, flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn }, hl);
+      startsAgo, sameAgo, trail, trailLine: line, join, arrows, maxUm, agePhase, flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl);
     ctx.restore();
     if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
     // the playback bar's handle and "Bar · 층" every frame; the time ten times a second (7.1 rule 8)
@@ -132,7 +137,7 @@ export default function AnimWindow() {
     // RC7 2-2: paused, a place the person set here (the bar, a step, a key) is the one selection; one that came from the
     // selection is not sent back (selKey); playing, only the 재생 위치 goes (the selection does not move with the play)
     if (!c.playing && state === 'paused' && key !== c.selKey) { c.selKey = key; linkChoose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], span: null }); mineN.current = getSelection().n; }
-  }, [d, seq, ref, kind, nStart, nSame, nTrail, gap, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf]);  
+  }, [d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf]);  
   const frameRef = useRef(frame);
   frameRef.current = frame;
   useEffect(() => {  // one loop for the window's life: it draws what frameRef holds now
@@ -169,11 +174,12 @@ export default function AnimWindow() {
     }
   };
   const stop = () => {
-    const c = clk.current; c.playing = false; c.pos = 0; c.sentKey = '';
+    const c = clk.current; c.playing = false; c.pos = 0; c.sentKey = ''; c.selKey = ''; // (RC7 4-1: the next place set here is sent again, also the same one)
     setState('stopped'); useUI.getState().set({ animState: 'stopped' }); setPlayhead(null);
   };
   const goto = (p: number, keepPlaying = false) => {
     const c = clk.current, to = Math.max(0, Math.min(stepsOf(), p));
+    c.selKey = ''; // (RC7 4-1: ⏮ · ⏭ always reach the other windows — also when it was there before)
     if (c.playing && keepPlaying) { c.pos = to; c.pos0 = to; c.t0 = performance.now(); c.v0 = c.v1; return; } // (10.1 #7: ⏮ while playing plays on from the first layer)
     if (c.playing) pause(false);
     c.pos = to;
@@ -215,9 +221,11 @@ export default function AnimWindow() {
     let best = -1, bd = Infinity;
     for (let s = 0; s < seq.n; s++) if (seq.bar[s] === bi) { const dd = layer == null ? (seq.k[s] === 0 ? 0 : 1) : Math.abs(d.bars[bi].layer[seq.k[s]] - layer); if (dd < bd) { bd = dd; best = s; } }
     if (best < 0) return;
-    clk.current.pos = unit === 'bar' ? 2 * Math.max(0, seq.barOf.indexOf(bi)) : best;
+    const to = unit === 'bar' ? 2 * Math.max(0, seq.barOf.indexOf(bi)) : best, c = clk.current;
     const i = Math.round(best);
-    clk.current.selKey = `${d.bars[seq.bar[i]].uid}|${d.bars[seq.bar[i]].layer[seq.k[i]]}`; // (not sent back as this window's own choice)
+    c.selKey = `${d.bars[seq.bar[i]].uid}|${d.bars[seq.bar[i]].layer[seq.k[i]]}`; // (not sent back as this window's own choice)
+    if (c.playing) { c.pos = to; c.pos0 = to; c.t0 = performance.now(); c.v0 = c.v1; return; } // (RC7 4-2: playing — it goes there and plays on)
+    c.pos = to;
     setState('paused');
   }
   const pending = useRef<{ uid: string; layer: number | null } | null>(null);
@@ -229,8 +237,8 @@ export default function AnimWindow() {
   }, [seq]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => subscribeSelection(() => {
     const sel = getSelection();
-    if (clk.current.playing || !sel.uid || (sel.from === WIN_ID && sel.n === mineN.current)) return;
-    goTo(sel.uid, sel.layer);
+    if (!sel.uid || (sel.from === WIN_ID && sel.n === mineN.current)) return;
+    goTo(sel.uid, sel.layer); // (playing too — RC7 4-2)
   }), [d, seq, unit]); // eslint-disable-line react-hooks/exhaustive-deps
   // the keys (3.1 · 5): Space ▶/⏸, ← → a layer, the zoom key + ← → a bar, Home · End, ↑ ↓ a speed step
   useEffect(() => {
@@ -395,8 +403,14 @@ export default function AnimWindow() {
           <button type="button" className={`btn sm${autoF ? ' on' : ''}`} data-testid="anim-factor-auto" onClick={() => setAutoF(true)}>자동</button></label>
       </div>
       <div className="row small" style={{ gap: 10, flexWrap: 'wrap', marginTop: 4 }} data-testid="anim-after">
-        잔상 {slider('bar 의 시작', nStart, setNStart, 10, 'anim-n-start')} {slider('같은 층', nSame, setNSame, 10, 'anim-n-same')} {slider('지나온 층', nTrail, setNTrail, 10, 'anim-n-trail')}
-        {slider('간격', gap, setGap, 50, 'anim-gap', 1)}
+        잔상 {slider('bar 의 시작', nStart, setNStart, 10, 'anim-n-start')} {slider('같은 층', nSame, setNSame, 10, 'anim-n-same')}
+        <label className="row small" style={{ gap: 4 }} title="지나온 시간만큼의 자취 — 층 수로는 속도 × 시간(10층보다 짧지 않음), 모서리마다 선 + 사각형 10개까지">자취
+          <input type="range" min={0} max={5} step={0.5} value={trailSec} data-testid="anim-trail-sec-range" onChange={(e) => setTrailSec(Number(e.target.value))} />
+          <input type="number" className="input sm" style={{ width: 52 }} min={0} max={5} step={0.5} value={trailSec} data-testid="anim-trail-sec"
+            onChange={(e) => setTrailSec(Math.max(0, Math.min(5, Number(e.target.value) || 0)))} />초
+          <span className="muted" data-testid="anim-trail-layers">≈ {trailSec <= 0 ? 0 : unit === 'bar'
+            ? `${Math.min(Math.round(seq.n / Math.max(1, nBars)), Math.max(10, Math.round(perBar * speed * speed * trailSec)))}층 (bar 안에서만)` // (the trail never crosses a bar's start)
+            : `${Math.max(10, Math.round(speed * trailSec))}층`}</span></label>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={join} data-testid="anim-join" onChange={(e) => setJoin(e.target.checked)} /> 잇는 선</label>
         <span className="muted" title="나이 1 · 2 · 3 … 10 의 투명도">({[1, 2, 3].map((n) => ageStyle(n).a.toFixed(2)).join(' · ')} …)</span>
       </div>
