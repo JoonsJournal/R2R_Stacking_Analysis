@@ -51,7 +51,7 @@ def _display() -> dict:
 
 
 def app_name() -> str:
-    return _display().get("app_name") or "BARo Anda"
+    return _display().get("app_name") or "Sherlock BARo ANDA"
 
 
 def app_tagline() -> str:

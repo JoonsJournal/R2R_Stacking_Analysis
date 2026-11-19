@@ -1,11 +1,11 @@
-// PLAN N1: the display name BARo Anda (app/display.json app_name) in the header and the browser tab.
+// PLAN N1 · RC7 0-5: the display name Sherlock BARo ANDA (app/display.json app_name) in the header and the browser tab.
 import { expect, test } from '@playwright/test';
 
-test('the header and the browser tab say BARo Anda', async ({ page }) => {
+test('the header and the browser tab say Sherlock BARo ANDA', async ({ page }) => {
   await page.goto('/equipment');
-  await expect(page.getByTestId('app-name')).toHaveText('BARo Anda');
+  await expect(page.getByTestId('app-name')).toHaveText('Sherlock BARo ANDA');
   await expect(page.getByTestId('app-name')).toHaveAttribute('title', '쌓는 즉시, 바로 안다.');
-  await expect(page).toHaveTitle('BARo Anda');
+  await expect(page).toHaveTitle('Sherlock BARo ANDA');
 });
 
 test('O9 바뀐 것: once per version on its own, again from the header', async ({ page }) => {

@@ -7,6 +7,7 @@ import { useSearchParams } from 'react-router-dom';
 import { LinkButtons } from '../../components/LinkButtons';
 import { backFromChartDetached, CHART_KINDS, CHART_TITLE, type ChartKind } from '../../lib/chartWindow';
 import { pickFromDetached, startFprunSync } from '../../lib/fprunWindow';
+import { appSettings } from '../../lib/appSettings';
 import { useUI } from '../../store';
 import LayerHeatmaps from './LayerHeatmaps';
 import { QualityChainTab } from './QualityChain';
@@ -26,7 +27,7 @@ export default function ChartDetached() {
   useEffect(() => {  // the first context from the address, then ③'s
     if (!useUI.getState().fprunCtx) useUI.getState().set({ fprunCtx: { eq: sp.get('eq') ?? '', product: sp.get('product'), rolls: (sp.get('rolls') ?? '').split(',').filter(Boolean),
       sel: sp.get('sel'), dataset: sp.get('dataset') } });
-    document.title = `BARo Anda — ${CHART_TITLE[kind]} · ${sp.get('eq') ?? ''}`;
+    document.title = `${appSettings().app_name || 'Sherlock BARo ANDA'} — ${CHART_TITLE[kind]}${sp.get('eq') ? ` · ${sp.get('eq')}` : ''}`;
     return startFprunSync('detached', () => pinned.current, kind);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ctx?.eq || !ctx.product) return <div className="empty">③ 롤 보기에서 {CHART_TITLE[kind]} 을 [별도 창] 으로 여세요</div>;

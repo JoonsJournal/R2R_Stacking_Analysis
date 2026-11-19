@@ -145,7 +145,7 @@ def app_settings():
             "datum_n": pipeline.DATUM_N, "t_min": float(lab["t_min"]), "t_weak": float(lab["t_weak"]),
             "labels": {k: v for k, v in lab.items() if not k.startswith("_")},
             "metrics": disp["metrics"], "layers": disp["layers"], "names": names.table(),
-            "app_name": disp.get("app_name", "BARo Anda"), "app_tagline": disp.get("app_tagline", ""),
+            "app_name": disp.get("app_name", "Sherlock BARo ANDA"), "app_tagline": disp.get("app_tagline", ""),
             "interaction": {k: v for k, v in disp.get("interaction", {}).items() if not k.startswith("_")}}
 
 

@@ -79,7 +79,7 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand" data-testid="app-name" title={appSettings().app_tagline || undefined}>{appSettings().app_name || 'BARo Anda'}</div>
+        <div className="brand" data-testid="app-name" title={appSettings().app_tagline || undefined}>{appSettings().app_name || 'Sherlock BARo ANDA'}</div>
         <div className="crumbs">{crumbs}</div>
         {right}
         <ChangelogButton />

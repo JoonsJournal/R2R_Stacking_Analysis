@@ -9,6 +9,7 @@ import { LinkButtons } from '../../components/LinkButtons';
 import { RollFpRun } from './RollFpRun';
 import { DiagDrawer } from './DiagPanel';
 import { useRememberWindow } from '../../lib/windowLayout';
+import { appSettings } from '../../lib/appSettings';
 
 export default function FprunDetached() {
   useRememberWindow(); // RC6 7-4 창 배치
@@ -20,7 +21,7 @@ export default function FprunDetached() {
   useEffect(() => {  // the first context from the address, then ③'s
     if (!useUI.getState().fprunCtx) useUI.getState().set({ fprunCtx: { eq: sp.get('eq') ?? '', product: sp.get('product'), rolls: (sp.get('rolls') ?? '').split(',').filter(Boolean),
       sel: sp.get('sel'), dataset: sp.get('dataset') } });
-    document.title = 'FP 연속 차트';
+    document.title = `${appSettings().app_name || 'Sherlock BARo ANDA'} — FP 연속 차트`;
     return startFprunSync('detached', () => pinned.current);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ctx?.eq) return <div className="empty">③ 롤 보기에서 FP 연속 차트를 [별도 창] 으로 여세요</div>;

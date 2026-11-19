@@ -11,6 +11,7 @@ import { backFromDetached, startFpSync } from '../../lib/fpWindows';
 import { useUI } from '../../store';
 import { FpWindow } from './FpWindow';
 import { useRememberWindow } from '../../lib/windowLayout';
+import { appSettings } from '../../lib/appSettings';
 
 export default function FpDetached() {
   useRememberWindow(); // RC6 7-4 창 배치
@@ -19,7 +20,7 @@ export default function FpDetached() {
   useEffect(() => {
     const cams = (sp.get('cams') ?? '').split(',').filter((c) => /^FP\d+$/.test(c));
     useUI.getState().set({ fpBar: sp.get('uid'), fpOpen: cams.map((cam, i) => ({ cam, pin: null, z: i + 1 })) });
-    document.title = 'FP 차트 (별도 창)';
+    document.title = `${appSettings().app_name || 'Sherlock BARo ANDA'} — FP 차트 (별도 창)`;
     return startFpSync('detached');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [size, setSize] = useState(() => [window.innerWidth, window.innerHeight]);

@@ -1,6 +1,6 @@
-# BARo Anda (바로 안다) — R2R_Stacking_Analysis
+# Sherlock BARo ANDA (바로 안다) — R2R_Stacking_Analysis
 
-> 표시 이름 **BARo Anda** — **B**ar **A**lignment & **R**egistration **o**bserver · **An**alysis & **D**iagnosis **A**ssistant. 쌓는 즉시, 바로 안다. (저장소·묶음 파일·폴더 이름은 `R2R_Stacking_Analysis` 그대로)
+> 표시 이름 **Sherlock BARo ANDA** — **B**ar **A**lignment & **R**egistration **o**bserver · **An**alysis & **D**iagnosis **A**ssistant. 쌓는 즉시, 바로 안다. (저장소·묶음 파일·폴더 이름은 `R2R_Stacking_Analysis` 그대로)
 
 R2R MLCC 적층 설비의 피듀셜 마크 4점 좌표(카메라별 상대좌표, 9컬럼 CSV)로 bar 의 3D 형상을 **변위 기반**으로 재구성·정량화하는 Web 분석 시스템 — Phase 1 MVP.
 설계: [`docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md`](docs/R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md) · 데이터·로드 규칙: [`docs/D1_data_schema.md`](docs/D1_data_schema.md) · 지수 정의: [`docs/D2_shape_index_spec.md`](docs/D2_shape_index_spec.md)
@@ -88,7 +88,7 @@ make inspect FILES="a.zip b.csv"   # 파일 점검 (읽기 전용)
    - **R2R: 파일 점검(inspect)**: 경로를 물으면 zip·csv·폴더 경로를 붙여 넣는다. 요약만 출력한다(1단계).
 6. 첫 실행은 `uv sync` 가 패키지를 받느라 1~2분 걸린다. 터미널에 아래가 나오면 **화면 주소**를 브라우저로 연다. 종료는 터미널에서 `Ctrl+C` 한 번(화면·API 함께 종료).
    ```
-   BARo Anda — 쌓는 즉시, 바로 안다.
+   Sherlock BARo ANDA — 쌓는 즉시, 바로 안다.
      화면: http://127.0.0.1:8010 (사용자는 이 주소로 접속)
      API: http://127.0.0.1:8011 (내부)
      (프로세스: 감독 … · API … · 화면 …)
