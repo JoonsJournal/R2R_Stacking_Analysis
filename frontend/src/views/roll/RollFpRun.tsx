@@ -412,7 +412,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       const bi = barOf(point.col), b = d.bars[bi], nb = d.bars[bi + dir];
       if (!b || !nb) return;
       const col = Math.min(nb.i1 - 1, nb.i0 + (point.col - b.i0));
-      setPoint({ cam: point.cam, col: snap(col) });
+      choose(snap(col), point.cam); // (RC7 묶음 7 B29: as a click — the parity's layer of a thinned column, every window follows)
       const k = axis?.index.get(nb.uid);
       if (zoom && k != null && !(k + 1 > zoom[0] && k < zoom[1])) step(dir);
       return;
@@ -420,7 +420,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     // a layer (the next of the same parity in 홀수층 / 짝수층); a thinned chart shows a column of several layers — one column
     const by = d.step > 1 ? d.step : ui.parity === 'all' ? 1 : 2;
     const col = Math.max(0, Math.min(d.x - 1, point.col + dir * by));
-    setPoint({ cam: point.cam, col: snap(col) });
+    choose(snap(col), point.cam);
   };
   // RC7 묶음 7 B11: 홀수층 / 짝수층 with a thinned column (several layers a column) — the column's layer of that parity
   // (snap only moves whole columns at one layer a column)

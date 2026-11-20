@@ -241,3 +241,31 @@ test('S-B6 · B28: a roll split by hand renames the rolls after it — the chose
     if (ds) for (const u of await overrides()) if (!had.has(u)) await page.request.post(`/api/datasets/${ds}/rolls`, { data: { undo: u } });
   }
 });
+
+test('T-4g · B29: ← → and ⌘ + → move the chosen point as a click does — the parity\'s layer of a thinned column, the separate window follows', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const pointOf = async (p: import('@playwright/test').Page) => (/(Bar\d+)[^\d]*(\d+)층/.exec(await p.getByTestId('fprun-point').innerText().catch(() => '')) ?? []).slice(1).join(':');
+  await page.setViewportSize({ width: 600, height: 900 }); // (thinned: two layers a column)
+  await page.goto('/roll/E2E?tab=fprun');
+  await expect(page.getByTestId('fprun')).toHaveAttribute('data-step', '2', { timeout: 30000 });
+  const w = await context.newPage();
+  await w.goto('/roll-fp?eq=E2E');
+  await expect(w.locator('[data-testid="fprun-marks"]').first()).toBeVisible({ timeout: 30000 });
+  await page.bringToFront();
+  const cv = page.locator('[data-testid="fprun-marks"]').first();
+  for (const [btn, odd] of [['홀수층', 1], ['짝수층', 0]] as const) {
+    await page.getByTestId('fprun').getByRole('button', { name: btn, exact: true }).click();
+    await cv.scrollIntoViewIfNeeded();
+    const b = (await cv.boundingBox())!;
+    await page.mouse.click(b.x + b.width * 0.3, b.y + b.height / 2);
+    for (const k of ['ArrowRight', 'ArrowRight', 'ArrowLeft', `${process.platform === 'darwin' ? 'Meta' : 'Control'}+ArrowRight`, 'ArrowRight']) {
+      const before = await pointOf(page);
+      await page.mouse.move(b.x + b.width * 0.5, b.y + b.height / 2);
+      await page.keyboard.press(k);
+      await expect.poll(() => pointOf(page), { timeout: 5000 }).not.toBe(before);
+      const now = await pointOf(page);
+      expect(+now.split(':')[1] % 2, `${btn} ${k} → ${now}`).toBe(odd); // (before: the column's own layer — the other parity)
+      await expect.poll(() => pointOf(w), { timeout: 5000 }).toBe(now); // (before: the separate window stayed at the click)
+    }
+  }
+});
