@@ -4,7 +4,7 @@
 // ⑤ the factor table, the ones ruled out folded ⑥ the data that would split them, [요청서 복사] ⑦ how far to trust it.
 // A candidate or evidence line stresses its bars in every window (rtFocus). Names from the dictionary (hyp_*).
 import { useState } from 'react';
-import type { DiagCand, Diagnosis } from '../../api';
+import { type DiagCand, type Diagnosis, useJob } from '../../api';
 import { LoadState } from '../../components/LoadState';
 import { L, Lko } from '../../lib/labels';
 import { useDiagnosis } from '../../lib/rollTrend';
@@ -15,7 +15,8 @@ const SIDE_KEY: Record<string, string> = { roll: 'side_roll', equip: 'side_equip
 export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: Diagnosis | null; err?: string | null; onRetry?: () => void;
   onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void }) {
   const [copied, setCopied] = useState(false);
-  if (!diag) return <aside className="diag-panel" data-testid="diag-panel"><LoadState err={err} onRetry={onRetry} compact label="진단을 계산하는 중… (롤마다 처음 한 번 1 ~ 3초)" /></aside>;
+  const job = useJob('diagnosis'); // (RC8 묶음 C: the server job's stages)
+  if (!diag) return <aside className="diag-panel" data-testid="diag-panel"><LoadState err={err} onRetry={onRetry} compact label="진단을 계산하는 중…" job={job} /></aside>;
   const one = diag.level <= 1;
   const sides = (['roll', 'equip', 'camera'] as const).filter((s) => diag.sides[s]);
   const shown = (c: DiagCand) => c.strength === '강함' || c.strength === '보통';

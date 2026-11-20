@@ -11,6 +11,7 @@ import { Lko, Ltip } from '../lib/labels';
 import { useHeldTool } from '../lib/useChartNav';
 import { useUI } from '../store';
 import { downloadUrl } from '../lib/download';
+import type { JobSnap } from '../api';
 
 export type ValueKind = 'raw' | 'actual' | 'rel';
 export type Place = 'dock' | 'float' | 'detach';
@@ -160,24 +161,59 @@ export function MarkChoice() {
 }
 
 /** RC7 1-1: the xlsx is made on the server — after 1 s "만드는 중 (n초)", after 3 s [취소] (ends at once); a failure is a notice. */
+/** RC8 묶음 C (회사 B14): the two long files (the quality report, the run chart's values) are server jobs — the stage, n of
+ *  total and the time left on the button, a cancel that stops the server, then the file. Other xlsx: fetched as before. */
+function jobFor(url: string): { start: string; base: string; ds: string | null } | null {
+  try {
+    const u = new URL(url, window.location.origin), base = u.pathname.replace(/\/(reports\/quality|equipments\/[^/]+\/fp-run)\.xlsx$/, '');
+    if (base === u.pathname) return null;
+    const m = /\/equipments\/([^/]+)\/fp-run\.xlsx$/.exec(u.pathname);
+    if (m) u.searchParams.set('eq', decodeURIComponent(m[1]));
+    return { start: `${base}/jobs/xlsx/${m ? 'fp-run' : 'quality'}?${u.searchParams}`, base, ds: u.searchParams.get('dataset') };
+  } catch { return null; }
+}
+
 export function XlsxButton({ name, url, label = 'xlsx', file, testid, title = '값 (xlsx)', style }: {
   name: string; url: string; label?: string; file?: string; testid?: string; title?: string; style?: CSSProperties; // (RC7 묶음 7: ② 품질 보고서 too)
 }) {
   const [t0, setT0] = useState<number | null>(null);
   const [, tick] = useState(0);
+  const [snap, setSnap] = useState<JobSnap | null>(null);
   const ctl = useRef<AbortController | null>(null);
+  const jobId = useRef<string | null>(null);
   useEffect(() => { if (t0 == null) return undefined; const id = setInterval(() => tick((x) => x + 1), 500); return () => clearInterval(id); }, [t0]);
   useEffect(() => () => ctl.current?.abort(), []);
   const s = t0 == null ? 0 : (Date.now() - t0) / 1000;
+  const jf = jobFor(url);
+  const q = (path: string) => `${jf?.base}${path}${jf?.ds ? `?dataset=${encodeURIComponent(jf.ds)}` : ''}`;
   const go = () => {
     if (ctl.current) return;
     countUse(`${name}.btn.xlsx`);
     const c = new AbortController(); ctl.current = c; setT0(Date.now());
-    void downloadUrl(url, file ?? `${name}.xlsx`, c.signal).finally(() => { ctl.current = null; setT0(null); });
+    const done = () => { ctl.current = null; jobId.current = null; setT0(null); setSnap(null); };
+    if (!jf) { void downloadUrl(url, file ?? `${name}.xlsx`, c.signal).finally(done); return; }
+    void (async () => {
+      let st = await (await fetch(jf.start, { method: 'POST', signal: c.signal })).json() as JobSnap;
+      jobId.current = st.job_id; setSnap(st);
+      while (st.status === 'running' && st.job_id && !c.signal.aborted) {
+        await new Promise((r) => setTimeout(r, 400));
+        st = await (await fetch(q(`/jobs/${st.job_id}`), { signal: c.signal })).json() as JobSnap;
+        setSnap(st);
+      }
+      if (st.status === 'done' && st.job_id) await downloadUrl(q(`/jobs/${st.job_id}/file`), file ?? `${name}.xlsx`, c.signal);
+      else if (st.status === 'failed') useUI.getState().notify(`파일을 만들지 못했습니다: ${st.error ?? ''}`);
+    })().catch(() => { /* cancelled · gone: said by the button going back */ }).finally(done);
   };
+  const cancel = () => {
+    if (jobId.current && jf) void fetch(q(`/jobs/${jobId.current}/cancel`), { method: 'POST' }).catch(() => {});
+    ctl.current?.abort();
+  };
+  const cur = snap?.stages?.find((x) => x.state === 'running');
+  const left = snap?.eta_s != null ? ` · 남은 약 ${Math.max(1, Math.round(snap.eta_s))}초` : '';
   return <>
-    <button type="button" className="btn sm" style={style} data-testid={testid ?? `${name}-xlsx`} data-href={url} title={title} disabled={t0 != null} onClick={go}>
-      {t0 != null && s >= 1 ? `${label} 만드는 중 (${Math.floor(s)}초)` : label}</button>
-    {t0 != null && s >= 3 && <button type="button" className="btn sm" data-testid={`${testid ?? `${name}-xlsx`}-cancel`} onClick={() => ctl.current?.abort()}>취소</button>}
+    <button type="button" className="btn sm" style={style} data-testid={testid ?? `${name}-xlsx`} data-href={url} title={title} disabled={t0 != null} onClick={go}
+      data-job-stage={snap?.stage ?? ''}>
+      {t0 != null && s >= 1 ? (cur ? `${label} — ${cur.label}${cur.total ? ` ${cur.n ?? 0}/${cur.total}` : ''} (${Math.floor(s)}초${left})` : `${label} 만드는 중 (${Math.floor(s)}초)`) : label}</button>
+    {t0 != null && s >= 3 && <button type="button" className="btn sm" data-testid={`${testid ?? `${name}-xlsx`}-cancel`} onClick={cancel}>취소</button>}
   </>;
 }

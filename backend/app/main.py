@@ -822,11 +822,22 @@ def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "a
     (their moving average counted in that parity's layers, as on the screen). RC6 3: x0-x1 = a span's columns only
     ("xlsx 로 내보내기 (이 구간)")."""
     from fastapi.responses import Response
-
-    from . import xlsx
     if parity not in ("all", "odd", "even"):
         raise HTTPException(422, "parity must be all, odd or even")
+    return Response(_fp_run_xlsx(eq, rolls, product, value, ng, layers, ma, parity, x0, x1), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="FP_run_{eq}.xlsx"'})
+
+
+def _fp_run_xlsx(eq: str, rolls: str, product: str | None, value: str, ng: bool, layers: str | None, ma: int, parity: str,
+                 x0: int | None, x1: int | None, job=None) -> bytes:
+    """The run chart's xlsx body (RC8 묶음 C: also as a server job — read, rows, write)."""
+    from . import xlsx
+    if job is not None:
+        job.enter("read", 1)
     r = fp_run(eq, rolls, product, value, ng, layers, ma, 10**9, ma_by="layers" if parity == "all" else "parity")
+    if job is not None:
+        job.step(1)
+        job.enter("rows", 1)
     cams = sorted({s["cam"] for s in r["series"]}, key=[s["cam"] for s in r["series"]].index)
     by = {(s["cam"], s["axis"]): s for s in r["series"]}
     lo = r["layer_of"]
@@ -844,8 +855,13 @@ def fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "a
             sx, sy = by.get((cam, "x")), by.get((cam, "y"))
             rows.append([b["roll_id"], b["label"], lo["layer"][i], "홀" if lo["odd"][i] else "짝", "NG" if b["ng"] else "", cam,
                          sx["v"][i] if sx else None, sy["v"][i] if sy else None, sx["ma"][i] if sx else None, sy["ma"][i] if sy else None])
-    return Response(xlsx.write(head, rows, "FP"), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="FP_run_{eq}.xlsx"'})
+    if job is not None:
+        job.step(1)
+        job.enter("write", 1)
+    body = xlsx.write(head, rows, "FP")
+    if job is not None:
+        job.step(1)
+    return body
 
 
 @data.get("/equipments/{eq}/datum-trend")
@@ -1061,14 +1077,23 @@ def roll_diagnosis(request: Request, eq: str, rolls: str, product: str | None = 
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
 
+    out = _diag(eq, prod, rl, ex)
+    got = {"D7": any(rec.history(eq, rl).values()), "D8": bool(rec.records(eq)), "D14": rec.roll_dims(eq, rl) is not None}  # (검토 R6-2: "받음 — 결과에 반영")
+    out = {**out, "requests": [{**r, "received": bool(got.get(r["id"]))} for r in out.get("requests", [])]}
+    return _json_response({"equip_id": eq, "product": prod, "rolls": rl, **out}, head)
+
+
+def _diag(eq: str, prod: str, rl: list[str], ex: frozenset) -> dict:
+    """The diagnosis of these rolls (kept per condition) — the endpoint and the server job (RC8 묶음 C)."""
+    from .causeanalysis import records as rec
+    from .rolltrend import diagnose, heavy
+    from .rolltrend.settings import digest, settings
+
     def make() -> dict:
         an = [_rt_one(eq, prod, r, ex, None) for r in rl]
         d = diagnose.diagnose(eq, prod, an, [heavy.features(eq, prod, r) for r in rl], settings())
         return diagnose.with_cause(d, _cause(eq, rl, ex), [a for a in an if a.get("enough")])
-    out = store.memo(("roll-diagnosis", eq, prod, tuple(rl), ex, store.key, digest(), rec.digest()), make)
-    got = {"D7": any(rec.history(eq, rl).values()), "D8": bool(rec.records(eq)), "D14": rec.roll_dims(eq, rl) is not None}  # (검토 R6-2: "받음 — 결과에 반영")
-    out = {**out, "requests": [{**r, "received": bool(got.get(r["id"]))} for r in out.get("requests", [])]}
-    return _json_response({"equip_id": eq, "product": prod, "rolls": rl, **out}, head)
+    return store.memo(("roll-diagnosis", eq, prod, tuple(rl), ex, store.key, digest(), rec.digest()), make)
 
 
 def _cause_cfg(eq: str, rl: list[str]) -> tuple[dict, dict | None]:
@@ -1210,6 +1235,143 @@ def rolltrend_summary():
     """RC6 [롤 경향 조정 요약] (design 12.1): aggregates only — no name, no measured value — over the rolls made so far."""
     from .rolltrend import summary
     return summary.summary()
+
+
+# ---- RC8 묶음 C (RC8_REVIEW 1.5 · E1 ~ E4): the long calculations as server jobs -----------------------------------------
+_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+_PREP = {"rolltrend": "롤 경향", "diagnosis": "진단", "cause": "원인 분석"}
+
+
+def _job_ctx():
+    """The request's dataset for the job's thread."""
+    view = store.view
+    return lambda: store.select(view) if view is not None else None
+
+
+@data.post("/jobs/prepare")
+def job_prepare(what: str, eq: str, rolls: str, product: str | None = None, exclude: str = ""):
+    """The heavy step of the chosen rolls (roll by roll — the slow part of the roll trend, the diagnosis and ⑤) and then the
+    answer itself, kept in the memos the GET endpoints read: the screen asks this, watches the stages, and reads the
+    answer at once afterwards. The same question again finds this job (a screen left and come back to — 회사 A2)."""
+    from . import compjobs
+    from .rolltrend import heavy
+    from .rolltrend.settings import digest
+    if what not in _PREP:
+        raise HTTPException(422, f"what must be one of {list(_PREP)}")
+    rl = _roll_list(rolls)
+    if not rl:
+        raise HTTPException(422, "rolls= is required")
+    ex = frozenset(x for x in exclude.split(",") if x)
+    prod = _product(eq, product)
+    key = f"prepare|{what}|{store.key}|{digest()}|{eq}|{prod}|{','.join(rl)}|{','.join(sorted(ex))}"
+    bf = store.frame(eq, None)
+    prod_of = {str(r): str(p) for r, p in bf[["roll_id", "product"]].drop_duplicates().itertuples(index=False)} if bf is not None and len(bf) else {}
+    if all(heavy.stored(eq, (prod_of.get(r) or prod) if what == "cause" else prod, r) for r in rl):  # (made before: no job — the answer is
+        return {"job_id": None, "kind": "prepare", "status": "done", "ready": True}  # a light step, read at once: a tab switch stays at once)
+
+    def work(job) -> None:
+        job.enter("heavy", len(rl))
+        for i, r in enumerate(rl):
+            job.check()
+            job.note = r
+            heavy.features(eq, (prod_of.get(r) or prod) if what == "cause" else prod, r)
+            job.step(i + 1, r)
+        job.enter("final", 1)
+        job.check()
+        if what == "rolltrend":
+            for r in rl:
+                _rt_one(eq, prod, r, ex, None)
+        elif what == "diagnosis":
+            _diag(eq, prod, rl, ex)
+        else:
+            _cause(eq, rl, ex)
+        job.step(1)
+    return compjobs.start("prepare", key, [("heavy", "롤마다 큰 계산"), ("final", f"{_PREP[what]} 계산")], work, _job_ctx(), [0.9, 0.1]).snapshot()
+
+
+@data.post("/jobs/more")
+def job_more(n: int = 100):
+    """[더 계산] as one job (회사 A2 · A3): the rolls left made once, then roll by roll; one at a time per dataset."""
+    from . import compjobs
+    from .rolltrend import summary
+    if not 1 <= n <= 2000:
+        raise HTTPException(422, "n must be 1…2000")
+    key = f"more|{store.key}"
+    return compjobs.start("more", key, [("list", "남은 롤 찾기"), ("rolls", "롤마다 큰 계산")], lambda job: summary.make_more_job(job, n), _job_ctx(), [0.01, 0.99]).snapshot()
+
+
+@data.post("/jobs/xlsx/quality")
+def job_quality_xlsx(eqs: str | None = None):
+    """The quality report (PLAN O5) as a job: the grades, equipment by equipment, the file."""
+    from datetime import datetime
+
+    from . import compjobs, report
+    keep = [e for e in (eqs or "").split(",") if e] or None
+    stamp = datetime.now().strftime("%Y%m%d_%H%M")
+
+    def work(job) -> None:
+        job.enter("grades", 1)
+
+        def on_step(i: int, n: int, eq: str) -> None:
+            if job.stage != "eqs":
+                job.enter("eqs", n)
+            job.step(i, eq)
+        body = report.workbook(keep, on_step, lambda: job.enter("write", 1))
+        job.step(1)
+        job.file = (body, _XLSX, f"quality_report_{stamp}.xlsx")
+    key = f"xlsx-quality|{store.key}|{eqs or ''}"
+    return compjobs.start("xlsx", key, [("grades", "등급 모으기"), ("eqs", "설비마다 정리"), ("write", "파일 쓰기")], work, _job_ctx(), [0.3, 0.55, 0.15]).snapshot()
+
+
+@data.post("/jobs/xlsx/fp-run")
+def job_fp_run_xlsx(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True, layers: str | None = None,
+                    ma: int = 31, parity: str = "all", x0: int | None = None, x1: int | None = None):
+    """The run chart's xlsx (PLAN R13) as a job: read, rows, write."""
+    from . import compjobs
+    if parity not in ("all", "odd", "even"):
+        raise HTTPException(422, "parity must be all, odd or even")
+
+    def work(job) -> None:
+        job.file = (_fp_run_xlsx(eq, rolls, product, value, ng, layers, ma, parity, x0, x1, job=job), _XLSX, f"FP_run_{eq}.xlsx")
+    key = f"xlsx-fprun|{store.key}|{eq}|{rolls}|{product}|{value}|{ng}|{layers}|{ma}|{parity}|{x0}|{x1}"
+    return compjobs.start("xlsx", key, [("read", "값 읽기"), ("rows", "줄 만들기"), ("write", "파일 쓰기")], work, _job_ctx(), [0.25, 0.35, 0.4]).snapshot()
+
+
+@data.get("/jobs/{job_id}")
+def job_status(job_id: str):
+    from . import compjobs
+    j = compjobs.get(job_id)
+    if j is None:
+        raise HTTPException(404, "그 작업이 없습니다 — 서버가 다시 시작되었거나 오래되어 정리됨")
+    return j.snapshot()
+
+
+@data.post("/jobs/{job_id}/cancel")
+def job_cancel(job_id: str):
+    """Stops the job on the server at its next step (between rolls · equipments)."""
+    from . import compjobs
+    j = compjobs.cancel(job_id)
+    if j is None:
+        raise HTTPException(404, "그 작업이 없습니다")
+    return j.snapshot()
+
+
+@data.get("/jobs/{job_id}/file")
+def job_file(job_id: str):
+    from . import compjobs
+    j = compjobs.get(job_id)
+    if j is None or j.file is None:
+        raise HTTPException(404, "파일이 없습니다 — 작업이 아직 끝나지 않았거나 정리됨")
+    body, media, name = j.file
+    from urllib.parse import quote
+    return Response(body, media_type=media, headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
+
+
+@data.get("/jobs")
+def jobs_running(kind: str | None = None):
+    """The jobs running now (a screen come back to finds its [더 계산])."""
+    from . import compjobs
+    return [j.snapshot() for j in compjobs.running(kind)]
 
 
 @data.post("/ops/rolltrend-summary/more")

@@ -1,4 +1,5 @@
 // Typed client for backend/app (JSON). GET responses are memoised per URL until the dataset changes.
+import { useSyncExternalStore } from 'react';
 import type { AppSettings } from './lib/appSettings';
 
 export type Features = Record<string, number | string | boolean | null>;
@@ -610,7 +611,7 @@ export function setApiDataset(id: string | null) { dataset = id; }
 /** The viewer's dataset for components under the dataset gate (they remount when it changes, so a
  *  plain read is current — unlike the store, which the gate updates after its children mounted). */
 export const useDatasetId = (): string | null => dataset;
-const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports', '/settings/floors', '/ops/rolltrend'];
+const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports', '/settings/floors', '/ops/rolltrend', '/jobs']; // (RC8 묶음 C: the server jobs work on the viewer's dataset)
 
 function withDataset(path: string): string {
   if (!dataset || !DATASET_PATHS.some((p) => path.startsWith(p)) || /[?&]dataset=/.test(path)) return path;
@@ -712,11 +713,49 @@ export function get<T>(path: string): Promise<T> {
   });
 }
 
-/** [취소] of a long wait: abort every screen request still running (each shows "취소됨" and [다시 시도]). */
+/** [취소] of a long wait: abort every screen request still running (each shows "취소됨" and [다시 시도]) and stop the
+ *  server jobs this window watches (RC8 묶음 C: on the server too — E4). */
 export function cancelAll() {
   for (const [url, f] of cache) {
     if (!f.settled) { f.ctl.abort(); cache.delete(url); }
   }
+  for (const s of jobs.values()) if (s?.job_id && s.status === 'running') void send('POST', withDataset(`/jobs/${s.job_id}/cancel`)).catch(() => {});
+}
+
+// ---- RC8 묶음 C (RC8_REVIEW 1.5 · E1 ~ E4): the long calculations as server jobs -----------------------------------------
+export interface JobStage { key: string; label: string; state: 'done' | 'running' | 'waiting'; n: number | null; total: number | null; s: number }
+export interface JobSnap {
+  job_id: string | null; kind: string; status: 'running' | 'done' | 'failed' | 'cancelled'; stage?: string; stages?: JobStage[];
+  n?: number; total?: number; note?: string; fraction?: number; elapsed_s?: number; eta_s?: number | null; error?: string | null;
+  has_file?: boolean; ready?: boolean; result?: { made: number; failed: number } | null;
+}
+const jobs = new Map<string, JobSnap | null>();
+const jobSubs = new Set<() => void>();
+const setJob = (key: string, s: JobSnap | null) => { jobs.set(key, s); jobSubs.forEach((f) => f()); };
+/** React: the job watched under `key` (null when none runs) — LoadState shows its stages. */
+export function useJob(key: string | null): JobSnap | null {
+  return useSyncExternalStore((f) => { jobSubs.add(f); return () => { jobSubs.delete(f); }; }, () => (key ? jobs.get(key) ?? null : null));
+}
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Watch a started job until it ends (the screen may have gone: the job runs on, a screen come back to watches it again). */
+export async function watchJob(key: string, first: JobSnap): Promise<JobSnap> {
+  let s = first, wait = 150;
+  setJob(key, s.status === 'running' ? s : null);
+  while (s.status === 'running' && s.job_id) {
+    await pause(wait); wait = Math.min(600, wait * 2);
+    s = await get0<JobSnap>(withDataset(`/jobs/${s.job_id}`));
+    setJob(key, s.status === 'running' ? s : null);
+  }
+  if (s.status === 'cancelled') throw new ApiError('cancelled', `/jobs/${s.job_id}`, '', null);
+  if (s.status === 'failed') throw new ApiError(500, `/jobs/${s.job_id}`, s.error ?? '', null);
+  return s;
+}
+async function get0<T>(path: string): Promise<T> { const r = await request('GET', path, {}, null); return readJson<T>(r, path); }
+/** The heavy step of the rolls as a server job (what: the answer's kind), then the answer itself (read). */
+function viaJob<T>(what: 'rolltrend' | 'diagnosis' | 'cause', eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }, read: () => Promise<T>): Promise<T> {
+  const key = what; // (one of each kind is watched in a window — the panel that waits for it shows it)
+  return send<JobSnap>('POST', withDataset(`/jobs/prepare${q({ what, eq, product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`))
+    .then((s) => (s.ready ? s : watchJob(key, s))).then(read);
 }
 
 let datasetsFlight: Promise<DatasetInfo[]> | null = null;
@@ -794,7 +833,7 @@ export const api = {
   datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   cause: (eq: string, p: { rolls: string[]; exclude?: string[] }) =>
-    get<Cause>(`/equipments/${encodeURIComponent(eq)}/cause${q({ rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`),
+    viaJob('cause', eq, p, () => get<Cause>(`/equipments/${encodeURIComponent(eq)}/cause${q({ rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`)),
   rollHistory: (eq: string, rolls: string[]) => get<{ equip_id: string; history: Record<string, RollHistory> }>(`/equipments/${encodeURIComponent(eq)}/roll-history${q({ rolls: rolls.join(',') })}`),
   rollHistorySet: (eq: string, roll: string, row: RollHistory) => send<{ roll: string; row: RollHistory }>('PUT', withDataset(`/equipments/${encodeURIComponent(eq)}/roll-history/${encodeURIComponent(roll)}`), row),
   equipRecords: (eq: string) => get<{ equip_id: string; records: EquipRecord[] }>(`/equipments/${encodeURIComponent(eq)}/equip-records${q({})}`),
@@ -811,11 +850,11 @@ export const api = {
       .then((r) => { cache.delete(withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`)); return r; }),
   fpLayers: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<FpLayers>(`/equipments/${encodeURIComponent(eq)}/fp-layers${q({ product: p.product, rolls: p.rolls.join(',') })}`),
-  rollDiagnosis: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }) =>
-    get<Diagnosis>(`/equipments/${encodeURIComponent(eq)}/roll-diagnosis${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`),
+  rollDiagnosis: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }) => viaJob('diagnosis', eq, p, () =>
+    get<Diagnosis>(`/equipments/${encodeURIComponent(eq)}/roll-diagnosis${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`)),
   /** RC6 롤 경향 분석기 (D16): per roll the analysis and the tab's series; exclude = bar uids left out, part = "from-to" */
-  rollTrend: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[]; part?: [number, number] | null }) =>
-    get<RollTrend>(`/equipments/${encodeURIComponent(eq)}/roll-trend${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(','), part: p.part ? `${p.part[0]}-${p.part[1]}` : null })}`),
+  rollTrend: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[]; part?: [number, number] | null }) => viaJob('rolltrend', eq, p, () =>
+    get<RollTrend>(`/equipments/${encodeURIComponent(eq)}/roll-trend${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(','), part: p.part ? `${p.part[0]}-${p.part[1]}` : null })}`)),
   datumMap: (eq: string, p: { product?: string | null; rolls: string[]; a: number; b: number }) =>
     get<DatumMap>(`/equipments/${encodeURIComponent(eq)}/datum-map${q({ product: p.product, rolls: p.rolls.join(','), a: p.a, b: p.b })}`),
   chain: (uid: string, p: { of: string; layer?: number | null; metric?: string | null; k0?: number | null; k1?: number | null; index?: string | null }) =>
@@ -871,6 +910,11 @@ export const api = {
   rolltrendSummary: () => get<RolltrendSummary>(`/ops/rolltrend-summary${q({})}`),
   /** RC7 1-4: one call makes up to n rolls; the dataset is named (a POST went without it: 422) and a roll that
    *  takes more than two minutes counts as a time-out. */
+  /** RC8 묶음 C: [더 계산] as one server job; the jobs running now; a job's state; its cancel. */
+  jobMore: (n: number) => send<JobSnap>('POST', withDataset(`/jobs/more${q({ n })}`)),
+  jobsRunning: (kind: string) => get0<JobSnap[]>(withDataset(`/jobs${q({ kind })}`)),
+  jobStatus: (id: string) => get0<JobSnap>(withDataset(`/jobs/${id}`)),
+  jobCancel: (id: string) => send<JobSnap>('POST', withDataset(`/jobs/${id}/cancel`)),
   rolltrendMore: (n: number, signal?: AbortSignal) =>
     request('POST', withDataset(`/ops/rolltrend-summary/more?max_new=${n}`), { signal }, 120_000)
       .then((r) => r.json() as Promise<{ made: number; failed: number; left: number }>),

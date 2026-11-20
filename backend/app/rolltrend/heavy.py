@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import time
 
 import numpy as np
@@ -129,15 +130,38 @@ def stored(eq: str, product: str, roll: str) -> bool:
     return p is not None and p.exists()
 
 
+_making: dict[str, threading.Lock] = {}
+_making_lock = threading.Lock()
+
+
 def features(eq: str, product: str, roll: str, must_keep: bool = False) -> dict:
     """The roll's heavy features — read from <dataset>/rolltrend/ when made for this dataset state and these settings,
-    else made and kept. must_keep: a failed save raises (the tuning summary counts kept rolls only — RC7 1-4)."""
+    else made and kept. must_keep: a failed save raises (the tuning summary counts kept rolls only — RC7 1-4).
+    RC8 묶음 C: one roll is made by one thread at a time — ⑤ asks for the roll trend and the cause of the same rolls at
+    once (two server jobs): the second waits and reads what the first kept."""
     p = _path(eq, product, roll)
+    got = _read(p)
+    if got is not None:
+        return got
+    with _making_lock:
+        lk = _making.setdefault(f"{key(eq, product, roll)}", threading.Lock())
+    with lk:
+        got = _read(p)
+        if got is not None:
+            return got
+        return _make_keep(eq, product, roll, p, must_keep)
+
+
+def _read(p) -> dict | None:
     if p is not None and p.exists():
         try:
             return json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
+    return None
+
+
+def _make_keep(eq: str, product: str, roll: str, p, must_keep: bool) -> dict:
     out = make(eq, product, roll)
     if p is not None:
         try:

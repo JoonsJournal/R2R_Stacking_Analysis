@@ -2,7 +2,8 @@
 // window, the same part): a chip per finding — what grows inside the bars, along the roll, the outlier bars, the verdict —
 // and [진단 열기 ▸] (the diagnosis panel) · [원인 분석 ▸] (stage 6). A chip stresses its bars in every window (rtFocus).
 import { useEffect, useState } from 'react';
-import type { Diagnosis } from '../api';
+import { type Diagnosis, useJob } from '../api';
+import { JobProgress } from './LoadState';
 import { useAppNav } from '../lib/nav';
 import { useUI } from '../store';
 
@@ -15,6 +16,7 @@ export function DiagLine({ diag, outliers, testid = 'diag-line', err = null, onR
   // 검토 R5-2: waiting says how long; a failure or a cancel is said, with [다시 시도] ("진단 계산 중…" stayed for 5 minutes
   // when the answer could not be read)
   const [s, setS] = useState(0);
+  const job = useJob('diagnosis'); // (RC8 묶음 C: the server job's stages)
   useEffect(() => {
     if (diag || err) return;
     const t0 = Date.now(); setS(0);
@@ -30,7 +32,7 @@ export function DiagLine({ diag, outliers, testid = 'diag-line', err = null, onR
           {onRetry && <button type="button" className="btn sm" data-testid={`${testid}-retry`} onClick={onRetry}>다시 시도</button>}
         </div>);
     }
-    return <div className="row small muted diag-line" data-testid={testid} data-state="waiting">진단 계산 중…{s >= 3 ? ` (${s}초)` : ''}</div>;
+    return <div className="row small muted diag-line" data-testid={testid} data-state="waiting">진단 계산 중…{job && job.status === 'running' ? <>{' '}<JobProgress job={job} compact /></> : s >= 3 ? ` (${s}초)` : ''}</div>;
   }
   const stress = (label: string, bars: string[]) => useUI.getState().set({ rtFocus: focus?.label === label ? null : { label, bars } });
   const chip = (key: string, text: string, bars: string[] = []) => (

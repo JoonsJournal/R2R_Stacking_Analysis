@@ -86,6 +86,36 @@ def make_more(max_new: int = 20) -> dict:
     return {"made": made, "failed": failed, "left": len(todo) - made - failed}
 
 
+def make_more_job(job, n: int) -> dict:
+    """RC8 묶음 C · D (회사 A2 · A3): [더 계산] as one server job — the list of rolls left is made once (it was made again
+    for every roll: two keys and a file check for each of the 874 rolls, a file system's cost on every request), then roll
+    by roll with a cancel check between (a cancel lands within one roll's time). Failures are kept as make_more's."""
+    job.enter("list", 1)
+    rolls = _rolls()
+    bad = _failed()
+    todo = [r for r in rolls if heavy.key(*r) not in bad and not _made(*r)][:n]
+    job.step(1)
+    job.enter("rolls", len(todo))
+    made = failed = 0
+    try:
+        for i, r in enumerate(todo):
+            job.check()
+            job.note = r[2]
+            try:
+                heavy.features(*r, must_keep=True)
+                made += 1
+            except Exception as e:  # noqa: BLE001 — one roll's failure must not stop the rest
+                bad[heavy.key(*r)] = _kind(e)
+                failed += 1
+            job.result = {"made": made, "failed": failed}
+            job.step(i + 1, r[2])
+    finally:
+        if failed:
+            _keep_failed(bad)
+        job.result = {"made": made, "failed": failed}
+    return {"made": made, "failed": failed}
+
+
 def _row(eq: str, prod: str, roll: str, s: dict) -> dict:
     """One made roll's part of the summary (kept beside its heavy features, so a summary over 1000 rolls only adds)."""
     d = heavy._dir()

@@ -1,0 +1,96 @@
+"""RC8 묶음 C (RC8_REVIEW 1.5 · E1 ~ E4 · 회사 A2): the long calculations as server jobs — stages, n of total, the time left,
+a cancel that stops the server's work between steps, the same question finding the running job."""
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from app import compjobs
+
+
+def test_stages_fraction_and_a_cancel_between_steps():
+    seen = []
+
+    def work(job):
+        job.enter("a", 1)
+        job.step(1)
+        job.enter("b", 50)
+        for i in range(50):
+            time.sleep(0.02)
+            job.step(i + 1)
+            seen.append(i)
+    j = compjobs.start("test", f"t-cancel-{time.time()}", [("a", "하나"), ("b", "둘")], work)
+    while j.stage != "b" or j.n < 5:
+        time.sleep(0.01)
+    snap = j.snapshot()
+    assert snap["status"] == "running" and snap["stages"][0]["state"] == "done" and snap["stages"][1]["state"] == "running"
+    assert 0.5 < snap["fraction"] < 1 and snap["stages"][1]["total"] == 50
+    compjobs.cancel(j.id)
+    compjobs.wait(j, 5)
+    assert j.status == "cancelled"
+    assert len(seen) < 50  # (stopped on the server, not only on the screen — E4)
+
+
+def test_the_same_question_finds_the_running_job_and_a_failure_is_said():
+    key = f"t-same-{time.time()}"
+
+    def slow(job):
+        job.enter("a", 3)
+        for i in range(3):
+            time.sleep(0.05)
+            job.step(i + 1)
+    a = compjobs.start("test", key, [("a", "하나")], slow)
+    b = compjobs.start("test", key, [("a", "하나")], slow)
+    assert a.id == b.id  # (a screen left and come back to — 회사 A2)
+    compjobs.wait(a, 5)
+    assert a.status == "done" and a.snapshot()["fraction"] == 1.0
+    assert compjobs.start("test", key, [("a", "하나")], slow).id == a.id  # (done and kept)
+
+    def bad(job):
+        job.enter("a", 1)
+        raise ValueError("나쁨")
+    f = compjobs.wait(compjobs.start("test", f"t-bad-{time.time()}", [("a", "하나")], bad), 5)
+    assert f.status == "failed" and "나쁨" in f.error
+
+
+@pytest.fixture(scope="module")
+def client_fx(tmp_path_factory):
+    from test_decisive import client as fx
+    yield from fx.__wrapped__(tmp_path_factory)
+
+
+def _until(c, jid, ds, s=60):
+    t0 = time.time()
+    while time.time() - t0 < s:
+        snap = c.get(f"/jobs/{jid}?dataset={ds}").json()
+        if snap["status"] != "running":
+            return snap
+        time.sleep(0.05)
+    raise AssertionError("the job did not end")
+
+
+def test_prepare_then_the_answer_at_once(client_fx):
+    c, ds = client_fx
+    rolls = sorted({b["roll_id"] for b in c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]})
+    snap = c.post(f"/jobs/prepare?what=cause&eq=EQA&rolls={','.join(rolls)}&dataset={ds}").json()
+    assert [s["key"] for s in snap["stages"]] == ["heavy", "final"]
+    done = _until(c, snap["job_id"], ds)
+    assert done["status"] == "done" and done["stages"][0]["state"] == "done"
+    t0 = time.time()
+    assert c.get(f"/equipments/EQA/cause?rolls={','.join(rolls)}&dataset={ds}").status_code == 200
+    assert time.time() - t0 < 2.0  # (kept by the job)
+    assert c.post(f"/jobs/prepare?what=nope&eq=EQA&rolls=x&dataset={ds}").status_code == 422
+    assert c.get(f"/jobs/nope?dataset={ds}").status_code == 404
+
+
+def test_more_and_xlsx_jobs(client_fx):
+    c, ds = client_fx
+    snap = c.post(f"/jobs/more?n=5&dataset={ds}").json()
+    done = _until(c, snap["job_id"], ds)
+    assert done["status"] == "done" and done["stages"][1]["key"] == "rolls"
+    q = _until(c, c.post(f"/jobs/xlsx/quality?dataset={ds}").json()["job_id"], ds)
+    assert q["status"] == "done" and q["has_file"]
+    r = c.get(f"/jobs/{q['job_id']}/file?dataset={ds}")
+    assert r.status_code == 200 and r.content[:2] == b"PK" and "quality_report" in r.headers["content-disposition"]
+    assert c.get(f"/jobs?kind=more&dataset={ds}").status_code == 200

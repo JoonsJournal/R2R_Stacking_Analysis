@@ -42,14 +42,18 @@ def _dist(d: dict) -> list:
     return [d["counts"][g] for g in GRADES] + [_pct(d.get("p_le_b")), _pct(d.get("p_le_c"))]
 
 
-def rows(eqs: list[str] | None = None) -> list[tuple[str, list[str], list[list]]]:
+def rows(eqs: list[str] | None = None, on_step=None) -> list[tuple[str, list[str], list[list]]]:
+    """on_step(i, n, equipment): RC8 묶음 C — the server job's progress (and its cancel check) per equipment."""
     bf = store.bf
     if eqs:
         bf = bf[bf["equip_id"].astype(str).isin(eqs)]
     q = quality.bar_quality()
+    n_eq = int(bf["equip_id"].astype(str).nunique())
     head_d = [*GRADES, "B 이하 비율", "C 이하 비율"]
     eq_rows, roll_rows, bar_rows = [], [], []
-    for eq, ge in bf.groupby(bf["equip_id"].astype(str), sort=True):
+    for i_eq, (eq, ge) in enumerate(bf.groupby(bf["equip_id"].astype(str), sort=True)):
+        if on_step is not None:
+            on_step(i_eq, n_eq, eq)
         d = quality.distribution(ge["uid"], ge["status"])
         models = ge["product"].astype(str).value_counts()
         worse = ge[ge["uid"].isin([u for u in ge["uid"] if u in q.index and q.at[u, "final"] > 1])]
@@ -74,5 +78,8 @@ def rows(eqs: list[str] | None = None) -> list[tuple[str, list[str], list[list]]
             ("bar", ["설비", "모델", "롤", "bar", "시작", "최종 등급", "최종 MARGIN (%)", "주 갈래", "주 요인"], bar_rows)]
 
 
-def workbook(eqs: list[str] | None = None) -> bytes:
-    return xlsx.write_book(rows(eqs))
+def workbook(eqs: list[str] | None = None, on_step=None, on_write=None) -> bytes:
+    r = rows(eqs, on_step)
+    if on_write is not None:
+        on_write()
+    return xlsx.write_book(r)

@@ -5,7 +5,7 @@
 // Reads top to bottom: which side → which candidate → why → what more. Takes ③'s choice (sidebar) or the address.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory, useDatasetId } from '../api';
+import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory, useDatasetId, useJob } from '../api';
 import { LoadState } from '../components/LoadState';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
@@ -63,6 +63,7 @@ export default function CauseView() {
   const [trend] = useAsync(() => (eq && useRolls.length ? api.rollTrend(eq, { rolls: useRolls }) : Promise.resolve(null)), [eq, useRolls.join(',')]);
   const exclude = useMemo(() => excludeOf(trend, cond), [trend, cond]);
   const [rev, setRev] = useState(0); // (7-5': a table written in [자료] — read the result again)
+  const job = useJob('cause'); // (RC8 묶음 C: the server job's stages while ⑤ waits)
   const [d, err, busy, retry] = useAsync(() => (eq && useRolls.length ? api.cause(eq, { rolls: useRolls, exclude }) : Promise.resolve(null)), [eq, useRolls.join(','), exclude.join(','), rev]);
   const [casesTick, setCasesTick] = useState(0);
   const [cases] = useAsync(() => (eq ? api.causeCases(eq) : Promise.resolve(null)), [eq, casesTick]);
@@ -98,7 +99,7 @@ export default function CauseView() {
           <button type="button" className="btn sm" data-testid="cause-norolls-roll" onClick={() => nav(`/roll/${encodeURIComponent(eq)}`)}>롤 보기에서 고르기</button>{' '}
           {allRolls.length > 0 && <button type="button" className="btn sm" data-testid="cause-norolls-recent" onClick={() => setRollList(allRolls.slice(-10).map((r) => r.roll))}>같은 설비의 최근 {Math.min(10, allRolls.length)}개로</button>}
           {list && !allRolls.length && <span className="muted"> — 이 설비에는 롤이 없습니다</span>}</div>
-      ) : !d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중… (롤마다 처음 한 번 1 ~ 3초)" /> : (
+      ) : !d ? <LoadState err={err} onRetry={retry} label="원인 분석을 계산하는 중…" job={job} /> : (
         <div className="cause-body" style={{ opacity: busy ? 0.55 : 1, display: 'grid', gridTemplateColumns: 'minmax(180px, 220px) 1fr', gap: 12, marginTop: 8 }}>
           <aside data-testid="cause-found">
             <div className="panel-title small">찾은 것</div>

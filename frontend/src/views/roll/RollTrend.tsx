@@ -25,7 +25,7 @@ import { useSessionState } from '../../lib/viewState';
 import { condText, dropBars, setRtCond, useDiagnosis } from '../../lib/rollTrend';
 import { DiagLine } from '../../components/DiagLine';
 import { openAnimation } from '../../lib/animLink';
-import { currentDataset } from '../../api';
+import { currentDataset, useJob } from '../../api';
 import { useUI } from '../../store';
 import { fitDomain } from '../../lib/valueFit';
 
@@ -69,8 +69,9 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   const letGo = useSpanFollow(span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere)
   spanRef.current = span;
   const bars = useMemo(() => (d ? flat(d.rolls) : []), [d]);
+  const job = useJob('rolltrend'); // (RC8 묶음 C)
   if (!rolls.length) return <div className="empty small">③ 매트릭스에서 롤을 고르세요</div>;
-  if (!d || !axis) return <div ref={box}><LoadState err={err} onRetry={retry} label="롤 경향을 계산하는 중… (롤마다 처음 한 번 1~3초)" compact /></div>;
+  if (!d || !axis) return <div ref={box}><LoadState err={err} onRetry={retry} label="롤 경향을 계산하는 중…" compact job={job} /></div>;
   const names = view === 'modes' ? MODE_ROWS : Object.keys(d.rolls.find((r) => r.series)?.series?.cams ?? {});
   const rowOf = (ro: RollTrendRoll, k: string): RtRow | undefined => (view === 'modes' ? ro.series?.rows[k] : ro.series?.cams[k]);
   const pts = (k: string, key: 'g' | 'd'): Pt[] => bars.map((b) => {
