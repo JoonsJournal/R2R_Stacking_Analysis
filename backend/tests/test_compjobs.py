@@ -112,9 +112,9 @@ def test_the_summary_only_reads_rows_and_a_job_makes_the_missing(client_fx):
     _until(c, c.post(f"/jobs/more?n=3&dataset={ds}").json()["job_id"], ds)
     from app.rolltrend import summary
     from app.store import store
-    store.select(store.get(ds))
-    for p in list(summary.heavy._dir().glob("*.row*.json")):  # (as after an update: no row kept)
-        p.unlink()
+    with store.using(store.get(ds)):  # (scoped: a select would stay for the later tests of this thread)
+        for p in list(summary.heavy._dir().glob("*.row*.json")):  # (as after an update: no row kept)
+            p.unlink()
     s = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
     assert s["rolls"]["rows_missing"] == s["rolls"]["made"] > 0 and s["rolls"]["analysed"] == 0
     done = _until(c, c.post(f"/jobs/rows?dataset={ds}").json()["job_id"], ds)
