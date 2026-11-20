@@ -29,10 +29,10 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
   const data = wins.map((w) => ({
     x: w.center, v: w.value, tier: w.tier,
     [`v_${w.epoch_id}|${w.roll_id}`]: w.value,
-    [`ci_${w.epoch_id}|${w.roll_id}`]: [w.ci95_lo, w.ci95_hi] as [number, number], label: `${label(w.index_from)} – ${label(w.index_to)} (n=${w.n_bars}) · t=${w.t.toFixed(1)}`,
+    [`ci_${w.epoch_id}|${w.roll_id}`]: [w.ci95_lo, w.ci95_hi] as [number, number], label: `${label(w.index_from)} – ${label(w.index_to)} (n=${w.n_bars}) · t=${w.t == null ? '—' : w.t.toFixed(1)}`, // (RC7 B20: a window of too few bars has no t — the page went blank)
   }));
   const nConf = wins.filter((w) => w.tier === 'confirmed').length;
-  const best = wins.reduce<PooledWindow | null>((b, w) => (!b || Math.abs(w.t) > Math.abs(b.t) ? w : b), null);
+  const best = wins.reduce<PooledWindow | null>((b, w) => (w.t != null && (!b || Math.abs(w.t) > Math.abs(b.t ?? 0)) ? w : b), null);
   return (
     <section className="panel" aria-label="풀링 프로파일 추세">
       <div className="row">

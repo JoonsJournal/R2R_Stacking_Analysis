@@ -100,7 +100,7 @@ export interface Ribbon {
 export interface PooledWindow {
   bar_from: number; bar_to: number; index_from: number; index_to: number; n_bars: number; center: number;
   epoch_id: string; roll_id: string;
-  value: number; se: number; t: number; ci95_lo: number; ci95_hi: number; tier: 'confirmed' | 'weak' | 'none';
+  value: number; se: number; t: number | null; ci95_lo: number; ci95_hi: number; tier: 'confirmed' | 'weak' | 'none';
 }
 export interface Pooled { equip_id: string; product: string; metric: string; unit: string; k: number; note: string; windows: PooledWindow[] }
 export interface DatasetInfo {
@@ -581,7 +581,7 @@ const cache = new Map<string, Flight>();
 export interface ErrorInfo { kind: 'timeout' | 'permission' | 'input' | 'connection' | 'internal'; category: string; stage: string; elapsed_s: number; field?: string | null; code?: number | null }
 
 // prerelease RF3: no English on a screen — the status in words, the server's common English details in Korean
-const STATUS_KO: Record<number, string> = { 400: '요청이 맞지 않음', 404: '찾을 수 없음', 409: '다른 작업과 겹침', 413: '너무 큼', 422: '요청이 맞지 않음', 500: '서버 오류', 502: '서버 오류', 503: '서버가 바쁨' };
+const STATUS_KO: Record<number, string> = { 400: '요청이 맞지 않음', 404: '찾을 수 없음', 409: '할 수 없는 상태', 413: '너무 큼', 422: '요청이 맞지 않음', 500: '서버 오류', 502: '서버 오류', 503: '서버가 바쁨' };
 const DETAIL_KO: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^unknown equipment (.+)$/i, (m) => `설비 ${m[1]} 이(가) 이 데이터셋에 없음`],
   [/^unknown bar (.+)$/i, (m) => `bar ${m[1]} 이(가) 이 데이터셋에 없음`],

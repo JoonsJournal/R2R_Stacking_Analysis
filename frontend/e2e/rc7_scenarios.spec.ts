@@ -136,3 +136,17 @@ test('T-3a · B18: zoomed out, a click on a thinned dot (a column\'s min or max)
   await page.mouse.click(b.x + x, b.y + y);
   await expect(page.getByTestId('fprun-point')).toContainText(`${at % 100000}층`); // (before: the column's first layer of that parity)
 });
+
+test('T-4 · B22: Esc while dragging on a chart drops the drag — letting go afterwards makes no span', async ({ page }) => {
+  await page.goto('/roll/E2E');
+  const cv = page.locator('[data-testid="fprun-marks"]').first();
+  await expect(cv).toBeVisible({ timeout: 30000 });
+  await cv.scrollIntoViewIfNeeded();
+  const b = (await cv.boundingBox())!, y = b.y + b.height / 2;
+  await page.mouse.move(b.x + b.width * 0.3, y); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.6, y, { steps: 6 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.getByTestId('fprun')).toHaveAttribute('data-sel', ''); // (before: the span was made on letting go)
+  await page.mouse.move(b.x + b.width * 0.3, y); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.6, y, { steps: 6 }); await page.mouse.up();
+  await expect(page.getByTestId('fprun')).not.toHaveAttribute('data-sel', ''); // (a drag without Esc still makes one)
+});

@@ -38,3 +38,17 @@ def test_endpoints_answer(client_fx):
 def client_fx(tmp_path_factory):
     from test_decisive import client as fx
     yield from fx.__wrapped__(tmp_path_factory)
+
+
+def test_a_bar_without_layer_rows_has_no_segments(monkeypatch):
+    """RC7 묶음 7 B19 (T-5): an equipment whose layer table is empty (no columns at all) — no camera segments, not a
+    KeyError that made ③'s bar-results answer 500 (롤 경향 · 층 히트맵 · 품질 사슬 on few-layer rolls)."""
+    import pandas as pd
+
+    from app import store as st
+
+    class V:
+        def rows(self, uid, name):
+            return pd.DataFrame()
+    monkeypatch.setattr(type(st.store), "view", property(lambda self: V()))
+    assert st._cam_segments.__wrapped__("EDGE|P|t|Bar1|S1", "k-b19") == []

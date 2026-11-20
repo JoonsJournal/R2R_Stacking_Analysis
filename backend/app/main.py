@@ -213,7 +213,8 @@ def _ref(ref: str, n: int | None) -> tuple[str, int]:
 def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
     uid = row.uid
     if uid not in store.layers:
-        raise HTTPException(409, f"{row.label}: 지수를 계산할 수 없는 세그먼트 ({row['flags']})")
+        why = "층이 너무 적어" if "too_short" in str(row["flags"]) else "이 세그먼트는"  # (RC7 묶음 7 T-5: the reason in words, the flags after)
+        raise HTTPException(409, f"{row.label}: {why} 형상 지수를 계산할 수 없음 ({int(row.n_layers)}층 · {row['flags']}) — 다른 bar 를 고르세요")
     det = bar_detail(uid, ref, n, store.key)
     p, d = det["params"], det["d"]
     nl = len(det["layer_idx"])

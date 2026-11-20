@@ -840,7 +840,10 @@ def bar_segments(uid: str, key: str, cams: bool = False) -> dict:
 def _cam_segments(uid: str, key: str) -> list[dict]:
     from barshape import segments_trend
     v = store.view
-    g = v.rows(uid, "layer_disp").sort_values("layer_idx") if v is not None else pd.DataFrame()
+    g = v.rows(uid, "layer_disp") if v is not None else pd.DataFrame()
+    if g.empty or "layer_idx" not in g:  # (RC7 묶음 7 B19: an equipment whose layer table is empty — few-layer bars — has no columns)
+        return []
+    g = g.sort_values("layer_idx")
     names = sorted({c[2:-2] for c in g.columns if c.startswith("d_") and c.endswith("_x")})
     if g.empty or not names:
         return []

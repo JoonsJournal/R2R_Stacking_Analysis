@@ -185,6 +185,12 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       if (e.key === ' ') { e.preventDefault(); return; } // Space + drag pans; the page does not scroll
       if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && c.onMenuKey) { e.preventDefault(); count('key.menu'); c.onMenuKey(); return; }
       if ((e.key === 'c' || e.key === 'C') && zoomHeld(e) && c.onCopy && !window.getSelection()?.toString()) { e.preventDefault(); count('key.copy'); c.onCopy(); return; }
+      if (e.key === 'Escape' && down) {  // (RC7 묶음 7 T-4: Esc while dragging drops the drag — letting go makes no span)
+        count('key.esc.drag');
+        if (el.hasPointerCapture?.(down.id)) el.releasePointerCapture(down.id);
+        down = null; setDrag(null); cursor();
+        return;
+      }
       if (e.key === 'Escape') {  // one step a press: the selection, then the tool back to [선택] (a menu closes itself first)
         count('key.esc');
         if (c.hasSelection?.()) c.onClear?.(); else { c.onClear?.(); c.setTool('select'); }
