@@ -5,7 +5,7 @@
 import { announceBarSel } from '../lib/mainLink';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { api, type BarStep, useDatasetId } from '../api';
+import { api, type BarStep, currentDataset, get as apiGet, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { MaInput, RefSelect, SaveViewDefault } from '../components/ViewSettings';
 import { AnalysisBadges, ParitySelect, RangeSelect } from '../components/AnalysisBar';
@@ -138,6 +138,22 @@ export default function BarView() {
       : uid ? api.barByUid(uid, ui.ref, null, ui.parity)
         : api.bar(params.eq ?? '', Number(params.bar), ui.ref, null, null, ui.parity)),
     [uid, params.eq, params.bar, ui.ref, ui.parity, ui.viewReady]);
+  // RC8 F · I15: a bar address of another dataset (a link kept from elsewhere, dataset= left out) — the dataset it is in
+  const [home, setHome] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    setHome(null);
+    if (!uid || !err || !/^404\b/.test(err)) return undefined;
+    let live = true;
+    void (async () => {
+      const eq0 = uid.split('|')[0];
+      for (const d of await api.datasets().catch(() => [])) {
+        if (!live || d.id === currentDataset()) continue;
+        const r = await apiGet<{ bars: { uid: string }[] }>(`/equipments/${encodeURIComponent(eq0)}/bars?dataset=${encodeURIComponent(d.id)}`).catch(() => null);
+        if (r?.bars.some((b) => b.uid === uid)) { if (live) setHome({ id: d.id, name: d.name }); return; }
+      }
+    })();
+    return () => { live = false; };
+  }, [uid, err]);
   const eq = detail?.equip_id ?? params.eq ?? '';
   const product = detail?.product ?? null;
   const [list, listErr] = useAsync(() => (eq ? api.bars(eq, product) : new Promise<never>(() => {})), [eq, product]);
@@ -457,7 +473,7 @@ export default function BarView() {
 
   return (
     <Shell crumbs={crumbs}>
-      {!detail && <LoadState err={err} label="bar 데이터를 불러오는 중…" onRetry={retry} />}
+      {!detail && <LoadState err={err} label="bar 데이터를 불러오는 중…" onRetry={retry} ways={home && uid ? [{ label: `이 bar 가 있는 데이터셋으로 (${home.name})`, to: `/bar/u/${encodeURIComponent(uid)}?dataset=${home.id}`, testid: 'way-home' }] : undefined} />}
       {detail && err && <LoadState err={err} onRetry={retry} compact />}
       {detail && colorSpec && cum && L && (
         <div className={`bar-page${wide ? '' : ' narrow'}`} data-testid="bar-page">

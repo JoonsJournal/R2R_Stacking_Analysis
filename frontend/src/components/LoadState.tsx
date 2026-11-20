@@ -3,6 +3,7 @@
 // shows status, request path, request ID and [다시 시도].
 import { useEffect, useState, type ReactNode } from 'react';
 import { cancelAll, type JobSnap } from '../api';
+import { useAppNav } from '../lib/nav';
 
 const WAIT_SHOW_S = 3;
 const WAIT_ASK_S = 60;
@@ -23,9 +24,14 @@ export function JobProgress({ job, compact }: { job: JobSnap; compact?: boolean 
     </span>);
 }
 
-export function LoadState({ err, label = '불러오는 중…', onRetry, compact, job }: {
-  err: string | null; label?: ReactNode; onRetry?: () => void; compact?: boolean; job?: JobSnap | null;
+/** RC8 F · I6 · I15 (U-26: no dead end in a demonstration): where to go when trying again gives the same answer. */
+export interface Way { label: string; to: string; testid?: string }
+const STANDING: Way[] = [{ label: '설비 고르기', to: '/equipment', testid: 'way-equipment' }, { label: '데이터 화면', to: '/data', testid: 'way-data' }];
+
+export function LoadState({ err, label = '불러오는 중…', onRetry, compact, job, ways }: {
+  err: string | null; label?: ReactNode; onRetry?: () => void; compact?: boolean; job?: JobSnap | null; ways?: Way[];
 }) {
+  const nav = useAppNav();
   const [s, setS] = useState(0);
   const [askAt, setAskAt] = useState(WAIT_ASK_S);
   const [cancelling, setCancelling] = useState(false);
@@ -60,10 +66,13 @@ export function LoadState({ err, label = '불러오는 중…', onRetry, compact
       </div>
     );
   }
+  const same = /^(404|409)\b/.test(err); // (not found · a state that will not change by itself: [다시 시도] gives the same)
   return (
-    <div className={compact ? 'load-error small' : 'panel load-error'} role="alert" data-testid="load-error">
+    <div className={compact ? 'load-error small' : 'panel load-error'} role="alert" data-testid="load-error" data-same={same ? '1' : ''}>
       <b>불러오기 실패</b> <span className="mono">{err}</span>
-      {onRetry && <button type="button" className="btn sm" onClick={onRetry}>다시 시도</button>}
+      {onRetry && !same && <button type="button" className="btn sm" onClick={onRetry}>다시 시도</button>}
+      {same && <div className="row small" style={{ gap: 6, marginTop: 4, flexWrap: 'wrap' }} data-testid="load-ways">다시 해도 같습니다 — 갈 곳:
+        {[...(ways ?? []), ...STANDING].map((w) => <button key={w.to + w.label} type="button" className="btn sm" data-testid={w.testid} onClick={() => nav(w.to)}>{w.label}</button>)}</div>}
       <div className="small muted">계속 실패하면 화면의 요청 ID 와 서버의 data/logs/api.log 를 관리자에게 전달하세요.</div>
     </div>
   );
