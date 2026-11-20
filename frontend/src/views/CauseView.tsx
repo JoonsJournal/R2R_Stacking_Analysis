@@ -164,6 +164,8 @@ function Verdict({ f, level }: { f: CauseFamily; level: number }) {
         <span className="small muted">그 밖 {f.other}{f.undecided ? ` · 아직 가르지 못한 몫 ${f.undecided}` : ''}</span>
       </div>
       <div style={{ fontSize: 16, marginTop: 4 }} data-testid="cause-verdict-word"><b>{f.verdict}</b></div>
+      {/* RC8 F · rc6 #15: what the percentages are — the first question of a demonstration */}
+      <div className="small muted" data-testid="cause-pct-line">퍼센트의 사이: 설비 · 롤 · 카메라 · 그 밖{f.undecided ? ' · 아직 가르지 못한 몫' : ''} 을 더하면 100 % · 한 쪽의 % = 아래 그 쪽 후보들의 % 의 합{one ? ' (롤 1개라 범위만)' : ''}</div>
       {f.note && <div className="small warn-txt" data-testid="cause-fam-note">{f.note}</div>}
       {f.arrows && <CamArrows f={f} />}
       {sh.common != null && sh.share != null && <div className="small" data-testid="cause-share">크기 {fmt(Math.abs(sh.common) + (sh.spread ?? 0), 1)} µm 가운데 <b>모든 롤에 공통 {fmt(Math.abs(sh.common), 1)} µm</b> · 롤마다 ±{fmt(sh.spread ?? 0, 1)} µm (공통 몫 {Math.round(sh.share * 100)} %)</div>}
