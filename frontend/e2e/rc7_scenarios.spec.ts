@@ -353,3 +353,31 @@ test('T-3e · B32: 두 칸 on a thinned chart — a click in the odd lane choose
     }
   }
 });
+
+test('무작위 1501 · B33: 이어 보기 1~20층 holding a layer past 20 (chosen in ④) — a parity change keeps that layer, not the column\'s', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const pointOf = async (p: import('@playwright/test').Page) => (/(Bar\d+)[^\d]*(\d+)층/.exec(await p.getByTestId('fprun-point').innerText().catch(() => '')) ?? []).slice(1).join(':');
+  await page.goto('/roll/E2E?tab=fprun');
+  const cv = page.locator('[data-testid="fprun-marks"]').first();
+  await expect(cv).toBeVisible({ timeout: 30000 });
+  await cv.scrollIntoViewIfNeeded();
+  const b = (await cv.boundingBox())!;
+  await page.mouse.click(b.x + b.width * 0.3, b.y + b.height / 2);
+  await expect.poll(() => pointOf(page)).not.toBe('');
+  await expect(page.locator('[data-testid="fprun-head"]').first()).toHaveAttribute('data-sel-uid', /\|/);
+  const uid = (await page.locator('[data-testid="fprun-head"]').first().getAttribute('data-sel-uid'))!;
+  await page.getByTestId('fprun').getByRole('button', { name: 'Datum 1~20층' }).click();
+  await expect(page.getByTestId('fprun')).toHaveAttribute('data-step', '1');
+  const b4 = await context.newPage();
+  await b4.goto(`/bar/u/${encodeURIComponent(uid)}?layer=40`);
+  await expect(b4.getByTestId('bar-sel-layer')).toHaveAttribute('data-layer', '40', { timeout: 30000 });
+  await b4.mouse.click(5, 300);
+  await b4.keyboard.press('ArrowUp'); // (a choice made in ④: 41)
+  await expect.poll(async () => b4.getByTestId('bar-sel-layer').getAttribute('data-layer')).toBe('41');
+  await expect.poll(() => pointOf(page)).toMatch(/:41$/);
+  await page.bringToFront();
+  await page.getByTestId('fprun').getByRole('button', { name: '홀수층', exact: true }).click();
+  await expect.poll(() => pointOf(page)).toMatch(/:41$/); // (before: the stitched column's layer, ≤ 20)
+  await page.getByTestId('fprun').getByRole('button', { name: '짝수층', exact: true }).click();
+  await expect.poll(() => pointOf(page)).toMatch(/:40$/); // (the hidden 41 → the layer below, as B23)
+});

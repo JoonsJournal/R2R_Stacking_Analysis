@@ -324,7 +324,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (!d || ui.parity === 'all' || d.step !== 1) return;
     const down = (col: number) => { const want = ui.parity === 'odd', k = col - d.window[0], odd = d.layer_of.odd;
       return odd[k] === undefined || odd[k] === want ? col : odd[k - 1] === want ? col - 1 : col + 1; };
-    setPoint((p) => (p ? { cam: p.cam, col: down(p.col) } : p));
+    setPoint((p) => (p && p.layer == null ? { ...p, col: down(p.col) } : p)); // (RC7 B33: a point holding its layer — e.g. 432 shown at the
+    // last column of 이어 보기 1~20층 — keeps it; the effect below moves it to the parity. It became the column's layer, 20)
     setSel((v) => (v ? { a: down(v.a), b: down(v.b - 1) + 1 } : v));
   }, [ui.parity]); // eslint-disable-line react-hooks/exhaustive-deps
   // the zoom is in common-axis units (a bar's slot), not columns: the bar at u for the zoom chip (it said Bar1~Bar1 — rc6 1-1)
