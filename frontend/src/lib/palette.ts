@@ -31,5 +31,7 @@ export const SHAPE_COLORS: Record<string, string> = {
 
 // RC6 (검토 R0-1, MULTIWINDOW 2.5): the layer roles · the play position · the cause sides (tokens.css --layer-* · --playhead · --side-*)
 export const LAYER = { ref: '#5F6B7A', barStart: '#666600', now: '#D100B0', arrow: '#9D0085' } as const;
+/** RC8 U-15 · U-16: the growth's level of the design margin it uses — shades of the growth colour (with the words beside: never colour alone). */
+export const EFFECT_LEVEL = { none: '#C9CED6', small: '#EBA8DF', big: '#D100B0', grade: '#6E005C', um: '#7E8FD8' } as const; // (um: no design margin — the µm floor)
 export const PLAYHEAD = LAYER.now; // the play position is "the layer now" (the same meaning, the same colour): a solid line, ▼ handle, white edge
 export const SIDE = { equipment: '#804038', roll: '#243B6B', camera: SUSPECT_COLOR, other: NONE_COLOR } as const;

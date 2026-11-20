@@ -167,7 +167,7 @@ def test_light_part1_is_quick_and_words_the_growth():
         bars.append({"uid": f"b{b}", "n_layers": 300, "gap_before_min": 1.0, "f": bar_features(layers, odd, rel, do, de)})
     feat = {"xi": [-1, -1, 1, 1], "eta": [1, -1, 1, -1], "a": 1.0, "b": 0.5, "bars": bars}
     t = time.perf_counter()
-    r = light_part1(feat, settings())
+    r = light_part1(feat, {**settings(), "min_effect_um": 1.0})  # (RC8 Q41: a scene at the rc6 scale, no design margin)
     assert time.perf_counter() - t < 0.15
     assert r["enough"] and r["wording"]["kind"] == "edge" and r["wording"]["words"] == ["back_X"]
 
@@ -195,7 +195,7 @@ def test_the_tuning_summary_has_no_names(client_heavy):
     more = c.post(f"/ops/rolltrend-summary/more?max_new=5&dataset={ds}").json()
     assert more["made"] >= 0 and more["left"] >= 0
     s = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
-    assert {"rolls", "growth_um", "jitter_um", "reset", "wording", "cases_top", "outlier_bar_share", "near_threshold", "periodic", "recommend"} <= set(s)
+    assert {"rolls", "growth_um", "jitter_um", "reset", "wording", "cases_top", "outlier_bar_share", "near_threshold", "periodic", "recommend", "effect_levels", "margin_used_um_p50", "no_margin_bar_share"} <= set(s)  # (RC8 U-18)
     txt = json.dumps(s, ensure_ascii=False)
     bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
     for name in {"EQA", bars[0]["product"], str(bars[0]["roll_id"])}:

@@ -32,7 +32,8 @@ import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../..
 import { openMenu } from '../../lib/contextMenu';
 import { followInMain, openInMain } from '../../lib/mainLink';
 import { WIN_ID, choose as linkChoose, clearSelection, getPointer, getSelection, setPointer, subscribePointer, subscribeSelection, usePointer, type SelSpan } from '../../lib/link';
-import { LAYER, NONE_COLOR, PLAYHEAD, WARNING_RED } from '../../lib/palette';
+import { NONE_COLOR, PLAYHEAD, WARNING_RED } from '../../lib/palette';
+import { levelColor, marginWords } from '../../lib/effect';
 import { condText, dropBars, setRtCond, useDiagnosis } from '../../lib/rollTrend';
 import { type AnimSpan, announceHello, announcePoint, announceSpan, announceValue, onChartChoice, openAnimation } from '../../lib/animLink';
 import { DiagLine } from '../../components/DiagLine';
@@ -537,7 +538,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       <span className="row" style={{ gap: 4 }} title={Ltip('rt_out_mode')}>{Lko('rt_out_mode')} <span className="seg" role="group" aria-label={Lko('rt_out_mode')}>
         {([['in', '포함'], ['out', '제외'], ['only', '이상만']] as const).map(([k, l]) => (
           <button key={k} type="button" className={rtc.out === k ? 'on' : ''} data-testid={`fprun-rt-outmode-${k}`} onClick={() => setRtCond({ out: k })}>{l}</button>))}</span></span>
-      {([['band', '유형 띠', 'bar 마다 하는 것: 자람(가장 큰 모드) · 이상 bar · 없음 — 롤 경향 분석기'], ['reset', '되돌아감 줄', 'bar 경계마다: 앞 bar 에서 자란 만큼 다음 bar 가 처음으로 돌아갔나 (0 ~ 100 %)'],
+      {([['band', '유형 띠', 'bar 마다 하는 것: 자람(가장 큰 모드 — 색이 진할수록 설계 마진을 많이 씀: 작음 2 ~ 5 · 큼 5 ~ 10 · 등급 한 칸 ≥ 10 %p) · 이상 bar · 없음 — 롤 경향 분석기'], ['reset', '되돌아감 줄', 'bar 경계마다: 앞 bar 에서 자란 만큼 다음 bar 가 처음으로 돌아갔나 (0 ~ 100 %)'],
         ['out', '이상 bar 줄', '주변 추세에서 벗어난 bar: ▲ 시작값 · ◆ 기울기 · ● 모양 · ■ 흔들림']] as const).map(([k, l, t]) => (
         <label key={k} className="row" style={{ gap: 4 }} title={t}><input type="checkbox" data-testid={`fprun-rtshow-${k}`} checked={!!rtShow[k]} onChange={(e) => setRtShow({ ...rtShow, [k]: e.target.checked })} /> {l}</label>))}
       {wide && <label className="row" style={{ gap: 4 }} title="X 왼쪽 · Y 오른쪽, 같은 카메라가 같은 줄"><input type="checkbox" data-testid="fprun-two" checked={twoCol} onChange={(e) => setTwoCol(e.target.checked)} /> 2열</label>}
@@ -970,13 +971,13 @@ function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { 
         const a = at.get(b.uid), x0 = xs(b.i0), x1 = xs(b.i1);
         if (!a || x1 < 0 || x0 > W || (only && !only.has(b.uid))) return null; // (이상만: the outlier bars alone)
         const w = Math.max(1, x1 - x0 - 1), c = a.cell;
-        const tip = `${b.label} · ${c.kind === 'grow' ? `자람 — ${Lko(`rtmode_${c.mode}`)} ${c.E >= 0 ? '+' : ''}${fmt(c.E, 2)} µm` : c.kind === 'bar' ? `이상 bar — ${c.what.map((k) => OUT_NAME[k] ?? k).join(' · ')}` : '경향 없음'}`
+        const tip = `${b.label} · ${c.kind === 'grow' ? `자람 — ${Lko(`rtmode_${c.mode}`)} ${c.E >= 0 ? '+' : ''}${fmt(c.E, 2)} µm${marginWords(c.pct, c.level)}` : c.kind === 'bar' ? `이상 bar — ${c.what.map((k) => OUT_NAME[k] ?? k).join(' · ')}` : '경향 없음'}`
           + `${a.rho != null ? ` · 되돌아감 ${Math.round(a.rho * 100)} % (${Lko(`rtmode_${a.main}`)})` : ''}`;
         return (
-          <g key={b.uid} style={{ cursor: 'pointer' }} onClick={() => onBar?.(b.uid)} onDoubleClick={() => onOpen(bi)} data-testid="fprun-rt-bar" data-uid={b.uid} data-kind={c.kind}>
+          <g key={b.uid} style={{ cursor: 'pointer' }} onClick={() => onBar?.(b.uid)} onDoubleClick={() => onOpen(bi)} data-testid="fprun-rt-bar" data-uid={b.uid} data-kind={c.kind} data-level={c.kind === 'grow' ? c.level ?? 'um' : ''}>
             <title>{tip}</title>
             <rect x={x0} y={0} width={Math.max(1, x1 - x0)} height={H} fill="transparent" />  {/* (the whole slot answers the mouse, not only the marks) */}
-            {show.band && <rect x={x0 + 0.5} y={top.band} width={w} height={RH.band} fill={c.kind === 'grow' ? LAYER.now : c.kind === 'bar' ? WARNING_RED : '#ECEEF1'}
+            {show.band && <rect x={x0 + 0.5} y={top.band} width={w} height={RH.band} fill={c.kind === 'grow' ? levelColor(c.level) : c.kind === 'bar' ? WARNING_RED : '#ECEEF1'}
               opacity={c.kind === 'grow' ? 0.75 : 1} stroke={b.uid === sel ? '#1F5FBF' : undefined} strokeWidth={b.uid === sel ? 2 : 0} data-testid="fprun-rt-cell" />}
             {show.reset && (a.rho != null ? <rect x={x0 - 1.5} y={top.reset + RH.reset * (1 - Math.max(0, Math.min(1, a.rho)))} width={3} height={Math.max(0.5, RH.reset * Math.max(0, Math.min(1, a.rho)))}
               fill="#5B6470" data-testid="fprun-rt-rho" /> : <rect x={x0 - 0.5} y={top.reset + RH.reset - 1} width={1} height={1} fill={NONE_COLOR} />)}

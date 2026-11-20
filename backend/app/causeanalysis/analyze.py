@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..rolltrend import margin as rtmargin
 from ..rolltrend.light import _arr, bar_modes
 from ..rolltrend.roll import approach, change_point, trend
 from .prob import pct, probability, strength
@@ -669,7 +670,12 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
         if not bars:
             return {}
         bm = bar_modes(r["feat"], bars)
-        return {"E": {m: round(float(np.nanmedian(v)), 3) for m, v in bm["E"].items()}, "D0": {m: round(float(np.nanmedian(v[:3])), 3) for m, v in bm["D"].items()},
+        E = {m: round(float(np.nanmedian(v)), 3) for m, v in bm["E"].items()}
+        # RC8 U-16: beside the µm the design margin it uses (%p, the median margin of the mode's axis over the bars)
+        M = rtmargin.per_signal(r["feat"], bars)
+        mx, my = (float(np.nanmedian(M[:, 0])), float(np.nanmedian(M[:, 4]))) if np.isfinite(M).any() else (np.nan, np.nan)
+        pp = {m: (round(100 * abs(e) / rtmargin.mode_margin(m, mx, my), 2) if np.isfinite(rtmargin.mode_margin(m, mx, my)) else None) for m, e in E.items()}
+        return {"E": E, "E_pct": pp, "D0": {m: round(float(np.nanmedian(v[:3])), 3) for m, v in bm["D"].items()},
                 "jitter": round(float(np.nanmedian(_arr(bars, "sigma"))), 3), "t0": bars[0].get("t0")}
     return {"level": level, "n_ok": n_ok, "trend": level >= 2 and n_ok < cfg["level"]["rolls_judge"], "rolls": [{"roll": r["roll"], "model": r.get("model"), "n_bars": len(_bars(r["feat"])), "enough": bool(r["analysis"].get("enough")), **summary(r)} for r in rolls],
             "families": fams, "camera": camera(), "found": found, "none": not fams and not something, "unexplained": not fams and something,

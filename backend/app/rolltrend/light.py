@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import margin as mg
 from .modes import MODES, describe, modes, modes_se
 from .repeat import reset_ratio
 
@@ -29,12 +30,37 @@ def bar_modes(feat: dict, bars: list[dict]) -> dict:
     return out
 
 
-def trends(bars: list[dict], s: dict) -> np.ndarray:
-    """[bars × signals]: the growth is a trend (4.2: |E| > sig_k · se(E) and |E| ≥ min_effect_um)."""
+def _seen(bars: list[dict], s: dict) -> np.ndarray:
+    """[bars × signals]: the growth can be told from the noise (|E| > sig_k · se(E))."""
     E, seg = _arr(bars, "E"), _arr(bars, "se_g")
     n = np.array([b["n_layers"] for b in bars], float)
-    seE = seg * n[:, None] / 100
-    return (np.abs(E) > s["sig_k"] * seE) & (np.abs(E) >= s["min_effect_um"])
+    return np.abs(E) > s["sig_k"] * seg * n[:, None] / 100
+
+
+def trends(bars: list[dict], s: dict, feat: dict) -> np.ndarray:
+    """[bars × signals]: the growth is a trend — it can be told from the noise and it matters: at least min_effect_pct of
+    the bar's design margin of that axis, else min_effect_um (4.2 · RC8 U-12 ~ U-14; "작음" or more)."""
+    if not bars:
+        return np.zeros((0, 8), bool)
+    return _seen(bars, s) & (np.abs(_arr(bars, "E")) >= mg.floor_um(feat, bars, s))
+
+
+def bar_levels(feat: dict, bars: list[dict], s: dict) -> dict:
+    """RC8 U-15 · U-16 · U-18: per bar the design margin its growth uses (%p, the largest over the signals told from the
+    noise), its level (없음 · 작음 · 큼 · 등급 한 칸; None = no design margin, the µm floor alone) and the margin used (µm)."""
+    if not bars:
+        return {"pct": [], "level": [], "margin_um": []}
+    E, M = _arr(bars, "E"), mg.per_signal(feat, bars)
+    P = np.where(_seen(bars, s), mg.pct_used(E, M), 0.0)
+    P = np.where(np.isfinite(M), P, np.nan)
+    pct, lv, used = [], [], []
+    for i in range(len(bars)):
+        if not np.isfinite(P[i]).any():
+            pct.append(None), lv.append(None), used.append(None)
+            continue
+        j = int(np.nanargmax(P[i]))
+        pct.append(round(float(P[i, j]), 2)), lv.append(mg.level(float(P[i, j]), s)), used.append(float(M[i, j]))
+    return {"pct": pct, "level": lv, "margin_um": used}
 
 
 def lever_arms(feat: dict) -> tuple[float, float]:
@@ -50,16 +76,16 @@ def growth_wording(feat: dict, bars: list[dict], s: dict) -> dict:
     if not len(E):
         return {"kind": "none", "words": [], "share": 0.0}
     med = np.nanmedian(E, axis=0)
-    tr = trends(bars, s).mean(axis=0) >= 0.5
+    tr = trends(bars, s, feat).mean(axis=0) >= 0.5
     if not tr.any():  # no signal grows in most bars: nothing to word (the shares would only describe noise)
-        return {"kind": "none", "words": [], "share": 0.0, "growth_um": med.tolist(), "trend_share": float(trends(bars, s).any(axis=1).mean())}
+        return {"kind": "none", "words": [], "share": 0.0, "growth_um": med.tolist(), "trend_share": float(trends(bars, s, feat).any(axis=1).mean())}
     bm = bar_modes(feat, bars)
     se = float(np.nanmedian(bm["se_E"])) / np.sqrt(max(1, len(E)))
     a, b = lever_arms(feat)
     r = describe(med[:4], med[4:], trend_u=tr[:4], trend_v=tr[4:], se=se, a=a, b=b, xi=np.asarray(feat["xi"]), eta=np.asarray(feat["eta"]),
                  share_global=s["share_global"], share_edge=s["share_edge"], share_corner=s["share_corner"], share_pair=s["share_pair"],
                  rot_angle_deg=s["rot_angle_deg"], sig_k=s["sig_k"])
-    return {**r, "growth_um": med.tolist(), "trend_share": float(trends(bars, s).any(axis=1).mean())}
+    return {**r, "growth_um": med.tolist(), "trend_share": float(trends(bars, s, feat).any(axis=1).mean())}
 
 
 def reset_by_mode(feat: dict, bars: list[dict], s: dict) -> dict:

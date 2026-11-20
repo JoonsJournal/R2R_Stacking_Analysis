@@ -11,7 +11,7 @@ import numpy as np
 
 from ..store import store
 from . import cases, heavy
-from .light import _arr, bar_modes, trends
+from .light import _arr, bar_levels, bar_modes, trends
 from .modes import MODES
 from .settings import digest, settings
 
@@ -30,7 +30,7 @@ def _made(eq: str, prod: str, roll: str) -> bool:
 
 
 FAILED = "failed.json"
-ROW_VERSION = 1  # (a roll's summary row; bump when the row's content changes)
+ROW_VERSION = 2  # (RC8 U-18: the levels · margins) (a roll's summary row; bump when the row's content changes)
 _mem_failed: dict[str, str] = {}  # (no dataset folder: kept in memory)
 
 
@@ -136,7 +136,10 @@ def _row(eq: str, prod: str, roll: str, s: dict) -> dict:
             warnings.simplefilter("ignore", RuntimeWarning)
             row["grow"] = [float(x) for x in np.nanmax(np.abs(E), axis=1)]
             row["jit"] = [float(x) for x in np.nanmedian(_arr(bars, "sigma"), axis=1)]
-        row["tbar"] = float(trends(bars, s).any(axis=1).mean())
+        row["tbar"] = float(trends(bars, s, f).any(axis=1).mean())
+        lv = bar_levels(f, bars, s)  # (RC8 U-18)
+        row["lv"] = lv["level"]
+        row["mg"] = [m for m in lv["margin_um"] if m is not None]
         w = a.get("wording", {})
         row["kind"] = w.get("kind", "none")
         main = max(w.get("shares", {"Tx": 0}), key=lambda k: w.get("shares", {}).get(k, 0)) if w.get("shares") else None
@@ -166,7 +169,7 @@ def summary() -> dict:
     done = [r for r in rolls if _made(*r)]
     failed = Counter(bad[k] for k in (heavy.key(*r) for r in rolls) if k in bad)
     n_bars = few = 0
-    grow, jit, tbar = [], [], []
+    grow, jit, tbar, lvl, mgs = [], [], [], Counter(), []
     rho_cat, word_kind, case_n, out_kind = Counter(), Counter(), Counter(), Counter()
     near = periodic = 0
     periods, cam_eq = [], set()
@@ -181,6 +184,9 @@ def summary() -> dict:
         grow += row["grow"]
         jit += row["jit"]
         tbar.append(row["tbar"])
+        for x in row.get("lv", []):
+            lvl[x or "µm"] += 1
+        mgs += row.get("mg", [])
         word_kind[row["kind"]] += 1
         rho_cat[row["rho"]] += 1
         for i in row["ids"]:
@@ -204,6 +210,11 @@ def summary() -> dict:
         "growth_um": {"p50": q(grow, 50), "p90": q(grow, 90), "p99": q(grow, 99)},
         "jitter_um": jm,
         "trend_bar_share": round(float(np.mean(tbar)), 3) if tbar else None,
+        # RC8 U-18: the bars by the design margin their growth uses (없음 · 작음 · 큼 · 등급 한 칸), the median margin used,
+        # the share with no design margin (judged by the µm floor)
+        "effect_levels": {k: round(lvl[k] / max(1, sum(lvl.values())), 3) for k in ("none", "small", "big", "grade")} if lvl else None,
+        "margin_used_um_p50": round(float(np.median(mgs)), 1) if mgs else None,
+        "no_margin_bar_share": round(lvl["µm"] / max(1, sum(lvl.values())), 3) if lvl else None,
         "reset": pct(rho_cat, analysed), "wording": pct(word_kind, analysed),
         "cases_top": [[k, round(v / analysed, 3)] for k, v in case_n.most_common(7)] if analysed else [],
         "outlier_bar_share": {k: round(v / max(1, n_bars), 3) for k, v in out_kind.items()},
@@ -213,13 +224,16 @@ def summary() -> dict:
         "equipment_analysis": None,  # (stage 6: the cause analysis)
     }
     rec = []
-    if jm:
+    if jm and round(max(1.0, 1.5 * jm), 1) > s["min_effect_um"]:  # (RC8 U-14: 6 µm was chosen — only a raise is suggested)
         r = round(max(1.0, 1.5 * jm), 1)
-        rec.append({"key": "min_effect_um", "now": s["min_effect_um"], "suggest": r, "why": f"층별 흔들림의 중앙값 {jm} µm 의 1.5배"})
-    if out["trend_bar_share"] is not None and out["trend_bar_share"] > 0.5:
-        rec.append({"key": "min_effect_um", "now": s["min_effect_um"], "suggest": round(s["min_effect_um"] * 1.5, 1), "why": "\"경향 있음\" bar 가 절반을 넘음"})
+        rec.append({"key": "min_effect_um", "now": s["min_effect_um"], "suggest": r, "why": f"층별 흔들림의 중앙값 {jm} µm 의 1.5배 — 설계 마진이 없는 bar 와 시작값의 흐름에 쓰는 기준"})
+    lv = out["effect_levels"] or {}
+    if lv and lv.get("none", 0) < 0.1 and (out["no_margin_bar_share"] or 0) < 0.5:
+        rec.append({"key": "min_effect_pct", "now": s["min_effect_pct"], "suggest": round(s["min_effect_pct"] * 1.5, 1), "why": "\"없음\" bar 가 10 % 아래 — 가르는 힘이 약함"})
+    elif out["trend_bar_share"] is not None and out["trend_bar_share"] > 0.5 and (out["no_margin_bar_share"] or 0) >= 0.5:
+        rec.append({"key": "min_effect_um", "now": s["min_effect_um"], "suggest": round(s["min_effect_um"] * 1.5, 1), "why": "\"경향 있음\" bar 가 절반을 넘음(설계 마진이 없는 자료)"})
     if out["near_threshold"] is not None and out["near_threshold"] > 0.25:
         rec.append({"key": "share_* · reset_*", "now": None, "suggest": None, "why": f"기준값 가까이에서 갈린 판정이 {round(out['near_threshold'] * 100)} % — 판정이 흔들림"})
     out["recommend"] = rec
-    out["settings"] = {k: s[k] for k in ("min_bars", "min_layers", "min_effect_um", "sig_k", "share_global", "share_edge", "reset_high", "reset_low", "outlier_k", "period_acf")}
+    out["settings"] = {k: s[k] for k in ("min_bars", "min_layers", "min_effect_um", "min_effect_pct", "effect_levels_pct", "sig_k", "share_global", "share_edge", "reset_high", "reset_low", "outlier_k", "period_acf")}
     return out

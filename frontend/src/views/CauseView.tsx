@@ -311,10 +311,10 @@ function TabBody({ tab, d, cases, others, onData, onCase }: { tab: string; d: Ca
   const head = (what: string) => <div className="small muted" style={{ marginBottom: 6 }}>{what}</div>;
   if (tab === 'eq_roll') {
     const modes = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
-    return (<div data-testid="cause-eqroll">{head('가르는 것: 모든 롤에 공통인가(설비) 롤마다 다른가(롤) — 칸 = bar 안에서 자라는 양의 중앙값 (µm, 롤 × 모드)')}
+    return (<div data-testid="cause-eqroll">{head('가르는 것: 모든 롤에 공통인가(설비) 롤마다 다른가(롤) — 칸 = bar 안에서 자라는 양의 중앙값 (µm, 롤 × 모드) · 그 축의 설계 마진을 쓰는 몫 (%p, 1 %p 부터 적음 — 2 %p 아래는 없음, 5 · 10 %p 에서 큼 · 등급 한 칸)')}
       <table className="diag-table small"><thead><tr><th>롤</th><th>모델</th><th>bar</th>{modes.map((m) => <th key={m}>{Lko(`rtmode_${m}`)}</th>)}<th>흔들림</th></tr></thead>
         <tbody>{d.rolls.map((r) => (<tr key={r.roll}><td>{r.roll}</td><td>{r.model}</td><td>{r.n_bars}</td>
-          {modes.map((m) => { const v = r.E?.[m]; return <td key={m} style={{ background: v == null ? undefined : `rgba(${v > 0 ? '209,0,176' : '31,95,191'},${Math.min(0.6, Math.abs(v) / 5)})` }}>{v == null ? '—' : fmt(v, 2)}</td>; })}
+          {modes.map((m) => { const v = r.E?.[m], pp = r.E_pct?.[m]; return <td key={m} style={{ background: v == null ? undefined : `rgba(${v > 0 ? '209,0,176' : '31,95,191'},${Math.min(0.6, Math.abs(v) / 5)})` }}>{v == null ? '—' : fmt(v, 2)}{pp != null && pp >= 1 && <span className="muted" data-testid="cause-eqroll-pct"> · {fmt(pp, 1)} %p</span>}</td>; })}
           <td>{r.jitter != null ? fmt(r.jitter, 2) : '—'}</td></tr>))}</tbody></table>
       {d.families.some((g) => g.per_roll.length) && <><div className="panel-title small" style={{ marginTop: 8 }}>판정표 — 현상마다 롤의 크기 (µm)</div>
         <table className="diag-table small" data-testid="cause-judge"><thead><tr><th>현상</th>{d.rolls.map((r) => <th key={r.roll} title={r.roll}>{r.roll.split('@')[0].slice(-4)}</th>)}<th>공통</th><th>롤마다</th><th>크기(T5)</th><th>모양(T13)</th><th>판정</th></tr></thead>

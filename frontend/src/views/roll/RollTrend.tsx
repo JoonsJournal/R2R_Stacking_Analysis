@@ -20,6 +20,8 @@ import { openMenu } from '../../lib/contextMenu';
 import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { useAppNav } from '../../lib/nav';
 import { LAYER, NONE_COLOR, WARNING_RED } from '../../lib/palette';
+import { levelColor, marginWords } from '../../lib/effect';
+import { EffectLegend } from '../../components/EffectLegend';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { useSessionState } from '../../lib/viewState';
 import { condText, dropBars, setRtCond, useDiagnosis } from '../../lib/rollTrend';
@@ -274,7 +276,7 @@ function Band({ d, bars, axis, sel, onPick }: { d: RollTrendRoll[]; bars: { uid:
   const nav = useAppNav();
   const box = (u: string) => axis.slot(u);
   return (
-    <svg width={W} height={34} data-testid="rt-band" role="img" aria-label="유형 띠 · 이상 bar" style={{ display: 'block', borderTop: '1px solid var(--border)' }}>
+    <><svg width={W} height={34} data-testid="rt-band" role="img" aria-label="유형 띠 · 이상 bar" style={{ display: 'block', borderTop: '1px solid var(--border)' }}>
       <defs><pattern id="rt-dots" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.9" fill="#fff" /></pattern></defs>
       <text x={2} y={12} fontSize={10} fill="#1C1F24" fontWeight={700}>유형 띠</text>
       <text x={2} y={29} fontSize={10} fill="#1C1F24" fontWeight={700}>이상 bar</text>
@@ -282,15 +284,15 @@ function Band({ d, bars, axis, sel, onPick }: { d: RollTrendRoll[]; bars: { uid:
         const s = box(b.uid), c = d[b.r].series!.cell[b.i];
         if (!s || AXIS_L + s[1] < AXIS_L) return null;
         const x = AXIS_L + s[0] + 0.5, w = Math.max(1, s[1] - s[0] - 1);
-        const fill = c.kind === 'grow' ? LAYER.now : c.kind === 'bar' ? WARNING_RED : '#ECEEF1';
-        const tip = c.kind === 'grow' ? `${b.label} · 자람 — ${Lko(`rtmode_${c.mode}`)} ${fmt(c.E, 2)} µm` : c.kind === 'bar' ? `${b.label} · 이상 bar — ${c.what.map((k) => OUT_NAME[k] ?? k).join(' · ')}` : `${b.label} · 경향 없음`;
-        return (<g key={b.uid} style={{ cursor: 'pointer' }} onClick={() => onPick?.(b.uid)} onDoubleClick={() => nav(barHref(b.uid))} data-testid="rt-cell" data-uid={b.uid} data-kind={c.kind}>
+        const fill = c.kind === 'grow' ? levelColor(c.level) : c.kind === 'bar' ? WARNING_RED : '#ECEEF1';
+        const tip = c.kind === 'grow' ? `${b.label} · 자람 — ${Lko(`rtmode_${c.mode}`)} ${fmt(c.E, 2)} µm${marginWords(c.pct, c.level)}` : c.kind === 'bar' ? `${b.label} · 이상 bar — ${c.what.map((k) => OUT_NAME[k] ?? k).join(' · ')}` : `${b.label} · 경향 없음`;
+        return (<g key={b.uid} style={{ cursor: 'pointer' }} onClick={() => onPick?.(b.uid)} onDoubleClick={() => nav(barHref(b.uid))} data-testid="rt-cell" data-uid={b.uid} data-kind={c.kind} data-level={c.kind === 'grow' ? c.level ?? 'um' : ''}>
           <rect x={x} y={3} width={w} height={11} fill={fill} opacity={c.kind === 'grow' ? 0.75 : 1} stroke={b.uid === sel ? '#1F5FBF' : undefined} strokeWidth={b.uid === sel ? 2 : 0} />
           {c.kind === 'bar' && <rect x={x} y={3} width={w} height={11} fill="url(#rt-dots)" />}
           {c.kind === 'bar' && <text x={x + w / 2} y={30} fontSize={9} textAnchor="middle" fill={WARNING_RED} data-testid="rt-out">{c.what.map((k) => OUT_MARK[k] ?? '·').join('')}</text>}
           <title>{tip}</title></g>);
       })}
-    </svg>
+    </svg><EffectLegend style={{ paddingLeft: AXIS_L, marginTop: 2 }} /></>
   );
 }
 

@@ -15,7 +15,7 @@ from app.rolltrend.cases import analyse  # noqa: E402
 from app.rolltrend.settings import settings  # noqa: E402
 from app.rolltrend.tests import physics  # noqa: E402
 
-S = settings()
+S = {**settings(), "min_effect_um": 1.0}  # (RC8 Q41: the scenes are at the rc6 scale — growth 5 µm, σ 1.5 µm, no design margin — with that scale's µm floor; the margin rule (U-12 ~ U-19) is test_rolltrend_margin.py)
 
 
 def _t(cid, **kw):

@@ -480,7 +480,9 @@ export interface FpRunComponent { key: string; name: string; unit: string; v?: (
 export type RtLine = { slope: number | null; p: number | null; line: { from: number; to: number; y0: number; y1: number } | null;
   cp: { at: number; before: number; after: number } | null };
 export type RtRow = { g: (number | null)[]; se: (number | null)[]; d: (number | null)[]; g_line: RtLine; d_line: RtLine };
-export type RtCell = { kind: 'none' } | { kind: 'grow'; mode: string; E: number } | { kind: 'bar'; what: string[] };
+export type RtCell = { kind: 'none' } | { kind: 'grow'; mode: string; E: number; pct?: number | null; level?: EffectLevel | null } | { kind: 'bar'; what: string[] };
+/** RC8 U-15: the design margin the growth inside a bar uses — 없음 < 2 %p ≤ 작음 < 5 ≤ 큼 < 10 ≤ 등급 한 칸 (null: no design margin, the µm floor). */
+export type EffectLevel = 'none' | 'small' | 'big' | 'grade';
 export type RtFinding = { id: string; level: string; show: boolean; bars?: string[]; label?: string; camera?: string; signal?: string; [k: string]: unknown };
 export type RtOutlier = { uid: string; label: string; kinds: string[]; events: number; kinked: boolean; stop: boolean };
 export type RollTrendRoll = {
@@ -498,7 +500,7 @@ export type CauseFamily = { key: string; title: string; mode?: string; per_roll:
   facts: Record<string, boolean>; tests: Record<string, unknown>; candidates: CauseCand[]; verdict: string; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
   other: string; undecided: string | null; curves?: number[][]; ridges?: (number | null)[][]; relation?: number[][]; ratio?: number[]; series?: number[]; period_layers?: number | null; needs?: string[]; note?: string;
   arrows?: { corner: string; camera?: string; actual: (number | null)[]; expected: (number | null)[] }[]; say?: string[] }; // (RC7 6-4: cam_flip only)
-export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
+export type CauseRoll = { roll: string; model: string | null; n_bars: number; enough: boolean; E?: Record<string, number>; E_pct?: Record<string, number | null>; D0?: Record<string, number>; jitter?: number; t0?: string | null };
 export type CauseCamera = { channels: string[]; relation: (number | null)[][] | null; noise: (number | null)[] | null; start_offset: (number | null)[][];
   unreadable?: { roll: string; camera: string; axis: string; why: string }[]; per_roll_flip?: { roll: string; flipped: string[] }[] }; // (RC7 6-1 · 6-2)
 export type RollHistory = { made?: string; stored_days?: number; print_lot?: string; wound?: '' | 'outer_first' | 'outer_last'; core_mm?: number; outer_mm?: number; memo?: string };
@@ -516,6 +518,7 @@ export type DiagCand = { id: string; side: 'roll' | 'equip' | 'camera'; cases: s
   support: { fact: string; text: string; bundle: string }[]; oppose: { fact: string; text: string; bundle: string }[]; check: string; lean?: string | null };
 export type Diagnosis = {
   equip_id: string; product: string; rolls: string[]; level: number; head: { inside: string; rho: string | null; along: string }; impact: string;
+  margin_line?: string | null; // (RC8 U-16: the growth as the design margin it uses)
   evidence: DiagEvidence[]; found: string[]; candidates: DiagCand[]; sides: Record<string, { p: number; pct: string; range: [string, string] }>;
   other: string | null; undecided: string | null; verdict: string; families?: { key: string; title: string; verdict: string }[]; // (RC7 N1 ~ N4: ⑤'s findings — the conclusion is the first one's)
   
@@ -527,6 +530,7 @@ export type Diagnosis = {
 export interface RolltrendSummary {
   rolls: { all: number; made: number; analysed: number; bars: number; too_few: number; failed: number; failed_kinds: Record<string, number> };
   growth_um: { p50: number | null; p90: number | null; p99: number | null }; jitter_um: number | null; trend_bar_share: number | null;
+  effect_levels?: Record<EffectLevel, number> | null; margin_used_um_p50?: number | null; no_margin_bar_share?: number | null; // (RC8 U-18)
   reset: Record<string, number>; wording: Record<string, number>; cases_top: [string, number][]; outlier_bar_share: Record<string, number>;
   near_threshold: number | null; periodic: { share: number | null; median_layers: number | null }; camera_suspect_equipments: number;
   recommend: { key: string; now: number | null; suggest: number | null; why: string }[]; settings: Record<string, number>;

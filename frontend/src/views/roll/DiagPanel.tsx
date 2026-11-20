@@ -27,7 +27,7 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
       <div className="row" style={{ gap: 6 }}><b>진단</b><span className="muted small">근거 수준 {'●'.repeat(diag.level)}{'○'.repeat(5 - diag.level)}</span>
         <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} data-testid="diag-close" onClick={() => useUI.getState().set({ diagOpen: false })}>닫기</button></div>
       <section data-testid="diag-head"><h4>① 한 줄 결론</h4>
-        <p><b>bar 안</b>: {diag.head.inside}{diag.head.rho ? ` (${diag.head.rho})` : ''}</p><p><b>롤 방향</b>: {diag.head.along}</p></section>
+        <p><b>bar 안</b>: {diag.head.inside}{diag.head.rho ? ` (${diag.head.rho})` : ''}</p>{diag.margin_line && <p className="small" data-testid="diag-margin">{diag.margin_line}</p>}<p><b>롤 방향</b>: {diag.head.along}</p></section>
       <section data-testid="diag-impact"><h4>② 영향</h4><p>{diag.impact}</p></section>
       <section data-testid="diag-evidence"><h4>③ 근거</h4>
         <ul>{diag.evidence.map((e, i) => (

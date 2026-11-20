@@ -15,7 +15,7 @@ import warnings
 
 import numpy as np
 
-from .light import _arr, bar_modes, growth_wording, trends
+from .light import _arr, bar_levels, bar_modes, growth_wording, trends
 from .modes import MODES, describe, modes
 from .repeat import reset_ratio
 from .roll import approach, change_point, outliers, period, trend
@@ -134,6 +134,19 @@ def _explained(found: list[dict], use: list[dict], bm: dict, me: float) -> list[
         drop.add("A15")  # (a growing jitter makes the odd / even difference noisier)
     return [f for f in found if f["id"] not in drop]
 
+
+
+def _level_shares(lv: dict) -> dict:
+    """RC8 U-15 · U-18: the shares of the bars by the margin their growth uses, the median margin used, and the share
+    without a design margin (the µm floor)."""
+    n = len(lv["level"])
+    if not n:
+        return {"n": 0}
+    out = {k: round(sum(x == k for x in lv["level"]) / n, 3) for k in ("none", "small", "big", "grade")}
+    used = [m for m in lv["margin_um"] if m is not None]
+    out.update({"n": n, "no_margin": round(sum(x is None for x in lv["level"]) / n, 3),
+                "margin_um_p50": round(float(np.median(used)), 1) if used else None})
+    return out
 
 def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[int, int] | None = None) -> dict:
     """One roll → {enough, findings [...], outlier_bars, wording, reset, start_wording, numbers}. exclude: uids left out by
@@ -484,9 +497,10 @@ def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[in
     show = s.get("show", {})
     for f in found:
         f["show"] = bool(show.get(f["id"], True))
-    tb = trends(keep, s)
+    tb = trends(keep, s, feat)
+    lv = bar_levels(feat, keep, s)
     out = {"enough": True, "n_bars": len(use), "n_used": len(keep), "findings": found, "outlier_bars": out_bars, "wording": wording,
-           "reset": reset, "rho_all": rho_all, "start_wording": start_word, "trend_bars": float(tb.any(axis=1).mean()) if tb.size else 0.0,
+           "reset": reset, "rho_all": rho_all, "start_wording": start_word, "trend_bars": float(tb.any(axis=1).mean()) if tb.size else 0.0, "levels": _level_shares(lv),
            "none": not found and not grows, "not_judged": not_judged,
            "detect_um": float(max(me, s["sig_k"] * _nanmed(bm_use["se_E"])))}  # (the smallest change this roll can show)
     from . import tests as discrimination  # (7.4 · 7.5: on what was found)

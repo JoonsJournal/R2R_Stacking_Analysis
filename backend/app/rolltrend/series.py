@@ -8,7 +8,7 @@ import warnings
 
 import numpy as np
 
-from .light import _arr, bar_modes, trends
+from .light import _arr, bar_levels, bar_modes, trends
 from .modes import MODES
 from .roll import change_point, trend
 
@@ -79,7 +79,8 @@ def series(feat: dict, s: dict, analysis: dict, exclude: set[str] | None = None,
         Z = _arr(bars, "z") if "z" in bars[0]["f"] else np.full((n, 1), np.nan)
         par = np.nanmedian(np.abs(Z - np.nanmedian(Z[used], axis=0)), axis=1) if used.any() else np.full(n, np.nan)
         # the band: per bar what it does — one bar (an outlier), grows (with its largest mode), or nothing
-        tr = trends(bars, s)
+        tr = trends(bars, s, feat)
+        lvl = bar_levels(feat, bars, s)  # (RC8 U-16: the margin the growth uses, beside its µm)
         out_by = {o["uid"]: o for o in analysis.get("outlier_bars", [])}
         cell = []
         for i, b in enumerate(bars):
@@ -87,7 +88,7 @@ def series(feat: dict, s: dict, analysis: dict, exclude: set[str] | None = None,
                 cell.append({"kind": "bar", "what": out_by[b["uid"]]["kinds"]})
             elif tr[i].any():
                 mm = max(MODES, key=lambda m: abs(bm["E"][m][i]) if np.isfinite(bm["E"][m][i]) else -1)
-                cell.append({"kind": "grow", "mode": mm, "E": round(float(bm["E"][mm][i]), 3)})
+                cell.append({"kind": "grow", "mode": mm, "E": round(float(bm["E"][mm][i]), 3), "pct": lvl["pct"][i], "level": lvl["level"][i]})
             else:
                 cell.append({"kind": "none"})
     return {"uids": [b["uid"] for b in bars], "labels": [b["label"] for b in bars], "used": used.tolist(), "rows": rows, "cams": cams,

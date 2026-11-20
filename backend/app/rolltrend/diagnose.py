@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import itertools
 
+import numpy as np
+
 from ..causeanalysis.prob import pct, probability, strength, verdict
 from .evidence import B_WORD, collect, words
 from .hypotheses import BUNDLE, H, SAY, SAY_AGAINST, score
@@ -104,6 +106,36 @@ def _requests(cands: list[dict], facts: dict, analyses: list[dict]) -> list[dict
     return out
 
 
+
+def _margin_line(ok: list[dict], s: dict) -> str | None:
+    """RC8 U-16: the growth inside the bars as the design margin it uses — the bars of the rolls by level (없음 < 2 %p ≤
+    작음 < 5 ≤ 큼 < 10 ≤ 등급 한 칸), the median margin used; without a design margin the µm floor (U-14)."""
+    n = {k: 0.0 for k in ("none", "small", "big", "grade", "no_margin")}
+    tot, used = 0, []
+    for a in ok:
+        lv = a.get("levels") or {}
+        k = lv.get("n", 0)
+        if not k:
+            continue
+        tot += k
+        for x in n:
+            n[x] += lv.get(x, 0.0) * k
+        if lv.get("margin_um_p50") is not None:
+            used.append(lv["margin_um_p50"])
+    if not tot:
+        return None
+    if n["no_margin"] >= tot * 0.999:
+        return f"bar 안에서 자라는 양: 설계 마진이 없어 µm 기준({s['min_effect_um']:g} µm)으로 판정"
+    a_, b_, c_ = s["effect_levels_pct"]
+    pc = lambda k: round(100 * n[k] / tot)  # noqa: E731
+    line = (f"bar 안에서 자라는 양이 쓰는 설계 마진: 없음(< {a_:g} %p) {pc('none')} % · 작음({a_:g} ~ {b_:g}) {pc('small')} % · "
+            f"큼({b_:g} ~ {c_:g}) {pc('big')} % · 등급 한 칸(≥ {c_:g}) {pc('grade')} %")
+    if used:
+        line += f" — 설계 마진 약 {float(np.median(used)):.0f} µm"
+    if n["no_margin"]:
+        line += f" · 설계 마진이 없는 bar {pc('no_margin')} % 는 µm 기준"
+    return line
+
 def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: dict) -> dict:
     ev = collect(eq, product, analyses, feats, s)
     facts, found = ev["facts"], set(ev["ids"])
@@ -164,13 +196,14 @@ def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: 
     det = [a.get("detect_um") for a in ok if a.get("detect_um")]
     if det:
         limits.append(f"이 롤에서 볼 수 있는 가장 작은 변화: 약 {max(det):.1f} µm (층별 흔들림과 층수에서)")
+    margin_line = _margin_line(ok, s)
     mid = _middle_cams(analyses)
     if mid:
         limits.append(f"가운데 카메라 {mid}대는 이 분석에 쓰지 않았습니다 (모서리 넷만 — P49)")
     hidden = sorted({x["id"] for a in ok for x in a.get("findings", []) if not x.get("show", True)})
     if hidden:
         limits.append(f"찾았지만 이름을 붙이지 않은 유형: {', '.join(hidden)} (합성 검증 95 % 미만)")
-    return {"level": level, "head": head, "impact": impact, "evidence": ev["items"], "facts": facts, "found": sorted(found),
+    return {"level": level, "head": head, "impact": impact, "margin_line": margin_line, "evidence": ev["items"], "facts": facts, "found": sorted(found),
             "candidates": [{k: v for k, v in c.items() if k not in ("raw",)} for c in cands],
             "sides": {k: {"p": v, "pct": pct(v), "range": [pct(x) for x in res["side_range"].get(k, [v, v])]} for k, v in res["side"].items()},
             "other": pct(res["other"]), "undecided": pct(res["undecided"]) if res["undecided"] >= 0.05 else None,

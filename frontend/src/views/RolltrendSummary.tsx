@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, forgetCached, type JobSnap } from '../api';
 import { useAsync } from '../hooks';
+import { LEVEL_KO } from '../lib/effect';
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(x * 1000) / 10} %`);
 const shares = (m: Record<string, number>) => Object.entries(m).map(([k, v]) => `${k} ${pct(v)}`).join(' · ') || '—';
@@ -76,7 +77,8 @@ export function RolltrendSummary() {
     ['1', '분석한 롤 · bar · "자료 부족" 롤', `${d.rolls.analysed} · ${d.rolls.bars} · ${d.rolls.too_few} (계산한 롤 ${d.rolls.made} / ${d.rolls.all}${d.rolls.failed ? ` · 계산 못 한 롤 ${d.rolls.failed}: ${Object.entries(d.rolls.failed_kinds).map(([k, v]) => `${k} ${v}`).join(' · ')}` : ''})`],
     ['2', '자라는 양 (우세 모드) 중앙값 · 90 % · 99 %', `${d.growth_um.p50 ?? '—'} · ${d.growth_um.p90 ?? '—'} · ${d.growth_um.p99 ?? '—'} µm`],
     ['3', '층별 흔들림의 중앙값', d.jitter_um == null ? '—' : `${d.jitter_um} µm`],
-    ['4', '"경향 있음" bar 의 비율', pct(d.trend_bar_share)],
+    ['4', '자라는 양이 쓰는 설계 마진: 없음 · 작음 · 큼 · 등급 한 칸 (bar)', d.effect_levels ? (['none', 'small', 'big', 'grade'] as const).map((k) => `${LEVEL_KO[k]} ${pct(d.effect_levels![k])}`).join(' · ') : `"경향 있음" ${pct(d.trend_bar_share)}`],
+    ['4a', '쓴 설계 마진의 중앙값 · 설계 마진이 없어 µm 기준을 쓴 bar', `${d.margin_used_um_p50 ?? '—'} µm · ${pct(d.no_margin_bar_share)}`],
     ['5', '되돌아감', shares(d.reset)],
     ['6', '서술 낱말', shares(Object.fromEntries(Object.entries(d.wording).map(([k, v]) => [KIND[k] ?? k, v])))],
     ['7', '많이 나온 유형', d.cases_top.map(([k, v]) => `${k} ${pct(v)}`).join(' · ') || '—'],
