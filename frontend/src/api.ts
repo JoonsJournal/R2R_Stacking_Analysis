@@ -673,6 +673,13 @@ const retriable = (e: unknown) => e instanceof ApiError
 
 /** Screen data: no fixed time limit (the server may compute for a while — PLAN P5), one automatic retry after a
  *  network error or a 5xx, shared per URL, cancelled when every asking screen part has moved on (P6). */
+const windows: string[] = [];
+/** The zoomed FP run windows kept: the last few (moving back and forth asks nothing), older settled ones let go. */
+function keepFew(url: string, n = 8) {
+  windows.push(url);
+  while (windows.length > n) { const old = windows.shift()!; const f = cache.get(old); if (f?.settled) cache.delete(old); }
+}
+
 export function get<T>(path: string): Promise<T> {
   const url = withDataset(path);
   let f = cache.get(url);
@@ -686,6 +693,7 @@ export function get<T>(path: string): Promise<T> {
     const nf: Flight = { p, ctl, users: 0, pinned: false, settled: false };
     p.then(() => { nf.settled = true; }, () => { nf.settled = true; if (cache.get(url) === nf) cache.delete(url); });
     cache.set(url, nf);
+    if (/\/fp-run\?.*[?&]x0=/.test(url)) keepFew(url); // (RC8 묶음 D: a zoomed run's windows — a few MB each, fetched ahead)
     f = nf;
   }
   const sig = ambient;

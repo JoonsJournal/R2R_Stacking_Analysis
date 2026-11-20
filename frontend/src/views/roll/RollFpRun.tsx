@@ -156,10 +156,28 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [playWin, setPlayWin] = useState<[number, number] | null>(null);
   const fz = playWin ?? zoom;
   const win = fz && full ? [colOfU(fz[0], full.bars), colOfU(fz[1], full.bars)] : null;
-  const [part] = useAsync(() => (win && win[0] != null && win[1] != null && win[1] > win[0] && full ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2 * (playWin && zoom ? Math.max(1, Math.round((playWin[1] - playWin[0]) / Math.max(1e-6, zoom[1] - zoom[0]))) : 1), x0: win[0], x1: win[1], limits: lim, rows: rowsKind, part: partQ }) : Promise.resolve(null)),
+  // RC8 묶음 D (회사 C2: moving a zoomed chart took 4 ~ 5 s): the screens on each side are fetched ahead once the view's
+  // own values are in (one request for three widths, the same step), so a move within them asks nothing; a view not yet
+  // covered shows the whole run's thinned values at once instead of the old window's (the sharp ones follow).
+  const aheadKey = [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, full?.x, lim, rowsKind, partQ].join('|');
+  const [ahead, setAhead] = useState<{ key: string; d: FpRun } | null>(null);
+  const aheadOk = !playWin && xMode !== 'time' && ahead?.key === aheadKey; // (and of this zoom's step: a zoom in asks again)
+  const covers = (r: FpRun | null | undefined, a: number | null | undefined, b: number | null | undefined) => !!r && a != null && b != null && r.window[0] <= a && r.window[1] >= b;
+  const [part] = useAsync(() => (win && win[0] != null && win[1] != null && win[1] > win[0] && full ? (aheadOk && covers(ahead.d, win[0], win[1]) && ahead.d.window[1] - ahead.d.window[0] <= 3.5 * (win[1] - win[0]) ? Promise.resolve(ahead.d) : api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2 * (playWin && zoom ? Math.max(1, Math.round((playWin[1] - playWin[0]) / Math.max(1e-6, zoom[1] - zoom[0]))) : 1), x0: win[0], x1: win[1], limits: lim, rows: rowsKind, part: partQ })) : Promise.resolve(null)),
     [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, win?.[0], win?.[1], full?.x, lim, rowsKind, partQ]);
   const [camData] = useAsync(() => (camOn && rolls.length ? api.fpRunCams(eq, { product, rolls, ng }) : Promise.resolve(null)), [eq, product, rolls.join(','), ng, camOn]);
-  const d: FpRun | null = (zoom && part) ? part : full;
+  const partFits = !!part && (playWin != null || xMode === 'time' || covers(part, win?.[0], win?.[1]));
+  const d: FpRun | null = (zoom && part && partFits) ? part : full;
+  useEffect(() => {  // (RC8 묶음 D: fetch ahead — after the view's own values, never while playing or on the time axis)
+    if (!part || !partFits || !full || !win || win[0] == null || win[1] == null || playWin || xMode === 'time') return undefined;
+    const w = win[1] - win[0], a = Math.max(0, win[0] - w), b = Math.min(full.x, win[1] + w);
+    if (aheadOk && ahead.d.window[1] - ahead.d.window[0] <= 3.5 * w && covers(ahead.d, Math.max(0, win[0] - w / 2), Math.min(full.x, win[1] + w / 2))) return undefined;
+    let live = true;
+    const k = Math.max(1, Math.round((b - a) / Math.max(1, w)));
+    void api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2 * k, x0: a, x1: b, limits: lim, rows: rowsKind, part: partQ })
+      .then((r) => { if (live) setAhead({ key: aheadKey, d: r }); }).catch(() => { /* (only ahead: the view asks again itself) */ });
+    return () => { live = false; };
+  }, [part, win?.[0], win?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const [x0, x1] = d ? d.window : [0, 1];
   // RC6 5-4 (ANIMATION 4.1 · 3.2): while the animation plays or is paused the rows' value axes stay as they were when it
   // started (each row fitted once on what it shows, 수동); ⏹ gives the axes back. A zoomed chart turns a page when the
@@ -693,7 +711,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
     onClear: () => { if (sel) { clearSpan(); return; } setPoint(null); if (getSelection().uid) pick(null); }, fit, onContext, onMenuKey, onCopy }; // (Esc: the span first, then the point — U-7)
   return (
-    <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
+    <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-view={zoom && win ? `${win[0]}-${win[1]}` : ''} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
       data-tool={tool} data-sel={sel ? `${sel.a}-${sel.b}` : ''}>
       <DiagLine diag={diag} outliers={[...rtOut]} testid="fprun-diag" err={diagErr} onRetry={diagRetry} />
       <ChartTools name="fprun" split value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
