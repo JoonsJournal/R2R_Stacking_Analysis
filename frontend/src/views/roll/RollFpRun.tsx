@@ -691,19 +691,29 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   };
   const onCopy = () => { if (sel) void copyCols(sel.a, sel.b); else if (point) void copyCols(point.col, point.col + 1); };
   // the span's numbers on the state line (as a spreadsheet's status bar): the first shown row's mean · range · slope
+  // RC8 F · rc6 #7: on [전체 층] the odd and even layers are two lines (their offset is the design stagger) — the span's
+  // range and slope over both mixed are the offset, not the change: they are given per parity
   const selStats = (() => {
     if (!sel || !charts[0]) return null;
-    const c = charts[0], xs0: number[] = [], ys0: number[] = [];
-    for (let k = 0; k < (c.v ?? c.lo ?? []).length; k++) {
-      const col = x0 + k * d.step; if (col < sel.a || col >= sel.b) continue;
-      const cv = columnValues(c, k, ui.parity as Parity, d.layer_of.odd); if (!cv) continue;
-      xs0.push(d.layer_of.layer[k]); ys0.push((cv[0] + cv[1]) / 2);
-    }
-    if (ys0.length < 2) return null;
-    const mx = xs0.reduce((a, b) => a + b, 0) / xs0.length, my = ys0.reduce((a, b) => a + b, 0) / ys0.length;
-    const sxx = xs0.reduce((a, x) => a + (x - mx) ** 2, 0), sxy = xs0.reduce((a, x, i) => a + (x - mx) * (ys0[i] - my), 0);
+    const c = charts[0];
     const one = barOf(sel.a) === barOf(Math.max(sel.a, sel.b - 1));
-    return { name: rowName(c), mean: my, range: Math.max(...ys0) - Math.min(...ys0), slope: one && sxx ? (sxy / sxx) * 100 : null };
+    const of = (par: Parity) => {
+      const xs0: number[] = [], ys0: number[] = [];
+      for (let k = 0; k < (c.v ?? c.lo ?? []).length; k++) {
+        const col = x0 + k * d.step; if (col < sel.a || col >= sel.b) continue;
+        const cv = columnValues(c, k, par, d.layer_of.odd); if (!cv) continue;
+        xs0.push(d.layer_of.layer[k]); ys0.push((cv[0] + cv[1]) / 2);
+      }
+      if (ys0.length < 2) return null;
+      const mx = xs0.reduce((a, b) => a + b, 0) / xs0.length, my = ys0.reduce((a, b) => a + b, 0) / ys0.length;
+      const sxx = xs0.reduce((a, x) => a + (x - mx) ** 2, 0), sxy = xs0.reduce((a, x, i) => a + (x - mx) * (ys0[i] - my), 0);
+      return { mean: my, range: Math.max(...ys0) - Math.min(...ys0), slope: one && sxx ? (sxy / sxx) * 100 : null };
+    };
+    const parts = ui.parity === 'all' ? ([['홀', of('odd')], ['짝', of('even')]] as const).filter(([, v]) => v != null) as [string, NonNullable<ReturnType<typeof of>>][]
+      : ([[ui.parity === 'odd' ? '홀' : '짝', of(ui.parity as Parity)]] as const).filter(([, v]) => v != null) as [string, NonNullable<ReturnType<typeof of>>][];
+    if (!parts.length) return null;
+    const say = (v: { mean: number; range: number; slope: number | null }) => `평균 ${fmt(v.mean, 2)} µm · 범위 ${fmt(v.range, 2)} µm${v.slope != null ? ` · 기울기 ${fmt(v.slope, 2)} µm/100층` : ''}`;
+    return { name: rowName(c), text: parts.map(([w, v]) => `${parts.length > 1 ? `${w} ` : ''}${say(v)}`).join(' | ') };
   })();
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
     uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
@@ -768,7 +778,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         {sel && selBar && <span className="chip accent row" style={{ gap: 4, minWidth: 0, flexShrink: 1 }} data-testid="fprun-chip-sel">
           선택: {selBar[1] === selBar[0] ? `${d.bars[selBar[0]]?.label} · ${ends(sel)[0] ?? '?'}~${ends(sel)[1] ?? '?'}층`
             : `${d.bars[selBar[0]]?.label} ${ends(sel)[0] ?? '?'}층 ~ ${d.bars[selBar[1]]?.label} ${ends(sel)[1] ?? '?'}층`}
-          {selStats && <span className="muted" data-testid="fprun-sel-stats" style={{ minWidth: 0, flexShrink: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${selStats.name} 평균 ${fmt(selStats.mean, 2)} µm · 범위 ${fmt(selStats.range, 2)} µm${selStats.slope != null ? ` · 기울기 ${fmt(selStats.slope, 2)} µm/100층` : ''}`}> · {selStats.name} 평균 {fmt(selStats.mean, 2)} µm · 범위 {fmt(selStats.range, 2)} µm{selStats.slope != null ? ` · 기울기 ${fmt(selStats.slope, 2)} µm/100층` : ''}</span>}
+          {selStats && <span className="muted" data-testid="fprun-sel-stats" style={{ minWidth: 0, flexShrink: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${selStats.name} ${selStats.text}`}> · {selStats.name} {selStats.text}</span>}
           <button type="button" className="btn sm" data-testid="fprun-open" onClick={() => (selBar[0] === selBar[1] ? openSpan(sel.a, sel.b) : chain(Array.from({ length: selBar[1] - selBar[0] + 1 }, (_, i) => selBar[0] + i)))}>{selBar[0] === selBar[1] ? 'Bar 보기에서 열기' : `Bar 보기에서 차례로 보기 (${selBar[1] - selBar[0] + 1}개)`}</button>
           <button type="button" className="btn sm" data-testid="fprun-sel-zoom" onClick={() => zoomToCols(sel.a, sel.b)}>확대</button>
           {selBar[0] === selBar[1] && <button type="button" className="btn sm" data-testid="fprun-stitch-sel" onClick={() => { setStitch(`${ends(sel)[0]}-${ends(sel)[1]}`); setZoom(null); setSel(null); }}>이 구간 이어 보기</button>}
