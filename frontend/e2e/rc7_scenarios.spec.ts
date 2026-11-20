@@ -150,3 +150,56 @@ test('T-4 · B22: Esc while dragging on a chart drops the drag — letting go af
   await page.mouse.move(b.x + b.width * 0.3, y); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.6, y, { steps: 6 }); await page.mouse.up();
   await expect(page.getByTestId('fprun')).not.toHaveAttribute('data-sel', ''); // (a drag without Esc still makes one)
 });
+
+test('무작위 101 · B23: an even layer chosen, then 홀수층 — the point moves to the odd neighbour in ③ and the separate window alike', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const pointOf = async (p: import('@playwright/test').Page) => (/(Bar\d+)[^\d]*(\d+)층/.exec(await p.getByTestId('fprun-point').innerText().catch(() => '')) ?? []).slice(1).join(':');
+  await page.addInitScript(() => { try { localStorage.setItem('r2r.roll.tab', 'fprun'); } catch { /* none */ } });
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('fprun-anim')).toBeVisible({ timeout: 30000 });
+  const [aw] = await Promise.all([context.waitForEvent('page'), page.getByTestId('fprun-anim').click()]);
+  await aw.waitForURL(/\/roll-anim\?/);
+  const q = new URL(aw.url()).search; await aw.close();
+  const w = await context.newPage(); await w.goto(`/roll-fp${q}`);
+  await expect(w.locator('[data-testid="fprun-marks"]').first()).toBeVisible({ timeout: 30000 });
+  const cv = page.locator('[data-testid="fprun-marks"]').first(); await cv.scrollIntoViewIfNeeded();
+  const b = (await cv.boundingBox())!;
+  let even = '';
+  for (const f of [0.2, 0.31, 0.43, 0.57, 0.68, 0.79]) {
+    await page.mouse.click(b.x + b.width * f, b.y + b.height / 2);
+    const p = await pointOf(page);
+    if (p && Number(p.split(':')[1]) % 2 === 0) { even = p; break; }
+  }
+  expect(even).not.toBe('');
+  await page.getByTestId('fprun').getByRole('button', { name: '홀수층', exact: true }).first().click();
+  const [bar, layer] = even.split(':');
+  const want = `${bar}:${Number(layer) - 1}`;
+  await expect.poll(() => pointOf(page), { timeout: 5000 }).toBe(want);
+  await expect.poll(() => pointOf(w), { timeout: 5000 }).toBe(want);
+});
+
+test('무작위 102 · B24: a bar\'s first layer chosen in another window — ③ thinned (a column may begin in the bar before) names the same bar', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext();
+  const pointOf = async (p: import('@playwright/test').Page) => (/(Bar\d+)[^\d]*(\d+)층/.exec(await p.getByTestId('fprun-point').innerText().catch(() => '')) ?? []).slice(1).join(':');
+  const page = await ctx.newPage();
+  await page.addInitScript(() => { try { localStorage.setItem('r2r.roll.tab', 'fprun'); } catch { /* none */ } });
+  await page.setViewportSize({ width: 600, height: 900 });
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('fprun')).toHaveAttribute('data-step', '2', { timeout: 30000 });
+  const [aw] = await Promise.all([ctx.waitForEvent('page'), page.getByTestId('fprun-anim').click()]);
+  await aw.waitForURL(/\/roll-anim\?/);
+  const q = new URL(aw.url()).search; await aw.close();
+  const w = await ctx.newPage(); await w.setViewportSize({ width: 1600, height: 900 }); await w.goto(`/roll-fp${q}`);
+  const wc = w.getByTestId('fprun-chart').first().locator('canvas').first();
+  await expect(wc).toBeVisible({ timeout: 30000 });
+  await wc.scrollIntoViewIfNeeded();
+  const bb = (await wc.boundingBox())!;
+  const starts = (JSON.parse((await wc.getAttribute('data-bar-x'))!) as [string, number][]).slice(1);
+  for (const [, x] of starts) {
+    await w.mouse.click(bb.x + x + 1, bb.y + bb.height / 2);
+    const want = await pointOf(w);
+    await expect.poll(() => pointOf(page), { timeout: 5000 }).toBe(want); // (before: the bar of the column's first layer)
+  }
+  await ctx.close();
+});

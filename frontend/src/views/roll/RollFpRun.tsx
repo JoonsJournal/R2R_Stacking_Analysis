@@ -121,7 +121,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [partKind, setPartKind] = useSessionState<'all' | 'repeat' | 'flow'>('roll', 'fprun.part', 'all'); // RC6 4-2 [전체 | 반복 | 흐름]
   const [rtShow, setRtShow] = useSessionState<Record<string, boolean>>('roll', 'fprun.rt', { band: true, reset: false, out: true }); // RC6 4-2 the analyzer's rows
   const [sel, setSel] = useState<Sel | null>(null);
-  const [point, setPoint] = useState<{ col: number; cam: string; layer?: number } | null>(null); // (layer: the exact one chosen elsewhere — a thinned column holds two)
+  const [point, setPoint] = useState<{ col: number; cam: string; layer?: number; bar?: number } | null>(null); // (layer: the exact one chosen elsewhere — a thinned column holds two; bar: its bar — a thinned column can begin in the bar before, RC7 B24)
   const [copied, setCopied] = useState<string | null>(null); // RC6 3 값 복사: a short note on the state line
   const [rangeEdit, setRangeEdit] = useState<{ key: string; name: string; x: number; y: number } | null>(null); // 범위 직접 입력… // a click: the chosen point (the state line)
   const box = useRef<HTMLDivElement | null>(null);
@@ -279,7 +279,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       return;
     }
     setSel(null);
-    setPoint((p) => (s.layer != null ? { col: colOf(b, s.layer), cam: p?.cam ?? dd.series[0]?.cam ?? '', layer: s.layer } : null));
+    setPoint((p) => (s.layer != null ? { col: colOf(b, s.layer), cam: p?.cam ?? dd.series[0]?.cam ?? '', layer: s.layer, bar: dd.bars.indexOf(b) } : null));
     // (RC7 4-1: a choice outside a zoomed view moves the view there, the zoom's width kept — also when the same bar is chosen
     // again, e.g. ⏮ after ⏹; not while the animation plays: the flow moves the view then)
     const z = useUI.getState().rollZoom, ax = axisRef.current, k = ax?.index.get(b.uid);
@@ -433,7 +433,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     // (exact: a thinned dot clicked — the bar · layer of that min / max, RC7 B18)
     const ci0 = colInfo(col), ci = ci0 && exact ? { ...ci0, bar: exact.bar, layer: exact.layer } : ci0;
     const u = ci ? d?.bars[ci.bar]?.uid : undefined, L = ci ? (exact ? exact.layer : layerOf(ci)) : null;
-    setPoint({ col, cam, ...(ci && L !== ci.layer ? { layer: L! } : {}) });
+    setPoint({ col, cam, ...(ci && L !== ci.layer ? { layer: L! } : {}), ...(ci ? { bar: ci.bar } : {}) });
     if (u && ci) pick({ uid: u, layer: L, span: null }); // (RC7 2-1: the one selection — every view and window follows)
     if (u && ci) announcePoint(u, L!); // (RC6 5-4: an animation not playing goes there)
     if (u) onBar?.(u);
@@ -443,7 +443,21 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const bA = barOf(a), bB = barOf(Math.max(a, b - 1)), l0 = layerOfCol(a), l1 = layerOfCol(b - 1);
     toBar(bA, l0 != null && l1 != null ? Math.round((l0 + l1) / 2) : null, l0 != null && l1 != null && bA === bB ? [l0, l1] : undefined);
   };
-  const openAt = (col: number, cam?: string) => { const ci = colInfo(col); if (ci) toBar(ci.bar, point?.col === col && point.layer != null ? point.layer : layerOf(ci), undefined, cam); };
+  const openAt = (col: number, cam?: string) => { const ci = colInfo(col); const mine = point?.col === col; if (ci) toBar(mine && point.bar != null ? point.bar : ci.bar, mine && point.layer != null ? point.layer : layerOf(ci), undefined, cam); };
+  // RC7 묶음 7 B23 (무작위 101): 홀수층 / 짝수층 chosen while the point is a layer of the other parity — the point moves to
+  // the neighbouring layer of the shown parity (one below; one above at the bar's first layer) and that is the selection
+  // everywhere (the animation moved by itself before, ③ and the separate window kept the hidden layer)
+  useEffect(() => {
+    if (!point || !d || ui.parity === 'all') return;
+    const ci = colInfo(point.col);
+    if (!ci) return;
+    const L = point.layer ?? ci.layer;
+    if ((L % 2 === 1) === (ui.parity === 'odd')) return;
+    const b = d.bars[point.bar ?? ci.bar];
+    const nL = b?.l0 != null && L - 1 < b.l0 ? L + 1 : L - 1;
+    setPoint({ ...point, layer: nL });
+    if (b?.uid) pick({ uid: b.uid, layer: nL, span: null });
+  }, [ui.parity]); // eslint-disable-line react-hooks/exhaustive-deps
   const bundle = (k: 'all' | 'x' | 'y' | 'corner' | 'none') => {
     if (!d) return;
     const corner = new Set(d.series.map((s) => s.cam).filter((c, i, a) => a.indexOf(c) === i).slice(0, 4));
@@ -494,7 +508,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     </>
   );
   const pointInfo = point ? colInfo(point.col) : null;
-  const pointBar = pointInfo ? d.bars[pointInfo.bar] : null;
+  const pointBar = point?.bar != null ? d.bars[point.bar] ?? null : pointInfo ? d.bars[pointInfo.bar] : null;
   // RC6 7: a span chosen in the separate window → ④ shows its first bar with that bar's part as the range
   const followSpan = (v: Sel) => {
     announceSpan(animSpan(v.a, v.b)); // (RC6 5-4: an animation not playing takes the span)
@@ -715,8 +729,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         {point && pointInfo && pointBar && <span className="chip row" style={{ gap: 4 }} data-testid="fprun-point">
           점: <b>{pointBar.label}</b> · {point.layer ?? pointInfo.layer}층 ({(point.layer != null ? point.layer % 2 === 1 : pointInfo.odd) ? '홀' : '짝'}){pointBar.ng ? ' · NG' : ''}
           <button type="button" className="btn sm" data-testid="fprun-point-open" onClick={() => openAt(point.col, point.cam)}>Bar 보기에서 열기</button>
-          <button type="button" className="btn sm" data-testid="fprun-point-tab" title="Bar 보기를 새 탭에서 열기 (연동 없음)" onClick={() => { const h = hrefOf(pointInfo.bar, pointInfo.layer); if (h) window.open(h, '_blank'); }}>새 탭</button>
-          <button type="button" className="btn sm" data-testid="fprun-point-zoom" onClick={() => zoomToBar(pointInfo.bar)}>이 bar 로 확대</button>
+          <button type="button" className="btn sm" data-testid="fprun-point-tab" title="Bar 보기를 새 탭에서 열기 (연동 없음)" onClick={() => { const h = hrefOf(point.bar ?? pointInfo.bar, point.layer ?? pointInfo.layer); if (h) window.open(h, '_blank'); }}>새 탭</button>
+          <button type="button" className="btn sm" data-testid="fprun-point-zoom" onClick={() => zoomToBar(point.bar ?? pointInfo.bar)}>이 bar 로 확대</button>
           <button type="button" className="btn sm" data-testid="fprun-point-copy" title={`값 복사 — ${keyName()}+C`} onClick={() => { void copyCols(point.col, point.col + 1); }}>복사</button>
           {(() => { const it = barOutItem(pointBar.uid); return <button type="button" className="btn sm" data-testid="fprun-point-rt" title={Ltip(it.key === 'rt_bar_in' ? 'menu_rt_bar_in' : 'menu_rt_bar_out')} onClick={it.run}>{it.key === 'rt_bar_in' ? '다시 넣기' : '분석에서 빼기'}</button>; })()}
           <button type="button" className="btn sm" aria-label="점 해제" onClick={() => setPoint(null)}>✕</button></span>}
