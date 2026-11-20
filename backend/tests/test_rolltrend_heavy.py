@@ -401,6 +401,8 @@ def test_roll_history_and_equipment_records(client_heavy):
     u = f"/equipments/EQA/roll-history/{roll}?dataset={ds}"
     assert c.put(u, json={"wound": "sideways"}).status_code == 422
     assert c.put(u, json={"core_mm": 300, "outer_mm": 200}).status_code == 422
+    for bad in ({"core_mm": 1e308}, {"outer_mm": 9000}, {"stored_days": -1}, {"made": "2026-13-45"}):  # (RC7 묶음 7: typos are said)
+        assert c.put(u, json=bad).status_code == 422, bad
     r = c.put(u, json={"made": "2026-10-01", "stored_days": 30, "wound": "outer_first", "core_mm": 152.4, "outer_mm": 450})
     assert r.status_code == 200 and r.json()["row"]["core_mm"] == 152.4
     assert c.get(f"/equipments/EQA/roll-history?rolls={roll}&dataset={ds}").json()["history"][roll]["outer_mm"] == 450
@@ -408,6 +410,7 @@ def test_roll_history_and_equipment_records(client_heavy):
     assert d["roll_dims"]["core_mm"] == 152.4
     rr = f"/equipments/EQA/equip-records?dataset={ds}"
     assert c.post(rr, json={"at": "2026-11-05T09:00", "kind": "wizard"}).status_code == 422
+    assert c.post(rr, json={"at": "2026-99-99T25:61", "kind": "camera"}).status_code == 422  # (RC7 묶음 7)
     a = c.post(rr, json={"at": "2026-11-05T09:00", "kind": "camera", "memo": "FP2 조정"}).json()
     c.post(rr, json={"at": "2026-11-04", "kind": "maintenance"})
     got = c.get(rr).json()["records"]

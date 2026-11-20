@@ -68,6 +68,16 @@ def set_history(eq: str, roll: str, row: dict) -> dict:
     for k in ("core_mm", "outer_mm", "stored_days"):
         if k in clean and not clean[k] > 0 and k != "stored_days":
             raise ValueError(f"{k}: 0 보다 커야 함")
+    # RC7 묶음 7 (표적 · 입력): values a roll can have — a typo (1e308 mm, −1 days, month 13) is said, not stored and used
+    for k, lo, hi, what in (("core_mm", 1, 5000, "심 지름(mm)"), ("outer_mm", 1, 5000, "바깥 지름(mm)"), ("stored_days", 0, 3650, "보관 일수")):
+        if k in clean and not lo <= clean[k] <= hi:
+            raise ValueError(f"{what}은 {lo} ~ {hi}")
+    if "made" in clean:
+        from datetime import date
+        try:
+            date.fromisoformat(str(clean["made"])[:10])
+        except ValueError as e:
+            raise ValueError(f"만든 날은 YYYY-MM-DD ({clean['made']!r})") from e
     if "core_mm" in clean and "outer_mm" in clean and not clean["core_mm"] < clean["outer_mm"]:
         raise ValueError("심 지름은 바깥 지름보다 작아야 함")
     all_ = _read("roll_history.json", {})
@@ -101,6 +111,11 @@ def add_record(eq: str, item: dict) -> dict:
     at = str(item.get("at") or "")
     if len(at) < 10:
         raise ValueError("날짜(YYYY-MM-DD) 또는 날짜와 시각이 필요함")
+    try:  # (RC7 묶음 7: a real date and time — "2026-99-99T25:61" passed the length check and was compared with roll times as text)
+        from datetime import datetime
+        datetime.fromisoformat(at)
+    except ValueError as e:
+        raise ValueError(f"없는 날짜 · 시각 ({at!r}) — YYYY-MM-DD 또는 YYYY-MM-DDTHH:MM") from e
     row = {"id": uuid.uuid4().hex[:12], "eq": eq, "at": at[:19], "kind": kind, "memo": str(item.get("memo") or "")[:1000]}
     all_ = _read("equip_records.json", [])
     all_.append(row)
