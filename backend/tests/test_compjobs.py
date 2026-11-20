@@ -94,3 +94,13 @@ def test_more_and_xlsx_jobs(client_fx):
     r = c.get(f"/jobs/{q['job_id']}/file?dataset={ds}")
     assert r.status_code == 200 and r.content[:2] == b"PK" and "quality_report" in r.headers["content-disposition"]
     assert c.get(f"/jobs?kind=more&dataset={ds}").status_code == 200
+
+
+def test_more_again_after_one_finished_makes_more(client_fx):
+    """RC8 5장: [더 계산] pressed again after one finished starts a new job (the finished one was given back for 10 min —
+    nothing more was made); the same question to prepare still finds the kept one."""
+    c, ds = client_fx
+    a = _until(c, c.post(f"/jobs/more?n=1&dataset={ds}").json()["job_id"], ds)
+    b = c.post(f"/jobs/more?n=1&dataset={ds}").json()
+    assert a["status"] == "done" and b["job_id"] != a["job_id"]
+    _until(c, b["job_id"], ds)

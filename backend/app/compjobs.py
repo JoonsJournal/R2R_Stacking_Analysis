@@ -102,13 +102,14 @@ def _forget_old() -> None:
 
 
 def start(kind: str, key: str, stages: list[tuple[str, str]], fn: Callable[[CJob], None], ctx: Callable[[], object] | None = None,
-          weights: list[float] | None = None) -> CJob:
-    """The job for this question: the running one, a finished one (done, still kept), or a new one. fn(job) does the work;
-    ctx() is called first in the job's thread (it selects the request's dataset)."""
+          weights: list[float] | None = None, reuse_done: bool = True) -> CJob:
+    """The job for this question: the running one, a finished one (done, still kept — unless reuse_done is False: [더 계산]
+    asks for more each time), or a new one. fn(job) does the work; ctx() is called first in the job's thread (it selects
+    the request's dataset)."""
     with _lock:
         _forget_old()
         old = _jobs.get(_by_key.get(key, ""))
-        if old is not None and (old.status == "running" or old.status == "done"):
+        if old is not None and (old.status == "running" or (old.status == "done" and reuse_done)):
             return old
         job = CJob(id=uuid.uuid4().hex[:12], kind=kind, key=key, stages=stages, weights=weights)
         _jobs[job.id] = job

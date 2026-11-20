@@ -1297,7 +1297,7 @@ def job_more(n: int = 100):
     if not 1 <= n <= 2000:
         raise HTTPException(422, "n must be 1…2000")
     key = f"more|{store.key}"
-    return compjobs.start("more", key, [("list", "남은 롤 찾기"), ("rolls", "롤마다 큰 계산")], lambda job: summary.make_more_job(job, n), _job_ctx(), [0.01, 0.99]).snapshot()
+    return compjobs.start("more", key, [("list", "남은 롤 찾기"), ("rolls", "롤마다 큰 계산")], lambda job: summary.make_more_job(job, n), _job_ctx(), [0.01, 0.99], reuse_done=False).snapshot()  # (RC8 5장: a press after a finished one makes more — it gave the finished one back for 10 min)
 
 
 @data.post("/jobs/xlsx/quality")
