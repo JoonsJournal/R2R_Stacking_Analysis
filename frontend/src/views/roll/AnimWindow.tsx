@@ -15,7 +15,7 @@ import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBet
 import { downloadUrl } from '../../lib/download';
 import { fmt } from '../../lib/format';
 import { interaction, keyName } from '../../lib/interaction';
-import { WIN_ID, choose as linkChoose, flushNow, getSelection, linkFlags, setPlayhead, subscribeSelection } from '../../lib/link';
+import { WIN_ID, choose as linkChoose, flushNow, getSelection, keepSpanNext, linkFlags, setPlayhead, subscribeSelection } from '../../lib/link';
 import { followInMain } from '../../lib/mainLink';
 import { openMenu } from '../../lib/contextMenu';
 import { useSessionState } from '../../lib/viewState';
@@ -146,8 +146,14 @@ export default function AnimWindow() {
     if (key !== c.sentKey && state !== 'stopped') { c.sentKey = key; setPlayhead({ uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]] }); }
     // RC7 2-2: paused, a place the person set here (the bar, a step, a key) is the one selection; one that came from the
     // selection is not sent back (selKey); playing, only the 재생 위치 goes (the selection does not move with the play)
-    if (!c.playing && state === 'paused' && key !== c.selKey) { c.selKey = key; linkChoose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], span: null }); mineN.current = getSelection().n; }
-  }, [d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf]);  
+    if (!c.playing && state === 'paused' && key !== c.selKey) {  // (RC8 5장 · U-7: a place inside the span being played keeps the span everywhere — it said span: null and let it go)
+      c.selKey = key;
+      const sb = getSelection().span?.bars, same = !!span && !!sb && sb[0] === span.from[0] && sb[1] === span.to[0];
+      if (!span || same) {  // (a span changing — this window's and the selection's differ for a moment: say nothing, never a place outside it)
+        if (same) keepSpanNext();
+        linkChoose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], ...(same ? {} : { span: null }) }); mineN.current = getSelection().n;
+      } }
+  }, [d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span]);  
   const frameRef = useRef(frame);
   frameRef.current = frame;
   useEffect(() => {  // one loop for the window's life: it draws what frameRef holds now
@@ -254,11 +260,16 @@ export default function AnimWindow() {
     if (!seq || clk.current.playing || !sel.uid || (sel.from === WIN_ID && sel.n === mineN.current)) return;
     goTo(sel.uid, sel.layer);
   }, [seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hadSpan = useRef(!!getSelection().span);
   useEffect(() => subscribeSelection(() => {
     const sel = getSelection();
+    // RC8 5장 (회사 2-5 · B10 · U-7): the one selection's span let go in any window (③ · its separate or floating window ·
+    // ④ · the other charts) is let go here too — not only by the run chart's own message
+    const had = hadSpan.current; hadSpan.current = !!sel.span;
+    if (had && !sel.span && span && !clk.current.playing) { setSpan(null); clk.current.pos = 0; setState('stopped'); setPlayhead(null); }
     if (!sel.uid || (sel.from === WIN_ID && sel.n === mineN.current)) return;
     goTo(sel.uid, sel.layer); // (playing too — RC7 4-2)
-  }), [d, seq, unit]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [d, seq, unit, span]); // eslint-disable-line react-hooks/exhaustive-deps
   // the keys (3.1 · 5): Space ▶/⏸, ← → a layer, the zoom key + ← → a bar, Home · End, ↑ ↓ a speed step
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
