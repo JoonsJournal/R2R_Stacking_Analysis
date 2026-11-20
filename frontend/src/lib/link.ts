@@ -64,8 +64,9 @@ export function setPlayhead(play: { uid: string; layer: number } | null): void {
 }
 
 // ---- 선택 (RC7 2-1 · 2-3 · 2-4) -------------------------------------------------------------------------------------------
-/** A span: a bar range (first · last uid) and/or a layer range; either may be absent. */
-export interface SelSpan { bars: [string, string] | null; layers: [number, number] | null }
+/** A span: a bar range (first · last uid) and/or a layer range; either may be absent. `ends`: over several bars, the first
+ *  bar's first layer and the last bar's last layer (RC7 묶음 7 B30 — without it the other windows took the whole bars). */
+export interface SelSpan { bars: [string, string] | null; layers: [number, number] | null; ends?: [number, number] | null }
 /** The selection: `n` counts this window's own choices, `at` orders the windows' (the later act wins, also when the
  *  same thing is chosen again — 2-4). */
 export interface Selection { roll: string | null; uid: string | null; layer: number | null; span: SelSpan | null; from: string; at: number; n: number }

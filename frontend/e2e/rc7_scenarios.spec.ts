@@ -269,3 +269,34 @@ test('T-4g · B29: ← → and ⌘ + → move the chosen point as a click does �
     }
   }
 });
+
+test('T-3c · B30: a span on a thinned chart — its ends are layers of the parity shown, and the separate window shows the same span', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const chip = async (p: import('@playwright/test').Page) => ((await p.getByTestId('fprun-chip-sel').innerText().catch(() => '')).split('\n')[0].match(/선택: ([^·]*· )?(.*?층(?: ~ .*?층)?)/)?.[0] ?? '').replace(/\s+/g, ' ');
+  await page.setViewportSize({ width: 600, height: 900 }); // (thinned: two layers a column)
+  await page.goto('/roll/E2E?tab=fprun');
+  await expect(page.getByTestId('fprun')).toHaveAttribute('data-step', '2', { timeout: 30000 });
+  const w = await context.newPage();
+  await w.setViewportSize({ width: 1400, height: 900 }); // (another width: other columns)
+  await w.goto('/roll-fp?eq=E2E');
+  await expect(w.locator('[data-testid="fprun-marks"]').first()).toBeVisible({ timeout: 30000 });
+  await page.bringToFront();
+  const cv = page.locator('[data-testid="fprun-marks"]').first();
+  for (const [btn, odd] of [['홀수층', 1], ['짝수층', 0]] as const) {
+    await page.getByTestId('fprun').getByRole('button', { name: btn, exact: true }).click();
+    await cv.scrollIntoViewIfNeeded();
+    const b = (await cv.boundingBox())!;
+    for (const [f0, f1] of [[0.31, 0.36], [0.2, 0.75]]) {
+      await page.mouse.move(b.x + b.width * f0, b.y + b.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width * f1, b.y + b.height / 2, { steps: 6 });
+      await page.mouse.up();
+      await expect(page.getByTestId('fprun-chip-sel')).toBeVisible();
+      const mine = await chip(page);
+      const ls = [...mine.matchAll(/(\d+)(?:~(\d+))?층/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean).map(Number);
+      expect(ls.length, mine).toBe(2);
+      for (const l of ls) expect(l % 2, `${btn} ${mine}`).toBe(odd); // (before: the column's first layer, either parity)
+      await expect.poll(() => chip(w), { timeout: 5000 }).toBe(mine); // (before: each window's own columns — or the whole bars)
+    }
+  }
+});
