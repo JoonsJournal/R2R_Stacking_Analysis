@@ -193,7 +193,14 @@ export function XlsxButton({ name, url, label = 'xlsx', file, testid, title = '�
     const done = () => { ctl.current = null; jobId.current = null; setT0(null); setSnap(null); };
     if (!jf) { void downloadUrl(url, file ?? `${name}.xlsx`, c.signal).finally(done); return; }
     void (async () => {
-      let st = await (await fetch(jf.start, { method: 'POST', signal: c.signal })).json() as JobSnap;
+      const r0 = await fetch(jf.start, { method: 'POST', signal: c.signal });
+      if (!r0.ok) {  // (as downloadUrl: a server error is a notice in this window — the page and chart stay, 검토 R1-2)
+        let detail = '';
+        try { const j = await r0.json(); detail = typeof j?.detail === 'string' ? j.detail : ''; } catch { /* not JSON */ }
+        useUI.getState().notify(`파일을 받지 못했습니다: 서버 응답 ${r0.status}${detail ? ` — ${detail}` : ''}`);
+        return;
+      }
+      let st = await r0.json() as JobSnap;
       jobId.current = st.job_id; setSnap(st);
       while (st.status === 'running' && st.job_id && !c.signal.aborted) {
         await new Promise((r) => setTimeout(r, 400));
@@ -201,7 +208,7 @@ export function XlsxButton({ name, url, label = 'xlsx', file, testid, title = '�
         setSnap(st);
       }
       if (st.status === 'done' && st.job_id) await downloadUrl(q(`/jobs/${st.job_id}/file`), file ?? `${name}.xlsx`, c.signal);
-      else if (st.status === 'failed') useUI.getState().notify(`파일을 만들지 못했습니다: ${st.error ?? ''}`);
+      else if (st.status === 'failed') useUI.getState().notify(`파일을 받지 못했습니다: ${st.error ?? ''}`);
     })().catch(() => { /* cancelled · gone: said by the button going back */ }).finally(done);
   };
   const cancel = () => {
@@ -213,7 +220,7 @@ export function XlsxButton({ name, url, label = 'xlsx', file, testid, title = '�
   return <>
     <button type="button" className="btn sm" style={style} data-testid={testid ?? `${name}-xlsx`} data-href={url} title={title} disabled={t0 != null} onClick={go}
       data-job-stage={snap?.stage ?? ''}>
-      {t0 != null && s >= 1 ? (cur ? `${label} — ${cur.label}${cur.total ? ` ${cur.n ?? 0}/${cur.total}` : ''} (${Math.floor(s)}초${left})` : `${label} 만드는 중 (${Math.floor(s)}초)`) : label}</button>
+      {t0 != null && s >= 1 ? `${label} 만드는 중${cur ? ` — ${cur.label}${cur.total ? ` ${cur.n ?? 0}/${cur.total}` : ''}` : ''} (${Math.floor(s)}초${left})` : label}</button>
     {t0 != null && s >= 3 && <button type="button" className="btn sm" data-testid={`${testid ?? `${name}-xlsx`}-cancel`} onClick={cancel}>취소</button>}
   </>;
 }

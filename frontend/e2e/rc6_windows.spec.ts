@@ -53,7 +53,7 @@ test('조작 11 · 6: the main window closed → a new main window with ④; a s
 
 test('검토 R1-2: the separate window\'s xlsx answered with a server error — a notice, the window keeps its page and chart', async ({ page }) => {
   const { det, c } = await setup(page);
-  await det.route(/fp-run\.xlsx/, (r) => r.fulfill({ status: 500, json: { detail: '시험용 오류' } }));
+  await det.route(/fp-run\.xlsx|jobs\/xlsx\/fp-run/, (r) => r.fulfill({ status: 500, json: { detail: '시험용 오류' } })); // (RC8 묶음 C: the file is a server job now)
   const url = det.url();
   const b = (await c.boundingBox())!;
   await det.mouse.move(b.x + b.width * 0.1, b.y + 40); await det.mouse.down(); await det.mouse.move(b.x + b.width * 0.15, b.y + 42, { steps: 4 }); await det.mouse.up();

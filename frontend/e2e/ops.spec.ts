@@ -102,7 +102,7 @@ test('RC6 [롤 경향 조정 요약]: twelve rows of aggregates on ①, no equip
   await page.goto('/data');
   const box = page.getByTestId('rolltrend-summary');
   await box.locator('summary').click();
-  await expect(page.getByTestId('rolltrend-summary-table').locator('tr')).toHaveCount(12);
+  await expect(page.getByTestId('rolltrend-summary-table').locator('tr')).toHaveCount(13); // (RC8 U-18: + 4a the design margin used · the bars without one)
   await expect(page.getByTestId('rts-1')).toContainText('계산한 롤');
   await expect(box).not.toContainText('E2E');
 });
