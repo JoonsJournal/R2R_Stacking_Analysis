@@ -93,8 +93,11 @@ export default function RollView() {
   const [stack, setStack] = useSessionState<string[]>('roll', 'side.stack', []); // RC6 7-3 나란히 보기
   // RC8 F · rc6 #12: a piece of evidence opens its tab beside the one looked at (나란히) — the FP run chart does not
   // disappear under the person's eyes; a tab that cannot stand beside (마진 · 풀링) is switched to as before
+  // RC8 F · rc6 #26: what the evidence opened says so — "진단의 근거에서 옴 — [돌아가기]" (back to the stack · tab before)
+  const [fromEv, setFromEv] = useState<{ k: string; stack: string[]; tab: string } | null>(null);
   const openEvidence = (k: string, row?: string) => {
     const cur = sp.get('tab') ?? 'fprun', can = (x: string) => SIDE_TABS.some(([t]) => t === x);
+    setFromEv({ k, stack, tab: cur });
     const hm: Record<string, string | null> = k === 'layers' && (row === 'mode' || row === 'cam') ? { hm_c: row, hm_m: null } : {};
     if (k !== cur && can(k) && can(cur)) {
       const base = stack.length >= 2 ? stack : [cur];
@@ -529,11 +532,14 @@ export default function RollView() {
                 </span>}
               </div>
               <div className="lower-body">{/* RC6 4-6: the tab · the diagnosis drawer beside it */}<div className="lower-main">
+              {fromEv && stack.length < 2 && fromEv.k === (sp.get('tab') ?? 'fprun') && fromEv.k !== fromEv.tab && <div className="small muted" data-testid="from-evidence">진단의 근거에서 옴 — <button type="button" className="btn sm" data-testid="from-evidence-back"
+                onClick={() => { const t = fromEv.tab; setFromEv(null); store('roll.tab', t); setParam({ tab: t === 'fprun' ? null : t }); }}>돌아가기</button></div>}
               {stack.length >= 2 ? (
                 <div className="side-stack" data-testid="side-stack" data-tabs={stack.join(',')}>{/* RC6 7-3: the chosen tabs stacked, each pane resizable at its bottom edge */}
                   {stack.map((k) => (
                     <div key={k} className="side-pane" data-testid={`side-pane-${k}`} style={{ height: k === 'fprun' ? 520 : 380, resize: 'vertical', overflow: 'auto', borderBottom: '2px solid var(--border, #C8CDD3)', marginBottom: 6 }}>
                       <div className="row small" style={{ gap: 6, position: 'sticky', top: 0, zIndex: 5, background: 'var(--panel, #fff)' }}><b>{SIDE_TABS.find(([x]) => x === k)?.[1]}</b>
+                        {fromEv?.k === k && <span className="muted" data-testid="from-evidence">진단의 근거에서 옴 — <button type="button" className="btn sm" data-testid="from-evidence-back" onClick={() => { setStack(fromEv.stack); setFromEv(null); }}>돌아가기</button></span>}
                         <button type="button" className="btn sm" aria-label="이 칸 빼기" data-testid={`side-close-${k}`} onClick={() => setStack(stack.filter((x) => x !== k))}>✕</button></div>
                       {k === 'fprun' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={pickBar} /> : chartOf(k as ChartKind)}
                     </div>))}
