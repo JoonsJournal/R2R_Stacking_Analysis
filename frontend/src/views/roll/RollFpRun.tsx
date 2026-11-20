@@ -135,7 +135,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [full, fullErr, , fullRetry] = useAsync(() => (rolls.length ? api.fpRun(eq, { product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, limits: lim, rows: rowsKind, part: partQ }) : Promise.resolve(null)),
     [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, lim, rowsKind, partQ]);
   const rtOn = !!(rtShow.band || rtShow.reset || rtShow.out);
-  const { d: rt, cond: rtc, outliers: rtOut, diag } = useDiagnosis(eq, product, rolls); // (RC6 4-3: under the shared analysis condition · 4-5 the diagnosis line)
+  const { d: rt, cond: rtc, outliers: rtOut, diag, diagErr, diagRetry } = useDiagnosis(eq, product, rolls); // (RC6 4-3: under the shared analysis condition · 4-5 the diagnosis line)
   // the common axis' bars ↔ this run's columns (a bar left out here — NG hidden — has no columns)
   const colOfU = (u: number, bars: FpRun['bars']): number | null => {
     if (!axis || !bars.length) return null;
@@ -669,7 +669,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   return (
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
       data-tool={tool} data-sel={sel ? `${sel.a}-${sel.b}` : ''}>
-      <DiagLine diag={diag} outliers={[...rtOut]} testid="fprun-diag" />
+      <DiagLine diag={diag} outliers={[...rtOut]} testid="fprun-diag" err={diagErr} onRetry={diagRetry} />
       <ChartTools name="fprun" split value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => setZoom(null)} onValueFit={() => { setVaxes({}); setFit((n) => n + 1); }} show={showMenu}
         openBar={{ can: !!(point || sel), run: () => { if (point) openAt(point.col, point.cam); else if (sel) openSpan(sel.a, sel.b); } }}

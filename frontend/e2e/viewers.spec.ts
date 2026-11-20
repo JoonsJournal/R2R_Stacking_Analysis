@@ -112,9 +112,11 @@ test('a slow request waits with "계산 중 (n초)" and [취소] instead of fail
   await expect(ask).toHaveCount(0);
   await page.clock.fastForward(61_000);
   await page.getByTestId('load-ask').getByRole('button', { name: '취소' }).click();
-  await expect(page.getByTestId('load-error')).toContainText('취소됨');
+  await expect(page.getByTestId('load-cancelled')).toContainText('취소했습니다'); // (검토 R5-3: a cancel is not "불러오기 실패")
+  await expect(page.getByTestId('load-error')).toHaveCount(0);
   await page.unroute('**/api/equipments/E2E/matrix**');
-  await page.getByTestId('load-error').getByRole('button', { name: '다시 시도' }).click();
+  await page.getByTestId('load-cancelled').getByRole('button', { name: '다시 시도' }).click();
+  await expect(page.getByTestId('load-cancelled')).toHaveCount(0);
   await expect(page.getByTestId('load-error')).toHaveCount(0);
 });
 

@@ -47,15 +47,17 @@ test('① [20개 더 계산]: the count goes up and the rolls left = all − mad
   expect(problems).toEqual([]);
 });
 
-test('a wait over 3 s has [취소] at once — it ends within a second with "취소됨" and [다시 시도] (1-1 rule 3)', async ({ page }) => {
+test('a wait over 3 s has [취소] at once — it ends within a second with "취소했습니다" and [다시 시도] (1-1 rule 3 · 검토 R5-3)', async ({ page }) => {
   await page.clock.install();
   await page.route('**/api/equipments/E2E/matrix**', () => { /* never answered */ });
   await page.goto('/roll/E2E');
   await expect(page.getByText('롤 매트릭스를 불러오는 중…')).toBeVisible();
   await page.clock.fastForward(4_000);
   await page.getByTestId('load-cancel').click();
-  await expect(page.getByTestId('load-error')).toContainText('취소됨', { timeout: 1000 });
+  await expect(page.getByTestId('load-cancelled')).toContainText('취소했습니다', { timeout: 1000 }); // (검토 R5-3: a cancel is not "불러오기 실패")
+  await expect(page.getByTestId('load-error')).toHaveCount(0);
   await page.unroute('**/api/equipments/E2E/matrix**');
-  await page.getByTestId('load-error').getByRole('button', { name: '다시 시도' }).click();
+  await page.getByTestId('load-cancelled').getByRole('button', { name: '다시 시도' }).click();
+  await expect(page.getByTestId('load-cancelled')).toHaveCount(0);
   await expect(page.getByTestId('load-error')).toHaveCount(0);
 });

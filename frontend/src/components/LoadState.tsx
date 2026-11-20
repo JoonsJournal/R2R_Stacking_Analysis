@@ -1,5 +1,5 @@
 // Loading / failure of one data request (PLAN P5 · RC7 1-1): no fixed time limit — the step's name at once, after 3 s
-// "계산 중 (n초)" with [취소] (it ends at once: "취소됨" and [다시 시도]), after a minute [계속 기다리기 | 취소]; a failure
+// "계산 중 (n초)" with [취소] (it ends at once: "취소했습니다" and [다시 시도], 검토 R5-3), after a minute [계속 기다리기 | 취소]; a failure
 // shows status, request path, request ID and [다시 시도].
 import { useEffect, useState, type ReactNode } from 'react';
 import { cancelAll } from '../api';
@@ -34,6 +34,13 @@ export function LoadState({ err, label = '불러오는 중…', onRetry, compact
             <button type="button" className="btn sm" onClick={cancelAll}>취소</button>
           </span>
         )}
+      </div>
+    );
+  }
+  if (err.startsWith('취소됨')) {  // (검토 R5-3: a cancel is not a failure — the ApiError of a cancel reads "취소됨 …")
+    return (
+      <div className={compact ? 'empty small' : 'panel empty'} role="status" data-testid="load-cancelled">
+        취소했습니다 {onRetry && <button type="button" className="btn sm" onClick={onRetry}>다시 시도</button>}
       </div>
     );
   }

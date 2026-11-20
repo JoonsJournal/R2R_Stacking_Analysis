@@ -51,7 +51,7 @@ function flat(rolls: RollTrendRoll[]) {
 export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void;
 }) {
-  const { d, err, retry, cond, outliers, diag } = useDiagnosis(eq, product, rolls);
+  const { d, err, retry, cond, outliers, diag, diagErr, diagRetry } = useDiagnosis(eq, product, rolls);
   const [vdom, setVdom] = useState<Record<string, [number, number]>>({});
   const axisTool = useUI((st) => st.axisTool);
   const menuRef = useRef<{ menu: (uid: string, x: number, y: number) => boolean; hasSel: () => boolean; clearSel: () => void } | null>(null);
@@ -114,7 +114,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   const found = d.rolls.flatMap((ro) => ro.findings.filter((f) => f.show).map((f) => ({ ...f, roll: ro.roll })));
   return (
     <div className="roll-trend" data-testid="roll-trend" data-bars={bars.length} data-view={view} data-value={value} ref={box}>
-      <DiagLine diag={diag} outliers={[...outliers]} testid="rt-diag" />
+      <DiagLine diag={diag} outliers={[...outliers]} testid="rt-diag" err={diagErr} onRetry={diagRetry} />
       <PositionLine eq={eq} product={product} rolls={rolls} testid="rt-position" />
       <div className="small chain-conclusion" data-testid="rt-found">  {/* (4-5 makes this the 진단 줄; here what was found, per roll) */}
         {d.rolls.map((ro) => (

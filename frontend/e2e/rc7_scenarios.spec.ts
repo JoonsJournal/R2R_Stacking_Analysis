@@ -381,3 +381,22 @@ test('무작위 1501 · B33: 이어 보기 1~20층 holding a layer past 20 (chos
   await page.getByTestId('fprun').getByRole('button', { name: '짝수층', exact: true }).click();
   await expect.poll(() => pointOf(page)).toMatch(/:40$/); // (the hidden 41 → the layer below, as B23)
 });
+
+test('검토 R5-1 · R5-2: an answer the browser cannot read (NaN) is said in words — the panel and the diagnosis line, not "계산 중" for ever', async ({ page }) => {
+  test.setTimeout(120_000);
+  const nan = (route: import('@playwright/test').Route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"D0":{"Tx":NaN},"value":NaN}' });
+  await page.route('**/api/equipments/E2E/matrix**', nan);
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('load-error').first()).toContainText('서버의 답을 읽을 수 없음', { timeout: 30000 });
+  await expect(page.getByTestId('load-error').first()).not.toContainText('Unexpected token');
+  await expect(page.getByTestId('load-error').first()).not.toContainText('NaN');
+  await page.unroute('**/api/equipments/E2E/matrix**');
+  await page.route('**/api/equipments/E2E/roll-diagnosis**', nan);
+  await page.goto('/roll/E2E?tab=fprun');
+  const line = page.getByTestId('fprun-diag');
+  await expect(line).toHaveAttribute('data-state', 'failed', { timeout: 30000 }); // (before: "진단 계산 중…" and nothing more)
+  await expect(page.getByTestId('fprun-diag-err')).toContainText('서버의 답을 읽을 수 없음');
+  await page.unroute('**/api/equipments/E2E/roll-diagnosis**');
+  await page.getByTestId('fprun-diag-retry').click();
+  await expect(page.getByTestId('fprun-diag-verdict')).toBeVisible({ timeout: 30000 });
+});

@@ -598,8 +598,8 @@ function koDetail(d: string): string { for (const [re, f] of DETAIL_KO) { const 
 
 export class ApiError extends Error {
   info: ErrorInfo | null = null;
-  constructor(public status: number | 'timeout' | 'network' | 'cancelled', public path: string, public detail: string, public requestId: string | null) {
-    super(`${status === 'timeout' ? `${TIMEOUT_MS / 1000}초 안에 응답 없음` : status === 'network' ? '서버에 연결할 수 없음 (서버가 꺼졌거나 네트워크가 끊김)' : status === 'cancelled' ? '취소됨' : `${status}${STATUS_KO[status] ? ` ${STATUS_KO[status]}` : ''}`} ${path}${detail ? ` — ${koDetail(detail)}` : ''}${requestId ? ` (요청 ID ${requestId})` : ''}`);
+  constructor(public status: number | 'timeout' | 'network' | 'cancelled' | 'unreadable', public path: string, public detail: string, public requestId: string | null) {
+    super(`${status === 'timeout' ? `${TIMEOUT_MS / 1000}초 안에 응답 없음` : status === 'network' ? '서버에 연결할 수 없음 (서버가 꺼졌거나 네트워크가 끊김)' : status === 'cancelled' ? '취소됨' : status === 'unreadable' ? '서버의 답을 읽을 수 없음' : `${status}${STATUS_KO[status] ? ` ${STATUS_KO[status]}` : ''}`} ${path}${detail ? ` — ${koDetail(detail)}` : ''}${requestId ? ` (요청 ID ${requestId})` : ''}`);
   }
 }
 
@@ -660,6 +660,13 @@ export function withSignal<T>(signal: AbortSignal | null, fn: () => T): T {
   try { return fn(); } finally { ambient = prev; }
 }
 
+/** 검토 R5-1: an answer the browser cannot read (a server writing NaN — "Unexpected token 'N' … is not valid JSON") is
+ *  said in words, with the request ID; its text is not shown */
+async function readJson<T>(r: Response, path: string): Promise<T> {
+  const text = await r.text();
+  try { return JSON.parse(text) as T; } catch { throw new ApiError('unreadable', path.split('?')[0], '', r.headers.get('X-Request-ID')); }
+}
+
 const retriable = (e: unknown) => e instanceof ApiError
   && (e.status === 'network' || (typeof e.status === 'number' && e.status >= 500));
 
@@ -670,7 +677,7 @@ export function get<T>(path: string): Promise<T> {
   let f = cache.get(url);
   if (!f) {
     const ctl = new AbortController();
-    const once = () => request('GET', url, { signal: ctl.signal }, null).then((r) => r.json() as Promise<unknown>);
+    const once = () => request('GET', url, { signal: ctl.signal }, null).then((r) => readJson<unknown>(r, url));
     const p = once().catch((e: unknown) => {
       if (ctl.signal.aborted || !retriable(e)) throw e;
       return new Promise((res) => setTimeout(res, 1000)).then(once);
@@ -727,7 +734,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   }, null);
-  return r.json() as Promise<T>;
+  return readJson<T>(r, path);
 }
 
 const q = (params: Record<string, string | number | null | undefined>) => {
