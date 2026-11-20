@@ -9,6 +9,7 @@ import { LoadState } from '../../components/LoadState';
 import { L, Lko } from '../../lib/labels';
 import { useDiagnosis } from '../../lib/rollTrend';
 import { useUI } from '../../store';
+import { diagMarkdown, localDay, saveMarkdown } from '../../lib/diagMarkdown';
 
 const SIDE_KEY: Record<string, string> = { roll: 'side_roll', equip: 'side_equip', camera: 'side_camera' };
 
@@ -25,7 +26,9 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
   return (
     <aside className="diag-panel" data-testid="diag-panel" data-level={diag.level}>
       <div className="row" style={{ gap: 6 }}><b>진단</b><span className="muted small">근거 수준 {'●'.repeat(diag.level)}{'○'.repeat(5 - diag.level)}</span>
-        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} data-testid="diag-close" onClick={() => useUI.getState().set({ diagOpen: false })}>닫기</button></div>
+        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} data-testid="diag-md" title="이 진단을 문서로(결론 → 근거 → 확인할 것 → 한계) — Markdown 파일"
+          onClick={() => saveMarkdown(diagMarkdown(diag, (id) => Lko(`hyp_${id}`)), `진단_${diag.equip_id}_${localDay()}.md`)}>Markdown 받기</button>
+        <button type="button" className="btn sm" data-testid="diag-close" onClick={() => useUI.getState().set({ diagOpen: false })}>닫기</button></div>
       <section data-testid="diag-head"><h4>① 한 줄 결론</h4>
         <p><b>bar 안</b>: {diag.head.inside}{diag.head.rho ? ` (${diag.head.rho})` : ''}</p>{diag.margin_line && <p className="small" data-testid="diag-margin">{diag.margin_line}</p>}<p><b>롤 방향</b>: {diag.head.along}</p></section>
       <section data-testid="diag-impact"><h4>② 영향</h4><p>{diag.impact}</p></section>
