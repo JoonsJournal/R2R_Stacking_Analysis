@@ -132,7 +132,7 @@ class Previews:
                     job.done_stages[job.stage] = time.perf_counter() - job.stage_t[job.stage]
                 if key == "estimate" or key == "done":
                     agg = sum(pv.timings.values())
-                    est = site_stats.estimate(site, pv.rows, agg, sp.login_ms, (pv.cache or {}).get("db_rows"))
+                    est = site_stats.estimate(site, pv.rows, agg, sp.login_ms, (pv.cache or {}).get("db_rows"), (pv.cache or {}).get("cache_rows"))
                     from .ops import load_guard  # noqa: PLC0415
                     job.result = {**pv.public(), "estimate": est, "warn_rows": site.warn_rows,
                                   "over_warn": pv.rows > site.warn_rows, "memory": load_guard(pv.rows)}  # O7

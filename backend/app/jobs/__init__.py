@@ -501,7 +501,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
         parts = plans.gaps(f, have)
         if parts != [(f.t_from, f.t_to)]:
             job.log("info", "이미 있는 구간은 받지 않음: " + (" · ".join(f"{a:%m-%d %H:%M}~{b:%m-%d %H:%M}" for a, b in parts) or "없음(모두 있음)"))
-    est = site_stats.estimate(site, pv.rows, sum(pv.timings.values()), sp.login_ms, (pv.cache or {}).get("db_rows"))
+    est = site_stats.estimate(site, pv.rows, sum(pv.timings.values()), sp.login_ms, (pv.cache or {}).get("db_rows"), (pv.cache or {}).get("cache_rows"))
     job.db["preview"] = pv.public()
     job.expected_s = est["expected_s"]
     if pv.cache:
@@ -538,6 +538,8 @@ def db_source(job: Job) -> list[formats.RawFile]:
         job.db["cache"] = cst
         if cst["db_read"]:
             site_stats.record_load(site.id, cst["db_read"], time.perf_counter() - t_fetch, sp.login_ms)
+        elif cst["cache_rows"]:  # (RC8 I9: all from the cache — its reading speed for the next estimate)
+            site_stats.record_cache(site.id, cst["cache_rows"], time.perf_counter() - t_fetch)
         n_rows = len(new_rows)
         kept = f" · 조각 {cst['slices_written']}개 캐시에 저장" if cst["slices_written"] else ""
         job.log("info", f"조회 {n_rows:,}행 = 캐시 {cst['cache_rows']:,}행 + DB {cst['db_rows']:,}행{kept} · "

@@ -210,6 +210,7 @@ def reuse_info(site, f: query.Filter, pv: query.Preview, ds_path: Path | None, l
     cache_n = int((pv.cache or {}).get("cache_rows", 0))
     db_n = max(0, pv.rows - held_n - cache_n)
     full = site_stats.estimate(site, pv.rows, 0.0, login_ms, None)
-    part = site_stats.estimate(site, db_n, 0.0, login_ms, None)
+    # (RC8 I9: the cached rows are read and processed too — only the held ones are not)
+    part = site_stats.estimate(site, db_n + cache_n, 0.0, login_ms, db_n, cache_n)
     return {"held_rows": held_n, "cache_rows": cache_n, "db_rows": db_n, "expected_s": part["expected_s"],
             "expected_full_s": full["expected_s"]}

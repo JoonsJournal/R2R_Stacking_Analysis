@@ -350,7 +350,7 @@ export default function DbLoad() {
           </span>
         )}
         {pv && (
-          <span className="chip" data-testid="db-preview" title={pv.estimate ? `로그인 ${pv.estimate.parts_s.login}s + 집계 ${pv.estimate.parts_s.aggregate}s + 다운로드 ${pv.estimate.parts_s.download}s (${pv.estimate.rows_per_s.toLocaleString()}행/s, ${pv.estimate.rows_per_s_source}) + 계산 ${pv.estimate.parts_s.process ?? 0}s` : undefined}>
+          <span className="chip" data-testid="db-preview" title={pv.estimate ? `로그인 ${pv.estimate.parts_s.login}s + 집계 ${pv.estimate.parts_s.aggregate}s + 다운로드 ${pv.estimate.parts_s.download}s (${pv.estimate.rows_per_s.toLocaleString()}행/s, ${pv.estimate.rows_per_s_source})${pv.estimate.parts_s.cache ? ` + 캐시 읽기 ${pv.estimate.parts_s.cache}s` : ''} + 계산 ${pv.estimate.parts_s.process ?? 0}s` : undefined}>
             {pv.rows.toLocaleString()}행 · 롤 {pv.n_rolls_exact === false ? '≈' : ''}{pv.n_rolls} · 설비 {pv.n_equips} · {pv.cache ? 'DB ' : ''}약 {mb(pv.est_bytes)}
             {pv.t_min ? ` · ${pv.t_min.slice(0, 16).replace('T', ' ')} ~ ${pv.t_max?.slice(0, 16).replace('T', ' ')}` : ''}
             {pv.estimate ? ` · 예상 약 ${Math.max(1, Math.round(pv.estimate.expected_s))}초` : ''}

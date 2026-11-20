@@ -146,3 +146,13 @@ def test_ping_reuses_the_pooled_login_and_reports_the_last_sql(client):
     p = [c.get("/sites/test/ping").json() for _ in range(3)]
     assert all(x["ok"] for x in p) and p[-1]["logins"] == p[0]["logins"]  # no new login for the pings
     assert p[0]["last_sql"]["ms"] >= 0 and p[0]["last_sql"]["what"] == "SELECT"
+
+
+def test_the_estimate_counts_the_cached_rows():
+    """RC8 I9: rows all in the server's cache are read too — a load of 342,429 cached rows was estimated 29 s, took 52 s."""
+    class Site:
+        id, rows_per_s = "i9-site", 30_000
+    a = site_stats.estimate(Site(), 342_429, 0.0, 10.0, 0, 0)
+    b = site_stats.estimate(Site(), 342_429, 0.0, 10.0, 0, 342_429)
+    assert b["parts_s"]["cache"] == pytest.approx(342_429 * site_stats.DEFAULT_CACHE_MS_PER_ROW / 1000, abs=0.1)
+    assert b["expected_s"] - a["expected_s"] == pytest.approx(b["parts_s"]["cache"], abs=0.1)

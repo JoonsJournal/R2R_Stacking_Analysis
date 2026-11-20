@@ -127,7 +127,7 @@ export interface DbPreview {
   rows: number; t_min: string | null; t_max: string | null; n_equips: number; n_rolls: number; est_bytes: number;
   rows_time?: number; n_rolls_exact?: boolean; timings?: Record<string, number>; over_warn?: boolean; warn_rows?: number;
   memory?: { est_bytes: number; total_bytes: number | null; avail_bytes: number | null; warn: boolean; parts: number }; // O7
-  estimate?: { expected_s: number; rows_per_s: number; rows_per_s_source: string; parts_s: { login: number; aggregate: number; download: number; process?: number } };
+  estimate?: { expected_s: number; rows_per_s: number; rows_per_s_source: string; parts_s: { login: number; aggregate: number; download: number; cache?: number; process?: number } };
   cache?: CacheUse | null; // the site's DB row cache (time cut): slices kept, rows still to read from the DB
   plan_id?: string; // E6: the 조회 계획 a load can name (kept 30 min on the server)
   reuse?: { held_rows: number; cache_rows: number; db_rows: number; expected_s: number; expected_full_s: number };
