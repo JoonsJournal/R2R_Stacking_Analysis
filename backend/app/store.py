@@ -16,6 +16,7 @@ import re
 import shutil
 import threading
 import time
+import warnings
 from collections import OrderedDict
 from collections.abc import Mapping
 from contextlib import contextmanager
@@ -807,7 +808,9 @@ def bar_margin_cause(uid: str, layer: int | None, key: str) -> dict | None:
     r["arrows"] = whatif.arrows(comp, row, j)
     r["arrow_path"] = {"layer_idx": [int(v) for v in x["z"]], "point": r["decisive"]["point"], "groups": whatif.path(comp, j)}
     r["datum_quality"] = whatif.datum_quality(x["z"], x["odd"], x["actual"][:, j], x["d"][:, j], x["params"], ax, r["decisive"]["design_um"])
-    r["rebase"] = whatif.rebase(x["z"], x["odd"], x["d"], x["lp"], x["wp"], x["L"], x["W"], x["A"], x["B"], x["C"], x["variant"])
+    with warnings.catch_warnings():  # (RC8 A1: a camera off is an empty window in barshape.whatif.rebase — its NaN is handled there; no warning in the server window)
+        warnings.simplefilter("ignore", RuntimeWarning)
+        r["rebase"] = whatif.rebase(x["z"], x["odd"], x["d"], x["lp"], x["wp"], x["L"], x["W"], x["A"], x["B"], x["C"], x["variant"])
     r["cloud"] = whatif.cloud(x["z"], x["odd"], x["actual"][:, j], x["d"][:, j])
     return r
 

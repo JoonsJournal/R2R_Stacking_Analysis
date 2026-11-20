@@ -14,6 +14,7 @@ roll means, the column-mean profile and the colour ranges.
 from __future__ import annotations
 
 import json
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -451,7 +452,8 @@ def layer_quality(uid: str, param: str, z: np.ndarray) -> tuple[np.ndarray, list
     idx = np.array([at.get(int(x), -1) for x in z])
     ok = idx >= 0
     lim = [float(np.nanmedian(mg[k])) if np.isfinite(mg[k]).any() else None for k in ("A", "B", "C")]
-    with np.errstate(all="ignore"):
+    with np.errstate(all="ignore"), warnings.catch_warnings():  # (RC8 A1: a layer with every camera off — NaN, no warning)
+        warnings.simplefilter("ignore", RuntimeWarning)
         if param == "margin_min":
             db = np.nanmin(np.concatenate([mg["l_db"], mg["w_db"]], axis=1), axis=1) if mg["l_db"].size else np.full(len(idx), np.nan)
             calc = np.nanmin(np.concatenate([mg["l_calc"], mg["w_calc"]], axis=1), axis=1) if mg["l_calc"].size else np.full(len(idx), np.nan)

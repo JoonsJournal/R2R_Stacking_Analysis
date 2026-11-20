@@ -327,7 +327,8 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
                     b, sdv = float(coef[0] * 100), float(np.nanstd(v - np.polyval(coef, z)))
                 do = D_odd[j, a] if value != "rel" else 0.0
                 de = D_even[j, a] if value != "rel" else 0.0
-                sdd = float(np.nanstd(d[first, j, a])) if first.any() else None  # around its own parity's Datum
+                x = d[first, j, a]
+                sdd = float(np.nanstd(x)) if np.isfinite(x).any() else None  # around its own parity's Datum (RC8 A1: a camera off — no empty spread, no warning)
                 datum.setdefault(k, []).append({"bar": bi, "odd": _f(do), "even": _f(de), "sd": _f(sdd)})
                 slope.setdefault(k, []).append({"bar": bi, "slope_um_per_100": _f(b), "sd": _f(sdv)})
         for k in vals:  # cameras missing in this bar: empty columns

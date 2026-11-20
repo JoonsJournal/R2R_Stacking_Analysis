@@ -168,8 +168,9 @@ def _quality(uid: str, c: dict, key: str) -> dict:
     z = np.asarray(c["layer_idx"], float)
     d = np.asarray(c["d"], float)
     first = z <= DATUM
-    with np.errstate(all="ignore"):
-        sig = float(np.nanmean(np.nanstd(d[first], axis=0))) if first.sum() >= 4 else np.nan
+    x = d[first]
+    ok = np.isfinite(x).any(axis=0)  # (RC8 A1: a camera off has no spread — left out, not a warning in the server window)
+    sig = float(np.mean(np.nanstd(x[:, ok], axis=0))) if first.sum() >= 4 and ok.any() else np.nan
     base = bar_layers(uid, "datum", None, key)
     tx, ty = np.asarray(base["params"]["tx"], float), np.asarray(base["params"]["ty"], float)
     slope = np.nan
