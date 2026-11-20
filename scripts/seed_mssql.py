@@ -503,7 +503,8 @@ def generate_c874(out_csv: Path, seed: int = SEED + 874) -> dict:
     p90 27 · p99 55 µm (lognormal, σ 0.633) and back to the start at the next bar (saw tooth); design margins
     L · W 300–500 µm per model, L along MD in half the models (stacking Y) and W in the other half (X); grade lower
     limits 90 · 80 · 70. Edge bars: < 20 layers, one camera off for the bar, empty layer values (NULL), all values
-    equal, aborted (NG: last LAYER_NO < TOTAL_LAYER), restarted. Synthetic — no company value."""
+    equal, aborted (NG: last LAYER_NO < TOTAL_LAYER), restarted. An equipment keeps its model and changes it between
+    rolls now and then (30 %). Synthetic — no company value."""
     import csv
     rng = np.random.default_rng(seed)
     limits = {"A": 90.0, "B": 80.0, "C": 70.0}
@@ -530,8 +531,10 @@ def generate_c874(out_csv: Path, seed: int = SEED + 874) -> dict:
             st["jitter"].append(jit)
             cam_off = rng.uniform(-300, 300, (6, 2))
             t = C874_T0 + timedelta(minutes=float(rng.uniform(0, 600)))
+            model = models[int(rng.integers(0, len(models)))]
             for r in range(int(rolls_of[e])):
-                model = models[int(rng.integers(0, len(models)))]
+                if r and rng.random() < 0.3:  # the model changes between rolls now and then (as generate_scale) — ③ needs rolls of one model
+                    model = models[int(rng.integers(0, len(models)))]
                 short = rng.random() < 0.28
                 n_bars = int(rng.integers(1, 8)) if short else int(rng.integers(20, 71))
                 roll = f"R{e + 1:03d}{1000 + r:05d}"
