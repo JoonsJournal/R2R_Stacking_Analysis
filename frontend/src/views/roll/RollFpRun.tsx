@@ -279,7 +279,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (s.span) {
       const A = (s.span.bars && find(s.span.bars[0])) || b, B = (s.span.bars && find(s.span.bars[1])) || b;
       const e = s.span.layers && A === B ? s.span.layers : s.span.ends && A !== B ? s.span.ends : null; // (RC7 B30: the span's own end layers)
-      setSel(e ? { a: colOf(A, e[0]), b: colOf(B, e[1]) + 1, la: e[0], lb: e[1] } : { a: Math.min(A.i0, B.i0), b: Math.max(A.i1, B.i1) });
+      setSel(e ? { a: colOf(A, e[0]), b: colOf(B, e[1]) + 1, la: e[0], lb: e[1] }
+        : { a: Math.min(A.i0, B.i0), b: Math.max(A.i1, B.i1), ...(A.l0 != null && B.l1 != null ? { la: A.l0, lb: B.l1 } : {}) }); // (whole bars: their first · last layer — a thinned first column began in the bar before, "Bar2 574층")
       // (RC8 묶음 B · U-7: a point inside the span comes with it — the span stays while the point moves in it)
       setPoint((p) => (s.layer != null ? { col: colOf(b, s.layer), cam: p?.cam ?? dd.series[0]?.cam ?? '', layer: s.layer, bar: dd.bars.indexOf(b) } : null));
       return;
