@@ -4,9 +4,34 @@
 
 **설치·점검: [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) · 바뀐 것: [../CHANGELOG.md](../CHANGELOG.md) · 다음 작업: [PLAN_v0.6.0.md](PLAN_v0.6.0.md)** (시험판 확인 절차 v5: [archive/COMPANY_TEST_v5_rc6.md](archive/COMPANY_TEST_v5_rc6.md))
 
-기준 시점: 2026-11-19 (v0.6.0-rc6 릴리스, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
+기준 시점: 2026-11-20 (v0.6.0-rc7 프리릴리스 뒤 묶음 2 ~ 7 — rc8 은 일 11/22, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
 
 **v0.6.0-rc5 릴리스 (11/17)** — rc4 회사 테스트 수정 종합. 받는 곳 `bundle/v0.6.0-rc5` → Download ZIP, 절차 OPERATIONS_CHECK 11절. 계산·엔진 키는 rc4 와 같아 rc4 의 `config\`·`data\` 가 재계산 없이 열린다.
+
+## rc7 이후 — rc8 준비 (2026-11-20 금, 다음에 이어서)
+
+rc7 은 금 04:55 에 묶음 0 · 1 만 담아 냈다(태그 `v0.6.0-rc7` = `94b1b92`, 받는 곳 `bundle/v0.6.0-rc7`). 그 뒤 `feat/v0.6` 에서 묶음 2 ~ 7 을 했고, **릴리스 · 태그 · main 병합은 하지 않았다**(U-1: rc8 은 일 11/22). 계획은 `docs/RC7_PLAN.md` · `docs/rc7_review/RUN_1119.md`, 진행은 `docs/RC7_PROGRESS.md`, 묶음 보고는 `docs/rc7_reports/STAGE_0 ~ 7.md`, 지금 한 장은 `docs/rc7_reports/NOW.md`.
+
+| 항목 | 값 |
+|---|---|
+| 브랜치 | `feat/v0.6` = 이 절을 올린 커밋, 원격과 같음. 평소 CI 녹색(코드 마지막 커밋 `001d6ca` 뒤 문서 커밋까지) |
+| 마지막 전체 검사 | 전체 검사 7b(16:18 ~ 17:00, `d1e8633` — 코드는 이것이 마지막): pytest 755 · 같은 값 대조 37 · R2R_PERF 5 · ruff · vitest 161 · lint · build · e2e 670 모두 녹색. 그 뒤는 시험 · 문서만 |
+| 묶음 7(시나리오 → 표적 → 무작위) | 버그 B8 ~ B33(26개) 찾아 모두 고침, 고친 것마다 e2e(`frontend/e2e/rc7_scenarios.spec.ts`, 옛 코드에서 실패함을 확인). 표는 `docs/RC7_SCENARIOS.md` · `RC7_BUGS.md` |
+| 엔진 | `backend/barshape` 바이트 그대로(엔진 키 rc4) |
+
+**다음에 이어서**
+1. **Mac 을 다시 켠다**(검토 R3-7). 세마포어 남은 수 2986 / 10000(17:00) — DB 를 넣은 전체 검사 한 번에 약 600 ~ 1500 씀. 세는 법: `multiprocessing.Lock()` 을 만들 수 있는 만큼 만들어 셈(`~/r2r_rc7_shots/tools/README.md`).
+2. **rc8(일 11/22)**: 회사 결과와 주말 시험을 담는다(U-2). 회사 결과 전에는 기준값(문턱)을 바꾸지 않는다 — 시험 설정 사본에서만.
+   - CHECK 에 넣을 것: 검토 R3-5 `cause.json camera.read_k`(1.0)를 회사 롤로 맞추기 — "읽을 수 없음"의 수를 회사에서 본다.
+   - 주말에 잴 것: 검토 R3-4 — ④ 3D 를 켠 채 60 · 120 · 480 층/초에서 애니 창의 프레임(3D 는 그릴 수 있는 만큼만).
+3. **사용자가 정할 것**: `docs/RC7_IDEAS.md` I1 ~ I15(만들지 않음 — R4-6), `docs/RC7_DECISIONS.md` Q25 ~ Q32 를 읽고 뒤집을 것이 있으면. `frontend/RC7_PLAN.md`(추적 안 함)도.
+4. 사용자 파일(`docs/*.docx` · `docs/indicators/` · `"Claude outputs/"` · `docs/rc7_review/*` 의 새 메모)은 건드리지 않았다. 커밋은 파일 이름을 하나씩.
+
+**환경**
+- 점검 도구: `~/r2r_rc7_shots/tools/`(README). 사진 · 무작위 결과 JSON: `~/r2r_rc7_shots/`.
+- 개발 서버 8010 · 8011 은 세션 작업 폴더의 시험 설정(`cfg7`)으로 떠 있었다 — 다시 켜면 사라진다. 저장소의 `config/` 는 그대로.
+- **처음 여는 데이터셋**이 내 시험 데이터셋 `rc7-x16-x17`(`e39a46f39e`)이다("마지막에 읽은 데이터셋"이 기본). 내가 만든 시험 데이터셋: `e39a46f39e` rc7-x16-x17, `0ccb9893d0` test 2026-11-05~2026-11-06(시험 DB 하루치), `06570b301c` rc7-edge-rolls-2, `e33212074a` rc7-edge-rolls, `a6e1e8686b` rc7-1100-rolls, `bfa8ac8386` rc7-presynth — 필요 없으면 ① 에서 지운다(되돌릴 수 없어 내가 지우지 않음).
+- 시험 DB 컨테이너(`r2r-mssql` · `r2r-mssql19`): 멈춰 둠(17:50, `docker compose -p docker stop -t 60` · `-p r2r19 stop -t 60`). 켤 때는 `start`. 개발 서버도 멈춤(TERM).
 
 ## v0.6.0-rc6 릴리스 (2026-11-19)
 
