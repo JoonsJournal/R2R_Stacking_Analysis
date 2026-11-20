@@ -40,7 +40,7 @@ export function ChartWindow({ id, title, initial, relayout = 0, z = 0, onFront, 
   return (
     <div className="fp-win panel chart-window" data-testid={testid} data-place="float" tabIndex={0} {...dataAttrs}
       style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: 50 + z }}
-      onPointerDown={() => onFront?.()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+      onPointerDown={() => onFront?.()}>{/* (RC8 B36 · C8: Esc is the chart's — it lets go of the span, then the point (U-7); the window closes with ✕) */}
       <div className="fp-title row" onPointerDown={drag('move')} data-testid={titleTestid}>
         {title}
         <span style={{ marginLeft: 'auto' }} />
