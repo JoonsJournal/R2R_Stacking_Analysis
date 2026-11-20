@@ -91,6 +91,19 @@ export default function RollView() {
   }, [eq, selected.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   // L1 analysis panel: the tab in the URL, else the last one seen in this browser, else the first (층 히트맵)
   const [stack, setStack] = useSessionState<string[]>('roll', 'side.stack', []); // RC6 7-3 나란히 보기
+  // RC8 F · rc6 #12: a piece of evidence opens its tab beside the one looked at (나란히) — the FP run chart does not
+  // disappear under the person's eyes; a tab that cannot stand beside (마진 · 풀링) is switched to as before
+  const openEvidence = (k: string, row?: string) => {
+    const cur = sp.get('tab') ?? 'fprun', can = (x: string) => SIDE_TABS.some(([t]) => t === x);
+    const hm: Record<string, string | null> = k === 'layers' && (row === 'mode' || row === 'cam') ? { hm_c: row, hm_m: null } : {};
+    if (k !== cur && can(k) && can(cur)) {
+      const base = stack.length >= 2 ? stack : [cur];
+      setStack(base.includes(k) ? base : [...(base.length >= 3 ? base.slice(0, 2) : base), k]);
+      if (Object.keys(hm).length) setParam(hm);
+      return;
+    }
+    store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k, ...hm });
+  };
   const tab: LowerTab = LOWER_TABS.some(([k]) => k === sp.get('tab')) ? (sp.get('tab') as LowerTab)
     : (LOWER_TABS.some(([k]) => k === stored('roll.tab')) ? stored('roll.tab') as LowerTab : 'fprun');
   const causeOverlay = sp.get('overlay') !== '0'; // H8 원인 겹치기 (on by default)
@@ -536,7 +549,7 @@ export default function RollView() {
                     {chartPlace[tab as ChartKind] === 'detach' && <button type="button" className="btn sm" onClick={() => openChartDetached(tab as ChartKind)?.focus()}>별도 창 앞으로</button>}</div>)
                   : tab === 'margin' ? <MarginGradeTab eq={eq} product={product} picked={selected.length > 0} rolls={selected.length ? selected : m.rows.map((r) => r.roll_id)} />
                   : <BottomTab eq={eq} product={product} metric={metric} from={from} to={to} rev={rev} />}
-              </div><DiagDrawer eq={eq} product={product} rolls={heatRolls} onTab={(k, row) => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k, ...(k === 'layers' && (row === 'mode' || row === 'cam') ? { hm_c: row, hm_m: null } : {}) }); }} onBar={pickBar} /></div>
+              </div><DiagDrawer eq={eq} product={product} rolls={heatRolls} onTab={openEvidence} onBar={pickBar} /></div>
             </section>
           )}
 
