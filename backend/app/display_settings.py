@@ -109,6 +109,8 @@ def history(n: int = 50) -> list[dict]:
 
 def save(ov: dict, note: str | None = None) -> dict:
     """Write the overrides (a full replacement) and one history line with what changed (old → new)."""
+    if not isinstance(ov, dict) or any(not isinstance(v, dict) for v in ov.values()):  # (RC7 묶음 7: a wrong shape is 422, not 500)
+        raise ValueError("바꿀 값은 {항목: {이름: 값}} 모양이어야 함")
     bad = validate(ov)
     if bad:
         raise ValueError("\n".join(bad))

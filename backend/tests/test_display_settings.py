@@ -26,6 +26,8 @@ def test_save_check_history_and_undo(cfg):
         bad = c.put("/settings/display", json={"overrides": {"metrics": {key: {"caution": "x"}}}})
         assert bad.status_code == 422 and "숫자가 아님" in bad.json()["detail"]
         assert c.put("/settings/display", json={"overrides": {"labels": {"t_min": 1}}}).status_code == 422  # engine floors: no
+        assert c.put("/settings/display", json={"overrides": "x"}).status_code == 422  # (RC7 묶음 7: a wrong shape, not 500)
+        assert c.put("/settings/display", json={"overrides": {"interaction": 3}}).status_code == 422
         r = c.put("/settings/display", json={"overrides": {"quality_weights": {"B": 60}, "compare_levels": {"judge_min_bars": 40}}}).json()
         assert {x["path"]: (x["old"], x["new"]) for x in r["changes"]} == {"quality_weights.B": (75, 60), "compare_levels.judge_min_bars": (50, 40)}
         assert quality.weights()["B"] == 60 and appcmp.levels()["judge_min_bars"] == 40
