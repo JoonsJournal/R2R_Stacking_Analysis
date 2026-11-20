@@ -372,7 +372,7 @@ def _rel_roll(feat: dict, s: dict, cfg: dict) -> tuple[np.ndarray, np.ndarray] |
     E, D = _arr(bars, "E"), _arr(bars, "D")
     P = np.concatenate([E, np.diff(D, axis=0)], axis=0)
     jit = np.nanmedian(_arr(bars, "sigma"), axis=0)  # [8] the layer jitter per signal
-    rel, ok = np.full((4, 2), np.nan), np.zeros((4, 2), bool)
+    rel, ok, se = np.full((4, 2), np.nan), np.zeros((4, 2), bool), np.full((4, 2), np.inf)
     for c in range(4):
         for ax in range(2):
             sig = P[:, ax * 4:(ax + 1) * 4]
@@ -381,9 +381,11 @@ def _rel_roll(feat: dict, s: dict, cfg: dict) -> tuple[np.ndarray, np.ndarray] |
             if m.sum() < 5 or (x[m] ** 2).sum() <= 0:
                 continue
             rel[c, ax] = float((x[m] * y[m]).sum() / (x[m] ** 2).sum())
+            res = y[m] - rel[c, ax] * x[m]  # (검토 R4-1: the slope's standard error — few points, a scattered camera)
+            se[c, ax] = float(np.sqrt((res ** 2).sum() / max(1, m.sum() - 1)) / np.sqrt((x[m] ** 2).sum()))
             move = float(np.sqrt((x[m] ** 2).mean()))
             ok[c, ax] = move >= 0.5 * s["min_effect_um"] and move >= cfg["camera"].get("read_k", 1.0) * float(jit[ax * 4 + c] if np.isfinite(jit[ax * 4 + c]) else np.inf)
-    return rel, ok
+    return rel, ok, se
 
 
 def _cam_reads(rolls: list[dict], s: dict, cfg: dict) -> dict:
@@ -391,21 +393,27 @@ def _cam_reads(rolls: list[dict], s: dict, cfg: dict) -> dict:
     read. → {flips (kept), one_roll, unreadable [{roll, camera, axis, why}], per_roll [{roll, flipped [names]}]}."""
     names = (rolls[0]["feat"].get("channels") if rolls else None) or ["FP1", "FP2", "FP3", "FP4"]
     per = [(r["roll"], rr) for r in rolls if (rr := _rel_roll(r["feat"], s, cfg)) is not None]
-    def flipped(rel: np.ndarray, ok: np.ndarray) -> set[tuple[int, int]]:
-        f = {(c, ax) for c in range(4) for ax in range(2) if ok[c, ax] and rel[c, ax] <= cfg["camera"]["flip"]}
+    k_se = cfg["camera"].get("flip_se", 2.0)
+    def flipped(rel: np.ndarray, ok: np.ndarray, se: np.ndarray) -> set[tuple[int, int]]:  # (opposite beyond k_se × its standard error too — 검토 R4-1)
+        f = {(c, ax) for c in range(4) for ax in range(2) if ok[c, ax] and rel[c, ax] + k_se * se[c, ax] <= cfg["camera"]["flip"]}
         return {(c, ax) for c, ax in f if sum(1 for _, a2 in f if a2 == ax) == 1}  # (one camera against three: two flipped on one axis is a shape)
     fl = [flipped(*rr) for _, rr in per]
     keep, unread = [], []
     for c, ax in sorted(set().union(*fl) if fl else set()):
-        readable = [i for i, (_, (rel, ok)) in enumerate(per) if ok[c, ax]]
+        readable = [i for i, (_, (rel, ok, _se)) in enumerate(per) if ok[c, ax]]
         hit = [i for i in readable if (c, ax) in fl[i]]
         if len(per) == 1 or (len(readable) >= 2 and len(hit) == len(readable)):
             keep.append((c, ax))
         else:  # (only in some rolls: no camera's property — those rolls' reading is taken as the jitter's)
-            unread += [{"roll": per[i][0], "camera": names[c], "axis": "XY"[ax], "why": "흔들림이 커서 방향을 읽을 수 없음 — 같은 설비의 다른 롤에서는 그렇지 않음"} for i in hit]
-    for i, (roll, (rel, ok)) in enumerate(per):
+            other = [i for i in readable if i not in hit]
+            why = ("흔들림이 커서 방향을 읽을 수 없음 — 같은 설비의 다른 롤에서는 그렇지 않음" if other  # (검토 R4-2: the others read and not opposite,
+                   else "이 롤에서만 읽을 수 있어 확인하지 못함 — 같은 설비의 롤을 더 넣으면 확인할 수 있음")  # or the others could not be read)
+            unread += [{"roll": per[i][0], "camera": names[c], "axis": "XY"[ax], "why": why, **({} if other else {"needs": "D1"})} for i in hit]
+    for i, (roll, (rel, ok, se)) in enumerate(per):
         unread += [{"roll": roll, "camera": names[c], "axis": "XY"[ax], "why": "움직임이 이 카메라의 층별 흔들림보다 작아 방향을 읽을 수 없음"}
                    for c in range(4) for ax in range(2) if np.isfinite(rel[c, ax]) and not ok[c, ax] and rel[c, ax] <= cfg["camera"]["flip"]]
+        unread += [{"roll": roll, "camera": names[c], "axis": "XY"[ax], "why": "반대로 보이나 기울기가 흔들려(표준오차) 방향을 읽을 수 없음"}
+                   for c in range(4) for ax in range(2) if ok[c, ax] and rel[c, ax] <= cfg["camera"]["flip"] < rel[c, ax] + k_se * se[c, ax]]
     return {"flips": keep, "one_roll": len(per) == 1, "unreadable": unread, "names": names,
             "per_roll": [{"roll": roll, "flipped": [f"{names[c]} {'XY'[ax]}" for c, ax in sorted(f)]} for (roll, _), f in zip(per, fl, strict=True)]}
 

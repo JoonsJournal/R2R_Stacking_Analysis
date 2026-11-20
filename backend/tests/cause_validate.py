@@ -1,4 +1,4 @@
-"""RC6 6-2 원인 분석의 합성 장면 검증 (docs/RC6_CAUSE_ANALYSIS.md 10): the scenes X1 ~ X18 of rolltrend_cases.SCENES
+"""RC6 6-2 원인 분석의 합성 장면 검증 (docs/RC6_CAUSE_ANALYSIS.md 10): the scenes X1 ~ X19 of rolltrend_cases.SCENES
 (6 rolls × 24 bars × 200 layers, stops and models as written there) × seeds → the cause step → the 10's pass criteria:
 no scene whose verdict calls the wrong side "가능성이 높음"; the expected first candidate first or second ≥ 90 %; one roll
 never over 60 %; the estimated probabilities not too large (per 25 %-bucket, the share right ≥ the bucket's floor); each

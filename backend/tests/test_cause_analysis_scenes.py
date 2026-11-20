@@ -146,3 +146,10 @@ def test_jitter_in_every_roll_is_the_camera_in_one_roll_the_roll():
     b = fam(run("X18"), "cam_noise")
     assert b["facts"].get("noise_some_rolls") and len(b["tests"]["rolls"]) == 1, b["tests"]
     assert max(b["candidates"], key=lambda c: c["score"])["id"] == "R10", b["candidates"]
+
+
+def test_one_roll_a_scattered_camera_is_no_flip():
+    """검토 R4-1: one roll, FP3 scattered 8× and not flipped (X19) — no camera flip; a flip needs the relation plus
+    flip_se × its standard error under the limit."""
+    a = run("X19", n_rolls=1)
+    assert all(f["key"] != "cam_flip" for f in a["families"])

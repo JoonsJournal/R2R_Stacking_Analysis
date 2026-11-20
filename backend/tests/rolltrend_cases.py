@@ -756,6 +756,8 @@ scene("X17", "한 롤만 흔들림이 큼 — 롤 2 에서만 FP3 X 가 반대�
       expect=dict(no="cam_flip", side="roll"))  # (the noisy roll leans to the roll side — 6-3: one roll's jitter = that roll's pattern, R10)
 scene("X18", "한 롤만 FP4 흔들림 3배 — 그 롤의 패턴 (RC7 6-3)", _x9, n_rolls=3, jitter=lambda r: _J4 if r == 1 else [1] * 8,
       expect=dict(side="roll", top="R10"))
+scene("X19", "롤 1개 · FP3 흔들림만 8배, 뒤집힘 없음 (검토 R4-1)", _x9, n_rolls=1, jitter=lambda r: [1, 1, 8, 1, 1, 1, 1, 1],
+      expect=dict(no="cam_flip"))
 scene("X14", "아무것도 없음 — 흔들림만", lambda sc, r, b, u: {},
       expect=dict(side="none"))
 scene("X15", "사전에 없는 것", _x15,
