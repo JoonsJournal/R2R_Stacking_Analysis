@@ -137,7 +137,7 @@ def company_margins(bar: list[dict], stacking: str) -> None:
         if r["LAYER_NO"] <= 20:
             par = r["LAYER_NO"] % 2
             for i in range(1, 7):
-                if r[f"FP{i}_ENABLE"]:
+                if r[f"FP{i}_ENABLE"] and r[f"FP{i}_DX"] is not None and r[f"FP{i}_DY"] is not None:
                     acc = sums.setdefault((par, i), [0.0, 0.0, 0])
                     acc[0] += r[f"FP{i}_DX"]
                     acc[1] += r[f"FP{i}_DY"]
@@ -148,7 +148,7 @@ def company_margins(bar: list[dict], stacking: str) -> None:
         rates = []
         for i in range(1, 7):
             acc = sums.get((par, i))
-            if not r[f"FP{i}_ENABLE"] or not acc:
+            if not r[f"FP{i}_ENABLE"] or not acc or r[f"FP{i}_DX"] is None or r[f"FP{i}_DY"] is None:
                 r[f"L_Margin{i}"] = r[f"W_Margin{i}"] = None
                 continue
             dx, dy = r[f"FP{i}_DX"] - acc[0] / acc[2], r[f"FP{i}_DY"] - acc[1] / acc[2]
@@ -492,13 +492,194 @@ def seed_scale(rows: list[tuple], container: str = CONTAINER, host: str = HOST, 
         print(f"{SCALE_TABLE}: {cur.fetchone()[0]:,}행 (BULK INSERT)")
 
 
+C874_TABLE = "log.BarsData_c874"
+C874_T0 = datetime(2026, 11, 9, 6, 0)
+
+
+def generate_c874(out_csv: Path, seed: int = SEED + 874) -> dict:
+    """RC8 (RUN_1121 2장): the company's 874 rolls in shape — written straight to a CSV (≈ 7 M rows do not fit as
+    tuples). ≈ 150 equipments one after another over ≈ a week; 28 % of the rolls have 1–7 bars, the rest 20–70;
+    60–600 layers a bar; jitter per equipment 2–8 µm (median 4); growth inside a bar along one mode with median 12 ·
+    p90 27 · p99 55 µm (lognormal, σ 0.633) and back to the start at the next bar (saw tooth); design margins
+    L · W 300–500 µm per model, L along MD in half the models (stacking Y) and W in the other half (X); grade lower
+    limits 90 · 80 · 70. Edge bars: < 20 layers, one camera off for the bar, empty layer values (NULL), all values
+    equal, aborted (NG: last LAYER_NO < TOTAL_LAYER), restarted. Synthetic — no company value."""
+    import csv
+    rng = np.random.default_rng(seed)
+    limits = {"A": 90.0, "B": 80.0, "C": 70.0}
+    models = []
+    for m in range(40):
+        stacking = "Y" if m % 2 == 0 else "X"  # Y: L from |dy| (L across MD … the company's pairing) — both kinds mixed
+        total = int(np.clip(rng.lognormal(np.log(260), 0.55), 60, 600))
+        models.append({"name": f"CM{m + 1:02d}", "total": total, "stacking": stacking,
+                       "ab_y": int(rng.integers(900, 1600)) if stacking == "Y" else 0,
+                       "ab_x": int(rng.integers(900, 1300)) if stacking == "X" else 0,
+                       "L": int(rng.integers(300, 501)), "W": int(rng.integers(300, 501))})
+    n_eq, n_rolls = 150, 874
+    rolls_of = np.bincount(rng.integers(0, n_eq, n_rolls), minlength=n_eq)
+    cams = rng.choice([4, 5, 6], n_eq, p=[0.62, 0.08, 0.30])
+    modes = ["Tx", "Ty", "rot", "Sx", "Sy"]
+    st = {"rolls": 0, "bars": 0, "rows": 0, "short_rolls": 0, "short_bars": 0, "cam_off_bars": 0, "null_bars": 0,
+          "flat_bars": 0, "ng_bars": 0, "restart_bars": 0, "growth": [], "jitter": [], "layers": []}
+    idx = 0
+    with out_csv.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh, quoting=csv.QUOTE_MINIMAL, lineterminator="\n")
+        for e in range(n_eq):
+            name, nc = f"EQ{e + 1:03d}", int(cams[e])
+            jit = float(np.clip(rng.lognormal(np.log(4.0), 0.35), 2.0, 8.0))
+            st["jitter"].append(jit)
+            cam_off = rng.uniform(-300, 300, (6, 2))
+            t = C874_T0 + timedelta(minutes=float(rng.uniform(0, 600)))
+            for r in range(int(rolls_of[e])):
+                model = models[int(rng.integers(0, len(models)))]
+                short = rng.random() < 0.28
+                n_bars = int(rng.integers(1, 8)) if short else int(rng.integers(20, 71))
+                roll = f"R{e + 1:03d}{1000 + r:05d}"
+                st["rolls"] += 1
+                st["short_rolls"] += int(short)
+                for bno in range(1, n_bars + 1):
+                    total = model["total"]
+                    kind = rng.random()
+                    n = total
+                    ng = kind < 0.03
+                    if ng:
+                        n = int(rng.integers(max(2, total // 5), total))  # aborted: NG
+                    tiny = 0.03 <= kind < 0.05
+                    if tiny:
+                        n = int(rng.integers(3, 20))  # fewer than 20 layers
+                    restart = 0.05 <= kind < 0.09
+                    cam_off_bar = 0.09 <= kind < 0.12 and nc >= 4
+                    nulls = 0.12 <= kind < 0.14
+                    flat = 0.14 <= kind < 0.145
+                    mode = modes[int(rng.integers(0, len(modes)))]
+                    E = float(rng.lognormal(np.log(12.0), 0.633))
+                    st["growth"].append(E)
+                    st["layers"].append(n)
+                    layer_s = float(rng.uniform(4.0, 8.0))
+                    runs = [int(rng.integers(5, max(6, n // 2))), n] if restart and n > 12 else [n]
+                    bar_rows = []
+                    off_ch = int(rng.choice(list(LAYOUTS[nc]))) if cam_off_bar else None
+                    start = rng.normal(0, 1.0, 2)  # the bar's own start (Datum) moves a little
+                    for run in runs:
+                        z = np.arange(run) / max(run - 1, 1)
+                        for k in range(run):
+                            ln = k + 1
+                            odd = ln % 2 == 1
+                            idx += 1
+                            row = {"BarsDataIndex": idx, "EquipmentId": e + 1, "EquipmentName": name, "Model": model["name"],
+                                   "Time": t, "OccurredAtUtc": t + timedelta(minutes=5), "Roll": roll, "BAR_NO": bno,
+                                   "LAYER_NO": ln, "FIRST_LAYER": 1 if ln == 1 else 0, "TOTAL_LAYER": total, "SAME_LAYER": 0,
+                                   "AB_STACK_X": model["ab_x"], "AB_STACK_Y": model["ab_y"],
+                                   "L_MARGIN": model["L"], "W_MARGIN": model["W"], **limits}
+                            g = E * z[k]
+                            for ch in range(1, 7):
+                                if ch not in LAYOUTS[nc]:
+                                    row[f"FP{ch}_DX"] = row[f"FP{ch}_DY"] = 0
+                                    row[f"FP{ch}_ENABLE"] = 0
+                                    continue
+                                sx, sy = LAYOUTS[nc][ch]
+                                dx = {"Tx": g, "Ty": 0.0, "rot": -sy * g, "Sx": sx * g, "Sy": 0.0}[mode]
+                                dy = {"Tx": 0.0, "Ty": g, "rot": sx * g, "Sx": 0.0, "Sy": sy * g}[mode]
+                                if flat:
+                                    vx, vy = cam_off[ch - 1]
+                                else:
+                                    vx = cam_off[ch - 1, 0] + start[0] + dx + rng.normal(0, jit)
+                                    vy = cam_off[ch - 1, 1] + start[1] + dy + rng.normal(0, jit)
+                                if model["ab_y"] and odd:
+                                    vy -= model["ab_y"]
+                                off = ch == off_ch
+                                if nulls and rng.random() < 0.2:
+                                    row[f"FP{ch}_DX"] = row[f"FP{ch}_DY"] = None
+                                    row[f"FP{ch}_ENABLE"] = 1
+                                else:
+                                    row[f"FP{ch}_DX"] = int(round(rng.uniform(-9000, 9000) if off else vx))
+                                    row[f"FP{ch}_DY"] = int(round(rng.uniform(-9000, 9000) if off else vy))
+                                    row[f"FP{ch}_ENABLE"] = 0 if off else 1
+                            row["LAYER_NAME"] = "" if rng.random() < EMPTY_NAME_SHARE else ("true" if odd else "false")
+                            bar_rows.append(row)
+                            t += timedelta(seconds=layer_s)
+                    company_margins(bar_rows, model["stacking"])
+                    for row in bar_rows:
+                        w.writerow(["" if (v := row.get(c, row.get(c))) is None else ('""' if v == "" else
+                                    (v.isoformat(sep=" ", timespec="milliseconds") if isinstance(v, datetime) else v))
+                                    for c in ["BarsDataIndex", *COLUMNS]])
+                    st["bars"] += 1
+                    st["rows"] += len(bar_rows)
+                    st["short_bars"] += int(tiny)
+                    st["cam_off_bars"] += int(cam_off_bar)
+                    st["null_bars"] += int(nulls)
+                    st["flat_bars"] += int(flat)
+                    st["ng_bars"] += int(ng or tiny)
+                    st["restart_bars"] += int(restart and n > 12)
+                    t += timedelta(minutes=float(rng.uniform(0.5, 12)))
+                t += timedelta(minutes=float(rng.uniform(5, 40)))  # change-over between rolls
+    q = lambda a, p: round(float(np.percentile(a, p)), 1)  # noqa: E731
+    return {"seed": seed, "table": C874_TABLE, "t0": C874_T0.isoformat(), "equipments": n_eq, "models": len(models),
+            "rolls": st["rolls"], "short_rolls_share": round(st["short_rolls"] / st["rolls"], 3), "bars": st["bars"], "rows": st["rows"],
+            "edge_bars": {k: st[k] for k in ("short_bars", "cam_off_bars", "null_bars", "flat_bars", "ng_bars", "restart_bars")},
+            "jitter_um": {"median": q(st["jitter"], 50), "min": q(st["jitter"], 0), "max": q(st["jitter"], 100)},
+            "growth_um": {"median": q(st["growth"], 50), "p90": q(st["growth"], 90), "p99": q(st["growth"], 99)},
+            "layers": {"median": q(st["layers"], 50), "min": int(min(st["layers"])), "max": int(max(st["layers"]))},
+            "margins_um": [min(min(m["L"], m["W"]) for m in models), max(max(m["L"], m["W"]) for m in models)],
+            "grade_limits": limits, "stacking_models": {k: sum(m["stacking"] == k for m in models) for k in ("Y", "X")}}
+
+
+def seed_c874(csv_path: Path, container: str = CONTAINER, host: str = HOST, port: int = PORT, chunk: int = 1_000_000) -> None:
+    """In pieces of `chunk` rows (copied into the container one at a time, BATCHSIZE, simple recovery): the test
+    server's disk is small and one BULK INSERT of ≈ 10 M rows filled its log."""
+    import subprocess
+    import tempfile
+    with _connect(host, port, "master", autocommit=True) as c:
+        c.cursor().execute(f"IF DB_ID('{DATABASE}') IS NULL CREATE DATABASE {DATABASE}")
+        c.cursor().execute(f"ALTER DATABASE {DATABASE} SET RECOVERY SIMPLE")
+    with _connect(host, port, autocommit=True) as c:
+        c.cursor().execute(ddl(C874_TABLE))
+    remote = "/var/opt/mssql/data/r2r_c874_part.csv"
+    with csv_path.open(encoding="utf-8") as src, tempfile.TemporaryDirectory() as tmp:
+        part = Path(tmp) / "part.csv"
+        n = 0
+        while True:
+            lines = [ln.replace('""""""', '""') for _, ln in zip(range(chunk), src)]
+            if not lines:
+                break
+            part.write_text("".join(lines), encoding="utf-8")
+            subprocess.run(["docker", "cp", str(part), f"{container}:{remote}"], check=True)
+            with _connect(host, port, autocommit=True) as c:
+                c.cursor().execute(f"BULK INSERT {C874_TABLE} FROM '{remote}' WITH (FORMAT = 'CSV', FIELDTERMINATOR = ',', "
+                                   "ROWTERMINATOR = '0x0a', KEEPIDENTITY, TABLOCK, BATCHSIZE = 100000)")
+            n += len(lines)
+            print(f"  {n:,}행", flush=True)
+    subprocess.run(["docker", "exec", container, "rm", "-f", remote], check=False)
+    with _connect(host, port, autocommit=True) as c:
+        cur = c.cursor()
+        cur.execute(f"SELECT COUNT(*) FROM {C874_TABLE} WITH (NOLOCK)")
+        print(f"{C874_TABLE}: {cur.fetchone()[0]:,}행 (BULK INSERT, 조각 {chunk:,}행)")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--manifest-only", action="store_true")
     ap.add_argument("--e2e-reset", action="store_true", help=f"{E2E_TABLE} = fresh copy of the seed")
     ap.add_argument("--e2e-append", action="store_true", help=f"{E2E_TABLE}: finish the still-stacking bar")
     ap.add_argument("--scale", choices=["3h", "1d"], help=f"{SCALE_TABLE}: company-scale window (3 hours or one day)")
+    ap.add_argument("--company874", metavar="DIR", help=f"{C874_TABLE}: the company's 874 rolls in shape (RC8); CSV · manifest in DIR (outside the repo)")
+    ap.add_argument("--company874-insert", metavar="DIR", help="only the BULK INSERT of DIR/c874.csv (made before)")
     a = ap.parse_args()
+    if a.company874_insert:
+        seed_c874(Path(a.company874_insert) / "c874.csv")
+        return
+    if a.company874:
+        import time as _time
+        t0 = _time.perf_counter()
+        d = Path(a.company874)
+        d.mkdir(parents=True, exist_ok=True)
+        truth = generate_c874(d / "c874.csv")
+        print(f"생성 {truth['rows']:,}행 · {_time.perf_counter() - t0:.0f} s")
+        (d / "c874_manifest.json").write_text(json.dumps(truth, indent=1, ensure_ascii=False), encoding="utf-8")
+        seed_c874(d / "c874.csv")
+        (d / "c874.csv").unlink()
+        print(f"manifest: {d / 'c874_manifest.json'} ({_time.perf_counter() - t0:.0f} s)")
+        return
     if a.scale:
         import time as _time
         t0 = _time.perf_counter()
