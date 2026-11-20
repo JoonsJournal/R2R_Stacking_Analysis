@@ -50,6 +50,19 @@ def add(eq: str, item: dict) -> dict:
            "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     with _lock:
         rows = load()
+        # RC8 F · I5: the screen says "again" when the person gave the same answer to the same candidate of the same rolls
+        # within a minute (no memo) — that line's time is renewed, no second line ([비슷한 사례] does not count it twice).
+        # Answers sent together without it are all kept (RC7 N10).
+        last = rows[-1] if rows else None
+        if item.get("again") and last is not None and not row["memo"] and not last.get("memo") and all(last.get(k) == row[k] for k in ("eq", "family", "candidate", "answer", "rolls")):
+            try:
+                again = (datetime.now(timezone.utc) - datetime.fromisoformat(last["at"])).total_seconds() <= 60
+            except (KeyError, ValueError):
+                again = False
+            if again:
+                last["at"] = row["at"]
+                _write(p, rows)
+                return last
         rows.append(row)
         _write(p, rows)
     return row

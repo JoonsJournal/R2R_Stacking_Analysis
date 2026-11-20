@@ -28,7 +28,7 @@ export function barSpanMenu(c: BarSpanMenu, x: number, y: number, name: string):
     { key: 'cause', group: 'analyse', label: '이 구간의 원인 분석', run: c.cause ?? (() => {}), off: c.cause ? false : NO_ANALYSE, testid: 'cm-cause' },
     { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: c.clear, testid: 'cm-clear' },
   ];
-  return { x, y, head: `${c.first} ~ ${c.last} (${c.n}개)`, items, kind: 'span', name };
+  return { x, y, head: c.n === 1 || c.first === c.last ? c.first : `${c.first} ~ ${c.last} (${c.n}개)`, items, kind: 'span', name }; // (RC8 F · I4: one bar is its name)
 }
 
 export function barPointMenu(c: BarPointMenu, x: number, y: number, name: string): MenuSpec {

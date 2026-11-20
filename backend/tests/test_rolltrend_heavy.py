@@ -445,3 +445,17 @@ def test_heavy_reads_only_its_keys(client_heavy, monkeypatch):
     assert heavy.key(eq0, prod0, roll0) == k0
     monkeypatch.setattr(heavy, "settings", lambda: {**base, "min_layers": base["min_layers"] + 1})
     assert heavy.key(eq0, prod0, roll0) != k0
+
+
+def test_cause_case_pressed_again_is_one_line(client_heavy):
+    """RC8 F · I5: the same answer to the same candidate and rolls again within a minute, said by the screen (again), renews
+    that line's time — no second line; a different answer, a memo or no "again" is a new line (RC7 N10 stays)."""
+    c, ds, heavy, store_ = client_heavy
+    url = f"/equipments/EQA/cause/cases?dataset={ds}"
+    before = len(c.get(url).json()["cases"])
+    a = c.post(url, json={"family": "settle", "candidate": "E15", "answer": "맞음", "memo": "", "rolls": ["R1"]}).json()
+    b = c.post(url, json={"family": "settle", "candidate": "E15", "answer": "맞음", "memo": "", "rolls": ["R1"], "again": True}).json()
+    assert b["id"] == a["id"] and len(c.get(url).json()["cases"]) == before + 1
+    c.post(url, json={"family": "settle", "candidate": "E15", "answer": "아님", "memo": "", "rolls": ["R1"], "again": True})
+    c.post(url, json={"family": "settle", "candidate": "E15", "answer": "아님", "memo": "", "rolls": ["R1"]})
+    assert len(c.get(url).json()["cases"]) == before + 3

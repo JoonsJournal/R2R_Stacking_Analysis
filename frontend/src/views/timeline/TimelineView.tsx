@@ -498,7 +498,7 @@ function TimelineScreen() {
                 ))}
               </div>
             ))}
-            {nPicked > 0 && <button type="button" className="btn sm primary" onClick={openRoll} data-testid="tl-open">③ 롤 보기로 비교 ({nPicked})</button>}
+            {nPicked > 0 && <button type="button" className="btn sm primary" onClick={openRoll} data-testid="tl-open">{`③ 롤 보기 · ${QUALITY.has(metric) || metric === 'main_factor' || metric === 'first_drop' ? '마진·Grade' : 'FP 연속 차트'} 로 비교 (${nPicked})`}</button>}{/* (RC8 F · I1: the tab it opens, said) */}
             {groups.length > 1 && <div className="small muted">설비·모델이 다른 롤은 ③ 에서 설비·모델별 구간으로 나뉩니다 (레버 암이 다를 수 있음)</div>}
             {nPicked > 0 && <button type="button" className="btn sm" onClick={() => setItems([])}>선택 비우기</button>}
           </aside>

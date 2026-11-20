@@ -266,7 +266,10 @@ function Staircase({ c, f, level, onClose, eq, rolls, cases, onCase }: { c: Caus
   const answer = (a: CauseCase['answer']) => {
     if (going.current) return;
     going.current = true; countUse(`cause.case.${a}`); setBusy(true); setFail(null);
-    void api.causeCaseAdd(eq, { family: f.key, candidate: c.id, answer: a, memo, rolls }).then(() => { setMemo(''); onCase(); })
+    // RC8 F · I5: the same answer again within a minute (no memo, same rolls) renews that line's time — no second line
+    const prev = mine[mine.length - 1];
+    const again = !!prev && !memo && !prev.memo && prev.answer === a && prev.rolls.join(',') === rolls.join(',') && Date.now() - Date.parse(prev.at) <= 60_000;
+    void api.causeCaseAdd(eq, { family: f.key, candidate: c.id, answer: a, memo, rolls, again }).then(() => { setMemo(''); onCase(); })
       .catch((e: unknown) => setFail(`저장 못 함: ${e instanceof Error ? e.message : String(e)}`)).finally(() => { going.current = false; setBusy(false); });
   };
   const n = f.candidates.filter((x) => x.side === c.side).length || 1;

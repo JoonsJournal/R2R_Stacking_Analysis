@@ -63,7 +63,8 @@ test('C4: the layer heatmap draws the grade-change layers; ② quality → ③ �
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await page.goto('/equipment');
   await page.getByTestId('tl-roll').first().click();
-  await page.getByRole('button', { name: '롤 보기로 비교' }).click();
+  await expect(page.getByTestId('tl-open')).toContainText('마진·Grade 로 비교'); // (RC8 I1: the button says the tab it opens)
+  await page.getByTestId('tl-open').click();
   await expect(page).toHaveURL(/tab=margin/);
   await expect(page.getByTestId('tab-margin')).toHaveAttribute('aria-selected', 'true');
 });

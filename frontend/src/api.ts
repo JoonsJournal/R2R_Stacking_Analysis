@@ -852,7 +852,7 @@ export const api = {
   equipRecordAdd: (eq: string, r: { at: string; kind: EquipRecord['kind']; memo: string }) => send<EquipRecord>('POST', withDataset(`/equipments/${encodeURIComponent(eq)}/equip-records`), r),
   equipRecordDelete: (eq: string, id: string) => send<{ deleted: string }>('DELETE', withDataset(`/equipments/${encodeURIComponent(eq)}/equip-records/${encodeURIComponent(id)}`)),
   causeCases: (eq: string) => get<{ equip_id: string; cases: CauseCase[]; others?: CauseCase[] }>(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`),
-  causeCaseAdd: (eq: string, c: Omit<CauseCase, 'id' | 'eq' | 'at'>) => {
+  causeCaseAdd: (eq: string, c: Omit<CauseCase, 'id' | 'eq' | 'at'> & { again?: boolean }) => {
     const path = withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases`);
     return send<CauseCase>('POST', path, c).then((r) => { cache.delete(withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`)); return r; }); // (the list read again)
   },
