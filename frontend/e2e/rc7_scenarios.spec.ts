@@ -1,0 +1,101 @@
+// RC7 묶음 7 (docs/RC7_SCENARIOS.md): what the scenarios found, kept as checks. File fixture (E2E).
+import { expect, test } from '@playwright/test';
+
+test('S-A1 · B8: arriving on a tab by the address (② "롤 보기로 비교" = 마진·Grade), then FP 연속 차트 and a point there — the tab stays', async ({ page }) => {
+  await page.goto('/roll/E2E?tab=margin');
+  await expect(page.getByTestId('tab-margin')).toHaveAttribute('aria-selected', 'true', { timeout: 30000 });
+  await page.getByTestId('tab-fprun').click();
+  const cv = page.locator('[data-testid="fprun-marks"]').first();
+  await expect(cv).toBeVisible({ timeout: 30000 });
+  await cv.scrollIntoViewIfNeeded();
+  const b = (await cv.boundingBox())!;
+  await page.mouse.click(b.x + b.width * 0.4, b.y + b.height / 2);
+  await expect(page).toHaveURL(/sel=/);
+  await expect(page).not.toHaveURL(/tab=margin/); // (before: the selection put the arrival address's tab back)
+  await expect(page.getByTestId('tab-fprun')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('S-A1 · B9: a double click on the run chart opens ④ at the layer its click showed (zoomed out: a pixel holds several layers)', async ({ page }) => {
+  await page.goto('/roll/E2E');
+  const cv = page.locator('[data-testid="fprun-marks"]').first();
+  await expect(cv).toBeVisible({ timeout: 30000 });
+  await cv.scrollIntoViewIfNeeded();
+  const b = (await cv.boundingBox())!;
+  for (const f of [0.23, 0.42, 0.61, 0.87]) {
+    await page.mouse.click(b.x + b.width * f, b.y + b.height / 2);
+    const want = /(\d+)층/.exec(await page.getByTestId('fprun-point').innerText())![1];
+    await page.mouse.dblclick(b.x + b.width * f, b.y + b.height / 2);
+    await expect(page).toHaveURL(new RegExp(`/bar/.*[?&]layer=${want}(&|$)`));
+    await page.goBack();
+    await expect(cv).toBeVisible({ timeout: 30000 });
+  }
+});
+
+test('S-A2 · B11: 홀수층 / 짝수층 zoomed out (a column holds several layers) — a click chooses a layer of that parity, ④ opens it', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 900 }); // (the fixture roll is thinned only this narrow — two layers a column)
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('fprun')).toHaveAttribute('data-step', '2', { timeout: 30000 });
+  const cv = page.locator('[data-testid="fprun-marks"]').first();
+  await expect(cv).toBeVisible({ timeout: 30000 });
+  for (const [btn, word] of [['홀수층', '홀'], ['짝수층', '짝']] as const) {
+    await page.getByTestId('fprun').getByRole('button', { name: btn, exact: true }).click();
+    await cv.scrollIntoViewIfNeeded();
+    const b = (await cv.boundingBox())!;
+    for (const f of [0.17, 0.33, 0.52, 0.71, 0.9]) {
+      await page.mouse.click(b.x + b.width * f, b.y + b.height / 2);
+      await expect(page.getByTestId('fprun-point')).toContainText(`(${word})`);
+    }
+  }
+  const want = /(\d+)층/.exec(await page.getByTestId('fprun-point').innerText())![1];
+  await page.getByTestId('fprun-point-open').click();
+  await expect(page).toHaveURL(new RegExp(`[?&]layer=${want}(&|$)`));
+});
+
+test('S-C2 · B14: a point chosen in a separate window, that window closed — a window opened again shows the same point', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const pointOf = async (p: import('@playwright/test').Page) => (/(Bar\d+)[^\d]*(\d+)층/.exec(await p.getByTestId('fprun-point').innerText().catch(() => '')) ?? []).slice(1).join(':');
+  await page.addInitScript(() => { try { localStorage.setItem('r2r.roll.tab', 'fprun'); } catch { /* none */ } });
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('fprun-anim')).toBeVisible({ timeout: 30000 });
+  const [aw] = await Promise.all([context.waitForEvent('page'), page.getByTestId('fprun-anim').click()]);
+  await aw.waitForURL(/\/roll-anim\?/);
+  const q = new URL(aw.url()).search; await aw.close(); // (the address of ③'s rolls)
+  const w = await context.newPage();
+  await w.goto(`/roll-fp${q}`);
+  const cv = w.locator('[data-testid="fprun-marks"]').first();
+  await expect(cv).toBeVisible({ timeout: 30000 });
+  await cv.scrollIntoViewIfNeeded();
+  const b = (await cv.boundingBox())!;
+  await w.mouse.click(b.x + b.width * 0.6, b.y + b.height / 2);
+  const want = await pointOf(w);
+  expect(want).not.toBe('');
+  await expect.poll(() => pointOf(page), { timeout: 5000 }).toBe(want);
+  await w.close();
+  const w2 = await context.newPage();
+  await w2.goto(`/roll-fp${q}`);
+  await expect.poll(() => pointOf(w2), { timeout: 30000 }).toBe(want); // (before: only the window that made a choice told a new one)
+});
+
+test('S-C3 · B15: 🔗 off in a separate window — ③ changing its rolls does not reach it; 🔗 on again — it catches up', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => { try { localStorage.setItem('r2r.roll.tab', 'fprun'); } catch { /* none */ } });
+  await page.goto('/roll/E2E?rolls=R1,R2'); // (the fixture's two rolls — scripts/e2e_fixture.py)
+  await expect(page.getByTestId('fprun-anim')).toBeVisible({ timeout: 30000 });
+  const [aw] = await Promise.all([context.waitForEvent('page'), page.getByTestId('fprun-anim').click()]);
+  await aw.waitForURL(/\/roll-anim\?/);
+  const q = new URL(aw.url()).searchParams; await aw.close();
+  const all = q.get('rolls')!, one = all.split(',')[0];
+  expect(all.split(',').length).toBe(2);
+  const w = await context.newPage();
+  await w.goto(`/roll-fp?${q}`);
+  await expect(w.getByTestId('fprun-detached')).toHaveAttribute('data-rolls', all, { timeout: 30000 });
+  await w.getByTestId('link-on').click();
+  await expect(w.getByTestId('link-on')).toHaveAttribute('aria-pressed', 'false');
+  const u = new URL(page.url()); u.searchParams.set('rolls', one);
+  await page.goto(u.toString());
+  await expect(page.getByTestId('fprun-anim')).toBeVisible({ timeout: 30000 });
+  await page.waitForTimeout(2000);
+  await expect(w.getByTestId('fprun-detached')).toHaveAttribute('data-rolls', all); // (before: it followed ③'s rolls with 🔗 off)
+  await w.getByTestId('link-on').click();
+  await expect(w.getByTestId('fprun-detached')).toHaveAttribute('data-rolls', one, { timeout: 10000 });
+});

@@ -4,6 +4,9 @@
 // layer values (computed apart). Fixture: scripts/e2e_fixture.py.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
+// RC7 5-3: ④'s own FP charts (FP 전체 tab · FP windows, also by ?fp=) are off at first — this file checks them, so on
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { try { localStorage.setItem('r2r.ui.barFp', '1'); } catch { /* none */ } }); });
+
 const UID = 'E2E|P1|20261023T080000|Bar1|S1';
 const BAR = `/bar/u/${UID}`;
 interface Series { layers: number[]; parity: number[]; cams: { cam: string; dx: (number | null)[]; dy: (number | null)[] }[] }
@@ -66,7 +69,6 @@ test('V16 · V17 · V18: the FP window fits its horizontal axis on the shown lay
 });
 
 test('V19 FP 전체: a column fits both its series; V20 the layer components: each cell its own values', async ({ page }) => {
-  await page.addInitScript(() => { try { localStorage.setItem('r2r.ui.barFp', '1'); } catch { /* none */ } }); // (RC7 5-3: ④'s own FP charts are off at first)
   await page.goto(BAR);
   await page.getByTestId('prof-tab-fp').click();
   const col = page.getByTestId('fp-all-col').first();

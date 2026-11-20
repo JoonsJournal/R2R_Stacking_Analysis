@@ -38,7 +38,8 @@ export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarC
       if (newRoll || i === 0) { ctx.font = 'bold 9px system-ui'; ctx.fillStyle = '#1C1F24'; ctx.fillText(`R${order.length} ${rollCode(b.roll_id)}`, Math.max(0, x + 2), 23); ctx.font = '10px system-ui'; }
       const label = `${b.label}${b.ng ? ' NG' : ''}${b.restart ? ' ↻' : ''}`;
       const at = Math.max(0, x + 2), lw = ctx.measureText(label).width; // (room after the last name's end — not this name's width: "Bar30Bar1", RF7)
-      if (at > last + 6 || b.uid === hover) { ctx.fillStyle = b.ng ? '#B45309' : '#1C1F24'; ctx.fillText(label, at, 2); last = at + lw; }
+      const sliver = x < 0 && e - at < lw + 6; // (RC7 묶음 7 B13: a bar mostly off the left edge — its pinned name would stand over the next bar and hide that one's)
+      if ((at > last + 6 && !sliver) || b.uid === hover) { ctx.fillStyle = b.ng ? '#B45309' : '#1C1F24'; ctx.fillText(label, at, 2); last = at + lw; }
       const p = pauses?.[b.uid];
       if (p) { ctx.fillStyle = '#7A4FD0'; ctx.fillText(`⏸ ${Math.round(p)}분`, Math.max(0, x + 2), 12); }
     });

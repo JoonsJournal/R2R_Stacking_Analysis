@@ -422,19 +422,26 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const col = Math.max(0, Math.min(d.x - 1, point.col + dir * by));
     setPoint({ cam: point.cam, col: snap(col) });
   };
+  // RC7 묶음 7 B11: 홀수층 / 짝수층 with a thinned column (several layers a column) — the column's layer of that parity
+  // (snap only moves whole columns at one layer a column)
+  const layerOf = (ci: { bar: number; layer: number; odd: boolean }) => {
+    if (ui.parity === 'all' || !d || d.step <= 1 || ci.odd === (ui.parity === 'odd')) return ci.layer;
+    const b = d.bars[ci.bar];
+    return b?.l1 != null && ci.layer + 1 > b.l1 ? ci.layer - 1 : ci.layer + 1;
+  };
   const choose = (col: number, cam: string) => {  // a click: that point chosen, its bar outlined in the matrix
-    setPoint({ col, cam });
-    const ci = colInfo(col), u = ci ? d?.bars[ci.bar]?.uid : undefined;
-    if (u && ci) pick({ uid: u, layer: ci.layer, span: null }); // (RC7 2-1: the one selection — every view and window follows)
-    if (u && ci) announcePoint(u, ci.layer); // (RC6 5-4: an animation not playing goes there)
+    const ci = colInfo(col), u = ci ? d?.bars[ci.bar]?.uid : undefined, L = ci ? layerOf(ci) : null;
+    setPoint({ col, cam, ...(ci && L !== ci.layer ? { layer: L! } : {}) });
+    if (u && ci) pick({ uid: u, layer: L, span: null }); // (RC7 2-1: the one selection — every view and window follows)
+    if (u && ci) announcePoint(u, L!); // (RC6 5-4: an animation not playing goes there)
     if (u) onBar?.(u);
-    if (u && ci && detached) followInMain({ uid: u, layer: ci.layer, range: null }); // RC6 7: ④ (if open) follows
+    if (u && ci && detached) followInMain({ uid: u, layer: L, range: null }); // RC6 7: ④ (if open) follows
   };
   const openSpan = (a: number, b: number) => {  // [Bar 보기] drag / the state line's button: the first bar, its layers as the range
     const bA = barOf(a), bB = barOf(Math.max(a, b - 1)), l0 = layerOfCol(a), l1 = layerOfCol(b - 1);
     toBar(bA, l0 != null && l1 != null ? Math.round((l0 + l1) / 2) : null, l0 != null && l1 != null && bA === bB ? [l0, l1] : undefined);
   };
-  const openAt = (col: number, cam?: string) => { const ci = colInfo(col); if (ci) toBar(ci.bar, ci.layer, undefined, cam); };
+  const openAt = (col: number, cam?: string) => { const ci = colInfo(col); if (ci) toBar(ci.bar, point?.col === col && point.layer != null ? point.layer : layerOf(ci), undefined, cam); };
   const bundle = (k: 'all' | 'x' | 'y' | 'corner' | 'none') => {
     if (!d) return;
     const corner = new Set(d.series.map((s) => s.cam).filter((c, i, a) => a.indexOf(c) === i).slice(0, 4));

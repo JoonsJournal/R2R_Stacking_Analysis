@@ -101,9 +101,14 @@ test('a selection inside one bar opens ④ with that range; a double click opens
   const b = (await c.boundingBox())!;
   await c.dblclick({ position: { x: b.width * 0.5, y: 40 } });
   await expect(page).toHaveURL(/\/bar\/.*[?&]layer=\d+/);
-  // the point's camera comes along (&fp=): its FP chart window is open in ④
+  // the point's camera comes along (&fp=): ④'s own FP charts are off at first (RC7 5-3) — no window; with them on, that
+  // camera's FP chart window opens
   await expect(page).toHaveURL(/[?&]fp=FP\d+/);
   const cam = new URL(page.url()).searchParams.get('fp');
+  await expect(page.getByTestId('layer-profiles')).toBeVisible();
+  await expect(page.getByTestId('fp-window')).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem('r2r.ui.barFp', '1'));
+  await page.reload();
   await expect(page.getByTestId('fp-window')).toHaveCount(1);
   await expect(page.getByTestId('fp-window')).toHaveAttribute('data-cam', cam!);
 });

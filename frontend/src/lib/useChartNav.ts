@@ -73,7 +73,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
     let down: { id: number; clientX: number; clientY: number; u: number; mode: Mode; lastX: number; lastY: number; lock: 'main' | 'value' | null; moved: boolean } | null = null;
     let zoomOutUntil = 0;
     if (el.matches(':hover')) active = el;
-    let lastPoint: number | null = null;
+    let lastPoint: number | null = null, lastPointAt = 0;
     const along = (e: { clientX: number; clientY: number }) => (s.current.axis === 'x' ? e.clientX : e.clientY);
     const across = (e: { clientX: number; clientY: number }) => (s.current.axis === 'x' ? e.clientY : e.clientX);
     const count = (k: string) => countUse(`${s.current.name ?? 'chart'}.${k}`);
@@ -160,7 +160,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       if (d.mode === 'pan' && (e.button === 1 || spaceHeld)) return;
       if (e.shiftKey && lastPoint != null) { count('key.shift+click'); c.onSpan?.(Math.min(lastPoint, u), Math.max(lastPoint, u)); return; }
       if (d.mode === 'zoom' && c.tool === 'zoom' && !zoomHeld(e)) { count('click.zoom'); c.setRange(zoomAt(c.range, c.full, u, 0.5, c.minSpan)); return; }
-      lastPoint = u;
+      lastPoint = u; lastPointAt = Date.now();
       c.onPoint?.(u); // selected at once; the same point again stays selected (no toggle: no clash with a double click)
     };
     const ctx = (e: MouseEvent) => {  // RC6 3: on the chart only (text and inputs keep the browser's menu)
@@ -172,7 +172,9 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       const c = s.current;
       if (c.valueZone?.(e.target, e.clientX, e.clientY)) return;
       count('click.double');
-      c.onOpen?.(c.unitAt(e.clientX, e.clientY));
+      // (RC7 묶음 7 B9: the point its own clicks just chose — the double click's position could map a few columns off, so
+      // ④ opened another layer than the one shown)
+      c.onOpen?.(lastPoint != null && Date.now() - lastPointAt < 800 ? lastPoint : c.unitAt(e.clientX, e.clientY));
     };
     // keys: the chart under the mouse (or the one holding the focus) takes them — RC6 1
     const key = (e: KeyboardEvent) => {

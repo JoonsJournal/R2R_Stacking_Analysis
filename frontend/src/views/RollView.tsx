@@ -179,11 +179,15 @@ export default function RollView() {
   // RC7 2-1: a bar chosen in a tab is the one selection (the other tabs, ④, the animation, the separate windows follow);
   // a choice made anywhere for this equipment's bar becomes the outlined bar here (`sel` — each tab draws it)
   const pickBar = (u: string) => { setParam({ sel: u }); choose({ uid: u }); };
+  // (the latest setter: react-router's `prev` is the address of the render that made the setter — this subscription lives
+  // across renders, and an old one put back `tab=margin` after a tab click — RC7 묶음 7 B8)
+  const setSpNow = useRef(setSp);
+  setSpNow.current = setSp;
   useEffect(() => subscribeSelection(() => {
     const u = getSelection().uid;
     if (!u || !u.startsWith(`${eq}|`)) return;
-    setSp((prev) => { if (prev.get('sel') === u) return prev; const next = new URLSearchParams(prev); next.set('sel', u); return next; }, { replace: true });
-  }), [eq]); // eslint-disable-line react-hooks/exhaustive-deps
+    setSpNow.current((prev) => { if (prev.get('sel') === u) return prev; const next = new URLSearchParams(prev); next.set('sel', u); return next; }, { replace: true });
+  }), [eq]);
   const scale = useMemo(() => (m ? scaleFor(m, range) : null), [m, range]);
   const lim = m ? limitsFor(m.metric) : null;
   const order = useMemo(() => {

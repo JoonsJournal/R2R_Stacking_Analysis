@@ -120,7 +120,9 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
         {d.rolls.map((ro) => (
           <span key={ro.roll} style={{ marginRight: 10 }} data-testid="rt-found-roll">
             <b>{ro.roll}</b>: {(ro.series?.uids.length ?? 0) > 0 && !(ro.series?.used ?? []).some(Boolean) ? ' 분석 조건 밖 — 이 롤의 bar 는 모두 뺌' : !ro.enough ? `판정 못 함 — ${ro.why ?? ''}` : ro.findings.some((f) => f.show)
-              ? ro.findings.filter((f) => f.show).map((f) => <span key={f.id} className="chip" title={L(`case_${f.id}`)} data-testid={`rt-case-${f.id}`} style={{ marginLeft: 4 }}>{f.id} {Lko(`case_${f.id}`)}</span>)
+              ? caseGroups(ro.findings.filter((f) => f.show)).map(([id, fs]) => (  // (RC7 묶음 7: one chip a type — the same type twice made two equal chips)
+                <span key={id} className="chip" title={`${L(`case_${id}`)}${fs.length > 1 ? ` — ${fs.length}곳: ${fs.map((f) => [f.camera, f.signal, f.bars?.join(' ~ ')].filter(Boolean).join(' ') || '—').join(' · ')}` : ''}`}
+                  data-testid={`rt-case-${id}`} data-n={fs.length} style={{ marginLeft: 4 }}>{id} {Lko(`case_${id}`)}{fs.length > 1 ? ` ×${fs.length}` : ''}</span>))
               : ro.none ? ' 경향 없음' : ' 섞임 — 유형 없음'}
             {ro.enough && (ro.not_judged?.length ?? 0) > 0 && <span className="muted" data-testid="rt-not-judged" title={(ro.not_judged ?? []).map((k) => `${k} ${Lko(`case_${k}`)}`).join(' · ')}>
               {' '}· bar {ro.n_bars}개 — 롤 방향 유형 {ro.not_judged?.length}개는 판정하지 않음 (bar 가 더 필요 — 없다는 뜻이 아님)</span>}
@@ -293,4 +295,11 @@ function Hover({ axis, H }: { axis: BarAxis; H: number }) {
   const hover = usePointer((p) => p.uid);
   const s = hover ? axis.slot(hover) : null;
   return s ? <line x1={AXIS_L + (s[0] + s[1]) / 2} x2={AXIS_L + (s[0] + s[1]) / 2} y1={0} y2={H} stroke="#1C1F24" strokeWidth={1} data-testid="rt-hover" /> : null;
+}
+
+/** The findings of one roll by type (in their order) — a type found at two places is one chip with its count. */
+function caseGroups<T extends { id: string }>(fs: T[]): [string, T[]][] {
+  const m = new Map<string, T[]>();
+  fs.forEach((f) => m.set(f.id, [...(m.get(f.id) ?? []), f]));
+  return [...m.entries()];
 }

@@ -7,6 +7,9 @@
 import { expect, test } from '@playwright/test';
 import { watch, ZOOM_KEY } from './util';
 
+// RC7 5-3: ④'s own FP charts (FP 전체 tab · FP windows, also by ?fp=) are off at first — this file checks them, so on
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { try { localStorage.setItem('r2r.ui.barFp', '1'); } catch { /* none */ } }); });
+
 const BAR = '/bar/u/E2E|P1|20261023T080000|Bar1|S1';
 
 test('a window per camera: open, move, size, front, Esc / ✕, kept place, pin, the charts and the shared layer', async ({ page }) => {
@@ -81,7 +84,6 @@ test('a window per camera: open, move, size, front, Esc / ✕, kept place, pin, 
 });
 
 test('[3D 표시 ▾] opens all, places them, closes all; 측정값; a layer detail camera name opens its window; export controls', async ({ page }) => {
-  await page.addInitScript(() => { try { localStorage.setItem('r2r.ui.barFp', '1'); } catch { /* none */ } }); // (RC7 5-3: ④'s own FP charts are off at first)
   await page.goto(`${BAR}?layer=30`);
   await expect(page.getByTestId('bar-pos')).toBeVisible();
   await page.getByTestId('display-menu').click();
@@ -107,7 +109,6 @@ test('[3D 표시 ▾] opens all, places them, closes all; 측정값; a layer det
 });
 
 test('FP 전체 tab: every camera, X and Y on one axis or split, a title opens the window', async ({ page }) => {
-  await page.addInitScript(() => { try { localStorage.setItem('r2r.ui.barFp', '1'); } catch { /* none */ } }); // (RC7 5-3: ④'s own FP charts are off at first)
   await page.goto(`${BAR}?layer=30`);
   await expect(page.getByTestId('bar-pos')).toBeVisible();
   await page.getByTestId('prof-tab-fp').click();

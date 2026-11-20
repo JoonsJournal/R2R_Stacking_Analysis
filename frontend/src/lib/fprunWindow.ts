@@ -5,6 +5,7 @@ import { currentDataset } from '../api';
 import { useUI } from '../store';
 import { store as keep } from './browserStore';
 import { type ChartKind, setChartPlace } from './chartWindow';
+import { linkFlags, subscribeFlags } from './link';
 
 export type FprunPlace = 'dock' | 'float' | 'detach';
 const CHANNEL = 'r2r-fprun';
@@ -79,7 +80,7 @@ export function startFprunSync(side: 'main' | 'detached', pinned: () => boolean 
     if (hello) { last = ''; send(); return; }
     if (!state) return;
     applying = true;
-    if (side === 'detached' && state.ctx && !pinned()) {
+    if (side === 'detached' && state.ctx && !pinned() && linkFlags().linked) { // (🔗 off: this window takes nothing — RC7 묶음 7 B15)
       const c = state.ctx as { eq: string; product: string | null; rolls: string[]; dataset: string | null };
       if (c.dataset && c.dataset !== currentDataset()) { // another dataset in ③: this window opens it (its requests named the old one — RB3)
         const u = new URL(window.location.href);
@@ -96,6 +97,8 @@ export function startFprunSync(side: 'main' | 'detached', pinned: () => boolean 
   };
   const unsub = useUI.subscribe(send);
   post({ from: side, hello: true });
+  let wasLinked = linkFlags().linked; // (🔗 on again: ask for ③'s rolls now — as the other layers do, RB7)
+  const offFlags = side === 'detached' ? subscribeFlags(() => { const on = linkFlags().linked; if (on && !wasLinked) post({ from: side, hello: true }); wasLinked = on; }) : () => undefined;
   // (main) every 3 s: the separate windows answer; one that has not for 7 s is gone (closed, or never there after a reload)
   const check = side === 'main' ? setInterval(() => {
     const t = Date.now() - 7000;
@@ -106,7 +109,7 @@ export function startFprunSync(side: 'main' | 'detached', pinned: () => boolean 
   if (side === 'main') { const t = Date.now(); seen.set('fprun', t); for (const k of Object.keys(useUI.getState().chartPlace)) seen.set(k, t); }
   const bye = () => post({ from: side, bye: true });
   if (side === 'detached') window.addEventListener('pagehide', bye);
-  return () => { unsub(); if (check) clearInterval(check); if (side === 'detached') window.removeEventListener('pagehide', bye); ch.close(); };
+  return () => { unsub(); offFlags(); if (check) clearInterval(check); if (side === 'detached') window.removeEventListener('pagehide', bye); ch.close(); };
 }
 
 /** The separate window: a bar chosen there goes to ③ (its matrix outline · ④ follow). */

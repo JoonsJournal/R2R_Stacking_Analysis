@@ -4,6 +4,9 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { watch } from './util';
 
+// RC7 5-3: ④'s own FP charts (FP 전체 tab · FP windows, also by ?fp=) are off at first — this file checks them, so on
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { try { localStorage.setItem('r2r.ui.barFp', '1'); } catch { /* none */ } }); });
+
 const BAR = '/bar/u/E2E%7CP1%7C20261023T080000%7CBar1%7CS1';
 
 async function roll(page: Page) {

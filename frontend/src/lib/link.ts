@@ -127,7 +127,9 @@ function receive(m: Msg) {
   if (!m || m.from === WIN_ID || !linked) return; // (never one's own; 🔗 off: nothing)
   if (m.t === 'hello') { // a window just opened, reloaded or linked again asks for the view now (prerelease RB7: it kept its own)
     if (ch) ch.postMessage({ t: 'view', from: WIN_ID, seq: ++seq, v: Object.fromEntries(VIEW_KEYS.map((k) => [k, useUI.getState()[k]])) });
-    if (ch && selection.at && selection.from === WIN_ID) ch.postMessage({ t: 'sel', from: WIN_ID, seq: ++seq, s: selection }); // (and the selection it made)
+    // (and the selection it holds — whoever made it: once the window that made it is closed, a window opened again must still
+    // learn it; the act's own time and maker order the copies — RC7 묶음 7 B14)
+    if (ch && selection.at) ch.postMessage({ t: 'sel', from: WIN_ID, seq: ++seq, s: selection });
     return;
   }
   if (m.t === 'sel') { takeSel(m.s); return; } // (ordered by the time of the act, not per window: lastIn is not used)
