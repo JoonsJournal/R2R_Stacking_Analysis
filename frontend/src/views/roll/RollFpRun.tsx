@@ -13,7 +13,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, currentDataset, type FpRun, type FpRunCams, type FpRunSeries, type RollTrend, type RtCell, type RtOutlier } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
-import { ChartHint, ChartTools, MarkChoice } from '../../components/ChartTools';
+import { ChartHint, ChartTools, MarkChoice, XlsxButton } from '../../components/ChartTools';
 import { CorrNote } from '../bar/FpWindow';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
@@ -720,7 +720,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           <button type="button" className="btn sm" data-testid="fprun-rt-drop" title={`${Lko('menu_rt_drop')} — ${Ltip('menu_rt_drop')}`} onClick={() => { dropBars(selBars().map((i) => d.bars[i].uid)); setSel(null); }}>bar 빼고 분석</button>
           <button type="button" className="btn sm" data-testid="fprun-rt-cause" title={`${Lko('menu_rt_cause')} — ${Ltip('menu_rt_cause')}`} onClick={() => { setRtCond({ only: selBars().map((i) => d.bars[i].uid), drop: [] }); setSel(null); toCause(); }}>원인 분석</button>{/* (the menu's item has its button — INTERACTION 3.1) */}
           <button type="button" className="btn sm" data-testid="fprun-sel-copy" onClick={() => { void copyCols(sel.a, sel.b); }} title={`값 복사 — ${keyName()}+C`}>복사</button>
-          <button type="button" className="btn sm" data-testid="fprun-sel-xlsx" data-href={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity, x0: sel.a, x1: sel.b })} onClick={() => xlsxCols(sel.a, sel.b)}>xlsx</button>
+          <XlsxButton name="fprun-sel" testid="fprun-sel-xlsx" file="fp-run.xlsx" url={api.fpRunXlsxUrl(eq, { product, rolls, value, ng, layers: stitch, ma, parity: ui.parity, x0: sel.a, x1: sel.b })} /> {/* (RC7 묶음 7: 1 s → 만드는 중, 3 s → [취소]) */}
           <button type="button" className="btn sm" data-testid="fprun-sel-clear" onClick={() => setSel(null)}>해제</button></span>}
         {copied && <span className="chip small" data-testid="fprun-copied">{copied}</span>}
         {condText(rtc, (u) => d.bars.find((b) => b.uid === u)?.label ?? u, rtOut.size) && <span className="chip accent row" style={{ gap: 4 }} data-testid="fprun-rt-cond">분석 조건: {condText(rtc, (u) => d.bars.find((b) => b.uid === u)?.label ?? u, rtOut.size)}

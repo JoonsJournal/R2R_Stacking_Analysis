@@ -203,3 +203,13 @@ test('무작위 102 · B24: a bar\'s first layer chosen in another window — �
   }
   await ctx.close();
 });
+
+test('T-2 · B25: ② 품질 보고서 xlsx on a big dataset (about 4 s) — after 1 s "만드는 중", after 3 s [취소] that ends it', async ({ page }) => {
+  await page.route(/reports\/quality\.xlsx/, async (r) => { await new Promise((ok) => setTimeout(ok, 6000)); await r.fulfill({ status: 200, body: 'x', contentType: 'application/octet-stream' }).catch(() => {}); });
+  await page.goto('/equipment');
+  const btn = page.getByTestId('quality-report');
+  await btn.click();
+  await expect(btn).toContainText('만드는 중', { timeout: 2500 }); // (before: nothing for the whole wait)
+  await page.getByTestId('quality-report-cancel').click({ timeout: 4000 });
+  await expect(btn).toHaveText('품질 보고서 xlsx', { timeout: 2000 });
+});

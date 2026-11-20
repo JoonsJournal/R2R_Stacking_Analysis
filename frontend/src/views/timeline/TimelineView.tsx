@@ -3,6 +3,7 @@
 // row height live in the URL; only the rows in view are drawn (155 equipments at 부산), the equipment
 // column and the time axis stay in place while scrolling, the minimap moves the view. Hover = roll summary;
 // click (several) → panel → [롤 보기로 비교] opens ③ with just those rolls.
+import { XlsxButton } from '../../components/ChartTools';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { countUse, keyName, wheelZooms } from '../../lib/interaction';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
@@ -30,7 +31,6 @@ import { store as storeKey } from '../../lib/browserStore';
 import { type CellMode, type Cut, pickCell, pickCut, pLe, saveCell, saveCut } from '../../lib/qualityCut';
 import { L } from '../../lib/labels';
 import { CAUSE_COLORS } from '../../lib/palette';
-import { downloadUrl } from '../../lib/download';
 
 const METRIC_KEYS = enabledKeys(TL_GROUPS);
 const METRIC_LABEL = Object.fromEntries(TL_GROUPS.flatMap((g) => g.items));
@@ -69,8 +69,8 @@ function ViewSwitch() {
     <span className="seg" role="group" aria-label="② 보기" data-testid="tl-view">
       <button type="button" className={v === 'timeline' ? 'on' : ''} data-testid="tl-view-timeline" onClick={() => go('timeline')}>타임라인</button>
       <button type="button" className={v === 'compare' ? 'on' : ''} data-testid="tl-view-compare" onClick={() => go('compare')}>설비 비교</button>
-      <button type="button" className="btn sm" style={{ marginLeft: 6 }} data-testid="quality-report" data-href={api.qualityReportUrl()} onClick={() => { void downloadUrl(api.qualityReportUrl(), 'quality.xlsx'); }}
-        title="설비·롤·bar 의 등급 분포, B·C 이하 비율, 주 갈래와 주 요인 (Main factor) (xlsx, 시트 3개 — 이름은 텍스트, 날짜는 날짜 형식)">품질 보고서 xlsx</button>
+      <XlsxButton name="quality" url={api.qualityReportUrl()} label="품질 보고서 xlsx" file="quality.xlsx" testid="quality-report" style={{ marginLeft: 6 }}
+        title="설비·롤·bar 의 등급 분포, B·C 이하 비율, 주 갈래와 주 요인 (Main factor) (xlsx, 시트 3개 — 이름은 텍스트, 날짜는 날짜 형식) — 큰 데이터셋은 몇 초" />
     </span>
   );
 }

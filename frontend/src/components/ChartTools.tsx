@@ -3,7 +3,7 @@
 //   [붙이기|떠 있는 창|별도 창] [PNG][xlsx][?]  then the chart's own items.
 // Every button says its shortcut in its tooltip (Ctrl or ⌘ as this computer has it); a held key lights its tool;
 // [?] shows the controls on one page. The parity is the program's one choice (④'s too).
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { PARITY_LABELS, type Parity } from '../lib/analysisSettings';
 import { store as keep } from '../lib/browserStore';
 import { countUse, hintLine, interaction, keyName, type Tool, TOOLS, toolTip } from '../lib/interaction';
@@ -160,7 +160,9 @@ export function MarkChoice() {
 }
 
 /** RC7 1-1: the xlsx is made on the server — after 1 s "만드는 중 (n초)", after 3 s [취소] (ends at once); a failure is a notice. */
-function XlsxButton({ name, url }: { name: string; url: string }) {
+export function XlsxButton({ name, url, label = 'xlsx', file, testid, title = '값 (xlsx)', style }: {
+  name: string; url: string; label?: string; file?: string; testid?: string; title?: string; style?: CSSProperties; // (RC7 묶음 7: ② 품질 보고서 too)
+}) {
   const [t0, setT0] = useState<number | null>(null);
   const [, tick] = useState(0);
   const ctl = useRef<AbortController | null>(null);
@@ -171,11 +173,11 @@ function XlsxButton({ name, url }: { name: string; url: string }) {
     if (ctl.current) return;
     countUse(`${name}.btn.xlsx`);
     const c = new AbortController(); ctl.current = c; setT0(Date.now());
-    void downloadUrl(url, `${name}.xlsx`, c.signal).finally(() => { ctl.current = null; setT0(null); });
+    void downloadUrl(url, file ?? `${name}.xlsx`, c.signal).finally(() => { ctl.current = null; setT0(null); });
   };
   return <>
-    <button type="button" className="btn sm" data-testid={`${name}-xlsx`} data-href={url} title="값 (xlsx)" disabled={t0 != null} onClick={go}>
-      {t0 != null && s >= 1 ? `xlsx 만드는 중 (${Math.floor(s)}초)` : 'xlsx'}</button>
-    {t0 != null && s >= 3 && <button type="button" className="btn sm" data-testid={`${name}-xlsx-cancel`} onClick={() => ctl.current?.abort()}>취소</button>}
+    <button type="button" className="btn sm" style={style} data-testid={testid ?? `${name}-xlsx`} data-href={url} title={title} disabled={t0 != null} onClick={go}>
+      {t0 != null && s >= 1 ? `${label} 만드는 중 (${Math.floor(s)}초)` : label}</button>
+    {t0 != null && s >= 3 && <button type="button" className="btn sm" data-testid={`${testid ?? `${name}-xlsx`}-cancel`} onClick={() => ctl.current?.abort()}>취소</button>}
   </>;
 }
