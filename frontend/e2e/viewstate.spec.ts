@@ -88,6 +88,7 @@ test('② keeps its zoom and settings when coming back by the menu, also after a
   await menu(page, '적층 설비 보기').click();
   await expect(page).toHaveURL(/sort=name/);
   await expect(page).toHaveURL(/metric=Tilt/);
+  await expect(page.getByTestId('mx-main')).toHaveCount(0); // (the address changes ≈ 0.1 s before ③ leaves the page — RC8: a busy machine caught ③'s 축소 too)
   await expect(page.getByRole('button', { name: '축소' })).toBeEnabled(); // zoom kept
   await page.getByTestId('reset-view').click();
   await expect(page).not.toHaveURL(/sort=name/);

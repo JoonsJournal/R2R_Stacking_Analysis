@@ -504,7 +504,8 @@ def generate_c874(out_csv: Path, seed: int = SEED + 874) -> dict:
     L · W 300–500 µm per model, L along MD in half the models (stacking Y) and W in the other half (X); grade lower
     limits 90 · 80 · 70. Edge bars: < 20 layers, one camera off for the bar, empty layer values (NULL), all values
     equal, aborted (NG: last LAYER_NO < TOTAL_LAYER), restarted. An equipment keeps its model and changes it between
-    rolls now and then (30 %). Synthetic — no company value."""
+    rolls now and then (30 %). 3판: a roll keeps one growth mode (90 % of its bars) and size (bar to bar ≈ ±25 %), its bars'
+    start wanders slowly — the company's outlier-bar shares (≈ 9 % by slope) need neighbours alike. Synthetic — no company value."""
     import csv
     rng = np.random.default_rng(seed)
     limits = {"A": 90.0, "B": 80.0, "C": 70.0}
@@ -538,6 +539,9 @@ def generate_c874(out_csv: Path, seed: int = SEED + 874) -> dict:
                 short = rng.random() < 0.28
                 n_bars = int(rng.integers(1, 8)) if short else int(rng.integers(20, 71))
                 roll = f"R{e + 1:03d}{1000 + r:05d}"
+                roll_mode = modes[int(rng.integers(0, len(modes)))]  # (3판: a roll grows along one mode, its size the roll's own)
+                roll_E = float(rng.lognormal(np.log(12.0), 0.58))
+                drift = np.zeros(2)
                 st["rolls"] += 1
                 st["short_rolls"] += int(short)
                 for bno in range(1, n_bars + 1):
@@ -554,15 +558,16 @@ def generate_c874(out_csv: Path, seed: int = SEED + 874) -> dict:
                     cam_off_bar = 0.09 <= kind < 0.12 and nc >= 4
                     nulls = 0.12 <= kind < 0.14
                     flat = 0.14 <= kind < 0.145
-                    mode = modes[int(rng.integers(0, len(modes)))]
-                    E = float(rng.lognormal(np.log(12.0), 0.633))
+                    mode = roll_mode if rng.random() < 0.9 else modes[int(rng.integers(0, len(modes)))]
+                    E = roll_E * float(rng.lognormal(0.0, 0.25))  # (bar to bar ≈ ±25 % — neighbours alike, as a company roll)
                     st["growth"].append(E)
                     st["layers"].append(n)
                     layer_s = float(rng.uniform(4.0, 8.0))
                     runs = [int(rng.integers(5, max(6, n // 2))), n] if restart and n > 12 else [n]
                     bar_rows = []
                     off_ch = int(rng.choice(list(LAYOUTS[nc]))) if cam_off_bar else None
-                    start = rng.normal(0, 1.0, 2)  # the bar's own start (Datum) moves a little
+                    drift += rng.normal(0, 0.6, 2)  # the bar's start (Datum) wanders slowly along the roll
+                    start = drift + rng.normal(0, 1.0, 2)
                     for run in runs:
                         z = np.arange(run) / max(run - 1, 1)
                         for k in range(run):

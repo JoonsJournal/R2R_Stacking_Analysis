@@ -353,10 +353,7 @@ export default function RollView() {
       </select>
       {multi && <span className="chip accent" data-testid="pick-chip">② 에서 고른 롤 · 설비·모델 {groups.length}개 <button type="button" className="btn sm" onClick={() => setParam({ pick: null })}>이 설비 전체 보기</button></span>}
       {only && <span className="chip accent" data-testid="only-rolls">② 에서 고른 롤 {only.split(',').length}개만 <button type="button" className="btn sm" onClick={() => setParam({ only: null })}>전체 보기</button></span>}
-      {outRoll && <span className="chip warn" data-testid="sel-out-of-set">고른 bar {outRoll.label} 의 롤 {outRoll.roll.split('@')[0]} 은 고른 롤 묶음에 없음{' '}
-        <button type="button" className="btn sm" data-testid="sel-add-roll" onClick={() => setParam({ rolls: [...selected, outRoll.roll].join(',') })}>그 롤 더하기</button></span>}
-      {notHere.length > 0 && <span className="chip warn" data-testid="rolls-not-here" title={notHere.join('\n')}>{/* (RC8 묶음 A: never left out unsaid) */}
-        고른 롤 {selected.length}개 가운데 {notHere.length}개는 이 설비 · 모델({product}) · 기간에 없어 뺌: {notHere.map((r) => r.split('@')[0]).join(', ')}</span>}
+
       {eqs && !eqInfo && <span className="chip warn" data-testid="no-equipment">{eqs.length ? `이 데이터셋에 설비 ${eq} 없음` : '활성 데이터셋 없음 · ① 에서 로드'}</span>}
       {eqInfo?.products.find((p) => p.product === product)?.nominal_default && <span className="badge muted" data-testid="roll-size-chip" title="이 모델의 설계값 파일이 없어 pattern_nominal/default.json 을 씀 — 모든 지수는 µm 로 정확 (④ 와 같은 표시)">규격 미지정 — µm 만 표시</span>}
       <button type="button" className="btn sm" data-testid="reset-view" title="이 화면의 설정·선택·탭을 처음 상태로 (설비·모델은 그대로)"
@@ -366,6 +363,13 @@ export default function RollView() {
 
   return (
     <Shell crumbs={crumbs} right={m && <RollBadge m={m} />}>
+      {(outRoll || notHere.length > 0) && (  // (RC8 묶음 A: under the head — a chip there wrapped the head onto two lines)
+        <div className="row small" style={{ gap: 8, margin: '0 0 6px', flexWrap: 'wrap' }} data-testid="look-notices">
+      {outRoll && <span className="chip warn" data-testid="sel-out-of-set">고른 bar {outRoll.label} 의 롤 {outRoll.roll.split('@')[0]} 은 고른 롤 묶음에 없음{' '}
+          <button type="button" className="btn sm" data-testid="sel-add-roll" onClick={() => setParam({ rolls: [...selected, outRoll.roll].join(',') })}>그 롤 더하기</button></span>}
+        {notHere.length > 0 && <span className="chip warn" data-testid="rolls-not-here" title={notHere.join('\n')}>{/* (RC8 묶음 A: never left out unsaid) */}
+          고른 롤 {selected.length}개 가운데 {notHere.length}개는 이 설비 · 모델({product}) · 기간에 없어 뺌: {notHere.map((r) => r.split('@')[0]).join(', ')}</span>}
+        </div>)}
       {notice && (
         <div className={`panel follow-notice${noticeFaded ? ' faded' : ''}`} role="status" data-testid="follow-notice">
           Bar 보기에서 보던 <b>{notice.to}</b> 로 이동했습니다.

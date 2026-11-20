@@ -49,3 +49,23 @@ test('회사 B15: a point chosen on ③ → ④ by the menu opens that bar and l
   await expect(page).toHaveURL(/\/roll\/E2E\?/);
   expect(q(page, 'rolls')).toBe('R1,R2');
 });
+
+test('U-27: ③ 보정값 → ④ opens in 보정값; ④ Datum 상대값 → back on ③ the run chart shows Datum 상대값', async ({ page }) => {
+  test.setTimeout(120_000);
+  const pressed = async () => (await page.locator('[aria-pressed="true"], .seg .on').allInnerTexts()).filter((x) => /^(보정값|Datum 상대값|둘 다)$/.test(x.trim()));
+  await page.goto('/roll/E2E?rolls=R1,R2&tab=fprun');
+  const cv = page.locator('[data-testid="fprun-marks"]').first();
+  await expect(cv).toBeVisible({ timeout: 30000 });
+  await page.getByTestId('fprun').locator('button', { hasText: 'Datum 상대값' }).first().click();
+  await page.getByTestId('fprun').locator('button', { hasText: '보정값' }).first().click();
+  await cv.scrollIntoViewIfNeeded();
+  const b = (await cv.boundingBox())!;
+  await page.mouse.click(b.x + b.width * 0.4, b.y + b.height / 2);
+  await page.getByRole('navigation', { name: '분석 단계' }).getByRole('link', { name: 'Bar 보기' }).click();
+  await expect(page).toHaveURL(/\/bar\/u\//);
+  await expect.poll(pressed).toEqual(['보정값']); // (before: ④'s own kind, Datum 상대값)
+  await page.locator('button', { hasText: /^Datum 상대값$/ }).first().click();
+  await page.getByTestId('to-roll').click();
+  await expect(page).toHaveURL(/\/roll\/E2E/);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('r2r.vs.roll.fprun.value'))).toBe('"rel"');
+});

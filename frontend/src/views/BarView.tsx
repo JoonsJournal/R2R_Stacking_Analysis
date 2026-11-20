@@ -110,8 +110,9 @@ export default function BarView() {
     if (c && c !== useUI.getState().coord) { coordWas.current = c; ui.set({ coord: c }); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (coordWas.current === ui.coord) return; // (the kind it opened in is no choice)
-    coordWas.current = ui.coord;
+    const live = useUI.getState().coord; // (this render's ui.coord can be older than what the mount effect just set)
+    if (ui.coord !== live || coordWas.current === live) return; // (the kind it opened in is no choice)
+    coordWas.current = live;
     const v = ui.coord === 'abs' ? 'actual' : ui.coord === 'rel' ? 'rel' : null;
     if (v && getSelection().value !== v) choose({ value: v });
   }, [ui.coord]);
