@@ -38,7 +38,14 @@ export function QualityChainTab({ eq, product, rolls, selUid = null, onBar }: { 
   const [roll, setRoll] = useSessionState<string | null>('roll', 'chain.roll', null); // S2: kept in this browser tab
   const [metric, setMetric] = useSessionState('roll', 'chain.metric', '');
   const cur = roll && rolls.includes(roll) ? roll : rolls[0] ?? null;
-  const [ch, err, , retry] = useAsync(() => (cur ? api.qualityChain(eq, cur, product, metric || null) : Promise.resolve(null)), [eq, product, cur, metric]);
+  // RC8 B16: every chosen roll on the one axis (as the FP run · roll trend · Datum trend) — the chosen roll gives the
+  // conclusion and the third row's index, the others are drawn with the same index beside it
+  const [ch, err, , retry] = useAsync(async () => {
+    if (!cur) return null;
+    const main = await api.qualityChain(eq, cur, product, metric || null);
+    const others = await Promise.all(rolls.filter((r) => r !== cur).map((r) => api.qualityChain(eq, r, product, main.metric).catch(() => null)));
+    return { ...main, bars: [...main.bars, ...others.flatMap((o) => o?.bars ?? [])], focus: main.bars.map((b) => b.uid) };
+  }, [eq, product, cur, metric, rolls.join(',')]);
   const { axis, box } = useRollAxis(eq, product, rolls);
   const axisTool = useUI((st) => st.axisTool);
   if (!cur) return <div className="empty small">표시 중 롤이 없습니다</div>;
@@ -46,7 +53,7 @@ export function QualityChainTab({ eq, product, rolls, selUid = null, onBar }: { 
     <div data-testid="quality-chain" ref={box}>
       <PositionLine eq={eq} product={product} rolls={rolls} testid="chain-position" />
       <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <label htmlFor="qc-roll" className="muted">롤</label>
+        <label htmlFor="qc-roll" className="muted" title="결론과 셋째 줄의 지수를 정하는 롤 — 고른 롤은 모두 같은 축에 그림">결론의 롤</label>
         <select id="qc-roll" className="select sm" value={cur} onChange={(e) => setRoll(e.target.value)}>
           {rolls.map((r) => <option key={r} value={r}>{rollLabel(r, rolls)}</option>)}
         </select>
@@ -62,7 +69,7 @@ export function QualityChainTab({ eq, product, rolls, selUid = null, onBar }: { 
   );
 }
 
-function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUid: string | null; onBar?: (uid: string) => void }) {
+function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain & { focus?: string[] }; axis: BarAxis; selUid: string | null; onBar?: (uid: string) => void }) {
   const CONS_H = useRowHeight(), IDX_H = CONS_H; // (RC8 U-10: the margin used and the index rows at the FP run chart's row height)
   const nav = useAppNav();
   const svgEl = useRef<SVGSVGElement | null>(null);
@@ -73,7 +80,7 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
   const [span, setSpan] = useState<[string, string] | null>(null);
   const letGo = useSpanFollow(span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere)
   const cManual = useUI((st) => st.chainCmax), cmaxRef = useRef(5);
-  // (on the common axis: the chain draws one roll, the axis holds every roll shown)
+  // (on the common axis: every roll shown — RC8 B16)
   const spanUids = (sp: [string, string]) => { const a = axis.index.get(sp[0]), e = axis.index.get(sp[1]); return a == null || e == null ? [] : axis.bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
   const lab = (u: string) => axis.bars.find((b) => b.uid === u)?.label ?? u.split('|')[3] ?? u;
   const zoomTo = (sp: string[]) => { const ka = axis.index.get(sp[0]), kz = axis.index.get(sp[sp.length - 1]); if (ka != null && kz != null) useUI.getState().set({ rollZoom: [ka, kz + 1] }); };
@@ -136,6 +143,7 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
           let acc = 0;
           return (
             <g key={b.uid} data-testid="chain-bar" data-pos={b.pos} data-uid={b.uid} data-grade={b.final_grade ?? ''} style={{ cursor: 'pointer' }}
+              opacity={ch.focus && !ch.focus.includes(b.uid) ? 0.55 : 1} data-focus={ch.focus ? String(ch.focus.includes(b.uid)) : ''}
 >
               <title>{`${b.label} · 최종 등급 ${b.final_grade ?? '없음'} · 최종 MARGIN ${fmt(b.final_margin, 1)} %\n${GROUPS.map((g) => `${L(g)} ${fmt(b.groups[g] ?? null, 1)} %p`).join('\n')}${b.main_factor ? `\n주 요인 ${L(b.main_factor)}` : ''}\n${ch.metric_label} ${fmt(b.value, 2)} ${ch.unit}`}</title>
               <rect x={x0} y={y1} width={w} height={GRADE_H} fill={gradeColor((b.final_grade ?? null) as 'A' | null)} />

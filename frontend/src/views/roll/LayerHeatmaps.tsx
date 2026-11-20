@@ -40,7 +40,7 @@ type Quality = 'grade' | 'margin';
 /** The per-layer values and their ranges (display table, GET /settings). s̄ and θ here are layer values (#12). */
 const cfg = (): Record<LayerParam, LayerRange> => appSettings().layers as Record<LayerParam, LayerRange>;
 const optionLabel = (k: LayerParam, c: LayerRange) => (k === 's' || k === 'rot' ? `${c.label} (층값)` : c.label);
-type HeatView = 'side' | 'single' | 'diff';
+type HeatView = 'join' | 'side' | 'single' | 'diff'; // (RC8 B16: 이어 붙이기 = the rolls joined on the one axis, as the other tabs — first)
 type HeatTx = 'raw' | 'bardiff' | 'shape' | 'rest';
 const TX: [HeatTx, string, string][] = [['raw', '그대로', '가공하지 않은 층 값'], ['bardiff', '이웃 bar 차이', '각 bar − 바로 앞 bar (같은 층)'],
   ['shape', '모양 × 크기', '공통 층 모양 × bar 별 크기 (최적 1차 근사)'], ['rest', '나머지', '그대로 − 모양 × 크기']];
@@ -127,7 +127,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const range = useUI((s) => s.rangeMode);
   const rangeMode = range === 'fixed' ? 'fixed' : 'auto';
   useAnalysisSync({ parity, range });
-  const view = pick<HeatView>('hm_v', ['side', 'single', 'diff'], 'side');
+  const view = pick<HeatView>('hm_v', ['join', 'side', 'single', 'diff'], 'join');
   const tx = pick<HeatTx>('hm_t', ['raw', 'bardiff', 'shape', 'rest'], 'raw'); // C7 · C8: what each roll's grid shows
   const yAxis = pick<'layer' | 'time'>('hm_y', ['layer', 'time'], 'layer'); // C5: rows = layer number or minutes since the bar's start
   const setUrl = (key: string, v: string, d: string) => {
@@ -142,7 +142,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const sub = sp.get('hm_m') ?? (colour === 'mode' ? 'Tx' : '');
   const setColour = (v: 'now' | 'mode' | 'cam') => { const next = new URLSearchParams(window.location.search); if (v === 'now') next.delete('hm_c'); else next.set('hm_c', v); next.delete('hm_m'); setSp(next, { replace: true }); };
   const setSub = (v: string) => setUrl('hm_m', v, colour === 'mode' ? 'Tx' : '');
-  const setView = (v: HeatView) => setUrl('hm_v', v, 'side');
+  const setView = (v: HeatView) => setUrl('hm_v', v, 'join');
   const [hover, setHover] = useState<Hover | null>(null);
   const [zoom, setZoom] = useSessionState<[number, number] | null>('roll', 'heat.zoom', null); // S2
   const [idx, setIdx] = useState(0);
@@ -161,7 +161,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const subKey = colour === 'cam' ? (sub || (cams[0] ? `${cams[0]}x` : '')) : sub;
   const data = useMemo<RollLayers[] | null>(() => (colour === 'now' ? engine ?? null : engine && fpl ? fromFpLayers(engine, fpl, colour, subKey) : null), [engine, fpl, colour, subKey]);
   useEffect(() => { setIdx((i) => Math.min(i, Math.max(0, rolls.length - 1))); }, [rolls.length]);
-  useEffect(() => { if (view === 'diff' && rolls.length !== 2) setView('side'); }, [rolls.length, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (view === 'diff' && rolls.length !== 2) setView('join'); }, [rolls.length, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nCols = data?.[0]?.n_cols ?? 1;
   const maxLayer = Math.max(1, ...(data ?? []).map((d) => d.max_layer));
@@ -190,6 +190,17 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
     return { grids: tg, r2Layer: rowR2(shown.map((g) => g.v), nCols, L), r2Time: rowR2(tg.map((g) => g.v), nCols, L) };
   }, [shown, nCols, L]);
   const panels = yAxis === 'time' && timeAxis ? timeAxis.grids : shown;
+  // RC8 B16: the rolls joined — one grid whose columns are every roll's (each bar at its slot on the common axis)
+  const joined = useMemo<Grid | null>(() => {
+    if (!panels.length) return null;
+    if (panels.length === 1) return panels[0];
+    const n = panels.reduce((s, g) => s + g.nCols, 0), Lr = panels[0].L;
+    const v = new Float32Array(n * Lr).fill(NaN);
+    const bars: Grid['bars'] = [];
+    let off = 0;
+    for (const g of panels) { v.set(g.v.subarray(0, g.nCols * Lr), off * Lr); bars.push(...g.bars); off += g.nCols; }
+    return { ...panels[0], nCols: n, v, bars, title: panels.map((g) => g.title.split('@')[0]).join(' · '), sub: `롤 ${panels.length}개 이어 붙임` };
+  }, [panels]);
   const diff = useMemo<Grid | null>(() => {
     if (grids.length !== 2) return null;
     const [a, b] = grids; // production order: b is the later roll
@@ -293,7 +304,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
               onClick={() => setUrl('hm_t', k, 'raw')}>{l}</button>)}
           </div>)}
         <div className="seg" role="group" aria-label="보기 방식" style={{ marginLeft: !q && view !== 'diff' ? 6 : 'auto' }}>
-          {([['side', '나란히'], ['single', '한 장씩'], ['diff', '차이']] as [HeatView, string][]).map(([k, l]) => (
+          {([['join', '이어 붙이기'], ['side', '롤마다'], ['single', '한 장씩'], ['diff', '차이']] as [HeatView, string][]).map(([k, l]) => (
             <button key={k} type="button" className={view === k ? 'on' : ''} disabled={k === 'diff' && rolls.length !== 2}
               title={k === 'diff' && rolls.length !== 2 ? '롤을 정확히 2개 선택하면 쓸 수 있습니다' : undefined} onClick={() => setView(k)}>{l}</button>
           ))}
@@ -335,6 +346,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
       {!data && <LoadState err={err} onRetry={retry} compact />}
 
       {data && view !== 'diff' && axis && <BarAxisHead axis={axis} selUid={selUid} testid="lh-axis-head" />}
+      {data && view === 'join' && joined && <HeatPanel g={joined} height={H_AVAIL - 60} {...panelProps} nCols={joined.nCols} />}
       {data && view === 'side' && (
         <div className="lh-stack" style={{ maxHeight: H_AVAIL + 40 }}>
           {panels.map((g) => <HeatPanel key={g.title} g={g} height={sideH} {...panelProps} />)}
