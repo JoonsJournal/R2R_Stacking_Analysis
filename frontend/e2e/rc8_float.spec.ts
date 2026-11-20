@@ -7,7 +7,7 @@ test('floating window: click = the point, Esc lets it go (the window stays), zoo
   test.setTimeout(120_000);
   await page.goto('/roll/E2E');
   await expect(page.getByTestId('fprun-chart').first()).toBeVisible({ timeout: 60_000 });
-  await page.getByTestId('chart-place-float').click();
+  await page.getByTestId('fprun-place-float').click();
   const win = page.locator('.chart-window');
   await expect(win).toHaveCount(1);
   const fr = win.getByTestId('fprun');
