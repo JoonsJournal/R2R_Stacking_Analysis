@@ -29,9 +29,17 @@ rc7 은 금 04:55 에 묶음 0 · 1 만 담아 냈다(태그 `v0.6.0-rc7` = `94b
 4. **사용자가 정할 것**: `docs/RC7_IDEAS.md` I1 ~ I15(만들지 않음 — R4-6), `docs/RC7_DECISIONS.md` Q25 ~ Q34 를 읽고 뒤집을 것이 있으면. `frontend/RC7_PLAN.md`(추적 안 함)도.
 5. 사용자 파일(`docs/*.docx` · `docs/indicators/` · `"Claude outputs/"` · `docs/rc7_review/*` 의 새 메모)은 건드리지 않았다. 커밋은 파일 이름을 하나씩.
 
+**다시 시작할 때 (Mac 을 다시 켠 뒤)**
+1. 세마포어 확인: `python3 ~/r2r_rc7_shots/tools/sem_count.py` — 다시 켠 뒤 9000 이상이면 됨(2500 아래면 DB e2e 를 빼고 NOTE).
+2. 읽는 차례: 이 절 → `docs/rc7_reports/NOW.md` → `docs/RC7_PROGRESS.md` 의 마지막 줄들 → `docs/rc7_review/` 의 새 메모(18:10 사용자 결정 · 18:24 마진 기준 · `RC8_REVIEW_1120.md`).
+3. 시험 DB: `cd docker && docker compose -p docker start && docker compose -p r2r19 start`(멈출 때 `stop -t 60`).
+4. 개발 서버(화면 8010 · API 8011, 시험 설정 `~/r2r_rc7_shots/tools/cfg7`, DB 비밀번호는 `docker/.env` 에서 실행할 때만 읽음): `~/r2r_rc7_shots/tools/srv.sh start` · `stop`.
+5. **먼저 전체 검사 한 번**(7b 뒤의 고침 B34 · B35 · R5-3 · R5-4 일부를 덮도록): `git -C ~/r2r_wt_full checkout -q -f --detach feat/v0.6 && ~/r2r_rc7_shots/tools/check_full.sh > ~/r2r_rc7_shots/full_restart.log 2>&1`(약 45분, 개발 서버와 함께 돌려도 됨 — e2e 는 18010 · 18011). 끝에 `RC … 0` 이 모두 0 인지 본다.
+6. 그다음 사용자의 프롬프트(U-7 ~ U-10 · U-12 ~ U-19 · rc8)로 시작. 지킬 것은 그대로: `backend/barshape` 바이트 그대로, 파일 이름을 하나씩 커밋, 사용자 파일 건드리지 않음, 태그 한 번 · main 병합 없음, 기준값은 회사 결과 전에 바꾸지 않음.
+
 **환경**
 - 점검 도구: `~/r2r_rc7_shots/tools/`(README). 사진 · 무작위 결과 JSON: `~/r2r_rc7_shots/`.
-- 개발 서버 8010 · 8011 은 세션 작업 폴더의 시험 설정(`cfg7`)으로 떠 있었다 — 다시 켜면 사라진다. 저장소의 `config/` 는 그대로.
+- 개발 서버의 시험 설정 · DB 행 캐시 · 전체 검사용 worktree 는 세션 작업 폴더에서 옮겨 둠: `~/r2r_rc7_shots/tools/cfg7` · `~/r2r_rc7_shots/cache7` · `~/r2r_wt_full`. 저장소의 `config/` 는 그대로.
 - **처음 여는 데이터셋**이 내 시험 데이터셋 `rc7-x16-x17`(`e39a46f39e`)이다("마지막에 읽은 데이터셋"이 기본). 내가 만든 시험 데이터셋: `e39a46f39e` rc7-x16-x17, `0ccb9893d0` test 2026-11-05~2026-11-06(시험 DB 하루치), `06570b301c` rc7-edge-rolls-2, `e33212074a` rc7-edge-rolls, `a6e1e8686b` rc7-1100-rolls, `bfa8ac8386` rc7-presynth — 필요 없으면 ① 에서 지운다(되돌릴 수 없어 내가 지우지 않음).
 - 시험 DB 컨테이너(`r2r-mssql` · `r2r-mssql19`): 멈춰 둠(17:50, `docker compose -p docker stop -t 60` · `-p r2r19 stop -t 60`). 켤 때는 `start`. 개발 서버도 멈춤(TERM).
 
