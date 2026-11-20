@@ -328,3 +328,28 @@ test('무작위 1201 · B31: the animation holding a span — a layer chosen bef
     expect(await pointOf(page)).toBe(want); // (before: the roll's first layer came back as the choice)
   }
 });
+
+test('T-3e · B32: 두 칸 on a thinned chart — a click in the odd lane chooses an odd layer, in the even lane an even one; ← → keep the lane', async ({ page }) => {
+  const layerNow = async () => Number(/(\d+)층/.exec(await page.getByTestId('fprun-point').innerText())?.[1]);
+  await page.setViewportSize({ width: 600, height: 900 }); // (thinned: two layers a column)
+  await page.goto('/roll/E2E?tab=fprun');
+  await expect(page.getByTestId('fprun')).toHaveAttribute('data-step', '2', { timeout: 30000 });
+  await page.getByTestId('fprun').getByRole('button', { name: '두 칸', exact: true }).click();
+  for (const [lane, odd] of [['odd', 1], ['even', 0]] as const) {
+    const cv = page.locator(`[data-lane="${lane}"] [data-testid="fprun-marks"]`).first();
+    await cv.scrollIntoViewIfNeeded();
+    const b = (await cv.boundingBox())!;
+    for (const f of [0.17, 0.33, 0.52, 0.71]) {
+      await page.mouse.click(b.x + b.width * f, b.y + b.height / 2);
+      await expect.poll(layerNow).toBeGreaterThan(0);
+      expect((await layerNow()) % 2, `${lane} lane at ${f}`).toBe(odd); // (before: the column's first layer, either parity)
+    }
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    for (const k of ['ArrowRight', 'ArrowLeft', 'ArrowRight']) {
+      const before = await layerNow();
+      await page.keyboard.press(k);
+      await expect.poll(layerNow).not.toBe(before);
+      expect((await layerNow()) % 2, `${lane} lane ${k}`).toBe(odd);
+    }
+  }
+});

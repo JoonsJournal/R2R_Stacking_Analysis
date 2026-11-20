@@ -292,9 +292,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   useEffect(() => subscribeSelection(() => applySel()), []);
   // RC6 5: 홀수층 / 짝수층 — the mouse, a click and a span's ends go to the nearest layer of that parity (the data's odd flag;
   // a thinned column holds both parities and stays)
-  const snap = (col: number) => {
-    if (!d || ui.parity === 'all' || d.step !== 1) return col;
-    const want = ui.parity === 'odd', k = col - d.window[0], odd = d.layer_of.odd;
+  const snap = (col: number, par: string = ui.parity) => {  // (par: a 두 칸 lane's parity — RC7 B32)
+    if (!d || par === 'all' || d.step !== 1) return col;
+    const want = par === 'odd', k = col - d.window[0], odd = d.layer_of.odd;
     if (odd[k] === want) return col;
     if (odd[k - 1] === want) return col - 1;
     return odd[k + 1] === want ? col + 1 : col;
@@ -409,31 +409,32 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   // RC6 1 ← →: the chosen point a layer (of the parity shown); with the zoom key, a bar (as before); no point: the zoomed window
   const nudge = (dir: -1 | 1, big: boolean) => {
     if (!d || !point) { step(dir); return; }
+    const L0 = point.layer ?? colInfo(point.col)?.layer, lane: 'odd' | 'even' | undefined = split2 && L0 != null ? (L0 % 2 ? 'odd' : 'even') : undefined; // (두 칸: the lane of the point — B32)
     if (big) {  // the zoom key: the next bar at the same place in it (its last layer if shorter); the window follows when needed
       const bi = barOf(point.col), b = d.bars[bi], nb = d.bars[bi + dir];
       if (!b || !nb) return;
       const col = Math.min(nb.i1 - 1, nb.i0 + (point.col - b.i0));
-      choose(snap(col), point.cam); // (RC7 묶음 7 B29: as a click — the parity's layer of a thinned column, every window follows)
+      choose(snap(col, lane), point.cam, undefined, lane); // (RC7 묶음 7 B29: as a click — the parity's layer of a thinned column, every window follows)
       const k = axis?.index.get(nb.uid);
       if (zoom && k != null && !(k + 1 > zoom[0] && k < zoom[1])) step(dir);
       return;
     }
     // a layer (the next of the same parity in 홀수층 / 짝수층); a thinned chart shows a column of several layers — one column
-    const by = d.step > 1 ? d.step : ui.parity === 'all' ? 1 : 2;
+    const by = d.step > 1 ? d.step : ui.parity === 'all' && !lane ? 1 : 2;
     const col = Math.max(0, Math.min(d.x - 1, point.col + dir * by));
-    choose(snap(col), point.cam);
+    choose(snap(col, lane), point.cam, undefined, lane);
   };
   // RC7 묶음 7 B11: 홀수층 / 짝수층 with a thinned column (several layers a column) — the column's layer of that parity
   // (snap only moves whole columns at one layer a column)
-  const layerOf = (ci: { bar: number; layer: number; odd: boolean }) => {
-    if (ui.parity === 'all' || !d || d.step <= 1 || ci.odd === (ui.parity === 'odd')) return ci.layer;
+  const layerOf = (ci: { bar: number; layer: number; odd: boolean }, par: string = ui.parity) => {
+    if (par === 'all' || !d || d.step <= 1 || ci.odd === (par === 'odd')) return ci.layer;
     const b = d.bars[ci.bar];
     return b?.l1 != null && ci.layer + 1 > b.l1 ? ci.layer - 1 : ci.layer + 1;
   };
-  const choose = (col: number, cam: string, exact?: { bar: number; layer: number }) => {  // a click: that point chosen, its bar outlined in the matrix
+  const choose = (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => {  // a click: that point chosen, its bar outlined in the matrix
     // (exact: a thinned dot clicked — the bar · layer of that min / max, RC7 B18)
     const ci0 = colInfo(col), ci = ci0 && exact ? { ...ci0, bar: exact.bar, layer: exact.layer } : ci0;
-    const u = ci ? d?.bars[ci.bar]?.uid : undefined, L = ci ? (exact ? exact.layer : layerOf(ci)) : null;
+    const u = ci ? d?.bars[ci.bar]?.uid : undefined, L = ci ? (exact ? exact.layer : layerOf(ci, lane)) : null;
     setPoint({ col, cam, ...(ci && L !== ci.layer ? { layer: L! } : {}), ...(ci ? { bar: ci.bar } : {}) });
     if (u && ci) pick({ uid: u, layer: L, span: null }); // (RC7 2-1: the one selection — every view and window follows)
     if (u && ci) announcePoint(u, L!); // (RC6 5-4: an animation not playing goes there)
@@ -660,7 +661,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
     uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
     hasSel: () => !!(sel || point),
-    onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }) => choose(snap(col), cam, exact), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
+    onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => choose(snap(col, lane), cam, exact, lane), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
     onClear: () => { setSel(null); setPoint(null); if (getSelection().uid) pick(null); }, fit, onContext, onMenuKey, onCopy };
@@ -813,7 +814,7 @@ interface ChartNav {  // (units: the common bar axis — u; the chart's columns 
   full: [number, number]; zoom: [number, number] | null; setZoom: (r: [number, number] | null) => void; tool: Tool; setTool: (t: Tool) => void;
   uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number;
   onStep: (dir: -1 | 1) => void; onNudge: (dir: -1 | 1, big: boolean) => void; hasSel: () => boolean;
-  onContext: (col: number, c: FpRunSeries, zone: 'plot' | 'value' | 'name', x: number, y: number) => void; onMenuKey: (rect: DOMRect) => void; onCopy: () => void; onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }) => void; onOpen: (col: number, cam?: string) => void;
+  onContext: (col: number, c: FpRunSeries, zone: 'plot' | 'value' | 'name', x: number, y: number) => void; onMenuKey: (rect: DOMRect) => void; onCopy: () => void; onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => void; onOpen: (col: number, cam?: string) => void;
   onSpan: (a: number, b: number) => void; onOpenSpan: (a: number, b: number) => void; onClear: () => void; onHover: (col: number | null) => void; fit: number;
 }
 
@@ -1007,7 +1008,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     onPoint: (u) => {  // (a press on a thinned dot: that dot's bar · layer — RC7 B18)
       const p = down.current;
       const hit = p ? dots.current.reduce<[number, number, number] | null>((b, t) => { const e = Math.hypot(t[0] - p[0], t[1] - p[1]); return e <= 4 && (!b || e < Math.hypot(b[0] - p[0], b[1] - p[1])) ? t : b; }, null) : null;
-      nav.onPoint(nav.colOfU(u), s.cam, hit ? { bar: Math.floor(hit[2] / 100000), layer: hit[2] % 100000 } : undefined);
+      nav.onPoint(nav.colOfU(u), s.cam, hit ? { bar: Math.floor(hit[2] / 100000), layer: hit[2] % 100000 } : undefined, lane); // (두 칸: the lane's parity — B32)
     }, onOpen: (u) => nav.onOpen(nav.colOfU(u), title ? undefined : s.cam),
     onSpan: (a, b) => nav.onSpan(nav.colOfU(a), nav.colOfU(b)), onOpenSpan: (a, b) => nav.onOpenSpan(nav.colOfU(a), nav.colOfU(b)),
     onStep: nav.onStep, onNudge: nav.onNudge, hasSelection: nav.hasSel, onClear: nav.onClear,
