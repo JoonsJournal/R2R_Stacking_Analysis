@@ -210,11 +210,25 @@ def _ref(ref: str, n: int | None) -> tuple[str, int]:
     return reference.normalize_ref(ref), reference.datum_n(n)
 
 
+def _no_layers(row) -> HTTPException:
+    why = "층이 너무 적어" if "too_short" in str(row["flags"]) else "이 세그먼트는"  # (RC7 묶음 7 T-5: the reason in words, the flags after)
+    return HTTPException(409, f"{row.label}: {why} 형상 지수를 계산할 수 없음 ({int(row.n_layers)}층 · {row['flags']}) — 다른 bar 를 고르세요")
+
+
+def _bar_with_layers(uid: str) -> None:
+    """404 for an unknown bar; 409 (as the bar itself, B21) for one without layers — its conclusion · decisive · overlap ·
+    results were a server error (KeyError, RC7 검토 R5-1 의 끝점 훑기)."""
+    rows = store.bf[store.bf.uid == uid]
+    if rows.empty:
+        raise HTTPException(404, f"unknown bar {uid}")
+    if uid not in store.layers:
+        raise _no_layers(rows.iloc[0])
+
+
 def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
     uid = row.uid
     if uid not in store.layers:
-        why = "층이 너무 적어" if "too_short" in str(row["flags"]) else "이 세그먼트는"  # (RC7 묶음 7 T-5: the reason in words, the flags after)
-        raise HTTPException(409, f"{row.label}: {why} 형상 지수를 계산할 수 없음 ({int(row.n_layers)}층 · {row['flags']}) — 다른 bar 를 고르세요")
+        raise _no_layers(row)
     det = bar_detail(uid, ref, n, store.key)
     p, d = det["params"], det["d"]
     nl = len(det["layer_idx"])
@@ -340,6 +354,8 @@ def _plain(x):
         return {k: _plain(v) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
         return [_plain(v) for v in x]
+    if isinstance(x, np.ndarray):
+        return _plain(x.tolist())
     if isinstance(x, (np.floating, float)):
         return float(x) if np.isfinite(x) else None
     if isinstance(x, np.integer):
@@ -399,8 +415,7 @@ def bar_decisive(uid: str):
     """PLAN B5: the bar's decisive layers — the edges of the all-layer intersection (overlap), the drops of the running
     MARGIN minimum (margin), the largest influence on the tilt slope / curvature (tilt, bow)."""
     from . import story
-    if store.bf[store.bf.uid == uid].empty:
-        raise HTTPException(404, f"unknown bar {uid}")
+    _bar_with_layers(uid)
     return {"layers": _plain(story.bar_decisive(uid, store.key))}
 
 
@@ -409,8 +424,7 @@ def bar_overlap(uid: str):
     """PLAN B7: the top view of the all-layer intersection — its polygon (µm, design frame), the design rectangle,
     the share of area kept and each edge's layer (a click on ④ goes to it)."""
     from . import story
-    if store.bf[store.bf.uid == uid].empty:
-        raise HTTPException(404, f"unknown bar {uid}")
+    _bar_with_layers(uid)
     return _plain(store.memo(("overlap", uid, store.key), lambda: story.bar_overlap(uid, store.key)))
 
 
@@ -419,8 +433,7 @@ def bar_results(uid: str, cams: bool = False):
     """PLAN K1: the bar's result bundle — layers, Datum, events, segments, grade, cause, decisive layers, indices,
     flags, context keys — from what the dataset holds (this bar's equipment part only)."""
     from . import results
-    if store.bf[store.bf.uid == uid].empty:
-        raise HTTPException(404, f"unknown bar {uid}")
+    _bar_with_layers(uid)
     t = time.perf_counter()
     r = results.bar_results(uid, store.key, cams)
     return {**_plain(r), "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
@@ -516,8 +529,7 @@ def bar_context(uid: str):
 def bar_conclusion(uid: str):
     """PLAN K5: the bar's one-line conclusion from the rule table (app/conclude.py) — fragments with their links."""
     from . import conclude, context, results
-    if store.bf[store.bf.uid == uid].empty:
-        raise HTTPException(404, f"unknown bar {uid}")
+    _bar_with_layers(uid)
     ctx = store.memo(("context", uid, store.key), lambda: context.context(uid, store.key))
     return conclude.conclude(results.bar_results(uid, store.key, False), ctx)
 
@@ -721,6 +733,17 @@ def _json_default(o):
     raise TypeError(f"not JSON: {type(o).__name__}")
 
 
+def _json_response(out, head: dict | None = None) -> Response:
+    """A hand-written JSON answer (RC6: faster than the model path). 검토 R5-1: never NaN · ±inf in the body — a browser
+    cannot read them ("Unexpected token 'N'"); written with allow_nan=False, and only an answer holding one goes through
+    _plain (non-finite → null) — the usual answer keeps its speed. A text replace("NaN") also hit names and values."""
+    try:
+        body = json.dumps(out, separators=(",", ":"), default=_json_default, allow_nan=False)
+    except ValueError:
+        body = json.dumps(_plain(out), separators=(",", ":"), default=_json_default, allow_nan=False)
+    return Response(body, media_type="application/json", headers=head)
+
+
 # RC6 5-1: every content mark (ETag) carries the server's start — after a server change a browser never takes an old
 # body back for "not changed" (the marks are for a second window within one run)
 _BOOT = f"{os.getpid()}-{time.time():.0f}"
@@ -744,7 +767,7 @@ def fp_run_api(request: Request, eq: str, rolls: str, product: str | None = None
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
     out = fp_run(eq, rolls, product, value, ng, layers, ma, max_points, x0, x1, limits, ma_by, rows, part)
-    return Response(json.dumps(out, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
+    return _json_response(out, head)
 
 
 def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True, layers: str | None = None,
@@ -788,7 +811,7 @@ def fp_layers_api(request: Request, eq: str, rolls: str, product: str | None = N
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
     out = fprun.fp_layers(eq, _product(eq, product), rl, store.key)
-    return Response(json.dumps(out, separators=(",", ":"), default=_json_default).replace("NaN", "null"), media_type="application/json", headers=head)
+    return _json_response(out, head)
 
 
 @data.get("/equipments/{eq}/fp-run.xlsx")
@@ -1001,7 +1024,7 @@ def roll_trend(request: Request, eq: str, rolls: str, product: str | None = None
         return Response(status_code=304, headers=head)
 
     out = {"equip_id": eq, "product": prod, "rolls": [_rt_one(eq, prod, r, ex, rng) for r in rl], "settings": digest()}
-    return Response(json.dumps(out, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
+    return _json_response(out, head)
 
 
 def _rt_one(eq: str, prod: str, roll: str, ex: frozenset, rng: tuple[int, int] | None) -> dict:
@@ -1045,8 +1068,7 @@ def roll_diagnosis(request: Request, eq: str, rolls: str, product: str | None = 
     out = store.memo(("roll-diagnosis", eq, prod, tuple(rl), ex, store.key, digest(), rec.digest()), make)
     got = {"D7": any(rec.history(eq, rl).values()), "D8": bool(rec.records(eq)), "D14": rec.roll_dims(eq, rl) is not None}  # (검토 R6-2: "받음 — 결과에 반영")
     out = {**out, "requests": [{**r, "received": bool(got.get(r["id"]))} for r in out.get("requests", [])]}
-    return Response(json.dumps({"equip_id": eq, "product": prod, "rolls": rl, **out}, separators=(",", ":"), default=_json_default),
-                    media_type="application/json", headers=head)
+    return _json_response({"equip_id": eq, "product": prod, "rolls": rl, **out}, head)
 
 
 def _cause_cfg(eq: str, rl: list[str]) -> tuple[dict, dict | None]:
@@ -1112,7 +1134,7 @@ def cause_api(request: Request, eq: str, rolls: str, exclude: str = ""):
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
     res = _cause(eq, rl, ex)
-    return Response(json.dumps({"equip_id": eq, **res}, separators=(",", ":"), default=_json_default), media_type="application/json", headers=head)
+    return _json_response({"equip_id": eq, **res}, head)
 
 
 @data.get("/equipments/{eq}/roll-history")
