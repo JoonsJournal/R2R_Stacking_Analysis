@@ -114,7 +114,7 @@ export default function BarView() {
     if (ui.coord !== live || coordWas.current === live) return; // (the kind it opened in is no choice)
     coordWas.current = live;
     const v = ui.coord === 'abs' ? 'actual' : ui.coord === 'rel' ? 'rel' : null;
-    if (v && getSelection().value !== v) choose({ value: v });
+    if (getSelection().value !== v) choose({ value: v }); // (둘 다 has no ③ kind: the carried kind is let go — this browser's own mode stays)
   }, [ui.coord]);
   useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual', 'grade', 'margin', 'segment'] as const), 's');
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);

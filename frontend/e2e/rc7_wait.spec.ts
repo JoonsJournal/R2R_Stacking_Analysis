@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import { watch } from './util';
 
-test('⑤ 원인 분석 without a roll: the guidance and its buttons, no endless wait (N8)', async ({ page }) => {
+test('⑤ 원인 분석 without a roll: the guidance and its buttons, no endless wait (N8)', async ({ page, browser }) => {
   const problems = watch(page);
   await page.goto('/cause?eq=E2E');
   await expect(page.getByTestId('cause-norolls')).toBeVisible({ timeout: 5000 });
@@ -12,10 +12,17 @@ test('⑤ 원인 분석 without a roll: the guidance and its buttons, no endless
   await page.getByTestId('cause-norolls-recent').click();
   await expect(page).toHaveURL(/rolls=/);
   await expect(page.getByTestId('cause')).not.toHaveAttribute('data-level', '', { timeout: 60000 });
-  await page.goto('/cause?eq=E2E');
-  await page.getByTestId('cause-norolls-roll').click();
-  await expect(page).toHaveURL(/\/roll\/E2E/);
+  // RC8 U-8: this browser now looks at those rolls (⑤ opened without rolls= shows them, in every window — B14), so
+  // "no roll" again is another browser's
+  const other = await browser.newContext({ baseURL: test.info().project.use.baseURL, timezoneId: test.info().project.use.timezoneId });
+  const fresh = await other.newPage();
+  const problems2 = watch(fresh);
+  await fresh.goto('/cause?eq=E2E');
+  await fresh.getByTestId('cause-norolls-roll').click();
+  await expect(fresh).toHaveURL(/\/roll\/E2E/);
   expect(problems).toEqual([]);
+  expect(problems2).toEqual([]);
+  await other.close();
 });
 
 test('① [20개 더 계산]: the count goes up and the rolls left = all − made − failed (1-4)', async ({ page }) => {

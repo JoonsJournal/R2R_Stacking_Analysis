@@ -41,6 +41,7 @@ test('5-3: the FP run chart opened from ④ (its address) shows that camera\'s t
   await page.goto('/roll/E2E');
   await expect(page.getByTestId('fprun-anim')).toBeVisible({ timeout: 30000 });
   const [aw] = await Promise.all([context.waitForEvent('page'), page.getByTestId('fprun-anim').click()]);
+  await aw.waitForURL((u) => u.protocol.startsWith('http')); // (the new window is about:blank for a moment)
   const q = new URL(aw.url()).searchParams; // (the equipment · rolls · model · dataset ③ shows)
   await aw.close();
   const roll = (q.get('rolls') ?? '').split(',')[0];
