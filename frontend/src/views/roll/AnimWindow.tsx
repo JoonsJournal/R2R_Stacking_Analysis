@@ -26,7 +26,7 @@ import { useUI } from '../../store';
 import { useRememberWindow } from '../../lib/windowLayout';
 
 type State = 'stopped' | 'playing' | 'paused';
-const TICKS = [1, 5, 10, 30, 60, 120, 240, 480, 960, 1920, 3840];
+const TICKS = [1, 2, 5, 10, 20, 50, 100, 200, 480, 1000, 2000, 5000]; // (RC8 F · rc6 #14: ↑ ↓ in 1 · 2 · 5 steps up to 480; above it only when speed_max allows)
 const BAR_TICKS = [1, 2, 3, 5, 10, 15, 20, 30];
 
 export default function AnimWindow() {
