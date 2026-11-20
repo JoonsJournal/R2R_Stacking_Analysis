@@ -1379,9 +1379,11 @@ def job_file(job_id: str):
 
 @data.get("/jobs")
 def jobs_running(kind: str | None = None):
-    """The jobs running now (a screen come back to finds its [더 계산])."""
+    """The jobs running now on this dataset (a screen come back to finds its [더 계산]; another dataset's job is not this
+    screen's — RC8 R6-4: every key holds the dataset state)."""
     from . import compjobs
-    return [j.snapshot() for j in compjobs.running(kind)]
+    mine = f"|{store.key}"
+    return [j.snapshot() for j in compjobs.running(kind) if mine in j.key]
 
 
 @data.post("/ops/rolltrend-summary/more")

@@ -121,3 +121,16 @@ def test_the_summary_only_reads_rows_and_a_job_makes_the_missing(client_fx):
     assert done["status"] == "done" and done["stages"][1]["key"] == "rows"
     s2 = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
     assert s2["rolls"]["rows_missing"] == 0 and s2["rolls"]["analysed"] + s2["rolls"]["too_few"] == s2["rolls"]["made"]
+
+
+def test_running_jobs_are_this_datasets(client_fx):
+    """RC8 R6-4: GET /jobs?kind= lists only the jobs of the dataset asked for."""
+    import threading
+    c, ds = client_fx
+    gate = threading.Event()
+    j = compjobs.start("more", "more|another-dataset-state", [("rolls", "x")], lambda job: gate.wait(5))
+    try:
+        assert all(x["job_id"] != j.id for x in c.get(f"/jobs?kind=more&dataset={ds}").json())
+    finally:
+        gate.set()
+        compjobs.wait(j, 5)
