@@ -142,3 +142,10 @@ def test_no_work_in_progress_words_in_user_strings():
             if re.search(r"""['"`][^'"`]*단계 ?[0-9]""", code):
                 bad.append(f"{p.name}:{i}")
     assert not bad, bad
+
+
+def test_the_verdict_says_how_many_rolls():
+    """RC8 5장: two rolls cannot split the sides either — the words say two ("롤 1개" was written for every level-1 case)."""
+    c = [{"id": "R13", "side": "roll", "score": 1}, {"id": "E14", "side": "equip", "score": 1}]
+    r = probability(c, 1)
+    assert verdict(r, 1, 2) == "가를 수 없음 (롤 2개)" and verdict(r, 1) == "가를 수 없음 (롤 1개)"

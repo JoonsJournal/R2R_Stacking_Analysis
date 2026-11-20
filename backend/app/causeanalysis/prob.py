@@ -73,11 +73,11 @@ def strength(p: float) -> str:
     return "강함" if p >= 0.60 else "보통" if p >= 0.25 else "약함" if p >= 0.05 else "배제"
 
 
-def verdict(res: dict, level: int) -> str:
-    """5.4 the verdict words."""
+def verdict(res: dict, level: int, n_rolls: int = 1) -> str:
+    """5.4 the verdict words. n_rolls: the rolls it stands on (level 1 = fewer than rolls_compare — "롤 2개" was said "롤 1개")."""
     s, sr = res["side"], res["side_range"]
     if level <= 1:
-        return "가를 수 없음 (롤 1개)" if s else "후보 없음"
+        return f"가를 수 없음 (롤 {n_rolls}개)" if s else "후보 없음"
     if s.get("equip", 0) >= 0.70 and sr.get("equip", [0])[0] >= 0.50:
         return "설비 쪽 가능성이 높음"
     if s.get("roll", 0) >= 0.70 and sr.get("roll", [0])[0] >= 0.50:

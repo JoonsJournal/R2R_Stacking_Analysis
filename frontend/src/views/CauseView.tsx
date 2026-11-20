@@ -109,7 +109,7 @@ export default function CauseView() {
                 <b>{f.title}</b><span className="small muted">{f.verdict}</span></button>))}
           </aside>
           <main style={{ minWidth: 0 }}>
-            {fam ? <Verdict f={fam} level={d.level} /> : <div className="small muted">찾은 것이 없어 판정하지 않음</div>}
+            {fam ? <Verdict f={fam} level={d.level} n={d.n_ok ?? d.rolls.length} /> : <div className="small muted">찾은 것이 없어 판정하지 않음</div>}
             {fam && <Candidates f={fam} onPick={setStair} picked={stair?.id ?? null} cases={cases?.cases ?? []} level={d.level} />}
             {stair && fam && <Staircase c={stair} f={fam} level={d.level} onClose={() => setStair(null)} eq={eq} rolls={rolls} cases={cases?.cases ?? []} onCase={() => setCasesTick((t) => t + 1)} />}
             <div className="tabs" role="tablist" style={{ marginTop: 10 }} data-testid="cause-tabs">
@@ -148,7 +148,7 @@ function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll }:
   );
 }
 
-function Verdict({ f, level }: { f: CauseFamily; level: number }) {
+function Verdict({ f, level, n }: { f: CauseFamily; level: number; n: number }) {
   const one = level <= 1;
   const sides = (['equip', 'roll', 'camera'] as const).filter((s) => f.sides[s]);
   const sh = f.share;
@@ -169,7 +169,7 @@ function Verdict({ f, level }: { f: CauseFamily; level: number }) {
       {f.note && <div className="small warn-txt" data-testid="cause-fam-note">{f.note}</div>}
       {f.arrows && <CamArrows f={f} />}
       {sh.common != null && sh.share != null && <div className="small" data-testid="cause-share">크기 {fmt(Math.abs(sh.common) + (sh.spread ?? 0), 1)} µm 가운데 <b>모든 롤에 공통 {fmt(Math.abs(sh.common), 1)} µm</b> · 롤마다 ±{fmt(sh.spread ?? 0, 1)} µm (공통 몫 {Math.round(sh.share * 100)} %)</div>}
-      {one && <div className="small muted">롤 1개 — 설비인지 롤인지는 같은 설비의 롤 3개 이상으로 가를 수 있음 (근거 수준 2)</div>}
+      {one && <div className="small muted">롤 {n}개 — 설비인지 롤인지는 같은 설비의 롤 3개 이상으로 가를 수 있음 (근거 수준 2)</div>}
       <div className="small muted">추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배, 사전 몫 설비 40 · 롤 40 · 카메라 12 · 그 밖 8 %) — 과거에 맞은 비율이 아님</div>
     </section>
   );

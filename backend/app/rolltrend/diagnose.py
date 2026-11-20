@@ -207,7 +207,7 @@ def diagnose(eq: str, product: str, analyses: list[dict], feats: list[dict], s: 
             "candidates": [{k: v for k, v in c.items() if k not in ("raw",)} for c in cands],
             "sides": {k: {"p": v, "pct": pct(v), "range": [pct(x) for x in res["side_range"].get(k, [v, v])]} for k, v in res["side"].items()},
             "other": pct(res["other"]), "undecided": pct(res["undecided"]) if res["undecided"] >= 0.05 else None,
-            "verdict": verdict(res, level) if cands else "후보 없음 — 찾은 유형이 가설 사전의 관련 유형에 없음",
+            "verdict": verdict(res, level, ev["n_rolls"]) if cands else "후보 없음 — 찾은 유형이 가설 사전의 관련 유형에 없음",
             "factors": factors, "requests": reqs, "tests": [t for a in ok for t in a.get("tests", [])][:11],
             "trust": {"rolls": ev["n_rolls"], "bars": n_bars, "used": n_used, "limits": limits}}
 

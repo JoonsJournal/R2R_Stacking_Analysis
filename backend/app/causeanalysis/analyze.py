@@ -604,7 +604,7 @@ def verdict_of(cands: list[dict], level: int, cfg: dict, n_rolls: int = 99) -> d
     side, sr = res["side"], res["side_range"]
     v = cfg["verdict"]
     if level <= 1:
-        word = "가를 수 없음 (롤 1개)"
+        word = f"가를 수 없음 (롤 {n_rolls}개)" if n_rolls < 99 else "가를 수 없음 (롤 3개 미만)"
     elif side.get("equip", 0) >= v["side"] and sr.get("equip", [0])[0] >= v["side_low"]:
         word = f"설비 쪽으로 기움 — 롤 {lv['rolls_judge']}개면 판정" if trend else "설비 쪽 가능성이 높음"
     elif side.get("roll", 0) >= v["side"] and sr.get("roll", [0])[0] >= v["side_low"]:
