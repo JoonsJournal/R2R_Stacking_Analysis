@@ -220,6 +220,8 @@ test('S-B6 · B28: a roll split by hand renames the rolls after it — the chose
   const mx = page.getByTestId('mx-main');
   await expect(mx).toBeVisible({ timeout: 30000 });
   const ds = new URL(page.url()).searchParams.get('dataset') ?? (await (await page.request.get('/api/datasets')).json()).find((d: { default?: boolean }) => d.default)?.id;
+  const overrides = async () => ((await (await page.request.get(`/api/equipments/E2E/matrix${ds ? `?dataset=${ds}` : ''}`)).json()).overrides ?? []).map((o: { uid: string }) => o.uid) as string[];
+  const had = new Set(await overrides());
   try {
     await page.getByRole('button', { name: '롤 분할/병합…' }).click();
     await mx.scrollIntoViewIfNeeded();
@@ -235,6 +237,7 @@ test('S-B6 · B28: a roll split by hand renames the rolls after it — the chose
     await page.getByRole('dialog').getByRole('button', { name: '적용', exact: true }).click();
     await expect.poll(() => new URL(page.url()).searchParams.get('rolls'), { timeout: 20000 }).toBe('R1,R2');
   } finally {
-    if (ds) await page.request.post(`/api/datasets/${ds}/rolls`, { data: { reset: true } });
+    // (only this test's split: a reset would also drop the dataset's own stop rule)
+    if (ds) for (const u of await overrides()) if (!had.has(u)) await page.request.post(`/api/datasets/${ds}/rolls`, { data: { undo: u } });
   }
 });
