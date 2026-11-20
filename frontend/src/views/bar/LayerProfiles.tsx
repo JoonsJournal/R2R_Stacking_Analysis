@@ -222,7 +222,10 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
     setRange: (r) => setRange3d(li, r ? [Math.round(r[0]), Math.round(r[1])] : null),
     unitAt: (_cx, cy) => layerAt(cy - ((box.current?.getBoundingClientRect().top ?? 0) + HEAD)),
     tool, setTool,
-    onPoint: (u) => set({ selectedLayer: nearest(u) }), onOpen: (u) => set({ selectedLayer: nearest(u) }),
+    onPoint: (u) => {  // RC8 묶음 B (U-7): with a range chosen, a click outside it chooses nothing; inside, the layer moves and the range stays
+      if (range3d && (u < Math.min(range3d[0], range3d[1]) - 0.5 || u > Math.max(range3d[0], range3d[1]) + 0.5)) return;
+      set({ selectedLayer: nearest(u) });
+    }, onOpen: (u) => set({ selectedLayer: nearest(u) }),
     onSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]), onOpenSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]),
     onContext: (u, x, y) => menuAt(u, x, y), hasSelection: () => !!range3d || !!useUI.getState().selSeg,
     onClear: () => { const u = useUI.getState(); if (u.selSeg) u.set(releaseSeg(u.selSeg)); else setRange3d(li, null); }, // (a chosen segment first — RC7 묶음 5)

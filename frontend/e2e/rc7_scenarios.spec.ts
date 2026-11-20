@@ -301,7 +301,10 @@ test('T-3c · B30: a span on a thinned chart — its ends are layers of the pari
   }
 });
 
-test('무작위 1201 · B31: the animation holding a span — a layer chosen before the span (same bar) or in another bar is where it goes, nothing sent back', async ({ page, context }) => {
+test('무작위 1201 · B31: the animation holding a span — a bar chosen elsewhere outside it (④) is where it goes, nothing sent back', async ({ page, context }) => {
+  // (RC8 U-7: while a span is chosen a click on the run chart outside it chooses nothing — the choice outside comes from
+  // another view: ④ on another bar. The same bar before the span cannot be chosen while the span stands, and letting go of
+  // the span lets the animation's go too)
   test.setTimeout(120_000);
   const pointOf = async (p: import('@playwright/test').Page) => (/(Bar\d+)[^\d]*(\d+)층/.exec(await p.getByTestId('fprun-point').innerText().catch(() => '')) ?? []).slice(1).join(':');
   const animOf = async (p: import('@playwright/test').Page) => (/^(\S+) · (\d+)층/.exec((await p.getByTestId('anim-pos').textContent()) ?? '') ?? []).slice(1).join(':');
@@ -314,19 +317,25 @@ test('무작위 1201 · B31: the animation holding a span — a layer chosen bef
   const cv = page.locator('[data-testid="fprun-marks"]').first();
   await cv.scrollIntoViewIfNeeded();
   const b = (await cv.boundingBox())!;
-  for (const f of [0.40, 0.1]) {  // (a layer of the same bar before the span; a bar outside it)
-    await page.mouse.move(b.x + b.width * 0.43, b.y + b.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(b.x + b.width * 0.47, b.y + b.height / 2, { steps: 6 });
-    await page.mouse.up();
-    await expect(aw.getByTestId('anim-span')).toBeVisible({ timeout: 5000 });
-    await page.mouse.click(b.x + b.width * f, b.y + b.height / 2);
-    const want = await pointOf(page);
-    expect(want).not.toBe('');
-    await expect.poll(() => animOf(aw), { timeout: 5000 }).toBe(want); // (before: the span's first layer)
-    await page.waitForTimeout(800);
-    expect(await pointOf(page)).toBe(want); // (before: the roll's first layer came back as the choice)
-  }
+  await page.mouse.click(b.x + b.width * 0.1, b.y + b.height / 2); // (a bar outside the span to come: its uid for ④)
+  await expect(page.locator('[data-testid="fprun-head"]').first()).toHaveAttribute('data-sel-uid', /\|/);
+  const other = (await page.locator('[data-testid="fprun-head"]').first().getAttribute('data-sel-uid'))!;
+  await page.mouse.move(b.x + b.width * 0.43, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.47, b.y + b.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(aw.getByTestId('anim-span')).toBeVisible({ timeout: 5000 });
+  const b4 = await context.newPage();
+  await b4.goto(`/bar/u/${encodeURIComponent(other)}?layer=20`);
+  await expect(b4.getByTestId('bar-sel-layer')).toHaveAttribute('data-layer', '20', { timeout: 30000 });
+  await b4.mouse.click(5, 300);
+  await b4.keyboard.press('ArrowUp'); // (④'s own choice: layer 21 of that bar)
+  const want = `${other.split('|')[3]}:21`;
+  await expect.poll(() => animOf(aw), { timeout: 5000 }).toBe(want); // (before: the span's first layer)
+  await expect.poll(() => pointOf(page), { timeout: 5000 }).toBe(want);
+  await page.waitForTimeout(800);
+  expect(await pointOf(page)).toBe(want); // (before: the roll's first layer came back as the choice)
+  expect(await animOf(aw)).toBe(want);
 });
 
 test('T-3e · B32: 두 칸 on a thinned chart — a click in the odd lane chooses an odd layer, in the even lane an even one; ← → keep the lane', async ({ page }) => {

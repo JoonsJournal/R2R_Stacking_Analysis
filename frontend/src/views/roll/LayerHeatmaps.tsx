@@ -5,7 +5,7 @@
 import { ChartTools } from '../../components/ChartTools';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { AXIS_L, type BarAxis } from '../../lib/barAxis';
-import { choose, useSelection } from '../../lib/link';
+import { choose, useSelection, useSpanFollow } from '../../lib/link';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { keyName, wheelZooms } from '../../lib/interaction';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -248,14 +248,15 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const sc = fitScale ?? scale;
   // RC7 3-2 · 3-4: drag = a bar range (the one selection), right click = the menu (lib/chartMenus), Esc = let it go
   const [span, setSpan] = useState<[string, string] | null>(null);
+  const letGo = useSpanFollow(span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere)
   const spanUids = (sp: [string, string]) => { if (!axis) return []; const a = axis.index.get(sp[0]), e = axis.index.get(sp[1]); return a == null || e == null ? [] : axis.bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
   const lab = (u: string) => axis?.bars.find((b) => b.uid === u)?.label ?? u.split('|')[3] ?? u;
   const zoomTo = (sp: string[]) => { const ka = axis?.index.get(sp[0]), kz = axis?.index.get(sp[sp.length - 1]); if (ka != null && kz != null) useUI.getState().set({ rollZoom: [ka, kz + 1] }); };
   const menuAt = (uid: string, x: number, y: number, layer: number | null) => {
     if (span) {
       const sp = spanUids(span);
-      if (!sp.includes(uid)) { setSpan(null); return true; }
-      openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => setSpan(null) }, x, y, 'heatmap'));
+      if (!sp.includes(uid)) { letGo(); return true; }
+      openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => letGo() }, x, y, 'heatmap'));
       return true;
     }
     openMenu(barPointMenu({ label: `${lab(uid)}${layer != null ? ` · ${layer}층` : ''}`, open: () => nav(`${barHref(uid)}${layer != null ? `?layer=${layer}` : ''}`), fit: () => setFitVis(true),
@@ -264,7 +265,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   };
   const panelProps = { scale: sc, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open, selUid, recurring: recurring ?? [],
     axis: view === 'diff' ? null : axis, onBar, span, menuAt,
-    onSpan: (a: string, b: string) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); }, hasSel: () => !!span, clearSel: () => setSpan(null) };
+    onSpan: (a: string, b: string) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); }, hasSel: () => !!span, clearSel: () => letGo() };
   const H_AVAIL = 560;
   const sideH = Math.max(160, Math.floor(H_AVAIL / Math.max(1, grids.length)));
 
@@ -327,7 +328,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
         {span && <span className="row" style={{ gap: 6 }} data-testid="lh-span">선택: <b>{lab(spanUids(span)[0] ?? span[0])} ~ {lab(spanUids(span).slice(-1)[0] ?? span[1])}</b> ({spanUids(span).length}개)
           <button type="button" className="btn sm" onClick={() => nav(barHref(spanUids(span)[0] ?? span[0]))}>Bar 보기에서 열기</button>
           <button type="button" className="btn sm" onClick={() => zoomTo(spanUids(span))}>이 구간 확대</button>
-          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setSpan(null)}>해제</button></span>}
+          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => letGo()}>해제</button></span>}
         <span className="small muted" data-testid="lh-hint">휠 = 페이지 · {keyName()}+휠 = bar 확대 (왼쪽 층 눈금 위 = 층 확대) · Shift+휠·끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④ Bar 보기(그 층)</span>
       </div>
       {fallback && <div className="small warn-txt">행 머리글을 클릭해 롤 선택 — 지금은 첫 롤 {rolls[0]} 을 보여 줍니다</div>}
@@ -454,6 +455,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   const picked = useSelection(); // (RC7 2-2: redrawn when the selection changes)
   const lastHover = useRef<Hover | null>(null);
   const { ref: navRef } = useAxisNav(axis, 'heatmap', () => cv.current?.getBoundingClientRect().left ?? 0, {
+    span,
     onPick: (u) => {  // RC7 2-2: the cell's bar and its layer are the one selection (the animation and the other windows follow)
       onBar?.(u);
       const h = lastHover.current, L = h && g.bars[h.pos]?.uid === u ? g.rows[h.row - 1] : null;

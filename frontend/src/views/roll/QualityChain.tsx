@@ -20,7 +20,7 @@ import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { keyName } from '../../lib/interaction';
 import { useCallback, useRef, useState } from 'react';
-import { choose, setPointer, usePointer } from '../../lib/link';
+import { choose, setPointer, usePointer, useSpanFollow } from '../../lib/link';
 import { openMenu } from '../../lib/contextMenu';
 import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { useUI } from '../../store';
@@ -69,6 +69,7 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
   const navRefC = useRef<((el: HTMLElement | null) => void) | null>(null);
   // RC7 3-2 · 3-4: drag = a bar range (the one selection), right click = the menu (lib/chartMenus), Esc = let it go
   const [span, setSpan] = useState<[string, string] | null>(null);
+  const letGo = useSpanFollow(span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere)
   const cManual = useUI((st) => st.chainCmax), cmaxRef = useRef(5);
   // (on the common axis: the chain draws one roll, the axis holds every roll shown)
   const spanUids = (sp: [string, string]) => { const a = axis.index.get(sp[0]), e = axis.index.get(sp[1]); return a == null || e == null ? [] : axis.bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
@@ -79,16 +80,16 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
     if (!uid) return false;
     if (span) {
       const sp = spanUids(span);
-      if (!sp.includes(uid)) { setSpan(null); return true; }
-      openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => setSpan(null) }, x, y, 'chain'));
+      if (!sp.includes(uid)) { letGo(); return true; }
+      openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => letGo() }, x, y, 'chain'));
       return true;
     }
     openMenu(barPointMenu({ label: lab(uid), open: () => nav(barHref(uid)), fit: () => useUI.getState().set({ chainCmax: null }), full: () => useUI.getState().set({ rollZoom: null }) }, x, y, 'chain'));
     return true;
   };
   const { ref: navRef } = useAxisNav(axis, 'chain', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + LABEL_W,
-    { onPick: onBar, onOpen: (u) => nav(barHref(u)), onSpan: (a, b) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); } },
-    { onContext, hasSelection: () => !!span, onClear: () => setSpan(null),
+    { onPick: onBar, onOpen: (u) => nav(barHref(u)), onSpan: (a, b) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); }, span },
+    { onContext, hasSelection: () => !!span, onClear: () => letGo(),
       onValueZoom: (f) => useUI.getState().set({ chainCmax: Math.max(1, cmaxRef.current * f) }) }); // (from 0: the zoom keeps 0 at the bottom)
   navRefC.current = navRef;
   const n = ch.bars.length;
@@ -160,7 +161,7 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUi
         {span && <span className="row" style={{ gap: 6 }} data-testid="chain-span">선택: <b>{lab(spanUids(span)[0] ?? span[0])} ~ {lab(spanUids(span).slice(-1)[0] ?? span[1])}</b> ({spanUids(span).length}개)
           <button type="button" className="btn sm" onClick={() => nav(barHref(spanUids(span)[0] ?? span[0]))}>Bar 보기에서 열기</button>
           <button type="button" className="btn sm" onClick={() => zoomTo(spanUids(span))}>이 구간 확대</button>
-          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setSpan(null)}>해제</button></span>}
+          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => letGo()}>해제</button></span>}
       </div>
       <div className="small muted" data-testid="chain-hint">← bar 1 (먼저 쌓은 bar) · 나중에 쌓은 bar → · 휠 = 페이지 · {keyName()}+휠 = 확대 · Shift+휠·끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④ Bar 보기 · Home = 전체</div>
     </>

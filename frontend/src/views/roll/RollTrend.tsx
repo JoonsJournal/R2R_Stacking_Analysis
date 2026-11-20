@@ -15,7 +15,7 @@ import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { barHref, fmt } from '../../lib/format';
 import { keyName } from '../../lib/interaction';
 import { L, Lko } from '../../lib/labels';
-import { choose, setPointer, usePointer } from '../../lib/link';
+import { choose, setPointer, usePointer, useSpanFollow } from '../../lib/link';
 import { openMenu } from '../../lib/contextMenu';
 import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { useAppNav } from '../../lib/nav';
@@ -32,7 +32,7 @@ import { fitDomain } from '../../lib/valueFit';
 const MODE_ROWS = ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky'];
 /** RC7 3-3: each row's value axis set by hand (Shift + wheel) — none = fitted to the bars shown (80 %); [값 맞춤] clears them. */
 const VDom = createContext<{ dom: Record<string, [number, number]>; set: (k: string, d: [number, number] | null) => void;
-  menu?: (uid: string, x: number, y: number) => boolean; hasSel?: () => boolean; clearSel?: () => void }>({ dom: {}, set: () => {} }); // (RC7 3-4: the rows' menu · Esc)
+  menu?: (uid: string, x: number, y: number) => boolean; hasSel?: () => boolean; clearSel?: () => void; span?: () => [string, string] | null }>({ dom: {}, set: () => {} }); // (RC7 3-4: the rows' menu · Esc; RC8 B: the span)
 const ROW_H = 180; // RC7 3-6: a value row at least 180 px (1920 × 1080) — the page scrolls rather than squeezing
 type Value = 'g' | 'd' | 'both';
 type Pt = { uid: string; v: number | null; se: number | null; used: boolean };
@@ -56,7 +56,8 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   const axisTool = useUI((st) => st.axisTool);
   const menuRef = useRef<{ menu: (uid: string, x: number, y: number) => boolean; hasSel: () => boolean; clearSel: () => void } | null>(null);
   const vdomCtx = useMemo(() => ({ dom: vdom, set: (k: string, v: [number, number] | null) => setVdom((m) => { const n = { ...m }; if (v) n[k] = v; else delete n[k]; return n; }),
-    menu: (uid: string, x: number, y: number) => menuRef.current?.menu(uid, x, y) ?? false, hasSel: () => menuRef.current?.hasSel() ?? false, clearSel: () => menuRef.current?.clearSel() }), [vdom]);
+    menu: (uid: string, x: number, y: number) => menuRef.current?.menu(uid, x, y) ?? false, hasSel: () => menuRef.current?.hasSel() ?? false, clearSel: () => menuRef.current?.clearSel(), span: () => spanRef.current }), [vdom]);
+  const spanRef = useRef<[string, string] | null>(null);
   const focus = useUI((s) => s.rtFocus);
   const nav = useAppNav();
   const onlyOut = cond.out === 'only';
@@ -65,6 +66,8 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   const [value, setValue] = useSessionState<Value>('roll', 'rt.value', 'g');
   const [show, setShow] = useSessionState<Record<string, boolean>>('roll', 'rt.show', { line: true, cp: true, err: true });
   const [span, setSpan] = useState<[string, string] | null>(null);
+  const letGo = useSpanFollow(span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere)
+  spanRef.current = span;
   const bars = useMemo(() => (d ? flat(d.rolls) : []), [d]);
   if (!rolls.length) return <div className="empty small">③ 매트릭스에서 롤을 고르세요</div>;
   if (!d || !axis) return <div ref={box}><LoadState err={err} onRetry={retry} label="롤 경향을 계산하는 중… (롤마다 처음 한 번 1~3초)" compact /></div>;
@@ -91,18 +94,18 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
   const pickSpan = (a: string, b: string) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); };
   menuRef.current = {
     hasSel: () => !!span,
-    clearSel: () => setSpan(null),
+    clearSel: () => letGo(),
     menu: (uid, x, y) => {
       if (span) {
         const s = spanUids(span);
-        if (!s.includes(uid)) { setSpan(null); return true; } // (a selection and a click outside it: let go)
+        if (!s.includes(uid)) { letGo(); return true; } // (a selection and a click outside it: let go)
         const a = bars.find((b) => b.uid === s[0]), z = bars.find((b) => b.uid === s[s.length - 1]);
         const ka = axis?.index.get(s[0]), kz = axis?.index.get(s[s.length - 1]);
-        openMenu(barSpanMenu({ first: lab(s[0]), last: lab(s[s.length - 1]), n: s.length, open: () => nav(barHref(s[0])), clear: () => setSpan(null),
+        openMenu(barSpanMenu({ first: lab(s[0]), last: lab(s[s.length - 1]), n: s.length, open: () => nav(barHref(s[0])), clear: () => letGo(),
           zoom: () => { if (ka != null && kz != null) useUI.getState().set({ rollZoom: [ka, kz + 1] }); },
-          only: () => { setRtCond({ only: s, drop: [] }); setSpan(null); }, drop: () => { dropBars(s); setSpan(null); },
+          only: () => { setRtCond({ only: s, drop: [] }); letGo(); }, drop: () => { dropBars(s); letGo(); },
           anim: a && z ? () => openAnimation({ eq, product, rolls, sel: null, dataset: currentDataset() }, { from: [a.uid, 1], to: [z.uid, 100000] }) : undefined,
-          cause: () => { const rs = [...new Set(bars.filter((b) => s.includes(b.uid)).map((b) => d!.rolls[b.r].roll))]; setRtCond({ only: s, drop: [] }); setSpan(null);
+          cause: () => { const rs = [...new Set(bars.filter((b) => s.includes(b.uid)).map((b) => d!.rolls[b.r].roll))]; setRtCond({ only: s, drop: [] }); letGo();
             nav(`/cause?eq=${encodeURIComponent(eq)}&rolls=${encodeURIComponent(rs.join(','))}`); } }, x, y, 'rolltrend'));
         return true;
       }
@@ -153,15 +156,15 @@ export function RollTrend({ eq, product, rolls, selUid, onBar }: {
       </div>
       <div className="row small chart-sel" style={{ minHeight: 30 }} data-testid="rt-state">  {/* the state line (no balloon); its room kept */}
         {span && (<span className="row" style={{ gap: 6 }} data-testid="rt-span">선택: <b>{lab(span[0])} ~ {lab(span[1])}</b>
-          <button type="button" className="btn sm" data-testid="rt-span-only" onClick={() => { setRtCond({ only: spanUids(span), drop: [] }); setSpan(null); }}>{Lko('menu_rt_only')}</button>
-          <button type="button" className="btn sm" data-testid="rt-span-drop" onClick={() => { dropBars(spanUids(span)); setSpan(null); }}>{Lko('menu_rt_drop')}</button>
+          <button type="button" className="btn sm" data-testid="rt-span-only" onClick={() => { setRtCond({ only: spanUids(span), drop: [] }); letGo(); }}>{Lko('menu_rt_only')}</button>
+          <button type="button" className="btn sm" data-testid="rt-span-drop" onClick={() => { dropBars(spanUids(span)); letGo(); }}>{Lko('menu_rt_drop')}</button>
           <button type="button" className="btn sm" data-testid="rt-span-bar" onClick={() => nav(barHref(span[0]))}>Bar 보기에서 열기</button>
           <button type="button" className="btn sm" data-testid="rt-span-anim" title="고른 bar 들을 애니메이션으로 재생 (새 창 — RC6_ANIMATION 8)"
             onClick={() => { const s = spanUids(span), a = bars.find((b) => b.uid === s[0]), z = bars.find((b) => b.uid === s[s.length - 1]); if (a && z) openAnimation({ eq, product, rolls, sel: null, dataset: currentDataset() }, { from: [a.uid, 1], to: [z.uid, 100000] }); }}>애니메이션 보기 (이 구간)</button>
           <button type="button" className="btn sm" data-testid="rt-span-cause" title="이 구간의 bar 만으로 원인 분석 (⑤ — 분석 조건을 넘겨줌)"
-            onClick={() => { const s = spanUids(span), rs = [...new Set(bars.filter((b) => s.includes(b.uid)).map((b) => d!.rolls[b.r].roll))]; setRtCond({ only: s, drop: [] }); setSpan(null);
+            onClick={() => { const s = spanUids(span), rs = [...new Set(bars.filter((b) => s.includes(b.uid)).map((b) => d!.rolls[b.r].roll))]; setRtCond({ only: s, drop: [] }); letGo();
               nav(`/cause?eq=${encodeURIComponent(eq)}&rolls=${encodeURIComponent(rs.join(','))}`); }}>이 구간의 원인 분석</button>
-          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setSpan(null)}>해제</button></span>)}
+          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => letGo()}>해제</button></span>)}
         {condText(cond, lab, outliers.size) && <span className="chip accent row" style={{ gap: 4 }} data-testid="rt-cond">분석 조건: {condText(cond, lab, outliers.size)}
           <button type="button" className="btn sm" data-testid="rt-cond-reset" onClick={() => setRtCond({ out: 'in', only: null, drop: [] })}>모든 bar 로</button></span>}
       </div>
@@ -201,7 +204,7 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
   const vd = useContext(VDom), manual = vd.dom[testid] ?? null;
   const domRef = useRef<{ lo: number; hi: number }>({ lo: 0, hi: 1 }); // (this row's value axis as drawn — Shift + wheel zooms it about the mouse)
   const { ref: navRef } = useAxisNav(axis, 'rolltrend', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + AXIS_L,
-    { onPick: (u) => onPick?.(u), onOpen: (u) => nav(barHref(u)), onSpan },
+    { onPick: (u) => onPick?.(u), onOpen: (u) => nav(barHref(u)), onSpan, span: () => vd.span?.() ?? null },
     { onContext: (u, x, y) => { const b = axis.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]; return b ? vd.menu?.(b.uid, x, y) ?? false : false; },
       hasSelection: () => vd.hasSel?.() ?? false, onClear: () => vd.clearSel?.(),
       ...(kind === 'rho' ? {} : {

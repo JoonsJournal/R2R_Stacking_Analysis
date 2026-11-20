@@ -12,7 +12,7 @@
 // Each message carries this window's id and a sequence number: a window never takes back its own, a late one never
 // overwrites a newer one (2.1). 🔗 off = this window gives and takes nothing; 📌 = its zoom and rolls stay (2.4).
 // A BroadcastChannel: this browser only, no server.
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { currentDataset } from '../api';
 import { useUI } from '../store';
 
@@ -121,7 +121,7 @@ export function choose(c: { roll?: string | null; uid?: string | null; layer?: n
     roll: c.roll !== undefined ? c.roll : selection.roll,
     uid: c.uid !== undefined ? c.uid : selection.uid,
     layer: c.layer !== undefined ? c.layer : same ? selection.layer : null,
-    span: c.span !== undefined ? c.span : same ? selection.span : null,
+    span: c.span !== undefined ? c.span : same || keepSpan ? selection.span : null,
     from: WIN_ID, at, n: ++selN,
     ds, eq, product,
     // (another equipment · model: its own rolls — the old set was of the other one)
@@ -130,6 +130,19 @@ export function choose(c: { roll?: string | null; uid?: string | null; layer?: n
   };
   setSel(s);
   if (ch && linked) ch.postMessage({ t: 'sel', from: WIN_ID, seq: ++seq, s });
+}
+/** RC8 묶음 B (U-7): the next choice of another bar keeps the span (a click inside the span of a bar chart). */
+let keepSpan = false;
+export function keepSpanNext(): void { keepSpan = true; queueMicrotask(() => { keepSpan = false; }); }
+/** RC8 묶음 B (U-7): a bar chart's own span (first · last bar) kept the same as the one selection's — set or let go in any
+ *  view or window; the returned function lets it go here and everywhere (Esc · a right click outside it). */
+export function useSpanFollow(span: [string, string] | null, setSpan: (s: [string, string] | null) => void): () => void {
+  useEffect(() => subscribeSelection(() => {
+    const bars = selection.span?.bars ?? null;
+    if (!bars) { if (span) setSpan(null); return; }
+    if (!span || span[0] !== bars[0] || span[1] !== bars[1]) setSpan(bars);
+  }), [span?.[0], span?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  return () => { setSpan(null); if (selection.span) choose({ span: null }); };
 }
 /** Let go of the selection here and everywhere (Esc · [해제]). */
 export function clearSelection(): void { choose({ roll: selection.roll, uid: null, layer: null, span: null }); }

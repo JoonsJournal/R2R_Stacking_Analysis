@@ -24,7 +24,7 @@ import { barHref } from '../../lib/format';
 import { keyName } from '../../lib/interaction';
 import { useAppNav } from '../../lib/nav';
 import { useSessionState } from '../../lib/viewState';
-import { choose, setPointer, usePointer } from '../../lib/link';
+import { choose, setPointer, usePointer, useSpanFollow } from '../../lib/link';
 import { openMenu } from '../../lib/contextMenu';
 import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { dropBars, setRtCond } from '../../lib/rollTrend';
@@ -52,11 +52,12 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
   const [vdom, setVdom] = useState<Record<string, [number, number]>>({});
   const axisTool = useUI((st) => st.axisTool);
   const [span, setSpan] = useState<[string, string] | null>(null);
+  const letGo = useSpanFollow(span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere)
   const nav = useAppNav();
   const menuRef = useRef<{ menu: (uid: string, x: number, y: number) => boolean } | null>(null);
   const vdomCtx = useMemo(() => ({ dom: vdom, set: (k: string, v: [number, number] | null) => setVdom((m) => { const n = { ...m }; if (v) n[k] = v; else delete n[k]; return n; }), span,
     onSpan: (a: string, b: string) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); },
-    menu: (uid: string, x: number, y: number) => menuRef.current?.menu(uid, x, y) ?? false, hasSel: () => !!span, clearSel: () => setSpan(null) }), [vdom, span]);
+    menu: (uid: string, x: number, y: number) => menuRef.current?.menu(uid, x, y) ?? false, hasSel: () => !!span, clearSel: () => letGo() }), [vdom, span]); // eslint-disable-line react-hooks/exhaustive-deps -- (letGo: a new function each render, the same act)
   const [balloon, setBalloon] = useState<number | null>(null);
   const [play, setPlay] = useState<number | null>(null);
   const [map] = useAsync(() => (pair ? api.datumMap(eq, { product, rolls, a: pair[0], b: pair[1] }) : Promise.resolve(null)), [eq, product, rolls.join(','), pair?.[0], pair?.[1]]);
@@ -85,9 +86,9 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
   menuRef.current = { menu: (uid, x, y) => {  // RC7 3-4 (lib/chartMenus): in the span its menu, outside it let go, nothing chosen the bar's
     if (span) {
       const sp = spanUids(span);
-      if (!sp.includes(uid)) { setSpan(null); return true; }
-      openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => setSpan(null),
-        only: () => { setRtCond({ only: sp, drop: [] }); setSpan(null); }, drop: () => { dropBars(sp); setSpan(null); } }, x, y, 'datum'));
+      if (!sp.includes(uid)) { letGo(); return true; }
+      openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => letGo(),
+        only: () => { setRtCond({ only: sp, drop: [] }); letGo(); }, drop: () => { dropBars(sp); letGo(); } }, x, y, 'datum'));
       return true;
     }
     openMenu(barPointMenu({ label: lab(uid), open: () => nav(barHref(uid)), fit: () => setVdom({}), full: () => useUI.getState().set({ rollZoom: null }) }, x, y, 'datum'));
@@ -111,7 +112,7 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
         {span && (<span className="row" style={{ gap: 6 }} data-testid="datum-span">선택: <b>{lab(spanUids(span)[0] ?? span[0])} ~ {lab(spanUids(span).slice(-1)[0] ?? span[1])}</b> ({spanUids(span).length}개)
           <button type="button" className="btn sm" data-testid="datum-span-bar" onClick={() => nav(barHref(spanUids(span)[0] ?? span[0]))}>Bar 보기에서 열기</button>
           <button type="button" className="btn sm" data-testid="datum-span-zoom" onClick={() => zoomTo(spanUids(span))}>이 구간 확대</button>
-          <button type="button" className="btn sm" aria-label="선택 해제" data-testid="datum-span-clear" onClick={() => setSpan(null)}>해제</button></span>)}
+          <button type="button" className="btn sm" aria-label="선택 해제" data-testid="datum-span-clear" onClick={() => letGo()}>해제</button></span>)}
         {balloon != null && d.bars[balloon] && (<span className="row" style={{ gap: 6 }} data-testid="datum-balloon">
           선택: <b>{d.bars[balloon].label}</b>
           <button type="button" className="btn sm" data-testid="datum-to-fp" onClick={() => onToFp?.(d.bars[balloon].uid)}>FP 차트에서 1~20층 보기</button>
@@ -178,7 +179,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   const vd = useContext(VDom), manual = vd.dom[testid] ?? null;
   const domRef = useRef<{ lo: number; hi: number }>({ lo: 0, hi: 1 }); // (this row's value axis as drawn — Shift + wheel zooms it about the mouse)
   const { ref: navRef } = useAxisNav(axis, 'datum', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + AXIS_L, {
-    onPick: (u) => { const i = bars.findIndex((b) => b.uid === u); if (i >= 0) onPick(i, false); }, onOpen: (u) => nav(barHref(u)), onSpan: (a, b) => vd.onSpan?.(a, b) }, {
+    onPick: (u) => { const i = bars.findIndex((b) => b.uid === u); if (i >= 0) onPick(i, false); }, onOpen: (u) => nav(barHref(u)), onSpan: (a, b) => vd.onSpan?.(a, b), span: vd.span ?? null }, {
     onContext: (u, x, y) => { const b = axis.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]; return b ? vd.menu?.(b.uid, x, y) ?? false : false; },
     hasSelection: () => vd.hasSel?.() ?? false, onClear: () => vd.clearSel?.(),
     valueAt: (_x, y) => { const r = svgEl.current?.getBoundingClientRect(), { lo, hi } = domRef.current; return r ? lo + ((ROW_H - 6 - (y - r.top)) / (ROW_H - 12)) * (hi - lo) : (lo + hi) / 2; },

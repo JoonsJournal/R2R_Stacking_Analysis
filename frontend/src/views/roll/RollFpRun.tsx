@@ -280,7 +280,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       const A = (s.span.bars && find(s.span.bars[0])) || b, B = (s.span.bars && find(s.span.bars[1])) || b;
       const e = s.span.layers && A === B ? s.span.layers : s.span.ends && A !== B ? s.span.ends : null; // (RC7 B30: the span's own end layers)
       setSel(e ? { a: colOf(A, e[0]), b: colOf(B, e[1]) + 1, la: e[0], lb: e[1] } : { a: Math.min(A.i0, B.i0), b: Math.max(A.i1, B.i1) });
-      setPoint(null);
+      // (RC8 묶음 B · U-7: a point inside the span comes with it — the span stays while the point moves in it)
+      setPoint((p) => (s.layer != null ? { col: colOf(b, s.layer), cam: p?.cam ?? dd.series[0]?.cam ?? '', layer: s.layer, bar: dd.bars.indexOf(b) } : null));
       return;
     }
     setSel(null);
@@ -437,11 +438,14 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     return b?.l1 != null && ci.layer + 1 > b.l1 ? ci.layer - 1 : ci.layer + 1;
   };
   const choose = (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => {  // a click: that point chosen, its bar outlined in the matrix
+    // RC8 묶음 B (U-7 · RC8_REVIEW 4.1): while a span is chosen the point lives inside it — a click outside chooses nothing
+    // (nor draws a mark), a click inside moves the point and the span stays
+    if (sel && (col < sel.a || col >= sel.b)) return;
     // (exact: a thinned dot clicked — the bar · layer of that min / max, RC7 B18)
     const ci0 = colInfo(col), ci = ci0 && exact ? { ...ci0, bar: exact.bar, layer: exact.layer } : ci0;
     const u = ci ? d?.bars[ci.bar]?.uid : undefined, L = ci ? (exact ? exact.layer : layerOf(ci, lane)) : null;
     setPoint({ col, cam, ...(ci && L !== ci.layer ? { layer: L! } : {}), ...(ci ? { bar: ci.bar } : {}) });
-    if (u && ci) pick({ uid: u, layer: L, span: null }); // (RC7 2-1: the one selection — every view and window follows)
+    if (u && ci) pick({ uid: u, layer: L, span: sel ? spanOf(sel) : null }); // (RC7 2-1: the one selection — every view and window follows)
     if (u && ci) announcePoint(u, L!); // (RC6 5-4: an animation not playing goes there)
     if (u) onBar?.(u);
     if (u && ci && detached) followInMain({ uid: u, layer: L, range: null }); // RC6 7: ④ (if open) follows
@@ -526,10 +530,27 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const pointInfo = point ? colInfo(point.col) : null;
   const pointBar = point?.bar != null ? d.bars[point.bar] ?? null : pointInfo ? d.bars[pointInfo.bar] : null;
   // RC6 7: a span chosen in the separate window → ④ shows its first bar with that bar's part as the range
+  // the span as the one selection carries it (bars · end layers — RC7 B30)
+  const spanOf = (v: Sel): SelSpan | null => {
+    const ba = barOf(v.a), bb = barOf(Math.max(v.a, v.b - 1)), [la, lb] = ends(v), e: [number, number] | null = la != null && lb != null ? [la, lb] : null;
+    return d.bars[ba] && d.bars[bb] ? { bars: [d.bars[ba].uid, d.bars[bb].uid], layers: ba === bb ? e : null, ends: ba !== bb ? e : null } : null;
+  };
+  // RC8 묶음 B (U-7): the span let go here is let go everywhere (the other windows, ④, the animation); the point stays
+  const clearSpan = () => {
+    if (!sel) return;
+    setSel(null);
+    announceSpan(null);
+    const pb = point ? (point.bar != null ? d.bars[point.bar] : d.bars[colInfo(point.col)?.bar ?? -1]) : null;
+    pick(pb ? { uid: pb.uid, layer: point!.layer ?? colInfo(point!.col)?.layer ?? null, span: null } : null);
+  };
   const followSpan = (v: Sel) => {
     announceSpan(animSpan(v)); // (RC6 5-4: an animation not playing takes the span)
-    { const ba = barOf(v.a), bb = barOf(Math.max(v.a, v.b - 1)), [la, lb] = ends(v), e: [number, number] | null = la != null && lb != null ? [la, lb] : null;
-      if (d.bars[ba] && d.bars[bb]) pick({ uid: d.bars[ba].uid, layer: null, span: { bars: [d.bars[ba].uid, d.bars[bb].uid], layers: ba === bb ? e : null, ends: ba !== bb ? e : null } }); }
+    { const ba = barOf(v.a), sp = spanOf(v);
+      // (U-7: a point inside the new span stays, one outside goes)
+      const keep = point && point.col >= v.a && point.col < v.b ? point : null;
+      if (!keep) setPoint(null);
+      const kb = keep ? (keep.bar != null ? d.bars[keep.bar] : d.bars[colInfo(keep.col)?.bar ?? -1]) : null;
+      if (sp && d.bars[ba]) pick(kb ? { uid: kb.uid, layer: keep!.layer ?? colInfo(keep!.col)?.layer ?? null, span: sp } : { uid: d.bars[ba].uid, layer: null, span: sp }); }
     if (!detached) return;
     const ba = barOf(v.a), bb = barOf(Math.max(v.a, v.b - 1)), b = d.bars[ba];
     if (!b) return;
@@ -605,7 +626,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       { key: 'rt_cause', group: 'analyse', label: Lko('menu_rt_cause'), run: () => { setRtCond({ only: bis.map((i) => d.bars[i].uid), drop: [] }); setSel(null); toCause(); } }, // (INTERACTION 3.2 — prerelease RF1)
       { key: 'copy', group: 'export', label: `${Lko('menu_copy')} (이 구간)`, shortcut: `${keyName()}+C`, run: () => { void copyCols(a, b); } },
       { key: 'xlsx', group: 'export', label: Lko('menu_xlsx_span'), run: () => xlsxCols(a, b) },
-      { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: () => setSel(null) },
+      { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: () => clearSpan() },
     ] });
   };
   const rowMenu = (c: FpRunSeries, zone: 'value' | 'name', x: number, y: number) => {
@@ -640,7 +661,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (zone !== 'plot') { rowMenu(c, zone, x, y); return; }
     const k = snap(col);
     if (sel && k >= sel.a && k < sel.b) { spanMenu(sel.a, sel.b, x, y); return; }
-    if (sel) { setSel(null); return; }
+    if (sel) { clearSpan(); return; }
     choose(k, c.cam); pointMenu(k, c.cam, x, y);
   };
   const onMenuKey = (rect: DOMRect) => {  // the menu key · Shift + F10: the selection's menu at the chart
@@ -669,7 +690,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => choose(snap(col, lane), cam, exact, lane), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
-    onClear: () => { setSel(null); setPoint(null); if (getSelection().uid) pick(null); }, fit, onContext, onMenuKey, onCopy };
+    onClear: () => { if (sel) { clearSpan(); return; } setPoint(null); if (getSelection().uid) pick(null); }, fit, onContext, onMenuKey, onCopy }; // (Esc: the span first, then the point — U-7)
   return (
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
       data-tool={tool} data-sel={sel ? `${sel.a}-${sel.b}` : ''}>
