@@ -300,3 +300,31 @@ test('T-3c · B30: a span on a thinned chart — its ends are layers of the pari
     }
   }
 });
+
+test('무작위 1201 · B31: the animation holding a span — a layer chosen before the span (same bar) or in another bar is where it goes, nothing sent back', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const pointOf = async (p: import('@playwright/test').Page) => (/(Bar\d+)[^\d]*(\d+)층/.exec(await p.getByTestId('fprun-point').innerText().catch(() => '')) ?? []).slice(1).join(':');
+  const animOf = async (p: import('@playwright/test').Page) => (/^(\S+) · (\d+)층/.exec((await p.getByTestId('anim-pos').textContent()) ?? '') ?? []).slice(1).join(':');
+  await page.addInitScript(() => { try { localStorage.setItem('r2r.roll.tab', 'fprun'); } catch { /* none */ } });
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('fprun-anim')).toBeVisible({ timeout: 30000 });
+  const [aw] = await Promise.all([context.waitForEvent('page'), page.getByTestId('fprun-anim').click()]);
+  await expect(aw.getByTestId('anim')).toHaveAttribute('data-state', 'stopped', { timeout: 30000 });
+  await page.bringToFront();
+  const cv = page.locator('[data-testid="fprun-marks"]').first();
+  await cv.scrollIntoViewIfNeeded();
+  const b = (await cv.boundingBox())!;
+  for (const f of [0.40, 0.1]) {  // (a layer of the same bar before the span; a bar outside it)
+    await page.mouse.move(b.x + b.width * 0.43, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width * 0.47, b.y + b.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(aw.getByTestId('anim-span')).toBeVisible({ timeout: 5000 });
+    await page.mouse.click(b.x + b.width * f, b.y + b.height / 2);
+    const want = await pointOf(page);
+    expect(want).not.toBe('');
+    await expect.poll(() => animOf(aw), { timeout: 5000 }).toBe(want); // (before: the span's first layer)
+    await page.waitForTimeout(800);
+    expect(await pointOf(page)).toBe(want); // (before: the roll's first layer came back as the choice)
+  }
+});

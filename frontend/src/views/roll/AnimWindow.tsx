@@ -215,12 +215,15 @@ export default function AnimWindow() {
     let bi = d.bars.findIndex((b) => b.uid === uid);
     if (bi < 0) bi = d.bars.findIndex((b) => b.uid.replace(/\|S\d+$/, '') === base);
     if (bi < 0 || !seq.barOf.includes(bi)) {  // (outside the span being played: the whole rolls again, then there — RC7 2-2)
-      if (bi >= 0 && span) { pending.current = { uid, layer }; setSpan(null); }
+      if (bi >= 0 && span) leaveSpan(uid, layer);
       return;
     }
     let best = -1, bd = Infinity;
     for (let s = 0; s < seq.n; s++) if (seq.bar[s] === bi) { const dd = layer == null ? (seq.k[s] === 0 ? 0 : 1) : Math.abs(d.bars[bi].layer[seq.k[s]] - layer); if (dd < bd) { bd = dd; best = s; } }
     if (best < 0) return;
+    // RC7 묶음 7 B31 (무작위 1201): a layer of the span's first · last bar but before · after the span — outside it too (it
+    // stayed at the span's end); ±1: a layer the parity hides is still the place
+    if (span && layer != null && bd > 1) { leaveSpan(uid, layer); return; }
     const to = unit === 'bar' ? 2 * Math.max(0, seq.barOf.indexOf(bi)) : best, c = clk.current;
     const i = Math.round(best);
     c.selKey = `${d.bars[seq.bar[i]].uid}|${d.bars[seq.bar[i]].layer[seq.k[i]]}`; // (not sent back as this window's own choice)
@@ -229,6 +232,12 @@ export default function AnimWindow() {
     setState('paused');
   }
   const pending = useRef<{ uid: string; layer: number | null } | null>(null);
+  // the whole rolls again, then there; not playing it waits stopped (B31: paused, its first frame on the whole rolls sent the
+  // roll's first layer as the selection — and that came back as the place to go)
+  function leaveSpan(uid: string, layer: number | null) {
+    pending.current = { uid, layer }; setSpan(null);
+    if (!clk.current.playing) setState('stopped');
+  }
   useEffect(() => { const p = pending.current; if (p && seq && !span) { pending.current = null; goTo(p.uid, p.layer); } }, [seq, span]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {  // (a selection made before this window had its layers: there once they are — RC7 2-1)
     const sel = getSelection();
