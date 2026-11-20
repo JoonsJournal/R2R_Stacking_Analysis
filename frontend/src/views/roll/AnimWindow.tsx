@@ -149,7 +149,7 @@ export default function AnimWindow() {
     if (!c.playing && state === 'paused' && key !== c.selKey) {  // (RC8 5장 · U-7: a place inside the span being played keeps the span everywhere — it said span: null and let it go)
       c.selKey = key;
       const sb = getSelection().span?.bars, same = !!span && !!sb && sb[0] === span.from[0] && sb[1] === span.to[0];
-      if (!span || same) {  // (a span changing — this window's and the selection's differ for a moment: say nothing, never a place outside it)
+      if ((!span && !sb) || same) {  // (a span changing — this window's and the selection's differ for a moment, either way: say nothing — never a place outside it, never "no span" over a new one)
         if (same) keepSpanNext();
         linkChoose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], ...(same ? {} : { span: null }) }); mineN.current = getSelection().n;
       } }
