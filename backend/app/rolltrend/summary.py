@@ -74,6 +74,7 @@ def make_more(max_new: int = 20) -> dict:
     bad = _failed()
     todo = [r for r in rolls if heavy.key(*r) not in bad and not _made(*r)]
     made = failed = 0
+    s = settings()
     for r in todo[:max_new]:
         try:
             heavy.features(*r, must_keep=True)
@@ -81,6 +82,11 @@ def make_more(max_new: int = 20) -> dict:
         except Exception as e:  # noqa: BLE001 — one roll's failure must not stop the rest
             bad[heavy.key(*r)] = _kind(e)
             failed += 1
+        else:
+            try:
+                _row(*r, s)  # (RC8 R6-1: its summary row too)
+            except Exception:  # noqa: BLE001 — a row is made again by the rows job
+                pass
     if failed:
         _keep_failed(bad)
     return {"made": made, "failed": failed, "left": len(todo) - made - failed}
@@ -90,6 +96,7 @@ def make_more_job(job, n: int) -> dict:
     """RC8 묶음 C · D (회사 A2 · A3): [더 계산] as one server job — the list of rolls left is made once (it was made again
     for every roll: two keys and a file check for each of the 874 rolls, a file system's cost on every request), then roll
     by roll with a cancel check between (a cancel lands within one roll's time). Failures are kept as make_more's."""
+    s = settings()
     job.enter("list", 1)
     rolls = _rolls()
     bad = _failed()
@@ -107,6 +114,11 @@ def make_more_job(job, n: int) -> dict:
             except Exception as e:  # noqa: BLE001 — one roll's failure must not stop the rest
                 bad[heavy.key(*r)] = _kind(e)
                 failed += 1
+            else:
+                try:
+                    _row(*r, s)  # (RC8 R6-1: its summary row too — the summary then has nothing to make)
+                except Exception:  # noqa: BLE001 — a row is made again by the rows job
+                    pass
             job.result = {"made": made, "failed": failed}
             job.step(i + 1, r[2])
     finally:
@@ -116,15 +128,28 @@ def make_more_job(job, n: int) -> dict:
     return {"made": made, "failed": failed}
 
 
-def _row(eq: str, prod: str, roll: str, s: dict) -> dict:
-    """One made roll's part of the summary (kept beside its heavy features, so a summary over 1000 rolls only adds)."""
+def _row_path(eq: str, prod: str, roll: str, s: dict):
     d = heavy._dir()
-    p = d / f"{heavy.key(eq, prod, roll)}.row{ROW_VERSION}.{digest(s)}.json" if d is not None else None  # (a row depends on every threshold)
+    return d / f"{heavy.key(eq, prod, roll)}.row{ROW_VERSION}.{digest(s)}.json" if d is not None else None  # (a row depends on every threshold)
+
+
+def _kept_row(eq: str, prod: str, roll: str, s: dict) -> dict | None:
+    """The roll's summary row when kept for these thresholds (RC8 R6-1: the summary only reads)."""
+    p = _row_path(eq, prod, roll, s)
     if p is not None and p.exists():
         try:
             return json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
+    return None
+
+
+def _row(eq: str, prod: str, roll: str, s: dict) -> dict:
+    """One made roll's part of the summary (kept beside its heavy features, so a summary over 1000 rolls only adds)."""
+    p = _row_path(eq, prod, roll, s)
+    kept = _kept_row(eq, prod, roll, s)
+    if kept is not None:
+        return kept
     f = heavy.features(eq, prod, roll)
     bars = [b for b in f["bars"] if "f" in b and not b.get("skip")]
     a = cases.analyse(f, s)
@@ -162,11 +187,38 @@ def _row(eq: str, prod: str, roll: str, s: dict) -> dict:
     return row
 
 
+def rows_missing(s: dict | None = None) -> list[tuple[str, str, str]]:
+    """The made rolls whose summary row is not kept for these thresholds (a new version, a changed threshold)."""
+    s = s or settings()
+    return [r for r in _rolls() if _made(*r) and _kept_row(*r, s) is None]
+
+
+def make_rows_job(job) -> dict:
+    """RC8 R6-1: the summary rows as a server job — "요약 줄 만들기 n / N", a cancel between rows (0.14 s a row at home;
+    874 rows after an update or a changed threshold took minutes inside one request)."""
+    s = settings()
+    job.enter("list", 1)
+    todo = rows_missing(s)
+    job.step(1)
+    job.enter("rows", len(todo))
+    made = 0
+    for i, r in enumerate(todo):
+        job.check()
+        _row(*r, s)
+        made += 1
+        job.result = {"made": made, "failed": 0}
+        job.step(i + 1, r[2])
+    return {"made": made}
+
+
 def summary() -> dict:
     s = settings()
     rolls = _rolls()
     bad = _failed()
-    done = [r for r in rolls if _made(*r)]
+    # RC8 R6-1: only the rows kept — the missing ones are said and made by a job (never minutes inside this request)
+    made_all = [r for r in rolls if _made(*r)]
+    done = [r for r in made_all if _kept_row(*r, s) is not None]
+    missing = len(made_all) - len(done)
     failed = Counter(bad[k] for k in (heavy.key(*r) for r in rolls) if k in bad)
     n_bars = few = 0
     grow, jit, tbar, lvl, mgs = [], [], [], Counter(), []
@@ -175,7 +227,7 @@ def summary() -> dict:
     periods, cam_eq = [], set()
     analysed = 0
     for eq, prod, roll in done:
-        row = _row(eq, prod, roll, s)
+        row = _kept_row(eq, prod, roll, s)
         n_bars += row["n_bars"]
         if not row["enough"]:
             few += 1
@@ -205,7 +257,7 @@ def summary() -> dict:
     jm = round(float(np.nanmedian(jit)), 2) if jit else None
     pct = lambda c, n: {k: round(v / n, 3) for k, v in c.most_common()} if n else {}  # noqa: E731
     out = {
-        "rolls": {"all": len(rolls), "made": len(done), "analysed": analysed, "bars": n_bars, "too_few": few,
+        "rolls": {"all": len(rolls), "made": len(made_all), "analysed": analysed, "bars": n_bars, "too_few": few, "rows_missing": missing,
                   "failed": sum(failed.values()), "failed_kinds": dict(failed.most_common())},
         "growth_um": {"p50": q(grow, 50), "p90": q(grow, 90), "p99": q(grow, 99)},
         "jitter_um": jm,

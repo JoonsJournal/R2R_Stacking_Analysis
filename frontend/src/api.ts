@@ -528,7 +528,7 @@ export type Diagnosis = {
 };
 
 export interface RolltrendSummary {
-  rolls: { all: number; made: number; analysed: number; bars: number; too_few: number; failed: number; failed_kinds: Record<string, number> };
+  rolls: { all: number; made: number; analysed: number; bars: number; too_few: number; failed: number; failed_kinds: Record<string, number>; rows_missing?: number };
   growth_um: { p50: number | null; p90: number | null; p99: number | null }; jitter_um: number | null; trend_bar_share: number | null;
   effect_levels?: Record<EffectLevel, number> | null; margin_used_um_p50?: number | null; no_margin_bar_share?: number | null; // (RC8 U-18)
   reset: Record<string, number>; wording: Record<string, number>; cases_top: [string, number][]; outlier_bar_share: Record<string, number>;
@@ -924,6 +924,7 @@ export const api = {
    *  takes more than two minutes counts as a time-out. */
   /** RC8 묶음 C: [더 계산] as one server job; the jobs running now; a job's state; its cancel. */
   jobMore: (n: number) => send<JobSnap>('POST', withDataset(`/jobs/more${q({ n })}`)),
+  jobRows: () => send<JobSnap>('POST', withDataset('/jobs/rows')), // (RC8 R6-1: the tuning summary's missing rows)
   jobsRunning: (kind: string) => get0<JobSnap[]>(withDataset(`/jobs${q({ kind })}`)),
   jobStatus: (id: string) => get0<JobSnap>(withDataset(`/jobs/${id}`)),
   jobCancel: (id: string) => send<JobSnap>('POST', withDataset(`/jobs/${id}/cancel`)),

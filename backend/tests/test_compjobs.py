@@ -104,3 +104,20 @@ def test_more_again_after_one_finished_makes_more(client_fx):
     b = c.post(f"/jobs/more?n=1&dataset={ds}").json()
     assert a["status"] == "done" and b["job_id"] != a["job_id"]
     _until(c, b["job_id"], ds)
+
+
+def test_the_summary_only_reads_rows_and_a_job_makes_the_missing(client_fx):
+    """RC8 R6-1: the summary reads the kept rows only and says how many are missing; /jobs/rows makes them (n of total)."""
+    c, ds = client_fx
+    _until(c, c.post(f"/jobs/more?n=3&dataset={ds}").json()["job_id"], ds)
+    from app.rolltrend import summary
+    from app.store import store
+    store.select(store.get(ds))
+    for p in list(summary.heavy._dir().glob("*.row*.json")):  # (as after an update: no row kept)
+        p.unlink()
+    s = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
+    assert s["rolls"]["rows_missing"] == s["rolls"]["made"] > 0 and s["rolls"]["analysed"] == 0
+    done = _until(c, c.post(f"/jobs/rows?dataset={ds}").json()["job_id"], ds)
+    assert done["status"] == "done" and done["stages"][1]["key"] == "rows"
+    s2 = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
+    assert s2["rolls"]["rows_missing"] == 0 and s2["rolls"]["analysed"] + s2["rolls"]["too_few"] == s2["rolls"]["made"]

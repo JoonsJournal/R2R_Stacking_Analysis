@@ -12,9 +12,9 @@ const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round
 const shares = (m: Record<string, number>) => Object.entries(m).map(([k, v]) => `${k} ${pct(v)}`).join(' · ') || '—';
 const KIND: Record<string, string> = { global: '전체', edge: '변', corner: '모서리', pair: '둘의 합', mixed: '섞임', none: '경향 없음' };
 const OUT: Record<string, string> = { start: '시작값', slope: '기울기', shape: '모양', jitter: '흔들림' };
-interface Run { n: number; i: number; made: number; failed: number; t0: number; cancelling: boolean; eta?: number | null; id?: string | null }
-const runOf = (s: JobSnap, cancelling = false): Run => ({ n: s.stage === 'rolls' ? s.total ?? 0 : 0, i: s.stage === 'rolls' ? s.n ?? 0 : 0,
-  made: s.result?.made ?? 0, failed: s.result?.failed ?? 0, t0: Date.now() - (s.elapsed_s ?? 0) * 1000, cancelling, eta: s.eta_s, id: s.job_id });
+interface Run { n: number; i: number; made: number; failed: number; t0: number; cancelling: boolean; eta?: number | null; id?: string | null; kind: string }
+const runOf = (s: JobSnap, cancelling = false): Run => ({ n: s.stage === 'rolls' || s.stage === 'rows' ? s.total ?? 0 : 0, i: s.stage === 'rolls' || s.stage === 'rows' ? s.n ?? 0 : 0,
+  made: s.result?.made ?? 0, failed: s.result?.failed ?? 0, t0: Date.now() - (s.elapsed_s ?? 0) * 1000, cancelling, eta: s.eta_s, id: s.job_id, kind: s.kind });
 
 /** 1-1: after 1 s the step, after 3 s a bar with the time left (from the rolls done so far). */
 function RunLine({ r, onCancel }: { r: Run; onCancel: () => void }) {
@@ -22,7 +22,7 @@ function RunLine({ r, onCancel }: { r: Run; onCancel: () => void }) {
   const left = r.eta != null ? Math.round(r.eta) : r.i ? Math.round((s / r.i) * (r.n - r.i)) : null;
   return (
     <span className="row small" style={{ gap: 6 }} role="status" data-testid="rolltrend-progress">
-      {s >= 1 && <span>롤 {Math.min(r.i + 1, r.n)} / {r.n} 계산 중{r.failed ? ` · 못 한 롤 ${r.failed}` : ''}</span>}
+      {s >= 1 && <span>{r.kind === 'rows' ? '요약 줄' : '롤'} {Math.min(r.i + 1, r.n)} / {r.n} {r.kind === 'rows' ? '만드는 중' : '계산 중'}{r.failed ? ` · 못 한 롤 ${r.failed}` : ''}</span>}
       {s >= 3 && <><div className="progress" style={{ width: 120, display: 'inline-block' }}><div style={{ width: `${(100 * r.i) / r.n}%` }} /></div>
         <span className="muted">{Math.floor(s)}초{left != null ? ` · 남은 약 ${left}초` : ''}</span></>}
       <button type="button" className="btn sm" data-testid="rolltrend-cancel" disabled={r.cancelling} onClick={onCancel}>{r.cancelling ? '취소 중…' : '취소'}</button>
@@ -41,6 +41,10 @@ export function RolltrendSummary() {
   const [d, err] = useAsync(() => api.rolltrendSummary(), [nonce]);
   const ended = (s: JobSnap) => {
     const made = s.result?.made ?? 0, failed = s.result?.failed ?? 0;
+    if (s.kind === 'rows') {  // (RC8 R6-1: the summary's rows — said only when stopped)
+      setMsg(s.status === 'done' ? null : { text: s.status === 'cancelled' ? `요약 줄 만들기를 취소함 — ${made}줄 만듦` : `요약 줄을 만들지 못함: ${s.error ?? ''}`, bad: s.status === 'failed' });
+      setRun(null); forgetCached('/ops/rolltrend-summary'); setNonce((x) => x + 1); return;
+    }
     setMsg(s.status === 'cancelled' ? { text: `취소함 — ${made}개 계산함 (서버에서 멈춤)`, bad: false }
       : s.status === 'failed' ? { text: `멈춤: ${s.error ?? ''} — ${made}개 계산함. 다시 누르면 남은 롤부터 이어서 합니다`, bad: true }
         : { text: `${made}개 계산함${failed ? ` · 계산 못 한 롤 ${failed}개(다시 시도하지 않음)` : ''}`, bad: false });
@@ -66,15 +70,23 @@ export function RolltrendSummary() {
     }
   };
   useEffect(() => {  // 회사 A2: a [더 계산] still running (started here before, or in another window) is shown again
-    void api.jobsRunning('more').then((l) => { if (l[0]) void follow(l[0]); }).catch(() => {});
+    void Promise.all([api.jobsRunning('more'), api.jobsRunning('rows')]).then(([a, b]) => { const j = a[0] ?? b[0]; if (j) void follow(j); }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // RC8 R6-1: rows missing (rc8 just put in · a threshold changed) are made by a server job at once, with its progress —
+  // the summary itself only reads (874 rows took minutes inside one request)
+  const rowsAsked = useRef(false);
+  useEffect(() => {
+    if (!d?.rolls.rows_missing || run || rowsAsked.current) return;
+    rowsAsked.current = true;
+    void api.jobRows().then((s) => follow(s)).catch(() => {});
+  }, [d, run]); // eslint-disable-line react-hooks/exhaustive-deps
   const more = async (n: number) => {
     try { await follow(await api.jobMore(n)); } catch (e) { setMsg({ text: `시작 못 함: ${e instanceof Error ? e.message : String(e)}`, bad: true }); }
   };
   const cancel = () => { if (!run?.id) return; setRun({ ...run, cancelling: true }); void api.jobCancel(run.id).catch(() => {}); };
   const left = d ? d.rolls.all - d.rolls.made - d.rolls.failed : 0;
   const rows: [string, string, string][] = d ? [
-    ['1', '분석한 롤 · bar · "자료 부족" 롤', `${d.rolls.analysed} · ${d.rolls.bars} · ${d.rolls.too_few} (계산한 롤 ${d.rolls.made} / ${d.rolls.all}${d.rolls.failed ? ` · 계산 못 한 롤 ${d.rolls.failed}: ${Object.entries(d.rolls.failed_kinds).map(([k, v]) => `${k} ${v}`).join(' · ')}` : ''})`],
+    ['1', '분석한 롤 · bar · "자료 부족" 롤', `${d.rolls.analysed} · ${d.rolls.bars} · ${d.rolls.too_few} (계산한 롤 ${d.rolls.made} / ${d.rolls.all}${d.rolls.rows_missing ? ` · 요약 줄이 아직 없는 롤 ${d.rolls.rows_missing} — 만드는 중` : ''}${d.rolls.failed ? ` · 계산 못 한 롤 ${d.rolls.failed}: ${Object.entries(d.rolls.failed_kinds).map(([k, v]) => `${k} ${v}`).join(' · ')}` : ''})`],
     ['2', '자라는 양 (우세 모드) 중앙값 · 90 % · 99 %', `${d.growth_um.p50 ?? '—'} · ${d.growth_um.p90 ?? '—'} · ${d.growth_um.p99 ?? '—'} µm`],
     ['3', '층별 흔들림의 중앙값', d.jitter_um == null ? '—' : `${d.jitter_um} µm`],
     ['4', '자라는 양이 쓰는 설계 마진: 없음 · 작음 · 큼 · 등급 한 칸 (bar)', d.effect_levels ? (['none', 'small', 'big', 'grade'] as const).map((k) => `${LEVEL_KO[k]} ${pct(d.effect_levels![k])}`).join(' · ') : `"경향 있음" ${pct(d.trend_bar_share)}`],

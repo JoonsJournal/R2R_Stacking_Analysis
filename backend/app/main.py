@@ -1289,6 +1289,16 @@ def job_prepare(what: str, eq: str, rolls: str, product: str | None = None, excl
     return compjobs.start("prepare", key, [("heavy", "롤마다 큰 계산"), ("final", f"{_PREP[what]} 계산")], work, _job_ctx(), [0.9, 0.1]).snapshot()
 
 
+@data.post("/jobs/rows")
+def job_rows():
+    """RC8 R6-1: the tuning summary's rows missing for these thresholds (a new version · a changed threshold) as one job."""
+    from . import compjobs
+    from .rolltrend import summary
+    from .rolltrend.settings import digest
+    key = f"rows|{store.key}|{digest()}"
+    return compjobs.start("rows", key, [("list", "줄이 없는 롤 찾기"), ("rows", "요약 줄 만들기")], summary.make_rows_job, _job_ctx(), [0.02, 0.98]).snapshot()
+
+
 @data.post("/jobs/more")
 def job_more(n: int = 100):
     """[더 계산] as one job (회사 A2 · A3): the rolls left made once, then roll by roll; one at a time per dataset."""
