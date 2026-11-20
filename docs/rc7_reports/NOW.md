@@ -1,7 +1,8 @@
-# NOW — 토 11/21 01:05 · rc8 묶음 C · D 끝, E 시작
+# NOW — 토 11/21 01:58 · rc8 묶음 A ~ F 끝, 전체 검사(C + D + E) e2e 중
 
-- 묶음 A · B · C · D 구현 · Chrome 점검 끝. `STAGE_8A ~ 8D.md`, 줄마다 `RC8_SCENARIOS.md`.
-- 전체 검사(A + B) 끝: e2e 셋 실패 → 고침(b202f97). 묶음 C · D 를 담은 전체 검사는 E 와 함께 한 번(세마포어를 아낌).
-- 디스크: 여유 12 GB 로 떨어져 내가 만든 시드 1판 데이터셋(f4266f1821, 1.8 GB)과 c874 행 캐시(564 MB)를 지움 → 15 GB.
-- 다음: 묶음 E(크기 기준을 설계 마진으로, U-12 ~ U-19). 고치기 전 확인 셋: ① 엔진의 짝 = Y 적층은 L↔Y · W↔X, X 적층은 L↔X · W↔Y(barshape/margin.py, bar 의 margin_variant) ② 큰 계산은 그대로, 작은 계산이 층 표(layers)의 l_margin · w_margin 을 읽음 → 874 롤 다시 계산 없음 ③ 롤 안의 bar 마다 마진이 다른지 시드 · 코드로 봄.
-- 일정: 계획보다 ≈ 3 h 앞(D 를 토 23:30 → 실제 토 01:25).
+- 묶음 A · B · C · D · E · F 구현 · Chrome 점검 끝. `STAGE_8A ~ 8F.md`, 줄마다 `RC8_SCENARIOS.md`.
+- 일정: RUN 1장은 "토 낮 A ~ E, 토 밤 ~ 일 낮 F" — 실제로는 토 02:00 에 F 까지 끝(≈ 하루 앞).
+- 전체 검사(C + D + E, 9ea749e) 01:25 ~: pytest · 같은 값 · 성능 · ruff · vitest · lint · build 녹색, e2e 중. 세마포어 시작 9136.
+- 묶음 F 의 커밋 12개는 아직 push 하지 않음 — 전체 검사가 끝나면 F 의 e2e(rc8_rowh · b16 · ways · float · margingrade)를 돌린 뒤 push.
+- 다음: 5장의 테스트(시나리오 → 표적 → 무작위). 회사에서 한 그대로(RC8_REVIEW 1.2 의 2-1 ~ 2-7 · 기타) 먼저, 다섯 화면을 고르게.
+- 디스크 15 GB(묶음 C 에서 내 시드 1판 · 행 캐시를 지움).
