@@ -122,3 +122,48 @@ export function barWithTarget(saved: string | null, t: Target | null, follow = f
   const s = q.toString();
   return `/bar/u/${encodeURIComponent(t.uid)}${s ? `?${s}` : ''}`;
 }
+
+// ---------------------------------------------------------------- the set looked at (RC8 묶음 A, U-8)
+/** What every screen reads and writes (lib/link `lookedAt`): equipment · model · the chosen rolls · bar · layer. */
+export interface Look { eq: string; product: string | null; rolls: string[]; uid: string | null; layer: number | null; value?: string | null }
+const sameEqOf = (uid: string | null, l: Look) => !!uid && uid.split('|')[0] === l.eq && (l.product == null || uid.split('|')[1] === l.product);
+
+/** ③'s address for the menu and the links: its last settings (tab, metric …) on the looked-at equipment · model, rolls
+ *  and bar — the set chosen anywhere (⑤ too), not ③'s own last rolls. */
+export function rollWithLook(saved: string | null, l: Look | null): { to: string | null; notice: FollowNotice | null } {
+  if (!l) return { to: saved, notice: null };
+  const [path, query = ''] = (saved ?? '').split('?', 2);
+  const savedEq = decodeURIComponent(path.replace(/^\/roll\/?/, '')) || null;
+  const q = new URLSearchParams(query);
+  const sameEq = savedEq === l.eq && (l.product == null || q.get('product') == null || q.get('product') === l.product);
+  if (!sameEq) ['only', 'pick', 'from', 'to', 'rolls', 'sel', 'product'].forEach((x) => q.delete(x));
+  if (l.product) q.set('product', l.product);
+  if (l.rolls.length) {
+    q.set('rolls', l.rolls.join(','));
+    const only = (q.get('only') ?? '').split(',').filter(Boolean);
+    if (only.length && !l.rolls.every((r) => only.includes(r))) q.delete('only');
+  }
+  if (l.uid && sameEqOf(l.uid, l)) q.set('sel', l.uid); else q.delete('sel');
+  const to = `/roll/${encodeURIComponent(l.eq)}${q.size ? `?${q.toString()}` : ''}`;
+  return { to, notice: saved && savedEq && !sameEq ? { to: `${l.eq}${l.rolls.length ? ` · 롤 ${l.rolls.length}개` : ''}`, from: savedEq, back: saved } : null };
+}
+
+/** ④'s address: the looked-at bar and layer (its other settings kept); none chosen → its last address. */
+export function barWithLook(saved: string | null, l: Look | null): string | null {
+  if (!l?.uid) return saved;
+  const q = new URLSearchParams((saved ?? '').split('?', 2)[1] ?? '');
+  const savedUid = saved?.startsWith('/bar/u/') ? decodeURIComponent(saved.slice(7).split('?')[0]) : null;
+  if (savedUid !== l.uid) { q.delete('layer'); q.delete('range'); q.delete('fp'); }
+  if (l.layer != null) q.set('layer', String(l.layer));
+  return `/bar/u/${encodeURIComponent(l.uid)}${q.size ? `?${q.toString()}` : ''}`;
+}
+
+/** ⑤'s address: the looked-at equipment and rolls (rc6 #23: kept in the address — reload · back · forward). */
+export function causeWithLook(saved: string | null, l: Look | null): string | null {
+  if (!l) return saved;
+  const q = new URLSearchParams((saved ?? '').split('?', 2)[1] ?? '');
+  if (q.get('eq') !== l.eq) q.delete('exclude');
+  q.set('eq', l.eq);
+  if (l.rolls.length) q.set('rolls', l.rolls.join(',')); else q.delete('rolls');
+  return `/cause?${q.toString()}`;
+}

@@ -5,11 +5,15 @@
 //   보기 (view)       parity · zoom · axis mode — when the person acts; each window redraws from the data it has
 //   맥락 (context)    dataset · equipment · rolls — rarely; only the main window decides (the others ask, mainLink)
 //   선택 (selection)  RC7 2-1: the one chosen roll · bar · layer · span, whichever view or window chose it — every view
-//                     reads this one and writes it on the person's own act only (a view never writes back what it got)
+//                     reads this one and writes it on the person's own act only (a view never writes back what it got).
+//                     RC8 묶음 A (U-8 · U-27): with it "what is looked at" — the dataset, equipment · model, the chosen
+//                     rolls (one set for ② ③ ④ ⑤ and the animation) and the value kind; kept for this browser tab, so the
+//                     menu and back · forward open the same rolls and bar
 // Each message carries this window's id and a sequence number: a window never takes back its own, a late one never
 // overwrites a newer one (2.1). 🔗 off = this window gives and takes nothing; 📌 = its zoom and rolls stay (2.4).
 // A BroadcastChannel: this browser only, no server.
 import { useSyncExternalStore } from 'react';
+import { currentDataset } from '../api';
 import { useUI } from '../store';
 
 export const WIN_ID = Math.random().toString(36).slice(2, 10);
@@ -69,28 +73,60 @@ export function setPlayhead(play: { uid: string; layer: number } | null): void {
 export interface SelSpan { bars: [string, string] | null; layers: [number, number] | null; ends?: [number, number] | null }
 /** The selection: `n` counts this window's own choices, `at` orders the windows' (the later act wins, also when the
  *  same thing is chosen again — 2-4). */
-export interface Selection { roll: string | null; uid: string | null; layer: number | null; span: SelSpan | null; from: string; at: number; n: number }
+export interface Selection {
+  roll: string | null; uid: string | null; layer: number | null; span: SelSpan | null; from: string; at: number; n: number;
+  /** RC8 묶음 A: the set looked at — dataset, equipment · model, the chosen rolls (null = none chosen), the value kind
+   *  ('raw' | 'actual' | 'rel' — U-27: ③ ↔ ④ keep it) */
+  ds?: string | null; eq?: string | null; product?: string | null; rolls?: string[] | null; value?: string | null;
+}
 const NO_SEL: Selection = { roll: null, uid: null, layer: null, span: null, from: '', at: 0, n: 0 };
-let selection: Selection = NO_SEL, selN = 0, lastAt = 0;
+const KEEP = 'r2r.sel'; // (this browser tab: sessionStorage — a reload, the menu and back · forward find it)
+const ss = (): Storage | null => { try { return typeof window === 'undefined' ? null : window.sessionStorage; } catch { return null; } };
+function kept(): Selection {
+  try { const v = JSON.parse(ss()?.getItem(KEEP) ?? 'null') as Selection | null; return v && typeof v === 'object' ? { ...v, from: '', n: 0 } : NO_SEL; } catch { return NO_SEL; }
+}
+let selection: Selection = kept(), selN = 0, lastAt = selection.at || 0;
 const selSubs = new Set<() => void>();
 export const getSelection = (): Selection => selection;
 export function subscribeSelection(f: () => void): () => void { selSubs.add(f); return () => { selSubs.delete(f); }; }
 /** React: the selection (re-renders on every choice, here or in another window). */
 export const useSelection = (): Selection => useSyncExternalStore(subscribeSelection, getSelection);
-const setSel = (s: Selection) => { selection = s; selSubs.forEach((f) => f()); };
+const setSel = (s: Selection) => {
+  selection = s;
+  try { ss()?.setItem(KEEP, JSON.stringify(s)); } catch { /* not kept */ }
+  selSubs.forEach((f) => f());
+};
+/** The set looked at, for this dataset (null when it belongs to another dataset or none was chosen). */
+export function lookedAt(ds: string | null = currentDataset()): { eq: string; product: string | null; rolls: string[]; uid: string | null; layer: number | null; value: string | null } | null {
+  const s = selection;
+  if (!s.eq || (s.ds && ds && s.ds !== ds)) return null;
+  return { eq: s.eq, product: s.product ?? null, rolls: s.rolls ?? [], uid: s.uid, layer: s.layer, value: s.value ?? null };
+}
 /** The person chose in this window. A value left out stays; a new bar without a layer or span clears them (the old
  *  layer belonged to the other bar) — the same bar again keeps them (2-3: a chart that cannot draw layers passes the
  *  bar on and keeps what it got). Sent to the other windows at once (a choice is rare, unlike the pointer). */
-export function choose(c: { roll?: string | null; uid?: string | null; layer?: number | null; span?: SelSpan | null }): void {
+export function choose(c: { roll?: string | null; uid?: string | null; layer?: number | null; span?: SelSpan | null;
+  eq?: string | null; product?: string | null; rolls?: string[] | null; value?: string | null }): void {
   const same = c.uid === undefined || c.uid === selection.uid;
   const at = Math.max(Date.now(), lastAt + 1); // (two choices in one millisecond: still in order)
   lastAt = at;
+  const ds = currentDataset();
+  const otherDs = !!selection.ds && !!ds && selection.ds !== ds;
+  // a bar's uid names its equipment · model ('EQ|MODEL|time|Bar|S'): the set follows a bar chosen elsewhere
+  const parts = c.uid ? c.uid.split('|') : null;
+  const eq = c.eq !== undefined ? c.eq : parts && parts.length >= 2 ? parts[0] : otherDs ? null : selection.eq ?? null;
+  const product = c.product !== undefined ? c.product : parts && parts.length >= 2 ? parts[1] : otherDs ? null : selection.product ?? null;
+  const moved = eq !== (otherDs ? null : selection.eq ?? null) || (product ?? null) !== (otherDs ? null : selection.product ?? null);
   const s: Selection = {
     roll: c.roll !== undefined ? c.roll : selection.roll,
     uid: c.uid !== undefined ? c.uid : selection.uid,
     layer: c.layer !== undefined ? c.layer : same ? selection.layer : null,
     span: c.span !== undefined ? c.span : same ? selection.span : null,
     from: WIN_ID, at, n: ++selN,
+    ds, eq, product,
+    // (another equipment · model: its own rolls — the old set was of the other one)
+    rolls: c.rolls !== undefined ? c.rolls : moved ? null : selection.rolls ?? null,
+    value: c.value !== undefined ? c.value : selection.value ?? null,
   };
   setSel(s);
   if (ch && linked) ch.postMessage({ t: 'sel', from: WIN_ID, seq: ++seq, s });

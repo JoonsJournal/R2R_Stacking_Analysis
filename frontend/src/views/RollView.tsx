@@ -41,7 +41,7 @@ import { GapInput, OverridePanel, ProgressOverlay, RollBadge } from './roll/Roll
 import { demoMatrix } from './roll/demo';
 import { pickCell, saveCell } from '../lib/qualityCut';
 import { CHART_KINDS, CHART_TITLE, type ChartKind, openChartDetached, setChartPlace } from '../lib/chartWindow';
-import { choose, getSelection, subscribeSelection } from '../lib/link';
+import { choose, getSelection, lookedAt, subscribeSelection } from '../lib/link';
 
 const SHAPE_METRICS: [string, string][] = [
   ['Tilt', 'Tilt 크기 |g| (µm/100층)'], ['Shape', '형상 유형 (범주)'], ['Tilt_MD', '경사 MD 성분 (Tilt MD) ±'], ['Tilt_CD', '경사 CD 성분 (Tilt CD) ±'],
@@ -203,6 +203,40 @@ export default function RollView() {
     if (!u || !u.startsWith(`${eq}|`)) return;
     setSpNow.current((prev) => { if (prev.get('sel') === u) return prev; const next = new URLSearchParams(prev); next.set('sel', u); return next; }, { replace: true });
   }), [eq]);
+  // RC8 묶음 A (U-8): the chosen rolls are the one set looked at — written when they change here, taken when another
+  // screen (⑤) or window changes them for this equipment · model; a ③ opened without rolls takes the set
+  const rollsKey = selected.join(',');
+  const notHere = useMemo(() => (m ? selected.filter((r) => !m.rows.some((x) => x.roll_id === r)) : []), [m, selected]);
+  // RC7 I8 (RC8 묶음 A): a bar chosen elsewhere (④, another window) whose roll is not in the set — said, with [그 롤 더하기]
+  const outRoll = useMemo(() => {
+    if (!m || !selUid || !selected.length) return null;
+    const i = m.cells.uid.indexOf(selUid);
+    const r = i >= 0 ? m.rows[m.cells.row[i]]?.roll_id : null;
+    return r && !selected.includes(r) ? { roll: r, label: selUid.split('|')[3] ?? selUid } : null;
+  }, [m, selUid, selected]);
+  useEffect(() => {
+    if (!eq || !product) return;
+    const s = getSelection();
+    if (s.eq === eq && (s.product ?? null) === product && (s.rolls ?? []).join(',') === rollsKey) return;
+    if (!rollsKey) {
+      const l = lookedAt(ds);
+      if (l && l.eq === eq && l.product === product && l.rolls.length) { setParam({ rolls: l.rolls.join(',') }); return; }
+    }
+    choose({ eq, product, rolls: selected });
+  }, [eq, product, rollsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => subscribeSelection(() => {
+    const s = getSelection();
+    if (!s.rolls || s.eq !== eq || (s.product ?? null) !== product) return;
+    const r = s.rolls.join(',');
+    // (the live address, not react-router's `prev`: a second update in the same tick got a stale prev and put back the
+    // address without the `sel` the other subscription had just set)
+    if ((new URLSearchParams(window.location.search).get('rolls') ?? '') === r) return;
+    setSpNow.current((prev) => {
+      const next = new URLSearchParams(prev);
+      if (r) next.set('rolls', r); else next.delete('rolls');
+      return next;
+    }, { replace: true });
+  }), [eq, product]);
   const scale = useMemo(() => (m ? scaleFor(m, range) : null), [m, range]);
   const lim = m ? limitsFor(m.metric) : null;
   const order = useMemo(() => {
@@ -319,6 +353,10 @@ export default function RollView() {
       </select>
       {multi && <span className="chip accent" data-testid="pick-chip">② 에서 고른 롤 · 설비·모델 {groups.length}개 <button type="button" className="btn sm" onClick={() => setParam({ pick: null })}>이 설비 전체 보기</button></span>}
       {only && <span className="chip accent" data-testid="only-rolls">② 에서 고른 롤 {only.split(',').length}개만 <button type="button" className="btn sm" onClick={() => setParam({ only: null })}>전체 보기</button></span>}
+      {outRoll && <span className="chip warn" data-testid="sel-out-of-set">고른 bar {outRoll.label} 의 롤 {outRoll.roll.split('@')[0]} 은 고른 롤 묶음에 없음{' '}
+        <button type="button" className="btn sm" data-testid="sel-add-roll" onClick={() => setParam({ rolls: [...selected, outRoll.roll].join(',') })}>그 롤 더하기</button></span>}
+      {notHere.length > 0 && <span className="chip warn" data-testid="rolls-not-here" title={notHere.join('\n')}>{/* (RC8 묶음 A: never left out unsaid) */}
+        고른 롤 {selected.length}개 가운데 {notHere.length}개는 이 설비 · 모델({product}) · 기간에 없어 뺌: {notHere.map((r) => r.split('@')[0]).join(', ')}</span>}
       {eqs && !eqInfo && <span className="chip warn" data-testid="no-equipment">{eqs.length ? `이 데이터셋에 설비 ${eq} 없음` : '활성 데이터셋 없음 · ① 에서 로드'}</span>}
       {eqInfo?.products.find((p) => p.product === product)?.nominal_default && <span className="badge muted" data-testid="roll-size-chip" title="이 모델의 설계값 파일이 없어 pattern_nominal/default.json 을 씀 — 모든 지수는 µm 로 정확 (④ 와 같은 표시)">규격 미지정 — µm 만 표시</span>}
       <button type="button" className="btn sm" data-testid="reset-view" title="이 화면의 설정·선택·탭을 처음 상태로 (설비·모델은 그대로)"

@@ -74,8 +74,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const maBy = ui.parity === 'all' ? 'layers' : 'parity'; // RC6 4.3 · 5: 홀수층 view, the window counts odd layers (C18)
   const nav = useAppNav();
   const [value, setValueOwn] = useSessionState<Value>('roll', 'fprun.value', 'actual');
-  const setValue = (v: Value) => { setValueOwn(v); announceValue(v); }; // (RC6 R5-1 ②: the animation window follows)
+  const setValue = (v: Value) => { setValueOwn(v); announceValue(v); linkChoose({ value: v }); }; // (RC6 R5-1 ②: the animation window follows; RC8 U-27: ④ opens in the same kind)
   const valueRef = useRef(value); valueRef.current = value;
+  useEffect(() => {  // U-27: back from ④ (or another view) — the value kind looked at, when it is one this chart has
+    const v = getSelection().value;
+    if ((v === 'raw' || v === 'actual' || v === 'rel') && v !== valueRef.current) setValueOwn(v);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const off = onChartChoice((m) => { if (m.t === 'value') setValueOwn(m.v); else if (m.t === 'hello') announceValue(valueRef.current); }); announceHello(); return off; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [ng, setNg] = useSessionState('roll', 'fprun.ng', true);
   const [stitch, setStitch] = useSessionState<string | null>('roll', 'fprun.stitch', null);

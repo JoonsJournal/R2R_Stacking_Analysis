@@ -23,7 +23,7 @@ import { colorAt, colorValues, cssColor, qualityColors, segmentSpec } from '../l
 import { E_LEGEND, GRADE_COLORS, GRADES, gradeMeaning, marginRgb } from '../lib/grade';
 import { barHref, fmt, rollLabel, shapeName } from '../lib/format';
 import { lastScreen, rememberScreen, store, useAppNav } from '../lib/nav';
-import { rollWithTarget, saveScreen, saveTarget, screenUrl, setNotice, useSessionState } from '../lib/viewState';
+import { rollWithLook, rollWithTarget, saveScreen, saveTarget, screenUrl, setNotice, useSessionState } from '../lib/viewState';
 import { isSoftwareRenderer, lightMode, rendererName } from '../lib/gpu';
 import { useUrlState } from '../lib/urlState';
 import { cornerArms, cornerLabel } from '../lib/geometry';
@@ -54,7 +54,7 @@ import { EventRail, RailOptions } from './bar/EventRail';
 import { eventLayers } from '../lib/events';
 import { decisiveMarks, eventMarks, MARK_STYLE, stopLayers } from '../lib/marks';
 import ScaleControl from './bar/ScaleControl';
-import { choose, getSelection, setPointer, subscribePointer, subscribeSelection, usePointer, WIN_ID } from '../lib/link';
+import { choose, getSelection, lookedAt, setPointer, subscribePointer, subscribeSelection, usePointer, WIN_ID } from '../lib/link';
 
 /** 색 options; s̄ and θ are their moving average (#12: "(n층 이동평균)", the profiles and ③ show layer values). */
 /** Bottom band kept free for the one-line legend (10 px edge + 22 px badge + 4). */
@@ -101,6 +101,20 @@ export default function BarView() {
   // the analysis settings (lib/analysisSettings): URL → this browser → default, written back here
   useAnalysisSync({ parity: ui.parity, ghost: ui.ghost ? '1' : '0', coord: ui.coord, off: ui.offMode, section: ui.sectionMode, range: ui.rangeMode,
     az: String(ui.az), fpmode: ui.fpMode, fpoff: ui.fpOff, hidden: ui.hiddenDash ? '1' : '0' });
+  const coordWas = useRef(ui.coord);
+  // RC8 U-27: ③'s value kind opens here (보정값 → 보정값, Datum 상대값 → Datum 상대값; 측정값 is not on ④ — its own default)
+  // unless the address names one; a kind chosen here is the one ③ takes back
+  useEffect(() => {
+    if (sp.get('coord')) return;
+    const v = getSelection().value, c = v === 'actual' ? 'abs' : v === 'rel' ? 'rel' : null;
+    if (c && c !== useUI.getState().coord) { coordWas.current = c; ui.set({ coord: c }); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (coordWas.current === ui.coord) return; // (the kind it opened in is no choice)
+    coordWas.current = ui.coord;
+    const v = ui.coord === 'abs' ? 'actual' : ui.coord === 'rel' ? 'rel' : null;
+    if (v && getSelection().value !== v) choose({ value: v });
+  }, [ui.coord]);
   useUrlState('color', ui.layerColor, (v) => ui.set({ layerColor: v }), oneOf(['s', 't', 'theta', 'residual', 'grade', 'margin', 'segment'] as const), 's');
   const [hoverXY, setHoverXY] = useState<[number, number] | null>(null);
   const [yMap, setYMap] = useState<LayerYMap | null>(null);
@@ -130,6 +144,14 @@ export default function BarView() {
   const [nb] = useAsync(() => (detail ? api.barNeighbors(detail.uid) : new Promise<never>(() => {})), [detail?.uid]);
   useEffect(() => { if (detail) visit('bar', `④ ${detail.equip_id} ${detail.label}`, barHref(detail.uid)); }, [detail?.uid]); // eslint-disable-line react-hooks/exhaustive-deps -- S4
   const rollIds = useMemo(() => [...new Set((list?.bars ?? []).map((b) => b.roll_id))], [list]);
+  // RC8 묶음 A (U-8): the bar list in two groups — the rolls chosen (the set looked at, ③ · ⑤) first, then the others
+  const lookRolls = (() => { const l = lookedAt(ds); return l && l.eq === eq && (!l.product || l.product === product) ? l.rolls : []; })();
+  const barGroups = useMemo((): [string, NonNullable<typeof list>['bars']][] => {
+    const bs = (list?.bars ?? []).filter((b) => b.usable);
+    if (!lookRolls.length) return [['bar', bs]];
+    const inSet = bs.filter((b) => lookRolls.includes(b.roll_id)), rest = bs.filter((b) => !lookRolls.includes(b.roll_id));
+    return [[`고른 롤 ${lookRolls.length}개`, inSet], ...(rest.length ? [['다른 롤', rest] as [string, typeof bs]] : [])];
+  }, [list, lookRolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     ui.set({ selectedLayer: null, hoverLayer: null, playing: false, playLayer: null, layerRange: [0, 100000] });
@@ -282,6 +304,14 @@ export default function BarView() {
   // B2 · B3: the stored trend segments and events (every bar); [분석 표시] on from ③ (events=1) or the toggle
   useEffect(() => {  // S3: this bar is what the viewer looks at now (③ · ② follow it)
     if (detail && ds) saveTarget({ dataset: ds, equip: detail.equip_id, product: detail.product, roll: detail.roll_id, uid: detail.uid, label: detail.label });
+    // RC8 묶음 A: and the bar looked at (the menu's ③ · ⑤ and the other windows follow) — opening a bar is the person's act;
+    // a selection already on it (its layer from ③) is kept
+    if (detail && getSelection().uid?.replace(/\|S\d+$/, '') !== detail.uid.replace(/\|S\d+$/, '')) {
+      // (with what ④ shows now — the address's layer= · range= applied above: taken back below, it changes nothing)
+      const st = useUI.getState(), z = detail.layers.layer_idx, k = st.selectedLayer;
+      const rng: [number, number] | null = st.sectionMode === 'range' && z.length ? [z[st.layerRange[0]], z[st.layerRange[1]]] : null;
+      choose({ roll: detail.roll_id, uid: detail.uid, layer: k != null && k < z.length ? z[k] : null, span: rng ? { bars: null, layers: rng } : null });
+    }
   }, [detail, ds]);
   const [profTab, setProfTab] = useSessionState<'layer' | 'fp'>('bar', 'profTab', 'layer'); // W8
   // K1: the bar's result bundle (segments, events, decisive layers … in one answer)
@@ -395,11 +425,11 @@ export default function BarView() {
       )}
       <button type="button" className="btn sm" data-testid="bar-prev" aria-label="이전 bar" disabled={chainAt >= 0 ? chainAt === 0 : !nb?.prev} onClick={() => step(nb?.prev)} title={stepTitle(nb?.prev, '이전')}>◀ 이전</button>
       <select id="bar" className="select" value={detail?.uid ?? ''} onChange={(e) => nav(nextBarHref(e.target.value))} style={{ maxWidth: 260 }}>
-        {(list?.bars ?? []).filter((b) => b.usable).map((b) => (
+        {barGroups.map(([g, bars]) => (<optgroup key={g} label={g}>{bars.map((b) => (
           <option key={b.uid} value={b.uid}>
             {b.label}{b.start_time ? ` · ${b.start_time.slice(5, 16).replace('T', ' ')}` : ''} · {rollLabel(b.roll_id, rollIds)} · {b.status === 'ng' ? 'NG·미완' : shapeName(b.shape_label, b.shape_kinds)}{b.layer_mismatch ? ` · ${b.n_layers}층` : ''}{b.measurement_suspect ? ' · 측정의심' : ''}
           </option>
-        ))}
+        ))}</optgroup>))}
       </select>
       <button type="button" className="btn sm" data-testid="bar-next" aria-label="다음 bar" disabled={chainAt >= 0 ? chainAt === (chainList?.length ?? 0) - 1 : !nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 ▶</button>
       {detail && <PointerChip uid={detail.uid} />}
@@ -414,7 +444,10 @@ export default function BarView() {
       {eqs && !eqs.length && <span className="chip warn">활성 데이터셋 없음 · ① 에서 로드</span>}
       <button className="btn sm" data-testid="to-roll" onClick={() => {  // S3: ③ as it was left, on this bar
         const t = detail ? { dataset: ds ?? '', equip: detail.equip_id, product: detail.product, roll: detail.roll_id, uid: detail.uid, label: detail.label } : null;
-        const r = rollWithTarget(screenUrl('roll', ds) ?? lastScreen('roll', ds), t);
+        const l = lookedAt(ds), saved = screenUrl('roll', ds) ?? lastScreen('roll', ds);
+        // RC8 묶음 A: ③ on the set looked at, with this bar (its roll outside the set: ③ says so and offers it — I8)
+        const r = l && detail && l.eq === detail.equip_id && l.product === detail.product && l.rolls.length
+          ? rollWithLook(saved, { ...l, uid: detail.uid, layer: l.uid === detail.uid ? l.layer : null }) : rollWithTarget(saved, t);
         setNotice(r.notice);
         nav(r.to ?? `/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`);
       }}>③ 롤 보기로</button>

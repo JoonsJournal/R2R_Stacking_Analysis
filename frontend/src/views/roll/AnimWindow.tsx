@@ -15,7 +15,7 @@ import { type Kind, ageStyle, barStart, buildSeq, draw, maxMove, moveAt, moveBet
 import { downloadUrl } from '../../lib/download';
 import { fmt } from '../../lib/format';
 import { interaction, keyName } from '../../lib/interaction';
-import { WIN_ID, choose as linkChoose, flushNow, getSelection, setPlayhead, subscribeSelection } from '../../lib/link';
+import { WIN_ID, choose as linkChoose, flushNow, getSelection, linkFlags, setPlayhead, subscribeSelection } from '../../lib/link';
 import { followInMain } from '../../lib/mainLink';
 import { openMenu } from '../../lib/contextMenu';
 import { useSessionState } from '../../lib/viewState';
@@ -32,9 +32,19 @@ const BAR_TICKS = [1, 2, 3, 5, 10, 15, 20, 30];
 export default function AnimWindow() {
   useRememberWindow(); // RC6 7-4 창 배치
   (window as unknown as { __animRenders?: number }).__animRenders = ((window as unknown as { __animRenders?: number }).__animRenders ?? 0) + 1; // (ANIMATION 10.1 #24: no re-render while playing)
-  const [sp] = useSearchParams();
+  const [sp, setSp] = useSearchParams();
   const eq = sp.get('eq') ?? '', product = sp.get('product'), rolls = (sp.get('rolls') ?? '').split(',').filter(Boolean);
+  // RC8 묶음 A (rc6 #21): the rolls chosen anywhere (③ · ⑤ · another window) for this equipment · model are the ones
+  // played — not while 📌 (or 🔗 off); the playback stops and goes to the new rolls
+  useEffect(() => subscribeSelection(() => {
+    const s = getSelection(), f = linkFlags();
+    if (!f.linked || f.pinned || !s.rolls?.length || s.eq !== eq || (product && s.product && s.product !== product)) return;
+    if (s.rolls.join(',') === rolls.join(',')) return;
+    const n = new URLSearchParams(sp); n.set('rolls', s.rolls.join(',')); n.delete('span');
+    setSp(n, { replace: true });
+  }), [eq, product, rolls.join(','), sp]); // eslint-disable-line react-hooks/exhaustive-deps
   const [span, setSpan] = useState<Span | null>(parseSpan(sp.get('span')));
+  useEffect(() => { setSpan(parseSpan(sp.get('span'))); }, [rolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps -- (other rolls: the address's span, none after following the set)
   const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.fpLayers(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]);
   const parity = useUI((s) => s.parity) as 'all' | 'odd' | 'even';
   const [kind, setKind] = useSessionState<Kind>('roll', 'anim.kind', 'actual');

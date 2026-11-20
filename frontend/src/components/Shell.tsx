@@ -5,7 +5,8 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { api, useDatasetId } from '../api';
 import { useAsync } from '../hooks';
 import { lastScreen, useAppNav, withSticky } from '../lib/nav';
-import { barWithTarget, type FollowNotice, loadTarget, rollWithTarget, screenUrl, setNotice } from '../lib/viewState';
+import { barWithLook, barWithTarget, causeWithLook, followOn, type FollowNotice, loadTarget, rollWithLook, rollWithTarget, screenUrl, setNotice } from '../lib/viewState';
+import { lookedAt } from '../lib/link';
 import { pickForSidebar, rollHref } from '../lib/pick';
 import { FORMAT_KO, period } from '../lib/format';
 import { appSettings } from '../lib/appSettings';
@@ -64,13 +65,20 @@ export function Shell({ crumbs, right, children }: { crumbs?: ReactNode; right?:
   // S1 · S2 · S3 (common 1장): a screen opens in its last state (this browser tab), ③ and ④ following the bar /
   // roll the viewer looked at last (setting "따라가기", on by default)
   // (worked out when clicked: ④ saves what it shows after this bar was drawn)
+  // RC8 묶음 A (U-8): the set looked at (lib/link — the rolls chosen on any screen, the bar · layer chosen in any view or
+  // window) decides ③ ④ ⑤; each screen keeps only its own settings (tab, metric …) from its last address
   const routeTo = (to: string): { to: string; notice: FollowNotice | null } => {
-    const target = loadTarget(ds);
+    const target = loadTarget(ds), look = followOn() ? lookedAt(ds) : null; // (따라가기 off: each screen as it was left)
     if (to === '/roll') {
-      const r = rollWithTarget(screenUrl('roll', ds) ?? lastScreen('roll', ds) ?? rollHref(pickForSidebar(ds, rollPick)), target);
+      const saved = screenUrl('roll', ds) ?? lastScreen('roll', ds) ?? rollHref(pickForSidebar(ds, rollPick));
+      const r = look ? rollWithLook(saved, look) : rollWithTarget(saved, target);
       return { to: withSticky(r.to || to), notice: r.notice };
     }
-    if (to === '/bar') return { to: withSticky(barWithTarget(screenUrl('bar', ds) ?? lastScreen('bar', ds), target) || to), notice: null };
+    if (to === '/bar') {
+      const saved = screenUrl('bar', ds) ?? lastScreen('bar', ds);
+      return { to: withSticky((look?.uid ? barWithLook(saved, look) : barWithTarget(saved, target)) || to), notice: null };
+    }
+    if (to === '/cause') return { to: withSticky(causeWithLook(null, look) || to), notice: null };
     if (to === '/equipment') return { to: withSticky(screenUrl('timeline', ds) || to), notice: null };
     return { to: withSticky(to), notice: null };
   };

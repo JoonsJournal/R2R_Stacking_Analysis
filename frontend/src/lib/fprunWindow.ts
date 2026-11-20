@@ -83,10 +83,7 @@ export function startFprunSync(side: 'main' | 'detached', pinned: () => boolean 
     if (side === 'detached' && state.ctx && !pinned() && linkFlags().linked) { // (🔗 off: this window takes nothing — RC7 묶음 7 B15)
       const c = state.ctx as { eq: string; product: string | null; rolls: string[]; dataset: string | null };
       if (c.dataset && c.dataset !== currentDataset()) { // another dataset in ③: this window opens it (its requests named the old one — RB3)
-        const u = new URL(window.location.href);
-        u.searchParams.set('dataset', c.dataset); u.searchParams.set('eq', c.eq); u.searchParams.set('rolls', c.rolls.join(','));
-        if (c.product) u.searchParams.set('product', c.product); else u.searchParams.delete('product');
-        window.location.replace(u.toString());
+        reopenOn(c.dataset, c.eq, c.rolls, c.product);
         applying = false;
         return;
       }
@@ -123,4 +120,15 @@ export function backFromFprunDetached(p: FprunPlace): void {
   if (p === 'detach') return;
   if (typeof BroadcastChannel !== 'undefined') { const ch = new BroadcastChannel(CHANNEL); ch.postMessage({ from: 'detached', place: p }); ch.close(); }
   window.close();
+}
+
+/** The separate window opened again on another dataset · equipment · rolls (its requests name the dataset — RB3; RC8
+ *  rc6 #18 [다시 맞추기]). The one place a separate window changes its own address. */
+export function reopenOn(dataset: string, eq: string | null, rolls: string[] | null, product?: string | null): void {
+  const u = new URL(window.location.href);
+  u.searchParams.set('dataset', dataset);
+  if (eq) u.searchParams.set('eq', eq);
+  if (rolls?.length) u.searchParams.set('rolls', rolls.join(','));
+  if (product) u.searchParams.set('product', product); else if (product === null) u.searchParams.delete('product');
+  window.location.replace(u.toString());
 }

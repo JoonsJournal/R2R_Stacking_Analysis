@@ -5,13 +5,14 @@
 // Reads top to bottom: which side → which candidate → why → what more. Takes ③'s choice (sidebar) or the address.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory } from '../api';
+import { api, type Cause, type CauseCand, type CauseCase, type CauseFamily, type EquipRecord, forgetCached, type RollHistory, useDatasetId } from '../api';
 import { LoadState } from '../components/LoadState';
 import { Shell } from '../components/Shell';
 import { useAsync } from '../hooks';
 import { fmt } from '../lib/format';
 import { Lko } from '../lib/labels';
 import { countUse } from '../lib/interaction';
+import { choose, getSelection, lookedAt, subscribeSelection } from '../lib/link';
 import { useAppNav } from '../lib/nav';
 import { condText, excludeOf } from '../lib/rollTrend';
 import { useUI } from '../store';
@@ -29,10 +30,24 @@ const TABS = [['eq_roll', '설비 대 롤'], ['position', '롤 위치'], ['sway'
 export default function CauseView() {
   const [sp, setSp] = useSearchParams();
   const ctx = useUI((s) => s.fprunCtx), cond = useUI((s) => s.rtCond);
-  const eq = sp.get('eq') ?? ctx?.eq ?? '';
-  const [rolls, setRolls] = useState<string[]>(() => (sp.get('rolls') ?? (ctx?.rolls ?? []).join(',')).split(',').filter(Boolean));
+  // RC8 묶음 A (U-8): the set looked at (lib/link) is ⑤'s source and ⑤'s choice is the set — ③ shows what ⑤ chose
+  const ds = useDatasetId();
+  const look = lookedAt(ds);
+  const eq = sp.get('eq') ?? look?.eq ?? ctx?.eq ?? '';
+  const [rolls, setRolls] = useState<string[]>(() => (sp.get('rolls') ?? (look && look.eq === eq ? look.rolls : ctx?.rolls ?? []).join(',')).split(',').filter(Boolean));
   useEffect(() => { if (!sp.get('rolls') && ctx?.rolls.length && !rolls.length) setRolls(ctx.rolls); }, [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [list] = useAsync(() => (eq ? api.bars(eq, null) : Promise.resolve(null)), [eq]);
+  useEffect(() => subscribeSelection(() => {  // (another window chose other rolls of this equipment)
+    const s = getSelection();
+    if (s.eq !== eq || !s.rolls || s.rolls.join(',') === rolls.join(',')) return;
+    setRolls(s.rolls);
+    const n = new URLSearchParams(sp); n.set('rolls', s.rolls.join(',')); setSp(n, { replace: true });
+  }), [eq, rolls.join(','), sp]); // eslint-disable-line react-hooks/exhaustive-deps
+  // every model of the equipment: ③ chooses within one model, but a roll of another model is no "missing" roll (company
+  // B2: ⑤ read one model's bars and called the others "이 설비에 없는 롤")
+  const [eqs] = useAsync(() => (eq ? api.equipments() : Promise.resolve(null)), [eq]);
+  const prods = eqs?.find((e) => e.equip_id === eq)?.products.map((p) => p.product) ?? null;
+  const [list] = useAsync(() => (eq && prods ? Promise.all(prods.map((p) => api.bars(eq, p))).then((ls) => ({ bars: ls.flatMap((l) => l.bars) }))
+    : eq && eqs ? api.bars(eq, null) : Promise.resolve(null)), [eq, prods?.join(','), !!eqs]);
   const allRolls = useMemo(() => {
     const m = new Map<string, { roll: string; product: string; n: number; t: string }>();
     for (const b of list?.bars ?? []) {
@@ -57,7 +72,18 @@ export default function CauseView() {
   const [tab, setTab] = useState<string>('eq_roll');
   const [stair, setStair] = useState<CauseCand | null>(null);
   const nav = useAppNav();
-  const setRollList = (r: string[]) => { setRolls(r); const n = new URLSearchParams(sp); n.set('eq', eq); n.set('rolls', r.join(',')); setSp(n, { replace: true }); };
+  const setRollList = (r: string[]) => {
+    setRolls(r); const n = new URLSearchParams(sp); n.set('eq', eq); n.set('rolls', r.join(',')); setSp(n, { replace: true });
+    const prod = allRolls.find((x) => x.roll === r[0])?.product;
+    choose({ eq, ...(prod ? { product: prod } : {}), rolls: r }); // (U-8: ③ follows — no [따로 두기])
+  };
+  useEffect(() => {  // a ⑤ opened by an address (a link, reload): its rolls are the set
+    if (!eq || !rolls.length || !list) return;
+    const s = getSelection();
+    if (s.eq === eq && (s.rolls ?? []).join(',') === rolls.join(',')) return;
+    const prod = allRolls.find((x) => x.roll === rolls[0])?.product;
+    choose({ eq, ...(prod ? { product: prod } : {}), rolls });
+  }, [eq, rolls.join(','), !!list]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!eq) return <Shell><div className="empty" data-testid="cause-empty">원인 분석에 넣을 설비와 롤이 없습니다 — ③ 롤 보기에서 설비와 롤을 고른 뒤 오세요{' '}
     <button type="button" className="btn sm" data-testid="cause-go-roll" onClick={() => nav('/roll')}>③ 롤 보기로</button></div></Shell>;
   return (
@@ -65,7 +91,7 @@ export default function CauseView() {
     <div className="cause-view" data-testid="cause" data-level={d?.level ?? ''} style={{ padding: 12 }}>
       <TargetLine eq={eq} rolls={rolls} all={allRolls} level={d?.level ?? null} trend={d?.trend ? d.n_ok ?? null : null} cond={exclude.length ? `분석 조건: ${condText(cond, (u) => u.split('|')[3] ?? u, (trend?.rolls ?? []).reduce((k, r) => k + (r.outlier_bars?.length ?? 0), 0)) || `bar ${exclude.length}개 뺌`}` : '조건: 모든 bar'}
         onRolls={setRollList} onOpenRoll={() => nav(`/roll/${encodeURIComponent(eq)}?rolls=${encodeURIComponent(rolls.join(','))}`)} />
-      {missing.length > 0 && <div className="small warn" role="status" data-testid="cause-missing">이 설비에 없는 롤: {missing.join(', ')} — 빼고 분석합니다</div>}
+      {missing.length > 0 && <div className="small warn" role="status" data-testid="cause-missing">롤 {rolls.length}개 가운데 {missing.length}개는 설비 {eq} 의 롤이 아니어서 뺌: {missing.join(', ')}</div>}
       {d && busy && <div className="small muted" role="status" data-testid="cause-busy">고른 롤로 다시 계산하는 중… 아래는 이전 결과</div>}{/* (RF10: the head said "R1 외 5개" while the body kept "롤 1개" for seconds, unsaid) */}
       {!useRolls.length ? (  // RC7 1-3 N8: no roll — nothing is computed, and the screen says what to do (it said "계산하는 중" for ever)
         <div className="panel empty" role="status" data-testid="cause-norolls">원인 분석에 넣을 롤이 없습니다. 롤 보기에서 같은 설비의 롤을 고르세요{' '}
