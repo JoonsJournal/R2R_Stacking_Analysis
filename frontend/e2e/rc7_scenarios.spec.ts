@@ -99,3 +99,40 @@ test('S-C3 · B15: 🔗 off in a separate window — ③ changing its rolls does
   await w.getByTestId('link-on').click();
   await expect(w.getByTestId('fprun-detached')).toHaveAttribute('data-rolls', one, { timeout: 10000 });
 });
+
+test('S-G3: the FP run window at an address whose roll has no bar here says so (not an empty chart)', async ({ page }) => {
+  await page.goto('/roll-fp?eq=E2E&rolls=NOPE&product=P1');
+  await expect(page.getByTestId('fprun-empty')).toContainText('NOPE', { timeout: 30000 });
+  await expect(page.locator('[data-testid="fprun-marks"]')).toHaveCount(0);
+});
+
+test('T-3a · B17: the layer heatmap in 홀수층 / 짝수층 (a row = every other layer) — a click high in the bar chooses that layer and draws it', async ({ page }) => {
+  await page.goto('/roll/E2E?tab=layers');
+  const c = page.locator('[data-testid="layer-heatmaps"] canvas[style*="touch-action: none"]').first();
+  await expect(c).toBeVisible({ timeout: 30000 });
+  for (const [btn, rem] of [['홀수층', 1], ['짝수층', 0]] as const) {
+    await page.getByTestId('layer-heatmaps').getByRole('button', { name: btn, exact: true }).first().click();
+    await expect(page.getByTestId('lh-panel').first()).not.toHaveAttribute('data-first', '');
+    await c.scrollIntoViewIfNeeded();
+    const b = (await c.boundingBox())!;
+    for (const f of [0.1, 0.3, 0.8]) {
+      await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * f);
+      await page.mouse.click(b.x + b.width * 0.4, b.y + b.height * f);
+      await expect(c).toHaveAttribute('data-sel-layer', /^\d+$/); // (before: above the middle row nothing was drawn — layer numbers read as rows)
+      expect(Number(await c.getAttribute('data-sel-layer')) % 2).toBe(rem);
+    }
+  }
+});
+
+test('T-3a · B18: zoomed out, a click on a thinned dot (a column\'s min or max) chooses the layer of that value', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 900 }); // (the fixture roll is thinned only this narrow)
+  await page.goto('/roll/E2E');
+  await expect(page.getByTestId('fprun')).toHaveAttribute('data-step', '2', { timeout: 30000 });
+  const cv = page.getByTestId('fprun-chart').first().locator('canvas').first();
+  await cv.scrollIntoViewIfNeeded();
+  await expect(cv).toHaveAttribute('data-top-dot', /^[\d.]+,[\d.]+,\d+$/);
+  const [x, y, at] = (await cv.getAttribute('data-top-dot'))!.split(',').map(Number);
+  const b = (await cv.boundingBox())!;
+  await page.mouse.click(b.x + x, b.y + y);
+  await expect(page.getByTestId('fprun-point')).toContainText(`${at % 100000}층`); // (before: the column's first layer of that parity)
+});

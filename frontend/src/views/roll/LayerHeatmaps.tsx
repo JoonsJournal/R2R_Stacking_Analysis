@@ -498,6 +498,8 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   const cols = Array.from({ length: nCols }, (_, p) => p).filter((p) => slotOf(p) != null);
   const xMin = cols.length ? Math.min(...cols.map(colX)) : 0, xMax = cols.length ? Math.max(...cols.map((p) => colX(p) + colW(p))) : 0;
   const layerY = (l: number) => height - (l - l0 + 1) * ky; // top of layer l's row
+  // (RC7 묶음 7 B17: a layer NUMBER → its row — 홀수층 · 짝수층 grids hold every other layer, so number ≠ row; the nearest row)
+  const rowOfLayer = (n: number) => { let best = 1, d = Infinity; g.rows.forEach((x, i) => { const e = Math.abs(x - n); if (e < d) { d = e; best = i + 1; } }); return best; };
 
   useEffect(() => {
     const c = cv.current;
@@ -532,8 +534,9 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       let on = false;
       g.bars.forEach((b, p) => {
         const d = b?.drops?.find((x) => x.to === to);
-        if (!d || d.layer < l0 || d.layer > l1 || !slotOf(p)) { on = false; return; }
-        const x = colX(p) + colW(p) / 2, y = layerY(d.layer) + ky / 2;
+        const dr = d ? rowOfLayer(d.layer) : 0;
+        if (!d || dr < l0 || dr > l1 || !slotOf(p)) { on = false; return; }
+        const x = colX(p) + colW(p) / 2, y = layerY(dr) + ky / 2;
         if (on) ctx.lineTo(x, y); else ctx.moveTo(x, y);
         on = true;
         dropPts++;
@@ -546,10 +549,10 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     const sp = selUid ? g.bars.findIndex((b) => b?.uid === selUid) : -1;  // R11: the bar chosen on the run chart / ④
     c.dataset.selCol = String(sp);
     // K3 반복 층: an event layer recurring in this roll's bars — a dashed line across with its count
-    const rec = recurring.filter((r) => r.roll_id === g.title && r.layer >= l0 && r.layer <= l1);
+    const rec = recurring.filter((r) => r.roll_id === g.title && rowOfLayer(r.layer) >= l0 && rowOfLayer(r.layer) <= l1);
     c.dataset.recurring = String(rec.length);
     rec.forEach((r) => {
-      const y = layerY(r.layer) + ky / 2;
+      const y = layerY(rowOfLayer(r.layer)) + ky / 2;
       ctx.strokeStyle = '#7A4FD0'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]);
       ctx.beginPath(); ctx.moveTo(xMin, y); ctx.lineTo(xMax, y); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#7A4FD0'; ctx.font = '10px system-ui'; ctx.textBaseline = 'bottom';
@@ -562,7 +565,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
       const a = axis.slot(spanShown[0]), z = axis.slot(spanShown[1]);
       if (a && z) {
         const l = Math.max(0, Math.min(a[0], z[0])), r = Math.min(axis.plotW, Math.max(a[1], z[1]));
-        const ly = !span && picked.span?.layers ? [layerY(Math.min(picked.span.layers[1], l1)), layerY(Math.max(picked.span.layers[0], l0)) + ky] : [0, height];
+        const ly = !span && picked.span?.layers ? [layerY(Math.min(rowOfLayer(picked.span.layers[1]), l1)), layerY(Math.max(rowOfLayer(picked.span.layers[0]), l0)) + ky] : [0, height];
         ctx.fillStyle = 'rgba(31,95,191,0.15)'; ctx.fillRect(l, ly[0], Math.max(1, r - l), Math.max(1, ly[1] - ly[0]));
       }
     }
@@ -570,9 +573,10 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     if (sp >= 0 && slotOf(sp)) { ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.strokeRect(colX(sp) + 1, 1, Math.max(2, colW(sp) - 2), height - 2); }
     // RC7 2-2: the chosen layer of that bar (from any view or window) — a line across its column
     const base = (u: string | null | undefined) => (u ?? '').replace(/\|S\d+$/, '');
-    const sl = sp >= 0 && picked.layer != null && base(picked.uid) === base(g.bars[sp]?.uid) && picked.layer >= l0 && picked.layer <= l1 ? picked.layer : null;
+    const slRow = sp >= 0 && picked.layer != null && base(picked.uid) === base(g.bars[sp]?.uid) ? rowOfLayer(picked.layer) : null;
+    const sl = slRow != null && slRow >= l0 && slRow <= l1 ? picked.layer : null;
     c.dataset.selLayer = sl == null ? '' : String(sl);
-    if (sl != null && slotOf(sp)) { const y = layerY(sl) + ky / 2; ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(colX(sp) - 3, y); ctx.lineTo(colX(sp) + colW(sp) + 3, y); ctx.stroke(); }
+    if (sl != null && slotOf(sp)) { const y = layerY(slRow!) + ky / 2; ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(colX(sp) - 3, y); ctx.lineTo(colX(sp) + colW(sp) + 3, y); ctx.stroke(); }
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
     if (!axis && hover && slotOf(hover.pos)) {  // (the 차이 view: its own hover; the axis mode: the marks layer)
       ctx.strokeStyle = 'rgba(28,31,36,.75)';

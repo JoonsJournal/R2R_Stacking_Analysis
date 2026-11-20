@@ -87,6 +87,15 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
     span = max(1, hi - lo)
     step = int(np.ceil(span / max(1, max_points)))
     odd_w = np.asarray(a["cols_odd"][lo:hi], bool)
+    # RC7 묶음 7 B18: where a thinned column's smallest and largest value lie — bar × 100000 + layer, so a click on that dot
+    # chooses that layer (not the column's first)
+    at_w = np.asarray(a["cols_bar"][lo:hi], np.int64) * 100000 + np.asarray(a["cols_layer"][lo:hi], np.int64)
+
+    def where(vals: np.ndarray, fn) -> list:  # (per block: the at_w of its nanargmin / nanargmax; an empty block: None)
+        ok = np.isfinite(vals).any(1)
+        idx = fn(np.where(np.isfinite(vals), vals, np.inf if fn is np.argmin else -np.inf), 1)
+        aa = np.concatenate([at_w, np.zeros(vals.size - len(at_w), np.int64)]).reshape(vals.shape)
+        return [int(aa[i, j]) if o else None for i, (j, o) in enumerate(zip(idx, ok, strict=True))]
 
     def cut(s0: dict, head: dict) -> dict:
         v, m = s0["v"][lo:hi], s0["m"][lo:hi]
@@ -99,10 +108,11 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
             oo = np.concatenate([odd_w, np.zeros(pad, bool)]).reshape(nb, step)
             with np.errstate(all="ignore"), warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)  # all-empty columns (a camera missing there)
-                s.update(lo=_l(np.nanmin(vv, 1)), hi=_l(np.nanmax(vv, 1)), ma=_l(np.nanmean(mm, 1)))
+                s.update(lo=_l(np.nanmin(vv, 1)), hi=_l(np.nanmax(vv, 1)), ma=_l(np.nanmean(mm, 1)), lo_at=where(vv, np.argmin), hi_at=where(vv, np.argmax))
                 for name, k in (("odd", oo), ("even", ~oo)):
                     pv, pm = np.where(k, vv, np.nan), np.where(k, mm, np.nan)
                     s[f"lo_{name}"], s[f"hi_{name}"] = _l(np.nanmin(pv, 1)), _l(np.nanmax(pv, 1))
+                    s[f"lo_at_{name}"], s[f"hi_at_{name}"] = where(pv, np.argmin), where(pv, np.argmax)
                     s[f"ma_{name}"] = _l(np.nanmean(pm, 1))
         else:
             s.update(v=_l(v), ma=_l(m))

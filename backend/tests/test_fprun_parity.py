@@ -158,3 +158,28 @@ def test_bar_results_small_table(client):
     for row in t["bars"].values():
         assert len(row) == 8 and isinstance(row[6], int) and isinstance(row[7], int)
     assert c.get(f"/equipments/EQA/bar-results?dataset={ds}&rolls=").status_code == 422
+
+
+def test_thinned_columns_say_where_their_min_and_max_lie(client):
+    """RC7 묶음 7 B18: a thinned column's smallest / largest value — its bar · layer (bar × 100000 + layer), per parity too —
+    so a click on that dot chooses that layer; the value there is the column's min / max."""
+    c, ds = client
+    q = _q(c, ds)
+    full = c.get(f"/equipments/EQA/fp-run?{q}&max_points=1000000").json()
+    thin = c.get(f"/equipments/EQA/fp-run?{q}&max_points=50").json()
+    at = {b * 100000 + l: i for i, (b, l) in enumerate(zip(full["layer_of"]["bar"], full["layer_of"]["layer"], strict=True))}
+    odd = full["layer_of"]["odd"]
+    n = 0
+    for s_full, s in zip(full["series"], thin["series"], strict=True):
+        for suf in ("", "_odd", "_even"):
+            for kind in ("lo", "hi"):
+                for j, w in enumerate(s[f"{kind}_at{suf}"]):
+                    if w is None:
+                        assert s[f"{kind}{suf}"][j] is None
+                        continue
+                    i = at[w]
+                    assert s_full["v"][i] == pytest.approx(s[f"{kind}{suf}"][j], abs=1e-3)
+                    if suf:
+                        assert odd[i] == (suf == "_odd")
+                    n += 1
+    assert n > 0

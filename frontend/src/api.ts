@@ -472,7 +472,8 @@ export interface FpRunBar {
 }
 /** R14 a layer component on the run's columns (이동 MD · CD, 간격, 회전; µm). */
 export interface FpRunComponent { key: string; name: string; unit: string; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[];
-  lo_odd?: (number | null)[]; hi_odd?: (number | null)[]; ma_odd?: (number | null)[]; lo_even?: (number | null)[]; hi_even?: (number | null)[]; ma_even?: (number | null)[] }
+  lo_odd?: (number | null)[]; hi_odd?: (number | null)[]; ma_odd?: (number | null)[]; lo_even?: (number | null)[]; hi_even?: (number | null)[]; ma_even?: (number | null)[];
+  lo_at?: (number | null)[]; hi_at?: (number | null)[]; lo_at_odd?: (number | null)[]; hi_at_odd?: (number | null)[]; lo_at_even?: (number | null)[]; hi_at_even?: (number | null)[]; } // (RC7 B18: bar × 100000 + layer of a thinned column's min / max)
 /** RC6 MULTIWINDOW 2.3 (GET /equipments/{eq}/bar-results): uid → [label, roll, grade, margin %, shape, BSI, events, moving segments]. */
 /** RC6 [롤 경향 조정 요약]: shares · medians only (no name, no measured value). */
 export type RtLine = { slope: number | null; p: number | null; line: { from: number; to: number; y0: number; y1: number } | null;
@@ -543,6 +544,7 @@ export interface FpRunSeries {
   cam: string; axis: 'x' | 'y' | 'm'; v?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; ma: (number | null)[];
   /** RC6 4.8: a thinned answer's columns per parity (min · max · moving average of the odd / the even layers only) */
   lo_odd?: (number | null)[]; hi_odd?: (number | null)[]; ma_odd?: (number | null)[]; lo_even?: (number | null)[]; hi_even?: (number | null)[]; ma_even?: (number | null)[];
+  lo_at?: (number | null)[]; hi_at?: (number | null)[]; lo_at_odd?: (number | null)[]; hi_at_odd?: (number | null)[]; lo_at_even?: (number | null)[]; hi_at_even?: (number | null)[]; // (RC7 B18: bar × 100000 + layer of a thinned column's min / max)
   datum: { bar: number; odd: number | null; even: number | null; sd: number | null }[];
   slope: { bar: number; slope_um_per_100: number | null; sd: number | null }[];
 }

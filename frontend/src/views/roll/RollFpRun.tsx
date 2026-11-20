@@ -429,8 +429,10 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const b = d.bars[ci.bar];
     return b?.l1 != null && ci.layer + 1 > b.l1 ? ci.layer - 1 : ci.layer + 1;
   };
-  const choose = (col: number, cam: string) => {  // a click: that point chosen, its bar outlined in the matrix
-    const ci = colInfo(col), u = ci ? d?.bars[ci.bar]?.uid : undefined, L = ci ? layerOf(ci) : null;
+  const choose = (col: number, cam: string, exact?: { bar: number; layer: number }) => {  // a click: that point chosen, its bar outlined in the matrix
+    // (exact: a thinned dot clicked — the bar · layer of that min / max, RC7 B18)
+    const ci0 = colInfo(col), ci = ci0 && exact ? { ...ci0, bar: exact.bar, layer: exact.layer } : ci0;
+    const u = ci ? d?.bars[ci.bar]?.uid : undefined, L = ci ? (exact ? exact.layer : layerOf(ci)) : null;
     setPoint({ col, cam, ...(ci && L !== ci.layer ? { layer: L! } : {}) });
     if (u && ci) pick({ uid: u, layer: L, span: null }); // (RC7 2-1: the one selection — every view and window follows)
     if (u && ci) announcePoint(u, L!); // (RC6 5-4: an animation not playing goes there)
@@ -455,6 +457,10 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const layerNear = (c: number, dir: 1 | -1) => { for (let i = 0; i < 64; i++) { const l = layerOfCol(c + i * dir); if (l != null) return l; } return null; };
   if (!rolls.length) return <div className="empty small">③ 매트릭스에서 롤을 고르세요 (행 머리글 클릭)</div>;
   if (!d) return <LoadState err={fullErr} onRetry={fullRetry} label="롤 FP 연속 차트를 불러오는 중…" compact />; // (an error said, with [다시 시도] — it spun "계산 중" forever in a separate window, prerelease RB4)
+  if (!d.bars.length) return ( // (RC7 묶음 7 S-G3: rolls with no bar here — a renamed or hand-typed roll — said, not an empty chart)
+    <div className="empty small" data-testid="fprun-empty">{d.hidden_ng > 0
+      ? <>고른 롤의 bar 가 모두 NG 라 숨겨져 있습니다 <button type="button" className="btn sm" data-testid="fprun-empty-ng" onClick={() => setNg(true)}>NG {d.hidden_ng}개 보이기</button></>
+      : <>고른 롤({rolls.join(', ') || '없음'})에 이 설비 · 모델의 bar 가 없습니다 — ③ 롤 보기에서 롤을 고르세요</>}</div>);
   const showMenu = (
     <>
       <MarkChoice />
@@ -630,7 +636,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
     uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
     hasSel: () => !!(sel || point),
-    onPoint: (col: number, cam: string) => choose(snap(col), cam), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
+    onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }) => choose(snap(col), cam, exact), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
     onClear: () => { setSel(null); setPoint(null); if (getSelection().uid) pick(null); }, fit, onContext, onMenuKey, onCopy };
@@ -783,7 +789,7 @@ interface ChartNav {  // (units: the common bar axis — u; the chart's columns 
   full: [number, number]; zoom: [number, number] | null; setZoom: (r: [number, number] | null) => void; tool: Tool; setTool: (t: Tool) => void;
   uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number;
   onStep: (dir: -1 | 1) => void; onNudge: (dir: -1 | 1, big: boolean) => void; hasSel: () => boolean;
-  onContext: (col: number, c: FpRunSeries, zone: 'plot' | 'value' | 'name', x: number, y: number) => void; onMenuKey: (rect: DOMRect) => void; onCopy: () => void; onPoint: (col: number, cam: string) => void; onOpen: (col: number, cam?: string) => void;
+  onContext: (col: number, c: FpRunSeries, zone: 'plot' | 'value' | 'name', x: number, y: number) => void; onMenuKey: (rect: DOMRect) => void; onCopy: () => void; onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }) => void; onOpen: (col: number, cam?: string) => void;
   onSpan: (a: number, b: number) => void; onOpenSpan: (a: number, b: number) => void; onClear: () => void; onHover: (col: number | null) => void; fit: number;
 }
 
@@ -942,6 +948,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLDivElement>(null);
+  const dots = useRef<[number, number, number][]>([]); // (RC7 B18: the thinned dots drawn — x, y, bar × 100000 + layer)
+  const down = useRef<[number, number] | null>(null); // (where the last press was, on the plot)
   const [drag, setDragCols] = useState<DragShown | null>(null);
   const [markTip, setMarkTip] = useState<{ x: number; text: string } | null>(null); // RC5 6.3 an event ▽ / a segment under the mouse
   const px = (cx: number) => cx - (ref.current?.getBoundingClientRect().left ?? 0);
@@ -972,7 +980,11 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   const { ref: navRef, drag: dragU } = useChartNav({
     axis: 'x', full: nav.full, range: nav.zoom, setRange: nav.setZoom, unitAt: (cx) => nav.uAt(px(cx)), minSpan: MIN_BARS,
     tool: nav.tool, setTool: nav.setTool, name: 'fprun',
-    onPoint: (u) => nav.onPoint(nav.colOfU(u), s.cam), onOpen: (u) => nav.onOpen(nav.colOfU(u), title ? undefined : s.cam),
+    onPoint: (u) => {  // (a press on a thinned dot: that dot's bar · layer — RC7 B18)
+      const p = down.current;
+      const hit = p ? dots.current.reduce<[number, number, number] | null>((b, t) => { const e = Math.hypot(t[0] - p[0], t[1] - p[1]); return e <= 4 && (!b || e < Math.hypot(b[0] - p[0], b[1] - p[1])) ? t : b; }, null) : null;
+      nav.onPoint(nav.colOfU(u), s.cam, hit ? { bar: Math.floor(hit[2] / 100000), layer: hit[2] % 100000 } : undefined);
+    }, onOpen: (u) => nav.onOpen(nav.colOfU(u), title ? undefined : s.cam),
     onSpan: (a, b) => nav.onSpan(nav.colOfU(a), nav.colOfU(b)), onOpenSpan: (a, b) => nav.onOpenSpan(nav.colOfU(a), nav.colOfU(b)),
     onStep: nav.onStep, onNudge: nav.onNudge, hasSelection: nav.hasSel, onClear: nav.onClear,
     onContext: (u, cx, cy, target) => {  // RC6 3: the name (bold) → the row's menu; the rest of the label → the value axis' menu
@@ -1091,26 +1103,32 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     // (odd and even each their own, or every layer in order) when ≥ 1 px, else a faint min … max band per screen pixel —
     // never gone between two zooms; 숨김 draws none (the moving average apart)
     let thinned = 0;
+    dots.current = [];
     if (drawKind === 'thin' || drawKind === 'thinline') {  // RC7 5-1: thinned points — per pixel column and parity its min and max
       (par === 'all' ? (['odd', 'even'] as const) : [par]).forEach((bp) => {
-        const lo: number[] = [], hi: number[] = [];
+        const lo: number[] = [], hi: number[] = [], loAt: (number | null)[] = [], hiAt: (number | null)[] = [];
+        const la = s[`lo_at_${bp}` as 'lo_at'], ha = s[`hi_at_${bp}` as 'hi_at']; // (B18: where each min / max lies — the dots are per parity)
         for (let k = 0; k < n; k++) {
           const c = columnValues(s, k, bp, d.layer_of.odd);
           if (!c) continue;
           const px = Math.round(xs(colOf(k)) / 2) * 2; // (a dot every 2 px: dots, not a band)
           if (px < -2 || px > W + 2) continue;
-          lo[px] = lo[px] == null ? c[0] : Math.min(lo[px], c[0]); hi[px] = hi[px] == null ? c[1] : Math.max(hi[px], c[1]);
+          if (lo[px] == null || c[0] < lo[px]) { lo[px] = c[0]; loAt[px] = la?.[k] ?? null; }
+          if (hi[px] == null || c[1] > hi[px]) { hi[px] = c[1]; hiAt[px] = ha?.[k] ?? null; }
         }
         ctx.fillStyle = bp === 'even' ? 'rgba(75,85,99,0.65)' : 'rgba(55,65,81,0.85)';
         hi.forEach((h, px) => {
           if (h == null) return;
           const yt = ys(h), yb = ys(lo[px]);
           ctx.beginPath(); ctx.arc(px, yt, 1.4, 0, Math.PI * 2); ctx.fill(); thinned++;
-          if (yb - yt > 2) { ctx.beginPath(); ctx.arc(px, yb, 1.4, 0, Math.PI * 2); ctx.fill(); thinned++; }
+          if (hiAt[px] != null) dots.current.push([px, yt, hiAt[px]!]);
+          if (yb - yt > 2) { ctx.beginPath(); ctx.arc(px, yb, 1.4, 0, Math.PI * 2); ctx.fill(); thinned++; if (loAt[px] != null) dots.current.push([px, yb, loAt[px]!]); }
         });
       });
     }
-    c.dataset.marks = drawKind; c.dataset.thinned = String(thinned); // (RC7 5-1 · 5-2: the dots drawn — the checks read them)
+    c.dataset.marks = drawKind; c.dataset.thinned = String(thinned);
+    const top = dots.current.reduce<[number, number, number] | null>((b, t) => (!b || t[1] < b[1] ? t : b), null); // (the checks: the highest dot and its layer)
+    c.dataset.topDot = top ? `${top[0].toFixed(1)},${top[1].toFixed(1)},${top[2]}` : ''; // (RC7 5-1 · 5-2: the dots drawn — the checks read them)
     if (thinned) { ctx.save(); ctx.fillStyle = '#8A93A0'; ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('축소되어 점을 솎아 그림', W - 4, H - 3); ctx.restore(); }
     if (drawKind === 'line' || drawKind === 'both' || drawKind === 'thinline') {
       (joinAll && par === 'all' ? (['all'] as const) : (['odd', 'even'] as const)).forEach((p) => {
@@ -1286,6 +1304,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
           {manual && <button type="button" className="fprun-lock btn-icon" data-testid="fprun-lock" title={`${Ltip('value_manual')} — 누르면 이 줄만 자동 값 맞춤으로`} aria-label="이 줄을 자동 값 맞춤으로" onClick={() => setManual(null)}> 🔒</button>}
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
       <canvas ref={ref} style={{ touchAction: 'none' }} /* (the pointer's look: useChartNav on the row) */
+        onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); down.current = [e.clientX - r.left, e.clientY - r.top]; }}
         data-bar-x={JSON.stringify(d.bars.map((b) => [b.uid, Math.round(xs(b.i0) * 10) / 10]))} /* RC5 4: where this chart drew each bar (px from its left) */
         onMouseMove={(e) => {
           nav.onHover(colAtClient(e.clientX));
