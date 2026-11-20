@@ -63,6 +63,9 @@ export function useAnalysisSync(values: Partial<Record<SettingKey, string>>): vo
       for (const old of s.legacy) if (cur.has(old)) { cur.delete(old); changed = true; }
       const want = v === s.dflt ? null : v;
       if (cur.get(s.url) === want) continue;
+      // (RC8 5장: a value of this key that is not this setting's belongs to another — ④'s range=100-200 (its layers) and the
+      // colour range share "range"; the colour's default sync deleted ④'s layer range from an address that named it)
+      if (cur.has(s.url) && !ok(k, cur.get(s.url))) continue;
       changed = true;
       if (want == null) cur.delete(s.url); else cur.set(s.url, want);
     }
