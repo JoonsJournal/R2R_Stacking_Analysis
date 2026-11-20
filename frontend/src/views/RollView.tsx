@@ -492,7 +492,7 @@ export default function RollView() {
             }} />
 
           {!demo && product && fprunPlace === 'float' && (  // RC5 2.6: the FP run chart in a floating window (the shared frame)
-            <ChartWindow id="fprun" title={<b>FP 연속 차트</b>} testid="fprun-window" titleTestid="fprun-window-title" resizeTestid="fprun-window-resize"
+            <ChartWindow escCloses={false} id="fprun" title={<b>FP 연속 차트</b>} testid="fprun-window" titleTestid="fprun-window-title" resizeTestid="fprun-window-resize"
               initial={() => ({ x: Math.max(8, window.innerWidth - 1060), y: 90, w: Math.min(1040, window.innerWidth - 16), h: Math.min(700, window.innerHeight - 100) })}
               onClose={() => setFprunPlace('dock')}>
               {({ h }) => <div style={{ height: h - 44, overflow: 'auto', padding: '0 6px' }}>
@@ -500,7 +500,7 @@ export default function RollView() {
             </ChartWindow>
           )}
           {!demo && product && CHART_KINDS.filter((k) => chartPlace[k] === 'float').map((k, i) => (  // RC6 2-3: 층 히트맵 · 품질 사슬 · Datum 추세 floating
-            <ChartWindow key={k} id={`chart-${k}`} title={<b>{CHART_TITLE[k]}</b>} testid={`chart-window-${k}`} titleTestid={`chart-window-${k}-title`}
+            <ChartWindow escCloses={false} key={k} id={`chart-${k}`} title={<b>{CHART_TITLE[k]}</b>} testid={`chart-window-${k}`} titleTestid={`chart-window-${k}-title`}
               initial={() => ({ x: Math.max(8, window.innerWidth - 1000 - i * 30), y: 110 + i * 30, w: Math.min(980, window.innerWidth - 16), h: Math.min(560, window.innerHeight - 120) })}
               onClose={() => setChartPlace(k, 'dock')}
               head={<>

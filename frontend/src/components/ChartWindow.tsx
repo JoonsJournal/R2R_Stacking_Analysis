@@ -4,7 +4,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
 import { clampRect, loadRect, type Rect, saveRect } from '../lib/fpWindows';
 
-export function ChartWindow({ id, title, initial, relayout = 0, z = 0, onFront, onClose, pin, head, children, testid = 'chart-window', titleTestid, resizeTestid, data }: {
+export function ChartWindow({ id, title, initial, relayout = 0, z = 0, onFront, onClose, pin, head, children, testid = 'chart-window', titleTestid, resizeTestid, data, escCloses = true }: {
   id: string; // the remembered place's key
   title: ReactNode;
   initial: () => Rect; // where it opens when never moved
@@ -14,6 +14,7 @@ export function ChartWindow({ id, title, initial, relayout = 0, z = 0, onFront, 
   head?: ReactNode; // the head's own items (before 📌 ✕)
   children: (size: { w: number; h: number }) => ReactNode;
   testid?: string; titleTestid?: string; resizeTestid?: string; data?: Record<string, string | number>;
+  escCloses?: boolean; // (RC8 B36 · Q44: false for ③'s chart windows — there Esc is the chart's: it lets go of the span, then the point)
 }) {
   const [rect, setRect] = useState<Rect>(() => loadRect(id) ?? initial());
   useLayoutEffect(() => { if (!loadRect(id)?.moved) setRect(clampRect(initial())); }, [relayout]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -40,7 +41,7 @@ export function ChartWindow({ id, title, initial, relayout = 0, z = 0, onFront, 
   return (
     <div className="fp-win panel chart-window" data-testid={testid} data-place="float" tabIndex={0} {...dataAttrs}
       style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: 50 + z }}
-      onPointerDown={() => onFront?.()}>{/* (RC8 B36 · C8: Esc is the chart's — it lets go of the span, then the point (U-7); the window closes with ✕) */}
+      onPointerDown={() => onFront?.()} onKeyDown={(e) => { if (escCloses && e.key === 'Escape') onClose(); }}>
       <div className="fp-title row" onPointerDown={drag('move')} data-testid={titleTestid}>
         {title}
         <span style={{ marginLeft: 'auto' }} />
