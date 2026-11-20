@@ -60,7 +60,14 @@ export default function CauseView() {
   // a roll the address names but the equipment has not: said, and left out (prerelease RF10 — it went silently)
   const missing = list ? rolls.filter((r) => !allRolls.some((x) => x.roll === r)) : [];
   const useRolls = missing.length ? rolls.filter((r) => !missing.includes(r)) : rolls;
-  const [trend] = useAsync(() => (eq && useRolls.length ? api.rollTrend(eq, { rolls: useRolls }) : Promise.resolve(null)), [eq, useRolls.join(',')]);
+  // (RC8 5장 S-B4: the rolls' own models — without one the server took the equipment's first model, so on an equipment
+  // with several models the trend had no bars and the analysis condition of ③ (이 bar 들만) was silently dropped)
+  const byModel = useMemo(() => { const m = new Map<string, string[]>(); for (const r of useRolls) { const p = allRolls.find((x) => x.roll === r)?.product ?? ''; m.set(p, [...(m.get(p) ?? []), r]); } return m; }, [useRolls.join(','), allRolls]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [trend] = useAsync(async () => {
+    if (!eq || !useRolls.length || !list) return null;
+    const parts = await Promise.all([...byModel].map(([p, rs]) => api.rollTrend(eq, { product: p || null, rolls: rs })));
+    return parts.length ? { ...parts[0], rolls: parts.flatMap((x) => x.rolls) } : null;
+  }, [eq, [...byModel].map(([p, rs]) => `${p}:${rs.join(',')}`).join('|'), !!list]);
   const exclude = useMemo(() => excludeOf(trend, cond), [trend, cond]);
   const [rev, setRev] = useState(0); // (7-5': a table written in [자료] — read the result again)
   const job = useJob('cause'); // (RC8 묶음 C: the server job's stages while ⑤ waits)
