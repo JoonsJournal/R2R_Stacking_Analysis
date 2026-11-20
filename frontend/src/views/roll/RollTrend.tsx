@@ -21,6 +21,7 @@ import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { useAppNav } from '../../lib/nav';
 import { LAYER, NONE_COLOR, WARNING_RED } from '../../lib/palette';
 import { levelColor, marginWords } from '../../lib/effect';
+import { useRowHeight } from '../../lib/rowHeight';
 import { EffectLegend } from '../../components/EffectLegend';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { useSessionState } from '../../lib/viewState';
@@ -35,7 +36,6 @@ const MODE_ROWS = ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky'];
 /** RC7 3-3: each row's value axis set by hand (Shift + wheel) — none = fitted to the bars shown (80 %); [값 맞춤] clears them. */
 const VDom = createContext<{ dom: Record<string, [number, number]>; set: (k: string, d: [number, number] | null) => void;
   menu?: (uid: string, x: number, y: number) => boolean; hasSel?: () => boolean; clearSel?: () => void; span?: () => [string, string] | null }>({ dom: {}, set: () => {} }); // (RC7 3-4: the rows' menu · Esc; RC8 B: the span)
-const ROW_H = 180; // RC7 3-6: a value row at least 180 px (1920 × 1080) — the page scrolls rather than squeezing
 type Value = 'g' | 'd' | 'both';
 type Pt = { uid: string; v: number | null; se: number | null; used: boolean };
 type Ln = { a: string; b: string; y0: number; y1: number };
@@ -202,6 +202,7 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
   sel: string | null; show: Record<string, boolean>; onPick?: (uid: string) => void; onSpan: (a: string, b: string) => void; testid: string; bars?: boolean; kind?: string;
   span?: [string, string] | null; empty?: string; focus?: string[];
 }) {
+  const ROW_H = useRowHeight(); // (RC8 U-10: the FP run chart's row height)
   const nav = useAppNav();
   const svgEl = useRef<SVGSVGElement | null>(null);
   const vd = useContext(VDom), manual = vd.dom[testid] ?? null;

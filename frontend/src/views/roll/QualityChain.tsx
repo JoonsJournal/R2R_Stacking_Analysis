@@ -25,13 +25,14 @@ import { openMenu } from '../../lib/contextMenu';
 import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { useUI } from '../../store';
 import { PositionLine } from '../../components/PositionLine';
+import { useRowHeight } from '../../lib/rowHeight';
 
 const GROUPS = ['group_trend', 'group_jitter', 'group_datum'];
 // fix 22: the names from the one dictionary (ko (en))
 // (a function: the dictionary comes with GET /settings, after this module loads)
 const METRICS = (): [string, string][] => [['', `${L('main_factor')} 의 지수 (자동)`], ['Tilt', L('tilt')], ['Bow', L('bow')], ['Zigzag', L('zigzag')], ['Scale', L('scale_profile')],
   ['Twist', L('twist')], ['Envelope', L('envelope_index')], ['Overlap', L('overlap_loss')], ['BSI', L('bsi')]];
-const LABEL_W = AXIS_L, GRADE_H = 16, CONS_H = 90, IDX_H = 60, PAD = 6;
+const LABEL_W = AXIS_L, GRADE_H = 16, PAD = 6; // (RC8 U-10: the value rows at the FP run chart's row height — useRowHeight)
 
 export function QualityChainTab({ eq, product, rolls, selUid = null, onBar }: { eq: string; product: string; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void }) {
   const [roll, setRoll] = useSessionState<string | null>('roll', 'chain.roll', null); // S2: kept in this browser tab
@@ -62,6 +63,7 @@ export function QualityChainTab({ eq, product, rolls, selUid = null, onBar }: { 
 }
 
 function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain; axis: BarAxis; selUid: string | null; onBar?: (uid: string) => void }) {
+  const CONS_H = useRowHeight(), IDX_H = CONS_H; // (RC8 U-10: the margin used and the index rows at the FP run chart's row height)
   const nav = useAppNav();
   const svgEl = useRef<SVGSVGElement | null>(null);
   // RC5 2.5: click = the bar chosen (the matrix outline, ④ follows), double click = ④, the zoom key + wheel = the shared zoom

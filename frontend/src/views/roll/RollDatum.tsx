@@ -30,6 +30,7 @@ import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { dropBars, setRtCond } from '../../lib/rollTrend';
 import { useUI } from '../../store';
 import { PositionLine } from '../../components/PositionLine';
+import { useRowHeight } from '../../lib/rowHeight';
 
 // RC5 4: the rows in this order (전단: no Datum shear component is computed — the row says so, nothing is added)
 const CHARTS: [string, string][] = [['translation_md', '이동 MD'], ['translation_cd', '이동 CD'], ['scale_x', '간격 Δx'], ['scale_y', '간격 Δy'],
@@ -39,7 +40,6 @@ const INDEX = (): [string, string][] => [['tilt_um_per_layer', L('tilt')], ['sca
 /** RC7 3-3: each row's value axis set by hand (Shift + wheel) — none = fitted to the bars shown; [값 맞춤] clears them. */
 const VDom = createContext<{ dom: Record<string, [number, number]>; set: (k: string, d: [number, number] | null) => void; span?: [string, string] | null;
   onSpan?: (a: string, b: string) => void; menu?: (uid: string, x: number, y: number) => boolean; hasSel?: () => boolean; clearSel?: () => void }>({ dom: {}, set: () => {} }); // (RC7 3-2 · 3-4: drag = bar range, the menu, Esc)
-const ROW_H = 180; // a component row (RC7 3-6: at least 180 px — the page scrolls rather than squeezing)
 
 export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; onToFp?: (uid: string) => void;
@@ -173,6 +173,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   bars: DatumTrend['bars']; sel: number; marks: number[]; onPick: (i: number, shift: boolean) => void; testid: string;
   unit?: string; out?: boolean[]; why?: (i: number) => string | null; quality?: boolean; // fix 17: bars left out of the change points (grey)
 }) {
+  const ROW_H = useRowHeight(); // (RC8 U-10: the FP run chart's row height)
   const nav = useAppNav();
   const svgEl = useRef<SVGSVGElement | null>(null);
   // RC5 2.5: the common axis' controls — click = that bar chosen, double click = ④, the zoom key + wheel = the shared zoom

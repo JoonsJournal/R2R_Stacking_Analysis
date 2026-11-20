@@ -34,6 +34,7 @@ import { followInMain, openInMain } from '../../lib/mainLink';
 import { WIN_ID, choose as linkChoose, clearSelection, getPointer, getSelection, setPointer, subscribePointer, subscribeSelection, usePointer, type SelSpan } from '../../lib/link';
 import { NONE_COLOR, PLAYHEAD, WARNING_RED } from '../../lib/palette';
 import { levelColor, marginWords } from '../../lib/effect';
+import { setRowHeight, useRowHeight } from '../../lib/rowHeight';
 import { condText, dropBars, setRtCond, useDiagnosis } from '../../lib/rollTrend';
 import { type AnimSpan, announceHello, announcePoint, announceSpan, announceValue, onChartChoice, openAnimation } from '../../lib/animLink';
 import { DiagLine } from '../../components/DiagLine';
@@ -86,7 +87,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [stitch, setStitch] = useSessionState<string | null>('roll', 'fprun.stitch', null);
   const [ma, setMaState] = useState(() => storeNum('r2r.roll.fp.ma', 31)); // R5: apart from ④'s setting
   const setMa = (n: number) => { const v = Math.max(5, Math.min(101, n | 1)); setMaState(v); try { localStorage.setItem('r2r.roll.fp.ma', String(v)); } catch { /* not kept */ } };
-  const [height, setHeight] = useState(() => storeNum('r2r.roll.fp.h', 140));
+  const height = useRowHeight(); // (RC8 U-10: the line charts' one row height)
   const [common, setCommon] = useSessionState('roll', 'fprun.common2', interaction().equal_scale); // R3 / RC6 4.5: one µm scale for every chart — off at first (each row its own fit, D5)
   const [summary, setSummary] = useSessionState('roll', 'fprun.summary', true); // R10
   const [shown, setShown] = useSessionState<string[] | null>('roll', 'fprun.shown', null); // chart keys "FP1x" (null = all)
@@ -543,7 +544,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         <label key={k} className="row" style={{ gap: 4 }} title={t}><input type="checkbox" data-testid={`fprun-rtshow-${k}`} checked={!!rtShow[k]} onChange={(e) => setRtShow({ ...rtShow, [k]: e.target.checked })} /> {l}</label>))}
       {wide && <label className="row" style={{ gap: 4 }} title="X 왼쪽 · Y 오른쪽, 같은 카메라가 같은 줄"><input type="checkbox" data-testid="fprun-two" checked={twoCol} onChange={(e) => setTwoCol(e.target.checked)} /> 2열</label>}
       <span className="row" style={{ gap: 4 }}>높이 <span className="seg" role="group" aria-label="높이">
-        {HEIGHTS.map(([l, h]) => <button key={h} type="button" className={height === h ? 'on' : ''} onClick={() => { setHeight(h); try { localStorage.setItem('r2r.roll.fp.h', String(h)); } catch { /* not kept */ } }}>{l}</button>)}
+        {HEIGHTS.map(([l, h]) => <button key={h} type="button" className={height === h ? 'on' : ''} onClick={() => setRowHeight(h)}>{l}</button>)}
       </span></span>
     </>
   );
@@ -843,11 +844,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
         <div className="fprun-resize" data-testid="fprun-resize" title="끌어서 차트 높이"
           onPointerDown={(e) => {
             const y0 = e.clientY, h0 = height;
-            const mv = (ev: PointerEvent) => setHeight(Math.max(60, Math.min(400, Math.round(h0 + ev.clientY - y0))));
+            const mv = (ev: PointerEvent) => setRowHeight(Math.max(60, Math.min(400, Math.round(h0 + ev.clientY - y0))), false);
             const up = (ev: PointerEvent) => {
               window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
               const h = Math.max(60, Math.min(400, Math.round(h0 + ev.clientY - y0)));
-              try { localStorage.setItem('r2r.roll.fp.h', String(h)); } catch { /* not kept */ }
+              setRowHeight(h);
             };
             window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
           }} />
