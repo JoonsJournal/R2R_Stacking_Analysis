@@ -157,6 +157,21 @@ export default function RollView() {
   const [m, setM] = useState<RollMatrix | null>(null);
   useEffect(() => { if (res) setM(res); }, [res]);
   useEffect(() => { setEditMode(false); }, [eq, product]);
+  // RC7 묶음 7 B28: a roll correction (split · merge — this screen's or someone else's) renames the rolls after it; the
+  // chosen rolls follow their bars (by name, the last roll fell out of the view after a split)
+  const selBars = useRef<string[]>([]), selVer = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!m || demo) return;
+    const v = m.rolls_version;
+    if (selVer.current !== undefined && v !== selVer.current && selBars.current.length && selected.length) {
+      const keep = new Set(selBars.current);
+      const ids = [...new Set(m.cells.uid.map((u, i) => (keep.has(u) ? m.rows[m.cells.row[i]]?.roll_id : null)).filter((x): x is string => !!x))];
+      if (ids.length && ids.join(',') !== selected.join(',')) setParam({ rolls: ids.join(',') });
+    }
+    selVer.current = v;
+    const sel = new Set(selected);
+    selBars.current = m.cells.uid.filter((_, i) => sel.has(m.rows[m.cells.row[i]]?.roll_id));
+  }, [m, selected.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   // roll corrections are shared: say so when someone else changed them since this screen last saw them
   const seenVersion = useRef<string | null | undefined>(undefined);
   const mine = useRef<string | null>(null);

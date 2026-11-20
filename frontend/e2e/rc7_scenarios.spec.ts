@@ -213,3 +213,28 @@ test('T-2 · B25: ② 품질 보고서 xlsx on a big dataset (about 4 s) — aft
   await page.getByTestId('quality-report-cancel').click({ timeout: 4000 });
   await expect(btn).toHaveText('품질 보고서 xlsx', { timeout: 2000 });
 });
+
+test('S-B6 · B28: a roll split by hand renames the rolls after it — the chosen rolls follow their bars; undone, back', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/roll/E2E?rolls=R1,R2&tab=fprun');
+  const mx = page.getByTestId('mx-main');
+  await expect(mx).toBeVisible({ timeout: 30000 });
+  const ds = new URL(page.url()).searchParams.get('dataset') ?? (await (await page.request.get('/api/datasets')).json()).find((d: { default?: boolean }) => d.default)?.id;
+  try {
+    await page.getByRole('button', { name: '롤 분할/병합…' }).click();
+    await mx.scrollIntoViewIfNeeded();
+    const b = (await mx.boundingBox())!;
+    const before = await (await page.request.get(`/api/equipments/E2E/bars${ds ? `?dataset=${ds}` : ''}`)).json();
+    const nRolls = new Set(before.bars.map((x: { roll_id: string }) => x.roll_id)).size;
+    await page.mouse.click(b.x + b.width * 0.42, b.y + 10); // (R1, a bar in its middle: a new roll starts there)
+    await page.getByRole('dialog').getByRole('button', { name: '적용', exact: true }).click();
+    await expect.poll(async () => (new URL(page.url()).searchParams.get('rolls') ?? '').split(',').length, { timeout: 20000 }).toBe(3); // (before: R1,R2 — the last bars fell out)
+    const after = await (await page.request.get(`/api/equipments/E2E/bars${ds ? `?dataset=${ds}` : ''}`)).json();
+    expect(new Set(after.bars.map((x: { roll_id: string }) => x.roll_id)).size).toBe(nRolls + 1);
+    await page.locator('.mx-edit table').getByRole('button', { name: '취소', exact: true }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: '적용', exact: true }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('rolls'), { timeout: 20000 }).toBe('R1,R2');
+  } finally {
+    if (ds) await page.request.post(`/api/datasets/${ds}/rolls`, { data: { reset: true } });
+  }
+});
