@@ -137,6 +137,8 @@ export function keepSpanNext(): void { keepSpan = true; queueMicrotask(() => { k
 /** RC8 묶음 B (U-7): a bar chart's own span (first · last bar) kept the same as the one selection's — set or let go in any
  *  view or window; the returned function lets it go here and everywhere (Esc · a right click outside it). */
 export function useSpanFollow(span: [string, string] | null, setSpan: (s: [string, string] | null) => void): () => void {
+  // (RC8 5장 S-B1: a tab opened after the span was drawn elsewhere shows it too — it followed only later changes)
+  useEffect(() => { const bars = selection.span?.bars; if (bars && !span) setSpan(bars); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => subscribeSelection(() => {
     const bars = selection.span?.bars ?? null;
     if (!bars) { if (span) setSpan(null); return; }
