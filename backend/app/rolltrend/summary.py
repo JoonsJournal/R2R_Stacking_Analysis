@@ -30,7 +30,7 @@ def _made(eq: str, prod: str, roll: str) -> bool:
 
 
 FAILED = "failed.json"
-ROW_VERSION = 2  # (RC8 U-18: the levels · margins) (a roll's summary row; bump when the row's content changes)
+ROW_VERSION = 3  # (RC8 U-18: the levels · margins; R9-1: why the reset ratio was not computed) (a roll's summary row; bump when the row's content changes)
 _mem_failed: dict[str, str] = {}  # (no dataset folder: kept in memory)
 
 
@@ -168,9 +168,12 @@ def _row(eq: str, prod: str, roll: str, s: dict) -> dict:
         w = a.get("wording", {})
         row["kind"] = w.get("kind", "none")
         main = max(w.get("shares", {"Tx": 0}), key=lambda k: w.get("shares", {}).get(k, 0)) if w.get("shares") else None
-        rho = (a.get("reset", {}).get(main) or {}).get("rho") if main else None
+        rst = (a.get("reset", {}).get(main) or {}) if main else {}
+        rho = rst.get("rho")
         row["rho"] = "≥ 80 %" if rho is not None and rho >= s["reset_high"] else "≤ 20 %" if rho is not None and rho <= s["reset_low"] else \
             "사이" if rho is not None else "계산 못 함"
+        # (RC8 R9-1: why not — counted only, the judgement is the same; the company's 65.7 % has no known cause yet)
+        row["rho_why"] = None if rho is not None else "no_main" if not main else "few_pairs" if (rst.get("n") or 0) < 3 else "other"
         row["ids"] = sorted({x["id"] for x in a.get("findings", [])})
         row["out"] = [k for ob in a.get("outlier_bars", []) for k in ob["kinds"]]
         sh = w.get("share", 0.0)
@@ -222,7 +225,7 @@ def summary() -> dict:
     failed = Counter(bad[k] for k in (heavy.key(*r) for r in rolls) if k in bad)
     n_bars = few = 0
     grow, jit, tbar, lvl, mgs = [], [], [], Counter(), []
-    rho_cat, word_kind, case_n, out_kind = Counter(), Counter(), Counter(), Counter()
+    rho_cat, word_kind, case_n, out_kind, rho_why = Counter(), Counter(), Counter(), Counter(), Counter()
     near = periodic = 0
     periods, cam_eq = [], set()
     analysed = 0
@@ -241,6 +244,8 @@ def summary() -> dict:
         mgs += row.get("mg", [])
         word_kind[row["kind"]] += 1
         rho_cat[row["rho"]] += 1
+        if row.get("rho_why"):
+            rho_why[row["rho_why"]] += 1
         for i in row["ids"]:
             case_n[i] += 1
         if not row["ids"]:
@@ -267,7 +272,7 @@ def summary() -> dict:
         "effect_levels": {k: round(lvl[k] / max(1, sum(lvl.values())), 3) for k in ("none", "small", "big", "grade")} if lvl else None,
         "margin_used_um_p50": round(float(np.median(mgs)), 1) if mgs else None,
         "no_margin_bar_share": round(lvl["µm"] / max(1, sum(lvl.values())), 3) if lvl else None,
-        "reset": pct(rho_cat, analysed), "wording": pct(word_kind, analysed),
+        "reset": pct(rho_cat, analysed), "reset_why": dict(rho_why), "wording": pct(word_kind, analysed),
         "cases_top": [[k, round(v / analysed, 3)] for k, v in case_n.most_common(7)] if analysed else [],
         "outlier_bar_share": {k: round(v / max(1, n_bars), 3) for k, v in out_kind.items()},
         "near_threshold": round(near / analysed, 3) if analysed else None,

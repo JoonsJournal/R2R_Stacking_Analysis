@@ -195,7 +195,8 @@ def test_the_tuning_summary_has_no_names(client_heavy):
     more = c.post(f"/ops/rolltrend-summary/more?max_new=5&dataset={ds}").json()
     assert more["made"] >= 0 and more["left"] >= 0
     s = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
-    assert {"rolls", "growth_um", "jitter_um", "reset", "wording", "cases_top", "outlier_bar_share", "near_threshold", "periodic", "recommend", "effect_levels", "margin_used_um_p50", "no_margin_bar_share"} <= set(s)  # (RC8 U-18)
+    assert {"rolls", "growth_um", "jitter_um", "reset", "wording", "cases_top", "outlier_bar_share", "near_threshold", "periodic", "recommend", "effect_levels", "margin_used_um_p50", "no_margin_bar_share", "reset_why"} <= set(s)  # (RC8 U-18 · R9-1)
+    assert sum(s["reset_why"].values()) == round(s["reset"].get("계산 못 함", 0) * s["rolls"]["analysed"])  # (every "계산 못 함" has its why)
     txt = json.dumps(s, ensure_ascii=False)
     bars = c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"]
     for name in {"EQA", bars[0]["product"], str(bars[0]["roll_id"])}:

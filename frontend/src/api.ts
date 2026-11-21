@@ -530,7 +530,7 @@ export type Diagnosis = {
 export interface RolltrendSummary {
   rolls: { all: number; made: number; analysed: number; bars: number; too_few: number; failed: number; failed_kinds: Record<string, number>; rows_missing?: number };
   growth_um: { p50: number | null; p90: number | null; p99: number | null }; jitter_um: number | null; trend_bar_share: number | null;
-  effect_levels?: Record<EffectLevel, number> | null; margin_used_um_p50?: number | null; no_margin_bar_share?: number | null; // (RC8 U-18)
+  effect_levels?: Record<EffectLevel, number> | null; reset_why?: Partial<Record<'no_main' | 'few_pairs' | 'other', number>>; margin_used_um_p50?: number | null; no_margin_bar_share?: number | null; // (RC8 U-18)
   reset: Record<string, number>; wording: Record<string, number>; cases_top: [string, number][]; outlier_bar_share: Record<string, number>;
   near_threshold: number | null; periodic: { share: number | null; median_layers: number | null }; camera_suspect_equipments: number;
   recommend: { key: string; now: number | null; suggest: number | null; why: string }[]; settings: Record<string, number>;

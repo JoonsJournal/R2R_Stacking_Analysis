@@ -91,7 +91,7 @@ export function RolltrendSummary() {
     ['3', '층별 흔들림의 중앙값', d.jitter_um == null ? '—' : `${d.jitter_um} µm`],
     ['4', '자라는 양이 쓰는 설계 마진: 없음 · 작음 · 큼 · 등급 한 칸 (bar)', d.effect_levels ? (['none', 'small', 'big', 'grade'] as const).map((k) => `${LEVEL_KO[k]} ${pct(d.effect_levels![k])}`).join(' · ') : `"경향 있음" ${pct(d.trend_bar_share)}`],
     ['4a', '쓴 설계 마진의 중앙값 · 설계 마진이 없어 µm 기준을 쓴 bar', `${d.margin_used_um_p50 ?? '—'} µm · ${pct(d.no_margin_bar_share)}`],
-    ['5', '되돌아감', shares(d.reset)],
+    ['5', '되돌아감', `${shares(d.reset)}${d.reset_why && Object.keys(d.reset_why).length ? ` — 계산 못 함 ${Object.values(d.reset_why).reduce((a, b) => a + b, 0)}: 주 모드 없음 ${d.reset_why.no_main ?? 0} · 쌍 부족 ${d.reset_why.few_pairs ?? 0} · 그 밖 ${d.reset_why.other ?? 0}` : ''}`], // (RC8 R9-1: why not computed — the company's 65.7 % had no known cause)
     ['6', '서술 낱말', shares(Object.fromEntries(Object.entries(d.wording).map(([k, v]) => [KIND[k] ?? k, v])))],
     ['7', '많이 나온 유형', d.cases_top.map(([k, v]) => `${k} ${pct(v)}`).join(' · ') || '—'],
     ['8', '이상 bar 의 비율', shares(Object.fromEntries(Object.entries(d.outlier_bar_share).map(([k, v]) => [OUT[k] ?? k, v])))],
