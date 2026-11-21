@@ -1,0 +1,14 @@
+{
+  "_doc": "RC6 원인 분석의 기준값 (docs/RC6_CAUSE_ANALYSIS.md 9장). 덮어쓰기는 config\\cause_overrides.json. 사전 몫 · 점수 · 한계는 app/causeanalysis/prob.py 와 같은 값",
+  "prior": {"roll": 0.40, "equip": 0.40, "camera": 0.12, "other": 0.08},
+  "cap": {"level1": 0.60, "level2": 0.80, "level3": 0.90},
+  "verdict": {"side": 0.70, "side_low": 0.50, "camera": 0.50, "other": 0.40},
+  "range": {"warn_width": 0.30},
+  "level": {"rolls_compare": 3, "rolls_judge": 5, "cap_trend": 0.70},
+  "shape": {"match_same": 0.8, "match_diff": 0.4, "min_r2": 0.5},
+  "share": {"same_cv": 0.25, "differs_cv": 0.45, "_doc": "T5 (롤마다의 크기): 퍼짐 ÷ 공통이 0.25 이하 = 같음, 0.45 이상 = 다름. 크기의 몫(5.7)은 보이기만"},
+  "stop": {"min_minutes": 10, "min_count": 3, "again": 0.30, "not_again": 0.15},
+  "sway": {"window_bars": 4, "min_cycles": 3},
+  "camera": {"noise_ratio": 2.0, "flip": -0.6, "step_alone": 2.5, "read_k": 1.0, "flip_se": 2.0, "_flip_se": "검토 R4-1: '반대'는 관계 + flip_se × 표준오차가 flip 아래일 때만 — 점이 적거나 흩어진 기울기의 우연을 거름", "_read_k": "RC7 6-2: 한 롤에서 카메라의 방향을 읽는 조건 — 나머지 셋의 움직임(bar 마다의 자람과 시작값의 걸음, RMS)이 그 카메라의 층별 흔들림 × read_k 이상일 때만. 못 미치면 '읽을 수 없음'"},
+  "show": {"_doc": "탭 · 시험마다 켜고 끄기 — 합성 장면 검증(10장)을 통과하지 못하면 끈다"}
+}

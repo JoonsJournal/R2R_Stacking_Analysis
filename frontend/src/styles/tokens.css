@@ -1,0 +1,40 @@
+/* Colour tokens from docs/wire_03_roll (design v0.2 §8.1: same colour = same meaning) — mirrors lib/palette.ts (#13). */
+:root {
+  --accent: #1F5FBF;
+  --accent-dark: #174A97;
+  --accent-bg: #E8EFFB;
+
+  --axis-md: #C25E00; /* MD on the 3D axes, t_x and the layer detail */
+  --axis-cd: #1F5FBF; /* CD on the 3D axes, t_y and the layer detail */
+  --c-tilt: #C25E00;
+  --c-bow: #6B3FA0;
+  --c-zigzag: #78350F;
+  --c-scale: #2E7D32;
+  --c-suspect: #6B7280;
+  --none: #C8CDD3; /* 값 없음, one grey everywhere */
+
+  --st-ok: #2E7D32;
+  --st-ok-bg: #CDE8CF;
+  --st-caution: #B45309;
+  --st-caution-bg: #FFD4A3;
+  --st-warning: #B91C1C;
+  --st-warning-bg: #F2A48C;
+
+  --text: #1C1F24;
+  --muted: #5B6470;
+  --border: #D9DCE1;
+  --bg: #F4F5F7;
+  --panel: #FFFFFF;
+  --chip: #EEF0F3;
+  --epoch: #6B3FA0;
+
+  --radius: 8px;
+  --font: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', system-ui, -apple-system, sans-serif; /* system fonts only (offline network) */
+}
+:root { --ng: #7C3AED; --ng-bg: rgba(156, 163, 175, .45); }
+/* grades A–E (lib/grade.ts GRADE_COLORS): E = the DB's GRADE 5 (경사 불량) only */
+:root { /* RC6 (검토 R0-1, MULTIWINDOW 2.5): the layer roles, the play position and the cause sides — the farthest colours (ΔE) from
+   every colour above; the same name = the same meaning in every window (the animation, the roll trend tab, the cause analysis) */
+  --layer-ref: #5F6B7A; --layer-bar-start: #666600; --layer-now: #D100B0; --playhead: #D100B0; --layer-arrow: #9D0085;
+  --side-equipment: #804038; --side-roll: #243B6B; --side-camera: #6B7280; --side-other: #C8CDD3; }
+:root { --grade-a: #2E7D32; --grade-b: #8BC34A; --grade-c: #FBC02D; --grade-d: #F57C00; --grade-e: #D32F2F; --grade-none: #C8CDD3; }
