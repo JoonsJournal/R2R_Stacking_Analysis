@@ -111,6 +111,23 @@ export function Explorer({ ctx }: { ctx: CmdCtx }) {
     }
   }, [look.at, tree]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // B-8: rolls of one equipment · model chosen here are always the one selection's rolls (they were written to it); when
+  // the one selection moved on (another screen, a reload of ③, Back), follow it — whatever order the two arrived in
+  useEffect(() => {
+    if (!tree || !sel.length || !sel.every((k) => k.startsWith('r:'))) return;
+    const groups = new Set(sel.map((k) => k.split('~').slice(0, 2).join('~')));
+    if (groups.size !== 1) return;
+    const l = lookedAt(ds);
+    const [eq, product] = sel[0].slice(2).split('~');
+    const mine = sel.map((k) => k.split('~')[2]).sort().join(',');
+    if (l && l.eq === eq && (l.product ?? product) === product && [...l.rolls].sort().join(',') === mine) return;
+    if (l && l.rolls.length) {
+      const p = l.product ?? tree.equipments.find((e) => e.equip === l.eq)?.products[0]?.product;
+      if (p) { setSel(l.rolls.map((r) => kRoll(l.eq, p, r)), 'follow'); return; }
+    }
+    setSel([], 'follow');
+  }, [look.at, tree, sel.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── keep the focused / framed row in view ──
   const idxOf = (k: string | null) => (k ? all.findIndex((r) => r.key === k) : -1);
   useEffect(() => {
