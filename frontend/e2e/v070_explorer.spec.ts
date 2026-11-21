@@ -140,3 +140,18 @@ test('B-9: another dataset\'s row opens that dataset on this screen\'s first pag
   await expect(page).toHaveURL(/\/roll\/E2F/);
   expect(problems).toEqual([]);
 });
+
+test('검토 R4-4: rolls chosen in the explorer are ②\'s 선택한 롤 (new frame)', async ({ page }) => {
+  await page.goto('/equipment?shell=new');
+  await settled(page);
+  const ds = new URL(page.url()).searchParams.get('dataset');
+  const t = (await (await page.request.get(`/api/explorer${ds ? `?dataset=${ds}` : ''}`)).json()) as { equipments: { equip: string; products: { product: string; rolls: { roll: string }[] }[] }[] };
+  const e = t.equipments.find((x) => x.products.some((p) => p.rolls.length >= 2))!;
+  const p = e.products.find((x) => x.rolls.length >= 2)!;
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type(p.rolls[0].roll.split('@')[0]);
+  await page.getByTestId('search-list').locator('[data-kind="roll"]').first().waitFor();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('aside.tl-side')).toContainText(p.rolls[0].roll.split('@')[0]);
+  await expect(page.locator('aside.tl-side')).toContainText('선택한 롤 (1)');
+});

@@ -3,6 +3,8 @@
 // row height live in the URL; only the rows in view are drawn (155 equipments at 부산), the equipment
 // column and the time axis stay in place while scrolling, the minimap moves the view. Hover = roll summary;
 // click (several) → panel → [롤 보기로 비교] opens ③ with just those rolls.
+import { useShellMode } from '../../lib/shellMode';
+import { lookedAt, useSelection } from '../../lib/link';
 import { XlsxButton } from '../../components/ChartTools';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { countUse, keyName, wheelZooms } from '../../lib/interaction';
@@ -126,6 +128,20 @@ function TimelineScreen() {
     saveLastPick(ds, next);
     setParam('pick', next.length ? encodePick(next) : null);
   };
+  // v0.7.0 (검토 R4-4): in the new frame the explorer and ② choose the same rolls — rolls chosen elsewhere (the explorer,
+  // ③, the search box) become ②'s 선택한 롤; ② keeps its own several-equipment pick when nothing new was chosen
+  const newFrame = useShellMode() === 'new';
+  const look = useSelection();
+  const lookSeen = useRef(look.at);
+  useEffect(() => {
+    if (!newFrame || look.at === lookSeen.current) return;
+    lookSeen.current = look.at;
+    const l = lookedAt(ds);
+    if (!l?.product || !l.rolls.length) return;
+    const next = l.rolls.map((roll) => ({ equip: l.eq, product: l.product!, roll }));
+    if (next.length === items.length && next.every((n) => items.some((x) => same(x, n)))) return;
+    setItems(next);
+  }, [look.at]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {  // a link with ?pick= (reload, shared URL) selects those rolls
     const fromUrl = decodePick(sp.get('pick'));
     if (fromUrl.length && ds) setUI({ rollPick: { dataset: ds, items: fromUrl } });
