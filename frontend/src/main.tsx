@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/type12.css';
 import App from './App';
 import { shellMode } from './lib/shellMode';
 

@@ -1,0 +1,51 @@
+/* v0.7.0 J4 (docs/v070/V070_02 6.2): in the new frame no text below 12 px. Generated from app.css's rules under 12 px —
+   :where() keeps each rule's own weight, so a larger size set by a more particular rule still wins; this file comes after
+   app.css. Inline sizes (style="font-size: 10px") are raised too. The old frame (rc8) is untouched. SVG text (chart
+   ticks) is not HTML text and stays as the charts draw it. */
+:where(:root[data-shell="new"]) .nav .title { font-size: 12px; }
+:where(:root[data-shell="new"]) .nav a .num { font-size: 12px; }
+:where(:root[data-shell="new"]) .nav .nav-foot { font-size: 12px; }
+:where(:root[data-shell="new"]) .panel-sub { font-size: 12px; }
+:where(:root[data-shell="new"]) .small { font-size: 12px; }
+:where(:root[data-shell="new"]) .badge { font-size: 12px; }
+:where(:root[data-shell="new"]) .tooltip { font-size: 12px; }
+:where(:root[data-shell="new"]) .card .k { font-size: 12px; }
+:where(:root[data-shell="new"]) .card .u { font-size: 12px; }
+:where(:root[data-shell="new"]) .card .s { font-size: 12px; }
+:where(:root[data-shell="new"]) .tile { font-size: 12px; }
+:where(:root[data-shell="new"]) .legend { font-size: 12px; }
+:where(:root[data-shell="new"]) .step .cur { font-size: 12px; }
+:where(:root[data-shell="new"]) .log { font-size: 12px; }
+:where(:root[data-shell="new"]) .tile .nl { font-size: 12px; }
+:where(:root[data-shell="new"]) .tile .rs { font-size: 12px; }
+:where(:root[data-shell="new"]) .tile .uq { font-size: 12px; }
+:where(:root[data-shell="new"]) .card .ci { font-size: 12px; }
+:where(:root[data-shell="new"]) .mx-headcols { font-size: 12px; }
+:where(:root[data-shell="new"]) .mx-proflab { font-size: 12px; }
+:where(:root[data-shell="new"]) .mx-mini { font-size: 12px; }
+:where(:root[data-shell="new"]) .mx-tip { font-size: 12px; }
+:where(:root[data-shell="new"]) .lh-axis { font-size: 12px; }
+:where(:root[data-shell="new"]) .lh-ticks span { font-size: 12px; }
+:where(:root[data-shell="new"]) .lh-thumbs button { font-size: 12px; }
+:where(:root[data-shell="new"]) .lp-axis { font-size: 12px; }
+:where(:root[data-shell="new"]) .lp-head { font-size: 12px; }
+:where(:root[data-shell="new"]) .lp-foot { font-size: 12px; }
+:where(:root[data-shell="new"]) .tl-corner { font-size: 12px; }
+:where(:root[data-shell="new"]) .margin-tbl th { font-size: 12px; }
+:where(:root[data-shell="new"]) table.cam-tbl { font-size: 12px; }
+:where(:root[data-shell="new"]) table.cam-tbl th { font-size: 12px; }
+:where(:root[data-shell="new"]) .bar-head .face-chip { font-size: 12px; }
+:where(:root[data-shell="new"]) .cam-chip { font-size: 12px; }
+:where(:root[data-shell="new"]) .ruler-label { font-size: 12px; }
+:where(:root[data-shell="new"]) .cam-fp { font-size: 12px; }
+:where(:root[data-shell="new"]) .fprun-label .muted { font-size: 12px; }
+:where(:root[data-shell="new"]) .fprun-rowname { font-size: 12px; }
+:where(:root[data-shell="new"]) .seg.ld-view button { font-size: 12px; }
+:where(:root[data-shell="new"]) .card .usual { font-size: 12px; }
+:where(:root[data-shell="new"]) .viewport .overlay.br.hint-3d { font-size: 12px; }
+:where(:root[data-shell="new"]) [style*="font-size: 9px"]:not(svg *),
+:where(:root[data-shell="new"]) [style*="font-size: 10px"]:not(svg *),
+:where(:root[data-shell="new"]) [style*="font-size: 11px"]:not(svg *),
+:where(:root[data-shell="new"]) [style*="font-size: 9.5px"]:not(svg *),
+:where(:root[data-shell="new"]) [style*="font-size: 10.5px"]:not(svg *),
+:where(:root[data-shell="new"]) [style*="font-size: 11.5px"]:not(svg *) { font-size: 12px !important; }
