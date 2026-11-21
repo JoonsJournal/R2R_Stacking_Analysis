@@ -1,0 +1,13 @@
+/* docs/v070/mockup/mockup.css .ic — the icon drawing rules (stroke width per size: V070_03 1장) */
+.ic { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; flex: none; stroke-width: 1.6; vertical-align: middle; }
+.ic .a { stroke: var(--d, currentColor); }
+.ic .af { fill: var(--d, currentColor); stroke: none; }
+.ic .aw { fill: var(--d-w2, transparent); stroke: none; }
+.ic .f { fill: currentColor; stroke: none; }
+.ic12 { width: 12px; height: 12px; stroke-width: 2.2; }
+.ic14 { width: 14px; height: 14px; stroke-width: 1.9; }
+.ic16 { width: 16px; height: 16px; stroke-width: 1.7; }
+.ic20 { width: 20px; height: 20px; stroke-width: 1.6; }
+.ic24 { width: 24px; height: 24px; stroke-width: 1.5; }
+.ic32 { width: 32px; height: 32px; stroke-width: 1.35; }
+.ic48 { width: 48px; height: 48px; stroke-width: 1.2; }

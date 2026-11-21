@@ -10,6 +10,8 @@ import { setNotice } from '../lib/viewState';
 import { useScreenRoute } from '../lib/screenRoute';
 import { DatasetSwitch } from '../components/DatasetSwitch';
 import { StatusBar } from '../components/StatusBar';
+import { Icon } from '../icons/Icon';
+import { screenDomain } from './domain';
 import './shell.css';
 
 const SCREENS = [
@@ -30,9 +32,9 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
     navigate(r.to);
   };
   return (
-    <div className="app nshell" data-shell="new">
+    <div className="app nshell" data-shell="new" data-dom={screenDomain(loc.pathname)}>
       <header className="ns-title">
-        <div className="ns-brand" data-testid="app-name" title={appSettings().app_tagline || undefined}>{appSettings().app_name || 'Sherlock BARo ANDA'}</div>
+        <div className="ns-brand" title={appSettings().app_tagline || undefined}><Icon name="a-mark" size={20} /><span data-testid="app-name">{appSettings().app_name || 'Sherlock BARo ANDA'}</span></div>
         <span className="ns-dev">개발 버전</span>
         <span className="ns-fill" />
         <button type="button" className="ns-tbtn" data-testid="shell-to-old" title="v0.6 의 옛 틀로 돌아갑니다 — 이 브라우저에 기억 (주소 끝의 ?shell=new 로 다시 새 틀)"

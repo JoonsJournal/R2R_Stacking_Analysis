@@ -38,3 +38,176 @@
   --layer-ref: #5F6B7A; --layer-bar-start: #666600; --layer-now: #D100B0; --playhead: #D100B0; --layer-arrow: #9D0085;
   --side-equipment: #804038; --side-roll: #243B6B; --side-camera: #6B7280; --side-other: #C8CDD3; }
 :root { --grade-a: #2E7D32; --grade-b: #8BC34A; --grade-c: #FBC02D; --grade-d: #F57C00; --grade-e: #D32F2F; --grade-none: #C8CDD3; }
+
+/* v0.7.0 colour names (G1). The values are docs/v070/mockup/tokens.css (시안 3판) as they are — that file is the source;
+   docs/v070/V070_02 says where each is used. Only under the new frame (<html data-shell="new">): the old frame keeps the
+   v0.6 names and values below untouched (plan acceptance "옛 틀로 돌아가면 rc8 과 같다" — and --line / --grid were used
+   by v0.6 screens without being defined, so defining them for everyone would change the old screens).
+   frame: --app --panel --sunk --bar* --ink --ink2 --ink3 --dis --line --line2 --edge --tint --tint2 --on
+   analysis unit: --eq (equipment) --ro (roll) --ba (bar) --ca (cause), each with -ink (text) -w -w2 (light fills);
+   data-dom on a root gives --d / --d-ink / --d-w / --d-w2 for its unit
+   status: --ok --warn --serious --crit   data: --c1..--c4 --odd --even --play   size shades: --s0..--s4 */
+
+:root[data-shell="new"], :root[data-shell="new"][data-theme="light"] {
+  --app:#EEF2F6;
+  --panel:#FFFFFF;
+  --sunk:#F6F8FB;
+  --bar:#0F172A;
+  --bar-ink:#E8EDF4;
+  --bar-ink2:#9AA8BC;
+  --bar-field:#1E293B;
+  --bar-line:#334155;
+  --ink:#0F172A;
+  --ink2:#334155;
+  --ink3:#586579;
+  --dis:#A3AFC0;
+  --line:#E2E8F0;
+  --line2:#CBD5E1;
+  --edge:#7C8BA0;
+  --tint:rgba(15,23,42,0.05);
+  --tint2:rgba(15,23,42,0.10);
+  --on:#FFFFFF;
+  --eq:#3054AE;
+  --eq-ink:#3054AE;
+  --eq-w:#EEF4FF;
+  --eq-w2:#DDE8FF;
+  --ro:#0D98A4;
+  --ro-ink:#06717A;
+  --ro-w:#E6F7F9;
+  --ro-w2:#CEEFF3;
+  --ba:#B48226;
+  --ba-ink:#875800;
+  --ba-w:#FBF2E7;
+  --ba-w2:#F6E5CF;
+  --ca:#9B3876;
+  --ca-ink:#9B3876;
+  --ca-w:#FDEFF6;
+  --ca-w2:#FADFED;
+  --ok:#15803D;
+  --warn:#B45309;
+  --serious:#C2410C;
+  --crit:#B91C1C;
+  --ok-w:#E7F6EC;
+  --warn-w:#FDF3DC;
+  --crit-w:#FDECEC;
+  --c1:#0A8A91;
+  --c2:#6A50D3;
+  --c3:#C8356B;
+  --c4:#7A8500;
+  --odd:#C2570F;
+  --even:#2F6FD0;
+  --play:#C026A8;
+  --s0:#E6EBF2;
+  --s1:#B9C7DB;
+  --s2:#7E97BC;
+  --s3:#3F5F93;
+  --s4:#172F58;
+  --grid:#E8EDF3;
+  --axis:#94A3B8;
+  --shadow:0 12px 32px rgba(15,23,42,0.16),0 2px 6px rgba(15,23,42,0.08);
+}
+
+:root[data-shell="new"][data-theme="dark"] {
+  --app:#0A101C;
+  --panel:#141C2C;
+  --sunk:#101726;
+  --bar:#060A13;
+  --bar-ink:#E2E8F0;
+  --bar-ink2:#8B99AF;
+  --bar-field:#141C2C;
+  --bar-line:#25304A;
+  --ink:#EEF2F7;
+  --ink2:#C5CFDD;
+  --ink3:#8B99AF;
+  --dis:#55627A;
+  --line:#222C42;
+  --line2:#2E3A55;
+  --edge:#64769A;
+  --tint:rgba(226,232,240,0.06);
+  --tint2:rgba(226,232,240,0.12);
+  --on:#0A101C;
+  --eq:#7999F5;
+  --eq-ink:#93AEFA;
+  --eq-w:#1A2440;
+  --eq-w2:#243358;
+  --ro:#6CD8DB;
+  --ro-ink:#6CD8DB;
+  --ro-w:#0C2A30;
+  --ro-w2:#103A42;
+  --ba:#EBB25F;
+  --ba-ink:#EBB25F;
+  --ba-w:#2E2210;
+  --ba-w2:#433115;
+  --ca:#E17EB9;
+  --ca-ink:#E995C6;
+  --ca-w:#331D2B;
+  --ca-w2:#48283B;
+  --ok:#4ADE80;
+  --warn:#FBBF24;
+  --serious:#FB923C;
+  --crit:#F87171;
+  --ok-w:#0F2A1B;
+  --warn-w:#2E230C;
+  --crit-w:#331616;
+  --c1:#10A9B1;
+  --c2:#8E79EE;
+  --c3:#E0537F;
+  --c4:#9CAE1A;
+  --odd:#DB6F2C;
+  --even:#4C8DE8;
+  --play:#E34CC8;
+  --s0:#1D273B;
+  --s1:#2E4266;
+  --s2:#4A6CA3;
+  --s3:#7FA3DA;
+  --s4:#C4D8F6;
+  --grid:#1E2840;
+  --axis:#55627A;
+  --shadow:0 16px 40px rgba(0,0,0,0.6),0 2px 6px rgba(0,0,0,0.4);
+}
+
+[data-dom="eq"] {
+  --d:var(--eq);
+  --d-ink:var(--eq-ink);
+  --d-w:var(--eq-w);
+  --d-w2:var(--eq-w2);
+}
+[data-dom="ro"] {
+  --d:var(--ro);
+  --d-ink:var(--ro-ink);
+  --d-w:var(--ro-w);
+  --d-w2:var(--ro-w2);
+}
+[data-dom="ba"] {
+  --d:var(--ba);
+  --d-ink:var(--ba-ink);
+  --d-w:var(--ba-w);
+  --d-w2:var(--ba-w2);
+}
+[data-dom="ca"] {
+  --d:var(--ca);
+  --d-ink:var(--ca-ink);
+  --d-w:var(--ca-w);
+  --d-w2:var(--ca-w2);
+}
+[data-dom="no"] {
+  --d:var(--ink);
+  --d-ink:var(--ink);
+  --d-w:var(--tint);
+  --d-w2:var(--tint2);
+}
+
+/* The v0.6 names under the new frame point at the v0.7.0 names, so the screens (still written with the old names) take
+   the new frame's neutrals and font. The chart and status colours (--st-* --grade-* --c-* --axis-* --layer-* --side-*,
+   lib/palette · lib/colors) stay as in v0.6 in rc1 — the charts are v0.6.0's (mockup README); H5 moves them. */
+:root[data-shell="new"] {
+  --text: var(--ink);
+  --muted: var(--ink3);
+  --border: var(--line2);
+  --bg: var(--app);
+  --chip: var(--sunk);
+  --none: var(--dis);
+  --radius: 6px;
+  --font: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', '맑은 고딕', system-ui, -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+}

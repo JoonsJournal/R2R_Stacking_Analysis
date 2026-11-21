@@ -1,16 +1,18 @@
-/* v0.7.0 new frame (G0 skeleton; the sizes and colours follow docs/v070/mockup/mockup.css from G1 on) */
-.nshell { height: 100vh; min-height: 0; overflow: hidden; }
-.ns-title { height: 36px; flex: 0 0 36px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #0F172A; color: #E8EDF4; }
-.ns-brand { font-weight: 700; font-size: 14px; }
-.ns-dev { font-size: 12px; padding: 1px 8px; border-radius: 4px; border: 1px solid #334155; color: #9AA8BC; }
+/* v0.7.0 new frame — sizes from docs/v070/V070_02 7장 · mockup/mockup.css, colours by name only (styles/tokens.css) */
+.nshell { height: 100vh; min-height: 0; overflow: hidden; background: var(--app); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.nshell .mono { font-family: var(--mono); font-size: .93em; }
+.ns-title { height: 40px; flex: 0 0 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--bar); color: var(--bar-ink); }
+.ns-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; letter-spacing: .01em; }
+.ns-dev { font-size: 12px; padding: 1px 7px; border-radius: 3px; border: 1px solid var(--bar-line); color: var(--bar-ink2); }
 .ns-fill { flex: 1 1 auto; }
-.ns-tbtn { height: 26px; padding: 0 10px; border-radius: 4px; border: 1px solid #334155; background: #1E293B; color: #E8EDF4; cursor: pointer; font-size: 12px; }
-.ns-ribbon-tabs { display: flex; gap: 2px; padding: 0 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
-.ns-ribbon-tabs button { height: 32px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; font-size: 14px; }
-.ns-ribbon-tabs button.on { font-weight: 700; border-bottom-color: var(--text); }
+.ns-tbtn { height: 28px; padding: 0 10px; border-radius: 5px; border: 1px solid var(--bar-line); background: var(--bar-field); color: var(--bar-ink); cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.ns-tbtn:hover { border-color: var(--bar-ink2); }
+.ns-ribbon-tabs { height: 34px; flex: 0 0 34px; display: flex; gap: 2px; padding: 0 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.ns-ribbon-tabs button { height: 34px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; font-size: 13px; color: var(--ink2); }
+.ns-ribbon-tabs button.on { font-weight: 700; color: var(--ink); border-bottom-color: var(--d, var(--ink)); }
 .ns-body { display: flex; flex: 1 1 auto; min-height: 0; }
 .ns-doc { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
-.ns-screenbar { display: flex; align-items: center; gap: 12px; padding: 6px 16px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.ns-screenbar { display: flex; align-items: center; gap: 12px; padding: 6px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .ns-screenbar .crumbs { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0; flex-wrap: wrap; }
-.ns-status { flex: 0 0 auto; min-height: 26px; display: flex; align-items: center; padding: 0 12px; background: var(--panel); border-top: 1px solid var(--border); font-size: 12px; }
-.ns-status .statusbar { display: flex; gap: 12px; flex-direction: row; }
+.ns-status { height: 28px; flex: 0 0 28px; display: flex; align-items: center; padding: 0 12px; background: var(--panel); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink2); overflow: hidden; }
+.ns-status .statusbar { display: flex; gap: 12px; flex-direction: row; font-size: 12px; }

@@ -25,12 +25,23 @@ export function resolveShellMode(search: string, remembered: string | null, fall
 
 let current: ShellMode | null = null;
 
+/** <html data-shell> — the v0.7.0 colour names and fonts apply under "new" only (styles/tokens.css); detached windows
+ *  (no frame) follow the same choice. rc1: light only (data-theme="light"). */
+function markRoot(mode: ShellMode): void {
+  try {
+    const el = document.documentElement;
+    el.dataset.shell = mode;
+    if (mode === 'new') el.dataset.theme ??= 'light'; else delete el.dataset.theme;
+  } catch { /* no document (tests) */ }
+}
+
 export function shellMode(): ShellMode {
   if (current) return current;
   const search = typeof window === 'undefined' ? '' : window.location.search;
-  const mark = parse(new URLSearchParams(search).get(KEY));
-  if (mark) store(KEY, mark);
+  const inAddress = parse(new URLSearchParams(search).get(KEY));
+  if (inAddress) store(KEY, inAddress);
   current = resolveShellMode(search, stored(KEY), defaultShellMode());
+  markRoot(current);
   return current;
 }
 
@@ -38,6 +49,7 @@ export function shellMode(): ShellMode {
 export function setShellMode(mode: ShellMode): void {
   store(KEY, mode);
   current = mode;
+  markRoot(mode);
   // drop a stale mark from the address so a reload keeps this choice
   try {
     const u = new URL(window.location.href);

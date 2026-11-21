@@ -7,13 +7,13 @@ test('?shell=new opens the new frame; [옛 틀] goes back and is remembered; ?sh
   const problems = watch(page);
   await page.goto('/roll/E2E?shell=new');
   await settled(page);
-  await expect(page.locator('[data-shell="new"]')).toBeVisible();
+  await expect(page.locator('.nshell')).toBeVisible();
   await expect(page.getByTestId('roll-summary-title')).toBeVisible(); // the screen itself is untouched
   await expect(page.getByRole('navigation', { name: '분석 단계' })).toHaveCount(0);
 
   await page.getByTestId('shell-to-old').click();
   await expect(page.getByRole('navigation', { name: '분석 단계' })).toBeVisible();
-  await expect(page.locator('[data-shell="new"]')).toHaveCount(0);
+  await expect(page.locator('.nshell')).toHaveCount(0);
   expect(new URL(page.url()).searchParams.get('shell')).toBeNull(); // the stale mark is dropped
   expect(new URL(page.url()).pathname).toBe('/roll/E2E');
 
@@ -23,10 +23,10 @@ test('?shell=new opens the new frame; [옛 틀] goes back and is remembered; ?sh
 
   await page.goto('/equipment?shell=new');
   await settled(page);
-  await expect(page.locator('[data-shell="new"]')).toBeVisible();
+  await expect(page.locator('.nshell')).toBeVisible();
   await page.goto('/cause');
   await settled(page);
-  await expect(page.locator('[data-shell="new"]')).toBeVisible(); // remembered the other way
+  await expect(page.locator('.nshell')).toBeVisible(); // remembered the other way
   expect(problems).toEqual([]);
 });
 
@@ -39,7 +39,35 @@ test('new frame: the five screens open and the screen buttons go to them', async
     await tabs.getByRole('button', { name: label, exact: true }).click();
     await settled(page);
     await expect(page).toHaveURL(new RegExp(path.replace(/\//g, '\\/')));
-    await expect(page.locator('[data-shell="new"]')).toBeVisible();
+    await expect(page.locator('.nshell')).toBeVisible();
   }
   expect(problems).toEqual([]);
+});
+
+test('G1: the new frame takes the v0.7.0 colour names and the shipped fonts; the old frame keeps v0.6', async ({ page }) => {
+  const fontReqs: string[] = [];
+  page.on('request', (r) => { if (/\.woff2?($|\?)/.test(r.url()) || /fonts\.(googleapis|gstatic)/.test(r.url())) fontReqs.push(r.url()); });
+  await page.goto('/equipment?shell=new');
+  await settled(page);
+  const v = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const cs = getComputedStyle(document.documentElement);
+    return { shell: document.documentElement.dataset.shell, theme: document.documentElement.dataset.theme, ink: cs.getPropertyValue('--ink').trim(),
+      text: cs.getPropertyValue('--text').trim(), dom: document.querySelector('.nshell')?.getAttribute('data-dom'),
+      font: getComputedStyle(document.body).fontFamily, pretendard: document.fonts.check('14px Pretendard') };
+  });
+  expect(v).toMatchObject({ shell: 'new', theme: 'light', ink: '#0F172A', dom: 'eq', pretendard: true });
+  expect(v.font).toMatch(/^Pretendard/);
+  expect(fontReqs.length).toBeGreaterThan(0);
+  for (const u of fontReqs) expect(new URL(u).origin).toBe(new URL(page.url()).origin); // never the internet
+  await expect(page.locator('.nshell svg[data-icon="a-mark"]')).toBeVisible();
+
+  await page.goto('/equipment?shell=old');
+  await settled(page);
+  const o = await page.evaluate(() => {
+    const cs = getComputedStyle(document.documentElement);
+    return { shell: document.documentElement.dataset.shell, theme: document.documentElement.dataset.theme ?? null, ink: cs.getPropertyValue('--ink').trim(), text: cs.getPropertyValue('--text').trim(), font: getComputedStyle(document.body).fontFamily };
+  });
+  expect(o).toMatchObject({ shell: 'old', theme: null, ink: '', text: '#1C1F24' });
+  expect(o.font).toMatch(/^"Noto Sans KR"/);
 });
