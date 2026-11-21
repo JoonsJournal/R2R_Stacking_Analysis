@@ -33,6 +33,7 @@ export function FrameTip() {
     window.addEventListener('pointermove', move, { passive: true });
     window.addEventListener('pointerdown', hide, true);
     window.addEventListener('scroll', hide, true);
+    window.addEventListener('wheel', hide, { capture: true, passive: true }); // (H3-7: a wheel over what does not scroll)
     window.addEventListener('keydown', hide, true);
     return () => {
       hide();
@@ -40,6 +41,7 @@ export function FrameTip() {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerdown', hide, true);
       window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('wheel', hide, true);
       window.removeEventListener('keydown', hide, true);
     };
   }, []);
