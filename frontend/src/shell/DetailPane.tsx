@@ -33,6 +33,8 @@ function BarDetailView({ uid, layer, ctx }: { uid: string; layer: number | null;
   const [d, err, , retry] = useAsync(() => api.barByUid(uid, 'datum', 20), [uid]);
   const [tab, setTab] = useState('요약');
   const [eq, product] = uid.split('|');
+  // B-12: the one selection may carry a bar of the dataset looked at before (rc8 keeps the bar across datasets) — not an error here
+  if (err && /404/.test(err)) return <div className="dp-empty" data-testid="detail-gone">고른 bar 가 이 데이터 세트에 없습니다 — 탐색기나 차트에서 고르세요.</div>;
   if (err) return <div className="dp-empty">이 bar 를 읽지 못했습니다 — {err} <button type="button" className="btn sm" onClick={retry}>다시 시도</button></div>;
   if (!d || d.uid !== uid) return <div className="dp-empty">bar 를 읽는 중…</div>;
   const b: BarDetail = d;
