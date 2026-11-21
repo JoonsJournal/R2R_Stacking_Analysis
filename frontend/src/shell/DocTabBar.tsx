@@ -19,6 +19,7 @@ export function DocTabs({ ctx }: { ctx: CmdCtx }) {
   const [menu, setMenu] = useState(false);
   const drag = useRef<string | null>(null);
   const url = loc.pathname + loc.search;
+  const onRoll = /^\/roll\//.test(loc.pathname);
   useEffect(() => { docTabs.address(url); }, [url]); // every address the screens go to lands in its tab
   const go = (id: string) => {
     const t = s.tabs.find((x) => x.id === id);
@@ -57,12 +58,12 @@ export function DocTabs({ ctx }: { ctx: CmdCtx }) {
         <span>창 배열</span>
         <span className="seg" role="group" aria-label="창 배열">
           {LAYOUTS.map(([id, icon, label]) => {
-            const c = COMMANDS[id]; const st = cmdState(c, ctx);
+            const c = COMMANDS[id]; const st0 = cmdState(c, ctx); const st = onRoll ? st0 : { on: false, off: '롤 분석에서 씁니다 (보기 › 창 은 롤 분석을 열어 그 배열로)' }; // (R4-5)
             return <button key={id} type="button" className={st.on ? 'on' : ''} aria-pressed={st.on} aria-disabled={st.off ? true : undefined} data-cmd={id}
               aria-label={label} title={st.off ? `${label} — ${st.off}` : label} onClick={() => { if (!st.off) runCmd(c, ctx); }}><Icon name={icon} size={16} /></button>;
           })}
         </span>
-        {(() => { const c = COMMANDS['win.fit']; const st = cmdState(c, ctx); return <button type="button" className="fitb" data-cmd="win.fit" aria-disabled={st.off ? true : undefined} title={st.off ? `배열 맞춤 — ${st.off}` : '열린 창 수에 맞는 배열'} onClick={() => { if (!st.off) runCmd(c, ctx); }}>배열 맞춤</button>; })()}
+        {(() => { const c = COMMANDS['win.fit']; const st = onRoll ? cmdState(c, ctx) : { on: false, off: '롤 분석에서 씁니다' }; return <button type="button" className="fitb" data-cmd="win.fit" aria-disabled={st.off ? true : undefined} title={st.off ? `배열 맞춤 — ${st.off}` : '열린 창 수에 맞는 배열'} onClick={() => { if (!st.off) runCmd(c, ctx); }}>배열 맞춤</button>; })()}
       </div>
     </div>
   );

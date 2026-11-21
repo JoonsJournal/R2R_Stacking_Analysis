@@ -27,6 +27,16 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
   const routeTo = useScreenRoute();
   const ds = useDatasetId();
   const exShown = useExplorerShown();
+  // R4-1: the height the screen can show — ③'s window layouts fill it (the window group, not the whole page)
+  const scrollBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scrollBox.current;
+    if (!el) return undefined;
+    const set = () => el.style.setProperty('--ns-body-h', `${el.clientHeight}px`);
+    set();
+    const ro = new ResizeObserver(set); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [tab, setTab] = useState(() => ribbonTabFor(loc.pathname));
   const [panel, setPanel] = useState<PanelKind | null>(null);
   // the ribbon tab follows the screen when the screen changes (never a selection inside it — V070_04 1장)
@@ -58,7 +68,7 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
         {exShown && <Explorer ctx={ctx} />}
         <main className="ns-doc">
           <DocTabs ctx={ctx} />
-          <div className="ns-scroll">
+          <div className="ns-scroll" ref={scrollBox}>
             <div className="ns-screenbar">
               <div className="crumbs">{crumbs}</div>
               {right}

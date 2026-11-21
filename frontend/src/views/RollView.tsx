@@ -313,7 +313,7 @@ export default function RollView() {
     'win.tb': { run: () => applyLayout('tb'), on: !tabsOff && stack.length >= 2 && layout === 'tb', off: tabsOff },
     'win.g22': { run: () => applyLayout('g22'), on: !tabsOff && stack.length >= 2 && layout === 'g22', off: tabsOff },
     'win.l13': { run: () => applyLayout('l13'), on: !tabsOff && stack.length >= 2 && layout === 'l13', off: tabsOff },
-    'win.fit': { run: () => setLayout(stack.length === 2 ? 'lr' : stack.length === 3 ? 'l13' : 'g22'), off: tabsOff ?? (stack.length < 2 ? '창이 하나입니다 — 맞출 배열이 없음' : null) },
+    'win.fit': { run: () => { setLayout(stack.length === 2 ? 'lr' : stack.length === 3 ? 'l13' : 'g22'); showWindows(); }, off: tabsOff ?? (stack.length < 2 ? '창이 하나입니다 — 맞출 배열이 없음' : null) },
   });
   /** a layout = the tab looked at first, then the chosen ones, then the next chart tabs, to its number of windows */
   function applyLayout(lay: 'one' | 'lr' | 'tb' | 'g22' | 'l13') {
@@ -323,6 +323,12 @@ export default function RollView() {
     const first = all.includes(tab) ? tab : stack[0] ?? 'fprun';
     setStack([first, ...stack.filter((k) => k !== first), ...all.filter((k) => k !== first && !stack.includes(k))].slice(0, n));
     setLayout(lay);
+    showWindows();
+  }
+  /** R4-1: a layout chosen in the new frame brings its windows to the top of the screen — else the press seems to do nothing */
+  function showWindows() {
+    if (!newFrame) return;
+    window.setTimeout(() => document.querySelector('[data-testid="side-stack"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
   }
   useEffect(() => { if (fprunPick) setParam({ sel: fprunPick.uid }); }, [fprunPick?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -575,8 +581,8 @@ export default function RollView() {
                   {stack.map((k) => (
                     <div key={k} className={`side-pane${newFrame ? ` ns-win${(activePane ?? stack[0]) === k ? ' on' : ''}` : ''}`} data-testid={`side-pane-${k}`} data-dom="ro"
                       onPointerDownCapture={newFrame ? () => setActivePane(k) : undefined}
-                      style={newFrame && layout !== 'tb' ? { overflow: 'auto', minHeight: 0, minWidth: 0 } : { height: k === 'fprun' ? 520 : 380, resize: 'vertical', overflow: 'auto', borderBottom: '2px solid var(--border, #C8CDD3)', marginBottom: 6 }}>
-                      <div className="row small win-h" style={{ gap: 6, position: 'sticky', top: 0, zIndex: 5, background: 'var(--panel, #fff)' }}><b>{SIDE_TABS.find(([x]) => x === k)?.[1]}</b>
+                      style={newFrame && layout !== 'tb' ? { overflow: 'auto', minHeight: 0, minWidth: 0 } : { height: k === 'fprun' ? 520 : 380, resize: 'vertical', overflow: 'auto', borderBottom: '2px solid var(--border)', marginBottom: 6 }}>
+                      <div className="row small win-h" style={{ gap: 6, position: 'sticky', top: 0, zIndex: 5, background: 'var(--panel)' }}><b>{SIDE_TABS.find(([x]) => x === k)?.[1]}</b>
                         {newFrame && <span className="win-chips" data-testid={`win-chips-${k}`}><span className="chip mono">{eq}</span>{product && <span className="chip mono">{product}</span>}<span className="chip">롤 {heatRolls.length}</span></span>}
                         {fromEv?.k === k && <span className="muted" data-testid="from-evidence">진단의 근거에서 옴 — <button type="button" className="btn sm" data-testid="from-evidence-back" onClick={() => { setStack(fromEv.stack); setFromEv(null); }}>돌아가기</button></span>}
                         <button type="button" className="btn sm" aria-label="이 칸 빼기" data-testid={`side-close-${k}`} onClick={() => setStack(stack.filter((x) => x !== k))}>✕</button></div>

@@ -89,7 +89,8 @@
 .ns-explorer .tr.foc { outline: 1px dashed var(--ink3); outline-offset: -1px; }
 .ns-explorer .tr.other { color: var(--ink3); }
 .ns-explorer .gd { width: 16px; height: 16px; border-radius: 3px; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; color: var(--on); flex: none; line-height: 1; }
-.ns-explorer .gA { background: var(--ok); } .ns-explorer .gB { background: var(--warn); } .ns-explorer .gC { background: var(--serious); } .ns-explorer .gD, .ns-explorer .gE { background: var(--crit); }
+/* R4-2: the app's one grade scale (lib/grade GRADE_COLORS = --grade-*), never the status colours */
+.ns-explorer .gA { background: var(--grade-a); color: var(--on); } .ns-explorer .gB { background: var(--grade-b); color: var(--ink); } .ns-explorer .gC { background: var(--grade-c); color: var(--ink); } .ns-explorer .gD { background: var(--grade-d); color: var(--ink); } .ns-explorer .gE { background: var(--grade-e); color: var(--on); }
 .ns-explorer .gd.gn { background: none; color: var(--dis); }
 .ns-explorer .ex-empty { padding: 16px 12px; color: var(--ink3); font-size: 13px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .ns-explorer .ex-foot { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
@@ -101,22 +102,24 @@
 .ns-explorer .ex-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; z-index: 5; }
 /* G4: ③ window layouts (V070_06 3장) — the old frame keeps the rc6 vertical stack */
 .nshell .side-stack.lay-lr, .nshell .side-stack.lay-g22, .nshell .side-stack.lay-l13 { display: grid; gap: 8px; }
-.nshell .side-stack.lay-lr { grid-template-columns: 1fr 1fr; grid-auto-rows: 640px; }
-.nshell .side-stack.lay-g22 { grid-template-columns: 1fr 1fr; grid-auto-rows: 460px; }
-.nshell .side-stack.lay-l13 { grid-template-columns: 3fr 2fr; grid-auto-rows: 300px; }
-.nshell .side-stack.lay-l13.n3 { grid-auto-rows: 460px; }
+.nshell .side-stack.lay-lr, .nshell .side-stack.lay-g22, .nshell .side-stack.lay-l13 { height: calc(var(--ns-body-h, 820px) - 16px); min-height: 420px; }
+.nshell .side-stack.lay-lr { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+.nshell .side-stack.lay-g22 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.nshell .side-stack.lay-l13 { grid-template-columns: 3fr 2fr; grid-template-rows: repeat(3, 1fr); }
+.nshell .side-stack.lay-l13.n3 { grid-template-rows: 1fr 1fr; }
+.nshell .side-stack.lay-l13.n2 { grid-template-rows: 1fr; }
 .nshell .side-stack.lay-l13 > :first-child { grid-row: 1 / span 3; }
 .nshell .side-stack.lay-l13.n3 > :first-child { grid-row: 1 / span 2; }
 .nshell .side-stack.lay-l13.n2 > :first-child { grid-row: auto; }
 /* the window in use: its unit colour and the fiducial-like corner marks (V070_06 4.2) — one at a time */
 .nshell .ns-win { position: relative; border: 1px solid var(--line2); border-radius: 6px; padding: 0 6px 6px; background: var(--panel); }
 .nshell .side-stack.lay-tb .ns-win { margin-bottom: 8px; }
-.nshell .ns-win.on { border-color: var(--d); }
-.nshell .ns-win.on::after { content: ""; position: absolute; inset: -3px; pointer-events: none; z-index: 6;
-  background: linear-gradient(var(--d), var(--d)) left top / 12px 2px no-repeat, linear-gradient(var(--d), var(--d)) left top / 2px 12px no-repeat,
-    linear-gradient(var(--d), var(--d)) right top / 12px 2px no-repeat, linear-gradient(var(--d), var(--d)) right top / 2px 12px no-repeat,
-    linear-gradient(var(--d), var(--d)) left bottom / 12px 2px no-repeat, linear-gradient(var(--d), var(--d)) left bottom / 2px 12px no-repeat,
-    linear-gradient(var(--d), var(--d)) right bottom / 12px 2px no-repeat, linear-gradient(var(--d), var(--d)) right bottom / 2px 12px no-repeat; }
+.nshell .ns-win.on { border-color: var(--d); box-shadow: inset 0 0 0 1px var(--d); } /* R4-3: 2 px in all (border + inner line) */
+.nshell .ns-win.on::after { content: ""; position: absolute; inset: 2px; pointer-events: none; z-index: 6;
+  background: linear-gradient(var(--d), var(--d)) left top / 10px 2px no-repeat, linear-gradient(var(--d), var(--d)) left top / 2px 10px no-repeat,
+    linear-gradient(var(--d), var(--d)) right top / 10px 2px no-repeat, linear-gradient(var(--d), var(--d)) right top / 2px 10px no-repeat,
+    linear-gradient(var(--d), var(--d)) left bottom / 10px 2px no-repeat, linear-gradient(var(--d), var(--d)) left bottom / 2px 10px no-repeat,
+    linear-gradient(var(--d), var(--d)) right bottom / 10px 2px no-repeat, linear-gradient(var(--d), var(--d)) right bottom / 2px 10px no-repeat; }
 .nshell .ns-win .win-h { min-height: 32px; font-size: 13px; }
 .nshell .win-chips { display: inline-flex; gap: 4px; }
 .nshell .win-chips .chip { font-size: 12px; padding: 1px 8px; background: var(--sunk); border: 1px solid var(--line); color: var(--ink2); border-radius: 11px; }
