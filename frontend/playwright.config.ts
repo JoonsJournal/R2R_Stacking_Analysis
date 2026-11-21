@@ -37,7 +37,7 @@ export default defineConfig({
       url: `${API}/health`, timeout: 120_000, reuseExistingServer: false, gracefulShutdown: { signal: 'SIGTERM', timeout: 15_000 }, env: { R2R_DB_PW_TEST: DB_PW, R2R_DB_PW_MERGE: DB_PW, R2R_DB_PW_TEST2: DB_PW, R2R_DB_PW_CLOSED: DB_PW },
     },
     {
-      command: `npx vite --host 127.0.0.1 --port ${ports.e2e_web} --strictPort`, env: { R2R_API_URL: API },
+      command: `npx vite --host 127.0.0.1 --port ${ports.e2e_web} --strictPort`, env: { R2R_API_URL: API, VITE_R2R_SHELL: 'old' }, // v0.7.0 (plan 2.2): the rc8 specs run on the old frame; the v070_* specs ask for the new one (?shell=new)
       url: WEB, timeout: 60_000, reuseExistingServer: false, gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
     },
   ],
