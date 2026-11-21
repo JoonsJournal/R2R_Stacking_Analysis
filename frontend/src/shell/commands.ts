@@ -5,6 +5,7 @@ import { type Cmd, type CmdCtx, type Dom } from './cmdCore';
 import { openLayout, remembered } from '../lib/windowLayout';
 import { useUI } from '../store';
 import { explorerShown, setExplorerShown } from './explorerShown';
+import { docTabs } from './docTabs';
 
 export { cmdState, runCmd } from './cmdCore';
 export type { Cmd, CmdCtx } from './cmdCore';
@@ -115,6 +116,14 @@ const list: Cmd[] = [
   { id: 'tool.tune', label: '조정 요약', icon: 'a-tune', dom: 'no', desc: '롤 경향의 조정 요약 · 1 · 2 · 3 % 견주기 (① 데이터)', screen: { ...DATA, missing: '조정 요약은 데이터 세트가 열려 있을 때 ① 에 있습니다' } },
   { id: 'tool.layout', label: '기억한\n배치 열기', icon: 'newwin', dom: 'no', desc: '별도 창들을 기억한 자리에 다시 엶 (기억하기는 화면 줄의 [창 배치 ▾])',
     off: () => (remembered().length ? null : '기억한 별도 창이 없습니다 — 별도 창을 연 뒤 [창 배치 ▾] 에서 기억'), run: () => { openLayout(); } },
+  // ── windows (③ offers the layouts — V070_06 3장) ──
+  { id: 'view.newtab', label: '새 창', icon: 'newwin', dom: 'no', desc: '지금 탭을 하나 더 (문서 탭 [+])', run: () => docTabs.duplicate() },
+  { id: 'win.fit', label: '모두 정렬', icon: 'fit', dom: 'ro', desc: '열린 창 수에 맞는 배열 (배열 맞춤)', screen: { ...ROLL, missing: '롤 분석에서 제품 모델을 고른 뒤에 씁니다' } },
+  { id: 'win.one', label: '하나', icon: 'l1', dom: 'ro', desc: '창 하나 (롤 분석)', screen: { ...ROLL, missing: '롤 분석에서 제품 모델을 고른 뒤에 씁니다' } },
+  { id: 'win.lr', label: '좌우', icon: 'llr', dom: 'ro', desc: '둘을 나란히 (롤 분석)', screen: { ...ROLL, missing: '롤 분석에서 제품 모델을 고른 뒤에 씁니다' } },
+  { id: 'win.tb', label: '위아래', icon: 'ltb', dom: 'ro', desc: '둘 이상을 위아래로 (rc6 의 나란히)', screen: { ...ROLL, missing: '롤 분석에서 제품 모델을 고른 뒤에 씁니다' } },
+  { id: 'win.g22', label: '2 × 2', icon: 'l22', dom: 'ro', desc: '넷 (롤 분석)', screen: { ...ROLL, missing: '롤 분석에서 제품 모델을 고른 뒤에 씁니다' } },
+  { id: 'win.l13', label: '1 + 3', icon: 'l13', dom: 'ro', desc: '큰 창 하나와 작은 창들 (롤 분석)', screen: { ...ROLL, missing: '롤 분석에서 제품 모델을 고른 뒤에 씁니다' } },
   // ── a chart's tool row (ChartTools offers them — the chart pressed last answers; G4: the active window) ──
   ...chartCmds(),
   { id: 'view.explorer', label: '탐색기', icon: 'sbl', dom: 'no', desc: '왼쪽의 탐색기 켜고 끄기', on: () => explorerShown(), run: () => setExplorerShown(!explorerShown()) },
@@ -204,6 +213,8 @@ export const RIBBON: RibbonTab[] = [
     { label: '창 배치', items: ['tool.layout'] },
   ] },
   { id: 'view', label: '보기', groups: [
+    { label: '확대/축소', items: [['chart.tool.zoom', 'chart.full', 'chart.fit']] },
+    { label: '창', items: ['view.newtab', 'win.fit', ['win.one', 'win.lr', 'win.tb'], ['win.g22', 'win.l13']] },
     { label: '표시', items: [['view.explorer', 'view.detail']] },
     { label: '화면', items: [['view.light', 'view.dark', 'view.present']] },
   ] },

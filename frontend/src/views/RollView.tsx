@@ -43,6 +43,7 @@ import { pickCell, saveCell } from '../lib/qualityCut';
 import { CHART_KINDS, CHART_TITLE, type ChartKind, openChartDetached, setChartPlace } from '../lib/chartWindow';
 import { choose, getSelection, lookedAt, subscribeSelection } from '../lib/link';
 import { useOfferMany } from '../shell/commandBus';
+import { useShellMode } from '../lib/shellMode';
 import { showPlace } from '../shell/flash';
 import { openAnimation } from '../lib/animLink';
 
@@ -94,6 +95,10 @@ export default function RollView() {
   }, [eq, selected.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   // L1 analysis panel: the tab in the URL, else the last one seen in this browser, else the first (층 히트맵)
   const [stack, setStack] = useSessionState<string[]>('roll', 'side.stack', []); // RC6 7-3 나란히 보기
+  // v0.7.0 G4 (V070_06 3장): the window layouts of the new frame on this stack — 위아래 (= 나란히, rc6) · 좌우 · 2 × 2 · 1 + 3
+  const [layout, setLayout] = useSessionState<'tb' | 'lr' | 'g22' | 'l13'>('roll', 'side.layout', 'tb');
+  const [activePane, setActivePane] = useState<string | null>(null);
+  const newFrame = useShellMode() === 'new';
   // RC8 F · rc6 #12: a piece of evidence opens its tab beside the one looked at (나란히) — the FP run chart does not
   // disappear under the person's eyes; a tab that cannot stand beside (마진 · 풀링) is switched to as before
   // RC8 F · rc6 #26: what the evidence opened says so — "진단의 근거에서 옴 — [돌아가기]" (back to the stack · tab before)
@@ -303,7 +308,22 @@ export default function RollView() {
     'roll.anim': { run: () => { const c = useUI.getState().fprunCtx; if (c) openAnimation(c); }, off: product ? null : '제품 모델을 고른 뒤에 씁니다' },
     'roll.diag': { run: () => useUI.getState().set({ diagOpen: !useUI.getState().diagOpen }), on: diagOpen, off: product ? null : '제품 모델을 고른 뒤에 씁니다' },
     'roll.matrix': { run: () => showPlace(mxSec.current), off: lowerGroup ? '고른 롤 묶음 보기에서는 매트릭스가 없습니다' : null },
+    'win.one': { run: () => applyLayout('one'), on: !tabsOff && stack.length < 2, off: tabsOff },
+    'win.lr': { run: () => applyLayout('lr'), on: !tabsOff && stack.length >= 2 && layout === 'lr', off: tabsOff },
+    'win.tb': { run: () => applyLayout('tb'), on: !tabsOff && stack.length >= 2 && layout === 'tb', off: tabsOff },
+    'win.g22': { run: () => applyLayout('g22'), on: !tabsOff && stack.length >= 2 && layout === 'g22', off: tabsOff },
+    'win.l13': { run: () => applyLayout('l13'), on: !tabsOff && stack.length >= 2 && layout === 'l13', off: tabsOff },
+    'win.fit': { run: () => setLayout(stack.length === 2 ? 'lr' : stack.length === 3 ? 'l13' : 'g22'), off: tabsOff ?? (stack.length < 2 ? '창이 하나입니다 — 맞출 배열이 없음' : null) },
   });
+  /** a layout = the tab looked at first, then the chosen ones, then the next chart tabs, to its number of windows */
+  function applyLayout(lay: 'one' | 'lr' | 'tb' | 'g22' | 'l13') {
+    if (lay === 'one') { setStack([]); return; }
+    const n = lay === 'g22' || lay === 'l13' ? 4 : 2;
+    const all = SIDE_TABS.map(([k]) => k);
+    const first = all.includes(tab) ? tab : stack[0] ?? 'fprun';
+    setStack([first, ...stack.filter((k) => k !== first), ...all.filter((k) => k !== first && !stack.includes(k))].slice(0, n));
+    setLayout(lay);
+  }
   useEffect(() => { if (fprunPick) setParam({ sel: fprunPick.uid }); }, [fprunPick?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a roll correction changes the shared dataset: confirm first (every viewer gets it)
@@ -551,10 +571,13 @@ export default function RollView() {
               {fromEv && stack.length < 2 && fromEv.k === (sp.get('tab') ?? 'fprun') && fromEv.k !== fromEv.tab && <div className="small muted" data-testid="from-evidence">진단의 근거에서 옴 — <button type="button" className="btn sm" data-testid="from-evidence-back"
                 onClick={() => { const t = fromEv.tab; setFromEv(null); store('roll.tab', t); setParam({ tab: t === 'fprun' ? null : t }); }}>돌아가기</button></div>}
               {stack.length >= 2 ? (
-                <div className="side-stack" data-testid="side-stack" data-tabs={stack.join(',')}>{/* RC6 7-3: the chosen tabs stacked, each pane resizable at its bottom edge */}
+                <div className={`side-stack${newFrame ? ` lay-${layout} n${stack.length}` : ''}`} data-testid="side-stack" data-tabs={stack.join(',')} data-layout={newFrame ? layout : undefined}>{/* RC6 7-3: the chosen tabs stacked, each pane resizable at its bottom edge */}
                   {stack.map((k) => (
-                    <div key={k} className="side-pane" data-testid={`side-pane-${k}`} style={{ height: k === 'fprun' ? 520 : 380, resize: 'vertical', overflow: 'auto', borderBottom: '2px solid var(--border, #C8CDD3)', marginBottom: 6 }}>
-                      <div className="row small" style={{ gap: 6, position: 'sticky', top: 0, zIndex: 5, background: 'var(--panel, #fff)' }}><b>{SIDE_TABS.find(([x]) => x === k)?.[1]}</b>
+                    <div key={k} className={`side-pane${newFrame ? ` ns-win${(activePane ?? stack[0]) === k ? ' on' : ''}` : ''}`} data-testid={`side-pane-${k}`} data-dom="ro"
+                      onPointerDownCapture={newFrame ? () => setActivePane(k) : undefined}
+                      style={newFrame && layout !== 'tb' ? { overflow: 'auto', minHeight: 0, minWidth: 0 } : { height: k === 'fprun' ? 520 : 380, resize: 'vertical', overflow: 'auto', borderBottom: '2px solid var(--border, #C8CDD3)', marginBottom: 6 }}>
+                      <div className="row small win-h" style={{ gap: 6, position: 'sticky', top: 0, zIndex: 5, background: 'var(--panel, #fff)' }}><b>{SIDE_TABS.find(([x]) => x === k)?.[1]}</b>
+                        {newFrame && <span className="win-chips" data-testid={`win-chips-${k}`}><span className="chip mono">{eq}</span>{product && <span className="chip mono">{product}</span>}<span className="chip">롤 {heatRolls.length}</span></span>}
                         {fromEv?.k === k && <span className="muted" data-testid="from-evidence">진단의 근거에서 옴 — <button type="button" className="btn sm" data-testid="from-evidence-back" onClick={() => { setStack(fromEv.stack); setFromEv(null); }}>돌아가기</button></span>}
                         <button type="button" className="btn sm" aria-label="이 칸 빼기" data-testid={`side-close-${k}`} onClick={() => setStack(stack.filter((x) => x !== k))}>✕</button></div>
                       {k === 'fprun' ? <RollFpRun eq={eq} product={product} rolls={heatRolls} selUid={selUid} onBar={pickBar} /> : chartOf(k as ChartKind)}

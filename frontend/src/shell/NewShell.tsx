@@ -14,6 +14,7 @@ import { WindowLayoutMenu } from '../components/WindowLayoutMenu';
 import { screenDomain } from './domain';
 import { type CmdCtx, ribbonTabFor } from './commands';
 import { Ribbon } from './Ribbon';
+import { DocTabs } from './DocTabBar';
 import { Explorer } from './Explorer';
 import { useExplorerShown } from './explorerShown';
 import { TitleBar } from './TitleBar';
@@ -56,13 +57,16 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
       <div className="ns-body">
         {exShown && <Explorer ctx={ctx} />}
         <main className="ns-doc">
-          <div className="ns-screenbar">
-            <div className="crumbs">{crumbs}</div>
-            {right}
-            <WindowLayoutMenu />
-            <DatasetSwitch />
+          <DocTabs ctx={ctx} />
+          <div className="ns-scroll">
+            <div className="ns-screenbar">
+              <div className="crumbs">{crumbs}</div>
+              {right}
+              <WindowLayoutMenu />
+              <DatasetSwitch />
+            </div>
+            <div className="main" data-zoom-guard={/^\/(roll|bar|roll-fp|fp-window)/.test(loc.pathname) ? 1 : undefined}>{children}</div>
           </div>
-          <div className="main" data-zoom-guard={/^\/(roll|bar|roll-fp|fp-window)/.test(loc.pathname) ? 1 : undefined}>{children}</div>
         </main>
       </div>
       <footer className="ns-status"><StatusBar /></footer>

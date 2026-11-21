@@ -35,17 +35,20 @@ export function ContextMenuHost() {
     };
     // a scroll or a resize the person made (the page moved · the window changed size) — not a chart's own layout settling
     const y0 = window.scrollY, w0 = window.innerWidth, h0 = window.innerHeight;
-    const away = () => { if (Math.abs(window.scrollY - y0) > 4 || window.innerWidth !== w0 || window.innerHeight !== h0) closeMenu(); };
+    const sc = document.querySelector('.ns-scroll'), s0 = sc?.scrollTop ?? 0; // (v0.7.0 new frame: the screen scrolls in this box, not the page)
+    const away = () => { if (Math.abs(window.scrollY - y0) > 4 || Math.abs((sc?.scrollTop ?? 0) - s0) > 4 || window.innerWidth !== w0 || window.innerHeight !== h0) closeMenu(); };
     const wheel = () => closeMenu();
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('keydown', key, true);
     window.addEventListener('scroll', away);
+    sc?.addEventListener('scroll', away);
     window.addEventListener('wheel', wheel, { passive: true });
     window.addEventListener('resize', away);
     return () => {
       window.removeEventListener('pointerdown', down, true);
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('scroll', away);
+      sc?.removeEventListener('scroll', away);
       window.removeEventListener('wheel', wheel);
       window.removeEventListener('resize', away);
     };
