@@ -7,6 +7,8 @@ import { useUI } from '../store';
 import { explorerShown, setExplorerShown } from './explorerShown';
 import { docTabs } from './docTabs';
 import { detail } from './detailState';
+import { present } from './present';
+import { startPanel } from './startPanel';
 
 export { cmdState, runCmd } from './cmdCore';
 export type { Cmd, CmdCtx } from './cmdCore';
@@ -131,7 +133,8 @@ const list: Cmd[] = [
   { id: 'view.detail', label: '상세 창', icon: 'sbr', dom: 'no', desc: '오른쪽의 상세 창 켜고 끄기 (두 번 클릭으로도 열림)', on: () => detail.get().open, run: () => detail.toggle() },
   { id: 'view.light', label: '밝게', icon: 'sun', dom: 'no', desc: '밝은 화면', on: () => true, off: () => '지금 밝게입니다 (rc1 은 밝게만)' },
   { id: 'view.dark', label: '어둡게', icon: 'moon', dom: 'no', desc: '어두운 화면', later: RC2 },
-  { id: 'view.present', label: '발표 보기', icon: 'eye', dom: 'no', desc: '글자를 키우고 곁창을 접음', later: RC2 },
+  { id: 'view.present', label: '발표 보기', icon: 'eye', dom: 'no', desc: '탐색기 · 상세 창을 접고 리본은 탭 줄만, 틀의 글자 1.15 배 — Esc 로 돌아옴. 화면 전체를 더 크게는 브라우저 확대(Ctrl +)', on: () => present.on(), run: () => present.toggle() },
+  { id: 'view.start', label: '시작', icon: 'home', dom: 'no', desc: '네 분석의 큰 단추와 최근에 본 것', run: () => startPanel.open() },
   { id: 'help.changes', label: '바뀐 것', icon: 'book', dom: 'no', desc: '이번 버전에서 바뀐 것', run: (c) => c.panel('changes') },
   { id: 'help.about', label: '정보', icon: 'info', dom: 'no', desc: '버전 · 데이터 세트 · 이 브라우저', run: (c) => c.panel('about') },
   { id: 'help.docs', label: '설명서', icon: 'help', dom: 'no', desc: '시작하기 · 형상 지표 · 분석 방법 · 조작', later: AFTER },
@@ -170,6 +173,7 @@ export const RIBBON: RibbonTab[] = [
     { label: '정보', items: ['help.about'] },
   ] },
   { id: 'home', label: '홈', groups: [
+    { label: '시작', items: ['view.start'] },
     { label: '데이터 가져오기', items: ['data.db', 'data.file'] },
     { label: '저장', items: ['ws.save'] },
     { label: '자주 쓰는 도구', items: ['roll.fprun', 'roll.trend', 'bar.3d', 'cause.verdict', 'eq.report', ['home.add', 'home.edit']] },

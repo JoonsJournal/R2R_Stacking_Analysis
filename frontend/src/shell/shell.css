@@ -202,3 +202,28 @@
 .nshell .mx-tip { background: var(--bar); color: var(--bar-ink); border-color: var(--bar-line); box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.5; max-width: 420px; }
 .nshell .mx-tip .muted { color: var(--bar-ink2); }
 .nshell .mx-tip .tip-who { font-weight: 700; }
+/* H7 시작 (V070_06 5장) */
+.ns-doc { position: relative; }
+.ns-start { position: absolute; left: 0; right: 0; top: 36px; bottom: 0; z-index: 25; background: var(--app); overflow: auto; padding: 24px 32px; display: flex; flex-direction: column; gap: 20px; }
+.ns-start button { font: inherit; color: inherit; cursor: pointer; }
+.ns-start .st-head { display: flex; align-items: center; font-size: 20px; }
+.ns-start .st-head .grow { flex: 1; }
+.ns-start .ib { width: 28px; height: 28px; border: 0; background: none; border-radius: 4px; color: var(--ink3); display: flex; align-items: center; justify-content: center; }
+.ns-start .st-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.ns-start .st-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); text-align: left; min-height: 150px; }
+.ns-start .st-card .ic { color: var(--ink2); }
+.ns-start .st-card b { font-size: 16px; }
+.ns-start .st-card span { color: var(--ink3); font-size: 13px; line-height: 1.5; }
+.ns-start .st-card:not(.off):hover { border-color: var(--d); background: var(--d-w); }
+.ns-start .st-card.off { color: var(--dis); cursor: default; } .ns-start .st-card.off .ic { color: var(--dis); --d: var(--dis); }
+.ns-start .soon { font-size: 12px; color: var(--dis); border: 1px solid var(--line2); border-radius: 3px; padding: 0 5px; font-weight: 400; }
+.ns-start .st-recent { display: flex; flex-direction: column; gap: 4px; max-width: 720px; font-size: 14px; }
+.ns-start .st-recent button { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); text-align: left; }
+.ns-start .st-recent .i3 { margin-left: auto; color: var(--ink3); font-size: 12px; }
+.ns-dtabs .st-btn { margin-right: 4px; }
+/* H7 발표 보기 (V070_06 7장): the screen × 1.15 */
+/* B-13: no CSS zoom on the screen — the charts' pointer maths (v0.6) do not know it and picked other cells. The frame's letters
+   grow ×1.15; the whole page is larger with the browser's own zoom (Ctrl +), which the charts follow. */
+:root[data-present] .ns-title, :root[data-present] .ns-ribbon .rt .t, :root[data-present] .ns-dtabs .dt, :root[data-present] .ns-status, :root[data-present] .ns-screenbar { font-size: 115%; }
+:root[data-present] .ns-dtabs { height: 40px; flex-basis: 40px; } :root[data-present] .ns-dtabs .dt { height: 34px; }
+.ns-start .st-none { color: var(--ink3); font-size: 13px; }

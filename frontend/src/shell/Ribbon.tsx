@@ -38,6 +38,11 @@ export function Ribbon({ ctx, tab, setTab }: { ctx: CmdCtx; tab: string; setTab:
   useDetailState(); // (보기 › 상세 창)
   const [folded, setFolded] = useState(() => stored('ribbon.folded') === '1');
   useEffect(() => { store('ribbon.folded', folded ? '1' : null); }, [folded]);
+  useEffect(() => { // H7: 발표 보기 folds the ribbon and gives it back
+    const f = (e: Event) => setFolded(!!(e as CustomEvent<boolean>).detail);
+    window.addEventListener('r2r:ribbon-fold', f);
+    return () => window.removeEventListener('r2r:ribbon-fold', f);
+  }, []);
   const cur: RibbonTab = RIBBON.find((t) => t.id === tab) ?? RIBBON[1];
   const justOpened = useRef(0); // a click that unfolded: the double click it belongs to must not fold again
   return (

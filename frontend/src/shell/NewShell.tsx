@@ -17,6 +17,8 @@ import { Ribbon } from './Ribbon';
 import { DocTabs } from './DocTabBar';
 import { DetailPane } from './DetailPane';
 import { FrameTip } from './FrameTip';
+import { StartPage } from './StartPage';
+import { present } from './present';
 import { browserMenuWanted, frameMenu } from './menus';
 import { Explorer } from './Explorer';
 import { useExplorerShown } from './explorerShown';
@@ -30,6 +32,11 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
   const routeTo = useScreenRoute();
   const ds = useDatasetId();
   const exShown = useExplorerShown();
+  useEffect(() => { // H7: Esc leaves 발표 보기 (the screens still get their Esc)
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && present.on()) present.set(false); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
   // R4-1: the height the screen can show — ③'s window layouts fill it (the window group, not the whole page)
   const scrollBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -76,6 +83,7 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
         {exShown && <Explorer ctx={ctx} />}
         <main className="ns-doc">
           <DocTabs ctx={ctx} />
+          <StartPage ctx={ctx} />
           <div className="ns-scroll" ref={scrollBox}>
             <div className="ns-screenbar">
               <div className="crumbs">{crumbs}</div>

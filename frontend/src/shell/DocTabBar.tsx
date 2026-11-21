@@ -8,6 +8,7 @@ import { stored } from '../lib/browserStore';
 import { useOffers } from './commandBus';
 import { cmdState, COMMANDS, type CmdCtx, runCmd } from './commands';
 import { docTabMenu } from './menus';
+import { startPanel } from './startPanel';
 import { DOM_OF, docTabs, pinRollTab, screenOf, tabTitle, useDocTabs } from './docTabs';
 
 const LAYOUTS: [string, IconName, string][] = [['win.one', 'l1', '하나'], ['win.lr', 'llr', '좌우'], ['win.tb', 'ltb', '위아래'], ['win.g22', 'l22', '2 × 2'], ['win.l13', 'l13', '1 + 3']];
@@ -33,6 +34,7 @@ export function DocTabs({ ctx }: { ctx: CmdCtx }) {
   const onDrop = (e: DragEvent, i: number) => { e.preventDefault(); if (drag.current) docTabs.move(drag.current, i); drag.current = null; };
   return (
     <div className="ns-dtabs" data-testid="doc-tabs">
+      <button type="button" className="add st-btn" aria-label="시작" title="시작 — 네 분석과 최근에 본 것" data-testid="doc-start" onClick={() => startPanel.open()}><Icon name="home" size={16} /></button>
       <div className="dt-list" role="tablist" aria-label="문서 탭">
         {s.tabs.map((t, i) => {
           const { name, target } = tabTitle(t.url, rollTab);
