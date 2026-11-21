@@ -85,11 +85,12 @@ export default function CauseView() {
   const scrollTo = (sel: string) => window.setTimeout(() => showPlace(document.querySelector(sel)), 0);
   const noCause = d ? null : '설비와 롤을 고른 뒤에 씁니다';
   useOfferMany({
-    'cause.verdict': { run: () => scrollTo('[data-testid="cause-verdict"]'), off: noCause },
-    'cause.cand': { run: () => scrollTo('[data-testid="cause-cands"]'), off: noCause },
+    // (B-21: with nothing found the verdict and the candidates are not drawn — then the found list · the 설비 · 롤 tab)
+    'cause.verdict': { run: () => { if (!document.querySelector('[data-testid="cause-verdict"]')) setTab('eq_roll'); scrollTo('[data-testid="cause-verdict"], [data-testid="cause-tabpane-eq_roll"]'); }, off: noCause },
+    'cause.cand': { run: () => scrollTo('[data-testid="cause-cands"], [data-testid="cause-found"]'), off: noCause },
     'cause.table': { run: () => { setTab('eq_roll'); scrollTo('[data-testid="cause-tab-eq_roll"]'); }, on: !!d && tab === 'eq_roll', off: noCause },
     'cause.data': { run: () => { setTab('data'); scrollTo('[data-testid="cause-tab-data"]'); }, on: !!d && tab === 'data', off: noCause },
-    'cause.copy': { run: () => { if (d) void navigator.clipboard?.writeText(copyText(d)); }, off: noCause },
+    'cause.copy': { run: () => { if (d) void navigator.clipboard?.writeText(copyText(d)).then(() => useUI.getState().notify('원인 분석 보고서를 글로 복사했습니다'), () => useUI.getState().notify('복사하지 못했습니다 — 브라우저가 클립보드를 막음')); }, off: noCause }, // (J1-3: say it was copied)
   });
   const nav = useAppNav();
   const setRollList = (r: string[]) => {

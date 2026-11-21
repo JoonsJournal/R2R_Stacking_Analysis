@@ -109,8 +109,9 @@ test('same command as the in-screen control: value kind, 층, 진단, 나란히,
   await expect(btn(page, 'roll.diag')).toHaveClass(/\bon\b/);
   await btn(page, 'roll.diag').click();
   await expect(page.getByTestId('diag-panel')).toHaveCount(0);
-  await btn(page, 'roll.side').click();
-  await expect(page.getByTestId('side-menu')).toHaveAttribute('open', '');
+  await btn(page, 'roll.side').click(); // (B-20: the folded 나란히 menu — the ribbon sets two windows side by side)
+  await expect(page.locator('[data-testid="side-stack"] .ns-win, [data-testid="side-stack"] > *')).not.toHaveCount(1);
+  await expect(btn(page, 'roll.side')).toHaveClass(/\bon\b/);
   const before = context.pages().length;
   const [pop] = await Promise.all([context.waitForEvent('page'), btn(page, 'roll.anim').click()]);
   await pop.waitForLoadState();

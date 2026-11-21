@@ -306,7 +306,8 @@ export default function RollView() {
   useOfferMany({
     'roll.fprun': tabOffer('fprun'), 'roll.trend': tabOffer('trend'), 'roll.datum': tabOffer('datum'), 'roll.layers': tabOffer('layers'),
     'roll.chain': tabOffer('chain'), 'roll.margin': tabOffer('margin'), 'roll.pooled': tabOffer('pooled'),
-    'roll.side': { run: () => showPlace(sideMenu.current), off: tabsOff, on: stack.length >= 2 },
+    // (new frame: the 나란히 menu is folded (J2) — the ribbon's 나란히 sets two windows side by side; old frame: the menu)
+    'roll.side': { run: () => (newFrame ? applyLayout('lr') : showPlace(sideMenu.current)), off: tabsOff, on: stack.length >= 2 },
     'roll.anim': { run: () => { const c = useUI.getState().fprunCtx; if (c) openAnimation(c); }, off: product ? null : '제품 모델을 고른 뒤에 씁니다' },
     'roll.diag': { run: () => useUI.getState().set({ diagOpen: !useUI.getState().diagOpen }), on: diagOpen, off: product ? null : '제품 모델을 고른 뒤에 씁니다' },
     'roll.matrix': { run: () => showPlace(mxSec.current), off: lowerGroup ? '고른 롤 묶음 보기에서는 매트릭스가 없습니다' : null },

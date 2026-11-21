@@ -11,7 +11,7 @@ import { rollHref } from '../lib/pick';
 import { useUI } from '../store';
 import { type CmdCtx, cmdState, COMMANDS, runCmd } from './commands';
 import { explorerGo } from './explorerGo';
-import { type Group, type Hit, barQuery, search } from './searchModel';
+import { type Group, type Hit, search } from './searchModel';
 
 const ICON: Record<Group['key'], IconName> = { cmd: 'search', eq: 'o-eq', prod: 'o-pm', roll: 'o-ro', bar: 'o-ba' };
 
@@ -59,7 +59,7 @@ export function SearchBox({ ctx }: { ctx: CmdCtx }) {
   const sel = getSelection();
   const looked = sel.eq && sel.product && (sel.rolls?.length ?? 0) === 1 && (!sel.ds || sel.ds === ds) ? { eq: sel.eq, product: sel.product, roll: sel.rolls![0] } : null;
   const rollKey = looked ? `${looked.eq}~${looked.product}~${looked.roll}` : '';
-  const wantBars = barQuery(q) != null && !!looked;
+  const wantBars = open && !!looked; // (read when the box opens: "bar 2" + Enter right away finds it)
   useEffect(() => {
     if (!wantBars || !looked || bars?.key === rollKey) return;
     api.explorerBars(looked.eq, looked.product, looked.roll).then((list) => setBars({ key: rollKey, list })).catch(() => setBars({ key: rollKey, list: [] }));
@@ -74,14 +74,13 @@ export function SearchBox({ ctx }: { ctx: CmdCtx }) {
   const done = () => { setOpen(false); input.current?.blur(); };
   const go = (h: Hit, first: boolean) => {
     if (h.kind === 'cmd') { const c = COMMANDS[h.id]; if (c && !cmdState(c, ctx).off) { runCmd(c, ctx); done(); } return; }
-    if (first) { // choose it and open its first analysis
-      if (h.kind === 'eq') ctx.go(`/roll/${encodeURIComponent(h.eq)}`);
-      else if (h.kind === 'prod') ctx.go(`/roll/${encodeURIComponent(h.eq)}?product=${encodeURIComponent(h.product)}`);
-      else if (h.kind === 'roll') { const u = rollHref([{ equip: h.eq, product: h.product, roll: h.roll }]); if (u) ctx.go(u); }
-      else ctx.go(barHref(h.uid));
-    }
     explorerGo(h.kind === 'eq' ? { kind: 'eq', eq: h.eq } : h.kind === 'prod' ? { kind: 'prod', eq: h.eq, product: h.product }
       : h.kind === 'roll' ? { kind: 'roll', eq: h.eq, product: h.product, roll: h.roll } : { kind: 'bar', eq: h.eq, product: h.product, roll: h.roll, uid: h.uid });
+    if (first) { // and open its first analysis — after the choice has settled (the screen under writes the choice to its address)
+      const to = h.kind === 'eq' ? `/roll/${encodeURIComponent(h.eq)}` : h.kind === 'prod' ? `/roll/${encodeURIComponent(h.eq)}?product=${encodeURIComponent(h.product)}`
+        : h.kind === 'roll' ? rollHref([{ equip: h.eq, product: h.product, roll: h.roll }]) : barHref(h.uid);
+      if (to) window.setTimeout(() => ctx.go(to), 0);
+    }
     done();
   };
   const onKey = (e: React.KeyboardEvent) => {
