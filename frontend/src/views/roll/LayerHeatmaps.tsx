@@ -186,7 +186,9 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   // C5: the same cells on the minutes axis, and which axis explains the pattern (R² of the row means)
   const timeAxis = useMemo(() => {
     const tOf = (g: Grid) => (p: number, r: number) => g.bars[p]?.t_min?.[g.rows[r] - 1] ?? null;
-    const maxT = Math.max(0, ...shown.flatMap((g) => g.bars.flatMap((b) => (b?.t_min ?? []).filter((x): x is number => x != null))));
+    // (v0.7.0 B-25: a loop — five rolls × bars × layers as spread arguments overflowed the stack: "Maximum call stack size exceeded")
+    let maxT = 0;
+    for (const g of shown) for (const b of g.bars) for (const x of b?.t_min ?? []) if (x != null && x > maxT) maxT = x;
     if (!(maxT > 0)) return null;
     const tg = shown.map((g) => ({ ...g, v: toTimeGrid(g.v, g.nCols, g.L, tOf(g), maxT), rows: g.rows.map((_, r) => Math.round((r * maxT) / g.L)),
       sub: `${g.sub} · 세로 = 경과 분 (0~${Math.round(maxT)})` }));

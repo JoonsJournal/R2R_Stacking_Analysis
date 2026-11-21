@@ -31,9 +31,11 @@ const TABS = [['eq_roll', '설비 대 롤'], ['position', '롤 위치'], ['sway'
 
 export default function CauseView() {
   const [sp, setSp] = useSearchParams();
-  const ctx = useUI((s) => s.fprunCtx), cond = useUI((s) => s.rtCond);
+  const ctxAny = useUI((s) => s.fprunCtx), cond = useUI((s) => s.rtCond);
   // RC8 묶음 A (U-8): the set looked at (lib/link) is ⑤'s source and ⑤'s choice is the set — ③ shows what ⑤ chose
   const ds = useDatasetId();
+  // (v0.7.0 B-24: what ③ showed in another dataset is not this one's — its equipment and rolls asked here went 404 again and again)
+  const ctx = ctxAny && (!ctxAny.dataset || !ds || ctxAny.dataset === ds) ? ctxAny : null;
   const look = lookedAt(ds);
   const eq = sp.get('eq') ?? look?.eq ?? ctx?.eq ?? '';
   const [rolls, setRolls] = useState<string[]>(() => (sp.get('rolls') ?? (look && look.eq === eq ? look.rolls : ctx?.rolls ?? []).join(',')).split(',').filter(Boolean));
