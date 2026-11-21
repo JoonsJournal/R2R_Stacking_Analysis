@@ -273,3 +273,6 @@
    mounted, so the ribbon's commands they offer still run. ① (the load itself) and ⑤ (ten tabs, two in the ribbon) stay. */
 :root[data-shell="new"] .nshell [data-testid="tl-view"] { display: none; }
 :root[data-shell="new"] .nshell .bar-tools [data-testid="parity-select"] { display: none; }
+/* J1-5: the two text fields of the frame show focus on their box (the field itself has no outline) */
+.ns-explorer .fld:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
+.ns-title .ns-find:focus-within { outline: 2px solid var(--bar-ink); outline-offset: 1px; }
