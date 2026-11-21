@@ -15,6 +15,7 @@ import { DisplayPanel } from './DisplayPanel';
 import { SizesPanel } from './SizesPanel';
 import { DatasetOps } from './DatasetOps';
 import { RolltrendSummary } from './RolltrendSummary';
+import { useOfferMany } from '../shell/commandBus';
 
 interface Picked { file: File; path: string }
 
@@ -68,14 +69,22 @@ export default function LoadView() {
   const total = files.reduce((a, f) => a + f.file.size, 0);
   const counts = files.reduce<Record<string, number>>((a, f) => { const k = kindOf(f.path); a[k] = (a[k] ?? 0) + 1; return a; }, {});
   const running = job != null;
+  // v0.7.0 G2: the ribbon's DB 연결 · 파일 열기 · 조정 요약 go to these same sections of ①
+  const dbSec = useRef<HTMLElement>(null);
+  const fileSec = useRef<HTMLDetailsElement>(null);
+  const openAt = (el: Element | null) => { if (!el) return; if (el instanceof HTMLDetailsElement) el.open = true; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  useOfferMany({
+    'data.db': { run: () => openAt(dbSec.current) },
+    'data.file': { run: () => openAt(fileSec.current) },
+  });
 
   return (
     <Shell crumbs={<span className="muted">① 데이터 로드 — DB(SQL Server) 조회가 기본, 파일(.zip / .csv) 은 보조</span>}>
-      <section className="panel">
+      <section ref={dbSec} className="panel">
         <span className="panel-title">DB 에서 로드</span>
         <DbLoad />
       </section>
-      <details className="panel fold" data-testid="file-load">
+      <details ref={fileSec} className="panel fold" data-testid="file-load">
         <summary className="panel-title">파일로 로드 (보조)</summary>
         <span className="panel-title">파일 선택</span>
         <div className={`drop${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }}

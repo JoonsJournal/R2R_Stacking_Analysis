@@ -10,6 +10,7 @@ import { L, Lko } from '../../lib/labels';
 import { useDiagnosis } from '../../lib/rollTrend';
 import { useUI } from '../../store';
 import { diagMarkdown, localDay, saveMarkdown } from '../../lib/diagMarkdown';
+import { useOffer } from '../../shell/commandBus';
 
 const SIDE_KEY: Record<string, string> = { roll: 'side_roll', equip: 'side_equip', camera: 'side_camera' };
 
@@ -17,6 +18,8 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
   onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void }) {
   const [copied, setCopied] = useState(false);
   const job = useJob('diagnosis'); // (RC8 묶음 C: the server job's stages)
+  // v0.7.0 G2: 내보내기 › Markdown 으로 = this panel's [Markdown 받기]
+  useOffer('export.md', () => { if (diag) saveMarkdown(diagMarkdown(diag, (id) => Lko(`hyp_${id}`)), `진단_${diag.equip_id}_${localDay()}.md`); }, diag ? null : '진단을 계산하는 중입니다');
   if (!diag) return <aside className="diag-panel" data-testid="diag-panel"><LoadState err={err} onRetry={onRetry} compact label="진단을 계산하는 중…" job={job} /></aside>;
   const one = diag.level <= 1;
   const sides = (['roll', 'equip', 'camera'] as const).filter((s) => diag.sides[s]);

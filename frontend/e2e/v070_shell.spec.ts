@@ -30,13 +30,14 @@ test('?shell=new opens the new frame; [옛 틀] goes back and is remembered; ?sh
   expect(problems).toEqual([]);
 });
 
-test('new frame: the five screens open and the screen buttons go to them', async ({ page }) => {
+test('new frame: the five screens open from the ribbon buttons', async ({ page }) => {
   const problems = watch(page);
   await page.goto('/data?shell=new');
   await settled(page);
-  const tabs = page.getByRole('navigation', { name: '리본 탭' });
-  for (const [label, path] of [['설비 분석', '/equipment'], ['롤 분석', '/roll/'], ['Bar 분석', '/bar/'], ['원인 분석', '/cause'], ['데이터', '/data']] as const) {
-    await tabs.getByRole('button', { name: label, exact: true }).click();
+  for (const [tab, cmd, path] of [['설비 분석', 'eq.timeline', '/equipment'], ['설비 분석', 'go.roll', '/roll/'], ['롤 분석', 'go.bar', '/bar/'],
+    ['롤 분석', 'go.cause', '/cause'], ['파일', 'go.data', '/data']] as const) {
+    await page.getByRole('navigation', { name: '리본 탭' }).getByRole('tab', { name: tab }).click();
+    await page.locator(`.ns-ribbon [data-cmd="${cmd}"]`).first().click();
     await settled(page);
     await expect(page).toHaveURL(new RegExp(path.replace(/\//g, '\\/')));
     await expect(page.locator('.nshell')).toBeVisible();

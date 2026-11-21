@@ -69,7 +69,7 @@ function ViewSwitch() {
     <span className="seg" role="group" aria-label="② 보기" data-testid="tl-view">
       <button type="button" className={v === 'timeline' ? 'on' : ''} data-testid="tl-view-timeline" onClick={() => go('timeline')}>타임라인</button>
       <button type="button" className={v === 'compare' ? 'on' : ''} data-testid="tl-view-compare" onClick={() => go('compare')}>설비 비교</button>
-      <XlsxButton name="quality" url={api.qualityReportUrl()} label="품질 보고서 xlsx" file="quality.xlsx" testid="quality-report" style={{ marginLeft: 6 }}
+      <XlsxButton name="quality" cmd="eq.report" url={api.qualityReportUrl()} label="품질 보고서 xlsx" file="quality.xlsx" testid="quality-report" style={{ marginLeft: 6 }}
         title="설비·롤·bar 의 등급 분포, B·C 이하 비율, 주 갈래와 주 요인 (Main factor) (xlsx, 시트 3개 — 이름은 텍스트, 날짜는 날짜 형식) — 큰 데이터셋은 몇 초" />
     </span>
   );

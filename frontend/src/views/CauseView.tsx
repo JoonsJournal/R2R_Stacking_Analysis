@@ -16,6 +16,7 @@ import { choose, getSelection, lookedAt, subscribeSelection } from '../lib/link'
 import { useAppNav } from '../lib/nav';
 import { condText, excludeOf } from '../lib/rollTrend';
 import { useUI } from '../store';
+import { useOfferMany } from '../shell/commandBus';
 
 const SIDE = { equip: '설비 쪽', roll: '롤 쪽', camera: '카메라' } as const;
 const SIDE_COLOR = { equip: '#804038', roll: '#243B6B', camera: '#6B7280' } as const; // (MULTIWINDOW 2.5 — 밤색 · 남색 · 회색)
@@ -79,6 +80,16 @@ export default function CauseView() {
   const fam = d?.families.find((f) => f.key === famKey) ?? d?.families[0] ?? null;
   const [tab, setTab] = useState<string>('eq_roll');
   const [stair, setStair] = useState<CauseCand | null>(null);
+  // v0.7.0 G2: the ribbon's 원인 분석 buttons are these same places (the verdict, the candidates, the tabs, [보고서 복사])
+  const scrollTo = (sel: string) => window.setTimeout(() => document.querySelector(sel)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0);
+  const noCause = d ? null : '설비와 롤을 고른 뒤에 씁니다';
+  useOfferMany({
+    'cause.verdict': { run: () => scrollTo('[data-testid="cause-verdict"]'), off: noCause },
+    'cause.cand': { run: () => scrollTo('[data-testid="cause-cands"]'), off: noCause },
+    'cause.table': { run: () => { setTab('eq_roll'); scrollTo('[data-testid="cause-tab-eq_roll"]'); }, on: !!d && tab === 'eq_roll', off: noCause },
+    'cause.data': { run: () => { setTab('data'); scrollTo('[data-testid="cause-tab-data"]'); }, on: !!d && tab === 'data', off: noCause },
+    'cause.copy': { run: () => { if (d) void navigator.clipboard?.writeText(copyText(d)); }, off: noCause },
+  });
   const nav = useAppNav();
   const setRollList = (r: string[]) => {
     setRolls(r); const n = new URLSearchParams(sp); n.set('eq', eq); n.set('rolls', r.join(',')); setSp(n, { replace: true });
@@ -502,9 +513,11 @@ function Overlay({ curves }: { curves: number[][] }) {
     </svg>);
 }
 
+const copyText = (d: Cause) => [`[원인 분석] ${d.equip_id} · 롤 ${d.rolls.length}개 · 근거 수준 ${d.level}`, ...d.families.map((f) =>
+  `- ${f.title}: ${f.verdict} — ${f.candidates.slice(0, 3).map((c) => `${Lko(`hyp_${c.id}`)} ${c.pct} (${c.range[0]} ~ ${c.range[1]})`).join(' · ')}`)].join('\n');
+
 function CopyReport({ d }: { d: Cause }) {
   const [ok, setOk] = useState(false);
-  const text = () => [`[원인 분석] ${d.equip_id} · 롤 ${d.rolls.length}개 · 근거 수준 ${d.level}`, ...d.families.map((f) =>
-    `- ${f.title}: ${f.verdict} — ${f.candidates.slice(0, 3).map((c) => `${Lko(`hyp_${c.id}`)} ${c.pct} (${c.range[0]} ~ ${c.range[1]})`).join(' · ')}`)].join('\n');
+  const text = () => copyText(d);
   return <button type="button" className="btn sm" data-testid="cause-copy" onClick={() => { void navigator.clipboard?.writeText(text()).then(() => setOk(true)); }}>{ok ? '복사함' : '보고서 복사'}</button>;
 }

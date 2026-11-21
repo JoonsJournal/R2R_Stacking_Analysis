@@ -8,6 +8,7 @@ import { api, forgetCached, type JobSnap } from '../api';
 import { useAsync } from '../hooks';
 import { LEVEL_KO } from '../lib/effect';
 import { JobProgress } from '../components/LoadState';
+import { useOffer } from '../shell/commandBus';
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(x * 1000) / 10} %`);
 const shares = (m: Record<string, number>) => Object.entries(m).map(([k, v]) => `${k} ${pct(v)}`).join(' · ') || '—';
@@ -97,6 +98,8 @@ export function RolltrendSummary() {
   const [run, setRun] = useState<Run | null>(null);
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
   const ctl = useRef<AbortController | null>(null);
+  const box = useRef<HTMLDetailsElement>(null); // v0.7.0 G2: 도구 › 조정 요약 opens this
+  useOffer('tool.tune', () => { if (box.current) { box.current.open = true; box.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
   const [, tick] = useState(0);
   useEffect(() => { if (!run) return undefined; const id = setInterval(() => tick((x) => x + 1), 500); return () => clearInterval(id); }, [run]);
   useEffect(() => () => ctl.current?.abort(), []); // (leaving the screen stops watching — the server job goes on)
@@ -163,7 +166,7 @@ export function RolltrendSummary() {
     ['12', '설비 분석', '원인 분석에서'],
   ] : [];
   return (
-    <details className="panel" data-testid="rolltrend-summary">
+    <details ref={box} className="panel" data-testid="rolltrend-summary">
       <summary className="panel-title" style={{ cursor: 'pointer' }}>롤 경향 조정 요약</summary>
       <div className="small muted">손으로 옮겨 적을 수 있는 숫자 열두 줄 — 설비·모델·롤 이름과 측정값은 넣지 않습니다. 이 숫자로 config\rolltrend_overrides.json 의 기준값을 고칩니다(권고는 저절로 바꾸지 않음).</div>
       {err && <div className="small warn-txt">{err}</div>}

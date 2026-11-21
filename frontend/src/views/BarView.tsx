@@ -42,6 +42,7 @@ import { IndexStory } from './bar/IndexStory';
 import { TrendTable } from './bar/TrendTable';
 import { ConclusionButton, ConclusionStrip, ContextBadges } from './bar/ConclusionLine';
 import { ChainPanel } from './bar/ChainPanel';
+import { useOfferMany } from '../shell/commandBus';
 import { type Component, COMPONENT_KO, COMPONENTS, componentLayers, type Part, PART_KO, PARTS } from '../lib/components';
 import { CARD_LANES, releaseSeg } from '../lib/trend';
 import { FpDock, FpWindows } from './bar/FpWindow';
@@ -331,6 +332,19 @@ export default function BarView() {
     }
   }, [detail, ds]);
   const [profTab, setProfTab] = useSessionState<'layer' | 'fp'>('bar', 'profTab', 'layer'); // W8
+  // v0.7.0 G2: the ribbon's Bar 분석 buttons are these same controls ([프로파일 접기], the profile tabs, [원인 ▾], [모두 열기])
+  const uiBar = { profFold: useUI((st) => st.profFold), causeOpen: useUI((st) => st.causeOpen), barFp: useUI((st) => st.barFp) };
+  const fold = (v: boolean) => { useUI.getState().set({ profFold: v }); store('ui.profFold', v ? '1' : null); };
+  const noBar = detail ? null : 'bar 를 연 뒤에 씁니다';
+  useOfferMany({
+    'bar.3d': { run: () => fold(!useUI.getState().profFold), on: uiBar.profFold, off: noBar },
+    'bar.layers': { run: () => { fold(false); setProfTab('layer'); }, on: !uiBar.profFold && (profTab === 'layer' || !uiBar.barFp), off: noBar },
+    'bar.index': { run: () => document.querySelector('aside.bar-side')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), off: noBar },
+    'bar.water': { run: () => useUI.getState().set({ causeOpen: !useUI.getState().causeOpen }), on: uiBar.causeOpen && !!detail?.margin,
+      off: noBar ?? (detail?.margin ? null : '설계 마진이 없는 자료 — 요인 폭포를 그릴 수 없습니다') },
+    'bar.fp': { run: () => (detail?.cams?.points ?? []).forEach((p) => openFp(p.channel)),
+      off: noBar ?? (!uiBar.barFp ? '[3D 표시 ▾] 에서 "④ 의 FP 차트"를 켠 뒤에 씁니다' : (detail?.cams?.points ?? []).length ? null : '카메라 자료가 없습니다') },
+  });
   // K1: the bar's result bundle (segments, events, decisive layers … in one answer)
   const [res] = useAsync(() => (detail ? api.results(detail.uid).catch(() => null) : Promise.resolve(null)), [detail?.uid]);
   const segs = res;

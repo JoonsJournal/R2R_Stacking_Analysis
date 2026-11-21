@@ -3,7 +3,8 @@
 //   [붙이기|떠 있는 창|별도 창] [PNG][xlsx][?]  then the chart's own items.
 // Every button says its shortcut in its tooltip (Ctrl or ⌘ as this computer has it); a held key lights its tool;
 // [?] shows the controls on one page. The parity is the program's one choice (④'s too).
-import { type ReactNode, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useOffer, useOfferMany } from '../shell/commandBus';
 import { PARITY_LABELS, type Parity } from '../lib/analysisSettings';
 import { store as keep } from '../lib/browserStore';
 import { countUse, hintLine, interaction, keyName, type Tool, TOOLS, toolTip } from '../lib/interaction';
@@ -37,11 +38,29 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
   const parity = useUI((s) => s.parity), paritySplit = useUI((s) => s.paritySplit);
   const set = useUI((s) => s.set);
   const held = useHeldTool();
+  // v0.7.0 G2: the ribbon's 값 종류 · 층 · 확대 · 선택 call these same buttons' handlers (the chart touched last answers)
+  const rowRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => { rootRef.current = rowRef.current?.parentElement ?? null; });
+  useOfferMany({
+    'chart.value.raw': value ? { run: () => value.set('raw'), on: value.cur === 'raw' } : null,
+    'chart.value.actual': value ? { run: () => value.set('actual'), on: value.cur === 'actual' } : null,
+    'chart.value.rel': value ? { run: () => value.set('rel'), on: value.cur === 'rel' } : null,
+    'chart.parity.all': noParity ? null : { run: () => set({ parity: 'all' }), on: parity === 'all' },
+    'chart.parity.odd': noParity ? null : { run: () => set({ parity: 'odd' }), on: parity === 'odd' },
+    'chart.parity.even': noParity ? null : { run: () => set({ parity: 'even' }), on: parity === 'even' },
+    'chart.tool.select': { run: () => setTool('select'), on: tool === 'select' },
+    'chart.tool.pan': { run: () => setTool('pan'), on: tool === 'pan' },
+    'chart.tool.zoom': { run: () => setTool('zoom'), on: tool === 'zoom' },
+    'chart.full': { run: onFullRange },
+    'chart.fit': { run: () => onValueFit?.(), off: onValueFit ? null : '이 차트의 값 축은 고정 — 맞출 것이 없음' },
+    'chart.bar': openBar ? { run: openBar.run, off: openBar.can ? null : '먼저 점이나 구간을 고르세요' } : null,
+  }, rootRef);
   const btn = (key: string, on: boolean, title: string, click: () => void, text: ReactNode, id: string) => (
     <button key={id} type="button" className={`btn sm${on ? ' primary' : ''}`} aria-pressed={on} data-testid={`${name}-${id}`} title={title}
       onClick={() => { countUse(`${name}.btn.${key}`); click(); }}>{text}</button>);
   return (
-    <div className="row small chart-tools" data-testid={`${name}-tools`} data-order={[
+    <div ref={rowRef} className="row small chart-tools" data-testid={`${name}-tools`} data-order={[
       value ? 'value' : '', 'parity', 'tools', openBar ? 'open' : '', 'range', show ? 'show' : '', place ? 'place' : '', 'export', 'help'].filter(Boolean).join(',')}>
       {value && <span className="seg" role="group" aria-label="값 종류" data-testid={`${name}-value`} data-value={value.cur}>
         {VALUE_KINDS.map(([k, l]) => btn(`value_${k}`, value.cur === k, Ltip(l), () => value.set(k), <>{Lko(l)}{value.note?.[k]}</>, `value-${k}`))}
@@ -173,8 +192,9 @@ function jobFor(url: string): { start: string; base: string; ds: string | null }
   } catch { return null; }
 }
 
-export function XlsxButton({ name, url, label = 'xlsx', file, testid, title = '값 (xlsx)', style }: {
+export function XlsxButton({ name, url, label = 'xlsx', file, testid, title = '값 (xlsx)', style, cmd }: {
   name: string; url: string; label?: string; file?: string; testid?: string; title?: string; style?: CSSProperties; // (RC7 묶음 7: ② 품질 보고서 too)
+  cmd?: string; // v0.7.0 G2: a ribbon command that is this button (besides 내보내기 › Excel 로)
 }) {
   const [t0, setT0] = useState<number | null>(null);
   const [, tick] = useState(0);
@@ -211,6 +231,8 @@ export function XlsxButton({ name, url, label = 'xlsx', file, testid, title = '�
       else if (st.status === 'failed') useUI.getState().notify(`파일을 받지 못했습니다: ${st.error ?? ''}`);
     })().catch(() => { /* cancelled · gone: said by the button going back */ }).finally(done);
   };
+  useOffer('export.xlsx', go, t0 != null ? '만드는 중입니다' : null);
+  useOffer(cmd ?? null, go, t0 != null ? '만드는 중입니다' : null);
   const cancel = () => {
     if (jobId.current && jf) void fetch(q(`/jobs/${jobId.current}/cancel`), { method: 'POST' }).catch(() => {});
     ctl.current?.abort();

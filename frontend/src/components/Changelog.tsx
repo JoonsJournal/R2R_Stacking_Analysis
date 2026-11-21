@@ -5,7 +5,7 @@ import { api } from '../api';
 
 const KEY = 'r2r.changelog.seen';
 
-function Md({ text }: { text: string }) {  // the few marks the changelog uses: ## / **…** / - lists / `code`
+export function Md({ text }: { text: string }) {  // the few marks the changelog uses: ## / **…** / - lists / `code`
   const inline = (s: string) => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((p, i) => (p.startsWith('**') ? <b key={i}>{p.slice(2, -2)}</b>
     : p.startsWith('`') ? <code key={i}>{p.slice(1, -1)}</code> : p));
   return <>{text.split('\n').map((l, i) => (l.startsWith('## ') ? <h3 key={i} style={{ margin: '4px 0' }}>{l.slice(3)}</h3>

@@ -42,6 +42,8 @@ import { demoMatrix } from './roll/demo';
 import { pickCell, saveCell } from '../lib/qualityCut';
 import { CHART_KINDS, CHART_TITLE, type ChartKind, openChartDetached, setChartPlace } from '../lib/chartWindow';
 import { choose, getSelection, lookedAt, subscribeSelection } from '../lib/link';
+import { useOfferMany } from '../shell/commandBus';
+import { openAnimation } from '../lib/animLink';
 
 const SHAPE_METRICS: [string, string][] = [
   ['Tilt', 'Tilt 크기 |g| (µm/100층)'], ['Shape', '형상 유형 (범주)'], ['Tilt_MD', '경사 MD 성분 (Tilt MD) ±'], ['Tilt_CD', '경사 CD 성분 (Tilt CD) ±'],
@@ -288,6 +290,19 @@ export default function RollView() {
   const fprunPick = useUI((s) => s.fprunPick);
   useEffect(() => { useUI.getState().set({ fprunCtx: product ? { eq, product, rolls: heatRolls, sel: selUid, dataset: ds } : null }); }, [eq, product, heatRolls.join('|'), selUid, ds]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startFprunSync('main'), []);
+  // v0.7.0 G2: the ribbon's 롤 분석 buttons are these same controls (the tab strip, 나란히, ▶ 애니메이션, 진단, the matrix)
+  const sideMenu = useRef<HTMLDetailsElement>(null);
+  const diagOpen = useUI((s) => s.diagOpen);
+  const tabsOff = demo || !product ? '제품 모델을 고른 뒤에 씁니다' : null;
+  const tabOffer = (k: LowerTab) => ({ run: () => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k }); }, off: tabsOff, on: !tabsOff && tab === k });
+  useOfferMany({
+    'roll.fprun': tabOffer('fprun'), 'roll.trend': tabOffer('trend'), 'roll.datum': tabOffer('datum'), 'roll.layers': tabOffer('layers'),
+    'roll.chain': tabOffer('chain'), 'roll.margin': tabOffer('margin'), 'roll.pooled': tabOffer('pooled'),
+    'roll.side': { run: () => { if (sideMenu.current) { sideMenu.current.open = true; sideMenu.current.scrollIntoView({ block: 'nearest' }); } }, off: tabsOff, on: stack.length >= 2 },
+    'roll.anim': { run: () => { const c = useUI.getState().fprunCtx; if (c) openAnimation(c); }, off: product ? null : '제품 모델을 고른 뒤에 씁니다' },
+    'roll.diag': { run: () => useUI.getState().set({ diagOpen: !useUI.getState().diagOpen }), on: diagOpen, off: product ? null : '제품 모델을 고른 뒤에 씁니다' },
+    'roll.matrix': { run: () => mxSec.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), off: lowerGroup ? '고른 롤 묶음 보기에서는 매트릭스가 없습니다' : null },
+  });
   useEffect(() => { if (fprunPick) setParam({ sel: fprunPick.uid }); }, [fprunPick?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a roll correction changes the shared dataset: confirm first (every viewer gets it)
@@ -516,7 +531,7 @@ export default function RollView() {
                   <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} data-testid={`tab-${k}`}
                     onClick={() => { store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k }); }}>{l}</button>
                 ))}
-                <details className="menu-inline" data-testid="side-menu" style={{ marginLeft: 8 }}>{/* RC6 7-3 나란히 보기 (MULTIWINDOW 6): two or three tabs stacked on the common bar axis */}
+                <details ref={sideMenu} className="menu-inline" data-testid="side-menu" style={{ marginLeft: 8 }}>{/* RC6 7-3 나란히 보기 (MULTIWINDOW 6): two or three tabs stacked on the common bar axis */}
                   <summary className="btn sm" data-testid="side-open" title="나란히 보기 — 탭 두세 개를 위아래로 쌓아 봄(가로축이 같아 표시선 하나가 모든 차트를 지남)">나란히{stack.length >= 2 ? ` ${stack.length}` : ''} ▾</summary>
                   <div className="menu-pop small" style={{ position: 'absolute', zIndex: 30, background: 'var(--panel, #fff)', border: '1px solid var(--border)', padding: 6 }}>
                     {SIDE_TABS.map(([k, l]) => <label key={k} className="row" style={{ gap: 6 }}><input type="checkbox" data-testid={`side-${k}`} checked={stack.includes(k)}

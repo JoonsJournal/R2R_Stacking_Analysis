@@ -7,12 +7,50 @@
 .ns-fill { flex: 1 1 auto; }
 .ns-tbtn { height: 28px; padding: 0 10px; border-radius: 5px; border: 1px solid var(--bar-line); background: var(--bar-field); color: var(--bar-ink); cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
 .ns-tbtn:hover { border-color: var(--bar-ink2); }
-.ns-ribbon-tabs { height: 34px; flex: 0 0 34px; display: flex; gap: 2px; padding: 0 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
-.ns-ribbon-tabs button { height: 34px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; font-size: 13px; color: var(--ink2); }
-.ns-ribbon-tabs button.on { font-weight: 700; color: var(--ink); border-bottom-color: var(--d, var(--ink)); }
+/* title bar (mockup .tb) */
+.ns-title .ns-find { width: 520px; max-width: 34vw; height: 28px; border-radius: 5px; background: var(--bar-field); border: 1px solid var(--bar-line); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--bar-ink2); font-size: 13px; cursor: not-allowed; }
+.ns-title .ns-find input { flex: 1 1 auto; min-width: 0; background: none; border: 0; color: var(--bar-ink2); font: inherit; font-size: 13px; cursor: not-allowed; }
+.ns-title .ns-find input::placeholder { color: var(--bar-ink2); }
+.ns-title .ns-find kbd { font: inherit; font-size: 12px; border: 1px solid var(--bar-line); border-radius: 3px; padding: 0 5px; }
+.ns-title .ns-tbtn[aria-disabled] { color: var(--bar-ink2); cursor: default; }
+/* ribbon (mockup .rt .rbn .grp .rb .rs) */
+.ns-ribbon { flex: 0 0 auto; background: var(--panel); }
+.ns-ribbon button { font: inherit; color: inherit; cursor: pointer; background: transparent; border: 0; padding: 0; text-align: inherit; }
+.ns-ribbon .rt { height: 34px; display: flex; align-items: flex-end; padding: 0 10px; gap: 2px; }
+.ns-ribbon .rt .t { height: 34px; padding: 0 13px; display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--ink2); border-bottom: 2px solid transparent; white-space: nowrap; }
+.ns-ribbon .rt .t:hover { background: var(--tint); }
+.ns-ribbon .rt .t.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--d); }
+.ns-ribbon .rt .t.off { color: var(--dis); cursor: default; }
+.ns-ribbon .rt .t.off:hover { background: none; }
+.ns-ribbon .rt .t .sq { width: 7px; height: 7px; border-radius: 1.5px; background: var(--d); }
+.ns-ribbon .rt .soon { font-size: 12px; color: var(--dis); border: 1px solid var(--line2); border-radius: 3px; padding: 0 5px; margin-left: 2px; font-weight: 400; }
+.ns-ribbon .rt .grow { flex: 1 1 auto; }
+.ns-ribbon .ib { width: 26px; height: 26px; margin-bottom: 4px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--ink3); }
+.ns-ribbon .ib:hover { background: var(--tint); }
+.ns-ribbon[data-folded] .rt { border-bottom: 1px solid var(--line2); }
+.ns-ribbon .rbn { height: 98px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line2); display: flex; padding: 0 6px; overflow: hidden; }
+.ns-ribbon .grp { display: flex; flex-direction: column; padding: 6px 10px 0; border-right: 1px solid var(--line); min-width: 0; flex: 0 0 auto; }
+.ns-ribbon .grp .gi { display: flex; gap: 2px; flex: 1; align-items: flex-start; }
+.ns-ribbon .grp .gn { height: 20px; font-size: 12px; color: var(--ink3); text-align: center; line-height: 20px; white-space: nowrap; }
+.ns-ribbon .rb { min-width: 62px; height: 70px; padding: 4px 8px 0; display: flex; flex-direction: column; align-items: center; gap: 3px; border-radius: 5px; border: 1px solid transparent; font-size: 12px; line-height: 1.18; text-align: center; color: var(--ink2); white-space: nowrap; }
+.ns-ribbon .rb > span { display: flex; flex-direction: column; }
+.ns-ribbon .rb .ic32 { width: 30px; height: 30px; }
+.ns-ribbon .rs { height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 5px; border-radius: 4px; border: 1px solid transparent; font-size: 12.5px; white-space: nowrap; color: var(--ink2); }
+.ns-ribbon .rcol { display: flex; flex-direction: column; gap: 0; }
+.ns-ribbon .rb:hover, .ns-ribbon .rs:hover { background: var(--tint); }
+.ns-ribbon .rb.on, .ns-ribbon .rs.on { background: var(--d-w); border-color: var(--d); color: var(--ink); }
+.ns-ribbon .rb.dim, .ns-ribbon .rs.dim { color: var(--dis); cursor: default; }
+.ns-ribbon .rb.dim:hover, .ns-ribbon .rs.dim:hover { background: none; }
+.ns-ribbon .rb.dim .ic, .ns-ribbon .rs.dim .ic { color: var(--dis); --d: var(--dis); --d-w2: transparent; }
+.ns-ribbon button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .ns-body { display: flex; flex: 1 1 auto; min-height: 0; }
 .ns-doc { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 .ns-screenbar { display: flex; align-items: center; gap: 12px; padding: 6px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .ns-screenbar .crumbs { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0; flex-wrap: wrap; }
 .ns-status { height: 28px; flex: 0 0 28px; display: flex; align-items: center; padding: 0 12px; background: var(--panel); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink2); overflow: hidden; }
 .ns-status .statusbar { display: flex; gap: 12px; flex-direction: row; font-size: 12px; }
+.ns-kv { border-collapse: collapse; font-size: 13px; }
+.ns-kv th { text-align: left; color: var(--ink3); font-weight: 400; padding: 4px 16px 4px 0; white-space: nowrap; vertical-align: top; }
+.ns-kv td { padding: 4px 0; }
+.ns-md { max-height: 50vh; overflow: auto; border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
+.ns-ribbon .rt-tabs { display: contents; }

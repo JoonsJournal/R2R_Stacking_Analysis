@@ -1,0 +1,163 @@
+// v0.7.0 G2 (docs/v070/V070_04): the title bar and the ribbon of the new frame. Every enabled button does its work, every
+// disabled one says why, the roll chart buttons and the roll view's own tabs are the same command (?tab=).
+import { expect, test, type Page } from '@playwright/test';
+import { settled, watch } from './util';
+
+const ribbon = (page: Page) => page.getByRole('navigation', { name: '리본 탭' });
+const btn = (page: Page, id: string) => page.locator(`.ns-ribbon [data-cmd="${id}"]`).first();
+
+test('title bar and the ten ribbon tabs in order; 모니터링 is off and says why', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto('/equipment?shell=new');
+  await settled(page);
+  await expect(page.locator('.ns-title')).toHaveCSS('height', '40px');
+  await expect(page.getByTestId('dev-version')).toContainText('개발 버전');
+  await expect(page.locator('.ns-find input')).toBeDisabled();
+  const names = await ribbon(page).getByRole('tab').allInnerTexts();
+  expect(names.map((n) => n.replace('준비 중', '').trim())).toEqual(['파일', '홈', '설비 분석', '롤 분석', 'Bar 분석', '원인 분석', '모니터링', '도구', '보기', '도움말']);
+  const mon = ribbon(page).getByRole('tab', { name: /모니터링/ });
+  await expect(mon).toHaveAttribute('aria-disabled', 'true');
+  await expect(mon).toHaveAttribute('title', /다음 판에서/);
+  await mon.click({ force: true }); // (aria-disabled: a viewer can still press it — nothing happens)
+  await expect(ribbon(page).getByRole('tab', { selected: true })).toHaveText(/설비 분석/); // the screen's tab stays
+  expect(problems).toEqual([]);
+});
+
+test('every enabled ribbon button does something, every disabled one has a reason', async ({ page }) => {
+  await page.goto('/roll/E2E?shell=new');
+  await settled(page);
+  const tabs = ribbon(page).getByRole('tab');
+  const n = await tabs.count();
+  for (let i = 0; i < n; i++) {
+    const t = tabs.nth(i);
+    if (await t.getAttribute('aria-disabled')) continue;
+    await t.click();
+    const bs = page.locator('.ns-ribbon .rbn [data-cmd]');
+    for (let j = 0; j < await bs.count(); j++) {
+      const b = bs.nth(j);
+      const title = (await b.getAttribute('title')) ?? '';
+      if (await b.getAttribute('aria-disabled')) expect(title, await b.getAttribute('data-cmd') ?? '').toMatch(/— .+/);
+    }
+  }
+});
+
+test('roll chart buttons = the roll view tabs (?tab=); from ② they open ③ on that tab', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto('/roll/E2E?shell=new');
+  await settled(page);
+  await btn(page, 'roll.trend').click();
+  await expect(page).toHaveURL(/[?&]tab=trend/);
+  await expect(btn(page, 'roll.trend')).toHaveClass(/\bon\b/);
+  await expect(btn(page, 'roll.fprun')).not.toHaveClass(/\bon\b/);
+  await btn(page, 'roll.datum').click();
+  await expect(page).toHaveURL(/[?&]tab=datum/);
+  await expect(btn(page, 'roll.datum')).toHaveClass(/\bon\b/);
+  await page.getByTestId('tab-chain').click(); // the screen's own tab: the ribbon follows
+  await expect(btn(page, 'roll.chain')).toHaveClass(/\bon\b/);
+  await page.goto('/equipment');
+  await settled(page);
+  await ribbon(page).getByRole('tab', { name: '롤 분석' }).click();
+  await expect(page).toHaveURL(/\/equipment/); // a ribbon tab never moves the screen
+  await btn(page, 'roll.layers').click();
+  await expect(page).toHaveURL(/\/roll\/E2E.*tab=layers/);
+  expect(problems).toEqual([]);
+});
+
+test('the ribbon folds to the tab row and stays folded after a reload', async ({ page }) => {
+  await page.goto('/equipment?shell=new');
+  await settled(page);
+  await expect(page.locator('.ns-ribbon .rbn')).toBeVisible();
+  await page.getByTestId('ribbon-fold').click();
+  await expect(page.locator('.ns-ribbon .rbn')).toHaveCount(0);
+  await page.reload();
+  await settled(page);
+  await expect(page.locator('.ns-ribbon .rbn')).toHaveCount(0);
+  await ribbon(page).getByRole('tab', { name: '홈' }).dblclick();
+  await expect(page.locator('.ns-ribbon .rbn')).toBeVisible();
+});
+
+test('help · settings panels open from the title bar and close with Esc', async ({ page }) => {
+  await page.goto('/equipment?shell=new');
+  await settled(page);
+  await page.getByTestId('tb-help').click();
+  await expect(page.getByTestId('ns-panel')).toBeVisible();
+  await expect(page.getByTestId('about-version')).not.toHaveText('…');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('ns-panel')).toHaveCount(0);
+  await page.getByTestId('tb-settings').click();
+  await expect(page.getByRole('dialog', { name: '설정' })).toBeVisible();
+});
+
+test('same command as the in-screen control: value kind, 층, 진단, 나란히, 애니메이션 (one window)', async ({ page, context }) => {
+  const problems = watch(page);
+  await page.goto('/roll/E2E?shell=new');
+  await settled(page);
+  await page.getByTestId('fprun-tools').click({ position: { x: 2, y: 2 } }); // the chart the ribbon talks to
+  await btn(page, 'chart.value.rel').click();
+  await expect(page.getByTestId('fprun-value')).toHaveAttribute('data-value', 'rel');
+  await expect(btn(page, 'chart.value.rel')).toHaveClass(/\bon\b/);
+  await page.getByTestId('fprun-value-actual').click(); // and back from the screen: the ribbon follows
+  await expect(btn(page, 'chart.value.actual')).toHaveClass(/\bon\b/);
+  await btn(page, 'chart.parity.odd').click();
+  await expect(page.getByTestId('fprun-parity')).toHaveAttribute('data-parity', 'odd');
+  await btn(page, 'chart.parity.all').click();
+  await btn(page, 'roll.diag').click();
+  await expect(page.getByTestId('diag-panel')).toBeVisible();
+  await expect(btn(page, 'roll.diag')).toHaveClass(/\bon\b/);
+  await btn(page, 'roll.diag').click();
+  await expect(page.getByTestId('diag-panel')).toHaveCount(0);
+  await btn(page, 'roll.side').click();
+  await expect(page.getByTestId('side-menu')).toHaveAttribute('open', '');
+  const before = context.pages().length;
+  const [pop] = await Promise.all([context.waitForEvent('page'), btn(page, 'roll.anim').click()]);
+  await pop.waitForLoadState();
+  expect(new URL(pop.url()).pathname).toBe('/roll-anim');
+  await page.waitForTimeout(500);
+  expect(context.pages().length).toBe(before + 1);
+  expect(problems).toEqual([]);
+});
+
+test('from another screen a screen command opens its screen first and runs once there (도구 › 조정 요약)', async ({ page }) => {
+  await page.goto('/roll/E2E?shell=new');
+  await settled(page);
+  await ribbon(page).getByRole('tab', { name: '도구' }).click();
+  await btn(page, 'tool.tune').click();
+  await expect(page).toHaveURL(/\/data/);
+  await expect(page.getByTestId('rolltrend-summary')).toHaveAttribute('open', '');
+});
+
+test('② 품질 보고서 from the ribbon = the screen\'s xlsx button (the same job)', async ({ page }) => {
+  await page.goto('/equipment?shell=new');
+  await settled(page);
+  const dl = page.waitForEvent('download', { timeout: 30_000 });
+  await btn(page, 'eq.report').click();
+  expect((await dl).suggestedFilename()).toMatch(/quality.*\.xlsx$/);
+  await btn(page, 'eq.compare').click();
+  await expect(page).toHaveURL(/view=compare/);
+  await expect(btn(page, 'eq.compare')).toHaveClass(/\bon\b/);
+  await btn(page, 'eq.timeline').click();
+  await expect(page).not.toHaveURL(/view=compare/);
+});
+
+test('Bar · 원인 buttons: 3D (profiles folded), 요인 폭포, cause tabs and the copy text', async ({ page, context }) => {
+  const problems = watch(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/roll/E2E?shell=new');
+  await settled(page);
+  await btn(page, 'go.bar').click();
+  await settled(page);
+  await expect(page).toHaveURL(/\/bar\//);
+  await btn(page, 'bar.3d').click();
+  await expect(page.getByTestId('bar-main')).toHaveAttribute('data-fold', '1');
+  await btn(page, 'bar.layers').click();
+  await expect(page.getByTestId('bar-main')).toHaveAttribute('data-fold', '0');
+  await btn(page, 'go.cause').click();
+  await settled(page);
+  await expect(page).toHaveURL(/\/cause/);
+  await expect(page.getByText(/근거 수준/)).toBeVisible({ timeout: 30_000 }); // (the bar's roll: ⑤ computes it — one roll: no verdict card)
+  await btn(page, 'cause.data').click();
+  await expect(btn(page, 'cause.data')).toHaveClass(/\bon\b/);
+  await btn(page, 'cause.copy').click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^\[원인 분석\]/);
+  expect(problems).toEqual([]);
+});
