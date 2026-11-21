@@ -225,5 +225,6 @@
 /* B-13: no CSS zoom on the screen — the charts' pointer maths (v0.6) do not know it and picked other cells. The frame's letters
    grow ×1.15; the whole page is larger with the browser's own zoom (Ctrl +), which the charts follow. */
 :root[data-present] .ns-title, :root[data-present] .ns-ribbon .rt .t, :root[data-present] .ns-dtabs .dt, :root[data-present] .ns-status, :root[data-present] .ns-screenbar { font-size: 115%; }
+:root[data-present] .ns-explorer, :root[data-present] .ns-detail, :root[data-present] .ns-ribbon .rbn { display: none; } /* (B-14: folded on screen only) */
 :root[data-present] .ns-dtabs { height: 40px; flex-basis: 40px; } :root[data-present] .ns-dtabs .dt { height: 34px; }
 .ns-start .st-none { color: var(--ink3); font-size: 13px; }

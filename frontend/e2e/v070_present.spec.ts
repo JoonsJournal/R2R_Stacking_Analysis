@@ -30,8 +30,8 @@ test('발표 보기 folds and Esc gives back; the charts are not zoomed (B-13)',
   await settled(page);
   await page.getByRole('navigation', { name: '리본 탭' }).getByRole('tab', { name: '보기' }).click();
   await page.locator('.ns-ribbon [data-cmd="view.present"]').click();
-  await expect(page.getByTestId('explorer')).toHaveCount(0);
-  await expect(page.locator('.ns-ribbon .rbn')).toHaveCount(0);
+  await expect(page.getByTestId('explorer')).toBeHidden();
+  await expect(page.locator('.ns-ribbon .rbn')).toBeHidden();
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.ns-scroll')!).zoom)).toBe('1');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('explorer')).toBeVisible();
@@ -49,4 +49,16 @@ test('시작 steps aside when another screen is chosen elsewhere (explorer)', as
   await page.getByTestId('explorer-run').click();
   await expect(page).toHaveURL(/\/roll\/E2E/);
   await expect(page.getByTestId('start')).toHaveCount(0);
+});
+
+test('B-14: a reload in 발표 보기 leaves nothing folded behind', async ({ page }) => {
+  await page.goto('/roll/E2E?shell=new');
+  await settled(page);
+  await page.getByRole('navigation', { name: '리본 탭' }).getByRole('tab', { name: '보기' }).click();
+  await page.locator('.ns-ribbon [data-cmd="view.present"]').click();
+  await expect(page.getByTestId('explorer')).toBeHidden();
+  await page.reload();
+  await settled(page);
+  await expect(page.getByTestId('explorer')).toBeVisible();
+  await expect(page.locator('.ns-ribbon .rbn')).toBeVisible();
 });
