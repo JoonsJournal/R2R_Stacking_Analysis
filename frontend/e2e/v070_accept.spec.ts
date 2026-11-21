@@ -40,10 +40,15 @@ test('the first visit of a person: the new frame, nothing over it; the explorer 
   const tree = page.getByTestId('explorer');
   await tree.locator('[data-key="e:E2E"] .tw').click();
   await tree.locator('[data-key="p:E2E~P1"] .tw').click();
-  await tree.locator('.tr[data-level="r"]').first().dblclick(); // (opens the roll's bars)
+  await tree.locator('.tr[data-level="r"]').first().locator('.tw').click(); // (opens the roll's bars)
   await tree.locator('.tr[data-level="r"]').first().click();
   await page.getByTestId('explorer-run').click();
   await expect(page).toHaveURL(/\/roll\/E2E/);
-  await tree.locator('.tr[data-level="b"]').first().dblclick(); // (rc1: a bar's double click opens ④ — V-17)
+  const bar = tree.locator('.tr[data-level="b"]').first();
+  await bar.click();
+  await bar.dblclick(); // (U-43, H1: a double click = the detail window)
+  await expect(page.getByTestId('detail-bar')).toBeVisible();
+  await page.getByTestId('explorer-tree').focus();
+  await page.keyboard.press('Enter'); // (Enter = its analysis)
   await expect(page).toHaveURL(/\/bar\//);
 });
