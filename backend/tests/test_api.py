@@ -268,3 +268,24 @@ def test_timeline_quality_metrics(client):
                     assert len(r["grades"]) == len(r["bars"]) == len(r["grade_ng"])
                 assert r["grade_dist"]["n"] + r["grade_dist"]["n_none"] + r["grade_dist"]["n_ng"] >= 1
     assert client.get("/timeline?metric=nope").status_code == 422
+
+
+def test_explorer_tree_and_bars(client):
+    """v0.7.0 G3: the explorer's tree says what /equipments and /equipments/{eq}/bars say (no new numbers)."""
+    eqs = client.get("/equipments").json()
+    t = client.get("/explorer").json()
+    assert "equipments" in t, t
+    assert [e["equip"] for e in t["equipments"]] == [e["equip_id"] for e in eqs]
+    for e, x in zip(eqs, t["equipments"]):
+        p = e["products"][0]["product"] if e["products"] else None
+        xp = next(q for q in x["products"] if q["product"] == p)
+        assert [r["roll"] for r in xp["rolls"]] == [r["roll_id"] for r in e["rolls"]]
+        assert sum(r["n_bars"] for r in xp["rolls"]) == e["n_bars"]
+        assert all(r["worst"] in (None, "A", "B", "C", "D", "E") for r in xp["rolls"])
+        r0 = xp["rolls"][0]
+        got = client.get("/explorer/bars", params={"eq": e["equip_id"], "product": p, "roll": r0["roll"]}).json()
+        bl = [b for b in client.get(f"/equipments/{e['equip_id']}/bars", params={"product": p}).json()["bars"] if b["roll_id"] == r0["roll"]]
+        assert [b["uid"] for b in got] == [b["uid"] for b in bl]
+        assert len(got) == r0["n_all"]
+    assert t["n_bars"] == sum(e["n_bars"] for e in t["equipments"])
+    assert client.get("/explorer/bars", params={"eq": "EQ99", "product": "x", "roll": "y"}).json() == []

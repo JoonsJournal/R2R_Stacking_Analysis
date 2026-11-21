@@ -186,6 +186,20 @@ def _equipments() -> list[m.EquipmentSummary]:
     return out
 
 
+@data.get("/explorer")
+def explorer_tree():
+    """v0.7.0 G3: the explorer's tree (equipment → product model → roll), kept per dataset."""
+    from . import explorer
+    return store.memo(("explorer", store.key), explorer.tree)
+
+
+@data.get("/explorer/bars")
+def explorer_bars(eq: str, product: str, roll: str):
+    """v0.7.0 G3: one roll's bars, read when the roll is opened in the explorer."""
+    from . import explorer
+    return store.memo(("explorer-bars", store.key, eq, product, roll), lambda: explorer.bars(eq, product, roll))
+
+
 @data.get("/equipments/{eq}/products", response_model=list[m.ProductSummary])
 def products(eq: str):
     _product(eq, None)

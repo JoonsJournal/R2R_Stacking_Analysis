@@ -4,6 +4,7 @@
 import { type Cmd, type CmdCtx, type Dom } from './cmdCore';
 import { openLayout, remembered } from '../lib/windowLayout';
 import { useUI } from '../store';
+import { explorerShown, setExplorerShown } from './explorerShown';
 
 export { cmdState, runCmd } from './cmdCore';
 export type { Cmd, CmdCtx } from './cmdCore';
@@ -116,7 +117,7 @@ const list: Cmd[] = [
     off: () => (remembered().length ? null : '기억한 별도 창이 없습니다 — 별도 창을 연 뒤 [창 배치 ▾] 에서 기억'), run: () => { openLayout(); } },
   // ── a chart's tool row (ChartTools offers them — the chart pressed last answers; G4: the active window) ──
   ...chartCmds(),
-  { id: 'view.explorer', label: '탐색기', icon: 'sbl', dom: 'no', desc: '왼쪽의 탐색기 켜고 끄기', later: '탐색기는 다음 묶음(G3)에서' },
+  { id: 'view.explorer', label: '탐색기', icon: 'sbl', dom: 'no', desc: '왼쪽의 탐색기 켜고 끄기', on: () => explorerShown(), run: () => setExplorerShown(!explorerShown()) },
   { id: 'view.detail', label: '상세 창', icon: 'sbr', dom: 'no', desc: '오른쪽의 상세 창 켜고 끄기', later: RC2 },
   { id: 'view.light', label: '밝게', icon: 'sun', dom: 'no', desc: '밝은 화면', on: () => true, off: () => '지금 밝게입니다 (rc1 은 밝게만)' },
   { id: 'view.dark', label: '어둡게', icon: 'moon', dom: 'no', desc: '어두운 화면', later: RC2 },

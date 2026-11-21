@@ -56,3 +56,45 @@
 .ns-ribbon .rt-tabs { display: contents; }
 /* B-3: where a ribbon button took the viewer (1.2 s) */
 .ns-flash { outline: 2px solid var(--d, var(--ink)); outline-offset: 2px; transition: outline-color 1.2s ease-out; }
+/* explorer (mockup .pane .ph .tr .gd; V070_05) */
+.ns-explorer { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line2); }
+.ns-explorer button { font: inherit; color: inherit; cursor: pointer; background: transparent; border: 0; padding: 0; }
+.ns-explorer .ph { height: 34px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--line); flex: none; font-weight: 600; font-size: 13px; }
+.ns-explorer .grow { flex: 1 1 auto; }
+.ns-explorer .ib { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--ink3); }
+.ns-explorer .ib:hover { background: var(--tint); }
+.ns-explorer .ib.on { background: var(--tint2); color: var(--ink); }
+.ns-explorer .ex-tools { position: relative; padding: 8px 10px 6px; display: flex; flex-direction: column; gap: 6px; }
+.ns-explorer .fld { height: 28px; border: 1px solid var(--line2); border-radius: 5px; background: var(--panel); display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--ink3); font-size: 13px; }
+.ns-explorer .fld input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; color: var(--ink); }
+.ns-explorer .ex-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.ns-explorer .ex-chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 4px 0 9px; border-radius: 11px; background: var(--tint2); font-size: 12px; color: var(--ink2); }
+.ns-explorer .ex-chip button { display: flex; color: var(--ink3); }
+.ns-explorer .ex-menu { position: absolute; z-index: 30; top: 40px; left: 10px; right: 10px; background: var(--panel); border: 1px solid var(--line2); border-radius: 7px; box-shadow: var(--shadow); padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.ns-explorer .ex-menu label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ns-explorer .ex-menu .muted { font-size: 12px; }
+.ns-explorer .ex-rows { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 2px 0; outline: none; }
+.ns-explorer .ex-rows:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+.ns-explorer .tr { position: absolute; left: 6px; right: 6px; height: 26px; display: flex; align-items: center; gap: 6px; padding-right: 10px; font-size: 13px; white-space: nowrap; border-radius: 4px; color: var(--ink); cursor: default; user-select: none; }
+.ns-explorer .tr:hover { background: var(--tint); }
+.ns-explorer .tr .tw { width: 14px; display: flex; justify-content: center; color: var(--ink3); flex: none; cursor: pointer; }
+.ns-explorer .tr > .ic { color: var(--d); }
+.ns-explorer .tr[data-level="d"] > .ic, .ns-explorer .tr[data-level="p"] > .ic { color: var(--ink3); }
+.ns-explorer .tr .lab { overflow: hidden; text-overflow: ellipsis; }
+.ns-explorer .tr .n { margin-left: auto; color: var(--ink3); font-size: 12px; padding-left: 6px; }
+.ns-explorer .tr.sel { background: var(--tint2); }
+.ns-explorer .tr.sel .lab { font-weight: 600; }
+.ns-explorer .tr.cur { box-shadow: inset 0 0 0 1px var(--edge); }
+.ns-explorer .tr.foc { outline: 1px dashed var(--ink3); outline-offset: -1px; }
+.ns-explorer .tr.other { color: var(--ink3); }
+.ns-explorer .gd { width: 16px; height: 16px; border-radius: 3px; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; color: #fff; flex: none; line-height: 1; }
+.ns-explorer .gA { background: var(--ok); } .ns-explorer .gB { background: var(--warn); } .ns-explorer .gC { background: var(--serious); } .ns-explorer .gD, .ns-explorer .gE { background: var(--crit); }
+.ns-explorer .gd.gn { background: none; color: var(--dis); }
+.ns-explorer .ex-empty { padding: 16px 12px; color: var(--ink3); font-size: 13px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.ns-explorer .ex-foot { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ns-explorer .ex-foot .row { display: flex; align-items: center; gap: 6px; }
+.ns-explorer .i3 { color: var(--ink3); } .ns-explorer .ex-where { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.ns-explorer .ex-foot .btn.primary { justify-content: center; display: flex; align-items: center; height: 30px; border-radius: 5px; background: var(--ink); color: var(--on); border: 1px solid var(--ink); font-weight: 600; }
+.ns-explorer .ex-foot .btn.primary[aria-disabled] { background: var(--tint2); color: var(--dis); border-color: var(--line2); cursor: default; }
+.ns-explorer .ex-foot .btn:not(.primary) { height: 30px; width: 30px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 5px; }
+.ns-explorer .ex-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; z-index: 5; }

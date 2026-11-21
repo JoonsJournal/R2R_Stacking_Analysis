@@ -615,7 +615,7 @@ export function setApiDataset(id: string | null) { dataset = id; }
 /** The viewer's dataset for components under the dataset gate (they remount when it changes, so a
  *  plain read is current — unlike the store, which the gate updates after its children mounted). */
 export const useDatasetId = (): string | null => dataset;
-const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports', '/settings/floors', '/ops/rolltrend', '/jobs']; // (RC8 묶음 C: the server jobs work on the viewer's dataset)
+const DATASET_PATHS = ['/equipments', '/bar', '/bars/', '/timeline', '/compare', '/reports', '/settings/floors', '/ops/rolltrend', '/jobs', '/explorer']; // (RC8 묶음 C: the server jobs work on the viewer's dataset)
 
 function withDataset(path: string): string {
   if (!dataset || !DATASET_PATHS.some((p) => path.startsWith(p)) || /[?&]dataset=/.test(path)) return path;
@@ -795,7 +795,14 @@ const q = (params: Record<string, string | number | null | undefined>) => {
   return t ? `?${t}` : '';
 };
 
+/** v0.7.0 G3: the explorer's tree (equipment → product model → roll) and one roll's bars. */
+export interface ExplorerRoll { roll: string; n_bars: number; n_all: number; worst: string | null; start: string | null; end: string | null }
+export interface ExplorerTree { equipments: { equip: string; n_bars: number; products: { product: string; n_bars: number; rolls: ExplorerRoll[] }[] }[]; n_rolls: number; n_bars: number }
+export interface ExplorerBar { uid: string; bar_id: number; label: string; status: string; n_layers: number; grade: string | null; start: string | null }
+
 export const api = {
+  explorer: () => get<ExplorerTree>('/explorer'),
+  explorerBars: (eq: string, product: string, roll: string) => get<ExplorerBar[]>(`/explorer/bars${q({ eq, product, roll })}`),
   settings: () => get<AppSettings>('/settings'),
   equipments: () => get<EquipmentSummary[]>('/equipments'),
   bars: (eq: string, product?: string | null) => get<{ equip_id: string; product: string; bars: BarSummary[] }>(`/equipments/${encodeURIComponent(eq)}/bars${q({ product })}`),

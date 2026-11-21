@@ -7,6 +7,7 @@ import { store, stored } from '../lib/browserStore';
 import { type Cmd, type CmdCtx, type RibbonItem, type RibbonTab, cmdState, COMMANDS, RIBBON, runCmd } from './commands';
 import { useOffers } from './commandBus';
 import { useUI } from '../store';
+import { useExplorerShown } from './explorerShown';
 
 function Btn({ id, size, ctx }: { id: string; size: 'big' | 'small'; ctx: CmdCtx }) {
   const c: Cmd | undefined = COMMANDS[id];
@@ -32,6 +33,7 @@ function Item({ it, ctx }: { it: RibbonItem; ctx: CmdCtx }) {
 export function Ribbon({ ctx, tab, setTab }: { ctx: CmdCtx; tab: string; setTab: (t: string) => void }) {
   useOffers(); // re-render when a screen offers / withdraws a command
   useUI((s) => s.parity); // (the 층 buttons show the program's one parity)
+  useExplorerShown(); // (보기 › 탐색기 shows it)
   const [folded, setFolded] = useState(() => stored('ribbon.folded') === '1');
   useEffect(() => { store('ribbon.folded', folded ? '1' : null); }, [folded]);
   const cur: RibbonTab = RIBBON.find((t) => t.id === tab) ?? RIBBON[1];

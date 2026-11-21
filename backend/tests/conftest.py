@@ -72,7 +72,7 @@ def clean_bar(manifest, epoch_bars):
 
 # ---- API client of the tests: dataset queries carry ?dataset=<the default dataset> unless given ----
 
-DATASET_ROUTES = ("/equipments", "/bar", "/bars/", "/timeline")
+DATASET_ROUTES = ("/equipments", "/bar", "/bars/", "/timeline", "/explorer")
 
 
 class DatasetClient:

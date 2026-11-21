@@ -15,6 +15,8 @@ import { WindowLayoutMenu } from '../components/WindowLayoutMenu';
 import { screenDomain } from './domain';
 import { type CmdCtx, ribbonTabFor } from './commands';
 import { Ribbon } from './Ribbon';
+import { Explorer } from './Explorer';
+import { useExplorerShown } from './explorerShown';
 import { TitleBar } from './TitleBar';
 import { HelpPanel, type PanelKind } from './HelpPanel';
 import './shell.css';
@@ -24,6 +26,7 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
   const navigate = useNavigate();
   const routeTo = useScreenRoute();
   const ds = useDatasetId();
+  const exShown = useExplorerShown();
   const [tab, setTab] = useState(() => ribbonTabFor(loc.pathname));
   const [panel, setPanel] = useState<PanelKind | null>(null);
   // the ribbon tab follows the screen when the screen changes (never a selection inside it — V070_04 1장)
@@ -52,6 +55,7 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
       <TitleBar onHelp={() => setPanel('help')} onSettings={() => setPanel('settings')} />
       <Ribbon ctx={ctx} tab={tab} setTab={setTab} />
       <div className="ns-body">
+        {exShown && <Explorer ctx={ctx} />}
         <main className="ns-doc">
           <div className="ns-screenbar">
             <div className="crumbs">{crumbs}</div>
