@@ -4,11 +4,33 @@
 
 **설치·점검: [OPERATIONS_CHECK.md](OPERATIONS_CHECK.md) · 바뀐 것: [../CHANGELOG.md](../CHANGELOG.md) · 다음 작업: [PLAN_v0.6.0.md](PLAN_v0.6.0.md)** (시험판 확인 절차 v5: [archive/COMPANY_TEST_v5_rc6.md](archive/COMPANY_TEST_v5_rc6.md))
 
-기준 시점: 2026-11-20 (v0.6.0-rc7 프리릴리스 뒤 묶음 2 ~ 7 — rc8 은 일 11/22, 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로)
+기준 시점: 2026-11-21 (v0.6.0-rc8 프리릴리스 — v0.6 의 마지막 판. 작업 브랜치 `feat/v0.6` · main 은 v0.5.0 그대로, U-23: main 병합은 v0.7.0 정식판에서)
 
 **v0.6.0-rc5 릴리스 (11/17)** — rc4 회사 테스트 수정 종합. 받는 곳 `bundle/v0.6.0-rc5` → Download ZIP, 절차 OPERATIONS_CHECK 11절. 계산·엔진 키는 rc4 와 같아 rc4 의 `config\`·`data\` 가 재계산 없이 열린다.
 
-## rc7 이후 — rc8 준비 (2026-11-20 금, 다음에 이어서)
+## v0.6.0-rc8 릴리스 (2026-11-21 토) — 다시 시작할 때 여기부터
+
+사용자 결정 U-37(14:05): 일 17:00 을 기다리지 않고 지금 릴리스, 릴리스 뒤에는 멈춤(U-39). 5장 테스트는 잇지 않고, v0.7.0 의 화면은 만들지 않았다.
+
+| 항목 | 값 |
+|---|---|
+| 태그 | `v0.6.0-rc8` = `b3c5819`(annotated, 한 번). 담긴 것: rc7 이후 묶음 2 ~ 7 + rc8 묶음 A ~ F + 검토 R6 ~ R9 + U-33 ~ U-35 |
+| 프리릴리스 | https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.6.0-rc8 — 일반 7,281,965 B(736개) · offline 108,123,341 B(774개), 둘 다 `--check` OK, DB 비밀번호 값 0. **한글 파일 이름 2**(내 NOTE 둘, zip 의 UTF-8 표시 있음 — Q48, 릴리스 뒤 영어 이름으로 바꿈) |
+| **회사에서 받는 곳** | 브랜치 **`bundle/v0.6.0-rc8`**(`d97a931`, orphan, 774개 중 772개가 offline 묶음과 바이트 동일 — 다른 것은 `.gitignore` 2개; 비밀 경로 0, 이 커밋만 `--no-verify`) → Download ZIP: https://github.com/JoonsJournal/R2R_Stacking_Analysis/archive/refs/heads/bundle/v0.6.0-rc8.zip (받아서 비교 · `--check` OK) |
+| 회사에서 볼 것 | `docs/CHECK_v0.6.0-rc8.md` — 처음 열 때 요약 줄 다시 만듦(회사 약 6분), [1 · 2 · 3 % 견주기] 의 표, µm 바닥 6 · 3 · 1 의 ⑤ 찾은 것, 되돌아감 까닭, 2-1 ~ 2-7, 두 대조표, 롤당 시간, ⑤ 단계 시간, 확대 뒤 옮기기, Q36 · Q44, 제품 모델 여섯 자리(U-38 — 코드에 넣지 않고 손으로 보는 SQL) |
+| 검사 | 전체 검사 `9eab3e3`(코드의 마지막): pytest 783 · 같은 값 대조 37 · R2R_PERF 5 · ruff · vitest 167 · lint · build · e2e 712 모두 녹색, flaky 0. 그 뒤는 문서만(`b3c5819`; changelog 를 읽는 e2e 4 통과). 릴리스 경로 CI 44869674920 · 태그 CI 44871002567 녹색(Windows 포함) |
+| 엔진 | `backend/barshape` 는 rc7 과 바이트 같음(엔진 키 rc4) |
+| 세마포어 | 5141 / 10000(14:40) — 전체 검사 한 번에 약 570 |
+| 남긴 것 | U-38 의 화면 줄(손으로 보는 법만 CHECK 8장) · R6-5 작업 수 한도(v0.7.0 뒤) · Q36 ② 의 롤 묶음 · 검토 R8 의 되돌아감 문 ±0.15(재기만, NOTE_1121_R8_reset_outlier) · 5장 무작위는 14:05 에 멈춤(그때까지 실패 0) |
+
+**다시 시작할 때 읽을 것**
+1. `docs/rc7_review/` 의 새 메모(14:05 `REVIEW_NOTE_1121_1405_릴리스_당김.md` 뒤의 것) — 사용자 결정이 먼저.
+2. `docs/V070_PLAN.md` — **맨 위에 "사용자 승인"이 있을 때만** v0.7.0 을 시작한다(U-22 · U-39). 없으면 아무것도 만들지 않고 묻는다. v0.7.0 은 껍데기만(U-20 ~ U-25).
+3. 월요일 회사 결과(`CHECK_v0.6.0-rc8.md` 를 채운 것) — 마진 기준 1 · 2 · 3 % 는 사용자가 정함(U-33 ~ U-36), µm 바닥 6 도(U-32).
+4. 이 절의 표, `docs/rc7_reports/NOW.md`, `docs/RC7_DECISIONS.md`(Q39 ~ Q48), `docs/RC8_SCENARIOS.md`.
+5. 그대로 지킬 것: 태그 · main 병합 · 묶음 가지는 사용자 결정으로만, 커밋은 파일 이름을 하나씩, 사용자 파일(`docs/*.docx` · `docs/indicators/` · `"Claude outputs/"` · `docs/rc7_review/*` · `docs/RC8_REVIEW_1120.md` · `frontend/RC7_PLAN.md`)은 건드리지 않음. 저장소에 넣는 파일 이름은 영어(Q48).
+
+## rc7 이후 — rc8 준비 (2026-11-20 금 — 지난 것)
 
 rc7 은 금 04:55 에 묶음 0 · 1 만 담아 냈다(태그 `v0.6.0-rc7` = `94b1b92`, 받는 곳 `bundle/v0.6.0-rc7`). 그 뒤 `feat/v0.6` 에서 묶음 2 ~ 7 을 했고, **릴리스 · 태그 · main 병합은 하지 않았다**(U-1: rc8 은 일 11/22). 계획은 `docs/RC7_PLAN.md` · `docs/rc7_review/RUN_1119.md`, 진행은 `docs/RC7_PROGRESS.md`, 묶음 보고는 `docs/rc7_reports/STAGE_0 ~ 7.md`, 지금 한 장은 `docs/rc7_reports/NOW.md`.
 
