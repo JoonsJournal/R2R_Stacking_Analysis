@@ -45,7 +45,7 @@ export function Ribbon({ ctx, tab, setTab }: { ctx: CmdCtx; tab: string; setTab:
             className={`t${t.id === cur.id ? ' on' : ''}${t.soon ? ' off' : ''}`} aria-disabled={t.soon ? true : undefined}
             title={t.soon ?? undefined}
             onClick={() => { if (t.soon) return; if (folded) { setFolded(false); justOpened.current = Date.now(); } setTab(t.id); }}
-            onDoubleClick={() => { if (!t.soon && Date.now() - justOpened.current > 600) setFolded((f) => !f); }}>
+            onDoubleClick={() => { if (!t.soon && Date.now() - justOpened.current > 500) setFolded((f) => !f); }}>
             {t.dom && <i className="sq" />}{t.label}{t.soon && <span className="soon">준비 중</span>}
           </button>
         ))}

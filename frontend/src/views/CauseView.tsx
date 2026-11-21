@@ -17,6 +17,7 @@ import { useAppNav } from '../lib/nav';
 import { condText, excludeOf } from '../lib/rollTrend';
 import { useUI } from '../store';
 import { useOfferMany } from '../shell/commandBus';
+import { showPlace } from '../shell/flash';
 
 const SIDE = { equip: '설비 쪽', roll: '롤 쪽', camera: '카메라' } as const;
 const SIDE_COLOR = { equip: '#804038', roll: '#243B6B', camera: '#6B7280' } as const; // (MULTIWINDOW 2.5 — 밤색 · 남색 · 회색)
@@ -81,7 +82,7 @@ export default function CauseView() {
   const [tab, setTab] = useState<string>('eq_roll');
   const [stair, setStair] = useState<CauseCand | null>(null);
   // v0.7.0 G2: the ribbon's 원인 분석 buttons are these same places (the verdict, the candidates, the tabs, [보고서 복사])
-  const scrollTo = (sel: string) => window.setTimeout(() => document.querySelector(sel)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0);
+  const scrollTo = (sel: string) => window.setTimeout(() => showPlace(document.querySelector(sel)), 0);
   const noCause = d ? null : '설비와 롤을 고른 뒤에 씁니다';
   useOfferMany({
     'cause.verdict': { run: () => scrollTo('[data-testid="cause-verdict"]'), off: noCause },

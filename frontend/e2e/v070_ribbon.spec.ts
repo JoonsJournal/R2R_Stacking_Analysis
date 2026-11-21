@@ -161,3 +161,24 @@ test('Bar · 원인 buttons: 3D (profiles folded), 요인 폭포, cause tabs and
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^\[원인 분석\]/);
   expect(problems).toEqual([]);
 });
+
+test('B-3 · B-4 · B-5: a place button marks the place; a screen command waits for its screen\'s data; double clicks fold again', async ({ page }) => {
+  await page.goto('/roll/E2E?shell=new');
+  await settled(page);
+  await btn(page, 'roll.matrix').click();
+  await expect(page.locator('section[aria-label="롤 매트릭스"]')).toHaveClass(/ns-flash/); // B-3 (already in view: still a visible answer)
+  await page.goto('/data');
+  await settled(page);
+  await ribbon(page).getByRole('tab', { name: 'Bar 분석' }).click();
+  await btn(page, 'bar.3d').click(); // B-4: ④ offers 3D before its bar is read — the press must still land
+  await expect(page).toHaveURL(/\/bar\//);
+  await expect(page.getByTestId('bar-main')).toHaveAttribute('data-fold', '1', { timeout: 20_000 });
+  await btn(page, 'bar.layers').click();
+  const tab = ribbon(page).getByRole('tab', { name: '홈' });
+  await page.getByTestId('ribbon-fold').click();
+  await tab.dblclick(); // unfolds (and stays)
+  await page.waitForTimeout(700);
+  await expect(page.locator('.ns-ribbon .rbn')).toBeVisible();
+  await tab.dblclick(); // B-5: folds again
+  await expect(page.locator('.ns-ribbon .rbn')).toHaveCount(0);
+});

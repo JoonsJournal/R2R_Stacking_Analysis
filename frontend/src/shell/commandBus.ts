@@ -33,15 +33,21 @@ export function useOffers(): number {
   return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => version, () => version);
 }
 
+/** A requested command runs once its screen offers it AND can run it (a screen offers first, then reads its data:
+ *  ④ before its bar arrives says "bar 를 연 뒤에" — v0.7.0 B-4). */
+function tryPending(id: string, box: Box): void {
+  if (pending?.id !== id) return;
+  if (Date.now() - pending.at >= PENDING_MS) { pending = null; return; }
+  if (box.current.off) return; // (asked again when this offer's state changes)
+  pending = null;
+  setTimeout(() => { if (offers.get(id)?.includes(box)) box.current.run(); }, 0);
+}
+
 function add(id: string, box: Box): () => void {
   const l = offers.get(id) ?? [];
   l.push(box);
   offers.set(id, l);
-  if (pending?.id === id) {
-    const fresh = Date.now() - pending.at < PENDING_MS;
-    pending = null;
-    if (fresh) setTimeout(() => { if (offers.get(id)?.includes(box) && !box.current.off) box.current.run(); }, 0);
-  }
+  tryPending(id, box);
   return () => {
     const m = offers.get(id);
     if (!m) return;
@@ -69,7 +75,8 @@ export function useOffer(id: string | null, run: () => void, off: string | null 
     box.current.current.on = on;
     const k = `${off}|${on}`;
     if (prev.current !== k) { prev.current = k; bump(); }
-  }, [off, on]);
+    if (id && !off) tryPending(id, box.current);
+  }, [off, on, id]);
 }
 
 /** Offer a set of commands that changes with what is shown (a chart's tool row). `root`: pointer down inside it makes
@@ -93,7 +100,10 @@ export function useOfferMany(entries: Record<string, Offer | null | undefined>, 
     return () => { undo.forEach((u) => u()); for (const id of [...kept.keys()]) if (!ids.split(',').includes(id)) kept.delete(id); bump(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids]);
-  useEffect(() => { bump(); }, [state]);
+  useEffect(() => {
+    bump();
+    boxes.current.forEach((b, id) => tryPending(id, b));
+  }, [state]);
   useEffect(() => {
     const el = root?.current;
     if (!el) return undefined;

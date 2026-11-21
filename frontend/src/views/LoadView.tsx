@@ -16,6 +16,7 @@ import { SizesPanel } from './SizesPanel';
 import { DatasetOps } from './DatasetOps';
 import { RolltrendSummary } from './RolltrendSummary';
 import { useOfferMany } from '../shell/commandBus';
+import { showPlace } from '../shell/flash';
 
 interface Picked { file: File; path: string }
 
@@ -72,7 +73,7 @@ export default function LoadView() {
   // v0.7.0 G2: the ribbon's DB 연결 · 파일 열기 · 조정 요약 go to these same sections of ①
   const dbSec = useRef<HTMLElement>(null);
   const fileSec = useRef<HTMLDetailsElement>(null);
-  const openAt = (el: Element | null) => { if (!el) return; if (el instanceof HTMLDetailsElement) el.open = true; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const openAt = (el: Element | null) => showPlace(el);
   useOfferMany({
     'data.db': { run: () => openAt(dbSec.current) },
     'data.file': { run: () => openAt(fileSec.current) },

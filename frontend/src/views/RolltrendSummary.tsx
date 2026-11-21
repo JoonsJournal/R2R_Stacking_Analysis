@@ -9,6 +9,7 @@ import { useAsync } from '../hooks';
 import { LEVEL_KO } from '../lib/effect';
 import { JobProgress } from '../components/LoadState';
 import { useOffer } from '../shell/commandBus';
+import { showPlace } from '../shell/flash';
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(x * 1000) / 10} %`);
 const shares = (m: Record<string, number>) => Object.entries(m).map(([k, v]) => `${k} ${pct(v)}`).join(' · ') || '—';
@@ -99,7 +100,7 @@ export function RolltrendSummary() {
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
   const ctl = useRef<AbortController | null>(null);
   const box = useRef<HTMLDetailsElement>(null); // v0.7.0 G2: 도구 › 조정 요약 opens this
-  useOffer('tool.tune', () => { if (box.current) { box.current.open = true; box.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
+  useOffer('tool.tune', () => showPlace(box.current));
   const [, tick] = useState(0);
   useEffect(() => { if (!run) return undefined; const id = setInterval(() => tick((x) => x + 1), 500); return () => clearInterval(id); }, [run]);
   useEffect(() => () => ctl.current?.abort(), []); // (leaving the screen stops watching — the server job goes on)

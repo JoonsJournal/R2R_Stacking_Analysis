@@ -54,3 +54,5 @@
 .ns-kv td { padding: 4px 0; }
 .ns-md { max-height: 50vh; overflow: auto; border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
 .ns-ribbon .rt-tabs { display: contents; }
+/* B-3: where a ribbon button took the viewer (1.2 s) */
+.ns-flash { outline: 2px solid var(--d, var(--ink)); outline-offset: 2px; transition: outline-color 1.2s ease-out; }

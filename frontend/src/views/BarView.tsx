@@ -43,6 +43,7 @@ import { TrendTable } from './bar/TrendTable';
 import { ConclusionButton, ConclusionStrip, ContextBadges } from './bar/ConclusionLine';
 import { ChainPanel } from './bar/ChainPanel';
 import { useOfferMany } from '../shell/commandBus';
+import { showPlace } from '../shell/flash';
 import { type Component, COMPONENT_KO, COMPONENTS, componentLayers, type Part, PART_KO, PARTS } from '../lib/components';
 import { CARD_LANES, releaseSeg } from '../lib/trend';
 import { FpDock, FpWindows } from './bar/FpWindow';
@@ -339,7 +340,7 @@ export default function BarView() {
   useOfferMany({
     'bar.3d': { run: () => fold(!useUI.getState().profFold), on: uiBar.profFold, off: noBar },
     'bar.layers': { run: () => { fold(false); setProfTab('layer'); }, on: !uiBar.profFold && (profTab === 'layer' || !uiBar.barFp), off: noBar },
-    'bar.index': { run: () => document.querySelector('aside.bar-side')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), off: noBar },
+    'bar.index': { run: () => showPlace(document.querySelector('aside.bar-side')), off: noBar },
     'bar.water': { run: () => useUI.getState().set({ causeOpen: !useUI.getState().causeOpen }), on: uiBar.causeOpen && !!detail?.margin,
       off: noBar ?? (detail?.margin ? null : '설계 마진이 없는 자료 — 요인 폭포를 그릴 수 없습니다') },
     'bar.fp': { run: () => (detail?.cams?.points ?? []).forEach((p) => openFp(p.channel)),
