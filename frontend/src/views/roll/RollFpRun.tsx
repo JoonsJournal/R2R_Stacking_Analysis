@@ -10,6 +10,7 @@
 // whole run; Esc lets go. The handle under the charts sets the height; 2열 (≥ 1600 px) = X left, Y right; the summary
 // rows: slope · Datum (against the run's median) · spread.
 // The numbers: GET /equipments/{eq}/fp-run (only these rolls are read).
+import { ink } from '../../lib/theme';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, currentDataset, type FpRun, type FpRunCams, type FpRunSeries, type RollTrend, type RtCell, type RtOutlier } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
@@ -941,11 +942,11 @@ function Head({ d, W, xs, selUid }: { d: FpRun; W: number; xs: (c: number) => nu
       const x = xs(b.i0);
       if (x > W || xs(b.i1) < 0) return;
       if (b.uid === selUid) { ctx.fillStyle = 'rgba(31,95,191,0.18)'; ctx.fillRect(x, 0, xs(b.i1) - x, HEAD); }
-      ctx.fillStyle = '#5B6470';
+      ctx.fillStyle = ink('#5B6470');
       ctx.fillRect(x, 20, 1, HEAD - 20);
       const label = `${b.label}${b.ng ? ' NG' : ''}${b.restart ? ' ↻' : ''}`;
       const lw = ctx.measureText(label).width; // (room after the last name's end — RF7)
-      if (x + 2 > last + 6) { ctx.fillStyle = b.ng ? '#B45309' : '#1C1F24'; ctx.fillText(label, x + 2, 2); last = x + 2 + lw; }
+      if (x + 2 > last + 6) { ctx.fillStyle = b.ng ? '#B45309' : ink('#1C1F24'); ctx.fillText(label, x + 2, 2); last = x + 2 + lw; }
       if (b.gap_before_min) { ctx.fillStyle = '#7A4FD0'; ctx.fillText(`⏸ ${Math.round(b.gap_before_min)}분`, x + 2, 12); }
     });
   }, [d, W, xs, selUid]);
@@ -1141,9 +1142,9 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       if (e < 0 || a > W) return;
       if (b.ng) { ctx.fillStyle = 'rgba(180,83,9,0.07)'; ctx.fillRect(a, 0, e - a, H); }
       const newRoll = j === 0 || d.bars[j - 1].roll_id !== b.roll_id;
-      ctx.fillStyle = newRoll && j > 0 ? '#1C1F24' : '#D5DAE1'; ctx.fillRect(a - (newRoll && j > 0 ? 1 : 0), 0, newRoll && j > 0 ? 2.5 : 1, H);
+      ctx.fillStyle = newRoll && j > 0 ? ink('#1C1F24') : ink('#D5DAE1'); ctx.fillRect(a - (newRoll && j > 0 ? 1 : 0), 0, newRoll && j > 0 ? 2.5 : 1, H);
       if (newRoll && multi) {
-        ctx.fillStyle = '#1C1F24'; ctx.font = 'bold 10px system-ui'; ctx.textBaseline = 'top';
+        ctx.fillStyle = ink('#1C1F24'); ctx.font = 'bold 10px system-ui'; ctx.textBaseline = 'top';
         ctx.fillText(`R${order.length} ${rollCode(b.roll_id)}`, Math.max(2, a + 4), 2);
       }
     });
@@ -1302,7 +1303,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
           ctx.fillStyle = !row.signed ? '#7A8390' : x.v >= 0 ? '#C2410C' : '#1F5FBF';
           ctx.fillRect(a + 1, Math.min(base, base - h), Math.max(1, e - a - 2), Math.abs(h));
         });
-        ctx.fillStyle = '#E5E7EB'; ctx.fillRect(0, top, W, 1); // (the row's name: in the label column, fix 11)
+        ctx.fillStyle = ink('#E5E7EB'); ctx.fillRect(0, top, W, 1); // (the row's name: in the label column, fix 11)
       });
     }
     const row = c.closest('[data-testid="fprun-chart"]');
@@ -1340,23 +1341,23 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     ctx.clearRect(0, 0, W, H);
     const p = getPointer();
     const at = kOf(p.uid, p.layer);
-    if (at && p.layer == null) { ctx.fillStyle = 'rgba(28,31,36,0.06)'; ctx.fillRect(xs(colOf(at[0])), 0, Math.max(1, xs(colOf(at[1])) - xs(colOf(at[0]))), H); } // a bar as a whole (2.2)
+    if (at && p.layer == null) { ctx.fillStyle = ink('rgba(28,31,36,0.06)'); ctx.fillRect(xs(colOf(at[0])), 0, Math.max(1, xs(colOf(at[1])) - xs(colOf(at[0]))), H); } // a bar as a whole (2.2)
     else if (at) {
       const k = at[0];
-      ctx.fillStyle = '#1C1F24'; ctx.fillRect(xs(colOf(k)), 0, 1, H);
+      ctx.fillStyle = ink('#1C1F24'); ctx.fillRect(xs(colOf(k)), 0, 1, H);
       const v = valueAt(s, k, par, d.layer_of.odd);  // RC5 6.2: a line at the value's height and its number on the left
       if (v != null && ys(v) >= 0 && ys(v) <= H) {
-        ctx.strokeStyle = 'rgba(28,31,36,0.55)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+        ctx.strokeStyle = ink('rgba(28,31,36,0.55)'); ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(0, ys(v)); ctx.lineTo(W, ys(v)); ctx.stroke(); ctx.setLineDash([]);
         const t = fmt(v, 1);
         ctx.font = '10px system-ui'; const tw = ctx.measureText(t).width + 6;
-        ctx.fillStyle = '#1C1F24'; ctx.fillRect(0, ys(v) - 7, tw, 14);
-        ctx.fillStyle = '#FFFFFF'; ctx.textBaseline = 'middle'; ctx.fillText(t, 3, ys(v));
+        ctx.fillStyle = ink('#1C1F24'); ctx.fillRect(0, ys(v) - 7, tw, 14);
+        ctx.fillStyle = ink('#FFFFFF'); ctx.textBaseline = 'middle'; ctx.fillText(t, 3, ys(v));
       }
     }
     const pl = p.play ? kOf(p.play.uid, p.play.layer) : null;  // the 재생 위치 (MULTIWINDOW 2.3 · 2.5): a solid line in the playhead colour, a white edge
     if (pl) {
-      const x = xs(colOf(pl[0])); if (x >= -2 && x <= W + 2) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x - 2, 0, 4, H); ctx.fillStyle = PLAYHEAD; ctx.fillRect(x - 1, 0, 2, H); } // (off the view — the frame before a page turn — nothing: RB10)
+      const x = xs(colOf(pl[0])); if (x >= -2 && x <= W + 2) { ctx.fillStyle = ink('#FFFFFF'); ctx.fillRect(x - 2, 0, 4, H); ctx.fillStyle = PLAYHEAD; ctx.fillRect(x - 1, 0, 2, H); } // (off the view — the frame before a page turn — nothing: RB10)
       c.dataset.playX = `${Math.round(x)}/${W}`; // (10.1 #15: the line's x on the chart's width)
       ctx.beginPath(); ctx.moveTo(x - 5, 0); ctx.lineTo(x + 5, 0); ctx.lineTo(x, 7); ctx.closePath(); ctx.fill(); // (▼ the handle — RC6 ANIMATION 4.1)
     }
@@ -1431,7 +1432,7 @@ function exportPng(root: HTMLElement | null, eq: string) {
   const w = Math.max(...cs.map((c) => c.width)), h = cs.reduce((a, c) => a + c.height, 0);
   const out = document.createElement('canvas'); out.width = w; out.height = h;
   const ctx = out.getContext('2d')!;
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = ink('#fff'); ctx.fillRect(0, 0, w, h);
   let y = 0;
   cs.forEach((c) => { ctx.drawImage(c, 0, y); y += c.height; });
   const a = document.createElement('a'); a.download = `FP_run_${eq}.png`; a.href = out.toDataURL('image/png'); a.click();

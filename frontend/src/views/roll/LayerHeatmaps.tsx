@@ -2,6 +2,7 @@
 // matrix), y = layer number (layer 1 at the bottom, stacking direction). Views for several rolls:
 // side by side (stacked panels, synchronised crosshair) | one at a time (◀ ▶, ←/→, play) |
 // difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
+import { ink } from '../../lib/theme';
 import { detailOnDouble } from '../../shell/detailState';
 import { TipWho } from '../../shell/TipWho';
 import { ChartTools } from '../../components/ChartTools';
@@ -528,15 +529,15 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     ctx.clearRect(0, 0, W, height);
     ctx.imageSmoothingEnabled = false;
     cols.forEach((p) => {  // each column into its slot
-      ctx.fillStyle = '#F4F5F7'; ctx.fillRect(colX(p), 0, colW(p), height);
+      ctx.fillStyle = ink('#F4F5F7'); ctx.fillRect(colX(p), 0, colW(p), height);
       ctx.drawImage(img, p, 0, 1, img.height, colX(p), 0, colW(p), height);
     });
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = ink('#FFFFFF');
     cols.forEach((p) => { if (colW(p) >= 6) ctx.fillRect(colX(p) - 0.5, 0, 1, height); });
     g.bars.forEach((b, p) => {
       if (!b?.restarts || !slotOf(p)) return;
       const s = Math.min(9, colW(p) / 2);
-      ctx.fillStyle = '#5B6470';
+      ctx.fillStyle = ink('#5B6470');
       ctx.beginPath();
       ctx.moveTo(colX(p) + 1, 0); ctx.lineTo(colX(p) + 1 + s, 0); ctx.lineTo(colX(p) + 1, s); ctx.closePath();
       ctx.fill();
@@ -595,7 +596,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     if (sl != null && slotOf(sp)) { const y = layerY(slRow!) + ky / 2; ctx.strokeStyle = '#1F5FBF'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(colX(sp) - 3, y); ctx.lineTo(colX(sp) + colW(sp) + 3, y); ctx.stroke(); }
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
     if (!axis && hover && slotOf(hover.pos)) {  // (the 차이 view: its own hover; the axis mode: the marks layer)
-      ctx.strokeStyle = 'rgba(28,31,36,.75)';
+      ctx.strokeStyle = ink('rgba(28,31,36,.75)');
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 2]);
       const x = colX(hover.pos) + colW(hover.pos) / 2, y = layerY(hover.row) + ky / 2;
@@ -626,7 +627,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
     c.dataset.pointer = pos >= 0 ? `${pos}|${row}` : '';
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
     if (pos < 0 || !q.slotOf(pos)) return;
-    ctx.strokeStyle = 'rgba(28,31,36,.75)'; ctx.lineWidth = 1; ctx.setLineDash([3, 2]);
+    ctx.strokeStyle = ink('rgba(28,31,36,.75)'); ctx.lineWidth = 1; ctx.setLineDash([3, 2]);
     const x = q.colX(pos) + q.colW(pos) / 2;
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, q.height);
     if (row >= q.l0 && row <= q.l1) { const y = q.layerY(row) + q.ky / 2; ctx.moveTo(q.xMin, y); ctx.lineTo(q.xMax, y); }

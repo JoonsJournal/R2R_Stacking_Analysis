@@ -11,7 +11,8 @@ import { ShapeIcon } from '../../components/ShapeIcon';
 import { type Limits, status } from '../../lib/colors';
 import { fmt, num, rollLabel, SHAPE_COLOR, SHAPE_KO } from '../../lib/format';
 import { linfit } from '../../lib/stats';
-import { COMPARE_COLORS, DIV_STOPS, limitsFor, type Scale, SEQ_STOPS, shapeCss } from '../../lib/matrixColor';
+import { COMPARE_COLORS, limitsFor, type Scale, shapeCss } from '../../lib/matrixColor';
+import { divStops, seqStops } from '../../lib/palette';
 import { axisLabel, FLAG } from './matrixUtil';
 import { LoadState } from '../../components/LoadState';
 import { currentCut } from '../../lib/qualityCut';
@@ -40,7 +41,7 @@ export function Legend({ m, scale, lim }: { m: RollMatrix; scale: Scale | null; 
   }
   const W = 300;
   const div = m.kind === 'diverging';
-  const stops = div ? DIV_STOPS : SEQ_STOPS;
+  const stops = div ? divStops() : seqStops();
   const xs = (v: number) => (scale ? Math.max(0, Math.min(W, ((v - scale.lo) / (scale.hi - scale.lo)) * W)) : 0);
   const inv = (x: number) => (m.lower_is_worse ? W - x : x);
   const ticks: [number, string, string][] = [];

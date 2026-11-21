@@ -6,6 +6,8 @@
 //   compare   roll comparison lines — none of them the warning red
 //   shapes    one colour per shape kind, no two the same
 
+import { theme } from './theme';
+
 export const AXIS = { md: '#C25E00', mdDark: '#7A3B00', cd: '#1F5FBF', cdDark: '#123A75', z: '#5B6470' } as const;
 export const ROT = { color: '#475569', dark: '#1E293B' } as const; // θ (neither axis colour)
 export const CORNER_COLORS = ['#0F766E', '#6B3FA0', '#BE185D', '#65A30D'];
@@ -15,6 +17,11 @@ export const CAM_COLORS: Record<string, string> = { TL: CORNER_COLORS[0], TR: CO
 
 export const SEQ_STOPS = ['#FFF4E5', '#F2A65A', '#8A3B00'];
 export const DIV_STOPS = ['#1F5FBF', '#ECEEF1', '#B91C1C'];
+// v0.7.0 H5: the dark theme's ramps — the low end dark (a dark paper), more = brighter; the diverging middle a mid grey
+export const SEQ_STOPS_DARK = ['#2A2014', '#C27A30', '#FFC98A'];
+export const DIV_STOPS_DARK = ['#4C8DE8', '#4A5570', '#F87171'];
+export const seqStops = (): string[] => (theme() === 'dark' ? SEQ_STOPS_DARK : SEQ_STOPS);
+export const divStops = (): string[] => (theme() === 'dark' ? DIV_STOPS_DARK : DIV_STOPS);
 
 export const NONE_COLOR = '#C8CDD3'; // 값 없음 (also --grade-none)
 export const SUSPECT_COLOR = '#6B7280'; // 측정의심 layer

@@ -5,6 +5,7 @@
 // ● odd ○ even layers, dashed fits, optional N-layer moving average (view setting ma); k and hover lines in all.
 // Coordinate display (lib/coords): 보정값 draws t_x / t_y as the centre of the used cameras in actual
 // coordinates; 둘 다 lays that over the relative trajectory as a faint line on its own scale.
+import { ink } from '../../lib/theme';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BarSegments, BarDetail } from '../../api';
 import { fmt } from '../../lib/format';
@@ -338,7 +339,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
       ctx.globalAlpha = 1;
     }
     // zero line
-    if (lo < 0 && hi > 0) { ctx.fillStyle = '#D9DCE1'; ctx.fillRect(Math.round(xOf(0)), 0, 1, plotH); }
+    if (lo < 0 && hi > 0) { ctx.fillStyle = ink('#D9DCE1'); ctx.fillRect(Math.round(xOf(0)), 0, 1, plotH); }
     const r = Math.max(0.9, Math.min(1.8, plotH / n / 1.6));
     for (const s of c.series) {
       if (s.kind === 'points') {
@@ -391,7 +392,7 @@ function ProfileCol({ c, w, plotH, head, L, yOf, k, hover, keep, ghost, onLayer,
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, plotH);
     if (hover != null && hover < n) {
-      ctx.strokeStyle = '#1C1F24'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.strokeStyle = ink('#1C1F24'); ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
       const y = Math.round(yOf(L.layer_idx[hover])) + 0.5;
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.setLineDash([]);
     }

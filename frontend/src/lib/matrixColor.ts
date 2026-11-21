@@ -10,10 +10,10 @@ const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2),
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const css = (c: RGB) => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
 
-import { CAUSE_COLORS, COMPARE_COLORS, DIV_STOPS, NONE_COLOR, SEQ_STOPS, SHAPE_COLORS } from './palette';
+import { CAUSE_COLORS, COMPARE_COLORS, DIV_STOPS, divStops, NONE_COLOR, SEQ_STOPS, seqStops, SHAPE_COLORS } from './palette';
 export { COMPARE_COLORS, DIV_STOPS, SEQ_STOPS };
-const SEQ = SEQ_STOPS.map(hex);
-const DIV = DIV_STOPS.map(hex);
+const SEQ = () => seqStops().map(hex); // (H5: per draw)
+const DIV = () => divStops().map(hex);
 const WHITE: RGB = [255, 255, 255];
 const NA = NONE_COLOR;
 export const NG_FILL = 'rgba(156,163,175,0.35)';
@@ -80,7 +80,7 @@ export function shapeCss(shape: string): string {
 export function rgbAt(s: Scale, v: number): RGB {
   let t = (v - s.lo) / (s.hi - s.lo);
   if (s.invert) t = 1 - t;
-  return stops3(s.kind === 'diverging' ? DIV : SEQ, t);
+  return stops3(s.kind === 'diverging' ? DIV() : SEQ(), t);
 }
 
 /** CSS colour per cell; sig: 2 confirmed, 1 weak, 0 not significant, −1 no test. */

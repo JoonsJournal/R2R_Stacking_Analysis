@@ -26,8 +26,10 @@ import { useExplorerShown } from './explorerShown';
 import { TitleBar } from './TitleBar';
 import { HelpPanel, type PanelKind } from './HelpPanel';
 import './shell.css';
+import { useTheme } from '../lib/theme';
 
 export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; right?: ReactNode; children: ReactNode }) {
+  const th = useTheme();
   const loc = useLocation();
   const navigate = useNavigate();
   const routeTo = useScreenRoute();
@@ -85,7 +87,7 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
         <main className="ns-doc">
           <DocTabs ctx={ctx} />
           <StartPage ctx={ctx} />
-          <div className="ns-scroll" ref={scrollBox}>
+          <div className="ns-scroll" ref={scrollBox} key={th /* (H5: the canvases draw again in the new theme) */}>
             <div className="ns-screenbar">
               <div className="crumbs">{crumbs}</div>
               {right}

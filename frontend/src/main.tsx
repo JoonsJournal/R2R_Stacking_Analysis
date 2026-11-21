@@ -4,6 +4,7 @@ import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/type12.css';
+import './styles/dark.css';
 import App from './App';
 import { shellMode } from './lib/shellMode';
 

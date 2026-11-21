@@ -8,6 +8,7 @@
 // axis [자동 | X·Y 공통 | 열린 창 공통] and overlays — the other cameras faint, the part the layer components explain
 // (이동 + 간격 + 회전 + 전단, corners) and this camera's trend segment lines. The numbers:
 // GET /bars/u/{uid}/fp-series (that bar's rows only), /segments?cams=true for the segment lines.
+import { ink } from '../../lib/theme';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type BarDetail } from '../../api';
 import { ChartTools, MarkChoice, type ValueKind } from '../../components/ChartTools';
@@ -202,7 +203,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     const w = svgs.reduce((a, x) => a + x.width.baseVal.value, 0), h = Math.max(...svgs.map((x) => x.height.baseVal.value));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = ink('#fff'); ctx.fillRect(0, 0, w, h);
     let x = 0;
     Promise.all(svgs.map((sv) => new Promise<void>((res) => {
       const img = new Image(), x0 = x;

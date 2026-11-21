@@ -1,0 +1,145 @@
+/* v0.7.0 H5 (docs/v070/V070_02, mockup V3-RollDark): the dark theme — the new frame only, under <html data-theme="dark">.
+   1) the v0.6 names the screens use, in their dark values (meaning colours — grade · axis · shape · camera — stay);
+   2) app.css's rules that wrote a light colour as a literal (generated: same selectors, :where() keeps their weight;
+      this file comes after app.css); 3) form fields; 4) SVG presentation colours of the charts (a CSS property beats a
+      presentation attribute) and inline light backgrounds. Canvases ask lib/theme ink(). The light theme is untouched. */
+:root[data-shell="new"][data-theme="dark"] {
+  color-scheme: dark;
+  --accent: #5B82F0; --accent-dark: #93AEFA; --axis-md: #E0823A; --axis-cd: #6C9BEB; --accent-bg: #1A2440; --accent-soft: #1A2440;
+  --st-ok: #4ADE80; --st-ok-bg: #0F2A1B; --st-caution: #FBBF24; --st-caution-bg: #2E230C; --st-warning: #F87171; --st-warning-bg: #331616;
+  --ng-bg: rgba(156, 163, 175, .25); --grade-none: #3A465F; --side-other: #3A465F; --side-roll: #7999F5; --side-equipment: #E0A090;
+  --layer-ref: #9AA8BC; --c-suspect: #8B99AF; --c-zigzag: #C08A5A; --epoch: #A78BFA; --layer-bar-start: #B8B840;
+}
+:where(:root[data-shell="new"][data-theme="dark"]) .nav a.active .num { color: #fff; }
+:where(:root[data-shell="new"][data-theme="dark"]) .badge { background: rgba(20, 28, 44, .92); }
+:where(:root[data-shell="new"][data-theme="dark"]) .tooltip { background: rgba(0, 0, 0, .92); color: #fff; }
+:where(:root[data-shell="new"][data-theme="dark"]) .card.ns { background: var(--sunk); }
+:where(:root[data-shell="new"][data-theme="dark"]) .card.weak { background: repeating-linear-gradient(135deg, var(--panel) 0 6px, #F1F2F4 6px 12px); }
+:where(:root[data-shell="new"][data-theme="dark"]) .card.weak .v { color: color-mix(in srgb, var(--tier) 55%, var(--dis)); }
+:where(:root[data-shell="new"][data-theme="dark"]) .tile .weak-dot { background: var(--panel); }
+:where(:root[data-shell="new"][data-theme="dark"]) .tile { color: rgba(238, 242, 247, .75); }
+:where(:root[data-shell="new"][data-theme="dark"]) .modal-back { background: rgba(0, 0, 0, .35); }
+:where(:root[data-shell="new"][data-theme="dark"]) .log { background: var(--ink); }
+:where(:root[data-shell="new"][data-theme="dark"]) .log .lf { color: var(--dis); }
+:where(:root[data-shell="new"][data-theme="dark"]) .tile .nl { background: var(--panel); }
+:where(:root[data-shell="new"][data-theme="dark"]) .chip.warn, :where(:root[data-shell="new"][data-theme="dark"]) .badge.warn { background: var(--warn-w); }
+:where(:root[data-shell="new"][data-theme="dark"]) .tile .uq { background: var(--panel); }
+:where(:root[data-shell="new"][data-theme="dark"]) .chip.est { background: var(--warn-w); border: 1px solid #8A6A2A; }
+:where(:root[data-shell="new"][data-theme="dark"]) .mx-tip { background: var(--panel); }
+:where(:root[data-shell="new"][data-theme="dark"]) .mx-edit { border-color: #8A6A2A; }
+:where(:root[data-shell="new"][data-theme="dark"]) .mx-overlay { background: rgba(0, 0, 0, .18); }
+:where(:root[data-shell="new"][data-theme="dark"]) .tl-grouprow { background: var(--bg, var(--sunk)); }
+:where(:root[data-shell="new"][data-theme="dark"]) .click-row:hover { background: var(--bg, var(--sunk)); }
+:where(:root[data-shell="new"][data-theme="dark"]) .grade-badge { color: #fff; }
+:where(:root[data-shell="new"][data-theme="dark"]) .grade-badge.g-C { color: var(--ink); }
+:where(:root[data-shell="new"][data-theme="dark"]) .viewport .overlay.badge-row.open { background: rgba(20, 28, 44, .92); }
+:where(:root[data-shell="new"][data-theme="dark"]) .cam-panel .cam-toggle { background: rgba(20, 28, 44, .9); }
+:where(:root[data-shell="new"][data-theme="dark"]) .cam-panel .cam-body { background: rgba(20, 28, 44, .94); }
+:where(:root[data-shell="new"][data-theme="dark"]) .cam-chip { background: var(--panel); }
+:where(:root[data-shell="new"][data-theme="dark"]) .chip.info { border: 1px solid var(--accent, #7999F5); }
+:where(:root[data-shell="new"][data-theme="dark"]) .ruler-label { background: rgba(20, 28, 44, .85); }
+:where(:root[data-shell="new"][data-theme="dark"]) .grade-pill { color: #fff; }
+:where(:root[data-shell="new"][data-theme="dark"]) .fp-detached-page { background: var(--bg, var(--panel)); }
+:where(:root[data-shell="new"][data-theme="dark"]) .fp-tip { background: rgba(20, 28, 44, .95); }
+:where(:root[data-shell="new"][data-theme="dark"]) .cam-fp.on span { color: #fff; }
+:where(:root[data-shell="new"][data-theme="dark"]) .chip.cam-chip.on { background: var(--accent, #7999F5); border-color: var(--accent, #7999F5); color: #fff; }
+:where(:root[data-shell="new"][data-theme="dark"]) .fprun-rowname { color: var(--muted, var(--ink3)); }
+:where(:root[data-shell="new"][data-theme="dark"]) .bar-side-top { background: var(--bg, var(--panel)); }
+:where(:root[data-shell="new"][data-theme="dark"]) .viewport .overlay.br.hint-3d { background: rgba(20, 28, 44, .75); }
+:where(:root[data-shell="new"][data-theme="dark"]) .diag-ev.oppose { color: #F87171; }
+:where(:root[data-shell="new"][data-theme="dark"]) .diag-ev.support { color: #4ADE80; }
+:where(:root[data-shell="new"][data-theme="dark"]) .diag-bar { background: linear-gradient(90deg, var(--ink3) var(--w), transparent var(--w)); }
+:where(:root[data-shell="new"][data-theme="dark"]) .diag-bar.hatched { background: repeating-linear-gradient(45deg, var(--line2) 0 3px, transparent 3px 6px); }
+:where(:root[data-shell="new"][data-theme="dark"]) .cause-cand .ok { color: #4ADE80; }
+:where(:root[data-shell="new"][data-theme="dark"]) .cause-cand .bad { color: #F87171; }
+:where(:root[data-shell="new"][data-theme="dark"]) .cause-tree .ok { color: #4ADE80; }
+:where(:root[data-shell="new"][data-theme="dark"]) .cause-tree .bad { color: #F87171; }
+:where(:root[data-shell="new"][data-theme="dark"]) .fprun-split .fprun-chart.lane-odd { border-bottom: 1px dashed var(--border, var(--line2)); }
+:where(:root[data-shell="new"][data-theme="dark"]) .fprun-chart .lane-tag { color: var(--muted, var(--ink3)); }
+:where(:root[data-shell="new"][data-theme="dark"]) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), :where(:root[data-shell="new"][data-theme="dark"]) select, :where(:root[data-shell="new"][data-theme="dark"]) textarea, :where(:root[data-shell="new"][data-theme="dark"]) .input, :where(:root[data-shell="new"][data-theme="dark"]) .select { background-color: var(--panel); color: var(--ink); border-color: var(--line2); }
+:where(:root[data-shell="new"][data-theme="dark"]) option, :where(:root[data-shell="new"][data-theme="dark"]) optgroup { background: var(--panel); color: var(--ink); }
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#666"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#666666"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#333"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#333333"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#000"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#000000"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#1C1F24"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#1c1f24"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#5B6470"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#5b6470"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#6B7280"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#808080"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#888"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#999"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="black"] { fill: var(--ink3); }
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#fff"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#FFF"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#ffffff"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#FFFFFF"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="white"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#F4F5F7"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#f4f5f7"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#F7F8F9"] { fill: var(--panel); }
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#ccc"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#CCC"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#cccccc"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#ddd"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#DDD"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#D9DCE1"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#d9dce1"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#E5E7EB"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#e5e7eb"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#eee"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#EEE"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#ECEEF1"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#f0f0f0"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#C8CDD3"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#9AA3AF"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#5B6470"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#1C1F24"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#000"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="#666"],
+:where(:root[data-shell="new"][data-theme="dark"]) svg [stroke="black"] { stroke: var(--line2); }
+:where(:root[data-shell="new"][data-theme="dark"]) .recharts-text, :where(:root[data-shell="new"][data-theme="dark"]) .recharts-cartesian-axis-tick-value { fill: var(--ink3); }
+:where(:root[data-shell="new"][data-theme="dark"]) .recharts-default-tooltip { background: var(--panel) !important; border-color: var(--line2) !important; color: var(--ink); }
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgb(255, 255, 255)"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: white"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgba(255, 255, 255"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgb(244, 245, 247)"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgb(247, 248, 249)"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgb(238, 240, 243)"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgb(255, 255, 255)"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: white"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgba(255, 255, 255"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgb(244, 245, 247)"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgb(247, 248, 249)"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgb(238, 240, 243)"]:not(svg *) { background: var(--panel) !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="color: rgb(28, 31, 36)"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="color: rgb(0, 0, 0)"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="color: rgb(51, 51, 51)"]:not(svg *) { color: var(--ink) !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="color: rgb(91, 100, 112)"]:not(svg *),
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="color: rgb(107, 114, 128)"]:not(svg *) { color: var(--ink3) !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgb(255, 246, 236)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgb(255, 246, 236)"]:not(svg *) { background: var(--warn-w) !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgb(255, 244, 229)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgb(255, 244, 229)"]:not(svg *) { background: var(--warn-w) !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgb(232, 241, 253)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgb(232, 241, 253)"]:not(svg *) { background: var(--eq-w) !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgb(232, 239, 251)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgb(232, 239, 251)"]:not(svg *) { background: var(--eq-w) !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgb(253, 236, 234)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgb(253, 236, 234)"]:not(svg *) { background: var(--crit-w) !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style*="background: rgb(237, 247, 237)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="background-color: rgb(237, 247, 237)"]:not(svg *) { background: var(--ok-w) !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) .card.hit { background: var(--warn-w); }
+:where(:root[data-shell="new"][data-theme="dark"]) .ruler-label { color: var(--ink2); }
+:where(:root[data-shell="new"][data-theme="dark"]) .viewport { background: linear-gradient(#141C2C, #0A101C); }
+:where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#ECEEF1"], :where(:root[data-shell="new"][data-theme="dark"]) svg [fill="#eceef1"] { fill: var(--line2); }
+:where(:root[data-shell="new"][data-theme="dark"]) .chip.est { color: var(--warn); }
+:where(:root[data-shell="new"][data-theme="dark"]) .log .lt { color: var(--ink3); }
+:where(:root[data-shell="new"][data-theme="dark"]) .tile.ng { color: var(--ink2); }
+/* the comparison · axis · status colours written inline as text colour: the same hue, lighter on the dark paper */
+:where(:root[data-shell="new"][data-theme="dark"]) [style^="color: rgb(31, 95, 191)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="; color: rgb(31, 95, 191)"]:not(svg *) { color: #6C9BEB !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style^="color: rgb(15, 118, 110)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="; color: rgb(15, 118, 110)"]:not(svg *) { color: #2DD4BF !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style^="color: rgb(107, 63, 160)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="; color: rgb(107, 63, 160)"]:not(svg *) { color: #A78BFA !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style^="color: rgb(190, 24, 93)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="; color: rgb(190, 24, 93)"]:not(svg *) { color: #F472B6 !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style^="color: rgb(161, 98, 7)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="; color: rgb(161, 98, 7)"]:not(svg *) { color: #FACC15 !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style^="color: rgb(194, 94, 0)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="; color: rgb(194, 94, 0)"]:not(svg *) { color: #E0823A !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style^="color: rgb(46, 125, 50)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="; color: rgb(46, 125, 50)"]:not(svg *) { color: #4ADE80 !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style^="color: rgb(185, 28, 28)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="; color: rgb(185, 28, 28)"]:not(svg *) { color: #F87171 !important; }
+:where(:root[data-shell="new"][data-theme="dark"]) [style^="color: rgb(180, 83, 9)"]:not(svg *), :where(:root[data-shell="new"][data-theme="dark"]) [style*="; color: rgb(180, 83, 9)"]:not(svg *) { color: #FBBF24 !important; }

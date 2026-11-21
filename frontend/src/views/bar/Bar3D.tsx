@@ -1,4 +1,5 @@
 import { GizmoHelper, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
+import { axisInk, ink } from '../../lib/theme';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -244,7 +245,7 @@ const Ghost = memo(function Ghost({ arms, H }: { arms: Pt[]; H: number }) {
   return (
     <group>
       {edges.map((pts, i) => (
-        <Line key={i} points={pts} color="#9AA3AF" lineWidth={1} dashed dashSize={0.4} gapSize={0.3} transparent opacity={0.8} />
+        <Line key={i} points={pts} color={ink('#9AA3AF')} lineWidth={1} dashed dashSize={0.4} gapSize={0.3} transparent opacity={0.8} />
       ))}
     </group>
   );
@@ -447,9 +448,9 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
       </mesh>
       {cams && <CamLines cams={cams} pts={linePts} shown={shown} lo={lo} hi={hi} onView={onView}
         onCorner={(ch) => (useUI.getState().barFp ? openFp(ch) : openFprunForBar({ eq: detail.equip_id, product: detail.product, roll: detail.roll_id, uid: detail.uid }, ch))} />}
-      {interactive && hover != null && hover <= n - 1 && <LayerRing detail={detail} plan={plan} k={hover} color="#1C1F24" h={h} width={2} />}
+      {interactive && hover != null && hover <= n - 1 && <LayerRing detail={detail} plan={plan} k={hover} color={ink('#1C1F24')} h={h} width={2} />}
       {interactive && selected != null && selected <= n - 1 && <LayerRing detail={detail} plan={plan} k={selected} color={K_COLOR} h={h} width={4} />}
-      {interactive && segEdges.map((k) => <LayerRing key={`seg${k}`} detail={detail} plan={plan} k={k} color="#1C1F24" h={h} width={2} dashed />)}
+      {interactive && segEdges.map((k) => <LayerRing key={`seg${k}`} detail={detail} plan={plan} k={k} color={ink('#1C1F24')} h={h} width={2} dashed />)}
     </group>
   );
 }
@@ -514,11 +515,11 @@ const Axes = memo(function Axes({ ext, mode }: { ext: [number, number]; mode: Ax
   const cd = useMemo(() => new THREE.Vector3(0, 0, -1), []);
   return (
     <group>
-      <Line points={[[-x, 0, z], [x, 0, z]]} color="#B8BEC7" lineWidth={1} />
-      <Line points={[[-x, 0, z], [-x, 0, -z]]} color="#B8BEC7" lineWidth={1} />
+      <Line points={[[-x, 0, z], [x, 0, z]]} color={ink('#B8BEC7')} lineWidth={1} />
+      <Line points={[[-x, 0, z], [-x, 0, -z]]} color={ink('#B8BEC7')} lineWidth={1} />
       {mode !== 'off' && <>
-        <Arrow from={o} dir={md} len={Math.max(2 * ext[0] * 0.5, 1)} color={AXIS_COLOR.md} label="MD" testId="axis-md" mode={mode} />
-        <Arrow from={o} dir={cd} len={Math.max(2 * ext[1] * 0.5, 1)} color={AXIS_COLOR.cd} label="CD" testId="axis-cd" mode={mode} />
+        <Arrow from={o} dir={md} len={Math.max(2 * ext[0] * 0.5, 1)} color={axisInk(AXIS_COLOR.md)} label="MD" testId="axis-md" mode={mode} />
+        <Arrow from={o} dir={cd} len={Math.max(2 * ext[1] * 0.5, 1)} color={axisInk(AXIS_COLOR.cd)} label="CD" testId="axis-cd" mode={mode} />
       </>}
       <AxisProbe o={o} md={md} cd={cd} />
     </group>
@@ -537,9 +538,9 @@ const Ruler = memo(function Ruler({ ext, widthUm, X, top }: { ext: [number, numb
   const t = 0.04 * Math.max(ext[0], 1);
   return (
     <group>
-      <Line points={[[x0, y, z], [x0 + len, y, z]]} color="#3A4250" lineWidth={2} />
-      <Line points={[[x0, y - t, z], [x0, y + t, z]]} color="#3A4250" lineWidth={2} />
-      <Line points={[[x0 + len, y - t, z], [x0 + len, y + t, z]]} color="#3A4250" lineWidth={2} />
+      <Line points={[[x0, y, z], [x0 + len, y, z]]} color={ink('#3A4250')} lineWidth={2} />
+      <Line points={[[x0, y - t, z], [x0, y + t, z]]} color={ink('#3A4250')} lineWidth={2} />
+      <Line points={[[x0 + len, y - t, z], [x0 + len, y + t, z]]} color={ink('#3A4250')} lineWidth={2} />
       <Html position={[x0 + len / 2, y + 3 * t, z]} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
         <span className="ruler-label" data-testid="ruler" data-um={um} data-len-mm={len.toFixed(4)}>{fmtUm(um)}</span>
       </Html>
@@ -582,9 +583,9 @@ function GizmoIfRoom() {
  *  downloaded fonts — canvas labels (the work network may be offline). */
 const OrientationGizmo = memo(function OrientationGizmo() {
   const axes = useMemo(() => ([
-    { dir: new THREE.Vector3(1, 0, 0), color: AXIS_COLOR.md, label: 'MD' },
-    { dir: new THREE.Vector3(0, 0, -1), color: AXIS_COLOR.cd, label: 'CD' },
-    { dir: new THREE.Vector3(0, 1, 0), color: AXIS_COLOR.z, label: '층' },
+    { dir: new THREE.Vector3(1, 0, 0), color: axisInk(AXIS_COLOR.md), label: 'MD' },
+    { dir: new THREE.Vector3(0, 0, -1), color: axisInk(AXIS_COLOR.cd), label: 'CD' },
+    { dir: new THREE.Vector3(0, 1, 0), color: axisInk(AXIS_COLOR.z), label: '층' },
   ].map((a) => ({ ...a, sprite: textSprite(a.label, a.color) }))), []);
   return (
     <GizmoHelper alignment="bottom-right" margin={[GIZMO_PX / 2, GIZMO_PX / 2]}>

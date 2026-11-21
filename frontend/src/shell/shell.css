@@ -90,7 +90,8 @@
 .ns-explorer .tr.other { color: var(--ink3); }
 .ns-explorer .gd { width: 16px; height: 16px; border-radius: 3px; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; color: var(--on); flex: none; line-height: 1; }
 /* R4-2: the app's one grade scale (lib/grade GRADE_COLORS = --grade-*), never the status colours */
-.ns-explorer .gA { background: var(--grade-a); color: var(--on); } .ns-explorer .gB { background: var(--grade-b); color: var(--ink); } .ns-explorer .gC { background: var(--grade-c); color: var(--ink); } .ns-explorer .gD { background: var(--grade-d); color: var(--ink); } .ns-explorer .gE { background: var(--grade-e); color: var(--on); }
+/* (H5: the grade colours are the same in both themes, so is the letter on them) */
+.ns-explorer .gA { background: var(--grade-a); color: #FFFFFF; } .ns-explorer .gB { background: var(--grade-b); color: #0F172A; } .ns-explorer .gC { background: var(--grade-c); color: #0F172A; } .ns-explorer .gD { background: var(--grade-d); color: #0F172A; } .ns-explorer .gE { background: var(--grade-e); color: #FFFFFF; }
 .ns-explorer .gd.gn { background: none; color: var(--dis); }
 .ns-explorer .ex-empty { padding: 16px 12px; color: var(--ink3); font-size: 13px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .ns-explorer .ex-foot { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }

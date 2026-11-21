@@ -1,6 +1,7 @@
 // ③ roll matrix (wire_02_roll): rows = rolls, columns = position in the roll with bar 1 (roll start,
 // stacked first) on the left, the latest on the right (PLAN roll 1.2: every roll screen reads left → right in time). Canvas rendering with its own viewport (wheel = vertical, Shift+wheel =
 // horizontal, Ctrl+wheel = zoom), column-mean profile on top, roll means and minimap on the right.
+import { ink } from '../../lib/theme';
 import { TipWho } from '../../shell/TipWho';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RollMatrix } from '../../api';
@@ -187,34 +188,34 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             eventDots++;
           });
           if (ng && w >= 18 && h >= 12) {
-            ctx.fillStyle = '#5B6470';
+            ctx.fillStyle = ink('#5B6470');
             ctx.font = '9px system-ui';
             ctx.textAlign = 'center';
             ctx.fillText('NG', lx + w / 2, y + h / 2 + 3);
           }
           if (c.aborted[i] >= 0) {
             const s = Math.min(9, w / 2, h / 2);
-            ctx.fillStyle = '#5B6470';
+            ctx.fillStyle = ink('#5B6470');
             ctx.beginPath();
             ctx.moveTo(lx, y); ctx.lineTo(lx + s, y); ctx.lineTo(lx, y + s); ctx.closePath();
             ctx.fill();
           }
           if (f & FLAG.MISMATCH) {
             ctx.save();
-            ctx.strokeStyle = '#1C1F24';
+            ctx.strokeStyle = ink('#1C1F24');
             ctx.setLineDash([3, 2]);
             ctx.lineWidth = 1;
             ctx.strokeRect(lx + 0.5, y + 0.5, w - 1, h - 1);
             ctx.restore();
           }
           if (f & FLAG.UNCERTAIN) {
-            ctx.fillStyle = '#1C1F24';
+            ctx.fillStyle = ink('#1C1F24');
             ctx.font = 'bold 9px system-ui';
             ctx.textAlign = 'center';
             ctx.fillText('?', lx + w - 5, y + 9);
           }
           if (f & FLAG.SUSPECT) {
-            ctx.fillStyle = '#6B7280';
+            ctx.fillStyle = ink('#6B7280');
             ctx.beginPath();
             ctx.arc(lx + w - 3.5, y + h - 3.5, 1.6, 0, 2 * Math.PI);
             ctx.fill();
@@ -248,7 +249,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       }
       const hc = hoverCell.current;
       if (hc >= 0 && disp[c.row[hc]] >= d0 && disp[c.row[hc]] <= d1) {
-        ctx.strokeStyle = '#1C1F24';
+        ctx.strokeStyle = ink('#1C1F24');
         ctx.lineWidth = 2;
         const y = (disp[c.row[hc]] - vy) * ky;
         ctx.strokeRect(sx(c.x0[hc]) + 1, y + 1, sx(c.x1[hc]) - sx(c.x0[hc]) - 2, ky - 4);
@@ -276,14 +277,14 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         const text = (two ? rollCode(row.roll_id) : labels[r]) + (row.manual.length ? ' ✎' : '');
         const y1 = two ? top + 10 : top + Math.min(ky, ROW_PX) / 2 + 4;
         hctx.textAlign = 'left';
-        hctx.fillStyle = on ? '#174A97' : '#1C1F24';
+        hctx.fillStyle = on ? '#174A97' : ink('#1C1F24');
         hctx.font = `${on ? 'bold ' : ''}${CODE_FONT}`;
         if (hctx.measureText(text).width > HW - COUNT_W - 4) fits = false;
         hctx.save();
         hctx.beginPath(); hctx.rect(0, top, HW - COUNT_W - 2, ky); hctx.clip();
         hctx.fillText(text, 0, y1);
         hctx.restore();
-        hctx.fillStyle = '#5B6470';
+        hctx.fillStyle = ink('#5B6470');
         if (two) {
           hctx.font = '9px system-ui';
           hctx.fillText(row.start ? row.start.slice(5, 16).replace('-', '/').replace('T', ' ') : '–', 0, top + 20);
@@ -319,7 +320,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           x += w;
         });
         if (ky >= 10) {
-          mctx.fillStyle = '#5B6470';
+          mctx.fillStyle = ink('#5B6470');
           mctx.font = '10px system-ui';
           mctx.textAlign = 'left';
           mctx.fillText(`${cut}≤${fmt(100 * (pLe(gd, cut) ?? 0), 0)}%`, 66, y + bh - 2);
@@ -339,13 +340,13 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         if (div) {
           const len = (Math.abs(row.mean) / amax) * 30;
           mctx.fillRect(row.mean < 0 ? 34 - len : 34, y, len, bh);
-          mctx.fillStyle = '#D9DCE1';
+          mctx.fillStyle = ink('#D9DCE1');
           mctx.fillRect(34, y - 1, 1, bh + 2);
         } else {
           mctx.fillRect(0, y, (Math.abs(row.mean) / amax) * 62, bh);
         }
         if (ky >= 10) {
-          mctx.fillStyle = '#5B6470';
+          mctx.fillStyle = ink('#5B6470');
           mctx.font = '10px system-ui';
           mctx.textAlign = div ? 'right' : 'left';
           mctx.fillText(fmt(row.mean, 1), div ? 108 : (Math.abs(row.mean) / amax) * 62 + 4, y + bh - 2);
@@ -369,7 +370,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     // column-mean profile (top)
     const pctx = setup(prof.current, W, PROFILE_H);
     if (pctx) {
-      pctx.strokeStyle = '#D9DCE1';
+      pctx.strokeStyle = ink('#D9DCE1');
       pctx.beginPath(); pctx.moveTo(0, PROFILE_H - 6.5); pctx.lineTo(W, PROFILE_H - 6.5); pctx.stroke();
       const pts = m.profile.filter((p) => p.mean != null);
       if (pts.length) {
@@ -412,7 +413,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           pctx.fillText(text, 4 + k * 52, py(v) - 3);
         });
       } else {
-        pctx.fillStyle = '#5B6470';
+        pctx.fillStyle = ink('#5B6470');
         pctx.font = '11px system-ui';
         pctx.textAlign = 'center';
         pctx.fillText(m.kind === 'categorical' ? '형상 유형은 열 평균 없음 — 오른쪽 = 롤별 유형 구성' : '표시 중 롤이 3개 이상인 위치가 없음', W / 2, PROFILE_H / 2);
@@ -425,7 +426,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       // bar mode: one label per column when they fit (6 columns → 1…6), else every 2/5/10…
       const step = m.col_mode === 'bar' ? colStep(kx) : niceStep(span, W / 90);
       actx.font = '10px system-ui';
-      actx.fillStyle = '#5B6470';
+      actx.fillStyle = ink('#5B6470');
       actx.textAlign = 'center';
       const first = Math.ceil(vx / step) * step;
       for (let x = first; x <= vx + span + 1e-9; x += step) {
@@ -435,11 +436,11 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         actx.fillText(axisLabel(m, x), px, 11);
       }
       actx.textAlign = 'left';
-      actx.fillStyle = '#1C1F24';
+      actx.fillStyle = ink('#1C1F24');
       actx.font = 'bold 10px system-ui';
       actx.fillText(vx < 1e-6 ? (m.col_mode === 'bar' ? '◂ bar 1 (먼저 쌓음)' : '◂ 롤 시작') : `◂ ${axisLabel(m, vx)}`, 0, 26);
       actx.textAlign = 'right';
-      actx.fillStyle = '#5B6470';
+      actx.fillStyle = ink('#5B6470');
       actx.font = '10px system-ui';
       actx.fillText(m.col_mode === 'bar' ? '위치(bar 순번) · 최근 ▸' : m.col_mode === 'norm' ? '롤 길이 비율 · 롤 끝 ▸' : '누적 층수 · 최근 ▸', Math.min(W, sx(xMax)), 26);
     }
@@ -478,7 +479,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     const img = document.createElement('canvas');
     img.width = MINI_W * 2; img.height = MINI_H * 2;
     const ctx = img.getContext('2d')!;
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = ink('#FFFFFF');
     ctx.fillRect(0, 0, img.width, img.height);
     const kx = img.width / xMax, ky = img.height / Math.max(1, nRows);
     const c = m.cells;

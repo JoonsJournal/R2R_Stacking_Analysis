@@ -1,7 +1,7 @@
 import type { RangeMode } from './analysisSettings';
 import { appSettings } from './appSettings';
 import { layerScale } from './layerScale';
-import { DIV_STOPS, SEQ_STOPS, SUSPECT_COLOR } from './palette';
+import { divStops, seqStops, SUSPECT_COLOR } from './palette';
 import type { BarDetail, LayerSeries, TrendSegment } from '../api';
 import { barLimits, type Grade, GRADE_COLORS, type GradeSource, layerGrade, marginRgb } from './grade';
 import type { LayerColor } from '../store';
@@ -14,8 +14,8 @@ const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2),
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 // the ③ ramps (lib/palette, #13): one sequential and one diverging ramp on every screen
-const [NEG, MID, POS] = DIV_STOPS.map(hex);
-const SEQ = SEQ_STOPS.map(hex);
+const DIV = () => divStops().map(hex); // (H5: read per draw — the theme may change)
+const SEQ = () => seqStops().map(hex);
 export const SUSPECT = hex(SUSPECT_COLOR);
 
 export const SMOOTH_WINDOW = 31; // default of the view setting ma (lib/viewSettings)
@@ -107,10 +107,12 @@ export function colorValues(L: LayerSeries, kind: LayerColor, window: number = S
 export function colorAt(spec: ColorSpec, v: number): RGB {
   if (spec.diverging) {
     const t = Math.max(-1, Math.min(1, v / spec.vmax));
+    const [NEG, MID, POS] = DIV();
     return t < 0 ? mix(MID, NEG, -t) : mix(MID, POS, t);
   }
   const t = Math.max(0, Math.min(1, v / spec.vmax));
-  return t < 0.5 ? mix(SEQ[0], SEQ[1], t * 2) : mix(SEQ[1], SEQ[2], (t - 0.5) * 2);
+  const S = SEQ();
+  return t < 0.5 ? mix(S[0], S[1], t * 2) : mix(S[1], S[2], (t - 0.5) * 2);
 }
 
 export function cssColor(c: RGB): string {

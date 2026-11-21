@@ -26,12 +26,12 @@ export function resolveShellMode(search: string, remembered: string | null, fall
 let current: ShellMode | null = null;
 
 /** <html data-shell> — the v0.7.0 colour names and fonts apply under "new" only (styles/tokens.css); detached windows
- *  (no frame) follow the same choice. rc1: light only (data-theme="light"). */
+ *  (no frame) follow the same choice, and the theme (lib/theme, H5). */
 function markRoot(mode: ShellMode): void {
   try {
     const el = document.documentElement;
     el.dataset.shell = mode;
-    if (mode === 'new') el.dataset.theme ??= 'light'; else delete el.dataset.theme;
+    if (mode === 'new') el.dataset.theme = stored('theme') === 'dark' ? 'dark' : 'light'; else delete el.dataset.theme; // (H5: dark in the new frame only)
   } catch { /* no document (tests) */ }
 }
 

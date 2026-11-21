@@ -4,6 +4,7 @@
 // "EQ022 · M002 · 보정 MARGIN 79.4 · bar 31개 · 표본 적음"; a click on a cell or a name opens that equipment's
 // diagnosis. Rows [제품 모델끼리 묶기 (default) | 설비 효과 순 | 이름순]: grouped = the equipments running the same model
 // together (an equipment under its main model, by effect within), models by how many equipments run them.
+import { ink } from '../../lib/theme';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CompareResult } from '../../api';
 import { fmt } from '../../lib/format';
@@ -78,14 +79,14 @@ export function CompareGrid({ r, sel, onPick }: { r: Ok; sel: string | null; onP
         const c = by.get(`${m}|${e}`);
         if (c?.mean == null) return;
         g.fillStyle = col(c.mean); g.fillRect(j * KX, i * K, KX - (KX > 6 ? 1 : 0), K - (K > 6 ? 1 : 0));
-        if (KX >= 30 && K >= 14) { g.fillStyle = '#1C1F24'; g.font = '10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(fmt(c.mean, 1), j * KX + KX / 2, i * K + K / 2); }
+        if (KX >= 30 && K >= 14) { g.fillStyle = ink('#1C1F24'); g.font = '10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(fmt(c.mean, 1), j * KX + KX / 2, i * K + K / 2); }
       }));
       const si = sel ? eqs.indexOf(sel) : -1;
       if (si >= 0) { g.strokeStyle = '#1F5FBF'; g.lineWidth = 2; g.strokeRect(1, si * K + 1, W - 2, K - 2); }
     }
     const t = prep(top.current, W, HEAD_H);
     if (t) {
-      t.fillStyle = '#5B6470'; t.font = `${Math.min(11, Math.max(8, KX - 2))}px system-ui`;
+      t.fillStyle = ink('#5B6470'); t.font = `${Math.min(11, Math.max(8, KX - 2))}px system-ui`;
       models.forEach((m, j) => { if (KX < 9 && j % Math.ceil(9 / KX) !== 0) return; t.save(); t.translate(j * KX + KX / 2 + 3, HEAD_H - 4); t.rotate(-Math.PI / 3); t.fillText(m, 0, 0); t.restore(); });
     }
     const l = prep(left.current, NAME_W, H);
@@ -94,7 +95,7 @@ export function CompareGrid({ r, sel, onPick }: { r: Ok; sel: string | null; onP
       eqs.forEach((e, i) => {
         if (K < 7 && i % Math.ceil(7 / K) !== 0 && e !== sel) return;
         const cls = effect.get(e)?.cls;
-        l.fillStyle = e === sel ? '#1F5FBF' : cls === '문제' ? '#C2410C' : '#1C1F24';
+        l.fillStyle = e === sel ? '#1F5FBF' : cls === '문제' ? '#C2410C' : ink('#1C1F24');
         l.fillText(e, 4, i * K + K / 2);
       });
     }

@@ -1,6 +1,7 @@
 // RC5 4 the bar name row of the common bar axis — the same on every ③ analysis tab: each bar's name and start tick,
 // roll boundaries bold with the roll's order, NG in amber, ↻ restarts, ⏸ pauses (when the tab knows them), the bar
 // under the mouse (on any tab) shaded with its name. Drawn in the plot column (after the name column AXIS_L).
+import { ink } from '../lib/theme';
 import { useEffect, useRef } from 'react';
 import { AXIS_L, type BarAxis } from '../lib/barAxis';
 import { setAxisMode } from '../lib/useRollAxis';
@@ -32,14 +33,14 @@ export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarC
       const x = axis.x(i), e = axis.x(i + 1);
       if (e < 0 || x > W) return;
       const newRoll = i > 0 && axis.bars[i - 1].roll_id !== b.roll_id;
-      if (b.uid === selUid || b.uid === hover) { ctx.fillStyle = b.uid === hover ? 'rgba(28,31,36,0.08)' : 'rgba(31,95,191,0.18)'; ctx.fillRect(x, 0, e - x, HEAD_H); }
-      ctx.fillStyle = newRoll ? '#1C1F24' : '#5B6470';
+      if (b.uid === selUid || b.uid === hover) { ctx.fillStyle = b.uid === hover ? ink('rgba(28,31,36,0.08)') : 'rgba(31,95,191,0.18)'; ctx.fillRect(x, 0, e - x, HEAD_H); }
+      ctx.fillStyle = newRoll ? ink('#1C1F24') : ink('#5B6470');
       ctx.fillRect(x - (newRoll ? 1 : 0), 20, newRoll ? 2.5 : 1, HEAD_H - 20);
-      if (newRoll || i === 0) { ctx.font = 'bold 9px system-ui'; ctx.fillStyle = '#1C1F24'; ctx.fillText(`R${order.length} ${rollCode(b.roll_id)}`, Math.max(0, x + 2), 23); ctx.font = '10px system-ui'; }
+      if (newRoll || i === 0) { ctx.font = 'bold 9px system-ui'; ctx.fillStyle = ink('#1C1F24'); ctx.fillText(`R${order.length} ${rollCode(b.roll_id)}`, Math.max(0, x + 2), 23); ctx.font = '10px system-ui'; }
       const label = `${b.label}${b.ng ? ' NG' : ''}${b.restart ? ' ↻' : ''}`;
       const at = Math.max(0, x + 2), lw = ctx.measureText(label).width; // (room after the last name's end — not this name's width: "Bar30Bar1", RF7)
       const sliver = x < 0 && e - at < lw + 6; // (RC7 묶음 7 B13: a bar mostly off the left edge — its pinned name would stand over the next bar and hide that one's)
-      if ((at > last + 6 && !sliver) || b.uid === hover) { ctx.fillStyle = b.ng ? '#B45309' : '#1C1F24'; ctx.fillText(label, at, 2); last = at + lw; }
+      if ((at > last + 6 && !sliver) || b.uid === hover) { ctx.fillStyle = b.ng ? '#B45309' : ink('#1C1F24'); ctx.fillText(label, at, 2); last = at + lw; }
       const p = pauses?.[b.uid];
       if (p) { ctx.fillStyle = '#7A4FD0'; ctx.fillText(`⏸ ${Math.round(p)}분`, Math.max(0, x + 2), 12); }
     });
