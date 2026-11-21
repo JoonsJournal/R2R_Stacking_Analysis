@@ -17,6 +17,7 @@ import { Ribbon } from './Ribbon';
 import { DocTabs } from './DocTabBar';
 import { DetailPane } from './DetailPane';
 import { FrameTip } from './FrameTip';
+import { DbWindow } from './DbWindow';
 import { StartPage } from './StartPage';
 import { present } from './present';
 import { browserMenuWanted, frameMenu } from './menus';
@@ -98,6 +99,7 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
       </div>
       <footer className="ns-status"><StatusLine /></footer>
       <FrameTip />
+      <DbWindow />
       {panel && <HelpPanel which={panel} onClose={() => setPanel(null)} />}
     </div>
   );

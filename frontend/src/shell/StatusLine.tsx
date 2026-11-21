@@ -8,6 +8,7 @@ import { api, BASE, type JobSnap, useDatasetId, useWatchedJobs } from '../api';
 import { Icon } from '../icons/Icon';
 import { useSelection } from '../lib/link';
 import { useUI } from '../store';
+import { dbWindow } from './dbWindowState';
 
 const KIND: Record<string, string> = { prepare: '계산', rows: '요약 줄', compare: '1 · 2 · 3 % 견주기', more: '더 계산', xlsx: 'Excel 만들기' };
 const VALUE: Record<string, string> = { raw: '측정값', actual: '보정값', rel: 'Datum 상대값', abs: '보정값' };
@@ -83,7 +84,9 @@ export function StatusLine() {
   const v = sel.value ? VALUE[sel.value] ?? sel.value : '보정값';
 
   const row = (l: Line, full = false) => (
-    <span key={l.id} className={`sl-job s-${l.state}`} data-testid="sl-job" data-state={l.state} data-kind={l.name}>
+    <span key={l.id} className={`sl-job s-${l.state}${l.id === 'db-load' ? ' lnk-job' : ''}`} data-testid="sl-job" data-state={l.state} data-kind={l.name}
+      onClick={l.id === 'db-load' ? () => { const j = useUI.getState().loadJob; if (j) useUI.getState().set({ loadJob: { ...j, minimized: false } }); else dbWindow.open(); } : undefined}
+      title={l.id === 'db-load' ? '누르면 받기 진행 창 (최소화한 것을 다시)' : undefined}>
       {l.state === 'running' ? <Icon name="refresh" size={14} className="spin" /> : l.state === 'failed' ? <Icon name="info" size={14} /> : <Icon name="check" size={14} />}
       <span className="nm">{l.name}{l.stage ? ` — ${l.stage}` : ''}</span>
       {l.state === 'running' && l.total ? <b>{l.n ?? 0} / {l.total}</b> : null}

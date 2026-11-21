@@ -10,6 +10,7 @@ import { store, stored } from '../lib/nav';
 import { readForm, saveForm } from '../lib/dbForm';
 import { lagMinutes, nextHour, parseInput, preset, PRESETS, type PresetKind } from '../lib/period';
 import { useUI } from '../store';
+import { useShellMode } from '../lib/shellMode';
 
 const fmtSlice = (k: string | null) => (k ? `${k.slice(4, 6)}-${k.slice(6, 8)} ${k.slice(9, 11)}:${k.slice(11, 13)}` : '–');
 const mb = (n: number) => `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB`;
@@ -30,6 +31,7 @@ function StatusChip({ st, busy }: { st: SiteStatus | null; busy: boolean }) {
 }
 
 export default function DbLoad() {
+  const shell = useShellMode();
   const current = useDatasetId();
   const set = useUI((s) => s.set);
   const version = useUI((s) => s.dsVersion);
@@ -264,7 +266,8 @@ export default function DbLoad() {
         </select>
         <StatusChip st={st} busy={stBusy} />
         <button type="button" className="btn sm" onClick={() => check(true)} disabled={stBusy}>연결 테스트</button>
-        {site && <span className="small muted">{site.host}:{site.port} · {site.database} · {site.table}{site.has_password ? '' : ' · 비밀번호 없음'}</span>}
+        {site && (shell === 'new' ? (site.has_password ? null : <span className="small muted">비밀번호 없음</span>) // (v0.7.0 H4: site names only — no address · database · table)
+          : <span className="small muted">{site.host}:{site.port} · {site.database} · {site.table}{site.has_password ? '' : ' · 비밀번호 없음'}</span>)}
       </div>
 
       <div className="db-grid">

@@ -8,6 +8,7 @@ import { explorerShown, setExplorerShown } from './explorerShown';
 import { docTabs } from './docTabs';
 import { detail } from './detailState';
 import { present } from './present';
+import { dbWindow } from './dbWindowState';
 import { startPanel } from './startPanel';
 
 export { cmdState, runCmd } from './cmdCore';
@@ -68,7 +69,7 @@ const list: Cmd[] = [
   { id: 'go.cause', label: '원인 분석\n으로', icon: 'a-verdict', dom: 'ca', desc: '⑤ 원인 분석 — 마지막에 본 설비 · 롤', run: (c) => c.screen('/cause') },
 
   // ── file / home ──
-  { id: 'data.db', label: 'DB 연결', icon: 'a-dbin', dom: 'no', desc: 'DB 에서 받기 (① 데이터의 DB 로드)', screen: DATA },
+  { id: 'data.db', label: 'DB 연결', icon: 'a-dbin', dom: 'no', desc: 'DB 에서 받기 — 사이트 · 범위 · 미리보기 · 받기 (창, 닫아도 받기는 계속)', run: () => dbWindow.open() },
   { id: 'data.file', label: '파일 열기', icon: 'a-filein', dom: 'no', desc: 'CSV 파일 · 폴더에서 읽기 (① 데이터의 파일 로드)', screen: DATA },
   { id: 'ws.save', label: '작업 공간\n저장', icon: 'save', dom: 'no', desc: '지금 고른 것 · 창 배열을 파일로', later: AFTER },
   { id: 'ws.open', label: '작업 공간\n열기', icon: 'folder', dom: 'no', desc: '저장한 작업 공간 열기', later: AFTER },

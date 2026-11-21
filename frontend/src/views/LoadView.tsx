@@ -75,7 +75,6 @@ export default function LoadView() {
   const fileSec = useRef<HTMLDetailsElement>(null);
   const openAt = (el: Element | null) => showPlace(el);
   useOfferMany({
-    'data.db': { run: () => openAt(dbSec.current) },
     'data.file': { run: () => openAt(fileSec.current) },
   });
 
