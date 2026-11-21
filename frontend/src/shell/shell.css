@@ -145,3 +145,20 @@
 .ns-dtabs .dt-menu { position: absolute; z-index: 40; top: 34px; right: 8px; background: var(--panel); border: 1px solid var(--line2); border-radius: 7px; box-shadow: var(--shadow); padding: 4px; min-width: 260px; }
 .ns-dtabs .dt-menu button { display: flex; width: 100%; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 4px; font-size: 13px; text-align: left; }
 .ns-dtabs .dt-menu button:hover { background: var(--tint); }
+/* G5 status line (V070_06 6장) */
+.ns-statusline { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-width: 0; font-size: 12px; color: var(--ink2); }
+.ns-statusline button { font: inherit; color: inherit; cursor: pointer; background: transparent; border: 0; padding: 0; }
+.ns-statusline .grow { flex: 1 1 auto; }
+.ns-statusline .i3 { color: var(--ink3); }
+.ns-statusline .sl-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 0 1 auto; overflow: visible; }
+.ns-statusline .sl-job { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.ns-statusline .sl-job .nm { overflow: hidden; text-overflow: ellipsis; max-width: 420px; }
+.ns-statusline .sl-job .bar { width: 140px; height: 5px; border-radius: 3px; background: var(--tint2); overflow: hidden; display: inline-block; }
+.ns-statusline .sl-job .bar i { display: block; height: 100%; background: var(--ink2); }
+.ns-statusline .sl-job .err { color: var(--crit); overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
+.ns-statusline .lnk { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.ns-statusline .sl-more { border: 1px solid var(--line2); border-radius: 4px; padding: 0 6px; height: 20px; }
+.ns-statusline .sl-list { position: absolute; left: 0; bottom: 26px; z-index: 50; background: var(--panel); border: 1px solid var(--line2); border-radius: 7px; box-shadow: var(--shadow); padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; }
+.ns-statusline .sl-item b { font-weight: 600; color: var(--ink); }
+.ns-statusline .spin { animation: ns-spin 1.2s linear infinite; }
+@keyframes ns-spin { to { transform: rotate(360deg); } }

@@ -9,7 +9,7 @@ import { withSticky } from '../lib/nav';
 import { useScreenRoute } from '../lib/screenRoute';
 import { setNotice } from '../lib/viewState';
 import { DatasetSwitch } from '../components/DatasetSwitch';
-import { StatusBar } from '../components/StatusBar';
+import { StatusLine } from './StatusLine';
 import { WindowLayoutMenu } from '../components/WindowLayoutMenu';
 import { screenDomain } from './domain';
 import { type CmdCtx, ribbonTabFor } from './commands';
@@ -69,7 +69,7 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
           </div>
         </main>
       </div>
-      <footer className="ns-status"><StatusBar /></footer>
+      <footer className="ns-status"><StatusLine /></footer>
       {panel && <HelpPanel which={panel} onClose={() => setPanel(null)} />}
     </div>
   );

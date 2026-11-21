@@ -743,7 +743,12 @@ export interface JobSnap {
 }
 const jobs = new Map<string, JobSnap | null>();
 const jobSubs = new Set<() => void>();
-const setJob = (key: string, s: JobSnap | null) => { jobs.set(key, s); jobSubs.forEach((f) => f()); };
+let jobsList: JobSnap[] = [];
+const setJob = (key: string, s: JobSnap | null) => { jobs.set(key, s); jobsList = [...jobs.values()].filter((x): x is JobSnap => !!x); jobSubs.forEach((f) => f()); };
+/** v0.7.0 G5: every job this window watches now (the status line shows them at once, before its next look at /jobs). */
+export function useWatchedJobs(): JobSnap[] {
+  return useSyncExternalStore((f) => { jobSubs.add(f); return () => { jobSubs.delete(f); }; }, () => jobsList);
+}
 /** React: the job watched under `key` (null when none runs) — LoadState shows its stages. */
 export function useJob(key: string | null): JobSnap | null {
   return useSyncExternalStore((f) => { jobSubs.add(f); return () => { jobSubs.delete(f); }; }, () => (key ? jobs.get(key) ?? null : null));
