@@ -18,6 +18,7 @@ import numpy as np
 from ..rolltrend import margin as rtmargin
 from ..rolltrend.light import _arr, bar_modes
 from ..rolltrend.roll import approach, change_point, trend
+from ..rolltrend.settings import settings as _rt_settings
 from .prob import pct, probability, strength
 
 BASE = Path(__file__).resolve().parents[1] / "cause.json"
@@ -679,7 +680,8 @@ def analyze(rolls: list[dict], s: dict, cfg: dict | None = None, records: list[d
                 "jitter": round(float(np.nanmedian(_arr(bars, "sigma"))), 3), "t0": bars[0].get("t0")}
     return {"level": level, "n_ok": n_ok, "trend": level >= 2 and n_ok < cfg["level"]["rolls_judge"], "rolls": [{"roll": r["roll"], "model": r.get("model"), "n_bars": len(_bars(r["feat"])), "enough": bool(r["analysis"].get("enough")), **summary(r)} for r in rolls],
             "families": fams, "camera": camera(), "found": found, "none": not fams and not something, "unexplained": not fams and something,
-            "verdict": fams[0]["verdict"] if fams else ("찾은 것 없음" if not something else "사전에 맞는 후보가 없음")}
+            "verdict": fams[0]["verdict"] if fams else ("찾은 것 없음" if not something else "사전에 맞는 후보가 없음"),
+            "bounds": list(rtmargin.bounds(_rt_settings()))}  # (U-34: the 없음 | 작음 | 큼 | 등급 한 칸 bounds the table says)
 
 
 def rms(x) -> float:

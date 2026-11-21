@@ -6,6 +6,8 @@
   "_min_effect": "RC8 U-12 ~ U-17: bar 안에서 자라는 양의 크기 기준 = 그 축의 설계 마진 × min_effect_pct. 설계 마진이 없으면(파일 자료) min_effect_um. 시작값의 흐름 · 계단은 늘 min_effect_um. effect_levels_pct = 없음 · 작음 · 큼 · 등급 한 칸의 경계(%p)",
   "min_effect_pct": 2.0,
   "effect_levels_pct": [2.0, 5.0, 10.0],
+  "_outlier_floor": "RC8 U-33 · U-34: 이상 bar 의 바닥 = 롤의 설계 마진(중앙값) × outlier_floor_pct (null = min_effect_pct 를 따름, 0 = 옛 바닥 min_effect_um/k · 0.1 · 0.2 · 0.2). 없음 · 작음의 경계는 늘 min_effect_pct — effect_levels_pct 는 큼(5) · 등급 한 칸(10) 의 경계만 읽는다. 월요일에 1 · 2 · 3 % 를 견줄 때는 min_effect_pct 하나만 바꾼다",
+  "outlier_floor_pct": null,
   "sig_k": 3,
   "share_global": 0.60,
   "share_edge": 0.80,

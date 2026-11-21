@@ -15,6 +15,7 @@ import warnings
 
 import numpy as np
 
+from . import margin as rtmargin
 from .light import _arr, bar_levels, bar_modes, growth_wording, trends
 from .modes import MODES, describe, modes
 from .repeat import reset_ratio
@@ -182,9 +183,10 @@ def analyse(feat: dict, s: dict, exclude: set[str] | None = None, part: tuple[in
     rms = _nanmed(_arr(use, "fit_rms"), axis=1)
     jit = _nanmed(sig, axis=1)
     k = s["outlier_k"]
-    g_any = np.any(np.stack([outliers(bm["g"][m], k, floor=0.1) for m in ("Tx", "Ty", "Sx", "Sy")]), axis=0)  # (per mode: a slope turning over keeps its size)
-    marks = {"start": outliers(D_tot, k, floor=me / k), "slope": outliers(g_tot, k, floor=0.1) | g_any,
-             "shape": outliers(rms, k, floor=0.2), "jitter": outliers(jit, k, floor=0.2)}
+    fl = rtmargin.outlier_floors(feat, use, s, float(np.median([b["n_layers"] for b in use])))  # (U-33: a share of the margin)
+    g_any = np.any(np.stack([outliers(bm["g"][m], k, floor=fl["slope"]) for m in ("Tx", "Ty", "Sx", "Sy")]), axis=0)  # (per mode: a slope turning over keeps its size)
+    marks = {"start": outliers(D_tot, k, floor=fl["start"]), "slope": outliers(g_tot, k, floor=fl["slope"]) | g_any,
+             "shape": outliers(rms, k, floor=fl["shape"]), "jitter": outliers(jit, k, floor=fl["jitter"])}
     out_any = np.any(np.stack(list(marks.values())), axis=0)
     out_bars = []
     E_use = _arr(use, "E")

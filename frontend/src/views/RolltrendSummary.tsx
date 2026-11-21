@@ -30,6 +30,12 @@ function RunLine({ r, onCancel }: { r: Run; onCancel: () => void }) {
   );
 }
 
+/** U-34: the level bounds — the first is always min_effect_pct, then the last two of effect_levels_pct. */
+const bnd = (st: Record<string, unknown>): number[] => {
+  const lv = Array.isArray(st.effect_levels_pct) ? (st.effect_levels_pct as number[]) : [2, 5, 10];
+  return [Number(st.min_effect_pct ?? lv[0]), ...lv.slice(-2)];
+};
+
 export function RolltrendSummary() {
   const [nonce, setNonce] = useState(0);
   const [run, setRun] = useState<Run | null>(null);
@@ -89,7 +95,7 @@ export function RolltrendSummary() {
     ['1', '분석한 롤 · bar · "자료 부족" 롤', `${d.rolls.analysed} · ${d.rolls.bars} · ${d.rolls.too_few} (계산한 롤 ${d.rolls.made} / ${d.rolls.all}${d.rolls.rows_missing ? ` · 요약 줄이 아직 없는 롤 ${d.rolls.rows_missing} — 만드는 중` : ''}${d.rolls.failed ? ` · 계산 못 한 롤 ${d.rolls.failed}: ${Object.entries(d.rolls.failed_kinds).map(([k, v]) => `${k} ${v}`).join(' · ')}` : ''})`],
     ['2', '자라는 양 (우세 모드) 중앙값 · 90 % · 99 %', `${d.growth_um.p50 ?? '—'} · ${d.growth_um.p90 ?? '—'} · ${d.growth_um.p99 ?? '—'} µm`],
     ['3', '층별 흔들림의 중앙값', d.jitter_um == null ? '—' : `${d.jitter_um} µm`],
-    ['4', '자라는 양이 쓰는 설계 마진: 없음 · 작음 · 큼 · 등급 한 칸 (bar)', d.effect_levels ? (['none', 'small', 'big', 'grade'] as const).map((k) => `${LEVEL_KO[k]} ${pct(d.effect_levels![k])}`).join(' · ') : `"경향 있음" ${pct(d.trend_bar_share)}`],
+    ['4', `자라는 양이 쓰는 설계 마진: 없음 · 작음 · 큼 · 등급 한 칸 (bar · 경계 ${bnd(d.settings).join(' · ')} %p)`, d.effect_levels ? (['none', 'small', 'big', 'grade'] as const).map((k) => `${LEVEL_KO[k]} ${pct(d.effect_levels![k])}`).join(' · ') : `"경향 있음" ${pct(d.trend_bar_share)}`],
     ['4a', '쓴 설계 마진의 중앙값 · 설계 마진이 없어 µm 기준을 쓴 bar', `${d.margin_used_um_p50 ?? '—'} µm · ${pct(d.no_margin_bar_share)}`],
     ['5', '되돌아감', `${shares(d.reset)}${d.reset_why && Object.keys(d.reset_why).length ? ` — 계산 못 함 ${Object.values(d.reset_why).reduce((a, b) => a + b, 0)}: 주 모드 없음 ${d.reset_why.no_main ?? 0} · 쌍 부족 ${d.reset_why.few_pairs ?? 0} · 그 밖 ${d.reset_why.other ?? 0}` : ''}`], // (RC8 R9-1: why not computed — the company's 65.7 % had no known cause)
     ['6', '서술 낱말', shares(Object.fromEntries(Object.entries(d.wording).map(([k, v]) => [KIND[k] ?? k, v])))],

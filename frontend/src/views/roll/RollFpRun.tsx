@@ -539,7 +539,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       <span className="row" style={{ gap: 4 }} title={Ltip('rt_out_mode')}>{Lko('rt_out_mode')} <span className="seg" role="group" aria-label={Lko('rt_out_mode')}>
         {([['in', '포함'], ['out', '제외'], ['only', '이상만']] as const).map(([k, l]) => (
           <button key={k} type="button" className={rtc.out === k ? 'on' : ''} data-testid={`fprun-rt-outmode-${k}`} onClick={() => setRtCond({ out: k })}>{l}</button>))}</span></span>
-      {([['band', '유형 띠', 'bar 마다 하는 것: 자람(가장 큰 모드 — 색이 진할수록 설계 마진을 많이 씀: 작음 2 ~ 5 · 큼 5 ~ 10 · 등급 한 칸 ≥ 10 %p) · 이상 bar · 없음 — 롤 경향 분석기'], ['reset', '되돌아감 줄', 'bar 경계마다: 앞 bar 에서 자란 만큼 다음 bar 가 처음으로 돌아갔나 (0 ~ 100 %)'],
+      {([['band', '유형 띠', 'bar 마다 하는 것: 자람(가장 큰 모드 — 색이 진할수록 설계 마진을 많이 씀: 작음 · 큼 · 등급 한 칸 — 경계 %p 는 롤 경향 범례) · 이상 bar · 없음 — 롤 경향 분석기'], ['reset', '되돌아감 줄', 'bar 경계마다: 앞 bar 에서 자란 만큼 다음 bar 가 처음으로 돌아갔나 (0 ~ 100 %)'],
         ['out', '이상 bar 줄', '주변 추세에서 벗어난 bar: ▲ 시작값 · ◆ 기울기 · ● 모양 · ■ 흔들림']] as const).map(([k, l, t]) => (
         <label key={k} className="row" style={{ gap: 4 }} title={t}><input type="checkbox" data-testid={`fprun-rtshow-${k}`} checked={!!rtShow[k]} onChange={(e) => setRtShow({ ...rtShow, [k]: e.target.checked })} /> {l}</label>))}
       {wide && <label className="row" style={{ gap: 4 }} title="X 왼쪽 · Y 오른쪽, 같은 카메라가 같은 줄"><input type="checkbox" data-testid="fprun-two" checked={twoCol} onChange={(e) => setTwoCol(e.target.checked)} /> 2열</label>}

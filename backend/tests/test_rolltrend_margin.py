@@ -73,3 +73,51 @@ def test_the_four_levels_at_the_company_scale(margin):
     if margin == 400.0:
         assert 0.15 <= share["none"] <= 0.45 and 0.35 <= share["small"] <= 0.65 and 0.07 <= share["big"] <= 0.30 and share["grade"] <= 0.08
     assert share["small"] + share["big"] + share["grade"] > 0.4  # (the levels part the bars — 1 µm called 99.6 % "경향 있음")
+
+
+def test_one_value_sets_the_none_bound_and_is_read_without_a_restart(tmp_path, monkeypatch):
+    """U-34: 없음 | 작음 is always min_effect_pct (effect_levels_pct gives only 5 · 10), and an override is seen at once."""
+    import json
+    import os
+    from app.rolltrend import settings as st
+    monkeypatch.setenv("R2R_CONFIG_DIR", str(tmp_path))
+    assert mg.bounds(st.settings()) == (2.0, 5.0, 10.0)
+    p = tmp_path / "rolltrend_overrides.json"
+    for pct, want in ((1.0, "small"), (3.0, "none")):
+        p.write_text(json.dumps({"min_effect_pct": pct}), encoding="utf-8")
+        os.utime(p, ns=(int(pct), int(pct) * 1_000_000_000))
+        s = st.settings()
+        assert mg.bounds(s) == (pct, 5.0, 10.0) and mg.level(1.5 if pct == 1.0 else 2.5, s) == want
+
+
+def test_outlier_floors_from_the_margin_and_zero_keeps_the_old():
+    """U-33: the floors are a share of the roll's design margin (as NOTE_1121_R8 measured); 0 or no margin = the old."""
+    old = {"start": S["min_effect_um"] / S["outlier_k"], "slope": 0.1, "shape": 0.2, "jitter": 0.2}
+    bars = [{"uid": f"b{i}", "margin": (400.0, 400.0)} for i in range(3)]
+    f = {k: v for k, v in mg.outlier_floors({}, bars, {**S, "outlier_floor_pct": 0}, 300).items() if k in old}
+    assert f == old
+    assert {k: v for k, v in mg.outlier_floors({}, [{"uid": "b", "margin": (np.nan, np.nan)}], S, 300).items() if k in old} == old
+    fl = mg.outlier_floors({}, bars, S, 300)  # (null: min_effect_pct 2 → a cut of 8 µm)
+    assert fl["pct"] == 2.0 and fl["start"] == pytest.approx(8 / S["outlier_k"]) and fl["slope"] == pytest.approx(8 / 3 / S["outlier_k"])
+    assert mg.outlier_floors({}, bars, {**S, "outlier_floor_pct": 1.0}, 300)["start"] == pytest.approx(4 / S["outlier_k"])
+
+
+def test_outlier_bars_with_the_margin_floor_on_c3_scenes():
+    """U-33 · NOTE_1121_R8 R8-2: on C3 (one injected outlier bar, margin 400 µm, size 12 · 24 × jitter 2 · 4 · 8 × seed 8)
+    the old floors flag other bars too; the margin floor (2 %) does not and still finds the injected one."""
+    import rolltrend_synth as sy
+    from app.rolltrend.cases import analyse
+    res = {}
+    for tag, extra in (("old", {"outlier_floor_pct": 0}), ("margin", {})):
+        found = others = 0
+        for size in (12.0, 24.0):
+            for sigma in (2.0, 4.0, 8.0):
+                for seed in range(8):
+                    f = sy.roll("C3", size=size, sigma=sigma, layers=300, nb=20, seed=seed)
+                    for b in f["bars"]:
+                        b["margin"] = (400.0, 400.0)
+                    lab = [o["label"] for o in analyse(f, {**S, **extra}).get("outlier_bars", [])]
+                    found += "Bar11" in lab
+                    others += len(lab) - ("Bar11" in lab)
+        res[tag] = (found, others)
+    assert res["old"] == (48, 8) and res["margin"][0] >= 46 and res["margin"][1] == 0, res

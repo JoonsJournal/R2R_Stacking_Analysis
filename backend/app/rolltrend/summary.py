@@ -292,5 +292,5 @@ def summary() -> dict:
     if out["near_threshold"] is not None and out["near_threshold"] > 0.25:
         rec.append({"key": "share_* · reset_*", "now": None, "suggest": None, "why": f"기준값 가까이에서 갈린 판정이 {round(out['near_threshold'] * 100)} % — 판정이 흔들림"})
     out["recommend"] = rec
-    out["settings"] = {k: s[k] for k in ("min_bars", "min_layers", "min_effect_um", "min_effect_pct", "effect_levels_pct", "sig_k", "share_global", "share_edge", "reset_high", "reset_low", "outlier_k", "period_acf")}
+    out["settings"] = {k: s[k] for k in ("min_bars", "min_layers", "min_effect_um", "min_effect_pct", "effect_levels_pct", "outlier_floor_pct", "sig_k", "share_global", "share_edge", "reset_high", "reset_low", "outlier_k", "period_acf")}
     return out

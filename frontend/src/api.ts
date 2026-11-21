@@ -490,7 +490,7 @@ export type RollTrendRoll = {
   findings: RtFinding[]; outlier_bars?: RtOutlier[]; wording?: { kind: string; words: string[]; share: number; shares?: Record<string, number> };
   reset?: Record<string, { rho: number | null }>; trend_bars?: number; none?: boolean; not_judged?: string[]; detect_um?: number; // (검토 R3-3)
   series?: { uids: string[]; labels: string[]; used: boolean[]; rows: Record<string, RtRow>; cams: Record<string, RtRow>; main: string;
-    rho: (number | null)[]; jitter: (number | null)[]; parity: (number | null)[]; cell: RtCell[] };
+    rho: (number | null)[]; jitter: (number | null)[]; parity: (number | null)[]; cell: RtCell[]; bounds?: number[] };
 };
 export type RollTrend = { equip_id: string; product: string; rolls: RollTrendRoll[]; settings: string };
 /** RC6 원인 분석 (GET /equipments/{eq}/cause — docs/RC6_CAUSE_ANALYSIS.md). */
@@ -505,7 +505,7 @@ export type CauseCamera = { channels: string[]; relation: (number | null)[][] | 
   unreadable?: { roll: string; camera: string; axis: string; why: string }[]; per_roll_flip?: { roll: string; flipped: string[] }[] }; // (RC7 6-1 · 6-2)
 export type RollHistory = { made?: string; stored_days?: number; print_lot?: string; wound?: '' | 'outer_first' | 'outer_last'; core_mm?: number; outer_mm?: number; memo?: string };
 export type EquipRecord = { id: string; eq: string; at: string; kind: 'stop' | 'maintenance' | 'camera' | 'consumable' | 'other'; memo: string };
-export type Cause = { equip_id: string; level: number; n_ok?: number; trend?: boolean; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string;
+export type Cause = { equip_id: string; level: number; n_ok?: number; trend?: boolean; rolls: CauseRoll[]; families: CauseFamily[]; camera?: CauseCamera; found: string[]; none: boolean; unexplained: boolean; verdict: string; bounds?: number[];
   records?: EquipRecord[]; roll_dims?: { core_mm: number; outer_mm: number; n: number } | null };
 export type CauseCase = { id: string; eq: string; family: string; candidate: string; answer: '맞음' | '아님' | '모름'; memo: string; rolls: string[]; at: string };
 /** RC6 5-1 · D31 every layer at once (GET /equipments/{eq}/fp-layers): values [layer][camera][x, y] µm, three kinds. */

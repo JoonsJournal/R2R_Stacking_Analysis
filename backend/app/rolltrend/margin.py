@@ -92,12 +92,38 @@ def pct_used(E: np.ndarray, margin: np.ndarray) -> np.ndarray:
         return np.where(np.isfinite(margin) & (margin > 0), 100.0 * np.abs(E) / margin, np.nan)
 
 
+def bounds(s: dict) -> tuple[float, float, float]:
+    """U-15 · U-34: the bounds 없음 | 작음 | 큼 | 등급 한 칸 (%p). The first is always min_effect_pct (a growth below it is no
+    trend, so it is 없음 — one value to try 1 · 2 · 3 % with); effect_levels_pct gives only the other two."""
+    lv = s["effect_levels_pct"]
+    return float(s["min_effect_pct"]), float(lv[-2]), float(lv[-1])
+
+
 def level(pct: float | None, s: dict) -> str | None:
     """U-15: 없음 · 작음 · 큼 · 등급 한 칸 — None without a margin (the µm floor decides alone)."""
     if pct is None or not np.isfinite(pct):
         return None
-    a, b, c = s["effect_levels_pct"]
+    a, b, c = bounds(s)
     return "none" if pct < a else "small" if pct < b else "big" if pct < c else "grade"
+
+
+def outlier_floors(feat: dict, bars: list[dict], s: dict, n_med: float) -> dict:
+    """U-33: the floors of the outlier-bar spreads (start µm · slope µm/100 layers · shape · jitter µm). With a design margin:
+    a cut of outlier_floor_pct (None: min_effect_pct) of the roll's median margin — the start, shape and jitter floors
+    cut / k, the slope's over the bar's layers (NOTE_1121_R8 R8-2, as measured there). 0 or no design margin: the floors
+    before (min_effect_um / k · 0.1 · 0.2 · 0.2)."""
+    k = s["outlier_k"]
+    old = {"start": s["min_effect_um"] / k, "slope": 0.1, "shape": 0.2, "jitter": 0.2, "pct": None, "margin_um": None}
+    pct = s.get("outlier_floor_pct")
+    pct = s["min_effect_pct"] if pct is None else float(pct)
+    if pct <= 0 or not bars:
+        return old
+    m = per_signal(feat, bars)
+    if not np.isfinite(m).any():
+        return old
+    cut = pct / 100.0 * float(np.nanmedian(m))
+    return {"start": cut / k, "slope": cut * 100.0 / max(n_med, 1.0) / k, "shape": cut / k, "jitter": cut / k, "pct": pct,
+            "margin_um": round(float(np.nanmedian(m)), 1)}
 
 
 def mode_margin(mode: str, mx: float, my: float) -> float:

@@ -10,6 +10,7 @@ import itertools
 import numpy as np
 
 from ..causeanalysis.prob import pct, probability, strength, verdict
+from . import margin as rtmargin
 from .evidence import B_WORD, collect, words
 from .hypotheses import BUNDLE, H, SAY, SAY_AGAINST, score
 
@@ -126,7 +127,7 @@ def _margin_line(ok: list[dict], s: dict) -> str | None:
         return None
     if n["no_margin"] >= tot * 0.999:
         return f"bar 안에서 자라는 양: 설계 마진이 없어 µm 기준({s['min_effect_um']:g} µm)으로 판정"
-    a_, b_, c_ = s["effect_levels_pct"]
+    a_, b_, c_ = rtmargin.bounds(s)
     pc = lambda k: round(100 * n[k] / tot)  # noqa: E731
     line = (f"bar 안에서 자라는 양이 쓰는 설계 마진: 없음(< {a_:g} %p) {pc('none')} % · 작음({a_:g} ~ {b_:g}) {pc('small')} % · "
             f"큼({b_:g} ~ {c_:g}) {pc('big')} % · 등급 한 칸(≥ {c_:g}) {pc('grade')} %")

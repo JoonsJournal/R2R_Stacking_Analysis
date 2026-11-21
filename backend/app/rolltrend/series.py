@@ -8,6 +8,7 @@ import warnings
 
 import numpy as np
 
+from . import margin as mg
 from .light import _arr, bar_levels, bar_modes, trends
 from .modes import MODES
 from .roll import change_point, trend
@@ -92,4 +93,4 @@ def series(feat: dict, s: dict, analysis: dict, exclude: set[str] | None = None,
             else:
                 cell.append({"kind": "none"})
     return {"uids": [b["uid"] for b in bars], "labels": [b["label"] for b in bars], "used": used.tolist(), "rows": rows, "cams": cams,
-            "main": main, "rho": rho, "jitter": _clean(jit), "parity": _clean(par), "cell": cell}
+            "main": main, "rho": rho, "jitter": _clean(jit), "parity": _clean(par), "cell": cell, "bounds": list(mg.bounds(s))}  # (U-34: the legend's)

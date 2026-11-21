@@ -293,7 +293,7 @@ function Band({ d, bars, axis, sel, onPick }: { d: RollTrendRoll[]; bars: { uid:
           {c.kind === 'bar' && <text x={x + w / 2} y={30} fontSize={9} textAnchor="middle" fill={WARNING_RED} data-testid="rt-out">{c.what.map((k) => OUT_MARK[k] ?? '·').join('')}</text>}
           <title>{tip}</title></g>);
       })}
-    </svg><EffectLegend style={{ paddingLeft: AXIS_L, marginTop: 2 }} /></>
+    </svg><EffectLegend style={{ paddingLeft: AXIS_L, marginTop: 2 }} bounds={d.find((r) => r.series?.bounds)?.series?.bounds} /></>
   );
 }
 
