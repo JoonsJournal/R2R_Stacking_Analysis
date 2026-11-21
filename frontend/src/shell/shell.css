@@ -244,3 +244,12 @@
 .ns-dbwin .dbw-body { flex: 1; min-width: 0; overflow: auto; padding: 10px 18px 18px; }
 .ns-dbwin .ib { width: 28px; height: 28px; border: 0; background: none; border-radius: 4px; color: var(--ink3); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .ns-statusline .lnk-job { cursor: pointer; }
+/* J2 ③ (new frame): what the ribbon does is folded on screen; the condition rows and the matrix fold to one line each */
+.ns-foldbar { display: flex; align-items: center; gap: 10px; padding: 4px 6px; background: var(--panel); border: 1px solid var(--line2); border-radius: 6px; font-size: 13px; }
+.ns-foldbar button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 5px; background: var(--panel); font: inherit; cursor: pointer; color: var(--ink2); }
+.ns-foldbar button[aria-expanded="true"] { background: var(--tint2); color: var(--ink); }
+.ns-foldbar .sum { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink3); }
+:root[data-fold-ro][data-fold-cond] .nshell .mx-period, :root[data-fold-ro][data-fold-cond] .nshell .mx-settings { display: none; }
+:root[data-fold-ro][data-fold-mx] .nshell [data-testid="mx-row"], :root[data-fold-ro][data-fold-mx] .nshell [data-testid="mx-divider"] { display: none; }
+:root[data-fold-ro] .nshell [aria-label="분석 패널"] > [role="tab"], :root[data-fold-ro] .nshell [data-testid="side-menu"] { display: none; }
+:root[data-fold-ro] .nshell .ns-scroll [aria-label="값 종류"]:not(.chart-window *), :root[data-fold-ro] .nshell .ns-scroll [aria-label="홀짝"]:not(.chart-window *) { display: none; }

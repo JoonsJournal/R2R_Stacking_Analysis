@@ -18,7 +18,9 @@ test('ready · value kind · when received; no DB round trip line in the new fra
   await settled(page);
   await expect(page.getByTestId('sl-ready')).toHaveText('준비됨');
   await expect(page.getByTestId('sl-when')).toContainText(/받은 때 \d\d-\d\d \d\d:\d\d/);
-  await page.getByTestId('fprun-value-rel').click();
+  await page.getByTestId('fprun-tools').click({ position: { x: 2, y: 2 } });
+  await page.getByRole('navigation', { name: '리본 탭' }).getByRole('tab', { name: '롤 분석' }).click();
+  await page.locator('.ns-ribbon [data-cmd="chart.value.rel"]').click();
   await expect(page.getByTestId('sl-value')).toContainText('Datum 상대값');
   await expect(page.getByTestId('statusline')).not.toContainText('왕복');
   await expect(page.locator('.ns-status').getByTestId('statusbar')).toHaveCount(0);

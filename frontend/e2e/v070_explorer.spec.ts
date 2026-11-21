@@ -124,7 +124,7 @@ test('B-8: rolls let go elsewhere are let go here, also with a bar of another eq
   await expect(page.locator('[data-testid="explorer"] .tr.sel')).toHaveCount(2);
   await page.goto('/roll/E2E?product=P1&rolls=');
   await settled(page);
-  await page.getByTestId('tab-trend').click(); // (a choice on ③ without rolls)
+  await page.locator('.ns-ribbon [data-cmd="roll.trend"]').click(); // (a choice on ③ without rolls — J2: the tab strip is the ribbon's)
   await page.reload();
   await settled(page);
   const link = await page.evaluate(() => JSON.parse(sessionStorage.getItem('r2r.sel') ?? 'null')?.rolls ?? []);

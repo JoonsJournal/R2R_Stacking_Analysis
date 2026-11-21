@@ -52,7 +52,10 @@ test('roll chart buttons = the roll view tabs (?tab=); from ② they open ③ on
   await btn(page, 'roll.datum').click();
   await expect(page).toHaveURL(/[?&]tab=datum/);
   await expect(btn(page, 'roll.datum')).toHaveClass(/\bon\b/);
-  await page.getByTestId('tab-chain').click(); // the screen's own tab: the ribbon follows
+  await page.goto('/roll/E2E?shell=old&tab=chain'); // the screen's own tab (old frame): the new frame's ribbon follows the address
+  await settled(page);
+  await page.goto('/roll/E2E?shell=new&tab=chain');
+  await settled(page);
   await expect(btn(page, 'roll.chain')).toHaveClass(/\bon\b/);
   await page.goto('/equipment');
   await settled(page);
@@ -96,7 +99,7 @@ test('same command as the in-screen control: value kind, 층, 진단, 나란히,
   await btn(page, 'chart.value.rel').click();
   await expect(page.getByTestId('fprun-value')).toHaveAttribute('data-value', 'rel');
   await expect(btn(page, 'chart.value.rel')).toHaveClass(/\bon\b/);
-  await page.getByTestId('fprun-value-actual').click(); // and back from the screen: the ribbon follows
+  await btn(page, 'chart.value.actual').click(); // (J2: the chart's own 값 종류 is folded in the new frame — the ribbon's)
   await expect(btn(page, 'chart.value.actual')).toHaveClass(/\bon\b/);
   await btn(page, 'chart.parity.odd').click();
   await expect(page.getByTestId('fprun-parity')).toHaveAttribute('data-parity', 'odd');
@@ -181,4 +184,27 @@ test('B-3 · B-4 · B-5: a place button marks the place; a screen command waits 
   await expect(page.locator('.ns-ribbon .rbn')).toBeVisible();
   await tab.dblclick(); // B-5: folds again
   await expect(page.locator('.ns-ribbon .rbn')).toHaveCount(0);
+});
+
+test('J2 ③: what the ribbon does is folded on screen; 조건 · 롤 매트릭스 fold to one line; the old frame shows all', async ({ page }) => {
+  await page.goto('/roll/E2E?shell=new');
+  await settled(page);
+  await expect(page.getByTestId('roll-foldbar')).toBeVisible();
+  await expect(page.getByTestId('tab-trend')).toBeHidden();
+  await expect(page.getByTestId('side-menu')).toBeHidden();
+  await expect(page.getByTestId('fprun-value')).toBeHidden();
+  await expect(page.locator('.mx-settings')).toBeHidden(); // (조건 folded at first)
+  await page.getByTestId('fold-cond').click();
+  await expect(page.locator('.mx-settings')).toBeVisible();
+  await page.getByTestId('fold-mx').click();
+  await expect(page.getByTestId('mx-row')).toBeHidden();
+  await page.reload();
+  await settled(page);
+  await expect(page.getByTestId('mx-row')).toBeHidden(); // (kept)
+  await page.goto('/roll/E2E?shell=old');
+  await settled(page);
+  await expect(page.getByTestId('roll-foldbar')).toHaveCount(0);
+  await expect(page.getByTestId('tab-trend')).toBeVisible();
+  await expect(page.getByTestId('mx-row')).toBeVisible();
+  await expect(page.getByTestId('fprun-value')).toBeVisible();
 });

@@ -31,7 +31,7 @@ test('[+] copies the tab: the copy changes, the first keeps its address', async 
   await page.goto('/roll/E2E?shell=new');
   await settled(page);
   await page.getByTestId('doc-tab-add').click();
-  await page.getByTestId('tab-datum').click();
+  await page.locator('.ns-ribbon [data-cmd="roll.datum"]').click();
   await settled(page);
   await expect(page.locator('.ns-dtabs .dt .tl')).toHaveText(['FP 연속 차트 · E2E', 'Datum 추세 · E2E']);
   await page.locator('.ns-dtabs .dt').nth(0).click();

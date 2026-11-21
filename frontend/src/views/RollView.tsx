@@ -46,6 +46,7 @@ import { useOfferMany } from '../shell/commandBus';
 import { useShellMode } from '../lib/shellMode';
 import { showPlace } from '../shell/flash';
 import { windowMenu } from '../shell/menus';
+import { RollFoldBar } from '../shell/RollFoldBar';
 import { openAnimation } from '../lib/animLink';
 
 const SHAPE_METRICS: [string, string][] = [
@@ -448,6 +449,7 @@ export default function RollView() {
       )}
       {m && !multi && (
         <>
+          {!demo && <RollFoldBar summary={`기간 ${(from ?? m.period?.[0] ?? '').toString().slice(5, 16).replace('T', ' ')} ~ ${(to ?? m.period?.[1] ?? '').toString().slice(5, 16).replace('T', ' ')} · 롤 ${m.n_rolls}/${m.n_rolls_total} · bar ${m.n_bars} · 지수 ${MX_GROUPS.flatMap((g) => g.items).find(([k]) => k === metric)?.[1] ?? metric}`} />}
           {!demo && <PeriodFilter m={m} from={from} to={to} onChange={(f, t) => setParam({ from: f, to: t })} />}
           <section className="row mx-settings" aria-label="표시 설정">
             <label htmlFor="metric" className="muted">지수</label>
