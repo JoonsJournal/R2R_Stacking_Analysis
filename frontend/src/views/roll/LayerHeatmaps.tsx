@@ -3,6 +3,7 @@
 // side by side (stacked panels, synchronised crosshair) | one at a time (◀ ▶, ←/→, play) |
 // difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
 import { detailOnDouble } from '../../shell/detailState';
+import { TipWho } from '../../shell/TipWho';
 import { ChartTools } from '../../components/ChartTools';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { AXIS_L, type BarAxis } from '../../lib/barAxis';
@@ -713,7 +714,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
           onClick={axis ? undefined : (e) => { const h = at(e); if (h) onOpen(g, h); }} // (the 차이 view: as before)
           onDoubleClick={axis ? undefined : () => { if (!detailOnDouble()) setZoom(null); }} />{/* (v0.7.0 new frame: the detail window — Home lets the zoom go) */}
         <canvas ref={ov} data-testid="lh-marks" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }} />
-        {tip && local && <div className="mx-tip" style={{ left: Math.min(local.x + 12, W - 300), top: local.y + 12 }}>{tip}</div>}
+        {tip && local && <div className="mx-tip" style={{ left: Math.min(local.x + 12, W - 300), top: local.y + 12 }}><TipWho />{tip}</div>}
         <HeatTip bind={(f) => { tipSet.current = f; }} W={W} />
       </div>
       <div />
@@ -731,5 +732,5 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
 function HeatTip({ bind, W }: { bind: (f: (t: { text: string; x: number; y: number } | null) => void) => void; W: number }) {
   const [t, setT] = useState<{ text: string; x: number; y: number } | null>(null);
   useEffect(() => { bind(setT); }, [bind]);
-  return t ? <div className="mx-tip" data-testid="lh-tip" style={{ left: Math.min(t.x + 12, W - 300), top: t.y + 12 }}>{t.text}</div> : null;
+  return t ? <div className="mx-tip" data-testid="lh-tip" style={{ left: Math.min(t.x + 12, W - 300), top: t.y + 12 }}><TipWho />{t.text}</div> : null;
 }

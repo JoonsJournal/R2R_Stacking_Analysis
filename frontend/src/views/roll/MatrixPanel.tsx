@@ -1,6 +1,7 @@
 // ③ roll matrix (wire_02_roll): rows = rolls, columns = position in the roll with bar 1 (roll start,
 // stacked first) on the left, the latest on the right (PLAN roll 1.2: every roll screen reads left → right in time). Canvas rendering with its own viewport (wheel = vertical, Shift+wheel =
 // horizontal, Ctrl+wheel = zoom), column-mean profile on top, roll means and minimap on the right.
+import { TipWho } from '../../shell/TipWho';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RollMatrix } from '../../api';
 import type { Limits } from '../../lib/colors';
@@ -705,6 +706,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             onPointerLeave={() => { hoverCell.current = -1; setTip(null); redraw(); }} />
           {tipText && tip && (
             <div className="mx-tip" style={{ left: Math.min(tip.x + 14, W - 280), top: tip.y + 16 }}>
+              <TipWho eq={m.equip_id} product={m.product} />
               {tipText.map((l, k) => <div key={k} className={k === 0 ? 'b' : l.startsWith('·') ? 'muted' : ''}>{l}</div>)}
             </div>
           )}

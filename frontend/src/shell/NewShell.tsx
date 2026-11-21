@@ -16,6 +16,7 @@ import { type CmdCtx, ribbonTabFor } from './commands';
 import { Ribbon } from './Ribbon';
 import { DocTabs } from './DocTabBar';
 import { DetailPane } from './DetailPane';
+import { FrameTip } from './FrameTip';
 import { browserMenuWanted, frameMenu } from './menus';
 import { Explorer } from './Explorer';
 import { useExplorerShown } from './explorerShown';
@@ -88,6 +89,7 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
         <DetailPane ctx={ctx} />
       </div>
       <footer className="ns-status"><StatusLine /></footer>
+      <FrameTip />
       {panel && <HelpPanel which={panel} onClose={() => setPanel(null)} />}
     </div>
   );

@@ -196,3 +196,9 @@
 .ns-detail .dp-resize { position: absolute; top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize; z-index: 5; }
 @media (max-width: 1600px) { .ns-detail { position: absolute; right: 0; top: 0; bottom: 0; z-index: 30; box-shadow: var(--shadow); } .ns-body { position: relative; } } /* (06 8장: over the body when narrow) */
 .ns-detail .concl-strip { white-space: normal; overflow: visible; display: flex; flex-wrap: wrap; gap: 4px; max-height: none; }
+/* H3 tooltips (V070_08 3.2): the title bar's dark colour, 12.5 px, up to 420 px */
+.ns-tip { position: fixed; z-index: 2000; pointer-events: none; background: var(--bar); color: var(--bar-ink); border: 1px solid var(--bar-line); border-radius: 5px; box-shadow: var(--shadow); padding: 6px 9px; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; font-family: var(--font); }
+.ns-tip .b { font-weight: 600; } .ns-tip .why { color: var(--warn-w); }
+.nshell .mx-tip { background: var(--bar); color: var(--bar-ink); border-color: var(--bar-line); box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.5; max-width: 420px; }
+.nshell .mx-tip .muted { color: var(--bar-ink2); }
+.nshell .mx-tip .tip-who { font-weight: 700; }
