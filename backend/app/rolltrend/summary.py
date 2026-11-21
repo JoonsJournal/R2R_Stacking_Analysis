@@ -30,7 +30,7 @@ def _made(eq: str, prod: str, roll: str) -> bool:
 
 
 FAILED = "failed.json"
-ROW_VERSION = 3  # (RC8 U-18: the levels · margins; R9-1: why the reset ratio was not computed) (a roll's summary row; bump when the row's content changes)
+ROW_VERSION = 4  # (RC8 U-18: the levels · margins; R9-1: why the reset ratio was not computed; U-35: outlier bars) (a roll's summary row; bump when the row's content changes)
 _mem_failed: dict[str, str] = {}  # (no dataset folder: kept in memory)
 
 
@@ -176,6 +176,7 @@ def _row(eq: str, prod: str, roll: str, s: dict) -> dict:
         row["rho_why"] = None if rho is not None else "no_main" if not main else "few_pairs" if (rst.get("n") or 0) < 3 else "other"
         row["ids"] = sorted({x["id"] for x in a.get("findings", [])})
         row["out"] = [k for ob in a.get("outlier_bars", []) for k in ob["kinds"]]
+        row["n_out"] = len(a.get("outlier_bars", []))  # (U-35: the bars with any)
         sh = w.get("share", 0.0)
         row["near"] = bool((rho is not None and min(abs(rho - s["reset_high"]), abs(rho - s["reset_low"])) <= 0.08) or
                            (w.get("kind") in ("global", "edge", "corner") and min(abs(sh - s["share_global"]), abs(sh - s["share_edge"])) <= 0.06))
@@ -214,8 +215,29 @@ def make_rows_job(job) -> dict:
     return {"made": made}
 
 
-def summary() -> dict:
-    s = settings()
+def make_compare_job(job, pcts: list[float]) -> dict:
+    """RC8 U-35: the summary at several min_effect_pct (1 · 2 · 3 %) in one job — the rows of each made (kept apart: their
+    settings' digest differs), then a short table. The settings are not changed (only compared); shares only."""
+    base = settings()
+    table = {}
+    for j, pct in enumerate(pcts):
+        s = {**base, "min_effect_pct": float(pct)}
+        todo = rows_missing(s)
+        job.enter(f"p{j}", max(1, len(todo)))
+        for i, r in enumerate(todo):
+            job.check()
+            _row(*r, s)
+            job.step(i + 1, r[2])
+        d = summary(s)
+        table[f"{pct:g}"] = {k: d[k] for k in ("effect_levels", "outlier_bar_share", "outlier_any", "reset", "reset_why", "near_threshold")} | {
+            "analysed": d["rolls"]["analysed"], "bars": d["rolls"]["bars"]}
+        job.result = {"table": table, "now": base["min_effect_pct"]}
+        job.step(max(1, len(todo)))
+    return {"table": table, "now": base["min_effect_pct"]}
+
+
+def summary(s: dict | None = None) -> dict:
+    s = s or settings()
     rolls = _rolls()
     bad = _failed()
     # RC8 R6-1: only the rows kept — the missing ones are said and made by a job (never minutes inside this request)
@@ -226,7 +248,7 @@ def summary() -> dict:
     n_bars = few = 0
     grow, jit, tbar, lvl, mgs = [], [], [], Counter(), []
     rho_cat, word_kind, case_n, out_kind, rho_why = Counter(), Counter(), Counter(), Counter(), Counter()
-    near = periodic = 0
+    near = periodic = n_out = 0
     periods, cam_eq = [], set()
     analysed = 0
     for eq, prod, roll in done:
@@ -252,6 +274,7 @@ def summary() -> dict:
             case_n["경향 없음" if row["kind"] == "none" else "유형 없음"] += 1
         for k in row["out"]:
             out_kind[k] += 1
+        n_out += row.get("n_out", 0)
         near += row["near"]
         if row["period"] is not None:
             periodic += 1
@@ -275,6 +298,7 @@ def summary() -> dict:
         "reset": pct(rho_cat, analysed), "reset_why": dict(rho_why), "wording": pct(word_kind, analysed),
         "cases_top": [[k, round(v / analysed, 3)] for k, v in case_n.most_common(7)] if analysed else [],
         "outlier_bar_share": {k: round(v / max(1, n_bars), 3) for k, v in out_kind.items()},
+        "outlier_any": round(n_out / max(1, n_bars), 3),  # (U-35: the bars with any of the four)
         "near_threshold": round(near / analysed, 3) if analysed else None,
         "periodic": {"share": round(periodic / analysed, 3) if analysed else None, "median_layers": q(periods, 50)},
         "camera_suspect_equipments": len(cam_eq),

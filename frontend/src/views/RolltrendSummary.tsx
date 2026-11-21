@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, forgetCached, type JobSnap } from '../api';
 import { useAsync } from '../hooks';
 import { LEVEL_KO } from '../lib/effect';
+import { JobProgress } from '../components/LoadState';
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(x * 1000) / 10} %`);
 const shares = (m: Record<string, number>) => Object.entries(m).map(([k, v]) => `${k} ${pct(v)}`).join(' · ') || '—';
@@ -35,6 +36,61 @@ const bnd = (st: Record<string, unknown>): number[] => {
   const lv = Array.isArray(st.effect_levels_pct) ? (st.effect_levels_pct as number[]) : [2, 5, 10];
   return [Number(st.min_effect_pct ?? lv[0]), ...lv.slice(-2)];
 };
+
+/** RC8 U-35: [1 · 2 · 3 % 견주기] — one server job makes the summary rows at each min_effect_pct (the settings stay) and a
+ *  short table to copy by hand: the four levels, the outlier bars, the reset ratio (and why not), the judgements near a
+ *  threshold. Shares only. */
+type CmpRow = { effect_levels: Record<string, number> | null; outlier_bar_share: Record<string, number>; outlier_any?: number; reset: Record<string, number>;
+  reset_why?: Record<string, number>; near_threshold: number | null; analysed: number; bars: number };
+function CompareBox() {
+  const [job, setJob] = useState<JobSnap | null>(null);
+  const [res, setRes] = useState<{ table: Record<string, CmpRow>; now: number } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []); // (set again on a remount — StrictMode)
+  const follow = async (s0: JobSnap) => {
+    let s = s0;
+    setJob(s); setMsg(null);
+    try {
+      while (s.status === 'running' && s.job_id && alive.current) {
+        await new Promise((r) => setTimeout(r, 500));
+        s = await api.jobStatus(s.job_id);
+        if (alive.current) setJob(s);
+      }
+    } catch (e) { setMsg(`진행을 읽을 수 없음: ${e instanceof Error ? e.message : String(e)}`); }
+    if (!alive.current) return;
+    setJob(null);
+    const r = s.result as { table?: Record<string, CmpRow>; now?: number } | undefined;
+    if (r?.table && Object.keys(r.table).length) setRes({ table: r.table, now: r.now ?? 2 });
+    if (s.status === 'cancelled') setMsg('견주기를 취소함 — 만든 값까지만');
+    else if (s.status === 'failed') setMsg(`견주기를 못 함: ${s.error ?? ''}`);
+  };
+  useEffect(() => { void api.jobsRunning('compare').then((a) => { if (a[0]) void follow(a[0]); }).catch(() => {}); }, []);
+  const start = async () => { try { await follow(await api.jobRowsCompare('1,2,3')); } catch (e) { setMsg(`시작 못 함: ${e instanceof Error ? e.message : String(e)}`); } };
+  const keys = res ? Object.keys(res.table) : [];
+  const why = (w?: Record<string, number>) => (w && Object.keys(w).length ? ` (주 모드 없음 ${w.no_main ?? 0} · 쌍 부족 ${w.few_pairs ?? 0} · 그 밖 ${w.other ?? 0})` : '');
+  const lines: [string, (r: CmpRow) => string][] = [
+    ['없음 · 작음 · 큼 · 등급 한 칸', (r) => (r.effect_levels ? (['none', 'small', 'big', 'grade'] as const).map((k) => pct(r.effect_levels![k])).join(' · ') : '—')],
+    ['이상 bar 하나라도', (r) => pct(r.outlier_any)],
+    ['이상 bar 시작값 · 기울기 · 모양 · 흔들림', (r) => (['start', 'slope', 'shape', 'jitter'] as const).map((k) => pct(r.outlier_bar_share[k] ?? 0)).join(' · ')],
+    ['되돌아감 계산 못 함 (까닭)', (r) => `${pct(r.reset['계산 못 함'] ?? 0)}${why(r.reset_why)}`],
+    ['기준값 가까이에서 갈린 판정', (r) => pct(r.near_threshold)],
+    ['분석한 롤 · bar', (r) => `${r.analysed} · ${r.bars}`],
+  ];
+  return (
+    <div className="small" data-testid="rolltrend-compare" style={{ marginTop: 6 }}>
+      {!job && <button type="button" className="btn sm" data-testid="rolltrend-compare-start" onClick={() => { void start(); }}
+        title="min_effect_pct 를 1 · 2 · 3 % 로 둔 요약 줄을 서버 작업 하나로 만들고 표 한 장으로 — 설정은 바꾸지 않음">1 · 2 · 3 % 견주기</button>}
+      {job && <span className="row" style={{ gap: 6 }} role="status"><JobProgress job={job} compact />
+        <button type="button" className="btn sm" data-testid="rolltrend-compare-cancel" onClick={() => { if (job.job_id) void api.jobCancel(job.job_id).catch(() => {}); }}>취소</button></span>}
+      {msg && <div className="muted" role="status">{msg}</div>}
+      {res && <table className="tbl small" data-testid="rolltrend-compare-table" style={{ marginTop: 4 }}>
+        <thead><tr><th>min_effect_pct</th>{keys.map((k) => <th key={k}>{k} %{Number(k) === res.now ? ' (지금)' : ''}</th>)}</tr></thead>
+        <tbody>{lines.map(([l, f]) => <tr key={l}><td>{l}</td>{keys.map((k) => <td key={k}>{f(res.table[k])}</td>)}</tr>)}</tbody>
+      </table>}
+    </div>
+  );
+}
 
 export function RolltrendSummary() {
   const [nonce, setNonce] = useState(0);
@@ -125,6 +181,7 @@ export function RolltrendSummary() {
           {run && <RunLine r={run} onCancel={cancel} />}
         </div>
         {msg && <div className={`small ${msg.bad ? 'warn-txt' : 'muted'}`} role={msg.bad ? 'alert' : 'status'} data-testid="rolltrend-more-msg">{msg.text}</div>}
+        {!run && <CompareBox />}
       </>}
     </details>
   );

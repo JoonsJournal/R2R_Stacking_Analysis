@@ -134,3 +134,18 @@ def test_running_jobs_are_this_datasets(client_fx):
     finally:
         gate.set()
         compjobs.wait(j, 5)
+
+
+def test_the_compare_job_makes_one_table_per_value_and_leaves_the_settings(client_fx):
+    """RC8 U-35: /jobs/rows-compare?pcts=1,2,3 — one stage per value, a table of shares per value, the settings unchanged
+    (the summary afterwards is the one of the current value); a bad value is refused."""
+    c, ds = client_fx
+    _until(c, c.post(f"/jobs/more?n=3&dataset={ds}").json()["job_id"], ds)
+    before = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
+    done = _until(c, c.post(f"/jobs/rows-compare?pcts=1,2,3&dataset={ds}").json()["job_id"], ds)
+    assert done["status"] == "done" and [x["key"] for x in done["stages"]] == ["p0", "p1", "p2"]
+    t = done["result"]["table"]
+    assert set(t) == {"1", "2", "3"} and all({"effect_levels", "outlier_any", "reset", "reset_why", "near_threshold"} <= set(v) for v in t.values())
+    after = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
+    assert after["settings"] == before["settings"] and after["rolls"]["rows_missing"] == 0
+    assert c.post(f"/jobs/rows-compare?pcts=0,2&dataset={ds}").status_code == 422

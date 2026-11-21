@@ -1299,6 +1299,24 @@ def job_rows():
     return compjobs.start("rows", key, [("list", "줄이 없는 롤 찾기"), ("rows", "요약 줄 만들기")], summary.make_rows_job, _job_ctx(), [0.02, 0.98]).snapshot()
 
 
+@data.post("/jobs/rows-compare")
+def job_rows_compare(pcts: str = "1,2,3"):
+    """RC8 U-35: the tuning summary at several min_effect_pct (1 · 2 · 3 %) — the settings stay as they are."""
+    from . import compjobs
+    from .rolltrend import summary
+    from .rolltrend.settings import digest
+    try:
+        vals = [float(x) for x in pcts.split(",") if x.strip()][:5]
+    except ValueError:
+        raise HTTPException(422, "pcts: 숫자를 쉼표로") from None
+    if not vals or any(v <= 0 or v > 50 for v in vals):
+        raise HTTPException(422, "pcts: 0 보다 크고 50 이하")
+    key = f"cmp|{store.key}|{digest()}|{','.join(f'{v:g}' for v in vals)}"
+    stages = [(f"p{j}", f"{v:g} % 의 요약 줄") for j, v in enumerate(vals)]
+    return compjobs.start("compare", key, stages, lambda job: summary.make_compare_job(job, vals), _job_ctx(), [1 / len(vals)] * len(vals),
+                           reuse_done=False).snapshot()  # (asked again after [더 계산]: fresh — the kept rows make it quick)
+
+
 @data.post("/jobs/more")
 def job_more(n: int = 100):
     """[더 계산] as one job (회사 A2 · A3): the rolls left made once, then roll by roll; one at a time per dataset."""

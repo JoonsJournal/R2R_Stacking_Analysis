@@ -213,7 +213,7 @@ function Datasets() {
       </table>
       {info && (
         <div className="small muted" data-testid="server-info">
-          서버 {info.version} · 프로젝트 폴더 {info.root}{info.home ? ` · 공용 폴더 ${info.home}` : ''} · 데이터 폴더 {info.datasets_dir} · 로그 {info.logs_dir}
+          서버 {info.version} · 프로젝트 폴더 {info.root}{info.home ? ` · 공용 폴더 ${info.home}` : ''} · 데이터 폴더 {info.datasets_dir} · 설정 폴더 {info.settings_dir} · 로그 {info.logs_dir}
           <span data-testid="gl-renderer" className={isSoftwareRenderer(rendererName()) ? 'warn-txt' : undefined}> · 3D 렌더러 {rendererName() ?? '알 수 없음'}{isSoftwareRenderer(rendererName()) ? ' (그래픽 가속 꺼짐 — 3D 경량 모드)' : ''}</span>
         </div>
       )}

@@ -531,7 +531,7 @@ export interface RolltrendSummary {
   rolls: { all: number; made: number; analysed: number; bars: number; too_few: number; failed: number; failed_kinds: Record<string, number>; rows_missing?: number };
   growth_um: { p50: number | null; p90: number | null; p99: number | null }; jitter_um: number | null; trend_bar_share: number | null;
   effect_levels?: Record<EffectLevel, number> | null; reset_why?: Partial<Record<'no_main' | 'few_pairs' | 'other', number>>; margin_used_um_p50?: number | null; no_margin_bar_share?: number | null; // (RC8 U-18)
-  reset: Record<string, number>; wording: Record<string, number>; cases_top: [string, number][]; outlier_bar_share: Record<string, number>;
+  reset: Record<string, number>; wording: Record<string, number>; cases_top: [string, number][]; outlier_bar_share: Record<string, number>; outlier_any?: number;
   near_threshold: number | null; periodic: { share: number | null; median_layers: number | null }; camera_suspect_equipments: number;
   recommend: { key: string; now: number | null; suggest: number | null; why: string }[]; settings: Record<string, number>;
 }
@@ -925,6 +925,7 @@ export const api = {
   /** RC8 묶음 C: [더 계산] as one server job; the jobs running now; a job's state; its cancel. */
   jobMore: (n: number) => send<JobSnap>('POST', withDataset(`/jobs/more${q({ n })}`)),
   jobRows: () => send<JobSnap>('POST', withDataset('/jobs/rows')), // (RC8 R6-1: the tuning summary's missing rows)
+  jobRowsCompare: (pcts = '1,2,3') => send<JobSnap>('POST', withDataset(`/jobs/rows-compare?pcts=${encodeURIComponent(pcts)}`)), // (RC8 U-35)
   jobsRunning: (kind: string) => get0<JobSnap[]>(withDataset(`/jobs${q({ kind })}`)),
   jobStatus: (id: string) => get0<JobSnap>(withDataset(`/jobs/${id}`)),
   jobCancel: (id: string) => send<JobSnap>('POST', withDataset(`/jobs/${id}/cancel`)),
