@@ -85,8 +85,8 @@ test('the card opens the panel; factors focus columns, the camera its line, a dr
     await expect(page.getByTestId('whatif-result')).toContainText(/빼면: 최종 등급 [A-E–] \(원래 [A-E–]\)/);
     await expect(page.getByTestId('profile-margin')).toHaveAttribute('data-whatif', '1');
     // F2 · F4 · F5: the Datum diagnosis, the fixed note, three references side by side, the point cloud
-    await expect(page.getByTestId('diag-note')).toHaveText('진단용, 판정은 회사 Datum');
-    await expect(page.getByTestId('rebase').locator('th')).toHaveText(['기준', '회사 Datum', '21~40층', '추세 절편']);
+    await expect(page.getByTestId('diag-note')).toHaveText('진단용, 판정은 표준 Datum');
+    await expect(page.getByTestId('rebase').locator('th')).toHaveText(['기준', '표준 Datum', '21~40층', '추세 절편']);
     await expect(page.getByTestId('datum-cloud').getByTestId('cloud-pt')).not.toHaveCount(0);
     // A7: the decisive camera's limit boxes and group arrows in the layer detail
     await expect(page.getByTestId('cause-arrows')).toBeVisible();

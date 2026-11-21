@@ -1,4 +1,4 @@
-// RC8 5장 (회사 2-5 · B10 · U-7): a span drawn on the run chart goes to the animation, and the animation moving inside it
+// RC8 5장 (현장 2-5 · B10 · U-7): a span drawn on the run chart goes to the animation, and the animation moving inside it
 // keeps it (it said span: null at every place and let the span go everywhere — ③'s Esc then had nothing to let go); Esc
 // on the run chart lets it go in the animation too.
 import { expect, test } from '@playwright/test';

@@ -37,7 +37,7 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
     <section className="panel" aria-label="풀링 프로파일 추세">
       <div className="row">
         <span className="panel-title">풀링 프로파일 추세 · 연속 {k}개 bar 이동창</span>
-        <span className="panel-sub">같은 모델·epoch·롤 안의 bar 층 프로파일을 평균(NG·층수 불일치 제외)해 단일 bar 검출 한계(Δ̄ ~0.4 µm) 아래의 경향을 본다 · 띠 = 95% CI (HAC) · ● 확정 t 값 &gt; 3 · ○ 약한 신호</span>
+        <span className="panel-sub">같은 제품 모델·epoch·롤 안의 bar 층 프로파일을 평균(NG·층수 불일치 제외)해 단일 bar 검출 한계(Δ̄ ~0.4 µm) 아래의 경향을 본다 · 띠 = 95% CI (HAC) · ● 확정 t 값 &gt; 3 · ○ 약한 신호</span>
         <div className="row" style={{ marginLeft: 'auto' }}>
           <select className="select sm" value={pm} onChange={(e) => setPm(e.target.value)} aria-label="풀링 지수">
             {Object.entries(POOLED_LABEL).map(([key, l]) => <option key={key} value={key}>{l}</option>)}

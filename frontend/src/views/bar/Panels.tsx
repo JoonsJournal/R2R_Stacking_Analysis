@@ -56,7 +56,7 @@ export function MarginCard({ detail }: { detail: BarDetail }) {
       title="누르면 원인 패널 — 등급이 바뀐 층, 결정 점, 요인 폭포">
       <div className="k"><span>MARGIN · GRADE (마지막 층)</span><span className="small muted">{open ? '원인 ▴' : '원인 ▾'}</span></div>
       <div className="v">{fmt(m, 1)}<span className="u">%</span> <span className="grade-pill" style={{ background: gradeColor(g) }}>{g ?? '–'}</span></div>
-      {mg.no_datum && <div className="small warn-txt" data-testid="margin-no-datum" title="1~20층(Datum)이 이 데이터셋에 없음 — 회사 MARGIN·GRADE 는 그대로, 우리 마진율·원인 분해는 계산하지 않음">
+      {mg.no_datum && <div className="small warn-txt" data-testid="margin-no-datum" title="1~20층(Datum)이 이 데이터셋에 없음 — DB 의 MARGIN·GRADE 는 그대로, 우리 마진율·원인 분해는 계산하지 않음">
         원인 분해 불가 — 앞 시간대를 추가 로드</div>}
     </button>
   );
@@ -157,7 +157,7 @@ export function IndexCards({ detail, cum, head, cause, baseline = null }: {
               <div className="k"><span>{c.title}</span>
                 {baseline?.[c.key]?.ratio != null && head == null && (  // K3: against the usual of this equipment × model
                   <span className={`usual${baseline[c.key].few ? ' muted' : ''}`} data-testid="card-usual" data-few={baseline[c.key].few ? 1 : undefined}
-                    title={`이 설비·모델 평소(중앙값 ${fmt(baseline[c.key].median, 3)}, bar ${baseline[c.key].n}개)의 배수 · 백분위 ${fmt(baseline[c.key].percentile, 0)}${baseline[c.key].few ? ' — 표본 적음(bar 30개 미만), 참고만' : ''}`}>
+                    title={`이 설비·제품 모델 평소(중앙값 ${fmt(baseline[c.key].median, 3)}, bar ${baseline[c.key].n}개)의 배수 · 백분위 ${fmt(baseline[c.key].percentile, 0)}${baseline[c.key].few ? ' — 표본 적음(bar 30개 미만), 참고만' : ''}`}>
                     {baseline[c.key].few ? '참고' : '평소'} {fmt(baseline[c.key].ratio, 1)}배</span>)}
                 {c.hit && <span style={{ color: c.color }}>●</span>}</div>
               <div className="v">
@@ -557,7 +557,7 @@ function MarginTable({ mg, k, dbGrade }: { mg: MarginSeries; k: number; dbGrade:
       </table>
       {mg.l_calc.every((row) => row.every((v) => v == null)) && (
         <span className="small warn-txt" data-testid="margin-no-datum">
-          우리 계산 없음 — 이 bar 의 1~20층(회사 Datum)이 데이터셋에 없습니다 (1~20층 없는 bar — 기간 시작이 bar 중간). 앞 기간을 추가하면 계산됩니다.
+          우리 계산 없음 — 이 bar 의 1~20층(표준 Datum)이 데이터셋에 없습니다 (1~20층 없는 bar — 기간 시작이 bar 중간). 앞 기간을 추가하면 계산됩니다.
         </span>
       )}
       <span className="small muted">설계 L {fmt(mg.L_um[k] ?? null, 0)} · W {fmt(mg.W_um[k] ?? null, 0)} µm · 하한 A {fmt(mg.A[k] ?? null, 0)} / B {fmt(mg.B[k] ?? null, 0)} / C {fmt(mg.C[k] ?? null, 0)} % (DB 행 값)</span>

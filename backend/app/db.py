@@ -250,9 +250,9 @@ async def get_catalog(site_id: str, hours: float = 1.0):
     """Equipments / models of the hour before the newest row + the site's cache (2-2). More than an hour is
     only a job (POST /sites/{id}/catalog_jobs) — a day-long GROUP BY never runs inside a request."""
     if hours > catalog.MAX_SYNC_HOURS:
-        raise errors.DbError("input", "설비·모델 목록", 0.0, "1시간을 넘는 목록은 [최근 1일로 넓히기] (백그라운드)로 받습니다",
+        raise errors.DbError("input", "설비·제품 모델 목록", 0.0, "1시간을 넘는 목록은 [최근 1일로 넓히기] (백그라운드)로 받습니다",
                              field="hours")
-    res = await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: catalog.scan(cur, s, hours), "설비·모델 목록")
+    res = await asyncio.to_thread(_with_cursor, site_id, lambda cur, s: catalog.scan(cur, s, hours), "설비·제품 모델 목록")
     catalog.remember(site_id, catalog._rows(res["rows"]), "최근 1시간")
     return catalog.view(site_id, res)
 

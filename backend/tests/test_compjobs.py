@@ -1,4 +1,4 @@
-"""RC8 묶음 C (RC8_REVIEW 1.5 · E1 ~ E4 · 회사 A2): the long calculations as server jobs — stages, n of total, the time left,
+"""RC8 묶음 C (RC8_REVIEW 1.5 · E1 ~ E4 · 현장 A2): the long calculations as server jobs — stages, n of total, the time left,
 a cancel that stops the server's work between steps, the same question finding the running job."""
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def test_the_same_question_finds_the_running_job_and_a_failure_is_said():
             job.step(i + 1)
     a = compjobs.start("test", key, [("a", "하나")], slow)
     b = compjobs.start("test", key, [("a", "하나")], slow)
-    assert a.id == b.id  # (a screen left and come back to — 회사 A2)
+    assert a.id == b.id  # (a screen left and come back to — 현장 A2)
     compjobs.wait(a, 5)
     assert a.status == "done" and a.snapshot()["fraction"] == 1.0
     assert compjobs.start("test", key, [("a", "하나")], slow).id == a.id  # (done and kept)

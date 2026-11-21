@@ -158,7 +158,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [playWin, setPlayWin] = useState<[number, number] | null>(null);
   const fz = playWin ?? zoom;
   const win = fz && full ? [colOfU(fz[0], full.bars), colOfU(fz[1], full.bars)] : null;
-  // RC8 묶음 D (회사 C2: moving a zoomed chart took 4 ~ 5 s): the screens on each side are fetched ahead once the view's
+  // RC8 묶음 D (현장 C2: moving a zoomed chart took 4 ~ 5 s): the screens on each side are fetched ahead once the view's
   // own values are in (one request for three widths, the same step), so a move within them asks nothing; a view not yet
   // covered shows the whole run's thinned values at once instead of the old window's (the sharp ones follow).
   const aheadKey = [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, full?.x, lim, rowsKind, partQ].join('|');
@@ -515,7 +515,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   if (!d.bars.length) return ( // (RC7 묶음 7 S-G3: rolls with no bar here — a renamed or hand-typed roll — said, not an empty chart)
     <div className="empty small" data-testid="fprun-empty">{d.hidden_ng > 0
       ? <>고른 롤의 bar 가 모두 NG 라 숨겨져 있습니다 <button type="button" className="btn sm" data-testid="fprun-empty-ng" onClick={() => setNg(true)}>NG {d.hidden_ng}개 보이기</button></>
-      : <>고른 롤({rolls.join(', ') || '없음'})에 이 설비 · 모델의 bar 가 없습니다 — ③ 롤 보기에서 롤을 고르세요</>}</div>);
+      : <>고른 롤({rolls.join(', ') || '없음'})에 이 설비 · 제품 모델의 bar 가 없습니다 — ③ 롤 보기에서 롤을 고르세요</>}</div>);
   const showMenu = (
     <>
       <MarkChoice />

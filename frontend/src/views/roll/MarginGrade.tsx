@@ -24,7 +24,7 @@ export function MarginGradeTab({ eq, product, rolls, picked }: { eq: string; pro
   return (
     <div data-testid="margin-grade">
       <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <span className="muted" data-testid="mg-scope">{picked ? `③ 에서 선택한 롤 ${rolls.length}개` : `화면의 설비·모델 전체 (표시 중 롤 ${rolls.length}개)`}{r ? ` · bar ${r.n_bars} · B 이하 ${r.n_worse}` : ''}</span>
+        <span className="muted" data-testid="mg-scope">{picked ? `③ 에서 선택한 롤 ${rolls.length}개` : `화면의 설비·제품 모델 전체 (표시 중 롤 ${rolls.length}개)`}{r ? ` · bar ${r.n_bars} · B 이하 ${r.n_worse}` : ''}</span>
         <label htmlFor="mg-metric" className="muted">지수</label>
         <select id="mg-metric" className="select sm" value={metric} onChange={(e) => setMetric(e.target.value)}>
           {METRICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}

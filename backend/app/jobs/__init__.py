@@ -35,7 +35,7 @@ STAGES = [
     ("segments", "재시작 분할·NG 판정"),
     ("dedup", "중복 검사"),
     ("compute", "bar 지수 계산 (홀/짝/전체)"),
-    ("group", "설비·모델 단위 계산"),
+    ("group", "설비·제품 모델 단위 계산"),
     ("save", "캐시 저장·메모리 적재"),
     ("prepare", "화면 준비 (요약 표)"),
     ("done", "완료 요약"),
@@ -745,7 +745,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
             have = set(base.segments["product"].astype(str)) if len(base.segments) else set()
             new_models = sorted({r.product for r in res.accepted} - have)
             if new_models:  # not blocked: one warning (lever arms may differ per model)
-                job.log("warn", f"데이터셋에 없던 모델 {len(new_models)}종 추가 — 레버 암이 다를 수 있어 모델별로 보세요: "
+                job.log("warn", f"데이터셋에 없던 제품 모델 {len(new_models)}종 추가 — 레버 암이 다를 수 있어 제품 모델별로 보세요: "
                                 f"{', '.join(new_models[:8])}{' …' if len(new_models) > 8 else ''}")
         if base.info.get("files"):
             job.log("info", f"추가 대상 '{base.info['name']}': 신규 {job.merge['new']} / 갱신 {n_upd} / "
@@ -820,7 +820,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
                 mg = new.spill_margin if new.spill_dir is not None else dataset.margin_summary(new, sorted(fresh) or None)
                 (job.db.setdefault("report", {}))["margin"] = mg
                 if mg:
-                    job.log("info", f"마진율 재현(회사 공식, 세그먼트 단위): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
+                    job.log("info", f"마진율 재현(표준 공식, 세그먼트 단위): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
                                     + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}%" if mg["grade_match"] is not None else ""))
                 entry.update(filter=job.db["filter"], rows=(job.db.get("preview") or {}).get("rows"))
                 if job.db.get("margin_detail_columns") is not None:
@@ -959,11 +959,11 @@ def summarize(job: Job, results, n_ng: int) -> dict:
     nb = pd.concat(new_bf) if new_bf else None
     varies = [t for t in tables if t["active_fp_varies"]]
     if varies:  # one line for all of them (14 equipment · model pairs in an hour of the company-scale seed)
-        job.log("warn", f"파일마다 활성 FP 채널이 다른 설비·모델 {len(varies)}쌍 — 표의 '(파일마다 다름)' 참고: "
+        job.log("warn", f"파일마다 활성 FP 채널이 다른 설비·제품 모델 {len(varies)}쌍 — 표의 '(파일마다 다름)' 참고: "
                         f"{', '.join(fp_varies_text(t) for t in varies[:6])}{' …' if len(varies) > 6 else ''}")
     defaults = sorted({t["product"] for t in tables if t["nominal_default"]})
     if defaults:  # one line for all of them (91 models at 부산)
-        job.log("warn", f"기본 설계값 사용 모델 {len(defaults)}종 — 모델 설계값 파일 없음 (pattern_nominal/default.json): "
+        job.log("warn", f"기본 설계값 사용 제품 모델 {len(defaults)}종 — 제품 모델 설계값 파일 없음 (pattern_nominal/default.json): "
                         f"{', '.join(defaults[:8])}{' …' if len(defaults) > 8 else ''}")
     main = datasets_[-1]["id"] if datasets_ else None
     return {

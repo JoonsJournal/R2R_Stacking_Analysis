@@ -38,7 +38,7 @@ export function buildRows(tl: Timeline, o: RowOptions): Row[] {
     dist: e.grade_dist ?? null });
   if (!o.group) return eqs.map(row);
   const by = new Map<string, TimelineEquipment[]>();
-  eqs.forEach((e) => { const m = e.model ?? '(모델 없음)'; by.set(m, [...(by.get(m) ?? []), e]); });
+  eqs.forEach((e) => { const m = e.model ?? '(제품 모델 없음)'; by.set(m, [...(by.get(m) ?? []), e]); });
   const out: Row[] = [];
   [...by.keys()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).forEach((m) => {
     const es = by.get(m)!;

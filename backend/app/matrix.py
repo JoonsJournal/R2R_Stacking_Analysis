@@ -472,7 +472,7 @@ def roll_layers(eq: str, product: str, roll_id: str, param: str, mode: str = "al
     """Per-layer values of the valid segments of one roll at their matrix positions (bar mode).
 
     Values are the per-layer decomposition after removing the design odd/even offset, relative to
-    the company Datum of layers 1…N (the same N as ④): t_x, t_y, |t|, s̄ = (s_x+s_y)/2, θ, residual; and
+    the standard Datum of layers 1…N (the same N as ④): t_x, t_y, |t|, s̄ = (s_x+s_y)/2, θ, residual; and
     for DB bars grade / margin_min (layer_quality, not the Datum's N). values[k][j] = value of bar k at
     layer number j+1 (None where the bar has no layer) for every layer; bars[k]["odd"][j] = that layer's
     parity (the odd column, None where no layer) — the screen dims the other parity of the parity view

@@ -180,7 +180,7 @@ export function MarkChoice() {
 }
 
 /** RC7 1-1: the xlsx is made on the server — after 1 s "만드는 중 (n초)", after 3 s [취소] (ends at once); a failure is a notice. */
-/** RC8 묶음 C (회사 B14): the two long files (the quality report, the run chart's values) are server jobs — the stage, n of
+/** RC8 묶음 C (현장 B14): the two long files (the quality report, the run chart's values) are server jobs — the stage, n of
  *  total and the time left on the button, a cancel that stops the server, then the file. Other xlsx: fetched as before. */
 function jobFor(url: string): { start: string; base: string; ds: string | null } | null {
   try {

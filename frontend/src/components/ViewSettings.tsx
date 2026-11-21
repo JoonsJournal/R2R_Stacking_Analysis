@@ -24,7 +24,7 @@ export function ViewSettingsSync({ ds }: { ds: string | null }) {
     set({ viewReady: false });
     const url = parse({ ref: sp.get('ref'), ma: sp.get('ma') });
     // this browser's setting is kept per dataset: one seen on a file dataset (or before any dataset existed)
-    // must not beat a DB dataset's 회사 Datum default (rehearsal 2026-11-07). The old global key is ignored.
+    // must not beat a DB dataset's 표준 Datum default (rehearsal 2026-11-07). The old global key is ignored.
     let mine = {};
     try { mine = ds ? parse(JSON.parse(stored(viewKey(ds)) ?? '{}') as Record<string, string>) : {}; } catch { /* ignore */ }
     (ds ? api.viewSettings(ds).catch(() => null) : Promise.resolve(null)).then((def) => {
@@ -54,7 +54,7 @@ export function ViewSettingsSync({ ds }: { ds: string | null }) {
   return null;
 }
 
-/** The one calculation reference, the company Datum with N = 20; with `coord` (④) also the coordinate
+/** The one calculation reference, the standard Datum with N = 20; with `coord` (④) also the coordinate
  *  display [보정값 | Datum 상대값 | 둘 다] (lib/coords, kept in this browser). */
 export function RefSelect({ coord, chip = true }: { compact?: boolean; coord?: boolean; chip?: boolean }) {
   const mode = useUI((s) => s.coord);
@@ -62,7 +62,7 @@ export function RefSelect({ coord, chip = true }: { compact?: boolean; coord?: b
   return (
     <span className="row ref-select" style={{ gap: 6 }} data-testid="ref-select">
       {chip && <span className="chip" data-testid="datum-label"
-        title={`회사 Datum: 처음 ${DATUM_N}층을 홀짝으로 나눠 홀수층 ${DATUM_N / 2}개 평균은 홀수층의, 짝수층 ${DATUM_N / 2}개 평균은 짝수층의 기준점. 각 층은 자기 홀짝의 Datum 에서 뺀다. 저장 지수·마진율·GRADE 모두 이 값`}>
+        title={`표준 Datum: 처음 ${DATUM_N}층을 홀짝으로 나눠 홀수층 ${DATUM_N / 2}개 평균은 홀수층의, 짝수층 ${DATUM_N / 2}개 평균은 짝수층의 기준점. 각 층은 자기 홀짝의 Datum 에서 뺀다. 저장 지수·마진율·GRADE 모두 이 값`}>
         Datum N={DATUM_N}
       </span>}
       {coord && (

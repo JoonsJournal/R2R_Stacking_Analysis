@@ -153,7 +153,7 @@ function TargetLine({ eq, rolls, all, level, trend, cond, onRolls, onOpenRoll }:
       <button type="button" className="btn sm" data-testid="cause-rolls-open" onClick={() => setOpen(!open)}>롤 고르기 ▾</button>
       <button type="button" className="btn sm" data-testid="cause-recent" title="같은 설비의 최근 롤 10개 — 근거 수준 2(롤 3개 이상)" onClick={() => onRolls(recent(10))}>같은 설비의 최근 10개</button>
       <span className="chip">{cond}</span>
-      <span className="chip" data-testid="cause-level" title="근거 수준: 1 롤 1개 · 2 같은 설비의 롤 3개 이상 · 3 다른 모델 · 설비 · 로트 · 4 정지 · 이력 · 5 바깥 기록">
+      <span className="chip" data-testid="cause-level" title="근거 수준: 1 롤 1개 · 2 같은 설비의 롤 3개 이상 · 3 다른 제품 모델 · 설비 · 로트 · 4 정지 · 이력 · 5 바깥 기록">
         근거 수준 {'●'.repeat(level ?? 0)}{'○'.repeat(5 - (level ?? 0))}</span>
       {trend != null && <span className="chip warn" data-testid="cause-trend" title="롤 3 ~ 4개: 쪽과 후보를 70 % 까지만 — 판정은 같은 설비의 롤 5개부터">롤 {trend}개: 경향만</span>}
       <span style={{ marginLeft: 'auto' }} />
@@ -336,7 +336,7 @@ function TabBody({ tab, d, cases, others, onData, onCase }: { tab: string; d: Ca
   if (tab === 'eq_roll') {
     const modes = ['Tx', 'Ty', 'Sx', 'Sy', 'Ax', 'By', 'Kx', 'Ky'];
     return (<div data-testid="cause-eqroll">{head(`가르는 것: 모든 롤에 공통인가(설비) 롤마다 다른가(롤) — 칸 = bar 안에서 자라는 양의 중앙값 (µm, 롤 × 모드) · 그 축의 설계 마진을 쓰는 몫 (%p, 1 %p 부터 적음 — ${(d.bounds ?? [2, 5, 10])[0]} %p 아래는 없음, ${(d.bounds ?? [2, 5, 10])[1]} · ${(d.bounds ?? [2, 5, 10])[2]} %p 에서 큼 · 등급 한 칸)`)}
-      <table className="diag-table small"><thead><tr><th>롤</th><th>모델</th><th>bar</th>{modes.map((m) => <th key={m}>{Lko(`rtmode_${m}`)}</th>)}<th>흔들림</th></tr></thead>
+      <table className="diag-table small"><thead><tr><th>롤</th><th>제품 모델</th><th>bar</th>{modes.map((m) => <th key={m}>{Lko(`rtmode_${m}`)}</th>)}<th>흔들림</th></tr></thead>
         <tbody>{d.rolls.map((r) => (<tr key={r.roll}><td>{r.roll}</td><td>{r.model}</td><td>{r.n_bars}</td>
           {modes.map((m) => { const v = r.E?.[m], pp = r.E_pct?.[m]; return <td key={m} style={{ background: v == null ? undefined : `rgba(${v > 0 ? '209,0,176' : '31,95,191'},${Math.min(0.6, Math.abs(v) / 5)})` }}>{v == null ? '—' : fmt(v, 2)}{pp != null && pp >= 1 && <span className="muted" data-testid="cause-eqroll-pct"> · {fmt(pp, 1)} %p</span>}</td>; })}
           <td>{r.jitter != null ? fmt(r.jitter, 2) : '—'}</td></tr>))}</tbody></table>
@@ -384,7 +384,7 @@ function TabBody({ tab, d, cases, others, onData, onCase }: { tab: string; d: Ca
       <div className="small">한 대가 반대로: {fl ? String((fl.tests.relation as string[] | undefined)?.join(', ')) : '없음'}{fl?.note ? ` — ${fl.note}` : ''}</div>
       {cam?.per_roll_flip && cam.per_roll_flip.length > 1 && <div className="small muted" data-testid="cause-cam-per-roll">롤마다(RC7 — 모든 롤에서 같아야 카메라의 성질): {cam.per_roll_flip.map((r) => `${r.roll} ${r.flipped.join(' · ') || '없음'}`).join(' / ')}</div>}
       {cam?.unreadable && cam.unreadable.length > 0 && <ul className="small" data-testid="cause-cam-unreadable">{cam.unreadable.map((u, i) => <li key={i}>{u.roll} · {u.camera} {u.axis}: {u.why}</li>)}</ul>}
-      <div className="small">한 대만 흔들림(T15): {nz ? `카메라 ${Number(nz.tests.T15) + 1}번 · 큰 모델 ${((nz.tests.models as string[] | undefined) ?? []).join(', ') || '—'}` : '없음'}</div>
+      <div className="small">한 대만 흔들림(T15): {nz ? `카메라 ${Number(nz.tests.T15) + 1}번 · 큰 제품 모델 ${((nz.tests.models as string[] | undefined) ?? []).join(', ') || '—'}` : '없음'}</div>
       <div className="small">롤 경계에서 한 대의 시작값이 뜀: {st ? `신호 ${String((st.tests.step as { signal: number })?.signal)} · 롤 ${String((st.tests.step as { at_roll: number })?.at_roll)} 부터` : '없음'}</div></div>);
   }
   if (tab === 'timeline') {
@@ -417,7 +417,7 @@ function TabBody({ tab, d, cases, others, onData, onCase }: { tab: string; d: Ca
   }
   if (tab === 'impact') {
     const rows = d.families.flatMap((g) => g.candidates.filter((c) => c.p >= 0.05).map((c) => ({ g, c }))).sort((a, b) => b.c.p - a.c.p).slice(0, 8);
-    return (<div data-testid="cause-impact">{head('먼저 확인할 것 — 추정 확률 순 (영향 · 확인하기 쉬움은 회사 확인 뒤 더함)')}
+    return (<div data-testid="cause-impact">{head('먼저 확인할 것 — 추정 확률 순 (영향 · 확인하기 쉬움은 현장 확인 뒤 더함)')}
       <ol className="small">{rows.map(({ g, c }) => <li key={g.key + c.id} data-testid="cause-check"><b>{Lko(`hyp_${c.id}`)}</b> ({c.pct}, {g.title}) — {c.check ?? '—'}</li>)}</ol>
       <CopyReport d={d} /></div>);
   }

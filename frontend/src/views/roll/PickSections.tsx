@@ -24,8 +24,8 @@ export function PickSections({ groups, metric, col, onBar, onOne, onOpen }: {
   return (
     <section className="panel" aria-label="고른 롤 (설비별)" data-testid="pick-sections">
       <div className="row">
-        <span className="panel-title">② 에서 고른 롤 {n}개 — 설비·모델 {groups.length}개</span>
-        <span className="small muted">구간 머리글 = 설비 · 모델 · 롤 수 · 평균 · 펼친 구간만 그립니다 · 셀 클릭 → ④</span>
+        <span className="panel-title">② 에서 고른 롤 {n}개 — 설비·제품 모델 {groups.length}개</span>
+        <span className="small muted">구간 머리글 = 설비 · 제품 모델 · 롤 수 · 평균 · 펼친 구간만 그립니다 · 셀 클릭 → ④</span>
         <button type="button" className="btn sm" style={{ marginLeft: 'auto' }}
           onClick={() => setOpen(all ? new Set() : new Set(groups.map(keyOf)))}>{all ? '모두 접기' : '모두 펼치기'}</button>
       </div>

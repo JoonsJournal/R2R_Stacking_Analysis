@@ -324,7 +324,7 @@ function TimelineScreen() {
       </select>
       <button type="button" className="btn sm" data-testid="reset-view" title="이 화면의 색·정렬·검색·확대·스크롤을 처음 상태로"
         onClick={() => { forgetScreen('timeline', ds); setZoom(1); restored.current = true; box.current?.scrollTo(0, 0); setSp(new URLSearchParams(ds ? { dataset: ds } : {}), { replace: true }); }}>처음 상태로</button>
-      <label htmlFor="tl-model" className="small">모델</label>
+      <label htmlFor="tl-model" className="small">제품 모델</label>
       <select id="tl-model" className="select sm" value={model ?? ''} onChange={(e) => setParam('model', e.target.value || null)}>
         <option value="">전체</option>
         {(view?.models ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
@@ -361,7 +361,7 @@ function TimelineScreen() {
               </span>
             </div>
             <div className="row tl-tools">
-              <input className="select sm" style={{ width: 180 }} aria-label="설비 검색" placeholder="설비·모델 검색" value={q}
+              <input className="select sm" style={{ width: 180 }} aria-label="설비 검색" placeholder="설비·제품 모델 검색" value={q}
                 onChange={(e) => setParam('q', e.target.value)} />
               <label htmlFor="tl-sort" className="small">정렬</label>
               <select id="tl-sort" className="select sm" value={sort} onChange={(e) => setParam('sort', e.target.value === cutSort ? null : e.target.value)}>
@@ -380,7 +380,7 @@ function TimelineScreen() {
                 </span>
               )}
               <label className="small row" style={{ gap: 4 }}>
-                <input type="checkbox" checked={group} onChange={(e) => setParam('group', e.target.checked ? 'model' : null)} /> 모델별 묶기
+                <input type="checkbox" checked={group} onChange={(e) => setParam('group', e.target.checked ? 'model' : null)} /> 제품 모델별 묶기
               </label>
               <span className="row" role="group" aria-label="행 높이" style={{ gap: 2 }}>
                 {(['dense', 'normal'] as Density[]).map((d) => (
@@ -499,7 +499,7 @@ function TimelineScreen() {
               </div>
             ))}
             {nPicked > 0 && <button type="button" className="btn sm primary" onClick={openRoll} data-testid="tl-open">{`③ 롤 보기 · ${QUALITY.has(metric) || metric === 'main_factor' || metric === 'first_drop' ? '마진·Grade' : 'FP 연속 차트'} 로 비교 (${nPicked})`}</button>}{/* (RC8 F · I1: the tab it opens, said) */}
-            {groups.length > 1 && <div className="small muted">설비·모델이 다른 롤은 ③ 에서 설비·모델별 구간으로 나뉩니다 (레버 암이 다를 수 있음)</div>}
+            {groups.length > 1 && <div className="small muted">설비·제품 모델이 다른 롤은 ③ 에서 설비·제품 모델별 구간으로 나뉩니다 (레버 암이 다를 수 있음)</div>}
             {nPicked > 0 && <button type="button" className="btn sm" onClick={() => setItems([])}>선택 비우기</button>}
           </aside>
         </div>

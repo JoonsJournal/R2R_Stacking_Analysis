@@ -63,7 +63,7 @@ def run(analysis: dict, feat: dict, s: dict, bars: list[dict], all_bars: list[di
     tt = s.get("tests", {})
     # T1 — CD ÷ MD strain
     if st is None:
-        res.append(_unknown("T1", "마크 간격(a·b)이 없음", "모델 설정의 마크 간격"))
+        res.append(_unknown("T1", "마크 간격(a·b)이 없음", "제품 모델 설정의 마크 간격"))
     else:
         lim_um = max(s["sig_k"] * (st["se_um"] if np.isfinite(st["se_um"]) else 0.0), s["min_effect_um"])
         if abs(st["md_um"]) < lim_um:
@@ -99,7 +99,7 @@ def run(analysis: dict, feat: dict, s: dict, bars: list[dict], all_bars: list[di
     else:
         res.append({"id": "T4", "result": "다시 나옴" if "B6" in ids else "안 나옴", "value": len(long_stop)})
     res.append(_unknown("T5", "롤이 3개 미만", "같은 설비의 다른 롤, 롤 이력(보관 기간·로트)"))
-    res.append(_unknown("T6", "층 두께가 다른 모델이 없음", "층 두께가 다른 모델의 롤, 층 두께 설정"))
+    res.append(_unknown("T6", "층 두께가 다른 제품 모델이 없음", "층 두께가 다른 제품 모델의 롤, 층 두께 설정"))
     ph = physics(st, s)
     pl = s.get("physics", {}).get("plausible", {})
     if not ph["values"]:

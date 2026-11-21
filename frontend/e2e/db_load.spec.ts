@@ -47,7 +47,7 @@ test('① DB: connection, filters, preview and a load into a new site dataset', 
   await page.getByLabel('조회 끝').fill('2026-11-03T23:59');
   await page.getByRole('group', { name: '설비' }).getByLabel('SEQ4').check();
   await page.getByRole('group', { name: '설비' }).getByLabel('SEQ5').check();
-  await page.getByLabel('모델 (부분 일치').fill('MODEL');
+  await page.getByLabel('제품 모델 (부분 일치').fill('MODEL');
   await expect(page.getByTestId('db-load-go')).toHaveText('미리보기 후 로드'); // conditions changed: no plan
   await page.getByRole('button', { name: '조회 미리보기' }).click();
   await expect(page.getByTestId('db-preview')).toContainText(/행 · 롤 3 · 설비 2/);

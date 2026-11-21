@@ -8,7 +8,7 @@ const eff = (equip: string, effect: number, cls: string) => ({ equip, n_bars: 80
   p: 0.01, q: 0.03, cls, bad_ratio: 1 - effect / 4, bad_observed: 10, mean: 95 + effect, trend: effect < 0 ? '악화' : '안정', trend_tau: effect < 0 ? -0.5 : 0 });
 const R = {
   available: true, cut: 'C', n_bars: 240, n_ng: 3, n_equipments: 3, mean: 95, tau2: 0.5,
-  summary: 'MARGIN 변동: bar 60 % · 모델 25 % · 설비 10 % · 롤 5 % — 마진 소모 상위: 경사 2.1 %p — 문제 설비 1대 (EQ1)',
+  summary: 'MARGIN 변동: bar 60 % · 제품 모델 25 % · 설비 10 % · 롤 5 % — 마진 소모 상위: 경사 2.1 %p — 문제 설비 1대 (EQ1)',
   effects: [eff('EQ1', -1.8, '문제'), eff('EQ2', 0.1, '보통'), eff('EQ3', 1.2, '우수'), { ...eff('EQ4', 0.6, '표본 적음'), n_bars: 30, n_rolls: 3, p: null, q: null },
     { ...eff('EQ5', 0, '자료 부족'), n_bars: 8, n_rolls: 1, effect: null, ci_lo: null, ci_hi: null, p: null, q: null }],
   levels: { judge_min_bars: 50, judge_min_rolls: 5, show_min_bars: 15, show_min_rolls: 2, counts: { 문제: 1, 보통: 1, 우수: 1, '표본 적음': 1, '자료 부족': 1 } },
@@ -17,13 +17,13 @@ const R = {
     points: [{ equip: 'EQ1', n: 80, ratio: 1.7 }, { equip: 'EQ2', n: 80, ratio: 1.0 }, { equip: 'EQ3', n: 80, ratio: 0.5 }] },
   grid: { models: ['M1', 'M2'], cells: [{ model: 'M1', equip: 'EQ1', mean: 93, n: 40 }, { model: 'M2', equip: 'EQ1', mean: 94, n: 40 }, { model: 'M1', equip: 'EQ2', mean: 95, n: 80 }, { model: 'M2', equip: 'EQ3', mean: 96, n: 80 }] },
 };
-const D = { equip: 'EQ1', available: true, effect: R.effects[0], n_bars: 80, conclusion: '모델 구성을 맞춘 뒤 MARGIN 이 전체보다 -2.0 %p (문제) · 더 소모하는 요인: 경사 +1.2 %p',
+const D = { equip: 'EQ1', available: true, effect: R.effects[0], n_bars: 80, conclusion: '제품 모델 구성을 맞춘 뒤 MARGIN 이 전체보다 -2.0 %p (문제) · 더 소모하는 요인: 경사 +1.2 %p',
   early: { available: true, n: 80, r2_loo: 0.12, auc: 0.64, n_bad: 20 },
-  fragments: [{ rule: 'E1', text: '모델 구성을 맞춘 뒤 MARGIN 이 전체보다 -2.0 %p (문제)', link: { panel: 'rank' }, tone: null },
+  fragments: [{ rule: 'E1', text: '제품 모델 구성을 맞춘 뒤 MARGIN 이 전체보다 -2.0 %p (문제)', link: { panel: 'rank' }, tone: null },
     { rule: 'E2', text: '더 소모하는 요인: 경사 +1.2 %p', link: { panel: 'profile' }, tone: null }],
   variance: { model: 0.1, roll: 0.3, bar: 0.6 }, cameras: [{ cam: 'FP3', n: 30 }, { cam: 'FP1', n: 5 }],
   trend: { days: ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'], mean: [95, 94.6, 94.1, 93.9, 93.2], ewma: [95, 94.9, 94.7, 94.5, 94.2], tau: -1, p: 0.01, call: '악화' },
-  tests: [{ part: '모델', share: 0.1, p: 0.2, k: 2 }, { part: '롤', share: 0.3, p: 0.001, k: 8 }, { part: '롤 위치', share: 0.1, p: 0.02, k: 5 }, { part: 'bar', share: 0.5, p: null, k: 80 }],
+  tests: [{ part: '제품 모델', share: 0.1, p: 0.2, k: 2 }, { part: '롤', share: 0.3, p: 0.001, k: 8 }, { part: '롤 위치', share: 0.1, p: 0.02, k: 5 }, { part: 'bar', share: 0.5, p: null, k: 80 }],
   position: { curve: [0, 1, 2, 3, 4].map((k) => ({ from: k / 5, to: (k + 1) / 5, mean: 0.5 - k * 0.3, ci: 0.2, n: 16 })), pause: { diff: -0.8, p: 0.01, n_after: 9 } },
   direction: { counts: [1, 2, 8, 12, 6, 2, 1, 0, 0, 0, 0, 1], bin_deg: 30, mean_deg: 95, R: 0.7, z: 12, p: 0.0001, n: 33 },
   profile: [{ factor: 'f_tilt', name: '경사', diff_pp: 1.2, ci_lo: 0.6, ci_hi: 1.8, mean_pp: 3.3, all_pp: 2.1, n: 80 }, { factor: 'f_bow', name: '휨', diff_pp: -0.1, ci_lo: -0.4, ci_hi: 0.2, mean_pp: 1, all_pp: 1.1, n: 80 }] };

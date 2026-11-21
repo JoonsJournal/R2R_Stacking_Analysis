@@ -184,11 +184,11 @@ def _diagnose(eq: str, cut: str) -> dict:
     def add(rule: str, text: str, link: dict | None, tone: str | None = None) -> None:
         parts.append({"rule": rule, "text": text, "link": link, "tone": tone})
     if eff and eff["cls"] in ("문제", "우수"):
-        add("E1", f"모델 구성을 맞춘 뒤 MARGIN 이 전체보다 {eff['raw']:+.1f} %p ({eff['cls']})", {"panel": "rank"})
+        add("E1", f"제품 모델 구성을 맞춘 뒤 MARGIN 이 전체보다 {eff['raw']:+.1f} %p ({eff['cls']})", {"panel": "rank"})
     elif eff:
         lv = levels()
         judge = f"bar {lv['judge_min_bars']}개·롤 {lv['judge_min_rolls']}개 이상에서 판정"
-        add("E1", "모델 구성을 맞추면 전체와 뚜렷한 차이 없음" if eff["cls"] == "보통"
+        add("E1", "제품 모델 구성을 맞추면 전체와 뚜렷한 차이 없음" if eff["cls"] == "보통"
             else f"표본 적음 — 판정하지 않음 (보정 전 {eff['raw']:+.1f} %p, {judge})" if eff["cls"] == "표본 적음" and eff["raw"] is not None
             else f"자료 부족 — {judge}", {"panel": "rank"}, None if eff["cls"] == "보통" else "weak")
     if sig:
@@ -217,7 +217,7 @@ def _summary(var: dict, rank: list[dict], rows: list[dict]) -> str:
     """D2: the top summary line — what varies most and which factors use the margin."""
     if not var:
         return ""
-    names = {"model": "모델", "equipment": "설비", "roll": "롤", "bar": "bar"}
+    names = {"model": "제품 모델", "equipment": "설비", "roll": "롤", "bar": "bar"}
     top = sorted(var.items(), key=lambda kv: -kv[1])
     bad = [r["equip"] for r in rows if r["cls"] == "문제"]
     s = "MARGIN 변동: " + " · ".join(f"{names[k]} {v * 100:.0f} %" for k, v in top)

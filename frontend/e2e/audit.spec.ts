@@ -31,14 +31,14 @@ for (const [i, q] of COMBOS.entries()) {
   });
 }
 
-test('① → ③ → ④ in order: no error, no endless loading; terms say 모델', async ({ page }) => {
+test('① → ③ → ④ in order: no error, no endless loading; terms say 제품 모델', async ({ page }) => {
   const problems = watch(page);
   await page.goto('/data');
   await settled(page);
   await expect(page.getByTestId('server-info')).toContainText('데이터 폴더');
   await page.getByRole('link', { name: /롤 보기/ }).click();
   await settled(page);
-  await expect(page.locator('label[for=product]')).toHaveText('모델');
+  await expect(page.locator('label[for=product]')).toHaveText('제품 모델');
   await page.getByRole('link', { name: /Bar 보기/ }).click();
   await settled(page);
   await expect(page.getByTestId('bar-page')).toBeVisible();

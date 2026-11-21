@@ -124,7 +124,7 @@ def test_a_camera_flipped_in_every_roll_is_a_candidate_one_roll_asks_for_more():
 
 
 def test_one_noisy_roll_does_not_make_a_camera_candidate():
-    """RC7 6-1 · 6-2 (회사 11/19: 롤 3개 가운데 1개에서만 "카메라 한 대가 반대로"): roll 2 moves 5× with FP3's X
+    """RC7 6-1 · 6-2 (현장 11/19: 롤 3개 가운데 1개에서만 "카메라 한 대가 반대로"): roll 2 moves 5× with FP3's X
     flipped in its large jitter — pooled, the rolls would say "flipped"; per roll only roll 2 does, so no camera candidate,
     and roll 2's FP3 X is "읽을 수 없음"."""
     from app.causeanalysis.analyze import _rel_matrix

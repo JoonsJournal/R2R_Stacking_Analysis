@@ -756,7 +756,7 @@ def threshold_config() -> dict:
 @lru_cache(maxsize=256)
 def cause_inputs(uid: str, key: str) -> dict | None:
     """The arrays of barshape.cause / barshape.whatif for one bar: the margin's own displacement (the FP as stored
-    minus the company Datum of its parity, the same numbers as our margin rates), the rates, design margins and
+    minus the standard Datum of its parity, the same numbers as our margin rates), the rates, design margins and
     limits, the layer decomposition of the analysis core, each camera's normalised design position. None for a
     bar without our margin (file bars)."""
     from barshape import decompose, margin

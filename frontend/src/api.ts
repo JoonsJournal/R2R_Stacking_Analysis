@@ -46,7 +46,7 @@ export interface Nominal {
 }
 export type ViewMode = 'all' | 'odd' | 'even';
 /** calculation reference (D2 §2.1) */
-export type RefKind = 'datum'; // the company Datum only (rc3 values are read as it, lib/viewSettings)
+export type RefKind = 'datum'; // the standard Datum only (rc3 values are read as it, lib/viewSettings)
 export interface BarDetail {
   uid: string; label: string; status: string; product: string;
   equip_id: string; bar_id: number; roll_id: string; epoch_id: string; mode: ViewMode;
@@ -318,7 +318,7 @@ export interface MarginCause {
   // F2 the first 20 layers of the decisive point and axis
   datum_quality?: { status: 'ok' | 'few'; n: number; sd_odd_um?: number | null; sd_even_um?: number | null; slope_um_per_100?: number;
     parity_diff_um?: number | null; scale_span_um?: number | null; datum_se_um?: number | null; datum_se_pp?: number | null };
-  // F4 the grades with another reference (diagnostic; the judgement is the company Datum)
+  // F4 the grades with another reference (diagnostic; the judgement is the standard Datum)
   rebase?: Record<'company' | 'mid' | 'trend', { status?: string; note?: string; final_grade?: string | null; final_margin?: number | null }>;
   // F5 the decisive camera's first 20 layers, its two Datums and the stable position
   cloud?: { points: { layer: number; odd: boolean; x: number; y: number }[]; datum: { odd: [number, number] | null; even: [number, number] | null };
@@ -593,7 +593,7 @@ const DETAIL_KO: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^unknown dataset (.+)$/i, (m) => `데이터셋 ${m[1]} 이(가) 없음`],
   [/^unknown job (.+)$/i, (m) => `작업 ${m[1]} 이(가) 없음 (서버를 다시 켰을 수 있음)`],
   [/^unknown roll (.+)$/i, (m) => `롤 ${m[1]} 이(가) 없음`],
-  [/^unknown product (.+) for (.+)$/i, (m) => `모델 ${m[1]} 이(가) 설비 ${m[2]} 에 없음`],
+  [/^unknown product (.+) for (.+)$/i, (m) => `제품 모델 ${m[1]} 이(가) 설비 ${m[2]} 에 없음`],
   [/^unknown segment (.+)$/i, (m) => `조각 ${m[1]} 이(가) 없음`],
   [/^bar (.+) has no camera rows$/i, (m) => `bar ${m[1]} 에 카메라 값이 없음`],
   [/^rolls= is required/i, () => '롤을 고르지 않음'],

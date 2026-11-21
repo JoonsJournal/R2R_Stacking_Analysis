@@ -74,7 +74,7 @@ function DiagButton() {
   return (
     <>
       <button type="button" className="btn sm" style={{ marginLeft: 6 }} data-testid="diag-bundle" disabled={state.t === 'busy'} onClick={go}
-        title="문제가 생겼을 때 개발자에게 보낼 한 파일 — 버전·설정·로그(가림)·최근 작업·데이터셋 모양. 측정값·설비/모델 이름·호스트·계정·비밀번호는 넣지 않음">
+        title="문제가 생겼을 때 개발자에게 보낼 한 파일 — 버전·설정·로그(가림)·최근 작업·데이터셋 모양. 측정값·설비/제품 모델 이름·호스트·계정·비밀번호는 넣지 않음">
         {state.t === 'busy' ? `만드는 중… ${state.s} 초` : '진단 묶음 내보내기'}</button>
       {state.t === 'done' && <span className="small" data-testid="diag-saved" style={{ marginLeft: 6, color: 'var(--text)' }}>
         저장함: 브라우저의 <b>다운로드 폴더</b>에 <code>{state.name}</code> ({state.size < 1 << 20 ? `${Math.max(1, Math.round(state.size / 1024))} KB` : bytes(state.size)}) — {mac ? '⌘+⇧+J' : 'Ctrl+J'} 로 다운로드 목록 열기</span>}

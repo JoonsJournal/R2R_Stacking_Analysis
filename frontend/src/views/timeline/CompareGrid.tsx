@@ -1,8 +1,8 @@
-// RC5 6.5 ② 설비 비교의 모델 × 설비 격자: a canvas wide enough for 150 equipments × 50 models on one screen ([맞춤]),
+// RC5 6.5 ② 설비 비교의 제품 모델 × 설비 격자: a canvas wide enough for 150 equipments × 50 models on one screen ([맞춤]),
 // [−] [+] and the zoom key + wheel zoom about the mouse, a drag moves it (Space / the middle button too), a plain wheel
 // scrolls the page; the equipment names (left) and model names (top) stay put while it moves; a cell's tooltip
 // "EQ022 · M002 · 보정 MARGIN 79.4 · bar 31개 · 표본 적음"; a click on a cell or a name opens that equipment's
-// diagnosis. Rows [모델끼리 묶기 (default) | 설비 효과 순 | 이름순]: grouped = the equipments running the same model
+// diagnosis. Rows [제품 모델끼리 묶기 (default) | 설비 효과 순 | 이름순]: grouped = the equipments running the same model
 // together (an equipment under its main model, by effect within), models by how many equipments run them.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CompareResult } from '../../api';
@@ -126,14 +126,14 @@ export function CompareGrid({ r, sel, onPick }: { r: Ok; sel: string | null; onP
         <span className="seg" role="group" aria-label="확대">
           <button type="button" className="btn sm" data-testid="cmp-zoom-out" title={`축소 — ${keyName()}+휠`} onClick={() => { countUse('cmpgrid.btn.zoom_out'); zoomTo(z * 0.8); }}>−</button>
           <button type="button" className="btn sm" data-testid="cmp-zoom-in" title={`확대 — ${keyName()}+휠`} onClick={() => { countUse('cmpgrid.btn.zoom_in'); zoomTo(z * 1.25); }}>+</button>
-          <button type="button" className={`btn sm${k == null ? ' primary' : ''}`} data-testid="cmp-zoom-fit" title="설비·모델 전체가 한 화면에" onClick={() => { countUse('cmpgrid.btn.fit'); setK(null); }}>맞춤</button>
+          <button type="button" className={`btn sm${k == null ? ' primary' : ''}`} data-testid="cmp-zoom-fit" title="설비·제품 모델 전체가 한 화면에" onClick={() => { countUse('cmpgrid.btn.fit'); setK(null); }}>맞춤</button>
         </span>
         <span className="muted">줄</span>
         <span className="seg" role="group" aria-label="줄 정렬" data-testid="cmp-grid-order" data-order={order}>
-          {([['group', '모델끼리 묶기'], ['effect', '설비 효과 순'], ['name', '이름순']] as const).map(([o, l]) => (
+          {([['group', '제품 모델끼리 묶기'], ['effect', '설비 효과 순'], ['name', '이름순']] as const).map(([o, l]) => (
             <button key={o} type="button" className={order === o ? 'on' : ''} data-testid={`cmp-order-${o}`} onClick={() => setOrder(o)}>{l}</button>))}
         </span>
-        <span className="muted" data-testid="cmp-grid-size">설비 {eqs.length} × 모델 {models.length} · 칸 {KX}×{K} px</span>
+        <span className="muted" data-testid="cmp-grid-size">설비 {eqs.length} × 제품 모델 {models.length} · 칸 {KX}×{K} px</span>
         <span className="muted">휠 = 페이지 · {keyName()}+휠 = 확대 · 끌기 = 이동 · 칸·이름 클릭 = 진단</span>
       </div>
       <div className="cmp-canvas" style={{ display: 'grid', gridTemplateColumns: `${NAME_W}px minmax(0, 1fr)`, gridTemplateRows: `${HEAD_H}px auto`, position: 'relative' }}>

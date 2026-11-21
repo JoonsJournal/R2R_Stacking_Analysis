@@ -93,7 +93,7 @@ def make_more(max_new: int = 20) -> dict:
 
 
 def make_more_job(job, n: int) -> dict:
-    """RC8 묶음 C · D (회사 A2 · A3): [더 계산] as one server job — the list of rolls left is made once (it was made again
+    """RC8 묶음 C · D (현장 A2 · A3): [더 계산] as one server job — the list of rolls left is made once (it was made again
     for every roll: two keys and a file check for each of the 874 rolls, a file system's cost on every request), then roll
     by roll with a cancel check between (a cancel lands within one roll's time). Failures are kept as make_more's."""
     s = settings()

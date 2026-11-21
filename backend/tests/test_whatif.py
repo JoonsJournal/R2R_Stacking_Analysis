@@ -53,7 +53,7 @@ def test_arrows_add_up_to_the_displacement():
 
 
 def test_another_reference_undoes_an_initial_offset():
-    """The first 20 layers 8 µm off the later (flat) position: the company Datum makes every later layer use 8 µm;
+    """The first 20 layers 8 µm off the later (flat) position: the standard Datum makes every later layer use 8 µm;
     the mean of 21–40 or the trend intercept gives the margin back."""
     z, odd, d, lp, wp, L, A, B, C, params, xi = _bar(tilt=0.0, settle=8.0, seed=5)
     r = whatif.rebase(z, odd, d, lp, wp, L, L, A, B, C, "Y")

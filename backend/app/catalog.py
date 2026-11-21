@@ -128,7 +128,7 @@ def start_wide(site, days: float = 1.0) -> CatalogJob:
             job.result = view(site.id, res)
             job.status = "done"
         except Exception as e:  # noqa: BLE001
-            err = errors.classify(e, "설비·모델 목록 (최근 1일)", t0)
+            err = errors.classify(e, "설비·제품 모델 목록 (최근 1일)", t0)
             errors.record(err, job.id)
             job.error_info, job.status = err.body(job.id), "failed"
     threading.Thread(target=run, daemon=True).start()

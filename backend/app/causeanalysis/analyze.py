@@ -72,14 +72,14 @@ RULES = {
 BUNDLE = {"common": "여러 롤", "differs": "여러 롤", "same_shape": "여러 롤", "stop_again": "다시 시작", "stop_not_again": "다시 시작",
           "stop_grows": "다시 시작", "radius": "롤 위치", "end_only": "롤 위치", "early_only": "롤 위치", "linear": "롤 위치",
           "pull": "가로·세로", "period_fixed": "주기", "period_unwind": "주기", "no_period": "주기", "cam_flip": "카메라",
-          "cam_noise": "카메라", "cam_step": "카메라", "noise_all_models": "모델", "noise_by_model": "모델", "noise_all_rolls": "여러 롤", "noise_some_rolls": "여러 롤", "jig_period": "받침",
+          "cam_noise": "카메라", "cam_step": "카메라", "noise_all_models": "제품 모델", "noise_by_model": "제품 모델", "noise_all_rolls": "여러 롤", "noise_some_rolls": "여러 롤", "jig_period": "받침",
           "jig_none": "받침", "continues": "롤 경계", "reset_new_roll": "롤 경계", "step_stays": "롤 경계", "step_returns": "롤 경계", "record_at_step": "기록"}
 SAY = {"common": "모든 롤에서 같은 크기", "differs": "롤마다 크기가 다름", "same_shape": "롤마다 모양이 같음", "stop_again": "정지 뒤 다시 나옴",
        "stop_not_again": "정지 뒤에는 안 나옴", "stop_grows": "정지가 길수록 큼", "radius": "반지름(1/r)을 따름", "end_only": "심 쪽(끝)에서만 벗어남",
        "early_only": "롤 초반에서만 변함", "linear": "롤 처음부터 끝까지 한 방향", "pull": "가로 · 세로가 반대 부호(당김)", "period_fixed": "주기가 롤 내내 같음",
        "period_unwind": "주기가 풀릴수록 짧아짐(풀림 롤 한 바퀴)", "no_period": "주기 없이 한쪽으로", "cam_flip": "한 카메라가 나머지와 반대로 움직임",
-       "cam_noise": "한 카메라만 흔들림이 큼", "cam_step": "롤 경계에서 한 카메라의 시작값이 뛰고 유지", "noise_all_models": "모든 모델에서 같은 카메라",
-       "noise_by_model": "한 모델에서만", "noise_all_rolls": "같은 설비의 모든 롤에서 같은 카메라 (고정이 헐거울 수 있음)", "noise_some_rolls": "일부 롤에서만 (그 롤의 패턴이 흐릴 수 있음)", "jig_period": "bar 몇 개마다 되풀이", "jig_none": "bar 번호의 주기 없음",
+       "cam_noise": "한 카메라만 흔들림이 큼", "cam_step": "롤 경계에서 한 카메라의 시작값이 뛰고 유지", "noise_all_models": "모든 제품 모델에서 같은 카메라",
+       "noise_by_model": "한 제품 모델에서만", "noise_all_rolls": "같은 설비의 모든 롤에서 같은 카메라 (고정이 헐거울 수 있음)", "noise_some_rolls": "일부 롤에서만 (그 롤의 패턴이 흐릴 수 있음)", "jig_period": "bar 몇 개마다 되풀이", "jig_none": "bar 번호의 주기 없음",
        "continues": "다음 롤로 이어짐", "reset_new_roll": "새 롤에서 처음 값으로", "step_stays": "그 뒤 모든 롤에서 유지", "step_returns": "몇 롤 뒤 돌아옴",
        "record_at_step": "그 두 롤 사이에 유지보수 · 카메라 조정 기록이 있음"}
 

@@ -45,6 +45,12 @@ SECRET_PATTERNS = ("config/sites.yaml", "config/secrets.yaml", "config/site_stat
                    "*.env", "*.pem", "*.key", "*.pfx")
 # site_stats.json (measured speeds of a site's DB), data/catalog/ (a site's equipment list cache) and data/cache/
 # (DB rows, measured values) stay on that PC
+# v0.7.0 U-47: the work records (reports, reviews, progress · bug · decision · scenario logs, STATUS) stay in the repository and
+# out of the bundle — the site gets the program, its manuals and the design documents
+WORK_RECORDS = ("docs/rc*_reports/*", "docs/rc*_review/*", "docs/v070/*", "docs/v070_reports/*", "docs/v070_review/*",
+                "docs/RC*_PROGRESS.md", "docs/RC*_BUGS.md", "docs/RC*_DECISIONS.md", "docs/RC*_SCENARIOS.md", "docs/RC*_CHROME_CHECK.md",
+                "docs/RC*_AUDIT.md", "docs/RC*_UI_REVIEW.md", "docs/RC*_IDEAS.md", "docs/RC*_PLAN.md", "docs/RC*_PRERELEASE_TEST.md",
+                "docs/RC*_SPEED.md", "docs/RC*_ANIM_SPEED.md", "docs/RC8_*.md", "docs/V070_*.md", "docs/STATUS.md", "docs/screenshots/*")
 WHEEL_PLATFORM = ("x86_64-pc-windows-msvc", "win_amd64", "3.12")  # uv platform, pip platform tag, Python
 REQUIRED_WHEELS = ("pymssql", "python_tds", "pyopenssl", "cryptography", "numpy", "pandas", "fastapi", "uvicorn")
 
@@ -56,6 +62,8 @@ def included(rel: str) -> bool:
     if any(rel.startswith(d) for d in DATA_ONLY_GITKEEP) and parts[-1] != ".gitkeep":
         return False
     if rel.startswith(EXCLUDE_PREFIXES) or any(fnmatch.fnmatch(rel, pat) for pat in SECRET_PATTERNS):
+        return False
+    if any(fnmatch.fnmatch(rel, pat) for pat in WORK_RECORDS):
         return False
     return not any(fnmatch.fnmatch(parts[-1], pat) for pat in EXCLUDE_FILES)
 
@@ -154,7 +162,7 @@ def check_bundle(zip_path: Path, offline: bool | None = None) -> list[str]:
             ports = {}
         bad = {k: ports.get(k) for k, v in WORK_PORTS.items() if ports.get(k) != v}
         if bad:
-            problems.append(f"ports.json 의 기본 포트가 회사 배정값이 아님 {bad} (기대 {WORK_PORTS})")
+            problems.append(f"ports.json 의 기본 포트가 운영 서버 배정값이 아님 {bad} (기대 {WORK_PORTS})")
     if f"{TOP}/frontend/dist/index.html" not in names:
         problems.append("frontend/dist/index.html 없음")
     if not any(n.startswith(f"{TOP}/frontend/dist/assets/") and n.endswith(".js") for n in names):

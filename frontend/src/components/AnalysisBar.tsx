@@ -14,9 +14,9 @@ export function ParitySelect() {
   );
 }
 
-const RANGE_LABEL: Record<RangeMode, string> = { auto: '자동', fixed: '고정', all: '설비·모델 전체' };
+const RANGE_LABEL: Record<RangeMode, string> = { auto: '자동', fixed: '고정', all: '설비·제품 모델 전체' };
 
-/** 색 범위 [자동 | 고정 (| 설비·모델 전체)]: fixed = the display table (GET /settings); `all` only where the
+/** 색 범위 [자동 | 고정 (| 설비·제품 모델 전체)]: fixed = the display table (GET /settings); `all` only where the
  *  screen has the whole equipment · model (③ matrix) — elsewhere it reads as auto. */
 export function RangeSelect({ id, withAll, autoNote, fixedNote, disabled, short }: {
   id: string; withAll?: boolean; autoNote: string; fixedNote: string; disabled?: boolean; short?: boolean; // short: the note as a tooltip
@@ -25,7 +25,7 @@ export function RangeSelect({ id, withAll, autoNote, fixedNote, disabled, short 
   const set = useUI((s) => s.set);
   const shown: RangeMode = !withAll && mode === 'all' ? 'auto' : mode;
   const opts: RangeMode[] = withAll ? ['auto', 'fixed', 'all'] : ['auto', 'fixed'];
-  const note: Record<RangeMode, string> = { auto: autoNote, fixed: fixedNote, all: '설비·모델 전체 bar 기준' };
+  const note: Record<RangeMode, string> = { auto: autoNote, fixed: fixedNote, all: '설비·제품 모델 전체 bar 기준' };
   return (
     <>
       <label htmlFor={id} className="small muted">색 범위</label>

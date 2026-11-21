@@ -84,7 +84,7 @@ class BarList(BaseModel):
 
 
 class ReferenceInfo(BaseModel):
-    kind: str  # "datum" — the company Datum (the only reference; rc3 values are read as it)
+    kind: str  # "datum" — the standard Datum (the only reference; rc3 values are read as it)
     n_layers: int | None  # N: layers 1…N behind the Datum
     label: str
 

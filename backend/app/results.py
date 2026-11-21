@@ -4,7 +4,7 @@ dataset already holds (bar table, layer table part of its equipment — PLAN P2,
 nothing is computed here but the decisive layers (cached).
 
   layers        per layer: number, parity, decomposition (t_x, t_y, Δx, Δy, rot, shear, residual), margin and grade
-  datum         the company Datum's layers (odd / even) and the reference
+  datum         the standard Datum's layers (odd / even) and the reference
   events        trend events (barshape.segments_trend, stored at load)
   segments      trend segments (6 metrics), cam_segments on request
   grade         final grade, layer-grade shares, first drop, the layers where the grade changed, decisive point

@@ -263,7 +263,7 @@ export default function AnimWindow() {
   const hadSpan = useRef(!!getSelection().span);
   useEffect(() => subscribeSelection(() => {
     const sel = getSelection();
-    // RC8 5장 (회사 2-5 · B10 · U-7): the one selection's span let go in any window (③ · its separate or floating window ·
+    // RC8 5장 (현장 2-5 · B10 · U-7): the one selection's span let go in any window (③ · its separate or floating window ·
     // ④ · the other charts) is let go here too — not only by the run chart's own message
     const had = hadSpan.current; hadSpan.current = !!sel.span;
     if (had && !sel.span && span && !clk.current.playing) { setSpan(null); clk.current.pos = 0; setState('stopped'); setPlayhead(null); }

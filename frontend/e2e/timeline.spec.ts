@@ -45,8 +45,8 @@ test('② search, sort, model groups, row height and the minimap; the legend nam
   // sort and grouping by model: a model header that folds its equipments away
   await page.locator('#tl-sort').selectOption('bad');
   await expect(page).toHaveURL(/sort=bad/);
-  await page.getByLabel('모델별 묶기').click(); // the URL holds the state: it shows checked once the URL changed
-  await expect(page.getByLabel('모델별 묶기')).toBeChecked();
+  await page.getByLabel('제품 모델별 묶기').click(); // the URL holds the state: it shows checked once the URL changed
+  await expect(page.getByLabel('제품 모델별 묶기')).toBeChecked();
   await expect(page).toHaveURL(/group=model/);
   const head = page.getByTestId('tl-group').first();
   await expect(head).toHaveAttribute('aria-expanded', 'true');

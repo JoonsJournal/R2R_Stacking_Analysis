@@ -70,7 +70,7 @@ def test_seed_margins_and_grades_are_reproduced():
 
 
 def test_a_bar_without_layers_1_to_20_has_no_rate_of_ours():
-    """D2 2.2: the company Datum is layers 1…20 — a segment that starts later (cut at the period start) gets no
+    """D2 2.2: the standard Datum is layers 1…20 — a segment that starts later (cut at the period start) gets no
     calculated rate, MARGIN or GRADE, and is left out of the comparison (rc5 regression: it was compared)."""
     rng = np.random.default_rng(0)
     n = 60

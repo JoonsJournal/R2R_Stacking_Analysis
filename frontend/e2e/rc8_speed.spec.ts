@@ -1,9 +1,9 @@
-// RC8 묶음 D (회사 C2: moving a zoomed FP run took 4 ~ 5 s): once the view's values are in, the screens on each side are
+// RC8 묶음 D (현장 C2: moving a zoomed FP run took 4 ~ 5 s): once the view's values are in, the screens on each side are
 // fetched ahead — a small move asks the server nothing and the drawn values cover the view at once. Fixture.
 import { expect, test } from '@playwright/test';
 import { ZOOM_KEY } from './util';
 
-test('a zoomed FP run moved by Shift + drag: the values cover the new view without a new request (회사 C2)', async ({ page }) => {
+test('a zoomed FP run moved by Shift + drag: the values cover the new view without a new request (현장 C2)', async ({ page }) => {
   await page.goto('/roll/E2E');
   await expect(page.getByTestId('fprun-chart').first()).toBeVisible();
   const fr = page.getByTestId('fprun');

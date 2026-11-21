@@ -80,7 +80,7 @@ def test_bundle_check_requires_the_built_screen(tmp_path):
     assert mb.check_bundle(bundle("no_ports.zip", screen)) == ["ports.json 없음"]
     other = '{"web": 8000, "api": 8011}'
     problems = mb.check_bundle(bundle("other_ports.zip", {**screen, "ports.json": other}))
-    assert len(problems) == 1 and "회사 배정값이 아님" in problems[0] and "'web': 8000" in problems[0]
+    assert len(problems) == 1 and "운영 서버 배정값이 아님" in problems[0] and "'web': 8000" in problems[0]
     no_version = {k: v for k, v in screen.items() if k != "VERSION"}
     assert mb.check_bundle(bundle("no_version.zip", {**no_version, "ports.json": work})) == ["VERSION 없음"]
     for leak in ("config/secrets.yaml", "config/sites.yaml", "docker/compose.yml", "docker/.env", "scripts/seed_mssql.py",

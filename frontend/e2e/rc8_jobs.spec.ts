@@ -1,4 +1,4 @@
-// RC8 묶음 C (RC8_REVIEW 1.5 · E1 ~ E4 · 회사 A2 · B14): the long calculations are server jobs. The screen shows the stage,
+// RC8 묶음 C (RC8_REVIEW 1.5 · E1 ~ E4 · 현장 A2 · B14): the long calculations are server jobs. The screen shows the stage,
 // n of total and the time left; a [더 계산] started before is shown again when the screen comes back; [취소] asks the
 // server to stop (POST /jobs/{id}/cancel). The job is faked here (the small fixture finishes before it can be seen).
 import { expect, test } from '@playwright/test';
@@ -10,7 +10,7 @@ const snap = (status: string, n: number, extra: object = {}) => ({
     { key: 'rolls', label: '롤마다 큰 계산', state: status === 'running' ? 'running' : 'done', n, total: 100, s: 4 }], ...extra,
 });
 
-test('① [더 계산]: a running server job is shown again on coming back, [취소] stops it on the server (회사 A2 · E4)', async ({ page }) => {
+test('① [더 계산]: a running server job is shown again on coming back, [취소] stops it on the server (현장 A2 · E4)', async ({ page }) => {
   let n = 7; let cancelled = false;
   await page.route('**/api/jobs?kind=more**', (r) => r.fulfill({ json: cancelled ? [] : [snap('running', n)] }));
   await page.route('**/api/jobs/j1?**', (r) => r.fulfill({ json: cancelled ? snap('cancelled', n) : snap('running', ++n) }));

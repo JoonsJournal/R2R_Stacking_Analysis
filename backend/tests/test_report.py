@@ -24,7 +24,7 @@ def test_the_report_has_three_formatted_sheets(client):
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
     data = r.content
     eq, roll, bar = (xlsx.read_back(data, i) for i in (1, 2, 3))
-    assert eq[0][:5] == ["설비", "주 모델", "롤 수", "bar 수", "NG"] and "C 이하 비율" in eq[0]
+    assert eq[0][:5] == ["설비", "주 제품 모델", "롤 수", "bar 수", "NG"] and "C 이하 비율" in eq[0]
     bars = [b for b in c.get(f"/equipments/EQA/bars?dataset={ds}").json()["bars"] if b["status"] == "valid"]
     assert eq[1][0] == "EQA" and int(eq[1][3]) == len(bars)
     assert len(bar) - 1 == len(bars) and roll[1][0] == "EQA"

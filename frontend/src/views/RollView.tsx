@@ -406,16 +406,16 @@ export default function RollView() {
         <button type="button" className="btn sm" disabled={pos < 0 || pos >= eqList.length - 1} onClick={() => goEq(eqList[pos + 1])} data-testid="eq-next"
           title={pos >= 0 && pos < eqList.length - 1 ? eqList[pos + 1] : '마지막 설비'}>다음 설비 ▶</button>
       </span>
-      <label htmlFor="product">모델</label>
+      <label htmlFor="product">제품 모델</label>
       <select id="product" className="select" value={product ?? ''} onChange={(e) => setParam({ product: e.target.value, rolls: null, only: null })}>
         {(eqInfo?.products ?? []).map((p) => <option key={p.product} value={p.product}>{p.product} (bar {p.n_bars}{p.n_ng ? ` · NG ${p.n_ng}` : ''})</option>)}
       </select>
-      {multi && <span className="chip accent" data-testid="pick-chip">② 에서 고른 롤 · 설비·모델 {groups.length}개 <button type="button" className="btn sm" onClick={() => setParam({ pick: null })}>이 설비 전체 보기</button></span>}
+      {multi && <span className="chip accent" data-testid="pick-chip">② 에서 고른 롤 · 설비·제품 모델 {groups.length}개 <button type="button" className="btn sm" onClick={() => setParam({ pick: null })}>이 설비 전체 보기</button></span>}
       {only && <span className="chip accent" data-testid="only-rolls">② 에서 고른 롤 {only.split(',').length}개만 <button type="button" className="btn sm" onClick={() => setParam({ only: null })}>전체 보기</button></span>}
 
       {eqs && !eqInfo && <span className="chip warn" data-testid="no-equipment">{eqs.length ? `이 데이터셋에 설비 ${eq} 없음` : '활성 데이터셋 없음 · ① 에서 로드'}</span>}
-      {eqInfo?.products.find((p) => p.product === product)?.nominal_default && <span className="badge muted" data-testid="roll-size-chip" title="이 모델의 설계값 파일이 없어 pattern_nominal/default.json 을 씀 — 모든 지수는 µm 로 정확 (④ 와 같은 표시)">규격 미지정 — µm 만 표시</span>}
-      <button type="button" className="btn sm" data-testid="reset-view" title="이 화면의 설정·선택·탭을 처음 상태로 (설비·모델은 그대로)"
+      {eqInfo?.products.find((p) => p.product === product)?.nominal_default && <span className="badge muted" data-testid="roll-size-chip" title="이 제품 모델의 설계값 파일이 없어 pattern_nominal/default.json 을 씀 — 모든 지수는 µm 로 정확 (④ 와 같은 표시)">규격 미지정 — µm 만 표시</span>}
+      <button type="button" className="btn sm" data-testid="reset-view" title="이 화면의 설정·선택·탭을 처음 상태로 (설비·제품 모델은 그대로)"
         onClick={() => { forgetScreen('roll', ds); nav(`/roll/${encodeURIComponent(eq)}${product ? `?product=${encodeURIComponent(product)}` : ''}`); }}>처음 상태로</button>
     </>
   );
@@ -427,7 +427,7 @@ export default function RollView() {
       {outRoll && <span className="chip warn" data-testid="sel-out-of-set">고른 bar {outRoll.label} 의 롤 {outRoll.roll.split('@')[0]} 은 고른 롤 묶음에 없음{' '}
           <button type="button" className="btn sm" data-testid="sel-add-roll" onClick={() => setParam({ rolls: [...selected, outRoll.roll].join(',') })}>그 롤 더하기</button></span>}
         {notHere.length > 0 && <span className="chip warn" data-testid="rolls-not-here" title={notHere.join('\n')}>{/* (RC8 묶음 A: never left out unsaid) */}
-          고른 롤 {selected.length}개 가운데 {notHere.length}개는 이 설비 · 모델({product}) · 기간에 없어 뺌: {notHere.map((r) => r.split('@')[0]).join(', ')}</span>}
+          고른 롤 {selected.length}개 가운데 {notHere.length}개는 이 설비 · 제품 모델({product}) · 기간에 없어 뺌: {notHere.map((r) => r.split('@')[0]).join(', ')}</span>}
         </div>)}
       {notice && (
         <div className={`panel follow-notice${noticeFaded ? ' faded' : ''}`} role="status" data-testid="follow-notice">

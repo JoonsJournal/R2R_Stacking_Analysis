@@ -26,7 +26,7 @@ test('the tab within 1 s for the screen\'s rolls, then for the picked roll', asy
   await page.request.get(`/api/equipments/E2E/margin-grade?dataset=${dsw}&metric=Tilt`);
   const t0 = Date.now();
   await page.getByTestId('tab-margin').click();
-  await expect(page.getByTestId('margin-grade').getByTestId('mg-scope')).toContainText('화면의 설비·모델 전체', { timeout: 1000 });
+  await expect(page.getByTestId('margin-grade').getByTestId('mg-scope')).toContainText('화면의 설비·제품 모델 전체', { timeout: 1000 });
   expect(Date.now() - t0).toBeLessThan(1500);
   const asked: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/margin-grade')) asked.push(new URL(r.url()).searchParams.get('rolls') ?? ''); });

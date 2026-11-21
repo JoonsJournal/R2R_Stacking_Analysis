@@ -20,7 +20,7 @@ async function form(page: Page, site: string, day: number, models = '') {
   await expect(page.getByTestId('db-status')).toContainText('연결됨', { timeout: 15_000 });
   await page.getByLabel('조회 시작').fill(DAY(day).from);
   await page.getByLabel('조회 끝').fill(DAY(day).to);
-  await page.getByLabel('모델 (부분 일치').fill(models);
+  await page.getByLabel('제품 모델 (부분 일치').fill(models);
   // the counts below are for whole rolls on both sides of midnight (advanced option); the default boundary
   // "시각으로 자르기" joins cut bars instead — backend/tests/test_db_stitch.py
   if (!(await page.getByLabel('롤 완결 (고급 · 시험 중)').isVisible())) await page.getByText('고급 (시험 중').click();
@@ -122,11 +122,11 @@ test('① a model the dataset lacks is one warning (not blocked); a dataset othe
   // MODEL-X into a MODEL-Y dataset: one warning on the preview, no dialog, the load runs
   await form(page, 'merge', 3);
   await page.getByRole('button', { name: '조회 미리보기' }).click();
-  await expect(page.getByTestId('merge-models')).toContainText('없던 모델 1종(MODEL-X)');
+  await expect(page.getByTestId('merge-models')).toContainText('없던 제품 모델 1종(MODEL-X)');
   await page.getByTestId('db-load-go').click();
   await expect(page.getByText('데이터 로드 — 완료')).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '여기 머물기' }).click();
-  await expect(page.getByText(/데이터셋에 없던 모델 1종 추가/)).toHaveCount(1); // the load log says it once
+  await expect(page.getByText(/데이터셋에 없던 제품 모델 1종 추가/)).toHaveCount(1); // the load log says it once
   await expect(page.getByTestId('merge-summary')).toContainText('신규');
   await page.getByText('닫기', { exact: true }).click();
   // another dataset on screen: the target (this site's last) differs → asked before loading

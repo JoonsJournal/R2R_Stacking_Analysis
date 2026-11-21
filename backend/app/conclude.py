@@ -40,7 +40,7 @@ def conclude_chain(group: str | None, share: float, factor: str | None, rho: flo
 
     from .chain import TREND_RHO  # noqa: PLC0415
     if not graded:
-        f = [{"rule": "QX", "text": "등급 없음 — 회사 MARGIN·GRADE 가 없는 롤(파일 데이터 등)", "link": None, "tone": "info"}]
+        f = [{"rule": "QX", "text": "등급 없음 — DB 의 MARGIN·GRADE 가 없는 롤(파일 데이터 등)", "link": None, "tone": "info"}]
         return {"fragments": f, "text": f[0]["text"]}
     if first.get("B") is None:
         f = [{"rule": "Q0", "text": "모든 bar 최종 등급 A — 등급 하락 없음", "link": None, "tone": None}]

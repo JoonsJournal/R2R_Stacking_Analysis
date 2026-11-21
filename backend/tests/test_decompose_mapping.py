@@ -98,7 +98,7 @@ def test_five_six_points(lp, extra):
     r0, d4, oc, params, _ = pipeline.analyze_fp(np.arange(1, len(d) + 1), d + 1000.0, nom, P=P)
     assert d4.shape == (len(d), 4, 2) and (oc < 0).all()
     z = np.arange(1, len(d) + 1)
-    ref = decompose.layer_params(d - reference.reference_shift(d, "datum", None, z), P)  # the company Datum (rc5)
+    ref = decompose.layer_params(d - reference.reference_shift(d, "datum", None, z), P)  # the standard Datum (rc5)
     np.testing.assert_allclose(params["rot"], ref["rot"], atol=1e-6)
 
 

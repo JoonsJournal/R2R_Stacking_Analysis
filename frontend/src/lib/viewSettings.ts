@@ -1,4 +1,4 @@
-// Per-viewer view settings: the moving-average window (ma); ref is always the company Datum with N = 20
+// Per-viewer view settings: the moving-average window (ma); ref is always the standard Datum with N = 20
 // (exploring another N was removed 2026-11-08 — D2 2.1; ?n= and a saved n are ignored).
 // Decided per viewer — URL (?ma=) → this browser (localStorage) → the dataset's saved default (only
 // changed by [이 설정을 데이터셋 기본값으로 저장]) → built-in. Another viewer changing theirs never

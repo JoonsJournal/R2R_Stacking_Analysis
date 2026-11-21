@@ -99,7 +99,7 @@ export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail
   );
 }
 
-const DIAG_NOTE = '진단용, 판정은 회사 Datum';
+const DIAG_NOTE = '진단용, 판정은 표준 Datum';
 
 /** A8 만약 분석 (What-if): check groups / factors → the bar's margin without them (GET …/whatif), drawn dashed in the
  *  profile's margin column (ui.whatIf); the new final grade and grade-drop layers next to the original. */
@@ -147,7 +147,7 @@ function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
 }
 
 /** F2 · F4 · F5: the first 20 layers of the decisive camera — the Datum's quality, the grades with another reference
- *  (회사 Datum | 21~40층 | 추세 절편) and the point cloud. Diagnostic; the judgement is always the company Datum. */
+ *  (표준 Datum | 21~40층 | 추세 절편) and the point cloud. Diagnostic; the judgement is always the standard Datum. */
 function DatumBox({ r, flow }: { r: MarginCause; flow: BarContext['datum'] }) {
   const q = r.datum_quality;
   const rb = r.rebase!;
@@ -161,7 +161,7 @@ function DatumBox({ r, flow }: { r: MarginCause; flow: BarContext['datum'] }) {
         <span className="chip" data-testid="diag-note">{DIAG_NOTE}</span>
       </div>
       <table className="mini" data-testid="rebase">
-        <thead><tr><th>기준</th><th>회사 Datum</th><th>21~40층</th><th>추세 절편</th></tr></thead>
+        <thead><tr><th>기준</th><th>표준 Datum</th><th>21~40층</th><th>추세 절편</th></tr></thead>
         <tbody><tr><td>최종 등급 · MARGIN</td><td>{cell(rb.company)}</td><td>{cell(rb.mid)}</td><td>{cell(rb.trend)}</td></tr></tbody>
       </table>
       {q && q.status === 'ok' && (

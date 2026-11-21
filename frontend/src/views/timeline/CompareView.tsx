@@ -35,12 +35,12 @@ export function CompareView({ cut }: { cut: 'B' | 'C' }) {
       <div className="cmp-layout">
         <div className="cmp-main">
         <section className="panel">
-          <span className="panel-title">모델 × 설비 (보정 MARGIN)</span>
+          <span className="panel-title">제품 모델 × 설비 (보정 MARGIN)</span>
           <CompareGrid r={r} sel={eq} onPick={setEq} />
         </section>
         <section className="panel">
           <div className="row">
-            <span className="panel-title">설비 효과 (모델 구성 보정 MARGIN, %p)</span>
+            <span className="panel-title">설비 효과 (제품 모델 구성 보정 MARGIN, %p)</span>
             <span className="seg" role="group" aria-label="보기" style={{ marginLeft: 'auto' }}>
               <button type="button" className={mode === 'rank' ? 'on' : ''} data-testid="cmp-rank" onClick={() => setMode('rank')}>순위</button>
               <button type="button" className={mode === 'funnel' ? 'on' : ''} data-testid="cmp-funnel" onClick={() => setMode('funnel')}>깔때기</button>
@@ -103,7 +103,7 @@ function Funnel({ r, sel, onPick, cut }: { r: Ok; sel: string | null; onPick: (e
   const cls = Object.fromEntries(r.effects.map((e) => [e.equip, e.cls]));
   return (
     <svg width={W} height={H} data-testid="cmp-funnel-svg" role="img" aria-label="깔때기 그림">
-      <text x={4} y={12} fontSize={10} fill="#5B6470">{cut} 이하 비율 ÷ 모델 구성 기대 (전체 {fmt(r.funnel.rate * 100, 1)} %)</text>
+      <text x={4} y={12} fontSize={10} fill="#5B6470">{cut} 이하 비율 ÷ 제품 모델 구성 기대 (전체 {fmt(r.funnel.rate * 100, 1)} %)</text>
       <line x1={xs(0)} x2={xs(nmax)} y1={ys(1)} y2={ys(1)} stroke="#5B6470" />
       {(['95', '99.8'] as const).map((k) => (
         <g key={k} stroke={k === '95' ? '#B8BEC7' : '#7A8390'} fill="none" strokeDasharray={k === '95' ? '3 2' : undefined}>
@@ -135,7 +135,7 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
               : document.querySelector(`[data-testid="cmp-diag"] [data-part="${l.panel}"]`);
             el?.scrollIntoView({ block: 'nearest' });
           }} /> : <div className="small chain-conclusion" data-testid="cmp-diag-conclusion">{d.conclusion}</div>}
-          <div className="small panel-title" data-part="profile">요인 프로파일 (설비 평균 − 전체, %p, 모델 구성 보정)</div>
+          <div className="small panel-title" data-part="profile">요인 프로파일 (설비 평균 − 전체, %p, 제품 모델 구성 보정)</div>
           {d.profile.map((p) => {
             const m = Math.max(0.5, ...d.profile.map((x) => Math.abs(x.ci_hi)), ...d.profile.map((x) => Math.abs(x.ci_lo)));
             return (
@@ -150,7 +150,7 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
             );
           })}
           {d.variance && Object.keys(d.variance).length > 0 && (
-            <div className="small">설비 안 변동: {Object.entries(d.variance).map(([k, v]) => `${{ model: '모델', roll: '롤', bar: 'bar' }[k] ?? k} ${fmt((v ?? 0) * 100, 0)} %`).join(' · ')}</div>)}
+            <div className="small">설비 안 변동: {Object.entries(d.variance).map(([k, v]) => `${{ model: '제품 모델', roll: '롤', bar: 'bar' }[k] ?? k} ${fmt((v ?? 0) * 100, 0)} %`).join(' · ')}</div>)}
           {d.cameras.length > 0 && <div className="small" data-part="cameras">결정 카메라: {d.cameras.map((c) => `${c.cam} ${c.n}`).join(' · ')}</div>}
           <CamLeadLine eq={eq} />
           {d.trend && d.trend.days.length > 1 && <div data-part="trend"><TrendSpark t={d.trend} /></div>}
@@ -158,7 +158,7 @@ function Diagnosis({ eq, cut, onClose }: { eq: string; cut: 'B' | 'C'; onClose: 
             <table className="tbl small" data-testid="cmp-tests">
               <thead><tr><th>변동</th><th>몫</th><th>p</th></tr></thead>
               <tbody>{d.tests.map((t) => (
-                <tr key={t.part}><td>{t.part}</td><td>{fmt(t.share * 100, 0)} %</td>
+                <tr key={t.part}><td>{t.part === '모델' ? '제품 모델' : t.part}</td>{/* (H6: the engine's name — barshape stays byte-for-byte) */}<td>{fmt(t.share * 100, 0)} %</td>
                   <td className={t.p != null && t.p < 0.05 ? 'warn-txt' : undefined}>{t.p == null ? '–' : t.p < 0.001 ? '< 0.001' : fmt(t.p, 3)}</td></tr>))}</tbody>
             </table>)}
           <EquipWhatIf eq={eq} cut={cut} />
@@ -197,7 +197,7 @@ function PositionCurve({ pos }: { pos: NonNullable<Extract<CompareEquip, { avail
   const xs = (f: number) => P + f * (W - 2 * P), ys = (y: number) => H - P - ((y - lo) / (hi - lo || 1)) * (H - 2 * P);
   return (
     <div className="small" data-testid="cmp-position">
-      롤 위치 (시작 → 끝, 모델 보정 %p){pos.pause ? ` · 정지 직후 bar ${pos.pause.diff >= 0 ? '+' : ''}${fmt(pos.pause.diff, 2)} %p (p ${fmt(pos.pause.p, 3)}, ${pos.pause.n_after}개)` : ''}
+      롤 위치 (시작 → 끝, 제품 모델 보정 %p){pos.pause ? ` · 정지 직후 bar ${pos.pause.diff >= 0 ? '+' : ''}${fmt(pos.pause.diff, 2)} %p (p ${fmt(pos.pause.p, 3)}, ${pos.pause.n_after}개)` : ''}
       <svg width={W} height={H} role="img" aria-label="롤 위치 곡선">
         <line x1={P} x2={W - P} y1={ys(0)} y2={ys(0)} stroke="var(--border)" />
         {pts.map((c, i) => { const x = xs((c.from + c.to) / 2); return (

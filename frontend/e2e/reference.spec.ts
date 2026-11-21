@@ -1,5 +1,5 @@
 // Calculation reference and moving-average window (D2 §2.1, per-viewer view settings): one reference,
-// the company Datum with N = 20 fixed (exploring another N was removed 2026-11-08) — the selector holds
+// the standard Datum with N = 20 fixed (exploring another N was removed 2026-11-08) — the selector holds
 // the "Datum N=20" chip and the coordinate modes; ?n= and an rc3 link (?ref=median / mean / raw / early)
 // open as the Datum 20; the moving average rides in the URL into ③, and another viewer's choice — or the
 // saved dataset default — never changes an open screen.

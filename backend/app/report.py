@@ -73,9 +73,9 @@ def rows(eqs: list[str] | None = None, on_step=None) -> list[tuple[str, list[str
                              None if fm is None or fm != fm else round(float(fm), 3),
                              _name(getattr(r, "margin_main_group", None)), _name(getattr(r, "margin_main_factor", None))])
     roll_rows.sort(key=lambda x: (x[0], x[3] or datetime.min))
-    return [("설비", ["설비", "주 모델", "롤 수", "bar 수", "NG", *head_d, "주 갈래 (B 이하 bar)", "품질 점수"], eq_rows),
-            ("롤", ["설비", "모델", "롤", "시작", "끝", "bar 수", "NG", *head_d, "주 갈래 (B 이하 bar)"], roll_rows),
-            ("bar", ["설비", "모델", "롤", "bar", "시작", "최종 등급", "최종 MARGIN (%)", "주 갈래", "주 요인"], bar_rows)]
+    return [("설비", ["설비", "주 제품 모델", "롤 수", "bar 수", "NG", *head_d, "주 갈래 (B 이하 bar)", "품질 점수"], eq_rows),
+            ("롤", ["설비", "제품 모델", "롤", "시작", "끝", "bar 수", "NG", *head_d, "주 갈래 (B 이하 bar)"], roll_rows),
+            ("bar", ["설비", "제품 모델", "롤", "bar", "시작", "최종 등급", "최종 MARGIN (%)", "주 갈래", "주 요인"], bar_rows)]
 
 
 def workbook(eqs: list[str] | None = None, on_step=None, on_write=None) -> bytes:

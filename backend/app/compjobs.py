@@ -2,7 +2,7 @@
 (n of total), the time gone and the time left, and a cancel that stops the work on the server.
 
 A job runs in its own thread with the request's dataset (store view). The same question asked again (the screen came back,
-another window asks) finds the running job — leaving a screen does not stop it (회사 A2). A cancel is seen between the
+another window asks) finds the running job — leaving a screen does not stop it (현장 A2). A cancel is seen between the
 steps (between rolls, between sheets): the engine's own calculation of one roll is not cut (barshape stays as it is), so a
 cancel lands within one roll's time. A finished job is kept for KEEP_S seconds (its answer is in the calculation memos;
 an xlsx job keeps its file).

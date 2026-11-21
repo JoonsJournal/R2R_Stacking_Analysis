@@ -85,14 +85,14 @@ export interface Badge { key: string; text: string; title: string; accent?: bool
  *  default and only where the setting acts. */
 export function badges(screen: Screen, st: { parity: Parity; coord: string; offMode: string; rangeMode: RangeMode }, ctx: { off?: boolean } = {}): Badge[] {
   const n = appSettings().datum_n;
-  const out: Badge[] = [{ key: 'datum', text: `Datum N=${n}`, title: `회사 Datum: 처음 ${n}층의 홀수층 평균·짝수층 평균을 각 홀짝 층의 기준점으로. 저장 지수·마진율·GRADE·모든 화면이 이 값` }];
+  const out: Badge[] = [{ key: 'datum', text: `Datum N=${n}`, title: `표준 Datum: 처음 ${n}층의 홀수층 평균·짝수층 평균을 각 홀짝 층의 기준점으로. 저장 지수·마진율·GRADE·모든 화면이 이 값` }];
   if ((screen === 'heatmap' || screen === 'bar') && st.parity !== 'all') {
     out.push({ key: 'parity', text: st.parity === 'odd' ? '홀수층만' : '짝수층만', title: PARITY_MEANING, accent: true });
   }
   if (screen === 'bar' && st.coord !== 'rel') out.push({ key: 'coord', text: st.coord === 'abs' ? '보정값' : '둘 다 (보정값 + Datum 상대값)', title: '좌표 표시만 바뀝니다 — 지수는 항상 Datum 기준' });
   if (screen === 'bar' && ctx.off && st.offMode !== 'est') out.push({ key: 'off', text: st.offMode === 'zero' ? 'OFF 0,0' : 'OFF 측정값', title: 'OFF 카메라를 그리는 방법만 바뀝니다 — 계산은 OFF 채널을 뺌' });
   if (st.rangeMode === 'fixed' || (st.rangeMode === 'all' && screen === 'matrix')) {
-    out.push({ key: 'range', text: st.rangeMode === 'fixed' ? '색 범위 고정' : '색 범위 = 설비·모델 전체', title: '색 범위 고정 = 표시 범위 표(display.json)의 값' });
+    out.push({ key: 'range', text: st.rangeMode === 'fixed' ? '색 범위 고정' : '색 범위 = 설비·제품 모델 전체', title: '색 범위 고정 = 표시 범위 표(display.json)의 값' });
   }
   return out;
 }

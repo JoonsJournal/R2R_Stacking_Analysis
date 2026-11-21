@@ -1,7 +1,7 @@
 // RC6 [롤 경향 조정 요약] (docs/RC6_DESIGN_ROLL_TREND.md 12.1) — on ① 운영: the roll trend analyzer's thresholds are tuned from
 // these numbers copied by hand (the company's statistics never leave it). Shares and medians only: no equipment, model or
 // roll name, no measured value. Over the rolls made so far; [n개 더 계산] makes more — RC8 묶음 C: one server job (the rolls
-// left listed once; leaving the screen does not stop it, coming back shows it — 회사 A2), "롤 7 / 20", the time left, a
+// left listed once; leaving the screen does not stop it, coming back shows it — 현장 A2), "롤 7 / 20", the time left, a
 // cancel that stops the server between rolls, and what failed (RC7 1-1 · 1-4).
 import { useEffect, useRef, useState } from 'react';
 import { api, forgetCached, type JobSnap } from '../api';
@@ -135,7 +135,7 @@ export function RolltrendSummary() {
       setMsg({ text: `진행을 읽을 수 없음: ${e instanceof Error ? e.message : String(e)}`, bad: true });
     }
   };
-  useEffect(() => {  // 회사 A2: a [더 계산] still running (started here before, or in another window) is shown again
+  useEffect(() => {  // 현장 A2: a [더 계산] still running (started here before, or in another window) is shown again
     void Promise.all([api.jobsRunning('more'), api.jobsRunning('rows')]).then(([a, b]) => { const j = a[0] ?? b[0]; if (j) void follow(j); }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // RC8 R6-1: rows missing (rc8 just put in · a threshold changed) are made by a server job at once, with its progress —
@@ -169,7 +169,7 @@ export function RolltrendSummary() {
   return (
     <details ref={box} className="panel" data-testid="rolltrend-summary">
       <summary className="panel-title" style={{ cursor: 'pointer' }}>롤 경향 조정 요약</summary>
-      <div className="small muted">손으로 옮겨 적을 수 있는 숫자 열두 줄 — 설비·모델·롤 이름과 측정값은 넣지 않습니다. 이 숫자로 config\rolltrend_overrides.json 의 기준값을 고칩니다(권고는 저절로 바꾸지 않음).</div>
+      <div className="small muted">손으로 옮겨 적을 수 있는 숫자 열두 줄 — 설비·제품 모델·롤 이름과 측정값은 넣지 않습니다. 이 숫자로 config\rolltrend_overrides.json 의 기준값을 고칩니다(권고는 저절로 바꾸지 않음).</div>
       {err && <div className="small warn-txt">{err}</div>}
       {d && <>
         <table className="tbl small" data-testid="rolltrend-summary-table"><tbody>

@@ -296,7 +296,7 @@ export default function DbLoad() {
             value={typedEquips} onChange={(e) => setTypedEquips(e.target.value)} />
         </div>
         <div>
-          <label htmlFor="db-models" className="small muted">모델 (부분 일치, 쉼표로 여러 개, 비우면 전체)</label>
+          <label htmlFor="db-models" className="small muted">제품 모델 (부분 일치, 쉼표로 여러 개, 비우면 전체)</label>
           <input id="db-models" className="select sm" style={{ width: '100%' }} value={modelText} placeholder="예: CL05, CL10B" list="db-model-list"
             onChange={(e) => setModelText(e.target.value)} />
           <datalist id="db-model-list">{(cat?.models ?? []).map((m) => <option key={m} value={m} />)}</datalist>
@@ -305,7 +305,7 @@ export default function DbLoad() {
           )}
         </div>
         <div>
-          <div className="small muted">기간 (사이트 현지 시각){fromMemo && <span data-testid="form-memo" title="이 브라우저가 이 사이트에서 마지막으로 쓴 기간·설비·모델·경계·추가 대상"> · 지난번 조건</span>}</div>
+          <div className="small muted">기간 (사이트 현지 시각){fromMemo && <span data-testid="form-memo" title="이 브라우저가 이 사이트에서 마지막으로 쓴 기간·설비·제품 모델·경계·추가 대상"> · 지난번 조건</span>}</div>
           <div className="row" style={{ gap: 4 }}>
             <input className={`select sm${!fromIso ? ' bad' : ''}`} style={{ width: 150 }} aria-label="조회 시작" value={from} placeholder="YYYY-MM-DD HH:MM:SS"
               onChange={(e) => setFrom(e.target.value)} />
@@ -411,7 +411,7 @@ export default function DbLoad() {
           ({pv.rows_time ? (pv.rows / pv.rows_time).toFixed(1) : '-'}배)
         </div>
       )}
-      {pv && pv.rows === 0 && <div className="small warn-txt">이 조건에 맞는 행이 없습니다 — 기간·설비·모델을 바꿔 보세요</div>}
+      {pv && pv.rows === 0 && <div className="small warn-txt">이 조건에 맞는 행이 없습니다 — 기간·설비·제품 모델을 바꿔 보세요</div>}
       {pv && site && pv.rows > site.warn_rows && (
         <div className="small warn-txt" data-testid="rows-warn">
           예상 {pv.rows.toLocaleString()}행 — 경고 한계 {site.warn_rows.toLocaleString()}행을 넘습니다. 설비를 나눠 로드하는 것을 권장합니다
@@ -446,7 +446,7 @@ export default function DbLoad() {
       )}
       {mc?.ok && mc.new_models.length > 0 && (
         <div className="small warn-txt" data-testid="merge-models">
-          '{mc.target?.name}' 에 없던 모델 {mc.new_models.length}종({mc.new_models.slice(0, 6).join(', ')}{mc.new_models.length > 6 ? ' …' : ''})이 들어옵니다 — 레버 암이 다를 수 있어 모델별로 보세요 (막지 않음)
+          '{mc.target?.name}' 에 없던 제품 모델 {mc.new_models.length}종({mc.new_models.slice(0, 6).join(', ')}{mc.new_models.length > 6 ? ' …' : ''})이 들어옵니다 — 레버 암이 다를 수 있어 제품 모델별로 보세요 (막지 않음)
         </div>
       )}
       {mc && !mc.ok && (

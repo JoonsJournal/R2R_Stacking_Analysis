@@ -1,4 +1,4 @@
-// RC8 묶음 A (U-8 · 회사 B2 · B15 · rc6 #23): one set looked at — the rolls chosen on ③ or ⑤ and the bar chosen in any
+// RC8 묶음 A (U-8 · 현장 B2 · B15 · rc6 #23): one set looked at — the rolls chosen on ③ or ⑤ and the bar chosen in any
 // view are what the menu opens on every screen; ⑤'s choice is ③'s (no [따로 두기]). File fixture (E2E: rolls R1 · R2).
 import { expect, type Page, test } from '@playwright/test';
 import { watch } from './util';
@@ -6,7 +6,7 @@ import { watch } from './util';
 const menu = (page: Page, label: string) => page.getByRole('navigation', { name: '분석 단계' }).getByRole('link', { name: label });
 const q = (page: Page, k: string) => new URL(page.url()).searchParams.get(k);
 
-test('회사 B2: ③ two rolls → ⑤ shows both → ⑤ one roll → ③ by the menu shows that one; ⑤ by the menu keeps it (rc6 #23)', async ({ page }) => {
+test('현장 B2: ③ two rolls → ⑤ shows both → ⑤ one roll → ③ by the menu shows that one; ⑤ by the menu keeps it (rc6 #23)', async ({ page }) => {
   test.setTimeout(120_000);
   const problems = watch(page);
   await page.goto('/roll/E2E?rolls=R1,R2&tab=fprun');
@@ -31,7 +31,7 @@ test('회사 B2: ③ two rolls → ⑤ shows both → ⑤ one roll → ③ by th
   expect(problems).toEqual([]);
 });
 
-test('회사 B15: a point chosen on ③ → ④ by the menu opens that bar and layer (not ④\'s last bar); ④ → ③ keeps the rolls', async ({ page }) => {
+test('현장 B15: a point chosen on ③ → ④ by the menu opens that bar and layer (not ④\'s last bar); ④ → ③ keeps the rolls', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/bar/E2E/1'); // (④ has a last bar of its own)
   await expect(page.getByTestId('bar-pos')).toBeVisible({ timeout: 30000 });

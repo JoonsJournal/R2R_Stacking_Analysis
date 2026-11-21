@@ -103,7 +103,7 @@ def collect(eq: str, product: str, rolls: list[dict], feats: list[dict], s: dict
             facts["md_only"] = facts.get("md_only", False) or t1["result"] == "MD 에만 작용"
             add("E5", f"{r['roll']}: 가로·세로 비 — {t1['result']}" + (f" ({t1['value']:+.2f})" if isinstance(t1.get("value"), float) else ""), link={"tab": "trend"})
     # E6 — per layer or per height: needs another layer thickness
-    add("E6", "층당 일정한가 높이당 일정한가: 판정 불가 — 층 두께가 다른 모델의 롤이 필요", "unknown", need="D3")
+    add("E6", "층당 일정한가 높이당 일정한가: 판정 불가 — 층 두께가 다른 제품 모델의 롤이 필요", "unknown", need="D3")
     # E7 — several rolls: the main growth common or per roll (level 2 needs 3 rolls)
     if n_ok >= 2:
         main_of = []

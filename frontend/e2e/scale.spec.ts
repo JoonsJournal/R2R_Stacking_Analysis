@@ -75,7 +75,7 @@ test('② at company scale: 155 rows drawn only in view, sort · search · group
   await page.mouse.click(mm.x + mm.width / 2, mm.y + 2);
   await expect(page.locator('[data-testid="tl-row"][data-equip="EQ001"]')).toBeVisible();
   // groups by model: M001 = EQ001 and EQ092; folded, its equipments leave the list
-  await page.getByLabel('모델별 묶기').click();
+  await page.getByLabel('제품 모델별 묶기').click();
   const head = page.getByTestId('tl-group').first();
   await expect(head).toContainText('M001 (2)');
   await head.click();

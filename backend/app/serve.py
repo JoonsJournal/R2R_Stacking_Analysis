@@ -102,7 +102,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     env = os.environ.get
     p = argparse.ArgumentParser(prog="python -m app.serve", description=f"{app_name()} — 화면 + API 실행")
     p.add_argument("--mode", choices=["split", "single"], default=env("R2R_MODE") or "split",
-                   help="split = 화면 포트 + API 포트 (기본, 회사 배정 8010/8011), single = 한 포트 (환경변수 R2R_MODE)")
+                   help="split = 화면 포트 + API 포트 (기본, 운영 서버 배정 8010/8011), single = 한 포트 (환경변수 R2R_MODE)")
     p.add_argument("--host", default=env("R2R_HOST") or "127.0.0.1",
                    help="화면 접속 허용 주소 (기본 127.0.0.1 = 이 PC만, 0.0.0.0 = 다른 PC 접속 허용; R2R_HOST)")
     p.add_argument("--web-port", type=int, default=ports.web_port(), help="split: 화면 포트 (기본 ports.json web = 8010; R2R_WEB_PORT)")

@@ -147,7 +147,7 @@ def build() -> bytes:
     buf = io.BytesIO()
     be = paths.BACKEND
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("README.txt", __doc__.split("\n", 1)[1].strip() + "\n\n측정값·설비/모델 이름·호스트·계정·비밀번호는 넣지 않습니다. 로그는 가린 뒤 넣습니다.\n")
+        z.writestr("README.txt", __doc__.split("\n", 1)[1].strip() + "\n\n측정값·설비/제품 모델 이름·호스트·계정·비밀번호는 넣지 않습니다. 로그는 가린 뒤 넣습니다.\n")
         z.writestr("version.json", json.dumps(_version(), ensure_ascii=False, indent=1))
         for name, p in (("loader.json", be / "barshape" / "loader.json"), ("thresholds.json", be / "barshape" / "thresholds.json"),
                         ("display.json", be / "app" / "display.json")):

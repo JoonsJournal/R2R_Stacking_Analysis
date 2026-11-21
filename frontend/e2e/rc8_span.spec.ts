@@ -1,4 +1,4 @@
-// RC8 묶음 B (U-7 · RC8_REVIEW 4.1 · 회사 C1 · B10): while a span is chosen the point lives inside it — a point outside a new
+// RC8 묶음 B (U-7 · RC8_REVIEW 4.1 · 현장 C1 · B10): while a span is chosen the point lives inside it — a point outside a new
 // span goes, one inside stays; a click inside moves the point and the span stays; a click outside chooses nothing; a right
 // click outside or Esc lets the span go in every window (the animation too). File fixture (E2E).
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
@@ -51,7 +51,7 @@ test('U-7: a point outside a new span goes, inside stays; a click inside moves i
   await expect.poll(() => pt(page)).toBe(inside);
 });
 
-test('U-7 · 회사 B10: Esc and a right click outside the span let it go in every window — the animation\'s too', async ({ page, context }) => {
+test('U-7 · 현장 B10: Esc and a right click outside the span let it go in every window — the animation\'s too', async ({ page, context }) => {
   test.setTimeout(120_000);
   const { aw, w, at, drag, click } = await windows(page, context);
   for (const how of ['esc', 'right'] as const) {

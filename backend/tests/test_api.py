@@ -93,7 +93,7 @@ def test_pooled(client, episode):
     assert time.perf_counter() - t < 0.1
 
 
-# ---- calculation reference (D2 §2.1): the company Datum only (layers 1…N per parity, N even 4…100) ----
+# ---- calculation reference (D2 §2.1): the standard Datum only (layers 1…N per parity, N even 4…100) ----
 
 INVARIANT_CORE = ("tilt_um_per_layer", "bow_um", "scale_profile_um", "twist_um_per_100")
 # The Datum is a constant per corner AND parity: it absorbs the odd / even difference the parity offset
@@ -204,7 +204,7 @@ def test_heatmap_uses_the_same_reference(client, acceptance):
 def test_view_settings_are_a_dataset_default_saved_only_on_request(client):
     from app.store import store
     ds = store.default()
-    # file datasets: the company Datum by default as well
+    # file datasets: the standard Datum by default as well
     assert client.get(f"/datasets/{ds}/view_settings").json() == {"ref": "datum", "n": None, "ma": 31}
     r = client.put(f"/datasets/{ds}/view_settings", json={"ref": "datum", "n": 40, "ma": 51})
     assert r.status_code == 200

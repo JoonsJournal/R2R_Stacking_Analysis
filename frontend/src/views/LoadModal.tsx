@@ -248,7 +248,7 @@ function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: string; s: L
         </div>
       )}
       {s.margin_check && (
-        <div className="small" data-testid="margin-check" title="회사 공식(Datum 기준 점별 L/W 마진율, 누적 최소 MARGIN, A/B/C 하한 GRADE)으로 다시 계산해 DB 값과 비교">
+        <div className="small" data-testid="margin-check" title="표준 공식(Datum 기준 점별 L/W 마진율, 누적 최소 MARGIN, A/B/C 하한 GRADE)으로 다시 계산해 DB 값과 비교">
           마진율 재현: 오차 중앙값 {s.margin_check.median_pp} %p · p95 {s.margin_check.p95_pp} %p
           {s.margin_check.grade_match != null ? ` · GRADE 일치율 ${(s.margin_check.grade_match * 100).toFixed(1)}% (${s.margin_check.n_grade.toLocaleString()}층, E 제외)` : ''}
           {s.margin_check.auto_bars ? ` · 적층 방향 자동 판정 bar ${s.margin_check.auto_bars}` : ''}
@@ -257,7 +257,7 @@ function Summary({ jobId, s, onRoll, onTimeline, toRoll }: { jobId: string; s: L
       <div className="small muted">{s.uploaded_at ? `올린 시각 ${s.uploaded_at.replace('T', ' ')} · ` : ''}소요 {dur(s.elapsed_s)}{s.split ? ` (다운로드 ${dur(s.split.download_s)} / 분석 ${dur(s.split.analysis_s)})` : ''} · 데이터셋 {s.datasets.map((d) => `${d.name} (bar ${d.n_bars})`).join(', ')}</div>
       <table className="tbl">
         <thead>
-          <tr><th>설비</th><th>모델</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>정상 층수</th><th>롤</th><th>사용 설계값</th></tr>
+          <tr><th>설비</th><th>제품 모델</th><th>bar</th><th>NG</th><th>층수 불일치</th><th>기간</th><th>활성 FP</th><th>정상 층수</th><th>롤</th><th>사용 설계값</th></tr>
         </thead>
         <tbody>
           {s.equip_products.map((r) => (
@@ -308,7 +308,7 @@ function Conflicts({ jobId, conflicts }: { jobId: string; conflicts: Conflict[] 
   const dirty = useMemo(() => conflicts.some((c) => choice[c.identity] !== c.chosen), [choice, conflicts]);
   return (
     <details className="fold" open>
-      <summary>충돌 ({conflicts.length}) — 같은 설비·모델·시각·bar 번호, 다른 내용. 기본: 행 수 많은 쪽</summary>
+      <summary>충돌 ({conflicts.length}) — 같은 설비·제품 모델·시각·bar 번호, 다른 내용. 기본: 행 수 많은 쪽</summary>
       {conflicts.map((c) => (
         <div key={c.identity} className="conflict">
           <div className="small"><b>{c.identity}</b></div>

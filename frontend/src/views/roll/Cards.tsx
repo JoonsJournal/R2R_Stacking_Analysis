@@ -235,7 +235,7 @@ function RollConclusion({ m, rolls, onLink }: { m: RollMatrix; rolls: string[]; 
 
 /** C9 롤 비교: each roll's mean of the matrix value ± 95 % CI (bars of the period, NG and unusable left out) and how
  *  the bar-to-bar variance splits into 롤 (between the roll means) and bar (within the rolls). One model on ③ —
- *  the 설비 · 모델 shares are in ② 설비 비교. */
+ *  the 설비 · 제품 모델 shares are in ② 설비 비교. */
 export function RollStats({ m }: { m: RollMatrix }) {
   if (m.kind === 'categorical') return null;
   const c = m.cells;
@@ -257,7 +257,7 @@ export function RollStats({ m }: { m: RollMatrix }) {
   return (
     <div className="panel" data-testid="roll-stats" data-share-roll={shareR.toFixed(3)}>
       <span className="panel-title">롤 비교 — {m.label} 롤 평균 ± 95 % CI</span>
-      <div className="small muted">변동 몫: 롤 {Math.round(shareR * 100)} % · bar {Math.round((1 - shareR) * 100)} % (bar {all.length}개, 롤 {per.length}개 · 설비·모델 몫은 ② 설비 비교)</div>
+      <div className="small muted">변동 몫: 롤 {Math.round(shareR * 100)} % · bar {Math.round((1 - shareR) * 100)} % (bar {all.length}개, 롤 {per.length}개 · 설비·제품 모델 몫은 ② 설비 비교)</div>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%', height: 'auto' }} role="img" aria-label="롤 평균과 신뢰구간"> {/* (narrows with its card at 1366) */}
         <text x={2} y={Y(hi) + 3} fontSize={8} fill="#8A93A0">{fmt(hi, 2)}</text><text x={2} y={Y(lo) + 3} fontSize={8} fill="#8A93A0">{fmt(lo, 2)}</text>
         <line x1={P} x2={W - P} y1={Y(g)} y2={Y(g)} stroke="var(--border)" strokeDasharray="3 2" />

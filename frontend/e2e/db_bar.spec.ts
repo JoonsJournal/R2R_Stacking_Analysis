@@ -63,7 +63,7 @@ test('④ draws the camera layout of DB bars and marks the off camera', async ({
     const six = (await (await request.get(`/api/equipments/SEQ6/bars?dataset=${ds}`)).json()).bars.find((b: { status: string }) => b.status === 'valid');
     await page.goto(`/bar/u/${encodeURIComponent(six.uid)}?dataset=${ds}&layer=60`);
     await expect(page.getByTestId('cam-badge')).toContainText('카메라 6대 · Y 적층 보정 1467 µm');
-    // every dataset opens with the company Datum (odd / even layers 1–20 averaged apart)
+    // every dataset opens with the standard Datum (odd / even layers 1–20 averaged apart)
     await expect(page.getByTestId('cards-ref')).toHaveText('Datum: 처음 20층 홀짝 각각 평균');
     await expect(page.getByTestId('datum-info')).toContainText('Datum 홀 10·짝 10');
     await expect(page.getByTestId('datum-deviation')).toContainText('설계 엇갈림 대비 편차(처음 20층)');

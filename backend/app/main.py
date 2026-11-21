@@ -348,7 +348,7 @@ def _margin_series(uid: str, layer_idx: np.ndarray, row) -> dict | None:
 
 
 MODE = Query("all", pattern="^(all|odd|even)$")
-# calculation reference (D2 §2.1): the company Datum only; the rc3 values median / mean / raw / early are
+# calculation reference (D2 §2.1): the standard Datum only; the rc3 values median / mean / raw / early are
 # accepted (saved URLs) and read as datum. N: layers 1…N, even, 4…100 (default 20; others are brought in)
 REF = Query("datum", pattern="^(median|mean|raw|early|datum)$")
 REF_N = Query(None, ge=1, le=100000, description="Datum: layers 1…N, odd and even averaged apart (default 20, even 4…100)")
@@ -665,7 +665,7 @@ def pooled(eq: str, metric: str = "scale_profile", k: int = Query(10, ge=2, le=6
     p = _product(eq, product)
     wins = agg.pooled(eq, p, metric, k)
     return m.Pooled(equip_id=eq, product=p, metric=metric, unit=pooling.POOLED_METRICS[metric][2], k=k,
-                    note="연속 k개 bar 의 층 프로파일 평균(같은 모델·epoch·롤, NG·층수 불일치 제외), HAC SE · 확정 |t|>3",
+                    note="연속 k개 bar 의 층 프로파일 평균(같은 제품 모델·epoch·롤, NG·층수 불일치 제외), HAC SE · 확정 |t|>3",
                     windows=[m.PooledWindow(**w) for w in wins])
 
 
@@ -1266,7 +1266,7 @@ def _job_ctx():
 def job_prepare(what: str, eq: str, rolls: str, product: str | None = None, exclude: str = ""):
     """The heavy step of the chosen rolls (roll by roll — the slow part of the roll trend, the diagnosis and ⑤) and then the
     answer itself, kept in the memos the GET endpoints read: the screen asks this, watches the stages, and reads the
-    answer at once afterwards. The same question again finds this job (a screen left and come back to — 회사 A2)."""
+    answer at once afterwards. The same question again finds this job (a screen left and come back to — 현장 A2)."""
     from . import compjobs
     from .rolltrend import heavy
     from .rolltrend.settings import digest
@@ -1333,7 +1333,7 @@ def job_rows_compare(pcts: str = "1,2,3"):
 
 @data.post("/jobs/more")
 def job_more(n: int = 100):
-    """[더 계산] as one job (회사 A2 · A3): the rolls left made once, then roll by roll; one at a time per dataset."""
+    """[더 계산] as one job (현장 A2 · A3): the rolls left made once, then roll by roll; one at a time per dataset."""
     from . import compjobs
     from .rolltrend import summary
     if not 1 <= n <= 2000:
@@ -1783,7 +1783,7 @@ def get_view_settings(ds_id: str):
     f = store.registry.path(ds_id) / "view_settings.json"
     if f.exists():  # rc3 files may hold another reference: read as the Datum (models.ViewSettings)
         return m.ViewSettings(**json.loads(f.read_text(encoding="utf-8")))
-    return m.ViewSettings()  # file and DB datasets: the company Datum
+    return m.ViewSettings()  # file and DB datasets: the standard Datum
 
 
 @app.put("/datasets/{ds_id}/view_settings", response_model=m.ViewSettings)
