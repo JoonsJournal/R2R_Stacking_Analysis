@@ -70,7 +70,7 @@
 .ns-explorer .ex-chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .ns-explorer .ex-chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 4px 0 9px; border-radius: 11px; background: var(--tint2); font-size: 12px; color: var(--ink2); }
 .ns-explorer .ex-chip button { display: flex; color: var(--ink3); }
-.ns-explorer .ex-menu { position: absolute; z-index: 30; top: 40px; left: 10px; right: 10px; background: var(--panel); border: 1px solid var(--line2); border-radius: 7px; box-shadow: var(--shadow); padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.ns-explorer .ex-menu { background: var(--panel); border: 1px solid var(--line2); border-radius: 7px; box-shadow: var(--shadow); padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .ns-explorer .ex-menu label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .ns-explorer .ex-menu .muted { font-size: 12px; }
 .ns-explorer .ex-rows { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 2px 0; outline: none; }

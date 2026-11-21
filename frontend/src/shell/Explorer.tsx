@@ -8,7 +8,7 @@ import { useAsync } from '../hooks';
 import { Icon, type IconName } from '../icons/Icon';
 import { store, stored } from '../lib/browserStore';
 import { barHref } from '../lib/format';
-import { choose, lookedAt, useSelection } from '../lib/link';
+import { choose, getSelection, lookedAt, useSelection } from '../lib/link';
 import { rollHref } from '../lib/pick';
 import { useUI } from '../store';
 import type { CmdCtx } from './cmdCore';
@@ -70,44 +70,44 @@ export function Explorer({ ctx }: { ctx: CmdCtx }) {
     const p = picked(next, tree ?? null, barsOf);
     if (p.bars.length === 1 && !p.groups.length) {
       const b = p.bars[0];
-      pushed.current = `b:${b.uid}`;
       choose({ uid: b.uid, roll: b.roll || undefined, eq: b.eq, product: b.product });
     } else if (p.groups.length === 1 && p.eqs.length === 1) {
       const g = p.groups[0];
-      pushed.current = `r:${g.eq}~${g.product}~${g.rolls.join(',')}`;
       choose({ eq: g.eq, product: g.product, rolls: g.rolls });
-    }
+    } else return;
+    const l = lookedAt(ds); // (what was just written: not followed back)
+    if (l) pushed.current = `r:${l.eq}~${l.product ?? ''}~${l.rolls.join(',')}|b:${l.uid ?? ''}`;
   };
   const look = useSelection();
   const cur = look.uid && (!look.ds || look.ds === ds) ? kBar(look.uid) : null;
   useEffect(() => { // another place chose: the rolls become the explorer's choice, the bar is opened to and framed
     const l = lookedAt(ds);
     if (!l || !tree) return;
-    const sig = l.uid ? `b:${l.uid}` : `r:${l.eq}~${l.product ?? ''}~${l.rolls.join(',')}`;
+    const sig = `r:${l.eq}~${l.product ?? ''}~${l.rolls.join(',')}|b:${l.uid ?? ''}`;
     if (sig === pushed.current) return;
     pushed.current = sig;
     const product = l.product ?? tree.equipments.find((e) => e.equip === l.eq)?.products[0]?.product;
     if (!product) return;
-    const want: string[] = [];
-    if (l.uid) {
-      const parts = l.uid.split('|');
-      const e = tree.equipments.find((x) => x.equip === parts[0]);
-      const p = e?.products.find((x) => x.product === parts[1]);
-      // the bar's roll: the one whose bars hold it — read the likely rolls (by time) when not read yet
-      const roll = l.rolls.length === 1 ? l.rolls[0] : (p?.rolls.find((r) => barsOf(kRoll(parts[0], parts[1], r.roll))?.some((b) => b.uid === l.uid))?.roll
-        ?? p?.rolls.find((r) => { const t = parts[2]?.replace(/T(\d\d)(\d\d)(\d\d)$/, 'T$1:$2:$3').replace(/^(\d{4})(\d\d)(\d\d)/, '$1-$2-$3'); return !!t && !!r.start && !!r.end && r.start <= t && t <= r.end; })?.roll);
-      if (e && p && roll) {
-        const rk = kRoll(e.equip, p.product, roll);
-        setOpen((o) => new Set([...o, dsKey, kEq(e.equip), kProd(e.equip, p.product), rk]));
-        if (!bars.has(rk)) loadBars(rk, e.equip, p.product, roll);
-        setFocus(kBar(l.uid));
-      }
-      return;
-    }
+    // the rolls and the bar are followed apart (B-8: a bar of another equipment left in the selection hid the rolls)
     if (l.rolls.length) {
-      want.push(...l.rolls.map((r) => kRoll(l.eq, product, r)));
       setOpen((o) => new Set([...o, dsKey, kEq(l.eq), kProd(l.eq, product)]));
-      setSel(want, 'follow');
+      setSel(l.rolls.map((r) => kRoll(l.eq, product, r)), 'follow');
+    } else if (sel.length && sel.every((k) => k.startsWith('r:'))) {
+      setSel([], 'follow'); // (the rolls were let go elsewhere — ③ without a choice — so are they here)
+    }
+    if (!l.uid) return;
+    const parts = l.uid.split('|');
+    if (parts[0] !== l.eq) return; // (a bar of another equipment: not what is looked at now)
+    const e = tree.equipments.find((x) => x.equip === parts[0]);
+    const p = e?.products.find((x) => x.product === parts[1]);
+    const t = parts[2]?.replace(/T(\d\d)(\d\d)(\d\d)$/, 'T$1:$2:$3').replace(/^(\d{4})(\d\d)(\d\d)/, '$1-$2-$3');
+    const roll = getSelection().roll ?? p?.rolls.find((r) => barsOf(kRoll(parts[0], parts[1], r.roll))?.some((b) => b.uid === l.uid))?.roll
+      ?? p?.rolls.find((r) => !!t && !!r.start && !!r.end && r.start <= t && t <= r.end)?.roll;
+    if (e && p && roll) {
+      const rk = kRoll(e.equip, p.product, roll);
+      setOpen((o) => new Set([...o, dsKey, kEq(e.equip), kProd(e.equip, p.product), rk]));
+      if (!bars.has(rk)) loadBars(rk, e.equip, p.product, roll);
+      setFocus(kBar(l.uid));
     }
   }, [look.at, tree]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -134,7 +134,10 @@ export function Explorer({ ctx }: { ctx: CmdCtx }) {
   // ── actions ──
   const toggle = (r: Row, want?: boolean) => {
     if (r.leaf) return;
-    if (r.level === 'd' && r.key !== dsKey) { ctx.go(`${ctx.path}?dataset=${encodeURIComponent(r.key.slice(2))}`); return; } // another dataset: switch to it
+    if (r.level === 'd' && r.key !== dsKey) { // another dataset: switch to it — on this screen's first page, like the old switcher (B-9: not this
+      const root = (ctx.path.match(/^\/(roll|bar|equipment|cause|data)/)?.[0]) ?? '/roll'; // screen's address — its equipment may not be there)
+      ctx.go(`${root}?dataset=${encodeURIComponent(r.key.slice(2))}`); return;
+    }
     const isOpen = open.has(r.key) || !!r.open;
     const next = want ?? !isOpen;
     if (next === isOpen) return;
@@ -144,6 +147,7 @@ export function Explorer({ ctx }: { ctx: CmdCtx }) {
   const selectable = (r: Row) => r.level !== 'd' && !r.loading && !r.error;
   const click = (r: Row, e: MouseEvent | KeyboardEvent) => {
     setFocus(r.key);
+    if (r.level === 'd' && r.key !== dsKey) { toggle(r); return; } // (B-7: another dataset's row opens that dataset)
     if (!selectable(r)) return;
     if (e.shiftKey && anchor) {
       const a = idxOf(anchor), b = idxOf(r.key);
