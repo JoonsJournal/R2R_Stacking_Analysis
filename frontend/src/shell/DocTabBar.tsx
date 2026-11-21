@@ -7,7 +7,7 @@ import { Icon, type IconName } from '../icons/Icon';
 import { stored } from '../lib/browserStore';
 import { useOffers } from './commandBus';
 import { cmdState, COMMANDS, type CmdCtx, runCmd } from './commands';
-import { DOM_OF, docTabs, screenOf, tabTitle, useDocTabs } from './docTabs';
+import { DOM_OF, docTabs, pinRollTab, screenOf, tabTitle, useDocTabs } from './docTabs';
 
 const LAYOUTS: [string, IconName, string][] = [['win.one', 'l1', '하나'], ['win.lr', 'llr', '좌우'], ['win.tb', 'ltb', '위아래'], ['win.g22', 'l22', '2 × 2'], ['win.l13', 'l13', '1 + 3']];
 
@@ -24,7 +24,7 @@ export function DocTabs({ ctx }: { ctx: CmdCtx }) {
     const t = s.tabs.find((x) => x.id === id);
     if (!t) return;
     docTabs.activate(id);
-    if (t.url !== url) navigate(t.url);
+    if (t.url !== pinRollTab(url, stored('roll.tab'))) navigate(t.url);
   };
   const close = (id: string) => { const next = docTabs.close(id); if (next) navigate(next); };
   const rollTab = stored('roll.tab');

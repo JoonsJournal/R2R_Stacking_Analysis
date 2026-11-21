@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeTab, moveTab, onAddress, screenOf, tabTitle } from './docTabs';
+import { closeTab, moveTab, onAddress, pinRollTab, screenOf, tabTitle } from './docTabs';
 
 const E = { tabs: [], active: null };
 describe('document tabs (V070_06 2.1)', () => {
@@ -35,6 +35,12 @@ describe('document tabs (V070_06 2.1)', () => {
     const one = onAddress(E, '/data');
     expect(closeTab(one, one.active!).go).toBeNull();
     expect(moveTab(s, s.tabs[2].id, 0).tabs.map((t) => t.url)).toEqual(['/cause', '/data', '/equipment']);
+  });
+  it('B-11: a roll address without tab= is written with the tab it shows', () => {
+    expect(pinRollTab('/roll/EQ1?dataset=d', 'datum')).toBe('/roll/EQ1?dataset=d&tab=datum');
+    expect(pinRollTab('/roll/EQ1', null)).toBe('/roll/EQ1?tab=fprun');
+    expect(pinRollTab('/roll/EQ1?tab=trend', 'datum')).toBe('/roll/EQ1?tab=trend');
+    expect(pinRollTab('/bar/EQ1/2', 'datum')).toBe('/bar/EQ1/2');
   });
   it('titles: 분석 이름 · 대상', () => {
     expect(tabTitle('/roll/EQ017?tab=datum')).toEqual({ name: 'Datum 추세', target: 'EQ017' });

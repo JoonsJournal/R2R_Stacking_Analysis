@@ -63,6 +63,17 @@ export function tabTitle(url: string, rollTab: string | null = null): { name: st
   }
 }
 
+/** B-11: ③ leaves `tab=` out for the FP run chart and then shows this browser's LAST tab — two document tabs with the same
+ *  address would show the same tab. A tab keeps the roll tab it showed when its address was written. */
+export function pinRollTab(url: string, last: string | null): string {
+  if (screenOf(url) !== 'roll' || !/^\/roll\/[^/?]+/.test(url)) return url;
+  const [path, q = ''] = url.split('?');
+  const sp = new URLSearchParams(q);
+  if (sp.get('tab')) return url;
+  sp.set('tab', last && ROLL_TABS[last] ? last : 'fprun');
+  return `${path}?${sp}`;
+}
+
 /** Where the address went: the active tab of that screen takes it, else the latest tab of that screen, else a new tab. */
 export function onAddress(s: State, url: string, fresh = false): State {
   const kind = screenOf(url);
@@ -100,7 +111,7 @@ export function moveTab(s: State, id: string, to: number): State {
 // ── the store (this browser) ──
 export const docTabs = {
   get: (): State => state,
-  address: (url: string, fresh = false) => { const s = onAddress(state, url, fresh); if (s !== state) write(s); },
+  address: (url: string, fresh = false) => { const s = onAddress(state, pinRollTab(url, stored('roll.tab')), fresh); if (s !== state) write(s); },
   activate: (id: string) => { if (state.tabs.some((t) => t.id === id)) write({ ...state, active: id }); },
   close: (id: string): string | null => { const r = closeTab(state, id); if (r.state !== state) write(r.state); return r.go; },
   move: (id: string, to: number) => write(moveTab(state, id, to)),
