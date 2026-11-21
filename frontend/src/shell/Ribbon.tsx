@@ -1,6 +1,7 @@
 // v0.7.0 G2 (docs/v070/V070_04): the ribbon — the tab row (10 tabs, analysis tabs with their unit's square, 모니터링
 // off with "준비 중") and the selected tab's groups of big (32 px icon, up to two lines) and small (16 px, one line,
 // stacked by three) buttons. A button that cannot run is dimmed and says why (title = the reason). Collapsible (∧).
+import { useTheme } from '../lib/theme';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons/Icon';
 import { store, stored } from '../lib/browserStore';
@@ -32,6 +33,7 @@ function Item({ it, ctx }: { it: RibbonItem; ctx: CmdCtx }) {
 }
 
 export function Ribbon({ ctx, tab, setTab }: { ctx: CmdCtx; tab: string; setTab: (t: string) => void }) {
+  useTheme(); // (밝게 · 어둡게 show which is on)
   useOffers(); // re-render when a screen offers / withdraws a command
   useUI((s) => s.parity); // (the 층 buttons show the program's one parity)
   useExplorerShown(); // (보기 › 탐색기 shows it)

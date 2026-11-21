@@ -15,6 +15,7 @@ import type { CmdCtx } from './cmdCore';
 import { setExplorerShown } from './explorerShown';
 import { detail } from './detailState';
 import { explorerRowMenu } from './menus';
+import { onExplorerGo } from './explorerGo';
 import { action, filterActive, type Filter, kBar, kEq, kProd, kRoll, NO_FILTER, picked, type Row, rows } from './explorerModel';
 
 const ROW_H = 26;
@@ -181,6 +182,21 @@ export function Explorer({ ctx }: { ctx: CmdCtx }) {
     else setSel([r.key]);
     setAnchor(r.key);
   };
+  // J3 (V070_10 1.1): the search box's Enter chooses a row as a click would (no analysis opened); Tab filters by its text
+  const wantBar = useRef<{ rk: string; uid: string } | null>(null);
+  useEffect(() => onExplorerGo((g) => {
+    if (g.kind === 'filter') { setF((x) => ({ ...x, text: g.text })); return; }
+    if (g.kind === 'eq') { setOpen((o) => new Set([...o, dsKey])); setSel([kEq(g.eq)]); setFocus(kEq(g.eq)); setAnchor(kEq(g.eq)); return; }
+    if (g.kind === 'prod') { setOpen((o) => new Set([...o, dsKey, kEq(g.eq)])); setSel([kProd(g.eq, g.product)]); setFocus(kProd(g.eq, g.product)); return; }
+    const rk = kRoll(g.eq, g.product, g.roll);
+    if (g.kind === 'roll') { setOpen((o) => new Set([...o, dsKey, kEq(g.eq), kProd(g.eq, g.product)])); setSel([rk]); setFocus(rk); setAnchor(rk); return; }
+    setOpen((o) => new Set([...o, dsKey, kEq(g.eq), kProd(g.eq, g.product), rk]));
+    if (Array.isArray(bars.get(rk))) { setSel([kBar(g.uid)]); setFocus(kBar(g.uid)); } else { wantBar.current = { rk, uid: g.uid }; if (!bars.has(rk)) loadBars(rk, g.eq, g.product, g.roll); }
+  }));
+  useEffect(() => { // a bar asked for before its roll's bars were read
+    const w = wantBar.current;
+    if (w && Array.isArray(bars.get(w.rk))) { wantBar.current = null; setSel([kBar(w.uid)]); setFocus(kBar(w.uid)); }
+  }, [bars]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = () => {
     if (act.off) return;
     if (act.kind === 'bar' && pk.bars[0]) ctx.go(barHref(pk.bars[0].uid));

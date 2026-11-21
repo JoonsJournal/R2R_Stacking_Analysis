@@ -9,13 +9,13 @@ import { docTabs } from './docTabs';
 import { detail } from './detailState';
 import { present } from './present';
 import { dbWindow } from './dbWindowState';
+import { setTheme, theme } from '../lib/theme';
 import { startPanel } from './startPanel';
 
 export { cmdState, runCmd } from './cmdCore';
 export type { Cmd, CmdCtx } from './cmdCore';
 
 const AFTER = '시연 뒤에 엽니다 (U-46)';
-const RC2 = '다음 시험판(rc2)에서 엽니다';
 const RC3 = '다음 시험판(rc3)에서 엽니다';
 
 const onRoll = /^\/roll\//;
@@ -132,8 +132,8 @@ const list: Cmd[] = [
   ...chartCmds(),
   { id: 'view.explorer', label: '탐색기', icon: 'sbl', dom: 'no', desc: '왼쪽의 탐색기 켜고 끄기', on: () => explorerShown(), run: () => setExplorerShown(!explorerShown()) },
   { id: 'view.detail', label: '상세 창', icon: 'sbr', dom: 'no', desc: '오른쪽의 상세 창 켜고 끄기 (두 번 클릭으로도 열림)', on: () => detail.get().open, run: () => detail.toggle() },
-  { id: 'view.light', label: '밝게', icon: 'sun', dom: 'no', desc: '밝은 화면', on: () => true, off: () => '지금 밝게입니다 (rc1 은 밝게만)' },
-  { id: 'view.dark', label: '어둡게', icon: 'moon', dom: 'no', desc: '어두운 화면', later: RC2 },
+  { id: 'view.light', label: '밝게', icon: 'sun', dom: 'no', desc: '밝은 화면 (제목 줄의 테마 단추와 같음)', on: () => theme() === 'light', run: () => setTheme('light') },
+  { id: 'view.dark', label: '어둡게', icon: 'moon', dom: 'no', desc: '어두운 화면 (제목 줄의 테마 단추와 같음)', on: () => theme() === 'dark', run: () => setTheme('dark') },
   { id: 'view.present', label: '발표 보기', icon: 'eye', dom: 'no', desc: '탐색기 · 상세 창을 접고 리본은 탭 줄만, 틀의 글자 1.15 배 — Esc 로 돌아옴. 화면 전체를 더 크게는 브라우저 확대(Ctrl +)', on: () => present.on(), run: () => present.toggle() },
   { id: 'view.start', label: '시작', icon: 'home', dom: 'no', desc: '네 분석의 큰 단추와 최근에 본 것', run: () => startPanel.open() },
   { id: 'help.changes', label: '바뀐 것', icon: 'book', dom: 'no', desc: '이번 버전에서 바뀐 것', run: (c) => c.panel('changes') },

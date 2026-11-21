@@ -8,8 +8,11 @@
 .ns-tbtn { height: 28px; padding: 0 10px; border-radius: 5px; border: 1px solid var(--bar-line); background: var(--bar-field); color: var(--bar-ink); cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
 .ns-tbtn:hover { border-color: var(--bar-ink2); }
 /* title bar (mockup .tb) */
-.ns-title .ns-find { width: 520px; max-width: 34vw; height: 28px; border-radius: 5px; background: var(--bar-field); border: 1px solid var(--bar-line); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--bar-ink2); font-size: 13px; cursor: not-allowed; }
-.ns-title .ns-find input { flex: 1 1 auto; min-width: 0; background: none; border: 0; color: var(--bar-ink2); font: inherit; font-size: 13px; cursor: not-allowed; }
+.ns-title .ns-findbox { position: relative; width: 520px; max-width: 34vw; }
+.ns-title .ns-find { width: 100%; height: 28px; border-radius: 5px; background: var(--bar-field); border: 1px solid var(--bar-line); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--bar-ink2); font-size: 13px; cursor: text; }
+.ns-title .ns-find:focus-within { border-color: var(--bar-ink2); }
+.ns-title .ns-find input { flex: 1 1 auto; min-width: 0; background: none; border: 0; color: var(--bar-ink); font: inherit; font-size: 13px; outline: none; }
+.ns-title .ns-find input::-webkit-search-cancel-button { filter: invert(.6); }
 .ns-title .ns-find input::placeholder { color: var(--bar-ink2); }
 .ns-title .ns-find kbd { font: inherit; font-size: 12px; border: 1px solid var(--bar-line); border-radius: 3px; padding: 0 5px; }
 .ns-title .ns-tbtn[aria-disabled] { color: var(--bar-ink2); cursor: default; }
@@ -254,3 +257,15 @@
 :root[data-fold-ro][data-fold-mx] .nshell [data-testid="mx-row"], :root[data-fold-ro][data-fold-mx] .nshell [data-testid="mx-divider"] { display: none; }
 :root[data-fold-ro] .nshell [aria-label="분석 패널"] > [role="tab"], :root[data-fold-ro] .nshell [data-testid="side-menu"] { display: none; }
 :root[data-fold-ro] .nshell .ns-scroll [aria-label="값 종류"]:not(.chart-window *), :root[data-fold-ro] .nshell .ns-scroll [aria-label="홀짝"]:not(.chart-window *) { display: none; }
+/* J3 search results (V070_10 1.1) */
+.ns-find-list { position: absolute; top: 34px; left: 0; right: 0; max-height: min(560px, calc(100vh - 60px)); overflow: auto; background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: 7px; box-shadow: var(--shadow); z-index: 80; padding: 6px 0; font-size: 13px; }
+.ns-find-list .fl-h { display: flex; align-items: center; gap: 6px; padding: 6px 12px 2px; font-size: 12px; font-weight: 600; color: var(--ink2); }
+.ns-find-list .fl-h .i3 { margin-left: auto; font-weight: 400; }
+.ns-find-list .fl-r { display: flex; align-items: baseline; gap: 10px; padding: 0 12px 0 32px; height: 28px; line-height: 28px; cursor: pointer; }
+.ns-find-list .fl-r.on { background: var(--tint2); }
+.ns-find-list .fl-r.off b { color: var(--dis); }
+.ns-find-list .fl-r b { flex: none; font-weight: 600; }
+.ns-find-list .fl-note, .ns-find-list .fl-none { padding: 4px 12px 4px 32px; color: var(--ink3); font-size: 12px; }
+.ns-find-list .fl-none { padding-left: 12px; }
+.ns-find-list .fl-more { margin: 0 0 2px 32px; border: 0; background: none; color: var(--d-ink, var(--ink2)); font: inherit; font-size: 12px; cursor: pointer; padding: 2px 0; }
+.ns-find-list .fl-foot { border-top: 1px solid var(--line); margin-top: 6px; padding: 6px 12px 0; font-size: 12px; }

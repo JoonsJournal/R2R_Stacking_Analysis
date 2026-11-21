@@ -12,7 +12,7 @@ test('title bar and the ten ribbon tabs in order; 모니터링 is off and says w
   await settled(page);
   await expect(page.locator('.ns-title')).toHaveCSS('height', '40px');
   await expect(page.getByTestId('dev-version')).toContainText('개발 버전');
-  await expect(page.locator('.ns-find input')).toBeDisabled();
+  await expect(page.locator('.ns-find input')).toBeEnabled(); // (J3: the search box works — v070_search)
   const names = await ribbon(page).getByRole('tab').allInnerTexts();
   expect(names.map((n) => n.replace('준비 중', '').trim())).toEqual(['파일', '홈', '설비 분석', '롤 분석', 'Bar 분석', '원인 분석', '모니터링', '도구', '보기', '도움말']);
   const mon = ribbon(page).getByRole('tab', { name: /모니터링/ });
