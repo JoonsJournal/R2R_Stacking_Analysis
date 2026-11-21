@@ -9,6 +9,8 @@
 //   double click          open (③ → ④ Bar 보기, ④ → the layer's detail)
 //   keys (pointer over the chart or the chart focused)  Esc · Home · ← → / ↑ ↓ · Space (no page scroll)
 // A zoom-key wheel or Space over a chart never reaches the browser (no whole-page zoom, no page scroll).
+import { detailOnDouble } from '../shell/detailState';
+import { shellMode } from './shellMode';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clampRange, panBy, type Range, wheelFactor, wheelPan, zoomAt } from './chartNav';
 import { countUse, interaction, type Tool, wheelZooms, zoomHeld, zoomKey } from './interaction';
@@ -172,6 +174,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       const c = s.current;
       if (c.valueZone?.(e.target, e.clientX, e.clientY)) return;
       count('click.double');
+      if (detailOnDouble()) return; // v0.7.0 U-43: the new frame's double click = the detail window; ④ is Enter (below)
       // (RC7 묶음 7 B9: the point its own clicks just chose — the double click's position could map a few columns off, so
       // ④ opened another layer than the one shown)
       c.onOpen?.(lastPoint != null && Date.now() - lastPointAt < 800 ? lastPoint : c.unitAt(e.clientX, e.clientY));
@@ -197,6 +200,8 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
         return;
       }
       if (e.key === 'Home') { e.preventDefault(); count('key.home'); c.setRange(null); return; }
+      // v0.7.0 U-43: Enter = Bar 분석 on the point chosen (the new frame; the old one had the double click for it)
+      if (e.key === 'Enter' && shellMode() === 'new' && c.onOpen && lastPoint != null) { e.preventDefault(); count('key.enter'); c.onOpen(lastPoint); return; }
       if (e.key === back || e.key === fwd) {
         const dir = e.key === fwd ? 1 : -1, big = zoomHeld(e);
         if (c.onNudge) { e.preventDefault(); count(big ? 'key.zoom+arrow' : 'key.arrow'); c.onNudge(dir, big); return; } // (⌘ + ← on a Mac would go back a page)

@@ -13,6 +13,7 @@ import { rollHref } from '../lib/pick';
 import { useUI } from '../store';
 import type { CmdCtx } from './cmdCore';
 import { setExplorerShown } from './explorerShown';
+import { detail } from './detailState';
 import { action, filterActive, type Filter, kBar, kEq, kProd, kRoll, NO_FILTER, picked, type Row, rows } from './explorerModel';
 
 const ROW_H = 26;
@@ -268,7 +269,7 @@ export function Explorer({ ctx }: { ctx: CmdCtx }) {
                   className={`tr${isSel ? ' sel' : ''}${isCur ? ' cur' : ''}${r.key === focus ? ' foc' : ''}${r.level === 'd' && r.key !== dsKey ? ' other' : ''}`}
                   data-dom={DOM[r.level]} data-key={r.key} data-level={r.level} title={r.title ?? r.label}
                   style={{ top: i * ROW_H, paddingLeft: 6 + r.depth * 16 }}
-                  onClick={(e) => click(r, e)} onDoubleClick={() => (r.level === 'b' ? enter(r) : toggle(r))}>
+                  onClick={(e) => click(r, e)} onDoubleClick={() => (r.level === 'b' || r.level === 'r' ? detail.open() : toggle(r))}>{/* (U-43: a roll · bar = the detail window, Enter = its analysis; V-17 ended with H1) */}
                   <span className="tw" onClick={(e) => { e.stopPropagation(); toggle(r); }}>{!r.leaf && <Icon name={isOpen ? 'cd' : 'cr'} size={12} />}</span>
                   {!r.loading && !r.error && <Icon name={ICON[r.level]} size={16} />}
                   <span className={`lab${r.level === 'd' ? '' : ' mono'}`}>{r.label}</span>

@@ -15,6 +15,7 @@ import { screenDomain } from './domain';
 import { type CmdCtx, ribbonTabFor } from './commands';
 import { Ribbon } from './Ribbon';
 import { DocTabs } from './DocTabBar';
+import { DetailPane } from './DetailPane';
 import { Explorer } from './Explorer';
 import { useExplorerShown } from './explorerShown';
 import { TitleBar } from './TitleBar';
@@ -78,6 +79,7 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
             <div className="main" data-zoom-guard={/^\/(roll|bar|roll-fp|fp-window)/.test(loc.pathname) ? 1 : undefined}>{children}</div>
           </div>
         </main>
+        <DetailPane ctx={ctx} />
       </div>
       <footer className="ns-status"><StatusLine /></footer>
       {panel && <HelpPanel which={panel} onClose={() => setPanel(null)} />}

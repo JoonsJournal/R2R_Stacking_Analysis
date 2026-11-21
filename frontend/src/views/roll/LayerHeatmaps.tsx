@@ -2,6 +2,7 @@
 // matrix), y = layer number (layer 1 at the bottom, stacking direction). Views for several rolls:
 // side by side (stacked panels, synchronised crosshair) | one at a time (◀ ▶, ←/→, play) |
 // difference of exactly two rolls (later − earlier). One colour range for all selected rolls.
+import { detailOnDouble } from '../../shell/detailState';
 import { ChartTools } from '../../components/ChartTools';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { AXIS_L, type BarAxis } from '../../lib/barAxis';
@@ -710,7 +711,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
           }}
           onPointerLeave={() => { if (axis) { setPointer(null); tipSet.current?.(null); return; } setHover(null); setLocal(null); }}
           onClick={axis ? undefined : (e) => { const h = at(e); if (h) onOpen(g, h); }} // (the 차이 view: as before)
-          onDoubleClick={axis ? undefined : () => setZoom(null)} />
+          onDoubleClick={axis ? undefined : () => { if (!detailOnDouble()) setZoom(null); }} />{/* (v0.7.0 new frame: the detail window — Home lets the zoom go) */}
         <canvas ref={ov} data-testid="lh-marks" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }} />
         {tip && local && <div className="mx-tip" style={{ left: Math.min(local.x + 12, W - 300), top: local.y + 12 }}>{tip}</div>}
         <HeatTip bind={(f) => { tipSet.current = f; }} W={W} />

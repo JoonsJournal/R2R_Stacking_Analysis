@@ -3,6 +3,7 @@
 // the outlier bars in colour. Rows follow the run chart's [카메라별 | 모드별]. The values are Datum-relative (each bar's own
 // first layers, per parity — the shapes laid on each other). A click on a line selects that bar (with the other windows), a
 // double click opens it in ④.
+import { detailOnDouble } from '../../shell/detailState';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type FpLayers } from '../../api';
 import { LoadState } from '../../components/LoadState';
@@ -93,7 +94,7 @@ function OverlayRow({ r, d, nL, W, outliers, selUid, hover, setHover, onBar }: {
       <canvas ref={cv} data-testid="overlay-canvas" style={{ border: '1px solid var(--border, #C8CDD3)', cursor: 'pointer' }}
         onMouseMove={(e) => setHover(nearest(e))} onMouseLeave={() => setHover(null)}
         onClick={(e) => { const b = nearest(e); if (b != null) onBar(d.bars[b].uid); }}
-        onDoubleClick={(e) => { const b = nearest(e); if (b != null) nav(barHref(d.bars[b].uid)); }} />
+        onDoubleClick={(e) => { const b = nearest(e); if (b != null && !detailOnDouble()) nav(barHref(d.bars[b].uid)); }} />
     </div>
   );
 }
