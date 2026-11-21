@@ -269,3 +269,7 @@
 .ns-find-list .fl-none { padding-left: 12px; }
 .ns-find-list .fl-more { margin: 0 0 2px 32px; border: 0; background: none; color: var(--d-ink, var(--ink2)); font: inherit; font-size: 12px; cursor: pointer; padding: 2px 0; }
 .ns-find-list .fl-foot { border-top: 1px solid var(--line); margin-top: 6px; padding: 6px 12px 0; font-size: 12px; }
+/* J2 (나머지, new frame): what the ribbon does is folded on ② (보기 · 품질 보고서) and ④ (층 홀짝); the components stay
+   mounted, so the ribbon's commands they offer still run. ① (the load itself) and ⑤ (ten tabs, two in the ribbon) stay. */
+:root[data-shell="new"] .nshell [data-testid="tl-view"] { display: none; }
+:root[data-shell="new"] .nshell .bar-tools [data-testid="parity-select"] { display: none; }

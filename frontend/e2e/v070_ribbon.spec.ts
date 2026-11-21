@@ -209,3 +209,24 @@ test('J2 ③: what the ribbon does is folded on screen; 조건 · 롤 매트릭�
   await expect(page.getByTestId('mx-row')).toBeVisible();
   await expect(page.getByTestId('fprun-value')).toBeVisible();
 });
+
+test('J2 (나머지): ② 의 보기 · 품질 보고서와 ④ 의 층 홀짝은 리본이 함 — 화면 안은 접힘; 옛 틀은 그대로', async ({ page }) => {
+  await page.goto('/equipment?shell=new');
+  await settled(page);
+  await expect(page.getByTestId('tl-view')).toBeHidden();
+  await btn(page, 'eq.compare').click();
+  await expect(page).toHaveURL(/view=compare/);
+  await page.goto('/bar?shell=new');
+  await settled(page);
+  await expect(page.getByTestId('parity-select')).toBeHidden();
+  await page.getByRole('navigation', { name: '리본 탭' }).getByRole('tab', { name: 'Bar 분석' }).click();
+  await btn(page, 'chart.parity.odd').click();
+  await expect(btn(page, 'chart.parity.odd')).toHaveClass(/\bon\b/);
+  await btn(page, 'chart.parity.all').click();
+  await page.goto('/equipment?shell=old');
+  await settled(page);
+  await expect(page.getByTestId('tl-view')).toBeVisible();
+  await page.goto('/bar?shell=old');
+  await settled(page);
+  await expect(page.getByTestId('parity-select')).toBeVisible();
+});
