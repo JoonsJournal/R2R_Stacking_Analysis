@@ -94,3 +94,15 @@ test('B-2: the frame mark is read once — Back after [옛 틀] stays on the old
   await expect(page.getByRole('navigation', { name: '분석 단계' })).toBeVisible();
   await expect(page.locator('.nshell')).toHaveCount(0);
 });
+
+test('R1-1: the new frame does not open "바뀐 것" by itself; 도움말 › 바뀐 것 opens it and Esc closes it', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); }); // (as a person's browser)
+  await page.goto('/equipment?shell=new');
+  await settled(page);
+  await expect(page.getByTestId('changelog')).toHaveCount(0);
+  await page.getByRole('navigation', { name: '리본 탭' }).getByRole('tab', { name: '도움말' }).click();
+  await page.locator('.ns-ribbon [data-cmd="help.changes"]').click();
+  await expect(page.getByTestId('ns-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('ns-panel')).toHaveCount(0);
+});

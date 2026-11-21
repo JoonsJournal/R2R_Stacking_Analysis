@@ -10,7 +10,6 @@ import { useScreenRoute } from '../lib/screenRoute';
 import { setNotice } from '../lib/viewState';
 import { DatasetSwitch } from '../components/DatasetSwitch';
 import { StatusBar } from '../components/StatusBar';
-import { ChangelogButton } from '../components/Changelog';
 import { WindowLayoutMenu } from '../components/WindowLayoutMenu';
 import { screenDomain } from './domain';
 import { type CmdCtx, ribbonTabFor } from './commands';
@@ -60,7 +59,6 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
           <div className="ns-screenbar">
             <div className="crumbs">{crumbs}</div>
             {right}
-            <ChangelogButton />
             <WindowLayoutMenu />
             <DatasetSwitch />
           </div>
