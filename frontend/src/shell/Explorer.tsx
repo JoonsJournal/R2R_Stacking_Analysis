@@ -14,6 +14,7 @@ import { useUI } from '../store';
 import type { CmdCtx } from './cmdCore';
 import { setExplorerShown } from './explorerShown';
 import { detail } from './detailState';
+import { explorerRowMenu } from './menus';
 import { action, filterActive, type Filter, kBar, kEq, kProd, kRoll, NO_FILTER, picked, type Row, rows } from './explorerModel';
 
 const ROW_H = 26;
@@ -194,6 +195,21 @@ export function Explorer({ ctx }: { ctx: CmdCtx }) {
     if (r.level === 'e' && r.eq) { ctx.go(`/roll/${encodeURIComponent(r.eq)}`); return; }
     toggle(r);
   };
+  // H2 (V070_08 2.2): the row's quick menu — a row not chosen is chosen first (as Windows' explorer)
+  const rowMenu = (r: Row, e: MouseEvent) => {
+    e.preventDefault();
+    if (r.loading || r.error) return;
+    if (selectable(r) && !sel.includes(r.key)) { setSel([r.key]); setAnchor(r.key); }
+    const n = selectable(r) && !sel.includes(r.key) ? 1 : sel.length;
+    const below = () => {
+      if (r.level === 'r') { toggle(r, true); const bs = barsOf(r.key); if (bs) setSel(bs.map((b) => kBar(b.uid))); return; }
+      const rows2 = all.filter((x) => x.level === 'r' && x.eq === r.eq && (r.level === 'e' || x.product === r.product));
+      if (!rows2.length) toggle(r, true);
+      setSel(rows2.map((x) => x.key));
+    };
+    explorerRowMenu(e, r, { n, summary: `${act.label.replace('선택한 ', '')} · ${pk.groups.reduce((a, g) => a + g.rolls.length, 0) ? `롤 ${pk.groups.reduce((a, g) => a + g.rolls.length, 0)}` : `bar ${pk.bars.length}`} 선택` }, ctx,
+      { selectBelow: below, clear: () => setSel([]) });
+  };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = Math.max(0, idxOf(focus));
     const r = all[i];
@@ -269,7 +285,7 @@ export function Explorer({ ctx }: { ctx: CmdCtx }) {
                   className={`tr${isSel ? ' sel' : ''}${isCur ? ' cur' : ''}${r.key === focus ? ' foc' : ''}${r.level === 'd' && r.key !== dsKey ? ' other' : ''}`}
                   data-dom={DOM[r.level]} data-key={r.key} data-level={r.level} title={r.title ?? r.label}
                   style={{ top: i * ROW_H, paddingLeft: 6 + r.depth * 16 }}
-                  onClick={(e) => click(r, e)} onDoubleClick={() => (r.level === 'b' || r.level === 'r' ? detail.open() : toggle(r))}>{/* (U-43: a roll · bar = the detail window, Enter = its analysis; V-17 ended with H1) */}
+                  onClick={(e) => click(r, e)} onContextMenu={(e) => rowMenu(r, e)} onDoubleClick={() => (r.level === 'b' || r.level === 'r' ? detail.open() : toggle(r))}>{/* (U-43: a roll · bar = the detail window, Enter = its analysis; V-17 ended with H1) */}
                   <span className="tw" onClick={(e) => { e.stopPropagation(); toggle(r); }}>{!r.leaf && <Icon name={isOpen ? 'cd' : 'cr'} size={12} />}</span>
                   {!r.loading && !r.error && <Icon name={ICON[r.level]} size={16} />}
                   <span className={`lab${r.level === 'd' ? '' : ' mono'}`}>{r.label}</span>

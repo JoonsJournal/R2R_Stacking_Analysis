@@ -45,6 +45,7 @@ import { choose, getSelection, lookedAt, subscribeSelection } from '../lib/link'
 import { useOfferMany } from '../shell/commandBus';
 import { useShellMode } from '../lib/shellMode';
 import { showPlace } from '../shell/flash';
+import { windowMenu } from '../shell/menus';
 import { openAnimation } from '../lib/animLink';
 
 const SHAPE_METRICS: [string, string][] = [
@@ -582,7 +583,11 @@ export default function RollView() {
                     <div key={k} className={`side-pane${newFrame ? ` ns-win${(activePane ?? stack[0]) === k ? ' on' : ''}` : ''}`} data-testid={`side-pane-${k}`} data-dom="ro"
                       onPointerDownCapture={newFrame ? () => setActivePane(k) : undefined}
                       style={newFrame && layout !== 'tb' ? { overflow: 'auto', minHeight: 0, minWidth: 0 } : { height: k === 'fprun' ? 520 : 380, resize: 'vertical', overflow: 'auto', borderBottom: '2px solid var(--border)', marginBottom: 6 }}>
-                      <div className="row small win-h" style={{ gap: 6, position: 'sticky', top: 0, zIndex: 5, background: 'var(--panel)' }}><b>{SIDE_TABS.find(([x]) => x === k)?.[1]}</b>
+                      <div className="row small win-h" style={{ gap: 6, position: 'sticky', top: 0, zIndex: 5, background: 'var(--panel)' }}
+                        onContextMenu={newFrame ? (e) => { e.preventDefault(); windowMenu(e, `${SIDE_TABS.find(([x]) => x === k)?.[1]} · ${eq}`, {
+                          close: () => setStack(stack.filter((x) => x !== k)), only: () => { setStack([]); store('roll.tab', k); setParam({ tab: k === 'fprun' ? null : k }); },
+                          float: k === 'fprun' ? () => setFprunPlace('float') : CHART_KINDS.includes(k as ChartKind) ? () => setChartPlace(k as ChartKind, 'float') : undefined,
+                          detach: k === 'fprun' ? () => setFprunPlace('detach') : CHART_KINDS.includes(k as ChartKind) ? () => setChartPlace(k as ChartKind, 'detach') : undefined }); } : undefined}><b>{SIDE_TABS.find(([x]) => x === k)?.[1]}</b>
                         {newFrame && <span className="win-chips" data-testid={`win-chips-${k}`}><span className="chip mono">{eq}</span>{product && <span className="chip mono">{product}</span>}<span className="chip">롤 {heatRolls.length}</span></span>}
                         {fromEv?.k === k && <span className="muted" data-testid="from-evidence">진단의 근거에서 옴 — <button type="button" className="btn sm" data-testid="from-evidence-back" onClick={() => { setStack(fromEv.stack); setFromEv(null); }}>돌아가기</button></span>}
                         <button type="button" className="btn sm" aria-label="이 칸 빼기" data-testid={`side-close-${k}`} onClick={() => setStack(stack.filter((x) => x !== k))}>✕</button></div>

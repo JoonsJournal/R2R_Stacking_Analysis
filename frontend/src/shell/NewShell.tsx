@@ -16,6 +16,7 @@ import { type CmdCtx, ribbonTabFor } from './commands';
 import { Ribbon } from './Ribbon';
 import { DocTabs } from './DocTabBar';
 import { DetailPane } from './DetailPane';
+import { browserMenuWanted, frameMenu } from './menus';
 import { Explorer } from './Explorer';
 import { useExplorerShown } from './explorerShown';
 import { TitleBar } from './TitleBar';
@@ -62,7 +63,12 @@ export function NewShell({ crumbs, right, children }: { crumbs?: ReactNode; righ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [loc.pathname, loc.search, ds]);
   return (
-    <div className="app nshell" data-shell="new" data-dom={screenDomain(loc.pathname)}>
+    <div className="app nshell" data-shell="new" data-dom={screenDomain(loc.pathname)}
+      onContextMenu={(e) => { // H2: our menu everywhere in the new frame (a place with its own menu has opened it already)
+        if (e.defaultPrevented || browserMenuWanted(e.target)) return;
+        e.preventDefault();
+        frameMenu(e, ({ eq: '설비 분석', ro: '롤 분석', ba: 'Bar 분석', ca: '원인 분석', no: '화면' } as Record<string, string>)[screenDomain(loc.pathname)]);
+      }}>
       <TitleBar onHelp={() => setPanel('help')} onSettings={() => setPanel('settings')} />
       <Ribbon ctx={ctx} tab={tab} setTab={setTab} />
       <div className="ns-body">

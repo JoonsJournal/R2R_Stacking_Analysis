@@ -7,6 +7,7 @@ import { Icon, type IconName } from '../icons/Icon';
 import { stored } from '../lib/browserStore';
 import { useOffers } from './commandBus';
 import { cmdState, COMMANDS, type CmdCtx, runCmd } from './commands';
+import { docTabMenu } from './menus';
 import { DOM_OF, docTabs, pinRollTab, screenOf, tabTitle, useDocTabs } from './docTabs';
 
 const LAYOUTS: [string, IconName, string][] = [['win.one', 'l1', '하나'], ['win.lr', 'llr', '좌우'], ['win.tb', 'ltb', '위아래'], ['win.g22', 'l22', '2 × 2'], ['win.l13', 'l13', '1 + 3']];
@@ -39,7 +40,7 @@ export function DocTabs({ ctx }: { ctx: CmdCtx }) {
           return (
             <div key={t.id} role="tab" aria-selected={on} tabIndex={0} className={`dt${on ? ' on' : ''}`} data-dom={DOM_OF[screenOf(t.url) ?? 'data']} data-tab={t.id}
               title={`${name} · ${target}`} draggable onDragStart={() => { drag.current = t.id; }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, i)}
-              onClick={() => go(t.id)} onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); close(t.id); } }}
+              onClick={() => go(t.id)} onContextMenu={(e) => { e.preventDefault(); docTabMenu(e, { id: t.id, title: `${name} · ${target}` }, s.tabs, navigate); }} onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); close(t.id); } }}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(t.id); } }}>
               <i className="sq" /><span className="tl">{name} · {target}</span>
               {s.tabs.length > 1 && <button type="button" className="x" aria-label={`${name} · ${target} 닫기`} data-testid="doc-tab-close" onClick={(e) => { e.stopPropagation(); close(t.id); }}><Icon name="x" size={12} /></button>}
