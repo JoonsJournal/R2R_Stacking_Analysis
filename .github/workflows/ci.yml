@@ -2,14 +2,19 @@ name: ci
 
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main]   # (U-58: feat/** is not run on every push — once per bundle that passed its gate, by hand)
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "릴리스 실행(Windows pytest · Windows 묶음 스모크 · 묶음 둘)까지 — 처음 값은 평소 것(ubuntu · DB 둘)만"
+        type: boolean
+        default: false
 
 # Two kinds of run (Actions minutes: Windows ×2):
 #   평소 (a branch push / PR): ubuntu pytest + DB pytest on SQL Server 2019 (부산) and 2022 — nothing else.
-#   릴리스 (a v* tag push, or "Run workflow" = workflow_dispatch): the same + Windows pytest + Windows
+#   릴리스 (a v* tag push, or "Run workflow" with release = true): the same + Windows pytest + Windows
 #     offline-bundle smoke + both release bundles built and checked (make_bundle --check, kept as artifacts);
 #     release-gate passes only when ubuntu pytest, DB 2019, DB 2022, Windows pytest and the offline smoke did.
 # A newer push to the same ref cancels the older run.
@@ -26,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:   # Windows only in a release run
-        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release)) && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     env:
       PYTHONWARNDEFAULTENCODING: "1"   # text I/O without an encoding fails (EncodingWarning → error)
@@ -85,7 +90,7 @@ jobs:
 
   release-gate:
     name: release gate (ubuntu pytest, DB 2019 + 2022, Windows pytest, Windows offline smoke)
-    if: always() && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')   # judged in release runs only
+    if: always() && (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release))   # judged in release runs only
     needs: [pytest, pytest-db, windows-offline, bundles]
     runs-on: ubuntu-latest
     steps:
@@ -113,7 +118,7 @@ jobs:
 
   bundles:
     name: release bundles (normal + offline, --check)
-    if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
+    if: (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release))
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('manual-{0}', github.run_number) }}
@@ -142,7 +147,7 @@ jobs:
 
   windows-offline:
     name: offline bundle + run.bat smoke (windows)
-    if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')   # release runs only
+    if: (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release))   # release runs only
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
