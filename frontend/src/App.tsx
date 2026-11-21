@@ -1,7 +1,7 @@
 import { MainLink } from './components/MainLink';
 import { ContextMenuHost } from './components/ContextMenu';
 import { type ReactNode, lazy, Suspense, useEffect, useRef } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, setApiDataset, useDatasetId } from './api';
 import { LoadState } from './components/LoadState';
 import { Toasts } from './components/Notice';
@@ -37,7 +37,8 @@ function FirstEquipment({ to }: { to: 'roll' | 'bar' }) {
  *  first-visit default. The server keeps no "active" dataset, so another viewer's choice never
  *  changes this screen. The choice is written back to the URL (reload / copied link = same view). */
 function DatasetGate({ children }: { children: ReactNode }) {
-  const [sp, setSp] = useSearchParams();
+  const [sp] = useSearchParams();
+  const navigate = useNavigate();
   const loc = useLocation();
   const version = useUI((s) => s.dsVersion);
   const set = useUI((s) => s.set);
@@ -69,9 +70,13 @@ function DatasetGate({ children }: { children: ReactNode }) {
     set({ dataset: chosen });
     store('dataset', chosen);
     if (chosen && want !== chosen) {
-      const next = new URLSearchParams(sp);
-      next.set('dataset', chosen);
-      setSp(next, { replace: true });
+      // v0.7.0 B-1: from the address as it is now — a child's <Navigate> (e.g. an unknown path → / → /equipment) may have
+      // moved on since this render, and writing the render's own address back would undo that move (left on a blank /)
+      const now = new URLSearchParams(window.location.search);
+      if (now.get('dataset') !== chosen) {
+        now.set('dataset', chosen);
+        navigate({ pathname: window.location.pathname, search: `?${now}`, hash: window.location.hash }, { replace: true, state: window.history.state?.usr });
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, loading, chosen, want, loc.pathname]);

@@ -71,3 +71,25 @@ test('G1: the new frame takes the v0.7.0 colour names and the shipped fonts; the
   expect(o).toMatchObject({ shell: 'old', theme: null, ink: '', text: '#1C1F24' });
   expect(o.font).toMatch(/^"Noto Sans KR"/);
 });
+
+test('B-1: an unknown address ends on ② (rc8 stopped on a blank / — the dataset mark was written over the move)', async ({ page }) => {
+  for (const mark of ['new', 'old']) {
+    await page.goto(`/no/such/page?shell=${mark}`);
+    await settled(page);
+    await expect(page).toHaveURL(/\/equipment\?.*dataset=/);
+  }
+});
+
+test('B-2: the frame mark is read once — Back after [옛 틀] stays on the old frame', async ({ page }) => {
+  await page.goto('/equipment?shell=new');
+  await settled(page);
+  expect(new URL(page.url()).searchParams.get('shell')).toBeNull(); // taken off the address at once
+  await page.goto('/roll/E2E');
+  await settled(page);
+  await page.getByTestId('shell-to-old').click();
+  await page.goBack();
+  await settled(page);
+  await expect(page).toHaveURL(/\/equipment/);
+  await expect(page.getByRole('navigation', { name: '분석 단계' })).toBeVisible();
+  await expect(page.locator('.nshell')).toHaveCount(0);
+});

@@ -42,6 +42,9 @@ export function shellMode(): ShellMode {
   if (inAddress) store(KEY, inAddress);
   current = resolveShellMode(search, stored(KEY), defaultShellMode());
   markRoot(current);
+  // the mark is read once: taken off the address (this history entry) so Back / a reload follow the remembered choice
+  // and never an old mark (v0.7.0 G01-8)
+  if (inAddress) dropMark();
   return current;
 }
 
@@ -50,16 +53,28 @@ export function setShellMode(mode: ShellMode): void {
   store(KEY, mode);
   current = mode;
   markRoot(mode);
-  // drop a stale mark from the address so a reload keeps this choice
+  dropMark();
+  listeners.forEach((l) => l());
+}
+
+function dropMark(): void {
   try {
     const u = new URL(window.location.href);
     if (u.searchParams.has(KEY)) {
       u.searchParams.delete(KEY);
-      window.history.replaceState(window.history.state, '', u.pathname + (u.search ? u.search : '') + u.hash);
+      window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
     }
   } catch { /* no window (tests) */ }
-  listeners.forEach((l) => l());
 }
+
+// a page brought back from the back-forward cache keeps the frame it had then: take this browser's choice again
+try {
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted || !current) return;
+    const now = parse(stored(KEY)) ?? current;
+    if (now !== current) { current = now; markRoot(now); listeners.forEach((l) => l()); }
+  });
+} catch { /* no window (tests) */ }
 
 export function useShellMode(): ShellMode {
   return useSyncExternalStore(
