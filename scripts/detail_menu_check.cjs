@@ -144,9 +144,19 @@ const BASE = process.argv[2];
     const rowsText = await a.locator('[data-testid=detail-body] .core-detail-rows').textContent();
     const [code, when] = r0.roll.split('@');
     check('D-22 · S4-15: the target tab — the roll\'s summary (its code and its time on two lines · bars · grade)', rowsText.includes(`롤${code}`) && rowsText.includes(when.replace('T', ' ')) && rowsText.includes(String(r0.n_bars)), rowsText);
-    // S4-15: a value is cut only at its marks — no piece breaks inside (each piece one line)
-    const broken = await a.evaluate(() => [...document.querySelectorAll('[data-testid=detail] .core-piece')].filter((x) => x.getClientRects().length > 1 || x.getBoundingClientRect().height > 30).length);
-    check('S4-15: no value breaks inside a piece', broken === 0, broken);
+    // S4-15: a value is cut only at its marks — a bar's uid (no mark in it, wider than the column) stays one line, ends
+    // in "…", and the tooltip holds all of it
+    await a.click('[data-cmd="explorer.unpick"]'); await a.waitForTimeout(100); // (a click inside a chosen roll only moves the current — #28)
+    await row(a, 4, 0).locator('.core-fold').click(); await a.waitForTimeout(600);
+    await row(a, 5, 0).click(); await a.waitForTimeout(250);
+    const uid = await a.evaluate(() => {
+      const dd = [...document.querySelectorAll('[data-testid=detail] .core-detail-rows dd')].find((x) => (x.textContent ?? '').includes('|Bar'));
+      const ps = dd ? [...dd.querySelectorAll('.core-piece')] : [];
+      return dd ? { lines: Math.round(dd.getBoundingClientRect().height / 20), cut: ps.some((x) => x.scrollWidth > x.clientWidth + 1), tip: dd.getAttribute('data-tip') } : null;
+    });
+    check('S4-15: a long value without marks stays one line, cut with "…", the whole in the tooltip', !!uid && uid.lines === 1 && uid.cut && (uid.tip ?? '').includes('|Bar'), uid);
+    await row(a, 4, 0).locator('.core-fold').click(); await a.waitForTimeout(200);
+    await row(a, 4, 0).click(); await a.waitForTimeout(200);
     const path = await a.locator('.core-detail-path').textContent();
     check('D-10: the path — equipment › model › roll', path === `${e0.equip} › ${p0.product} › ${r0.roll.split('@')[0]}`, path);
     await a.locator('.core-detail-path button', { hasText: p0.product }).click(); await a.waitForTimeout(200);
