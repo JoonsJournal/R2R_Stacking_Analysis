@@ -12,6 +12,8 @@ export type Host = { frame: boolean; boards: unknown[]; at: unknown; side: unkno
 
 export type Workspace = {
   app: Record<string, unknown>;
+  /** The app's options, one key each (`app.opt.<name>`). */
+  appOpt: Record<string, unknown>;
   root: string | null;
   roots: Record<string, Record<string, unknown>>;
   sets: Record<string, TargetSet>;
@@ -26,14 +28,14 @@ const slot = <T,>(o: Record<string, T>, k: string, make: () => T): T => (o[k] ??
 
 /** Build the workspace from the live entries (tombstones are skipped). */
 export function view(m: Model): Workspace {
-  const w: Workspace = { app: {}, root: null, roots: {}, sets: {}, back: {}, groups: {}, windows: {}, kinds: {}, hosts: {} };
+  const w: Workspace = { app: {}, appOpt: {}, root: null, roots: {}, sets: {}, back: {}, groups: {}, windows: {}, kinds: {}, hosts: {} };
   const winParts: Record<string, Partial<Win>> = {};
   for (const [key, e] of m) {
     if (e.gone) continue;
     const v = e.value;
     const p = key.split('.').map(unpart);
     switch (p[0]) {
-      case 'app': w.app[p[1]] = v; break;
+      case 'app': if (p[1] === 'opt' && p.length === 3) w.appOpt[p[2]] = v; else w.app[p[1]] = v; break;
       case 'root': w.root = v as string; break;
       case 'roots': slot<Record<string, unknown>>(w.roots, p[1], () => ({}))[p[2]] = v; break;
       case 'set': w.sets[p[1]] = v as TargetSet; break;

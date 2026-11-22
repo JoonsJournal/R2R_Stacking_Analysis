@@ -21,6 +21,8 @@ const P = part;
 /** The key families (ARCH_01 6.1 · 6.3). Every id and option name goes through `part`. */
 export const K = {
   app: (field: string) => `app.${P(field)}`,
+  /** One key per option of the app (UI_05 Q3 · review S3-5): the process side's options that span kinds. */
+  appOpt: (name: string) => `app.opt.${P(name)}`,
   root: () => 'root',
   rootOpt: (root: string, opt: string) => `roots.${P(root)}.${P(opt)}`,
   set: (id: string) => `set.${P(id)}`,

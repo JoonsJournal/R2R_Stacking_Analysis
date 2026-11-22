@@ -216,3 +216,21 @@ describe('the bridge to core/targets — sets, steps back and targets under thei
     expect(targetChanges(before, { sets: {}, groups: {} })).toEqual([{ key: 'group.g.target', gone: true }, { key: 'back.g', gone: true }]);
   });
 });
+
+describe('small things from K3 (review S3-5 §3 · UI_05 Q3)', () => {
+  it('shapesOf takes every regex character of the app name as itself', async () => {
+    const { shapesOf } = await import('../platform');
+    const raw = memoryRaw();
+    raw.setItem('anda.a.b+c.ws2.x', '{}');   // the app 'a.b+c'
+    raw.setItem('anda.aXb+c.ws3.x', '{}');   // '.' must not match any character
+    raw.setItem('anda.a.bbc.ws4.x', '{}');   // '+' must not mean "one or more"
+    expect(shapesOf('a.b+c', raw)).toEqual([2]);
+  });
+  it('an app option is one key each and comes out under appOpt', () => {
+    const m = new Map([[K.appOpt('chart.mark'), { at: 1, by: 'w', value: true }], [K.app('newFrameGroup'), { at: 1, by: 'w', value: 'own' }]]);
+    expect(K.appOpt('chart.mark')).toBe('app.opt.chart%2Emark');
+    const w = view(m);
+    expect(w.appOpt).toEqual({ 'chart.mark': true });
+    expect(w.app).toEqual({ newFrameGroup: 'own' });
+  });
+});
