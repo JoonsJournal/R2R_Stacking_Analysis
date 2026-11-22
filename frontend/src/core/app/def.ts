@@ -28,9 +28,17 @@ export type AppDef = {
   tree: AppTree;
   roots(): Promise<Root[]>;
   /** The explorer's rows for the root in use (the other roots below — `go` switches). */
-  explorer(o: { root: string; rootName: string; roots: Root[]; filter: string; go: (root: string) => void }): TreeSource;
+  explorer(o: { root: string; rootName: string; roots: Root[]; filter: string; filters: Record<string, string>; sort: string; go: (root: string) => void }): TreeSource;
   /** Term key of the explorer tree's name for assistive tech (UI_07 E-86). */
   explorerLabel?: string;
   /** The process's own ribbon groups on the home tab (after the frame's windows group). */
   ribbon?: Group[];
+  /** The explorer's kinds of filter (one choice each, '' = none) and sort keys (the first = the usual one) — their
+   *  meaning is the process's, the panel · chips · memory are the frame's (UI_07 E-27 ~ E-33). Texts are term keys. */
+  filters?: { id: string; term: string; options: { id: string; term: string }[] }[];
+  sorts?: { id: string; term: string; chip?: string }[];
+  /** The explorer's foot: what the set holds, in the process's words (UI_07 E-78). */
+  summary?(members: TargetRef[]): { left: string; right?: string };
+  /** No root at all (nothing received yet): the words and the ways (UI_07 E-18). */
+  emptyRoots?: { term: string; actions: { term: string; run: () => void }[] };
 };

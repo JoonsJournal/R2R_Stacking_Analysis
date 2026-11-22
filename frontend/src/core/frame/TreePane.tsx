@@ -4,7 +4,7 @@
 // scrolls into view). The part knows no word of the process: the source describes every row.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Mods } from '../targets/act';
-import { keyOf, sameRef, type TargetRef } from '../targets/types';
+import { keyOf, type TargetRef } from '../targets/types';
 import { t } from '../terms';
 import { Icon } from './Icon';
 import { tip } from './tipProps';
@@ -15,7 +15,9 @@ export const ROW_H = 28;
  *  and a colour name — UI_07 ② 다 · 라), whether it can be chosen, and its icon. */
 export type RowInfo = { label: string; full?: string; count?: string; mark?: { text: string; color?: string } | null; pick: boolean; icon?: string; dim?: boolean;
   /** A row that is not chosen but goes somewhere (another root — UI_07 Q8). */
-  go?: () => void };
+  go?: () => void;
+  /** A colour name for the icon (an analysis unit — UI_07 E-3); none = the text's. */
+  iconColor?: string };
 export type Load = { state: 'ready' } | { state: 'loading' } | { state: 'failed'; why: string };
 
 export type TreeSource = {
@@ -30,6 +32,8 @@ export type TreeSource = {
   /** The ancestors, root first (undefined: not known yet). */
   path(ref: TargetRef): TargetRef[] | undefined;
   leaf(ref: TargetRef): boolean;
+  /** Rows opened for the view only while filtering — the path to what matches (UI_07 E-26); never kept. */
+  autoOpen?(): string[];
 };
 
 type Line =
@@ -54,6 +58,11 @@ function flatten(src: TreeSource, open: Set<string>): Line[] {
   return out;
 }
 
+/** The first root is open and shows nothing below it (a filter left nothing). */
+function emptyUnder(lines: Line[]): boolean {
+  return lines[0]?.k === 'node' && lines[0].open && (lines.length < 2 || lines[1].k !== 'node' || lines[1].depth === 0);
+}
+
 export type TreePaneProps = {
   source: TreeSource;
   /** Open nodes (keys) — kept by the frame per root (UI_07 ③ Q3). */
@@ -62,18 +71,23 @@ export type TreePaneProps = {
   members: TargetRef[];
   cur: TargetRef | null;
   pick: (ref: TargetRef, mods: Mods) => void;
+  /** The set becomes these (Ctrl + A — UI_07 E-50). */
+  pickAll?: (refs: TargetRef[]) => void;
   onEnter?: () => void;
   onEscape?: () => void;
   onDouble?: (ref: TargetRef) => void;
   /** The tree's name for assistive tech (the app's words — UI_07 E-86). */
   label?: string;
+  /** Under an open root with nothing to show (a filter left nothing): the words and the way out (UI_07 E-34). */
+  none?: { text: string; action: { text: string; run: () => void } };
 };
 
 export function TreePane(p: TreePaneProps) {
   const { source } = p;
   const [, redraw] = useState(0);
   useEffect(() => source.subscribe(() => redraw((n) => n + 1)), [source]);
-  const open = useMemo(() => new Set(p.open), [p.open]);
+  const auto = source.autoOpen?.() ?? [];
+  const open = useMemo(() => new Set([...p.open, ...auto]), [p.open, auto.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const lines = flatten(source, open); // (the source's version changes the lines — recomputed every draw, cheap)
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, h: 600 });
@@ -142,9 +156,9 @@ export function TreePane(p: TreePaneProps) {
       case 'Escape': p.onEscape?.(); break;
       case 'a': case 'A': {
         if (!(e.ctrlKey || e.metaKey) || !at.info.pick) return;
-        e.preventDefault(); // all of the same level under the same parent (UI_02 2.3)
-        const sibs = nodes.filter((n) => n.depth === at.depth && n.info.pick && sameRef(source.path(n.ref)?.slice(-1)[0] ?? null, source.path(at.ref)?.slice(-1)[0] ?? null));
-        if (sibs.length) { p.pick(sibs[0].ref, {}); p.pick(sibs[sibs.length - 1].ref, { shift: true, anchor: sibs[0].ref }); anchor.current = sibs[0].ref; }
+        e.preventDefault(); // everything shown at the focused level, under any parent (UI_07 E-50 · UI_02 B-23 "같은 단계를 모두")
+        const same = nodes.filter((n) => n.depth === at.depth && n.info.pick).map((n) => n.ref);
+        if (same.length) { p.pickAll?.(same); anchor.current = same[0]; }
         break;
       }
       default: break;
@@ -166,6 +180,11 @@ export function TreePane(p: TreePaneProps) {
     <div ref={box} className="core-tree-box" role="tree" aria-label={p.label ?? t('core.explorer')} aria-multiselectable="true" tabIndex={0}
       onScroll={(e) => setView({ top: e.currentTarget.scrollTop, h: e.currentTarget.clientHeight })} onKeyDown={keys}
       aria-activedescendant={focusKey ? `tree-${focusKey}` : undefined} data-testid="tree" data-rows={lines.length}>
+      {p.none && emptyUnder(lines) && (
+        <div className="core-row-none t-body" data-testid="tree-none" style={{ top: ROW_H }}>
+          <span>{p.none.text}</span><button type="button" className="core-link t-body" onClick={p.none.action.run}>{p.none.action.text}</button>
+        </div>
+      )}
       <div style={{ height: lines.length * ROW_H, position: 'relative' }}>
         {lines.slice(first, last).map((l, j) => {
           const top = (first + j) * ROW_H;
@@ -188,7 +207,7 @@ export function TreePane(p: TreePaneProps) {
               <span className="core-fold" onClick={(e) => { e.stopPropagation(); if (!l.leaf) toggle(l.key); }}>
                 {l.leaf ? null : <Icon name={l.open ? 'cd' : 'cr'} size={16} />}
               </span>
-              {i.icon && <Icon name={i.icon} size={16} />}
+              {i.icon && <span className="core-row-icon" style={i.iconColor ? { color: `var(--${i.iconColor})` } : undefined}><Icon name={i.icon} size={16} /></span>}
               <span className={`${picked || cur ? 't-value' : 't-body'} core-row-label`}>{i.label}</span>
               {i.mark && <span className="t-mark core-row-mark" style={i.mark.color ? { color: `var(--${i.mark.color})` } : undefined}>{i.mark.text}</span>}
               {i.count && <span className="t-tick core-row-count">{i.count}</span>}

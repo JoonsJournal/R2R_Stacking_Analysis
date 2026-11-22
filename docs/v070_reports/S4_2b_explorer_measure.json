@@ -1,0 +1,15 @@
+{
+ "firstRowsMs": 182,
+ "openClicks": 506,
+ "openMedianMs": 29.5,
+ "openP95Ms": 31.3,
+ "openMaxMs": 32.1,
+ "rowsAllOpen": 1394,
+ "scrollFrames": 359,
+ "scrollFrameP95Ms": 16.7,
+ "scrollFrameMaxMs": 16.8,
+ "domRowsWhileOpen": 35,
+ "pickOneMs": 20.4,
+ "pickAllRollsMs": 13,
+ "openRollBarsMs": 115
+}

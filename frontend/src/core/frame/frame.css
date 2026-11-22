@@ -3,7 +3,7 @@
    (the first attempt took 236 — UI_00 2). */
 /* below 1024 the frame keeps its layout and the page scrolls sideways — it must not break or clip (U-100) */
 html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
-.core-frame { position: absolute; inset: 0; display: grid; grid-template-rows: 36px auto 1fr 28px; grid-template-columns: 260px 1fr auto;
+.core-frame { position: absolute; inset: 0; display: grid; grid-template-rows: 36px auto 1fr 28px; grid-template-columns: var(--explorer-w, 260px) 1fr auto;
   grid-template-areas: 'title title title' 'ribbon ribbon ribbon' 'explorer board detail' 'status status status'; min-width: 1024px; overflow: hidden; }
 .core-grow { flex: 1; }
 .core-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -93,7 +93,7 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
   border-radius: 6px; background: var(--surface-3); border: 1px solid var(--stroke-2); box-shadow: var(--shadow-pop); }
 .core-board { position: relative; }
 
-@media (max-width: 1400px) { .core-frame { grid-template-columns: 220px 1fr auto; } .core-detail { width: 260px; } }
+@media (max-width: 1400px) { .core-frame { grid-template-columns: var(--explorer-w, 220px) 1fr auto; } .core-detail { width: 260px; } }
 
 /* the one tooltip (UI_06 8장): surface-3 + outline + shadow, ≤ 420 px, three lines */
 .core-tip { position: fixed; z-index: 1000; max-width: 420px; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px;
@@ -136,3 +136,24 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-row-mark { flex: none; min-width: 14px; text-align: center; } /* (12 px — no bold under 14) */
 .core-row-count { flex: none; }
 .core-row-note { gap: 6px; color: var(--text-3); }
+
+/* the explorer around the tree (stage 4 step 2 ②-b — UI_07) */
+.core-explorer { position: relative; }
+.core-explorer-tools { display: inline-flex; gap: 2px; margin-left: auto; }
+.core-explorer-head > .t-strong + .core-explorer-tools { margin-left: auto; }
+.core-filter-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px; margin: 0 8px; background: var(--surface-3); border: 1px solid var(--stroke-2); border-radius: 6px; }
+.core-filter-group { display: flex; flex-direction: column; gap: 4px; }
+.core-seg { display: flex; flex-wrap: wrap; gap: 2px; }
+.core-seg-btn { padding: 2px 8px; border: 1px solid var(--stroke-1); border-radius: 4px; background: none; color: var(--text-2); cursor: pointer; }
+.core-seg-btn.on { background: var(--fill-selected); border-color: var(--stroke-2); }
+.core-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 6px; }
+.core-chip-x { background: none; border: 0; padding: 0; margin-left: 2px; color: var(--text-3); cursor: pointer; display: inline-flex; }
+.core-explorer-foot { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 4px 0 10px; border-top: 1px solid var(--stroke-1); }
+.core-explorer-foot > .t-body { flex: 1; min-width: 0; }
+.core-grip { position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; z-index: 6; }
+.core-grip:hover, .core-grip:focus-visible { background: var(--accent); opacity: .5; outline: none; }
+.core-row-icon { display: inline-flex; flex: none; }
+.core-row-none { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 6px 12px; z-index: 2; background: var(--surface-1); }
+.core-frame.no-explorer { grid-template-columns: 0 1fr auto; }
+.core-frame.no-explorer .core-explorer { display: none; }
+.core-explorer-title { display: flex; align-items: center; gap: 4px; min-height: 28px; }

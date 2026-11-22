@@ -71,10 +71,12 @@ function RibbonButton({ b }: { b: Button }) {
 // ── explorer ────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Row = { key: string; depth: number; label: string; icon?: string; count?: number; open?: boolean; picked?: boolean; cur?: boolean; leaf?: boolean };
 
-export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filterRef, children, foot }: {
+export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filterRef, children, foot, tools, under, extra }: {
   rows: Row[]; head?: ReactNode;
   /** The tree part (`TreePane`) in place of the simple rows; `foot` under it (the set's summary · [선택 해제]). */
   children?: ReactNode; foot?: ReactNode;
+  /** Beside the title (the head's buttons) · under the filter field (panel · chips) · inside, last (the width grip). */
+  tools?: ReactNode; under?: ReactNode; extra?: ReactNode;
   /** The filter text and its change — without them the field is not drawn (never a field that does nothing). */
   filter?: string; onFilter?: (s: string) => void; filterRef?: Ref<HTMLInputElement>;
   onRow: (key: string, mods: { ctrl: boolean; shift: boolean }) => void; onToggle: (key: string) => void;
@@ -82,10 +84,11 @@ export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filter
   return (
     <aside className="core-explorer">
       <div className="core-explorer-head" data-area="explorer-head">
-        <span className="t-strong">{t('core.explorer')}</span>
+        <div className="core-explorer-title"><span className="t-strong">{t('core.explorer')}</span>{tools}</div>
         {onFilter && <input ref={filterRef} className="core-input t-body" placeholder={t('core.explorer.filter')} aria-label={t('core.explorer.filter')}
           value={filter ?? ''} onChange={(e) => onFilter(e.target.value)} data-testid="explorer-filter" />}
         {head}
+        {under}
       </div>
       {children ?? <ul className="core-tree" role="tree">
         {rows.map((r) => (
@@ -101,6 +104,7 @@ export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filter
         ))}
       </ul>}
       {foot}
+      {extra}
     </aside>
   );
 }

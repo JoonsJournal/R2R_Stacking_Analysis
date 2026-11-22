@@ -4,6 +4,7 @@ import './frame.css';
 import './glyphs';
 export { Icon } from './Icon';
 export { TipHost } from './Tip';
+export { Chips, ExplorerFoot, ExplorerTools, FilterPanel, WidthGrip, type Chip, type FilterGroup } from './ExplorerBits';
 export { ROW_H, TreePane, type Load, type RowInfo, type TreePaneProps, type TreeSource } from './TreePane';
 export { offProps, tip, TIP_DELAY, TIP_HIDE, type TipText } from './tipProps';
 export { registerIcons, type Glyph } from './icons';

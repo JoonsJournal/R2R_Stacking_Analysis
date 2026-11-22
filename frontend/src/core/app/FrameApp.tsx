@@ -1,12 +1,12 @@
 // The frame of any process (review S4-4 · C-17): the tab's window id, this browser's storage (start without waiting),
 // the bus (other tabs follow), boards, windows from the registered kinds, the explorer's handling of the registered
 // tree, the frame's own commands and words. A process gives only its `AppDef` (core/app/def). Stage 4 step 2.
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Board, BoardTabs, DetailPane, Explorer, Icon, Ribbon, SayLine, StatusLine, TipHost, TreePane, WindowBox, type Button, type Tab, type WinState } from '../frame';
+import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
+import { Board, BoardTabs, Chips, DetailPane, Explorer, ExplorerFoot, ExplorerTools, FilterPanel, Icon, Ribbon, SayLine, StatusLine, TipHost, TreePane, WidthGrip, WindowBox, type Button, type Chip, type Tab, type WinState } from '../frame';
 import { newId } from '../platform';
 import { apply, type Theme } from '../style/theme';
 import { openChannel, openSync, type Sync } from '../sync';
-import { escape, pickAt, resolve, type Mods, type Resolved, type TargetRef, type TargetsModel } from '../targets';
+import { act as targetAct, escape, pickAt, resolve, type Mods, type Resolved, type TargetRef, type TargetsModel } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
 import { addBoard, boardsOf, cloneFrame, closeWindow, openWindow, pickBoard, setLayout, SHOWN, type Layout } from '../ws/board';
@@ -79,7 +79,25 @@ export function FrameApp({ def }: { def: AppDef }) {
   useEffect(() => tree.subscribe(treeTick), [tree]);
 
   useEffect(() => { apply(th); }, [th]);
-  useEffect(() => { void def.roots().then((list) => setRoots({ list }), (e: unknown) => setRoots({ err: e instanceof Error ? e.message : String(e) })); }, [def]);
+  // the roots: read at the start, again when the tab is shown and every minute — a changed list is read again (UI_07 E-13)
+  const rootsSeen = useRef<string | null>(null); // (null = not read yet — an empty list is a list, E-18)
+  const readRoots = () => void def.roots().then((list) => {
+    const sig = list.map((r) => `${r.id}:${r.n ?? ''}`).join('|');
+    if (sig === rootsSeen.current) return;
+    const first = rootsSeen.current === null;
+    rootsSeen.current = sig;
+    setRoots({ list });
+    if (!first) treeAgain.current?.();
+  }, (e: unknown) => setRoots({ err: e instanceof Error ? e.message : String(e) }));
+  const treeAgain = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    readRoots();
+    const again = setInterval(readRoots, 60000);
+    const vis = () => { if (!document.hidden) readRoots(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { clearInterval(again); document.removeEventListener('visibilitychange', vis); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [def]);
   useEffect(() => { // said once at the start (review S4-7 · UI_06 6장): keys not kept · a newer build open (read only)
     const w0 = world.current!;
     if (w0.unsaved.length) setSay({ text: t('core.ws.unsaved', { n: w0.unsaved.length }) });
@@ -112,6 +130,9 @@ export function FrameApp({ def }: { def: AppDef }) {
   };
   const toTheme = (n: Theme) => act([{ key: K.app('theme'), value: n }]);
 
+  // the explorer shown or not (UI_07 E-24 · E-85) — read here for the view tab, changed with the explorer's memory below
+  const explorerShown = () => ((value<Record<string, unknown>>(ws.model, K.hostSide(host)) ?? {}) as { explorer?: { shown?: boolean } }).explorer?.shown !== false;
+  let toggleExplorer = () => {};
   const tabs: Tab[] = useMemo(() => [
     { id: 'tab.file', term: 'core.tab.file', groups: [] },
     { id: 'tab.home', term: 'core.tab.home', groups: [
@@ -124,6 +145,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     ] },
     { id: 'tab.view', term: 'core.tab.view', groups: [
       { term: 'core.group.view', buttons: [
+        { id: 'cmd.explorer', icon: 'sbl', term: 'core.explorer.show', on: explorerShown(), run: () => toggleExplorer() },
         { id: 'cmd.detail', icon: 'sbr', term: 'core.cmd.detailToggle', key: 'Ctrl + .', on: detail, run: () => setDetail((v) => !v) },
         { id: 'cmd.theme', icon: th === 'dark' ? 'moon' : 'sun', term: th === 'dark' ? 'core.theme.dark' : 'core.theme.light', run: () => toTheme(th === 'dark' ? 'light' : 'dark') },
       ] },
@@ -157,23 +179,56 @@ export function FrameApp({ def }: { def: AppDef }) {
     act(targetChanges(tm, r.model));
     if (r.said?.k === 'replaced') setSay({ text: t('core.say.replaced', { n: r.said.n }) });
   };
+  const pickAll = (refs: TargetRef[]) => {
+    const r = targetAct(withSet(), GROUP, { op: 'replace', refs }, ctx());
+    act(targetChanges(tm, r.model));
+    if (r.said?.k === 'replaced') setSay({ text: t('core.say.replaced', { n: r.said.n }) });
+  };
   const escapeStep = () => { if (!set) return; const r = escape(tm, GROUP, ctx()); act(targetChanges(tm, r.model)); };
-  const switchRoot = (to: string) => { // UI_07 Q8: the tree to that root · the set empties (2+: said · one step back) · windows stay
+  /** The set made empty; what it held goes one step back (#29). */
+  const emptied = (): { model: TargetsModel; n: number } => {
     const before = withSet();
     const sid = before.groups[GROUP].target;
     const n = before.sets[sid].members.length;
-    const cleared = { ...before, sets: { ...before.sets, [sid]: { ...before.sets[sid], members: [], cur: null, span: null } },
-      groups: { ...before.groups, [GROUP]: { ...before.groups[GROUP], back: n ? [before.sets[sid], ...before.groups[GROUP].back].slice(0, 20) : before.groups[GROUP].back } } };
-    act([{ key: K.root(), value: to }, ...targetChanges(tm, cleared)]);
+    return { n, model: { ...before, sets: { ...before.sets, [sid]: { ...before.sets[sid], members: [], cur: null, span: null } },
+      groups: { ...before.groups, [GROUP]: { ...before.groups[GROUP], back: n ? [before.sets[sid], ...before.groups[GROUP].back].slice(0, 20) : before.groups[GROUP].back } } } };
+  };
+  const switchRoot = (to: string) => { // UI_07 Q8: the tree to that root · the set empties (said · one step back) · windows stay
+    const { model, n } = emptied();
+    act([{ key: K.root(), value: to }, ...targetChanges(tm, model)]);
     if (n) setSay({ text: t('core.say.switchedRoot', { n }) });
   };
-  // open nodes: this frame's, per root (UI_07 Q3 — a tab's tree does not move another's)
-  const side = (value<Record<string, unknown>>(ws.model, K.hostSide(host)) ?? {}) as { explorer?: { open?: Record<string, string[]> } };
-  const openNodes = root ? side.explorer?.open?.[root] ?? [keyOf(tree.rootRef(root))] : [];
-  const setOpen = (keys: string[]) => { if (!root) return; act([{ key: K.hostSide(host), value: { ...side, explorer: { ...side.explorer, open: { ...side.explorer?.open, [root]: keys } } } }]); };
-  const source = useMemo(() => root ? def.explorer({ root, rootName, roots: list, filter, go: switchRoot }) : null,
+  // the explorer's own: this frame's (UI_07 Q3 — a tab's tree does not move another's) — open nodes per root · filters
+  // and sort (the text is not kept — E-22) · width · shown (E-23 · E-24)
+  type Side = { explorer?: { open?: Record<string, string[]>; filters?: Record<string, string>; sort?: string; width?: number; shown?: boolean } };
+  const side = (value<Record<string, unknown>>(ws.model, K.hostSide(host)) ?? {}) as Side;
+  const ex = side.explorer ?? {};
+  const putEx = (more: Side['explorer']) => act([{ key: K.hostSide(host), value: { ...side, explorer: { ...ex, ...more } } }]);
+  const openNodes = root ? ex.open?.[root] ?? [keyOf(tree.rootRef(root))] : [];
+  const setOpen = (keys: string[]) => { if (root) putEx({ open: { ...ex.open, [root]: keys } }); };
+  const filters = ex.filters ?? {};
+  const sorts = def.sorts ?? [];
+  const sort = ex.sort ?? sorts[0]?.id ?? '';
+  const shownEx = ex.shown !== false;
+  toggleExplorer = () => putEx({ shown: !shownEx });
+  const [panel, setPanel] = useState(false);
+  const filtered = Object.values(filters).some(Boolean);
+  const source = useMemo(() => root ? def.explorer({ root, rootName, roots: list, filter, filters, sort, go: switchRoot }) : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [def, root, rootName, list, filter, tree.version, set]);
+    [def, root, rootName, list, filter, JSON.stringify(filters), sort, tree.version, set]);
+  treeAgain.current = () => { if (source && root) source.reread(tree.rootRef(root)); };
+  const unfilter = () => { setFilter(''); putEx({ filters: {}, sort: sorts[0]?.id }); };
+  const chips: Chip[] = [
+    ...(def.filters ?? []).filter((f) => filters[f.id]).map((f) => ({ id: f.id, text: `${t(f.term)} ${t(f.options.find((o) => o.id === filters[f.id])?.term ?? '')}`, clear: () => putEx({ filters: { ...filters, [f.id]: '' } }) })),
+    ...(sorts.length > 1 && sort !== sorts[0].id ? [{ id: 'sort', text: t((() => { const x = sorts.find((y) => y.id === sort); return x?.chip ?? x?.term ?? ''; })()), clear: () => putEx({ sort: sorts[0].id }) }] : []),
+  ];
+  const summary = set && set.members.length ? def.summary?.(set.members) ?? { left: t('core.explorer.picked', { n: set.members.length }) } : { left: t('core.explorer.nothing') };
+  const unpick = () => { // [✕ 선택 해제] (UI_07 E-79) — 2+: said, one step back (#29)
+    const { model, n } = emptied();
+    if (!n) return;
+    act(targetChanges(tm, model));
+    if (n > 1) setSay({ text: t('core.say.replaced', { n }) });
+  };
   const explorerHead = roots === null ? <span className="t-label">{t('core.roots.loading')}</span>
     : 'err' in roots ? <span className="t-label">{t('core.roots.failed', { why: roots.err })}</span> : null;
   const resolvedOf = (takes: Parameters<typeof resolve>[1], binding: Parameters<typeof resolve>[2]): Resolved | null => (set ? resolve(set, takes, binding, tree) : null);
@@ -195,15 +250,35 @@ export function FrameApp({ def }: { def: AppDef }) {
   const speaker = empty && anyWindow ? (shown.find((x) => x && x === focused) ?? shown.find(Boolean)) : null;
   const goExplorer = () => explorerFilter.current?.focus();
   return (
-    <div className="core-root core-frame merged" data-shell-frame={def.id}>
+    <div className={`core-root core-frame merged${shownEx ? '' : ' no-explorer'}`} data-shell-frame={def.id}
+      style={ex.width ? ({ '--explorer-w': `${ex.width}px` } as CSSProperties) : undefined}>
       <Ribbon tabs={tabs} head={{ app: t(def.title), right: (
         <button type="button" onClick={() => toTheme(th === 'dark' ? 'light' : 'dark')} data-cmd="theme">
           <Icon name={th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
         </button>) }} />
-      <Explorer rows={[]} onRow={() => {}} onToggle={() => {}} head={explorerHead} filter={filter} onFilter={setFilter} filterRef={explorerFilter}>
-        {source && <TreePane source={source} open={openNodes} setOpen={setOpen} members={set?.members ?? []} cur={set?.cur ?? null} pick={pick}
-          onEscape={escapeStep} onEnter={() => open(def.kinds.list[0].id)} onDouble={() => setDetail(true)} label={def.explorerLabel ? t(def.explorerLabel) : undefined} />}
-      </Explorer>
+      {shownEx && <Explorer rows={[]} onRow={() => {}} onToggle={() => {}} head={explorerHead} filter={filter} onFilter={setFilter} filterRef={explorerFilter}
+        tools={<ExplorerTools filtered={filtered} panel={panel} togglePanel={() => setPanel(!panel)} sortOn={sort !== (sorts[0]?.id ?? '')}
+          sortText={t(sorts.find((x) => x.id === sort)?.term ?? 'core.explorer.sortNone')}
+          toggleSort={() => { if (sorts.length > 1) putEx({ sort: sorts[(sorts.findIndex((x) => x.id === sort) + 1) % sorts.length].id }); }}
+          collapse={() => { if (root) putEx({ open: { ...ex.open, [root]: [keyOf(tree.rootRef(root))] } }); }}
+          close={() => putEx({ shown: false })} />}
+        under={<>
+          {panel && <FilterPanel close={() => setPanel(false)} groups={(def.filters ?? []).map((f) => ({ id: f.id, name: t(f.term), value: filters[f.id] ?? '',
+            options: f.options.map((o) => ({ id: o.id, text: t(o.term) })), set: (v: string) => putEx({ filters: { ...filters, [f.id]: v } }) }))} />}
+          <Chips chips={chips} />
+        </>}
+        foot={<ExplorerFoot left={summary.left} right={summary.right} clear={set?.members.length ? unpick : undefined} />}
+        extra={<WidthGrip width={ex.width ?? 260} min={200} max={480} set={(w) => putEx({ width: w })} />}>
+        {source && <TreePane source={source} open={openNodes} setOpen={setOpen} members={set?.members ?? []} cur={set?.cur ?? null} pick={pick} pickAll={pickAll}
+          onEscape={escapeStep} onEnter={() => open(def.kinds.list[0].id)} onDouble={() => setDetail(true)} label={def.explorerLabel ? t(def.explorerLabel) : undefined}
+          none={filter || filtered ? { text: t('core.explorer.none'), action: { text: t('core.explorer.unfilter'), run: unfilter } } : undefined} />}
+        {!source && roots && 'list' in roots && !roots.list.length && def.emptyRoots && (
+          <div className="core-row-none t-body" style={{ position: 'static' }} data-testid="explorer-empty">
+            <span>{t(def.emptyRoots.term)}</span>
+            {def.emptyRoots.actions.map((a) => <button key={a.term} type="button" className="core-link t-body" onClick={a.run}>{t(a.term)}</button>)}
+          </div>
+        )}
+      </Explorer>}
       <div className="core-board-wrap" data-area="board">
         <BoardTabs tabs={boards.list.map((b, i) => ({ id: b.id, label: t('core.board.name', { n: i + 1 }) }))} active={board.id}
           onPick={(id) => act(pickBoard(view(ws.model), { host, board: id }))} onAdd={() => act(addBoard(view(ws.model), { host, board: newId() }))} />
