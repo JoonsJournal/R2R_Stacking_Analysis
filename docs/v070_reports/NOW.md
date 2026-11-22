@@ -4,7 +4,7 @@
 지금: 기다림 — `~/r2r_v070/watch_review.sh wait`
 다음: 검토 반영 → `ARCH_07`(옛 틀과 옮기기 — 본보기를 고르는 표 · S2-5 · S2-5 Q2 · S2-6 Q3 "그동안 링크는 옛 틀의 주소로") → `ARCH_08` → `ARCH_10` → `ARCH_요약` · `ARCH_시험`
 지난 일에 걸린 시간: ARCH_03 3판 하위 에이전트 3분 · SP-3 30분(자리 베낌 · 409 세 개의 까닭을 봄)(~ 17:15)
-검토 읽음: (보는 법 — `~/r2r_v070/watch_review.sh`: 이름과 내용의 지문) REVIEW_S2_6 · REVIEW_S2_5 · REVIEW_S2_4 · REVIEW_S2_3 · REVIEW_S2_2 · REVIEW_S2_1 · START_S2 (+ 앞의 것) — 17:15 에 새것 0
+검토 읽음: (보는 법 — `~/r2r_v070/watch_review.sh`: 이름과 내용의 지문) REVIEW_S2_6b(U-98 — 링크 나눔은 잘 쓰지 않음 → ARCH_06 Q3 을 9단계로 적음, 한 일) · REVIEW_S2_6 · REVIEW_S2_5 · REVIEW_S2_4 · REVIEW_S2_3 · REVIEW_S2_2 · REVIEW_S2_1 · START_S2 (+ 앞의 것) — 18:06 에 새것 0
 맞춰 본 인용(하위 에이전트의 글): ARCH_02 9 · ARCH_03 4 · ARCH_01 9(글 둘 고침) · ARCH_04 10(하나 고침) · ARCH_05 8(셋 고침) · 덧붙임과 ARCH_06 5(하나 고침). ARCH_03 3판은 새 코드 인용이 없어 값(SPIKE_4 의 표)만 맞춰 봄 — 맞음
 첫 태그 전에 할 것: S1-28 · S1-29 · 확인표 `map` 한 줄 · 첫 시험판의 확인표에 SPIKE_2 ②-1 · ②-2 · ②-4 와 운영 서버의 코어 수 · 메모리 — CI 를 다시 돌릴 때(4단계 본보기의 문). 엔진 · 묶음 · CI 를 건드린 커밋은 올리기 전에 전체 pytest
 
