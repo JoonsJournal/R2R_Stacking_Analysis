@@ -2,4 +2,5 @@
 .mock-table { width: 100%; border-collapse: collapse; }
 .mock-table th, .mock-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--stroke-1); }
 .mock-table th { background: var(--surface-1); position: sticky; top: 0; }
+.mock-table td { font-variant-numeric: tabular-nums; }
 .core-win-body:has(.mock-table) { overflow: auto; }
