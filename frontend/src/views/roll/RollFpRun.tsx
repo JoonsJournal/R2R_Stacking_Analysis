@@ -27,7 +27,7 @@ import { Lko, Ltip } from '../../lib/labels';
 import { type DragShown, useChartNav } from '../../lib/useChartNav';
 import { AXIS_L, AXIS_R, makeAxis } from '../../lib/barAxis';
 import { useRollAxis } from '../../lib/useRollAxis';
-import { useSessionState } from '../../lib/viewState';
+import { useWinOpt } from '../../lib/winOpt';
 import { fitOpts } from '../../lib/valueFit';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import { openMenu } from '../../lib/contextMenu';
@@ -76,7 +76,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const split2 = useUI((s) => s.paritySplit) && ui.parity === 'all'; // RC6 7-0 두 칸
   const maBy = ui.parity === 'all' ? 'layers' : 'parity'; // RC6 4.3 · 5: 홀수층 view, the window counts odd layers (C18)
   const nav = useAppNav();
-  const [value, setValueOwn] = useSessionState<Value>('roll', 'fprun.value', 'actual');
+  const [value, setValueOwn] = useWinOpt<Value>('roll', 'fprun.value', 'actual');
   const setValue = (v: Value) => { setValueOwn(v); announceValue(v); linkChoose({ value: v }); }; // (RC6 R5-1 ②: the animation window follows; RC8 U-27: ④ opens in the same kind)
   const valueRef = useRef(value); valueRef.current = value;
   useEffect(() => {  // U-27: back from ④ (or another view) — the value kind looked at, when it is one this chart has
@@ -84,26 +84,26 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if ((v === 'raw' || v === 'actual' || v === 'rel') && v !== valueRef.current) setValueOwn(v);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const off = onChartChoice((m) => { if (m.t === 'value') setValueOwn(m.v); else if (m.t === 'hello') announceValue(valueRef.current); }); announceHello(); return off; }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [ng, setNg] = useSessionState('roll', 'fprun.ng', true);
-  const [stitch, setStitch] = useSessionState<string | null>('roll', 'fprun.stitch', null);
+  const [ng, setNg] = useWinOpt('roll', 'fprun.ng', true);
+  const [stitch, setStitch] = useWinOpt<string | null>('roll', 'fprun.stitch', null);
   const [ma, setMaState] = useState(() => storeNum('r2r.roll.fp.ma', 31)); // R5: apart from ④'s setting
   const setMa = (n: number) => { const v = Math.max(5, Math.min(101, n | 1)); setMaState(v); try { localStorage.setItem('r2r.roll.fp.ma', String(v)); } catch { /* not kept */ } };
   const height = useRowHeight(); // (RC8 U-10: the line charts' one row height)
-  const [common, setCommon] = useSessionState('roll', 'fprun.common2', interaction().equal_scale); // R3 / RC6 4.5: one µm scale for every chart — off at first (each row its own fit, D5)
-  const [summary, setSummary] = useSessionState('roll', 'fprun.summary', true); // R10
-  const [shown, setShown] = useSessionState<string[] | null>('roll', 'fprun.shown', null); // chart keys "FP1x" (null = all)
+  const [common, setCommon] = useWinOpt('roll', 'fprun.common2', interaction().equal_scale); // R3 / RC6 4.5: one µm scale for every chart — off at first (each row its own fit, D5)
+  const [summary, setSummary] = useWinOpt('roll', 'fprun.summary', true); // R10
+  const [shown, setShown] = useWinOpt<string[] | null>('roll', 'fprun.shown', null); // chart keys "FP1x" (null = all)
   const zoom = useUI((s) => s.rollZoom); // RC5 4: the bars shown (common axis units), shared with the other tabs
   const setZoom = (r: [number, number] | null) => useUI.getState().set({ rollZoom: r });
-  const [tool, setTool] = useSessionState<Tool>('roll', 'fprun.tool3', interaction().default_tool); // (rc6: a new key — rc5 kept 'pan')
-  const [maOn, setMaOn] = useSessionState('roll', 'fprun.maOn', true); // RC5 #6 the moving average drawn
-  const [datumOn, setDatumOn] = useSessionState('roll', 'fprun.datumOn', true);
-  const [autoFit, setAutoFit] = useSessionState('roll', 'fprun.autoFit', interaction().auto_value_fit);
+  const [tool, setTool] = useWinOpt<Tool>('roll', 'fprun.tool3', interaction().default_tool); // (rc6: a new key — rc5 kept 'pan')
+  const [maOn, setMaOn] = useWinOpt('roll', 'fprun.maOn', true); // RC5 #6 the moving average drawn
+  const [datumOn, setDatumOn] = useWinOpt('roll', 'fprun.datumOn', true);
+  const [autoFit, setAutoFit] = useWinOpt('roll', 'fprun.autoFit', interaction().auto_value_fit);
   // RC6 4.6: the rows whose value axis was made by hand (수동) and that axis — the only value axes kept with the view;
   // an 자동 row is fitted again whenever it opens (an old axis never comes back over a fit)
   // a hand-made axis belongs to where it was made — dataset · equipment · model · value kind · stitching (prerelease RB2: it
   // followed the row name to another equipment or value kind and left the row empty); back there, it is there again
   const vctx = `${currentDataset() ?? ''}|${eq}|${product ?? ''}|${value}|${stitch ?? ''}`;
-  const [vaxesBy, setVaxesBy] = useSessionState<Record<string, Record<string, [number, number]>>>('roll', 'fprun.vaxesBy', {});
+  const [vaxesBy, setVaxesBy] = useWinOpt<Record<string, Record<string, [number, number]>>>('roll', 'fprun.vaxesBy', {});
   const vaxes = vaxesBy[vctx] ?? NO_AXES;
   const vctxRef = useRef(vctx); vctxRef.current = vctx;
   const byRef = useRef(vaxesBy); byRef.current = vaxesBy;
@@ -117,16 +117,16 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   vref.current = vaxes;
   const setManualOf = (k: string) => (dm: [number, number] | null) => { const n = { ...vref.current }; if (dm) n[k] = dm; else delete n[k]; vref.current = n; setVaxes(n); };
   const [fit, setFit] = useState(0); // [값 맞춤]: a bump sets every chart's value zoom back to its values
-  const [twoCol, setTwoCol] = useSessionState('roll', 'fprun.two', false);
-  const [band, setBand] = useSessionState('roll', 'fprun.band', true); // R14 the layer grade colour band
-  const [lim, setLim] = useSessionState('roll', 'fprun.lim', false); // R14 each bar's grade limits around its Datum
-  const [xMode, setXMode] = useSessionState<'join' | 'time'>('roll', 'fprun.xmode', 'join'); // R14 joined | real time (stops = gaps)
-  const [comps, setComps] = useSessionState('roll', 'fprun.comps', false); // R14 the layer components on the same axis
-  const [camOn, setCamOn] = useSessionState('roll', 'fprun.camsegs', false); // rc4 each camera's own segments and events
-  const [rowsKind, setRowsKind] = useSessionState<'cams' | 'modes'>('roll', 'fprun.rows', 'cams');
-  const [overlayOn, setOverlayOn] = useSessionState<boolean>('roll', 'fprun.overlay', false); // RC6 7-1 겹쳐 보기 // RC6 4-2 [카메라별 | 모드별]
-  const [partKind, setPartKind] = useSessionState<'all' | 'repeat' | 'flow'>('roll', 'fprun.part', 'all'); // RC6 4-2 [전체 | 반복 | 흐름]
-  const [rtShow, setRtShow] = useSessionState<Record<string, boolean>>('roll', 'fprun.rt', { band: true, reset: false, out: true }); // RC6 4-2 the analyzer's rows
+  const [twoCol, setTwoCol] = useWinOpt('roll', 'fprun.two', false);
+  const [band, setBand] = useWinOpt('roll', 'fprun.band', true); // R14 the layer grade colour band
+  const [lim, setLim] = useWinOpt('roll', 'fprun.lim', false); // R14 each bar's grade limits around its Datum
+  const [xMode, setXMode] = useWinOpt<'join' | 'time'>('roll', 'fprun.xmode', 'join'); // R14 joined | real time (stops = gaps)
+  const [comps, setComps] = useWinOpt('roll', 'fprun.comps', false); // R14 the layer components on the same axis
+  const [camOn, setCamOn] = useWinOpt('roll', 'fprun.camsegs', false); // rc4 each camera's own segments and events
+  const [rowsKind, setRowsKind] = useWinOpt<'cams' | 'modes'>('roll', 'fprun.rows', 'cams');
+  const [overlayOn, setOverlayOn] = useWinOpt<boolean>('roll', 'fprun.overlay', false); // RC6 7-1 겹쳐 보기 // RC6 4-2 [카메라별 | 모드별]
+  const [partKind, setPartKind] = useWinOpt<'all' | 'repeat' | 'flow'>('roll', 'fprun.part', 'all'); // RC6 4-2 [전체 | 반복 | 흐름]
+  const [rtShow, setRtShow] = useWinOpt<Record<string, boolean>>('roll', 'fprun.rt', { band: true, reset: false, out: true }); // RC6 4-2 the analyzer's rows
   const [sel, setSel] = useState<Sel | null>(null);
   const [point, setPoint] = useState<{ col: number; cam: string; layer?: number; bar?: number } | null>(null); // (layer: the exact one chosen elsewhere — a thinned column holds two; bar: its bar — a thinned column can begin in the bar before, RC7 B24)
   const [copied, setCopied] = useState<string | null>(null); // RC6 3 값 복사: a short note on the state line
@@ -1277,9 +1277,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     }
     // selection / drag / crosshair
     const sh = (a: number, b: number, col: string) => { ctx.fillStyle = col; ctx.fillRect(xs(a), 0, Math.max(1, xs(b) - xs(a)), H); };
-    if (sel) sh(sel.a, sel.b, 'rgba(31,95,191,0.12)');
     if (drag && drag.mode !== 'pan') sh(Math.min(drag.a, drag.b), Math.max(drag.a, drag.b), dragFill(drag));
-    if (pointCol != null) { ctx.fillStyle = '#1F5FBF'; for (let y = 0; y < H; y += 6) ctx.fillRect(xs(pointCol), y, 1.5, 3); } // the chosen point
+    // (SP-4 step 3: the span and the chosen point are drawn on the marks canvas — drawMarks)
     const corr = d.layer_of.corrected; // RC5 3: the columns whose 보정값 differs from the 측정값 — an orange tick at the bottom
     if (corr) { ctx.fillStyle = '#B45309'; corr.forEach((c, k) => { if (c) ctx.fillRect(xs(colOf(k)) - 0.5, H - 5, 2, 5); }); }
     ctx.restore();
@@ -1314,7 +1313,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       row.setAttribute('data-line-mixed', drawn.linePar.has('mixed') ? '1' : '0');
       row.setAttribute('data-ma-pts', String(drawn.maPts));
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, summary, limits, cams, maOn, datumOn, pointCol, drawKind, joinAll]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
   // RC6 MULTIWINDOW 4.1 표시 겹: the pointer (this window's mouse or another window's — the same bar · layer) and the 재생
   // 위치, on their own canvas over the chart; redrawn from the pointer store once per frame, the chart under it never
@@ -1339,6 +1338,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     const ctx = c.getContext('2d')!;
     ctx.setTransform(r, 0, 0, r, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    if (sel) { ctx.fillStyle = 'rgba(31,95,191,0.12)'; ctx.fillRect(xs(sel.a), 0, Math.max(1, xs(sel.b) - xs(sel.a)), H); } // (SP-4 step 3)
+    if (pointCol != null) { ctx.fillStyle = '#1F5FBF'; for (let y = 0; y < H; y += 6) ctx.fillRect(xs(pointCol), y, 1.5, 3); } // the chosen point
     const p = getPointer();
     const at = kOf(p.uid, p.layer);
     if (at && p.layer == null) { ctx.fillStyle = ink('rgba(28,31,36,0.06)'); ctx.fillRect(xs(colOf(at[0])), 0, Math.max(1, xs(colOf(at[1])) - xs(colOf(at[0]))), H); } // a bar as a whole (2.2)
@@ -1365,7 +1366,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     if (!pl) c.dataset.playX = '';
     c.dataset.pointer = at ? `${p.uid}|${p.layer ?? ''}|${colOf(at[0])}` : ''; // (marks for the checks)
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
-  }, [W, H, kOf, xs, ys, s, par, d]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, kOf, xs, ys, s, par, d, sel, pointCol]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     drawMarks();
     let raf = 0;
