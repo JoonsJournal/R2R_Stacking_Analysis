@@ -58,6 +58,8 @@ function summary(m) {
     textNodes: all.length, canvasText: m.canvas.length,
     minPx: Math.min(...sizes), under12: sizes.filter((s) => s < 12).length,
     pct13up: Math.round((100 * all.filter((x) => x.size >= 13).length) / n),
+    // with the canvas text counted too (review S3-2 Q11 — canvas text counts)
+    pct13upWithCanvas: Math.round((100 * (all.filter((x) => x.size >= 13).length + m.canvas.filter((x) => x.size >= 13).length)) / Math.max(1, all.length + m.canvas.length)),
     boldUnder14: all.filter((x) => x.weight >= 600 && x.size < 14).length,
     levels: { t1: share('text-1'), t2: share('text-2'), t3: share('text-3'), other: share('other') },
     smallBright: all.filter((x) => x.size <= 12 && x.level === 'text-1').length,

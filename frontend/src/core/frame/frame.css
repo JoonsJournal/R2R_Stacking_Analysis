@@ -1,7 +1,9 @@
 /* The frame's layout (3-4). Colours only by name (var(--…) — docs/v070/ui/UI_01); text by role (roles.css).
    Heights: title 36 · ribbon tabs 32 + panel 76 · status 28 → 172 px of frame above and below the board
    (the first attempt took 236 — UI_00 2). */
-.core-frame { position: fixed; inset: 0; display: grid; grid-template-rows: 36px auto 1fr 28px; grid-template-columns: 260px 1fr auto;
+/* below 1024 the frame keeps its layout and the page scrolls sideways — it must not break or clip (U-100) */
+html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
+.core-frame { position: absolute; inset: 0; display: grid; grid-template-rows: 36px auto 1fr 28px; grid-template-columns: 260px 1fr auto;
   grid-template-areas: 'title title title' 'ribbon ribbon ribbon' 'explorer board detail' 'status status status'; min-width: 1024px; overflow: hidden; }
 .core-grow { flex: 1; }
 .core-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -45,7 +47,7 @@
 .core-board-four { grid-template: 1fr 1fr / 1fr 1fr; }
 
 .core-win { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface-2); border: 1px solid var(--stroke-2); border-radius: 6px; overflow: hidden; }
-.core-win.active { border-color: var(--accent); }
+.core-win.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); } /* 2 px in all (UI_01) */
 .core-win-head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-bottom: 1px solid var(--stroke-1); min-width: 0; }
 .core-win-line { max-width: 40%; }
 .core-win-tools { display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px; border-bottom: 1px solid var(--stroke-1); }
