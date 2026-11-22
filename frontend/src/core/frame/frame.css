@@ -56,7 +56,11 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-win { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface-2); border: 1px solid transparent; border-radius: 6px; overflow: hidden; }
 .core-win.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); } /* 2 px in all (UI_01) */
 .core-win-head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-bottom: 1px solid var(--stroke-1); min-width: 0; white-space: nowrap; }
-.core-win-line { max-width: 40%; }
+.core-win-line { max-width: 40%; flex: 0 1000 auto; }
+.core-win-name { flex: 0 0 auto; }
+.core-win-count { flex: 0 0.1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+.core-win-target { flex: 0 0.0001 auto; min-width: 4.5em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.core-win-target > span { direction: ltr; unicode-bidi: embed; }
 .core-win-tools { display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px; border-bottom: 1px solid var(--stroke-1); }
 .core-tbtn { display: inline-flex; padding: 4px; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--text-2); cursor: pointer; }
 .core-tbtn:hover { background: var(--fill-hover); }

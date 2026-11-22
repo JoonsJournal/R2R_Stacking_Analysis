@@ -1189,9 +1189,14 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       if (e < 0 || a > W) return;
       if (b.ng) { ctx.fillStyle = pc('status-warn-wash', 'rgba(180,83,9,0.07)'); ctx.fillRect(a, 0, e - a, H); }
       const newRoll = j === 0 || d.bars[j - 1].roll_id !== b.roll_id;
-      ctx.fillStyle = newRoll && j > 0 ? pc('chart-rule-strong', ink('#1C1F24')) : pc('chart-rule', ink('#D5DAE1')); ctx.fillRect(a - (newRoll && j > 0 ? 1 : 0), 0, newRoll && j > 0 ? 2.5 : 1, H);
-      if (newRoll && multi) {
-        ctx.fillStyle = pc('chart-label', ink('#1C1F24')); ctx.font = pf('label', 'bold 10px system-ui'); ctx.textBaseline = 'top';
+      // new frame (review S3-39 ②): a bar line by the room between bars — under 8 px none, 8 ~ 24 px faint; a roll's edge always
+      const room = e - a, rollEdge = newRoll && j > 0;
+      if (!on || rollEdge || room >= 8) {
+        ctx.fillStyle = rollEdge ? pc('chart-rule-strong', ink('#1C1F24')) : on && room < 24 ? pc('chart-rule-faint', '') : pc('chart-rule', ink('#D5DAE1'));
+        ctx.fillRect(a - (rollEdge ? 1 : 0), 0, rollEdge ? 2.5 : 1, H);
+      }
+      if (newRoll && multi) {  // (new frame — S3-39 ③: in a row the roll name is a tick-size note; the head has the 14 px name)
+        ctx.fillStyle = on ? pc('chart-tick', '') : pc('chart-label', ink('#1C1F24')); ctx.font = on ? pf('tick', '10px system-ui') : pf('label', 'bold 10px system-ui'); ctx.textBaseline = 'top';
         const rl = `R${order.length} ${rollCode(b.roll_id)}`, rx = Math.max(2, a + 4);
         // new frame: a roll name that would run into the one before is left out (14 px names — review S3-34)
         if (!on || rx > rollEnd + 8) { ctx.fillText(rl, rx, 2); rollEnd = rx + ctx.measureText(rl).width; }

@@ -110,12 +110,14 @@ export function WindowBox(p: {
     <section className={`core-win${p.active ? ' active' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined}>
       <div className="core-win-head" data-area="win-head">
         <Icon name={p.icon} size={20} />
-        <span className={p.active ? 't-value' : 't-label'}>{p.name}</span>
-        <span className="t-body core-ellipsis">{p.summary}</span>
-        <span className="t-tick">{t('core.win.count', { n: p.count })}</span>
+        <span className={`${p.active ? 't-value' : 't-label'} core-win-name`}>{p.name}</span>
+        {/* review S3-40: when the head is narrow the conclusion gives way first, then the count, the target last — cut
+            from its front so its last part stays */}
+        <span className="t-body core-win-target" title={p.summary}><span>{p.summary}</span></span>
+        <span className="t-tick core-win-count">{t('core.win.count', { n: p.count })}</span>
         {p.sync && <span className="t-mark core-chip" title={t('core.sync.group', { tag: p.sync })}>{p.sync}</span>}
         <span className="core-grow" />
-        {p.line && <span className="t-body core-ellipsis core-win-line">{p.line}</span>}
+        {p.line && <span className="t-body core-ellipsis core-win-line" title={p.line}>{p.line}</span>}
         <button type="button" className="core-tbtn" title={t('core.cmd.more')} aria-label={t('core.cmd.more')} data-cmd="win.more"><Icon name="more" size={16} /></button>
         <button type="button" className="core-tbtn" title={t('core.cmd.close')} aria-label={t('core.cmd.close')} data-cmd="win.close"><Icon name="x" size={16} /></button>
       </div>

@@ -26,6 +26,13 @@ function captureCanvasText() {
 }
 
 function measureInPage() {
+  // review S3-38 — the closed list of 12 px roles (docs/v070/ui/UI_01 3.4; grows only through review). [role, selector]
+  const SMALL_ROLES = [
+    ['frame-tick', '.t-tick'],                 // scale · unit · count · group name · status line · the toolbar's side note (frame)
+    ['range', '.fprun-label .muted'],          // a chart row's value range
+    ['strip-name', '.fprun-rowname'],          // a small strip's name (기울기 · Datum · 흔들림)
+    ['symbol', 'text[data-testid="fprun-rt-out"], .core-chip.t-mark'], // marks: outlier symbols · the sync tag
+  ];
   const hex = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map((x) => parseFloat(x)); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
   const parseVar = (name) => { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); const d = document.createElement('div'); d.style.color = v; document.body.appendChild(d); const c = hex(getComputedStyle(d).color); d.remove(); return c; };
   const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -52,11 +59,11 @@ function measureInPage() {
     const c = hex(cs.color); const level = Object.keys(levels).find((k) => same(c, levels[k])) ?? 'other';
     const off = !!el.closest('[disabled], .t-off');
     const area = el.closest('[data-area]')?.getAttribute('data-area') ?? null;
-    // the tick role by declaration (UI_01 3.3 t-tick: scale · unit · count · group name; review S3-37: the value range and
-    // the small row names of a chart; the outlier marks are symbols) — never by size
-    const tick = !!el.closest('.t-tick, .fprun-label .muted, .fprun-rowname, text.fprun-rt-out, [data-role="tick"]');
+    // review S3-38: 12 px only for a closed list of roles (UI_01 3.4), found by declaration (class) — never by size
+    const small = SMALL_ROLES.find(([, sel]) => el.closest(sel))?.[0] ?? null;
+    const tick = !!small;
     nodes.push({ text: n.textContent.trim().slice(0, 40), size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10), level, off, area,
-      contrast: Math.round(ratio(c, bgOf(el)) * 100) / 100, font: cs.fontFamily.split(',')[0].replace(/["']/g, ''), tick });
+      contrast: Math.round(ratio(c, bgOf(el)) * 100) / 100, font: cs.fontFamily.split(',')[0].replace(/["']/g, ''), tick, small });
   }
   // canvas text: from the fillText capture (every chart), else what the mock charts logged
   const toRgb = (s) => { const d = document.createElement('div'); d.style.color = s; document.body.appendChild(d); const c = hex(getComputedStyle(d).color); d.remove(); return c; };
@@ -72,7 +79,9 @@ function measureInPage() {
     const size = m ? parseFloat(m[2]) * (f.scale > 1 ? 1 : 1) : 0;
     const fg = toRgb(f.color);
     const bg = f.under && f.under[3] > 200 ? { r: f.under[0], g: f.under[1], b: f.under[2], a: 1 } : bgOf(f.canvas);
-    return { text: f.text, size, weight: m && m[1] ? 700 : 400, contrast: fg ? Math.round(ratio(fg, bg) * 100) / 100 : 0,
+    // canvas: the role from pf — in the new frame only pf('tick') gives a plain 12 px font in the paint family
+    const tick = size === 12 && !(m && m[1]) && /^(?:normal |400 )?12px Pretendard/.test(f.font);
+    return { text: f.text, size, tick, font: f.font, weight: m && m[1] ? 700 : 400, contrast: fg ? Math.round(ratio(fg, bg) * 100) / 100 : 0,
       bright: fg && levels['text-1'] && same(fg, levels['text-1']), name: f.color };
   });
   if (!canvas.length) for (const x of Object.values(window.__canvasText ?? {}).flat()) canvas.push(x);
@@ -102,6 +111,11 @@ function summary(m) {
     // for both; the strict number above stays
     pct14upNoTicksAll: (() => { const d = all.filter((x) => !x.tick), c = m.canvas.filter((x) => x.size > 12); return Math.round((100 * (d.filter((x) => x.size >= 14).length + c.filter((x) => x.size >= 14).length)) / Math.max(1, d.length + c.length)); })(),
     domTicks: all.filter((x) => x.tick).length,
+    // review S3-38 — the gate: text under 14 px outside the closed role list = 0 (DOM by class · canvas by pf's role)
+    outsideRole: all.filter((x) => x.size < 14 && !x.small).length + m.canvas.filter((x) => x.size < 14 && !x.tick).length,
+    outsideRoleSample: [...all.filter((x) => x.size < 14 && !x.small).map((x) => `${x.text} ${x.size}px`),
+      ...m.canvas.filter((x) => x.size < 14 && !x.tick).map((x) => `[canvas] ${x.text} ${x.font}`)].slice(0, 5),
+    smallByRole: Object.fromEntries([...new Set(all.filter((x) => x.small).map((x) => x.small))].map((r) => [r, all.filter((x) => x.small === r).length])),
     ticks: { n: m.canvas.filter((x) => x.size <= 12).length, under12: m.canvas.filter((x) => x.size < 12).length, names: [...new Set(m.canvas.filter((x) => x.size <= 12).map((x) => x.name))] }, // 12 px canvas text and the names it uses (chart-tick = the third level, UI_01)
     boldUnder14: all.filter((x) => x.weight >= 600 && x.size < 14).length,
     levels: { t1: share('text-1'), t2: share('text-2'), t3: share('text-3'), other: share('other') },

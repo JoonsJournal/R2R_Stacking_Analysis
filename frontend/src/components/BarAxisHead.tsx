@@ -40,11 +40,14 @@ export function BarAxisHead({ axis, pauses, selUid, testid = 'axis-head', onBarC
       if (e < 0 || x > W) return;
       const newRoll = i > 0 && axis.bars[i - 1].roll_id !== b.roll_id;
       if (b.uid === selUid || b.uid === hover) { ctx.fillStyle = b.uid === hover ? pc('chart-hover-wash', ink('rgba(28,31,36,0.08)')) : pc('chart-select-wash-2', 'rgba(31,95,191,0.18)'); ctx.fillRect(x, 0, e - x, H); }
-      ctx.fillStyle = newRoll ? pc('chart-rule-strong', ink('#1C1F24')) : pc('chart-tick', ink('#5B6470'));
-      ctx.fillRect(x - (newRoll ? 1 : 0), 20, newRoll ? 2.5 : 1, H - 20);
+      // new frame (review S3-39 ①): no bar tick when bars are closer than 4 px — the grade strip already shows the bars
+      // and a bar tick is a short mark under the roll-name line in the rule colour — never through the 14 px names
+      if (!on) { ctx.fillStyle = newRoll ? pc('chart-rule-strong', ink('#1C1F24')) : pc('chart-tick', ink('#5B6470')); ctx.fillRect(x - (newRoll ? 1 : 0), 20, newRoll ? 2.5 : 1, H - 20); }
+      else if (newRoll) { ctx.fillStyle = pc('chart-rule-strong', ''); ctx.fillRect(x - 1, 20, 2.5, H - 20); }
+      else if (e - x >= 4) { ctx.fillStyle = pc('chart-rule', ''); ctx.fillRect(x, H - 4, 1, 4); }
       if (newRoll || i === 0) {
         ctx.font = pf('label', 'bold 9px system-ui'); ctx.fillStyle = pc('chart-label', ink('#1C1F24'));
-        const rl = `R${order.length} ${rollCode(b.roll_id)}`, rx = Math.max(0, x + 2);
+        const rl = `R${order.length} ${rollCode(b.roll_id)}`, rx = Math.max(0, x + (on ? 6 : 2)); // (new frame: clear of the edge line)
         if (!on || rx > rollEnd + 8) { ctx.fillText(rl, rx, on ? 22 : 23); rollEnd = rx + ctx.measureText(rl).width; } // (new frame: no overlap)
         ctx.font = nameFont;
       }
