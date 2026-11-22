@@ -6,6 +6,13 @@ another window asks) finds the running job — leaving a screen does not stop it
 steps (between rolls, between sheets): the engine's own calculation of one roll is not cut (barshape stays as it is), so a
 cancel lands within one roll's time. A finished job is kept for KEEP_S seconds (its answer is in the calculation memos;
 an xlsx job keeps its file).
+
+v0.7 2판 4단계 차례 3 (docs/v070/arch/ARCH_04 6.5 · 6.6 — the server adapter): at most LIMIT jobs run at once; the rest
+queue in arrival order (`ahead`). The 2판 frame's places (a browser window's id) attach to a job by asking it; [취소] is
+"I stop waiting" (`leave`) — the job stops only when no place waits any more; a stop for everyone is `stop`. A job no
+place waits for gives way after YIELD_S — only when others queue (else it runs to its end); a silent place is let go
+after WAITER_TTL. The old frames' jobs have no places (`watched` False): these rules leave them as they were, and
+their snapshot still says "running" while queued (their screens poll while it says so).
 """
 from __future__ import annotations
 
@@ -16,10 +23,13 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 KEEP_S = 600
+LIMIT = 2  # jobs that run at once (ARCH_04 6.5 · D-26 — the setting's value)
+YIELD_S = 30.0  # a job no place waits for gives way after this — only while others queue (6.6)
+WAITER_TTL = 600.0  # a place not heard of for this long is let go (6.6 — a reload · a sleeping tab is not a leave)
 
 
 class Cancelled(Exception):
-    """The person cancelled: the job stops at the next step."""
+    """The person cancelled (or the job gave way): the job stops at the next step."""
 
 
 @dataclass
@@ -29,7 +39,7 @@ class CJob:
     key: str
     stages: list[tuple[str, str]]  # (key, words) in order
     weights: list[float] | None = None  # (each stage's share of the work — the time left; equal when not given)
-    status: str = "running"  # running · done · failed · cancelled
+    status: str = "running"  # queued · running · done · failed · cancelled
     stage: str = ""
     n: int = 0
     total: int = 0
@@ -42,6 +52,11 @@ class CJob:
     file: tuple[bytes, str, str] | None = None  # (body, media type, file name) — an xlsx job
     result: dict | None = None  # (small counts for the screen — [더 계산]'s made · failed)
     cancel_ev: threading.Event = field(default_factory=threading.Event)
+    root: str | None = None  # the dataset of the question (the 2판 list)
+    waiters: dict[str, float] = field(default_factory=dict)  # place -> last heard of
+    watched: bool = False  # a 2판 place attached once (the rules of 6.6 apply)
+    lonely_since: float | None = None
+    why: str | None = None  # cancelled: left (nobody waits) · stopped (for everyone) · yielded (gave way)
 
     def enter(self, stage: str, total: int = 0) -> None:
         now = time.time()
@@ -57,6 +72,15 @@ class CJob:
     def check(self) -> None:
         if self.cancel_ev.is_set():
             raise Cancelled()
+        if self.watched:  # 6.6: nobody waits and others queue → give way after YIELD_S (the steps done stay kept)
+            now = time.time()
+            if live(self, now) == 0:
+                self.lonely_since = self.lonely_since or now
+                if _queue and now - self.lonely_since >= YIELD_S:
+                    self.why = "yielded"
+                    raise Cancelled()
+            else:
+                self.lonely_since = None
 
     def fraction(self) -> float:
         keys = [k for k, _ in self.stages]
@@ -76,8 +100,9 @@ class CJob:
         keys = [k for k, _ in self.stages]
         cur = keys.index(self.stage) if self.stage in keys else -1
         eta = elapsed / p * (1 - p) if self.status == "running" and 0.02 < p < 1 else None
-        return {
-            "job_id": self.id, "kind": self.kind, "status": self.status, "stage": self.stage,
+        return {  # (the old frames' shape: a queued job says "running" — their screens poll while it does)
+            "job_id": self.id, "kind": self.kind, "status": "running" if self.status == "queued" else self.status, "stage": self.stage,
+            "queued": self.status == "queued", "ahead": ahead(self),
             "stages": [{"key": k, "label": lab, "state": ("done" if i < cur or self.status == "done" else "running" if i == cur and self.status == "running" else "waiting"),
                         "n": self.n if k == self.stage else None, "total": self.total if k == self.stage else None,
                         "s": round(self.stage_s.get(k, (now - self.stage_t0[k]) if k in self.stage_t0 else 0.0), 1)}
@@ -88,9 +113,36 @@ class CJob:
         }
 
 
+    def public(self) -> dict:
+        """The 2판 shape (frontend core/results `Job`)."""
+        sn = self.snapshot()
+        lab = dict(self.stages).get(self.stage, self.stage)
+        return {"id": self.id, "kind": self.kind, "status": self.status, "ahead": ahead(self), "stage": lab or None,
+                "n": self.n, "total": self.total, "etaS": sn["eta_s"], "waiters": live(self), "error": self.error, "why": self.why,
+                "root": self.root}
+
+
 _jobs: dict[str, CJob] = {}
 _by_key: dict[str, str] = {}
 _lock = threading.Lock()
+_gate = threading.Condition(_lock)
+_queue: list[str] = []  # queued job ids, first come first
+
+
+def live(job: CJob, now: float | None = None) -> int:
+    """The places waiting for it (silent ones let go — 6.6)."""
+    now = now or time.time()
+    for w in [w for w, t in job.waiters.items() if now - t > WAITER_TTL]:
+        del job.waiters[w]
+    return len(job.waiters)
+
+
+def ahead(job: CJob) -> int | None:
+    return _queue.index(job.id) if job.id in _queue else None
+
+
+def _running_n() -> int:
+    return sum(1 for j in _jobs.values() if j.status == "running")
 
 
 def _forget_old() -> None:
@@ -102,21 +154,35 @@ def _forget_old() -> None:
 
 
 def start(kind: str, key: str, stages: list[tuple[str, str]], fn: Callable[[CJob], None], ctx: Callable[[], object] | None = None,
-          weights: list[float] | None = None, reuse_done: bool = True) -> CJob:
+          weights: list[float] | None = None, reuse_done: bool = True, root: str | None = None) -> CJob:
     """The job for this question: the running one, a finished one (done, still kept — unless reuse_done is False: [더 계산]
     asks for more each time), or a new one. fn(job) does the work; ctx() is called first in the job's thread (it selects
     the request's dataset)."""
     with _lock:
         _forget_old()
         old = _jobs.get(_by_key.get(key, ""))
-        if old is not None and (old.status == "running" or (old.status == "done" and reuse_done)):
+        if old is not None and (old.status in ("running", "queued") or (old.status == "done" and reuse_done)):
             return old
-        job = CJob(id=uuid.uuid4().hex[:12], kind=kind, key=key, stages=stages, weights=weights)
+        job = CJob(id=uuid.uuid4().hex[:12], kind=kind, key=key, stages=stages, weights=weights, root=root)
+        if _running_n() >= LIMIT or _queue:  # (6.5: at most LIMIT at once — the rest queue, first come first)
+            job.status = "queued"
+            _queue.append(job.id)
         _jobs[job.id] = job
         _by_key[key] = job.id
 
     def run() -> None:
         try:
+            with _gate:  # wait for a turn
+                while job.status == "queued":
+                    if job.cancel_ev.is_set():
+                        _queue.remove(job.id)
+                        raise Cancelled()
+                    if _queue and _queue[0] == job.id and _running_n() < LIMIT:
+                        _queue.pop(0)
+                        job.status = "running"
+                        job.started = time.time()
+                        break
+                    _gate.wait(0.25)
             if ctx is not None:
                 ctx()
             fn(job)
@@ -129,6 +195,8 @@ def start(kind: str, key: str, stages: list[tuple[str, str]], fn: Callable[[CJob
             job.finished = time.time()
             if job.stage and job.stage not in job.stage_s:
                 job.stage_s[job.stage] = job.finished - job.stage_t0.get(job.stage, job.finished)
+            with _gate:
+                _gate.notify_all()  # (the next in the queue)
     threading.Thread(target=run, name=f"cjob-{kind}-{job.id}", daemon=True).start()
     return job
 
@@ -138,14 +206,40 @@ def get(job_id: str) -> CJob | None:
 
 
 def running(kind: str | None = None) -> list[CJob]:
-    return [j for j in _jobs.values() if j.status == "running" and (kind is None or j.kind == kind)]
+    return [j for j in _jobs.values() if j.status in ("running", "queued") and (kind is None or j.kind == kind)]
 
 
-def cancel(job_id: str) -> CJob | None:
+def cancel(job_id: str, why: str | None = None) -> CJob | None:
     j = _jobs.get(job_id)
-    if j is not None and j.status == "running":
+    if j is not None and j.status in ("running", "queued"):
+        j.why = j.why or why
         j.cancel_ev.set()
+        with _gate:
+            _gate.notify_all()
     return j
+
+
+def attach(job: CJob, place: str) -> None:
+    """A 2판 place waits for this job (asking it again keeps it attached — 6.6)."""
+    job.waiters[place] = time.time()
+    job.watched = True
+    job.lonely_since = None
+
+
+def leave(job_id: str, place: str) -> CJob | None:
+    """[취소] — this place stops waiting; the job stops only when no place waits any more (6.6)."""
+    j = _jobs.get(job_id)
+    if j is None:
+        return None
+    j.waiters.pop(place, None)
+    if j.watched and live(j) == 0:
+        cancel(job_id, "left")
+    return j
+
+
+def stop(job_id: str) -> CJob | None:
+    """Stop for everyone (after the confirmation in the status line — 6.6 꼭 멈춤)."""
+    return cancel(job_id, "stopped")
 
 
 def wait(job: CJob, timeout: float = 60.0) -> CJob:

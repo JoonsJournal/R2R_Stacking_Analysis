@@ -182,3 +182,21 @@ export function resolve(set: TargetSet, takes: Takes | Slots, binding: Binding, 
   }
   return { ...main, more, key: [main.key, ...names.map((n) => `${n}=${more[n].key}`)].join('#') };
 }
+
+/** The units of a fingerprint (`Resolved.key` — the question's `target`), for an adapter that turns a question into an
+ *  address (ARCH_04 7 — the first implementation): the unit and its marks, in order. Ids may hold `|` (a process's own
+ *  ids), so the state and part are taken from the front and the fence and the current one from the back. */
+export function unitsOfKey(key: string): { ref: TargetRef; marks: TargetRef[] }[] {
+  const main = key.split('#')[0];
+  const a = main.indexOf('|');
+  const b = a < 0 ? -1 : main.indexOf('|', a + 1);
+  if (b < 0) return [];
+  let body = main.slice(b + 1);
+  for (const tail of ['|c:', '|f:']) { const i = body.lastIndexOf(tail); if (i >= 0) body = body.slice(0, i); }
+  if (!body) return [];
+  return body.split(/\],(?=[^,\]]*\/[^,]*:)/).map((x) => (x.endsWith(']') ? x : `${x}]`)).flatMap((x) => {
+    const m = /^(.*)\[(.*)\]$/.exec(x);
+    const ref = m ? parseKey(m[1]) : null;
+    return ref ? [{ ref, marks: m![2] ? m![2].split('+').flatMap((k) => { const r = parseKey(k); return r ? [r] : []; }) : [] }] : [];
+  });
+}

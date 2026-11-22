@@ -1,7 +1,7 @@
 // resolve on the invented process (core/testkit — 지어낸 보기): the table of states (review START_S3 K2).
 import { describe, expect, it } from 'vitest';
 import { makeTree, ref } from '../testkit/process';
-import { resolve } from './resolve';
+import { resolve, unitsOfKey } from './resolve';
 import type { Binding, TargetRef, TargetSet, Takes } from './types';
 
 const set = (members: TargetRef[], more: Partial<TargetSet> = {}): TargetSet => ({
@@ -152,5 +152,24 @@ describe('slots (shape — U-99 D-2): a window that takes targets in different r
     const plain = resolve(s, shelves, ALL, tree);
     const asSlots = resolve(s, { main: shelves }, ALL, tree);
     expect(asSlots).toEqual(plain);
+  });
+});
+
+describe('unitsOfKey — the units back from a fingerprint (the adapter of a question to an address — step 3)', () => {
+  const back = (k: string) => unitsOfKey(k).map((u) => `${u.ref.kind}:${u.ref.id}${u.marks.length ? `[${u.marks.map((m) => m.id).join('+')}]` : ''}`);
+  it('units and their marks, in order — the fence and the current one are not units', () => {
+    const r = resolve(set([ref('box', 'A2'), ref('box', 'A3'), ref('shelf', 'B')]), shelves, ALL, tree);
+    expect(back(r.key)).toEqual(['shelf:A[A2+A3]', 'shelf:B']);
+    const w = resolve(set([ref('shelf', 'A')], { fence: { from: 1, to: 2 } as never }), shelves, ALL, tree, { part: 'whole' });
+    expect(w.key).toContain('|f:');
+    expect(back(w.key)).toEqual(['shelf:A']);
+    const p = resolve(set([ref('box', 'A1'), ref('box', 'A2')], { cur: ref('box', 'A2') }), boxPage, ALL, tree);
+    expect(p.key).toContain('|c:');
+    expect(back(p.key)).toEqual(['box:A1', 'box:A2']);
+  });
+  it('ids that hold "|" and "," of the fence stay whole (a process\'s own ids)', () => {
+    const k = 'ok|whole|st1/box:S1|A|B9@x[],st1/box:S1|A|B10@y[]|f:{"a":1,"b":2}';
+    expect(unitsOfKey(k).map((u) => u.ref.id)).toEqual(['S1|A|B9@x', 'S1|A|B10@y']);
+    expect(unitsOfKey('empty|whole|')).toEqual([]);
   });
 });

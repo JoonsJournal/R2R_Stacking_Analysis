@@ -1,5 +1,9 @@
-// The process side's reads from the server (stage 4 step 2 ① — the datasets for the explorer's roots). The result
-// adapter (core/results `Server`) comes with step 3.
+import { AskError, type Answer, type Job, type Question, type Server } from '../core/results/types';
+import { unitsOfKey } from '../core/targets';
+// The process side's reads from the server: the datasets for the explorer's roots (step 2 ①), and the result adapter
+// (core/results `Server` — step 3, ARCH_04 7 "물음 → 주소"): a registered analysis turns a question into the address of
+// the endpoint it is now (and, for a long one, the job that prepares it first). The answers' stamps come in headers
+// (X-Anda-Data · X-Anda-Boot); the jobs list and one job's waiting places are /q/jobs (backend app/qapi.py).
 export type Dataset = { id: string; name: string; n_bars: number; default?: boolean };
 
 export async function readDatasets(): Promise<Dataset[]> {
@@ -8,4 +12,73 @@ export async function readDatasets(): Promise<Dataset[]> {
   const v = (await r.json()) as unknown;
   if (!Array.isArray(v)) throw new Error('not a list');
   return v.map((d) => ({ id: String(d.id), name: String(d.name), n_bars: Number(d.n_bars) || 0, default: !!d.default }));
+}
+
+/** A registered analysis: the address of its answer (with `?dataset=` of the question's root), and for a long one the
+ *  address that starts the job preparing it (`POST`, the old frames' /jobs/prepare — a 2판 place waits on it). */
+export type Analysis = { url(q: Question, piece: string): string; prepare?(q: Question): string };
+
+/** The rolls of a question's target, grouped by equipment and model — the old endpoints take one of each. */
+export function rollsOf(q: Question): { eq: string; product: string; rolls: string[] } | null {
+  const rs = unitsOfKey(q.target).map((u) => u.ref).filter((r) => r.kind === 'roll');
+  if (!rs.length) return null;
+  const [eq, product] = rs[0].id.split('|');
+  return { eq, product, rolls: rs.map((r) => r.id.split('|').slice(2).join('|')) };
+}
+
+const enc = encodeURIComponent;
+const withDs = (u: string, root: string) => `${u}${u.includes('?') ? '&' : '?'}dataset=${enc(root)}`;
+
+/** The analyses the 2판 asks now (more come with their windows). */
+export const ANALYSES: Record<string, Analysis> = {
+  // the FP run chart (step 4's first model window — its options: value · ma …)
+  fprun: { url: (q) => { const r = rollsOf(q)!; const o = q.opt ?? {}; return `/equipments/${enc(r.eq)}/fp-run?product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${o.value ? `&value=${enc(String(o.value))}` : ''}${o.ma ? `&ma=${enc(String(o.ma))}` : ''}`; } },
+  // a long one: the roll diagnosis — prepared roll by roll as a job, then read
+  diagnosis: {
+    prepare: (q) => { const r = rollsOf(q)!; return `/jobs/prepare?what=diagnosis&eq=${enc(r.eq)}&product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}`; },
+    url: (q) => { const r = rollsOf(q)!; return `/equipments/${enc(r.eq)}/roll-diagnosis?product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}`; },
+  },
+};
+
+type OldJob = { job_id: string | null; status: string; queued?: boolean; ahead?: number | null; stages?: { key: string; label: string }[]; stage?: string; n?: number; total?: number; eta_s?: number | null; error?: string | null; ready?: boolean };
+type NewJob = { id: string; status: Job['status']; ahead?: number | null; stage?: string | null; n?: number; total?: number; etaS?: number | null; waiters?: number; error?: string | null; why?: string | null };
+
+const fromNew = (j: NewJob): Job => ({ id: j.id, status: j.status, ...(j.ahead != null ? { ahead: j.ahead } : {}), ...(j.stage ? { stage: j.stage } : {}),
+  n: j.n, total: j.total, ...(j.etaS != null ? { etaS: j.etaS } : {}), waiters: j.waiters, ...(j.error ? { error: j.error } : {}) });
+const fromOld = (j: OldJob): Job => ({ id: j.job_id ?? '', status: j.queued ? 'queued' : (j.status as Job['status']), ...(j.ahead != null ? { ahead: j.ahead } : {}),
+  ...(j.stage ? { stage: j.stages?.find((s) => s.key === j.stage)?.label ?? j.stage } : {}), n: j.n, total: j.total, ...(j.eta_s != null ? { etaS: j.eta_s } : {}),
+  ...(j.error ? { error: j.error } : {}) });
+
+/** The real server (ARCH_04 6.5): 5xx · the network = asked once more by the store; 404 of a job = gone. */
+export function realServer(o: { base?: string; analyses?: Record<string, Analysis>; fetch?: typeof fetch } = {}): Server {
+  const base = o.base ?? '/api';
+  const an = o.analyses ?? ANALYSES;
+  const f = o.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+  const call = async (url: string, init?: RequestInit): Promise<Response> => {
+    let r: Response;
+    try { r = await f(base + url, init); } catch (e) { throw new AskError(e instanceof Error ? e.message : String(e), true); }
+    if (r.status === 404 && url.startsWith('/q/jobs/')) throw new AskError('no such job', false, true);
+    if (!r.ok) throw new AskError(`${r.status} ${url.split('?')[0]}`, r.status >= 500);
+    return r;
+  };
+  return {
+    async ask(q, piece, waiter) {
+      const a = an[q.what];
+      if (!a) throw new AskError(`no analysis ${q.what}`, false);
+      if (a.prepare) {
+        const j = (await (await call(`${withDs(a.prepare(q), q.root)}&waiter=${enc(waiter)}`, { method: 'POST' })).json()) as OldJob;
+        if (!(j.ready || j.status === 'done')) return { kind: 'job', job: fromOld(j) };
+      }
+      const r = await call(withDs(a.url(q, piece), q.root));
+      const ans: Answer = { kind: 'data', qid: '', stamp: { data: { [q.root]: r.headers.get('X-Anda-Data') ?? '' }, boot: r.headers.get('X-Anda-Boot') ?? '' }, data: await r.json() };
+      return ans;
+    },
+    async job(id, waiter) { return fromNew((await (await call(`/q/jobs/${enc(id)}?waiter=${enc(waiter)}`)).json()) as NewJob); },
+    async jobs() {
+      const l = (await (await call('/q/jobs')).json()) as { jobs: NewJob[]; stamp: { data: Record<string, string>; set?: Record<string, string>; boot: string } };
+      return { jobs: l.jobs.map(fromNew), stamp: l.stamp };
+    },
+    async leave(id, waiter) { await call(`/q/jobs/${enc(id)}/leave?waiter=${enc(waiter)}`, { method: 'POST' }); },
+    async stop(id) { await call(`/q/jobs/${enc(id)}/stop`, { method: 'POST' }); },
+  };
 }

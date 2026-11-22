@@ -18,7 +18,7 @@ from barshape import pipeline, pooling
 from . import aggregate as agg
 from . import jobs as jobmod
 from . import db as dbapi
-from . import equipment_sizes, logs, paths, quality
+from . import equipment_sizes, logs, paths, qapi, quality
 from . import matrix as mx
 from . import models as m
 from .store import View, bar_detail, diff_dict, feature_dict, store
@@ -1263,7 +1263,7 @@ def _job_ctx():
 
 
 @data.post("/jobs/prepare")
-def job_prepare(what: str, eq: str, rolls: str, product: str | None = None, exclude: str = ""):
+def job_prepare(what: str, eq: str, rolls: str, product: str | None = None, exclude: str = "", waiter: str | None = None):
     """The heavy step of the chosen rolls (roll by roll — the slow part of the roll trend, the diagnosis and ⑤) and then the
     answer itself, kept in the memos the GET endpoints read: the screen asks this, watches the stages, and reads the
     answer at once afterwards. The same question again finds this job (a screen left and come back to — 현장 A2)."""
@@ -1300,7 +1300,11 @@ def job_prepare(what: str, eq: str, rolls: str, product: str | None = None, excl
         else:
             _cause(eq, rl, ex)
         job.step(1)
-    return compjobs.start("prepare", key, [("heavy", "롤마다 큰 계산"), ("final", f"{_PREP[what]} 계산")], work, _job_ctx(), [0.9, 0.1]).snapshot()
+    job = compjobs.start("prepare", key, [("heavy", "롤마다 큰 계산"), ("final", f"{_PREP[what]} 계산")], work, _job_ctx(), [0.9, 0.1],
+                         root=(store.data.info.get("id") if store.data else None))
+    if waiter:  # (a 2판 place asks: it waits for this job — ARCH_04 6.6)
+        compjobs.attach(job, waiter[:80])
+    return job.snapshot()
 
 
 @data.post("/jobs/rows")
@@ -1928,4 +1932,39 @@ def load_report(job_id: str, fmt: str = Query("json", pattern="^(json|csv)$")):
 
 
 app.include_router(data)
+
+
+def _data_stamps() -> dict[str, str]:
+    """Each dataset's version (the same parts as store.key — id · cache key · updated), short: the 2판 results are stale
+    when theirs changes (ARCH_04 6.7)."""
+    import hashlib
+    out = {}
+    for d, _ in _dataset_files():
+        if d.get("id"):
+            out[str(d["id"])] = hashlib.sha1(f"{d['id']}{d.get('cache_key') or ''}{d.get('updated') or ''}".encode()).hexdigest()[:12]
+    return out
+
+
+def _set_stamps() -> dict[str, str]:
+    """The settings each analysis reads (ARCH_04 6.7 ③ — anyone may change them)."""
+    from .rolltrend.settings import digest
+    d = digest()
+    return {"rolltrend": d, "diagnosis": d, "cause": d}
+
+
+app.include_router(qapi.router(_data_stamps, _set_stamps, _BOOT))
+
+
+@app.middleware("http")
+async def stamp_headers(request: Request, call_next):
+    """Every answer of a dataset carries its stamp (ARCH_04 6.7 ① — the 2판 adapter reads it): the dataset's version
+    and the server's start."""
+    resp = await call_next(request)
+    ds = request.query_params.get("dataset")
+    if ds:
+        k = _data_stamps().get(ds)
+        if k:
+            resp.headers["X-Anda-Data"] = k
+    resp.headers["X-Anda-Boot"] = _BOOT
+    return resp
 app.include_router(dbapi.router)
