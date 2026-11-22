@@ -1,0 +1,12 @@
+{
+  "_comment": "A stored workspace of shape 1 (invented process — core/testkit). Every later build must read it (ARCH_시험 M-3). Never edit; add shape-2.json when the shape changes.",
+  "app.theme": { "at": 1, "by": "w0", "value": "dark" },
+  "root": { "at": 1, "by": "w0", "value": "st1" },
+  "set.s1": { "at": 2, "by": "w0", "value": { "id": "s1", "origin": { "how": "explorer" }, "members": [{ "root": "st1", "kind": "shelf", "id": "A" }], "cur": null, "span": null, "fence": {}, "kept": false, "at": 2, "by": "w0" } },
+  "group.g1.target": { "at": 2, "by": "w0", "value": "s1" },
+  "win.w1": { "at": 3, "by": "w0", "value": { "kind": "line", "group": "g1", "binding": { "set": "follow", "pick": "all" }, "place": { "host": "h1", "board": "b1", "slot": "0" } } },
+  "win.w1.opt": { "at": 3, "by": "w0", "value": { "smooth": true } },
+  "kind.line.opt.smooth": { "at": 3, "by": "w0", "value": false },
+  "host.h1": { "at": 1, "by": "w0", "value": { "frame": true } },
+  "future.thing": { "at": 4, "by": "w9", "value": { "kept": "as it is" } }
+}

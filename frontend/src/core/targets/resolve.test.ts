@@ -87,6 +87,23 @@ describe('resolve — the table of states', () => {
   });
 });
 
+describe("a window's binding — what it says (review S3-5 · S3-6 · S3-7)", () => {
+  const t: Takes = { unit: 'box', way: 'page', fit: 'none' };
+  it('a window fixed to a member that left the set says gone — not an empty picture with ok', () => {
+    const r = resolve(set([ref('box', 'A1')]), t, { set: 'follow', pick: { fixed: 'st1/box:A2' } }, tree);
+    expect([r.state, r.units]).toEqual([{ k: 'gone', refs: [ref('box', 'A2')] }, []]);
+  });
+  it('bound to the current one with no current one: the first unit is drawn and its place is told (1 / n)', () => {
+    const r = resolve(set([ref('box', 'A1'), ref('box', 'A2')]), t, { set: 'follow', pick: 'cur' }, tree);
+    expect([keys(r), r.cur.index, r.n.units]).toEqual([['A1'], 0, 2]);
+  });
+  it.skip('mixed groups shown split keep the upper end per group (stage 5 — the matrix)', () => {
+    const s = set([ref('box', 'A1'), ref('box', 'A2'), ref('box', 'B1')]);
+    const r = resolve(s, { unit: 'box', way: 'tiles', fit: 'none', same: ['shelf'], mixed: 'split', max: 1, over: 'refuse' }, ALL, tree);
+    expect(r.units.length).toBeLessThanOrEqual(2);
+  });
+});
+
 describe('names that move — found again by the anchors (the split and the merge)', () => {
   it('renamed: follows, and says so', () => {
     const t2 = makeTree(undefined, { moved: { 'shelf:A': { k: 'renamed', to: ref('shelf', 'A9') } } });

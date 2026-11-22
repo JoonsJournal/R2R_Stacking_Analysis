@@ -8,6 +8,12 @@ export type ResolveOpt = { part?: 'marks' | 'whole'; setOf?: (id: string) => Tar
 
 const emptyLeft = (): Left => ({ outside: [], renamed: [], widened: [], gone: [], unfit: [] });
 
+/** A key `root/kind:id` back to a pointer (only to name what is gone). */
+function parseKey(k: string): TargetRef | null {
+  const m = /^([^/]+)\/([^:]+):(.+)$/.exec(k);
+  return m ? { root: m[1], kind: m[2], id: m[3] } : null;
+}
+
 /** Does this slot take a member of that kind (as it is, by going up, or by going down)? */
 export function accepts(tree: TreeView, t: Takes, kind: string): boolean {
   if (kind === t.unit) return true;
@@ -104,6 +110,8 @@ function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick
 
   // the same ancestors (e.g. one group above) — split by it, or refuse
   let state: State = { k: 'ok' };
+  // NOTE (review S3-7): when mixed groups are shown split, the upper end is not checked per group yet — each group
+  // could draw past `max`. Filled in at stage 5 with the first window that splits (the matrix); see the skipped test.
   for (const by of t.same ?? []) {
     const groups = new Map<string, Unit[]>();
     for (const u of units) {
@@ -127,13 +135,22 @@ function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick
     units = t.over === 'page' ? [units[curIndex ?? 0]] : [];
   }
   // the window's binding: all · the current one · one fixed member
+  let shown: number | null = curIndex; // the unit drawn when one is drawn — the frame writes "i / n" (review S3-6)
   if (state.k === 'ok' || state.k === 'over') {
-    if (pick === 'cur' && units.length > 1) units = [units[curIndex ?? 0]];
+    if (pick === 'cur' && units.length > 1) { shown = curIndex ?? 0; units = [units[shown]]; }
     else if (typeof pick === 'object') {
-      const f = units.find((u) => keyOf(u.ref) === pick.fixed || u.from.some((x) => keyOf(x) === pick.fixed));
-      units = f ? [f] : [];
+      const all = order.map((k) => byKey.get(k)!);
+      const i = units.findIndex((u) => keyOf(u.ref) === pick.fixed || u.from.some((x) => keyOf(x) === pick.fixed));
+      if (i < 0) {
+        // the fixed member is no longer in the set: say so, never an empty picture with ok (review S3-5)
+        const gone = all.find((u) => keyOf(u.ref) === pick.fixed)?.ref ?? parseKey(pick.fixed);
+        return { ...base({ k: 'gone', refs: gone ? [gone] : [] }), n: { picked: members.length, units: total } };
+      }
+      shown = i;
+      units = [units[i]];
     }
   }
+  if (state.k === 'over' && t.over === 'page' && shown === null) shown = 0;
 
   const hasMarks = units.some((u) => u.marks.length);
   const want = opt.part ?? (t.part === 'whole' ? 'whole' : 'marks');
@@ -142,7 +159,7 @@ function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick
   const withFence = part === 'whole' ? `|f:${JSON.stringify(set.fence)}` : '';
   const withCur = t.way === 'page' || t.way === 'one' ? `|c:${set.cur ? keyOf(set.cur) : ''}` : '';
   return {
-    units, part, left, cur: { index: curIndex, ref: set.cur }, n: { picked: members.length, units: total }, state,
+    units, part, left, cur: { index: shown, ref: set.cur }, n: { picked: members.length, units: total }, state,
     key: `${state.k}|${part}|${keyParts}${withFence}${withCur}`,
   };
 }
