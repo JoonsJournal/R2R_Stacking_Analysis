@@ -2,7 +2,7 @@
 // { at, by, value | gone } — one key per unit of ordering, the same names as the bus envelope and this browser's
 // storage. The typed workspace is derived from it. No owner: every window holds a replica; the later (at, by) wins
 // per key (ARCH_03 6.4), the same rule as storage (core/platform `later`).
-import { later, type Rec, type Store } from '../platform';
+import { later, makeClock, type Clock, type Rec, type Store } from '../platform';
 
 export type Entry = Rec;
 export type Model = Map<string, Entry>;
@@ -12,24 +12,30 @@ export type Change = { key: string; value?: unknown; gone?: true };
 /** What goes on the bus: the change with its act stamp. */
 export type Envelope = Change & { at: number; by: string };
 
-/** The key families (ARCH_01 6.1 · 6.3). Ids and option keys must not contain a dot. */
+/** A key part: '%' and '.' escaped, so an id or option name with a dot (a root from a file name) cannot be read as
+ *  another key (review S3-24). `view` reads the parts back with `unpart`. */
+export const part = (s: string): string => s.replace(/%/g, '%25').replace(/\./g, '%2E');
+export const unpart = (s: string): string => s.replace(/%2E/g, '.').replace(/%25/g, '%');
+const P = part;
+
+/** The key families (ARCH_01 6.1 · 6.3). Every id and option name goes through `part`. */
 export const K = {
-  app: (field: string) => `app.${field}`,
+  app: (field: string) => `app.${P(field)}`,
   root: () => 'root',
-  rootOpt: (root: string, opt: string) => `roots.${root}.${opt}`,
-  set: (id: string) => `set.${id}`,
-  back: (group: string) => `back.${group}`,
-  groupTarget: (id: string) => `group.${id}.target`,
-  groupPos: (id: string, kind: string) => `group.${id}.pos.${kind}`,
-  groupView: (id: string, key: string) => `group.${id}.view.${key}`,
-  win: (id: string) => `win.${id}`,
-  winOpt: (id: string) => `win.${id}.opt`,
-  winView: (id: string) => `win.${id}.view`,
-  kindOpt: (kind: string, opt: string) => `kind.${kind}.opt.${opt}`,
-  host: (id: string) => `host.${id}`,
-  hostBoards: (id: string) => `host.${id}.boards`,
-  hostAt: (id: string) => `host.${id}.at`,
-  hostSide: (id: string) => `host.${id}.side`,
+  rootOpt: (root: string, opt: string) => `roots.${P(root)}.${P(opt)}`,
+  set: (id: string) => `set.${P(id)}`,
+  back: (group: string) => `back.${P(group)}`,
+  groupTarget: (id: string) => `group.${P(id)}.target`,
+  groupPos: (id: string, kind: string) => `group.${P(id)}.pos.${P(kind)}`,
+  groupView: (id: string, key: string) => `group.${P(id)}.view.${P(key)}`,
+  win: (id: string) => `win.${P(id)}`,
+  winOpt: (id: string) => `win.${P(id)}.opt`,
+  winView: (id: string) => `win.${P(id)}.view`,
+  kindOpt: (kind: string, opt: string) => `kind.${P(kind)}.opt.${P(opt)}`,
+  host: (id: string) => `host.${P(id)}`,
+  hostBoards: (id: string) => `host.${P(id)}.boards`,
+  hostAt: (id: string) => `host.${P(id)}.at`,
+  hostSide: (id: string) => `host.${P(id)}.side`,
 };
 
 /** Which bus kind a key travels in (ARCH_01 6.3 · ARCH_03 6.3). */
@@ -46,48 +52,61 @@ export const value = <T,>(m: Model, key: string): T | undefined => {
   return e && !e.gone ? (e.value as T) : undefined;
 };
 
-/** Merge one stamped entry; returns true when it changed the replica (a later act). */
+/** Merge one stamped entry; returns true when it changed the replica (a later act; the same act again is not). */
 export function merge(m: Model, key: string, e: Entry): boolean {
   const old = m.get(key);
-  if (old && !later(e, old) && !(e.at === old.at && e.by === old.by)) return false;
-  if (old && old.at === e.at && old.by === e.by) return false; // the same act again
+  if (old && !later(e, old)) return false;
   m.set(key, e);
   return true;
 }
+
+/** What an act did: what to send on the bus, and the keys this browser could not keep (storage full) — the frame says
+ *  it once (ARCH_06 6.8 · review S3-22). */
+export type Applied = { sent: Envelope[]; unsaved: string[] };
 
 export type Ws = {
   /** This window's replica. */
   readonly model: Model;
   /** False when an older build shares the storage with a newer one: read only (ARCH_01 6.6 · ARCH_06 6.3). */
   writable: boolean;
-  /** An act of this window: stamp, merge, write to storage (this window only), and return what to send on the bus. */
-  apply(changes: Change[], at: number): Envelope[];
+  /** An act of this window: stamp, merge, write to storage (this window only), and return what to send on the bus.
+   *  The time comes from the window's clock; each key is stamped after what it overwrites (review S3-23). */
+  apply(changes: Change[]): Applied;
   /** What another window sent: merge only — never written to storage by the receiver (ARCH_01 6.4). */
   receive(envs: Envelope[]): string[];
   /** Keys this window has, with their stamps (for `have`). */
   heads(): Record<string, { at: number; by: string }>;
 };
 
-export function openWs(by: string, store: Store | null, start: Model = new Map()): Ws {
+export function openWs(by: string, store: Store | null, start: Model = new Map(), clock: Clock = makeClock()): Ws {
   const model: Model = start;
+  for (const e of model.values()) clock.seen(e.at);
   const ws: Ws = {
     model,
     writable: true,
-    apply(changes, at) {
-      const out: Envelope[] = [];
+    apply(changes) {
+      const now = clock.tick();
+      const sent: Envelope[] = [];
+      const unsaved: string[] = [];
       for (const c of changes) {
+        // an act after what this window has seen is after it in meaning too: stamp it after the value it overwrites
+        const old = model.get(c.key);
+        const at = old ? Math.max(now, old.at + 1) : now;
+        clock.seen(at);
         const e: Entry = c.gone ? { at, by, gone: true } : { at, by, value: c.value };
-        if (!merge(model, c.key, e)) continue; // a later act already holds this key
+        merge(model, c.key, e);
         if (store && ws.writable) {
-          if (c.gone) store.gone(c.key, at, by); else store.put(c.key, c.value, at, by);
+          const r = c.gone ? store.gone(c.key, at, by) : store.put(c.key, c.value, at, by);
+          if (r === 'full') unsaved.push(c.key);
         }
-        out.push({ ...c, at, by });
+        sent.push({ ...c, at, by });
       }
-      return out;
+      return { sent, unsaved };
     },
     receive(envs) {
       const changed: string[] = [];
       for (const v of envs) {
+        clock.seen(v.at);
         const e: Entry = v.gone ? { at: v.at, by: v.by, gone: true } : { at: v.at, by: v.by, value: v.value };
         if (merge(model, v.key, e)) changed.push(v.key);
       }

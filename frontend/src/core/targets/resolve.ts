@@ -1,18 +1,14 @@
 // resolve(set, takes, binding) → what a window draws and what the frame says (docs/v070/arch/ARCH_02 6.6).
 // Pure: the tree comes in as a synchronous view (tree.ts), other sets through `setOf` (for bound slots).
 import { ancestorOf, descend, kindChain, type TreeView } from './tree';
-import { keyOf, type Binding, type Fence, type Left, type Resolved, type State, type TargetRef, type TargetSet, type Takes, type Unit } from './types';
+import { keyOf, parseKey, type Binding, type Fence, type Left, type Resolved, type State, type TargetRef, type TargetSet, type Takes, type Unit } from './types';
 
 export type Slots = { main: Takes; more?: Record<string, Takes> };
 export type ResolveOpt = { part?: 'marks' | 'whole'; setOf?: (id: string) => TargetSet | undefined };
 
 const emptyLeft = (): Left => ({ outside: [], renamed: [], widened: [], gone: [], unfit: [] });
 
-/** A key `root/kind:id` back to a pointer (only to name what is gone). */
-function parseKey(k: string): TargetRef | null {
-  const m = /^([^/]+)\/([^:]+):(.+)$/.exec(k);
-  return m ? { root: m[1], kind: m[2], id: m[3] } : null;
-}
+
 
 /** Does this slot take a member of that kind (as it is, by going up, or by going down)? */
 export function accepts(tree: TreeView, t: Takes, kind: string): boolean {

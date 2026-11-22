@@ -57,10 +57,10 @@ function summary(m) {
   return {
     textNodes: all.length, canvasText: m.canvas.length,
     minPx: Math.min(...sizes), under12: sizes.filter((s) => s < 12).length,
-    pct13up: Math.round((100 * all.filter((x) => x.size >= 13).length) / n),
+    pct14up: Math.round((100 * all.filter((x) => x.size >= 14).length) / n),
     // review S3-9: the 70 % share is over text without the ticks (canvas text other than chart-tick counts); the ticks
     // are checked on their own — 12 px or more and never the brightest level
-    pct13upNoTicks: (() => { const c = m.canvas.filter((x) => x.name !== 'chart-tick'); return Math.round((100 * (all.filter((x) => x.size >= 13).length + c.filter((x) => x.size >= 13).length)) / Math.max(1, all.length + c.length)); })(),
+    pct14upNoTicks: (() => { const c = m.canvas.filter((x) => x.name !== 'chart-tick'); return Math.round((100 * (all.filter((x) => x.size >= 14).length + c.filter((x) => x.size >= 14).length)) / Math.max(1, all.length + c.length)); })(),
     ticks: { n: m.canvas.filter((x) => x.name === 'chart-tick').length, under12: m.canvas.filter((x) => x.name === 'chart-tick' && x.size < 12).length, names: [...new Set(m.canvas.filter((x) => x.size <= 12).map((x) => x.name))] }, // 12 px canvas text and the names it uses (chart-tick = the third level, UI_01)
     boldUnder14: all.filter((x) => x.weight >= 600 && x.size < 14).length,
     levels: { t1: share('text-1'), t2: share('text-2'), t3: share('text-3'), other: share('other') },

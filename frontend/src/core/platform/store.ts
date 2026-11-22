@@ -45,6 +45,15 @@ export type Store = {
 
 const APP = /^[a-z][a-z0-9-]{1,30}$/;
 
+/** The shapes of `app` that have keys in this browser's storage (to know a newer build wrote here — review S3-25). */
+export function shapesOf(app: string, raw: Raw | null = browserRaw()): number[] {
+  if (!raw) return [];
+  const re = new RegExp(`^anda\\.${app.replace(/[-]/g, '\\-')}\\.ws(\\d+)\\.`);
+  const out = new Set<number>();
+  for (let i = 0; i < raw.length; i++) { const m = re.exec(raw.key(i) ?? ''); if (m) out.add(Number(m[1])); }
+  return [...out].sort((a, b) => a - b);
+}
+
 export function placeOf(app: string, shape: number): string {
   if (!APP.test(app)) throw new Error(`app id must be lower-case letters, digits and '-': ${app}`);
   if (!Number.isInteger(shape) || shape < 1) throw new Error(`shape must be a whole number from 1: ${shape}`);

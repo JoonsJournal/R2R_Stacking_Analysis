@@ -34,7 +34,15 @@ export type TargetRef = {
   via?: string[];
 };
 
-export const keyOf = (r: TargetRef): string => `${r.root}/${r.kind}:${r.id}`;
+const esc = (s: string) => s.replace(/%/g, '%25').replace(/\//g, '%2F').replace(/:/g, '%3A');
+const unesc = (s: string) => s.replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%25/g, '%');
+/** The key of a pointer: `root/kind:id` — '/' and ':' (and '%') in the root and the kind are escaped, so a root that
+ *  came from a file name cannot be read as another key (review S3-24). The id is everything after the first ':'. */
+export const keyOf = (r: TargetRef): string => `${esc(r.root)}/${esc(r.kind)}:${r.id}`;
+export function parseKey(k: string): TargetRef | null {
+  const m = /^([^/]+)\/([^:]+):(.+)$/.exec(k);
+  return m ? { root: unesc(m[1]), kind: unesc(m[2]), id: m[3] } : null;
+}
 export const sameRef = (a: TargetRef | null | undefined, b: TargetRef | null | undefined): boolean =>
   !!a && !!b && keyOf(a) === keyOf(b);
 

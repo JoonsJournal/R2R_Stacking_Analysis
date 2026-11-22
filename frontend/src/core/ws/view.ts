@@ -2,7 +2,7 @@
 // sets, steps back and each sync group's target live under their own keys.
 import type { Group, TargetsModel } from '../targets/act';
 import type { Binding, TargetSet } from '../targets/types';
-import { K, type Change, type Model } from './model';
+import { K, unpart, type Change, type Model } from './model';
 
 export type Place = { host: string; board: string; slot: string } | null;
 /** One window: what kind, which group, how it is bound, where it is. Unknown kinds are kept as they are. */
@@ -31,7 +31,7 @@ export function view(m: Model): Workspace {
   for (const [key, e] of m) {
     if (e.gone) continue;
     const v = e.value;
-    const p = key.split('.');
+    const p = key.split('.').map(unpart);
     switch (p[0]) {
       case 'app': w.app[p[1]] = v; break;
       case 'root': w.root = v as string; break;
@@ -88,6 +88,12 @@ export function targetChanges(before: TargetsModel, after: TargetsModel): Change
     const b = before.groups[id];
     if (!b || b.target !== g.target) out.push({ key: K.groupTarget(id), value: g.target });
     if (!b || !same(b.back, g.back)) out.push({ key: K.back(id), value: g.back });
+  }
+  // a sync group that is gone: its target and its step back go too (review S3-26). targets.act does not remove groups
+  // yet (groups are made and removed by core/sync — K4); this keeps the bridge right when it does.
+  for (const id of Object.keys(before.groups)) {
+    if (after.groups[id]) continue;
+    out.push({ key: K.groupTarget(id), gone: true }, { key: K.back(id), gone: true });
   }
   return out;
 }
