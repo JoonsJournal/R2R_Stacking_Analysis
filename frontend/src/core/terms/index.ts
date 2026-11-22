@@ -91,7 +91,7 @@ registerTerms({
   'core.say.switchedRoot': '바꿨습니다 — 선택한 {n}개를 비움',
   'core.roots.loading': '목록을 읽는 중',
   'core.roots.failed': '목록을 읽지 못함 — {why}',
-  'core.win.moreLater': '창의 명령은 다음 조각에서',
+  'core.win.moreLater': '창의 명령은 다음 판에서',
   'core.ws.unsaved': '이 브라우저에 남기지 못한 것이 {n}개 있습니다 — 닫으면 다른 창이 든 것만 남습니다',
   'core.ws.readOnly': '이 창에서 바꾼 것은 남지 않습니다 — 더 새 판이 열려 있습니다',
   'core.tree.loading': '읽는 중',

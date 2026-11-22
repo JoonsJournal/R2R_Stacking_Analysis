@@ -101,6 +101,11 @@ const BASE = process.argv[2];
   const d0 = await themeOf2(a);
   await dup.click('.core-merged-right [data-cmd="theme"]'); await dup.waitForTimeout(500);
   check('S4-6: the two hear each other (the theme switched in the duplicate switches the first)', (await themeOf2(a)) !== d0, { d0 });
+  // a reload of the same tab is the same window: its id stays, nothing is copied (the old page's channel closed first)
+  const boardsBefore = (await state(a)).tabs.length;
+  await a.reload({ waitUntil: 'networkidle' }); await a.waitForTimeout(1500);
+  check('S4-6: a reload keeps the id and does not copy the boards', (await a.evaluate(() => sessionStorage.getItem('anda.baro.win'))) === idA && (await state(a)).tabs.length === boardsBefore,
+    { idAfter: await a.evaluate(() => sessionStorage.getItem('anda.baro.win')), boardsBefore, after: (await state(a)).tabs.length });
   check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); } // a step that cannot be taken fails, and the results so far still print
   await b.close();

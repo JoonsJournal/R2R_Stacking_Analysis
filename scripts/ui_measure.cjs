@@ -2,11 +2,15 @@
 // colour actually painted behind, the frame's own text count, the real font, canvas text. Headless Chrome.
 // Run: NODE_PATH=frontend/node_modules node scripts/ui_measure.cjs <base-url> <out-dir> [shot …]
 //   a shot = name:width:height:query  e.g.  d1920:1920:1065:theme=dark&layout=four
+// SETUP=<module> (optional): `async (page, query) => …` brings the page into its scene after it loads (the 2판 frame:
+// scripts/v07_scenes.cjs). PREFIX=<text> names the photos (default S3_4_).
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
 const [base, outDir, ...shots] = process.argv.slice(2);
+const SETUP = process.env.SETUP ? require(path.resolve(process.env.SETUP)) : null;
+const PREFIX = process.env.PREFIX ?? 'S3_4_';
 if (!base || !outDir || !shots.length) { console.error('usage: ui_measure.cjs <base-url> <out-dir> name:w:h:query …'); process.exit(2); }
 
 /** Before any page script: wrap fillText to record text · font · colour · the colour already painted under it. */
@@ -143,12 +147,13 @@ function summary(m) {
     await p.goto(`${base}${base.includes('?') ? '&' : '?'}${query}&measure=1`, { waitUntil: 'networkidle' });
     await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(400);
-    await p.screenshot({ path: path.join(outDir, `S3_4_${name}.png`) });
+    if (SETUP) { await SETUP(p, new URLSearchParams(query)); await p.waitForTimeout(500); }
+    await p.screenshot({ path: path.join(outDir, `${PREFIX}${name}.png`) });
     const m = await p.evaluate(measureInPage);
     out[name] = summary(m);
     console.log(name, JSON.stringify(out[name]));
     await ctx.close();
   }
   await browser.close();
-  fs.writeFileSync(path.join(outDir, 'S3_4_measure.json'), JSON.stringify(out, null, 1));
+  fs.writeFileSync(path.join(outDir, `${PREFIX}measure.json`), JSON.stringify(out, null, 1));
 })();

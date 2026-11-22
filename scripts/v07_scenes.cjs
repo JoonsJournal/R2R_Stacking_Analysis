@@ -1,0 +1,15 @@
+// The 2판 frame's scenes for the measuring script (review S4-10 — SETUP=scripts/v07_scenes.cjs): the shot's query says
+// `layout` (one · two · four — that many windows of the first kind) · `theme` (dark · light) · `pick` (1 = open the
+// first equipment › model › roll and choose the roll, so the windows have something).
+module.exports = async (p, q) => {
+  const n = { one: 1, two: 2, four: 4 }[q.get('layout') ?? 'one'] ?? 1;
+  if (q.get('theme') === 'light') { await p.click('.core-merged-right [data-cmd="theme"]'); await p.waitForTimeout(200); }
+  for (let i = 0; i < n; i++) { await p.click('.core-rbtn[data-cmd^="open."]'); await p.waitForTimeout(120); }
+  if (q.get('pick') === '1') {
+    await p.locator('[role=treeitem][aria-level="2"]').nth(0).locator('.core-fold').click(); await p.waitForTimeout(300);
+    await p.locator('[role=treeitem][aria-level="3"]').nth(0).locator('.core-fold').click(); await p.waitForTimeout(300);
+    await p.locator('[role=treeitem][aria-level="4"]').nth(0).locator('.core-fold').click(); await p.waitForTimeout(800);
+    await p.locator('[role=treeitem][aria-level="4"]').nth(0).click(); await p.waitForTimeout(300);
+  }
+  const v = p.viewportSize(); await p.mouse.move(v.width / 2, 10); await p.waitForTimeout(200); // (in the title line — no tooltip in the photo)
+};

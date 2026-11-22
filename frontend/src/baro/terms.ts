@@ -15,5 +15,5 @@ registerTerms({
   'baro.unit.layer': '{n}층',
   'baro.explorer.others': '다른 데이터 세트',
   'baro.explorer.switchTo': '{name} 으로 바꿈 — 지금 선택은 비움(창은 그대로)',
-  'baro.fprun.notYet': '롤 {n}개 — 차트는 첫 본보기(4단계 차례 4)에서',
+  'baro.fprun.notYet': '롤 {n}개 — 차트는 다음 판에서',
 }, 'baro');
