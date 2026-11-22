@@ -7,8 +7,9 @@ steps (between rolls, between sheets): the engine's own calculation of one roll 
 cancel lands within one roll's time. A finished job is kept for KEEP_S seconds (its answer is in the calculation memos;
 an xlsx job keeps its file).
 
-v0.7 2판 4단계 차례 3 (docs/v070/arch/ARCH_04 6.5 · 6.6 — the server adapter): at most LIMIT jobs run at once; the rest
-queue in arrival order (`ahead`). The 2판 frame's places (a browser window's id) attach to a job by asking it; [취소] is
+v0.7 2판 4단계 차례 3 (docs/v070/arch/ARCH_04 6.5 · 6.6 — the server adapter): a job a 2판 place starts runs when fewer
+than LIMIT run (every job counts), else queues in arrival order (`ahead`). The old frames' jobs run at once, as in rc8
+(review S4-18 — no queue for them until a limit for all is decided with the user). The values: app/jobs.json. The 2판 frame's places (a browser window's id) attach to a job by asking it; [취소] is
 "I stop waiting" (`leave`) — the job stops only when no place waits any more; a stop for everyone is `stop`. A job no
 place waits for gives way after YIELD_S — only when others queue (else it runs to its end); a silent place is let go
 after WAITER_TTL. The old frames' jobs have no places (`watched` False): these rules leave them as they were, and
@@ -23,9 +24,21 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 KEEP_S = 600
-LIMIT = 2  # jobs that run at once (ARCH_04 6.5 · D-26 — the setting's value)
-YIELD_S = 30.0  # a job no place waits for gives way after this — only while others queue (6.6)
-WAITER_TTL = 600.0  # a place not heard of for this long is let go (6.6 — a reload · a sleeping tab is not a leave)
+
+
+def _settings() -> dict:
+    import json
+    from pathlib import Path
+    try:
+        return json.loads((Path(__file__).parent / "jobs.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+_S = _settings()
+LIMIT = int(_S.get("limit", 2))  # 2판 jobs run while fewer than this run (ARCH_04 6.5 · D-26 — app/jobs.json)
+YIELD_S = float(_S.get("yield_s", 30))  # a job no place waits for gives way after this — only while others queue (6.6)
+WAITER_TTL = float(_S.get("waiter_ttl_s", 600))  # a place not heard of for this long is let go (6.6 — a reload is not a leave)
 
 
 class Cancelled(Exception):
@@ -154,7 +167,7 @@ def _forget_old() -> None:
 
 
 def start(kind: str, key: str, stages: list[tuple[str, str]], fn: Callable[[CJob], None], ctx: Callable[[], object] | None = None,
-          weights: list[float] | None = None, reuse_done: bool = True, root: str | None = None) -> CJob:
+          weights: list[float] | None = None, reuse_done: bool = True, root: str | None = None, place: str | None = None) -> CJob:
     """The job for this question: the running one, a finished one (done, still kept — unless reuse_done is False: [더 계산]
     asks for more each time), or a new one. fn(job) does the work; ctx() is called first in the job's thread (it selects
     the request's dataset)."""
@@ -164,11 +177,14 @@ def start(kind: str, key: str, stages: list[tuple[str, str]], fn: Callable[[CJob
         if old is not None and (old.status in ("running", "queued") or (old.status == "done" and reuse_done)):
             return old
         job = CJob(id=uuid.uuid4().hex[:12], kind=kind, key=key, stages=stages, weights=weights, root=root)
-        if _running_n() >= LIMIT or _queue:  # (6.5: at most LIMIT at once — the rest queue, first come first)
+        # (6.5: a 2판 place's job queues when LIMIT run or others wait — first come first; the old frames' jobs run at once)
+        if place is not None and (_running_n() >= LIMIT or _queue):
             job.status = "queued"
             _queue.append(job.id)
         _jobs[job.id] = job
         _by_key[key] = job.id
+        if place is not None:
+            attach(job, place)
 
     def run() -> None:
         try:

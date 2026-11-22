@@ -1301,8 +1301,8 @@ def job_prepare(what: str, eq: str, rolls: str, product: str | None = None, excl
             _cause(eq, rl, ex)
         job.step(1)
     job = compjobs.start("prepare", key, [("heavy", "롤마다 큰 계산"), ("final", f"{_PREP[what]} 계산")], work, _job_ctx(), [0.9, 0.1],
-                         root=(store.data.info.get("id") if store.data else None))
-    if waiter:  # (a 2판 place asks: it waits for this job — ARCH_04 6.6)
+                         root=(store.data.info.get("id") if store.data else None), place=waiter[:80] if waiter else None)
+    if waiter:  # (a 2판 place asks the running job again: it waits for it too — ARCH_04 6.6)
         compjobs.attach(job, waiter[:80])
     return job.snapshot()
 

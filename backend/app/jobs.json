@@ -1,0 +1,6 @@
+{
+  "_comment": "v0.7 2판 4단계 — the server's long jobs (ARCH_04 6.5 · 6.6; review S4-18). limit: jobs from the 2판 frame's places that run at once — the rest queue first come first (the old frames' jobs run at once as in rc8, and count). yield_s: a 2판 job nobody waits for gives way after this, only while others queue. waiter_ttl_s: a place not heard of for this long is let go. [확인필요] the operating server's cores — a limit for every job is decided with the user after that (REVIEW_S4_9 S4-18).",
+  "limit": 2,
+  "yield_s": 30,
+  "waiter_ttl_s": 600
+}

@@ -1,5 +1,5 @@
-"""v0.7 2판 4단계 차례 3 — the server adapter (docs/v070/arch/ARCH_04 6.5 · 6.6 · 6.7): at most LIMIT jobs at once, the
-rest queue first come first (`ahead`); places attach by asking; [취소] = leave (the job stops only when nobody waits);
+"""v0.7 2판 4단계 차례 3 — the server adapter (docs/v070/arch/ARCH_04 6.5 · 6.6 · 6.7): a 2판 place's job runs while fewer
+than LIMIT run, else queues first come first (`ahead`); the old frames' jobs run at once as in rc8 and count (S4-18); places attach by asking; [취소] = leave (the job stops only when nobody waits);
 stop for everyone; a job nobody waits for gives way only while others queue; a silent place is let go; the old frames'
 jobs keep their shape ("running" while queued) and are not stopped by these rules; every list and answer carries the
 stamps (data · settings · boot)."""
@@ -59,7 +59,7 @@ def test_at_most_limit_at_once_the_rest_queue_first_come_first():
     for i in range(4):
         g, w = gated()
         gates.append(g)
-        jobs.append(compjobs.start("test", f"q-{i}-{time.time()}", [("a", "하나")], w))
+        jobs.append(compjobs.start("test", f"q-{i}-{time.time()}", [("a", "하나")], w, place=f"p{i}"))
     assert until(lambda: sum(j.status == "running" for j in jobs) == 2)
     assert [j.status for j in jobs] == ["running", "running", "queued", "queued"]
     assert [compjobs.ahead(j) for j in jobs[2:]] == [0, 1]
@@ -116,9 +116,9 @@ def test_a_job_nobody_waits_for_gives_way_only_while_others_queue(monkeypatch):
     time.sleep(0.6)
     assert alone.status == "running"  # nobody queues: it runs to its end (현장 A2)
     g2, w2 = gated()
-    other = compjobs.start("test", f"other-{time.time()}", [("a", "하나")], w2)
+    other = compjobs.start("test", f"other-{time.time()}", [("a", "하나")], w2, place="p2")
     g3, w3 = gated()
-    queued = compjobs.start("test", f"queued-{time.time()}", [("a", "하나")], w3)
+    queued = compjobs.start("test", f"queued-{time.time()}", [("a", "하나")], w3, place="p3")
     assert queued.status == "queued"
     assert until(lambda: alone.status == "cancelled") and alone.why == "yielded"
     assert until(lambda: queued.status == "running")  # (its place went to the one waiting)
@@ -127,18 +127,35 @@ def test_a_job_nobody_waits_for_gives_way_only_while_others_queue(monkeypatch):
     del other
 
 
-def test_the_old_frames_jobs_are_not_stopped_by_these_rules(monkeypatch):
+def test_the_old_frames_jobs_run_at_once_as_in_rc8_and_count(monkeypatch):
+    """S4-18: no queue for the old frames' jobs (rc8 had none) — three at once all run; they are counted, so a 2판 job
+    after them queues; they never give way (no place)."""
     monkeypatch.setattr(compjobs, "YIELD_S", 0.05)
-    gates = []
+    gates, old = [], []
     for i in range(3):
         g, w = gated()
         gates.append(g)
-        j = compjobs.start("test", f"old-{i}-{time.time()}", [("a", "하나")], w)
-    time.sleep(0.4)
-    assert sum(x.status == "running" for x in compjobs._jobs.values()) == 2  # (no place ever attached: never gives way)
+        old.append(compjobs.start("test", f"old-{i}-{time.time()}", [("a", "하나")], w))
+    assert until(lambda: all(j.status == "running" for j in old))
+    g, w = gated()
+    gates.append(g)
+    new = compjobs.start("test", f"new-{time.time()}", [("a", "하나")], w, place="p1")
+    assert new.status == "queued" and compjobs.ahead(new) == 0
+    time.sleep(0.3)
+    assert all(j.status == "running" for j in old)  # (never give way)
+    assert all(j.snapshot()["queued"] is False for j in old)
+    gates[0].set()
+    gates[1].set()
+    assert until(lambda: new.status == "running")
     for g in gates:
         g.set()
-    del j
+
+
+def test_the_limit_comes_from_the_settings_file():
+    import json
+    from pathlib import Path
+    s = json.loads((Path(compjobs.__file__).parent / "jobs.json").read_text(encoding="utf-8"))
+    assert (compjobs.LIMIT, compjobs.YIELD_S, compjobs.WAITER_TTL) == (s["limit"], s["yield_s"], s["waiter_ttl_s"])
 
 
 def test_a_silent_place_is_let_go(monkeypatch):
@@ -159,8 +176,8 @@ def test_a_queued_job_cancelled_leaves_the_queue():
         gates.append(g)
         compjobs.start("test", f"full-{i}-{time.time()}", [("a", "하나")], w)
     g3, w3 = gated()
-    q = compjobs.start("test", f"qc-{time.time()}", [("a", "하나")], w3)
-    compjobs.attach(q, "p1")
+    q = compjobs.start("test", f"qc-{time.time()}", [("a", "하나")], w3, place="p1")
+    assert q.status == "queued"
     compjobs.leave(q.id, "p1")
     assert until(lambda: q.status == "cancelled") and q.id not in compjobs._queue
     for g in gates:

@@ -3,11 +3,13 @@
 // canvas and the mark canvas together), compared channel by channel. Headless Chrome, device pixel ratio 1, motion
 // reduced. Exit code 0 only when every state is within the bound (each channel ±2; differing pixels < 0.1 %).
 // Usage: A=http://… B=http://… OUT=dir NODE_PATH=frontend/node_modules node scripts/old_frame_pix.cjs
+// or A_DIR=<a saved run's folder> (its `<state>_B.png` — the baseline ~/r2r_v070/baseline_T1, which equalled rc8) in place
+// of A: one server only (review S4-17 — a second server holding the large dataset is not needed).
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const A = process.env.A, B = process.env.B, OUT = process.env.OUT || '.';
+const A = process.env.A, B = process.env.B, OUT = process.env.OUT || '.', A_DIR = process.env.A_DIR;
 const DS = '5888e29e79', EQ = 'EQ097', P = 'CM27';
 const ROLLS = 'R09701000@20261109T0747,R09701001@20261110T1224,R09701002@20261111T1000';
 const STATES = ['none', 'point', 'matrixBar', 'span', 'zoomPoint', 'pointerFrom', 'twoLanes', 'playhead'];
@@ -76,7 +78,8 @@ async function shots(base) {
 }
 
 (async () => {
-  const a = await shots(A), b = await shots(B);
+  const saved = () => Object.fromEntries(STATES.map((st) => [st, { png: fs.readFileSync(path.join(A_DIR, `${st}_B.png`)).toString('base64'), sel: null, selUid: null, play: null, split: null }]));
+  const a = A_DIR ? saved() : await shots(A), b = await shots(B);
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
   const page = await browser.newPage();
   const res = {};
