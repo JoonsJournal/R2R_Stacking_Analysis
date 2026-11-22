@@ -81,11 +81,13 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-chip { padding: 0 6px; border-radius: 8px; border: 1px solid var(--stroke-2); background: var(--surface-3); }
 .core-link { background: none; border: 0; padding: 0 0 0 6px; color: var(--accent); cursor: pointer; text-decoration: underline; }
 
-.core-detail { grid-area: detail; width: 300px; display: flex; flex-direction: column; background: var(--surface-1); overflow: auto; }
+.core-detail { grid-area: detail; position: relative; width: 300px; display: flex; flex-direction: column; background: var(--surface-1); overflow: auto; }
 .core-detail-tabs { display: flex; gap: 12px; height: 32px; align-items: center; padding: 0 12px; border-bottom: 1px solid var(--stroke-1); }
 .core-dtab.on { box-shadow: inset 0 -2px 0 var(--accent); }
 .core-detail-line { padding: 12px; }
-.core-detail-rows { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; padding: 0 12px 12px; }
+.core-detail-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; padding: 0 12px 12px; }
+.core-detail-rows dt { white-space: nowrap; }
+.core-detail-rows dd { overflow-wrap: anywhere; }
 .core-detail-rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 .core-status { grid-area: status; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: var(--surface-0); border-top: 1px solid var(--stroke-1); }
@@ -151,9 +153,34 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-explorer-foot { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 4px 0 10px; border-top: 1px solid var(--stroke-1); }
 .core-explorer-foot > .t-body { flex: 1; min-width: 0; }
 .core-grip { position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; z-index: 6; }
+.core-grip.left { right: auto; left: -3px; }
 .core-grip:hover, .core-grip:focus-visible { background: var(--accent); opacity: .5; outline: none; }
 .core-row-icon { display: inline-flex; flex: none; }
 .core-row-none { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 6px 12px; z-index: 2; background: var(--surface-1); }
 .core-frame.no-explorer { grid-template-columns: 0 1fr auto; }
 .core-frame.no-explorer .core-explorer { display: none; }
 .core-explorer-title { display: flex; align-items: center; gap: 4px; min-height: 28px; }
+
+/* the detail pane's head · path · body (slice ③ — UI_08 1장) */
+.core-detail-head { display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--stroke-1); }
+.core-detail-path { padding: 6px 12px 0; }
+.core-dtab { background: none; border: 0; padding: 0 2px; height: 32px; color: var(--text-2); cursor: pointer; border-bottom: 2px solid transparent; }
+.core-dtab.on { color: var(--text-1); border-bottom-color: var(--accent); }
+.core-dtab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.core-detail-body { flex: 1; overflow: auto; padding: 12px 0; }
+.core-detail-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.core-detail-say { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 12px; }
+.core-detail-list { list-style: none; margin: 0; padding: 0 12px; display: flex; flex-direction: column; gap: 4px; }
+/* the quick menu (UI_07 E-60 ~ E-72) */
+.core-menu { position: fixed; z-index: 50; min-width: 220px; max-width: 360px; padding: 4px 0; background: var(--surface-3); border: 1px solid var(--stroke-2); border-radius: 6px; box-shadow: 0 6px 20px rgb(0 0 0 / .25); }
+.core-menu-head { padding: 4px 12px 6px; border-bottom: 1px solid var(--stroke-1); }
+.core-menu-group + .core-menu-group { border-top: 1px solid var(--stroke-1); }
+.core-menu-group { padding: 4px 0; }
+.core-menu-line { display: flex; align-items: center; gap: 16px; height: 28px; padding: 0 12px; cursor: pointer; outline: none; }
+.core-menu-line:hover, .core-menu-line:focus { background: var(--fill-selected); }
+.core-menu-line.off { color: var(--text-3); cursor: default; }
+.core-menu-hint { color: var(--text-2); }
+/* the explorer's run button (UI_07 E-75) */
+.core-run { display: flex; gap: 6px; padding: 6px 8px 0; border-top: 1px solid var(--stroke-1); }
+.core-run-btn { flex: 1; height: 30px; border: 1px solid var(--accent); background: var(--accent); color: var(--text-on-accent); border-radius: 4px; cursor: pointer; }
+.core-run-btn[aria-disabled=true] { background: none; border-color: var(--stroke-2); color: var(--text-3); cursor: default; }

@@ -15,6 +15,11 @@ describe('keys: one place (ARCH_05 6.7)', () => {
       .filter((x) => /(window|document)\.addEventListener\(\s*['"]key(down|up|press)['"]/.test(x.l) && !ALLOW[x.p]).map((x) => `${x.p}:${x.i} ${x.l.trim()}`));
     expect(hits).toEqual([]);
   });
+  it('Esc is handled in one place — the frame closes what is on top, then lets go one step (ARCH_05 6.7 · slice ③)', () => {
+    const hits = Object.entries(files).flatMap(([p, src]) => src.split('\n').map((l, i) => ({ p, i: i + 1, l }))
+      .filter((x) => /key\s*===?\s*['"]Escape['"]|case\s+['"]Escape['"]/.test(x.l) && x.p !== '/src/core/app/FrameApp.tsx').map((x) => `${x.p}:${x.i} ${x.l.trim()}`));
+    expect(hits).toEqual([]);
+  });
   it('the scan reads the files (the allowed ones are found)', () => {
     for (const p of Object.keys(ALLOW)) expect(files[p], p).toMatch(/addEventListener\(\s*'keydown'/);
   });

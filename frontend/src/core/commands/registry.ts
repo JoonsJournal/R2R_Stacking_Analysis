@@ -1,7 +1,8 @@
 // The command list (ARCH_05 6.4 · 6.6 — review S4-5): checked once (ids and keys unique — a key belongs to one
 // command), the ribbon built from `place.ribbon`, a key event named the one way the list writes keys.
 import type { Button, Tab } from '../frame/parts';
-import type { CmdCtx, Command } from './types';
+import { t } from '../terms';
+import type { CmdCtx, Command, Off } from './types';
 
 export type Commands = {
   readonly all: readonly Command[];
@@ -51,6 +52,16 @@ export function keyName(e: { key: string; code?: string; ctrlKey: boolean; metaK
 /** As shown in a tooltip: `Ctrl + .`. */
 export const keyLabel = (k: string) => { const n = normKey(k); return n.endsWith('++') ? `${n.slice(0, -2).split('+').join(' + ')} + +` : n.split('+').join(' + '); };
 
+/** The words of a reason. */
+export const offWords = (o: Off): string => (typeof o === 'string' ? t(o) : t(o.term, o.slots));
+
+/** Why a command is off now, in words — `later` (U-46) first; undefined when it can run. */
+export function offOf(x: Command, c: CmdCtx): string | undefined {
+  if (x.later) return t(x.later);
+  const w = x.when?.(c);
+  return w ? offWords(w) : undefined;
+}
+
 /** The ribbon from the list: the tabs in the frame's order, each tab's groups in the order first registered. The
  *  buttons run by id — the command is looked up when pressed (`run`). */
 export function ribbonOf(cmds: Commands, tabs: { id: string; term: string }[], c: CmdCtx, run: (id: string) => void): Tab[] {
@@ -62,7 +73,7 @@ export function ribbonOf(cmds: Commands, tabs: { id: string; term: string }[], c
       let g = groups.find((y) => y.term === r.group);
       if (!g) { g = { term: r.group, buttons: [] }; groups.push(g); }
       g.buttons.push({ id: x.id, icon: x.icon ?? 'tool', term: x.term, big: r.big, one: x.one, on: x.on?.(c),
-        off: x.later ?? x.when?.(c) ?? undefined, key: x.place?.key ? keyLabel(x.place.key) : undefined, run: () => run(x.id) });
+        offText: offOf(x, c), key: x.place?.key ? keyLabel(x.place.key) : undefined, run: () => run(x.id) });
     }
     return { id: tab.id, term: tab.term, groups };
   });

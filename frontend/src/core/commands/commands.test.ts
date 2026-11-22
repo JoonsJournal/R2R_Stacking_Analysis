@@ -1,9 +1,11 @@
 // The command list (ARCH_05 6.4 · 6.6 — review S4-5): one id once · one key for one command · ⌘ is Ctrl · the ribbon
 // from `place` · a button runs the command found when pressed · `later` keeps the place and says why.
 import { describe, expect, it } from 'vitest';
+import { registerTerms } from '../terms';
 import { ref } from '../testkit/process';
 import { defineCommands, keyLabel, keyName, normKey, ribbonOf, type CmdCtx, type Command } from '.';
 
+registerTerms({ 'test.later': '이 판에는 아직', 'test.needTwo': '{n}개 더' }, 'test');
 const ctx: CmdCtx = { win: null, members: [ref('box', 'A1')] };
 const cmd = (id: string, more: Partial<Command> = {}): Command => ({ id, term: `t.${id}`, scope: 'app', run: () => {}, ...more });
 const TABS = [{ id: 'home', term: 't.home' }, { id: 'view', term: 't.view' }];
@@ -55,12 +57,12 @@ describe('the command list', () => {
   });
   it('off: `later` (kept in place, U-46) before `when`; the reason is the button\'s; pressed from `on`', () => {
     const c = defineCommands([
-      cmd('a', { later: 't.later', when: () => 't.when', place: { ribbon: { tab: 'home', group: 'g' } } }),
-      cmd('b', { when: (x) => (x.members.length > 1 ? null : 't.needTwo'), place: { ribbon: { tab: 'home', group: 'g' } } }),
+      cmd('a', { later: 'test.later', when: () => 't.when', place: { ribbon: { tab: 'home', group: 'g' } } }),
+      cmd('b', { when: (x) => (x.members.length > 1 ? null : { term: 'test.needTwo', slots: { n: 1 } }), place: { ribbon: { tab: 'home', group: 'g' } } }),
       cmd('c', { on: () => true, place: { ribbon: { tab: 'home', group: 'g', }, key: 'Ctrl+.' } }),
     ]);
     const [a, b, k] = ribbonOf(c, TABS, ctx, () => {})[0].groups[0].buttons;
-    expect([a.off, b.off, k.off, k.on, k.key]).toEqual(['t.later', 't.needTwo', undefined, true, 'Ctrl + .']);
+    expect([a.offText, b.offText, k.offText, k.on, k.key]).toEqual(['이 판에는 아직', '1개 더', undefined, true, 'Ctrl + .']);
   });
   it('a button runs the command found when it is pressed — not the one it was drawn with (lesson 7)', () => {
     const seen: string[] = [];

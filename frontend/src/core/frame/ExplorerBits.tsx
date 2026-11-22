@@ -2,6 +2,7 @@
 // filter panel and its chips, the summary with [✕ 선택 해제], and the grip that drags the width. Words come as text
 // (already the reader's language); kinds of filters are the app's (UI_07 E-27 · E-28 · E-30 — its registration).
 import { useRef } from 'react';
+import { useOnTop } from './onTop';
 import { t } from '../terms';
 import { Icon } from './Icon';
 import { tip } from './tipProps';
@@ -28,9 +29,9 @@ export function ExplorerTools(p: { filtered: boolean; panel: boolean; togglePane
 
 /** The filter panel (UI_07 E-33): a group of choices for each kind of filter, and [닫기]. */
 export function FilterPanel({ groups, close }: { groups: FilterGroup[]; close: () => void }) {
+  useOnTop(true, close); // Esc is the frame's — it closes what is on top first (ARCH_05 6.7 ①)
   return (
-    <div className="core-filter-panel" role="dialog" aria-label={t('core.explorer.filterBtn')} data-testid="explorer-panel"
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+    <div className="core-filter-panel" role="dialog" aria-label={t('core.explorer.filterBtn')} data-testid="explorer-panel">
       {groups.map((g) => (
         <div key={g.id} className="core-filter-group" role="group" aria-label={g.name}>
           <span className="t-label">{g.name}</span>
@@ -62,26 +63,37 @@ export function Chips({ chips }: { chips: Chip[] }) {
 }
 
 /** Under the tree: what is chosen, and [✕ 선택 해제] (UI_07 E-78 · E-79). */
-export function ExplorerFoot({ left, right, clear }: { left: string; right?: string; clear?: () => void }) {
+export function ExplorerFoot({ left, right, clear, run }: { left: string; right?: string; clear?: () => void;
+  /** The run button (UI_07 E-75 · Q1): the default open command — its name, or off with the reason. */
+  run?: { text: string; off?: string; go: () => void } }) {
   return (
+    <>
+    {run && (
+      <div className="core-run">
+        <button type="button" className="core-run-btn t-body" data-cmd="open.default" aria-disabled={run.off ? true : undefined}
+          {...tip({ name: run.text, key: 'Enter', off: run.off })} onClick={() => { if (!run.off) run.go(); }}>{run.text}</button>
+      </div>
+    )}
     <div className="core-explorer-foot" data-testid="explorer-foot">
       <span className="t-body core-ellipsis">{left}</span>
       {right && <span className="t-label core-ellipsis">{right}</span>}
-      <button type="button" className="core-tbtn" aria-label={t('core.cmd.unpick')} {...tip({ name: t('core.cmd.unpick'), key: 'Esc', off: clear ? undefined : t('core.explorer.nothing') })}
+      <button type="button" className="core-tbtn" aria-label={t('core.cmd.unpick')} {...tip({ name: t('core.cmd.unpick'), off: clear ? undefined : t('core.explorer.nothing') })} /* (no Esc — Esc never empties the set, E-67 · #29) */
         aria-disabled={clear ? undefined : true} onClick={() => clear?.()} data-cmd="explorer.unpick"><Icon name="x" size={16} /></button>
     </div>
+    </>
   );
 }
 
 /** The right edge's grip: drag to change the width (UI_07 E-80 — `min` ~ `max` (Q7: 220 ~ 420), kept by the frame). */
-export function WidthGrip({ width, min, max, set }: { width: number; min: number; max: number; set: (w: number) => void }) {
+export function WidthGrip({ width, min, max, set, edge = 'right', name }: { width: number; min: number; max: number; set: (w: number) => void; edge?: 'right' | 'left'; name?: string }) {
+  const dir = edge === 'left' ? -1 : 1; // the left edge's grip widens as it moves left (the detail pane)
   const start = useRef<{ x: number; w: number } | null>(null);
   return (
-    <div className="core-grip" role="separator" aria-orientation="vertical" aria-valuemin={min} aria-valuemax={max} aria-valuenow={width} tabIndex={0}
-      {...tip({ name: t('core.explorer.width', { min, max }) })} data-testid="explorer-grip"
+    <div className={`core-grip ${edge}`} role="separator" aria-orientation="vertical" aria-valuemin={min} aria-valuemax={max} aria-valuenow={width} tabIndex={0}
+      {...tip({ name: name ?? t('core.explorer.width', { min, max }) })} data-testid={edge === 'left' ? 'detail-grip' : 'explorer-grip'}
       onPointerDown={(e) => { start.current = { x: e.clientX, w: width }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
-      onPointerMove={(e) => { if (start.current) set(Math.max(min, Math.min(max, start.current.w + e.clientX - start.current.x))); }}
+      onPointerMove={(e) => { if (start.current) set(Math.max(min, Math.min(max, start.current.w + dir * (e.clientX - start.current.x)))); }}
       onPointerUp={() => { start.current = null; }}
-      onKeyDown={(e) => { if (e.key === 'ArrowLeft') set(Math.max(min, width - 10)); if (e.key === 'ArrowRight') set(Math.min(max, width + 10)); }} />
+      onKeyDown={(e) => { if (e.key === 'ArrowLeft') set(Math.max(min, Math.min(max, width - 10 * dir))); if (e.key === 'ArrowRight') set(Math.max(min, Math.min(max, width + 10 * dir))); }} />
   );
 }

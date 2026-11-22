@@ -8,8 +8,8 @@ export type Place = {
   ribbon?: { tab: string; group: string; big?: boolean };
   /** The key, written `Ctrl+.` · `F2` · `Shift+F10` (Ctrl also means ⌘ on a Mac). */
   key?: string;
-  /** The quick menu's group (later — slice ③). */
-  menu?: string;
+  /** The quick menu's group: `open` → `pick` → `edit` → `other` (UI_07 E-72 — the frame's order). */
+  menu?: 'open' | 'pick' | 'edit' | 'other';
   /** Found by the search (slice ③). */
   search?: boolean;
 };
@@ -20,7 +20,12 @@ export type CmdCtx = {
   win: string | null;
   /** The members of the set in use. */
   members: TargetRef[];
+  /** What was pressed (a quick menu's row — ARCH_05 6.4 `hit`). */
+  hit?: TargetRef;
 };
+
+/** Why a command is off: a term key, or a term with its numbers. */
+export type Off = string | { term: string; slots?: Record<string, string | number> };
 
 export type Command = {
   id: string;
@@ -29,14 +34,20 @@ export type Command = {
   one?: string;
   icon?: string;
   scope: 'app' | 'kind' | 'window';
-  /** Off now: the reason (a term key), or null when it can run. */
-  when?(c: CmdCtx): string | null;
+  /** Off now: the reason, or null when it can run. */
+  when?(c: CmdCtx): Off | null;
   /** Pressed (a toggle · one of several). */
   on?(c: CmdCtx): boolean;
   run(c: CmdCtx): void;
   /** Changes the model only, or needs the window's drawing (a window in another browser window is asked — later). */
   needs?: 'model' | 'view';
   place?: Place;
+  /** In a quick menu only for these kinds of what was pressed (none = all). */
+  targets?: string[];
+  /** Its name in words when it depends on what was pressed ("선택에 더하기" / "선택에서 빼기"). */
+  label?(c: CmdCtx): string;
+  /** Words beside it in a menu when it has no key ("두 번 클릭") — a term key. */
+  hint?: string;
   /** Kept off in this build, its place kept (U-46): the reason's term key. */
   later?: string;
   /** A small mark beside the name (a term key the app registers). */

@@ -74,8 +74,9 @@ export type TreePaneProps = {
   /** The set becomes these (Ctrl + A — UI_07 E-50). */
   pickAll?: (refs: TargetRef[]) => void;
   onEnter?: () => void;
-  onEscape?: () => void;
   onDouble?: (ref: TargetRef) => void;
+  /** The row's quick menu (right click · Shift + F10 · the menu key — UI_07 E-60): never changes what is chosen. */
+  onMenu?: (ref: TargetRef, x: number, y: number, opener: HTMLElement | null) => void;
   /** The tree's name for assistive tech (the app's words — UI_07 E-86). */
   label?: string;
   /** Under an open root with nothing to show (a filter left nothing): the words and the way out (UI_07 E-34). */
@@ -153,7 +154,15 @@ export function TreePane(p: TreePaneProps) {
       }
       case ' ': e.preventDefault(); if (at.info.pick) choose(at.ref, { ctrlKey: true, metaKey: false, shiftKey: false }); break;
       case 'Enter': e.preventDefault(); p.onEnter?.(); break;
-      case 'Escape': p.onEscape?.(); break;
+      case 'ContextMenu': case 'F10': { // (Shift + F10 · the menu key — K-6); Esc is the frame's (ARCH_05 6.7)
+        if (e.key === 'F10' && !e.shiftKey) return;
+        if (!at.info.pick || !p.onMenu) return;
+        e.preventDefault();
+        const el = box.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(at.key)}"]`);
+        const r = el?.getBoundingClientRect();
+        p.onMenu(at.ref, (r?.left ?? 0) + 24, r?.bottom ?? 0, box.current);
+        break;
+      }
       case 'a': case 'A': {
         if (!(e.ctrlKey || e.metaKey) || !at.info.pick) return;
         e.preventDefault(); // everything shown at the focused level, under any parent (UI_07 E-50 · UI_02 B-23 "같은 단계를 모두")
@@ -203,7 +212,8 @@ export function TreePane(p: TreePaneProps) {
               className={`core-row${picked ? ' picked' : ''}${cur ? ' cur' : ''}${focusKey === l.key ? ' focus' : ''}${i.dim ? ' dim' : ''}`} style={{ top, paddingLeft: pad }}
               data-key={l.key} {...tip({ name: i.full ?? i.label, onlyCut: !i.full })}
               onClick={(e: MouseEvent) => { if (i.go) i.go(); else if (i.pick) choose(l.ref, e); else { setFocus(l.key); toggle(l.key); } }}
-              onDoubleClick={() => { if (i.pick && p.onDouble) p.onDouble(l.ref); else toggle(l.key); }}>
+              onDoubleClick={() => { if (i.pick && p.onDouble) p.onDouble(l.ref); else toggle(l.key); }}
+              onContextMenu={(e: MouseEvent) => { e.preventDefault(); if (i.pick && p.onMenu) { setFocus(l.key); p.onMenu(l.ref, e.clientX, e.clientY, box.current); } }}>
               <span className="core-fold" onClick={(e) => { e.stopPropagation(); if (!l.leaf) toggle(l.key); }}>
                 {l.leaf ? null : <Icon name={l.open ? 'cd' : 'cr'} size={16} />}
               </span>

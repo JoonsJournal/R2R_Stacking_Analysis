@@ -7,6 +7,8 @@ import { Icon } from './Icon';
 
 // ── ribbon ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Button = { id: string; icon: string; term: string; big?: boolean; on?: boolean; off?: string; run?: () => void;
+  /** Why it is off, already in words (the command list's reason — a term with its numbers). */
+  offText?: string;
   /** The shortcut shown in the tooltip (e.g. 'Home'); the term key of the one-line meaning. */
   key?: string; one?: string;
   /** Words given by the window (already in the reader's language) — a word button instead of an icon, or the tooltip. */
@@ -60,10 +62,10 @@ export function Ribbon({ tabs, folded = false, head }: { tabs: Tab[]; folded?: b
 
 function RibbonButton({ b }: { b: Button }) {
   return (
-    <button type="button" className={`core-rbtn${b.big ? ' big' : ' small'}${b.on ? ' on' : ''}${b.off ? ' off' : ''}`} {...offProps(!!b.off, b.run)}
-      {...tip({ name: t(b.term), key: b.key, off: b.off ? t(b.off) : undefined, one: b.one ? t(b.one) : undefined })} aria-label={t(b.term)} data-cmd={b.id}>
+    <button type="button" className={`core-rbtn${b.big ? ' big' : ' small'}${b.on ? ' on' : ''}${b.off || b.offText ? ' off' : ''}`} {...offProps(!!(b.off || b.offText), b.run)}
+      {...tip({ name: t(b.term), key: b.key, off: b.offText ?? (b.off ? t(b.off) : undefined), one: b.one ? t(b.one) : undefined })} aria-label={t(b.term)} aria-pressed={b.on} data-cmd={b.id}>
       <Icon name={b.icon} size={b.big ? 24 : 16} />
-      <span className={b.off ? 't-body t-off' : 't-body'}>{t(b.term)}</span>
+      <span className={b.off || b.offText ? 't-body t-off' : 't-body'}>{t(b.term)}</span>
     </button>
   );
 }
@@ -229,23 +231,6 @@ export function WindowBox(p: {
         {p.changing && <div className="core-veil"><span className="t-body">{t('core.win.changing')}</span></div>}
       </div>
     </section>
-  );
-}
-
-// ── detail pane ─────────────────────────────────────────────────────────────────────────────────────────────────────
-export function DetailPane({ line, rows, tab = 'picked', open = true }: { line: string; rows: [string, string][]; tab?: 'target' | 'picked' | 'result'; open?: boolean }) {
-  const tabs = ['target', 'picked', 'result'] as const;
-  if (!open) return null;
-  return (
-    <aside className="core-detail">
-      <div className="core-detail-tabs" role="tablist">
-        {tabs.map((x) => <span key={x} role="tab" aria-selected={x === tab} className={x === tab ? 't-strong core-dtab on' : 't-label core-dtab'}>{t(`core.detail.${x}`)}</span>)}
-      </div>
-      <div className="t-head core-detail-line">{line}</div>
-      <dl className="core-detail-rows">
-        {rows.map(([k, v]) => [<dt key={`k${k}`} className="t-label">{k}</dt>, <dd key={`v${k}`} className="t-value">{v}</dd>])}
-      </dl>
-    </aside>
   );
 }
 
