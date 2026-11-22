@@ -19,8 +19,10 @@ export type Msg = {
   at?: number;
   /** What the message is about: the model key, or the signal's key. */
   key?: string;
-  /** The root (data set) of a message that holds a target — always for sets (lesson 4). */
-  root?: string;
+  // No `root` here (review S3-43): a target is a set of pointers, and every pointer carries its root (core/targets
+  // `TargetRef.root`). The same fact in two places could disagree. Lesson 4 (a window drawing another data set's
+  // set as its own) is held by resolve: two roots in one set → `otherRoot`; one other root → its units keep that
+  // root (core/targets/resolve.test.ts "lesson 4").
   /** Only for this browser window (`have · need · ans` and the bodies sent for a `need`). */
   to?: string;
   body?: unknown;

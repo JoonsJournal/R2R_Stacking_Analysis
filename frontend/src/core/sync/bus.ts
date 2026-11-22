@@ -15,6 +15,8 @@ export const HERE_EVERY = 3000;
 export const ABSENT_AFTER = 7000;
 /** An `ask` without an answer in this time is said, not waited for (6.3). */
 export const ASK_WAIT = 500;
+/** A window not heard of for this long leaves the list (only the list — the model keeps everything; review S3-7). */
+export const FORGET_AFTER = 60 * 60 * 1000;
 
 export type SyncOn = {
   /** Model keys another window changed (merged into the replica). While hidden: once, when visible again. */
@@ -120,11 +122,16 @@ export function openSync(o: SyncOpt): Sync {
     // a newcomer learns at once who is here (and which build) — not 3 s later, when it may already have taken messages
     // of another build. Presence crosses builds; nothing else does.
     if (m.t === 'hello') post({ t: 'here', body: o.here });
-    if (peers.get(m.from)?.other) return; // another build: nothing is taken from it
     const seen = peers.get(m.from);
+    if (seen?.other) return; // another build: nothing is taken from it
+    // a window not met yet (its build unknown): no model message and no signal is taken from it (review S3-42).
+    // Nothing is lost — once its `here` comes, `have` / `need` bring what it holds, and its signals are momentary.
+    if (!seen && (MODEL_KINDS.has(m.t) || m.t === 'ptr' || m.t === 'live')) return;
     if (seen) { seen.seen = now(); if (seen.absent) { seen.absent = false; on.peers?.(peers); } }
     if (MODEL_KINDS.has(m.t)) {
-      const b = m.body as ModelBody;
+      const b = m.body as ModelBody | undefined;
+      if (typeof m.key !== 'string' || typeof m.at !== 'number' || !b || typeof b.by !== 'string') return; // malformed
+      asked.delete(m.key); // the body came: a later `have` may ask again
       const env: Envelope = b.gone ? { key: m.key!, at: m.at!, by: b.by, gone: true } : { key: m.key!, at: m.at!, by: b.by, value: b.value };
       tellModel(o.ws.receive([env]));
       return;
@@ -183,7 +190,8 @@ export function openSync(o: SyncOpt): Sync {
         post({ t: 'ask', to, body: { n, body } });
       });
     },
-    hello() { post({ t: 'hello' }); },
+    // a new round: what was asked before and never came (its holder closed) is asked again (review S3-41)
+    hello() { asked.clear(); post({ t: 'hello' }); },
     tick() {
       const t = now();
       const frozen = t - lastTick > ABSENT_AFTER; // my own timer was frozen (a sleeping tab): catch up
@@ -193,6 +201,7 @@ export function openSync(o: SyncOpt): Sync {
       let changed = false;
       for (const [id, p] of peers) {
         if (!p.absent && t - p.seen > ABSENT_AFTER && !frozen) { p.absent = true; changed = true; lostFocusOf(id); }
+        if (t - p.seen > FORGET_AFTER && !frozen) { peers.delete(id); changed = true; } // closed without bye
       }
       if (changed) on.peers?.(peers);
     },

@@ -1,0 +1,74 @@
+// Questions, stamps, results and the server adapter (docs/v070/arch/ARCH_04 6.1 – 6.7). core knows no
+// analysis: `what` is a registered id, `opt` holds only the options that change the computation.
+
+/** A question. `root` comes from the target's pointers (never a value the window holds — lesson 4). */
+export type Question = {
+  what: string;
+  root: string;
+  /** The resolve fingerprint of the target (core/targets `Resolved.key`) — the units, marks and part. */
+  target: string;
+  cond?: Record<string, unknown>;
+  opt?: Record<string, unknown>;
+};
+
+/** Which piece of a result a window reads: the summed body, the brief, per unit, or a named view. */
+export type Piece = string;
+
+/** The version stamp of an answer. `data` per root; `set` = the settings this analysis reads; `boot` = when the
+ *  server started (a different boot = the server restarted — its running jobs are gone). */
+export type Stamp = { data: Record<string, string>; set?: string; tree?: string; boot: string };
+
+export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+export type Job = {
+  id: string;
+  status: JobStatus;
+  /** How many wait ahead in the queue. */
+  ahead?: number;
+  stage?: string;
+  n?: number;
+  total?: number;
+  etaS?: number;
+  /** How many places wait for it (the server counts — ARCH_04 6.6). */
+  waiters?: number;
+  error?: string;
+};
+
+/** What the server answers to a question: the piece now, or a job to wait for. */
+export type Answer =
+  | { kind: 'data'; qid: string; stamp: Stamp; data: unknown }
+  | { kind: 'job'; job: Job };
+
+/** A failure the adapter reports. `retry`: a 5xx or the network (asked once more after 1 s); `gone`: no such job. */
+export class AskError extends Error {
+  constructor(message: string, readonly retry: boolean, readonly gone = false) { super(message); }
+}
+
+/** The adapter to the server (the process side gives the real one — ARCH_04 6.5). */
+export type Server = {
+  ask(q: Question, piece: Piece, waiter: string): Promise<Answer>;
+  job(id: string, waiter: string): Promise<Job>;
+  /** The jobs list and the stamps now (the status line reads it on its period). */
+  jobs(): Promise<{ jobs: Job[]; stamp: { data: Record<string, string>; tree?: Record<string, string>; boot: string } }>;
+  /** I stop waiting (the job runs on if others wait). */
+  leave(jobId: string, waiter: string): Promise<void>;
+  /** Stop the job for everyone (after the confirmation). */
+  stop(jobId: string): Promise<void>;
+};
+
+/** The seven states of a window's result cell (ARCH_04 6.4). */
+export type CellState = 'none' | 'changing' | 'waiting' | 'ready' | 'stale' | 'failed' | 'cancelled';
+
+export type Cell = {
+  state: CellState;
+  /** The data of this question (ready · stale), or the old picture of another question while changing. */
+  data?: unknown;
+  /** True when `data` belongs to the question before (drawn veiled). */
+  old?: boolean;
+  job?: Job;
+  /** failed: the reason. 'restarted' = the server restarted; cancelled: 'mine' | 'stopped'. */
+  why?: string;
+  /** When this state began (for "n s"). */
+  since: number;
+  /** A long analysis (`start: 'ask'`) waiting for the person to press [계산] — or stale and offering [다시 계산]. */
+  offer?: boolean;
+};

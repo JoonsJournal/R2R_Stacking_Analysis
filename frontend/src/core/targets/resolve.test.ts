@@ -68,6 +68,11 @@ describe('resolve — the table of states', () => {
     const t2 = makeTree(undefined, { loaded: new Set(['A']) });
     expect(resolve(set([ref('shelf', 'B')]), { unit: 'box', way: 'concat', fit: 'down' }, ALL, t2).state).toEqual({ k: 'loading' });
   });
+  it('lesson 4: a set wholly from another root is drawn as that root — its units keep their root (review S3-43)', () => {
+    const other = { root: 'st2', kind: 'shelf', id: 'A' };
+    const r = resolve(set([other]), { unit: 'shelf', way: 'concat', fit: 'none' }, ALL, tree);
+    expect(r.units.map((u) => u.ref.root)).toEqual(['st2']); // never re-read as the root that happens to be open
+  });
   it('unfit: a kind no slot takes; other root: members from two roots in one slot', () => {
     expect(resolve(set([ref('order', 'o1')]), shelves, ALL, tree).state).toEqual({ k: 'unfit', refs: [ref('order', 'o1')] });
     expect(resolve(set([ref('shelf', 'A'), { root: 'st2', kind: 'shelf', id: 'A' }]), shelves, ALL, tree).state).toEqual({ k: 'otherRoot' });

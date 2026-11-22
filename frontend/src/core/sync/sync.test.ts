@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
 import { fakeHub } from '../testkit/bus';
 import { K, openWs, value, type Ws } from '../ws/model';
-import { ABSENT_AFTER, HERE_EVERY, openSync, type Sync, type SyncOn } from './bus';
+import { ABSENT_AFTER, FORGET_AFTER, HERE_EVERY, openSync, type Sync, type SyncOn } from './bus';
 import type { Build, Msg } from './types';
 
 const BUILD: Build = { name: 'b-1', made: 100, shape: 1 };
@@ -250,8 +250,67 @@ describe('hidden · reload · ask', () => {
     const a = w.open('a');
     w.hub.flush();
     const raw = w.hub.open();
+    raw.post({ v: 1, t: 'here', from: 'x', seq: 0, body: { build: BUILD, frame: false } } as Msg); // met — only the version is wrong
     raw.post({ v: 99, t: 'ws', from: 'x', seq: 1, key: K.root(), at: 5000, body: { by: 'x', value: 'bad' } } as Msg);
     w.hub.flush();
     expect(value(a.ws.model, K.root())).toBeUndefined();
+  });
+});
+
+describe('review S3-41 · S3-42 and the small ones (REVIEW_S3_7)', () => {
+  it('S3-41: what was asked from a window that left is asked again on the next hello', () => {
+    const w = world();
+    const [a, b] = [w.open('a'), w.open('b')];
+    w.hub.flush();
+    a.sync.act([{ key: K.root(), value: 'r1' }]);
+    w.hub.flush();
+    const f = w.open('f');
+    // one message at a time; every body sent to f is lost (its holder closes before it arrives)
+    while (w.hub.waiting) { w.hub.hold((m) => m.to === 'f' && m.t === 'ws'); w.hub.flush('fifo', 1); }
+    expect(value(f.ws.model, K.root())).toBeUndefined();
+    const asked = w.hub.posted.filter((m) => m.from === 'f' && m.t === 'need').map((m) => m.to);
+    expect(asked.length).toBe(1); // asked one holder only
+    w.wins.find((x) => x.id === asked[0])!.sync.close();
+    w.hub.flush();
+    f.sync.hello(); // a new round: asked again, from the one left
+    w.hub.flush();
+    expect(value(f.ws.model, K.root())).toBe('r1');
+    expect([a.id, b.id]).toContain(asked[0]);
+  });
+
+  it('S3-42: a window not met yet — its model messages and signals are not taken; once met, have / need bring it', () => {
+    const w = world();
+    const got: unknown[] = [];
+    const a = w.open('a', { on: { signal: (_t, _k, body) => got.push(body) } });
+    w.hub.flush();
+    const raw = w.hub.open(); // a window whose `here` has not come
+    raw.post({ v: 1, t: 'ws', from: 'z', seq: 1, key: K.root(), at: 9000, body: { by: 'z', value: 'early' } } as Msg);
+    raw.post({ v: 1, t: 'ptr', from: 'z', seq: 2, key: 'g', body: 1 } as Msg);
+    w.hub.flush();
+    expect(value(a.ws.model, K.root())).toBeUndefined();
+    expect(got).toEqual([]);
+  });
+
+  it('a model message without key or time is dropped (not trusted)', () => {
+    const w = world();
+    const a = w.open('a');
+    const raw = w.hub.open();
+    raw.post({ v: 1, t: 'here', from: 'x', seq: 0, body: { build: BUILD, frame: false } } as Msg);
+    raw.post({ v: 1, t: 'ws', from: 'x', seq: 1, key: K.root(), body: { by: 'x', value: 'no-time' } } as Msg);
+    raw.post({ v: 1, t: 'ws', from: 'x', seq: 2, at: 5, body: { by: 'x', value: 'no-key' } } as Msg);
+    w.hub.flush();
+    expect(a.ws.model.size).toBe(0);
+  });
+
+  it('a window gone without bye leaves the list after an hour — the model keeps everything', () => {
+    const w = world();
+    const a = w.open('a');
+    const b = w.open('b');
+    w.hub.flush();
+    b.sync.act([{ key: K.root(), value: 'r' }]);
+    w.hub.flush();
+    for (let s = 0; s <= FORGET_AFTER + HERE_EVERY; s += HERE_EVERY) { w.at(1000 + s); a.sync.tick(); } // b is silent
+    expect(a.sync.peers.has('b')).toBe(false);
+    expect(value(a.ws.model, K.root())).toBe('r');
   });
 });
