@@ -203,3 +203,84 @@ S0A 1장의 셈("A 22 · B 124 · C 22 · D 15")과 A 는 같고 B · C · D 는
 
 **권고: (가)** — 태그마다 "미리 보기" 릴리스 하나에 `Sherlock_BARo_ANDA_<판>.zip` 하나만 붙이고, 쪽의 글은 오늘의 확인표 요약(흔적 검사에 걸리지 않게). (나)는 크기 한도와 역사가 불어나는 것 때문에 날마다에 맞지 않음. (다)는 한 겹 더 싸여 "깨끗한 이름"(U-95)이 어긋남. (라)는 사용자가 원하시면 (가)와 함께.
 정해 주실 것: (가)로 가도 되는가 — 답이 없으면 첫 시험판(화 11/24)은 (가). 묶음 가지(`bundle/…`)는 만들지 않음(A-9나 — `bundle/v0.6.0-rc8` 은 그대로).
+
+---
+
+## 12. 검토 2(REVIEW_S1_2)를 반영 — 점검 요청 (커밋 `b97e80e`)
+
+### 12.1 S1-13 — 엔진의 고친 줄 (10 파일 · 27줄 + 시험의 기대 글 하나)
+
+갈래: **문서 문자열 18 · 주석 5 + yaml 주석 3 · 나가는 글 4**. 옛 글은 낱말을 가려 적음(`c…y` · `(B)`).
+
+| 파일 | 줄 | 갈래 | 앞 → 뒤(바뀐 곳 둘레) |
+|---|---|---|---|
+| `barshape/cause.py` | 6 | 문서 문자열 | ` point (the c…y margin's ca` → ` point (the standard margin's ca` |
+| `barshape/cause.py` | 7 | 문서 문자열 | `nt from the c…y Datum of it` → `nt from the standard Datum of it` |
+| `barshape/dataset.py` | 161 | 문서 문자열 | `t (FP − the c…y Datum)."""` → `t (FP − the standard Datum)."""` |
+| `barshape/dataset.py` | 229 | 문서 문자열 | `DB segment (c…y formula, of` → `DB segment (standard formula, of` |
+| `barshape/dataset.py` | 544 | 주석 | `# c…y-scale recom` → `# site-scale recom` |
+| `barshape/dataset.py` | 920 | 문서 문자열 | `a c…y-scale day's` → `a site-scale day's` |
+| `barshape/dbcheck.py` | 325 | 나가는 글 | `S 설정 확인, 또는 (B) 규정이 허용하면 si` → `S 설정 확인, 또는 현장 규정이 허용하면 si` |
+| `barshape/dbcheck.py` | 330 | 나가는 글 | `화되지 않았습니다 — (B) 보안 규정 확인(부산` → `화되지 않았습니다 — 현장 보안 규정 확인(부산` |
+| `barshape/dbcheck.py` | 430 | 나가는 글 | `"    마진율 재현((B) 공식, {varian` → `"    마진율 재현(표준 공식, {varian` |
+| `barshape/dbcheck.py` | 434 | 나가는 글 | `}층부터라 1~20층((B) Datum)이 없어 ` → `}층부터라 1~20층(표준 Datum)이 없어 ` |
+| `barshape/diag.py` | 1 | 문서 문자열 | ` out of the c…y PC (2-10):` → ` out of the production PC (2-10):` |
+| `barshape/formats/__init__.py` | 175 | 문서 문자열 | `FF removed (c…y files start` → `FF removed (site files start` |
+| `barshape/formats/stacker_fpvalue_v1.yaml` | 6 | 주석(yaml) | `# (c…y export 2026` → `# (site export 2026` |
+| `barshape/formats/stacker_fpvalue_v1.yaml` | 12 | 주석(yaml) | `rators ':' (c…y zip members` → `rators ':' (site zip members` |
+| `barshape/formats/stacker_fpvalue_v1.yaml` | 20 | 주석(yaml) | `# C…y export (202` → `# Site export (202` |
+| `barshape/margin.py` | 1 | 문서 문자열 | `"""C…y margin rate` → `"""Standard margin rate` |
+| `barshape/margin.py` | 3 | 문서 문자열 | `nt from the c…y Datum of th` → `nt from the standard Datum of th` |
+| `barshape/pipeline.py` | 28 | 주석 | `official N ((B) 정의) of ever` → `official N (표준 정의) of ever` |
+| `barshape/pipeline.py` | 42 | 문서 문자열 | `4. the c…y Datum (odd ` → `4. the standard Datum (odd ` |
+| `barshape/reference.py` | 26 | 주석 | ` §2.1): the c…y Datum only ` → ` §2.1): the standard Datum only ` |
+| `barshape/reference.py` | 32 | 주석 | `M_N = 20  # c…y Datum: laye` → `M_N = 20  # standard Datum: laye` |
+| `barshape/reference.py` | 65 | 문서 문자열 | `"""C…y Datum: per ` → `"""Standard Datum: per ` |
+| `barshape/reference.py` | 97 | 문서 문자열 | `nt from the c…y Datum, for` → `nt from the standard Datum, for` |
+| `barshape/whatif.py` | 13 | 문서 문자열 | `tead of the c…y Datum — the` → `tead of the standard Datum — the` |
+| `barshape/whatif.py` | 15 | 문서 문자열 | ` always the c…y Datum. < 40` → ` always the standard Datum. < 40` |
+| `barshape/whatif.py` | 218 | 문서 문자열 | `N) with the c…y Datum, the ` → `N) with the standard Datum, the ` |
+| `barshape/whatif.py` | 236 | 주석 | `kept as the c…y judges them` → `kept as the standard judges them` |
+| `tests/test_dbcheck.py` | 58 | 시험의 기대 글 | `ert "마진율 재현((B) 공식, Y 방향)" ` → `ert "마진율 재현(표준 공식, Y 방향)" ` |
+
+**나가는 글 넷(`dbcheck.py:325 · :330 · :430 · :434`)**: ① 가는 곳 = `python -m barshape.dbcheck <사이트>` 의 **콘솔**(DB 점검 보고 — 사람이 읽음, 파일 · 데이터 세트에 쓰지 않음, 서버가 부르지 않음: `grep -rn dbcheck backend/app frontend/src` 0) ② 옛 글을 글자로 견주는 곳 = **`backend/tests/test_dbcheck.py:58` 하나**(함께 고침). 프런트 · 다른 시험 · e2e 0. **데이터 세트에 저장되는 글 0** — 그래서 넷 모두 넣음.
+
+### 12.2 S1-14 — 대조 시험
+
+| | |
+|---|---|
+| 데이터 세트 | 파일 `6a7d96c068`(stacker_fpvalue_v1, bar 221 — 만든 것) · DB `4e9277c14a`(mssql_barsdata_v1, bar 49). 원본은 건드리지 않고 복사본을 `dataset.ingest(…, recompute_all=True)` 로 고치기 전 · 뒤 두 번 |
+| 표 | 8 갈래 × 2 = **16 표**: `segments · layers · bar_features · layer_disp · epoch_table · db_rows · bar_segments · bar_events` |
+| 결과 | **16 표 모두, 숫자 열 · 글 열 모두 다름 0**(행 수 같음 — 층 표 132,860 · 6,061 행, bar 지수 표 숫자 열 407 · 424). 비교 스크립트의 결과 `~/r2r_v070/s0a/parity_cmp.txt` |
+| 엔진 키 | 고치기 전 `b16213a5aedde745`(파일) · `29ccf96688729e3f`(DB) → 뒤 **`511ea7ada3a7b25d` · `79944dc423721b3c`** (`engine_key_before.txt` · `_after.txt`) |
+| 엔진의 단위 시험 · 대조 | `test_consistency` · `test_parity` · `test_dbcheck` · `test_engine_fingerprint` · `test_bundle_trace` · `test_serve` 123 녹색. 전체 pytest 는 아래 12.5 |
+| 코드 토큰 | 바뀐 10 .py 의 주석 · 문자열을 뺀 토큰열이 HEAD 와 같음(0 파일 다름) |
+
+### 12.3 S1-15 · S1-16
+
+- `backend/tests/test_engine_fingerprint.py`: 엔진 키가 읽는 파일 32개(맨 위 .py · .json · `formats/` 의 .py · .yaml, 줄 끝 LF)의 SHA-256 = `e423fe63…93a5`. 다르면 "엔진 파일이 바뀌었다 — 현장의 데이터 세트가 다시 계산된다 …" 로 떨어짐. 두 번째 시험이 `engine_key()` 의 glob 넷이 그대로인지 봄(새 엔진 파일이 둘 다에 듦).
+- `trace_words.json` 의 `pending` 지움(시험의 건너뜀도). `whatif.py` 의 자료 열쇠 허락 줄은 그대로.
+
+### 12.4 S1-20 ~ S1-24 · S1-18
+
+| # | 한 것 | 시험 |
+|---|---|---|
+| S1-20 | 낱말 갈래 **F 만든 PC 의 경로**: `/Users/<이름>/` · `<드라이브>:\Users\<이름>`(역빗금 하나 · 둘 다) · `/home/<이름>/` | 넷 |
+| S1-21 | 갈래 **G 전자우편** | 하나 |
+| S1-22 | ZIP 안 모든 파일의 시각 = **그 커밋의 날 00:00**(`git show -s --format=%cs <ref>`). 검사도 "시각이 다른 파일"을 걸음. **같은 원본에서 두 번 만든 ZIP 이 바이트까지 같음**(`2b31afd0fb48` 두 번) | 하나 |
+| S1-23 | `backend/app/display.json:10` → "개발 환경(120 Hz 화면)에서 재면". 이 글은 `/settings/display` 의 JSON 에는 실리나 화면에 그리는 곳 없음(`DisplayPanel.tsx` 에 밑줄 열쇠를 쓰는 곳 0 — 코드로 봄) | — |
+| S1-24 | js · css · mjs 의 `sourceMappingURL=` 줄을 걸음 | 하나 |
+| S1-25 | `ci.yml` 의 걸음 이름과 주석 둘을 고침(픽스처 이름 `…_like` 은 식별자라 둠) | — |
+| S1-18 | `ci.yml` 묶음 작업: `v0.7.0-d*` · `v0.7.0-rc*` 태그에서만 `gh release create <태그> Sherlock_BARo_ANDA_<판>.zip --prerelease`, 쪽의 글 "Sherlock BARo ANDA <판> — 확인표를 함께 드립니다." · 그 작업만 `contents: write`. **돌리지 않음**(S1-19) | — |
+
+실제 HEAD 로 만든 묶음: `Sherlock_BARo_ANDA_0.7.0-dtest_net.zip` 167 파일 · 흔적 검사 깨끗함 · 모든 파일 `26-Nov-22 00:00`.
+
+### 12.5 A-8 · 전체 시험
+
+| 무엇 | 결과 |
+|---|---|
+| 로컬 전체 pytest(`b97e80e`) | 838 녹색 · **1 빨강**: `test_engine_key.py::test_engine_key_is_rc4` — rc4 부터 엔진 키 값을 붙들어 온 시험이 이번 고침을 잡음(내가 미리 돌린 시험 묶음에 없었음). 받은 (가)의 바뀜이라 값을 새 키로 고치고 시험 이름을 `…_is_the_accepted_one` 으로, 그 시험의 규칙대로 설계서 부록 D v0.3.45 · D2 에 한 줄(커밋 `1cdd58e`). 그 시험의 주석이 다시 계산을 **현장 규모 하루치 3 ~ 4분**으로 적고 있어 제안의 "≈ 1분"을 바로잡음 |
+| CI 릴리스 실행 ①(`44985968011`, `b97e80e`, 태그 없이 `workflow_dispatch`) | 묶음 둘 · Windows 오프라인 스모크 · DB 2019 · 2022 녹색 / ubuntu pytest 빨강(위의 시험) → 문 빨강. Windows pytest 는 ② 가 취소 |
+| **CI 릴리스 실행 ②(`44986694503`, `1cdd58e`)** | **모두 녹색 — 릴리스 문(ubuntu pytest · DB 2019 + 2022 · Windows pytest · Windows 오프라인 스모크) 녹색**. 묶음 둘(`Sherlock_BARo_ANDA_0.0.0-ci<번호>`)이 흔적 검사를 지남 · 인터넷 없는 Windows 에서 run.bat 으로 뜸(A-8) |
+
+U-58: CI 를 두 번 돌림 — ① 이 받은 바뀜을 지키는 시험에 걸려서. 미리보기 릴리스 걸음은 태그가 없어 돌지 않음(S1-19 대로).

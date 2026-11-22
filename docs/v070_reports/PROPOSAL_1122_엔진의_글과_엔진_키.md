@@ -11,7 +11,7 @@ backend/barshape/dataset.py:53-63  engine_key(): sha256("barshape <판> <형식>
 그래서 주석 한 글자만 바꿔도 키가 바뀌고, 키가 다른 데이터 세트는
 
 - **열 때 다시 계산된다**(`backend/app/store.py:338` "refreshed if its cache key is stale", `backend/barshape/dataset.py:613-614` `full = … cache_key != key`). 화면의 데이터 세트 목록에 "이 판에 맞지 않음"(`engine_current = false`, `backend/app/main.py:1533-1538`) · ① 의 [모두 다시 계산](`main.py:1705-1712`).
-- 걸리는 시간: 코드의 기록으로 현장 규모 하루치 ≈ 1분(`backend/app/summary.py:210` 의 주석). 현장 PC 의 데이터 세트가 여럿이면 그만큼. 숫자는 같다(계산 줄이 같으므로).
+- 걸리는 시간: 코드의 기록으로 현장 규모 하루치 ≈ 1분(`backend/app/summary.py:210` 의 주석). **바로잡음(검토 2 뒤)**: 엔진 키를 rc4 부터 지켜 온 시험의 주석은 **3 ~ 4분**(`backend/tests/test_engine_key.py:1-2`) — 이쪽이 맞을 것(추정). 그 시험이 키 값을 붙들고 있어 이번에 함께 고침(`1cdd58e`). 현장 PC 의 데이터 세트가 여럿이면 그만큼. 숫자는 같다(계산 줄이 같으므로).
 
 고칠 곳: 엔진 파일 15개 · 37줄. 그 가운데 **키에 드는 것은 10개 · 27줄**(`whatif.py` 의 주석 4 — 흔적 검사의 허락 목록을 좁히다 찾음 · `cause.py` 2 · `dataset.py` 4 · `dbcheck.py` 4 — DB 점검 보고의 글 · `diag.py` 1 · `margin.py` 2 · `pipeline.py` 2 · `reference.py` 4 · `formats/__init__.py` 1 · `formats/stacker_fpvalue_v1.yaml` 3). `dbsource/` 의 6개 · 14줄은 키의 해시에 들지 않아(`dataset.py:56-57` 의 glob 은 맨 위와 `formats/` 만) **지금 고쳤다**. 코드의 토큰은 하나도 바뀌지 않음을 확인했다(토큰 비교 — 주석 · 문자열을 뺀 토큰열이 HEAD 와 같음). 고친 것은 패치로 남겨 두고 **되돌렸다**: `~/r2r_v070/s0a/u93_barshape_text.patch`(키에 드는 9개 + `backend/tests/test_dbcheck.py:58` 의 기대 글 한 줄 — `git apply --exclude='backend/barshape/dbsource/*'` 로 넣음). 엔진 키는 지금 그대로다.
 
@@ -36,3 +36,7 @@ backend/barshape/dataset.py:53-63  engine_key(): sha256("barshape <판> <형식>
 ## 답이 없으면
 
 엔진 쪽만 세워 둔다(묶음이 안 만들어짐). 나머지(허락 목록 · 흔적 검사 · 판 이름 · 깨끗한 이름의 ZIP · `backend/app` 의 글)는 이어 간다. **월 11/23 저녁까지** 답이 없으면 화요일 첫 시험판을 위해 (가)로 간다(되돌리기: 패치를 빼면 됨 — 다시 계산은 그 판을 연 PC 에서만).
+
+## 결정 (검토 2, 11/22 13:40)
+
+**(가)** — `REVIEW_S1_2.md` 1장. 한 것은 `S0A_조사.md` 12장.
