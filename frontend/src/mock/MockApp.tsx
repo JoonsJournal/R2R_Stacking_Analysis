@@ -1,0 +1,215 @@
+// The mock-up of the frame (3-4) on the invented process (core/testkit — 지어낸 보기). Query: theme=dark|light ·
+// layout=four|two|one · scene=normal|over|changing|stale|replaced|empty · measure=1 (canvases log their text).
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Board, DetailPane, Explorer, Icon, Ribbon, StatusLine, TitleLine, WindowBox, type Button, type Layout, type Row, type Tab, type WinState } from '../core/frame';
+import { color, apply, theme as currentTheme } from '../core/style/theme';
+import { act, keyOf, pickAt, resolve, type Ctx, type Resolved, type TargetRef, type TargetsModel, type Takes } from '../core/targets';
+import { registerTerms, t } from '../core/terms';
+import { makeTree, ref } from '../core/testkit/process';
+import { copyText } from '../core/platform';
+
+registerTerms({
+  'test.app': '창고 살핌',
+  'test.tab.store': '창고',
+  'test.tab.box': '상자',
+  'test.group.see': '보기',
+  'test.group.pick': '고르기',
+  'test.group.out': '내보내기',
+  'test.win.line': '이어 그림',
+  'test.win.tiles': '상자 견줌',
+  'test.win.table': '물건 표',
+  'test.win.scatter': '흩어 봄',
+  'test.kind.shelf': '선반',
+  'test.kind.box': '상자',
+  'test.off.later': '다음 단계에서',
+}, 'test');
+
+const tree = makeTree();
+let idn = 0;
+const ctx = (): Ctx => ({ at: Date.now(), by: 'mock', newId: () => `m${++idn}`, tree });
+
+type Kind = { id: string; term: string; icon: string; takes: Takes };
+const KINDS: Kind[] = [
+  { id: 'line', term: 'test.win.line', icon: 'l1', takes: { unit: 'box', way: 'concat', fit: 'down', max: 8, over: 'refuse', order: 'tree' } },
+  { id: 'tiles', term: 'test.win.tiles', icon: 'l22', takes: { unit: 'box', way: 'tiles', fit: 'down', max: 6, over: 'page' } },
+  { id: 'table', term: 'test.win.table', icon: 'xls', takes: { unit: 'shelf', way: 'pool', fit: 'both' } },
+  { id: 'scatter', term: 'test.win.scatter', icon: 'img', takes: { unit: 'box', way: 'overlay', fit: 'down', max: 4, over: 'refuse' } },
+];
+
+const series = (seed: number, n = 120) => Array.from({ length: n }, (_, i) => Math.sin(i / 9 + seed) * 4 + Math.sin(i / 2.3 + seed * 3) * 0.8 + seed * 0.6);
+
+/** A small canvas chart drawn from colour names only; with measure=1 it logs the text it draws. */
+function Chart({ kind, units, cur }: { kind: string; units: TargetRef[]; cur: TargetRef | null }) {
+  const box = useRef<HTMLDivElement>(null);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState({ w: 300, h: 200 });
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setSize({ w: Math.floor(e.contentRect.width), h: Math.floor(e.contentRect.height) }));
+    if (box.current) ro.observe(box.current);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    const c = cv.current;
+    if (!c) return;
+    const r = window.devicePixelRatio || 1;
+    c.width = size.w * r; c.height = size.h * r; c.style.width = `${size.w}px`; c.style.height = `${size.h}px`;
+    const g = c.getContext('2d')!;
+    g.setTransform(r, 0, 0, r, 0, 0);
+    const log: { text: string; size: number; name: string }[] = [];
+    const text = (s: string, x: number, y: number, name: string, px = 12) => {
+      g.font = `400 ${px}px Pretendard, 'Malgun Gothic', sans-serif`; g.fillStyle = color(name); g.fillText(s, x, y); log.push({ text: s, size: px, name });
+    };
+    g.fillStyle = color('chart-paper'); g.fillRect(0, 0, size.w, size.h);
+    const L = 44, B = 24, T = 8, R = 8, W = size.w - L - R, H = size.h - T - B;
+    for (let i = 0; i <= 4; i++) {
+      const y = T + (H * i) / 4;
+      g.strokeStyle = color(i === 4 ? 'chart-rule-strong' : 'chart-rule-faint'); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(L, y + 0.5); g.lineTo(L + W, y + 0.5); g.stroke();
+      text(String(8 - i * 4), 8, y + 4, 'chart-tick');
+    }
+    if (kind === 'table') return;
+    const n = Math.max(1, units.length);
+    if (kind === 'tiles') {
+      units.forEach((u, i) => {
+        const v = series(i + 1, 1)[0];
+        const x = L + (W * i) / n + 6, w = W / n - 12, h = ((v + 4) / 12) * H;
+        g.fillStyle = color(cur && keyOf(cur) === keyOf(u) ? 'chart-select' : 'chart-mark-plain'); g.fillRect(x, T + H - h, w, h);
+        text(u.id, x, T + H + 16, 'chart-label');
+      });
+      return;
+    }
+    units.forEach((u, i) => {
+      const ys = series(i + 1);
+      g.strokeStyle = color(`series-${(i % 8) + 1}`); g.lineWidth = 1.5;
+      g.beginPath();
+      ys.forEach((v, k) => {
+        const x = kind === 'line' ? L + (W * (i + k / ys.length)) / n : L + (W * k) / ys.length;
+        const y = T + H - ((v + 4) / 12) * H;
+        if (kind === 'scatter') { g.moveTo(x + 1.5, y); g.arc(x, y, 1.5, 0, Math.PI * 2); } else if (k) g.lineTo(x, y); else g.moveTo(x, y);
+      });
+      g.stroke();
+      if (kind === 'line') text(u.id, L + (W * i) / n + 4, T + H + 16, 'chart-label');
+    });
+    if (new URLSearchParams(location.search).get('measure') === '1') {
+      const w = window as unknown as { __canvasText?: Record<string, unknown[]> };
+      (w.__canvasText ??= {})[kind] = log;
+    }
+  }, [kind, units, cur, size]);
+  return <div ref={box} style={{ position: 'absolute', inset: 0 }}><canvas ref={cv} data-chart={kind} /></div>;
+}
+
+function Table({ units }: { units: TargetRef[] }) {
+  return (
+    <table className="mock-table">
+      <thead><tr><th className="t-strong">{t('test.kind.shelf')}</th><th className="t-strong">{t('test.kind.box')}</th><th className="t-strong">값</th></tr></thead>
+      <tbody>{units.flatMap((u) => (tree.children(u, {}) ?? []).map((b, i) => (
+        <tr key={keyOf(b)}><td className="t-body">{u.id}</td><td className="t-body">{b.id}</td><td className="t-body">{series(i + 1, 1)[0].toFixed(2)}</td></tr>
+      )))}</tbody>
+    </table>
+  );
+}
+
+function stateOf(r: Resolved): WinState {
+  const s = r.state;
+  if (s.k === 'ok') return { k: 'ok' };
+  if (s.k === 'over') return r.units.length ? { k: 'ok' } : { k: 'say', term: 'core.state.over', slots: { n: s.n, max: s.max }, tone: 'warn' };
+  if (s.k === 'few') return { k: 'say', term: 'core.state.few', slots: { min: s.min } };
+  if (s.k === 'unfit') return { k: 'say', term: 'core.state.unfit', slots: { n: s.refs.length } };
+  return { k: 'say', term: `core.state.${s.k}` };
+}
+
+export function MockApp({ q }: { q: URLSearchParams }) {
+  const scene = q.get('scene') ?? 'normal';
+  const layout = (q.get('layout') as Layout) ?? 'four';
+  const [model, setModel] = useState<TargetsModel>(() => ({
+    sets: { s1: { id: 's1', origin: { how: 'explorer' }, members: scene === 'empty' ? [] : scene === 'over' ? [ref('store', 'st1')] : [ref('shelf', 'A'), ref('shelf', 'B')],
+      cur: scene === 'empty' ? null : ref('box', 'A2'), span: null, fence: {}, kept: false, at: 0, by: 'mock' } },
+    groups: { g: { target: 's1', back: [] } },
+  }));
+  const [open, setOpen] = useState<Set<string>>(new Set(['st1/store:st1', 'st1/shelf:A']));
+  const [active, setActive] = useState(0);
+  const [say, setSay] = useState<{ text: string } | undefined>(scene === 'replaced' ? { text: t('core.say.replaced', { n: 2 }) } : undefined);
+  const [th, setTh] = useState(currentTheme());
+  const set = model.sets[model.groups.g.target];
+
+  const rows = useMemo(() => {
+    const out: Row[] = [];
+    const walk = (r: TargetRef, depth: number) => {
+      const kids = r.kind === 'item' ? [] : tree.children(r, {}) ?? [];
+      const k = keyOf(r);
+      out.push({ key: k, depth, label: r.kind === 'store' ? '창고 1' : r.id, icon: r.kind === 'store' ? 'db' : r.kind === 'shelf' ? 'folder' : undefined,
+        count: kids.length || undefined, open: open.has(k), leaf: !kids.length, picked: set.members.some((m) => keyOf(m) === k), cur: !!set.cur && keyOf(set.cur) === k });
+      if (open.has(k)) for (const c of kids) walk(c, depth + 1);
+    };
+    walk(ref('store', 'st1'), 0);
+    return out;
+  }, [open, set]);
+  const byKey = useMemo(() => new Map(rows.map((r) => [r.key, r])), [rows]);
+  const refOf = (k: string): TargetRef => { const [root, rest] = k.split('/'); const [kind, id] = rest.split(':'); return { root, kind, id }; };
+
+  const tabs: Tab[] = [
+    { id: 'file', term: 'core.tab.file', groups: [] },
+    { id: 'home', term: 'core.tab.home', groups: [
+      { term: 'test.group.see', buttons: [
+        { id: 'line', icon: 'l1', term: 'test.win.line', big: true, on: true }, { id: 'tiles', icon: 'l22', term: 'test.win.tiles', big: true },
+        { id: 'table', icon: 'xls', term: 'test.win.table', big: true }, { id: 'scatter', icon: 'img', term: 'test.win.scatter', big: true, off: 'test.off.later' },
+      ] },
+      { term: 'test.group.pick', buttons: [{ id: 'unpick', icon: 'x', term: 'core.cmd.unpick' }, { id: 'fit', icon: 'fit', term: 'core.cmd.fit' }] },
+      { term: 'test.group.out', buttons: [{ id: 'copy', icon: 'copy', term: 'core.cmd.copy' }, { id: 'img', icon: 'export', term: 'core.cmd.download' }] },
+    ] },
+    { id: 'store', term: 'test.tab.store', groups: [] },
+    { id: 'box', term: 'test.tab.box', groups: [] },
+    { id: 'view', term: 'core.tab.view', groups: [] },
+    { id: 'tools', term: 'core.tab.tools', groups: [] },
+    { id: 'help', term: 'core.tab.help', groups: [] },
+  ];
+  const copyValues = async () => {
+    const text = set.members.map((m) => m.id).join('\t');
+    const r = await copyText(text);
+    (window as unknown as { __copied?: unknown }).__copied = { ...r, text };
+    setSay({ text: r.ok ? `복사했습니다 (${r.how})` : `복사하지 못했습니다 — ${r.reason ?? ''}` });
+  };
+  const tools: Button[] = [
+    { id: 'fit', icon: 'fit', term: 'core.cmd.fit' }, { id: 'zin', icon: 'zin', term: 'core.cmd.fit' }, { id: 'pan', icon: 'pan', term: 'core.cmd.fit' },
+    { id: 'span', icon: 'span', term: 'core.cmd.fit', on: true }, { id: 'copy', icon: 'copy', term: 'core.cmd.copy', run: () => { void copyValues(); } },
+    { id: 'img', icon: 'export', term: 'core.cmd.download' },
+  ];
+  const kinds = layout === 'one' ? KINDS.slice(0, 1) : layout === 'two' ? KINDS.slice(0, 2) : KINDS;
+  const res = kinds.map((k) => resolve(set, k.takes, { set: 'follow', pick: 'all' }, tree));
+
+  return (
+    <div className="core-root core-frame">
+      <TitleLine app={t('test.app')} right={
+        <button type="button" onClick={() => { const n = th === 'dark' ? 'light' : 'dark'; apply(n); setTh(n); }}>
+          <Icon name={th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
+        </button>} />
+      <Ribbon tabs={tabs} />
+      <Explorer rows={rows} onToggle={(k) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; })}
+        onRow={(k, mods) => {
+          const r = pickAt(model, 'g', refOf(k), mods, ctx());
+          setModel(r.model);
+          setSay(r.said?.k === 'replaced' ? { text: t('core.say.replaced', { n: r.said.n }) } : undefined);
+          void byKey;
+        }} />
+      <Board layout={layout}>
+        {kinds.map((k, i) => {
+          const r = res[i];
+          const units = r.units.map((u) => u.ref);
+          return (
+            <WindowBox key={k.id} icon={k.icon} name={t(k.term)} active={i === active} onFocus={() => setActive(i)}
+              summary={set.members.map((m) => m.id).join(' · ')} count={r.n.units} sync={i < 2 ? 'A' : undefined}
+              line={i === 0 ? '평균 3.21 · 고른 상자 A2' : undefined} tools={tools} state={stateOf(r)}
+              changing={scene === 'changing' && i === 1} stale={scene === 'stale' && i === 2}
+              left={r.left.outside.length ? t('core.left.outside', { n: r.left.outside.length }) : undefined}>
+              {k.id === 'table' ? <Table units={units} /> : <Chart kind={k.id} units={units} cur={set.cur} />}
+            </WindowBox>
+          );
+        })}
+      </Board>
+      <DetailPane line={set.cur ? `상자 ${set.cur.id} — 평균 3.21` : t('core.state.empty')}
+        rows={[['선반', set.members.map((m) => m.id).join(' · ') || '—'], ['상자 수', String(res[0]?.n.units ?? 0)], ['들어온 날', '2026-01-02'], ['물건', '2'], ['값의 폭', '−0.8 ~ 4.6']]} />
+      <StatusLine say={say ? { ...say, undo: () => { setModel(act(model, 'g', { op: 'back' }, ctx()).model); setSay(undefined); } } : undefined}
+        items={[t('core.status.ready'), t('core.status.jobs', { n: 0 }), th === 'dark' ? t('core.theme.dark') : t('core.theme.light')]} />
+    </div>
+  );
+}

@@ -1,0 +1,74 @@
+/* The frame's layout (3-4). Colours only by name (var(--…) — docs/v070/ui/UI_01); text by role (roles.css).
+   Heights: title 36 · ribbon tabs 32 + panel 76 · status 28 → 172 px of frame above and below the board
+   (the first attempt took 236 — UI_00 2). */
+.core-frame { position: fixed; inset: 0; display: grid; grid-template-rows: 36px auto 1fr 28px; grid-template-columns: 260px 1fr auto;
+  grid-template-areas: 'title title title' 'ribbon ribbon ribbon' 'explorer board detail' 'status status status'; min-width: 1024px; overflow: hidden; }
+.core-grow { flex: 1; }
+.core-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.core-icon { flex: none; display: inline-block; vertical-align: middle; }
+.core-icon-missing { outline: 1px dashed var(--status-crit); }
+
+.core-title { grid-area: title; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--surface-0); border-bottom: 1px solid var(--stroke-1); }
+.core-title button { background: none; border: 0; color: var(--text-2); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
+.core-title button:hover { background: var(--fill-hover); }
+
+.core-ribbon { grid-area: ribbon; background: var(--surface-1); border-bottom: 1px solid var(--stroke-1); }
+.core-ribbon-tabs { display: flex; height: 32px; align-items: stretch; padding: 0 8px; gap: 2px; }
+.core-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; cursor: pointer; }
+.core-tab:hover { background: var(--fill-hover); }
+.core-tab.on { border-bottom-color: var(--accent); }
+.core-ribbon-panel { display: flex; height: 76px; padding: 4px 8px 2px; gap: 4px; overflow: hidden; }
+.core-group { display: flex; flex-direction: column; padding: 0 8px; border-right: 1px solid var(--stroke-1); }
+.core-group-buttons { display: flex; gap: 2px; flex: 1; align-items: flex-start; }
+.core-group-name { text-align: center; }
+.core-rbtn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px; padding: 4px 6px; background: none; border: 1px solid transparent;
+  border-radius: 4px; color: var(--text-2); cursor: pointer; }
+.core-rbtn:hover:not(:disabled) { background: var(--fill-hover); }
+.core-rbtn.on { background: var(--fill-selected); border-color: var(--stroke-2); }
+.core-rbtn:disabled { color: var(--text-off); cursor: default; }
+
+.core-explorer { grid-area: explorer; display: flex; flex-direction: column; min-height: 0; background: var(--surface-1); border-right: 1px solid var(--stroke-1); }
+.core-explorer-head { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-bottom: 1px solid var(--stroke-1); }
+.core-input { background: var(--surface-2); border: 1px solid var(--stroke-3); border-radius: 4px; padding: 4px 8px; }
+.core-input::placeholder { color: var(--text-3); }
+.core-tree { list-style: none; margin: 0; padding: 4px 0; overflow: auto; flex: 1; }
+.core-row { display: flex; align-items: center; gap: 6px; height: 28px; padding-right: 8px; cursor: default; user-select: none; }
+.core-row:hover { background: var(--fill-hover); }
+.core-row.picked { background: var(--fill-selected); }
+.core-row.cur { box-shadow: inset 2px 0 0 var(--accent); }
+.core-row-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.core-fold { width: 16px; display: inline-flex; color: var(--text-3); }
+
+.core-board { grid-area: board; display: grid; gap: 4px; padding: 4px; min-width: 0; min-height: 0; background: var(--surface-0); }
+.core-board-one { grid-template: 1fr / 1fr; }
+.core-board-two { grid-template: 1fr / 1fr 1fr; }
+.core-board-four { grid-template: 1fr 1fr / 1fr 1fr; }
+
+.core-win { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface-2); border: 1px solid var(--stroke-2); border-radius: 6px; overflow: hidden; }
+.core-win.active { border-color: var(--accent); }
+.core-win-head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-bottom: 1px solid var(--stroke-1); min-width: 0; }
+.core-win-line { max-width: 40%; }
+.core-win-tools { display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px; border-bottom: 1px solid var(--stroke-1); }
+.core-tbtn { display: inline-flex; padding: 4px; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--text-2); cursor: pointer; }
+.core-tbtn:hover { background: var(--fill-hover); }
+.core-tbtn.on { background: var(--fill-selected); border-color: var(--stroke-2); }
+.core-left { margin-left: 8px; }
+.core-stale { margin-left: auto; padding: 2px 8px; border-radius: 4px; background: var(--status-warn-wash); }
+.core-win-body { position: relative; flex: 1; min-height: 0; }
+.core-say { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; }
+.core-say.warn { color: var(--status-warn); }
+.core-veil { position: absolute; inset: 0; background: var(--scrim); display: flex; align-items: flex-start; justify-content: flex-end; padding: 8px; }
+.core-chip { padding: 0 6px; border-radius: 8px; border: 1px solid var(--stroke-2); background: var(--surface-3); }
+.core-link { background: none; border: 0; padding: 0 0 0 6px; color: var(--accent); cursor: pointer; text-decoration: underline; }
+
+.core-detail { grid-area: detail; width: 300px; display: flex; flex-direction: column; background: var(--surface-1); border-left: 1px solid var(--stroke-1); overflow: auto; }
+.core-detail-tabs { display: flex; gap: 12px; height: 32px; align-items: center; padding: 0 12px; border-bottom: 1px solid var(--stroke-1); }
+.core-dtab.on { box-shadow: inset 0 -2px 0 var(--accent); }
+.core-detail-line { padding: 12px; }
+.core-detail-rows { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; padding: 0 12px 12px; }
+.core-detail-rows dd { margin: 0; text-align: right; }
+
+.core-status { grid-area: status; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: var(--surface-0); border-top: 1px solid var(--stroke-1); }
+.core-say-line { padding: 2px 8px; border-radius: 4px; background: var(--surface-3); }
+
+@media (max-width: 1400px) { .core-frame { grid-template-columns: 220px 1fr auto; } .core-detail { width: 260px; } }

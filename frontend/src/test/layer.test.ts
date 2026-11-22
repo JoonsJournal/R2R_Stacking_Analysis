@@ -68,3 +68,27 @@ describe('L-4: core runs on an invented process (ARCH_08 6.6 · review S2-8b)', 
     for (const [p, t] of tests) expect(t, p).toMatch(/from '\.\.\/testkit\//);
   });
 });
+
+describe('the mock-up never ships (3-4)', () => {
+  const html = import.meta.glob('/*.html', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+  it('index.html and the app never load the mock; the mock waits for VITE_ANDA_MOCK', () => {
+    expect(html['/index.html']).not.toMatch(/mock/);
+    for (const [p, t] of Object.entries(files)) if (sideOf(p) !== 'root' || !p.startsWith('/src/mock/')) expect(t, p).not.toMatch(/['"][./]*mock\//);
+    expect(files['/src/mock/main.tsx']).toContain("VITE_ANDA_MOCK !== '1'");
+  });
+});
+
+describe('colours by name only (docs/v070/ui/UI_01 7)', () => {
+  it('core holds no raw colour outside tokens.json, and text-1 is reached only through the roles', () => {
+    const raw: string[] = [], bright: string[] = [];
+    for (const [p, t] of core) {
+      if (p.endsWith('/style/tokens.json')) continue;
+      t.split(/\r?\n/).forEach((l, i) => {
+        if (/#[0-9a-fA-F]{3,8}\b(?![-\w])|\brgba?\(/.test(l.replace(/\/\/.*$|\/\*.*?\*\//g, ''))) raw.push(`${p}:${i + 1} ${l.trim()}`);
+        if (/var\(--text-1\)/.test(l) && !p.endsWith('/style/roles.css')) bright.push(`${p}:${i + 1}`);
+      });
+    }
+    expect(raw).toEqual([]);
+    expect(bright).toEqual([]);
+  });
+});

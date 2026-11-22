@@ -1,0 +1,15 @@
+/* The text roles (docs/v070/ui/UI_01 3.3): size · line · weight · brightness come as one. Parts pick a role, never a
+   size or a text colour on their own. text-1 is reachable only through t-title · t-head · t-value, and no 12 px role
+   has it — small bright text cannot be made. The frame's root colour is text-2. */
+.core-root { color: var(--text-2); background: var(--surface-0); font-family: 'Pretendard', 'Malgun Gothic', system-ui, sans-serif; font-size: 14px; line-height: 20px; font-weight: 400; }
+/* form controls do not inherit the font by default (they fell back to another face in the first measure) */
+.core-root button, .core-root input, .core-root select, .core-root textarea { font-family: inherit; }
+.t-title { font-size: 20px; line-height: 28px; font-weight: 600; color: var(--text-1); }
+.t-head { font-size: 16px; line-height: 22px; font-weight: 600; color: var(--text-1); }
+.t-value { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-1); }
+.t-body { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--text-2); }
+.t-strong { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-2); }
+.t-label { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--text-3); }
+.t-mark { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--text-2); }
+.t-tick { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--text-3); }
+.t-off { color: var(--text-off) !important; }

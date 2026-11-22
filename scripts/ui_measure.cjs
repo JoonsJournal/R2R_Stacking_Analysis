@@ -1,0 +1,90 @@
+// The measuring script for screens (docs/v070/ui/UI_01 7 · V070_S3 4): text sizes, brightness levels, contrast on the
+// colour actually painted behind, the frame's own text count, the real font, canvas text. Headless Chrome.
+// Run: NODE_PATH=frontend/node_modules node scripts/ui_measure.cjs <base-url> <out-dir> [shot …]
+//   a shot = name:width:height:query  e.g.  d1920:1920:1065:theme=dark&layout=four
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+const [base, outDir, ...shots] = process.argv.slice(2);
+if (!base || !outDir || !shots.length) { console.error('usage: ui_measure.cjs <base-url> <out-dir> name:w:h:query …'); process.exit(2); }
+
+function measureInPage() {
+  const hex = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map((x) => parseFloat(x)); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+  const parseVar = (name) => { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); const d = document.createElement('div'); d.style.color = v; document.body.appendChild(d); const c = hex(getComputedStyle(d).color); d.remove(); return c; };
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = (c) => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
+  const bgOf = (el) => {
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) { const c = hex(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break; } }
+    let col = { r: 255, g: 255, b: 255, a: 1 };
+    for (let i = layers.length - 1; i >= 0; i--) col = layers[i].a >= 1 ? layers[i] : over(layers[i], col);
+    return col;
+  };
+  const levels = { 'text-1': parseVar('--text-1'), 'text-2': parseVar('--text-2'), 'text-3': parseVar('--text-3'), 'text-off': parseVar('--text-off') };
+  const same = (a, b) => a && b && Math.abs(a.r - b.r) < 1 && Math.abs(a.g - b.g) < 1 && Math.abs(a.b - b.b) < 1;
+  const nodes = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent.trim()) continue;
+    const el = n.parentElement; const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) === 0) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+    const c = hex(cs.color); const level = Object.keys(levels).find((k) => same(c, levels[k])) ?? 'other';
+    const off = !!el.closest('[disabled], .t-off');
+    const area = el.closest('[data-area]')?.getAttribute('data-area') ?? null;
+    nodes.push({ text: n.textContent.trim().slice(0, 40), size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10), level, off, area,
+      contrast: Math.round(ratio(c, bgOf(el)) * 100) / 100, font: cs.fontFamily.split(',')[0].replace(/["']/g, '') });
+  }
+  const canvas = Object.values(window.__canvasText ?? {}).flat();
+  const firstHead = document.querySelector('[data-area="win-head"]');
+  const frameCount = nodes.filter((x) => x.area === 'ribbon' || x.area === 'explorer-head' || x.area === 'status' || x.area === 'title').length
+    + (firstHead ? nodes.filter((x) => x.area === 'win-head').length / Math.max(1, document.querySelectorAll('[data-area="win-head"]').length) : 0);
+  const buttons = [...document.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top < innerHeight; }).length;
+  return { nodes, canvas, frameCount: Math.round(frameCount), buttons, fontPretendard: document.fonts.check('14px Pretendard'), dpr: devicePixelRatio, w: innerWidth, h: innerHeight };
+}
+
+function summary(m) {
+  const all = m.nodes.filter((x) => !x.off);
+  const n = all.length || 1;
+  const sizes = [...all.map((x) => x.size), ...m.canvas.map((x) => x.size)];
+  const share = (k) => Math.round((100 * all.filter((x) => x.level === k).length) / n);
+  const need = { 'text-1': 7, 'text-2': 4.5, 'text-3': 4.5 };
+  const lowContrast = all.filter((x) => need[x.level] && x.contrast < need[x.level]);
+  return {
+    textNodes: all.length, canvasText: m.canvas.length,
+    minPx: Math.min(...sizes), under12: sizes.filter((s) => s < 12).length,
+    pct13up: Math.round((100 * all.filter((x) => x.size >= 13).length) / n),
+    boldUnder14: all.filter((x) => x.weight >= 600 && x.size < 14).length,
+    levels: { t1: share('text-1'), t2: share('text-2'), t3: share('text-3'), other: share('other') },
+    smallBright: all.filter((x) => x.size <= 12 && x.level === 'text-1').length,
+    lowContrast: lowContrast.length, lowContrastSample: lowContrast.slice(0, 5).map((x) => `${x.text} ${x.level} ${x.contrast}`),
+    minContrast: { t1: Math.min(...all.filter((x) => x.level === 'text-1').map((x) => x.contrast)), t2: Math.min(...all.filter((x) => x.level === 'text-2').map((x) => x.contrast)), t3: Math.min(...all.filter((x) => x.level === 'text-3').map((x) => x.contrast)) },
+    frameText: m.frameCount, buttons: m.buttons, pretendard: m.fontPretendard, fonts: [...new Set(all.map((x) => x.font))],
+    other: all.filter((x) => x.level === 'other').slice(0, 6).map((x) => x.text),
+  };
+}
+
+(async () => {
+  fs.mkdirSync(outDir, { recursive: true });
+  const browser = await chromium.launch({ headless: true, channel: 'chrome' });
+  const out = {};
+  for (const s of shots) {
+    const [name, w, h, query] = s.split(':');
+    const ctx = await browser.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: 1 });
+    const p = await ctx.newPage();
+    await p.goto(`${base}${base.includes('?') ? '&' : '?'}${query}&measure=1`, { waitUntil: 'networkidle' });
+    await p.evaluate(() => document.fonts.ready);
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: path.join(outDir, `S3_4_${name}.png`) });
+    const m = await p.evaluate(measureInPage);
+    out[name] = summary(m);
+    console.log(name, JSON.stringify(out[name]));
+    await ctx.close();
+  }
+  await browser.close();
+  fs.writeFileSync(path.join(outDir, 'S3_4_measure.json'), JSON.stringify(out, null, 1));
+})();

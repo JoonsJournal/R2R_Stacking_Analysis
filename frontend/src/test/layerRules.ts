@@ -89,7 +89,7 @@ export function sideOf(path: string): Side {
   if (p.startsWith('src/core/')) return 'core';
   if (p.startsWith('src/baro/')) return 'process';
   if (p.startsWith('src/test/')) return 'test';
-  if (/^src\/(main|App)\.tsx$/.test(p)) return 'root';
+  if (/^src\/(main|App)\.tsx$/.test(p) || p.startsWith('src/mock/')) return 'root'; // composition (the mock-up: dev server only)
   return 'old';
 }
 

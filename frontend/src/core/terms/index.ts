@@ -1,0 +1,69 @@
+// Terms: every word the frame shows comes from a key (docs/v070/arch/ARCH_08 6.5 · ARCH_05 6.11). `core.*` keys are
+// the frame's own words; the process side registers its keys under its app id. Templates put a slot in braces and
+// never a particle right after a slot — the frame does not know the noun that will fill it.
+
+const words = new Map<string, string>();
+
+export function registerTerms(add: Record<string, string>, owner: string): void {
+  for (const [k, v] of Object.entries(add)) {
+    if (!k.startsWith(`${owner}.`)) throw new Error(`term ${k} must start with ${owner}.`);
+    if (/\{\w+\}[은는이가을를와과의도로에]/.test(v)) throw new Error(`term ${k}: no particle right after a slot`);
+    words.set(k, v);
+  }
+}
+
+/** The text of a key, slots filled. A missing key shows itself (seen at once in a screenshot), never silently empty. */
+export function t(key: string, slots: Record<string, string | number> = {}): string {
+  const v = words.get(key);
+  if (v === undefined) return `⟨${key}⟩`;
+  return v.replace(/\{(\w+)\}/g, (_, s: string) => (s in slots ? String(slots[s]) : `{${s}}`));
+}
+
+export const hasTerm = (key: string): boolean => words.has(key);
+export const termKeys = (): string[] => [...words.keys()];
+
+/** The frame's own words (Korean UI text). */
+registerTerms({
+  'core.tab.file': '파일',
+  'core.tab.home': '홈',
+  'core.tab.view': '보기',
+  'core.tab.tools': '도구',
+  'core.tab.help': '도움말',
+  'core.explorer': '탐색기',
+  'core.explorer.filter': '이름으로 거르기',
+  'core.detail': '상세',
+  'core.detail.target': '대상',
+  'core.detail.picked': '고른 것',
+  'core.detail.result': '결과',
+  'core.status.ready': '준비됨',
+  'core.status.jobs': '도는 일 {n}',
+  'core.status.waiting': '기다리는 중 — 앞에 {n}개',
+  'core.win.count': '{n}개',
+  'core.win.changing': '바뀌는 중',
+  'core.win.stale': '낡음 — 설정이 바뀌었습니다',
+  'core.win.recalc': '다시 계산',
+  'core.state.empty': '고른 것이 없습니다 — 탐색기에서 고르세요',
+  'core.state.over': '{n}개 — 이 창은 {max}개까지 그립니다',
+  'core.state.loading': '불러오는 중',
+  'core.state.few': '{min}개 이상 고르세요',
+  'core.state.unfit': '이 창이 받지 않는 종류 {n}개',
+  'core.state.mixed': '서로 다른 묶음이 섞였습니다',
+  'core.state.gone': '고른 것을 다시 찾지 못했습니다',
+  'core.state.otherRoot': '다른 뿌리의 것이 섞였습니다',
+  'core.left.outside': '기간 밖 {n}개',
+  'core.say.replaced': '고른 {n}개를 바꿨습니다',
+  'core.say.undo': '되돌리기',
+  'core.sync.group': '함께 움직임 {tag}',
+  'core.layout.one': '하나',
+  'core.layout.two': '좌우',
+  'core.layout.four': '2 × 2',
+  'core.cmd.unpick': '선택 풀기',
+  'core.cmd.fit': '전체 보기',
+  'core.cmd.copy': '복사',
+  'core.cmd.download': '그림 내려받기',
+  'core.cmd.detail': '상세 보기',
+  'core.cmd.open': '열기',
+  'core.cmd.theme': '테마',
+  'core.theme.dark': '어둡게',
+  'core.theme.light': '밝게',
+}, 'core');
