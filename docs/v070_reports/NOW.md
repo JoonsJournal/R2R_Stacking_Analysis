@@ -1,5 +1,18 @@
 **PC 멈춤(11/23 04:47) 뒤 이어 감 — REVIEW_S4_8b**: 멈출 때 돌던 것 = 내가 띄운 새 백엔드(:8061 — 차례 3 의 맞춤쇠)가 **롤 874 · bar 27,749 의 데이터 세트를 빈 캐시로 처음 읽으며 bar 마다 등급을 계산하던 중**(탐색기의 첫 물음 — CPU 를 오래 씀) + 그것을 기다리는 curl 둘 · 묶은 판의 vite preview 넷(:8046 · :8048 · :8049 · :8050) · uvicorn 둘(:8011 · :8020 — :8020 은 검토의 것) · 다른 쪽의 vite(:8031). 창 없는 브라우저는 그때 없었음. 다시 켠 뒤: 올리지 않은 아홉 파일을 열어 봄 — 쓰다 만 줄 없음(파이썬 넷 문법 · 마지막 줄 · tsc), 고친 것 둘(시험 글의 `process` 형 · core 시험에 공정의 낱말) → 단위 367 · 빌드 · **전체 pytest 852(하나씩 — S4-16)** · 엔진의 지문 둘 · barshape 0 줄 → `f597ae1`(하는 중)로 올림. 프로세스 698 → 708 · 빈 쪽 41k → 94k(16 KB 쪽).
 
+점검 요청: 있음 — **S4-14 FrameApp 가름 · S4-15 긴 값** · 코드 `c8ea0d5`(하는 중으로 먼저) + `e484375`(시험 고침) · 아래의 차례 3 점검 요청도 아직 받지 않음
+  **먼저 볼 파일 셋**: `frontend/src/core/app/FrameApp.tsx`(89 줄 — 엮는 일만) · `frontend/src/core/app/commands.ts`(명령 목록 · 메뉴 — 순수) · `frontend/src/core/app/selection.ts`(묶음 · 비움 · 까닭 — 순수한 것 셋)
+  ① **S4-14**: 463 줄 → **89 줄**. 갈래: `world.ts`(기억 · 버스 · 틀의 기억 `putSide` — 탐색기와 상세 창이 같은 칸을 쓰므로 쓸 때 새로 읽어 다른 쪽을 지키게) · `selection.ts`(묶음 · 고름 · Esc 의 걸음 · 비움 · 뿌리 바꿈) · `roots.ts` · `boards.ts` · `explorerState.ts` + `explorer.tsx`(뷰) · `detailState.ts` + `detail.tsx` · `commands.ts`(`frameCommands` · `menuGroups`) · `keys.ts`(글쇠의 한 곳 — 규칙 시험의 허락을 여기로) · `winState.ts` + `windows.tsx`. 부품 파일은 부품만 내보냄(lint 의 fast refresh). **순수한 것을 단위 시험으로**: `ensureSet` · `emptiedModel`(한 걸음 뒤 · 빈 것은 그대로) · `offForState`(까닭과 수) · `menuGroups`(차례 · 더하기/빼기 · 아래 없음 · 해제 꺼짐) · `open.default`(고르기 전 · 풀이) — 여섯. **문: 스크립트 시험 모두 그대로 지남**(아래 ③).
+  ② **S4-15**: 값은 `@` · `_` · `-` · 빈칸 **뒤에서만** 꺾음 — 조각은 안에서 꺾지 않고, 넘치면 말줄임 + 툴팁에 값 전부. 롤은 **코드와 때를 두 줄**(`롤` · `롤의 때` — 등록 `detailRows`). 시험: 표시가 없는 긴 값(bar 의 uid 35 자)이 한 줄 · 말줄임 · 툴팁. **처음 판은 이 넓이에 긴 값이 없어 되돌려도 지났음** — bar 를 골라 고친 뒤 되돌려 보면 짐(두 줄 · 안 잘림).
+  ③ 문(하나씩 — S4-16): 단위 373 · lint · tsc · 빌드 · `v07_check` 스물다섯 · `tree_check` 스물둘 · `explorer_check` 서른다섯(잰 값: 펼침 p95 31.1 · 굴림 16.8 · Ctrl + A 25 ms · DOM 34 ≤ 28 + 16) · `detail_menu_check` 서른아홉 · `mock_app_check` 여섯 · `ui_tip_check` 열 · 재는 글 여섯 장면 0(`img/S4_8_*`). 띄운 서버(백엔드 :8061 · preview :8048 · :8049 · 시안 :8046)는 모두 닫음. 앞뒤: 프로세스 639 → 627 · 빈 쪽 26만 → 35만.
+     - 다시 켠 뒤 처음 백엔드가 롤 874 의 데이터 세트를 읽는 데 **523 초**(차게 — 그동안 다른 무거운 것은 돌리지 않음).
+  ④ 어긋나는 곳: 시안의 개발 서버가 `--host` 없이 `localhost`(IPv6)에만 떠서 시험이 못 닿음 — `--host 127.0.0.1` 로 띄움(문서의 띄우는 줄에 그렇게 적어 둠).
+  - **U-번호와 부딪치는 줄**: 없음.
+받지 않은 것: 문서 0 · 코드 2(차례 3 · S4-14/15)
+모델이 필요함: 없음
+지금: 기다림(받지 않은 코드 둘)
+다음: ③-나(리본의 분석 탭 · U-46 꺼진 단추 · 옛 틀로 가는 명령과 다리 — 뿌리와 고른 것을 들고 · 검색 Ctrl + K · 시작 · 발표 보기) → 차례 4 첫 본보기
+
 점검 요청: 있음 — **차례 3 서버의 맞춤쇠** · 코드 `f597ae1`(하는 중으로 먼저 올림 — S4-16) + 진짜 서버로 돌린 시험(`server.real.test.ts`)
   **먼저 볼 파일 셋**: `backend/app/compjobs.py`(줄 · 곳 · leave · stop · 자리 내줌 — 옛 틀의 꼴은 그대로) · `backend/app/qapi.py`(/q/jobs · 하나 · leave · stop + 도장) · `frontend/src/baro/server.ts`(`realServer` — 물음 → 주소)
   ① **서버**(`backend/app` — `barshape` 0 줄): 한 번에 **둘**(LIMIT — ARCH_04 6.5 · D-26)까지 돌고 나머지는 온 차례로 줄(`ahead`) · 2판의 곳(waiter)이 일을 물으면 붙음 · **[취소] = 내 기다림만**(아무도 안 기다리면 멈춤 — `left`) · 꼭 멈춤(`stopped`) · 아무도 안 기다리는 일은 **줄이 있을 때만** 30 초 뒤 자리를 내줌(`yielded` — 마친 걸음은 남음) · 소식 없는 곳은 10 분 뒤 뗌. **옛 틀의 일**은 곳이 붙은 적이 없어 이 규칙 밖이고, 줄에 서도 옛 꼴은 `running`(그 화면은 running 인 동안 물음 — 읽어 확인: `ChartTools.tsx:225` · `LoadState.tsx:49`) + `queued` · `ahead` 를 더 실음. `/q/jobs` = 데이터 세트와 상관없이 도는 일 모두 + 도장(`data` 데이터 세트마다 — store.key 와 같은 것 셋의 짧은 해시 · `set` 분석마다 · `boot`) · `/q/jobs/{id}?waiter` · `leave` · `stop`. **데이터 세트의 모든 답에 `X-Anda-Data` · `X-Anda-Boot`**(도장 ①). `/jobs/prepare` 에 `waiter`(골라 씀 — 옛 틀은 보내지 않음).
