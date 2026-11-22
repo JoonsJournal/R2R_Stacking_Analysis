@@ -33,7 +33,9 @@ function detailRows(tree: BaroTree, refs: TargetRef[]): [string, string][] {
   const d = (r: TargetRef) => tree.describe(r);
   if (refs.length === 1) {
     const r = refs[0], i = d(r), [eq, product] = r.id.split('|');
-    if (r.kind === 'roll') return [[t('baro.d.eq'), eq], [t('baro.d.product'), product], [t('baro.d.roll'), i.full ?? i.label],
+    // a roll's whole name is its code and its time — two lines read better than one cut (review S4-15)
+    const [code, when] = (i.full ?? i.label).split('@');
+    if (r.kind === 'roll') return [[t('baro.d.eq'), eq], [t('baro.d.product'), product], [t('baro.d.roll'), code], ...(when ? [[t('baro.d.rollTime'), when.replace('T', ' ')] as [string, string]] : []),
       [t('baro.d.bars'), String(i.count ?? '–')], [t('baro.d.grade'), i.mark ?? '–'], [t('baro.d.start'), i.start?.replace('T', ' ') ?? '–']];
     if (r.kind === 'bar') return [[t('baro.d.roll'), who(tree, r).split(' · ')[1] ?? '–'], [t('baro.d.layers'), String(i.count ?? '–')],
       [t('baro.d.barGrade'), i.mark ?? '–'], [t('baro.d.uid'), i.full ?? r.id]];

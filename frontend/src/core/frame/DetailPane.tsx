@@ -54,11 +54,16 @@ export function DetailPane(p: {
   );
 }
 
+/** A value cut only at its word marks (after `@` · `_` · `-` · a space — review S4-15): the pieces never break inside;
+ *  a piece still too wide ends in "…", and the whole value is the tooltip. */
+const pieces = (v: string): string[] => v.split(/(?<=[@_\- ])/).filter(Boolean);
+
 /** Rows of names and values (the target tab · a result). */
 export function DetailRows({ rows }: { rows: [string, string][] }) {
   return (
     <dl className="core-detail-rows">
-      {rows.map(([k, v], i) => [<dt key={`k${i}`} className="t-label">{k}</dt>, <dd key={`v${i}`} className="t-value">{v}</dd>])}
+      {rows.map(([k, v], i) => [<dt key={`k${i}`} className="t-label">{k}</dt>,
+        <dd key={`v${i}`} className="t-value" {...tip({ name: v, onlyCut: true })}>{pieces(v).map((x, j) => <span key={j} className="core-piece">{x}</span>)}</dd>])}
     </dl>
   );
 }

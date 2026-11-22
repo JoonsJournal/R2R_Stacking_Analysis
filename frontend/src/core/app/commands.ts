@@ -1,0 +1,89 @@
+// The frame's command list (review S4-14 — FrameApp split; ARCH_05 6.4 · S4-5): the open command per kind and the
+// default one (on by the resolve — off with its words), the menu's lines, the board's and the view's commands, and the
+// process's own. Made from what the frame gives (`Deps`) — a list, not drawing. `menuGroups` is pure.
+import { keyLabel, offOf, type CmdCtx, type Command, type Commands, type Off } from '../commands';
+import type { MenuLine } from '../frame';
+import type { TargetRef } from '../targets';
+import { sameRef, type Takes } from '../targets/types';
+import { t } from '../terms';
+import type { Theme } from '../style/theme';
+import type { Layout } from '../ws/board';
+import type { AppDef } from './def';
+
+export type Deps = {
+  def: AppDef;
+  /** Whether these can be drawn by the kind (the resolve — null = yes; empty is yes: a window opens and says "choose"). */
+  offFor(refs: TargetRef[], takes: Takes): Off | null;
+  open(kind: string): void;
+  pick(ref: TargetRef, mods: { ctrl?: boolean }): void;
+  pickAll(refs: TargetRef[]): void;
+  isMember(r: TargetRef): boolean;
+  unpick(): void;
+  pickBelow(ref: TargetRef): void;
+  copyName(ref: TargetRef): void;
+  isLeaf(ref: TargetRef): boolean;
+  lookAt(ref: TargetRef | undefined): void;
+  layout: Layout; toLayout(l: Layout): void; addBoard(): void;
+  explorerShown: boolean; toggleExplorer(): void;
+  detailOpen: boolean; toggleDetail(): void;
+  th: Theme; toTheme(n: Theme): void;
+};
+
+const H = { tab: 'tab.home', windows: 'core.group.windows', board: 'core.group.board' };
+const V = { tab: 'tab.view', group: 'core.group.view' };
+
+/** The ribbon's tabs, in order (the frame's); their groups come from the command list. */
+export const TABS = [
+  { id: 'tab.file', term: 'core.tab.file' }, { id: 'tab.home', term: 'core.tab.home' },
+  { id: 'tab.view', term: 'core.tab.view' }, { id: 'tab.help', term: 'core.tab.help' },
+];
+
+export function frameCommands(d: Deps): Command[] {
+  const { def } = d;
+  const first = def.kinds.list.find((k) => !k.off) ?? def.kinds.list[0];
+  const subject = (c: CmdCtx) => (c.hit ? [c.hit] : c.members);
+  /** Open a kind on what was pressed (a menu row — the set becomes it, said when 2+ were replaced), else on the set. */
+  const openOn = (kind: string, c: CmdCtx) => {
+    if (c.hit && !(c.members.length === 1 && sameRef(c.members[0], c.hit))) d.pickAll([c.hit]);
+    d.open(kind);
+  };
+  return [
+    ...def.kinds.list.map((k): Command => ({ id: `open.${k.id}`, term: k.term, one: k.one, icon: k.icon, scope: 'kind',
+      label: () => t('core.menu.openIn', { name: t(k.term) }), hint: k.id === first.id ? 'core.key.enter' : undefined,
+      when: (c) => k.off ?? d.offFor(subject(c), k.takes), run: (c) => openOn(k.id, c),
+      place: { ribbon: { tab: H.tab, group: H.windows, big: true }, menu: 'open', search: true } })),
+    // Enter in the tree · the explorer's run button (UI_07 E-48 · E-75 · Q10): the first kind on the set — off with
+    // the resolve's reason, or "choose first"
+    { id: 'open.default', term: first.term, scope: 'app', label: () => t('core.menu.openIn', { name: t(first.term) }),
+      when: (c) => first.off ?? (c.members.length ? d.offFor(c.members, first.takes) : 'core.open.pickFirst'), run: () => d.open(first.id) },
+    { id: 'detail.show', term: 'core.menu.detail', scope: 'app', hint: 'core.menu.dbl', run: (c) => d.lookAt(c.hit), place: { menu: 'open' } },
+    { id: 'pick.this', term: 'core.menu.pickThis', scope: 'app', run: (c) => { if (c.hit) d.pickAll([c.hit]); }, place: { menu: 'pick' } },
+    { id: 'pick.toggle', term: 'core.menu.add', scope: 'app', label: (c) => t(c.hit && d.isMember(c.hit) ? 'core.menu.remove' : 'core.menu.add'),
+      run: (c) => { if (c.hit) d.pick(c.hit, { ctrl: true }); }, place: { menu: 'pick' } },
+    { id: 'pick.below', term: 'core.menu.below', scope: 'app', when: (c) => (c.hit && d.isLeaf(c.hit) ? 'core.menu.noBelow' : null),
+      run: (c) => { if (c.hit) d.pickBelow(c.hit); }, place: { menu: 'pick' } },
+    { id: 'pick.clear', term: 'core.cmd.unpick', scope: 'app', when: (c) => (c.members.length ? null : 'core.explorer.nothing'), run: () => d.unpick(), place: { menu: 'pick' } },
+    { id: 'copy.name', term: 'core.menu.copy', scope: 'app', run: (c) => { if (c.hit) d.copyName(c.hit); }, place: { menu: 'edit' } },
+    ...(def.commands ?? []),
+    { id: 'detail.props', term: 'core.menu.props', scope: 'app', when: (c) => (c.hit && def.detailKinds && !def.detailKinds.includes(c.hit.kind) ? 'core.off.nextBuild' : null),
+      run: (c) => d.lookAt(c.hit), place: { menu: 'other' } },
+    ...(['one', 'two', 'four'] as const).map((l): Command => ({ id: `layout.${l}`, term: `core.cmd.layout.${l}`, icon: { one: 'l1', two: 'llr', four: 'l22' }[l], scope: 'app',
+      on: () => d.layout === l, run: () => d.toLayout(l), place: { ribbon: { tab: H.tab, group: H.board }, search: true } })),
+    { id: 'board.add', term: 'core.board.add', icon: 'plus', scope: 'app', run: () => d.addBoard(), place: { ribbon: { tab: H.tab, group: H.board }, search: true } },
+    { id: 'cmd.explorer', term: 'core.explorer.show', icon: 'sbl', scope: 'app', on: () => d.explorerShown, run: () => d.toggleExplorer(), place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
+    { id: 'cmd.detail', term: 'core.cmd.detailToggle', icon: 'sbr', scope: 'app', on: () => d.detailOpen, run: () => d.toggleDetail(),
+      place: { ribbon: { tab: V.tab, group: V.group }, key: 'Ctrl+.', search: true } }, // (the candidate key — UI_06 B-28)
+    { id: 'cmd.theme', term: d.th === 'dark' ? 'core.theme.dark' : 'core.theme.light', icon: d.th === 'dark' ? 'moon' : 'sun', scope: 'app',
+      run: () => d.toTheme(d.th === 'dark' ? 'light' : 'dark'), place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
+  ];
+}
+
+/** The quick menu of a pressed row (UI_07 E-60 ~ E-72): the lines in the frame's group order, for the row's kind;
+ *  off lines stay with their reason. Running a line goes through `run` (the list is read when it runs). */
+export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef, run: (id: string, hit: TargetRef) => void): MenuLine[][] {
+  const at = { ...c, hit: ref };
+  return (['open', 'pick', 'edit', 'other'] as const).map((g) => cmds.all
+    .filter((x) => x.place?.menu === g && (!x.targets || x.targets.includes(ref.kind)))
+    .map((x) => ({ id: x.id, text: x.label?.(at) ?? t(x.term), hint: x.place?.key ? keyLabel(x.place.key) : x.hint ? t(x.hint) : undefined,
+      off: offOf(x, at), run: () => run(x.id, ref) })));
+}

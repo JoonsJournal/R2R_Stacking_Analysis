@@ -32,7 +32,7 @@ registerTerms({
   'baro.off.u46': '시연 뒤에 엽니다 (U-46)',
   'baro.off.u45': '롤 · bar 하나는 지우지 않습니다 (U-45) — 데이터 세트 통째는 ① 데이터에서',
   'baro.d.eq': '설비', 'baro.d.product': '제품 모델', 'baro.d.roll': '롤', 'baro.d.bars': 'bar 수', 'baro.d.rolls': '롤 수',
-  'baro.d.grade': '가장 낮은 등급', 'baro.d.barGrade': '등급', 'baro.d.start': '첫 bar', 'baro.d.layers': '층 수', 'baro.d.uid': 'uid',
+  'baro.d.grade': '가장 낮은 등급', 'baro.d.barGrade': '등급', 'baro.d.start': '첫 bar', 'baro.d.rollTime': '롤의 때', 'baro.d.layers': '층 수', 'baro.d.uid': 'uid',
   'baro.d.sum': '합',
   'baro.result.diag': '진단은 옛 틀에서 엽니다 — 새 틀에는 아직 진단을 내는 창이 없습니다',
   'baro.result.diagGo': '진단 열기',

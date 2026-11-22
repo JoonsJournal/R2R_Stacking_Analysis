@@ -1,0 +1,39 @@
+// The detail pane's view (review S4-14 — FrameApp split; UI_08 1장): its head, path, pin and the four tabs' content from
+// the app's registration — the memory and what it follows are detailState.ts.
+import type { DetailState } from './detailState';
+import type { ReactNode } from 'react';
+import { DetailPane, DetailRows, DetailSay } from '../frame';
+import type { TreeSource } from '../frame/TreePane';
+import type { TargetRef } from '../targets';
+import { keyOf } from '../targets/types';
+import { t } from '../terms';
+import type { AppDef } from './def';
+import type { Selection } from './selection';
+import type { World } from './world';
+
+export function DetailArea({ def, W, S, D, source, nameOf }: { def: AppDef; W: World; S: Selection; D: DetailState; source: TreeSource | null; nameOf: (r: TargetRef) => string }): ReactNode {
+  const { follow, followWin, pin } = D;
+  const fs = follow.length ? def.summary?.(follow) : undefined;
+  const r = follow.length ? def.resultSay?.(follow) : null;
+  return (
+    <DetailPane width={D.dt.width ?? (window.innerWidth < 1400 ? 260 : 300)} setWidth={(x) => D.put({ width: x })}
+      tab={D.dt.tab ?? 'target'} setTab={(x) => D.put({ tab: x })}
+      head={follow.length ? [fs?.left ?? t('core.detail.count', { n: follow.length }), fs?.right].filter(Boolean).join(' · ') : t('core.detail.none')} empty={!follow.length}
+      path={follow.length === 1 ? [...(source?.path(follow[0]) ?? []).filter((x) => x.kind !== def.tree.rootRef(x.root).kind), follow[0]]
+        .map((x) => ({ text: source?.info(x).label ?? x.id, run: source?.info(x).pick ? () => S.pickAll([x]) : undefined })) : []}
+      pinned={!!pin} pin={() => D.setPin(pin ? null : { members: follow, win: followWin })} close={D.close}
+      body={{
+        target: follow.length ? <DetailRows rows={def.detailRows?.(follow) ?? follow.slice(0, 20).map((x) => [x.kind, nameOf(x)] as [string, string])} />
+          : <DetailSay text={t('core.detail.none')} />,
+        picked: follow.length ? (
+          <ul className="core-detail-list t-body" data-testid="detail-picked">
+            {follow.slice(0, 200).map((x) => <li key={keyOf(x)} className="core-ellipsis">{nameOf(x)}</li>)}
+            {follow.length > 200 && <li className="t-label">{t('core.detail.more', { n: follow.length - 200 })}</li>}
+          </ul>) : <DetailSay text={t('core.detail.none')} />,
+        result: pin?.win && !W.w.windows[pin.win] ? <DetailSay text={t('core.detail.winClosed')} action={{ text: t('core.detail.unpin'), run: () => D.setPin(null) }} />
+          : r ? <DetailSay text={t(r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} /> : <DetailSay text={t('core.detail.noResult')} />,
+        option: !followWin || !W.w.windows[followWin] ? <DetailSay text={t('core.detail.noWindow')} />
+          : <DetailSay text={t(def.kinds.get(W.w.windows[followWin].kind)?.options.length ? 'core.detail.noResult' : 'core.detail.noOption')} />,
+      }} />
+  );
+}

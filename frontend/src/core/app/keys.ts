@@ -1,0 +1,34 @@
+// The frame's one place for keys (review S4-14 — FrameApp split; ARCH_05 6.7): a text field keeps its keys · what a
+// part already took is left · Esc goes one step (the frame's `esc`) · else the key map; Ctrl + A never selects the
+// page's text (B-23). A command is found in the list when it runs (lesson 7).
+import { useEffect, useRef } from 'react';
+import { keyName, type CmdCtx, type Commands } from '../commands';
+import type { TargetRef } from '../targets';
+
+export type Now = { cmds: Commands; ctx: () => CmdCtx; esc: () => void };
+
+export function useKeys() {
+  const now = useRef<Now | null>(null);
+  const run = (id: string, hit?: TargetRef) => {
+    const r = now.current;
+    const c = r?.cmds.get(id);
+    if (!r || !c) return;
+    const cx = { ...r.ctx(), hit };
+    if (c.later || c.when?.(cx)) return;
+    c.run(cx);
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.defaultPrevented || (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) return;
+      const name = keyName(e);
+      if (name === 'Escape') { e.preventDefault(); now.current?.esc(); return; } // one step (ARCH_05 6.7)
+      const c = now.current?.cmds.forKey(name);
+      if (c) { e.preventDefault(); run(c.id); return; }
+      if (name === 'Ctrl+A') e.preventDefault();
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+  return { now, run };
+}

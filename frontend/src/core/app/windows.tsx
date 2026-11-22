@@ -1,0 +1,57 @@
+// The board and its windows (review S4-14 — FrameApp split): board tabs, the said line, "no window", and each window
+// of the registered kinds — its head names what it draws (S4-12), its state from the resolve, with nothing chosen the
+// board says it once in the window in use (UI_06 Q1 · S4-8).
+import { stateOf } from './winState';
+import type { ReactNode } from 'react';
+import { Board, BoardTabs, Icon, SayLine, WindowBox, type WinState } from '../frame';
+import { resolve, type Resolved } from '../targets';
+import { t } from '../terms';
+import { closeWindow, SHOWN } from '../ws/board';
+import { K } from '../ws/model';
+import { view } from '../ws/view';
+import type { Boards } from './boards';
+import type { AppDef } from './def';
+import type { Selection } from './selection';
+import type { World } from './world';
+
+export function BoardArea({ def, W, S, B, showPicked, goExplorer }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void }): ReactNode {
+  const shown = B.board.slots.slice(0, SHOWN[B.layout]);
+  const anyWindow = shown.some(Boolean);
+  const empty = !S.members.length;
+  const speaker = empty && anyWindow ? (shown.find((x) => x && x === W.focused) ?? shown.find(Boolean)) : null;
+  /** The head's target: what the window draws, named by the app (S4-12). */
+  const targetOf = (r: Resolved | null): string => {
+    const units = r?.units.map((u) => u.ref) ?? [];
+    return units.length ? def.targetName?.(units) ?? t('core.explorer.picked', { n: units.length }) : '';
+  };
+  return (
+    <div className="core-board-wrap" data-area="board">
+      <BoardTabs tabs={B.boards.list.map((b, i) => ({ id: b.id, label: t('core.board.name', { n: i + 1 }) }))} active={B.board.id} onPick={B.pick} onAdd={B.add} />
+      <Board layout={B.layout} over={<>
+        <SayLine say={W.say} />
+        {!anyWindow && (
+          <div className="core-board-say" data-testid="board-say">
+            <Icon name="s-info" size={20} /><span className="t-body">{t('core.board.noWindow')}</span>
+          </div>
+        )}
+      </>}>
+        {shown.map((id, i) => {
+          const win = id ? W.w.windows[id] : undefined;
+          const kind = win ? def.kinds.get(win.kind) : undefined;
+          if (!id || !win || !kind) return <section key={`empty-${i}`} className="core-win core-win-empty" aria-hidden="true" />;
+          const r = S.set ? resolve(S.set, kind.takes, win.binding, def.tree) : null;
+          const state: WinState = empty
+            ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
+            : stateOf(r, showPicked);
+          return (
+            <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={targetOf(r)} count={r?.n.units ?? 0}
+              onFocus={() => { if (W.focused !== id) W.sync.focus(id); }} onClose={() => W.act(closeWindow(view(W.ws.model), { host: W.host, win: id }))} moreOff={t('core.win.moreLater')}
+              tools={[]} state={state}>
+              {r && <kind.Body resolved={r} opt={win.opt} setOpt={(key, v) => W.act([{ key: K.winOpt(id), value: { ...win.opt, [key]: v } }])} win={id} />}
+            </WindowBox>
+          );
+        })}
+      </Board>
+    </div>
+  );
+}

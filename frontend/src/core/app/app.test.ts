@@ -1,0 +1,77 @@
+// The frame's pure parts (review S4-14 — moved out of FrameApp to be tested): the set made when there is none ·
+// emptying keeps one step back · a resolve state as a command's reason · the menu lines in the frame's order for the
+// pressed kind · the default open command off until something is chosen, then by the resolve.
+import { describe, expect, it } from 'vitest';
+import { defineCommands, offOf, type CmdCtx } from '../commands';
+import { ref } from '../testkit/process';
+import { testApp } from '../testkit/app';
+import { frameCommands, menuGroups, type Deps } from './commands';
+import { emptiedModel, ensureSet, offForState } from './selection';
+
+let n = 0;
+const id = () => `s${++n}`;
+
+describe('the set and emptying (#29)', () => {
+  it('a fresh workspace gets an empty set for the group; an existing one is kept', () => {
+    const tm = ensureSet({ sets: {}, groups: {} }, 'g1', id);
+    const sid = tm.groups.g1.target;
+    expect(tm.sets[sid].members).toEqual([]);
+    expect(ensureSet(tm, 'g1', id)).toBe(tm);
+  });
+  it('emptying: the members go one step back (20 kept); nothing to empty leaves back as it was', () => {
+    const tm0 = ensureSet({ sets: {}, groups: {} }, 'g1', id);
+    const sid = tm0.groups.g1.target;
+    const tm = { ...tm0, sets: { [sid]: { ...tm0.sets[sid], members: [ref('box', 'A1'), ref('box', 'A2')], cur: ref('box', 'A1') } } };
+    const e = emptiedModel(tm, 'g1', id);
+    expect(e.n).toBe(2);
+    expect(e.model.sets[sid]).toMatchObject({ members: [], cur: null, span: null });
+    expect(e.model.groups.g1.back[0].members.map((m) => m.id)).toEqual(['A1', 'A2']);
+    expect(emptiedModel(e.model, 'g1', id)).toMatchObject({ n: 0, model: { groups: { g1: { back: e.model.groups.g1.back } } } });
+  });
+});
+
+describe('a resolve state as a reason (ARCH_05 6.4)', () => {
+  it('ok · empty · loading can run; the others say why with their numbers', () => {
+    expect([offForState({ k: 'ok' }), offForState({ k: 'empty' }), offForState({ k: 'loading' })]).toEqual([null, null, null]);
+    expect(offForState({ k: 'over', n: 25, max: 20 })).toEqual({ term: 'core.state.over', slots: { n: 25, max: 20 } });
+    expect(offForState({ k: 'few', min: 2 })).toEqual({ term: 'core.state.few', slots: { min: 2 } });
+    expect(offForState({ k: 'otherRoot' })).toBe('core.state.otherRoot');
+  });
+});
+
+describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
+  const deps = (more: Partial<Deps> = {}): Deps => ({
+    def: testApp(), offFor: () => null, open: () => {}, pick: () => {}, pickAll: () => {}, isMember: () => false, unpick: () => {},
+    pickBelow: () => {}, copyName: () => {}, isLeaf: (r) => r.kind === 'item', lookAt: () => {}, layout: 'one', toLayout: () => {}, addBoard: () => {},
+    explorerShown: true, toggleExplorer: () => {}, detailOpen: false, toggleDetail: () => {}, th: 'dark', toTheme: () => {}, ...more,
+  });
+  const c0: CmdCtx = { win: null, members: [] };
+  it('open.default: off "choose first" with nothing chosen; then the resolve decides', () => {
+    const c = defineCommands(frameCommands(deps({ offFor: (refs) => (refs.length > 1 ? { term: 'core.state.over', slots: { n: refs.length, max: 1 } } : null) })));
+    const d = c.get('open.default')!;
+    expect(d.when?.(c0)).toBe('core.open.pickFirst');
+    expect(d.when?.({ win: null, members: [ref('shelf', 'A')] })).toBeNull();
+    expect(d.when?.({ win: null, members: [ref('shelf', 'A'), ref('shelf', 'B')] })).toMatchObject({ term: 'core.state.over' });
+  });
+  it('the menu: groups open → pick → edit → other; the add line names itself by membership; a leaf has nothing below', () => {
+    const c = defineCommands(frameCommands(deps({ isMember: (r) => r.id === 'A1' })));
+    const ran: string[] = [];
+    const g = menuGroups(c, c0, ref('item', 'A1'), (x) => ran.push(x));
+    const ids = g.map((x) => x.map((l) => l.id));
+    expect(ids[0][0]).toMatch(/^open\./);
+    expect(ids[1]).toEqual(['pick.this', 'pick.toggle', 'pick.below', 'pick.clear']);
+    expect(ids[2]).toEqual(['copy.name']);
+    expect(ids[3]).toEqual(['detail.props']);
+    const lines = g.flat();
+    expect(lines.find((l) => l.id === 'pick.toggle')?.text).toBe('선택에서 빼기');
+    expect(lines.find((l) => l.id === 'pick.below')?.off).toBe('아래에 고를 것이 없습니다');
+    expect(lines.find((l) => l.id === 'pick.clear')?.off).toBe('선택한 것이 없습니다');
+    lines.find((l) => l.id === 'pick.this')!.run();
+    expect(ran).toEqual(['pick.this']);
+  });
+  it('a kind kept off (U-46) stays off on the ribbon and in the menu with its reason', () => {
+    const c = defineCommands(frameCommands(deps()));
+    const off = c.all.find((x) => x.id === 'open.scatter')!;
+    expect(offOf(off, { ...c0, hit: ref('box', 'A1') })).toBeTruthy();
+  });
+});

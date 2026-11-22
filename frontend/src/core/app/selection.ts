@@ -1,0 +1,91 @@
+// What is chosen (review S4-14 — FrameApp split): the group's set, picking, Esc's target steps, emptying, the root in
+// use and switching it. The model work is pure (`ensureSet` · `emptiedModel` · `offForState`) — unit tested.
+import { newId } from '../platform';
+import { act as targetAct, escape, pickAt, type Mods, type State, type TargetRef, type TargetsModel, type TargetSet } from '../targets';
+import { keyOf, sameRef } from '../targets/types';
+import { t } from '../terms';
+import type { Off } from '../commands';
+import { K, value } from '../ws/model';
+import { targetChanges, targetsOf } from '../ws/view';
+import type { AppDef, Root } from './def';
+import type { World } from './world';
+
+export const GROUP = 'g1';
+
+/** The group's set, made empty when there is none yet (a fresh workspace). */
+export function ensureSet(tm: TargetsModel, group: string, id: () => string): TargetsModel {
+  if (tm.groups[group]?.target && tm.sets[tm.groups[group].target]) return tm;
+  const sid = id();
+  const set: TargetSet = { id: sid, origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' };
+  return { sets: { ...tm.sets, [sid]: set }, groups: { ...tm.groups, [group]: { target: sid, back: [] } } };
+}
+
+/** The set made empty; what it held goes one step back (#29 — 20 kept). */
+export function emptiedModel(tm: TargetsModel, group: string, id: () => string): { model: TargetsModel; n: number } {
+  const before = ensureSet(tm, group, id);
+  const sid = before.groups[group].target;
+  const n = before.sets[sid].members.length;
+  return { n, model: { ...before, sets: { ...before.sets, [sid]: { ...before.sets[sid], members: [], cur: null, span: null } },
+    groups: { ...before.groups, [group]: { ...before.groups[group], back: n ? [before.sets[sid], ...before.groups[group].back].slice(0, 20) : before.groups[group].back } } } };
+}
+
+/** A resolve's state as a command's reason (ARCH_05 6.4): null = it can be drawn (empty · loading too). */
+export function offForState(st: State): Off | null {
+  if (st.k === 'ok' || st.k === 'empty' || st.k === 'loading') return null;
+  if (st.k === 'over') return { term: 'core.state.over', slots: { n: st.n, max: st.max } };
+  if (st.k === 'few') return { term: 'core.state.few', slots: { min: st.min } };
+  if (st.k === 'unfit') return { term: 'core.state.unfit', slots: { n: st.refs.length } };
+  if (st.k === 'mixed') return { term: 'core.state.mixed', slots: { kind: st.by, n: st.groups.length } };
+  if (st.k === 'gone') return { term: 'core.state.gone', slots: { n: st.refs.length } };
+  return `core.state.${st.k}`;
+}
+
+export type Selection = {
+  tm: TargetsModel; set: TargetSet | undefined; members: TargetRef[]; membersKey: string;
+  root: string | null; rootName: string;
+  pick(ref: TargetRef, mods: Mods): void;
+  pickAll(refs: TargetRef[]): void;
+  /** Esc's target steps (ARCH_05 6.7 ③ ④ — the span, then the current one): true when something was let go. */
+  escapeStep(): boolean;
+  /** [✕ 선택 해제] (UI_07 E-79) — 2+: said, one step back (#29). */
+  unpick(): void;
+  /** UI_07 Q8: the tree to that root · the set empties (said · one step back) · windows stay. */
+  switchRoot(to: string): void;
+  isMember(r: TargetRef): boolean;
+};
+
+export function useSelection(def: AppDef, W: World, roots: Root[]): Selection {
+  const tm = targetsOf(W.w);
+  const sid = tm.groups[GROUP]?.target;
+  const set = sid ? tm.sets[sid] : undefined;
+  const members = set?.members ?? [];
+  // the root in use: the model's (every tab the same), else the registered default, else the first
+  const root = value<string>(W.ws.model, K.root()) ?? roots.find((d) => d.isDefault)?.id ?? roots[0]?.id ?? null;
+  const ctx = () => ({ at: Date.now(), by: W.ws.by, newId, tree: def.tree });
+  const said = (r: { said?: { k: string; n?: number } }) => { if (r.said?.k === 'replaced') W.setSay({ text: t('core.say.replaced', { n: r.said.n ?? 0 }) }); };
+  return {
+    tm, set, members, membersKey: members.map(keyOf).join('|'),
+    root, rootName: roots.find((d) => d.id === root)?.name ?? root ?? '',
+    pick: (ref, mods) => { const r = pickAt(ensureSet(tm, GROUP, newId), GROUP, ref, mods, ctx()); W.act(targetChanges(tm, r.model)); said(r); },
+    pickAll: (refs) => { const r = targetAct(ensureSet(tm, GROUP, newId), GROUP, { op: 'replace', refs }, ctx()); W.act(targetChanges(tm, r.model)); said(r); },
+    escapeStep: () => {
+      if (!set) return false;
+      const ch = targetChanges(tm, escape(tm, GROUP, ctx()).model);
+      if (!ch.length) return false;
+      W.act(ch);
+      return true;
+    },
+    unpick: () => {
+      const { model, n } = emptiedModel(tm, GROUP, newId);
+      if (!n) return;
+      W.act(targetChanges(tm, model));
+      if (n > 1) W.setSay({ text: t('core.say.replaced', { n }) });
+    },
+    switchRoot: (to) => {
+      const { model, n } = emptiedModel(tm, GROUP, newId);
+      W.act([{ key: K.root(), value: to }, ...targetChanges(tm, model)]);
+      if (n) W.setSay({ text: t('core.say.switchedRoot', { n }) });
+    },
+    isMember: (r) => members.some((m) => sameRef(m, r)),
+  };
+}

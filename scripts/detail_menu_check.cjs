@@ -142,7 +142,11 @@ const BASE = process.argv[2];
       && tabs.map((x) => x[0]).join() === '대상,선택 항목,결과,옵션' && tabs.filter((x) => x[1] === 'true').length === 1, tabs);
     check('D-6: it follows the set — the head names it ("롤 1 · bar N · EQ · model")', (await head(a)) === `롤 1 · bar ${r0.n_bars} · ${e0.equip} · ${p0.product}`, await head(a));
     const rowsText = await a.locator('[data-testid=detail-body] .core-detail-rows').textContent();
-    check('D-22: the target tab — the roll\'s summary (its whole name · bars · grade)', rowsText.includes(r0.roll) && rowsText.includes(String(r0.n_bars)), rowsText);
+    const [code, when] = r0.roll.split('@');
+    check('D-22 · S4-15: the target tab — the roll\'s summary (its code and its time on two lines · bars · grade)', rowsText.includes(`롤${code}`) && rowsText.includes(when.replace('T', ' ')) && rowsText.includes(String(r0.n_bars)), rowsText);
+    // S4-15: a value is cut only at its marks — no piece breaks inside (each piece one line)
+    const broken = await a.evaluate(() => [...document.querySelectorAll('[data-testid=detail] .core-piece')].filter((x) => x.getClientRects().length > 1 || x.getBoundingClientRect().height > 30).length);
+    check('S4-15: no value breaks inside a piece', broken === 0, broken);
     const path = await a.locator('.core-detail-path').textContent();
     check('D-10: the path — equipment › model › roll', path === `${e0.equip} › ${p0.product} › ${r0.roll.split('@')[0]}`, path);
     await a.locator('.core-detail-path button', { hasText: p0.product }).click(); await a.waitForTimeout(200);
