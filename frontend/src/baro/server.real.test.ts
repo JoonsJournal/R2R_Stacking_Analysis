@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Step 3's acceptance (START_S4 — "가짜 서버의 시험을 진짜 서버로 한 번"): the result store (core/results) with the real
 // adapter (baro/server) against a running server — the behaviours that depend on the server: an answer with its stamp ·
-// two windows one ask · a long analysis as a job, waited for, then ready · two places on one job, [기다리지 않기] by one
+// two windows one ask · a long analysis as a job · two places on one job, [기다리지 않기] by one
 // keeps it for the other, by the last stops it ("left") · [계산 중지] for everyone ("stopped") · a job the server does
 // not know = failed "restarted" · a 4xx is said, not asked again · the jobs list's stamps are the answers'.
 // Skipped unless R2R_REAL is the server's API base (e.g. http://127.0.0.1:8061/api) — run by hand, said in NOW.
@@ -32,6 +32,39 @@ async function until(res: Results[], win: string, ok: (c: Cell | undefined) => b
     await new Promise((f) => setTimeout(f, 250));
   }
   return r.cell(win);
+}
+
+/** A long question this server has not prepared yet — a whole model's rolls (long enough to watch), the first that
+ *  answers with a job (it is then running: the store's ask finds the same job). None left: the test fails and says to
+ *  use another dataset. */
+async function freshLong(t: Tree, skip: Set<string>): Promise<{ q: Question; job: string; finder: string } | null> {
+  const s = realServer({ base: BASE });
+  const finder = `w-find-${Date.now()}`;
+  for (const e of t.equipments) for (const p of e.products) {
+    const id = `${e.equip}|${p.product}`;
+    if (skip.has(id) || p.rolls.length < 2) continue;
+    skip.add(id);
+    const q: Question = { what: 'diagnosis', root: DS, target: target(e.equip, p.product, p.rolls.map((r) => r.roll)) };
+    const a = await s.ask(q, 'sum', finder);
+    if (a.kind === 'job') return { q, job: a.job.id, finder };
+  }
+  return null;
+}
+const used = new Set<string>();
+const sleep = (ms: number) => new Promise((f) => setTimeout(f, ms));
+type Peek = { status: string; why?: string; waiters: number };
+/** A job seen without attaching: from the list while it runs (asking it would attach a place), else asked (an ended job
+ *  takes no place). */
+const peek = async (id: string): Promise<Peek> => {
+  const l = (await (await fetch(`${BASE}/q/jobs`)).json()) as { jobs: (Peek & { id: string })[] };
+  return l.jobs.find((x) => x.id === id) ?? (await (await fetch(`${BASE}/q/jobs/${id}?waiter=w-ended`)).json());
+};
+/** Until the job is no longer running (a stop lands at the next step — between rolls). */
+async function settled(id: string, s = 30) {
+  const t0 = Date.now();
+  let j = await peek(id);
+  while ((j.status === 'running' || j.status === 'queued') && Date.now() - t0 < s * 1000) { await sleep(200); j = await peek(id); }
+  return j;
 }
 
 describe.skipIf(!BASE)('the result store against the real server (step 3)', () => {
@@ -67,45 +100,51 @@ describe.skipIf(!BASE)('the result store against the real server (step 3)', () =
     expect(w.res.cell('b')?.state).toBe('ready');
   }, 120000);
 
-  it('a long analysis: a job, waited for, then ready; two places — one leaves (it runs on), the last leaves (it stops)', async () => {
+  it('a long analysis (start: ask) is a job; two places on it — one leaves (it runs on), the last leaves (it stops — left)', async () => {
     const t = await tree();
-    const e = t.equipments[t.equipments.length - 1], p = e.products[0];
-    const rolls = p.rolls.map((r) => r.roll);
-    // (a question this server has not prepared: the last roll alone first, then the rest in one job)
-    const qLong: Question = { what: 'diagnosis', root: DS, target: target(e.equip, p.product, rolls), opt: { t: Date.now() } };
+    const f = await freshLong(t, used);
+    expect(f, `every model of ${DS} is prepared on this server — run with another R2R_REAL_DS`).not.toBeNull();
+    if (!f) return;
     const A = open(`w-a-${Date.now()}`), B = open(`w-b-${Date.now()}`);
-    A.res.watch('x', qLong, 'sum', () => {}, { start: 'ask' });
+    A.res.watch('x', f.q, 'sum', () => {}, { start: 'ask' });
     expect(A.res.cell('x')).toMatchObject({ state: 'none', offer: true }); // (start: ask — waits for [계산])
     A.res.start('x');
-    const c = await until([A.res], 'x', (k) => k?.state === 'ready' || !!k?.job, A.res, 20);
-    if (c?.state === 'ready') return; // (prepared before on this server: no job to wait for — the rest is not testable here)
-    const job = c!.job!;
-    B.res.watch('y', qLong, 'sum', () => {}, { start: 'ask' });
-    B.res.start('y');
-    await until([A.res, B.res], 'y', (k) => !!k?.job, B.res, 10);
-    const both = await realServer({ base: BASE }).job(job.id, `w-peek-${Date.now()}`);
-    expect(both.waiters).toBeGreaterThanOrEqual(2);
-    if (both.status === 'done') return; // (it finished meanwhile — fine, but leave cannot be seen)
+    B.res.watch('y', f.q, 'sum', () => {});
+    await sleep(300); // (their asks reach the running job — one job: the server found it by the question)
+    await realServer({ base: BASE }).leave(f.job, f.finder); // (the finder was a third place)
+    const both = await peek(f.job);
+    console.info(`[real] long: job ${f.job} · ${both.status} · waiters ${both.waiters}`);
+    expect(both.waiters).toBe(2);
+    expect(both.status).toBe('running');
     await A.res.leave('x');
     expect(A.res.cell('x')?.state).toBe('cancelled');
-    const after = await (await fetch(`${BASE}/q/jobs/${job.id}?waiter=w-peek2`)).json();
-    expect(['running', 'queued', 'done']).toContain(after.status); // (B still waits: not stopped)
+    const after = await peek(f.job);
+    console.info(`[real] long: A left — ${after.status} · waiters ${after.waiters}`);
+    expect(after.status).toBe('running'); // (B still waits: not stopped)
+    expect(after.waiters).toBe(1);
     await B.res.leave('y');
-    const gone = await (await fetch(`${BASE}/q/jobs/${job.id}?waiter=w-peek3`)).json();
-    expect(gone.status === 'done' || (gone.status === 'cancelled' && gone.why === 'left')).toBe(true);
+    const gone = await settled(f.job);
+    console.info(`[real] long: B left too — ${gone.status} ${gone.why ?? ''}`);
+    expect([gone.status, gone.why]).toEqual(['cancelled', 'left']);
   }, 180000);
 
   it('[계산 중지] is for everyone: the job stops ("stopped")', async () => {
     const t = await tree();
-    const e = t.equipments[Math.floor(t.equipments.length / 2)], p = e.products[0];
-    const q: Question = { what: 'diagnosis', root: DS, target: target(e.equip, p.product, p.rolls.map((r) => r.roll)), opt: { s: Date.now() } };
-    const A = open(`w-s-${Date.now()}`);
-    A.res.watch('x', q, 'sum', () => {});
-    const c = await until([A.res], 'x', (k) => k?.state === 'ready' || !!k?.job, A.res, 20);
-    if (c?.state === 'ready' || !c?.job) return; // (prepared before)
-    await A.res.stop(c.job.id);
-    const j = await (await fetch(`${BASE}/q/jobs/${c.job.id}?waiter=w-peek`)).json();
-    expect(j.status === 'done' || (j.status === 'cancelled' && j.why === 'stopped')).toBe(true);
+    const f = await freshLong(t, used);
+    expect(f, `every model of ${DS} is prepared on this server — run with another R2R_REAL_DS`).not.toBeNull();
+    if (!f) return;
+    const A = open(`w-s-${Date.now()}`), B = open(`w-t-${Date.now()}`);
+    A.res.watch('x', f.q, 'sum', () => {});
+    B.res.watch('y', f.q, 'sum', () => {});
+    await sleep(300);
+    await A.res.stop(f.job);
+    const j = await settled(f.job);
+    console.info(`[real] stop: ${j.status} ${j.why ?? ''}`);
+    expect([j.status, j.why]).toEqual(['cancelled', 'stopped']);
+    await B.res.tick();
+    const cB = await until([B.res], 'y', (k) => k?.state === 'cancelled', B.res, 10);
+    console.info(`[real] stop: the other place's cell — ${cB?.state} ${cB?.why ?? ''}`);
+    expect(cB).toMatchObject({ state: 'cancelled', why: 'stopped' });
   }, 120000);
 
   it('a job the server does not know: "gone" (the store says restarted); a 4xx is said and not asked again', async () => {
