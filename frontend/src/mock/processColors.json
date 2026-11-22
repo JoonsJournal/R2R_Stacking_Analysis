@@ -1,0 +1,63 @@
+{
+ "_comment": "The process colours (docs/v070/ui/UI_01 · U-101) for the mock-up until the process side exists (stage 4: baro/style).",
+ "baro-parity-odd": {
+  "dark": "#fb923c",
+  "light": "#C2410C"
+ },
+ "baro-parity-even": {
+  "dark": "#3b82f6",
+  "light": "#1F5FBF"
+ },
+ "baro-parity-odd-wash": {
+  "dark": "rgba(251,146,60,0.14)",
+  "light": "rgba(194,65,12,0.08)"
+ },
+ "baro-parity-even-wash": {
+  "dark": "rgba(59,130,246,0.14)",
+  "light": "rgba(31,95,191,0.08)"
+ },
+ "baro-limit-a-wash": {
+  "dark": "rgba(46,153,96,0.12)",
+  "light": "rgba(46,125,50,0.07)"
+ },
+ "baro-limit-b": {
+  "dark": "#FFDD55",
+  "light": "#C9A800"
+ },
+ "baro-limit-c": {
+  "dark": "#F58A1F",
+  "light": "#F57C00"
+ },
+ "baro-cam-tl": {
+  "dark": "#c084fc",
+  "light": "#0F766E"
+ },
+ "baro-cam-tr": {
+  "dark": "#f472b6",
+  "light": "#6B3FA0"
+ },
+ "baro-cam-br": {
+  "dark": "#facc15",
+  "light": "#BE185D"
+ },
+ "baro-cam-bl": {
+  "dark": "#4ade80",
+  "light": "#65A30D"
+ },
+ "baro-unit-equipment": {
+  "dark": "#818cf8",
+  "light": "#3054AE"
+ },
+ "baro-unit-roll": {
+  "dark": "#4ade80",
+  "light": "#0D98A4"
+ },
+ "baro-unit-bar": {
+  "dark": "#fbbf24",
+  "light": "#B48226"
+ },
+ "baro-unit-cause": {
+  "dark": "#f472b6",
+  "light": "#9B3876"
+ }
+}

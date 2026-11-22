@@ -7,6 +7,14 @@ import { act, keyOf, pickAt, resolve, type Ctx, type Resolved, type TargetRef, t
 import { registerTerms, t } from '../core/terms';
 import { makeTree, ref } from '../core/testkit/process';
 import { copyText } from '../core/platform';
+import { MemoryRouter } from 'react-router-dom';
+import { PaintProvider, type Paint } from '../lib/chartPaint';
+import { RollFpRun } from '../views/roll/RollFpRun';
+
+/** The colour and size step for rc8's drawing parts (3-5): names from core, 14 px names · 12 px ticks. */
+const paint: Paint = { color: (n) => color(n), size: (r) => (r === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif" };
+/** The real FP 연속 차트 on the synthetic dataset (made data only — never field data). */
+const FP = { eq: 'EQ097', product: 'CM27', rolls: ['R09701000@20261109T0747', 'R09701001@20261110T1224', 'R09701002@20261111T1000'] };
 
 registerTerms({
   'test.app': '창고 살핌',
@@ -187,6 +195,7 @@ export function MockApp({ q }: { q: URLSearchParams }) {
   const res = kinds.map((k) => resolve(set, k.takes, { set: 'follow', pick: 'all' }, tree));
 
   return (
+    <MemoryRouter>
     <div className="core-root core-frame">
       <TitleLine app={t('test.app')} right={<>
         <button type="button" title={`${t('core.cmd.detailToggle')} (Ctrl + .)`} onClick={() => setDetail((v) => !v)} data-cmd="detail.toggle">
@@ -213,7 +222,11 @@ export function MockApp({ q }: { q: URLSearchParams }) {
               line={i === 0 ? '평균 3.21 · 선택 A2' : undefined} tools={tools} state={stateOf(r)}
               changing={scene === 'changing' && i === 1} stale={scene === 'stale' && i === 2}
               left={r.left.outside.length ? t('core.left.outside', { n: r.left.outside.length }) : undefined}>
-              {k.id === 'table' ? <Table units={units} /> : <Chart kind={k.id} units={units} cur={set.cur} />}
+              {q.get('body') === 'fp' ? (
+                <PaintProvider value={paint}><div className="mock-fp">
+                  <RollFpRun key={th} eq={FP.eq} product={FP.product} rolls={FP.rolls} selUid={null} onBar={() => {}} here="dock" />
+                </div></PaintProvider>
+              ) : k.id === 'table' ? <Table units={units} /> : <Chart kind={k.id} units={units} cur={set.cur} />}
             </WindowBox>
           );
         })}
@@ -222,5 +235,6 @@ export function MockApp({ q }: { q: URLSearchParams }) {
         rows={[['선반', set.members.map((m) => m.id).join(' · ') || '—'], ['상자 수', String(res[0]?.n.units ?? 0)], ['들어온 날', '2026-01-02'], ['물건', '2'], ['값의 폭', '−0.8 ~ 4.6']]} />
       <StatusLine items={[t('core.status.ready'), t('core.status.jobs', { n: 0 }), th === 'dark' ? t('core.theme.dark') : t('core.theme.light')]} />
     </div>
+    </MemoryRouter>
   );
 }

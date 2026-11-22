@@ -4,3 +4,12 @@
 .mock-table th { background: var(--surface-1); position: sticky; top: 0; }
 .mock-table td { font-variant-numeric: tabular-nums; }
 .core-win-body:has(.mock-table) { overflow: auto; }
+
+/* 3-5: rc8's FP 연속 차트 inside a window box. Its inner toolbar and chips still read the old variables (step ⑦ is not
+   done); inside the box they point at the new names so the photo is fair. Mock only — the old frame is untouched. */
+.mock-fp { position: absolute; inset: 0; overflow: auto; padding: 4px 6px;
+  --text: var(--text-2); --muted: var(--text-3); --border: var(--stroke-2); --bg: var(--surface-2); --panel: var(--surface-2);
+  --chip: var(--surface-3); --accent: var(--accent); --accent-dark: var(--accent); --accent-bg: var(--fill-selected);
+  --st-ok: var(--status-good); --st-caution: var(--status-warn); --st-warning: var(--status-crit);
+  --st-ok-bg: var(--status-good-wash); --st-caution-bg: var(--status-warn-wash); --st-warning-bg: var(--status-crit-wash);
+  --font: 'Pretendard', 'Malgun Gothic', system-ui, sans-serif; color: var(--text-2); }

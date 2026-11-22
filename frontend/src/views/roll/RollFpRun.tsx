@@ -11,6 +11,7 @@
 // rows: slope · Datum (against the run's median) · spread.
 // The numbers: GET /equipments/{eq}/fp-run (only these rolls are read).
 import { ink } from '../../lib/theme';
+import { usePaint } from '../../lib/chartPaint';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, currentDataset, type FpRun, type FpRunCams, type FpRunSeries, type RollTrend, type RtCell, type RtOutlier } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
@@ -928,6 +929,7 @@ function valueAt(s: FpRunSeries, k: number, parity: Parity = 'all', odd: readonl
 
 function Head({ d, W, xs, selUid }: { d: FpRun; W: number; xs: (c: number) => number; selUid: string | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const { pc, pf, on } = usePaint(); // the colour and size step (ARCH_05 6.9 ⑥-가): the old frame keeps its values
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
@@ -935,21 +937,30 @@ function Head({ d, W, xs, selUid }: { d: FpRun; W: number; xs: (c: number) => nu
     c.width = W * r; c.height = HEAD * r; c.style.width = `${W}px`; c.style.height = `${HEAD}px`;
     const ctx = c.getContext('2d')!;
     ctx.scale(r, r);
-    ctx.font = '10px system-ui';
+    ctx.font = pf('label', '10px system-ui');
     ctx.textBaseline = 'top';
     let last = -1e9;
     d.bars.forEach((b) => {
       const x = xs(b.i0);
       if (x > W || xs(b.i1) < 0) return;
-      if (b.uid === selUid) { ctx.fillStyle = 'rgba(31,95,191,0.18)'; ctx.fillRect(x, 0, xs(b.i1) - x, HEAD); }
-      ctx.fillStyle = ink('#5B6470');
+      if (b.uid === selUid) { ctx.fillStyle = pc('chart-select-wash-2', 'rgba(31,95,191,0.18)'); ctx.fillRect(x, 0, xs(b.i1) - x, HEAD); }
+      ctx.fillStyle = pc('chart-tick', ink('#5B6470'));
       ctx.fillRect(x, 20, 1, HEAD - 20);
       const label = `${b.label}${b.ng ? ' NG' : ''}${b.restart ? ' ↻' : ''}`;
       const lw = ctx.measureText(label).width; // (room after the last name's end — RF7)
-      if (x + 2 > last + 6) { ctx.fillStyle = b.ng ? '#B45309' : ink('#1C1F24'); ctx.fillText(label, x + 2, 2); last = x + 2 + lw; }
-      if (b.gap_before_min) { ctx.fillStyle = '#7A4FD0'; ctx.fillText(`⏸ ${Math.round(b.gap_before_min)}분`, x + 2, 12); }
+      if (x + 2 > last + 6) { ctx.fillStyle = b.ng ? pc('status-warn', '#B45309') : pc('chart-label', ink('#1C1F24')); ctx.fillText(label, x + 2, 2); last = x + 2 + lw; }
+      if (b.gap_before_min) {
+        ctx.fillStyle = pc('chart-event', '#7A4FD0');
+        const gap = `⏸ ${Math.round(b.gap_before_min)}분`;
+        if (!on) ctx.fillText(gap, x + 2, 12);
+        else { // new frame: names are 14 px — the pause goes on the same line after the name, at tick size, not under it
+          ctx.font = pf('tick', '10px system-ui'); const gx = Math.max(x + 2, last + 6);
+          if (gx + ctx.measureText(gap).width < xs(b.i1)) { ctx.fillText(gap, gx, 4); last = gx + ctx.measureText(gap).width; }
+          ctx.font = pf('label', '10px system-ui');
+        }
+      }
     });
-  }, [d, W, xs, selUid]);
+  }, [d, W, xs, selUid, pc, pf, on]);
   return <canvas ref={ref} className="fprun-head" data-testid="fprun-head" />;
 }
 
@@ -964,6 +975,7 @@ const OUT_NAME: Record<string, string> = { start: '시작값', slope: '기울기
  *  0 ~ 100 %) and the outlier row (its kinds' marks). Click = that bar, double click = ④. */
 function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { d: FpRun; rt: RollTrend; W: number; xs: (c: number) => number; show: Record<string, boolean>;
   sel: string | null; onBar?: (uid: string) => void; onOpen: (bar: number) => void; only?: Set<string> | null }) {
+  const { pc } = usePaint();
   const at = useMemo(() => {
     const m = new Map<string, { cell: RtCell; rho: number | null; main: string; out?: RtOutlier }>();
     rt.rolls.forEach((ro) => {
@@ -989,11 +1001,11 @@ function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { 
           <g key={b.uid} style={{ cursor: 'pointer' }} onClick={() => onBar?.(b.uid)} onDoubleClick={() => onOpen(bi)} data-testid="fprun-rt-bar" data-uid={b.uid} data-kind={c.kind} data-level={c.kind === 'grow' ? c.level ?? 'um' : ''}>
             <title>{tip}</title>
             <rect x={x0} y={0} width={Math.max(1, x1 - x0)} height={H} fill="transparent" />  {/* (the whole slot answers the mouse, not only the marks) */}
-            {show.band && <rect x={x0 + 0.5} y={top.band} width={w} height={RH.band} fill={c.kind === 'grow' ? levelColor(c.level) : c.kind === 'bar' ? WARNING_RED : '#ECEEF1'}
-              opacity={c.kind === 'grow' ? 0.75 : 1} stroke={b.uid === sel ? '#1F5FBF' : undefined} strokeWidth={b.uid === sel ? 2 : 0} data-testid="fprun-rt-cell" />}
+            {show.band && <rect x={x0 + 0.5} y={top.band} width={w} height={RH.band} fill={c.kind === 'grow' ? levelColor(c.level) : c.kind === 'bar' ? pc('status-crit', WARNING_RED) : pc('chart-fill-neutral', '#ECEEF1')}
+              opacity={c.kind === 'grow' ? 0.75 : 1} stroke={b.uid === sel ? pc('chart-select', '#1F5FBF') : undefined} strokeWidth={b.uid === sel ? 2 : 0} data-testid="fprun-rt-cell" />}
             {show.reset && (a.rho != null ? <rect x={x0 - 1.5} y={top.reset + RH.reset * (1 - Math.max(0, Math.min(1, a.rho)))} width={3} height={Math.max(0.5, RH.reset * Math.max(0, Math.min(1, a.rho)))}
-              fill="#5B6470" data-testid="fprun-rt-rho" /> : <rect x={x0 - 0.5} y={top.reset + RH.reset - 1} width={1} height={1} fill={NONE_COLOR} />)}
-            {show.out && a.out && <text x={(x0 + x1) / 2} y={top.out + RH.out - 1} fontSize={9} textAnchor="middle" fill={WARNING_RED} data-testid="fprun-rt-out">{a.out.kinds.map((k) => OUT_MARK[k] ?? '·').join('')}</text>}
+              fill={pc('chart-mark-muted', '#5B6470')} data-testid="fprun-rt-rho" /> : <rect x={x0 - 0.5} y={top.reset + RH.reset - 1} width={1} height={1} fill={pc('chart-none', NONE_COLOR)} />)}
+            {show.out && a.out && <text x={(x0 + x1) / 2} y={top.out + RH.out - 1} fontSize={9} textAnchor="middle" fill={pc('status-crit', WARNING_RED)} data-testid="fprun-rt-out">{a.out.kinds.map((k) => OUT_MARK[k] ?? '·').join('')}</text>}
           </g>);
       })}
     </svg>
@@ -1001,6 +1013,7 @@ function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { 
 }
 
 function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => number }) {
+  const { pc } = usePaint();
   const ref = useRef<HTMLCanvasElement>(null);
   const g = useMemo(() => d.layer_of.grade ?? [], [d]);
   useEffect(() => {
@@ -1014,10 +1027,10 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     g.forEach((v, k) => {
       if (v == null) return;
       const col = d.window[0] + k * d.step, a = xs(col), e = xs(col + d.step);
-      ctx.fillStyle = GRADE_COLORS[('ABCDE'[v - 1] ?? 'none') as keyof typeof GRADE_COLORS] ?? GRADE_COLORS.none;
+      ctx.fillStyle = pc(v >= 1 && v <= 5 ? `rank-${v}` : 'rank-none', GRADE_COLORS[('ABCDE'[v - 1] ?? 'none') as keyof typeof GRADE_COLORS] ?? GRADE_COLORS.none);
       ctx.fillRect(a, 0, Math.max(1, e - a), BAND_H);
     });
-  }, [d, W, xs, g]);
+  }, [d, W, xs, g, pc]);
   return <canvas ref={ref} className="fprun-band" data-testid="fprun-grade-band" data-n={g.filter((v) => v != null).length}
     title="층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)" />;
 }
@@ -1029,6 +1042,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   parity: string; sel: Sel | null; summary: boolean;
   maOn: boolean; datumOn: boolean; pointCol: number | null; nav: ChartNav;
 }) {
+  const { pc, pf } = usePaint(); // the colour and size step (ARCH_05 6.9 ⑥-가)
   const ref = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLDivElement>(null);
   const dots = useRef<[number, number, number][]>([]); // (RC7 B18: the thinned dots drawn — x, y, bar × 100000 + layer)
@@ -1140,11 +1154,11 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       if (!order.includes(b.roll_id)) order.push(b.roll_id);
       const a = xs(b.i0), e = xs(b.i1);
       if (e < 0 || a > W) return;
-      if (b.ng) { ctx.fillStyle = 'rgba(180,83,9,0.07)'; ctx.fillRect(a, 0, e - a, H); }
+      if (b.ng) { ctx.fillStyle = pc('status-warn-wash', 'rgba(180,83,9,0.07)'); ctx.fillRect(a, 0, e - a, H); }
       const newRoll = j === 0 || d.bars[j - 1].roll_id !== b.roll_id;
-      ctx.fillStyle = newRoll && j > 0 ? ink('#1C1F24') : ink('#D5DAE1'); ctx.fillRect(a - (newRoll && j > 0 ? 1 : 0), 0, newRoll && j > 0 ? 2.5 : 1, H);
+      ctx.fillStyle = newRoll && j > 0 ? pc('chart-rule-strong', ink('#1C1F24')) : pc('chart-rule', ink('#D5DAE1')); ctx.fillRect(a - (newRoll && j > 0 ? 1 : 0), 0, newRoll && j > 0 ? 2.5 : 1, H);
       if (newRoll && multi) {
-        ctx.fillStyle = ink('#1C1F24'); ctx.font = 'bold 10px system-ui'; ctx.textBaseline = 'top';
+        ctx.fillStyle = pc('chart-label', ink('#1C1F24')); ctx.font = pf('label', 'bold 10px system-ui'); ctx.textBaseline = 'top';
         ctx.fillText(`R${order.length} ${rollCode(b.roll_id)}`, Math.max(2, a + 4), 2);
       }
     });
@@ -1158,8 +1172,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       (['odd', 'even'] as const).forEach((p) => {
         const v = dd[p];
         if (v == null || (parity === 'odd' && p === 'even') || (parity === 'even' && p === 'odd')) return;
-        if (dd.sd) { ctx.fillStyle = p === 'odd' ? 'rgba(194,65,12,0.08)' : 'rgba(31,95,191,0.08)'; ctx.fillRect(a, ys(v + dd.sd), e - a, ys(v - dd.sd) - ys(v + dd.sd)); }
-        ctx.strokeStyle = p === 'odd' ? ODD : EVEN; ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+        if (dd.sd) { ctx.fillStyle = p === 'odd' ? pc('baro-parity-odd-wash', 'rgba(194,65,12,0.08)') : pc('baro-parity-even-wash', 'rgba(31,95,191,0.08)'); ctx.fillRect(a, ys(v + dd.sd), e - a, ys(v - dd.sd) - ys(v + dd.sd)); }
+        ctx.strokeStyle = p === 'odd' ? pc('baro-parity-odd', ODD) : pc('baro-parity-even', EVEN); ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(a, ys(v)); ctx.lineTo(e, ys(v)); ctx.stroke(); ctx.setLineDash([]);
       });
     });
@@ -1173,8 +1187,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       (['odd', 'even'] as const).forEach((p) => {
         const v = dd[p];
         if (v == null || (parity === 'odd' && p === 'even') || (parity === 'even' && p === 'odd')) return;
-        if (lm.A != null) { ctx.fillStyle = 'rgba(46,125,50,0.07)'; ctx.fillRect(a, ys(v + lm.A), e - a, ys(v - lm.A) - ys(v + lm.A)); }
-        ([['B', '#C9A800'], ['C', '#F57C00']] as const).forEach(([gk, col]) => {
+        if (lm.A != null) { ctx.fillStyle = pc('baro-limit-a-wash', 'rgba(46,125,50,0.07)'); ctx.fillRect(a, ys(v + lm.A), e - a, ys(v - lm.A) - ys(v + lm.A)); }
+        ([['B', pc('baro-limit-b', '#C9A800')], ['C', pc('baro-limit-c', '#F57C00')]] as const).forEach(([gk, col]) => {
           const w = lm[gk];
           if (w == null) return;
           ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([1, 2]);
@@ -1199,7 +1213,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
           if (lo[px] == null || c[0] < lo[px]) { lo[px] = c[0]; loAt[px] = la?.[k] ?? null; }
           if (hi[px] == null || c[1] > hi[px]) { hi[px] = c[1]; hiAt[px] = ha?.[k] ?? null; }
         }
-        ctx.fillStyle = bp === 'even' ? 'rgba(75,85,99,0.65)' : 'rgba(55,65,81,0.85)';
+        ctx.fillStyle = bp === 'even' ? pc('chart-dot-weak', 'rgba(75,85,99,0.65)') : pc('chart-dot-strong', 'rgba(55,65,81,0.85)');
         hi.forEach((h, px) => {
           if (h == null) return;
           const yt = ys(h), yb = ys(lo[px]);
@@ -1212,11 +1226,11 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     c.dataset.marks = drawKind; c.dataset.thinned = String(thinned);
     const top = dots.current.reduce<[number, number, number] | null>((b, t) => (!b || t[1] < b[1] ? t : b), null); // (the checks: the highest dot and its layer)
     c.dataset.topDot = top ? `${top[0].toFixed(1)},${top[1].toFixed(1)},${top[2]}` : ''; // (RC7 5-1 · 5-2: the dots drawn — the checks read them)
-    if (thinned) { ctx.save(); ctx.fillStyle = '#8A93A0'; ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('축소되어 점을 솎아 그림', W - 4, H - 3); ctx.restore(); }
+    if (thinned) { ctx.save(); ctx.fillStyle = pc('chart-note', '#8A93A0'); ctx.font = pf('label', '10px system-ui, sans-serif'); ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('축소되어 점을 솎아 그림', W - 4, H - 3); ctx.restore(); }
     if (drawKind === 'line' || drawKind === 'both' || drawKind === 'thinline') {
       (joinAll && par === 'all' ? (['all'] as const) : (['odd', 'even'] as const)).forEach((p) => {
         if (p !== 'all' && par !== 'all' && p !== par) return;
-        ctx.strokeStyle = p === 'even' ? 'rgba(107,114,128,0.45)' : 'rgba(75,85,99,0.7)'; ctx.lineWidth = 1;
+        ctx.strokeStyle = p === 'even' ? pc('chart-line-weak', 'rgba(107,114,128,0.45)') : pc('chart-line-strong', 'rgba(75,85,99,0.7)'); ctx.lineWidth = 1;
         ctx.beginPath();
         let pen = false, lastBar = -1;
         for (let k = 0; k < n; k++) {
@@ -1234,7 +1248,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     // the moving average per parity (never across a bar: the server cut it)
     if (maOn) (['odd', 'even'] as const).forEach((p) => {
       if ((parity === 'odd' && p === 'even') || (parity === 'even' && p === 'odd')) return;
-      ctx.strokeStyle = p === 'odd' ? ODD : EVEN; ctx.lineWidth = 1.8;
+      ctx.strokeStyle = p === 'odd' ? pc('baro-parity-odd', ODD) : pc('baro-parity-even', EVEN); ctx.lineWidth = 1.8;
       ctx.beginPath();
       let pen = false, lastBar = -1;
       for (let k = 0; k < n; k++) {
@@ -1252,7 +1266,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       for (let k = 0; k < n; k++) {
         const c = columnValues(s, k, par, d.layer_of.odd);
         if (!c) continue;
-        ctx.fillStyle = d.layer_of.odd[k] ? 'rgba(55,65,81,0.85)' : 'rgba(75,85,99,0.65)';
+        ctx.fillStyle = d.layer_of.odd[k] ? pc('chart-dot-strong', 'rgba(55,65,81,0.85)') : pc('chart-dot-weak', 'rgba(75,85,99,0.65)');
         ctx.beginPath(); ctx.arc(xs(colOf(k)), ys(c[0]), 1.8, 0, Math.PI * 2); ctx.fill();
       }
     }
@@ -1264,24 +1278,24 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
         if (!c || b.l0 == null || b.l1 == null) return;
         const colOf2 = (L: number) => b.i0 + ((Math.max(b.l0!, Math.min(b.l1!, L)) - b.l0!) / Math.max(1, b.l1! - b.l0!)) * Math.max(0, b.i1 - b.i0 - 1);
         c.segments.filter((g) => g.cam === s.cam && g.axis === ax && g.k_end >= b.l0! && g.k_start <= b.l1!).forEach((g) => {
-          ctx.fillStyle = (g.slope_um_per_100 ?? 0) >= 0 ? 'rgba(194,65,12,0.8)' : 'rgba(31,95,191,0.8)';
+          ctx.fillStyle = (g.slope_um_per_100 ?? 0) >= 0 ? pc('chart-pos-soft', 'rgba(194,65,12,0.8)') : pc('chart-neg-soft', 'rgba(31,95,191,0.8)');
           const a = xs(colOf2(g.k_start)), e = xs(colOf2(g.k_end));
           ctx.fillRect(a, 1, Math.max(2, e - a), String(g.class).startsWith('weak') ? 2 : 4);
         });
         c.events.filter((ev) => ev.cam === s.cam && ev.axis === ax && ev.layer >= b.l0! && ev.layer <= b.l1! && layerShown(ev.layer)).forEach((ev) => {
           const x = xs(colOf2(ev.layer));
-          ctx.fillStyle = '#7A4FD0';
+          ctx.fillStyle = pc('chart-event', '#7A4FD0');
           ctx.beginPath(); ctx.moveTo(x - 4, 6); ctx.lineTo(x + 4, 6); ctx.lineTo(x, 12); ctx.closePath(); ctx.fill();
         });
       });
     }
     // selection / drag / crosshair
     const sh = (a: number, b: number, col: string) => { ctx.fillStyle = col; ctx.fillRect(xs(a), 0, Math.max(1, xs(b) - xs(a)), H); };
-    if (sel) sh(sel.a, sel.b, 'rgba(31,95,191,0.12)');
-    if (drag && drag.mode !== 'pan') sh(Math.min(drag.a, drag.b), Math.max(drag.a, drag.b), dragFill(drag));
-    if (pointCol != null) { ctx.fillStyle = '#1F5FBF'; for (let y = 0; y < H; y += 6) ctx.fillRect(xs(pointCol), y, 1.5, 3); } // the chosen point
+    if (sel) sh(sel.a, sel.b, pc('chart-select-wash-1', 'rgba(31,95,191,0.12)'));
+    if (drag && drag.mode !== 'pan') sh(Math.min(drag.a, drag.b), Math.max(drag.a, drag.b), drag.mode === 'zoom' ? pc('chart-drag-zoom', dragFill(drag)) : pc('chart-drag-select', dragFill(drag)));
+    if (pointCol != null) { ctx.fillStyle = pc('chart-select', '#1F5FBF'); for (let y = 0; y < H; y += 6) ctx.fillRect(xs(pointCol), y, 1.5, 3); } // the chosen point
     const corr = d.layer_of.corrected; // RC5 3: the columns whose 보정값 differs from the 측정값 — an orange tick at the bottom
-    if (corr) { ctx.fillStyle = '#B45309'; corr.forEach((c, k) => { if (c) ctx.fillRect(xs(colOf(k)) - 0.5, H - 5, 2, 5); }); }
+    if (corr) { ctx.fillStyle = pc('status-warn', '#B45309'); corr.forEach((c, k) => { if (c) ctx.fillRect(xs(colOf(k)) - 0.5, H - 5, 2, 5); }); }
     ctx.restore();
     // R10 the per-bar summary rows: slope (µm/100층, sign colours) · Datum against the run's median · spread (SD)
     if (summary) {
@@ -1300,10 +1314,10 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
           const b = d.bars[x.bar];
           if (!b || x.v == null) return;
           const a = xs(b.i0), e = xs(b.i1), h = (x.v / m) * (row.signed ? ROW_H / 2 - 2 : ROW_H - 4);
-          ctx.fillStyle = !row.signed ? '#7A8390' : x.v >= 0 ? '#C2410C' : '#1F5FBF';
+          ctx.fillStyle = !row.signed ? pc('chart-mark-plain', '#7A8390') : x.v >= 0 ? pc('chart-pos', '#C2410C') : pc('chart-neg', '#1F5FBF');
           ctx.fillRect(a + 1, Math.min(base, base - h), Math.max(1, e - a - 2), Math.abs(h));
         });
-        ctx.fillStyle = ink('#E5E7EB'); ctx.fillRect(0, top, W, 1); // (the row's name: in the label column, fix 11)
+        ctx.fillStyle = pc('chart-rule-faint', ink('#E5E7EB')); ctx.fillRect(0, top, W, 1); // (the row's name: in the label column, fix 11)
       });
     }
     const row = c.closest('[data-testid="fprun-chart"]');
@@ -1314,7 +1328,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       row.setAttribute('data-line-mixed', drawn.linePar.has('mixed') ? '1' : '0');
       row.setAttribute('data-ma-pts', String(drawn.maPts));
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, summary, limits, cams, maOn, datumOn, pointCol, drawKind, joinAll]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, summary, limits, cams, maOn, datumOn, pointCol, drawKind, joinAll, pc, pf]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
   // RC6 MULTIWINDOW 4.1 표시 겹: the pointer (this window's mouse or another window's — the same bar · layer) and the 재생
   // 위치, on their own canvas over the chart; redrawn from the pointer store once per frame, the chart under it never
@@ -1341,23 +1355,23 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     ctx.clearRect(0, 0, W, H);
     const p = getPointer();
     const at = kOf(p.uid, p.layer);
-    if (at && p.layer == null) { ctx.fillStyle = ink('rgba(28,31,36,0.06)'); ctx.fillRect(xs(colOf(at[0])), 0, Math.max(1, xs(colOf(at[1])) - xs(colOf(at[0]))), H); } // a bar as a whole (2.2)
+    if (at && p.layer == null) { ctx.fillStyle = pc('chart-hover-wash', ink('rgba(28,31,36,0.06)')); ctx.fillRect(xs(colOf(at[0])), 0, Math.max(1, xs(colOf(at[1])) - xs(colOf(at[0]))), H); } // a bar as a whole (2.2)
     else if (at) {
       const k = at[0];
-      ctx.fillStyle = ink('#1C1F24'); ctx.fillRect(xs(colOf(k)), 0, 1, H);
+      ctx.fillStyle = pc('chart-cursor', ink('#1C1F24')); ctx.fillRect(xs(colOf(k)), 0, 1, H);
       const v = valueAt(s, k, par, d.layer_of.odd);  // RC5 6.2: a line at the value's height and its number on the left
       if (v != null && ys(v) >= 0 && ys(v) <= H) {
-        ctx.strokeStyle = ink('rgba(28,31,36,0.55)'); ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+        ctx.strokeStyle = pc('chart-cursor-dash', ink('rgba(28,31,36,0.55)')); ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(0, ys(v)); ctx.lineTo(W, ys(v)); ctx.stroke(); ctx.setLineDash([]);
         const t = fmt(v, 1);
-        ctx.font = '10px system-ui'; const tw = ctx.measureText(t).width + 6;
-        ctx.fillStyle = ink('#1C1F24'); ctx.fillRect(0, ys(v) - 7, tw, 14);
-        ctx.fillStyle = ink('#FFFFFF'); ctx.textBaseline = 'middle'; ctx.fillText(t, 3, ys(v));
+        ctx.font = pf('tick', '10px system-ui'); const tw = ctx.measureText(t).width + 6;
+        ctx.fillStyle = pc('chart-cursor', ink('#1C1F24')); ctx.fillRect(0, ys(v) - 7, tw, 14);
+        ctx.fillStyle = pc('chart-cursor-text', ink('#FFFFFF')); ctx.textBaseline = 'middle'; ctx.fillText(t, 3, ys(v));
       }
     }
     const pl = p.play ? kOf(p.play.uid, p.play.layer) : null;  // the 재생 위치 (MULTIWINDOW 2.3 · 2.5): a solid line in the playhead colour, a white edge
     if (pl) {
-      const x = xs(colOf(pl[0])); if (x >= -2 && x <= W + 2) { ctx.fillStyle = ink('#FFFFFF'); ctx.fillRect(x - 2, 0, 4, H); ctx.fillStyle = PLAYHEAD; ctx.fillRect(x - 1, 0, 2, H); } // (off the view — the frame before a page turn — nothing: RB10)
+      const x = xs(colOf(pl[0])); if (x >= -2 && x <= W + 2) { ctx.fillStyle = pc('chart-paper', ink('#FFFFFF')); ctx.fillRect(x - 2, 0, 4, H); ctx.fillStyle = pc('chart-playhead', PLAYHEAD); ctx.fillRect(x - 1, 0, 2, H); } // (off the view — the frame before a page turn — nothing: RB10)
       c.dataset.playX = `${Math.round(x)}/${W}`; // (10.1 #15: the line's x on the chart's width)
       ctx.beginPath(); ctx.moveTo(x - 5, 0); ctx.lineTo(x + 5, 0); ctx.lineTo(x, 7); ctx.closePath(); ctx.fill(); // (▼ the handle — RC6 ANIMATION 4.1)
     }
@@ -1365,7 +1379,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     if (!pl) c.dataset.playX = '';
     c.dataset.pointer = at ? `${p.uid}|${p.layer ?? ''}|${colOf(at[0])}` : ''; // (marks for the checks)
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
-  }, [W, H, kOf, xs, ys, s, par, d]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, kOf, xs, ys, s, par, d, pc, pf]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     drawMarks();
     let raf = 0;
