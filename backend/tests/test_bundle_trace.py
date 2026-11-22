@@ -141,7 +141,7 @@ def test_the_word_file_is_not_shipped_and_the_shipped_sources_are_clean():
     real bundle). Engine files waiting for PROPOSAL_1122 (엔진 키) are named in PENDING and skipped until it is decided."""
     import subprocess
     m = mb.manifest()
-    names = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    names = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.split()
     groups, allow, probs = tc.load()
     assert probs == []
     pending = set(json.loads((ROOT / "config" / "trace_words.json").read_text(encoding="utf-8")).get("pending", {}).get("files", []))
