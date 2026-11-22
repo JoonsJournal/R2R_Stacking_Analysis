@@ -2,7 +2,7 @@
 // command), the ribbon built from `place.ribbon`, a key event named the one way the list writes keys.
 import type { Button, Tab } from '../frame/parts';
 import { t } from '../terms';
-import type { CmdCtx, Command, Off } from './types';
+import type { CmdCtx, Command, Off, RibbonPlace } from './types';
 
 export type Commands = {
   readonly all: readonly Command[];
@@ -64,17 +64,18 @@ export function offOf(x: Command, c: CmdCtx): string | undefined {
 
 /** The ribbon from the list: the tabs in the frame's order, each tab's groups in the order first registered. The
  *  buttons run by id — the command is looked up when pressed (`run`). */
-export function ribbonOf(cmds: Commands, tabs: { id: string; term: string }[], c: CmdCtx, run: (id: string) => void): Tab[] {
+export function ribbonOf(cmds: Commands, tabs: { id: string; term: string; unit?: string; soon?: string }[], c: CmdCtx, run: (id: string) => void): Tab[] {
   return tabs.map((tab) => {
     const groups: { term: string; buttons: Button[] }[] = [];
     for (const x of cmds.all) {
-      const r = x.place?.ribbon;
-      if (!r || r.tab !== tab.id) continue;
-      let g = groups.find((y) => y.term === r.group);
-      if (!g) { g = { term: r.group, buttons: [] }; groups.push(g); }
-      g.buttons.push({ id: x.id, icon: x.icon ?? 'tool', term: x.term, big: r.big, one: x.one, on: x.on?.(c),
-        offText: offOf(x, c), key: x.place?.key ? keyLabel(x.place.key) : undefined, run: () => run(x.id) });
+      const places = x.place?.ribbon ? ([] as RibbonPlace[]).concat(x.place.ribbon) : [];
+      for (const r of places.filter((p) => p.tab === tab.id)) {
+        let g = groups.find((y) => y.term === r.group);
+        if (!g) { g = { term: r.group, buttons: [] }; groups.push(g); }
+        g.buttons.push({ id: x.id, icon: x.icon ?? 'tool', term: x.term, big: r.big, one: x.one, on: x.on?.(c),
+          offText: offOf(x, c), key: x.place?.key ? keyLabel(x.place.key) : undefined, badge: x.badge ? t(x.badge) : undefined, run: () => run(x.id) });
+      }
     }
-    return { id: tab.id, term: tab.term, groups };
+    return { id: tab.id, term: tab.term, groups, ...(tab.unit ? { unit: tab.unit } : {}), ...(tab.soon ? { soon: t(tab.soon) } : {}) };
   });
 }

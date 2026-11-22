@@ -12,7 +12,7 @@ import { resolve, type TargetRef } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
 import { useBoards } from './boards';
-import { frameCommands, menuGroups, TABS } from './commands';
+import { frameCommands, menuGroups, tabsOf } from './commands';
 import type { AppDef } from './def';
 import { DetailArea } from './detail';
 import { useDetail } from './detailState';
@@ -32,6 +32,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   const E = useExplorer(def, W, S, R.roots, R.onChange);
   const D = useDetail(W, S);
   const keys = useKeys();
+  const [presenting, setPresenting] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef; opener: HTMLElement | null } | null>(null);
   const { source } = E.state;
 
@@ -55,14 +56,16 @@ export function FrameApp({ def }: { def: AppDef }) {
     layout: B.layout, toLayout: B.toLayout, addBoard: B.add,
     explorerShown: E.state.shown, toggleExplorer: E.state.toggleShown,
     detailOpen: D.open, toggleDetail: D.toggle, th: W.th, toTheme: W.toTheme,
+    presenting, togglePresent: () => setPresenting((v) => !v),
   }));
-  const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members });
+  const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, root: S.root, say: (text) => W.setSay({ text }) });
   // Esc, one step at a time (ARCH_05 6.7): ① what is on top (menu · panel) ③ ④ the span, the current one ⑦ the detail
   // pane when the focus is in it and nothing else is let go (D-8). The chosen set is never emptied by Esc (#29).
   const esc = () => {
     if (closeTop()) return;
     if (S.escapeStep()) return;
-    if (D.open && document.activeElement?.closest('.core-detail')) D.put({ open: false });
+    if (D.open && document.activeElement?.closest('.core-detail')) { D.put({ open: false }); return; }
+    if (presenting) setPresenting(false); // (⑦ — 발표 보기 is left last)
   };
   keys.now.current = { cmds, ctx, esc };
   const run = keys.run;
@@ -70,9 +73,9 @@ export function FrameApp({ def }: { def: AppDef }) {
   const dflt = cmds.get('open.default')!;
   const closeMenu = () => { const o = menu?.opener; setMenu(null); o?.focus(); };
   return (
-    <div className={`core-root core-frame merged${E.state.shown ? '' : ' no-explorer'}`} data-shell-frame={def.id}
+    <div className={`core-root core-frame merged${E.state.shown ? '' : ' no-explorer'}${presenting ? ' present' : ''}`} data-shell-frame={def.id}
       style={E.state.width ? ({ '--explorer-w': `${E.state.width}px` } as CSSProperties) : undefined}>
-      <Ribbon tabs={ribbonOf(cmds, TABS, ctx(), (id) => run(id))} head={{ app: t(def.title), right: (
+      <Ribbon tabs={ribbonOf(cmds, tabsOf(def), ctx(), (id) => run(id))} head={{ app: t(def.title), right: (
         <button type="button" onClick={() => W.toTheme(W.th === 'dark' ? 'light' : 'dark')} data-cmd="theme">
           <Icon name={W.th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
         </button>) }} />

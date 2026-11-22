@@ -9,12 +9,16 @@ import { Icon } from './Icon';
 export type Button = { id: string; icon: string; term: string; big?: boolean; on?: boolean; off?: string; run?: () => void;
   /** Why it is off, already in words (the command list's reason — a term with its numbers). */
   offText?: string;
+  /** A small mark beside the name, in words (a command that goes to the old frame — ARCH_07 6.2). */
+  badge?: string;
   /** The shortcut shown in the tooltip (e.g. 'Home'); the term key of the one-line meaning. */
   key?: string; one?: string;
   /** Words given by the window (already in the reader's language) — a word button instead of an icon, or the tooltip. */
   label?: string; words?: boolean };
 export type Group = { term: string; buttons: Button[] };
-export type Tab = { id: string; term: string; groups: Group[] };
+export type Tab = { id: string; term: string; groups: Group[];
+  /** The colour name of the analysis unit (UI_08 R-2) · not yet: its words — dimmed, the panel says them (R-3). */
+  unit?: string; soon?: string };
 
 export function TitleLine({ app, right }: { app: string; right?: ReactNode }) {
   return (
@@ -36,13 +40,17 @@ export function Ribbon({ tabs, folded = false, head }: { tabs: Tab[]; folded?: b
       <div className={`core-ribbon-tabs${head ? ' merged' : ''}`} role="tablist" data-area={head ? 'title' : undefined}>
         {head && <span className="t-strong core-merged-app">{head.app}</span>}
         {tabs.map((x) => (
-          <button key={x.id} type="button" role="tab" aria-selected={x.id === cur} className={x.id === cur ? 't-strong core-tab on' : 't-body core-tab'}
-            onClick={() => setCur(x.id)}>{t(x.term)}</button>
+          <button key={x.id} type="button" role="tab" aria-selected={x.id === cur} data-tab={x.id}
+            className={`${x.id === cur ? 't-strong core-tab on' : 't-body core-tab'}${x.soon ? ' soon' : ''}`}
+            {...(x.soon ? tip({ name: t(x.term), off: x.soon }) : {})} onClick={() => setCur(x.id)}>
+            {x.unit && <span className="core-tab-unit" style={{ background: `var(--${x.unit})` }} aria-hidden="true" />}{t(x.term)}
+          </button>
         ))}
         {head && <><span className="core-grow" /><span className="core-merged-right">{head.right}</span></>}
       </div>
       {!folded && tab && (
         <div className="core-ribbon-panel" role="tabpanel">
+          {tab.soon && <div className="core-ribbon-soon t-body" data-testid="ribbon-soon"><Icon name="s-info" size={16} /><span>{tab.soon}</span></div>}
           {tab.groups.map((g) => (
             <section key={g.term} className="core-group">
               <div className="core-group-buttons">
@@ -66,6 +74,7 @@ function RibbonButton({ b }: { b: Button }) {
       {...tip({ name: t(b.term), key: b.key, off: b.offText ?? (b.off ? t(b.off) : undefined), one: b.one ? t(b.one) : undefined })} aria-label={t(b.term)} aria-pressed={b.on} data-cmd={b.id}>
       <Icon name={b.icon} size={b.big ? 24 : 16} />
       <span className={b.off || b.offText ? 't-body t-off' : 't-body'}>{t(b.term)}</span>
+      {b.badge && <span className="t-tick core-badge" data-badge>{b.badge}</span>}
     </button>
   );
 }

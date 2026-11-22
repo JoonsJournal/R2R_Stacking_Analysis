@@ -31,6 +31,8 @@ export type AppDef = {
   explorer(o: { root: string; rootName: string; roots: Root[]; filter: string; filters: Record<string, string>; sort: string; go: (root: string) => void }): TreeSource;
   /** Term key of the explorer tree's name for assistive tech (UI_07 E-86). */
   explorerLabel?: string;
+  /** The process's own ribbon tabs, between 홈 and 보기 (UI_08 R-1): a unit's colour name (R-2) · not yet: why (R-3). */
+  tabs?: { id: string; term: string; unit?: string; soon?: string }[];
   /** The process's own commands (ARCH_05 6.4) — in the list after the frame's window commands; `place.ribbon` puts
    *  them on a tab (review S4-5 — no hand-made ribbon groups). */
   commands?: Command[];

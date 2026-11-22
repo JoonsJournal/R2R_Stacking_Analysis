@@ -27,16 +27,21 @@ export type Deps = {
   explorerShown: boolean; toggleExplorer(): void;
   detailOpen: boolean; toggleDetail(): void;
   th: Theme; toTheme(n: Theme): void;
+  presenting: boolean; togglePresent(): void;
 };
 
 const H = { tab: 'tab.home', windows: 'core.group.windows', board: 'core.group.board' };
 const V = { tab: 'tab.view', group: 'core.group.view' };
 
-/** The ribbon's tabs, in order (the frame's); their groups come from the command list. */
-export const TABS = [
-  { id: 'tab.file', term: 'core.tab.file' }, { id: 'tab.home', term: 'core.tab.home' },
-  { id: 'tab.view', term: 'core.tab.view' }, { id: 'tab.help', term: 'core.tab.help' },
-];
+/** The ribbon's tabs, in order: the frame's, with the process's between 홈 and 보기 (UI_08 R-1); their groups come
+ *  from the command list. */
+export function tabsOf(def: AppDef) {
+  return [
+    { id: 'tab.file', term: 'core.tab.file' }, { id: 'tab.home', term: 'core.tab.home' },
+    ...(def.tabs ?? []),
+    { id: 'tab.view', term: 'core.tab.view' }, { id: 'tab.help', term: 'core.tab.help' },
+  ];
+}
 
 export function frameCommands(d: Deps): Command[] {
   const { def } = d;
@@ -75,6 +80,10 @@ export function frameCommands(d: Deps): Command[] {
       place: { ribbon: { tab: V.tab, group: V.group }, key: 'Ctrl+.', search: true } }, // (the candidate key — UI_06 B-28)
     { id: 'cmd.theme', term: d.th === 'dark' ? 'core.theme.dark' : 'core.theme.light', icon: d.th === 'dark' ? 'moon' : 'sun', scope: 'app',
       run: () => d.toTheme(d.th === 'dark' ? 'light' : 'dark'), place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
+    // 발표 보기 (UI_08 R-29 · D-25 · UI_07 E-25): the explorer and the detail pane folded on screen only, the ribbon its
+    // tab row, the frame's rows larger; Esc brings it back — not kept (B-14: a reload in it left them folded)
+    { id: 'cmd.present', term: 'core.cmd.present', one: 'core.cmd.presentOne', icon: 'eye', scope: 'app', on: () => d.presenting, run: () => d.togglePresent(),
+      place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
   ];
 }
 

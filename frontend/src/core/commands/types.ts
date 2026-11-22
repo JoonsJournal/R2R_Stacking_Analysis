@@ -2,10 +2,13 @@
 // A command is found in the list when it runs — nothing keeps the function a button was drawn with (lesson 7).
 import type { TargetRef } from '../targets/types';
 
+export type RibbonPlace = { tab: string; group: string; big?: boolean };
+
 /** Where a command is shown — data, not code (ARCH_05 6.4 `place`). */
 export type Place = {
-  /** The ribbon: its tab and group (term keys); `big` = the large button. Groups come in the order first registered. */
-  ribbon?: { tab: string; group: string; big?: boolean };
+  /** The ribbon: its tab and group (term keys); `big` = the large button. Groups come in the order first registered.
+   *  A list: the same command in more than one place (DB 연결 on 파일 and 홈 — UI_08 R-17 · R-18). */
+  ribbon?: RibbonPlace | RibbonPlace[];
   /** The key, written `Ctrl+.` · `F2` · `Shift+F10` (Ctrl also means ⌘ on a Mac). */
   key?: string;
   /** The quick menu's group: `open` → `pick` → `edit` → `other` (UI_07 E-72 — the frame's order). */
@@ -22,6 +25,10 @@ export type CmdCtx = {
   members: TargetRef[];
   /** What was pressed (a quick menu's row — ARCH_05 6.4 `hit`). */
   hit?: TargetRef;
+  /** The root in use (a process's command that goes elsewhere carries it — ARCH_07 6.1). */
+  root?: string | null;
+  /** Say one line on the board (the frame's said line). */
+  say?(text: string): void;
 };
 
 /** Why a command is off: a term key, or a term with its numbers. */

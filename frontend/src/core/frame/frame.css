@@ -185,3 +185,16 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-run { display: flex; gap: 6px; padding: 6px 8px 0; border-top: 1px solid var(--stroke-1); }
 .core-run-btn { flex: 1; height: 30px; border: 1px solid var(--accent); background: var(--accent); color: var(--text-on-accent); border-radius: 4px; cursor: pointer; }
 .core-run-btn[aria-disabled=true] { background: none; border-color: var(--stroke-2); color: var(--text-3); cursor: default; }
+
+/* the ribbon: a unit's mark on an analysis tab (UI_08 R-2) · a tab not yet (R-3) · a command's side mark (ARCH_07 6.2) */
+.core-tab-unit { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.core-tab.soon { color: var(--text-3); }
+.core-ribbon-soon { display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--text-2); }
+.core-badge { margin-left: 4px; padding: 0 4px; border: 1px solid var(--stroke-2); border-radius: 3px; color: var(--text-2); }
+/* presentation view (UI_08 R-29 · D-25 · UI_07 E-25): the ribbon is its tab row, the explorer and the detail pane
+   folded on screen only (kept as they were), the frame's text 1.15 × */
+.core-frame.present .core-ribbon-panel { display: none; }
+.core-frame.present { grid-template-columns: 0 1fr 0; }
+.core-frame.present .core-explorer, .core-frame.present .core-detail { display: none; }
+/* (B-13: never a zoom over the charts — their pointer maths would not know it; only the frame's own rows grow) */
+.core-frame.present .core-ribbon-tabs, .core-frame.present .core-status, .core-frame.present .core-board-tabs { zoom: 1.15; }

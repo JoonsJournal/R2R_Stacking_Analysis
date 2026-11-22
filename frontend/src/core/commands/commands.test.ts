@@ -64,6 +64,12 @@ describe('the command list', () => {
     const [a, b, k] = ribbonOf(c, TABS, ctx, () => {})[0].groups[0].buttons;
     expect([a.offText, b.offText, k.offText, k.on, k.key]).toEqual(['이 판에는 아직', '1개 더', undefined, true, 'Ctrl + .']);
   });
+  it('③-나: one command in more than one place · a tab\'s unit and "not yet" · the side mark in words', () => {
+    const c = defineCommands([cmd('db', { badge: 'test.later', place: { ribbon: [{ tab: 'home', group: 'g.a', big: true }, { tab: 'view', group: 'g.b' }] } })]);
+    const tabs = ribbonOf(c, [{ id: 'home', term: 't.home', unit: 'u-shelf' }, { id: 'view', term: 't.view', soon: 'test.later' }], ctx, () => {});
+    expect(tabs.map((x) => x.groups.map((g) => [g.term, g.buttons.map((b) => [b.id, !!b.big, b.badge])]))).toEqual([[['g.a', [['db', true, '이 판에는 아직']]]], [['g.b', [['db', false, '이 판에는 아직']]]]]);
+    expect([tabs[0].unit, tabs[1].soon]).toEqual(['u-shelf', '이 판에는 아직']);
+  });
   it('a button runs the command found when it is pressed — not the one it was drawn with (lesson 7)', () => {
     const seen: string[] = [];
     let list = defineCommands([cmd('x', { run: () => seen.push('old'), place: { ribbon: { tab: 'home', group: 'g' } } })]);

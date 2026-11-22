@@ -64,6 +64,8 @@ registerTerms({
   'core.menu.copyFail': '복사하지 못했습니다 — 이 쪽에서는 클립보드를 쓸 수 없습니다',
   'core.menu.props': '속성 (상세 창)',
   'core.off.nextBuild': '다음 판에서',
+  'core.cmd.present': '발표 보기',
+  'core.cmd.presentOne': '탐색기 · 상세 창을 접고 리본은 탭 줄만, 틀의 글자를 크게 — Esc 로 돌아옴. 화면 전체를 더 크게는 브라우저 확대(Ctrl +)',
   'core.key.enter': 'Enter',
   'core.open.pickFirst': '먼저 탐색기에서 고르세요',
   'core.status.ready': '준비됨',

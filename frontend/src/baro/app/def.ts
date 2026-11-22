@@ -3,8 +3,8 @@ import type { AppDef } from '../../core/app/def';
 import { baroSource, FILTERS, SORTS } from '../explorer';
 import type { TargetRef } from '../../core/targets/types';
 import { t } from '../../core/terms';
-import { barHref } from '../../lib/format';
-import { rollHref } from '../../lib/pick';
+import { toLegacy } from '../legacy/bridge';
+import { ribbonCommands, TABS as RIBBON_TABS } from '../ribbon';
 import { KINDS } from '../kinds';
 import { readDatasets } from '../server';
 import '../terms';
@@ -52,14 +52,11 @@ function detailRows(tree: BaroTree, refs: TargetRef[]): [string, string][] {
 /** The result tab until a window gives results (UI_08 Q4): rolls → the diagnosis in the frame that has it · bars →
  *  the Bar analysis there (ARCH_요약 #8 — the address mark switches this browser's frame, as [DB 연결] does). */
 function resultSay(tree: BaroTree, refs: TargetRef[]) {
-  const rolls = refs.filter((r) => r.kind === 'roll');
-  if (rolls.length) {
-    const items = rolls.map((r) => { const [equip, product] = r.id.split('|'); return { equip, product, roll: tree.describe(r).full ?? r.id.split('|')[2] }; });
-    const href = rollHref(items);
-    return { term: 'baro.result.diag', action: href ? { term: 'baro.result.diagGo', run: () => window.location.assign(`${href}${href.includes('?') ? '&' : '?'}shell=new`) } : undefined };
-  }
-  const bar = refs.find((r) => r.kind === 'bar');
-  if (bar) return { term: 'baro.result.bar', action: { term: 'baro.result.barGo', run: () => window.location.assign(`${barHref(tree.describe(bar).full ?? bar.id)}?shell=new`) } };
+  const go = (screen: 'roll' | 'bar', params?: Record<string, string>) => () => {
+    toLegacy({ tree, screen, root: refs[0]?.root ?? null, members: refs, params, say: () => {}, words: (n) => t('baro.say.narrowed', n) });
+  };
+  if (refs.some((r) => r.kind === 'roll')) return { term: 'baro.result.diag', action: { term: 'baro.result.diagGo', run: go('roll') } };
+  if (refs.some((r) => r.kind === 'bar')) return { term: 'baro.result.bar', action: { term: 'baro.result.barGo', run: go('bar') } };
   return null;
 }
 
@@ -90,7 +87,9 @@ export function baroApp(): AppDef {
     detailRows: (refs: TargetRef[]) => detailRows(tree, refs),
     resultSay: (refs: TargetRef[]) => resultSay(tree, refs),
     // menu lines of this process (UI_07 E-69 · E-70): kept in place, off with the reason (U-46 · U-45)
+    tabs: RIBBON_TABS,
     commands: [
+      ...ribbonCommands(tree),
       { id: 'baro.hide', term: 'baro.menu.hide', scope: 'app', later: 'baro.off.u46', targets: ['roll', 'bar'], run: () => {}, place: { menu: 'edit' } },
       { id: 'baro.delete', term: 'baro.menu.delete', scope: 'app', when: () => 'baro.off.u45', targets: ['roll', 'bar'], run: () => {}, place: { menu: 'edit' } },
     ],
