@@ -17,6 +17,7 @@ function world(o: { maxBytes?: number } = {}) {
   const res = openResults({
     server: fs.server, waiter: 'w1', now: () => t, after: (ms, fn) => timers.push({ at: t + ms, fn }), maxBytes: o.maxBytes,
     onWrongRoot: () => said.push('wrongRoot'), onRestart: () => said.push('restart'), onDataChanged: (r) => said.push(`data:${r}`),
+    onSettingsChanged: (what) => said.push(`set:${what}`), onConnection: (ok) => said.push(ok ? 'back' : 'lost'),
   });
   const seen: Record<string, Cell[]> = {};
   const watch = (win: string, q: Question | null, opt?: { visible?: boolean; start?: 'auto' | 'ask' }) =>
@@ -241,5 +242,92 @@ describe('the storage bound (ARCH_04 6.3)', () => {
     const asks = w.fs.calls.ask;
     w.watch('a', Q('t1')); // evicted → asked again
     expect(w.fs.calls.ask).toBe(asks + 1);
+  });
+});
+
+describe('REVIEW_S3_8 — S3-45 · S3-46 · S3-47', () => {
+  it('S3-45: [기다리지 않기] → cancelled → [다시 계산] asks once and changes', async () => {
+    const w = world();
+    w.watch('a', Q('t1'));
+    w.fs.queue({ id: 'j1', status: 'running' });
+    await flush();
+    await w.res.leave('a');
+    expect(w.res.cell('a')).toMatchObject({ state: 'cancelled', why: 'mine' });
+    const asks = w.fs.calls.ask;
+    w.res.start('a');
+    expect(w.state('a')).toBe('changing');
+    expect(w.fs.calls.ask).toBe(asks + 1);
+    w.fs.give({ v: 1 });
+    await flush();
+    expect(w.res.cell('a')).toMatchObject({ state: 'ready', data: { v: 1 } });
+  });
+
+  it('S3-46: a long analysis started and watched again (a redraw) stays waiting, not back to [계산]', async () => {
+    const w = world();
+    w.watch('a', Q('t1'), { start: 'ask' });
+    w.res.start('a');
+    w.fs.queue({ id: 'j1', status: 'running' });
+    await w.at(WAIT_AFTER);
+    expect(w.state('a')).toBe('waiting');
+    w.watch('a', Q('t1'), { start: 'ask' }); // the same question again
+    expect(w.res.cell('a')).toMatchObject({ state: 'waiting' });
+    expect(w.res.cell('a')?.offer).toBeUndefined();
+    expect(w.fs.calls.ask).toBe(1);
+  });
+
+  it('S3-46: the same long question already started by another window — this one waits for it too', async () => {
+    const w = world();
+    w.watch('a', Q('t1'), { start: 'ask' });
+    w.res.start('a');
+    w.watch('b', Q('t1'), { start: 'ask' });
+    expect(w.state('b')).toBe('changing');
+    expect(w.fs.calls.ask).toBe(1);
+    w.fs.give({ v: 1 });
+    await flush();
+    expect([w.state('a'), w.state('b')]).toEqual(['ready', 'ready']);
+  });
+
+  it('S3-47: the settings of one analysis change — only its results go stale; another analysis stays', async () => {
+    const w = world();
+    w.fs.setSettings('trend', 's1');
+    w.fs.setSettings('cause', 'c1');
+    await w.res.poll();
+    w.watch('a', Q('t1'));
+    w.watch('b', Q('t1', { what: 'cause' }));
+    w.fs.give({ v: 'trend' }, (p) => p.q.what === 'trend');
+    w.fs.give({ v: 'cause' }, (p) => p.q.what === 'cause');
+    await flush();
+    w.fs.setSettings('trend', 's2'); // someone saved the trend settings
+    await w.res.poll();
+    expect(w.said).toEqual(['set:trend']);
+    expect(w.res.cell('a')).toMatchObject({ state: 'stale', data: { v: 'trend' } });
+    expect(w.state('b')).toBe('ready');
+    expect(w.fs.waiting).toBe(1); // a visible window of the stale analysis asks again
+  });
+
+  it('S3-47: the window that saved the settings says so at once (no wait for the list)', async () => {
+    const w = world();
+    w.watch('a', Q('t1'));
+    w.fs.give({ v: 1 });
+    await flush();
+    w.res.settingsChanged('trend');
+    expect(w.state('a')).toBe('stale');
+  });
+
+  it('the server cannot be reached: cells stay waiting; the status line is told once, and again when back', async () => {
+    const w = world();
+    await w.res.poll();
+    w.watch('a', Q('t1'));
+    w.fs.queue({ id: 'j1', status: 'running' });
+    await w.at(WAIT_AFTER);
+    w.fs.setDown(true);
+    await w.at(WAIT_AFTER + 1000);
+    await w.at(WAIT_AFTER + 2000);
+    await w.res.poll();
+    expect(w.state('a')).toBe('waiting');
+    expect(w.said).toEqual(['lost']);
+    w.fs.setDown(false);
+    await w.at(WAIT_AFTER + 3000);
+    expect(w.said).toEqual(['lost', 'back']);
   });
 });

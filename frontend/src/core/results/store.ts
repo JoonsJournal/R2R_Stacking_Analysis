@@ -26,7 +26,8 @@ export function qkey(q: Question, piece: Piece): string {
 }
 
 type Entry = { key: string; q: Question; piece: Piece; stamp?: Stamp; data?: unknown; at: number; bytes: number; stale: boolean };
-type Watch = { win: string; q: Question | null; piece: Piece; key: string | null; visible: boolean; start: 'auto' | 'ask'; started: boolean; cell: Cell; tell: (c: Cell) => void };
+/** `waits`: false after [기다리지 않기] — the question is kept so [다시 계산] can ask it again (review S3-45). */
+type Watch = { win: string; q: Question | null; piece: Piece; key: string | null; visible: boolean; start: 'auto' | 'ask'; started: boolean; waits: boolean; cell: Cell; tell: (c: Cell) => void };
 type Flight = { key: string; job?: Job; tries: number; cancelled?: 'mine' | 'stopped' };
 
 export type ResultsOpt = {
@@ -42,6 +43,11 @@ export type ResultsOpt = {
   onRestart?: () => void;
   /** The data of a root changed: "자료가 바뀌어 다시 계산합니다" (said once). */
   onDataChanged?: (root: string) => void;
+  /** The settings an analysis reads changed (said once: "다른 곳에서 바꿈 — …"). */
+  onSettingsChanged?: (what: string) => void;
+  /** The server could not be reached / is reached again — for the status line ("서버와 끊겼습니다 (n초)"). Cells stay
+   *  waiting meanwhile (ARCH_04 6.7 ②). */
+  onConnection?: (ok: boolean, since: number) => void;
 };
 
 export type Results = {
@@ -59,6 +65,9 @@ export type Results = {
   tick(): Promise<void>;
   /** The status line's read of the jobs list: stamps and restarts. */
   poll(): Promise<void>;
+  /** The settings of an analysis changed (this window saved them, or the list said so): its results go stale — only
+   *  those whose stamp is not `digest` (all of that analysis when no digest is known). */
+  settingsChanged(what: string, digest?: string): void;
   cell(win: string): Cell | undefined;
   /** For tests and the status line: the bytes kept. */
   readonly bytes: number;
@@ -74,13 +83,26 @@ export function openResults(o: ResultsOpt): Results {
   let bytes = 0;
   let boot: string | null = null;
   const dataNow: Record<string, string> = {};
+  const treeNow: Record<string, string> = {};
+  const setNow: Record<string, string> = {};
+  let lostSince: number | null = null;
+  const reached = (ok: boolean) => {
+    if (ok && lostSince !== null) { lostSince = null; o.onConnection?.(true, now()); }
+    else if (!ok && lostSince === null) { lostSince = now(); o.onConnection?.(false, lostSince); }
+  };
+  /** Make kept results stale and show again what windows read of them. */
+  const staleWhere = (hit: (e: Entry) => boolean) => {
+    let any = false;
+    for (const e of kept.values()) if (!e.stale && hit(e)) { e.stale = true; any = true; }
+    if (any) for (const w of watches.values()) if (w.waits && w.key && kept.get(w.key)?.stale && w.cell.state === 'ready') show(w);
+  };
 
   const set = (w: Watch, state: CellState, more: Partial<Cell> = {}) => {
     const c: Cell = { state, since: state === w.cell.state && state !== 'ready' ? w.cell.since : now(), ...more };
     w.cell = c;
     w.tell(c);
   };
-  const watchersOf = (key: string) => [...watches.values()].filter((w) => w.key === key);
+  const watchersOf = (key: string) => [...watches.values()].filter((w) => w.key === key && w.waits);
   const evict = () => {
     if (bytes <= maxBytes) return;
     const used = new Set([...watches.values()].map((w) => w.key));
@@ -137,7 +159,8 @@ export function openResults(o: ResultsOpt): Results {
       if (w.visible && w.start === 'auto') ask(w.key, w.q, w.piece);
       return;
     }
-    if (w.start === 'ask' && !w.started) { set(w, 'none', { offer: true }); return; }
+    // a long analysis waits for [계산] — unless the same question is already being asked (another window started it)
+    if (w.start === 'ask' && !w.started && !flights.has(w.key)) { set(w, 'none', { offer: true }); return; }
     // changing: the old picture of the question before stays veiled — never shown as this one's
     const oldData = prev && (prev.state === 'ready' || prev.state === 'stale' || prev.old) ? prev.data : undefined;
     set(w, 'changing', oldData !== undefined ? { data: oldData, old: true } : {});
@@ -146,11 +169,16 @@ export function openResults(o: ResultsOpt): Results {
 
   const r: Results = {
     watch(win, q, piece, tell, opt = {}) {
-      const prev = watches.get(win)?.cell;
-      const w: Watch = { win, q, piece, key: q ? qkey(q, piece) : null, visible: opt.visible ?? true, start: opt.start ?? 'auto', started: false,
-        cell: prev ?? { state: 'none', since: now() }, tell };
+      const before = watches.get(win);
+      const prev = before?.cell;
+      const key = q ? qkey(q, piece) : null;
+      // the same question again (the window drew again): what it started and its cell go on (review S3-46)
+      const same = !!before && before.key === key && key !== null;
+      const w: Watch = { win, q, piece, key, visible: opt.visible ?? true, start: opt.start ?? 'auto', started: same ? before!.started : false,
+        waits: same ? before!.waits : true, cell: prev ?? { state: 'none', since: now() }, tell };
       watches.set(win, w);
-      show(w, prev);
+      if (same && (w.cell.state !== 'none' || !w.waits)) tell(w.cell);
+      else show(w, prev);
       return () => { if (watches.get(win) === w) watches.delete(win); };
     },
     visible(win, v) {
@@ -163,6 +191,7 @@ export function openResults(o: ResultsOpt): Results {
       const w = watches.get(win);
       if (!w || !w.q || !w.key) return;
       w.started = true;
+      w.waits = true;
       const k = kept.get(w.key);
       if (k?.stale || w.cell.state === 'failed' || w.cell.state === 'cancelled') {
         set(w, k ? 'stale' : 'changing', k ? { data: k.data } : {});
@@ -175,7 +204,7 @@ export function openResults(o: ResultsOpt): Results {
       const f = flights.get(w.key);
       const others = watchersOf(w.key).filter((x) => x !== w);
       set(w, 'cancelled', { why: 'mine' });
-      w.key = null; // this window no longer waits for it
+      w.waits = false; // this window no longer waits — its question stays for [다시 계산] (review S3-45)
       if (f?.job && !others.length) { f.cancelled = 'mine'; flights.delete(f.key); await o.server.leave(f.job.id, o.waiter); }
     },
     async stop(jobId) {
@@ -195,8 +224,9 @@ export function openResults(o: ResultsOpt): Results {
       for (const f of [...flights.values()]) {
         if (!f.job || f.job.status === 'done') continue;
         let j: Job;
-        try { j = await o.server.job(f.job.id, o.waiter); } catch (e) {
-          if (e instanceof AskError && e.gone) { flights.delete(f.key); for (const w of watchersOf(f.key)) set(w, 'failed', { why: 'restarted' }); }
+        try { j = await o.server.job(f.job.id, o.waiter); reached(true); } catch (e) {
+          if (e instanceof AskError && e.gone) { reached(true); flights.delete(f.key); for (const w of watchersOf(f.key)) set(w, 'failed', { why: 'restarted' }); }
+          else reached(false); // the network: the cells stay waiting, the status line says it (ARCH_04 6.7 ②)
           continue;
         }
         if (flights.get(f.key) !== f) continue;
@@ -209,7 +239,8 @@ export function openResults(o: ResultsOpt): Results {
       }
     },
     async poll() {
-      const l = await o.server.jobs();
+      let l: Awaited<ReturnType<Server['jobs']>>;
+      try { l = await o.server.jobs(); reached(true); } catch { reached(false); return; }
       // the server restarted: the jobs it ran are gone — those cells fail, and are not asked again by themselves
       // (everyone's long jobs would come at once); a light question with no job is asked again
       if (boot !== null && l.stamp.boot !== boot) {
@@ -229,9 +260,25 @@ export function openResults(o: ResultsOpt): Results {
         dataNow[root] = v;
         if (was === undefined || was === v) continue;
         o.onDataChanged?.(root);
-        for (const e of kept.values()) if (e.q.root === root && e.stamp?.data[root] !== v) e.stale = true;
-        for (const w of watches.values()) if (w.q?.root === root && w.key && kept.get(w.key)?.stale) show(w);
+        staleWhere((e) => e.q.root === root && e.stamp?.data[root] !== v);
       }
+      // the tree of a root (a renamed node …) — the results of that root that read it
+      for (const [root, v] of Object.entries(l.stamp.tree ?? {})) {
+        const was = treeNow[root];
+        treeNow[root] = v;
+        if (was !== undefined && was !== v) staleWhere((e) => e.q.root === root && e.stamp?.tree !== undefined && e.stamp.tree !== v);
+      }
+      // the settings an analysis reads — anyone may have changed them (review S3-47)
+      for (const [what, v] of Object.entries(l.stamp.set ?? {})) {
+        const was = setNow[what];
+        setNow[what] = v;
+        if (was !== undefined && was !== v) r.settingsChanged(what, v);
+      }
+    },
+    settingsChanged(what, digest) {
+      if (digest !== undefined) setNow[what] = digest;
+      o.onSettingsChanged?.(what);
+      staleWhere((e) => e.q.what === what && (digest === undefined || e.stamp?.set !== digest));
     },
     cell: (win) => watches.get(win)?.cell,
     get bytes() { return bytes; },

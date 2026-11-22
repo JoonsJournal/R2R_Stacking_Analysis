@@ -48,7 +48,9 @@ export type Server = {
   ask(q: Question, piece: Piece, waiter: string): Promise<Answer>;
   job(id: string, waiter: string): Promise<Job>;
   /** The jobs list and the stamps now (the status line reads it on its period). */
-  jobs(): Promise<{ jobs: Job[]; stamp: { data: Record<string, string>; tree?: Record<string, string>; boot: string } }>;
+  /** `set`: per analysis (`what`), the fingerprint of the settings it reads — so a change made by anyone makes only
+   *  those results stale (review S3-47 · ARCH_04 6.7 "모든 사람의 설정이 바뀜"). `tree`: per root. */
+  jobs(): Promise<{ jobs: Job[]; stamp: { data: Record<string, string>; tree?: Record<string, string>; set?: Record<string, string>; boot: string } }>;
   /** I stop waiting (the job runs on if others wait). */
   leave(jobId: string, waiter: string): Promise<void>;
   /** Stop the job for everyone (after the confirmation). */
