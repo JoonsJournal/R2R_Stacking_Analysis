@@ -28,6 +28,18 @@ describe('the command list', () => {
     expect(normKey('shift+ctrl+f')).toBe('Ctrl+Shift+F');
     expect(keyLabel('Ctrl+.')).toBe('Ctrl + .');
   });
+  it('S4-13: Shift stays on letters and digits (Ctrl+Shift+K is not Ctrl+K) · a symbol typed with Shift drops it', () => {
+    const e = (key: string, code: string, m: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) =>
+      keyName({ key, code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...m });
+    expect(e('K', 'KeyK', { ctrlKey: true, shiftKey: true })).toBe('Ctrl+Shift+K');
+    expect(e('k', 'KeyK', { ctrlKey: true })).toBe('Ctrl+K');
+    expect(e('Z', 'KeyZ', { metaKey: true, shiftKey: true })).toBe('Ctrl+Shift+Z');
+    expect(e('!', 'Digit1', { ctrlKey: true, shiftKey: true })).toBe('Ctrl+Shift+1'); // the digit's key, not the symbol it types
+    expect(e('?', 'Slash', { shiftKey: true })).toBe('?');
+    expect(e('+', 'Equal', { ctrlKey: true, shiftKey: true })).toBe('Ctrl++');
+    expect(() => defineCommands([cmd('undo', { place: { key: 'Ctrl+Z' } }), cmd('redo', { place: { key: 'Ctrl+Shift+Z' } })])).not.toThrow();
+    expect([normKey('Ctrl++'), normKey('ctrl + +'), normKey('+'), keyLabel('Ctrl++')]).toEqual(['Ctrl++', 'Ctrl++', '+', 'Ctrl + +']);
+  });
   it('the ribbon comes from `place`: tabs in the frame\'s order, groups in the order first registered', () => {
     const c = defineCommands([
       cmd('open', { place: { ribbon: { tab: 'home', group: 'g.win', big: true } } }),

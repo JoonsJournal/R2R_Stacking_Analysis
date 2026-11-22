@@ -29,20 +29,27 @@ export function defineCommands(list: Command[]): Commands {
 
 /** `ctrl + .` · `Ctrl+.` · `Meta+.` → `Ctrl+.` (one spelling: Ctrl · Alt · Shift, then the key). */
 export function normKey(k: string): string {
-  const parts = k.split('+').map((x) => x.trim()).filter(Boolean);
-  const key = parts.pop() ?? '';
+  const t = k.trim();
+  const plus = t.endsWith('+') && (t.length === 1 || /\+\s*\+$/.test(t)); // the "+" key itself (`Ctrl++`)
+  const parts = (plus ? t.replace(/\+\s*$/, '') : t).split('+').map((x) => x.trim()).filter(Boolean);
+  const key = plus ? '+' : parts.pop() ?? '';
   const mods = new Set(parts.map((m) => (/^(ctrl|control|meta|cmd)$/i.test(m) ? 'Ctrl' : m[0].toUpperCase() + m.slice(1).toLowerCase())));
   return [...['Ctrl', 'Alt', 'Shift'].filter((m) => mods.has(m)), key.length === 1 ? key.toUpperCase() : key].join('+');
 }
 
-/** A key event's name in the list's spelling (⌘ is Ctrl — the field's Windows uses Ctrl). */
-export function keyName(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }): string {
-  const mods = [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey && e.key.length > 1 ? 'Shift' : ''].filter(Boolean);
-  return normKey([...mods, e.key].join('+'));
+/** A key event's name in the list's spelling (⌘ is Ctrl — the field's Windows uses Ctrl). Letters and digits are
+ *  named by the key pressed (`code` — Shift + 1 is "Shift+1", not "!") and keep Shift (review S4-13 — Ctrl+Shift+Z is
+ *  not Ctrl+Z); named keys keep it too (Shift+F10); a symbol typed with Shift (`?` · `+`) is its own name, Shift dropped. */
+export function keyName(e: { key: string; code?: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }): string {
+  const m = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code ?? '');
+  const key = m ? (m[1] ?? m[2]) : e.key;
+  const keepsShift = !!m || /^[a-z0-9]$/i.test(key) || key.length > 1;
+  const mods = [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey && keepsShift ? 'Shift' : ''].filter(Boolean);
+  return normKey([...mods, key].join('+'));
 }
 
 /** As shown in a tooltip: `Ctrl + .`. */
-export const keyLabel = (k: string) => normKey(k).split('+').join(' + ');
+export const keyLabel = (k: string) => { const n = normKey(k); return n.endsWith('++') ? `${n.slice(0, -2).split('+').join(' + ')} + +` : n.split('+').join(' + '); };
 
 /** The ribbon from the list: the tabs in the frame's order, each tab's groups in the order first registered. The
  *  buttons run by id — the command is looked up when pressed (`run`). */
