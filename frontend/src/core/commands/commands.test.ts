@@ -1,0 +1,61 @@
+// The command list (ARCH_05 6.4 · 6.6 — review S4-5): one id once · one key for one command · ⌘ is Ctrl · the ribbon
+// from `place` · a button runs the command found when pressed · `later` keeps the place and says why.
+import { describe, expect, it } from 'vitest';
+import { ref } from '../testkit/process';
+import { defineCommands, keyLabel, keyName, normKey, ribbonOf, type CmdCtx, type Command } from '.';
+
+const ctx: CmdCtx = { win: null, members: [ref('box', 'A1')] };
+const cmd = (id: string, more: Partial<Command> = {}): Command => ({ id, term: `t.${id}`, scope: 'app', run: () => {}, ...more });
+const TABS = [{ id: 'home', term: 't.home' }, { id: 'view', term: 't.view' }];
+
+describe('the command list', () => {
+  it('an id is registered once', () => {
+    expect(() => defineCommands([cmd('a'), cmd('a')])).toThrow(/twice/);
+  });
+  it('a key belongs to one command — however it is written (Meta = Ctrl)', () => {
+    expect(() => defineCommands([cmd('a', { place: { key: 'Ctrl+.' } }), cmd('b', { place: { key: 'meta + .' } })])).toThrow(/key/);
+    const c = defineCommands([cmd('a', { place: { key: 'Ctrl+.' } }), cmd('b', { place: { key: 'F2' } })]);
+    expect(c.forKey('Ctrl+.')?.id).toBe('a');
+    expect(c.forKey('F2')?.id).toBe('b');
+  });
+  it('a key event is named the list\'s way: ⌘ is Ctrl, letters upper, Shift kept for named keys only', () => {
+    const e = (key: string, m: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) =>
+      keyName({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...m });
+    expect(e('.', { metaKey: true })).toBe('Ctrl+.');
+    expect(e('.', { ctrlKey: true })).toBe('Ctrl+.');
+    expect(e('a', { ctrlKey: true })).toBe('Ctrl+A');
+    expect(e('F10', { shiftKey: true })).toBe('Shift+F10');
+    expect(normKey('shift+ctrl+f')).toBe('Ctrl+Shift+F');
+    expect(keyLabel('Ctrl+.')).toBe('Ctrl + .');
+  });
+  it('the ribbon comes from `place`: tabs in the frame\'s order, groups in the order first registered', () => {
+    const c = defineCommands([
+      cmd('open', { place: { ribbon: { tab: 'home', group: 'g.win', big: true } } }),
+      cmd('layout', { place: { ribbon: { tab: 'home', group: 'g.board' } } }),
+      cmd('theme', { place: { ribbon: { tab: 'view', group: 'g.view' } } }),
+      cmd('open2', { place: { ribbon: { tab: 'home', group: 'g.win' } } }),
+      cmd('nowhere'),
+    ]);
+    const tabs = ribbonOf(c, TABS, ctx, () => {});
+    expect(tabs.map((x) => x.id)).toEqual(['home', 'view']);
+    expect(tabs[0].groups.map((g) => [g.term, g.buttons.map((b) => b.id)])).toEqual([['g.win', ['open', 'open2']], ['g.board', ['layout']]]);
+    expect(tabs[0].groups[0].buttons[0].big).toBe(true);
+  });
+  it('off: `later` (kept in place, U-46) before `when`; the reason is the button\'s; pressed from `on`', () => {
+    const c = defineCommands([
+      cmd('a', { later: 't.later', when: () => 't.when', place: { ribbon: { tab: 'home', group: 'g' } } }),
+      cmd('b', { when: (x) => (x.members.length > 1 ? null : 't.needTwo'), place: { ribbon: { tab: 'home', group: 'g' } } }),
+      cmd('c', { on: () => true, place: { ribbon: { tab: 'home', group: 'g', }, key: 'Ctrl+.' } }),
+    ]);
+    const [a, b, k] = ribbonOf(c, TABS, ctx, () => {})[0].groups[0].buttons;
+    expect([a.off, b.off, k.off, k.on, k.key]).toEqual(['t.later', 't.needTwo', undefined, true, 'Ctrl + .']);
+  });
+  it('a button runs the command found when it is pressed — not the one it was drawn with (lesson 7)', () => {
+    const seen: string[] = [];
+    let list = defineCommands([cmd('x', { run: () => seen.push('old'), place: { ribbon: { tab: 'home', group: 'g' } } })]);
+    const tabs = ribbonOf(list, TABS, ctx, (id) => list.get(id)?.run(ctx));
+    list = defineCommands([cmd('x', { run: () => seen.push('new'), place: { ribbon: { tab: 'home', group: 'g' } } })]);
+    tabs[0].groups[0].buttons[0].run?.();
+    expect(seen).toEqual(['new']);
+  });
+});

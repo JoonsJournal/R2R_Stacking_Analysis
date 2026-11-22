@@ -106,6 +106,19 @@ const BASE = process.argv[2];
   await a.reload({ waitUntil: 'networkidle' }); await a.waitForTimeout(1500);
   check('S4-6: a reload keeps the id and does not copy the boards', (await a.evaluate(() => sessionStorage.getItem('anda.baro.win'))) === idA && (await state(a)).tabs.length === boardsBefore,
     { idAfter: await a.evaluate(() => sessionStorage.getItem('anda.baro.win')), boardsBefore, after: (await state(a)).tabs.length });
+  // S4-5 · ARCH_05 6.7: keys through the command list — Ctrl (⌘) + . toggles the detail pane; not while typing; the
+  // ribbon's tooltip names the key from the same list; Ctrl + A never selects the page's text
+  const hasDetail = () => a.locator('.core-detail').count();
+  const d1 = await hasDetail();
+  await a.locator('.core-win').first().click().catch(() => a.mouse.click(900, 500)); await a.keyboard.press('Meta+.'); await a.waitForTimeout(200);
+  const d2 = await hasDetail();
+  await a.keyboard.press('Control+.'); await a.waitForTimeout(200);
+  const d3 = await hasDetail();
+  check('S4-5: Ctrl (⌘) + . toggles the detail pane — from the key map', d2 !== d1 && d3 === d1, { d1, d2, d3 });
+  await a.focus('[data-testid=explorer-filter]'); await a.keyboard.press('Meta+.'); await a.waitForTimeout(200);
+  check('S4-5: a text field keeps its keys (no toggle while typing)', (await hasDetail()) === d1);
+  await a.mouse.click(900, 600); await a.keyboard.press('Meta+a'); await a.waitForTimeout(100);
+  check('B-23: Ctrl + A outside the tree selects no page text', await a.evaluate(() => String(window.getSelection()).length === 0));
   check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); } // a step that cannot be taken fails, and the results so far still print
   await b.close();

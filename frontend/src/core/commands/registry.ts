@@ -1,0 +1,62 @@
+// The command list (ARCH_05 6.4 · 6.6 — review S4-5): checked once (ids and keys unique — a key belongs to one
+// command), the ribbon built from `place.ribbon`, a key event named the one way the list writes keys.
+import type { Button, Tab } from '../frame/parts';
+import type { CmdCtx, Command } from './types';
+
+export type Commands = {
+  readonly all: readonly Command[];
+  get(id: string): Command | undefined;
+  /** The command a key name belongs to (`Ctrl+.`). */
+  forKey(name: string): Command | undefined;
+};
+
+export function defineCommands(list: Command[]): Commands {
+  const byId = new Map<string, Command>();
+  const byKey = new Map<string, Command>();
+  for (const c of list) {
+    if (byId.has(c.id)) throw new Error(`command id twice: ${c.id}`);
+    byId.set(c.id, c);
+    const k = c.place?.key;
+    if (k) {
+      const n = normKey(k);
+      const other = byKey.get(n);
+      if (other) throw new Error(`key ${k} for both ${other.id} and ${c.id}`);
+      byKey.set(n, c);
+    }
+  }
+  return { all: list, get: (id) => byId.get(id), forKey: (name) => byKey.get(normKey(name)) };
+}
+
+/** `ctrl + .` · `Ctrl+.` · `Meta+.` → `Ctrl+.` (one spelling: Ctrl · Alt · Shift, then the key). */
+export function normKey(k: string): string {
+  const parts = k.split('+').map((x) => x.trim()).filter(Boolean);
+  const key = parts.pop() ?? '';
+  const mods = new Set(parts.map((m) => (/^(ctrl|control|meta|cmd)$/i.test(m) ? 'Ctrl' : m[0].toUpperCase() + m.slice(1).toLowerCase())));
+  return [...['Ctrl', 'Alt', 'Shift'].filter((m) => mods.has(m)), key.length === 1 ? key.toUpperCase() : key].join('+');
+}
+
+/** A key event's name in the list's spelling (⌘ is Ctrl — the field's Windows uses Ctrl). */
+export function keyName(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }): string {
+  const mods = [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey && e.key.length > 1 ? 'Shift' : ''].filter(Boolean);
+  return normKey([...mods, e.key].join('+'));
+}
+
+/** As shown in a tooltip: `Ctrl + .`. */
+export const keyLabel = (k: string) => normKey(k).split('+').join(' + ');
+
+/** The ribbon from the list: the tabs in the frame's order, each tab's groups in the order first registered. The
+ *  buttons run by id — the command is looked up when pressed (`run`). */
+export function ribbonOf(cmds: Commands, tabs: { id: string; term: string }[], c: CmdCtx, run: (id: string) => void): Tab[] {
+  return tabs.map((tab) => {
+    const groups: { term: string; buttons: Button[] }[] = [];
+    for (const x of cmds.all) {
+      const r = x.place?.ribbon;
+      if (!r || r.tab !== tab.id) continue;
+      let g = groups.find((y) => y.term === r.group);
+      if (!g) { g = { term: r.group, buttons: [] }; groups.push(g); }
+      g.buttons.push({ id: x.id, icon: x.icon ?? 'tool', term: x.term, big: r.big, one: x.one, on: x.on?.(c),
+        off: x.later ?? x.when?.(c) ?? undefined, key: x.place?.key ? keyLabel(x.place.key) : undefined, run: () => run(x.id) });
+    }
+    return { id: tab.id, term: tab.term, groups };
+  });
+}

@@ -2,7 +2,8 @@
 // the bus (other tabs follow), boards, windows from the registered kinds, the explorer's handling of the registered
 // tree, the frame's own commands and words. A process gives only its `AppDef` (core/app/def). Stage 4 step 2.
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
-import { Board, BoardTabs, Chips, DetailPane, Explorer, ExplorerFoot, ExplorerTools, FilterPanel, Icon, Ribbon, SayLine, StatusLine, TipHost, TreePane, WidthGrip, WindowBox, type Button, type Chip, type Tab, type WinState } from '../frame';
+import { Board, BoardTabs, Chips, DetailPane, Explorer, ExplorerFoot, ExplorerTools, FilterPanel, Icon, Ribbon, SayLine, StatusLine, TipHost, TreePane, WidthGrip, WindowBox, type Chip, type WinState } from '../frame';
+import { defineCommands, keyName, ribbonOf, type CmdCtx, type Command, type Commands } from '../commands';
 import { newId } from '../platform';
 import { apply, type Theme } from '../style/theme';
 import { openChannel, openSync, type Sync } from '../sync';
@@ -46,6 +47,12 @@ function start(def: AppDef, on: { model: () => void; focus: (id: string | null) 
   });
   return { ws, sync, host: `h${me}`, newer: l.newer, unsaved: l.unsaved };
 }
+
+/** The ribbon's tabs, in order (the frame's); their groups come from the command list. */
+const TABS = [
+  { id: 'tab.file', term: 'core.tab.file' }, { id: 'tab.home', term: 'core.tab.home' },
+  { id: 'tab.view', term: 'core.tab.view' }, { id: 'tab.help', term: 'core.tab.help' },
+];
 
 export function FrameApp({ def }: { def: AppDef }) {
   const [, bump] = useReducer((n: number) => n + 1, 0);
@@ -112,6 +119,28 @@ export function FrameApp({ def }: { def: AppDef }) {
     return () => { clearInterval(tick); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', bye); };
   }, [sync]);
 
+  // the frame's one place for keys (ARCH_05 6.7): a text field keeps its keys · what a part already took is left ·
+  // else the key map; Ctrl + A never selects the page's text (B-23)
+  const cmdsRef = useRef<{ cmds: Commands; ctx: () => CmdCtx } | null>(null);
+  const runCmd = (id: string) => {
+    const r = cmdsRef.current;
+    const c = r?.cmds.get(id);
+    if (!r || !c || c.later || c.when?.(r.ctx())) return;
+    c.run(r.ctx());
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.defaultPrevented || (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) return;
+      const name = keyName(e);
+      const c = cmdsRef.current?.cmds.forKey(name);
+      if (c) { e.preventDefault(); runCmd(c.id); return; }
+      if (name === 'Ctrl+A') e.preventDefault();
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+
   const act = (changes: Change[]) => { if (changes.length) { sync.act(changes); bump(); } };
   const boards = boardsOf(w, host);
   const board = boards.list.find((b) => b.id === boards.active) ?? boards.list[0];
@@ -130,35 +159,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   };
   const toTheme = (n: Theme) => act([{ key: K.app('theme'), value: n }]);
 
-  // the explorer shown or not (UI_07 E-24 · E-85) — read here for the view tab, changed with the explorer's memory below
-  const explorerShown = () => ((value<Record<string, unknown>>(ws.model, K.hostSide(host)) ?? {}) as { explorer?: { shown?: boolean } }).explorer?.shown !== false;
-  let toggleExplorer = () => {};
-  const tabs: Tab[] = useMemo(() => [
-    { id: 'tab.file', term: 'core.tab.file', groups: [] },
-    { id: 'tab.home', term: 'core.tab.home', groups: [
-      { term: 'core.group.windows', buttons: def.kinds.list.map((k): Button => ({ id: `open.${k.id}`, icon: k.icon, term: k.term, big: true, off: k.off, one: k.one, run: () => open(k.id) })) },
-      ...(def.ribbon ?? []),
-      { term: 'core.group.board', buttons: [
-        ...(['one', 'two', 'four'] as const).map((l): Button => ({ id: `layout.${l}`, icon: { one: 'l1', two: 'llr', four: 'l22' }[l], term: `core.cmd.layout.${l}`, on: layout === l, run: () => toLayout(l) })),
-        { id: 'board.add', icon: 'plus', term: 'core.board.add', run: () => act(addBoard(view(ws.model), { host, board: newId() })) },
-      ] },
-    ] },
-    { id: 'tab.view', term: 'core.tab.view', groups: [
-      { term: 'core.group.view', buttons: [
-        { id: 'cmd.explorer', icon: 'sbl', term: 'core.explorer.show', on: explorerShown(), run: () => toggleExplorer() },
-        { id: 'cmd.detail', icon: 'sbr', term: 'core.cmd.detailToggle', key: 'Ctrl + .', on: detail, run: () => setDetail((v) => !v) },
-        { id: 'cmd.theme', icon: th === 'dark' ? 'moon' : 'sun', term: th === 'dark' ? 'core.theme.dark' : 'core.theme.light', run: () => toTheme(th === 'dark' ? 'light' : 'dark') },
-      ] },
-    ] },
-    { id: 'tab.help', term: 'core.tab.help', groups: [] },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [layout, detail, th, board.id, host]);
 
-  useEffect(() => { // Ctrl + . — the detail pane (the candidate key — UI_06 B-28; the key map comes with S4-5)
-    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); setDetail((v) => !v); } };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, []);
 
   // the root in use: the model's (every tab the same), else the registered default, else the first
   const list = roots && 'list' in roots ? roots.list : [];
@@ -210,7 +211,6 @@ export function FrameApp({ def }: { def: AppDef }) {
   const sorts = def.sorts ?? [];
   const sort = ex.sort ?? sorts[0]?.id ?? '';
   const shownEx = ex.shown !== false;
-  toggleExplorer = () => putEx({ shown: !shownEx });
   const [panel, setPanel] = useState(false);
   const filtered = Object.values(filters).some(Boolean);
   const source = useMemo(() => root ? def.explorer({ root, rootName, roots: list, filter, filters, sort, go: switchRoot }) : null,
@@ -256,6 +256,27 @@ export function FrameApp({ def }: { def: AppDef }) {
   // nothing chosen: the board says it once — in the window in use (else the first), never over a head (UI_06 Q1 · S4-8)
   const speaker = empty && anyWindow ? (shown.find((x) => x && x === focused) ?? shown.find(Boolean)) : null;
   const goExplorer = () => explorerFilter.current?.focus();
+
+  // the command list (ARCH_05 6.4 · review S4-5): the ribbon, the keys (and later the menus and the search) read it;
+  // a command is looked up when it runs (`cmdsRef` — never the function a button was drawn with)
+  const H = { tab: 'tab.home', windows: 'core.group.windows', board: 'core.group.board' };
+  const V = { tab: 'tab.view', group: 'core.group.view' };
+  const cmds = defineCommands([
+    ...def.kinds.list.map((k): Command => ({ id: `open.${k.id}`, term: k.term, one: k.one, icon: k.icon, scope: 'kind',
+      when: () => k.off ?? null, run: () => open(k.id), place: { ribbon: { tab: H.tab, group: H.windows, big: true }, search: true } })),
+    ...(def.commands ?? []),
+    ...(['one', 'two', 'four'] as const).map((l): Command => ({ id: `layout.${l}`, term: `core.cmd.layout.${l}`, icon: { one: 'l1', two: 'llr', four: 'l22' }[l], scope: 'app',
+      on: () => layout === l, run: () => toLayout(l), place: { ribbon: { tab: H.tab, group: H.board }, search: true } })),
+    { id: 'board.add', term: 'core.board.add', icon: 'plus', scope: 'app', run: () => act(addBoard(view(ws.model), { host, board: newId() })), place: { ribbon: { tab: H.tab, group: H.board }, search: true } },
+    { id: 'cmd.explorer', term: 'core.explorer.show', icon: 'sbl', scope: 'app', on: () => shownEx, run: () => putEx({ shown: !shownEx }), place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
+    { id: 'cmd.detail', term: 'core.cmd.detailToggle', icon: 'sbr', scope: 'app', on: () => detail, run: () => setDetail((v) => !v),
+      place: { ribbon: { tab: V.tab, group: V.group }, key: 'Ctrl+.', search: true } }, // (the candidate key — UI_06 B-28)
+    { id: 'cmd.theme', term: th === 'dark' ? 'core.theme.dark' : 'core.theme.light', icon: th === 'dark' ? 'moon' : 'sun', scope: 'app',
+      run: () => toTheme(th === 'dark' ? 'light' : 'dark'), place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
+  ]);
+  const cmdCtx = (): CmdCtx => ({ win: focused ?? null, members: set?.members ?? [] });
+  cmdsRef.current = { cmds, ctx: cmdCtx };
+  const tabs = ribbonOf(cmds, TABS, cmdCtx(), runCmd);
   return (
     <div className={`core-root core-frame merged${shownEx ? '' : ' no-explorer'}`} data-shell-frame={def.id}
       style={ex.width ? ({ '--explorer-w': `${ex.width}px` } as CSSProperties) : undefined}>
