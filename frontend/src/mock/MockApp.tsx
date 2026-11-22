@@ -1,7 +1,7 @@
 // The mock-up of the frame (3-4) on the invented process (core/testkit — 지어낸 보기). Query: theme=dark|light ·
 // layout=four|two|one · scene=normal|over|changing|stale|replaced|empty · measure=1 (canvases log their text).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Board, DetailPane, Explorer, Icon, Ribbon, SayLine, StatusLine, TitleLine, WindowBox, type Button, type Layout, type Row, type Tab, type WinState } from '../core/frame';
+import { Board, DetailPane, Explorer, Icon, Ribbon, SayLine, StatusLine, tip, TipHost, TitleLine, WindowBox, type Button, type Layout, type Row, type Tab, type WinState } from '../core/frame';
 import { color, apply, theme as currentTheme } from '../core/style/theme';
 import { act, keyOf, pickAt, resolve, type Ctx, type Resolved, type TargetRef, type TargetsModel, type Takes } from '../core/targets';
 import { registerTerms, t } from '../core/terms';
@@ -30,6 +30,11 @@ registerTerms({
   'test.kind.shelf': '선반',
   'test.kind.box': '상자',
   'test.off.later': '다음 단계에서',
+  'test.off.need': '상자 2개 이상 선택 — 지금 1개',
+  'test.tool.zin': '확대·축소',
+  'test.tool.pan': '이동',
+  'test.tool.span': '선택',
+  'test.one.scatter': '상자의 값을 두 축에 점으로 흩어 견줌',
 }, 'test');
 
 const tree = makeTree();
@@ -120,10 +125,21 @@ function Table({ units }: { units: TargetRef[] }) {
   );
 }
 
-function stateOf(r: Resolved): WinState {
+/** scene=states (UI_06 P-5): the windows show the answers a person meets — refused over · mixed · not found. */
+function forced(r: Resolved, i: number): Resolved {
+  if (i === 0) return { ...r, units: [], state: { k: 'over', n: 5, max: 4 } };
+  if (i === 1) return { ...r, units: [], state: { k: 'mixed', by: 'shelf', groups: ['A', 'B'] } };
+  if (i === 2) return { ...r, units: [], state: { k: 'gone', refs: [ref('box', 'A9'), ref('box', 'B7')] } };
+  return r;
+}
+
+function stateOf(r: Resolved, openPicked: () => void = () => {}, unpick: () => void = () => {}): WinState {
   const s = r.state;
   if (s.k === 'ok') return { k: 'ok' };
-  if (s.k === 'over') return r.units.length ? { k: 'ok' } : { k: 'say', term: 'core.state.over', slots: { n: s.n, max: s.max }, tone: 'warn', action: { term: 'core.cmd.page', run: () => {} } };
+  if (s.k === 'over') return r.units.length ? { k: 'ok' } : { k: 'say', term: 'core.state.over', slots: { n: s.n, max: s.max }, tone: 'warn', action: { term: 'core.detail.picked', run: openPicked } }; // (a refusing window: its way out is the picked tab — UI_06 Q2; paging only for kinds that page)
+  if (s.k === 'mixed') return { k: 'say', term: 'core.state.mixed', slots: { kind: t(`test.kind.${s.by}`), n: s.groups.length }, tone: 'warn', action: { term: 'core.detail.picked', run: openPicked } };
+  if (s.k === 'gone') return { k: 'say', term: 'core.state.gone', slots: { n: s.refs.length }, tone: 'warn', action: { term: 'core.cmd.unpick', run: unpick } };
+  if (s.k === 'loading') return { k: 'say', term: 'core.state.loading', tone: 'wait' };
   if (s.k === 'few') return { k: 'say', term: 'core.state.few', slots: { min: s.min } };
   if (s.k === 'unfit') return { k: 'say', term: 'core.state.unfit', slots: { n: s.refs.length } };
   return { k: 'say', term: `core.state.${s.k}` };
@@ -143,7 +159,8 @@ export function MockApp({ q }: { q: URLSearchParams }) {
   const [th, setTh] = useState(currentTheme());
   const [detail, setDetail] = useState(q.get('detail') !== '0');
   const [bits, setBits] = useState<Record<string, FrameBits>>({});
-  const strip = q.get('strip') === '1'; // S3-34: the chart's inner rows hidden — its tools in the frame
+  const strip = q.get('strip') === '1';
+  const merged = q.get('merge') === '1'; // S3-34: the chart's inner rows hidden — its tools in the frame
   // fpscroll=1: scroll each real chart's box down to the chart once it is drawn (to measure the canvas text)
   useEffect(() => {
     if (q.get('fpscroll') !== '1') return;
@@ -182,9 +199,9 @@ export function MockApp({ q }: { q: URLSearchParams }) {
     { id: 'home', term: 'core.tab.home', groups: [
       { term: 'test.group.see', buttons: [
         { id: 'line', icon: 'l1', term: 'test.win.line', big: true, on: true }, { id: 'tiles', icon: 'l22', term: 'test.win.tiles', big: true },
-        { id: 'table', icon: 'xls', term: 'test.win.table', big: true }, { id: 'scatter', icon: 'img', term: 'test.win.scatter', big: true, off: 'test.off.later' },
+        { id: 'table', icon: 'xls', term: 'test.win.table', big: true }, { id: 'scatter', icon: 'img', term: 'test.win.scatter', big: true, off: 'test.off.need', one: 'test.one.scatter' },
       ] },
-      { term: 'test.group.pick', buttons: [{ id: 'unpick', icon: 'x', term: 'core.cmd.unpick' }, { id: 'fit', icon: 'fit', term: 'core.cmd.fit' }] },
+      { term: 'test.group.pick', buttons: [{ id: 'unpick', icon: 'x', term: 'core.cmd.unpick', key: 'Esc' }, { id: 'fit', icon: 'fit', term: 'core.cmd.fit', key: 'Home' }] },
       { term: 'test.group.out', buttons: [{ id: 'copy', icon: 'copy', term: 'core.cmd.copy' }, { id: 'img', icon: 'export', term: 'core.cmd.download' }] },
     ] },
     { id: 'store', term: 'test.tab.store', groups: [] },
@@ -200,8 +217,8 @@ export function MockApp({ q }: { q: URLSearchParams }) {
     setSay({ text: r.ok ? `복사했습니다 (${r.how})` : `복사하지 못했습니다 — ${r.reason ?? ''}` });
   };
   const tools: Button[] = [
-    { id: 'fit', icon: 'fit', term: 'core.cmd.fit' }, { id: 'zin', icon: 'zin', term: 'core.cmd.fit' }, { id: 'pan', icon: 'pan', term: 'core.cmd.fit' },
-    { id: 'span', icon: 'span', term: 'core.cmd.fit', on: true }, { id: 'copy', icon: 'copy', term: 'core.cmd.copy', run: () => { void copyValues(); } },
+    { id: 'fit', icon: 'fit', term: 'core.cmd.fit', key: 'Home' }, { id: 'zin', icon: 'zin', term: 'test.tool.zin', key: 'Ctrl + 휠' }, { id: 'pan', icon: 'pan', term: 'test.tool.pan', key: 'Shift + 끌기' },
+    { id: 'span', icon: 'span', term: 'test.tool.span', on: true }, { id: 'copy', icon: 'copy', term: 'core.cmd.copy', run: () => { void copyValues(); } },
     { id: 'img', icon: 'export', term: 'core.cmd.download' },
   ];
   const kinds = layout === 'one' ? KINDS.slice(0, 1) : layout === 'two' ? KINDS.slice(0, 2) : KINDS;
@@ -209,15 +226,16 @@ export function MockApp({ q }: { q: URLSearchParams }) {
 
   return (
     <MemoryRouter>
-    <div className="core-root core-frame">
-      <TitleLine app={t('test.app')} right={<>
-        <button type="button" title={`${t('core.cmd.detailToggle')} (Ctrl + .)`} onClick={() => setDetail((v) => !v)} data-cmd="detail.toggle">
+    <div className={`core-root core-frame${merged ? ' merged' : ''}`}>
+      {(() => { const right = <>
+        <button type="button" {...tip({ name: t('core.cmd.detailToggle'), key: 'Ctrl + .' })} onClick={() => setDetail((v) => !v)} data-cmd="detail.toggle">
           <Icon name="sbr" size={16} /><span className="t-body">{t('core.detail')}</span>
         </button>
         <button type="button" onClick={() => { const n = th === 'dark' ? 'light' : 'dark'; apply(n); setTh(n); }}>
           <Icon name={th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
-        </button></>} />
-      <Ribbon tabs={tabs} />
+        </button></>;
+        // merge=1: the title line in the tab row (UI_06 P-1 ~ P-4)
+        return merged ? <Ribbon tabs={tabs} head={{ app: t('test.app'), right }} /> : <><TitleLine app={t('test.app')} right={right} /><Ribbon tabs={tabs} /></>; })()}
       <Explorer rows={rows} onToggle={(k) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; })}
         onRow={(k, mods) => {
           const r = pickAt(model, 'g', refOf(k), mods, ctx());
@@ -234,9 +252,12 @@ export function MockApp({ q }: { q: URLSearchParams }) {
               summary={q.get('body') === 'fp' ? 'EQ097 · CM27 · 롤 3' : set.members.map((m) => m.id).join(' · ')} count={q.get('body') === 'fp' ? 3 : r.n.units} sync={i < 2 ? 'A' : undefined}
               line={strip && bits[k.id] ? bits[k.id].line ?? undefined : i === 0 ? '평균 3.21 · 선택 A2' : undefined}
               tools={strip && bits[k.id] ? bits[k.id].tools.map((f) => ({ id: f.id, icon: f.icon ?? '', term: '', label: f.text ?? f.title, words: !!f.text, on: f.on, run: f.run })) : tools}
-              state={q.get('body') === 'fp' ? { k: 'ok' } : stateOf(r)}
-              changing={scene === 'changing' && i === 1} stale={scene === 'stale' && i === 2}
-              left={strip && bits[k.id]?.status ? bits[k.id].status ?? undefined : r.left.outside.length ? t('core.left.outside', { n: r.left.outside.length }) : undefined}>
+              state={q.get('body') === 'fp' ? { k: 'ok' } : stateOf(scene === 'states' ? forced(r, i) : r, () => setDetail(true), () => setSay({ text: t('core.cmd.unpick') }))}
+              changing={scene === 'changing' && i === 1} stale={(scene === 'stale' && i === 2) || scene === 'notes'}
+              notes={[ // UI_06 9장 — in order; scene=notes shows all three (P-7)
+                ...(r.left.outside.length || scene === 'notes' ? [{ id: 'outside', text: t('core.left.outside', { n: r.left.outside.length || 3 }), short: { name: t('core.left.outside', { n: r.left.outside.length || 3 }), text: t('core.left.outside.short', { n: r.left.outside.length || 3 }) }, late: true }] /* short only when still cut — after the thinning note; UI_06 9장 says never: asked as P-7's question */ : []),
+                ...((strip && bits[k.id]?.status) || scene === 'notes' ? [{ id: 'thinned', text: t('core.left.thinned'), short: { name: t('core.left.thinned.name'), one: t('core.left.thinned.one') } }] : []),
+              ]}>
               {q.get('body') === 'fp' ? (
                 <PaintProvider value={paint}><div className="mock-fp">
                   <RollFpRun key={th} eq={FP.eq} product={FP.product} rolls={FP.rolls} selUid={null} onBar={() => {}} here="dock"
@@ -249,6 +270,7 @@ export function MockApp({ q }: { q: URLSearchParams }) {
       </Board>
       <DetailPane open={detail} line={set.cur ? `상자 ${set.cur.id} — 평균 3.21` : t('core.state.empty')}
         rows={[['선반', set.members.map((m) => m.id).join(' · ') || '—'], ['상자 수', String(res[0]?.n.units ?? 0)], ['들어온 날', '2026-01-02'], ['물건', '2'], ['값의 폭', '−0.8 ~ 4.6']]} />
+      <TipHost />
       <StatusLine items={[t('core.status.ready'), t('core.status.jobs', { n: 0 }), th === 'dark' ? t('core.theme.dark') : t('core.theme.light')]} />
     </div>
     </MemoryRouter>

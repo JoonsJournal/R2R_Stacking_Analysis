@@ -3,5 +3,7 @@ import '../style/roles.css';
 import './frame.css';
 import './glyphs';
 export { Icon } from './Icon';
+export { TipHost } from './Tip';
+export { offProps, tip, TIP_DELAY, TIP_HIDE, type TipText } from './tipProps';
 export { registerIcons, type Glyph } from './icons';
-export { Board, DetailPane, Explorer, Ribbon, SayLine, StatusLine, TitleLine, WindowBox, type Button, type Group, type Layout, type Row, type Tab, type WinState } from './parts';
+export { Board, DetailPane, Explorer, Ribbon, SayLine, StatusLine, TitleLine, WindowBox, type Button, type Group, type Layout, type Note, type Row, type Tab, type WinState } from './parts';

@@ -27,9 +27,10 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-group-name { text-align: center; }
 .core-rbtn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px; padding: 4px 6px; background: none; border: 1px solid transparent;
   border-radius: 4px; color: var(--text-2); cursor: pointer; }
-.core-rbtn:hover:not(:disabled) { background: var(--fill-hover); }
+.core-rbtn:hover:not([aria-disabled]) { background: var(--fill-hover); }
 .core-rbtn.on { background: var(--fill-selected); border-color: var(--stroke-2); }
-.core-rbtn:disabled { color: var(--text-off); cursor: default; }
+.core-rbtn[aria-disabled] { color: var(--text-off); cursor: default; }
+.core-tbtn[aria-disabled] { color: var(--text-off); cursor: default; }
 /* S3-31: small buttons — icon and words side by side, two to a column */
 .core-small-stack { display: flex; flex-direction: column; flex-wrap: wrap; gap: 2px; max-height: 54px; align-content: flex-start; }
 .core-rbtn.small { flex-direction: row; gap: 6px; min-width: 0; padding: 0 8px; height: 26px; } /* two rows + the group name fit the 70 px panel (review S3-5 §4) */
@@ -66,7 +67,9 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-tbtn:hover { background: var(--fill-hover); }
 .core-tbtn.on { background: var(--fill-selected); border-color: var(--stroke-2); }
 .core-tbtn.words { padding: 2px 8px; white-space: nowrap; }
-.core-left { margin-left: auto; padding: 0 4px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* the window's one side note at the right end (review S3-34) */
+.core-left { margin-left: auto; padding: 0 4px; min-width: 0; white-space: nowrap; overflow: hidden; display: inline-flex; align-items: center; gap: 10px; }
+.core-note-icon { display: inline-flex; color: var(--text-3); cursor: default; flex: none; }
+.core-stale, .core-note { flex: none; } /* the window's one side note at the right end (review S3-34) */
 .core-stale { margin-left: auto; padding: 2px 8px; border-radius: 4px; background: var(--status-warn-wash); }
 .core-win-body { position: relative; flex: 1; min-height: 0; }
 .core-say { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; padding: 16px; text-align: center; }
@@ -91,3 +94,20 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-board { position: relative; }
 
 @media (max-width: 1400px) { .core-frame { grid-template-columns: 220px 1fr auto; } .core-detail { width: 260px; } }
+
+/* the one tooltip (UI_06 8장): surface-3 + outline + shadow, ≤ 420 px, three lines */
+.core-tip { position: fixed; z-index: 1000; max-width: 420px; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface-3); border: 1px solid var(--stroke-2); border-radius: 6px; box-shadow: var(--shadow-pop, 0 8px 24px rgba(0,0,0,.35)); }
+.core-tip-off { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.core-tip-off svg { color: var(--status-warn); flex: none; }
+
+/* the title line merged into the tab row (UI_06 P-1 ~ P-4): one line on the title surface */
+.core-frame.merged { grid-template-rows: auto 1fr 28px; grid-template-areas: 'ribbon ribbon ribbon' 'explorer board detail' 'status status status'; }
+.core-ribbon-tabs.merged { height: 36px; background: var(--surface-0); padding: 0 12px 0 12px; gap: 2px; align-items: stretch; }
+.core-merged-app { display: flex; align-items: center; margin-right: 16px; }
+.core-merged-right { display: flex; align-items: center; gap: 4px; }
+.core-merged-right button { background: none; border: 0; color: var(--text-2); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
+.core-merged-right button:hover { background: var(--fill-hover); }
+
+/* stale as a band under the toolbar when it does not fit there (UI_06 Q3) — 24 px, the warn wash */
+.core-stale-band { height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--status-warn-wash); border-bottom: 1px solid var(--stroke-1); white-space: nowrap; overflow: hidden; }

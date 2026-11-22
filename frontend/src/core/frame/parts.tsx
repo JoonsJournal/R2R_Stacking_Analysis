@@ -1,11 +1,14 @@
 // The frame's parts (docs/v070/ui/UI_04 — 3-4): title line · ribbon · explorer · work board · window box · detail pane ·
 // status line. Text only through roles (t-*) and terms; colours only through names (var(--…)).
-import { useState, type ReactNode } from 'react';
+import { offProps, tip } from './tipProps';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../terms';
 import { Icon } from './Icon';
 
 // ── ribbon ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Button = { id: string; icon: string; term: string; big?: boolean; on?: boolean; off?: string; run?: () => void;
+  /** The shortcut shown in the tooltip (e.g. 'Home'); the term key of the one-line meaning. */
+  key?: string; one?: string;
   /** Words given by the window (already in the reader's language) — a word button instead of an icon, or the tooltip. */
   label?: string; words?: boolean };
 export type Group = { term: string; buttons: Button[] };
@@ -21,16 +24,20 @@ export function TitleLine({ app, right }: { app: string; right?: ReactNode }) {
   );
 }
 
-export function Ribbon({ tabs, folded = false }: { tabs: Tab[]; folded?: boolean }) {
+/** `head`: the title line merged into the tab row (UI_06 P-1 ~ P-4 — one 36 px line instead of 36 + 32): the app name
+ *  on the left, the frame's own commands on the right. */
+export function Ribbon({ tabs, folded = false, head }: { tabs: Tab[]; folded?: boolean; head?: { app: string; right?: ReactNode } }) {
   const [cur, setCur] = useState(tabs[1]?.id ?? tabs[0]?.id);
   const tab = tabs.find((x) => x.id === cur) ?? tabs[0];
   return (
     <nav className="core-ribbon" data-area="ribbon">
-      <div className="core-ribbon-tabs" role="tablist">
+      <div className={`core-ribbon-tabs${head ? ' merged' : ''}`} role="tablist" data-area={head ? 'title' : undefined}>
+        {head && <span className="t-strong core-merged-app">{head.app}</span>}
         {tabs.map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={x.id === cur} className={x.id === cur ? 't-strong core-tab on' : 't-body core-tab'}
             onClick={() => setCur(x.id)}>{t(x.term)}</button>
         ))}
+        {head && <><span className="core-grow" /><span className="core-merged-right">{head.right}</span></>}
       </div>
       {!folded && tab && (
         <div className="core-ribbon-panel" role="tabpanel">
@@ -53,8 +60,8 @@ export function Ribbon({ tabs, folded = false }: { tabs: Tab[]; folded?: boolean
 
 function RibbonButton({ b }: { b: Button }) {
   return (
-    <button type="button" className={`core-rbtn${b.big ? ' big' : ' small'}${b.on ? ' on' : ''}`} disabled={!!b.off}
-      title={b.off ? `${t(b.term)} — ${t(b.off)}` : t(b.term)} onClick={b.run} data-cmd={b.id}>
+    <button type="button" className={`core-rbtn${b.big ? ' big' : ' small'}${b.on ? ' on' : ''}${b.off ? ' off' : ''}`} {...offProps(!!b.off, b.run)}
+      {...tip({ name: t(b.term), key: b.key, off: b.off ? t(b.off) : undefined, one: b.one ? t(b.one) : undefined })} aria-label={t(b.term)} data-cmd={b.id}>
       <Icon name={b.icon} size={b.big ? 24 : 16} />
       <span className={b.off ? 't-body t-off' : 't-body'}>{t(b.term)}</span>
     </button>
@@ -100,12 +107,60 @@ export function Board({ layout, children, over }: { layout: Layout; children: Re
 }
 
 // ── window box ──────────────────────────────────────────────────────────────────────────────────────────────────────
-export type WinState = { k: 'ok' } | { k: 'say'; term: string; slots?: Record<string, string | number>; tone?: 'info' | 'warn'; action?: { term: string; run: () => void } };
+export type WinState = { k: 'ok' } | { k: 'say'; term: string; slots?: Record<string, string | number>; tone?: 'info' | 'warn' | 'crit' | 'wait' | 'good'; action?: { term: string; run: () => void } };
+
+/** One side note at the toolbar's right (UI_06 9장). `short`: when the row is cut, the note becomes an `info` icon
+ *  with this tooltip (from the last note backwards). Without `short` a note is never shortened. */
+export type Note = { id: string; text: string; short?: { name: string; one?: string; /** a short word instead of the icon */ text?: string };
+  /** Shortened only after stale has gone to the band (the order: early notes' icons → the band → late notes' icons). */
+  late?: boolean };
+
+/** The side notes, in order: stale (14 px + [다시 계산] — a sentence, UI_01 3.4) first, then the 12 px notes. */
+function SideNotes({ stale, notes, onRecalc, onTight }: { stale?: boolean; notes: Note[]; onRecalc?: () => void; onTight?: () => void }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [icons, setIcons] = useState(0); // how many notes from the last are drawn as icons
+  const shortable = notes.filter((x) => x.short).length;
+  // icons are taken from the last note backwards; the early ones (not `late`) are the last ones in the list
+  const early = notes.filter((x) => x.short && !x.late).length;
+  const key = notes.map((x) => x.id + x.text).join('|');
+  useLayoutEffect(() => { setIcons(0); }, [key]);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => {
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      if (icons < early) setIcons((n) => n + 1);
+      else if (stale) onTight?.(); // still cut: stale goes to the band (UI_06 Q3)
+      else if (icons < shortable) setIcons((n) => n + 1);
+    };
+    check();
+    const ro = new ResizeObserver(() => { setIcons(0); requestAnimationFrame(check); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [icons, shortable, early, key, stale, onTight]);
+  if (!stale && !notes.length) return null;
+  let left = icons;
+  const drawn = [...notes].reverse().map((x) => { const ic = !!x.short && left > 0; if (ic) left--; return { x, ic }; }).reverse();
+  return (
+    <span ref={box} className="core-left" data-notes={notes.map((x) => x.id).join(' ')}>
+      {stale && <span className="t-body core-stale">{t('core.win.stale')} <button type="button" className="core-link t-body" onClick={onRecalc}>{t('core.win.recalc')}</button></span>}
+      {drawn.map(({ x, ic }) => ic
+        ? <span key={x.id} className={x.short!.text ? 't-tick core-note core-note-short' : 'core-note-icon'} tabIndex={0} aria-label={x.text} data-note={x.id} data-short="1"
+            {...tip({ name: x.short!.name, one: x.short!.one })}>{x.short!.text ?? <Icon name="s-info" size={16} />}</span>
+        : <span key={x.id} className="t-tick core-note" data-note={x.id}>{x.text}</span>)}
+    </span>
+  );
+}
 
 export function WindowBox(p: {
   icon: string; name: string; active: boolean; summary: string; count: number; sync?: string; line?: string;
-  tools: Button[]; state: WinState; changing?: boolean; stale?: boolean; left?: string; onFocus?: () => void; children?: ReactNode;
+  tools: Button[]; state: WinState; changing?: boolean; stale?: boolean; left?: string; notes?: Note[]; onRecalc?: () => void;
+  onFocus?: () => void; children?: ReactNode;
 }) {
+  const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
+  // stale is a sentence (14 px): when it does not fit the toolbar it becomes a band under it (UI_06 Q3 · P-7)
+  const [band, setBand] = useState(false);
+  useLayoutEffect(() => { if (!p.stale) setBand(false); }, [p.stale]);
   return (
     <section className={`core-win${p.active ? ' active' : ''}`} onMouseDown={p.onFocus} aria-current={p.active || undefined}>
       <div className="core-win-head" data-area="win-head">
@@ -113,27 +168,29 @@ export function WindowBox(p: {
         <span className={`${p.active ? 't-value' : 't-label'} core-win-name`}>{p.name}</span>
         {/* review S3-40: when the head is narrow the conclusion gives way first, then the count, the target last — cut
             from its front so its last part stays */}
-        <span className="t-body core-win-target" title={p.summary}><span>{p.summary}</span></span>
+        <span className="t-body core-win-target" {...tip({ name: p.summary, onlyCut: true })}><span>{p.summary}</span></span>
         <span className="t-tick core-win-count">{t('core.win.count', { n: p.count })}</span>
-        {p.sync && <span className="t-mark core-chip" title={t('core.sync.group', { tag: p.sync })}>{p.sync}</span>}
+        {p.sync && <span className="t-mark core-chip" {...tip({ name: t('core.sync.group', { tag: p.sync }) })}>{p.sync}</span>}
         <span className="core-grow" />
-        {p.line && <span className="t-body core-ellipsis core-win-line" title={p.line}>{p.line}</span>}
-        <button type="button" className="core-tbtn" title={t('core.cmd.more')} aria-label={t('core.cmd.more')} data-cmd="win.more"><Icon name="more" size={16} /></button>
-        <button type="button" className="core-tbtn" title={t('core.cmd.close')} aria-label={t('core.cmd.close')} data-cmd="win.close"><Icon name="x" size={16} /></button>
+        {p.line && <span className="t-body core-ellipsis core-win-line" {...tip({ name: p.line, onlyCut: true })}>{p.line}</span>}
+        <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.more') })} aria-label={t('core.cmd.more')} data-cmd="win.more"><Icon name="more" size={16} /></button>
+        <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.close') })} aria-label={t('core.cmd.close')} data-cmd="win.close"><Icon name="x" size={16} /></button>
       </div>
       <div className="core-win-tools">
         {p.tools.slice(0, 10).map((b) => (
-          <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} title={b.label ?? t(b.term)} aria-label={b.label ?? t(b.term)} onClick={b.run} data-cmd={b.id}>
+          <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} {...tip({ name: b.label ?? t(b.term), key: b.key, off: b.off ? t(b.off) : undefined })} aria-label={b.label ?? t(b.term)} {...offProps(!!b.off, b.run)} data-cmd={b.id}>
             {b.words ? <span className="t-body">{b.label}</span> : <Icon name={b.icon} size={20} />}
           </button>
         ))}
-        {p.left && <span className="t-tick core-left" title={p.left}>{p.left}</span>}
-        {p.stale && <span className="t-mark core-stale">{t('core.win.stale')} <button type="button" className="core-link t-mark">{t('core.win.recalc')}</button></span>}
+        <SideNotes stale={p.stale && !band} notes={notes} onRecalc={p.onRecalc} onTight={() => setBand(true)} />
       </div>
+      {p.stale && band && (
+        <div className="core-stale-band t-body" data-note="stale">{t('core.win.stale')} <button type="button" className="core-link t-body" onClick={p.onRecalc}>{t('core.win.recalc')}</button></div>
+      )}
       <div className="core-win-body">
         {p.state.k === 'ok' ? p.children : (
           <div className={`core-say t-body${p.state.tone === 'warn' ? ' warn' : ''}`}>
-            <span className="core-say-line1"><Icon name={p.state.tone === 'warn' ? 's-warn' : 's-wait'} size={20} />{t(p.state.term, p.state.slots)}</span>
+            <span className="core-say-line1"><Icon name={`s-${p.state.tone ?? 'info'}`} size={20} />{t(p.state.term, p.state.slots)}</span>
             {p.state.action && <button type="button" className="core-btn t-body" onClick={p.state.action.run}>{t(p.state.action.term)}</button>}
           </div>
         )}
