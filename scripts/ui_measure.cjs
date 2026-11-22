@@ -9,6 +9,22 @@ const path = require('path');
 const [base, outDir, ...shots] = process.argv.slice(2);
 if (!base || !outDir || !shots.length) { console.error('usage: ui_measure.cjs <base-url> <out-dir> name:w:h:query …'); process.exit(2); }
 
+/** Before any page script: wrap fillText to record text · font · colour · the colour already painted under it. */
+function captureCanvasText() {
+  const rec = (window.__fill = []);
+  const orig = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+    try {
+      const t = this.getTransform();
+      const px = Math.round(t.a * x + t.e), py = Math.round(t.d * y + t.f);
+      let under = null;
+      try { const d = this.getImageData(Math.max(0, px - 2), Math.max(0, py), 1, 1).data; under = [d[0], d[1], d[2], d[3]]; } catch { /* tainted */ }
+      rec.push({ text: String(text).slice(0, 40), font: this.font, color: String(this.fillStyle), under, canvas: this.canvas, scale: t.a });
+    } catch { /* never break the page */ }
+    return orig.call(this, text, x, y, ...rest);
+  };
+}
+
 function measureInPage() {
   const hex = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map((x) => parseFloat(x)); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
   const parseVar = (name) => { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); const d = document.createElement('div'); d.style.color = v; document.body.appendChild(d); const c = hex(getComputedStyle(d).color); d.remove(); return c; };
@@ -36,10 +52,30 @@ function measureInPage() {
     const c = hex(cs.color); const level = Object.keys(levels).find((k) => same(c, levels[k])) ?? 'other';
     const off = !!el.closest('[disabled], .t-off');
     const area = el.closest('[data-area]')?.getAttribute('data-area') ?? null;
+    // the tick role by declaration (UI_01 3.3 t-tick: scale · unit · count · group name; review S3-37: the value range and
+    // the small row names of a chart; the outlier marks are symbols) — never by size
+    const tick = !!el.closest('.t-tick, .fprun-label .muted, .fprun-rowname, text.fprun-rt-out, [data-role="tick"]');
     nodes.push({ text: n.textContent.trim().slice(0, 40), size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10), level, off, area,
-      contrast: Math.round(ratio(c, bgOf(el)) * 100) / 100, font: cs.fontFamily.split(',')[0].replace(/["']/g, '') });
+      contrast: Math.round(ratio(c, bgOf(el)) * 100) / 100, font: cs.fontFamily.split(',')[0].replace(/["']/g, ''), tick });
   }
-  const canvas = Object.values(window.__canvasText ?? {}).flat();
+  // canvas text: from the fillText capture (every chart), else what the mock charts logged
+  const toRgb = (s) => { const d = document.createElement('div'); d.style.color = s; document.body.appendChild(d); const c = hex(getComputedStyle(d).color); d.remove(); return c; };
+  const latest = new Map();
+  for (const f of window.__fill ?? []) {
+    if (!f.canvas.isConnected) continue;
+    const r = f.canvas.getBoundingClientRect();
+    if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue;
+    latest.set(`${f.text}|${f.font}|${f.color}`, f); // the same text drawn again on a redraw counts once
+  }
+  const canvas = [...latest.values()].map((f) => {
+    const m = /(?:(bold|[6-9]00)\s+)?(\d+(?:\.\d+)?)px/.exec(f.font);
+    const size = m ? parseFloat(m[2]) * (f.scale > 1 ? 1 : 1) : 0;
+    const fg = toRgb(f.color);
+    const bg = f.under && f.under[3] > 200 ? { r: f.under[0], g: f.under[1], b: f.under[2], a: 1 } : bgOf(f.canvas);
+    return { text: f.text, size, weight: m && m[1] ? 700 : 400, contrast: fg ? Math.round(ratio(fg, bg) * 100) / 100 : 0,
+      bright: fg && levels['text-1'] && same(fg, levels['text-1']), name: f.color };
+  });
+  if (!canvas.length) for (const x of Object.values(window.__canvasText ?? {}).flat()) canvas.push(x);
   const firstHead = document.querySelector('[data-area="win-head"]');
   const frameCount = nodes.filter((x) => x.area === 'ribbon' || x.area === 'explorer-head' || x.area === 'status' || x.area === 'title').length
     + (firstHead ? nodes.filter((x) => x.area === 'win-head').length / Math.max(1, document.querySelectorAll('[data-area="win-head"]').length) : 0);
@@ -60,13 +96,22 @@ function summary(m) {
     pct14up: Math.round((100 * all.filter((x) => x.size >= 14).length) / n),
     // review S3-9: the 70 % share is over text without the ticks (canvas text other than chart-tick counts); the ticks
     // are checked on their own — 12 px or more and never the brightest level
-    pct14upNoTicks: (() => { const c = m.canvas.filter((x) => x.name !== 'chart-tick'); return Math.round((100 * (all.filter((x) => x.size >= 14).length + c.filter((x) => x.size >= 14).length)) / Math.max(1, all.length + c.length)); })(),
-    ticks: { n: m.canvas.filter((x) => x.name === 'chart-tick').length, under12: m.canvas.filter((x) => x.name === 'chart-tick' && x.size < 12).length, names: [...new Set(m.canvas.filter((x) => x.size <= 12).map((x) => x.name))] }, // 12 px canvas text and the names it uses (chart-tick = the third level, UI_01)
+    pct14upNoTicks: (() => { const c = m.canvas.filter((x) => x.size > 12); // canvas ticks (12 px) are checked on their own (S3-9)
+      return Math.round((100 * (all.filter((x) => x.size >= 14).length + c.filter((x) => x.size >= 14).length)) / Math.max(1, all.length + c.length)); })(),
+    // the share over text that is not in the tick role at all (DOM ticks by declaration + canvas text at 12 px) — S3-9 read
+    // for both; the strict number above stays
+    pct14upNoTicksAll: (() => { const d = all.filter((x) => !x.tick), c = m.canvas.filter((x) => x.size > 12); return Math.round((100 * (d.filter((x) => x.size >= 14).length + c.filter((x) => x.size >= 14).length)) / Math.max(1, d.length + c.length)); })(),
+    domTicks: all.filter((x) => x.tick).length,
+    ticks: { n: m.canvas.filter((x) => x.size <= 12).length, under12: m.canvas.filter((x) => x.size < 12).length, names: [...new Set(m.canvas.filter((x) => x.size <= 12).map((x) => x.name))] }, // 12 px canvas text and the names it uses (chart-tick = the third level, UI_01)
     boldUnder14: all.filter((x) => x.weight >= 600 && x.size < 14).length,
     levels: { t1: share('text-1'), t2: share('text-2'), t3: share('text-3'), other: share('other') },
     smallBright: all.filter((x) => x.size <= 12 && x.level === 'text-1').length,
     lowContrast: lowContrast.length, lowContrastSample: lowContrast.slice(0, 5).map((x) => `${x.text} ${x.level} ${x.contrast}`),
     minContrast: { t1: Math.min(...all.filter((x) => x.level === 'text-1').map((x) => x.contrast)), t2: Math.min(...all.filter((x) => x.level === 'text-2').map((x) => x.contrast)), t3: Math.min(...all.filter((x) => x.level === 'text-3').map((x) => x.contrast)) },
+    canvasLowContrast: m.canvas.filter((x) => x.contrast != null && x.contrast < 4.5).length,
+    canvasLowSample: m.canvas.filter((x) => x.contrast != null && x.contrast < 4.5).slice(0, 4).map((x) => `${x.text} ${x.size}px ${x.contrast}`),
+    canvasBoldUnder14: m.canvas.filter((x) => x.weight >= 600 && x.size < 14).length,
+    canvasSmallBright: m.canvas.filter((x) => x.bright && x.size <= 12).length,
     frameText: m.frameCount, buttons: m.buttons, pretendard: m.fontPretendard, fonts: [...new Set(all.map((x) => x.font))],
     other: all.filter((x) => x.level === 'other').slice(0, 6).map((x) => x.text),
   };
@@ -79,6 +124,7 @@ function summary(m) {
   for (const s of shots) {
     const [name, w, h, query] = s.split(':');
     const ctx = await browser.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: 1 });
+    await ctx.addInitScript(captureCanvasText);
     const p = await ctx.newPage();
     await p.goto(`${base}${base.includes('?') ? '&' : '?'}${query}&measure=1`, { waitUntil: 'networkidle' });
     await p.evaluate(() => document.fonts.ready);

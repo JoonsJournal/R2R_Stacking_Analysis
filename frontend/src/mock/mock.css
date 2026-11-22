@@ -13,3 +13,11 @@
   --st-ok: var(--status-good); --st-caution: var(--status-warn); --st-warning: var(--status-crit);
   --st-ok-bg: var(--status-good-wash); --st-caution-bg: var(--status-warn-wash); --st-warning-bg: var(--status-crit-wash);
   --font: 'Pretendard', 'Malgun Gothic', system-ui, sans-serif; color: var(--text-2); }
+
+/* S3-37 (mock only): the chart's left name column — row names 14 px (bold from 14), the range and the small row names
+   12 px at the tick role. The old frame keeps its sizes. */
+.mock-fp .fprun-label, .mock-fp .fprun-label.small { font-size: 14px; line-height: 18px; color: var(--text-2); }
+.mock-fp .fprun-label b, .mock-fp .fprun-label strong { font-size: 14px; font-weight: 600; }
+.mock-fp .fprun-label .muted { font-size: 12px; line-height: 16px; color: var(--text-3); }
+.mock-fp .fprun-rowname { font-size: 12px; color: var(--text-3); }
+.mock-fp .small { font-size: 12px; }

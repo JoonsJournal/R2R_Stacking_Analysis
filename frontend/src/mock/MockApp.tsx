@@ -9,7 +9,7 @@ import { makeTree, ref } from '../core/testkit/process';
 import { copyText } from '../core/platform';
 import { MemoryRouter } from 'react-router-dom';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
-import { RollFpRun } from '../views/roll/RollFpRun';
+import { RollFpRun, type FrameBits } from '../views/roll/RollFpRun';
 
 /** The colour and size step for rc8's drawing parts (3-5): names from core, 14 px names · 12 px ticks. */
 const paint: Paint = { color: (n) => color(n), size: (r) => (r === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif" };
@@ -21,7 +21,7 @@ registerTerms({
   'test.tab.store': '창고',
   'test.tab.box': '상자',
   'test.group.see': '보기',
-  'test.group.pick': '고르기',
+  'test.group.pick': '선택',
   'test.group.out': '내보내기',
   'test.win.line': '이어 그림',
   'test.win.tiles': '상자 견줌',
@@ -142,6 +142,19 @@ export function MockApp({ q }: { q: URLSearchParams }) {
   const [say, setSay] = useState<{ text: string } | undefined>(scene === 'replaced' ? { text: t('core.say.replaced', { n: 2 }) } : undefined);
   const [th, setTh] = useState(currentTheme());
   const [detail, setDetail] = useState(q.get('detail') !== '0');
+  const [bits, setBits] = useState<Record<string, FrameBits>>({});
+  const strip = q.get('strip') === '1'; // S3-34: the chart's inner rows hidden — its tools in the frame
+  // fpscroll=1: scroll each real chart's box down to the chart once it is drawn (to measure the canvas text)
+  useEffect(() => {
+    if (q.get('fpscroll') !== '1') return;
+    const t = setInterval(() => {
+      for (const el of document.querySelectorAll<HTMLElement>('.mock-fp')) {
+        const c = el.querySelector('.axis-head, [data-testid=fprun-head]');
+        if (c) el.scrollTop = c.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 4;
+      }
+    }, 300);
+    return () => clearInterval(t);
+  }, [q]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); setDetail((v) => !v); } };
     window.addEventListener('keydown', k);
@@ -217,14 +230,17 @@ export function MockApp({ q }: { q: URLSearchParams }) {
           const r = res[i];
           const units = r.units.map((u) => u.ref);
           return (
-            <WindowBox key={k.id} icon={k.icon} name={t(k.term)} active={i === active} onFocus={() => setActive(i)}
-              summary={set.members.map((m) => m.id).join(' · ')} count={r.n.units} sync={i < 2 ? 'A' : undefined}
-              line={i === 0 ? '평균 3.21 · 선택 A2' : undefined} tools={tools} state={stateOf(r)}
+            <WindowBox key={k.id} icon={k.icon} name={q.get('body') === 'fp' ? 'FP 연속 차트' : t(k.term)} active={i === active} onFocus={() => setActive(i)}
+              summary={q.get('body') === 'fp' ? 'EQ097 · CM27 · 롤 3' : set.members.map((m) => m.id).join(' · ')} count={q.get('body') === 'fp' ? 3 : r.n.units} sync={i < 2 ? 'A' : undefined}
+              line={strip && bits[k.id] ? bits[k.id].line ?? undefined : i === 0 ? '평균 3.21 · 선택 A2' : undefined}
+              tools={strip && bits[k.id] ? bits[k.id].tools.map((f) => ({ id: f.id, icon: f.icon ?? '', term: '', label: f.text ?? f.title, words: !!f.text, on: f.on, run: f.run })) : tools}
+              state={q.get('body') === 'fp' ? { k: 'ok' } : stateOf(r)}
               changing={scene === 'changing' && i === 1} stale={scene === 'stale' && i === 2}
-              left={r.left.outside.length ? t('core.left.outside', { n: r.left.outside.length }) : undefined}>
+              left={strip && bits[k.id]?.status ? bits[k.id].status ?? undefined : r.left.outside.length ? t('core.left.outside', { n: r.left.outside.length }) : undefined}>
               {q.get('body') === 'fp' ? (
                 <PaintProvider value={paint}><div className="mock-fp">
-                  <RollFpRun key={th} eq={FP.eq} product={FP.product} rolls={FP.rolls} selUid={null} onBar={() => {}} here="dock" />
+                  <RollFpRun key={th} eq={FP.eq} product={FP.product} rolls={FP.rolls} selUid={null} onBar={() => {}} here="dock"
+                    chrome={strip ? 'frame' : 'own'} onFrame={(f) => setBits((b) => ({ ...b, [k.id]: f }))} onOptions={() => setDetail(true)} />
                 </div></PaintProvider>
               ) : k.id === 'table' ? <Table units={units} /> : <Chart kind={k.id} units={units} cur={set.cur} />}
             </WindowBox>

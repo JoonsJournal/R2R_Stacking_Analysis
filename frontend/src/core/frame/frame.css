@@ -31,8 +31,8 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-rbtn.on { background: var(--fill-selected); border-color: var(--stroke-2); }
 .core-rbtn:disabled { color: var(--text-off); cursor: default; }
 /* S3-31: small buttons — icon and words side by side, two to a column */
-.core-small-stack { display: flex; flex-direction: column; flex-wrap: wrap; gap: 2px; max-height: 64px; align-content: flex-start; }
-.core-rbtn.small { flex-direction: row; gap: 6px; min-width: 0; padding: 4px 8px; height: 30px; }
+.core-small-stack { display: flex; flex-direction: column; flex-wrap: wrap; gap: 2px; max-height: 54px; align-content: flex-start; }
+.core-rbtn.small { flex-direction: row; gap: 6px; min-width: 0; padding: 0 8px; height: 26px; } /* two rows + the group name fit the 70 px panel (review S3-5 §4) */
 
 .core-explorer { grid-area: explorer; display: flex; flex-direction: column; min-height: 0; background: var(--surface-1); }
 .core-explorer-head { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-bottom: 1px solid var(--stroke-1); }
@@ -55,13 +55,14 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 
 .core-win { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface-2); border: 1px solid transparent; border-radius: 6px; overflow: hidden; }
 .core-win.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); } /* 2 px in all (UI_01) */
-.core-win-head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-bottom: 1px solid var(--stroke-1); min-width: 0; }
+.core-win-head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-bottom: 1px solid var(--stroke-1); min-width: 0; white-space: nowrap; }
 .core-win-line { max-width: 40%; }
 .core-win-tools { display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px; border-bottom: 1px solid var(--stroke-1); }
 .core-tbtn { display: inline-flex; padding: 4px; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--text-2); cursor: pointer; }
 .core-tbtn:hover { background: var(--fill-hover); }
 .core-tbtn.on { background: var(--fill-selected); border-color: var(--stroke-2); }
-.core-left { margin-left: 8px; }
+.core-tbtn.words { padding: 2px 8px; white-space: nowrap; }
+.core-left { margin-left: auto; padding: 0 4px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* the window's one side note at the right end (review S3-34) */
 .core-stale { margin-left: auto; padding: 2px 8px; border-radius: 4px; background: var(--status-warn-wash); }
 .core-win-body { position: relative; flex: 1; min-height: 0; }
 .core-say { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; padding: 16px; text-align: center; }
@@ -81,7 +82,7 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-detail-rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 .core-status { grid-area: status; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: var(--surface-0); border-top: 1px solid var(--stroke-1); }
-.core-say-float { position: absolute; top: 44px; /* below the window heads — never over a head's controls */ left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; align-items: center; padding: 6px 12px;
+.core-say-float { position: absolute; top: 72px; /* below the window heads and toolbars — never over their controls (review S3-5 §4) */ left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; align-items: center; padding: 6px 12px;
   border-radius: 6px; background: var(--surface-3); border: 1px solid var(--stroke-2); box-shadow: var(--shadow-pop); }
 .core-board { position: relative; }
 

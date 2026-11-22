@@ -5,7 +5,9 @@ import { t } from '../terms';
 import { Icon } from './Icon';
 
 // ── ribbon ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-export type Button = { id: string; icon: string; term: string; big?: boolean; on?: boolean; off?: string; run?: () => void };
+export type Button = { id: string; icon: string; term: string; big?: boolean; on?: boolean; off?: string; run?: () => void;
+  /** Words given by the window (already in the reader's language) — a word button instead of an icon, or the tooltip. */
+  label?: string; words?: boolean };
 export type Group = { term: string; buttons: Button[] };
 export type Tab = { id: string; term: string; groups: Group[] };
 
@@ -118,12 +120,12 @@ export function WindowBox(p: {
         <button type="button" className="core-tbtn" title={t('core.cmd.close')} aria-label={t('core.cmd.close')} data-cmd="win.close"><Icon name="x" size={16} /></button>
       </div>
       <div className="core-win-tools">
-        {p.tools.slice(0, 8).map((b) => (
-          <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}`} title={t(b.term)} aria-label={t(b.term)} onClick={b.run} data-cmd={b.id}>
-            <Icon name={b.icon} size={20} />
+        {p.tools.slice(0, 10).map((b) => (
+          <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} title={b.label ?? t(b.term)} aria-label={b.label ?? t(b.term)} onClick={b.run} data-cmd={b.id}>
+            {b.words ? <span className="t-body">{b.label}</span> : <Icon name={b.icon} size={20} />}
           </button>
         ))}
-        {p.left && <span className="t-tick core-left">{p.left}</span>}
+        {p.left && <span className="t-tick core-left" title={p.left}>{p.left}</span>}
         {p.stale && <span className="t-mark core-stale">{t('core.win.stale')} <button type="button" className="core-link t-mark">{t('core.win.recalc')}</button></span>}
       </div>
       <div className="core-win-body">
