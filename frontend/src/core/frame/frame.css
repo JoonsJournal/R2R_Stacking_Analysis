@@ -190,7 +190,9 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-tab-unit { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .core-tab.soon { color: var(--text-3); }
 .core-ribbon-soon { display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--text-2); }
-.core-badge { margin-left: 4px; padding: 0 4px; border: 1px solid var(--stroke-2); border-radius: 3px; color: var(--text-2); }
+.core-badge { margin-left: 4px; padding: 0 4px; border: 1px solid var(--stroke-2); border-radius: 3px; color: var(--text-2); background: var(--surface-1); line-height: 16px; }
+.core-rbtn.big { position: relative; }
+.core-rbtn.big .core-badge { position: absolute; top: 0; right: 0; margin: 0; } /* (a corner — the group's name keeps its row) */
 /* presentation view (UI_08 R-29 · D-25 · UI_07 E-25): the ribbon is its tab row, the explorer and the detail pane
    folded on screen only (kept as they were), the frame's text 1.15 × */
 .core-frame.present .core-ribbon-panel { display: none; }

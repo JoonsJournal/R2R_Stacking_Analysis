@@ -1,7 +1,7 @@
 // The 2판 frame's scenes for the measuring script (review S4-10 — SETUP=scripts/v07_scenes.cjs): the shot's query says
 // `layout` (one · two · four — that many windows of the first kind) · `theme` (dark · light) · `pick` (1 = open the
 // first equipment › model › roll and choose the roll, so the windows have something) · `panel` (1 = the explorer's
-// filter panel open, a grade chosen) · `detail` (1 = the detail pane open) · `menu` (1 = a roll's quick menu open).
+// filter panel open, a grade chosen) · `detail` (1 = the detail pane open) · `menu` (1 = a roll's quick menu open) · `tab` (a ribbon tab's id) · `present` (1 = 발표 보기).
 module.exports = async (p, q) => {
   const n = { one: 1, two: 2, four: 4 }[q.get('layout') ?? 'one'] ?? 1;
   if (q.get('theme') === 'light') { await p.click('.core-merged-right [data-cmd="theme"]'); await p.waitForTimeout(200); }
@@ -15,6 +15,8 @@ module.exports = async (p, q) => {
   if (q.get('panel') === '1') { // the explorer's filter panel open with a grade chosen (chips under it)
     await p.click('.core-explorer [data-cmd="explorer.filter"]'); await p.click('[data-filter="grade:C"]'); await p.waitForTimeout(300);
   }
+  if (q.get('tab')) { await p.click(`.core-ribbon-tabs [data-tab="${q.get('tab')}"]`); await p.waitForTimeout(200); } // a ribbon tab (slice ③-나)
+  if (q.get('present') === '1') { await p.click('.core-ribbon-tabs [data-tab="tab.view"]'); await p.click('[data-cmd="cmd.present"]'); await p.waitForTimeout(300); }
   if (q.get('detail') === '1') { await p.keyboard.press('Meta+.'); await p.waitForTimeout(300); } // the detail pane open (slice ③)
   if (q.get('menu') === '1') { // a roll's quick menu open (it stays for the photo — the pointer goes elsewhere first)
     await p.locator('[role=treeitem][aria-level="4"]').nth(0).click({ button: 'right' }); await p.waitForTimeout(300);
