@@ -161,3 +161,45 @@ S0A 1장의 셈("A 22 · B 124 · C 22 · D 15")과 A 는 같고 B · C · D 는
 | ③ | `docs/CHANGELOG.md` 를 실행 중에 읽음 — 싣는 것으로 두는가, 사용자가 보는 바뀐 것을 새로 써서 그 자리에 두는가 | S0A 3장대로 "사용자가 보는 바뀐 것"을 새로 써서 같은 자리(또는 서버가 읽는 길을 바꿈) | 새로 써서 같은 자리 |
 | ④ | ① 데이터 화면의 서버 줄(폴더 전체 경로)은 흔적인가 | 흔적 검사의 대상이 아님(PC 마다 다름) — 다만 사진 · 확인표에 찍히지 않게 | 그대로 |
 | ⑤ | 묶음 가지 + "Download ZIP" 의 폴더 이름 | 사용자가 정함 | 지금처럼 |
+
+---
+
+## 9. ⑦ 에서 한 것 (REVIEW_S1_1 3장 · REVIEW_S1_1b A-9) — 점검 요청
+
+| # | 무엇 | 어디 | 받는 법 |
+|---|---|---|---|
+| A-2 | **허락 목록**: 싣는 것만 적음(`include` · `map` · `made` · `exclude`). 새 파일은 저절로 실리지 않음. 비밀 · 시험 DB 도구는 목록이 무엇이라 해도 빠짐 | `config/bundle_manifest.json`, `scripts/make_bundle.py` 의 `manifest()` · `included()` | `test_bundle_trace.py::test_only_the_manifest_ships` |
+| A-3 | **흔적 검사**: 만든 ZIP 을 **그대로** 읽음 — 낱말 다섯 갈래(A · B · E · C · D) · 파일 이름 · 소스 지도 · ZIP 의 설명 · 덧붙인 정보(extra) · 만든 PC 의 집 폴더 경로. 걸리면 ZIP 을 지우고 곳마다 말함. 허락 목록은 줄마다 까닭(없으면 그 자체가 걸림) + 자료 열쇠는 **둘레 글**까지 맞아야 함(같은 낱말의 주석은 통과 못 함) | `config/trace_words.json`, `scripts/trace_check.py`, `make_bundle.py` 의 `build()` 끝 | `test_bundle_trace.py` 48 |
+| A-4 | **판 이름**: `--version` 은 꼭 줌 · `0.7.0-d1124` · `0.7.0-rc1` 의 꼴만(앞의 v 는 뺌), 커밋 번호(`-g<해시>`) · `dirty` · `manual-…` 거절. CI 는 태그 이름 또는 `0.0.0-ci<번호>` | `make_bundle.py` 의 `clean_version()`, `.github/workflows/ci.yml:124, :165` | `test_clean_version` · `test_version_with_a_repository_trace_is_refused` |
+| A-5 | `docs` 를 가름 — 아래 10장. 싣는 것은 사용자용 `README.txt` · `docs/CHANGELOG.md`(서버가 실행 중에 읽는 그 자리)뿐, 둘 다 `packaging/` 에서 새로 씀(REVIEW_S1_1 3장 ③) | `packaging/README.txt` · `packaging/CHANGELOG.md` | 묶음을 풀어 `/api/changelog` = "v0.7.0 시험판"(띄워 봄) |
+| A-6 | 남은 낱말 고침: `backend/app` 18 파일 · `barshape/dbsource` 6 파일(엔진 키에 들지 않음) · 설정 예시 둘 — **주석과 글만**(바뀐 .py 33개 모두 주석 · 문자열을 뺀 코드 토큰이 HEAD 와 같음 — 토큰 비교 스크립트). `serve.py` 의 콘솔 안내 "릴리스 ZIP(Sherlock_BARo_ANDA_<판>.zip)". **엔진 키에 드는 엔진 파일 10개 · 27줄은 멈춤** → `PROPOSAL_1122_엔진의_글과_엔진_키.md` | 커밋 `1f38d09` | 흔적 검사가 그 27줄만 걸어 HEAD 로는 묶음이 안 만들어짐(일부러) |
+| A-7 | 검사 자체의 시험: 심은 낱말마다 걸림(대소문자 · B 갈래의 띄어 쓴 꼴과 붙여 쓴 꼴 · 붙은 꼴) · 보통 낱말은 통과(`집계` 같은 낱말 · 'B 갈래 낱말을 품은 다른 낱말'(수집 + 조사) · `decompose` · `this.compose(` · `accompanying` · `homepage`) · 까닭 없는 허락 줄 · 둘레 글 · 맨 위 폴더 둘 · ZIP 설명 | `test_bundle_trace.py` | 녹색 |
+| A-8 | 인터넷 없는 Windows — **엔진 쪽을 정한 뒤**(지금은 CI 의 묶음 단계에서 검사가 걸림). 정하면 CI 릴리스 실행 한 번(U-58) | — | — |
+| A-9 | **깨끗한 이름의 ZIP**: `release/Sherlock_BARo_ANDA_<판>.zip`(오프라인 = 내는 것), 인터넷이 필요한 것은 `…_net.zip`. 안의 맨 위 폴더 `Sherlock_BARo_ANDA_<판>/` 하나 | `make_bundle.py` 의 `zip_name()` · `build()` | 아래 |
+
+**A-9 · A-9가 — 실제로 만들어 풀어 봄**: 엔진 패치를 넣은 **버리는 일하는 곳**(`git worktree`, 올리지 않음, 끝나고 지움)에서 `make_bundle --version 0.7.0-dtest` → `Sherlock_BARo_ANDA_0.7.0-dtest_net.zip` 167 파일 · 4.5 MB · 흔적 검사 깨끗함. `zipinfo -v`: 167 파일 모두 "operating system of origin: Unix" · **extra field 0 바이트**(소유자 uid · gid 없음) · 파일 설명 없음 · ZIP 설명 없음 · 시각은 만든 때(분까지). 압축을 푼 글 전체에서 집 폴더 경로 0. 맨 위: `backend config data docs frontend ports.json README.txt run.bat run.sh VERSION`. 푼 폴더에서 서버를 띄워 `/` · `/api/server-info`(판 `0.7.0-dtest`) · `/api/changelog` · `/api/settings` · `/api/datasets` 모두 200. 오프라인 묶음(wheels)은 만들지 않음 — rc7 의 오프라인 ZIP 이 108 MB.
+
+## 10. A-5 — `docs` 를 가름 (지금 저장소에 올린 `docs` 83 파일 가운데 작업 기록 밖의 66)
+
+| 갈래 | 파일 | 묶음에 |
+|---|---|---|
+| **싣는다**(사용자용으로 새로 씀) | `packaging/CHANGELOG.md` → `docs/CHANGELOG.md` · `packaging/README.txt` → `README.txt` · (날마다) 오늘의 확인표 — 아직 넣는 길 없음(첫 시험판 전에 `map` 에 한 줄) | 실림 |
+| **도움말로 갈 것**(8단계에서 html — 그때까지 싣지 않음) | 설계서 `R2R_MLCC_Stacking_Bar_Analysis_Design_v0.3.md` · 지수 정의 `D1_data_schema.md` · `D2_shape_index_spec.md` · `D3_conclusion_rules.md` · `GLOSSARY.md` · `indicators/` 3 · 분석 해설 `RC6_DESIGN_ROLL_TREND.md` · `RC6_CAUSE_ANALYSIS.md` · `RC6_ANIMATION.md` · `RC6_INTERACTION.md`(조작 — 이르게, U-84) · `RC6_MULTIWINDOW.md` · `RC7_MATRIX.md` · `OPERATIONS_CHECK.md` · `ANALYSIS_STATS_LAYOUT.md` | 안 실림 |
+| **싣지 않는다** | 계획 · 지시(`PLAN_v0.6.0*` 4 · `PLAN_v2_db.md` · `BACKLOG_v0.7.0.md` · A 갈래 이름의 지시 파일 · `FLOW_TRACE.md` · `ANALYSIS_STATS_MEMO.md`) · 검증 기록(`RC6_CAUSE_VALIDATION.md` · `RC6_ROLLTREND_VALIDATION.md`) · 지난 확인표(`CHECK_v0.6.0-rc7` · `rc8` · `CHECK_v0.7.0-rc1`) · 지금의 `CHANGELOG.md`(과정이 적힘) · `archive/` 12 · 와이어프레임 `wire_0*` 23 | 안 실림 |
+
+(가름은 지금 허락 목록이 이미 지킨다 — `docs/` 는 `map` 의 하나만. 위 표는 8단계 도움말과 확인표의 자리를 위해 남김.)
+
+## 11. A-9 — 사용자가 현장에서 ZIP 을 받는 길 (견줌)
+
+크기: 오프라인 ZIP ≈ 108 ~ 115 MB(rc6 · rc7 의 것, `release/`). 날마다면 한 주 ≈ 0.6 GB.
+
+| | (가) 태그에 붙인 릴리스 파일 | (나) 묶음 가지에 ZIP 을 넣음 | (다) CI 의 아티팩트 | (라) 저장소 밖(사내 공유 · USB 등) |
+|---|---|---|---|---|
+| 인터넷 없는 PC 로 옮기기 | 받는 PC 에서 내려받아 USB 등으로 — 지금과 같음 | 같음 | 같음 | 사용자의 길 그대로 |
+| 받는 화면에 보이는 것 | 저장소의 릴리스 쪽(저장소 · 태그 이름이 쪽에 보임). **파일 이름은 깨끗함** | 저장소 · 가지 이름이 쪽에 보이고, Download ZIP 을 쓰면 다시 `<저장소>-<가지>` 폴더 — 쓰지 않고 파일만 받아도 쪽은 같음 | 실행 기록 쪽. 받으면 `release-bundles.zip` 안에 우리 ZIP 이 **한 겹 더** | 없음 |
+| 날마다 쌓임 | 판마다 파일 하나. 저장소의 역사에는 안 들어감(추정 — 서비스가 릴리스 파일을 저장소 크기와 따로 셈). 오래된 것은 지울 수 있음 | **역사에 남아 저장소가 날마다 ~110 MB 불어남** · 서비스의 파일 하나 한도(100 MB 로 알려짐 — 추정, 확인 안 함)에 걸려 **올라가지 않을 수 있음** | 14일 뒤 저절로 지워짐(`ci.yml:147`) · 로그인 필요 | 사용자가 관리 |
+| 지금의 CI 와 | 태그를 올리면 이미 묶음을 만듦 → **"릴리스에 올림" 한 걸음만 더**. 계획 6.8 의 `v0.7.0-d<월일>`(태그는 판마다 한 번)과 맞음 | 묶음을 만든 뒤 가지에 커밋하는 손일 | 그대로 됨(지금도 만듦) | 내려받아 옮기는 손일 |
+| 남는 흔적 | 릴리스 쪽의 글(우리가 씀) | 가지의 커밋 글 · 지은이 | 실행 기록 | 없음 |
+
+**권고: (가)** — 태그마다 "미리 보기" 릴리스 하나에 `Sherlock_BARo_ANDA_<판>.zip` 하나만 붙이고, 쪽의 글은 오늘의 확인표 요약(흔적 검사에 걸리지 않게). (나)는 크기 한도와 역사가 불어나는 것 때문에 날마다에 맞지 않음. (다)는 한 겹 더 싸여 "깨끗한 이름"(U-95)이 어긋남. (라)는 사용자가 원하시면 (가)와 함께.
+정해 주실 것: (가)로 가도 되는가 — 답이 없으면 첫 시험판(화 11/24)은 (가). 묶음 가지(`bundle/…`)는 만들지 않음(A-9나 — `bundle/v0.6.0-rc8` 은 그대로).
