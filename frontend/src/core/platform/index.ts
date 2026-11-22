@@ -1,0 +1,5 @@
+// core/platform: the browser underneath the new frame — storage, copying, names (docs/v070/arch/ARCH_08 6.1).
+// The only place in the new frame allowed to touch features that need a secure context (ARCH_시험 C-3).
+export { openStore, placeOf, memoryRaw, type Store, type Rec, type Raw } from './store';
+export { copyText, type CopyResult } from './copy';
+export { fileName, namePart, stamp, newId } from './names';

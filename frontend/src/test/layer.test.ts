@@ -1,0 +1,55 @@
+// The rules over the real files (docs/v070/arch/ARCH_시험 2 · 4 · 8): L-1 · L-2 · L-3 · L-6 · C-3 · C-4 · K-1.
+// L-4 (core's tests run on an invented process) and L-5 (terms) start with core/testkit and core/terms (K2 on).
+import { describe, expect, it } from 'vitest';
+import words from '../../../config/layer_words.json';
+import { badAllows, CORE_ONLY, directionHits, isNewFrame, ruleHits, RULES, sideOf, wordHits, type Allow, type Hit, type Words } from './layerRules';
+
+const W = words as unknown as Words;
+const files = import.meta.glob(['/src/**/*.{ts,tsx,css,json}', '!/src/**/*.d.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const show = (hs: Hit[]) => hs.map((h) => `${h.path}:${h.line} [${h.rule}] ${h.text}`);
+const core = Object.entries(files).filter(([p]) => sideOf(p) === 'core');
+
+describe('the common layer (frontend/src/core)', () => {
+  it('has files (the scan is not empty)', () => {
+    expect(core.length).toBeGreaterThan(0);
+  });
+  it('L-1: no word of this process', () => {
+    const used = new Set<Allow>();
+    const hs = core.flatMap(([p, t]) => wordHits(p, t, W, used));
+    expect(show(hs)).toEqual([]);
+    expect(badAllows(W, used)).toEqual([]);
+  });
+  it('L-2: no id registered by the process layer', () => {
+    // ids registered in baro/** (kinds, windows, analyses, units): `id: '…'` in the registration objects
+    const ids = new Set<string>();
+    for (const [p, t] of Object.entries(files)) {
+      if (sideOf(p) !== 'process') continue;
+      for (const m of t.matchAll(/\bid:\s*['"]([a-z][a-z0-9-]{2,})['"]/g)) ids.add(m[1]);
+    }
+    const hs: string[] = [];
+    for (const [p, t] of core) for (const id of ids) if (new RegExp(`['"\`]${id}['"\`]`).test(t)) hs.push(`${p} ${id}`);
+    expect(hs).toEqual([]);
+  });
+  it('L-6: no server path', () => {
+    expect(show(core.flatMap(([p, t]) => ruleHits(p, t, CORE_ONLY)))).toEqual([]);
+  });
+});
+
+describe('the import direction (L-3)', () => {
+  it('core imports core and the listed packages; the old frame imports neither core nor baro', () => {
+    const pk = W.packages.map((p) => p.name);
+    const hs = Object.entries(files).filter(([p]) => /\.(ts|tsx|css)$/.test(p)).flatMap(([p, t]) => directionHits(p, t, pk));
+    expect(show(hs)).toEqual([]);
+  });
+});
+
+describe('the new frame (core + baro)', () => {
+  it('C-3 · C-4 · K-1: no secure-only feature outside core/platform, no old name outside the bridge, no spread call', () => {
+    const hs = Object.entries(files).filter(([p]) => isNewFrame(p)).flatMap(([p, t]) => ruleHits(p, t, RULES));
+    expect(show(hs)).toEqual([]);
+  });
+  it("core/platform's storage place starts with anda.<app>.", () => {
+    const t = files['/src/core/platform/store.ts'];
+    expect(t).toContain('`anda.${app}.ws${shape}.`');
+  });
+});

@@ -1,0 +1,98 @@
+{
+  "_comment": "Words of this process that must not appear in the common layer (frontend/src/core). Read by frontend/src/test/layer.test.ts (L-1). strong = fails anywhere (case-insensitive regex); token = fails only when a whole identifier piece equals it (camelCase, _, -, digits split); safe = compounds that pass; allow = one place only, with a reason. docs/v070/arch/ARCH_08 6.4.",
+  "scan": [
+    "src/core/"
+  ],
+  "strong": {
+    "process": [
+      "datum",
+      "fiducial",
+      "fprun",
+      "mlcc",
+      "barshape",
+      "equipment",
+      "stack(?:ing|er)",
+      "sherlock",
+      "baro"
+    ],
+    "old_frame": [
+      "r2r"
+    ],
+    "ko": [
+      "롤",
+      "설비",
+      "적층",
+      "피듀셜",
+      "마진",
+      "홀짝",
+      "홀수",
+      "짝수",
+      "카메라",
+      "제품 모델",
+      "등급",
+      "데이터 ?세트",
+      "(?<![가-힣])층(?![가-힣])"
+    ],
+    "root_word": [
+      "dataset"
+    ]
+  },
+  "token": {
+    "process": [
+      "bar",
+      "bars",
+      "roll",
+      "rolls",
+      "layer",
+      "layers",
+      "fp",
+      "uid",
+      "eq",
+      "product",
+      "grade",
+      "grades",
+      "parity",
+      "camera",
+      "cam",
+      "cams",
+      "margin"
+    ]
+  },
+  "safe": [
+    {
+      "text": "(?:title|status|tab|tool|scroll|side|progress|menu)[ -]?bars?",
+      "why": "widget names, not the process bar"
+    },
+    {
+      "text": "margin-(?:left|right|top|bottom|inline|block)",
+      "why": "CSS box margin"
+    },
+    {
+      "text": "margin(?:Left|Right|Top|Bottom|Inline|Block)",
+      "why": "CSS box margin (camelCase)"
+    },
+    {
+      "text": "(?:공통|전용|표시) 층",
+      "why": "the frame's own words for its layers (ARCH_08 6.4)"
+    }
+  ],
+  "allow": [],
+  "packages": [
+    {
+      "name": "react",
+      "why": "UI library"
+    },
+    {
+      "name": "react-dom",
+      "why": "UI library"
+    },
+    {
+      "name": "zustand",
+      "why": "state store"
+    },
+    {
+      "name": "vitest",
+      "why": "unit tests of core"
+    }
+  ]
+}
