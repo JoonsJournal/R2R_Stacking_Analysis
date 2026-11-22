@@ -3,14 +3,33 @@
 // Its place (measured — docs/v070_review/img/S4_0_*): page coordinates just below the old frame's step bar (the steps
 // end at 381 px, 332 px when the bar is folded to 60 px), so it scrolls with that bar and never meets its foot.
 // The old frame has no frame tooltip host, so the browser's title carries the words here (the new frame never does).
+import { useEffect, useState } from 'react';
 import { setShellMode, useShellMode } from '../../lib/shellMode';
 
 /** The door's place and size (page coordinates; fits the folded 60 px bar). */
+/** The old frame's step bar (components/Shell.tsx) — the door stands under its steps, so only where it is (review S4-1:
+ *  the detached windows and the waiting · failing screens have none, and the door would stand on their charts). */
+const STEP_BAR = 'nav.nav[aria-label="분석 단계"]';
+
+function useStepBar(on: boolean): boolean {
+  const [has, setHas] = useState(() => on && !!document.querySelector(STEP_BAR));
+  useEffect(() => {
+    if (!on) { setHas(false); return; }
+    const look = () => setHas(!!document.querySelector(STEP_BAR));
+    look();
+    const mo = new MutationObserver(look);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [on]);
+  return has;
+}
+
 const DOOR = { top: 392, left: 8, size: 44 };
 
 export function OldFrameDoor() {
   const mode = useShellMode();
-  if (mode !== 'old') return null;
+  const bar = useStepBar(mode === 'old');
+  if (mode !== 'old' || !bar) return null;
   return (
     <button type="button" data-testid="frame-door" aria-label="새 틀로" title="새 틀로 — 이 브라우저는 다음에도 새 틀로 엶"
       onClick={() => setShellMode('new')}
