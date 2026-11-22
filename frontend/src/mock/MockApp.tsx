@@ -56,6 +56,11 @@ function Chart({ kind, units, cur }: { kind: string; units: TargetRef[]; cur: Ta
     const g = c.getContext('2d')!;
     g.setTransform(r, 0, 0, r, 0, 0);
     const log: { text: string; size: number; name: string }[] = [];
+    const keep = () => {
+      if (new URLSearchParams(location.search).get('measure') !== '1') return;
+      const w = window as unknown as { __canvasText?: Record<string, unknown[]> };
+      (w.__canvasText ??= {})[`${kind}:${units.length}`] = log;
+    };
     const text = (s: string, x: number, y: number, name: string, px = 12) => {
       g.font = `400 ${px}px Pretendard, 'Malgun Gothic', sans-serif`; g.fillStyle = color(name); g.fillText(s, x, y); log.push({ text: s, size: px, name });
     };
@@ -67,7 +72,7 @@ function Chart({ kind, units, cur }: { kind: string; units: TargetRef[]; cur: Ta
       g.beginPath(); g.moveTo(L, y + 0.5); g.lineTo(L + W, y + 0.5); g.stroke();
       text(String(8 - i * 4), 8, y + 4, 'chart-tick');
     }
-    if (kind === 'table') return;
+    if (kind === 'table') { keep(); return; }
     const n = Math.max(1, units.length);
     if (kind === 'tiles') {
       units.forEach((u, i) => {
@@ -76,6 +81,7 @@ function Chart({ kind, units, cur }: { kind: string; units: TargetRef[]; cur: Ta
         g.fillStyle = color(cur && keyOf(cur) === keyOf(u) ? 'chart-select' : 'chart-mark-plain'); g.fillRect(x, T + H - h, w, h);
         text(u.id, x, T + H + 16, 'chart-label');
       });
+      keep();
       return;
     }
     units.forEach((u, i) => {
@@ -90,10 +96,7 @@ function Chart({ kind, units, cur }: { kind: string; units: TargetRef[]; cur: Ta
       g.stroke();
       if (kind === 'line') text(u.id, L + (W * i) / n + 4, T + H + 16, 'chart-label');
     });
-    if (new URLSearchParams(location.search).get('measure') === '1') {
-      const w = window as unknown as { __canvasText?: Record<string, unknown[]> };
-      (w.__canvasText ??= {})[kind] = log;
-    }
+    keep();
   }, [kind, units, cur, size]);
   return <div ref={box} style={{ position: 'absolute', inset: 0 }}><canvas ref={cv} data-chart={kind} /></div>;
 }
