@@ -1,6 +1,6 @@
-"""Company margin rates, MARGIN and GRADE reproduced from the fiducial values (부산, 2026-11-06).
+"""Standard margin rates, MARGIN and GRADE reproduced from the fiducial values (부산, 2026-11-06).
 
-Per point i (camera FPi, ENABLE = 1) and layer k, with the displacement from the company Datum of the
+Per point i (camera FPi, ENABLE = 1) and layer k, with the displacement from the standard Datum of the
 layer's parity (mean of the odd / even layers among LAYER_NO 1…20, per point and axis):
   Y stacking:  L%_i = 100 (L − |dy_i|) / L,   W%_i = 100 (W − |dx_i|) / W
   X stacking:  L%_i = 100 (L − |dx_i|) / L,   W%_i = 100 (W − |dy_i|) / W

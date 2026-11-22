@@ -25,7 +25,7 @@ CH_NAMES = [f"{c}_{ax}" for c in ("fp1", "fp2", "fp3", "fp4") for ax in "xy"]
 # The common reference's parity offset error (공통 기준, D2 2.1): the one index defined against the bar
 # median, kept under its own names next to the Datum indices
 COMMON_PREFIX = "common__"
-DATUM_N = reference.DATUM_N  # official N (회사 정의) of every stored index, margin and GRADE
+DATUM_N = reference.DATUM_N  # official N (표준 정의) of every stored index, margin and GRADE
 
 
 def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, ref: np.ndarray | None = None,
@@ -39,7 +39,7 @@ def analyze_fp(layer_idx: np.ndarray, fp: np.ndarray, meta: io.Meta | Nominal, r
       1. the odd / even design offset (pattern_nominal, or AB_STACK for DB bars) is removed: FP′ = FP − O(odd)
       2. R0 = per-point bar median (internal only) and LOO outlier cleaning of the m points
       3. the common reference's parity offset error (공통 기준) from those displacements
-      4. the company Datum (odd / even means of layers 1…20, the official N) → datum_view: decomposition,
+      4. the standard Datum (odd / even means of layers 1…20, the official N) → datum_view: decomposition,
          the 4 corners (an OFF corner = the fitted affine) and every index
     corner_cols: column of fp for each canonical corner, or None when that corner's camera is off.
     `out` (optional dict) receives d_all (N, m, 2) — the cleaned Datum displacements of all m points.

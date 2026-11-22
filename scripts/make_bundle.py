@@ -154,6 +154,11 @@ def build(ref: str, version: str, out_dir: Path, offline: bool = False) -> Path:
             raise SystemExit("frontend 빌드 결과(dist/index.html)가 없습니다")
         out_dir.mkdir(parents=True, exist_ok=True)
         dest = out_dir / zip_name(version, offline)
+        # REVIEW_S1_2 S1-22: every member carries one time — the ref's commit day at 00:00 (no working hours in the zip; the
+        # same source gives the same zip)
+        day = subprocess.run(["git", "show", "-s", "--format=%cs", ref], cwd=ROOT, check=True, capture_output=True, text=True,
+                             encoding="utf-8").stdout.strip()
+        stamp = (*(int(x) for x in day.split("-")), 0, 0, 0)
         made = {"VERSION"} | {p.relative_to(src).as_posix() for p in (src / "frontend" / "dist").rglob("*") if p.is_file()} \
             | ({p.relative_to(src).as_posix() for p in (src / "wheels").rglob("*") if p.is_file()} if offline else set())
         mapped = {"_mapped_" + to.replace("/", "__"): to for to in m["map"].values()}
@@ -167,7 +172,7 @@ def build(ref: str, version: str, out_dir: Path, offline: bool = False) -> Path:
                     rel = mapped[rel]
                 elif not (included(rel, m, made=True) if rel in made else included(rel, m)):
                     continue
-                info = zipfile.ZipInfo(f"{top}/{rel}", date_time=zipfile.ZipInfo.from_file(p).date_time)  # (A-9가: name · time only — no extra fields)
+                info = zipfile.ZipInfo(f"{top}/{rel}", date_time=stamp)  # (A-9가: name · one time only — no extra fields)
                 info.external_attr = (0o100755 if rel == "run.sh" else 0o100644) << 16
                 info.create_system = 3
                 info.compress_type = zipfile.ZIP_DEFLATED

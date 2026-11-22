@@ -77,7 +77,7 @@ def _zip(tmp: Path, files: dict[str, str], top: str = "Sherlock_BARo_ANDA_0.0.0"
     with zipfile.ZipFile(p, "w") as z:
         z.comment = comment
         for n, body in files.items():
-            z.writestr(f"{top}/{n}", body)
+            z.writestr(zipfile.ZipInfo(f"{top}/{n}", date_time=(2026, 11, 24, 0, 0, 0)), body)
     return p
 
 
@@ -94,6 +94,21 @@ def test_clean_zip_passes(tmp_path):
 def test_each_word_is_found(tmp_path, text):
     probs = tc.check_zip(_zip(tmp_path, {"backend/app/x.py": text}))
     assert len(probs) >= 1 and "backend/app/x.py:1" in probs[0], (text, probs)
+
+
+@pytest.mark.parametrize("text", ["x = '/Users/someone/R2R/data'\n", "C:\\Users\\someone\\Desktop\n", "C:\\\\Users\\\\someone\\\\Desktop\n", "log to /home/someone/x\n",
+                                  "by someone@example.com\n"])
+def test_builder_paths_and_e_mail_are_found(tmp_path, text):
+    assert tc.check_zip(_zip(tmp_path, {"backend/app/x.py": text})) != [], text
+
+
+def test_source_map_pointer_and_mixed_times_are_found(tmp_path):
+    assert any("sourceMappingURL" in p for p in tc.check_zip(_zip(tmp_path, {"frontend/dist/assets/a.js": "x\n//# sourceMappingURL=a.js.map"})))
+    p = tmp_path / "t.zip"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr(zipfile.ZipInfo("T/a.txt", date_time=(2026, 11, 24, 0, 0, 0)), "x")
+        z.writestr(zipfile.ZipInfo("T/b.txt", date_time=(2026, 11, 24, 9, 41, 0)), "x")
+    assert any("시각" in x for x in tc.check_zip(p))
 
 
 @pytest.mark.parametrize("text", ["집계 결과\n", "모집에서\n", "수집에서\n", "decompose\n", "this.compose(a, b)\n", "accompanying\n", "homepage\n"])
@@ -138,16 +153,15 @@ def test_zip_comment_extra_fields_home_path_and_one_top_folder(tmp_path):
 
 def test_the_word_file_is_not_shipped_and_the_shipped_sources_are_clean():
     """The files the manifest ships, as they are in this checkout, pass the check (the built screen is checked on the
-    real bundle). Engine files waiting for PROPOSAL_1122 (엔진 키) are named in PENDING and skipped until it is decided."""
+    real bundle)."""
     import subprocess
     m = mb.manifest()
     names = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.split()
     groups, allow, probs = tc.load()
     assert probs == []
-    pending = set(json.loads((ROOT / "config" / "trace_words.json").read_text(encoding="utf-8")).get("pending", {}).get("files", []))
     hits = []
     for n in names:
-        if not mb.included(n, m) or n in pending or n.lower().endswith(tc.BINARY):
+        if not mb.included(n, m) or n.lower().endswith(tc.BINARY):
             continue
         try:
             hits += tc.scan_text(n, (ROOT / n).read_text(encoding="utf-8"), groups, allow)

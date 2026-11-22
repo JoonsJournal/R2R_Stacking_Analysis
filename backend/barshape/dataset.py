@@ -158,7 +158,7 @@ def analyze_segment(seg: Segment, channels: list[str], active: list[str], nom: N
 def segment_cause(seg: Segment, channels: list[str], active: list[str], odd: np.ndarray, mc: dict, params: dict,
                   nom: Nominal, chans: list[str], P: np.ndarray) -> dict:
     """The grade-change cause of a DB segment for the bar table (PLAN A3–A5, rc3 ③ 품질 사슬): the same
-    barshape.cause.analyze as the ④ panel on the margin's own displacement (FP − the company Datum)."""
+    barshape.cause.analyze as the ④ panel on the margin's own displacement (FP − the standard Datum)."""
     from . import cause, decompose, margin
     x = seg.extra
     n = len(seg.layer_idx)
@@ -226,7 +226,7 @@ def segment_odd(seg: Segment) -> np.ndarray:
 
 
 def segment_margin(seg: Segment, channels: list[str], active: list[str], odd: np.ndarray) -> dict | None:
-    """Our margin rates, MARGIN and GRADE of a DB segment (company formula, official N = 20, the odd column),
+    """Our margin rates, MARGIN and GRADE of a DB segment (standard formula, official N = 20, the odd column),
     next to the DB's (D2 2.2): this segment's rows only (after the restart split and the dropped partly-OFF
     layers), cameras OFF for the bar left out. L / W direction: the bar's stacking, else the variant closer to
     the DB values ('자동 판정'). GRADE A–D (1–4): below C is D even when the rate is negative — 'outside'
@@ -541,7 +541,7 @@ def rebuild_segments(data: Data, uids: list[str] | None = None) -> list[tuple[Se
     """Segments back from the normalised tables (for recompute after an engine/config change)."""
     sg = data.segments if uids is None else data.segments[data.segments["uid"].isin(uids)]
     # one sort and one split into row positions (rc4 P7: a sub-frame and a sort per segment took a third of a
-    # company-scale recompute), then array slices per segment
+    # site-scale recompute), then array slices per segment
     lt = data.layers.sort_values(["uid", "layer_idx"], kind="stable")
     rows_of = lt.groupby("uid", sort=False).indices if len(lt) else {}
     col = {c: lt[c].to_numpy() for c in lt.columns}
@@ -917,7 +917,7 @@ def save_info(path: Path, info: dict) -> None:
 
 def _write_parts(data: Data, df: pd.DataFrame, tmp: Path, name: str) -> None:
     """One parquet per equipment — each part converted on its own (rc4: never a converted copy of the whole table:
-    a company-scale day's layer tables are ≈ 1 GB)."""
+    a site-scale day's layer tables are ≈ 1 GB)."""
     if not len(df):  # no rows: the columns are kept
         out = _for_parquet(df).reset_index(drop=True)
         out[ROW] = np.arange(0, dtype=np.int64)

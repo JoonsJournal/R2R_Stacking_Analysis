@@ -10,9 +10,9 @@ whatif()      A8: d − the dropped factors (a group = all its factors) → our 
 arrows()      A7: the decisive point's displacement at one layer as a chain of group / factor arrows (x and y).
 datum_quality() F2: the first 20 layers of a point and axis — σ per parity, the initial slope, the parity
               difference of the two Datums, the scale spread, σ/√10 as %p of the design margin.
-rebase()      F4: the grades with another reference instead of the company Datum — the mean of layers 21–40 (per
+rebase()      F4: the grades with another reference instead of the standard Datum — the mean of layers 21–40 (per
               parity) or the trend intercept (cause._datum_bias extrapolated to the Datum centre, per point and
-              axis), applied to the layers after the Datum (1…20 stay as judged). Diagnostic only; the judgement is always the company Datum. < 40 layers: not computable.
+              axis), applied to the layers after the Datum (1…20 stay as judged). Diagnostic only; the judgement is always the standard Datum. < 40 layers: not computable.
 cloud()       F5: the decisive camera's first 20 layers (odd / even), its two Datums and the stable position (the
               later trend extrapolated to the Datum centre).
 """
@@ -215,7 +215,7 @@ def _trend_shift(z, zt, odd, y, zt_d) -> float:
 
 
 def rebase(z, odd, d, lp, wp, L, W, A, B, C, variant: str) -> dict:
-    """F4: final grade (and MARGIN) with the company Datum, the mean of layers 21–40, the trend intercept."""
+    """F4: final grade (and MARGIN) with the standard Datum, the mean of layers 21–40, the trend intercept."""
     z = np.asarray(z, float)
     odd = np.asarray(odd, bool)
     d = np.asarray(d, float)
@@ -233,7 +233,7 @@ def rebase(z, odd, d, lp, wp, L, W, A, B, C, variant: str) -> dict:
         with np.errstate(all="ignore"):
             mu = np.nanmean(np.where((win & par)[:, None, None], d, np.nan), axis=0)  # (m, 2)
         shift[par] = np.where(np.isfinite(mu), mu, 0.0)[None]
-    after = (z > cause.DATUM_LAYERS)[:, None, None]  # layers 1…20 are the reference period: kept as the company judges them
+    after = (z > cause.DATUM_LAYERS)[:, None, None]  # layers 1…20 are the reference period: kept as the standard judges them
     _, m_mid = cause.margins(*rates(d - np.where(after, shift, 0.0), L, W, variant, on))
     zt, zd, half = _zt(z)
     tr = np.zeros(d.shape[1:])

@@ -23,13 +23,13 @@ def r0_early(fp: np.ndarray, n: int = 20) -> np.ndarray:
     return np.median(fp[: max(1, n)], axis=0)
 
 
-# The calculation reference (D2 §2.1): the company Datum only — per corner, the mean of the odd and of
+# The calculation reference (D2 §2.1): the standard Datum only — per corner, the mean of the odd and of
 # the even layers among layers 1…N. It is a constant per corner and parity, so the reference-invariant
 # indices (indices.REFERENCE_INVARIANT) do not depend on N. The references of rc3 and before (median =
 # bar median, mean = layers 1…N, raw = vs layer 1, early = median of the first N) are read as datum.
 REFERENCE_KINDS = ("datum",)
 LEGACY_REFS = ("median", "mean", "raw", "early")
-DATUM_N = 20  # company Datum: layers 1…20, odd and even averaged apart (10 each)
+DATUM_N = 20  # standard Datum: layers 1…20, odd and even averaged apart (10 each)
 DATUM_N_MIN, DATUM_N_MAX = 4, 100
 
 
@@ -62,7 +62,7 @@ def odd_of(layer_idx: np.ndarray, odd: np.ndarray | None = None) -> np.ndarray:
 
 def datum_parts(d: np.ndarray, layer_idx: np.ndarray, n: int | None = None,
                 odd: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, int, int]:
-    """Company Datum: per corner, the mean of the odd layers among layers 1…N (N = 20 → 1, 3, …, 19) and of
+    """Standard Datum: per corner, the mean of the odd layers among layers 1…N (N = 20 → 1, 3, …, 19) and of
     the even ones (2, 4, …, 20). (odd mean (1, m, 2), even mean (1, m, 2), n odd, n even) — layers that
     are missing (camera off at the start, a short bar) are just not there; NaN values (camera off) are
     left out per corner."""
@@ -94,7 +94,7 @@ def datum_info(d: np.ndarray, layer_idx: np.ndarray, design: bool, n: int | None
 
 def reference_shift(d: np.ndarray, kind: str = "datum", n: int | None = None,
                     layer_idx: np.ndarray | None = None, odd: np.ndarray | None = None) -> np.ndarray:
-    """Per-corner constant per parity so that d − c is the displacement from the company Datum, for
+    """Per-corner constant per parity so that d − c is the displacement from the standard Datum, for
     d = FP′ − R0 (bar-median displacements, design offset already removed): each layer minus the Datum
     of its own parity — shape (n_layers, 4, 2). The stagger between odd and even layers is absorbed by the
     two Datums, so the result is the same whether or not the design stagger was removed first."""

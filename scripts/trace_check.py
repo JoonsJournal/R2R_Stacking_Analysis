@@ -5,7 +5,8 @@
 The ZIP is read as it is (nothing rebuilt): every member's name, and the text of every member that decodes as UTF-8
 (binary members — wheels, fonts, images — by name only). Words and the allowed places: config/trace_words.json (an allowed place: its files, its text and, for a data key, the
 text around it).
-Also: no source map (*.map), the ZIP's comment and members carry no user name or local path (A-9가).
+Also: no source map (*.map, nor a sourceMappingURL line), one time for every member (S1-22), the ZIP's comment and
+members carry no user name or local path (A-9가 · S1-20 · S1-21: path and e-mail shapes are word groups).
 """
 
 from __future__ import annotations
@@ -76,6 +77,8 @@ def check_zip(zip_path: Path, words: Path = WORDS, home_hints: tuple[str, ...] =
                 continue
             if rel.endswith(".map"):
                 problems.append(f"소스 지도가 들어 있음: {rel}")
+            if info.date_time != z.infolist()[0].date_time:  # (REVIEW_S1_2 S1-22: one time for every member)
+                problems.append(f"{rel}: 파일의 시각이 다른 파일과 다름 {info.date_time} — 만든 때가 드러남")
             for g, pats in groups.items():  # names too (a file or folder named after a word)
                 for p in pats:
                     for m in p.finditer(n):
@@ -90,6 +93,8 @@ def check_zip(zip_path: Path, words: Path = WORDS, home_hints: tuple[str, ...] =
             except UnicodeDecodeError:
                 continue
             problems += scan_text(rel, text, groups, allow)
+            if rel.endswith((".js", ".css", ".mjs")) and "sourceMappingURL=" in text:  # (S1-24: a pointer without the .map)
+                problems.append(f"{rel}: 소스 지도를 가리키는 줄(sourceMappingURL)이 남음")
             for h in home_hints:
                 if h and h in text:
                     problems.append(f"{rel}: 만든 PC 의 흔적({h!r})")

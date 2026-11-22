@@ -322,12 +322,12 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
         enc = {True: "암호화", False: "암호화 안 함", None: "암호화 확인 불가(권한 없음 — 참고)"}[res["encrypted"]]
         if res["encrypted"] is False and s.target.encrypt == "require":
             return r.fail(2, "로그인", "encrypt: require 인데 세션이 암호화되지 않았습니다", [
-                "DBA 에게 서버 TLS 설정 확인, 또는 회사 규정이 허용하면 sites.yaml encrypt: prefer"])
+                "DBA 에게 서버 TLS 설정 확인, 또는 현장 규정이 허용하면 sites.yaml encrypt: prefer"])
         name = res.get("server_name") or "버전 미상"
         r.ok(2, "로그인", f"드라이버 {res['driver']} · {enc} (encrypt: {s.target.encrypt}) · {res['latency_ms']} ms · "
                         f"{name} ({res['server_version']}) · {s.table} 1행 읽기 OK")
         if res["encrypted"] is False:
-            r.warn("세션이 암호화되지 않았습니다 — 회사 보안 규정 확인(부산: 규정상 문제없음 확인됨)")
+            r.warn("세션이 암호화되지 않았습니다 — 현장 보안 규정 확인(부산: 규정상 문제없음 확인됨)")
         if res["encrypted"] is None and s.target.encrypt == "require":
             r.line("    참고: 암호화 여부는 볼 수 없지만 encrypt: require 라 드라이버가 TLS 없이는 연결하지 않습니다")
         # 3 table / columns
@@ -427,11 +427,11 @@ def check(site_id: str, config_dir: Path, out=None) -> int:
         r.line(f"    AB_STACK_X/Y = {src['ab_stack'][0]:g} / {src['ab_stack'][1]:g} → {src.get('stacking')} 적층")
         mg, variant, auto = _margin_of(raw)
         if mg:
-            r.line(f"    마진율 재현(회사 공식, {variant} 방향{' 자동 판정' if auto else ''}): "
+            r.line(f"    마진율 재현(표준 공식, {variant} 방향{' 자동 판정' if auto else ''}): "
                    f"오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
                    + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}% ({mg['n_grade']}층, E 제외)" if mg["grade_match"] is not None else ""))
         elif len(raw.layer) and int(raw.layer.min()) > 20:
-            r.line(f"    마진율 재현: 이 bar 는 {int(raw.layer.min())}층부터라 1~20층(회사 Datum)이 없어 계산 불가")
+            r.line(f"    마진율 재현: 이 bar 는 {int(raw.layer.min())}층부터라 1~20층(표준 Datum)이 없어 계산 불가")
         else:
             r.line("    마진율 재현: 비교할 DB 값(L/W_Margin1~6·L/W_MARGIN) 없음")
         for w in raw.warnings[:5]:

@@ -5,9 +5,10 @@
     "B workplace (ko)": ["회사", "(?<![가-힣])집\\s*PC", "(?<![가-힣])집\\s*에서", "(?<![가-힣])집-"],
     "E workplace (en)": ["(?<![a-z])compan(?:y|ies)", "(?<![a-z])(?:work|home)[ _-]?pc(?![a-z])", "(?<![a-z])at home(?![a-z])"],
     "C container": ["docker", "compose\\.ya?ml"],
-    "D code host": ["github", "joonsjournal"]
+    "D code host": ["github", "joonsjournal"],
+    "F builder path": ["/Users/[a-z0-9._-]+/", "(?<![a-z])[a-z]:\\\\{1,2}users\\\\{1,2}[^\\\\\\s\\\"']+", "/home/[a-z0-9._-]+/"],
+    "G e-mail": ["[a-z0-9._%+-]+@[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}"]
   },
-  "pending": {"why": "PROPOSAL_1122_엔진의_글과_엔진_키 — 이 엔진 파일들의 글을 고치면 엔진 키가 바뀌어 모든 데이터 세트가 다시 계산됨. 정할 때까지 묶음은 만들어지지 않음(흔적 검사가 걸림). 이 목록은 저장소의 원본 시험만 건너뜀", "files": ["backend/barshape/cause.py", "backend/barshape/dataset.py", "backend/barshape/dbcheck.py", "backend/barshape/diag.py", "backend/barshape/margin.py", "backend/barshape/pipeline.py", "backend/barshape/reference.py", "backend/barshape/formats/__init__.py", "backend/barshape/formats/stacker_fpvalue_v1.yaml", "backend/barshape/whatif.py"]},
   "allow": [
     {"path": "frontend/dist/fonts/*-OFL.txt", "text": "github", "why": "글꼴의 라이선스 원문(SIL OFL) — 바깥 글, 고치지 않음"},
     {"path": "frontend/dist/assets/BarView-*.js", "text": "github", "why": "3D 라이브러리(react-use-measure)가 남긴 오류 안내 주소 — 바깥 글"},

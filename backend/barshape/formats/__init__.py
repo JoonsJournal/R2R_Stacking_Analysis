@@ -172,7 +172,7 @@ INVISIBLE = "\ufeff\u200b\u00a0"
 
 def decode_text(data: bytes, encodings: list[str]) -> tuple[str, str, int]:
     """The single decoder for data files: first candidate encoding that decodes, then every leading
-    U+FEFF removed (company files start with two UTF-8 BOMs; utf-8-sig removes only one).
+    U+FEFF removed (site files start with two UTF-8 BOMs; utf-8-sig removes only one).
 
     Returns (text, encoding, number of leading BOMs in the bytes)."""
     n_bom = 0

@@ -67,7 +67,7 @@ jobs:
           python3 scripts/docker_env.py
           echo "::add-mask::$(sed -n 's/^MSSQL_SA_PASSWORD=//p' docker/.env)"
           docker compose -f docker/compose.yml up -d --wait
-      - name: seed (+ 3 h company-scale table) + DB tests (conn, reader account, schema, query, normalize, stitch, engine, load API, merge, margins, dbcheck)
+      - name: seed (+ 3 h site-scale table) + DB tests (conn, reader account, schema, query, normalize, stitch, engine, load API, merge, margins, dbcheck)
         working-directory: backend
         run: |
           uv sync
@@ -120,6 +120,9 @@ jobs:
     name: release bundles (normal + offline, --check)
     if: (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release))
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # (S1-18: the prerelease on a v0.7.0-d* / -rc* tag)
+      actions: read
     env:
       VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('0.0.0-ci{0}', github.run_number) }}  # (0-가 A-4: a clean name — make_bundle drops a tag's leading v)
     steps:
@@ -144,6 +147,17 @@ jobs:
           name: release-bundles
           path: release/*.zip
           retention-days: 14
+      # REVIEW_S1_2 S1-18 · U-95: a v0.7.0-d* / v0.7.0-rc* tag → one prerelease holding the offline zip only (the _net one is
+      # not uploaded); its words follow the trace check's rule. Old releases are never removed here (the user decides).
+      - name: prerelease with the clean zip (v0.7.0-d* · v0.7.0-rc* tags only)
+        if: startsWith(github.ref, 'refs/tags/v0.7.0-d') || startsWith(github.ref, 'refs/tags/v0.7.0-rc')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${VERSION#v}"
+          ZIP="release/Sherlock_BARo_ANDA_${VER}.zip"
+          test -f "$ZIP"
+          gh release create "$VERSION" "$ZIP" --prerelease --title "Sherlock BARo ANDA ${VER}" --notes "Sherlock BARo ANDA ${VER} — 확인표를 함께 드립니다."
 
   windows-offline:
     name: offline bundle + run.bat smoke (windows)
@@ -163,7 +177,7 @@ jobs:
       - name: make bundle --offline (wheels for Windows x86-64 CPython 3.12; checked inside)
         working-directory: backend
         run: uv run python ../scripts/make_bundle.py --ref HEAD --version 0.0.0-ci --offline
-      - name: Python 3.12 on the PC (like the company PC; the bundle has no Python)
+      - name: Python 3.12 on the PC (like the production PC; the bundle has no Python)
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -236,7 +250,7 @@ jobs:
           if (-not $disk.cache_dir.StartsWith($env:ROOT)) { throw "run 5: data in $($disk.cache_dir), not in the program folder" }
           Stop-R2R $p
           # RC5 6.6 화면 조작 검사: requests a browser cuts off (a cancelled request, a closed tab) — the terminal must show
-          # no "Exception in callback" (the WinError 10054 noise the company saw on 11/16)
+          # no "Exception in callback" (the WinError 10054 noise seen on the production PC on 11/16)
           $p = Start-Run 6
           python "$env:GITHUB_WORKSPACE\scripts\win_noise_check.py" http://127.0.0.1:8010 --n 400
           $chk = $LASTEXITCODE

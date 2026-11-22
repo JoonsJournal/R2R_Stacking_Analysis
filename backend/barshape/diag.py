@@ -1,4 +1,4 @@
-"""Recent DB errors in one line each, safe to copy out of the company PC (2-10):
+"""Recent DB errors in one line each, safe to copy out of the production PC (2-10):
 
     uv run python -m barshape.diag [-n 20] [--log-dir DIR]        (from backend/)
 

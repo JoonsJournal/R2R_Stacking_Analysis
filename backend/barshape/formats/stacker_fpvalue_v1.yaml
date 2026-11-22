@@ -3,13 +3,13 @@ name: stacker_fpvalue_v1
 description: "StackerLayerData FPValue (15 columns, rows newest layer first)"
 
 # Archive: StackerLayerData_{EQUIP}_{PRODUCT}_{YYYYMMDD}[_{YYYYMMDD}]_FPValue.zip — one date, or a period
-# (company export 2026-11-02: StackerLayerData_3E18_<PRODUCT>_20261001_20261023_FPValue.zip; periods of
+# (site export 2026-11-02: StackerLayerData_3E18_<PRODUCT>_20261001_20261023_FPValue.zip; periods of
 # different zips may overlap, the same bar is then in both → duplicate, dedup by content).
 # PRODUCT is the single token right before the date(s) and never an 8-digit date itself; EQUIP is
 # everything before it (greedy: equipment codes may contain underscores). An optional space after an
 # underscore is accepted ("3E18_ CL05…" was seen in a note) [확인필요].
 container_regex: '^StackerLayerData_ ?(?P<equip>.+)_ ?(?P<product>(?!\d{8}(?:_|$))[^_]+)_ ?(?P<date_from>\d{8})(?:_(?P<date_to>\d{8}))?_FPValue\.zip$'
-# One bar per csv. Bar number is not zero-padded. Time separators ':' (company zip members — not a
+# One bar per csv. Bar number is not zero-padded. Time separators ':' (site zip members — not a
 # valid Windows file name, read from memory), '_' or '-'.
 file_regex: '^StackerLayerData_ ?(?P<equip>.+)_ ?(?P<product>[^_]+)_ ?(?P<ts>\d{4}-\d{2}-\d{2}[ T]\d{2}[:_-]\d{2}[:_-]\d{2})_ ?Bar(?P<bar>\d+)_FPValue\.csv$'
 file_ts_formats: ['%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H_%M_%S', '%Y-%m-%d %H-%M-%S', '%Y-%m-%dT%H:%M:%S']
@@ -17,7 +17,7 @@ file_ts_formats: ['%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H_%M_%S', '%Y-%m-%d %H-%M-%S',
 # Columns are matched by NAME, not position: internal name → accepted header names. Header names
 # are normalised before matching (U+FEFF / U+200B / U+00A0 removed, trimmed, case-insensitive), so
 # BOMs, stray spaces and column order do not matter. Only `required` columns must be present.
-# Company export (2026-11-02): LayerNumber, LayerGrade, FP1_DX … FP6_DY, StackTime.
+# Site export (2026-11-02): LayerNumber, LayerGrade, FP1_DX … FP6_DY, StackTime.
 columns:
   layer: [LayerNumber, LayerNum]
   grade: [LayerGrade, LayerGrad]   # A/B/C/D layer state: preserved as text, ignored by the analysis

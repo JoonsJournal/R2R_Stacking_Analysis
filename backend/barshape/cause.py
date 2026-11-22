@@ -3,8 +3,8 @@ grade limit, the point (camera · L/W) that made it, and that point's displaceme
 and in %p of the design margin. Pure numpy; the screens (app.store.bar_margin_cause) and the load (bar_features
 margin_* columns) call `analyze` on the same arrays.
 
-Inputs per layer (rows in time order, the margin's order) and point (the company margin's cameras):
-  d       (N, m, 2) the point's displacement from the company Datum of its parity — what the margin rate uses
+Inputs per layer (rows in time order, the margin's order) and point (the standard margin's cameras):
+  d       (N, m, 2) the point's displacement from the standard Datum of its parity — what the margin rate uses
   lp, wp  (N, m)    our L% / W% per point (NaN = camera off), L, W (N,) design margins µm, A, B, C (N,) limits
   variant           'Y' (L ← |dy|, W ← |dx|) or 'X' (the reverse)
   params            the layer decomposition (decompose.layer_params on the Datum displacements): tx, ty, dx, dy,
