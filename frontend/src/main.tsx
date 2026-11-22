@@ -11,7 +11,9 @@ import { mountDoor } from './baro/legacy/door';
 
 shellMode(); // <html data-shell> before the first paint (the frame's colours and fonts)
 
-createRoot(document.getElementById('root')!).render(
+// the 2판 frame is its own app root (ARCH_07 6.1-가 — the third frame value until G4); the others are the App
+if (shellMode() === 'v07') void import('./baro/app/mount').then((m) => m.mountV07(document.getElementById('root')!));
+else createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>,

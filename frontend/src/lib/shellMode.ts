@@ -5,13 +5,15 @@
 import { useSyncExternalStore } from 'react';
 import { store, stored } from './browserStore';
 
-export type ShellMode = 'old' | 'new';
+/** `v07`: the 2판 frame (core/frame + baro) — opened only by the address or this browser's choice until G4, when it
+ *  becomes `new` (docs/v070/arch/ARCH_07 6.1-가 · review S4-2). The default and the old frame's door stay on `new`. */
+export type ShellMode = 'old' | 'new' | 'v07';
 
 const KEY = 'shell';
 const listeners = new Set<() => void>();
 
 function parse(v: string | null | undefined): ShellMode | null {
-  return v === 'old' || v === 'new' ? v : null;
+  return v === 'old' || v === 'new' || v === 'v07' ? v : null;
 }
 
 export function defaultShellMode(): ShellMode {

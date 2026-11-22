@@ -111,3 +111,13 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 
 /* stale as a band under the toolbar when it does not fit there (UI_06 Q3) — 24 px, the warn wash */
 .core-stale-band { height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--status-warn-wash); border-bottom: 1px solid var(--stroke-1); white-space: nowrap; overflow: hidden; }
+
+/* board tabs (stage 4 step 2 ①) */
+.core-board-tabs { display: flex; align-items: stretch; gap: 2px; height: 32px; padding: 0 8px; background: var(--surface-0); }
+
+/* the board with its tabs (stage 4 step 2 ①) · the board's one message (UI_06 Q1) · an empty slot */
+.core-board-wrap { grid-area: board; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.core-board-wrap > .core-board { flex: 1; }
+.core-board-say { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px; background: var(--surface-3); border: 1px solid var(--stroke-2); border-radius: 6px; color: var(--text-2); z-index: 5; }
+.core-win-empty { border: 1px dashed var(--stroke-1); border-radius: 6px; background: transparent; }

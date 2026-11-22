@@ -1,7 +1,7 @@
 // The frame's parts (docs/v070/ui/UI_04 — 3-4): title line · ribbon · explorer · work board · window box · detail pane ·
 // status line. Text only through roles (t-*) and terms; colours only through names (var(--…)).
 import { offProps, tip } from './tipProps';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { t } from '../terms';
 import { Icon } from './Icon';
 
@@ -71,15 +71,18 @@ function RibbonButton({ b }: { b: Button }) {
 // ── explorer ────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Row = { key: string; depth: number; label: string; icon?: string; count?: number; open?: boolean; picked?: boolean; cur?: boolean; leaf?: boolean };
 
-export function Explorer({ rows, onRow, onToggle, head }: {
+export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filterRef }: {
   rows: Row[]; head?: ReactNode;
+  /** The filter text and its change — without them the field is not drawn (never a field that does nothing). */
+  filter?: string; onFilter?: (s: string) => void; filterRef?: Ref<HTMLInputElement>;
   onRow: (key: string, mods: { ctrl: boolean; shift: boolean }) => void; onToggle: (key: string) => void;
 }) {
   return (
     <aside className="core-explorer">
       <div className="core-explorer-head" data-area="explorer-head">
         <span className="t-strong">{t('core.explorer')}</span>
-        <input className="core-input t-body" placeholder={t('core.explorer.filter')} aria-label={t('core.explorer.filter')} />
+        {onFilter && <input ref={filterRef} className="core-input t-body" placeholder={t('core.explorer.filter')} aria-label={t('core.explorer.filter')}
+          value={filter ?? ''} onChange={(e) => onFilter(e.target.value)} data-testid="explorer-filter" />}
         {head}
       </div>
       <ul className="core-tree" role="tree">
@@ -101,6 +104,20 @@ export function Explorer({ rows, onRow, onToggle, head }: {
 
 // ── work board ──────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Layout = 'one' | 'two' | 'four';
+/** The board tabs (ARCH_01 6.1 — boards of a frame): shown when there are two or more; [+] adds one. */
+export function BoardTabs({ tabs, active, onPick, onAdd }: { tabs: { id: string; label: string }[]; active: string; onPick: (id: string) => void; onAdd: () => void }) {
+  if (tabs.length < 2) return null;
+  return (
+    <div className="core-board-tabs" role="tablist" aria-label={t('core.board.tabs')} data-area="board-tabs">
+      {tabs.map((x) => (
+        <button key={x.id} type="button" role="tab" aria-selected={x.id === active} className={x.id === active ? 't-strong core-tab on' : 't-body core-tab'}
+          onClick={() => onPick(x.id)} data-board={x.id}>{x.label}</button>
+      ))}
+      <button type="button" className="core-tbtn" {...tip({ name: t('core.board.add') })} aria-label={t('core.board.add')} onClick={onAdd} data-cmd="board.add"><Icon name="plus" size={16} /></button>
+    </div>
+  );
+}
+
 export function Board({ layout, children, over }: { layout: Layout; children: ReactNode[]; over?: ReactNode }) {
   const n = layout === 'one' ? 1 : layout === 'two' ? 2 : 4;
   return <main className={`core-board core-board-${layout}`}>{children.slice(0, n)}{over}</main>;
@@ -156,6 +173,10 @@ export function WindowBox(p: {
   icon: string; name: string; active: boolean; summary: string; count: number; sync?: string; line?: string;
   tools: Button[]; state: WinState; changing?: boolean; stale?: boolean; left?: string; notes?: Note[]; onRecalc?: () => void;
   onFocus?: () => void; children?: ReactNode;
+  /** ✕. Without it the button is off with its reason (no button that does nothing — UI_06 "말 + 길"). */
+  onClose?: () => void;
+  /** ⋯ — the window's commands; off with its reason until the frame has the menu (U-46). */
+  moreOff?: string;
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
   // stale is a sentence (14 px): when it does not fit the toolbar it becomes a band under it (UI_06 Q3 · P-7)
@@ -173,17 +194,20 @@ export function WindowBox(p: {
         {p.sync && <span className="t-mark core-chip" {...tip({ name: t('core.sync.group', { tag: p.sync }) })}>{p.sync}</span>}
         <span className="core-grow" />
         {p.line && <span className="t-body core-ellipsis core-win-line" {...tip({ name: p.line, onlyCut: true })}>{p.line}</span>}
-        <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.more') })} aria-label={t('core.cmd.more')} data-cmd="win.more"><Icon name="more" size={16} /></button>
-        <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.close') })} aria-label={t('core.cmd.close')} data-cmd="win.close"><Icon name="x" size={16} /></button>
+        <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.more'), off: p.moreOff })} aria-label={t('core.cmd.more')} {...offProps(!!p.moreOff)} data-cmd="win.more"><Icon name="more" size={16} /></button>
+        <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.close'), off: p.onClose ? undefined : t('core.off.noClose') })} aria-label={t('core.cmd.close')}
+          {...offProps(!p.onClose, p.onClose)} onMouseDown={(e) => e.stopPropagation()} data-cmd="win.close"><Icon name="x" size={16} /></button>
       </div>
+      {(p.tools.length > 0 || notes.length > 0 || p.stale) && (
       <div className="core-win-tools">
-        {p.tools.slice(0, 10).map((b) => (
-          <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} {...tip({ name: b.label ?? t(b.term), key: b.key, off: b.off ? t(b.off) : undefined })} aria-label={b.label ?? t(b.term)} {...offProps(!!b.off, b.run)} data-cmd={b.id}>
-            {b.words ? <span className="t-body">{b.label}</span> : <Icon name={b.icon} size={20} />}
-          </button>
-        ))}
-        <SideNotes stale={p.stale && !band} notes={notes} onRecalc={p.onRecalc} onTight={() => setBand(true)} />
-      </div>
+          {p.tools.slice(0, 10).map((b) => (
+            <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} {...tip({ name: b.label ?? t(b.term), key: b.key, off: b.off ? t(b.off) : undefined })} aria-label={b.label ?? t(b.term)} {...offProps(!!b.off, b.run)} data-cmd={b.id}>
+              {b.words ? <span className="t-body">{b.label}</span> : <Icon name={b.icon} size={20} />}
+            </button>
+          ))}
+          <SideNotes stale={p.stale && !band} notes={notes} onRecalc={p.onRecalc} onTight={() => setBand(true)} />
+        </div>
+      )}
       {p.stale && band && (
         <div className="core-stale-band t-body" data-note="stale">{t('core.win.stale')} <button type="button" className="core-link t-body" onClick={p.onRecalc}>{t('core.win.recalc')}</button></div>
       )}

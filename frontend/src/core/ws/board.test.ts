@@ -1,0 +1,108 @@
+// Boards of a frame (ARCH_01 6.1 · stage 4 step 2 ①): open · close · layout · tabs — on the model, through `apply`.
+import { describe, expect, it } from 'vitest';
+import { makeClock } from '../platform';
+import { addBoard, boardsOf, closeWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
+import { K, openWs, value } from './model';
+import { view } from './view';
+import { keyOf } from '../targets/types';
+import { ref } from '../testkit/process';
+
+const H = 'h1';
+function frame() {
+  let t = 1;
+  const ws = openWs('w1', null, new Map(), makeClock(() => t++));
+  let n = 0;
+  const open = (kind = 'chart') => { const r = openWindow(view(ws.model), { host: H, kind, group: 'g1', win: `win${++n}`, newBoard: `b${n + 1}` }); ws.apply(r.changes); return r; };
+  return { ws, open, w: () => view(ws.model), boards: () => boardsOf(view(ws.model), H) };
+}
+
+describe('opening windows', () => {
+  it('the first board holds one; the layout grows one → two → four; a fifth opens a new board tab', () => {
+    const f = frame();
+    expect(f.open().grew).toBeUndefined();
+    expect(f.open().grew).toBe('two');
+    expect(f.open().grew).toBe('four');
+    f.open();
+    const fifth = f.open();
+    expect(fifth.newBoard).toBe(true);
+    const b = f.boards();
+    expect(b.list.length).toBe(2);
+    expect(b.active).toBe(fifth.board);
+    expect(b.list[0].slots).toEqual(['win1', 'win2', 'win3', 'win4']);
+    expect(b.list[1].slots[0]).toBe('win5');
+  });
+
+  it('a fixed binding (an item of the invented process) is kept in the head', () => {
+    const f = frame();
+    const pinned = { set: 'follow' as const, pick: { fixed: keyOf(ref('box', 'A1')) } };
+    const r = openWindow(f.w(), { host: H, kind: 'chart', group: 'g1', win: 'wp', newBoard: 'bp', binding: pinned });
+    f.ws.apply(r.changes);
+    expect(f.w().windows.wp.binding).toEqual(pinned);
+  });
+
+  it('a window head names its kind, group, binding and place', () => {
+    const f = frame();
+    const r = f.open('trend');
+    expect(f.w().windows[r.win]).toMatchObject({ kind: 'trend', group: 'g1', binding: { set: 'follow', pick: 'all' }, place: { host: H, board: 'b1', slot: '0' } });
+  });
+});
+
+describe('closing', () => {
+  it('the head, options and view go as tombstones; the slot empties and is used again', () => {
+    const f = frame();
+    f.open(); const two = f.open();
+    f.ws.apply([{ key: K.winOpt(two.win), value: { a: 1 } }]);
+    f.ws.apply(closeWindow(f.w(), { host: H, win: two.win }));
+    expect(f.ws.model.get(K.win(two.win))?.gone).toBe(true);
+    expect(f.ws.model.get(K.winOpt(two.win))?.gone).toBe(true);
+    expect(f.w().windows[two.win]).toBeUndefined();
+    expect(f.boards().list[0].slots[1]).toBeNull();
+    const again = f.open();
+    expect(slotOf(f.boards(), again.win)?.i).toBe(1);
+  });
+});
+
+describe('layout', () => {
+  it('shrinking never hides a window: the ones beyond go to a new board, the kept ones packed with their place', () => {
+    const f = frame();
+    for (let i = 0; i < 4; i++) f.open();
+    f.ws.apply(closeWindow(f.w(), { host: H, win: 'win1' })); // [null, win2, win3, win4]
+    const r = setLayout(f.w(), { host: H, board: 'b1', layout: 'one', newBoard: 'bx' });
+    f.ws.apply(r.changes);
+    const b = f.boards();
+    expect(r.moved).toEqual(['win3', 'win4']);
+    expect(b.list[0]).toMatchObject({ layout: 'one', slots: ['win2', null, null, null] });
+    expect(b.list[1]).toMatchObject({ id: 'bx', layout: 'two', slots: ['win3', 'win4', null, null] });
+    expect(f.w().windows.win2.place).toMatchObject({ board: 'b1', slot: '0' });
+    expect(f.w().windows.win4.place).toMatchObject({ board: 'bx', slot: '1' });
+    expect(value<Record<string, unknown>>(f.ws.model, K.win('win4'))).not.toHaveProperty('opt'); // the head only
+  });
+
+  it('growing keeps every window where it is', () => {
+    const f = frame();
+    f.open();
+    const r = setLayout(f.w(), { host: H, board: 'b1', layout: 'four', newBoard: 'bx' });
+    f.ws.apply(r.changes);
+    expect(r.moved).toEqual([]);
+    expect(f.boards().list).toHaveLength(1);
+    expect(f.boards().list[0].slots[0]).toBe('win1');
+  });
+});
+
+describe('tabs', () => {
+  it('a new board becomes active; picking another shows it; picking the shown one changes nothing', () => {
+    const f = frame();
+    f.ws.apply(addBoard(f.w(), { host: H, board: 'b2' }));
+    expect(f.boards().active).toBe('b2');
+    f.ws.apply(pickBoard(f.w(), { host: H, board: 'b1' }));
+    expect(f.boards().active).toBe('b1');
+    expect(pickBoard(f.w(), { host: H, board: 'b1' })).toEqual([]);
+    expect(pickBoard(f.w(), { host: H, board: 'nope' })).toEqual([]);
+  });
+
+  it('a boards value of another shape (a newer build) is not trusted: the first board', () => {
+    const f = frame();
+    f.ws.apply([{ key: K.hostBoards(H), value: { list: [{ id: 'x', layout: 'nine', slots: [] }], active: 'x' } }]);
+    expect(f.boards()).toEqual({ list: [{ id: 'b1', layout: 'one', slots: [null, null, null, null] }], active: 'b1' });
+  });
+});
