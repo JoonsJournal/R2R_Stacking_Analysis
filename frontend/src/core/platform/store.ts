@@ -9,6 +9,13 @@
 
 export type Rec<T = unknown> = { at: number; by: string; value?: T; gone?: true };
 
+/** What a write did: written · a later act is already kept · the browser store is full (the caller sweeps and says so). */
+export type PutResult = 'written' | 'older' | 'full';
+
+/** The one order of acts, the same as the bus (docs/v070/arch/ARCH_03 6.4): the larger (at, by) wins — on the same
+ *  `at` the window id later in character order, so every window reaches the same answer. */
+export const later = (a: { at: number; by: string }, b: { at: number; by: string }): boolean => a.at > b.at || (a.at === b.at && a.by > b.by);
+
 /** The storage underneath — localStorage in a browser, a Map in tests. */
 export type Raw = {
   getItem(k: string): string | null;
@@ -22,10 +29,10 @@ export type Store = {
   /** The place this store writes under, e.g. `anda.app.ws1.`. */
   readonly place: string;
   read<T>(key: string): Rec<T> | null;
-  /** Write if this act is not older than what is kept. Returns false when a later act is already there. */
-  put<T>(key: string, value: T, at: number, by: string): boolean;
+  /** Write unless a later act (by `later`) is already kept. The same act again is written (it changes nothing). */
+  put<T>(key: string, value: T, at: number, by: string): PutResult;
   /** Remove by a tombstone (so a lagging window cannot bring the value back). */
-  gone(key: string, at: number, by: string): boolean;
+  gone(key: string, at: number, by: string): PutResult;
   /** Own keys (without the place), live and tombstoned. */
   keys(): string[];
   /** Bytes used under this place (UTF-16 code units × 2, as browsers count). */
@@ -82,14 +89,14 @@ export function openStore(app: string, shape: number, raw: Raw | null = browserR
     }
   };
   const read = <T,>(key: string) => parse(r.getItem(place + key)) as Rec<T> | null;
-  const write = (key: string, rec: Rec): boolean => {
+  const write = (key: string, rec: Rec): PutResult => {
     const old = read(key);
-    if (old && old.at > rec.at) return false; // a later act is kept
+    if (old && later(old, rec)) return 'older';
     try {
       r.setItem(place + key, JSON.stringify(rec));
-      return true;
+      return 'written';
     } catch {
-      return false; // full: the caller sweeps and says so (ARCH_06 6.8)
+      return 'full'; // the caller sweeps and says so (ARCH_06 6.8)
     }
   };
   const keys = () => {

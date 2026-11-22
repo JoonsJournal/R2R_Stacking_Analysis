@@ -1,7 +1,8 @@
 // The rules over the real files (docs/v070/arch/ARCH_시험 2 · 4 · 8): L-1 · L-2 · L-3 · L-6 · C-3 · C-4 · K-1.
-// L-4 (core's tests run on an invented process) and L-5 (terms) start with core/testkit and core/terms (K2 on).
+// L-4: core's tests run on the invented process (core/testkit). L-5 (terms) starts with core/terms.
 import { describe, expect, it } from 'vitest';
 import words from '../../../config/layer_words.json';
+import { KINDS } from '../core/testkit/process';
 import { badAllows, CORE_ONLY, directionHits, isNewFrame, ruleHits, RULES, sideOf, wordHits, type Allow, type Hit, type Words } from './layerRules';
 
 const W = words as unknown as Words;
@@ -51,5 +52,19 @@ describe('the new frame (core + baro)', () => {
   it("core/platform's storage place starts with anda.<app>.", () => {
     const t = files['/src/core/platform/store.ts'];
     expect(t).toContain('`anda.${app}.ws${shape}.`');
+  });
+});
+
+describe('L-4: core runs on an invented process (ARCH_08 6.6 · review S2-8b)', () => {
+  it('the invented process has two trees and two positional kinds that convert', () => {
+    const roots = KINDS.filter((k) => !k.parent && !k.positional);
+    const pos = KINDS.filter((k) => k.positional && k.family && k.convert);
+    expect(roots.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(pos.map((k) => k.family)).size).toBeLessThan(pos.length); // two of one family
+  });
+  it("core's tests that need a tree use the invented one, never the process side", () => {
+    const tests = Object.entries(files).filter(([p]) => /\/src\/core\/(?!platform\/|testkit\/).*\.test\.ts$/.test(p));
+    expect(tests.length).toBeGreaterThan(0);
+    for (const [p, t] of tests) expect(t, p).toMatch(/from '\.\.\/testkit\//);
   });
 });

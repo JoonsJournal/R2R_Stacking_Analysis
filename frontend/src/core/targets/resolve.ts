@@ -1,0 +1,171 @@
+// resolve(set, takes, binding) → what a window draws and what the frame says (docs/v070/arch/ARCH_02 6.6).
+// Pure: the tree comes in as a synchronous view (tree.ts), other sets through `setOf` (for bound slots).
+import { ancestorOf, descend, kindChain, type TreeView } from './tree';
+import { keyOf, type Binding, type Fence, type Left, type Resolved, type State, type TargetRef, type TargetSet, type Takes, type Unit } from './types';
+
+export type Slots = { main: Takes; more?: Record<string, Takes> };
+export type ResolveOpt = { part?: 'marks' | 'whole'; setOf?: (id: string) => TargetSet | undefined };
+
+const emptyLeft = (): Left => ({ outside: [], renamed: [], widened: [], gone: [], unfit: [] });
+
+/** Does this slot take a member of that kind (as it is, by going up, or by going down)? */
+export function accepts(tree: TreeView, t: Takes, kind: string): boolean {
+  if (kind === t.unit) return true;
+  const up = kindChain(tree, kind); // kind is below the unit
+  if (up.includes(t.unit)) return t.fit === 'up' || t.fit === 'both';
+  const down = kindChain(tree, t.unit); // kind is above the unit
+  if (down.includes(kind)) return t.fit === 'down' || t.fit === 'both';
+  return false;
+}
+
+/** Find moved names again (kinds whose names can move); the tree answers by the anchors. */
+function refind(tree: TreeView, members: TargetRef[], left: Left): TargetRef[] {
+  const out: TargetRef[] = [];
+  for (const m of members) {
+    const f = tree.find(m);
+    if (f.k === 'same') out.push(m);
+    else if (f.k === 'renamed') { left.renamed.push({ from: m, to: f.to }); out.push(f.to); }
+    else if (f.k === 'widened') { left.widened.push({ from: m, to: [f.to] }); out.push(f.to); }
+    else if (f.k === 'split') { left.widened.push({ from: m, to: f.to }); for (const x of f.to) out.push(x); }
+    else left.gone.push(m);
+  }
+  return out;
+}
+
+function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick'], tree: TreeView, opt: ResolveOpt): Resolved {
+  const left = emptyLeft();
+  const fence: Fence = set.fence;
+  const base = (state: State, units: Unit[] = []): Resolved => ({
+    units, part: 'whole', left, cur: { index: null, ref: set.cur }, n: { picked: members.length, units: units.length }, state,
+    key: `${state.k}|${units.map((u) => keyOf(u.ref)).join(',')}`,
+  });
+  if (!members.length) return base({ k: 'empty' });
+  if (new Set(members.map((m) => m.root)).size > 1) return base({ k: 'otherRoot' });
+
+  const found = refind(tree, members, left);
+  if (!found.length) return base({ k: 'gone', refs: left.gone });
+
+  // each member → the units it gives (as it is · up to its ancestor, the member a mark · down to the units below)
+  const byKey = new Map<string, Unit>();
+  const order: string[] = [];
+  const add = (ref: TargetRef, from: TargetRef, mark: TargetRef | null) => {
+    const k = keyOf(ref);
+    let u = byKey.get(k);
+    if (!u) { u = { ref, marks: [], from: [] }; byKey.set(k, u); order.push(k); }
+    if (!u.from.some((f) => keyOf(f) === keyOf(from))) u.from.push(from);
+    if (mark && !u.marks.some((x) => keyOf(x) === keyOf(mark))) u.marks.push(mark);
+  };
+  const wholeUnits = new Set<string>(); // units asked whole by some member (a mark from another member does not narrow them)
+  for (const m of found) {
+    if (!accepts(tree, t, m.kind)) { left.unfit.push(m); continue; }
+    if (m.kind === t.unit) {
+      const inside = tree.inFence(m, fence);
+      if (inside === undefined) return base({ k: 'loading' });
+      if (!inside) { left.outside.push(m); continue; }
+      add(m, m, null); wholeUnits.add(keyOf(m));
+      continue;
+    }
+    if (kindChain(tree, m.kind).includes(t.unit)) { // the member is below the unit: up, the member stays a mark
+      const a = ancestorOf(tree, m, t.unit);
+      if (a === undefined) return base({ k: 'loading' });
+      if (!a) { left.unfit.push(m); continue; }
+      const inside = tree.inFence(m, fence);
+      if (inside === undefined) return base({ k: 'loading' });
+      if (!inside) { left.outside.push(m); continue; }
+      const keepMark = !t.mark || t.mark.includes(m.kind);
+      add(a, m, keepMark ? m : null);
+      if (!keepMark) wholeUnits.add(keyOf(a));
+      continue;
+    }
+    const d = descend(tree, m, t.unit, fence); // the member is above the unit: down, inside the fence
+    if (d === undefined) return base({ k: 'loading' });
+    for (const u of d) { add(u, m, null); wholeUnits.add(keyOf(u)); }
+  }
+  if (!byKey.size) return left.unfit.length && !left.outside.length ? base({ k: 'unfit', refs: left.unfit }) : base({ k: 'empty' });
+
+  let units = order.map((k) => byKey.get(k)!);
+  for (const u of units) if (wholeUnits.has(keyOf(u.ref))) u.marks = [];
+  if ((t.order ?? 'picked') === 'tree') {
+    const rank = (u: Unit) => tree.rank(u.ref) ?? Number.MAX_SAFE_INTEGER;
+    units = [...units].sort((a, b) => rank(a) - rank(b));
+  }
+
+  // the current unit: the unit that is the current node, or holds it
+  let curIndex: number | null = null;
+  if (set.cur) {
+    const ck = keyOf(set.cur);
+    curIndex = units.findIndex((u) => keyOf(u.ref) === ck || u.marks.some((x) => keyOf(x) === ck));
+    if (curIndex < 0) {
+      const a = ancestorOf(tree, set.cur, t.unit);
+      curIndex = a ? units.findIndex((u) => keyOf(u.ref) === keyOf(a)) : -1;
+    }
+    if (curIndex < 0) curIndex = null;
+  }
+
+  // the same ancestors (e.g. one group above) — split by it, or refuse
+  let state: State = { k: 'ok' };
+  for (const by of t.same ?? []) {
+    const groups = new Map<string, Unit[]>();
+    for (const u of units) {
+      const a = ancestorOf(tree, u.ref, by);
+      if (a === undefined) return base({ k: 'loading' });
+      const g = a ? keyOf(a) : '';
+      groups.set(g, [...(groups.get(g) ?? []), u]);
+    }
+    if (groups.size > 1) {
+      state = { k: 'mixed', by, groups: [...groups.keys()] };
+      if ((t.mixed ?? 'refuse') === 'refuse') units = [];
+      break;
+    }
+  }
+
+  const total = units.length;
+  if (state.k === 'ok' && t.min != null && total < t.min) state = { k: 'few', min: t.min };
+  // over the upper end: page (the current one only) or refuse — never a silent first n (rule 1, REQ-본-18)
+  if (state.k === 'ok' && t.max != null && total > t.max) {
+    state = { k: 'over', n: total, max: t.max };
+    units = t.over === 'page' ? [units[curIndex ?? 0]] : [];
+  }
+  // the window's binding: all · the current one · one fixed member
+  if (state.k === 'ok' || state.k === 'over') {
+    if (pick === 'cur' && units.length > 1) units = [units[curIndex ?? 0]];
+    else if (typeof pick === 'object') {
+      const f = units.find((u) => keyOf(u.ref) === pick.fixed || u.from.some((x) => keyOf(x) === pick.fixed));
+      units = f ? [f] : [];
+    }
+  }
+
+  const hasMarks = units.some((u) => u.marks.length);
+  const want = opt.part ?? (t.part === 'whole' ? 'whole' : 'marks');
+  const part: 'marks' | 'whole' = hasMarks && want === 'marks' && t.part !== 'whole' ? 'marks' : 'whole';
+  const keyParts = units.map((u) => `${keyOf(u.ref)}[${u.marks.map(keyOf).join('+')}]`).join(',');
+  const withFence = part === 'whole' ? `|f:${JSON.stringify(set.fence)}` : '';
+  const withCur = t.way === 'page' || t.way === 'one' ? `|c:${set.cur ? keyOf(set.cur) : ''}` : '';
+  return {
+    units, part, left, cur: { index: curIndex, ref: set.cur }, n: { picked: members.length, units: total }, state,
+    key: `${state.k}|${part}|${keyParts}${withFence}${withCur}`,
+  };
+}
+
+/** The main slot's answer (with `more` for named slots — shape; a window with one slot is unchanged). */
+export function resolve(set: TargetSet, takes: Takes | Slots, binding: Binding, tree: TreeView, opt: ResolveOpt = {}): Resolved {
+  const slots: Slots = 'main' in takes ? takes : { main: takes };
+  if (!slots.more) return one(set, set.members, slots.main, binding.pick, tree, opt);
+  // members are dealt to the slot whose kind takes them; the main slot first (ARCH_02 6.6 rule 6)
+  const dealt: Record<string, TargetRef[]> = { '': [] };
+  const names = Object.keys(slots.more);
+  for (const n of names) dealt[n] = [];
+  for (const m of set.members) {
+    if (accepts(tree, slots.main, m.kind)) { dealt[''].push(m); continue; }
+    const n = names.find((x) => accepts(tree, slots.more![x], m.kind));
+    dealt[n ?? ''].push(m); // nobody takes it: the main slot reports it as unfit
+  }
+  const main = one(set, dealt[''], slots.main, binding.pick, tree, opt);
+  const more: Record<string, Resolved> = {};
+  for (const n of names) {
+    const b = binding.more?.[n];
+    const bound = b && b.set !== 'follow' ? opt.setOf?.(b.set) : undefined;
+    more[n] = bound ? one(bound, bound.members, slots.more[n], b!.pick, tree, opt) : one(set, dealt[n], slots.more[n], b?.pick ?? 'all', tree, opt);
+  }
+  return { ...main, more, key: [main.key, ...names.map((n) => `${n}=${more[n].key}`)].join('#') };
+}

@@ -12,16 +12,25 @@ describe('the storage face', () => {
   });
   it('keeps the later act: an older write does not overwrite a newer one', () => {
     const s = openStore('app', 1, memoryRaw());
-    expect(s.put('k', 'new', 200, 'w2')).toBe(true);
-    expect(s.put('k', 'old', 100, 'w1')).toBe(false);
+    expect(s.put('k', 'new', 200, 'w2')).toBe('written');
+    expect(s.put('k', 'old', 100, 'w1')).toBe('older');
     expect(s.read('k')).toEqual({ at: 200, by: 'w2', value: 'new' });
-    expect(s.put('k', 'same time', 200, 'w1')).toBe(true); // equal time: the later write wins
+  });
+  it('on the same time the window id later in character order wins — the bus order (review S3-1)', () => {
+    const a = openStore('app', 1, memoryRaw()), b = openStore('app', 1, memoryRaw());
+    // the same two acts arriving in opposite orders reach the same answer
+    a.put('k', 'from w1', 200, 'w1'); a.put('k', 'from w2', 200, 'w2');
+    b.put('k', 'from w2', 200, 'w2'); b.put('k', 'from w1', 200, 'w1');
+    expect(a.read('k')?.value).toBe('from w2');
+    expect(b.read('k')?.value).toBe('from w2');
+    expect(b.put('k', 'from w1', 200, 'w1')).toBe('older');
+    expect(b.put('k', 'again', 200, 'w2')).toBe('written'); // the same act again changes nothing harmful
   });
   it('removes by a tombstone that a lagging window cannot undo', () => {
     const s = openStore('app', 1, memoryRaw());
     s.put('k', 1, 100, 'w1');
-    expect(s.gone('k', 150, 'w2')).toBe(true);
-    expect(s.put('k', 2, 120, 'w1')).toBe(false);
+    expect(s.gone('k', 150, 'w2')).toBe('written');
+    expect(s.put('k', 2, 120, 'w1')).toBe('older');
     expect(s.read('k')).toEqual({ at: 150, by: 'w2', gone: true });
   });
   it("never touches another app's or another shape's keys", () => {
@@ -46,13 +55,13 @@ describe('the storage face', () => {
   it('lives without a browser store (a private window): ok is false, writes stay in memory', () => {
     const s = openStore('app', 1, null);
     expect(s.ok).toBe(false);
-    expect(s.put('k', 1, 1, 'w')).toBe(true);
+    expect(s.put('k', 1, 1, 'w')).toBe('written');
     expect(s.read('k')?.value).toBe(1);
   });
-  it('a full store: the write says false', () => {
+  it('a full store says so — apart from "a later act is kept" (review S3-2)', () => {
     const raw = memoryRaw();
     raw.setItem = () => { throw new Error('QuotaExceededError'); };
-    expect(openStore('app', 1, raw).put('k', 1, 1, 'w')).toBe(false);
+    expect(openStore('app', 1, raw).put('k', 1, 1, 'w')).toBe('full');
   });
 });
 
@@ -70,15 +79,18 @@ describe('copying text', () => {
   });
   it('the old way: a hidden text area and execCommand, the result told', async () => {
     const made: string[] = [];
-    let removed = 0;
+    let removed = 0, focused = 0;
+    const button = { focus: () => { focused++; } };
     const doc = {
       body: { appendChild: (n: { value: string }) => { made.push(n.value); }, removeChild: () => { removed++; } },
+      activeElement: button,
       createElement: () => ({ value: '', style: {}, setAttribute() {}, select() {} }),
       getSelection: () => null,
       execCommand: (c: string) => c === 'copy',
     } as unknown as Document;
     expect(await copyText('b', { secure: false, doc })).toEqual({ ok: true, how: 'old-way' });
     expect([made, removed]).toEqual([['b'], 1]);
+    expect(focused).toBe(1); // the focus goes back where it was (review S3-3)
     const blocked = { ...doc, execCommand: () => false } as unknown as Document;
     expect(await copyText('b', { secure: false, doc: blocked })).toEqual({ ok: false, how: 'old-way', reason: 'blocked' });
   });

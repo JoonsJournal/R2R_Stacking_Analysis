@@ -18,6 +18,8 @@ function env(): Env {
 }
 
 function oldWay(text: string, doc: Document): boolean {
+  // the text area takes the focus to be selected; give it back after, or keys would not reach the window in use
+  const before = doc.activeElement as (HTMLElement | null);
   const ta = doc.createElement('textarea');
   ta.value = text;
   ta.setAttribute('readonly', '');
@@ -36,6 +38,7 @@ function oldWay(text: string, doc: Document): boolean {
   }
   doc.body.removeChild(ta);
   if (kept && sel) { sel.removeAllRanges(); sel.addRange(kept); }
+  if (before && before !== doc.body && typeof before.focus === 'function') before.focus({ preventScroll: true });
   return ok;
 }
 

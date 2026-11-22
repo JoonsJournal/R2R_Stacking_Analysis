@@ -1,0 +1,134 @@
+// resolve on the invented process (core/testkit — 지어낸 보기): the table of states (review START_S3 K2).
+import { describe, expect, it } from 'vitest';
+import { makeTree, ref } from '../testkit/process';
+import { resolve } from './resolve';
+import type { Binding, TargetRef, TargetSet, Takes } from './types';
+
+const set = (members: TargetRef[], more: Partial<TargetSet> = {}): TargetSet => ({
+  id: 's', origin: { how: 'explorer' }, members, cur: null, span: null, fence: {}, kept: false, at: 0, by: 'w', ...more,
+});
+const ALL: Binding = { set: 'follow', pick: 'all' };
+const shelves: Takes = { unit: 'shelf', way: 'concat', fit: 'both', mark: ['box'], part: 'both', max: 3, over: 'refuse', order: 'tree' };
+const boxPage: Takes = { unit: 'box', way: 'page', fit: 'down', max: 2, over: 'page' };
+const tree = makeTree();
+const keys = (r: ReturnType<typeof resolve>) => r.units.map((u) => `${u.ref.id}${u.marks.length ? `[${u.marks.map((m) => m.id).join('+')}]` : ''}`);
+
+describe('resolve — the table of states', () => {
+  it('empty: nothing picked — the frame says it (no field for it)', () => {
+    expect(resolve(set([]), shelves, ALL, tree).state).toEqual({ k: 'empty' });
+  });
+  it('one unit as it is', () => {
+    const r = resolve(set([ref('shelf', 'A')]), shelves, ALL, tree);
+    expect([r.state.k, keys(r), r.part, r.n]).toEqual(['ok', ['A'], 'whole', { picked: 1, units: 1 }]);
+  });
+  it('up: a box becomes its shelf, the box stays a mark; marks are drawn unless the option says whole', () => {
+    const s = set([ref('box', 'A2'), ref('box', 'A3')]);
+    const r = resolve(s, shelves, ALL, tree);
+    expect([keys(r), r.part]).toEqual([['A[A2+A3]'], 'marks']);
+    expect(resolve(s, shelves, ALL, tree, { part: 'whole' }).part).toBe('whole');
+  });
+  it('a shelf asked whole is not narrowed by a mark from another member', () => {
+    expect(keys(resolve(set([ref('box', 'A2'), ref('shelf', 'A')]), shelves, ALL, tree))).toEqual(['A']);
+  });
+  it('down: a store becomes its shelves, in tree order', () => {
+    expect(keys(resolve(set([ref('store', 'st1')]), shelves, ALL, tree))).toEqual(['A', 'B', 'C']);
+  });
+  it('over the upper end: refuse (nothing drawn) or page (the current one) — never a silent first n', () => {
+    const four = set([ref('box', 'A1'), ref('box', 'A2'), ref('box', 'B1')]);
+    const r = resolve(four, boxPage, ALL, tree);
+    expect([r.state, keys(r)]).toEqual([{ k: 'over', n: 3, max: 2 }, ['A1']]);
+    const r2 = resolve({ ...four, cur: ref('box', 'B1') }, boxPage, ALL, tree);
+    expect([keys(r2), r2.cur.index]).toEqual([['B1'], 2]);
+    const refuse = resolve(set([ref('store', 'st1')]), { ...shelves, max: 2 }, ALL, tree);
+    expect([refuse.state, refuse.units]).toEqual([{ k: 'over', n: 3, max: 2 }, []]);
+  });
+  it('too few', () => {
+    expect(resolve(set([ref('shelf', 'A')]), { ...shelves, min: 2 }, ALL, tree).state).toEqual({ k: 'few', min: 2 });
+  });
+  it('mixed: units under different ancestors — split or refuse', () => {
+    const s = set([ref('box', 'A1'), ref('box', 'B1')]);
+    const t: Takes = { unit: 'box', way: 'tiles', fit: 'none', same: ['shelf'] };
+    const split = resolve(s, { ...t, mixed: 'split' }, ALL, tree);
+    expect([split.state, keys(split)]).toEqual([{ k: 'mixed', by: 'shelf', groups: ['st1/shelf:A', 'st1/shelf:B'] }, ['A1', 'B1']]);
+    expect(resolve(s, { ...t, mixed: 'refuse' }, ALL, tree).units).toEqual([]);
+  });
+  it('outside the fence: not drawn, told in left.outside', () => {
+    const s = set([ref('box', 'A1'), ref('box', 'C1')], { fence: { period: ['2026-01-01', '2026-01-31'] } });
+    const r = resolve(s, { unit: 'box', way: 'tiles', fit: 'none' }, ALL, tree);
+    expect([keys(r), r.left.outside.map((x) => x.id)]).toEqual([['A1'], ['C1']]);
+    // drawn whole, the fence is part of the fingerprint; a different period → a different key
+    const other = resolve({ ...s, fence: { period: ['2026-01-01', '2026-02-28'] } }, { unit: 'box', way: 'tiles', fit: 'none' }, ALL, tree);
+    expect(other.key).not.toBe(r.key);
+  });
+  it('down inside the fence: only the boxes of the period', () => {
+    const s = set([ref('shelf', 'A')], { fence: { period: ['2026-01-02', '2026-01-03'] } });
+    expect(keys(resolve(s, { unit: 'box', way: 'concat', fit: 'down' }, ALL, tree))).toEqual(['A2', 'A3']);
+  });
+  it('not known yet: loading (the provider fetches)', () => {
+    const t2 = makeTree(undefined, { loaded: new Set(['A']) });
+    expect(resolve(set([ref('shelf', 'B')]), { unit: 'box', way: 'concat', fit: 'down' }, ALL, t2).state).toEqual({ k: 'loading' });
+  });
+  it('unfit: a kind no slot takes; other root: members from two roots in one slot', () => {
+    expect(resolve(set([ref('order', 'o1')]), shelves, ALL, tree).state).toEqual({ k: 'unfit', refs: [ref('order', 'o1')] });
+    expect(resolve(set([ref('shelf', 'A'), { root: 'st2', kind: 'shelf', id: 'A' }]), shelves, ALL, tree).state).toEqual({ k: 'otherRoot' });
+  });
+  it('the fingerprint holds cur only for page · one (a pooled window does not ask again when cur moves)', () => {
+    const s = set([ref('box', 'A1'), ref('box', 'A2')]);
+    const pool: Takes = { unit: 'box', way: 'pool', fit: 'none' };
+    expect(resolve({ ...s, cur: ref('box', 'A1') }, pool, ALL, tree).key).toBe(resolve({ ...s, cur: ref('box', 'A2') }, pool, ALL, tree).key);
+    const page: Takes = { unit: 'box', way: 'page', fit: 'none' };
+    expect(resolve({ ...s, cur: ref('box', 'A1') }, page, ALL, tree).key).not.toBe(resolve({ ...s, cur: ref('box', 'A2') }, page, ALL, tree).key);
+  });
+  it("a window's binding: the current one, or one fixed member", () => {
+    const s = set([ref('box', 'A1'), ref('box', 'A2')], { cur: ref('box', 'A2') });
+    const t: Takes = { unit: 'box', way: 'tiles', fit: 'none' };
+    expect(keys(resolve(s, t, { set: 'follow', pick: 'cur' }, tree))).toEqual(['A2']);
+    expect(keys(resolve(s, t, { set: 'follow', pick: { fixed: 'st1/box:A1' } }, tree))).toEqual(['A1']);
+  });
+});
+
+describe('names that move — found again by the anchors (the split and the merge)', () => {
+  it('renamed: follows, and says so', () => {
+    const t2 = makeTree(undefined, { moved: { 'shelf:A': { k: 'renamed', to: ref('shelf', 'A9') } } });
+    const r = resolve(set([ref('shelf', 'A')]), { unit: 'shelf', way: 'one', fit: 'none' }, ALL, t2);
+    expect(r.left.renamed).toEqual([{ from: ref('shelf', 'A'), to: ref('shelf', 'A9') }]);
+  });
+  it('split: every shelf the anchors span, told as widened', () => {
+    const t2 = makeTree(undefined, { moved: { 'shelf:A': { k: 'split', to: [ref('shelf', 'A'), ref('shelf', 'B')] } } });
+    const r = resolve(set([ref('shelf', 'A')]), { unit: 'shelf', way: 'concat', fit: 'none' }, ALL, t2);
+    expect([keys(r), r.left.widened.length]).toEqual([['A', 'B'], 1]);
+  });
+  it('merged: the wider shelf, told as widened', () => {
+    const t2 = makeTree(undefined, { moved: { 'shelf:B': { k: 'widened', to: ref('shelf', 'A') } } });
+    const r = resolve(set([ref('shelf', 'B')]), { unit: 'shelf', way: 'one', fit: 'none' }, ALL, t2);
+    expect([keys(r), r.left.widened[0].to]).toEqual([['A'], [ref('shelf', 'A')]]);
+  });
+  it('gone: said, never dropped silently', () => {
+    const t2 = makeTree(undefined, { moved: { 'shelf:A': { k: 'gone' }, 'shelf:B': { k: 'gone' } } });
+    expect(resolve(set([ref('shelf', 'A'), ref('shelf', 'B')]), shelves, ALL, t2).state).toEqual({ k: 'gone', refs: [ref('shelf', 'A'), ref('shelf', 'B')] });
+    const t3 = makeTree(undefined, { moved: { 'shelf:A': { k: 'gone' } } });
+    const r = resolve(set([ref('shelf', 'A'), ref('shelf', 'B')]), shelves, ALL, t3);
+    expect([r.state.k, keys(r), r.left.gone]).toEqual(['ok', ['B'], [ref('shelf', 'A')]]);
+  });
+});
+
+describe('slots (shape — U-99 D-2): a window that takes targets in different roles', () => {
+  const book: Takes = { unit: 'order', way: 'one', fit: 'none' };
+  it('members are dealt to the slot whose kind takes them; the two trees may differ across slots', () => {
+    const s = set([ref('shelf', 'A'), ref('order', 'o1')]);
+    const r = resolve(s, { main: { unit: 'shelf', way: 'one', fit: 'none' }, more: { against: book } }, ALL, tree);
+    expect([r.state.k, keys(r), keys(r.more!.against)]).toEqual(['ok', ['A'], ['o1']]);
+  });
+  it('a slot bound to another set reads that set (e.g. a kept reference)', () => {
+    const kept = set([ref('order', 'o2')], { id: 'ref', kept: true });
+    const r = resolve(set([ref('shelf', 'A')]), { main: { unit: 'shelf', way: 'one', fit: 'none' }, more: { against: book } },
+      { set: 'follow', pick: 'all', more: { against: { set: 'ref', pick: 'all' } } }, tree, { setOf: (id) => (id === 'ref' ? kept : undefined) });
+    expect(keys(r.more!.against)).toEqual(['o2']);
+  });
+  it('one slot: declaring more or not changes nothing (L-4b)', () => {
+    const s = set([ref('box', 'A2')], { cur: ref('box', 'A2') });
+    const plain = resolve(s, shelves, ALL, tree);
+    const asSlots = resolve(s, { main: shelves }, ALL, tree);
+    expect(asSlots).toEqual(plain);
+  });
+});
