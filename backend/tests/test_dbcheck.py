@@ -55,7 +55,7 @@ def test_seed_db_passes_every_step_and_never_prints_the_password(tmp_path, monke
         assert f"[{n}]" in out and "OK" in out.split(f"[{n}]")[1].split("\n")[0]
     assert "카메라 OFF 패턴" in out and "마지막 행 기준" in out  # the seed's last hour is in the past
     assert "카메라 6대" in out and "AB_STACK_X/Y = 0 / 1467 → Y 적층" in out and _password() not in out
-    assert "마진율 재현(표준 공식, Y 방향)" in out  # (backend/barshape/dbcheck.py — the engine stays byte-for-byte, V-28) and "GRADE 일치율 100.0%" in out
+    assert "마진율 재현(표준 공식, Y 방향)" in out and "GRADE 일치율 100.0%" in out  # (backend/barshape/dbcheck.py — its words changed in v0.7 0-가, its calculation did not)
     # 2: the server version by name, the encryption policy; 3: every index, the three the loader leans on
     assert ("SQL Server 2019 (15." in out or "SQL Server 2022 (16." in out) and "(encrypt: prefer)" in out
     assert "인덱스 5개:" in out and out.count("필요 인덱스") == 3 and "필요 인덱스 설비·롤 seek (설비 선택·롤 완결): 있음" in out
