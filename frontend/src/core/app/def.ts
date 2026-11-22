@@ -39,6 +39,8 @@ export type AppDef = {
   sorts?: { id: string; term: string; chip?: string }[];
   /** The explorer's foot: what the set holds, in the process's words (UI_07 E-78). */
   summary?(members: TargetRef[]): { left: string; right?: string };
+  /** A window head's target: the name of what it draws, in the process's words (review S4-12 — not the root's name). */
+  targetName?(units: TargetRef[]): string;
   /** No root at all (nothing received yet): the words and the ways (UI_07 E-18). */
   emptyRoots?: { term: string; actions: { term: string; run: () => void }[] };
 };

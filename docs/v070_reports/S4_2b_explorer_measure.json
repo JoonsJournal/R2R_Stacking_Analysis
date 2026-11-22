@@ -1,15 +1,16 @@
 {
- "firstRowsMs": 182,
+ "firstRowsMs": 165,
  "openClicks": 506,
  "openMedianMs": 29.5,
- "openP95Ms": 31.3,
- "openMaxMs": 32.1,
+ "openP95Ms": 31.4,
+ "openMaxMs": 32.3,
  "rowsAllOpen": 1394,
- "scrollFrames": 359,
- "scrollFrameP95Ms": 16.7,
+ "scrollFrames": 361,
+ "scrollFrameP95Ms": 16.8,
  "scrollFrameMaxMs": 16.8,
  "domRowsWhileOpen": 35,
- "pickOneMs": 20.4,
+ "pickOneMs": 18.2,
  "pickAllRollsMs": 13,
- "openRollBarsMs": 115
+ "openRollBarsMs": 76,
+ "rowsShown": 29
 }

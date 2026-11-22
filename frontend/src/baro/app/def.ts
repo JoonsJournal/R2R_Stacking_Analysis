@@ -8,6 +8,15 @@ import { readDatasets } from '../server';
 import '../terms';
 import { BaroTree } from '../tree';
 
+/** Where the chosen things are: "EQ001 · CM03" (one equipment and model) · "EQ001" · else "설비 n". */
+function where(m: TargetRef[]): string {
+  const eqs = new Set(m.map((r) => r.id.split('|')[0]));
+  const models = new Set(m.map((r) => r.id.split('|').slice(0, 2).join(' · ')));
+  if (eqs.size === 1 && models.size === 1 && m[0].kind !== 'eq') return [...models][0];
+  if (eqs.size === 1) return [...eqs][0];
+  return t('baro.sum.eqs', { n: eqs.size });
+}
+
 export function baroApp(): AppDef {
   const tree = new BaroTree();
   return {
@@ -23,10 +32,9 @@ export function baroApp(): AppDef {
     explorerLabel: 'baro.explorer.label',
     filters: FILTERS,
     sorts: SORTS,
+    targetName: (units: TargetRef[]) => where(units), // S4-12: "EQ001 · CM03" — the same words as the foot's right
     summary: (m: TargetRef[]) => { // UI_07 E-78: "선택 bar n" / "롤 n · bar N" · right: "설비 · 모델" or "설비 n"
-      const eqs = new Set(m.map((r) => r.id.split('|')[0]));
-      const models = new Set(m.map((r) => r.id.split('|').slice(0, 2).join(' · ')));
-      const right = (eqs.size === 1 && models.size === 1 && m[0].kind !== 'eq' ? [...models][0] : t('baro.sum.eqs', { n: eqs.size }));
+      const right = where(m);
       if (m.every((r) => r.kind === 'bar')) return { left: t('baro.sum.bars', { n: m.length }), right };
       if (m.every((r) => r.kind === 'roll')) return { left: t('baro.sum.rolls', { n: m.length, bars: m.reduce((n, r) => n + (tree.describe(r).count ?? 0), 0) }), right };
       return { left: t('core.explorer.picked', { n: m.length }), right };

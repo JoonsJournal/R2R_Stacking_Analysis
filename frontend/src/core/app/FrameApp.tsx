@@ -232,6 +232,13 @@ export function FrameApp({ def }: { def: AppDef }) {
   const explorerHead = roots === null ? <span className="t-label">{t('core.roots.loading')}</span>
     : 'err' in roots ? <span className="t-label">{t('core.roots.failed', { why: roots.err })}</span> : null;
   const resolvedOf = (takes: Parameters<typeof resolve>[1], binding: Parameters<typeof resolve>[2]): Resolved | null => (set ? resolve(set, takes, binding, tree) : null);
+  /** The head's target: what the window draws, named by the app (S4-12); the root only when windows may see different
+   *  roots (later — stage 9). */
+  const targetOf = (r: Resolved | null): string => {
+    const units = r?.units.map((u) => u.ref) ?? [];
+    if (!units.length) return '';
+    return def.targetName?.(units) ?? t('core.explorer.picked', { n: units.length });
+  };
   const stateOf = (r: Resolved | null): WinState => {
     if (!r) return { k: 'ok' };
     const s = r.state;
@@ -268,7 +275,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           <Chips chips={chips} />
         </>}
         foot={<ExplorerFoot left={summary.left} right={summary.right} clear={set?.members.length ? unpick : undefined} />}
-        extra={<WidthGrip width={ex.width ?? 260} min={200} max={480} set={(w) => putEx({ width: w })} />}>
+        extra={<WidthGrip width={ex.width ?? (window.innerWidth < 1400 ? 220 : 260)} min={220} max={420} set={(w) => putEx({ width: w })} />}>
         {source && <TreePane source={source} open={openNodes} setOpen={setOpen} members={set?.members ?? []} cur={set?.cur ?? null} pick={pick} pickAll={pickAll}
           onEscape={escapeStep} onEnter={() => open(def.kinds.list[0].id)} onDouble={() => setDetail(true)} label={def.explorerLabel ? t(def.explorerLabel) : undefined}
           none={filter || filtered ? { text: t('core.explorer.none'), action: { text: t('core.explorer.unfilter'), run: unfilter } } : undefined} />}
@@ -299,7 +306,7 @@ export function FrameApp({ def }: { def: AppDef }) {
               ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
               : stateOf(r);
             return (
-              <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={focused === id} summary={rootName} count={r?.n.units ?? 0}
+              <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={focused === id} summary={targetOf(r)} count={r?.n.units ?? 0}
                 onFocus={() => { if (focused !== id) sync.focus(id); }} onClose={() => act(closeWindow(view(ws.model), { host, win: id }))} moreOff={t('core.win.moreLater')}
                 tools={[]} state={state}>
                 {r && <kind.Body resolved={r} opt={win.opt} setOpt={(key, v) => act([{ key: K.winOpt(id), value: { ...win.opt, [key]: v } }])} win={id} />}

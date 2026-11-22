@@ -117,6 +117,12 @@ const GRADE = { A: 1, B: 2, C: 3, D: 4, E: 5 };
     const r0 = api.tree.equipments[0].products.slice().sort((x, y) => x.product.localeCompare(y.product, 'ko', { numeric: true }))[0].rolls.slice().sort((x, y) => x.roll.localeCompare(y.roll, 'ko', { numeric: true }))[0];
     await row(a, 4, 0).click(); await a.waitForTimeout(200);
     check('E-78: the foot says what is chosen ("롤 1 · bar N" — N from the server)', (await foot(a)) === `롤 1 · bar ${r0.n_bars}`, await foot(a));
+    // S4-12: the window head names what it draws — the same words as the foot's right ("EQ · model"), not the data set
+    await a.click('.core-rbtn[data-cmd^="open."]'); await a.waitForTimeout(300);
+    const head = await a.locator('.core-win-target').first().textContent();
+    const right = await a.locator('[data-testid=explorer-foot] .t-label').first().textContent();
+    check('S4-12: the window head\'s target is the set\'s name (EQ · model), not the data set\'s', head === right && /^EQ\d+ · /.test(head), { head, right });
+    await a.click('.core-win [data-cmd="win.close"]');
     await a.click('[data-cmd="explorer.unpick"]'); await a.waitForTimeout(200);
     check('E-79: [✕ 선택 해제] empties it', (await foot(a)) === '선택한 것이 없습니다' && (await a.locator('[role=treeitem].picked').count()) === 0, await foot(a));
 
@@ -132,12 +138,23 @@ const GRADE = { A: 1, B: 2, C: 3, D: 4, E: 5 };
     const w0 = (await a.locator('.core-explorer').boundingBox()).width;
     await a.mouse.move(grip.x + 3, grip.y + 200); await a.mouse.down(); await a.mouse.move(grip.x + 83, grip.y + 200, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(200);
     const w1 = (await a.locator('.core-explorer').boundingBox()).width;
-    check('E-80: dragging the grip widens the explorer', w1 > w0 + 60, { w0, w1 });
+    check('E-80: dragging the grip widens the explorer (from 260 at 1920 — Q7)', Math.abs(w0 - 260) < 2 && w1 > w0 + 60, { w0, w1 });
+    // S4-11 · Q7: dragged 220 ~ 420 — far right stops at 420, far left at 220
+    const g2 = await a.locator('[data-testid=explorer-grip]').boundingBox();
+    await a.mouse.move(g2.x + 3, g2.y + 200); await a.mouse.down(); await a.mouse.move(g2.x + 600, g2.y + 200, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(150);
+    const wMax = (await a.locator('.core-explorer').boundingBox()).width;
+    const g3 = await a.locator('[data-testid=explorer-grip]').boundingBox();
+    await a.mouse.move(g3.x + 3, g3.y + 200); await a.mouse.down(); await a.mouse.move(g3.x - 600, g3.y + 200, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(150);
+    const wMin = (await a.locator('.core-explorer').boundingBox()).width;
+    check('S4-11 · Q7: the width runs 220 ~ 420', Math.abs(wMax - 420) < 2 && Math.abs(wMin - 220) < 2, { wMax, wMin });
+    const g4 = await a.locator('[data-testid=explorer-grip]').boundingBox();
+    await a.mouse.move(g4.x + 3, g4.y + 200); await a.mouse.down(); await a.mouse.move(g4.x + 103, g4.y + 200, { steps: 5 }); await a.mouse.up(); await a.waitForTimeout(150);
+    const w1b = (await a.locator('.core-explorer').boundingBox()).width;
     await btn(a, 'filter').click(); await a.click('[data-filter="bars:20"]'); await btn(a, 'filter').click();
     await a.fill('[data-testid=explorer-filter]', 'EQ0'); await a.waitForTimeout(300);
     await a.reload({ waitUntil: 'networkidle' }); await a.waitForTimeout(1200);
     const w2 = (await a.locator('.core-explorer').boundingBox()).width;
-    check('E-23: the width is kept', Math.abs(w2 - w1) < 2, { w1, w2 });
+    check('E-23: the width is kept', Math.abs(w2 - w1b) < 2, { w1b, w2 });
     check('E-22: the filter is kept, the name text is not', (await chips(a)).some((c) => c.includes('20개 이상')) && (await a.inputValue('[data-testid=explorer-filter]')) === '', await chips(a));
     await a.locator('[data-testid=explorer-chips] .core-chip-x').first().click(); await a.waitForTimeout(200);
 
@@ -260,8 +277,10 @@ const GRADE = { A: 1, B: 2, C: 3, D: 4, E: 5 };
     await s.waitForSelector('[role=treeitem][aria-level="5"]', { timeout: 20000 });
     measured.openRollBarsMs = Date.now() - tB;
     await ctx3.close();
-    check('REQ-탐색기-7 (가늠): opening ≤ 100 ms at p95 · scrolling frames ≤ 50 ms at p95 · Ctrl + A ≤ 1 s',
-      measured.openP95Ms <= 100 && measured.scrollFrameP95Ms <= 50 && measured.pickAllRollsMs <= 1000, measured);
+    // the values received (REVIEW_S4_6): open p95 ≤ 100 ms · scroll frame p95 ≤ 33 ms · Ctrl + A ≤ 200 ms · DOM rows ≤ shown + 16
+    measured.rowsShown = Math.ceil(box.height / 28);
+    check('REQ-탐색기-7 (받은 값): opening p95 ≤ 100 ms · scrolling frame p95 ≤ 33 ms · Ctrl + A ≤ 200 ms · DOM rows ≤ shown + 16',
+      measured.openP95Ms <= 100 && measured.scrollFrameP95Ms <= 33 && measured.pickAllRollsMs <= 200 && measured.domRowsWhileOpen <= measured.rowsShown + 16, measured);
 
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }

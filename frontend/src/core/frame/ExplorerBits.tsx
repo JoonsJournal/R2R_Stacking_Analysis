@@ -73,7 +73,7 @@ export function ExplorerFoot({ left, right, clear }: { left: string; right?: str
   );
 }
 
-/** The right edge's grip: drag to change the width (UI_07 E-80 — `min` ~ `max`, kept by the frame). */
+/** The right edge's grip: drag to change the width (UI_07 E-80 — `min` ~ `max` (Q7: 220 ~ 420), kept by the frame). */
 export function WidthGrip({ width, min, max, set }: { width: number; min: number; max: number; set: (w: number) => void }) {
   const start = useRef<{ x: number; w: number } | null>(null);
   return (
