@@ -35,7 +35,7 @@ export function view(m: Model): Workspace {
     switch (p[0]) {
       case 'app': w.app[p[1]] = v; break;
       case 'root': w.root = v as string; break;
-      case 'roots': slot(w.roots, p[1], () => ({}))[p[2]] = v; break;
+      case 'roots': slot<Record<string, unknown>>(w.roots, p[1], () => ({}))[p[2]] = v; break;
       case 'set': w.sets[p[1]] = v as TargetSet; break;
       case 'back': w.back[p[1]] = v as TargetSet[]; break;
       case 'group': {
@@ -46,13 +46,13 @@ export function view(m: Model): Workspace {
         break;
       }
       case 'win': {
-        const x = slot(winParts, p[1], () => ({}));
+        const x = slot<Partial<Win>>(winParts, p[1], () => ({}));
         if (p.length === 2) Object.assign(x, v as WinHead);
         else if (p[2] === 'opt') x.opt = v as Record<string, unknown>;
         else if (p[2] === 'view') x.view = v as Win['view'];
         break;
       }
-      case 'kind': slot(w.kinds, p[1], () => ({}))[p[3]] = v; break;
+      case 'kind': slot<Record<string, unknown>>(w.kinds, p[1], () => ({}))[p[3]] = v; break;
       case 'host': {
         const h = slot(w.hosts, p[1], () => ({ frame: false, boards: [], at: null, side: null }));
         if (p.length === 2) h.frame = !!(v as { frame?: boolean })?.frame;
