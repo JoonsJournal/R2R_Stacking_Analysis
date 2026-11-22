@@ -35,13 +35,10 @@ export function Ribbon({ tabs, folded = false }: { tabs: Tab[]; folded?: boolean
           {tab.groups.map((g) => (
             <section key={g.term} className="core-group">
               <div className="core-group-buttons">
-                {g.buttons.map((b) => (
-                  <button key={b.id} type="button" className={`core-rbtn${b.big ? ' big' : ''}${b.on ? ' on' : ''}`} disabled={!!b.off}
-                    title={b.off ? `${t(b.term)} — ${t(b.off)}` : t(b.term)} onClick={b.run} data-cmd={b.id}>
-                    <Icon name={b.icon} size={b.big ? 24 : 20} />
-                    <span className={b.off ? 't-body t-off' : 't-body'}>{t(b.term)}</span>
-                  </button>
-                ))}
+                {g.buttons.filter((b) => b.big).map((b) => <RibbonButton key={b.id} b={b} />)}
+                {g.buttons.some((b) => !b.big) && (
+                  <div className="core-small-stack">{g.buttons.filter((b) => !b.big).map((b) => <RibbonButton key={b.id} b={b} />)}</div>
+                )}
               </div>
               <div className="t-tick core-group-name">{t(g.term)}</div>
             </section>
@@ -49,6 +46,16 @@ export function Ribbon({ tabs, folded = false }: { tabs: Tab[]; folded?: boolean
         </div>
       )}
     </nav>
+  );
+}
+
+function RibbonButton({ b }: { b: Button }) {
+  return (
+    <button type="button" className={`core-rbtn${b.big ? ' big' : ' small'}${b.on ? ' on' : ''}`} disabled={!!b.off}
+      title={b.off ? `${t(b.term)} — ${t(b.off)}` : t(b.term)} onClick={b.run} data-cmd={b.id}>
+      <Icon name={b.icon} size={b.big ? 24 : 16} />
+      <span className={b.off ? 't-body t-off' : 't-body'}>{t(b.term)}</span>
+    </button>
   );
 }
 
@@ -85,13 +92,13 @@ export function Explorer({ rows, onRow, onToggle, head }: {
 
 // ── work board ──────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Layout = 'one' | 'two' | 'four';
-export function Board({ layout, children }: { layout: Layout; children: ReactNode[] }) {
+export function Board({ layout, children, over }: { layout: Layout; children: ReactNode[]; over?: ReactNode }) {
   const n = layout === 'one' ? 1 : layout === 'two' ? 2 : 4;
-  return <main className={`core-board core-board-${layout}`}>{children.slice(0, n)}</main>;
+  return <main className={`core-board core-board-${layout}`}>{children.slice(0, n)}{over}</main>;
 }
 
 // ── window box ──────────────────────────────────────────────────────────────────────────────────────────────────────
-export type WinState = { k: 'ok' } | { k: 'say'; term: string; slots?: Record<string, string | number>; tone?: 'info' | 'warn' };
+export type WinState = { k: 'ok' } | { k: 'say'; term: string; slots?: Record<string, string | number>; tone?: 'info' | 'warn'; action?: { term: string; run: () => void } };
 
 export function WindowBox(p: {
   icon: string; name: string; active: boolean; summary: string; count: number; sync?: string; line?: string;
@@ -107,6 +114,8 @@ export function WindowBox(p: {
         {p.sync && <span className="t-mark core-chip" title={t('core.sync.group', { tag: p.sync })}>{p.sync}</span>}
         <span className="core-grow" />
         {p.line && <span className="t-body core-ellipsis core-win-line">{p.line}</span>}
+        <button type="button" className="core-tbtn" title={t('core.cmd.more')} aria-label={t('core.cmd.more')} data-cmd="win.more"><Icon name="more" size={16} /></button>
+        <button type="button" className="core-tbtn" title={t('core.cmd.close')} aria-label={t('core.cmd.close')} data-cmd="win.close"><Icon name="x" size={16} /></button>
       </div>
       <div className="core-win-tools">
         {p.tools.slice(0, 8).map((b) => (
@@ -118,16 +127,23 @@ export function WindowBox(p: {
         {p.stale && <span className="t-mark core-stale">{t('core.win.stale')} <button type="button" className="core-link t-mark">{t('core.win.recalc')}</button></span>}
       </div>
       <div className="core-win-body">
-        {p.state.k === 'ok' ? p.children : <div className={`core-say t-body${p.state.tone === 'warn' ? ' warn' : ''}`}>{t(p.state.term, p.state.slots)}</div>}
-        {p.changing && <div className="core-veil"><span className="t-mark core-chip">{t('core.win.changing')}</span></div>}
+        {p.state.k === 'ok' ? p.children : (
+          <div className={`core-say t-body${p.state.tone === 'warn' ? ' warn' : ''}`}>
+            <span className="core-say-line1"><Icon name={p.state.tone === 'warn' ? 's-warn' : 's-wait'} size={20} />{t(p.state.term, p.state.slots)}</span>
+            {p.state.action && <button type="button" className="core-btn t-body" onClick={p.state.action.run}>{t(p.state.action.term)}</button>}
+          </div>
+        )}
+        {/* S3-27: the old picture is hidden, never left looking like the new target's (ARCH_요약 #18) */}
+        {p.changing && <div className="core-veil"><span className="t-body">{t('core.win.changing')}</span></div>}
       </div>
     </section>
   );
 }
 
 // ── detail pane ─────────────────────────────────────────────────────────────────────────────────────────────────────
-export function DetailPane({ line, rows, tab = 'picked' }: { line: string; rows: [string, string][]; tab?: 'target' | 'picked' | 'result' }) {
+export function DetailPane({ line, rows, tab = 'picked', open = true }: { line: string; rows: [string, string][]; tab?: 'target' | 'picked' | 'result'; open?: boolean }) {
   const tabs = ['target', 'picked', 'result'] as const;
+  if (!open) return null;
   return (
     <aside className="core-detail">
       <div className="core-detail-tabs" role="tablist">
@@ -142,10 +158,20 @@ export function DetailPane({ line, rows, tab = 'picked' }: { line: string; rows:
 }
 
 // ── status line ─────────────────────────────────────────────────────────────────────────────────────────────────────
-export function StatusLine({ items, say }: { items: string[]; say?: { text: string; undo?: () => void } }) {
+/** One line at the top centre of the work board (UI_04 Q5): what just changed, with [되돌리기]. */
+export function SayLine({ say }: { say?: { text: string; undo?: () => void } }) {
+  if (!say) return null;
+  return (
+    <div className="core-say-float" role="status">
+      <span className="t-body">{say.text}</span>
+      {say.undo && <button type="button" className="core-link t-body" onClick={say.undo}>{t('core.say.undo')}</button>}
+    </div>
+  );
+}
+
+export function StatusLine({ items }: { items: string[] }) {
   return (
     <footer className="core-status" data-area="status">
-      {say && <span className="t-mark core-say-line">{say.text}{say.undo && <button type="button" className="core-link t-mark" onClick={say.undo}>{t('core.say.undo')}</button>}</span>}
       <span className="core-grow" />
       {items.map((x) => <span key={x} className="t-tick">{x}</span>)}
     </footer>

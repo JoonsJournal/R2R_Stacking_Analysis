@@ -1,7 +1,7 @@
 // The mock-up of the frame (3-4) on the invented process (core/testkit — 지어낸 보기). Query: theme=dark|light ·
 // layout=four|two|one · scene=normal|over|changing|stale|replaced|empty · measure=1 (canvases log their text).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Board, DetailPane, Explorer, Icon, Ribbon, StatusLine, TitleLine, WindowBox, type Button, type Layout, type Row, type Tab, type WinState } from '../core/frame';
+import { Board, DetailPane, Explorer, Icon, Ribbon, SayLine, StatusLine, TitleLine, WindowBox, type Button, type Layout, type Row, type Tab, type WinState } from '../core/frame';
 import { color, apply, theme as currentTheme } from '../core/style/theme';
 import { act, keyOf, pickAt, resolve, type Ctx, type Resolved, type TargetRef, type TargetsModel, type Takes } from '../core/targets';
 import { registerTerms, t } from '../core/terms';
@@ -65,7 +65,7 @@ function Chart({ kind, units, cur }: { kind: string; units: TargetRef[]; cur: Ta
       g.font = `400 ${px}px Pretendard, 'Malgun Gothic', sans-serif`; g.fillStyle = color(name); g.fillText(s, x, y); log.push({ text: s, size: px, name });
     };
     g.fillStyle = color('chart-paper'); g.fillRect(0, 0, size.w, size.h);
-    const L = 44, B = 24, T = 8, R = 8, W = size.w - L - R, H = size.h - T - B;
+    const L = 44, B = 26, T = 8, R = 8, W = size.w - L - R, H = size.h - T - B;
     for (let i = 0; i <= 4; i++) {
       const y = T + (H * i) / 4;
       g.strokeStyle = color(i === 4 ? 'chart-rule-strong' : 'chart-rule-faint'); g.lineWidth = 1;
@@ -79,7 +79,7 @@ function Chart({ kind, units, cur }: { kind: string; units: TargetRef[]; cur: Ta
         const v = series(i + 1, 1)[0];
         const x = L + (W * i) / n + 6, w = W / n - 12, h = ((v + 4) / 12) * H;
         g.fillStyle = color(cur && keyOf(cur) === keyOf(u) ? 'chart-select' : 'chart-mark-plain'); g.fillRect(x, T + H - h, w, h);
-        text(u.id, x, T + H + 16, 'chart-label');
+        text(u.id, x, T + H + 18, 'chart-label', 14);
       });
       keep();
       return;
@@ -94,7 +94,7 @@ function Chart({ kind, units, cur }: { kind: string; units: TargetRef[]; cur: Ta
         if (kind === 'scatter') { g.moveTo(x + 1.5, y); g.arc(x, y, 1.5, 0, Math.PI * 2); } else if (k) g.lineTo(x, y); else g.moveTo(x, y);
       });
       g.stroke();
-      if (kind === 'line') text(u.id, L + (W * i) / n + 4, T + H + 16, 'chart-label');
+      if (kind === 'line') text(u.id, L + (W * i) / n + 4, T + H + 18, 'chart-label', 14);
     });
     keep();
   }, [kind, units, cur, size]);
@@ -115,7 +115,7 @@ function Table({ units }: { units: TargetRef[] }) {
 function stateOf(r: Resolved): WinState {
   const s = r.state;
   if (s.k === 'ok') return { k: 'ok' };
-  if (s.k === 'over') return r.units.length ? { k: 'ok' } : { k: 'say', term: 'core.state.over', slots: { n: s.n, max: s.max }, tone: 'warn' };
+  if (s.k === 'over') return r.units.length ? { k: 'ok' } : { k: 'say', term: 'core.state.over', slots: { n: s.n, max: s.max }, tone: 'warn', action: { term: 'core.cmd.page', run: () => {} } };
   if (s.k === 'few') return { k: 'say', term: 'core.state.few', slots: { min: s.min } };
   if (s.k === 'unfit') return { k: 'say', term: 'core.state.unfit', slots: { n: s.refs.length } };
   return { k: 'say', term: `core.state.${s.k}` };
@@ -133,6 +133,12 @@ export function MockApp({ q }: { q: URLSearchParams }) {
   const [active, setActive] = useState(0);
   const [say, setSay] = useState<{ text: string } | undefined>(scene === 'replaced' ? { text: t('core.say.replaced', { n: 2 }) } : undefined);
   const [th, setTh] = useState(currentTheme());
+  const [detail, setDetail] = useState(q.get('detail') !== '0');
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); setDetail((v) => !v); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
   const set = model.sets[model.groups.g.target];
 
   const rows = useMemo(() => {
@@ -182,10 +188,13 @@ export function MockApp({ q }: { q: URLSearchParams }) {
 
   return (
     <div className="core-root core-frame">
-      <TitleLine app={t('test.app')} right={
+      <TitleLine app={t('test.app')} right={<>
+        <button type="button" title={`${t('core.cmd.detailToggle')} (Ctrl + .)`} onClick={() => setDetail((v) => !v)} data-cmd="detail.toggle">
+          <Icon name="sbr" size={16} /><span className="t-body">{t('core.detail')}</span>
+        </button>
         <button type="button" onClick={() => { const n = th === 'dark' ? 'light' : 'dark'; apply(n); setTh(n); }}>
           <Icon name={th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
-        </button>} />
+        </button></>} />
       <Ribbon tabs={tabs} />
       <Explorer rows={rows} onToggle={(k) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; })}
         onRow={(k, mods) => {
@@ -194,14 +203,14 @@ export function MockApp({ q }: { q: URLSearchParams }) {
           setSay(r.said?.k === 'replaced' ? { text: t('core.say.replaced', { n: r.said.n }) } : undefined);
           void byKey;
         }} />
-      <Board layout={layout}>
+      <Board layout={layout} over={<SayLine say={say ? { ...say, undo: () => { setModel(act(model, 'g', { op: 'back' }, ctx()).model); setSay(undefined); } } : undefined} />}>
         {kinds.map((k, i) => {
           const r = res[i];
           const units = r.units.map((u) => u.ref);
           return (
             <WindowBox key={k.id} icon={k.icon} name={t(k.term)} active={i === active} onFocus={() => setActive(i)}
               summary={set.members.map((m) => m.id).join(' · ')} count={r.n.units} sync={i < 2 ? 'A' : undefined}
-              line={i === 0 ? '평균 3.21 · 고른 상자 A2' : undefined} tools={tools} state={stateOf(r)}
+              line={i === 0 ? '평균 3.21 · 선택 A2' : undefined} tools={tools} state={stateOf(r)}
               changing={scene === 'changing' && i === 1} stale={scene === 'stale' && i === 2}
               left={r.left.outside.length ? t('core.left.outside', { n: r.left.outside.length }) : undefined}>
               {k.id === 'table' ? <Table units={units} /> : <Chart kind={k.id} units={units} cur={set.cur} />}
@@ -209,10 +218,9 @@ export function MockApp({ q }: { q: URLSearchParams }) {
           );
         })}
       </Board>
-      <DetailPane line={set.cur ? `상자 ${set.cur.id} — 평균 3.21` : t('core.state.empty')}
+      <DetailPane open={detail} line={set.cur ? `상자 ${set.cur.id} — 평균 3.21` : t('core.state.empty')}
         rows={[['선반', set.members.map((m) => m.id).join(' · ') || '—'], ['상자 수', String(res[0]?.n.units ?? 0)], ['들어온 날', '2026-01-02'], ['물건', '2'], ['값의 폭', '−0.8 ~ 4.6']]} />
-      <StatusLine say={say ? { ...say, undo: () => { setModel(act(model, 'g', { op: 'back' }, ctx()).model); setSay(undefined); } } : undefined}
-        items={[t('core.status.ready'), t('core.status.jobs', { n: 0 }), th === 'dark' ? t('core.theme.dark') : t('core.theme.light')]} />
+      <StatusLine items={[t('core.status.ready'), t('core.status.jobs', { n: 0 }), th === 'dark' ? t('core.theme.dark') : t('core.theme.light')]} />
     </div>
   );
 }
