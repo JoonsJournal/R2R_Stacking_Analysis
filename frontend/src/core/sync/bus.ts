@@ -33,6 +33,8 @@ export type SyncOn = {
   ask?(body: unknown, from: string): unknown;
   /** A newer build of the same storage shape is open: this window stops writing storage (read only). */
   readOnly?(by: Peer): void;
+  /** This page shared its id with an earlier-born page (a duplicated tab): it now acts as `id` (review S4-6). */
+  renamed?(id: string): void;
 };
 
 export type SyncOpt = {
@@ -43,6 +45,8 @@ export type SyncOpt = {
   channel: Channel;
   now?: () => number;
   after?: (ms: number, fn: () => void) => () => void;
+  /** A new window id (time + Math.random) — for a page that finds its id taken. */
+  newId?: () => string;
   on?: SyncOn;
 };
 
@@ -67,6 +71,8 @@ export type Sync = {
   close(): void;
   readonly peers: ReadonlyMap<string, Peer>;
   readonly focused: string | null;
+  /** This window's id now. */
+  readonly me: string;
 };
 
 export function openSync(o: SyncOpt): Sync {
@@ -85,7 +91,8 @@ export function openSync(o: SyncOpt): Sync {
   const heldModel = new Set<string>();
   const heldSignal = new Map<string, { t: 'ptr' | 'live'; key: string; body: unknown; from: string }>();
 
-  const post = (m: Omit<Msg, 'v' | 'from' | 'seq'>) => o.channel.post({ v: V, from: o.me, seq: ++seq, ...m });
+  let me = o.me;
+  const post = (m: Omit<Msg, 'v' | 'from' | 'seq'>) => o.channel.post({ v: V, from: me, seq: ++seq, ...m });
   const sendModel = (key: string, e: { at: number; by: string; value?: unknown; gone?: true }, to?: string) => {
     const body: ModelBody = e.gone ? { by: e.by, gone: true } : { by: e.by, value: e.value };
     post({ t: busKind(key), key, at: e.at, body, ...(to ? { to } : {}) });
@@ -115,8 +122,22 @@ export function openSync(o: SyncOpt): Sync {
   };
 
   const take = (m: Msg) => {
-    if (!m || m.v !== V || m.from === o.me) return; // an unknown envelope · my own coming back
-    if (m.to && m.to !== o.me) return;
+    if (!m || m.v !== V) return; // an unknown envelope
+    if (m.from === me) {
+      // my own coming back — unless another page carries my id (a duplicated tab copies sessionStorage): the later-born
+      // page takes a new id and says here + hello again; the earlier one keeps it (review S4-6)
+      const h = m.t === 'here' ? (m.body as Here).page : undefined;
+      const mine = o.here.page;
+      if (h && mine && h.token !== mine.token && (mine.born > h.born || (mine.born === h.born && mine.token > h.token))) {
+        me = (o.newId ?? (() => `${me}-${mine.token}`))();
+        o.ws.by = me;
+        on.renamed?.(me);
+        post({ t: 'here', body: o.here });
+        post({ t: 'hello' });
+      } else if (h && mine && h.token !== mine.token) post({ t: 'here', body: o.here }); // the earlier page answers, so the later one learns it
+      return;
+    }
+    if (m.to && m.to !== me) return;
     if (m.t === 'here') { meet(m.from, m.body as Here); return; }
     if (m.t === 'bye') { peers.delete(m.from); lostFocusOf(m.from); on.peers?.(peers); return; }
     // a newcomer learns at once who is here (and which build) — not 3 s later, when it may already have taken messages
@@ -180,7 +201,7 @@ export function openSync(o: SyncOpt): Sync {
       return r;
     },
     signal(t, key, body) { post({ t, key, body }); },
-    focus(id) { setFocus(id, o.me); post({ t: 'focus', body: { id } }); },
+    focus(id) { setFocus(id, me); post({ t: 'focus', body: { id } }); },
     reload(at) { post({ t: 'reload', at }); },
     ask(to, body, ms = ASK_WAIT) {
       const n = ++seq;
@@ -217,6 +238,7 @@ export function openSync(o: SyncOpt): Sync {
     close() { post({ t: 'bye' }); o.channel.close(); },
     get peers() { return peers; },
     get focused() { return focused; },
+    get me() { return me; },
   };
   // start: draw at once from storage (done by the caller with core/ws load) — and at the same time say here and hello
   post({ t: 'here', body: o.here });

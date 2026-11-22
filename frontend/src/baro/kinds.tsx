@@ -1,8 +1,15 @@
 // The app's one list of window kinds (ARCH_05 6.1 — fixed, checked at once). Stage 4 step 2 ①: the first kind only,
 // its body comes with the first model window (step 4 — ARCH_05 6.9, seven steps). Until then a window of it shows
 // the frame's own words (the resolve's answer) — never an empty box.
-import { defineKinds } from '../core/windows/kind';
+import { Icon } from '../core/frame';
+import { t } from '../core/terms';
+import { defineKinds, type BodyProps } from '../core/windows/kind';
 import './terms';
+
+/** Until the first model window (step 4): the window says what it has, never an empty box. */
+function NotYet({ resolved }: BodyProps) {
+  return <div className="core-say" data-testid="fprun-not-yet"><span className="core-say-line1"><Icon name="s-info" size={20} />{t('baro.fprun.notYet', { n: resolved.n.units })}</span></div>;
+}
 
 export const KINDS = defineKinds([
   {
@@ -12,7 +19,7 @@ export const KINDS = defineKinds([
     unit: 'baro-unit-roll',
     takes: { unit: 'roll', way: 'concat', fit: 'up', max: 20, over: 'refuse' },
     options: [],
-    Body: () => null,
+    Body: NotYet,
     min: { w: 420, h: 280 },
   },
 ]);

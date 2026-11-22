@@ -1,0 +1,241 @@
+// The frame of any process (review S4-4 · C-17): the tab's window id, this browser's storage (start without waiting),
+// the bus (other tabs follow), boards, windows from the registered kinds, the explorer's handling of the registered
+// tree, the frame's own commands and words. A process gives only its `AppDef` (core/app/def). Stage 4 step 2.
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Board, BoardTabs, DetailPane, Explorer, Icon, Ribbon, SayLine, StatusLine, TipHost, TreePane, WindowBox, type Button, type Tab, type WinState } from '../frame';
+import { newId } from '../platform';
+import { apply, type Theme } from '../style/theme';
+import { openChannel, openSync, type Sync } from '../sync';
+import { escape, pickAt, resolve, type Mods, type Resolved, type TargetRef, type TargetsModel } from '../targets';
+import { keyOf } from '../targets/types';
+import { t } from '../terms';
+import { addBoard, boardsOf, cloneFrame, closeWindow, openWindow, pickBoard, setLayout, SHOWN, type Layout } from '../ws/board';
+import { load } from '../ws/load';
+import { K, openWs, value, type Change, type Ws } from '../ws/model';
+import { targetChanges, targetsOf, view } from '../ws/view';
+import type { AppDef, Root } from './def';
+
+const GROUP = 'g1';
+const KEEP_TOMBS = 7 * 24 * 3600 * 1000;
+
+/** This tab's window id — kept for the tab (a reload is the same window). A duplicated tab copies it; the bus finds
+ *  that and the later page takes a new one (review S4-6). */
+function windowId(app: string, fresh?: string): string {
+  const k = `anda.${app}.win`;
+  try {
+    if (fresh) { sessionStorage.setItem(k, fresh); return fresh; }
+    const v = sessionStorage.getItem(k);
+    if (v) return v;
+    const id = newId();
+    sessionStorage.setItem(k, id);
+    return id;
+  } catch { return fresh ?? newId(); }
+}
+
+type World = { ws: Ws; sync: Sync; host: string; newer: boolean; unsaved: string[] };
+
+function start(def: AppDef, on: { model: () => void; focus: (id: string | null) => void; renamed: (id: string) => void }): World {
+  const me = windowId(def.id);
+  const l = load(def.id, def.shape, {}, { keepTombsMs: KEEP_TOMBS });
+  const ws = openWs(me, l.store, l.model);
+  if (l.newer) ws.writable = false;
+  const sync = openSync({
+    me, ws, channel: openChannel(def.id), newId,
+    here: { build: def.build ?? { name: 'dev', made: 0, shape: def.shape }, frame: true, page: { token: newId(), born: Date.now() } },
+    on: { model: on.model, focus: on.focus, reload: on.model, readOnly: on.model, renamed: on.renamed },
+  });
+  return { ws, sync, host: `h${me}`, newer: l.newer, unsaved: l.unsaved };
+}
+
+export function FrameApp({ def }: { def: AppDef }) {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  const [focused, setFocused] = useState<string | null>(null);
+  const [say, setSay] = useState<{ text: string } | undefined>(undefined);
+  const world = useRef<World | null>(null);
+  if (!world.current) {
+    world.current = start(def, {
+      model: bump, focus: setFocused,
+      // a duplicated tab: a new id, a new frame — its boards copied with new windows (the copy and the first stay apart)
+      renamed: (id) => {
+        const w0 = world.current!;
+        const host = `h${id}`;
+        windowId(def.id, id);
+        w0.sync.act(cloneFrame(view(w0.ws.model), { from: w0.host, to: host, newId }));
+        w0.host = host;
+        bump();
+      },
+    });
+  }
+  const { ws, sync } = world.current;
+  const host = world.current.host;
+  const w = view(ws.model);
+  const [detail, setDetail] = useState(false);
+  const th: Theme = value<string>(ws.model, K.app('theme')) === 'light' ? 'light' : 'dark';
+  const [roots, setRoots] = useState<{ list: Root[] } | { err: string } | null>(null);
+  const explorerFilter = useRef<HTMLInputElement | null>(null);
+  const [filter, setFilter] = useState('');
+  const { tree } = def;
+  const [, treeTick] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => tree.subscribe(treeTick), [tree]);
+
+  useEffect(() => { apply(th); }, [th]);
+  useEffect(() => { void def.roots().then((list) => setRoots({ list }), (e: unknown) => setRoots({ err: e instanceof Error ? e.message : String(e) })); }, [def]);
+  useEffect(() => { // said once at the start (review S4-7 · UI_06 6장): keys not kept · a newer build open (read only)
+    const w0 = world.current!;
+    if (w0.unsaved.length) setSay({ text: t('core.ws.unsaved', { n: w0.unsaved.length }) });
+    else if (w0.newer || !w0.ws.writable) setSay({ text: t('core.ws.readOnly') });
+  }, []);
+  useEffect(() => { // the bus: here every 3 s · hidden · closing
+    const tick = setInterval(() => sync.tick(), 3000);
+    const vis = () => sync.hidden(document.hidden);
+    const bye = () => sync.close();
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('pagehide', bye);
+    return () => { clearInterval(tick); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', bye); };
+  }, [sync]);
+
+  const act = (changes: Change[]) => { if (changes.length) { sync.act(changes); bump(); } };
+  const boards = boardsOf(w, host);
+  const board = boards.list.find((b) => b.id === boards.active) ?? boards.list[0];
+  const layout: Layout = board.layout;
+
+  const open = (kind: string) => {
+    const r = openWindow(view(ws.model), { host, kind, group: GROUP, win: newId(), newBoard: newId() });
+    act(r.changes);
+    if (r.newBoard) setSay({ text: t('core.say.newBoard') });
+    sync.focus(r.win);
+  };
+  const toLayout = (l: Layout) => {
+    const r = setLayout(view(ws.model), { host, board: board.id, layout: l, newBoard: newId() });
+    act(r.changes);
+    if (r.moved.length) setSay({ text: t('core.say.movedBoard', { n: r.moved.length }) });
+  };
+  const toTheme = (n: Theme) => act([{ key: K.app('theme'), value: n }]);
+
+  const tabs: Tab[] = useMemo(() => [
+    { id: 'tab.file', term: 'core.tab.file', groups: [] },
+    { id: 'tab.home', term: 'core.tab.home', groups: [
+      { term: 'core.group.windows', buttons: def.kinds.list.map((k): Button => ({ id: `open.${k.id}`, icon: k.icon, term: k.term, big: true, off: k.off, one: k.one, run: () => open(k.id) })) },
+      ...(def.ribbon ?? []),
+      { term: 'core.group.board', buttons: [
+        ...(['one', 'two', 'four'] as const).map((l): Button => ({ id: `layout.${l}`, icon: { one: 'l1', two: 'llr', four: 'l22' }[l], term: `core.cmd.layout.${l}`, on: layout === l, run: () => toLayout(l) })),
+        { id: 'board.add', icon: 'plus', term: 'core.board.add', run: () => act(addBoard(view(ws.model), { host, board: newId() })) },
+      ] },
+    ] },
+    { id: 'tab.view', term: 'core.tab.view', groups: [
+      { term: 'core.group.view', buttons: [
+        { id: 'cmd.detail', icon: 'sbr', term: 'core.cmd.detailToggle', key: 'Ctrl + .', on: detail, run: () => setDetail((v) => !v) },
+        { id: 'cmd.theme', icon: th === 'dark' ? 'moon' : 'sun', term: th === 'dark' ? 'core.theme.dark' : 'core.theme.light', run: () => toTheme(th === 'dark' ? 'light' : 'dark') },
+      ] },
+    ] },
+    { id: 'tab.help', term: 'core.tab.help', groups: [] },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [layout, detail, th, board.id, host]);
+
+  useEffect(() => { // Ctrl + . — the detail pane (the candidate key — UI_06 B-28; the key map comes with S4-5)
+    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); setDetail((v) => !v); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+
+  // the root in use: the model's (every tab the same), else the registered default, else the first
+  const list = roots && 'list' in roots ? roots.list : [];
+  const root = value<string>(ws.model, K.root()) ?? list.find((d) => d.isDefault)?.id ?? list[0]?.id ?? null;
+  const rootName = list.find((d) => d.id === root)?.name ?? root ?? '';
+  const tm: TargetsModel = targetsOf(w);
+  const setId = tm.groups[GROUP]?.target;
+  const set = setId ? tm.sets[setId] : undefined;
+  const ctx = () => ({ at: Date.now(), by: ws.by, newId, tree });
+  /** The group's set, made empty on the first act (a fresh workspace has none). */
+  const withSet = (): TargetsModel => (set ? tm : (() => {
+    const id = newId();
+    return { sets: { ...tm.sets, [id]: { id, origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' } }, groups: { ...tm.groups, [GROUP]: { target: id, back: [] } } };
+  })());
+  const pick = (ref: TargetRef, mods: Mods) => {
+    const before = withSet();
+    const r = pickAt(before, GROUP, ref, mods, ctx());
+    act(targetChanges(tm, r.model));
+    if (r.said?.k === 'replaced') setSay({ text: t('core.say.replaced', { n: r.said.n }) });
+  };
+  const escapeStep = () => { if (!set) return; const r = escape(tm, GROUP, ctx()); act(targetChanges(tm, r.model)); };
+  const switchRoot = (to: string) => { // UI_07 Q8: the tree to that root · the set empties (2+: said · one step back) · windows stay
+    const before = withSet();
+    const sid = before.groups[GROUP].target;
+    const n = before.sets[sid].members.length;
+    const cleared = { ...before, sets: { ...before.sets, [sid]: { ...before.sets[sid], members: [], cur: null, span: null } },
+      groups: { ...before.groups, [GROUP]: { ...before.groups[GROUP], back: n ? [before.sets[sid], ...before.groups[GROUP].back].slice(0, 20) : before.groups[GROUP].back } } };
+    act([{ key: K.root(), value: to }, ...targetChanges(tm, cleared)]);
+    if (n) setSay({ text: t('core.say.switchedRoot', { n }) });
+  };
+  // open nodes: this frame's, per root (UI_07 Q3 — a tab's tree does not move another's)
+  const side = (value<Record<string, unknown>>(ws.model, K.hostSide(host)) ?? {}) as { explorer?: { open?: Record<string, string[]> } };
+  const openNodes = root ? side.explorer?.open?.[root] ?? [keyOf(tree.rootRef(root))] : [];
+  const setOpen = (keys: string[]) => { if (!root) return; act([{ key: K.hostSide(host), value: { ...side, explorer: { ...side.explorer, open: { ...side.explorer?.open, [root]: keys } } } }]); };
+  const source = useMemo(() => root ? def.explorer({ root, rootName, roots: list, filter, go: switchRoot }) : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [def, root, rootName, list, filter, tree.version, set]);
+  const explorerHead = roots === null ? <span className="t-label">{t('core.roots.loading')}</span>
+    : 'err' in roots ? <span className="t-label">{t('core.roots.failed', { why: roots.err })}</span> : null;
+  const resolvedOf = (takes: Parameters<typeof resolve>[1], binding: Parameters<typeof resolve>[2]): Resolved | null => (set ? resolve(set, takes, binding, tree) : null);
+  const stateOf = (r: Resolved | null): WinState => {
+    if (!r) return { k: 'ok' };
+    const s = r.state;
+    if (s.k === 'ok' || s.k === 'empty') return { k: 'ok' };
+    if (s.k === 'loading') return { k: 'say', term: 'core.state.loading', tone: 'wait' };
+    if (s.k === 'over') return { k: 'say', term: 'core.state.over', slots: { n: s.n, max: s.max }, tone: 'warn', action: { term: 'core.detail.picked', run: () => setDetail(true) } };
+    if (s.k === 'few') return { k: 'say', term: 'core.state.few', slots: { min: s.min } };
+    if (s.k === 'unfit') return { k: 'say', term: 'core.state.unfit', slots: { n: s.refs.length }, tone: 'info' };
+    return { k: 'say', term: `core.state.${s.k}`, tone: 'warn' };
+  };
+
+  const shown = board.slots.slice(0, SHOWN[layout]);
+  const anyWindow = shown.some(Boolean);
+  const empty = !set || set.members.length === 0;
+  // nothing chosen: the board says it once — in the window in use (else the first), never over a head (UI_06 Q1 · S4-8)
+  const speaker = empty && anyWindow ? (shown.find((x) => x && x === focused) ?? shown.find(Boolean)) : null;
+  const goExplorer = () => explorerFilter.current?.focus();
+  return (
+    <div className="core-root core-frame merged" data-shell-frame={def.id}>
+      <Ribbon tabs={tabs} head={{ app: t(def.title), right: (
+        <button type="button" onClick={() => toTheme(th === 'dark' ? 'light' : 'dark')} data-cmd="theme">
+          <Icon name={th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
+        </button>) }} />
+      <Explorer rows={[]} onRow={() => {}} onToggle={() => {}} head={explorerHead} filter={filter} onFilter={setFilter} filterRef={explorerFilter}>
+        {source && <TreePane source={source} open={openNodes} setOpen={setOpen} members={set?.members ?? []} cur={set?.cur ?? null} pick={pick}
+          onEscape={escapeStep} onEnter={() => open(def.kinds.list[0].id)} onDouble={() => setDetail(true)} label={def.explorerLabel ? t(def.explorerLabel) : undefined} />}
+      </Explorer>
+      <div className="core-board-wrap" data-area="board">
+        <BoardTabs tabs={boards.list.map((b, i) => ({ id: b.id, label: t('core.board.name', { n: i + 1 }) }))} active={board.id}
+          onPick={(id) => act(pickBoard(view(ws.model), { host, board: id }))} onAdd={() => act(addBoard(view(ws.model), { host, board: newId() }))} />
+        <Board layout={layout} over={<>
+          <SayLine say={say} />
+          {!anyWindow && (
+            <div className="core-board-say" data-testid="board-say">
+              <Icon name="s-info" size={20} /><span className="t-body">{t('core.board.noWindow')}</span>
+            </div>
+          )}
+        </>}>
+          {shown.map((id, i) => {
+            const win = id ? w.windows[id] : undefined;
+            const kind = win ? def.kinds.get(win.kind) : undefined;
+            if (!id || !win || !kind) return <section key={`empty-${i}`} className="core-win core-win-empty" aria-hidden="true" />;
+            const r = resolvedOf(kind.takes, win.binding);
+            const state: WinState = empty
+              ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
+              : stateOf(r);
+            return (
+              <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={focused === id} summary={rootName} count={r?.n.units ?? 0}
+                onFocus={() => { if (focused !== id) sync.focus(id); }} onClose={() => act(closeWindow(view(ws.model), { host, win: id }))} moreOff={t('core.win.moreLater')}
+                tools={[]} state={state}>
+                {r && <kind.Body resolved={r} opt={win.opt} setOpt={(key, v) => act([{ key: K.winOpt(id), value: { ...win.opt, [key]: v } }])} win={id} />}
+              </WindowBox>
+            );
+          })}
+        </Board>
+      </div>
+      <DetailPane open={detail} line={t('core.state.empty')} rows={[]} />
+      <StatusLine items={[t('core.status.ready'), t('core.status.jobs', { n: 0 }), t(th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
+      <TipHost />
+    </div>
+  );
+}

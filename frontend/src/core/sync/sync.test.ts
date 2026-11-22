@@ -314,3 +314,30 @@ describe('review S3-41 · S3-42 and the small ones (REVIEW_S3_7)', () => {
     expect(value(a.ws.model, K.root())).toBe('r');
   });
 });
+
+describe('a duplicated tab carries the same id (review S4-6)', () => {
+  it('two pages with one id: the later-born one takes a new id and both hear each other', () => {
+    const hub = fakeHub();
+    let t = 1000;
+    const renamed: string[] = [];
+    const mk = (born: number, token: string) => {
+      const ws = openWs('same', null, new Map(), makeClock(() => t++));
+      const sync = openSync({ me: 'same', ws, channel: hub.open(), now: () => t, here: { build: BUILD, frame: true, page: { token, born } },
+        newId: () => `fresh-${token}`, on: { renamed: (id) => renamed.push(id) } });
+      return { ws, sync };
+    };
+    const first = mk(100, 'p1');
+    const copy = mk(200, 'p2'); // the duplicate: born later
+    hub.flush();
+    expect(renamed).toEqual(['fresh-p2']); // only the later one renames
+    expect(copy.sync.me).toBe('fresh-p2');
+    expect(first.sync.me).toBe('same');
+    first.sync.act([{ key: K.root(), value: 'r1' }]);
+    hub.flush();
+    expect(value(copy.ws.model, K.root())).toBe('r1'); // heard (before the fix it was dropped as "my own")
+    copy.sync.act([{ key: K.app('x'), value: 1 }]);
+    hub.flush();
+    expect(value(first.ws.model, K.app('x'))).toBe(1);
+    expect(copy.ws.model.get(K.app('x'))?.by).toBe('fresh-p2'); // its acts carry the new id
+  });
+});

@@ -7,12 +7,13 @@ const { chromium } = require('playwright');
   const shots = process.argv[3];
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   const p = await (await b.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
-  await p.goto(`${url}${url.includes('?') ? '&' : '?'}theme=dark&layout=two`, { waitUntil: 'networkidle' });
+  await p.goto(url, { waitUntil: 'networkidle' }); // the mock-up: core's frame with the invented process (core/testkit/app)
+  await p.waitForTimeout(600);
   const results = [];
   const check = (name, ok, got) => results.push({ name, ok: !!ok, got });
   const tipText = () => p.evaluate(() => document.querySelector('.core-tip')?.innerText ?? null);
-  const off = p.locator('[data-cmd="scatter"]');
-  const fit = p.locator('.core-rbtn[data-cmd="fit"]');
+  const off = p.locator('.core-rbtn[data-cmd="open.scatter"]'); // a kind off with its reason (U-46)
+  const fit = p.locator('.core-rbtn[data-cmd="cmd.detail"]'); // a frame command with a shortcut (on the 보기 tab)
 
   // 1. no browser title anywhere in the frame
   check('no title attribute in the frame', (await p.evaluate(() => document.querySelectorAll('.core-title [title], .core-ribbon [title], .core-win [title], .core-status [title]').length)) === 0);
@@ -29,16 +30,17 @@ const { chromium } = require('playwright');
   // 4. a tooltip with a reason stays past 5 s
   await p.waitForTimeout(5200);
   check('with a reason: still there after 5 s', (await tipText()) !== null);
-  // 5. pressing the off button does nothing (no window kind change — the active window keeps its name)
-  const before = await p.evaluate(() => document.querySelector('.core-win.active .core-win-name')?.textContent);
+  // 5. pressing the off button does nothing (no window opens)
+  const before = await p.evaluate(() => document.querySelectorAll('.core-win:not(.core-win-empty)').length);
   await off.click({ force: true }); // (Playwright reads aria-disabled as not enabled — the press is made anyway)
-  check('off button press does nothing', (await p.evaluate(() => document.querySelector('.core-win.active .core-win-name')?.textContent)) === before);
+  check('off button press does nothing', (await p.evaluate(() => document.querySelectorAll('.core-win:not(.core-win-empty)').length)) === before);
   // 6. any key closes it (and the page still gets the key)
   await p.mouse.move(700, 600);
+  await p.click('.core-ribbon-tabs [role=tab] >> text=보기'); await p.waitForTimeout(300);
   await fit.hover();
   await p.waitForTimeout(650);
   const t2 = await tipText();
-  check('shortcut in the name line', t2 && t2.includes('전체 보기') && t2.includes('(Home)'), t2);
+  check('shortcut in the name line', t2 && t2.includes('상세 창') && t2.includes('(Ctrl + .)'), t2);
   await p.keyboard.press('Shift');
   await p.waitForTimeout(50);
   check('a key closes it', (await tipText()) === null);
@@ -50,7 +52,8 @@ const { chromium } = require('playwright');
   // 8. the keyboard: Tab onto the off button shows the reason
   await p.mouse.move(700, 600);
   await p.evaluate(() => (document.activeElement)?.blur?.());
-  await p.locator('[data-cmd="table"]').focus();
+  await p.click('.core-ribbon-tabs [role=tab] >> text=홈'); await p.waitForTimeout(300);
+  await p.locator('.core-rbtn[data-cmd="open.table"]').focus();
   await p.keyboard.press('Tab');
   await p.waitForTimeout(650);
   const t3 = await tipText();

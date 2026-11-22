@@ -23,6 +23,8 @@ export type WindowKind = {
   Body: (p: BodyProps) => ReactNode;
   /** The smallest size — below it the box scrolls (REQ-본-8). */
   min: { w: number; h: number };
+  /** Term keys: a kind not in this build stays in its place, off with its reason (U-46); its one-line meaning. */
+  off?: string; one?: string;
   /** Later steps (ARCH_05 6.1): asks · Marks · hit · commands · map · detail · tip · exports · help · keep. */
 };
 

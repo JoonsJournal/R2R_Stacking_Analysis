@@ -69,6 +69,8 @@ export type Applied = { sent: Envelope[]; unsaved: string[] };
 export type Ws = {
   /** This window's replica. */
   readonly model: Model;
+  /** Who acts (the window id) — changes when a duplicated tab takes a new id (review S4-6). */
+  by: string;
   /** False when an older build shares the storage with a newer one: read only (ARCH_01 6.6 · ARCH_06 6.3). */
   writable: boolean;
   /** An act of this window: stamp, merge, write to storage (this window only), and return what to send on the bus.
@@ -85,6 +87,7 @@ export function openWs(by: string, store: Store | null, start: Model = new Map()
   for (const e of model.values()) clock.seen(e.at);
   const ws: Ws = {
     model,
+    by,
     writable: true,
     apply(changes) {
       const now = clock.tick();
@@ -95,13 +98,13 @@ export function openWs(by: string, store: Store | null, start: Model = new Map()
         const old = model.get(c.key);
         const at = old ? Math.max(now, old.at + 1) : now;
         clock.seen(at);
-        const e: Entry = c.gone ? { at, by, gone: true } : { at, by, value: c.value };
+        const e: Entry = c.gone ? { at, by: ws.by, gone: true } : { at, by: ws.by, value: c.value };
         merge(model, c.key, e);
         if (store && ws.writable) {
-          const r = c.gone ? store.gone(c.key, at, by) : store.put(c.key, c.value, at, by);
+          const r = c.gone ? store.gone(c.key, at, ws.by) : store.put(c.key, c.value, at, ws.by);
           if (r === 'full') unsaved.push(c.key);
         }
-        sent.push({ ...c, at, by });
+        sent.push({ ...c, at, by: ws.by });
       }
       return { sent, unsaved };
     },

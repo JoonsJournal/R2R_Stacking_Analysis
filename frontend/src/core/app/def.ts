@@ -1,0 +1,36 @@
+// What a process registers to have the frame (review S4-4 · C-17 — another process writes only this): its id and
+// storage shape, its window kinds, its tree (for the resolve and the explorer), its roots, and its own ribbon groups.
+// Everything else — the window id, storage, the bus, boards, the explorer's handling, the frame's words — is core's.
+import type { Group } from '../frame/parts';
+import type { TreeSource } from '../frame/TreePane';
+import type { Build } from '../sync/types';
+import type { TreeView } from '../targets/tree';
+import type { TargetRef } from '../targets/types';
+import type { Kinds } from '../windows/kind';
+
+/** A root the explorer shows (a data set in this app, a store in the invented one). */
+export type Root = { id: string; name: string; n?: number; isDefault?: boolean };
+
+export type AppTree = TreeView & {
+  readonly version: number;
+  subscribe(fn: () => void): () => void;
+  rootRef(root: string): TargetRef;
+};
+
+export type AppDef = {
+  /** The app id: storage `anda.<id>.ws<shape>.*`, the bus `anda.<id>.bus`, the tab's id `anda.<id>.win`. */
+  id: string;
+  shape: number;
+  /** Term key of the app's name (the title line). */
+  title: string;
+  build?: Build;
+  kinds: Kinds;
+  tree: AppTree;
+  roots(): Promise<Root[]>;
+  /** The explorer's rows for the root in use (the other roots below — `go` switches). */
+  explorer(o: { root: string; rootName: string; roots: Root[]; filter: string; go: (root: string) => void }): TreeSource;
+  /** Term key of the explorer tree's name for assistive tech (UI_07 E-86). */
+  explorerLabel?: string;
+  /** The process's own ribbon groups on the home tab (after the frame's windows group). */
+  ribbon?: Group[];
+};

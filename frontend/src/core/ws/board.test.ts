@@ -1,7 +1,7 @@
 // Boards of a frame (ARCH_01 6.1 · stage 4 step 2 ①): open · close · layout · tabs — on the model, through `apply`.
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { addBoard, boardsOf, closeWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
+import { addBoard, boardsOf, cloneFrame, closeWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
 import { K, openWs, value } from './model';
 import { view } from './view';
 import { keyOf } from '../targets/types';
@@ -104,5 +104,60 @@ describe('tabs', () => {
     const f = frame();
     f.ws.apply([{ key: K.hostBoards(H), value: { list: [{ id: 'x', layout: 'nine', slots: [] }], active: 'x' } }]);
     expect(f.boards()).toEqual({ list: [{ id: 'b1', layout: 'one', slots: [null, null, null, null] }], active: 'b1' });
+  });
+});
+
+describe('place and slots never disagree (review S4-3) — a seeded sequence of acts', () => {
+  /** A small random from a seed (mulberry32), so a failure can be run again with the same seed. */
+  const rand = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const agree = (f: ReturnType<typeof frame>) => {
+    const b = f.boards();
+    const bad: string[] = [];
+    const seen = new Set<string>();
+    for (const board of b.list) board.slots.forEach((win, i) => {
+      if (!win) return;
+      if (seen.has(win)) bad.push(`${win} twice`);
+      seen.add(win);
+      const p = f.w().windows[win]?.place;
+      if (!p || p.board !== board.id || p.slot !== String(i)) bad.push(`${win}: place ${JSON.stringify(p)} ≠ ${board.id}[${i}]`);
+    });
+    for (const [id, win] of Object.entries(f.w().windows)) if (!seen.has(id)) bad.push(`${id} in no slot (place ${JSON.stringify(win.place)})`);
+    return bad;
+  };
+  for (const seed of [1, 7, 42, 2026]) {
+    it(`seed ${seed}: 300 acts — every window in exactly one slot, its place the same`, () => {
+      const f = frame();
+      const r = rand(seed);
+      let n = 100;
+      for (let step = 0; step < 300; step++) {
+        const w = f.w();
+        const b = boardsOf(w, H);
+        const wins = Object.keys(w.windows);
+        const x = r();
+        if (x < 0.4) f.open();
+        else if (x < 0.6 && wins.length) f.ws.apply(closeWindow(w, { host: H, win: wins[Math.floor(r() * wins.length)] }));
+        else if (x < 0.8) f.ws.apply(setLayout(w, { host: H, board: b.list[Math.floor(r() * b.list.length)].id, layout: (['one', 'two', 'four'] as const)[Math.floor(r() * 3)], newBoard: `nb${++n}` }).changes);
+        else if (x < 0.9) f.ws.apply(addBoard(w, { host: H, board: `ab${++n}` }));
+        else f.ws.apply(pickBoard(w, { host: H, board: b.list[Math.floor(r() * b.list.length)].id }));
+        const bad = agree(f);
+        if (bad.length) throw new Error(`seed ${seed} step ${step}: ${bad.join(' · ')}`);
+      }
+      expect(agree(f)).toEqual([]);
+    });
+  }
+});
+
+describe('a duplicated tab gets its own frame (review S4-6)', () => {
+  it('the boards are copied with new windows under the new frame; the first frame is untouched', () => {
+    const f = frame();
+    f.open(); f.open();
+    f.ws.apply([{ key: K.winOpt('win1'), value: { a: 1 } }]);
+    let n = 0;
+    f.ws.apply(cloneFrame(f.w(), { from: H, to: 'h2', newId: () => `c${++n}` }));
+    const mine = boardsOf(f.w(), H), copy = boardsOf(f.w(), 'h2');
+    expect(mine.list[0].slots.slice(0, 2)).toEqual(['win1', 'win2']);
+    expect(copy.list[0].slots.slice(0, 2)).toEqual(['c1', 'c2']);
+    expect(f.w().windows.c1).toMatchObject({ kind: 'chart', place: { host: 'h2', board: 'b1', slot: '0' }, opt: { a: 1 } });
+    expect(f.w().windows.win1.place?.host).toBe(H);
   });
 });

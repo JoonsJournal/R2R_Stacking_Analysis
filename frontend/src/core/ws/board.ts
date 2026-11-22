@@ -125,3 +125,29 @@ function clean(c: Change): Change {
   void _o; void _v;
   return { ...c, value: head };
 }
+
+/**
+ * A frame copied to a new frame (a duplicated tab that took a new id — review S4-6): its boards with new windows (the
+ * heads, options and view copied under new ids), so the two frames never write the same windows or boards.
+ */
+export function cloneFrame(w: Workspace, o: { from: string; to: string; newId: () => string }): Change[] {
+  const b = boardsOf(w, o.from);
+  const map = new Map<string, string>();
+  const out: Change[] = [];
+  const list = b.list.map((board) => ({
+    ...board,
+    id: board.id,
+    slots: board.slots.map((win, i) => {
+      if (!win || !w.windows[win]) return null;
+      const id = o.newId();
+      map.set(win, id);
+      const { opt, view: v, ...head } = w.windows[win];
+      out.push({ key: K.win(id), value: { ...head, place: { host: o.to, board: board.id, slot: String(i) } } });
+      if (Object.keys(opt).length) out.push({ key: K.winOpt(id), value: opt });
+      if (v) out.push({ key: K.winView(id), value: v });
+      return id;
+    }),
+  }));
+  out.push(put(o.to, { list, active: b.active }));
+  return out;
+}

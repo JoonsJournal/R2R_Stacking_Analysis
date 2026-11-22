@@ -35,7 +35,9 @@ export type ModelBody = { by: string; value?: unknown; gone?: true };
 export type Build = { name: string; made: number; shape: number };
 
 /** What `here` carries. */
-export type Here = { build: Build; frame: boolean; owner?: string };
+/** `page`: made anew each time a page starts — a duplicated tab copies the id (sessionStorage) but never the page;
+ *  the later-born one takes a new id (review S4-6). */
+export type Here = { build: Build; frame: boolean; owner?: string; page?: { token: string; born: number } };
 
 /** One other browser window as this one sees it. `absent`: no news for 7 s — only marked, nothing is removed
  *  (sleeping tabs freeze their timers — review S2-12 ③). `other`: another build — nothing is taken from it. */

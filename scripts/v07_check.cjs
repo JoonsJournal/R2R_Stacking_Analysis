@@ -21,13 +21,13 @@ const BASE = process.argv[2];
     tabs: [...document.querySelectorAll('.core-board-tabs [role=tab]')].map((x) => (x.getAttribute('aria-selected') === 'true' ? '*' : '') + x.textContent),
     layout: (document.querySelector('.core-board')?.className.match(/core-board-(one|two|four)/) ?? [])[1],
     say: document.querySelector('.core-say-float')?.textContent ?? null,
-    boardSay: document.querySelector('[data-testid=v07-board-say]')?.textContent ?? null,
+    boardSay: document.querySelector('[data-testid=board-say]')?.textContent ?? [...document.querySelectorAll('.core-win .core-say-line1')].map((x) => x.textContent).find((x) => x.includes('탐색기에서')) ?? null,
     active: document.querySelectorAll('.core-win.active').length,
   }));
 
   try {
   const a = await page();
-  check('the frame is the 2판 one (and not the App)', await a.evaluate(() => !!document.querySelector('[data-shell-frame=v07]') && !document.querySelector('nav.nav')));
+  check('the frame is the 2판 one — core/app with the baro registration (and not the App)', await a.evaluate(() => !!document.querySelector('[data-shell-frame=baro]') && !document.querySelector('nav.nav')));
   check('no window: the board says how to open one', (await state(a)).boardSay?.includes('열린 창이 없습니다'));
   check('the explorer shows the data set in use and its equipment (step 2 ②-a — scripts/tree_check.cjs)', (await a.locator('[role=tree] [role=treeitem][aria-level="2"]').count()) > 0);
   await a.fill('[data-testid=explorer-filter]', 'zzz-none');
@@ -38,7 +38,8 @@ const BASE = process.argv[2];
   let s = await state(a);
   check('five opens: board 1 full at 2 × 2, the fifth in a new board tab (said once)', s.tabs.length === 2 && s.tabs[1].startsWith('*') && s.wins === 1 && s.say?.includes('새 작업판'), s);
   check('the window just opened is the one in use', s.active === 1, s);
-  check('nothing chosen: the board says it once, the window body stays quiet', s.boardSay?.includes('탐색기에서 선택하면') && (await a.locator('.core-win .core-say-line1').count()) === 0, s);
+  const says = await a.evaluate(() => [...document.querySelectorAll('.core-win:not(.core-win-empty)')].map((w) => ({ active: w.classList.contains('active'), say: w.querySelector('.core-say-line1')?.textContent ?? '' })));
+  check('S4-8: nothing chosen — said once, in the window in use (the others show their name), never over a head', says.filter((x) => x.say.includes('탐색기에서 선택하면')).length === 1 && says.find((x) => x.active)?.say.includes('탐색기에서'), says);
 
   await a.click('.core-board-tabs [role=tab] >> nth=0');
   await a.waitForTimeout(150);
@@ -82,7 +83,24 @@ const BASE = process.argv[2];
   // the frame value: ?shell=new brings the 1판 frame back; the door of the old frame does not send to v07
   const n = await ctx.newPage();
   await n.goto(`${BASE}/?shell=new`, { waitUntil: 'networkidle' }); await n.waitForTimeout(800);
-  check('?shell=new: the 1판 frame (not v07)', await n.evaluate(() => !document.querySelector('[data-shell-frame=v07]')));
+  check('?shell=new: the 1판 frame (not v07)', await n.evaluate(() => !document.querySelector('[data-shell-frame=baro]')));
+
+  // S4-6: a duplicated tab copies the tab's id (sessionStorage) — it must take a new id, keep its own boards, and both hear
+  const idA = await a.evaluate(() => sessionStorage.getItem('anda.baro.win'));
+  const dup = await ctx.newPage();
+  await dup.addInitScript((id) => { try { sessionStorage.setItem('anda.baro.win', id); } catch { /* */ } }, idA);
+  dup.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+  await dup.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await dup.waitForTimeout(1500);
+  const idDup = await dup.evaluate(() => sessionStorage.getItem('anda.baro.win'));
+  check('S4-6: the duplicated tab took a new id (the first keeps its own)', idDup && idA && idDup !== idA && (await a.evaluate(() => sessionStorage.getItem('anda.baro.win'))) === idA, { idA, idDup });
+  const tabsA = (await state(a)).tabs.length, tabsDup = (await state(dup)).tabs.length;
+  check('S4-6: the duplicate starts with a copy of the boards (same count), its own from then on', tabsDup === tabsA, { tabsA, tabsDup });
+  await dup.click('.core-rbtn[data-cmd="board.add"]'); await dup.waitForTimeout(400);
+  check('S4-6: a board added in the duplicate does not appear in the first', (await state(a)).tabs.length === tabsA && (await state(dup)).tabs.length === tabsA + 1, { a: (await state(a)).tabs.length, dup: (await state(dup)).tabs.length });
+  const themeOf2 = (p) => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--surface-0').trim());
+  const d0 = await themeOf2(a);
+  await dup.click('.core-merged-right [data-cmd="theme"]'); await dup.waitForTimeout(500);
+  check('S4-6: the two hear each other (the theme switched in the duplicate switches the first)', (await themeOf2(a)) !== d0, { d0 });
   check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); } // a step that cannot be taken fails, and the results so far still print
   await b.close();
