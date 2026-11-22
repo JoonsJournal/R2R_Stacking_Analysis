@@ -3,7 +3,8 @@
 // follow). Opened only as the third frame value `?shell=v07` until G4 (ARCH_07 6.1-가). The explorer's tree (step 2 ②)
 // and the detail pane · ribbon · search (③) come next; until then they say so, never stand empty.
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Board, BoardTabs, DetailPane, Explorer, Icon, Ribbon, SayLine, StatusLine, TipHost, WindowBox, type Button, type Row, type Tab } from '../../core/frame';
+import { Board, BoardTabs, DetailPane, Explorer, Icon, Ribbon, SayLine, StatusLine, TipHost, TreePane, WindowBox, type Button, type Tab, type WinState } from '../../core/frame';
+import { escape, pickAt, resolve, type Mods, type Resolved, type TargetRef, type TargetsModel } from '../../core/targets';
 import { newId } from '../../core/platform';
 import { apply, type Theme } from '../../core/style/theme';
 import { openChannel, openSync, type Sync } from '../../core/sync';
@@ -11,7 +12,9 @@ import { t } from '../../core/terms';
 import { addBoard, boardsOf, closeWindow, openWindow, pickBoard, setLayout, SHOWN, type Layout } from '../../core/ws/board';
 import { load } from '../../core/ws/load';
 import { K, openWs, value, type Change, type Ws } from '../../core/ws/model';
-import { view } from '../../core/ws/view';
+import { targetChanges, targetsOf, view } from '../../core/ws/view';
+import { baroSource } from '../explorer';
+import { BaroTree } from '../tree';
 import { KINDS } from '../kinds';
 import { readDatasets, type Dataset } from '../server';
 
@@ -62,6 +65,9 @@ export function V07App() {
   const [sets, setSets] = useState<{ list: Dataset[] } | { err: string } | null>(null);
   const explorerFilter = useRef<HTMLInputElement | null>(null);
   const [filter, setFilter] = useState('');
+  const tree = useMemo(() => new BaroTree(), []);
+  const [, treeTick] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => tree.subscribe(treeTick), [tree]);
 
   useEffect(() => { apply(th); }, [th]);
   useEffect(() => { void readDatasets().then((list) => setSets({ list }), (e: unknown) => setSets({ err: e instanceof Error ? e.message : String(e) })); }, []);
@@ -117,26 +123,72 @@ export function V07App() {
     return () => window.removeEventListener('keydown', k);
   }, []);
 
-  const rows: Row[] = sets && 'list' in sets
-    ? sets.list.filter((d) => !filter || d.name.toLowerCase().includes(filter.toLowerCase())).map((d) => ({ key: d.id, depth: 0, label: d.name, icon: 'o-db', count: d.n_bars, leaf: true }))
-    : [];
-  const explorerHead = (
-    <span className="t-label" data-testid="v07-explorer-note">
-      {sets === null ? t('baro.explorer.loading') : 'err' in sets ? t('baro.explorer.failed', { why: sets.err }) : t('baro.explorer.notYet')}
-    </span>
-  );
+  // the data set in use: the model's (every tab the same), else the server's default, else the first
+  const list = sets && 'list' in sets ? sets.list : [];
+  const root = value<string>(ws.model, K.root()) ?? list.find((d) => d.default)?.id ?? list[0]?.id ?? null;
+  const rootName = list.find((d) => d.id === root)?.name ?? root ?? '';
+  // what the group looks at (one sync group in step 2)
+  const tm: TargetsModel = targetsOf(w);
+  const setId = tm.groups[GROUP]?.target;
+  const set = setId ? tm.sets[setId] : undefined;
+  const ctx = () => ({ at: Date.now(), by: world.current!.me, newId, tree });
+  /** The group's set, made empty on the first act (a fresh workspace has none). */
+  const withSet = (): TargetsModel => (set ? tm : (() => {
+    const id = newId();
+    return { sets: { ...tm.sets, [id]: { id, origin: { how: 'explorer' }, members: [], cur: null, span: null, fence: {}, kept: false, at: 0, by: '' } }, groups: { ...tm.groups, [GROUP]: { target: id, back: [] } } };
+  })());
+  const said = (k?: { k: string; n?: number }) => { if (k?.k === 'replaced') setSay({ text: t('core.say.replaced', { n: k.n ?? 0 }) }); };
+  const pick = (ref: TargetRef, mods: Mods) => {
+    const before = withSet();
+    const r = pickAt(before, GROUP, ref, mods, ctx());
+    act(targetChanges(tm, r.model));
+    said(r.said as { k: string; n?: number } | undefined);
+  };
+  const escapeStep = () => { if (!set) return; const r = escape(tm, GROUP, ctx()); act(targetChanges(tm, r.model)); };
+  const switchRoot = (to: string) => { // UI_07 Q8: the tree to that root · the set empties (2+: one line + [되돌리기]) · windows stay
+    const before = withSet();
+    const n = before.sets[before.groups[GROUP].target].members.length;
+    const cleared = { ...before, sets: { ...before.sets, [before.groups[GROUP].target]: { ...before.sets[before.groups[GROUP].target], members: [], cur: null, span: null } },
+      groups: { ...before.groups, [GROUP]: { ...before.groups[GROUP], back: n ? [before.sets[before.groups[GROUP].target], ...before.groups[GROUP].back].slice(0, 20) : before.groups[GROUP].back } } };
+    act([{ key: K.root(), value: to }, ...targetChanges(tm, cleared)]);
+    if (n) setSay({ text: t('baro.say.switched', { n }) });
+  };
+  // open nodes: this frame's, per root (UI_07 Q3 · REVIEW_S4_1 Q3 — a tab's tree does not move another's)
+  const side = (value<Record<string, unknown>>(ws.model, K.hostSide(host)) ?? {}) as { explorer?: { open?: Record<string, string[]> } };
+  const openNodes = root ? side.explorer?.open?.[root] ?? [`${root}/dataset:${root}`] : [];
+  const setOpen = (keys: string[]) => { if (!root) return; act([{ key: K.hostSide(host), value: { ...side, explorer: { ...side.explorer, open: { ...side.explorer?.open, [root]: keys } } } }]); };
+  const source = useMemo(() => root ? baroSource({ tree, root, rootName, others: list.map((d) => ({ id: d.id, name: d.name, n: d.n_bars })), filter, go: switchRoot }) : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tree, root, rootName, list, filter, tree.version, set]);
+  const explorerHead = sets === null ? <span className="t-label">{t('baro.explorer.loading')}</span>
+    : 'err' in sets ? <span className="t-label">{t('baro.explorer.failed', { why: sets.err })}</span> : null;
+  const resolvedOf = (kindTakes: Parameters<typeof resolve>[1], binding: Parameters<typeof resolve>[2]): Resolved | null => (set ? resolve(set, kindTakes, binding, tree) : null);
+  const stateOf = (r: Resolved | null, kindTerm: string): WinState => {
+    if (!r) return { k: 'ok' };
+    const s = r.state;
+    if (s.k === 'ok') return { k: 'say', term: 'baro.fprun.notYet', slots: { n: r.n.units }, tone: 'info' };
+    if (s.k === 'empty') return { k: 'ok' };
+    if (s.k === 'loading') return { k: 'say', term: 'core.state.loading', tone: 'wait' };
+    if (s.k === 'over') return { k: 'say', term: 'core.state.over', slots: { n: s.n, max: s.max }, tone: 'warn', action: { term: 'core.detail.picked', run: () => setDetail(true) } };
+    if (s.k === 'few') return { k: 'say', term: 'core.state.few', slots: { min: s.min } };
+    if (s.k === 'unfit') return { k: 'say', term: 'core.state.unfit', slots: { n: s.refs.length }, tone: 'info' };
+    void kindTerm;
+    return { k: 'say', term: `core.state.${s.k}`, tone: 'warn' };
+  };
 
   const shown = board.slots.slice(0, SHOWN[layout]);
   const anyWindow = shown.some(Boolean);
-  const target = value<string>(ws.model, K.groupTarget(GROUP));
-  const empty = !target; // no set yet — the explorer's tree is step 2 ②
+  const empty = !set || set.members.length === 0; // nothing chosen: the board says it once (UI_06 Q1)
   return (
     <div className="core-root core-frame merged" data-shell-frame="v07">
       <Ribbon tabs={tabs} head={{ app: t('baro.app'), right: (
         <button type="button" onClick={() => toTheme(th === 'dark' ? 'light' : 'dark')} data-cmd="theme">
           <Icon name={th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
         </button>) }} />
-      <Explorer rows={rows} onRow={() => {}} onToggle={() => {}} head={explorerHead} filter={filter} onFilter={setFilter} filterRef={explorerFilter} />
+      <Explorer rows={[]} onRow={() => {}} onToggle={() => {}} head={explorerHead} filter={filter} onFilter={setFilter} filterRef={explorerFilter}>
+        {source && <TreePane source={source} open={openNodes} setOpen={setOpen} members={set?.members ?? []} cur={set?.cur ?? null} pick={pick}
+          onEscape={escapeStep} onEnter={() => open(KINDS.list[0].id)} onDouble={() => setDetail(true)} />}
+      </Explorer>
       <div className="core-board-wrap" data-area="board">
         <BoardTabs tabs={boards.list.map((b, i) => ({ id: b.id, label: t('core.board.name', { n: i + 1 }) }))} active={board.id}
           onPick={(id) => act(pickBoard(view(ws.model), { host, board: id }))} onAdd={() => act(addBoard(view(ws.model), { host, board: newId() }))} />
@@ -155,9 +207,9 @@ export function V07App() {
             const kind = win ? KINDS.get(win.kind) : undefined;
             if (!id || !win || !kind) return <section key={`empty-${i}`} className="core-win core-win-empty" aria-hidden="true" />;
             return (
-              <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={focused === id} summary="" count={0}
+              <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={focused === id} summary={rootName} count={resolvedOf(kind.takes, win.binding)?.n.units ?? 0}
                 onFocus={() => { if (focused !== id) sync.focus(id); }} onClose={() => act(closeWindow(view(ws.model), { host, win: id }))} moreOff={t('baro.win.more')}
-                tools={[]} state={empty ? { k: 'ok' } : { k: 'say', term: kind.term, tone: 'info' }} /> // (the board says it once while nothing is chosen — UI_06 Q1)
+                tools={[]} state={empty ? { k: 'ok' } : stateOf(resolvedOf(kind.takes, win.binding), kind.term)} /> // (the board says it once while nothing is chosen — UI_06 Q1)
             );
           })}
         </Board>

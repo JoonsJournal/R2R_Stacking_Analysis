@@ -11,7 +11,8 @@ export type Ctx = { at: number; by: string; newId: () => string; tree: TreeView 
 export type Op =
   | { op: 'replace'; refs: TargetRef[] }
   | { op: 'toggle'; ref: TargetRef }
-  | { op: 'range'; a: TargetRef; b: TargetRef }
+  /** `add`: keep what is chosen and add the range (Ctrl + Shift — UI_07 Q4). */
+  | { op: 'range'; a: TargetRef; b: TargetRef; add?: boolean }
   | { op: 'remove'; ref: TargetRef }
   | { op: 'clear' }
   | { op: 'cur'; ref: TargetRef | null }
@@ -110,7 +111,7 @@ export function act(model: TargetsModel, groupId: string, o: Op, c: Ctx): Result
     case 'range': {
       const between = c.tree.between(o.a, o.b, set.fence);
       if (!between) return { model, said: { k: 'unknown' } };
-      next = { ...set, members: uniq(between), cur: o.b, span: null };
+      next = { ...set, members: uniq(o.add ? [...set.members, ...between] : between), cur: o.b, span: null };
       break;
     }
     case 'remove': next = { ...set, members: set.members.filter((m) => !sameRef(m, o.ref)), cur: sameRef(set.cur, o.ref) ? null : set.cur }; break;
@@ -139,13 +140,20 @@ export function act(model: TargetsModel, groupId: string, o: Op, c: Ctx): Result
 const sameMembers = (a: TargetSet, b: TargetSet) =>
   a.members.length === b.members.length && a.members.every((m, i) => sameRef(m, b.members[i]));
 
-export type Mods = { ctrl?: boolean; shift?: boolean };
+/** `anchor`: where a Shift range starts — the explorer keeps its own (the row pressed last, UI_07 Q4); without it the
+ *  current one (charts and tables). */
+export type Mods = { ctrl?: boolean; shift?: boolean; anchor?: TargetRef | null };
 
 /** The one click rule for every window and the explorer (ARCH_02 6.7, Q15 answer (가) — review S3-1). */
 export function pickAt(model: TargetsModel, groupId: string, ref: TargetRef, mods: Mods, c: Ctx): Result {
   const set = model.sets[model.groups[groupId].target];
   const inside = memberOf(set, ref, c.tree);
-  if (mods.shift) return act(model, groupId, { op: 'range', a: set.cur ?? ref, b: ref }, c);
+  if (mods.shift) {
+    const a = mods.anchor ?? set.cur ?? ref;
+    // the range stays on the anchor's level: a node below it is taken at the anchor's kind (UI_07 E-43)
+    const b = a.kind === ref.kind ? ref : ancestorOf(c.tree, ref, a.kind) ?? ref;
+    return act(model, groupId, { op: 'range', a, b, add: !!mods.ctrl }, c);
+  }
   if (mods.ctrl) {
     if (inside && !sameRef(inside, ref)) { // below a member: the member stays, the node becomes the current one
       const r = act(model, groupId, { op: 'cur', ref }, c);

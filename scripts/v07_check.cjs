@@ -29,9 +29,9 @@ const BASE = process.argv[2];
   const a = await page();
   check('the frame is the 2판 one (and not the App)', await a.evaluate(() => !!document.querySelector('[data-shell-frame=v07]') && !document.querySelector('nav.nav')));
   check('no window: the board says how to open one', (await state(a)).boardSay?.includes('열린 창이 없습니다'));
-  check('the explorer shows the data sets', (await a.locator('.core-tree [role=treeitem]').count()) > 0);
+  check('the explorer shows the data set in use and its equipment (step 2 ②-a — scripts/tree_check.cjs)', (await a.locator('[role=tree] [role=treeitem][aria-level="2"]').count()) > 0);
   await a.fill('[data-testid=explorer-filter]', 'zzz-none');
-  check('the explorer filter filters', (await a.locator('.core-tree [role=treeitem]').count()) === 0);
+  check('the explorer filter filters (only the root stays)', (await a.locator('[role=tree] [role=treeitem][aria-level="2"]').count()) === 0);
   await a.fill('[data-testid=explorer-filter]', '');
 
   for (let i = 0; i < 5; i++) { await a.click('[data-cmd="open.fprun"]'); await a.waitForTimeout(120); }

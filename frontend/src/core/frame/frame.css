@@ -121,3 +121,18 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-board-say { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px;
   padding: 10px 16px; background: var(--surface-3); border: 1px solid var(--stroke-2); border-radius: 6px; color: var(--text-2); z-index: 5; }
 .core-win-empty { border: 1px dashed var(--stroke-1); border-radius: 6px; background: transparent; }
+
+/* the explorer's tree (stage 4 step 2 ②-a — UI_07 12장): rows only where seen, one height (ROW_H 28) */
+.core-tree-box { flex: 1; min-height: 0; overflow: auto; position: relative; outline: none; }
+.core-tree-box:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.core-tree-box .core-row { position: absolute; left: 0; right: 0; height: 28px; display: flex; align-items: center; gap: 6px; padding-right: 8px; cursor: default; white-space: nowrap; }
+.core-tree-box .core-row:hover { background: var(--fill-hover); }
+.core-tree-box .core-row.picked { background: var(--fill-selected); }
+.core-tree-box .core-row.picked .t-tick, .core-tree-box .core-row.picked .t-label { color: var(--text-2); }
+.core-tree-box .core-row.cur { box-shadow: inset 0 0 0 1px var(--accent); }
+.core-tree-box .core-row.focus { outline: 1px dashed var(--stroke-3); outline-offset: -2px; }
+.core-tree-box .core-row.dim { opacity: .62; }
+.core-tree-box .core-row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.core-row-mark { flex: none; min-width: 14px; text-align: center; } /* (12 px — no bold under 14) */
+.core-row-count { flex: none; }
+.core-row-note { gap: 6px; color: var(--text-3); }

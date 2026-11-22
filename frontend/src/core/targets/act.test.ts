@@ -50,6 +50,30 @@ describe('pickAt — the one click rule (ARCH_02 6.7)', () => {
   });
 });
 
+describe('Shift and Ctrl + Shift from the explorer\'s anchor (UI_07 Q4 — review S4-1)', () => {
+  it('Shift runs from the anchor the caller gives, not from the current one', () => {
+    const m = mk([ref('box', 'A1')], { cur: ref('box', 'B2') });
+    const r = pickAt(m, 'g', ref('box', 'A3'), { shift: true, anchor: ref('box', 'A1') }, ctx());
+    expect(ids(r.model)).toEqual(['A1', 'A2', 'A3']);
+    expect(cur(r.model).cur?.id).toBe('A3');
+  });
+  it('Ctrl + Shift adds the range to what is chosen', () => {
+    const m = mk([ref('box', 'C1')]);
+    const r = pickAt(m, 'g', ref('box', 'A2'), { ctrl: true, shift: true, anchor: ref('box', 'A1') }, ctx());
+    expect(ids(r.model)).toEqual(['C1', 'A1', 'A2']);
+  });
+  it("the range stays on the anchor's level: a box clicked from a shelf anchor takes its shelf", () => {
+    const m = mk([ref('shelf', 'A')]);
+    const r = pickAt(m, 'g', ref('box', 'B1'), { shift: true, anchor: ref('shelf', 'A') }, ctx());
+    expect(ids(r.model)).toEqual(['A', 'B']);
+  });
+  it('without an anchor Shift still starts from the current one (charts and tables)', () => {
+    const m = mk([ref('box', 'A1')], { cur: ref('box', 'A1') });
+    const r = pickAt(m, 'g', ref('box', 'A3'), { shift: true }, ctx());
+    expect(ids(r.model)).toEqual(['A1', 'A2', 'A3']);
+  });
+});
+
 describe('act — the rest of the write path', () => {
   it('stamps the act (at, by) for the bus and storage order', () => {
     const r = act(mk([ref('shelf', 'A')]), 'g', { op: 'cur', ref: ref('box', 'A1') }, ctx(42));

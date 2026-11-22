@@ -82,6 +82,9 @@ registerTerms({
   'core.board.empty': '탐색기에서 선택하면 그립니다',
   'core.board.noWindow': '열린 창이 없습니다 — 리본 › 홈 › 창에서 엽니다',
   'core.explorer.go': '탐색기로',
+  'core.tree.loading': '읽는 중',
+  'core.tree.failed': '읽지 못함 — {why}',
+  'core.tree.reread': '다시 읽기',
   'core.theme.dark': '어둡게',
   'core.theme.light': '밝게',
 }, 'core');

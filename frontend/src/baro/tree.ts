@@ -1,0 +1,167 @@
+// The process side's tree (docs/v070/arch/ARCH_02 6.1 TreeProvider · UI_07 12장 "baro 가 줄 것"): data set ›
+// equipment › product model › roll › bar. Equipment, models and rolls come in one read per data set (`/explorer`), a
+// roll's bars when the roll opens (`/explorer/bars`) — once each; a failed read says why and can be asked again.
+// Ids: equipment `EQ001` · model `EQ001|CM03` · roll `EQ001|CM03|R00101000@20261109T1052` · bar its uid.
+import type { TreeView } from '../core/targets/tree';
+import type { Fence, Kind, TargetRef } from '../core/targets/types';
+
+// names are taken as stable in step 2 ②-a; a roll can be split again by the roll correction (NOTE_Q3) — its anchor
+// (`stable: 'tree'`) comes with the tree's version (ARCH_02 6.1). The layer, a positional kind, comes with the windows.
+export const BARO_KINDS: Kind[] = [
+  { id: 'dataset', parent: null, term: 'baro.k.dataset', stable: true, positional: false, pick: false },
+  { id: 'eq', parent: 'dataset', term: 'baro.k.eq', stable: true, positional: false, pick: true },
+  { id: 'product', parent: 'eq', term: 'baro.k.product', stable: true, positional: false, pick: true },
+  { id: 'roll', parent: 'product', term: 'baro.k.roll', stable: true, positional: false, pick: true },
+  { id: 'bar', parent: 'roll', term: 'baro.k.bar', stable: true, positional: false, pick: true },
+];
+
+type Roll = { roll: string; n_bars: number; n_all: number; worst: string | null; start: string | null };
+type RawTree = { equipments: { equip: string; n_bars: number; products: { product: string; n_bars: number; rolls: Roll[] }[] }[] };
+type RawBar = { uid: string; label: string; grade: string | null; n_layers: number; status: string; start: string | null };
+
+/** What the explorer shows of a node. */
+export type NodeInfo = { label: string; full?: string; count?: number; unit?: string; mark?: string | null };
+type Load = { state: 'loading' } | { state: 'failed'; why: string } | { state: 'ready' };
+
+const naturally = (a: string, b: string) => a.localeCompare(b, 'ko', { numeric: true });
+const ROLL_CODE = /@.*$/;
+
+export class BaroTree implements TreeView {
+  private trees = new Map<string, Load>(); // root → the /explorer read
+  private kids = new Map<string, TargetRef[]>(); // node key → children in tree order
+  private up = new Map<string, TargetRef>(); // node key → parent
+  private info = new Map<string, NodeInfo>();
+  private bars = new Map<string, Load>(); // roll key → the /explorer/bars read
+  private order = new Map<string, number>(); // node key → rank among its kind
+  private listeners = new Set<() => void>();
+  private stamp = 0;
+  constructor(private base = '/api') {}
+
+  /** Bumped whenever something new is known (the explorer redraws; resolve may change). */
+  get version(): number { return this.stamp; }
+  subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
+  private tell() { this.stamp++; for (const f of this.listeners) f(); }
+
+  static key = (r: TargetRef) => `${r.root}/${r.kind}:${r.id}`;
+  rootRef = (root: string): TargetRef => ({ root, kind: 'dataset', id: root });
+
+  /** The state of a node's children: ready, loading (asked now if never asked), or failed with why. */
+  loadOf(ref: TargetRef): Load {
+    if (ref.kind === 'dataset') { const s = this.trees.get(ref.root); if (!s) { void this.readTree(ref.root); return { state: 'loading' }; } return s; }
+    if (ref.kind === 'roll') { const s = this.bars.get(BaroTree.key(ref)); if (!s) { void this.readBars(ref); return { state: 'loading' }; } return s; }
+    if (ref.kind === 'bar') return { state: 'ready' };
+    return this.loadOf(this.rootRef(ref.root)); // equipment · model: with the data set's tree
+  }
+  /** Ask again after a failure ([다시 읽기]). */
+  reread(ref: TargetRef): void {
+    if (ref.kind === 'roll') { this.bars.delete(BaroTree.key(ref)); void this.readBars(ref); }
+    else { this.trees.delete(ref.root); void this.readTree(ref.root); }
+  }
+  describe(ref: TargetRef): NodeInfo { return this.info.get(BaroTree.key(ref)) ?? { label: ref.id }; }
+
+  private async readTree(root: string) {
+    this.trees.set(root, { state: 'loading' });
+    try {
+      const r = await fetch(`${this.base}/explorer?dataset=${encodeURIComponent(root)}`);
+      if (!r.ok) throw new Error(`${r.status}`);
+      const t = (await r.json()) as RawTree;
+      const rootRef = this.rootRef(root);
+      const eqs = [...t.equipments].sort((a, b) => naturally(a.equip, b.equip));
+      this.setKids(rootRef, eqs.map((e) => ({ root, kind: 'eq', id: e.equip })));
+      for (const e of eqs) {
+        const er: TargetRef = { root, kind: 'eq', id: e.equip };
+        this.info.set(BaroTree.key(er), { label: e.equip, count: e.n_bars, unit: 'bar' });
+        const ps = [...e.products].sort((a, b) => naturally(a.product, b.product));
+        this.setKids(er, ps.map((p) => ({ root, kind: 'product', id: `${e.equip}|${p.product}` })));
+        for (const p of ps) {
+          const pr: TargetRef = { root, kind: 'product', id: `${e.equip}|${p.product}` };
+          this.info.set(BaroTree.key(pr), { label: p.product, count: p.n_bars, unit: 'bar' });
+          const rs = [...p.rolls].sort((a, b) => naturally(a.roll, b.roll));
+          this.setKids(pr, rs.map((x) => ({ root, kind: 'roll', id: `${e.equip}|${p.product}|${x.roll}` })));
+          for (const x of rs) this.info.set(BaroTree.key({ root, kind: 'roll', id: `${e.equip}|${p.product}|${x.roll}` }), { label: x.roll.replace(ROLL_CODE, ''), full: x.roll, count: x.n_bars, unit: 'bar', mark: x.worst });
+        }
+      }
+      this.rerank();
+      this.trees.set(root, { state: 'ready' });
+    } catch (e) { this.trees.set(root, { state: 'failed', why: e instanceof Error ? e.message : String(e) }); }
+    this.tell();
+  }
+
+  private async readBars(roll: TargetRef) {
+    const k = BaroTree.key(roll);
+    this.bars.set(k, { state: 'loading' });
+    const [eq, product, code] = roll.id.split('|');
+    try {
+      const q = new URLSearchParams({ dataset: roll.root, eq, product, roll: code });
+      const r = await fetch(`${this.base}/explorer/bars?${q}`);
+      if (!r.ok) throw new Error(`${r.status}`);
+      const bs = ((await r.json()) as RawBar[]).slice().sort((a, b) => naturally(a.label, b.label));
+      this.setKids(roll, bs.map((b) => ({ root: roll.root, kind: 'bar', id: b.uid })));
+      for (const b of bs) this.info.set(BaroTree.key({ root: roll.root, kind: 'bar', id: b.uid }), { label: b.label.replace(/^Bar(\d)/, 'Bar $1'), full: b.uid, count: b.n_layers, unit: 'layer', mark: b.grade });
+      this.rerank();
+      this.bars.set(k, { state: 'ready' });
+    } catch (e) { this.bars.set(k, { state: 'failed', why: e instanceof Error ? e.message : String(e) }); }
+    this.tell();
+  }
+
+  private setKids(parent: TargetRef, kids: TargetRef[]) {
+    this.kids.set(BaroTree.key(parent), kids);
+    for (const c of kids) this.up.set(BaroTree.key(c), parent);
+  }
+  private rerank() {
+    const seen = new Map<string, number>();
+    const walk = (r: TargetRef) => {
+      for (const c of this.kids.get(BaroTree.key(r)) ?? []) { const n = seen.get(c.kind) ?? 0; seen.set(c.kind, n + 1); this.order.set(BaroTree.key(c), n); walk(c); }
+    };
+    for (const root of this.trees.keys()) walk(this.rootRef(root));
+  }
+
+  /** The ancestors of a node, root first, from what is known — a bar's roll is in its uid only after the roll read. */
+  path(ref: TargetRef): TargetRef[] | undefined {
+    if (ref.kind === 'dataset') return [];
+    const out: TargetRef[] = [];
+    for (let r = this.parent(ref); r; r = this.parent(r)) out.unshift(r);
+    return out.length || ref.kind === 'eq' ? out : this.guessPath(ref);
+  }
+  /** A node not read yet (a bar chosen elsewhere): its path from its own id — equipment · model · roll prefixes. */
+  private guessPath(ref: TargetRef): TargetRef[] | undefined {
+    const root = this.rootRef(ref.root);
+    const parts = ref.kind === 'bar' ? undefined : ref.id.split('|');
+    if (!parts) return undefined;
+    const out: TargetRef[] = [root];
+    for (let i = 1; i < parts.length; i++) out.push({ root: ref.root, kind: ['eq', 'product', 'roll'][i - 1], id: parts.slice(0, i).join('|') });
+    return out;
+  }
+
+  // ── TreeView (core/targets) ──
+  kind(id: string): Kind | undefined { return BARO_KINDS.find((k) => k.id === id); }
+  parent(ref: TargetRef): TargetRef | null | undefined {
+    if (ref.kind === 'dataset') return null;
+    if (ref.kind === 'eq') return this.rootRef(ref.root);
+    const p = this.up.get(BaroTree.key(ref));
+    if (p) return p;
+    if (ref.kind === 'product' || ref.kind === 'roll') { const parts = ref.id.split('|'); return { root: ref.root, kind: ref.kind === 'product' ? 'eq' : 'product', id: parts.slice(0, -1).join('|') }; }
+    return undefined; // a bar not read yet
+  }
+  children(ref: TargetRef, fence: Fence): TargetRef[] | undefined {
+    void fence; // the period fence comes with the filter (step 2 ②-b)
+    if (this.loadOf(ref).state !== 'ready') return undefined;
+    return this.kids.get(BaroTree.key(ref)) ?? [];
+  }
+  rank(ref: TargetRef): number | undefined { return this.order.get(BaroTree.key(ref)); }
+  inFence(ref: TargetRef, fence: Fence): boolean | undefined { void ref; void fence; return true; }
+  between(a: TargetRef, b: TargetRef, fence: Fence): TargetRef[] | undefined {
+    void fence;
+    if (a.kind !== b.kind || a.root !== b.root) return undefined;
+    const ra = this.rank(a), rb = this.rank(b);
+    if (ra === undefined || rb === undefined) return undefined;
+    const [lo, hi] = ra <= rb ? [ra, rb] : [rb, ra];
+    const out: TargetRef[] = [];
+    const walk = (r: TargetRef) => {
+      for (const c of this.kids.get(BaroTree.key(r)) ?? []) { if (c.kind === a.kind) { const n = this.order.get(BaroTree.key(c))!; if (n >= lo && n <= hi) out.push(c); } else walk(c); }
+    };
+    walk(this.rootRef(a.root));
+    return out.length === hi - lo + 1 ? out : undefined; // a level not read across the range: not known yet
+  }
+  find(): { k: 'same' } { return { k: 'same' }; }
+}

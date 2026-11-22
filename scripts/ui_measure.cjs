@@ -31,7 +31,7 @@ function measureInPage() {
     ['frame-tick', '.t-tick'],                 // scale · unit · count · group name · status line · the toolbar's side note (frame)
     ['range', '.fprun-label .muted'],          // a chart row's value range
     ['strip-name', '.fprun-rowname'],          // a small strip's name (기울기 · Datum · 흔들림)
-    ['symbol', 'text[data-testid="fprun-rt-out"], .core-chip.t-mark'], // marks: outlier symbols · the sync tag
+    ['symbol', 'text[data-testid="fprun-rt-out"], .core-chip.t-mark, .core-row-mark'], // marks: outlier symbols · the sync tag
   ];
   const hex = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map((x) => parseFloat(x)); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
   const parseVar = (name) => { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); const d = document.createElement('div'); d.style.color = v; document.body.appendChild(d); const c = hex(getComputedStyle(d).color); d.remove(); return c; };

@@ -1,0 +1,197 @@
+// The explorer's tree (docs/v070/ui/UI_07 12장 "core 가 갖출 것" — stage 4 step 2 ②-a): rows drawn only where seen
+// (one row height), opening asks the source for children (a loading row · a failed row with [다시 읽기]), clicks and
+// keys go to the one click rule (`pickAt` — through `pick`), the current one is followed (its ancestors open and it
+// scrolls into view). The part knows no word of the process: the source describes every row.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import type { Mods } from '../targets/act';
+import { keyOf, sameRef, type TargetRef } from '../targets/types';
+import { t } from '../terms';
+import { Icon } from './Icon';
+import { tip } from './tipProps';
+
+export const ROW_H = 28;
+
+/** What the source says of a row: its name (and the whole name for the tooltip), the count as words, a mark (a letter
+ *  and a colour name — UI_07 ② 다 · 라), whether it can be chosen, and its icon. */
+export type RowInfo = { label: string; full?: string; count?: string; mark?: { text: string; color?: string } | null; pick: boolean; icon?: string; dim?: boolean;
+  /** A row that is not chosen but goes somewhere (another root — UI_07 Q8). */
+  go?: () => void };
+export type Load = { state: 'ready' } | { state: 'loading' } | { state: 'failed'; why: string };
+
+export type TreeSource = {
+  readonly version: number;
+  subscribe(fn: () => void): () => void;
+  /** The roots shown (the current one first). */
+  roots(): TargetRef[];
+  load(ref: TargetRef): Load;
+  children(ref: TargetRef): TargetRef[];
+  info(ref: TargetRef): RowInfo;
+  reread(ref: TargetRef): void;
+  /** The ancestors, root first (undefined: not known yet). */
+  path(ref: TargetRef): TargetRef[] | undefined;
+  leaf(ref: TargetRef): boolean;
+};
+
+type Line =
+  | { k: 'node'; ref: TargetRef; key: string; depth: number; open: boolean; leaf: boolean; info: RowInfo }
+  | { k: 'loading'; key: string; depth: number }
+  | { k: 'failed'; key: string; depth: number; of: TargetRef; why: string };
+
+function flatten(src: TreeSource, open: Set<string>): Line[] {
+  const out: Line[] = [];
+  const walk = (ref: TargetRef, depth: number) => {
+    const key = keyOf(ref);
+    const leaf = src.leaf(ref);
+    const isOpen = !leaf && open.has(key);
+    out.push({ k: 'node', ref, key, depth, open: isOpen, leaf, info: src.info(ref) });
+    if (!isOpen) return;
+    const l = src.load(ref);
+    if (l.state === 'loading') out.push({ k: 'loading', key: `${key}#loading`, depth: depth + 1 });
+    else if (l.state === 'failed') out.push({ k: 'failed', key: `${key}#failed`, depth: depth + 1, of: ref, why: l.why });
+    else for (const c of src.children(ref)) walk(c, depth + 1);
+  };
+  for (const r of src.roots()) walk(r, 0);
+  return out;
+}
+
+export type TreePaneProps = {
+  source: TreeSource;
+  /** Open nodes (keys) — kept by the frame per root (UI_07 ③ Q3). */
+  open: string[];
+  setOpen: (keys: string[]) => void;
+  members: TargetRef[];
+  cur: TargetRef | null;
+  pick: (ref: TargetRef, mods: Mods) => void;
+  onEnter?: () => void;
+  onEscape?: () => void;
+  onDouble?: (ref: TargetRef) => void;
+};
+
+export function TreePane(p: TreePaneProps) {
+  const { source } = p;
+  const [, redraw] = useState(0);
+  useEffect(() => source.subscribe(() => redraw((n) => n + 1)), [source]);
+  const open = useMemo(() => new Set(p.open), [p.open]);
+  const lines = flatten(source, open); // (the source's version changes the lines — recomputed every draw, cheap)
+  const box = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ top: 0, h: 600 });
+  const [focus, setFocus] = useState<string | null>(null);
+  const anchor = useRef<TargetRef | null>(null);
+  const members = useMemo(() => new Set(p.members.map(keyOf)), [p.members]);
+  const curKey = p.cur ? keyOf(p.cur) : null;
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setView((v) => ({ ...v, h: el.clientHeight })));
+    ro.observe(el);
+    setView({ top: el.scrollTop, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  // follow the current one, wherever it changed (UI_07 E-17 · E-54): open its ancestors, then bring it into view
+  const followed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!p.cur || !curKey || followed.current === curKey) return;
+    const path = source.path(p.cur);
+    if (!path) return; // not known yet — tried again when the source learns more (version)
+    const need = path.map(keyOf).filter((k) => !open.has(k));
+    if (need.length) { p.setOpen([...p.open, ...need]); return; }
+    const i = lines.findIndex((l) => l.k === 'node' && l.key === curKey);
+    if (i < 0) return;
+    followed.current = curKey;
+    const el = box.current;
+    if (el && (i * ROW_H < el.scrollTop || (i + 1) * ROW_H > el.scrollTop + el.clientHeight)) el.scrollTop = Math.max(0, i * ROW_H - el.clientHeight / 2);
+  });
+
+  const toggle = (key: string, on?: boolean) => {
+    const isOpen = open.has(key);
+    const want = on ?? !isOpen;
+    if (want === isOpen) return;
+    p.setOpen(want ? [...p.open, key] : p.open.filter((k) => k !== key));
+  };
+  const choose = (ref: TargetRef, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
+    const mods: Mods = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, anchor: anchor.current };
+    if (!e.shiftKey) anchor.current = ref;
+    setFocus(keyOf(ref));
+    p.pick(ref, mods);
+  };
+
+  const nodes = lines.filter((l): l is Extract<Line, { k: 'node' }> => l.k === 'node');
+  const fi = Math.max(0, nodes.findIndex((l) => l.key === (focus ?? curKey)));
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const at = nodes[fi];
+    if (!at) return;
+    const go = (j: number) => { const n = nodes[Math.max(0, Math.min(nodes.length - 1, j))]; if (n) { setFocus(n.key); scrollTo(n.key); } };
+    switch (e.key) {
+      case 'ArrowDown': e.preventDefault(); go(fi + 1); break;
+      case 'ArrowUp': e.preventDefault(); go(fi - 1); break;
+      case 'ArrowRight': e.preventDefault(); if (!at.leaf && !at.open) toggle(at.key, true); else go(fi + 1); break;
+      case 'ArrowLeft': {
+        e.preventDefault();
+        if (at.open) toggle(at.key, false);
+        else { const up = source.path(at.ref)?.slice(-1)[0]; if (up) { setFocus(keyOf(up)); scrollTo(keyOf(up)); } }
+        break;
+      }
+      case ' ': e.preventDefault(); if (at.info.pick) choose(at.ref, { ctrlKey: true, metaKey: false, shiftKey: false }); break;
+      case 'Enter': e.preventDefault(); p.onEnter?.(); break;
+      case 'Escape': p.onEscape?.(); break;
+      case 'a': case 'A': {
+        if (!(e.ctrlKey || e.metaKey) || !at.info.pick) return;
+        e.preventDefault(); // all of the same level under the same parent (UI_02 2.3)
+        const sibs = nodes.filter((n) => n.depth === at.depth && n.info.pick && sameRef(source.path(n.ref)?.slice(-1)[0] ?? null, source.path(at.ref)?.slice(-1)[0] ?? null));
+        if (sibs.length) { p.pick(sibs[0].ref, {}); p.pick(sibs[sibs.length - 1].ref, { shift: true, anchor: sibs[0].ref }); anchor.current = sibs[0].ref; }
+        break;
+      }
+      default: break;
+    }
+  };
+  const scrollTo = (key: string) => {
+    const i = lines.findIndex((l) => l.key === key);
+    const el = box.current;
+    if (!el || i < 0) return;
+    if (i * ROW_H < el.scrollTop) el.scrollTop = i * ROW_H;
+    else if ((i + 1) * ROW_H > el.scrollTop + el.clientHeight) el.scrollTop = (i + 1) * ROW_H - el.clientHeight;
+  };
+
+  // only the rows in view (and a few around) are drawn (UI_07 E-15)
+  const first = Math.max(0, Math.floor(view.top / ROW_H) - 6);
+  const last = Math.min(lines.length, Math.ceil((view.top + view.h) / ROW_H) + 6);
+  const focusKey = nodes[fi]?.key ?? null;
+  return (
+    <div ref={box} className="core-tree-box" role="tree" aria-label={t('core.explorer')} aria-multiselectable="true" tabIndex={0}
+      onScroll={(e) => setView({ top: e.currentTarget.scrollTop, h: e.currentTarget.clientHeight })} onKeyDown={keys}
+      aria-activedescendant={focusKey ? `tree-${focusKey}` : undefined} data-testid="tree" data-rows={lines.length}>
+      <div style={{ height: lines.length * ROW_H, position: 'relative' }}>
+        {lines.slice(first, last).map((l, j) => {
+          const top = (first + j) * ROW_H;
+          const pad = 8 + l.depth * 16;
+          if (l.k === 'loading') return <div key={l.key} className="core-row core-row-note t-label" style={{ top, paddingLeft: pad + 20 }} role="none">{t('core.tree.loading')}</div>;
+          if (l.k === 'failed') return (
+            <div key={l.key} className="core-row core-row-note t-body" style={{ top, paddingLeft: pad + 20 }} role="none" data-testid="tree-failed">
+              <Icon name="s-warn" size={16} /><span className="core-ellipsis">{t('core.tree.failed', { why: l.why })}</span>
+              <button type="button" className="core-link t-body" onClick={() => source.reread(l.of)}>{t('core.tree.reread')}</button>
+            </div>);
+          const picked = members.has(l.key);
+          const cur = curKey === l.key;
+          const i = l.info;
+          return (
+            <div key={l.key} id={`tree-${l.key}`} role="treeitem" aria-level={l.depth + 1} aria-selected={i.pick ? picked : undefined} aria-expanded={l.leaf ? undefined : l.open}
+              className={`core-row${picked ? ' picked' : ''}${cur ? ' cur' : ''}${focusKey === l.key ? ' focus' : ''}${i.dim ? ' dim' : ''}`} style={{ top, paddingLeft: pad }}
+              data-key={l.key} {...tip({ name: i.full ?? i.label, onlyCut: !i.full })}
+              onClick={(e: MouseEvent) => { if (i.go) i.go(); else if (i.pick) choose(l.ref, e); else { setFocus(l.key); toggle(l.key); } }}
+              onDoubleClick={() => { if (i.pick && p.onDouble) p.onDouble(l.ref); else toggle(l.key); }}>
+              <span className="core-fold" onClick={(e) => { e.stopPropagation(); if (!l.leaf) toggle(l.key); }}>
+                {l.leaf ? null : <Icon name={l.open ? 'cd' : 'cr'} size={16} />}
+              </span>
+              {i.icon && <Icon name={i.icon} size={16} />}
+              <span className={`${picked || cur ? 't-value' : 't-body'} core-row-label`}>{i.label}</span>
+              {i.mark && <span className="t-mark core-row-mark" style={i.mark.color ? { color: `var(--${i.mark.color})` } : undefined}>{i.mark.text}</span>}
+              {i.count && <span className="t-tick core-row-count">{i.count}</span>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -71,8 +71,10 @@ function RibbonButton({ b }: { b: Button }) {
 // ── explorer ────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Row = { key: string; depth: number; label: string; icon?: string; count?: number; open?: boolean; picked?: boolean; cur?: boolean; leaf?: boolean };
 
-export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filterRef }: {
+export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filterRef, children, foot }: {
   rows: Row[]; head?: ReactNode;
+  /** The tree part (`TreePane`) in place of the simple rows; `foot` under it (the set's summary · [선택 해제]). */
+  children?: ReactNode; foot?: ReactNode;
   /** The filter text and its change — without them the field is not drawn (never a field that does nothing). */
   filter?: string; onFilter?: (s: string) => void; filterRef?: Ref<HTMLInputElement>;
   onRow: (key: string, mods: { ctrl: boolean; shift: boolean }) => void; onToggle: (key: string) => void;
@@ -85,7 +87,7 @@ export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filter
           value={filter ?? ''} onChange={(e) => onFilter(e.target.value)} data-testid="explorer-filter" />}
         {head}
       </div>
-      <ul className="core-tree" role="tree">
+      {children ?? <ul className="core-tree" role="tree">
         {rows.map((r) => (
           <li key={r.key} role="treeitem" aria-selected={!!r.picked} className={`core-row${r.picked ? ' picked' : ''}${r.cur ? ' cur' : ''}`}
             style={{ paddingLeft: 8 + r.depth * 16 }} onClick={(e) => onRow(r.key, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}>
@@ -97,7 +99,8 @@ export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filter
             {r.count != null && <span className="t-tick">{r.count}</span>}
           </li>
         ))}
-      </ul>
+      </ul>}
+      {foot}
     </aside>
   );
 }
