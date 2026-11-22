@@ -1,5 +1,5 @@
 """R 롤 FP 연속 차트 (PLAN roll 2장): the FP of every camera × axis of a roll's bars, the bars joined end to end in
-stacking order (one column per layer) — the way the company has read a roll. Only the bars of the asked rolls are read
+stacking order (one column per layer) — the way the site has read a roll. Only the bars of the asked rolls are read
 (their equipment's part, PLAN P2); a long run is thinned to `max_points` columns (min / max per column, the moving
 average's mean), a zoomed window `x0-x1` asked again at full detail.
 

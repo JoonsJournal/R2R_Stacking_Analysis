@@ -1,0 +1,17 @@
+{
+  "_about": "0-가 A-3 (U-83 · REVIEW_S1_1 3장): words a release ZIP must not carry — checked on the unzipped ZIP itself (scripts/trace_check.py), every text file and every file name. A hit fails the bundle. groups: name → regular expressions (Python re, case-insensitive). allow: the few places a hit is accepted — path (fnmatch inside the ZIP's top folder), the matched text (exact, case-insensitive) and why. An allow line without a reason is itself a failure. Not shipped (config/bundle_manifest.json does not name this file).",
+  "groups": {
+    "A tool": ["claude", "anthropic", "co-authored-by"],
+    "B workplace (ko)": ["회사", "(?<![가-힣])집\\s*PC", "(?<![가-힣])집\\s*에서", "(?<![가-힣])집-"],
+    "E workplace (en)": ["(?<![a-z])compan(?:y|ies)", "(?<![a-z])(?:work|home)[ _-]?pc(?![a-z])", "(?<![a-z])at home(?![a-z])"],
+    "C container": ["docker", "compose\\.ya?ml"],
+    "D code host": ["github", "joonsjournal"]
+  },
+  "pending": {"why": "PROPOSAL_1122_엔진의_글과_엔진_키 — 이 엔진 파일들의 글을 고치면 엔진 키가 바뀌어 모든 데이터 세트가 다시 계산됨. 정할 때까지 묶음은 만들어지지 않음(흔적 검사가 걸림). 이 목록은 저장소의 원본 시험만 건너뜀", "files": ["backend/barshape/cause.py", "backend/barshape/dataset.py", "backend/barshape/dbcheck.py", "backend/barshape/diag.py", "backend/barshape/margin.py", "backend/barshape/pipeline.py", "backend/barshape/reference.py", "backend/barshape/formats/__init__.py", "backend/barshape/formats/stacker_fpvalue_v1.yaml", "backend/barshape/whatif.py"]},
+  "allow": [
+    {"path": "frontend/dist/fonts/*-OFL.txt", "text": "github", "why": "글꼴의 라이선스 원문(SIL OFL) — 바깥 글, 고치지 않음"},
+    {"path": "frontend/dist/assets/BarView-*.js", "text": "github", "why": "3D 라이브러리(react-use-measure)가 남긴 오류 안내 주소 — 바깥 글"},
+    {"path": "frontend/dist/assets/*.js", "text": "company", "around": "\\.company\\b", "why": "엔진이 내는 만약 분석 결과의 자료 열쇠를 읽는 곳(src/views/bar/CausePanel.tsx 의 rb.<열쇠>) — REVIEW_S1_1 3장 ②: 2단계 2-5 에서 결과의 꼴과 함께 이름을 다시 정함"},
+    {"path": "backend/barshape/whatif.py", "text": "company", "around": "\\{\"company\": \\{", "why": "그 자료 열쇠를 만드는 줄 하나(whatif.py:226, 계산 옆 — U-93) — 같은 까닭"}
+  ]
+}

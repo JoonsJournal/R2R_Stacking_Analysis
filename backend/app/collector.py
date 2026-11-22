@@ -5,7 +5,7 @@ dataset: a later load of that period reads the cache instead of the DB.
 
 - missing slices of the last COLLECT_BACKFILL slices before the window are read too, so a failed or
   skipped round is filled in by the next one (the rows are de-duplicated by BarsDataIndex in the slice)
-- light on the company server: its own connection count (1) and page size (50 000), none in quiet hours
+- light on the production server: its own connection count (1) and page size (50 000), none in quiet hours
   ("22-06"), and a round is skipped while a user load is running or queued
 - the state per site (last done, rows, slices, last error with its class) is in GET /sites/{id}/collect
   and in the status line ("자동 수집 n분 전 완료")

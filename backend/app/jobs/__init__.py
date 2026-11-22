@@ -598,7 +598,7 @@ def db_source(job: Job) -> list[formats.RawFile]:
 
 def _spill_db_rows(job: Job) -> None:
     """The DB rows of the load (stitched into the dataset as db_rows.parquet) written to a staging file next to the
-    datasets and dropped from memory (a company-scale day: ≈ 0.5 GB the computation does not need)."""
+    datasets and dropped from memory (a site-scale day: ≈ 0.5 GB the computation does not need)."""
     df = job.db.get("db_rows")
     if df is None or not len(df):
         return
@@ -838,7 +838,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
     if main_ds is not None and main_ds.info.get("files"):
         if (reg.path(main_ds.info["id"]) / "dataset.json").exists():
             reg.activate(main_ds.info["id"])  # first-visit default = the dataset loaded last
-        # no pre-aggregation of every equipment (PLAN P0: 76 s of a company-scale day, competing with the
+        # no pre-aggregation of every equipment (PLAN P0: 76 s of a site-scale day, competing with the
         # first screens for the GIL): the screens read the summary tables, made now in a worker process (화면 준비)
         job.enter("prepare", 1)
         from .. import summary  # noqa: PLC0415
@@ -958,7 +958,7 @@ def summarize(job: Job, results, n_ng: int) -> dict:
     import pandas as pd
     nb = pd.concat(new_bf) if new_bf else None
     varies = [t for t in tables if t["active_fp_varies"]]
-    if varies:  # one line for all of them (14 equipment · model pairs in an hour of the company-scale seed)
+    if varies:  # one line for all of them (14 equipment · model pairs in an hour of the site-scale seed)
         job.log("warn", f"파일마다 활성 FP 채널이 다른 설비·제품 모델 {len(varies)}쌍 — 표의 '(파일마다 다름)' 참고: "
                         f"{', '.join(fp_varies_text(t) for t in varies[:6])}{' …' if len(varies) > 6 else ''}")
     defaults = sorted({t["product"] for t in tables if t["nominal_default"]})

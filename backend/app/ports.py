@@ -1,4 +1,4 @@
-"""Default ports from ports.json at the repo root (web 8010 / api 8011 = ports assigned on the work PC).
+"""Default ports from ports.json at the repo root (web 8010 / api 8011 = ports assigned on the production PC).
 
 Environment variables R2R_WEB_PORT / R2R_API_PORT override them. The same file is read by
 frontend/vite.config.ts, frontend/playwright.config.ts and the Makefile, and is part of every bundle.

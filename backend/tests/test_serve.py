@@ -52,7 +52,7 @@ def test_missing_frontend_build_explains_both_fixes(tmp_path, monkeypatch, capsy
         port = s.getsockname()[1]
     assert serve.main(["--mode", "single", "--port", str(port)]) == 0
     out = capsys.readouterr().out
-    assert "화면 빌드(frontend/dist)가 없습니다" in out and "bundle_<버전>.zip" in out and "npm ci && npm run build" in out
+    assert "화면 빌드(frontend/dist)가 없습니다" in out and "Sherlock_BARo_ANDA_<판>.zip" in out and "npm ci && npm run build" in out
 
 
 def test_bundle_check_requires_the_built_screen(tmp_path):
@@ -123,7 +123,7 @@ def test_make_bundle_fails_without_frontend_build(tmp_path, monkeypatch):
     spec.loader.exec_module(mb)
     monkeypatch.setattr(mb, "run", lambda cmd, cwd: None)  # the frontend build "produces nothing"
     with pytest.raises(SystemExit, match="dist"):
-        mb.build("HEAD", "test", tmp_path)
+        mb.build("HEAD", "0.0.0-test", tmp_path)
     assert list(tmp_path.glob("*.zip")) == []
 
 

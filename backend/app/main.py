@@ -45,7 +45,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="R2R Stacking Bar Analysis API", version="0.4.0", lifespan=lifespan)
 logs.install(app)
-# compressed answers (PLAN P4: the ② timeline of a company-scale day is 487 KB as JSON, 87 KB gzipped); the
+# compressed answers (PLAN P4: the ② timeline of a site-scale day is 487 KB as JSON, 87 KB gzipped); the
 # load progress stream (text/event-stream) is left as it is. RC6 검토 R1-3: level 4, not the default 9 — a zoomed FP run of
 # a day (2.3 MB) took 619 ms to compress at 9 and 30 ms at 4 (383 → 440 KB); the zoom's answer is the screen's wait
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=4)
@@ -219,7 +219,7 @@ def reference_label(ref: str = "datum", n: int | None = None, n_layers: int | No
 
 
 def _ref(ref: str, n: int | None) -> tuple[str, int]:
-    """The one calculation reference (company Datum); rc3 values (median / mean / raw / early) read as it."""
+    """The one calculation reference (standard Datum); rc3 values (median / mean / raw / early) read as it."""
     from barshape import reference
     return reference.normalize_ref(ref), reference.datum_n(n)
 

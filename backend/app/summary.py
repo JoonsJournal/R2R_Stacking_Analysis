@@ -101,7 +101,7 @@ def write(path: Path, info: dict, tables: dict[str, pd.DataFrame], seconds: floa
 
 def _per_part(data: dataset.Data) -> tuple[pd.DataFrame, dict]:
     """bar_quality and bar_bands of a lazily read dataset, one equipment's layer tables at a time (rc4 memory: a
-    company-scale day is never read whole) — the same per-bar functions, so the same values."""
+    site-scale day is never read whole) — the same per-bar functions, so the same values."""
     qs, bands = [], {}
     for d in sorted((Path(data.lazy_path) / dataset.PARTS).iterdir()):
         if not (d / "layer_disp.parquet").exists():
@@ -207,7 +207,7 @@ def prepare_at(path: str, meta_dir: str, n_workers: int | None) -> dict:
     return out
 
 
-PREPARE_TIMEOUT_S = 1800  # a company-scale day: recompute ≈ 1 min, conversion ≈ 15 s; a stuck worker is replaced
+PREPARE_TIMEOUT_S = 1800  # a site-scale day: recompute ≈ 1 min, conversion ≈ 15 s; a stuck worker is replaced
 
 
 def _reset_pool() -> None:

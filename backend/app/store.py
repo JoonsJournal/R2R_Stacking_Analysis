@@ -338,7 +338,7 @@ class Store:
         """The View of a dataset, loaded from disk (and refreshed if its cache key is stale) when not in
         memory. KeyError for an unknown id. Reading one dataset never blocks requests for another (a lock per
         dataset; the screens compute their aggregates on demand, per equipment — PLAN P0: pre-aggregating
-        every equipment here took 76 s of a company-scale day)."""
+        every equipment here took 76 s of a site-scale day)."""
         with self.lock:
             v = self.views.get(ds_id)
             if v is not None:
@@ -419,7 +419,7 @@ class Store:
 
     def startup(self, preload: bool = False) -> None:
         """Read the metadata; a dataset is read from disk on its first request (PLAN P0: preloading the default
-        one kept a company-scale server from answering for 80 s). preload=True (tests, the legacy path): load the
+        one kept a site-scale server from answering for 80 s). preload=True (tests, the legacy path): load the
         default dataset now. Bootstraps the synthetic_v0 dataset from raw_dir when there is none."""
         with self.lock:
             self.load_meta()
@@ -576,7 +576,7 @@ def _datum_info(g: dict, lay: dict, d_all: np.ndarray | None, li: np.ndarray, od
 
 @lru_cache(maxsize=256)
 def bar_margin(uid: str, key: str) -> dict | None:
-    """DB bars: the company's margin rates per point and layer next to ours (the analysis core, official N = 20,
+    """DB bars: the site's margin rates per point and layer next to ours (the analysis core, official N = 20,
     this segment's rows — layer_disp), MARGIN, GRADE (ours A–D), 'outside', the design L / W and the A / B / C
     limits. None for file bars or datasets without the DB margin columns. A bar without layers 1…20 keeps the DB's
     MARGIN · GRADE (ours NaN, no_datum = True — fix 21: "원인 분해 불가 — 앞 시간대를 추가 로드")."""
@@ -615,7 +615,7 @@ def bar_cams(uid: str, n: int | None, key: str, margin: bool = True) -> dict | N
       d      = the analysis core's cleaned Datum displacement (official N, or the exploration N) — the same
                numbers as the corners and the indices
       datum  = per parity, the mean of (actual − d) over that parity's layers without an outlier
-      l_pct / w_pct = our margin rates (official N = 20 always — the company's definition); margin=False: left out
+      l_pct / w_pct = our margin rates (official N = 20 always — the standard definition); margin=False: left out
     An OFF camera: actual only. None when the bar has no layer rows."""
     from barshape import reference
     v = store.view

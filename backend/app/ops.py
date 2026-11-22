@@ -121,7 +121,7 @@ def _run(ids: list[str], names: dict[str, str]) -> None:
 
 # ---------------------------------------------------------------------- O7 대용량 가드
 
-# measured (rc4, the load in equipment pieces): a company-scale day, 1.34 M layer rows → the load process peaks at
+# measured (rc4, the load in equipment pieces): a site-scale day, 1.34 M layer rows → the load process peaks at
 # 1.5 … 2.0 GB (the fetched rows and their normalisation; the computation is held to one piece at a time)
 LOAD_BYTES_PER_ROW = 1500
 LOAD_BASE_BYTES = 200 * 2**20  # the process itself (Python, numpy, pandas, the pool)

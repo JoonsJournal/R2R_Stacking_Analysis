@@ -27,7 +27,7 @@ FRAME_PIECE = 20_000  # rows per piece of rows_frame (each conversion step holds
 
 def rows_frame(names: list[str], rows: list[tuple]) -> pd.DataFrame:
     """DB rows as a frame with logical column names; decimals as floats (parquet-safe). Built in pieces of
-    FRAME_PIECE rows, the other threads let in between (rc4 P9: one frame of a company-scale day held the server's
+    FRAME_PIECE rows, the other threads let in between (rc4 P9: one frame of a site-scale day held the server's
     interpreter for seconds — the screens' requests waited)."""
     if len(rows) <= FRAME_PIECE:
         return _frame(names, rows, None)

@@ -36,7 +36,7 @@ def rows_per_s(site) -> tuple[float, str]:
     return DEFAULT_ROWS_PER_S, "초기값"
 
 
-DEFAULT_PROCESS_MS_PER_ROW = 0.07  # normalise + indices + grouping after the download (Docker, company scale)
+DEFAULT_PROCESS_MS_PER_ROW = 0.07  # normalise + indices + grouping after the download (the test DB, site scale)
 # RC8 I9: reading the server's row cache (its parquet slices) — a load all from the cache (342,429 rows) said "about 29 s"
 # and took 52 s: the cached rows were counted as nothing. Learned from the loads read wholly from the cache.
 DEFAULT_CACHE_MS_PER_ROW = 0.06

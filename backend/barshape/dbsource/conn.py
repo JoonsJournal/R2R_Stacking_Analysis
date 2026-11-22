@@ -105,7 +105,7 @@ def test(t: Target) -> dict:
 
     The server version is asked alone; whether the session is encrypted comes from
     sys.dm_exec_connections, which a plain read account may not see (error 297 on the 부산 server) —
-    then encrypted = None ("확인 불가") and the connection is still ok (company fix, 2026-11-06)."""
+    then encrypted = None ("확인 불가") and the connection is still ok (site fix, 2026-11-06)."""
     t0 = time.perf_counter()
     try:
         conn, driver = connect(t)

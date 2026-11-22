@@ -1,4 +1,4 @@
-"""[롤 경향 조정 요약] (docs/RC6_DESIGN_ROLL_TREND.md 12.1): the company's statistics cannot leave the company, so the
+"""[롤 경향 조정 요약] (docs/RC6_DESIGN_ROLL_TREND.md 12.1): the site's statistics cannot leave the site, so the
 thresholds are tuned from a few numbers on one screen, copied by hand — aggregates only (shares, medians), no equipment,
 model or roll name, no measured value. Over the rolls whose heavy step is made; more are made on request (bounded)."""
 from __future__ import annotations
@@ -58,7 +58,7 @@ def _keep_failed(bad: dict[str, str]) -> None:
 
 
 def _kind(e: BaseException) -> str:
-    """The kind of a failure only — no name, no value (it is copied by hand out of the company)."""
+    """The kind of a failure only — no name, no value (it is copied by hand out of the site)."""
     if isinstance(e, OSError):
         return "저장 못 함"
     if isinstance(e, MemoryError):
@@ -172,7 +172,7 @@ def _row(eq: str, prod: str, roll: str, s: dict) -> dict:
         rho = rst.get("rho")
         row["rho"] = "≥ 80 %" if rho is not None and rho >= s["reset_high"] else "≤ 20 %" if rho is not None and rho <= s["reset_low"] else \
             "사이" if rho is not None else "계산 못 함"
-        # (RC8 R9-1: why not — counted only, the judgement is the same; the company's 65.7 % has no known cause yet)
+        # (RC8 R9-1: why not — counted only, the judgement is the same; the site's 65.7 % has no known cause yet)
         row["rho_why"] = None if rho is not None else "no_main" if not main else "few_pairs" if (rst.get("n") or 0) < 3 else "other"
         row["ids"] = sorted({x["id"] for x in a.get("findings", [])})
         row["out"] = [k for ob in a.get("outlier_bars", []) for k in ob["kinds"]]
@@ -198,7 +198,7 @@ def rows_missing(s: dict | None = None) -> list[tuple[str, str, str]]:
 
 
 def make_rows_job(job) -> dict:
-    """RC8 R6-1: the summary rows as a server job — "요약 줄 만들기 n / N", a cancel between rows (0.14 s a row at home;
+    """RC8 R6-1: the summary rows as a server job — "요약 줄 만들기 n / N", a cancel between rows (0.14 s a row on the development PC;
     874 rows after an update or a changed threshold took minutes inside one request)."""
     s = settings()
     job.enter("list", 1)

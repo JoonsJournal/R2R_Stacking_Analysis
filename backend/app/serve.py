@@ -10,7 +10,7 @@ split: this process supervises two children — the API (uvicorn app.main:app on
 stopped, Ctrl+C stops both, and each child exits by itself when this process disappears (it watches
 the supervisor pid), so no orphan keeps a port.
 
-Defaults: ports.json (web 8010 / api 8011, the ports assigned on the work PC), host 127.0.0.1.
+Defaults: ports.json (web 8010 / api 8011, the ports assigned on the production PC), host 127.0.0.1.
 Environment: R2R_MODE, R2R_WEB_PORT, R2R_API_PORT, R2R_HOST, R2R_API_HOST (single: R2R_PORT).
 """
 
@@ -121,7 +121,7 @@ def _print_no_dist() -> None:
     if not (spa.DIST / "index.html").exists():
         print(f"\n  [주의] 화면 빌드(frontend/dist)가 없습니다: {spa.DIST}")
         print("  지금은 API 만 동작합니다. 해결 방법 둘 중 하나:")
-        print("   ① GitHub 릴리스 Assets 의 R2R_Stacking_Analysis_bundle_<버전>.zip 을 받아 새 폴더에 풀기")
+        print("   ① 릴리스 ZIP(Sherlock_BARo_ANDA_<판>.zip)을 받아 새 폴더에 풀기")
         print("      (자동으로 붙는 'Source code (zip)' 에는 화면 빌드가 없습니다)")
         print("   ② Node.js 설치 후 frontend 폴더에서: npm ci && npm run build\n")
 
@@ -253,7 +253,7 @@ def _stop(*procs: subprocess.Popen | None) -> None:
             p.wait()
 
 
-# loopback checks never go through the PC's HTTP(S)_PROXY (a company proxy without NO_PROXY would
+# loopback checks never go through the PC's HTTP(S)_PROXY (a site proxy without NO_PROXY would
 # make the API look down forever)
 _LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 

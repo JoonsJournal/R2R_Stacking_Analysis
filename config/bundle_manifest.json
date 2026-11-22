@@ -1,0 +1,34 @@
+{
+  "_about": "0-가 A-2 (U-83): what a release ZIP carries — only these. A file in the repository that no line here names is not shipped (a new file never ships by itself). include = repository paths (fnmatch; ** = any folder depth). map = a repository file shipped under another name. made = files the bundle tool writes itself. exclude wins over include. Checked by scripts/make_bundle.py and backend/tests/test_bundle_trace.py.",
+  "include": [
+    "backend/app/**",
+    "backend/barshape/**",
+    "backend/pyproject.toml",
+    "backend/uv.lock",
+    "backend/.python-version",
+    "data/meta/**",
+    "data/raw/.gitkeep",
+    "data/datasets/.gitkeep",
+    "data/incoming/.gitkeep",
+    "data/processed/.gitkeep",
+    "data/logs/.gitkeep",
+    "config/sites.example.yaml",
+    "config/secrets.example.yaml",
+    "config/equipment_sizes.example.yaml",
+    "ports.json",
+    "run.bat",
+    "run.sh"
+  ],
+  "map": {
+    "packaging/README.txt": "README.txt",
+    "packaging/CHANGELOG.md": "docs/CHANGELOG.md"
+  },
+  "made": ["VERSION", "frontend/dist/**", "wheels/**"],
+  "exclude": [
+    "**/__pycache__/**",
+    "**/*.pyc",
+    "**/.DS_Store",
+    "**/*.map",
+    "**/tests/**"
+  ]
+}

@@ -27,7 +27,7 @@ def _stamp(p: Path) -> tuple:
 
 
 # 검토 R5-4: read once per change of either file, not on every call — heavy.key() asks per roll, and on Windows reading
-# two small files thousands of times made [더 계산] 3.3 s a roll at the company (0.29 s at home)
+# two small files thousands of times made [더 계산] 3.3 s a roll on the production PC (0.29 s on the development PC)
 _memo: dict = {"stamp": None, "s": None, "digest": None}
 
 

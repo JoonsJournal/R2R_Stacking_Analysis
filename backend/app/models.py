@@ -143,7 +143,7 @@ class BarDetail(BaseModel):
     quality: dict
     measurement_suspect: bool
     layers: LayerSeries
-    # company Datum reference only: layers behind it (odd n / even m), "기준 불안정", deviation from the design stagger
+    # standard Datum reference only: layers behind it (odd n / even m), "기준 불안정", deviation from the design stagger
     datum: dict | None = None
     # DB bars: per point margin rates, MARGIN and GRADE — ours (우리 계산) and the DB's, for the layer detail
     margin: dict | None = None

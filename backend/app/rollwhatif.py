@@ -1,6 +1,6 @@
 """PLAN K7 (common 2.8): the bars' what-if (A8) gathered per roll — the share of B / C-or-worse bars now and with each
 factor group taken out (형상·추세 · 층별 흔들림 · 초기 Datum), the improvement in %p. Computed on request for the
-chosen rolls (≈ 7 ms per bar and group on the company-scale day), cached per dataset; DB bars with our margin only.
+chosen rolls (≈ 7 ms per bar and group on the site-scale day), cached per dataset; DB bars with our margin only.
 Top factors (rc4 D-1): the TOP factors of the 12 taken out one by one whose share drops most — tried for the CAND
 factors that use the most margin (mean %p) in the bars that are bad now. The equipment's what-if (② 진단) does the
 same over its latest EQUIP_CAP valid bars."""

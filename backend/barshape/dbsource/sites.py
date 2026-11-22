@@ -26,7 +26,7 @@ class Column:
     type: str  # SQL Server type hint: bigint, int, nvarchar(100), datetime2, float, bit …
 
 
-# logical name -> default (column, type): the company log.BarsData, measured types (schema.TABLE)
+# logical name -> default (column, type): the site log.BarsData, measured types (schema.TABLE)
 DEFAULT_COLUMNS: dict[str, Column] = {c.key: Column(c.name, c.type) for c in schema.read_columns()}
 DEFAULT_FP = dict(schema.FP_PATTERN)
 
@@ -99,7 +99,7 @@ MAX_CONNECTIONS = 3  # 부산: 2 connections 1.04 s, 4 connections 3.84 s (slowe
 def _connections(sid: str, v) -> int:
     n = int(v)
     if not 1 <= n <= MAX_CONNECTIONS:
-        raise SiteError(f"sites.{sid}.download_connections = {n}: 1~{MAX_CONNECTIONS} 만 허용 (4 이상은 회사 DB 에 부담·오히려 느림)")
+        raise SiteError(f"sites.{sid}.download_connections = {n}: 1~{MAX_CONNECTIONS} 만 허용 (4 이상은 운영 DB 에 부담·오히려 느림)")
     return n
 
 

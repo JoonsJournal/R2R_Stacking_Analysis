@@ -1,4 +1,4 @@
-"""The company log.BarsData in one table — column names, measured types (부산, SQL Server 2019,
+"""The site log.BarsData in one table — column names, measured types (부산, SQL Server 2019,
 2026-11-06), what the loader reads, and the indexes. Everything else is generated from here:
 sites.DEFAULT_COLUMNS (built-in mapping), the test-seed DDL (scripts/seed_mssql.py), the `columns:`
 block of config/sites.example.yaml (`python -m barshape.dbsource.schema --example`, checked by a test)
@@ -7,7 +7,7 @@ and the dbcheck type comparison.
 Meaning (confirmed 2026-11-06): FIRST_LAYER and SAME_LAYER carry no usable meaning (FIRST_LAYER is
 kept per layer, never used for rolls); OccurredAtUtc is the DB write time (Time + 2–14 min), not UTC —
 not read. L_MARGIN / W_MARGIN = design margins (µm); A / B / C = lower limits (margin %) of grades
-A / B / C; L/W_Margin1~6 and MARGIN = values the company system computed.
+A / B / C; L/W_Margin1~6 and MARGIN = values the site system computed.
 """
 
 from __future__ import annotations
@@ -48,17 +48,17 @@ TABLE: list[Col] = [
     Col("AB_STACK_X", "int", "ab_stack_x", True, "∉ {0, 1} → X stacking (values already corrected); 1 = no meaning"),
     Col("AB_STACK_Y", "int", "ab_stack_y", True, "≠ 0 → Y stacking (odd-layer Y low by it)"),
     Col("GRADE", "int", "grade", True, "1–5 = A–E (5 = slope fail, display only)"),
-    Col("MARGIN", "int", "margin", True, "company: cumulative minimum margin %"),
+    Col("MARGIN", "int", "margin", True, "site: cumulative minimum margin %"),
     Col("W_MARGIN", "int", "w_margin", True, "design margin W (µm)"),
     Col("L_MARGIN", "int", "l_margin", True, "design margin L (µm)"),
     Col("A", "decimal(7,3)", "grade_a", True, "lower margin % of grade A [확인필요: type]"),
     Col("B", "decimal(7,3)", "grade_b", True, "lower margin % of grade B [확인필요: type]"),
     Col("C", "decimal(7,3)", "grade_c", True, "lower margin % of grade C [확인필요: type]"),
-    *[Col(f"{lw}_Margin{i}", "decimal(7,3)", f"{lw.lower()}_margin{i}", True, f"company: {lw} margin % of point {i}")
+    *[Col(f"{lw}_Margin{i}", "decimal(7,3)", f"{lw.lower()}_margin{i}", True, f"site: {lw} margin % of point {i}")
       for i in range(1, N_FP + 1) for lw in ("L", "W")],
 ]
 
-# indexes of the company table (measured 2026-11-06); the seed creates the same ones
+# indexes of the site table (measured 2026-11-06); the seed creates the same ones
 _DETAIL = ["BAR_NO", "LAYER_NO", "GRADE", "TOTAL_LAYER", *[f"{lw}_Margin{i}" for i in range(1, N_FP + 1) for lw in ("L", "W")],
            *[FP_PATTERN[k].format(i=i) for i in range(1, N_FP + 1) for k in ("dx", "dy")], "AB_STACK_X"]
 INDEXES: list[tuple[str, list[str], list[str]]] = [  # (name, keys, include) — all nonclustered
@@ -78,7 +78,7 @@ def read_columns() -> list[Col]:
 
 
 def ddl(table: str = "log.BarsData") -> str:
-    """CREATE TABLE + PK + the company indexes (test seed only — never run against a company DB)."""
+    """CREATE TABLE + PK + the site indexes (test seed only — never run against a site DB)."""
     schema, name = table.split(".", 1) if "." in table else ("dbo", table)
     cols = []
     for c in TABLE:
@@ -91,7 +91,7 @@ def ddl(table: str = "log.BarsData") -> str:
            f"CREATE TABLE [{schema}].[{name}] (\n" + ",\n".join(cols) +
            f",\n  CONSTRAINT [{PK[0]}_{name}] PRIMARY KEY CLUSTERED ([{PK[1]}])\n);"]
     for ix, keys, inc in INDEXES:
-        # exact company names on log.BarsData; other seed tables get their own (index names are per schema)
+        # exact site names on log.BarsData; other seed tables get their own (index names are per schema)
         ixn = ix if name == "BarsData" else ix.replace("BarsData", name).replace("barsData", name)
         out.append(f"CREATE NONCLUSTERED INDEX [{ixn}] ON [{schema}].[{name}] ({', '.join(f'[{k}]' for k in keys)}) "
                    f"INCLUDE ({', '.join(f'[{k}]' for k in inc)});")

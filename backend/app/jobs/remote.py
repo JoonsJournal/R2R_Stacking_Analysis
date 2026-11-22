@@ -1,5 +1,5 @@
 """rc4 A (PLAN P9): a DB load in its own process — download, normalise, analyse, save and the summary tables — so the
-server process neither runs the heavy steps nor holds the big tables (a company-scale day: 1.3 M rows; freeing or
+server process neither runs the heavy steps nor holds the big tables (a site-scale day: 1.3 M rows; freeing or
 converting them in the server held every screen request up to ~1 s). The server keeps the Job as a mirror:
 
   child → server   messages on a queue: log lines, stage changes, steps, and every SYNC_S the job's state

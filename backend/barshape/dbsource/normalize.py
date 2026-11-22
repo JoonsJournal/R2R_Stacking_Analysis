@@ -41,7 +41,7 @@ EVEN = {"false", "f", "0", "even", "n", "no", "b", "짝", "짝수"}
 
 def parse_layer_name(v) -> bool | None:
     """True = odd layer, False = even, None = unreadable (then LAYER_NO decides).
-    'A' = odd / 'B' = even (attached company document)."""
+    'A' = odd / 'B' = even (attached site document)."""
     if v is None:
         return None
     if isinstance(v, (bool, np.bool_)):
@@ -152,7 +152,7 @@ def _grade_text(v) -> str:
     return str(v)
 
 
-# kept per layer (DB values): design margins, grade limits, the company's MARGIN and point margin rates
+# kept per layer (DB values): design margins, grade limits, the site's MARGIN and point margin rates
 MARGIN_COLUMNS = ("margin", "w_margin", "l_margin", "grade_a", "grade_b", "grade_c",
                   *[f"{lw}_margin{i}" for i in range(1, 7) for lw in ("l", "w")])
 # ours next to them are computed per segment by the analysis (dataset.analyze_segment → layer_disp)

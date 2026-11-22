@@ -121,7 +121,7 @@ jobs:
     if: (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release))
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('manual-{0}', github.run_number) }}
+      VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('0.0.0-ci{0}', github.run_number) }}  # (0-가 A-4: a clean name — make_bundle drops a tag's leading v)
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -162,7 +162,7 @@ jobs:
         run: npm ci
       - name: make bundle --offline (wheels for Windows x86-64 CPython 3.12; checked inside)
         working-directory: backend
-        run: uv run python ../scripts/make_bundle.py --ref HEAD --version ci --offline
+        run: uv run python ../scripts/make_bundle.py --ref HEAD --version 0.0.0-ci --offline
       - name: Python 3.12 on the PC (like the company PC; the bundle has no Python)
         uses: actions/setup-python@v5
         with:
@@ -170,10 +170,10 @@ jobs:
       - name: unzip
         shell: pwsh
         run: |
-          $zip = Get-ChildItem release -Filter "R2R_Stacking_Analysis_bundle_ci_offline.zip"
+          $zip = Get-ChildItem release -Filter "Sherlock_BARo_ANDA_0.0.0-ci.zip"
           Write-Host "$($zip.Name) $([math]::Round($zip.Length / 1MB, 1)) MB"
           Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP\o"
-          "ROOT=$env:RUNNER_TEMP\o\R2R_Stacking_Analysis" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ROOT=$env:RUNNER_TEMP\o\Sherlock_BARo_ANDA_0.0.0-ci" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: run.bat with no internet (proxy to a dead port) — venv from wheels, reused, rebuilt for a new wheel set
         shell: pwsh
         run: |

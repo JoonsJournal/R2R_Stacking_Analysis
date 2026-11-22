@@ -7,10 +7,10 @@ sites:
     name: 부산
     country: KR
     tz: Asia/Seoul
-    host: db-server-name-or-ip      # [회사에서 입력]
+    host: db-server-name-or-ip      # [현장에서 입력]
     port: 1433
-    database: database-name         # [회사에서 입력]
-    user: read-only-account-name    # [회사에서 입력] 조회 전용 계정 권장
+    database: database-name         # [현장에서 입력]
+    user: read-only-account-name    # [현장에서 입력] 조회 전용 계정 권장
     driver: auto                    # auto (pymssql → python-tds) | pymssql | pytds
     cafile: null                    # python-tds TLS 용 서버 인증서(CA) 경로, pymssql 은 불필요
     encrypt: prefer                 # require (TLS 없으면 연결 안 함) | prefer (서버가 주면 TLS, 기본) | off
@@ -39,33 +39,33 @@ sites:
       ab_stack_x:  {name: AB_STACK_X, type: int}   # ∉ {0, 1} → X stacking (values already corrected); 1 = no meaning
       ab_stack_y:  {name: AB_STACK_Y, type: int}   # ≠ 0 → Y stacking (odd-layer Y low by it)
       grade:       {name: GRADE, type: int}   # 1–5 = A–E (5 = slope fail, display only)
-      margin:      {name: MARGIN, type: int}   # company: cumulative minimum margin %
+      margin:      {name: MARGIN, type: int}   # site: cumulative minimum margin %
       w_margin:    {name: W_MARGIN, type: int}   # design margin W (µm)
       l_margin:    {name: L_MARGIN, type: int}   # design margin L (µm)
       grade_a:     {name: A, type: "decimal(7,3)"}   # lower margin % of grade A [확인필요: type]
       grade_b:     {name: B, type: "decimal(7,3)"}   # lower margin % of grade B [확인필요: type]
       grade_c:     {name: C, type: "decimal(7,3)"}   # lower margin % of grade C [확인필요: type]
-      l_margin1:   {name: L_Margin1, type: "decimal(7,3)"}   # company: L margin % of point 1
-      w_margin1:   {name: W_Margin1, type: "decimal(7,3)"}   # company: W margin % of point 1
-      l_margin2:   {name: L_Margin2, type: "decimal(7,3)"}   # company: L margin % of point 2
-      w_margin2:   {name: W_Margin2, type: "decimal(7,3)"}   # company: W margin % of point 2
-      l_margin3:   {name: L_Margin3, type: "decimal(7,3)"}   # company: L margin % of point 3
-      w_margin3:   {name: W_Margin3, type: "decimal(7,3)"}   # company: W margin % of point 3
-      l_margin4:   {name: L_Margin4, type: "decimal(7,3)"}   # company: L margin % of point 4
-      w_margin4:   {name: W_Margin4, type: "decimal(7,3)"}   # company: W margin % of point 4
-      l_margin5:   {name: L_Margin5, type: "decimal(7,3)"}   # company: L margin % of point 5
-      w_margin5:   {name: W_Margin5, type: "decimal(7,3)"}   # company: W margin % of point 5
-      l_margin6:   {name: L_Margin6, type: "decimal(7,3)"}   # company: L margin % of point 6
-      w_margin6:   {name: W_Margin6, type: "decimal(7,3)"}   # company: W margin % of point 6
+      l_margin1:   {name: L_Margin1, type: "decimal(7,3)"}   # site: L margin % of point 1
+      w_margin1:   {name: W_Margin1, type: "decimal(7,3)"}   # site: W margin % of point 1
+      l_margin2:   {name: L_Margin2, type: "decimal(7,3)"}   # site: L margin % of point 2
+      w_margin2:   {name: W_Margin2, type: "decimal(7,3)"}   # site: W margin % of point 2
+      l_margin3:   {name: L_Margin3, type: "decimal(7,3)"}   # site: L margin % of point 3
+      w_margin3:   {name: W_Margin3, type: "decimal(7,3)"}   # site: W margin % of point 3
+      l_margin4:   {name: L_Margin4, type: "decimal(7,3)"}   # site: L margin % of point 4
+      w_margin4:   {name: W_Margin4, type: "decimal(7,3)"}   # site: W margin % of point 4
+      l_margin5:   {name: L_Margin5, type: "decimal(7,3)"}   # site: L margin % of point 5
+      w_margin5:   {name: W_Margin5, type: "decimal(7,3)"}   # site: W margin % of point 5
+      l_margin6:   {name: L_Margin6, type: "decimal(7,3)"}   # site: L margin % of point 6
+      w_margin6:   {name: W_Margin6, type: "decimal(7,3)"}   # site: W margin % of point 6
     fp: {dx: "FP{i}_DX", dy: "FP{i}_DY", enable: "FP{i}_ENABLE", count: 6}   # FP1…FP6 — DX/DY int, ENABLE bit
   philippines:                    # [확인필요] 구성 확인 전 — 테이블 조회부터 오류(구성 차이 추정). dbcheck 로 컬럼을 확인한 뒤 columns: 를 맞춘다
     name: 필리핀
     country: PH
     tz: Asia/Manila
-    host: db-server-name-or-ip      # [회사에서 입력]
+    host: db-server-name-or-ip      # [현장에서 입력]
     port: 1433
-    database: database-name         # [회사에서 입력]
-    user: read-only-account-name    # [회사에서 입력]
+    database: database-name         # [현장에서 입력]
+    user: read-only-account-name    # [현장에서 입력]
     driver: auto
     encrypt: prefer
     table: log.BarsData

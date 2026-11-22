@@ -2,7 +2,7 @@
 connection first, and Windows' asyncio Proactor loop then prints "Exception in callback
 _ProactorBasePipeTransport._call_connection_lost(None)" with ConnectionResetError [WinError 10054] (or
 ConnectionAbortedError [WinError 10053]) for each such connection — harmless (the answer was not wanted any more),
-but it fills the window the company watches. Only that clean-up failure is kept off the terminal; it is counted and
+but it fills the window the site watches. Only that clean-up failure is kept off the terminal; it is counted and
 the count goes to the log file (logs/api.log: 1st, 10th, 100th … — the diagnostic bundle has the log's end). Every
 other exception goes to asyncio's own handler as before.
 

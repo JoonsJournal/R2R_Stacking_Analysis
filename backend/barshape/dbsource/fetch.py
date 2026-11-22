@@ -77,7 +77,7 @@ def fetch(src, site: Site, f: query.Filter, pv: query.Preview, chunk: int | None
     """(logical column names, rows in index order). `src` = a SitePool (pooled connections, parallel,
     retries) or one cursor (single connection, no retry). InterruptedError on cancel. as_frame: each page made a
     frame as it arrives (stitch.rows_frame's conversion) and the rows returned as one frame — the tuples of a
-    company-scale day (≈ 2 GB of Python objects) are never held together (rc4 load memory)."""
+    site-scale day (≈ 2 GB of Python objects) are never held together (rc4 load memory)."""
     names = [k for k, _ in query.select_columns(site)]
     per_row = query.row_bytes(site)
     chunk = int(chunk or site.chunk_rows or CHUNK_ROWS)

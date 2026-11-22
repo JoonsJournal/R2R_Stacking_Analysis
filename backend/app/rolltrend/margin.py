@@ -2,7 +2,7 @@
 design margin, not one µm for every product.
 
 - The bar's design margins L · W are the DB's L_MARGIN · W_MARGIN of its layers (the layers table; read only — barshape stays
-  as it is). They are read here in the light step, so the kept heavy features (and the company's 874 rolls) stay valid.
+  as it is). They are read here in the light step, so the kept heavy features (and the 874 rolls of the site-scale seed) stay valid.
 - Which margin an axis uses is the engine's own pairing (barshape/margin.point_rates): Y stacking L ↔ Y · W ↔ X, X stacking
   L ↔ X · W ↔ Y (the bar's margin_variant); unknown → the smaller of L and W (U-13). The signals are 4 X then 4 Y, and every
   mode moves one axis (Tx Sx Ax Kx: X, the rest Y).
