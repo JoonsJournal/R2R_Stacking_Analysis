@@ -65,6 +65,8 @@ export type TreePaneProps = {
   onEnter?: () => void;
   onEscape?: () => void;
   onDouble?: (ref: TargetRef) => void;
+  /** The tree's name for assistive tech (the app's words — UI_07 E-86). */
+  label?: string;
 };
 
 export function TreePane(p: TreePaneProps) {
@@ -122,10 +124,12 @@ export function TreePane(p: TreePaneProps) {
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     const at = nodes[fi];
     if (!at) return;
-    const go = (j: number) => { const n = nodes[Math.max(0, Math.min(nodes.length - 1, j))]; if (n) { setFocus(n.key); scrollTo(n.key); } };
+    const go = (j: number) => { const n = nodes[Math.max(0, Math.min(nodes.length - 1, j))]; if (n) { setFocus(n.key); scrollTo(n.key); } return n; };
+    // ↓ ↑ move the focus and choose that row; Shift widens from the anchor (UI_07 E-45)
+    const step = (j: number) => { const n = go(j); if (n && n.info.pick && n.key !== at.key) choose(n.ref, { ctrlKey: false, metaKey: false, shiftKey: e.shiftKey }); };
     switch (e.key) {
-      case 'ArrowDown': e.preventDefault(); go(fi + 1); break;
-      case 'ArrowUp': e.preventDefault(); go(fi - 1); break;
+      case 'ArrowDown': e.preventDefault(); step(fi + 1); break;
+      case 'ArrowUp': e.preventDefault(); step(fi - 1); break;
       case 'ArrowRight': e.preventDefault(); if (!at.leaf && !at.open) toggle(at.key, true); else go(fi + 1); break;
       case 'ArrowLeft': {
         e.preventDefault();
@@ -159,7 +163,7 @@ export function TreePane(p: TreePaneProps) {
   const last = Math.min(lines.length, Math.ceil((view.top + view.h) / ROW_H) + 6);
   const focusKey = nodes[fi]?.key ?? null;
   return (
-    <div ref={box} className="core-tree-box" role="tree" aria-label={t('core.explorer')} aria-multiselectable="true" tabIndex={0}
+    <div ref={box} className="core-tree-box" role="tree" aria-label={p.label ?? t('core.explorer')} aria-multiselectable="true" tabIndex={0}
       onScroll={(e) => setView({ top: e.currentTarget.scrollTop, h: e.currentTarget.clientHeight })} onKeyDown={keys}
       aria-activedescendant={focusKey ? `tree-${focusKey}` : undefined} data-testid="tree" data-rows={lines.length}>
       <div style={{ height: lines.length * ROW_H, position: 'relative' }}>

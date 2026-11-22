@@ -187,7 +187,7 @@ export function V07App() {
         </button>) }} />
       <Explorer rows={[]} onRow={() => {}} onToggle={() => {}} head={explorerHead} filter={filter} onFilter={setFilter} filterRef={explorerFilter}>
         {source && <TreePane source={source} open={openNodes} setOpen={setOpen} members={set?.members ?? []} cur={set?.cur ?? null} pick={pick}
-          onEscape={escapeStep} onEnter={() => open(KINDS.list[0].id)} onDouble={() => setDetail(true)} />}
+          onEscape={escapeStep} onEnter={() => open(KINDS.list[0].id)} onDouble={() => setDetail(true)} label={t('baro.explorer.label')} />}
       </Explorer>
       <div className="core-board-wrap" data-area="board">
         <BoardTabs tabs={boards.list.map((b, i) => ({ id: b.id, label: t('core.board.name', { n: i + 1 }) }))} active={board.id}

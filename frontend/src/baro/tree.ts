@@ -16,11 +16,11 @@ export const BARO_KINDS: Kind[] = [
 ];
 
 type Roll = { roll: string; n_bars: number; n_all: number; worst: string | null; start: string | null };
-type RawTree = { equipments: { equip: string; n_bars: number; products: { product: string; n_bars: number; rolls: Roll[] }[] }[] };
+type RawTree = { equipments: { equip: string; n_bars: number; products: { product: string; n_bars: number; rolls: Roll[] }[] }[]; n_rolls: number };
 type RawBar = { uid: string; label: string; grade: string | null; n_layers: number; status: string; start: string | null };
 
 /** What the explorer shows of a node. */
-export type NodeInfo = { label: string; full?: string; count?: number; unit?: string; mark?: string | null };
+export type NodeInfo = { label: string; full?: string; count?: number; unit?: 'roll' | 'bar' | 'layer'; mark?: string | null };
 type Load = { state: 'loading' } | { state: 'failed'; why: string } | { state: 'ready' };
 
 const naturally = (a: string, b: string) => a.localeCompare(b, 'ko', { numeric: true });
@@ -68,14 +68,15 @@ export class BaroTree implements TreeView {
       const rootRef = this.rootRef(root);
       const eqs = [...t.equipments].sort((a, b) => naturally(a.equip, b.equip));
       this.setKids(rootRef, eqs.map((e) => ({ root, kind: 'eq', id: e.equip })));
+      this.info.set(BaroTree.key(rootRef), { label: root, count: t.n_rolls, unit: 'roll' }); // (E-5: 롤 n)
       for (const e of eqs) {
         const er: TargetRef = { root, kind: 'eq', id: e.equip };
-        this.info.set(BaroTree.key(er), { label: e.equip, count: e.n_bars, unit: 'bar' });
+        this.info.set(BaroTree.key(er), { label: e.equip, count: e.products.reduce((n, p) => n + p.rolls.length, 0), unit: 'roll' });
         const ps = [...e.products].sort((a, b) => naturally(a.product, b.product));
         this.setKids(er, ps.map((p) => ({ root, kind: 'product', id: `${e.equip}|${p.product}` })));
         for (const p of ps) {
           const pr: TargetRef = { root, kind: 'product', id: `${e.equip}|${p.product}` };
-          this.info.set(BaroTree.key(pr), { label: p.product, count: p.n_bars, unit: 'bar' });
+          this.info.set(BaroTree.key(pr), { label: p.product, count: p.rolls.length, unit: 'roll' });
           const rs = [...p.rolls].sort((a, b) => naturally(a.roll, b.roll));
           this.setKids(pr, rs.map((x) => ({ root, kind: 'roll', id: `${e.equip}|${p.product}|${x.roll}` })));
           for (const x of rs) this.info.set(BaroTree.key({ root, kind: 'roll', id: `${e.equip}|${p.product}|${x.roll}` }), { label: x.roll.replace(ROLL_CODE, ''), full: x.roll, count: x.n_bars, unit: 'bar', mark: x.worst });

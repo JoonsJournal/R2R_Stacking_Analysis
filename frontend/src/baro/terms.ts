@@ -21,6 +21,8 @@ registerTerms({
   'baro.k.roll': '롤',
   'baro.k.bar': 'Bar',
   'baro.unit.bar': 'bar {n}',
+  'baro.unit.roll': '롤 {n}',
+  'baro.explorer.label': '받아 둔 자료',
   'baro.unit.layer': '{n}층',
   'baro.explorer.others': '다른 데이터 세트',
   'baro.explorer.switchTo': '{name} 으로 바꿈 — 지금 선택은 비움(창은 그대로)',

@@ -72,16 +72,23 @@ const BASE = process.argv[2];
     const inside = await members(a);
     check('E-41: a click inside what is chosen moves only the current one', inside.length === 2, inside);
 
-    // the keyboard (UI_02 2.3): focus · ↓ · → opens · ← closes · Space toggles · Esc never empties (E-49)
+    // the keyboard (UI_02 2.3 · UI_07 E-45 ~ E-50): ↑ ↓ move and choose · Shift widens · Space toggles · Esc never empties
     await a.locator('[role=tree]').focus();
-    const before = (await members(a)).length;
-    for (let i = 0; i < 4; i++) await a.keyboard.press('ArrowUp'); // from roll 4 up to the model row (a member)
-    const focusedText = await a.evaluate(() => document.querySelector('.core-row.focus .core-row-label')?.textContent);
+    await a.keyboard.press('ArrowUp'); await a.waitForTimeout(200);
+    const up = await members(a);
+    const focused = await a.evaluate(() => { const r = document.querySelector('.core-row.focus'); return r && { key: r.getAttribute('data-key'), cur: r.classList.contains('cur') }; });
+    // (the one click rule: the roll is inside the chosen model, so only the current one moves — #28 — as with the mouse)
+    check('E-45: ↑ moves the focus and chooses that row by the one click rule (here: it becomes the current one)', focused?.cur && up.length === 2, { up, focused });
+    await a.keyboard.press('Shift+ArrowDown'); await a.waitForTimeout(200);
+    const widened = await members(a);
+    check('E-45: Shift + ↓ widens from the anchor (a range of rolls replaces)', widened.length === 2 && widened.every((m) => m.split('|').length === 3), widened);
     await a.keyboard.press('Space'); await a.waitForTimeout(200);
     const afterSpace = (await members(a)).length;
-    check('E-46: Space toggles the focused row (the model row — out of what is chosen)', afterSpace === before - 1, { before, afterSpace, focusedText });
+    check('E-47: Space takes the focused row out', afterSpace === 1, afterSpace);
+    await a.keyboard.press('Space'); await a.waitForTimeout(200);
+    check('E-47: Space again adds it back', (await members(a)).length === 2, await members(a));
     await a.keyboard.press('Escape'); await a.waitForTimeout(150); await a.keyboard.press('Escape'); await a.waitForTimeout(150);
-    check('E-49: Esc steps back but never empties what is chosen', (await members(a)).length === afterSpace, await members(a));
+    check('E-49: Esc steps back but never empties what is chosen', (await members(a)).length === 2, await members(a));
     const focusedOpenBefore = await a.evaluate(() => document.querySelector('.core-row.focus')?.getAttribute('aria-expanded'));
     await a.keyboard.press('ArrowLeft'); await a.waitForTimeout(150);
     check('E-44: ← closes the focused open row (or goes to its parent)', await a.evaluate(() => !!document.querySelector('.core-row.focus')), focusedOpenBefore);

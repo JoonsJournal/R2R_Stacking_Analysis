@@ -36,14 +36,17 @@ export function baroSource(o: { tree: BaroTree; root: string; rootName: string; 
         const other = ref.root !== o.root;
         const d = o.others.find((x) => x.id === ref.root);
         const name = other ? d?.name ?? ref.root : o.rootName;
-        return { label: name, full: other ? t('baro.explorer.switchTo', { name }) : undefined, count: d ? t('baro.unit.bar', { n: d.n }) : undefined, pick: false, icon: ICON.dataset, dim: other,
+        const rolls = tree.describe(ref).count; // the data set in use: its rolls (E-5) · another: its bars (E-8)
+        return { label: name, full: other ? t('baro.explorer.switchTo', { name }) : undefined,
+          count: !other && rolls != null ? t('baro.unit.roll', { n: rolls }) : d ? t('baro.unit.bar', { n: d.n }) : undefined, pick: false, icon: ICON.dataset, dim: other,
           ...(other ? { go: () => o.go(ref.root) } : {}) };
       }
       const i = tree.describe(ref);
       return {
         label: i.label, full: i.full, icon: ICON[ref.kind], pick: true,
-        count: i.count != null ? t(i.unit === 'layer' ? 'baro.unit.layer' : 'baro.unit.bar', { n: i.count }) : undefined,
-        mark: i.mark ? { text: i.mark, color: RANK[i.mark] } : null,
+        count: i.count != null ? t(i.unit === 'layer' ? 'baro.unit.layer' : i.unit === 'roll' ? 'baro.unit.roll' : 'baro.unit.bar', { n: i.count }) : undefined,
+        // E-6: rolls and bars always show a grade mark — "–" when there is none
+        mark: i.mark ? { text: i.mark, color: RANK[i.mark] } : ref.kind === 'roll' || ref.kind === 'bar' ? { text: '–' } : null,
       };
     },
     reread: (ref) => tree.reread(ref),
