@@ -60,7 +60,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   };
   const cmds = defineCommands(frameCommands({
     def, open: B.open, pick: S.pick, pickAll: S.pickAll, isMember: S.isMember, unpick: S.unpick, pickBelow, copyName,
-    offFor: (refs, takes) => (refs.length && S.set ? offForState(resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, takes, { set: 'follow', pick: 'all' }, def.tree).state) : null),
+    offFor: (refs, kind) => (refs.length && S.set ? offForState(resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state, kind.words) : null),
     isLeaf: (r) => !!source?.leaf(r), lookAt: D.lookAt,
     layout: B.layout, toLayout: B.toLayout, addBoard: B.add,
     explorerShown: E.state.shown, toggleExplorer: E.state.toggleShown,

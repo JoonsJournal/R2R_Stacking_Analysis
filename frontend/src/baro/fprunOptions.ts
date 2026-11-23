@@ -1,0 +1,61 @@
+// The FP run chart's options (docs/v070/ui/UI_05 1장 — stage 4 steps 0 ~ 3): the 27 that stay options, by whose they
+// are — the window 9 (what it draws) · the kind 11 (how it draws — #24 is three options) · the sync group 4 (where it
+// looks — #22 · 23 are two: the out-bars rule keeps, the bars kept or dropped reset on another target) · the app 3 (FP
+// charts everywhere — U-10's one row height of the line charts is the app's, review S4-11 §4). First values are rc8's
+// (`views/roll/RollFpRun.tsx`); those rc8 took from the server's settings (tool · auto fit · equal scale) keep rc8's
+// built-in value here — [확인필요] reading them from the server's interaction settings comes with step 7. The 7 that are no
+// longer options (UI_05 1.5) are the frame's: view state · commands · the frame · another window · the target set.
+import type { OptionDef } from '../core/windows/kind';
+
+const v = (key: string, ids: string[]) => ids.map((id) => ({ id, term: `baro.opt.fprun.${key}.${id}` }));
+const T = (key: string) => `baro.opt.fprun.${key}`;
+
+/** UI_05 1.1 — the window (what it draws) · 9 */
+const WINDOW: OptionDef[] = [
+  { key: 'value', term: T('value'), scope: 'window', type: 'pick', values: v('value', ['raw', 'actual', 'rel']), initial: 'actual', calc: true, onTarget: 'keep', place: { tools: true } },
+  { key: 'ng', term: T('ng'), scope: 'window', type: 'flag', initial: true, calc: true, onTarget: 'keep', place: { ribbon: true } },
+  { key: 'xmode', term: T('xmode'), scope: 'window', type: 'pick', values: v('xmode', ['join', 'time']), initial: 'join', calc: false, onTarget: 'keep', place: { ribbon: true } },
+  { key: 'stitch', term: T('stitch'), scope: 'window', type: 'range', initial: null, calc: true, onTarget: 'keep', place: { ribbon: true, menu: true } },
+  { key: 'rows', term: T('rows'), scope: 'window', type: 'pick', values: v('rows', ['cams', 'modes']), initial: 'cams', calc: true, onTarget: 'keep', place: { ribbon: true } },
+  { key: 'part', term: T('part'), scope: 'window', type: 'pick', values: v('part', ['all', 'repeat', 'flow']), initial: 'all', calc: true, onTarget: 'keep', place: { ribbon: true } },
+  { key: 'shown', term: T('shown'), scope: 'window', type: 'list', initial: null, calc: false, onTarget: 'keep', place: { menu: true, detail: true } },
+  { key: 'comps', term: T('comps'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
+  { key: 'two', term: T('two'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
+];
+
+/** UI_05 1.2 — the kind (how it draws) · 11 rows, 13 options */
+const KIND: OptionDef[] = [
+  { key: 'tool', term: T('tool'), scope: 'kind', type: 'pick', values: v('tool', ['select', 'pan', 'zoom']), initial: 'select', calc: false, onTarget: 'keep', place: { tools: true } },
+  { key: 'autoFit', term: T('autoFit'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'common', term: T('common'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'maOn', term: T('maOn'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'ma', term: T('ma'), scope: 'kind', type: 'number', min: 5, max: 101, step: 2, initial: 31, calc: true, onTarget: 'keep', place: { detail: true } },
+  { key: 'datumOn', term: T('datumOn'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'lim', term: T('lim'), scope: 'kind', type: 'flag', initial: false, calc: true, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'band', term: T('band'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'camsegs', term: T('camsegs'), scope: 'kind', type: 'flag', initial: false, calc: true, onTarget: 'keep', place: { detail: true } },
+  { key: 'summary', term: T('summary'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true } },
+  { key: 'rt.band', term: T('rt.band'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true } },
+  { key: 'rt.reset', term: T('rt.reset'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
+  { key: 'rt.out', term: T('rt.out'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true } },
+];
+
+/** UI_05 1.3 — the sync group (where it looks) · 4 rows, 5 options */
+const GROUP: OptionDef[] = [
+  { key: 'parity', term: T('parity'), scope: 'group', type: 'pick', values: v('parity', ['all', 'odd', 'even']), initial: 'all', calc: true, onTarget: 'keep', place: { tools: true } },
+  { key: 'paritySplit', term: T('paritySplit'), scope: 'group', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true } },
+  { key: 'axisMode', term: T('axisMode'), scope: 'group', type: 'pick', values: v('axisMode', ['layers', 'equal']), initial: 'layers', calc: false, onTarget: 'keep', place: { ribbon: true } },
+  { key: 'rtOut', term: T('rtOut'), scope: 'group', type: 'pick', values: v('rtOut', ['incl', 'excl', 'only']), initial: 'incl', calc: true, onTarget: 'keep', place: { ribbon: true, menu: true } },
+  { key: 'rtPick', term: T('rtPick'), scope: 'group', type: 'list', initial: null, calc: true, onTarget: 'reset', place: { menu: true } },
+];
+
+/** UI_05 1.4 + U-10 — the app (FP charts everywhere · the line charts' row height) · 3 */
+const APP: OptionDef[] = [
+  { key: 'fpMark', term: T('fpMark'), scope: 'app', type: 'pick', values: v('fpMark', ['dot', 'line', 'both', 'hide']), initial: 'dot', calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'fpJoinAll', term: T('fpJoinAll'), scope: 'app', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
+  { key: 'lineRowH', term: T('lineRowH'), scope: 'app', type: 'number', min: 60, max: 400, step: 10, initial: 140, calc: false, onTarget: 'keep', place: { detail: true } },
+];
+
+export const FPRUN_OPTIONS: OptionDef[] = [...WINDOW, ...KIND, ...GROUP, ...APP];
+/** UI_05's rows (one row may be more than one option — #24 is three, #22 · 23 are two). */
+export const FPRUN_ROWS = { window: 9, kind: 11, group: 4, app: 3 };

@@ -67,7 +67,9 @@ const BASE = process.argv[2];
     const offWords = await run.getAttribute('aria-disabled');
     const tipText = await run.getAttribute('data-tip-off');
     const picked = await foot(a);
-    check(`E-75 · ARCH_05 6.4: more than 20 rolls — off, the reason is the resolve's words`, offWords === 'true' && /^\d+개 — 이 창은 20개까지/.test(tipText ?? ''), { offWords, tipText, picked, need });
+    // (the FP run chart takes one model's rolls — U-49: rolls of several models are refused before their number counts;
+    // "more than 20" is the resolve's unit tests — no model here has 20 rolls)
+    check(`E-75 · E-77 · U-49: rolls of several models — off, in the kind's words ("설비 하나 · 제품 모델 하나의 롤만 …")`, offWords === 'true' && (tipText ?? '').startsWith('설비 하나 · 제품 모델 하나의 롤만 함께 봅니다 (U-49)'), { offWords, tipText, picked, need });
 
     // ── the quick menu (E-60 ~ E-72) ──
     await a.click('.core-explorer [data-cmd="explorer.collapse"]'); await a.waitForTimeout(150);

@@ -1,0 +1,29 @@
+// The FP run chart's registration against its table (UI_05 1장 — stage 4 steps 0 ~ 3): 27 rows by whose they are
+// (window 9 · kind 11 · group 4 · app 3 — U-10's row height in the app's), what the computation reads (`calc`), the
+// one reset on another target, rc8's first values, every word registered (the kinds' check runs on import).
+import { describe, expect, it } from 'vitest';
+import { KINDS } from './kinds';
+import { FPRUN_ROWS } from './fprunOptions';
+
+const fp = KINDS.get('fprun')!;
+const by = (s: string) => fp.options.filter((o) => o.scope === s).map((o) => o.key);
+
+describe('fprun options (UI_05)', () => {
+  it('whose they are — UI_05\'s rows (the rows split into options are named)', () => {
+    expect(by('window')).toEqual(['value', 'ng', 'xmode', 'stitch', 'rows', 'part', 'shown', 'comps', 'two']);
+    expect(by('kind').filter((k) => !k.startsWith('rt.')).length + 1).toBe(FPRUN_ROWS.kind); // (#24 rt.band · rt.reset · rt.out = one row)
+    expect(by('group')).toEqual(['parity', 'paritySplit', 'axisMode', 'rtOut', 'rtPick']); // (#22 · 23 = rtOut + rtPick — one row)
+    expect(by('app')).toEqual(['fpMark', 'fpJoinAll', 'lineRowH']); // (U-10: the line charts' one row height — the app's)
+    expect(FPRUN_ROWS.window + FPRUN_ROWS.kind + FPRUN_ROWS.group + FPRUN_ROWS.app).toBe(27);
+  });
+  it('what the computation reads (UI_05 ① 5): value · NG · stitch · rows · part · ma · limits · segments · parity · the analysis condition', () => {
+    expect(fp.options.filter((o) => o.calc).map((o) => o.key).sort()).toEqual(['camsegs', 'lim', 'ma', 'ng', 'parity', 'part', 'rows', 'rtOut', 'rtPick', 'stitch', 'value'].sort());
+  });
+  it('only "these bars only · without" resets on another target (UI_05 1.3)', () => {
+    expect(fp.options.filter((o) => o.onTarget === 'reset').map((o) => o.key)).toEqual(['rtPick']);
+  });
+  it('rc8\'s first values', () => {
+    const first = Object.fromEntries(fp.options.map((o) => [o.key, o.initial]));
+    expect(first).toMatchObject({ value: 'actual', ng: true, stitch: null, rows: 'cams', part: 'all', ma: 31, maOn: true, datumOn: true, band: true, lim: false, parity: 'all', lineRowH: 140, fpMark: 'dot' });
+  });
+});

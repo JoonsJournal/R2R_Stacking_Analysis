@@ -1,0 +1,38 @@
+// A window's options (ARCH_05 6.2 · ARCH_01 6.1 — stage 4 steps 0 ~ 3): where each lives by its `scope` — the window
+// (`win.<id>.opt`), the kind (`kind.<kind>.opt.<key>` — a new window of the kind has it too), the sync group's view
+// (`group.<id>.view.<key>` — the windows of that group), the app (`app.opt.<key>` — every window). Read in the order
+// window → group → kind → the first value; written where its scope says. The body gets the values only — never where
+// they are kept.
+import { K, type Change } from '../ws/model';
+import type { Workspace } from '../ws/view';
+import type { WindowKind } from './kind';
+
+/** The values a window's body draws with. */
+export function optionsOf(w: Workspace, kind: WindowKind, win: string): Record<string, unknown> {
+  const x = w.windows[win];
+  const out: Record<string, unknown> = {};
+  for (const o of kind.options) {
+    const own = o.scope === 'window' ? x?.opt?.[o.key] : undefined;
+    const grp = o.scope === 'group' && x ? w.groups[x.group]?.view?.[o.key] : undefined;
+    const knd = o.scope === 'kind' || o.scope === 'window' ? w.kinds[kind.id]?.[o.key] : undefined;
+    const app = o.scope === 'app' ? w.appOpt[o.key] : undefined;
+    out[o.key] = own !== undefined ? own : grp !== undefined ? grp : knd !== undefined ? knd : app !== undefined ? app : o.initial;
+  }
+  return out;
+}
+
+/** The change that sets one option, where its scope keeps it (an unknown key changes nothing). */
+export function setOption(w: Workspace, kind: WindowKind, win: string, key: string, value: unknown): Change[] {
+  const o = kind.options.find((x) => x.key === key);
+  const x = w.windows[win];
+  if (!o || !x) return [];
+  if (o.scope === 'window') return [{ key: K.winOpt(win), value: { ...x.opt, [key]: value } }];
+  if (o.scope === 'kind') return [{ key: K.kindOpt(kind.id, key), value }];
+  if (o.scope === 'group') return [{ key: K.groupView(x.group, key), value }];
+  return [{ key: K.appOpt(key), value }];
+}
+
+/** The options a window lets go when it goes to another target (`onTarget: reset` — REQ-본-12). */
+export function resetOnTarget(w: Workspace, kind: WindowKind, win: string): Change[] {
+  return kind.options.filter((o) => o.onTarget === 'reset').flatMap((o) => setOption(w, kind, win, o.key, o.initial));
+}

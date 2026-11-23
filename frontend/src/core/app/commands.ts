@@ -4,7 +4,8 @@
 import { keyLabel, offOf, type CmdCtx, type Command, type Commands, type Off } from '../commands';
 import type { MenuLine } from '../frame';
 import type { TargetRef } from '../targets';
-import { sameRef, type Takes } from '../targets/types';
+import { sameRef } from '../targets/types';
+import type { WindowKind } from '../windows/kind';
 import { t } from '../terms';
 import type { Theme } from '../style/theme';
 import type { Layout } from '../ws/board';
@@ -13,7 +14,7 @@ import type { AppDef } from './def';
 export type Deps = {
   def: AppDef;
   /** Whether these can be drawn by the kind (the resolve — null = yes; empty is yes: a window opens and says "choose"). */
-  offFor(refs: TargetRef[], takes: Takes): Off | null;
+  offFor(refs: TargetRef[], kind: WindowKind): Off | null;
   open(kind: string): void;
   pick(ref: TargetRef, mods: { ctrl?: boolean }): void;
   pickAll(refs: TargetRef[]): void;
@@ -63,15 +64,15 @@ export function frameCommands(d: Deps): Command[] {
     { id: 'cmd.fold', term: 'core.ribbon.fold', one: 'core.ribbon.foldOne', icon: 'cu', scope: 'app', on: () => d.folded, run: () => d.toggleFold(), place: { key: 'Ctrl+F1', search: true } },
     ...def.kinds.list.map((k): Command => ({ id: `open.${k.id}`, term: k.term, one: k.one, icon: k.icon, scope: 'kind',
       label: () => t('core.menu.openIn', { name: t(k.term) }), hint: k.id === first.id ? 'core.key.enter' : undefined,
-      when: (c) => k.off ?? d.offFor(subject(c), k.takes), run: (c) => openOn(k.id, c),
+      when: (c) => k.off ?? d.offFor(subject(c), k), run: (c) => openOn(k.id, c),
       place: { ribbon: [{ tab: H.tab, group: H.windows, big: true }, ...(k.ribbon ?? [])], menu: 'open', search: true } })),
     // Enter in the tree · the explorer's run button (UI_07 E-48 · E-75 · Q10): the first kind on the set — off with
     // the resolve's reason, or "choose first"
     { id: 'open.default', term: first.term, scope: 'app', label: () => t('core.menu.openIn', { name: t(first.term) }),
-      when: (c) => first.off ?? (c.members.length ? d.offFor(c.members, first.takes) : 'core.open.pickFirst'), run: () => d.open(first.id) },
+      when: (c) => first.off ?? (c.members.length ? d.offFor(c.members, first) : 'core.open.pickFirst'), run: () => d.open(first.id) },
     // E-65 (review S4-11 §1): "새 작업판에서 열기" — a new board, the pressed row's default window there
     { id: 'open.newBoard', term: 'core.menu.newBoard', scope: 'app', label: () => t('core.menu.newBoard'),
-      when: (c) => first.off ?? d.offFor(subject(c), first.takes), run: (c) => { d.addBoardNow(); openOn(first.id, c); }, place: { menu: 'open' } },
+      when: (c) => first.off ?? d.offFor(subject(c), first), run: (c) => { d.addBoardNow(); openOn(first.id, c); }, place: { menu: 'open' } },
     { id: 'detail.show', term: 'core.menu.detail', scope: 'app', hint: 'core.menu.dbl', run: (c) => d.lookAt(c.hit), place: { menu: 'open' } },
     { id: 'pick.this', term: 'core.menu.pickThis', scope: 'app', run: (c) => { if (c.hit) d.pickAll([c.hit]); }, place: { menu: 'pick' } },
     { id: 'pick.toggle', term: 'core.menu.add', scope: 'app', label: (c) => t(c.hit && d.isMember(c.hit) ? 'core.menu.remove' : 'core.menu.add'),

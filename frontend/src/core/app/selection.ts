@@ -30,8 +30,10 @@ export function emptiedModel(tm: TargetsModel, group: string, id: () => string):
 }
 
 /** A resolve's state as a command's reason (ARCH_05 6.4): null = it can be drawn (empty · loading too). */
-export function offForState(st: State): Off | null {
+export function offForState(st: State, words: Partial<Record<string, string>> = {}): Off | null {
   if (st.k === 'ok' || st.k === 'empty' || st.k === 'loading') return null;
+  const own = words[st.k];
+  if (own) return { term: own, slots: 'n' in st ? { n: st.n as number } : {} };
   if (st.k === 'over') return { term: 'core.state.over', slots: { n: st.n, max: st.max } };
   if (st.k === 'few') return { term: 'core.state.few', slots: { min: st.min } };
   if (st.k === 'unfit') return { term: 'core.state.unfit', slots: { n: st.refs.length } };

@@ -10,7 +10,18 @@ import { hasTerm } from '../terms';
 export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setOpt: (key: string, value: unknown) => void; win: string };
 
 /** An option of a kind (ARCH_05 6.2 — the scope decides where its value lives: ARCH_01 6.1). */
-export type OptionDef = { key: string; term: string; scope: 'window' | 'kind' | 'group' | 'app'; initial: unknown; calc?: boolean };
+/** A window kind's option (ARCH_05 6.2 — stage 4 step 3): whose it is (`scope` — where it lives, ARCH_01 6.1), its form
+ *  and first value, whether the computation reads it (`calc` — changing it asks again), whether it stays when the window
+ *  goes to another target (`onTarget`), and where it is placed (`place` — data; the rule is UI_05). */
+export type OptionDef = {
+  key: string; term: string; scope: 'window' | 'kind' | 'group' | 'app'; initial: unknown; calc?: boolean;
+  /** pick = one of `values` · flag = on / off · number (`min` ~ `max`, `step`) · list = a list (null = all) · range = a span or none */
+  type?: 'pick' | 'flag' | 'number' | 'list' | 'range';
+  values?: { id: string; term: string }[];
+  min?: number; max?: number; step?: number;
+  onTarget?: 'keep' | 'reset';
+  place?: { tools?: boolean; ribbon?: boolean; detail?: boolean; menu?: boolean };
+};
 
 export type WindowKind = {
   id: string;
@@ -26,6 +37,9 @@ export type WindowKind = {
   min: { w: number; h: number };
   /** Term keys: a kind not in this build stays in its place, off with its reason (U-46); its one-line meaning. */
   off?: string; one?: string;
+  /** Its own words for a resolve state, instead of the frame's (term keys — e.g. why units from two groups are refused,
+   *  in the process's words: U-49). */
+  words?: Partial<Record<'over' | 'few' | 'mixed' | 'unfit' | 'otherRoot' | 'gone', string>>;
   /** More places on the ribbon for its open command, beside the frame's windows group (the analysis tab where the
    *  hand looks for it — review S4-22). */
   ribbon?: RibbonPlace[];
@@ -56,6 +70,9 @@ export function checkKinds(list: WindowKind[]): string[] {
       if (keys.has(o.key)) out.push(`${k.id}: option ${o.key} twice`);
       keys.add(o.key);
       if (!hasTerm(o.term)) out.push(`${k.id}: option term ${o.term} not registered`);
+      if (!['window', 'kind', 'group', 'app'].includes(o.scope)) out.push(`${k.id}: option ${o.key} scope ${o.scope}`);
+      for (const v of o.values ?? []) if (!hasTerm(v.term)) out.push(`${k.id}: option ${o.key} value term ${v.term} not registered`);
+      if (o.type === 'pick' && !(o.values ?? []).some((v) => v.id === o.initial)) out.push(`${k.id}: option ${o.key} first value not among its values`);
     }
   }
   return out;
