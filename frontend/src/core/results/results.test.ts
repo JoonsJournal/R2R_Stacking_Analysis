@@ -344,3 +344,24 @@ describe('the jobs list (review S4-44)', () => {
     expect(got).toEqual([['j1'], ['j1', 'j2']]);
   });
 });
+
+describe('a window with several questions (review S4-46)', () => {
+  it('each question is watched by its own name: [다시 계산] of one asks that one only; the others are not asked again', async () => {
+    const { fs, res, watch, state, at } = world();
+    watch('w1', Q('big'));              // (the window's big question)
+    watch('w1:dg', Q('diag', { what: 'diagnosis' })); // (its diagnosis line — watched by its own name)
+    await flush();
+    fs.give({ rows: 1 }, (p) => p.q.target === 'big');
+    fs.fail(new AskError('500 /diag', false), (p) => p.q.target === 'diag');
+    await at(10);
+    expect([state('w1'), state('w1:dg')]).toEqual(['ready', 'failed']);
+    const asked = fs.calls.ask;
+    res.start('w1:dg'); // ([다시 계산] on the diagnosis line)
+    await flush();
+    expect(fs.calls.ask - asked).toBe(1);
+    expect(fs.waiting).toBe(1);
+    fs.give({ ok: 1 }, (p) => p.q.target === 'diag');
+    await at(20);
+    expect([state('w1'), state('w1:dg')]).toEqual(['ready', 'ready']);
+  });
+});

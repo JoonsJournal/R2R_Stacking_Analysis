@@ -752,6 +752,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
     uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
     hasSel: () => !!(sel || point),
+    onEnter: Lr.current.hosted ? (col: number, cam?: string) => openAt(snap(col), cam) : undefined, // (step 10 · U-43: a 2판 window — Enter opens the bar; the double click is the detail pane)
     onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => choose(snap(col, lane), cam, exact, lane), onOpen: (col: number, cam?: string) => { const look = Lr.current.look; const ci = look ? colInfo(snap(col)) : null; if (look && ci && d.bars[ci.bar]) look(d.bars[ci.bar].uid); else openAt(snap(col), cam); }, // (step 8 · U-43: a 2판 window — the detail pane)
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); Lr.current.setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
@@ -924,6 +925,7 @@ interface ChartNav {  // (units: the common bar axis — u; the chart's columns 
   full: [number, number]; zoom: [number, number] | null; setZoom: (r: [number, number] | null) => void; tool: Tool; setTool: (t: Tool) => void;
   uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number;
   onStep: (dir: -1 | 1) => void; onNudge: (dir: -1 | 1, big: boolean) => void; hasSel: () => boolean;
+  onEnter?: (col: number, cam?: string) => void; // (step 10 · U-43)
   onContext: (col: number, c: FpRunSeries, zone: 'plot' | 'value' | 'name', x: number, y: number) => void; onMenuKey: (rect: DOMRect) => void; onCopy: () => void; onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => void; onOpen: (col: number, cam?: string) => void;
   onSpan: (a: number, b: number) => void; onOpenSpan: (a: number, b: number) => void; onClear: () => void; onHover: (col: number | null) => void; fit: number;
 }
@@ -1136,6 +1138,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       const hit = p ? dots.current.reduce<[number, number, number] | null>((b, t) => { const e = Math.hypot(t[0] - p[0], t[1] - p[1]); return e <= 4 && (!b || e < Math.hypot(b[0] - p[0], b[1] - p[1])) ? t : b; }, null) : null;
       nav.onPoint(nav.colOfU(u), s.cam, hit ? { bar: Math.floor(hit[2] / 100000), layer: hit[2] % 100000 } : undefined, lane); // (두 칸: the lane's parity — B32)
     }, onOpen: (u) => nav.onOpen(nav.colOfU(u), title ? undefined : s.cam),
+    onEnter: nav.onEnter ? (u) => nav.onEnter!(nav.colOfU(u), title ? undefined : s.cam) : undefined, // (step 10 · U-43)
     onSpan: (a, b) => nav.onSpan(nav.colOfU(a), nav.colOfU(b)), onOpenSpan: (a, b) => nav.onOpenSpan(nav.colOfU(a), nav.colOfU(b)),
     onStep: nav.onStep, onNudge: nav.onNudge, hasSelection: nav.hasSel, onClear: nav.onClear,
     onContext: (u, cx, cy, target) => {  // RC6 3: the name (bold) → the row's menu; the rest of the label → the value axis' menu

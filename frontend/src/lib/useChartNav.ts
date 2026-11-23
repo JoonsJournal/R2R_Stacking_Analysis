@@ -26,6 +26,7 @@ export interface NavSpec {
   setTool: (t: Tool) => void;
   onPoint?: (u: number) => void; // a click: select that point
   onOpen?: (u: number) => void; // a double click / [Bar 보기] click
+  onEnter?: (u: number) => void; // Enter on the point chosen (a 2판 window — U-43: the double click is the detail pane there; none: the old rule)
   onSpan?: (a: number, b: number) => void; // [구간 선택]
   onOpenSpan?: (a: number, b: number) => void; // [Bar 보기] drag
   onStep?: (dir: -1 | 1) => void; // ← → (↑ ↓ on a vertical main axis) when the chart has no onNudge
@@ -201,7 +202,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       }
       if (e.key === 'Home') { e.preventDefault(); count('key.home'); c.setRange(null); return; }
       // v0.7.0 U-43: Enter = Bar 분석 on the point chosen (the new frame; the old one had the double click for it)
-      if (e.key === 'Enter' && shellMode() === 'new' && c.onOpen && lastPoint != null) { e.preventDefault(); count('key.enter'); c.onOpen(lastPoint); return; }
+      if (e.key === 'Enter' && lastPoint != null && (c.onEnter || (shellMode() === 'new' && c.onOpen))) { e.preventDefault(); count('key.enter'); (c.onEnter ?? c.onOpen)!(lastPoint); return; }
       if (e.key === back || e.key === fwd) {
         const dir = e.key === fwd ? 1 : -1, big = zoomHeld(e);
         if (c.onNudge) { e.preventDefault(); count(big ? 'key.zoom+arrow' : 'key.arrow'); c.onNudge(dir, big); return; } // (⌘ + ← on a Mac would go back a page)
