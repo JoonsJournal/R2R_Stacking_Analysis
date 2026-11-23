@@ -2,7 +2,8 @@
 // with what it is given from outside — two rolls picked in the explorer → a window with the real chart (its canvases
 // drawn, its data set's rolls) · S4-34: the server's settings not read → said with why and [다시 읽기] → read → the
 // chart · S4-35: the chart uses the window's width and follows it (하나 · 좌우 · 2 × 2 · the explorer closed) · S4-36: the
-// zoom while the wheel turns is live (the group's window follows · kept once) · two windows of the kind: the value kind (the window's option) changes one, the parity
+// zoom while the wheel turns is live (the group's window follows · kept once) · S4-39: no request of the window fails
+// (4xx · 5xx — but the one made to fail) · two windows of the kind: the value kind (the window's option) changes one, the parity
 // (the sync group's) both · the old frame's store is not written by the window (its parity stays) · no page error.
 // Photos (dark): the window at 1920 and 1366. Headless Chrome against a built app (`?shell=v07`).
 // Usage: NODE_PATH=frontend/node_modules node scripts/fprun_window_check.cjs <base url> [photo dir]
@@ -18,6 +19,10 @@ const [BASE, SHOTS] = process.argv.slice(2);
     const ctx = await b.newContext({ viewport: { width: 1920, height: 1065 } });
     const p = await ctx.newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+    // S4-39: every request the window makes that fails (4xx · 5xx) is a failure of this check — but the one made to fail
+    const failed = [];
+    let allowSettings = true;
+    p.on('response', (r) => { const u = r.url(); if (u.includes('/api/') && r.status() >= 400 && !(allowSettings && u.includes('/api/settings'))) failed.push(`${r.status()} ${u.replace(/^https?:\/\/[^/]+/, '')}`); });
     await ctx.route('**/api/settings', (r) => r.fulfill({ status: 500, body: 'down' })); // (S4-34: the settings fail first)
     await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' });
     await p.waitForTimeout(1200);
@@ -32,6 +37,7 @@ const [BASE, SHOTS] = process.argv.slice(2);
     const sayText = await say.textContent();
     check('S4-34: the settings not read — said with why and [다시 읽기] (not an empty window)', sayText.includes('분석 설정을 읽지 못함 — 500') && sayText.includes('다시 읽기'), sayText);
     await ctx.unroute('**/api/settings');
+    allowSettings = false;
     await say.locator('button').click();
     const body = p.locator('[data-testid=fprun-body]').first();
     await body.waitFor({ timeout: 15000 });
@@ -108,6 +114,7 @@ const [BASE, SHOTS] = process.argv.slice(2);
     const n = (k) => bus.filter((x) => x === k).length;
     check(`S4-36: while the wheel turns the group's other window follows (${during[0] || '—'}) · the bus: live ${n('live')} · kept ${n('grp')}`,
       during[0] && during[0] === during[1] && n('live') >= 10 && n('grp') === 1, { during, live: n('live'), grp: n('grp') });
+    check(`S4-39: no request of the window failed (4xx · 5xx — ${failed.length})`, failed.length === 0, failed);
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

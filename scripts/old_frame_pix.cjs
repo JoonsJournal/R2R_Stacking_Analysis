@@ -1,7 +1,13 @@
 // The old frame's picture gate (docs/v070/arch/ARCH_05 6.9 · ARCH_시험 T-1 · G-b): the FP run chart of the old frame
 // in eight states, on two servers (A = before / the base, B = after), element pictures of the chart area (the value
 // canvas and the mark canvas together), compared channel by channel. Headless Chrome, device pixel ratio 1, motion
-// reduced. Exit code 0 only when every state is within the bound (each channel ±2; differing pixels < 0.1 %).
+// reduced. A pixel differs when a channel differs by more than 2. Each state is (review S4-40):
+//   same — at most NOISE.px differing pixels, no channel by more than NOISE.channel, none differing by more than 40
+//          (the noise of one build against itself — SPIKE_4: 0 ~ 35 pixels);
+//   look — beyond that but under 0.1 % with none by more than 40: not passed by itself — `<state>_D.png` marks the
+//          differing pixels (red) for the eye, and a run that says so is not run again to make it go away;
+//   fail — 0.1 % or more, or any pixel by more than 40.
+// Exit code 0 only when every state is "same".
 // Usage: A=http://… B=http://… OUT=dir NODE_PATH=frontend/node_modules node scripts/old_frame_pix.cjs
 // or A_DIR=<a saved run's folder> (its `<state>_B.png` — the baseline ~/r2r_v070/baseline_T1, which equalled rc8) in place
 // of A: one server only (review S4-17 — a second server holding the large dataset is not needed).
@@ -14,6 +20,7 @@ const DS = '5888e29e79', EQ = 'EQ097', P = 'CM27';
 const ROLLS = 'R09701000@20261109T0747,R09701001@20261110T1224,R09701002@20261111T1000';
 const STATES = ['none', 'point', 'matrixBar', 'span', 'zoomPoint', 'pointerFrom', 'twoLanes', 'playhead'];
 const BOUND = { channel: 2, pct: 0.1 };
+const NOISE = { px: 40, channel: 16 }; // (S4-40 — the noise of one build against itself)
 
 async function shots(base) {
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -91,20 +98,25 @@ async function shots(base) {
       if (ia.width !== ib.width || ia.height !== ib.height) return { size: [ia.width, ia.height, ib.width, ib.height], ok: false };
       const g = (im) => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const t = c.getContext('2d'); t.drawImage(im, 0, 0); return t.getImageData(0, 0, im.width, im.height).data; };
       const da = g(ia), db = g(ib);
-      let diff = 0, big = 0;
+      let diff = 0, big = 0, most = 0;
+      const mark = document.createElement('canvas'); mark.width = ia.width; mark.height = ia.height;
+      const mt = mark.getContext('2d'); mt.globalAlpha = 0.25; mt.drawImage(ib, 0, 0); mt.globalAlpha = 1; mt.fillStyle = '#E00000';
       for (let i = 0; i < da.length; i += 4) {
         const m = Math.max(Math.abs(da[i] - db[i]), Math.abs(da[i + 1] - db[i + 1]), Math.abs(da[i + 2] - db[i + 2]));
-        if (m > ch) { diff++; if (m > 40) big++; }
+        if (m > ch) { diff++; most = Math.max(most, m); if (m > 40) big++; const k = i / 4; mt.fillRect((k % ia.width) - 1, Math.floor(k / ia.width) - 1, 3, 3); }
       }
-      return { w: ia.width, h: ia.height, diff, big, pct: +(100 * diff / (ia.width * ia.height)).toFixed(4) };
+      return { w: ia.width, h: ia.height, diff, big, most, pct: +(100 * diff / (ia.width * ia.height)).toFixed(4), mark: diff ? mark.toDataURL('image/png').split(',')[1] : null };
     }, [a[st].png, b[st].png, BOUND.channel]);
-    res[st].ok = res[st].pct !== undefined && res[st].pct < BOUND.pct;
+    const r = res[st];
+    r.verdict = r.pct === undefined ? 'fail' : r.big > 0 || r.pct >= BOUND.pct ? 'fail' : r.diff <= NOISE.px && r.most <= NOISE.channel ? 'same' : 'look';
+    r.ok = r.verdict === 'same';
+    if (r.mark) { fs.writeFileSync(path.join(OUT, `${st}_D.png`), Buffer.from(r.mark, 'base64')); delete r.mark; }
     res[st].state = { a: { sel: a[st].sel, selUid: a[st].selUid, play: a[st].play, split: a[st].split }, b: { sel: b[st].sel, selUid: b[st].selUid, play: b[st].play, split: b[st].split } };
     fs.writeFileSync(path.join(OUT, `${st}_A.png`), Buffer.from(a[st].png, 'base64'));
     fs.writeFileSync(path.join(OUT, `${st}_B.png`), Buffer.from(b[st].png, 'base64'));
   }
   await browser.close();
   fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(res, null, 1));
-  for (const st of STATES) { const r = res[st]; console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${st.padEnd(10)} diff ${r.diff} (${r.pct} %) big ${r.big} · A ${JSON.stringify(r.state.a)} · B ${JSON.stringify(r.state.b)}`); }
+  for (const st of STATES) { const r = res[st]; console.log(`${r.verdict === 'same' ? 'ok  ' : r.verdict === 'look' ? 'LOOK' : 'FAIL'} ${st.padEnd(10)} diff ${r.diff} (${r.pct} %) channel ≤ ${r.most} big ${r.big} · A ${JSON.stringify(r.state.a)} · B ${JSON.stringify(r.state.b)}`); }
   process.exit(STATES.every((s) => res[s].ok) ? 0 : 1);
 })();
