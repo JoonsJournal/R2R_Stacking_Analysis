@@ -6,6 +6,7 @@
 // built-in value here — [확인필요] reading them from the server's interaction settings comes with step 7. The 7 that are no
 // longer options (UI_05 1.5) are the frame's: view state · commands · the frame · another window · the target set.
 import type { OptionDef } from '../core/windows/kind';
+import { interaction } from '../lib/interaction';
 
 const v = (key: string, ids: string[]) => ids.map((id) => ({ id, term: `baro.opt.fprun.${key}.${id}` }));
 const T = (key: string) => `baro.opt.fprun.${key}`;
@@ -25,9 +26,9 @@ const WINDOW: OptionDef[] = [
 
 /** UI_05 1.2 — the kind (how it draws) · 11 rows, 13 options */
 const KIND: OptionDef[] = [
-  { key: 'tool', term: T('tool'), scope: 'kind', type: 'pick', values: v('tool', ['select', 'pan', 'zoom']), initial: 'select', calc: false, onTarget: 'keep', place: { tools: true } },
-  { key: 'autoFit', term: T('autoFit'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
-  { key: 'common', term: T('common'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'tool', term: T('tool'), scope: 'kind', type: 'pick', values: v('tool', ['select', 'pan', 'zoom']), initial: 'select', firstFrom: () => interaction().default_tool, calc: false, onTarget: 'keep', place: { tools: true } },
+  { key: 'autoFit', term: T('autoFit'), scope: 'kind', type: 'flag', initial: true, firstFrom: () => interaction().auto_value_fit, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'common', term: T('common'), scope: 'kind', type: 'flag', initial: false, firstFrom: () => interaction().equal_scale, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'maOn', term: T('maOn'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'ma', term: T('ma'), scope: 'kind', type: 'number', min: 5, max: 101, step: 2, initial: 31, calc: true, onTarget: 'keep', place: { detail: true } },
   { key: 'datumOn', term: T('datumOn'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },

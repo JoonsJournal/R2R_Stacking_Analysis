@@ -7,6 +7,9 @@ import { K, type Change } from '../ws/model';
 import type { Workspace } from '../ws/view';
 import type { WindowKind } from './kind';
 
+/** An option's first value: the app's settings' when it reads one (and it is there), else its `initial`. */
+const firstOf = (o: WindowKind['options'][number]): unknown => { const v = o.firstFrom?.(); return v !== undefined ? v : o.initial; };
+
 /** The values a window's body draws with. */
 export function optionsOf(w: Workspace, kind: WindowKind, win: string): Record<string, unknown> {
   const x = w.windows[win];
@@ -16,7 +19,7 @@ export function optionsOf(w: Workspace, kind: WindowKind, win: string): Record<s
     const grp = o.scope === 'group' && x ? w.groups[x.group]?.view?.[o.key] : undefined;
     const knd = o.scope === 'kind' || o.scope === 'window' ? w.kinds[kind.id]?.[o.key] : undefined;
     const app = o.scope === 'app' ? w.appOpt[o.key] : undefined;
-    out[o.key] = own !== undefined ? own : grp !== undefined ? grp : knd !== undefined ? knd : app !== undefined ? app : o.initial;
+    out[o.key] = own !== undefined ? own : grp !== undefined ? grp : knd !== undefined ? knd : app !== undefined ? app : firstOf(o);
   }
   return out;
 }
@@ -50,5 +53,5 @@ export function setView(w: Workspace, win: string, key: string, value: unknown):
 
 /** The options a window lets go when it goes to another target (`onTarget: reset` — REQ-본-12). */
 export function resetOnTarget(w: Workspace, kind: WindowKind, win: string): Change[] {
-  return kind.options.filter((o) => o.onTarget === 'reset').flatMap((o) => setOption(w, kind, win, o.key, o.initial));
+  return kind.options.filter((o) => o.onTarget === 'reset').flatMap((o) => setOption(w, kind, win, o.key, firstOf(o)));
 }

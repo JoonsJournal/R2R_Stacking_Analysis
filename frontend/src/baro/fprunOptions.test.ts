@@ -34,4 +34,10 @@ describe('fprun options (UI_05)', () => {
     const first = Object.fromEntries(fp.options.map((o) => [o.key, o.initial]));
     expect({ tool: first.tool, autoFit: first.autoFit, common: first.common }).toEqual({ tool: it.default_tool, autoFit: it.auto_value_fit, common: it.equal_scale });
   });
+  it('step 7: the three rc8 took from the server\'s settings follow them once read (as rc8 — not only the shipped ones)', async () => {
+    const { setAppSettings } = await import('../lib/appSettings');
+    setAppSettings({ interaction: { default_tool: 'pan', auto_value_fit: false, equal_scale: true } } as never);
+    const of = (k: string) => fp.options.find((o) => o.key === k)!.firstFrom?.();
+    expect([of('tool'), of('autoFit'), of('common')]).toEqual(['pan', false, true]);
+  });
 });

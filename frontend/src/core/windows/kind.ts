@@ -26,6 +26,9 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
  *  goes to another target (`onTarget`), and where it is placed (`place` — data; the rule is UI_05). */
 export type OptionDef = {
   key: string; term: string; scope: 'window' | 'kind' | 'group' | 'app'; initial: unknown; calc?: boolean;
+  /** The first value as the app's settings say it (read when it is needed — step 7: rc8 took three from the server's
+   *  settings); `initial` is the value until they are known, and what the registration checks. */
+  firstFrom?: () => unknown;
   /** pick = one of `values` · flag = on / off · number (`min` ~ `max`, `step`) · list = a list (null = all) · range = a span or none */
   type?: 'pick' | 'flag' | 'number' | 'list' | 'range';
   values?: { id: string; term: string }[];

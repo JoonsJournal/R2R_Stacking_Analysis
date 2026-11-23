@@ -35,13 +35,16 @@ export const WinViewContext = createContext<WinView | null>(null);
 
 export function useWinView(): WinView {
   const host = useContext(WinViewContext);
-  const parity = useUI((s) => s.parity);
-  const paritySplit = useUI((s) => s.paritySplit);
-  const axisMode = useUI((s) => s.rollAxisMode);
-  const fpMark = useUI((s) => s.fpMark);
-  const fpJoinAll = useUI((s) => s.fpJoinAll);
-  const zoom = useUI((s) => s.rollZoom);
-  const playing = useUI((s) => s.animState);
+  // (review S4-17 §4: with a host the old store is not listened to — each read gives a constant then, so a change of the
+  // old store never draws a 2판 window again; the hooks stay the same in number)
+  const own = !host;
+  const parity = useUI((s) => (own ? s.parity : 'all'));
+  const paritySplit = useUI((s) => (own ? s.paritySplit : false));
+  const axisMode = useUI((s) => (own ? s.rollAxisMode : 'layers'));
+  const fpMark = useUI((s) => (own ? s.fpMark : 'dot'));
+  const fpJoinAll = useUI((s) => (own ? s.fpJoinAll : false));
+  const zoom = useUI((s) => (own ? s.rollZoom : null));
+  const playing = useUI((s) => (own ? s.animState : 'stopped'));
   const old = useMemo<WinView>(() => ({
     parity, paritySplit, axisMode, fpMark, fpJoinAll, zoom, playing,
     setParity: (p) => useUI.getState().set({ parity: p }),

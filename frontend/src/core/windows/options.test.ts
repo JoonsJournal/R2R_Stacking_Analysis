@@ -13,11 +13,13 @@ import { defineKinds, type WindowKind } from './kind';
 import { optionsOf, resetOnTarget, setOption } from './options';
 
 registerTerms({ 'test.opt.k': '종류', 'test.opt.a': '가', 'test.opt.b': '나', 'test.opt.w': '창', 'test.opt.g': '묶음', 'test.opt.app': '앱', 'test.opt.r': '되돌림' }, 'test');
+/** The app's settings (step 7: a first value as the settings say it — `firstFrom`). */
+const settings: { line?: boolean } = {};
 const kinds = defineKinds([{
   id: 'tiles', term: 'test.opt.k', icon: 'l22', takes: { unit: 'box', way: 'tiles', fit: 'down' }, Body: Units, min: { w: 100, h: 100 },
   options: [
     { key: 'look', term: 'test.opt.w', scope: 'window', type: 'pick', values: [{ id: 'a', term: 'test.opt.a' }, { id: 'b', term: 'test.opt.b' }], initial: 'a', calc: true },
-    { key: 'line', term: 'test.opt.k', scope: 'kind', type: 'flag', initial: true },
+    { key: 'line', term: 'test.opt.k', scope: 'kind', type: 'flag', initial: true, firstFrom: () => settings.line },
     { key: 'half', term: 'test.opt.g', scope: 'group', type: 'pick', values: [{ id: 'a', term: 'test.opt.a' }, { id: 'b', term: 'test.opt.b' }], initial: 'a' },
     { key: 'mark', term: 'test.opt.app', scope: 'app', type: 'flag', initial: false },
     { key: 'only', term: 'test.opt.r', scope: 'window', type: 'list', initial: null, onTarget: 'reset' },
@@ -69,5 +71,15 @@ describe('options by scope (ARCH_01 6.1 · ARCH_05 6.2)', () => {
   it('the registration is checked: a value term not registered · a first value not among the values', () => {
     expect(() => defineKinds([{ ...K0, id: 'x', options: [{ key: 'v', term: 'test.opt.w', scope: 'window', type: 'pick', values: [{ id: 'a', term: 'test.nope' }], initial: 'a' }] }])).toThrow(/test.nope/);
     expect(() => defineKinds([{ ...K0, id: 'y', options: [{ key: 'v', term: 'test.opt.w', scope: 'window', type: 'pick', values: [{ id: 'a', term: 'test.opt.a' }], initial: 'z' }] }])).toThrow(/first value/);
+  });
+
+  it('step 7: a first value as the app\'s settings say it (firstFrom) — until known, `initial`; a value set wins over both', () => {
+    const w = world();
+    expect(w.opt('A').line).toBe(true); // (settings not known: the registered first value)
+    settings.line = false;
+    expect([w.opt('A').line, w.opt('B').line]).toEqual([false, false]); // (the settings say off — every window of the kind)
+    w.set('A', 'line', true);
+    expect(w.opt('A').line).toBe(true); // (set by the person: kept over the settings)
+    delete settings.line;
   });
 });
