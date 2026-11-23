@@ -14,6 +14,8 @@ registerTerms({
   'baro.explorer.label': '받아 둔 자료',
   'baro.unit.layer': '{n}층',
   'baro.explorer.others': '다른 데이터 세트',
+  'baro.fprun.settingsLoading': '분석 설정을 읽는 중',
+  'baro.fprun.settingsFailed': '분석 설정을 읽지 못함 — {why}',
   'baro.rebuild.head': '이 판으로 다시 만드는 중',
   'baro.rebuild.etaMin': '남은 약 {n}분',
   'baro.rebuild.etaSec': '남은 {n}초',

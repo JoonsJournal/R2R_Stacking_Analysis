@@ -3,6 +3,7 @@
 // results come from one small table per roll choice (one request per window, shared by the api) — a mouse move never asks the
 // server. It re-renders by itself (the pointer store), never the chart above it.
 import type { ReactNode } from 'react';
+import { useWinView } from '../lib/winView';
 import { api } from '../api';
 import { useAsync } from '../hooks';
 import { fmt, shapeName } from '../lib/format';
@@ -13,7 +14,8 @@ export function PositionLine({ eq, product, rolls, head, tail, empty = null, tes
   head?: (uid: string, layer: number | null) => string | null; // the chart's own "Bar · 층" (with what it knows: 홀짝, 시각) — else the table's
   tail?: (uid: string, layer: number | null) => ReactNode; // the chart's own value
 }) {
-  const [t] = useAsync(() => (rolls.length ? api.barResults(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]); // (no rolls yet — a window just reloaded — asks nothing: it was a 422, prerelease RB11) // (the api shares one request per address among the window's charts)
+  const { dataset } = useWinView(); // (v0.7 step 4: a 2판 window's data set — none in the old frame)
+  const [t] = useAsync(() => (rolls.length ? api.barResults(eq, { product, rolls, dataset }) : Promise.resolve(null)), [eq, product, rolls.join(','), dataset]); // (no rolls yet — a window just reloaded — asks nothing: it was a 422, prerelease RB11) // (the api shares one request per address among the window's charts)
   const key = usePointer((p) => `${p.uid ?? ''}§${p.layer ?? ''}`);
   const [uid, ls] = key.split('§');
   const r = uid ? t?.bars[uid] : undefined;

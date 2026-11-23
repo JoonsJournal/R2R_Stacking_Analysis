@@ -4,9 +4,10 @@
 // know which), its group's view (the zoom). The chart's own control rows stay until step 11 (the frame's tool row);
 // its ways to the old screens (Bar 보기 · 진단 · the animation) are step 6's (the channels) — inside this window's own
 // router meanwhile, they go nowhere. The diagnosis rows come with step 7 (asks).
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../api';
-import { setAppSettings } from '../lib/appSettings';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Icon } from '../core/frame';
+import { t } from '../core/terms';
+import { askSettings, onSettings, settingsState, type SettingsState } from './oldSettings';
 import { MemoryRouter } from 'react-router-dom';
 import type { BodyProps } from '../core/windows/kind';
 import { WinOptContext, type WinOptHost } from '../lib/winOpt';
@@ -15,23 +16,27 @@ import type { Parity } from '../lib/visibleValues';
 import { RollFpRun } from '../views/roll/RollFpRun';
 import { FPRUN_KEYS as KEYS, FPRUN_RT as RT, rollsOf } from './fprunRolls';
 
-// rc8's chart reads the server's analysis settings (its words · the chart controls' settings) from the old app's one
-// copy (`lib/appSettings` — the old frame fills it before any screen). Filled here once, before the first chart.
-let settings: Promise<unknown> | null = null;
-function useOldSettings(): boolean {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    settings ??= api.settings().then((v) => { setAppSettings(v); return v; }).catch((e) => { settings = null; throw e; });
-    let live = true;
-    settings.then(() => { if (live) setOk(true); }, () => {});
-    return () => { live = false; };
-  }, []);
-  return ok;
+/** The settings' state, as the frame's words (S4-34): reading · failed with why and [다시 읽기]. */
+export function SettingsSay({ st, retry }: { st: SettingsState; retry: () => void }) {
+  if (st.k === 'ready') return null;
+  return (
+    <div className={`core-say t-body${st.k === 'failed' ? ' warn' : ''}`} data-testid="fprun-settings" data-state={st.k}>
+      <span className="core-say-line1"><Icon name={st.k === 'failed' ? 's-warn' : 's-wait'} size={20} />
+        {st.k === 'failed' ? t('baro.fprun.settingsFailed', { why: st.why }) : t('baro.fprun.settingsLoading')}</span>
+      {st.k === 'failed' && <button type="button" className="core-btn t-body" onClick={retry}>{t('core.tree.reread')}</button>}
+    </div>
+  );
+}
+
+function useOldSettings(): SettingsState {
+  const st = useSyncExternalStore(onSettings, settingsState);
+  useEffect(() => { askSettings(); }, []);
+  return st;
 }
 
 export function FprunBody({ resolved, opt, setOpt, view, win }: BodyProps) {
-  const ready = useOldSettings();
-  const t = useMemo(() => rollsOf(resolved), [resolved]);
+  const settings = useOldSettings();
+  const r = useMemo(() => rollsOf(resolved), [resolved]);
   // values the chart keeps that are not options: the hand-made value axes (now only — ARCH_요약 4장 #26) · 겹쳐 보기
   // (its own analysis window — UI_05 1.5). Kept with this body while it lives.
   const local = useRef(new Map<string, unknown>());
@@ -54,15 +59,16 @@ export function FprunBody({ resolved, opt, setOpt, view, win }: BodyProps) {
     setZoom: (z) => { live.current.zoom = z; view.set('zoom', z); },
     setFpMark: (m) => setOpt('fpMark', m), setFpJoinAll: (on) => setOpt('fpJoinAll', on),
     now: () => live.current,
-    dataset: t.dataset, hosted: true,
-  }), [opt, setOpt, view, zoom, t.dataset]);
-  if (!t.rolls.length || !ready) return null;
+    dataset: r.dataset, hosted: true,
+  }), [opt, setOpt, view, zoom, r.dataset]);
+  if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
+  if (!r.rolls.length) return null;
   return (
     <div className="baro-fprun-body" data-testid="fprun-body" data-win={win}>
       <MemoryRouter>
         <WinOptContext.Provider value={optHost}>
           <WinViewContext.Provider value={winView}>
-            <RollFpRun eq={t.eq} product={t.product} rolls={t.rolls} selUid={t.bar} />
+            <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} />
           </WinViewContext.Provider>
         </WinOptContext.Provider>
       </MemoryRouter>

@@ -13,8 +13,8 @@ import { type NavSpec, useChartNav } from './useChartNav';
 export function useRollAxis(eq: string, product: string | null, rolls: string[]): {
   axis: BarAxis | null; box: (el: HTMLElement | null) => void; boxW: number;
 } {
-  const { axisMode: mode, zoom } = useWinView(); // (v0.7 step 4: a 2판 window's group — the old frame's store without a host)
-  const [list] = useAsync(() => (rolls.length ? api.bars(eq, product) : Promise.resolve(null)), [eq, product]);
+  const { axisMode: mode, zoom, dataset } = useWinView(); // (v0.7 step 4: a 2판 window's group and data set — the old frame's store without a host)
+  const [list] = useAsync(() => (rolls.length ? api.bars(eq, product, dataset) : Promise.resolve(null)), [eq, product, dataset]);
   const [boxW, setBoxW] = useState(0);
   const ro = useRef<ResizeObserver | null>(null);
   const box = useCallback((el: HTMLElement | null) => {

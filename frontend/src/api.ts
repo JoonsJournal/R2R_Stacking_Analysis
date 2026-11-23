@@ -810,7 +810,7 @@ export const api = {
   explorerBars: (eq: string, product: string, roll: string) => get<ExplorerBar[]>(`/explorer/bars${q({ eq, product, roll })}`),
   settings: () => get<AppSettings>('/settings'),
   equipments: () => get<EquipmentSummary[]>('/equipments'),
-  bars: (eq: string, product?: string | null) => get<{ equip_id: string; product: string; bars: BarSummary[] }>(`/equipments/${encodeURIComponent(eq)}/bars${q({ product })}`),
+  bars: (eq: string, product?: string | null, dataset?: string | null) => get<{ equip_id: string; product: string; bars: BarSummary[] }>(`/equipments/${encodeURIComponent(eq)}/bars${q({ product, dataset })}`), // (v0.7: a 2판 window names its data set)
   bar: (eq: string, bar: number, ref: RefKind, n: number | null, product?: string | null, mode: ViewMode = 'all') =>
     get<BarDetail>(`/bars/${encodeURIComponent(eq)}/${bar}${q({ ref, n, product, mode })}`),
   barNeighbors: (uid: string) => get<BarNeighbors>(`/bar/neighbors${q({ uid })}`),
@@ -831,8 +831,8 @@ export const api = {
     get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, ma_by: p.ma_by && p.ma_by !== 'layers' ? p.ma_by : null, max_points: p.max_points, x0: p.x0, x1: p.x1, limits: p.limits ? 1 : null,
       rows: p.rows && p.rows !== 'cams' ? p.rows : null, part: p.part && p.part !== 'all' ? p.part : null, dataset: p.dataset })}`),
   /** RC6 MULTIWINDOW 2.3: the chosen rolls' bars' results in one small table (the 위치 정보 줄). */
-  barResults: (eq: string, p: { product?: string | null; rolls: string[] }) =>
-    get<BarResults>(`/equipments/${encodeURIComponent(eq)}/bar-results${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+  barResults: (eq: string, p: { product?: string | null; rolls: string[]; dataset?: string | null }) =>
+    get<BarResults>(`/equipments/${encodeURIComponent(eq)}/bar-results${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`),
   fpRunCams: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[]; ng: boolean }) =>
     get<FpRunCams>(`/equipments/${encodeURIComponent(eq)}/fp-run-cams${q({ product: p.product, rolls: p.rolls.join(','), ng: p.ng ? 1 : 0, dataset: p.dataset })}`),
   camLead: (eq: string) => get<CamLead>(`/equipments/${encodeURIComponent(eq)}/cam-lead`),
