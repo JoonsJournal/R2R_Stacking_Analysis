@@ -8,7 +8,7 @@ import { resolve, type Resolved } from '../targets';
 import { t } from '../terms';
 import { closeWindow, SHOWN } from '../ws/board';
 import { view } from '../ws/view';
-import { optionsOf, setOption, setView, viewOf } from '../windows/options';
+import { optionsOf, setOption, setView, viewKey, viewOf } from '../windows/options';
 import type { Boards } from './boards';
 import type { AppDef } from './def';
 import type { Selection } from './selection';
@@ -51,7 +51,11 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
               onFocus={() => { if (W.focused !== id) W.sync.focus(id); }} onClose={() => W.act(closeWindow(view(W.ws.model), { host: W.host, win: id }))} moreOff={t('core.win.moreLater')}
               tools={[]} state={state}>
               {r && <kind.Body resolved={r} opt={optionsOf(W.w, kind, id)} setOpt={(key, v) => W.act(setOption(view(W.ws.model), kind, id, key, v))} win={id}
-                view={{ get: (key) => viewOf(W.w, id, key), set: (key, v) => W.act(setView(view(W.ws.model), id, key, v)) }} />}
+                view={{
+                  get: (key) => { const k = viewKey(W.w, id, key); const l = k ? W.live.get(k) : undefined; return l !== undefined ? l : viewOf(W.w, id, key); },
+                  set: (key, v) => W.act(setView(view(W.ws.model), id, key, v)),
+                  live: (key, v) => { const k = viewKey(W.w, id, key); if (k) W.live.put(k, v); },
+                }} />}
             </WindowBox>
           );
         })}

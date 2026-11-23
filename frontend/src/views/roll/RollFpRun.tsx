@@ -1338,9 +1338,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     }
     // selection / drag / crosshair
     const sh = (a: number, b: number, col: string) => { ctx.fillStyle = col; ctx.fillRect(xs(a), 0, Math.max(1, xs(b) - xs(a)), H); };
-    if (sel) sh(sel.a, sel.b, pc('chart-select-wash-1', 'rgba(31,95,191,0.12)'));
+    // (stage 4 step 5 — ARCH_05 6.8: the span and the chosen point are drawn on the marks canvas — drawMarks)
     if (drag && drag.mode !== 'pan') sh(Math.min(drag.a, drag.b), Math.max(drag.a, drag.b), drag.mode === 'zoom' ? pc('chart-drag-zoom', dragFill(drag)) : pc('chart-drag-select', dragFill(drag)));
-    if (pointCol != null) { ctx.fillStyle = pc('chart-select', '#1F5FBF'); for (let y = 0; y < H; y += 6) ctx.fillRect(xs(pointCol), y, 1.5, 3); } // the chosen point
     const corr = d.layer_of.corrected; // RC5 3: the columns whose 보정값 differs from the 측정값 — an orange tick at the bottom
     if (corr) { ctx.fillStyle = pc('status-warn', '#B45309'); corr.forEach((c, k) => { if (c) ctx.fillRect(xs(colOf(k)) - 0.5, H - 5, 2, 5); }); }
     ctx.restore();
@@ -1375,7 +1374,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       row.setAttribute('data-line-mixed', drawn.linePar.has('mixed') ? '1' : '0');
       row.setAttribute('data-ma-pts', String(drawn.maPts));
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, sel, drag, summary, limits, cams, maOn, datumOn, pointCol, drawKind, joinAll, pc, pf]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
   // RC6 MULTIWINDOW 4.1 표시 겹: the pointer (this window's mouse or another window's — the same bar · layer) and the 재생
   // 위치, on their own canvas over the chart; redrawn from the pointer store once per frame, the chart under it never
@@ -1400,6 +1399,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     const ctx = c.getContext('2d')!;
     ctx.setTransform(r, 0, 0, r, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    if (sel) { ctx.fillStyle = pc('chart-select-wash-1', 'rgba(31,95,191,0.12)'); ctx.fillRect(xs(sel.a), 0, Math.max(1, xs(sel.b) - xs(sel.a)), H); } // (step 5: the span)
+    if (pointCol != null) { ctx.fillStyle = pc('chart-select', '#1F5FBF'); for (let y = 0; y < H; y += 6) ctx.fillRect(xs(pointCol), y, 1.5, 3); } // the chosen point
     const p = getPointer();
     const at = kOf(p.uid, p.layer);
     if (at && p.layer == null) { ctx.fillStyle = pc('chart-hover-wash', ink('rgba(28,31,36,0.06)')); ctx.fillRect(xs(colOf(at[0])), 0, Math.max(1, xs(colOf(at[1])) - xs(colOf(at[0]))), H); } // a bar as a whole (2.2)
@@ -1426,7 +1427,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     if (!pl) c.dataset.playX = '';
     c.dataset.pointer = at ? `${p.uid}|${p.layer ?? ''}|${colOf(at[0])}` : ''; // (marks for the checks)
     c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
-  }, [W, H, kOf, xs, ys, s, par, d, pc, pf]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, kOf, xs, ys, s, par, d, pc, pf, sel, pointCol]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     drawMarks();
     let raf = 0;

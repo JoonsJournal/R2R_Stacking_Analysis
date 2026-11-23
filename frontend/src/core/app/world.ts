@@ -29,7 +29,7 @@ export function windowId(app: string, fresh?: string): string {
 
 type Started = { ws: Ws; sync: Sync; host: string; newer: boolean; unsaved: string[] };
 
-function start(def: AppDef, on: { model: () => void; focus: (id: string | null) => void; renamed: (id: string) => void }): Started {
+function start(def: AppDef, on: { model: () => void; focus: (id: string | null) => void; renamed: (id: string) => void; live: (key: string, body: unknown) => void }): Started {
   const me = windowId(def.id);
   const l = load(def.id, def.shape, {}, { keepTombsMs: KEEP_TOMBS });
   const ws = openWs(me, l.store, l.model);
@@ -37,7 +37,7 @@ function start(def: AppDef, on: { model: () => void; focus: (id: string | null) 
   const sync = openSync({
     me, ws, channel: openChannel(def.id), newId,
     here: { build: def.build ?? { name: 'dev', made: 0, shape: def.shape }, frame: true, page: { token: newId(), born: Date.now() } },
-    on: { model: on.model, focus: on.focus, reload: on.model, readOnly: on.model, renamed: on.renamed },
+    on: { model: on.model, focus: on.focus, reload: on.model, readOnly: on.model, renamed: on.renamed, signal: (t, key, body) => { if (t === 'live') on.live(key, body); } },
   });
   return { ws, sync, host: `h${me}`, newer: l.newer, unsaved: l.unsaved };
 }
@@ -58,6 +58,9 @@ export type World = {
   side: Side;
   /** One part of the frame's memory changed (read fresh — the other parts are kept). */
   putSide<P extends keyof Side>(part: P, more: Side[P]): void;
+  /** Values while they change (a wheel, a drag — review S4-36): shown at once in every window of this tab and sent to
+   *  the other browser windows as a signal — never kept. The act that keeps the last one ends them (`act`). */
+  live: { get(key: string): unknown; put(key: string, value: unknown): void };
 };
 
 export function useWorld(def: AppDef): World {
@@ -65,9 +68,11 @@ export function useWorld(def: AppDef): World {
   const [focused, setFocused] = useState<string | null>(null);
   const [say, setSay] = useState<{ text: string } | undefined>(undefined);
   const world = useRef<Started | null>(null);
+  const lives = useRef(new Map<string, unknown>());
   if (!world.current) {
     world.current = start(def, {
       model: bump, focus: setFocused,
+      live: (key, body) => { lives.current.set(key, body); bump(); },
       // a duplicated tab: a new id, a new frame — its boards copied with new windows (the copy and the first stay apart)
       renamed: (id) => {
         const w0 = world.current!;
@@ -95,12 +100,13 @@ export function useWorld(def: AppDef): World {
     window.addEventListener('pagehide', bye);
     return () => { clearInterval(tick); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', bye); };
   }, [sync]);
-  const act = (changes: Change[]) => { if (changes.length) { sync.act(changes); bump(); } };
+  const act = (changes: Change[]) => { if (changes.length) { for (const c of changes) lives.current.delete(c.key); sync.act(changes); bump(); } };
   const sideNow = (): Side => (value<Record<string, unknown>>(ws.model, K.hostSide(host)) ?? {}) as Side;
   return {
     ws, sync, host, w: view(ws.model), act, focused, say, setSay, th,
     toTheme: (n) => act([{ key: K.app('theme'), value: n }]),
     side: sideNow(),
     putSide: (part, more) => { const s = sideNow(); act([{ key: K.hostSide(host), value: { ...s, [part]: { ...s[part], ...more } } }]); },
+    live: { get: (key) => lives.current.get(key), put: (key, value) => { lives.current.set(key, value); sync.signal('live', key, value); bump(); } },
   };
 }

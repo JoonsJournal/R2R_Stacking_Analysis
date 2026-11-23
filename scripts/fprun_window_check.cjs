@@ -1,7 +1,8 @@
 // Stage 4 차례 4 걸음 4 (ARCH_05 6.9 ① ② · UI_05 1장 · 2장): the FP 연속 차트 window of the 2판 frame draws rc8's chart
 // with what it is given from outside — two rolls picked in the explorer → a window with the real chart (its canvases
 // drawn, its data set's rolls) · S4-34: the server's settings not read → said with why and [다시 읽기] → read → the
-// chart · S4-35: the chart uses the window's width and follows it (하나 · 좌우 · 2 × 2 · the explorer closed) · two windows of the kind: the value kind (the window's option) changes one, the parity
+// chart · S4-35: the chart uses the window's width and follows it (하나 · 좌우 · 2 × 2 · the explorer closed) · S4-36: the
+// zoom while the wheel turns is live (the group's window follows · kept once) · two windows of the kind: the value kind (the window's option) changes one, the parity
 // (the sync group's) both · the old frame's store is not written by the window (its parity stays) · no page error.
 // Photos (dark): the window at 1920 and 1366. Headless Chrome against a built app (`?shell=v07`).
 // Usage: NODE_PATH=frontend/node_modules node scripts/fprun_window_check.cjs <base url> [photo dir]
@@ -89,6 +90,24 @@ const [BASE, SHOTS] = process.argv.slice(2);
     check('the parity is the sync group\'s: both windows → 홀', par[0] && par[1], par);
     const after = await p.evaluate(() => sessionStorage.getItem('r2r.parity') ?? localStorage.getItem('r2r.parity'));
     check('the old frame\'s store is not written by the window (its parity as it was)', after === oldParity, { oldParity, after });
+    // S4-36 · step 5: the zoom while the wheel turns is a live value — the group's other window follows at once, the bus
+    // carries live signals, and the model (kept and sent) changes once when the wheel rests
+    const ear = await ctx.newPage();
+    await ear.goto(`${BASE}/api/health`);
+    await ear.evaluate(() => { window.__bus = []; const ch = new BroadcastChannel('anda.baro.bus'); ch.onmessage = (e) => window.__bus.push(e.data?.t); });
+    await p.bringToFront();
+    const plot = await w(0).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
+    await p.mouse.move(plot.x + plot.width * 0.5, plot.y + plot.height * 0.5);
+    const zk = await p.evaluate(() => (/Mac/.test(navigator.platform) ? 'Meta' : 'Control'));
+    await p.keyboard.down(zk);
+    for (let i = 0; i < 12; i++) { await p.mouse.wheel(0, -60); await p.waitForTimeout(30); }
+    await p.keyboard.up(zk);
+    const during = [await w(0).locator('[data-testid=fprun]').getAttribute('data-zoom'), await w(1).locator('[data-testid=fprun]').getAttribute('data-zoom')];
+    await p.waitForTimeout(800);
+    const bus = await ear.evaluate(() => window.__bus);
+    const n = (k) => bus.filter((x) => x === k).length;
+    check(`S4-36: while the wheel turns the group's other window follows (${during[0] || '—'}) · the bus: live ${n('live')} · kept ${n('grp')}`,
+      during[0] && during[0] === during[1] && n('live') >= 10 && n('grp') === 1, { during, live: n('live'), grp: n('grp') });
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

@@ -38,6 +38,11 @@ export function viewOf(w: Workspace, win: string, key: string): unknown {
   const x = w.windows[win];
   return x ? w.groups[x.group]?.view?.[key] : undefined;
 }
+/** The key a group view value lives at (the live value of a wheel or a drag goes by the same key — S4-36). */
+export function viewKey(w: Workspace, win: string, key: string): string | null {
+  const x = w.windows[win];
+  return x ? K.groupView(x.group, key) : null;
+}
 export function setView(w: Workspace, win: string, key: string, value: unknown): Change[] {
   const x = w.windows[win];
   return x ? [{ key: K.groupView(x.group, key), value }] : [];

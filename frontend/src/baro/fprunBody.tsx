@@ -34,33 +34,55 @@ function useOldSettings(): SettingsState {
   return st;
 }
 
+/** A wheel or a drag rests this long → its last zoom is kept (S4-36). */
+const ZOOM_REST = 250;
+
 export function FprunBody({ resolved, opt, setOpt, view, win }: BodyProps) {
   const settings = useOldSettings();
-  const r = useMemo(() => rollsOf(resolved), [resolved]);
+  // (S4-36: the frame draws again for many reasons — what the chart is given stays the same object until it changes, so
+  // the chart's body is not drawn again for nothing)
+  const rKey = JSON.stringify(rollsOf(resolved));
+  const r = useMemo(() => rollsOf(resolved), [rKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const optKey = JSON.stringify(opt);
+  const o = useMemo(() => opt, [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setO = useRef(setOpt); setO.current = setOpt;
+  const viewR = useRef(view); viewR.current = view;
   // values the chart keeps that are not options: the hand-made value axes (now only — ARCH_요약 4장 #26) · 겹쳐 보기
   // (its own analysis window — UI_05 1.5). Kept with this body while it lives.
   const local = useRef(new Map<string, unknown>());
   const [localN, bump] = useState(0);
   const optHost = useMemo<WinOptHost>(() => ({
-    get: (k) => (k === 'fprun.rt' ? { band: opt[RT.band], reset: opt[RT.reset], out: opt[RT.out] } : KEYS[k] ? opt[KEYS[k]] : local.current.get(k)),
+    get: (k) => (k === 'fprun.rt' ? { band: o[RT.band], reset: o[RT.reset], out: o[RT.out] } : KEYS[k] ? o[KEYS[k]] : local.current.get(k)),
     set: (k, v) => {
-      if (k === 'fprun.rt') { const x = v as Record<string, boolean>; for (const [a, b] of Object.entries(RT)) if (x[a] !== opt[b]) setOpt(b, x[a]); return; }
-      if (KEYS[k]) { setOpt(KEYS[k], v); return; }
+      if (k === 'fprun.rt') { const x = v as Record<string, boolean>; for (const [a, b] of Object.entries(RT)) if (x[a] !== o[b]) setO.current(b, x[a]); return; }
+      if (KEYS[k]) { setO.current(KEYS[k], v); return; }
       local.current.set(k, v); bump((n) => n + 1);
     },
-  }), [opt, setOpt, localN]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [o, localN]); // eslint-disable-line react-hooks/exhaustive-deps -- (localN: a value of `local` changed — a new host draws it)
   const zoom = (view.get('zoom') as [number, number] | null | undefined) ?? null;
+  const zoomKey = zoom ? zoom.join('-') : '';
   const live = useRef({ zoom, playing: 'stopped' as AnimState });
   live.current = { zoom, playing: 'stopped' };
+  // S4-36: the zoom while the wheel turns or a drag goes is a live value (shown in the group's windows, sent — not kept);
+  // the last one is kept when it rests (ZOOM_REST), or when the window goes
+  const rest = useRef<{ t: ReturnType<typeof setTimeout>; z: [number, number] | null } | null>(null);
+  const keep = () => { if (rest.current) { clearTimeout(rest.current.t); viewR.current.set('zoom', rest.current.z); rest.current = null; } };
+  useEffect(() => keep, []);
   const winView = useMemo<WinView>(() => ({
-    parity: opt.parity as Parity, paritySplit: !!opt.paritySplit, axisMode: opt.axisMode as 'layers' | 'equal',
-    fpMark: opt.fpMark as WinView['fpMark'], fpJoinAll: !!opt.fpJoinAll, zoom, playing: 'stopped',
-    setParity: (p) => setOpt('parity', p), setParitySplit: (on) => setOpt('paritySplit', on),
-    setZoom: (z) => { live.current.zoom = z; view.set('zoom', z); },
-    setFpMark: (m) => setOpt('fpMark', m), setFpJoinAll: (on) => setOpt('fpJoinAll', on),
+    parity: o.parity as Parity, paritySplit: !!o.paritySplit, axisMode: o.axisMode as 'layers' | 'equal',
+    fpMark: o.fpMark as WinView['fpMark'], fpJoinAll: !!o.fpJoinAll, zoom, playing: 'stopped',
+    setParity: (p) => setO.current('parity', p), setParitySplit: (on) => setO.current('paritySplit', on),
+    setZoom: (z) => {
+      live.current.zoom = z;
+      viewR.current.live('zoom', z);
+      if (rest.current) clearTimeout(rest.current.t);
+      rest.current = { z, t: setTimeout(keep, ZOOM_REST) };
+    },
+    setFpMark: (m) => setO.current('fpMark', m), setFpJoinAll: (on) => setO.current('fpJoinAll', on),
     now: () => live.current,
     dataset: r.dataset, hosted: true,
-  }), [opt, setOpt, view, zoom, r.dataset]);
+  }), [o, zoomKey, r.dataset]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} />, [r]);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!r.rolls.length) return null;
   return (
@@ -68,7 +90,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win }: BodyProps) {
       <MemoryRouter>
         <WinOptContext.Provider value={optHost}>
           <WinViewContext.Provider value={winView}>
-            <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} />
+            {chart}
           </WinViewContext.Provider>
         </WinOptContext.Provider>
       </MemoryRouter>
