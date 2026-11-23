@@ -95,4 +95,36 @@ describe('a root made again for this version (S4-24)', () => {
     root(old);
     await vi.waitFor(() => expect(root(old).state).toBe('ready'));
   });
+
+  it('S4-33 ①: a failure without a reason and a stop are said in words — never the status itself', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    for (const [st, words] of [['failed', '다시 만들지 못함 — 서버가 까닭을 알리지 않음 · 다시 열면 다시 만듦'], ['cancelled', '다시 만드는 일이 멈춤(서버가 다시 켜졌을 수 있음) — 다시 열면 다시 만듦']]) {
+      vi.unstubAllGlobals();
+      fakeServer((url) => url.includes('/q/roots/') ? { body: { state: 'rebuilding', job: job({}) } } : { body: job({ status: st, error: null }) });
+      const t = new BaroTree('/api', () => 'w1', 1000);
+      root(t);
+      await vi.waitFor(() => expect(root(t).state).toBe('busy'));
+      await vi.advanceTimersByTimeAsync(1000);
+      await vi.waitFor(() => expect(root(t)).toEqual({ state: 'failed', why: words }));
+    }
+  });
+
+  it('S4-33 ②: another data set shown → this window stops waiting for the rebuild (the server is told) and stops looking', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const calls = fakeServer((url) => url.includes('/q/roots/') ? { body: { state: 'rebuilding', job: job({}) } } : { body: job({}) });
+    const t = new BaroTree('/api', () => 'w1', 1000);
+    t.showing('ds1');
+    root(t);
+    await vi.waitFor(() => expect(root(t).state).toBe('busy'));
+    t.showing('ds2');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toContain('POST /api/q/jobs/j1/leave?waiter=w1');
+    const n = calls.length;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls.length).toBe(n); // (no more looks)
+    t.showing('ds1');
+    root(t); // (shown again: asked again)
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.slice(n)).toContain('GET /api/q/roots/ds1/open?waiter=w1');
+  });
 });

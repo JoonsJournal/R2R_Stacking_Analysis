@@ -156,3 +156,14 @@ def test_an_old_frame_asking_meanwhile_gets_its_answer_from_the_same_work(client
     assert made == [1], "one preparation — the old frame waited for the job's (not a second one)"
     info = json.loads((store.registry.path(ds) / "dataset.json").read_text(encoding="utf-8"))
     assert info["cache_key"] != "an-older-engine"
+
+
+def test_a_preparation_that_fails_half_way_closes_the_engine_pools_too(tmp_path):
+    """Review S4-30: the worker leaves with the engine's pools also when the preparation fails (run here, in this process —
+    the same function the worker runs)."""
+    from barshape import dataset as engine
+    engine._pool(2)  # (a kept pool, as after a recompute)
+    assert engine._POOLS
+    with pytest.raises(OSError):
+        summary.prepare_at(str(tmp_path / "no-such-dataset"), str(tmp_path), 2)
+    assert not engine._POOLS, "the engine's pools closed although the preparation failed"

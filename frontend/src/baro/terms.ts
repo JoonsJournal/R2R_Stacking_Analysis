@@ -22,6 +22,8 @@ registerTerms({
   'baro.rebuild.leftMore': '일은 서버에서 계속됩니다',
   'baro.rebuild.wait': '다시 기다리기',
   'baro.rebuild.failed': '다시 만들지 못함 — {why}',
+  'baro.rebuild.failedNoWhy': '다시 만들지 못함 — 서버가 까닭을 알리지 않음 · 다시 열면 다시 만듦',
+  'baro.rebuild.stopped': '다시 만드는 일이 멈춤(서버가 다시 켜졌을 수 있음) — 다시 열면 다시 만듦',
   'baro.explorer.switchTo': '{name} 으로 바꿈 — 지금 선택은 비움(창은 그대로)',
   'baro.fprun.notYet': '롤 {n}개 — 차트는 다음 판에서',
   'baro.f.grade': '등급', 'baro.f.grade.B': 'B 이하', 'baro.f.grade.C': 'C 이하', 'baro.f.grade.D': 'D 이하',

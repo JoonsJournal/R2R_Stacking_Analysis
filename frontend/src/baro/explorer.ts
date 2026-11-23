@@ -29,6 +29,7 @@ export type Others = { id: string; name: string; n: number }[];
 export function baroSource(o: { tree: BaroTree; root: string; rootName: string; others: Others; filter: string;
   filters?: Record<string, string>; sort?: string; go: (root: string) => void }): TreeSource {
   const { tree } = o;
+  tree.showing(o.root); // (S4-33: a rebuild of a data set not shown is let go)
   const f = o.filter.trim().toLowerCase();
   const grade = o.filters?.grade || '', minBars = o.filters?.bars ? Number(o.filters.bars) : 0;
   const filtering = !!f || !!grade || !!minBars;

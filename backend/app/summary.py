@@ -224,6 +224,15 @@ class _Say:
 
 
 def prepare_at(path: str, meta_dir: str, n_workers: int | None, progress: str | None = None) -> dict:
+    """Worker process entry: _prepare_at, and the engine's pools closed whatever happens (review S4-30 — a preparation
+    that fails half way left the same five idle processes)."""
+    try:
+        return _prepare_at(path, meta_dir, n_workers, progress)
+    finally:
+        _leave_engine_pools()
+
+
+def _prepare_at(path: str, meta_dir: str, n_workers: int | None, progress: str | None = None) -> dict:
     """Worker process entry (opening a dataset, PLAN P2 · P7): recompute it when the engine changed, convert an
     older one to storage 3 (verified, the old files go only after the check; skipped when the disk is short), make
     its summary tables. → {storage, converted, recomputed, seconds, notice}. `progress`: a file to say the stage and
@@ -257,7 +266,6 @@ def prepare_at(path: str, meta_dir: str, n_workers: int | None, progress: str | 
         say.stage("tables")
         build_at(str(p))
     out["seconds"] = round(time.perf_counter() - t, 2)
-    _leave_engine_pools()
     return out
 
 

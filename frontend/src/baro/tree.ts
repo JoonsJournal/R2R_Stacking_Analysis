@@ -52,8 +52,33 @@ export class BaroTree implements TreeView {
   private listeners = new Set<() => void>();
   private stamp = 0;
   private follows = new Map<string, ReturnType<typeof setTimeout>>(); // root → the next look at its rebuild
+  private followed = new Map<string, string>(); // root → the rebuild job it follows (left when the page goes — S4-33)
+  private shown: string | null = null; // the data set the explorer shows now (a rebuild of another is let go)
   /** `waiter`: this browser window (the place that waits for a rebuild — the server's job list counts it). */
-  constructor(private base = '/api', private waiter: () => string = () => 'tree', private every = 1000) {}
+  constructor(private base = '/api', private waiter: () => string = () => 'tree', private every = 1000) {
+    // S4-33: a page that goes stops waiting at once (not "a place waiting" for the server's 10 minutes)
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { for (const id of this.followed.values()) this.leave(id, true); });
+  }
+  /** The data set the explorer shows (the explorer's source tells it — a rebuild of another is not followed). */
+  showing(root: string): void {
+    if (this.shown === root) return;
+    this.shown = root;
+    for (const r of [...this.followed.keys()]) if (r !== root) this.letGo(r);
+  }
+  private leave(jobId: string, beacon = false) {
+    const url = `${this.base}/q/jobs/${enc(jobId)}/leave?waiter=${enc(this.waiter())}`;
+    if (beacon && typeof navigator !== 'undefined' && navigator.sendBeacon) { navigator.sendBeacon(url); return; }
+    void fetch(url, { method: 'POST' }).catch(() => {});
+  }
+  /** Stop following a root's rebuild (it goes on on the server); opened again, it is asked again. */
+  private letGo(root: string) {
+    clearTimeout(this.follows.get(root));
+    this.follows.delete(root);
+    const id = this.followed.get(root);
+    this.followed.delete(root);
+    if (id) this.leave(id);
+    this.trees.delete(root);
+  }
 
   /** Bumped whenever something new is known (the explorer redraws; resolve may change). */
   get version(): number { return this.stamp; }
@@ -118,11 +143,13 @@ export class BaroTree implements TreeView {
   /** Show the rebuild on the root's row and look at it again until it ends — then the tree is read. */
   private follow(root: string, job: RebuildJob) {
     const share = job.total ? Math.min(1, (job.n ?? 0) / job.total) : undefined;
+    this.followed.set(root, job.id);
     this.trees.set(root, { state: 'busy', say: t('baro.rebuild.head'), detail: rebuildSay(job) || undefined, share, note: rebuildLeft(job), action: { text: t('baro.rebuild.noWait'), run: () => this.noWait(root, job.id) } });
     this.tell();
     clearTimeout(this.follows.get(root));
     this.follows.set(root, setTimeout(async () => {
       this.follows.delete(root);
+      if (this.shown && root !== this.shown) { this.letGo(root); return; }
       let j: RebuildJob;
       try {
         const r = await fetch(`${this.base}/q/jobs/${enc(job.id)}?waiter=${enc(this.waiter())}`);
@@ -130,9 +157,11 @@ export class BaroTree implements TreeView {
         if (!r.ok) throw new Error(`${r.status}`);
         j = (await r.json()) as RebuildJob;
       } catch { this.follow(root, job); return; } // (not heard — keep the last words, look again)
-      if (j.status === 'done') { void this.readTree(root); return; }
+      if (j.status === 'done') { this.followed.delete(root); void this.readTree(root); return; }
       if (j.status === 'failed' || j.status === 'cancelled') {
-        this.trees.set(root, { state: 'failed', why: t('baro.rebuild.failed', { why: j.error ?? j.status }) });
+        this.followed.delete(root);
+        // (S4-33 ①: words, never the status itself)
+        this.trees.set(root, { state: 'failed', why: j.error ? t('baro.rebuild.failed', { why: j.error }) : t(j.status === 'cancelled' ? 'baro.rebuild.stopped' : 'baro.rebuild.failedNoWhy') });
         this.tell();
         return;
       }
@@ -144,7 +173,8 @@ export class BaroTree implements TreeView {
   private noWait(root: string, jobId: string) {
     clearTimeout(this.follows.get(root));
     this.follows.delete(root);
-    void fetch(`${this.base}/q/jobs/${enc(jobId)}/leave?waiter=${enc(this.waiter())}`, { method: 'POST' }).catch(() => {});
+    this.followed.delete(root);
+    this.leave(jobId);
     this.trees.set(root, { state: 'busy', say: t('baro.rebuild.left'), detail: t('baro.rebuild.leftMore'), action: { text: t('baro.rebuild.wait'), run: () => { void this.readTree(root); } } });
     this.tell();
   }
