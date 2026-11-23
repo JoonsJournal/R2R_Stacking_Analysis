@@ -96,8 +96,13 @@ test.describe('interaction', () => {
     await page.keyboard.press('Shift+ArrowUp');
     await expect(page.getByTestId('layer-detail')).toContainText('층 71 상세');
     expect(await ky()).toBeLessThan(y60); // higher layer = higher on screen
-    await page.getByLabel('층 번호 (Enter)').fill('30');
-    await page.getByLabel('층 번호 (Enter)').press('Enter');
+    // (v0.7 review S4-17 §3: the race of the test — the box's "71" could take "30" behind it (7130 → the last layer):
+    // clear it, put 30, see that it holds 30, then Enter. The screen is not changed — rc8 as it is, U-86)
+    const box = page.getByLabel('층 번호 (Enter)');
+    await box.fill('');
+    await box.fill('30');
+    await expect(box).toHaveValue('30');
+    await box.press('Enter');
     await expect(page.getByTestId('layer-detail')).toContainText('층 30 상세');
     expect(new URL(page.url()).searchParams.get('layer')).toBe('30');
     await page.getByLabel('층 k 슬라이더').fill('99'); // index → layer 100
