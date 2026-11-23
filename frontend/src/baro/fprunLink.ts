@@ -73,10 +73,13 @@ export function useFprunLink(o: { win: string; root: string | null; rolls: Targe
       place: null,
       menu: (spec) => { if (spec.uid) cur.current.menu(bar(spec.uid), spec.x, spec.y); },
       nav: (to) => {
-        const uid = barOf(to);
         const tree = baroTree();
-        if (!uid || !tree) return;
-        toLegacy({ tree, screen: 'bar', root: cur.current.root, members: [bar(uid)], say: () => {}, words: (x) => t('baro.say.narrowed', x) });
+        if (!tree) return;
+        const words = (x: { from: number; to: number }) => t('baro.say.narrowed', x);
+        const uid = barOf(to);
+        if (uid) { toLegacy({ tree, screen: 'bar', root: cur.current.root, members: [bar(uid)], say: () => {}, words }); return; }
+        // (step 7: 원인 분석 — the old frame's cause screen with the window's rolls; the condition's bars are its own there)
+        if (to.startsWith('/cause')) toLegacy({ tree, screen: 'cause', root: cur.current.root, members: cur.current.rolls, say: () => {}, words });
       },
       hosted: true,
     };

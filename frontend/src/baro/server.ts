@@ -27,6 +27,8 @@ export function rollsOf(q: Question): { eq: string; product: string; rolls: stri
 }
 
 const enc = encodeURIComponent;
+/** The bars left out by the analysis condition (`exclude` — none: no parameter, as the old api). */
+const ex = (q: Question): string => { const e = (q.opt?.exclude as string[] | undefined) ?? []; return e.length ? `&exclude=${enc(e.join(','))}` : ''; };
 const withDs = (u: string, root: string) => `${u}${u.includes('?') ? '&' : '?'}dataset=${enc(root)}`;
 
 /** The analyses the 2판 asks now (more come with their windows). */
@@ -44,8 +46,13 @@ export const ANALYSES: Record<string, Analysis> = {
   },
   // a long one: the roll diagnosis — prepared roll by roll as a job, then read
   diagnosis: {
-    prepare: (q) => { const r = rollsOf(q)!; return `/jobs/prepare?what=diagnosis&eq=${enc(r.eq)}&product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}`; },
-    url: (q) => { const r = rollsOf(q)!; return `/equipments/${enc(r.eq)}/roll-diagnosis?product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}`; },
+    prepare: (q) => { const r = rollsOf(q)!; return `/jobs/prepare?what=diagnosis&eq=${enc(r.eq)}&product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${ex(q)}`; },
+    url: (q) => { const r = rollsOf(q)!; return `/equipments/${enc(r.eq)}/roll-diagnosis?product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${ex(q)}`; },
+  },
+  // the roll trend under the analysis condition (step 7 — the run chart's rows · the outlier bars; prepared as a job too)
+  rolltrend: {
+    prepare: (q) => { const r = rollsOf(q)!; return `/jobs/prepare?what=rolltrend&eq=${enc(r.eq)}&product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${ex(q)}`; },
+    url: (q) => { const r = rollsOf(q)!; return `/equipments/${enc(r.eq)}/roll-trend?product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${ex(q)}`; },
   },
 };
 

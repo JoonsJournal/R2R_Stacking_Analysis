@@ -37,7 +37,8 @@ import { useLinkPointer, useWinLink } from '../../lib/winLink';
 import { NONE_COLOR, PLAYHEAD, WARNING_RED } from '../../lib/palette';
 import { levelColor, marginWords } from '../../lib/effect';
 import { setRowHeight, useRowHeight } from '../../lib/rowHeight';
-import { condText, dropBars, setRtCond, useDiagnosis } from '../../lib/rollTrend';
+import { condText } from '../../lib/rollTrend';
+import { useWinRt } from '../../lib/winRt';
 import type { AnimSpan } from '../../lib/animLink';
 import { DiagLine } from '../../components/DiagLine';
 import { ChartWindow } from '../../components/ChartWindow';
@@ -59,7 +60,6 @@ const SUM_H = ROW_H * SUM_ROWS;
 const SUM_NAMES = ['기울기', 'Datum', '흔들림']; // the per-bar summary rows, in their order
 const MIN_BARS = 0.2; // the narrowest zoom (bars, on the common axis)
 /** A 2판 window: the analysis condition comes with the diagnosis (step 7) — off until then, with this reason (U-46). */
-const RT_LATER = '분석 조건은 진단과 함께 엽니다 — 지금은 옛 틀의 롤 화면에서';
 
 interface Sel { a: number; b: number; la?: number; lb?: number } // columns [a, b); la · lb: the end layers when given (a thinned column holds several — RC7 B30)
 const p2 = (n: number) => String(n).padStart(2, '0');
@@ -169,7 +169,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const fullErr = hostData ? hostData.full.err : fullErrOwn;
   const fullRetry = hostData ? hostData.full.retry : fullRetryOwn;
   const rtOn = !!(rtShow.band || rtShow.reset || rtShow.out);
-  const { d: rt, cond: rtc, outliers: rtOut, diag, diagErr, diagRetry } = useDiagnosis(eq, product, rolls, !V.hosted); // (RC6 4-3: under the shared analysis condition · 4-5 the diagnosis line)
+  const RT = useWinRt(eq, product, rolls); // (step 7: the analysis condition and its reads through the window — the old frame's shared ones without a host)
+  const RTr = useRef(RT); RTr.current = RT;
+  const { d: rt, cond: rtc, outliers: rtOut, diag, diagErr, diagRetry } = RT; // (RC6 4-3: under the shared analysis condition · 4-5 the diagnosis line)
   // the common axis' bars ↔ this run's columns (a bar left out here — NG hidden — has no columns)
   const colOfU = (u: number, bars: FpRun['bars']): number | null => {
     if (!axis || !bars.length) return null;
@@ -568,7 +570,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       <hr />
       <span className="row" style={{ gap: 4 }} title={Ltip('rt_out_mode')}>{Lko('rt_out_mode')} <span className="seg" role="group" aria-label={Lko('rt_out_mode')}>
         {([['in', '포함'], ['out', '제외'], ['only', '이상만']] as const).map(([k, l]) => (
-          <button key={k} type="button" className={rtc.out === k ? 'on' : ''} data-testid={`fprun-rt-outmode-${k}`} onClick={() => setRtCond({ out: k })}>{l}</button>))}</span></span>
+          <button key={k} type="button" className={rtc.out === k ? 'on' : ''} data-testid={`fprun-rt-outmode-${k}`} onClick={() => RTr.current.set({ out: k })}>{l}</button>))}</span></span>
       {([['band', '유형 띠', 'bar 마다 하는 것: 자람(가장 큰 모드 — 색이 진할수록 설계 마진을 많이 씀: 작음 · 큼 · 등급 한 칸 — 경계 %p 는 롤 경향 범례) · 이상 bar · 없음 — 롤 경향 분석기'], ['reset', '되돌아감 줄', 'bar 경계마다: 앞 bar 에서 자란 만큼 다음 bar 가 처음으로 돌아갔나 (0 ~ 100 %)'],
         ['out', '이상 bar 줄', '주변 추세에서 벗어난 bar: ▲ 시작값 · ◆ 기울기 · ● 모양 · ■ 흔들림']] as const).map(([k, l, t]) => (
         <label key={k} className="row" style={{ gap: 4 }} title={t}><input type="checkbox" data-testid={`fprun-rtshow-${k}`} checked={!!rtShow[k]} onChange={(e) => setRtShow({ ...rtShow, [k]: e.target.checked })} /> {l}</label>))}
@@ -645,8 +647,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const toCause = () => go(`/cause?eq=${encodeURIComponent(eq)}&rolls=${encodeURIComponent(rolls.join(','))}${product ? `&product=${encodeURIComponent(product)}` : ''}`);
   // ① ⑥ "이 bar 를 분석에서 빼기 / 다시 넣기" (INTERACTION 3.2 — prerelease RF1)
   const barOutItem = (uid: string) => (rtc.drop.includes(uid)
-    ? { key: 'rt_bar_in', group: 'analyse' as const, label: Lko('menu_rt_bar_in'), run: () => setRtCond({ drop: rtc.drop.filter((u) => u !== uid) }) }
-    : { key: 'rt_bar_out', group: 'analyse' as const, label: Lko('menu_rt_bar_out'), run: () => dropBars([uid]) });
+    ? { key: 'rt_bar_in', group: 'analyse' as const, label: Lko('menu_rt_bar_in'), run: () => RTr.current.set({ drop: rtc.drop.filter((u) => u !== uid) }) }
+    : { key: 'rt_bar_out', group: 'analyse' as const, label: Lko('menu_rt_bar_out'), run: () => RTr.current.drop([uid]) });
   const pointMenu = (col: number, cam: string, x: number, y: number) => {
     const ci = colInfo(col); if (!ci) return;
     const b = d.bars[ci.bar];
@@ -672,9 +674,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       { key: 'fit_span', group: 'range', label: Lko('menu_fit_span'), run: () => fitSpan(a, b) },
       ...(one ? [{ key: 'stitch', group: 'range' as const, label: Lko('menu_stitch'), run: () => { setStitch(`${la}-${lb}`); setZoom(null); setSel(null); } }] : []),
       { key: 'anim', group: 'play', label: Lko('menu_anim_span'), run: () => { Lr.current.anim?.open(animCtx(), animSpan(v)); } },
-      { key: 'rt_only', group: 'analyse', label: Lko('menu_rt_only'), run: () => { setRtCond({ only: bis.map((i) => d.bars[i].uid), drop: [] }); setSel(null); } },
-      { key: 'rt_drop', group: 'analyse', label: Lko('menu_rt_drop'), run: () => { dropBars(bis.map((i) => d.bars[i].uid)); setSel(null); } },
-      { key: 'rt_cause', group: 'analyse', label: Lko('menu_rt_cause'), run: () => { setRtCond({ only: bis.map((i) => d.bars[i].uid), drop: [] }); setSel(null); toCause(); } }, // (INTERACTION 3.2 — prerelease RF1)
+      { key: 'rt_only', group: 'analyse', label: Lko('menu_rt_only'), run: () => { RTr.current.set({ only: bis.map((i) => d.bars[i].uid), drop: [] }); setSel(null); } },
+      { key: 'rt_drop', group: 'analyse', label: Lko('menu_rt_drop'), run: () => { RTr.current.drop(bis.map((i) => d.bars[i].uid)); setSel(null); } },
+      { key: 'rt_cause', group: 'analyse', label: Lko('menu_rt_cause'), run: () => { RTr.current.set({ only: bis.map((i) => d.bars[i].uid), drop: [] }); setSel(null); toCause(); } }, // (INTERACTION 3.2 — prerelease RF1)
       { key: 'copy', group: 'export', label: `${Lko('menu_copy')} (이 구간)`, shortcut: `${keyName()}+C`, run: () => { void copyCols(a, b); } },
       { key: 'xlsx', group: 'export', label: Lko('menu_xlsx_span'), run: () => xlsxCols(a, b) },
       { key: 'clear', group: 'clear', label: Lko('menu_clear'), shortcut: 'Esc', run: () => clearSpan() },
@@ -774,7 +776,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-view={zoom && win ? `${win[0]}-${win[1]}` : ''} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
       data-tool={tool} data-sel={sel ? `${sel.a}-${sel.b}` : ''}>
       {frameBits && <FrameReport bits={frameBits} k={frameKey} onFrame={onFrame} />}
-      {own && !V.hosted && <DiagLine diag={diag} outliers={[...rtOut]} testid="fprun-diag" err={diagErr} onRetry={diagRetry} />}
+      {own && (RT.diagSay ?? <DiagLine diag={diag} outliers={[...rtOut]} testid="fprun-diag" err={diagErr} onRetry={diagRetry} />)}
       {own && <ChartTools name="fprun" split value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => setZoom(null)} onValueFit={() => { setVaxes({}); setFit((n) => n + 1); }} show={showMenu}
         openBar={{ can: !!(point || sel), run: () => { if (point) openAt(point.col, point.cam); else if (sel) openSpan(sel.a, sel.b); } }}
@@ -833,15 +835,15 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           {selBar[0] === selBar[1] && <button type="button" className="btn sm" data-testid="fprun-stitch-sel" onClick={() => { setStitch(`${ends(sel)[0]}-${ends(sel)[1]}`); setZoom(null); setSel(null); }}>이 구간 이어 보기</button>}
           <button type="button" className="btn sm" data-testid="fprun-sel-fit" onClick={() => fitSpan(sel.a, sel.b)} title="구간 안의 값으로 값 맞춤">값 맞춤</button>
           <button type="button" className="btn sm" data-testid="fprun-sel-play" title={L.animOff ?? '이 구간을 애니메이션으로 재생 (새 창)'} disabled={!L.anim} onClick={() => Lr.current.anim?.open(animCtx(), animSpan(sel))}>재생</button>
-          <button type="button" className="btn sm" data-testid="fprun-rt-only" disabled={L.hosted} title={L.hosted ? RT_LATER : `${Lko('menu_rt_only')} — ${Ltip('menu_rt_only')}`} onClick={() => { setRtCond({ only: selBars().map((i) => d.bars[i].uid), drop: [] }); setSel(null); }}>bar 만 분석</button>
-          <button type="button" className="btn sm" data-testid="fprun-rt-drop" disabled={L.hosted} title={L.hosted ? RT_LATER : `${Lko('menu_rt_drop')} — ${Ltip('menu_rt_drop')}`} onClick={() => { dropBars(selBars().map((i) => d.bars[i].uid)); setSel(null); }}>bar 빼고 분석</button>
-          <button type="button" className="btn sm" data-testid="fprun-rt-cause" disabled={L.hosted} title={L.hosted ? RT_LATER : `${Lko('menu_rt_cause')} — ${Ltip('menu_rt_cause')}`} onClick={() => { setRtCond({ only: selBars().map((i) => d.bars[i].uid), drop: [] }); setSel(null); toCause(); }}>원인 분석</button>{/* (the menu's item has its button — INTERACTION 3.1) */}
+          <button type="button" className="btn sm" data-testid="fprun-rt-only" title={`${Lko('menu_rt_only')} — ${Ltip('menu_rt_only')}`} onClick={() => { RTr.current.set({ only: selBars().map((i) => d.bars[i].uid), drop: [] }); setSel(null); }}>bar 만 분석</button>
+          <button type="button" className="btn sm" data-testid="fprun-rt-drop" title={`${Lko('menu_rt_drop')} — ${Ltip('menu_rt_drop')}`} onClick={() => { RTr.current.drop(selBars().map((i) => d.bars[i].uid)); setSel(null); }}>bar 빼고 분석</button>
+          <button type="button" className="btn sm" data-testid="fprun-rt-cause" title={`${Lko('menu_rt_cause')} — ${Ltip('menu_rt_cause')}`} onClick={() => { RTr.current.set({ only: selBars().map((i) => d.bars[i].uid), drop: [] }); setSel(null); toCause(); }}>원인 분석</button>{/* (the menu's item has its button — INTERACTION 3.1) */}
           <button type="button" className="btn sm" data-testid="fprun-sel-copy" onClick={() => { void copyCols(sel.a, sel.b); }} title={`값 복사 — ${keyName()}+C`}>복사</button>
           <XlsxButton name="fprun-sel" testid="fprun-sel-xlsx" file="fp-run.xlsx" url={api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity, x0: sel.a, x1: sel.b })} /> {/* (RC7 묶음 7: 1 s → 만드는 중, 3 s → [취소]) */}
           <button type="button" className="btn sm" data-testid="fprun-sel-clear" onClick={() => setSel(null)}>해제</button></span>}
         {copied && <span className="chip small" data-testid="fprun-copied">{copied}</span>}
         {condText(rtc, (u) => d.bars.find((b) => b.uid === u)?.label ?? u, rtOut.size) && <span className="chip accent row" style={{ gap: 4 }} data-testid="fprun-rt-cond">분석 조건: {condText(rtc, (u) => d.bars.find((b) => b.uid === u)?.label ?? u, rtOut.size)}
-          <button type="button" className="btn sm" onClick={() => setRtCond({ out: 'in', only: null, drop: [] })}>모든 bar 로</button></span>}
+          <button type="button" className="btn sm" onClick={() => RTr.current.set({ out: 'in', only: null, drop: [] })}>모든 bar 로</button></span>}
         {rangeEdit && <RangeEdit at={rangeEdit} cur={vaxes[rangeEdit.key] ?? null} onDone={(v) => { if (v) setManualOf(rangeEdit.key)(v); setRangeEdit(null); }} />}
         {point && pointInfo && pointBar && <span className="chip row" style={{ gap: 4 }} data-testid="fprun-point">
           점: <b>{pointBar.label}</b> · {point.layer ?? pointInfo.layer}층 ({(point.layer != null ? point.layer % 2 === 1 : pointInfo.odd) ? '홀' : '짝'}){pointBar.ng ? ' · NG' : ''}

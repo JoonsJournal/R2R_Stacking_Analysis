@@ -39,3 +39,23 @@ export function CellSay({ cell, start, leave }: { cell: Cell | null; start: () =
     </div>
   );
 }
+
+/** The same words in one line, for a part of a window (a result under the main one — the run chart's diagnosis line):
+ *  `label` says which (the app's word). Nothing when it is there. */
+export function CellLine({ cell, label, start, leave }: { cell: Cell | null; label: string; start: () => void; leave: () => void }) {
+  if (!cell || cell.state === 'ready') return null;
+  const j = cell.job;
+  const far = cell.state === 'waiting' && j ? (j.status === 'queued' ? t('core.status.waiting', { n: j.ahead ?? 0 })
+    : [j.stage, j.total ? `${j.n ?? 0} / ${j.total}` : null, j.etaS != null ? left(j.etaS) : null].filter(Boolean).join(' · ')) : '';
+  const words = cell.state === 'waiting' ? t('core.cell.waiting') : cell.state === 'changing' ? t('core.win.changing')
+    : cell.state === 'stale' ? t('core.cell.stale') : cell.state === 'failed' ? (cell.why === 'restarted' ? t('core.cell.restarted') : t('core.cell.failed', { why: cell.why ?? '' }))
+      : cell.state === 'cancelled' ? t('core.cell.cancelled') : t('core.cell.offer');
+  const again = cell.state === 'failed' || cell.state === 'cancelled' || cell.state === 'stale' || cell.state === 'none';
+  return (
+    <div className={`core-cell-line t-body${cell.state === 'failed' ? ' warn' : ''}`} data-cell={cell.state} role="status">
+      <span className="t-value">{label}</span><span className="core-ellipsis">{words}{far ? ` · ${far}` : ''}</span>
+      {cell.state === 'waiting' && j && <button type="button" className="core-link t-body" onClick={leave}>{t('core.cell.noWait')}</button>}
+      {again && <button type="button" className="core-link t-body" onClick={start}>{t(cell.state === 'none' ? 'core.cell.start' : 'core.win.recalc')}</button>}
+    </div>
+  );
+}
