@@ -1,11 +1,13 @@
 """v0.7 2판 S4-24 — opening a dataset that must be made again for this version is a job with progress: the open answers
 at once (ready, or the rebuild job — stages · n of N · the time left); [기다리지 않기] (the last place leaves) does not
-stop it and it cannot be stopped; it takes no turn of the 2판 limit; when it is done the tree is read with this
+stop it and it cannot be stopped; it never queues but takes one turn of the 2판 limit (S4-13 c); a progress file of
+before (or gone quiet) never shows its n / N; two servers keep their own progress files; when it is done the tree is read with this
 version's values (the engine key of now); an old frame asking meanwhile gets its answer when that work is done."""
 from __future__ import annotations
 
 import json
 import multiprocessing
+import os
 import threading
 import time
 
@@ -101,22 +103,49 @@ def test_nobody_waiting_and_stop_do_not_stop_it_and_it_takes_no_turn(client):
     time.sleep(0.5)
     assert compjobs.get(j["id"]).status == "running", "it goes on"
     assert compjobs.get(j["id"]).why is None and not compjobs.get(j["id"]).cancel_ev.is_set(), "not let go (no 'left')"
-    # a 2판 job asked meanwhile runs (the rebuild takes no turn of LIMIT)
-    gates = []
+    # it takes one turn of LIMIT meanwhile (S4-13 c): LIMIT - 1 new 2판 jobs run, the next queues
+    gates, jobs = [], []
     for i in range(compjobs.LIMIT):
         g = threading.Event()
         gates.append(g)
-        x = compjobs.start("test", f"turn-{i}-{time.time()}", [("a", "하나")], lambda job, g=g: g.wait(10), place=f"q{i}")
-        assert x.status == "running", "not queued behind the rebuild"
+        jobs.append(compjobs.start("test", f"turn-{i}-{time.time()}", [("a", "하나")], lambda job, g=g: g.wait(10), place=f"q{i}"))
+    assert [x.status for x in jobs] == ["running"] * (compjobs.LIMIT - 1) + ["queued"], [x.status for x in jobs]
     for g in gates:
         g.set()
     rebuild.wait_done(ds)
     assert compjobs.get(j["id"]).status == "done"
 
 
-def test_an_old_frame_asking_meanwhile_gets_its_answer_when_the_work_is_done(client):
+def test_a_progress_file_of_before_or_gone_quiet_shows_no_n_of_n(client, tmp_path):
+    f = summary.progress_file(tmp_path)
+    now = time.time()
+    f.write_text(json.dumps({"stage": "calc", "n": 999, "total": 1000, "at": now - 600}), encoding="utf-8")
+    assert rebuild.progress(tmp_path, since=now) is None, "a file of a preparation before this job"
+    assert rebuild.progress(tmp_path, since=now - 900, now=now) == {"stage": "calc", "n": 0, "total": 0}, "gone quiet: the stage only"
+    f.write_text(json.dumps({"stage": "calc", "n": 5, "total": 10, "at": now}), encoding="utf-8")
+    assert rebuild.progress(tmp_path, since=now - 1, now=now) == {"stage": "calc", "n": 5, "total": 10}
+    f.unlink()
+    # one per server (its process id) — another server on the same data folder has its own file
+    assert str(os.getpid()) not in f.name and summary.progress_file(tmp_path) == f
+    import unittest.mock as um
+    with um.patch("os.getpid", return_value=os.getpid() + 1):
+        assert summary.progress_file(tmp_path) != f
+    # through the endpoint: a left file of before is not shown as this job's
     ds = client.get("/datasets").json()[0]["id"]
     make_stale(ds)
+    summary.progress_file(store.registry.path(ds)).write_text(
+        json.dumps({"stage": "calc", "n": 999, "total": 1000, "at": time.time() - 600}), encoding="utf-8")
+    j = client.get(f"/q/roots/{ds}/open", params={"waiter": "pA"}).json()["job"]
+    seen, end = watch(client, j["id"], "pA")
+    assert end["status"] == "done" and not any(x["n"] == 999 for x in seen), seen[:3]
+
+
+def test_an_old_frame_asking_meanwhile_gets_its_answer_from_the_same_work(client, monkeypatch):
+    ds = client.get("/datasets").json()[0]["id"]
+    make_stale(ds)
+    made = []
+    real = summary.prepare
+    monkeypatch.setattr(summary, "prepare", lambda *a, **k: (made.append(1), real(*a, **k))[1])
     calls = []
     j = client.get(f"/q/roots/{ds}/open", params={"waiter": "pA"}).json()["job"]
     t = threading.Thread(target=lambda: calls.append(client.get(f"/explorer?dataset={ds}").status_code))
@@ -124,5 +153,6 @@ def test_an_old_frame_asking_meanwhile_gets_its_answer_when_the_work_is_done(cli
     t.join(600)
     _, end = watch(client, j["id"], "pA")
     assert calls == [200] and end["status"] == "done"
+    assert made == [1], "one preparation — the old frame waited for the job's (not a second one)"
     info = json.loads((store.registry.path(ds) / "dataset.json").read_text(encoding="utf-8"))
     assert info["cache_key"] != "an-older-engine"

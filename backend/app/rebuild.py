@@ -4,9 +4,11 @@ of one request that waits minutes in silence (rc8: "계산 중 (n초)").
 
 `open_root` answers at once: ready (in memory, or nothing to prepare — the tree can be read now), or the rebuild job
 (started, or the running one — the asking place attaches). The job is `steady`: it goes on when nobody waits
-([기다리지 않기]) and cannot be stopped (the worker writes the dataset's folder); it takes no turn of the 2판 limit,
-so the other datasets go on. It does what an old frame's first request does (`store.get` — the same lock per dataset,
-the same worker): whichever comes first makes it, the other waits for it. No tree without grades is shown before
+([기다리지 않기]) and cannot be stopped (the worker writes the dataset's folder). It never queues but takes one turn of
+the 2판 limit while it runs (review S4-13 c — two analyses and a rebuild would be three heavy jobs on a server whose
+cores are not known yet: the new analyses go one at a time meanwhile; the rebuild keeps its workers, so it is not
+slower). It does what an old frame's first request does (`store.get` — the same lock per dataset, the same worker):
+whichever comes first makes it, the other waits for it (one preparation — tested). No tree without grades is shown before
 (the old key's values are not this version's — review S4-24).
 """
 from __future__ import annotations
@@ -21,6 +23,19 @@ STAGES = [("wait", "차례를 기다림"), ("read", "읽기"), ("calc", "지수 
           ("tables", "요약 표"), ("open", "열기")]
 WEIGHTS = [0.0, 0.03, 0.72, 0.05, 0.12, 0.06, 0.02]  # (874 rolls on this PC: calc ≈ 7 min of ≈ 9 — S4-19)
 POLL_S = 0.3
+QUIET_S = 20.0  # a progress file not written for this long says the stage only — never an old n / N as if alive (S4-13 a)
+
+
+def progress(path, since: float, now: float | None = None) -> dict | None:
+    """The worker's progress if it is of this job (written since it started) — n / N only while fresh."""
+    from . import summary  # noqa: PLC0415
+    p = summary.read_progress(path)
+    if not p or p.get("stage") not in dict(STAGES) or float(p.get("at") or 0) < since - 1:
+        return None  # (none yet, or a file left by a preparation before this one)
+    now = now or time.time()
+    if now - float(p["at"]) > QUIET_S:
+        return {"stage": p["stage"], "n": 0, "total": 0}
+    return {"stage": p["stage"], "n": int(p.get("n") or 0), "total": int(p.get("total") or 0)}
 
 
 def needs(ds_id: str) -> bool:
@@ -52,12 +67,11 @@ def _run(ds_id: str):
         th.start()
         job.enter("wait")
         while th.is_alive():
-            p = summary.read_progress(path)
-            if p and p.get("stage") in dict(STAGES):
+            p = progress(path, job.started)
+            if p:
                 if p["stage"] != job.stage:
-                    job.enter(p["stage"], int(p.get("total") or 0))
-                job.total = int(p.get("total") or job.total)
-                job.n = int(p.get("n") or 0)
+                    job.enter(p["stage"], p["total"])
+                job.total, job.n = p["total"], p["n"]
             th.join(POLL_S)
         if "error" in box:
             raise box["error"]

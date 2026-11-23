@@ -179,10 +179,12 @@ def _size(path: Path) -> int:
 
 def progress_file(path: Path | str) -> Path:
     """Where the worker says how far a preparation of `path` is (v0.7 2판 S4-24 — the rebuild job reads it): a small
-    JSON {stage, n, total, at} in the system's temp folder, one per dataset folder."""
+    JSON {stage, n, total, at} in the system's temp folder, one per dataset folder AND per server (its process id — two
+    servers on one data folder each read their own worker's, review S4-13 b)."""
     import hashlib  # noqa: PLC0415
     import tempfile  # noqa: PLC0415
-    return Path(tempfile.gettempdir()) / f"anda_prepare_{hashlib.sha1(str(Path(path).resolve()).encode()).hexdigest()[:16]}.json"
+    key = hashlib.sha1(f"{Path(path).resolve()}|{os.getpid()}".encode()).hexdigest()[:16]
+    return Path(tempfile.gettempdir()) / f"anda_prepare_{key}.json"
 
 
 def read_progress(path: Path | str) -> dict | None:

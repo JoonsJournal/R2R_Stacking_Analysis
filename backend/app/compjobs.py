@@ -71,7 +71,7 @@ class CJob:
     lonely_since: float | None = None
     why: str | None = None  # cancelled: left (nobody waits) · stopped (for everyone) · yielded (gave way)
     steady: bool = False  # S4-24: a job that goes on with nobody waiting and cannot be stopped (a dataset rebuilt) —
-    # places attach to see it (the waiters) but leaving never stops it; it takes no turn of LIMIT (other datasets go on)
+    # places attach to see it (the waiters) but leaving never stops it; it never queues but counts in LIMIT (S4-13 c)
 
     def enter(self, stage: str, total: int = 0) -> None:
         now = time.time()
@@ -157,7 +157,7 @@ def ahead(job: CJob) -> int | None:
 
 
 def _running_n() -> int:
-    return sum(1 for j in _jobs.values() if j.status == "running" and not j.steady)
+    return sum(1 for j in _jobs.values() if j.status == "running")
 
 
 def _forget_old() -> None:
