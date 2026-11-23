@@ -6,11 +6,11 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useOffer, useOfferMany } from '../shell/commandBus';
 import { PARITY_LABELS, type Parity } from '../lib/analysisSettings';
-import { store as keep } from '../lib/browserStore';
 import { countUse, hintLine, interaction, keyName, type Tool, TOOLS, toolTip } from '../lib/interaction';
 import { Lko, Ltip } from '../lib/labels';
 import { useHeldTool } from '../lib/useChartNav';
 import { useUI } from '../store';
+import { useWinView } from '../lib/winView';
 import { downloadUrl } from '../lib/download';
 import type { JobSnap } from '../api';
 
@@ -35,8 +35,8 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
   split?: boolean; // RC6 7-0: [한 칸 | 두 칸] next to the parity choice, in 전체 only
   noParity?: boolean; // RC7 3-5: a chart without layers (the bar-axis tabs) — no 홀짝 choice
 }) {
-  const parity = useUI((s) => s.parity), paritySplit = useUI((s) => s.paritySplit);
-  const set = useUI((s) => s.set);
+  const V = useWinView(); // (v0.7 step 4: a 2판 window's group — the old frame's store when there is no window host)
+  const { parity, paritySplit } = V;
   const held = useHeldTool();
   // v0.7.0 G2: the ribbon's 값 종류 · 층 · 확대 · 선택 call these same buttons' handlers (the chart touched last answers)
   const rowRef = useRef<HTMLDivElement>(null);
@@ -46,9 +46,9 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
     'chart.value.raw': value ? { run: () => value.set('raw'), on: value.cur === 'raw' } : null,
     'chart.value.actual': value ? { run: () => value.set('actual'), on: value.cur === 'actual' } : null,
     'chart.value.rel': value ? { run: () => value.set('rel'), on: value.cur === 'rel' } : null,
-    'chart.parity.all': noParity ? null : { run: () => set({ parity: 'all' }), on: parity === 'all' },
-    'chart.parity.odd': noParity ? null : { run: () => set({ parity: 'odd' }), on: parity === 'odd' },
-    'chart.parity.even': noParity ? null : { run: () => set({ parity: 'even' }), on: parity === 'even' },
+    'chart.parity.all': noParity ? null : { run: () => V.setParity('all'), on: parity === 'all' },
+    'chart.parity.odd': noParity ? null : { run: () => V.setParity('odd'), on: parity === 'odd' },
+    'chart.parity.even': noParity ? null : { run: () => V.setParity('even'), on: parity === 'even' },
     'chart.tool.select': { run: () => setTool('select'), on: tool === 'select' },
     'chart.tool.pan': { run: () => setTool('pan'), on: tool === 'pan' },
     'chart.tool.zoom': { run: () => setTool('zoom'), on: tool === 'zoom' },
@@ -66,11 +66,11 @@ export function ChartTools({ name, value, tool, setTool, onFullRange, onValueFit
         {VALUE_KINDS.map(([k, l]) => btn(`value_${k}`, value.cur === k, Ltip(l), () => value.set(k), <>{Lko(l)}{value.note?.[k]}</>, `value-${k}`))}
       </span>}
       {!noParity && <span className="seg" role="group" aria-label="홀짝" data-testid={`${name}-parity`} data-parity={parity}>
-        {PARITY_LABELS.map(([k]) => btn(`parity_${k}`, parity === k, Ltip(PARITY_KEY[k]), () => set({ parity: k }), Lko(PARITY_KEY[k]), `parity-${k}`))}
+        {PARITY_LABELS.map(([k]) => btn(`parity_${k}`, parity === k, Ltip(PARITY_KEY[k]), () => V.setParity(k), Lko(PARITY_KEY[k]), `parity-${k}`))}
       </span>}
       {split && parity === 'all' && <span className="seg" role="group" aria-label="전체 보기의 칸" data-testid={`${name}-split`} data-split={paritySplit ? 'two' : 'one'}>
-        {btn('split_one', !paritySplit, '한 칸 — 홀수층과 짝수층을 한 값 축에', () => set({ paritySplit: false }), '한 칸', 'split-one')}
-        {btn('split_two', paritySplit, '두 칸 — 위 홀수층 · 아래 짝수층, 칸마다 값 축(그 칸의 값이 80 %)', () => set({ paritySplit: true }), '두 칸', 'split-two')}
+        {btn('split_one', !paritySplit, '한 칸 — 홀수층과 짝수층을 한 값 축에', () => V.setParitySplit(false), '한 칸', 'split-one')}
+        {btn('split_two', paritySplit, '두 칸 — 위 홀수층 · 아래 짝수층, 칸마다 값 축(그 칸의 값이 80 %)', () => V.setParitySplit(true), '두 칸', 'split-two')}
       </span>}
       <span className="seg" role="group" aria-label="도구" data-testid={`${name}-tool`} data-tool={tool} data-held={held ?? ''}>
         {TOOLS.map((t) => (
@@ -165,16 +165,17 @@ export function ChartHint({ main, testid, children }: { main: 'bar' | 'layer'; t
 /** RC6 8.1 층별 값 [점 | 선 | 점 + 선 | 숨김] and "전체 보기에서 모든 층을 차례로 잇기" — one choice for every FP chart (③ · ④ ·
  *  the separate windows), kept in this browser. */
 export function MarkChoice() {
-  const mark = useUI((s) => s.fpMark), joinAll = useUI((s) => s.fpJoinAll), set = useUI((s) => s.set);
+  const V = useWinView(); // (v0.7 step 4: the app's option in a 2판 window — this browser's store in the old frame)
+  const mark = V.fpMark, joinAll = V.fpJoinAll;
   return (
     <span className="row" style={{ gap: 6, flexWrap: 'wrap' }} data-testid="mark-choice" data-mark={mark}>
       <span className="muted" title={Ltip('mark_values')}>{Lko('mark_values')}</span>
       <span className="seg" role="group" aria-label={Lko('mark_values')}>
         {(['dot', 'line', 'both', 'hide'] as const).map((m) => <button key={m} type="button" className={mark === m ? 'on' : ''} data-testid={`fp-mark-${m}`} title={Ltip(`mark_${m}`)}
-          onClick={() => { countUse(`mark.${m}`); keep('ui.fpMark', m === 'dot' ? null : m); set({ fpMark: m }); }}>{Lko(`mark_${m}`)}</button>)}
+          onClick={() => { countUse(`mark.${m}`); V.setFpMark(m); }}>{Lko(`mark_${m}`)}</button>)}
       </span>
       <label className="row" style={{ gap: 4 }} title={Ltip('join_all')}><input type="checkbox" data-testid="fp-join-all" checked={joinAll}
-        onChange={(e) => { keep('ui.fpJoinAll', e.target.checked ? '1' : null); set({ fpJoinAll: e.target.checked }); }} /> {Lko('join_all')}</label>
+        onChange={(e) => V.setFpJoinAll(e.target.checked)} /> {Lko('join_all')}</label>
     </span>
   );
 }

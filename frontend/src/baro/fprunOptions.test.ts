@@ -26,4 +26,12 @@ describe('fprun options (UI_05)', () => {
     const first = Object.fromEntries(fp.options.map((o) => [o.key, o.initial]));
     expect(first).toMatchObject({ value: 'actual', ng: true, stitch: null, rows: 'cams', part: 'all', ma: 31, maOn: true, datumOn: true, band: true, lim: false, parity: 'all', lineRowH: 140, fpMark: 'dot' });
   });
+  it('the three rc8 took from the server\'s settings are the shipped settings\' (tool · auto fit · same scale)', async () => {
+    // (step 4: the first table had auto fit off — rc8's settings ship it on; read from the server in step 7)
+    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: string) => string };
+    const cwd = (globalThis as { process?: { cwd: () => string } }).process?.cwd() ?? '.';
+    const it = JSON.parse(fs.readFileSync(`${cwd}/../backend/app/display.json`, 'utf-8')).interaction;
+    const first = Object.fromEntries(fp.options.map((o) => [o.key, o.initial]));
+    expect({ tool: first.tool, autoFit: first.autoFit, common: first.common }).toEqual({ tool: it.default_tool, autoFit: it.auto_value_fit, common: it.equal_scale });
+  });
 });

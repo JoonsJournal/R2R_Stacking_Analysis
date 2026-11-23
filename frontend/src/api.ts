@@ -825,19 +825,20 @@ export const api = {
     `/bars/u/${encodeURIComponent(uid)}/overlap`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
   results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
-  fpRun: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; ma_by?: 'layers' | 'parity'; max_points: number; x0?: number | null; x1?: number | null; limits?: boolean;
+  // (v0.7 step 4: `dataset` — a 2판 window names its own; none = the viewer's, added by withDataset as before)
+  fpRun: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; ma_by?: 'layers' | 'parity'; max_points: number; x0?: number | null; x1?: number | null; limits?: boolean;
     rows?: 'cams' | 'modes'; part?: 'all' | 'repeat' | 'flow' }) =>  // (RC6 4-2: the mode rows · the repeat / flow part)
     get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, ma_by: p.ma_by && p.ma_by !== 'layers' ? p.ma_by : null, max_points: p.max_points, x0: p.x0, x1: p.x1, limits: p.limits ? 1 : null,
-      rows: p.rows && p.rows !== 'cams' ? p.rows : null, part: p.part && p.part !== 'all' ? p.part : null })}`),
+      rows: p.rows && p.rows !== 'cams' ? p.rows : null, part: p.part && p.part !== 'all' ? p.part : null, dataset: p.dataset })}`),
   /** RC6 MULTIWINDOW 2.3: the chosen rolls' bars' results in one small table (the 위치 정보 줄). */
   barResults: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<BarResults>(`/equipments/${encodeURIComponent(eq)}/bar-results${q({ product: p.product, rolls: p.rolls.join(',') })}`),
-  fpRunCams: (eq: string, p: { product?: string | null; rolls: string[]; ng: boolean }) =>
-    get<FpRunCams>(`/equipments/${encodeURIComponent(eq)}/fp-run-cams${q({ product: p.product, rolls: p.rolls.join(','), ng: p.ng ? 1 : 0 })}`),
+  fpRunCams: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[]; ng: boolean }) =>
+    get<FpRunCams>(`/equipments/${encodeURIComponent(eq)}/fp-run-cams${q({ product: p.product, rolls: p.rolls.join(','), ng: p.ng ? 1 : 0, dataset: p.dataset })}`),
   camLead: (eq: string) => get<CamLead>(`/equipments/${encodeURIComponent(eq)}/cam-lead`),
   qualityReportUrl: (eqs?: string[]) => `${BASE}${withDataset(`/reports/quality.xlsx${q({ eqs: eqs?.length ? eqs.join(',') : null })}`)}`,
-  fpRunXlsxUrl: (eq: string, p: { product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; parity?: string; x0?: number; x1?: number }) =>
-    `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, parity: p.parity && p.parity !== 'all' ? p.parity : null, x0: p.x0, x1: p.x1 })}`)}`,
+  fpRunXlsxUrl: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; parity?: string; x0?: number; x1?: number }) =>
+    `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, parity: p.parity && p.parity !== 'all' ? p.parity : null, x0: p.x0, x1: p.x1, dataset: p.dataset })}`)}`,
   fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw') => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value })}`),
   fpXlsxUrl: (uid: string) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx`)}`,
   compare: (cut: string) => get<CompareResult>(`/compare${q({ cut })}`),

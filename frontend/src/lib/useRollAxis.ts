@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { useAsync } from '../hooks';
 import { useUI } from '../store';
+import { useWinView } from './winView';
 import { keepSpanNext } from './link';
 import { AXIS_L, AXIS_R, type AxisBar, axisBars, type BarAxis, makeAxis } from './barAxis';
 import { store as keep } from './browserStore';
@@ -12,8 +13,7 @@ import { type NavSpec, useChartNav } from './useChartNav';
 export function useRollAxis(eq: string, product: string | null, rolls: string[]): {
   axis: BarAxis | null; box: (el: HTMLElement | null) => void; boxW: number;
 } {
-  const mode = useUI((s) => s.rollAxisMode);
-  const zoom = useUI((s) => s.rollZoom);
+  const { axisMode: mode, zoom } = useWinView(); // (v0.7 step 4: a 2판 window's group — the old frame's store without a host)
   const [list] = useAsync(() => (rolls.length ? api.bars(eq, product) : Promise.resolve(null)), [eq, product]);
   const [boxW, setBoxW] = useState(0);
   const ro = useRef<ResizeObserver | null>(null);

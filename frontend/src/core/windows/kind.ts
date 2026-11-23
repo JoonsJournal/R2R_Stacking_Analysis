@@ -7,7 +7,9 @@ import type { Resolved, Takes } from '../targets/types';
 import { hasTerm } from '../terms';
 
 /** What a window body is given (ARCH_05 6.3): the resolve's answer and its own options — nothing else. */
-export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setOpt: (key: string, value: unknown) => void; win: string };
+export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setOpt: (key: string, value: unknown) => void; win: string;
+  /** The sync group's view values that are not options (the zoom — UI_05 2.2): read and set, the group's windows together. */
+  view: { get: (key: string) => unknown; set: (key: string, value: unknown) => void } };
 
 /** An option of a kind (ARCH_05 6.2 — the scope decides where its value lives: ARCH_01 6.1). */
 /** A window kind's option (ARCH_05 6.2 — stage 4 step 3): whose it is (`scope` — where it lives, ARCH_01 6.1), its form

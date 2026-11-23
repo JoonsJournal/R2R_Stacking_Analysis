@@ -1,16 +1,9 @@
-// The app's one list of window kinds (ARCH_05 6.1 — fixed, checked at once). Stage 4 step 2 ①: the first kind only,
-// its body comes with the first model window (step 4 — ARCH_05 6.9, seven steps). Until then a window of it shows
-// the frame's own words (the resolve's answer) — never an empty box.
+// The app's one list of window kinds (ARCH_05 6.1 — fixed, checked at once). Stage 4 step 2 ①: the first kind only;
+// its body — rc8's chart given its rolls · options · view from outside — from 차례 4 걸음 4 (baro/fprunBody).
+import { FprunBody } from './fprunBody';
 import { FPRUN_OPTIONS } from './fprunOptions';
-import { Icon } from '../core/frame';
-import { t } from '../core/terms';
-import { defineKinds, type BodyProps } from '../core/windows/kind';
+import { defineKinds } from '../core/windows/kind';
 import './terms';
-
-/** Until the first model window (step 4): the window says what it has, never an empty box. */
-function NotYet({ resolved }: BodyProps) {
-  return <div className="core-say" data-testid="fprun-not-yet"><span className="core-say-line1"><Icon name="s-info" size={20} />{t('baro.fprun.notYet', { n: resolved.n.units })}</span></div>;
-}
 
 export const KINDS = defineKinds([
   {
@@ -25,7 +18,7 @@ export const KINDS = defineKinds([
     takes: { unit: 'roll', way: 'concat', fit: 'both', mark: ['bar'], part: 'both', picks: ['roll', 'bar'], max: 20, over: 'refuse', same: ['product'], mixed: 'refuse', order: 'tree' },
     words: { mixed: 'baro.fprun.mixed' },
     options: FPRUN_OPTIONS, // (UI_05 1장 — stage 4 step 3)
-    Body: NotYet,
+    Body: FprunBody, // (step 4 — rc8's chart, given its rolls · options · view from outside)
     min: { w: 420, h: 280 },
   },
 ]);

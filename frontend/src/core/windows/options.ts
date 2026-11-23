@@ -32,6 +32,17 @@ export function setOption(w: Workspace, kind: WindowKind, win: string, key: stri
   return [{ key: K.appOpt(key), value }];
 }
 
+/** A value of the window's sync group's view that is not an option (UI_05 2.2 — the zoom: what part is looked at, the
+ *  windows of the group together). */
+export function viewOf(w: Workspace, win: string, key: string): unknown {
+  const x = w.windows[win];
+  return x ? w.groups[x.group]?.view?.[key] : undefined;
+}
+export function setView(w: Workspace, win: string, key: string, value: unknown): Change[] {
+  const x = w.windows[win];
+  return x ? [{ key: K.groupView(x.group, key), value }] : [];
+}
+
 /** The options a window lets go when it goes to another target (`onTarget: reset` — REQ-본-12). */
 export function resetOnTarget(w: Workspace, kind: WindowKind, win: string): Change[] {
   return kind.options.filter((o) => o.onTarget === 'reset').flatMap((o) => setOption(w, kind, win, o.key, o.initial));

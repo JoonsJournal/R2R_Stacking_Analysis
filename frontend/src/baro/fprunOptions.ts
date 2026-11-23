@@ -26,7 +26,7 @@ const WINDOW: OptionDef[] = [
 /** UI_05 1.2 — the kind (how it draws) · 11 rows, 13 options */
 const KIND: OptionDef[] = [
   { key: 'tool', term: T('tool'), scope: 'kind', type: 'pick', values: v('tool', ['select', 'pan', 'zoom']), initial: 'select', calc: false, onTarget: 'keep', place: { tools: true } },
-  { key: 'autoFit', term: T('autoFit'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'autoFit', term: T('autoFit'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'common', term: T('common'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'maOn', term: T('maOn'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'ma', term: T('ma'), scope: 'kind', type: 'number', min: 5, max: 101, step: 2, initial: 31, calc: true, onTarget: 'keep', place: { detail: true } },
