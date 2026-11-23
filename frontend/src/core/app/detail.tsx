@@ -3,6 +3,9 @@
 import type { DetailState } from './detailState';
 import type { ReactNode } from 'react';
 import { DetailPane, DetailRows, DetailSay } from '../frame';
+import { OptionForm } from '../frame/OptionForm';
+import { optionsOf, setOption } from '../windows/options';
+import { view } from '../ws/view';
 import type { TreeSource } from '../frame/TreePane';
 import type { TargetRef } from '../targets';
 import { keyOf } from '../targets/types';
@@ -32,8 +35,13 @@ export function DetailArea({ def, W, S, D, source, nameOf }: { def: AppDef; W: W
           </ul>) : <DetailSay text={t('core.detail.none')} />,
         result: pin?.win && !W.w.windows[pin.win] ? <DetailSay text={t('core.detail.winClosed')} action={{ text: t('core.detail.unpin'), run: () => D.setPin(null) }} />
           : r ? <DetailSay text={t(r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} /> : <DetailSay text={t('core.detail.noResult')} />,
-        option: !followWin || !W.w.windows[followWin] ? <DetailSay text={t('core.detail.noWindow')} />
-          : <DetailSay text={t(def.kinds.get(W.w.windows[followWin].kind)?.options.length ? 'core.detail.noResult' : 'core.detail.noOption')} />,
+        // step 12: the window's options placed in the detail pane (UI_05 Q7 — 표시 옵션 opens this tab)
+        option: (() => {
+          const id = W.focused && W.w.windows[W.focused] ? W.focused : followWin && W.w.windows[followWin] ? followWin : null;
+          const k = id ? def.kinds.get(W.w.windows[id].kind) : undefined;
+          if (!id || !k) return <DetailSay text={t('core.detail.noWindow')} />;
+          return <OptionForm options={k.options ?? []} value={optionsOf(W.w, k, id)} set={(key, v) => W.act(setOption(view(W.ws.model), k, id, key, v))} />;
+        })(),
       }} />
   );
 }

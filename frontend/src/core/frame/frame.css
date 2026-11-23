@@ -154,6 +154,16 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-filter-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px; margin: 0 8px; background: var(--surface-3); border: 1px solid var(--stroke-2); border-radius: 6px; }
 .core-filter-group { display: flex; flex-direction: column; gap: 4px; }
 .core-seg { display: flex; flex-wrap: wrap; gap: 2px; }
+/* the detail pane's option tab (stage 4 step 12) */
+.core-opt-form { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 12px; }
+.core-opt-group { display: flex; flex-direction: column; gap: 6px; }
+.core-opt-head { color: var(--text-3); }
+.core-opt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 28px; }
+.core-opt-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.core-opt-name { min-width: 0; flex: 1 1 auto; }
+.core-opt-num { width: 80px; }
+.core-opt-num[aria-invalid] { border-color: var(--status-crit); }
+.core-opt-off { color: var(--text-3); }
 .core-seg-btn { padding: 2px 8px; border: 1px solid var(--stroke-1); border-radius: 4px; background: none; color: var(--text-2); cursor: pointer; }
 .core-seg-btn.on { background: var(--fill-selected); border-color: var(--stroke-2); }
 .core-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 6px; }
