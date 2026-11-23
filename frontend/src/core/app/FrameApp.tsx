@@ -12,7 +12,7 @@ import { runHandler } from './handlers';
 import { optionsOf, setOption } from '../windows/options';
 import { view } from '../ws/view';
 import { windowId } from './world';
-import { defineCommands, offOf, ribbonOf, type CmdCtx } from '../commands';
+import { defineCommands, offOf, ribbonOf, toolsOf, type CmdCtx } from '../commands';
 import { copyText } from '../platform';
 import { resolve, type TargetRef } from '../targets';
 import { keyOf } from '../targets/types';
@@ -95,7 +95,19 @@ export function FrameApp({ def }: { def: AppDef }) {
   const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, root: S.root, say: (text) => W.setSay({ text }), show: (title, body) => setDialog({ title, body }),
     kind: fkind?.id, opt: (key) => (fkind && W.focused ? optionsOf(W.w, fkind, W.focused)[key] : undefined),
     setOpt: (key, v) => { if (fkind && W.focused) W.act(setOption(view(W.ws.model), fkind, W.focused, key, v)); },
-    view: (id) => runHandler(W.focused ?? null, id) });
+    view: (id) => runHandler(W.focused ?? null, id), detail: (tab) => D.show(tab) });
+  // step 11: a window's own context (its tool row · its quick menu act on that window, not the one in use)
+  const ctxOf = (id: string): CmdCtx => {
+    const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
+    return { ...ctx(), win: id, kind: k?.id, opt: (key) => (k ? optionsOf(W.w, k, id)[key] : undefined),
+      setOpt: (key, v) => { if (k) W.act(setOption(view(W.ws.model), k, id, key, v)); }, view: (cid) => runHandler(id, cid) };
+  };
+  const winTools = (id: string) => {
+    const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
+    if (!k) return [];
+    const c = ctxOf(id);
+    return toolsOf(cmds.all.filter((x) => x.id.startsWith(`opt.${k.id}.`) || (k.commands ?? []).some((y) => y.id === x.id)), c, (x) => { if (W.focused !== id) W.sync.focus(id); x.run(c); });
+  };
   // Esc, one step at a time (ARCH_05 6.7): ① what is on top (menu · panel) ③ ④ the span, the current one ⑦ the detail
   // pane when the focus is in it and nothing else is let go (D-8). The chosen set is never emptied by Esc (#29).
   const esc = () => {
@@ -130,7 +142,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}
-      <BoardArea def={def} W={W} S={S} B={B} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(ref, x, y) => setMenu({ x, y, ref, opener: null })} onLook={(ref) => D.lookAt(ref)} cover={<>
+      <BoardArea def={def} W={W} S={S} B={B} toolsOf={winTools} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(ref, x, y) => setMenu({ x, y, ref, opener: null })} onLook={(ref) => D.lookAt(ref)} cover={<>
       {start && (
         <>
           <StartPanel close={() => setStart(false)} cards={(def.start ?? []).map((x) => { const c = cmds.get(x.cmd); return c ? { id: x.cmd, text: c.label?.(ctx()) ?? t(c.term), one: c.one ? t(c.one) : '', icon: x.icon, unit: x.unit,

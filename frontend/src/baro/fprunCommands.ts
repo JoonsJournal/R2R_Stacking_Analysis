@@ -15,11 +15,18 @@ const dropped = (c: CmdCtx) => !!(c.hit && (pick(c)?.drop ?? []).includes(c.hit.
 
 export const FPRUN_COMMANDS: Command[] = [
   { id: 'fprun.full', term: 'baro.cmd.fprun.full', one: 'baro.cmd.fprun.fullOne', icon: 'fit', scope: 'window', needs: 'view',
-    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, search: true },
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, tools: 60, search: true },
     run: (c) => { c.view?.('fprun.full'); } },
   { id: 'fprun.valueFit', term: 'baro.cmd.fprun.valueFit', one: 'baro.cmd.fprun.valueFitOne', icon: 'fity', scope: 'window', needs: 'view',
-    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, menu: 'other', search: true },
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, menu: 'other', tools: 70, search: true },
     run: (c) => { c.view?.('fprun.valueFit'); } },
+  { id: 'fprun.options', term: 'baro.cmd.fprun.options', one: 'baro.cmd.fprun.optionsOne', icon: 'sbr', scope: 'window', needs: 'model',
+    place: { tools: 80, search: true }, run: (c) => { c.detail?.('option'); } }, // (UI_05 3장 #8 · Q7)
+  // the open commands the chart's tool row had (UI_05 3장 — 애니메이션 · 겹쳐 보기 → 여는 명령): kept off with the reason (U-46)
+  { id: 'fprun.anim', term: 'baro.cmd.fprun.anim', icon: 'a-anim', scope: 'window', later: 'baro.fprun.animLater',
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.open' }, search: true }, run: () => {} },
+  { id: 'fprun.overlay', term: 'baro.cmd.fprun.overlay', icon: 'a-layers', scope: 'window', later: 'baro.cmd.fprun.overlayLater',
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.open' }, search: true }, run: () => {} },
   { id: 'fprun.openBar', term: 'baro.cmd.fprun.openBar', one: 'baro.cmd.fprun.openBarOne', scope: 'window', targets: ['bar'], badge: 'baro.badge.old',
     place: { menu: 'open' },
     when: (c) => (c.hit ? null : 'baro.cmd.fprun.noBar'),

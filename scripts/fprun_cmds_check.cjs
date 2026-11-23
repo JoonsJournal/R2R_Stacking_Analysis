@@ -27,19 +27,21 @@ const BASE = process.argv[2];
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
     await p.click('.core-rbtn[data-cmd="open.fprun"]');
     const w = p.locator('[data-testid=fprun-body]').first();
+    const wf = p.locator('.core-win', { has: w }).first(); // (step 11: the window's frame)
     await w.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
     await w.click({ position: { x: 40, y: 10 } }); await p.waitForTimeout(200); // (the window in use)
     check('a window of the kind in use: its tab comes (REQ-리본-3)', (await tab.count()) === 1, await tab.count());
     await tab.click(); await p.waitForTimeout(200);
     // an option as a command: NG — pressed as it is; a press sets the window's option and the chart follows
     const ng = p.locator('[data-cmd="opt.fprun.ng"]').first();
-    const before = [await ng.getAttribute('aria-pressed'), await w.locator('[data-testid=fprun-ng]').isChecked()];
-    await ng.click(); await p.waitForTimeout(800);
-    const after = [await ng.getAttribute('aria-pressed'), await w.locator('[data-testid=fprun-ng]').isChecked()];
-    check(`NG on the tab — pressed as the window's option (${before}) · a press sets it and the chart follows (${after})`, before[0] === 'true' && before[1] === true && after[0] === 'false' && after[1] === false, { before, after });
+    const hid = () => wf.locator('[data-note=ng]').count();
+    const before = [await ng.getAttribute('aria-pressed'), await hid()];
+    await ng.click(); await p.waitForTimeout(1500);
+    const after = [await ng.getAttribute('aria-pressed'), await hid()];
+    check(`NG on the tab — pressed as the window's option (${before}) · a press sets it and the chart follows — "NG n개 숨김" (${after})`, before[0] === 'true' && before[1] === 0 && after[0] === 'false' && after[1] === 1, { before, after });
     await p.click('[data-cmd="opt.fprun.rows.modes"]'); await p.waitForTimeout(1500);
-    const modes = await w.locator('[data-testid="fprun-rows-modes"]').first().getAttribute('class');
-    check('줄: 모드별 from the tab — the chart\'s rows by mode', (modes ?? '').split(' ').includes('on'), modes);
+    const modes = await w.locator('[data-testid=fprun-label] b').first().textContent();
+    check(`줄: 모드별 from the tab — the chart's rows by mode (first row "${modes}")`, modes && !/^FP\d/.test(modes.trim()), modes);
     await p.click('[data-cmd="opt.fprun.rows.cams"]'); await p.waitForTimeout(1200);
     // 전체 보기 (needs the drawing): a zoom made by the wheel goes
     const plot = await w.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
@@ -56,7 +58,7 @@ const BASE = process.argv[2];
     const items = await p.locator('[data-testid=quick-menu] [role=menuitem]').allTextContents();
     check('the quick menu on a bar: Bar 보기에서 열기 · 이 bar 를 분석에서 빼기', items.some((x) => x.includes('Bar 보기에서 열기')) && items.some((x) => x.includes('이 bar 를 분석에서 빼기')), items);
     await p.locator('[data-testid=quick-menu] [role=menuitem]', { hasText: '이 bar 를 분석에서 빼기' }).first().click(); await p.waitForTimeout(1200);
-    const cond = await w.locator('[data-testid=fprun-rt-cond]').textContent().catch(() => null);
+    const cond = await wf.locator('[data-note=cond]').textContent({ timeout: 1000 }).catch(() => null);
     check(`이 bar 를 분석에서 빼기 → the group's analysis condition — the chart says it ("${(cond ?? '').slice(0, 40)}")`, !!cond, cond);
     // the window closed: its tab goes
     await p.locator('.core-win', { has: p.locator('[data-testid=fprun-body]') }).first().locator('[data-cmd="win.close"]').click(); await p.waitForTimeout(600);

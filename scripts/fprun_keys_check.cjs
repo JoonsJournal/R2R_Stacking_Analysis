@@ -26,7 +26,7 @@ const BASE = process.argv[2];
     const w = p.locator('[data-testid=fprun-body]').first();
     await w.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
     const plot = await w.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
-    const pt = () => w.locator('[data-testid=fprun-point]').textContent().catch(() => null);
+    const pt = () => p.locator('.core-win', { has: w }).first().locator('[data-note=point]').textContent({ timeout: 1000 }).catch(() => null); // (step 11: the frame's note)
     await p.mouse.click(plot.x + plot.width * 0.4, plot.y + plot.height * 0.5); await p.waitForTimeout(900);
     const p1 = await pt();
     await p.keyboard.press('ArrowRight'); await p.waitForTimeout(700);

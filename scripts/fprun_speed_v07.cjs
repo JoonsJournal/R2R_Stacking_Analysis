@@ -18,7 +18,7 @@ const spy = () => {
     const bodies = document.querySelectorAll('[data-testid=fprun-body]');
     bodies.forEach((b, i) => {
       if (i > 1) return;
-      const c = b.querySelector('[data-testid=fprun-point]'); const t = c ? c.textContent : '';
+      const c = b.closest('.core-win')?.querySelector('[data-note=point]'); const t = c ? c.textContent : ''; // (step 11: the frame's note)
       if (t && t !== last[i]) { last[i] = t; const at = performance.now(); window.__chip[i].push(at); requestAnimationFrame(() => setTimeout(() => window.__idle[i].push(performance.now()), 0)); }
     });
   }, 4);

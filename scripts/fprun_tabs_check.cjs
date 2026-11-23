@@ -42,8 +42,8 @@ const BASE = process.argv[2];
     check(`the pointer of tab A is drawn in tab B's window (${pb})`, pa && pb && pa.split('|').slice(0, 2).join('|') === pb.split('|').slice(0, 2).join('|'), { pa, pb });
     // the chosen point: kept in the group's view — B shows it
     await A.mouse.click(plot.x + plot.width * 0.4, plot.y + plot.height * 0.5); await A.waitForTimeout(1200);
-    const ca = await bodyA.locator('[data-testid=fprun-point]').textContent().catch(() => null);
-    const cb = await bodyB.locator('[data-testid=fprun-point]').textContent().catch(() => null);
+    const ca = await A.locator('.core-win', { has: A.locator('[data-testid=fprun-body]') }).first().locator('[data-note=point]').textContent().catch(() => null);
+    const cb = await B.locator('.core-win', { has: B.locator('[data-testid=fprun-body]') }).first().locator('[data-note=point]').textContent().catch(() => null);
     check('the point chosen in tab A shows in tab B\'s window', ca && ca === cb, { ca, cb });
     // the zoom while A's wheel turns: B follows (live), and the rest is the same
     await A.mouse.move(plot.x + plot.width * 0.5, plot.y + plot.height * 0.5);

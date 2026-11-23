@@ -12,6 +12,8 @@ export type Place = {
   ribbon?: RibbonPlace | RibbonPlace[];
   /** The key, written `Ctrl+.` · `F2` · `Shift+F10` (Ctrl also means ⌘ on a Mac). */
   key?: string;
+  /** The window's tool row (step 11): its order, left first (UI_05 3장 — at most ten are drawn). */
+  tools?: number;
   /** The quick menu's group: `open` → `pick` → `edit` → `other` (UI_07 E-72 — the frame's order). */
   menu?: 'open' | 'pick' | 'edit' | 'other';
   /** Found by the search (slice ③). */
@@ -38,6 +40,8 @@ export type CmdCtx = {
   setOpt?(key: string, value: unknown): void;
   /** Ask the window in use to do a command that needs its drawing: false when it cannot now. */
   view?(id: string): boolean;
+  /** Open the detail pane at a tab (표시 옵션 → its option tab — UI_05 3장 #8). */
+  detail?(tab: 'target' | 'picked' | 'result' | 'option'): void;
 };
 
 /** Why a command is off: a term key, or a term with its numbers. */

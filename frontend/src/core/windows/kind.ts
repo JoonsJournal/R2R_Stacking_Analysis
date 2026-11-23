@@ -22,7 +22,13 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
   /** A double click (U-43): the detail pane looks at this target (step 8). */
   look: (ref: TargetRef) => void;
   /** The frame's tooltip for what is under the pointer in the drawing (step 8 — `hit` · `tip`): lines, or null. */
-  tip: (lines: string[] | null, x: number, y: number) => void };
+  tip: (lines: string[] | null, x: number, y: number) => void;
+  /** What the frame shows for the window (step 11 — ARCH_05 6.5): the head's conclusion · the notes at the tool row's right
+   *  (the point · the span · the condition …). Told again when it changes. */
+  report?: (r: WinReport) => void };
+
+/** A window's words for its frame (step 11): the head's one line and the tool row's notes. */
+export type WinReport = { line?: string | null; notes?: { id: string; text: string; short?: { name: string; one?: string; text?: string }; late?: boolean }[] };
 
 /** An option of a kind (ARCH_05 6.2 — the scope decides where its value lives: ARCH_01 6.1). */
 /** A window kind's option (ARCH_05 6.2 — stage 4 step 3): whose it is (`scope` — where it lives, ARCH_01 6.1), its form
@@ -35,10 +41,14 @@ export type OptionDef = {
   firstFrom?: () => unknown;
   /** pick = one of `values` · flag = on / off · number (`min` ~ `max`, `step`) · list = a list (null = all) · range = a span or none */
   type?: 'pick' | 'flag' | 'number' | 'list' | 'range';
-  values?: { id: string; term: string }[];
+  /** A pick's values; `icon` · `short` (a term key — the word on the window's tool row, e.g. 홀) for the tool row. */
+  values?: { id: string; term: string; icon?: string; short?: string }[];
+  /** On the window's tool row as one button that shows the value now and goes to the next (UI_05 3장 #1 — 값 종류). */
+  toolsOne?: boolean;
   min?: number; max?: number; step?: number;
   onTarget?: 'keep' | 'reset';
-  place?: { tools?: boolean; ribbon?: boolean; detail?: boolean; menu?: boolean };
+  /** `tools`: on the window's tool row — a number is its order (left first — UI_05 3장; true = after the numbered). */
+  place?: { tools?: boolean | number; ribbon?: boolean; detail?: boolean; menu?: boolean };
 };
 
 export type WindowKind = {

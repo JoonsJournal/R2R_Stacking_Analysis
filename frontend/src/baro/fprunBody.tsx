@@ -53,7 +53,8 @@ const OUT_TO: Record<RtCond['out'], string> = { in: 'incl', out: 'excl', only: '
 /** A wheel or a drag rests this long → its last zoom is kept (S4-36). */
 const ZOOM_REST = 250;
 
-export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip }: BodyProps) {
+export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip, report }: BodyProps) {
+  const reportRef = useRef(report); reportRef.current = report; // (step 11: the chart's head line · notes go to the frame)
   const settings = useOldSettings();
   // (S4-36: the frame draws again for many reasons — what the chart is given stays the same object until it changes, so
   // the chart's body is not drawn again for nothing)
@@ -161,7 +162,8 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const cell = res.cell;
   const answer = cell && (cell.state === 'ready' || cell.state === 'stale' || (cell.state === 'changing' && cell.data != null)) ? cell.data : null;
   const data = useMemo<WinData>(() => ({ full: { data: answer, err: cell?.state === 'failed' ? cell.why ?? '' : null, retry: res.start } }), [answer, cell?.state, cell?.why]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} />, [r]);
+  // step 11: the inner rows are hidden — the frame's tool row draws the window's options · commands (ARCH_05 6.9 ⑦)
+  const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} chrome="frame" onFrame={(f) => reportRef.current?.({ line: f.line, notes: f.notes })} />, [r]);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!r.rolls.length) return null;
   return (

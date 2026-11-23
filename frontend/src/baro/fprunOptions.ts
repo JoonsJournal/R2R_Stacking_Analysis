@@ -13,7 +13,7 @@ const T = (key: string) => `baro.opt.fprun.${key}`;
 
 /** UI_05 1.1 — the window (what it draws) · 9 */
 const WINDOW: OptionDef[] = [
-  { key: 'value', term: T('value'), scope: 'window', type: 'pick', values: v('value', ['raw', 'actual', 'rel']), initial: 'actual', calc: true, onTarget: 'keep', place: { tools: true } },
+  { key: 'value', term: T('value'), scope: 'window', type: 'pick', values: v('value', ['raw', 'actual', 'rel']), initial: 'actual', calc: true, onTarget: 'keep', place: { tools: 10 }, toolsOne: true }, // (UI_05 3장 #1)
   { key: 'ng', term: T('ng'), scope: 'window', type: 'flag', initial: true, calc: true, onTarget: 'keep', place: { ribbon: true } },
   { key: 'xmode', term: T('xmode'), scope: 'window', type: 'pick', values: v('xmode', ['join', 'time']), initial: 'join', calc: false, onTarget: 'keep', place: { ribbon: true } },
   { key: 'stitch', term: T('stitch'), scope: 'window', type: 'range', initial: null, calc: true, onTarget: 'keep', place: { ribbon: true, menu: true } },
@@ -26,7 +26,7 @@ const WINDOW: OptionDef[] = [
 
 /** UI_05 1.2 — the kind (how it draws) · 11 rows, 13 options */
 const KIND: OptionDef[] = [
-  { key: 'tool', term: T('tool'), scope: 'kind', type: 'pick', values: v('tool', ['select', 'pan', 'zoom']), initial: 'select', firstFrom: () => interaction().default_tool, calc: false, onTarget: 'keep', place: { tools: true } },
+  { key: 'tool', term: T('tool'), scope: 'kind', type: 'pick', values: v('tool', ['select', 'pan', 'zoom']).map((x, i) => ({ ...x, icon: ['span', 'pan', 'zin'][i] })), initial: 'select', firstFrom: () => interaction().default_tool, calc: false, onTarget: 'keep', place: { tools: 30 } },
   { key: 'autoFit', term: T('autoFit'), scope: 'kind', type: 'flag', initial: true, firstFrom: () => interaction().auto_value_fit, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'common', term: T('common'), scope: 'kind', type: 'flag', initial: false, firstFrom: () => interaction().equal_scale, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'maOn', term: T('maOn'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
@@ -43,7 +43,7 @@ const KIND: OptionDef[] = [
 
 /** UI_05 1.3 — the sync group (where it looks) · 4 rows, 5 options */
 const GROUP: OptionDef[] = [
-  { key: 'parity', term: T('parity'), scope: 'group', type: 'pick', values: v('parity', ['all', 'odd', 'even']), initial: 'all', calc: true, onTarget: 'keep', place: { tools: true } },
+  { key: 'parity', term: T('parity'), scope: 'group', type: 'pick', values: v('parity', ['all', 'odd', 'even']).map((x) => ({ ...x, short: `${x.term}.short` })), initial: 'all', calc: true, onTarget: 'keep', place: { tools: 20 } }, // (UI_05 3장 #2 — 글 단추 셋)
   { key: 'paritySplit', term: T('paritySplit'), scope: 'group', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true } },
   { key: 'axisMode', term: T('axisMode'), scope: 'group', type: 'pick', values: v('axisMode', ['layers', 'equal']), initial: 'layers', calc: false, onTarget: 'keep', place: { ribbon: true } },
   { key: 'rtOut', term: T('rtOut'), scope: 'group', type: 'pick', values: v('rtOut', ['incl', 'excl', 'only']), initial: 'incl', calc: true, onTarget: 'keep', place: { ribbon: true, menu: true } },

@@ -77,12 +77,14 @@ function FrameReport({ bits, k, onFrame }: { bits: FrameBits; k: string; onFrame
 }
 
 /** A tool the window's own frame draws instead of the chart's inner rows (3-5 · review S3-34 — the mock-up first). */
-export type FrameTool = { id: string; icon?: string; text?: string; title: string; on?: boolean; run: () => void };
-export type FrameBits = { tools: FrameTool[]; line: string | null; status: string | null };
+/** What a 2판 window's frame shows for the chart (stage 4 step 11): the head's conclusion · the tool row's notes (the
+ *  state line's chips as words — their buttons are the window's commands and its quick menu). */
+export type FrameNote = { id: string; text: string; short?: { name: string; text?: string } };
+export type FrameBits = { line: string | null; notes: FrameNote[] };
 
-export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock', onlyCam, chrome = 'own', onFrame, onOptions }: {
+export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock', onlyCam, chrome = 'own', onFrame }: {
   /** 'own' = as it is (the old frame); 'frame' = the inner control rows are hidden and their tools go to onFrame. */
-  chrome?: 'own' | 'frame'; onFrame?: (f: FrameBits) => void; onOptions?: () => void;
+  chrome?: 'own' | 'frame'; onFrame?: (f: FrameBits) => void;
   eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; // R11 the matrix's outline
   focus?: { uid: string; nonce: number } | null; onToDatum?: () => void; // D-2: from / to the Datum trend tab
   here?: FprunPlace; // RC5 2.6 where this chart is shown (the analysis tab · a floating window · the separate window)
@@ -757,29 +759,29 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); Lr.current.setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
     onClear: () => { if (sel) { clearSpan(); return; } setPoint(null); if (Lr.current.getSelection().uid) pick(null); }, fit, onContext, onMenuKey, onCopy }; // (Esc: the span first, then the point — U-7)
-  const frameBits = chrome === 'frame' ? {
-    tools: [
-      { id: 'value', text: ({ raw: '측정값', actual: '보정값', rel: 'Datum 상대값' } as Record<string, string>)[value] ?? value, title: '값 종류 — 누르면 바뀜',
-        run: () => setValue((value === 'actual' ? 'raw' : value === 'raw' ? 'rel' : 'actual') as Value) },
-      ...(['all', 'odd', 'even'] as const).map((k) => ({ id: `parity-${k}`, text: { all: '전체', odd: '홀', even: '짝' }[k], title: '층', on: V.parity === k,
-        run: () => V.setParity(k) })),
-      { id: 'tool-select', icon: 'span', title: '선택', on: tool === 'select', run: () => setTool('select' as Tool) },
-      { id: 'tool-pan', icon: 'pan', title: '이동', on: tool === 'pan', run: () => setTool('pan' as Tool) },
-      { id: 'tool-zoom', icon: 'zin', title: '확대·축소', on: tool === 'zoom', run: () => setTool('zoom' as Tool) },
-      { id: 'full', icon: 'fit', title: '전체 보기', run: () => setZoom(null) },
-      { id: 'vfit', icon: 'fity', title: '값 맞춤', run: () => { setVaxes({}); setFit((n) => n + 1); } },
-      { id: 'options', icon: 'sbr', title: '표시 옵션', run: () => onOptions?.() },
-    ],
+  const condWords = condText(rtc, (u) => d.bars.find((b) => b.uid === u)?.label ?? u, rtOut.size);
+  const frameBits: FrameBits | null = chrome === 'frame' ? {
     line: diag?.verdict ?? null,
-    status: d.step > 1 ? '축소되어 점을 솎아 그림' : null,
+    notes: [
+      ...(point && pointInfo && pointBar ? [{ id: 'point', text: `점: ${pointBar.label} · ${point.layer ?? pointInfo.layer}층 (${(point.layer != null ? point.layer % 2 === 1 : pointInfo.odd) ? '홀' : '짝'})${pointBar.ng ? ' · NG' : ''}`, short: { name: '점', text: pointBar.label } }] : []),
+      ...(sel && selBar ? [{ id: 'sel', text: `선택: ${selBar[1] === selBar[0] ? `${d.bars[selBar[0]]?.label} · ${ends(sel)[0] ?? '?'}~${ends(sel)[1] ?? '?'}층` : `${d.bars[selBar[0]]?.label} ${ends(sel)[0] ?? '?'}층 ~ ${d.bars[selBar[1]]?.label} ${ends(sel)[1] ?? '?'}층`}`, short: { name: '선택', text: '선택' } }] : []),
+      ...(zoom ? [{ id: 'zoom', text: `확대: ${barAtU(zoom[0])}~${barAtU(zoom[1] - 1e-6)}`, short: { name: '확대', text: '확대' } }] : []),
+      ...(condWords ? [{ id: 'cond', text: `분석 조건: ${condWords}`, short: { name: `분석 조건: ${condWords}`, text: '조건' } }] : []),
+      ...(stitch ? [{ id: 'stitch', text: `이어 보기: ${stitchLabel(stitch)}`, short: { name: '이어 보기', text: '이어' } }] : []),
+      ...(d.hidden_ng > 0 ? [{ id: 'ng', text: `NG ${d.hidden_ng}개 숨김` }] : []),
+      ...(d.missing_range > 0 ? [{ id: 'range', text: `범위 없음 ${d.missing_range}개` }] : []),
+      ...(copied ? [{ id: 'copied', text: copied }] : []),
+      ...(d.step > 1 ? [{ id: 'thin', text: '축소되어 점을 솎아 그림', short: { name: '축소되어 점을 솎아 그림', text: '솎음' } }] : []),
+    ],
   } : null;
-  const frameKey = frameBits ? JSON.stringify([value, V.parity, tool, frameBits.line, frameBits.status]) : '';
+  const frameKey = frameBits ? JSON.stringify(frameBits) : '';
   const own = chrome !== 'frame';
   return (
     <div className="fprun" ref={boxRef} data-testid="fprun" data-step={d.step} data-x={d.x} data-window={`${x0}-${x1}`} data-view={zoom && win ? `${win[0]}-${win[1]}` : ''} data-zoom={zoom ? zoom.join('-') : ''} data-xmode={timeAxis ? 'time' : 'join'}
       data-tool={tool} data-sel={sel ? `${sel.a}-${sel.b}` : ''}>
       {frameBits && <FrameReport bits={frameBits} k={frameKey} onFrame={onFrame} />}
-      {own && (RT.diagSay ?? <DiagLine diag={diag} outliers={[...rtOut]} testid="fprun-diag" err={diagErr} onRetry={diagRetry} />)}
+      {own ? (RT.diagSay ?? <DiagLine diag={diag} outliers={[...rtOut]} testid="fprun-diag" err={diagErr} onRetry={diagRetry} />) : RT.diagSay /* (step 11: the verdict goes to the head; waiting · failed stay here) */}
+      {!own && rangeEdit && <RangeEdit at={rangeEdit} cur={vaxes[rangeEdit.key] ?? null} onDone={(v) => { if (v) setManualOf(rangeEdit.key)(v); setRangeEdit(null); }} />}
       {own && <ChartTools name="fprun" split value={{ cur: value, set: setValue, note: { actual: <CorrNote n={d.bars.reduce((k, b) => k + (b.n_corrected ?? 0), 0)} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => setZoom(null)} onValueFit={() => { setVaxes({}); setFit((n) => n + 1); }} show={showMenu}
         openBar={{ can: !!(point || sel), run: () => { if (point) openAt(point.col, point.cam); else if (sel) openSpan(sel.a, sel.b); } }}

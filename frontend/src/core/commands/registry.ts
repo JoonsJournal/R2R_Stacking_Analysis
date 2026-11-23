@@ -81,3 +81,14 @@ export function ribbonOf(cmds: Commands, tabs: { id: string; term: string; unit?
     return { id: tab.id, term: tab.term, groups, ...(tab.unit ? { unit: tab.unit } : {}), ...(tab.soon ? { soon: t(tab.soon) } : {}) };
   });
 }
+
+/** A window's tool row (step 11 — ARCH_05 6.5 · UI_05 3장): the commands placed on it, in their order, with that window
+ *  as the context. A button without an icon is a word button (its label). Off ones are drawn off with their reason. */
+export function toolsOf(list: Command[], c: CmdCtx, run: (x: Command) => void): Button[] {
+  return list.filter((x) => x.place?.tools != null).sort((a, b) => a.place!.tools! - b.place!.tools!).map((x) => {
+    const off = offOf(x, c);
+    const label = x.label?.(c);
+    return { id: x.id, icon: x.icon ?? 'tool', term: x.term, one: x.one, on: x.on?.(c), offText: off, label, words: !x.icon,
+      key: x.place?.key ? keyLabel(x.place.key) : undefined, run: () => { if (!offOf(x, c)) run(x); } };
+  });
+}

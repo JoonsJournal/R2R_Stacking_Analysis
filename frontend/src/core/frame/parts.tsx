@@ -227,7 +227,7 @@ export function WindowBox(p: {
       {(p.tools.length > 0 || notes.length > 0 || p.stale) && (
       <div className="core-win-tools">
           {p.tools.slice(0, 10).map((b) => (
-            <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} {...tip({ name: b.label ?? t(b.term), key: b.key, off: b.off ? t(b.off) : undefined })} aria-label={b.label ?? t(b.term)} {...offProps(!!b.off, b.run)} data-cmd={b.id}>
+            <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} {...tip({ name: b.label ?? t(b.term), one: b.one ? t(b.one) : undefined, key: b.key, off: b.offText ?? (b.off ? t(b.off) : undefined) })} aria-label={b.label ?? t(b.term)} aria-pressed={b.on ?? undefined} {...offProps(!!(b.off || b.offText), b.run)} data-cmd={b.id}>
               {b.words ? <span className="t-body">{b.label}</span> : <Icon name={b.icon} size={20} />}
             </button>
           ))}

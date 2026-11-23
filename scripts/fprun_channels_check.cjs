@@ -46,12 +46,13 @@ const DS = '5888e29e79', EQ = 'EQ097', P = 'CM27', ROLLS = 'R09701000@20261109T0
     await p.locator('[data-testid=fprun-body]').nth(1).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 });
     await p.waitForTimeout(2000);
     const w = (i) => p.locator('[data-testid=fprun-body]').nth(i);
+    const wf = (i) => p.locator('.core-win', { has: p.locator('[data-testid=fprun-body]') }).nth(i); // (step 11: the window's frame — its tool row · notes)
     const plot = await w(0).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     // point at · choose in the 2판 window
     for (let i = 0; i < 12; i++) { await p.mouse.move(plot.x + plot.width * (0.2 + 0.03 * i), plot.y + plot.height * 0.5); await p.waitForTimeout(30); }
     await p.mouse.click(plot.x + plot.width * 0.35, plot.y + plot.height * 0.5); await p.waitForTimeout(800);
-    const chip0 = await w(0).locator('[data-testid=fprun-point]').textContent().catch(() => null);
-    const chip1 = await w(1).locator('[data-testid=fprun-point]').textContent().catch(() => null);
+    const chip0 = await wf(0).locator('[data-note=point]').textContent().catch(() => null);
+    const chip1 = await wf(1).locator('[data-note=point]').textContent().catch(() => null);
     check('a choice in the window: the group\'s other window shows the same point', chip0 && chip0 === chip1, { chip0, chip1 });
     const curRow = await p.evaluate(() => document.querySelector('.core-row.cur')?.getAttribute('data-key') ?? null);
     check('the chosen bar is the frame\'s current one (the one click rule — the explorer follows)', curRow && curRow.includes('/bar:'), curRow);
@@ -64,7 +65,7 @@ const DS = '5888e29e79', EQ = 'EQ097', P = 'CM27', ROLLS = 'R09701000@20261109T0
     const ob = await old.locator('[data-testid=fprun-chart]').first().boundingBox();
     await old.mouse.click(ob.x + ob.width * 0.6, ob.y + ob.height * 0.5); await old.waitForTimeout(800);
     await p.bringToFront(); await p.waitForTimeout(300);
-    const chip0b = await w(0).locator('[data-testid=fprun-point]').textContent().catch(() => null);
+    const chip0b = await wf(0).locator('[data-note=point]').textContent().catch(() => null);
     const oldChip = await old.locator('[data-testid=fprun-point]').first().textContent().catch(() => null);
     check('a choice in the old tab (its own point) does not move the 2판 window', oldChip && oldChip !== chip0 && chip0b === chip0, { oldChip, chip0, chip0b });
     // a right click on the chart: the frame's quick menu for that bar
@@ -73,12 +74,14 @@ const DS = '5888e29e79', EQ = 'EQ097', P = 'CM27', ROLLS = 'R09701000@20261109T0
     const head = await p.locator('[data-testid=quick-menu] .core-menu-head').textContent().catch(() => '');
     check(`a right click on the chart: the frame's quick menu ("${head}"), not the old one`, qm === 1 && oldMenu === 0 && /Bar\s?\d/.test(head), { qm, oldMenu, head });
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-    // the animation: off with its reason
-    const anim = w(0).locator('[data-testid=fprun-anim]');
-    check('the animation\'s button is off with its reason (U-46)', (await anim.isDisabled()) && (await anim.getAttribute('title')).includes('옛 틀의 롤 화면'), await anim.getAttribute('title'));
-    // [Bar 보기에서 열기] → the old frame's bar screen (a point chosen again — Esc let go of it)
-    await p.mouse.click(plot.x + plot.width * 0.35, plot.y + plot.height * 0.5); await p.waitForTimeout(800);
-    await Promise.all([p.waitForURL(/\/bar\/u\//, { timeout: 15000 }), w(0).locator('[data-testid=fprun-point-open]').click()]);
+    // the animation: off with its reason — an open command on the kind's ribbon tab now (step 11 · UI_05 3장 · U-46)
+    await wf(0).locator('.core-win-head').click({ position: { x: 30, y: 8 } }); await p.waitForTimeout(200);
+    await p.click('.core-ribbon-tabs [data-tab="win.fprun"]'); await p.waitForTimeout(200);
+    const anim = p.locator('[data-cmd="fprun.anim"]').first();
+    check('the animation\'s button is off with its reason (U-46 — the kind\'s ribbon tab)', (await anim.getAttribute('aria-disabled')) === 'true' && ((await anim.getAttribute('data-tip-off')) ?? '').includes('옛 틀의 롤 화면'), await anim.getAttribute('data-tip-off'));
+    // [Bar 보기에서 열기] (the quick menu on the bar) → the old frame's bar screen
+    await p.mouse.click(plot.x + plot.width * 0.35, plot.y + plot.height * 0.5, { button: 'right' }); await p.waitForTimeout(500);
+    await Promise.all([p.waitForURL(/\/bar\/u\//, { timeout: 15000 }), p.locator('[data-testid=quick-menu] [role=menuitem]', { hasText: 'Bar 보기에서 열기' }).first().click()]);
     const u = new URL(p.url());
     check('[Bar 보기에서 열기] → the old frame\'s bar screen with the data set (the bridge)', u.pathname.startsWith('/bar/u/') && u.searchParams.get('dataset') === DS, u.pathname + u.search);
     check('no page error', errors.length === 0, errors);

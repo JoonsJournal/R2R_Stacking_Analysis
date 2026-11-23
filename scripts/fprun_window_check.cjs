@@ -92,21 +92,23 @@ const [BASE, SHOTS] = process.argv.slice(2);
     check(`S4-35: it follows the window — 좌우 ${JSON.stringify(w2)} · 2 × 2 ${JSON.stringify(w4)} · the explorer closed ${JSON.stringify(wx)}`,
       fills(w2) && fills(w4) && fills(wx) && wx[0].canvas > w2b[0].canvas, { w2, w4, w2b, wx });
     const w = (i) => p.locator('[data-testid=fprun-body]').nth(i);
-    const on = async (i, id) => (await w(i).locator(`[data-testid="fprun-${id}"]`).first().getAttribute('aria-pressed')) === 'true';
+    const wf = (i) => p.locator('.core-win', { has: p.locator('[data-testid=fprun-body]') }).nth(i); // (step 11: the window's frame — its tool row · notes)
+    const on = async (i, id) => (await wf(i).locator(`.core-win-tools [data-cmd="opt.fprun.${id}"]`).first().getAttribute('aria-pressed')) === 'true';
+    const valueOf = (i) => wf(i).locator('.core-win-tools [data-cmd="opt.fprun.value"]').first().textContent();
     // (both windows the same now: a group option changes both questions alike — asked once for the two)
     const np0 = asked.length;
-    await w(0).locator('[data-testid="fprun-parity-even"]').first().click(); await p.waitForTimeout(1500);
+    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity.even"]').first().click(); await p.waitForTimeout(1500);
     const np1 = asked.length;
     check(`step 7: both windows' new question (짝수층 — the group's) asked once for the two: +${np1 - np0}`, np1 - np0 === 1, { np0, np1 });
-    await w(0).locator('[data-testid="fprun-parity-all"]').first().click(); await p.waitForTimeout(1500);
+    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity.all"]').first().click(); await p.waitForTimeout(1500);
     const sameQ = asked.length;
-    await w(0).locator('[data-testid="fprun-value-raw"]').first().click(); await p.waitForTimeout(1500);
+    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.value"]').first().click(); // (step 11: one button — 보정값 → Datum 상대값) await p.waitForTimeout(1500);
     check(`step 7: one question asked once — the second window (the same rolls · options · width): +${n1 - n0} request · another value kind in window 1: +${asked.length - sameQ}`,
       n1 - n0 <= 1 && asked.length - sameQ === 1, { n0, n1, sameQ, after: asked.length, asked: asked.map((u) => u.replace(/^.*fp-run/, '').replace(/product.*?&value/, 'value')) });
-    const v = [await on(0, 'value-raw'), await on(1, 'value-raw'), await on(1, 'value-actual')];
-    check('the value kind is the window\'s: window 1 → 측정값, window 2 stays 보정값', v[0] && !v[1] && v[2], v);
-    await w(0).locator('[data-testid="fprun-parity-odd"]').first().click(); await p.waitForTimeout(500);
-    const par = [await on(0, 'parity-odd'), await on(1, 'parity-odd')];
+    const v = [await valueOf(0), await valueOf(1)];
+    check('the value kind is the window\'s: window 1 → Datum 상대값, window 2 stays 보정값', v[0] === 'Datum 상대값' && v[1] === '보정값', v);
+    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity.odd"]').first().click(); await p.waitForTimeout(500);
+    const par = [await on(0, 'parity.odd'), await on(1, 'parity.odd')];
     check('the parity is the sync group\'s: both windows → 홀', par[0] && par[1], par);
 
     const after = await p.evaluate(() => sessionStorage.getItem('r2r.parity') ?? localStorage.getItem('r2r.parity'));

@@ -27,32 +27,34 @@ const BASE = process.argv[2];
     await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
     await p.click('.core-rbtn[data-cmd="open.fprun"]');
     const w = (i) => p.locator('[data-testid=fprun-body]').nth(i);
+    const wf = (i) => p.locator('.core-win', { has: p.locator('[data-testid=fprun-body]') }).nth(i); // (step 11: the window's frame — its tool row · notes)
     await w(0).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 });
     // the diagnosis line (the frame's words meanwhile)
     let sawWait = false;
     const t0 = Date.now();
     while (Date.now() - t0 < 90000) {
       if (await w(0).locator('.core-cell-line[data-cell=waiting]').count()) sawWait = true;
-      if (await w(0).locator('[data-testid=fprun-diag]').count()) break;
+      if (await wf(0).locator('.core-win-line').count()) break;
       await p.waitForTimeout(250);
     }
-    const diagText = await w(0).locator('[data-testid=fprun-diag]').first().textContent().catch(() => null);
+    const diagText = await wf(0).locator('.core-win-line').first().textContent().catch(() => null);
     check(`the diagnosis line comes (${((Date.now() - t0) / 1000).toFixed(1)} s${sawWait ? ' — the frame\'s words while it was asked' : ''}): "${(diagText ?? '').slice(0, 50)}"`, !!diagText, diagText);
     // a second window of the group
     await p.click('.core-rbtn[data-cmd="open.fprun"]');
     await w(1).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 });
-    await w(1).locator('[data-testid=fprun-diag]').first().waitFor({ timeout: 60000 });
+    await wf(1).locator('.core-win-line').first().waitFor({ timeout: 60000 });
     await p.waitForTimeout(800);
     const n0 = asked.length;
     // 이상 bar 제외 in window 1 (the analysis condition — the group's option)
-    await w(0).locator('[data-testid=fprun-show] > summary').first().click(); await p.waitForTimeout(200); // (the [표시 ▾] menu holds it)
-    const outBtn = w(0).locator('[data-testid="fprun-rt-outmode-out"]').first();
-    await outBtn.click(); await p.waitForTimeout(500);
-    await p.keyboard.press('Escape'); await p.mouse.click(960, 10);
-    const both = [await w(0).locator('[data-testid="fprun-rt-outmode-out"]').first().getAttribute('class'), await w(1).locator('[data-testid="fprun-rt-outmode-out"]').first().getAttribute('class')];
-    check('이상 bar 제외 — the group\'s: both windows show it chosen', both.every((c) => (c ?? '').split(' ').includes('on')), both);
+    // (step 11: the analysis condition is on the kind's ribbon tab — the window in use)
+    await wf(0).locator('.core-win-head').click({ position: { x: 30, y: 8 } }); await p.waitForTimeout(200);
+    await p.click('.core-ribbon-tabs [data-tab="win.fprun"]'); await p.waitForTimeout(200);
+    await p.click('[data-cmd="opt.fprun.rtOut.excl"]'); await p.waitForTimeout(500);
+    const pressed = async (i) => { await wf(i).locator('.core-win-head').click({ position: { x: 30, y: 8 } }); await p.waitForTimeout(250); await p.click('.core-ribbon-tabs [data-tab="win.fprun"]'); await p.waitForTimeout(150); return p.locator('[data-cmd="opt.fprun.rtOut.excl"]').first().getAttribute('aria-pressed'); };
+    const both = [await pressed(0), await pressed(1)];
+    check('이상 bar 제외 — the group\'s: both windows show it chosen', both.every((c) => c === 'true'), both);
     const t1 = Date.now();
-    while (Date.now() - t1 < 60000 && !(await w(0).locator('[data-testid=fprun-diag]').count() && !(await w(0).locator('.core-cell-line').count()))) await p.waitForTimeout(250);
+    while (Date.now() - t1 < 60000 && !(await wf(0).locator('.core-win-line').count() && !(await w(0).locator('.core-cell-line').count()))) await p.waitForTimeout(250);
     await p.waitForTimeout(1000);
     const after = asked.slice(n0);
     const withEx = (re) => after.filter((u) => re.test(u) && /exclude=/.test(u)).length;
