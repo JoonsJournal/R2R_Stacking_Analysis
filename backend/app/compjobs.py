@@ -70,6 +70,8 @@ class CJob:
     watched: bool = False  # a 2판 place attached once (the rules of 6.6 apply)
     lonely_since: float | None = None
     why: str | None = None  # cancelled: left (nobody waits) · stopped (for everyone) · yielded (gave way)
+    steady: bool = False  # S4-24: a job that goes on with nobody waiting and cannot be stopped (a dataset rebuilt) —
+    # places attach to see it (the waiters) but leaving never stops it; it takes no turn of LIMIT (other datasets go on)
 
     def enter(self, stage: str, total: int = 0) -> None:
         now = time.time()
@@ -132,7 +134,7 @@ class CJob:
         lab = dict(self.stages).get(self.stage, self.stage)
         return {"id": self.id, "kind": self.kind, "status": self.status, "ahead": ahead(self), "stage": lab or None,
                 "n": self.n, "total": self.total, "etaS": sn["eta_s"], "waiters": live(self), "error": self.error, "why": self.why,
-                "root": self.root}
+                "root": self.root, "steady": self.steady}
 
 
 _jobs: dict[str, CJob] = {}
@@ -155,7 +157,7 @@ def ahead(job: CJob) -> int | None:
 
 
 def _running_n() -> int:
-    return sum(1 for j in _jobs.values() if j.status == "running")
+    return sum(1 for j in _jobs.values() if j.status == "running" and not j.steady)
 
 
 def _forget_old() -> None:
@@ -167,7 +169,8 @@ def _forget_old() -> None:
 
 
 def start(kind: str, key: str, stages: list[tuple[str, str]], fn: Callable[[CJob], None], ctx: Callable[[], object] | None = None,
-          weights: list[float] | None = None, reuse_done: bool = True, root: str | None = None, place: str | None = None) -> CJob:
+          weights: list[float] | None = None, reuse_done: bool = True, root: str | None = None, place: str | None = None,
+          steady: bool = False) -> CJob:
     """The job for this question: the running one, a finished one (done, still kept — unless reuse_done is False: [더 계산]
     asks for more each time), or a new one. fn(job) does the work; ctx() is called first in the job's thread (it selects
     the request's dataset)."""
@@ -176,9 +179,9 @@ def start(kind: str, key: str, stages: list[tuple[str, str]], fn: Callable[[CJob
         old = _jobs.get(_by_key.get(key, ""))
         if old is not None and (old.status in ("running", "queued") or (old.status == "done" and reuse_done)):
             return old
-        job = CJob(id=uuid.uuid4().hex[:12], kind=kind, key=key, stages=stages, weights=weights, root=root)
+        job = CJob(id=uuid.uuid4().hex[:12], kind=kind, key=key, stages=stages, weights=weights, root=root, steady=steady)
         # (6.5: a 2판 place's job queues when LIMIT run or others wait — first come first; the old frames' jobs run at once)
-        if place is not None and (_running_n() >= LIMIT or _queue):
+        if place is not None and not steady and (_running_n() >= LIMIT or _queue):
             job.status = "queued"
             _queue.append(job.id)
         _jobs[job.id] = job
@@ -238,7 +241,7 @@ def cancel(job_id: str, why: str | None = None) -> CJob | None:
 def attach(job: CJob, place: str) -> None:
     """A 2판 place waits for this job (asking it again keeps it attached — 6.6)."""
     job.waiters[place] = time.time()
-    job.watched = True
+    job.watched = not job.steady
     job.lonely_since = None
 
 
@@ -254,7 +257,10 @@ def leave(job_id: str, place: str) -> CJob | None:
 
 
 def stop(job_id: str) -> CJob | None:
-    """Stop for everyone (after the confirmation in the status line — 6.6 꼭 멈춤)."""
+    """Stop for everyone (after the confirmation in the status line — 6.6 꼭 멈춤). A steady job is not stopped."""
+    j = _jobs.get(job_id)
+    if j is not None and j.steady:
+        return j
     return cancel(job_id, "stopped")
 
 

@@ -10,6 +10,7 @@ import { Icon } from './Icon';
 import { tip } from './tipProps';
 
 export const ROW_H = 28;
+const BUSY_ROWS = 4;
 
 /** What the source says of a row: its name (and the whole name for the tooltip), the count as words, a mark (a letter
  *  and a colour name — UI_07 ② 다 · 라), whether it can be chosen, and its icon. */
@@ -18,7 +19,10 @@ export type RowInfo = { label: string; full?: string; count?: string; mark?: { t
   go?: () => void;
   /** A colour name for the icon (an analysis unit — UI_07 E-3); none = the text's. */
   iconColor?: string };
-export type Load = { state: 'ready' } | { state: 'loading' } | { state: 'failed'; why: string };
+/** busy: the children come later — a long preparation the source describes (its words, how far 0 ~ 1, one action —
+ *  review S4-24: a root made again for this version, with [기다리지 않기]). */
+export type Load = { state: 'ready' } | { state: 'loading' } | { state: 'failed'; why: string }
+  | { state: 'busy'; say: string; detail?: string; share?: number; note?: string; action?: { text: string; run: () => void } };
 
 export type TreeSource = {
   readonly version: number;
@@ -39,7 +43,9 @@ export type TreeSource = {
 type Line =
   | { k: 'node'; ref: TargetRef; key: string; depth: number; open: boolean; leaf: boolean; info: RowInfo }
   | { k: 'loading'; key: string; depth: number }
-  | { k: 'failed'; key: string; depth: number; of: TargetRef; why: string };
+  | { k: 'failed'; key: string; depth: number; of: TargetRef; why: string }
+  | { k: 'busy'; key: string; depth: number; say: string; detail?: string; share?: number; note?: string; action?: { text: string; run: () => void } }
+  | { k: 'gap'; key: string; depth: number };
 
 function flatten(src: TreeSource, open: Set<string>): Line[] {
   const out: Line[] = [];
@@ -52,6 +58,10 @@ function flatten(src: TreeSource, open: Set<string>): Line[] {
     const l = src.load(ref);
     if (l.state === 'loading') out.push({ k: 'loading', key: `${key}#loading`, depth: depth + 1 });
     else if (l.state === 'failed') out.push({ k: 'failed', key: `${key}#failed`, depth: depth + 1, of: ref, why: l.why });
+    else if (l.state === 'busy') { // BUSY_ROWS high — the words · how far · the bar and its note · the action (narrow at 1366)
+      out.push({ k: 'busy', key: `${key}#busy`, depth: depth + 1, say: l.say, detail: l.detail, share: l.share, note: l.note, action: l.action });
+      for (let i = 1; i < BUSY_ROWS; i++) out.push({ k: 'gap', key: `${key}#busy${i}`, depth: depth + 1 });
+    }
     else for (const c of src.children(ref)) walk(c, depth + 1);
   };
   for (const r of src.roots()) walk(r, 0);
@@ -199,6 +209,17 @@ export function TreePane(p: TreePaneProps) {
           const top = (first + j) * ROW_H;
           const pad = 8 + l.depth * 16;
           if (l.k === 'loading') return <div key={l.key} className="core-row core-row-note t-label" style={{ top, paddingLeft: pad + 20 }} role="none">{t('core.tree.loading')}</div>;
+          if (l.k === 'gap') return null;
+          if (l.k === 'busy') return (
+            <div key={l.key} className="core-row-busy" style={{ top, height: ROW_H * BUSY_ROWS, paddingLeft: pad + 4 }} role="status" data-testid="tree-busy">
+              <span className="core-ellipsis t-body" {...tip({ name: l.say, onlyCut: true })}>{l.say}</span>
+              <span className="core-ellipsis t-label" {...tip({ name: l.detail ?? '', onlyCut: true })}>{l.detail ?? ''}</span>
+              <span className="core-row-busy-foot">
+                {l.share != null && <span className="core-row-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(l.share * 100)}><span style={{ width: `${Math.round(l.share * 100)}%` }} /></span>}
+                {l.note && <span className="t-label core-row-busy-note">{l.note}</span>}
+              </span>
+              {l.action && <span><button type="button" className="core-link t-body" onClick={l.action.run}>{l.action.text}</button></span>}
+            </div>);
           if (l.k === 'failed') return (
             <div key={l.key} className="core-row core-row-note t-body" style={{ top, paddingLeft: pad + 20 }} role="none" data-testid="tree-failed">
               <Icon name="s-warn" size={16} /><span className="core-ellipsis">{t('core.tree.failed', { why: l.why })}</span>

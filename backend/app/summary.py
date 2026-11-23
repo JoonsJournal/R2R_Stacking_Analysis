@@ -177,13 +177,59 @@ def _size(path: Path) -> int:
     return sum(f.stat().st_size for f in Path(path).rglob("*") if f.is_file())
 
 
-def prepare_at(path: str, meta_dir: str, n_workers: int | None) -> dict:
+def progress_file(path: Path | str) -> Path:
+    """Where the worker says how far a preparation of `path` is (v0.7 2판 S4-24 — the rebuild job reads it): a small
+    JSON {stage, n, total, at} in the system's temp folder, one per dataset folder."""
+    import hashlib  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+    return Path(tempfile.gettempdir()) / f"anda_prepare_{hashlib.sha1(str(Path(path).resolve()).encode()).hexdigest()[:16]}.json"
+
+
+def read_progress(path: Path | str) -> dict | None:
+    try:
+        return json.loads(progress_file(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+class _Say:
+    """The worker's side of progress_file: the stage at once, the steps at most every 0.4 s (atomic writes)."""
+
+    def __init__(self, target: str | None):
+        self.f = Path(target) if target else None
+        self.last = 0.0
+        self.cur = {"stage": "", "n": 0, "total": 0}
+
+    def _write(self) -> None:
+        if self.f is None:
+            return
+        try:
+            tmp = self.f.with_suffix(".tmp")
+            tmp.write_text(json.dumps({**self.cur, "at": time.time()}), encoding="utf-8")
+            os.replace(tmp, self.f)
+        except OSError:
+            pass  # (progress is a courtesy — never a reason to fail the preparation)
+        self.last = time.time()
+
+    def stage(self, name: str, total: int = 0) -> None:
+        self.cur = {"stage": name, "n": 0, "total": total}
+        self._write()
+
+    def step(self, n: int, total: int, _label: str = "") -> None:
+        self.cur = {"stage": self.cur["stage"], "n": int(n), "total": int(total)}
+        if time.time() - self.last >= 0.4 or n >= total:
+            self._write()
+
+
+def prepare_at(path: str, meta_dir: str, n_workers: int | None, progress: str | None = None) -> dict:
     """Worker process entry (opening a dataset, PLAN P2 · P7): recompute it when the engine changed, convert an
     older one to storage 3 (verified, the old files go only after the check; skipped when the disk is short), make
-    its summary tables. → {storage, converted, recomputed, seconds, notice}."""
+    its summary tables. → {storage, converted, recomputed, seconds, notice}. `progress`: a file to say the stage and
+    the step in (v0.7 2판 S4-24 — read · calc n/N · group · save · tables)."""
     from barshape import io  # noqa: PLC0415
     t = time.perf_counter()
     p = Path(path)
+    say = _Say(progress)
     info = json.loads((p / "dataset.json").read_text(encoding="utf-8"))
     meta = io.load_meta(Path(meta_dir))
     out = {"storage": info.get("storage"), "converted": False, "recomputed": False, "notice": None}
@@ -195,16 +241,34 @@ def prepare_at(path: str, meta_dir: str, n_workers: int | None) -> dict:
             out["notice"] = (f"디스크 여유가 부족해 저장 형식 변환{'·재계산 저장' if stale else ''}을 하지 않았습니다 "
                              f"(필요 {need / 2**30:.1f} GB, 남음 {free / 2**30:.1f} GB) — 이전 형식으로 엽니다")
             return out
+        say.stage("read")
         data = dataset.load(p)
-        fresh = dataset.refresh(data, meta, n_workers=n_workers)
+        say.stage("calc")
+        fresh = dataset.refresh(data, meta, n_workers=n_workers, progress=say.step,
+                                stage=lambda name: say.stage(name))
         out["recomputed"] = fresh is not data
+        say.stage("save")
         dataset.save(fresh, p.parent, verify=old)
         out["converted"], out["storage"] = old, dataset.STORAGE
         info = fresh.info
     if read(p, info) is None:
+        say.stage("tables")
         build_at(str(p))
     out["seconds"] = round(time.perf_counter() - t, 2)
+    _leave_engine_pools()
     return out
+
+
+def _leave_engine_pools() -> None:
+    """This worker leaves when it is done (_in_worker): the engine's process pools it kept for the recompute go first.
+    Kept, they made the worker's own exit wait for them now and then — an idle worker and its four processes left
+    behind after a rebuild, and the server's exit waiting for it (seen in v0.7 2판 S4-24's tests: 1 run of 3 hung)."""
+    pools = getattr(dataset, "_POOLS", None)
+    if not isinstance(pools, dict):
+        return
+    for ex in list(pools.values()):
+        ex.shutdown(wait=True, cancel_futures=True)
+    pools.clear()
 
 
 PREPARE_TIMEOUT_S = 1800  # a site-scale day: recompute ≈ 1 min, conversion ≈ 15 s; a stuck worker is replaced
@@ -261,7 +325,11 @@ def _close_pool() -> None:
 def prepare(path: Path, meta_dir: Path, n_workers: int | None) -> dict:
     """prepare_at in the worker process (at most PREPARE_TIMEOUT_S: then the worker is stopped and the caller opens
     the dataset the old way)."""
-    return _in_worker(prepare_at, str(path), str(meta_dir), n_workers)
+    f = progress_file(path)
+    try:
+        return _in_worker(prepare_at, str(path), str(meta_dir), n_workers, str(f))
+    finally:
+        f.unlink(missing_ok=True)
 
 
 def build(path: Path) -> float:

@@ -3,6 +3,7 @@
 // roll's bars when the roll opens (`/explorer/bars`) — once each; a failed read says why and can be asked again.
 // Ids: equipment `EQ001` · model `EQ001|CM03` · roll `EQ001|CM03|R00101000@20261109T1052` · bar its uid.
 import type { TreeView } from '../core/targets/tree';
+import { t } from '../core/terms';
 import type { Fence, Kind, TargetRef } from '../core/targets/types';
 
 // names are taken as stable in step 2 ②-a; a roll can be split again by the roll correction (NOTE_Q3) — its anchor
@@ -21,7 +22,22 @@ type RawBar = { uid: string; label: string; grade: string | null; n_layers: numb
 
 /** What the explorer shows of a node. */
 export type NodeInfo = { label: string; full?: string; count?: number; unit?: 'roll' | 'bar' | 'layer'; mark?: string | null; start?: string | null };
-type Load = { state: 'loading' } | { state: 'failed'; why: string } | { state: 'ready' };
+type Load = { state: 'loading' } | { state: 'failed'; why: string } | { state: 'ready' }
+  | { state: 'busy'; say: string; detail?: string; share?: number; note?: string; action?: { text: string; run: () => void } };
+/** The server's rebuild job (backend app/rebuild.py — S4-24), its 2판 shape. */
+type RebuildJob = { id: string; status: string; stage?: string | null; n?: number; total?: number; etaS?: number | null; error?: string | null };
+
+const enc = encodeURIComponent;
+/** "남은 약 n분" · "남은 n초" (S4-24 — the time left). */
+function left(s: number): string {
+  return s >= 90 ? t('baro.rebuild.etaMin', { n: Math.round(s / 60) }) : t('baro.rebuild.etaSec', { n: Math.max(1, Math.round(s)) });
+}
+/** How far a rebuild is: "지수 계산 · 312 / 874" (under "이 판으로 다시 만드는 중"; the time left goes by the bar). */
+export function rebuildSay(j: RebuildJob): string {
+  return [j.stage, j.total ? `${(j.n ?? 0).toLocaleString('ko-KR')} / ${j.total.toLocaleString('ko-KR')}` : null].filter(Boolean).join(' · ');
+}
+/** "남은 약 6분" · "남은 40초" — none while it cannot be said yet. */
+export const rebuildLeft = (j: RebuildJob): string | undefined => (j.etaS != null ? left(j.etaS) : undefined);
 
 const naturally = (a: string, b: string) => a.localeCompare(b, 'ko', { numeric: true });
 const ROLL_CODE = /@.*$/;
@@ -35,7 +51,9 @@ export class BaroTree implements TreeView {
   private order = new Map<string, number>(); // node key → rank among its kind
   private listeners = new Set<() => void>();
   private stamp = 0;
-  constructor(private base = '/api') {}
+  private follows = new Map<string, ReturnType<typeof setTimeout>>(); // root → the next look at its rebuild
+  /** `waiter`: this browser window (the place that waits for a rebuild — the server's job list counts it). */
+  constructor(private base = '/api', private waiter: () => string = () => 'tree', private every = 1000) {}
 
   /** Bumped whenever something new is known (the explorer redraws; resolve may change). */
   get version(): number { return this.stamp; }
@@ -61,6 +79,15 @@ export class BaroTree implements TreeView {
 
   private async readTree(root: string) {
     this.trees.set(root, { state: 'loading' });
+    // S4-24: a data set made again for this version answers at once with its job — the tree is read when it is done
+    // (no tree without this version's grades before). An older server (no such address) is read as before.
+    try {
+      const o = await fetch(`${this.base}/q/roots/${enc(root)}/open?waiter=${enc(this.waiter())}`);
+      if (o.ok) {
+        const a = (await o.json()) as { state: string; job?: RebuildJob };
+        if (a.state === 'rebuilding' && a.job) { this.follow(root, a.job); return; }
+      }
+    } catch { /* (read the tree as before) */ }
     try {
       const r = await fetch(`${this.base}/explorer?dataset=${encodeURIComponent(root)}`);
       if (!r.ok) throw new Error(`${r.status}`);
@@ -85,6 +112,40 @@ export class BaroTree implements TreeView {
       this.rerank();
       this.trees.set(root, { state: 'ready' });
     } catch (e) { this.trees.set(root, { state: 'failed', why: e instanceof Error ? e.message : String(e) }); }
+    this.tell();
+  }
+
+  /** Show the rebuild on the root's row and look at it again until it ends — then the tree is read. */
+  private follow(root: string, job: RebuildJob) {
+    const share = job.total ? Math.min(1, (job.n ?? 0) / job.total) : undefined;
+    this.trees.set(root, { state: 'busy', say: t('baro.rebuild.head'), detail: rebuildSay(job) || undefined, share, note: rebuildLeft(job), action: { text: t('baro.rebuild.noWait'), run: () => this.noWait(root, job.id) } });
+    this.tell();
+    clearTimeout(this.follows.get(root));
+    this.follows.set(root, setTimeout(async () => {
+      this.follows.delete(root);
+      let j: RebuildJob;
+      try {
+        const r = await fetch(`${this.base}/q/jobs/${enc(job.id)}?waiter=${enc(this.waiter())}`);
+        if (r.status === 404) { void this.readTree(root); return; } // (forgotten · the server restarted: ask again)
+        if (!r.ok) throw new Error(`${r.status}`);
+        j = (await r.json()) as RebuildJob;
+      } catch { this.follow(root, job); return; } // (not heard — keep the last words, look again)
+      if (j.status === 'done') { void this.readTree(root); return; }
+      if (j.status === 'failed' || j.status === 'cancelled') {
+        this.trees.set(root, { state: 'failed', why: t('baro.rebuild.failed', { why: j.error ?? j.status }) });
+        this.tell();
+        return;
+      }
+      this.follow(root, j);
+    }, this.every));
+  }
+
+  /** [기다리지 않기]: this window stops waiting — the work goes on on the server; [다시 기다리기] follows it again. */
+  private noWait(root: string, jobId: string) {
+    clearTimeout(this.follows.get(root));
+    this.follows.delete(root);
+    void fetch(`${this.base}/q/jobs/${enc(jobId)}/leave?waiter=${enc(this.waiter())}`, { method: 'POST' }).catch(() => {});
+    this.trees.set(root, { state: 'busy', say: t('baro.rebuild.left'), detail: t('baro.rebuild.leftMore'), action: { text: t('baro.rebuild.wait'), run: () => { void this.readTree(root); } } });
     this.tell();
   }
 

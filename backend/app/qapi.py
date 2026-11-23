@@ -10,7 +10,7 @@ from typing import Callable
 
 from fastapi import APIRouter, HTTPException, Query
 
-from . import compjobs
+from . import compjobs, rebuild
 
 
 def router(data_stamps: Callable[[], dict[str, str]], set_stamps: Callable[[], dict[str, str]], boot: str) -> APIRouter:
@@ -48,6 +48,17 @@ def router(data_stamps: Callable[[], dict[str, str]], set_stamps: Callable[[], d
         j = compjobs.stop(job_id)
         if j is None:
             raise HTTPException(404, "그 작업이 없습니다")
+        if j.steady:
+            raise HTTPException(409, "데이터 세트를 다시 만드는 일은 멈출 수 없습니다 — 기다리지 않아도 일은 계속됩니다")
         return j.public()
+
+    @r.get("/roots/{ds_id}/open")
+    def open_root(ds_id: str, waiter: str = Query(..., min_length=1, max_length=80)):
+        """S4-24: a dataset to open — ready now, or the job that makes it again for this version (the place attaches;
+        [기다리지 않기] = leave — the job goes on). Answers at once (the tree is read when it says ready)."""
+        try:
+            return rebuild.open_root(ds_id, waiter)
+        except KeyError:
+            raise HTTPException(404, "그 데이터 세트가 없습니다") from None
 
     return r

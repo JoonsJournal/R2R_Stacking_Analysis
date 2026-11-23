@@ -1,5 +1,6 @@
 // The process's registration (review S4-4): the only thing this app gives the frame (core/app).
 import type { AppDef } from '../../core/app/def';
+import { windowId } from '../../core/app/world';
 import { baroSource, FILTERS, SORTS } from '../explorer';
 import type { TargetRef } from '../../core/targets/types';
 import { t } from '../../core/terms';
@@ -62,7 +63,7 @@ function resultSay(tree: BaroTree, refs: TargetRef[]) {
 }
 
 export function baroApp(): AppDef {
-  const tree = new BaroTree();
+  const tree = new BaroTree('/api', () => windowId('baro')); // (S4-24: this window waits for a rebuild)
   return {
     id: 'baro',
     shape: 1,

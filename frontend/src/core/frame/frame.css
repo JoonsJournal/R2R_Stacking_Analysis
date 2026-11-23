@@ -139,6 +139,13 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-row-mark { flex: none; min-width: 14px; text-align: center; } /* (12 px — no bold under 14) */
 .core-row-count { flex: none; }
 .core-row-note { gap: 6px; color: var(--text-3); }
+.core-row-busy { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding-right: 12px; color: var(--text-2); box-sizing: border-box; }
+.core-row-busy > .core-ellipsis { display: block; min-width: 0; }
+.core-row-busy > .t-label { color: var(--text-2); }
+.core-row-busy-foot { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.core-row-busy-note { color: var(--text-2); white-space: nowrap; }
+.core-row-bar { flex: 1 1 auto; max-width: 120px; min-width: 40px; height: 4px; border-radius: 2px; background: var(--stroke-1); overflow: hidden; }
+.core-row-bar > span { display: block; height: 100%; background: var(--accent); }
 
 /* the explorer around the tree (stage 4 step 2 ②-b — UI_07) */
 .core-explorer { position: relative; }
