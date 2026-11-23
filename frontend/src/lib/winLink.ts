@@ -43,6 +43,10 @@ export type WinLink = {
   menu(spec: MenuSpec & { uid?: string | null }): void;
   /** Go to another screen (an address of the old app): the router, or the bridge to the old frame. */
   nav(to: string): void;
+  /** A double click on a bar (U-43 — step 8): the frame's detail pane looks at it; null: the old frame (it opens ④). */
+  look: null | ((uid: string) => void);
+  /** The frame's tooltip for what is under the pointer (step 8); the old frame draws its own. */
+  tip(lines: string[] | null, x: number, y: number): void;
   /** A 2판 window (for what only the old frame shows). */
   hosted: boolean;
 };
@@ -60,6 +64,8 @@ export function useWinLink(): WinLink {
     place: setFprunPlace,
     menu: (spec) => { const { uid: _uid, ...rest } = spec; void _uid; openMenu(rest); },
     nav: (to) => nav(to),
+    look: null,
+    tip: () => {},
     hosted: false,
   }), [nav]);
   return host ?? old;

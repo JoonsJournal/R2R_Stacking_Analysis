@@ -18,7 +18,11 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
   /** The one click rule (ARCH_02 6.7 — the frame decides what a click does, not the window). */
   pick: (ref: TargetRef, mods: Mods) => void;
   /** The frame's quick menu for this target at the point (step 6 — never a menu of the window's own). */
-  menu: (ref: TargetRef, x: number, y: number) => void };
+  menu: (ref: TargetRef, x: number, y: number) => void;
+  /** A double click (U-43): the detail pane looks at this target (step 8). */
+  look: (ref: TargetRef) => void;
+  /** The frame's tooltip for what is under the pointer in the drawing (step 8 — `hit` · `tip`): lines, or null. */
+  tip: (lines: string[] | null, x: number, y: number) => void };
 
 /** An option of a kind (ARCH_05 6.2 — the scope decides where its value lives: ARCH_01 6.1). */
 /** A window kind's option (ARCH_05 6.2 — stage 4 step 3): whose it is (`scope` — where it lives, ARCH_01 6.1), its form

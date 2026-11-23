@@ -39,7 +39,7 @@ export function barOf(href: string): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-export function useFprunLink(o: { win: string; root: string | null; rolls: TargetRef[]; view: BodyProps['view']; pick: BodyProps['pick']; menu: BodyProps['menu'] }): WinLink {
+export function useFprunLink(o: { win: string; root: string | null; rolls: TargetRef[]; view: BodyProps['view']; pick: BodyProps['pick']; menu: BodyProps['menu']; look: BodyProps['look']; tip: BodyProps['tip'] }): WinLink {
   const cur = useRef(o); cur.current = o;
   // the tree reads the bars of the window's rolls (a bar chosen in the chart is then known to the frame — its path)
   const rollsKey = o.rolls.map((r) => r.id).join(',');
@@ -81,6 +81,8 @@ export function useFprunLink(o: { win: string; root: string | null; rolls: Targe
         // (step 7: 원인 분석 — the old frame's cause screen with the window's rolls; the condition's bars are its own there)
         if (to.startsWith('/cause')) toLegacy({ tree, screen: 'cause', root: cur.current.root, members: cur.current.rolls, say: () => {}, words });
       },
+      look: (uid) => frameKnows(bar(uid), (ref) => cur.current.look(ref)), // (U-43: a double click → the detail pane)
+      tip: (lines, x, y) => cur.current.tip(lines, x, y),
       hosted: true,
     };
   }, [o.win]);

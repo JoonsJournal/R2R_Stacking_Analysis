@@ -12,6 +12,7 @@ import { WinRtContext, type WinRt } from '../lib/winRt';
 import type { RtCond } from '../store';
 import { useResult, type Question } from '../core/results';
 import { keyOf } from '../core/targets/types';
+import { AXIS_L, AXIS_R } from '../lib/barAxis';
 import { WinDataContext, type WinData } from '../lib/winData';
 import { t } from '../core/terms';
 import { askSettings, onSettings, settingsState, type SettingsState } from './oldSettings';
@@ -51,7 +52,7 @@ const OUT_TO: Record<RtCond['out'], string> = { in: 'incl', out: 'excl', only: '
 /** A wheel or a drag rests this long → its last zoom is kept (S4-36). */
 const ZOOM_REST = 250;
 
-export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu }: BodyProps) {
+export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip }: BodyProps) {
   const settings = useOldSettings();
   // (S4-36: the frame draws again for many reasons — what the chart is given stays the same object until it changes, so
   // the chart's body is not drawn again for nothing)
@@ -97,10 +98,9 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu }: Body
     dataset: r.dataset, hosted: true,
   }), [o, zoomKey, r.dataset]); // eslint-disable-line react-hooks/exhaustive-deps
   const rollRefs = useMemo(() => r.rolls.map((x): TargetRef => ({ root: r.dataset ?? '', kind: 'roll', id: `${r.eq}|${r.product}|${x}` })), [r]);
-  const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu }); // (step 6: the channels)
+  const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip }); // (step 6 · 8: the channels)
   // step 7 (ARCH_05 6.9 ⑤): the big question — the rolls (not the marks: a bar marked asks nothing again) and the
-  // options of the computation; the piece = the points a row draws (the body's width, in steps — a small resize asks
-  // nothing again). The frame's store asks it; its waiting · failing · staleness are the frame's words (CellSay).
+  // options of the computation; the piece = the points a row draws (twice the plot's width, as rc8). The frame's store asks it; its waiting · failing · staleness are the frame's words (CellSay).
   const box = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -110,7 +110,9 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu }: Body
     ro.observe(el); setWidth(Math.floor(el.clientWidth));
     return () => ro.disconnect();
   }, [settings.k]);
-  const pts = Math.max(1000, Math.round(((width || 1200) * 2) / 500) * 500);
+  // (S4-43: the points rc8 asks — twice the plot's width (the body less the axis' name column and edge) — so the same
+  // numbers are drawn; a resize asks again, as rc8)
+  const pts = Math.max(400, (Math.max(200, (width || 1200) - AXIS_L - AXIS_R)) * 2);
   const q = useMemo<Question | null>(() => {
     if (!r.dataset || !rollRefs.length) return null;
     const maBy = o.parity === 'all' ? 'layers' : 'parity';

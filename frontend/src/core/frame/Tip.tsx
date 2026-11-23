@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 
+import { setTipHost } from './tipAt';
 import { TIP_DELAY, TIP_HIDE, type TipText } from './tipProps';
 
 const GAP = 14;
@@ -22,6 +23,17 @@ function read(el: Element): TipText | null {
 export function TipHost() {
   const [shown, setShown] = useState<Shown | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const at = useRef<{ wait?: number; up: boolean }>({ up: false });
+  useEffect(() => { // (step 8: tipAt — a window's drawing)
+    const a = at.current;
+    setTipHost((t, x, y) => {
+      window.clearTimeout(a.wait);
+      if (!t) { a.up = false; setShown(null); return; }
+      const show = () => { a.up = true; setShown({ t, x: x + GAP, y: y + GAP }); };
+      if (a.up) show(); else a.wait = window.setTimeout(show, TIP_DELAY);
+    });
+    return () => { setTipHost(null); window.clearTimeout(a.wait); };
+  }, []);
   const st = useRef<{ wait?: number; hide?: number; on: Element | null; over: boolean }>({ on: null, over: false });
 
   useEffect(() => {

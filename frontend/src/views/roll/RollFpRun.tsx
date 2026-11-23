@@ -750,7 +750,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const nav2 = { full: [0, Math.max(1, axis?.bars.length ?? 1)] as [number, number], zoom, tool, setZoom,
     uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
     hasSel: () => !!(sel || point),
-    onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => choose(snap(col, lane), cam, exact, lane), onOpen: (col: number, cam?: string) => openAt(snap(col), cam),
+    onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => choose(snap(col, lane), cam, exact, lane), onOpen: (col: number, cam?: string) => { const look = Lr.current.look; const ci = look ? colInfo(snap(col)) : null; if (look && ci && d.bars[ci.bar]) look(d.bars[ci.bar].uid); else openAt(snap(col), cam); }, // (step 8 · U-43: a 2판 window — the detail pane)
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); Lr.current.setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
     onClear: () => { if (sel) { clearSpan(); return; } setPoint(null); if (Lr.current.getSelection().uid) pick(null); }, fit, onContext, onMenuKey, onCopy }; // (Esc: the span first, then the point — U-7)
@@ -1465,11 +1465,15 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
         data-bar-x={JSON.stringify(d.bars.map((b) => [b.uid, Math.round(xs(b.i0) * 10) / 10]))} /* RC5 4: where this chart drew each bar (px from its left) */
         onMouseMove={(e) => {
           nav.onHover(colAtClient(e.clientX));
+          if (Lr.current.hosted) { // (step 8 — hit · tip: what is under the pointer, in the frame's tooltip)
+            const k = Math.round((colAtClient(e.clientX) - x0) / step), bi = d.layer_of.bar[k], v = bi != null ? valueAt(s, k, par, d.layer_of.odd) : null;
+            Lr.current.tip(bi != null && d.bars[bi] ? [`${d.bars[bi].label} · ${d.layer_of.layer[k]}층 (${d.layer_of.odd[k] ? '홀' : '짝'})`, `${title ?? (s.axis === 'm' ? rowName(s) : `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`)}${v != null ? ` ${fmt(v, 1)} µm` : ''}`] : null, e.clientX, e.clientY);
+          }
           const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
           const hit = y <= 14 ? camMarks.find((m) => m.ev && x >= m.a && x <= m.e) ?? camMarks.find((m) => !m.ev && y <= 6 && x >= m.a && x <= m.e) : undefined;
           setMarkTip(hit ? { x, text: hit.text } : null);
         }}
-        onMouseLeave={() => { nav.onHover(null); setMarkTip(null); }} />
+        onMouseLeave={() => { nav.onHover(null); setMarkTip(null); Lr.current.tip(null, 0, 0); }} />
       <canvas ref={ov} className="fprun-marks" data-testid="fprun-marks" style={{ position: 'absolute', left: AXIS_L, top: 0, pointerEvents: 'none' }} />
       {markTip && <div className="fp-tip small" data-testid="fprun-mark-tip" style={{ position: 'absolute', left: AXIS_L + Math.min(markTip.x + 10, W - 260), top: 16 }}>{markTip.text}</div>}
     </div>
