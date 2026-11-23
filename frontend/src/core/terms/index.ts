@@ -53,6 +53,7 @@ registerTerms({
   'core.detail.count': '{n}개',
   'core.menu.openIn': '{name} 열기',
   'core.menu.detail': '상세 보기',
+  'core.menu.newBoard': '새 작업판에서 열기',
   'core.menu.dbl': '두 번 클릭',
   'core.menu.pickThis': '이것만 선택',
   'core.menu.add': '선택에 더하기',

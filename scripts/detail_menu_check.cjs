@@ -97,6 +97,13 @@ const BASE = process.argv[2];
     const w1 = await windows(a);
     await row(a, 4, 0).click({ button: 'right' }); await line(a, 'open.fprun').click(); await a.waitForTimeout(300);
     check('E-62: the open line opens on the pressed row (the set becomes it)', (await windows(a)) === w1 + 1 && (await foot(a)) === `롤 1 · bar ${r0.n_bars}`, await foot(a));
+    // E-65 (review S4-11): "새 작업판에서 열기" — a new board, in use, with that row's window
+    const boards0 = (await a.locator('.core-board-tabs [role=tab]').count()) || 1; // (one board: no tab row)
+    await row(a, 4, 0).click({ button: 'right' }); await line(a, 'open.newBoard').click(); await a.waitForTimeout(400);
+    const boards1 = await a.locator('.core-board-tabs [role=tab]').count();
+    check('E-65: "새 작업판에서 열기" makes a board (in use) with that row\'s window', boards1 === boards0 + 1 && (await a.locator('.core-win:not(.core-win-empty)').count()) === 1
+      && (await a.locator('.core-board-tabs [role=tab]').last().getAttribute('aria-selected')) === 'true', { boards0, boards1 });
+    await a.locator('.core-board-tabs [role=tab]').first().click(); await a.waitForTimeout(200);
     // pick below: a model's rolls (against the server)
     await row(a, 3, 0).click({ button: 'right' }); await line(a, 'pick.below').click(); await a.waitForTimeout(300);
     check('E-66: "아래 모두 선택" on a model picks its rolls', (await foot(a)).startsWith(`롤 ${p0.rolls.length} · bar ${p0.rolls.reduce((n, r) => n + r.n_bars, 0)}`), await foot(a));

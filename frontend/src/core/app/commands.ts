@@ -29,6 +29,8 @@ export type Deps = {
   th: Theme; toTheme(n: Theme): void;
   presenting: boolean; togglePresent(): void;
   folded: boolean; toggleFold(): void;
+  /** A new board, made the one in use (UI_07 E-65 — review S4-11: the nearest to the 1판's document tab). */
+  addBoardNow(): void;
   startOpen(): void; findFocus(): void;
 };
 
@@ -67,6 +69,9 @@ export function frameCommands(d: Deps): Command[] {
     // the resolve's reason, or "choose first"
     { id: 'open.default', term: first.term, scope: 'app', label: () => t('core.menu.openIn', { name: t(first.term) }),
       when: (c) => first.off ?? (c.members.length ? d.offFor(c.members, first.takes) : 'core.open.pickFirst'), run: () => d.open(first.id) },
+    // E-65 (review S4-11 §1): "새 작업판에서 열기" — a new board, the pressed row's default window there
+    { id: 'open.newBoard', term: 'core.menu.newBoard', scope: 'app', label: () => t('core.menu.newBoard'),
+      when: (c) => first.off ?? d.offFor(subject(c), first.takes), run: (c) => { d.addBoardNow(); openOn(first.id, c); }, place: { menu: 'open' } },
     { id: 'detail.show', term: 'core.menu.detail', scope: 'app', hint: 'core.menu.dbl', run: (c) => d.lookAt(c.hit), place: { menu: 'open' } },
     { id: 'pick.this', term: 'core.menu.pickThis', scope: 'app', run: (c) => { if (c.hit) d.pickAll([c.hit]); }, place: { menu: 'pick' } },
     { id: 'pick.toggle', term: 'core.menu.add', scope: 'app', label: (c) => t(c.hit && d.isMember(c.hit) ? 'core.menu.remove' : 'core.menu.add'),

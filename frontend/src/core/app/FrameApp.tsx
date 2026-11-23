@@ -66,7 +66,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     explorerShown: E.state.shown, toggleExplorer: E.state.toggleShown,
     detailOpen: D.open, toggleDetail: D.toggle, th: W.th, toTheme: W.toTheme,
     presenting, togglePresent: () => setPresenting((v) => !v),
-    folded, toggleFold: () => W.putSide('ribbon', { folded: !folded }),
+    folded, toggleFold: () => W.putSide('ribbon', { folded: !folded }), addBoardNow: B.add,
     startOpen: () => setStart(true), findFocus: () => findRef.current?.focus(),
   }));
   const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, root: S.root, say: (text) => W.setSay({ text }), show: (title, body) => setDialog({ title, body }) });
