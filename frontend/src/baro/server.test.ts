@@ -1,0 +1,26 @@
+// The adapter's failures (review S4-20 — what the real server cannot be made to do on cue): a 5xx or the network = ask
+// again (the store asks once more after 1 s); a job's 404 = gone (the store says "restarted"); another 4xx is said and
+// not asked again. The answer's stamp comes from the headers.
+import { describe, expect, it } from 'vitest';
+import type { Question } from '../core/results/types';
+import { keyOf } from '../core/targets/types';
+import { realServer } from './server';
+
+const q: Question = { what: 'fprun', root: 'ds1', target: `ok|whole|${keyOf({ root: 'ds1', kind: 'roll', id: 'EQ1|CM3|R1@t' })}[]` };
+const answer = (status: number, body: unknown = {}, headers: Record<string, string> = {}) => async () => new Response(JSON.stringify(body), { status, headers });
+
+describe('the real adapter — failures and stamps', () => {
+  it('5xx → retry · network → retry · 4xx → not · a job\'s 404 → gone', async () => {
+    await expect(realServer({ fetch: answer(503) as typeof fetch }).ask(q, 'sum', 'w')).rejects.toMatchObject({ retry: true, gone: false });
+    await expect(realServer({ fetch: (async () => { throw new TypeError('Failed to fetch'); }) as typeof fetch }).ask(q, 'sum', 'w')).rejects.toMatchObject({ retry: true });
+    await expect(realServer({ fetch: answer(422) as typeof fetch }).ask(q, 'sum', 'w')).rejects.toMatchObject({ retry: false, gone: false });
+    await expect(realServer({ fetch: answer(404) as typeof fetch }).job('j1', 'w')).rejects.toMatchObject({ gone: true, retry: false });
+  });
+  it('the answer\'s stamp from the headers; the address carries the data set and the rolls', async () => {
+    let url = '';
+    const f = (async (u: string) => { url = u; return new Response('{"ok":1}', { status: 200, headers: { 'X-Anda-Data': 'v9', 'X-Anda-Boot': 'b7' } }); }) as unknown as typeof fetch;
+    const a = await realServer({ fetch: f }).ask(q, 'sum', 'w');
+    expect(a).toMatchObject({ kind: 'data', stamp: { data: { ds1: 'v9' }, boot: 'b7' }, data: { ok: 1 } });
+    expect(url).toBe('/api/equipments/EQ1/fp-run?product=CM3&rolls=R1%40t&dataset=ds1');
+  });
+});
