@@ -1,5 +1,6 @@
 // A command (docs/v070/arch/ARCH_05 6.4 — review S4-5): one list the ribbon, the keys, the menus and the search read.
 // A command is found in the list when it runs — nothing keeps the function a button was drawn with (lesson 7).
+import type { ReactNode } from 'react';
 import type { TargetRef } from '../targets/types';
 
 export type RibbonPlace = { tab: string; group: string; big?: boolean };
@@ -29,6 +30,8 @@ export type CmdCtx = {
   root?: string | null;
   /** Say one line on the board (the frame's said line). */
   say?(text: string): void;
+  /** Show a dialog over the board (바뀐 것 · 정보 — UI_08 R-17 · R-27). */
+  show?(title: string, body: ReactNode): void;
 };
 
 /** Why a command is off: a term key, or a term with its numbers. */

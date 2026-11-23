@@ -28,6 +28,8 @@ export type Deps = {
   detailOpen: boolean; toggleDetail(): void;
   th: Theme; toTheme(n: Theme): void;
   presenting: boolean; togglePresent(): void;
+  folded: boolean; toggleFold(): void;
+  startOpen(): void; findFocus(): void;
 };
 
 const H = { tab: 'tab.home', windows: 'core.group.windows', board: 'core.group.board' };
@@ -40,7 +42,7 @@ export function tabsOf(def: AppDef) {
     { id: 'tab.file', term: 'core.tab.file' }, { id: 'tab.home', term: 'core.tab.home' },
     ...(def.tabs ?? []),
     { id: 'tab.view', term: 'core.tab.view' }, { id: 'tab.help', term: 'core.tab.help' },
-  ];
+  ].map((x) => (def.groupOrder?.[x.id] ? { ...x, groups: def.groupOrder[x.id] } : x));
 }
 
 export function frameCommands(d: Deps): Command[] {
@@ -53,6 +55,10 @@ export function frameCommands(d: Deps): Command[] {
     d.open(kind);
   };
   return [
+    // 홈 › 시작 (UI_08 H-2) · 찾기 = the search box (Q7 — Ctrl + K) · the ribbon folded (R-9 — Ctrl + F1)
+    { id: 'cmd.start', term: 'core.start.name', one: 'core.start.one', icon: 'home', scope: 'app', run: () => d.startOpen(), place: { ribbon: { tab: H.tab, group: 'core.group.start', big: true }, search: true } },
+    { id: 'cmd.find', term: 'core.search.find', one: 'core.search.findOne', icon: 'search', scope: 'app', run: () => d.findFocus(), place: { ribbon: { tab: H.tab, group: 'core.group.find', big: true }, key: 'Ctrl+K' } },
+    { id: 'cmd.fold', term: 'core.ribbon.fold', one: 'core.ribbon.foldOne', icon: 'cu', scope: 'app', on: () => d.folded, run: () => d.toggleFold(), place: { key: 'Ctrl+F1', search: true } },
     ...def.kinds.list.map((k): Command => ({ id: `open.${k.id}`, term: k.term, one: k.one, icon: k.icon, scope: 'kind',
       label: () => t('core.menu.openIn', { name: t(k.term) }), hint: k.id === first.id ? 'core.key.enter' : undefined,
       when: (c) => k.off ?? d.offFor(subject(c), k.takes), run: (c) => openOn(k.id, c),

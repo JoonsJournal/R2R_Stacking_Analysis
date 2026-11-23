@@ -32,7 +32,10 @@ export function TitleLine({ app, right }: { app: string; right?: ReactNode }) {
 
 /** `head`: the title line merged into the tab row (UI_06 P-1 ~ P-4 — one 36 px line instead of 36 + 32): the app name
  *  on the left, the frame's own commands on the right. */
-export function Ribbon({ tabs, folded = false, head }: { tabs: Tab[]; folded?: boolean; head?: { app: string; right?: ReactNode } }) {
+export function Ribbon({ tabs, folded = false, onFold, head }: { tabs: Tab[]; folded?: boolean;
+  /** Fold / unfold (UI_08 R-9 — ∧ · a double click on a tab; a tab pressed while folded unfolds). */
+  onFold?: (v: boolean) => void;
+  head?: { app: string; center?: ReactNode; right?: ReactNode } }) {
   const [cur, setCur] = useState(tabs[1]?.id ?? tabs[0]?.id);
   const tab = tabs.find((x) => x.id === cur) ?? tabs[0];
   return (
@@ -42,11 +45,12 @@ export function Ribbon({ tabs, folded = false, head }: { tabs: Tab[]; folded?: b
         {tabs.map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={x.id === cur} data-tab={x.id}
             className={`${x.id === cur ? 't-strong core-tab on' : 't-body core-tab'}${x.soon ? ' soon' : ''}`}
-            {...(x.soon ? tip({ name: t(x.term), off: x.soon }) : {})} onClick={() => setCur(x.id)}>
+            {...(x.soon ? tip({ name: t(x.term), off: x.soon }) : {})} onClick={() => { setCur(x.id); if (folded) onFold?.(false); }}
+            onDoubleClick={() => onFold?.(!folded)}>
             {x.unit && <span className="core-tab-unit" style={{ background: `var(--${x.unit})` }} aria-hidden="true" />}{t(x.term)}
           </button>
         ))}
-        {head && <><span className="core-grow" /><span className="core-merged-right">{head.right}</span></>}
+        {head && <><span className="core-grow" />{head.center}<span className="core-grow" /><span className="core-merged-right">{head.right}</span></>}
       </div>
       {!folded && tab && (
         <div className="core-ribbon-panel" role="tabpanel">
@@ -62,6 +66,10 @@ export function Ribbon({ tabs, folded = false, head }: { tabs: Tab[]; folded?: b
               <div className="t-tick core-group-name">{t(g.term)}</div>
             </section>
           ))}
+          {onFold && (
+            <button type="button" className="core-tbtn core-ribbon-fold" aria-label={t('core.ribbon.fold')} {...tip({ name: t('core.ribbon.fold'), key: 'Ctrl + F1', one: t('core.ribbon.foldOne') })}
+              onClick={() => onFold(true)} data-cmd="ribbon.fold"><Icon name="cu" size={16} /></button>
+          )}
         </div>
       )}
     </nav>

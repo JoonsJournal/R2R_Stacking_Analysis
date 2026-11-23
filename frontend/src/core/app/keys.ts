@@ -20,8 +20,11 @@ export function useKeys() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.defaultPrevented || (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) return;
       const name = keyName(e);
+      // the app's keys that work everywhere, a text field too (UI_08 Q-2 — Ctrl + K)
+      const any = now.current?.cmds.forKey(name);
+      if (any && name === 'Ctrl+K') { e.preventDefault(); run(any.id); return; }
+      if (e.defaultPrevented || (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) return;
       if (name === 'Escape') { e.preventDefault(); now.current?.esc(); return; } // one step (ARCH_05 6.7)
       const c = now.current?.cmds.forKey(name);
       if (c) { e.preventDefault(); run(c.id); return; }

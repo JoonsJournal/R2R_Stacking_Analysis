@@ -33,6 +33,8 @@ export type AppDef = {
   explorerLabel?: string;
   /** The process's own ribbon tabs, between 홈 and 보기 (UI_08 R-1): a unit's colour name (R-2) · not yet: why (R-3). */
   tabs?: { id: string; term: string; unit?: string; soon?: string; /** the groups' order (term keys) — else first registered */ groups?: string[] }[];
+  /** The groups' order on the frame's own tabs (`tab.file` · `tab.home` …), term keys. */
+  groupOrder?: Record<string, string[]>;
   /** The process's own commands (ARCH_05 6.4) — in the list after the frame's window commands; `place.ribbon` puts
    *  them on a tab (review S4-5 — no hand-made ribbon groups). */
   commands?: Command[];
@@ -52,6 +54,14 @@ export type AppDef = {
   detailKinds?: string[];
   /** The result tab when no window gives one yet (UI_08 Q4 — e.g. "진단은 옛 틀에서 엽니다" + [진단 열기]). */
   resultSay?(refs: TargetRef[]): { term: string; action?: { term: string; run: () => void } } | null;
+  /** The search's own groups over the app's tree, within what was received (UI_08 Q-4 ~ Q-9): `cur` is the current
+   *  one (Q11 — a line found from the current one's place). A line may be off with its reason. Texts are words. */
+  search?(text: string, o: { root: string | null; cur: TargetRef | null }): { id: string; head: string; icon?: string; total: number;
+    items: { ref?: TargetRef; text: string; sub?: string; off?: string }[] }[];
+  /** The search box's place words (Q-1), a term key. */
+  searchPlace?: string;
+  /** The start panel's cards (H-5 · H-6): the command each opens (an `open.<kind>` or one to the old frame). */
+  start?: { cmd: string; icon: string; unit?: string }[];
   /** No root at all (nothing received yet): the words and the ways (UI_07 E-18). */
   emptyRoots?: { term: string; actions: { term: string; run: () => void }[] };
 };

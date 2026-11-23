@@ -12,3 +12,5 @@ export { Board, BoardTabs, Explorer, Ribbon, SayLine, StatusLine, TitleLine, Win
 export { DetailPane, DetailRows, DetailSay, type DetailTab } from './DetailPane';
 export { QuickMenu, type MenuLine } from './QuickMenu';
 export { closeTop, onTopCount, useOnTop } from './onTop';
+export { SearchBox, type FindGroup, type FindLine } from './SearchBox';
+export { Dialog, StartPanel, type StartCard } from './Panels';

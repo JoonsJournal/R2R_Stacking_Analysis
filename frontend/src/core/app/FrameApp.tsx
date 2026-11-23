@@ -3,9 +3,9 @@
 // world.ts), what is chosen (selection.ts), the roots (roots.ts), the boards (boards.ts), the explorer (explorer.tsx),
 // the detail pane (detail.tsx), the command list (commands.ts), the one place for keys (keys.ts), the windows
 // (windows.tsx).
-import type { CSSProperties } from 'react';
-import { useState } from 'react';
-import { closeTop, Icon, QuickMenu, Ribbon, StatusLine, TipHost } from '../frame';
+import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { closeTop, Dialog, Icon, QuickMenu, Ribbon, SearchBox, StartPanel, StatusLine, TipHost, type FindGroup } from '../frame';
 import { defineCommands, offOf, ribbonOf, type CmdCtx } from '../commands';
 import { copyText } from '../platform';
 import { resolve, type TargetRef } from '../targets';
@@ -21,6 +21,7 @@ import { useExplorer } from './explorerState';
 import { useKeys } from './keys';
 import { useRoots } from './roots';
 import { offForState, useSelection } from './selection';
+import { findGroups } from './search';
 import { BoardArea } from './windows';
 import { useWorld } from './world';
 
@@ -33,6 +34,14 @@ export function FrameApp({ def }: { def: AppDef }) {
   const D = useDetail(W, S);
   const keys = useKeys();
   const [presenting, setPresenting] = useState(false);
+  // the start panel (UI_08 4장): open at first when the board has no window to carry on (Q9 — the last layouts come
+  // with the workspace, stage 9); a window opening moves it aside (H-4)
+  const windowsNow = Object.values(W.w.windows).filter((x) => x.place?.host === W.host).length;
+  const [start, setStart] = useState(() => windowsNow === 0);
+  useEffect(() => { if (windowsNow > 0) setStart(false); }, [windowsNow]);
+  const [dialog, setDialog] = useState<{ title: string; body: ReactNode } | null>(null);
+  const findRef = useRef<HTMLInputElement>(null);
+  const folded = !!W.side.ribbon?.folded;
   const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef; opener: HTMLElement | null } | null>(null);
   const { source } = E.state;
 
@@ -57,8 +66,10 @@ export function FrameApp({ def }: { def: AppDef }) {
     explorerShown: E.state.shown, toggleExplorer: E.state.toggleShown,
     detailOpen: D.open, toggleDetail: D.toggle, th: W.th, toTheme: W.toTheme,
     presenting, togglePresent: () => setPresenting((v) => !v),
+    folded, toggleFold: () => W.putSide('ribbon', { folded: !folded }),
+    startOpen: () => setStart(true), findFocus: () => findRef.current?.focus(),
   }));
-  const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, root: S.root, say: (text) => W.setSay({ text }) });
+  const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, root: S.root, say: (text) => W.setSay({ text }), show: (title, body) => setDialog({ title, body }) });
   // Esc, one step at a time (ARCH_05 6.7): ① what is on top (menu · panel) ③ ④ the span, the current one ⑦ the detail
   // pane when the focus is in it and nothing else is let go (D-8). The chosen set is never emptied by Esc (#29).
   const esc = () => {
@@ -71,11 +82,19 @@ export function FrameApp({ def }: { def: AppDef }) {
   const run = keys.run;
   const nameOf = (r: TargetRef) => def.who?.(r) ?? source?.info(r).label ?? r.id;
   const dflt = cmds.get('open.default')!;
+  const find = (text: string): FindGroup[] => findGroups({ text, cmds, ctx: ctx(), def, S, run,
+    pick: (ref, ctrl) => {
+      S.pickAll([ref]);
+      if (!E.state.shown) E.state.toggleShown(); // (the explorer shows it — Q-10)
+      if (ctrl) setTimeout(() => run('open.default'), 0); // (Q-12: after the set is it)
+    } });
   const closeMenu = () => { const o = menu?.opener; setMenu(null); o?.focus(); };
   return (
     <div className={`core-root core-frame merged${E.state.shown ? '' : ' no-explorer'}${presenting ? ' present' : ''}`} data-shell-frame={def.id}
       style={E.state.width ? ({ '--explorer-w': `${E.state.width}px` } as CSSProperties) : undefined}>
-      <Ribbon tabs={ribbonOf(cmds, tabsOf(def), ctx(), (id) => run(id))} head={{ app: t(def.title), right: (
+      <Ribbon tabs={ribbonOf(cmds, tabsOf(def), ctx(), (id) => run(id))} folded={folded} onFold={(v) => W.putSide('ribbon', { folded: v })} head={{ app: t(def.title),
+        center: <SearchBox find={find} inputRef={findRef} hint={t('core.search.hint')} onTab={(x) => { if (!E.state.shown) E.state.toggleShown(); E.view.setFilter(x); }} place={t(def.searchPlace ?? 'core.search.place')} />,
+        right: (
         <button type="button" onClick={() => W.toTheme(W.th === 'dark' ? 'light' : 'dark')} data-cmd="theme">
           <Icon name={W.th === 'dark' ? 'moon' : 'sun'} size={16} /><span className="t-body">{t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')}</span>
         </button>) }} />
@@ -84,7 +103,16 @@ export function FrameApp({ def }: { def: AppDef }) {
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}
-      <BoardArea def={def} W={W} S={S} B={B} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} />
+      <BoardArea def={def} W={W} S={S} B={B} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} cover={<>
+      {start && (
+        <>
+          <StartPanel close={() => setStart(false)} cards={(def.start ?? []).map((x) => { const c = cmds.get(x.cmd); return c ? { id: x.cmd, text: c.label?.(ctx()) ?? t(c.term), one: c.one ? t(c.one) : '', icon: x.icon, unit: x.unit,
+            off: offOf(c, ctx()), badge: c.badge ? t(c.badge) : undefined, run: () => run(x.cmd) } : null; }).filter((x): x is NonNullable<typeof x> => !!x)}
+            recent={<><span className="t-body">{t('core.start.recentNone')}</span><button type="button" className="core-link t-body" aria-disabled="true" data-tip={t('core.start.openWs')} data-tip-off={t('core.start.openWsOff')}>{t('core.start.openWs')}</button></>} />
+        </>
+      )}
+      {dialog && <Dialog title={dialog.title} close={() => setDialog(null)}>{dialog.body}</Dialog>}
+      </>} />
       {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} />}
       {menu && <QuickMenu x={menu.x} y={menu.y} head={nameOf(menu.ref)} groups={menuGroups(cmds, ctx(), menu.ref, run)} close={closeMenu} />}
       <StatusLine items={[t('core.status.ready'), t('core.status.jobs', { n: 0 }), t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
@@ -92,3 +120,4 @@ export function FrameApp({ def }: { def: AppDef }) {
     </div>
   );
 }
+

@@ -5,12 +5,14 @@
 // window's (`open.fprun`). A chart's tool row (value kinds · layers · zoom — R-23) comes with that window.
 import type { Command } from '../core/commands';
 import { t } from '../core/terms';
+import { createElement } from 'react';
 import { toLegacy, type OldScreen } from './legacy/bridge';
+import { About, Changes } from './panels';
 import type { BaroTree } from './tree';
 
 type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
-  & ({ old: OldScreen; params?: Record<string, string> } | { later: string });
+  & ({ old: OldScreen; params?: Record<string, string> } | { later: string } | { panel: 'changes' | 'about' });
 
 const f = (group: string, big = true): P => ({ tab: 'tab.file', group, big });
 const h = (group: string, big = true): P => ({ tab: 'tab.home', group, big });
@@ -35,8 +37,8 @@ export const ROWS: Row[] = [
   { id: 'export.md', term: 'baro.c.export.md', one: 'baro.c1.export.md', icon: 'md', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false), c('baro.g.report', false)], later: 'baro.off.byWindow' },
   { id: 'home.add', term: 'baro.c.home.add', one: 'baro.c1.home.add', icon: 'plus', places: [h('baro.g.often', false)], later: 'baro.off.u46' },
   { id: 'home.edit', term: 'baro.c.home.edit', one: 'baro.c1.home.edit', icon: 'tool', places: [h('baro.g.often', false)], later: 'baro.off.u46' },
-  { id: 'find.goto', term: 'baro.c.find.goto', one: 'baro.c1.find.goto', icon: 'goto', places: [h('baro.g.find', false)], later: 'baro.off.u46' },
-  { id: 'find.bookmark', term: 'baro.c.find.bookmark', one: 'baro.c1.find.bookmark', icon: 'star', places: [h('baro.g.find', false)], later: 'baro.off.u46' },
+  { id: 'find.goto', term: 'baro.c.find.goto', one: 'baro.c1.find.goto', icon: 'goto', places: [h('core.group.find', false)], later: 'baro.off.u46' },
+  { id: 'find.bookmark', term: 'baro.c.find.bookmark', one: 'baro.c1.find.bookmark', icon: 'star', places: [h('core.group.find', false)], later: 'baro.off.u46' },
   // 설비 분석
   { id: 'eq.timeline', term: 'baro.c.eq.timeline', one: 'baro.c1.eq.timeline', icon: 'a-timeline', places: [e('baro.g.eqview')], old: 'equipment' },
   { id: 'eq.compare', term: 'baro.c.eq.compare', one: 'baro.c1.eq.compare', icon: 'a-compare', places: [e('baro.g.eqview')], old: 'equipment', params: { view: 'compare' } },
@@ -72,6 +74,9 @@ export const ROWS: Row[] = [
   { id: 'tool.layout', term: 'baro.c.tool.layout', one: 'baro.c1.tool.layout', icon: 'newwin', places: [o('baro.g.layout')], later: 'baro.off.lastLayout' },
   { id: 'help.docs', term: 'baro.c.help.docs', one: 'baro.c1.help.docs', icon: 'help', places: [hp('baro.g.help')], later: 'baro.off.u46' },
   { id: 'help.keys', term: 'baro.c.help.keys', one: 'baro.c1.help.keys', icon: 'kbd', places: [hp('baro.g.help')], later: 'baro.off.u46' },
+  { id: 'help.changes', term: 'baro.c.help.changes', one: 'baro.c1.help.changes', icon: 'book', places: [hp('baro.g.build')], panel: 'changes' },
+  { id: 'help.about', term: 'baro.c.help.about', one: 'baro.c1.help.about', icon: 'info', places: [f('baro.g.info'), hp('baro.g.build')], panel: 'about' },
+  { id: 'mon', term: 'baro.tab.mon', one: 'baro.tab.monSoon', icon: 'a-monitor', places: [], later: 'baro.off.monitor' },
   { id: 'view.newtab', term: 'baro.c.view.newtab', one: 'baro.c1.view.newtab', icon: 'newwin', places: [v('baro.g.win')], later: 'baro.off.nextBuild' },
 ];
 
@@ -90,7 +95,9 @@ export const TABS = [
 export function ribbonCommands(tree: BaroTree): Command[] {
   return ROWS.map((x): Command => ({
     id: `baro.${x.id}`, term: x.term, one: x.one, icon: x.icon, scope: 'app', place: { ribbon: x.places, search: true },
-    ...('later' in x ? { later: x.later, run: () => {} } : {
+    ...('later' in x ? { later: x.later, run: () => {} } : 'panel' in x ? {
+      run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : createElement(About, { root: cx.root ?? null })),
+    } : {
       badge: 'baro.badge.old',
       run: (cx) => { toLegacy({ tree, screen: x.old, root: cx.root ?? null, members: cx.members, params: x.params, say: (s) => cx.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     }),

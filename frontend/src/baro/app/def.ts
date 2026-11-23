@@ -5,6 +5,7 @@ import type { TargetRef } from '../../core/targets/types';
 import { t } from '../../core/terms';
 import { toLegacy } from '../legacy/bridge';
 import { ribbonCommands, TABS as RIBBON_TABS } from '../ribbon';
+import { search } from '../search';
 import { KINDS } from '../kinds';
 import { readDatasets } from '../server';
 import '../terms';
@@ -88,6 +89,21 @@ export function baroApp(): AppDef {
     resultSay: (refs: TargetRef[]) => resultSay(tree, refs),
     // menu lines of this process (UI_07 E-69 · E-70): kept in place, off with the reason (U-46 · U-45)
     tabs: RIBBON_TABS,
+    // the 1판's group order on the frame's tabs (R-17 · R-18)
+    groupOrder: {
+      'tab.file': ['baro.g.data', 'baro.g.ws', 'baro.g.export', 'baro.g.info'],
+      'tab.home': ['core.group.start', 'baro.g.import', 'baro.g.save', 'core.group.windows', 'baro.g.often', 'core.group.board', 'core.group.find', 'baro.g.export'],
+    },
+    searchPlace: 'baro.search.place',
+    search: (text, o) => search(tree, text, o),
+    // the start panel's cards (H-5 · H-6): the four analyses — the moved one opens its window, the others the old screen
+    start: [
+      { cmd: 'open.fprun', icon: 'a-fprun', unit: 'baro-unit-roll' },
+      { cmd: 'baro.eq.timeline', icon: 'a-timeline', unit: 'baro-unit-equipment' },
+      { cmd: 'baro.bar.3d', icon: 'a-3d', unit: 'baro-unit-bar' },
+      { cmd: 'baro.cause.verdict', icon: 'a-verdict', unit: 'baro-unit-cause' },
+      { cmd: 'baro.mon', icon: 'a-monitor' },
+    ],
     commands: [
       ...ribbonCommands(tree),
       { id: 'baro.hide', term: 'baro.menu.hide', scope: 'app', later: 'baro.off.u46', targets: ['roll', 'bar'], run: () => {}, place: { menu: 'edit' } },

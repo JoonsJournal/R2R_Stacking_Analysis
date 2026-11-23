@@ -46,6 +46,7 @@ function start(def: AppDef, on: { model: () => void; focus: (id: string | null) 
 export type Side = {
   explorer?: { open?: Record<string, string[]>; filters?: Record<string, string>; sort?: string; width?: number; shown?: boolean };
   detail?: { open?: boolean; width?: number; tab?: 'target' | 'picked' | 'result' | 'option' };
+  ribbon?: { folded?: boolean };
 };
 
 export type World = {

@@ -14,7 +14,9 @@ import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
 
-export function BoardArea({ def, W, S, B, showPicked, goExplorer }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void }): ReactNode {
+export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+  /** [시작] in the empty board's words (UI_08 H-2). */ onStart?: () => void;
+  /** What covers the board (the start panel · a dialog — UI_08 4장). */ cover?: ReactNode }): ReactNode {
   const shown = B.board.slots.slice(0, SHOWN[B.layout]);
   const anyWindow = shown.some(Boolean);
   const empty = !S.members.length;
@@ -32,6 +34,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer }: { def: AppDe
         {!anyWindow && (
           <div className="core-board-say" data-testid="board-say">
             <Icon name="s-info" size={20} /><span className="t-body">{t('core.board.noWindow')}</span>
+            {onStart && <button type="button" className="core-link t-body" onClick={onStart} data-cmd="board.start">{t('core.start.name')}</button>}
           </div>
         )}
       </>}>
@@ -52,6 +55,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer }: { def: AppDe
           );
         })}
       </Board>
+      {cover}
     </div>
   );
 }
