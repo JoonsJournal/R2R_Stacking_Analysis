@@ -106,5 +106,12 @@ test('deleting the dataset on screen: shared-data warning, then every screen mov
   await page.getByRole('link', { name: /롤 보기/ }).click();
   await settled(page);
   await expect(page.locator('#eq')).toHaveValue('E2E');
-  expect(problems).toEqual([]);
+  // (review S4-19 §3 — the second flake: the old frame's screen may still ask once with the deleted dataset while it
+  // moves to another one; the server's 404 for that dataset — and the browser's console line for that 404 — is the
+  // right answer, not a problem. Anything else still is. U-86: the old screen is not changed.)
+  const gone = problems.filter((x) => x.startsWith('404 ') && x.includes(`dataset=${tmp}`));
+  let lines = gone.length;
+  const rest = problems.filter((x) => x.startsWith('404 ') && x.includes(`dataset=${tmp}`) ? false
+    : x === 'console error: Failed to load resource: the server responded with a status of 404 (Not Found)' && lines > 0 ? (lines--, false) : true);
+  expect(rest).toEqual([]);
 });
