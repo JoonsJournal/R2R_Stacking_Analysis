@@ -263,11 +263,13 @@ export function SayLine({ say }: { say?: { text: string; undo?: () => void } }) 
   );
 }
 
-export function StatusLine({ items }: { items: string[] }) {
+/** The status line: words, or words that open something (the jobs' list — S4-32). */
+export function StatusLine({ items }: { items: (string | { text: string; run: () => void; id: string })[] }) {
   return (
     <footer className="core-status" data-area="status">
       <span className="core-grow" />
-      {items.map((x) => <span key={x} className="t-tick">{x}</span>)}
+      {items.map((x) => typeof x === 'string' ? <span key={x} className="t-tick">{x}</span>
+        : <button key={x.id} type="button" className="core-status-btn t-tick" data-cmd={x.id} onClick={x.run}>{x.text}</button>)}
     </footer>
   );
 }

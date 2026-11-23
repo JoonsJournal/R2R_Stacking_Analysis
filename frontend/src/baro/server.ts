@@ -41,16 +41,24 @@ export const ANALYSES: Record<string, Analysis> = {
 };
 
 type OldJob = { job_id: string | null; status: string; queued?: boolean; ahead?: number | null; stages?: { key: string; label: string }[]; stage?: string; n?: number; total?: number; eta_s?: number | null; error?: string | null; ready?: boolean };
-type NewJob = { id: string; status: Job['status']; ahead?: number | null; stage?: string | null; n?: number; total?: number; etaS?: number | null; waiters?: number; error?: string | null; why?: string | null };
+type NewJob = { id: string; status: Job['status']; ahead?: number | null; stage?: string | null; n?: number; total?: number; etaS?: number | null; waiters?: number; error?: string | null; kind?: string; root?: string | null; steady?: boolean; why?: string | null };
 
 const fromNew = (j: NewJob): Job => ({ id: j.id, status: j.status, ...(j.ahead != null ? { ahead: j.ahead } : {}), ...(j.stage ? { stage: j.stage } : {}),
-  n: j.n, total: j.total, ...(j.etaS != null ? { etaS: j.etaS } : {}), waiters: j.waiters, ...(j.error ? { error: j.error } : {}) });
+  n: j.n, total: j.total, ...(j.etaS != null ? { etaS: j.etaS } : {}), waiters: j.waiters, ...(j.error ? { error: j.error } : {}),
+  ...(j.kind ? { kind: j.kind } : {}), ...(j.root ? { root: j.root } : {}), ...(j.steady ? { steady: true } : {}), ...(j.why ? { why: j.why } : {}) });
 const fromOld = (j: OldJob): Job => ({ id: j.job_id ?? '', status: j.queued ? 'queued' : (j.status as Job['status']), ...(j.ahead != null ? { ahead: j.ahead } : {}),
   ...(j.stage ? { stage: j.stages?.find((s) => s.key === j.stage)?.label ?? j.stage } : {}), n: j.n, total: j.total, ...(j.eta_s != null ? { etaS: j.eta_s } : {}),
   ...(j.error ? { error: j.error } : {}) });
 
 /** The real server (ARCH_04 6.5): 5xx · the network = asked once more by the store; 404 of a job = gone. */
-export function realServer(o: { base?: string; analyses?: Record<string, Analysis>; fetch?: typeof fetch } = {}): Server {
+/** The address to leave a job by (a page that goes — `sendBeacon` takes an address, S4-33). */
+export const leaveUrl = (base: string, id: string, waiter: string): string => `${base}/q/jobs/${enc(id)}/leave?waiter=${enc(waiter)}`;
+
+/** S4-24 · S4-31: a root opened — ready now, or the job that makes it again (the one adapter knows the /q addresses). */
+export type RootOpen = { state: 'ready' } | { state: 'rebuilding'; job: Job };
+export type BaroServer = Server & { openRoot(root: string, waiter: string): Promise<RootOpen> };
+
+export function realServer(o: { base?: string; analyses?: Record<string, Analysis>; fetch?: typeof fetch } = {}): BaroServer {
   const base = o.base ?? '/api';
   const an = o.analyses ?? ANALYSES;
   const f = o.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
@@ -80,5 +88,9 @@ export function realServer(o: { base?: string; analyses?: Record<string, Analysi
     },
     async leave(id, waiter) { await call(`/q/jobs/${enc(id)}/leave?waiter=${enc(waiter)}`, { method: 'POST' }); },
     async stop(id) { await call(`/q/jobs/${enc(id)}/stop`, { method: 'POST' }); },
+    async openRoot(root, waiter) {
+      const a = (await (await call(`/q/roots/${enc(root)}/open?waiter=${enc(waiter)}`)).json()) as { state: string; job?: NewJob };
+      return a.state === 'rebuilding' && a.job ? { state: 'rebuilding', job: fromNew(a.job) } : { state: 'ready' };
+    },
   };
 }

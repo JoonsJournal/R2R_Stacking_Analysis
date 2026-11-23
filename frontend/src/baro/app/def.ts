@@ -3,12 +3,12 @@ import type { AppDef } from '../../core/app/def';
 import { windowId } from '../../core/app/world';
 import { baroSource, FILTERS, SORTS } from '../explorer';
 import type { TargetRef } from '../../core/targets/types';
-import { t } from '../../core/terms';
+import { hasTerm, t } from '../../core/terms';
 import { toLegacy } from '../legacy/bridge';
 import { ribbonCommands, TABS as RIBBON_TABS } from '../ribbon';
 import { search } from '../search';
 import { KINDS } from '../kinds';
-import { readDatasets } from '../server';
+import { readDatasets, realServer } from '../server';
 import '../terms';
 import { BaroTree } from '../tree';
 import { setBaroTree } from '../treeRef';
@@ -65,6 +65,8 @@ function resultSay(tree: BaroTree, refs: TargetRef[]) {
 
 export function baroApp(): AppDef {
   const tree = new BaroTree('/api', () => windowId('baro')); // (S4-24: this window waits for a rebuild)
+  const server = realServer(); // (the one adapter — S4-31)
+  const names = new Map<string, string>(); // root id → its name (the jobs' list)
   setBaroTree(tree); // (step 6: a window's way to the old frame)
   return {
     id: 'baro',
@@ -73,7 +75,16 @@ export function baroApp(): AppDef {
     build: { name: String(import.meta.env.VITE_BUILD_NAME ?? 'dev'), made: Number(import.meta.env.VITE_BUILD_MADE ?? 0), shape: 1 },
     kinds: KINDS,
     tree,
-    roots: async () => (await readDatasets()).map((d) => ({ id: d.id, name: d.name, n: d.n_bars, isDefault: d.default })),
+    roots: async () => (await readDatasets()).map((d) => { names.set(d.id, d.name); return { id: d.id, name: d.name, n: d.n_bars, isDefault: d.default }; }),
+    // S4-32: the server's jobs (every one — the old frames' too) for the status line; a root made again cannot be stopped
+    jobs: {
+      list: async () => (await server.jobs()).jobs,
+      stop: (id) => server.stop(id),
+      name: (j) => {
+        const root = j.root ? names.get(j.root) ?? j.root : '';
+        return t(hasTerm(`baro.job.${j.kind}`) ? `baro.job.${j.kind}` : 'baro.job.other', { name: root });
+      },
+    },
     explorer: (o) => baroSource({ tree, root: o.root, rootName: o.rootName, others: o.roots.map((r) => ({ id: r.id, name: r.name, n: r.n ?? 0 })),
       filter: o.filter, filters: o.filters, sort: o.sort, go: o.go }),
     explorerLabel: 'baro.explorer.label',

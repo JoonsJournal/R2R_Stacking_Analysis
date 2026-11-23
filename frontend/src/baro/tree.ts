@@ -3,7 +3,9 @@
 // roll's bars when the roll opens (`/explorer/bars`) — once each; a failed read says why and can be asked again.
 // Ids: equipment `EQ001` · model `EQ001|CM03` · roll `EQ001|CM03|R00101000@20261109T1052` · bar its uid.
 import type { TreeView } from '../core/targets/tree';
+import { AskError, type Job } from '../core/results/types';
 import { t } from '../core/terms';
+import { leaveUrl, realServer, type BaroServer } from './server';
 import type { Fence, Kind, TargetRef } from '../core/targets/types';
 
 // names are taken as stable in step 2 ②-a; a roll can be split again by the roll correction (NOTE_Q3) — its anchor
@@ -24,10 +26,9 @@ type RawBar = { uid: string; label: string; grade: string | null; n_layers: numb
 export type NodeInfo = { label: string; full?: string; count?: number; unit?: 'roll' | 'bar' | 'layer'; mark?: string | null; start?: string | null };
 type Load = { state: 'loading' } | { state: 'failed'; why: string } | { state: 'ready' }
   | { state: 'busy'; say: string; detail?: string; share?: number; note?: string; action?: { text: string; run: () => void } };
-/** The server's rebuild job (backend app/rebuild.py — S4-24), its 2판 shape. */
-type RebuildJob = { id: string; status: string; stage?: string | null; n?: number; total?: number; etaS?: number | null; error?: string | null };
+/** The server's rebuild job (backend app/rebuild.py — S4-24), as the one server adapter gives it (S4-31). */
+type RebuildJob = Job;
 
-const enc = encodeURIComponent;
 /** "남은 약 n분" · "남은 n초" (S4-24 — the time left). */
 function left(s: number): string {
   return s >= 90 ? t('baro.rebuild.etaMin', { n: Math.round(s / 60) }) : t('baro.rebuild.etaSec', { n: Math.max(1, Math.round(s)) });
@@ -65,10 +66,12 @@ export class BaroTree implements TreeView {
     this.shown = root;
     for (const r of [...this.followed.keys()]) if (r !== root) this.letGo(r);
   }
+  /** The one server adapter (S4-31 — the /q addresses and the stamps are known there only). */
+  private srvOf: BaroServer | null = null;
+  private get srv(): BaroServer { return (this.srvOf ??= realServer({ base: this.base })); }
   private leave(jobId: string, beacon = false) {
-    const url = `${this.base}/q/jobs/${enc(jobId)}/leave?waiter=${enc(this.waiter())}`;
-    if (beacon && typeof navigator !== 'undefined' && navigator.sendBeacon) { navigator.sendBeacon(url); return; }
-    void fetch(url, { method: 'POST' }).catch(() => {});
+    if (beacon && typeof navigator !== 'undefined' && navigator.sendBeacon) { navigator.sendBeacon(leaveUrl(this.base, jobId, this.waiter())); return; }
+    void this.srv.leave(jobId, this.waiter()).catch(() => {});
   }
   /** Stop following a root's rebuild (it goes on on the server); opened again, it is asked again. */
   private letGo(root: string) {
@@ -107,12 +110,9 @@ export class BaroTree implements TreeView {
     // S4-24: a data set made again for this version answers at once with its job — the tree is read when it is done
     // (no tree without this version's grades before). An older server (no such address) is read as before.
     try {
-      const o = await fetch(`${this.base}/q/roots/${enc(root)}/open?waiter=${enc(this.waiter())}`);
-      if (o.ok) {
-        const a = (await o.json()) as { state: string; job?: RebuildJob };
-        if (a.state === 'rebuilding' && a.job) { this.follow(root, a.job); return; }
-      }
-    } catch { /* (read the tree as before) */ }
+      const a = await this.srv.openRoot(root, this.waiter());
+      if (a.state === 'rebuilding') { this.follow(root, a.job); return; }
+    } catch { /* (an older server: read the tree as before) */ }
     try {
       const r = await fetch(`${this.base}/explorer?dataset=${encodeURIComponent(root)}`);
       if (!r.ok) throw new Error(`${r.status}`);
@@ -152,11 +152,11 @@ export class BaroTree implements TreeView {
       if (this.shown && root !== this.shown) { this.letGo(root); return; }
       let j: RebuildJob;
       try {
-        const r = await fetch(`${this.base}/q/jobs/${enc(job.id)}?waiter=${enc(this.waiter())}`);
-        if (r.status === 404) { void this.readTree(root); return; } // (forgotten · the server restarted: ask again)
-        if (!r.ok) throw new Error(`${r.status}`);
-        j = (await r.json()) as RebuildJob;
-      } catch { this.follow(root, job); return; } // (not heard — keep the last words, look again)
+        j = await this.srv.job(job.id, this.waiter());
+      } catch (e) {
+        if (e instanceof AskError && e.gone) { void this.readTree(root); return; } // (forgotten · the server restarted: ask again)
+        this.follow(root, job); return; // (not heard — keep the last words, look again)
+      }
       if (j.status === 'done') { this.followed.delete(root); void this.readTree(root); return; }
       if (j.status === 'failed' || j.status === 'cancelled') {
         this.followed.delete(root);

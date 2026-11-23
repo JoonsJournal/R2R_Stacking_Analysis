@@ -31,6 +31,10 @@ export type Job = {
   /** How many places wait for it (the server counts — ARCH_04 6.6). */
   waiters?: number;
   error?: string;
+  /** What kind of work (the app names it) · its root · why it ended (left · stopped · yielded · restarted). */
+  kind?: string; root?: string; why?: string;
+  /** A job that goes on with nobody waiting and cannot be stopped (a root made again — review S4-24 · S4-32). */
+  steady?: boolean;
 };
 
 /** What the server answers to a question: the piece now, or a job to wait for. */

@@ -3,6 +3,7 @@
 // and [다시 기다리기] follows again; done → the tree is read; failed → said. (The server faked: fetch replaced.)
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import './terms';
+import type { Job } from '../core/results/types';
 import { BaroTree, rebuildLeft, rebuildSay } from './tree';
 
 type Reply = { status?: number; body: unknown };
@@ -16,7 +17,7 @@ function fakeServer(script: (url: string, init?: RequestInit) => Reply) {
   return calls;
 }
 const TREE = { n_rolls: 1, equipments: [{ equip: 'EQ001', n_bars: 3, products: [{ product: 'CM03', n_bars: 3, rolls: [{ roll: 'R1@x', n_bars: 3, n_all: 3, worst: 'B', start: null }] }] }] };
-const job = (o: Record<string, unknown>) => ({ id: 'j1', status: 'running', stage: '지수 계산', n: 312, total: 874, etaS: 380, ...o });
+const job = (o: Record<string, unknown>) => ({ id: 'j1', status: 'running', stage: '지수 계산', n: 312, total: 874, etaS: 380, ...o }) as unknown as Job;
 const root = (t: BaroTree) => t.loadOf(t.rootRef('ds1'));
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });

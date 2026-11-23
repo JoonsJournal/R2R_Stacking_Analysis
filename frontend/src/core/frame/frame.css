@@ -245,3 +245,12 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-group { flex: none; }
 /* Korean breaks between words, never inside one (review S4-23) — cards · tooltips · the board's and panels' words */
 .core-start-card, .core-tip, .core-say, .core-board-say, .core-detail-say, .core-menu-line, .core-search-line, .core-dialog-body { word-break: keep-all; overflow-wrap: anywhere; }
+/* the server's jobs (S4-32) */
+.core-status-btn { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; border-radius: 3px; }
+.core-status-btn:hover { background: var(--fill-hover); }
+.core-jobs { list-style: none; margin: 0; padding: 0; min-width: 520px; display: flex; flex-direction: column; gap: 6px; }
+.core-jobs-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 4px; background: var(--surface-1); }
+.core-jobs-row > .core-grow { display: flex; flex-direction: column; min-width: 0; }
+.core-jobs-far { color: var(--text-2); }
+.core-jobs-sure { display: inline-flex; align-items: center; gap: 8px; }
+.core-jobs-none { color: var(--text-2); margin: 0; }

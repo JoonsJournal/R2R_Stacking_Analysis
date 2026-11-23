@@ -5,7 +5,8 @@
 // (windows.tsx).
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { closeTop, Dialog, Icon, QuickMenu, Ribbon, SearchBox, StartPanel, StatusLine, TipHost, type FindGroup } from '../frame';
+import { closeTop, Dialog, Icon, JobList, QuickMenu, Ribbon, SearchBox, StartPanel, StatusLine, TipHost, type FindGroup } from '../frame';
+import { useJobs } from './jobs';
 import { defineCommands, offOf, ribbonOf, type CmdCtx } from '../commands';
 import { copyText } from '../platform';
 import { resolve, type TargetRef } from '../targets';
@@ -42,6 +43,8 @@ export function FrameApp({ def }: { def: AppDef }) {
   const [dialog, setDialog] = useState<{ title: string; body: ReactNode } | null>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const folded = !!W.side.ribbon?.folded;
+  const jobs = useJobs(def); // (S4-32: the status line's count and list)
+  const [jobsOpen, setJobsOpen] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef; opener: HTMLElement | null } | null>(null);
   const { source } = E.state;
 
@@ -115,7 +118,13 @@ export function FrameApp({ def }: { def: AppDef }) {
       </>} />
       {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} />}
       {menu && <QuickMenu x={menu.x} y={menu.y} head={nameOf(menu.ref)} groups={menuGroups(cmds, ctx(), menu.ref, run)} close={closeMenu} />}
-      <StatusLine items={[t('core.status.ready'), t('core.status.jobs', { n: 0 }), t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
+      <StatusLine items={[t('core.status.ready'), { id: 'status.jobs', text: t('core.status.jobs', { n: jobs.length }), run: () => setJobsOpen(true) },
+        t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
+      {jobsOpen && def.jobs && (
+        <Dialog title={t('core.jobs.title')} close={() => setJobsOpen(false)} testid="jobs-dialog">
+          <JobList jobs={jobs} name={def.jobs.name} stop={(id) => { void def.jobs!.stop(id).catch(() => {}); }} />
+        </Dialog>
+      )}
       <TipHost />
     </div>
   );
