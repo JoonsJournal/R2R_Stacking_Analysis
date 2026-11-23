@@ -17,6 +17,7 @@ const BASE = process.argv[2];
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
     await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' });
     await p.waitForTimeout(1200);
+    if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); } // (a fresh board: the start panel — search_check reads it)
     return p;
   };
   const row = (p, level, n) => p.locator(`[role=treeitem][aria-level="${level}"]`).nth(n);
@@ -117,7 +118,7 @@ const BASE = process.argv[2];
     await c.click('.core-ribbon-tabs [data-tab="tab.view"]'); await c.waitForTimeout(150);
     await c.click('[data-cmd="cmd.present"]'); await c.waitForTimeout(200);
     const onShow = { explorer: await c.locator('.core-explorer').isVisible(), panel: await c.locator('.core-ribbon-panel').isVisible(), tabs: await c.locator('.core-ribbon-tabs').isVisible() };
-    await c.mouse.click(900, 500); await c.keyboard.press('Escape'); await c.keyboard.press('Escape'); await c.waitForTimeout(200);
+    await c.click('.core-status'); await c.keyboard.press('Escape'); await c.keyboard.press('Escape'); await c.waitForTimeout(200);
     const after = { explorer: await c.locator('.core-explorer').isVisible(), panel: await c.locator('.core-ribbon-panel').isVisible() };
     check('R-29 · E-25: 발표 보기 folds the explorer and the ribbon panel (the tab row stays); Esc brings them back',
       !onShow.explorer && !onShow.panel && onShow.tabs && after.explorer && after.panel, { onShow, after });
