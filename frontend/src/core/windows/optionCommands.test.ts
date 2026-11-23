@@ -41,7 +41,7 @@ describe('a kind\'s options as commands (step 9)', () => {
 
 describe('the window\'s tool row from the commands (step 11)', async () => {
   const { toolsOf } = await import('../commands/registry');
-  registerTerms({ 'test.oc.v': '값', 'test.oc.v1': '하나', 'test.oc.v2': '둘', 'test.oc.p': '층', 'test.oc.pa': '전체', 'test.oc.pas': '전' }, 'test');
+  registerTerms({ 'test.oc.v': '값', 'test.oc.v1': '하나', 'test.oc.v2': '둘', 'test.oc.p': '고름', 'test.oc.pa': '모두', 'test.oc.pas': '모' }, 'test');
   const K2 = defineKinds([{ id: 'tl', term: 'test.oc.k', icon: 'l22', takes: { unit: 'box', way: 'tiles', fit: 'down' }, Body: Units, min: { w: 100, h: 100 },
     options: [
       { key: 'p', term: 'test.oc.p', scope: 'group', type: 'pick', values: [{ id: 'a', term: 'test.oc.pa', short: 'test.oc.pas' }], initial: 'a', place: { tools: 20 } },
@@ -53,7 +53,7 @@ describe('the window\'s tool row from the commands (step 11)', async () => {
   it('in their order · a toolsOne pick is one word button showing the value and going to the next · the short word', () => {
     const row = toolsOf([...optionCommands(K2), later], c(), (x) => x.run(c()));
     expect(row.map((b) => b.id)).toEqual(['opt.tl.v', 'opt.tl.p.a', 'k.later']);
-    expect([row[0].label, row[0].words, row[1].label, row[1].on]).toEqual(['하나', true, '전', true]);
+    expect([row[0].label, row[0].words, row[1].label, row[1].on]).toEqual(['하나', true, '모', true]);
     row[0].run!(); expect(opt.v).toBe('y');
   });
   it('off with its reason — pressing it does nothing', () => {

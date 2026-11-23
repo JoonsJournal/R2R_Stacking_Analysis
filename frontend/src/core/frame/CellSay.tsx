@@ -3,7 +3,7 @@
 // [다시 계산] — the picture stays) · failed · stopped ([다시 계산]) · a long one not asked yet ([계산]). The window
 // writes none of these.
 import type { Cell } from '../results/types';
-import { t } from '../terms';
+import { nOfN, t } from '../terms';
 import { Icon } from './Icon';
 
 const left = (s: number) => t(s >= 90 ? 'core.jobs.leftMin' : 'core.jobs.leftSec', { n: s >= 90 ? Math.round(s / 60) : Math.max(1, Math.round(s)) });
@@ -20,7 +20,7 @@ export function CellSay({ cell, start, leave }: { cell: Cell | null; start: () =
   if (cell.state === 'waiting') {
     const j = cell.job;
     const far = j ? (j.status === 'queued' ? t('core.status.waiting', { n: j.ahead ?? 0 })
-      : [j.stage, j.total ? `${j.n ?? 0} / ${j.total}` : null, j.etaS != null ? left(j.etaS) : null].filter(Boolean).join(' · ')) : '';
+      : [j.stage, j.total ? nOfN(j.n ?? 0, j.total) : null, j.etaS != null ? left(j.etaS) : null].filter(Boolean).join(' · ')) : '';
     return (
       <div className="core-say t-body" data-cell="waiting">
         <span className="core-say-line1"><Icon name="s-wait" size={20} />{t('core.cell.waiting')}</span>
@@ -46,7 +46,7 @@ export function CellLine({ cell, label, start, leave }: { cell: Cell | null; lab
   if (!cell || cell.state === 'ready') return null;
   const j = cell.job;
   const far = cell.state === 'waiting' && j ? (j.status === 'queued' ? t('core.status.waiting', { n: j.ahead ?? 0 })
-    : [j.stage, j.total ? `${j.n ?? 0} / ${j.total}` : null, j.etaS != null ? left(j.etaS) : null].filter(Boolean).join(' · ')) : '';
+    : [j.stage, j.total ? nOfN(j.n ?? 0, j.total) : null, j.etaS != null ? left(j.etaS) : null].filter(Boolean).join(' · ')) : '';
   const words = cell.state === 'waiting' ? t('core.cell.waiting') : cell.state === 'changing' ? t('core.win.changing')
     : cell.state === 'stale' ? t('core.cell.stale') : cell.state === 'failed' ? (cell.why === 'restarted' ? t('core.cell.restarted') : t('core.cell.failed', { why: cell.why ?? '' }))
       : cell.state === 'cancelled' ? t('core.cell.cancelled') : t('core.cell.offer');

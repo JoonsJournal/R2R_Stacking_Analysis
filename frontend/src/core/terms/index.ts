@@ -13,6 +13,11 @@ export function registerTerms(add: Record<string, string>, owner: string): void 
 }
 
 /** The text of a key, slots filled. A missing key shows itself (seen at once in a screenshot), never silently empty. */
+/** A count in the reader's way (digit groups — review S4-47: one place for every n / N the frame says). */
+export function num(n: number): string { return n.toLocaleString('ko-KR'); }
+/** "n / N" — how far a job is. */
+export const nOfN = (n: number, total: number): string => `${num(n)} / ${num(total)}`;
+
 export function t(key: string, slots: Record<string, string | number> = {}): string {
   const v = words.get(key);
   if (v === undefined) return `⟨${key}⟩`;

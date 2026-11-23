@@ -6,7 +6,7 @@ import type { Job } from '../results/types';
 import { Icon } from './Icon';
 import { useOnTop } from './onTop';
 import { offProps, tip } from './tipProps';
-import { t } from '../terms';
+import { nOfN, t } from '../terms';
 
 export function Dialog({ title, close, children, testid }: { title: string; close: () => void; children: ReactNode; testid?: string }) {
   useOnTop(true, close);
@@ -53,7 +53,7 @@ export function JobList({ jobs, name, stop }: { jobs: Job[]; name: (j: Job) => s
   return (
     <ul className="core-jobs" data-testid="jobs">
       {jobs.map((j) => {
-        const far = [j.stage, j.total ? `${j.n ?? 0} / ${j.total}` : null, j.etaS != null ? t(j.etaS >= 90 ? 'core.jobs.leftMin' : 'core.jobs.leftSec', { n: j.etaS >= 90 ? Math.round(j.etaS / 60) : Math.max(1, Math.round(j.etaS)) }) : null,
+        const far = [j.stage, j.total ? nOfN(j.n ?? 0, j.total) : null, j.etaS != null ? t(j.etaS >= 90 ? 'core.jobs.leftMin' : 'core.jobs.leftSec', { n: j.etaS >= 90 ? Math.round(j.etaS / 60) : Math.max(1, Math.round(j.etaS)) }) : null,
           j.status === 'queued' ? t('core.status.waiting', { n: j.ahead ?? 0 }) : null].filter(Boolean).join(' · ');
         return (
           <li key={j.id} className="core-jobs-row" data-job={j.id} data-kind={j.kind ?? ''}>

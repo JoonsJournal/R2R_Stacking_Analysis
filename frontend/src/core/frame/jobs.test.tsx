@@ -16,7 +16,8 @@ describe('the jobs\' list (S4-32)', () => {
     const rows = html.split('<li').slice(1);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toContain('일 a');
-    expect(rows[0]).toContain('지수 계산 · 52 / 4788 · 남은 약 2분');
+    // (S4-47: digit groups — the core's one formatter)
+    expect(rows[0]).toContain('지수 계산 · 52 / 4,788 · 남은 약 2분');
     expect(rows[0]).toMatch(/aria-disabled="true"/);
     expect(rows[0]).toContain('멈출 수 없는 일 — 기다리지 않아도 서버에서 계속됩니다');
     expect(rows[1]).not.toMatch(/aria-disabled="true"/);

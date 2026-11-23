@@ -4,7 +4,7 @@
 // Ids: equipment `EQ001` · model `EQ001|CM03` · roll `EQ001|CM03|R00101000@20261109T1052` · bar its uid.
 import type { TreeView } from '../core/targets/tree';
 import { AskError, type Job } from '../core/results/types';
-import { t } from '../core/terms';
+import { nOfN, t } from '../core/terms';
 import { leaveUrl, realServer, type BaroServer } from './server';
 import type { Fence, Kind, TargetRef } from '../core/targets/types';
 
@@ -35,7 +35,7 @@ function left(s: number): string {
 }
 /** How far a rebuild is: "지수 계산 · 312 / 874" (under "이 판으로 다시 만드는 중"; the time left goes by the bar). */
 export function rebuildSay(j: RebuildJob): string {
-  return [j.stage, j.total ? `${(j.n ?? 0).toLocaleString('ko-KR')} / ${j.total.toLocaleString('ko-KR')}` : null].filter(Boolean).join(' · ');
+  return [j.stage, j.total ? nOfN(j.n ?? 0, j.total) : null].filter(Boolean).join(' · ');
 }
 /** "남은 약 6분" · "남은 40초" — none while it cannot be said yet. */
 export const rebuildLeft = (j: RebuildJob): string | undefined => (j.etaS != null ? left(j.etaS) : undefined);

@@ -81,6 +81,9 @@ function FrameReport({ bits, k, onFrame }: { bits: FrameBits; k: string; onFrame
  *  state line's chips as words — their buttons are the window's commands and its quick menu). */
 export type FrameNote = { id: string; text: string; short?: { name: string; text?: string } };
 export type FrameBits = { line: string | null; notes: FrameNote[] };
+/** A hover text: the browser's `title` in the old frame, the frame's tooltip in a 2판 window (step 11 · review S4-48 —
+ *  the frame draws no browser title, U-81). */
+const hoverText = (hosted: boolean, text: string | undefined) => (text ? (hosted ? { 'data-tip': text } : { title: text }) : {});
 
 export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock', onlyCam, chrome = 'own', onFrame }: {
   /** 'own' = as it is (the old frame); 'frame' = the inner control rows are hidden and their tools go to onFrame. */
@@ -907,7 +910,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
             </div>
           );
         })()}
-        <div className="fprun-resize" data-testid="fprun-resize" title="끌어서 차트 높이"
+        <div className="fprun-resize" data-testid="fprun-resize" {...hoverText(L.hosted, '끌어서 차트 높이')}
           onPointerDown={(e) => {
             const y0 = e.clientY, h0 = height;
             const mv = (ev: PointerEvent) => setHeight(Math.max(60, Math.min(400, Math.round(h0 + ev.clientY - y0))), false);
@@ -1031,6 +1034,7 @@ const OUT_NAME: Record<string, string> = { start: '시작값', slope: '기울기
 function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { d: FpRun; rt: RollTrend; W: number; xs: (c: number) => number; show: Record<string, boolean>;
   sel: string | null; onBar?: (uid: string) => void; onOpen: (bar: number) => void; only?: Set<string> | null }) {
   const { pc, on } = usePaint();
+  const hosted = useWinLink().hosted; // (step 11: the cells' words in the frame's tooltip)
   const at = useMemo(() => {
     const m = new Map<string, { cell: RtCell; rho: number | null; main: string; out?: RtOutlier }>();
     rt.rolls.forEach((ro) => {
@@ -1053,8 +1057,8 @@ function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { 
         const tip = `${b.label} · ${c.kind === 'grow' ? `자람 — ${Lko(`rtmode_${c.mode}`)} ${c.E >= 0 ? '+' : ''}${fmt(c.E, 2)} µm${marginWords(c.pct, c.level)}` : c.kind === 'bar' ? `이상 bar — ${c.what.map((k) => OUT_NAME[k] ?? k).join(' · ')}` : '경향 없음'}`
           + `${a.rho != null ? ` · 되돌아감 ${Math.round(a.rho * 100)} % (${Lko(`rtmode_${a.main}`)})` : ''}`;
         return (
-          <g key={b.uid} style={{ cursor: 'pointer' }} onClick={() => onBar?.(b.uid)} onDoubleClick={() => onOpen(bi)} data-testid="fprun-rt-bar" data-uid={b.uid} data-kind={c.kind} data-level={c.kind === 'grow' ? c.level ?? 'um' : ''}>
-            <title>{tip}</title>
+          <g key={b.uid} {...(hosted ? { 'data-tip': tip } : {})} style={{ cursor: 'pointer' }} onClick={() => onBar?.(b.uid)} onDoubleClick={() => onOpen(bi)} data-testid="fprun-rt-bar" data-uid={b.uid} data-kind={c.kind} data-level={c.kind === 'grow' ? c.level ?? 'um' : ''}>
+            {!hosted && <title>{tip}</title>}
             <rect x={x0} y={0} width={Math.max(1, x1 - x0)} height={H} fill="transparent" />  {/* (the whole slot answers the mouse, not only the marks) */}
             {show.band && <rect x={x0 + 0.5} y={top.band} width={w} height={RH.band} fill={c.kind === 'grow' ? levelColor(c.level) : c.kind === 'bar' ? pc('status-crit', WARNING_RED) : pc('chart-fill-neutral', '#ECEEF1')}
               opacity={c.kind === 'grow' ? 0.75 : 1} stroke={b.uid === sel ? pc('chart-select', '#1F5FBF') : undefined} strokeWidth={b.uid === sel ? 2 : 0} data-testid="fprun-rt-cell" />}
@@ -1068,6 +1072,7 @@ function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { 
 }
 
 function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => number }) {
+  const hosted = useWinLink().hosted; // (step 11 · S4-48)
   const { pc } = usePaint();
   const ref = useRef<HTMLCanvasElement>(null);
   const g = useMemo(() => d.layer_of.grade ?? [], [d]);
@@ -1087,7 +1092,7 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     });
   }, [d, W, xs, g, pc]);
   return <canvas ref={ref} className="fprun-band" data-testid="fprun-grade-band" data-n={g.filter((v) => v != null).length}
-    title="층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)" />;
+    {...hoverText(hosted, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)')} />;
 }
 
 function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false }: {
@@ -1463,9 +1468,9 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       data-drawn={fitted?.vis.n ?? 0} data-drawn-kind={drawKind} data-px-layer={pxLayer.toFixed(2)}
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
-      <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} title={tip}
+      <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} {...hoverText(L.hosted, tip)}
         style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowName(s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}{lane && <span className="lane-tag"> · {lane === 'odd' ? '홀' : '짝'}</span>}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
-          {manual && <button type="button" className="fprun-lock btn-icon" data-testid="fprun-lock" title={`${Ltip('value_manual')} — 누르면 이 줄만 자동 값 맞춤으로`} aria-label="이 줄을 자동 값 맞춤으로" onClick={() => setManual(null)}> 🔒</button>}
+          {manual && <button type="button" className="fprun-lock btn-icon" data-testid="fprun-lock" {...hoverText(L.hosted, `${Ltip('value_manual')} — 누르면 이 줄만 자동 값 맞춤으로`)} aria-label="이 줄을 자동 값 맞춤으로" onClick={() => setManual(null)}> 🔒</button>}
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
       <canvas ref={ref} style={{ touchAction: 'none' }} /* (the pointer's look: useChartNav on the row) */
         onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); down.current = [e.clientX - r.left, e.clientY - r.top]; }}
@@ -1478,7 +1483,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
           }
           const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
           const hit = y <= 14 ? camMarks.find((m) => m.ev && x >= m.a && x <= m.e) ?? camMarks.find((m) => !m.ev && y <= 6 && x >= m.a && x <= m.e) : undefined;
-          setMarkTip(hit ? { x, text: hit.text } : null);
+          if (!Lr.current.hosted) setMarkTip(hit ? { x, text: hit.text } : null);
+          else if (hit) Lr.current.tip([hit.text], e.clientX, e.clientY); // (step 11 · S4-48: an event ▽ · a segment — the frame's tooltip, over the value's)
         }}
         onMouseLeave={() => { nav.onHover(null); setMarkTip(null); Lr.current.tip(null, 0, 0); }} />
       <canvas ref={ov} className="fprun-marks" data-testid="fprun-marks" style={{ position: 'absolute', left: AXIS_L, top: 0, pointerEvents: 'none' }} />

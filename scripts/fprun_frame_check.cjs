@@ -1,0 +1,68 @@
+// Stage 4 차례 4 걸음 11 (ARCH_05 6.9 ⑦ · review S4-16 §3 · S4-38 · S4-48): the FP 연속 차트 window with the tool row in
+// the frame — in four scenes (dark 1920 × 1080 · four windows · dark 1366 × 768 · two · light 1920 · four · one window):
+// the share of each window's body height that is the drawing (a canvas or the strips' svg over that line — ≥ 70 %) · the
+// band between the tool row and the drawing (no empty band) · no inner tool row (the chart's own rows hidden) · no
+// browser title left in the window (S4-48 — the frame's tooltip only) · the frame's tool row has the eight · no page error.
+// Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_frame_check.cjs <base url> [photo dir]
+const { chromium } = require('playwright');
+
+const [BASE, OUT] = process.argv.slice(2);
+const SCENES = [
+  { name: 'd1920_four', w: 1920, h: 1080, n: 4, theme: 'dark' },
+  { name: 'd1366_two', w: 1366, h: 768, n: 2, theme: 'dark' },
+  { name: 'l1920_four', w: 1920, h: 1080, n: 4, theme: 'light' },
+  { name: 'd1920_one', w: 1920, h: 1080, n: 1, theme: 'dark' },
+];
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const res = [];
+  const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
+  const errors = [];
+  try {
+    for (const sc of SCENES) {
+      const p = await (await b.newContext({ viewport: { width: sc.w, height: sc.h } })).newPage();
+      p.on('pageerror', (x) => errors.push(`${sc.name}: ${String(x).slice(0, 160)}`));
+      await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' });
+      await p.waitForTimeout(1200);
+      if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+      const theme = await p.evaluate(() => document.documentElement.dataset.theme);
+      if (theme !== sc.theme) { await p.click('.core-merged-right [data-cmd="theme"]'); await p.waitForTimeout(300); }
+      const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+      await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
+      await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
+      if (sc.n === 2) { await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]'); }
+      if (sc.n === 4) { await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]'); }
+      for (let i = 0; i < sc.n; i++) { await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(200); }
+      const bodies = p.locator('[data-testid=fprun-body]');
+      for (let i = 0; i < sc.n; i++) await bodies.nth(i).locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });
+      await p.waitForTimeout(2500);
+      await p.mouse.move(sc.w / 2, 8); await p.waitForTimeout(300);
+      if (OUT) await p.screenshot({ path: `${OUT}/S4_11_${sc.name}.png` });
+      const m = await p.evaluate(() => [...document.querySelectorAll('.core-win')].filter((w) => w.querySelector('[data-testid=fprun-body]')).map((w) => {
+        const body = w.querySelector('.core-win-body').getBoundingClientRect();
+        const tools = w.querySelector('.core-win-tools');
+        const draws = [...w.querySelectorAll('[data-testid=fprun] canvas, [data-testid=fprun] svg')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 40 && r.height > 4);
+        let drawn = 0;
+        for (let y = Math.ceil(body.top); y < body.bottom; y++) if (draws.some((r) => r.top <= y && r.bottom > y)) drawn++;
+        const first = draws.length ? Math.min(...draws.map((r) => r.top)) : null;
+        return {
+          body: Math.round(body.height), drawn, share: body.height ? Math.round((drawn / body.height) * 1000) / 10 : 0,
+          band: first != null ? Math.round(first - body.top) : null,
+          tools: tools ? [...tools.querySelectorAll('[data-cmd]')].map((x) => x.dataset.cmd) : [],
+          inner: w.querySelectorAll('[data-testid=fprun-tools], [data-testid=fprun-show], .chart-sel, [data-testid=fprun-info], [data-testid=fprun-bundle-all]').length,
+          titles: w.querySelectorAll('[data-testid=fprun] [title]').length + w.querySelectorAll('[data-testid=fprun] svg title').length,
+        };
+      }));
+      const minShare = Math.min(...m.map((x) => x.share));
+      check(`${sc.name}: the drawing is ${m.map((x) => `${x.share} %`).join(' · ')} of each body (≥ 70 %)`, m.length === sc.n && minShare >= 70, m.map(({ tools, ...x }) => x));
+      check(`${sc.name}: no empty band over the drawing (${m.map((x) => x.band).join(' · ')} px)`, m.every((x) => x.band != null && x.band <= 24), m.map((x) => x.band));
+      check(`${sc.name}: no inner tool row · no browser title in the window (S4-48)`, m.every((x) => x.inner === 0 && x.titles === 0), m.map((x) => ({ inner: x.inner, titles: x.titles })));
+      check(`${sc.name}: the frame's tool row has the eight (${m[0]?.tools.length} buttons)`, m.every((x) => ['opt.fprun.value', 'opt.fprun.parity.all', 'opt.fprun.tool.select', 'fprun.full', 'fprun.valueFit', 'fprun.options'].every((c) => x.tools.includes(c))), m[0]?.tools);
+      await p.context().close();
+    }
+    check('no page error', errors.length === 0, errors);
+  } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
+  await b.close();
+  for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — ${JSON.stringify(r.got).slice(0, 500)}`}`);
+  process.exit(res.every((r) => r.ok) ? 0 : 1);
+})();
