@@ -53,7 +53,14 @@ const BASE = process.argv[2];
     await row(a, 4, 0).click(); await row(a, 4, 1).click({ modifiers: ['Meta'] }); await a.waitForTimeout(200);
     await tab(a, 'tab.roll'); await a.waitForTimeout(150);
     const trend = a.locator('[data-cmd="baro.roll.trend"]');
-    check('ARCH_07 6.2: an analysis not moved yet is on, with the side mark "옛 틀"', (await trend.getAttribute('aria-disabled')) === null && (await trend.locator('[data-badge]').textContent()) === '옛 틀');
+    check('ARCH_07 6.2 · S4-21: an analysis not moved yet is on; its mark is a small icon (no words) and the tooltip\'s line says it',
+      (await trend.getAttribute('aria-disabled')) === null && (await trend.locator('[data-badge] svg').count()) === 1 && (await trend.locator('[data-badge]').textContent()) === ''
+      && (await trend.getAttribute('data-tip-note')) === '옛 틀에서 엽니다');
+    // S4-22: the moved one (the model window's FP 연속 차트) on the 롤 분석 tab too — first in 층 흐름, no mark; the tab's groups in the 1판 order
+    const groups = await a.locator('.core-ribbon-panel .core-group').evaluateAll((gs) => gs.map((g) => [g.querySelector('.core-group-name')?.textContent, [...g.querySelectorAll('[data-cmd]')].map((x) => [x.getAttribute('data-cmd'), !!x.querySelector('[data-badge]')])]));
+    const flow = groups.find((g) => g[0] === '층 흐름');
+    check('S4-22: 롤 분석 — 개요 then 층 흐름; FP 연속 차트 first in 층 흐름 without a mark, the old ones after with it',
+      groups[0][0] === '개요' && groups[1][0] === '층 흐름' && flow && flow[1][0][0] === 'open.fprun' && flow[1][0][1] === false && flow[1].slice(1).every((x) => x[1]), groups.map((g) => g[0]).concat(flow ? JSON.stringify(flow[1]) : []));
     await Promise.all([a.waitForURL(/\/roll\//, { timeout: 15000 }), trend.click()]);
     await a.waitForTimeout(800);
     const u = new URL(a.url());

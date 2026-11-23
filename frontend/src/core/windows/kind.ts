@@ -1,6 +1,7 @@
 // The window kinds (docs/v070/arch/ARCH_05 6.1): what a kind declares, and the one fixed list an app registers — not
 // loaded on demand, so a build carries every kind and a test can walk them all. Step 2 ① of stage 4 uses the fields
 // the frame reads now; the others are typed places the first model window fills (ARCH_05 6.9 steps).
+import type { RibbonPlace } from '../commands/types';
 import type { ReactNode } from 'react';
 import type { Resolved, Takes } from '../targets/types';
 import { hasTerm } from '../terms';
@@ -25,6 +26,9 @@ export type WindowKind = {
   min: { w: number; h: number };
   /** Term keys: a kind not in this build stays in its place, off with its reason (U-46); its one-line meaning. */
   off?: string; one?: string;
+  /** More places on the ribbon for its open command, beside the frame's windows group (the analysis tab where the
+   *  hand looks for it — review S4-22). */
+  ribbon?: RibbonPlace[];
   /** Later steps (ARCH_05 6.1): asks · Marks · hit · commands · map · detail · tip · exports · help · keep. */
 };
 

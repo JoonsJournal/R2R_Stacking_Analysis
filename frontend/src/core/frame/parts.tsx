@@ -71,10 +71,10 @@ export function Ribbon({ tabs, folded = false, head }: { tabs: Tab[]; folded?: b
 function RibbonButton({ b }: { b: Button }) {
   return (
     <button type="button" className={`core-rbtn${b.big ? ' big' : ' small'}${b.on ? ' on' : ''}${b.off || b.offText ? ' off' : ''}`} {...offProps(!!(b.off || b.offText), b.run)}
-      {...tip({ name: t(b.term), key: b.key, off: b.offText ?? (b.off ? t(b.off) : undefined), one: b.one ? t(b.one) : undefined })} aria-label={t(b.term)} aria-pressed={b.on} data-cmd={b.id}>
+      {...tip({ name: t(b.term), key: b.key, off: b.offText ?? (b.off ? t(b.off) : undefined), one: b.one ? t(b.one) : undefined, note: b.badge })} aria-label={t(b.term)} aria-pressed={b.on} data-cmd={b.id}>
       <Icon name={b.icon} size={b.big ? 24 : 16} />
       <span className={b.off || b.offText ? 't-body t-off' : 't-body'}>{t(b.term)}</span>
-      {b.badge && <span className="t-tick core-badge" data-badge>{b.badge}</span>}
+      {b.badge && <span className="core-badge" data-badge={b.badge} aria-hidden="true"><Icon name="newwin" size={12} /></span>}
     </button>
   );
 }

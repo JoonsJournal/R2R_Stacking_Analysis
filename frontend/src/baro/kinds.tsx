@@ -16,6 +16,8 @@ export const KINDS = defineKinds([
     id: 'fprun',
     term: 'baro.kind.fprun',
     icon: 'a-fprun',
+    // also on the 롤 분석 tab, first in 층 흐름 — where the 1판's button was (review S4-22)
+    ribbon: [{ tab: 'tab.roll', group: 'baro.g.flow', big: true }],
     unit: 'baro-unit-roll',
     takes: { unit: 'roll', way: 'concat', fit: 'up', max: 20, over: 'refuse' },
     options: [],

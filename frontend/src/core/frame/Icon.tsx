@@ -2,7 +2,7 @@
 // itself for the screenshot check.
 import { glyphs } from './icons';
 
-export function Icon({ name, size = 20, title }: { name: string; size?: 16 | 20 | 24 | 32; title?: string }) {
+export function Icon({ name, size = 20, title }: { name: string; size?: 12 | 16 | 20 | 24 | 32; title?: string }) {
   const g = glyphs.get(name);
   if (!g) return <span className="core-icon core-icon-missing" data-icon={name} style={{ width: size, height: size }} />;
   return (

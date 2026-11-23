@@ -78,7 +78,8 @@ export const ROWS: Row[] = [
 /** The tabs between 홈 and 보기 (R-1 · R-2 · R-3). */
 export const TABS = [
   { id: 'tab.eq', term: 'baro.tab.eq', unit: 'baro-unit-equipment' },
-  { id: 'tab.roll', term: 'baro.tab.roll', unit: 'baro-unit-roll' },
+  // (the 1판's group order — the model window's FP 연속 차트 opens the 층 흐름 group, S4-22)
+  { id: 'tab.roll', term: 'baro.tab.roll', unit: 'baro-unit-roll', groups: ['baro.g.overview', 'baro.g.flow', 'baro.g.dist', 'baro.g.quality', 'baro.g.rview', 'baro.g.play', 'baro.g.next'] },
   { id: 'tab.bar', term: 'baro.tab.bar', unit: 'baro-unit-bar' },
   { id: 'tab.cause', term: 'baro.tab.cause', unit: 'baro-unit-cause' },
   { id: 'tab.mon', term: 'baro.tab.mon', soon: 'baro.tab.monSoon' },

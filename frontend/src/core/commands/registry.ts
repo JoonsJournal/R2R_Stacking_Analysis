@@ -64,7 +64,7 @@ export function offOf(x: Command, c: CmdCtx): string | undefined {
 
 /** The ribbon from the list: the tabs in the frame's order, each tab's groups in the order first registered. The
  *  buttons run by id — the command is looked up when pressed (`run`). */
-export function ribbonOf(cmds: Commands, tabs: { id: string; term: string; unit?: string; soon?: string }[], c: CmdCtx, run: (id: string) => void): Tab[] {
+export function ribbonOf(cmds: Commands, tabs: { id: string; term: string; unit?: string; soon?: string; groups?: string[] }[], c: CmdCtx, run: (id: string) => void): Tab[] {
   return tabs.map((tab) => {
     const groups: { term: string; buttons: Button[] }[] = [];
     for (const x of cmds.all) {
@@ -76,6 +76,8 @@ export function ribbonOf(cmds: Commands, tabs: { id: string; term: string; unit?
           offText: offOf(x, c), key: x.place?.key ? keyLabel(x.place.key) : undefined, badge: x.badge ? t(x.badge) : undefined, run: () => run(x.id) });
       }
     }
+    // a tab may fix its groups' order (else the order first registered — the frame's commands come first)
+    if (tab.groups) { const at = (g: string) => { const i = tab.groups!.indexOf(g); return i < 0 ? tab.groups!.length : i; }; groups.sort((a, b) => at(a.term) - at(b.term)); }
     return { id: tab.id, term: tab.term, groups, ...(tab.unit ? { unit: tab.unit } : {}), ...(tab.soon ? { soon: t(tab.soon) } : {}) };
   });
 }

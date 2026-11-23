@@ -27,7 +27,7 @@ registerTerms({
   'baro.empty': '받아 둔 자료가 없습니다',
   'baro.empty.db': 'DB 연결',
   'baro.empty.file': '파일 열기',
-  'baro.badge.old': '옛 틀',
+  'baro.badge.old': '옛 틀에서 엽니다',
   'baro.say.narrowed': '옛 틀에는 롤 {to}개만 넘깁니다 — 고른 {from}개 가운데 첫 설비 · 제품 모델의 것',
   'baro.off.byWindow': '쓰는 창이 내보낼 것을 줄 때 — 다음 판에서',
   'baro.off.lastLayout': '지난 배치를 여는 것은 다음 판에서',

@@ -15,7 +15,7 @@ function read(el: Element): TipText | null {
   const name = el.getAttribute('data-tip');
   if (!name) return null;
   if (el.getAttribute('data-tip-cut') === '1' && el.scrollWidth <= el.clientWidth) return null; // not cut: nothing to add
-  return { name, key: el.getAttribute('data-tip-key') ?? undefined, off: el.getAttribute('data-tip-off') ?? undefined, one: el.getAttribute('data-tip-one') ?? undefined };
+  return { name, key: el.getAttribute('data-tip-key') ?? undefined, off: el.getAttribute('data-tip-off') ?? undefined, one: el.getAttribute('data-tip-one') ?? undefined, note: el.getAttribute('data-tip-note') ?? undefined };
 }
 
 /** Mount once inside the frame's root. */
@@ -86,6 +86,7 @@ export function TipHost() {
       <div className="t-strong">{t.name}{t.key && <span className="t-label core-tip-key"> ({t.key})</span>}</div>
       {t.off && <div className="t-body core-tip-off"><Icon name="s-warn" size={16} />{t.off}</div>}
       {t.one && <div className="t-label">{t.one}</div>}
+      {t.note && <div className="t-label core-tip-note"><Icon name="newwin" size={12} />{t.note}</div>}
     </div>
   );
 }

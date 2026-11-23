@@ -56,7 +56,7 @@ export function frameCommands(d: Deps): Command[] {
     ...def.kinds.list.map((k): Command => ({ id: `open.${k.id}`, term: k.term, one: k.one, icon: k.icon, scope: 'kind',
       label: () => t('core.menu.openIn', { name: t(k.term) }), hint: k.id === first.id ? 'core.key.enter' : undefined,
       when: (c) => k.off ?? d.offFor(subject(c), k.takes), run: (c) => openOn(k.id, c),
-      place: { ribbon: { tab: H.tab, group: H.windows, big: true }, menu: 'open', search: true } })),
+      place: { ribbon: [{ tab: H.tab, group: H.windows, big: true }, ...(k.ribbon ?? [])], menu: 'open', search: true } })),
     // Enter in the tree · the explorer's run button (UI_07 E-48 · E-75 · Q10): the first kind on the set — off with
     // the resolve's reason, or "choose first"
     { id: 'open.default', term: first.term, scope: 'app', label: () => t('core.menu.openIn', { name: t(first.term) }),
