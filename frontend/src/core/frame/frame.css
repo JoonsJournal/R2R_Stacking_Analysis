@@ -144,8 +144,8 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-row-busy > .t-label { color: var(--text-2); }
 .core-row-busy-foot { display: flex; align-items: center; gap: 8px; min-height: 20px; }
 .core-row-busy-note { color: var(--text-2); white-space: nowrap; }
-.core-row-bar { flex: 1 1 auto; max-width: 120px; min-width: 40px; height: 4px; border-radius: 2px; background: var(--stroke-1); overflow: hidden; }
-.core-row-bar > span { display: block; height: 100%; background: var(--accent); }
+.core-row-meter { flex: 1 1 auto; max-width: 120px; min-width: 40px; height: 4px; border-radius: 2px; background: var(--stroke-1); overflow: hidden; }
+.core-row-meter > span { display: block; height: 100%; background: var(--accent); }
 
 /* the explorer around the tree (stage 4 step 2 ②-b — UI_07) */
 .core-explorer { position: relative; }

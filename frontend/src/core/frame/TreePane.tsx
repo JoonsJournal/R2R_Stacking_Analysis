@@ -58,7 +58,7 @@ function flatten(src: TreeSource, open: Set<string>): Line[] {
     const l = src.load(ref);
     if (l.state === 'loading') out.push({ k: 'loading', key: `${key}#loading`, depth: depth + 1 });
     else if (l.state === 'failed') out.push({ k: 'failed', key: `${key}#failed`, depth: depth + 1, of: ref, why: l.why });
-    else if (l.state === 'busy') { // BUSY_ROWS high — the words · how far · the bar and its note · the action (narrow at 1366)
+    else if (l.state === 'busy') { // BUSY_ROWS high — the words · how far · the meter and its note · the action (narrow at 1366)
       out.push({ k: 'busy', key: `${key}#busy`, depth: depth + 1, say: l.say, detail: l.detail, share: l.share, note: l.note, action: l.action });
       for (let i = 1; i < BUSY_ROWS; i++) out.push({ k: 'gap', key: `${key}#busy${i}`, depth: depth + 1 });
     }
@@ -215,7 +215,7 @@ export function TreePane(p: TreePaneProps) {
               <span className="core-ellipsis t-body" {...tip({ name: l.say, onlyCut: true })}>{l.say}</span>
               <span className="core-ellipsis t-label" {...tip({ name: l.detail ?? '', onlyCut: true })}>{l.detail ?? ''}</span>
               <span className="core-row-busy-foot">
-                {l.share != null && <span className="core-row-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(l.share * 100)}><span style={{ width: `${Math.round(l.share * 100)}%` }} /></span>}
+                {l.share != null && <span className="core-row-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(l.share * 100)}><span style={{ width: `${Math.round(l.share * 100)}%` }} /></span>}
                 {l.note && <span className="t-label core-row-busy-note">{l.note}</span>}
               </span>
               {l.action && <span><button type="button" className="core-link t-body" onClick={l.action.run}>{l.action.text}</button></span>}
