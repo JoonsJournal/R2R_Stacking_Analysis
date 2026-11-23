@@ -3,7 +3,7 @@
 // Everything else — the window id, storage, the bus, boards, the explorer's handling, the frame's words — is core's.
 import type { Command } from '../commands/types';
 import type { TreeSource } from '../frame/TreePane';
-import type { Job } from '../results/types';
+import type { Job, Server } from '../results/types';
 import type { Build } from '../sync/types';
 import type { TreeView } from '../targets/tree';
 import type { TargetRef } from '../targets/types';
@@ -28,6 +28,8 @@ export type AppDef = {
   kinds: Kinds;
   tree: AppTree;
   roots(): Promise<Root[]>;
+  /** The results adapter (ARCH_04 6.5): the frame's one result store asks through it (step 7). */
+  server?: Server;
   /** The server's jobs (the status line's count and its list — S4-32): read on a period · stopped for everyone · named. */
   jobs?: { list(): Promise<Job[]>; stop(id: string): Promise<void>; name(j: Job): string };
   /** The explorer's rows for the root in use (the other roots below — `go` switches). */

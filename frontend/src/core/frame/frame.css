@@ -254,3 +254,6 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-jobs-far { color: var(--text-2); }
 .core-jobs-sure { display: inline-flex; align-items: center; gap: 8px; }
 .core-jobs-none { color: var(--text-2); margin: 0; }
+/* a window's result cell (step 7) */
+.core-cell-band { position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; gap: 8px; align-items: center; padding: 4px 10px; background: var(--surface-3); }
+.core-cell-far { color: var(--text-2); }

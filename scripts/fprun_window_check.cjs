@@ -21,6 +21,8 @@ const [BASE, SHOTS] = process.argv.slice(2);
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
     // S4-39: every request the window makes that fails (4xx · 5xx) is a failure of this check — but the one made to fail
     const failed = [];
+    const asked = []; // (step 7: the big question's requests — the whole run, not a zoom's part)
+    p.on('request', (r) => { const u = r.url(); if (/\/fp-run\?/.test(u) && !/[?&]x0=/.test(u)) asked.push(u); });
     let allowSettings = true;
     p.on('response', (r) => { const u = r.url(); if (u.includes('/api/') && r.status() >= 400 && !(allowSettings && u.includes('/api/settings'))) failed.push(`${r.status()} ${u.replace(/^https?:\/\/[^/]+/, '')}`); });
     await ctx.route('**/api/settings', (r) => r.fulfill({ status: 500, body: 'down' })); // (S4-34: the settings fail first)
@@ -73,9 +75,12 @@ const [BASE, SHOTS] = process.argv.slice(2);
       await p.setViewportSize({ width: 1920, height: 1065 }); await p.waitForTimeout(500);
     }
     // a second window of the kind (the same picked rolls)
+    await p.waitForTimeout(800);
+    const n0 = asked.length;
     await p.click('.core-rbtn[data-cmd="open.fprun"]');
     await p.locator('[data-testid=fprun-body]').nth(1).waitFor({ timeout: 15000 });
     await p.waitForTimeout(1500);
+    const n1 = asked.length;
     const lay = async (id) => { await p.click(`[data-cmd="${id}"]`); await p.waitForTimeout(1500); return widths(); };
     const w2 = await lay('layout.two');
     if (SHOTS) { await p.mouse.move(960, 10); await p.screenshot({ path: `${SHOTS}/S4_35_d1920_lr.png` }); }
@@ -88,12 +93,22 @@ const [BASE, SHOTS] = process.argv.slice(2);
       fills(w2) && fills(w4) && fills(wx) && wx[0].canvas > w2b[0].canvas, { w2, w4, w2b, wx });
     const w = (i) => p.locator('[data-testid=fprun-body]').nth(i);
     const on = async (i, id) => (await w(i).locator(`[data-testid="fprun-${id}"]`).first().getAttribute('aria-pressed')) === 'true';
-    await w(0).locator('[data-testid="fprun-value-raw"]').first().click(); await p.waitForTimeout(500);
+    // (both windows the same now: a group option changes both questions alike — asked once for the two)
+    const np0 = asked.length;
+    await w(0).locator('[data-testid="fprun-parity-even"]').first().click(); await p.waitForTimeout(1500);
+    const np1 = asked.length;
+    check(`step 7: both windows' new question (짝수층 — the group's) asked once for the two: +${np1 - np0}`, np1 - np0 === 1, { np0, np1 });
+    await w(0).locator('[data-testid="fprun-parity-all"]').first().click(); await p.waitForTimeout(1500);
+    const sameQ = asked.length;
+    await w(0).locator('[data-testid="fprun-value-raw"]').first().click(); await p.waitForTimeout(1500);
+    check(`step 7: one question asked once — the second window (the same rolls · options · width): +${n1 - n0} request · another value kind in window 1: +${asked.length - sameQ}`,
+      n1 - n0 <= 1 && asked.length - sameQ === 1, { n0, n1, sameQ, after: asked.length, asked: asked.map((u) => u.replace(/^.*fp-run/, '').replace(/product.*?&value/, 'value')) });
     const v = [await on(0, 'value-raw'), await on(1, 'value-raw'), await on(1, 'value-actual')];
     check('the value kind is the window\'s: window 1 → 측정값, window 2 stays 보정값', v[0] && !v[1] && v[2], v);
     await w(0).locator('[data-testid="fprun-parity-odd"]').first().click(); await p.waitForTimeout(500);
     const par = [await on(0, 'parity-odd'), await on(1, 'parity-odd')];
     check('the parity is the sync group\'s: both windows → 홀', par[0] && par[1], par);
+
     const after = await p.evaluate(() => sessionStorage.getItem('r2r.parity') ?? localStorage.getItem('r2r.parity'));
     check('the old frame\'s store is not written by the window (its parity as it was)', after === oldParity, { oldParity, after });
     // S4-36 · step 5: the zoom while the wheel turns is a live value — the group's other window follows at once, the bus

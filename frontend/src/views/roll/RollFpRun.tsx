@@ -29,6 +29,7 @@ import { AXIS_L, AXIS_R, makeAxis } from '../../lib/barAxis';
 import { useRollAxis } from '../../lib/useRollAxis';
 import { useWinOpt, useWinOptOr } from '../../lib/winOpt';
 import { useWinView } from '../../lib/winView';
+import { useWinData } from '../../lib/winData';
 import { fitOpts } from '../../lib/valueFit';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import type { SelSpan } from '../../lib/link';
@@ -161,8 +162,12 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const W = axis?.plotW ?? 900;
   // the whole run first (thinned to the width), a zoomed window again at full detail
   const partQ = partKind === 'flow' && value === 'rel' ? 'all' : partKind; // (the Datum-relative value has no start values: no flow)
-  const [full, fullErr, , fullRetry] = useAsync(() => (rolls.length ? api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, limits: lim, rows: rowsKind, part: partQ }) : Promise.resolve(null)),
-    [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, lim, rowsKind, partQ]);
+  const hostData = useWinData(); // (step 7: a 2판 window gives the big answer — its store asked it)
+  const [fullOwn, fullErrOwn, , fullRetryOwn] = useAsync(() => (rolls.length && !hostData ? api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, limits: lim, rows: rowsKind, part: partQ }) : Promise.resolve(null)),
+    [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, lim, rowsKind, partQ, !!hostData]);
+  const full = hostData ? (hostData.full.data as FpRun | null) : fullOwn;
+  const fullErr = hostData ? hostData.full.err : fullErrOwn;
+  const fullRetry = hostData ? hostData.full.retry : fullRetryOwn;
   const rtOn = !!(rtShow.band || rtShow.reset || rtShow.out);
   const { d: rt, cond: rtc, outliers: rtOut, diag, diagErr, diagRetry } = useDiagnosis(eq, product, rolls, !V.hosted); // (RC6 4-3: under the shared analysis condition · 4-5 the diagnosis line)
   // the common axis' bars ↔ this run's columns (a bar left out here — NG hidden — has no columns)
@@ -535,6 +540,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   };
   const ends = (v: Sel): [number | null, number | null] => [v.la ?? endLayer(v.a, 1), v.lb ?? endLayer(v.b - 1, -1)];
   if (!rolls.length) return <div className="empty small">③ 매트릭스에서 롤을 고르세요 (행 머리글 클릭)</div>;
+  if (!d && hostData) return null; // (the frame says the waiting — CellSay)
   if (!d) return <LoadState err={fullErr} onRetry={fullRetry} label="롤 FP 연속 차트를 불러오는 중…" compact />; // (an error said, with [다시 시도] — it spun "계산 중" forever in a separate window, prerelease RB4)
   if (!d.bars.length) return ( // (RC7 묶음 7 S-G3: rolls with no bar here — a renamed or hand-typed roll — said, not an empty chart)
     <div className="empty small" data-testid="fprun-empty">{d.hidden_ng > 0

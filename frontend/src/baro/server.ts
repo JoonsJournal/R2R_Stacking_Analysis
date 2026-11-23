@@ -32,7 +32,16 @@ const withDs = (u: string, root: string) => `${u}${u.includes('?') ? '&' : '?'}d
 /** The analyses the 2판 asks now (more come with their windows). */
 export const ANALYSES: Record<string, Analysis> = {
   // the FP run chart (step 4's first model window — its options: value · ma …)
-  fprun: { url: (q) => { const r = rollsOf(q)!; const o = q.opt ?? {}; return `/equipments/${enc(r.eq)}/fp-run?product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${o.value ? `&value=${enc(String(o.value))}` : ''}${o.ma ? `&ma=${enc(String(o.ma))}` : ''}`; } },
+  // (step 7: every option of the computation — the old endpoint's own names; the piece `pts:<n>` = the points a row draws)
+  fprun: {
+    url: (q, piece) => {
+      const r = rollsOf(q)!; const o = q.opt ?? {};
+      const p = new URLSearchParams({ product: r.product, rolls: r.rolls.join(',') });
+      for (const k of ['value', 'ng', 'layers', 'ma', 'ma_by', 'limits', 'rows', 'part']) if (o[k] != null && o[k] !== '') p.set(k, String(o[k]));
+      p.set('max_points', /^pts:(\d+)$/.exec(piece)?.[1] ?? '2000');
+      return `/equipments/${enc(r.eq)}/fp-run?${p}`;
+    },
+  },
   // a long one: the roll diagnosis — prepared roll by roll as a job, then read
   diagnosis: {
     prepare: (q) => { const r = rollsOf(q)!; return `/jobs/prepare?what=diagnosis&eq=${enc(r.eq)}&product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}`; },

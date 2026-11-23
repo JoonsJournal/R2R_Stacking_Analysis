@@ -4,9 +4,11 @@
 // the detail pane (detail.tsx), the command list (commands.ts), the one place for keys (keys.ts), the windows
 // (windows.tsx).
 import type { CSSProperties, ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { openResults, ResultsContext } from '../results';
 import { closeTop, Dialog, Icon, JobList, QuickMenu, Ribbon, SearchBox, StartPanel, StatusLine, TipHost, type FindGroup } from '../frame';
 import { useJobs } from './jobs';
+import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, type CmdCtx } from '../commands';
 import { copyText } from '../platform';
 import { resolve, type TargetRef } from '../targets';
@@ -44,6 +46,15 @@ export function FrameApp({ def }: { def: AppDef }) {
   const findRef = useRef<HTMLInputElement>(null);
   const folded = !!W.side.ribbon?.folded;
   const jobs = useJobs(def); // (S4-32: the status line's count and list)
+  // step 7 (ARCH_04 6.1): the frame's one result store — windows say their question, the store asks once and keeps it
+  const results = useMemo(() => (def.server ? openResults({ server: def.server, waiter: windowId(def.id), after: (ms, fn) => { setTimeout(fn, ms); },
+    onRestart: () => W.setSay({ text: t('core.results.restart') }), onDataChanged: () => W.setSay({ text: t('core.results.dataChanged') }) }) : null), [def]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!results) return;
+    const tick = setInterval(() => { void results.tick(); }, 1000);
+    const poll = setInterval(() => { if (!document.hidden) void results.poll(); }, 2000);
+    return () => { clearInterval(tick); clearInterval(poll); };
+  }, [results]);
   const [jobsOpen, setJobsOpen] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef; opener: HTMLElement | null } | null>(null);
   const { source } = E.state;
@@ -93,6 +104,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     } });
   const closeMenu = () => { const o = menu?.opener; setMenu(null); o?.focus(); };
   return (
+    <ResultsContext.Provider value={results}>
     <div className={`core-root core-frame merged${E.state.shown ? '' : ' no-explorer'}${presenting ? ' present' : ''}`} data-shell-frame={def.id}
       style={E.state.width ? ({ '--explorer-w': `${E.state.width}px` } as CSSProperties) : undefined}>
       <Ribbon tabs={ribbonOf(cmds, tabsOf(def), ctx(), (id) => run(id))} folded={folded} onFold={(v) => W.putSide('ribbon', { folded: v })} head={{ app: t(def.title),
@@ -127,6 +139,7 @@ export function FrameApp({ def }: { def: AppDef }) {
       )}
       <TipHost />
     </div>
+    </ResultsContext.Provider>
   );
 }
 

@@ -21,6 +21,6 @@ describe('the real adapter — failures and stamps', () => {
     const f = (async (u: string) => { url = u; return new Response('{"ok":1}', { status: 200, headers: { 'X-Anda-Data': 'v9', 'X-Anda-Boot': 'b7' } }); }) as unknown as typeof fetch;
     const a = await realServer({ fetch: f }).ask(q, 'sum', 'w');
     expect(a).toMatchObject({ kind: 'data', stamp: { data: { ds1: 'v9' }, boot: 'b7' }, data: { ok: 1 } });
-    expect(url).toBe('/api/equipments/EQ1/fp-run?product=CM3&rolls=R1%40t&dataset=ds1');
+    expect(url).toBe('/api/equipments/EQ1/fp-run?product=CM3&rolls=R1%40t&max_points=2000&dataset=ds1'); // (step 7: the points a row draws — 2000 for a piece without them)
   });
 });

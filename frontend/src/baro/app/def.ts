@@ -76,6 +76,7 @@ export function baroApp(): AppDef {
     kinds: KINDS,
     tree,
     roots: async () => (await readDatasets()).map((d) => { names.set(d.id, d.name); return { id: d.id, name: d.name, n: d.n_bars, isDefault: d.default }; }),
+    server, // (step 7: the frame's result store asks through the one adapter)
     // S4-32: the server's jobs (every one — the old frames' too) for the status line; a root made again cannot be stopped
     jobs: {
       list: async () => (await server.jobs()).jobs,

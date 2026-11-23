@@ -5,7 +5,10 @@
 // its ways to the old screens (Bar 보기 · 진단 · the animation) are step 6's (the channels) — inside this window's own
 // router meanwhile, they go nowhere. The diagnosis rows come with step 7 (asks).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Icon } from '../core/frame';
+import { CellSay, Icon } from '../core/frame';
+import { useResult, type Question } from '../core/results';
+import { keyOf } from '../core/targets/types';
+import { WinDataContext, type WinData } from '../lib/winData';
 import { t } from '../core/terms';
 import { askSettings, onSettings, settingsState, type SettingsState } from './oldSettings';
 import { MemoryRouter } from 'react-router-dom';
@@ -87,20 +90,48 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu }: Body
   }), [o, zoomKey, r.dataset]); // eslint-disable-line react-hooks/exhaustive-deps
   const rollRefs = useMemo(() => r.rolls.map((x): TargetRef => ({ root: r.dataset ?? '', kind: 'roll', id: `${r.eq}|${r.product}|${x}` })), [r]);
   const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu }); // (step 6: the channels)
+  // step 7 (ARCH_05 6.9 ⑤): the big question — the rolls (not the marks: a bar marked asks nothing again) and the
+  // options of the computation; the piece = the points a row draws (the body's width, in steps — a small resize asks
+  // nothing again). The frame's store asks it; its waiting · failing · staleness are the frame's words (CellSay).
+  const box = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(Math.floor(el.clientWidth)));
+    ro.observe(el); setWidth(Math.floor(el.clientWidth));
+    return () => ro.disconnect();
+  }, [settings.k]);
+  const pts = Math.max(1000, Math.round(((width || 1200) * 2) / 500) * 500);
+  const q = useMemo<Question | null>(() => {
+    if (!r.dataset || !rollRefs.length) return null;
+    const maBy = o.parity === 'all' ? 'layers' : 'parity';
+    const part = o.part === 'flow' && o.value === 'rel' ? 'all' : o.part;
+    return { what: 'fprun', root: r.dataset, target: `ok|whole|${rollRefs.map((x) => `${keyOf(x)}[]`).join(',')}`,
+      opt: { value: o.value, ng: o.ng ? 1 : 0, layers: o.stitch ?? null, ma: o.ma, ma_by: maBy !== 'layers' ? maBy : null,
+        limits: o.lim ? 1 : null, rows: o.rows !== 'cams' ? o.rows : null, part: part !== 'all' ? part : null } };
+  }, [r.dataset, rollRefs, o]);
+  const res = useResult(win, q, `pts:${pts}`);
+  const cell = res.cell;
+  const answer = cell && (cell.state === 'ready' || cell.state === 'stale' || (cell.state === 'changing' && cell.data != null)) ? cell.data : null;
+  const data = useMemo<WinData>(() => ({ full: { data: answer, err: cell?.state === 'failed' ? cell.why ?? '' : null, retry: res.start } }), [answer, cell?.state, cell?.why]); // eslint-disable-line react-hooks/exhaustive-deps
   const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} />, [r]);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!r.rolls.length) return null;
   return (
-    <div className="baro-fprun-body" data-testid="fprun-body" data-win={win}>
+    <div className="baro-fprun-body" data-testid="fprun-body" data-win={win} ref={box} data-cell={cell?.state ?? ''}>
       <MemoryRouter>
         <WinOptContext.Provider value={optHost}>
           <WinViewContext.Provider value={winView}>
             <WinLinkContext.Provider value={link}>
-              {chart}
+              <WinDataContext.Provider value={data}>
+                {chart}
+              </WinDataContext.Provider>
             </WinLinkContext.Provider>
           </WinViewContext.Provider>
         </WinOptContext.Provider>
       </MemoryRouter>
+      <CellSay cell={cell} start={res.start} leave={res.leave} />
     </div>
   );
 }
