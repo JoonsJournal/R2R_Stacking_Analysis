@@ -29,7 +29,7 @@ export function windowId(app: string, fresh?: string): string {
 
 type Started = { ws: Ws; sync: Sync; host: string; newer: boolean; unsaved: string[] };
 
-function start(def: AppDef, on: { model: () => void; focus: (id: string | null) => void; renamed: (id: string) => void; live: (key: string, body: unknown) => void }): Started {
+function start(def: AppDef, on: { model: () => void; focus: (id: string | null) => void; renamed: (id: string) => void; live: (key: string, body: unknown, t: 'live' | 'ptr') => void }): Started {
   const me = windowId(def.id);
   const l = load(def.id, def.shape, {}, { keepTombsMs: KEEP_TOMBS });
   const ws = openWs(me, l.store, l.model);
@@ -37,7 +37,7 @@ function start(def: AppDef, on: { model: () => void; focus: (id: string | null) 
   const sync = openSync({
     me, ws, channel: openChannel(def.id), newId,
     here: { build: def.build ?? { name: 'dev', made: 0, shape: def.shape }, frame: true, page: { token: newId(), born: Date.now() } },
-    on: { model: on.model, focus: on.focus, reload: on.model, readOnly: on.model, renamed: on.renamed, signal: (t, key, body) => { if (t === 'live') on.live(key, body); } },
+    on: { model: on.model, focus: on.focus, reload: on.model, readOnly: on.model, renamed: on.renamed, signal: (t, key, body) => on.live(key, body, t) },
   });
   return { ws, sync, host: `h${me}`, newer: l.newer, unsaved: l.unsaved };
 }
@@ -60,7 +60,7 @@ export type World = {
   putSide<P extends keyof Side>(part: P, more: Side[P]): void;
   /** Values while they change (a wheel, a drag — review S4-36): shown at once in every window of this tab and sent to
    *  the other browser windows as a signal — never kept. The act that keeps the last one ends them (`act`). */
-  live: { get(key: string): unknown; put(key: string, value: unknown): void };
+  live: { get(key: string): unknown; put(key: string, value: unknown, t?: 'live' | 'ptr'): void; sub(key: string, fn: () => void): () => void };
 };
 
 export function useWorld(def: AppDef): World {
@@ -69,10 +69,13 @@ export function useWorld(def: AppDef): World {
   const [say, setSay] = useState<{ text: string } | undefined>(undefined);
   const world = useRef<Started | null>(null);
   const lives = useRef(new Map<string, unknown>());
+  const liveSubs = useRef(new Map<string, Set<() => void>>());
+  // a pointer (`ptr` — many a second) is told only to who listens to its key, never by drawing the frame again (step 6)
+  const told = (key: string, t: 'live' | 'ptr') => { for (const f of liveSubs.current.get(key) ?? []) f(); if (t === 'live') bump(); };
   if (!world.current) {
     world.current = start(def, {
       model: bump, focus: setFocused,
-      live: (key, body) => { lives.current.set(key, body); bump(); },
+      live: (key, body, t) => { lives.current.set(key, body); told(key, t); },
       // a duplicated tab: a new id, a new frame — its boards copied with new windows (the copy and the first stay apart)
       renamed: (id) => {
         const w0 = world.current!;
@@ -107,6 +110,10 @@ export function useWorld(def: AppDef): World {
     toTheme: (n) => act([{ key: K.app('theme'), value: n }]),
     side: sideNow(),
     putSide: (part, more) => { const s = sideNow(); act([{ key: K.hostSide(host), value: { ...s, [part]: { ...s[part], ...more } } }]); },
-    live: { get: (key) => lives.current.get(key), put: (key, value) => { lives.current.set(key, value); sync.signal('live', key, value); bump(); } },
+    live: {
+      get: (key) => lives.current.get(key),
+      put: (key, value, t = 'live') => { lives.current.set(key, value); sync.signal(t, key, value); told(key, t); },
+      sub: (key, fn) => { const m = liveSubs.current; if (!m.has(key)) m.set(key, new Set()); m.get(key)!.add(fn); return () => { m.get(key)?.delete(fn); }; },
+    },
   };
 }

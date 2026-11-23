@@ -9,9 +9,12 @@ import { Icon } from '../core/frame';
 import { t } from '../core/terms';
 import { askSettings, onSettings, settingsState, type SettingsState } from './oldSettings';
 import { MemoryRouter } from 'react-router-dom';
+import type { TargetRef } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import { WinOptContext, type WinOptHost } from '../lib/winOpt';
+import { WinLinkContext } from '../lib/winLink';
 import { WinViewContext, type AnimState, type WinView } from '../lib/winView';
+import { useFprunLink } from './fprunLink';
 import type { Parity } from '../lib/visibleValues';
 import { RollFpRun } from '../views/roll/RollFpRun';
 import { FPRUN_KEYS as KEYS, FPRUN_RT as RT, rollsOf } from './fprunRolls';
@@ -37,7 +40,7 @@ function useOldSettings(): SettingsState {
 /** A wheel or a drag rests this long → its last zoom is kept (S4-36). */
 const ZOOM_REST = 250;
 
-export function FprunBody({ resolved, opt, setOpt, view, win }: BodyProps) {
+export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu }: BodyProps) {
   const settings = useOldSettings();
   // (S4-36: the frame draws again for many reasons — what the chart is given stays the same object until it changes, so
   // the chart's body is not drawn again for nothing)
@@ -82,6 +85,8 @@ export function FprunBody({ resolved, opt, setOpt, view, win }: BodyProps) {
     now: () => live.current,
     dataset: r.dataset, hosted: true,
   }), [o, zoomKey, r.dataset]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rollRefs = useMemo(() => r.rolls.map((x): TargetRef => ({ root: r.dataset ?? '', kind: 'roll', id: `${r.eq}|${r.product}|${x}` })), [r]);
+  const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu }); // (step 6: the channels)
   const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} />, [r]);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!r.rolls.length) return null;
@@ -90,7 +95,9 @@ export function FprunBody({ resolved, opt, setOpt, view, win }: BodyProps) {
       <MemoryRouter>
         <WinOptContext.Provider value={optHost}>
           <WinViewContext.Provider value={winView}>
-            {chart}
+            <WinLinkContext.Provider value={link}>
+              {chart}
+            </WinLinkContext.Provider>
           </WinViewContext.Provider>
         </WinOptContext.Provider>
       </MemoryRouter>

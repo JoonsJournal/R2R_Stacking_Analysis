@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 // the sources as text (vite's raw import: no node types in the app's TypeScript)
-const files = import.meta.glob(['../views/roll/AnimWindow.tsx', '../views/roll/FprunDetached.tsx', '../views/roll/ChartDetached.tsx', './chartWindow.ts', '../views/bar/FpDetached.tsx', './nav.ts', '../views/roll/RollFpRun.tsx', '../views/bar/FpWindow.tsx', '../components/ChartTools.tsx', '../components/ChartWindow.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const files = import.meta.glob(['../views/roll/AnimWindow.tsx', '../views/roll/FprunDetached.tsx', '../views/roll/ChartDetached.tsx', './chartWindow.ts', '../views/bar/FpDetached.tsx', './nav.ts', '../views/roll/RollFpRun.tsx', '../views/bar/FpWindow.tsx', '../components/ChartTools.tsx', '../components/ChartWindow.tsx', '../lib/winLink.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const src = (p: string) => files[`../${p}`];
 
 describe('separate windows: no own navigation', () => {
@@ -26,7 +26,11 @@ describe('separate windows: no own navigation', () => {
     const s = src('views/roll/RollFpRun.tsx');
     const calls = [...s.matchAll(/\bnav\(/g)].length;
     expect(calls).toBe(1); // the one in go(): the main window's own navigation
-    expect(s).toMatch(/if \(!detached\) \{.*nav\(h\)/);
-    expect(s).toMatch(/openInMain\(h, chainUids\)/);
+    // (v0.7 step 6: through the window's adapter — lib/winLink; the old frame's adapter is the same openInMain · nav)
+    expect(s).toMatch(/if \(!detached \|\| !main\) \{.*\.nav\(h\)/);
+    expect(s).toMatch(/main\.open\(h, chainUids\)/);
+    const link = files['./winLink.ts'] ?? files['../lib/winLink.ts'];
+    expect(link).toMatch(/main: \{ follow: followInMain, open: openInMain \}/);
+    expect(link).toMatch(/nav: \(to\) => nav\(to\)/);
   });
 });

@@ -1,0 +1,71 @@
+// v0.7 2판 4단계 차례 4 걸음 6 (ARCH_05 6.9 ④ · ARCH_02 6.7 · review S4-37): the ways a chart body talks to the rest —
+// the one selection and the pointer (`lib/link`), the animation (`lib/animLink`), the main window (`lib/mainLink`), its
+// place (`lib/fprunWindow`), its menu (`lib/contextMenu`), the screens (`useAppNav`) — through one adapter. In the old
+// frame there is no host: each is exactly the old module's function (the same channel, the same storage). In the 2판
+// frame the window host gives them: the choice goes to the frame (`targets.pickAt` — the window does not decide what a
+// click does) and the group's view, the pointer is a signal of the group, the menu is the frame's quick menu, the old
+// screens are reached through the bridge (or kept off with their reason, U-46) — and nothing of it reaches an old-frame
+// tab (the old link's channel is never used by a 2판 window).
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
+import { type AnimSpan, announceHello, announcePoint, announceSpan, announceValue, onChartChoice, openAnimation } from './animLink';
+import { openMenu } from './contextMenu';
+import { type FprunPlace, setFprunPlace } from './fprunWindow';
+import { choose, clearSelection, getPointer, getSelection, type Pointer, type Selection, setPointer, subscribePointer, subscribeSelection, WIN_ID } from './link';
+import { followInMain, openInMain } from './mainLink';
+import { useAppNav } from './nav';
+
+type Choice = Parameters<typeof choose>[0];
+type MenuSpec = Parameters<typeof openMenu>[0];
+type AnimCtx = Parameters<typeof openAnimation>[0];
+
+export type WinLink = {
+  /** This window's id (its own choices are known by it). */
+  id: string;
+  getSelection(): Selection;
+  subscribeSelection(f: () => void): () => void;
+  choose(c: Choice): void;
+  clearSelection(): void;
+  getPointer(): Pointer;
+  subscribePointer(f: (p: Pointer) => void): () => void;
+  setPointer(uid: string | null, layer?: number | null): void;
+  /** The animation window — null: not here (its buttons are off with `animOff`). */
+  anim: null | {
+    open(ctx: AnimCtx, span?: AnimSpan | null): unknown; value(v: string): void; span(s: AnimSpan | null): void; point(uid: string, layer: number): void;
+    hello(): void; onChoice(f: Parameters<typeof onChartChoice>[0]): () => void;
+  };
+  /** Why the animation is off (shown on its buttons). */
+  animOff: string | null;
+  /** The main window (④ follows · opens there) — null: not here. */
+  main: null | { follow: typeof followInMain; open: typeof openInMain };
+  /** The place of the chart (dock · floating · separate) — null: the frame's (the 2판 frame — UI_05 1.5 #33). */
+  place: null | ((p: FprunPlace) => void);
+  /** The context menu: the old one, or the frame's quick menu for the bar under the pointer (true when shown). */
+  menu(spec: MenuSpec & { uid?: string | null }): void;
+  /** Go to another screen (an address of the old app): the router, or the bridge to the old frame. */
+  nav(to: string): void;
+  /** A 2판 window (for what only the old frame shows). */
+  hosted: boolean;
+};
+
+export const WinLinkContext = createContext<WinLink | null>(null);
+
+export function useWinLink(): WinLink {
+  const host = useContext(WinLinkContext);
+  const nav = useAppNav();
+  const old = useMemo<WinLink>(() => ({
+    id: WIN_ID, getSelection, subscribeSelection, choose, clearSelection, getPointer, subscribePointer, setPointer: (u, l) => setPointer(u, l ?? null),
+    anim: { open: openAnimation, value: announceValue, span: announceSpan, point: announcePoint, hello: announceHello, onChoice: onChartChoice },
+    animOff: null,
+    main: { follow: followInMain, open: openInMain },
+    place: setFprunPlace,
+    menu: (spec) => { const { uid: _uid, ...rest } = spec; void _uid; openMenu(rest); },
+    nav: (to) => nav(to),
+    hosted: false,
+  }), [nav]);
+  return host ?? old;
+}
+
+/** `usePointer` through the adapter: a piece of the pointer, read again only when it changes. */
+export function useLinkPointer<T>(L: WinLink, pick: (p: Pointer) => T): T {
+  return useSyncExternalStore((f) => L.subscribePointer(() => f()), () => pick(L.getPointer()));
+}

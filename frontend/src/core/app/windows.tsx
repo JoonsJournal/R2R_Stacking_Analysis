@@ -4,7 +4,7 @@
 import { stateOf } from './winState';
 import type { ReactNode } from 'react';
 import { Board, BoardTabs, Icon, SayLine, WindowBox, type WinState } from '../frame';
-import { resolve, type Resolved } from '../targets';
+import { resolve, type Resolved, type TargetRef } from '../targets';
 import { t } from '../terms';
 import { closeWindow, SHOWN } from '../ws/board';
 import { view } from '../ws/view';
@@ -14,7 +14,8 @@ import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
 
-export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+  /** The frame's quick menu (a window's body asks it for a target — step 6). */ onMenu?: (ref: TargetRef, x: number, y: number) => void;
   /** [시작] in the empty board's words (UI_08 H-2). */ onStart?: () => void;
   /** What covers the board (the start panel · a dialog — UI_08 4장). */ cover?: ReactNode }): ReactNode {
   const shown = B.board.slots.slice(0, SHOWN[B.layout]);
@@ -54,8 +55,10 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
                 view={{
                   get: (key) => { const k = viewKey(W.w, id, key); const l = k ? W.live.get(k) : undefined; return l !== undefined ? l : viewOf(W.w, id, key); },
                   set: (key, v) => W.act(setView(view(W.ws.model), id, key, v)),
-                  live: (key, v) => { const k = viewKey(W.w, id, key); if (k) W.live.put(k, v); },
-                }} />}
+                  live: (key, v, t) => { const k = viewKey(W.w, id, key); if (k) W.live.put(k, v, t); },
+                  sub: (key, fn) => { const k = viewKey(W.w, id, key); return k ? W.live.sub(k, fn) : () => {}; },
+                }}
+                pick={(ref, mods) => S.pick(ref, mods)} menu={(ref, x, y) => onMenu?.(ref, x, y)} />}
             </WindowBox>
           );
         })}

@@ -11,6 +11,7 @@ import { KINDS } from '../kinds';
 import { readDatasets } from '../server';
 import '../terms';
 import { BaroTree } from '../tree';
+import { setBaroTree } from '../treeRef';
 
 /** Where the chosen things are: "EQ001 · CM03" (one equipment and model) · "EQ001" · else "설비 n". */
 function where(m: TargetRef[]): string {
@@ -64,6 +65,7 @@ function resultSay(tree: BaroTree, refs: TargetRef[]) {
 
 export function baroApp(): AppDef {
   const tree = new BaroTree('/api', () => windowId('baro')); // (S4-24: this window waits for a rebuild)
+  setBaroTree(tree); // (step 6: a window's way to the old frame)
   return {
     id: 'baro',
     shape: 1,
