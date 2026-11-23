@@ -129,6 +129,11 @@ const [BASE, SHOTS] = process.argv.slice(2);
     const n = (k) => bus.filter((x) => x === k).length;
     check(`S4-36: while the wheel turns the group's other window follows (${during[0] || '—'}) · the bus: live ${n('live')} · kept ${n('grp')}`,
       during[0] && during[0] === during[1] && n('live') >= 10 && n('grp') === 1, { during, live: n('live'), grp: n('grp') });
+    // S4-44: the jobs list is read once a period (the result store's poll — the status line takes it), not twice
+    let lists = 0;
+    const count = (r) => { if (/\/api\/q\/jobs(\?|$)/.test(r.url())) lists++; };
+    p.on('request', count); await p.waitForTimeout(8000); p.off('request', count);
+    check(`S4-44: the jobs list read once a period — ${lists} reads in 8 s`, lists >= 3 && lists <= 5, lists);
     check(`S4-39: no request of the window failed (4xx · 5xx — ${failed.length})`, failed.length === 0, failed);
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }

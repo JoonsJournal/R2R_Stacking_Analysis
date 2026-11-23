@@ -7,15 +7,16 @@ import type { AppDef } from './def';
 
 export const JOBS_EVERY = 2000;
 
-export function useJobs(def: AppDef): Job[] {
+/** `off`: the frame's result store reads the list and gives it (review S4-44 — one read of `/q/jobs`, not two). */
+export function useJobs(def: AppDef, off = false): Job[] {
   const [jobs, setJobs] = useState<Job[]>([]);
   useEffect(() => {
-    if (!def.jobs) return;
+    if (!def.jobs || off) return;
     let live = true;
     const read = () => { if (!document.hidden) void def.jobs!.list().then((l) => { if (live) setJobs(l.filter((j) => j.status === 'running' || j.status === 'queued')); }, () => {}); };
     read();
     const t = setInterval(read, JOBS_EVERY);
     return () => { live = false; clearInterval(t); };
-  }, [def]);
+  }, [def, off]);
   return jobs;
 }

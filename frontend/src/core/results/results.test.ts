@@ -331,3 +331,16 @@ describe('REVIEW_S3_8 — S3-45 · S3-46 · S3-47', () => {
     expect(w.said).toEqual(['lost', 'back']);
   });
 });
+
+describe('the jobs list (review S4-44)', () => {
+  it('each poll gives its list — the status line reads this one (no second read of the server)', async () => {
+    const fs = fakeServer();
+    const got: string[][] = [];
+    const res = openResults({ server: fs.server, waiter: 'w1', onJobs: (l) => got.push(l.map((j) => j.id)) });
+    fs.jobs.set('j1', { id: 'j1', status: 'running' });
+    await res.poll();
+    fs.jobs.set('j2', { id: 'j2', status: 'queued', ahead: 0 });
+    await res.poll();
+    expect(got).toEqual([['j1'], ['j1', 'j2']]);
+  });
+});

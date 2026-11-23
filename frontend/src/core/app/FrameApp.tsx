@@ -5,7 +5,7 @@
 // (windows.tsx).
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { openResults, ResultsContext } from '../results';
+import { openResults, ResultsContext, type Job } from '../results';
 import { closeTop, Dialog, Icon, JobList, QuickMenu, Ribbon, SearchBox, StartPanel, StatusLine, TipHost, type FindGroup } from '../frame';
 import { useJobs } from './jobs';
 import { windowId } from './world';
@@ -45,10 +45,13 @@ export function FrameApp({ def }: { def: AppDef }) {
   const [dialog, setDialog] = useState<{ title: string; body: ReactNode } | null>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const folded = !!W.side.ribbon?.folded;
-  const jobs = useJobs(def); // (S4-32: the status line's count and list)
+  const jobsOwn = useJobs(def, !!def.server); // (S4-32: the status line's count and list — S4-44: from the result store's poll when there is one)
+  const [jobsPolled, setJobsPolled] = useState<Job[]>([]);
+  const jobs = def.server ? jobsPolled : jobsOwn;
   // step 7 (ARCH_04 6.1): the frame's one result store — windows say their question, the store asks once and keeps it
   const results = useMemo(() => (def.server ? openResults({ server: def.server, waiter: windowId(def.id), after: (ms, fn) => { setTimeout(fn, ms); },
-    onRestart: () => W.setSay({ text: t('core.results.restart') }), onDataChanged: () => W.setSay({ text: t('core.results.dataChanged') }) }) : null), [def]); // eslint-disable-line react-hooks/exhaustive-deps
+    onRestart: () => W.setSay({ text: t('core.results.restart') }), onDataChanged: () => W.setSay({ text: t('core.results.dataChanged') }),
+    onJobs: (l) => setJobsPolled(l.filter((j) => j.status === 'running' || j.status === 'queued')) }) : null), [def]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!results) return;
     const tick = setInterval(() => { void results.tick(); }, 1000);

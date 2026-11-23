@@ -48,6 +48,8 @@ export type ResultsOpt = {
   /** The server could not be reached / is reached again — for the status line ("서버와 끊겼습니다 (n초)"). Cells stay
    *  waiting meanwhile (ARCH_04 6.7 ②). */
   onConnection?: (ok: boolean, since: number) => void;
+  /** The jobs list of each poll (the status line's count and list read this one list — review S4-44). */
+  onJobs?: (jobs: Job[]) => void;
 };
 
 export type Results = {
@@ -241,6 +243,7 @@ export function openResults(o: ResultsOpt): Results {
     async poll() {
       let l: Awaited<ReturnType<Server['jobs']>>;
       try { l = await o.server.jobs(); reached(true); } catch { reached(false); return; }
+      o.onJobs?.(l.jobs);
       // the server restarted: the jobs it ran are gone — those cells fail, and are not asked again by themselves
       // (everyone's long jobs would come at once); a light question with no job is asked again
       if (boot !== null && l.stamp.boot !== boot) {
