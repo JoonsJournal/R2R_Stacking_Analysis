@@ -32,6 +32,12 @@ export type CmdCtx = {
   say?(text: string): void;
   /** Show a dialog over the board (바뀐 것 · 정보 — UI_08 R-17 · R-27). */
   show?(title: string, body: ReactNode): void;
+  /** The kind of the window in use · its options (read · set where its scope keeps them) · its body's handlers (step 9). */
+  kind?: string;
+  opt?(key: string): unknown;
+  setOpt?(key: string, value: unknown): void;
+  /** Ask the window in use to do a command that needs its drawing: false when it cannot now. */
+  view?(id: string): boolean;
 };
 
 /** Why a command is off: a term key, or a term with its numbers. */

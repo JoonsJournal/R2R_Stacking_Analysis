@@ -8,6 +8,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { openResults, ResultsContext, type Job } from '../results';
 import { closeTop, Dialog, Icon, JobList, QuickMenu, Ribbon, SearchBox, StartPanel, StatusLine, TipHost, type FindGroup } from '../frame';
 import { useJobs } from './jobs';
+import { runHandler } from './handlers';
+import { optionsOf, setOption } from '../windows/options';
+import { view } from '../ws/view';
 import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, type CmdCtx } from '../commands';
 import { copyText } from '../platform';
@@ -86,7 +89,13 @@ export function FrameApp({ def }: { def: AppDef }) {
     folded, toggleFold: () => W.putSide('ribbon', { folded: !folded }), addBoardNow: B.add,
     startOpen: () => setStart(true), findFocus: () => findRef.current?.focus(),
   }));
-  const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, root: S.root, say: (text) => W.setSay({ text }), show: (title, body) => setDialog({ title, body }) });
+  // step 9: the window in use — its kind, its options, its body's handlers (the commands of the window read these)
+  const fwin = W.focused ? W.w.windows[W.focused] : undefined;
+  const fkind = fwin ? def.kinds.get(fwin.kind) : undefined;
+  const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, root: S.root, say: (text) => W.setSay({ text }), show: (title, body) => setDialog({ title, body }),
+    kind: fkind?.id, opt: (key) => (fkind && W.focused ? optionsOf(W.w, fkind, W.focused)[key] : undefined),
+    setOpt: (key, v) => { if (fkind && W.focused) W.act(setOption(view(W.ws.model), fkind, W.focused, key, v)); },
+    view: (id) => runHandler(W.focused ?? null, id) });
   // Esc, one step at a time (ARCH_05 6.7): ① what is on top (menu · panel) ③ ④ the span, the current one ⑦ the detail
   // pane when the focus is in it and nothing else is let go (D-8). The chosen set is never emptied by Esc (#29).
   const esc = () => {
@@ -110,7 +119,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     <ResultsContext.Provider value={results}>
     <div className={`core-root core-frame merged${E.state.shown ? '' : ' no-explorer'}${presenting ? ' present' : ''}`} data-shell-frame={def.id}
       style={E.state.width ? ({ '--explorer-w': `${E.state.width}px` } as CSSProperties) : undefined}>
-      <Ribbon tabs={ribbonOf(cmds, tabsOf(def), ctx(), (id) => run(id))} folded={folded} onFold={(v) => W.putSide('ribbon', { folded: v })} head={{ app: t(def.title),
+      <Ribbon tabs={ribbonOf(cmds, tabsOf(def, fkind?.id), ctx(), (id) => run(id))} folded={folded} onFold={(v) => W.putSide('ribbon', { folded: v })} head={{ app: t(def.title),
         center: <SearchBox find={find} inputRef={findRef} hint={t('core.search.hint')} onTab={(x) => { if (!E.state.shown) E.state.toggleShown(); E.view.setFilter(x); }} place={t(def.searchPlace ?? 'core.search.place')} />,
         right: (
         <button type="button" onClick={() => W.toTheme(W.th === 'dark' ? 'light' : 'dark')} data-cmd="theme">

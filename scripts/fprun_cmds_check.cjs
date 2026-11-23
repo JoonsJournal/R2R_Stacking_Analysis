@@ -1,0 +1,70 @@
+// Stage 4 차례 4 걸음 9 (ARCH_05 6.4 · 6.9 ⑥ · REQ-리본-3): the FP 연속 차트 window's commands — the ribbon's tab of the
+// kind comes while a window of it is in use (and goes with it) · its options are commands there (NG · 줄 …: pressed as
+// they are, a press sets the window's option — the chart follows) · 전체 보기 (needs the drawing — the window does it) ·
+// the quick menu on a bar: Bar 보기에서 열기 · 이 bar 를 분석에서 빼기 (the group's analysis condition — the chart
+// shows it) · no request fails · no page error.
+// Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_cmds_check.cjs <base url>
+const { chromium } = require('playwright');
+
+const BASE = process.argv[2];
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const res = [];
+  const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
+  const errors = [];
+  const failed = [];
+  try {
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+    p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+    p.on('response', (r) => { const u = r.url(); if (u.includes('/api/') && r.status() >= 400) failed.push(`${r.status()} ${u.replace(/^https?:\/\/[^/]+/, '')}`); });
+    await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' });
+    await p.waitForTimeout(1200);
+    if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+    const tab = p.locator('.core-ribbon-tabs [data-tab="win.fprun"]');
+    check('no window of the kind: no tab of it', (await tab.count()) === 0);
+    const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+    await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
+    await row(4, 0).click(); await row(4, 1).click({ modifiers: ['Meta'] }); await p.waitForTimeout(200);
+    await p.click('.core-rbtn[data-cmd="open.fprun"]');
+    const w = p.locator('[data-testid=fprun-body]').first();
+    await w.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
+    await w.click({ position: { x: 40, y: 10 } }); await p.waitForTimeout(200); // (the window in use)
+    check('a window of the kind in use: its tab comes (REQ-리본-3)', (await tab.count()) === 1, await tab.count());
+    await tab.click(); await p.waitForTimeout(200);
+    // an option as a command: NG — pressed as it is; a press sets the window's option and the chart follows
+    const ng = p.locator('[data-cmd="opt.fprun.ng"]').first();
+    const before = [await ng.getAttribute('aria-pressed'), await w.locator('[data-testid=fprun-ng]').isChecked()];
+    await ng.click(); await p.waitForTimeout(800);
+    const after = [await ng.getAttribute('aria-pressed'), await w.locator('[data-testid=fprun-ng]').isChecked()];
+    check(`NG on the tab — pressed as the window's option (${before}) · a press sets it and the chart follows (${after})`, before[0] === 'true' && before[1] === true && after[0] === 'false' && after[1] === false, { before, after });
+    await p.click('[data-cmd="opt.fprun.rows.modes"]'); await p.waitForTimeout(1500);
+    const modes = await w.locator('[data-testid="fprun-rows-modes"]').first().getAttribute('class');
+    check('줄: 모드별 from the tab — the chart\'s rows by mode', (modes ?? '').split(' ').includes('on'), modes);
+    await p.click('[data-cmd="opt.fprun.rows.cams"]'); await p.waitForTimeout(1200);
+    // 전체 보기 (needs the drawing): a zoom made by the wheel goes
+    const plot = await w.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
+    await p.mouse.move(plot.x + plot.width * 0.5, plot.y + plot.height * 0.5);
+    const zk = await p.evaluate(() => (/Mac/.test(navigator.platform) ? 'Meta' : 'Control'));
+    await p.keyboard.down(zk); for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, -60); await p.waitForTimeout(40); } await p.keyboard.up(zk);
+    await p.waitForTimeout(600);
+    const z1 = await w.locator('[data-testid=fprun]').getAttribute('data-zoom');
+    await p.click('[data-cmd="fprun.full"]'); await p.waitForTimeout(800);
+    const z2 = await w.locator('[data-testid=fprun]').getAttribute('data-zoom');
+    check(`전체 보기 (the window does it): zoomed ${z1 ? 'yes' : 'no'} → ${z2 || 'the whole run'}`, !!z1 && !z2, { z1, z2 });
+    // the quick menu on a bar: the window's rows
+    await p.mouse.click(plot.x + plot.width * 0.45, plot.y + plot.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
+    const items = await p.locator('[data-testid=quick-menu] [role=menuitem]').allTextContents();
+    check('the quick menu on a bar: Bar 보기에서 열기 · 이 bar 를 분석에서 빼기', items.some((x) => x.includes('Bar 보기에서 열기')) && items.some((x) => x.includes('이 bar 를 분석에서 빼기')), items);
+    await p.locator('[data-testid=quick-menu] [role=menuitem]', { hasText: '이 bar 를 분석에서 빼기' }).first().click(); await p.waitForTimeout(1200);
+    const cond = await w.locator('[data-testid=fprun-rt-cond]').textContent().catch(() => null);
+    check(`이 bar 를 분석에서 빼기 → the group's analysis condition — the chart says it ("${(cond ?? '').slice(0, 40)}")`, !!cond, cond);
+    // the window closed: its tab goes
+    await p.locator('.core-win', { has: p.locator('[data-testid=fprun-body]') }).first().locator('[data-cmd="win.close"]').click(); await p.waitForTimeout(600);
+    check('the window closed: its tab goes', (await p.locator('[data-testid=fprun-body]').count()) === 0 && (await tab.count()) === 0, { windows: await p.locator('[data-testid=fprun-body]').count(), tab: await tab.count() });
+    check(`no request failed (4xx · 5xx — ${failed.length})`, failed.length === 0, failed);
+    check('no page error', errors.length === 0, errors);
+  } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
+  await b.close();
+  for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — ${JSON.stringify(r.got).slice(0, 400)}`}`);
+  process.exit(res.every((r) => r.ok) ? 0 : 1);
+})();

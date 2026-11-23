@@ -39,7 +39,8 @@ export function barOf(href: string): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-export function useFprunLink(o: { win: string; root: string | null; rolls: TargetRef[]; view: BodyProps['view']; pick: BodyProps['pick']; menu: BodyProps['menu']; look: BodyProps['look']; tip: BodyProps['tip'] }): WinLink {
+export function useFprunLink(o: { win: string; root: string | null; rolls: TargetRef[]; view: BodyProps['view']; pick: BodyProps['pick']; menu: BodyProps['menu']; look: BodyProps['look']; tip: BodyProps['tip'];
+  handlers: { current: Record<string, () => boolean | void> } }): WinLink {
   const cur = useRef(o); cur.current = o;
   // the tree reads the bars of the window's rolls (a bar chosen in the chart is then known to the frame — its path)
   const rollsKey = o.rolls.map((r) => r.id).join(',');
@@ -83,6 +84,7 @@ export function useFprunLink(o: { win: string; root: string | null; rolls: Targe
       },
       look: (uid) => frameKnows(bar(uid), (ref) => cur.current.look(ref)), // (U-43: a double click → the detail pane)
       tip: (lines, x, y) => cur.current.tip(lines, x, y),
+      handle: (map) => { cur.current.handlers.current = map; }, // (step 9: the body gives these to the frame's commands)
       hosted: true,
     };
   }, [o.win]);

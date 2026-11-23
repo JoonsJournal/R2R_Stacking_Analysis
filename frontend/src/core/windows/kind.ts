@@ -1,7 +1,7 @@
 // The window kinds (docs/v070/arch/ARCH_05 6.1): what a kind declares, and the one fixed list an app registers — not
 // loaded on demand, so a build carries every kind and a test can walk them all. Step 2 ① of stage 4 uses the fields
 // the frame reads now; the others are typed places the first model window fills (ARCH_05 6.9 steps).
-import type { RibbonPlace } from '../commands/types';
+import type { Command, RibbonPlace } from '../commands/types';
 import type { ReactNode } from 'react';
 import type { Mods } from '../targets/act';
 import type { Resolved, Takes, TargetRef } from '../targets/types';
@@ -61,7 +61,10 @@ export type WindowKind = {
   /** More places on the ribbon for its open command, beside the frame's windows group (the analysis tab where the
    *  hand looks for it — review S4-22). */
   ribbon?: RibbonPlace[];
-  /** Later steps (ARCH_05 6.1): asks · Marks · hit · commands · map · detail · tip · exports · help · keep. */
+  /** The window's own commands (step 9 — its buttons and its quick menu rows; `scope: 'window'`). Its options are
+   *  commands by themselves (core/windows/optionCommands). */
+  commands?: Command[];
+  /** Later steps (ARCH_05 6.1): Marks · map · detail · exports · help · keep. */
 };
 
 export type Kinds = { list: WindowKind[]; get(id: string): WindowKind | undefined };

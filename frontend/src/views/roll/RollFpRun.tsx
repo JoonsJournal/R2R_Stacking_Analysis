@@ -169,6 +169,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const fullErr = hostData ? hostData.full.err : fullErrOwn;
   const fullRetry = hostData ? hostData.full.retry : fullRetryOwn;
   const rtOn = !!(rtShow.band || rtShow.reset || rtShow.out);
+  // step 9: what the window's commands that need the drawing do here (the same as the chart's own buttons)
+  useEffect(() => { Lr.current.handle({ 'fprun.full': () => setZoom(null), 'fprun.valueFit': () => { setVaxes({}); setFit((n) => n + 1); } }); });
   const RT = useWinRt(eq, product, rolls); // (step 7: the analysis condition and its reads through the window — the old frame's shared ones without a host)
   const RTr = useRef(RT); RTr.current = RT;
   const { d: rt, cond: rtc, outliers: rtOut, diag, diagErr, diagRetry } = RT; // (RC6 4-3: under the shared analysis condition · 4-5 the diagnosis line)

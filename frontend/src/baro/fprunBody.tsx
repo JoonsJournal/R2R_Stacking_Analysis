@@ -5,6 +5,7 @@
 // its ways to the old screens (Bar 보기 · 진단 · the animation) are step 6's (the channels) — inside this window's own
 // router meanwhile, they go nowhere. The diagnosis rows come with step 7 (asks).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useWindowHandlers } from '../core/app/handlers';
 import { CellLine, CellSay, Icon } from '../core/frame';
 import type { Diagnosis, RollTrend } from '../api';
 import { excludeOf } from '../lib/rollTrend';
@@ -98,7 +99,10 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
     dataset: r.dataset, hosted: true,
   }), [o, zoomKey, r.dataset]); // eslint-disable-line react-hooks/exhaustive-deps
   const rollRefs = useMemo(() => r.rolls.map((x): TargetRef => ({ root: r.dataset ?? '', kind: 'roll', id: `${r.eq}|${r.product}|${x}` })), [r]);
-  const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip }); // (step 6 · 8: the channels)
+  const handlers = useRef<Record<string, () => boolean | void>>({});
+  const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip, handlers }); // (step 6 · 8 · 9: the channels)
+  // step 9: the window's commands that need the drawing ask the chart (what it said it does — `handle`)
+  useWindowHandlers(win, { 'fprun.full': () => handlers.current['fprun.full']?.() ?? false, 'fprun.valueFit': () => handlers.current['fprun.valueFit']?.() ?? false });
   // step 7 (ARCH_05 6.9 ⑤): the big question — the rolls (not the marks: a bar marked asks nothing again) and the
   // options of the computation; the piece = the points a row draws (twice the plot's width, as rc8). The frame's store asks it; its waiting · failing · staleness are the frame's words (CellSay).
   const box = useRef<HTMLDivElement | null>(null);

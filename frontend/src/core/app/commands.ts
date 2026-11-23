@@ -6,6 +6,7 @@ import type { MenuLine } from '../frame';
 import type { TargetRef } from '../targets';
 import { sameRef } from '../targets/types';
 import type { WindowKind } from '../windows/kind';
+import { kindTab, ofKind, optionCommands } from '../windows/optionCommands';
 import { t } from '../terms';
 import type { Theme } from '../style/theme';
 import type { Layout } from '../ws/board';
@@ -40,10 +41,13 @@ const V = { tab: 'tab.view', group: 'core.group.view' };
 
 /** The ribbon's tabs, in order: the frame's, with the process's between 홈 and 보기 (UI_08 R-1); their groups come
  *  from the command list. */
-export function tabsOf(def: AppDef) {
+/** The ribbon's tabs; `kind`: the kind of the window in use — its tab comes too (REQ-리본-3 — step 9). */
+export function tabsOf(def: AppDef, kind?: string | null) {
+  const k = kind ? def.kinds.get(kind) : undefined;
   return [
     { id: 'tab.file', term: 'core.tab.file' }, { id: 'tab.home', term: 'core.tab.home' },
     ...(def.tabs ?? []),
+    ...(k ? [{ id: kindTab(k.id), term: k.term, unit: k.unit }] : []),
     { id: 'tab.view', term: 'core.tab.view' }, { id: 'tab.help', term: 'core.tab.help' },
   ].map((x) => (def.groupOrder?.[x.id] ? { ...x, groups: def.groupOrder[x.id] } : x));
 }
@@ -82,6 +86,8 @@ export function frameCommands(d: Deps): Command[] {
     { id: 'pick.clear', term: 'core.cmd.unpick', scope: 'app', when: (c) => (c.members.length ? null : 'core.explorer.nothing'), run: () => d.unpick(), place: { menu: 'pick' } },
     { id: 'copy.name', term: 'core.menu.copy', scope: 'app', run: (c) => { if (c.hit) d.copyName(c.hit); }, place: { menu: 'edit' } },
     ...(def.commands ?? []),
+    // step 9: each window kind's commands — its options (by themselves) and its own (off unless a window of it is in use)
+    ...def.kinds.list.flatMap((k) => [...optionCommands(k), ...(k.commands ?? []).map((x) => ({ ...x, when: (c: CmdCtx) => ofKind(k.id)(c) ?? x.when?.(c) ?? null }))]),
     { id: 'detail.props', term: 'core.menu.props', scope: 'app', when: (c) => (c.hit && def.detailKinds && !def.detailKinds.includes(c.hit.kind) ? 'core.off.nextBuild' : null),
       run: (c) => d.lookAt(c.hit), place: { menu: 'other' } },
     ...(['one', 'two', 'four'] as const).map((l): Command => ({ id: `layout.${l}`, term: `core.cmd.layout.${l}`, icon: { one: 'l1', two: 'llr', four: 'l22' }[l], scope: 'app',

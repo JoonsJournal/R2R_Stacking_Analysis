@@ -105,6 +105,8 @@ registerTerms({
   'core.win.recalc': '다시 계산',
   'core.results.restart': '서버가 다시 켜졌습니다 — 기다리던 계산은 다시 눌러 주세요',
   'core.results.dataChanged': '자료가 바뀌어 다시 계산합니다',
+  'core.cmd.noKindWindow': '이 창의 명령 — 그 창을 누르면 켜집니다',
+  'core.cmd.noView': '그 창에서 지금 할 것이 없음',
   'core.cell.waiting': '계산 중',
   'core.cell.noWait': '기다리지 않기',
   'core.cell.stale': '낡음 — 자료나 설정이 바뀌었습니다',

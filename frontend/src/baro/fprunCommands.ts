@@ -1,0 +1,35 @@
+// The FP 연속 차트 window's own commands (stage 4 차례 4 걸음 9 — ARCH_05 6.4 · 6.9 ⑥ · UI_05 3장): its buttons and its
+// quick menu's rows as commands. Its options are commands by themselves (core — the ribbon's tab of the kind · the
+// quick menu). These: what needs the drawing (전체 보기 · 값 맞춤 — the window's body does it) and what is done on the
+// bar pressed (Bar 보기에서 열기 — the old frame, by the bridge · 분석에서 빼기 / 다시 넣기 — the group's analysis
+// condition). Off unless a window of the kind is in use (core adds it).
+import type { CmdCtx, Command } from '../core/commands/types';
+import { kindTab } from '../core/windows/optionCommands';
+import { toLegacy } from './legacy/bridge';
+import { t } from '../core/terms';
+import { baroTree } from './treeRef';
+
+const TAB = kindTab('fprun');
+const pick = (c: CmdCtx) => (c.opt?.('rtPick') as { only?: string[] | null; drop?: string[] } | null) ?? null;
+const dropped = (c: CmdCtx) => !!(c.hit && (pick(c)?.drop ?? []).includes(c.hit.id));
+
+export const FPRUN_COMMANDS: Command[] = [
+  { id: 'fprun.full', term: 'baro.cmd.fprun.full', one: 'baro.cmd.fprun.fullOne', icon: 'fit', scope: 'window', needs: 'view',
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, search: true },
+    run: (c) => { c.view?.('fprun.full'); } },
+  { id: 'fprun.valueFit', term: 'baro.cmd.fprun.valueFit', one: 'baro.cmd.fprun.valueFitOne', icon: 'fity', scope: 'window', needs: 'view',
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, menu: 'other', search: true },
+    run: (c) => { c.view?.('fprun.valueFit'); } },
+  { id: 'fprun.openBar', term: 'baro.cmd.fprun.openBar', one: 'baro.cmd.fprun.openBarOne', scope: 'window', targets: ['bar'], badge: 'baro.badge.old',
+    place: { menu: 'open' },
+    when: (c) => (c.hit ? null : 'baro.cmd.fprun.noBar'),
+    run: (c) => { const tree = baroTree(); if (tree && c.hit) toLegacy({ tree, screen: 'bar', root: c.hit.root, members: [c.hit], say: c.say ?? (() => {}), words: (x) => t('baro.say.narrowed', x) }); } },
+  { id: 'fprun.dropBar', term: 'baro.cmd.fprun.dropBar', scope: 'window', targets: ['bar'], place: { menu: 'edit' }, needs: 'model',
+    label: (c) => t(dropped(c) ? 'baro.cmd.fprun.keepBar' : 'baro.cmd.fprun.dropBar'),
+    run: (c) => {
+      if (!c.hit) return;
+      const p = pick(c), drop = p?.drop ?? [];
+      const next = dropped(c) ? drop.filter((u) => u !== c.hit!.id) : [...drop, c.hit.id];
+      c.setOpt?.('rtPick', next.length || p?.only ? { only: p?.only ?? null, drop: next } : null);
+    } },
+];

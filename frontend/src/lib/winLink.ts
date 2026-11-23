@@ -47,6 +47,8 @@ export type WinLink = {
   look: null | ((uid: string) => void);
   /** The frame's tooltip for what is under the pointer (step 8); the old frame draws its own. */
   tip(lines: string[] | null, x: number, y: number): void;
+  /** What the chart does for the window's commands that need its drawing (step 9 — by command id); the old frame: none. */
+  handle(map: Record<string, () => boolean | void>): void;
   /** A 2판 window (for what only the old frame shows). */
   hosted: boolean;
 };
@@ -66,6 +68,7 @@ export function useWinLink(): WinLink {
     nav: (to) => nav(to),
     look: null,
     tip: () => {},
+    handle: () => {},
     hosted: false,
   }), [nav]);
   return host ?? old;

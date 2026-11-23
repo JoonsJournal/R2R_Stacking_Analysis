@@ -1,6 +1,7 @@
 // The app's one list of window kinds (ARCH_05 6.1 — fixed, checked at once). Stage 4 step 2 ①: the first kind only;
 // its body — rc8's chart given its rolls · options · view from outside — from 차례 4 걸음 4 (baro/fprunBody).
 import { FprunBody } from './fprunBody';
+import { FPRUN_COMMANDS } from './fprunCommands';
 import { FPRUN_OPTIONS } from './fprunOptions';
 import { defineKinds } from '../core/windows/kind';
 import './terms';
@@ -18,6 +19,7 @@ export const KINDS = defineKinds([
     takes: { unit: 'roll', way: 'concat', fit: 'both', mark: ['bar'], part: 'both', picks: ['roll', 'bar'], max: 20, over: 'refuse', same: ['product'], mixed: 'refuse', order: 'tree' },
     words: { mixed: 'baro.fprun.mixed' },
     options: FPRUN_OPTIONS, // (UI_05 1장 — stage 4 step 3)
+    commands: FPRUN_COMMANDS, // (step 9 — its buttons and menu rows; its options are commands by themselves)
     Body: FprunBody, // (step 4 — rc8's chart, given its rolls · options · view from outside)
     min: { w: 420, h: 280 },
   },
