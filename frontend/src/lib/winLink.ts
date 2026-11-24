@@ -53,6 +53,9 @@ export type WinLink = {
   exportXlsx: null | ((url: string, file: string) => void);
   /** A word on screen (step 13): a 2판 window says it from the term `key` (with its slots); the old frame says `old`. */
   w(key: string, slots: Record<string, string | number>, old: string): string;
+  /** Put text on the clipboard: the old frame's way (rc8 — the clipboard only, refused over plain http) or the frame's
+   *  (step 14 · G-f: over plain http the old way inside the click — U-96). Resolves to whether it went. */
+  copy(text: string): Promise<boolean>;
   /** A 2판 window (for what only the old frame shows). */
   hosted: boolean;
 };
@@ -75,6 +78,7 @@ export function useWinLink(): WinLink {
     handle: () => {},
     exportXlsx: null,
     w: (_k, _s, old) => old,
+    copy: async (text) => { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }, // (rc8 as it was — no clipboard over plain http: not copied)
     hosted: false,
   }), [nav]);
   return host ?? old;

@@ -12,6 +12,7 @@
 //                  the window's place are the frame's (none here).
 import { runXlsx } from './exportJob';
 import { useEffect, useMemo, useRef } from 'react';
+import { copyText } from '../core/platform';
 import { t } from '../core/terms';
 import type { TargetRef } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
@@ -87,6 +88,7 @@ export function useFprunLink(o: { win: string; root: string | null; rolls: Targe
       tip: (lines, x, y) => cur.current.tip(lines, x, y),
       handle: (map) => { cur.current.handlers.current = map; }, // (step 9: the body gives these to the frame's commands)
       w: (key, slots) => t(key, slots), // (step 13: the window's words from keys)
+      copy: (text) => copyText(text).then((r) => r.ok), // (step 14 · G-f: the frame's copy — the old way over plain http)
       exportXlsx: (url, file) => { void runXlsx(url, file, (s) => cur.current.say(s)); }, // (12-나: the frame's job list · its line)
       hosted: true,
     };

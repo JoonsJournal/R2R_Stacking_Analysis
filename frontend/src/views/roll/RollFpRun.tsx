@@ -681,7 +681,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const cs = r.series.filter((c) => !shown || shown.includes(keyOf(c)));
     const lines = [tsvHead(cs)];
     for (let k = 0; k < (cs[0]?.v?.length ?? 0); k++) if (V.parity === 'all' || (V.parity === 'odd') === r.layer_of.odd[k]) lines.push(tsvRow(r, k, cs));
-    try { await navigator.clipboard.writeText(lines.join('\n')); setCopied(Lr.current.w('baro.fprun.copied', { n: lines.length - 1 }, `${lines.length - 1}층 복사함`)); } catch { setCopied(Lr.current.w('baro.fprun.copyFailed', {}, '복사하지 못함 (브라우저가 막음)')); }
+    const went = await Lr.current.copy(lines.join('\n')).catch(() => false); // (step 14 · G-f: through the window — the 2판 frame copies over plain http too)
+    setCopied(went ? Lr.current.w('baro.fprun.copied', { n: lines.length - 1 }, `${lines.length - 1}층 복사함`) : Lr.current.w('baro.fprun.copyFailed', {}, '복사하지 못함 (브라우저가 막음)'));
     window.setTimeout(() => setCopied(null), 2500);
   };
   const xlsxCols = (a: number, b: number) => { void downloadUrl(api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity, x0: a, x1: b }), 'fp-run.xlsx'); }; // (7.1: never the window's address)
