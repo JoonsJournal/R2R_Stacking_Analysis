@@ -34,13 +34,16 @@ test('new frame: the five screens open from the ribbon buttons', async ({ page }
   const problems = watch(page);
   await page.goto('/data?shell=new');
   await settled(page);
-  for (const [tab, cmd, path] of [['설비 분석', 'eq.timeline', '/equipment'], ['설비 분석', 'go.roll', '/roll/'], ['롤 분석', 'go.bar', '/bar/'],
-    ['롤 분석', 'go.cause', '/cause'], ['파일', 'go.data', '/data']] as const) {
+  // (the screen's own tab: the ribbon follows the screen a moment after it opens — the next tab is pressed only after that,
+  //  or that follow takes the pressed tab away; FLAKY 11/24 — the second flake, a race of the test: U-86)
+  for (const [tab, cmd, path, rtab] of [['설비 분석', 'eq.timeline', '/equipment', 'eq'], ['설비 분석', 'go.roll', '/roll/', 'ro'], ['롤 분석', 'go.bar', '/bar/', 'ba'],
+    ['롤 분석', 'go.cause', '/cause', 'ca'], ['파일', 'go.data', '/data', 'home']] as const) {
     await page.getByRole('navigation', { name: '리본 탭' }).getByRole('tab', { name: tab }).click();
     await page.locator(`.ns-ribbon [data-cmd="${cmd}"]`).first().click();
     await settled(page);
     await expect(page).toHaveURL(new RegExp(path.replace(/\//g, '\\/')));
     await expect(page.locator('.nshell')).toBeVisible();
+    await expect(page.locator(`[data-rtab="${rtab}"]`)).toHaveAttribute('aria-selected', 'true');
   }
   expect(problems).toEqual([]);
 });
