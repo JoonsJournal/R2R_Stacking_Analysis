@@ -15,6 +15,8 @@ const DB_PW = (() => {
 
 export default defineConfig({
   testDir: 'e2e',
+  // S4-58: the API server is stopped with SIGTERM and waited for here — before Playwright's own stop (a SIGKILL of the group)
+  globalTeardown: './e2e/global-teardown.ts',
   timeout: 60_000,
   globalTimeout: 40 * 60_000, // 검토 R1-4: about twice a usual run (~17 min) — a hang names where it stopped instead of running on
   // O10 (rc4): the full check runs pytest's DB loads and the e2e servers on one PC — a locator waits up to 10 s (5 s
@@ -33,7 +35,8 @@ export default defineConfig({
   webServer: [
     {
       command: `cd ../backend && uv run python ../scripts/e2e_fixture.py ${DS} && R2R_DATASETS_DIR=${DS} R2R_RAW_DIR=${DS}/_raw_empty R2R_INCOMING_DIR=${DS}/_incoming R2R_CONFIG_DIR=${DS}/_config R2R_CACHE_DIR=${DS}/_cache uv run uvicorn app.main:app --host 127.0.0.1 --port ${ports.e2e_api}`,
-      // RC6 N2-2: stopped with SIGTERM and a wait, not a SIGKILL of the group (that leaks the pools' named semaphores on macOS)
+      // RC6 N2-2 meant SIGTERM and a wait — but Playwright 1.49 does not read `gracefulShutdown` (it SIGKILLs the group, which
+      // leaks the pools' named semaphores on macOS): the gentle stop is `e2e/global-teardown.ts` (S4-58)
       url: `${API}/health`, timeout: 120_000, reuseExistingServer: false, gracefulShutdown: { signal: 'SIGTERM', timeout: 15_000 }, env: { R2R_DB_PW_TEST: DB_PW, R2R_DB_PW_MERGE: DB_PW, R2R_DB_PW_TEST2: DB_PW, R2R_DB_PW_CLOSED: DB_PW },
     },
     {
