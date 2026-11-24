@@ -5,7 +5,10 @@
 // its ways to the old screens (Bar 보기 · 진단 · the animation) are step 6's (the channels) — inside this window's own
 // router meanwhile, they go nowhere. The diagnosis rows come with step 7 (asks).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import './fprun.css';
 import { useWindowHandlers } from '../core/app/handlers';
+import { color, theme } from '../core/style/theme';
+import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { CellLine, CellSay, Icon } from '../core/frame';
 import type { Diagnosis, RollTrend } from '../api';
 import { excludeOf } from '../lib/rollTrend';
@@ -55,6 +58,11 @@ const ZOOM_REST = 250;
 
 export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip, report }: BodyProps) {
   const reportRef = useRef(report); reportRef.current = report; // (step 11: the chart's head line · notes go to the frame)
+  // 12-가 (ARCH_05 6.9 ⑥-가 · S2-26): the chart draws with the theme's colour names and the frame's text sizes
+  const th = theme();
+  // (review S4-23: the light theme is rc8's light picture — the colours by name, the old sizes and layout; the new sizes and
+  //  rules — 12 px · the line rule · no note on the canvas — in the dark theme, where the dark gate measures)
+  const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: th === 'dark' ? 'new' : 'old' }), [th]);
   const settings = useOldSettings();
   // (S4-36: the frame draws again for many reasons — what the chart is given stays the same object until it changes, so
   // the chart's body is not drawn again for nothing)
@@ -175,7 +183,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
             <WinLinkContext.Provider value={link}>
               <WinDataContext.Provider value={data}>
                 <WinRtContext.Provider value={rt}>
-                  {chart}
+                  <PaintProvider value={paint}>{chart}</PaintProvider>{/* (12-가: colours and text sizes by name — the theme's) */}
                 </WinRtContext.Provider>
               </WinDataContext.Provider>
             </WinLinkContext.Provider>

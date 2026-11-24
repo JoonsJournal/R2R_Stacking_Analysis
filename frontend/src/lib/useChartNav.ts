@@ -27,6 +27,10 @@ export interface NavSpec {
   onPoint?: (u: number) => void; // a click: select that point
   onOpen?: (u: number) => void; // a double click / [Bar 보기] click
   onEnter?: (u: number) => void; // Enter on the point chosen (a 2판 window — U-43: the double click is the detail pane there; none: the old rule)
+  // review S4-23 (나) · U-80: a 2판 window does UI_02's keys (given only there — the old frame keeps its keys, U-86)
+  onLayer?: (dir: -1 | 1, big: boolean) => void; // ↑ ↓ the chosen layer ± 1 (Shift ± 10) — B-20
+  onSpanStep?: (dir: -1 | 1) => void; // Shift + ← → the span one step wider or narrower from the point — B-19
+  onHomeAll?: () => void; // Home: both axes back — B-22 (Ctrl + A — B-23 — is the frame's: core/app/keys)
   onSpan?: (a: number, b: number) => void; // [구간 선택]
   onOpenSpan?: (a: number, b: number) => void; // [Bar 보기] drag
   onStep?: (dir: -1 | 1) => void; // ← → (↑ ↓ on a vertical main axis) when the chart has no onNudge
@@ -200,7 +204,10 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
         if (c.hasSelection?.()) c.onClear?.(); else { c.onClear?.(); c.setTool('select'); }
         return;
       }
+      if (e.key === 'Home' && c.onHomeAll) { e.preventDefault(); count('key.home'); c.onHomeAll(); return; }
       if (e.key === 'Home') { e.preventDefault(); count('key.home'); c.setRange(null); return; }
+      if (c.axis === 'x' && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && c.onLayer) { e.preventDefault(); count('key.updown'); c.onLayer(e.key === 'ArrowUp' ? 1 : -1, e.shiftKey); return; }
+      if ((e.key === back || e.key === fwd) && e.shiftKey && c.onSpanStep) { e.preventDefault(); count('key.shift+arrow'); c.onSpanStep(e.key === fwd ? 1 : -1); return; }
       // v0.7.0 U-43: Enter = Bar 분석 on the point chosen (the new frame; the old one had the double click for it)
       if (e.key === 'Enter' && lastPoint != null && (c.onEnter || (shellMode() === 'new' && c.onOpen))) { e.preventDefault(); count('key.enter'); (c.onEnter ?? c.onOpen)!(lastPoint); return; }
       if (e.key === back || e.key === fwd) {

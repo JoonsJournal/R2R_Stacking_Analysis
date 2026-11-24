@@ -11,6 +11,9 @@ export type Paint = {
   size: (role: 'tick' | 'label') => number;
   /** The canvas font family. */
   family: string;
+  /** 'old': the colours by name but the old sizes and layout (review S4-23 — the 2판 window's light theme is rc8's light
+   *  picture); 'new' (none): the new frame's sizes and rules. */
+  look?: 'new' | 'old';
 };
 
 const PaintContext = createContext<Paint | null>(null);
@@ -21,7 +24,7 @@ export function usePaint() {
   const p = useContext(PaintContext);
   return useMemo(() => ({
     pc: (name: string, old: string): string => (p ? p.color(name) : old),
-    pf: (role: 'tick' | 'label', old: string): string => (p ? old.replace(/\d+px\s+[^,]+(,.*)?$/, `${p.size(role)}px ${p.family}`) : old),
-    on: !!p,
+    pf: (role: 'tick' | 'label', old: string): string => (p && p.look !== 'old' ? old.replace(/\d+px\s+[^,]+(,.*)?$/, `${p.size(role)}px ${p.family}`) : old),
+    on: !!p && p.look !== 'old',
   }), [p]);
 }

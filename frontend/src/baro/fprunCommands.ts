@@ -44,10 +44,7 @@ export const FPRUN_COMMANDS: Command[] = [
     } },
 ];
 
-/** Where the FP 연속 차트 does otherwise than the frame's map (UI_02 — review S4-54; as `useChartNav` does it now). */
-export const FPRUN_MAP = [
-  { keys: 'baro.map.k.shiftArrows', does: 'baro.map.shiftArrows' },
-  { keys: 'baro.map.k.updown', does: 'baro.map.updown' },
-  { keys: 'Home', does: 'baro.map.home' },
-  { keys: 'Ctrl+A', does: 'baro.map.all' },
-];
+/** Where the FP 연속 차트 does otherwise than the frame's map (UI_02 — review S4-54): none since S4-23 (나) — a 2판 window
+ *  does UI_02's keys (Shift + ← → · ↑ ↓ · Home both axes; Ctrl + A was the frame's already). A row goes here only with its
+ *  reason. */
+export const FPRUN_MAP: { keys: string; does: string }[] = [];

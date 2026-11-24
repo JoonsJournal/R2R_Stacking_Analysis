@@ -473,7 +473,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (nb) choose(nb.i0, point?.cam ?? charts[0]?.cam ?? '');
   };
   // RC6 1 ← →: the chosen point a layer (of the parity shown); with the zoom key, a bar (as before); no point: the zoomed window
-  const nudge = (dir: -1 | 1, big: boolean) => {
+  const nudge = (dir: -1 | 1, big: boolean, times = 1) => {
     if (!d || !point) { step(dir); return; }
     const L0 = point.layer ?? colInfo(point.col)?.layer, lane: 'odd' | 'even' | undefined = split2 && L0 != null ? (L0 % 2 ? 'odd' : 'even') : undefined; // (두 칸: the lane of the point — B32)
     if (big) {  // the zoom key: the next bar at the same place in it (its last layer if shorter); the window follows when needed
@@ -487,8 +487,35 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     }
     // a layer (the next of the same parity in 홀수층 / 짝수층); a thinned chart shows a column of several layers — one column
     const by = d.step > 1 ? d.step : V.parity === 'all' && !lane ? 1 : 2;
-    const col = Math.max(0, Math.min(d.x - 1, point.col + dir * by));
+    const col = Math.max(0, Math.min(d.x - 1, point.col + dir * by * times));
     choose(snap(col, lane), point.cam, undefined, lane);
+  };
+  // review S4-23 (나) · UI_02 B-20: ↑ ↓ — the chosen layer ± n within its bar (the exact layer; the column that holds it)
+  const layerStep = (n: number) => {
+    if (!d || !point) return;
+    const ci = colInfo(point.col); if (!ci) return;
+    const bi = ci.bar, b = d.bars[bi]; if (!b) return;
+    const L0 = point.layer ?? ci.layer;
+    // (the bar's columns through colInfo — the data is windowed and thinned: a column's layer is not layer_of[col])
+    let best = -1, bestD = Infinity, lo = Infinity, hi = -Infinity;
+    const cols: [number, number][] = [];
+    for (let k = b.i0; k < b.i1; k++) { const c = colInfo(k); if (!c || c.bar !== bi) continue; cols.push([k, c.layer]); lo = Math.min(lo, c.layer); hi = Math.max(hi, c.layer); }
+    const target = Math.max(b.l0 ?? lo, Math.min(b.l1 ?? hi, L0 + n));
+    for (const [k, l] of cols) { const dd = Math.abs(l - target); if (dd < bestD) { bestD = dd; best = k; } }
+    if (best < 0) return;
+    choose(best, point.cam, { bar: bi, layer: target });
+    setPoint((p) => (p ? { ...p, layer: target, bar: bi } : p)); // (choose keeps no layer when it is the column's own — here it is the one asked for)
+  };
+  // review S4-23 (나) · UI_02 B-19: Shift + ← → — the span one step wider or narrower, from the point (its far end moves)
+  const spanStep = (dir: -1 | 1) => {
+    if (!d) return;
+    const by = d.step > 1 ? d.step : V.parity === 'all' ? 1 : 2;
+    const anchor = point?.col ?? sel?.a;
+    if (anchor == null) return;
+    const far = sel ? (sel.b - 1 === anchor ? sel.a : sel.b - 1) : anchor;
+    const end = Math.max(0, Math.min(d.x - 1, far + dir * by));
+    const s2 = { a: snap(Math.min(anchor, end)), b: snap(Math.max(anchor, end)) + 1 };
+    setSel(s2); followSpan(s2);
   };
   // RC7 묶음 7 B11: 홀수층 / 짝수층 with a thinned column (several layers a column) — the column's layer of that parity
   // (snap only moves whole columns at one layer a column)
@@ -759,6 +786,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     uAt: (px: number) => (ax ? ax.u(px) : 0), colOfU: (u: number) => colOfU(u, d.bars) ?? 0, setTool, colAt, onStep: step, onNudge: nudge,
     hasSel: () => !!(sel || point),
     onEnter: Lr.current.hosted ? (col: number, cam?: string) => openAt(snap(col), cam) : undefined, // (step 10 · U-43: a 2판 window — Enter opens the bar; the double click is the detail pane)
+    ...(Lr.current.hosted ? { // (review S4-23 (나) · U-80: UI_02's keys in a 2판 window)
+      onLayer: (dir: -1 | 1, big: boolean) => layerStep(dir * (big ? 10 : 1)), // (B-20: the layer itself, ± 1 · ± 10 — a thinned column holds several)
+      onSpanStep: spanStep,
+      onHomeAll: () => { setZoom(null); setVaxes({}); setFit((n) => n + 1); },
+    } : {}),
     onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => choose(snap(col, lane), cam, exact, lane), onOpen: (col: number, cam?: string) => { const look = Lr.current.look; const ci = look ? colInfo(snap(col)) : null; if (look && ci && d.bars[ci.bar]) look(d.bars[ci.bar].uid); else openAt(snap(col), cam); }, // (step 8 · U-43: a 2판 window — the detail pane)
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); Lr.current.setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
@@ -932,6 +964,7 @@ interface ChartNav {  // (units: the common bar axis — u; the chart's columns 
   uAt: (px: number) => number; colOfU: (u: number) => number; colAt: (px: number) => number;
   onStep: (dir: -1 | 1) => void; onNudge: (dir: -1 | 1, big: boolean) => void; hasSel: () => boolean;
   onEnter?: (col: number, cam?: string) => void; // (step 10 · U-43)
+  onLayer?: (dir: -1 | 1, big: boolean) => void; onSpanStep?: (dir: -1 | 1) => void; onHomeAll?: () => void; // (S4-23 (나))
   onContext: (col: number, c: FpRunSeries, zone: 'plot' | 'value' | 'name', x: number, y: number) => void; onMenuKey: (rect: DOMRect) => void; onCopy: () => void; onPoint: (col: number, cam: string, exact?: { bar: number; layer: number }, lane?: 'odd' | 'even') => void; onOpen: (col: number, cam?: string) => void;
   onSpan: (a: number, b: number) => void; onOpenSpan: (a: number, b: number) => void; onClear: () => void; onHover: (col: number | null) => void; fit: number;
 }
@@ -1147,6 +1180,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       nav.onPoint(nav.colOfU(u), s.cam, hit ? { bar: Math.floor(hit[2] / 100000), layer: hit[2] % 100000 } : undefined, lane); // (두 칸: the lane's parity — B32)
     }, onOpen: (u) => nav.onOpen(nav.colOfU(u), title ? undefined : s.cam),
     onEnter: nav.onEnter ? (u) => nav.onEnter!(nav.colOfU(u), title ? undefined : s.cam) : undefined, // (step 10 · U-43)
+    onLayer: nav.onLayer, onSpanStep: nav.onSpanStep, onHomeAll: nav.onHomeAll, // (S4-23 (나): a 2판 window's UI_02 keys)
     onSpan: (a, b) => nav.onSpan(nav.colOfU(a), nav.colOfU(b)), onOpenSpan: (a, b) => nav.onOpenSpan(nav.colOfU(a), nav.colOfU(b)),
     onStep: nav.onStep, onNudge: nav.onNudge, hasSelection: nav.hasSel, onClear: nav.onClear,
     onContext: (u, cx, cy, target) => {  // RC6 3: the name (bold) → the row's menu; the rest of the label → the value axis' menu

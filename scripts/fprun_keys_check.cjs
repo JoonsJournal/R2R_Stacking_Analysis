@@ -34,6 +34,17 @@ const BASE = process.argv[2];
     await p.keyboard.press('ArrowRight'); await p.waitForTimeout(700);
     const p2 = await pt();
     check(`→ moves the point chosen ("${p1}" → "${p2}")`, p1 && p2 && p1 !== p2, { p1, p2 });
+    // S4-23 (나) · UI_02: ↑ = the chosen layer + 1 · Shift + → = a span from the point · Ctrl + A takes no text
+    await p.keyboard.press('ArrowUp'); await p.waitForTimeout(700);
+    const p2b = await pt();
+    const lay = (x) => Number((/· (\d+)층/.exec(x ?? '') ?? [])[1]);
+    await p.keyboard.press('Shift+ArrowRight'); await p.waitForTimeout(700);
+    const selNote = await p.locator('.core-win', { has: w }).first().locator('[data-note=sel]').textContent({ timeout: 1000 }).catch(() => null);
+    // (Ctrl + A: held back from the browser — the frame's (core/app/keys, since 11/23); headless Chrome selects nothing
+    //  either way, so the check is the key's default prevented)
+    const selText = (await p.evaluate(() => { const mac = /Mac/.test(navigator.platform); const e = new KeyboardEvent('keydown', { key: 'a', metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })) ? '' : 'not held back';
+    check(`↑ the layer + 1 (${lay(p2)} → ${lay(p2b)}) · Shift + → a span ("${selNote}") · Ctrl + A held back (the frame's — ${selText || 'yes'})`, lay(p2b) === lay(p2) + 1 && !!selNote && selText.length === 0, { p2, p2b, selNote, selText: selText.slice(0, 40) });
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     await p.keyboard.press('Escape'); await p.waitForTimeout(600);
     const p3 = await pt();
     check(`Esc lets go of it ("${p3}")`, !p3, p3);
@@ -45,7 +56,14 @@ const BASE = process.argv[2];
     const lastSeen = await help.evaluate((el) => { el.scrollTop = el.scrollHeight; const r = el.getBoundingClientRect(), l = [...el.querySelectorAll('dd')].pop().getBoundingClientRect(); return l.bottom <= r.bottom + 1 && l.bottom <= window.innerHeight; });
     check('[?]: its last row is reached (the table scrolls inside the dialog)', lastSeen, lastSeen);
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-    check(`[?] shows the window's map (UI_02 — S4-54): ${nk} rows where it does otherwise · ${nf} of the frame's (Enter = 엶) · Esc closes it`, nk === 4 && nf === 22 && enterRow.some((x) => x.startsWith('엶')) && (await help.count()) === 0, { nk, nf, enterRow: enterRow.slice(0, 3) });
+    check(`[?] shows the window's map (UI_02 — S4-54): ${nk} rows where it does otherwise (S4-23 (나): none) · ${nf} of the frame's (Enter = 엶) · Esc closes it`, nk === 0 && nf === 22 && enterRow.some((x) => x.startsWith('엶')) && (await help.count()) === 0, { nk, nf, enterRow: enterRow.slice(0, 3) });
+    // S4-23 (나) · UI_02 B-22: Home — both axes back (a row's value axis made by hand goes back too)
+    await p.mouse.move(plot.x + plot.width * 0.5, plot.y + plot.height * 0.5);
+    await p.keyboard.down('Shift'); for (let i = 0; i < 4; i++) { await p.mouse.wheel(0, -60); await p.waitForTimeout(40); } await p.keyboard.up('Shift'); await p.waitForTimeout(600);
+    const yz0 = await w.locator('[data-testid=fprun-label]').first().getAttribute('data-yz');
+    await p.keyboard.press('Home'); await p.waitForTimeout(800);
+    const yz1 = await w.locator('[data-testid=fprun-label]').first().getAttribute('data-yz');
+    check(`Home: both axes back — the row's value axis by hand (${yz0}) → the chart's (${yz1})`, yz0 === 'manual' && yz1 === '1', { yz0, yz1 });
     // keep (step 12): the zoom is the rolls' — other rolls chosen, the window looks at the whole run
     await p.mouse.move(plot.x + plot.width * 0.5, plot.y + plot.height * 0.5);
     const zk = await p.evaluate(() => (/Mac/.test(navigator.platform) ? 'Meta' : 'Control'));
