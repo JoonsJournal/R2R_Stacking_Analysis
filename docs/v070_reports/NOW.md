@@ -1,3 +1,10 @@
+점검 요청: 있음 — **S4-60 (ㄴ) + 첫 본보기의 `hoverText` 걷기 + S4-62** · 코드 `dd495ad`((ㄴ)) · `78b058b`(hoverText) · **받지 않은 코드 둘(아래 S4-58 의 것과 이것)이라 여기서 기다림 — 다음은 14**
+  **먼저 볼 파일 셋**: `frontend/src/core/commands/registry.ts`(`withRuns`) · `frontend/src/core/app/handlers.ts`(ref 를 받는 등록) · `scripts/fprun_frame_check.cjs`(S4-48 줄을 "가리키면 틀의 툴팁"으로)
+  ① **(ㄴ)** — 어젯밤의 패치를 그대로 깨끗한 맥에서: 단위 447(`withRuns` 시험 — `run` 을 채우지 않으면 짐) · 스크립트 열여덟 모두(어젯밤 진 셋 — `fprun_window` · `fprun_cmds` · `fprun_options` 10 / 10 — 모두 지남 → 어젯밤의 것은 맥의 것) · same 셋 0. 등록을 빈 것으로 바꾸면 `fprun_cmds_check` 가 짐. 걷은 줄: `fprunBody` 의 손잡이를 늘어놓던 넷 → 하나 · `fprunCommands` 의 `run` 셋(`fprun.png` · `fprun.xlsx` 는 리본의 내보내기와 한 손잡이를 나눠 `run` 을 둠).
+  ② **`hoverText` 걷기**(옛 틀의 `RollFpRun` — 넷 + 도움 함수): 다시 `title`(옛 틀은 rc8 그대로) · 2판은 S4-60 (ㄱ) 이 틀의 툴팁으로. 시험을 바꿈: `fprun_frame_check` 의 S4-48 줄 — 본문의 `title` 이 있어도 되고, **가리키면 틀의 툴팁 · 남은 `title` 0**(넷을 가리킴 · 본문의 title 10) · `fprun_words_check` 가 `title` 도 읽음(열쇠 밖의 말 0). 옛 틀의 문: **e2e 전부 848 지남 · 흔들림 0 · 4 건너뜀 · 세마포어 9721 → 9721** · T-2 여덟 같음 · 옛 틀의 FP 창 그림 0 · 2판 창 p95 24 ~ 44 ms(다른 창 30 · 44).
+  ③ **S4-62 의 답**: 같은 판(`78b058b` 의 빌드)으로 T-2 를 두 번 — 첫째 `point` 2 · `zoomPoint` 16 화소(`_D.png` — 솎아 그린 점 줄의 낱 화소 몇, 모양 · 선이 아님), **둘째 여덟 모두 0**. 걸음 6 의 `pointerFrom` 11 도 이 판에선 0. 판이 같아도 찍을 때마다 오가는 낱 화소(S4-40 의 "같은 판끼리의 잡음 0 ~ 35")로 봄 — 고친 것 때문에 생긴 화소가 아님.
+  - **U-번호와 부딪치는 줄**: 없음.
+
 점검 요청: 있음 — **M-9 + S4-58(세마포어를 남기던 곳) + 빚(옛 틀의 e2e 전부)** · 코드 `81bbab3` · 보고 `0ea8c34`(M-9)
   **먼저 볼 파일 셋**: `frontend/e2e/global-teardown.ts`(고침) · `frontend/playwright.config.ts`(그것을 부름 · 틀렸던 주석) · `backend/app/jobs/remote.py`(로드가 세마포어를 쥐는 곳 — 고치지 않음)
   ① **M-9**: 위의 줄(세마포어 9,991 · 스왑 0 · DB 둘 healthy).
