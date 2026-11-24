@@ -203,6 +203,8 @@ export function WindowBox(p: {
   onClose?: () => void;
   /** ⋯ — the window's commands; off with its reason until the frame has the menu (U-46). */
   moreOff?: string;
+  /** [?] — the window's operations (step 12 — ARCH_05 6.1 `help`). */
+  onHelp?: () => void;
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
   // stale is a sentence (14 px): when it does not fit the toolbar it becomes a band under it (UI_06 Q3 · P-7)
@@ -220,6 +222,7 @@ export function WindowBox(p: {
         {p.sync && <span className="t-mark core-chip" {...tip({ name: t('core.sync.group', { tag: p.sync }) })}>{p.sync}</span>}
         <span className="core-grow" />
         {p.line && <span className="t-body core-ellipsis core-win-line" {...tip({ name: p.line, onlyCut: true })}>{p.line}</span>}
+        {p.onHelp && <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.help') })} aria-label={t('core.cmd.help')} onClick={p.onHelp} onMouseDown={(e) => e.stopPropagation()} data-cmd="win.help"><Icon name="help" size={16} /></button>}
         <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.more'), off: p.moreOff })} aria-label={t('core.cmd.more')} {...offProps(!!p.moreOff)} data-cmd="win.more"><Icon name="more" size={16} /></button>
         <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.close'), off: p.onClose ? undefined : t('core.off.noClose') })} aria-label={t('core.cmd.close')}
           {...offProps(!p.onClose, p.onClose)} onMouseDown={(e) => e.stopPropagation()} data-cmd="win.close"><Icon name="x" size={16} /></button>

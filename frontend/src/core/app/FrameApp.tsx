@@ -9,6 +9,8 @@ import { openResults, ResultsContext, type Job } from '../results';
 import { closeTop, Dialog, Icon, JobList, QuickMenu, Ribbon, SearchBox, StartPanel, StatusLine, TipHost, type FindGroup } from '../frame';
 import { useJobs } from './jobs';
 import { runHandler } from './handlers';
+import { MapTable } from '../frame/MapTable';
+import { FRAME_MAP } from '../windows/map';
 import { optionsOf, setOption } from '../windows/options';
 import { view } from '../ws/view';
 import { windowId } from './world';
@@ -142,7 +144,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}
-      <BoardArea def={def} W={W} S={S} B={B} toolsOf={winTools} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(ref, x, y) => setMenu({ x, y, ref, opener: null })} onLook={(ref) => D.lookAt(ref)} cover={<>
+      <BoardArea def={def} W={W} S={S} B={B} toolsOf={winTools} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(ref, x, y) => setMenu({ x, y, ref, opener: null })} onLook={(ref) => D.lookAt(ref)} cover={<>
       {start && (
         <>
           <StartPanel close={() => setStart(false)} cards={(def.start ?? []).map((x) => { const c = cmds.get(x.cmd); return c ? { id: x.cmd, text: c.label?.(ctx()) ?? t(c.term), one: c.one ? t(c.one) : '', icon: x.icon, unit: x.unit,

@@ -16,8 +16,9 @@ import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
 
-export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, toolsOf }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, toolsOf, onHelp }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
   /** A window's tool row from the command list (step 11 — that window as the context). */ toolsOf?: (win: string) => Button[];
+  /** The window's [?] (step 12): its operations. */ onHelp?: (kind: string) => void;
   /** The frame's quick menu (a window's body asks it for a target — step 6). */ onMenu?: (ref: TargetRef, x: number, y: number) => void;
   /** The detail pane looks at a target (a double click in a window — U-43, step 8). */ onLook?: (ref: TargetRef) => void;
   /** [시작] in the empty board's words (UI_08 H-2). */ onStart?: () => void;
@@ -55,7 +56,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
             : stateOf(r, showPicked, kind.words);
           return (
             <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={targetOf(r)} count={r?.n.units ?? 0}
-              line={r && !empty ? reports[id]?.line ?? undefined : undefined} notes={r && !empty ? reports[id]?.notes : undefined}
+              line={r && !empty ? reports[id]?.line ?? undefined : undefined} notes={r && !empty ? reports[id]?.notes : undefined} onHelp={onHelp ? () => onHelp(kind.id) : undefined}
               onFocus={() => { if (W.focused !== id) W.sync.focus(id); }} onClose={() => W.act(closeWindow(view(W.ws.model), { host: W.host, win: id }))} moreOff={t('core.win.moreLater')}
               tools={r && !empty ? toolsOf?.(id) ?? [] : []} state={state}>
               {r && <kind.Body resolved={r} opt={optionsOf(W.w, kind, id)} setOpt={(key, v) => W.act(setOption(view(W.ws.model), kind, id, key, v))} win={id}

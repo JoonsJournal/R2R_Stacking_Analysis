@@ -40,3 +40,16 @@ export const FPRUN_COMMANDS: Command[] = [
       c.setOpt?.('rtPick', next.length || p?.only ? { only: p?.only ?? null, drop: next } : null);
     } },
 ];
+
+/** What the chart does besides the frame's map (step 12 — ARCH_05 6.6 `map`; as `useChartNav` does it). */
+export const FPRUN_MAP = [
+  { keys: 'baro.map.k.drag', does: 'baro.map.drag' },
+  { keys: 'baro.map.k.pan', does: 'baro.map.pan' },
+  { keys: 'baro.map.k.zoom', does: 'baro.map.zoom' },
+  { keys: 'baro.map.k.vzoom', does: 'baro.map.vzoom' },
+  { keys: 'baro.map.k.arrows', does: 'baro.map.arrows' },
+  { keys: 'baro.map.k.ctrlArrows', does: 'baro.map.ctrlArrows' },
+  { keys: 'Home', does: 'baro.map.home' },
+  { keys: 'Ctrl+C', does: 'baro.map.copy' },
+  { keys: 'Esc', does: 'baro.map.esc' },
+];

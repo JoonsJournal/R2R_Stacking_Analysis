@@ -1,6 +1,7 @@
 // Stage 4 차례 4 걸음 10 (U-43 · ARCH_05 6.1 map): the keys of the FP 연속 차트 window — → moves the point chosen on (the
 // next shown layer — the window's own key) · Esc lets go of it · Enter on the point opens that bar (U-43 — the double click is the
-// detail pane; Enter = open: the old frame's Bar screen by the bridge) · no request fails · no page error.
+// detail pane; Enter = open: the old frame's Bar screen by the bridge) · the window's [?] shows its map (step 12) · no
+// request fails · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_keys_check.cjs <base url>
 const { chromium } = require('playwright');
 
@@ -35,6 +36,13 @@ const BASE = process.argv[2];
     await p.keyboard.press('Escape'); await p.waitForTimeout(600);
     const p3 = await pt();
     check(`Esc lets go of it ("${p3}")`, !p3, p3);
+    // the window's [?] (step 12 — the map): what the chart does besides the frame's · the frame's · Esc closes it
+    await p.locator('.core-win', { has: w }).first().locator('[data-cmd="win.help"]').click(); await p.waitForTimeout(400);
+    const help = p.locator('[data-testid=win-help]');
+    const nk = await help.locator('[data-map=kind] dt').count(), nf = await help.locator('[data-map=frame] dt').count();
+    const enterRow = await help.locator('[data-map=frame] dd').allTextContents();
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    check(`[?] shows the window's map: ${nk} rows of its own · ${nf} of the frame's (Enter = 엶) · Esc closes it`, nk === 9 && nf === 8 && enterRow.includes('그것을 엶') && (await help.count()) === 0, { nk, nf, enterRow });
     await p.mouse.click(plot.x + plot.width * 0.4, plot.y + plot.height * 0.5); await p.waitForTimeout(900);
     const url0 = p.url(), pages0 = ctx.pages().length;
     const head0 = await p.locator('[data-testid=detail-head]').textContent().catch(() => null);

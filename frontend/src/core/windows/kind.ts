@@ -74,7 +74,10 @@ export type WindowKind = {
   /** The window's own commands (step 9 — its buttons and its quick menu rows; `scope: 'window'`). Its options are
    *  commands by themselves (core/windows/optionCommands). */
   commands?: Command[];
-  /** Later steps (ARCH_05 6.1): Marks · map · detail · exports · help · keep. */
+  /** The operations of this window that the frame's map does not have or does otherwise (ARCH_05 6.1 `map` · 6.6 —
+   *  step 12): the keys (as written: `Ctrl` is ⌘ on a Mac) and a term key of what they do. Shown by the window's [?]. */
+  map?: { keys: string; does: string }[];
+  /** Later steps (ARCH_05 6.1): Marks · detail · exports · keep. */
 };
 
 export type Kinds = { list: WindowKind[]; get(id: string): WindowKind | undefined };

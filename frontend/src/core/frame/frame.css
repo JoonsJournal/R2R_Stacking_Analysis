@@ -164,6 +164,11 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-opt-num { width: 80px; }
 .core-opt-num[aria-invalid] { border-color: var(--status-crit); }
 .core-opt-off { color: var(--text-3); }
+/* the window's [?] (step 12) */
+.core-map-wrap { display: flex; flex-direction: column; gap: 12px; min-width: 420px; }
+.core-map-rows { padding: 0; }
+.core-map-rows dd { text-align: left; }
+.core-map-keys { white-space: nowrap; }
 .core-seg-btn { padding: 2px 8px; border: 1px solid var(--stroke-1); border-radius: 4px; background: none; color: var(--text-2); cursor: pointer; }
 .core-seg-btn.on { background: var(--fill-selected); border-color: var(--stroke-2); }
 .core-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 6px; }
