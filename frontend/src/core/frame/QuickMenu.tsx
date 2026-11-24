@@ -12,7 +12,11 @@ export type MenuLine = { id: string; text: string; hint?: string; off?: string; 
 export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number; head: string; groups: MenuLine[][]; close: () => void }) {
   const box = useRef<HTMLDivElement | null>(null);
   const [at, setAt] = useState({ x, y });
-  const [open, setOpen] = useState<string | null>(null); // (the line whose values are shown beside it — S4-52)
+  const [openAt, setOpenAt] = useState<{ id: string; x: number; y: number } | null>(null); // (the line whose values are shown beside it — S4-52)
+  const open = openAt?.id ?? null;
+  // (5단계 차례 1: the lines scroll when the menu is taller than the screen — U-100's 1366 × 768 — so a values list is
+  //  placed on the screen beside its line, not inside the scrolled box that would cut it)
+  const setOpen = (id: string | null) => { const r = id ? box.current?.querySelector(`[data-cmd="${id}"]`)?.getBoundingClientRect() : null; setOpenAt(id && r ? { id, x: r.right, y: r.top - 4 } : null); };
   useOnTop(true, close);
   useLayoutEffect(() => { // inside the window
     const r = box.current?.getBoundingClientRect();
@@ -26,7 +30,7 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
     return () => document.removeEventListener('pointerdown', away, true);
   }, [close]);
   const move = (d: 1 | -1 | 'first' | 'last') => {
-    const items = [...(box.current?.querySelectorAll<HTMLElement>(':scope > .core-menu-group > [role=menuitem]') ?? [])]; // (the menu's own lines — a values list moves by its own keys)
+    const items = [...(box.current?.querySelectorAll<HTMLElement>(':scope > .core-menu-scroll > .core-menu-group > [role=menuitem]') ?? [])]; // (the menu's own lines — a values list moves by its own keys)
     const i = items.indexOf(document.activeElement as HTMLElement);
     const j = d === 'first' ? 0 : d === 'last' ? items.length - 1 : (i + d + items.length) % items.length;
     items[j]?.focus();
@@ -40,6 +44,7 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
         else if (e.key === 'Home') { e.preventDefault(); move('first'); } else if (e.key === 'End') { e.preventDefault(); move('last'); }
       }}>
       <div className="core-menu-head t-label core-ellipsis">{head}</div>
+      <div className="core-menu-scroll">
       {shown.map((g, gi) => (
         <div key={gi} role="group" className="core-menu-group">
           {g.map((l) => (l.sub ? (
@@ -50,7 +55,7 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
               onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setOpen(l.id); requestAnimationFrame(() => (box.current?.querySelector(`[data-sub="${l.id}"] [role^=menuitem]:not([aria-disabled=true])`) as HTMLElement | null)?.focus()); } }}>
               <span className="core-grow">{l.text}</span><span className="t-tick core-menu-hint" aria-hidden="true">▸</span>
               {open === l.id && (
-                <div className="core-menu core-submenu" role="menu" aria-label={l.text} data-sub={l.id}
+                <div className="core-menu core-submenu" role="menu" aria-label={l.text} data-sub={l.id} style={openAt ? { left: openAt.x, top: Math.max(4, Math.min(openAt.y, window.innerHeight - 4 - 30 * l.sub.length)) } : undefined}
                   onKeyDown={(e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setOpen(null); (box.current?.querySelector(`[data-cmd="${l.id}"]`) as HTMLElement | null)?.focus(); } }}>
                   {l.sub.map((v) => (
                     <div key={v.id} role="menuitemradio" aria-checked={!!v.on} tabIndex={-1} aria-disabled={v.off ? true : undefined} data-cmd={v.id}
@@ -75,6 +80,7 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
           )))}
         </div>
       ))}
+      </div>
     </div>
   );
 }

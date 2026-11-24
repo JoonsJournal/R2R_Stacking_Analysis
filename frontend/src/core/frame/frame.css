@@ -284,7 +284,8 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 /* a thing's values beside its name in the quick menu (review S4-52) */
 .core-menu-parent { position: relative; }
 .core-menu-parent.open { background: var(--fill-hover); }
-.core-submenu { position: absolute; left: 100%; top: -4px; min-width: 160px; }
+.core-submenu { position: fixed; min-width: 160px; }
+.core-menu-scroll { max-height: calc(100vh - 48px); overflow-y: auto; } /* (taller than the screen: the lines scroll — 5단계 차례 1) */
 .core-menu-mark { display: inline-block; width: 16px; }
 
 /* a tool row button with values (review S4-51) */

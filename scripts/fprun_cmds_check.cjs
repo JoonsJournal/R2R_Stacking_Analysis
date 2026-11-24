@@ -65,7 +65,7 @@ const BASE = process.argv[2];
     const parent = p.locator('[data-testid=quick-menu] [aria-haspopup=menu]', { hasText: '이상 bar' }).first();
     await parent.hover(); await p.waitForTimeout(300);
     const vals = await p.locator('[data-testid=quick-menu] [data-sub] [role=menuitemradio]').evaluateAll((e) => e.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
-    const bare = await p.locator('[data-testid=quick-menu] > .core-menu-group > [role=menuitem]').evaluateAll((e) => e.map((x) => x.textContent.trim()));
+    const bare = await p.locator('[data-testid=quick-menu] > .core-menu-scroll > .core-menu-group > [role=menuitem]').evaluateAll((e) => e.map((x) => x.textContent.trim()));
     check(`S4-52: "이상 bar ▸" holds its values (${vals.join(' · ')}) · no bare value line at the top`, vals.length === 3 && vals[0].endsWith('*') && !bare.some((x) => ['포함', '제외', '이상만', '점', '선'].includes(x)), { vals, bare });
     await p.locator('[data-testid=quick-menu] [role=menuitem]', { hasText: '이 bar 를 분석에서 빼기' }).first().click(); await p.waitForTimeout(1200);
     const cond = await wf.locator('[data-note=cond]').textContent({ timeout: 1000 }).catch(() => null);
