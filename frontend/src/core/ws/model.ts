@@ -135,3 +135,15 @@ export function needed(mine: Model, theirs: Record<string, { at: number; by: str
   }
   return out;
 }
+
+/** The workspace as text (structure test ④ — V070_PLAN2 4-3): its live entries (with when and by whom each was written). */
+export function wsToText(m: Model): string {
+  return JSON.stringify({ anda: 1, entries: [...m].filter(([, e]) => live(e)) });
+}
+/** A workspace's model back from its text (null: not one). */
+export function wsFromText(text: string): Model | null {
+  try {
+    const o = JSON.parse(text) as { anda?: number; entries?: [string, Entry][] };
+    return o && o.anda === 1 && Array.isArray(o.entries) ? new Map(o.entries) : null;
+  } catch { return null; }
+}

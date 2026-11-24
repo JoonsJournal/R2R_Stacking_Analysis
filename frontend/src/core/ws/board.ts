@@ -66,6 +66,25 @@ export function openWindow(w: Workspace, o: { host: string; kind: string; group:
   return { changes: [{ key: K.win(o.win), value: head }, put(o.host, next)], win: o.win, board: board.id, ...(grew ? { grew } : {}), ...(made ? { newBoard: true } : {}) };
 }
 
+/** Move a window to another host — another browser tab's boards (structure test ②): its slot empties where it was, it
+ *  takes the first free slot there (a new board when full); the same window — its options and view stay, its group too. */
+export function moveWindow(w: Workspace, o: { win: string; to: string; newBoard: string }): Change[] {
+  const head = w.windows[o.win];
+  if (!head) return [];
+  const out: Change[] = [];
+  const from = head.place?.host ?? null;
+  if (from === o.to) return out;
+  const b = from ? boardsOf(w, from) : null;
+  const at = b ? slotOf(b, o.win) : null;
+  if (from && b && at) {
+    const slots = [...at.board.slots];
+    slots[at.i] = null;
+    out.push(put(from, replace(b, { ...at.board, slots })));
+  }
+  const r = openWindow(w, { host: o.to, kind: head.kind, group: head.group, binding: head.binding, win: o.win, newBoard: o.newBoard });
+  return [...out, ...r.changes];
+}
+
 /** Close a window: its head, options and view go (tombstones), its slot empties. */
 export function closeWindow(w: Workspace, o: { host: string; win: string }): Change[] {
   const b = boardsOf(w, o.host);

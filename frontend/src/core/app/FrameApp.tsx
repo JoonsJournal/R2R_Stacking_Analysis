@@ -17,7 +17,8 @@ import { carryOptions, optionsOf, setOption } from '../windows/options';
 import { view } from '../ws/view';
 import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, toolsOf, type CmdCtx } from '../commands';
-import { copyText } from '../platform';
+import { copyText, newId } from '../platform';
+import { moveWindow } from '../ws/board';
 import { resolve, type TargetRef } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
@@ -49,6 +50,16 @@ export function FrameApp({ def }: { def: AppDef }) {
   const windowsNow = Object.values(W.w.windows).filter((x) => x.place?.host === W.host).length;
   const [start, setStart] = useState(() => windowsNow === 0);
   useEffect(() => { if (windowsNow > 0) setStart(false); }, [windowsNow]);
+  // structure test ②: this tab takes the window sent to it (`?take=`) when the model has it (the bus may bring it later)
+  const take = useRef(typeof location !== 'undefined' ? new URLSearchParams(location.search).get('take') : null);
+  useEffect(() => {
+    const win = take.current;
+    if (!win || !W.w.windows[win]) return;
+    take.current = null;
+    W.act(moveWindow(view(W.ws.model), { win, to: W.host, newBoard: newId() }));
+    W.sync.focus(win);
+    const u = new URL(location.href); u.searchParams.delete('take'); history.replaceState(history.state, '', u.toString());
+  });
   const [dialog, setDialog] = useState<{ title: string; body: ReactNode } | null>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const folded = !!W.side.ribbon?.folded;
@@ -122,6 +133,12 @@ export function FrameApp({ def }: { def: AppDef }) {
     if (!id || !k || !(k.options ?? []).some((o) => o.place?.detail)) return [];
     return [[{ id: 'win.options', text: t('core.cmd.winOptions'), run: () => { if (W.focused !== id) W.sync.focus(id); D.show('option'); } }]];
   };
+  // structure test ② (V070_PLAN2 4-3): a window to a new browser tab — the tab takes it (`?take=<window>`), the same window
+  // in the same group (the bus carries the model)
+  const winTabLine = (id?: string) => (!id || !W.w.windows[id] ? [] : [[{ id: 'win.toTab', text: t('core.cmd.winToTab'), run: () => {
+    // (noopener: a tab opened by script copies this tab's session store — its window id — and would be taken for a copy)
+    const u = new URL(location.href); u.searchParams.set('take', id); window.open(u.toString(), '_blank', 'noopener');
+  } }]]);
   const winTools = (id: string) => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
     if (!k) return [];
@@ -173,7 +190,7 @@ export function FrameApp({ def }: { def: AppDef }) {
       {dialog && <Dialog title={dialog.title} close={() => setDialog(null)}>{dialog.body}</Dialog>}
       </>} />
       {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} winLine={D.followWin ? reports[D.followWin]?.line ?? null : null} />}
-      {menu && <QuickMenu x={menu.x} y={menu.y} head={nameOf(menu.ref)} groups={[...menuGroups(cmds, menu.win ? ctxOf(menu.win) : ctx(), menu.ref, run), ...winOptionsLine(menu.win)]} close={closeMenu} />}
+      {menu && <QuickMenu x={menu.x} y={menu.y} head={nameOf(menu.ref)} groups={[...menuGroups(cmds, menu.win ? ctxOf(menu.win) : ctx(), menu.ref, run), ...winTabLine(menu.win), ...winOptionsLine(menu.win)]} close={closeMenu} />}
       <StatusLine items={[t('core.status.ready'), { id: 'status.jobs', text: t('core.status.jobs', { n: jobs.length }), run: () => setJobsOpen(true) },
         t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
       {jobsOpen && def.jobs && (

@@ -1,8 +1,8 @@
 // Boards of a frame (ARCH_01 6.1 · stage 4 step 2 ①): open · close · layout · tabs — on the model, through `apply`.
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { addBoard, boardsOf, cloneFrame, closeWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
-import { K, openWs, value } from './model';
+import { addBoard, boardsOf, cloneFrame, closeWindow, moveWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
+import { K, openWs, value, wsFromText, wsToText } from './model';
 import { view } from './view';
 import { keyOf } from '../targets/types';
 import { ref } from '../testkit/process';
@@ -159,5 +159,35 @@ describe('a duplicated tab gets its own frame (review S4-6)', () => {
     expect(copy.list[0].slots.slice(0, 2)).toEqual(['c1', 'c2']);
     expect(f.w().windows.c1).toMatchObject({ kind: 'chart', place: { host: 'h2', board: 'b1', slot: '0' }, opt: { a: 1 } });
     expect(f.w().windows.win1.place?.host).toBe(H);
+  });
+});
+
+describe('structure tests ② · ④ (V070_PLAN2 4-3)', () => {
+  it('② a window moves to another tab\'s boards: its slot empties here · it takes one there · the same window (options · group)', () => {
+    const f = frame();
+    f.open(); const two = f.open();
+    f.ws.apply([{ key: K.winOpt(two.win), value: { value: 'raw' } }]);
+    f.ws.apply(moveWindow(f.w(), { win: two.win, to: 'h2', newBoard: 'b9' }));
+    expect(slotOf(f.boards(), two.win)).toBeNull();
+    const there = boardsOf(f.w(), 'h2');
+    expect(slotOf(there, two.win)).not.toBeNull();
+    const head = f.w().windows[two.win];
+    expect([head.kind, head.group, head.place?.host]).toEqual(['chart', 'g1', 'h2']);
+    expect(value(f.ws.model, K.winOpt(two.win))).toEqual({ value: 'raw' });
+    expect(moveWindow(f.w(), { win: two.win, to: 'h2', newBoard: 'b10' })).toEqual([]); // (already there)
+  });
+  it('④ the workspace to text and back: the same windows · boards of both tabs · options · group views', () => {
+    const f = frame();
+    f.open(); const two = f.open();
+    f.ws.apply([{ key: K.winOpt(two.win), value: { value: 'raw' } }, { key: K.groupView('g1', 'zoom'), value: [2, 5] }]);
+    f.ws.apply(moveWindow(f.w(), { win: two.win, to: 'h2', newBoard: 'b9' }));
+    const text = wsToText(f.ws.model);
+    const back = wsFromText(text)!;
+    const ws2 = openWs('w2', null, back);
+    const a = view(f.ws.model), b = view(ws2.model);
+    expect(b.windows).toEqual(a.windows);
+    expect([boardsOf(b, H), boardsOf(b, 'h2')]).toEqual([boardsOf(a, H), boardsOf(a, 'h2')]);
+    expect(b.groups).toEqual(a.groups);
+    expect(wsFromText('not a workspace')).toBeNull();
   });
 });

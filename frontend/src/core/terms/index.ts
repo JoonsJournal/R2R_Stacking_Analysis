@@ -99,6 +99,7 @@ registerTerms({
   'core.help.kind': '이 창에서 다른 것',
   'core.cmd.help': '이 창의 조작',
   'core.cmd.winOptions': '표시 옵션…',
+  'core.cmd.winToTab': '새 탭으로 보내기',
   'core.detail.winLine': '이 창의 결론',
   'core.opt.scope.window': '이 창만',
   'core.opt.scope.kind': '같은 종류의 창 모두',
