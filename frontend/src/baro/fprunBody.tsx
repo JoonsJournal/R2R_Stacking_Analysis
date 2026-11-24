@@ -163,7 +163,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   if (!r.rolls.length) return null;
   return (
     <div className="baro-fprun-body" data-testid="fprun-body" data-win={win} ref={box} data-cell={cell?.state ?? ''}>
-      <MemoryRouter>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (the old app's flags — no warning: step 14) */}
         <WinOptContext.Provider value={optHost}>
           <WinViewContext.Provider value={winView}>
             <WinLinkContext.Provider value={link}>
