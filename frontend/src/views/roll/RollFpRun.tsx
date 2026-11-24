@@ -177,6 +177,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   // step 9: what the window's commands that need the drawing do here (the same as the chart's own buttons)
   useEffect(() => { Lr.current.handle({ 'fprun.full': () => setZoom(null), 'fprun.valueFit': () => { setVaxes({}); setFit((n) => n + 1); },
     ...(sel ? { 'fprun.onlySel': () => { RTr.current.set({ only: selBars().map((i) => d!.bars[i].uid), drop: [] }); setSel(null); } } : {}),
+    ...(Lr.current.hosted && d ? { 'export.img': () => { exportPng(box.current, eq); } } : {}), // (U-109: the picture as seen — the chart's canvases, not the window's head)
     ...(Lr.current.exportXlsx && d ? { 'export.xlsx': () => { Lr.current.exportXlsx!(api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity }), 'fp-run.xlsx'); } } : {}) }); }); // (S4-50: the span's bars only · 12-나: the xlsx — the same file as the old [xlsx])
   const RT = useWinRt(eq, product, rolls); // (step 7: the analysis condition and its reads through the window — the old frame's shared ones without a host)
   const RTr = useRef(RT); RTr.current = RT;
@@ -1505,7 +1506,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
       <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} {...hoverText(L.hosted, tip)}
-        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowName(s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}{lane && <span className="lane-tag"> · {lane === 'odd' ? '홀' : '짝'}</span>}</b><span className="muted"> {fmt(lo, 1)}…{fmt(hi, 1)} µm</span>
+        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowName(s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}{lane && <span className="lane-tag"> · {lane === 'odd' ? '홀' : '짝'}</span>}</b><span className="muted"> {fmt(lo, on && Math.abs(lo) >= 100 ? 0 : 1)}…{fmt(hi, on && Math.abs(hi) >= 100 ? 0 : 1)} µm</span>
           {manual && <button type="button" className="fprun-lock btn-icon" data-testid="fprun-lock" {...hoverText(L.hosted, `${Ltip('value_manual')} — 누르면 이 줄만 자동 값 맞춤으로`)} aria-label="이 줄을 자동 값 맞춤으로" onClick={() => setManual(null)}> 🔒</button>}
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
       <canvas ref={ref} style={{ touchAction: 'none' }} /* (the pointer's look: useChartNav on the row) */

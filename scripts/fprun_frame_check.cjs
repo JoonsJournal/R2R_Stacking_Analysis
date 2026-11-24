@@ -58,6 +58,8 @@ const SCENES = [
       const minShare = Math.min(...m.map((x) => x.share));
       check(`${sc.name}: the drawing is ${m.map((x) => `${x.share} %`).join(' · ')} of each body (≥ 70 %)`, m.length === sc.n && minShare >= 70, m.map(({ tools, ...x }) => x));
       check(`${sc.name}: no empty band over the drawing (${m.map((x) => x.band).join(' · ')} px)`, m.every((x) => x.band != null && x.band <= 24), m.map((x) => x.band));
+      const lines = await p.evaluate(() => [...document.querySelectorAll('.baro-fprun-body .fprun-label .muted')].slice(0, 8).map((e) => e.getClientRects().length));
+      check(`${sc.name}: each row's value range on one line (S4-24 — ${lines.join(' · ')})`, lines.length > 0 && lines.every((n) => n === 1), lines);
       check(`${sc.name}: no inner tool row · no browser title in the window (S4-48)`, m.every((x) => x.inner === 0 && x.titles === 0), m.map((x) => ({ inner: x.inner, titles: x.titles })));
       check(`${sc.name}: the frame's tool row has the eight (${m[0]?.tools.length} buttons)`, m.every((x) => ['opt.fprun.value', 'opt.fprun.parity.all', 'opt.fprun.tool.select', 'fprun.full', 'fprun.valueFit', 'fprun.options'].every((c) => x.tools.includes(c))), m[0]?.tools);
       if (sc.name === 'd1366_two') { // (review S4-49: the tree's roll names are told apart at 1366 — cut in the middle)

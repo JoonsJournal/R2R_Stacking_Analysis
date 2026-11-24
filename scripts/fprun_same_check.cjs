@@ -29,7 +29,7 @@ const DS = '5888e29e79', EQ = 'EQ097', P = 'CM27', ROLLS = ['R09701000@20261109T
     // the 2판 frame: light · the same rolls · one window of the kind
     const p = await ctx.newPage();
     p.on('pageerror', (x) => errors.push(`v07: ${String(x).slice(0, 160)}`));
-    await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' });
+    await p.goto(`${BASE}/?shell=v07&look=rc8`, { waitUntil: 'networkidle' }); // (S4-24 §2: rc8's look — the test's path; the values' path is what is compared)
     await p.waitForTimeout(1200);
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     if ((await p.locator('.core-frame').getAttribute('class')).includes('dark') || (await p.evaluate(() => document.documentElement.dataset.theme)) !== 'light') {

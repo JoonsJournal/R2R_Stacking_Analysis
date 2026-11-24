@@ -34,7 +34,7 @@ export const ROWS: Row[] = [
   { id: 'data.file', term: 'baro.c.data.file', one: 'baro.c1.data.file', icon: 'a-filein', places: [f('baro.g.data'), h('baro.g.import')], old: 'data' },
   { id: 'ws.save', term: 'baro.c.ws.save', one: 'baro.c1.ws.save', icon: 'save', places: [f('baro.g.ws'), h('baro.g.save')], later: 'baro.off.u46' },
   { id: 'ws.open', term: 'baro.c.ws.open', one: 'baro.c1.ws.open', icon: 'folder', places: [f('baro.g.ws')], later: 'baro.off.u46' },
-  { id: 'export.img', term: 'baro.c.export.img', one: 'baro.c1.export.img', icon: 'img', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], later: 'baro.off.u46' },
+  { id: 'export.img', term: 'baro.c.export.img', one: 'baro.c1.export.img', icon: 'img', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], view: 'export.img', off: 'baro.off.imgByWindow' }, // (U-109: on while the window in use gives a picture),
   { id: 'export.xlsx', term: 'baro.c.export.xlsx', one: 'baro.c1.export.xlsx', icon: 'xls', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], view: 'export.xlsx', off: 'baro.off.byWindow' },
   { id: 'export.md', term: 'baro.c.export.md', one: 'baro.c1.export.md', icon: 'md', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false), c('baro.g.report', false)], later: 'baro.off.byWindow' },
   { id: 'home.add', term: 'baro.c.home.add', one: 'baro.c1.home.add', icon: 'plus', places: [h('baro.g.often', false)], later: 'baro.off.u46' },

@@ -1,5 +1,5 @@
-/* 12-가 (review S4-22 §3 · S4-23): the FP 연속 차트 window's words in the dark theme are at least 12 px — the row's name,
-   its value range and the summary rows' names (the old frame and the light theme keep rc8's sizes). */
-[data-theme='dark'] .baro-fprun-body .fprun-label { font-size: 12px; }
-[data-theme='dark'] .baro-fprun-body .fprun-label .muted { font-size: 12px; }
-[data-theme='dark'] .baro-fprun-body .fprun-rowname { font-size: 12px; }
+/* 12-가 (review S4-22 §3 · S4-23): the FP 연속 차트 window's words are at least 12 px (both themes — review S4-24 §2) — the row's name,
+   its value range and the summary rows' names (the old frame keeps rc8's). */
+.baro-fprun-body .fprun-label { font-size: 12px; }
+.baro-fprun-body .fprun-label .muted { font-size: 12px; white-space: nowrap; } /* (S4-24: the range on one line — 100 and over without the decimal) */
+.baro-fprun-body .fprun-rowname { font-size: 12px; }

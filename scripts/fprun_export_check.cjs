@@ -1,4 +1,5 @@
-// Stage 4 12-나 (review S4-23 (가)): the FP 연속 차트 window's xlsx — [Excel 로] on the ribbon is off (with why) until a window
+// Stage 4 12-나 (review S4-23 (가) · U-109): the FP 연속 차트 window's picture (PNG — the ribbon's [그림으로] on while a window
+// gives one) and its xlsx — [Excel 로] on the ribbon is off (with why) until a window
 // that gives a table is in use · then it gives the file (the server's job — the same one as rc8's [xlsx]) · the window's
 // own command gives it too · the 2판 file's cells are rc8's: the old frame's [xlsx] on the same rolls, compared cell by
 // cell (the sheets' XML and shared strings inside the two files) · no request fails · no page error.
@@ -26,9 +27,12 @@ const OUT = fs.mkdtempSync('/tmp/fprun_export_');
     await p.waitForTimeout(1200);
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     const xl = p.locator('.core-ribbon [data-cmd="baro.export.xlsx"]').first();
+    const im = p.locator('.core-ribbon [data-cmd="baro.export.img"]').first(); // (U-109)
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.waitForTimeout(150);
     const off0 = [await xl.getAttribute('aria-disabled'), await xl.getAttribute('data-tip-off')];
     check(`[Excel 로] off until a window gives a table ("${off0[1]}")`, off0[0] === 'true' && !!off0[1], off0);
+    const offI = [await im.getAttribute('aria-disabled'), await im.getAttribute('data-tip-off')];
+    check(`U-109: [그림으로] off until a window gives a picture ("${offI[1]}")`, offI[0] === 'true' && !!offI[1], offI);
     await p.fill('[data-testid=explorer-filter]', ROLLS[0].split('@')[0].slice(0, -1)); await p.waitForTimeout(800);
     await p.locator('[role=treeitem][aria-level="4"]', { hasText: ROLLS[0].split('@')[0] }).first().click();
     await p.locator('[role=treeitem][aria-level="4"]', { hasText: ROLLS[1].split('@')[0] }).first().click({ modifiers: ['Meta'] });
@@ -44,6 +48,17 @@ const OUT = fs.mkdtempSync('/tmp/fprun_export_');
     const f2 = path.join(OUT, 'v07.xlsx'); await d1.saveAs(f2);
     const said = await p.locator('.core-say-float').textContent().catch(() => '');
     check(`a window in use: [Excel 로] gives the file (${d1.suggestedFilename()} · the line: "${(said ?? '').slice(0, 30)}")`, on1 == null && fs.statSync(f2).size > 1000, { on1, said });
+    // U-109: [그림으로] — on while the window gives a picture; the picture as seen
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.waitForTimeout(150);
+    const onI = await im.getAttribute('aria-disabled');
+    if (onI != null) throw new Error(`[그림으로] is still off with a window in use (${await im.getAttribute('data-tip-off')})`);
+    const [dp] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), im.click()]);
+    const fp = path.join(OUT, 'v07.png'); await dp.saveAs(fp);
+    const head = fs.readFileSync(fp).subarray(0, 8).toString('hex');
+    check(`U-109: a window in use — [그림으로] gives its picture (${dp.suggestedFilename()} · ${Math.round(fs.statSync(fp).size / 1024)} KB · PNG)`, head === '89504e470d0a1a0a' && fs.statSync(fp).size > 10000, { head, name: dp.suggestedFilename() });
+    await p.click('.core-ribbon-tabs [data-tab="win.fprun"]'); await p.waitForTimeout(150);
+    const [dp2] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.click('[data-cmd="fprun.png"]')]);
+    check('U-109: the window\'s own command (its tab) is the same picture', dp2.suggestedFilename() === dp.suggestedFilename(), dp2.suggestedFilename());
     // the window's own command (its tab)
     await p.click('.core-ribbon-tabs [data-tab="win.fprun"]'); await p.waitForTimeout(150);
     const [d2] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), p.click('[data-cmd="fprun.xlsx"]')]);

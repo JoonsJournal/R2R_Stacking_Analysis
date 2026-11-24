@@ -25,6 +25,10 @@ export const FPRUN_COMMANDS: Command[] = [
   // S4-50: the analysis on the chosen span's bars only (rc8's [이 bar 들만] of the span) — off until a span is chosen
   { id: 'fprun.onlySel', term: 'baro.cmd.fprun.onlySel', scope: 'window', needs: 'view', place: { menu: 'edit', search: true },
     when: (c) => (c.can?.('fprun.onlySel') ? null : 'baro.cmd.fprun.noSel'), run: (c) => { c.view?.('fprun.onlySel'); } },
+  // U-109: the picture as seen (the same command as the ribbon's [그림으로] — two places)
+  { id: 'fprun.png', term: 'baro.cmd.fprun.png', one: 'baro.cmd.fprun.pngOne', icon: 'img', scope: 'window', needs: 'view',
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.export' }, menu: 'other', search: true },
+    when: (c) => (c.can?.('export.img') ? null : 'baro.off.imgByWindow'), run: (c) => { c.view?.('export.img'); } },
   // 12-나: the chart's values as xlsx (the server job — the frame's job list; the same file as rc8's [xlsx])
   { id: 'fprun.xlsx', term: 'baro.cmd.fprun.xlsx', one: 'baro.cmd.fprun.xlsxOne', icon: 'xls', scope: 'window', needs: 'view',
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.export' }, menu: 'other', search: true },

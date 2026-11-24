@@ -60,9 +60,10 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const reportRef = useRef(report); reportRef.current = report; // (step 11: the chart's head line · notes go to the frame)
   // 12-가 (ARCH_05 6.9 ⑥-가 · S2-26): the chart draws with the theme's colour names and the frame's text sizes
   const th = theme();
-  // (review S4-23: the light theme is rc8's light picture — the colours by name, the old sizes and layout; the new sizes and
-  //  rules — 12 px · the line rule · no note on the canvas — in the dark theme, where the dark gate measures)
-  const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: th === 'dark' ? 'new' : 'old' }), [th]);
+  // (review S4-24 §2: the new look in both themes — 12 px · the line rule · no note on the canvas; rc8's look is a path for
+  //  the 'same numbers' test only (`?look=rc8` in the address — not offered on screen): the values' path is checked there)
+  const rc8Look = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('look') === 'rc8';
+  const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: rc8Look ? 'old' : 'new' }), [th, rc8Look]); // eslint-disable-line react-hooks/exhaustive-deps -- (th: a new paint on a theme change — the chart draws again)
   const settings = useOldSettings();
   // (S4-36: the frame draws again for many reasons — what the chart is given stays the same object until it changes, so
   // the chart's body is not drawn again for nothing)
@@ -112,7 +113,8 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers }); // (step 6 · 8 · 9 · 12-나: the channels)
   // step 9: the window's commands that need the drawing ask the chart (what it said it does — `handle`)
   useWindowHandlers(win, { 'fprun.full': () => handlers.current['fprun.full']?.() ?? false, 'fprun.valueFit': () => handlers.current['fprun.valueFit']?.() ?? false,
-    'fprun.onlySel': () => handlers.current['fprun.onlySel']?.() ?? false, 'export.xlsx': () => handlers.current['export.xlsx']?.() ?? false },
+    'fprun.onlySel': () => handlers.current['fprun.onlySel']?.() ?? false, 'export.xlsx': () => handlers.current['export.xlsx']?.() ?? false,
+    'export.img': () => handlers.current['export.img']?.() ?? false },
     (id) => !!handlers.current[id]); // (S4-50: "이 bar 들만" — while a span is chosen · 12-나: the xlsx)
   // step 7 (ARCH_05 6.9 ⑤): the big question — the rolls (not the marks: a bar marked asks nothing again) and the
   // options of the computation; the piece = the points a row draws (twice the plot's width, as rc8). The frame's store asks it; its waiting · failing · staleness are the frame's words (CellSay).
