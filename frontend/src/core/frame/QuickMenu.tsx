@@ -5,11 +5,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tip } from './tipProps';
 import { useOnTop } from './onTop';
 
-export type MenuLine = { id: string; text: string; hint?: string; off?: string; on?: boolean; run: () => void };
+export type MenuLine = { id: string; text: string; hint?: string; off?: string; on?: boolean; run: () => void;
+  /** The values of one thing under its name (review S4-52): this line opens them beside it (→ · the pointer). */
+  sub?: MenuLine[] };
 
 export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number; head: string; groups: MenuLine[][]; close: () => void }) {
   const box = useRef<HTMLDivElement | null>(null);
   const [at, setAt] = useState({ x, y });
+  const [open, setOpen] = useState<string | null>(null); // (the line whose values are shown beside it — S4-52)
   useOnTop(true, close);
   useLayoutEffect(() => { // inside the window
     const r = box.current?.getBoundingClientRect();
@@ -23,7 +26,7 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
     return () => document.removeEventListener('pointerdown', away, true);
   }, [close]);
   const move = (d: 1 | -1 | 'first' | 'last') => {
-    const items = [...(box.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])];
+    const items = [...(box.current?.querySelectorAll<HTMLElement>(':scope > .core-menu-group > [role=menuitem]') ?? [])]; // (the menu's own lines — a values list moves by its own keys)
     const i = items.indexOf(document.activeElement as HTMLElement);
     const j = d === 'first' ? 0 : d === 'last' ? items.length - 1 : (i + d + items.length) % items.length;
     items[j]?.focus();
@@ -39,15 +42,37 @@ export function QuickMenu({ x, y, head, groups, close }: { x: number; y: number;
       <div className="core-menu-head t-label core-ellipsis">{head}</div>
       {shown.map((g, gi) => (
         <div key={gi} role="group" className="core-menu-group">
-          {g.map((l) => (
+          {g.map((l) => (l.sub ? (
+            // review S4-52: one thing's values beside its name — the pointer or → opens them, ← · Esc go back
+            <div key={l.id} role="menuitem" tabIndex={-1} aria-haspopup="menu" aria-expanded={open === l.id} data-cmd={l.id}
+              className={`core-menu-line core-menu-parent t-body${open === l.id ? ' open' : ''}`}
+              onMouseEnter={() => setOpen(l.id)} onClick={() => setOpen(open === l.id ? null : l.id)}
+              onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setOpen(l.id); requestAnimationFrame(() => (box.current?.querySelector(`[data-sub="${l.id}"] [role^=menuitem]:not([aria-disabled=true])`) as HTMLElement | null)?.focus()); } }}>
+              <span className="core-grow">{l.text}</span><span className="t-tick core-menu-hint" aria-hidden="true">▸</span>
+              {open === l.id && (
+                <div className="core-menu core-submenu" role="menu" aria-label={l.text} data-sub={l.id}
+                  onKeyDown={(e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setOpen(null); (box.current?.querySelector(`[data-cmd="${l.id}"]`) as HTMLElement | null)?.focus(); } }}>
+                  {l.sub.map((v) => (
+                    <div key={v.id} role="menuitemradio" aria-checked={!!v.on} tabIndex={-1} aria-disabled={v.off ? true : undefined} data-cmd={v.id}
+                      className={`core-menu-line t-body${v.off ? ' off' : ''}`} {...(v.off ? tip({ name: v.text, off: v.off }) : {})}
+                      onClick={(e) => { e.stopPropagation(); if (v.off) return; close(); v.run(); }}
+                      onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !v.off) { e.preventDefault(); e.stopPropagation(); close(); v.run(); } }}>
+                      <span className="core-menu-mark" aria-hidden="true">{v.on ? '✓' : ''}</span><span className="core-grow">{v.text}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
             <div key={l.id} role="menuitem" tabIndex={-1} aria-disabled={l.off ? true : undefined} data-cmd={l.id}
               className={`core-menu-line t-body${l.off ? ' off' : ''}`} {...(l.off ? tip({ name: l.text, off: l.off }) : {})}
+              onMouseEnter={() => setOpen(null)}
               onClick={() => { if (l.off) return; close(); l.run(); }}
               onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !l.off) { e.preventDefault(); close(); l.run(); } }}>
               <span className="core-grow">{l.text}</span>
               {l.hint && <span className="t-tick core-menu-hint">{l.hint}</span>}
             </div>
-          ))}
+          )))}
         </div>
       ))}
     </div>

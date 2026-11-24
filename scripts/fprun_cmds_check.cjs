@@ -59,6 +59,12 @@ const BASE = process.argv[2];
     await p.mouse.click(plot.x + plot.width * 0.45, plot.y + plot.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
     const items = await p.locator('[data-testid=quick-menu] [role=menuitem]').allTextContents();
     check('the quick menu on a bar: Bar 보기에서 열기 · 이 bar 를 분석에서 빼기', items.some((x) => x.includes('Bar 보기에서 열기')) && items.some((x) => x.includes('이 bar 를 분석에서 빼기')), items);
+    // S4-52: a pick's values under its name — "이상 bar ▸" opens 포함 · 제외 · 이상만 (the one in use marked); no bare value line
+    const parent = p.locator('[data-testid=quick-menu] [aria-haspopup=menu]', { hasText: '이상 bar' }).first();
+    await parent.hover(); await p.waitForTimeout(300);
+    const vals = await p.locator('[data-testid=quick-menu] [data-sub] [role=menuitemradio]').evaluateAll((e) => e.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
+    const bare = await p.locator('[data-testid=quick-menu] > .core-menu-group > [role=menuitem]').evaluateAll((e) => e.map((x) => x.textContent.trim()));
+    check(`S4-52: "이상 bar ▸" holds its values (${vals.join(' · ')}) · no bare value line at the top`, vals.length === 3 && vals[0].endsWith('*') && !bare.some((x) => ['포함', '제외', '이상만', '점', '선'].includes(x)), { vals, bare });
     await p.locator('[data-testid=quick-menu] [role=menuitem]', { hasText: '이 bar 를 분석에서 빼기' }).first().click(); await p.waitForTimeout(1200);
     const cond = await wf.locator('[data-note=cond]').textContent({ timeout: 1000 }).catch(() => null);
     check(`이 bar 를 분석에서 빼기 → the group's analysis condition — the chart says it ("${(cond ?? '').slice(0, 40)}")`, !!cond, cond);

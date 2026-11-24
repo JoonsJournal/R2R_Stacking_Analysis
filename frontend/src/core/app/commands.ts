@@ -110,8 +110,17 @@ export function frameCommands(d: Deps): Command[] {
  *  off lines stay with their reason. Running a line goes through `run` (the list is read when it runs). */
 export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef, run: (id: string, hit: TargetRef) => void): MenuLine[][] {
   const at = { ...c, hit: ref };
-  return (['open', 'pick', 'edit', 'other'] as const).map((g) => cmds.all
-    .filter((x) => x.place?.menu === g && (!x.targets || x.targets.includes(ref.kind)))
-    .map((x) => ({ id: x.id, text: x.label?.(at) ?? t(x.term), hint: x.place?.key ? keyLabel(x.place.key) : x.hint ? t(x.hint) : undefined,
-      off: offOf(x, at), run: () => run(x.id, ref) })));
+  const line = (x: Command): MenuLine => ({ id: x.id, text: x.label?.(at) ?? t(x.term), hint: x.place?.key ? keyLabel(x.place.key) : x.hint ? t(x.hint) : undefined,
+    off: offOf(x, at), on: x.on?.(at), run: () => run(x.id, ref) });
+  return (['open', 'pick', 'edit', 'other'] as const).map((g) => {
+    const out: MenuLine[] = [];
+    for (const x of cmds.all.filter((y) => y.place?.menu === g && (!y.targets || y.targets.includes(ref.kind)))) {
+      // review S4-52: the values of one thing under its name — one line with its values beside it
+      if (x.parent) {
+        const head = out.find((l) => l.id === x.parent!.id);
+        if (head) head.sub!.push(line(x)); else out.push({ id: x.parent.id, text: t(x.parent.term), run: () => {}, sub: [line(x)] });
+      } else out.push(line(x));
+    }
+    return out;
+  });
 }

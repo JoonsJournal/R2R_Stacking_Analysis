@@ -33,6 +33,7 @@ export function optionCommands(kind: WindowKind): Command[] {
       const vals = o.values ?? [];
       vals.forEach((v, i) => {
         out.push({ id: `opt.${kind.id}.${o.key}.${v.id}`, term: v.term, scope: 'window', icon: v.icon, place: placeOf(kind, o, at != null && !o.toolsOne ? at + i / 100 : undefined), needs: 'model',
+          parent: { id: `opt.${kind.id}.${o.key}`, term: o.term }, // (S4-52: under its option's name in a menu)
           ...(v.short ? { label: () => t(v.short!) } : {}),
           when: ofKind(kind.id), on: (c) => c.opt?.(o.key) === v.id, run: (c) => c.setOpt?.(o.key, v.id) });
       });

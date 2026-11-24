@@ -279,3 +279,9 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-cell-far { color: var(--text-2); }
 .core-cell-line { display: flex; align-items: center; gap: 8px; min-height: 24px; color: var(--text-2); }
 .core-cell-line.warn { color: var(--status-warn); }
+
+/* a thing's values beside its name in the quick menu (review S4-52) */
+.core-menu-parent { position: relative; }
+.core-menu-parent.open { background: var(--fill-hover); }
+.core-submenu { position: absolute; left: 100%; top: -4px; min-width: 160px; }
+.core-menu-mark { display: inline-block; width: 16px; }

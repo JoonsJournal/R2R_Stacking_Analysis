@@ -62,3 +62,20 @@ describe('the window\'s tool row from the commands (step 11)', async () => {
     const v = opt.v; row[0].run!(); expect(opt.v).toBe(v);
   });
 });
+
+describe('a pick\'s values under its name in the quick menu (review S4-52)', async () => {
+  const { menuGroups } = await import('../app/commands');
+  const { defineCommands } = await import('../commands');
+  registerTerms({ 'test.oc.m': '고름표', 'test.oc.m1': '첫째', 'test.oc.m2': '둘째', 'test.oc.f': '켬끔' }, 'test');
+  const K3 = defineKinds([{ id: 'mn', term: 'test.oc.k', icon: 'l22', takes: { unit: 'box', way: 'tiles', fit: 'down' }, Body: Units, min: { w: 100, h: 100 },
+    options: [
+      { key: 'm', term: 'test.oc.m', scope: 'kind', type: 'pick', values: [{ id: 'a', term: 'test.oc.m1' }, { id: 'b', term: 'test.oc.m2' }], initial: 'a', place: { menu: true } },
+      { key: 'f', term: 'test.oc.f', scope: 'kind', type: 'flag', initial: true, place: { menu: true } },
+    ] }]).get('mn') as WindowKind;
+  it('one line named for the thing, its values beside it (the one in use marked) · a flag stays one line', () => {
+    const cmds = defineCommands(optionCommands(K3));
+    const opt: Record<string, unknown> = { m: 'b', f: true };
+    const other = menuGroups(cmds, { win: 'w', members: [], kind: 'mn', opt: (k) => opt[k] }, { root: 'r', kind: 'box', id: 'x' }, () => {})[3];
+    expect(other.map((l) => [l.text, l.sub?.map((v) => `${v.text}${v.on ? '*' : ''}`)])).toEqual([['고름표', ['첫째', '둘째*']], ['켬끔', undefined]]);
+  });
+});

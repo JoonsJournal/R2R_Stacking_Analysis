@@ -72,4 +72,7 @@ export type Command = {
   later?: string;
   /** A small mark beside the name (a term key the app registers). */
   badge?: string;
+  /** One of several values of one thing (a pick option's value — review S4-52): in a menu the values sit under its
+   *  name ("Colour ▸ red · green · blue"). */
+  parent?: { id: string; term: string };
 };
