@@ -42,8 +42,10 @@ const BASE = process.argv[2];
     const help = p.locator('[data-testid=win-help]');
     const nk = await help.locator('[data-map=kind] dt').count(), nf = await help.locator('[data-map=frame] dt').count();
     const enterRow = await help.locator('[data-map=frame] dd').allTextContents();
+    const lastSeen = await help.evaluate((el) => { el.scrollTop = el.scrollHeight; const r = el.getBoundingClientRect(), l = [...el.querySelectorAll('dd')].pop().getBoundingClientRect(); return l.bottom <= r.bottom + 1 && l.bottom <= window.innerHeight; });
+    check('[?]: its last row is reached (the table scrolls inside the dialog)', lastSeen, lastSeen);
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-    check(`[?] shows the window's map: ${nk} rows of its own · ${nf} of the frame's (Enter = 엶) · Esc closes it`, nk === 9 && nf === 8 && enterRow.includes('그것을 엶') && (await help.count()) === 0, { nk, nf, enterRow });
+    check(`[?] shows the window's map (UI_02 — S4-54): ${nk} rows where it does otherwise · ${nf} of the frame's (Enter = 엶) · Esc closes it`, nk === 4 && nf === 22 && enterRow.some((x) => x.startsWith('엶')) && (await help.count()) === 0, { nk, nf, enterRow: enterRow.slice(0, 3) });
     // keep (step 12): the zoom is the rolls' — other rolls chosen, the window looks at the whole run
     await p.mouse.move(plot.x + plot.width * 0.5, plot.y + plot.height * 0.5);
     const zk = await p.evaluate(() => (/Mac/.test(navigator.platform) ? 'Meta' : 'Control'));

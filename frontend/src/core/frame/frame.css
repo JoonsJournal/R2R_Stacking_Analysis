@@ -170,7 +170,7 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-opt-num[aria-invalid] { border-color: var(--status-crit); }
 .core-opt-off { color: var(--text-3); }
 /* the window's [?] (step 12) */
-.core-map-wrap { display: flex; flex-direction: column; gap: 12px; min-width: 420px; }
+.core-map-wrap { display: flex; flex-direction: column; gap: 12px; min-width: 420px; max-height: calc(100vh - 200px); overflow: auto; }
 .core-map-rows { padding: 0; }
 .core-map-rows dd { text-align: left; }
 .core-map-keys { white-space: nowrap; }

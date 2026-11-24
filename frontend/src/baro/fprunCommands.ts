@@ -44,15 +44,10 @@ export const FPRUN_COMMANDS: Command[] = [
     } },
 ];
 
-/** What the chart does besides the frame's map (step 12 — ARCH_05 6.6 `map`; as `useChartNav` does it). */
+/** Where the FP 연속 차트 does otherwise than the frame's map (UI_02 — review S4-54; as `useChartNav` does it now). */
 export const FPRUN_MAP = [
-  { keys: 'baro.map.k.drag', does: 'baro.map.drag' },
-  { keys: 'baro.map.k.pan', does: 'baro.map.pan' },
-  { keys: 'baro.map.k.zoom', does: 'baro.map.zoom' },
-  { keys: 'baro.map.k.vzoom', does: 'baro.map.vzoom' },
-  { keys: 'baro.map.k.arrows', does: 'baro.map.arrows' },
-  { keys: 'baro.map.k.ctrlArrows', does: 'baro.map.ctrlArrows' },
+  { keys: 'baro.map.k.shiftArrows', does: 'baro.map.shiftArrows' },
+  { keys: 'baro.map.k.updown', does: 'baro.map.updown' },
   { keys: 'Home', does: 'baro.map.home' },
-  { keys: 'Ctrl+C', does: 'baro.map.copy' },
-  { keys: 'Esc', does: 'baro.map.esc' },
+  { keys: 'Ctrl+A', does: 'baro.map.all' },
 ];
