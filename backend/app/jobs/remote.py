@@ -124,6 +124,11 @@ def run_remote(job, abandoned=lambda: False) -> str:
         if proc.is_alive():
             proc.terminate()
             proc.join(timeout=5)
+        # S4-63: the child has ended — its queue and control events let go (each holds a named semaphore on macOS; the job
+        # record kept them for the server's life: about 22 per load). A cancel asked after this sets a plain event.
+        q.close()
+        for k in list(ctl):
+            ctl[k] = threading.Event()
     if end is None:
         if job.token():
             return "cancelled"
