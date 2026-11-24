@@ -2,6 +2,7 @@
 // (one row height), opening asks the source for children (a loading row · a failed row with [다시 읽기]), clicks and
 // keys go to the one click rule (`pickAt` — through `pick`), the current one is followed (its ancestors open and it
 // scrolls into view). The part knows no word of the process: the source describes every row.
+import { MidText } from './MidText';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Mods } from '../targets/act';
 import { keyOf, type TargetRef } from '../targets/types';
@@ -239,7 +240,7 @@ export function TreePane(p: TreePaneProps) {
                 {l.leaf ? null : <Icon name={l.open ? 'cd' : 'cr'} size={16} />}
               </span>
               {i.icon && <span className="core-row-icon" style={i.iconColor ? { color: `var(--${i.iconColor})` } : undefined}><Icon name={i.icon} size={16} /></span>}
-              <span className={`${picked || cur ? 't-value' : 't-body'} core-row-label`}>{i.label}</span>
+              <MidText className={`${picked || cur ? 't-value' : 't-body'} core-row-label`} text={i.label} /> {/* (S4-49: cut in the middle — names that differ at the end stay apart) */}
               {i.mark && <span className="t-mark core-row-mark" style={i.mark.color ? { color: `var(--${i.mark.color})` } : undefined}>{i.mark.text}</span>}
               {i.count && <span className="t-tick core-row-count">{i.count}</span>}
             </div>

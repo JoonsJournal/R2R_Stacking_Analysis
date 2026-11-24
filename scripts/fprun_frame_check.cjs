@@ -60,6 +60,10 @@ const SCENES = [
       check(`${sc.name}: no empty band over the drawing (${m.map((x) => x.band).join(' · ')} px)`, m.every((x) => x.band != null && x.band <= 24), m.map((x) => x.band));
       check(`${sc.name}: no inner tool row · no browser title in the window (S4-48)`, m.every((x) => x.inner === 0 && x.titles === 0), m.map((x) => ({ inner: x.inner, titles: x.titles })));
       check(`${sc.name}: the frame's tool row has the eight (${m[0]?.tools.length} buttons)`, m.every((x) => ['opt.fprun.value', 'opt.fprun.parity.all', 'opt.fprun.tool.select', 'fprun.full', 'fprun.valueFit', 'fprun.options'].every((c) => x.tools.includes(c))), m[0]?.tools);
+      if (sc.name === 'd1366_two') { // (review S4-49: the tree's roll names are told apart at 1366 — cut in the middle)
+        const names = await p.locator('[role=treeitem][aria-level="4"] .core-row-label').evaluateAll((e) => e.slice(0, 5).map((x) => [x.textContent, x.dataset.full ?? null]));
+        check(`${sc.name}: the five rolls' names are told apart (${names.map((x) => x[0]).join(' · ')})`, names.length === 5 && new Set(names.map((x) => x[0])).size === 5 && names.some((x) => x[1]), names);
+      }
       if (sc.name === 'd1366_two') { // (step 12: the body scrolls — the rows below the window are reached by the wheel)
         const body = p.locator('.core-win-body').first(); const bb = await body.boundingBox();
         await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.wheel(0, 600); await p.waitForTimeout(500);
