@@ -23,7 +23,7 @@ import { fmt } from '../../lib/format';
 import { fitOpts, minMax } from '../../lib/valueFit';
 import { autoRect, backFromDetached, clampRect, closeFp, front, pinFp, type Rect, setFpPlace } from '../../lib/fpWindows';
 import { DOCK_H_MAX, DOCK_H_MIN, type FpWin, useUI } from '../../store';
-import { useWinBar, useWinBarDataset, useWinPointer } from '../../lib/winBar';
+import { useWinDataset, useWinPointer, useWinStore } from '../../lib/winStore';
 import { useWinHosted, useWinOptOr } from '../../lib/winOpt';
 import { FpChart, type FpTrack } from './FpChart';
 
@@ -105,10 +105,11 @@ const FP_MA = 21; // the window's moving average when ④'s is off (layers)
 
 export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWin; detail: BarDetail; n: number; docked?: { w: number; h: number }; here?: 'float' | 'dock' | 'detach' }) {
   // (차례 5 걸음 4: the store's fields from outside — the old frame: the store itself · a 2판 window: its host)
-  const ui = useWinBar(useUI());
-  const uiR = useRef(ui); uiR.current = ui;
-  const hosted = useWinHosted(), ds = useWinBarDataset(), pointer = useWinPointer();
-  const latest = () => (hosted ? uiR.current : useUI.getState());
+  // (5단계 차례 0-나: the store this window reads — the app's in the old frame, the window's own in a 2판 window — lib/winStore)
+  const useS = useWinStore();
+  const ui = useS();
+  const hosted = useWinHosted(), ds = useWinDataset(), pointer = useWinPointer();
+  const latest = () => useS.getState();
   const uid = win.pin?.uid ?? detail.uid;
   const [kind, setKind] = useWinOptOr<ValueKind>('value', useState<ValueKind>(() => (ui.coord === 'abs' ? 'actual' : 'rel')));
   const value = kind === 'rel' && ui.coord === 'both' ? 'both' : kind; // ④'s "둘 다": 보정값 + Datum 상대값

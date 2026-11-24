@@ -1,6 +1,6 @@
 // ④'s FP 차트 window's body (차례 5 걸음 4 — the second exemplar · ARCH_05 6.9 ① ②): rc8's FP window (`views/bar/FpWindow`,
 // docked) drawn in the 2판 window — its bar (the window's unit — one at a time, the frame pages), its options (the
-// window's · the kind's · the group's · the app's) and the store's fields it reads (lib/winBar — the coordinate display ·
+// window's · the kind's · the group's · the app's) and the store's fields it reads (lib/winStore — the coordinate display ·
 // layer k · the layer range · parity · the moving average · the scale · overlays) given from outside. The old frame keeps
 // its own (no host). The data is still asked by the chart (the asks come with step 7 — as the first exemplar).
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,7 +8,7 @@ import { api, type BarDetail } from '../api';
 import type { BodyProps } from '../core/windows/kind';
 import { useAsync } from '../hooks';
 import type { Pointer, Selection } from '../lib/link';
-import { WinBarContext, type WinBarHost, type WinPointer } from '../lib/winBar';
+import { useWinStoreOf, WinHostContext, WinStoreContext, type WinHost, type WinPointer } from '../lib/winStore';
 import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 import { FpWindow } from '../views/bar/FpWindow';
 import { askSettings, useOldSettings } from './oldSettings';
@@ -52,34 +52,40 @@ export function FpchartBody({ resolved, opt, setOpt, view, win }: BodyProps) {
       if (p && p.from !== win) f(p.uid === uidR.current ? p.layer : null);
     }),
   }), [win]);
-  const bar = useMemo<WinBarHost>(() => ({
-    coord: 'rel', parity, ghost: false, ma: FP_MA, fpMark: opt.fpMark, fpJoinAll: opt.fpJoinAll, fpArrange: 0,
-    fpXScale: opt.xScale ?? 'auto', fpSpans: {}, fpOverlays: { others: !!opt.overlays, comp: !!opt.comps, segs: !!opt.segs },
-    sectionMode: range ? 'range' : 'full', layerRange: range ?? [0, 100000], selectedLayer: selIdx >= 0 ? selIdx : null, dataset, pointer,
-    set: (p) => {
-      if ('parity' in p) setOpt('parity', p.parity);
-      if ('fpMark' in p) setOpt('fpMark', p.fpMark);
-      if ('fpJoinAll' in p) setOpt('fpJoinAll', p.fpJoinAll);
-      if ('fpXScale' in p) setOpt('xScale', p.fpXScale);
-      if ('fpOverlays' in p) { const o = p.fpOverlays as { others: boolean; comp: boolean; segs: boolean }; setOpt('overlays', o.others); setOpt('comps', o.comp); setOpt('segs', o.segs); }
-      if ('selectedLayer' in p) {
-        const i = p.selectedLayer as number | null, was = (viewR.current.get('sel') as Selection | undefined) ?? NO_SEL;
-        viewR.current.set('sel', { ...was, uid: uidR.current, layer: i == null || !liR.current ? null : liR.current[i] ?? null, from: win, at: Date.now(), n: ++n.current } satisfies Selection);
-      }
-      if ('sectionMode' in p && p.sectionMode !== 'range') view.set('layerRange', null);
-      else if ('layerRange' in p) view.set('layerRange', p.layerRange);
-    },
-  }), [parity, opt, range, selIdx, dataset, setOpt, view, pointer, win]);
+  // (5단계 차례 0-나 — lib/winStore: the store's fields this window owns, one table; the rest are the app store's)
+  const rangeR = useRef(range); rangeR.current = range;
+  const selIdxR = useRef(selIdx); selIdxR.current = selIdx;
+  const spansR = useRef<Record<string, number>>({});
+  const store = useWinStoreOf(() => ({
+    coord: { get: () => 'rel' }, ghost: { get: () => false }, ma: { get: () => FP_MA }, fpArrange: { get: () => 0 },
+    parity: { get: () => (optR.current.parity as string) ?? 'all', set: (v) => setOpt('parity', v) },
+    fpMark: { get: () => optR.current.fpMark, set: (v) => setOpt('fpMark', v) },
+    fpJoinAll: { get: () => optR.current.fpJoinAll, set: (v) => setOpt('fpJoinAll', v) },
+    fpXScale: { get: () => optR.current.xScale ?? 'auto', set: (v) => setOpt('xScale', v) },
+    fpSpans: { get: () => spansR.current, set: (v) => { spansR.current = v as Record<string, number>; } },
+    fpOverlays: { get: () => ({ others: !!optR.current.overlays, comp: !!optR.current.comps, segs: !!optR.current.segs }),
+      set: (v) => { const o = v as { others: boolean; comp: boolean; segs: boolean }; setOpt('overlays', o.others); setOpt('comps', o.comp); setOpt('segs', o.segs); } },
+    sectionMode: { get: () => (rangeR.current ? 'range' : 'full'), set: (v) => { if (v !== 'range') viewR.current.set('layerRange', null); } },
+    layerRange: { get: () => rangeR.current ?? [0, 100000], set: (v) => viewR.current.set('layerRange', v) },
+    selectedLayer: { get: () => (selIdxR.current >= 0 ? selIdxR.current : null), set: (v) => {
+      const i = v as number | null, was = (viewR.current.get('sel') as Selection | undefined) ?? NO_SEL;
+      viewR.current.set('sel', { ...was, uid: uidR.current, layer: i == null || !liR.current ? null : liR.current[i] ?? null, from: win, at: Date.now(), n: ++n.current } satisfies Selection);
+    } },
+  }), [opt, range?.[0], range?.[1], selIdx]);
+  const host = useMemo<WinHost>(() => ({ dataset, pointer }), [dataset, pointer]);
+  const renders = useRef(0); renders.current += 1; // (the body's draws — a check: the marks never draw it again)
   const cam = (opt.cam as string) ?? 'FP1';
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-fpchart-body" data-testid="fpchart-body" ref={box} style={{ position: 'absolute', inset: 0 }}>
+    <div className="baro-fpchart-body" data-testid="fpchart-body" data-renders={renders.current} ref={box} style={{ position: 'absolute', inset: 0 }}>
       {err && <div className="t-body">{err}</div>}
       {detail && (
         <WinOptContext.Provider value={optHost}>
-          <WinBarContext.Provider value={bar}>
-            <FpWindow win={{ cam, pin: null, z: 0 }} detail={detail} n={0} docked={size} here="dock" />
-          </WinBarContext.Provider>
+          <WinStoreContext.Provider value={store}>
+            <WinHostContext.Provider value={host}>
+              <FpWindow win={{ cam, pin: null, z: 0 }} detail={detail} n={0} docked={size} here="dock" />
+            </WinHostContext.Provider>
+          </WinStoreContext.Provider>
         </WinOptContext.Provider>
       )}
     </div>

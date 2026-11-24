@@ -11,7 +11,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Parity } from '../../lib/analysisSettings';
 import type { Tool } from '../../lib/interaction';
 import { useChartNav } from '../../lib/useChartNav';
-import type { WinPointer } from '../../lib/winBar';
+import type { WinPointer } from '../../lib/winStore';
 import { fitDomain, fitOpts, minMax } from '../../lib/valueFit';
 
 export interface FpTrack { v: (number | null)[]; color?: string; faint?: boolean; hollow?: boolean; alt?: boolean; label: string; // alt: own value axis (top)
