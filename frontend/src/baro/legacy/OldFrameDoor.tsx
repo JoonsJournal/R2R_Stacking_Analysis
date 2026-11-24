@@ -33,7 +33,9 @@ export function OldFrameDoor() {
   if (mode !== 'old' || !bar) return null;
   return (
     <button type="button" data-testid="frame-door" aria-label={t('baro.door.name')} title={t('baro.door.title')}
-      onClick={() => setShellMode('new')}
+      // (review G4 §2 ②: the new frame is the 2판 — its own app root, loaded; it restores its work space · the 1판 stays only
+      //  by its address mark)
+      onClick={() => { setShellMode('v07'); window.location.assign(`${window.location.origin}/`); }}
       style={{
         position: 'absolute', top: DOOR.top, left: DOOR.left, width: DOOR.size, height: DOOR.size, zIndex: 50,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, padding: 0,

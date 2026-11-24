@@ -5,8 +5,9 @@
 import { useSyncExternalStore } from 'react';
 import { store, stored } from './browserStore';
 
-/** `v07`: the 2판 frame (core/frame + baro) — opened only by the address or this browser's choice until G4, when it
- *  becomes `new` (docs/v070/arch/ARCH_07 6.1-가 · review S4-2). The default and the old frame's door stay on `new`. */
+/** `v07`: the 2판 frame (core/frame + baro) — since G4 the new frame: the old frame's door goes to it and its bridge opens
+ *  rc8's frame (review G4 §2 ②). The 1판 frame (`new`) stays only by its address mark; the first frame opened stays the
+ *  old one (until G10). */
 export type ShellMode = 'old' | 'new' | 'v07';
 
 const KEY = 'shell';

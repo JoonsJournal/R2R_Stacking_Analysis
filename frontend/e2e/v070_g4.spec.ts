@@ -1,7 +1,7 @@
 // v0.7 2판 · G4 (ARCH_시험 G4 · ARCH_10 S-1 · S-6 · S-8) on the e2e fixture (equipment E2E · model P1 · rolls R1 – R3):
 // S-1 three bars Ctrl + clicked → the right click → FP 연속 차트 (the bars' roll — one) · S-6 the window and its option come
-// back after a reload. (S-8 — not here: the bridge opens the old screens in the 1판 frame, whose door leads to the 1판 frame;
-// the 2판 frame is reached only by its address mark — G4_표.md.)
+// back after a reload · S-8 an analysis not moved opens in the old frame (rc8's) — its door comes back to the 2판 frame with
+// its windows and the choice as they were (review G4 §2 ②).
 import { expect, type Page, test } from '@playwright/test';
 import { settled, watch } from './util';
 
@@ -59,6 +59,26 @@ test('S-6: closed and opened again — the window and its value kind come back',
   await settled(page);
   await expect(page.getByTestId('fprun-body').first().getByTestId('fprun-chart').first()).toBeVisible({ timeout: 60_000 });
   await expect(tools()).toContainText('측정값');
+  expect(await page.locator('.core-win:has([data-testid=fprun-body])').count()).toBe(1);
+  expect(problems).toEqual([]);
+});
+
+test('S-8: to the old frame for an analysis not moved — the door back: the windows and the choice as they were', async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watch(page);
+  await frame(page);
+  await openTo(page, ['E2E', 'P1']);
+  await page.locator('[role=treeitem][aria-level="4"]').first().click();
+  await page.locator('.core-rbtn[data-cmd="open.fprun"]').first().click();
+  await expect(page.getByTestId('fprun-body').first().getByTestId('fprun-chart').first()).toBeVisible({ timeout: 60_000 });
+  const before = await foot(page);
+  await page.locator('.core-ribbon-tabs [data-tab="tab.roll"]').click();
+  await page.locator('.core-ribbon [data-cmd="baro.roll.matrix"]').click(); // (not moved — rc8's roll screen in the old frame)
+  await expect(page.getByTestId('frame-door')).toBeVisible({ timeout: 30_000 });
+  expect(new URL(page.url()).pathname).toMatch(/^\/roll/);
+  await page.getByTestId('frame-door').click();
+  await expect(page.getByTestId('fprun-body').first().getByTestId('fprun-chart').first()).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => foot(page), { timeout: 15_000 }).toBe(before); // (the explorer's counts come a moment after the window — "bar 0" until then)
   expect(await page.locator('.core-win:has([data-testid=fprun-body])').count()).toBe(1);
   expect(problems).toEqual([]);
 });

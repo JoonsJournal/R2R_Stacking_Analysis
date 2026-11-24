@@ -3,8 +3,8 @@
 // `dataset` — the old app reads it first), the equipment · model · rolls or the bar (the address, as the old screens
 // write it), and the old selection (`r2r.sel` in this tab — the old screens follow it). What the old screen cannot hold
 // (rolls of two equipment or models) is narrowed to those of the first, and said. What was sent is kept (`anda.baro.
-// bridge.sent`) for the way back (later — 6.1 "옛 → 새"). The address mark `shell=new` opens the frame that has those
-// screens (ARCH_07 6.1-가).
+// bridge.sent`) for the way back (later — 6.1 "옛 → 새"). The address mark `shell=old` opens rc8's frame — the old frame,
+// whose door comes back to the 2판 (review G4 §2 ② · S-8; the 1판 frame stays only by its own mark `shell=new`).
 import type { TargetRef } from '../../core/targets';
 import { barHref } from '../../lib/format';
 import { rollHref } from '../../lib/pick';
@@ -39,7 +39,7 @@ export function legacyAddress(tree: BaroTree, screen: OldScreen, root: string | 
   const q = new URLSearchParams(path.split('?', 2)[1] ?? '');
   for (const [k, v] of Object.entries(params)) q.set(k, v);
   if (root) q.set('dataset', root);
-  q.set('shell', 'new');
+  q.set('shell', 'old');
   const url = `${path.split('?', 2)[0]}?${q.toString()}`;
   const sel = eq0 ? { roll: rollNames[0] ?? null, uid: bars[0] ? tree.describe(bars[0]).full ?? bars[0].id : null, layer: null, span: null, from: 'v07', at: Date.now(), n: 0,
     ds: root, eq: eq0, product: product0 ?? null, rolls: rollNames.length ? rollNames : null, value: null } : null;
