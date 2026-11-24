@@ -5,6 +5,7 @@
 // The old frame has no frame tooltip host, so the browser's title carries the words here (the new frame never does).
 import { useEffect, useState } from 'react';
 import { setShellMode, useShellMode } from '../../lib/shellMode';
+import { t } from '../../core/terms';
 
 /** The door's place and size (page coordinates; fits the folded 60 px bar). */
 /** The old frame's step bar (components/Shell.tsx) — the door stands under its steps, so only where it is (review S4-1:
@@ -31,7 +32,7 @@ export function OldFrameDoor() {
   const bar = useStepBar(mode === 'old');
   if (mode !== 'old' || !bar) return null;
   return (
-    <button type="button" data-testid="frame-door" aria-label="새 틀로" title="새 틀로 — 이 브라우저는 다음에도 새 틀로 엶"
+    <button type="button" data-testid="frame-door" aria-label={t('baro.door.name')} title={t('baro.door.title')}
       onClick={() => setShellMode('new')}
       style={{
         position: 'absolute', top: DOOR.top, left: DOOR.left, width: DOOR.size, height: DOOR.size, zIndex: 50,
@@ -42,7 +43,7 @@ export function OldFrameDoor() {
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 12h13M12 6l6 6-6 6M20.5 5v14" />
       </svg>
-      <span>새 틀</span>
+      <span>{t('baro.door.word')}</span>
     </button>
   );
 }

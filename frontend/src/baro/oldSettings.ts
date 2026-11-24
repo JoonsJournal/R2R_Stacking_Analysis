@@ -3,6 +3,7 @@
 // (step 4); a failure is said with its reason and can be asked again (review S4-34) — never a silent empty window.
 import { api } from '../api';
 import { setAppSettings } from '../lib/appSettings';
+import { registerTerms } from '../core/terms';
 
 export type SettingsState = { k: 'loading' } | { k: 'ready' } | { k: 'failed'; why: string };
 
@@ -15,7 +16,13 @@ const tell = (s: SettingsState) => { state = s; for (const f of subs) f(); };
 export function askSettings(read: () => Promise<unknown> = () => api.settings()): void {
   if (asked && state.k !== 'failed') return;
   tell({ k: 'loading' });
-  asked = read().then((v) => { setAppSettings(v as Parameters<typeof setAppSettings>[0]); tell({ k: 'ready' }); },
+  asked = read().then((v) => {
+    setAppSettings(v as Parameters<typeof setAppSettings>[0]);
+    // step 13 (ARCH_05 6.11 — the server dictionary's engine words are the process's terms): each name as `baro.lbl.<key>`
+    const names = (v as { names?: Record<string, { ko?: string }> } | null)?.names ?? {};
+    registerTerms(Object.fromEntries(Object.entries(names).filter(([, e]) => e?.ko).map(([k, e]) => [`baro.lbl.${k}`, e.ko!])), 'baro');
+    tell({ k: 'ready' });
+  },
     (e: unknown) => { tell({ k: 'failed', why: e instanceof Error ? e.message : String(e) }); });
 }
 export const settingsState = (): SettingsState => state;

@@ -58,6 +58,14 @@ const ROW_H = 18; // R10: one per-bar summary row (slope · Datum · spread)
 const SUM_ROWS = 3;
 const SUM_H = ROW_H * SUM_ROWS;
 const SUM_NAMES = ['기울기', 'Datum', '흔들림']; // the per-bar summary rows, in their order
+const SUM_KEYS = ['slope', 'datum', 'jitter'];
+/** Step 13 (ARCH_05 6.11): a word on screen — a 2판 window says it from its term (`w` of the window's link); the old frame
+ *  says the old words (`old`). */
+type Wf = (key: string, slots: Record<string, string | number>, old: string) => string;
+const parW = (w: Wf, odd: boolean) => (odd ? w('baro.fprun.par.odd', {}, '홀') : w('baro.fprun.par.even', {}, '짝'));
+const stitchW = (w: Wf, s: string) => (s.startsWith('e') ? w('baro.fprun.stitch.end', { n: s.slice(1) }, stitchLabel(s))
+  : s.endsWith('%') ? w('baro.fprun.stitch.pct', { a: s.slice(0, -1).split('-')[0], b: s.slice(0, -1).split('-')[1] }, stitchLabel(s))
+  : w('baro.fprun.stitch.layers', { a: s.split('-')[0], b: s.split('-')[1] }, stitchLabel(s)));
 const MIN_BARS = 0.2; // the narrowest zoom (bars, on the common axis)
 /** A 2판 window: the analysis condition comes with the diagnosis (step 7) — off until then, with this reason (U-46). */
 
@@ -674,7 +682,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const cs = r.series.filter((c) => !shown || shown.includes(keyOf(c)));
     const lines = [tsvHead(cs)];
     for (let k = 0; k < (cs[0]?.v?.length ?? 0); k++) if (V.parity === 'all' || (V.parity === 'odd') === r.layer_of.odd[k]) lines.push(tsvRow(r, k, cs));
-    try { await navigator.clipboard.writeText(lines.join('\n')); setCopied(`${lines.length - 1}층 복사함`); } catch { setCopied('복사하지 못함 (브라우저가 막음)'); }
+    try { await navigator.clipboard.writeText(lines.join('\n')); setCopied(Lr.current.w('baro.fprun.copied', { n: lines.length - 1 }, `${lines.length - 1}층 복사함`)); } catch { setCopied(Lr.current.w('baro.fprun.copyFailed', {}, '복사하지 못함 (브라우저가 막음)')); }
     window.setTimeout(() => setCopied(null), 2500);
   };
   const xlsxCols = (a: number, b: number) => { void downloadUrl(api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity, x0: a, x1: b }), 'fp-run.xlsx'); }; // (7.1: never the window's address)
@@ -798,19 +806,20 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     onSpan: (a: number, b: number) => { const s2 = { a: snap(a), b: snap(b) + 1 }; setSel(s2); followSpan(s2); }, onOpenSpan: (a: number, b: number) => openSpan(snap(a), snap(b) + 1),
     onHover: (c0: number | null) => { const col = c0 == null ? null : snap(c0); const ci = col == null ? null : colInfo(col); Lr.current.setPointer(ci ? d.bars[ci.bar]?.uid ?? null : null, ci?.layer ?? null); }, // (RC6 MULTIWINDOW 4.1: no React state — the marks layers listen)
     onClear: () => { if (sel) { clearSpan(); return; } setPoint(null); if (Lr.current.getSelection().uid) pick(null); }, fit, onContext, onMenuKey, onCopy }; // (Esc: the span first, then the point — U-7)
-  const condWords = condText(rtc, (u) => d.bars.find((b) => b.uid === u)?.label ?? u, rtOut.size);
+  const condWords = condW(L.w, rtc, (u) => d.bars.find((b) => b.uid === u)?.label ?? u, rtOut.size, condText(rtc, (u) => d.bars.find((b) => b.uid === u)?.label ?? u, rtOut.size)); // (step 13)
+  const w = L.w;
   const frameBits: FrameBits | null = chrome === 'frame' ? {
     line: diag?.verdict ?? null,
     notes: [
-      ...(point && pointInfo && pointBar ? [{ id: 'point', text: `점: ${pointBar.label} · ${point.layer ?? pointInfo.layer}층 (${(point.layer != null ? point.layer % 2 === 1 : pointInfo.odd) ? '홀' : '짝'})${pointBar.ng ? ' · NG' : ''}`, short: { name: '점', text: pointBar.label } }] : []),
-      ...(sel && selBar ? [{ id: 'sel', text: `선택: ${selBar[1] === selBar[0] ? `${d.bars[selBar[0]]?.label} · ${ends(sel)[0] ?? '?'}~${ends(sel)[1] ?? '?'}층` : `${d.bars[selBar[0]]?.label} ${ends(sel)[0] ?? '?'}층 ~ ${d.bars[selBar[1]]?.label} ${ends(sel)[1] ?? '?'}층`}`, short: { name: '선택', text: '선택' } }] : []),
-      ...(zoom ? [{ id: 'zoom', text: `확대: ${barAtU(zoom[0])}~${barAtU(zoom[1] - 1e-6)}`, short: { name: '확대', text: '확대' } }] : []),
-      ...(condWords ? [{ id: 'cond', text: `분석 조건: ${condWords}`, short: { name: `분석 조건: ${condWords}`, text: '조건' } }] : []),
-      ...(stitch ? [{ id: 'stitch', text: `이어 보기: ${stitchLabel(stitch)}`, short: { name: '이어 보기', text: '이어' } }] : []),
-      ...(d.hidden_ng > 0 ? [{ id: 'ng', text: `NG ${d.hidden_ng}개 숨김` }] : []),
-      ...(d.missing_range > 0 ? [{ id: 'range', text: `범위 없음 ${d.missing_range}개` }] : []),
+      ...(point && pointInfo && pointBar ? [{ id: 'point', text: w('baro.fprun.note.point', { bar: pointBar.label, layer: point.layer ?? pointInfo.layer, par: parW(w, point.layer != null ? point.layer % 2 === 1 : pointInfo.odd), ng: pointBar.ng ? ' · NG' : '' }, ''), short: { name: w('baro.fprun.note.pointShort', {}, '점'), text: pointBar.label } }] : []),
+      ...(sel && selBar ? [{ id: 'sel', text: w('baro.fprun.note.sel', { span: selBar[1] === selBar[0] ? w('baro.fprun.span.in', { bar: d.bars[selBar[0]]?.label ?? '', a: ends(sel)[0] ?? '?', b: ends(sel)[1] ?? '?' }, '') : w('baro.fprun.span.across', { bar0: d.bars[selBar[0]]?.label ?? '', a: ends(sel)[0] ?? '?', bar1: d.bars[selBar[1]]?.label ?? '', b: ends(sel)[1] ?? '?' }, '') }, ''), short: { name: w('baro.fprun.note.selShort', {}, '선택'), text: w('baro.fprun.note.selShort', {}, '선택') } }] : []),
+      ...(zoom ? [{ id: 'zoom', text: w('baro.fprun.note.zoom', { a: barAtU(zoom[0]), b: barAtU(zoom[1] - 1e-6) }, ''), short: { name: w('baro.fprun.note.zoomShort', {}, '확대'), text: w('baro.fprun.note.zoomShort', {}, '확대') } }] : []),
+      ...(condWords ? [{ id: 'cond', text: w('baro.fprun.note.cond', { words: condWords }, ''), short: { name: w('baro.fprun.note.cond', { words: condWords }, ''), text: w('baro.fprun.note.condShort', {}, '조건') } }] : []),
+      ...(stitch ? [{ id: 'stitch', text: w('baro.fprun.note.stitch', { label: stitchW(w, stitch) }, ''), short: { name: w('baro.fprun.note.stitchName', {}, '이어 보기'), text: w('baro.fprun.note.stitchShort', {}, '이어') } }] : []),
+      ...(d.hidden_ng > 0 ? [{ id: 'ng', text: w('baro.fprun.note.ng', { n: d.hidden_ng }, '') }] : []),
+      ...(d.missing_range > 0 ? [{ id: 'range', text: w('baro.fprun.note.range', { n: d.missing_range }, '') }] : []),
       ...(copied ? [{ id: 'copied', text: copied }] : []),
-      ...(d.step > 1 ? [{ id: 'thin', text: '축소되어 점을 솎아 그림', short: { name: '축소되어 점을 솎아 그림', text: '솎음' } }] : []),
+      ...(d.step > 1 ? [{ id: 'thin', text: w('baro.fprun.note.thin', {}, ''), short: { name: w('baro.fprun.note.thin', {}, ''), text: w('baro.fprun.note.thinShort', {}, '솎음') } }] : []),
     ],
   } : null;
   const frameKey = frameBits ? JSON.stringify(frameBits) : '';
@@ -946,7 +955,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
             </div>
           );
         })()}
-        <div className="fprun-resize" data-testid="fprun-resize" {...hoverText(L.hosted, '끌어서 차트 높이')}
+        <div className="fprun-resize" data-testid="fprun-resize" {...hoverText(L.hosted, L.w('baro.fprun.tip.resize', {}, '끌어서 차트 높이'))}
           onPointerDown={(e) => {
             const y0 = e.clientY, h0 = height;
             const mv = (ev: PointerEvent) => setHeight(Math.max(60, Math.min(400, Math.round(h0 + ev.clientY - y0))), false);
@@ -1062,6 +1071,16 @@ function Head({ d, W, xs, selUid }: { d: FpRun; W: number; xs: (c: number) => nu
 /** R14 the layer grade of every column as a colour band (a thinned column: its worst layer). */
 /** A row's name: a camera's axis (FP1 X) or a mode (이동 MD — RC6 4-2, from the dictionary). */
 const rowName = (s: FpRunSeries) => (s.axis === 'm' ? Lko(`rtmode_${s.cam}`) : `${s.cam} ${s.axis.toUpperCase()}`);
+const rowNameW = (w: Wf, s: FpRunSeries) => (s.axis === 'm' ? w(`baro.lbl.rtmode_${s.cam}`, {}, Lko(`rtmode_${s.cam}`)) : `${s.cam} ${s.axis.toUpperCase()}`);
+/** The analysis condition in words (as lib/rollTrend's condText — from keys in a 2판 window). */
+function condW(w: Wf, c: { only?: string[] | null; drop: string[]; out?: string }, lab: (u: string) => string, nOut: number, old: string): string {
+  const p: string[] = [];
+  if (c.only?.length) p.push(w('baro.fprun.cond.only', { a: lab(c.only[0]), b: lab(c.only[c.only.length - 1]) }, ''));
+  if (c.drop.length) p.push(c.drop.length === 1 ? w('baro.fprun.cond.drop1', { a: lab(c.drop[0]) }, '') : w('baro.fprun.cond.dropN', { a: lab(c.drop[0]), b: lab(c.drop[c.drop.length - 1]), n: c.drop.length }, ''));
+  if (c.out === 'out') p.push(w('baro.fprun.cond.out', { n: nOut }, ''));
+  if (c.out === 'only') p.push(w('baro.fprun.cond.outOnly', {}, ''));
+  return p.length && p.every(Boolean) ? p.join(' · ') : old;
+}
 const OUT_MARK: Record<string, string> = { start: '▲', slope: '◆', shape: '●', jitter: '■' };
 const OUT_NAME: Record<string, string> = { start: '시작값', slope: '기울기', shape: '모양', jitter: '흔들림' };
 
@@ -1071,7 +1090,7 @@ const OUT_NAME: Record<string, string> = { start: '시작값', slope: '기울기
 function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { d: FpRun; rt: RollTrend; W: number; xs: (c: number) => number; show: Record<string, boolean>;
   sel: string | null; onBar?: (uid: string) => void; onOpen: (bar: number) => void; only?: Set<string> | null }) {
   const { pc, on } = usePaint();
-  const hosted = useWinLink().hosted; // (step 11: the cells' words in the frame's tooltip)
+  const { hosted, w: sw } = useWinLink(); // (step 11: the cells' words in the frame's tooltip · step 13: from keys)
   const at = useMemo(() => {
     const m = new Map<string, { cell: RtCell; rho: number | null; main: string; out?: RtOutlier }>();
     rt.rolls.forEach((ro) => {
@@ -1086,13 +1105,20 @@ function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { 
   let y = 0;
   const top = Object.fromEntries(rows.map((k) => { const t = y; y += RH[k] + 2; return [k, t]; }));
   return (
-    <svg width={W} height={H} className="fprun-band" data-testid="fprun-rt" role="img" aria-label="유형 띠 · 되돌아감 · 이상 bar" style={{ overflow: 'hidden' }}>
+    <svg width={W} height={H} className="fprun-band" data-testid="fprun-rt" role="img" aria-label={sw('baro.fprun.rt.aria', {}, '유형 띠 · 되돌아감 · 이상 bar')} style={{ overflow: 'hidden' }}>
       {d.bars.map((b, bi) => {
         const a = at.get(b.uid), x0 = xs(b.i0), x1 = xs(b.i1);
         if (!a || x1 < 0 || x0 > W || (only && !only.has(b.uid))) return null; // (이상만: the outlier bars alone)
         const w = Math.max(1, x1 - x0 - 1), c = a.cell;
-        const tip = `${b.label} · ${c.kind === 'grow' ? `자람 — ${Lko(`rtmode_${c.mode}`)} ${c.E >= 0 ? '+' : ''}${fmt(c.E, 2)} µm${marginWords(c.pct, c.level)}` : c.kind === 'bar' ? `이상 bar — ${c.what.map((k) => OUT_NAME[k] ?? k).join(' · ')}` : '경향 없음'}`
+        const oldTip = `${b.label} · ${c.kind === 'grow' ? `자람 — ${Lko(`rtmode_${c.mode}`)} ${c.E >= 0 ? '+' : ''}${fmt(c.E, 2)} µm${marginWords(c.pct, c.level)}` : c.kind === 'bar' ? `이상 bar — ${c.what.map((k) => OUT_NAME[k] ?? k).join(' · ')}` : '경향 없음'}`
           + `${a.rho != null ? ` · 되돌아감 ${Math.round(a.rho * 100)} % (${Lko(`rtmode_${a.main}`)})` : ''}`;
+        // (step 13: in a 2판 window the same words from keys — the engine's names from the server dictionary's terms)
+        const tip = !hosted ? oldTip : (c.kind === 'grow'
+          ? sw('baro.fprun.rt.grow', { bar: b.label, mode: sw(`baro.lbl.rtmode_${c.mode}`, {}, ''), e: `${c.E >= 0 ? '+' : ''}${fmt(c.E, 2)}`,
+            margin: c.pct == null || !c.level ? sw('baro.fprun.rt.marginNone', {}, '') : sw('baro.fprun.rt.margin', { pct: c.pct.toFixed(1), level: sw(`baro.fprun.level.${c.level}`, {}, '') }, '') }, '')
+          : c.kind === 'bar' ? sw('baro.fprun.rt.bar', { bar: b.label, what: c.what.map((k) => sw(`baro.fprun.out.${k}`, {}, k)).join(' · ') }, '')
+          : sw('baro.fprun.rt.none', { bar: b.label }, ''))
+          + (a.rho != null ? sw('baro.fprun.rt.rho', { pct: Math.round(a.rho * 100), mode: sw(`baro.lbl.rtmode_${a.main}`, {}, '') }, '') : '');
         return (
           <g key={b.uid} {...(hosted ? { 'data-tip': tip } : {})} style={{ cursor: 'pointer' }} onClick={() => onBar?.(b.uid)} onDoubleClick={() => onOpen(bi)} data-testid="fprun-rt-bar" data-uid={b.uid} data-kind={c.kind} data-level={c.kind === 'grow' ? c.level ?? 'um' : ''}>
             {!hosted && <title>{tip}</title>}
@@ -1109,7 +1135,7 @@ function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { 
 }
 
 function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => number }) {
-  const hosted = useWinLink().hosted; // (step 11 · S4-48)
+  const { hosted, w: gw } = useWinLink(); // (step 11 · S4-48 · step 13)
   const { pc } = usePaint();
   const ref = useRef<HTMLCanvasElement>(null);
   const g = useMemo(() => d.layer_of.grade ?? [], [d]);
@@ -1129,7 +1155,7 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     });
   }, [d, W, xs, g, pc]);
   return <canvas ref={ref} className="fprun-band" data-testid="fprun-grade-band" data-n={g.filter((v) => v != null).length}
-    {...hoverText(hosted, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)')} />;
+    {...hoverText(hosted, gw('baro.fprun.tip.grade', {}, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)'))} />;
 }
 
 function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false }: {
@@ -1496,7 +1522,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     const off = Lr.current.subscribePointer(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawMarks(); }); });
     return () => { off(); if (raf) cancelAnimationFrame(raf); };
   }, [drawMarks]);
-  const tip = `Shift+휠 (이 줄 위) · 이름 위 ${keyName()}+휠 = 값 확대·축소 — 이 줄만 수동 · [${Lko('value_fit')}] = 자동으로`;
+  const tip = L.w('baro.fprun.tip.vzoom', { key: keyName(), fit: L.w('baro.lbl.value_fit', {}, Lko('value_fit')) }, `Shift+휠 (이 줄 위) · 이름 위 ${keyName()}+휠 = 값 확대·축소 — 이 줄만 수동 · [${Lko('value_fit')}] = 자동으로`);
   return (
     <div className={`fprun-chart${lane ? ` lane-${lane}` : ''}`} ref={navRef} data-testid={title ? 'fprun-comp' : 'fprun-chart'} data-key={`${s.cam}${s.axis}`} data-lane={lane ?? ''}
       data-limits={limits && s.axis !== 'm' && d.bars.some((b) => b.limits?.[s.axis as 'x' | 'y']) ? 1 : 0} data-yz={manual ? 'manual' : '1'}
@@ -1507,9 +1533,9 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
       <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} {...hoverText(L.hosted, tip)}
-        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowName(s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}{lane && <span className="lane-tag"> · {lane === 'odd' ? '홀' : '짝'}</span>}</b><span className="muted"> {fmt(lo, on && Math.abs(lo) >= 100 ? 0 : 1)}…{fmt(hi, on && Math.abs(hi) >= 100 ? 0 : 1)} µm</span>
-          {manual && <button type="button" className="fprun-lock btn-icon" data-testid="fprun-lock" {...hoverText(L.hosted, `${Ltip('value_manual')} — 누르면 이 줄만 자동 값 맞춤으로`)} aria-label="이 줄을 자동 값 맞춤으로" onClick={() => setManual(null)}> 🔒</button>}
-        {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{nm}</span>)}</div>
+        style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowNameW(L.w, s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}{lane && <span className="lane-tag"> · {lane === 'odd' ? '홀' : '짝'}</span>}</b><span className="muted"> {fmt(lo, on && Math.abs(lo) >= 100 ? 0 : 1)}…{fmt(hi, on && Math.abs(hi) >= 100 ? 0 : 1)} µm</span>
+          {manual && <button type="button" className="fprun-lock btn-icon" data-testid="fprun-lock" {...hoverText(L.hosted, L.w('baro.fprun.tip.lock', { what: L.w('baro.lbl.value_manual', {}, '') }, `${Ltip('value_manual')} — 누르면 이 줄만 자동 값 맞춤으로`))} aria-label="이 줄을 자동 값 맞춤으로" onClick={() => setManual(null)}> 🔒</button>}
+        {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{L.w(`baro.fprun.sum.${SUM_KEYS[j]}`, {}, nm)}</span>)}</div>
       <canvas ref={ref} style={{ touchAction: 'none' }} /* (the pointer's look: useChartNav on the row) */
         onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); down.current = [e.clientX - r.left, e.clientY - r.top]; }}
         data-bar-x={JSON.stringify(d.bars.map((b) => [b.uid, Math.round(xs(b.i0) * 10) / 10]))} /* RC5 4: where this chart drew each bar (px from its left) */
@@ -1517,7 +1543,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
           nav.onHover(colAtClient(e.clientX));
           if (Lr.current.hosted) { // (step 8 — hit · tip: what is under the pointer, in the frame's tooltip)
             const k = Math.round((colAtClient(e.clientX) - x0) / step), bi = d.layer_of.bar[k], v = bi != null ? valueAt(s, k, par, d.layer_of.odd) : null;
-            Lr.current.tip(bi != null && d.bars[bi] ? [`${d.bars[bi].label} · ${d.layer_of.layer[k]}층 (${d.layer_of.odd[k] ? '홀' : '짝'})`, `${title ?? (s.axis === 'm' ? rowName(s) : `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`)}${v != null ? ` ${fmt(v, 1)} µm` : ''}`] : null, e.clientX, e.clientY);
+            Lr.current.tip(bi != null && d.bars[bi] ? [Lr.current.w('baro.fprun.tip.at', { bar: d.bars[bi].label, layer: d.layer_of.layer[k], par: parW(Lr.current.w, !!d.layer_of.odd[k]) }, ''), `${title ?? (s.axis === 'm' ? rowNameW(Lr.current.w, s) : `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`)}${v != null ? ` ${fmt(v, 1)} µm` : ''}`] : null, e.clientX, e.clientY); // (step 13: from keys)
           }
           const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
           const hit = y <= 14 ? camMarks.find((m) => m.ev && x >= m.a && x <= m.e) ?? camMarks.find((m) => !m.ev && y <= 6 && x >= m.a && x <= m.e) : undefined;

@@ -51,6 +51,8 @@ export type WinLink = {
   handle(map: Record<string, () => boolean | void>): void;
   /** The long xlsx through the frame's job list (12-나); null: the old frame (its own [xlsx] button). */
   exportXlsx: null | ((url: string, file: string) => void);
+  /** A word on screen (step 13): a 2판 window says it from the term `key` (with its slots); the old frame says `old`. */
+  w(key: string, slots: Record<string, string | number>, old: string): string;
   /** A 2판 window (for what only the old frame shows). */
   hosted: boolean;
 };
@@ -72,6 +74,7 @@ export function useWinLink(): WinLink {
     tip: () => {},
     handle: () => {},
     exportXlsx: null,
+    w: (_k, _s, old) => old,
     hosted: false,
   }), [nav]);
   return host ?? old;

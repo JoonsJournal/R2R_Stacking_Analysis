@@ -86,6 +86,7 @@ export function useFprunLink(o: { win: string; root: string | null; rolls: Targe
       look: (uid) => frameKnows(bar(uid), (ref) => cur.current.look(ref)), // (U-43: a double click → the detail pane)
       tip: (lines, x, y) => cur.current.tip(lines, x, y),
       handle: (map) => { cur.current.handlers.current = map; }, // (step 9: the body gives these to the frame's commands)
+      w: (key, slots) => t(key, slots), // (step 13: the window's words from keys)
       exportXlsx: (url, file) => { void runXlsx(url, file, (s) => cur.current.say(s)); }, // (12-나: the frame's job list · its line)
       hosted: true,
     };

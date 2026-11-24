@@ -18,10 +18,15 @@ export function num(n: number): string { return n.toLocaleString('ko-KR'); }
 /** "n / N" — how far a job is. */
 export const nOfN = (n: number, total: number): string => `${num(n)} / ${num(total)}`;
 
+/** Step 13's probe (a test's path — `?terms=probe` in the address; not offered on screen): every word from a key comes
+ *  wrapped in ⟦ ⟧, so a check finds the words on screen that do not come from a key. */
+const probe = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('terms') === 'probe';
+
 export function t(key: string, slots: Record<string, string | number> = {}): string {
   const v = words.get(key);
   if (v === undefined) return `⟨${key}⟩`;
-  return v.replace(/\{(\w+)\}/g, (_, s: string) => (s in slots ? String(slots[s]) : `{${s}}`));
+  const out = v.replace(/\{(\w+)\}/g, (_, s: string) => (s in slots ? String(slots[s]) : `{${s}}`));
+  return probe ? `⟦${out}⟧` : out;
 }
 
 export const hasTerm = (key: string): boolean => words.has(key);
