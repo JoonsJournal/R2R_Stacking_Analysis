@@ -23,6 +23,7 @@ import { fmt } from '../../lib/format';
 import { fitOpts, minMax } from '../../lib/valueFit';
 import { autoRect, backFromDetached, clampRect, closeFp, front, pinFp, type Rect, setFpPlace } from '../../lib/fpWindows';
 import { DOCK_H_MAX, DOCK_H_MIN, type FpWin, useUI } from '../../store';
+import { usePaint } from '../../lib/chartPaint';
 import { useWinData } from '../../lib/winData';
 import { useWinDataset, useWinHandle, useWinPointer, useWinStore } from '../../lib/winStore';
 import { useWinHosted, useWinOptOr } from '../../lib/winOpt';
@@ -111,6 +112,8 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   const ui = useS();
   const hosted = useWinHosted(), ds = useWinDataset(), pointer = useWinPointer();
   const latest = () => useS.getState();
+  const { pc } = usePaint(); // (차례 1 걸음 12: colours by name in a 2판 window — the old frame: the old ones)
+  const others = pc('chart-line-weak', '#B8BEC7'), compC = pc('chart-event', '#7A4FD0'), segC = pc('chart-line-strong', '#1C1F24'), paper = pc('chart-paper', '');
   const uid = win.pin?.uid ?? detail.uid;
   const [kind, setKind] = useWinOptOr<ValueKind>('value', useState<ValueKind>(() => (ui.coord === 'abs' ? 'actual' : 'rel')));
   const value = kind === 'rel' && ui.coord === 'both' ? 'both' : kind; // ④'s "둘 다": 보정값 + Datum 상대값
@@ -174,20 +177,20 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     const a = axis === 'x' ? 0 : 1;
     const base = (i: number) => (value === 'actual' ? (s.parity[i] === 1 ? cam.datum.odd[a] : cam.datum.even[a]) ?? 0 : 0);
     if (ov.others) s.cams.filter((c) => c.cam !== win.cam).forEach((c) => out.push({
-      v: (value === 'actual' ? (axis === 'x' ? c.ax : c.ay) : (axis === 'x' ? c.dx : c.dy)) ?? [], overlay: true, faint: true, color: '#B8BEC7', label: `${c.cam} (다른 카메라)` }));
+      v: (value === 'actual' ? (axis === 'x' ? c.ax : c.ay) : (axis === 'x' ? c.dx : c.dy)) ?? [], overlay: true, faint: true, color: others, label: `${c.cam} (다른 카메라)` }));
     const ci = (detail.nominal.corners ?? []).findIndex((c) => c.channel === win.cam);
     if (ov.comp && ci >= 0 && relLike) {
       const L = detail.layers, xi = cornerXi(cornerArms(detail.nominal)), at = new Map(L.layer_idx.map((l, k) => [l, k]));
       out.push({ v: z.map((l, i) => { const k = at.get(l); if (k == null) return null;
         const v = (['translation', 'scale', 'rotation', 'shear'] as const).reduce((acc, c) => acc + part(L, xi, c, ci, k)[a], 0);
-        return Number.isFinite(v) ? v + base(i) : null; }), overlay: true, both: true, dash: '5 3', color: '#7A4FD0', label: '층 성분으로 설명되는 부분 (이동+간격+회전+전단) — 나머지 = 국부' });
+        return Number.isFinite(v) ? v + base(i) : null; }), overlay: true, both: true, dash: '5 3', color: compC, label: '층 성분으로 설명되는 부분 (이동+간격+회전+전단) — 나머지 = 국부' });
     }
     if (ov.segs && segs && relLike) {
       const v: (number | null)[] = z.map(() => null);
       segs.cam_segments.filter((g) => g.cam === win.cam && g.axis === (axis === 'x' ? 'dx' : 'dy') && g.k_start != null && g.fit_start != null).forEach((g) => {
         z.forEach((l, i) => { if (l >= g.k_start! && l <= g.k_end!) v[i] = g.fit_start! + (g.fit_end! - g.fit_start!) * ((l - g.k_start!) / Math.max(1, g.k_end! - g.k_start!)) + base(i); });
       });
-      out.push({ v, overlay: true, both: true, dash: '2 2', color: '#1C1F24', label: '이 카메라의 추세 구간 적합선' });
+      out.push({ v, overlay: true, both: true, dash: '2 2', color: segC, label: '이 카메라의 추세 구간 적합선' });
     }
     return out;
   };
@@ -216,7 +219,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     const w = svgs.reduce((a, x) => a + x.width.baseVal.value, 0), h = Math.max(...svgs.map((x) => x.height.baseVal.value));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const ctx = c.getContext('2d')!;
-    ctx.fillStyle = ink('#fff'); ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = paper || ink('#fff'); ctx.fillRect(0, 0, w, h); // (U-109: the picture on the paper seen)
     let x = 0;
     Promise.all(svgs.map((sv) => new Promise<void>((res) => {
       const img = new Image(), x0 = x;
@@ -247,7 +250,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     [xscale, sx, sy, spans]);
   // 차례 5 걸음 5 (ARCH_05 6.8 — the mark layer): the values the charts draw are the same objects while only a mark (the
   // selected layer · the span) moves — the charts' value layer is not built again
-  const trackSet = useMemo(() => ({ x: tracks('x'), y: tracks('y') }), [s, cam, value, ov.others, ov.comp, ov.segs, segs, detail, win.cam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const trackSet = useMemo(() => ({ x: tracks('x'), y: tracks('y') }), [s, cam, value, ov.others, ov.comp, ov.segs, segs, detail, win.cam, others, compC, segC]); // eslint-disable-line react-hooks/exhaustive-deps
   const corrected = useMemo(() => cam?.flag.map((f) => f === 1), [cam]);
   const setOv = (k: 'others' | 'comp' | 'segs', v: boolean) => { const n = { ...ov, [k]: v }; if (!hosted) keep('ui.fpOverlays', JSON.stringify(n)); ui.set({ fpOverlays: n }); };
   const place = docked ? (here === 'detach' ? 'detach' : 'dock') : 'float';
@@ -316,7 +319,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   );
   return (
     <div ref={box} className="fp-win panel docked" data-testid="fp-window" data-cam={win.cam} data-pinned={win.pin ? 1 : 0} data-place={place} tabIndex={0}
-      style={{ position: 'relative', left: 0, top: 0, width: docked.w, height: docked.h, flex: 'none' }}
+      style={{ position: 'relative', left: 0, top: 0, width: docked.w, height: docked.h, flex: 'none', ...(paper ? { background: paper, border: 'none' } : {}) }}
       onKeyDown={hosted ? undefined : (e) => { if (e.key === 'Escape') closeFp(win.cam, win.pin?.uid ?? null); }}>
       {!hosted && <div className="fp-title row" data-testid="fp-title" style={{ cursor: 'default' }}>
         {titleBits}

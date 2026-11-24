@@ -25,6 +25,8 @@ export function usePaint() {
   return useMemo(() => ({
     pc: (name: string, old: string): string => (p ? p.color(name) : old),
     pf: (role: 'tick' | 'label', old: string): string => (p && p.look !== 'old' ? old.replace(/\d+px\s+[^,]+(,.*)?$/, `${p.size(role)}px ${p.family}`) : old),
+    /** An SVG text size: the frame's step in the new look, `old` otherwise (차례 1 걸음 12 — ④ FP 차트). */
+    ps: (role: 'tick' | 'label', old: number): number => (p && p.look !== 'old' ? p.size(role) : old),
     on: !!p && p.look !== 'old',
   }), [p]);
 }

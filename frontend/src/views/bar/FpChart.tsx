@@ -10,6 +10,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Parity } from '../../lib/analysisSettings';
 import type { Tool } from '../../lib/interaction';
+import { usePaint } from '../../lib/chartPaint';
 import { useChartNav } from '../../lib/useChartNav';
 import type { WinPointer } from '../../lib/winStore';
 import { fitDomain, fitOpts, minMax } from '../../lib/valueFit';
@@ -55,11 +56,20 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   const svg = useRef<SVGSVGElement | null>(null);
   const hoverSet = useRef<((h: number | null) => void) | null>(null); // RC6 MULTIWINDOW 4.1: the hover is the hover layer's own state (FpHover)
   const clipId = `fpclip-${useId().replace(/:/g, '')}`;
+  // 5단계 차례 1 걸음 12 (as the first exemplar's 12-가): colours by name and the frame's text sizes in a 2판 window — the
+  // old frame (no provider) draws the old values exactly
+  const { pc, ps } = usePaint();
+  const oddC = pc('baro-parity-odd', ODD), evenC = pc('baro-parity-even', EVEN);
+  const maOdd = pc('baro-parity-odd', '#7C2D12'), maEven = pc('baro-parity-even', '#1E3A8A');
+  const tick = pc('chart-tick', '#5B6470'), label = pc('chart-label', '#1C1F24');
+  const gradeC = (g: string) => (g === 'A' ? pc('status-good', '#2E7D32') : g === 'B' ? pc('baro-limit-b', '#B7791F') : pc('baro-limit-c', '#C53030'));
   const [vz, setVz] = useState<[number, number] | null>(null); // the value window (µm): zoom key + wheel over the numbers, [이동] drag across
   useEffect(() => { setVz(null); }, [fit]);
   useEffect(() => { if (autoFit) setVz(null); }, [range[0], range[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (걸음 12: the frame's 12 px text needs a little more room above and left — the old frame keeps PAD exactly)
+  const pad = usePaint().on ? { l: PAD.l + 6, r: PAD.r, t: PAD.t + 10, b: PAD.b + 2 } : PAD;
   const W = Math.max(120, width), H = Math.max(120, height);
-  const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
   const [r0, r1] = range;
   const shown = (i: number) => z[i] >= r0 && z[i] <= r1;
   const pShown = (i: number) => parity === 'all' || (parity === 'odd') === !!odd[i]; // RC6 5: the chosen parity's layers
@@ -82,7 +92,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
     return d;
   }, [fitVals, xSpan, vz]);
   useEffect(() => { if (!vz) kept.current = [x0, x1]; });
-  const xs = (v: number) => PAD.l + ((v - x0) / (x1 - x0)) * iw;
+  const xs = (v: number) => pad.l + ((v - x0) / (x1 - x0)) * iw;
   // W4 "둘 다": the 보정값 on its own axis (top), the Datum displacement on the main one (bottom)
   const alt = tracks.find((t) => t.alt);
   const [a0, a1] = useMemo(() => {
@@ -92,9 +102,9 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
     const pad = (hi - lo) * 0.06 || 1;
     return [lo - pad, hi + pad];
   }, [alt, r0, r1]); // eslint-disable-line react-hooks/exhaustive-deps
-  const xa = (v: number) => PAD.l + ((v - a0) / (a1 - a0)) * iw;
-  const ys = (layer: number) => PAD.t + (1 - (layer - r0) / Math.max(1, r1 - r0)) * ih;
-  const layerAt = (py: number) => Math.round(r0 + (1 - (py - PAD.t) / ih) * (r1 - r0));
+  const xa = (v: number) => pad.l + ((v - a0) / (a1 - a0)) * iw;
+  const ys = (layer: number) => pad.t + (1 - (layer - r0) / Math.max(1, r1 - r0)) * ih;
+  const layerAt = (py: number) => Math.round(r0 + (1 - (py - pad.t) / ih) * (r1 - r0));
   const line = (v: (number | null)[], keep: boolean[], sx = xs) => {
     let d = '', pen = false;
     z.forEach((layer, i) => {
@@ -116,13 +126,13 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   const { ref: navRef, drag } = useChartNav({
     axis: 'y', full, range: r0 <= full[0] && r1 >= full[1] ? null : range, minSpan: 3, name: 'fpwin',
     setRange: (r) => onRange(r ? [Math.round(r[0]), Math.round(r[1])] : null),
-    unitAt: (cx, cy) => r0 + (1 - (pt({ clientX: cx, clientY: cy })[1] - PAD.t) / ih) * (r1 - r0),
+    unitAt: (cx, cy) => r0 + (1 - (pt({ clientX: cx, clientY: cy })[1] - pad.t) / ih) * (r1 - r0),
     tool, setTool, onClear,
     onPoint: (u) => { const i = near(ys(u)); if (i >= 0) onPick(z[i]); },
     onOpen: (u) => { const i = near(ys(u)); if (i >= 0) onPick(z[i]); }, // ④: the layer selected = its detail
     onSpan: onSpan ? (a, b) => onSpan(Math.round(a), Math.round(b)) : undefined,
     onOpenSpan: onOpenSpan ? (a, b) => onOpenSpan(Math.round(a), Math.round(b)) : undefined,
-    valueZone: (_t, cx, cy) => pt({ clientX: cx, clientY: cy })[1] > PAD.t + ih,
+    valueZone: (_t, cx, cy) => pt({ clientX: cx, clientY: cy })[1] > pad.t + ih,
     onValueZoom: (f) => { const c = (x0 + x1) / 2, h = ((x1 - x0) / 2) * f; setVz([c - h, c + h]); },
     onValuePan: (dPx) => { const du = (dPx / iw) * (x1 - x0); if (du) setVz([x0 - du, x1 - du]); },
   });
@@ -143,31 +153,31 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         {tracks.map((t, k) => (['odd', 'even'] as const).map((p) => (!show[p] && !faint[p] ? null : (
           t.hollow
             ? <g key={`${k}${p}`}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
-              ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={2.2} fill="none" stroke={p === 'odd' ? ODD : EVEN} opacity={0.8} /> : null))}</g>
+              ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={2.2} fill="none" stroke={p === 'odd' ? oddC : evenC} opacity={0.8} /> : null))}</g>
             : t.both && p === 'even' ? null
             : <g key={`${k}${p}`}>
               {(t.overlay || t.alt || t.faint || mark === 'line' || mark === 'both') && !(mark === 'hide' && !t.overlay && !t.alt && !t.faint) && !(joinAll && parity === 'all' && p === 'even' && !t.overlay && !t.alt)
                 && <path data-testid={t.overlay ? 'fp-overlay' : `fp-line-${p}`} data-label={t.overlay ? t.label : undefined} data-alt={t.alt ? 1 : undefined}
                   d={line(t.v, t.both || (joinAll && parity === 'all' && !t.overlay && !t.alt) ? z.map(() => true) : p === 'odd' ? keepOdd : keepEven, t.alt ? xa : xs)} fill="none"
-                  stroke={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} strokeDasharray={t.dash ?? (dashEven && p === 'even' ? '4 3' : undefined)}
+                  stroke={dashEven ? t.color : t.color ?? (p === 'odd' ? oddC : evenC)} strokeDasharray={t.dash ?? (dashEven && p === 'even' ? '4 3' : undefined)}
                   strokeWidth={1} opacity={faint[p] ? 0.2 : t.faint || !t.overlay ? (p === 'even' && !t.overlay ? 0.32 : 0.45) : 1}>{t.overlay && <title>{t.label}</title>}</path>}
               {(mark === 'dot' || mark === 'both') && !t.overlay && !t.alt && !t.faint
                 && <g data-testid={`fp-dots-${p}`} opacity={faint[p] ? 0.2 : 0.55}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
-                  ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={1.5} fill={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} /> : null))}</g>}
+                  ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={1.5} fill={dashEven ? t.color : t.color ?? (p === 'odd' ? oddC : evenC)} /> : null))}</g>}
             </g>
         ))))}
         {maWin && tracks.filter((t) => !t.faint && !t.hollow && !t.overlay).slice(0, 1).map((t) => (['odd', 'even'] as const).map((p) => (show[p] ? (
           <path key={`ma${p}`} data-testid="fp-ma" d={line(ma(z, t.v, p === 'odd' ? keepOdd : keepEven, maWin), p === 'odd' ? keepOdd : keepEven)}
-            fill="none" stroke={p === 'odd' ? '#7C2D12' : '#1E3A8A'} strokeWidth={2} opacity={1} />) : null)))}
+            fill="none" stroke={p === 'odd' ? maOdd : maEven} strokeWidth={2} opacity={1} />) : null)))}
         </g>
     );
-  }, [tracks, z, odd, parity, ghost, mark, joinAll, maWin, dashEven, x0, x1, a0, a1, r0, r1, iw, ih, clipId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tracks, z, odd, parity, ghost, mark, joinAll, maWin, dashEven, x0, x1, a0, a1, r0, r1, iw, ih, clipId, oddC, evenC, maOdd, maEven]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = selected != null ? z[selected] : null;
   // (차례 5 걸음 6: another window's pointer on this bar — shown by the hover layer, the chart not drawn again)
   const zR = useRef(z); zR.current = z;
   useEffect(() => (pointer ? pointer.sub((layer) => { const i = layer == null ? -1 : zR.current.indexOf(layer); hoverSet.current?.(i >= 0 ? i : null); }) : undefined), [pointer]);
-  const geo = useRef({ shown, tracks, z, xs, ys, iw, ih, info });
-  geo.current = { shown, tracks, z, xs, ys, iw, ih, info };
+  const geo = useRef({ shown, tracks, z, xs, ys, iw, ih, info, pad });
+  geo.current = { shown, tracks, z, xs, ys, iw, ih, info, pad };
   return (
     <div className="fp-chart" data-testid={testid} data-span={(x1 - x0).toFixed(3)} data-vzoom={vz ? 1 : 0} data-sel={sel ?? ''} data-parity={parity}
       data-value-min={x0.toFixed(4)} data-value-max={x1.toFixed(4)} data-value-axis="horizontal" data-fit-mode={vz ? 'manual' : 'auto'}
@@ -178,70 +188,72 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         style={{ display: 'block', userSelect: 'none', touchAction: 'none' }} data-tool={tool} /* (the pointer's look: useChartNav) */
         onMouseMove={(e) => { const [, py] = pt(e); const i = near(py); hoverSet.current?.(i); pointer?.set(i >= 0 ? z[i] : null); }}
         onMouseLeave={() => { hoverSet.current?.(null); pointer?.set(null); }}>
-        <text x={PAD.l} y={12} fontSize={11} fontWeight={700} fill={onTitle ? '#1F5FBF' : '#1C1F24'} style={onTitle ? { cursor: 'pointer' } : undefined}
+        <text x={pad.l} y={12} fontSize={ps('label', 11)} fontWeight={700} fill={onTitle ? pc('chart-select', '#1F5FBF') : label} style={onTitle ? { cursor: 'pointer' } : undefined}
           onMouseDown={(e) => e.stopPropagation()} onClick={onTitle} data-nav-skip={onTitle ? 1 : undefined} data-testid={onTitle ? 'fp-col-title' : undefined}>{title}{onTitle ? ' ↗' : ''}</text>
         {/* Datum layers 1…20 shaded */}
-        <rect x={PAD.l} width={iw} y={ys(Math.min(20, r1))} height={Math.max(0, ys(Math.max(1, r0)) - ys(Math.min(20, r1)))} fill="#9AA3AF" opacity={r0 <= 20 ? 0.12 : 0} />
+        <rect x={pad.l} width={iw} y={ys(Math.min(20, r1))} height={Math.max(0, ys(Math.max(1, r0)) - ys(Math.min(20, r1)))} fill={pc('chart-mark-muted', '#9AA3AF')} opacity={r0 <= 20 ? 0.12 : 0} />
         {ticks.map((t) => (
-          <g key={t}><line x1={PAD.l - 3} x2={PAD.l} y1={ys(t)} y2={ys(t)} stroke="#9AA3AF" />
-            <text x={PAD.l - 5} y={ys(t) + 3} fontSize={9} textAnchor="end" fill="#5B6470">{t}</text></g>
+          <g key={t}><line x1={pad.l - 3} x2={pad.l} y1={ys(t)} y2={ys(t)} stroke={pc('chart-rule-strong', '#9AA3AF')} />
+            <text x={pad.l - 5} y={ys(t) + 3} fontSize={ps('tick', 9)} textAnchor="end" fill={tick}>{t}</text></g>
         ))}
-        <text x={4} y={PAD.t - 6} fontSize={9} fill="#5B6470" data-testid="fp-axis-name">층</text>
+        <text x={4} y={pad === PAD ? pad.t - 6 : pad.t - 16} fontSize={ps('tick', 9)} fill={tick} data-testid="fp-axis-name">층</text>
         {z.length > 0 && z[z.length - 1] >= r0 && z[z.length - 1] <= r1 && !ticks.includes(z[z.length - 1]) && (
-          <text x={PAD.l - 5} y={ys(z[z.length - 1]) + 3} fontSize={9} fontWeight={700} textAnchor="end" fill="#1C1F24" data-testid="fp-top-layer">{z[z.length - 1]}</text>)}
-        {zero && x0 < 0 && x1 > 0 && <line data-testid="fp-zero" x1={xs(0)} x2={xs(0)} y1={PAD.t} y2={PAD.t + ih} stroke="#8A93A0" strokeWidth={1} />}
+          <text x={pad.l - 5} y={ys(z[z.length - 1]) + 3} fontSize={ps('tick', 9)} fontWeight={700} textAnchor="end" fill={label} data-testid="fp-top-layer">{z[z.length - 1]}</text>)}
+        {zero && x0 < 0 && x1 > 0 && <line data-testid="fp-zero" x1={xs(0)} x2={xs(0)} y1={pad.t} y2={pad.t + ih} stroke={pc('chart-rule-strong', '#8A93A0')} strokeWidth={1} />}
         {/* grade limits around each parity's Datum, and the Datum lines */}
         {datum && (['odd', 'even'] as const).map((p) => (datum[p] == null || !show[p] ? null : (
           <g key={p} data-testid={`fp-datum-${p}`}>
-            <line x1={xs(datum[p] as number)} x2={xs(datum[p] as number)} y1={PAD.t} y2={PAD.t + ih} stroke={p === 'odd' ? ODD : EVEN} strokeDasharray="4 3" opacity={0.7} />
+            <line x1={xs(datum[p] as number)} x2={xs(datum[p] as number)} y1={pad.t} y2={pad.t + ih} stroke={p === 'odd' ? oddC : evenC} strokeDasharray="4 3" opacity={0.7} />
             {limits && (['A', 'B', 'C'] as const).map((g) => (limits[g] == null ? null : [-1, 1].map((s) => (
               <line key={`${g}${s}`} data-testid="fp-limit" x1={xs((datum[p] as number) + s * (limits[g] as number))} x2={xs((datum[p] as number) + s * (limits[g] as number))}
-                y1={PAD.t} y2={PAD.t + ih} stroke={g === 'A' ? '#2E7D32' : g === 'B' ? '#B7791F' : '#C53030'} strokeDasharray="2 3" opacity={p === 'odd' ? 0.8 : 0.45}>
+                y1={pad.t} y2={pad.t + ih} stroke={gradeC(g)} strokeDasharray="2 3" opacity={p === 'odd' ? 0.8 : 0.45}>
                 <title>{`${g} 한계 (${p === 'odd' ? '홀' : '짝'} Datum ± ${(limits[g] as number).toFixed(2)} µm)`}</title></line>
             ))))}
             {limits && (p === 'odd' || !show.odd) && (['A', 'B', 'C'] as const).map((g) => (limits[g] == null ? null : [-1, 1].map((s) => {
               const x = xs((datum[p] as number) + s * (limits[g] as number));
-              return x < PAD.l || x > PAD.l + iw ? null : <text key={`t${g}${s}`} data-testid="fp-limit-label" x={x} y={PAD.t - 2} fontSize={8} fontWeight={700} textAnchor="middle"
-                fill={g === 'A' ? '#2E7D32' : g === 'B' ? '#B7791F' : '#C53030'}>{g}</text>;
+              return x < pad.l || x > pad.l + iw ? null : <text key={`t${g}${s}`} data-testid="fp-limit-label" x={x} y={pad.t - 2} fontSize={ps('tick', 8)} fontWeight={700} textAnchor="middle"
+                fill={gradeC(g)}>{g}</text>;
             })))}
           </g>
         )))}
-        <defs><clipPath id={clipId}><rect x={PAD.l} y={PAD.t} width={iw} height={ih} /></clipPath></defs>
+        <defs><clipPath id={clipId}><rect x={pad.l} y={pad.t} width={iw} height={ih} /></clipPath></defs>
         {values}
-        {sel != null && sel >= r0 && sel <= r1 && <line data-testid="fp-selected" x1={PAD.l} x2={PAD.l + iw} y1={ys(sel)} y2={ys(sel)} stroke="#1F5FBF" strokeDasharray="3 2" />}
-        {span && <rect data-testid="fp-span" x={PAD.l} width={iw} y={ys(Math.max(span[0], span[1]))} height={Math.abs(ys(span[0]) - ys(span[1]))} fill="rgba(31,95,191,.12)" />}
-        {drag && drag.mode !== 'pan' && <rect x={PAD.l} width={iw} y={Math.min(ys(drag.a), ys(drag.b))} height={Math.abs(ys(drag.a) - ys(drag.b))}
-          fill={drag.mode === 'zoom' ? 'rgba(122,79,208,.12)' : 'rgba(31,95,191,.1)'} />}
+        {sel != null && sel >= r0 && sel <= r1 && <line data-testid="fp-selected" x1={pad.l} x2={pad.l + iw} y1={ys(sel)} y2={ys(sel)} stroke={pc('chart-select', '#1F5FBF')} strokeDasharray="3 2" />}
+        {span && <rect data-testid="fp-span" x={pad.l} width={iw} y={ys(Math.max(span[0], span[1]))} height={Math.abs(ys(span[0]) - ys(span[1]))} fill={pc('chart-select-wash-1', 'rgba(31,95,191,.12)')} />}
+        {drag && drag.mode !== 'pan' && <rect x={pad.l} width={iw} y={Math.min(ys(drag.a), ys(drag.b))} height={Math.abs(ys(drag.a) - ys(drag.b))}
+          fill={drag.mode === 'zoom' ? pc('chart-drag-zoom', 'rgba(122,79,208,.12)') : pc('chart-drag-select', 'rgba(31,95,191,.1)')} />}
         {corrected && <g data-testid="fp-corrected" data-n={corrected.filter(Boolean).length}>{z.map((layer, i) => (corrected[i] && shown(i)
-          ? <rect key={i} x={PAD.l} y={ys(layer) - 1} width={5} height={2} fill="#B45309"><title>{`${layer}층: 보정값 ≠ 측정값`}</title></rect> : null))}</g>}
-        <line x1={PAD.l} x2={PAD.l + iw} y1={PAD.t + ih} y2={PAD.t + ih} stroke="#C9CED6" />
-        <text x={PAD.l} y={H - 6} fontSize={9} fill="#5B6470">{x0.toFixed(1)}</text>
-        <text x={PAD.l + iw} y={H - 6} fontSize={9} fill="#5B6470" textAnchor="end">{x1.toFixed(1)} µm</text>
-        {alt && <text x={PAD.l + iw} y={12} fontSize={9} fill="#8A93A0" textAnchor="end" data-testid="fp-alt-axis">보정값 {a0.toFixed(0)}…{a1.toFixed(0)} µm (옅은 선)</text>}
+          ? <rect key={i} x={pad.l} y={ys(layer) - 1} width={5} height={2} fill={pc('status-warn', '#B45309')}><title>{`${layer}층: 보정값 ≠ 측정값`}</title></rect> : null))}</g>}
+        <line x1={pad.l} x2={pad.l + iw} y1={pad.t + ih} y2={pad.t + ih} stroke={pc('chart-rule', '#C9CED6')} />
+        <text x={pad.l} y={H - 6} fontSize={ps('tick', 9)} fill={tick}>{x0.toFixed(1)}</text>
+        <text x={pad.l + iw} y={H - 6} fontSize={ps('tick', 9)} fill={tick} textAnchor="end">{x1.toFixed(1)} µm</text>
+        {alt && <text x={pad.l + iw} y={12} fontSize={ps('tick', 9)} fill={pc('chart-note', '#8A93A0')} textAnchor="end" data-testid="fp-alt-axis">보정값 {a0.toFixed(0)}…{a1.toFixed(0)} µm (옅은 선)</text>}
       </svg>
       <FpHover bind={(f) => { hoverSet.current = f; }} geo={geo} W={W} H={H} />
     </div>
   );
 }
 
-type FpGeo = { shown: (i: number) => boolean; tracks: FpTrack[]; z: number[]; xs: (v: number) => number; ys: (l: number) => number; iw: number; ih: number; info: (i: number) => string };
+type FpGeo = { shown: (i: number) => boolean; tracks: FpTrack[]; z: number[]; xs: (v: number) => number; ys: (l: number) => number; iw: number; ih: number; info: (i: number) => string; pad: typeof PAD };
 /** The hover layer of a ④ FP chart (MULTIWINDOW 4.1 표시 겹): its own state, an svg over the chart and the tip — the chart
  *  (hundreds of points) is not re-rendered while the mouse moves. RC5 6.2: the hovered layer across, and a line at its
  *  value with the number (the value axis is across here). */
 function FpHover({ bind, geo, W, H }: { bind: (f: (h: number | null) => void) => void; geo: { current: FpGeo }; W: number; H: number }) {
   const [hover, setHover] = useState<number | null>(null);
   useEffect(() => { bind(setHover); }, [bind]);
-  const { shown, tracks, z, xs, ys, iw, ih, info } = geo.current;
+  const { pc, ps } = usePaint(); const cursor = pc('chart-cursor', '#1C1F24');
+  const { shown, tracks, z, xs, ys, iw, ih, info, pad } = geo.current;
   if (hover == null || !shown(hover)) return null;
   const draw = (() => {
           const main = tracks.find((t) => !t.alt && !t.overlay && !t.hollow);
           const v = main?.v[hover];
           return (<g data-testid="fp-hover">
-            <line x1={PAD.l} x2={PAD.l + iw} y1={ys(z[hover])} y2={ys(z[hover])} stroke="#1C1F24" strokeWidth={0.8} opacity={0.6} />
-            {v != null && xs(v) >= PAD.l && xs(v) <= PAD.l + iw && <>
-              <line x1={xs(v)} x2={xs(v)} y1={PAD.t} y2={PAD.t + ih} stroke="#1C1F24" strokeDasharray="3 3" opacity={0.55} />
-              <rect x={xs(v) - 20} y={PAD.t + ih + 2} width={40} height={13} fill="#1C1F24" />
-              <text x={xs(v)} y={PAD.t + ih + 12} fontSize={9} fill="#fff" textAnchor="middle" data-testid="fp-hover-value">{v.toFixed(1)}</text></>}
+            <line x1={pad.l} x2={pad.l + iw} y1={ys(z[hover])} y2={ys(z[hover])} stroke={cursor} strokeWidth={0.8} opacity={0.6} />
+            {v != null && xs(v) >= pad.l && xs(v) <= pad.l + iw && <>
+              <line x1={xs(v)} x2={xs(v)} y1={pad.t} y2={pad.t + ih} stroke={pc('chart-cursor-dash', '#1C1F24')} strokeDasharray="3 3" opacity={0.55} />
+              {(() => { const big = ps('tick', 9) > 9, bw = big ? v.toFixed(1).length * 7.5 + 10 : 40, bh = big ? 17 : 13; // (걸음 12: the box fits the frame's text)
+                return <rect x={xs(v) - bw / 2} y={pad.t + ih + 2} width={bw} height={bh} fill={cursor} />; })()}
+              <text x={xs(v)} y={pad.t + ih + (ps('tick', 9) > 9 ? 15 : 12)} fontSize={ps('tick', 9)} fill={pc('chart-cursor-text', '#fff')} textAnchor="middle" data-testid="fp-hover-value">{v.toFixed(1)}</text></>}
           </g>);
   })();
   return (<>

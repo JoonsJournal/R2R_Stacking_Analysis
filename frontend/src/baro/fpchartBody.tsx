@@ -9,6 +9,8 @@ import { WinDataContext, type WinData } from '../lib/winData';
 import type { BodyProps } from '../core/windows/kind';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
+import { color, theme } from '../core/style/theme';
+import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { useResult, type Question } from '../core/results';
 import { keyOf } from '../core/targets/types';
 import type { Pointer, Selection } from '../lib/link';
@@ -23,6 +25,11 @@ const NO_SEL: Selection = { roll: null, uid: null, layer: null, span: null, from
 
 export function FpchartBody({ resolved, opt, setOpt, view, win }: BodyProps) {
   const settings = useOldSettings(); // (the old part's names · interaction — as the FP 연속 차트's body)
+  // 차례 1 걸음 12 (as the first exemplar's 12-가 · S4-24 §2): the chart draws with the theme's colour names and the frame's
+  // text sizes in both themes; rc8's look only by the address mark `look=rc8` (the 'same' path — not offered on screen)
+  const th = theme();
+  const rc8Look = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('look') === 'rc8';
+  const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: rc8Look ? 'old' : 'new' }), [th, rc8Look]); // eslint-disable-line react-hooks/exhaustive-deps
   const ref = resolved.units[0]?.ref;
   const uid = ref?.kind === 'bar' ? ref.id : null, dataset = ref?.root ?? null;
   const parity = (opt.parity as 'all' | 'odd' | 'even') ?? 'all';
@@ -110,7 +117,7 @@ export function FpchartBody({ resolved, opt, setOpt, view, win }: BodyProps) {
           <WinStoreContext.Provider value={store}>
             <WinHostContext.Provider value={host}>
               <WinDataContext.Provider value={data}>
-                <FpWindow win={{ cam, pin: null, z: 0 }} detail={detail} n={0} docked={size} here="dock" />
+                <PaintProvider value={paint}><FpWindow win={{ cam, pin: null, z: 0 }} detail={detail} n={0} docked={size} here="dock" /></PaintProvider>
               </WinDataContext.Provider>
             </WinHostContext.Provider>
           </WinStoreContext.Provider>
