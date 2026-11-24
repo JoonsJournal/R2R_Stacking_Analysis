@@ -25,6 +25,10 @@ export const FPRUN_COMMANDS: Command[] = [
   // S4-50: the analysis on the chosen span's bars only (rc8's [이 bar 들만] of the span) — off until a span is chosen
   { id: 'fprun.onlySel', term: 'baro.cmd.fprun.onlySel', scope: 'window', needs: 'view', place: { menu: 'edit', search: true },
     when: (c) => (c.can?.('fprun.onlySel') ? null : 'baro.cmd.fprun.noSel'), run: (c) => { c.view?.('fprun.onlySel'); } },
+  // 12-나: the chart's values as xlsx (the server job — the frame's job list; the same file as rc8's [xlsx])
+  { id: 'fprun.xlsx', term: 'baro.cmd.fprun.xlsx', one: 'baro.cmd.fprun.xlsxOne', icon: 'xls', scope: 'window', needs: 'view',
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.export' }, menu: 'other', search: true },
+    when: (c) => (c.can?.('export.xlsx') ? null : 'baro.off.byWindow'), run: (c) => { c.view?.('export.xlsx'); } },
   // the open commands the chart's tool row had (UI_05 3장 — 애니메이션 · 겹쳐 보기 → 여는 명령): kept off with the reason (U-46)
   { id: 'fprun.anim', term: 'baro.cmd.fprun.anim', icon: 'a-anim', scope: 'window', later: 'baro.fprun.animLater',
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.open' }, search: true }, run: () => {} },

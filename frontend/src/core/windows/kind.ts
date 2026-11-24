@@ -25,7 +25,9 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
   tip: (lines: string[] | null, x: number, y: number) => void;
   /** What the frame shows for the window (step 11 — ARCH_05 6.5): the head's conclusion · the notes at the tool row's right
    *  (the point · the span · the condition …). Told again when it changes. */
-  report?: (r: WinReport) => void };
+  report?: (r: WinReport) => void;
+  /** The frame's one line (what just happened — a file given, a long job started: 12-나). */
+  say?: (text: string) => void };
 
 /** A window's words for its frame (step 11): the head's one line and the tool row's notes. */
 export type WinReport = { line?: string | null; notes?: { id: string; text: string; short?: { name: string; one?: string; text?: string }; late?: boolean }[] };

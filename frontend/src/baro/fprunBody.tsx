@@ -56,7 +56,7 @@ const OUT_TO: Record<RtCond['out'], string> = { in: 'incl', out: 'excl', only: '
 /** A wheel or a drag rests this long → its last zoom is kept (S4-36). */
 const ZOOM_REST = 250;
 
-export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip, report }: BodyProps) {
+export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip, report, say }: BodyProps) {
   const reportRef = useRef(report); reportRef.current = report; // (step 11: the chart's head line · notes go to the frame)
   // 12-가 (ARCH_05 6.9 ⑥-가 · S2-26): the chart draws with the theme's colour names and the frame's text sizes
   const th = theme();
@@ -109,10 +109,11 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   }), [o, zoomKey, r.dataset]); // eslint-disable-line react-hooks/exhaustive-deps
   const rollRefs = useMemo(() => r.rolls.map((x): TargetRef => ({ root: r.dataset ?? '', kind: 'roll', id: `${r.eq}|${r.product}|${x}` })), [r]);
   const handlers = useRef<Record<string, () => boolean | void>>({});
-  const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip, handlers }); // (step 6 · 8 · 9: the channels)
+  const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers }); // (step 6 · 8 · 9 · 12-나: the channels)
   // step 9: the window's commands that need the drawing ask the chart (what it said it does — `handle`)
   useWindowHandlers(win, { 'fprun.full': () => handlers.current['fprun.full']?.() ?? false, 'fprun.valueFit': () => handlers.current['fprun.valueFit']?.() ?? false,
-    'fprun.onlySel': () => handlers.current['fprun.onlySel']?.() ?? false }, (id) => !!handlers.current[id]); // (S4-50: "이 bar 들만" — while a span is chosen)
+    'fprun.onlySel': () => handlers.current['fprun.onlySel']?.() ?? false, 'export.xlsx': () => handlers.current['export.xlsx']?.() ?? false },
+    (id) => !!handlers.current[id]); // (S4-50: "이 bar 들만" — while a span is chosen · 12-나: the xlsx)
   // step 7 (ARCH_05 6.9 ⑤): the big question — the rolls (not the marks: a bar marked asks nothing again) and the
   // options of the computation; the piece = the points a row draws (twice the plot's width, as rc8). The frame's store asks it; its waiting · failing · staleness are the frame's words (CellSay).
   const box = useRef<HTMLDivElement | null>(null);

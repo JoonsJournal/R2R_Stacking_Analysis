@@ -69,7 +69,8 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
                 }}
                 pick={(ref, mods) => S.pick(ref, mods)} menu={(ref, x, y) => onMenu?.(ref, x, y)} look={(ref) => onLook?.(ref)}
                 tip={(lines, x, y) => tipAt(lines?.length ? { name: lines[0], one: lines.slice(1).join(' · ') || undefined } : null, x, y)}
-                report={(rep) => setReports((m) => (JSON.stringify(m[id]) === JSON.stringify(rep) ? m : { ...m, [id]: rep }))} />}
+                report={(rep) => setReports((m) => (JSON.stringify(m[id]) === JSON.stringify(rep) ? m : { ...m, [id]: rep }))}
+                say={(text) => W.setSay({ text })} />}
             </WindowBox>
           );
         })}

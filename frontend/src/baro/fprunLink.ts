@@ -10,6 +10,7 @@
 //   other screens — "Bar 보기에서 열기" goes to the old frame by the bridge (as the ribbon's analyses not moved yet);
 //                  the animation is not here yet — its buttons are off with the reason (U-46); the main window and
 //                  the window's place are the frame's (none here).
+import { runXlsx } from './exportJob';
 import { useEffect, useMemo, useRef } from 'react';
 import { t } from '../core/terms';
 import type { TargetRef } from '../core/targets/types';
@@ -39,7 +40,7 @@ export function barOf(href: string): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-export function useFprunLink(o: { win: string; root: string | null; rolls: TargetRef[]; view: BodyProps['view']; pick: BodyProps['pick']; menu: BodyProps['menu']; look: BodyProps['look']; tip: BodyProps['tip'];
+export function useFprunLink(o: { win: string; root: string | null; rolls: TargetRef[]; view: BodyProps['view']; pick: BodyProps['pick']; menu: BodyProps['menu']; look: BodyProps['look']; tip: BodyProps['tip']; say: (text: string) => void;
   handlers: { current: Record<string, () => boolean | void> } }): WinLink {
   const cur = useRef(o); cur.current = o;
   // the tree reads the bars of the window's rolls (a bar chosen in the chart is then known to the frame — its path)
@@ -85,6 +86,7 @@ export function useFprunLink(o: { win: string; root: string | null; rolls: Targe
       look: (uid) => frameKnows(bar(uid), (ref) => cur.current.look(ref)), // (U-43: a double click → the detail pane)
       tip: (lines, x, y) => cur.current.tip(lines, x, y),
       handle: (map) => { cur.current.handlers.current = map; }, // (step 9: the body gives these to the frame's commands)
+      exportXlsx: (url, file) => { void runXlsx(url, file, (s) => cur.current.say(s)); }, // (12-나: the frame's job list · its line)
       hosted: true,
     };
   }, [o.win]);

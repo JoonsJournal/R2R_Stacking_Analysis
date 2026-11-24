@@ -49,6 +49,8 @@ export type WinLink = {
   tip(lines: string[] | null, x: number, y: number): void;
   /** What the chart does for the window's commands that need its drawing (step 9 — by command id); the old frame: none. */
   handle(map: Record<string, () => boolean | void>): void;
+  /** The long xlsx through the frame's job list (12-나); null: the old frame (its own [xlsx] button). */
+  exportXlsx: null | ((url: string, file: string) => void);
   /** A 2판 window (for what only the old frame shows). */
   hosted: boolean;
 };
@@ -69,6 +71,7 @@ export function useWinLink(): WinLink {
     look: null,
     tip: () => {},
     handle: () => {},
+    exportXlsx: null,
     hosted: false,
   }), [nav]);
   return host ?? old;

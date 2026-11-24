@@ -12,7 +12,9 @@ import type { BaroTree } from './tree';
 
 type P = { tab: string; group: string; big?: boolean };
 type Row = { id: string; term: string; one: string; icon: string; places: P[] }
-  & ({ old: OldScreen; params?: Record<string, string> } | { later: string } | { panel: 'changes' | 'about' });
+  & ({ old: OldScreen; params?: Record<string, string> } | { later: string } | { panel: 'changes' | 'about' }
+    // 12-나: the window in use does it (its body's handler) — off, with why, while it cannot
+    | { view: string; off: string });
 
 const f = (group: string, big = true): P => ({ tab: 'tab.file', group, big });
 const h = (group: string, big = true): P => ({ tab: 'tab.home', group, big });
@@ -33,7 +35,7 @@ export const ROWS: Row[] = [
   { id: 'ws.save', term: 'baro.c.ws.save', one: 'baro.c1.ws.save', icon: 'save', places: [f('baro.g.ws'), h('baro.g.save')], later: 'baro.off.u46' },
   { id: 'ws.open', term: 'baro.c.ws.open', one: 'baro.c1.ws.open', icon: 'folder', places: [f('baro.g.ws')], later: 'baro.off.u46' },
   { id: 'export.img', term: 'baro.c.export.img', one: 'baro.c1.export.img', icon: 'img', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], later: 'baro.off.u46' },
-  { id: 'export.xlsx', term: 'baro.c.export.xlsx', one: 'baro.c1.export.xlsx', icon: 'xls', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], later: 'baro.off.byWindow' },
+  { id: 'export.xlsx', term: 'baro.c.export.xlsx', one: 'baro.c1.export.xlsx', icon: 'xls', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false)], view: 'export.xlsx', off: 'baro.off.byWindow' },
   { id: 'export.md', term: 'baro.c.export.md', one: 'baro.c1.export.md', icon: 'md', places: [f('baro.g.export', false), h('baro.g.export', false), o('baro.g.export', false), c('baro.g.report', false)], later: 'baro.off.byWindow' },
   { id: 'home.add', term: 'baro.c.home.add', one: 'baro.c1.home.add', icon: 'plus', places: [h('baro.g.often', false)], later: 'baro.off.u46' },
   { id: 'home.edit', term: 'baro.c.home.edit', one: 'baro.c1.home.edit', icon: 'tool', places: [h('baro.g.often', false)], later: 'baro.off.u46' },
@@ -95,7 +97,9 @@ export const TABS = [
 export function ribbonCommands(tree: BaroTree): Command[] {
   return ROWS.map((x): Command => ({
     id: `baro.${x.id}`, term: x.term, one: x.one, icon: x.icon, scope: 'app', place: { ribbon: x.places, search: true },
-    ...('later' in x ? { later: x.later, run: () => {} } : 'panel' in x ? {
+    ...('later' in x ? { later: x.later, run: () => {} } : 'view' in x ? {
+      when: (cx) => (cx.can?.(x.view) ? null : x.off), run: (cx) => { cx.view?.(x.view); },
+    } : 'panel' in x ? {
       run: (cx) => cx.show?.(t(x.term), x.panel === 'changes' ? createElement(Changes) : createElement(About, { root: cx.root ?? null })),
     } : {
       badge: 'baro.badge.old',
