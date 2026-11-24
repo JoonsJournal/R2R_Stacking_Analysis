@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 
-import { setTipHost } from './tipAt';
+import { adoptTitles, setTipHost } from './tipAt';
 import { TIP_DELAY, TIP_HIDE, type TipText } from './tipProps';
 
 const GAP = 14;
@@ -53,12 +53,14 @@ export function TipHost() {
     const target = (n: EventTarget | null) => (n instanceof Element ? n.closest('[data-tip]') : null);
     const over = (e: PointerEvent) => {
       if (box.current?.contains(e.target as Node)) return;
+      adoptTitles(e.target); // (S4-60: a window body's own `title` → this tooltip)
       const el = target(e.target);
       if (el === s.on) return;
       if (!el) { if (!s.over) close(); return; }
       open(el, e.clientX + GAP, e.clientY + GAP);
     };
     const focus = (e: FocusEvent) => {
+      adoptTitles(e.target);
       const el = target(e.target);
       if (!el || !(e.target as Element).matches(':focus-visible')) return;
       const r = el.getBoundingClientRect();

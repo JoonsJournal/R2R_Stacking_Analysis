@@ -34,6 +34,22 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
     check(`step 4: the window draws the chart of its bar — X · Y (${(titleX ?? '').slice(0, 16)}…) · the frame's count "${count}"`, /^1 \/ \d+$/.test(count ?? '') && (await body.locator('[data-testid=fp-chart-y]').count()) === 1, { count, titleX });
     const head = (await win.locator('.core-win-target').textContent())?.trim();
     check(`step 4 · S4-27: the head names the bar drawn ("${head}")`, /^Bar ?\d+ · R\d+ · EQ\d+ · CM\d+$/.test(head ?? ''), head);
+    // S4-60 (ㄱ): the body's own browser tooltips become the frame's — the body not edited (rc8's FP window: `title` on its
+    // buttons · SVG `<title>` on its lines): a button hovered → the frame's tooltip with its words, no `title` left on it;
+    // a limit line (1 px — the pointer's event sent to it) → its words in the frame's tooltip, its SVG title emptied
+    const titles0 = await body.evaluate((e) => ({ attr: e.querySelectorAll('[title]').length, svg: [...e.querySelectorAll('title')].filter((t) => t.textContent).length }));
+    const tb = await body.locator('[title]').first().elementHandle(), tWords = await tb.getAttribute('title'); // (the element itself — a locator would find the next one)
+    await tb.hover(); await p.waitForTimeout(1100);
+    const tTip = (await p.locator('.core-tip').textContent().catch(() => '')) ?? '';
+    const tLeft = await tb.evaluate((e) => e.getAttribute('title'));
+    check(`S4-60 (ㄱ): a button's title (${titles0.attr} in the body) → the frame's tooltip ("${tTip.slice(0, 24)}…") · none left`, !!tWords && tTip.startsWith(tWords.slice(0, 12)) && tLeft == null, { tWords, tTip, tLeft });
+    const lim = body.locator('[data-testid=fp-chart-x] [data-testid=fp-limit]').first();
+    const lWords = await lim.evaluate((e) => e.querySelector('title')?.textContent ?? '');
+    await lim.dispatchEvent('pointerover', { clientX: 700, clientY: 500 }); await p.waitForTimeout(1100);
+    const lTip = (await p.locator('.core-tip').textContent().catch(() => '')) ?? '';
+    const lLeft = await lim.evaluate((e) => [e.querySelector('title')?.textContent ?? '', e.getAttribute('data-tip')]);
+    check(`S4-60 (ㄱ): an SVG title (${titles0.svg} in the body — "${lWords.slice(0, 16)}…") → the frame's tooltip · emptied`, !!lWords && lTip.includes(lWords.slice(0, 10)) && lLeft[0] === '' && lLeft[1] === lWords, { lWords, lTip, lLeft });
+    await p.mouse.move(5, 300); await p.waitForTimeout(300);
     const sz = await body.locator('[data-testid=fp-chart-x] svg').first().boundingBox();
     const wb = await win.locator('.core-win-body').boundingBox();
     check(`step 4: the chart fills the window (${Math.round(sz.width)} × ${Math.round(sz.height)} in ${Math.round(wb.width)} × ${Math.round(wb.height)})`, sz.width > wb.width * 0.4 && sz.height > wb.height * 0.6, { sz, wb });
