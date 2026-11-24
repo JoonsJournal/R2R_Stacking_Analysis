@@ -47,7 +47,8 @@ export function StartPanel({ cards, close, recent }: { cards: StartCard[]; close
 
 /** The server's jobs (review S4-32 · ARCH_04 6.6): each with its stage · how far · the time left · who waits, and
  *  [계산 중지…] — asked once more before it stops for everyone; a job that cannot be stopped keeps it off with why. */
-export function JobList({ jobs, name, stop }: { jobs: Job[]; name: (j: Job) => string; stop: (id: string) => void }) {
+export function JobList({ jobs, name, stop, actions }: { jobs: Job[]; name: (j: Job) => string; stop: (id: string) => void;
+  /** The app's own buttons for a job (S4-25). */ actions?: (j: Job) => { id: string; term: string; run: () => void }[] }) {
   const [sure, setSure] = useState<string | null>(null);
   if (!jobs.length) return <p className="t-body core-jobs-none" data-testid="jobs-none">{t('core.jobs.none')}</p>;
   return (
@@ -58,7 +59,8 @@ export function JobList({ jobs, name, stop }: { jobs: Job[]; name: (j: Job) => s
         return (
           <li key={j.id} className="core-jobs-row" data-job={j.id} data-kind={j.kind ?? ''}>
             <span className="t-body core-ellipsis core-grow">{name(j)}<span className="t-label core-jobs-far">{far}</span></span>
-            {sure === j.id ? (
+            {(actions?.(j) ?? []).map((a) => <button key={a.id} type="button" className="core-btn t-body" data-cmd={a.id} onClick={a.run}>{t(a.term)}</button>)}
+            {j.status === 'done' ? null : sure === j.id ? (
               <span className="core-jobs-sure t-body">{t('core.jobs.stopSure', { n: j.waiters ?? 0 })}
                 <button type="button" className="core-btn t-body" data-cmd="jobs.stopYes" onClick={() => { setSure(null); stop(j.id); }}>{t('core.jobs.stopYes')}</button>
                 <button type="button" className="core-link t-body" onClick={() => setSure(null)}>{t('core.jobs.stopNo')}</button></span>

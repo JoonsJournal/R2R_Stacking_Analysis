@@ -31,6 +31,8 @@ const BASE = process.argv[2];
     await w.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
     await w.click({ position: { x: 40, y: 10 } }); await p.waitForTimeout(200); // (the window in use)
     check('a window of the kind in use: its tab comes (REQ-리본-3)', (await tab.count()) === 1, await tab.count());
+    const selNow = await p.locator('.core-ribbon-tabs [aria-selected=true]').getAttribute('data-tab');
+    check(`S4-57 ①: it comes without the ribbon going to it (the tab shown: ${selNow})`, selNow !== 'win.fprun', selNow);
     const tabs = await p.locator('.core-ribbon-tabs [data-tab]').evaluateAll((e) => e.map((x) => x.dataset.tab));
     check(`its tab is at the right end, marked (S4-53 — after ${tabs[tabs.length - 2]})`, tabs[tabs.length - 1] === 'win.fprun' && tabs[tabs.length - 2] === 'tab.help' && (await tab.getAttribute('class')).includes('core-tab-context'), tabs);
     await tab.click(); await p.waitForTimeout(200);
@@ -69,7 +71,10 @@ const BASE = process.argv[2];
     const cond = await wf.locator('[data-note=cond]').textContent({ timeout: 1000 }).catch(() => null);
     check(`이 bar 를 분석에서 빼기 → the group's analysis condition — the chart says it ("${(cond ?? '').slice(0, 40)}")`, !!cond, cond);
     // the window closed: its tab goes
+    await tab.click(); await p.waitForTimeout(200); // (S4-57 ②: its tab shown when the window goes)
     await p.locator('.core-win', { has: p.locator('[data-testid=fprun-body]') }).first().locator('[data-cmd="win.close"]').click(); await p.waitForTimeout(600);
+    const selEnd = await p.locator('.core-ribbon-tabs [aria-selected=true]').getAttribute('data-tab').catch(() => null);
+    check(`S4-57 ②: the tab shown when its window went — back to 홈 (${selEnd})`, selEnd === 'tab.home', selEnd);
     check('the window closed: its tab goes', (await p.locator('[data-testid=fprun-body]').count()) === 0 && (await tab.count()) === 0, { windows: await p.locator('[data-testid=fprun-body]').count(), tab: await tab.count() });
     check(`no request failed (4xx · 5xx — ${failed.length})`, failed.length === 0, failed);
     check('no page error', errors.length === 0, errors);

@@ -44,6 +44,25 @@ const OUT = fs.mkdtempSync('/tmp/fprun_export_');
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.waitForTimeout(150);
     const on1 = await xl.getAttribute('aria-disabled');
     if (on1 != null) throw new Error(`[Excel 로] is still off with a window in use (${await xl.getAttribute('data-tip-off')})`);
+    // (a fresh job for the leave test — a moving-average count the server has not made a file for; set back to 31 after)
+    const maOdd = 5 + 2 * Math.floor(Math.random() * 48);
+    await p.locator('.core-win', { has: w }).first().locator('.core-win-tools [data-cmd="fprun.options"]').click(); await p.waitForTimeout(400);
+    const maIn = p.locator('[data-testid=detail-options] input[data-opt="ma"]'); await maIn.fill(String(maOdd === 31 ? 33 : maOdd)); await maIn.press('Enter'); await p.waitForTimeout(2500);
+    // S4-25 (다): [기다리지 않기] in the job list — the file is not given by itself; when made, the list has [받기]
+    await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.waitForTimeout(150);
+    let gotAuto = 0; const onDl = () => { gotAuto++; }; p.on('download', onDl);
+    await xl.click(); await p.waitForTimeout(400);
+    await p.click('[data-cmd="status.jobs"]'); await p.waitForTimeout(300);
+    const leave = p.locator('[data-testid=jobs-dialog] [data-cmd="jobs.leave"]').first();
+    await leave.waitFor({ timeout: 10000 }); await leave.click(); // (the first export of this file — the job runs a few seconds)
+    const getB = p.locator('[data-testid=jobs-dialog] [data-cmd="jobs.get"]').first();
+    const hasGet = await getB.waitFor({ timeout: 60000 }).then(() => true, () => false);
+    await p.waitForTimeout(1500);
+    const auto = gotAuto; p.off('download', onDl);
+    const d4 = hasGet ? (await Promise.all([p.waitForEvent('download', { timeout: 30000 }), getB.click()]))[0] : null;
+    check(`S4-25 (다): let go — no file by itself (${auto}) · made → [받기] gives it (${d4?.suggestedFilename() ?? 'no [받기]'})`, auto === 0 && !!d4 && /\.xlsx$/.test(d4.suggestedFilename()), { auto, hasGet });
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    await maIn.fill('31'); await maIn.press('Enter'); await p.waitForTimeout(2500); // (back to rc8's — the comparison below)
     const [d1] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), xl.click()]);
     const f2 = path.join(OUT, 'v07.xlsx'); await d1.saveAs(f2);
     const said = await p.locator('.core-say-float').textContent().catch(() => '');
@@ -55,6 +74,9 @@ const OUT = fs.mkdtempSync('/tmp/fprun_export_');
     const [dp] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), im.click()]);
     const fp = path.join(OUT, 'v07.png'); await dp.saveAs(fp);
     const head = fs.readFileSync(fp).subarray(0, 8).toString('hex');
+    const corner = await p.evaluate(async (b64) => { const im = new Image(); await new Promise((f) => { im.onload = f; im.src = 'data:image/png;base64,' + b64; }); const c = document.createElement('canvas'); c.width = 4; c.height = 4; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return [...g.getImageData(1, 1, 1, 1).data].slice(0, 3); }, fs.readFileSync(fp).toString('base64'));
+    const theme = await p.evaluate(() => document.documentElement.dataset.theme);
+    check(`S4-25 (가): the picture on the theme's paper (${theme} — corner rgb(${corner.join(',')}))`, theme !== 'dark' || corner.every((v) => v < 80), { theme, corner });
     check(`U-109: a window in use — [그림으로] gives its picture (${dp.suggestedFilename()} · ${Math.round(fs.statSync(fp).size / 1024)} KB · PNG)`, head === '89504e470d0a1a0a' && fs.statSync(fp).size > 10000, { head, name: dp.suggestedFilename() });
     await p.click('.core-ribbon-tabs [data-tab="win.fprun"]'); await p.waitForTimeout(150);
     const [dp2] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.click('[data-cmd="fprun.png"]')]);

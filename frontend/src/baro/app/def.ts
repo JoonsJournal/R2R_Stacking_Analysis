@@ -1,4 +1,5 @@
 // The process's registration (review S4-4): the only thing this app gives the frame (core/app).
+import { xlsxActions, xlsxReady } from '../exportJob';
 import type { AppDef } from '../../core/app/def';
 import { windowId } from '../../core/app/world';
 import { baroSource, FILTERS, SORTS } from '../explorer';
@@ -58,7 +59,7 @@ function resultSay(tree: BaroTree, refs: TargetRef[]) {
   const go = (screen: 'roll' | 'bar', params?: Record<string, string>) => () => {
     toLegacy({ tree, screen, root: refs[0]?.root ?? null, members: refs, params, say: () => {}, words: (n) => t('baro.say.narrowed', n) });
   };
-  if (refs.some((r) => r.kind === 'roll')) return { term: 'baro.result.diag', action: { term: 'baro.result.diagGo', run: go('roll') } };
+  if (refs.some((r) => r.kind === 'roll')) return { term: 'baro.result.diag', more: 'baro.result.diagMore', action: { term: 'baro.result.diagGo', run: go('roll') } };
   if (refs.some((r) => r.kind === 'bar')) return { term: 'baro.result.bar', action: { term: 'baro.result.barGo', run: go('bar') } };
   return null;
 }
@@ -80,6 +81,7 @@ export function baroApp(): AppDef {
     // S4-32: the server's jobs (every one — the old frames' too) for the status line; a root made again cannot be stopped
     jobs: {
       list: async () => (await server.jobs()).jobs,
+      actions: (j) => xlsxActions(j), extra: () => xlsxReady(), // (S4-25: [기다리지 않기] · the files let go and made since — [받기])
       stop: (id) => server.stop(id),
       name: (j) => {
         const root = j.root ? names.get(j.root) ?? j.root : '';

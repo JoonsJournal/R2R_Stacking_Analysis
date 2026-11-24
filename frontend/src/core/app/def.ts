@@ -31,7 +31,11 @@ export type AppDef = {
   /** The results adapter (ARCH_04 6.5): the frame's one result store asks through it (step 7). */
   server?: Server;
   /** The server's jobs (the status line's count and its list — S4-32): read on a period · stopped for everyone · named. */
-  jobs?: { list(): Promise<Job[]>; stop(id: string): Promise<void>; name(j: Job): string };
+  jobs?: { list(): Promise<Job[]>; stop(id: string): Promise<void>; name(j: Job): string;
+    /** A job's own buttons in the list, before [계산 중지…] (S4-25 §2 (다) — e.g. [기다리지 않기] · [받기]). */
+    actions?(j: Job): { id: string; term: string; run: () => void }[];
+    /** The app's own rows (done and not yet taken — S4-25: a file let go and made since), after the server's. */
+    extra?(): Job[] };
   /** The explorer's rows for the root in use (the other roots below — `go` switches). */
   explorer(o: { root: string; rootName: string; roots: Root[]; filter: string; filters: Record<string, string>; sort: string; go: (root: string) => void }): TreeSource;
   /** Term key of the explorer tree's name for assistive tech (UI_07 E-86). */
@@ -58,7 +62,8 @@ export type AppDef = {
   /** The kinds the detail pane has words for (UI_07 E-71 — others: "다음 판에서"). */
   detailKinds?: string[];
   /** The result tab when no window gives one yet (UI_08 Q4 — e.g. "진단은 옛 틀에서 엽니다" + [진단 열기]). */
-  resultSay?(refs: TargetRef[]): { term: string; action?: { term: string; run: () => void } } | null;
+  resultSay?(refs: TargetRef[]): { term: string; action?: { term: string; run: () => void };
+    /** Said instead of `term` when the window followed already shows its result's line (S4-25 §2 (나)). */ more?: string } | null;
   /** The search's own groups over the app's tree, within what was received (UI_08 Q-4 ~ Q-9): `cur` is the current
    *  one (Q11 — a line found from the current one's place). A line may be off with its reason. Texts are words. */
   search?(text: string, o: { root: string | null; cur: TargetRef | null }): { id: string; head: string; icon?: string; total: number;

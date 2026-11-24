@@ -93,6 +93,8 @@ registerTerms({
   'core.help.frame': '모든 창',
   'core.help.kind': '이 창에서 다른 것',
   'core.cmd.help': '이 창의 조작',
+  'core.cmd.winOptions': '표시 옵션…',
+  'core.detail.winLine': '이 창의 결론',
   'core.opt.scope.window': '이 창만',
   'core.opt.scope.kind': '같은 종류의 창 모두',
   'core.opt.scope.group': '함께 움직이는 창 모두',

@@ -2,7 +2,7 @@
 // of the registered kinds — its head names what it draws (S4-12), its state from the resolve, with nothing chosen the
 // board says it once in the window in use (UI_06 Q1 · S4-8).
 import { stateOf } from './winState';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Button } from '../frame/parts';
 import type { WinReport } from '../windows/kind';
 import { Board, BoardTabs, Icon, SayLine, tipAt, WindowBox, type WinState } from '../frame';
@@ -16,16 +16,16 @@ import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
 
-export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, toolsOf, onHelp }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, toolsOf, onHelp, reports, setReports }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
   /** A window's tool row from the command list (step 11 — that window as the context). */ toolsOf?: (win: string) => Button[];
   /** The window's [?] (step 12): its operations. */ onHelp?: (kind: string) => void;
-  /** The frame's quick menu (a window's body asks it for a target — step 6). */ onMenu?: (ref: TargetRef, x: number, y: number) => void;
+  /** What each window's body says for its frame (step 11 — kept by the frame: the detail pane reads it too, S4-25). */
+  reports: Record<string, WinReport>; setReports: (f: (m: Record<string, WinReport>) => Record<string, WinReport>) => void;
+  /** The frame's quick menu (a window's body asks it for a target — step 6; the window it came from — S4-55). */ onMenu?: (ref: TargetRef, x: number, y: number, win?: string) => void;
   /** The detail pane looks at a target (a double click in a window — U-43, step 8). */ onLook?: (ref: TargetRef) => void;
   /** [시작] in the empty board's words (UI_08 H-2). */ onStart?: () => void;
   /** What covers the board (the start panel · a dialog — UI_08 4장). */ cover?: ReactNode }): ReactNode {
   const shown = B.board.slots.slice(0, SHOWN[B.layout]);
-  // step 11: what each window's body says for its frame (the head's conclusion · the tool row's notes)
-  const [reports, setReports] = useState<Record<string, WinReport>>({});
   const anyWindow = shown.some(Boolean);
   const empty = !S.members.length;
   const speaker = empty && anyWindow ? (shown.find((x) => x && x === W.focused) ?? shown.find(Boolean)) : null;
@@ -67,7 +67,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
                   live: (key, v, t) => { const k = viewKey(W.w, id, key); if (k) W.live.put(k, v, t); },
                   sub: (key, fn) => { const k = viewKey(W.w, id, key); return k ? W.live.sub(k, fn) : () => {}; },
                 }}
-                pick={(ref, mods) => S.pick(ref, mods)} menu={(ref, x, y) => onMenu?.(ref, x, y)} look={(ref) => onLook?.(ref)}
+                pick={(ref, mods) => S.pick(ref, mods)} menu={(ref, x, y) => onMenu?.(ref, x, y, id)} look={(ref) => onLook?.(ref)}
                 tip={(lines, x, y) => tipAt(lines?.length ? { name: lines[0], one: lines.slice(1).join(' · ') || undefined } : null, x, y)}
                 report={(rep) => setReports((m) => (JSON.stringify(m[id]) === JSON.stringify(rep) ? m : { ...m, [id]: rep }))}
                 say={(text) => W.setSay({ text })} />}

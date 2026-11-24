@@ -179,7 +179,8 @@ const BASE = process.argv[2];
     await row(a, 4, 0).click(); await a.waitForTimeout(150);
     await a.click('[data-testid=detail] [data-tab=result]'); await a.waitForTimeout(150);
     const result = await a.locator('[data-testid=detail-body]').textContent();
-    check('Q4: a roll\'s result tab — "진단은 옛 틀에서 엽니다" + [진단 열기] (not emptied silently)', result.includes('진단은 옛 틀에서') && result.includes('진단 열기'), result);
+    // (S4-25 §2 (나): with a window that shows its own conclusion followed, that line first — then the rest in the old frame)
+    check('Q4: a roll\'s result tab — the old frame and [진단 열기] (not emptied silently; a window\'s own conclusion first when it shows one)', (result.includes('진단은 옛 틀에서') || (result.includes('이 창의 결론') && result.includes('옛 틀에서'))) && result.includes('진단 열기'), result);
     // several (D-23): the sum and each
     await row(a, 4, 1).click({ modifiers: ['Meta'] }); await a.waitForTimeout(150);
     await a.click('[data-testid=detail] [data-tab=target]'); await a.waitForTimeout(150);

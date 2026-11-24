@@ -42,7 +42,10 @@ export function Ribbon({ tabs, folded = false, onFold, head }: { tabs: Tab[]; fo
   onFold?: (v: boolean) => void;
   head?: { app: string; center?: ReactNode; right?: ReactNode } }) {
   const [cur, setCur] = useState(tabs[1]?.id ?? tabs[0]?.id);
-  const tab = tabs.find((x) => x.id === cur) ?? tabs[0];
+  // S4-57 ②: the tab shown went (the window in use's tab, its window gone) — back to 홈, never a ribbon with no tab chosen
+  const home = tabs.find((x) => x.id === 'tab.home')?.id ?? tabs[1]?.id ?? tabs[0]?.id;
+  useLayoutEffect(() => { if (cur && !tabs.some((x) => x.id === cur)) setCur(home); }, [cur, tabs, home]);
+  const tab = tabs.find((x) => x.id === cur) ?? tabs.find((x) => x.id === home) ?? tabs[0];
   return (
     <nav className="core-ribbon" data-area="ribbon">
       <div className={`core-ribbon-tabs${head ? ' merged' : ''}`} role="tablist" data-area={head ? 'title' : undefined}>

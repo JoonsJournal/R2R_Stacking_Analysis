@@ -177,10 +177,11 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   // step 9: what the window's commands that need the drawing do here (the same as the chart's own buttons)
   useEffect(() => { Lr.current.handle({ 'fprun.full': () => setZoom(null), 'fprun.valueFit': () => { setVaxes({}); setFit((n) => n + 1); },
     ...(sel ? { 'fprun.onlySel': () => { RTr.current.set({ only: selBars().map((i) => d!.bars[i].uid), drop: [] }); setSel(null); } } : {}),
-    ...(Lr.current.hosted && d ? { 'export.img': () => { exportPng(box.current, eq); } } : {}), // (U-109: the picture as seen — the chart's canvases, not the window's head)
+    ...(Lr.current.hosted && d ? { 'export.img': () => { exportPng(box.current, eq, paintR.current.pc('chart-paper', ink('#fff'))); } } : {}), // (U-109: the picture as seen — the chart's canvases, not the window's head)
     ...(Lr.current.exportXlsx && d ? { 'export.xlsx': () => { Lr.current.exportXlsx!(api.fpRunXlsxUrl(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, parity: V.parity }), 'fp-run.xlsx'); } } : {}) }); }); // (S4-50: the span's bars only · 12-나: the xlsx — the same file as the old [xlsx])
   const RT = useWinRt(eq, product, rolls); // (step 7: the analysis condition and its reads through the window — the old frame's shared ones without a host)
   const RTr = useRef(RT); RTr.current = RT;
+  const paint = usePaint(); const paintR = useRef(paint); paintR.current = paint; // (S4-25: the picture on the theme's paper)
   const { d: rt, cond: rtc, outliers: rtOut, diag, diagErr, diagRetry } = RT; // (RC6 4-3: under the shared analysis condition · 4-5 the diagnosis line)
   // the common axis' bars ↔ this run's columns (a bar left out here — NG hidden — has no columns)
   const colOfU = (u: number, bars: FpRun['bars']): number | null => {
@@ -1555,13 +1556,13 @@ function FprunInfo({ d, colInfo, charts, at, parity, hint, place }: { d: FpRun; 
 
 const dragFill = (g: DragShown) => (g.mode === 'zoom' ? 'rgba(122,79,208,0.15)' : 'rgba(31,95,191,0.15)');
 
-function exportPng(root: HTMLElement | null, eq: string) {
+function exportPng(root: HTMLElement | null, eq: string, paper?: string) { // (S4-25: a 2판 window gives its theme's paper)
   if (!root) return;
   const cs = [...root.querySelectorAll('canvas')] as HTMLCanvasElement[];
   const w = Math.max(...cs.map((c) => c.width)), h = cs.reduce((a, c) => a + c.height, 0);
   const out = document.createElement('canvas'); out.width = w; out.height = h;
   const ctx = out.getContext('2d')!;
-  ctx.fillStyle = ink('#fff'); ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = paper ?? ink('#fff'); ctx.fillRect(0, 0, w, h);
   let y = 0;
   cs.forEach((c) => { ctx.drawImage(c, 0, y); y += c.height; });
   const a = document.createElement('a'); a.download = `FP_run_${eq}.png`; a.href = out.toDataURL('image/png'); a.click();

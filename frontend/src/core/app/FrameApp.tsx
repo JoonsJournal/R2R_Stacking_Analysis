@@ -10,6 +10,7 @@ import { closeTop, Dialog, Icon, JobList, QuickMenu, Ribbon, SearchBox, StartPan
 import { useJobs } from './jobs';
 import { hasHandler, runHandler } from './handlers';
 import { toolsOneOf } from '../windows/optionCommands';
+import type { WinReport } from '../windows/kind';
 import { MapTable } from '../frame/MapTable';
 import { FRAME_MAP } from '../windows/map';
 import { optionsOf, setOption } from '../windows/options';
@@ -53,7 +54,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   const folded = !!W.side.ribbon?.folded;
   const jobsOwn = useJobs(def, !!def.server); // (S4-32: the status line's count and list — S4-44: from the result store's poll when there is one)
   const [jobsPolled, setJobsPolled] = useState<Job[]>([]);
-  const jobs = def.server ? jobsPolled : jobsOwn;
+  const jobs = [...(def.server ? jobsPolled : jobsOwn), ...(def.jobs?.extra?.() ?? [])]; // (S4-25: the app's done rows too)
   // step 7 (ARCH_04 6.1): the frame's one result store — windows say their question, the store asks once and keeps it
   const results = useMemo(() => (def.server ? openResults({ server: def.server, waiter: windowId(def.id), after: (ms, fn) => { setTimeout(fn, ms); },
     onRestart: () => W.setSay({ text: t('core.results.restart') }), onDataChanged: () => W.setSay({ text: t('core.results.dataChanged') }),
@@ -65,7 +66,9 @@ export function FrameApp({ def }: { def: AppDef }) {
     return () => { clearInterval(tick); clearInterval(poll); };
   }, [results]);
   const [jobsOpen, setJobsOpen] = useState(false);
-  const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef; opener: HTMLElement | null } | null>(null);
+  // step 11 · S4-25: what each window's body says for its frame (the head's line · the notes) — the detail pane reads it too
+  const [reports, setReports] = useState<Record<string, WinReport>>({});
+  const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef; opener: HTMLElement | null; win?: string } | null>(null);
   const { source } = E.state;
 
   const pickBelow = (ref: TargetRef) => { // UI_07 E-66: the shown children (open it first; children not read yet come when read)
@@ -104,6 +107,13 @@ export function FrameApp({ def }: { def: AppDef }) {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
     return { ...ctx(), win: id, kind: k?.id, opt: (key) => (k ? optionsOf(W.w, k, id)[key] : undefined),
       setOpt: (key, v) => { if (k) W.act(setOption(view(W.ws.model), k, id, key, v)); }, view: (cid) => runHandler(id, cid), can: (cid) => hasHandler(id, cid) };
+  };
+  // S4-55 (Excel's "…서식" place): a window's quick menu ends with 표시 옵션… — the detail pane's option tab — whenever its kind
+  // places options there (the frame's rule: no window writes it)
+  const winOptionsLine = (id?: string) => {
+    const k = id && W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
+    if (!id || !k || !(k.options ?? []).some((o) => o.place?.detail)) return [];
+    return [[{ id: 'win.options', text: t('core.cmd.winOptions'), run: () => { if (W.focused !== id) W.sync.focus(id); D.show('option'); } }]];
   };
   const winTools = (id: string) => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
@@ -145,7 +155,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}
-      <BoardArea def={def} W={W} S={S} B={B} toolsOf={winTools} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(ref, x, y) => setMenu({ x, y, ref, opener: null })} onLook={(ref) => D.lookAt(ref)} cover={<>
+      <BoardArea def={def} W={W} S={S} B={B} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(ref, x, y, win) => setMenu({ x, y, ref, opener: null, win })} onLook={(ref) => D.lookAt(ref)} cover={<>
       {start && (
         <>
           <StartPanel close={() => setStart(false)} cards={(def.start ?? []).map((x) => { const c = cmds.get(x.cmd); return c ? { id: x.cmd, text: c.label?.(ctx()) ?? t(c.term), one: c.one ? t(c.one) : '', icon: x.icon, unit: x.unit,
@@ -155,13 +165,13 @@ export function FrameApp({ def }: { def: AppDef }) {
       )}
       {dialog && <Dialog title={dialog.title} close={() => setDialog(null)}>{dialog.body}</Dialog>}
       </>} />
-      {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} />}
-      {menu && <QuickMenu x={menu.x} y={menu.y} head={nameOf(menu.ref)} groups={menuGroups(cmds, ctx(), menu.ref, run)} close={closeMenu} />}
+      {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} winLine={D.followWin ? reports[D.followWin]?.line ?? null : null} />}
+      {menu && <QuickMenu x={menu.x} y={menu.y} head={nameOf(menu.ref)} groups={[...menuGroups(cmds, menu.win ? ctxOf(menu.win) : ctx(), menu.ref, run), ...winOptionsLine(menu.win)]} close={closeMenu} />}
       <StatusLine items={[t('core.status.ready'), { id: 'status.jobs', text: t('core.status.jobs', { n: jobs.length }), run: () => setJobsOpen(true) },
         t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
       {jobsOpen && def.jobs && (
         <Dialog title={t('core.jobs.title')} close={() => setJobsOpen(false)} testid="jobs-dialog">
-          <JobList jobs={jobs} name={def.jobs.name} stop={(id) => { void def.jobs!.stop(id).catch(() => {}); }} />
+          <JobList jobs={jobs} name={def.jobs.name} actions={def.jobs.actions} stop={(id) => { void def.jobs!.stop(id).catch(() => {}); }} />
         </Dialog>
       )}
       <TipHost />

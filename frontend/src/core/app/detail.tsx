@@ -14,7 +14,8 @@ import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
 
-export function DetailArea({ def, W, S, D, source, nameOf }: { def: AppDef; W: World; S: Selection; D: DetailState; source: TreeSource | null; nameOf: (r: TargetRef) => string }): ReactNode {
+export function DetailArea({ def, W, S, D, source, nameOf, winLine }: { def: AppDef; W: World; S: Selection; D: DetailState; source: TreeSource | null; nameOf: (r: TargetRef) => string;
+  /** The followed window's own result line (its head's conclusion — S4-25 §2 (나)). */ winLine?: string | null }): ReactNode {
   const { follow, followWin, pin } = D;
   const fs = follow.length ? def.summary?.(follow) : undefined;
   const r = follow.length ? def.resultSay?.(follow) : null;
@@ -34,6 +35,9 @@ export function DetailArea({ def, W, S, D, source, nameOf }: { def: AppDef; W: W
             {follow.length > 200 && <li className="t-label">{t('core.detail.more', { n: follow.length - 200 })}</li>}
           </ul>) : <DetailSay text={t('core.detail.none')} />,
         result: pin?.win && !W.w.windows[pin.win] ? <DetailSay text={t('core.detail.winClosed')} action={{ text: t('core.detail.unpin'), run: () => D.setPin(null) }} />
+          : winLine ? (<>{/* (S4-25: what the window shows, said here too — then where the rest is) */}
+              <div className="core-detail-say t-body" data-testid="detail-winline"><span className="t-label">{t('core.detail.winLine')}</span><span>{winLine}</span></div>
+              {r && <DetailSay text={t(r.more ?? r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} />}</>)
           : r ? <DetailSay text={t(r.term)} action={r.action ? { text: t(r.action.term), run: r.action.run } : undefined} /> : <DetailSay text={t('core.detail.noResult')} />,
         // step 12: the window's options placed in the detail pane (UI_05 Q7 — 표시 옵션 opens this tab)
         option: (() => {

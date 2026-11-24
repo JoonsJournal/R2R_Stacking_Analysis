@@ -26,4 +26,13 @@ describe('the jobs\' list (S4-32)', () => {
   it('none: said', () => {
     expect(renderToStaticMarkup(<JobList jobs={[]} name={() => ''} stop={() => {}} />)).toContain('지금 도는 계산이 없습니다');
   });
+  it('S4-25: the app\'s own buttons on a row (before [계산 중지…]) · a done row (the app\'s — a file to take) has no stop', () => {
+    const done: Job = { id: 'x', status: 'done', kind: 'xlsx', stage: '다 됨' };
+    const html = renderToStaticMarkup(<JobList jobs={[jobs[0], done]} name={(j) => `일 ${j.id}`} stop={() => {}}
+      actions={(j) => (j.id === 'x' ? [{ id: 'jobs.get', term: 'core.jobs.stop', run: () => {} }] : [])} />);
+    const rows = html.split('<li').slice(1);
+    expect(rows[1]).toContain('data-cmd="jobs.get"');
+    expect(rows[1]).not.toContain('data-cmd="jobs.stop"');
+    expect(rows[0]).toContain('data-cmd="jobs.stop"');
+  });
 });
