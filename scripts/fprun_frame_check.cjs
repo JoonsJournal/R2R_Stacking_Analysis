@@ -2,7 +2,9 @@
 // the frame — in four scenes (dark 1920 × 1080 · four windows · dark 1366 × 768 · two · light 1920 · four · one window):
 // the share of each window's body height that is the drawing (a canvas or the strips' svg over that line — ≥ 70 %) · the
 // band between the tool row and the drawing (no empty band) · no inner tool row (the chart's own rows hidden) · no
-// browser title left in the window (S4-48 — the frame's tooltip only) · the frame's tool row has the eight · no page error.
+// browser title left in the window (S4-48 — the frame's tooltip only) · the frame's tool row has the eight · step 12: the
+// body scrolls to the rows below (a plain wheel) · a window narrower than its smallest width (1024 × 768 · four) keeps it and
+// scrolls sideways · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_frame_check.cjs <base url> [photo dir]
 const { chromium } = require('playwright');
 
@@ -58,6 +60,27 @@ const SCENES = [
       check(`${sc.name}: no empty band over the drawing (${m.map((x) => x.band).join(' · ')} px)`, m.every((x) => x.band != null && x.band <= 24), m.map((x) => x.band));
       check(`${sc.name}: no inner tool row · no browser title in the window (S4-48)`, m.every((x) => x.inner === 0 && x.titles === 0), m.map((x) => ({ inner: x.inner, titles: x.titles })));
       check(`${sc.name}: the frame's tool row has the eight (${m[0]?.tools.length} buttons)`, m.every((x) => ['opt.fprun.value', 'opt.fprun.parity.all', 'opt.fprun.tool.select', 'fprun.full', 'fprun.valueFit', 'fprun.options'].every((c) => x.tools.includes(c))), m[0]?.tools);
+      if (sc.name === 'd1366_two') { // (step 12: the body scrolls — the rows below the window are reached by the wheel)
+        const body = p.locator('.core-win-body').first(); const bb = await body.boundingBox();
+        await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.wheel(0, 600); await p.waitForTimeout(500);
+        const top = await body.evaluate((e) => [e.scrollTop, e.scrollHeight, e.clientHeight]);
+        check(`${sc.name}: a plain wheel over the chart scrolls the body to the rows below (scrollTop ${top[0]} of ${top[1] - top[2]})`, top[0] > 0, top);
+      }
+      await p.context().close();
+    }
+    { // (step 12 — min: a window narrower than its smallest width scrolls sideways; the chart is not squeezed)
+      const p = await (await b.newContext({ viewport: { width: 1024, height: 768 } })).newPage();
+      p.on('pageerror', (x) => errors.push(`narrow: ${String(x).slice(0, 160)}`));
+      await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+      if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+      const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+      await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(400);
+      await row(4, 0).click();
+      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.four"]');
+      for (let i = 0; i < 4; i++) { await p.click('.core-rbtn[data-cmd="open.fprun"]'); await p.waitForTimeout(150); }
+      await p.locator('[data-testid=fprun-body] [data-testid=fprun-chart]').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
+      const n = await p.evaluate(() => [...document.querySelectorAll('.core-win-body')].map((e) => ({ w: e.clientWidth, sw: e.scrollWidth, min: e.firstElementChild?.getBoundingClientRect().width | 0 })));
+      check(`1024 × 768 · four windows: a body narrower than 420 (${n.map((x) => x.w).join(' · ')}) keeps 420 and scrolls sideways (${n.map((x) => x.sw).join(' · ')})`, n.length === 4 && n.every((x) => x.w < 420 && x.min >= 420 && x.sw >= 420), n);
       await p.context().close();
     }
     check('no page error', errors.length === 0, errors);

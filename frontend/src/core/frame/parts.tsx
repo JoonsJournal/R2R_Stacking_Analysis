@@ -205,6 +205,9 @@ export function WindowBox(p: {
   moreOff?: string;
   /** [?] — the window's operations (step 12 — ARCH_05 6.1 `help`). */
   onHelp?: () => void;
+  /** The smallest size of the window's body (ARCH_05 6.1 `min` · REQ-본-8 — step 12): below it the body does not
+   *  shrink, it scrolls. */
+  min?: { w: number; h: number };
 }) {
   const notes = p.notes ?? (p.left ? [{ id: 'left', text: p.left }] : []);
   // stale is a sentence (14 px): when it does not fit the toolbar it becomes a band under it (UI_06 Q3 · P-7)
@@ -240,8 +243,8 @@ export function WindowBox(p: {
       {p.stale && band && (
         <div className="core-stale-band t-body" data-note="stale">{t('core.win.stale')} <button type="button" className="core-link t-body" onClick={p.onRecalc}>{t('core.win.recalc')}</button></div>
       )}
-      <div className="core-win-body">
-        {p.state.k === 'ok' ? p.children : (
+      <div className={`core-win-body${p.min ? ' core-win-scroll' : ''}`}>
+        {p.state.k === 'ok' ? (p.min ? <div className="core-win-min" style={{ minWidth: p.min.w, minHeight: p.min.h }}>{p.children}</div> : p.children) : (
           <div className={`core-say t-body${p.state.tone === 'warn' ? ' warn' : ''}`}>
             <span className="core-say-line1"><Icon name={`s-${p.state.tone ?? 'info'}`} size={20} />{t(p.state.term, p.state.slots)}</span>
             {p.state.action && <button type="button" className="core-btn t-body" onClick={p.state.action.run}>{t(p.state.action.term)}</button>}
