@@ -5,7 +5,7 @@
 // there). The old frame has no host: the app store itself — the same reads and writes as before.
 // Rule (SP-5 · review S4-31): a window's body never subscribes to the marks' values — it gives the store; the parts read
 // what they draw.
-import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { create } from 'zustand';
 import { useUI } from '../store';
 
@@ -33,8 +33,15 @@ export type WinHost = {
   tip?: (lines: string[] | null, x: number, y: number) => void;
   look?: () => void;
   menu?: (x: number, y: number) => void;
+  /** 차례 1 걸음 13 — a word on screen from the term `key` (with its slots); the old frame: the old word. */
+  w?: (key: string, slots: Record<string, string | number>) => string;
 };
 export const useWinHost = (): WinHost | null => useContext(WinHostContext);
+/** A word: the term's in a 2판 window, `old` in the old frame (its words exactly as they were). */
+export function useWinWords(): (key: string, slots: Record<string, string | number>, old: string) => string {
+  const w = useContext(WinHostContext)?.w;
+  return useCallback((key, slots, old) => (w ? w(key, slots) : old), [w]);
+}
 export const useWinHandle = (): WinHost['handle'] => useContext(WinHostContext)?.handle;
 export const WinHostContext = createContext<WinHost | null>(null);
 export const useWinDataset = (): string | null | undefined => useContext(WinHostContext)?.dataset;

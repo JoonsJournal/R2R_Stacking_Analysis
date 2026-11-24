@@ -9,6 +9,7 @@ import { WinDataContext, type WinData } from '../lib/winData';
 import type { BodyProps } from '../core/windows/kind';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
+import { t } from '../core/terms';
 import { color, theme } from '../core/style/theme';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { useResult, type Question } from '../core/results';
@@ -113,7 +114,8 @@ export function FpchartBody({ resolved, opt, setOpt, view, win, tip, look, menu 
   const host = useMemo<WinHost>(() => ({ dataset, pointer, handle: (m) => { handlers.current = m; },
     tip: (l, x, y) => fr.current.tip(l, x, y),
     look: () => { if (refR.current) fr.current.look(refR.current); },
-    menu: (x, y) => { if (refR.current) fr.current.menu(refR.current, x, y); } }), [dataset, pointer]);
+    menu: (x, y) => { if (refR.current) fr.current.menu(refR.current, x, y); },
+    w: (k, sl) => t(k, sl) }), [dataset, pointer]); // (차례 1 걸음 13: the words from the terms)
   const renders = useRef(0); renders.current += 1; // (the body's draws — a check: the marks never draw it again)
   const cam = (opt.cam as string) ?? 'FP1';
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
