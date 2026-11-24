@@ -54,6 +54,9 @@ export type Selection = {
   /** UI_07 Q8: the tree to that root · the set empties (said · one step back) · windows stay. */
   switchRoot(to: string): void;
   isMember(r: TargetRef): boolean;
+  /** PageUp · PageDown (UI_02 B-21): the one ± 1 from index `at` among `units` (the one a paged window draws — the
+   *  current one may be above them: a node drawn unit by unit) becomes the current one — false at an end. */
+  step(units: TargetRef[], at: number, d: 1 | -1): boolean;
 };
 
 export function useSelection(def: AppDef, W: World, roots: Root[]): Selection {
@@ -89,5 +92,6 @@ export function useSelection(def: AppDef, W: World, roots: Root[]): Selection {
       if (n) W.setSay({ text: t('core.say.switchedRoot', { n }) });
     },
     isMember: (r) => members.some((m) => sameRef(m, r)),
+    step: (units, at, d) => { const to = units[at + d]; if (!to) return false; const r = targetAct(ensureSet(tm, GROUP, newId), GROUP, { op: 'cur', ref: to }, ctx()); W.act(targetChanges(tm, r.model)); return true; },
   };
 }

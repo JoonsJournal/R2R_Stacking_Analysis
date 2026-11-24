@@ -125,6 +125,8 @@ export type Resolved = {
   /** Index of the current unit among all units (before paging), and the current node. */
   cur: { index: number | null; ref: TargetRef | null };
   n: { picked: number; units: number };
+  /** Paged (`over: 'page'`): every unit, the one drawn among them at `cur.index` (UI_02 B-21). */
+  pages?: TargetRef[];
   state: State;
   /** The fingerprint: units + marks + part; the fence only when drawn whole; cur only for `page · one`. */
   key: string;

@@ -109,6 +109,11 @@ export function FrameApp({ def }: { def: AppDef }) {
     offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words); },
     isLeaf: (r) => !!source?.leaf(r), lookAt: D.lookAt,
     layout: B.layout, toLayout: B.toLayout, addBoard: B.add,
+    page: (d) => { // (UI_02 B-21: the window in use, if it pages — its units; at an end, said)
+      const w = W.focused ? W.w.windows[W.focused] : undefined, k = w ? def.kinds.get(w.kind) : undefined;
+      const r = k && k.takes.over === 'page' && S.set ? resolve(S.set, k.takes, w!.binding, def.tree) : null;
+      if (r?.pages && r.pages.length > 1 && !S.step(r.pages, r.cur.index ?? 0, d)) W.setSay({ text: t(d > 0 ? 'core.say.pageLast' : 'core.say.pageFirst') });
+    },
     explorerShown: E.state.shown, toggleExplorer: E.state.toggleShown,
     detailOpen: D.open, toggleDetail: D.toggle, th: W.th, toTheme: W.toTheme,
     presenting, togglePresent: () => setPresenting((v) => !v),

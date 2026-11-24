@@ -43,7 +43,7 @@ describe('a resolve state as a reason (ARCH_05 6.4)', () => {
 describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
   const deps = (more: Partial<Deps> = {}): Deps => ({
     def: testApp(), offFor: () => null, open: () => {}, pick: () => {}, pickAll: () => {}, isMember: () => false, unpick: () => {},
-    pickBelow: () => {}, copyName: () => {}, isLeaf: (r) => r.kind === 'item', lookAt: () => {}, layout: 'one', toLayout: () => {}, addBoard: () => {},
+    pickBelow: () => {}, page: () => {}, copyName: () => {}, isLeaf: (r) => r.kind === 'item', lookAt: () => {}, layout: 'one', toLayout: () => {}, addBoard: () => {},
     explorerShown: true, toggleExplorer: () => {}, detailOpen: false, toggleDetail: () => {}, th: 'dark', toTheme: () => {}, presenting: false, togglePresent: () => {}, folded: false, toggleFold: () => {}, addBoardNow: () => {}, startOpen: () => {}, findFocus: () => {}, ...more,
   });
   const c0: CmdCtx = { win: null, members: [] };
@@ -84,6 +84,13 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     expect([sent, opened]).toEqual([['later'], ['ready']]);
     expect(run(true)).toEqual(['core.badge.making', undefined]);
     expect([sent, opened]).toEqual([['later'], ['ready', 'later', 'ready']]);
+  });
+  it('UI_02 B-21: PageDown · PageUp are the frame\'s (the window in use pages its units)', () => {
+    const went: number[] = [];
+    const c = defineCommands(frameCommands(deps({ page: (d) => { went.push(d); } })));
+    expect([c.forKey('PageDown')?.id, c.forKey('PageUp')?.id]).toEqual(['win.pageNext', 'win.pagePrev']);
+    c.get('win.pageNext')!.run(c0); c.get('win.pagePrev')!.run(c0);
+    expect(went).toEqual([1, -1]);
   });
   it('5단계 차례 1: a kind\'s rows only in the menu of a window of that kind (another kind\'s are not listed off)', () => {
     const base = testApp(), k0 = base.kinds.list[0];

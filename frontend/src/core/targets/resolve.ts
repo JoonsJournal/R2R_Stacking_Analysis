@@ -124,10 +124,12 @@ function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick
   }
 
   const total = units.length;
+  let pages: TargetRef[] | undefined; // (paged: every unit — PageUp · PageDown step through them, UI_02 B-21)
   if (state.k === 'ok' && t.min != null && total < t.min) state = { k: 'few', min: t.min };
   // over the upper end: page (the current one only) or refuse — never a silent first n (rule 1, REQ-본-18)
   if (state.k === 'ok' && t.max != null && total > t.max) {
     state = { k: 'over', n: total, max: t.max };
+    pages = t.over === 'page' ? units.map((u) => u.ref) : undefined;
     units = t.over === 'page' ? [units[curIndex ?? 0]] : [];
   }
   // the window's binding: all · the current one · one fixed member
@@ -155,7 +157,7 @@ function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick
   const withFence = part === 'whole' ? `|f:${JSON.stringify(set.fence)}` : '';
   const withCur = t.way === 'page' || t.way === 'one' ? `|c:${set.cur ? keyOf(set.cur) : ''}` : '';
   return {
-    units, part, left, cur: { index: shown, ref: set.cur }, n: { picked: members.length, units: total }, state,
+    units, part, left, cur: { index: shown, ref: set.cur }, n: { picked: members.length, units: total }, state, ...(pages ? { pages } : {}),
     key: `${state.k}|${part}|${keyParts}${withFence}${withCur}`,
   };
 }

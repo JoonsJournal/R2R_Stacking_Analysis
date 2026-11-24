@@ -27,6 +27,8 @@ export type Deps = {
   isLeaf(ref: TargetRef): boolean;
   lookAt(ref: TargetRef | undefined): void;
   layout: Layout; toLayout(l: Layout): void; addBoard(): void;
+  /** PageUp · PageDown (UI_02 B-21 — a paged window: the group's current one ± 1). */
+  page(d: 1 | -1): void;
   explorerShown: boolean; toggleExplorer(): void;
   detailOpen: boolean; toggleDetail(): void;
   th: Theme; toTheme(n: Theme): void;
@@ -90,6 +92,8 @@ export function frameCommands(d: Deps): Command[] {
     { id: 'pick.below', term: 'core.menu.below', scope: 'app', when: (c) => (c.hit && d.isLeaf(c.hit) ? 'core.menu.noBelow' : null),
       run: (c) => { if (c.hit) d.pickBelow(c.hit); }, place: { menu: 'pick' } },
     { id: 'pick.clear', term: 'core.cmd.unpick', scope: 'app', when: (c) => (c.members.length ? null : 'core.explorer.nothing'), run: () => d.unpick(), place: { menu: 'pick' } },
+    { id: 'win.pageNext', term: 'core.cmd.pageNext', scope: 'window', run: () => d.page(1), place: { key: 'PageDown' } },
+    { id: 'win.pagePrev', term: 'core.cmd.pagePrev', scope: 'window', run: () => d.page(-1), place: { key: 'PageUp' } },
     { id: 'copy.name', term: 'core.menu.copy', scope: 'app', run: (c) => { if (c.hit) d.copyName(c.hit); }, place: { menu: 'edit' } },
     ...withRuns(def.commands ?? []),
     // step 9: each window kind's commands — its options (by themselves) and its own (off unless a window of it is in use)

@@ -9,6 +9,7 @@ const set = (members: TargetRef[], more: Partial<TargetSet> = {}): TargetSet => 
 });
 const ALL: Binding = { set: 'follow', pick: 'all' };
 const shelves: Takes = { unit: 'shelf', way: 'concat', fit: 'both', mark: ['box'], part: 'both', max: 3, over: 'refuse', order: 'tree' };
+const refuseLess = (r: { pages?: { id: string }[] }) => r.pages?.map((x) => x.id);
 const boxPage: Takes = { unit: 'box', way: 'page', fit: 'down', max: 2, over: 'page' };
 const tree = makeTree();
 const keys = (r: ReturnType<typeof resolve>) => r.units.map((u) => `${u.ref.id}${u.marks.length ? `[${u.marks.map((m) => m.id).join('+')}]` : ''}`);
@@ -39,6 +40,7 @@ describe('resolve — the table of states', () => {
     expect([r.state, keys(r)]).toEqual([{ k: 'over', n: 3, max: 2 }, ['A1']]);
     const r2 = resolve({ ...four, cur: ref('box', 'B1') }, boxPage, ALL, tree);
     expect([keys(r2), r2.cur.index]).toEqual([['B1'], 2]);
+    expect([r.pages?.map((x) => x.id), refuseLess(r2)]).toEqual([['A1', 'A2', 'B1'], ['A1', 'A2', 'B1']]); // (UI_02 B-21: every unit to page through)
     const refuse = resolve(set([ref('store', 'st1')]), { ...shelves, max: 2 }, ALL, tree);
     expect([refuse.state, refuse.units]).toEqual([{ k: 'over', n: 3, max: 2 }, []]);
   });
