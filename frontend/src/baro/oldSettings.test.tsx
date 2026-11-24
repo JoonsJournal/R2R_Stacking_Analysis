@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import './terms';
 import { appSettings } from '../lib/appSettings';
-import { SettingsSay } from './fprunBody';
+import { SettingsSay } from './SettingsSay';
 import { askSettings, resetSettings, settingsState } from './oldSettings';
 
 const settle = () => new Promise((f) => setTimeout(f, 0));

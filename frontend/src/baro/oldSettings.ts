@@ -1,6 +1,7 @@
 // rc8's chart reads the server's analysis settings (its words · the chart controls' settings) from the old app's one copy
 // (`lib/appSettings` — the old frame fills it before any screen). A 2판 window fills it once, before its first chart
 // (step 4); a failure is said with its reason and can be asked again (review S4-34) — never a silent empty window.
+import { useEffect, useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { setAppSettings } from '../lib/appSettings';
 import { registerTerms } from '../core/terms';
@@ -29,3 +30,11 @@ export const settingsState = (): SettingsState => state;
 export function onSettings(f: () => void): () => void { subs.add(f); return () => { subs.delete(f); }; }
 /** Tests: as before the first read. */
 export function resetSettings(): void { asked = null; state = { k: 'loading' }; }
+
+/** A window body's wait for the old frame's settings (the names · interaction) — read once for every window (차례 5: the
+ *  second window's body needs them too). */
+export function useOldSettings(): SettingsState {
+  const st = useSyncExternalStore(onSettings, settingsState);
+  useEffect(() => { askSettings(); }, []);
+  return st;
+}

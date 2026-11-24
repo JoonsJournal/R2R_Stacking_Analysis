@@ -4,12 +4,12 @@
 // know which), its group's view (the zoom). The chart's own control rows stay until step 11 (the frame's tool row);
 // its ways to the old screens (Bar 보기 · 진단 · the animation) are step 6's (the channels) — inside this window's own
 // router meanwhile, they go nowhere. The diagnosis rows come with step 7 (asks).
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import './fprun.css';
 import { useWindowHandlers } from '../core/app/handlers';
 import { color, theme } from '../core/style/theme';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
-import { CellLine, CellSay, Icon } from '../core/frame';
+import { CellLine, CellSay } from '../core/frame';
 import type { Diagnosis, RollTrend } from '../api';
 import { excludeOf } from '../lib/rollTrend';
 import { WinRtContext, type WinRt } from '../lib/winRt';
@@ -19,7 +19,8 @@ import { keyOf } from '../core/targets/types';
 import { AXIS_L, AXIS_R } from '../lib/barAxis';
 import { WinDataContext, type WinData } from '../lib/winData';
 import { t } from '../core/terms';
-import { askSettings, onSettings, settingsState, type SettingsState } from './oldSettings';
+import { askSettings, useOldSettings } from './oldSettings';
+import { SettingsSay } from './SettingsSay';
 import { MemoryRouter } from 'react-router-dom';
 import type { TargetRef } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
@@ -31,23 +32,7 @@ import type { Parity } from '../lib/visibleValues';
 import { RollFpRun } from '../views/roll/RollFpRun';
 import { FPRUN_KEYS as KEYS, FPRUN_RT as RT, rollsOf } from './fprunRolls';
 
-/** The settings' state, as the frame's words (S4-34): reading · failed with why and [다시 읽기]. */
-export function SettingsSay({ st, retry }: { st: SettingsState; retry: () => void }) {
-  if (st.k === 'ready') return null;
-  return (
-    <div className={`core-say t-body${st.k === 'failed' ? ' warn' : ''}`} data-testid="fprun-settings" data-state={st.k}>
-      <span className="core-say-line1"><Icon name={st.k === 'failed' ? 's-warn' : 's-wait'} size={20} />
-        {st.k === 'failed' ? t('baro.fprun.settingsFailed', { why: st.why }) : t('baro.fprun.settingsLoading')}</span>
-      {st.k === 'failed' && <button type="button" className="core-btn t-body" onClick={retry}>{t('core.tree.reread')}</button>}
-    </div>
-  );
-}
 
-function useOldSettings(): SettingsState {
-  const st = useSyncExternalStore(onSettings, settingsState);
-  useEffect(() => { askSettings(); }, []);
-  return st;
-}
 
 /** The analysis condition's outlier choice: the option's values ↔ the old condition's (UI_05 1.3 #22). */
 const OUT_OF: Record<string, RtCond['out']> = { incl: 'in', excl: 'out', only: 'only' };

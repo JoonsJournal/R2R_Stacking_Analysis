@@ -237,6 +237,8 @@ function ToolList({ b }: { b: Button }) {
 
 export function WindowBox(p: {
   icon: string; name: string; active: boolean; summary: string; count: number; sync?: string; line?: string;
+  /** The count in words when it is not a plain n (a paged window: "i / n" — review S3-6 · 차례 5). */
+  countText?: string;
   tools: Button[]; state: WinState; changing?: boolean; stale?: boolean; left?: string; notes?: Note[]; onRecalc?: () => void;
   onFocus?: () => void; children?: ReactNode;
   /** ✕. Without it the button is off with its reason (no button that does nothing — UI_06 "말 + 길"). */
@@ -261,7 +263,7 @@ export function WindowBox(p: {
         {/* review S3-40: when the head is narrow the conclusion gives way first, then the count, the target last — cut
             from its front so its last part stays */}
         <span className="t-body core-win-target" {...tip({ name: p.summary, onlyCut: true })}><span>{p.summary}</span></span>
-        <span className="t-tick core-win-count">{t('core.win.count', { n: p.count })}</span>
+        <span className="t-tick core-win-count">{p.countText ?? t('core.win.count', { n: p.count })}</span>
         {p.sync && <span className="t-mark core-chip" {...tip({ name: t('core.sync.group', { tag: p.sync }) })}>{p.sync}</span>}
         <span className="core-grow" />
         {p.line && <span className="t-body core-ellipsis core-win-line" {...tip({ name: p.line, onlyCut: true })}>{p.line}</span>}

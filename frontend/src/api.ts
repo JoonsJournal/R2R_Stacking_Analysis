@@ -820,7 +820,7 @@ export const api = {
   qualityChain: (eq: string, roll: string, product: string | null, metric: string | null) =>
     get<QualityChain>(`/equipments/${encodeURIComponent(eq)}/quality-chain${q({ roll, product, metric })}`),
   segments: (uid: string) => get<BarSegments>(`/bars/u/${encodeURIComponent(uid)}/segments`),
-  camSegments: (uid: string) => get<Omit<BarSegments, 'cam_segments'> & { cam_segments: CamSegment[] }>(`/bars/u/${encodeURIComponent(uid)}/segments?cams=true`),
+  camSegments: (uid: string, dataset?: string | null) => get<Omit<BarSegments, 'cam_segments'> & { cam_segments: CamSegment[] }>(`/bars/u/${encodeURIComponent(uid)}/segments?cams=true${dataset ? `&dataset=${encodeURIComponent(dataset)}` : ''}`),
   overlap: (uid: string) => get<{ design: number[][]; polygon: number[][]; area_kept: number; edges: { layer: number; from: number; to: number; length_um: number }[] } | null>(
     `/bars/u/${encodeURIComponent(uid)}/overlap`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
@@ -839,8 +839,8 @@ export const api = {
   qualityReportUrl: (eqs?: string[]) => `${BASE}${withDataset(`/reports/quality.xlsx${q({ eqs: eqs?.length ? eqs.join(',') : null })}`)}`,
   fpRunXlsxUrl: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; parity?: string; x0?: number; x1?: number }) =>
     `${BASE}${withDataset(`/equipments/${encodeURIComponent(eq)}/fp-run.xlsx${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, parity: p.parity && p.parity !== 'all' ? p.parity : null, x0: p.x0, x1: p.x1, dataset: p.dataset })}`)}`,
-  fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw') => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value })}`),
-  fpXlsxUrl: (uid: string) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx`)}`,
+  fpSeries: (uid: string, value: 'rel' | 'actual' | 'both' | 'raw', dataset?: string | null) => get<FpSeries>(`/bars/u/${encodeURIComponent(uid)}/fp-series${q({ value, ...(dataset ? { dataset } : {}) })}`),
+  fpXlsxUrl: (uid: string, dataset?: string | null) => `${BASE}${withDataset(`/bars/u/${encodeURIComponent(uid)}/fp-series.xlsx${dataset ? `?dataset=${encodeURIComponent(dataset)}` : ''}`)}`,
   compare: (cut: string) => get<CompareResult>(`/compare${q({ cut })}`),
   compareEquip: (eq: string, cut: string) => get<CompareEquip>(`/compare/equip/${encodeURIComponent(eq)}${q({ cut })}`),
   context: (uid: string) => get<BarContext>(`/bars/u/${encodeURIComponent(uid)}/context`),
@@ -887,8 +887,8 @@ export const api = {
   story: (uid: string, index: string) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index })}`),
   whatIf: (uid: string, drop: string[]) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null })}`),
   marginCause: (uid: string, layer: number | null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer })}`),
-  barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all') =>
-    get<BarDetail>(`/bar${q({ uid, ref, n, mode })}`),
+  barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all', dataset?: string | null) => // (차례 5: a 2판 window asks in its data set)
+    get<BarDetail>(`/bar${q({ uid, ref, n, mode, ...(dataset ? { dataset } : {}) })}`),
   ribbon: (eq: string, metric: string, product?: string | null) => get<Ribbon>(`/equipments/${encodeURIComponent(eq)}/ribbon${q({ metric, product })}`),
   pooled: (eq: string, metric: string, k: number, product?: string | null) =>
     get<Pooled>(`/equipments/${encodeURIComponent(eq)}/pooled${q({ metric, k, product })}`),

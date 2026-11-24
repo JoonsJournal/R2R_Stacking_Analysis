@@ -23,6 +23,8 @@ import { fmt } from '../../lib/format';
 import { fitOpts, minMax } from '../../lib/valueFit';
 import { autoRect, backFromDetached, clampRect, closeFp, front, pinFp, type Rect, setFpPlace } from '../../lib/fpWindows';
 import { DOCK_H_MAX, DOCK_H_MIN, type FpWin, useUI } from '../../store';
+import { useWinBar, useWinBarDataset } from '../../lib/winBar';
+import { useWinHosted, useWinOptOr } from '../../lib/winOpt';
 import { FpChart, type FpTrack } from './FpChart';
 
 const FLAG = ['', ' · 측정 의심(정리됨)', ' · 값 없음(OFF 추정)'];
@@ -102,15 +104,19 @@ export function CorrNote({ n }: { n: number | null }) {
 const FP_MA = 21; // the window's moving average when ④'s is off (layers)
 
 export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWin; detail: BarDetail; n: number; docked?: { w: number; h: number }; here?: 'float' | 'dock' | 'detach' }) {
-  const ui = useUI();
+  // (차례 5 걸음 4: the store's fields from outside — the old frame: the store itself · a 2판 window: its host)
+  const ui = useWinBar(useUI());
+  const uiR = useRef(ui); uiR.current = ui;
+  const hosted = useWinHosted(), ds = useWinBarDataset();
+  const latest = () => (hosted ? uiR.current : useUI.getState());
   const uid = win.pin?.uid ?? detail.uid;
-  const [kind, setKind] = useState<ValueKind>(() => (ui.coord === 'abs' ? 'actual' : 'rel'));
+  const [kind, setKind] = useWinOptOr<ValueKind>('value', useState<ValueKind>(() => (ui.coord === 'abs' ? 'actual' : 'rel')));
   const value = kind === 'rel' && ui.coord === 'both' ? 'both' : kind; // ④'s "둘 다": 보정값 + Datum 상대값
-  const [tool, setTool] = useState<Tool>(() => interaction().default_tool);
+  const [tool, setTool] = useWinOptOr<Tool>('tool', useState<Tool>(() => interaction().default_tool));
   const [fit, setFit] = useState(0);
   const [span, setSpan] = useState<[number, number] | null>(null); // [구간 선택]
-  const [maOn, setMaOn] = useState(true), [datumOn, setDatumOn] = useState(true), [limOn, setLimOn] = useState(true);
-  const [autoFit, setAutoFit] = useState(() => interaction().auto_value_fit);
+  const [maOn, setMaOn] = useWinOptOr('maOn', useState(true)), [datumOn, setDatumOn] = useWinOptOr('datumOn', useState(true)), [limOn, setLimOn] = useWinOptOr('lim', useState(true));
+  const [autoFit, setAutoFit] = useWinOptOr('autoFit', useState(() => interaction().auto_value_fit));
   const head = useRef<HTMLDivElement>(null); // the title and the tool row: the charts take the rest of the window
   const [headH, setHeadH] = useState(96);
   useLayoutEffect(() => {
@@ -120,10 +126,10 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const [s, err] = useAsync(() => api.fpSeries(uid, value), [uid, value]);
+  const [s, err] = useAsync(() => api.fpSeries(uid, value, ds), [uid, value, ds]);
   const cam = s?.cams.find((c) => c.cam === win.cam) ?? null;
   const box = useRef<HTMLDivElement>(null);
-  const arrange = useUI((x) => x.fpArrange);
+  const arrange = ui.fpArrange;
   const initialRect = (): Rect => {  // W2 automatic place: over the 3D (fix 1), never on the right panel (MARGIN · GRADE · index cards)
     const area = (document.querySelector('[data-testid="bar-3d"]') as HTMLElement | null)?.getBoundingClientRect()
       ?? (document.querySelector('main.main') as HTMLElement | null)?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
@@ -131,7 +137,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     return clampRect(autoRect(pt?.corner ?? 'mid', n, area, pt?.design_xy?.[0] ?? 0));
   };
   // W7 the layer range: linked (🔗, default) with the 3D range mode, or this window's own
-  const [linked, setLinked] = useState(true);
+  const [linked, setLinked] = useWinOptOr('link3d', useState(true));
   const z = s?.layers ?? [];
   const full: [number, number] = z.length ? [z[0], z[z.length - 1]] : [1, 2];
   const [own, setOwn] = useState<[number, number] | null>(null);
@@ -150,10 +156,10 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   const pick = (layer: number) => { const i = li.indexOf(layer); if (i >= 0) ui.set({ selectedLayer: i }); };
   const selIdx = ui.selectedLayer != null && ui.selectedLayer < li.length ? z.indexOf(li[ui.selectedLayer]) : -1;
   const odd = (s?.parity ?? []).map((p) => p === 1);
-  const xscale = useUI((x) => x.fpXScale);
-  const spans = useUI((x) => x.fpSpans);
-  const ov = useUI((x) => x.fpOverlays);
-  const [segs] = useAsync(() => (ov.segs ? api.camSegments(uid).catch(() => null) : Promise.resolve(null)), [uid, ov.segs]);
+  const xscale = ui.fpXScale;
+  const spans = ui.fpSpans;
+  const ov = ui.fpOverlays;
+  const [segs] = useAsync(() => (ov.segs ? api.camSegments(uid, ds).catch(() => null) : Promise.resolve(null)), [uid, ov.segs, ds]);
   const relLike = value === 'rel' || value === 'both' || value === 'actual';
   const overlays = (axis: 'x' | 'y'): FpTrack[] => {  // W6
     if (!s || !cam || value === 'raw') return [];
@@ -226,13 +232,13 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   const key = `${win.cam}~${win.pin?.uid ?? ''}`;
   useEffect(() => {
     const m = Math.max(sx, sy);
-    const cur = useUI.getState().fpSpans;
+    const cur = latest().fpSpans;
     if (m > 0 && Math.abs((cur[key] ?? 0) - m) > 1e-9) ui.set({ fpSpans: { ...cur, [key]: m } });
   }, [sx, sy, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { const cur = { ...useUI.getState().fpSpans }; delete cur[key]; useUI.getState().set({ fpSpans: cur }); }, [key]);
+  useEffect(() => () => { const cur = { ...latest().fpSpans }; delete cur[key]; latest().set({ fpSpans: cur }); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const xSpan = useMemo(() => (xscale === 'xy' ? Math.max(sx, sy) || undefined : xscale === 'all' ? Math.max(0, ...Object.values(spans)) || undefined : undefined),
     [xscale, sx, sy, spans]);
-  const setOv = (k: 'others' | 'comp' | 'segs', v: boolean) => { const n = { ...ov, [k]: v }; keep('ui.fpOverlays', JSON.stringify(n)); ui.set({ fpOverlays: n }); };
+  const setOv = (k: 'others' | 'comp' | 'segs', v: boolean) => { const n = { ...ov, [k]: v }; if (!hosted) keep('ui.fpOverlays', JSON.stringify(n)); ui.set({ fpOverlays: n }); };
   const place = docked ? (here === 'detach' ? 'detach' : 'dock') : 'float';
   const titleBits = <><b>{win.cam}</b>{cam && <span className="muted small">({cam.pos})</span>}
     <span className="small">{win.pin ? `📌 ${win.pin.label}` : detail.label}</span></>;
@@ -240,7 +246,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     <div ref={head}>
       <ChartTools name="fp" compact value={{ cur: kind, set: setKind, note: { actual: <CorrNote n={cam ? cam.flag.filter((f) => f === 1).length : null} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => onRange(null)} onValueFit={() => setFit((n) => n + 1)}
-        place={{ cur: place, set: (p) => (here === 'detach' ? backFromDetached(p) : setFpPlace(p)) }} png={exportPng} xlsx={api.fpXlsxUrl(uid)}
+        place={hosted ? undefined : { cur: place, set: (p) => (here === 'detach' ? backFromDetached(p) : setFpPlace(p)) }} png={exportPng} /* (a 2판 window: its place is the frame's) */ xlsx={api.fpXlsxUrl(uid, ds)}
         show={<>
           <label className="row small" style={{ gap: 4 }} title={Ltip('moving_avg')}><input type="checkbox" data-testid="fp-ma-on" checked={maOn} onChange={(e) => setMaOn(e.target.checked)} /> {Lko('moving_avg')} {ui.ma || FP_MA}층</label>
           <label className="row small" style={{ gap: 4 }} title={Ltip('datum_line')}><input type="checkbox" data-testid="fp-datum-on" checked={datumOn} onChange={(e) => setDatumOn(e.target.checked)} /> {Lko('datum_line')}</label>
@@ -248,7 +254,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
           <label className="row small" style={{ gap: 4 }} title={Ltip('auto_value_fit')}><input type="checkbox" data-testid="fp-autofit" checked={autoFit} onChange={(e) => setAutoFit(e.target.checked)} /> {Lko('auto_value_fit')}</label>
           <hr />
           <label className="row small" style={{ gap: 4 }}>가로 눈금
-            <select className="select sm" value={xscale} data-testid="fp-xscale" onChange={(e) => { const v = e.target.value as 'auto' | 'xy' | 'all'; keep('ui.fpXScale', v); ui.set({ fpXScale: v }); }}>
+            <select className="select sm" value={xscale} data-testid="fp-xscale" onChange={(e) => { const v = e.target.value as 'auto' | 'xy' | 'all'; if (!hosted) keep('ui.fpXScale', v); ui.set({ fpXScale: v }); }}>
               <option value="auto">자동</option><option value="xy">X·Y 공통</option><option value="all">열린 창 공통</option>
             </select></label>
           <label className="row small" style={{ gap: 4 }}><input type="checkbox" data-testid="fp-ov-others" checked={ov.others} onChange={(e) => setOv('others', e.target.checked)} /> 다른 카메라 (옅게)</label>
@@ -257,8 +263,8 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
           <MarkChoice />
         </>}>
         <button type="button" className={`btn sm${linked ? ' primary' : ''}`} title="층 범위를 3D 와 함께" data-testid="fp-link" onClick={() => setLinked(!linked)}>🔗</button>
-        <button type="button" className={`btn sm${win.pin ? ' primary' : ''}`} title="이 bar 로 고정 (다른 bar 로 넘어가도 남음)" data-testid="fp-pin"
-          onClick={() => pinFp(win.cam, win.pin ? null : { uid: detail.uid, label: detail.label })}>📌</button>
+        {!hosted && <button type="button" className={`btn sm${win.pin ? ' primary' : ''}`} title="이 bar 로 고정 (다른 bar 로 넘어가도 남음)" data-testid="fp-pin"
+          onClick={() => pinFp(win.cam, win.pin ? null : { uid: detail.uid, label: detail.label })}>📌</button>}{/* (a 2판 window: the frame's binding) */}
       </ChartTools>
       {span && <div className="row small chart-sel" data-testid="fp-sel">선택: {span[0]}~{span[1]}층
         <button type="button" className="btn sm" data-testid="fp-sel-range" onClick={() => { onRange(span); setSpan(null); }}>3D 범위로</button>
@@ -293,12 +299,12 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   return (
     <div ref={box} className="fp-win panel docked" data-testid="fp-window" data-cam={win.cam} data-pinned={win.pin ? 1 : 0} data-place={place} tabIndex={0}
       style={{ position: 'relative', left: 0, top: 0, width: docked.w, height: docked.h, flex: 'none' }}
-      onKeyDown={(e) => { if (e.key === 'Escape') closeFp(win.cam, win.pin?.uid ?? null); }}>
-      <div className="fp-title row" data-testid="fp-title" style={{ cursor: 'default' }}>
+      onKeyDown={hosted ? undefined : (e) => { if (e.key === 'Escape') closeFp(win.cam, win.pin?.uid ?? null); }}>
+      {!hosted && <div className="fp-title row" data-testid="fp-title" style={{ cursor: 'default' }}>
         {titleBits}
         <span style={{ marginLeft: 'auto' }} />
         <button type="button" className="btn sm" aria-label="창 닫기" data-testid="fp-close" onClick={() => closeFp(win.cam, win.pin?.uid ?? null)}>✕</button>
-      </div>
+      </div>}{/* (a 2판 window: the frame's head · its ✕ · Esc in one place) */}
       {tools}
       {body(docked.w, docked.h)}
     </div>

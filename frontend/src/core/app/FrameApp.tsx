@@ -86,7 +86,8 @@ export function FrameApp({ def }: { def: AppDef }) {
   };
   const cmds = defineCommands(frameCommands({
     def, open: B.open, pick: S.pick, pickAll: S.pickAll, isMember: S.isMember, unpick: S.unpick, pickBelow, copyName,
-    offFor: (refs, kind) => (refs.length && S.set ? offForState(resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state, kind.words) : null),
+    // (차례 5: more than the kind takes is not off when it pages — the current one is drawn, the frame says "i / n")
+    offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words); },
     isLeaf: (r) => !!source?.leaf(r), lookAt: D.lookAt,
     layout: B.layout, toLayout: B.toLayout, addBoard: B.add,
     explorerShown: E.state.shown, toggleExplorer: E.state.toggleShown,

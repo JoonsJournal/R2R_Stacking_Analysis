@@ -16,8 +16,8 @@ describe('fpchart options (차례 5 step 3)', () => {
   it('the group\'s and the app\'s are the FP 연속 차트\'s own options (the same key · the same values — one value for both kinds)', () => {
     for (const k of ['parity', 'fpMark', 'fpJoinAll']) expect(fc.options.find((o) => o.key === k)).toBe(fr.options.find((o) => o.key === k));
   });
-  it('off with its reason until its body comes · one bar at a time (page)', () => {
-    expect(fc.off && hasTerm(fc.off)).toBe(true);
+  it('on since its body came (step 4) · one bar at a time (page)', () => {
+    expect(fc.off).toBeUndefined();
     expect([fc.takes.unit, fc.takes.way, fc.takes.max, fc.takes.over]).toEqual(['bar', 'page', 1, 'page']);
   });
   it('every word registered', () => {

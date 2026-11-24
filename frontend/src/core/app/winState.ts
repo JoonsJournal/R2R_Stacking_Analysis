@@ -9,6 +9,8 @@ export function stateOf(r: Resolved | null, showPicked: () => void, words: Parti
   if (s.k === 'ok' || s.k === 'empty') return { k: 'ok' };
   if (words[s.k]) return { k: 'say', term: words[s.k]!, slots: 'n' in s ? { n: s.n as number } : {}, tone: 'warn' }; // (the kind's own words)
   if (s.k === 'loading') return { k: 'say', term: 'core.state.loading', tone: 'wait' };
+  // (차례 5: over what the kind takes but paged — the current one is drawn; only a refused set speaks)
+  if (s.k === 'over' && r.units.length > 0) return { k: 'ok' };
   if (s.k === 'over') return { k: 'say', term: 'core.state.over', slots: { n: s.n, max: s.max }, tone: 'warn', action: { term: 'core.detail.picked', run: showPicked } };
   if (s.k === 'few') return { k: 'say', term: 'core.state.few', slots: { min: s.min } };
   if (s.k === 'unfit') return { k: 'say', term: 'core.state.unfit', slots: { n: s.refs.length }, tone: 'info' };

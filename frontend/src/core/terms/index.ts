@@ -162,6 +162,7 @@ registerTerms({
   'core.jobs.leftSec': '남은 {n}초',
   'core.status.waiting': '기다리는 중 — 앞에 {n}개',
   'core.win.count': '{n}개',
+  'core.win.page': '{i} / {n}',
   'core.win.changing': '바뀌는 중',
   'core.win.stale': '낡음 — 설정이 바뀌었습니다',
   'core.win.recalc': '다시 계산',

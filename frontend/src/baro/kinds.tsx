@@ -1,6 +1,7 @@
 // The app's one list of window kinds (ARCH_05 6.1 — fixed, checked at once). Stage 4 step 2 ①: the first kind only;
 // its body — rc8's chart given its rolls · options · view from outside — from 차례 4 걸음 4 (baro/fprunBody).
 import { FprunBody } from './fprunBody';
+import { FpchartBody } from './fpchartBody';
 import { FPRUN_COMMANDS, FPRUN_MAP } from './fprunCommands';
 import { rollsOf } from './fprunRolls';
 import { FPRUN_OPTIONS } from './fprunOptions';
@@ -40,8 +41,7 @@ export const KINDS = defineKinds([
     //  PageUp · PageDown to the next — UI_02 B-21; the camera is an option of the window)
     takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree' },
     options: FPCHART_OPTIONS,
-    off: 'baro.kind.fpchart.later',
-    Body: () => null, // (step 4)
+    Body: FpchartBody, // (step 4 — rc8's FP window, given its bar · options · the store's fields from outside)
     min: { w: 280, h: 220 }, // (rc8's floating window's smallest — ChartWindow)
   },
 ]);
