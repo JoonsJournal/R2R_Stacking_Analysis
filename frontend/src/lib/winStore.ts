@@ -28,7 +28,13 @@ export type WinHost = {
   /** What the chart does for the window's commands that need its drawing (by command id — 차례 1 걸음 9); the old frame:
    *  none (its own buttons). */
   handle?: (map: Record<string, () => boolean | void>) => void;
+  /** 차례 1 걸음 8 — what is under the pointer is said by the frame's tooltip; a double click: the detail pane looks at the
+   *  bar (U-43); a right click: the frame's quick menu for the bar. The old frame: none (its own tip · the layer). */
+  tip?: (lines: string[] | null, x: number, y: number) => void;
+  look?: () => void;
+  menu?: (x: number, y: number) => void;
 };
+export const useWinHost = (): WinHost | null => useContext(WinHostContext);
 export const useWinHandle = (): WinHost['handle'] => useContext(WinHostContext)?.handle;
 export const WinHostContext = createContext<WinHost | null>(null);
 export const useWinDataset = (): string | null | undefined => useContext(WinHostContext)?.dataset;

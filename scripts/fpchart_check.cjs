@@ -85,6 +85,25 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
         const d = await dl; files.push(d ? d.suggestedFilename() : null);
       }
       check(`step 9: 그림 · 표 from the kind's ribbon tab — files (${files.join(' · ')})`, files.every(Boolean) && /\.png$/.test(files[0]) && /\.xlsx$/.test(files[1]), files);
+      // 차례 1 걸음 8: what is under the pointer — the frame's tooltip (the chart's own tip not drawn) · a right click — the
+      // frame's quick menu for the bar · a double click — the detail pane on the bar (U-43), the page stays
+      const pl = await body.locator('[data-testid=fp-chart-x] svg').first().boundingBox();
+      await p.mouse.move(pl.x + pl.width * 0.5, pl.y + pl.height * 0.45); await p.waitForTimeout(700);
+      const ftip = ((await p.locator('.core-tip').textContent().catch(() => '')) ?? '').trim(), own = await body.locator('[data-testid=fp-tip]').count();
+      check(`step 8: the pointer over a layer — the frame's tooltip ("${ftip.slice(0, 30)}") · the chart's own tip ${own}`, /^\d+층 · /.test(ftip) && own === 0, { ftip, own });
+      await p.mouse.move(pl.x + pl.width * 0.5, pl.y - 60); await p.waitForTimeout(300);
+      const gone = await p.locator('.core-tip').count();
+      check(`step 8: away from the chart — the tooltip goes (${gone})`, gone === 0, gone);
+      await p.mouse.click(pl.x + pl.width * 0.5, pl.y + pl.height * 0.45, { button: 'right' }); await p.waitForTimeout(400);
+      const qm = p.locator('[data-testid=quick-menu]');
+      const qhead = (await qm.locator('.core-menu-head').textContent().catch(() => '')) ?? '';
+      check(`step 8: a right click — the frame's quick menu for the bar ("${qhead}")`, (await qm.count()) === 1 && /Bar ?\d+/.test(qhead), qhead);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      const url0 = p.url();
+      await p.mouse.dblclick(pl.x + pl.width * 0.5, pl.y + pl.height * 0.45); await p.waitForTimeout(1200);
+      const dh = (await p.locator('[data-testid=detail-head]').textContent().catch(() => '')) ?? '', dp = (await p.locator('[data-testid=detail]').textContent().catch(() => '')) ?? '';
+      check(`step 8: a double click — the detail pane on the bar ("${dh.slice(0, 24)}" · ${(dp.match(/Bar\s?\d+/) ?? [''])[0]}) — the page stays`, /Bar\s?\d+/.test(dp) && p.url() === url0, { dh, dp: dp.slice(0, 100) });
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
     }
     // step 5 (ARCH_05 6.8 — the mark layer): a layer picked moves the mark only — the value layer is not built again
     // (data-vrev — how many times it was built); a parity changed builds it again (the counter counts); the time from the

@@ -23,7 +23,7 @@ import { SettingsSay } from './SettingsSay';
 const FP_MA = 21;
 const NO_SEL: Selection = { roll: null, uid: null, layer: null, span: null, from: '', at: 0, n: 0 };
 
-export function FpchartBody({ resolved, opt, setOpt, view, win }: BodyProps) {
+export function FpchartBody({ resolved, opt, setOpt, view, win, tip, look, menu }: BodyProps) {
   const settings = useOldSettings(); // (the old part's names · interaction — as the FP 연속 차트's body)
   // 차례 1 걸음 12 (as the first exemplar's 12-가 · S4-24 §2): the chart draws with the theme's colour names and the frame's
   // text sizes in both themes; rc8's look only by the address mark `look=rc8` (the 'same' path — not offered on screen)
@@ -106,7 +106,14 @@ export function FpchartBody({ resolved, opt, setOpt, view, win }: BodyProps) {
   // 차례 1 걸음 9: the commands that need the drawing ask the chart (what it says it does — by command id)
   const handlers = useRef<Record<string, () => boolean | void>>({});
   useWindowHandlers(win, handlers);
-  const host = useMemo<WinHost>(() => ({ dataset, pointer, handle: (m) => { handlers.current = m; } }), [dataset, pointer]);
+  // 차례 1 걸음 8: the tooltip is the frame's · a double click — the detail pane on the bar (U-43) · a right click — the
+  // frame's quick menu for the bar (never a menu of the window's own)
+  const refR = useRef(ref); refR.current = ref;
+  const fr = useRef({ tip, look, menu }); fr.current = { tip, look, menu };
+  const host = useMemo<WinHost>(() => ({ dataset, pointer, handle: (m) => { handlers.current = m; },
+    tip: (l, x, y) => fr.current.tip(l, x, y),
+    look: () => { if (refR.current) fr.current.look(refR.current); },
+    menu: (x, y) => { if (refR.current) fr.current.menu(refR.current, x, y); } }), [dataset, pointer]);
   const renders = useRef(0); renders.current += 1; // (the body's draws — a check: the marks never draw it again)
   const cam = (opt.cam as string) ?? 'FP1';
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;

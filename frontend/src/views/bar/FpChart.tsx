@@ -12,7 +12,7 @@ import type { Parity } from '../../lib/analysisSettings';
 import type { Tool } from '../../lib/interaction';
 import { usePaint } from '../../lib/chartPaint';
 import { useChartNav } from '../../lib/useChartNav';
-import type { WinPointer } from '../../lib/winStore';
+import { useWinHost, type WinPointer } from '../../lib/winStore';
 import { fitDomain, fitOpts, minMax } from '../../lib/valueFit';
 
 export interface FpTrack { v: (number | null)[]; color?: string; faint?: boolean; hollow?: boolean; alt?: boolean; label: string; // alt: own value axis (top)
@@ -56,6 +56,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   const svg = useRef<SVGSVGElement | null>(null);
   const hoverSet = useRef<((h: number | null) => void) | null>(null); // RC6 MULTIWINDOW 4.1: the hover is the hover layer's own state (FpHover)
   const clipId = `fpclip-${useId().replace(/:/g, '')}`;
+  const host = useWinHost(); // (차례 1 걸음 8: the frame's tooltip · detail pane · quick menu in a 2판 window)
   // 5단계 차례 1 걸음 12 (as the first exemplar's 12-가): colours by name and the frame's text sizes in a 2판 window — the
   // old frame (no provider) draws the old values exactly
   const { pc, ps } = usePaint();
@@ -129,7 +130,8 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
     unitAt: (cx, cy) => r0 + (1 - (pt({ clientX: cx, clientY: cy })[1] - pad.t) / ih) * (r1 - r0),
     tool, setTool, onClear,
     onPoint: (u) => { const i = near(ys(u)); if (i >= 0) onPick(z[i]); },
-    onOpen: (u) => { const i = near(ys(u)); if (i >= 0) onPick(z[i]); }, // ④: the layer selected = its detail
+    onOpen: (u) => { if (host?.look) { host.look(); return; } const i = near(ys(u)); if (i >= 0) onPick(z[i]); }, // ④: the layer selected = its detail (a 2판 window: the detail pane — U-43)
+    onContext: host?.menu ? (_u, x, y) => { host.menu!(x, y); return true; } : undefined, // (a 2판 window: the frame's quick menu)
     onSpan: onSpan ? (a, b) => onSpan(Math.round(a), Math.round(b)) : undefined,
     onOpenSpan: onOpenSpan ? (a, b) => onOpenSpan(Math.round(a), Math.round(b)) : undefined,
     valueZone: (_t, cx, cy) => pt({ clientX: cx, clientY: cy })[1] > pad.t + ih,
@@ -186,8 +188,8 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
       data-range={`${range[0]}-${range[1]}`}>
       <svg ref={(el) => { svg.current = el; navRef(el as unknown as HTMLElement | null); }} width={W} height={H}
         style={{ display: 'block', userSelect: 'none', touchAction: 'none' }} data-tool={tool} /* (the pointer's look: useChartNav) */
-        onMouseMove={(e) => { const [, py] = pt(e); const i = near(py); hoverSet.current?.(i); pointer?.set(i >= 0 ? z[i] : null); }}
-        onMouseLeave={() => { hoverSet.current?.(null); pointer?.set(null); }}>
+        onMouseMove={(e) => { const [, py] = pt(e); const i = near(py); hoverSet.current?.(i); pointer?.set(i >= 0 ? z[i] : null); host?.tip?.(i >= 0 && info(i) ? [info(i)] : null, e.clientX, e.clientY); }}
+        onMouseLeave={() => { hoverSet.current?.(null); pointer?.set(null); host?.tip?.(null, 0, 0); }}>
         <text x={pad.l} y={12} fontSize={ps('label', 11)} fontWeight={700} fill={onTitle ? pc('chart-select', '#1F5FBF') : label} style={onTitle ? { cursor: 'pointer' } : undefined}
           onMouseDown={(e) => e.stopPropagation()} onClick={onTitle} data-nav-skip={onTitle ? 1 : undefined} data-testid={onTitle ? 'fp-col-title' : undefined}>{title}{onTitle ? ' ↗' : ''}</text>
         {/* Datum layers 1…20 shaded */}
@@ -229,7 +231,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         <text x={pad.l + iw} y={H - 6} fontSize={ps('tick', 9)} fill={tick} textAnchor="end">{x1.toFixed(1)} µm</text>
         {alt && <text x={pad.l + iw} y={12} fontSize={ps('tick', 9)} fill={pc('chart-note', '#8A93A0')} textAnchor="end" data-testid="fp-alt-axis">보정값 {a0.toFixed(0)}…{a1.toFixed(0)} µm (옅은 선)</text>}
       </svg>
-      <FpHover bind={(f) => { hoverSet.current = f; }} geo={geo} W={W} H={H} />
+      <FpHover bind={(f) => { hoverSet.current = f; }} geo={geo} W={W} H={H} ownTip={!host?.tip} />
     </div>
   );
 }
@@ -238,7 +240,7 @@ type FpGeo = { shown: (i: number) => boolean; tracks: FpTrack[]; z: number[]; xs
 /** The hover layer of a ④ FP chart (MULTIWINDOW 4.1 표시 겹): its own state, an svg over the chart and the tip — the chart
  *  (hundreds of points) is not re-rendered while the mouse moves. RC5 6.2: the hovered layer across, and a line at its
  *  value with the number (the value axis is across here). */
-function FpHover({ bind, geo, W, H }: { bind: (f: (h: number | null) => void) => void; geo: { current: FpGeo }; W: number; H: number }) {
+function FpHover({ bind, geo, W, H, ownTip }: { bind: (f: (h: number | null) => void) => void; geo: { current: FpGeo }; W: number; H: number; ownTip: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
   useEffect(() => { bind(setHover); }, [bind]);
   const { pc, ps } = usePaint(); const cursor = pc('chart-cursor', '#1C1F24');
@@ -258,6 +260,6 @@ function FpHover({ bind, geo, W, H }: { bind: (f: (h: number | null) => void) =>
   })();
   return (<>
     <svg width={W} height={H} style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }}>{draw}</svg>
-    <div className="fp-tip small" data-testid="fp-tip">{info(hover)}</div>
+    {ownTip && <div className="fp-tip small" data-testid="fp-tip">{info(hover)}</div>}
   </>);
 }
