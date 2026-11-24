@@ -93,7 +93,8 @@ export function baroApp(): AppDef {
     explorerLabel: 'baro.explorer.label',
     filters: FILTERS,
     sorts: SORTS,
-    targetName: (units: TargetRef[]) => where(units), // S4-12: "EQ001 · CM03" — the same words as the foot's right
+    // S4-12: "EQ001 · CM03" — the same words as the foot's right; one bar drawn (a paged window — S4-27): its whole name first
+    targetName: (units: TargetRef[]) => (units.length === 1 && units[0].kind === 'bar' ? `${who(tree, units[0])} · ${where(units)}` : where(units)),
     summary: (m: TargetRef[]) => { // UI_07 E-78: "선택 bar n" / "롤 n · bar N" · right: "설비 · 모델" or "설비 n"
       const right = where(m);
       if (m.every((r) => r.kind === 'bar')) return { left: t('baro.sum.bars', { n: m.length }), right };

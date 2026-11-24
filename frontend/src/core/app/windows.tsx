@@ -53,7 +53,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
           const r = S.set ? resolve(S.set, kind.takes, win.binding, def.tree) : null;
           const state: WinState = empty
             ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
-            : stateOf(r, showPicked, kind.words);
+            : stateOf(r, showPicked, kind.words, kind.takes.over === 'page');
           return (
             <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}

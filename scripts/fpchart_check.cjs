@@ -32,6 +32,8 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
     const count = await win.locator('.core-win-count').textContent();
     const titleX = await body.locator('[data-testid=fp-chart-x]').textContent();
     check(`step 4: the window draws the chart of its bar — X · Y (${(titleX ?? '').slice(0, 16)}…) · the frame's count "${count}"`, /^1 \/ \d+$/.test(count ?? '') && (await body.locator('[data-testid=fp-chart-y]').count()) === 1, { count, titleX });
+    const head = (await win.locator('.core-win-target').textContent())?.trim();
+    check(`step 4 · S4-27: the head names the bar drawn ("${head}")`, /^Bar ?\d+ · R\d+ · EQ\d+ · CM\d+$/.test(head ?? ''), head);
     const sz = await body.locator('[data-testid=fp-chart-x] svg').first().boundingBox();
     const wb = await win.locator('.core-win-body').boundingBox();
     check(`step 4: the chart fills the window (${Math.round(sz.width)} × ${Math.round(sz.height)} in ${Math.round(wb.width)} × ${Math.round(wb.height)})`, sz.width > wb.width * 0.4 && sz.height > wb.height * 0.6, { sz, wb });
@@ -122,9 +124,10 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const cv = await fr.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
       await q.mouse.click(cv.x + cv.width * 0.35, cv.y + cv.height * 0.5); await q.waitForTimeout(2500); await q.mouse.move(5, 300);
       const after = await c1.locator('.core-win-count').textContent();
+      const headAfter = (await c1.locator('.core-win-target').textContent())?.trim();
       const r1 = await x1.getAttribute('data-sel'), r2 = await x2.getAttribute('data-sel');
       const note = await fr.locator('[data-tip]').evaluateAll((e) => e.map((x) => x.dataset.tip).find((t) => /Bar\d+ · \d+층/.test(t ?? '')) ?? (document.querySelector('.core-win-tools')?.textContent ?? ''));
-      check(`step 6: a point chosen in the FP 연속 차트 (${(/Bar\d+ · \d+층/.exec(await fr.innerText() + ' ' + note) ?? ['?'])[0]}) — both FP 차트 go there (${before} → ${after}) and mark ${r1}층 · ${r2}층`, before !== after && !!r1 && r1 === r2 && (await fr.innerText() + ' ' + note).includes(`${r1}층`), { before, after, r1, r2, note });
+      check(`step 6: a point chosen in the FP 연속 차트 (${(/Bar\d+ · \d+층/.exec(await fr.innerText() + ' ' + note) ?? ['?'])[0]}) — both FP 차트 go there (${before} → ${after} · "${headAfter}") and mark ${r1}층 · ${r2}층`, before !== after && (/^Bar ?(\d+) · /.exec(headAfter ?? '') ?? [])[1] === (/Bar(\d+) · \d+층/.exec(await fr.innerText() + ' ' + note) ?? [])[1] && !!r1 && r1 === r2 && (await fr.innerText() + ' ' + note).includes(`${r1}층`), { before, after, r1, r2, note });
       check(`step 6: dark 1920 — the windows in the photo (FP 연속 차트 1 · FP 차트 ${await fcs.count()})`, (await fcs.count()) === 2 && (await q.evaluate(() => document.documentElement.dataset.theme)) === 'dark', OUT ?? 'no photo folder');
       await q.context().close();
     }
