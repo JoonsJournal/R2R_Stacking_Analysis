@@ -1277,6 +1277,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
     // NG bars faint, separators; a roll boundary thick with the roll's order and code (fix 8)
     const order: string[] = [];
     let rollEnd = -1e9; // (new frame: the end of the last roll name drawn)
+    const names: [string, number][] = []; // (new frame — S4-68: the roll names drawn after the bars' lines, on the paper)
     const multi = new Set(d.bars.map((x) => x.roll_id)).size > 1;
     d.bars.forEach((b, j) => {
       if (!order.includes(b.roll_id)) order.push(b.roll_id);
@@ -1294,9 +1295,15 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
         ctx.fillStyle = on ? pc('chart-tick', '') : pc('chart-label', ink('#1C1F24')); ctx.font = on ? pf('tick', '10px system-ui') : pf('label', 'bold 10px system-ui'); ctx.textBaseline = 'top';
         const rl = `R${order.length} ${rollCode(b.roll_id)}`, rx = Math.max(2, a + 4);
         // new frame: a roll name that would run into the one before is left out (14 px names — review S3-34)
-        if (!on || rx > rollEnd + 8) { ctx.fillText(rl, rx, 2); rollEnd = rx + ctx.measureText(rl).width; }
+        if (!on) ctx.fillText(rl, rx, 2);
+        else if (rx > rollEnd + 8) { names.push([rl, rx]); rollEnd = rx + ctx.measureText(rl).width; }
       }
     });
+    for (const [rl, rx] of names) { // (S4-68: the next bars' lines no longer run through the name)
+      const tw = ctx.measureText(rl).width;
+      ctx.fillStyle = pc('chart-paper', ink('#FFFFFF')); ctx.fillRect(rx - 2, 1, tw + 4, 12);
+      ctx.fillStyle = pc('chart-tick', ''); ctx.fillText(rl, rx, 2);
+    }
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); // (values outside a hand-made axis stay in the row — never over the strips below, prerelease RB6)
     // Datum per bar (dashed, ± SD band)
     if (datumOn) s.datum.forEach((dd) => {
