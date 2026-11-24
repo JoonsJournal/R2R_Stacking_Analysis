@@ -10,6 +10,7 @@ registerTerms({
   'baro.k.roll': '롤',
   'baro.k.bar': 'Bar',
   'baro.unit.bar': 'bar {n}',
+  'baro.unit.barNgTip': 'bar {all} — 정상 {n} · NG {ng}',
   'baro.unit.roll': '롤 {n}',
   'baro.explorer.label': '받아 둔 자료',
   'baro.unit.layer': '{n}층',

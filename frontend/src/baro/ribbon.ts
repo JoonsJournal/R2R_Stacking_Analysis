@@ -113,3 +113,7 @@ export function ribbonCommands(tree: BaroTree): Command[] {
 export function notMoved(kinds: { term: string; done?: boolean }[]): string[] {
   return [...ROWS.filter((x) => 'old' in x).map((x) => x.term), ...kinds.filter((k) => !k.done).map((k) => k.term)];
 }
+
+/** Whether the kinds not done open their windows (step 15 · S4-65): the development server always; a work build (the gate's —
+ *  VITE_R2R_WORK=1) only with `?unfinished` in the address; a build given out never, whatever the address says. */
+export const unfinishedOf = (env: { dev: boolean; work: boolean }, search: string): boolean => env.dev || (env.work && new URLSearchParams(search).has('unfinished'));

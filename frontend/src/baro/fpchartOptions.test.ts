@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { hasTerm } from '../core/terms';
 import { KINDS } from './kinds';
-import { notMoved } from './ribbon';
+import { notMoved, unfinishedOf } from './ribbon';
 import { FPCHART_ROWS } from './fpchartOptions';
 
 const fc = KINDS.get('fpchart')!, fr = KINDS.get('fprun')!;
@@ -32,5 +32,14 @@ describe('step 15 — what is not moved yet (ARCH_07 6.2 · C-18)', () => {
     expect(list).toContain(KINDS.get('fpchart')!.term);
     expect(list).not.toContain(KINDS.get('fprun')!.term);
     expect(list.length).toBeGreaterThan(10); // (the ribbon's analyses that go to the old frame, too)
+  });
+});
+
+describe('S4-65 — `?unfinished` only in a work build', () => {
+  it('a build given out ignores it · a work build needs it · the development server always', () => {
+    expect(unfinishedOf({ dev: false, work: false }, '?shell=v07&unfinished=1')).toBe(false);
+    expect(unfinishedOf({ dev: false, work: true }, '?shell=v07')).toBe(false);
+    expect(unfinishedOf({ dev: false, work: true }, '?shell=v07&unfinished=1')).toBe(true);
+    expect(unfinishedOf({ dev: true, work: false }, '')).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import { baroSource, FILTERS, SORTS } from '../explorer';
 import type { TargetRef } from '../../core/targets/types';
 import { hasTerm, t } from '../../core/terms';
 import { toLegacy } from '../legacy/bridge';
-import { ribbonCommands, TABS as RIBBON_TABS } from '../ribbon';
+import { ribbonCommands, TABS as RIBBON_TABS, unfinishedOf } from '../ribbon';
 import { search } from '../search';
 import { KINDS } from '../kinds';
 import { readDatasets, realServer } from '../server';
@@ -127,7 +127,9 @@ export function baroApp(): AppDef {
     ],
     // step 15 (ARCH_07 6.2): a build for the work opens the kinds not done yet (the development server · `?unfinished`);
     // a build given out sends them to the old frame, with the same mark as the ribbon's analyses not moved
-    unfinished: () => import.meta.env.DEV || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('unfinished')),
+    // (S4-65: a build given out never — the address cannot open a window being made; a work build (VITE_R2R_WORK=1 — the
+    //  gate's) with `?unfinished` only)
+    unfinished: () => unfinishedOf({ dev: !!import.meta.env.DEV, work: import.meta.env.VITE_R2R_WORK === '1' }, typeof location !== 'undefined' ? location.search : ''),
     oldBadge: 'baro.badge.old',
     commands: [
       ...ribbonCommands(tree),
