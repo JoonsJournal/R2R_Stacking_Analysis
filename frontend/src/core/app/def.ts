@@ -1,7 +1,7 @@
 // What a process registers to have the frame (review S4-4 · C-17 — another process writes only this): its id and
 // storage shape, its window kinds, its tree (for the resolve and the explorer), its roots, and its own commands.
 // Everything else — the window id, storage, the bus, boards, the explorer's handling, the frame's words — is core's.
-import type { Command } from '../commands/types';
+import type { CommandDef } from '../commands/types';
 import type { TreeSource } from '../frame/TreePane';
 import type { Job, Server } from '../results/types';
 import type { Build } from '../sync/types';
@@ -46,7 +46,7 @@ export type AppDef = {
   groupOrder?: Record<string, string[]>;
   /** The process's own commands (ARCH_05 6.4) — in the list after the frame's window commands; `place.ribbon` puts
    *  them on a tab (review S4-5 — no hand-made ribbon groups). */
-  commands?: Command[];
+  commands?: CommandDef[];
   /** The explorer's kinds of filter (one choice each, '' = none) and sort keys (the first = the usual one) — their
    *  meaning is the process's, the panel · chips · memory are the frame's (UI_07 E-27 ~ E-33). Texts are term keys. */
   filters?: { id: string; term: string; options: { id: string; term: string }[] }[];

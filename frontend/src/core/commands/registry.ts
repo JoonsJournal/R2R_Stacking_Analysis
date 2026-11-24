@@ -2,7 +2,7 @@
 // command), the ribbon built from `place.ribbon`, a key event named the one way the list writes keys.
 import type { Button, Tab } from '../frame/parts';
 import { t } from '../terms';
-import type { CmdCtx, Command, Off, RibbonPlace } from './types';
+import type { CmdCtx, Command, CommandDef, Off, RibbonPlace } from './types';
 
 export type Commands = {
   readonly all: readonly Command[];
@@ -10,6 +10,16 @@ export type Commands = {
   /** The command a key name belongs to (`Ctrl+.`). */
   forKey(name: string): Command | undefined;
 };
+
+/** An app's or a kind's commands as the frame runs them: a `needs: 'view'` command without `run` asks the window in use to
+ *  do its own id (S4-60 (ㄴ) — the handler's name is the command's id, written once). Any other without `run`: an error. */
+export function withRuns(list: CommandDef[]): Command[] {
+  return list.map((c) => {
+    if (c.run) return c as Command;
+    if (c.needs !== 'view') throw new Error(`command without run: ${c.id}`);
+    return { ...c, run: (x: CmdCtx) => { x.view?.(c.id); } };
+  });
+}
 
 export function defineCommands(list: Command[]): Commands {
   const byId = new Map<string, Command>();

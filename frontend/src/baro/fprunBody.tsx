@@ -97,10 +97,8 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const handlers = useRef<Record<string, () => boolean | void>>({});
   const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers }); // (step 6 · 8 · 9 · 12-나: the channels)
   // step 9: the window's commands that need the drawing ask the chart (what it said it does — `handle`)
-  useWindowHandlers(win, { 'fprun.full': () => handlers.current['fprun.full']?.() ?? false, 'fprun.valueFit': () => handlers.current['fprun.valueFit']?.() ?? false,
-    'fprun.onlySel': () => handlers.current['fprun.onlySel']?.() ?? false, 'export.xlsx': () => handlers.current['export.xlsx']?.() ?? false,
-    'export.img': () => handlers.current['export.img']?.() ?? false },
-    (id) => !!handlers.current[id]); // (S4-50: "이 bar 들만" — while a span is chosen · 12-나: the xlsx)
+  // (S4-60 (ㄴ): the chart's own names — the commands' ids — as they are when asked; nothing listed again here)
+  useWindowHandlers(win, handlers);
   // step 7 (ARCH_05 6.9 ⑤): the big question — the rolls (not the marks: a bar marked asks nothing again) and the
   // options of the computation; the piece = the points a row draws (twice the plot's width, as rc8). The frame's store asks it; its waiting · failing · staleness are the frame's words (CellSay).
   const box = useRef<HTMLDivElement | null>(null);

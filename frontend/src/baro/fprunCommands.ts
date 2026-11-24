@@ -3,7 +3,7 @@
 // quick menu). These: what needs the drawing (전체 보기 · 값 맞춤 — the window's body does it) and what is done on the
 // bar pressed (Bar 보기에서 열기 — the old frame, by the bridge · 분석에서 빼기 / 다시 넣기 — the group's analysis
 // condition). Off unless a window of the kind is in use (core adds it).
-import type { CmdCtx, Command } from '../core/commands/types';
+import type { CmdCtx, CommandDef } from '../core/commands/types';
 import { kindTab } from '../core/windows/optionCommands';
 import { toLegacy } from './legacy/bridge';
 import { t } from '../core/terms';
@@ -13,18 +13,17 @@ const TAB = kindTab('fprun');
 const pick = (c: CmdCtx) => (c.opt?.('rtPick') as { only?: string[] | null; drop?: string[] } | null) ?? null;
 const dropped = (c: CmdCtx) => !!(c.hit && (pick(c)?.drop ?? []).includes(c.hit.id));
 
-export const FPRUN_COMMANDS: Command[] = [
+// (S4-60 (ㄴ): a command that needs the drawing and has no `run` asks the chart's handler of its own id — the name once)
+export const FPRUN_COMMANDS: CommandDef[] = [
   { id: 'fprun.full', term: 'baro.cmd.fprun.full', one: 'baro.cmd.fprun.fullOne', icon: 'fit', scope: 'window', needs: 'view',
-    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, tools: 60, search: true },
-    run: (c) => { c.view?.('fprun.full'); } },
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, tools: 60, search: true } },
   { id: 'fprun.valueFit', term: 'baro.cmd.fprun.valueFit', one: 'baro.cmd.fprun.valueFitOne', icon: 'fity', scope: 'window', needs: 'view',
-    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, menu: 'other', tools: 70, search: true },
-    run: (c) => { c.view?.('fprun.valueFit'); } },
+    place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, menu: 'other', tools: 70, search: true } },
   { id: 'fprun.options', term: 'baro.cmd.fprun.options', one: 'baro.cmd.fprun.optionsOne', icon: 'sbr', scope: 'window', needs: 'model',
     place: { tools: 80, search: true }, run: (c) => { c.detail?.('option'); } }, // (UI_05 3장 #8 · Q7)
   // S4-50: the analysis on the chosen span's bars only (rc8's [이 bar 들만] of the span) — off until a span is chosen
   { id: 'fprun.onlySel', term: 'baro.cmd.fprun.onlySel', scope: 'window', needs: 'view', place: { menu: 'edit', search: true },
-    when: (c) => (c.can?.('fprun.onlySel') ? null : 'baro.cmd.fprun.noSel'), run: (c) => { c.view?.('fprun.onlySel'); } },
+    when: (c) => (c.can?.('fprun.onlySel') ? null : 'baro.cmd.fprun.noSel') },
   // U-109: the picture as seen (the same command as the ribbon's [그림으로] — two places)
   { id: 'fprun.png', term: 'baro.cmd.fprun.png', one: 'baro.cmd.fprun.pngOne', icon: 'img', scope: 'window', needs: 'view',
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.export' }, menu: 'other', search: true },

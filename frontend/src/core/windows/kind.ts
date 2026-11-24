@@ -1,7 +1,7 @@
 // The window kinds (docs/v070/arch/ARCH_05 6.1): what a kind declares, and the one fixed list an app registers — not
 // loaded on demand, so a build carries every kind and a test can walk them all. Step 2 ① of stage 4 uses the fields
 // the frame reads now; the others are typed places the first model window fills (ARCH_05 6.9 steps).
-import type { Command, RibbonPlace } from '../commands/types';
+import type { CommandDef, RibbonPlace } from '../commands/types';
 import type { ReactNode } from 'react';
 import type { Mods } from '../targets/act';
 import type { Resolved, Takes, TargetRef } from '../targets/types';
@@ -85,7 +85,7 @@ export type WindowKind = {
   ribbon?: RibbonPlace[];
   /** The window's own commands (step 9 — its buttons and its quick menu rows; `scope: 'window'`). Its options are
    *  commands by themselves (core/windows/optionCommands). */
-  commands?: Command[];
+  commands?: CommandDef[];
   /** The operations of this window that the frame's map does not have or does otherwise (ARCH_05 6.1 `map` · 6.6 —
    *  step 12): the keys (as written: `Ctrl` is ⌘ on a Mac) and a term key of what they do. Shown by the window's [?]. */
   map?: { keys: string; does: string }[];

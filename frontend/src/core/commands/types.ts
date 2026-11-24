@@ -46,6 +46,10 @@ export type CmdCtx = {
   detail?(tab: 'target' | 'picked' | 'result' | 'option'): void;
 };
 
+/** A command as an app or a window kind writes it (S4-60 (ㄴ)): one that needs the window's drawing (`needs: 'view'`) may
+ *  leave out `run` — it asks the window's handler of its own id (the name is written once: the command's id). */
+export type CommandDef = Omit<Command, 'run'> & { run?(c: CmdCtx): void };
+
 /** Why a command is off: a term key, or a term with its numbers. */
 export type Off = string | { term: string; slots?: Record<string, string | number> };
 

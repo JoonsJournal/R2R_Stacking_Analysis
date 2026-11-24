@@ -1,7 +1,7 @@
 // The frame's command list (review S4-14 — FrameApp split; ARCH_05 6.4 · S4-5): the open command per kind and the
 // default one (on by the resolve — off with its words), the menu's lines, the board's and the view's commands, and the
 // process's own. Made from what the frame gives (`Deps`) — a list, not drawing. `menuGroups` is pure.
-import { keyLabel, offOf, type CmdCtx, type Command, type Commands, type Off } from '../commands';
+import { keyLabel, offOf, withRuns, type CmdCtx, type Command, type Commands, type Off } from '../commands';
 import type { MenuLine } from '../frame';
 import type { TargetRef } from '../targets';
 import { sameRef } from '../targets/types';
@@ -87,9 +87,9 @@ export function frameCommands(d: Deps): Command[] {
       run: (c) => { if (c.hit) d.pickBelow(c.hit); }, place: { menu: 'pick' } },
     { id: 'pick.clear', term: 'core.cmd.unpick', scope: 'app', when: (c) => (c.members.length ? null : 'core.explorer.nothing'), run: () => d.unpick(), place: { menu: 'pick' } },
     { id: 'copy.name', term: 'core.menu.copy', scope: 'app', run: (c) => { if (c.hit) d.copyName(c.hit); }, place: { menu: 'edit' } },
-    ...(def.commands ?? []),
+    ...withRuns(def.commands ?? []),
     // step 9: each window kind's commands — its options (by themselves) and its own (off unless a window of it is in use)
-    ...def.kinds.list.flatMap((k) => [...optionCommands(k), ...(k.commands ?? []).map((x) => ({ ...x, when: (c: CmdCtx) => ofKind(k.id)(c) ?? x.when?.(c) ?? null }))]),
+    ...def.kinds.list.flatMap((k) => [...optionCommands(k), ...withRuns(k.commands ?? []).map((x) => ({ ...x, when: (c: CmdCtx) => ofKind(k.id)(c) ?? x.when?.(c) ?? null }))]),
     { id: 'detail.props', term: 'core.menu.props', scope: 'app', when: (c) => (c.hit && def.detailKinds && !def.detailKinds.includes(c.hit.kind) ? 'core.off.nextBuild' : null),
       run: (c) => d.lookAt(c.hit), place: { menu: 'other' } },
     ...(['one', 'two', 'four'] as const).map((l): Command => ({ id: `layout.${l}`, term: `core.cmd.layout.${l}`, icon: { one: 'l1', two: 'llr', four: 'l22' }[l], scope: 'app',

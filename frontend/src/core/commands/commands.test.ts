@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { registerTerms } from '../terms';
 import { ref } from '../testkit/process';
-import { defineCommands, keyLabel, keyName, normKey, ribbonOf, type CmdCtx, type Command } from '.';
+import { defineCommands, keyLabel, keyName, normKey, ribbonOf, withRuns, type CmdCtx, type Command } from '.';
 
 registerTerms({ 'test.later': '이 판에는 아직', 'test.needTwo': '{n}개 더' }, 'test');
 const ctx: CmdCtx = { win: null, members: [ref('box', 'A1')] };
@@ -77,5 +77,16 @@ describe('the command list', () => {
     list = defineCommands([cmd('x', { run: () => seen.push('new'), place: { ribbon: { tab: 'home', group: 'g' } } })]);
     tabs[0].groups[0].buttons[0].run?.();
     expect(seen).toEqual(['new']);
+  });
+});
+
+describe('a command that needs the drawing asks by its own id (S4-60 (ㄴ))', () => {
+  it('no `run` + needs view: runs the window\'s handler of its id · its own `run` stays · no `run` otherwise: an error', () => {
+    const asked: string[] = [];
+    const c: CmdCtx = { ...ctx, view: (id) => { asked.push(id); return true; } };
+    const [a, b] = withRuns([{ id: 'w.fit', term: 't.fit', scope: 'window', needs: 'view' }, { id: 'w.png', term: 't.png', scope: 'window', needs: 'view', run: (x) => { x.view?.('export.img'); } }]);
+    a.run(c); b.run(c);
+    expect(asked).toEqual(['w.fit', 'export.img']);
+    expect(() => withRuns([{ id: 'w.x', term: 't.x', scope: 'window' }])).toThrow('command without run: w.x');
   });
 });
