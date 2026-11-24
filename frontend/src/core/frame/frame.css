@@ -179,7 +179,8 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 6px; }
 .core-chip-x { background: none; border: 0; padding: 0; margin-left: 2px; color: var(--text-3); cursor: pointer; display: inline-flex; }
 .core-explorer-foot { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 4px 0 10px; border-top: 1px solid var(--stroke-1); }
-.core-explorer-foot > .t-body { flex: 1; min-width: 0; }
+.core-explorer-foot > .t-body { flex: 0 1 auto; min-width: 0; } /* (what is chosen keeps its width — the place gives way first: S4-61) */
+.core-explorer-foot > .t-label { flex: 1 1 0; min-width: 0; text-align: right; }
 .core-grip { position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; z-index: 6; }
 .core-grip.left { right: auto; left: -3px; }
 .core-grip:hover, .core-grip:focus-visible { background: var(--accent); opacity: .5; outline: none; }
