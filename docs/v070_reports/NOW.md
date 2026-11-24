@@ -1,11 +1,36 @@
-점검 요청: 있음 — **S4-60 (ㄴ) + 첫 본보기의 `hoverText` 걷기 + S4-62** · 코드 `dd495ad`((ㄴ)) · `78b058b`(hoverText) · **받지 않은 코드 둘(아래 S4-58 의 것과 이것)이라 여기서 기다림 — 다음은 14**
+점검 요청: 있음 — **14(문) · 15(켬) · S4-61** — 첫 본보기 FP 연속 차트 · 코드 `f0b9a95`(S4-61) · `1d59e5b`(아래 줄) · `4393cb7`(시나리오) · `521e812`(현장 — 복사) · `5ad4247`(scale 시험) · `1783b06`(15)
+  **먼저 볼 파일 셋**: `frontend/src/core/app/commands.ts`(열기 명령 — done · toOld · unfinished) · `frontend/e2e/v070_fprun_window.spec.ts`(창의 시나리오) · `scripts/field_insecure_check.cjs`(현장의 조건)
+  ① **14 — 문**(`ARCH_07` 6.5):
+     | 문 | 결과 |
+     |---|---|
+     | G-a 옛 틀의 e2e | 전부 **849 지남 · 흔들림 1**(`scale.spec.ts:37` — 두 번째라 결함: 시험의 경합을 고침 `5ad4247` · 그 파일 70 지남) · 세마포어 9721 → 9721 |
+     | G-b 옛 틀의 그림 | T-2 여덟 **0** · 옛 틀 FP 창 세 장면 0 |
+     | G-c 빠르기(묶은 판) | 2판 창 p95 24 ~ 44 ms(다른 창 30 · 44). R-1 ~ R-6(보이는 Chrome · Windows · 모니터 둘)은 이 맥에서 못 함 — 사용자의 일 |
+     | G-d 이름 | `layer.test` C-3 · C-4(옛 이름은 다리 밖에 없음) 지남 |
+     | G-e 시나리오 · 사진 | **새 e2e `v070_fprun_window.spec.ts`**(2판 틀 · e2e 자료 — 롤 둘 → 리본으로 엶 · 도구 줄의 값 종류 · 점 → 틀의 말 · 퀵 메뉴의 끝 '표시 옵션…' · Esc · 문제 0 — 두 시간대 × 셋). 처음 돌릴 때 잡은 것: 창 안의 MemoryRouter 의 콘솔 경고 둘 → 옛 앱과 같은 표시. 사진(어둡게 먼저): `img/S4_14_fprun_d1920_one` · `d1920_four` · `d1366_two` · `l1920_four` |
+     | G-f 현장의 조건 | **안전하지 않은 출처**: `scripts/field_insecure_check.cjs`(Chrome 에서 `r2r.test` 를 이 PC 로 묶음 · 앱을 주는 서버로 — 일곱 지남). **잡은 것**: 평문 http 에서 FP 연속 차트의 값 복사가 늘 '복사하지 못함'(rc8 도 같음 — `navigator.clipboard` 없음) → 복사를 창의 맞춤쇠로(2판 = 틀의 `copyText` · 옛 틀은 rc8 그대로) `521e812` — 2판의 것을 rc8 의 것으로 바꾸면 짐. **Edge: 이 맥에 없음** — 설치는 사용자의 일(Playwright 의 `msedge` 채널은 Edge 가 깔려 있어야 함) |
+     **C-18 — rc8 의 그 단위의 막음**(FP 연속 차트 — `V070_13b` B "알려진 것"): 모두 그리는 부품 `RollFpRun` 안의 것이라 두 틀이 같은 줄을 씀(한 벌).
+     | 막음 | 옛 틀에서 지키는 시험 | 2판 창 |
+     |---|---|---|
+     | RB1 열이 바뀌면 점 · 구간을 버림 · RB2 손으로 만든 값 축의 범위 | `rc6_prerelease` | 같은 코드 — 옵션이 창의 것이 됐을 뿐(RB2 의 열쇠는 그대로) |
+     | RB4 별도 창의 실패 · RB10 재생 줄이 화면 밖 | `rc6_prerelease` | **해당 없음** — 2판에 별도 창 · 애니메이션이 없음(꺼 둠 · 까닭 — U-46) |
+     | B18 · B24 줄인 열의 점 · B23 · B33 홀짝의 점 · B32 두 칸 · B30 구간의 끝 층 | `rc7_scenarios` | 같은 코드 · 2판의 점은 `fprun_channels_check` · 시나리오 e2e |
+     | B29 모든 창이 따라감 | `rc7_scenarios` | 2판은 묶음의 고름(`sel`) — `fprun_channels_check` · `fpchart_check` 걸음 6 |
+     | U-7 구간 안에서만 점 | `rc8_span` · `rc8_anim_span` · `rc7_scenarios` | 같은 코드 · 2판의 구간은 묶음의 고름 — **2판 쪽의 시험은 없음**(빚으로 적음) |
+     | RC8 묶음 D 앞당겨 받기 | `rc8_speed` | 같은 코드(물음은 걸음 7 의 저장소) |
+  ② **15 — 켬**(`ARCH_07` 6.2 를 코드로): 창 종류에 `done`(일곱 걸음을 마침) · `toOld`. 마치지 않은 종류는 **내주는 판에서 옛 틀의 화면으로**(리본의 안 옮긴 분석과 같은 표시 '옛 틀에서 엽니다'), **일하는 판**(개발 서버 · `?unfinished`)에서만 새 틀의 창(표시 '만드는 중'). **FP 연속 차트 = done** · FP 차트(0 ~ 6) = 옛 틀의 Bar 화면으로. **'옮기지 못한 것'의 목록을 등록부에서 만듦**(`notMoved` — 리본의 옛 틀 줄 + 마치지 않은 종류) · 정보 창에 "옛 틀에서 여는 것 31"과 이름들(FP 연속 차트는 없음 · FP 차트는 있음). 시험: core 하나 · baro 하나(각각 빼면 짐) · `fpchart_check` 걸음 15(`?unfinished` 없이 FP 차트 → `/bar/…` · 표시 · FP 연속 차트는 표시 없음). FP 차트를 여는 스크립트 둘은 `?unfinished=1`.
+  ③ **S4-61**: 아래 줄 "롤 1 · bar 42 · NG 3"(Ctrl + A 874 롤: "· NG 2,613") — 넣음 · 아래 줄이 고른 것을 지키고 자리(설비 · 모델)가 먼저 줄어듦. **롤의 줄 "bar 42 · NG 3"은 넣지 않음 — 여쭘**: 넣으니 1920 의 탐색기 폭에서 **롤 이름이 모두 "R…1000"으로 잘림**(사진 `img/S4_61_row_ng_1920.png` · S4-49 의 가운데 자름). 고르실 것: (가) 그대로 넣음(이름이 잘림) · (나) 롤의 줄은 "bar 42", NG 는 줄의 툴팁과 아래 줄 · (다) 롤의 줄 "42 · NG 3"(낱말 bar 를 뺌 — 탐색기 폭을 조금 넓혀야 할 수도).
+  - 그동안 받은 것: REVIEW_S4_29. 남은 것: S4-63(켜 둔 서버가 로드마다 쥐는 것) → 차례 6.
+  - **U-번호와 부딪치는 줄**: 없음(U-46 · U-96 — 현장의 http 에서의 복사 · U-102 — 탐색기의 말은 여쭘).
+
+점검 요청: 받음(REVIEW_S4_29) — **S4-60 (ㄴ) + 첫 본보기의 `hoverText` 걷기 + S4-62** · 코드 `dd495ad`((ㄴ)) · `78b058b`(hoverText) · **받지 않은 코드 둘(아래 S4-58 의 것과 이것)이라 여기서 기다림 — 다음은 14**
   **먼저 볼 파일 셋**: `frontend/src/core/commands/registry.ts`(`withRuns`) · `frontend/src/core/app/handlers.ts`(ref 를 받는 등록) · `scripts/fprun_frame_check.cjs`(S4-48 줄을 "가리키면 틀의 툴팁"으로)
   ① **(ㄴ)** — 어젯밤의 패치를 그대로 깨끗한 맥에서: 단위 447(`withRuns` 시험 — `run` 을 채우지 않으면 짐) · 스크립트 열여덟 모두(어젯밤 진 셋 — `fprun_window` · `fprun_cmds` · `fprun_options` 10 / 10 — 모두 지남 → 어젯밤의 것은 맥의 것) · same 셋 0. 등록을 빈 것으로 바꾸면 `fprun_cmds_check` 가 짐. 걷은 줄: `fprunBody` 의 손잡이를 늘어놓던 넷 → 하나 · `fprunCommands` 의 `run` 셋(`fprun.png` · `fprun.xlsx` 는 리본의 내보내기와 한 손잡이를 나눠 `run` 을 둠).
   ② **`hoverText` 걷기**(옛 틀의 `RollFpRun` — 넷 + 도움 함수): 다시 `title`(옛 틀은 rc8 그대로) · 2판은 S4-60 (ㄱ) 이 틀의 툴팁으로. 시험을 바꿈: `fprun_frame_check` 의 S4-48 줄 — 본문의 `title` 이 있어도 되고, **가리키면 틀의 툴팁 · 남은 `title` 0**(넷을 가리킴 · 본문의 title 10) · `fprun_words_check` 가 `title` 도 읽음(열쇠 밖의 말 0). 옛 틀의 문: **e2e 전부 848 지남 · 흔들림 0 · 4 건너뜀 · 세마포어 9721 → 9721** · T-2 여덟 같음 · 옛 틀의 FP 창 그림 0 · 2판 창 p95 24 ~ 44 ms(다른 창 30 · 44).
   ③ **S4-62 의 답**: 같은 판(`78b058b` 의 빌드)으로 T-2 를 두 번 — 첫째 `point` 2 · `zoomPoint` 16 화소(`_D.png` — 솎아 그린 점 줄의 낱 화소 몇, 모양 · 선이 아님), **둘째 여덟 모두 0**. 걸음 6 의 `pointerFrom` 11 도 이 판에선 0. 판이 같아도 찍을 때마다 오가는 낱 화소(S4-40 의 "같은 판끼리의 잡음 0 ~ 35")로 봄 — 고친 것 때문에 생긴 화소가 아님.
   - **U-번호와 부딪치는 줄**: 없음.
 
-점검 요청: 있음 — **M-9 + S4-58(세마포어를 남기던 곳) + 빚(옛 틀의 e2e 전부)** · 코드 `81bbab3` · 보고 `0ea8c34`(M-9)
+점검 요청: 받음(REVIEW_S4_29) — **M-9 + S4-58(세마포어를 남기던 곳) + 빚(옛 틀의 e2e 전부)** · 코드 `81bbab3` · 보고 `0ea8c34`(M-9)
   **먼저 볼 파일 셋**: `frontend/e2e/global-teardown.ts`(고침) · `frontend/playwright.config.ts`(그것을 부름 · 틀렸던 주석) · `backend/app/jobs/remote.py`(로드가 세마포어를 쥐는 곳 — 고치지 않음)
   ① **M-9**: 위의 줄(세마포어 9,991 · 스왑 0 · DB 둘 healthy).
   ② **S4-58 — 남기던 곳**: **Playwright 1.49.1 은 `gracefulShutdown` 을 읽지 않는다**(코드에 그 낱말이 없음 — `processLauncher` 가 web server 의 프로세스 그룹에 `process.kill(-pid, 'SIGKILL')`). RC6 N2-2 의 "SIGTERM 과 기다림" 은 처음부터 효과가 없었음. 그룹의 SIGKILL 이 백엔드의 `resource_tracker` 까지 죽여, DB 로드(`app/jobs/remote.py` — spawn 의 아이 · 이벤트 · 큐 · 아이의 분석 풀)가 쥔 이름 있는 세마포어를 아무도 지우지 못함.
