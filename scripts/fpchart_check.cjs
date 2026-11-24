@@ -70,6 +70,16 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       new MutationObserver(() => { if (!t0) return; const a = t0; t0 = 0; requestAnimationFrame(() => window.__t.push(performance.now() - a)); }).observe(el, { attributes: true, attributeFilter: ['data-sel'] });
     });
     const plot = await cx.locator('svg').first().boundingBox();
+    { // 5단계 차례 0-가 (review G4 §3): the body never subscribes to the marks — twenty pointer positions, its draws the same
+      // (≈ 2.5 s — longer than the frame's 2 s job poll, which drew every body again until 0-가)
+      const moves = async () => { for (let i = 0; i < 20; i++) { await p.mouse.move(plot.x + plot.width * 0.5, plot.y + plot.height * (0.15 + 0.035 * i)); await p.waitForTimeout(120); } await p.waitForTimeout(300); };
+      await p.waitForTimeout(800);
+      const ra = await body.getAttribute('data-renders');
+      await p.mouse.move(plot.x + plot.width * 0.5, plot.y + plot.height * 0.1); await p.waitForTimeout(800); // (into the chart once)
+      const r0 = await body.getAttribute('data-renders'); await moves();
+      const r1 = await body.getAttribute('data-renders');
+      check(`0-가: twenty pointer positions — the body drawn ${r0} → ${r1} (the same · coming into the chart: ${ra} → ${r0})`, r0 != null && r0 === r1, { ra, r0, r1 });
+    }
     const v0 = await vrev(), sels = new Set();
     for (let i = 0; i < 20; i++) {
       await p.mouse.click(plot.x + plot.width * 0.5, plot.y + plot.height * (0.15 + 0.035 * i)); await p.waitForTimeout(250);

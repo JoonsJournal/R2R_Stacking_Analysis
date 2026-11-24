@@ -69,7 +69,9 @@ export function FrameApp({ def }: { def: AppDef }) {
   // step 7 (ARCH_04 6.1): the frame's one result store — windows say their question, the store asks once and keeps it
   const results = useMemo(() => (def.server ? openResults({ server: def.server, waiter: windowId(def.id), after: (ms, fn) => { setTimeout(fn, ms); },
     onRestart: () => W.setSay({ text: t('core.results.restart') }), onDataChanged: () => W.setSay({ text: t('core.results.dataChanged') }),
-    onJobs: (l) => setJobsPolled(l.filter((j) => j.status === 'running' || j.status === 'queued')) }) : null), [def]); // eslint-disable-line react-hooks/exhaustive-deps
+    // (5단계 차례 0-가: the same list again keeps the same state — a new array every 2 s drew the whole frame and every
+    //  window's body again, with nothing changed)
+    onJobs: (l) => { const now = l.filter((j) => j.status === 'running' || j.status === 'queued'); setJobsPolled((was) => (JSON.stringify(was) === JSON.stringify(now) ? was : now)); } }) : null), [def]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!results) return;
     const tick = setInterval(() => { void results.tick(); }, 1000);
