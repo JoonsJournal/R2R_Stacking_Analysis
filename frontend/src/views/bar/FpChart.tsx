@@ -130,6 +130,36 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
     for (let t = Math.ceil(r0 / step) * step; t <= r1; t += step) out.push(t);
     return out;
   }, [r0, r1]);
+  // 차례 5 걸음 5 (ARCH_05 6.8 · 6.9 ③ — the mark layer): the value layer (tracks · points · the moving average — hundreds of
+  // shapes) is built from the values only; the selected layer and the span are marks over it (drawn apart, cheap) — moving a
+  // mark does not build the values again. data-vrev = how many times they were built (the check reads it).
+  const vrev = useRef(0);
+  const values = useMemo(() => {
+    vrev.current += 1;
+    return (
+        <g clipPath={`url(#${clipId})`} data-testid="fp-values" data-vrev={vrev.current}>{/* (values outside a hand-made value axis stay in the plot — prerelease RB6) */}
+        {tracks.map((t, k) => (['odd', 'even'] as const).map((p) => (!show[p] && !faint[p] ? null : (
+          t.hollow
+            ? <g key={`${k}${p}`}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
+              ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={2.2} fill="none" stroke={p === 'odd' ? ODD : EVEN} opacity={0.8} /> : null))}</g>
+            : t.both && p === 'even' ? null
+            : <g key={`${k}${p}`}>
+              {(t.overlay || t.alt || t.faint || mark === 'line' || mark === 'both') && !(mark === 'hide' && !t.overlay && !t.alt && !t.faint) && !(joinAll && parity === 'all' && p === 'even' && !t.overlay && !t.alt)
+                && <path data-testid={t.overlay ? 'fp-overlay' : `fp-line-${p}`} data-label={t.overlay ? t.label : undefined} data-alt={t.alt ? 1 : undefined}
+                  d={line(t.v, t.both || (joinAll && parity === 'all' && !t.overlay && !t.alt) ? z.map(() => true) : p === 'odd' ? keepOdd : keepEven, t.alt ? xa : xs)} fill="none"
+                  stroke={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} strokeDasharray={t.dash ?? (dashEven && p === 'even' ? '4 3' : undefined)}
+                  strokeWidth={1} opacity={faint[p] ? 0.2 : t.faint || !t.overlay ? (p === 'even' && !t.overlay ? 0.32 : 0.45) : 1}>{t.overlay && <title>{t.label}</title>}</path>}
+              {(mark === 'dot' || mark === 'both') && !t.overlay && !t.alt && !t.faint
+                && <g data-testid={`fp-dots-${p}`} opacity={faint[p] ? 0.2 : 0.55}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
+                  ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={1.5} fill={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} /> : null))}</g>}
+            </g>
+        ))))}
+        {maWin && tracks.filter((t) => !t.faint && !t.hollow && !t.overlay).slice(0, 1).map((t) => (['odd', 'even'] as const).map((p) => (show[p] ? (
+          <path key={`ma${p}`} data-testid="fp-ma" d={line(ma(z, t.v, p === 'odd' ? keepOdd : keepEven, maWin), p === 'odd' ? keepOdd : keepEven)}
+            fill="none" stroke={p === 'odd' ? '#7C2D12' : '#1E3A8A'} strokeWidth={2} opacity={1} />) : null)))}
+        </g>
+    );
+  }, [tracks, z, odd, parity, ghost, mark, joinAll, maWin, dashEven, x0, x1, a0, a1, r0, r1, iw, ih, clipId]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = selected != null ? z[selected] : null;
   const geo = useRef({ shown, tracks, z, xs, ys, iw, ih, info });
   geo.current = { shown, tracks, z, xs, ys, iw, ih, info };
@@ -172,27 +202,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
           </g>
         )))}
         <defs><clipPath id={clipId}><rect x={PAD.l} y={PAD.t} width={iw} height={ih} /></clipPath></defs>
-        <g clipPath={`url(#${clipId})`}>{/* (values outside a hand-made value axis stay in the plot — prerelease RB6) */}
-        {tracks.map((t, k) => (['odd', 'even'] as const).map((p) => (!show[p] && !faint[p] ? null : (
-          t.hollow
-            ? <g key={`${k}${p}`}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
-              ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={2.2} fill="none" stroke={p === 'odd' ? ODD : EVEN} opacity={0.8} /> : null))}</g>
-            : t.both && p === 'even' ? null
-            : <g key={`${k}${p}`}>
-              {(t.overlay || t.alt || t.faint || mark === 'line' || mark === 'both') && !(mark === 'hide' && !t.overlay && !t.alt && !t.faint) && !(joinAll && parity === 'all' && p === 'even' && !t.overlay && !t.alt)
-                && <path data-testid={t.overlay ? 'fp-overlay' : `fp-line-${p}`} data-label={t.overlay ? t.label : undefined} data-alt={t.alt ? 1 : undefined}
-                  d={line(t.v, t.both || (joinAll && parity === 'all' && !t.overlay && !t.alt) ? z.map(() => true) : p === 'odd' ? keepOdd : keepEven, t.alt ? xa : xs)} fill="none"
-                  stroke={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} strokeDasharray={t.dash ?? (dashEven && p === 'even' ? '4 3' : undefined)}
-                  strokeWidth={1} opacity={faint[p] ? 0.2 : t.faint || !t.overlay ? (p === 'even' && !t.overlay ? 0.32 : 0.45) : 1}>{t.overlay && <title>{t.label}</title>}</path>}
-              {(mark === 'dot' || mark === 'both') && !t.overlay && !t.alt && !t.faint
-                && <g data-testid={`fp-dots-${p}`} opacity={faint[p] ? 0.2 : 0.55}>{z.map((layer, i) => (((p === 'odd') === odd[i]) && shown(i) && t.v[i] != null
-                  ? <circle key={i} cx={xs(t.v[i] as number)} cy={ys(layer)} r={1.5} fill={dashEven ? t.color : t.color ?? (p === 'odd' ? ODD : EVEN)} /> : null))}</g>}
-            </g>
-        ))))}
-        {maWin && tracks.filter((t) => !t.faint && !t.hollow && !t.overlay).slice(0, 1).map((t) => (['odd', 'even'] as const).map((p) => (show[p] ? (
-          <path key={`ma${p}`} data-testid="fp-ma" d={line(ma(z, t.v, p === 'odd' ? keepOdd : keepEven, maWin), p === 'odd' ? keepOdd : keepEven)}
-            fill="none" stroke={p === 'odd' ? '#7C2D12' : '#1E3A8A'} strokeWidth={2} opacity={1} />) : null)))}
-        </g>
+        {values}
         {sel != null && sel >= r0 && sel <= r1 && <line data-testid="fp-selected" x1={PAD.l} x2={PAD.l + iw} y1={ys(sel)} y2={ys(sel)} stroke="#1F5FBF" strokeDasharray="3 2" />}
         {span && <rect data-testid="fp-span" x={PAD.l} width={iw} y={ys(Math.max(span[0], span[1]))} height={Math.abs(ys(span[0]) - ys(span[1]))} fill="rgba(31,95,191,.12)" />}
         {drag && drag.mode !== 'pan' && <rect x={PAD.l} width={iw} y={Math.min(ys(drag.a), ys(drag.b))} height={Math.abs(ys(drag.a) - ys(drag.b))}

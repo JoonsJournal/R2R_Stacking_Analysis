@@ -155,7 +155,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   };
   const pick = (layer: number) => { const i = li.indexOf(layer); if (i >= 0) ui.set({ selectedLayer: i }); };
   const selIdx = ui.selectedLayer != null && ui.selectedLayer < li.length ? z.indexOf(li[ui.selectedLayer]) : -1;
-  const odd = (s?.parity ?? []).map((p) => p === 1);
+  const odd = useMemo(() => (s?.parity ?? []).map((p) => p === 1), [s]); // (차례 5 걸음 5: the same arrays while only a mark moves)
   const xscale = ui.fpXScale;
   const spans = ui.fpSpans;
   const ov = ui.fpOverlays;
@@ -238,6 +238,10 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   useEffect(() => () => { const cur = { ...latest().fpSpans }; delete cur[key]; latest().set({ fpSpans: cur }); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const xSpan = useMemo(() => (xscale === 'xy' ? Math.max(sx, sy) || undefined : xscale === 'all' ? Math.max(0, ...Object.values(spans)) || undefined : undefined),
     [xscale, sx, sy, spans]);
+  // 차례 5 걸음 5 (ARCH_05 6.8 — the mark layer): the values the charts draw are the same objects while only a mark (the
+  // selected layer · the span) moves — the charts' value layer is not built again
+  const trackSet = useMemo(() => ({ x: tracks('x'), y: tracks('y') }), [s, cam, value, ov.others, ov.comp, ov.segs, segs, detail, win.cam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const corrected = useMemo(() => cam?.flag.map((f) => f === 1), [cam]);
   const setOv = (k: 'others' | 'comp' | 'segs', v: boolean) => { const n = { ...ov, [k]: v }; if (!hosted) keep('ui.fpOverlays', JSON.stringify(n)); ui.set({ fpOverlays: n }); };
   const place = docked ? (here === 'detach' ? 'detach' : 'dock') : 'float';
   const titleBits = <><b>{win.cam}</b>{cam && <span className="muted small">({cam.pos})</span>}
@@ -279,11 +283,11 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
         <div className="row" style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
           {(['x', 'y'] as const).map((axis, k) => (
             <FpChart key={axis} testid={`fp-chart-${axis}`} title={axis === 'x' ? `X · MD (${win.cam}_DX)` : `Y · CD (${win.cam}_DY)`}
-              z={z} odd={odd} tracks={tracks(axis)} datum={datumOn ? datumOf(k as 0 | 1) : null} limits={limOn ? cam.limits?.[axis] ?? null : null}
+              z={z} odd={odd} tracks={trackSet[axis]} datum={datumOn ? datumOf(k as 0 | 1) : null} limits={limOn ? cam.limits?.[axis] ?? null : null}
               parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={maOn ? ui.ma || FP_MA : null}
               onPick={pick} onRange={onRange} width={cw} height={ch} info={info(axis)} xSpan={xSpan} mark={ui.fpMark} joinAll={ui.fpJoinAll} zero={value === 'rel' || value === 'both'}
               tool={tool} setTool={setTool} fit={fit} autoFit={autoFit} span={span} onSpan={(a, b) => setSpan([a, b])}
-              onOpenSpan={(a, b) => onRange([a, b])} onClear={() => setSpan(null)} corrected={cam.flag.map((f) => f === 1)} />
+              onOpenSpan={(a, b) => onRange([a, b])} onClear={() => setSpan(null)} corrected={corrected} />
           ))}
         </div>
       )}
