@@ -60,7 +60,19 @@ const SCENES = [
       check(`${sc.name}: no empty band over the drawing (${m.map((x) => x.band).join(' · ')} px)`, m.every((x) => x.band != null && x.band <= 24), m.map((x) => x.band));
       const lines = await p.evaluate(() => [...document.querySelectorAll('.baro-fprun-body .fprun-label .muted')].slice(0, 8).map((e) => e.getClientRects().length));
       check(`${sc.name}: each row's value range on one line (S4-24 — ${lines.join(' · ')})`, lines.length > 0 && lines.every((n) => n === 1), lines);
-      check(`${sc.name}: no inner tool row · no browser title in the window (S4-48)`, m.every((x) => x.inner === 0 && x.titles === 0), m.map((x) => ({ inner: x.inner, titles: x.titles })));
+      check(`${sc.name}: no inner tool row in the window`, m.every((x) => x.inner === 0), m.map((x) => ({ inner: x.inner, titles: x.titles })));
+      if (sc.name === 'd1920_one') { // (S4-48 · S4-60 (ㄱ): the body's own titles become the frame's tooltip on the way — none stays a browser title)
+        const els = await p.locator('[data-testid=fprun] [title]').elementHandles();
+        const seen = [];
+        for (const el of els.slice(0, 4)) {
+          const words = await el.getAttribute('title'); if (!(await el.isVisible())) continue;
+          await el.hover(); await p.waitForTimeout(1000);
+          const tip = (await p.locator('.core-tip').textContent().catch(() => '')) ?? '';
+          seen.push({ words: (words ?? '').slice(0, 20), tip: tip.slice(0, 20), left: await el.getAttribute('title') });
+          await p.mouse.move(sc.w / 2, 8); await p.waitForTimeout(300);
+        }
+        check(`${sc.name}: S4-48 · S4-60 — the body's titles (${m[0].titles}) → the frame's tooltip on hover · no browser title left (${seen.length} hovered)`, seen.length >= 2 && seen.every((x) => x.left == null && x.tip.startsWith(x.words.slice(0, 8))), seen);
+      }
       check(`${sc.name}: the frame's tool row has the eight (${m[0]?.tools.length} buttons)`, m.every((x) => ['opt.fprun.value', 'opt.fprun.parity.all', 'opt.fprun.tool.select', 'fprun.full', 'fprun.valueFit', 'fprun.options'].every((c) => x.tools.includes(c))), m[0]?.tools);
       if (sc.name === 'd1366_two') { // (review S4-49: the tree's roll names are told apart at 1366 — cut in the middle)
         const names = await p.locator('[role=treeitem][aria-level="4"] .core-row-label').evaluateAll((e) => e.slice(0, 5).map((x) => [x.textContent, x.dataset.full ?? null]));

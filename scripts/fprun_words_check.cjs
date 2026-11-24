@@ -40,8 +40,8 @@ const BASE = process.argv[2];
             const tx = el.textContent ?? '';
             if (bare(tx) && !(el.children.length && [...el.children].some((c) => (c.textContent ?? '') && !bare(c.textContent)))) out.push(`text: ${tx.trim().slice(0, 60)}`);
           }
-          for (const el of root.querySelectorAll('[data-tip],[aria-label],[data-tip-one],[data-tip-off]')) {
-            for (const a of ['data-tip', 'aria-label', 'data-tip-one', 'data-tip-off']) { const v = el.getAttribute(a); if (v && bare(v)) out.push(`${a}: ${v.slice(0, 60)}`); }
+          for (const el of root.querySelectorAll('[data-tip],[aria-label],[data-tip-one],[data-tip-off],[title]')) { // (S4-60: a body's title becomes the frame's tooltip)
+            for (const a of ['data-tip', 'aria-label', 'data-tip-one', 'data-tip-off', 'title']) { const v = el.getAttribute(a); if (v && bare(v)) out.push(`${a}: ${v.slice(0, 60)}`); }
           }
         }
         return out;

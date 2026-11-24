@@ -91,7 +91,6 @@ export type FrameNote = { id: string; text: string; short?: { name: string; text
 export type FrameBits = { line: string | null; notes: FrameNote[] };
 /** A hover text: the browser's `title` in the old frame, the frame's tooltip in a 2판 window (step 11 · review S4-48 —
  *  the frame draws no browser title, U-81). */
-const hoverText = (hosted: boolean, text: string | undefined) => (text ? (hosted ? { 'data-tip': text } : { title: text }) : {});
 
 export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum, here = 'dock', onlyCam, chrome = 'own', onFrame }: {
   /** 'own' = as it is (the old frame); 'frame' = the inner control rows are hidden and their tools go to onFrame. */
@@ -955,7 +954,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
             </div>
           );
         })()}
-        <div className="fprun-resize" data-testid="fprun-resize" {...hoverText(L.hosted, L.w('baro.fprun.tip.resize', {}, '끌어서 차트 높이'))}
+        <div className="fprun-resize" data-testid="fprun-resize" title={L.w('baro.fprun.tip.resize', {}, '끌어서 차트 높이')}
           onPointerDown={(e) => {
             const y0 = e.clientY, h0 = height;
             const mv = (ev: PointerEvent) => setHeight(Math.max(60, Math.min(400, Math.round(h0 + ev.clientY - y0))), false);
@@ -1135,7 +1134,7 @@ function TrendStrips({ d, rt, W, xs, show, sel, onBar, onOpen, only = null }: { 
 }
 
 function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => number }) {
-  const { hosted, w: gw } = useWinLink(); // (step 11 · S4-48 · step 13)
+  const { w: gw } = useWinLink(); // (step 13 · S4-60: its title goes to the frame's tooltip by itself)
   const { pc } = usePaint();
   const ref = useRef<HTMLCanvasElement>(null);
   const g = useMemo(() => d.layer_of.grade ?? [], [d]);
@@ -1155,7 +1154,7 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     });
   }, [d, W, xs, g, pc]);
   return <canvas ref={ref} className="fprun-band" data-testid="fprun-grade-band" data-n={g.filter((v) => v != null).length}
-    {...hoverText(hosted, gw('baro.fprun.tip.grade', {}, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)'))} />;
+    title={gw('baro.fprun.tip.grade', {}, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)')} />;
 }
 
 function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false }: {
@@ -1532,9 +1531,9 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       data-drawn={fitted?.vis.n ?? 0} data-drawn-kind={drawKind} data-px-layer={pxLayer.toFixed(2)}
       data-camsegs={cams ? d.bars.reduce((k, b) => k + (cams.bars[b.uid]?.segments.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0)
         + (cams.bars[b.uid]?.events.filter((g) => g.cam === s.cam && g.axis === (s.axis === 'x' ? 'dx' : 'dy')).length ?? 0), 0) : ''}>
-      <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} {...hoverText(L.hosted, tip)}
+      <div ref={label} className="fprun-label small" data-testid="fprun-label" data-yz={manual ? 'manual' : '1'} title={tip}
         style={{ position: 'relative', height: H + (summary ? SUM_H : 0) }}><b>{title ?? (s.axis === 'm' ? rowNameW(L.w, s) : `${s.cam} ${s.axis === 'x' ? 'X · MD' : 'Y · CD'}`)}{lane && <span className="lane-tag"> · {lane === 'odd' ? '홀' : '짝'}</span>}</b><span className="muted"> {fmt(lo, on && Math.abs(lo) >= 100 ? 0 : 1)}…{fmt(hi, on && Math.abs(hi) >= 100 ? 0 : 1)} µm</span>
-          {manual && <button type="button" className="fprun-lock btn-icon" data-testid="fprun-lock" {...hoverText(L.hosted, L.w('baro.fprun.tip.lock', { what: L.w('baro.lbl.value_manual', {}, '') }, `${Ltip('value_manual')} — 누르면 이 줄만 자동 값 맞춤으로`))} aria-label="이 줄을 자동 값 맞춤으로" onClick={() => setManual(null)}> 🔒</button>}
+          {manual && <button type="button" className="fprun-lock btn-icon" data-testid="fprun-lock" title={L.w('baro.fprun.tip.lock', { what: L.w('baro.lbl.value_manual', {}, '') }, `${Ltip('value_manual')} — 누르면 이 줄만 자동 값 맞춤으로`)} aria-label="이 줄을 자동 값 맞춤으로" onClick={() => setManual(null)}> 🔒</button>}
         {summary && SUM_NAMES.map((nm, j) => <span key={nm} className="fprun-rowname" data-testid="fprun-rowname" style={{ top: H + j * ROW_H + 3 }}>{L.w(`baro.fprun.sum.${SUM_KEYS[j]}`, {}, nm)}</span>)}</div>
       <canvas ref={ref} style={{ touchAction: 'none' }} /* (the pointer's look: useChartNav on the row) */
         onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); down.current = [e.clientX - r.left, e.clientY - r.top]; }}
