@@ -104,6 +104,38 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const dh = (await p.locator('[data-testid=detail-head]').textContent().catch(() => '')) ?? '', dp = (await p.locator('[data-testid=detail]').textContent().catch(() => '')) ?? '';
       check(`step 8: a double click — the detail pane on the bar ("${dh.slice(0, 24)}" · ${(dp.match(/Bar\s?\d+/) ?? [''])[0]}) — the page stays`, /Bar\s?\d+/.test(dp) && p.url() === url0, { dh, dp: dp.slice(0, 100) });
       await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      // 차례 1 걸음 10 (UI_02 B-20 · B-22 · B-27): ↑ the chosen layer + 1 · Shift + ↑ + 10 (the shown layers — parity) · Home the
+      // whole bar · Shift + F10 the frame's quick menu
+      const chart = body.locator('[data-testid=fp-chart-x]');
+      const sel = async () => Number(await chart.getAttribute('data-sel'));
+      await p.mouse.click(pl.x + pl.width * 0.5, pl.y + pl.height * 0.5); await p.waitForTimeout(400);
+      const k0 = await sel();
+      await p.keyboard.press('ArrowUp'); await p.waitForTimeout(250); const k1 = await sel();
+      await p.keyboard.press('Shift+ArrowUp'); await p.waitForTimeout(250); const k2 = await sel();
+      await p.keyboard.press('ArrowDown'); await p.waitForTimeout(250); const k3 = await sel();
+      check(`step 10: ↑ ↓ the chosen layer (${k0} → ${k1} → Shift ${k2} → ${k3})`, k0 > 0 && k1 > k0 && k1 - k0 <= 2 && k2 - k1 >= 10 && k2 - k1 <= 20 && k3 < k2, { k0, k1, k2, k3 });
+      const ticks2 = () => chart.locator('svg').first().evaluate((e) => [...e.querySelectorAll('text')].map((t) => t.textContent).filter((x) => /^\d+$/.test(x ?? '')).join(','));
+      const h0 = await ticks2();
+      await p.mouse.move(pl.x + pl.width * 0.5, pl.y + pl.height * 0.3); await p.mouse.down();
+      await p.mouse.move(pl.x + pl.width * 0.5, pl.y + pl.height * 0.6, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(300);
+      await body.locator('[data-testid=fp-sel-range]').click(); await p.waitForTimeout(500);
+      const h1 = await ticks2();
+      // (the value axis zoomed too — the zoom key + the wheel over its numbers; 자동 값 맞춤 off from the quick menu first:
+      //  with it on, the range alone fits the values again — Home's own part is the value axis)
+      await p.mouse.click(pl.x + pl.width * 0.5, pl.y + pl.height * 0.5, { button: 'right' }); await p.waitForTimeout(300);
+      await p.locator('[data-testid=quick-menu] [data-cmd="opt.fpchart.autoFit"]').click(); await p.waitForTimeout(400);
+      await p.mouse.move(pl.x + pl.width * 0.5, pl.y + pl.height - 8);
+      for (const k of ['Meta', 'Control']) { await p.keyboard.down(k); await p.mouse.wheel(0, -300); await p.keyboard.up(k); await p.waitForTimeout(200); }
+      const vz1 = await chart.getAttribute('data-vzoom');
+      await p.mouse.move(pl.x + pl.width * 0.5, pl.y + pl.height * 0.5); await p.keyboard.press('Home'); await p.waitForTimeout(500);
+      const h2 = await ticks2(), vz2 = await chart.getAttribute('data-vzoom');
+      check(`step 10: Home — the whole bar again (${h1} → ${h2}) · the value axis too (zoomed ${vz1} → ${vz2})`, h1 !== h0 && h2 === h0 && vz1 === '1' && vz2 === '0', { h0, h1, h2, vz1, vz2 });
+      await p.mouse.click(pl.x + pl.width * 0.5, pl.y + pl.height * 0.5, { button: 'right' }); await p.waitForTimeout(300);
+      await p.locator('[data-testid=quick-menu] [data-cmd="opt.fpchart.autoFit"]').click(); await p.waitForTimeout(400); // (back on)
+      await p.keyboard.press('Shift+F10'); await p.waitForTimeout(400);
+      const mk = (await p.locator('[data-testid=quick-menu] .core-menu-head').textContent().catch(() => '')) ?? '';
+      check(`step 10: Shift + F10 — the frame's quick menu for the bar ("${mk}")`, /Bar ?\d+/.test(mk), mk);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
     }
     // step 5 (ARCH_05 6.8 — the mark layer): a layer picked moves the mark only — the value layer is not built again
     // (data-vrev — how many times it was built); a parity changed builds it again (the counter counts); the time from the

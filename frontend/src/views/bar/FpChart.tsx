@@ -132,6 +132,17 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
     onPoint: (u) => { const i = near(ys(u)); if (i >= 0) onPick(z[i]); },
     onOpen: (u) => { if (host?.look) { host.look(); return; } const i = near(ys(u)); if (i >= 0) onPick(z[i]); }, // ④: the layer selected = its detail (a 2판 window: the detail pane — U-43)
     onContext: host?.menu ? (_u, x, y) => { host.menu!(x, y); return true; } : undefined, // (a 2판 window: the frame's quick menu)
+    // 차례 1 걸음 10 (UI_02 — a 2판 window; the old frame keeps its keys): ↑ ↓ the chosen layer ± 1 · Shift ± 10 (B-20 — none
+    // chosen: the first shown) · Home both axes back (B-22) · the menu key · Shift + F10 the frame's quick menu (B-27)
+    onStep: host ? (dir, shift) => {
+      const shownI = z.map((_, i) => i).filter((i) => shown(i));
+      if (!shownI.length) return;
+      const at = selected != null ? shownI.indexOf(selected) : -1;
+      const j = at < 0 ? (dir > 0 ? 0 : shownI.length - 1) : Math.max(0, Math.min(shownI.length - 1, at + dir * (shift ? 10 : 1)));
+      onPick(z[shownI[j]]);
+    } : undefined,
+    onHomeAll: host ? () => { onRange(null); setVz(null); } : undefined,
+    onMenuKey: host?.menu ? () => { const r = svg.current?.getBoundingClientRect(); if (r) host.menu!(r.left + r.width / 2, r.top + r.height / 2); } : undefined,
     onSpan: onSpan ? (a, b) => onSpan(Math.round(a), Math.round(b)) : undefined,
     onOpenSpan: onOpenSpan ? (a, b) => onOpenSpan(Math.round(a), Math.round(b)) : undefined,
     valueZone: (_t, cx, cy) => pt({ clientX: cx, clientY: cy })[1] > pad.t + ih,

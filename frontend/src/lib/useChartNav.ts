@@ -33,7 +33,7 @@ export interface NavSpec {
   onHomeAll?: () => void; // Home: both axes back — B-22 (Ctrl + A — B-23 — is the frame's: core/app/keys)
   onSpan?: (a: number, b: number) => void; // [구간 선택]
   onOpenSpan?: (a: number, b: number) => void; // [Bar 보기] drag
-  onStep?: (dir: -1 | 1) => void; // ← → (↑ ↓ on a vertical main axis) when the chart has no onNudge
+  onStep?: (dir: -1 | 1, shift?: boolean) => void; // ← → (↑ ↓ on a vertical main axis) when the chart has no onNudge (shift: B-20's ± 10)
   onNudge?: (dir: -1 | 1, big: boolean) => void; // RC6 1: ← → the chosen point a layer; with the zoom key a bar
   hasSelection?: () => boolean; // Esc: a selection is let go first, then the tool goes back to [선택]
   onContext?: (u: number, clientX: number, clientY: number, target: EventTarget | null) => boolean; // RC6 3 a right click (true = handled: no browser menu)
@@ -213,7 +213,7 @@ export function useChartNav(spec: NavSpec): { ref: (el: HTMLElement | null) => v
       if (e.key === back || e.key === fwd) {
         const dir = e.key === fwd ? 1 : -1, big = zoomHeld(e);
         if (c.onNudge) { e.preventDefault(); count(big ? 'key.zoom+arrow' : 'key.arrow'); c.onNudge(dir, big); return; } // (⌘ + ← on a Mac would go back a page)
-        if (c.onStep) { e.preventDefault(); count('key.arrow'); c.onStep(dir); }
+        if (c.onStep) { e.preventDefault(); count('key.arrow'); c.onStep(dir, e.shiftKey); }
       }
     };
     // the pointer's look (RC6 1): the tool, the zoom key (magnifier), Shift (hand), a zoom-out wheel (magnifier −) for 0.3 s
