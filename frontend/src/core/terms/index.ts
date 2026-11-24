@@ -208,6 +208,7 @@ registerTerms({
   'core.cmd.theme': '테마',
   'core.cmd.page': '넘겨 보기',
   'core.cmd.more': '창의 명령',
+  'core.cmd.toolsMore': '도구 더 보기',
   'core.cmd.close': '닫기',
   'core.cmd.detailToggle': '상세 창 접기 · 펴기',
   'core.off.noClose': '이 창은 여기서 닫지 않음',

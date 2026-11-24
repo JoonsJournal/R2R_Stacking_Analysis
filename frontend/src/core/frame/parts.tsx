@@ -224,7 +224,8 @@ function ToolList({ b }: { b: Button }) {
       {open && (
         <div className="core-menu core-toollist-menu" role="menu" aria-label={t(b.term)} data-list={b.id}>
           {b.list!.map((x) => (
-            <div key={x.id} role="menuitemradio" aria-checked={!!x.on} tabIndex={-1} data-cmd={x.id} className="core-menu-line t-body"
+            <div key={x.id} role="menuitemradio" aria-checked={!!x.on} tabIndex={-1} data-cmd={x.id} className={`core-menu-line t-body${x.offText ? ' off' : ''}`}
+              aria-disabled={x.offText ? true : undefined} {...(x.offText ? tip({ name: x.label ?? '', off: x.offText }) : {})}
               onClick={() => { setOpen(false); x.run?.(); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(false); x.run?.(); } }}>
               <span className="core-menu-mark" aria-hidden="true">{x.on ? '✓' : ''}</span><span className="core-grow">{x.label}</span>
             </div>
@@ -274,7 +275,8 @@ export function WindowBox(p: {
       </div>
       {(p.tools.length > 0 || notes.length > 0 || p.stale) && (
       <div className="core-win-tools">
-          {p.tools.slice(0, 10).map((b) => b.list ? <ToolList key={b.id} b={b} /> : (
+          {/* (5단계 차례 1 · UI_04 R-6: more than ten — the rest in one ⋯ list, never dropped) */}
+          {[...p.tools.slice(0, 10), ...(p.tools.length > 10 ? [{ id: 'win.toolsMore', icon: 'more', term: 'core.cmd.toolsMore', label: '⋯', list: p.tools.slice(10).flatMap((b) => b.list ?? [b]).map((x) => ({ ...x, label: x.label ?? t(x.term) })) }] : [])].map((b) => b.list ? <ToolList key={b.id} b={b} /> : (
             <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} {...tip({ name: b.label ?? t(b.term), one: b.one ? t(b.one) : undefined, key: b.key, off: b.offText ?? (b.off ? t(b.off) : undefined) })} aria-label={b.label ?? t(b.term)} aria-pressed={b.on ?? undefined} {...offProps(!!(b.off || b.offText), b.run)} data-cmd={b.id}>
               {b.words ? <span className="t-body">{b.label}</span> : <Icon name={b.icon} size={20} />}
             </button>
