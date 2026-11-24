@@ -21,6 +21,8 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; cursor: pointer; white-space: nowrap; flex: none; }
 .core-tab:hover { background: var(--fill-hover); }
 .core-tab.on { border-bottom-color: var(--accent); }
+/* the window in use's tab (review S4-53 · U-71): at the right end, on a wash — it comes and goes with the window */
+.core-tab-context { background: var(--fill-selected); border-radius: 4px 4px 0 0; margin-left: 8px; }
 .core-ribbon-panel { display: flex; height: 76px; padding: 4px 8px 2px; gap: 4px; overflow-x: auto; overflow-y: hidden; } /* (narrow: scrolls — never a word broken) */
 .core-group { display: flex; flex-direction: column; padding: 0 8px; border-right: 1px solid var(--stroke-1); }
 .core-group-buttons { display: flex; gap: 2px; flex: 1; align-items: flex-start; }

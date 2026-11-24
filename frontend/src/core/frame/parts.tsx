@@ -18,7 +18,9 @@ export type Button = { id: string; icon: string; term: string; big?: boolean; on
 export type Group = { term: string; buttons: Button[] };
 export type Tab = { id: string; term: string; groups: Group[];
   /** The colour name of the analysis unit (UI_08 R-2) · not yet: its words — dimmed, the panel says them (R-3). */
-  unit?: string; soon?: string };
+  unit?: string; soon?: string;
+  /** The tab of the window in use (REQ-리본-3 · review S4-53): it comes and goes — at the right end, marked (U-71). */
+  context?: boolean };
 
 export function TitleLine({ app, right }: { app: string; right?: ReactNode }) {
   return (
@@ -44,7 +46,7 @@ export function Ribbon({ tabs, folded = false, onFold, head }: { tabs: Tab[]; fo
         {head && <span className="t-strong core-merged-app">{head.app}</span>}
         {tabs.map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={x.id === cur} data-tab={x.id}
-            className={`${x.id === cur ? 't-strong core-tab on' : 't-body core-tab'}${x.soon ? ' soon' : ''}`}
+            className={`${x.id === cur ? 't-strong core-tab on' : 't-body core-tab'}${x.soon ? ' soon' : ''}${x.context ? ' core-tab-context' : ''}`}
             {...(x.soon ? tip({ name: t(x.term), off: x.soon }) : {})} onClick={() => { setCur(x.id); if (folded) onFold?.(false); }}
             onDoubleClick={() => onFold?.(!folded)}>
             {x.unit && <span className="core-tab-unit" style={{ background: `var(--${x.unit})` }} aria-hidden="true" />}{t(x.term)}

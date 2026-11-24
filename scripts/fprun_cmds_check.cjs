@@ -31,6 +31,8 @@ const BASE = process.argv[2];
     await w.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
     await w.click({ position: { x: 40, y: 10 } }); await p.waitForTimeout(200); // (the window in use)
     check('a window of the kind in use: its tab comes (REQ-리본-3)', (await tab.count()) === 1, await tab.count());
+    const tabs = await p.locator('.core-ribbon-tabs [data-tab]').evaluateAll((e) => e.map((x) => x.dataset.tab));
+    check(`its tab is at the right end, marked (S4-53 — after ${tabs[tabs.length - 2]})`, tabs[tabs.length - 1] === 'win.fprun' && tabs[tabs.length - 2] === 'tab.help' && (await tab.getAttribute('class')).includes('core-tab-context'), tabs);
     await tab.click(); await p.waitForTimeout(200);
     // an option as a command: NG — pressed as it is; a press sets the window's option and the chart follows
     const ng = p.locator('[data-cmd="opt.fprun.ng"]').first();

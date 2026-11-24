@@ -47,8 +47,9 @@ export function tabsOf(def: AppDef, kind?: string | null) {
   return [
     { id: 'tab.file', term: 'core.tab.file' }, { id: 'tab.home', term: 'core.tab.home' },
     ...(def.tabs ?? []),
-    ...(k ? [{ id: kindTab(k.id), term: k.term, unit: k.unit }] : []),
     { id: 'tab.view', term: 'core.tab.view' }, { id: 'tab.help', term: 'core.tab.help' },
+    // the window in use's tab: at the right end, after 도움말, marked (review S4-53 · U-71 — it comes and goes)
+    ...(k ? [{ id: kindTab(k.id), term: k.term, unit: k.unit, context: true }] : []),
   ].map((x) => (def.groupOrder?.[x.id] ? { ...x, groups: def.groupOrder[x.id] } : x));
 }
 

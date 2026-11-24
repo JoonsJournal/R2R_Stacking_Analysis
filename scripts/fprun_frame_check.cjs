@@ -66,6 +66,14 @@ const SCENES = [
         const top = await body.evaluate((e) => [e.scrollTop, e.scrollHeight, e.clientHeight]);
         check(`${sc.name}: a plain wheel over the chart scrolls the body to the rows below (scrollTop ${top[0]} of ${top[1] - top[2]})`, top[0] > 0, top);
       }
+      // (review S4-22 §5: every window's body reaches its last row — scrolled to the end, the last row is in view)
+      const ends = await p.evaluate(() => [...document.querySelectorAll('.core-win')].filter((w) => w.querySelector('[data-testid=fprun-body]')).map((w) => {
+        const b = w.querySelector('.core-win-body'); b.scrollTop = b.scrollHeight;
+        const box = b.getBoundingClientRect(), rows = [...w.querySelectorAll('[data-testid=fprun-chart]')];
+        const last = rows[rows.length - 1]?.getBoundingClientRect();
+        return { rows: rows.length, lastBottom: last ? Math.round(last.bottom) : null, bodyBottom: Math.round(box.bottom), lastTop: last ? Math.round(last.top) : null, bodyTop: Math.round(box.top) };
+      }));
+      check(`${sc.name}: each body reaches its last row (${ends.map((x) => x.rows).join(' · ')} rows — the last in view)`, ends.length === sc.n && ends.every((x) => x.rows > 0 && x.lastBottom <= x.bodyBottom + 1 && x.lastTop >= x.bodyTop - 1), ends);
       await p.context().close();
     }
     { // (step 12 — min: a window narrower than its smallest width scrolls sideways; the chart is not squeezed)
