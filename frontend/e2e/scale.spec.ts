@@ -65,8 +65,13 @@ test('② at company scale: 155 rows drawn only in view, sort · search · group
   await page.getByLabel('설비 검색').fill('');
   // the virtual list to the end: EQ155 drawn, still few rows in the page; the axis stays on top
   t = Date.now();
-  await page.getByTestId('timeline').evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  await expect(page.locator('[data-testid="tl-row"][data-equip="EQ155"]')).toBeVisible();
+  // (FLAKY 11/23 · 11/24 — the second flake, a race of the test: scrolled at once after the search was emptied, the
+  //  height was still the six rows'. The whole list back first, then to the end until EQ155 is drawn)
+  await expect(page.getByTestId('tl-row').first()).toHaveAttribute('data-equip', 'EQ001');
+  await expect.poll(() => page.getByTestId('tl-row').count()).toBeGreaterThan(6);
+  const eq155 = page.locator('[data-testid="tl-row"][data-equip="EQ155"]');
+  await expect.poll(async () => { await page.getByTestId('timeline').evaluate((el) => { el.scrollTop = el.scrollHeight; }); return eq155.count(); }).toBe(1);
+  await expect(eq155).toBeVisible();
   const scrollMs = Date.now() - t;
   expect(await page.getByTestId('tl-row').count()).toBeLessThanOrEqual(domRows + 1);
   await expect(page.locator('.tl-axis')).toBeInViewport();
