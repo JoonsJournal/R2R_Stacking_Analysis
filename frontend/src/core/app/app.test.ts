@@ -85,6 +85,16 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     expect(run(true)).toEqual(['core.badge.making', undefined]);
     expect([sent, opened]).toEqual([['later'], ['ready', 'later', 'ready']]);
   });
+  it('5단계 차례 1: a kind\'s rows only in the menu of a window of that kind (another kind\'s are not listed off)', () => {
+    const base = testApp(), k0 = base.kinds.list[0];
+    const own = (id: string) => [{ id: `${id}.do`, term: 'core.menu.copy', scope: 'window' as const, needs: 'view' as const, place: { menu: 'other' as const } }];
+    const kinds = defineKinds([{ ...k0, id: 'ka', commands: own('ka') }, { ...k0, id: 'kb', commands: own('kb') }]);
+    const c = defineCommands(frameCommands(deps({ def: { ...base, kinds } })));
+    const other = (kind?: string) => menuGroups(c, { ...c0, kind }, ref('item', 'A1'), () => {})[3].map((l) => l.id);
+    expect(other('ka')).toContain('ka.do');
+    expect(other('ka')).not.toContain('kb.do');
+    expect(other(undefined).filter((x) => /^k[ab]\./.test(x))).toEqual([]);
+  });
   it('G4 S-1: opening from the menu of a row that is one of the set keeps the set · of another row — that row becomes it', () => {
     const picked: string[][] = [];
     const c = defineCommands(frameCommands(deps({ pickAll: (refs) => { picked.push(refs.map((r) => r.id)); } })));

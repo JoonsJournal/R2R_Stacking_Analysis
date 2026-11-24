@@ -68,6 +68,10 @@ export type Command = {
   /** Changes the model only, or needs the window's drawing (a window in another browser window is asked — later). */
   needs?: 'model' | 'view';
   place?: Place;
+  /** The window kind it belongs to (its options · its own commands): a quick menu shows it only for a window of that
+   *  kind — another kind's rows are not listed off (5단계 차례 1 — they grew with each kind and pushed the frame's lines
+   *  off the screen). */
+  of?: string;
   /** In a quick menu only for these kinds of what was pressed (none = all). */
   targets?: string[];
   /** Its name in words when it depends on what was pressed ("선택에 더하기" / "선택에서 빼기"). */

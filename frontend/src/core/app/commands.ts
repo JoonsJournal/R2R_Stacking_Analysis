@@ -93,7 +93,8 @@ export function frameCommands(d: Deps): Command[] {
     { id: 'copy.name', term: 'core.menu.copy', scope: 'app', run: (c) => { if (c.hit) d.copyName(c.hit); }, place: { menu: 'edit' } },
     ...withRuns(def.commands ?? []),
     // step 9: each window kind's commands — its options (by themselves) and its own (off unless a window of it is in use)
-    ...def.kinds.list.flatMap((k) => [...optionCommands(k), ...withRuns(k.commands ?? []).map((x) => ({ ...x, when: (c: CmdCtx) => ofKind(k.id)(c) ?? x.when?.(c) ?? null }))]),
+    ...def.kinds.list.flatMap((k) => [...optionCommands(k), ...withRuns(k.commands ?? []).map((x) => ({ ...x, when: (c: CmdCtx) => ofKind(k.id)(c) ?? x.when?.(c) ?? null }))]
+      .map((x) => ({ ...x, of: k.id }))),
     { id: 'detail.props', term: 'core.menu.props', scope: 'app', when: (c) => (c.hit && def.detailKinds && !def.detailKinds.includes(c.hit.kind) ? 'core.off.nextBuild' : null),
       run: (c) => d.lookAt(c.hit), place: { menu: 'other' } },
     ...(['one', 'two', 'four'] as const).map((l): Command => ({ id: `layout.${l}`, term: `core.cmd.layout.${l}`, icon: { one: 'l1', two: 'llr', four: 'l22' }[l], scope: 'app',
@@ -119,7 +120,7 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef, run: (id: 
     off: offOf(x, at), on: x.on?.(at), run: () => run(x.id, ref) });
   return (['open', 'pick', 'edit', 'other'] as const).map((g) => {
     const out: MenuLine[] = [];
-    for (const x of cmds.all.filter((y) => y.place?.menu === g && (!y.targets || y.targets.includes(ref.kind)))) {
+    for (const x of cmds.all.filter((y) => y.place?.menu === g && (!y.targets || y.targets.includes(ref.kind)) && (!y.of || y.of === c.kind))) {
       // review S4-52: the values of one thing under its name — one line with its values beside it
       if (x.parent) {
         const head = out.find((l) => l.id === x.parent!.id);
