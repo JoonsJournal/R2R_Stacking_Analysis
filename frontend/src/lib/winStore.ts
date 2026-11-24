@@ -23,7 +23,13 @@ export const useWinStore = (): UIStore => useContext(WinStoreContext) ?? useUI;
  *  (`sub` — never this window's own). The old frame: none (its hover stays its own). */
 export type WinPointer = { set: (layer: number | null) => void; sub: (f: (layer: number | null) => void) => () => void };
 /** What a 2판 window gives its parts besides the store: the data set to ask in, the group's pointer. */
-export type WinHost = { dataset?: string | null; pointer?: WinPointer };
+export type WinHost = {
+  dataset?: string | null; pointer?: WinPointer;
+  /** What the chart does for the window's commands that need its drawing (by command id — 차례 1 걸음 9); the old frame:
+   *  none (its own buttons). */
+  handle?: (map: Record<string, () => boolean | void>) => void;
+};
+export const useWinHandle = (): WinHost['handle'] => useContext(WinHostContext)?.handle;
 export const WinHostContext = createContext<WinHost | null>(null);
 export const useWinDataset = (): string | null | undefined => useContext(WinHostContext)?.dataset;
 export const useWinPointer = (): WinPointer | undefined => useContext(WinHostContext)?.pointer;

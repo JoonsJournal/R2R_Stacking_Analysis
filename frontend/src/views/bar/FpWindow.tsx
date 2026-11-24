@@ -24,7 +24,7 @@ import { fitOpts, minMax } from '../../lib/valueFit';
 import { autoRect, backFromDetached, clampRect, closeFp, front, pinFp, type Rect, setFpPlace } from '../../lib/fpWindows';
 import { DOCK_H_MAX, DOCK_H_MIN, type FpWin, useUI } from '../../store';
 import { useWinData } from '../../lib/winData';
-import { useWinDataset, useWinPointer, useWinStore } from '../../lib/winStore';
+import { useWinDataset, useWinHandle, useWinPointer, useWinStore } from '../../lib/winStore';
 import { useWinHosted, useWinOptOr } from '../../lib/winOpt';
 import { FpChart, type FpTrack } from './FpChart';
 
@@ -253,9 +253,16 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   const place = docked ? (here === 'detach' ? 'detach' : 'dock') : 'float';
   const titleBits = <><b>{win.cam}</b>{cam && <span className="muted small">({cam.pos})</span>}
     <span className="small">{win.pin ? `📌 ${win.pin.label}` : detail.label}</span></>;
+  // 차례 1 걸음 9 · 11: in a 2판 window the buttons are the frame's — its tool row (the options and the commands) asks
+  // these; the inner tool row is not drawn (the selection row stays — it says what is chosen)
+  const handle = useWinHandle();
+  useEffect(() => {
+    handle?.({ 'fpchart.full': () => onRange(null), 'fpchart.valueFit': () => { setFit((n) => n + 1); },
+      ...(s && cam ? { 'export.img': () => { exportPng(); }, 'export.xlsx': () => { const a = document.createElement('a'); a.href = api.fpXlsxUrl(uid, ds); a.download = ''; a.click(); } } : {}) });
+  });
   const tools = (
     <div ref={head}>
-      <ChartTools name="fp" compact value={{ cur: kind, set: setKind, note: { actual: <CorrNote n={cam ? cam.flag.filter((f) => f === 1).length : null} /> } }} tool={tool} setTool={setTool}
+      {!hosted && <ChartTools name="fp" compact value={{ cur: kind, set: setKind, note: { actual: <CorrNote n={cam ? cam.flag.filter((f) => f === 1).length : null} /> } }} tool={tool} setTool={setTool}
         onFullRange={() => onRange(null)} onValueFit={() => setFit((n) => n + 1)}
         place={hosted ? undefined : { cur: place, set: (p) => (here === 'detach' ? backFromDetached(p) : setFpPlace(p)) }} png={exportPng} /* (a 2판 window: its place is the frame's) */ xlsx={api.fpXlsxUrl(uid, ds)}
         show={<>
@@ -276,7 +283,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
         <button type="button" className={`btn sm${linked ? ' primary' : ''}`} title="층 범위를 3D 와 함께" data-testid="fp-link" onClick={() => setLinked(!linked)}>🔗</button>
         {!hosted && <button type="button" className={`btn sm${win.pin ? ' primary' : ''}`} title="이 bar 로 고정 (다른 bar 로 넘어가도 남음)" data-testid="fp-pin"
           onClick={() => pinFp(win.cam, win.pin ? null : { uid: detail.uid, label: detail.label })}>📌</button>}{/* (a 2판 window: the frame's binding) */}
-      </ChartTools>
+      </ChartTools>}
       {span && <div className="row small chart-sel" data-testid="fp-sel">선택: {span[0]}~{span[1]}층
         <button type="button" className="btn sm" data-testid="fp-sel-range" onClick={() => { onRange(span); setSpan(null); }}>3D 범위로</button>
         <button type="button" className="btn sm" data-testid="fp-sel-clear" onClick={() => setSpan(null)}>해제</button></div>}

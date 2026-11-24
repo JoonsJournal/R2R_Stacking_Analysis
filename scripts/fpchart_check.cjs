@@ -38,11 +38,14 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
     // buttons · SVG `<title>` on its lines): a button hovered → the frame's tooltip with its words, no `title` left on it;
     // a limit line (1 px — the pointer's event sent to it) → its words in the frame's tooltip, its SVG title emptied
     const titles0 = await body.evaluate((e) => ({ attr: e.querySelectorAll('[title]').length, svg: [...e.querySelectorAll('title')].filter((t) => t.textContent).length }));
-    const tb = await body.locator('[title]').first().elementHandle(), tWords = await tb.getAttribute('title'); // (the element itself — a locator would find the next one)
-    await tb.hover(); await p.waitForTimeout(1100);
-    const tTip = (await p.locator('.core-tip').textContent().catch(() => '')) ?? '';
-    const tLeft = await tb.evaluate((e) => e.getAttribute('title'));
-    check(`S4-60 (ㄱ): a button's title (${titles0.attr} in the body) → the frame's tooltip ("${tTip.slice(0, 24)}…") · none left`, !!tWords && tTip.startsWith(tWords.slice(0, 12)) && tLeft == null, { tWords, tTip, tLeft });
+    if (titles0.attr === 0) check(`S4-60 (ㄱ): no browser title on the body's buttons (0 — the inner tool row is the frame's since 차례 1 걸음 11)`, true);
+    else {
+      const tb = await body.locator('[title]').first().elementHandle(), tWords = await tb.getAttribute('title'); // (the element itself — a locator would find the next one)
+      await tb.hover(); await p.waitForTimeout(1100);
+      const tTip = (await p.locator('.core-tip').textContent().catch(() => '')) ?? '';
+      const tLeft = await tb.evaluate((e) => e.getAttribute('title'));
+      check(`S4-60 (ㄱ): a button's title (${titles0.attr} in the body) → the frame's tooltip ("${tTip.slice(0, 24)}…") · none left`, !!tWords && tTip.startsWith(tWords.slice(0, 12)) && tLeft == null, { tWords, tTip, tLeft });
+    }
     const lim = body.locator('[data-testid=fp-chart-x] [data-testid=fp-limit]').first();
     const lWords = await lim.evaluate((e) => e.querySelector('title')?.textContent ?? '');
     await lim.dispatchEvent('pointerover', { clientX: 700, clientY: 500 }); await p.waitForTimeout(1100);
@@ -58,6 +61,31 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
     await p.locator('[data-list="opt.fpchart.cam"] [data-cmd="opt.fpchart.cam.FP2"]').click(); await p.waitForTimeout(1200);
     const titleX2 = await body.locator('[data-testid=fp-chart-x]').textContent();
     check(`step 4: the camera from the tool row (the window's option) — the chart follows (${(titleX2 ?? '').slice(0, 16)}…)`, (titleX2 ?? '').includes('FP2_DX'), titleX2);
+    { // 5단계 차례 1 걸음 9 · 11: rc8's tool row is the frame's — the inner row not drawn; its buttons that are not options are
+      // the window's commands (전체 범위 · 값 맞춤 in the tool row · 그림 · 표 on the kind's ribbon tab)
+      const inner = await body.locator('[data-testid=fp-tools]').count();
+      const tl = await win.locator('.core-win-tools [data-cmd="fpchart.full"], .core-win-tools [data-cmd="fpchart.valueFit"]').count();
+      check(`step 11: no inner tool row (${inner}) · 전체 범위 · 값 맞춤 in the frame's tool row (${tl})`, inner === 0 && tl === 2, { inner, tl });
+      const ticks = () => body.locator('[data-testid=fp-chart-x] svg').first().evaluate((e) => [...e.querySelectorAll('text')].map((t) => t.textContent).filter((x) => /^\d+$/.test(x ?? '')).join(','));
+      const t0 = await ticks();
+      const g = await body.locator('[data-testid=fp-chart-x] svg').first().boundingBox();
+      await p.mouse.move(g.x + g.width * 0.5, g.y + g.height * 0.3); await p.mouse.down();
+      await p.mouse.move(g.x + g.width * 0.5, g.y + g.height * 0.6, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(300);
+      await body.locator('[data-testid=fp-sel-range]').click(); await p.waitForTimeout(600);
+      const t1 = await ticks();
+      await win.locator('.core-win-tools [data-cmd="fpchart.full"]').click(); await p.waitForTimeout(600);
+      const t2 = await ticks();
+      check(`step 9: a layer range chosen (${t1}) — 전체 범위 from the tool row: the whole bar again (${t2})`, t1 !== t0 && t2 === t0, { t0, t1, t2 });
+      await p.click(`.core-ribbon-tabs [data-tab="win.fpchart"]`).catch(() => {});
+      const files = [];
+      for (const id of ['fpchart.png', 'fpchart.xlsx']) {
+        const btn = p.locator(`.core-ribbon [data-cmd="${id}"]`).first();
+        const dl = p.waitForEvent('download', { timeout: 15000 }).catch(() => null);
+        await btn.click().catch(() => {});
+        const d = await dl; files.push(d ? d.suggestedFilename() : null);
+      }
+      check(`step 9: 그림 · 표 from the kind's ribbon tab — files (${files.join(' · ')})`, files.every(Boolean) && /\.png$/.test(files[0]) && /\.xlsx$/.test(files[1]), files);
+    }
     // step 5 (ARCH_05 6.8 — the mark layer): a layer picked moves the mark only — the value layer is not built again
     // (data-vrev — how many times it was built); a parity changed builds it again (the counter counts); the time from the
     // press to the mark, 20 picks (the gate's 150 ms p95 — measured on a production build)

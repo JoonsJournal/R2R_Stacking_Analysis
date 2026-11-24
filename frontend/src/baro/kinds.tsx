@@ -6,6 +6,7 @@ import { FPRUN_COMMANDS, FPRUN_MAP } from './fprunCommands';
 import { rollsOf } from './fprunRolls';
 import { FPRUN_OPTIONS } from './fprunOptions';
 import { FPCHART_OPTIONS } from './fpchartOptions';
+import { FPCHART_COMMANDS } from './fpchartCommands';
 import { defineKinds } from '../core/windows/kind';
 import { t } from '../core/terms';
 import { toLegacy } from './legacy/bridge';
@@ -46,6 +47,7 @@ export const KINDS = defineKinds([
     //  PageUp · PageDown to the next — UI_02 B-21; the camera is an option of the window)
     takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree' },
     options: FPCHART_OPTIONS,
+    commands: FPCHART_COMMANDS, // (차례 1 걸음 9 — rc8's tool row's buttons that are not options)
     carry: ['value'], // (U-27: opened from the FP 연속 차트 — or another FP 차트 — the value kind looked at goes on)
     // (not done — steps 0 ~ 6: a build given out sends it to the old frame's Bar screen, the bars chosen — ARCH_07 6.2)
     toOld: (c) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },

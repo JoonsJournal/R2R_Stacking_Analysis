@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BarDetail } from '../api';
 import { WinDataContext, type WinData } from '../lib/winData';
 import type { BodyProps } from '../core/windows/kind';
+import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { keyOf } from '../core/targets/types';
@@ -95,7 +96,10 @@ export function FpchartBody({ resolved, opt, setOpt, view, win }: BodyProps) {
       viewR.current.set('sel', { ...was, uid: uidR.current, layer: i == null || !liR.current ? null : liR.current[i] ?? null, from: win, at: Date.now(), n: ++n.current } satisfies Selection);
     } },
   }), [opt, range?.[0], range?.[1], selIdx]);
-  const host = useMemo<WinHost>(() => ({ dataset, pointer }), [dataset, pointer]);
+  // 차례 1 걸음 9: the commands that need the drawing ask the chart (what it says it does — by command id)
+  const handlers = useRef<Record<string, () => boolean | void>>({});
+  useWindowHandlers(win, handlers);
+  const host = useMemo<WinHost>(() => ({ dataset, pointer, handle: (m) => { handlers.current = m; } }), [dataset, pointer]);
   const renders = useRef(0); renders.current += 1; // (the body's draws — a check: the marks never draw it again)
   const cam = (opt.cam as string) ?? 'FP1';
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
