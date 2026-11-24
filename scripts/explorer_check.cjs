@@ -119,6 +119,15 @@ const GRADE = { A: 1, B: 2, C: 3, D: 4, E: 5 };
     const r0 = api.tree.equipments[0].products.slice().sort((x, y) => x.product.localeCompare(y.product, 'ko', { numeric: true }))[0].rolls.slice().sort((x, y) => x.roll.localeCompare(y.roll, 'ko', { numeric: true }))[0];
     await row(a, 4, 0).click(); await a.waitForTimeout(200);
     check('E-78: the foot says what is chosen ("롤 1 · bar N" — N from the server)', (await foot(a)) === `롤 1 · bar ${r0.n_bars}${ngOf(r0)}`, await foot(a));
+    { // (S4-61 · 검토 S4-30 (나): the roll's line stays "bar N"; its NG bars in the count's tooltip — "bar 45 — 정상 42 · NG 3")
+      const cnt = a.locator('[role=treeitem][aria-level="4"] .core-row-count').first();
+      const words = (await cnt.textContent())?.trim();
+      await cnt.hover(); await a.waitForTimeout(900);
+      const tipWords = ((await a.locator('.core-tip').textContent().catch(() => '')) ?? '').trim();
+      const ng = r0.n_all - r0.n_bars;
+      check(`S4-61: the roll's line "${words}" · its tooltip "${tipWords}"`, words === `bar ${r0.n_bars}` && (ng ? tipWords === `bar ${r0.n_all} — 정상 ${r0.n_bars} · NG ${ng}` : tipWords === ''), { words, tipWords, ng });
+      await a.mouse.move(5, 5); await a.waitForTimeout(300);
+    }
     // S4-12: the window head names what it draws — the same words as the foot's right ("EQ · model"), not the data set
     await a.click('.core-rbtn[data-cmd^="open."]'); await a.waitForTimeout(300);
     const head = await a.locator('.core-win-target').first().textContent();

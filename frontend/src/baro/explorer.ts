@@ -93,6 +93,8 @@ export function baroSource(o: { tree: BaroTree; root: string; rootName: string; 
         // while filtering, equipment and models count the rolls that pass (1판 explorerModel — "롤 nR")
         count: i.count != null ? t(i.unit === 'layer' ? 'baro.unit.layer' : i.unit === 'roll' ? 'baro.unit.roll' : 'baro.unit.bar',
           { n: filtering && (ref.kind === 'eq' || ref.kind === 'product') ? rollsKept(ref) : i.count }) : undefined,
+        // (S4-61 · 검토 S4-30 (나): the roll's line stays "bar 42" — its name first; the NG bars in the count's tooltip)
+        ...(i.ng ? { countTip: t('baro.unit.barNgTip', { all: (i.count ?? 0) + i.ng, n: i.count ?? 0, ng: i.ng }) } : {}),
         // E-6: rolls and bars always show a grade mark — "–" when there is none
         mark: i.mark ? { text: i.mark, color: RANK[i.mark] } : ref.kind === 'roll' || ref.kind === 'bar' ? { text: '–' } : null,
       };

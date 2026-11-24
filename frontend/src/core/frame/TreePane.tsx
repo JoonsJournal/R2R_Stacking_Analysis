@@ -16,6 +16,8 @@ const BUSY_ROWS = 4;
 /** What the source says of a row: its name (and the whole name for the tooltip), the count as words, a mark (a letter
  *  and a colour name — UI_07 ② 다 · 라), whether it can be chosen, and its icon. */
 export type RowInfo = { label: string; full?: string; count?: string; mark?: { text: string; color?: string } | null; pick: boolean; icon?: string; dim?: boolean;
+  /** The count's own words when the short count leaves something out (S4-61 — the app's words, shown as the count's tooltip). */
+  countTip?: string;
   /** A row that is not chosen but goes somewhere (another root — UI_07 Q8). */
   go?: () => void;
   /** A colour name for the icon (an analysis unit — UI_07 E-3); none = the text's. */
@@ -242,7 +244,7 @@ export function TreePane(p: TreePaneProps) {
               {i.icon && <span className="core-row-icon" style={i.iconColor ? { color: `var(--${i.iconColor})` } : undefined}><Icon name={i.icon} size={16} /></span>}
               <MidText className={`${picked || cur ? 't-value' : 't-body'} core-row-label`} text={i.label} /> {/* (S4-49: cut in the middle — names that differ at the end stay apart) */}
               {i.mark && <span className="t-mark core-row-mark" style={i.mark.color ? { color: `var(--${i.mark.color})` } : undefined}>{i.mark.text}</span>}
-              {i.count && <span className="t-tick core-row-count">{i.count}</span>}
+              {i.count && <span className="t-tick core-row-count" {...(i.countTip ? tip({ name: i.countTip }) : {})}>{i.count}</span>}
             </div>
           );
         })}
