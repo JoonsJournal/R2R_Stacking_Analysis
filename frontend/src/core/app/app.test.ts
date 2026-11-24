@@ -85,6 +85,16 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     expect(run(true)).toEqual(['core.badge.making', undefined]);
     expect([sent, opened]).toEqual([['later'], ['ready', 'later', 'ready']]);
   });
+  it('G4 S-1: opening from the menu of a row that is one of the set keeps the set · of another row — that row becomes it', () => {
+    const picked: string[][] = [];
+    const c = defineCommands(frameCommands(deps({ pickAll: (refs) => { picked.push(refs.map((r) => r.id)); } })));
+    const set = [ref('box', 'A1'), ref('box', 'A2'), ref('box', 'A3')];
+    const open = c.all.find((x) => x.id.startsWith('open.') && x.id !== 'open.default')!;
+    open.run({ ...c0, members: set, hit: ref('box', 'A2') });
+    expect(picked).toEqual([]);
+    open.run({ ...c0, members: set, hit: ref('box', 'B9') });
+    expect(picked).toEqual([['B9']]);
+  });
   it('a kind kept off (U-46) stays off on the ribbon and in the menu with its reason', () => {
     const c = defineCommands(frameCommands(deps()));
     const off = c.all.find((x) => x.id === 'open.scatter')!;

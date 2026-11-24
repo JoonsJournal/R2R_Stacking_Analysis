@@ -57,10 +57,12 @@ export function tabsOf(def: AppDef, kind?: string | null) {
 export function frameCommands(d: Deps): Command[] {
   const { def } = d;
   const first = def.kinds.list.find((k) => !k.off) ?? def.kinds.list[0];
-  const subject = (c: CmdCtx) => (c.hit ? [c.hit] : c.members);
+  // (S-1 · UI_07 E-60: a pressed row that is one of the set — the menu is the set's; another row — that row alone)
+  const inSet = (c: CmdCtx) => !!c.hit && c.members.some((m) => sameRef(m, c.hit!));
+  const subject = (c: CmdCtx) => (c.hit && !inSet(c) ? [c.hit] : c.members);
   /** Open a kind on what was pressed (a menu row — the set becomes it, said when 2+ were replaced), else on the set. */
   const openOn = (kind: string, c: CmdCtx) => {
-    if (c.hit && !(c.members.length === 1 && sameRef(c.members[0], c.hit))) d.pickAll([c.hit]);
+    if (c.hit && !inSet(c)) d.pickAll([c.hit]); // (G4 S-1: a member pressed — the set stays; before, it became that one)
     d.open(kind, c.win);
   };
   return [
