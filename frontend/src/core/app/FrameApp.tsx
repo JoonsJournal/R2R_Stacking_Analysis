@@ -9,6 +9,7 @@ import { openResults, ResultsContext, type Job } from '../results';
 import { closeTop, Dialog, Icon, JobList, QuickMenu, Ribbon, SearchBox, StartPanel, StatusLine, TipHost, type FindGroup } from '../frame';
 import { useJobs } from './jobs';
 import { runHandler } from './handlers';
+import { toolsOneOf } from '../windows/optionCommands';
 import { MapTable } from '../frame/MapTable';
 import { FRAME_MAP } from '../windows/map';
 import { optionsOf, setOption } from '../windows/options';
@@ -108,7 +109,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
     if (!k) return [];
     const c = ctxOf(id);
-    return toolsOf(cmds.all.filter((x) => x.id.startsWith(`opt.${k.id}.`) || (k.commands ?? []).some((y) => y.id === x.id)), c, (x) => { if (W.focused !== id) W.sync.focus(id); x.run(c); });
+    return toolsOf(cmds.all.filter((x) => x.id.startsWith(`opt.${k.id}.`) || (k.commands ?? []).some((y) => y.id === x.id)), c, (x) => { if (W.focused !== id) W.sync.focus(id); x.run(c); }, toolsOneOf(k));
   };
   // Esc, one step at a time (ARCH_05 6.7): ① what is on top (menu · panel) ③ ④ the span, the current one ⑦ the detail
   // pane when the focus is in it and nothing else is let go (D-8). The chosen set is never emptied by Esc (#29).

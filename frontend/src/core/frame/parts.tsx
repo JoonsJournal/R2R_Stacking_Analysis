@@ -1,7 +1,8 @@
 // The frame's parts (docs/v070/ui/UI_04 — 3-4): title line · ribbon · explorer · work board · window box · detail pane ·
 // status line. Text only through roles (t-*) and terms; colours only through names (var(--…)).
 import { offProps, tip } from './tipProps';
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useOnTop } from './onTop';
 import { t } from '../terms';
 import { Icon } from './Icon';
 
@@ -14,7 +15,9 @@ export type Button = { id: string; icon: string; term: string; big?: boolean; on
   /** The shortcut shown in the tooltip (e.g. 'Home'); the term key of the one-line meaning. */
   key?: string; one?: string;
   /** Words given by the window (already in the reader's language) — a word button instead of an icon, or the tooltip. */
-  label?: string; words?: boolean };
+  label?: string; words?: boolean;
+  /** One button for a thing with values (review S4-51): its label is the value in use; ▾ opens these. */
+  list?: Button[] };
 export type Group = { term: string; buttons: Button[] };
 export type Tab = { id: string; term: string; groups: Group[];
   /** The colour name of the analysis unit (UI_08 R-2) · not yet: its words — dimmed, the panel says them (R-3). */
@@ -197,6 +200,38 @@ function SideNotes({ stale, notes, onRecalc, onTight }: { stale?: boolean; notes
   );
 }
 
+/** A tool row button for a thing with values (review S4-51 — UI_05 3장 #1): the value in use + ▾; the list under it
+ *  marks the one in use; a choice closes it (Esc · a press elsewhere close it too — the frame's one place). */
+function ToolList({ b }: { b: Button }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useOnTop(open, () => setOpen(false));
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [open]);
+  const off = b.offText;
+  return (
+    <span ref={box} className="core-toollist">
+      <button type="button" className="core-tbtn words" aria-haspopup="menu" aria-expanded={open} {...tip({ name: `${t(b.term)}: ${b.label ?? ''}`, off })} {...offProps(!!off, () => setOpen(!open))} data-cmd={b.id}>
+        <span className="t-body">{b.label}</span><span className="core-toollist-caret" aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="core-menu core-toollist-menu" role="menu" aria-label={t(b.term)} data-list={b.id}>
+          {b.list!.map((x) => (
+            <div key={x.id} role="menuitemradio" aria-checked={!!x.on} tabIndex={-1} data-cmd={x.id} className="core-menu-line t-body"
+              onClick={() => { setOpen(false); x.run?.(); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(false); x.run?.(); } }}>
+              <span className="core-menu-mark" aria-hidden="true">{x.on ? '✓' : ''}</span><span className="core-grow">{x.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </span>
+  );
+}
+
 export function WindowBox(p: {
   icon: string; name: string; active: boolean; summary: string; count: number; sync?: string; line?: string;
   tools: Button[]; state: WinState; changing?: boolean; stale?: boolean; left?: string; notes?: Note[]; onRecalc?: () => void;
@@ -234,7 +269,7 @@ export function WindowBox(p: {
       </div>
       {(p.tools.length > 0 || notes.length > 0 || p.stale) && (
       <div className="core-win-tools">
-          {p.tools.slice(0, 10).map((b) => (
+          {p.tools.slice(0, 10).map((b) => b.list ? <ToolList key={b.id} b={b} /> : (
             <button key={b.id} type="button" className={`core-tbtn${b.on ? ' on' : ''}${b.words ? ' words' : ''}`} {...tip({ name: b.label ?? t(b.term), one: b.one ? t(b.one) : undefined, key: b.key, off: b.offText ?? (b.off ? t(b.off) : undefined) })} aria-label={b.label ?? t(b.term)} aria-pressed={b.on ?? undefined} {...offProps(!!(b.off || b.offText), b.run)} data-cmd={b.id}>
               {b.words ? <span className="t-body">{b.label}</span> : <Icon name={b.icon} size={20} />}
             </button>

@@ -25,6 +25,9 @@ function placeOf(kind: WindowKind, o: OptionDef, tools?: number): Place {
   };
 }
 
+/** The options shown as one button on the tool row with their values under it (S4-51 — `toolsOne`): their ids. */
+export const toolsOneOf = (kind: WindowKind): Set<string> => new Set((kind.options ?? []).filter((o) => o.toolsOne && o.place?.tools != null).map((o) => `opt.${kind.id}.${o.key}`));
+
 export function optionCommands(kind: WindowKind): Command[] {
   const out: Command[] = [];
   for (const o of kind.options ?? []) {
@@ -32,17 +35,11 @@ export function optionCommands(kind: WindowKind): Command[] {
     if (o.type === 'pick') {
       const vals = o.values ?? [];
       vals.forEach((v, i) => {
-        out.push({ id: `opt.${kind.id}.${o.key}.${v.id}`, term: v.term, scope: 'window', icon: v.icon, place: placeOf(kind, o, at != null && !o.toolsOne ? at + i / 100 : undefined), needs: 'model',
+        out.push({ id: `opt.${kind.id}.${o.key}.${v.id}`, term: v.term, scope: 'window', icon: o.toolsOne ? undefined : v.icon, place: placeOf(kind, o, at != null ? (o.toolsOne ? at : at + i / 100) : undefined), needs: 'model',
           parent: { id: `opt.${kind.id}.${o.key}`, term: o.term }, // (S4-52: under its option's name in a menu)
           ...(v.short ? { label: () => t(v.short!) } : {}),
           when: ofKind(kind.id), on: (c) => c.opt?.(o.key) === v.id, run: (c) => c.setOpt?.(o.key, v.id) });
       });
-      if (at != null && o.toolsOne && vals.length) {
-        const cur = (c: CmdCtx) => vals.find((v) => v.id === c.opt?.(o.key)) ?? vals[0];
-        out.push({ id: `opt.${kind.id}.${o.key}`, term: o.term, scope: 'window', place: { tools: at }, needs: 'model',
-          label: (c) => t(cur(c).term), when: ofKind(kind.id),
-          run: (c) => { const i = vals.indexOf(cur(c)); c.setOpt?.(o.key, vals[(i + 1) % vals.length].id); } });
-      }
     } else if (o.type === 'flag') {
       out.push({ id: `opt.${kind.id}.${o.key}`, term: o.term, scope: 'window', place: placeOf(kind, o, at), needs: 'model',
         when: ofKind(kind.id), on: (c) => !!c.opt?.(o.key), run: (c) => c.setOpt?.(o.key, !c.opt?.(o.key)) });

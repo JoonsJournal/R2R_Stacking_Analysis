@@ -41,6 +41,7 @@ describe('a kind\'s options as commands (step 9)', () => {
 
 describe('the window\'s tool row from the commands (step 11)', async () => {
   const { toolsOf } = await import('../commands/registry');
+  const { toolsOneOf } = await import('./optionCommands');
   registerTerms({ 'test.oc.v': '값', 'test.oc.v1': '하나', 'test.oc.v2': '둘', 'test.oc.p': '고름', 'test.oc.pa': '모두', 'test.oc.pas': '모' }, 'test');
   const K2 = defineKinds([{ id: 'tl', term: 'test.oc.k', icon: 'l22', takes: { unit: 'box', way: 'tiles', fit: 'down' }, Body: Units, min: { w: 100, h: 100 },
     options: [
@@ -50,16 +51,16 @@ describe('the window\'s tool row from the commands (step 11)', async () => {
   const opt: Record<string, unknown> = { v: 'x', p: 'a' };
   const c = (kind = 'tl'): CmdCtx => ({ win: 'w', members: [], kind, opt: (k) => opt[k], setOpt: (k, v) => { opt[k] = v; } });
   const later = { id: 'k.later', term: 'test.oc.n', scope: 'window' as const, later: 'test.oc.n', place: { tools: 30 }, run: () => {} };
-  it('in their order · a toolsOne pick is one word button showing the value and going to the next · the short word', () => {
-    const row = toolsOf([...optionCommands(K2), later], c(), (x) => x.run(c()));
+  it('in their order · a toolsOne pick is one button — the value in use, its values under it (S4-51) · the short word', () => {
+    const row = toolsOf([...optionCommands(K2), later], c(), (x) => x.run(c()), toolsOneOf(K2));
     expect(row.map((b) => b.id)).toEqual(['opt.tl.v', 'opt.tl.p.a', 'k.later']);
-    expect([row[0].label, row[0].words, row[1].label, row[1].on]).toEqual(['하나', true, '모', true]);
-    row[0].run!(); expect(opt.v).toBe('y');
+    expect([row[0].label, row[0].list?.map((x) => `${x.label}${x.on ? '*' : ''}`), row[1].label, row[1].on]).toEqual(['하나', ['하나*', '둘'], '모', true]);
+    row[0].list![1].run!(); expect(opt.v).toBe('y');
   });
   it('off with its reason — pressing it does nothing', () => {
-    const row = toolsOf([...optionCommands(K2), later], c('other'), (x) => x.run(c()));
+    const row = toolsOf([...optionCommands(K2), later], c('other'), (x) => x.run(c()), toolsOneOf(K2));
     expect(row[0].offText).toBeTruthy();
-    const v = opt.v; row[0].run!(); expect(opt.v).toBe(v);
+    const v = opt.v; row[0].list![0].run!(); expect(opt.v).toBe(v);
   });
 });
 

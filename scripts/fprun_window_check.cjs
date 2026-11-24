@@ -94,7 +94,7 @@ const [BASE, SHOTS] = process.argv.slice(2);
     const w = (i) => p.locator('[data-testid=fprun-body]').nth(i);
     const wf = (i) => p.locator('.core-win', { has: p.locator('[data-testid=fprun-body]') }).nth(i); // (step 11: the window's frame — its tool row · notes)
     const on = async (i, id) => (await wf(i).locator(`.core-win-tools [data-cmd="opt.fprun.${id}"]`).first().getAttribute('aria-pressed')) === 'true';
-    const valueOf = (i) => wf(i).locator('.core-win-tools [data-cmd="opt.fprun.value"]').first().textContent();
+    const valueOf = (i) => wf(i).locator('.core-win-tools [data-cmd="opt.fprun.value"] .t-body').first().textContent(); // (S4-51: the value in use + ▾)
     // (both windows the same now: a group option changes both questions alike — asked once for the two)
     const np0 = asked.length;
     await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity.even"]').first().click(); await p.waitForTimeout(1500);
@@ -102,7 +102,10 @@ const [BASE, SHOTS] = process.argv.slice(2);
     check(`step 7: both windows' new question (짝수층 — the group's) asked once for the two: +${np1 - np0}`, np1 - np0 === 1, { np0, np1 });
     await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.parity.all"]').first().click(); await p.waitForTimeout(1500);
     const sameQ = asked.length;
-    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.value"]').first().click(); // (step 11: one button — 보정값 → Datum 상대값) await p.waitForTimeout(1500);
+    await wf(0).locator('.core-win-tools [data-cmd="opt.fprun.value"]').first().click(); await p.waitForTimeout(200); // (S4-51: ▾ opens the values)
+    const listed = await wf(0).locator('[data-list="opt.fprun.value"] [role=menuitemradio]').evaluateAll((e) => e.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
+    check(`S4-51: 값 종류 ▾ lists its values, the one in use marked (${listed.join(' · ')})`, listed.length === 3 && listed.some((x) => x.endsWith('보정값*')), listed);
+    await wf(0).locator('[data-list="opt.fprun.value"] [data-cmd="opt.fprun.value.rel"]').click(); await p.waitForTimeout(1500);
     check(`step 7: one question asked once — the second window (the same rolls · options · width): +${n1 - n0} request · another value kind in window 1: +${asked.length - sameQ}`,
       n1 - n0 <= 1 && asked.length - sameQ === 1, { n0, n1, sameQ, after: asked.length, asked: asked.map((u) => u.replace(/^.*fp-run/, '').replace(/product.*?&value/, 'value')) });
     const v = [await valueOf(0), await valueOf(1)];

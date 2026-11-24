@@ -84,11 +84,22 @@ export function ribbonOf(cmds: Commands, tabs: { id: string; term: string; unit?
 
 /** A window's tool row (step 11 — ARCH_05 6.5 · UI_05 3장): the commands placed on it, in their order, with that window
  *  as the context. A button without an icon is a word button (its label). Off ones are drawn off with their reason. */
-export function toolsOf(list: Command[], c: CmdCtx, run: (x: Command) => void): Button[] {
-  return list.filter((x) => x.place?.tools != null).sort((a, b) => a.place!.tools! - b.place!.tools!).map((x) => {
+export function toolsOf(list: Command[], c: CmdCtx, run: (x: Command) => void, one: Set<string> = new Set()): Button[] {
+  const out: Button[] = [];
+  for (const x of list.filter((y) => y.place?.tools != null).sort((a, b) => a.place!.tools! - b.place!.tools!)) {
     const off = offOf(x, c);
-    const label = x.label?.(c);
-    return { id: x.id, icon: x.icon ?? 'tool', term: x.term, one: x.one, on: x.on?.(c), offText: off, label, words: !x.icon,
+    const b: Button = { id: x.id, icon: x.icon ?? 'tool', term: x.term, one: x.one, on: x.on?.(c), offText: off, label: x.label?.(c) ?? (x.icon ? undefined : t(x.term)), words: !x.icon,
       key: x.place?.key ? keyLabel(x.place.key) : undefined, run: () => { if (!offOf(x, c)) run(x); } };
-  });
+    // review S4-51: a thing shown as one button — the value in use + ▾, its values in a list under it
+    if (x.parent && one.has(x.parent.id)) {
+      let head = out.find((y) => y.id === x.parent!.id);
+      if (!head) { head = { id: x.parent.id, icon: 'tool', term: x.parent.term, words: true, list: [], offText: off }; out.push(head); }
+      head.list!.push(b);
+      if (b.on) head.label = b.label;
+      continue;
+    }
+    out.push(b);
+  }
+  for (const h of out) if (h.list && !h.label) h.label = h.list[0]?.label;
+  return out;
 }
