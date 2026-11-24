@@ -10,7 +10,7 @@ import { resolve, type Resolved, type TargetRef } from '../targets';
 import { t } from '../terms';
 import { closeWindow, SHOWN } from '../ws/board';
 import { view } from '../ws/view';
-import { optionsOf, setOption, setView, viewKey, viewOf } from '../windows/options';
+import { forOf, optionsOf, setOption, setView, viewKey, viewOf } from '../windows/options';
 import type { Boards } from './boards';
 import type { AppDef } from './def';
 import type { Selection } from './selection';
@@ -61,8 +61,9 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
               tools={r && !empty ? toolsOf?.(id) ?? [] : []} state={state}>
               {r && <kind.Body resolved={r} opt={optionsOf(W.w, kind, id)} setOpt={(key, v) => W.act(setOption(view(W.ws.model), kind, id, key, v))} win={id}
                 view={{
-                  get: (key) => { const k = viewKey(W.w, id, key); const l = k ? W.live.get(k) : undefined; return l !== undefined ? l : viewOf(W.w, id, key); },
-                  set: (key, v) => W.act(setView(view(W.ws.model), id, key, v)),
+                  // step 12 (`keep`): a kept value carries what it was for — another target does not use it
+                  get: (key) => { const k = viewKey(W.w, id, key); const l = k ? W.live.get(k) : undefined; return l !== undefined ? l : forOf(kind, r, viewOf(W.w, id, key)); },
+                  set: (key, v) => W.act(setView(view(W.ws.model), id, key, kind.keep ? { v, for: kind.keep(r) } : v)),
                   live: (key, v, t) => { const k = viewKey(W.w, id, key); if (k) W.live.put(k, v, t); },
                   sub: (key, fn) => { const k = viewKey(W.w, id, key); return k ? W.live.sub(k, fn) : () => {}; },
                 }}

@@ -77,7 +77,10 @@ export type WindowKind = {
   /** The operations of this window that the frame's map does not have or does otherwise (ARCH_05 6.1 `map` · 6.6 —
    *  step 12): the keys (as written: `Ctrl` is ⌘ on a Mac) and a term key of what they do. Shown by the window's [?]. */
   map?: { keys: string; does: string }[];
-  /** Later steps (ARCH_05 6.1): Marks · detail · exports · keep. */
+  /** What the window's view values (the group's zoom …) are tied to (ARCH_05 6.1 `keep` · ARCH_01 6.1 `for` · UI_05 Q5 —
+   *  step 12): a value kept for another fingerprint is not used (the window looks at the whole again). None: not tied. */
+  keep?: (r: Resolved) => string;
+  /** Later steps (ARCH_05 6.1): Marks · detail · exports. */
 };
 
 export type Kinds = { list: WindowKind[]; get(id: string): WindowKind | undefined };

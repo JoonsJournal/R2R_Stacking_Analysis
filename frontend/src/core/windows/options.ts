@@ -5,6 +5,7 @@
 // they are kept.
 import { K, type Change } from '../ws/model';
 import type { Workspace } from '../ws/view';
+import type { Resolved } from '../targets';
 import type { WindowKind } from './kind';
 
 /** An option's first value: the app's settings' when it reads one (and it is there), else its `initial`. */
@@ -45,6 +46,14 @@ export function viewOf(w: Workspace, win: string, key: string): unknown {
 export function viewKey(w: Workspace, win: string, key: string): string | null {
   const x = w.windows[win];
   return x ? K.groupView(x.group, key) : null;
+}
+/** A kept view value as the window may use it (`keep` — step 12): the value if it was for this target (or the kind ties
+ *  nothing), else nothing. */
+export function forOf(kind: WindowKind, r: Resolved, kept: unknown): unknown {
+  if (!kind.keep) return kept;
+  if (!kept || typeof kept !== 'object' || !('for' in kept)) return undefined; // (a value with no target: not this one's)
+  const k = kept as { v: unknown; for: string };
+  return k.for === kind.keep(r) ? k.v : undefined;
 }
 export function setView(w: Workspace, win: string, key: string, value: unknown): Change[] {
   const x = w.windows[win];
