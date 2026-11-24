@@ -3,7 +3,8 @@
 import { newId } from '../platform';
 import { t } from '../terms';
 import { addBoard, boardsOf, openWindow, pickBoard, setLayout, type Layout } from '../ws/board';
-import { view } from '../ws/view';
+import type { Change } from '../ws/model';
+import { view, type Workspace } from '../ws/view';
 import { GROUP } from './selection';
 import type { World } from './world';
 
@@ -13,9 +14,11 @@ export function useBoards(W: World) {
   const layout: Layout = board.layout;
   return {
     boards, board, layout,
-    open: (kind: string) => {
-      const r = openWindow(view(W.ws.model), { host: W.host, kind, group: GROUP, win: newId(), newBoard: newId() });
-      W.act(r.changes);
+    /** Open a window of a kind; `seed` — its first options (the ones carried from the window it is opened from). */
+    open: (kind: string, seed?: (w: Workspace, win: string) => Change[]) => {
+      const w = view(W.ws.model);
+      const r = openWindow(w, { host: W.host, kind, group: GROUP, win: newId(), newBoard: newId() });
+      W.act([...r.changes, ...(seed?.(w, r.win) ?? [])]);
       if (r.newBoard) W.setSay({ text: t('core.say.newBoard') });
       W.sync.focus(r.win);
     },

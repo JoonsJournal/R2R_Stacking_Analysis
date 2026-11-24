@@ -16,7 +16,8 @@ export type Deps = {
   def: AppDef;
   /** Whether these can be drawn by the kind (the resolve — null = yes; empty is yes: a window opens and says "choose"). */
   offFor(refs: TargetRef[], kind: WindowKind): Off | null;
-  open(kind: string): void;
+  /** Open a window of a kind — from the window in use (its carried options — U-27), if any. */
+  open(kind: string, from?: string | null): void;
   pick(ref: TargetRef, mods: { ctrl?: boolean }): void;
   pickAll(refs: TargetRef[]): void;
   isMember(r: TargetRef): boolean;
@@ -60,7 +61,7 @@ export function frameCommands(d: Deps): Command[] {
   /** Open a kind on what was pressed (a menu row — the set becomes it, said when 2+ were replaced), else on the set. */
   const openOn = (kind: string, c: CmdCtx) => {
     if (c.hit && !(c.members.length === 1 && sameRef(c.members[0], c.hit))) d.pickAll([c.hit]);
-    d.open(kind);
+    d.open(kind, c.win);
   };
   return [
     // 홈 › 시작 (UI_08 H-2) · 찾기 = the search box (Q7 — Ctrl + K) · the ribbon folded (R-9 — Ctrl + F1)

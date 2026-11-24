@@ -23,7 +23,7 @@ import { fmt } from '../../lib/format';
 import { fitOpts, minMax } from '../../lib/valueFit';
 import { autoRect, backFromDetached, clampRect, closeFp, front, pinFp, type Rect, setFpPlace } from '../../lib/fpWindows';
 import { DOCK_H_MAX, DOCK_H_MIN, type FpWin, useUI } from '../../store';
-import { useWinBar, useWinBarDataset } from '../../lib/winBar';
+import { useWinBar, useWinBarDataset, useWinPointer } from '../../lib/winBar';
 import { useWinHosted, useWinOptOr } from '../../lib/winOpt';
 import { FpChart, type FpTrack } from './FpChart';
 
@@ -107,7 +107,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   // (차례 5 걸음 4: the store's fields from outside — the old frame: the store itself · a 2판 window: its host)
   const ui = useWinBar(useUI());
   const uiR = useRef(ui); uiR.current = ui;
-  const hosted = useWinHosted(), ds = useWinBarDataset();
+  const hosted = useWinHosted(), ds = useWinBarDataset(), pointer = useWinPointer();
   const latest = () => (hosted ? uiR.current : useUI.getState());
   const uid = win.pin?.uid ?? detail.uid;
   const [kind, setKind] = useWinOptOr<ValueKind>('value', useState<ValueKind>(() => (ui.coord === 'abs' ? 'actual' : 'rel')));
@@ -287,7 +287,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
               parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={maOn ? ui.ma || FP_MA : null}
               onPick={pick} onRange={onRange} width={cw} height={ch} info={info(axis)} xSpan={xSpan} mark={ui.fpMark} joinAll={ui.fpJoinAll} zero={value === 'rel' || value === 'both'}
               tool={tool} setTool={setTool} fit={fit} autoFit={autoFit} span={span} onSpan={(a, b) => setSpan([a, b])}
-              onOpenSpan={(a, b) => onRange([a, b])} onClear={() => setSpan(null)} corrected={corrected} />
+              onOpenSpan={(a, b) => onRange([a, b])} onClear={() => setSpan(null)} corrected={corrected} pointer={pointer} />
           ))}
         </div>
       )}

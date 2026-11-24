@@ -25,6 +25,22 @@ export function optionsOf(w: Workspace, kind: WindowKind, win: string): Record<s
   return out;
 }
 
+/** A new window's options from the window it is opened from (its kind's `carry` — U-27): the same key, a window option of
+ *  the new kind that the other kind has too, a value the new kind allows. None: nothing carried. */
+export function carryOptions(w: Workspace, kind: WindowKind, win: string, from: { win: string; kind: WindowKind } | null): Change[] {
+  if (!from || !kind.carry?.length || !w.windows[from.win]) return [];
+  const had = optionsOf(w, from.kind, from.win);
+  const opt: Record<string, unknown> = {};
+  for (const key of kind.carry) {
+    const o = kind.options.find((x) => x.key === key && x.scope === 'window');
+    if (!o || !from.kind.options.some((x) => x.key === key)) continue;
+    const v = had[key];
+    if (v === undefined || (o.values && !o.values.some((x) => x.id === v))) continue;
+    opt[key] = v;
+  }
+  return Object.keys(opt).length ? [{ key: K.winOpt(win), value: opt }] : [];
+}
+
 /** The change that sets one option, where its scope keeps it (an unknown key changes nothing). */
 export function setOption(w: Workspace, kind: WindowKind, win: string, key: string, value: unknown): Change[] {
   const o = kind.options.find((x) => x.key === key);
@@ -47,13 +63,17 @@ export function viewKey(w: Workspace, win: string, key: string): string | null {
   const x = w.windows[win];
   return x ? K.groupView(x.group, key) : null;
 }
+/** Whether the kind's `keep` ties this view key (its `keepKeys` — none named: every one; no key: as the kind). */
+export const tiedKey = (kind: WindowKind, key?: string): boolean => !!kind.keep && (key == null || !kind.keepKeys || kind.keepKeys.includes(key));
+/** A view value as it is kept: with what it is for when the kind ties the key, else as it is. */
+export const toKept = (kind: WindowKind, r: Resolved, key: string, v: unknown): unknown => (tiedKey(kind, key) ? { v, for: kind.keep!(r) } : v);
 /** A kept view value as the window may use it (`keep` — step 12): the value if it was for this target (or the kind ties
  *  nothing), else nothing. */
-export function forOf(kind: WindowKind, r: Resolved, kept: unknown): unknown {
-  if (!kind.keep) return kept;
+export function forOf(kind: WindowKind, r: Resolved, kept: unknown, key?: string): unknown {
+  if (!tiedKey(kind, key)) return kept;
   if (!kept || typeof kept !== 'object' || !('for' in kept)) return undefined; // (a value with no target: not this one's)
   const k = kept as { v: unknown; for: string };
-  return k.for === kind.keep(r) ? k.v : undefined;
+  return k.for === kind.keep?.(r) ? k.v : undefined;
 }
 export function setView(w: Workspace, win: string, key: string, value: unknown): Change[] {
   const x = w.windows[win];

@@ -11,6 +11,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Parity } from '../../lib/analysisSettings';
 import type { Tool } from '../../lib/interaction';
 import { useChartNav } from '../../lib/useChartNav';
+import type { WinPointer } from '../../lib/winBar';
 import { fitDomain, fitOpts, minMax } from '../../lib/valueFit';
 
 export interface FpTrack { v: (number | null)[]; color?: string; faint?: boolean; hollow?: boolean; alt?: boolean; label: string; // alt: own value axis (top)
@@ -33,7 +34,7 @@ function ma(z: number[], v: (number | null)[], keep: boolean[], w: number): (num
 }
 
 export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, selected, range, maWin, onPick, onRange, width, height, info, testid, dashEven = false, onTitle, xSpan, mark = 'line', joinAll = false, zero = false,
-  tool = 'pan', setTool = () => {}, fit = 0, autoFit = true, span = null, onSpan, onOpenSpan, onClear, corrected }: {
+  tool = 'pan', setTool = () => {}, fit = 0, autoFit = true, span = null, onSpan, onOpenSpan, onClear, corrected, pointer }: {
   title: string; z: number[]; odd: boolean[]; tracks: FpTrack[]; datum: { odd: number | null; even: number | null } | null;
   limits: FpLimits | null; parity: Parity; ghost: boolean; selected: number | null; range: [number, number];
   maWin: number | null; onPick: (layer: number) => void; onRange: (r: [number, number] | null) => void;
@@ -49,6 +50,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   span?: [number, number] | null; // [구간 선택]: the chosen layers, shaded
   onSpan?: (a: number, b: number) => void; onOpenSpan?: (a: number, b: number) => void; onClear?: () => void;
   corrected?: boolean[]; // RC5 3: the layers whose 보정값 differs from the 측정값 (an orange tick by the layer axis)
+  pointer?: WinPointer; // 차례 5 걸음 6: a 2판 window's group pointer (sent · the others' shown in the hover layer); none: its own
 }) {
   const svg = useRef<SVGSVGElement | null>(null);
   const hoverSet = useRef<((h: number | null) => void) | null>(null); // RC6 MULTIWINDOW 4.1: the hover is the hover layer's own state (FpHover)
@@ -161,6 +163,9 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
     );
   }, [tracks, z, odd, parity, ghost, mark, joinAll, maWin, dashEven, x0, x1, a0, a1, r0, r1, iw, ih, clipId]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = selected != null ? z[selected] : null;
+  // (차례 5 걸음 6: another window's pointer on this bar — shown by the hover layer, the chart not drawn again)
+  const zR = useRef(z); zR.current = z;
+  useEffect(() => (pointer ? pointer.sub((layer) => { const i = layer == null ? -1 : zR.current.indexOf(layer); hoverSet.current?.(i >= 0 ? i : null); }) : undefined), [pointer]);
   const geo = useRef({ shown, tracks, z, xs, ys, iw, ih, info });
   geo.current = { shown, tracks, z, xs, ys, iw, ih, info };
   return (
@@ -171,8 +176,8 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
       data-range={`${range[0]}-${range[1]}`}>
       <svg ref={(el) => { svg.current = el; navRef(el as unknown as HTMLElement | null); }} width={W} height={H}
         style={{ display: 'block', userSelect: 'none', touchAction: 'none' }} data-tool={tool} /* (the pointer's look: useChartNav) */
-        onMouseMove={(e) => { const [, py] = pt(e); hoverSet.current?.(near(py)); }}
-        onMouseLeave={() => hoverSet.current?.(null)}>
+        onMouseMove={(e) => { const [, py] = pt(e); const i = near(py); hoverSet.current?.(i); pointer?.set(i >= 0 ? z[i] : null); }}
+        onMouseLeave={() => { hoverSet.current?.(null); pointer?.set(null); }}>
         <text x={PAD.l} y={12} fontSize={11} fontWeight={700} fill={onTitle ? '#1F5FBF' : '#1C1F24'} style={onTitle ? { cursor: 'pointer' } : undefined}
           onMouseDown={(e) => e.stopPropagation()} onClick={onTitle} data-nav-skip={onTitle ? 1 : undefined} data-testid={onTitle ? 'fp-col-title' : undefined}>{title}{onTitle ? ' ↗' : ''}</text>
         {/* Datum layers 1…20 shaded */}

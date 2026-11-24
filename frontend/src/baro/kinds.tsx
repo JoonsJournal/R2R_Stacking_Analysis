@@ -25,6 +25,7 @@ export const KINDS = defineKinds([
     commands: FPRUN_COMMANDS, // (step 9 — its buttons and menu rows; its options are commands by themselves)
     map: FPRUN_MAP, // (step 12 — what the chart does besides the frame's map: its [?])
     keep: (r) => { const x = rollsOf(r); return [x.dataset, x.eq, x.product, ...x.rolls].join('|'); }, // (step 12: the zoom is the rolls' — other rolls look at the whole)
+    keepKeys: ['zoom'], // (차례 5 걸음 6: the choice names its bar — the group's other kinds read it: the FP 차트)
     Body: FprunBody, // (step 4 — rc8's chart, given its rolls · options · view from outside)
     min: { w: 420, h: 280 },
   },
@@ -41,6 +42,7 @@ export const KINDS = defineKinds([
     //  PageUp · PageDown to the next — UI_02 B-21; the camera is an option of the window)
     takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree' },
     options: FPCHART_OPTIONS,
+    carry: ['value'], // (U-27: opened from the FP 연속 차트 — or another FP 차트 — the value kind looked at goes on)
     Body: FpchartBody, // (step 4 — rc8's FP window, given its bar · options · the store's fields from outside)
     min: { w: 280, h: 220 }, // (rc8's floating window's smallest — ChartWindow)
   },

@@ -10,7 +10,7 @@ import { openWindow } from '../ws/board';
 import { openWs } from '../ws/model';
 import { view } from '../ws/view';
 import { defineKinds, type WindowKind } from './kind';
-import { optionsOf, resetOnTarget, setOption } from './options';
+import { carryOptions, optionsOf, resetOnTarget, setOption } from './options';
 
 registerTerms({ 'test.opt.k': '종류', 'test.opt.a': '가', 'test.opt.b': '나', 'test.opt.w': '창', 'test.opt.g': '묶음', 'test.opt.app': '앱', 'test.opt.r': '되돌림' }, 'test');
 /** The app's settings (step 7: a first value as the settings say it — `firstFrom`). */
@@ -81,5 +81,50 @@ describe('options by scope (ARCH_01 6.1 · ARCH_05 6.2)', () => {
     w.set('A', 'line', true);
     expect(w.opt('A').line).toBe(true); // (set by the person: kept over the settings)
     delete settings.line;
+  });
+});
+
+describe('a new window takes the carried options from the window it is opened from (U-27 · 차례 5 걸음 6)', () => {
+  const two = defineKinds([
+    { id: 'src', term: 'test.opt.k', icon: 'l22', takes: { unit: 'box', way: 'tiles', fit: 'down' }, Body: Units, min: { w: 100, h: 100 },
+      options: [
+        { key: 'look', term: 'test.opt.w', scope: 'window', type: 'pick', values: [{ id: 'a', term: 'test.opt.a' }, { id: 'b', term: 'test.opt.b' }, { id: 'c', term: 'test.opt.b' }], initial: 'a' },
+        { key: 'half', term: 'test.opt.g', scope: 'group', type: 'pick', values: [{ id: 'a', term: 'test.opt.a' }, { id: 'b', term: 'test.opt.b' }], initial: 'a' },
+      ] },
+    { id: 'dst', term: 'test.opt.k', icon: 'l22', takes: { unit: 'box', way: 'tiles', fit: 'down' }, Body: Units, min: { w: 100, h: 100 }, carry: ['look', 'half', 'none'],
+      options: [
+        { key: 'look', term: 'test.opt.w', scope: 'window', type: 'pick', values: [{ id: 'a', term: 'test.opt.a' }, { id: 'b', term: 'test.opt.b' }], initial: 'a' },
+        { key: 'half', term: 'test.opt.g', scope: 'group', type: 'pick', values: [{ id: 'a', term: 'test.opt.a' }, { id: 'b', term: 'test.opt.b' }], initial: 'a' },
+      ] },
+    { id: 'plain', term: 'test.opt.k', icon: 'l22', takes: { unit: 'box', way: 'tiles', fit: 'down' }, Body: Units, min: { w: 100, h: 100 },
+      options: [{ key: 'look', term: 'test.opt.w', scope: 'window', type: 'pick', values: [{ id: 'a', term: 'test.opt.a' }, { id: 'b', term: 'test.opt.b' }], initial: 'a' }] },
+  ]);
+  const S = two.get('src') as WindowKind, D = two.get('dst') as WindowKind, P = two.get('plain') as WindowKind;
+  function opened(look: string) {
+    let t = 1;
+    const ws = openWs('w1', null, new Map(), makeClock(() => t++));
+    ws.apply(openWindow(view(ws.model), { host: 'h1', kind: 'src', group: 'g1', win: 'A', newBoard: 'bA' }).changes);
+    ws.apply(setOption(view(ws.model), S, 'A', 'look', look));
+    ws.apply(setOption(view(ws.model), S, 'A', 'half', 'b'));
+    const open = (k: WindowKind, win: string) => {
+      const w = view(ws.model);
+      ws.apply([...openWindow(w, { host: 'h1', kind: k.id, group: 'g2', win, newBoard: `b${win}` }).changes, ...carryOptions(w, k, win, { win: 'A', kind: S })]);
+      return optionsOf(view(ws.model), k, win);
+    };
+    return open;
+  }
+  it('the same key, a window option of the new kind, a value it allows: carried', () => {
+    expect(opened('b')(D, 'B').look).toBe('b');
+  });
+  it('a value the new kind does not allow: its own first value', () => {
+    expect(opened('c')(D, 'B').look).toBe('a');
+  });
+  it('a group option is the group\'s (not carried) · a kind without `carry` takes nothing', () => {
+    const open = opened('b');
+    expect(open(D, 'B').half).toBe('a'); // (the new window is in another group)
+    expect(open(P, 'C').look).toBe('a');
+  });
+  it('opened from nothing: nothing carried', () => {
+    expect(carryOptions(view(openWs('w2', null, new Map(), makeClock(() => 1)).model), D, 'X', null)).toEqual([]);
   });
 });

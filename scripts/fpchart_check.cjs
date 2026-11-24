@@ -4,7 +4,7 @@
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fpchart_check.cjs <base url>
 const { chromium } = require('playwright');
 
-const BASE = process.argv[2];
+const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   const res = [];
@@ -66,6 +66,68 @@ const BASE = process.argv[2];
     const v2 = await vrev();
     check(`step 5: a parity changed builds the values again (${v1} → ${v2} — the counter counts)`, Number(v2) > Number(v1), { v1, v2 });
     await win.locator('.core-win-tools [data-cmd="opt.fpchart.parity.all"]').click(); await p.waitForTimeout(500);
+    { // step 6 (ARCH_05 6.9 ④): the channels through the window — the value kind given by the opening command (U-27), two FP
+      // 차트 windows and the FP 연속 차트 following one group (a layer chosen · the pointer), dark 1920 × 1080
+      const q = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+      q.on('pageerror', (x) => errors.push(`step 6: ${String(x).slice(0, 200)}`));
+      await q.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1200);
+      if (await q.locator('[data-testid=start]').count()) { await q.click('[data-testid=start] [data-cmd="dialog.close"]'); await q.waitForTimeout(150); }
+      if ((await q.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') { await q.click('.core-merged-right [data-cmd="theme"]'); await q.waitForTimeout(300); }
+      const row = (l, n) => q.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+      await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await q.waitForTimeout(400);
+      await row(4, 0).click(); await q.waitForTimeout(200);
+      await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.click('[data-cmd="layout.four"]');
+      await q.click('.core-rbtn[data-cmd="open.fprun"]');
+      const fr = q.locator('.core-win', { has: q.locator('[data-testid=fprun-body]') }).first();
+      await fr.locator('[data-testid=fprun-chart]').first().waitFor({ timeout: 60000 });
+      await fr.locator('.core-win-tools [data-cmd="opt.fprun.value"]').click(); await q.waitForTimeout(200);
+      await q.locator('[data-list="opt.fprun.value"] [data-cmd="opt.fprun.value.raw"]').click(); await q.waitForTimeout(800);
+      const frValue = (await fr.locator('.core-win-tools [data-cmd="opt.fprun.value"]').textContent())?.trim();
+      // (the FP 연속 차트 in use) → FP 차트 from the ribbon: it takes the value kind looked at
+      await fr.locator('.core-win-head').click({ position: { x: 30, y: 8 } }); await q.waitForTimeout(150);
+      await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.click('.core-rbtn[data-cmd="open.fpchart"]');
+      const fcs = q.locator('.core-win', { has: q.locator('[data-testid=fpchart-body]') });
+      await fcs.first().locator('[data-testid=fp-chart-x]').waitFor({ timeout: 30000 });
+      const c1 = fcs.nth(0);
+      const v1 = (await c1.locator('.core-win-tools [data-cmd="opt.fpchart.value"]').textContent())?.trim();
+      check(`step 6: opened from the FP 연속 차트 (value "${frValue}") — the FP 차트 takes it ("${v1}" — U-27)`, !!frValue && v1 === frValue && frValue.includes('측정'), { frValue, v1 });
+      // a second FP 차트 (from the first in use) — camera FP2
+      await c1.locator('.core-win-head').click({ position: { x: 30, y: 8 } }); await q.waitForTimeout(150);
+      await q.click('.core-rbtn[data-cmd="open.fpchart"]');
+      await fcs.nth(1).locator('[data-testid=fp-chart-x]').waitFor({ timeout: 30000 });
+      const c2 = fcs.nth(1);
+      await c2.locator('.core-win-tools [data-cmd="opt.fpchart.cam"]').click(); await q.waitForTimeout(200);
+      await q.locator('[data-list="opt.fpchart.cam"] [data-cmd="opt.fpchart.cam.FP2"]').click(); await q.waitForTimeout(1500);
+      // a layer chosen in the first → marked in the second · named in the FP 연속 차트
+      const x1 = c1.locator('[data-testid=fp-chart-x]'), x2 = c2.locator('[data-testid=fp-chart-x]');
+      const pb = await x1.locator('svg').first().boundingBox();
+      await q.mouse.click(pb.x + pb.width * 0.5, pb.y + pb.height * 0.42); await q.waitForTimeout(900);
+      const s1 = await x1.getAttribute('data-sel'), s2 = await x2.getAttribute('data-sel');
+      const frText = (await fr.innerText()) + ' ' + (await fr.locator('[data-tip]').evaluateAll((e) => e.map((x) => x.dataset.tip).join(' '))); // (a narrow window's notes are icons — their words in the tip)
+      check(`step 6: a layer chosen in one FP 차트 (${s1}층) — the other marks it (${s2}층 · FP2) · the FP 연속 차트 names it`, !!s1 && s1 === s2 && frText.includes(`${s1}층`), { s1, s2, fr: frText.slice(0, 200) });
+      // the second chooses another — the first follows (both ways)
+      const pb2 = await x2.locator('svg').first().boundingBox();
+      await q.mouse.click(pb2.x + pb2.width * 0.5, pb2.y + pb2.height * 0.7); await q.waitForTimeout(900);
+      const t1 = await x1.getAttribute('data-sel'), t2 = await x2.getAttribute('data-sel');
+      check(`step 6: chosen in the second (${t2}층) — the first follows (${t1}층)`, !!t2 && t2 !== s2 && t1 === t2, { t1, t2 });
+      // the pointer: over the first → the second shows the layer (its hover layer); away → gone
+      await q.mouse.move(pb.x + pb.width * 0.5, pb.y + pb.height * 0.3); await q.mouse.move(pb.x + pb.width * 0.52, pb.y + pb.height * 0.3); await q.waitForTimeout(500);
+      const h2 = await c2.locator('[data-testid=fp-hover]').count();
+      if (OUT) await q.screenshot({ path: `${OUT}/S5_6_d1920_group.png` });
+      await q.mouse.move(5, 300); await q.waitForTimeout(500);
+      const h2b = await c2.locator('[data-testid=fp-hover]').count();
+      check(`step 6: the pointer over one — the other shows it (${h2}) · away — gone (${h2b})`, h2 > 0 && h2b === 0, { h2, h2b });
+      // the other way: a point chosen in the FP 연속 차트 — the FP 차트 goes to that bar (the frame's current one) and marks its layer
+      const before = await c1.locator('.core-win-count').textContent();
+      const cv = await fr.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
+      await q.mouse.click(cv.x + cv.width * 0.35, cv.y + cv.height * 0.5); await q.waitForTimeout(2500); await q.mouse.move(5, 300);
+      const after = await c1.locator('.core-win-count').textContent();
+      const r1 = await x1.getAttribute('data-sel'), r2 = await x2.getAttribute('data-sel');
+      const note = await fr.locator('[data-tip]').evaluateAll((e) => e.map((x) => x.dataset.tip).find((t) => /Bar\d+ · \d+층/.test(t ?? '')) ?? (document.querySelector('.core-win-tools')?.textContent ?? ''));
+      check(`step 6: a point chosen in the FP 연속 차트 (${(/Bar\d+ · \d+층/.exec(await fr.innerText() + ' ' + note) ?? ['?'])[0]}) — both FP 차트 go there (${before} → ${after}) and mark ${r1}층 · ${r2}층`, before !== after && !!r1 && r1 === r2 && (await fr.innerText() + ' ' + note).includes(`${r1}층`), { before, after, r1, r2, note });
+      check(`step 6: dark 1920 — the windows in the photo (FP 연속 차트 1 · FP 차트 ${await fcs.count()})`, (await fcs.count()) === 2 && (await q.evaluate(() => document.documentElement.dataset.theme)) === 'dark', OUT ?? 'no photo folder');
+      await q.context().close();
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

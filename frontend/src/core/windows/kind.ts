@@ -74,6 +74,9 @@ export type WindowKind = {
   min: { w: number; h: number };
   /** Term keys: a kind not in this build stays in its place, off with its reason (U-46); its one-line meaning. */
   off?: string; one?: string;
+  /** Window options a new window of this kind takes from the window it is opened from (the same key — a window option of
+   *  both · a value this kind allows): what the user looked at goes on (U-27 — e.g. the value kind). */
+  carry?: string[];
   /** Its own words for a resolve state, instead of the frame's (term keys — e.g. why units from two groups are refused,
    *  in the process's words: U-49). */
   words?: Partial<Record<'over' | 'few' | 'mixed' | 'unfit' | 'otherRoot' | 'gone', string>>;
@@ -89,6 +92,9 @@ export type WindowKind = {
   /** What the window's view values (the group's zoom …) are tied to (ARCH_05 6.1 `keep` · ARCH_01 6.1 `for` · UI_05 Q5 —
    *  step 12): a value kept for another fingerprint is not used (the window looks at the whole again). None: not tied. */
   keep?: (r: Resolved) => string;
+  /** The view keys `keep` ties (none named: every one). A value that names its own target (the group's choice — a target
+   *  and its part) is not tied: the other kinds of the group read it too (차례 5 걸음 6). */
+  keepKeys?: string[];
   /** Later steps (ARCH_05 6.1): Marks · detail · exports. */
 };
 

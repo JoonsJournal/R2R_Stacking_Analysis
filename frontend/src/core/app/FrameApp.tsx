@@ -13,7 +13,7 @@ import { toolsOneOf } from '../windows/optionCommands';
 import type { WinReport } from '../windows/kind';
 import { MapTable } from '../frame/MapTable';
 import { FRAME_MAP } from '../windows/map';
-import { optionsOf, setOption } from '../windows/options';
+import { carryOptions, optionsOf, setOption } from '../windows/options';
 import { view } from '../ws/view';
 import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, toolsOf, type CmdCtx } from '../commands';
@@ -85,7 +85,13 @@ export function FrameApp({ def }: { def: AppDef }) {
     void copyText(what).then((r) => W.setSay({ text: r.ok ? t('core.menu.copied', { what }) : t('core.menu.copyFail') }));
   };
   const cmds = defineCommands(frameCommands({
-    def, open: B.open, pick: S.pick, pickAll: S.pickAll, isMember: S.isMember, unpick: S.unpick, pickBelow, copyName,
+    def,
+    // (U-27: a window opened from the window in use takes the options its kind carries)
+    open: (kind, from) => {
+      const k = def.kinds.get(kind), fk = from ? W.w.windows[from]?.kind : undefined, fromKind = fk ? def.kinds.get(fk) : undefined;
+      B.open(kind, k && from && fromKind ? (w, win) => carryOptions(w, k, win, { win: from, kind: fromKind }) : undefined);
+    },
+    pick: S.pick, pickAll: S.pickAll, isMember: S.isMember, unpick: S.unpick, pickBelow, copyName,
     // (차례 5: more than the kind takes is not off when it pages — the current one is drawn, the frame says "i / n")
     offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words); },
     isLeaf: (r) => !!source?.leaf(r), lookAt: D.lookAt,
