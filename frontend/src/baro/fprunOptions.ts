@@ -16,10 +16,12 @@ const WINDOW: OptionDef[] = [
   { key: 'value', term: T('value'), scope: 'window', type: 'pick', values: v('value', ['raw', 'actual', 'rel']), initial: 'actual', calc: true, onTarget: 'keep', place: { tools: 10 }, toolsOne: true }, // (UI_05 3장 #1)
   { key: 'ng', term: T('ng'), scope: 'window', type: 'flag', initial: true, calc: true, onTarget: 'keep', place: { ribbon: true } },
   { key: 'xmode', term: T('xmode'), scope: 'window', type: 'pick', values: v('xmode', ['join', 'time']), initial: 'join', calc: false, onTarget: 'keep', place: { ribbon: true } },
-  { key: 'stitch', term: T('stitch'), scope: 'window', type: 'range', initial: null, calc: true, onTarget: 'keep', place: { ribbon: true, menu: true } },
+  { key: 'stitch', term: T('stitch'), scope: 'window', type: 'range', initial: null, calc: true, onTarget: 'keep', place: { ribbon: true, menu: true, detail: true }, // (S4-50: the detail pane's field — the old StitchInput's rules)
+    parse: parseStitch, text: (x) => String(x), presets: [{ term: T('stitch.datum'), value: '1-20' }] },
   { key: 'rows', term: T('rows'), scope: 'window', type: 'pick', values: v('rows', ['cams', 'modes']), initial: 'cams', calc: true, onTarget: 'keep', place: { ribbon: true } },
   { key: 'part', term: T('part'), scope: 'window', type: 'pick', values: v('part', ['all', 'repeat', 'flow']), initial: 'all', calc: true, onTarget: 'keep', place: { ribbon: true } },
-  { key: 'shown', term: T('shown'), scope: 'window', type: 'list', initial: null, calc: false, onTarget: 'keep', place: { menu: true, detail: true } },
+  { key: 'shown', term: T('shown'), scope: 'window', type: 'list', initial: null, calc: false, onTarget: 'keep', place: { menu: true, detail: true }, // (S4-50: a check box per camera row — the four corners' X · Y)
+    choices: ['FP1', 'FP2', 'FP3', 'FP4'].flatMap((c) => (['x', 'y'] as const).map((a) => ({ id: `${c}${a}`, term: T(`shown.${c}${a}`) }))) },
   { key: 'comps', term: T('comps'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'two', term: T('two'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
 ];
@@ -56,6 +58,18 @@ const APP: OptionDef[] = [
   { key: 'fpJoinAll', term: T('fpJoinAll'), scope: 'app', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'lineRowH', term: T('lineRowH'), scope: 'app', type: 'number', min: 60, max: 400, step: 10, initial: 140, calc: false, onTarget: 'keep', place: { detail: true } },
 ];
+
+/** 이어 보기 as written (the old StitchInput's rules — S4-50): "a-b" layers · "a-b%" · "eN" the last N layers. */
+export function parseStitch(s: string): { v: unknown } | { why: string } {
+  if (/^e\d+$/.test(s) && Number(s.slice(1)) > 0) return { v: s };
+  const m = /^([\d.]+)\s*[-~]\s*([\d.]+)\s*(%?)$/.exec(s);
+  if (!m) return { why: T('stitch.why.form') };
+  const a = Number(m[1]), b = Number(m[2]);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return { why: T('stitch.why.form') };
+  if (a > b) return { why: T('stitch.why.order') };
+  if (m[3] && b > 100) return { why: T('stitch.why.pct') };
+  return { v: `${a}-${b}${m[3] ? '%' : ''}` };
+}
 
 export const FPRUN_OPTIONS: OptionDef[] = [...WINDOW, ...KIND, ...GROUP, ...APP];
 /** UI_05's rows (one row may be more than one option — #24 is three, #22 · 23 are two). */

@@ -290,3 +290,9 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
 .core-toollist { position: relative; display: inline-flex; }
 .core-toollist-caret { margin-left: 4px; color: var(--text-3); }
 .core-toollist-menu { position: absolute; left: 0; top: 100%; min-width: 160px; z-index: 30; }
+
+/* the option tab's range · list (review S4-50) */
+.core-opt-range { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.core-opt-text { width: 110px; }
+.core-opt-text[aria-invalid] { border-color: var(--status-crit); }
+.core-opt-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; width: 100%; }

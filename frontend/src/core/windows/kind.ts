@@ -45,6 +45,13 @@ export type OptionDef = {
   values?: { id: string; term: string; icon?: string; short?: string }[];
   /** On the window's tool row as one button that shows the value now and goes to the next (UI_05 3장 #1 — 값 종류). */
   toolsOne?: boolean;
+  /** A range written as text (review S4-50 — the detail pane's field): its reading (undefined: not a value it takes,
+   *  with why as a term key in `why`), its words, presets (term · value). */
+  parse?: (s: string) => { v: unknown } | { why: string };
+  text?: (v: unknown) => string;
+  presets?: { term: string; value: unknown }[];
+  /** A list's choices (review S4-50 — check boxes in the detail pane; null = all). */
+  choices?: { id: string; term: string }[];
   min?: number; max?: number; step?: number;
   onTarget?: 'keep' | 'reset';
   /** `tools`: on the window's tool row — a number is its order (left first — UI_05 3장; true = after the numbered). */

@@ -40,6 +40,8 @@ export type CmdCtx = {
   setOpt?(key: string, value: unknown): void;
   /** Ask the window in use to do a command that needs its drawing: false when it cannot now. */
   view?(id: string): boolean;
+  /** Whether the window can do a command that needs its drawing now (S4-50 — e.g. a span is chosen). */
+  can?(id: string): boolean;
   /** Open the detail pane at a tab (표시 옵션 → its option tab — UI_05 3장 #8). */
   detail?(tab: 'target' | 'picked' | 'result' | 'option'): void;
 };

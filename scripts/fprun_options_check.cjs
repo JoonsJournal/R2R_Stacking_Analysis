@@ -2,7 +2,8 @@
 // the frame's tool row opens it · the options the kind places there, grouped by whose they are · a check box changes
 // the chart (bar 요약 줄 off → the summary rows go) · a number the option does not take (이동 평균 층 수 6 — not on its
 // step) asks nothing · one it takes (33) asks again with it · a window's option stays that window's (the second window
-// keeps its summary rows — `summary` is the kind's: both change) · no request fails · no page error.
+// keeps its summary rows — `summary` is the kind's: both change) · S4-50: 이어 보기 · 보이는 줄 · "이 bar 들만" · no request
+// fails · no page error.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/fprun_options_check.cjs <base url>
 const { chromium } = require('playwright');
 
@@ -50,6 +51,33 @@ const BASE = process.argv[2];
     const good = asked.slice(n0).filter((u) => /[?&]ma=33\b/.test(u)).length;
     check(`이동 평균 층 수: 6 (not on its step) is not kept — back to ${bad[0]}, asks nothing (${bad[1]}) · 33 asks again with it (${good})`, bad[0] === '31' && bad[1] === 0 && good >= 1, { bad, good, asked: asked.slice(n0).map((u) => u.replace(/^.*fp-run/, '').slice(0, 120)) });
     await ma.fill('31'); await ma.press('Enter'); await p.waitForTimeout(1500);
+    // S4-50: 이어 보기 (a range field) · 보이는 줄 (check boxes) · "이 bar 들만" (the quick menu on a chosen span)
+    const st = form.locator('input[data-opt="stitch"]');
+    const n1 = asked.length;
+    await st.fill('20-1'); await st.press('Enter'); await p.waitForTimeout(1000);
+    const stBad = [await st.inputValue(), asked.length - n1];
+    await st.fill('1-20'); await st.press('Enter'); await p.waitForTimeout(2500);
+    const stOk = asked.slice(n1).filter((u) => /[?&]layers=1-20\b/.test(u)).length;
+    check(`이어 보기: 20-1 is not kept (back to "${stBad[0]}", asks ${stBad[1]}) · 1-20 asks again with it (${stOk})`, stBad[0] === '' && stBad[1] === 0 && stOk >= 1, { stBad, stOk });
+    await form.locator('[data-opt="stitch.clear"]').click(); await p.waitForTimeout(2000);
+    const rows0 = await w(0).locator('[data-testid=fprun-chart]').count();
+    await form.locator('[data-opt="shown.FP1y"]').click(); await p.waitForTimeout(800);
+    const rows1 = await w(0).locator('[data-testid=fprun-chart]').count();
+    await form.locator('[data-opt="shown.all"]').click(); await p.waitForTimeout(800);
+    const rows2 = await w(0).locator('[data-testid=fprun-chart]').count();
+    check(`보이는 줄: FP1 Y off → ${rows0} → ${rows1} rows · 모두 → ${rows2}`, rows1 === rows0 - 1 && rows2 === rows0, { rows0, rows1, rows2 });
+    const plot = await w(0).locator('[data-testid=fprun-chart] canvas').first().boundingBox();
+    const only = () => p.locator('[data-testid=quick-menu] [data-cmd="fprun.onlySel"]');
+    await p.mouse.click(plot.x + plot.width * 0.5, plot.y + plot.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
+    const off0 = await only().getAttribute('aria-disabled');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    await p.mouse.move(plot.x + plot.width * 0.3, plot.y + plot.height * 0.5); await p.mouse.down();
+    await p.mouse.move(plot.x + plot.width * 0.45, plot.y + plot.height * 0.5, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(600);
+    await p.mouse.click(plot.x + plot.width * 0.4, plot.y + plot.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
+    const off1 = await only().getAttribute('aria-disabled');
+    if (off1 == null) { await only().click(); await p.waitForTimeout(1500); } else await p.keyboard.press('Escape'); // (off: nothing to press — the check says so)
+    const cond = await wf(0).locator('[data-note=cond]').textContent({ timeout: 1000 }).catch(() => null);
+    check(`"고른 구간의 bar 들만으로 분석": off without a span (${off0}) · on a span (${off1 ?? 'on'}) → the analysis condition ("${(cond ?? '').slice(0, 40)}")`, off0 === 'true' && off1 == null && !!cond, { off0, off1, cond });
     check(`no request failed (4xx · 5xx — ${failed.length})`, failed.length === 0, failed);
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }

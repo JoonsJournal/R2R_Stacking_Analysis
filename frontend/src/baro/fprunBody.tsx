@@ -103,7 +103,8 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const handlers = useRef<Record<string, () => boolean | void>>({});
   const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip, handlers }); // (step 6 · 8 · 9: the channels)
   // step 9: the window's commands that need the drawing ask the chart (what it said it does — `handle`)
-  useWindowHandlers(win, { 'fprun.full': () => handlers.current['fprun.full']?.() ?? false, 'fprun.valueFit': () => handlers.current['fprun.valueFit']?.() ?? false });
+  useWindowHandlers(win, { 'fprun.full': () => handlers.current['fprun.full']?.() ?? false, 'fprun.valueFit': () => handlers.current['fprun.valueFit']?.() ?? false,
+    'fprun.onlySel': () => handlers.current['fprun.onlySel']?.() ?? false }, (id) => !!handlers.current[id]); // (S4-50: "이 bar 들만" — while a span is chosen)
   // step 7 (ARCH_05 6.9 ⑤): the big question — the rolls (not the marks: a bar marked asks nothing again) and the
   // options of the computation; the piece = the points a row draws (twice the plot's width, as rc8). The frame's store asks it; its waiting · failing · staleness are the frame's words (CellSay).
   const box = useRef<HTMLDivElement | null>(null);

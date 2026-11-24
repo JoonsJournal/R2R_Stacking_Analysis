@@ -24,6 +24,39 @@ function NumberField({ o, v, set }: { o: OptionDef; v: number; set: (n: number) 
   );
 }
 
+/** A range written as text (review S4-50): kept on Enter or when left — not a value it takes: back, with why. */
+function RangeField({ o, v, set }: { o: OptionDef; v: unknown; set: (x: unknown) => void }) {
+  const shown = v == null ? '' : o.text?.(v) ?? String(v);
+  const [s, setS] = useState(shown);
+  useEffect(() => { setS(shown); }, [shown]);
+  const r = s.trim() === '' ? { v: null } : o.parse!(s.trim());
+  const keep = () => { if ('v' in r) { if (r.v !== v) set(r.v); } else setS(shown); };
+  return (
+    <span className="core-opt-range">
+      <input className="core-input t-body core-opt-text" value={s} aria-invalid={'why' in r || undefined} data-opt={o.key}
+        {...tip({ name: t(o.term), off: 'why' in r ? t(r.why) : undefined })}
+        onChange={(e) => setS(e.target.value)} onBlur={keep} onKeyDown={(e) => { if (e.key === 'Enter') keep(); }} />
+      {(o.presets ?? []).map((p) => <button key={p.term} type="button" className={`core-seg-btn t-body${p.value === v ? ' on' : ''}`} aria-pressed={p.value === v} onClick={() => set(p.value)} data-opt={`${o.key}.preset`}>{t(p.term)}</button>)}
+      {v != null && <button type="button" className="core-seg-btn t-body" onClick={() => set(null)} data-opt={`${o.key}.clear`}>{t('core.opt.clear')}</button>}
+    </span>
+  );
+}
+
+/** A list of choices (review S4-50): a check box each · [모두] (null = all). */
+function ListField({ o, v, set }: { o: OptionDef; v: string[] | null; set: (x: string[] | null) => void }) {
+  const ids = o.choices!.map((c) => c.id);
+  const on = (id: string) => !v || v.includes(id);
+  return (
+    <span className="core-opt-list" role="group" aria-label={t(o.term)}>
+      {o.choices!.map((c) => (
+        <label key={c.id} className="t-body core-opt-check"><input type="checkbox" checked={on(c.id)} data-opt={`${o.key}.${c.id}`}
+          onChange={() => { const cur = v ?? ids; const next = on(c.id) ? cur.filter((x) => x !== c.id) : [...cur, c.id]; set(next.length === ids.length ? null : next); }} />{t(c.term)}</label>
+      ))}
+      <button type="button" className={`core-seg-btn t-body${!v ? ' on' : ''}`} aria-pressed={!v} onClick={() => set(null)} data-opt={`${o.key}.all`}>{t('core.opt.all')}</button>
+    </span>
+  );
+}
+
 export function OptionForm({ options, value, set }: { options: OptionDef[]; value: Record<string, unknown>; set: (key: string, v: unknown) => void }) {
   const shown = options.filter((o) => o.place?.detail);
   if (!shown.length) return <div className="core-detail-say t-body">{t('core.detail.noOption')}</div>;
@@ -50,6 +83,8 @@ export function OptionForm({ options, value, set }: { options: OptionDef[]; valu
                             <button key={x.id} type="button" className={`core-seg-btn t-body${v === x.id ? ' on' : ''}`} aria-pressed={v === x.id} onClick={() => set(o.key, x.id)} data-opt={`${o.key}.${x.id}`}>{t(x.term)}</button>))}
                         </span>
                       ) : o.type === 'number' ? <NumberField o={o} v={Number(v)} set={(n) => set(o.key, n)} />
+                        : o.type === 'range' && o.parse ? <RangeField o={o} v={v} set={(x) => set(o.key, x)} />
+                        : o.type === 'list' && o.choices ? <ListField o={o} v={v as string[] | null} set={(x) => set(o.key, x)} />
                         : <span className="t-label core-opt-off" {...tip({ name: t(o.term), off: t('core.opt.elsewhere') })} aria-disabled="true" tabIndex={0}>{t('core.opt.elsewhereShort')}</span>}
                     </>
                   )}

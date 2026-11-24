@@ -3,7 +3,7 @@
 // one reset on another target, rc8's first values, every word registered (the kinds' check runs on import).
 import { describe, expect, it } from 'vitest';
 import { KINDS } from './kinds';
-import { FPRUN_ROWS } from './fprunOptions';
+import { FPRUN_ROWS, parseStitch } from './fprunOptions';
 
 const fp = KINDS.get('fprun')!;
 const by = (s: string) => fp.options.filter((o) => o.scope === s).map((o) => o.key);
@@ -39,5 +39,14 @@ describe('fprun options (UI_05)', () => {
     setAppSettings({ interaction: { default_tool: 'pan', auto_value_fit: false, equal_scale: true } } as never);
     const of = (k: string) => fp.options.find((o) => o.key === k)!.firstFrom?.();
     expect([of('tool'), of('autoFit'), of('common')]).toEqual(['pan', false, true]);
+  });
+});
+
+describe('이어 보기 as written (review S4-50 — the detail pane\'s field)', () => {
+  it('layers · % · the last N layers — kept in the chart\'s form', () => {
+    expect(['1-20', '1~20', '10 - 30%', 'e5'].map((x) => parseStitch(x))).toEqual([{ v: '1-20' }, { v: '1-20' }, { v: '10-30%' }, { v: 'e5' }]);
+  });
+  it('not a value it takes: why', () => {
+    expect(['20-1', '10-130%', 'x', 'e0', ''].map((x) => 'why' in parseStitch(x))).toEqual([true, true, true, true, true]);
   });
 });

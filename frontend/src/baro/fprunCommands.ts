@@ -22,6 +22,9 @@ export const FPRUN_COMMANDS: Command[] = [
     run: (c) => { c.view?.('fprun.valueFit'); } },
   { id: 'fprun.options', term: 'baro.cmd.fprun.options', one: 'baro.cmd.fprun.optionsOne', icon: 'sbr', scope: 'window', needs: 'model',
     place: { tools: 80, search: true }, run: (c) => { c.detail?.('option'); } }, // (UI_05 3장 #8 · Q7)
+  // S4-50: the analysis on the chosen span's bars only (rc8's [이 bar 들만] of the span) — off until a span is chosen
+  { id: 'fprun.onlySel', term: 'baro.cmd.fprun.onlySel', scope: 'window', needs: 'view', place: { menu: 'edit', search: true },
+    when: (c) => (c.can?.('fprun.onlySel') ? null : 'baro.cmd.fprun.noSel'), run: (c) => { c.view?.('fprun.onlySel'); } },
   // the open commands the chart's tool row had (UI_05 3장 — 애니메이션 · 겹쳐 보기 → 여는 명령): kept off with the reason (U-46)
   { id: 'fprun.anim', term: 'baro.cmd.fprun.anim', icon: 'a-anim', scope: 'window', later: 'baro.fprun.animLater',
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.open' }, search: true }, run: () => {} },

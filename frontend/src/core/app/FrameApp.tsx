@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { openResults, ResultsContext, type Job } from '../results';
 import { closeTop, Dialog, Icon, JobList, QuickMenu, Ribbon, SearchBox, StartPanel, StatusLine, TipHost, type FindGroup } from '../frame';
 import { useJobs } from './jobs';
-import { runHandler } from './handlers';
+import { hasHandler, runHandler } from './handlers';
 import { toolsOneOf } from '../windows/optionCommands';
 import { MapTable } from '../frame/MapTable';
 import { FRAME_MAP } from '../windows/map';
@@ -98,12 +98,12 @@ export function FrameApp({ def }: { def: AppDef }) {
   const ctx = (): CmdCtx => ({ win: W.focused ?? null, members: S.members, root: S.root, say: (text) => W.setSay({ text }), show: (title, body) => setDialog({ title, body }),
     kind: fkind?.id, opt: (key) => (fkind && W.focused ? optionsOf(W.w, fkind, W.focused)[key] : undefined),
     setOpt: (key, v) => { if (fkind && W.focused) W.act(setOption(view(W.ws.model), fkind, W.focused, key, v)); },
-    view: (id) => runHandler(W.focused ?? null, id), detail: (tab) => D.show(tab) });
+    view: (id) => runHandler(W.focused ?? null, id), can: (id) => hasHandler(W.focused ?? null, id), detail: (tab) => D.show(tab) });
   // step 11: a window's own context (its tool row · its quick menu act on that window, not the one in use)
   const ctxOf = (id: string): CmdCtx => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
     return { ...ctx(), win: id, kind: k?.id, opt: (key) => (k ? optionsOf(W.w, k, id)[key] : undefined),
-      setOpt: (key, v) => { if (k) W.act(setOption(view(W.ws.model), k, id, key, v)); }, view: (cid) => runHandler(id, cid) };
+      setOpt: (key, v) => { if (k) W.act(setOption(view(W.ws.model), k, id, key, v)); }, view: (cid) => runHandler(id, cid), can: (cid) => hasHandler(id, cid) };
   };
   const winTools = (id: string) => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;

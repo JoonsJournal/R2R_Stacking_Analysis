@@ -75,6 +75,8 @@ registerTerms({
   'core.opt.range': '{min} ~ {max} (간격 {step})',
   'core.opt.elsewhere': '여기서는 바꿀 수 없음 — 그 창의 퀵 메뉴에서',
   'core.opt.elsewhereShort': '퀵 메뉴에서',
+  'core.opt.clear': '풀기',
+  'core.opt.all': '모두',
   'core.detail.noWindow': '쓰는 창이 없습니다 — 창을 누르면 그 창의 것',
   'core.detail.winClosed': '고정한 창이 닫혔습니다',
   'core.detail.more': '외 {n}개',
