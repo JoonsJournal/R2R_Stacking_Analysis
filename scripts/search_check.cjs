@@ -4,6 +4,8 @@
 // Headless Chrome against a built app (`?shell=v07`). Exit code 0 only when every check holds.
 // Usage: NODE_PATH=frontend/node_modules node scripts/search_check.cjs <base url>
 const { chromium } = require('playwright');
+// (S4-61: a roll's NG bars are said apart — "롤 1 · bar 42 · NG 3")
+const ngOf = (r) => (r.n_all > r.n_bars ? ` · NG ${r.n_all - r.n_bars}` : '');
 
 const BASE = process.argv[2];
 (async () => {
@@ -72,7 +74,7 @@ const BASE = process.argv[2];
     const rollIdx = f3.findIndex((l) => l[0] === 'roll' && l[1].startsWith(code));
     for (let i = 0; i < rollIdx; i++) await a.keyboard.press('ArrowDown');
     await a.keyboard.press('Enter'); await a.waitForTimeout(400);
-    check('Q-10 · Q-15: ↓ then Enter picks it in the explorer (no window opened)', (await foot(a)) === `롤 1 · bar ${r0.n_bars}` && (await a.locator('.core-win:not(.core-win-empty)').count()) === 1, await foot(a));
+    check('Q-10 · Q-15: ↓ then Enter picks it in the explorer (no window opened)', (await foot(a)) === `롤 1 · bar ${r0.n_bars}${ngOf(r0)}` && (await a.locator('.core-win:not(.core-win-empty)').count()) === 1, await foot(a));
     await typeFind(a, 'bar 3');
     const f4 = await lines(a);
     const bars4 = f4.filter((l) => l[0] === 'bar');

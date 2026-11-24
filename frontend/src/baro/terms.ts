@@ -54,6 +54,7 @@ registerTerms({
   'baro.sort.timeChip': '시간순',
   'baro.sum.bars': '선택 bar {n}',
   'baro.sum.rolls': '롤 {n} · bar {bars}',
+  'baro.sum.rollsNg': '롤 {n} · bar {bars} · NG {ng}',
   'baro.sum.eqs': '설비 {n}',
   'baro.empty': '받아 둔 자료가 없습니다',
   'baro.empty.db': 'DB 연결',

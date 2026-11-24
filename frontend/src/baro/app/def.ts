@@ -98,7 +98,10 @@ export function baroApp(): AppDef {
     summary: (m: TargetRef[]) => { // UI_07 E-78: "선택 bar n" / "롤 n · bar N" · right: "설비 · 모델" or "설비 n"
       const right = where(m);
       if (m.every((r) => r.kind === 'bar')) return { left: t('baro.sum.bars', { n: m.length }), right };
-      if (m.every((r) => r.kind === 'roll')) return { left: t('baro.sum.rolls', { n: m.length, bars: m.reduce((n, r) => n + (tree.describe(r).count ?? 0), 0) }), right };
+      if (m.every((r) => r.kind === 'roll')) { // (S4-61: NG bars apart, as the roll's line)
+        const bars = m.reduce((n, r) => n + (tree.describe(r).count ?? 0), 0), ng = m.reduce((n, r) => n + (tree.describe(r).ng ?? 0), 0);
+        return { left: t(ng ? 'baro.sum.rollsNg' : 'baro.sum.rolls', { n: m.length, bars, ng }), right };
+      }
       return { left: t('core.explorer.picked', { n: m.length }), right };
     },
     who: (r: TargetRef) => who(tree, r),

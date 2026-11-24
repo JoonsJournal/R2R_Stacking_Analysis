@@ -3,6 +3,8 @@
 // Headless Chrome against a built app (`?shell=v07`). Exit code 0 only when every check holds.
 // Usage: NODE_PATH=frontend/node_modules node scripts/detail_menu_check.cjs <base url>
 const { chromium } = require('playwright');
+// (S4-61: a roll's NG bars are said apart — "롤 1 · bar 42 · NG 3")
+const ngOf = (r) => (r.n_all > r.n_bars ? ` · NG ${r.n_all - r.n_bars}` : '');
 
 const BASE = process.argv[2];
 (async () => {
@@ -98,7 +100,7 @@ const BASE = process.argv[2];
     // the open line runs on the pressed row: the set becomes it, a window opens
     const w1 = await windows(a);
     await row(a, 4, 0).click({ button: 'right' }); await line(a, 'open.fprun').click(); await a.waitForTimeout(300);
-    check('E-62: the open line opens on the pressed row (the set becomes it)', (await windows(a)) === w1 + 1 && (await foot(a)) === `롤 1 · bar ${r0.n_bars}`, await foot(a));
+    check('E-62: the open line opens on the pressed row (the set becomes it)', (await windows(a)) === w1 + 1 && (await foot(a)) === `롤 1 · bar ${r0.n_bars}${ngOf(r0)}`, await foot(a));
     // E-65 (review S4-11): "새 작업판에서 열기" — a new board, in use, with that row's window
     const boards0 = (await a.locator('.core-board-tabs [role=tab]').count()) || 1; // (one board: no tab row)
     await row(a, 4, 0).click({ button: 'right' }); await line(a, 'open.newBoard').click(); await a.waitForTimeout(400);
@@ -149,7 +151,7 @@ const BASE = process.argv[2];
     const tabs = await a.locator('[data-testid=detail] [role=tab]').evaluateAll((xs) => xs.map((x) => [x.textContent, x.getAttribute('aria-selected')]));
     check('D-26 · ② 라: an aside with four tabs (대상 · 선택 항목 · 결과 · 옵션), one selected', (await detail(a).getAttribute('aria-label')) === '상세 창'
       && tabs.map((x) => x[0]).join() === '대상,선택 항목,결과,옵션' && tabs.filter((x) => x[1] === 'true').length === 1, tabs);
-    check('D-6: it follows the set — the head names it ("롤 1 · bar N · EQ · model")', (await head(a)) === `롤 1 · bar ${r0.n_bars} · ${e0.equip} · ${p0.product}`, await head(a));
+    check('D-6: it follows the set — the head names it ("롤 1 · bar N · EQ · model")', (await head(a)) === `롤 1 · bar ${r0.n_bars}${ngOf(r0)} · ${e0.equip} · ${p0.product}`, await head(a));
     const rowsText = await a.locator('[data-testid=detail-body] .core-detail-rows').textContent();
     const [code, when] = r0.roll.split('@');
     check('D-22 · S4-15: the target tab — the roll\'s summary (its code and its time on two lines · bars · grade)', rowsText.includes(`롤${code}`) && rowsText.includes(when.replace('T', ' ')) && rowsText.includes(String(r0.n_bars)), rowsText);
@@ -169,7 +171,7 @@ const BASE = process.argv[2];
     const path = await a.locator('.core-detail-path').textContent();
     check('D-10: the path — equipment › model › roll', path === `${e0.equip} › ${p0.product} › ${r0.roll.split('@')[0]}`, path);
     await a.locator('.core-detail-path button', { hasText: p0.product }).click(); await a.waitForTimeout(200);
-    check('D-10: pressing a step picks it', (await head(a)).includes(p0.product) && (await foot(a)) !== `롤 1 · bar ${r0.n_bars}`, await head(a));
+    check('D-10: pressing a step picks it', (await head(a)).includes(p0.product) && (await foot(a)) !== `롤 1 · bar ${r0.n_bars}${ngOf(r0)}`, await head(a));
     // tabs by keys
     await a.locator('[data-testid=detail] [role=tab][aria-selected=true]').focus(); await a.keyboard.press('ArrowRight'); await a.waitForTimeout(150);
     check('D-26: → moves to the next tab (선택 항목)', (await a.locator('[data-testid=detail] [role=tab][aria-selected=true]').textContent()) === '선택 항목');

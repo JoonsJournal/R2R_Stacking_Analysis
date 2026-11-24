@@ -5,6 +5,8 @@
 // app (`?shell=v07`). Exit code 0 only when every check holds; the measured values are printed and written as JSON.
 // Usage: NODE_PATH=frontend/node_modules node scripts/explorer_check.cjs <base url> [out json]
 const { chromium } = require('playwright');
+// (S4-61: a roll's NG bars are said apart — "롤 1 · bar 42 · NG 3")
+const ngOf = (r) => (r.n_all > r.n_bars ? ` · NG ${r.n_all - r.n_bars}` : '');
 const fs = require('fs');
 
 const BASE = process.argv[2];
@@ -116,7 +118,7 @@ const GRADE = { A: 1, B: 2, C: 3, D: 4, E: 5 };
     await row(a, 2, 0).locator('.core-fold').click(); await row(a, 3, 0).locator('.core-fold').click(); await a.waitForTimeout(300);
     const r0 = api.tree.equipments[0].products.slice().sort((x, y) => x.product.localeCompare(y.product, 'ko', { numeric: true }))[0].rolls.slice().sort((x, y) => x.roll.localeCompare(y.roll, 'ko', { numeric: true }))[0];
     await row(a, 4, 0).click(); await a.waitForTimeout(200);
-    check('E-78: the foot says what is chosen ("롤 1 · bar N" — N from the server)', (await foot(a)) === `롤 1 · bar ${r0.n_bars}`, await foot(a));
+    check('E-78: the foot says what is chosen ("롤 1 · bar N" — N from the server)', (await foot(a)) === `롤 1 · bar ${r0.n_bars}${ngOf(r0)}`, await foot(a));
     // S4-12: the window head names what it draws — the same words as the foot's right ("EQ · model"), not the data set
     await a.click('.core-rbtn[data-cmd^="open."]'); await a.waitForTimeout(300);
     const head = await a.locator('.core-win-target').first().textContent();
@@ -270,7 +272,7 @@ const GRADE = { A: 1, B: 2, C: 3, D: 4, E: 5 };
     await s.waitForFunction(() => document.querySelector('[data-testid=explorer-foot] .t-body')?.textContent?.startsWith('롤 874'), null, { timeout: 20000 }).catch(() => {});
     measured.pickAllRollsMs = Date.now() - tA;
     const footAll = await s.locator('[data-testid=explorer-foot] .t-body').first().textContent();
-    check('REQ-탐색기-7: Ctrl + A on a roll picks all 874 (the foot counts their 27,749 bars)', footAll === '롤 874 · bar 27,749' || footAll === '롤 874 · bar 27749', footAll);
+    check('REQ-탐색기-7: Ctrl + A on a roll picks all 874 (the foot counts their 27,749 bars · S4-61: NG 2,613 apart)', /^롤 874 · bar 27,?749 · NG 2,?613$/.test(footAll), footAll);
     // a roll's bars: the biggest roll's open (server read included)
     const tB = Date.now();
     await rollRow.locator('.core-fold').click();
