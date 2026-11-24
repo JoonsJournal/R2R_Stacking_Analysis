@@ -27,10 +27,11 @@ describe('fpchart options (차례 5 step 3)', () => {
 });
 
 describe('step 15 — what is not moved yet (ARCH_07 6.2 · C-18)', () => {
-  it('the FP 연속 차트 is done (off the list) · the FP 차트 is not (steps 0 ~ 6 — on it, sent to the old frame)', () => {
+  it('the FP 연속 차트 and the FP 차트 are done (off the list — 5단계 차례 1 걸음 15) · neither goes to the old frame', () => {
     const list = notMoved(KINDS.list);
-    expect(list).toContain(KINDS.get('fpchart')!.term);
+    expect(list).not.toContain(KINDS.get('fpchart')!.term);
     expect(list).not.toContain(KINDS.get('fprun')!.term);
+    expect([KINDS.get('fpchart')!.done, KINDS.get('fpchart')!.toOld]).toEqual([true, undefined]);
     expect(list.length).toBeGreaterThan(10); // (the ribbon's analyses that go to the old frame, too)
   });
 });

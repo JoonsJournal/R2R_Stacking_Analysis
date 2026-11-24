@@ -244,8 +244,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       check(`step 6: dark 1920 — the windows in the photo (FP 연속 차트 1 · FP 차트 ${await fcs.count()})`, (await fcs.count()) === 2 && (await q.evaluate(() => document.documentElement.dataset.theme)) === 'dark', OUT ?? 'no photo folder');
       await q.context().close();
     }
-    { // step 15 (ARCH_07 6.2): a build given out — without `?unfinished` the FP 차트 (not done) goes to the old frame's Bar
-      // screen with the old mark; the FP 연속 차트 (done) opens here with none
+    { // step 15 (ARCH_07 6.2 — 5단계 차례 1 걸음 15 켬): a build given out — without `?unfinished` both open here, unmarked
       const q = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
       await q.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1200);
       if (await q.locator('[data-testid=start]').count()) { await q.click('[data-testid=start] [data-cmd="dialog.close"]'); await q.waitForTimeout(150); }
@@ -257,7 +256,8 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const marks = [await fc.locator('[data-badge]').getAttribute('data-badge').catch(() => null), await fr.locator('[data-badge]').count()];
       await fc.click(); await q.waitForTimeout(2500);
       const where = new URL(q.url());
-      check(`step 15: a build given out — FP 차트 marked ("${marks[0]}") goes to the old frame (${where.pathname}) · FP 연속 차트 unmarked (${marks[1]})`, marks[0] === '옛 틀에서 엽니다' && marks[1] === 0 && where.pathname.startsWith('/bar'), { marks, url: q.url() });
+      const drawn = await q.locator('[data-testid=fpchart-body] [data-testid=fp-chart-x]').count();
+      check(`step 15: a build given out — FP 차트 unmarked (${marks[0]}) opens here (${where.pathname} · drawn ${drawn}) · FP 연속 차트 unmarked (${marks[1]})`, marks[0] == null && marks[1] === 0 && where.pathname === '/' && drawn === 1, { marks, url: q.url(), drawn });
       await q.context().close();
     }
     check('no page error', errors.length === 0, errors);
