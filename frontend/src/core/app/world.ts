@@ -29,7 +29,7 @@ export function windowId(app: string, fresh?: string): string {
 
 type Started = { ws: Ws; sync: Sync; host: string; newer: boolean; unsaved: string[] };
 
-function start(def: AppDef, on: { model: () => void; focus: (id: string | null) => void; renamed: (id: string) => void; live: (key: string, body: unknown, t: 'live' | 'ptr') => void }): Started {
+function start(def: AppDef, on: { model: () => void; focus: (id: string | null) => void; renamed: (id: string) => void; live: (key: string, body: unknown, t: 'live' | 'ptr') => void; readOnly: () => void }): Started {
   const me = windowId(def.id);
   const l = load(def.id, def.shape, {}, { keepTombsMs: KEEP_TOMBS });
   const ws = openWs(me, l.store, l.model);
@@ -37,7 +37,7 @@ function start(def: AppDef, on: { model: () => void; focus: (id: string | null) 
   const sync = openSync({
     me, ws, channel: openChannel(def.id), newId,
     here: { build: def.build ?? { name: 'dev', made: 0, shape: def.shape }, frame: true, page: { token: newId(), born: Date.now() } },
-    on: { model: on.model, focus: on.focus, reload: on.model, readOnly: on.model, renamed: on.renamed, signal: (t, key, body) => on.live(key, body, t) },
+    on: { model: on.model, focus: on.focus, reload: on.model, readOnly: on.readOnly, renamed: on.renamed, signal: (t, key, body) => on.live(key, body, t) },
   });
   return { ws, sync, host: `h${me}`, newer: l.newer, unsaved: l.unsaved };
 }
@@ -75,6 +75,8 @@ export function useWorld(def: AppDef): World {
   if (!world.current) {
     world.current = start(def, {
       model: bump, focus: setFocused,
+      // 차례 8: a newer build opened later — this window stops keeping; said when it happens (before: only at the start)
+      readOnly: () => { setSay({ text: t('core.ws.readOnly') }); bump(); },
       live: (key, body, t) => { lives.current.set(key, body); told(key, t); },
       // a duplicated tab: a new id, a new frame — its boards copied with new windows (the copy and the first stay apart)
       renamed: (id) => {
