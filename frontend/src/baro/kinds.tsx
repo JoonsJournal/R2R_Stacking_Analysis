@@ -4,6 +4,7 @@ import { FprunBody } from './fprunBody';
 import { FPRUN_COMMANDS, FPRUN_MAP } from './fprunCommands';
 import { rollsOf } from './fprunRolls';
 import { FPRUN_OPTIONS } from './fprunOptions';
+import { FPCHART_OPTIONS } from './fpchartOptions';
 import { defineKinds } from '../core/windows/kind';
 import './terms';
 
@@ -25,5 +26,22 @@ export const KINDS = defineKinds([
     keep: (r) => { const x = rollsOf(r); return [x.dataset, x.eq, x.product, ...x.rolls].join('|'); }, // (step 12: the zoom is the rolls' — other rolls look at the whole)
     Body: FprunBody, // (step 4 — rc8's chart, given its rolls · options · view from outside)
     min: { w: 420, h: 280 },
+  },
+  {
+    // 차례 5 — the second exemplar, steps 1 ~ 3 (V070_13c I · ARCH_요약 3장): ④'s FP 차트 — one camera of one bar. Off,
+    // its place kept and why said (U-46), until its body comes (step 4); the old frame's FP 창 opens as before meanwhile.
+    id: 'fpchart',
+    term: 'baro.kind.fpchart',
+    one: 'baro.kind.fpchart.one',
+    icon: 'a-fp',
+    ribbon: [{ tab: 'tab.bar', group: 'baro.g.cam', big: true }],
+    unit: 'baro-unit-bar',
+    // (one bar at a time — a roll or more bars chosen: their bars, the current one drawn, "i / n" by the frame and
+    //  PageUp · PageDown to the next — UI_02 B-21; the camera is an option of the window)
+    takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree' },
+    options: FPCHART_OPTIONS,
+    off: 'baro.kind.fpchart.later',
+    Body: () => null, // (step 4)
+    min: { w: 280, h: 220 }, // (rc8's floating window's smallest — ChartWindow)
   },
 ]);
