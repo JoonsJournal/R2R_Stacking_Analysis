@@ -163,6 +163,7 @@ registerTerms({
   'core.status.waiting': '기다리는 중 — 앞에 {n}개',
   'core.win.count': '{n}개',
   'core.win.page': '{i} / {n}',
+  'core.badge.making': '만드는 중 — 이 판에서만 새 틀의 창',
   'core.win.changing': '바뀌는 중',
   'core.win.stale': '낡음 — 설정이 바뀌었습니다',
   'core.win.recalc': '다시 계산',

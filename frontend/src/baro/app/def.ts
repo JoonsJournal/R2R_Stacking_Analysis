@@ -125,6 +125,10 @@ export function baroApp(): AppDef {
       { cmd: 'baro.cause.verdict', icon: 'a-verdict', unit: 'baro-unit-cause' },
       { cmd: 'baro.mon', icon: 'a-monitor' },
     ],
+    // step 15 (ARCH_07 6.2): a build for the work opens the kinds not done yet (the development server · `?unfinished`);
+    // a build given out sends them to the old frame, with the same mark as the ribbon's analyses not moved
+    unfinished: () => import.meta.env.DEV || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('unfinished')),
+    oldBadge: 'baro.badge.old',
     commands: [
       ...ribbonCommands(tree),
       { id: 'baro.hide', term: 'baro.menu.hide', scope: 'app', later: 'baro.off.u46', targets: ['roll', 'bar'], run: () => {}, place: { menu: 'edit' } },

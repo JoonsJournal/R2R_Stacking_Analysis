@@ -7,6 +7,9 @@ import { rollsOf } from './fprunRolls';
 import { FPRUN_OPTIONS } from './fprunOptions';
 import { FPCHART_OPTIONS } from './fpchartOptions';
 import { defineKinds } from '../core/windows/kind';
+import { t } from '../core/terms';
+import { toLegacy } from './legacy/bridge';
+import { baroTree } from './treeRef';
 import './terms';
 
 export const KINDS = defineKinds([
@@ -26,6 +29,7 @@ export const KINDS = defineKinds([
     map: FPRUN_MAP, // (step 12 — what the chart does besides the frame's map: its [?])
     keep: (r) => { const x = rollsOf(r); return [x.dataset, x.eq, x.product, ...x.rolls].join('|'); }, // (step 12: the zoom is the rolls' — other rolls look at the whole)
     keepKeys: ['zoom'], // (차례 5 걸음 6: the choice names its bar — the group's other kinds read it: the FP 차트)
+    done: true, // (step 15 — 켬: the first exemplar's seven steps and more are done; it opens here in every build)
     Body: FprunBody, // (step 4 — rc8's chart, given its rolls · options · view from outside)
     min: { w: 420, h: 280 },
   },
@@ -43,6 +47,8 @@ export const KINDS = defineKinds([
     takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree' },
     options: FPCHART_OPTIONS,
     carry: ['value'], // (U-27: opened from the FP 연속 차트 — or another FP 차트 — the value kind looked at goes on)
+    // (not done — steps 0 ~ 6: a build given out sends it to the old frame's Bar screen, the bars chosen — ARCH_07 6.2)
+    toOld: (c) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     Body: FpchartBody, // (step 4 — rc8's FP window, given its bar · options · the store's fields from outside)
     min: { w: 280, h: 220 }, // (rc8's floating window's smallest — ChartWindow)
   },

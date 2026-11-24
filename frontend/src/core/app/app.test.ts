@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { defineCommands, offOf, type CmdCtx } from '../commands';
 import { ref } from '../testkit/process';
 import { testApp } from '../testkit/app';
+import { defineKinds } from '../windows/kind';
 import { frameCommands, menuGroups, type Deps } from './commands';
 import { emptiedModel, ensureSet, offForState } from './selection';
 
@@ -68,6 +69,21 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     expect(lines.find((l) => l.id === 'pick.clear')?.off).toBe('선택한 것이 없습니다');
     lines.find((l) => l.id === 'pick.this')!.run();
     expect(ran).toEqual(['pick.this']);
+  });
+  it('step 15: a kind not done goes to the old frame (marked) in a build given out — opens (marked) in a build for the work · a done kind just opens', () => {
+    const base = testApp(), k0 = base.kinds.list[0];
+    const sent: string[] = [], opened: string[] = [];
+    const kinds = defineKinds([{ ...k0, id: 'later', toOld: () => { sent.push('later'); } }, { ...k0, id: 'ready', done: true, toOld: () => { sent.push('ready'); } }]);
+    const run = (unfinished: boolean) => {
+      const c = defineCommands(frameCommands(deps({ def: { ...base, kinds, oldBadge: 'test.old', unfinished: () => unfinished }, open: (k) => { opened.push(k); } })));
+      const later = c.get('open.later')!, ready = c.get('open.ready')!;
+      later.run({ ...c0, members: [ref('box', 'A1')] }); ready.run({ ...c0, members: [ref('box', 'A1')] });
+      return [later.badge, ready.badge];
+    };
+    expect(run(false)).toEqual(['test.old', undefined]);
+    expect([sent, opened]).toEqual([['later'], ['ready']]);
+    expect(run(true)).toEqual(['core.badge.making', undefined]);
+    expect([sent, opened]).toEqual([['later'], ['ready', 'later', 'ready']]);
   });
   it('a kind kept off (U-46) stays off on the ribbon and in the menu with its reason', () => {
     const c = defineCommands(frameCommands(deps()));

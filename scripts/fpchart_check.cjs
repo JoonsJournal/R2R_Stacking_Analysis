@@ -13,7 +13,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
   try {
     const p = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
-    await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' });
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' });
     await p.waitForTimeout(1200);
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.waitForTimeout(200);
@@ -88,7 +88,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       // 차트 windows and the FP 연속 차트 following one group (a layer chosen · the pointer), dark 1920 × 1080
       const q = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
       q.on('pageerror', (x) => errors.push(`step 6: ${String(x).slice(0, 200)}`));
-      await q.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1200);
+      await q.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1200);
       if (await q.locator('[data-testid=start]').count()) { await q.click('[data-testid=start] [data-cmd="dialog.close"]'); await q.waitForTimeout(150); }
       if ((await q.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') { await q.click('.core-merged-right [data-cmd="theme"]'); await q.waitForTimeout(300); }
       const row = (l, n) => q.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
@@ -145,6 +145,22 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const note = await fr.locator('[data-tip]').evaluateAll((e) => e.map((x) => x.dataset.tip).find((t) => /Bar\d+ · \d+층/.test(t ?? '')) ?? (document.querySelector('.core-win-tools')?.textContent ?? ''));
       check(`step 6: a point chosen in the FP 연속 차트 (${(/Bar\d+ · \d+층/.exec(await fr.innerText() + ' ' + note) ?? ['?'])[0]}) — both FP 차트 go there (${before} → ${after} · "${headAfter}") and mark ${r1}층 · ${r2}층`, before !== after && (/^Bar ?(\d+) · /.exec(headAfter ?? '') ?? [])[1] === (/Bar(\d+) · \d+층/.exec(await fr.innerText() + ' ' + note) ?? [])[1] && !!r1 && r1 === r2 && (await fr.innerText() + ' ' + note).includes(`${r1}층`), { before, after, r1, r2, note });
       check(`step 6: dark 1920 — the windows in the photo (FP 연속 차트 1 · FP 차트 ${await fcs.count()})`, (await fcs.count()) === 2 && (await q.evaluate(() => document.documentElement.dataset.theme)) === 'dark', OUT ?? 'no photo folder');
+      await q.context().close();
+    }
+    { // step 15 (ARCH_07 6.2): a build given out — without `?unfinished` the FP 차트 (not done) goes to the old frame's Bar
+      // screen with the old mark; the FP 연속 차트 (done) opens here with none
+      const q = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+      await q.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1200);
+      if (await q.locator('[data-testid=start]').count()) { await q.click('[data-testid=start] [data-cmd="dialog.close"]'); await q.waitForTimeout(150); }
+      const row = (l, n) => q.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+      await row(2, 0).locator('.core-fold').click(); await row(3, 0).locator('.core-fold').click(); await q.waitForTimeout(400);
+      await row(4, 0).click(); await q.waitForTimeout(200);
+      await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.waitForTimeout(150);
+      const fc = q.locator('.core-rbtn[data-cmd="open.fpchart"]'), fr = q.locator('.core-rbtn[data-cmd="open.fprun"]');
+      const marks = [await fc.locator('[data-badge]').getAttribute('data-badge').catch(() => null), await fr.locator('[data-badge]').count()];
+      await fc.click(); await q.waitForTimeout(2500);
+      const where = new URL(q.url());
+      check(`step 15: a build given out — FP 차트 marked ("${marks[0]}") goes to the old frame (${where.pathname}) · FP 연속 차트 unmarked (${marks[1]})`, marks[0] === '옛 틀에서 엽니다' && marks[1] === 0 && where.pathname.startsWith('/bar'), { marks, url: q.url() });
       await q.context().close();
     }
     check('no page error', errors.length === 0, errors);

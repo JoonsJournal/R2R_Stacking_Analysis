@@ -47,6 +47,10 @@ export type AppDef = {
   /** The process's own commands (ARCH_05 6.4) — in the list after the frame's window commands; `place.ribbon` puts
    *  them on a tab (review S4-5 — no hand-made ribbon groups). */
   commands?: CommandDef[];
+  /** A build for the work: the kinds not done open their windows (marked) — else they go to the old frame (ARCH_07 6.2). */
+  unfinished?(): boolean;
+  /** The term of the old frame's mark on a command that goes there (the same as the app's own such commands). */
+  oldBadge?: string;
   /** The explorer's kinds of filter (one choice each, '' = none) and sort keys (the first = the usual one) — their
    *  meaning is the process's, the panel · chips · memory are the frame's (UI_07 E-27 ~ E-33). Texts are term keys. */
   filters?: { id: string; term: string; options: { id: string; term: string }[] }[];

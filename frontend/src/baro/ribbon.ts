@@ -107,3 +107,9 @@ export function ribbonCommands(tree: BaroTree): Command[] {
     }),
   }));
 }
+
+/** What is not moved to the 2판 frame yet (ARCH_07 6.2 · C-18 — made from the registries, never counted by hand): the
+ *  ribbon's analyses that go to the old frame, and the window kinds not done (step 15 takes one off). Term keys. */
+export function notMoved(kinds: { term: string; done?: boolean }[]): string[] {
+  return [...ROWS.filter((x) => 'old' in x).map((x) => x.term), ...kinds.filter((k) => !k.done).map((k) => k.term)];
+}

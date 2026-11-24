@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { hasTerm } from '../core/terms';
 import { KINDS } from './kinds';
+import { notMoved } from './ribbon';
 import { FPCHART_ROWS } from './fpchartOptions';
 
 const fc = KINDS.get('fpchart')!, fr = KINDS.get('fprun')!;
@@ -22,5 +23,14 @@ describe('fpchart options (차례 5 step 3)', () => {
   });
   it('every word registered', () => {
     for (const o of fc.options) { expect(hasTerm(o.term)).toBe(true); for (const v of o.values ?? []) expect(hasTerm(v.term)).toBe(true); }
+  });
+});
+
+describe('step 15 — what is not moved yet (ARCH_07 6.2 · C-18)', () => {
+  it('the FP 연속 차트 is done (off the list) · the FP 차트 is not (steps 0 ~ 6 — on it, sent to the old frame)', () => {
+    const list = notMoved(KINDS.list);
+    expect(list).toContain(KINDS.get('fpchart')!.term);
+    expect(list).not.toContain(KINDS.get('fprun')!.term);
+    expect(list.length).toBeGreaterThan(10); // (the ribbon's analyses that go to the old frame, too)
   });
 });

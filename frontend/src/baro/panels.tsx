@@ -2,6 +2,8 @@
 // version · the data set in use · this browser). Read from the server when shown.
 import { useEffect, useState } from 'react';
 import { t } from '../core/terms';
+import { KINDS } from './kinds';
+import { notMoved } from './ribbon';
 
 export function Changes() {
   const [md, setMd] = useState<string | null>(null);
@@ -15,6 +17,8 @@ export function About({ root }: { root: string | null }) {
   const rows: [string, string][] = [
     [t('baro.about.version'), info?.version ?? '…'], [t('baro.about.dataset'), root ?? '–'],
     [t('baro.about.browser'), navigator.userAgent.replace(/^Mozilla\/5\.0 /, '')],
+    // (step 15 · C-18: what still opens in the old frame — from the registries)
+    [t('baro.about.notMoved', { n: notMoved(KINDS.list).length }), notMoved(KINDS.list).map((k) => t(k)).join(' · ')], // (read when shown — ribbon.ts and this file import each other)
   ];
   return (
     <dl className="core-detail-rows" data-testid="panel-about">

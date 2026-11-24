@@ -19,7 +19,7 @@ const BASE = `http://r2r.test:${PORT}`;
     const p = await ctx.newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
     p.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) failed.push(`${r.status()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); });
-    await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' });
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' });
     await p.waitForTimeout(1200);
     const env = await p.evaluate(() => ({ secure: window.isSecureContext, uuid: typeof crypto.randomUUID, clip: typeof navigator.clipboard, locks: typeof navigator.locks, origin: location.origin }));
     check(`the page is not a secure context (${env.origin} — clipboard ${env.clip} · locks ${env.locks} · randomUUID ${env.uuid})`, !env.secure && env.clip === 'undefined' && env.uuid === 'undefined', env);

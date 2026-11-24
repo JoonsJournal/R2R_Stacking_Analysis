@@ -157,6 +157,7 @@ registerTerms({
   'baro.about.version': '판',
   'baro.about.dataset': '데이터 세트',
   'baro.about.browser': '이 브라우저',
+  'baro.about.notMoved': '옛 틀에서 여는 것 {n}',
   'baro.off.monitor': '준비 중 — 다음 판에서 엽니다',
   'baro.say.narrowed': '옛 틀에는 롤 {to}개만 넘깁니다 — 고른 {from}개 가운데 첫 설비 · 제품 모델의 것',
   'baro.off.imgByWindow': '쓰는 창이 그림을 주지 않습니다 — FP 연속 차트 창을 누르면 켜집니다',

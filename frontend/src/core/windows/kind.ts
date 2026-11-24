@@ -1,7 +1,7 @@
 // The window kinds (docs/v070/arch/ARCH_05 6.1): what a kind declares, and the one fixed list an app registers — not
 // loaded on demand, so a build carries every kind and a test can walk them all. Step 2 ① of stage 4 uses the fields
 // the frame reads now; the others are typed places the first model window fills (ARCH_05 6.9 steps).
-import type { CommandDef, RibbonPlace } from '../commands/types';
+import type { CmdCtx, CommandDef, RibbonPlace } from '../commands/types';
 import type { ReactNode } from 'react';
 import type { Mods } from '../targets/act';
 import type { Resolved, Takes, TargetRef } from '../targets/types';
@@ -77,6 +77,11 @@ export type WindowKind = {
   /** Window options a new window of this kind takes from the window it is opened from (the same key — a window option of
    *  both · a value this kind allows): what the user looked at goes on (U-27 — e.g. the value kind). */
   carry?: string[];
+  /** Its window is done — the seven steps (ARCH_05 6.9 · ARCH_07 6.2 — "켬", step 15). A kind not done opens the old
+   *  frame's screen (`toOld`) in a build given out, with the old frame's mark; a build for the work (`AppDef.unfinished`)
+   *  opens its window, marked as being made. */
+  done?: boolean;
+  toOld?: (c: CmdCtx) => void;
   /** Its own words for a resolve state, instead of the frame's (term keys — e.g. why units from two groups are refused,
    *  in the process's words: U-49). */
   words?: Partial<Record<'over' | 'few' | 'mixed' | 'unfit' | 'otherRoot' | 'gone', string>>;
