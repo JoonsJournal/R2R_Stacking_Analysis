@@ -98,6 +98,9 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       // 차트 windows and the FP 연속 차트 following one group (a layer chosen · the pointer), dark 1920 × 1080
       const q = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
       q.on('pageerror', (x) => errors.push(`step 6: ${String(x).slice(0, 200)}`));
+      const asked = { series: 0, bar: 0 }, bad = [];
+      q.on('request', (r) => { const u = r.url(); if (/\/fp-series\?/.test(u)) asked.series++; if (/\/api\/bar\?/.test(u)) asked.bar++; });
+      q.on('response', (r) => { if (r.status() >= 400 && r.url().includes('/api/')) bad.push(`${r.status()} ${r.url().split('?')[0]}`); });
       await q.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await q.waitForTimeout(1200);
       if (await q.locator('[data-testid=start]').count()) { await q.click('[data-testid=start] [data-cmd="dialog.close"]'); await q.waitForTimeout(150); }
       if ((await q.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') { await q.click('.core-merged-right [data-cmd="theme"]'); await q.waitForTimeout(300); }
@@ -113,6 +116,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const frValue = (await fr.locator('.core-win-tools [data-cmd="opt.fprun.value"]').textContent())?.trim();
       // (the FP 연속 차트 in use) → FP 차트 from the ribbon: it takes the value kind looked at
       await fr.locator('.core-win-head').click({ position: { x: 30, y: 8 } }); await q.waitForTimeout(150);
+      const asked0 = { ...asked };
       await q.click('.core-ribbon-tabs [data-tab="tab.home"]'); await q.click('.core-rbtn[data-cmd="open.fpchart"]');
       const fcs = q.locator('.core-win', { has: q.locator('[data-testid=fpchart-body]') });
       await fcs.first().locator('[data-testid=fp-chart-x]').waitFor({ timeout: 30000 });
@@ -126,6 +130,9 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const c2 = fcs.nth(1);
       await c2.locator('.core-win-tools [data-cmd="opt.fpchart.cam"]').click(); await q.waitForTimeout(200);
       await q.locator('[data-list="opt.fpchart.cam"] [data-cmd="opt.fpchart.cam.FP2"]').click(); await q.waitForTimeout(1500);
+      // 5단계 차례 1 걸음 7: the asks are the frame's store's — two FP 차트 of one bar (the same value kind) ask once
+      check(`step 7: two FP 차트 of one bar — the bar asked ${asked.bar - asked0.bar} · its FP series ${asked.series - asked0.series} (once each — the frame's store)`,
+        asked.bar - asked0.bar === 1 && asked.series - asked0.series === 1, { asked, asked0 });
       // a layer chosen in the first → marked in the second · named in the FP 연속 차트
       const x1 = c1.locator('[data-testid=fp-chart-x]'), x2 = c2.locator('[data-testid=fp-chart-x]');
       const pb = await x1.locator('svg').first().boundingBox();
@@ -154,6 +161,7 @@ const [BASE, OUT] = process.argv.slice(2); // (OUT: the step-6 photo's folder)
       const r1 = await x1.getAttribute('data-sel'), r2 = await x2.getAttribute('data-sel');
       const note = await fr.locator('[data-tip]').evaluateAll((e) => e.map((x) => x.dataset.tip).find((t) => /Bar\d+ · \d+층/.test(t ?? '')) ?? (document.querySelector('.core-win-tools')?.textContent ?? ''));
       check(`step 6: a point chosen in the FP 연속 차트 (${(/Bar\d+ · \d+층/.exec(await fr.innerText() + ' ' + note) ?? ['?'])[0]}) — both FP 차트 go there (${before} → ${after} · "${headAfter}") and mark ${r1}층 · ${r2}층`, before !== after && (/^Bar ?(\d+) · /.exec(headAfter ?? '') ?? [])[1] === (/Bar(\d+) · \d+층/.exec(await fr.innerText() + ' ' + note) ?? [])[1] && !!r1 && r1 === r2 && (await fr.innerText() + ' ' + note).includes(`${r1}층`), { before, after, r1, r2, note });
+      check(`step 7: no 4xx · 5xx asked (${bad.length})`, bad.length === 0, bad.slice(0, 4));
       check(`step 6: dark 1920 — the windows in the photo (FP 연속 차트 1 · FP 차트 ${await fcs.count()})`, (await fcs.count()) === 2 && (await q.evaluate(() => document.documentElement.dataset.theme)) === 'dark', OUT ?? 'no photo folder');
       await q.context().close();
     }

@@ -24,3 +24,18 @@ describe('the real adapter — failures and stamps', () => {
     expect(url).toBe('/api/equipments/EQ1/fp-run?product=CM3&rolls=R1%40t&max_points=2000&dataset=ds1'); // (step 7: the points a row draws — 2000 for a piece without them)
   });
 });
+
+describe('the FP 차트\'s questions (5단계 차례 1 걸음 7)', () => {
+  it('the bar · its FP series · its camera segments — the old endpoints, in the question\'s data set', async () => {
+    const urls: string[] = [];
+    const f = (async (u: string) => { urls.push(u); return new Response('{}', { status: 200 }); }) as unknown as typeof fetch;
+    const uid = 'EQ1|CM3|t2|Bar1|S1';
+    const target = `ok|whole|${keyOf({ root: 'ds1', kind: 'bar', id: uid })}[]`;
+    const srv = realServer({ fetch: f });
+    await srv.ask({ what: 'bar', root: 'ds1', target, opt: { mode: 'odd' } }, 'sum', 'w');
+    await srv.ask({ what: 'fpseries', root: 'ds1', target, opt: { value: 'actual' } }, 'sum', 'w');
+    await srv.ask({ what: 'camsegs', root: 'ds1', target }, 'sum', 'w');
+    const e = encodeURIComponent(uid);
+    expect(urls).toEqual([`/api/bar?uid=${e}&ref=datum&mode=odd&dataset=ds1`, `/api/bars/u/${e}/fp-series?value=actual&dataset=ds1`, `/api/bars/u/${e}/segments?cams=true&dataset=ds1`]);
+  });
+});

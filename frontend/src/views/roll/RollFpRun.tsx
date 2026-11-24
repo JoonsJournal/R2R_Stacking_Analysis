@@ -177,9 +177,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const hostData = useWinData(); // (step 7: a 2판 window gives the big answer — its store asked it)
   const [fullOwn, fullErrOwn, , fullRetryOwn] = useAsync(() => (rolls.length && !hostData ? api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, limits: lim, rows: rowsKind, part: partQ }) : Promise.resolve(null)),
     [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, lim, rowsKind, partQ, !!hostData]);
-  const full = hostData ? (hostData.full.data as FpRun | null) : fullOwn;
-  const fullErr = hostData ? hostData.full.err : fullErrOwn;
-  const fullRetry = hostData ? hostData.full.retry : fullRetryOwn;
+  const full = hostData ? ((hostData.full?.data ?? null) as FpRun | null) : fullOwn;
+  const fullErr = hostData ? hostData.full?.err ?? null : fullErrOwn;
+  const fullRetry = hostData ? hostData.full?.retry ?? (() => {}) : fullRetryOwn;
   const rtOn = !!(rtShow.band || rtShow.reset || rtShow.out);
   // step 9: what the window's commands that need the drawing do here (the same as the chart's own buttons)
   useEffect(() => { Lr.current.handle({ 'fprun.full': () => setZoom(null), 'fprun.valueFit': () => { setVaxes({}); setFit((n) => n + 1); },

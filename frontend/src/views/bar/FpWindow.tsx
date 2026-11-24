@@ -10,7 +10,7 @@
 // GET /bars/u/{uid}/fp-series (that bar's rows only), /segments?cams=true for the segment lines.
 import { ink } from '../../lib/theme';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { api, type BarDetail } from '../../api';
+import { api, type BarDetail, type FpSeries } from '../../api';
 import { ChartTools, MarkChoice, type ValueKind } from '../../components/ChartTools';
 import { ChartWindow } from '../../components/ChartWindow';
 import { interaction, type Tool } from '../../lib/interaction';
@@ -23,6 +23,7 @@ import { fmt } from '../../lib/format';
 import { fitOpts, minMax } from '../../lib/valueFit';
 import { autoRect, backFromDetached, clampRect, closeFp, front, pinFp, type Rect, setFpPlace } from '../../lib/fpWindows';
 import { DOCK_H_MAX, DOCK_H_MIN, type FpWin, useUI } from '../../store';
+import { useWinData } from '../../lib/winData';
 import { useWinDataset, useWinPointer, useWinStore } from '../../lib/winStore';
 import { useWinHosted, useWinOptOr } from '../../lib/winOpt';
 import { FpChart, type FpTrack } from './FpChart';
@@ -127,7 +128,11 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const [s, err] = useAsync(() => api.fpSeries(uid, value, ds), [uid, value, ds]);
+  // (5단계 차례 1 걸음 7: a 2판 window gives the answers — the frame's store asked them; the old frame asks as before)
+  const hostData = useWinData();
+  const [sOwn, errOwn] = useAsync(() => (hostData ? Promise.resolve(null) : api.fpSeries(uid, value, ds)), [uid, value, ds, !!hostData]);
+  const s = hostData ? ((hostData.series?.data ?? null) as FpSeries | null) : sOwn;
+  const err = hostData ? hostData.series?.err ?? null : errOwn;
   const cam = s?.cams.find((c) => c.cam === win.cam) ?? null;
   const box = useRef<HTMLDivElement>(null);
   const arrange = ui.fpArrange;
@@ -160,7 +165,8 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   const xscale = ui.fpXScale;
   const spans = ui.fpSpans;
   const ov = ui.fpOverlays;
-  const [segs] = useAsync(() => (ov.segs ? api.camSegments(uid, ds).catch(() => null) : Promise.resolve(null)), [uid, ov.segs, ds]);
+  const [segsOwn] = useAsync(() => (ov.segs && !hostData ? api.camSegments(uid, ds).catch(() => null) : Promise.resolve(null)), [uid, ov.segs, ds, !!hostData]);
+  const segs = hostData ? ((ov.segs ? hostData.segs?.data ?? null : null) as typeof segsOwn) : segsOwn;
   const relLike = value === 'rel' || value === 'both' || value === 'actual';
   const overlays = (axis: 'x' | 'y'): FpTrack[] => {  // W6
     if (!s || !cam || value === 'raw') return [];

@@ -29,6 +29,11 @@ export function rollsOf(q: Question): { eq: string; product: string; rolls: stri
 const enc = encodeURIComponent;
 /** The bars left out by the analysis condition (`exclude` — none: no parameter, as the old api). */
 const ex = (q: Question): string => { const e = (q.opt?.exclude as string[] | undefined) ?? []; return e.length ? `&exclude=${enc(e.join(','))}` : ''; };
+/** The bar of a question's target (the first unit — a window pages one bar at a time). */
+export function barOf(q: Question): string | null {
+  const b = unitsOfKey(q.target).map((u) => u.ref).find((r) => r.kind === 'bar');
+  return b ? b.id : null;
+}
 const withDs = (u: string, root: string) => `${u}${u.includes('?') ? '&' : '?'}dataset=${enc(root)}`;
 
 /** The analyses the 2판 asks now (more come with their windows). */
@@ -44,6 +49,11 @@ export const ANALYSES: Record<string, Analysis> = {
       return `/equipments/${enc(r.eq)}/fp-run?${p}`;
     },
   },
+  // ④ FP 차트 (5단계 차례 1 걸음 7): the bar (its layers · cameras — in the parity shown), its FP series (the value kind),
+  // its camera segments (the overlay 'segs') — the old endpoints, asked by the frame's store
+  bar: { url: (q) => `/bar?${new URLSearchParams({ uid: barOf(q)!, ref: 'datum', mode: String(q.opt?.mode ?? 'all') })}` },
+  fpseries: { url: (q) => `/bars/u/${enc(barOf(q)!)}/fp-series?value=${enc(String(q.opt?.value ?? 'rel'))}` },
+  camsegs: { url: (q) => `/bars/u/${enc(barOf(q)!)}/segments?cams=true` },
   // a long one: the roll diagnosis — prepared roll by roll as a job, then read
   diagnosis: {
     prepare: (q) => { const r = rollsOf(q)!; return `/jobs/prepare?what=diagnosis&eq=${enc(r.eq)}&product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${ex(q)}`; },

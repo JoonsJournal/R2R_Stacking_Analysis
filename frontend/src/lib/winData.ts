@@ -4,6 +4,7 @@
 import { createContext, useContext } from 'react';
 
 export type WinAnswer = { data: unknown; err: string | null; retry: () => void };
-export type WinData = { full: WinAnswer };
+/** The answers by name: `full` (the FP 연속 차트's) · `series` · `segs` (the FP 차트's — 5단계 차례 1 걸음 7). */
+export type WinData = { full?: WinAnswer; series?: WinAnswer; segs?: WinAnswer };
 export const WinDataContext = createContext<WinData | null>(null);
 export const useWinData = (): WinData | null => useContext(WinDataContext);

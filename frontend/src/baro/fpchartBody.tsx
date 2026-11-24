@@ -2,11 +2,14 @@
 // docked) drawn in the 2판 window — its bar (the window's unit — one at a time, the frame pages), its options (the
 // window's · the kind's · the group's · the app's) and the store's fields it reads (lib/winStore — the coordinate display ·
 // layer k · the layer range · parity · the moving average · the scale · overlays) given from outside. The old frame keeps
-// its own (no host). The data is still asked by the chart (the asks come with step 7 — as the first exemplar).
+// its own (no host). Its data are the frame's questions (5단계 차례 1 걸음 7) — the chart reads the answers (lib/winData).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, type BarDetail } from '../api';
+import type { BarDetail } from '../api';
+import { WinDataContext, type WinData } from '../lib/winData';
 import type { BodyProps } from '../core/windows/kind';
-import { useAsync } from '../hooks';
+import { CellSay } from '../core/frame';
+import { useResult, type Question } from '../core/results';
+import { keyOf } from '../core/targets/types';
 import type { Pointer, Selection } from '../lib/link';
 import { useWinStoreOf, WinHostContext, WinStoreContext, type WinHost, type WinPointer } from '../lib/winStore';
 import { WinOptContext, type WinOptHost } from '../lib/winOpt';
@@ -22,7 +25,27 @@ export function FpchartBody({ resolved, opt, setOpt, view, win }: BodyProps) {
   const ref = resolved.units[0]?.ref;
   const uid = ref?.kind === 'bar' ? ref.id : null, dataset = ref?.root ?? null;
   const parity = (opt.parity as 'all' | 'odd' | 'even') ?? 'all';
-  const [detail, err] = useAsync<BarDetail | null>(() => (uid ? api.barByUid(uid, 'datum', null, parity, dataset) : Promise.resolve(null)), [uid, parity, dataset]);
+  // 5단계 차례 1 걸음 7 (ARCH_04 6.1 — as the first exemplar): the window says its questions — the bar (in the parity
+  // shown), its FP series (the value kind), its camera segments (only with the overlay) — the frame's store asks them, once
+  // for windows that ask the same; their waiting · failing · staleness are the frame's words (CellSay)
+  const target = ref?.kind === 'bar' ? `ok|whole|${keyOf(ref)}[]` : '';
+  const value = (opt.value as string) ?? 'rel';
+  const qBar = useMemo<Question | null>(() => (uid && dataset ? { what: 'bar', root: dataset, target, opt: { mode: parity } } : null), [uid, dataset, target, parity]);
+  const qSer = useMemo<Question | null>(() => (uid && dataset ? { what: 'fpseries', root: dataset, target, opt: { value } } : null), [uid, dataset, target, value]);
+  const qSeg = useMemo<Question | null>(() => (uid && dataset && opt.segs ? { what: 'camsegs', root: dataset, target } : null), [uid, dataset, target, !!opt.segs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rBar = useResult(win, qBar, 'sum'), rSer = useResult(`${win}:s`, qSer, 'sum'), rSeg = useResult(`${win}:g`, qSeg, 'sum');
+  // (the last answer of this bar stays while another question of it is asked — a parity changed: as rc8's useAsync, the
+  //  chart is not drawn again from nothing — its own state stays)
+  const lastBar = useRef<{ uid: string | null; d: BarDetail | null }>({ uid: null, d: null });
+  const got = (rBar.cell?.data ?? null) as BarDetail | null;
+  if (got) lastBar.current = { uid, d: got }; else if (lastBar.current.uid !== uid) lastBar.current = { uid, d: null };
+  const detail = got ?? lastBar.current.d;
+  const failed = (r: typeof rBar) => (r.cell?.state === 'failed' ? r.cell.why ?? '' : null);
+  const data = useMemo<WinData>(() => ({
+    series: { data: rSer.cell?.data ?? null, err: failed(rSer), retry: rSer.start },
+    segs: { data: rSeg.cell?.state === 'failed' ? null : rSeg.cell?.data ?? null, err: null, retry: rSeg.start }, // (as rc8: a failed overlay draws nothing)
+  }), [rSer.cell, rSeg.cell]); // eslint-disable-line react-hooks/exhaustive-deps
+  const say = rBar.cell?.state !== 'ready' ? rBar : rSer; // (the bar first — the series' words once the bar is here)
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 600, h: 400 });
   useEffect(() => {
@@ -78,16 +101,18 @@ export function FpchartBody({ resolved, opt, setOpt, view, win }: BodyProps) {
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div className="baro-fpchart-body" data-testid="fpchart-body" data-renders={renders.current} ref={box} style={{ position: 'absolute', inset: 0 }}>
-      {err && <div className="t-body">{err}</div>}
       {detail && (
         <WinOptContext.Provider value={optHost}>
           <WinStoreContext.Provider value={store}>
             <WinHostContext.Provider value={host}>
-              <FpWindow win={{ cam, pin: null, z: 0 }} detail={detail} n={0} docked={size} here="dock" />
+              <WinDataContext.Provider value={data}>
+                <FpWindow win={{ cam, pin: null, z: 0 }} detail={detail} n={0} docked={size} here="dock" />
+              </WinDataContext.Provider>
             </WinHostContext.Provider>
           </WinStoreContext.Provider>
         </WinOptContext.Provider>
       )}
+      <CellSay cell={say.cell} start={say.start} leave={say.leave} />
     </div>
   );
 }
