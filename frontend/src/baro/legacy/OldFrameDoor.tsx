@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { setShellMode, useShellMode } from '../../lib/shellMode';
 import { t } from '../../core/terms';
+import '../terms'; // (its words: the old frame never loads the new frame's app — without this the door said ⟨baro.door.word⟩, rc1)
 
 /** The door's place and size (page coordinates; fits the folded 60 px bar). */
 /** The old frame's step bar (components/Shell.tsx) — the door stands under its steps, so only where it is (review S4-1:
