@@ -22,6 +22,7 @@ import PeriodFilter from '../views/roll/PeriodFilter';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
+import { baroTree } from './treeRef';
 import './oldParts.css';
 
 /** rc8's matrix literals → the theme's chart names (걸음 12). */
@@ -99,6 +100,11 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
   useWindowHandlers(win, handlers);
   const eqp = model ? model.id.split('|') : ['', ''];
   const rollRef = (rollId: string): TargetRef => ({ root: model!.root, kind: 'roll', id: `${eqp[0]}|${eqp[1]}|${rollId}` });
+  // the tree reads the current bar's roll (as the FP run chart's link): a bar chosen here — or kept from before a reload —
+  // is then known to the frame (its path), so the windows following the group resolve it (step 14: 롤 요약 waited for good)
+  const selRow = m && selUid ? m.cells.row[m.cells.uid.indexOf(selUid)] : undefined;
+  const selRoll = selRow != null && m ? m.rows[selRow]?.roll_id ?? null : null;
+  useEffect(() => { const tree = baroTree(); if (tree && selRoll && model) tree.loadOf(rollRef(selRoll)); }, [selRoll, model?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div ref={box} className="baro-matrix-body baro-old" data-testid="matrix-body" data-model={model?.id} data-ds={model?.root} data-rolls={picked.join(',')} data-sel={selUid ?? ''} data-nrows={m ? order.length : 0} data-region={region?.length ?? 0}
