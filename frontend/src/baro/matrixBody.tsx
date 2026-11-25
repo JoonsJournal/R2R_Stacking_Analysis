@@ -282,6 +282,8 @@ function MatrixBands(props: BodyProps & { b: Bands }) {
             onChange={(f, tt) => view.set('period', f || tt ? { from: f, to: tt } : null)} />
         </WinHostContext.Provider></PaintProvider>
       )}
+      {/* (review S5-6b ④ ③: the two grade numbers on one sheet — named once) */}
+      <div className="small muted" data-testid="mx-band-legend" style={{ padding: '2px 0 6px' }}>{t('baro.mx.band.legend')}</div>
       {opened.length > 0 && !all && <div className="small muted" data-testid="mx-range-note">{t('baro.mx.band.range', { a: loaded.length, b: opened.length })}</div>}
       {b.bands.map((x) => (
         <BandRow key={x.model.id} band={x} isOpen={open.has(x.model.id)} toggle={() => toggle(x.model.id)} props={props}

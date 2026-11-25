@@ -435,6 +435,7 @@ registerTerms({
   'baro.mx.band.left': '남은 묶음 {b} · 롤 {n} — 고름을 좁히면 보입니다',
   'baro.mx.band.range': '색의 범위: 읽은 묶음 {a} / {b}',
   'baro.mx.band.layerGrades': '층 등급(층의 몫)',
+  'baro.mx.band.legend': '머리의 막대 · 접힌 띠 = 층 등급(층의 몫) · 펼친 띠의 오른쪽 열 = bar 최종 등급 — 둘은 다른 것을 잽니다',
   'baro.mx.band.noGrades': '등급 없음',
   'baro.cmd.matrix.bandFold': '접기 / 펼치기',
   'baro.matrix.at.col': '이 자리의 bar {n}',

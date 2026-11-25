@@ -59,6 +59,8 @@ const BASE = process.argv[2];
       // 걸음 4 (review S5-6b ④): the head's layer-grade bar · the open band's right column "bar 최종 등급"
       const named = await body.evaluate((e) => ({ shares: e.querySelectorAll('[data-testid=mx-band-share]').length, right: [...e.querySelectorAll('[data-testid=matrix-band]')].map((x) => (x.textContent ?? '').includes('bar 최종 등급')) }));
       check(`step 4: each head a layer-grade bar (${named.shares}) · the open bands' right column says "bar 최종 등급" (${named.right.join(' · ')})`, named.shares === 2 && named.right.every(Boolean), named);
+      const legend = ((await body.getByTestId('mx-band-legend').textContent().catch(() => '')) ?? '').trim();
+      check(`step 7 (S5-6b ④ ③): the legend line names the two — "${legend.slice(0, 60)}…"`, /층 등급/.test(legend) && /bar 최종 등급/.test(legend), legend);
       // ↑ ↓ across bands: the first band's last row → ↓ → a bar of the second band (the keys follow the current bar)
       const b1 = body.locator('[data-testid=matrix-band]').nth(0), b2 = body.locator('[data-testid=matrix-band]').nth(1);
       const g1 = await b1.getByTestId('mx-main').boundingBox();
