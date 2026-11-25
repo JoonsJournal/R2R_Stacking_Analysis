@@ -70,7 +70,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -96,6 +96,10 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   axisMax?: number;
   /** 3-나: a band that is not the one in use — no column profile and no minimap (the old frame: never). */
   compact?: boolean;
+  /** 3-나 걸음 4: ↑ past the first row · ↓ past the last — the next band takes it (at the column position x, axis units). */
+  onEdge?: (dir: 1 | -1, x: number) => void;
+  /** 3-나 걸음 4: whose keys these are when there are bands (the band holding the current bar) — none: the pointer over it. */
+  keysActive?: boolean;
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
@@ -663,7 +667,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const overR = useRef(false);
   const keyR = useRef<(e: KeyboardEvent) => void>(() => {});
   keyR.current = (e) => {
-    if (!inFrame || !overR.current || e.defaultPrevented || blocked?.() || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? '')) return;
+    if (!inFrame || !(keysActive ?? overR.current) || e.defaultPrevented || blocked?.() || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? '')) return;
     const k = e.key;
     if (k === 'Escape' && sel.current) { e.preventDefault(); sel.current = null; setSelInfo(null); onSelect(null); redraw(); return; }
     if (k === 'Home') { e.preventDefault(); fit(); return; }
@@ -678,8 +682,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     const d = rowAt(cur);
     if (k === 'ArrowLeft' || k === 'ArrowRight') { const r = along(d), j = r.indexOf(cur) + (k === 'ArrowRight' ? 1 : -1); if (r[j] != null) onCell(r[j]); return; }
     const d2 = d + (k === 'ArrowDown' ? 1 : -1);
-    if (d2 < 0 || d2 >= order.length) return;
-    const x = (m.cells.x0[cur] + m.cells.x1[cur]) / 2, r2 = along(d2);
+    const x = (m.cells.x0[cur] + m.cells.x1[cur]) / 2;
+    if (d2 < 0 || d2 >= order.length) { onEdge?.(k === 'ArrowDown' ? 1 : -1, x); return; }
+    const r2 = along(d2);
     const at = r2.find((i) => m.cells.x0[i] <= x && x < m.cells.x1[i]) ?? r2[r2.length - 1];
     if (at != null) onCell(at);
   };
