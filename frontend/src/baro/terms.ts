@@ -441,6 +441,9 @@ registerTerms({
   'baro.opt.matrix.sort': '행 정렬',
   'baro.opt.matrix.sort.time': '생산 시각순',
   'baro.opt.matrix.sort.mean': '롤 평균값순',
+  'baro.opt.matrix.group': '묶는 기준',
+  'baro.opt.matrix.group.eq': '설비 › 제품 모델',
+  'baro.opt.matrix.group.model': '제품 모델 › 설비',
   'baro.opt.matrix.onlySel': '고른 롤만 보기',
   'baro.rollstats.line': '롤 {n}개 — 고른 롤과 무관',
   // ③ cards' words (5단계 차례 2 걸음 13 — rc8's, except 프로파일 비교's help: the 2판 has no matrix row headers or ④ cells)
