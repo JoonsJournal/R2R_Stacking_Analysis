@@ -51,7 +51,6 @@ export const ROWS: Row[] = [
   rollTab('roll.trend', 'a-trend', 'trend', [h('baro.g.often'), r('baro.g.flow')]),
   rollTab('roll.datum', 'a-datum', 'datum', [r('baro.g.flow')]),
   rollTab('roll.layers', 'a-heat', 'layers', [r('baro.g.dist')]),
-  rollTab('roll.pooled', 'a-pool', 'pooled', [r('baro.g.dist')]),
   rollTab('roll.chain', 'a-chain', 'chain', [r('baro.g.quality')]),
   { id: 'roll.diag', term: 'baro.c.roll.diag', one: 'baro.c1.roll.diag', icon: 'info', places: [r('baro.g.rview', false)], old: 'roll' },
   { id: 'roll.side', term: 'baro.c.roll.side', one: 'baro.c1.roll.side', icon: 'llr', places: [r('baro.g.rview', false)], old: 'roll' },

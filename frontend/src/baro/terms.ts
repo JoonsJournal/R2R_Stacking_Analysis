@@ -441,6 +441,7 @@ registerTerms({
   'baro.kind.rollmargin': '마진·Grade',
   'baro.kind.rollmargin.one': '고른 롤(없으면 모델의 롤 모두)에서 지수 하나와 마진 · 등급의 관계 · 롤 만약 분석',
   'baro.off.order4Body': '새 틀의 창으로 옮기는 중 — 지금은 옛 틀에서 엽니다',
+  'baro.pooled.line': '롤 {n}개 — 고른 롤과 무관',
   'baro.opt.pooled.metric': '풀링 지수',
   'baro.opt.pooled.metric.scale_profile': 'Scale-profile (호리병 −/배럴 +)',
   'baro.opt.pooled.metric.tilt': 'Tilt (평균 형상)',

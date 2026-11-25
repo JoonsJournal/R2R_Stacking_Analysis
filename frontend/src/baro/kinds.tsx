@@ -9,6 +9,11 @@ import { FPCHART_OPTIONS } from './fpchartOptions';
 import { FPCHART_COMMANDS } from './fpchartCommands';
 import { CARDS_OPTIONS } from './cardsOptions';
 import { MARGIN_OPTIONS, POOLED_OPTIONS } from './order4Options';
+import { PooledBody } from './pooledBody';
+import type { CmdCtx } from '../core/commands/types';
+import { baroTree } from './treeRef';
+import { toLegacy } from './legacy/bridge';
+import { t } from '../core/terms';
 import { MATRIX_OPTIONS } from './matrixOptions';
 import { MatrixBody } from './matrixBody';
 import { MATRIX_COMMANDS } from './matrixCommands';
@@ -89,6 +94,11 @@ export const KINDS = defineKinds([
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollpooled' ? 'a-pool' : 'a-margin',
     ribbon: [{ tab: 'tab.roll', group: id === 'rollpooled' ? 'baro.g.dist' : 'baro.g.quality' }], unit: 'baro-unit-roll',
     takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
-    options: id === 'rollpooled' ? POOLED_OPTIONS : MARGIN_OPTIONS, off: 'baro.off.order4Body', Body: () => null, min: { w: 360, h: 240 },
+    options: id === 'rollpooled' ? POOLED_OPTIONS : MARGIN_OPTIONS, min: { w: 360, h: 240 },
+    ...(id === 'rollpooled'
+      // (걸음 4 — rc8's PooledPanel, given its model · options · answer; not done — a build given out sends it to the old roll
+      //  screen's tab, the model chosen — it took the ribbon's old-frame row's place)
+      ? { Body: PooledBody, toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: 'pooled' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); } }
+      : { off: 'baro.off.order4Body', Body: () => null }),
   })),
 ]);

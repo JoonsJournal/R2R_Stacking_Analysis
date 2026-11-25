@@ -9,8 +9,10 @@ import './terms';
 describe('풀링 추세 · 마진·Grade — steps 1 ~ 3', () => {
   for (const [id, group] of [['rollpooled', 'baro.g.dist'], ['rollmargin', 'baro.g.quality']] as const) {
     const k = KINDS.list.find((x) => x.id === id)!;
-    it(`${id}: on the 롤 분석 tab (${group}) · off with its reason until step 4`, () => {
-      expect([k.ribbon?.[0].tab, k.ribbon?.[0].group, k.off, t(k.off!)]).toEqual(['tab.roll', group, 'baro.off.order4Body', '새 틀의 창으로 옮기는 중 — 지금은 옛 틀에서 엽니다']);
+    it(`${id}: on the 롤 분석 tab (${group}) · 풀링 추세 on (걸음 4 — its body; not done: a build given out sends it to the old roll screen) · 마진·Grade off with its reason until its body`, () => {
+      expect([k.ribbon?.[0].tab, k.ribbon?.[0].group]).toEqual(['tab.roll', group]);
+      if (id === 'rollpooled') expect([k.off, k.done, typeof k.toOld]).toEqual([undefined, undefined, 'function']);
+      else expect([k.off, t(k.off!)]).toEqual(['baro.off.order4Body', '새 틀의 창으로 옮기는 중 — 지금은 옛 틀에서 엽니다']);
     });
     it(`${id}: one model at a time — several paged (Q4) · the rolls · bar picked are marks`, () => {
       expect([k.takes.unit, k.takes.way, k.takes.fit, k.takes.part, k.takes.mark, k.takes.max, k.takes.over]).toEqual(['product', 'page', 'up', 'whole', ['roll', 'bar'], 1, 'page']);
