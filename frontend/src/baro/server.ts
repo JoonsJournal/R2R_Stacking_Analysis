@@ -70,6 +70,8 @@ export const ANALYSES: Record<string, Analysis> = {
   ribbon: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/ribbon?metric=Tilt&product=${enc(m.product)}`; } },
   // 마진·Grade — its index against the margin for the rolls (picked · else the rolls shown) and, pressed, the rolls' what-if
   margingrade: { url: (q) => { const m = modelOf(q)!; const rs = ((q.opt?.rolls as string[]) ?? []).join(','); return `/equipments/${enc(m.eq)}/margin-grade?${new URLSearchParams({ product: m.product, metric: String(q.opt?.metric ?? 'Tilt'), ...(rs ? { rolls: rs } : {}) })}`; } },
+  // 5단계 차례 5: 품질 사슬 — one roll's (the conclusion's roll first; the others with its answer's index — rc8's)
+  qualitychain: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/quality-chain?${new URLSearchParams({ roll: String(q.opt?.roll ?? ''), product: m.product, ...(q.opt?.metric ? { metric: String(q.opt.metric) } : {}) })}`; } },
   compareequip: { url: (q) => `/compare/equip/${enc(modelOf(q)!.eq)}?cut=C` }, // (차례 4 걸음 15: 마진's 초기 20층 예측력 — the equipment's)
   whatifrolls: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/whatif-rolls?${new URLSearchParams({ product: m.product, rolls: ((q.opt?.rolls as string[]) ?? []).join(','), cut: 'C' })}`; } },
   rollconclusion: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/roll-conclusion?product=${enc(m.product)}&rolls=${enc(((q.opt?.rolls as string[]) ?? []).join(','))}`; } },

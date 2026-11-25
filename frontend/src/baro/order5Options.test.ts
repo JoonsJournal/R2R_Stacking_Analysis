@@ -1,5 +1,5 @@
 // 5단계 차례 5 걸음 1 ~ 3 (S5_차례5_걸음0_사슬_진단_경향.md · review S5-10): 품질 사슬 · 롤 경향 · 진단 as window kinds —
-// off until their bodies (the reason said) · one model at a time, several paged · the rolls · bar picked are marks · their
+// off until their bodies (the reason said — 품질 사슬's has come) · one model at a time, several paged · the rolls · bar picked are marks · their
 // options (rc8's choices) · 롤 경향 · 진단 share the group's analysis condition with the FP run chart.
 import { describe, expect, it } from 'vitest';
 import { t } from '../core/terms';
@@ -14,7 +14,8 @@ describe('품질 사슬 · 롤 경향 · 진단 — steps 1 ~ 3', () => {
     const k = KINDS.list.find((x) => x.id === id)!;
     it(`${id}: in rc8's rows' places (${places[id].join(' · ')}) · off with its reason until its body (걸음 4)`, () => {
       expect(k.ribbon?.map((r) => `${r.tab} ${r.group} ${r.big ? 'big' : 'small'}`)).toEqual(places[id]); // (rc8's rows' sizes)
-      expect([k.off, t(k.off!)]).toEqual(['baro.off.order5Body', '새 틀의 창으로 옮기는 중 — 지금은 옛 틀에서 엽니다']);
+      if (id === 'rollchain') expect([k.off, k.done, typeof k.toOld]).toEqual([undefined, undefined, 'function']); // (걸음 4: its body; not done — a build given out: the old roll screen's tab)
+      else expect([k.off, t(k.off!)]).toEqual(['baro.off.order5Body', '새 틀의 창으로 옮기는 중 — 지금은 옛 틀에서 엽니다']);
       expect(t(k.term)).not.toBe(k.term); expect(t(k.one!)).not.toBe(k.one);
     });
     it(`${id}: one model at a time — several paged · the rolls · bar picked are marks`, () => {

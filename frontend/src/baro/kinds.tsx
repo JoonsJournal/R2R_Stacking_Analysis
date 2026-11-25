@@ -13,6 +13,7 @@ import { PooledBody } from './pooledBody';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
 import { CHAIN_OPTIONS, DIAG_OPTIONS, TREND_OPTIONS } from './order5Options';
+import { ChainBody } from './chainBody';
 import type { CmdCtx } from '../core/commands/types';
 import { baroTree } from './treeRef';
 import { toLegacy } from './legacy/bridge';
@@ -113,6 +114,9 @@ export const KINDS = defineKinds([
     unit: 'baro-unit-roll',
     takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: id === 'rollchain' ? CHAIN_OPTIONS : id === 'rolltrend' ? TREND_OPTIONS : DIAG_OPTIONS, min: { w: 360, h: 240 },
-    off: 'baro.off.order5Body', Body: () => null,
+    // (걸음 4 — rc8's parts, given their rolls · options · answers; 품질 사슬 first. Not done — a build given out sends them to
+    //  the old roll screen's tab, the model chosen)
+    ...(id === 'rollchain' ? { Body: ChainBody } : { off: 'baro.off.order5Body', Body: () => null }),
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: id === 'rollchain' ? 'chain' : 'trend' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   })),
 ]);
