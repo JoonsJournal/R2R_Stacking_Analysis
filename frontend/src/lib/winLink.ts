@@ -6,7 +6,7 @@
 // click does) and the group's view, the pointer is a signal of the group, the menu is the frame's quick menu, the old
 // screens are reached through the bridge (or kept off with their reason, U-46) — and nothing of it reaches an old-frame
 // tab (the old link's channel is never used by a 2판 window).
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { type AnimSpan, announceHello, announcePoint, announceSpan, announceValue, onChartChoice, openAnimation } from './animLink';
 import { openMenu } from './contextMenu';
 import { type FprunPlace, setFprunPlace } from './fprunWindow';
@@ -82,6 +82,18 @@ export function useWinLink(): WinLink {
     hosted: false,
   }), [nav]);
   return host ?? old;
+}
+
+/** 5단계 차례 5: `useSpanFollow` (lib/link) through the adapter — the one selection's span shown here and let go everywhere;
+ *  the old frame: the old modules (the same reads and writes as `useSpanFollow`). */
+export function useLinkSpanFollow(L: WinLink, span: [string, string] | null, setSpan: (s: [string, string] | null) => void): () => void {
+  useEffect(() => { const bars = L.getSelection().span?.bars; if (bars && !span) setSpan(bars); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => L.subscribeSelection(() => {
+    const bars = L.getSelection().span?.bars ?? null;
+    if (!bars) { if (span) setSpan(null); return; }
+    if (!span || span[0] !== bars[0] || span[1] !== bars[1]) setSpan(bars);
+  }), [L, span?.[0], span?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  return () => { setSpan(null); if (L.getSelection().span) L.choose({ span: null }); };
 }
 
 /** `usePointer` through the adapter: a piece of the pointer, read again only when it changes. */

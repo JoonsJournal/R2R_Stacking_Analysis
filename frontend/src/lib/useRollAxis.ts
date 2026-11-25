@@ -5,6 +5,7 @@ import { api } from '../api';
 import { useAsync } from '../hooks';
 import { useUI } from '../store';
 import { useWinView } from './winView';
+import { useWinStore } from './winStore';
 import { keepSpanNext } from './link';
 import { AXIS_L, AXIS_R, type AxisBar, axisBars, type BarAxis, makeAxis } from './barAxis';
 import { store as keep } from './browserStore';
@@ -44,13 +45,14 @@ export function setAxisMode(m: 'layers' | 'equal'): void {
 export function useAxisNav(axis: BarAxis | null, name: string, plotLeft: () => number,
   on: { onPick?: (uid: string) => void; onOpen?: (uid: string) => void; onSpan?: (a: string, b: string) => void; span?: [string, string] | null | (() => [string, string] | null) },
   more: Pick<NavSpec, 'onValueZoom' | 'valueAt' | 'valueZone' | 'onContext' | 'onClear' | 'hasSelection'> = {}) { // (RC7 3-1: the run chart's other operations)
-  const zoom = useUI((s) => s.rollZoom);
-  const tool = useUI((s) => s.axisTool);
+  const S = useWinStore(); // (5단계 차례 5: a 2판 window's store — its zoom the group's; the old frame: the app store, as before)
+  const zoom = S((s) => s.rollZoom);
+  const tool = S((s) => s.axisTool);
   const uid = (u: number) => axis?.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]?.uid ?? null;
   return useChartNav({
     axis: 'x', full: [0, Math.max(1, axis?.bars.length ?? 1)], range: zoom, minSpan: 0.5, name,
-    setRange: (r) => useUI.getState().set({ rollZoom: r }), unitAt: (cx) => (axis ? axis.u(cx - plotLeft()) : 0),
-    tool: on.onSpan ? tool : tool === 'select' ? 'pan' : tool, setTool: (t) => useUI.getState().set({ axisTool: t }), // (RC7 3-5: [선택 | 이동 | 확대·축소] of the tabs; select = a drag picks a bar range)
+    setRange: (r) => S.getState().set({ rollZoom: r }), unitAt: (cx) => (axis ? axis.u(cx - plotLeft()) : 0),
+    tool: on.onSpan ? tool : tool === 'select' ? 'pan' : tool, setTool: (t) => S.getState().set({ axisTool: t }), // (RC7 3-5: [선택 | 이동 | 확대·축소] of the tabs; select = a drag picks a bar range)
     onSpan: on.onSpan ? (a, b) => { const x = uid(Math.min(a, b)), y = uid(Math.max(a, b) - 1e-6); if (x && y) on.onSpan?.(x, y); } : undefined,
     onPoint: (u) => {  // RC8 묶음 B (U-7): with a span, a click outside it chooses nothing; inside, the bar is chosen and the span stays
       const k = uid(u);
@@ -63,7 +65,7 @@ export function useAxisNav(axis: BarAxis | null, name: string, plotLeft: () => n
       }
       on.onPick?.(k);
     }, onOpen: (u) => { const k = uid(u); if (k) on.onOpen?.(k); },
-    onStep: (dir) => { if (!axis || !zoom) return; const w = zoom[1] - zoom[0], a = Math.max(0, Math.min(axis.bars.length - w, zoom[0] + dir)); useUI.getState().set({ rollZoom: [a, a + w] }); },
+    onStep: (dir) => { if (!axis || !zoom) return; const w = zoom[1] - zoom[0], a = Math.max(0, Math.min(axis.bars.length - w, zoom[0] + dir)); S.getState().set({ rollZoom: [a, a + w] }); },
     ...more,
   });
 }
