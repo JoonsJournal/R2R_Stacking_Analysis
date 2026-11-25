@@ -41,7 +41,9 @@ const SCENES = [
         const body = w.querySelector('.core-win-body').getBoundingClientRect(), mx = w.querySelector('[data-testid=matrix-body]');
         const cells = mx.querySelector('[data-testid=mx-main]')?.getBoundingClientRect(), head = mx.querySelector('[data-testid=mx-head]')?.getBoundingClientRect();
         const btns = [...mx.querySelectorAll('button')].map((x) => (x.textContent ?? '').trim()).filter((t) => /^(−|\+|맞춤|선택 영역 확대|선택 해제)$/.test(t));
-        return { share: cells ? Math.round((100 * cells.width) / body.width) : null, gapL: cells && head ? Math.round(cells.left - head.right) : null, gapR: cells ? Math.round(body.right - cells.right) : null, w: Math.round(body.width), h: Math.round(body.height),
+        const lab = mx.querySelector('.mx-proflab')?.getBoundingClientRect();
+        return { narrow: mx.dataset.narrow, minis: mx.querySelectorAll('.mx-mini').length, capH: lab ? Math.round(lab.height) : null,
+          share: cells ? Math.round((100 * cells.width) / body.width) : null, gapL: cells && head ? Math.round(cells.left - head.right) : null, gapR: cells ? Math.round(body.right - cells.right) : null, w: Math.round(body.width), h: Math.round(body.height),
           titles: mx.querySelectorAll('[title]').length, btns, help: /휠|드래그 = /.test(mx.textContent ?? ''),
           tools: [...w.querySelectorAll('.core-win-tools [data-cmd]')].map((x) => x.getAttribute('data-cmd')) };
       }));
@@ -57,6 +59,9 @@ const SCENES = [
         await p.mouse.move(sc.w / 2, 8); await p.waitForTimeout(300);
       }
       check(`${sc.name}: no inner buttons (${m.map((x) => x.btns.length).join(' · ')}) · no help line (${m.map((x) => x.help).join(' · ')}) · a body's title is the frame's tooltip (${adopted ? 'taken' : 'left'})`, m.every((x) => x.btns.length === 0 && !x.help) && adopted, m);
+      // 3-나 걸음 5 (review S5-5 ⑦ · S5-6): a window under 720 px — no minimap · the captions one line (their long words the tooltip)
+      check(`${sc.name}: under 720 px narrow (${m.map((x) => `${x.w} px → ${x.narrow === '1' ? 'narrow' : 'wide'} · minimap ${x.minis} · captions ${x.capH} px`).join(' | ')})`,
+        m.every((x) => (x.w < 720 ? x.narrow === '1' && x.minis === 0 && x.capH != null && x.capH <= 20 : x.narrow === '0' && x.minis === 1)), m.map((x) => [x.w, x.narrow, x.minis, x.capH]));
       check(`${sc.name}: the frame's tool row has the index (${m.map((x) => x.tools.length).join(' · ')})`, m.every((x) => x.tools.includes('opt.rollmatrix.metric')), m.map((x) => x.tools));
       check(`${sc.name}: each body at least 320 × 220 (${m.map((x) => `${x.w}×${x.h}`).join(' · ')})`, m.every((x) => x.w >= 320 && x.h >= 220), m.map((x) => [x.w, x.h]));
       { // the body reaches the matrix's last row and the notes under it (scrolled)

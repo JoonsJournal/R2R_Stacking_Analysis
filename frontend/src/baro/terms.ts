@@ -409,6 +409,10 @@ registerTerms({
   'baro.mx.headRoll': '롤 코드 · 시작',
   'baro.mx.left': '← bar 1 · 롤 시작 (외경, 먼저 쌓음)',
   'baro.mx.right': '롤 끝 (내경, 최근) →',
+  // 3-나 걸음 5 (review S5-5 ⑦): a window under 720 px — the captions short, the long words their tooltip
+  'baro.mx.leftShort': '← bar 1',
+  'baro.mx.rightShort': '끝 →',
+  'baro.mx.profShort': '열 평균 ± 95% CI',
   'baro.mx.profShape': '롤별 형상 유형',
   'baro.mx.prof': '열 평균 ± 95% CI (표시 중 롤 {n}개, n<3 생략)',
   'baro.mx.bin': '{n}층 구간',

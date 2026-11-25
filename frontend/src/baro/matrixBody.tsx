@@ -39,7 +39,10 @@ export type BandCtx = {
   onM: (id: string, m: RollMatrix | null) => void; apis: Map<string, BandApi>; onUse: (id: string) => void;
   /** 걸음 4: this band takes the arrow keys (it holds the current bar) · ↑ ↓ past its rows go to the next band. */
   keys: boolean; onEdge: (id: string, dir: 1 | -1, x: number) => void;
+  /** 걸음 5: the window under 720 px (S5-5 ⑦). */
+  narrow: boolean;
 };
+const NARROW_PX = 720; // (review S5-6: 1366 with two windows = 565 inside · 1920 with two = 822 outside)
 type BandApi = { fit: () => void; clearRegion: () => void; enter: (dir: 1 | -1, x: number) => void };
 
 /** One model's matrix: the window's body (3-가), or a band of a mixed pick (3-나 — `band`). */
@@ -88,10 +91,11 @@ function OneMatrix({ resolved, opt, win, pick, view, menu, tip, look, report, ba
   // (the window's height is the matrix's — rc8's divider is the window's size here)
   const box = useRef<HTMLDivElement | null>(null);
   const [h, setH] = useState(480);
+  const [bw, setBw] = useState(1000); // (걸음 5: the window's width — narrow under 720 px)
   useEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    const ro = new ResizeObserver(() => setH(Math.max(160, Math.floor(el.getBoundingClientRect().height) - 96)));
+    const ro = new ResizeObserver(() => { const r = el.getBoundingClientRect(); setH(Math.max(160, Math.floor(r.height) - 96)); setBw(Math.floor(r.width)); });
     ro.observe(el);
     return () => ro.disconnect();
   }, [settings.k]);
@@ -141,7 +145,7 @@ function OneMatrix({ resolved, opt, win, pick, view, menu, tip, look, report, ba
   return (
     <div ref={box} className={band ? 'baro-matrix-band' : 'baro-matrix-body baro-old'} data-testid={band ? 'matrix-band' : 'matrix-body'} data-model={model?.id}
       onPointerDown={band ? () => band.onUse(band.model.id) : undefined}
-      data-axis={band?.axisMax} data-compact={band ? (band.compact ? '1' : '0') : undefined} data-ds={model?.root} data-rolls={picked.join(',')} data-sel={selUid ?? ''} data-nrows={m ? order.length : 0} data-region={region?.length ?? 0}
+      data-axis={band?.axisMax} data-compact={band ? (band.compact ? '1' : '0') : undefined} data-narrow={(band ? band.narrow : bw < NARROW_PX) ? '1' : '0'} data-ds={model?.root} data-rolls={picked.join(',')} data-sel={selUid ?? ''} data-nrows={m ? order.length : 0} data-region={region?.length ?? 0}
       style={band ? { position: 'relative' } : { position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {m && (
         <PaintProvider value={paint}><WinHostContext.Provider value={wordsHost}>{/* (걸음 13: the words from the terms) */}
@@ -150,7 +154,7 @@ function OneMatrix({ resolved, opt, win, pick, view, menu, tip, look, report, ba
             onChange={(f, t) => view.set('period', f || t ? { from: f, to: t } : null)} />}
           <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
             cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} maxH={band ? band.maxH : h} selUid={selUid}
-            axisMax={band?.axisMax} compact={band?.compact ?? false} keysActive={band?.keys} onEdge={band ? (d, x) => band.onEdge(band.model.id, d, x) : undefined}
+            axisMax={band?.axisMax} compact={band?.compact ?? false} narrow={band ? band.narrow : bw < NARROW_PX} keysActive={band?.keys} onEdge={band ? (d, x) => band.onEdge(band.model.id, d, x) : undefined}
             onRowHeader={(row, k) => { if (model) pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); }}
             onCell={(i, k) => { if (model) pick(barAt(m, i), { ctrl: k?.ctrl, shift: k?.shift }); }}
             onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
@@ -200,6 +204,9 @@ function MatrixBands(props: BodyProps & { b: Bands }) {
   const [ms, setMs] = useState<Record<string, RollMatrix | null>>({});
   const onM = useMemo(() => (id: string, m: RollMatrix | null) => setMs((p) => (p[id] === m ? p : { ...p, [id]: m })), []);
   const apis = useRef(new Map<string, BandApi>()).current;
+  const root = useRef<HTMLDivElement | null>(null);
+  const [bw, setBw] = useState(1000);
+  useEffect(() => { const el = root.current; if (!el) return undefined; const ro = new ResizeObserver(() => setBw(Math.floor(el.getBoundingClientRect().width))); ro.observe(el); return () => ro.disconnect(); }, []);
   const [use, setUse] = useState<string | null>(null);
   const opened = b.bands.filter((x) => open.has(x.model.id));
   const using = use && open.has(use) ? use : opened[0]?.model.id ?? null; // (the band in use: its column profile and minimap)
@@ -239,13 +246,13 @@ function MatrixBands(props: BodyProps & { b: Bands }) {
   const menuBand = useRef<string | null>(null);
   handlers.current['matrix.bandFold'] = () => { if (menuBand.current) toggle(menuBand.current); };
   return (
-    <div className="baro-matrix-body baro-old" data-testid="matrix-body" data-bands={b.bands.length} data-open={opened.length} data-left={b.left.rolls}
+    <div ref={root} className="baro-matrix-body baro-old" data-testid="matrix-body" data-bands={b.bands.length} data-open={opened.length} data-left={b.left.rolls}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {opened.length > 0 && !all && <div className="small muted" data-testid="mx-range-note">{t('baro.mx.band.range', { a: loaded.length, b: opened.length })}</div>}
       {b.bands.map((x) => (
         <BandRow key={x.model.id} band={x} isOpen={open.has(x.model.id)} toggle={() => toggle(x.model.id)} props={props}
           ctx={{ model: x.model, marks: x.marks, axisMax, scale: scale ?? undefined, compact: x.model.id !== using,
-            maxH: Math.min(BAND_MAX_H, x.rolls * BAND_ROW + BAND_AXIS), onM, apis, onUse: setUse, keys: x.model.id === keysBand, onEdge }}
+            maxH: Math.min(BAND_MAX_H, x.rolls * BAND_ROW + BAND_AXIS), onM, apis, onUse: setUse, keys: x.model.id === keysBand, onEdge, narrow: bw < NARROW_PX }}
           onHead={(e) => props.pick(x.model, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
           onHeadMenu={(e, rolls) => { e.preventDefault(); menuBand.current = x.model.id; props.menu({ place: 'band', ref: x.model, refs: rolls, head: `${x.eq} · ${x.product}` }, e.clientX, e.clientY); }} />
       ))}
