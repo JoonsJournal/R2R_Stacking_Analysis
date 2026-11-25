@@ -59,6 +59,7 @@ def use_file(path: Path) -> None:
 
 def probe_sql(site: Site) -> tuple[str, list]:
     """The column names of the site's table (INFORMATION_SCHEMA — no rows of the table read)."""
+    # (no NOLOCK: a catalogue view, not the site table — it takes no lock on the rows the site writes; review S5-6 ③)
     sch, name = site.table.split(".", 1) if "." in site.table else ("dbo", site.table)
     return ("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s", [sch, name])
 

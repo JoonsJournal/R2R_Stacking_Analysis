@@ -48,6 +48,7 @@ def test_only_the_manifest_ships():
     # secrets never, whatever the manifest says
     bad = {**m, "include": [*m["include"], "config/**", "docker/**"]}
     assert not mb.included("config/sites.yaml", bad) and not mb.included("config/secrets.yaml", bad) and not mb.included("docker/compose.yml", bad)
+    assert not mb.included("config/site_columns.json", bad)  # (written while running — which optional columns a site has; U-133 · review S5-6 ②)
     # the user's README and CHANGELOG come from packaging/ (REVIEW_S1_1 3장 ③)
     assert m["map"] == {"packaging/README.txt": "README.txt", "packaging/CHANGELOG.md": "docs/CHANGELOG.md"}
     for frm in m["map"]:

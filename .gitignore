@@ -47,6 +47,8 @@ docker/tls/
 config/sites.yaml
 config/secrets.yaml
 config/site_stats.json
+# which optional columns a site's table has (backend/app/site_columns.py — written while running; U-133)
+config/site_columns.json
 config/equipment_sizes.yaml
 # a site's equipment list cache (app/catalog.py) — stays on that PC
 data/catalog/
