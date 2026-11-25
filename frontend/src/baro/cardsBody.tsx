@@ -3,7 +3,7 @@
 // the card chooses its own: 요약 · 비교 the rolls taken, 롤 비교 all), for 롤 요약 its bars and the rolls' one line (1 ~ 5) —
 // and the frame's store asks them (once for windows that ask the same); their waiting · failing are the frame's words.
 // A model picked = no roll chosen (rc8: the rolls shown); rolls or bars picked = those rolls.
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { t } from '../core/terms';
 import { MemoryRouter } from 'react-router-dom';
 import type { BarSummary, RollMatrix } from '../api';
@@ -14,6 +14,7 @@ import { useResult, type Question } from '../core/results';
 import { keyOf, type TargetRef } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import { WinDataContext, type WinData } from '../lib/winData';
+import { WinHostContext, type WinHost } from '../lib/winStore';
 import { RollCompare, RollStats, RollSummary } from '../views/roll/Cards';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
@@ -34,7 +35,7 @@ export function cardsTarget(units: { ref: TargetRef; from: TargetRef[] }[]): { m
 }
 
 export function makeCardsBody(card: Card) {
-  return function CardsBody({ resolved, opt, win, report }: BodyProps) {
+  return function CardsBody({ resolved, opt, win, report, tip }: BodyProps) {
     // 걸음 12 (as the FP bodies — S4-24 §2): colours by name and the frame's text sizes in both themes
     const th = theme();
     const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -51,17 +52,20 @@ export function makeCardsBody(card: Card) {
     // (롤 비교 — review S5-2 §6: its head says how many rolls and that they are not the rolls chosen)
     const nRows = m?.rows.length ?? null;
     useEffect(() => { if (card === 'stats') report?.({ line: nRows != null ? t('baro.rollstats.line', { n: nRows }) : null }); }, [nRows]); // eslint-disable-line react-hooks/exhaustive-deps
+    // 걸음 8: what the pointer is over — the frame's tooltip (Recharts' own box is not drawn in a 2판 window)
+    const tipR = useRef(tip); tipR.current = tip;
+    const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y) }), []);
     const data = useMemo<WinData>(() => ({ concl: { data: rC.cell?.data ?? null, err: null, retry: rC.start } }), [rC.cell]); // eslint-disable-line react-hooks/exhaustive-deps
     if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
     return (
       <div className={`baro-cards-body baro-old${card === 'sum' ? '' : ' baro-cards-fill'}`} data-testid={`cards-body-${card}`} data-rolls={rolls.join(',')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
         {m && (
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's parts' links · LoadState — the old app's router flags) */}
-          <PaintProvider value={paint}><WinDataContext.Provider value={data}>
+          <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinDataContext.Provider value={data}>
             {card === 'sum' && <RollSummary m={m} rolls={rolls} bars={bars} from={null} to={null} err={rB.cell?.state === 'failed' ? rB.cell.why ?? '' : null} onRetry={rB.start} />}
             {card === 'cmp' && <RollCompare m={m} rolls={rolls} />}
             {card === 'stats' && <RollStats m={m} fill />}
-          </WinDataContext.Provider></PaintProvider>
+          </WinDataContext.Provider></WinHostContext.Provider></PaintProvider>
           </MemoryRouter>
         )}
         <CellSay cell={rM.cell} start={rM.start} leave={rM.leave} />

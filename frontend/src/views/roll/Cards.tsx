@@ -6,6 +6,7 @@ import { api, type BarSummary, type ConclusionFragment, type RollMatrix } from '
 import { useEffect, useRef, useState } from 'react';
 import { useAsync } from '../../hooks';
 import { useWinData } from '../../lib/winData';
+import { useWinHost } from '../../lib/winStore';
 import { usePaint } from '../../lib/chartPaint';
 import { FragmentLine } from '../../components/FragmentLine';
 import { sumDist } from '../../lib/qualityMetrics';
@@ -104,6 +105,10 @@ export function CellLegend({ m }: { m: RollMatrix }) {
 export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
   const { pc } = usePaint(); // (5단계 차례 2 걸음 12: colours by name in a 2판 window — the old frame: rc8's)
   const col = (i: number) => pc(`baro-compare-${i % 5}`, COMPARE_COLORS[i % 5]);
+  // (차례 2 걸음 8: a 2판 window — the pointed values in the frame's tooltip at the pointer; the old frame: Recharts' own box)
+  const host = useWinHost();
+  const at = useRef({ x: 0, y: 0 });
+  const pos = (x: unknown) => `위치 ${axisLabel(m, m.col_mode === 'bar' ? Math.floor(Number(x)) : Number(x))}`;
   const c = m.cells;
   const series = rolls.map((rid) => {
     const r = m.rows.findIndex((x) => x.roll_id === rid);
@@ -119,13 +124,14 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
     <div className="panel">
       <span className="panel-title">선택 롤 프로파일 비교</span>
       {m.kind === 'categorical' ? <div className="small muted mx-cardempty">형상 유형은 선 비교 없음 — 연속 지수를 고르세요</div> : series.length ? (
-        <div style={{ height: 140 }}>
+        <div style={{ height: 140 }} onPointerMove={(e) => { at.current = { x: e.clientX, y: e.clientY }; }} onPointerLeave={() => host?.tip?.(null, 0, 0)}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart margin={{ top: 6, right: 8, bottom: 0, left: -12 }}>
               <CartesianGrid stroke={pc('chart-rule-faint', '#EEF0F3')} />
               <XAxis dataKey="x" type="number" domain={[0, m.axis.max]} tick={{ fontSize: 9 }} tickFormatter={(x) => axisLabel(m, m.col_mode === 'bar' ? Math.floor(x) : x)} />
               <YAxis tick={{ fontSize: 9 }} width={44} />
-              <Tooltip formatter={(v) => fmt(Number(v), 2)} labelFormatter={(x) => `위치 ${axisLabel(m, m.col_mode === 'bar' ? Math.floor(Number(x)) : Number(x))}`} />
+              {host?.tip ? <Tooltip content={<FrameTip tip={host.tip} at={at} head={pos} />} />
+                : <Tooltip formatter={(v) => fmt(Number(v), 2)} labelFormatter={(x) => pos(x)} />}
               {series.map((s) => (
                 <Line key={s.rid} data={s.pts} dataKey="y" name={rollLabel(s.rid, m.rows.map((x) => x.roll_id))} stroke={col(rolls.indexOf(s.rid))} strokeWidth={1.6}
                   dot={m.col_mode === 'bar' ? { r: 1.5 } : false} isAnimationActive={false} />
@@ -140,6 +146,16 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
       </div>
     </div>
   );
+}
+
+/** 차례 2 걸음 8: Recharts' tooltip content in a 2판 window — draws nothing; says its lines in the frame's tooltip. */
+function FrameTip({ active, payload, label, tip, at, head }: { active?: boolean; payload?: { name?: string; value?: unknown }[]; label?: unknown;
+  tip: (lines: string[] | null, x: number, y: number) => void; at: { current: { x: number; y: number } }; head: (x: unknown) => string }) {
+  const key = active && payload?.length ? `${String(label)}|${payload.map((p) => `${p.name}:${String(p.value)}`).join(',')}` : '';
+  useEffect(() => {
+    tip(key ? [head(label), ...(payload ?? []).map((p) => `${p.name ?? ''}: ${fmt(Number(p.value), 2)}`)] : null, at.current.x, at.current.y);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 /** Summary of the selected rolls (≤ 5), or of every roll shown in the period when none is selected

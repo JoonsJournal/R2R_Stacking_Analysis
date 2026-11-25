@@ -72,6 +72,15 @@ const IDS = ['rollsum', 'rollcmp', 'rollstats'];
     await p.waitForTimeout(2000);
     const five = await cmp.locator('.recharts-line').count();
     check(`step 4: five rolls — 프로파일 비교 five lines (${five})`, five === 5, five);
+    { // 걸음 8: the pointer over 프로파일 비교 — the frame's tooltip (the position · a line per roll) · Recharts' own box not drawn
+      const g = await cmp.locator('.recharts-surface').first().boundingBox();
+      await p.mouse.move(g.x + g.width * 0.4, g.y + g.height * 0.5); await p.mouse.move(g.x + g.width * 0.42, g.y + g.height * 0.5); await p.waitForTimeout(800);
+      const tip = ((await p.locator('.core-tip').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ');
+      const own = await cmp.locator('.recharts-default-tooltip').count();
+      check(`step 8: the pointer over 프로파일 비교 — the frame's tooltip ("${tip.slice(0, 50)}") · Recharts' box ${own}`, /^위치 /.test(tip) && /R00101000: /.test(tip) && own === 0, { tip, own });
+      await p.mouse.move(5, 300); await p.waitForTimeout(400);
+      check(`step 8: away — the tooltip goes (${await p.locator('.core-tip').count()})`, (await p.locator('.core-tip').count()) === 0);
+    }
     check(`step 4: no 4xx · 5xx asked (${bad.length})`, bad.length === 0, bad.slice(0, 4));
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   check('no page error', errors.length === 0, errors);
