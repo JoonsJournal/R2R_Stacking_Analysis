@@ -10,6 +10,7 @@ import { color, theme } from '../core/style/theme';
 import { useResult, type Question } from '../core/results';
 import { keyOf, type TargetRef } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
+import type { Pointer } from '../lib/link';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { limitsFor, scaleFor } from '../lib/matrixColor';
 import type { RangeMode } from '../lib/analysisSettings';
@@ -18,7 +19,7 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import './oldParts.css';
 
-export function MatrixBody({ resolved, opt, win, pick }: BodyProps) {
+export function MatrixBody({ resolved, opt, win, pick, view, menu }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's limits · the quality cut)
@@ -58,19 +59,29 @@ export function MatrixBody({ resolved, opt, win, pick }: BodyProps) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [settings.k]);
+  // 걸음 6 (ARCH_05 6.9 ④ — the channels through the window): the pointer is the group's signal (`ptr` — never kept; the
+  // matrix draws another window's as its hovered cell, the body not drawn again) · the region (dragged cells) is the
+  // window's own — its count said on the body (its menu "이 bar 들을 고름" is step 9)
+  const viewR = useRef(view); viewR.current = view;
+  const pointer = useMemo(() => ({
+    set: (uid: string | null) => viewR.current.live('ptr', { uid, layer: null, from: win, play: null } satisfies Pointer, 'ptr'),
+    sub: (f: (uid: string | null) => void) => viewR.current.sub('ptr', () => { const p = viewR.current.get('ptr') as Pointer | undefined; if (p && p.from !== win) f(p.uid ?? null); }),
+  }), [win]);
+  const [region, setRegion] = useState<number[] | null>(null);
   const eqp = model ? model.id.split('|') : ['', ''];
   const rollRef = (rollId: string): TargetRef => ({ root: model!.root, kind: 'roll', id: `${eqp[0]}|${eqp[1]}|${rollId}` });
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div ref={box} className="baro-matrix-body baro-old" data-testid="matrix-body" data-model={model?.id} data-ds={model?.root} data-rolls={picked.join(',')} data-sel={selUid ?? ''} data-nrows={m ? order.length : 0}
+    <div ref={box} className="baro-matrix-body baro-old" data-testid="matrix-body" data-model={model?.id} data-ds={model?.root} data-rolls={picked.join(',')} data-sel={selUid ?? ''} data-nrows={m ? order.length : 0} data-region={region?.length ?? 0}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {m && (
         <PaintProvider value={paint}>
           <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
             cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} maxH={h} selUid={selUid}
-            onRowHeader={(row) => { if (model) pick(rollRef(m.rows[row].roll_id), {}); }}
-            onCell={(i) => { if (model) pick({ root: model.root, kind: 'bar', id: m.cells.uid[i] }, {}); }}
-            onSelect={() => {}} />
+            onRowHeader={(row, k) => { if (model) pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); }}
+            onCell={(i, k) => { if (model) pick({ root: model.root, kind: 'bar', id: m.cells.uid[i] }, { ctrl: k?.ctrl, shift: k?.shift }); }}
+            onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
+            onContext={(i, x, y) => { if (model) menu(i >= 0 ? { root: model.root, kind: 'bar', id: m.cells.uid[i] } : model, x, y); }} />
         </PaintProvider>
       )}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />

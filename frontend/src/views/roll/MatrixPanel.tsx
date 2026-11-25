@@ -66,9 +66,14 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
-  editMode: boolean; onRowHeader: (row: number) => void; onCell: (cell: number) => void;
+  editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
+  /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
+   *  (`set`), another window's comes in (`sub` — drawn as the hovered cell; the body is not drawn again) · a right click (the
+   *  frame's quick menu — a cell index, -1 elsewhere; the old frame: the browser's menu and rc8's press). */
+  pointer?: { set: (uid: string | null) => void; sub: (f: (uid: string | null) => void) => () => void };
+  onContext?: (cell: number, x: number, y: number) => void;
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
@@ -504,6 +509,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
 
   // a drag selection refers to cells of one response: drop it when the data changes
   useEffect(() => { sel.current = null; setSelInfo(null); onSelect(null); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (5단계 차례 3-가 걸음 6: another window's pointer — the hovered cell, drawn by the matrix itself; never this window's own)
+  useEffect(() => (pointer ? pointer.sub((uid) => { if (main.current) main.current.dataset.ptr = uid ?? ''; const i = uid ? m.cells.uid.indexOf(uid) : -1; if (i !== hoverCell.current) { hoverCell.current = i; redraw(); } }) : undefined), [pointer, m]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // [맞춤] = initial view: all columns of the longest roll in the width (bar cells ≤ 200 px,
   // bar 1 at the right edge, spare width left), 24 px rows from the first roll
@@ -642,7 +649,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               const d = Math.floor(view.current.vy + (e.clientY - r.top) / view.current.ky);
-              if (d >= 0 && d < nRows) onRowHeader(order[d]);
+              if (d >= 0 && d < nRows) onRowHeader(order[d], { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey });
             }}
             onMouseMove={(e) => {  // the full name in the tooltip (the code only on low rows)
               const r = e.currentTarget.getBoundingClientRect();
@@ -692,19 +699,21 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
                 }
               }
               const i = hit(x, y);
-              if (i !== hoverCell.current) { hoverCell.current = i; redraw(); }
+              if (i !== hoverCell.current) { hoverCell.current = i; redraw(); pointer?.set(i >= 0 ? m.cells.uid[i] : null); }
               setTip(i >= 0 ? { x, y, cell: i } : null);
             }}
             onPointerUp={(e) => {
               const dr = drag.current;
               drag.current = null;
               if (!dr || dr.pan) return;
+              if (onContext && e.button === 2) return; // (a 2판 window: the right button is the quick menu's)
               if (dr.moved && sel.current) { finishSelection(sel.current); return; }
               const [x, y] = local(e);
               const i = hit(x, y);
-              if (i >= 0) onCell(i);
+              if (i >= 0) onCell(i, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey });
             }}
-            onPointerLeave={() => { hoverCell.current = -1; setTip(null); redraw(); }} />
+            onContextMenu={onContext ? (e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onContext(hit(e.clientX - r.left, e.clientY - r.top), e.clientX, e.clientY); } : undefined}
+            onPointerLeave={() => { hoverCell.current = -1; setTip(null); redraw(); pointer?.set(null); }} />
           {tipText && tip && (
             <div className="mx-tip" style={{ left: Math.min(tip.x + 14, W - 280), top: tip.y + 16 }}>
               <TipWho eq={m.equip_id} product={m.product} />

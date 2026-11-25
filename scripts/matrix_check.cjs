@@ -42,6 +42,49 @@ const BASE = process.argv[2];
     await p.mouse.click(mb.x + 10, mb.y + 12); await p.waitForTimeout(900);
     const c2 = await cur(), s2 = await body.getAttribute('data-sel');
     check(`step 4: a row head → its roll the current one, drawn chosen (${r1}) · a cell → its bar (${s2})`, /^R00101001@/.test(r1 ?? '') && /^EQ001\|CM03\|.+\|Bar\d+\|/.test(s2 ?? ''), { c1, r1, c2, s2 });
+    { // 걸음 5 (the marks): a row head clicked → drawn chosen — the time from the press to the mark (20 · p95 ≤ 150 ms)
+      const hb3 = await body.getByTestId('mx-head').boundingBox(), ms = [];
+      for (let k = 0; k < 20; k++) {
+        const before = await body.getAttribute('data-rolls');
+        const t0 = Date.now();
+        await p.mouse.click(hb3.x + 30, hb3.y + 12 + 24 * (k % 5));
+        await p.waitForFunction((b) => document.querySelector('[data-testid=matrix-body]')?.getAttribute('data-rolls') !== b, before, { timeout: 3000 }).catch(() => {});
+        ms.push(Date.now() - t0);
+      }
+      ms.sort((x, y) => x - y);
+      const p95 = ms[Math.floor(ms.length * 0.95) - 1];
+      check(`step 5: a row head → the mark — p95 ${p95} ms of 20 (≤ 150)`, p95 <= 150, ms);
+    }
+    { // 걸음 6: the channels — Ctrl + a row head adds that roll to the group (the frame's pick with its modifiers) · the
+      // pointer goes to the group and another matrix draws it (data-ptr) · a dragged region is the window's (its count) ·
+      // a right click on a cell = the frame's quick menu for that bar (not the browser's, not rc8's press)
+      await p.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click(); await p.waitForTimeout(300);
+      await row(4, 0).click(); await p.waitForTimeout(1200); // (a roll: the group is that roll — the matrix shows its model)
+      const hb2 = await body.getByTestId('mx-head').boundingBox();
+      await p.keyboard.down('Meta'); await p.mouse.click(hb2.x + 30, hb2.y + 12 + 24 * 2); await p.keyboard.up('Meta'); await p.waitForTimeout(1000); // (mouse.click has no modifiers — the key held)
+      const foot2 = (await p.getByTestId('explorer-foot').innerText()).replace(/\s+/g, ' ');
+      const rolls2 = await body.getAttribute('data-rolls');
+      check(`step 6: Ctrl + a row head adds its roll (foot "${foot2.slice(0, 30)}" · drawn ${rolls2})`, /^롤 2 /.test(foot2) && (rolls2 ?? '').split(',').length === 2, { foot2, rolls2 });
+      // a second matrix (the cards' windows closed — the board has room): the pointer from the first
+      for (let k = 0; k < 3; k++) { const w = p.locator('.core-win:has(.baro-cards-body)').first(); if (await w.count()) { await w.locator('[data-cmd="win.close"]').click(); await p.waitForTimeout(200); } }
+      await p.click('.core-ribbon [data-cmd="open.rollmatrix"]'); await p.waitForTimeout(2000);
+      const mxs = p.getByTestId('matrix-body');
+      const m1 = await mxs.nth(0).getByTestId('mx-main').boundingBox();
+      await p.mouse.move(m1.x + 10, m1.y + 12); await p.mouse.move(m1.x + 12, m1.y + 12); await p.waitForTimeout(500);
+      const ptr = await mxs.nth(1).getByTestId('mx-main').getAttribute('data-ptr');
+      await p.mouse.move(5, 500); await p.waitForTimeout(400);
+      const ptr2 = await mxs.nth(1).getByTestId('mx-main').getAttribute('data-ptr');
+      check(`step 6: the pointer over one matrix — the other draws it (${ptr}) · away — gone ("${ptr2}")`, /\|Bar\d+\|/.test(ptr ?? '') && ptr2 === '', { ptr, ptr2 });
+      // a region dragged
+      await p.mouse.move(m1.x + 10, m1.y + 10); await p.mouse.down(); await p.mouse.move(m1.x + 120, m1.y + 60, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(400);
+      const reg = Number(await mxs.nth(0).getAttribute('data-region'));
+      check(`step 6: a region dragged — the window's (${reg} cells)`, reg > 3, reg);
+      // a right click on a cell
+      await p.mouse.click(m1.x + 10, m1.y + 12, { button: 'right' }); await p.waitForTimeout(500);
+      const qh = (await p.locator('[data-testid=quick-menu] .core-menu-head').textContent().catch(() => '')) ?? '';
+      check(`step 6: a right click on a cell — the frame's quick menu for that bar ("${qh}") · the page stays`, /Bar ?\d+/.test(qh) && !/\/bar\//.test(p.url()), { qh, url: p.url() });
+      await p.keyboard.press('Escape');
+    }
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   check('no page error', errors.length === 0, errors);
   await b.close();
