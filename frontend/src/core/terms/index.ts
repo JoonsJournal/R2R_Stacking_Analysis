@@ -189,6 +189,7 @@ registerTerms({
   'core.state.empty': '선택한 것이 없습니다 — 탐색기에서 선택하세요',
   'core.state.over': '{n}개 — 이 창은 {max}개까지 그립니다 · 탐색기에서 {max}개 이하로',
   'core.state.loading': '불러오는 중',
+  'core.state.none': '대상 없음 — 고른 것이 이 창이 그리는 범위에 없습니다',
   'core.state.few': '{min}개 이상 선택하세요',
   'core.state.unfit': '이 창이 받지 않는 종류 {n}개',
   'core.state.mixed': '{kind} 하나만 — 지금 {n}종류',

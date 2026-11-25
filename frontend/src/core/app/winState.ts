@@ -6,7 +6,10 @@ import type { Resolved } from '../targets';
 export function stateOf(r: Resolved | null, showPicked: () => void, words: Partial<Record<string, string>> = {}, paged = false): WinState {
   if (!r) return { k: 'ok' };
   const s = r.state;
-  if (s.k === 'ok' || s.k === 'empty') return { k: 'ok' };
+  if (s.k === 'ok') return { k: 'ok' };
+  // (review S5-5 ⑧: nothing picked — the body's own word; something picked but nothing of it here — said, never a blank body
+  //  nor a wait: "loading" is only for what is still being read)
+  if (s.k === 'empty') return r.n.picked > 0 ? { k: 'say', term: 'core.state.none', tone: 'info' } : { k: 'ok' };
   if (words[s.k]) return { k: 'say', term: words[s.k]!, slots: 'n' in s ? { n: s.n as number } : {}, tone: 'warn' }; // (the kind's own words)
   if (s.k === 'loading') return { k: 'say', term: 'core.state.loading', tone: 'wait' };
   // (over what the kind takes but paged — `takes.over === 'page'`: the current one is drawn; a refused set speaks — S4-59)
