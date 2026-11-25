@@ -4,7 +4,7 @@
 // frame's store). The rolls' what-if is the window's command (pressed: asked; 1 ~ 4 rolls picked — else off with why).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import type { MarginGrade, RollMatrix, WhatIfShare } from '../api';
+import type { CompareEquip, MarginGrade, RollMatrix, WhatIfShare } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
@@ -40,6 +40,12 @@ export function MarginBody({ resolved, opt, win, view, report, tip, menu, look }
   const metric = String(opt.metric ?? 'Tilt');
   const qG = useMemo<Question | null>(() => (model && rolls.length ? { what: 'margingrade', root: model.root, target, opt: { metric, rolls } } : null), [target, metric, rolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const rG = useResult(win, qG, 'sum');
+  // the equipment's 초기 20층 예측력 (rc8's line under the panels): asked only when these bars have MARGIN — without it the
+  // line says nothing (rc8 asked always and hid a refusal)
+  const hasMargin = !!((rG.cell?.data ?? null) as MarginGrade | null)?.points.length;
+  const qE = useMemo<Question | null>(() => (model && hasMargin ? { what: 'compareequip', root: model.root, target } : null), [target, hasMargin]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rE = useResult(`${win}:e`, qE, 'sum');
+  const ce = (rE.cell?.data ?? null) as CompareEquip | null;
   // the what-if: asked when the window's command is pressed — for these rolls (a new pick asks again only when pressed again)
   const can = picked.length > 0 && picked.length <= WI_MAX;
   const wkey = `${target}|${picked.join(',')}`;
@@ -72,6 +78,7 @@ export function MarginBody({ resolved, opt, win, view, report, tip, menu, look }
             <MarginGradeTab eq={eq} product={product} rolls={rolls} picked={picked.length > 0} given={{
               metric,
               mg: { data: (rG.cell?.data ?? null) as MarginGrade | null, err: failed(rG.cell), retry: rG.start },
+              early: ce && ce.available ? ce.early ?? null : null,
               whatif: { can, on, data: (rW.cell?.data ?? null) as { cut: string; rolls: ({ roll_id: string } & WhatIfShare)[] } | null, err: failed(rW.cell), retry: rW.start },
             }} />
           </WinHostContext.Provider></PaintProvider>
