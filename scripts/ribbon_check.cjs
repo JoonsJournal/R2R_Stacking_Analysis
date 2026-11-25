@@ -60,8 +60,10 @@ const BASE = process.argv[2];
     // S4-22: the moved one (the model window's FP 연속 차트) on the 롤 분석 tab too — first in 층 흐름, no mark; the tab's groups in the 1판 order
     const groups = await a.locator('.core-ribbon-panel .core-group').evaluateAll((gs) => gs.map((g) => [g.querySelector('.core-group-name')?.textContent, [...g.querySelectorAll('[data-cmd]')].map((x) => [x.getAttribute('data-cmd'), !!x.querySelector('[data-badge]')])]));
     const flow = groups.find((g) => g[0] === '층 흐름');
-    check('S4-22: 롤 분석 — 개요 then 층 흐름; FP 연속 차트 first in 층 흐름 without a mark, the old ones after with it',
-      groups[0][0] === '개요' && groups[1][0] === '층 흐름' && flow && flow[1][0][0] === 'open.fprun' && flow[1][0][1] === false && flow[1].slice(1).every((x) => x[1]), groups.map((g) => g[0]).concat(flow ? JSON.stringify(flow[1]) : []));
+    // (5단계 차례 5: 롤 경향 joins 층 흐름 as a kind — the moved ones first without a mark, then the old ones with it)
+    const marks = flow ? flow[1].map((x) => x[1]) : [];
+    check('S4-22: 롤 분석 — 개요 then 층 흐름; FP 연속 차트 first in 층 흐름 without a mark, the moved ones before the old ones (with the mark)',
+      groups[0][0] === '개요' && groups[1][0] === '층 흐름' && flow && flow[1][0][0] === 'open.fprun' && flow[1][0][1] === false && marks.every((m, i) => !i || m || !marks[i - 1]) && marks.some((m) => m), groups.map((g) => g[0]).concat(flow ? JSON.stringify(flow[1]) : []));
     await Promise.all([a.waitForURL(/\/roll\//, { timeout: 15000 }), trend.click()]);
     await a.waitForTimeout(800);
     const u = new URL(a.url());

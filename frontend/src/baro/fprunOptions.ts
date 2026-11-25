@@ -72,5 +72,8 @@ export function parseStitch(s: string): { v: unknown } | { why: string } {
 }
 
 export const FPRUN_OPTIONS: OptionDef[] = [...WINDOW, ...KIND, ...GROUP, ...APP];
+/** 5단계 차례 5: the analysis condition (#22 · 23 — the group's) — 롤 경향 · 진단 carry the same two, so the group's one
+ *  condition is theirs too (an option of the group is kept by its key in the group's view) */
+export const RT_COND: OptionDef[] = GROUP.filter((o) => o.key === 'rtOut' || o.key === 'rtPick');
 /** UI_05's rows (one row may be more than one option — #24 is three, #22 · 23 are two). */
 export const FPRUN_ROWS = { window: 9, kind: 11, group: 4, app: 3 };

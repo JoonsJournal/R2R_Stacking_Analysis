@@ -12,6 +12,7 @@ import { MARGIN_OPTIONS, POOLED_OPTIONS } from './order4Options';
 import { PooledBody } from './pooledBody';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
+import { CHAIN_OPTIONS, DIAG_OPTIONS, TREND_OPTIONS } from './order5Options';
 import type { CmdCtx } from '../core/commands/types';
 import { baroTree } from './treeRef';
 import { toLegacy } from './legacy/bridge';
@@ -101,5 +102,17 @@ export const KINDS = defineKinds([
     done: true, // (걸음 15 켬 — opened here in a build given out; toOld stays for 옛 틀로)
     Body: id === 'rollpooled' ? PooledBody : MarginBody, ...(id === 'rollmargin' ? { commands: MARGIN_COMMANDS } : {}),
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: id === 'rollpooled' ? 'pooled' : 'margin' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+  })),
+  // 5단계 차례 5 (S5_차례5_걸음0_사슬_진단_경향.md · review S5-10): 품질 사슬 · 롤 경향 · 진단 — off, their places kept and why
+  // said (U-46), until their bodies come (걸음 4). One model at a time — several: paged; the rolls picked are marks (none: the
+  // period's first roll — Q4, rc8's). 롤 경향 · 진단 carry the group's analysis condition (the FP run chart's).
+  ...(['rollchain', 'rolltrend', 'rolldiag'] as const).map((id): WindowKind => ({
+    id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollchain' ? 'a-chain' : id === 'rolltrend' ? 'a-trend' : 'info',
+    // (rc8's rows' places and sizes — 품질 사슬 · 롤 경향 big, 진단 small; a big one goes before the small ones of its group)
+    ribbon: id === 'rollchain' ? [{ tab: 'tab.roll', group: 'baro.g.quality', big: true }] : id === 'rolltrend' ? [{ tab: 'tab.home', group: 'baro.g.often', big: true }, { tab: 'tab.roll', group: 'baro.g.flow', big: true }] : [{ tab: 'tab.roll', group: 'baro.g.rview' }],
+    unit: 'baro-unit-roll',
+    takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    options: id === 'rollchain' ? CHAIN_OPTIONS : id === 'rolltrend' ? TREND_OPTIONS : DIAG_OPTIONS, min: { w: 360, h: 240 },
+    off: 'baro.off.order5Body', Body: () => null,
   })),
 ]);
