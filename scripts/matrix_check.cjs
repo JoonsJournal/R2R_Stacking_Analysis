@@ -85,6 +85,21 @@ const BASE = process.argv[2];
       check(`step 6: a right click on a cell — the frame's quick menu for that bar ("${qh}") · the page stays`, /Bar ?\d+/.test(qh) && !/\/bar\//.test(p.url()), { qh, url: p.url() });
       await p.keyboard.press('Escape');
     }
+    { // 걸음 8: what the pointer is over — the frame's tooltip (a cell: bar · roll · time · value …; a row head: the roll) ·
+      // rc8's own box not drawn · a double click on a cell = the detail pane on that bar, the page stays
+      const b0 = p.getByTestId('matrix-body').first();
+      const g = await b0.getByTestId('mx-main').boundingBox();
+      await p.mouse.move(g.x + 10, g.y + 12); await p.mouse.move(g.x + 12, g.y + 12); await p.waitForTimeout(700);
+      const t1 = ((await p.locator('.core-tip').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' '), own = await b0.locator('.mx-tip').count();
+      const hd = await b0.getByTestId('mx-head').boundingBox();
+      await p.mouse.move(hd.x + 30, hd.y + 12); await p.mouse.move(hd.x + 32, hd.y + 13); await p.waitForTimeout(700);
+      const t2 = ((await p.locator('.core-tip').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' '), title = await b0.getByTestId('mx-head').getAttribute('title');
+      check(`step 8: a cell → the frame's tooltip ("${t1.slice(0, 40)}") · rc8's box ${own} · a row head → ("${t2.slice(0, 30)}") · no browser title (${title})`, /Bar ?\d+/.test(t1) && own === 0 && /^R\d{8}/.test(t2) && !title, { t1, own, t2, title });
+      await p.mouse.dblclick(g.x + 10, g.y + 12); await p.waitForTimeout(1200);
+      const dp = (await p.locator('[data-testid=detail]').textContent().catch(() => '')) ?? '';
+      check(`step 8: a double click on a cell — the detail pane on that bar (${(dp.match(/Bar\s?\d+/) ?? [''])[0]}) · the page stays`, /Bar\s?\d+/.test(dp) && !/\/bar\//.test(p.url()), dp.slice(0, 100));
+      await p.keyboard.press('Escape');
+    }
     { // 걸음 7 (review S5-3 · fix 13): the period is the group's view — dragged on the matrix's period bar: the matrix and the
       // cards ask once in it (from · to) · 롤 요약's NG counts only in it · a plain press on the bar keeps it (rc8 cleared it)
       await p.click('.core-ribbon [data-cmd="open.rollsum"]'); await p.getByTestId('cards-body-sum').getByTestId('sum-ng').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500); // (step 6 closed the cards)

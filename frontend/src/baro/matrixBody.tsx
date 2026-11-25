@@ -20,7 +20,7 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import './oldParts.css';
 
-export function MatrixBody({ resolved, opt, win, pick, view, menu }: BodyProps) {
+export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's limits · the quality cut)
@@ -87,6 +87,7 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu }: BodyProps) 
             onRowHeader={(row, k) => { if (model) pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); }}
             onCell={(i, k) => { if (model) pick({ root: model.root, kind: 'bar', id: m.cells.uid[i] }, { ctrl: k?.ctrl, shift: k?.shift }); }}
             onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
+            onTip={tip} onDouble={(i) => { if (model) look({ root: model.root, kind: 'bar', id: m.cells.uid[i] }); }} // (걸음 8: the frame's tooltip · the detail pane — U-43)
             onContext={(i, x, y) => { if (model) menu(i >= 0 ? { root: model.root, kind: 'bar', id: m.cells.uid[i] } : model, x, y); }} />
         </PaintProvider>
       )}

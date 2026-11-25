@@ -66,7 +66,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -74,6 +74,10 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
    *  frame's quick menu — a cell index, -1 elsewhere; the old frame: the browser's menu and rc8's press). */
   pointer?: { set: (uid: string | null) => void; sub: (f: (uid: string | null) => void) => () => void };
   onContext?: (cell: number, x: number, y: number) => void;
+  /** 걸음 8 (a 2판 window): what the pointer is over in the frame's tooltip (a cell's lines · a row head's) — rc8's own box
+   *  and the head's browser title are not drawn · a double click = the detail pane on that bar (U-43). */
+  onTip?: (lines: string[] | null, x: number, y: number) => void;
+  onDouble?: (cell: number) => void;
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
@@ -645,7 +649,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         </div>
 
         <div style={{ position: 'relative' }}>
-          <canvas ref={head} className="mx-canvas" style={{ cursor: 'pointer' }} data-testid="mx-head"
+          <canvas ref={head} className="mx-canvas" style={{ cursor: 'pointer' }} data-testid="mx-head" onMouseLeave={onTip ? () => onTip(null, 0, 0) : undefined}
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               const d = Math.floor(view.current.vy + (e.clientY - r.top) / view.current.ky);
@@ -655,7 +659,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
               const r = e.currentTarget.getBoundingClientRect();
               const d = Math.floor(view.current.vy + (e.clientY - r.top) / view.current.ky);
               const row = d >= 0 && d < nRows ? m.rows[order[d]] : null;
-              e.currentTarget.title = row ? `${row.roll_id} · 시작 ${row.start?.slice(0, 16).replace('T', ' ') ?? '–'} · bar ${row.n_valid}${row.n_ng ? ` + NG ${row.n_ng}` : ''}` : '';
+              const words = row ? `${row.roll_id} · 시작 ${row.start?.slice(0, 16).replace('T', ' ') ?? '–'} · bar ${row.n_valid}${row.n_ng ? ` + NG ${row.n_ng}` : ''}` : '';
+              if (onTip) onTip(words ? [words] : null, e.clientX, e.clientY); else e.currentTarget.title = words;
             }} />
           <div className="mx-headdrag" role="separator" aria-orientation="vertical" aria-label="롤 머리글 폭" title="끌어서 머리글 폭 조절"
             onPointerDown={(e) => {
@@ -701,6 +706,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
               const i = hit(x, y);
               if (i !== hoverCell.current) { hoverCell.current = i; redraw(); pointer?.set(i >= 0 ? m.cells.uid[i] : null); }
               setTip(i >= 0 ? { x, y, cell: i } : null);
+              onTip?.(i >= 0 ? cellTip(m, i) : null, e.clientX, e.clientY);
             }}
             onPointerUp={(e) => {
               const dr = drag.current;
@@ -713,8 +719,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
               if (i >= 0) onCell(i, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey });
             }}
             onContextMenu={onContext ? (e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onContext(hit(e.clientX - r.left, e.clientY - r.top), e.clientX, e.clientY); } : undefined}
-            onPointerLeave={() => { hoverCell.current = -1; setTip(null); redraw(); pointer?.set(null); }} />
-          {tipText && tip && (
+            onPointerLeave={() => { hoverCell.current = -1; setTip(null); redraw(); pointer?.set(null); onTip?.(null, 0, 0); }}
+            onDoubleClick={onDouble ? (e) => { const r = e.currentTarget.getBoundingClientRect(); const i = hit(e.clientX - r.left, e.clientY - r.top); if (i >= 0) onDouble(i); } : undefined} />
+          {tipText && tip && !onTip && (
             <div className="mx-tip" style={{ left: Math.min(tip.x + 14, W - 280), top: tip.y + 16 }}>
               <TipWho eq={m.equip_id} product={m.product} />
               {tipText.map((l, k) => <div key={k} className={k === 0 ? 'b' : l.startsWith('·') ? 'muted' : ''}>{l}</div>)}
