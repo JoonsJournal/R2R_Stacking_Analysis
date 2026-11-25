@@ -13,6 +13,7 @@ import { useResult, type Question } from '../core/results';
 import { keyOf, type TargetRef } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import type { Pointer } from '../lib/link';
+import { WinHostContext, type WinHost } from '../lib/winStore';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { limitsFor, scaleFor } from '../lib/matrixColor';
 import type { RangeMode } from '../lib/analysisSettings';
@@ -33,6 +34,7 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's limits · the quality cut)
+  const wordsHost = useMemo<WinHost>(() => ({ w: (k, sl) => t(k, sl) }), []);
   // 걸음 12 (as the FP bodies' 12-가 — S4-24 §2): rc8's canvas neutrals by the theme's names · its fonts the frame's 12 px
   // (the colours with a meaning — grades · the index's scale · causes · shapes — stay rc8's)
   const mxPaint = useMemo(() => ({
@@ -102,7 +104,7 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
     <div ref={box} className="baro-matrix-body baro-old" data-testid="matrix-body" data-model={model?.id} data-ds={model?.root} data-rolls={picked.join(',')} data-sel={selUid ?? ''} data-nrows={m ? order.length : 0} data-region={region?.length ?? 0}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {m && (
-        <PaintProvider value={paint}>
+        <PaintProvider value={paint}><WinHostContext.Provider value={wordsHost}>{/* (걸음 13: the words from the terms) */}
           {/* (rc8's period bar — the bars per hour, dragged to choose: the group's period · a plain press does not clear it) */}
           <PeriodFilter m={m} from={period?.from ?? null} to={period?.to ?? null} clickClears={false}
             onChange={(f, t) => view.set('period', f || t ? { from: f, to: t } : null)} />
@@ -121,7 +123,7 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
               else if (at.cells) menu({ place: 'col', refs: at.cells.map(bar), head: t('baro.matrix.at.col', { n: at.cells.length }) }, x, y);
               else menu({ place: 'empty', head: t('baro.kind.rollmatrix') }, x, y);
             }} />
-        </PaintProvider>
+        </WinHostContext.Provider></PaintProvider>
       )}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
     </div>

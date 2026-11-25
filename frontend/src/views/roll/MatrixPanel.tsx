@@ -14,6 +14,7 @@ import { cellColors, colorOf, NG_FILL, type Scale, shapeCss } from '../../lib/ma
 import { GRADE_COLORS, GRADES } from '../../lib/grade';
 import { currentCut, pLe } from '../../lib/qualityCut';
 import { CAUSE_COLORS } from '../../lib/palette';
+import { useWinWords, useWinWordsNode } from '../../lib/winStore';
 
 const ROW_PX = 24; // 22 px cell + 2 px gap (wireframe)
 const MAX_H = 480;
@@ -102,6 +103,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const inkP = (c: string) => (paintR.current ? paintR.current.ink(c) : ink(c));
   const rawP = (c: string) => (paintR.current ? paintR.current.ink(c) : c);
   const fontP = (x: string) => (paintR.current ? paintR.current.font(x) : x);
+  const w = useWinWords(), wn = useWinWordsNode(); // (걸음 13: the terms' words in a 2판 window — rc8's in the old frame, its JSX as it was)
   const wrap = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLCanvasElement>(null);
   const head = useRef<HTMLCanvasElement>(null);
@@ -686,17 +688,17 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   return (
     <div className="mx" onPointerEnter={() => { overR.current = true; }} onPointerMove={() => { overR.current = true; }} onPointerDown={() => { overR.current = true; }} onPointerLeave={() => { overR.current = false; }}>
       <div className="mx-grid" style={{ gridTemplateColumns: `${HW}px minmax(0, 1fr) 110px` }}>
-        <div className="mx-headcols"><span>롤 코드 · 시작</span><span>bar</span></div>
+        <div className="mx-headcols"><span>{w('baro.mx.headRoll', {}, '롤 코드 · 시작')}</span><span>bar</span></div>
         <div ref={wrap} style={{ minWidth: 0 }}>
           <div className="mx-proflab">
-            <span>← bar 1 · 롤 시작 (외경, 먼저 쌓음)</span>
-            <span className="mx-proftitle">{m.kind === 'categorical' ? '롤별 형상 유형' : `열 평균 ± 95% CI (표시 중 롤 ${m.n_rolls}개, n<3 생략)`}{m.col_mode === 'cum' && m.axis.bin ? ` · ${m.axis.bin.toLocaleString()}층 구간` : ''}</span>
-            <span>롤 끝 (내경, 최근) →</span>
+            <span>{w('baro.mx.left', {}, '← bar 1 · 롤 시작 (외경, 먼저 쌓음)')}</span>
+            <span className="mx-proftitle">{m.kind === 'categorical' ? w('baro.mx.profShape', {}, '롤별 형상 유형') : w('baro.mx.prof', { n: m.n_rolls }, `열 평균 ± 95% CI (표시 중 롤 ${m.n_rolls}개, n<3 생략)`)}{m.col_mode === 'cum' && m.axis.bin ? ` · ${w('baro.mx.bin', { n: m.axis.bin.toLocaleString() }, `${m.axis.bin.toLocaleString()}층 구간`)}` : ''}</span>
+            <span>{w('baro.mx.right', {}, '롤 끝 (내경, 최근) →')}</span>
           </div>
           <canvas ref={prof} className="mx-canvas" />
         </div>
         <div className="mx-mini">
-          <span>미니맵 · 전체 {m.n_rolls}롤</span>
+          <span>{wn('baro.mx.mini', { n: m.n_rolls }, <>미니맵 · 전체 {m.n_rolls}롤</>)}</span>
           <canvas ref={mini} className="mx-canvas mx-minimap"
             onPointerDown={(e) => { miniDrag.current = true; e.currentTarget.setPointerCapture(e.pointerId); miniMove(e); }}
             onPointerMove={(e) => miniDrag.current && miniMove(e)}
@@ -715,10 +717,10 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
               const r = e.currentTarget.getBoundingClientRect();
               const d = Math.floor(view.current.vy + (e.clientY - r.top) / view.current.ky);
               const row = d >= 0 && d < nRows ? m.rows[order[d]] : null;
-              const words = row ? `${row.roll_id} · 시작 ${row.start?.slice(0, 16).replace('T', ' ') ?? '–'} · bar ${row.n_valid}${row.n_ng ? ` + NG ${row.n_ng}` : ''}` : '';
+              const words = row ? w('baro.mx.rowTip', { roll: row.roll_id, at: row.start?.slice(0, 16).replace('T', ' ') ?? '–', n: `${row.n_valid}${row.n_ng ? ` + NG ${row.n_ng}` : ''}` }, `${row.roll_id} · 시작 ${row.start?.slice(0, 16).replace('T', ' ') ?? '–'} · bar ${row.n_valid}${row.n_ng ? ` + NG ${row.n_ng}` : ''}`) : '';
               if (onTip) onTip(words ? [words] : null, e.clientX, e.clientY); else e.currentTarget.title = words;
             }} />
-          <div className="mx-headdrag" role="separator" aria-orientation="vertical" aria-label="롤 머리글 폭" title="끌어서 머리글 폭 조절"
+          <div className="mx-headdrag" role="separator" aria-orientation="vertical" aria-label={w('baro.mx.headW', {}, '롤 머리글 폭')} title={w('baro.mx.headWTip', {}, '끌어서 머리글 폭 조절')}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               const x0 = e.clientX, w0 = HW;
@@ -790,7 +792,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         <canvas ref={axis} className="mx-canvas" data-testid="mx-axis"
           onContextMenu={onContext ? (e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); const wx = view.current.vx + (e.clientX - r.left) / view.current.kx;
             onContext({ cells: order.flatMap((row) => Array.from(byRow[row]).filter((i) => m.cells.x0[i] <= wx && wx < m.cells.x1[i])) }, e.clientX, e.clientY); } : undefined} />
-        <div className="small muted" style={{ fontSize: 10, lineHeight: 1.2 }}>{m.kind === 'categorical' ? '롤 구성' : m.kind === 'grade' ? <>롤 등급 분포<br />C 이하</> : <>롤 평균<br />{m.unit}</>}</div>
+        <div className="small muted" style={{ fontSize: 10, lineHeight: 1.2 }}>{m.kind === 'categorical' ? w('baro.mx.meansShape', {}, '롤 구성') : m.kind === 'grade' ? <>{w('baro.mx.meansGrade', {}, '롤 등급 분포')}<br />{w('baro.mx.meansGradeC', {}, 'C 이하')}</> : <>{w('baro.mx.meansMean', {}, '롤 평균')}<br />{m.unit}</>}</div>
       </div>
       <div className="row small" style={{ minHeight: 28 }}>
         {!inFrame && <div className="row" style={{ gap: 6 }}>
@@ -800,9 +802,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         </div>}
         {selInfo && selStats ? (
           <>
-            <span className="chip">선택 {selInfo.cells.length}셀 · 롤 {selInfo.rows}개</span>
-            {m.kind !== 'categorical' && <span className="chip">평균 {fmt(selStats.mean, 2)} {m.unit} (95% CI {fmt(selStats.lo, 2)}…{fmt(selStats.hi, 2)}, n={selStats.n})</span>}
-            <span className="muted">{Object.entries(selStats.shapes).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${SHAPE_KO[k] ?? k} ${n}`).join(' · ')}</span>
+            <span className="chip">{wn('baro.mx.region', { n: selInfo.cells.length, r: selInfo.rows }, <>선택 {selInfo.cells.length}셀 · 롤 {selInfo.rows}개</>)}</span>
+            {m.kind !== 'categorical' && <span className="chip">{wn('baro.mx.regionMean', { v: fmt(selStats.mean, 2), u: m.unit, lo: fmt(selStats.lo, 2), hi: fmt(selStats.hi, 2), n: selStats.n }, <>평균 {fmt(selStats.mean, 2)} {m.unit} (95% CI {fmt(selStats.lo, 2)}…{fmt(selStats.hi, 2)}, n={selStats.n})</>)}</span>}
+            <span className="muted">{Object.entries(selStats.shapes).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${w(`baro.shape.${k}`, {}, SHAPE_KO[k] ?? k)} ${n}`).join(' · ')}</span>
             {!inFrame && <button type="button" className="btn sm" onClick={() => {
               const s = sel.current;
               if (!s) return;

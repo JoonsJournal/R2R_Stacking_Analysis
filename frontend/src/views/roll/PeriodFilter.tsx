@@ -8,6 +8,7 @@ import {
   type BrushAxis, type DragKind, dragRange, hitKind, parseLocal, pxToTime, queryToRange, type Range, rangeToQuery,
   timeToPx, toInputValue,
 } from '../../lib/brush';
+import { useWinWords, useWinWordsNode } from '../../lib/winStore';
 
 const H = 46, BAR_H = 32, PAD = 10;
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -18,6 +19,7 @@ export default function PeriodFilter({ m, from, to, onChange, clickClears = true
    *  the quick menu · Esc); the old frame keeps rc8's press. */
   clickClears?: boolean;
 }) {
+  const w = useWinWords(), wn = useWinWordsNode(); // (5단계 차례 3-가 걸음 13: the terms' words in a 2판 window — rc8's in the old frame)
   const h = m.hist;
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -108,14 +110,14 @@ export default function PeriodFilter({ m, from, to, onChange, clickClears = true
   const ticks = [ax.t0, (ax.t0 + ax.t1) / 2, ax.t1];
 
   return (
-    <section className="panel mx-period" aria-label="기간 필터">
-      <span className="panel-title">기간</span>
-      <input aria-label="시작" type="datetime-local" className="select sm" value={toInputValue(lo)} onChange={(e) => typed(0, e.target.value)} />
+    <section className="panel mx-period" aria-label={w('baro.mx.period.aria', {}, '기간 필터')}>
+      <span className="panel-title">{w('baro.mx.period', {}, '기간')}</span>
+      <input aria-label={w('baro.mx.period.from', {}, '시작')} type="datetime-local" className="select sm" value={toInputValue(lo)} onChange={(e) => typed(0, e.target.value)} />
       <span className="muted">~</span>
-      <input aria-label="끝" type="datetime-local" className="select sm" value={toInputValue(hi - 1000)} onChange={(e) => typed(1, e.target.value)} />
+      <input aria-label={w('baro.mx.period.to', {}, '끝')} type="datetime-local" className="select sm" value={toInputValue(hi - 1000)} onChange={(e) => typed(1, e.target.value)} />
       <div ref={box} style={{ flex: '1 1 420px', minWidth: 0 }}>
         <svg viewBox={`0 0 ${width} ${H}`} preserveAspectRatio="none" style={{ width: '100%', height: H, display: 'block', touchAction: 'none', cursor: 'crosshair', userSelect: 'none' }}
-          role="img" aria-label="시간대별 생산 bar 수 히스토그램과 선택 구간(브러시) — 드래그 = 구간, 클릭 = 해제, Alt = 스냅 해제"
+          role="img" aria-label={w('baro.mx.period.brush', {}, '시간대별 생산 bar 수 히스토그램과 선택 구간(브러시) — 드래그 = 구간, 클릭 = 해제, Alt = 스냅 해제')}
           data-testid="period-brush" data-t0={toInputValue(ax.t0)} data-bin-minutes={h.bin_minutes} data-bins={h.counts.length} data-width={ax.width}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
           onPointerCancel={() => { drag.current = null; frozen.current = null; setLive(null); }}>
@@ -139,7 +141,7 @@ export default function PeriodFilter({ m, from, to, onChange, clickClears = true
           ))}
         </svg>
       </div>
-      <span className="small muted" data-testid="period-count" style={{ minWidth: 118, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>롤 {m.n_rolls}/{m.n_rolls_total} · bar {m.n_bars}</span>
+      <span className="small muted" data-testid="period-count" style={{ minWidth: 118, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{wn('baro.mx.period.count', { a: m.n_rolls, b: m.n_rolls_total, n: m.n_bars }, <>롤 {m.n_rolls}/{m.n_rolls_total} · bar {m.n_bars}</>)}</span>
     </section>
   );
 }
