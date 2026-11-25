@@ -1,3 +1,5 @@
+차례 4 — 걸음 1 ~ 3 `124f1a6`(종류 둘 · 옵션 — 창의 도구 줄) · 걸음 4 풀링 추세 `16dab46` · `9ab700a`(PooledPanel 의 받침 given · 몸 · 기간 · 넘겨 보기 · 옛 줄 걷음) · 마진·Grade `700d5b6` · `a754e4b`(MarginGradeTab 의 받침 given · 몸 · 만약 분석 = 창의 명령 · 두 탭의 옛 줄 걷음). 시험 `pooled_check` 여섯 · `margin_check` 여섯(뺀 것마다 짐) · 옛 풀링 · 마진 그림 셋 0 · 단위 484. **옛 틀 파일 둘(LayerPanels · MarginGrade)을 고쳤으므로 옛 틀의 e2e 전부가 남음 — 30 분이 넘어 S5-8 §3 대로 다시 켠 뒤에.** 다음(이어 감 · 짧게): 걸음 7 ~ 9(틀의 툴팁 · 퀵 메뉴 · 두 번 클릭) · 12 · 13.
+
 **rc1 냄(04:26)** — 태그 `v0.7.0-rc1`(annotated · `19e1e8d`) · 가지 `bundle/v0.7.0-rc1` 올림 · 릴리스 https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc1 (미리 보기 판 · `Sherlock_BARo_ANDA_0.7.0-rc1.zip` 105,404,061 바이트 · 글 = `CHECK_rc1` 에서 사진의 고리만 뺌). 스왑 5.7 GB — `.stopped` 는 사용자의 답을 기다리며 이어 감(REVIEW_rc1).
 
 S5-8 받음 — 3-나 끝(받으며 고친 것 `dc0c2f1` · `3fe7cad`) · 차례 4 걸음 0 받음(Q4: 모델 여럿 = 넘겨 보기 `page`). 다음: rc1 검토(05:15) → 내도 됨이면 태그 · 가지 · 릴리스(05:55) → **스왑 5.7 GB 로 다시 켤 조건 — 릴리스 뒤 깨끗한 자리에서 멈추고 `.stopped`**. 그 사이 차례 4 의 걸음 1 ~ 3(짧은 일만 — 30 분 넘는 옛 틀 e2e 는 다시 켠 뒤).
