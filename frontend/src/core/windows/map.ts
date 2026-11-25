@@ -25,3 +25,12 @@ export const FRAME_MAP: { keys: string; does: string }[] = [
   { keys: 'Ctrl+K', does: 'core.map.find' },
   { keys: 'Ctrl+.', does: 'core.map.detail' },
 ];
+
+/** The grid kinds' map (UI_02 2.2b — rows × cells of a process's things): one object every grid kind lists as its `map` —
+ *  only where a grid does otherwise than the frame's (5단계 차례 3-가 걸음 10). */
+export const GRID_MAP: { keys: string; does: string }[] = [
+  { keys: 'core.map.k.ctrlWheel', does: 'core.map.grid.ctrlWheel' },
+  { keys: 'core.map.k.drag', does: 'core.map.grid.drag' },
+  { keys: 'core.map.k.grid.updown', does: 'core.map.grid.updown' },
+  { keys: 'core.map.k.grid.zoom', does: 'core.map.grid.zoom' },
+];
