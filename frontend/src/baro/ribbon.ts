@@ -45,7 +45,6 @@ export const ROWS: Row[] = [
   { id: 'eq.timeline', term: 'baro.c.eq.timeline', one: 'baro.c1.eq.timeline', icon: 'a-timeline', places: [e('baro.g.eqview')], old: 'equipment' },
   { id: 'eq.compare', term: 'baro.c.eq.compare', one: 'baro.c1.eq.compare', icon: 'a-compare', places: [e('baro.g.eqview')], old: 'equipment', params: { view: 'compare' } },
   { id: 'eq.report', term: 'baro.c.eq.report', one: 'baro.c1.eq.report', icon: 'a-report', places: [h('baro.g.often'), e('baro.g.quality')], old: 'equipment' },
-  rollTab('roll.margin', 'a-margin', 'margin', [e('baro.g.quality'), r('baro.g.quality')]),
   { id: 'go.roll', term: 'baro.c.go.roll', one: 'baro.c1.go.roll', icon: 'o-ro', places: [e('baro.g.next'), b('baro.g.next'), c('baro.g.next')], old: 'roll' },
   // 롤 분석
   rollTab('roll.trend', 'a-trend', 'trend', [h('baro.g.often'), r('baro.g.flow')]),

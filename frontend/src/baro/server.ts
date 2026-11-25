@@ -68,6 +68,9 @@ export const ANALYSES: Record<string, Analysis> = {
   // 5단계 차례 4: 풀링 추세 — the model's pooled windows (index · k) and its ribbon (the bars' order and times: the period's first · last)
   pooled: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/pooled?${new URLSearchParams({ metric: String(q.opt?.metric ?? 'scale_profile'), k: String(q.opt?.k ?? 10), product: m.product })}`; } },
   ribbon: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/ribbon?metric=Tilt&product=${enc(m.product)}`; } },
+  // 마진·Grade — its index against the margin for the rolls (picked · else the rolls shown) and, pressed, the rolls' what-if
+  margingrade: { url: (q) => { const m = modelOf(q)!; const rs = ((q.opt?.rolls as string[]) ?? []).join(','); return `/equipments/${enc(m.eq)}/margin-grade?${new URLSearchParams({ product: m.product, metric: String(q.opt?.metric ?? 'Tilt'), ...(rs ? { rolls: rs } : {}) })}`; } },
+  whatifrolls: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/whatif-rolls?${new URLSearchParams({ product: m.product, rolls: ((q.opt?.rolls as string[]) ?? []).join(','), cut: 'C' })}`; } },
   rollconclusion: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/roll-conclusion?product=${enc(m.product)}&rolls=${enc(((q.opt?.rolls as string[]) ?? []).join(','))}`; } },
   // a long one: the roll diagnosis — prepared roll by roll as a job, then read
   diagnosis: {

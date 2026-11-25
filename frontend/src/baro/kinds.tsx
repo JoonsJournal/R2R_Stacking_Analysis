@@ -10,6 +10,8 @@ import { FPCHART_COMMANDS } from './fpchartCommands';
 import { CARDS_OPTIONS } from './cardsOptions';
 import { MARGIN_OPTIONS, POOLED_OPTIONS } from './order4Options';
 import { PooledBody } from './pooledBody';
+import { MarginBody } from './marginBody';
+import { MARGIN_COMMANDS } from './marginCommands';
 import type { CmdCtx } from '../core/commands/types';
 import { baroTree } from './treeRef';
 import { toLegacy } from './legacy/bridge';
@@ -92,13 +94,12 @@ export const KINDS = defineKinds([
   // the rolls · bar picked are marks (마진·Grade: the rolls it weighs — none: every roll of the model).
   ...(['rollpooled', 'rollmargin'] as const).map((id): WindowKind => ({
     id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollpooled' ? 'a-pool' : 'a-margin',
-    ribbon: [{ tab: 'tab.roll', group: id === 'rollpooled' ? 'baro.g.dist' : 'baro.g.quality' }], unit: 'baro-unit-roll',
+    ribbon: id === 'rollpooled' ? [{ tab: 'tab.roll', group: 'baro.g.dist' }] : [{ tab: 'tab.roll', group: 'baro.g.quality' }, { tab: 'tab.eq', group: 'baro.g.quality' }], unit: 'baro-unit-roll',
     takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: id === 'rollpooled' ? POOLED_OPTIONS : MARGIN_OPTIONS, min: { w: 360, h: 240 },
-    ...(id === 'rollpooled'
-      // (걸음 4 — rc8's PooledPanel, given its model · options · answer; not done — a build given out sends it to the old roll
-      //  screen's tab, the model chosen — it took the ribbon's old-frame row's place)
-      ? { Body: PooledBody, toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: 'pooled' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); } }
-      : { off: 'baro.off.order4Body', Body: () => null }),
+    // (걸음 4 — rc8's panels, given their model · options · answers; not done — a build given out sends them to the old roll
+    //  screen's tab, the model chosen — they took the ribbon's old-frame rows' places)
+    Body: id === 'rollpooled' ? PooledBody : MarginBody, ...(id === 'rollmargin' ? { commands: MARGIN_COMMANDS } : {}),
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: id === 'rollpooled' ? 'pooled' : 'margin' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   })),
 ]);
