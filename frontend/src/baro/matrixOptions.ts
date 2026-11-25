@@ -19,5 +19,7 @@ export const MATRIX_OPTIONS: OptionDef[] = [
   { key: 'range', term: T('range'), scope: 'app', type: 'pick', values: v('range', ['auto', 'fixed', 'all']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'dim', term: T('dim'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'sort', term: T('sort'), scope: 'window', type: 'pick', values: v('sort', ['time', 'mean']), initial: 'time', calc: false, onTarget: 'keep', place: { detail: true } },
+  // 3-나 걸음 3: a mixed pick's bands — equipment › model (first) · model › equipment (the window's; S5_차례3나 §1)
+  { key: 'group', term: T('group'), scope: 'window', type: 'pick', values: v('group', ['eq', 'model']), initial: 'eq', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'onlySel', term: T('onlySel'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } }, // (in menus: three options only — 지수 · 겹치기 · 열 기준, NOTE_1125 8.5)
 ];

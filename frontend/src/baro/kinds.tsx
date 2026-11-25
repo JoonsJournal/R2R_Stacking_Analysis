@@ -73,11 +73,11 @@ export const KINDS = defineKinds([
   },
   {
     // 5단계 차례 3-가 (S5_차례3가_걸음0_매트릭스.md · NOTE_1125): the roll matrix — the model's rolls whole (part: whole —
-    // the rolls picked and the bar are marks: rc8's 둘레); rolls · bars · a model picked go up to their model; one model
-    // (more: refused here — 3-나 draws them as bands).
+    // the rolls picked and the bar are marks: rc8's 둘레); rolls · bars · a model picked go up to their model; several models
+    // = bands on one sheet (3-나 걸음 3 — up to 1,000 rolls drawn, the rest said; more than 1,000 models refused).
     id: 'rollmatrix', term: 'baro.kind.rollmatrix', one: 'baro.kind.rollmatrix.one', icon: 'a-matrix',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview', big: true }], unit: 'baro-unit-roll',
-    takes: { unit: 'product', way: 'one', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'refuse', mixed: 'refuse', order: 'tree' },
+    takes: { unit: 'product', way: 'one', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1000, over: 'refuse', mixed: 'refuse', order: 'tree' },
     options: MATRIX_OPTIONS, Body: MatrixBody, min: { w: 480, h: 280 }, done: true, // (걸음 15 켬 — opened here in a build given out)
     commands: MATRIX_COMMANDS, optionsAt: ['cell', 'empty'], map: GRID_MAP, // (걸음 10 — the grid's map: UI_02 2.2b) // (걸음 9 — its quick menu's places · its options at a cell · empty space — NOTE_1125 8.5) // (걸음 4 — rc8's MatrixPanel, given its model · marks · options)
   },

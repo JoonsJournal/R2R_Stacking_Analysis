@@ -17,3 +17,9 @@
 .baro-cards-fill > .panel > div[style*="height: 140px"] { flex: 1 1 auto; height: auto !important; min-height: 140px; }
 /* the roll matrix (5단계 차례 3-가 걸음 12 — review S5-4 ⑦): rc8's 10 px captions over its canvases — the frame's 12 px */
 .baro-old .mx-headcols, .baro-old .mx-headcols span, .baro-old .mx-proflab, .baro-old .mx-proflab span, .baro-old .mx-mini, .baro-old .mx-mini span { font-size: 12px; }
+/* 3-나 걸음 3: a mixed pick's bands — the head line · the fold button · a folded band's strip */
+.baro-old .mx-band { margin-bottom: 8px; }
+.baro-old .mx-band-head { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; border-bottom: 1px solid var(--line); }
+.baro-old .mx-band-head span { color: var(--muted); font-size: 12px; }
+.baro-old .mx-band-fold { border: 0; background: none; color: inherit; cursor: pointer; font-size: 12px; width: 18px; padding: 0; }
+.baro-old .mx-band-folded { padding: 4px 0 4px 28px; overflow-x: auto; }

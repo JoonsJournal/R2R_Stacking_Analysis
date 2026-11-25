@@ -23,6 +23,8 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 import { baroTree } from './treeRef';
+import { bandsOf, type Band, type BandOrder, type Bands } from './matrixBands';
+import { GRADE_COLORS, GRADES } from '../lib/grade';
 import './oldParts.css';
 
 /** rc8's matrix literals → the theme's chart names (걸음 12). */
@@ -31,7 +33,14 @@ const MX_INK: Record<string, string> = {
   '#9AA3AF': 'chart-rule-strong', '#1F5FBF': 'chart-select', '#174A97': 'chart-select', '#6B3FA0': 'chart-event', 'RGBA(31,95,191,0.08)': 'chart-select-wash-1',
 };
 
-export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, report }: BodyProps) {
+/** 3-나 걸음 3: what a band of a mixed pick gets from the window (none: the one model — the window's whole body, as 3-가). */
+export type BandCtx = {
+  model: TargetRef; marks: TargetRef[]; axisMax?: number; scale?: ReturnType<typeof scaleFor>; compact: boolean; maxH: number;
+  onM: (id: string, m: RollMatrix | null) => void; apis: Map<string, { fit: () => void; clearRegion: () => void }>; onUse: (id: string) => void;
+};
+
+/** One model's matrix: the window's body (3-가), or a band of a mixed pick (3-나 — `band`). */
+function OneMatrix({ resolved, opt, win, pick, view, menu, tip, look, report, band }: BodyProps & { band?: BandCtx }) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's limits · the quality cut)
@@ -42,12 +51,13 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
     ink: (c: string) => { const n = MX_INK[c.replace(/\s/g, '').toUpperCase()]; return n ? color(n) : c; },
     font: (f: string) => `${/^bold /.test(f) ? 'bold ' : ''}12px ${/monospace/.test(f) ? 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' : "Pretendard, 'Malgun Gothic', sans-serif"}`,
   }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
-  const u = resolved.units[0];
-  const model = u?.ref.kind === 'product' ? u.ref : null;
-  const marks = u?.marks ?? [];
+  const u = band ? null : resolved.units[0];
+  const model = band ? band.model : u?.ref.kind === 'product' ? u.ref : null;
+  const marks = band ? band.marks : u?.marks ?? [];
   // (the rolls · bar picked are marks; a roll · bar made the current one inside the model — a click here or in the explorer:
   //  ARCH_02's rule — is drawn as chosen too)
-  const cur = resolved.cur.ref;
+  const cur0 = resolved.cur.ref; // (a band: the current one only when it is inside its model)
+  const cur = band && cur0 && !cur0.id.startsWith(`${band.model.id}|`) ? null : cur0;
   const picked = useMemo(() => {
     const rs = marks.filter((x) => x.kind === 'roll').map((x) => x.id.split('|').slice(2).join('|'));
     return rs.length ? rs : cur?.kind === 'roll' ? [cur.id.split('|').slice(2).join('|')] : [];
@@ -58,9 +68,11 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
   // 걸음 7 (review S5-3 · NOTE_1125 6): the period is the group's view — the cards · this matrix (later 풀링) ask in it
   const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
   const q = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric, col_mode: col, ...(period?.from ? { from: period.from } : {}), ...(period?.to ? { to: period.to } : {}) } } : null), [target, metric, col, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
-  const r = useResult(win, q, 'sum');
+  const r = useResult(band ? `${win}~${band.model.id}` : win, q, 'sum'); // (a band: its own question — 3-나)
   const m = (r.cell?.data ?? null) as RollMatrix | null;
-  const scale = useMemo(() => (m ? scaleFor(m, ((opt.range as RangeMode) ?? 'auto')) : null), [m, opt.range]);
+  const own = useMemo(() => (m ? scaleFor(m, ((opt.range as RangeMode) ?? 'auto')) : null), [m, opt.range]);
+  const scale = band?.scale ?? own; // (3-나: the bands' one scale)
+  useEffect(() => { band?.onM(band.model.id, m); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
   const lim = m && settings.k === 'ready' ? limitsFor(m.metric) : null;
   const order = useMemo(() => {
     if (!m) return [];
@@ -96,8 +108,9 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
     ...(period ? { 'matrix.periodClear': () => { view.set('period', null); }, 'period.clear': () => { view.set('period', null); } } : {}) };
   // (review S5-4 ④: the period on the head · × lets it go)
   const pLine = periodLine(period);
-  useEffect(() => { report?.({ line: pLine, lineClear: pLine ? PERIOD_CLEAR : null }); }, [pLine]); // eslint-disable-line react-hooks/exhaustive-deps
-  useWindowHandlers(win, handlers);
+  useEffect(() => { if (!band) report?.({ line: pLine, lineClear: pLine ? PERIOD_CLEAR : null }); }, [pLine]); // eslint-disable-line react-hooks/exhaustive-deps
+  useWindowHandlers(band ? `${win}~${band.model.id}` : win, handlers); // (a band: the window's handlers are the bands' — MatrixBody)
+  useEffect(() => { if (!band) return undefined; const id = band.model.id; const a = { fit: () => api.current?.fit(), clearRegion: () => api.current?.clearRegion() }; band.apis.set(id, a); return () => { band.apis.delete(id); }; }, [band?.model.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const eqp = model ? model.id.split('|') : ['', ''];
   const rollRef = (rollId: string): TargetRef => ({ root: model!.root, kind: 'roll', id: `${eqp[0]}|${eqp[1]}|${rollId}` });
   // the tree reads the current bar's roll (as the FP run chart's link): a bar chosen here — or kept from before a reload —
@@ -107,15 +120,18 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
   useEffect(() => { const tree = baroTree(); if (tree && selRoll && model) tree.loadOf(rollRef(selRoll)); }, [selRoll, model?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div ref={box} className="baro-matrix-body baro-old" data-testid="matrix-body" data-model={model?.id} data-ds={model?.root} data-rolls={picked.join(',')} data-sel={selUid ?? ''} data-nrows={m ? order.length : 0} data-region={region?.length ?? 0}
-      style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+    <div ref={box} className={band ? 'baro-matrix-band' : 'baro-matrix-body baro-old'} data-testid={band ? 'matrix-band' : 'matrix-body'} data-model={model?.id}
+      onPointerDown={band ? () => band.onUse(band.model.id) : undefined}
+      data-axis={band?.axisMax} data-compact={band ? (band.compact ? '1' : '0') : undefined} data-ds={model?.root} data-rolls={picked.join(',')} data-sel={selUid ?? ''} data-nrows={m ? order.length : 0} data-region={region?.length ?? 0}
+      style={band ? { position: 'relative' } : { position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {m && (
         <PaintProvider value={paint}><WinHostContext.Provider value={wordsHost}>{/* (걸음 13: the words from the terms) */}
           {/* (rc8's period bar — the bars per hour, dragged to choose: the group's period · a plain press does not clear it) */}
-          <PeriodFilter m={m} from={period?.from ?? null} to={period?.to ?? null} clickClears={false}
-            onChange={(f, t) => view.set('period', f || t ? { from: f, to: t } : null)} />
+          {!band && <PeriodFilter m={m} from={period?.from ?? null} to={period?.to ?? null} clickClears={false}
+            onChange={(f, t) => view.set('period', f || t ? { from: f, to: t } : null)} />}
           <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
-            cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} maxH={h} selUid={selUid}
+            cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} maxH={band ? band.maxH : h} selUid={selUid}
+            axisMax={band?.axisMax} compact={band?.compact ?? false}
             onRowHeader={(row, k) => { if (model) pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); }}
             onCell={(i, k) => { if (model) pick({ root: model.root, kind: 'bar', id: m.cells.uid[i] }, { ctrl: k?.ctrl, shift: k?.shift }); }}
             onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
@@ -134,4 +150,125 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
     </div>
   );
+}
+
+// ── 3-나 걸음 3 (S5_차례3나_걸음0_묶음띠.md §2 · §3 — 안 A · review S5-6 §3): a mixed pick on one sheet — a band per
+// (equipment, model), each rc8's matrix (the same column extent · one colour scale), its head one line, folded bands one
+// strip of the rolls' layer-grade shares (the explorer's — no question), open bands asked when they come into view.
+const BAND_OPEN_ALL = 200; // (≤ 200 rolls: every band open; above: folded — the pressed ones open, note 4.2)
+const BAND_ROW = 24, BAND_AXIS = 34, BAND_MAX_H = 480;
+
+export function MatrixBody(props: BodyProps) {
+  const tree = baroTree();
+  const [tv, setTv] = useState(0);
+  useEffect(() => (tree ? tree.subscribe(() => setTv((x) => x + 1)) : undefined), [tree]);
+  const order = (props.opt.group as BandOrder | undefined) ?? 'eq';
+  const b = useMemo(() => bandsOf(props.resolved.units, (r) => tree?.describe(r).count, order), [props.resolved.key, tv, order]); // eslint-disable-line react-hooks/exhaustive-deps
+  return b.bands.length + b.left.bands <= 1 ? <OneMatrix {...props} /> : <MatrixBands {...props} b={b} />;
+}
+
+type Scale = NonNullable<ReturnType<typeof scaleFor>>;
+const span = (xs: ([number, number] | null)[]): [number, number] | null => {
+  const ok = xs.filter((x): x is [number, number] => !!x);
+  return ok.length ? ok.reduce<[number, number]>((r, x) => [Math.min(r[0], x[0]), Math.max(r[1], x[1])], [Infinity, -Infinity]) : null; // (no spread — K-1)
+};
+
+function MatrixBands(props: BodyProps & { b: Bands }) {
+  const { b, opt, win, view, report, resolved } = props;
+  const openAll = b.total <= BAND_OPEN_ALL;
+  const [open, setOpen] = useState<Set<string>>(() => new Set(openAll ? b.bands.map((x) => x.model.id) : []));
+  useEffect(() => { setOpen(new Set(openAll ? b.bands.map((x) => x.model.id) : [])); }, [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [ms, setMs] = useState<Record<string, RollMatrix | null>>({});
+  const onM = useMemo(() => (id: string, m: RollMatrix | null) => setMs((p) => (p[id] === m ? p : { ...p, [id]: m })), []);
+  const apis = useRef(new Map<string, { fit: () => void; clearRegion: () => void }>()).current;
+  const [use, setUse] = useState<string | null>(null);
+  const opened = b.bands.filter((x) => open.has(x.model.id));
+  const using = use && open.has(use) ? use : opened[0]?.model.id ?? null; // (the band in use: its column profile and minimap)
+  const loaded = opened.filter((x) => ms[x.model.id]);
+  const axisMax = loaded.length ? loaded.reduce((r, x) => Math.max(r, ms[x.model.id]!.axis.max || 1), 1) : undefined;
+  // one colour scale: the loaded bands' ranges joined — kept once every open band is read (review S5-6 Q5: it does not change
+  // with scrolling, only with the pick · the index · the range mode · what is open)
+  const frozen = useRef<{ key: string; s: Scale | null } | null>(null);
+  const skey = `${resolved.key}|${String(opt.metric)}|${String(opt.range)}|${opened.map((x) => x.model.id).join(',')}`;
+  const all = loaded.length === opened.length;
+  let scale: Scale | null = null;
+  if (frozen.current?.key === skey) scale = frozen.current.s;
+  else if (loaded.length) {
+    const m0 = ms[loaded[0].model.id]!;
+    const ranges = { auto: span(loaded.map((x) => ms[x.model.id]!.ranges.auto)), all: span(loaded.map((x) => ms[x.model.id]!.ranges.all)) };
+    scale = scaleFor({ ...m0, ranges }, ((opt.range as RangeMode) ?? 'auto'));
+    if (all) frozen.current = { key: skey, s: scale };
+  }
+  // the window's commands for the drawing — every band's · the period on the head (one for the window)
+  const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
+  const handlers = useRef<Record<string, () => boolean | void>>({});
+  handlers.current = { 'matrix.full': () => { apis.forEach((a) => a.fit()); }, 'matrix.regionClear': () => { apis.forEach((a) => a.clearRegion()); },
+    ...(period ? { 'matrix.periodClear': () => { view.set('period', null); }, 'period.clear': () => { view.set('period', null); } } : {}) };
+  useWindowHandlers(win, handlers);
+  const pLine = periodLine(period);
+  useEffect(() => { report?.({ line: pLine, lineClear: pLine ? PERIOD_CLEAR : null }); }, [pLine]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = (id: string) => setOpen((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  return (
+    <div className="baro-matrix-body baro-old" data-testid="matrix-body" data-bands={b.bands.length} data-open={opened.length} data-left={b.left.rolls}
+      style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      {opened.length > 0 && !all && <div className="small muted" data-testid="mx-range-note">{t('baro.mx.band.range', { a: loaded.length, b: opened.length })}</div>}
+      {b.bands.map((x) => (
+        <BandRow key={x.model.id} band={x} isOpen={open.has(x.model.id)} toggle={() => toggle(x.model.id)} props={props}
+          ctx={{ model: x.model, marks: x.marks, axisMax, scale: scale ?? undefined, compact: x.model.id !== using,
+            maxH: Math.min(BAND_MAX_H, x.rolls * BAND_ROW + BAND_AXIS), onM, apis, onUse: setUse }} />
+      ))}
+      {b.left.bands > 0 && <div className="small muted" data-testid="mx-left" style={{ padding: '6px 0' }}>{t('baro.mx.band.left', { b: b.left.bands, n: b.left.rolls })}</div>}
+    </div>
+  );
+}
+
+function BandRow({ band, isOpen, toggle, ctx, props }: { band: Band; isOpen: boolean; toggle: () => void; ctx: BandCtx; props: BodyProps }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [seen, setSeen] = useState(false); // (asked when it comes into view — the bands below wait)
+  useEffect(() => {
+    const el = ref.current;
+    if (!isOpen || seen || !el) return undefined;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [isOpen, seen]);
+  const tree = baroTree();
+  const shares = (tree?.children(band.model, {}) ?? []).map((r) => tree?.describe(r).gshare ?? null);
+  const graded = shares.filter((x): x is number[] => !!x && x.length === 5);
+  const le = graded.length ? graded.reduce((s, x) => s + x[2] + x[3] + x[4], 0) / graded.length : null;
+  return (
+    <section ref={ref} className="mx-band" data-testid="mx-band" data-model={band.model.id} data-open={isOpen ? '1' : '0'}>
+      <div className="mx-band-head" data-testid="mx-band-head">
+        <button type="button" className="mx-band-fold" aria-expanded={isOpen} aria-label={t(isOpen ? 'baro.mx.band.fold' : 'baro.mx.band.open')} onClick={toggle}>{isOpen ? '▾' : '▸'}</button>
+        <b>{band.eq} · {band.product}</b>
+        <span>{t('baro.mx.band.rolls', { n: band.rolls })}</span>
+        {le != null && <span>{t('baro.mx.band.le', { p: Math.round(le * 100) })}</span>}
+      </div>
+      {isOpen
+        ? (seen ? <OneMatrix {...props} band={ctx} /> : <div style={{ height: ctx.maxH }} />)
+        : <FoldedStrip shares={shares} />}
+    </section>
+  );
+}
+
+/** A folded band: a cell per roll — its layer-grade shares A … E stacked (the explorer's numbers; none: an empty cell). */
+function FoldedStrip({ shares }: { shares: (number[] | null)[] }) {
+  const c = useRef<HTMLCanvasElement | null>(null);
+  const W = 10, H = 14, G = 2;
+  useEffect(() => {
+    const el = c.current;
+    if (!el) return;
+    const dpr = window.devicePixelRatio || 1, w = Math.max(1, shares.length * (W + G));
+    el.width = w * dpr; el.height = H * dpr; el.style.width = `${w}px`; el.style.height = `${H}px`;
+    const ctx = el.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(dpr, dpr); ctx.clearRect(0, 0, w, H);
+    shares.forEach((s, i) => {
+      const x = i * (W + G);
+      if (!s) { ctx.strokeStyle = color('chart-rule'); ctx.strokeRect(x + 0.5, 0.5, W - 1, H - 1); return; }
+      let y = 0;
+      GRADES.forEach((g, k) => { const h = (s[k] ?? 0) * H; ctx.fillStyle = GRADE_COLORS[g]; ctx.fillRect(x, y, W, h); y += h; });
+    });
+  }, [shares.map((s) => (s ? s.join(',') : '-')).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="mx-band-folded" data-testid="mx-band-folded" title={t('baro.mx.band.folded')}><canvas ref={c} /></div>;
 }

@@ -14,14 +14,14 @@ describe('the roll matrix — steps 1 ~ 3', () => {
   it('on the 롤 분석 tab (big) · done (걸음 15 켬): it opens here in every build, none goes to the old frame (the ribbon\'s old row gone — one button)', () => {
     expect([k.ribbon?.[0].tab, k.ribbon?.[0].big, k.off, k.done, k.toOld]).toEqual(['tab.roll', true, undefined, true, undefined]);
   });
-  it('takes the model whole — rolls · bars picked are marks (rc8\'s 둘레 · risk 2) · one model (3-가)', () => {
-    expect([k.takes.unit, k.takes.fit, k.takes.part, k.takes.mark, k.takes.max, k.takes.mixed]).toEqual(['product', 'up', 'whole', ['roll', 'bar'], 1, 'refuse']);
+  it('takes the model whole — rolls · bars picked are marks (rc8\'s 둘레 · risk 2) · several models = bands (3-나 걸음 3)', () => {
+    expect([k.takes.unit, k.takes.fit, k.takes.part, k.takes.mark, k.takes.max, k.takes.mixed]).toEqual(['product', 'up', 'whole', ['roll', 'bar'], 1000, 'refuse']); // (3-나: several models = bands)
   });
   it('its options by whose: the index and the columns are the group\'s — the cards\' very options', () => {
     expect(MATRIX_OPTIONS).toContain(METRIC);
     expect([COL.scope, COL.initial, COL.values?.map((x) => x.id)]).toEqual(['group', 'bar', ['bar', 'cum', 'norm']]);
     const by = Object.fromEntries(MATRIX_OPTIONS.map((o) => [o.key, o.scope]));
-    expect(by).toEqual({ metric: 'group', col: 'group', overlay: 'window', cell: 'app', range: 'app', dim: 'kind', sort: 'window', onlySel: 'window' });
+    expect(by).toEqual({ metric: 'group', col: 'group', overlay: 'window', cell: 'app', range: 'app', dim: 'kind', sort: 'window', group: 'window', onlySel: 'window' }); // (group — 3-나 걸음 3)
     for (const o of MATRIX_OPTIONS) { expect(t(o.term)).not.toBe(o.term); for (const x of o.values ?? []) expect(t(x.term)).not.toBe(x.term); }
   });
 });
