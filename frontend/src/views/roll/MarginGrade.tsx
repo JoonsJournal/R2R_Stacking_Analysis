@@ -13,7 +13,7 @@ import { CAUSE_COLORS } from '../../lib/palette';
 import { LoadState } from '../../components/LoadState';
 import { L } from '../../lib/labels';
 import { EarlyLine, TopFactors } from '../../components/AnalysisLines';
-import { useWinWords, useWinWordsNode } from '../../lib/winStore';
+import { useWinHost, useWinWords, useWinWordsNode } from '../../lib/winStore';
 
 const METRICS: [string, string][] = [['Tilt', 'Tilt'], ['Bow', 'Bow'], ['Zigzag', 'Zigzag'], ['Scale', 'Scale-profile'], ['Twist', 'Twist'],
   ['Envelope', 'Envelope'], ['Overlap', 'Overlap'], ['BSI', 'BSI'], ['Tilt_MD', 'Tilt MD'], ['Tilt_CD', 'Tilt CD']];
@@ -119,6 +119,7 @@ function Ranking({ r }: { r: MG }) {
 
 function Scatter({ r }: { r: MG }) {
   const nav = useAppNav();
+  const host = useWinHost(); // (차례 4 걸음 9: a 2판 window — a double click: the detail pane looks at the bar; the old frame: a click goes to it)
   const w = useWinWords(), wn = useWinWordsNode();
   const W = 340, H = 220, P = 34;
   const pts = r.points;
@@ -139,7 +140,8 @@ function Scatter({ r }: { r: MG }) {
           <text x={W - 2} y={Y(v) - 2} fontSize={9} textAnchor="end" fill="var(--muted)">→{i === 0 ? 'B' : 'C'}</text></g>)}
         {pts.map((p) => (
           <circle key={p.uid} cx={X(p.value!)} cy={Y(100 - p.final_margin!)} r={3} fill={gradeColor((p.final_grade ?? null) as 'A' | null)} stroke="#1C1F24" strokeWidth={0.4}
-            style={{ cursor: 'pointer' }} onClick={() => nav(barHref(p.uid))} data-testid="mg-point">
+            style={{ cursor: 'pointer' }} data-testid="mg-point" data-uid={p.uid}
+            {...(host?.lookAt ? { onDoubleClick: () => host.lookAt?.(p.uid) } : { onClick: () => nav(barHref(p.uid)) })}>
             <title>{w('baro.mg.scPoint', { bar: p.label, m: r.metric_label, v: fmt(p.value, 2), u: unitWord(r.unit, w), mg: fmt(p.final_margin, 1), g: p.final_grade ?? '–' }, `${p.label} · ${r.metric_label} ${fmt(p.value, 2)} ${r.unit} · 최종 MARGIN ${fmt(p.final_margin, 1)} % (${p.final_grade ?? '–'})`)}</title>
           </circle>
         ))}

@@ -32,6 +32,8 @@ export type WinHost = {
    *  bar (U-43); a right click: the frame's quick menu for the bar. The old frame: none (its own tip · the layer). */
   tip?: (lines: string[] | null, x: number, y: number) => void;
   look?: () => void;
+  /** 차례 4 걸음 9 — a part that shows many bars (마진's points): a double click on one — the detail pane looks at it. */
+  lookAt?: (uid: string) => void;
   menu?: (x: number, y: number) => void;
   /** 차례 1 걸음 13 — a word on screen from the term `key` (with its slots); the old frame: the old word. */
   w?: (key: string, slots: Record<string, string | number>) => string;
