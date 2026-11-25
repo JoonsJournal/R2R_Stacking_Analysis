@@ -199,6 +199,20 @@ export class BaroTree implements TreeView {
     this.tell();
   }
 
+  /** A bar whose roll is not read yet (the current one kept over a reload · picked from an answer): its uid begins with its
+   *  equipment · model — read the bars of that model's rolls, once, so its roll is found and the windows following the group
+   *  resolve (3-나 걸음 7: on data whose roll names carry no time every window of the group waited for good, by turns). */
+  private hunted = new Set<string>();
+  private hunt(bar: TargetRef): void {
+    const [eq, product] = bar.id.split('|');
+    if (!eq || !product) return; // (a file's bar: no equipment · model in its id)
+    if (this.loadOf(this.rootRef(bar.root)).state !== 'ready') return; // (the tree not read yet: asked again after it)
+    const model: TargetRef = { root: bar.root, kind: 'product', id: `${eq}|${product}` };
+    const k = BaroTree.key(model);
+    if (this.hunted.has(k)) return;
+    this.hunted.add(k);
+    for (const r of this.kids.get(k) ?? []) this.loadOf(r);
+  }
   /** A node's parent known by another answer before its level is read (the roll matrix's cell: its bar · its roll) — the
    *  frame can then tell a bar picked there is inside the set's model (3-나: a click in a roll not read yet replaced the set). */
   place(child: TargetRef, parent: TargetRef): void {
@@ -244,7 +258,8 @@ export class BaroTree implements TreeView {
     const p = this.up.get(BaroTree.key(ref));
     if (p) return p;
     if (ref.kind === 'product' || ref.kind === 'roll') { const parts = ref.id.split('|'); return { root: ref.root, kind: ref.kind === 'product' ? 'eq' : 'product', id: parts.slice(0, -1).join('|') }; }
-    return undefined; // a bar not read yet
+    if (ref.kind === 'bar') this.hunt(ref);
+    return undefined; // a bar not read yet (its model's rolls are being read — hunt)
   }
   children(ref: TargetRef, fence: Fence): TargetRef[] | undefined {
     void fence; // the period fence comes with the filter (step 2 ②-b)
