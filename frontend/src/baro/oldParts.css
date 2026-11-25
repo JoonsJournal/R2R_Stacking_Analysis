@@ -30,3 +30,12 @@
 .baro-old .mx-band-head .mx-band-folded { flex: 1; min-width: 0; padding: 0; overflow: hidden; display: flex; align-items: center; gap: 4px; }
 .baro-old .mx-band-more { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .baro-old .mx-band[data-open='0'] { margin-bottom: 0; }
+/* 차례 4 (review S5-9 §2): 마진·Grade in a 2판 window — ① rc8's line over the panels (whose rolls · bar · B 이하 · the
+   server's time) is the window's head line: not drawn; ② a ranking row's numbers stay one piece with their unit, the factor's
+   name gives way (… — the frame's tooltip says it whole); ③ the panels wrap at the window's width (rc8's charts are drawn
+   340 · 320 px wide — three columns of a 822 px window cut their right end) */
+.baro-margin-body [data-testid=margin-grade] > .row:first-child { display: none; }
+.baro-margin-body [data-testid=mg-ranking] table { width: 100%; table-layout: auto; }
+.baro-margin-body [data-testid=mg-ranking] td { white-space: nowrap; }
+.baro-margin-body [data-testid=mg-ranking] td:first-child { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.baro-margin-body .mg-grid { grid-template-columns: repeat(auto-fill, minmax(372px, 1fr)); }

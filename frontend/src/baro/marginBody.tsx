@@ -59,7 +59,13 @@ export function MarginBody({ resolved, opt, win, view, report, tip, menu, look }
   // its head: whose rolls · the group's period with its ×
   const pLine = periodLine(period);
   const own = picked.length ? t('baro.margin.scope.picked', { n: picked.length }) : shown ? t('baro.margin.scope.all', { n: shown.length }) : null;
-  useEffect(() => { report?.({ line: [own, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (review S5-9 §2 ①: rc8's line over the panels is not drawn here — its bar · B 이하 are the head's; the server's time is not the user's)
+  const mgD = (rG.cell?.data ?? null) as MarginGrade | null;
+  const bars = mgD ? t('baro.margin.bars', { n: mgD.n_bars, k: mgD.n_worse }) : null;
+  useEffect(() => { report?.({ line: [own, bars, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, bars, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (§2 ②: a name cut short (…) — the frame's tooltip says it whole)
+  const cutTip = (e: { target: EventTarget; clientX: number; clientY: number }) => { const el = (e.target as HTMLElement).closest?.('td'); if (el && el.scrollWidth > el.clientWidth + 1) tipR.current([el.textContent ?? ''], e.clientX, e.clientY); else if (cutOn.current) tipR.current(null, 0, 0); cutOn.current = !!el && el.scrollWidth > el.clientWidth + 1; };
+  const cutOn = useRef(false);
   const tipR = useRef(tip); tipR.current = tip;
   const lookR = useRef(look); lookR.current = look;
   const rootR = useRef(model?.root); rootR.current = model?.root;
@@ -71,6 +77,7 @@ export function MarginBody({ resolved, opt, win, view, report, tip, menu, look }
   return (
     <div className="baro-margin-body baro-old" data-testid="margin-body" data-model={model?.id} data-ds={model?.root} data-rolls={rolls.join(',')} data-metric={metric} data-whatif={on ? '1' : '0'}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}
+      onPointerOver={cutTip} onPointerLeave={() => { if (cutOn.current) { cutOn.current = false; tipR.current(null, 0, 0); } }}
       onContextMenu={(e) => { if (!model) return; e.preventDefault(); menu(model, e.clientX, e.clientY); }}>
       {model && rolls.length > 0 && (
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>

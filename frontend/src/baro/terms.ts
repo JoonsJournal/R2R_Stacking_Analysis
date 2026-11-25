@@ -447,6 +447,7 @@ registerTerms({
   'baro.off.whatif': '롤을 1 ~ 4개 고르면 계산합니다',
   'baro.margin.scope.picked': '고른 롤 {n}개',
   'baro.margin.scope.all': '모델의 롤 모두 (표시 중 {n}개)',
+  'baro.margin.bars': 'bar {n} · B 이하 {k}',
   // 5단계 차례 4 걸음 13: rc8's words of 풀링 추세 · 마진·Grade (the 2판's — "③ 에서" is not this frame's: 고른 롤)
   'baro.pl.aria': '풀링 프로파일 추세',
   'baro.pl.title': '풀링 프로파일 추세 · 연속 {k}개 bar 이동창',
