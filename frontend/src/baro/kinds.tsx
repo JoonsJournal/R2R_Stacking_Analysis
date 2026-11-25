@@ -10,6 +10,7 @@ import { FPCHART_COMMANDS } from './fpchartCommands';
 import { CARDS_OPTIONS } from './cardsOptions';
 import { MATRIX_OPTIONS } from './matrixOptions';
 import { MatrixBody } from './matrixBody';
+import { MATRIX_COMMANDS } from './matrixCommands';
 import { t } from '../core/terms';
 import { toLegacy } from './legacy/bridge';
 import { baroTree } from './treeRef';
@@ -79,7 +80,8 @@ export const KINDS = defineKinds([
     id: 'rollmatrix', term: 'baro.kind.rollmatrix', one: 'baro.kind.rollmatrix.one', icon: 'a-matrix',
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview', big: true }], unit: 'baro-unit-roll',
     takes: { unit: 'product', way: 'one', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'refuse', mixed: 'refuse', order: 'tree' },
-    options: MATRIX_OPTIONS, Body: MatrixBody, min: { w: 480, h: 280 }, // (걸음 4 — rc8's MatrixPanel, given its model · marks · options)
+    options: MATRIX_OPTIONS, Body: MatrixBody, min: { w: 480, h: 280 },
+    commands: MATRIX_COMMANDS, optionsAt: ['cell', 'empty'], // (걸음 9 — its quick menu's places · its options at a cell · empty space — NOTE_1125 8.5) // (걸음 4 — rc8's MatrixPanel, given its model · marks · options)
     // (not done — a build given out sends it to the old frame's roll screen, the rolls chosen — ARCH_07 6.2; it took the
     //  ribbon's old-frame row's place)
     toOld: (c) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },

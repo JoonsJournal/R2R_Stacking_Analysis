@@ -66,18 +66,20 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
    *  (`set`), another window's comes in (`sub` — drawn as the hovered cell; the body is not drawn again) · a right click (the
    *  frame's quick menu — a cell index, -1 elsewhere; the old frame: the browser's menu and rc8's press). */
   pointer?: { set: (uid: string | null) => void; sub: (f: (uid: string | null) => void) => () => void };
-  onContext?: (cell: number, x: number, y: number) => void;
+  onContext?: (at: { cell?: number; row?: number; cells?: number[] }, x: number, y: number) => void; // (걸음 9: the place pressed — a cell · a row head · a column's cells)
   /** 걸음 8 (a 2판 window): what the pointer is over in the frame's tooltip (a cell's lines · a row head's) — rc8's own box
    *  and the head's browser title are not drawn · a double click = the detail pane on that bar (U-43). */
   onTip?: (lines: string[] | null, x: number, y: number) => void;
   onDouble?: (cell: number) => void;
+  /** 걸음 9 (a 2판 window): what the window's commands ask of the drawing — the whole view · the region let go. */
+  api?: { current: { fit: () => void; clearRegion: () => void } | null };
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
@@ -513,6 +515,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
 
   // a drag selection refers to cells of one response: drop it when the data changes
   useEffect(() => { sel.current = null; setSelInfo(null); onSelect(null); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fitR = useRef<() => void>(() => {}), redrawR = useRef<() => void>(() => {});
+  if (api) api.current = { fit: () => fitR.current(), clearRegion: () => { sel.current = null; setSelInfo(null); onSelect(null); redrawR.current(); } };
   // (5단계 차례 3-가 걸음 6: another window's pointer — the hovered cell, drawn by the matrix itself; never this window's own)
   useEffect(() => (pointer ? pointer.sub((uid) => { if (main.current) main.current.dataset.ptr = uid ?? ''; const i = uid ? m.cells.uid.indexOf(uid) : -1; if (i !== hoverCell.current) { hoverCell.current = i; redraw(); } }) : undefined), [pointer, m]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -628,6 +632,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
 
   const tipText = tip ? cellTip(m, tip.cell) : null;
 
+  fitR.current = fit; redrawR.current = redraw;
   return (
     <div className="mx">
       <div className="mx-grid" style={{ gridTemplateColumns: `${HW}px minmax(0, 1fr) 110px` }}>
@@ -650,6 +655,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
 
         <div style={{ position: 'relative' }}>
           <canvas ref={head} className="mx-canvas" style={{ cursor: 'pointer' }} data-testid="mx-head" onMouseLeave={onTip ? () => onTip(null, 0, 0) : undefined}
+            onContextMenu={onContext ? (e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); const d = Math.floor(view.current.vy + (e.clientY - r.top) / view.current.ky); onContext(d >= 0 && d < nRows ? { row: order[d] } : {}, e.clientX, e.clientY); } : undefined}
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               const d = Math.floor(view.current.vy + (e.clientY - r.top) / view.current.ky);
@@ -718,7 +724,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
               const i = hit(x, y);
               if (i >= 0) onCell(i, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey });
             }}
-            onContextMenu={onContext ? (e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onContext(hit(e.clientX - r.left, e.clientY - r.top), e.clientX, e.clientY); } : undefined}
+            onContextMenu={onContext ? (e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); const i = hit(e.clientX - r.left, e.clientY - r.top); onContext(i >= 0 ? { cell: i } : {}, e.clientX, e.clientY); } : undefined}
             onPointerLeave={() => { hoverCell.current = -1; setTip(null); redraw(); pointer?.set(null); onTip?.(null, 0, 0); }}
             onDoubleClick={onDouble ? (e) => { const r = e.currentTarget.getBoundingClientRect(); const i = hit(e.clientX - r.left, e.clientY - r.top); if (i >= 0) onDouble(i); } : undefined} />
           {tipText && tip && !onTip && (
@@ -731,7 +737,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         <canvas ref={means} className="mx-canvas" />
 
         <div />
-        <canvas ref={axis} className="mx-canvas" />
+        <canvas ref={axis} className="mx-canvas" data-testid="mx-axis"
+          onContextMenu={onContext ? (e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); const wx = view.current.vx + (e.clientX - r.left) / view.current.kx;
+            onContext({ cells: order.flatMap((row) => Array.from(byRow[row]).filter((i) => m.cells.x0[i] <= wx && wx < m.cells.x1[i])) }, e.clientX, e.clientY); } : undefined} />
         <div className="small muted" style={{ fontSize: 10, lineHeight: 1.2 }}>{m.kind === 'categorical' ? '롤 구성' : m.kind === 'grade' ? <>롤 등급 분포<br />C 이하</> : <>롤 평균<br />{m.unit}</>}</div>
       </div>
       <div className="row small" style={{ minHeight: 28 }}>

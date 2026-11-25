@@ -105,6 +105,8 @@ export function baroApp(): AppDef {
       return { left: t('core.explorer.picked', { n: m.length }), right };
     },
     who: (r: TargetRef) => who(tree, r),
+    // (Enter · "…에서 열기" — NOTE_1125 8.4: a bar → FP 차트 · a roll → FP 연속 차트 · a model · an equipment → 롤 매트릭스)
+    firstOf: { bar: 'fpchart', roll: 'fprun', product: 'rollmatrix', eq: 'rollmatrix' },
     detailKinds: ['roll', 'bar'],
     detailRows: (refs: TargetRef[]) => detailRows(tree, refs),
     resultSay: (refs: TargetRef[]) => resultSay(tree, refs),

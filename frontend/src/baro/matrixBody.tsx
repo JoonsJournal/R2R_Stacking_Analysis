@@ -5,7 +5,9 @@
 // pick — the window does not decide what a click does); modifiers · the region · the pointer are step 6.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RollMatrix } from '../api';
+import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
+import { t } from '../core/terms';
 import { color, theme } from '../core/style/theme';
 import { useResult, type Question } from '../core/results';
 import { keyOf, type TargetRef } from '../core/targets/types';
@@ -71,6 +73,12 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look }: 
     sub: (f: (uid: string | null) => void) => viewR.current.sub('ptr', () => { const p = viewR.current.get('ptr') as Pointer | undefined; if (p && p.from !== win) f(p.uid ?? null); }),
   }), [win]);
   const [region, setRegion] = useState<number[] | null>(null);
+  // 걸음 9: what the window's commands ask of the drawing (by id — the frame's useWindowHandlers)
+  const api = useRef<{ fit: () => void; clearRegion: () => void } | null>(null);
+  const handlers = useRef<Record<string, () => boolean | void>>({});
+  handlers.current = { 'matrix.full': () => { api.current?.fit(); }, 'matrix.regionClear': () => { api.current?.clearRegion(); },
+    ...(period ? { 'matrix.periodClear': () => { view.set('period', null); } } : {}) };
+  useWindowHandlers(win, handlers);
   const eqp = model ? model.id.split('|') : ['', ''];
   const rollRef = (rollId: string): TargetRef => ({ root: model!.root, kind: 'roll', id: `${eqp[0]}|${eqp[1]}|${rollId}` });
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
@@ -88,7 +96,15 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look }: 
             onCell={(i, k) => { if (model) pick({ root: model.root, kind: 'bar', id: m.cells.uid[i] }, { ctrl: k?.ctrl, shift: k?.shift }); }}
             onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
             onTip={tip} onDouble={(i) => { if (model) look({ root: model.root, kind: 'bar', id: m.cells.uid[i] }); }} // (걸음 8: the frame's tooltip · the detail pane — U-43)
-            onContext={(i, x, y) => { if (model) menu(i >= 0 ? { root: model.root, kind: 'bar', id: m.cells.uid[i] } : model, x, y); }} />
+            api={api} onContext={(at, x, y) => { // (걸음 9: the place's quick menu — NOTE_1125 8.5)
+              if (!model) return;
+              const bar = (i: number): TargetRef => ({ root: model.root, kind: 'bar', id: m.cells.uid[i] });
+              if (at.cell != null && region?.includes(at.cell)) menu({ place: 'region', ref: bar(at.cell), refs: region.map(bar), head: t('baro.matrix.at.region', { n: region.length }) }, x, y);
+              else if (at.cell != null) menu({ place: 'cell', ref: bar(at.cell) }, x, y);
+              else if (at.row != null) menu({ place: 'row', ref: rollRef(m.rows[at.row].roll_id) }, x, y);
+              else if (at.cells) menu({ place: 'col', refs: at.cells.map(bar), head: t('baro.matrix.at.col', { n: at.cells.length }) }, x, y);
+              else menu({ place: 'empty', head: t('baro.kind.rollmatrix') }, x, y);
+            }} />
         </PaintProvider>
       )}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />

@@ -15,9 +15,9 @@ export { COL }; // (the columns — the group's: kept with the index in cardsOpt
 export const MATRIX_OPTIONS: OptionDef[] = [
   METRIC, COL,
   { key: 'overlay', term: T('overlay'), scope: 'window', type: 'pick', toolsOne: true, values: v('overlay', ['none', 'factor']), initial: 'factor', calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
-  { key: 'cell', term: T('cell'), scope: 'app', type: 'pick', values: v('cell', ['final', 'band']), initial: 'final', calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'cell', term: T('cell'), scope: 'app', type: 'pick', values: v('cell', ['final', 'band']), initial: 'final', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'range', term: T('range'), scope: 'app', type: 'pick', values: v('range', ['auto', 'fixed', 'all']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'dim', term: T('dim'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true } },
-  { key: 'sort', term: T('sort'), scope: 'window', type: 'pick', values: v('sort', ['time', 'mean']), initial: 'time', calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
-  { key: 'onlySel', term: T('onlySel'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  { key: 'sort', term: T('sort'), scope: 'window', type: 'pick', values: v('sort', ['time', 'mean']), initial: 'time', calc: false, onTarget: 'keep', place: { detail: true } },
+  { key: 'onlySel', term: T('onlySel'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } }, // (in menus: three options only — 지수 · 겹치기 · 열 기준, NOTE_1125 8.5)
 ];

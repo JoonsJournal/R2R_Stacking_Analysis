@@ -10,7 +10,7 @@ import { MX_GROUPS, QUALITY_DEFAULT } from '../lib/qualityMetrics';
 export const METRIC: OptionDef = {
   key: 'metric', term: 'baro.opt.cards.metric', scope: 'group', type: 'pick', toolsOne: true,
   values: MX_GROUPS.flatMap((g) => g.items.map(([id]) => ({ id, term: `baro.metric.${id}` }))),
-  initial: QUALITY_DEFAULT, calc: true, onTarget: 'keep', place: { tools: 10, detail: true },
+  initial: QUALITY_DEFAULT, calc: true, onTarget: 'keep', place: { tools: 10, detail: true, menu: true },
 };
 
 /** The columns — the group's (5단계 차례 3-가: the matrix's 열 기준 · 프로파일 비교's x — one value for the group, S5-2 §6). */

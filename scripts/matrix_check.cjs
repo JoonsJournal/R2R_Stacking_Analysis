@@ -80,7 +80,7 @@ const BASE = process.argv[2];
       const reg = Number(await mxs.nth(0).getAttribute('data-region'));
       check(`step 6: a region dragged — the window's (${reg} cells)`, reg > 3, reg);
       // a right click on a cell
-      await p.mouse.click(m1.x + 10, m1.y + 12, { button: 'right' }); await p.waitForTimeout(500);
+      await p.mouse.click(m1.x + 300, m1.y + 12, { button: 'right' }); await p.waitForTimeout(500); // (outside the region just dragged — its own menu is step 9's)
       const qh = (await p.locator('[data-testid=quick-menu] .core-menu-head').textContent().catch(() => '')) ?? '';
       check(`step 6: a right click on a cell — the frame's quick menu for that bar ("${qh}") · the page stays`, /Bar ?\d+/.test(qh) && !/\/bar\//.test(p.url()), { qh, url: p.url() });
       await p.keyboard.press('Escape');
@@ -99,6 +99,34 @@ const BASE = process.argv[2];
       const dp = (await p.locator('[data-testid=detail]').textContent().catch(() => '')) ?? '';
       check(`step 8: a double click on a cell — the detail pane on that bar (${(dp.match(/Bar\s?\d+/) ?? [''])[0]}) · the page stays`, /Bar\s?\d+/.test(dp) && !/\/bar\//.test(p.url()), dp.slice(0, 100));
       await p.keyboard.press('Escape');
+    }
+    { // 걸음 9 (NOTE_1125 8.5 — U-129): the quick menu at five places (a cell · a row head · the column axis · a region · empty
+      // space) — each at most 12 lines · the cell's first open line is the FP 차트 (Enter's — 8.4) · a region's "이것들을
+      // 고름" makes its bars the set · 기간 풀기 off without a period (its reason)
+      const b0 = p.getByTestId('matrix-body').first();
+      const lines = () => p.locator('[data-testid=quick-menu] .core-menu-scroll > .core-menu-group > [role=menuitem]').evaluateAll((l) => l.map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', text: (e.textContent ?? '').trim() })));
+      const at = async (x, y) => { await p.mouse.click(x, y, { button: 'right' }); await p.waitForTimeout(400); const l = await lines(); const head = (await p.locator('[data-testid=quick-menu] .core-menu-head').textContent().catch(() => '')) ?? ''; await p.keyboard.press('Escape'); await p.waitForTimeout(200); return { l, head }; };
+      const g = await b0.getByTestId('mx-main').boundingBox(), hd = await b0.getByTestId('mx-head').boundingBox(), ax = await b0.getByTestId('mx-axis').boundingBox();
+      // (step 6's region is let go first — by its own menu line 영역을 놓음)
+      await p.mouse.click(g.x + 40, g.y + 30, { button: 'right' }); await p.waitForTimeout(400);
+      const hadRegion = await p.locator('[data-testid=quick-menu] [data-cmd="matrix.regionClear"]').count();
+      if (hadRegion) await p.locator('[data-testid=quick-menu] [data-cmd="matrix.regionClear"]').click(); else await p.keyboard.press('Escape');
+      await p.waitForTimeout(400);
+      const regionLeft = Number(await b0.getAttribute('data-region'));
+      check(`step 9: 영역을 놓음 from the region's menu (${hadRegion}) — the region let go (${regionLeft})`, hadRegion === 1 && regionLeft === 0, { hadRegion, regionLeft });
+      const cell = await at(g.x + 10, g.y + 12), rowm = await at(hd.x + 30, hd.y + 12), col = await at(ax.x + 12, ax.y + 6), empty = await at(g.x + g.width - 4, g.y + g.height - 4);
+      await p.mouse.move(g.x + 10, g.y + 10); await p.mouse.down(); await p.mouse.move(g.x + 120, g.y + 60, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(400);
+      const reg = await at(g.x + 40, g.y + 30);
+      const n = { cell: cell.l.length, row: rowm.l.length, col: col.l.length, region: reg.l.length, empty: empty.l.length };
+      check(`step 9: a menu at each place — lines ${Object.entries(n).map(([k, v]) => `${k} ${v}`).join(' · ')} (≤ 12)`, Object.values(n).every((v) => v > 0 && v <= 12), n);
+      const firstOpen = cell.l.find((x) => /^open\./.test(x.id ?? ''))?.text ?? '';
+      check(`step 9: the cell's first open line is the FP 차트 ("${firstOpen}") · a region's head ("${reg.head}") with 이것들을 고름 · 영역을 놓음 · empty space 기간 풀기 off ("${(empty.l.find((x) => x.id === 'matrix.periodClear') ?? {}).off}")`,
+        /FP 차트/.test(firstOpen) && reg.l.some((x) => x.id === 'pick.these') && reg.l.some((x) => x.id === 'matrix.regionClear') && empty.l.some((x) => x.id === 'matrix.periodClear' && x.off) && col.l.some((x) => x.id === 'pick.these'), { cell: cell.l, reg: reg.l, empty: empty.l, col: col.l });
+      // 이것들을 고름 → the region's bars are the set
+      await p.mouse.click(g.x + 40, g.y + 30, { button: 'right' }); await p.waitForTimeout(400);
+      await p.locator('[data-testid=quick-menu] [data-cmd="pick.these"]').click(); await p.waitForTimeout(800);
+      const foot = (await p.getByTestId('explorer-foot').innerText()).replace(/\s+/g, ' ');
+      check(`step 9: 이것들을 고름 — the region's bars are the set ("${foot.slice(0, 40)}")`, /^(\d+)개 선택|bar \d+/.test(foot) && !/^롤 1 /.test(foot), foot);
     }
     { // 걸음 7 (review S5-3 · fix 13): the period is the group's view — dragged on the matrix's period bar: the matrix and the
       // cards ask once in it (from · to) · 롤 요약's NG counts only in it · a plain press on the bar keeps it (rc8 cleared it)
@@ -120,6 +148,14 @@ const BASE = process.argv[2];
       p.off('request', on);
       check(`step 7: a period dragged — the matrix and the cards asked ${asked} time(s) in it · 롤 요약's NG ${ng0} → ${ng1} (fix 13) · a plain press keeps it (${from1} → ${from2})`,
         asked === 1 && ng1 !== ng0 && !!from1 && from1 === from2, { asked, urls: urls.slice(0, 3), ng0, ng1, from1, from2 });
+      // 기간 풀기 (the empty space's menu — S5-3: the way to clear it now that a press does not)
+      const g9 = await b1.getByTestId('mx-main').boundingBox();
+      await p.mouse.click(g9.x + g9.width - 4, g9.y + g9.height - 4, { button: 'right' }); await p.waitForTimeout(400);
+      const pc = p.locator('[data-testid=quick-menu] [data-cmd="matrix.periodClear"]');
+      const pcOff = await pc.getAttribute('aria-disabled');
+      await pc.click(); await p.waitForTimeout(1500);
+      const left = await b1.locator('[data-testid=brush-range]').count(), ng2 = await ng();
+      check(`step 9 · 7: 기간 풀기 from the empty space's menu (on: ${pcOff !== 'true'}) — the period let go (range ${left}) · 롤 요약 back (${ng2})`, pcOff !== 'true' && left === 0 && ng2 === ng0, { pcOff, left, ng0, ng2 });
     }
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   check('no page error', errors.length === 0, errors);
