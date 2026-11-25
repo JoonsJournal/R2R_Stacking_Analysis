@@ -44,6 +44,18 @@ const BASE = process.argv[2];
         g.bands === '2' && g.open === '2' && g.roots.length === 2 && g.roots.every((x) => x.main === 1) && models.size === 2, g);
       check(`two models: the same column extent (${g.roots.map((x) => x.axis).join(' · ')}) · the second compact, no minimap (${g.roots.map((x) => `${x.compact}/${x.mini}`).join(' · ')}) · the range note gone (${g.note})`,
         g.roots[0].axis && g.roots[0].axis === g.roots[1].axis && g.roots[0].compact === '0' && g.roots[1].compact === '1' && g.roots[1].mini === 0 && g.roots[0].mini === 1 && g.note === null, g);
+      // 걸음 5 (S5-6b ①): one period bar for the bands — its count the bands' sum · dragged: both bands asked in the period
+      const cnt = ((await body.getByTestId('period-count').textContent().catch(() => '')) ?? '').trim();
+      const sums = await body.evaluate((e) => [...e.querySelectorAll('[data-testid=mx-band-head]')].map((h) => Number(/롤 (\d+)/.exec(h.textContent ?? '')?.[1] ?? 0)));
+      const n0 = asked.length;
+      const hasBar = await body.getByTestId('period-brush').count();
+      if (!hasBar) check('step 5: one period bar for the bands', false, 'no period bar');
+      const pb = hasBar ? await body.getByTestId('period-brush').boundingBox() : { x: 0, y: 0, width: 0, height: 0 };
+      await p.mouse.move(pb.x + pb.width * 0.05, pb.y + pb.height / 2); await p.mouse.down(); await p.mouse.move(pb.x + pb.width * 0.6, pb.y + pb.height / 2, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(3000);
+      const withPeriod = new Set(asked.slice(n0).filter((u) => new URL(u).searchParams.get('from')).map((u) => new URL(u).searchParams.get('product')));
+      if (hasBar) check(`step 5: one period bar "${cnt}" (rolls ${sums.join(' + ')}) · dragged — both bands asked in the period (${[...withPeriod].join(' · ')})`,
+        cnt.startsWith(`롤 ${sums.reduce((a2, b2) => a2 + b2, 0)}/`) && withPeriod.size === 2, { cnt, sums, asked: asked.slice(n0) });
+      await p.locator('.core-win-line [data-cmd="win.lineClear"]').first().click().catch(() => {}); await p.waitForTimeout(2000);
       // 걸음 4 (review S5-6b ④): the head's layer-grade bar · the open band's right column "bar 최종 등급"
       const named = await body.evaluate((e) => ({ shares: e.querySelectorAll('[data-testid=mx-band-share]').length, right: [...e.querySelectorAll('[data-testid=matrix-band]')].map((x) => (x.textContent ?? '').includes('bar 최종 등급')) }));
       check(`step 4: each head a layer-grade bar (${named.shares}) · the open bands' right column says "bar 최종 등급" (${named.right.join(' · ')})`, named.shares === 2 && named.right.every(Boolean), named);
@@ -109,6 +121,26 @@ const BASE = process.argv[2];
       await body.locator('[data-testid=mx-band]').nth(2).locator('.mx-band-fold').click(); await p.waitForTimeout(3000);
       const mains = await body.locator('[data-testid=mx-main]').count();
       check(`opening one band asks one matrix (${asked.length}) and draws it (${mains})`, asked.length === 1 && mains === 1, { asked: asked.length, mains });
+      await p.context().close();
+    }
+    { // 걸음 5 (note 4.2): 31 ~ 200 rolls — every band open, rows short (10 px) · bar order: the bands' width = 95 % of the rolls
+      const { p } = await open();
+      const answers = []; p.on('response', async (r) => { if (/\/matrix\?/.test(r.url()) && r.status() === 200) { try { answers.push(await r.json()); } catch { /* gone */ } } });
+      await p.getByPlaceholder('이름으로 거르기').fill('CM22'); await p.waitForTimeout(1500);
+      const ms = p.locator('[role=treeitem][aria-level="3"]'); const nm = await ms.count();
+      await ms.nth(0).click(); for (let i = 1; i < nm; i++) await ms.nth(i).click({ modifiers: ['Meta'] });
+      const body = await matrix(p);
+      await body.evaluate((e) => { e.scrollTop = e.scrollHeight; }); await p.waitForTimeout(3000); await body.evaluate((e) => { e.scrollTop = 0; }); await p.waitForTimeout(1000);
+      const g = await body.evaluate((e) => ({ open: e.dataset.open, bands: e.dataset.bands,
+        rows: [...e.querySelectorAll('[data-testid=matrix-band]')].map((x) => ({ n: Number(x.dataset.nrows), h: Math.round(x.querySelector('[data-testid=mx-main]')?.getBoundingClientRect().height ?? 0), axis: Number(x.dataset.axis) })) }));
+      const lens = [];
+      for (const m of answers) { const far = new Map(); m.cells.row.forEach((r, i) => { if (m.cells.x1[i] > (far.get(r) ?? 0)) far.set(r, m.cells.x1[i]); }); far.forEach((v) => lens.push(v)); }
+      lens.sort((a2, b2) => a2 - b2);
+      const p95 = lens[Math.min(lens.length - 1, Math.ceil(0.95 * lens.length) - 1)], longest = lens[lens.length - 1];
+      const short = g.rows.filter((r) => r.n >= 3);
+      check(`step 5: ${g.bands} models · 34 rolls — all open (${g.open}) · rows short (${short.map((r) => `${r.h}/${r.n}`).join(' ')} px/rolls)`,
+        g.open === g.bands && short.length > 0 && short.every((r) => r.h <= r.n * 10 + 2), g.rows);
+      check(`step 5: bar order — the bands' width ${g.rows[0]?.axis} = 95 % of the rolls (${p95}; the longest ${longest} scrolls on)`, g.rows.every((r) => r.axis === p95) && p95 < longest, { p95, longest, axes: g.rows.map((r) => r.axis) });
       await p.context().close();
     }
     { // one model: the 3-가 body

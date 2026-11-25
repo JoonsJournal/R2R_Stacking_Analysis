@@ -23,7 +23,7 @@ import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 import { baroTree } from './treeRef';
-import { bandsOf, type Band, type BandOrder, type Bands } from './matrixBands';
+import { bandsOf, joinedHist, type Band, type BandOrder, type Bands } from './matrixBands';
 import { GRADE_COLORS, GRADES } from '../lib/grade';
 import './oldParts.css';
 
@@ -39,8 +39,8 @@ export type BandCtx = {
   onM: (id: string, m: RollMatrix | null) => void; apis: Map<string, BandApi>; onUse: (id: string) => void;
   /** 걸음 4: this band takes the arrow keys (it holds the current bar) · ↑ ↓ past its rows go to the next band. */
   keys: boolean; onEdge: (id: string, dir: 1 | -1, x: number) => void;
-  /** 걸음 5: the window under 720 px (S5-5 ⑦). */
-  narrow: boolean;
+  /** 걸음 5: the window under 720 px (S5-5 ⑦) · the rows' height (31 ~ 200 rolls: short — note 4.2). */
+  narrow: boolean; rowPx?: number;
 };
 const NARROW_PX = 720; // (review S5-6: 1366 with two windows = 565 inside · 1920 with two = 822 outside)
 type BandApi = { fit: () => void; clearRegion: () => void; enter: (dir: 1 | -1, x: number) => void };
@@ -154,7 +154,7 @@ function OneMatrix({ resolved, opt, win, pick, view, menu, tip, look, report, ba
             onChange={(f, t) => view.set('period', f || t ? { from: f, to: t } : null)} />}
           <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
             cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} maxH={band ? band.maxH : h} selUid={selUid}
-            axisMax={band?.axisMax} compact={band?.compact ?? false} narrow={band ? band.narrow : bw < NARROW_PX} keysActive={band?.keys} onEdge={band ? (d, x) => band.onEdge(band.model.id, d, x) : undefined}
+            axisMax={band?.axisMax} rowPx={band?.rowPx} compact={band?.compact ?? false} narrow={band ? band.narrow : bw < NARROW_PX} keysActive={band?.keys} onEdge={band ? (d, x) => band.onEdge(band.model.id, d, x) : undefined}
             onRowHeader={(row, k) => { if (model) pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); }}
             onCell={(i, k) => { if (model) pick(barAt(m, i), { ctrl: k?.ctrl, shift: k?.shift }); }}
             onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
@@ -180,6 +180,7 @@ function OneMatrix({ resolved, opt, win, pick, view, menu, tip, look, report, ba
 // strip of the rolls' layer-grade shares (the explorer's — no question), open bands asked when they come into view.
 const BAND_OPEN_ALL = 200; // (≤ 200 rolls: every band open; above: folded — the pressed ones open, note 4.2)
 const BAND_ROW = 24, BAND_AXIS = 34, BAND_MAX_H = 480;
+const BAND_SHORT = 30, BAND_ROW_SHORT = 10; // (more than 30 rolls open: rows of 10 px — note 4.2)
 
 export function MatrixBody(props: BodyProps) {
   const tree = baroTree();
@@ -211,7 +212,20 @@ function MatrixBands(props: BodyProps & { b: Bands }) {
   const opened = b.bands.filter((x) => open.has(x.model.id));
   const using = use && open.has(use) ? use : opened[0]?.model.id ?? null; // (the band in use: its column profile and minimap)
   const loaded = opened.filter((x) => ms[x.model.id]);
-  const axisMax = loaded.length ? loaded.reduce((r, x) => Math.max(r, ms[x.model.id]!.axis.max || 1), 1) : undefined;
+  // the bands' one column extent: in bar order the length 95 % of the rolls reach (note 4.2 — one long roll does not set the
+  // width · the longer ones scroll on); otherwise the longest
+  const axisMax = useMemo(() => {
+    if (!loaded.length) return undefined;
+    if ((opt.col ?? 'bar') !== 'bar') return loaded.reduce((r, x) => Math.max(r, ms[x.model.id]!.axis.max || 1), 1);
+    const lens: number[] = [];
+    for (const x of loaded) {
+      const mm = ms[x.model.id]!, far = new Map<number, number>();
+      mm.cells.row.forEach((r, i) => { if (mm.cells.x1[i] > (far.get(r) ?? 0)) far.set(r, mm.cells.x1[i]); });
+      far.forEach((v) => lens.push(v));
+    }
+    lens.sort((a2, b2) => a2 - b2);
+    return lens.length ? Math.max(1, lens[Math.min(lens.length - 1, Math.ceil(0.95 * lens.length) - 1)]) : undefined;
+  }, [loaded.map((x) => x.model.id).join(','), ms, opt.col]); // eslint-disable-line react-hooks/exhaustive-deps
   // one colour scale: the loaded bands' ranges joined — kept once every open band is read (review S5-6 Q5: it does not change
   // with scrolling, only with the pick · the index · the range mode · what is open)
   const frozen = useRef<{ key: string; s: Scale | null } | null>(null);
@@ -234,6 +248,17 @@ function MatrixBands(props: BodyProps & { b: Bands }) {
   const pLine = periodLine(period);
   useEffect(() => { report?.({ line: pLine, lineClear: pLine ? PERIOD_CLEAR : null }); }, [pLine]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (id: string) => setOpen((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // 걸음 5 (S5-6b ①): one period bar for the bands — their histograms joined (the loaded ones; the range note says how many)
+  const th = theme();
+  const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wordsHost = useMemo<WinHost>(() => ({ w: (k, sl) => t(k, sl), layers: true }), []);
+  const joined = useMemo(() => {
+    const ls = loaded.map((x) => ms[x.model.id]!);
+    const j = joinedHist(ls.map((x) => x.hist));
+    if (!j) return null;
+    const sum = (f: (x: RollMatrix) => number) => ls.reduce((r, x) => r + (f(x) || 0), 0);
+    return { ...ls[0], hist: j.hist, n_rolls: sum((x) => x.n_rolls), n_rolls_total: sum((x) => x.n_rolls_total), n_bars: sum((x) => x.n_bars) } as RollMatrix;
+  }, [loaded.map((x) => x.model.id).join(','), ms]); // eslint-disable-line react-hooks/exhaustive-deps
   // 걸음 4: the arrow keys are the band's that holds the current bar (else the band in use) · past its rows: the next open band
   const curId = resolved.cur.ref?.kind === 'bar' ? resolved.cur.ref.id : null;
   const keysBand = b.bands.find((x) => curId?.startsWith(`${x.model.id}|`))?.model.id ?? using;
@@ -248,11 +273,17 @@ function MatrixBands(props: BodyProps & { b: Bands }) {
   return (
     <div ref={root} className="baro-matrix-body baro-old" data-testid="matrix-body" data-bands={b.bands.length} data-open={opened.length} data-left={b.left.rolls}
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      {joined && (
+        <PaintProvider value={paint}><WinHostContext.Provider value={wordsHost}>
+          <PeriodFilter m={joined} from={period?.from ?? null} to={period?.to ?? null} clickClears={false}
+            onChange={(f, tt) => view.set('period', f || tt ? { from: f, to: tt } : null)} />
+        </WinHostContext.Provider></PaintProvider>
+      )}
       {opened.length > 0 && !all && <div className="small muted" data-testid="mx-range-note">{t('baro.mx.band.range', { a: loaded.length, b: opened.length })}</div>}
       {b.bands.map((x) => (
         <BandRow key={x.model.id} band={x} isOpen={open.has(x.model.id)} toggle={() => toggle(x.model.id)} props={props}
           ctx={{ model: x.model, marks: x.marks, axisMax, scale: scale ?? undefined, compact: x.model.id !== using,
-            maxH: Math.min(BAND_MAX_H, x.rolls * BAND_ROW + BAND_AXIS), onM, apis, onUse: setUse, keys: x.model.id === keysBand, onEdge, narrow: bw < NARROW_PX }}
+            maxH: Math.min(BAND_MAX_H, x.rolls * (b.total > BAND_SHORT ? BAND_ROW_SHORT : BAND_ROW) + BAND_AXIS), rowPx: b.total > BAND_SHORT ? BAND_ROW_SHORT : undefined, onM, apis, onUse: setUse, keys: x.model.id === keysBand, onEdge, narrow: bw < NARROW_PX }}
           onHead={(e) => props.pick(x.model, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
           onHeadMenu={(e, rolls) => { e.preventDefault(); menuBand.current = x.model.id; props.menu({ place: 'band', ref: x.model, refs: rolls, head: `${x.eq} · ${x.product}` }, e.clientX, e.clientY); }} />
       ))}

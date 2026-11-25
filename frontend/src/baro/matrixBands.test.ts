@@ -23,3 +23,17 @@ describe('bandsOf (3-나 걸음 1 — one band per equipment · model)', () => {
     expect([b.bands.map((x) => [x.model.id, x.rolls]), b.total]).toEqual([[['EQ9|X', 0]], 0]);
   });
 });
+
+describe('joinedHist (3-나 걸음 5 — the period bar of a mixed pick)', () => {
+  it('counts added on one time line from the earliest start · another bin width left out', async () => {
+    const { joinedHist } = await import('./matrixBands');
+    const j = joinedHist([
+      { start: '2026-11-09T02:00:00', bin_minutes: 60, counts: [1, 2, 3] },
+      { start: '2026-11-09T00:00:00', bin_minutes: 60, counts: [5, 0, 1] },
+      { start: '2026-11-09T00:00:00', bin_minutes: 30, counts: [9] },
+      { start: null, bin_minutes: 60, counts: [] },
+    ]);
+    expect(j).toEqual({ hist: { start: '2026-11-09T00:00:00', bin_minutes: 60, counts: [5, 0, 2, 2, 3] }, left: 2 });
+    expect(joinedHist([])).toBeNull();
+  });
+});

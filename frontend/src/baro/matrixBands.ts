@@ -32,3 +32,22 @@ export function bandsOf(units: { ref: TargetRef; marks?: TargetRef[] }[], rollsO
   const total = all.reduce((s, b) => s + b.rolls, 0);
   return { bands, left: { bands: all.length - bands.length, rolls: total - n }, total };
 }
+
+export type Hist = { start: string | null; bin_minutes: number; counts: number[] };
+
+/** The bands' bar-per-time histograms joined on one time line (3-나 걸음 5 — the period bar of a mixed pick): counts added at
+ *  their bins from the earliest start; a band of another bin width or without a start is left out (said by `left`). */
+export function joinedHist(hs: Hist[]): { hist: Hist; left: number } | null {
+  const ok = hs.filter((h) => h.start && h.counts.length);
+  if (!ok.length) return null;
+  const bin = ok[0].bin_minutes, same = ok.filter((h) => h.bin_minutes === bin);
+  const t0 = same.reduce((r, h) => Math.min(r, Date.parse(h.start!)), Infinity); // (no spread — K-1)
+  const counts: number[] = [];
+  for (const h of same) {
+    const off = Math.round((Date.parse(h.start!) - t0) / (bin * 60_000));
+    h.counts.forEach((c, i) => { counts[off + i] = (counts[off + i] ?? 0) + c; });
+  }
+  for (let i = 0; i < counts.length; i++) counts[i] = counts[i] ?? 0;
+  const start = same.find((h) => Date.parse(h.start!) === t0)!.start;
+  return { hist: { start, bin_minutes: bin, counts }, left: hs.length - same.length };
+}
