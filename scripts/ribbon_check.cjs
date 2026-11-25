@@ -53,7 +53,8 @@ const BASE = process.argv[2];
     await row(a, 2, 0).locator('.core-fold').click(); await row(a, 3, 0).locator('.core-fold').click(); await a.waitForTimeout(300);
     await row(a, 4, 0).click(); await row(a, 4, 1).click({ modifiers: ['Meta'] }); await a.waitForTimeout(200);
     await tab(a, 'tab.roll'); await a.waitForTimeout(150);
-    const trend = a.locator('[data-cmd="baro.roll.trend"]');
+    // (5단계 차례 5: 롤 경향 is a 2판 window now — the old row of the example is Datum 추세, still the old frame's)
+    const trend = a.locator('[data-cmd="baro.roll.datum"]');
     check('ARCH_07 6.2 · S4-21: an analysis not moved yet is on; its mark is a small icon (no words) and the tooltip\'s line says it',
       (await trend.getAttribute('aria-disabled')) === null && (await trend.locator('[data-badge] svg').count()) === 1 && (await trend.locator('[data-badge]').textContent()) === ''
       && (await trend.getAttribute('data-tip-note')) === '옛 틀에서 엽니다');
@@ -69,7 +70,7 @@ const BASE = process.argv[2];
     const u = new URL(a.url());
     const want = r0.slice(0, 2).map((r) => r.roll).join(',');
     check('6.1 새 → 옛: the old roll screen with the data set, the equipment · model · rolls and its tab',
-      u.pathname === `/roll/${e0.equip}` && u.searchParams.get('product') === ps[0].product && u.searchParams.get('only') === want && u.searchParams.get('dataset') === api.ds && u.searchParams.get('tab') === 'trend',
+      u.pathname === `/roll/${e0.equip}` && u.searchParams.get('product') === ps[0].product && u.searchParams.get('only') === want && u.searchParams.get('dataset') === api.ds && u.searchParams.get('tab') === 'datum',
       { path: u.pathname, q: u.search });
     const sel = await a.evaluate(() => JSON.parse(sessionStorage.getItem('r2r.sel') ?? 'null'));
     check('6.1: the old selection written (r2r.sel — data set · equipment · rolls)', sel && sel.ds === api.ds && sel.eq === e0.equip && (sel.rolls ?? []).join(',') === want, sel);

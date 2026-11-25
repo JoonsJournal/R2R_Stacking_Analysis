@@ -14,7 +14,7 @@ describe('품질 사슬 · 롤 경향 · 진단 — steps 1 ~ 3', () => {
     const k = KINDS.list.find((x) => x.id === id)!;
     it(`${id}: in rc8's rows' places (${places[id].join(' · ')}) · off with its reason until its body (걸음 4)`, () => {
       expect(k.ribbon?.map((r) => `${r.tab} ${r.group} ${r.big ? 'big' : 'small'}`)).toEqual(places[id]); // (rc8's rows' sizes)
-      if (id === 'rollchain') expect([k.off, k.done, typeof k.toOld]).toEqual([undefined, undefined, 'function']); // (걸음 4: its body; not done — a build given out: the old roll screen's tab)
+      if (id !== 'rolldiag') expect([k.off, k.done, typeof k.toOld]).toEqual([undefined, undefined, 'function']); // (걸음 4: its body; not done — a build given out: the old roll screen's tab)
       else expect([k.off, t(k.off!)]).toEqual(['baro.off.order5Body', '새 틀의 창으로 옮기는 중 — 지금은 옛 틀에서 엽니다']);
       expect(t(k.term)).not.toBe(k.term); expect(t(k.one!)).not.toBe(k.one);
     });

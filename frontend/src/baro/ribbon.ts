@@ -47,7 +47,6 @@ export const ROWS: Row[] = [
   { id: 'eq.report', term: 'baro.c.eq.report', one: 'baro.c1.eq.report', icon: 'a-report', places: [h('baro.g.often'), e('baro.g.quality')], old: 'equipment' },
   { id: 'go.roll', term: 'baro.c.go.roll', one: 'baro.c1.go.roll', icon: 'o-ro', places: [e('baro.g.next'), b('baro.g.next'), c('baro.g.next')], old: 'roll' },
   // 롤 분석
-  rollTab('roll.trend', 'a-trend', 'trend', [h('baro.g.often'), r('baro.g.flow')]),
   rollTab('roll.datum', 'a-datum', 'datum', [r('baro.g.flow')]),
   rollTab('roll.layers', 'a-heat', 'layers', [r('baro.g.dist')]),
   { id: 'roll.diag', term: 'baro.c.roll.diag', one: 'baro.c1.roll.diag', icon: 'info', places: [r('baro.g.rview', false)], old: 'roll' },

@@ -6,13 +6,13 @@
 // adapter (baro/fprunLink — the pointer · the span · the quick menu · the detail pane · the tooltip).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import type { QualityChain, RollMatrix } from '../api';
+import type { QualityChain } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import type { Cell } from '../core/results/types';
 import { color, theme } from '../core/style/theme';
-import { keyOf, type TargetRef } from '../core/targets/types';
+import type { TargetRef } from '../core/targets/types';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
@@ -22,6 +22,7 @@ import { WinHostContext, WinStoreContext, useWinStoreOf, type WinHost } from '..
 import { WinViewContext, type WinView } from '../lib/winView';
 import { QualityChainTab } from '../views/roll/QualityChain';
 import { useFprunLink } from './fprunLink';
+import { useModelRolls } from './modelRolls';
 import { askSettings, useOldSettings } from './oldSettings';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 import { SettingsSay } from './SettingsSay';
@@ -41,30 +42,7 @@ export function ChainBody({ resolved, opt, win, view, pick, menu, look, tip, rep
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
-  const u = resolved.units[0];
-  const model = u?.ref.kind === 'product' ? u.ref : null;
-  const [eq, product] = model ? model.id.split('|') : ['', ''];
-  const target = model ? `ok|whole|${keyOf(model)}[]` : '';
-  const marks = u?.marks ?? [];
-  const cur0 = resolved.cur.ref;
-  const picked0 = useMemo(() => marks.filter((x) => x.kind === 'roll').map((x) => x.id.split('|').slice(2).join('|')), [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const selUid = marks.find((x) => x.kind === 'bar')?.id ?? (cur0?.kind === 'bar' ? cur0.id : null);
-  const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
-  // the matrix's answer (the cards' very question): the rolls' order · the period's first roll · a bar's roll
-  const qM = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric: 'final_grade', col_mode: 'bar', ...(period?.from ? { from: period.from } : {}), ...(period?.to ? { to: period.to } : {}) } } : null), [target, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rM = useResult(`${win}:m`, qM, 'sum');
-  const m = (rM.cell?.data ?? null) as RollMatrix | null;
-  const rows = useMemo(() => m?.rows.map((r) => r.roll_id) ?? [], [m]);
-  const rolls = useMemo(() => {
-    if (!picked0.length) return rows.length ? [rows[0]] : []; // (Q4: only the model — the period's first roll, rc8's)
-    const at = new Map(rows.map((r, i) => [r, i]));
-    return [...picked0].sort((a, b) => (at.get(a) ?? 1e9) - (at.get(b) ?? 1e9) || a.localeCompare(b, undefined, { numeric: true }));
-  }, [picked0, rows]);
-  const rollOfUid = (uid: string | null): string | null => {
-    if (!uid || !m) return null;
-    const i = m.cells.uid.indexOf(uid);
-    return i < 0 ? null : m.rows[m.cells.row[i]]?.roll_id ?? null;
-  };
+  const { model, eq, product, target, picked: picked0, selUid, period, rM, rolls, rollOfUid, rollRefs } = useModelRolls(resolved, view, win);
   const selRoll = rollOfUid(selUid);
   const curRoll = selRoll && rolls.includes(selRoll) ? selRoll : rolls[0] ?? null; // (Q1)
   const metric = String(opt.metric ?? 'auto') === 'auto' ? '' : String(opt.metric);
@@ -81,7 +59,6 @@ export function ChainBody({ resolved, opt, win, view, pick, menu, look, tip, rep
     return { ...mainData, bars: [...mainData.bars, ...others.flatMap((o) => o?.bars ?? [])], focus: mainData.bars.map((b) => b.uid) };
   }, [mainData, cells, rolls.join(','), curRoll]); // eslint-disable-line react-hooks/exhaustive-deps
   // the channels (the FP run chart's adapter) · the group's zoom and axis · the window's own value band (chainCmax)
-  const rollRefs = useMemo(() => rolls.map((x): TargetRef => ({ root: model?.root ?? '', kind: 'roll', id: `${eq}|${product}|${x}` })), [rolls.join(','), model?.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const handlers = useRef<Record<string, () => boolean | void>>({});
   const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers });
   const zoom = (view.get('zoom') as [number, number] | null | undefined) ?? null;
