@@ -1,3 +1,6 @@
+**다시 켜기 06:48(S5-9b — 사용자 06:43)** — 커밋 · 올림 끝(올리지 않은 줄 0 · 마지막 `5cdd297` 위의 이 줄) · 서버 둘(preview :8048 · backend :8061) 내림 · 헤드리스 브라우저 0 · 도는 시험 없음. 스왑 5.5 GB(06:28).
+이어 갈 것: ① M-9(다시 켠 뒤의 점검) ② **옛 틀 e2e 전부**(차례 4 의 빚 — 옛 틀 파일 넷 `LayerPanels` · `MarginGrade` · `AnalysisLines` · `lib/winStore`) ③ S5-9 §2 의 셋 — `20623ec` 로 고쳐 점검 요청 냄(검토 기다림) ④ 차례 5 걸음 0 — `026778d` 로 냄(Q1 ~ Q5 의 답 기다림). 다시 켠 뒤 게이트 서버: `R2R_DB_PW_TEST` · `R2R_CACHE_DIR` · `R2R_CONFIG_DIR` · `R2R_WEB_DIST` 를 다시 줌(Dev environment notes).
+
 점검 요청: 있음 — **S5-9 §2 고칠 것 셋(마진·Grade 창)** · 코드 `20623ec` 하나(baro 쪽만 — 옛 틀 파일 0).
   **먼저 볼 파일 셋**: `frontend/src/baro/oldParts.css`(끝의 다섯 줄) · `frontend/src/baro/marginBody.tsx`(머리의 줄 · cutTip) · `scripts/margin_fit_check.cjs`
   ① 몸 위의 rc8 한 줄을 그리지 않음 → 머리 "고른 롤 1개 · bar 42 · B 이하 12"(서버의 때 걷음). S5-9 가 본 사진은 `9fbdd8a` 앞(04:4x)에 찍힌 것이었음 — 그 뒤 글은 "고른 롤"이었으나 줄 자체가 머리와 겹쳐 이제 걷음.
