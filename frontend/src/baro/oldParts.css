@@ -15,3 +15,5 @@
    picture (롤 비교 — drawn at its box's size: `RollStats fill`); 롤 요약 is a list of cards (its own height — the body scrolls) */
 .baro-cards-fill > .panel { height: 100%; box-sizing: border-box; }
 .baro-cards-fill > .panel > div[style*="height: 140px"] { flex: 1 1 auto; height: auto !important; min-height: 140px; }
+/* the roll matrix (5단계 차례 3-가 걸음 12 — review S5-4 ⑦): rc8's 10 px captions over its canvases — the frame's 12 px */
+.baro-old .mx-headcols, .baro-old .mx-headcols span, .baro-old .mx-proflab, .baro-old .mx-proflab span, .baro-old .mx-mini, .baro-old .mx-mini span { font-size: 12px; }

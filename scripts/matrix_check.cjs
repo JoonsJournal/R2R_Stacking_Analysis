@@ -36,6 +36,15 @@ const BASE = process.argv[2];
       const own = await body.locator('.mx button').count(), hint = await body.getByTestId('mx-hint').count();
       check(`S5-4 ⑥ ⑧: the matrix's own buttons ${own} · its help line ${hint} (the frame's tool row · menu · [?])`, own === 0 && hint === 0, { own, hint });
     }
+    { // 걸음 12 (S4-24 §2 · S5-4 ⑦): dark — the matrix's panels on the theme's paper (not rc8's white) · no word under 12 px
+      if ((await p.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') { await p.click('.core-merged-right [data-cmd="theme"]'); await p.waitForTimeout(500); }
+      const look = await body.evaluate((e) => {
+        const bgs = [...e.querySelectorAll('.panel')].map((x) => getComputedStyle(x).backgroundColor);
+        let small = 0; for (const el of e.querySelectorAll('*')) if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(el).fontSize) < 12) small++;
+        return { bgs, small };
+      });
+      check(`step 12: dark — the matrix's panels (${[...new Set(look.bgs)].join(' · ')}) not white · words under 12 px ${look.small}`, look.bgs.length > 0 && look.bgs.every((c) => c !== 'rgb(255, 255, 255)') && look.small === 0, look);
+    }
     // a row head → that roll · a cell → that bar (the frame's pick — the explorer's foot names it)
     // (the model is the group's member: a roll · bar inside it becomes the current one — ARCH_02, as the explorer)
     const cur = () => p.locator('[role=treeitem][aria-current]').evaluateAll((l) => l.map((e) => (e.textContent ?? '').slice(0, 14)).join(','));

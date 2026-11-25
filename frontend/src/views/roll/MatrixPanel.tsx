@@ -29,12 +29,15 @@ const COUNT_W = 34; // the bar count at the right of the header
 const TWO_LINE_PX = 20;
 const HEAD_MAX = 320;
 let codeW13 = 0;
-function headMin(): number {  // the width 13 code characters need, measured once
-  if (!codeW13) {
+const codeW: Record<string, number> = {};
+function headMin(font = CODE_FONT): number {  // the width 13 code characters need, measured once (per font — 걸음 12: a 2판 window's 12 px)
+  if (font === CODE_FONT && codeW13) return codeW13 + COUNT_W + 8;
+  if (!codeW[font]) {
     const ctx = document.createElement('canvas').getContext('2d');
-    if (ctx) { ctx.font = CODE_FONT; codeW13 = Math.ceil(ctx.measureText('0'.repeat(CODE_CHARS)).width); } else codeW13 = 90;
+    if (ctx) { ctx.font = font; codeW[font] = Math.ceil(ctx.measureText('0'.repeat(CODE_CHARS)).width); } else codeW[font] = 90;
   }
-  return codeW13 + COUNT_W + 8;
+  if (font === CODE_FONT) codeW13 = codeW[font];
+  return codeW[font] + COUNT_W + 8;
 }
 
 interface View { vx: number; vy: number; kx: number; ky: number }
@@ -66,7 +69,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -85,12 +88,20 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   inFrame?: boolean;
   /** True while the frame has something on top (a menu · a dialog) — its Esc · keys first (UI_02 — Esc one step). */
   blocked?: () => boolean;
+  /** 걸음 12 (a 2판 window): its colours and canvas fonts by the theme's names — rc8's literals given (`ink` · `font`);
+   *  the old frame gives none: rc8's picture exactly. */
+  paint?: { ink: (c: string) => string; font: (f: string) => string };
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
   causeOverlay?: boolean; // H8 원인 겹치기: a B-or-worse cell gets its main factor group's colour as an underline
   selUid?: string | null; // S3: the bar seen on ④ — outlined (and brought into view once)
 }) {
+  // (걸음 12: a 2판 window's colours · fonts by name — none given: rc8's, exactly)
+  const paintR = useRef(paint); paintR.current = paint;
+  const inkP = (c: string) => (paintR.current ? paintR.current.ink(c) : ink(c));
+  const rawP = (c: string) => (paintR.current ? paintR.current.ink(c) : c);
+  const fontP = (x: string) => (paintR.current ? paintR.current.font(x) : x);
   const wrap = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLCanvasElement>(null);
   const head = useRef<HTMLCanvasElement>(null);
@@ -107,7 +118,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const [W, setW] = useState(864);
   const [tip, setTip] = useState<{ x: number; y: number; cell: number } | null>(null);
   const [selInfo, setSelInfo] = useState<Selection | null>(null);
-  const [HW, setHW] = useState(() => Math.min(HEAD_MAX, Math.max(headMin(), Number(stored('mxHeadW')) || 150)));
+  const minHead = () => headMin(paint ? paint.font(CODE_FONT) : CODE_FONT);
+  const [HW0, setHW] = useState(() => Math.min(HEAD_MAX, Math.max(minHead(), Number(stored('mxHeadW')) || 150)));
+  const HW = Math.max(HW0, minHead()); // (a 2판 window's bigger code font: never narrower than its codes)
   const labels = useMemo(() => { const ids = m.rows.map((r) => r.roll_id); return m.rows.map((r) => rollLabel(r.roll_id, ids)); }, [m.rows]);
 
   const nRows = order.length;
@@ -204,34 +217,34 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             eventDots++;
           });
           if (ng && w >= 18 && h >= 12) {
-            ctx.fillStyle = ink('#5B6470');
-            ctx.font = '9px system-ui';
+            ctx.fillStyle = inkP('#5B6470');
+            ctx.font = fontP('9px system-ui');
             ctx.textAlign = 'center';
             ctx.fillText('NG', lx + w / 2, y + h / 2 + 3);
           }
           if (c.aborted[i] >= 0) {
             const s = Math.min(9, w / 2, h / 2);
-            ctx.fillStyle = ink('#5B6470');
+            ctx.fillStyle = inkP('#5B6470');
             ctx.beginPath();
             ctx.moveTo(lx, y); ctx.lineTo(lx + s, y); ctx.lineTo(lx, y + s); ctx.closePath();
             ctx.fill();
           }
           if (f & FLAG.MISMATCH) {
             ctx.save();
-            ctx.strokeStyle = ink('#1C1F24');
+            ctx.strokeStyle = inkP('#1C1F24');
             ctx.setLineDash([3, 2]);
             ctx.lineWidth = 1;
             ctx.strokeRect(lx + 0.5, y + 0.5, w - 1, h - 1);
             ctx.restore();
           }
           if (f & FLAG.UNCERTAIN) {
-            ctx.fillStyle = ink('#1C1F24');
-            ctx.font = 'bold 9px system-ui';
+            ctx.fillStyle = inkP('#1C1F24');
+            ctx.font = fontP('bold 9px system-ui');
             ctx.textAlign = 'center';
             ctx.fillText('?', lx + w - 5, y + 9);
           }
           if (f & FLAG.SUSPECT) {
-            ctx.fillStyle = ink('#6B7280');
+            ctx.fillStyle = inkP('#6B7280');
             ctx.beginPath();
             ctx.arc(lx + w - 3.5, y + h - 3.5, 1.6, 0, 2 * Math.PI);
             ctx.fill();
@@ -239,7 +252,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         }
         // selected roll: blue outline over its extent
         if (selSet.has(m.rows[r].roll_id)) {
-          ctx.strokeStyle = '#1F5FBF';
+          ctx.strokeStyle = rawP('#1F5FBF');
           ctx.lineWidth = 2;
           const left = Math.max(0, sx(0)), right = Math.min(W, sx(m.rows[r].x_max));
           ctx.strokeRect(left + 1, y + 0.5, right - left - 2, Math.max(1, h - 1));
@@ -247,7 +260,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         // epoch change between consecutive displayed rows
         if (d > 0 && m.rows[order[d - 1]].epoch_id !== m.rows[r].epoch_id) {
           ctx.save();
-          ctx.strokeStyle = '#6B3FA0';
+          ctx.strokeStyle = rawP('#6B3FA0');
           ctx.setLineDash([4, 3]);
           ctx.lineWidth = 1.5;
           ctx.beginPath();
@@ -258,22 +271,22 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       }
       const si = selUid ? c.uid.indexOf(selUid) : -1;
       if (si >= 0 && disp[c.row[si]] >= d0 && disp[c.row[si]] <= d1) {  // S3: the bar seen on ④
-        ctx.strokeStyle = '#1F5FBF';
+        ctx.strokeStyle = rawP('#1F5FBF');
         ctx.lineWidth = 3;
         const y = (disp[c.row[si]] - vy) * ky;
         ctx.strokeRect(sx(c.x0[si]) + 1.5, y + 1.5, sx(c.x1[si]) - sx(c.x0[si]) - 3, ky - 5);
       }
       const hc = hoverCell.current;
       if (hc >= 0 && disp[c.row[hc]] >= d0 && disp[c.row[hc]] <= d1) {
-        ctx.strokeStyle = ink('#1C1F24');
+        ctx.strokeStyle = inkP('#1C1F24');
         ctx.lineWidth = 2;
         const y = (disp[c.row[hc]] - vy) * ky;
         ctx.strokeRect(sx(c.x0[hc]) + 1, y + 1, sx(c.x1[hc]) - sx(c.x0[hc]) - 2, ky - 4);
       }
       const s = sel.current;
       if (s) {
-        ctx.fillStyle = 'rgba(31,95,191,0.08)';
-        ctx.strokeStyle = '#1F5FBF';
+        ctx.fillStyle = rawP('rgba(31,95,191,0.08)');
+        ctx.strokeStyle = rawP('#1F5FBF');
         ctx.lineWidth = 1;
         const x = sx(s.xa), y = (s.d0 - vy) * ky;
         ctx.fillRect(x, y, sx(s.xb) - x, (s.d1 - s.d0 + 1) * ky);
@@ -293,19 +306,19 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         const text = (two ? rollCode(row.roll_id) : labels[r]) + (row.manual.length ? ' ✎' : '');
         const y1 = two ? top + 10 : top + Math.min(ky, ROW_PX) / 2 + 4;
         hctx.textAlign = 'left';
-        hctx.fillStyle = on ? '#174A97' : ink('#1C1F24');
-        hctx.font = `${on ? 'bold ' : ''}${CODE_FONT}`;
+        hctx.fillStyle = on ? rawP('#174A97') : inkP('#1C1F24');
+        hctx.font = fontP(`${on ? 'bold ' : ''}${CODE_FONT}`);
         if (hctx.measureText(text).width > HW - COUNT_W - 4) fits = false;
         hctx.save();
         hctx.beginPath(); hctx.rect(0, top, HW - COUNT_W - 2, ky); hctx.clip();
         hctx.fillText(text, 0, y1);
         hctx.restore();
-        hctx.fillStyle = ink('#5B6470');
+        hctx.fillStyle = inkP('#5B6470');
         if (two) {
-          hctx.font = '9px system-ui';
+          hctx.font = fontP('9px system-ui');
           hctx.fillText(row.start ? row.start.slice(5, 16).replace('-', '/').replace('T', ' ') : '–', 0, top + 20);
         }
-        hctx.font = '10px system-ui';
+        hctx.font = fontP('10px system-ui');
         hctx.textAlign = 'right';
         hctx.fillText(String(row.n_valid) + (row.n_ng ? `+${row.n_ng}` : ''), HW - 2, y1);
       }
@@ -313,7 +326,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       if (ky < 10) {
         for (let d = d0; d <= d1; d++) {
           if (!selSet.has(m.rows[order[d]].roll_id)) continue;
-          hctx.fillStyle = '#1F5FBF';
+          hctx.fillStyle = rawP('#1F5FBF');
           hctx.fillRect(0, (d - vy) * ky, HW, Math.max(1, ky));
         }
       }
@@ -336,8 +349,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           x += w;
         });
         if (ky >= 10) {
-          mctx.fillStyle = ink('#5B6470');
-          mctx.font = '10px system-ui';
+          mctx.fillStyle = inkP('#5B6470');
+          mctx.font = fontP('10px system-ui');
           mctx.textAlign = 'left';
           mctx.fillText(`${cut}≤${fmt(100 * (pLe(gd, cut) ?? 0), 0)}%`, 66, y + bh - 2);
         }
@@ -356,14 +369,14 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         if (div) {
           const len = (Math.abs(row.mean) / amax) * 30;
           mctx.fillRect(row.mean < 0 ? 34 - len : 34, y, len, bh);
-          mctx.fillStyle = ink('#D9DCE1');
+          mctx.fillStyle = inkP('#D9DCE1');
           mctx.fillRect(34, y - 1, 1, bh + 2);
         } else {
           mctx.fillRect(0, y, (Math.abs(row.mean) / amax) * 62, bh);
         }
         if (ky >= 10) {
-          mctx.fillStyle = ink('#5B6470');
-          mctx.font = '10px system-ui';
+          mctx.fillStyle = inkP('#5B6470');
+          mctx.font = fontP('10px system-ui');
           mctx.textAlign = div ? 'right' : 'left';
           mctx.fillText(fmt(row.mean, 1), div ? 108 : (Math.abs(row.mean) / amax) * 62 + 4, y + bh - 2);
         }
@@ -386,7 +399,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     // column-mean profile (top)
     const pctx = setup(prof.current, W, PROFILE_H);
     if (pctx) {
-      pctx.strokeStyle = ink('#D9DCE1');
+      pctx.strokeStyle = inkP('#D9DCE1');
       pctx.beginPath(); pctx.moveTo(0, PROFILE_H - 6.5); pctx.lineTo(W, PROFILE_H - 6.5); pctx.stroke();
       const pts = m.profile.filter((p) => p.mean != null);
       if (pts.length) {
@@ -403,7 +416,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         lo -= pad; hi += pad;
         const py = (v: number) => 4 + (1 - (v - lo) / (hi - lo)) * (PROFILE_H - 14);
         const cx = (p: (typeof pts)[number]) => sx((p.x0 + p.x1) / 2);
-        const col = m.kind === 'diverging' ? '#1F5FBF' : '#C25E00';
+        const col = m.kind === 'diverging' ? rawP('#1F5FBF') : '#C25E00';
         pctx.fillStyle = m.kind === 'diverging' ? 'rgba(31,95,191,0.15)' : 'rgba(194,94,0,0.15)';
         pctx.beginPath();
         pts.forEach((p, k) => (k ? pctx.lineTo(cx(p), py(p.hi ?? p.mean!)) : pctx.moveTo(cx(p), py(p.hi ?? p.mean!))));
@@ -424,13 +437,13 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           pctx.beginPath(); pctx.moveTo(0, py(v)); pctx.lineTo(W, py(v)); pctx.stroke();
           pctx.restore();
           pctx.fillStyle = c2;
-          pctx.font = '9px system-ui';
+          pctx.font = fontP('9px system-ui');
           pctx.textAlign = 'left';
           pctx.fillText(text, 4 + k * 52, py(v) - 3);
         });
       } else {
-        pctx.fillStyle = ink('#5B6470');
-        pctx.font = '11px system-ui';
+        pctx.fillStyle = inkP('#5B6470');
+        pctx.font = fontP('11px system-ui');
         pctx.textAlign = 'center';
         pctx.fillText(m.kind === 'categorical' ? '형상 유형은 열 평균 없음 — 오른쪽 = 롤별 유형 구성' : '표시 중 롤이 3개 이상인 위치가 없음', W / 2, PROFILE_H / 2);
       }
@@ -441,8 +454,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       const span = W / kx;
       // bar mode: one label per column when they fit (6 columns → 1…6), else every 2/5/10…
       const step = m.col_mode === 'bar' ? colStep(kx) : niceStep(span, W / 90);
-      actx.font = '10px system-ui';
-      actx.fillStyle = ink('#5B6470');
+      actx.font = fontP('10px system-ui');
+      actx.fillStyle = inkP('#5B6470');
       actx.textAlign = 'center';
       const first = Math.ceil(vx / step) * step;
       for (let x = first; x <= vx + span + 1e-9; x += step) {
@@ -452,19 +465,19 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         actx.fillText(axisLabel(m, x), px, 11);
       }
       actx.textAlign = 'left';
-      actx.fillStyle = ink('#1C1F24');
-      actx.font = 'bold 10px system-ui';
+      actx.fillStyle = inkP('#1C1F24');
+      actx.font = fontP('bold 10px system-ui');
       actx.fillText(vx < 1e-6 ? (m.col_mode === 'bar' ? '◂ bar 1 (먼저 쌓음)' : '◂ 롤 시작') : `◂ ${axisLabel(m, vx)}`, 0, 26);
       actx.textAlign = 'right';
-      actx.fillStyle = ink('#5B6470');
-      actx.font = '10px system-ui';
+      actx.fillStyle = inkP('#5B6470');
+      actx.font = fontP('10px system-ui');
       actx.fillText(m.col_mode === 'bar' ? '위치(bar 순번) · 최근 ▸' : m.col_mode === 'norm' ? '롤 길이 비율 · 롤 끝 ▸' : '누적 층수 · 최근 ▸', Math.min(W, sx(xMax)), 26);
     }
     // minimap viewport
     const nctx = setup(mini.current, MINI_W, MINI_H);
     if (nctx && miniImg.current) {
       nctx.drawImage(miniImg.current, 0, 0, MINI_W, MINI_H);
-      nctx.strokeStyle = '#1F5FBF';
+      nctx.strokeStyle = rawP('#1F5FBF');
       nctx.lineWidth = 1.5;
       const rx = (vx / xMax) * MINI_W;
       nctx.strokeRect(Math.max(0.75, rx), (vy / Math.max(1, nRows)) * MINI_H + 0.75,
@@ -488,14 +501,14 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     if (frame.current) return;
     frame.current = requestAnimationFrame(() => { frame.current = 0; drawRef.current(); });
   }, []);
-  useEffect(() => { redraw(); }, [draw, redraw]);
+  useEffect(() => { redraw(); }, [draw, redraw, paint]); // (걸음 12: the theme's colours changed — drawn again)
 
   // minimap image of the whole matrix (rebuilt when data or colours change)
   useEffect(() => {
     const img = document.createElement('canvas');
     img.width = MINI_W * 2; img.height = MINI_H * 2;
     const ctx = img.getContext('2d')!;
-    ctx.fillStyle = ink('#FFFFFF');
+    ctx.fillStyle = inkP('#FFFFFF');
     ctx.fillRect(0, 0, img.width, img.height);
     const kx = img.width / xMax, ky = img.height / Math.max(1, nRows);
     const c = m.cells;
@@ -709,9 +722,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               const x0 = e.clientX, w0 = HW;
-              const mv = (ev: PointerEvent) => setHW(Math.min(HEAD_MAX, Math.max(headMin(), w0 + ev.clientX - x0)));
+              const mv = (ev: PointerEvent) => setHW(Math.min(HEAD_MAX, Math.max(minHead(), w0 + ev.clientX - x0)));
               const up = (ev: PointerEvent) => {
-                const w = Math.min(HEAD_MAX, Math.max(headMin(), w0 + ev.clientX - x0));
+                const w = Math.min(HEAD_MAX, Math.max(minHead(), w0 + ev.clientX - x0));
                 store('mxHeadW', String(w));
                 window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
               };

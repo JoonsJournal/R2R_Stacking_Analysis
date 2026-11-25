@@ -23,10 +23,22 @@ import { SettingsSay } from './SettingsSay';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
 import './oldParts.css';
 
+/** rc8's matrix literals → the theme's chart names (걸음 12). */
+const MX_INK: Record<string, string> = {
+  '#1C1F24': 'chart-label', '#5B6470': 'chart-tick', '#6B7280': 'chart-mark-muted', '#FFFFFF': 'chart-paper', '#D9DCE1': 'chart-rule',
+  '#9AA3AF': 'chart-rule-strong', '#1F5FBF': 'chart-select', '#174A97': 'chart-select', '#6B3FA0': 'chart-event', 'RGBA(31,95,191,0.08)': 'chart-select-wash-1',
+};
+
 export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, report }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's limits · the quality cut)
+  // 걸음 12 (as the FP bodies' 12-가 — S4-24 §2): rc8's canvas neutrals by the theme's names · its fonts the frame's 12 px
+  // (the colours with a meaning — grades · the index's scale · causes · shapes — stay rc8's)
+  const mxPaint = useMemo(() => ({
+    ink: (c: string) => { const n = MX_INK[c.replace(/\s/g, '').toUpperCase()]; return n ? color(n) : c; },
+    font: (f: string) => `${/^bold /.test(f) ? 'bold ' : ''}12px ${/monospace/.test(f) ? 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' : "Pretendard, 'Malgun Gothic', sans-serif"}`,
+  }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const u = resolved.units[0];
   const model = u?.ref.kind === 'product' ? u.ref : null;
   const marks = u?.marks ?? [];
@@ -100,7 +112,7 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
             onCell={(i, k) => { if (model) pick({ root: model.root, kind: 'bar', id: m.cells.uid[i] }, { ctrl: k?.ctrl, shift: k?.shift }); }}
             onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
             onTip={tip} onDouble={(i) => { if (model) look({ root: model.root, kind: 'bar', id: m.cells.uid[i] }); }} // (걸음 8: the frame's tooltip · the detail pane — U-43)
-            inFrame blocked={() => onTopCount() > 0} api={api} onContext={(at, x, y) => { // (걸음 9: the place's quick menu — NOTE_1125 8.5)
+            inFrame paint={mxPaint} blocked={() => onTopCount() > 0} api={api} onContext={(at, x, y) => { // (걸음 9: the place's quick menu — NOTE_1125 8.5)
               if (!model) return;
               const bar = (i: number): TargetRef => ({ root: model.root, kind: 'bar', id: m.cells.uid[i] });
               if (at.cell != null && region?.includes(at.cell)) menu({ place: 'region', ref: bar(at.cell), refs: region.map(bar), head: t('baro.matrix.at.region', { n: region.length }) }, x, y);
