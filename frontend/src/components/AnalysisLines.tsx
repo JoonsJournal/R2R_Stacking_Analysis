@@ -1,11 +1,13 @@
 // Lines shared by ② 진단 and ③ 마진·Grade: K7 요인 상위 5 and F7 초기 20층 예측력.
 import type { EarlyPower, WhatIfItem } from '../api';
+import { useWinWords } from '../lib/winStore';
 import { fmt } from '../lib/format';
 
 /** K7: the top factors taken out one by one (best first). */
 export function TopFactors({ f }: { f?: WhatIfItem[] }) {
+  const w = useWinWords(); // (5단계 차례 4 걸음 13: the 2판's factor names in its window — the server's in the old frame)
   if (!f?.length) return <span className="muted">–</span>;
-  return <>{f.map((x, i) => <span key={x.key} className={x.gain_pp >= 10 ? 'warn-txt' : undefined}>{i ? ' · ' : ''}{x.name} −{fmt(Math.max(0, x.gain_pp), 0)}</span>)}</>;
+  return <>{f.map((x, i) => <span key={x.key} className={x.gain_pp >= 10 ? 'warn-txt' : undefined}>{i ? ' · ' : ''}{w(`baro.lbl.${x.key}`, {}, x.name)} −{fmt(Math.max(0, x.gain_pp), 0)}</span>)}</>;
 }
 
 /** F7 초기 20층 예측력: how much the first 20 layers' indicators tell of the final MARGIN (leave-one-out). */

@@ -13,6 +13,7 @@ import { CAUSE_COLORS } from '../../lib/palette';
 import { LoadState } from '../../components/LoadState';
 import { L } from '../../lib/labels';
 import { EarlyLine, TopFactors } from '../../components/AnalysisLines';
+import { useWinWords, useWinWordsNode } from '../../lib/winStore';
 
 const METRICS: [string, string][] = [['Tilt', 'Tilt'], ['Bow', 'Bow'], ['Zigzag', 'Zigzag'], ['Scale', 'Scale-profile'], ['Twist', 'Twist'],
   ['Envelope', 'Envelope'], ['Overlap', 'Overlap'], ['BSI', 'BSI'], ['Tilt_MD', 'Tilt MD'], ['Tilt_CD', 'Tilt CD']];
@@ -30,10 +31,11 @@ export function MarginGradeTab({ eq, product, rolls, picked, given }: { eq: stri
   const metric = given ? given.metric : metric0;
   const [r0, err0, , retry0] = useAsync(() => (given ? Promise.resolve(null) : api.marginGrade(eq, product, metric, rolls)), [eq, product, metric, rolls.join(','), !!given]);
   const r = given ? given.mg.data : r0, err = given ? given.mg.err : err0, retry = given ? given.mg.retry : retry0;
+  const w = useWinWords(); // (5단계 차례 4 걸음 13: the terms' words in a 2판 window — rc8's in the old frame)
   return (
     <div data-testid="margin-grade">
       <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <span className="muted" data-testid="mg-scope">{picked ? `③ 에서 선택한 롤 ${rolls.length}개` : `화면의 설비·제품 모델 전체 (표시 중 롤 ${rolls.length}개)`}{r ? ` · bar ${r.n_bars} · B 이하 ${r.n_worse}` : ''}</span>
+        <span className="muted" data-testid="mg-scope">{picked ? w('baro.mg.scopePicked', { n: rolls.length }, `③ 에서 선택한 롤 ${rolls.length}개`) : w('baro.mg.scopeAll', { n: rolls.length }, `화면의 설비·제품 모델 전체 (표시 중 롤 ${rolls.length}개)`)}{r ? w('baro.mg.scopeBars', { n: r.n_bars, k: r.n_worse }, ` · bar ${r.n_bars} · B 이하 ${r.n_worse}`) : ''}</span>
         {!given && <><label htmlFor="mg-metric" className="muted">지수</label>
         <select id="mg-metric" className="select sm" value={metric} onChange={(e) => setMetric(e.target.value)}>
           {METRICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -63,20 +65,21 @@ function RollWhatIf({ eq, product, rolls, picked, given }: { eq: string; product
   const on = given ? given.on : can && asked === key;
   const [r0, err0, , retry0] = useAsync(() => (!given && on ? api.rollWhatIf(eq, { product, rolls, cut: 'C' }) : Promise.resolve(null)), [eq, product, rolls.join(','), on, !!given]);
   const r = given ? given.data : r0, err = given ? given.err : err0, retry = given ? given.retry : retry0;
+  const w = useWinWords(), wn = useWinWordsNode();
   return (
     <div className="panel" data-testid="mg-whatif">
-      <span className="panel-title">롤 {L('what_if')} — 갈래를 없애면 C 이하 비율</span>
-      {!can ? <div className="small muted">③ 매트릭스에서 롤을 {WI_MAX}개까지 고르면 계산합니다 (bar 마다 {L('what_if')})</div>
-        : !on ? <div className="row small" style={{ gap: 8 }}><span className="muted">고른 롤 {rolls.length}개의 bar 마다 {L('what_if')} (몇 초 걸릴 수 있음)</span>
-          {given ? <span className="muted" data-testid="mg-whatif-by-cmd">{L('what_if')} 계산 — 창의 도구 줄에서</span> : <button type="button" className="btn sm" data-testid="mg-whatif-run" onClick={() => setAsked(key)}>계산</button>}</div>
+      <span className="panel-title">{wn('baro.mg.wiTitle', {}, <>롤 {L('what_if')} — 갈래를 없애면 C 이하 비율</>)}</span>
+      {!can ? <div className="small muted">{wn('baro.mg.wiCan', { n: WI_MAX }, <>③ 매트릭스에서 롤을 {WI_MAX}개까지 고르면 계산합니다 (bar 마다 {L('what_if')})</>)}</div>
+        : !on ? <div className="row small" style={{ gap: 8 }}><span className="muted">{wn('baro.mg.wiReady', { n: rolls.length }, <>고른 롤 {rolls.length}개의 bar 마다 {L('what_if')} (몇 초 걸릴 수 있음)</>)}</span>
+          {given ? <span className="muted" data-testid="mg-whatif-by-cmd">{w('baro.mg.wiByCmd', {}, '')}</span> : <button type="button" className="btn sm" data-testid="mg-whatif-run" onClick={() => setAsked(key)}>계산</button>}</div>
         : !r ? <LoadState err={err} onRetry={retry} compact /> : (
           <table className="tbl small">
-            <thead><tr><th>롤</th><th>bar</th><th>지금</th>{(r.rolls.find((x) => x.groups)?.groups ?? []).map((g) => <th key={g.key}>{g.name} 없애면</th>)}<th>요인 상위 5 (없애면 %p)</th></tr></thead>
+            <thead><tr><th>{w('baro.mg.wiRoll', {}, '롤')}</th><th>bar</th><th>{w('baro.mg.wiNow', {}, '지금')}</th>{(r.rolls.find((x) => x.groups)?.groups ?? []).map((g) => <th key={g.key}>{wn('baro.mg.wiWithout', { g: w(`baro.lbl.${g.key}`, {}, g.name) }, <>{g.name} 없애면</>)}</th>)}<th>{w('baro.mg.wiTop', {}, '요인 상위 5 (없애면 %p)')}</th></tr></thead>
             <tbody>
               {r.rolls.map((x) => (
                 <tr key={x.roll_id} data-testid="mg-whatif-row">
                   <td>{x.roll_id}</td><td>{x.n}</td>
-                  {!x.n ? <td colSpan={4} className="muted">마진 값이 있는 bar 없음 (DB 데이터셋만)</td> : <>
+                  {!x.n ? <td colSpan={4} className="muted">{w('baro.mg.wiNoMargin', {}, '마진 값이 있는 bar 없음 (DB 데이터셋만)')}</td> : <>
                     <td>{fmt((x.now ?? 0) * 100, 0)} %</td>
                     {(x.groups ?? []).map((g) => <td key={g.key} className={g.gain_pp >= 10 ? 'warn-txt' : undefined}>{fmt(g.share * 100, 0)} % <span className="muted">({g.gain_pp >= 0 ? '−' : '+'}{fmt(Math.abs(g.gain_pp), 0)} %p)</span></td>)}
                     <td data-testid="mg-whatif-factors"><TopFactors f={x.factors} /></td>
@@ -90,20 +93,21 @@ function RollWhatIf({ eq, product, rolls, picked, given }: { eq: string; product
 }
 
 function Ranking({ r }: { r: MG }) {
+  const w = useWinWords(), wn = useWinWordsNode();
   return (
     <div className="panel" data-testid="mg-ranking">
-      <span className="panel-title">등급 하락 요인 순위</span>
-      <div className="small muted">B 이하 bar 의 {L('main_factor')} (원인 층 기준) — bar 수 · 평균 마진 소모</div>
-      {!r.ranking.length && <div className="small muted">B 이하 bar 가 없거나 원인 분해가 없습니다</div>}
+      <span className="panel-title">{w('baro.mg.rankTitle', {}, '등급 하락 요인 순위')}</span>
+      <div className="small muted">{wn('baro.mg.rankSub', {}, <>B 이하 bar 의 {L('main_factor')} (원인 층 기준) — bar 수 · 평균 마진 소모</>)}</div>
+      {!r.ranking.length && <div className="small muted">{w('baro.mg.rankNone', {}, 'B 이하 bar 가 없거나 원인 분해가 없습니다')}</div>}
       <table className="mini">
         <tbody>
           {r.ranking.map((g) => (
             <Fragment key={g.key}>
               <tr key={g.key} data-testid="mg-rank-group" data-key={g.key}>
-                <td><i className="sw" style={{ background: CAUSE_COLORS[g.key] }} /> <b>{g.name}</b></td><td>{g.n} bar</td><td>{fmt(g.mean_pp, 1)} %p</td>
+                <td><i className="sw" style={{ background: CAUSE_COLORS[g.key] }} /> <b>{w(`baro.lbl.${g.key}`, {}, g.name)}</b></td><td>{g.n} bar</td><td>{fmt(g.mean_pp, 1)} %p</td>
               </tr>
               {g.factors.map((f) => (
-                <tr key={f.key} data-testid="mg-rank-factor"><td style={{ paddingLeft: 18 }}>{f.name}</td><td>{f.n} bar</td><td>{fmt(f.mean_pp, 1)} %p</td></tr>
+                <tr key={f.key} data-testid="mg-rank-factor"><td style={{ paddingLeft: 18 }}>{w(`baro.lbl.${f.key}`, {}, f.name)}</td><td>{f.n} bar</td><td>{fmt(f.mean_pp, 1)} %p</td></tr>
               ))}
             </Fragment>
           ))}
@@ -115,9 +119,10 @@ function Ranking({ r }: { r: MG }) {
 
 function Scatter({ r }: { r: MG }) {
   const nav = useAppNav();
+  const w = useWinWords(), wn = useWinWordsNode();
   const W = 340, H = 220, P = 34;
   const pts = r.points;
-  if (!pts.length) return <div className="panel small muted">지수와 최종 MARGIN 이 함께 있는 bar 가 없습니다</div>;
+  if (!pts.length) return <div className="panel small muted">{w('baro.mg.scNone', {}, '지수와 최종 MARGIN 이 함께 있는 bar 가 없습니다')}</div>;
   const xs = pts.map((p) => p.value!), ys = pts.map((p) => 100 - p.final_margin!);
   const cuts = Object.values(r.line?.cuts ?? {}).map((c) => c?.value).filter((v): v is number => v != null);
   const lims = [r.line?.limits.A, r.line?.limits.B].filter((v): v is number => v != null).map((v) => 100 - v);
@@ -126,8 +131,8 @@ function Scatter({ r }: { r: MG }) {
   const X = (v: number) => P + ((v - x0) / (x1 - x0 || 1)) * (W - P - 8), Y = (v: number) => H - P + 4 - ((v - y0) / (y1 - y0)) * (H - P - 4);
   return (
     <div className="panel" data-testid="mg-scatter">
-      <span className="panel-title">{r.metric_label} ↔ 마진 소모 (100 − 최종 MARGIN)</span>
-      <svg width={W} height={H} role="img" aria-label="지수와 마진 소모 산점도, 환산선">
+      <span className="panel-title">{wn('baro.mg.scTitle', { m: r.metric_label }, <>{r.metric_label} ↔ 마진 소모 (100 − 최종 MARGIN)</>)}</span>
+      <svg width={W} height={H} role="img" aria-label={w('baro.mg.scAria', {}, '지수와 마진 소모 산점도, 환산선')}>
         <line x1={P} x2={W} y1={H - P + 4} y2={H - P + 4} stroke="var(--line)" />
         <line x1={P} x2={P} y1={0} y2={H - P + 4} stroke="var(--line)" />
         {lims.map((v, i) => <g key={i}><line x1={P} x2={W} y1={Y(v)} y2={Y(v)} stroke={gradeColor(i === 0 ? 'B' : 'C')} strokeDasharray="4 3" />
@@ -135,39 +140,46 @@ function Scatter({ r }: { r: MG }) {
         {pts.map((p) => (
           <circle key={p.uid} cx={X(p.value!)} cy={Y(100 - p.final_margin!)} r={3} fill={gradeColor((p.final_grade ?? null) as 'A' | null)} stroke="#1C1F24" strokeWidth={0.4}
             style={{ cursor: 'pointer' }} onClick={() => nav(barHref(p.uid))} data-testid="mg-point">
-            <title>{`${p.label} · ${r.metric_label} ${fmt(p.value, 2)} ${r.unit} · 최종 MARGIN ${fmt(p.final_margin, 1)} % (${p.final_grade ?? '–'})`}</title>
+            <title>{w('baro.mg.scPoint', { bar: p.label, m: r.metric_label, v: fmt(p.value, 2), u: unitWord(r.unit, w), mg: fmt(p.final_margin, 1), g: p.final_grade ?? '–' }, `${p.label} · ${r.metric_label} ${fmt(p.value, 2)} ${r.unit} · 최종 MARGIN ${fmt(p.final_margin, 1)} % (${p.final_grade ?? '–'})`)}</title>
           </circle>
         ))}
         {r.line && <line x1={X(x0)} x2={X(x1)} y1={Y(r.line.intercept + r.line.slope * x0)} y2={Y(r.line.intercept + r.line.slope * x1)} stroke="#1C1F24" strokeWidth={1.4}
           data-testid="mg-line" />}
         <text x={P} y={H - 4} fontSize={9} fill="var(--muted)">{fmt(x0, 2)}</text>
-        <text x={W - 4} y={H - 4} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(x1, 2)} {r.unit}</text>
+        <text x={W - 4} y={H - 4} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(x1, 2)} {unitWord(r.unit, w)}</text>
         <text x={P - 4} y={10} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(y1, 0)}</text>
       </svg>
       {r.line ? (
         <div className="small" data-testid="mg-cuts">
-          환산선 (Theil–Sen, 벗어난 bar 에 강함): 마진 소모 = {fmt(r.line.intercept, 2)} + {fmt(r.line.slope, 3)} × 지수 (r {fmt(r.line.r, 2)}, bar {r.line.n})
-          {r.line.leverage_note && <span className="warn-txt" data-testid="mg-leverage"> · {r.line.leverage_note} — 한계는 가능성 수준</span>}
+          {wn('baro.mg.scLine', { a: fmt(r.line.intercept, 2), b: fmt(r.line.slope, 3), r: fmt(r.line.r, 2), n: r.line.n }, <>환산선 (Theil–Sen, 벗어난 bar 에 강함): 마진 소모 = {fmt(r.line.intercept, 2)} + {fmt(r.line.slope, 3)} × 지수 (r {fmt(r.line.r, 2)}, bar {r.line.n})</>)}
+          {r.line.leverage_note && <span className="warn-txt" data-testid="mg-leverage">{wn('baro.mg.scLeverage', { note: r.line.leverage_note }, <> · {r.line.leverage_note} — 한계는 가능성 수준</>)}</span>}
           {Object.entries(r.line.cuts).map(([g, c]) => c && <div key={g} data-testid="mg-cut" data-grade={g} data-already={c.already ? 1 : undefined}
-            className={c.weak ? 'muted' : undefined}><b>관리 한계</b>: {c.text}</div>)}
+            className={c.weak ? 'muted' : undefined}><b>{w('baro.mg.scCut', {}, '관리 한계')}</b>: {c.text}</div>)}
         </div>
-      ) : <div className="small muted">환산선 없음 (bar 3개 미만 또는 지수가 모두 같음)</div>}
+      ) : <div className="small muted">{w('baro.mg.scNoLine', {}, '환산선 없음 (bar 3개 미만 또는 지수가 모두 같음)')}</div>}
     </div>
   );
 }
 
+/** 차례 4 걸음 13: the server's per-layers unit ("µm/100층") as the 2판's word — the old frame: as given. */
+function unitWord(u: string, w: ReturnType<typeof useWinWords>): string {
+  const m = /^µm\/(\d+)층$/.exec(u);
+  return m ? w('baro.mg.unitPer', { n: m[1] }, u) : u;
+}
+
 function Boxes({ r }: { r: MG }) {
+  const w = useWinWords(), wn = useWinWordsNode();
   const W = 320, H = 200, P = 30;
   const gs = GRADES.filter((g) => r.by_grade[g]?.n);
   const all = gs.flatMap((g) => [r.by_grade[g].min!, r.by_grade[g].max!]);
-  if (!gs.length) return <div className="panel small muted">등급과 지수가 함께 있는 bar 가 없습니다</div>;
+  if (!gs.length) return <div className="panel small muted">{w('baro.mg.bxNone', {}, '등급과 지수가 함께 있는 bar 가 없습니다')}</div>;
   const lo = Math.min(...all), hi = Math.max(...all);
   const Y = (v: number) => H - 20 - ((v - lo) / (hi - lo || 1)) * (H - 30);
   const bw = (W - P) / gs.length;
   return (
     <div className="panel" data-testid="mg-boxes">
-      <span className="panel-title">최종 등급별 {r.metric_label}</span>
-      <svg width={W} height={H} role="img" aria-label="등급별 지수 상자 그림">
+      <span className="panel-title">{wn('baro.mg.bxTitle', { m: r.metric_label }, <>최종 등급별 {r.metric_label}</>)}</span>
+      <svg width={W} height={H} role="img" aria-label={w('baro.mg.bxAria', {}, '등급별 지수 상자 그림')}>
         {gs.map((g, i) => {
           const b = r.by_grade[g];
           const cx = P + bw * i + bw / 2;
@@ -184,8 +196,8 @@ function Boxes({ r }: { r: MG }) {
         <text x={P - 4} y={Y(lo) + 4} fontSize={9} textAnchor="end" fill="var(--muted)">{fmt(lo, 1)}</text>
       </svg>
       <div className="small" data-testid="mg-test">
-        {r.test ? <>Kruskal–Wallis H {fmt(r.test.H, 2)} · p {r.test.p < 0.001 ? '< 0.001' : fmt(r.test.p, 3)} · 효과 크기 ε² {fmt(r.test.eps2, 2)} (등급 {r.test.k}개, bar {r.test.n})
-          {' '}— {r.test.p < 0.05 ? '이 지수가 등급을 가름' : '등급 간 차이 뚜렷하지 않음'}</> : '검정 불가 (값이 2개 이상인 등급이 2개 미만)'}
+        {r.test ? wn('baro.mg.bxTest', { H: fmt(r.test.H, 2), p: r.test.p < 0.001 ? '< 0.001' : fmt(r.test.p, 3), e: fmt(r.test.eps2, 2), k: r.test.k, n: r.test.n, say: w(r.test.p < 0.05 ? 'baro.mg.bxSplits' : 'baro.mg.bxNoSplit', {}, '') }, <>Kruskal–Wallis H {fmt(r.test.H, 2)} · p {r.test.p < 0.001 ? '< 0.001' : fmt(r.test.p, 3)} · 효과 크기 ε² {fmt(r.test.eps2, 2)} (등급 {r.test.k}개, bar {r.test.n})
+          {' '}— {r.test.p < 0.05 ? '이 지수가 등급을 가름' : '등급 간 차이 뚜렷하지 않음'}</>) : w('baro.mg.bxNoTest', {}, '검정 불가 (값이 2개 이상인 등급이 2개 미만)')}
       </div>
     </div>
   );
