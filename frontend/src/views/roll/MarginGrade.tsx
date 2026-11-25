@@ -4,7 +4,7 @@
 // Kruskal–Wallis test and ε². The numbers: GET …/margin-grade (the bar table = the ④ panel = the quality chain).
 import { Fragment, useState } from 'react';
 import { useSessionState } from '../../lib/viewState';
-import { api, type MarginGrade as MG } from '../../api';
+import { api, type MarginGrade as MG, type WhatIfShare } from '../../api';
 import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
 import { gradeColor } from '../../lib/grade';
@@ -18,17 +18,26 @@ const METRICS: [string, string][] = [['Tilt', 'Tilt'], ['Bow', 'Bow'], ['Zigzag'
   ['Envelope', 'Envelope'], ['Overlap', 'Overlap'], ['BSI', 'BSI'], ['Tilt_MD', 'Tilt MD'], ['Tilt_CD', 'Tilt CD']];
 const GRADES = ['A', 'B', 'C', 'D', 'E'] as const;
 
-export function MarginGradeTab({ eq, product, rolls, picked }: { eq: string; product: string; rolls: string[]; picked: boolean }) {
-  const [metric, setMetric] = useSessionState('roll', 'margin.metric', 'Tilt'); // S2
-  const [r, err, , retry] = useAsync(() => api.marginGrade(eq, product, metric, rolls), [eq, product, metric, rolls.join(',')]);
+/** 5단계 차례 4 걸음 4 (a 2판 window): its index (the window's option), the answers (the frame's store) and the what-if (the
+ *  window's command — asked when pressed there) — no select, no button, no question of its own. The old frame: none. */
+export type MarginGiven = {
+  metric: string; mg: { data: MG | null; err: string | null; retry: () => void };
+  whatif: { can: boolean; on: boolean; data: WhatIfRolls | null; err: string | null; retry: () => void };
+};
+type WhatIfRolls = { cut: string; rolls: ({ roll_id: string } & WhatIfShare)[] };
+export function MarginGradeTab({ eq, product, rolls, picked, given }: { eq: string; product: string; rolls: string[]; picked: boolean; given?: MarginGiven }) {
+  const [metric0, setMetric] = useSessionState('roll', 'margin.metric', 'Tilt'); // S2
+  const metric = given ? given.metric : metric0;
+  const [r0, err0, , retry0] = useAsync(() => (given ? Promise.resolve(null) : api.marginGrade(eq, product, metric, rolls)), [eq, product, metric, rolls.join(','), !!given]);
+  const r = given ? given.mg.data : r0, err = given ? given.mg.err : err0, retry = given ? given.mg.retry : retry0;
   return (
     <div data-testid="margin-grade">
       <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
         <span className="muted" data-testid="mg-scope">{picked ? `③ 에서 선택한 롤 ${rolls.length}개` : `화면의 설비·제품 모델 전체 (표시 중 롤 ${rolls.length}개)`}{r ? ` · bar ${r.n_bars} · B 이하 ${r.n_worse}` : ''}</span>
-        <label htmlFor="mg-metric" className="muted">지수</label>
+        {!given && <><label htmlFor="mg-metric" className="muted">지수</label>
         <select id="mg-metric" className="select sm" value={metric} onChange={(e) => setMetric(e.target.value)}>
           {METRICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
+        </select></>}
         {r && <span className="muted">{r.elapsed_ms != null ? `${Math.round(r.elapsed_ms)} ms` : ''}</span>}
       </div>
       {!r ? <LoadState err={err} onRetry={retry} compact /> : (
@@ -38,7 +47,7 @@ export function MarginGradeTab({ eq, product, rolls, picked }: { eq: string; pro
           <Boxes r={r} />
         </div>
       )}
-      <RollWhatIf eq={eq} product={product} rolls={rolls} picked={picked} />
+      <RollWhatIf eq={eq} product={product} rolls={rolls} picked={picked} given={given?.whatif} />
       <EarlyOfEquip eq={eq} />
     </div>
   );
@@ -47,18 +56,19 @@ export function MarginGradeTab({ eq, product, rolls, picked }: { eq: string; pro
 /** K7 롤 만약 분석 (common 2.8): per picked roll, the C-or-worse share now and with each factor group taken out (the
  *  bars' what-if, DB bars) — at most WI_MAX rolls, computed only when [계산] is pressed (A-2: the tab draws first). */
 const WI_MAX = 4;
-function RollWhatIf({ eq, product, rolls, picked }: { eq: string; product: string; rolls: string[]; picked: boolean }) {
-  const can = picked && rolls.length <= WI_MAX;
+function RollWhatIf({ eq, product, rolls, picked, given }: { eq: string; product: string; rolls: string[]; picked: boolean; given?: MarginGiven['whatif'] }) {
   const key = `${eq}|${product}|${rolls.join(',')}`;
   const [asked, setAsked] = useState<string | null>(null);
-  const on = can && asked === key;
-  const [r, err, , retry] = useAsync(() => (on ? api.rollWhatIf(eq, { product, rolls, cut: 'C' }) : Promise.resolve(null)), [eq, product, rolls.join(','), on]);
+  const can = given ? given.can : picked && rolls.length <= WI_MAX;
+  const on = given ? given.on : can && asked === key;
+  const [r0, err0, , retry0] = useAsync(() => (!given && on ? api.rollWhatIf(eq, { product, rolls, cut: 'C' }) : Promise.resolve(null)), [eq, product, rolls.join(','), on, !!given]);
+  const r = given ? given.data : r0, err = given ? given.err : err0, retry = given ? given.retry : retry0;
   return (
     <div className="panel" data-testid="mg-whatif">
       <span className="panel-title">롤 {L('what_if')} — 갈래를 없애면 C 이하 비율</span>
       {!can ? <div className="small muted">③ 매트릭스에서 롤을 {WI_MAX}개까지 고르면 계산합니다 (bar 마다 {L('what_if')})</div>
         : !on ? <div className="row small" style={{ gap: 8 }}><span className="muted">고른 롤 {rolls.length}개의 bar 마다 {L('what_if')} (몇 초 걸릴 수 있음)</span>
-          <button type="button" className="btn sm" data-testid="mg-whatif-run" onClick={() => setAsked(key)}>계산</button></div>
+          {given ? <span className="muted" data-testid="mg-whatif-by-cmd">{L('what_if')} 계산 — 창의 도구 줄에서</span> : <button type="button" className="btn sm" data-testid="mg-whatif-run" onClick={() => setAsked(key)}>계산</button>}</div>
         : !r ? <LoadState err={err} onRetry={retry} compact /> : (
           <table className="tbl small">
             <thead><tr><th>롤</th><th>bar</th><th>지금</th>{(r.rolls.find((x) => x.groups)?.groups ?? []).map((g) => <th key={g.key}>{g.name} 없애면</th>)}<th>요인 상위 5 (없애면 %p)</th></tr></thead>
