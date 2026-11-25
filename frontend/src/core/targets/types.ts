@@ -38,7 +38,10 @@ const esc = (s: string) => s.replace(/%/g, '%25').replace(/\//g, '%2F').replace(
 const unesc = (s: string) => s.replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%25/g, '%');
 /** The key of a pointer: `root/kind:id` — '/' and ':' (and '%') in the root and the kind are escaped, so a root that
  *  came from a file name cannot be read as another key (review S3-24). The id is everything after the first ':'. */
-export const keyOf = (r: TargetRef): string => `${esc(r.root)}/${esc(r.kind)}:${r.id}`;
+// (a root and a kind are few and come again on every resolve of a large set — escaped once each: the same keys, cheaper)
+const escMemo = new Map<string, string>();
+const escOnce = (s: string) => { let v = escMemo.get(s); if (v === undefined) { v = esc(s); if (escMemo.size < 4096) escMemo.set(s, v); } return v; };
+export const keyOf = (r: TargetRef): string => `${escOnce(r.root)}/${escOnce(r.kind)}:${r.id}`;
 export function parseKey(k: string): TargetRef | null {
   const m = /^([^/]+)\/([^:]+):(.+)$/.exec(k);
   return m ? { root: unesc(m[1]), kind: unesc(m[2]), id: m[3] } : null;
