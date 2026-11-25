@@ -106,7 +106,7 @@ export function frameCommands(d: Deps): Command[] {
     { id: 'win.pageNext', term: 'core.cmd.pageNext', scope: 'window', run: () => d.page(1), place: { key: 'PageDown' } },
     { id: 'win.pagePrev', term: 'core.cmd.pagePrev', scope: 'window', run: () => d.page(-1), place: { key: 'PageUp' } },
     // (a place's targets — a region's · a column's: they become the set — NOTE_1125 8.5)
-    { id: 'pick.these', term: 'core.cmd.pickThese', scope: 'app', when: (c) => (c.hits?.length ? null : 'core.explorer.nothing'), run: (c) => { if (c.hits?.length) d.pickAll(c.hits); }, place: { menu: 'pick', at: ['col', 'region'], placeOnly: true } },
+    { id: 'pick.these', term: 'core.cmd.pickThese', scope: 'app', when: (c) => (c.hits?.length ? null : 'core.explorer.nothing'), run: (c) => { if (c.hits?.length) d.pickAll(c.hits); }, place: { menu: 'pick', at: ['col', 'region', 'band'], placeOnly: true } },
     { id: 'copy.name', term: 'core.menu.copy', scope: 'app', run: (c) => { if (c.hit) d.copyName(c.hit); }, place: { menu: 'edit', at: ['row'] } },
     ...withRuns(def.commands ?? []),
     // step 9: each window kind's commands — its options (by themselves) and its own (off unless a window of it is in use)
