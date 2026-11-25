@@ -3,8 +3,10 @@
 import { appSettings } from '../../lib/appSettings';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, type BarSummary, type ConclusionFragment, type RollMatrix } from '../../api';
+import { useEffect, useRef, useState } from 'react';
 import { useAsync } from '../../hooks';
 import { useWinData } from '../../lib/winData';
+import { usePaint } from '../../lib/chartPaint';
 import { FragmentLine } from '../../components/FragmentLine';
 import { sumDist } from '../../lib/qualityMetrics';
 import { GradeDistBar, GradeLegend } from '../../components/GradeLegend';
@@ -100,6 +102,8 @@ export function CellLegend({ m }: { m: RollMatrix }) {
 }
 
 export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
+  const { pc } = usePaint(); // (5단계 차례 2 걸음 12: colours by name in a 2판 window — the old frame: rc8's)
+  const col = (i: number) => pc(`baro-compare-${i % 5}`, COMPARE_COLORS[i % 5]);
   const c = m.cells;
   const series = rolls.map((rid) => {
     const r = m.rows.findIndex((x) => x.roll_id === rid);
@@ -118,12 +122,12 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
         <div style={{ height: 140 }}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart margin={{ top: 6, right: 8, bottom: 0, left: -12 }}>
-              <CartesianGrid stroke="#EEF0F3" />
+              <CartesianGrid stroke={pc('chart-rule-faint', '#EEF0F3')} />
               <XAxis dataKey="x" type="number" domain={[0, m.axis.max]} tick={{ fontSize: 9 }} tickFormatter={(x) => axisLabel(m, m.col_mode === 'bar' ? Math.floor(x) : x)} />
               <YAxis tick={{ fontSize: 9 }} width={44} />
               <Tooltip formatter={(v) => fmt(Number(v), 2)} labelFormatter={(x) => `위치 ${axisLabel(m, m.col_mode === 'bar' ? Math.floor(Number(x)) : Number(x))}`} />
               {series.map((s) => (
-                <Line key={s.rid} data={s.pts} dataKey="y" name={rollLabel(s.rid, m.rows.map((x) => x.roll_id))} stroke={COMPARE_COLORS[rolls.indexOf(s.rid) % 5]} strokeWidth={1.6}
+                <Line key={s.rid} data={s.pts} dataKey="y" name={rollLabel(s.rid, m.rows.map((x) => x.roll_id))} stroke={col(rolls.indexOf(s.rid))} strokeWidth={1.6}
                   dot={m.col_mode === 'bar' ? { r: 1.5 } : false} isAnimationActive={false} />
               ))}
             </LineChart>
@@ -131,7 +135,7 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
         </div>
       ) : <div className="small muted mx-cardempty">행 머리글을 클릭해 롤을 선택하세요 (최대 5개)</div>}
       <div className="row small" style={{ gap: 8 }}>
-        {series.map((s) => <span key={s.rid} style={{ color: COMPARE_COLORS[rolls.indexOf(s.rid) % 5], fontWeight: 700 }}>{rollLabel(s.rid, m.rows.map((x) => x.roll_id))}</span>)}
+        {series.map((s) => <span key={s.rid} style={{ color: col(rolls.indexOf(s.rid)), fontWeight: 700 }}>{rollLabel(s.rid, m.rows.map((x) => x.roll_id))}</span>)}
         <span className="muted">행 머리글 클릭으로 선택(최대 5개) · 셀 클릭 → ④ Bar 뷰 · 왼쪽 = bar 1 (먼저 쌓음)</span>
       </div>
     </div>
@@ -240,7 +244,18 @@ function RollConclusion({ m, rolls, onLink }: { m: RollMatrix; rolls: string[]; 
 /** C9 롤 비교: each roll's mean of the matrix value ± 95 % CI (bars of the period, NG and unusable left out) and how
  *  the bar-to-bar variance splits into 롤 (between the roll means) and bar (within the rolls). One model on ③ —
  *  the 설비 · 제품 모델 shares are in ② 설비 비교. */
-export function RollStats({ m }: { m: RollMatrix }) {
+export function RollStats({ m, fill = false }: { m: RollMatrix; fill?: boolean }) {
+  const { pc } = usePaint(); // (차례 2 걸음 12 — the old frame: rc8's colours)
+  // (차례 2 걸음 12 · `fill` — a 2판 window: drawn at the box's own size, not rc8's 360 × 120 picture scaled — its words stay 12 px)
+  const box = useRef<HTMLDivElement | null>(null);
+  const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!fill || !el) return undefined;
+    const ro = new ResizeObserver(() => { const r = el.getBoundingClientRect(); setSz({ w: Math.max(240, Math.floor(r.width)), h: Math.max(120, Math.floor(r.height)) }); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fill]);
   if (m.kind === 'categorical') return null;
   const c = m.cells;
   const per = m.rows.map((row, r) => {
@@ -255,23 +270,26 @@ export function RollStats({ m }: { m: RollMatrix }) {
   const ssT = all.reduce((a, b) => a + (b - g) ** 2, 0), ssR = per.reduce((a, x) => a + x.n * (x.mean - g) ** 2, 0);
   const shareR = ssT > 0 ? ssR / ssT : 0;
   const lo = Math.min(...per.map((x) => x.mean - (Number.isFinite(x.ci) ? x.ci : 0))), hi = Math.max(...per.map((x) => x.mean + (Number.isFinite(x.ci) ? x.ci : 0)));
-  const W = 360, H = 120, P = 28, X = (i: number) => P + (per.length > 1 ? (i / (per.length - 1)) * (W - 2 * P) : (W - 2 * P) / 2);
+  const W = sz?.w ?? 360, H = sz?.h ?? 120, P = fill ? 48 : 28, X = (i: number) => P + (per.length > 1 ? (i / (per.length - 1)) * (W - 2 * P) : (W - 2 * P) / 2);
   const Y = (v: number) => H - 18 - ((v - lo) / (hi - lo || 1)) * (H - 30);
   const ids = m.rows.map((x) => x.roll_id);
+  const pic = (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={fill ? { display: 'block' } : { maxWidth: '100%', height: 'auto' }} role="img" aria-label="롤 평균과 신뢰구간"> {/* (narrows with its card at 1366) */}
+      <text x={2} y={Y(hi) + 3} fontSize={8} fill={pc('chart-note', '#8A93A0')}>{fmt(hi, 2)}</text><text x={2} y={Y(lo) + 3} fontSize={8} fill={pc('chart-note', '#8A93A0')}>{fmt(lo, 2)}</text>
+      <line x1={P} x2={W - P} y1={Y(g)} y2={Y(g)} stroke="var(--border)" strokeDasharray="3 2" />
+      {per.map((x, i) => (
+        <g key={x.roll} data-testid="roll-stats-pt">
+          {Number.isFinite(x.ci) && <line x1={X(i)} x2={X(i)} y1={Y(x.mean - x.ci)} y2={Y(x.mean + x.ci)} stroke={pc('chart-mark-muted', '#5B6470')} strokeWidth={2} />}
+          <circle cx={X(i)} cy={Y(x.mean)} r={3.5} fill={pc('baro-compare-0', '#1F5FBF')}><title>{`${rollLabel(x.roll, ids)}: ${fmt(x.mean, 3)} ± ${fmt(x.ci, 3)} ${m.unit} (bar ${x.n})`}</title></circle>
+          <text x={X(i)} y={H - 4} fontSize={8} textAnchor="middle" fill={pc('chart-tick', '#5B6470')}>{rollLabel(x.roll, ids).split(' ')[0]}</text>
+        </g>))}
+    </svg>
+  );
   return (
     <div className="panel" data-testid="roll-stats" data-share-roll={shareR.toFixed(3)}>
       <span className="panel-title">롤 비교 — {m.label} 롤 평균 ± 95 % CI</span>
       <div className="small muted">변동 몫: 롤 {Math.round(shareR * 100)} % · bar {Math.round((1 - shareR) * 100)} % (bar {all.length}개, 롤 {per.length}개 · 설비·제품 모델 몫은 ② 설비 비교)</div>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%', height: 'auto' }} role="img" aria-label="롤 평균과 신뢰구간"> {/* (narrows with its card at 1366) */}
-        <text x={2} y={Y(hi) + 3} fontSize={8} fill="#8A93A0">{fmt(hi, 2)}</text><text x={2} y={Y(lo) + 3} fontSize={8} fill="#8A93A0">{fmt(lo, 2)}</text>
-        <line x1={P} x2={W - P} y1={Y(g)} y2={Y(g)} stroke="var(--border)" strokeDasharray="3 2" />
-        {per.map((x, i) => (
-          <g key={x.roll} data-testid="roll-stats-pt">
-            {Number.isFinite(x.ci) && <line x1={X(i)} x2={X(i)} y1={Y(x.mean - x.ci)} y2={Y(x.mean + x.ci)} stroke="#5B6470" strokeWidth={2} />}
-            <circle cx={X(i)} cy={Y(x.mean)} r={3.5} fill="#1F5FBF"><title>{`${rollLabel(x.roll, ids)}: ${fmt(x.mean, 3)} ± ${fmt(x.ci, 3)} ${m.unit} (bar ${x.n})`}</title></circle>
-            <text x={X(i)} y={H - 4} fontSize={8} textAnchor="middle" fill="#5B6470">{rollLabel(x.roll, ids).split(' ')[0]}</text>
-          </g>))}
-      </svg>
+      {fill ? <div ref={box} style={{ flex: '1 1 auto', minHeight: 120, overflow: 'hidden' }}>{sz && pic}</div> : pic}
     </div>
   );
 }

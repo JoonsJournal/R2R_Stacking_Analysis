@@ -386,6 +386,7 @@ registerTerms({
   'baro.kind.rollstats': '롤 비교',
   'baro.kind.rollstats.one': '그 모델의 롤 모두 — 롤 평균 ± 95 % CI · 분산의 롤 · bar 몫(고른 롤과 무관)',
   'baro.opt.cards.metric': '지수',
+  'baro.rollstats.line': '롤 {n}개 — 고른 롤과 무관',
   ...Object.fromEntries(MX_GROUPS.flatMap((g) => g.items).map(([k, label]) => [`baro.metric.${k}`, label])), // (the matrix's index names — rc8's words, one list)
   'baro.kind.fpchart': 'FP 차트',
   'baro.kind.fpchart.one': 'bar 하나 · 카메라 하나의 층별 X · Y',

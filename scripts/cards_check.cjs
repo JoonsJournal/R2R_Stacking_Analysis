@@ -46,6 +46,18 @@ const IDS = ['rollsum', 'rollcmp', 'rollstats'];
     const t0 = (await sum.getByTestId('roll-summary-title').textContent())?.trim();
     const share0 = await st.getByTestId('roll-stats').getAttribute('data-share-roll');
     check(`step 4: the model picked — 롤 요약 "${t0}" · 롤 비교 drawn (roll share ${share0}) · 프로파일 비교 asks to choose rolls`, /^표시 중 롤 \d+개 요약$/.test(t0 ?? '') && share0 != null && (await cmp.textContent()).includes('롤을 선택'), { t0, share0 });
+    const stLine = ((await p.locator('.core-win', { has: st }).locator('.core-win-line').textContent().catch(() => '')) ?? '').trim();
+    check(`step 12 · S5-2 §6: 롤 비교's head says its rolls are not the rolls chosen ("${stLine}")`, /^롤 \d+개 — 고른 롤과 무관$/.test(stLine), stLine);
+    { // step 12 (S4-24 §2): dark — the cards' panels are the theme's paper (not rc8's white) and no word under 12 px
+      if ((await p.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') { await p.click('.core-merged-right [data-cmd="theme"]'); await p.waitForTimeout(400); }
+      const look = await p.evaluate(() => {
+        const panels = [...document.querySelectorAll('.baro-cards-body .panel')].map((e) => getComputedStyle(e).backgroundColor);
+        let small = 0;
+        for (const el of document.querySelectorAll('.baro-cards-body *')) if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(el).fontSize) < 12) small++;
+        return { panels, small };
+      });
+      check(`step 12: dark — the cards' paper (${[...new Set(look.panels)].join(' · ')}) not white · words under 12 px ${look.small}`, look.panels.length >= 3 && look.panels.every((c) => c !== 'rgb(255, 255, 255)') && look.small === 0, look);
+    }
     check(`step 4: three windows of one model — the matrix asked ${asked.matrix - m0} time(s) (the frame's store)`, asked.matrix - m0 === 1, asked);
     // two rolls picked
     // (a roll inside the model picked is only its current one — ARCH_02: the set is let go first, then two rolls)

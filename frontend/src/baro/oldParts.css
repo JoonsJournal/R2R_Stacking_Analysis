@@ -1,0 +1,17 @@
+/* 5단계 차례 2 걸음 12 (as 12-가 of the first exemplar · review S4-24 §2 — the new look in both themes): rc8's parts drawn in
+   a 2판 window read rc8's colour names (--panel · --bg · --text · --muted · --border …) — inside `.baro-old` they are the
+   theme's, and rc8's small words (11 px · the charts' 9 px ticks) are the frame's smallest, 12 px. The old frame has no
+   `.baro-old`: rc8's picture as it was. */
+.baro-old {
+  --text: var(--text-1); --muted: var(--text-2); --border: var(--stroke-1); --line: var(--stroke-1);
+  --bg: var(--surface-1); --panel: var(--surface-2); --chip: var(--surface-3); --none: var(--text-off);
+  color: var(--text);
+}
+.baro-old .small, .baro-old .card .k, .baro-old .card .s, .baro-old .card .u, .baro-old .card .ci, .baro-old .panel-sub, .baro-old .chip, .baro-old .muted, .baro-old .legend, .baro-old .badge { font-size: 12px; }
+.baro-old .recharts-cartesian-axis-tick text, .baro-old .recharts-legend-item-text, .baro-old svg text { font-size: 12px; }
+/* (rc8's inline sizes under 12 — e.g. 롤 요약's shape list: an inline style is beaten only by !important) */
+.baro-old [style*="font-size: 9px"], .baro-old [style*="font-size: 10px"], .baro-old [style*="font-size: 11px"] { font-size: 12px !important; }
+/* ③ cards (5단계 차례 2): a chart card fills its window — rc8's card had a fixed 140 px chart (프로파일 비교) · a 360 × 120
+   picture (롤 비교 — drawn at its box's size: `RollStats fill`); 롤 요약 is a list of cards (its own height — the body scrolls) */
+.baro-cards-fill > .panel { height: 100%; box-sizing: border-box; }
+.baro-cards-fill > .panel > div[style*="height: 140px"] { flex: 1 1 auto; height: auto !important; min-height: 140px; }
