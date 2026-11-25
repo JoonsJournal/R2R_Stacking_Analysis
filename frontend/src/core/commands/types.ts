@@ -16,6 +16,11 @@ export type Place = {
   tools?: number;
   /** The quick menu's group: `open` → `pick` → `edit` → `other` (UI_07 E-72 — the frame's order). */
   menu?: 'open' | 'pick' | 'edit' | 'other';
+  /** The places of a window's quick menu this line shows at (a grid's `cell` · `row` · `col` · `region` · `empty`); none:
+   *  the menu of a target (as before). */
+  at?: string[];
+  /** Only in a place's menu (a line with no meaning on a target alone — e.g. a region's). */
+  placeOnly?: boolean;
   /** Found by the search (slice ③). */
   search?: boolean;
 };
@@ -28,6 +33,10 @@ export type CmdCtx = {
   members: TargetRef[];
   /** What was pressed (a quick menu's row — ARCH_05 6.4 `hit`). */
   hit?: TargetRef;
+  /** A place's menu (NOTE_1125 8.5 · 5단계 차례 3-가): the place (a grid's cell · row · col · region · empty) and its targets
+   *  (a region's · a column's members — `hit` is the one under the pointer, if any). */
+  place?: string;
+  hits?: TargetRef[];
   /** The root in use (a process's command that goes elsewhere carries it — ARCH_07 6.1). */
   root?: string | null;
   /** Say one line on the board (the frame's said line). */

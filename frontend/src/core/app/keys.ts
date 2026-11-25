@@ -10,11 +10,11 @@ export type Now = { cmds: Commands; ctx: () => CmdCtx; esc: () => void };
 
 export function useKeys() {
   const now = useRef<Now | null>(null);
-  const run = (id: string, hit?: TargetRef) => {
+  const run = (id: string, hit?: TargetRef, more?: { place?: string; hits?: TargetRef[] }) => {
     const r = now.current;
     const c = r?.cmds.get(id);
     if (!r || !c) return;
-    const cx = { ...r.ctx(), hit };
+    const cx = { ...r.ctx(), hit, ...more };
     if (c.later || c.when?.(cx)) return;
     c.run(cx);
   };

@@ -63,6 +63,8 @@ export type AppDef = {
   who?(ref: TargetRef): string;
   /** The detail pane's target tab: names and values of these (UI_08 D-13 · D-22 · D-23 — one, or a sum and each). */
   detailRows?(refs: TargetRef[]): [string, string][];
+  /** Enter · "…에서 열기" (NOTE_1125 8.4 · 5단계 차례 3-가): the first window for a target's kind (none: the list's first). */
+  firstOf?: Record<string, string>;
   /** The kinds the detail pane has words for (UI_07 E-71 — others: "다음 판에서"). */
   detailKinds?: string[];
   /** The result tab when no window gives one yet (UI_08 Q4 — e.g. "진단은 옛 틀에서 엽니다" + [진단 열기]). */

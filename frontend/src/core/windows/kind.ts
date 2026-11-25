@@ -18,7 +18,7 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
   /** The one click rule (ARCH_02 6.7 — the frame decides what a click does, not the window). */
   pick: (ref: TargetRef, mods: Mods) => void;
   /** The frame's quick menu for this target at the point (step 6 — never a menu of the window's own). */
-  menu: (ref: TargetRef, x: number, y: number) => void;
+  menu: (at: TargetRef | MenuAt, x: number, y: number) => void;
   /** A double click (U-43): the detail pane looks at this target (step 8). */
   look: (ref: TargetRef) => void;
   /** The frame's tooltip for what is under the pointer in the drawing (step 8 — `hit` · `tip`): lines, or null. */
@@ -30,6 +30,9 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
   say?: (text: string) => void };
 
 /** A window's words for its frame (step 11): the head's one line and the tool row's notes. */
+/** A place's quick menu (NOTE_1125 8.5): where (`place`), the target under the pointer (`ref`), the place's targets (`refs` —
+ *  a region's · a column's), its head's words (`head` — the window's). */
+export type MenuAt = { place: string; ref?: TargetRef | null; refs?: TargetRef[]; head?: string };
 export type WinReport = { line?: string | null; notes?: { id: string; text: string; short?: { name: string; one?: string; text?: string }; late?: boolean }[] };
 
 /** An option of a kind (ARCH_05 6.2 — the scope decides where its value lives: ARCH_01 6.1). */
@@ -77,6 +80,8 @@ export type WindowKind = {
   /** Window options a new window of this kind takes from the window it is opened from (the same key — a window option of
    *  both · a value this kind allows): what the user looked at goes on (U-27 — e.g. the value kind). */
   carry?: string[];
+  /** The places of its quick menu where its options' lines show (NOTE_1125 8.5 — 12 lines; none: every place). */
+  optionsAt?: string[];
   /** Its window is done — the seven steps (ARCH_05 6.9 · ARCH_07 6.2 — "켬", step 15). A kind not done opens the old
    *  frame's screen (`toOld`) in a build given out, with the old frame's mark; a build for the work (`AppDef.unfinished`)
    *  opens its window, marked as being made. */

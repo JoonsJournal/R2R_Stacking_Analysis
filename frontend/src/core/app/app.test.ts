@@ -85,6 +85,36 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     expect(run(true)).toEqual(['core.badge.making', undefined]);
     expect([sent, opened]).toEqual([['later'], ['ready', 'later', 'ready']]);
   });
+  it('NOTE_1125 8.5: a place\'s menu — the lines of that place (and the target\'s when one is under the pointer) · a kind\'s options at every place of its window · off lines dimmed with the reason · "이것들을 고름" picks the place\'s targets', () => {
+    const base = testApp(), k0 = base.kinds.list[0];
+    const kinds = defineKinds([{ ...k0, id: 'grid', commands: [
+      { id: 'grid.full', term: 'core.menu.copy', scope: 'window', needs: 'view', place: { menu: 'other', at: ['cell', 'empty'] } },
+      { id: 'grid.clear', term: 'core.menu.copy', scope: 'window', needs: 'view', place: { menu: 'pick', at: ['region'] }, when: () => 'core.explorer.nothing' },
+    ] }]);
+    const picked: string[][] = [];
+    const c = defineCommands(frameCommands(deps({ def: { ...base, kinds }, pickAll: (refs) => { picked.push(refs.map((r) => r.id)); } })));
+    const ids = (place: string, hit: ReturnType<typeof ref> | null, hits?: ReturnType<typeof ref>[]) => menuGroups(c, { ...c0, kind: 'grid' }, hit, () => {}, place, hits).flat().map((l) => l.id);
+    expect(ids('empty', null)).toContain('grid.full');
+    expect(ids('empty', null)).not.toContain('pick.this'); // (no target: no target lines)
+    expect(ids('cell', ref('item', 'A1'))).toEqual(expect.arrayContaining(['grid.full', 'pick.this']));
+    expect(ids('region', ref('item', 'A1'), [ref('item', 'A1'), ref('item', 'A2')])).toEqual(expect.arrayContaining(['pick.these', 'grid.clear']));
+    expect(ids('region', null, [])).not.toContain('grid.full');
+    const reg = menuGroups(c, { ...c0, kind: 'grid' }, null, (id, _h, more) => { const x = c.get(id)!; x.run({ ...c0, ...more }); }, 'region', [ref('item', 'A1'), ref('item', 'A2')]).flat();
+    expect(reg.find((l) => l.id === 'grid.clear')?.off).toBe('선택한 것이 없습니다');
+    reg.find((l) => l.id === 'pick.these')!.run();
+    expect(picked).toEqual([['A1', 'A2']]);
+    expect(ids('cell', ref('item', 'A1')).length).toBeLessThanOrEqual(12);
+  });
+  it('NOTE_1125 8.4: Enter opens the first window of the target\'s kind (none listed: the list\'s first)', () => {
+    const base = testApp(), k0 = base.kinds.list[0];
+    const kinds = defineKinds([{ ...k0, id: 'one' }, { ...k0, id: 'two', term: 'core.menu.copy' }]);
+    const opened: string[] = [];
+    const c = defineCommands(frameCommands(deps({ def: { ...base, kinds, firstOf: { item: 'two' } }, open: (k) => { opened.push(k); } })));
+    const d = c.get('open.default')!;
+    d.run({ ...c0, members: [ref('item', 'A1')], hit: ref('item', 'A1') });
+    d.run({ ...c0, members: [ref('shelf', 'A')], hit: ref('shelf', 'A') });
+    expect(opened).toEqual(['two', 'one']);
+  });
   it('UI_02 B-21: PageDown · PageUp are the frame\'s (the window in use pages its units)', () => {
     const went: number[] = [];
     const c = defineCommands(frameCommands(deps({ page: (d) => { went.push(d); } })));

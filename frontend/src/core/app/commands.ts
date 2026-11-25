@@ -59,6 +59,8 @@ export function tabsOf(def: AppDef, kind?: string | null) {
 export function frameCommands(d: Deps): Command[] {
   const { def } = d;
   const first = def.kinds.list.find((k) => !k.off) ?? def.kinds.list[0];
+  // (NOTE_1125 8.4: the first window of the target's kind — the pressed one, else the set's first)
+  const firstFor = (c: CmdCtx) => { const r = c.hit ?? c.members[0], id = r ? def.firstOf?.[r.kind] : undefined, k = id ? def.kinds.get(id) : undefined; return k && !k.off ? k : first; };
   // (S-1 · UI_07 E-60: a pressed row that is one of the set — the menu is the set's; another row — that row alone)
   const inSet = (c: CmdCtx) => !!c.hit && c.members.some((m) => sameRef(m, c.hit!));
   const subject = (c: CmdCtx) => (c.hit && !inSet(c) ? [c.hit] : c.members);
@@ -80,21 +82,23 @@ export function frameCommands(d: Deps): Command[] {
       place: { ribbon: [{ tab: H.tab, group: H.windows, big: true }, ...(k.ribbon ?? [])], menu: 'open', search: true } }; }),
     // Enter in the tree · the explorer's run button (UI_07 E-48 · E-75 · Q10): the first kind on the set — off with
     // the resolve's reason, or "choose first"
-    { id: 'open.default', term: first.term, scope: 'app', label: () => t('core.menu.openIn', { name: t(first.term) }),
-      when: (c) => first.off ?? (c.members.length ? d.offFor(c.members, first) : 'core.open.pickFirst'), run: () => d.open(first.id) },
+    { id: 'open.default', term: first.term, scope: 'app', label: (c) => t('core.menu.openIn', { name: t(firstFor(c).term) }), hint: 'core.key.enter',
+      when: (c) => { const k = firstFor(c); return k.off ?? (c.members.length ? d.offFor(c.members, k) : 'core.open.pickFirst'); }, run: (c) => (c.place && c.hit ? openOn(firstFor(c).id, c) : d.open(firstFor(c).id)), place: { menu: 'open', at: ['cell', 'row'], placeOnly: true } },
     // E-65 (review S4-11 §1): "새 작업판에서 열기" — a new board, the pressed row's default window there
     { id: 'open.newBoard', term: 'core.menu.newBoard', scope: 'app', label: () => t('core.menu.newBoard'),
-      when: (c) => first.off ?? d.offFor(subject(c), first), run: (c) => { d.addBoardNow(); openOn(first.id, c); }, place: { menu: 'open' } },
-    { id: 'detail.show', term: 'core.menu.detail', scope: 'app', hint: 'core.menu.dbl', run: (c) => d.lookAt(c.hit), place: { menu: 'open' } },
-    { id: 'pick.this', term: 'core.menu.pickThis', scope: 'app', run: (c) => { if (c.hit) d.pickAll([c.hit]); }, place: { menu: 'pick' } },
+      when: (c) => firstFor(c).off ?? d.offFor(subject(c), firstFor(c)), run: (c) => { d.addBoardNow(); openOn(firstFor(c).id, c); }, place: { menu: 'open' } },
+    { id: 'detail.show', term: 'core.menu.detail', scope: 'app', hint: 'core.menu.dbl', run: (c) => d.lookAt(c.hit), place: { menu: 'open', at: ['cell', 'row', 'region'] } },
+    { id: 'pick.this', term: 'core.menu.pickThis', scope: 'app', run: (c) => { if (c.hit) d.pickAll([c.hit]); }, place: { menu: 'pick', at: ['cell', 'row'] } },
     { id: 'pick.toggle', term: 'core.menu.add', scope: 'app', label: (c) => t(c.hit && d.isMember(c.hit) ? 'core.menu.remove' : 'core.menu.add'),
-      run: (c) => { if (c.hit) d.pick(c.hit, { ctrl: true }); }, place: { menu: 'pick' } },
+      run: (c) => { if (c.hit) d.pick(c.hit, { ctrl: true }); }, place: { menu: 'pick', at: ['cell', 'row'] } },
     { id: 'pick.below', term: 'core.menu.below', scope: 'app', when: (c) => (c.hit && d.isLeaf(c.hit) ? 'core.menu.noBelow' : null),
-      run: (c) => { if (c.hit) d.pickBelow(c.hit); }, place: { menu: 'pick' } },
+      run: (c) => { if (c.hit) d.pickBelow(c.hit); }, place: { menu: 'pick', at: ['row'] } },
     { id: 'pick.clear', term: 'core.cmd.unpick', scope: 'app', when: (c) => (c.members.length ? null : 'core.explorer.nothing'), run: () => d.unpick(), place: { menu: 'pick' } },
     { id: 'win.pageNext', term: 'core.cmd.pageNext', scope: 'window', run: () => d.page(1), place: { key: 'PageDown' } },
     { id: 'win.pagePrev', term: 'core.cmd.pagePrev', scope: 'window', run: () => d.page(-1), place: { key: 'PageUp' } },
-    { id: 'copy.name', term: 'core.menu.copy', scope: 'app', run: (c) => { if (c.hit) d.copyName(c.hit); }, place: { menu: 'edit' } },
+    // (a place's targets — a region's · a column's: they become the set — NOTE_1125 8.5)
+    { id: 'pick.these', term: 'core.cmd.pickThese', scope: 'app', when: (c) => (c.hits?.length ? null : 'core.explorer.nothing'), run: (c) => { if (c.hits?.length) d.pickAll(c.hits); }, place: { menu: 'pick', at: ['col', 'region'], placeOnly: true } },
+    { id: 'copy.name', term: 'core.menu.copy', scope: 'app', run: (c) => { if (c.hit) d.copyName(c.hit); }, place: { menu: 'edit', at: ['row'] } },
     ...withRuns(def.commands ?? []),
     // step 9: each window kind's commands — its options (by themselves) and its own (off unless a window of it is in use)
     ...def.kinds.list.flatMap((k) => [...optionCommands(k), ...withRuns(k.commands ?? []).map((x) => ({ ...x, when: (c: CmdCtx) => ofKind(k.id)(c) ?? x.when?.(c) ?? null }))]
@@ -118,18 +122,30 @@ export function frameCommands(d: Deps): Command[] {
 
 /** The quick menu of a pressed row (UI_07 E-60 ~ E-72): the lines in the frame's group order, for the row's kind;
  *  off lines stay with their reason. Running a line goes through `run` (the list is read when it runs). */
-export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef, run: (id: string, hit: TargetRef) => void): MenuLine[][] {
-  const at = { ...c, hit: ref };
+export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run: (id: string, hit?: TargetRef, more?: { place?: string; hits?: TargetRef[] }) => void, place?: string, hits?: TargetRef[],
+  kinds: { get(id: string): { optionsAt?: string[] } | undefined } = { get: () => undefined }, firstKind: (c: CmdCtx) => string = () => ''): MenuLine[][] {
+  // (a place's menu — NOTE_1125 8.5: the lines that name the place, and a target's lines when one is under the pointer)
+  const at: CmdCtx = { ...c, hit: ref ?? undefined, place, hits };
+  // (a place's menu: the lines that name it · the kind's options where the kind shows them — 12 lines at most; a target's
+  //  menu as before, without the place-only lines)
+  const optsAt = c.kind ? kinds.get(c.kind)?.optionsAt : undefined;
+  const shows = (y: Command) => (place ? !!y.place?.at?.includes(place) || (!!y.of && !y.place?.at && (!optsAt || optsAt.includes(place)))
+    : !!ref && !y.place?.placeOnly && (!y.targets || y.targets.includes(ref.kind)));
   const line = (x: Command): MenuLine => ({ id: x.id, text: x.label?.(at) ?? t(x.term), hint: x.place?.key ? keyLabel(x.place.key) : x.hint ? t(x.hint) : undefined,
-    off: offOf(x, at), on: x.on?.(at), run: () => run(x.id, ref) });
+    off: offOf(x, at), on: x.on?.(at), run: () => run(x.id, ref ?? undefined, { place, hits }) });
   return (['open', 'pick', 'edit', 'other'] as const).map((g) => {
     const out: MenuLine[] = [];
-    for (const x of cmds.all.filter((y) => y.place?.menu === g && (!y.targets || y.targets.includes(ref.kind)) && (!y.of || y.of === c.kind))) {
+    for (const x of cmds.all.filter((y) => y.place?.menu === g && shows(y) && (!y.of || y.of === c.kind))) {
       // review S4-52: the values of one thing under its name — one line with its values beside it
       if (x.parent) {
         const head = out.find((l) => l.id === x.parent!.id);
         if (head) head.sub!.push(line(x)); else out.push({ id: x.parent.id, text: t(x.parent.term), run: () => {}, sub: [line(x)] });
       } else out.push(line(x));
+    }
+    // (a place's menu: one open line (Enter's — the kind's first window) and the others under "다른 분석에서 열기 ▸")
+    if (place && g === 'open' && ref) {
+      const other = cmds.all.filter((y) => y.scope === 'kind' && y.id.startsWith('open.') && y.id !== `open.${firstKind(at)}`).map(line);
+      if (other.length) out.splice(1, 0, { id: 'open.other', text: t('core.menu.openOther'), run: () => {}, sub: other });
     }
     return out;
   });

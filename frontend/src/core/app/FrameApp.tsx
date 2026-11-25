@@ -81,7 +81,7 @@ export function FrameApp({ def }: { def: AppDef }) {
   const [jobsOpen, setJobsOpen] = useState(false);
   // step 11 · S4-25: what each window's body says for its frame (the head's line · the notes) — the detail pane reads it too
   const [reports, setReports] = useState<Record<string, WinReport>>({});
-  const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef; opener: HTMLElement | null; win?: string } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; ref: TargetRef | null; opener: HTMLElement | null; win?: string; place?: string; refs?: TargetRef[]; head?: string } | null>(null);
   const { source } = E.state;
 
   const pickBelow = (ref: TargetRef) => { // UI_07 E-66: the shown children (open it first; children not read yet come when read)
@@ -170,6 +170,8 @@ export function FrameApp({ def }: { def: AppDef }) {
       if (!E.state.shown) E.state.toggleShown(); // (the explorer shows it — Q-10)
       if (ctrl) setTimeout(() => run('open.default'), 0); // (Q-12: after the set is it)
     } });
+  // (NOTE_1125 8.4 — a place's menu names the target's first window: the same choice as Enter's)
+  const firstKind = (c: CmdCtx) => { const id = c.hit ? def.firstOf?.[c.hit.kind] : undefined, k = id ? def.kinds.get(id) : undefined; return k && !k.off ? k.id : (def.kinds.list.find((x) => !x.off) ?? def.kinds.list[0]).id; };
   const closeMenu = () => { const o = menu?.opener; setMenu(null); o?.focus(); };
   return (
     <ResultsContext.Provider value={results}>
@@ -186,7 +188,7 @@ export function FrameApp({ def }: { def: AppDef }) {
           run={{ text: dflt.label?.(ctx()) ?? t(dflt.term), off: offOf(dflt, ctx()), go: () => run('open.default') }}
           onEnter={() => run('open.default')} onDouble={(r) => D.lookAt(r)} onMenu={(r, x, y, opener) => setMenu({ x, y, ref: r, opener })} />
       )}
-      <BoardArea def={def} W={W} S={S} B={B} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(ref, x, y, win) => setMenu({ x, y, ref, opener: null, win })} onLook={(ref) => D.lookAt(ref)} cover={<>
+      <BoardArea def={def} W={W} S={S} B={B} toolsOf={winTools} reports={reports} setReports={setReports} onHelp={(kid) => { const k = def.kinds.get(kid); if (k) setDialog({ title: t('core.help.of', { name: t(k.term) }), body: <MapTable frame={FRAME_MAP} kind={k.map ?? []} /> }); }} showPicked={() => D.show('picked')} goExplorer={() => E.state.filterRef.current?.focus()} onStart={() => setStart(true)} onMenu={(at, x, y, win) => setMenu('kind' in at ? { x, y, ref: at, opener: null, win } : { x, y, ref: at.ref ?? null, opener: null, win, place: at.place, refs: at.refs, head: at.head })} onLook={(ref) => D.lookAt(ref)} cover={<>
       {start && (
         <>
           <StartPanel close={() => setStart(false)} cards={(def.start ?? []).map((x) => { const c = cmds.get(x.cmd); return c ? { id: x.cmd, text: c.label?.(ctx()) ?? t(c.term), one: c.one ? t(c.one) : '', icon: x.icon, unit: x.unit,
@@ -197,7 +199,7 @@ export function FrameApp({ def }: { def: AppDef }) {
       {dialog && <Dialog title={dialog.title} close={() => setDialog(null)}>{dialog.body}</Dialog>}
       </>} />
       {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} winLine={D.followWin ? reports[D.followWin]?.line ?? null : null} />}
-      {menu && <QuickMenu x={menu.x} y={menu.y} head={nameOf(menu.ref)} groups={[...menuGroups(cmds, menu.win ? ctxOf(menu.win) : ctx(), menu.ref, run), ...winTabLine(menu.win), ...winOptionsLine(menu.win)]} close={closeMenu} />}
+      {menu && <QuickMenu x={menu.x} y={menu.y} head={menu.head ?? (menu.ref ? nameOf(menu.ref) : '')} groups={[...menuGroups(cmds, menu.win ? ctxOf(menu.win) : ctx(), menu.ref, run, menu.place, menu.refs, def.kinds, firstKind), ...(!menu.place || menu.place === 'empty' ? winTabLine(menu.win) : []), ...winOptionsLine(menu.win)]} close={closeMenu} />}
       <StatusLine items={[t('core.status.ready'), { id: 'status.jobs', text: t('core.status.jobs', { n: jobs.length }), run: () => setJobsOpen(true) },
         t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
       {jobsOpen && def.jobs && (
