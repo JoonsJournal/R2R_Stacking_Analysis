@@ -283,6 +283,16 @@ def test_explorer_tree_and_bars(client):
         assert sum(r["n_bars"] for r in xp["rolls"]) == e["n_bars"]
         assert all(r["worst"] in (None, "A", "B", "C", "D", "E") for r in xp["rolls"])
         r0 = xp["rolls"][0]
+        # 3-나 걸음 2: the roll's layer-grade shares = the mean of its valid cells' shares in the roll matrix (another path;
+        #  the synthetic files carry no layer grades — both None here: the mean itself is in test_explorer_gshare)
+        mx = client.get(f"/equipments/{e['equip_id']}/matrix", params={"product": p, "metric": "final_grade", "col_mode": "bar"}).json()
+        ri = next(i for i, row in enumerate(mx["rows"]) if row["roll_id"] == r0["roll"])
+        c = mx["cells"]
+        rs = [c["grade_ratio"][i] for i in range(len(c["uid"])) if c["row"][i] == ri and not c["flags"][i] & 1 and c["grade_ratio"][i]]
+        if rs:
+            assert r0["gshare"] == pytest.approx([sum(x[k] for x in rs) / len(rs) for k in range(5)], abs=1e-3), (r0["gshare"], len(rs))
+        else:
+            assert r0["gshare"] is None
         got = client.get("/explorer/bars", params={"eq": e["equip_id"], "product": p, "roll": r0["roll"]}).json()
         bl = [b for b in client.get(f"/equipments/{e['equip_id']}/bars", params={"product": p}).json()["bars"] if b["roll_id"] == r0["roll"]]
         assert [b["uid"] for b in got] == [b["uid"] for b in bl]
