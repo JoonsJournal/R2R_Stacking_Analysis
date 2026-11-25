@@ -70,7 +70,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive, narrow = false }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -100,6 +100,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   onEdge?: (dir: 1 | -1, x: number) => void;
   /** 3-나 걸음 4: whose keys these are when there are bands (the band holding the current bar) — none: the pointer over it. */
   keysActive?: boolean;
+  /** 3-나 걸음 5 (review S5-5 ⑦ · S5-6: a window under 720 px): no minimap · the three captions short (the long words their
+   *  tooltip) · the grade bars on the right kept. The old frame: never. */
+  narrow?: boolean;
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
@@ -120,6 +123,10 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const axis = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
   const miniImg = useRef<HTMLCanvasElement | null>(null);
+  // a cell's index by its uid — one table per answer (3-나 걸음 5 · review S5-4 ⑨: another window's pointer comes often; the bands
+  // hold thousands of cells — indexOf on each was the cost)
+  const cellOf = useMemo(() => new Map(m.cells.uid.map((u, i) => [u, i] as const)), [m]);
+  const idx = useCallback((u: string | null | undefined) => (u ? cellOf.get(u) ?? -1 : -1), [cellOf]);
   const view = useRef<View>({ vx: 0, vy: 0, kx: 27, ky: ROW_PX });
   const sel = useRef<Sel | null>(null);
   const hoverCell = useRef<number>(-1);
@@ -279,7 +286,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           ctx.restore();
         }
       }
-      const si = selUid ? c.uid.indexOf(selUid) : -1;
+      const si = idx(selUid);
       if (si >= 0 && disp[c.row[si]] >= d0 && disp[c.row[si]] <= d1) {  // S3: the bar seen on ④
         ctx.strokeStyle = rawP('#1F5FBF');
         ctx.lineWidth = 3;
@@ -502,7 +509,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       }
     }
     if (main.current) { main.current.dataset.causeLines = String(causeLines); main.current.dataset.eventDots = String(eventDots); }
-  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, selUid]);
+  }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, selUid, idx]);
 
   // the scheduled frame always runs the latest draw (props / size may change before it fires)
   const drawRef = useRef(draw);
@@ -546,7 +553,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const fitR = useRef<() => void>(() => {}), redrawR = useRef<() => void>(() => {});
   if (api) api.current = { fit: () => fitR.current(), clearRegion: () => { sel.current = null; setSelInfo(null); onSelect(null); redrawR.current(); } };
   // (5단계 차례 3-가 걸음 6: another window's pointer — the hovered cell, drawn by the matrix itself; never this window's own)
-  useEffect(() => (pointer ? pointer.sub((uid) => { if (main.current) main.current.dataset.ptr = uid ?? ''; const i = uid ? m.cells.uid.indexOf(uid) : -1; if (i !== hoverCell.current) { hoverCell.current = i; redraw(); } }) : undefined), [pointer, m]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (pointer ? pointer.sub((uid) => { if (main.current) main.current.dataset.ptr = uid ?? ''; const i = idx(uid); if (i !== hoverCell.current) { hoverCell.current = i; redraw(); } }) : undefined), [pointer, m]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // [맞춤] = initial view: all columns of the longest roll in the width (bar cells ≤ 200 px,
   // bar 1 at the right edge, spare width left), 24 px rows from the first roll
@@ -557,7 +564,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   useEffect(() => { fit(); }, [m.col_mode, m.equip_id, m.product, W, xMax]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { view.current = clamp(view.current); redraw(); }, [m, order, colors, selectedRolls, clamp, redraw]);
   useEffect(() => {  // S3: the bar seen on ④ brought into view (once per bar)
-    const i = selUid ? m.cells.uid.indexOf(selUid) : -1;
+    const i = idx(selUid);
     if (i < 0) return;
     const v = view.current, r = disp[m.cells.row[i]];
     const inX = m.cells.x0[i] >= v.vx && m.cells.x1[i] <= v.vx + W / v.kx;
@@ -675,7 +682,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     if (k === '-') { e.preventDefault(); zoom(1 / 1.4); return; }
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k) || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-    const cur = selUid ? m.cells.uid.indexOf(selUid) : -1;
+    const cur = idx(selUid);
     const rowAt = (i: number) => order.indexOf(m.cells.row[i]);
     const along = (d: number) => Array.from(byRow[order[d]] ?? []).sort((a, b) => m.cells.x0[a] - m.cells.x0[b]);
     if (cur < 0) { const first = along(0)[0]; if (first != null) onCell(first); return; }
@@ -700,13 +707,15 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         <div className="mx-headcols"><span>{w('baro.mx.headRoll', {}, '롤 코드 · 시작')}</span><span>bar</span></div>
         <div ref={wrap} style={{ minWidth: 0 }}>
           {!compact && <><div className="mx-proflab">
-            <span>{w('baro.mx.left', {}, '← bar 1 · 롤 시작 (외경, 먼저 쌓음)')}</span>
-            <span className="mx-proftitle">{m.kind === 'categorical' ? w('baro.mx.profShape', {}, '롤별 형상 유형') : w('baro.mx.prof', { n: m.n_rolls }, `열 평균 ± 95% CI (표시 중 롤 ${m.n_rolls}개, n<3 생략)`)}{m.col_mode === 'cum' && m.axis.bin ? ` · ${w('baro.mx.bin', { n: m.axis.bin.toLocaleString() }, `${m.axis.bin.toLocaleString()}층 구간`)}` : ''}</span>
-            <span>{w('baro.mx.right', {}, '롤 끝 (내경, 최근) →')}</span>
+            {narrow ? <span title={w('baro.mx.left', {}, '')}>{w('baro.mx.leftShort', {}, '')}</span> : <span>{w('baro.mx.left', {}, '← bar 1 · 롤 시작 (외경, 먼저 쌓음)')}</span>}
+            {narrow
+              ? <span className="mx-proftitle" data-narrow="1" title={`${m.kind === 'categorical' ? w('baro.mx.profShape', {}, '') : w('baro.mx.prof', { n: m.n_rolls }, '')}${m.col_mode === 'cum' && m.axis.bin ? ` · ${w('baro.mx.bin', { n: m.axis.bin.toLocaleString() }, '')}` : ''}`}>{m.kind === 'categorical' ? w('baro.mx.profShape', {}, '') : w('baro.mx.profShort', {}, '')}</span>
+              : <span className="mx-proftitle">{m.kind === 'categorical' ? w('baro.mx.profShape', {}, '롤별 형상 유형') : w('baro.mx.prof', { n: m.n_rolls }, `열 평균 ± 95% CI (표시 중 롤 ${m.n_rolls}개, n<3 생략)`)}{m.col_mode === 'cum' && m.axis.bin ? ` · ${w('baro.mx.bin', { n: m.axis.bin.toLocaleString() }, `${m.axis.bin.toLocaleString()}층 구간`)}` : ''}</span>}
+            {narrow ? <span title={w('baro.mx.right', {}, '')}>{w('baro.mx.rightShort', {}, '')}</span> : <span>{w('baro.mx.right', {}, '롤 끝 (내경, 최근) →')}</span>}
           </div>
           <canvas ref={prof} className="mx-canvas" /></>}
         </div>
-        {compact ? <div /> : <div className="mx-mini">
+        {compact || narrow ? <div /> : <div className="mx-mini">
           <span>{wn('baro.mx.mini', { n: m.n_rolls }, <>미니맵 · 전체 {m.n_rolls}롤</>)}</span>
           <canvas ref={mini} className="mx-canvas mx-minimap"
             onPointerDown={(e) => { miniDrag.current = true; e.currentTarget.setPointerCapture(e.pointerId); miniMove(e); }}
