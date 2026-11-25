@@ -31,6 +31,14 @@ const BASE = process.argv[2];
     const g = await body.evaluate((e) => ({ selects: e.querySelectorAll('select').length, chips: [...e.querySelectorAll('.chip')].map((c) => c.textContent), lines: e.querySelectorAll('.recharts-line').length }));
     const head = ((await win.locator('.core-win-line').textContent().catch(() => '')) ?? '').trim();
     check(`step 4: rc8's panel drawn from the frame's answer — no select of its own (${g.selects}) · ${g.chips[0]} · its head "${head}"`, g.selects === 0 && g.lines >= 1 && /확정 창/.test(g.chips[0] ?? '') && /고른 롤과 무관/.test(head), g);
+    { // 걸음 8: the chart's hover — the frame's tooltip (the window · value · 95 % CI), not Recharts' own box
+      const sv = await body.locator('.recharts-surface').first().boundingBox();
+      let tipTx = '';
+      for (let x = 0.2; x < 0.9 && !tipTx; x += 0.1) { await p.mouse.move(sv.x + sv.width * x, sv.y + sv.height * 0.5); await p.waitForTimeout(900); tipTx = ((await p.locator('.core-tip').textContent().catch(() => '')) ?? '').trim(); }
+      const own = await body.evaluate((e) => (e.querySelector('.recharts-tooltip-wrapper')?.textContent ?? '').trim());
+      check(`step 8: the hover says "${tipTx.slice(0, 60)}" in the frame's tooltip · Recharts' box empty ("${own}")`, /95% CI/.test(tipTx) && own === '', { tipTx, own });
+      await p.mouse.move(5, 5); await p.waitForTimeout(300);
+    }
     // the index from the window's tool row
     const n0 = asked.length;
     await win.locator('.core-win-tools [data-cmd="opt.rollpooled.metric"]').click();

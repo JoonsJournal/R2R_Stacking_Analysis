@@ -1,5 +1,6 @@
 // ③ roll view: in-roll pooled trend (bottom tab), kept from the ribbon view.
 import { useEffect, useRef } from 'react';
+import { useWinHost } from '../../lib/winStore';
 import { useSessionState } from '../../lib/viewState';
 import {
   Area, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis,
@@ -29,6 +30,7 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
   }, [metric, setPm]);
   const [asked] = useAsync(() => (given ? Promise.resolve(null) : api.pooled(eq, pm, k, product)), [eq, pm, k, product, !!given]);
   const pooled = given ? given.pooled : asked;
+  const host = useWinHost(), at = useRef({ x: 0, y: 0 }); // (차례 4 걸음 8: a 2판 window's frame tooltip — the old frame: Recharts' own box)
   const wins = (pooled?.windows ?? []).filter((w) => w.center >= first && w.center <= last);
   const segs = [...new Set(wins.map((w) => `${w.epoch_id}|${w.roll_id}`))];
   const data = wins.map((w) => ({
@@ -57,14 +59,15 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
         <span className="chip">확정 창 {nConf}/{wins.length}</span>
         {best && <span className="chip">최대 t 값: {label(best.index_from)}–{label(best.index_to)} → {fmt(best.value, 1)} {pooled?.unit} (95% CI {fmt(best.ci95_lo, 1)}…{fmt(best.ci95_hi, 1)}, t={fmt(best.t, 1)})</span>}
       </div>
-      <div style={{ height: 200 }}>
+      <div style={{ height: 200 }} onPointerMove={host?.tip ? (e) => { at.current = { x: e.clientX, y: e.clientY }; } : undefined} onPointerLeave={host?.tip ? () => host.tip?.(null, 0, 0) : undefined}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -4 }}>
             <CartesianGrid stroke="#EEF0F3" />
             <XAxis dataKey="x" type="number" domain={[first, last]} tick={{ fontSize: 10 }} allowDecimals={false} label={{ value: '창 중심 (적층 순서)', fontSize: 10, position: 'insideBottomRight', dy: 8 }} />
             <YAxis tick={{ fontSize: 10 }} width={48} label={{ value: pooled?.unit ?? '', angle: -90, position: 'insideLeft', fontSize: 10, dx: 12 }} />
-            <Tooltip formatter={(v) => (Array.isArray(v) ? v.map((x) => fmt(Number(x), 1)).join(' … ') : fmt(Number(v), 1))}
-              labelFormatter={(_, p) => (p?.[0]?.payload?.label as string) ?? ''} />
+            {host?.tip ? <Tooltip content={<PooledFrameTip tip={host.tip} at={at} unit={pooled?.unit ?? ''} />} />
+              : <Tooltip formatter={(v) => (Array.isArray(v) ? v.map((x) => fmt(Number(x), 1)).join(' … ') : fmt(Number(v), 1))}
+              labelFormatter={(_, p) => (p?.[0]?.payload?.label as string) ?? ''} />}
             <ReferenceLine y={0} stroke="#9AA3AF" />
             {rollStarts.map((b) => <ReferenceLine key={`r${b}`} x={b - 0.5} stroke="#9AA3AF" />)}
             {epochs.map((b) => <ReferenceLine key={`e${b}`} x={b - 0.5} stroke="var(--epoch)" strokeWidth={2} strokeDasharray="3 3" />)}
@@ -80,4 +83,17 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
       </div>
     </section>
   );
+}
+
+/** 차례 4 걸음 8: Recharts' tooltip content in a 2판 window — draws nothing; the window (its bars · n · t), its value and
+ *  95 % CI said in the frame's tooltip. */
+function PooledFrameTip({ active, payload, tip, at, unit }: { active?: boolean; payload?: { payload?: { label?: string; v?: number | null } & Record<string, unknown> }[];
+  tip: (lines: string[] | null, x: number, y: number) => void; at: { current: { x: number; y: number } }; unit: string }) {
+  const d = active ? payload?.[0]?.payload : undefined;
+  const ci = d ? (Object.entries(d).find(([k]) => k.startsWith('ci_'))?.[1] as [number, number] | undefined) : undefined;
+  const key = d ? `${d.label}|${d.v}` : '';
+  useEffect(() => {
+    tip(d ? [String(d.label ?? ''), `${fmt(Number(d.v), 1)} ${unit}${ci ? ` (95% CI ${fmt(ci[0], 1)} … ${fmt(ci[1], 1)})` : ''}`] : null, at.current.x, at.current.y);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
