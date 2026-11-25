@@ -4,7 +4,7 @@
 // Kruskal–Wallis test and ε². The numbers: GET …/margin-grade (the bar table = the ④ panel = the quality chain).
 import { Fragment, useState } from 'react';
 import { useSessionState } from '../../lib/viewState';
-import { api, type MarginGrade as MG, type WhatIfShare } from '../../api';
+import { api, type EarlyPower, type MarginGrade as MG, type WhatIfShare } from '../../api';
 import { useAsync } from '../../hooks';
 import { barHref, fmt } from '../../lib/format';
 import { gradeColor } from '../../lib/grade';
@@ -24,6 +24,8 @@ const GRADES = ['A', 'B', 'C', 'D', 'E'] as const;
 export type MarginGiven = {
   metric: string; mg: { data: MG | null; err: string | null; retry: () => void };
   whatif: { can: boolean; on: boolean; data: WhatIfRolls | null; err: string | null; retry: () => void };
+  /** 차례 4 걸음 15: the equipment's 초기 20층 예측력 — the frame's answer (asked only when the bars have MARGIN) */
+  early: EarlyPower | null;
 };
 type WhatIfRolls = { cut: string; rolls: ({ roll_id: string } & WhatIfShare)[] };
 export function MarginGradeTab({ eq, product, rolls, picked, given }: { eq: string; product: string; rolls: string[]; picked: boolean; given?: MarginGiven }) {
@@ -50,7 +52,7 @@ export function MarginGradeTab({ eq, product, rolls, picked, given }: { eq: stri
         </div>
       )}
       <RollWhatIf eq={eq} product={product} rolls={rolls} picked={picked} given={given?.whatif} />
-      <EarlyOfEquip eq={eq} />
+      {given ? (given.early ? <EarlyLine e={given.early} /> : null) : <EarlyOfEquip eq={eq} />}
     </div>
   );
 }
