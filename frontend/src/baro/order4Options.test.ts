@@ -11,7 +11,7 @@ describe('풀링 추세 · 마진·Grade — steps 1 ~ 3', () => {
     const k = KINDS.list.find((x) => x.id === id)!;
     it(`${id}: on the 롤 분석 tab (${group}) · on (걸음 4 — their bodies; not done: a build given out sends them to the old roll screen)`, () => {
       expect([k.ribbon?.[0].tab, k.ribbon?.[0].group]).toEqual(['tab.roll', group]);
-      expect([k.off, k.done, typeof k.toOld]).toEqual([undefined, undefined, 'function']); // (걸음 4: their bodies)
+      expect([k.off, k.done, typeof k.toOld]).toEqual([undefined, true, 'function']); // (걸음 4: their bodies · 15: 켬)
       if (id === 'rollmargin') expect([k.ribbon?.[1]?.tab, k.commands?.map((c) => c.id)]).toEqual(['tab.eq', ['margin.whatif']]); // (rc8's row was on 설비 분석 too · the what-if is its command)
     });
     it(`${id}: one model at a time — several paged (Q4) · the rolls · bar picked are marks`, () => {

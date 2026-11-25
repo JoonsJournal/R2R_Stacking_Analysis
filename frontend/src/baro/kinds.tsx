@@ -97,8 +97,8 @@ export const KINDS = defineKinds([
     ribbon: id === 'rollpooled' ? [{ tab: 'tab.roll', group: 'baro.g.dist' }] : [{ tab: 'tab.roll', group: 'baro.g.quality' }, { tab: 'tab.eq', group: 'baro.g.quality' }], unit: 'baro-unit-roll',
     takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: id === 'rollpooled' ? POOLED_OPTIONS : MARGIN_OPTIONS, min: { w: 360, h: 240 },
-    // (걸음 4 — rc8's panels, given their model · options · answers; not done — a build given out sends them to the old roll
-    //  screen's tab, the model chosen — they took the ribbon's old-frame rows' places)
+    // (걸음 4 — rc8's panels, given their model · options · answers — they took the ribbon's old-frame rows' places)
+    done: true, // (걸음 15 켬 — opened here in a build given out; toOld stays for 옛 틀로)
     Body: id === 'rollpooled' ? PooledBody : MarginBody, ...(id === 'rollmargin' ? { commands: MARGIN_COMMANDS } : {}),
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: id === 'rollpooled' ? 'pooled' : 'margin' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   })),
