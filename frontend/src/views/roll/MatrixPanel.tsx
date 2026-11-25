@@ -70,7 +70,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -92,6 +92,10 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   /** 걸음 12 (a 2판 window): its colours and canvas fonts by the theme's names — rc8's literals given (`ink` · `font`);
    *  the old frame gives none: rc8's picture exactly. */
   paint?: { ink: (c: string) => string; font: (f: string) => string };
+  /** 3-나 (a band of a mixed pick): the columns' extent shared by the bands (the same column width in each) — none: its own. */
+  axisMax?: number;
+  /** 3-나: a band that is not the one in use — no column profile and no minimap (the old frame: never). */
+  compact?: boolean;
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
@@ -127,7 +131,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
 
   const nRows = order.length;
   const H = Math.max(120, Math.min(maxH ?? MAX_H, nRows * ROW_PX));
-  const xMax = Math.max(1e-9, m.axis.max || 1);
+  const xMax = Math.max(1e-9, axisMax ?? (m.axis.max || 1));
   const colors = useMemo(() => cellColors(m, scale, dim), [m, scale, dim]);
   const disp = useMemo(() => { const d = new Int32Array(m.rows.length).fill(-1); order.forEach((r, i) => { d[r] = i; }); return d; }, [order, m.rows.length]);
   // cell indices per API row, sorted by x0 (for hit tests and visible-range drawing)
@@ -690,20 +694,20 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       <div className="mx-grid" style={{ gridTemplateColumns: `${HW}px minmax(0, 1fr) 110px` }}>
         <div className="mx-headcols"><span>{w('baro.mx.headRoll', {}, '롤 코드 · 시작')}</span><span>bar</span></div>
         <div ref={wrap} style={{ minWidth: 0 }}>
-          <div className="mx-proflab">
+          {!compact && <><div className="mx-proflab">
             <span>{w('baro.mx.left', {}, '← bar 1 · 롤 시작 (외경, 먼저 쌓음)')}</span>
             <span className="mx-proftitle">{m.kind === 'categorical' ? w('baro.mx.profShape', {}, '롤별 형상 유형') : w('baro.mx.prof', { n: m.n_rolls }, `열 평균 ± 95% CI (표시 중 롤 ${m.n_rolls}개, n<3 생략)`)}{m.col_mode === 'cum' && m.axis.bin ? ` · ${w('baro.mx.bin', { n: m.axis.bin.toLocaleString() }, `${m.axis.bin.toLocaleString()}층 구간`)}` : ''}</span>
             <span>{w('baro.mx.right', {}, '롤 끝 (내경, 최근) →')}</span>
           </div>
-          <canvas ref={prof} className="mx-canvas" />
+          <canvas ref={prof} className="mx-canvas" /></>}
         </div>
-        <div className="mx-mini">
+        {compact ? <div /> : <div className="mx-mini">
           <span>{wn('baro.mx.mini', { n: m.n_rolls }, <>미니맵 · 전체 {m.n_rolls}롤</>)}</span>
           <canvas ref={mini} className="mx-canvas mx-minimap"
             onPointerDown={(e) => { miniDrag.current = true; e.currentTarget.setPointerCapture(e.pointerId); miniMove(e); }}
             onPointerMove={(e) => miniDrag.current && miniMove(e)}
             onPointerUp={() => { miniDrag.current = false; }} />
-        </div>
+        </div>}
 
         <div style={{ position: 'relative' }}>
           <canvas ref={head} className="mx-canvas" style={{ cursor: 'pointer' }} data-testid="mx-head" onMouseLeave={onTip ? () => onTip(null, 0, 0) : undefined}
