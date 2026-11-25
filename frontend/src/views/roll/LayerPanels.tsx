@@ -4,26 +4,31 @@ import { useSessionState } from '../../lib/viewState';
 import {
   Area, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { api, type PooledWindow } from '../../api';
+import { api, type Pooled, type PooledWindow } from '../../api';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { POOLED_FOR } from './matrixUtil';
 
 const POOLED_LABEL: Record<string, string> = { scale_profile: 'Scale-profile (호리병 −/배럴 +)', tilt: 'Tilt (평균 형상)', bow: 'Bow (평균 형상)', twist: 'Twist' };
 
-export function PooledPanel({ eq, product, metric, first, last, epochs, rollStarts, label }: {
+export function PooledPanel({ eq, product, metric, first, last, epochs, rollStarts, label, given }: {
   eq: string; product: string; metric: string; first: number; last: number; epochs: number[]; rollStarts: number[];
   label: (i: number) => string;
+  /** 5단계 차례 4 걸음 4 (a 2판 window): its index · k (the window's options) and the answer (the frame's store) — no selects,
+   *  no question of its own. The old frame: none. */
+  given?: { pm: string; k: number; pooled: Pooled | null };
 }) {
-  const [pm, setPm] = useSessionState('roll', 'pooled.metric', POOLED_FOR[metric] ?? 'scale_profile'); // S2
-  const [k, setK] = useSessionState('roll', 'pooled.k', 10);
+  const [pm0, setPm] = useSessionState('roll', 'pooled.metric', POOLED_FOR[metric] ?? 'scale_profile'); // S2
+  const [k0, setK] = useSessionState('roll', 'pooled.k', 10);
+  const pm = given ? given.pm : pm0, k = given ? given.k : k0;
   const lastMetric = useRef(metric);  // a change of the ③ index (not the first draw: the kept choice stays)
   useEffect(() => {
     if (lastMetric.current === metric) return;
     lastMetric.current = metric;
     if (POOLED_FOR[metric]) setPm(POOLED_FOR[metric]);
   }, [metric, setPm]);
-  const [pooled] = useAsync(() => api.pooled(eq, pm, k, product), [eq, pm, k, product]);
+  const [asked] = useAsync(() => (given ? Promise.resolve(null) : api.pooled(eq, pm, k, product)), [eq, pm, k, product, !!given]);
+  const pooled = given ? given.pooled : asked;
   const wins = (pooled?.windows ?? []).filter((w) => w.center >= first && w.center <= last);
   const segs = [...new Set(wins.map((w) => `${w.epoch_id}|${w.roll_id}`))];
   const data = wins.map((w) => ({
@@ -38,7 +43,7 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
       <div className="row">
         <span className="panel-title">풀링 프로파일 추세 · 연속 {k}개 bar 이동창</span>
         <span className="panel-sub">같은 제품 모델·epoch·롤 안의 bar 층 프로파일을 평균(NG·층수 불일치 제외)해 단일 bar 검출 한계(Δ̄ ~0.4 µm) 아래의 경향을 본다 · 띠 = 95% CI (HAC) · ● 확정 t 값 &gt; 3 · ○ 약한 신호</span>
-        <div className="row" style={{ marginLeft: 'auto' }}>
+        {!given && <div className="row" style={{ marginLeft: 'auto' }}>
           <select className="select sm" value={pm} onChange={(e) => setPm(e.target.value)} aria-label="풀링 지수">
             {Object.entries(POOLED_LABEL).map(([key, l]) => <option key={key} value={key}>{l}</option>)}
           </select>
@@ -46,7 +51,7 @@ export function PooledPanel({ eq, product, metric, first, last, epochs, rollStar
           <select id="pk" className="select sm" value={k} onChange={(e) => setK(Number(e.target.value))}>
             {[5, 10, 15, 20].map((v) => <option key={v} value={v}>{v}</option>)}
           </select>
-        </div>
+        </div>}
       </div>
       <div className="row small">
         <span className="chip">확정 창 {nConf}/{wins.length}</span>
