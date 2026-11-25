@@ -3,7 +3,7 @@
 // rolls and bar picked as its marks (rc8's 둘레: the model's other rolls stay), the row order (행 정렬 · 고른 롤만), the
 // overlay · cell display · colour range · dim from the options. A row head or a cell picks that roll · bar (the frame's
 // pick — the window does not decide what a click does); modifiers · the region · the pointer are step 6.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { RollMatrix } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
 import { CellSay, onTopCount } from '../core/frame';
@@ -188,7 +188,7 @@ export function MatrixBody(props: BodyProps) {
   useEffect(() => (tree ? tree.subscribe(() => setTv((x) => x + 1)) : undefined), [tree]);
   const order = (props.opt.group as BandOrder | undefined) ?? 'eq';
   const b = useMemo(() => bandsOf(props.resolved.units, (r) => tree?.describe(r).count, order), [props.resolved.key, tv, order]); // eslint-disable-line react-hooks/exhaustive-deps
-  return b.bands.length + b.left.bands <= 1 ? <OneMatrix {...props} /> : <MatrixBands {...props} b={b} />;
+  return b.bands.length + b.left.bands <= 1 ? <OneMatrix {...props} /> : <MatrixBands {...props} b={b} tv={tv} />;
 }
 
 type Scale = NonNullable<ReturnType<typeof scaleFor>>;
@@ -197,8 +197,8 @@ const span = (xs: ([number, number] | null)[]): [number, number] | null => {
   return ok.length ? ok.reduce<[number, number]>((r, x) => [Math.min(r[0], x[0]), Math.max(r[1], x[1])], [Infinity, -Infinity]) : null; // (no spread — K-1)
 };
 
-function MatrixBands(props: BodyProps & { b: Bands }) {
-  const { b, opt, win, view, report, resolved } = props;
+function MatrixBands(props: BodyProps & { b: Bands; tv: number }) {
+  const { b, opt, win, view, report, resolved, tv } = props;
   const openAll = b.total <= BAND_OPEN_ALL;
   const [open, setOpen] = useState<Set<string>>(() => new Set(openAll ? b.bands.map((x) => x.model.id) : []));
   // (the open bands start again only when the bands change — not when the current one moves inside them: the resolve's key
@@ -286,7 +286,7 @@ function MatrixBands(props: BodyProps & { b: Bands }) {
       <div className="small muted" data-testid="mx-band-legend" style={{ padding: '2px 0 6px' }}>{t('baro.mx.band.legend')}</div>
       {opened.length > 0 && !all && <div className="small muted" data-testid="mx-range-note">{t('baro.mx.band.range', { a: loaded.length, b: opened.length })}</div>}
       {b.bands.map((x) => (
-        <BandRow key={x.model.id} band={x} isOpen={open.has(x.model.id)} toggle={() => toggle(x.model.id)} props={props}
+        <BandRow key={x.model.id} band={x} isOpen={open.has(x.model.id)} toggle={() => toggle(x.model.id)} props={props} tv={tv}
           ctx={{ model: x.model, marks: x.marks, axisMax, scale: scale ?? undefined, compact: x.model.id !== using,
             maxH: Math.min(BAND_MAX_H, x.rolls * (b.total > BAND_SHORT ? BAND_ROW_SHORT : BAND_ROW) + BAND_AXIS), rowPx: b.total > BAND_SHORT ? BAND_ROW_SHORT : undefined, onM, apis, onUse: setUse, keys: x.model.id === keysBand, onEdge, narrow: bw < NARROW_PX }}
           onHead={(e) => props.pick(x.model, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
@@ -297,8 +297,15 @@ function MatrixBands(props: BodyProps & { b: Bands }) {
   );
 }
 
-function BandRow({ band, isOpen, toggle, ctx, props, onHead, onHeadMenu }: { band: Band; isOpen: boolean; toggle: () => void; ctx: BandCtx; props: BodyProps;
-  onHead: (e: React.MouseEvent) => void; onHeadMenu: (e: React.MouseEvent, rolls: TargetRef[]) => void }) {
+type BandRowProps = { band: Band; isOpen: boolean; toggle: () => void; ctx: BandCtx; props: BodyProps; tv: number;
+  onHead: (e: React.MouseEvent) => void; onHeadMenu: (e: React.MouseEvent, rolls: TargetRef[]) => void };
+// (review S5-7 ②: a press moves the current one — the resolve's key — and drew every band again: 324 bands, p95 38 ms. A folded
+//  band draws again only when it opens · its rolls (its shares with them) · the window's width change; an open one always
+//  — it draws the current cell. Its handlers read the latest through the same objects, so a kept row stays right.)
+// (not the tree's version: every press tells the tree where the bar is (place) — a folded band's shares come with its rolls'
+//  count, read once with the explorer's tree)
+const BandRow = memo(BandRowInner, (a, z) => !a.isOpen && !z.isOpen && a.band.model.id === z.band.model.id && a.band.rolls === z.band.rolls && a.ctx.narrow === z.ctx.narrow);
+function BandRowInner({ band, isOpen, toggle, ctx, props, onHead, onHeadMenu }: BandRowProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [seen, setSeen] = useState(false); // (asked when it comes into view — the bands below wait)
   useEffect(() => {
@@ -329,28 +336,34 @@ function BandRow({ band, isOpen, toggle, ctx, props, onHead, onHeadMenu }: { ban
         <span>{t('baro.mx.band.rolls', { n: band.rolls })}</span>
         {mean && <FoldedStrip shares={[mean]} wide testid="mx-band-share" />}
         {le != null && <span>{t('baro.mx.band.le', { p: Math.round(le * 100) })}</span>}
+        {/* (review S5-7 ①: a folded band is one line — its rolls' cells on the head's line, cut with "+n") */}
+        {!isOpen && <FoldedStrip shares={shares} onTip={tipAt} onLeave={() => props.tip(null, 0, 0)} fit />}
       </div>
-      {isOpen
-        ? (seen ? <OneMatrix {...props} band={ctx} /> : <div style={{ height: ctx.maxH }} />)
-        : <FoldedStrip shares={shares} onTip={tipAt} onLeave={() => props.tip(null, 0, 0)} />}
+      {isOpen && (seen ? <OneMatrix {...props} band={ctx} /> : <div style={{ height: ctx.maxH }} />)}
     </section>
   );
 }
 
 /** A folded band: a cell per roll — its layer-grade shares A … E stacked (the explorer's numbers; none: an empty cell). */
-function FoldedStrip({ shares, wide = false, testid = 'mx-band-folded', onTip, onLeave }: { shares: (number[] | null)[]; wide?: boolean; testid?: string;
-  onTip?: (i: number, x: number, y: number) => void; onLeave?: () => void }) {
+function FoldedStrip({ shares, wide = false, testid = 'mx-band-folded', onTip, onLeave, fit = false }: { shares: (number[] | null)[]; wide?: boolean; testid?: string;
+  onTip?: (i: number, x: number, y: number) => void; onLeave?: () => void; fit?: boolean }) {
   const c = useRef<HTMLCanvasElement | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  const [room, setRoom] = useState(0); // (fit: the cells the line's rest holds)
+  useEffect(() => { const el = box.current; if (!fit || !el) return undefined; const ro = new ResizeObserver(() => setRoom(Math.floor(el.getBoundingClientRect().width))); ro.observe(el); return () => ro.disconnect(); }, [fit]);
   const W = wide ? 62 : 10, H = wide ? 10 : 14, G = 2; // (wide: the band head's one bar — the shares left to right)
+  const PLUS = 36; // (room for "+n")
+  const n = fit ? Math.max(0, Math.min(shares.length, Math.floor((room - (shares.length * (W + G) > room ? PLUS : 0)) / (W + G)))) : shares.length;
+  const shown = fit ? shares.slice(0, n) : shares;
   useEffect(() => {
     const el = c.current;
     if (!el) return;
-    const dpr = window.devicePixelRatio || 1, w = Math.max(1, shares.length * (W + G));
+    const dpr = window.devicePixelRatio || 1, w = Math.max(1, shown.length * (W + G));
     el.width = w * dpr; el.height = H * dpr; el.style.width = `${w}px`; el.style.height = `${H}px`;
     const ctx = el.getContext('2d');
     if (!ctx) return;
     ctx.scale(dpr, dpr); ctx.clearRect(0, 0, w, H);
-    shares.forEach((s, i) => {
+    shown.forEach((s, i) => {
       const x = i * (W + G);
       if (!s) { ctx.strokeStyle = color('chart-rule'); ctx.strokeRect(x + 0.5, 0.5, W - 1, H - 1); return; }
       let y = 0, xx = x;
@@ -359,10 +372,11 @@ function FoldedStrip({ shares, wide = false, testid = 'mx-band-folded', onTip, o
         if (wide) { const w = (s[k] ?? 0) * W; ctx.fillRect(xx, 0, w, H); xx += w; } else { const h = (s[k] ?? 0) * H; ctx.fillRect(x, y, W, h); y += h; }
       });
     });
-  }, [shares.map((s) => (s ? s.join(',') : '-')).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shown.map((s) => (s ? s.join(',') : '-')).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={wide ? 'mx-band-share' : 'mx-band-folded'} data-testid={testid} aria-label={t(wide ? 'baro.mx.band.layerGrades' : 'baro.mx.band.folded')}>
+    <div ref={box} className={wide ? 'mx-band-share' : 'mx-band-folded'} data-testid={testid} data-shown={shown.length} data-all={shares.length} aria-label={t(wide ? 'baro.mx.band.layerGrades' : 'baro.mx.band.folded')}>
       <canvas ref={c} onMouseMove={onTip ? (e) => { const r = e.currentTarget.getBoundingClientRect(); onTip(Math.floor((e.clientX - r.left) / (W + G)), e.clientX, e.clientY); } : undefined} onMouseLeave={onLeave} />
+      {fit && shown.length < shares.length && <span className="mx-band-more" data-testid="mx-band-more">+{shares.length - shown.length}</span>}
     </div>
   );
 }

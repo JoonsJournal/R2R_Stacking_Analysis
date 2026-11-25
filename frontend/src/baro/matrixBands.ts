@@ -10,7 +10,10 @@ export const BAND_ROLL_CAP = 1000;
 export type Band = { model: TargetRef; eq: string; product: string; rolls: number; marks: TargetRef[] };
 export type Bands = { bands: Band[]; left: { bands: number; rolls: number }; total: number };
 
-const naturally = (a: string, b: string) => a.localeCompare(b, 'ko', { numeric: true });
+// (one collator — localeCompare with options builds one on every call: the 324 bands' sort on each press was a large part
+//  of a press's time — review S5-7 ②)
+const COLL = new Intl.Collator('ko', { numeric: true });
+const naturally = (a: string, b: string) => COLL.compare(a, b);
 
 /** The bands of the resolved units (each a model with its marks): ordered, cut at `cap` rolls (the first band always shown —
  *  a model longer than the cap is shown whole). `rollsOf` = the model's rolls known (undefined: not read yet — counted 0). */

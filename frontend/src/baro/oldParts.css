@@ -25,3 +25,8 @@
 .baro-old .mx-band-folded { padding: 4px 0 4px 28px; overflow-x: auto; }
 .baro-old .mx-band-head { cursor: pointer; }
 .baro-old .mx-band-share { display: inline-flex; align-items: center; }
+/* 3-나 (review S5-7 ①): a folded band is one line — its strip takes the rest of the head's line */
+.baro-old .mx-band-head { min-height: 24px; }
+.baro-old .mx-band-head .mx-band-folded { flex: 1; min-width: 0; padding: 0; overflow: hidden; display: flex; align-items: center; gap: 4px; }
+.baro-old .mx-band-more { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.baro-old .mx-band[data-open='0'] { margin-bottom: 0; }

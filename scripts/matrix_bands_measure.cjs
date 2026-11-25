@@ -52,6 +52,7 @@ const p95 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min
     const { body, first } = await open(p); await p.waitForTimeout(3000);
     const heap = await p.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6));
     const bands = await body.getAttribute('data-bands');
+    const allH = await body.evaluate((e) => e.scrollHeight), headH = await body.getByTestId('mx-band').first().evaluate((e) => Math.round(e.getBoundingClientRect().height)); // (review S5-7 ①: a folded band one line)
     await p.screenshot({ path: `${OUT}/S5_3나_띠_많음.png` });
     // a band opened → drawn
     const band = body.getByTestId('mx-band').nth(1);
@@ -67,7 +68,7 @@ const p95 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min
       await p.waitForFunction((bf) => { const e = document.querySelectorAll('[data-testid=mx-band]')[1]?.querySelector('[data-testid=matrix-band]'); return e && e.getAttribute('data-sel') && e.getAttribute('data-sel') !== bf; }, before, { timeout: 5000 }).catch(() => {});
       ms2.push(Math.round((await p.evaluate(() => performance.now())) - t));
     }
-    out.push({ pick: `range of models (${bands} bands)`, firstBandMs: first, heapMB: heap, openDrawnMs: drawn, pressMarkP95: p95(ms2), pressMarkMax: Math.max(...ms2) });
+    out.push({ pick: `range of models (${bands} bands)`, foldedBandPx: headH, allBandsPx: allH, firstBandMs: first, heapMB: heap, openDrawnMs: drawn, pressMarkP95: p95(ms2), pressMarkMax: Math.max(...ms2) });
     await p.context().close();
   }
   { // the same press → mark on one model (3-가's body — the baseline by this method)
