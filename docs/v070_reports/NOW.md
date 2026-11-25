@@ -14,7 +14,7 @@
   - core: +1 −1(58223d6) · +5 −1(9c1b533). 옛 틀 파일: `MatrixPanel`(받침 — axisMax · compact · onEdge · keysActive · narrow · rowPx · uid 표 · 오른쪽 글의 문턱; 주지 않는 옛 틀은 그대로) · `OldFrameDoor`(용어).
   - **U-번호와 부딪치는 줄**: 없음(U-43 · U-128 ④ · U-129 · U-133 따름).
 
-점검 요청: 있음 — **U-133 ADDITIONAL_DATUM 의 "지금 시작해도 되는 둘"(검토 S5-5 §3 ① ②)** · 코드 `fcf6371`(① 서버) · `d9c0db0`(① 화면) · B1 `c84bcf2`
+점검 요청: 받음(REVIEW_S5_6) — **U-133 ADDITIONAL_DATUM 의 "지금 시작해도 되는 둘"(검토 S5-5 §3 ① ②)** · 코드 `fcf6371`(① 서버) · `d9c0db0`(① 화면) · B1 `c84bcf2`
   **먼저 볼 파일 셋**: `backend/app/layer_name.py` · `frontend/src/lib/layerName.ts` · `backend/barshape/dbsource/columns.py`
   ① **층의 이름 함수 하나씩**: 사람이 읽는 번호 = 안의 번호 + bar 의 더미 층 수(`src.dummy.n` — 아직 없음: 늘 0). 서버 — bar 의 이야기 · 설명의 결론 · "기준 불확실"의 사건 · 결론 조각 R1 · R3 · R5 · **원인의 결론은 엔진이 쓴 "{k}층"을 서버가 내줄 때 고쳐 씀(B5 — `cause.py` 0 줄 · "µm/100층" 같은 율은 건드리지 않음)** · 내보내기의 "층" 열 둘 · 답에 bar 의 n(`BarDetail.dummy` · FP 연속 차트의 bar 목록). 화면 — 2판 창만 기계의 번호(창의 문맥 `WinHost.layers` · FP 연속 차트는 `WinLink.hosted`) · **옛 틀은 안의 번호 그대로(S5-5 Q7)**. 옮긴 창: FP 차트(층 축의 숫자 · 맨 위 층 · 툴팁 · 선택 · 보정 표식) · FP 연속 차트(툴팁 · 점 · 선택의 글 · 퀵 메뉴의 머리 · 사건 · 추세 구간의 글) · 카드 · 매트릭스는 지금 층의 **위치**를 보이는 곳이 없음(층 **수**는 답 뒤 — 매트릭스의 누적 층과 함께).
   ② **n ≥ 1 의 시험**(더미가 든 자료가 아직 없어): `scripts/layer_name_check` — bar 의 답에 `dummy: 2` 를 얹어 받게 하고 FP 차트의 층 축을 읽음: **2판 100 … 600 → 102 … 602 · 옛 틀 그대로**(2판 창의 `layers` 를 빼면 짐) · 서버 `test_layer_name`(n 2 = 위치만 옮김 · 율은 그대로 · src 없음 · 깨짐 = 0).
