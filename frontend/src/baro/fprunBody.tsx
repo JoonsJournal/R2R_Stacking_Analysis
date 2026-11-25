@@ -9,16 +9,13 @@ import './fprun.css';
 import { useWindowHandlers } from '../core/app/handlers';
 import { color, theme } from '../core/style/theme';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
-import { CellLine, CellSay } from '../core/frame';
-import type { Diagnosis, RollTrend } from '../api';
-import { excludeOf } from '../lib/rollTrend';
-import { WinRtContext, type WinRt } from '../lib/winRt';
-import type { RtCond } from '../store';
+import { CellSay } from '../core/frame';
+import { WinRtContext } from '../lib/winRt';
+import { useRtHost } from './rtHost';
 import { useResult, type Question } from '../core/results';
 import { keyOf } from '../core/targets/types';
 import { AXIS_L, AXIS_R } from '../lib/barAxis';
 import { WinDataContext, type WinData } from '../lib/winData';
-import { t } from '../core/terms';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { MemoryRouter } from 'react-router-dom';
@@ -35,8 +32,6 @@ import { FPRUN_KEYS as KEYS, FPRUN_RT as RT, rollsOf } from './fprunRolls';
 
 
 /** The analysis condition's outlier choice: the option's values ↔ the old condition's (UI_05 1.3 #22). */
-const OUT_OF: Record<string, RtCond['out']> = { incl: 'in', excl: 'out', only: 'only' };
-const OUT_TO: Record<RtCond['out'], string> = { in: 'incl', out: 'excl', only: 'only' };
 
 /** A wheel or a drag rests this long → its last zoom is kept (S4-36). */
 const ZOOM_REST = 250;
@@ -123,37 +118,8 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   }, [r.dataset, rollRefs, o]);
   const res = useResult(win, q, `pts:${pts}`);
   // step 7 (UI_05 1.3 #22 · 23): the analysis condition is the group's (rtOut · rtPick); the roll trend under it and the
-  // diagnosis are questions of the store too (the trend first — the bars it calls outliers decide what is left out)
-  const cond = useMemo<RtCond>(() => {
-    const pick = o.rtPick as { only?: string[] | null; drop?: string[] } | null;
-    return { out: OUT_OF[o.rtOut as string] ?? 'in', only: pick?.only ?? null, drop: pick?.drop ?? [] };
-  }, [o]);
-  const target = q?.target ?? '';
-  const qRt = useMemo<Question | null>(() => (q ? { what: 'rolltrend', root: q.root, target } : null), [q?.root, target]); // eslint-disable-line react-hooks/exhaustive-deps
-  const base = useResult(`${win}:rt`, qRt, 'sum');
-  const baseData = (base.cell?.state === 'ready' || base.cell?.state === 'stale') ? (base.cell.data as RollTrend) : null;
-  const exclude = useMemo(() => excludeOf(baseData, cond), [baseData, cond]);
-  const exKey = exclude.join(',');
-  const qCut = useMemo<Question | null>(() => (q && exclude.length ? { what: 'rolltrend', root: q.root, target, opt: { exclude } } : null), [q?.root, target, exKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cut = useResult(`${win}:rtc`, qCut, 'sum');
-  const qDiag = useMemo<Question | null>(() => (q && baseData ? { what: 'diagnosis', root: q.root, target, opt: exclude.length ? { exclude } : {} } : null), [q?.root, target, exKey, !!baseData]); // eslint-disable-line react-hooks/exhaustive-deps
-  const dg = useResult(`${win}:dg`, qDiag, 'sum');
-  const ready = (c: typeof dg.cell) => (c && (c.state === 'ready' || c.state === 'stale') ? c.data : null);
-  const rt = useMemo<WinRt>(() => ({
-    d: (exclude.length ? ready(cut.cell) : baseData) as RollTrend | null,
-    cond,
-    outliers: new Set((baseData?.rolls ?? []).flatMap((x) => (x.outlier_bars ?? []).map((b) => b.uid))),
-    diag: ready(dg.cell) as Diagnosis | null,
-    diagErr: dg.cell?.state === 'failed' ? dg.cell.why ?? '' : null,
-    diagRetry: dg.start,
-    set: (c) => {
-      const next = { ...cond, ...c };
-      if (next.out !== cond.out) setO.current('rtOut', OUT_TO[next.out]);
-      if (next.only !== cond.only || next.drop !== cond.drop) setO.current('rtPick', next.only || next.drop.length ? { only: next.only, drop: next.drop } : null);
-    },
-    drop: (uids) => { const d = [...new Set([...cond.drop, ...uids])]; setO.current('rtPick', { only: cond.only, drop: d }); },
-    diagSay: dg.cell && dg.cell.state !== 'ready' ? <CellLine cell={dg.cell} label={t('baro.fprun.diag')} start={dg.start} leave={dg.leave} /> : null,
-  }), [cond, baseData, exKey, cut.cell, dg.cell]); // eslint-disable-line react-hooks/exhaustive-deps
+  // diagnosis are questions of the store too (5단계 차례 5: one hook — 롤 경향 · 진단 ask the same, so the store asks once)
+  const rt = useRtHost({ win, q, o, setOpt: (k, v) => setO.current(k, v) });
   const cell = res.cell;
   const answer = cell && (cell.state === 'ready' || cell.state === 'stale' || (cell.state === 'changing' && cell.data != null)) ? cell.data : null;
   const data = useMemo<WinData>(() => ({ full: { data: answer, err: cell?.state === 'failed' ? cell.why ?? '' : null, retry: res.start } }), [answer, cell?.state, cell?.why]); // eslint-disable-line react-hooks/exhaustive-deps

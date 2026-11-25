@@ -10,6 +10,8 @@ import { dropBars, setRtCond, useDiagnosis } from './rollTrend';
 export type WinRt = {
   d: RollTrend | null; cond: RtCond; outliers: Set<string>; diag: Diagnosis | null; diagErr: string | null; diagRetry: () => void;
   set: (c: Partial<RtCond>) => void; drop: (uids: string[]) => void;
+  /** 5단계 차례 5: the trend's own failure · its retry (롤 경향's waiting line — the old frame: useDiagnosis's). */
+  err?: string | null; retry?: () => void;
   /** The frame's words while the diagnosis is not there (a 2판 window — null: none, or the old frame's own line). */
   diagSay: ReactNode;
 };
@@ -19,5 +21,5 @@ export function useWinRt(eq: string, product: string | null, rolls: string[]): W
   const host = useContext(WinRtContext);
   const own = useDiagnosis(eq, product, rolls, !host);
   if (host) return host;
-  return { d: own.d, cond: own.cond, outliers: own.outliers, diag: own.diag, diagErr: own.diagErr, diagRetry: own.diagRetry, set: setRtCond, drop: dropBars, diagSay: null };
+  return { d: own.d, cond: own.cond, outliers: own.outliers, diag: own.diag, diagErr: own.diagErr, diagRetry: own.diagRetry, set: setRtCond, drop: dropBars, diagSay: null, err: own.err, retry: own.retry };
 }
