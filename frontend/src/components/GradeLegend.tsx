@@ -4,6 +4,7 @@ import { E_LEGEND, type Grade, GRADE_COLORS, GRADES } from '../lib/grade';
 import { fmt } from '../lib/format';
 import type { GradeDist } from '../api';
 import { type Cut, pLe } from '../lib/qualityCut';
+import { useWinWords } from '../lib/winStore';
 
 export function GradeLegend({ compact = false }: { compact?: boolean }) {
   return (
@@ -20,11 +21,12 @@ export function GradeLegend({ compact = false }: { compact?: boolean }) {
 
 /** Stacked A…E shares of the bars' final grades (or of a bar's layers), with "C≤ n %" (or "B≤", H14). */
 export function GradeDistBar({ dist, width = 60, height = 8, label = true, cut = 'C' }: { dist: GradeDist | null | undefined; width?: number; height?: number; label?: boolean; cut?: Cut }) {
-  if (!dist || !dist.n) return <span className="small muted" data-testid="grade-dist-none">등급 없음</span>;
+  const w = useWinWords(); // (5단계 차례 2 걸음 13 — rc8's words in the old frame)
+  if (!dist || !dist.n) return <span className="small muted" data-testid="grade-dist-none">{w('baro.cards.noGrade', {}, '등급 없음')}</span>;
   let x = 0;
   return (
     <span className="row grade-dist" style={{ gap: 4 }} data-testid="grade-dist" data-le-c={dist.p_le_c ?? ''}
-      title={`bar ${dist.n}개 · ${GRADES.map((g) => `${g} ${dist.counts[g]}`).join(' · ')}${dist.n_ng ? ` · 미완 ${dist.n_ng} 제외` : ''}${dist.n_none ? ` · 등급 없음 ${dist.n_none}` : ''}${dist.score != null ? ` · 평균 점수 ${fmt(dist.score, 0)}` : ''}`}>
+      title={`${w('baro.cards.bars', { n: dist.n }, `bar ${dist.n}개`)} · ${GRADES.map((g) => `${g} ${dist.counts[g]}`).join(' · ')}${dist.n_ng ? ` · ${w('baro.cards.ngOff', { n: dist.n_ng }, `미완 ${dist.n_ng} 제외`)}` : ''}${dist.n_none ? ` · ${w('baro.cards.noneN', { n: dist.n_none }, `등급 없음 ${dist.n_none}`)}` : ''}${dist.score != null ? ` · ${w('baro.cards.meanScore', { v: fmt(dist.score, 0) }, `평균 점수 ${fmt(dist.score, 0)}`)}` : ''}`}>
       <svg width={width} height={height} aria-hidden>
         {GRADES.map((g: Grade) => {
           const w = (dist.counts[g] / dist.n) * width;

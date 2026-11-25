@@ -6,7 +6,7 @@ import { api, type BarSummary, type ConclusionFragment, type RollMatrix } from '
 import { useEffect, useRef, useState } from 'react';
 import { useAsync } from '../../hooks';
 import { useWinData } from '../../lib/winData';
-import { useWinHost } from '../../lib/winStore';
+import { useWinHost, useWinWords, useWinWordsNode } from '../../lib/winStore';
 import { usePaint } from '../../lib/chartPaint';
 import { FragmentLine } from '../../components/FragmentLine';
 import { sumDist } from '../../lib/qualityMetrics';
@@ -103,12 +103,13 @@ export function CellLegend({ m }: { m: RollMatrix }) {
 }
 
 export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
+  const w = useWinWords(); // (5단계 차례 2 걸음 13: the terms' words in a 2판 window — rc8's in the old frame, its JSX as it was)
   const { pc } = usePaint(); // (5단계 차례 2 걸음 12: colours by name in a 2판 window — the old frame: rc8's)
   const col = (i: number) => pc(`baro-compare-${i % 5}`, COMPARE_COLORS[i % 5]);
   // (차례 2 걸음 8: a 2판 window — the pointed values in the frame's tooltip at the pointer; the old frame: Recharts' own box)
   const host = useWinHost();
   const at = useRef({ x: 0, y: 0 });
-  const pos = (x: unknown) => `위치 ${axisLabel(m, m.col_mode === 'bar' ? Math.floor(Number(x)) : Number(x))}`;
+  const pos = (x: unknown) => w('baro.cards.pos', { x: axisLabel(m, m.col_mode === 'bar' ? Math.floor(Number(x)) : Number(x)) }, `위치 ${axisLabel(m, m.col_mode === 'bar' ? Math.floor(Number(x)) : Number(x))}`);
   const c = m.cells;
   const series = rolls.map((rid) => {
     const r = m.rows.findIndex((x) => x.roll_id === rid);
@@ -122,8 +123,8 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
   }).filter((s) => s.pts.length);
   return (
     <div className="panel">
-      <span className="panel-title">선택 롤 프로파일 비교</span>
-      {m.kind === 'categorical' ? <div className="small muted mx-cardempty">형상 유형은 선 비교 없음 — 연속 지수를 고르세요</div> : series.length ? (
+      <span className="panel-title">{w('baro.cards.cmpTitle', {}, '선택 롤 프로파일 비교')}</span>
+      {m.kind === 'categorical' ? <div className="small muted mx-cardempty">{w('baro.cards.cmpCategorical', {}, '형상 유형은 선 비교 없음 — 연속 지수를 고르세요')}</div> : series.length ? (
         <div style={{ height: 140 }} onPointerMove={(e) => { at.current = { x: e.clientX, y: e.clientY }; }} onPointerLeave={() => host?.tip?.(null, 0, 0)}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart margin={{ top: 6, right: 8, bottom: 0, left: -12 }}>
@@ -139,10 +140,10 @@ export function RollCompare({ m, rolls }: { m: RollMatrix; rolls: string[] }) {
             </LineChart>
           </ResponsiveContainer>
         </div>
-      ) : <div className="small muted mx-cardempty">행 머리글을 클릭해 롤을 선택하세요 (최대 5개)</div>}
+      ) : <div className="small muted mx-cardempty">{w('baro.cards.cmpEmpty', {}, '행 머리글을 클릭해 롤을 선택하세요 (최대 5개)')}</div>}
       <div className="row small" style={{ gap: 8 }}>
         {series.map((s) => <span key={s.rid} style={{ color: col(rolls.indexOf(s.rid)), fontWeight: 700 }}>{rollLabel(s.rid, m.rows.map((x) => x.roll_id))}</span>)}
-        <span className="muted">행 머리글 클릭으로 선택(최대 5개) · 셀 클릭 → ④ Bar 뷰 · 왼쪽 = bar 1 (먼저 쌓음)</span>
+        <span className="muted">{w('baro.cards.cmpHelp', {}, '행 머리글 클릭으로 선택(최대 5개) · 셀 클릭 → ④ Bar 뷰 · 왼쪽 = bar 1 (먼저 쌓음)')}</span>
       </div>
     </div>
   );
@@ -164,8 +165,10 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry, onL
   m: RollMatrix; rolls: string[]; bars: BarSummary[] | null; from: string | null; to: string | null;
   err?: string | null; onRetry?: () => void; onLink?: (l: NonNullable<ConclusionFragment['link']>) => void;
 }) {
+  const w = useWinWords(), wn = useWinWordsNode(); // (5단계 차례 2 걸음 13: the terms' words in a 2판 window — rc8's in the old frame, its JSX as it was)
   const target = rolls.length ? rolls.filter((r) => m.rows.some((x) => x.roll_id === r)) : m.rows.map((r) => r.roll_id);
-  const title = rolls.length ? `선택 롤 ${target.map((r) => rollLabel(r, m.rows.map((x) => x.roll_id))).join('·') || '(기간 밖)'}` : `표시 중 롤 ${target.length}개`;
+  const names = target.map((r) => rollLabel(r, m.rows.map((x) => x.roll_id))).join('·') || w('baro.cards.outPeriod', {}, '(기간 밖)');
+  const title = rolls.length ? w('baro.cards.sumPicked', { names }, `선택 롤 ${names}`) : w('baro.cards.sumShown', { n: target.length }, `표시 중 롤 ${target.length}개`);
   const rowIdx = new Set(target.map((r) => m.rows.findIndex((x) => x.roll_id === r)));
   const c = m.cells;
   const cells = c.uid.map((_, i) => i).filter((i) => rowIdx.has(c.row[i]));
@@ -209,32 +212,32 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry, onL
   const order = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   return (
     <div className="panel" data-testid="roll-summary">
-      <span className="panel-title" data-testid="roll-summary-title">{title} 요약</span>
+      <span className="panel-title" data-testid="roll-summary-title">{wn('baro.cards.sumTitle', { what: title }, <>{title} 요약</>)}</span>
       <RollConclusion m={m} rolls={target} onLink={onLink} />
       {!bars ? <LoadState err={err} onRetry={onRetry} compact /> : (
         <>
           <div className="cards">
-            <div className="card" data-testid="sum-status"><div className="k">정상 / 주의 / 경고 ({m.label})</div><div className="v">{isGrade || (lim && m.kind !== 'categorical') ? `${st.ok} / ${st.caution} / ${st.warning}` : '–'}</div><div className="s">{isGrade ? `A / B / C 이하 · bar ${st.ok + st.caution + st.warning}` : <>확정(t 값 &gt; {appSettings().t_min})만 색 반영 · bar {valid.length}</>}</div></div>
-            <div className="card" data-testid="sum-ng"><div className="k">NG 세그먼트 · 재시작 bar</div><div className="v" style={{ color: ng.length ? 'var(--ng)' : undefined }}>{ng.length} · {restartBars}</div><div className="s">통계·추세 제외</div></div>
-            <div className="card"><div className="k">층수 불일치</div><div className="v" style={{ color: mismatch.length ? 'var(--st-caution)' : undefined }}>{mismatch.length}</div><div className="s">정상 층수 {refs.join('/') || '–'}층 · 풀링 제외</div></div>
-            <div className="card" data-testid="sum-grade"><div className="k">최종 등급 분포 · 품질 점수</div>
+            <div className="card" data-testid="sum-status"><div className="k">{wn('baro.cards.status', { label: m.label }, <>정상 / 주의 / 경고 ({m.label})</>)}</div><div className="v">{isGrade || (lim && m.kind !== 'categorical') ? `${st.ok} / ${st.caution} / ${st.warning}` : '–'}</div><div className="s">{isGrade ? w('baro.cards.statusGrade', { n: st.ok + st.caution + st.warning }, `A / B / C 이하 · bar ${st.ok + st.caution + st.warning}`) : <>확정(t 값 &gt; {appSettings().t_min})만 색 반영 · bar {valid.length}</>}</div></div>
+            <div className="card" data-testid="sum-ng"><div className="k">{w('baro.cards.ng', {}, 'NG 세그먼트 · 재시작 bar')}</div><div className="v" style={{ color: ng.length ? 'var(--ng)' : undefined }}>{ng.length} · {restartBars}</div><div className="s">{w('baro.cards.ngOut', {}, '통계·추세 제외')}</div></div>
+            <div className="card"><div className="k">{w('baro.cards.mismatch', {}, '층수 불일치')}</div><div className="v" style={{ color: mismatch.length ? 'var(--st-caution)' : undefined }}>{mismatch.length}</div><div className="s">{wn('baro.cards.mismatchRef', { n: refs.join('/') || '–' }, <>정상 층수 {refs.join('/') || '–'}층 · 풀링 제외</>)}</div></div>
+            <div className="card" data-testid="sum-grade"><div className="k">{w('baro.cards.grades', {}, '최종 등급 분포 · 품질 점수')}</div>
               <div className="v"><GradeDistBar dist={gradeDist} width={90} height={10} cut={currentCut()} /></div>
-              <div className="s">{gradeDist?.n ? `bar ${gradeDist.n} · A ${gradeDist.counts.A} · B ${gradeDist.counts.B} · C ${gradeDist.counts.C} · D ${gradeDist.counts.D}${gradeDist.counts.E ? ` · E ${gradeDist.counts.E}` : ''} · 점수 ${fmt(gradeDist.score, 0)}` : '등급 없음'}</div></div>
-            <div className="card"><div className="k">겹침 손실 최대</div><div className="v">{overlap.length ? fmt(Math.max(...overlap), 1) : '–'}<span className="u">µm</span></div></div>
+              <div className="s">{gradeDist?.n ? `bar ${gradeDist.n} · A ${gradeDist.counts.A} · B ${gradeDist.counts.B} · C ${gradeDist.counts.C} · D ${gradeDist.counts.D}${gradeDist.counts.E ? ` · E ${gradeDist.counts.E}` : ''} · ${w('baro.cards.score', { v: fmt(gradeDist.score, 0) }, `점수 ${fmt(gradeDist.score, 0)}`)}` : w('baro.cards.noGrade', {}, '등급 없음')}</div></div>
+            <div className="card"><div className="k">{w('baro.cards.overlap', {}, '겹침 손실 최대')}</div><div className="v">{overlap.length ? fmt(Math.max(...overlap), 1) : '–'}<span className="u">µm</span></div></div>
             {trends.map((t) => (
               <div className="card" key={t.rid} data-testid="sum-trend">
-                <div className="k">{rollLabel(t.rid, m.rows.map((x) => x.roll_id))} 시작↔끝 추세 차 · {m.label}</div>
-                <div className="v">{t.diff == null ? (m.kind === 'categorical' ? '–' : `bar 부족(n<3)`) : `${t.diff >= 0 ? '+' : ''}${fmt(t.diff, 2)}`}{t.diff != null && <span className="u">{m.unit}</span>}</div>
+                <div className="k">{wn('baro.cards.trend', { roll: rollLabel(t.rid, m.rows.map((x) => x.roll_id)), label: m.label }, <>{rollLabel(t.rid, m.rows.map((x) => x.roll_id))} 시작↔끝 추세 차 · {m.label}</>)}</div>
+                <div className="v">{t.diff == null ? (m.kind === 'categorical' ? '–' : w('baro.cards.fewBars', {}, 'bar 부족(n<3)')) : `${t.diff >= 0 ? '+' : ''}${fmt(t.diff, 2)}`}{t.diff != null && <span className="u">{m.unit}</span>}</div>
                 <div className="s">{t.p90 != null ? `p90 ${fmt(t.p90, 2)} · n=${t.n}` : `n=${t.n}`}</div>
               </div>
             ))}
           </div>
-          <span className="panel-title" style={{ marginTop: 6 }}>형상 유형 분포 (bar 수, 복합은 중복 집계)</span>
+          <span className="panel-title" style={{ marginTop: 6 }}>{w('baro.cards.shapes', {}, '형상 유형 분포 (bar 수, 복합은 중복 집계)')}</span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>
             {order.map(([k, n]) => (
               <div key={k} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
                 <ShapeIcon kind={k} size={18} />
-                <span style={{ minWidth: 84, whiteSpace: 'nowrap' }} className="muted">{SHAPE_KO[k] ?? catName(k)}</span>
+                <span style={{ minWidth: 84, whiteSpace: 'nowrap' }} className="muted">{w(`baro.shape.${k}`, {}, SHAPE_KO[k] ?? catName(k))}</span>
                 <div className="bar-h"><div style={{ width: `${(100 * n) / Math.max(1, valid.length)}%`, background: SHAPE_COLOR[k] }} /></div>
                 <span style={{ width: 20, textAlign: 'right' }}>{n}</span>
               </div>
@@ -249,11 +252,12 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry, onL
 /** G9: the rolls' one-line conclusion (L rules; up to CONCL_MAX rolls — each reads its bars' events). */
 const CONCL_MAX = 5;
 function RollConclusion({ m, rolls, onLink }: { m: RollMatrix; rolls: string[]; onLink?: (l: NonNullable<ConclusionFragment['link']>) => void }) {
+  const wn = useWinWordsNode(); // (5단계 차례 2 걸음 13: the terms' words in a 2판 window — rc8's in the old frame, its JSX as it was)
   const on = rolls.length > 0 && rolls.length <= CONCL_MAX && !!m.equip_id;
   const host = useWinData(); // (5단계 차례 2: a 2판 window gives the answer — the frame's store asked it; the old frame asks as before)
   const [own] = useAsync(() => (on && !host ? api.rollConclusion(m.equip_id, { product: m.product, rolls }) : Promise.resolve(null)), [m.equip_id, m.product, rolls.join(','), on, !!host]);
   const r = host ? ((host.concl?.data ?? null) as typeof own) : own;
-  if (!on) return rolls.length > CONCL_MAX ? <div className="small muted" data-testid="roll-conclusion-many">롤을 {CONCL_MAX}개까지 고르면 한 줄 결론</div> : null;
+  if (!on) return rolls.length > CONCL_MAX ? <div className="small muted" data-testid="roll-conclusion-many">{wn('baro.cards.conclMany', { n: CONCL_MAX }, <>롤을 {CONCL_MAX}개까지 고르면 한 줄 결론</>)}</div> : null;
   return r ? <FragmentLine frags={r.fragments} onLink={onLink} testid="roll-conclusion" /> : null;
 }
 
@@ -261,6 +265,7 @@ function RollConclusion({ m, rolls, onLink }: { m: RollMatrix; rolls: string[]; 
  *  the bar-to-bar variance splits into 롤 (between the roll means) and bar (within the rolls). One model on ③ —
  *  the 설비 · 제품 모델 shares are in ② 설비 비교. */
 export function RollStats({ m, fill = false }: { m: RollMatrix; fill?: boolean }) {
+  const w = useWinWords(), wn = useWinWordsNode(); // (5단계 차례 2 걸음 13: the terms' words in a 2판 window — rc8's in the old frame, its JSX as it was)
   const { pc } = usePaint(); // (차례 2 걸음 12 — the old frame: rc8's colours)
   // (차례 2 걸음 12 · `fill` — a 2판 window: drawn at the box's own size, not rc8's 360 × 120 picture scaled — its words stay 12 px)
   const box = useRef<HTMLDivElement | null>(null);
@@ -290,7 +295,7 @@ export function RollStats({ m, fill = false }: { m: RollMatrix; fill?: boolean }
   const Y = (v: number) => H - 18 - ((v - lo) / (hi - lo || 1)) * (H - 30);
   const ids = m.rows.map((x) => x.roll_id);
   const pic = (
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={fill ? { display: 'block' } : { maxWidth: '100%', height: 'auto' }} role="img" aria-label="롤 평균과 신뢰구간"> {/* (narrows with its card at 1366) */}
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={fill ? { display: 'block' } : { maxWidth: '100%', height: 'auto' }} role="img" aria-label={w('baro.cards.statsAria', {}, '롤 평균과 신뢰구간')}> {/* (narrows with its card at 1366) */}
       <text x={2} y={Y(hi) + 3} fontSize={8} fill={pc('chart-note', '#8A93A0')}>{fmt(hi, 2)}</text><text x={2} y={Y(lo) + 3} fontSize={8} fill={pc('chart-note', '#8A93A0')}>{fmt(lo, 2)}</text>
       <line x1={P} x2={W - P} y1={Y(g)} y2={Y(g)} stroke="var(--border)" strokeDasharray="3 2" />
       {per.map((x, i) => (
@@ -303,8 +308,8 @@ export function RollStats({ m, fill = false }: { m: RollMatrix; fill?: boolean }
   );
   return (
     <div className="panel" data-testid="roll-stats" data-share-roll={shareR.toFixed(3)}>
-      <span className="panel-title">롤 비교 — {m.label} 롤 평균 ± 95 % CI</span>
-      <div className="small muted">변동 몫: 롤 {Math.round(shareR * 100)} % · bar {Math.round((1 - shareR) * 100)} % (bar {all.length}개, 롤 {per.length}개 · 설비·제품 모델 몫은 ② 설비 비교)</div>
+      <span className="panel-title">{wn('baro.cards.statsTitle', { label: m.label }, <>롤 비교 — {m.label} 롤 평균 ± 95 % CI</>)}</span>
+      <div className="small muted">{wn('baro.cards.statsShare', { r: Math.round(shareR * 100), b: Math.round((1 - shareR) * 100), nb: all.length, nr: per.length }, <>변동 몫: 롤 {Math.round(shareR * 100)} % · bar {Math.round((1 - shareR) * 100)} % (bar {all.length}개, 롤 {per.length}개 · 설비·제품 모델 몫은 ② 설비 비교)</>)}</div>
       {fill ? <div ref={box} style={{ flex: '1 1 auto', minHeight: 120, overflow: 'hidden' }}>{sz && pic}</div> : pic}
     </div>
   );

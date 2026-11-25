@@ -45,7 +45,7 @@ const IDS = ['rollsum', 'rollcmp', 'rollstats'];
     await sum.getByTestId('roll-summary').waitFor({ timeout: 30000 }); await st.getByTestId('roll-stats').waitFor({ timeout: 30000 }); await p.waitForTimeout(1000);
     const t0 = (await sum.getByTestId('roll-summary-title').textContent())?.trim();
     const share0 = await st.getByTestId('roll-stats').getAttribute('data-share-roll');
-    check(`step 4: the model picked — 롤 요약 "${t0}" · 롤 비교 drawn (roll share ${share0}) · 프로파일 비교 asks to choose rolls`, /^표시 중 롤 \d+개 요약$/.test(t0 ?? '') && share0 != null && (await cmp.textContent()).includes('롤을 선택'), { t0, share0 });
+    check(`step 4: the model picked — 롤 요약 "${t0}" · 롤 비교 drawn (roll share ${share0}) · 프로파일 비교 asks to choose rolls`, /^표시 중 롤 \d+개 요약$/.test(t0 ?? '') && share0 != null && (await cmp.textContent()).includes('롤을 고르세요'), { t0, share0 });
     const stLine = ((await p.locator('.core-win', { has: st }).locator('.core-win-line').textContent().catch(() => '')) ?? '').trim();
     check(`step 12 · S5-2 §6: 롤 비교's head says its rolls are not the rolls chosen ("${stLine}")`, /^롤 \d+개 — 고른 롤과 무관$/.test(stLine), stLine);
     { // step 12 (S4-24 §2): dark — the cards' panels are the theme's paper (not rc8's white) and no word under 12 px

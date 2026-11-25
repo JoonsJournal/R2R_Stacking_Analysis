@@ -1,6 +1,7 @@
 // The process side's words (docs/v070/arch/ARCH_08 6.5 — keys under the app id `baro`). Korean UI text.
 import { registerTerms } from '../core/terms';
 import { MX_GROUPS } from '../lib/qualityMetrics';
+import { SHAPE_KO } from '../lib/format';
 
 registerTerms({
   'baro.app': 'Sherlock BARo ANDA',
@@ -387,6 +388,38 @@ registerTerms({
   'baro.kind.rollstats.one': '그 모델의 롤 모두 — 롤 평균 ± 95 % CI · 분산의 롤 · bar 몫(고른 롤과 무관)',
   'baro.opt.cards.metric': '지수',
   'baro.rollstats.line': '롤 {n}개 — 고른 롤과 무관',
+  // ③ cards' words (5단계 차례 2 걸음 13 — rc8's, except 프로파일 비교's help: the 2판 has no matrix row headers or ④ cells)
+  'baro.cards.outPeriod': '(기간 밖)',
+  'baro.cards.sumPicked': '선택 롤 {names}',
+  'baro.cards.sumShown': '표시 중 롤 {n}개',
+  'baro.cards.sumTitle': '{what} 요약',
+  'baro.cards.status': '정상 / 주의 / 경고 ({label})',
+  'baro.cards.statusGrade': 'A / B / C 이하 · bar {n}',
+  'baro.cards.ng': 'NG 세그먼트 · 재시작 bar',
+  'baro.cards.ngOut': '통계·추세 제외',
+  'baro.cards.mismatch': '층수 불일치',
+  'baro.cards.mismatchRef': '정상 층수 {n}층 · 풀링 제외',
+  'baro.cards.grades': '최종 등급 분포 · 품질 점수',
+  'baro.cards.score': '점수 {v}',
+  'baro.cards.noGrade': '등급 없음',
+  'baro.cards.overlap': '겹침 손실 최대',
+  'baro.cards.trend': '{roll} 시작↔끝 추세 차 · {label}',
+  'baro.cards.fewBars': 'bar 부족(n<3)',
+  'baro.cards.shapes': '형상 유형 분포 (bar 수, 복합은 중복 집계)',
+  'baro.cards.cmpTitle': '선택 롤 프로파일 비교',
+  'baro.cards.cmpCategorical': '형상 유형은 선 비교 없음 — 연속 지수를 고르세요',
+  'baro.cards.cmpEmpty': '탐색기에서 롤을 고르세요 (다섯까지)',
+  'baro.cards.cmpHelp': '탐색기에서 고른 롤(다섯까지) · 왼쪽 = bar 1 (먼저 쌓음)',
+  'baro.cards.pos': '위치 {x}',
+  'baro.cards.statsTitle': '롤 비교 — {label} 롤 평균 ± 95 % CI',
+  'baro.cards.statsShare': '변동 몫: 롤 {r} % · bar {b} % (bar {nb}개, 롤 {nr}개 · 설비·제품 모델 몫은 설비 비교)',
+  'baro.cards.statsAria': '롤 평균과 신뢰구간',
+  'baro.cards.conclMany': '롤을 {n}개까지 고르면 한 줄 결론',
+  'baro.cards.bars': 'bar {n}개',
+  'baro.cards.ngOff': '미완 {n} 제외',
+  'baro.cards.noneN': '등급 없음 {n}',
+  'baro.cards.meanScore': '평균 점수 {v}',
+  ...Object.fromEntries(Object.entries(SHAPE_KO).map(([k, label]) => [`baro.shape.${k}`, label])), // (shape names — rc8's words, one list)
   ...Object.fromEntries(MX_GROUPS.flatMap((g) => g.items).map(([k, label]) => [`baro.metric.${k}`, label])), // (the matrix's index names — rc8's words, one list)
   'baro.kind.fpchart': 'FP 차트',
   'baro.kind.fpchart.one': 'bar 하나 · 카메라 하나의 층별 X · Y',

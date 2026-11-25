@@ -35,7 +35,7 @@ export function cardsTarget(units: { ref: TargetRef; from: TargetRef[] }[]): { m
 }
 
 export function makeCardsBody(card: Card) {
-  return function CardsBody({ resolved, opt, win, report, tip }: BodyProps) {
+  return function CardsBody({ resolved, opt, win, report, tip, menu }: BodyProps) {
     // 걸음 12 (as the FP bodies — S4-24 §2): colours by name and the frame's text sizes in both themes
     const th = theme();
     const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -54,11 +54,12 @@ export function makeCardsBody(card: Card) {
     useEffect(() => { if (card === 'stats') report?.({ line: nRows != null ? t('baro.rollstats.line', { n: nRows }) : null }); }, [nRows]); // eslint-disable-line react-hooks/exhaustive-deps
     // 걸음 8: what the pointer is over — the frame's tooltip (Recharts' own box is not drawn in a 2판 window)
     const tipR = useRef(tip); tipR.current = tip;
-    const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y) }), []);
+    const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (k, sl) => t(k, sl) }), []); // (걸음 13: the words from the terms)
     const data = useMemo<WinData>(() => ({ concl: { data: rC.cell?.data ?? null, err: null, retry: rC.start } }), [rC.cell]); // eslint-disable-line react-hooks/exhaustive-deps
     if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
     return (
-      <div className={`baro-cards-body baro-old${card === 'sum' ? '' : ' baro-cards-fill'}`} data-testid={`cards-body-${card}`} data-rolls={rolls.join(',')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      <div className={`baro-cards-body baro-old${card === 'sum' ? '' : ' baro-cards-fill'}`} data-testid={`cards-body-${card}`} data-rolls={rolls.join(',')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}
+        onContextMenu={(e) => { if (!model) return; e.preventDefault(); menu(model, e.clientX, e.clientY); }}> {/* (걸음 8: the frame's quick menu for the window's model — never the browser's) */}
         {m && (
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's parts' links · LoadState — the old app's router flags) */}
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinDataContext.Provider value={data}>

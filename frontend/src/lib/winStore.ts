@@ -5,7 +5,7 @@
 // there). The old frame has no host: the app store itself — the same reads and writes as before.
 // Rule (SP-5 · review S4-31): a window's body never subscribes to the marks' values — it gives the store; the parts read
 // what they draw.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { useUI } from '../store';
 
@@ -37,6 +37,12 @@ export type WinHost = {
   w?: (key: string, slots: Record<string, string | number>) => string;
 };
 export const useWinHost = (): WinHost | null => useContext(WinHostContext);
+/** A word as a node: the term's string in a 2판 window, `old` (rc8's JSX — its text nodes as they were, so the old frame's
+ *  picture does not move a pixel) in the old frame (5단계 차례 2 걸음 13). */
+export function useWinWordsNode(): (key: string, slots: Record<string, string | number>, old: ReactNode) => ReactNode {
+  const w = useContext(WinHostContext)?.w;
+  return useCallback((key, slots, old) => (w ? w(key, slots) : old), [w]);
+}
 /** A word: the term's in a 2판 window, `old` in the old frame (its words exactly as they were). */
 export function useWinWords(): (key: string, slots: Record<string, string | number>, old: string) => string {
   const w = useContext(WinHostContext)?.w;
