@@ -1,5 +1,6 @@
 // The process side's words (docs/v070/arch/ARCH_08 6.5 — keys under the app id `baro`). Korean UI text.
 import { registerTerms } from '../core/terms';
+import { MX_GROUPS } from '../lib/qualityMetrics';
 
 registerTerms({
   'baro.app': 'Sherlock BARo ANDA',
@@ -377,6 +378,16 @@ registerTerms({
   'baro.door.name': '새 틀로',
   'baro.door.title': '새 틀로 — 이 브라우저는 다음에도 새 틀로 엶',
   'baro.door.word': '새 틀',
+  // 5단계 차례 2 — ③'s cards as windows
+  'baro.kind.rollsum': '롤 요약',
+  'baro.kind.rollsum.one': '고른 롤(없으면 그 모델의 롤 모두)의 정상 · NG · 등급 분포 · 추세 · 형상',
+  'baro.kind.rollcmp': '프로파일 비교',
+  'baro.kind.rollcmp.one': '고른 롤 다섯까지 — 지수의 bar 별 값을 한 차트에 겹쳐',
+  'baro.kind.rollstats': '롤 비교',
+  'baro.kind.rollstats.one': '그 모델의 롤 모두 — 롤 평균 ± 95 % CI · 분산의 롤 · bar 몫(고른 롤과 무관)',
+  'baro.opt.cards.metric': '지수',
+  'baro.off.cardsBody': '아직 새 틀에서 열지 못합니다 — 지금은 롤 분석의 [롤 매트릭스](옛 틀) 아래 카드로 봅니다',
+  ...Object.fromEntries(MX_GROUPS.flatMap((g) => g.items).map(([k, label]) => [`baro.metric.${k}`, label])), // (the matrix's index names — rc8's words, one list)
   'baro.kind.fpchart': 'FP 차트',
   'baro.kind.fpchart.one': 'bar 하나 · 카메라 하나의 층별 X · Y',
   'baro.kind.fpchart.later': '아직 새 틀에서 열지 못합니다 — 지금은 Bar 분석 탭의 [FP 차트](옛 틀)로 봅니다',

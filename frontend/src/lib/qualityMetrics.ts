@@ -16,6 +16,18 @@ export const MX_QUALITY: [string, string][] = [
   ['final_grade', '최종 등급'], ['quality_score', '품질 점수'], ['r_A', 'A 층 비율'], ['r_le_b', 'B 이하 층 비율'],
   ['r_le_c', 'C 이하 층 비율'], ['r_D', 'D 층 비율'], ['first_drop', '첫 등급 하락 층'], ['final_margin', '최종 MARGIN'],
 ];
+/** ③ matrix 형상 (the v0.5 list) and the matrix's three groups — the old roll screen's 지수 and the 2판 cards' option
+ *  (5단계 차례 2 — one list, moved here from views/RollView). */
+export const MX_SHAPE: [string, string][] = [
+  ['Tilt', 'Tilt 크기 |g| (µm/100층)'], ['Shape', '형상 유형 (범주)'], ['Tilt_MD', '경사 MD 성분 (Tilt MD) ±'], ['Tilt_CD', '경사 CD 성분 (Tilt CD) ±'],
+  ['Bow', 'Bow'], ['Scale', 'Scale-profile (호리병−/배럴+)'], ['Twist', 'Twist 크기'], ['Zigzag', 'Zigzag 드리프트'],
+  ['Overlap', 'Overlap'], ['BSI', 'BSI'],
+  ['Periodicity', 'Periodicity'], ['Envelope', 'Envelope'], ['Placement', '배치 B (R1 기준)'],
+];
+export const MX_GROUPS: MetricGroup[] = [
+  { label: '품질', items: MX_QUALITY }, { label: '원인', items: [['main_factor', '주 요인 (Main factor) — 갈래 범주색']] },
+  { label: '형상', items: MX_SHAPE },
+];
 /** ② quality indices where a higher value is better (colour inverted). */
 export const TL_LOWER = new Set(['a_bars', 'score', 'final_margin']);
 

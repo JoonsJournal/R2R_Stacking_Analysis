@@ -20,7 +20,7 @@ import { useUI } from '../store';
 import { CellLegend, Legend, RollCompare, RollStats, RollSummary } from './roll/Cards';
 import LayerHeatmaps from './roll/LayerHeatmaps';
 import { PooledPanel } from './roll/LayerPanels';
-import { enabledKeys, type MetricGroup, MX_QUALITY, pickMetric, QUALITY_DEFAULT } from '../lib/qualityMetrics';
+import { enabledKeys, MX_GROUPS, pickMetric, QUALITY_DEFAULT } from '../lib/qualityMetrics';
 import { store, stored } from '../lib/browserStore';
 import { QualityChainTab } from './roll/QualityChain';
 import { MarginGradeTab } from './roll/MarginGrade';
@@ -49,16 +49,6 @@ import { windowMenu } from '../shell/menus';
 import { RollFoldBar } from '../shell/RollFoldBar';
 import { openAnimation } from '../lib/animLink';
 
-const SHAPE_METRICS: [string, string][] = [
-  ['Tilt', 'Tilt 크기 |g| (µm/100층)'], ['Shape', '형상 유형 (범주)'], ['Tilt_MD', '경사 MD 성분 (Tilt MD) ±'], ['Tilt_CD', '경사 CD 성분 (Tilt CD) ±'],
-  ['Bow', 'Bow'], ['Scale', 'Scale-profile (호리병−/배럴+)'], ['Twist', 'Twist 크기'], ['Zigzag', 'Zigzag 드리프트'],
-  ['Overlap', 'Overlap'], ['BSI', 'BSI'],
-  ['Periodicity', 'Periodicity'], ['Envelope', 'Envelope'], ['Placement', '배치 B (R1 기준)'],
-];
-const MX_GROUPS: MetricGroup[] = [
-  { label: '품질', items: MX_QUALITY }, { label: '원인', items: [['main_factor', '주 요인 (Main factor) — 갈래 범주색']] },
-  { label: '형상', items: SHAPE_METRICS },
-];
 const MX_KEYS = enabledKeys(MX_GROUPS);
 // L1 analysis panel tabs in the order of the plan (the FP run chart first and the default; the Datum trend … later)
 type LowerTab = 'fprun' | 'trend' | 'datum' | 'layers' | 'chain' | 'margin' | 'pooled';

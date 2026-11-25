@@ -7,7 +7,8 @@ import { rollsOf } from './fprunRolls';
 import { FPRUN_OPTIONS } from './fprunOptions';
 import { FPCHART_OPTIONS } from './fpchartOptions';
 import { FPCHART_COMMANDS } from './fpchartCommands';
-import { defineKinds } from '../core/windows/kind';
+import { CARDS_OPTIONS } from './cardsOptions';
+import { defineKinds, type WindowKind } from '../core/windows/kind';
 import './terms';
 
 export const KINDS = defineKinds([
@@ -49,5 +50,21 @@ export const KINDS = defineKinds([
     done: true, // (5단계 차례 1 걸음 15 — 켬: the second exemplar's steps 0 ~ 15; it opens here in every build)
     Body: FpchartBody, // (step 4 — rc8's FP window, given its bar · options · the store's fields from outside)
     min: { w: 280, h: 220 }, // (rc8's floating window's smallest — ChartWindow)
+  },
+  // 5단계 차례 2 (S5_차례2_걸음0_Cards.md): ③'s cards as windows — off, their places kept and why said (U-46), until their
+  // body comes (걸음 4). The rolls: a model picked → its rolls · bars → their rolls · one model (the matrix's).
+  ...(['rollsum', 'rollcmp'] as const).map((id): WindowKind => ({
+    id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollsum' ? 'a-report' : 'a-compare',
+    ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
+    takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll', 'bar'], same: ['product'], mixed: 'refuse', order: 'tree',
+      ...(id === 'rollcmp' ? { max: 5, over: 'refuse' as const } : {}) }, // (프로파일 비교: five at most — rc8's 행 머리글 rule)
+    options: CARDS_OPTIONS, off: 'baro.off.cardsBody', Body: () => null, min: { w: 320, h: 220 },
+  })),
+  {
+    // 롤 비교: every roll of the model — not the rolls chosen (V070_13b2 O ②: rc8 drew it beside the chosen rolls' card): a
+    // roll or a bar picked goes up to its model (fit up)
+    id: 'rollstats', term: 'baro.kind.rollstats', one: 'baro.kind.rollstats.one', icon: 'a-pool', ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
+    takes: { unit: 'product', way: 'one', fit: 'up', picks: ['product', 'roll', 'bar'], max: 1, over: 'refuse', mixed: 'refuse', order: 'tree' },
+    options: CARDS_OPTIONS, off: 'baro.off.cardsBody', Body: () => null, min: { w: 320, h: 220 },
   },
 ]);
