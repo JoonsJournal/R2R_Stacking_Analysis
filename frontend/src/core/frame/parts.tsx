@@ -237,7 +237,7 @@ function ToolList({ b }: { b: Button }) {
 }
 
 export function WindowBox(p: {
-  icon: string; name: string; active: boolean; summary: string; count: number; sync?: string; line?: string;
+  icon: string; name: string; active: boolean; summary: string; count: number; sync?: string; line?: string; lineClear?: { tip: string; run: () => void };
   /** The count in words when it is not a plain n (a paged window: "i / n" — review S3-6 · 차례 5). */
   countText?: string;
   tools: Button[]; state: WinState; changing?: boolean; stale?: boolean; left?: string; notes?: Note[]; onRecalc?: () => void;
@@ -268,6 +268,7 @@ export function WindowBox(p: {
         {p.sync && <span className="t-mark core-chip" {...tip({ name: t('core.sync.group', { tag: p.sync }) })}>{p.sync}</span>}
         <span className="core-grow" />
         {p.line && <span className="t-body core-ellipsis core-win-line" {...tip({ name: p.line, onlyCut: true })}>{p.line}</span>}
+        {p.line && p.lineClear && <button type="button" className="core-tbtn" data-cmd="win.lineClear" aria-label={p.lineClear.tip} {...tip({ name: p.lineClear.tip })} onMouseDown={(e) => e.stopPropagation()} onClick={p.lineClear.run}><Icon name="x" size={16} /></button>}
         {p.onHelp && <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.help') })} aria-label={t('core.cmd.help')} onClick={p.onHelp} onMouseDown={(e) => e.stopPropagation()} data-cmd="win.help"><Icon name="help" size={16} /></button>}
         <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.more'), off: p.moreOff })} aria-label={t('core.cmd.more')} {...offProps(!!p.moreOff)} data-cmd="win.more"><Icon name="more" size={16} /></button>
         <button type="button" className="core-tbtn" {...tip({ name: t('core.cmd.close'), off: p.onClose ? undefined : t('core.off.noClose') })} aria-label={t('core.cmd.close')}

@@ -15,6 +15,7 @@ import type { Boards } from './boards';
 import type { AppDef } from './def';
 import type { Selection } from './selection';
 import type { World } from './world';
+import { runHandler } from './handlers';
 
 export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, toolsOf, onHelp, reports, setReports }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
   /** A window's tool row from the command list (step 11 — that window as the context). */ toolsOf?: (win: string) => Button[];
@@ -57,7 +58,8 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
           return (
             <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}
-              line={r && !empty ? reports[id]?.line ?? undefined : undefined} notes={r && !empty ? reports[id]?.notes : undefined} onHelp={onHelp ? () => onHelp(kind.id) : undefined} min={kind.min}
+              line={r && !empty ? reports[id]?.line ?? undefined : undefined}
+              lineClear={r && !empty && reports[id]?.lineClear ? { tip: t(reports[id]!.lineClear!.term), run: () => { runHandler(id, reports[id]!.lineClear!.cmd); } } : undefined} notes={r && !empty ? reports[id]?.notes : undefined} onHelp={onHelp ? () => onHelp(kind.id) : undefined} min={kind.min}
               onFocus={() => { if (W.focused !== id) W.sync.focus(id); }} onClose={() => W.act(closeWindow(view(W.ws.model), { host: W.host, win: id }))} moreOff={t('core.win.moreLater')}
               tools={r && !empty ? toolsOf?.(id) ?? [] : []} state={state}>
               {r && <kind.Body resolved={r} opt={optionsOf(W.w, kind, id)} setOpt={(key, v) => W.act(setOption(view(W.ws.model), kind, id, key, v))} win={id}

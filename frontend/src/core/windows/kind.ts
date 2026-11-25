@@ -33,7 +33,11 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
 /** A place's quick menu (NOTE_1125 8.5): where (`place`), the target under the pointer (`ref`), the place's targets (`refs` —
  *  a region's · a column's), its head's words (`head` — the window's). */
 export type MenuAt = { place: string; ref?: TargetRef | null; refs?: TargetRef[]; head?: string };
-export type WinReport = { line?: string | null; notes?: { id: string; text: string; short?: { name: string; one?: string; text?: string }; late?: boolean }[] };
+export type WinReport = { line?: string | null;
+  /** A × after the head's line (review S5-4 ④ — e.g. the group's period: let go from any window that asks in it): its
+   *  tooltip's term and the window's handler it runs (by id — the report is compared as text). */
+  lineClear?: { term: string; cmd: string } | null;
+  notes?: { id: string; text: string; short?: { name: string; one?: string; text?: string }; late?: boolean }[] };
 
 /** An option of a kind (ARCH_05 6.2 — the scope decides where its value lives: ARCH_01 6.1). */
 /** A window kind's option (ARCH_05 6.2 — stage 4 step 3): whose it is (`scope` — where it lives, ARCH_01 6.1), its form
