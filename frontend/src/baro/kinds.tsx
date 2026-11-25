@@ -8,6 +8,7 @@ import { FPRUN_OPTIONS } from './fprunOptions';
 import { FPCHART_OPTIONS } from './fpchartOptions';
 import { FPCHART_COMMANDS } from './fpchartCommands';
 import { CARDS_OPTIONS } from './cardsOptions';
+import { MARGIN_OPTIONS, POOLED_OPTIONS } from './order4Options';
 import { MATRIX_OPTIONS } from './matrixOptions';
 import { MatrixBody } from './matrixBody';
 import { MATRIX_COMMANDS } from './matrixCommands';
@@ -81,4 +82,13 @@ export const KINDS = defineKinds([
     options: MATRIX_OPTIONS, Body: MatrixBody, min: { w: 480, h: 280 }, done: true, // (걸음 15 켬 — opened here in a build given out)
     commands: MATRIX_COMMANDS, optionsAt: ['cell', 'empty'], map: GRID_MAP, // (걸음 10 — the grid's map: UI_02 2.2b) // (걸음 9 — its quick menu's places · its options at a cell · empty space — NOTE_1125 8.5) // (걸음 4 — rc8's MatrixPanel, given its model · marks · options)
   },
+  // 5단계 차례 4 (S5_차례4_걸음0_풀링_마진.md · review S5-8 §2): 풀링 추세 · 마진·Grade — off, their places kept and why said
+  // (U-46), until their bodies come (걸음 4). One model at a time — several: paged (Q4 — PageUp · PageDown, as the FP charts);
+  // the rolls · bar picked are marks (마진·Grade: the rolls it weighs — none: every roll of the model).
+  ...(['rollpooled', 'rollmargin'] as const).map((id): WindowKind => ({
+    id, term: `baro.kind.${id}`, one: `baro.kind.${id}.one`, icon: id === 'rollpooled' ? 'a-pool' : 'a-margin',
+    ribbon: [{ tab: 'tab.roll', group: id === 'rollpooled' ? 'baro.g.dist' : 'baro.g.quality' }], unit: 'baro-unit-roll',
+    takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    options: id === 'rollpooled' ? POOLED_OPTIONS : MARGIN_OPTIONS, off: 'baro.off.order4Body', Body: () => null, min: { w: 360, h: 240 },
+  })),
 ]);
