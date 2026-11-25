@@ -70,7 +70,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive, narrow = false }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked, paint, axisMax, compact = false, onEdge, keysActive, narrow = false, rowPx }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -103,6 +103,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   /** 3-나 걸음 5 (review S5-5 ⑦ · S5-6: a window under 720 px): no minimap · the three captions short (the long words their
    *  tooltip) · the grade bars on the right kept. The old frame: never. */
   narrow?: boolean;
+  /** 3-나 걸음 5 (note 4.2: 31 ~ 200 rolls open, the rows short): the rows' height when fitted — none: 24 px (rc8). */
+  rowPx?: number;
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
@@ -141,8 +143,10 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const labels = useMemo(() => { const ids = m.rows.map((r) => r.roll_id); return m.rows.map((r) => rollLabel(r.roll_id, ids)); }, [m.rows]);
 
   const nRows = order.length;
-  const H = Math.max(120, Math.min(maxH ?? MAX_H, nRows * ROW_PX));
-  const xMax = Math.max(1e-9, axisMax ?? (m.axis.max || 1));
+  const H = Math.max(rowPx ? 30 : 120, Math.min(maxH ?? MAX_H, nRows * (rowPx ?? ROW_PX)));
+  // (3-나 걸음 5: a band's fit — the bands' shared extent, 95 % of their rolls in bar order — and its own whole extent to scroll to)
+  const xFit = Math.max(1e-9, axisMax ?? (m.axis.max || 1));
+  const xMax = Math.max(xFit, m.axis.max || 1);
   const colors = useMemo(() => cellColors(m, scale, dim), [m, scale, dim]);
   const disp = useMemo(() => { const d = new Int32Array(m.rows.length).fill(-1); order.forEach((r, i) => { d[r] = i; }); return d; }, [order, m.rows.length]);
   // cell indices per API row, sorted by x0 (for hit tests and visible-range drawing)
@@ -153,11 +157,11 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   }, [m]);
   const selSet = useMemo(() => new Set(selectedRolls), [selectedRolls]);
   const lims = useCallback(() => {
-    const kxMin = fitKx(m.col_mode, W, xMax);
+    const kxMin = fitKx(m.col_mode, W, xFit);
     const kxMax = m.col_mode === 'bar' ? Math.max(kxMin, 120) : kxMin * 200;
     const kyMin = Math.min(ROW_PX, H / Math.max(1, nRows));
     return { kxMin, kxMax, kyMin, kyMax: 60 };
-  }, [W, H, xMax, nRows, m.col_mode]);
+  }, [W, H, xFit, nRows, m.col_mode]);
   const clamp = useCallback((v: View): View => {
     const l = lims();
     const kx = Math.min(l.kxMax, Math.max(l.kxMin, v.kx));
@@ -365,7 +369,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
           mctx.fillRect(x, y, w, bh);
           x += w;
         });
-        if (ky >= 10) {
+        if (ky >= (paintR.current ? 14 : 10)) { // (a 2판 window: its 12 px text needs 14 px rows — 3-나 의 짧은 줄)
           mctx.fillStyle = inkP('#5B6470');
           mctx.font = fontP('10px system-ui');
           mctx.textAlign = 'left';
@@ -391,7 +395,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         } else {
           mctx.fillRect(0, y, (Math.abs(row.mean) / amax) * 62, bh);
         }
-        if (ky >= 10) {
+        if (ky >= (paintR.current ? 14 : 10)) { // (a 2판 window: its 12 px text needs 14 px rows — 3-나 의 짧은 줄)
           mctx.fillStyle = inkP('#5B6470');
           mctx.font = fontP('10px system-ui');
           mctx.textAlign = div ? 'right' : 'left';
@@ -558,10 +562,10 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   // [맞춤] = initial view: all columns of the longest roll in the width (bar cells ≤ 200 px,
   // bar 1 at the right edge, spare width left), 24 px rows from the first roll
   const fit = useCallback(() => {
-    view.current = clamp({ vx: 0, vy: 0, kx: fitKx(m.col_mode, W, xMax), ky: ROW_PX });
+    view.current = clamp({ vx: 0, vy: 0, kx: fitKx(m.col_mode, W, xFit), ky: rowPx ?? ROW_PX });
     redraw();
-  }, [clamp, W, xMax, m.col_mode, redraw]);
-  useEffect(() => { fit(); }, [m.col_mode, m.equip_id, m.product, W, xMax]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clamp, W, xFit, m.col_mode, redraw, rowPx]);
+  useEffect(() => { fit(); }, [m.col_mode, m.equip_id, m.product, W, xFit]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { view.current = clamp(view.current); redraw(); }, [m, order, colors, selectedRolls, clamp, redraw]);
   useEffect(() => {  // S3: the bar seen on ④ brought into view (once per bar)
     const i = idx(selUid);
