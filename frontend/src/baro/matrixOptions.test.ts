@@ -6,6 +6,7 @@ import { t } from '../core/terms';
 import { KINDS } from './kinds';
 import { METRIC } from './cardsOptions';
 import { COL, MATRIX_OPTIONS } from './matrixOptions';
+import { GRID_MAP } from '../core/windows/map';
 import './terms';
 
 describe('the roll matrix — steps 1 ~ 3', () => {
@@ -22,5 +23,12 @@ describe('the roll matrix — steps 1 ~ 3', () => {
     const by = Object.fromEntries(MATRIX_OPTIONS.map((o) => [o.key, o.scope]));
     expect(by).toEqual({ metric: 'group', col: 'group', overlay: 'window', cell: 'app', range: 'app', dim: 'kind', sort: 'window', onlySel: 'window' });
     for (const o of MATRIX_OPTIONS) { expect(t(o.term)).not.toBe(o.term); for (const x of o.values ?? []) expect(t(x.term)).not.toBe(x.term); }
+  });
+});
+
+describe('the roll matrix — step 10 (UI_02 2.2b)', () => {
+  it('its map is the grid map — one object for the grid kinds', () => {
+    expect(KINDS.get('rollmatrix')!.map).toBe(GRID_MAP);
+    expect(GRID_MAP.map((x) => t(x.does))).toEqual(expect.arrayContaining([expect.stringContaining('두 축'), expect.stringContaining('줄을 옮김')]));
   });
 });

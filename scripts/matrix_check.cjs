@@ -104,6 +104,26 @@ const BASE = process.argv[2];
       check(`step 8: a double click on a cell — the detail pane on that bar (${(dp.match(/Bar\s?\d+/) ?? [''])[0]}) · the page stays`, /Bar\s?\d+/.test(dp) && !/\/bar\//.test(p.url()), dp.slice(0, 100));
       await p.keyboard.press('Escape');
     }
+    { // 걸음 10 (UI_02 2.2b — the grid map): the pointer over the matrix — → the next cell of the row · ↓ the next row ·
+      // Esc lets the region go (the current one stays) · the [?] has the grid's lines
+      const b0 = p.getByTestId('matrix-body').first();
+      const g = await b0.getByTestId('mx-main').boundingBox();
+      await p.mouse.click(g.x + 10, g.y + 12); await p.waitForTimeout(700);
+      const s0 = await b0.getAttribute('data-sel');
+      await p.keyboard.press('ArrowRight'); await p.waitForTimeout(700); const s1 = await b0.getAttribute('data-sel');
+      await p.keyboard.press('ArrowDown'); await p.waitForTimeout(700); const s2 = await b0.getAttribute('data-sel');
+      const no = (u) => Number(/\|Bar(\d+)\|/.exec(u ?? '')?.[1] ?? NaN); // (a bar's number in its roll — the uid's 3rd part is the bar's start, not the roll)
+      check(`step 10: → the next cell of the row (Bar${no(s0)} → Bar${no(s1)}) · ↓ the same place in the next row (Bar${no(s2)} — another bar)`, no(s1) === no(s0) + 1 && no(s2) === no(s1) && s2 !== s1, { s0, s1, s2 });
+      await p.mouse.move(g.x + 10, g.y + 10); await p.mouse.down(); await p.mouse.move(g.x + 120, g.y + 60, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(400);
+      const r1 = Number(await b0.getAttribute('data-region')), c1 = await b0.getAttribute('data-sel');
+      await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+      const r2 = Number(await b0.getAttribute('data-region')), c2 = await b0.getAttribute('data-sel');
+      check(`step 10: Esc — the region let go (${r1} → ${r2}) · the current one stays (${c2 === c1})`, r1 > 0 && r2 === 0 && c2 === c1, { r1, r2, c1, c2 });
+      await p.locator('.core-win', { has: b0 }).first().locator('[data-cmd="win.help"]').click(); await p.waitForTimeout(400);
+      const help = (await p.locator('[data-testid=win-help]').textContent().catch(() => '')) ?? '';
+      check(`step 10: the [?] has the grid's lines ("두 축을 함께" · "줄을 옮김")`, help.includes('두 축을 함께') && help.includes('줄을 옮김'), help.slice(0, 200));
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    }
     { // 걸음 9 (NOTE_1125 8.5 — U-129): the quick menu at five places (a cell · a row head · the column axis · a region · empty
       // space) — each at most 12 lines · the cell's first open line is the FP 차트 (Enter's — 8.4) · a region's "이것들을
       // 고름" makes its bars the set · 기간 풀기 off without a period (its reason)
@@ -111,7 +131,8 @@ const BASE = process.argv[2];
       const lines = () => p.locator('[data-testid=quick-menu] .core-menu-scroll > .core-menu-group > [role=menuitem]').evaluateAll((l) => l.map((e) => ({ id: e.getAttribute('data-cmd'), off: e.getAttribute('aria-disabled') === 'true', text: (e.textContent ?? '').trim() })));
       const at = async (x, y) => { await p.mouse.click(x, y, { button: 'right' }); await p.waitForTimeout(400); const l = await lines(); const head = (await p.locator('[data-testid=quick-menu] .core-menu-head').textContent().catch(() => '')) ?? ''; await p.keyboard.press('Escape'); await p.waitForTimeout(200); return { l, head }; };
       const g = await b0.getByTestId('mx-main').boundingBox(), hd = await b0.getByTestId('mx-head').boundingBox(), ax = await b0.getByTestId('mx-axis').boundingBox();
-      // (step 6's region is let go first — by its own menu line 영역을 놓음)
+      // (a region dragged, then let go by its own menu line 영역을 놓음)
+      await p.mouse.move(g.x + 10, g.y + 10); await p.mouse.down(); await p.mouse.move(g.x + 120, g.y + 60, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(400);
       await p.mouse.click(g.x + 40, g.y + 30, { button: 'right' }); await p.waitForTimeout(400);
       const hadRegion = await p.locator('[data-testid=quick-menu] [data-cmd="matrix.regionClear"]').count();
       if (hadRegion) await p.locator('[data-testid=quick-menu] [data-cmd="matrix.regionClear"]').click(); else await p.keyboard.press('Escape');

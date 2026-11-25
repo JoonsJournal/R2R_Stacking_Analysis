@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RollMatrix } from '../api';
 import { useWindowHandlers } from '../core/app/handlers';
-import { CellSay } from '../core/frame';
+import { CellSay, onTopCount } from '../core/frame';
 import { t } from '../core/terms';
 import { color, theme } from '../core/style/theme';
 import { useResult, type Question } from '../core/results';
@@ -100,7 +100,7 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
             onCell={(i, k) => { if (model) pick({ root: model.root, kind: 'bar', id: m.cells.uid[i] }, { ctrl: k?.ctrl, shift: k?.shift }); }}
             onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
             onTip={tip} onDouble={(i) => { if (model) look({ root: model.root, kind: 'bar', id: m.cells.uid[i] }); }} // (걸음 8: the frame's tooltip · the detail pane — U-43)
-            inFrame api={api} onContext={(at, x, y) => { // (걸음 9: the place's quick menu — NOTE_1125 8.5)
+            inFrame blocked={() => onTopCount() > 0} api={api} onContext={(at, x, y) => { // (걸음 9: the place's quick menu — NOTE_1125 8.5)
               if (!model) return;
               const bar = (i: number): TargetRef => ({ root: model.root, kind: 'bar', id: m.cells.uid[i] });
               if (at.cell != null && region?.includes(at.cell)) menu({ place: 'region', ref: bar(at.cell), refs: region.map(bar), head: t('baro.matrix.at.region', { n: region.length }) }, x, y);

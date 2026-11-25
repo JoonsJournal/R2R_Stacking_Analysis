@@ -66,7 +66,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false, blocked }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -83,6 +83,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   /** A 2판 window (review S5-4 ⑥ ⑧): no buttons of its own (− · + · 맞춤 · 선택 해제 — the frame's tool row · quick menu ·
    *  keys) and no help line (the [?] map) — the region's numbers stay. */
   inFrame?: boolean;
+  /** True while the frame has something on top (a menu · a dialog) — its Esc · keys first (UI_02 — Esc one step). */
+  blocked?: () => boolean;
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
@@ -636,8 +638,40 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   const tipText = tip ? cellTip(m, tip.cell) : null;
 
   fitR.current = fit; redrawR.current = redraw;
+  // 5단계 차례 3-가 걸음 10 (UI_02 2.2b — the grid map; a 2판 window only): while the pointer is over the matrix — ← → the
+  // cell along its row · ↑ ↓ the row (the same column) — the current one moves by the frame's pick · Home the whole view ·
+  // + − zoom · Esc lets the region go first (the frame's Esc after it, the next press)
+  const overR = useRef(false);
+  const keyR = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyR.current = (e) => {
+    if (!inFrame || !overR.current || e.defaultPrevented || blocked?.() || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? '')) return;
+    const k = e.key;
+    if (k === 'Escape' && sel.current) { e.preventDefault(); sel.current = null; setSelInfo(null); onSelect(null); redraw(); return; }
+    if (k === 'Home') { e.preventDefault(); fit(); return; }
+    if (k === '+' || k === '=') { e.preventDefault(); zoom(1.4); return; }
+    if (k === '-') { e.preventDefault(); zoom(1 / 1.4); return; }
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k) || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const cur = selUid ? m.cells.uid.indexOf(selUid) : -1;
+    const rowAt = (i: number) => order.indexOf(m.cells.row[i]);
+    const along = (d: number) => Array.from(byRow[order[d]] ?? []).sort((a, b) => m.cells.x0[a] - m.cells.x0[b]);
+    if (cur < 0) { const first = along(0)[0]; if (first != null) onCell(first); return; }
+    const d = rowAt(cur);
+    if (k === 'ArrowLeft' || k === 'ArrowRight') { const r = along(d), j = r.indexOf(cur) + (k === 'ArrowRight' ? 1 : -1); if (r[j] != null) onCell(r[j]); return; }
+    const d2 = d + (k === 'ArrowDown' ? 1 : -1);
+    if (d2 < 0 || d2 >= order.length) return;
+    const x = (m.cells.x0[cur] + m.cells.x1[cur]) / 2, r2 = along(d2);
+    const at = r2.find((i) => m.cells.x0[i] <= x && x < m.cells.x1[i]) ?? r2[r2.length - 1];
+    if (at != null) onCell(at);
+  };
+  useEffect(() => {
+    if (!inFrame) return undefined;
+    const h = (e: KeyboardEvent) => keyR.current(e);
+    window.addEventListener('keydown', h, true); // (before the frame's — Esc lets the region go first)
+    return () => window.removeEventListener('keydown', h, true);
+  }, [inFrame]);
   return (
-    <div className="mx">
+    <div className="mx" onPointerEnter={() => { overR.current = true; }} onPointerMove={() => { overR.current = true; }} onPointerDown={() => { overR.current = true; }} onPointerLeave={() => { overR.current = false; }}>
       <div className="mx-grid" style={{ gridTemplateColumns: `${HW}px minmax(0, 1fr) 110px` }}>
         <div className="mx-headcols"><span>롤 코드 · 시작</span><span>bar</span></div>
         <div ref={wrap} style={{ minWidth: 0 }}>
