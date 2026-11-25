@@ -451,6 +451,8 @@ def db_source(job: Job) -> list[formats.RawFile]:
     from .. import paths
     site = sites.with_password(next(s for s in sites.load(paths.config_dir())[0] if s.id == job.db["site"]),
                                paths.config_dir())
+    from .. import site_columns
+    site_columns.ensure(site)  # (U-133 · review S5-5 B1: the optional columns known before the first read)
     flt = job.db["filter"]
     job.db["tz"] = site.tz
     f = query.Filter(t_from=datetime.fromisoformat(flt["from"]), t_to=datetime.fromisoformat(flt["to"]),

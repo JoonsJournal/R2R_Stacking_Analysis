@@ -145,7 +145,7 @@ def test_columns_proposes_a_mapping_without_secrets(tmp_path, monkeypatch):
     out = io.StringIO()
     assert dbcheck.columns_report("test", tmp_path, out) == 0
     text = out.getvalue()
-    assert "log.BarsData 컬럼 52개:" in text and "      index:        {name: BarsDataIndex, type: bigint}" in text
+    assert "log.BarsData 컬럼 53개:" in text and "      index:        {name: BarsDataIndex, type: bigint}" in text  # (53: ADDITIONAL_DATUM — U-133)
     leaked = _password() in text  # a bool: a failing assert must not print the password either
     assert "L_Margin1: decimal(7,3)" in text and "fp: {count: 6}" in text and not leaked and "{name: ??" not in text
 

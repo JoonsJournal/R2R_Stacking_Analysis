@@ -51,8 +51,11 @@ def table(site: Site) -> str:
 
 
 def select_columns(site: Site) -> list[tuple[str, str]]:
-    """(logical name, column) of every column read, in result order: the mapped ones + FP channels."""
-    out = [(k, c.name) for k, c in site.columns.items()]
+    """(logical name, column) of every column read, in result order: the mapped ones + FP channels. An optional column
+    (schema.OPTIONAL) only where the site's table is known to have it (columns.py — U-133 · review S5-5 B1)."""
+    from . import columns, schema
+    have = columns.present(site.id)
+    out = [(k, c.name) for k, c in site.columns.items() if k not in schema.OPTIONAL or k in have]
     for i, dx, dy, en in site.fp_columns():
         out += [(f"fp{i}_dx", dx), (f"fp{i}_dy", dy), (f"fp{i}_enable", en)]
     return out

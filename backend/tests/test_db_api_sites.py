@@ -46,6 +46,8 @@ def test_live_status_is_cached_for_30_s(tmp_path, monkeypatch):
     first = c.get("/sites/test/status").json()
     assert first["ok"] and first["encrypted"] and first["server_version"].split(".")[0] in ("15", "16") and not first["cached"]
     assert first["last_ok"] == first["checked_at"]
+    # U-133 · review S5-5 B1: the optional column looked at with the test (this site asks `master` — no table there)
+    assert first["columns"] == {"ADDITIONAL_DATUM": False} and first["columns_line"] == "ADDITIONAL_DATUM 열: 없음"
     again = c.get("/sites/test/status").json()
     assert again["cached"] and again["checked_at"] == first["checked_at"]
     assert not c.get("/sites/test/status?refresh=true").json()["cached"]

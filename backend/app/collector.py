@@ -70,6 +70,8 @@ class Collector:
         t0 = time.perf_counter()
         try:
             full = sites.with_password(light, paths.config_dir())
+            from . import site_columns
+            site_columns.ensure(full)  # (U-133 · review S5-5 B1: the same columns as a load)
             c = rowcache.open_(full)
             f = query.Filter(t_from=start, t_to=end - timedelta(microseconds=1))
             if not c.plan(f.t_from, f.t_to, (), (), now).runs:

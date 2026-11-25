@@ -56,7 +56,11 @@ TABLE: list[Col] = [
     Col("C", "decimal(7,3)", "grade_c", True, "lower margin % of grade C [확인필요: type]"),
     *[Col(f"{lw}_Margin{i}", "decimal(7,3)", f"{lw.lower()}_margin{i}", True, f"site: {lw} margin % of point {i}")
       for i in range(1, N_FP + 1) for lw in ("L", "W")],
+    Col("ADDITIONAL_DATUM", "int", "additional_datum", True, "U-133 (site, 2026-11-25 ~): ≥ 1 → the bar's first n layers are dummies; optional — older tables lack it"),
 ]
+
+# logical names a site table may lack (U-133 · review S5-5 B1): read only where seen (dbsource/columns.py)
+OPTIONAL: frozenset[str] = frozenset({"additional_datum"})
 
 # indexes of the site table (measured 2026-11-06); the seed creates the same ones
 _DETAIL = ["BAR_NO", "LAYER_NO", "GRADE", "TOTAL_LAYER", *[f"{lw}_Margin{i}" for i in range(1, N_FP + 1) for lw in ("L", "W")],

@@ -18,7 +18,7 @@ from barshape.dbsource import conn, errors, pool, query, sites
 
 from . import jobs as jobmod
 from . import catalog, previews, rowcache
-from . import paths
+from . import paths, site_columns
 
 router = APIRouter()
 STATUS_TTL_S = 30.0
@@ -42,9 +42,11 @@ def site(site_id: str) -> sites.Site:
 
 def connectable(site_id: str) -> sites.Site:
     try:
-        return sites.with_password(site(site_id), paths.config_dir())
+        s = sites.with_password(site(site_id), paths.config_dir())
     except sites.SiteError as e:
         raise HTTPException(422, str(e)) from None
+    site_columns.ensure(s)  # (U-133 · review S5-5 B1: the optional columns known before the first read)
+    return s
 
 
 @router.get("/sites")
@@ -75,6 +77,8 @@ async def site_status(site_id: str, refresh: bool = False):
     r = {**r, "site": site_id, "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     if r["ok"]:
         r["last_ok"] = r["checked_at"]
+        seen = await asyncio.to_thread(site_columns.look, full)  # (U-133 · review S5-5 B1: looked at each connection test)
+        r["columns"], r["columns_line"] = seen, site_columns.line(seen)
     elif hit and hit[1].get("last_ok"):
         r["last_ok"] = hit[1]["last_ok"]
     _status[site_id] = (time.monotonic(), r)
