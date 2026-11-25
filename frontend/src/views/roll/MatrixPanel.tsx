@@ -66,7 +66,7 @@ function setup(c: HTMLCanvasElement | null, w: number, h: number): CanvasRenderi
   return ctx;
 }
 
-export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api }: {
+export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, editMode, onRowHeader, onCell, onSelect, demo, cellMode = 'final', causeOverlay = false, maxH, selUid = null, pointer, onContext, onTip, onDouble, api, inFrame = false }: {
   m: RollMatrix; scale: Scale | null; dim: boolean; lim: Limits | null; order: number[]; selectedRolls: string[];
   editMode: boolean; onRowHeader: (row: number, mods?: { ctrl: boolean; shift: boolean }) => void; onCell: (cell: number, mods?: { ctrl: boolean; shift: boolean }) => void;
   /** 5단계 차례 3-가 걸음 6 (a 2판 window — the old frame gives none): the group's pointer — the bar pointed at goes out
@@ -80,6 +80,9 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
   onDouble?: (cell: number) => void;
   /** 걸음 9 (a 2판 window): what the window's commands ask of the drawing — the whole view · the region let go. */
   api?: { current: { fit: () => void; clearRegion: () => void } | null };
+  /** A 2판 window (review S5-4 ⑥ ⑧): no buttons of its own (− · + · 맞춤 · 선택 해제 — the frame's tool row · quick menu ·
+   *  keys) and no help line (the [?] map) — the region's numbers stay. */
+  inFrame?: boolean;
   onSelect: (s: Selection | null) => void; demo?: boolean;
   cellMode?: 'final' | 'band'; // PLAN H6: final grade, or the layer-grade band (A at the bottom … up the stack)
   maxH?: number; // L1: the height the divider gave the matrix (px, this browser)
@@ -743,26 +746,26 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         <div className="small muted" style={{ fontSize: 10, lineHeight: 1.2 }}>{m.kind === 'categorical' ? '롤 구성' : m.kind === 'grade' ? <>롤 등급 분포<br />C 이하</> : <>롤 평균<br />{m.unit}</>}</div>
       </div>
       <div className="row small" style={{ minHeight: 28 }}>
-        <div className="row" style={{ gap: 6 }}>
+        {!inFrame && <div className="row" style={{ gap: 6 }}>
           <button type="button" className="btn sm" aria-label="축소" onClick={() => zoom(1 / 1.4)}>−</button>
           <button type="button" className="btn sm" aria-label="확대" onClick={() => zoom(1.4)}>+</button>
           <button type="button" className="btn sm" onClick={fit}>맞춤</button>
-        </div>
+        </div>}
         {selInfo && selStats ? (
           <>
             <span className="chip">선택 {selInfo.cells.length}셀 · 롤 {selInfo.rows}개</span>
             {m.kind !== 'categorical' && <span className="chip">평균 {fmt(selStats.mean, 2)} {m.unit} (95% CI {fmt(selStats.lo, 2)}…{fmt(selStats.hi, 2)}, n={selStats.n})</span>}
             <span className="muted">{Object.entries(selStats.shapes).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${SHAPE_KO[k] ?? k} ${n}`).join(' · ')}</span>
-            <button type="button" className="btn sm" onClick={() => {
+            {!inFrame && <button type="button" className="btn sm" onClick={() => {
               const s = sel.current;
               if (!s) return;
               const kx = W / Math.max(1e-9, s.xb - s.xa), ky = H / Math.max(1, s.d1 - s.d0 + 1);
               view.current = clamp({ kx, ky, vx: s.xa, vy: s.d0 });
               redraw();
-            }}>선택 영역 확대</button>
-            <button type="button" className="btn sm" onClick={() => { sel.current = null; setSelInfo(null); onSelect(null); redraw(); }}>선택 해제</button>
+            }}>선택 영역 확대</button>}
+            {!inFrame && <button type="button" className="btn sm" onClick={() => { sel.current = null; setSelInfo(null); onSelect(null); redraw(); }}>선택 해제</button>}
           </>
-        ) : (
+        ) : inFrame ? null : (
           <span className="muted" data-testid="mx-hint">휠 = 페이지 · Shift+휠 = 가로 이동 · {keyName()}+휠 = 확대 · Space+끌기·휠 버튼 끌기 = 이동 · 끌기 = 영역 선택 · {editMode ? '셀 클릭 = 이 bar 에서 새 롤 시작 · 행 머리글 클릭 = 위 롤과 병합' : '셀 클릭 → ④ Bar 뷰 · 행 머리글 클릭 = 롤 선택(최대 5개)'}</span>
         )}
       </div>

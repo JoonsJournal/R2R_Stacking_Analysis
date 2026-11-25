@@ -18,6 +18,8 @@ import { WinHostContext, type WinHost } from '../lib/winStore';
 import { RollCompare, RollStats, RollSummary } from '../views/roll/Cards';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
+import { periodLine, PERIOD_CLEAR } from './periodLine';
+import { useWindowHandlers } from '../core/app/handlers';
 import './oldParts.css';
 
 export type Card = 'sum' | 'cmp' | 'stats';
@@ -54,7 +56,13 @@ export function makeCardsBody(card: Card) {
     const bars = ((rB.cell?.data as { bars?: BarSummary[] } | undefined)?.bars ?? null);
     // (롤 비교 — review S5-2 §6: its head says how many rolls and that they are not the rolls chosen)
     const nRows = m?.rows.length ?? null;
-    useEffect(() => { if (card === 'stats') report?.({ line: nRows != null ? t('baro.rollstats.line', { n: nRows }) : null }); }, [nRows]); // eslint-disable-line react-hooks/exhaustive-deps
+    // (review S5-4 ④: the group's period on the head — the cards' numbers are its · × lets it go, from this window too)
+    const pLine = periodLine(period);
+    const own = card === 'stats' && nRows != null ? t('baro.rollstats.line', { n: nRows }) : null;
+    useEffect(() => { report?.({ line: [own, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
+    const handlers = useRef<Record<string, () => boolean | void>>({});
+    handlers.current = period ? { 'period.clear': () => { view.set('period', null); } } : {};
+    useWindowHandlers(win, handlers);
     // 걸음 8: what the pointer is over — the frame's tooltip (Recharts' own box is not drawn in a 2판 window)
     const tipR = useRef(tip); tipR.current = tip;
     const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (k, sl) => t(k, sl) }), []); // (걸음 13: the words from the terms)

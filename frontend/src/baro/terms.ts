@@ -396,6 +396,8 @@ registerTerms({
   'baro.cmd.matrix.periodClearOne': '고른 기간을 풀고 모든 때의 롤을 봅니다 — 카드도 함께',
   'baro.cmd.matrix.regionClear': '영역을 놓음',
   'baro.off.noPeriod': '고른 기간이 없습니다',
+  'baro.period.line': '기간 {from} ~ {to}',
+  'baro.period.clear': '기간 풀기 — 이 묶음의 창 모두 모든 때로',
   'baro.matrix.at.region': '영역 — 칸 {n}',
   'baro.matrix.at.col': '이 자리의 bar {n}',
   'baro.opt.matrix.col': '열 기준',

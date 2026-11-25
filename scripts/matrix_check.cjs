@@ -32,6 +32,10 @@ const BASE = process.argv[2];
     await body.locator('[data-testid=mx-main]').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
     const rows = Number(await body.getAttribute('data-nrows'));
     check(`step 4: the model's rolls drawn (${rows} row names) · the matrix asked ${asked.matrix - m0} time(s) for the matrix and the three cards`, rows >= 5 && asked.matrix - m0 === 1, { rows, asked: asked.matrix - m0 });
+    { // review S5-4 ⑥ ⑧: no button of the matrix's own in the window (− · + · 맞춤 · 선택 해제 — the frame's) · no help line
+      const own = await body.locator('.mx button').count(), hint = await body.getByTestId('mx-hint').count();
+      check(`S5-4 ⑥ ⑧: the matrix's own buttons ${own} · its help line ${hint} (the frame's tool row · menu · [?])`, own === 0 && hint === 0, { own, hint });
+    }
     // a row head → that roll · a cell → that bar (the frame's pick — the explorer's foot names it)
     // (the model is the group's member: a roll · bar inside it becomes the current one — ARCH_02, as the explorer)
     const cur = () => p.locator('[role=treeitem][aria-current]').evaluateAll((l) => l.map((e) => (e.textContent ?? '').slice(0, 14)).join(','));
@@ -148,6 +152,10 @@ const BASE = process.argv[2];
       p.off('request', on);
       check(`step 7: a period dragged — the matrix and the cards asked ${asked} time(s) in it · 롤 요약's NG ${ng0} → ${ng1} (fix 13) · a plain press keeps it (${from1} → ${from2})`,
         asked === 1 && ng1 !== ng0 && !!from1 && from1 === from2, { asked, urls: urls.slice(0, 3), ng0, ng1, from1, from2 });
+      // review S5-4 ④: the period on the head of every window that asks in it — the matrix's · 롤 요약's — and its ×
+      const headOf = (testid) => p.locator('.core-win', { has: p.getByTestId(testid).first() }).first().locator('.core-win-line').textContent().catch(() => '');
+      const hm = ((await headOf('matrix-body')) ?? '').trim(), hs = ((await headOf('cards-body-sum')) ?? '').trim();
+      check(`S5-4 ④: the period on the heads — matrix "${hm}" · 롤 요약 "${hs}"`, /^기간 \d\d\/\d\d/.test(hm) && /기간 \d\d\/\d\d/.test(hs), { hm, hs });
       // 기간 풀기 (the empty space's menu — S5-3: the way to clear it now that a press does not)
       const g9 = await b1.getByTestId('mx-main').boundingBox();
       await p.mouse.click(g9.x + g9.width - 4, g9.y + g9.height - 4, { button: 'right' }); await p.waitForTimeout(400);
@@ -156,6 +164,15 @@ const BASE = process.argv[2];
       await pc.click(); await p.waitForTimeout(1500);
       const left = await b1.locator('[data-testid=brush-range]').count(), ng2 = await ng();
       check(`step 9 · 7: 기간 풀기 from the empty space's menu (on: ${pcOff !== 'true'}) — the period let go (range ${left}) · 롤 요약 back (${ng2})`, pcOff !== 'true' && left === 0 && ng2 === ng0, { pcOff, left, ng0, ng2 });
+      // again, then the × on 롤 요약's head — let go from a card's window (the group's)
+      await p.mouse.move(pb.x + pb.width * 0.05, pb.y + pb.height * 0.5); await p.mouse.down();
+      await p.mouse.move(pb.x + pb.width * 0.35, pb.y + pb.height * 0.5, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(1500);
+      const sumWin = p.locator('.core-win', { has: p.getByTestId('cards-body-sum') }).first();
+      const x = sumWin.locator('[data-cmd="win.lineClear"]');
+      const hasX = await x.count();
+      if (hasX) { await x.click(); await p.waitForTimeout(1500); }
+      const left2 = await b1.locator('[data-testid=brush-range]').count(), line2 = ((await sumWin.locator('.core-win-line').textContent().catch(() => '')) ?? '').trim();
+      check(`S5-4 ④: the × on 롤 요약's head (${hasX}) — the group's period let go (range ${left2} · head "${line2}")`, hasX === 1 && left2 === 0 && !/기간/.test(line2), { hasX, left2, line2 });
     }
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   check('no page error', errors.length === 0, errors);

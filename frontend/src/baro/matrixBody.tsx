@@ -20,9 +20,10 @@ import MatrixPanel from '../views/roll/MatrixPanel';
 import PeriodFilter from '../views/roll/PeriodFilter';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
+import { periodLine, PERIOD_CLEAR } from './periodLine';
 import './oldParts.css';
 
-export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look }: BodyProps) {
+export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, report }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's limits · the quality cut)
@@ -77,7 +78,10 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look }: 
   const api = useRef<{ fit: () => void; clearRegion: () => void } | null>(null);
   const handlers = useRef<Record<string, () => boolean | void>>({});
   handlers.current = { 'matrix.full': () => { api.current?.fit(); }, 'matrix.regionClear': () => { api.current?.clearRegion(); },
-    ...(period ? { 'matrix.periodClear': () => { view.set('period', null); } } : {}) };
+    ...(period ? { 'matrix.periodClear': () => { view.set('period', null); }, 'period.clear': () => { view.set('period', null); } } : {}) };
+  // (review S5-4 ④: the period on the head · × lets it go)
+  const pLine = periodLine(period);
+  useEffect(() => { report?.({ line: pLine, lineClear: pLine ? PERIOD_CLEAR : null }); }, [pLine]); // eslint-disable-line react-hooks/exhaustive-deps
   useWindowHandlers(win, handlers);
   const eqp = model ? model.id.split('|') : ['', ''];
   const rollRef = (rollId: string): TargetRef => ({ root: model!.root, kind: 'roll', id: `${eqp[0]}|${eqp[1]}|${rollId}` });
@@ -96,7 +100,7 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look }: 
             onCell={(i, k) => { if (model) pick({ root: model.root, kind: 'bar', id: m.cells.uid[i] }, { ctrl: k?.ctrl, shift: k?.shift }); }}
             onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
             onTip={tip} onDouble={(i) => { if (model) look({ root: model.root, kind: 'bar', id: m.cells.uid[i] }); }} // (걸음 8: the frame's tooltip · the detail pane — U-43)
-            api={api} onContext={(at, x, y) => { // (걸음 9: the place's quick menu — NOTE_1125 8.5)
+            inFrame api={api} onContext={(at, x, y) => { // (걸음 9: the place's quick menu — NOTE_1125 8.5)
               if (!model) return;
               const bar = (i: number): TargetRef => ({ root: model.root, kind: 'bar', id: m.cells.uid[i] });
               if (at.cell != null && region?.includes(at.cell)) menu({ place: 'region', ref: bar(at.cell), refs: region.map(bar), head: t('baro.matrix.at.region', { n: region.length }) }, x, y);
