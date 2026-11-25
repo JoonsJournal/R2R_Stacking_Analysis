@@ -35,7 +35,7 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings(); // (rc8's limits · the quality cut)
-  const wordsHost = useMemo<WinHost>(() => ({ w: (k, sl) => t(k, sl) }), []);
+  const wordsHost = useMemo<WinHost>(() => ({ w: (k, sl) => t(k, sl), layers: true }), []); // (U-133: the machine's layer numbers)
   // 걸음 12 (as the FP bodies' 12-가 — S4-24 §2): rc8's canvas neutrals by the theme's names · its fonts the frame's 12 px
   // (the colours with a meaning — grades · the index's scale · causes · shapes — stay rc8's)
   const mxPaint = useMemo(() => ({

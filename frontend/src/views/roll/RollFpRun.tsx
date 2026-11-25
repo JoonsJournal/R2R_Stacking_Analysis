@@ -34,6 +34,7 @@ import { fitOpts } from '../../lib/valueFit';
 import { columnValues, fitRow, maValue, type Parity, visibleValues } from '../../lib/visibleValues';
 import type { SelSpan } from '../../lib/link';
 import { useLinkPointer, useWinLink } from '../../lib/winLink';
+import { shownLayer } from '../../lib/layerName';
 import { NONE_COLOR, PLAYHEAD, WARNING_RED } from '../../lib/palette';
 import { levelColor, marginWords } from '../../lib/effect';
 import { setRowHeight, useRowHeight } from '../../lib/rowHeight';
@@ -63,6 +64,9 @@ const SUM_KEYS = ['slope', 'datum', 'jitter'];
  *  says the old words (`old`). */
 type Wf = (key: string, slots: Record<string, string | number>, old: string) => string;
 const parW = (w: Wf, odd: boolean) => (odd ? w('baro.fprun.par.odd', {}, '홀') : w('baro.fprun.par.even', {}, '짝'));
+// U-133 (review S5-5 §3): a layer number a 2판 window shows is the machine's — internal + the bar's dummy layers (lib/layerName);
+// the old frame: the internal number as it was
+const lyr = <T extends number | null | undefined>(hosted: boolean, k: T, b?: { dummy?: number } | null): T => (k == null || !hosted ? k : shownLayer(k, b?.dummy ?? 0) as T);
 const stitchW = (w: Wf, s: string) => (s.startsWith('e') ? w('baro.fprun.stitch.end', { n: s.slice(1) }, stitchLabel(s))
   : s.endsWith('%') ? w('baro.fprun.stitch.pct', { a: s.slice(0, -1).split('-')[0], b: s.slice(0, -1).split('-')[1] }, stitchLabel(s))
   : w('baro.fprun.stitch.layers', { a: s.split('-')[0], b: s.split('-')[1] }, stitchLabel(s)));
@@ -698,7 +702,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const pointMenu = (col: number, cam: string, x: number, y: number) => {
     const ci = colInfo(col); if (!ci) return;
     const b = d.bars[ci.bar];
-    Lr.current.menu({ uid: b?.uid ?? null, x, y, kind: 'point', name: 'fprun', head: `${b?.label ?? ''} · ${ci.layer}층(${ci.odd ? '홀' : '짝'})`, items: [
+    Lr.current.menu({ uid: b?.uid ?? null, x, y, kind: 'point', name: 'fprun', head: `${b?.label ?? ''} · ${lyr(Lr.current.hosted, ci.layer, b)}층(${ci.odd ? '홀' : '짝'})`, items: [
       { key: 'open', group: 'open', label: Lko('menu_open_bar'), shortcut: '두 번 클릭', run: () => openAt(col, cam) },
       { key: 'open_tab', group: 'open', label: Lko('menu_open_tab'), run: () => { const h = hrefOf(ci.bar, ci.layer); if (h) window.open(h, '_blank'); } },
       { key: 'zoom_bar', group: 'range', label: Lko('menu_zoom_bar'), run: () => zoomToBar(ci.bar) },
@@ -713,7 +717,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     const v: Sel = sel && sel.a === a && sel.b === b ? sel : { a, b }, ba = barOf(a), bb = barOf(Math.max(a, b - 1)), [la, lb] = ends(v);
     if (ba < 0) return;
     const one = ba === bb, bis = Array.from({ length: bb - ba + 1 }, (_, i) => ba + i);
-    Lr.current.menu({ uid: d.bars[ba]?.uid ?? null, x, y, kind: one ? 'span' : 'span_bars', name: 'fprun', head: one ? `${d.bars[ba]?.label} · ${la}~${lb}층 (${(lb ?? 0) - (la ?? 0) + 1}층)` : `${d.bars[ba]?.label} ${la}층 ~ ${d.bars[bb]?.label} ${lb}층`, items: [
+    Lr.current.menu({ uid: d.bars[ba]?.uid ?? null, x, y, kind: one ? 'span' : 'span_bars', name: 'fprun', head: one ? `${d.bars[ba]?.label} · ${lyr(Lr.current.hosted, la, d.bars[ba])}~${lyr(Lr.current.hosted, lb, d.bars[ba])}층 (${(lb ?? 0) - (la ?? 0) + 1}층)` : `${d.bars[ba]?.label} ${lyr(Lr.current.hosted, la, d.bars[ba])}층 ~ ${d.bars[bb]?.label} ${lyr(Lr.current.hosted, lb, d.bars[bb])}층`, items: [
       ...(one ? [{ key: 'open', group: 'open' as const, label: Lko('menu_open_bar'), run: () => openSpan(a, b) }]
         : [{ key: 'open_chain', group: 'open' as const, label: `${Lko('menu_open_chain')} (${bis.length}개)`, run: () => chain(bis) }]),
       { key: 'zoom_span', group: 'range', label: Lko('menu_zoom_span'), run: () => zoomToCols(a, b) },
@@ -811,8 +815,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const frameBits: FrameBits | null = chrome === 'frame' ? {
     line: diag?.verdict ?? null,
     notes: [
-      ...(point && pointInfo && pointBar ? [{ id: 'point', text: w('baro.fprun.note.point', { bar: pointBar.label, layer: point.layer ?? pointInfo.layer, par: parW(w, point.layer != null ? point.layer % 2 === 1 : pointInfo.odd), ng: pointBar.ng ? ' · NG' : '' }, ''), short: { name: w('baro.fprun.note.pointShort', {}, '점'), text: pointBar.label } }] : []),
-      ...(sel && selBar ? [{ id: 'sel', text: w('baro.fprun.note.sel', { span: selBar[1] === selBar[0] ? w('baro.fprun.span.in', { bar: d.bars[selBar[0]]?.label ?? '', a: ends(sel)[0] ?? '?', b: ends(sel)[1] ?? '?' }, '') : w('baro.fprun.span.across', { bar0: d.bars[selBar[0]]?.label ?? '', a: ends(sel)[0] ?? '?', bar1: d.bars[selBar[1]]?.label ?? '', b: ends(sel)[1] ?? '?' }, '') }, ''), short: { name: w('baro.fprun.note.selShort', {}, '선택'), text: w('baro.fprun.note.selShort', {}, '선택') } }] : []),
+      ...(point && pointInfo && pointBar ? [{ id: 'point', text: w('baro.fprun.note.point', { bar: pointBar.label, layer: lyr(L.hosted, point.layer ?? pointInfo.layer, pointBar), par: parW(w, point.layer != null ? point.layer % 2 === 1 : pointInfo.odd), ng: pointBar.ng ? ' · NG' : '' }, ''), short: { name: w('baro.fprun.note.pointShort', {}, '점'), text: pointBar.label } }] : []),
+      ...(sel && selBar ? [{ id: 'sel', text: w('baro.fprun.note.sel', { span: selBar[1] === selBar[0] ? w('baro.fprun.span.in', { bar: d.bars[selBar[0]]?.label ?? '', a: lyr(L.hosted, ends(sel)[0], d.bars[selBar[0]]) ?? '?', b: lyr(L.hosted, ends(sel)[1], d.bars[selBar[0]]) ?? '?' }, '') : w('baro.fprun.span.across', { bar0: d.bars[selBar[0]]?.label ?? '', a: lyr(L.hosted, ends(sel)[0], d.bars[selBar[0]]) ?? '?', bar1: d.bars[selBar[1]]?.label ?? '', b: lyr(L.hosted, ends(sel)[1], d.bars[selBar[1]]) ?? '?' }, '') }, ''), short: { name: w('baro.fprun.note.selShort', {}, '선택'), text: w('baro.fprun.note.selShort', {}, '선택') } }] : []),
       ...(zoom ? [{ id: 'zoom', text: w('baro.fprun.note.zoom', { a: barAtU(zoom[0]), b: barAtU(zoom[1] - 1e-6) }, ''), short: { name: w('baro.fprun.note.zoomShort', {}, '확대'), text: w('baro.fprun.note.zoomShort', {}, '확대') } }] : []),
       ...(condWords ? [{ id: 'cond', text: w('baro.fprun.note.cond', { words: condWords }, ''), short: { name: w('baro.fprun.note.cond', { words: condWords }, ''), text: w('baro.fprun.note.condShort', {}, '조건') } }] : []),
       ...(stitch ? [{ id: 'stitch', text: w('baro.fprun.note.stitch', { label: stitchW(w, stitch) }, ''), short: { name: w('baro.fprun.note.stitchName', {}, '이어 보기'), text: w('baro.fprun.note.stitchShort', {}, '이어') } }] : []),
@@ -1189,12 +1193,12 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       const colOf2 = (L: number) => b.i0 + ((Math.max(b.l0!, Math.min(b.l1!, L)) - b.l0!) / Math.max(1, b.l1! - b.l0!)) * Math.max(0, b.i1 - b.i0 - 1);
       c.events.filter((ev) => ev.cam === s.cam && ev.axis === ax && ev.layer >= b.l0! && ev.layer <= b.l1! && layerShown(ev.layer)).forEach((ev) => {
         const x = xs(colOf2(ev.layer));
-        out.push({ a: x - 5, e: x + 5, ev: true, text: `${s.cam} ${axName} · ${b.label} ${ev.layer}층 · ${KIND[ev.kind] ?? ev.kind}${ev.size_um != null ? ` ${ev.size_um >= 0 ? '+' : ''}${fmt(ev.size_um, 1)} µm` : ''}` });
+        out.push({ a: x - 5, e: x + 5, ev: true, text: `${s.cam} ${axName} · ${b.label} ${lyr(L.hosted, ev.layer, b)}층 · ${KIND[ev.kind] ?? ev.kind}${ev.size_um != null ? ` ${ev.size_um >= 0 ? '+' : ''}${fmt(ev.size_um, 1)} µm` : ''}` });
       });
       c.segments.filter((g) => g.cam === s.cam && g.axis === ax && g.k_end >= b.l0! && g.k_start <= b.l1!).forEach((g) => {
         const sl = g.slope_um_per_100;
         out.push({ a: xs(colOf2(g.k_start)), e: xs(colOf2(g.k_end)), ev: false,
-          text: `${s.cam} ${axName} · ${b.label} ${g.k_start}~${g.k_end}층 · ${sl == null ? '추세' : sl >= 0 ? '증가' : '감소'}${sl != null ? ` ${sl >= 0 ? '+' : ''}${fmt(sl, 1)} µm/100층` : ''}` });
+          text: `${s.cam} ${axName} · ${b.label} ${lyr(L.hosted, g.k_start, b)}~${lyr(L.hosted, g.k_end, b)}층 · ${sl == null ? '추세' : sl >= 0 ? '증가' : '감소'}${sl != null ? ` ${sl >= 0 ? '+' : ''}${fmt(sl, 1)} µm/100층` : ''}` });
       });
     });
     return out;
@@ -1550,7 +1554,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
           nav.onHover(colAtClient(e.clientX));
           if (Lr.current.hosted) { // (step 8 — hit · tip: what is under the pointer, in the frame's tooltip)
             const k = Math.round((colAtClient(e.clientX) - x0) / step), bi = d.layer_of.bar[k], v = bi != null ? valueAt(s, k, par, d.layer_of.odd) : null;
-            Lr.current.tip(bi != null && d.bars[bi] ? [Lr.current.w('baro.fprun.tip.at', { bar: d.bars[bi].label, layer: d.layer_of.layer[k], par: parW(Lr.current.w, !!d.layer_of.odd[k]) }, ''), `${title ?? (s.axis === 'm' ? rowNameW(Lr.current.w, s) : `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`)}${v != null ? ` ${fmt(v, 1)} µm` : ''}`] : null, e.clientX, e.clientY); // (step 13: from keys)
+            Lr.current.tip(bi != null && d.bars[bi] ? [Lr.current.w('baro.fprun.tip.at', { bar: d.bars[bi].label, layer: lyr(Lr.current.hosted, d.layer_of.layer[k], d.bars[bi]), par: parW(Lr.current.w, !!d.layer_of.odd[k]) }, ''), `${title ?? (s.axis === 'm' ? rowNameW(Lr.current.w, s) : `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`)}${v != null ? ` ${fmt(v, 1)} µm` : ''}`] : null, e.clientX, e.clientY); // (step 13: from keys)
           }
           const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
           const hit = y <= 14 ? camMarks.find((m) => m.ev && x >= m.a && x <= m.e) ?? camMarks.find((m) => !m.ev && y <= 6 && x >= m.a && x <= m.e) : undefined;

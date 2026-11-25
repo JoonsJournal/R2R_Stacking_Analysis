@@ -65,7 +65,7 @@ export function makeCardsBody(card: Card) {
     useWindowHandlers(win, handlers);
     // 걸음 8: what the pointer is over — the frame's tooltip (Recharts' own box is not drawn in a 2판 window)
     const tipR = useRef(tip); tipR.current = tip;
-    const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (k, sl) => t(k, sl) }), []); // (걸음 13: the words from the terms)
+    const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (k, sl) => t(k, sl), layers: true }), []); // (걸음 13: the words from the terms · U-133 the machine's layer numbers)
     const data = useMemo<WinData>(() => ({ concl: { data: rC.cell?.data ?? null, err: null, retry: rC.start } }), [rC.cell]); // eslint-disable-line react-hooks/exhaustive-deps
     if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
     return (

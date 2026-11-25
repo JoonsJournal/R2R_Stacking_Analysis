@@ -35,6 +35,9 @@ export type WinHost = {
   menu?: (x: number, y: number) => void;
   /** 차례 1 걸음 13 — a word on screen from the term `key` (with its slots); the old frame: the old word. */
   w?: (key: string, slots: Record<string, string | number>) => string;
+  /** U-133 (review S5-5 §3): a layer number shown is the machine's — internal + the bar's dummy layers (`lib/layerName`);
+   *  the old frame: none (the internal number — S5-5 Q7). */
+  layers?: boolean;
 };
 export const useWinHost = (): WinHost | null => useContext(WinHostContext);
 /** A word as a node: the term's string in a 2판 window, `old` (rc8's JSX — its text nodes as they were, so the old frame's

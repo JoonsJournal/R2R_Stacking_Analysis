@@ -28,6 +28,7 @@ import { useWinData } from '../../lib/winData';
 import { useWinDataset, useWinHandle, useWinPointer, useWinStore, useWinWords } from '../../lib/winStore';
 import { useWinHosted, useWinOptOr } from '../../lib/winOpt';
 import { FpChart, type FpTrack } from './FpChart';
+import { useShownLayer } from '../../lib/layerName';
 
 const FLAG = ['', ' · 측정 의심(정리됨)', ' · 값 없음(OFF 추정)'];
 
@@ -116,6 +117,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
   const { pc } = usePaint(); // (차례 1 걸음 12: colours by name in a 2판 window — the old frame: the old ones)
   const others = pc('chart-line-weak', '#B8BEC7'), compC = pc('chart-event', '#7A4FD0'), segC = pc('chart-line-strong', '#1C1F24'), paper = pc('chart-paper', '');
   const uid = win.pin?.uid ?? detail.uid;
+  const sl = useShownLayer(), dn = detail.dummy ?? 0; // (U-133: the machine's layer numbers in a 2판 window — the old frame: as they are)
   const [kind, setKind] = useWinOptOr<ValueKind>('value', useState<ValueKind>(() => (ui.coord === 'abs' ? 'actual' : 'rel')));
   const value = kind === 'rel' && ui.coord === 'both' ? 'both' : kind; // ④'s "둘 다": 보정값 + Datum 상대값
   const [tool, setTool] = useWinOptOr<Tool>('tool', useState<Tool>(() => interaction().default_tool));
@@ -212,7 +214,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
     const v = t[0]?.v[i];
     const g = s.grade?.[i];
     const gl = g ? 'ABCDE'[Number(g) - 1] ?? g : '';
-    return `${w('baro.fpchart.tip.at', { layer: z[i], v: fmt(v ?? NaN, 2) }, `${z[i]}층 · ${fmt(v ?? NaN, 2)} µm`)}${s.time?.[i] ? ` · ${s.time[i]!.slice(5, 19)}` : ''}${g ? ` · ${w('baro.fpchart.tip.grade', { g: gl }, `등급 ${gl}`)}` : ''}${cam.flag[i] ? w(`baro.fpchart.flag.${cam.flag[i]}`, {}, FLAG[cam.flag[i]] ?? '') : FLAG[cam.flag[i]] ?? ''}`;
+    return `${w('baro.fpchart.tip.at', { layer: sl(z[i], dn), v: fmt(v ?? NaN, 2) }, `${sl(z[i], dn)}층 · ${fmt(v ?? NaN, 2)} µm`)}${s.time?.[i] ? ` · ${s.time[i]!.slice(5, 19)}` : ''}${g ? ` · ${w('baro.fpchart.tip.grade', { g: gl }, `등급 ${gl}`)}` : ''}${cam.flag[i] ? w(`baro.fpchart.flag.${cam.flag[i]}`, {}, FLAG[cam.flag[i]] ?? '') : FLAG[cam.flag[i]] ?? ''}`;
   };
   const exportPng = () => {
     const el = box.current;
@@ -289,7 +291,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
         {!hosted && <button type="button" className={`btn sm${win.pin ? ' primary' : ''}`} title="이 bar 로 고정 (다른 bar 로 넘어가도 남음)" data-testid="fp-pin"
           onClick={() => pinFp(win.cam, win.pin ? null : { uid: detail.uid, label: detail.label })}>📌</button>}{/* (a 2판 window: the frame's binding) */}
       </ChartTools>}
-      {span && <div className="row small chart-sel" data-testid="fp-sel">{w('baro.fpchart.sel', { a: span[0], b: span[1] }, `선택: ${span[0]}~${span[1]}층`)}
+      {span && <div className="row small chart-sel" data-testid="fp-sel">{w('baro.fpchart.sel', { a: sl(span[0], dn), b: sl(span[1], dn) }, `선택: ${sl(span[0], dn)}~${sl(span[1], dn)}층`)}
         <button type="button" className="btn sm" data-testid="fp-sel-range" onClick={() => { onRange(span); setSpan(null); }}>{w('baro.fpchart.selRange', {}, '3D 범위로')}</button>
         <button type="button" className="btn sm" data-testid="fp-sel-clear" onClick={() => setSpan(null)}>{w('baro.fpchart.selClear', {}, '해제')}</button></div>}
     </div>
@@ -301,7 +303,7 @@ export function FpWindow({ win, detail, n, docked, here = 'float' }: { win: FpWi
       {s && cam && (
         <div className="row" style={{ gap: 8, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
           {(['x', 'y'] as const).map((axis, k) => (
-            <FpChart key={axis} testid={`fp-chart-${axis}`} title={axis === 'x' ? `X · MD (${win.cam}_DX)` : `Y · CD (${win.cam}_DY)`}
+            <FpChart key={axis} dummy={dn} testid={`fp-chart-${axis}`} title={axis === 'x' ? `X · MD (${win.cam}_DX)` : `Y · CD (${win.cam}_DY)`}
               z={z} odd={odd} tracks={trackSet[axis]} datum={datumOn ? datumOf(k as 0 | 1) : null} limits={limOn ? cam.limits?.[axis] ?? null : null}
               parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={maOn ? ui.ma || FP_MA : null}
               onPick={pick} onRange={onRange} width={cw} height={ch} info={info(axis)} xSpan={xSpan} mark={ui.fpMark} joinAll={ui.fpJoinAll} zero={value === 'rel' || value === 'both'}

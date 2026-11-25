@@ -115,7 +115,7 @@ export function FpchartBody({ resolved, opt, setOpt, view, win, tip, look, menu 
     tip: (l, x, y) => fr.current.tip(l, x, y),
     look: () => { if (refR.current) fr.current.look(refR.current); },
     menu: (x, y) => { if (refR.current) fr.current.menu(refR.current, x, y); },
-    w: (k, sl) => t(k, sl) }), [dataset, pointer]); // (차례 1 걸음 13: the words from the terms)
+    w: (k, sl) => t(k, sl), layers: true }), [dataset, pointer]); // (차례 1 걸음 13: the words from the terms · U-133 the machine's layer numbers)
   const renders = useRef(0); renders.current += 1; // (the body's draws — a check: the marks never draw it again)
   const cam = (opt.cam as string) ?? 'FP1';
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;

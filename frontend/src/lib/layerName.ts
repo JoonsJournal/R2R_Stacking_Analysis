@@ -1,0 +1,18 @@
+// The one place a layer number becomes what a person reads (U-133 ADDITIONAL_DATUM · review S5-5 §3 — the server's twin is
+// backend/app/layer_name.py). The engine counts a bar's product layers from 1; when the source marks its first n layers as
+// dummies, a person reads the machine's number: internal + n (the bar's `dummy` in the answers — 0 until dummies are
+// received, so every number reads as before). A 2판 window shows the machine's number; the old frame keeps the internal
+// one (S5-5 Q7).
+import { useCallback, useContext } from 'react';
+import { WinHostContext } from './winStore';
+
+/** The number a person reads for internal layer k of a bar with `dummy` dummy layers. */
+export const shownLayer = (k: number, dummy = 0): number => k + (dummy > 0 ? dummy : 0);
+/** '{k}층' as a person reads it. */
+export const layerName = (k: number, dummy = 0): string => `${shownLayer(k, dummy)}층`;
+
+/** In a 2판 window: the machine's number; in the old frame: k as it is. */
+export function useShownLayer(): (k: number, dummy?: number) => number {
+  const on = useContext(WinHostContext)?.layers;
+  return useCallback((k: number, dummy = 0) => (on ? shownLayer(k, dummy) : k), [on]);
+}

@@ -14,6 +14,7 @@ import { usePaint } from '../../lib/chartPaint';
 import { useChartNav } from '../../lib/useChartNav';
 import { useWinHost, useWinWords, type WinPointer } from '../../lib/winStore';
 import { fitDomain, fitOpts, minMax } from '../../lib/valueFit';
+import { useShownLayer } from '../../lib/layerName';
 
 export interface FpTrack { v: (number | null)[]; color?: string; faint?: boolean; hollow?: boolean; alt?: boolean; label: string; // alt: own value axis (top)
   overlay?: boolean; dash?: string; both?: boolean } // W6 overlays: not in the axis span; dash; one line through both parities
@@ -34,7 +35,7 @@ function ma(z: number[], v: (number | null)[], keep: boolean[], w: number): (num
   return out;
 }
 
-export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, selected, range, maWin, onPick, onRange, width, height, info, testid, dashEven = false, onTitle, xSpan, mark = 'line', joinAll = false, zero = false,
+export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, selected, range, maWin, onPick, onRange, width, height, info, testid, dashEven = false, onTitle, xSpan, mark = 'line', dummy = 0, joinAll = false, zero = false,
   tool = 'pan', setTool = () => {}, fit = 0, autoFit = true, span = null, onSpan, onOpenSpan, onClear, corrected, pointer }: {
   title: string; z: number[]; odd: boolean[]; tracks: FpTrack[]; datum: { odd: number | null; even: number | null } | null;
   limits: FpLimits | null; parity: Parity; ghost: boolean; selected: number | null; range: [number, number];
@@ -43,6 +44,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   dashEven?: boolean; // W8: parity by line style (odd solid, even dashed), colour by the track (MD / CD)
   onTitle?: () => void; // W8: the column title opens the camera's window
   xSpan?: number; // W8: a value span shared by the columns (centre per column)
+  dummy?: number; // U-133: the bar's dummy layers — a 2판 window labels layer k as k + n (the old frame: k)
   mark?: 'line' | 'dot' | 'both' | 'hide'; // RC6 8.1 the main values: points · a thin line · both · none (the moving average apart)
   joinAll?: boolean; // RC6 8.1 전체: every layer in order on one line (else odd and even each their own)
   zero?: boolean; // the 0 line (relative values)
@@ -57,6 +59,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
   const hoverSet = useRef<((h: number | null) => void) | null>(null); // RC6 MULTIWINDOW 4.1: the hover is the hover layer's own state (FpHover)
   const clipId = `fpclip-${useId().replace(/:/g, '')}`;
   const w = useWinWords(); // (차례 1 걸음 13: the words — the terms' in a 2판 window)
+  const sl = useShownLayer(); // (U-133: the machine's layer number in a 2판 window)
   const host = useWinHost(); // (차례 1 걸음 8: the frame's tooltip · detail pane · quick menu in a 2판 window)
   // 5단계 차례 1 걸음 12 (as the first exemplar's 12-가): colours by name and the frame's text sizes in a 2판 window — the
   // old frame (no provider) draws the old values exactly
@@ -208,11 +211,11 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         <rect x={pad.l} width={iw} y={ys(Math.min(20, r1))} height={Math.max(0, ys(Math.max(1, r0)) - ys(Math.min(20, r1)))} fill={pc('chart-mark-muted', '#9AA3AF')} opacity={r0 <= 20 ? 0.12 : 0} />
         {ticks.map((t) => (
           <g key={t}><line x1={pad.l - 3} x2={pad.l} y1={ys(t)} y2={ys(t)} stroke={pc('chart-rule-strong', '#9AA3AF')} />
-            <text x={pad.l - 5} y={ys(t) + 3} fontSize={ps('tick', 9)} textAnchor="end" fill={tick}>{t}</text></g>
+            <text x={pad.l - 5} y={ys(t) + 3} fontSize={ps('tick', 9)} textAnchor="end" fill={tick}>{sl(t, dummy)}</text></g>
         ))}
         <text x={4} y={pad === PAD ? pad.t - 6 : pad.t - 16} fontSize={ps('tick', 9)} fill={tick} data-testid="fp-axis-name">{w('baro.fpchart.axis', {}, '층')}</text>
         {z.length > 0 && z[z.length - 1] >= r0 && z[z.length - 1] <= r1 && !ticks.includes(z[z.length - 1]) && (
-          <text x={pad.l - 5} y={ys(z[z.length - 1]) + 3} fontSize={ps('tick', 9)} fontWeight={700} textAnchor="end" fill={label} data-testid="fp-top-layer">{z[z.length - 1]}</text>)}
+          <text x={pad.l - 5} y={ys(z[z.length - 1]) + 3} fontSize={ps('tick', 9)} fontWeight={700} textAnchor="end" fill={label} data-testid="fp-top-layer">{sl(z[z.length - 1], dummy)}</text>)}
         {zero && x0 < 0 && x1 > 0 && <line data-testid="fp-zero" x1={xs(0)} x2={xs(0)} y1={pad.t} y2={pad.t + ih} stroke={pc('chart-rule-strong', '#8A93A0')} strokeWidth={1} />}
         {/* grade limits around each parity's Datum, and the Datum lines */}
         {datum && (['odd', 'even'] as const).map((p) => (datum[p] == null || !show[p] ? null : (
@@ -237,7 +240,7 @@ export function FpChart({ title, z, odd, tracks, datum, limits, parity, ghost, s
         {drag && drag.mode !== 'pan' && <rect x={pad.l} width={iw} y={Math.min(ys(drag.a), ys(drag.b))} height={Math.abs(ys(drag.a) - ys(drag.b))}
           fill={drag.mode === 'zoom' ? pc('chart-drag-zoom', 'rgba(122,79,208,.12)') : pc('chart-drag-select', 'rgba(31,95,191,.1)')} />}
         {corrected && <g data-testid="fp-corrected" data-n={corrected.filter(Boolean).length}>{z.map((layer, i) => (corrected[i] && shown(i)
-          ? <rect key={i} x={pad.l} y={ys(layer) - 1} width={5} height={2} fill={pc('status-warn', '#B45309')}><title>{w('baro.fpchart.corrected', { layer }, `${layer}층: 보정값 ≠ 측정값`)}</title></rect> : null))}</g>}
+          ? <rect key={i} x={pad.l} y={ys(layer) - 1} width={5} height={2} fill={pc('status-warn', '#B45309')}><title>{w('baro.fpchart.corrected', { layer: sl(layer, dummy) }, `${sl(layer, dummy)}층: 보정값 ≠ 측정값`)}</title></rect> : null))}</g>}
         <line x1={pad.l} x2={pad.l + iw} y1={pad.t + ih} y2={pad.t + ih} stroke={pc('chart-rule', '#C9CED6')} />
         <text x={pad.l} y={H - 6} fontSize={ps('tick', 9)} fill={tick}>{x0.toFixed(1)}</text>
         <text x={pad.l + iw} y={H - 6} fontSize={ps('tick', 9)} fill={tick} textAnchor="end">{x1.toFixed(1)} µm</text>

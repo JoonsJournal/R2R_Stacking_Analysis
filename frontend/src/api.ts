@@ -50,6 +50,7 @@ export type RefKind = 'datum'; // the standard Datum only (rc3 values are read a
 export interface BarDetail {
   uid: string; label: string; status: string; product: string;
   equip_id: string; bar_id: number; roll_id: string; epoch_id: string; mode: ViewMode;
+  dummy?: number; // U-133: the first n layers the source marked as dummies — a 2판 window shows layer k as k + n (lib/layerName)
   reference: { kind: RefKind; n_layers: number | null; label: string };
   // company Datum only: layers behind it, "기준 불안정", deviation from the design stagger (µm, None = no design value)
   datum?: { n: number; odd: number; even: number; unstable: boolean; deviation_um: number[][] | null; deviation_mean_um: [number, number] | null } | null;
@@ -467,6 +468,7 @@ export interface FpSeries { value: string; layers: number[]; parity: number[]; t
  *  thinned (step > 1) lo / hi per column instead of v. */
 export interface FpRunBar {
   uid: string; label: string; roll_id: string; i0: number; i1: number; ng: boolean; restart: boolean; n_layers: number; gap_before_min: number | null;
+  dummy?: number; // U-133 (as BarDetail's)
   t0?: string | null; t1?: string | null; l0?: number; l1?: number; // R14 the bar's times, its first / last layer shown
   n_corrected?: number; // RC5 3: its shown layers whose 보정값 differs from the 측정값
   limits?: { x: Record<string, number> | null; y: Record<string, number> | null } | null; // R14 limits=1: allowed displacement per grade
