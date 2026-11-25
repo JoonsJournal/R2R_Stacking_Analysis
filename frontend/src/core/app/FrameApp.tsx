@@ -23,7 +23,7 @@ import { resolve, type TargetRef } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
 import { useBoards } from './boards';
-import { frameCommands, menuGroups, tabsOf } from './commands';
+import { firstOfKind, frameCommands, menuGroups, tabsOf } from './commands';
 import type { AppDef } from './def';
 import { DetailArea } from './detail';
 import { useDetail } from './detailState';
@@ -170,8 +170,7 @@ export function FrameApp({ def }: { def: AppDef }) {
       if (!E.state.shown) E.state.toggleShown(); // (the explorer shows it — Q-10)
       if (ctrl) setTimeout(() => run('open.default'), 0); // (Q-12: after the set is it)
     } });
-  // (NOTE_1125 8.4 — a place's menu names the target's first window: the same choice as Enter's)
-  const firstKind = (c: CmdCtx) => { const id = c.hit ? def.firstOf?.[c.hit.kind] : undefined, k = id ? def.kinds.get(id) : undefined; return k && !k.off ? k.id : (def.kinds.list.find((x) => !x.off) ?? def.kinds.list[0]).id; };
+  const firstKind = (c: CmdCtx) => firstOfKind(def, c).id; // (the same rule as Enter's — review S5-4 ①)
   const closeMenu = () => { const o = menu?.opener; setMenu(null); o?.focus(); };
   return (
     <ResultsContext.Provider value={results}>

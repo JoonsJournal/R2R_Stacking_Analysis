@@ -56,11 +56,19 @@ export function tabsOf(def: AppDef, kind?: string | null) {
   ].map((x) => (def.groupOrder?.[x.id] ? { ...x, groups: def.groupOrder[x.id] } : x));
 }
 
+/** The first window for a target (NOTE_1125 8.4 — Enter · "…에서 열기" · a place's menu: one rule, review S5-4 ①): the
+ *  pressed one's kind, else the set's first one's; a kind not listed (or off) → the list's first window. */
+export function firstOfKind(def: AppDef, c: CmdCtx): WindowKind {
+  const first = def.kinds.list.find((k) => !k.off) ?? def.kinds.list[0];
+  const r = c.hit ?? c.members[0], id = r ? def.firstOf?.[r.kind] : undefined, k = id ? def.kinds.get(id) : undefined;
+  return k && !k.off ? k : first;
+}
+
 export function frameCommands(d: Deps): Command[] {
   const { def } = d;
   const first = def.kinds.list.find((k) => !k.off) ?? def.kinds.list[0];
   // (NOTE_1125 8.4: the first window of the target's kind — the pressed one, else the set's first)
-  const firstFor = (c: CmdCtx) => { const r = c.hit ?? c.members[0], id = r ? def.firstOf?.[r.kind] : undefined, k = id ? def.kinds.get(id) : undefined; return k && !k.off ? k : first; };
+  const firstFor = (c: CmdCtx) => firstOfKind(def, c);
   // (S-1 · UI_07 E-60: a pressed row that is one of the set — the menu is the set's; another row — that row alone)
   const inSet = (c: CmdCtx) => !!c.hit && c.members.some((m) => sameRef(m, c.hit!));
   const subject = (c: CmdCtx) => (c.hit && !inSet(c) ? [c.hit] : c.members);
@@ -75,6 +83,7 @@ export function frameCommands(d: Deps): Command[] {
     { id: 'cmd.find', term: 'core.search.find', one: 'core.search.findOne', icon: 'search', scope: 'app', run: () => d.findFocus(), place: { ribbon: { tab: H.tab, group: 'core.group.find', big: true }, key: 'Ctrl+K' } },
     { id: 'cmd.fold', term: 'core.ribbon.fold', one: 'core.ribbon.foldOne', icon: 'cu', scope: 'app', on: () => d.folded, run: () => d.toggleFold(), place: { key: 'Ctrl+F1', search: true } },
     // (step 15 — ARCH_07 6.2: a kind not done goes to the old frame's screen, marked; in a build for the work it opens, marked)
+    // (the open lines are `open.<kind>` — a place's menu gathers them under "다른 분석에서 열기 ▸" by that name: menuGroups)
     ...def.kinds.list.map((k): Command => { const old = !k.done && !!k.toOld && !def.unfinished?.(); return { id: `open.${k.id}`, term: k.term, one: k.one, icon: k.icon, scope: 'kind',
       label: () => t('core.menu.openIn', { name: t(k.term) }), hint: k.id === first.id ? 'core.key.enter' : undefined,
       ...(k.done || !k.toOld ? {} : { badge: old ? def.oldBadge : 'core.badge.making' }),
