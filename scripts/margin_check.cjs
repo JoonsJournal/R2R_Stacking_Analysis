@@ -32,6 +32,15 @@ const BASE = process.argv[2];
     const g = await body.evaluate((e) => ({ selects: e.querySelectorAll('select').length, rolls: e.dataset.rolls?.split(',').length, panels: e.querySelectorAll('[data-testid=mg-ranking], [data-testid=mg-scatter]').length }));
     const head = ((await win.locator('.core-win-line').textContent().catch(() => '')) ?? '').trim();
     check(`step 4: rc8's panel from the frame's answers — no select of its own (${g.selects}) · the rolls shown (${g.rolls}) · its head "${head}"`, g.selects === 0 && g.rolls === 5 && g.panels >= 2 && /모델의 롤 모두/.test(head), g);
+    { // 걸음 9: a point's double click — the detail pane on that bar (its label), the page stays
+      // (a point on top where the pointer is — points of the same value lie over each other)
+      const hit = await body.evaluate((e) => { for (const c of e.querySelectorAll('[data-testid=mg-point]')) { const r = c.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; const top = document.elementFromPoint(x, y); if (top === c || c.contains(top)) return { x, y, lab: (c.querySelector('title')?.textContent ?? '').split(' · ')[0], under: null }; } const c = e.querySelector('[data-testid=mg-point]'); const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: 0, y: 0, lab: '', under: top ? top.tagName + '.' + top.getAttribute('class') + '#' + top.getAttribute('data-testid') : null }; });
+      const lab = hit.lab;
+      if (hit.under) console.log('UNDER', hit.under);
+      await p.mouse.dblclick(hit.x, hit.y); await p.waitForTimeout(1500);
+      const dp = (await p.locator('[data-testid=detail]').textContent().catch(() => '')) ?? '';
+      check(`step 9: a point's double click — the detail pane on ${lab} (${dp.includes(lab)}) · the page stays`, !!lab && dp.includes(lab) && !/\/bar\//.test(p.url()), { lab, dp: dp.slice(0, 120) });
+    }
     const n0 = asked.mg.length;
     await win.locator('.core-win-tools [data-cmd="opt.rollmargin.metric"]').click();
     await p.locator('[data-list="opt.rollmargin.metric"] [data-cmd="opt.rollmargin.metric.Bow"]').click(); await p.waitForTimeout(2500);

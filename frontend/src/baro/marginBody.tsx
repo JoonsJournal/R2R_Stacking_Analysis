@@ -22,7 +22,7 @@ import './oldParts.css';
 
 const WI_MAX = 4; // (rc8's — the what-if for at most four rolls)
 
-export function MarginBody({ resolved, opt, win, view, report, tip, menu }: BodyProps) {
+export function MarginBody({ resolved, opt, win, view, report, tip, menu, look }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
@@ -55,7 +55,11 @@ export function MarginBody({ resolved, opt, win, view, report, tip, menu }: Body
   const own = picked.length ? t('baro.margin.scope.picked', { n: picked.length }) : shown ? t('baro.margin.scope.all', { n: shown.length }) : null;
   useEffect(() => { report?.({ line: [own, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
   const tipR = useRef(tip); tipR.current = tip;
-  const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true }), []);
+  const lookR = useRef(look); lookR.current = look;
+  const rootR = useRef(model?.root); rootR.current = model?.root;
+  // (걸음 9: a point's double click — the detail pane looks at that bar; the tree finds its roll from its uid — hunt)
+  const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true,
+    lookAt: (uid) => { if (rootR.current) lookR.current({ root: rootR.current, kind: 'bar', id: uid }); } }), []);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   const failed = (c: typeof rG.cell) => (c?.state === 'failed' ? c.why ?? '' : null);
   return (
