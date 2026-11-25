@@ -1,0 +1,27 @@
+// 5단계 차례 3-가 걸음 1 ~ 3 (S5_차례3가_걸음0_매트릭스.md): the roll matrix as a kind — off until its body (U-46) · what it
+// takes (the model whole — the rolls and bar picked are marks) · its options by whose (the index and the columns the
+// group's — the same objects as the cards').
+import { describe, expect, it } from 'vitest';
+import { t } from '../core/terms';
+import { KINDS } from './kinds';
+import { METRIC } from './cardsOptions';
+import { COL, MATRIX_OPTIONS } from './matrixOptions';
+import './terms';
+
+describe('the roll matrix — steps 1 ~ 3', () => {
+  const k = KINDS.get('rollmatrix')!;
+  it('on the 롤 분석 tab (big) · off with its reason until the body comes', () => {
+    expect([k.ribbon?.[0].tab, k.ribbon?.[0].big, k.off]).toEqual(['tab.roll', true, 'baro.off.matrixBody']);
+    expect(t(k.off!)).toContain('옛 틀');
+  });
+  it('takes the model whole — rolls · bars picked are marks (rc8\'s 둘레 · risk 2) · one model (3-가)', () => {
+    expect([k.takes.unit, k.takes.fit, k.takes.part, k.takes.mark, k.takes.max, k.takes.mixed]).toEqual(['product', 'up', 'whole', ['roll', 'bar'], 1, 'refuse']);
+  });
+  it('its options by whose: the index and the columns are the group\'s — the cards\' very options', () => {
+    expect(MATRIX_OPTIONS).toContain(METRIC);
+    expect([COL.scope, COL.initial, COL.values?.map((x) => x.id)]).toEqual(['group', 'bar', ['bar', 'cum', 'norm']]);
+    const by = Object.fromEntries(MATRIX_OPTIONS.map((o) => [o.key, o.scope]));
+    expect(by).toEqual({ metric: 'group', col: 'group', overlay: 'window', cell: 'app', range: 'app', dim: 'kind', sort: 'window', onlySel: 'window' });
+    for (const o of MATRIX_OPTIONS) { expect(t(o.term)).not.toBe(o.term); for (const x of o.values ?? []) expect(t(x.term)).not.toBe(x.term); }
+  });
+});

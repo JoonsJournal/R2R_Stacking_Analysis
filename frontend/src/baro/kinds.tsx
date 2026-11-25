@@ -8,6 +8,7 @@ import { FPRUN_OPTIONS } from './fprunOptions';
 import { FPCHART_OPTIONS } from './fpchartOptions';
 import { FPCHART_COMMANDS } from './fpchartCommands';
 import { CARDS_OPTIONS } from './cardsOptions';
+import { MATRIX_OPTIONS } from './matrixOptions';
 import { makeCardsBody } from './cardsBody';
 import { defineKinds, type WindowKind } from '../core/windows/kind';
 import './terms';
@@ -66,5 +67,14 @@ export const KINDS = defineKinds([
     id: 'rollstats', term: 'baro.kind.rollstats', one: 'baro.kind.rollstats.one', icon: 'a-pool', ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
     takes: { unit: 'product', way: 'one', fit: 'up', picks: ['product', 'roll', 'bar'], max: 1, over: 'refuse', mixed: 'refuse', order: 'tree' },
     options: CARDS_OPTIONS, Body: makeCardsBody('stats'), min: { w: 320, h: 220 }, done: true, // (15 켬)
+  },
+  {
+    // 5단계 차례 3-가 (S5_차례3가_걸음0_매트릭스.md · NOTE_1125): the roll matrix — the model's rolls whole (part: whole —
+    // the rolls picked and the bar are marks: rc8's 둘레); rolls · bars · a model picked go up to their model; one model
+    // (more: refused here — 3-나 draws them as bands). Off, its place kept and why said (U-46), until its body comes.
+    id: 'rollmatrix', term: 'baro.kind.rollmatrix', one: 'baro.kind.rollmatrix.one', icon: 'a-matrix',
+    ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview', big: true }], unit: 'baro-unit-roll',
+    takes: { unit: 'product', way: 'one', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['eq', 'product', 'roll', 'bar'], max: 1, over: 'refuse', mixed: 'refuse', order: 'tree' },
+    options: MATRIX_OPTIONS, off: 'baro.off.matrixBody', Body: () => null, min: { w: 480, h: 280 },
   },
 ]);
