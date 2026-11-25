@@ -1,4 +1,4 @@
-// 5단계 차례 3-가 (S5_차례3가_걸음0_매트릭스.md): the roll matrix as a 2판 window — step by step.
+// (걸음 15: done — no `?unfinished`.) 5단계 차례 3-가 (S5_차례3가_걸음0_매트릭스.md): the roll matrix as a 2판 window — step by step.
 // Steps 1 ~ 3: on the 롤 분석 tab (big — the 개요 group) — one button (the ribbon's old-frame row gone). Step 4: the model's
 // rolls drawn (rc8's MatrixPanel) · a row head picks that roll · a cell that bar (the frame's pick) · with the cards on one
 // model the matrix is asked once.
@@ -16,7 +16,7 @@ const BASE = process.argv[2];
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
     const asked = { matrix: 0 };
     p.on('request', (r) => { if (/\/matrix\?/.test(r.url())) asked.matrix++; });
-    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+    await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200);
     const named = await p.locator('.core-ribbon [data-cmd]').evaluateAll((l) => l.filter((e) => (e.textContent ?? '').trim() === '롤 매트릭스').map((e) => e.getAttribute('data-cmd')));
