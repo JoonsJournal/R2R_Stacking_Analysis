@@ -58,7 +58,7 @@ export function makeCardsBody(card: Card) {
     const data = useMemo<WinData>(() => ({ concl: { data: rC.cell?.data ?? null, err: null, retry: rC.start } }), [rC.cell]); // eslint-disable-line react-hooks/exhaustive-deps
     if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
     return (
-      <div className={`baro-cards-body baro-old${card === 'sum' ? '' : ' baro-cards-fill'}`} data-testid={`cards-body-${card}`} data-rolls={rolls.join(',')} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}
+      <div className={`baro-cards-body baro-old${card === 'sum' ? '' : ' baro-cards-fill'}`} data-testid={`cards-body-${card}`} data-rolls={rolls.join(',')} data-model={model?.id} data-ds={model?.root} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}
         onContextMenu={(e) => { if (!model) return; e.preventDefault(); menu(model, e.clientX, e.clientY); }}> {/* (걸음 8: the frame's quick menu for the window's model — never the browser's) */}
         {m && (
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's parts' links · LoadState — the old app's router flags) */}
