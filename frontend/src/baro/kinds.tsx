@@ -9,13 +9,6 @@ import { FPCHART_OPTIONS } from './fpchartOptions';
 import { FPCHART_COMMANDS } from './fpchartCommands';
 import { CARDS_OPTIONS } from './cardsOptions';
 import { makeCardsBody } from './cardsBody';
-import { t } from '../core/terms';
-import type { CmdCtx } from '../core/commands/types';
-import { toLegacy } from './legacy/bridge';
-import { baroTree } from './treeRef';
-
-// (not done — a build given out sends the cards to the old frame's roll screen, the rolls chosen — ARCH_07 6.2)
-const toRollScreen = (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); };
 import { defineKinds, type WindowKind } from '../core/windows/kind';
 import './terms';
 
@@ -65,13 +58,13 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
     takes: { unit: 'roll', way: 'overlay', fit: 'both', picks: ['product', 'roll', 'bar'], same: ['product'], mixed: 'refuse', order: 'tree',
       ...(id === 'rollcmp' ? { max: 5, over: 'refuse' as const } : {}) }, // (프로파일 비교: five at most — rc8's 행 머리글 rule)
-    options: CARDS_OPTIONS, Body: makeCardsBody(id === 'rollsum' ? 'sum' : 'cmp'), min: { w: 320, h: 220 }, toOld: toRollScreen, // (걸음 4 — rc8's card, given its rolls)
+    options: CARDS_OPTIONS, Body: makeCardsBody(id === 'rollsum' ? 'sum' : 'cmp'), min: { w: 320, h: 220 }, done: true, // (걸음 4 — rc8's card · 15 켬)
   })),
   {
     // 롤 비교: every roll of the model — not the rolls chosen (V070_13b2 O ②: rc8 drew it beside the chosen rolls' card): a
     // roll or a bar picked goes up to its model (fit up)
     id: 'rollstats', term: 'baro.kind.rollstats', one: 'baro.kind.rollstats.one', icon: 'a-pool', ribbon: [{ tab: 'tab.roll', group: 'baro.g.overview' }], unit: 'baro-unit-roll',
     takes: { unit: 'product', way: 'one', fit: 'up', picks: ['product', 'roll', 'bar'], max: 1, over: 'refuse', mixed: 'refuse', order: 'tree' },
-    options: CARDS_OPTIONS, Body: makeCardsBody('stats'), min: { w: 320, h: 220 }, toOld: toRollScreen,
+    options: CARDS_OPTIONS, Body: makeCardsBody('stats'), min: { w: 320, h: 220 }, done: true, // (15 켬)
   },
 ]);

@@ -10,10 +10,10 @@ import './terms';
 const ids = ['rollsum', 'rollcmp', 'rollstats'];
 
 describe('③ cards as windows — steps 1 ~ 3', () => {
-  it('three kinds on the 롤 분석 tab — on (걸음 4: their body) · not done: a build given out sends them to the old roll screen', () => {
+  it('three kinds on the 롤 분석 tab — done (걸음 15 켬): they open here in every build, none goes to the old frame', () => {
     for (const id of ids) {
       const k = KINDS.get(id)!;
-      expect([k.off, k.ribbon?.[0].tab, k.done, typeof k.toOld]).toEqual([undefined, 'tab.roll', undefined, 'function']);
+      expect([k.off, k.ribbon?.[0].tab, k.done, k.toOld]).toEqual([undefined, 'tab.roll', true, undefined]);
       expect(t(k.term)).not.toBe(k.term); // (named)
     }
   });

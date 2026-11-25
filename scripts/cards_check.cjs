@@ -1,5 +1,5 @@
 // 5단계 차례 2 (S5_차례2_걸음0_Cards.md): ③'s cards as 2판 windows — 롤 요약 · 프로파일 비교 · 롤 비교 — step by step.
-// Steps 1 ~ 3: the three on the 롤 분석 tab (the 개요 group, beside 롤 매트릭스). Step 4: each draws rc8's card from the
+// (Step 15: done — opened here in a build given out: no `?unfinished`.) Steps 1 ~ 3: the three on the 롤 분석 tab (the 개요 group, beside 롤 매트릭스). Step 4: each draws rc8's card from the
 // model's matrix — 롤 요약 says the rolls picked (or the model's when the model is picked) · 프로파일 비교 a line per roll
 // (five at most — more: the frame's refusal, unit-tested) · 롤 비교 the model's rolls whatever is picked (rc8's O ②) · the matrix asked once for the three.
 // Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/cards_check.cjs <base url>
@@ -18,7 +18,7 @@ const IDS = ['rollsum', 'rollcmp', 'rollstats'];
     const asked = { matrix: 0 }, bad = [];
     p.on('request', (r) => { if (/\/matrix\?/.test(r.url())) asked.matrix++; });
     p.on('response', (r) => { if (r.status() >= 400 && r.url().includes('/api/')) bad.push(`${r.status()} ${r.url().split('?')[0]}`); });
-    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+    await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.waitForTimeout(200);
     const got = [];
