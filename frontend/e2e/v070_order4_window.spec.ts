@@ -31,7 +31,8 @@ test('2판: 풀링 추세 · 마진·Grade — model · two rolls · the what-if
   const pw = page.locator('.core-win', { has: pb }), mw = page.locator('.core-win', { has: mb });
   await expect(pb.locator('.chip').first()).toContainText('확정 창', { timeout: 60_000 }); // (the fixture's few bars — its lines may be empty)
   await expect(pw.locator('.core-win-line')).toHaveText('롤 3개 — 고른 롤과 무관');
-  await expect(mw.locator('.core-win-line')).toHaveText('모델의 롤 모두 (표시 중 3개)', { timeout: 30_000 });
+  // (S5-9 §2 ①: the head says the answer's bar · B 이하 too — waiting for them waits for the answer)
+  await expect(mw.locator('.core-win-line')).toHaveText(/^모델의 롤 모두 \(표시 중 3개\) · bar \d+ · B 이하 \d+$/, { timeout: 30_000 });
   const wi = mw.locator('.core-win-tools [data-cmd="margin.whatif"]');
   await expect(wi).toHaveAttribute('aria-disabled', 'true');
   await expect(wi).toHaveAttribute('data-tip-off', '롤을 1 ~ 4개 고르면 계산합니다');
@@ -45,7 +46,7 @@ test('2판: 풀링 추세 · 마진·Grade — model · two rolls · the what-if
   await page.getByTestId('explorer-foot').locator('[data-cmd="explorer.unpick"]').click();
   await row(page, 4, 'R1').click();
   await row(page, 4, 'R2').click({ modifiers: [MOD] });
-  await expect(mw.locator('.core-win-line')).toHaveText('고른 롤 2개', { timeout: 30_000 });
+  await expect(mw.locator('.core-win-line')).toHaveText(/^고른 롤 2개 · bar \d+ · B 이하 \d+$/, { timeout: 30_000 });
   await expect(pw.locator('.core-win-line')).toHaveText('롤 3개 — 고른 롤과 무관'); // (not the rolls picked)
   await expect(wi).not.toHaveAttribute('aria-disabled', 'true');
   await wi.click();
