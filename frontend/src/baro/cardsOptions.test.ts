@@ -4,18 +4,18 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../core/terms';
 import { KINDS } from './kinds';
 import { METRIC } from './cardsOptions';
+import { cardsTarget } from './cardsBody';
 import './terms';
 
 const ids = ['rollsum', 'rollcmp', 'rollstats'];
 
 describe('③ cards as windows — steps 1 ~ 3', () => {
-  it('three kinds on the 롤 분석 tab, off with their reason until the body comes (U-46)', () => {
+  it('three kinds on the 롤 분석 tab — on (걸음 4: their body) · not done: a build given out sends them to the old roll screen', () => {
     for (const id of ids) {
       const k = KINDS.get(id)!;
-      expect([k.off, k.ribbon?.[0].tab, k.done]).toEqual(['baro.off.cardsBody', 'tab.roll', undefined]);
+      expect([k.off, k.ribbon?.[0].tab, k.done, typeof k.toOld]).toEqual([undefined, 'tab.roll', undefined, 'function']);
       expect(t(k.term)).not.toBe(k.term); // (named)
     }
-    expect(t('baro.off.cardsBody')).toContain('옛 틀');
   });
   it('the index: one group option shared by the three (the same value), the matrix\'s 22 · first 최종 등급 · named in rc8\'s words', () => {
     for (const id of ids) expect(KINDS.get(id)!.options).toContain(METRIC);
@@ -27,5 +27,17 @@ describe('③ cards as windows — steps 1 ~ 3', () => {
     expect([s.unit, s.fit, s.same, s.max]).toEqual(['roll', 'both', ['product'], undefined]);
     expect([c.unit, c.max, c.over]).toEqual(['roll', 5, 'refuse']);
     expect([st.unit, st.fit, st.max, st.over]).toEqual(['product', 'up', 1, 'refuse']);
+  });
+});
+
+describe('걸음 4: the cards\' target', () => {
+  const R = (id: string) => ({ root: 'ds', kind: 'roll', id });
+  it('rolls (or bars) picked → those rolls; the model picked → none (rc8: the rolls shown); the model of either', () => {
+    const picked = cardsTarget([{ ref: R('EQ1|CM3|R1@t1'), from: [R('EQ1|CM3|R1@t1')] }, { ref: R('EQ1|CM3|R2@t2'), from: [{ root: 'ds', kind: 'bar', id: 'EQ1|CM3|t|Bar1|S1' }] }]);
+    expect([picked.model?.id, picked.rolls]).toEqual(['EQ1|CM3', ['R1@t1', 'R2@t2']]);
+    const all = cardsTarget([{ ref: R('EQ1|CM3|R1@t1'), from: [{ root: 'ds', kind: 'product', id: 'EQ1|CM3' }] }]);
+    expect([all.model?.id, all.rolls]).toEqual(['EQ1|CM3', []]);
+    const m = cardsTarget([{ ref: { root: 'ds', kind: 'product', id: 'EQ1|CM3' }, from: [] }]);
+    expect([m.model?.id, m.rolls]).toEqual(['EQ1|CM3', []]);
   });
 });

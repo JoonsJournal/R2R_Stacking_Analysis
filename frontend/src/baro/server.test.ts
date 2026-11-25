@@ -39,3 +39,17 @@ describe('the FP 차트\'s questions (5단계 차례 1 걸음 7)', () => {
     expect(urls).toEqual([`/api/bar?uid=${e}&ref=datum&mode=odd&dataset=ds1`, `/api/bars/u/${e}/fp-series?value=actual&dataset=ds1`, `/api/bars/u/${e}/segments?cams=true&dataset=ds1`]);
   });
 });
+
+describe('③ cards\' questions (5단계 차례 2)', () => {
+  it('the model\'s matrix (index · columns) · its bars · the rolls\' conclusion — the old endpoints, in the data set', async () => {
+    const urls: string[] = [];
+    const f = (async (u: string) => { urls.push(u); return new Response('{}', { status: 200 }); }) as unknown as typeof fetch;
+    const target = `ok|whole|${keyOf({ root: 'ds1', kind: 'product', id: 'EQ1|CM3' })}[]`;
+    const srv = realServer({ fetch: f });
+    await srv.ask({ what: 'matrix', root: 'ds1', target, opt: { metric: 'Tilt', col_mode: 'bar' } }, 'sum', 'w');
+    await srv.ask({ what: 'bars', root: 'ds1', target }, 'sum', 'w');
+    await srv.ask({ what: 'rollconclusion', root: 'ds1', target, opt: { rolls: ['R1@t1', 'R2@t2'] } }, 'sum', 'w');
+    expect(urls).toEqual(['/api/equipments/EQ1/matrix?product=CM3&metric=Tilt&col_mode=bar&dataset=ds1', '/api/equipments/EQ1/bars?product=CM3&dataset=ds1',
+      `/api/equipments/EQ1/roll-conclusion?product=CM3&rolls=${encodeURIComponent('R1@t1,R2@t2')}&dataset=ds1`]);
+  });
+});

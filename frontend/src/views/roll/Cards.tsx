@@ -4,6 +4,7 @@ import { appSettings } from '../../lib/appSettings';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, type BarSummary, type ConclusionFragment, type RollMatrix } from '../../api';
 import { useAsync } from '../../hooks';
+import { useWinData } from '../../lib/winData';
 import { FragmentLine } from '../../components/FragmentLine';
 import { sumDist } from '../../lib/qualityMetrics';
 import { GradeDistBar, GradeLegend } from '../../components/GradeLegend';
@@ -229,7 +230,9 @@ export function RollSummary({ m, rolls, bars, from, to, err = null, onRetry, onL
 const CONCL_MAX = 5;
 function RollConclusion({ m, rolls, onLink }: { m: RollMatrix; rolls: string[]; onLink?: (l: NonNullable<ConclusionFragment['link']>) => void }) {
   const on = rolls.length > 0 && rolls.length <= CONCL_MAX && !!m.equip_id;
-  const [r] = useAsync(() => (on ? api.rollConclusion(m.equip_id, { product: m.product, rolls }) : Promise.resolve(null)), [m.equip_id, m.product, rolls.join(','), on]);
+  const host = useWinData(); // (5단계 차례 2: a 2판 window gives the answer — the frame's store asked it; the old frame asks as before)
+  const [own] = useAsync(() => (on && !host ? api.rollConclusion(m.equip_id, { product: m.product, rolls }) : Promise.resolve(null)), [m.equip_id, m.product, rolls.join(','), on, !!host]);
+  const r = host ? ((host.concl?.data ?? null) as typeof own) : own;
   if (!on) return rolls.length > CONCL_MAX ? <div className="small muted" data-testid="roll-conclusion-many">롤을 {CONCL_MAX}개까지 고르면 한 줄 결론</div> : null;
   return r ? <FragmentLine frags={r.fragments} onLink={onLink} testid="roll-conclusion" /> : null;
 }

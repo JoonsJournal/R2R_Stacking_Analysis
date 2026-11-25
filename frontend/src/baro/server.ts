@@ -34,6 +34,13 @@ export function barOf(q: Question): string | null {
   const b = unitsOfKey(q.target).map((u) => u.ref).find((r) => r.kind === 'bar');
   return b ? b.id : null;
 }
+/** The model of a question's target (③'s cards — 5단계 차례 2): `EQ|P` → its equipment and model. */
+export function modelOf(q: Question): { eq: string; product: string } | null {
+  const m = unitsOfKey(q.target).map((u) => u.ref).find((r) => r.kind === 'product');
+  if (!m) return null;
+  const [eq, product] = m.id.split('|');
+  return { eq, product };
+}
 const withDs = (u: string, root: string) => `${u}${u.includes('?') ? '&' : '?'}dataset=${enc(root)}`;
 
 /** The analyses the 2판 asks now (more come with their windows). */
@@ -54,6 +61,11 @@ export const ANALYSES: Record<string, Analysis> = {
   bar: { url: (q) => `/bar?${new URLSearchParams({ uid: barOf(q)!, ref: 'datum', mode: String(q.opt?.mode ?? 'all') })}` },
   fpseries: { url: (q) => `/bars/u/${enc(barOf(q)!)}/fp-series?value=${enc(String(q.opt?.value ?? 'rel'))}` },
   camsegs: { url: (q) => `/bars/u/${enc(barOf(q)!)}/segments?cams=true` },
+  // ③'s cards (5단계 차례 2): the model's matrix (every roll — the cards choose theirs) · its bars (롤 요약) · the rolls' one-line
+  // conclusion (롤 요약 — 1 ~ 5 rolls). The old endpoints.
+  matrix: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/matrix?${new URLSearchParams({ product: m.product, metric: String(q.opt?.metric ?? 'final_grade'), col_mode: String(q.opt?.col_mode ?? 'bar') })}`; } },
+  bars: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/bars?product=${enc(m.product)}`; } },
+  rollconclusion: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/roll-conclusion?product=${enc(m.product)}&rolls=${enc(((q.opt?.rolls as string[]) ?? []).join(','))}`; } },
   // a long one: the roll diagnosis — prepared roll by roll as a job, then read
   diagnosis: {
     prepare: (q) => { const r = rollsOf(q)!; return `/jobs/prepare?what=diagnosis&eq=${enc(r.eq)}&product=${enc(r.product)}&rolls=${enc(r.rolls.join(','))}${ex(q)}`; },
