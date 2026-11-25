@@ -201,7 +201,10 @@ function MatrixBands(props: BodyProps & { b: Bands }) {
   const { b, opt, win, view, report, resolved } = props;
   const openAll = b.total <= BAND_OPEN_ALL;
   const [open, setOpen] = useState<Set<string>>(() => new Set(openAll ? b.bands.map((x) => x.model.id) : []));
-  useEffect(() => { setOpen(new Set(openAll ? b.bands.map((x) => x.model.id) : [])); }, [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (the open bands start again only when the bands change — not when the current one moves inside them: the resolve's key
+  //  holds the current one, and a press in a band of a large pick folded every band again — 걸음 7's measure caught it)
+  const bandsKey = b.bands.map((x) => x.model.id).join(',');
+  useEffect(() => { setOpen(new Set(openAll ? b.bands.map((x) => x.model.id) : [])); }, [bandsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ms, setMs] = useState<Record<string, RollMatrix | null>>({});
   const onM = useMemo(() => (id: string, m: RollMatrix | null) => setMs((p) => (p[id] === m ? p : { ...p, [id]: m })), []);
   const apis = useRef(new Map<string, BandApi>()).current;
