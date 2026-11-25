@@ -100,6 +100,13 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
   useWindowHandlers(win, handlers);
   const eqp = model ? model.id.split('|') : ['', ''];
   const rollRef = (rollId: string): TargetRef => ({ root: model!.root, kind: 'roll', id: `${eqp[0]}|${eqp[1]}|${rollId}` });
+  // a cell's bar, placed under its roll in the tree first (the matrix knows it — the frame then sees the bar inside the set's
+  // model even before the roll's bars are read: a click in a roll the explorer had not opened replaced the set by that bar)
+  const barAt = (i: number): TargetRef => {
+    const ref: TargetRef = { root: model!.root, kind: 'bar', id: m!.cells.uid[i] };
+    baroTree()?.place(ref, rollRef(m!.rows[m!.cells.row[i]].roll_id));
+    return ref;
+  };
   // the tree reads the current bar's roll (as the FP run chart's link): a bar chosen here — or kept from before a reload —
   // is then known to the frame (its path), so the windows following the group resolve it (step 14: 롤 요약 waited for good)
   const selRow = m && selUid ? m.cells.row[m.cells.uid.indexOf(selUid)] : undefined;
@@ -117,12 +124,12 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu, tip, look, re
           <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
             cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} maxH={h} selUid={selUid}
             onRowHeader={(row, k) => { if (model) pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); }}
-            onCell={(i, k) => { if (model) pick({ root: model.root, kind: 'bar', id: m.cells.uid[i] }, { ctrl: k?.ctrl, shift: k?.shift }); }}
+            onCell={(i, k) => { if (model) pick(barAt(i), { ctrl: k?.ctrl, shift: k?.shift }); }}
             onSelect={(r) => setRegion(r ? r.cells : null)} pointer={pointer}
-            onTip={tip} onDouble={(i) => { if (model) look({ root: model.root, kind: 'bar', id: m.cells.uid[i] }); }} // (걸음 8: the frame's tooltip · the detail pane — U-43)
+            onTip={tip} onDouble={(i) => { if (model) look(barAt(i)); }} // (걸음 8: the frame's tooltip · the detail pane — U-43)
             inFrame paint={mxPaint} blocked={() => onTopCount() > 0} api={api} onContext={(at, x, y) => { // (걸음 9: the place's quick menu — NOTE_1125 8.5)
               if (!model) return;
-              const bar = (i: number): TargetRef => ({ root: model.root, kind: 'bar', id: m.cells.uid[i] });
+              const bar = (i: number): TargetRef => barAt(i);
               if (at.cell != null && region?.includes(at.cell)) menu({ place: 'region', ref: bar(at.cell), refs: region.map(bar), head: t('baro.matrix.at.region', { n: region.length }) }, x, y);
               else if (at.cell != null) menu({ place: 'cell', ref: bar(at.cell) }, x, y);
               else if (at.row != null) menu({ place: 'row', ref: rollRef(m.rows[at.row].roll_id) }, x, y);
