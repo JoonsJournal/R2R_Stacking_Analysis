@@ -1,0 +1,79 @@
+// 5단계 차례 3-가 걸음 4 (S5_차례3가_걸음0_매트릭스.md): the roll matrix in a 2판 window — rc8's MatrixPanel (props only) given
+// the model's matrix (the frame's store asks it — the cards' very question when the index · columns are the same), the
+// rolls and bar picked as its marks (rc8's 둘레: the model's other rolls stay), the row order (행 정렬 · 고른 롤만), the
+// overlay · cell display · colour range · dim from the options. A row head or a cell picks that roll · bar (the frame's
+// pick — the window does not decide what a click does); modifiers · the region · the pointer are step 6.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { RollMatrix } from '../api';
+import { CellSay } from '../core/frame';
+import { color, theme } from '../core/style/theme';
+import { useResult, type Question } from '../core/results';
+import { keyOf, type TargetRef } from '../core/targets/types';
+import type { BodyProps } from '../core/windows/kind';
+import { PaintProvider, type Paint } from '../lib/chartPaint';
+import { limitsFor, scaleFor } from '../lib/matrixColor';
+import type { RangeMode } from '../lib/analysisSettings';
+import MatrixPanel from '../views/roll/MatrixPanel';
+import { askSettings, useOldSettings } from './oldSettings';
+import { SettingsSay } from './SettingsSay';
+import './oldParts.css';
+
+export function MatrixBody({ resolved, opt, win, pick }: BodyProps) {
+  const th = theme();
+  const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
+  const settings = useOldSettings(); // (rc8's limits · the quality cut)
+  const u = resolved.units[0];
+  const model = u?.ref.kind === 'product' ? u.ref : null;
+  const marks = u?.marks ?? [];
+  // (the rolls · bar picked are marks; a roll · bar made the current one inside the model — a click here or in the explorer:
+  //  ARCH_02's rule — is drawn as chosen too)
+  const cur = resolved.cur.ref;
+  const picked = useMemo(() => {
+    const rs = marks.filter((x) => x.kind === 'roll').map((x) => x.id.split('|').slice(2).join('|'));
+    return rs.length ? rs : cur?.kind === 'roll' ? [cur.id.split('|').slice(2).join('|')] : [];
+  }, [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const selUid = marks.find((x) => x.kind === 'bar')?.id ?? (cur?.kind === 'bar' ? cur.id : null);
+  const metric = (opt.metric as string) ?? 'final_grade', col = (opt.col as string) ?? 'bar';
+  const target = model ? `ok|whole|${keyOf(model)}[]` : '';
+  const q = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric, col_mode: col } } : null), [target, metric, col]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = useResult(win, q, 'sum');
+  const m = (r.cell?.data ?? null) as RollMatrix | null;
+  const scale = useMemo(() => (m ? scaleFor(m, ((opt.range as RangeMode) ?? 'auto')) : null), [m, opt.range]);
+  const lim = m && settings.k === 'ready' ? limitsFor(m.metric) : null;
+  const order = useMemo(() => {
+    if (!m) return [];
+    let idx = m.rows.map((_, i) => i);
+    if (opt.onlySel && picked.length) idx = idx.filter((i) => picked.includes(m.rows[i].roll_id));
+    if (opt.sort !== 'mean') return idx;
+    const key = (i: number) => { const v = m.rows[i].mean; return v == null ? -Infinity : m.kind === 'diverging' ? Math.abs(v) : m.lower_is_worse ? -v : v; };
+    return idx.sort((a, b) => key(b) - key(a));
+  }, [m, opt.sort, opt.onlySel, picked]);
+  // (the window's height is the matrix's — rc8's divider is the window's size here)
+  const box = useRef<HTMLDivElement | null>(null);
+  const [h, setH] = useState(480);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const ro = new ResizeObserver(() => setH(Math.max(160, Math.floor(el.getBoundingClientRect().height) - 96)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [settings.k]);
+  const eqp = model ? model.id.split('|') : ['', ''];
+  const rollRef = (rollId: string): TargetRef => ({ root: model!.root, kind: 'roll', id: `${eqp[0]}|${eqp[1]}|${rollId}` });
+  if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
+  return (
+    <div ref={box} className="baro-matrix-body baro-old" data-testid="matrix-body" data-model={model?.id} data-ds={model?.root} data-rolls={picked.join(',')} data-sel={selUid ?? ''} data-nrows={m ? order.length : 0}
+      style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      {m && (
+        <PaintProvider value={paint}>
+          <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
+            cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} maxH={h} selUid={selUid}
+            onRowHeader={(row) => { if (model) pick(rollRef(m.rows[row].roll_id), {}); }}
+            onCell={(i) => { if (model) pick({ root: model.root, kind: 'bar', id: m.cells.uid[i] }, {}); }}
+            onSelect={() => {}} />
+        </PaintProvider>
+      )}
+      <CellSay cell={r.cell} start={r.start} leave={r.leave} />
+    </div>
+  );
+}

@@ -73,7 +73,7 @@ test('S-8: to the old frame for an analysis not moved — the door back: the win
   await expect(page.getByTestId('fprun-body').first().getByTestId('fprun-chart').first()).toBeVisible({ timeout: 60_000 });
   const before = await foot(page);
   await page.locator('.core-ribbon-tabs [data-tab="tab.roll"]').click();
-  await page.locator('.core-ribbon [data-cmd="baro.roll.matrix"]').click(); // (not moved — rc8's roll screen in the old frame)
+  await page.locator('.core-ribbon [data-cmd="baro.roll.datum"]').click(); // (not moved — rc8's roll screen in the old frame)
   await expect(page.getByTestId('frame-door')).toBeVisible({ timeout: 30_000 });
   expect(new URL(page.url()).pathname).toMatch(/^\/roll/);
   await page.getByTestId('frame-door').click();

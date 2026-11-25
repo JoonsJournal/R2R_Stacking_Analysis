@@ -10,9 +10,8 @@ import './terms';
 
 describe('the roll matrix — steps 1 ~ 3', () => {
   const k = KINDS.get('rollmatrix')!;
-  it('on the 롤 분석 tab (big) · off with its reason until the body comes', () => {
-    expect([k.ribbon?.[0].tab, k.ribbon?.[0].big, k.off]).toEqual(['tab.roll', true, 'baro.off.matrixBody']);
-    expect(t(k.off!)).toContain('옛 틀');
+  it('on the 롤 분석 tab (big) · on (걸음 4) · not done: a build given out sends it to the old roll screen (the ribbon\'s old row gone — one button)', () => {
+    expect([k.ribbon?.[0].tab, k.ribbon?.[0].big, k.off, k.done, typeof k.toOld]).toEqual(['tab.roll', true, undefined, undefined, 'function']);
   });
   it('takes the model whole — rolls · bars picked are marks (rc8\'s 둘레 · risk 2) · one model (3-가)', () => {
     expect([k.takes.unit, k.takes.fit, k.takes.part, k.takes.mark, k.takes.max, k.takes.mixed]).toEqual(['product', 'up', 'whole', ['roll', 'bar'], 1, 'refuse']);

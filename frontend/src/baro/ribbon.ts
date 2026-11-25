@@ -48,7 +48,6 @@ export const ROWS: Row[] = [
   rollTab('roll.margin', 'a-margin', 'margin', [e('baro.g.quality'), r('baro.g.quality')]),
   { id: 'go.roll', term: 'baro.c.go.roll', one: 'baro.c1.go.roll', icon: 'o-ro', places: [e('baro.g.next'), b('baro.g.next'), c('baro.g.next')], old: 'roll' },
   // 롤 분석
-  { id: 'roll.matrix', term: 'baro.c.roll.matrix', one: 'baro.c1.roll.matrix', icon: 'a-matrix', places: [r('baro.g.overview')], old: 'roll' },
   rollTab('roll.trend', 'a-trend', 'trend', [h('baro.g.often'), r('baro.g.flow')]),
   rollTab('roll.datum', 'a-datum', 'datum', [r('baro.g.flow')]),
   rollTab('roll.layers', 'a-heat', 'layers', [r('baro.g.dist')]),

@@ -107,7 +107,7 @@ const BASE = process.argv[2];
       await row(d, 2, 0).locator('.core-fold').click(); await row(d, 3, 0).locator('.core-fold').click(); await d.waitForTimeout(400);
       await row(d, 4, 0).click(); await d.waitForTimeout(150);
       await d.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await d.waitForTimeout(100);
-      await Promise.all([d.waitForURL(/\/roll\//, { timeout: 15000 }), d.click('[data-cmd="baro.roll.matrix"]')]);
+      await Promise.all([d.waitForURL(/\/roll\//, { timeout: 15000 }), d.click('[data-cmd="baro.roll.datum"]')]);
       await d.waitForTimeout(1000);
       check('6.1: the data set in use goes with it (not the old app\'s default)', new URL(d.url()).searchParams.get('dataset') === other.id, d.url());
     }

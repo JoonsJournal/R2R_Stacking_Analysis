@@ -390,7 +390,6 @@ registerTerms({
   // 5단계 차례 3-가 — the roll matrix (rc8's words)
   'baro.kind.rollmatrix': '롤 매트릭스',
   'baro.kind.rollmatrix.one': '한 모델의 롤 모두 — 줄 = 롤 · 칸 = bar · 색 = 지수 하나 · 위 = 열 평균 · 오른쪽 = 롤 평균',
-  'baro.off.matrixBody': '아직 새 틀에서 열지 못합니다 — 지금은 롤 분석의 [롤 매트릭스](옛 틀)로 봅니다',
   'baro.opt.matrix.col': '열 기준',
   'baro.opt.matrix.col.bar': 'bar 순번',
   'baro.opt.matrix.col.cum': '누적 층수',
