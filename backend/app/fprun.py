@@ -20,6 +20,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from . import layer_name
 from .store import bar_cams, bar_layers, bar_margin, store
 
 PAUSE_MIN = 30.0  # a stop longer than this is marked between bars (⏸ n분)
@@ -287,7 +288,7 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
         with np.errstate(invalid="ignore"):
             corr = np.any(np.abs(raw - (dat + d)) > 1e-6, axis=(1, 2))  # (the same test as fp-series' flag 1)
         n = int(keep.sum())
-        bars.append({"uid": r.uid, "label": str(r.label), "roll_id": str(r.roll_id), "i0": pos, "i1": pos + n, "ng": bool(is_ng),
+        bars.append({"uid": r.uid, "label": str(r.label), "roll_id": str(r.roll_id), "dummy": layer_name.dummy_of(getattr(r, "src", None)), "i0": pos, "i1": pos + n, "ng": bool(is_ng),
                      "restart": bool(int(getattr(r, "n_segments", 1) or 1) > 1), "n_layers": int(len(z)),
                      "gap_before_min": round(gap, 1) if gap is not None and gap >= PAUSE_MIN else None,
                      "t0": st.isoformat() if pd.notna(st) else None, "t1": en.isoformat() if pd.notna(en) else None,
@@ -385,7 +386,7 @@ def fp_layers(eq: str, product: str, rolls: list[str], key: str) -> dict:
             off = np.asarray(c.get("off") or [False] * raw.shape[1], dtype=bool)  # a camera OFF in this bar: no value (its numbers mean nothing)
             raw, d, dat = (np.where(off[None, :, None], np.nan, a) for a in (raw, d, dat))
             r3 = lambda a: np.round(np.where(np.isfinite(a), a, np.nan), 3)  # noqa: E731
-            bars.append({"uid": r.uid, "label": str(r.label), "roll": str(r.roll_id), "ng": r.status == "ng",
+            bars.append({"uid": r.uid, "label": str(r.label), "roll": str(r.roll_id), "dummy": layer_name.dummy_of(getattr(r, "src", None)), "ng": r.status == "ng",
                          "t0": pd.to_datetime(r.start_time).isoformat() if pd.notna(r.start_time) else None,
                          "t1": pd.to_datetime(r.end_time).isoformat() if pd.notna(r.end_time) else None,
                          "layer": [int(k) for k in c["layer_idx"]], "odd": [bool(o) for o in odd],

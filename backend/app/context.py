@@ -22,6 +22,7 @@ import pandas as pd
 
 from barshape import datumtrend as dt
 
+from . import layer_name
 from .store import bar_segments, store
 
 BASELINE_MIN = 30
@@ -215,7 +216,7 @@ def flags(uid: str, r, ctx: dict, key: str) -> list[dict]:
         if sig_bar is not None and sig_roll and sig_bar >= 2 * sig_roll:
             why.append(f"Datum 층 흔들림 {sig_bar:.2f} µm = 롤 평소의 {sig_bar / sig_roll:.1f}배")
         if early:
-            why.append(f"Datum 층 안 사건 {', '.join(str(e['layer']) + '층' for e in early[:3])}")
+            why.append(f"Datum 층 안 사건 {', '.join(layer_name.name(e['layer'], layer_name.bar_dummy(uid)) for e in early[:3])}")
         out.append({"key": "datum_uncertain", "text": "기준 불확실", "why": " · ".join(why), "affects": "마진율·등급, 모든 지수", "tone": "caution"})
     single = [s for s in seg["segments"] if s.get("pattern") == "single_cam" and s["class"] != "flat"] + \
              [e for e in seg["events"] if e.get("pattern") == "single_cam" and e["kind"] != "spike"]

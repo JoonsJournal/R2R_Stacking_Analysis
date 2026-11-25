@@ -19,6 +19,8 @@ G9 (D3 4장) — the same fragments for ③ and ②: L1~L5 the rolls' summary (c
 
 from __future__ import annotations
 
+from . import layer_name
+
 GROUP_KO = {"group_trend": "형상·추세 (Trend)", "group_jitter": "층별 흔들림 (Jitter)", "group_datum": "초기 (Datum offset)"}
 METRIC_KO = {"tilt_md": "경사 MD (Tilt MD)", "tilt_cd": "경사 CD (Tilt CD)", "scale": "간격 (Scale)", "twist": "비틀림 (Twist)",
              "zigzag": "엇갈림 (Zigzag)", "jitter": "흔들림 (Jitter)"}
@@ -96,7 +98,9 @@ def conclude_roll(rolls: list[dict], equip: dict | None, worse_groups: dict[str,
                       "link": {"tab": "margin"}, "tone": None if share >= 0.5 else "weak"})
     if recurring:  # L3
         r = max(recurring, key=lambda r: r["n_bars"] / max(r["n_roll"], 1))
-        frags.append({"rule": "L3", "text": f"{r['layer']}층 {SIGNAL_KO.get(r['signal'], r['signal'])} {KIND_KO.get(r['kind'], r['kind'])} 반복 ({r['n_bars']}/{r['n_roll']} bar) — 높이에 따른 원인 가능성",
+        # (roll-level: one layer across the roll's bars — the engine's product number; with dummies of differing n per bar
+        #  the machine's number is not one — decided with the field's answer, U-133)
+        frags.append({"rule": "L3", "text": f"{layer_name.name(r['layer'])} {SIGNAL_KO.get(r['signal'], r['signal'])} {KIND_KO.get(r['kind'], r['kind'])} 반복 ({r['n_bars']}/{r['n_roll']} bar) — 높이에 따른 원인 가능성",
                       "link": {"tab": "layers", "layer": r["layer"]}, "tone": None})
     if datum and (datum.get("move") or {}).get("bar") is not None:  # L4
         frags.append({"rule": "L4", "text": datum["move"]["text"], "link": {"tab": "datum"}, "tone": None})
@@ -122,9 +126,10 @@ def datum_fragments(parts: dict, uids: list[str]) -> list[dict]:
 
 def conclude(bundle: dict, ctx: dict) -> dict:
     frags: list[dict] = []
+    dn = layer_name.bar_dummy(bundle["uid"]) if bundle.get("uid") else 0  # (the machine's numbers — U-133)
     grade = bundle.get("grade") or {}
     for c in (grade.get("changes") or [])[-2:]:  # R1
-        frags.append({"rule": "R1", "text": f"{c['layer']}층 {c.get('from') or '?'}→{c.get('to') or '?'}", "link": {"layer": c["layer"]}})
+        frags.append({"rule": "R1", "text": f"{layer_name.name(c['layer'], dn)} {c.get('from') or '?'}→{c.get('to') or '?'}", "link": {"layer": c["layer"]}})
     cause = bundle.get("cause") or {}
     groups = cause.get("groups") or {}
     mg = cause.get("main_group")
@@ -138,7 +143,7 @@ def conclude(bundle: dict, ctx: dict) -> dict:
         s = max(segs, key=lambda s: abs(s.get("delta_um") or 0.0))
         weak = str(s["class"]).startswith("weak")
         arrow = "▲" if (s.get("slope_um_per_100") or 0) >= 0 else "▼"
-        frags.append({"rule": "R3", "text": f"{METRIC_KO.get(s['metric'], s['metric'])} {s['k_start']}~{s['k_end']}층 {arrow}" + (" (가능성)" if weak else ""),
+        frags.append({"rule": "R3", "text": f"{METRIC_KO.get(s['metric'], s['metric'])} {layer_name.span(s['k_start'], s['k_end'], dn)} {arrow}" + (" (가능성)" if weak else ""),
                       "link": {"segment": f"{s['metric']}:{s['k_start']}-{s['k_end']}"}, "tone": "weak" if weak else None})
     base = ctx.get("baseline") or {}
     # only ≥ 2× (rc4: a small ratio — 0.1×, 0.3× — stays on the index card's "평소 n배", not in the conclusion)
@@ -150,7 +155,7 @@ def conclude(bundle: dict, ctx: dict) -> dict:
     rec = ctx.get("recurring") or []
     if rec:  # R5
         r = max(rec, key=lambda r: r["n_bars"])
-        frags.append({"rule": "R5", "text": f"{r['layer']}층 {SIGNAL_KO.get(r['signal'], r['signal'])} {KIND_KO.get(r['kind'], r['kind'])} — 이 롤 {r['n_bars']}개 bar 에서 반복 (높이에 따른 원인 가능성)",
+        frags.append({"rule": "R5", "text": f"{layer_name.name(r['layer'], dn)} {SIGNAL_KO.get(r['signal'], r['signal'])} {KIND_KO.get(r['kind'], r['kind'])} — 이 롤 {r['n_bars']}개 bar 에서 반복 (높이에 따른 원인 가능성)",
                       "link": {"view": "roll", "layer": r["layer"]}})
     st = ctx.get("stop") or {}
     if st.get("pause_before_min"):  # R6

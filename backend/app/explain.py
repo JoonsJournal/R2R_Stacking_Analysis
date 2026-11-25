@@ -20,6 +20,7 @@ import numpy as np
 from barshape import chain as core
 from barshape import decompose, segments_trend
 
+from . import layer_name
 from .store import bar_geometry, bar_layers, bar_margin, bar_margin_cause, bar_segments, store
 
 WINDOW = 10
@@ -121,7 +122,7 @@ def explain(uid: str, of: str, key: str, layer: int | None = None, metric: str |
              {"key": "margin", "title": "④ 마진 (Margin)", **margin},
              {"key": "grade", "title": "⑤ 등급 (Grade)", **grade}]
     return {"uid": uid, "of": of, "focus": list(focus), "window": {"before": _span(z, before), "after": _span(z, after)},
-            "steps": steps, "conclusion": _conclusion(of, shape, fp, ch["layer"], margin, grade, focus)}
+            "steps": steps, "conclusion": _conclusion(of, shape, fp, ch["layer"], margin, grade, focus, layer_name.bar_dummy(uid))}
 
 
 def _index_values(feats, index: str) -> dict:
@@ -193,9 +194,9 @@ def _margin_grade(mg, z, focus, of, shape, before, after) -> tuple[dict, dict]:
     return margin, {"available": True, "final": "ABCDE"[last - 1] if last else None, "changes": changes}
 
 
-def _conclusion(of, shape, fp, layer, margin, grade, focus) -> str:
+def _conclusion(of, shape, fp, layer, margin, grade, focus, dn: int = 0) -> str:
     lo, hi = focus
-    where = f"{lo}층" if lo == hi else f"{lo}~{hi}층"
+    where = layer_name.span(lo, hi, dn)  # (the machine's numbers — U-133)
     comp = max(((k, abs(v)) for k, v in layer.items() if v is not None), key=lambda kv: kv[1], default=(None, 0))[0]
     comp_ko = {"translation_md": "이동 MD", "translation_cd": "이동 CD", "scale_x": "간격 x", "scale_y": "간격 y",
                "rotation": "회전", "shear": "전단", "local": "국부"}.get(comp or "", "")
@@ -206,5 +207,5 @@ def _conclusion(of, shape, fp, layer, margin, grade, focus) -> str:
     if margin.get("available") and margin.get("used_pp") is not None:
         s += f", 마진 {margin['used_pp']:.1f} %p 소모"
     if grade.get("available") and grade.get("changes"):
-        s += " → " + ", ".join(f"{c['layer']}층 {c['to']}" for c in grade["changes"][:3])
+        s += " → " + ", ".join(f"{layer_name.name(c['layer'], dn)} {c['to']}" for c in grade["changes"][:3])
     return s

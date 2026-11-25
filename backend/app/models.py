@@ -133,6 +133,7 @@ class BarDetail(BaseModel):
     mode: str = "all"
     reference: ReferenceInfo
     nominal: dict
+    dummy: int = 0  # the first n layers the source marked as dummies (U-133 — none yet): a person reads layer k as k + n
     shape_label: str
     shape_kinds: list[str]
     weak_kinds: list[str] = []

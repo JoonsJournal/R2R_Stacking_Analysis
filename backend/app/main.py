@@ -18,7 +18,7 @@ from barshape import pipeline, pooling
 from . import aggregate as agg
 from . import jobs as jobmod
 from . import db as dbapi
-from . import equipment_sizes, logs, paths, qapi, quality
+from . import equipment_sizes, layer_name, logs, paths, qapi, quality
 from . import matrix as mx
 from . import models as m
 from .store import View, bar_detail, diff_dict, feature_dict, store
@@ -286,6 +286,7 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
     return m.BarDetail(
         uid=uid, label=row.label, status=row.status, product=row["product"], equip_id=row.equip_id,
         bar_id=int(row.bar_id), roll_id=str(row.roll_id), epoch_id=str(row.epoch_id), mode=mode, reference=ref_info,
+        dummy=layer_name.dummy_of(seg_src),
         nominal={"name": nom.name, "is_default": bool(nom.is_default), "a_um": nom.a, "b_um": nom.b,
                  "layer_pitch_mm": nom.layer_pitch_mm, "layer_thickness_um": nom.layer_thickness_um,
                  "corners": nom.corners(),
@@ -493,6 +494,7 @@ def bar_fp_xlsx(uid: str):
         raise HTTPException(404, f"unknown bar {uid}")
     raw = fpseries.fp_series(uid, "raw", store.key)
     rel = fpseries.fp_series(uid, "rel", store.key)
+    dn = layer_name.bar_dummy(uid)  # (the 층 column: the machine's numbers — U-133)
     if raw is None:
         raise HTTPException(404, f"bar {uid} has no camera rows")
     head = ["층", "시각", "홀짝", "등급", "카메라", "측정값 X", "측정값 Y", "보정값 X", "보정값 Y", "Datum 상대값 X", "Datum 상대값 Y", "표시"]  # RC5 3 names
@@ -507,7 +509,7 @@ def bar_fp_xlsx(uid: str):
                 tt = t
             g = (raw["grade"] or [None] * len(raw["layers"]))[i]
             gl = None if g in (None, "") else ("ABCDE"[int(float(g)) - 1] if str(g).replace(".", "", 1).isdigit() else str(g))
-            rows.append([k, tt, "홀" if raw["parity"][i] else "짝", gl, c["cam"],
+            rows.append([layer_name.shown(k, dn), tt, "홀" if raw["parity"][i] else "짝", gl, c["cam"],
                          c["raw_dx"][i], c["raw_dy"][i], c["ax"][i], c["ay"][i], r2["dx"][i], r2["dy"][i],
                          ["", "측정 의심(정리됨)", "값 없음(OFF 추정)"][c["flag"][i]]])
     name = f"FP_{uid.replace('|', '_')}.xlsx"
@@ -867,7 +869,7 @@ def _fp_run_xlsx(eq: str, rolls: str, product: str | None, value: str, ng: bool,
         b = r["bars"][lo["bar"][i]]
         for cam in cams:
             sx, sy = by.get((cam, "x")), by.get((cam, "y"))
-            rows.append([b["roll_id"], b["label"], lo["layer"][i], "홀" if lo["odd"][i] else "짝", "NG" if b["ng"] else "", cam,
+            rows.append([b["roll_id"], b["label"], layer_name.shown(lo["layer"][i], b.get("dummy", 0)), "홀" if lo["odd"][i] else "짝", "NG" if b["ng"] else "", cam,
                          sx["v"][i] if sx else None, sy["v"][i] if sy else None, sx["ma"][i] if sx else None, sy["ma"][i] if sy else None])
     if job is not None:
         job.step(1)

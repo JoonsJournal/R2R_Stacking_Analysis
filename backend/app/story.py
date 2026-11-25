@@ -13,6 +13,7 @@ import numpy as np
 
 from barshape import decisive, labels
 
+from . import layer_name
 from .store import bar_geometry, bar_layers, bar_margin, bar_segments, store
 
 # index card → the trend signals and the decisive kinds that explain it
@@ -61,6 +62,7 @@ def _num(v, nd=2) -> str:
 
 def index_story(uid: str, index: str, key: str) -> dict:
     sig, kinds = STORY.get(index, ((), ()))
+    dn = layer_name.bar_dummy(uid)  # (the machine's layer numbers — U-133; 0 until dummies are received)
     seg = bar_segments(uid, key)
     segs = [s for s in seg["segments"] if s["metric"] in sig]
     evs = [e for e in seg["events"] if e["signal"] in sig]
@@ -69,14 +71,14 @@ def index_story(uid: str, index: str, key: str) -> dict:
     moving = [s for s in segs if s["class"] != "flat"]
     if moving:
         s = max(moving, key=lambda s: abs(s.get("delta_um") or 0.0))
-        parts.append(f"{labels.name(s['metric'])} 이 {s['k_start']}~{s['k_end']}층에서 {_num(s['delta_um'])} µm "
+        parts.append(f"{labels.name(s['metric'])} 이 {layer_name.span(s['k_start'], s['k_end'], dn)}에서 {_num(s['delta_um'])} µm "
                      f"{CLASS_KO.get(s['class'], s['class'])} ({_num(s['slope_um_per_100'])} µm/100층, t {s['t_hac']:.1f}"
                      f"{', ' + PATTERN_KO.get(s['pattern'], s['pattern']) + (' ' + s['pattern_cam'] if s.get('pattern_cam') else '') if s.get('pattern') else ''})")
     big = [e for e in evs if e["kind"] in ("step", "kink")]
     if big:
         e = max(big, key=lambda e: abs(e["size"]))
         unit = " µm/100층" if e["kind"] == "kink" else " µm"
-        parts.append(f"{e['layer']}층 {KIND_KO[e['kind']]} {_num(e['size'])}{unit} ({PATTERN_KO.get(e['pattern'], e['pattern'])}"
+        parts.append(f"{layer_name.name(e['layer'], dn)} {KIND_KO[e['kind']]} {_num(e['size'])}{unit} ({PATTERN_KO.get(e['pattern'], e['pattern'])}"
                      f"{' ' + e['pattern_cam'] if e.get('pattern_cam') else ''})")
     if dec:
         by: dict[str, list] = {}
@@ -84,9 +86,9 @@ def index_story(uid: str, index: str, key: str) -> dict:
             by.setdefault(d["kind"], []).append(d)
         for k, ds in by.items():
             if k == "overlap":
-                parts.append("교집합의 변을 만든 층: " + ", ".join(f"{d['layer']}층({d['side']})" for d in ds))
+                parts.append("교집합의 변을 만든 층: " + ", ".join(f"{layer_name.name(d['layer'], dn)}({d['side']})" for d in ds))
             elif k in ("tilt", "bow"):
-                parts.append(f"{labels.name(k)} 영향 상위 층: " + ", ".join(f"{d['layer']}층" for d in ds))
+                parts.append(f"{labels.name(k)} 영향 상위 층: " + ", ".join(layer_name.name(d['layer'], dn) for d in ds))
     if not parts:
         parts.append("뚜렷한 추세 구간·사건 없음")
     return {"index": index, "sentence": " · ".join(parts), "segments": segs, "events": evs, "decisive": dec}
