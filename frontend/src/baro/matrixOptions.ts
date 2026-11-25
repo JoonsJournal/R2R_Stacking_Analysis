@@ -5,13 +5,12 @@
 // (the target set), following (the frame's sync), the matrix's height · head width (the window), zoom · place (the group's
 // view, kept per target), the legend (the detail pane), the stop rule and the edit mode (the old frame until stage 8 — U-128).
 import type { OptionDef } from '../core/windows/kind';
-import { METRIC } from './cardsOptions';
+import { COL, METRIC } from './cardsOptions';
 
 const T = (key: string) => `baro.opt.matrix.${key}`;
 const v = (key: string, ids: string[]) => ids.map((id) => ({ id, term: `baro.opt.matrix.${key}.${id}` }));
 
-/** The columns — the group's (the cards' 프로파일 비교 reads the same). */
-export const COL: OptionDef = { key: 'col', term: T('col'), scope: 'group', type: 'pick', toolsOne: true, values: v('col', ['bar', 'cum', 'norm']), initial: 'bar', calc: true, onTarget: 'keep', place: { tools: 20, detail: true, menu: true } };
+export { COL }; // (the columns — the group's: kept with the index in cardsOptions, one object for the cards and the matrix)
 
 export const MATRIX_OPTIONS: OptionDef[] = [
   METRIC, COL,

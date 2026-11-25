@@ -12,8 +12,11 @@ import {
 const H = 46, BAR_H = 32, PAD = 10;
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-export default function PeriodFilter({ m, from, to, onChange }: {
+export default function PeriodFilter({ m, from, to, onChange, clickClears = true }: {
   m: RollMatrix; from: string | null; to: string | null; onChange: (from: string | null, to: string | null) => void;
+  /** 5단계 차례 3-가 걸음 7 (review S5-3): false in a 2판 window — a plain press no longer clears the period (cleared by
+   *  the quick menu · Esc); the old frame keeps rc8's press. */
+  clickClears?: boolean;
 }) {
   const h = m.hist;
   const box = useRef<HTMLDivElement>(null);
@@ -84,7 +87,7 @@ export default function PeriodFilter({ m, from, to, onChange }: {
     frozen.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     if (!dr) return;
-    if (!dr.moved) { setLive(null); push(null, true); return; } // click = clear the filter
+    if (!dr.moved) { if (clickClears) { setLive(null); push(null, true); } return; } // click = clear the filter (rc8 — not in a 2판 window)
     const r = dragRange(a, dr.kind, dr.start, dr.tDown, pxToTime(a, localX(e)), !e.altKey);
     setLive(r);
     push(r, true);

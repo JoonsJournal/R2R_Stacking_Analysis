@@ -85,6 +85,27 @@ const BASE = process.argv[2];
       check(`step 6: a right click on a cell — the frame's quick menu for that bar ("${qh}") · the page stays`, /Bar ?\d+/.test(qh) && !/\/bar\//.test(p.url()), { qh, url: p.url() });
       await p.keyboard.press('Escape');
     }
+    { // 걸음 7 (review S5-3 · fix 13): the period is the group's view — dragged on the matrix's period bar: the matrix and the
+      // cards ask once in it (from · to) · 롤 요약's NG counts only in it · a plain press on the bar keeps it (rc8 cleared it)
+      await p.click('.core-ribbon [data-cmd="open.rollsum"]'); await p.getByTestId('cards-body-sum').getByTestId('sum-ng').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500); // (step 6 closed the cards)
+      const ng = async () => (await p.getByTestId('cards-body-sum').getByTestId('sum-ng').locator('.v').textContent().catch(() => '')) ?? '';
+      const ng0 = await ng();
+      const urls = [];
+      const on = (r) => { if (/\/matrix\?/.test(r.url())) urls.push(r.url()); };
+      p.on('request', on);
+      const b1 = p.getByTestId('matrix-body').first();
+      const pb = await b1.getByTestId('period-brush').boundingBox();
+      await p.mouse.move(pb.x + pb.width * 0.05, pb.y + pb.height * 0.5); await p.mouse.down();
+      await p.mouse.move(pb.x + pb.width * 0.35, pb.y + pb.height * 0.5, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(2500);
+      const ng1 = await ng();
+      const asked = urls.filter((u) => /from=/.test(u) && /to=/.test(u)).length;
+      const from1 = await b1.locator('[data-testid=brush-range]').getAttribute('data-from').catch(() => null);
+      await p.mouse.click(pb.x + pb.width * 0.7, pb.y + pb.height * 0.5); await p.waitForTimeout(1200);
+      const from2 = await b1.locator('[data-testid=brush-range]').getAttribute('data-from').catch(() => null);
+      p.off('request', on);
+      check(`step 7: a period dragged — the matrix and the cards asked ${asked} time(s) in it · 롤 요약's NG ${ng0} → ${ng1} (fix 13) · a plain press keeps it (${from1} → ${from2})`,
+        asked === 1 && ng1 !== ng0 && !!from1 && from1 === from2, { asked, urls: urls.slice(0, 3), ng0, ng1, from1, from2 });
+    }
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   check('no page error', errors.length === 0, errors);
   await b.close();

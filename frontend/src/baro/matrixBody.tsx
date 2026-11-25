@@ -15,6 +15,7 @@ import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { limitsFor, scaleFor } from '../lib/matrixColor';
 import type { RangeMode } from '../lib/analysisSettings';
 import MatrixPanel from '../views/roll/MatrixPanel';
+import PeriodFilter from '../views/roll/PeriodFilter';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import './oldParts.css';
@@ -36,7 +37,9 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu }: BodyProps) 
   const selUid = marks.find((x) => x.kind === 'bar')?.id ?? (cur?.kind === 'bar' ? cur.id : null);
   const metric = (opt.metric as string) ?? 'final_grade', col = (opt.col as string) ?? 'bar';
   const target = model ? `ok|whole|${keyOf(model)}[]` : '';
-  const q = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric, col_mode: col } } : null), [target, metric, col]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 걸음 7 (review S5-3 · NOTE_1125 6): the period is the group's view — the cards · this matrix (later 풀링) ask in it
+  const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
+  const q = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric, col_mode: col, ...(period?.from ? { from: period.from } : {}), ...(period?.to ? { to: period.to } : {}) } } : null), [target, metric, col, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const r = useResult(win, q, 'sum');
   const m = (r.cell?.data ?? null) as RollMatrix | null;
   const scale = useMemo(() => (m ? scaleFor(m, ((opt.range as RangeMode) ?? 'auto')) : null), [m, opt.range]);
@@ -76,6 +79,9 @@ export function MatrixBody({ resolved, opt, win, pick, view, menu }: BodyProps) 
       style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {m && (
         <PaintProvider value={paint}>
+          {/* (rc8's period bar — the bars per hour, dragged to choose: the group's period · a plain press does not clear it) */}
+          <PeriodFilter m={m} from={period?.from ?? null} to={period?.to ?? null} clickClears={false}
+            onChange={(f, t) => view.set('period', f || t ? { from: f, to: t } : null)} />
           <MatrixPanel m={m} scale={scale} dim={opt.dim !== false} lim={lim} order={order} selectedRolls={picked} editMode={false}
             cellMode={(opt.cell as 'final' | 'band') ?? 'final'} causeOverlay={opt.overlay === 'factor'} maxH={h} selUid={selUid}
             onRowHeader={(row, k) => { if (model) pick(rollRef(m.rows[row].roll_id), { ctrl: k?.ctrl, shift: k?.shift }); }}

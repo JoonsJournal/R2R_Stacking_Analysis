@@ -63,7 +63,7 @@ export const ANALYSES: Record<string, Analysis> = {
   camsegs: { url: (q) => `/bars/u/${enc(barOf(q)!)}/segments?cams=true` },
   // ③'s cards (5단계 차례 2): the model's matrix (every roll — the cards choose theirs) · its bars (롤 요약) · the rolls' one-line
   // conclusion (롤 요약 — 1 ~ 5 rolls). The old endpoints.
-  matrix: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/matrix?${new URLSearchParams({ product: m.product, metric: String(q.opt?.metric ?? 'final_grade'), col_mode: String(q.opt?.col_mode ?? 'bar') })}`; } },
+  matrix: { url: (q) => { const m = modelOf(q)!; const p = new URLSearchParams({ product: m.product, metric: String(q.opt?.metric ?? 'final_grade'), col_mode: String(q.opt?.col_mode ?? 'bar') }); for (const k of ['from', 'to']) if (q.opt?.[k]) p.set(k, String(q.opt[k])); return `/equipments/${enc(m.eq)}/matrix?${p}`; } }, // (3-가 걸음 7: the group's period)
   bars: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/bars?product=${enc(m.product)}`; } },
   rollconclusion: { url: (q) => { const m = modelOf(q)!; return `/equipments/${enc(m.eq)}/roll-conclusion?product=${enc(m.product)}&rolls=${enc(((q.opt?.rolls as string[]) ?? []).join(','))}`; } },
   // a long one: the roll diagnosis — prepared roll by roll as a job, then read

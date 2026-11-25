@@ -35,7 +35,7 @@ export function cardsTarget(units: { ref: TargetRef; from: TargetRef[] }[]): { m
 }
 
 export function makeCardsBody(card: Card) {
-  return function CardsBody({ resolved, opt, win, report, tip, menu }: BodyProps) {
+  return function CardsBody({ resolved, opt, win, report, tip, menu, view }: BodyProps) {
     // 걸음 12 (as the FP bodies — S4-24 §2): colours by name and the frame's text sizes in both themes
     const th = theme();
     const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -43,7 +43,10 @@ export function makeCardsBody(card: Card) {
     const { model, rolls } = useMemo(() => cardsTarget(resolved.units), [resolved.key]); // eslint-disable-line react-hooks/exhaustive-deps
     const metric = (opt.metric as string) ?? 'final_grade';
     const target = model ? `ok|whole|${keyOf(model)}[]` : '';
-    const qM = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric, col_mode: 'bar' } } : null), [target, metric]); // eslint-disable-line react-hooks/exhaustive-deps
+    // (3-가 걸음 7: the group's period and columns — the matrix's very question when they are the same)
+    const period = (view.get('period') as { from: string | null; to: string | null } | null | undefined) ?? null;
+    const col = (opt.col as string) ?? 'bar';
+    const qM = useMemo<Question | null>(() => (model ? { what: 'matrix', root: model.root, target, opt: { metric, col_mode: col, ...(period?.from ? { from: period.from } : {}), ...(period?.to ? { to: period.to } : {}) } } : null), [target, metric, col, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
     const qB = useMemo<Question | null>(() => (model && card === 'sum' ? { what: 'bars', root: model.root, target } : null), [target]); // eslint-disable-line react-hooks/exhaustive-deps
     const qC = useMemo<Question | null>(() => (model && card === 'sum' && rolls.length > 0 && rolls.length <= CONCL_MAX ? { what: 'rollconclusion', root: model.root, target, opt: { rolls } } : null), [target, rolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
     const rM = useResult(win, qM, 'sum'), rB = useResult(`${win}:b`, qB, 'sum'), rC = useResult(`${win}:c`, qC, 'sum');
@@ -63,7 +66,7 @@ export function makeCardsBody(card: Card) {
         {m && (
           <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's parts' links · LoadState — the old app's router flags) */}
           <PaintProvider value={paint}><WinHostContext.Provider value={host}><WinDataContext.Provider value={data}>
-            {card === 'sum' && <RollSummary m={m} rolls={rolls} bars={bars} from={null} to={null} err={rB.cell?.state === 'failed' ? rB.cell.why ?? '' : null} onRetry={rB.start} />}
+            {card === 'sum' && <RollSummary m={m} rolls={rolls} bars={bars} from={period?.from ?? null} to={period?.to ?? null} err={rB.cell?.state === 'failed' ? rB.cell.why ?? '' : null} onRetry={rB.start} />}
             {card === 'cmp' && <RollCompare m={m} rolls={rolls} />}
             {card === 'stats' && <RollStats m={m} fill />}
           </WinDataContext.Provider></WinHostContext.Provider></PaintProvider>
