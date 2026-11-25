@@ -199,6 +199,14 @@ export class BaroTree implements TreeView {
     this.tell();
   }
 
+  /** A node's parent known by another answer before its level is read (the roll matrix's cell: its bar · its roll) — the
+   *  frame can then tell a bar picked there is inside the set's model (3-나: a click in a roll not read yet replaced the set). */
+  place(child: TargetRef, parent: TargetRef): void {
+    const k = BaroTree.key(child);
+    if (this.up.has(k)) return;
+    this.up.set(k, parent);
+    this.tell();
+  }
   private setKids(parent: TargetRef, kids: TargetRef[]) {
     this.kids.set(BaroTree.key(parent), kids);
     for (const c of kids) this.up.set(BaroTree.key(c), parent);

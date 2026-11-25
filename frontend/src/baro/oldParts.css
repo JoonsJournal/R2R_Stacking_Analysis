@@ -23,3 +23,5 @@
 .baro-old .mx-band-head span { color: var(--muted); font-size: 12px; }
 .baro-old .mx-band-fold { border: 0; background: none; color: inherit; cursor: pointer; font-size: 12px; width: 18px; padding: 0; }
 .baro-old .mx-band-folded { padding: 4px 0 4px 28px; overflow-x: auto; }
+.baro-old .mx-band-head { cursor: pointer; }
+.baro-old .mx-band-share { display: inline-flex; align-items: center; }

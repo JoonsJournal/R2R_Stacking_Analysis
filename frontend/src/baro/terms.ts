@@ -417,7 +417,7 @@ registerTerms({
   'baro.mx.headW': '롤 머리글 폭',
   'baro.mx.headWTip': '끌어서 머리글 폭 조절',
   'baro.mx.meansShape': '롤 구성',
-  'baro.mx.meansGrade': '롤 등급 분포',
+  'baro.mx.meansGrade': 'bar 최종 등급', // (review S5-6b ④: the open band's right column — the bars' final grades; a folded band's strip is the layer grades)
   'baro.mx.meansGradeC': 'C 이하',
   'baro.mx.meansMean': '롤 평균',
   'baro.mx.region': '선택 {n}셀 · 롤 {r}개',
@@ -430,6 +430,9 @@ registerTerms({
   'baro.mx.band.folded': '접힌 묶음 — 롤마다 층 등급의 몫(A … E)',
   'baro.mx.band.left': '남은 묶음 {b} · 롤 {n} — 고름을 좁히면 보입니다',
   'baro.mx.band.range': '색의 범위: 읽은 묶음 {a} / {b}',
+  'baro.mx.band.layerGrades': '층 등급(층의 몫)',
+  'baro.mx.band.noGrades': '등급 없음',
+  'baro.cmd.matrix.bandFold': '접기 / 펼치기',
   'baro.matrix.at.col': '이 자리의 bar {n}',
   'baro.opt.matrix.col': '열 기준',
   'baro.opt.matrix.col.bar': 'bar 순번',

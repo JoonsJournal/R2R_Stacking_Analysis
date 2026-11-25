@@ -21,6 +21,7 @@ const BASE = process.argv[2];
     if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
     return { p, asked };
   };
+  const setOf = (p) => p.evaluate(() => { const id = JSON.parse(localStorage.getItem('anda.baro.ws1.group.g1.target') ?? '{}').value; const v = JSON.parse(localStorage.getItem(`anda.baro.ws1.set.${id}`) ?? '{}').value; return v ? { members: v.members.map((m) => m.id), cur: v.cur?.id ?? null } : null; });
   const matrix = async (p) => {
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.one"]');
     await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollmatrix"]');
@@ -43,6 +44,41 @@ const BASE = process.argv[2];
         g.bands === '2' && g.open === '2' && g.roots.length === 2 && g.roots.every((x) => x.main === 1) && models.size === 2, g);
       check(`two models: the same column extent (${g.roots.map((x) => x.axis).join(' · ')}) · the second compact, no minimap (${g.roots.map((x) => `${x.compact}/${x.mini}`).join(' · ')}) · the range note gone (${g.note})`,
         g.roots[0].axis && g.roots[0].axis === g.roots[1].axis && g.roots[0].compact === '0' && g.roots[1].compact === '1' && g.roots[1].mini === 0 && g.roots[0].mini === 1 && g.note === null, g);
+      // 걸음 4 (review S5-6b ④): the head's layer-grade bar · the open band's right column "bar 최종 등급"
+      const named = await body.evaluate((e) => ({ shares: e.querySelectorAll('[data-testid=mx-band-share]').length, right: [...e.querySelectorAll('[data-testid=matrix-band]')].map((x) => (x.textContent ?? '').includes('bar 최종 등급')) }));
+      check(`step 4: each head a layer-grade bar (${named.shares}) · the open bands' right column says "bar 최종 등급" (${named.right.join(' · ')})`, named.shares === 2 && named.right.every(Boolean), named);
+      // ↑ ↓ across bands: the first band's last row → ↓ → a bar of the second band (the keys follow the current bar)
+      const b1 = body.locator('[data-testid=matrix-band]').nth(0), b2 = body.locator('[data-testid=matrix-band]').nth(1);
+      const g1 = await b1.getByTestId('mx-main').boundingBox();
+      const rows1 = await b1.getAttribute('data-nrows');
+      await p.mouse.click(g1.x + 8, g1.y + 11 + 24 * (Number(rows1) - 1)); await p.waitForTimeout(900);
+      { // (a cell of a roll whose bars the explorer has not read: the bar is placed under its roll first — the set stays)
+        const st = await setOf(p), nb = await body.getAttribute('data-bands', { timeout: 3000 }).catch(() => null);
+        check(`step 4: a cell of the last roll (not read yet) — the set keeps both models (${st?.members.join(' · ')}) · its bar current (${(st?.cur ?? '').split('|')[3]}) · bands ${nb}`,
+          st?.members.length === 2 && /\|Bar\d+\|/.test(st?.cur ?? '') && nb === '2', st);
+        if (nb !== '2') throw new Error('the set was replaced by the bar');
+      }
+      const s1 = await b1.getAttribute('data-sel');
+      await p.keyboard.press('ArrowDown'); await p.waitForTimeout(900);
+      const s2a = await b1.getAttribute('data-sel'), s2b = await b2.getAttribute('data-sel');
+      await p.keyboard.press('ArrowUp'); await p.waitForTimeout(900);
+      const s3 = await b1.getAttribute('data-sel');
+      check(`step 4: ↓ from the first band's last row → the second band (${(s1 ?? '').split('|')[3]} → ${(s2b ?? '').split('|')[3]} of ${(s2b ?? '').split('|')[1]}) · ↑ back (${(s3 ?? '').split('|')[3]})`,
+        /\|Bar\d+\|/.test(s1 ?? '') && !s2a && /\|Bar\d+\|/.test(s2b ?? '') && /\|Bar\d+\|/.test(s3 ?? ''), { s1, s2a, s2b, s3 });
+      // the head's quick menu: 이것들을 고름 (its rolls) · 접기 / 펼치기 — folding from it
+      const h2 = body.locator('[data-testid=mx-band-head]').nth(1);
+      await h2.click({ button: 'right' }); await p.waitForTimeout(400);
+      const items = await p.locator('[data-testid=quick-menu] [data-cmd]').evaluateAll((l) => l.map((e) => e.getAttribute('data-cmd')));
+      await p.locator('[data-testid=quick-menu] [data-cmd="matrix.bandFold"]').click(); await p.waitForTimeout(600);
+      const after = await body.evaluate((e) => [...e.querySelectorAll('[data-testid=mx-band]')].map((x) => x.dataset.open).join(''));
+      check(`step 4: the head's menu has 이것들을 고름 · 접기 / 펼치기 (${items.filter((x) => /pick.these|bandFold/.test(x)).join(' · ')}) · folding from it (${after})`,
+        items.includes('pick.these') && items.includes('matrix.bandFold') && after === '10', items);
+      // the head pressed: its model the current one — the bands stay (a member of the set)
+      await body.locator('[data-testid=mx-band-head]').nth(0).click({ position: { x: 120, y: 8 } }); await p.waitForTimeout(800);
+      const setNow = await p.evaluate(() => { const id = JSON.parse(localStorage.getItem('anda.baro.ws1.group.g1.target') ?? '{}').value; const v = JSON.parse(localStorage.getItem(`anda.baro.ws1.set.${id}`) ?? '{}').value; return v ? { members: v.members.map((m) => m.id), cur: v.cur?.id ?? null } : null; });
+      const still = await body.getAttribute('data-bands');
+      check(`step 4: the head pressed — its model the current one (${setNow?.cur}) · the set's two models kept (${setNow?.members.join(' · ')}) · the bands stay (${still})`,
+        setNow?.cur === 'EQ001|CM03' && setNow.members.length === 2 && still === '2', { setNow, still });
       await p.context().close();
     }
     { // many models (over 200 rolls): folded
@@ -64,6 +100,12 @@ const BASE = process.argv[2];
       const le = gs.length ? Math.round((100 * gs.reduce((s, x) => s + x[2] + x[3] + x[4], 0)) / gs.length) : null;
       const cells = await first.locator('[data-testid=mx-band-folded] canvas').evaluate((c) => Math.round(parseFloat(c.style.width) / 12));
       check(`the first band's head "${head}" = the explorer's (롤 ${rolls.length} · C 이하 ${le} %) · its strip ${cells} cells`, head.includes(`롤 ${rolls.length}`) && (le == null || head.includes(`C 이하 ${le} %`)) && cells === rolls.length, { head, n: rolls.length, le, cells });
+      // 걸음 4: a folded strip's cell — the frame's tooltip says the roll's layer grades
+      const strip = await first.locator('[data-testid=mx-band-folded] canvas').boundingBox();
+      await p.mouse.move(strip.x + 4, strip.y + 6); await p.mouse.move(strip.x + 5, strip.y + 7); await p.waitForTimeout(1100);
+      const tip = ((await p.locator('.core-tip').textContent().catch(() => '')) ?? '').trim();
+      check(`step 4: a folded cell's tooltip "${tip.slice(0, 50)}" — the layer grades`, /층 등급\(층의 몫\)/.test(tip) && /A \d+ %|등급 없음/.test(tip), tip);
+      await p.mouse.move(5, 5);
       await body.locator('[data-testid=mx-band]').nth(2).locator('.mx-band-fold').click(); await p.waitForTimeout(3000);
       const mains = await body.locator('[data-testid=mx-main]').count();
       check(`opening one band asks one matrix (${asked.length}) and draws it (${mains})`, asked.length === 1 && mains === 1, { asked: asked.length, mains });
@@ -77,6 +119,12 @@ const BASE = process.argv[2];
       const body = await matrix(p);
       const g = await body.evaluate((e) => ({ bands: e.querySelectorAll('[data-testid=mx-band]').length, main: e.querySelectorAll('[data-testid=mx-main]').length, period: e.querySelectorAll('[data-testid=period-brush]').length }));
       check(`one model: no band · the matrix and its period bar as 3-가 (${JSON.stringify(g)})`, g.bands === 0 && g.main === 1 && g.period === 1, g);
+      // (3-가 too: a cell of the model's last roll — the model stays the set, the bar its current one)
+      const mb = await body.getByTestId('mx-main').boundingBox(), nr = Number(await body.getAttribute('data-nrows'));
+      await p.mouse.click(mb.x + 8, mb.y + 11 + 24 * (nr - 1)); await p.waitForTimeout(900);
+      const st = await setOf(p);
+      check(`one model: a cell of the last roll — the model stays the set (${st?.members.join(' · ')}) · its bar current (${(st?.cur ?? '').split('|')[3]})`,
+        st?.members.length === 1 && !/\|Bar/.test(st.members[0]) && /\|Bar\d+\|/.test(st?.cur ?? ''), st);
       await p.context().close();
     }
     check('no page error', errors.length === 0, errors);

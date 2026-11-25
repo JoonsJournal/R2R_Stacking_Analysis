@@ -13,5 +13,7 @@ export const MATRIX_COMMANDS: CommandDef[] = [
     place: { ribbon: { tab: TAB, group: 'baro.cmd.fprun.g.look' }, tools: 60, menu: 'other', at: ALL, placeOnly: true, search: true } },
   { id: 'matrix.periodClear', term: 'baro.cmd.matrix.periodClear', one: 'baro.cmd.matrix.periodClearOne', scope: 'window', needs: 'view',
     place: { menu: 'other', at: ['empty', 'col'], placeOnly: true, search: true }, when: (c) => (c.can?.('matrix.periodClear') ? null : 'baro.off.noPeriod') },
+  // 3-나 걸음 4: a band head's (place 'band') — fold · open (its rolls: the frame's 이것들을 고름)
+  { id: 'matrix.bandFold', term: 'baro.cmd.matrix.bandFold', scope: 'window', needs: 'view', place: { menu: 'other', at: ['band'], placeOnly: true } },
   { id: 'matrix.regionClear', term: 'baro.cmd.matrix.regionClear', scope: 'window', needs: 'view', place: { menu: 'pick', at: ['region'], placeOnly: true } },
 ];
