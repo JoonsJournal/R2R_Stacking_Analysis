@@ -1,3 +1,9 @@
+점검 요청(더함): **core 한 줄 — 몸이 종류를 엶(S5-11 (다))** · 코드 `843a29f`(core +6 −3 · 세 파일) · `7b8a762`(진단의 근거 줄) · 글: CHECK_rc2 의 알려진 것 한 줄을 고침.
+  **먼저 볼 파일 셋**: `frontend/src/core/windows/kind.ts`(`BodyProps.open`) · `frontend/src/core/app/windows.tsx`(`onOpen` 을 넘김) · `frontend/src/core/app/FrameApp.tsx`(`run(\`open.${k}\`)`)
+  - 몸이 `open(kind)` 를 부르면 그 종류의 리본 명령 `open.<kind>` 를 그대로 돌림(고른 것에 대해 — 리본을 누른 것과 같음). 진단: 탭만 가리키는 근거 줄 → 그 탭이 2판 창이면(롤 경향 · 품질 사슬 · FP 연속 차트 · 마진·Grade · 풀링 추세) 여기서 엶 · Datum 추세 · 층 히트맵 · bar 화면은 다리 그대로. 시험: `diag_check` 일곱(E2 → 롤 경향 창 0 → 1 · 주소 그대로 — **core 줄을 빼면 옛 틀로 가서 짐**) · 단위 491 · v07 · ribbon · detail_menu · matrix · trend · chain · fprun_frame 그대로.
+  - **진단 후보가 서는 롤**: 아직 — 후보는 찾은 유형(A7 · B2 · B6 — 모두 가설의 관련 유형에 있음)이 가설의 점수(지지 · 반대 사실)를 넘어야 서는데 합성 데이터는 모두 배제로 떨어짐; 가설의 기대 모양을 만드는 자료는 시간이 듦 → S5-12 §6 대로 이번 판은 `diag_check` 의 '후보 하나 더함'으로 둠.
+  - rc2 의 기준(안): 이 둘까지 든 HEAD. 옛 틀 파일 0(이 묶음) — 옛 틀 e2e 는 앞의 `41cf2b1` 868 그대로.
+
 점검 요청: 있음 — **S5-12 의 차례 1 · 2(rc2 앞)** · 코드 `41cf2b1`(§2 옛 틀 DB 연결 줄) · `166b979`(마진율 재현 줄의 말 — 아래 ③) · 글 `6a4b8ff`(§3 CHECK_rc2 고침 · `dummy_layers_check`).
   **먼저 볼 파일 셋**: `frontend/src/views/DbLoad.tsx`(StatusChip · 연결 줄) · `scripts/db_line_check.cjs` · `docs/v070_reports/CHECK_rc2.md`
   ① **§2 연결 줄**(옛 틀 파일 `DbLoad`): 사이트 이름과 상태만 — "● 연결됨 · 1.6 ms · SQL Server 16.0…"(서버 자신의 이름도 뺌) · 옛 틀의 `host:port · DB · 표` 줄을 걷음(새 틀은 이미 그랬음) · 실패는 "연결 실패 — <사이트> · <까닭의 종류>"(서버의 안전한 분류 · 툴팁에 오류 번호) — 서버의 문장은 보이지 않음(그 문장의 '할 일' 글에 기본 표 이름 `log.BarsData` 가 들어 있어 — `dbsource/errors.py` 는 고치지 않음). 시험 `db_line_check` 셋(연결됨 · 실패 — 날 글에 주소 · DB 를 넣은 route: 화면 · 툴팁에 0 · 옛 줄을 되살리면 주소 · 포트 · DB · 표가 다 새어 짐) · e2e `status.spec` 의 칩 말을 새 꼴로. **옛 틀 e2e 전부 `41cf2b1` 에서 868 지남 · 짐 0 · 흔들림 0**(30.6 분).
