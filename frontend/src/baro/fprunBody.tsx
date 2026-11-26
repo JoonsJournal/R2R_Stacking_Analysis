@@ -36,7 +36,7 @@ import { FPRUN_KEYS as KEYS, FPRUN_RT as RT, rollsOf } from './fprunRolls';
 /** A wheel or a drag rests this long → its last zoom is kept (S4-36). */
 const ZOOM_REST = 250;
 
-export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip, report, say }: BodyProps) {
+export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip, report, say, bound }: BodyProps) {
   const reportRef = useRef(report); reportRef.current = report; // (step 11: the chart's head line · notes go to the frame)
   // 12-가 (ARCH_05 6.9 ⑥-가 · S2-26): the chart draws with the theme's colour names and the frame's text sizes
   const th = theme();
@@ -72,8 +72,20 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   // S4-36: the zoom while the wheel turns or a drag goes is a live value (shown in the group's windows, sent — not kept);
   // the last one is kept when it rests (ZOOM_REST), or when the window goes
   const rest = useRef<{ t: ReturnType<typeof setTimeout>; z: [number, number] | null } | null>(null);
-  const keep = () => { if (rest.current) { clearTimeout(rest.current.t); viewR.current.set('zoom', rest.current.z); rest.current = null; } };
-  useEffect(() => keep, []);
+  const answerR = useRef<unknown>(null);
+  const boundR = useRef(bound); boundR.current = bound;
+  // F2 ④ (S5_F2_걸음0 §2 — side by side): the zoom's share of this window's bar axis is the group's (each window keeps its
+  // own zoom in its own axis — `ownWhenBound`); a share told by another window becomes this one's zoom (not told again)
+  const nBars = (): number => ((answerR.current as { bars?: unknown[] } | null)?.bars?.length ?? 0);
+  const keep = () => {
+    if (!rest.current) return;
+    clearTimeout(rest.current.t);
+    const z = rest.current.z, n = nBars();
+    viewR.current.set('zoom', z);
+    if (n && boundR.current) viewR.current.set('zoomShare', { s: z ? [z[0] / n, z[1] / n] : null, from: win, at: Date.now() }); // (side by side only — a following group shares the zoom itself)
+    rest.current = null;
+  };
+  useEffect(() => keep, []); // eslint-disable-line react-hooks/exhaustive-deps -- (the last zoom kept when the window goes)
   const winView = useMemo<WinView>(() => ({
     parity: o.parity as Parity, paritySplit: !!o.paritySplit, axisMode: o.axisMode as 'layers' | 'equal',
     fpMark: o.fpMark as WinView['fpMark'], fpJoinAll: !!o.fpJoinAll, zoom, playing: 'stopped',
@@ -122,6 +134,17 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const rt = useRtHost({ win, q, o, setOpt: (k, v) => setO.current(k, v) });
   const cell = res.cell;
   const answer = cell && (cell.state === 'ready' || cell.state === 'stale' || (cell.state === 'changing' && cell.data != null)) ? cell.data : null;
+  answerR.current = answer;
+  const shareAt = useRef(0);
+  const share = view.get('zoomShare') as { s: [number, number] | null; from: string; at: number } | undefined;
+  useEffect(() => { // F2 ④: another window's share → this window's zoom (its own bars)
+    const n = nBars();
+    if (!bound || !share || share.from === win || share.at <= shareAt.current || !n) return;
+    shareAt.current = share.at;
+    const z: [number, number] | null = share.s ? [Math.max(0, Math.floor(share.s[0] * n)), Math.min(n, Math.max(Math.floor(share.s[0] * n) + 1, Math.ceil(share.s[1] * n)))] : null;
+    const cur = live.current.zoom;
+    if ((z ? z.join('-') : '') !== (cur ? cur.join('-') : '')) viewR.current.set('zoom', z);
+  }, [share?.at, answer]); // eslint-disable-line react-hooks/exhaustive-deps
   const data = useMemo<WinData>(() => ({ full: { data: answer, err: cell?.state === 'failed' ? cell.why ?? '' : null, retry: res.start } }), [answer, cell?.state, cell?.why]); // eslint-disable-line react-hooks/exhaustive-deps
   // step 11: the inner rows are hidden — the frame's tool row draws the window's options · commands (ARCH_05 6.9 ⑦)
   const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} chrome="frame" onFrame={(f) => reportRef.current?.({ line: f.line, notes: f.notes })} />, [r]);

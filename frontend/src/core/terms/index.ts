@@ -122,6 +122,7 @@ registerTerms({
   'core.detail.count': '{n}개',
   'core.menu.openIn': '{name} 열기',
   'core.say.sideBySide': '새 작업판에 창 {n}개를 나란히 — 창마다 제 묶음',
+  'core.win.side': '견줌 {i} / {k}',
   'core.menu.sideBySide': '{name} — 묶음마다 나란히 열기 ({n})', 'core.off.notMixed': '고른 것이 한 묶음 — 그대로 엽니다', 'core.off.sideMax': '묶음 {n}개 — {max}개까지 나란히 엽니다',
   'core.menu.detail': '상세 보기',
   'core.menu.newBoard': '새 작업판에서 열기',

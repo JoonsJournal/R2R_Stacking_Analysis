@@ -31,6 +31,13 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
   const shown = B.board.slots.slice(0, SHOWN[B.layout]);
   const anyWindow = shown.some(Boolean);
   const empty = !S.members.length;
+  // F2 ④: a window bound to its own set beside others of its group — "견줌 i / k" in its head (the board's order)
+  const sideOf = (id: string): string | null => {
+    const h = W.w.windows[id];
+    if (!h || !h.binding || h.binding.set === 'follow') return null;
+    const all = B.board.slots.filter((x): x is string => !!x && W.w.windows[x]?.group === h.group && W.w.windows[x]?.binding?.set !== 'follow');
+    return all.length > 1 ? t('core.win.side', { i: all.indexOf(id) + 1, k: all.length }) : null;
+  };
   const speaker = empty && anyWindow ? (shown.find((x) => x && x === W.focused) ?? shown.find(Boolean)) : null;
   /** The head's target: what the window draws, named by the app (S4-12). */
   const targetOf = (r: Resolved | null): string => {
@@ -59,7 +66,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
             ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
             : stateOf(r, showPicked, kind.words, kind.takes.over === 'page');
           return (
-            <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={targetOf(r)} count={r?.n.units ?? 0}
+            <WindowBox key={id} icon={kind.icon} name={t(kind.term)} active={W.focused === id} summary={sideOf(id) ? `${sideOf(id)} · ${targetOf(r)}` : targetOf(r)} count={r?.n.units ?? 0}
               countText={r && r.state.k === 'over' && kind.takes.over === 'page' && r.cur.index != null ? t('core.win.page', { i: r.cur.index + 1, n: r.n.units }) : undefined}
               line={r && !empty ? reports[id]?.line ?? undefined : undefined}
               lineClear={r && !empty && reports[id]?.lineClear ? { tip: t(reports[id]!.lineClear!.term), run: () => { runHandler(id, reports[id]!.lineClear!.cmd); } } : undefined} notes={r && !empty ? reports[id]?.notes : undefined} onHelp={onHelp ? () => onHelp(kind.id) : undefined} min={kind.min}
@@ -73,7 +80,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
                   live: (key, v, t) => { const k = viewKey(W.w, id, key); if (k) W.live.put(k, v, t); },
                   sub: (key, fn) => { const k = viewKey(W.w, id, key); return k ? W.live.sub(k, fn) : () => {}; },
                 }}
-                pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); if (c) W.act(c); else S.pick(ref, mods); }} menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k) => onOpen?.(k)}
+                pick={(ref, mods) => { const c = pickInOwnSet(W.w, id, ref); if (c) W.act(c); else S.pick(ref, mods); }} menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k) => onOpen?.(k)} bound={!!win.binding && win.binding.set !== 'follow'}
                 tip={(lines, x, y) => tipAt(lines?.length ? { name: lines[0], one: lines.slice(1).join(' · ') || undefined } : null, x, y)}
                 report={(rep) => setReports((m) => (JSON.stringify(m[id]) === JSON.stringify(rep) ? m : { ...m, [id]: rep }))}
                 say={(text) => W.setSay({ text })} />}

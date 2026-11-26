@@ -48,6 +48,14 @@ const BASE = process.argv[2];
     if (box) { await p.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5); await p.waitForTimeout(1200); }
     const after = await picked();
     check(`a bar clicked in one window: the explorer's pick stays (${after.join(' · ')})`, !!box && after.length === 2 && after.join() === before.join(), { before, after });
+    // ④: the heads say which of how many · the first window zoomed (⌘+wheel) → the second at the same share of its own bars
+    const sides = await p.locator('.core-win').evaluateAll((l) => l.map((w) => (/견줌 (\d) \/ (\d)/.exec(w.textContent ?? '') ?? []).slice(1).join('/')));
+    check(`the heads say which of how many (${sides.join(' · ')})`, sides.join() === '1/2,2/2', sides);
+    const zo = (i) => bodies.nth(i).evaluate((e) => [...e.querySelectorAll('[data-zoom]')].map((x) => x.getAttribute('data-zoom')).filter(Boolean)[0] ?? '');
+    const z0 = await zo(1);
+    if (box) { await p.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5); await p.keyboard.down('Meta'); await p.mouse.wheel(0, -500); await p.keyboard.up('Meta'); await p.waitForTimeout(3500); }
+    const za = await zo(0), zb = await zo(1);
+    check(`one window zoomed (${za}) → the other follows by share (${z0 || 'whole'} → ${zb})`, !!za && !!zb && zb !== z0, { za, zb, z0 });
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(6000);
     check(`after a reload: the board's two windows are there (${await p.getByTestId('fprun-body').count()} · tabs ${await p.locator('[data-board]').count()})`,
       (await p.getByTestId('fprun-body').count()) === 2 && (await p.locator('[data-board]').count()) === 2, null);

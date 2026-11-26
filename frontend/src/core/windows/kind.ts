@@ -23,6 +23,8 @@ export type BodyProps = { resolved: Resolved; opt: Record<string, unknown>; setO
   look: (ref: TargetRef) => void;
   /** 5단계 (review S5-11 (다)): open a window of another kind for what is chosen — as its ribbon command `open.<kind>`. */
   open?: (kind: string) => void;
+  /** F2 ④: the window is bound to its own set (opened side by side with others of its group) — what only such windows share. */
+  bound?: boolean;
   /** The frame's tooltip for what is under the pointer in the drawing (step 8 — `hit` · `tip`): lines, or null. */
   tip: (lines: string[] | null, x: number, y: number) => void;
   /** What the frame shows for the window (step 11 — ARCH_05 6.5): the head's conclusion · the notes at the tool row's right
