@@ -1,3 +1,6 @@
+점검 요청: 있음 — **차례 6 걸음 7 ~ 9** `2a8db6f`(옛 틀 파일 `RollDatum` 두 줄). **먼저 볼 파일 셋**: `frontend/src/views/roll/RollDatum.tsx`(onOpen · 점의 메뉴) · `scripts/datum_check.cjs`(끝) · `frontend/src/core/frame/tipAt.ts`(title 을 받는 곳 — 바꾸지 않음)
+  - 두 번 클릭 · 'Bar 보기에서 열기' = 2판에서 상세 창(옛 틀은 ④ 그대로) · 툴팁 · 퀵 메뉴는 틀의 것. 시험(빼면 짐): datum_check 열 · 옛 틀 사진 0 px · 걸린 spec 158 지남. 검토 전: `02288a7` · `29eeda8` · `2a8db6f`. 다음: 걸음 12 · 13(어둡게 · 12 px · 글 열쇠) → U-136 의 그림. U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **차례 6 걸음 4 ~ 6 Datum 추세의 몸** `29eeda8`(옛 틀 파일 `RollDatum` · core 0). **먼저 볼 파일 셋**: `frontend/src/baro/datumBody.tsx` · `frontend/src/views/roll/RollDatum.tsx`(given · 어댑터) · `scripts/datum_check.cjs`
   - 11/26 에 짜서 stash 로 둔 것을 되살림(F2 ④ 와 fprunBody 에서 한 곳 겹침 — 맞춤). Q1 ~ Q4 를 S5-12 §5 의 답대로 · 리본의 옛 줄 걷음.
   - 시험(빼면 짐): datum_check 아홉 · 옛 틀 사진 넷 **0 px**(바탕을 HEAD 로 다시 잡음 — 11/26 의 바탕은 이 PC 의 그림 흔들림으로 Datum 을 빼도 'look'(400 px · 흩어짐)이었음) · 걸린 옛 틀 spec(old_spec_map: datum · glossary · rc7_matrix · rc8_span_tabs) + g4 + ribbon **30 지남** · 2판 창 시험 여덟 · 단위 519.
