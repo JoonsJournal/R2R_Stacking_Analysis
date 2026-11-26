@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, useDatasetId } from '../api';
 import { Md } from '../components/Changelog';
 import { Icon } from '../icons/Icon';
+import { browserName } from '../lib/browserName';
 import { setShellMode } from '../lib/shellMode';
 
 export type PanelKind = 'help' | 'about' | 'changes' | 'settings';
@@ -11,7 +12,7 @@ export type PanelKind = 'help' | 'about' | 'changes' | 'settings';
 function pcInfo() {
   const n = navigator as Navigator & { deviceMemory?: number };
   return [
-    ['브라우저', navigator.userAgent.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/g)?.slice(-1)[0] ?? navigator.userAgent.slice(0, 60)],
+    ['브라우저', browserName(navigator.userAgent)], // (rc1 field F7: not the agent's last token — a Chrome's is "Safari/537.36")
     ['화면', `${screen.width} × ${screen.height} · 창 ${window.innerWidth} × ${window.innerHeight} · 배율 ${window.devicePixelRatio}`],
     ['코어 · 메모리', `${navigator.hardwareConcurrency ?? '?'} 코어 · ${n.deviceMemory ? `${n.deviceMemory} GB 이상` : '알 수 없음'}`],
   ] as const;
