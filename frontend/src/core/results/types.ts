@@ -63,6 +63,9 @@ export type Server = {
   leave(jobId: string, waiter: string): Promise<void>;
   /** Stop the job for everyone (after the confirmation). */
   stop(jobId: string): Promise<void>;
+  /** The page goes (pagehide — a reload too): I leave after the server's grace unless I ask again within it; sent so it
+   *  outlives the page (review S5-17). None: nothing is said — the server lets a silent place go after its own time. */
+  beacon?(jobId: string, waiter: string): void;
 };
 
 /** The seven states of a window's result cell (ARCH_04 6.4). */

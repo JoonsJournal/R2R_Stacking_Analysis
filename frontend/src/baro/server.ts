@@ -137,6 +137,7 @@ export function realServer(o: { base?: string; analyses?: Record<string, Analysi
       return { jobs: l.jobs.map(fromNew), stamp: l.stamp };
     },
     async leave(id, waiter) { await call(`/q/jobs/${enc(id)}/leave?waiter=${enc(waiter)}`, { method: 'POST' }); },
+    beacon(id, waiter) { if (typeof navigator !== 'undefined' && navigator.sendBeacon) navigator.sendBeacon(`${leaveUrl(base, id, waiter)}&grace=true`); },
     async stop(id) { await call(`/q/jobs/${enc(id)}/stop`, { method: 'POST' }); },
     async openRoot(root, waiter) {
       const a = (await (await call(`/q/roots/${enc(root)}/open?waiter=${enc(waiter)}`)).json()) as { state: string; job?: NewJob };

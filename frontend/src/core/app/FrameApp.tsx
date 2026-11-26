@@ -77,7 +77,9 @@ export function FrameApp({ def }: { def: AppDef }) {
     if (!results) return;
     const tick = setInterval(() => { void results.tick(); }, 1000);
     const poll = setInterval(() => { if (!document.hidden) void results.poll(); }, 2000);
-    return () => { clearInterval(tick); clearInterval(poll); };
+    const gone = () => { results.pageGone(); }; // (review S5-17: the page goes — its jobs let go after the server's grace)
+    window.addEventListener('pagehide', gone);
+    return () => { clearInterval(tick); clearInterval(poll); window.removeEventListener('pagehide', gone); };
   }, [results]);
   const [jobsOpen, setJobsOpen] = useState(false);
   // step 11 · S4-25: what each window's body says for its frame (the head's line · the notes) — the detail pane reads it too

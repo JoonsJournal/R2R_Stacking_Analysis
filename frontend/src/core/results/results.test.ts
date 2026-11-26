@@ -380,3 +380,17 @@ describe('F4: when a wait began · whether this window is the job\'s only waiter
     expect(w.res.cell('a')).toMatchObject({ state: 'waiting', alone: false });
   });
 });
+
+describe('the page goes (review S5-17)', () => {
+  it('pageGone: every job this page waits for is told (the server lets it go after its grace) — not a question without a job', async () => {
+    const w = world();
+    const said: [string, string][] = [];
+    (w.fs.server as { beacon?: (id: string, waiter: string) => void }).beacon = (id, waiter) => { said.push([id, waiter]); };
+    w.watch('a', Q('t1'));
+    w.fs.queue({ id: 'j1', status: 'running' });
+    await flush();
+    w.watch('b', Q('t2'));
+    w.res.pageGone();
+    expect(said).toEqual([['j1', 'w1']]);
+  });
+});

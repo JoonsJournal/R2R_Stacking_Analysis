@@ -38,6 +38,7 @@ def _settings() -> dict:
 _S = _settings()
 LIMIT = int(_S.get("limit", 2))  # 2판 jobs run while fewer than this run (ARCH_04 6.5 · D-26 — app/jobs.json)
 YIELD_S = float(_S.get("yield_s", 30))  # a job no place waits for gives way after this — only while others queue (6.6)
+LEAVE_GRACE = float(_S.get("leave_grace_s", 30))  # (review S5-17: a page that goes says it leaves — a reload asks again within this)
 WAITER_TTL = float(_S.get("waiter_ttl_s", 600))  # a place not heard of for this long is let go (6.6 — a reload is not a leave)
 
 
@@ -69,6 +70,7 @@ class CJob:
     waiters: dict[str, float] = field(default_factory=dict)  # place -> last heard of
     watched: bool = False  # a 2판 place attached once (the rules of 6.6 apply)
     lonely_since: float | None = None
+    leaving: dict[str, float] = field(default_factory=dict)  # place -> when its page said it went (a grace before it counts)
     why: str | None = None  # cancelled: left (nobody waits) · stopped (for everyone) · yielded (gave way)
     steady: bool = False  # S4-24: a job that goes on with nobody waiting and cannot be stopped (a dataset rebuilt) —
     # places attach to see it (the waiters) but leaving never stops it; it never queues but counts in LIMIT (S4-13 c)
@@ -244,15 +246,30 @@ def cancel(job_id: str, why: str | None = None) -> CJob | None:
 def attach(job: CJob, place: str) -> None:
     """A 2판 place waits for this job (asking it again keeps it attached — 6.6)."""
     job.waiters[place] = time.time()
+    job.leaving.pop(place, None)  # (back within the grace — a reload: the job goes on)
     job.watched = not job.steady
     job.lonely_since = None
 
 
-def leave(job_id: str, place: str) -> CJob | None:
-    """[취소] — this place stops waiting; the job stops only when no place waits any more (6.6)."""
+def leave(job_id: str, place: str, grace: bool = False) -> CJob | None:
+    """[취소] — this place stops waiting; the job stops only when no place waits any more (6.6). `grace`: the page went
+    (pagehide — a reload too): the place is let go only if it has not asked again within LEAVE_GRACE (review S5-17)."""
     j = _jobs.get(job_id)
     if j is None:
         return None
+    if grace and place in j.waiters:
+        at = j.leaving[place] = time.time()
+
+        def later() -> None:  # (no lock — as leave itself; cancel takes what it needs)
+            if j.leaving.get(place) == at:  # (not asked again since)
+                j.leaving.pop(place, None)
+                j.waiters.pop(place, None)
+                if j.watched and live(j) == 0:
+                    cancel(job_id, "left")
+        t = threading.Timer(LEAVE_GRACE, later)
+        t.daemon = True
+        t.start()
+        return j
     j.waiters.pop(place, None)
     if j.watched and live(j) == 0:
         cancel(job_id, "left")

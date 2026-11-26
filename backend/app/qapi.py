@@ -35,9 +35,9 @@ def router(data_stamps: Callable[[], dict[str, str]], set_stamps: Callable[[], d
         return j.public()
 
     @r.post("/jobs/{job_id}/leave")
-    def leave(job_id: str, waiter: str = Query(..., min_length=1, max_length=80)):
+    def leave(job_id: str, waiter: str = Query(..., min_length=1, max_length=80), grace: bool = False):
         """[취소]: this place stops waiting — the job stops only when no place waits any more."""
-        j = compjobs.leave(job_id, waiter)
+        j = compjobs.leave(job_id, waiter, grace)  # (grace: the page went — a reload asks again within it)
         if j is None:
             raise HTTPException(404, "그 작업이 없습니다")
         return j.public()

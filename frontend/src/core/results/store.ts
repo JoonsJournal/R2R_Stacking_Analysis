@@ -63,6 +63,9 @@ export type Results = {
   leave(win: string): Promise<void>;
   /** [계산 중지…] after the confirmation: the job stops for everyone. */
   stop(jobId: string): Promise<void>;
+  /** The page goes (pagehide): every job this page waits for is told — let go after the server's grace (a reload asks
+   *  again within it; a closed window is let go then — review S5-17). */
+  pageGone(): void;
   /** The timer step: changing → waiting after 3 s; polls the jobs this window waits for. */
   tick(): Promise<void>;
   /** The status line's read of the jobs list: stamps and restarts. */
@@ -208,6 +211,9 @@ export function openResults(o: ResultsOpt): Results {
         set(w, k ? 'stale' : 'changing', k ? { data: k.data } : {});
         ask(w.key, w.q, w.piece);
       } else show(w);
+    },
+    pageGone() {
+      for (const f of flights.values()) if (f.job && f.job.status !== 'done' && !f.cancelled) o.server.beacon?.(f.job.id, o.waiter);
     },
     async leave(win) {
       const w = watches.get(win);

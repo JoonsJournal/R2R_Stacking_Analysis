@@ -152,3 +152,30 @@ def test_the_compare_job_makes_one_table_per_value_and_leaves_the_settings(clien
     after = c.get(f"/ops/rolltrend-summary?dataset={ds}").json()
     assert after["settings"] == before["settings"] and after["rolls"]["rows_missing"] == 0
     assert c.post(f"/jobs/rows-compare?pcts=0,2&dataset={ds}").status_code == 422
+
+
+def test_a_page_that_goes_is_let_go_after_the_grace_a_reload_keeps_the_job(monkeypatch):
+    """Review S5-17 §2: pagehide says leave with a grace — asked again within it (a reload) the job goes on; not asked
+    again (the window closed) it stops after the grace. Without the grace both would stop at once."""
+    monkeypatch.setattr(compjobs, "LEAVE_GRACE", 0.3)
+
+    def work(job):
+        job.enter("a", 100)
+        for i in range(100):
+            if job.cancel_ev.is_set():
+                return
+            time.sleep(0.02)
+            job.step(i + 1)
+    j = compjobs.start("test", f"t-grace-{time.time()}", [("a", "하나")], work)
+    compjobs.attach(j, "w1")
+    compjobs.leave(j.id, "w1", grace=True)
+    time.sleep(0.1)
+    compjobs.attach(j, "w1")  # (the reload asks again)
+    time.sleep(0.4)
+    assert j.status == "running"
+    compjobs.leave(j.id, "w1", grace=True)  # (now the window closes)
+    time.sleep(0.15)
+    assert j.status == "running"  # (within the grace)
+    time.sleep(0.4)
+    compjobs.wait(j, 3)
+    assert j.status == "cancelled" and j.why == "left"
