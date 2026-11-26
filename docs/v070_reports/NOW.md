@@ -1,3 +1,12 @@
+점검 요청: 있음 — **S5-13 §3(NULL 을 '더미 없음'이라 말하지 않음) · rc2 의 기준 commit** · 코드 `a6ce631` · 글 `8304e1e`(CHECK_rc2 의 한 줄).
+  **먼저 볼 파일 셋**: `backend/barshape/dbsource/normalize.py`(`unknown` 의 줄) · `backend/tests/test_db_normalize.py`(끝의 `test_null_is_unknown_not_no_dummy`) · `docs/v070_reports/CHECK_rc2.md`(알려진 것)
+  - 받는 곳: 열을 읽었는데 bar 의 값이 모두 NULL 이면 보고의 `dummy_unknown` 을 셈 · bar 의 `src.dummy_unknown = true`(셈은 그대로 n 0 · 열이 없는 표는 표시하지 않음) · 불러오기의 한 줄 "더미 기록이 없는 bar k 개(기록 앞의 자료) — 더미 층이 섞였을 수 있음". dbsource 안 · 계산 파일 0 줄.
+  - 시험: NULL · NaN · 0 · n · 열 없음(가름을 빼면 짐) · 줄의 말 · 실제 DB(따로 둔 자료의 D1 bar 6 = NULL). **전체 pytest 882 지남**(DB 포함 · 11 분 · `8304e1e`). 옛 틀 파일 0 — 옛 틀 e2e 는 `41cf2b1` 868 그대로.
+  - CHECK_rc2: 그 줄을 "**더미 층 수가 비어 있는 bar**(현장이 그 값을 적기 전의 자료) … 불러오기의 한 줄이 그 수를 알림"으로(날짜가 아니라 값) · 흔적 검사 0.
+  - **§4 의 물음에 붙일 한 줄**: `dataset.py` 를 고치면 **엔진 지문이 바뀜** — `engine_key` 가 `barshape/*.py` 를 모두 해시함(`dataset.py:53`) → 다음에 열 때 **모든 데이터 세트가 '계산 필요'**(저장된 층에서 다시 셈 — DB 를 다시 읽지는 않음).
+  - **rc2 의 기준 commit: `8304e1e`**(S5-11 · S5-12 · S5-13 에서 받은 것 모두 + 이 §3). 04:00 에 `make_bundle.py --ref 8304e1e --version 0.7.0-rc2 --offline` → 풀어 다른 포트로 띄움 → 05:10 CHECK_rc2 · rc2 의 점검 요청.
+  - 그 사이(rc2 와 무관한 가지의 일): 매트릭스의 층 수(더미) → FP 연속 차트 · 카드의 층 번호 확인 → 차례 6 걸음 1. **U-번호와 부딪치는 줄**: 없음.
+
 점검 요청(더함): **core 한 줄 — 몸이 종류를 엶(S5-11 (다))** · 코드 `843a29f`(core +6 −3 · 세 파일) · `7b8a762`(진단의 근거 줄) · 글: CHECK_rc2 의 알려진 것 한 줄을 고침.
   **먼저 볼 파일 셋**: `frontend/src/core/windows/kind.ts`(`BodyProps.open`) · `frontend/src/core/app/windows.tsx`(`onOpen` 을 넘김) · `frontend/src/core/app/FrameApp.tsx`(`run(\`open.${k}\`)`)
   - 몸이 `open(kind)` 를 부르면 그 종류의 리본 명령 `open.<kind>` 를 그대로 돌림(고른 것에 대해 — 리본을 누른 것과 같음). 진단: 탭만 가리키는 근거 줄 → 그 탭이 2판 창이면(롤 경향 · 품질 사슬 · FP 연속 차트 · 마진·Grade · 풀링 추세) 여기서 엶 · Datum 추세 · 층 히트맵 · bar 화면은 다리 그대로. 시험: `diag_check` 일곱(E2 → 롤 경향 창 0 → 1 · 주소 그대로 — **core 줄을 빼면 옛 틀로 가서 짐**) · 단위 491 · v07 · ribbon · detail_menu · matrix · trend · chain · fprun_frame 그대로.
