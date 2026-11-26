@@ -11,12 +11,15 @@ import { useDiagnosis } from '../../lib/rollTrend';
 import { useUI } from '../../store';
 import { diagMarkdown, localDay, saveMarkdown } from '../../lib/diagMarkdown';
 import { useOffer } from '../../shell/commandBus';
+import { useWinLink } from '../../lib/winLink';
+import { useWinStore } from '../../lib/winStore';
 
 const SIDE_KEY: Record<string, string> = { roll: 'side_roll', equip: 'side_equip', camera: 'side_camera' };
 
 export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: Diagnosis | null; err?: string | null; onRetry?: () => void;
   onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void }) {
   const [copied, setCopied] = useState(false);
+  const Lk = useWinLink(); // (5단계 차례 5: a 2판 window — the window closes itself (no [닫기]), the clipboard the frame's way; the old frame: as it was)
   const job = useJob('diagnosis'); // (RC8 묶음 C: the server job's stages)
   // v0.7.0 G2: 내보내기 › Markdown 으로 = this panel's [Markdown 받기]
   useOffer('export.md', () => { if (diag) saveMarkdown(diagMarkdown(diag, (id) => Lko(`hyp_${id}`)), `진단_${diag.equip_id}_${localDay()}.md`); }, diag ? null : '진단을 계산하는 중입니다');
@@ -31,7 +34,7 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
       <div className="row" style={{ gap: 6 }}><b>진단</b><span className="muted small">근거 수준 {'●'.repeat(diag.level)}{'○'.repeat(5 - diag.level)}</span>
         <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} data-testid="diag-md" title="이 진단을 문서로(결론 → 근거 → 확인할 것 → 한계) — Markdown 파일"
           onClick={() => saveMarkdown(diagMarkdown(diag, (id) => Lko(`hyp_${id}`)), `진단_${diag.equip_id}_${localDay()}.md`)}>Markdown 받기</button>
-        <button type="button" className="btn sm" data-testid="diag-close" onClick={() => useUI.getState().set({ diagOpen: false })}>닫기</button></div>
+        {!Lk.hosted && <button type="button" className="btn sm" data-testid="diag-close" onClick={() => useUI.getState().set({ diagOpen: false })}>닫기</button>}</div>
       <section data-testid="diag-head"><h4>① 한 줄 결론</h4>
         <p><b>bar 안</b>: {diag.head.inside}{diag.head.rho ? ` (${diag.head.rho})` : ''}</p>{diag.margin_line && <p className="small" data-testid="diag-margin">{diag.margin_line}</p>}<p><b>롤 방향</b>: {diag.head.along}</p></section>
       <section data-testid="diag-impact"><h4>② 영향</h4><p>{diag.impact}</p></section>
@@ -68,7 +71,7 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
       <section data-testid="diag-requests"><h4>⑥ 더 필요한 자료</h4>
         <ol>{diag.requests.map((r) => (
           <li key={r.id} data-testid="diag-req" data-id={r.id} title={r.pairs.map((p) => p.join(' ↔ ')).join(' · ')}><b>{r.what}</b> — {r.why} {r.received ? <span className="chip ok" data-testid="diag-req-got">받음 — 결과에 반영</span> : <span className="muted">· 넣는 곳: {r.where}{r.ready ? '' : ' (준비 중)'}</span>}</li>))}</ol>
-        {diag.requests.length > 0 && <button type="button" className="btn sm" data-testid="diag-copy" onClick={() => { void navigator.clipboard?.writeText(reqText()).then(() => setCopied(true), () => setCopied(false)); }}>
+        {diag.requests.length > 0 && <button type="button" className="btn sm" data-testid="diag-copy" onClick={() => { if (Lk.hosted) void Lk.copy(reqText()).then(setCopied); else void navigator.clipboard?.writeText(reqText()).then(() => setCopied(true), () => setCopied(false)); }}>
           {copied ? '복사함' : '요청서 복사'}</button>}</section>
       <section data-testid="diag-trust"><h4>⑦ 믿을 만한 정도</h4>
         <p>롤 {diag.trust.rolls}개 · bar {diag.trust.used} / {diag.trust.bars}개 사용</p>
@@ -78,11 +81,12 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
 }
 
 function Cand({ c }: { c: DiagCand }) {
-  const focus = useUI((s) => s.rtFocus);
+  const S = useWinStore(); // (5단계 차례 5: a 2판 window — the stress is the group's (Q3); the old frame: the app store)
+  const focus = S((s) => s.rtFocus);
   const key = `hyp-${c.id}`;
   return (
     <details className="diag-cand small" data-testid="diag-cand" data-id={c.id} data-strength={c.strength}>
-      <summary onClick={() => useUI.getState().set({ rtFocus: focus?.label === key ? null : { label: key, bars: [] } })}>
+      <summary onClick={() => S.getState().set({ rtFocus: focus?.label === key ? null : { label: key, bars: [] } })}>
         <b>{c.id}</b> {Lko(`hyp_${c.id}`)} — {c.pct} ({c.range[0]} ~ {c.range[1]}) · {c.strength} · 근거 {c.support.length} · 반대 {c.oppose.length}
         {c.side === 'camera' && <span className="chip">카메라</span>}{c.lean && <span className="muted"> · 근거 하나에 크게 기댐({c.lean})</span>}</summary>
       <div>관련 유형: {c.cases.map((k) => `${k} ${Lko(`case_${k}`)}`).join(' · ')}</div>
