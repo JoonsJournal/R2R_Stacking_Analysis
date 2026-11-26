@@ -36,6 +36,17 @@ const BASE = process.argv[2];
     const g = await body.evaluate((e) => ({ rolls: e.dataset.rolls, rows: e.querySelectorAll('[data-testid^=rt-row-]').length, own: e.querySelectorAll('[data-testid=rt-view-cams], [data-testid^=rt-out-], [data-testid=rt-show]').length }));
     check(`Q4: the model only — the period's first roll (${g.rolls}) · ${g.rows} rows · rc8's own buttons not drawn (${g.own}) · its head "${await head()}"`,
       g.rolls && !g.rolls.includes(',') && g.rows >= 8 && g.own === 0 && /^첫 롤 — 롤을 고르면 그 롤들/.test(await head()), g);
+    { // 걸음 7: rc8's tool row not drawn — the window's tool row has the tool · 전체 범위 · 값 맞춤 (the part answers them)
+      const tools = await win.locator('.core-win-tools [data-cmd]').evaluateAll((l) => l.map((e) => [e.getAttribute('data-cmd'), e.getAttribute('aria-disabled')]));
+      const has = (id) => tools.find(([c]) => c === id);
+      const own = await body.locator('[data-testid=rolltrend-tool], [data-testid$=-hint]').count();
+      await win.locator('.core-win-tools [data-cmd="opt.rolltrend.tool.pan"]').click(); await p.waitForTimeout(300);
+      const pan = await win.locator('.core-win-tools [data-cmd="opt.rolltrend.tool.pan"]').getAttribute('aria-pressed');
+      await win.locator('.core-win-tools [data-cmd="trend.full"]').click(); await p.waitForTimeout(300);
+      await win.locator('.core-win-tools [data-cmd="opt.rolltrend.tool.select"]').click(); await p.waitForTimeout(300);
+      check(`step 7: rc8's tool row not drawn (${own}) · the window's: tool · 전체 범위 · 값 맞춤 (disabled: ${['trend.full', 'trend.valueFit'].map((x) => has(x)?.[1] ?? 'no').join(' · ')}) · 이동 pressed (${pan})`,
+        own === 0 && has('opt.rolltrend.tool.select') && has('trend.full') && has('trend.full')[1] !== 'true' && has('trend.valueFit') && has('trend.valueFit')[1] !== 'true' && pan === 'true', tools);
+    }
     await win.locator('.core-win-tools [data-cmd="opt.rolltrend.view.cams"]').click(); await p.waitForTimeout(1500); // (two values — the tool row's segment)
     const cams = await body.evaluate((e) => [...e.querySelectorAll('[data-testid^=rt-row-]')].map((x) => x.getAttribute('aria-label')).slice(0, 3));
     check(`step 4: the view from the tool row — the camera rows (${cams.join(' · ')})`, (await body.getAttribute('data-view')) === 'cams' && !cams.includes('이동 MD'), cams);

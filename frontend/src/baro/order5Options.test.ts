@@ -18,12 +18,13 @@ describe('품질 사슬 · 롤 경향 · 진단 — steps 1 ~ 3', () => {
       expect(t(k.term)).not.toBe(k.term); expect(t(k.one!)).not.toBe(k.one);
     });
     it(`${id}: one model at a time — several paged · the rolls · bar picked are marks`, () => {
+      if (id !== 'rolldiag') expect(k.commands?.map((c) => c.id)).toEqual([`${id === 'rollchain' ? 'chain' : 'trend'}.full`, `${id === 'rollchain' ? 'chain' : 'trend'}.valueFit`]); // (걸음 7: 전체 범위 · 값 맞춤 — the part answers them)
       expect([k.takes.unit, k.takes.way, k.takes.fit, k.takes.part, k.takes.mark, k.takes.max, k.takes.over]).toEqual(['product', 'page', 'up', 'whole', ['roll', 'bar'], 1, 'page']);
     });
   }
   it("their options: rc8's choices · the window's — the analysis condition the group's, the FP run chart's very two", () => {
-    expect(CHAIN_OPTIONS.map((o) => [o.key, o.scope, o.initial, o.values?.length])).toEqual([['metric', 'window', 'auto', 9]]);
-    expect(TREND_OPTIONS.map((o) => [o.key, o.scope, o.initial])).toEqual([['view', 'window', 'modes'], ['value', 'window', 'g'], ['line', 'window', true], ['cp', 'window', true], ['err', 'window', true], ['rtOut', 'group', 'incl'], ['rtPick', 'group', null]]);
+    expect(CHAIN_OPTIONS.map((o) => [o.key, o.scope, o.initial, o.values?.length])).toEqual([['metric', 'window', 'auto', 9], ['tool', 'kind', 'select', 3]]); // (걸음 7: rc8's tool row — the kind's, as the FP run chart's)
+    expect(TREND_OPTIONS.map((o) => [o.key, o.scope, o.initial])).toEqual([['view', 'window', 'modes'], ['value', 'window', 'g'], ['line', 'window', true], ['cp', 'window', true], ['err', 'window', true], ['tool', 'kind', 'select'], ['rtOut', 'group', 'incl'], ['rtPick', 'group', null]]);
     expect(DIAG_OPTIONS.map((o) => o.key)).toEqual(['rtOut', 'rtPick']);
     const fp = KINDS.list.find((x) => x.id === 'fprun')!;
     for (const o of RT_COND) { expect(fp.options?.find((x) => x.key === o.key)).toBe(o); expect(TREND_OPTIONS).toContain(o); expect(DIAG_OPTIONS).toContain(o); }

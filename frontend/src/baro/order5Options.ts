@@ -3,12 +3,17 @@
 // value and lines (rc8's per-screen buttons · checkboxes). The group's: the analysis condition (the FP run chart's
 // rtOut · rtPick — one condition for the group, as rc8's one `rtCond` per roll screen).
 import type { OptionDef } from '../core/windows/kind';
+import { interaction } from '../lib/interaction';
 import { RT_COND } from './fprunOptions';
 
 const v = (kind: string, key: string, ids: string[]) => ids.map((id) => ({ id, term: `baro.opt.${kind}.${key}.${id}` }));
 
+/** 걸음 7 (as the FP run chart — rc8's [선택 | 이동 | 확대·축소] row is the frame's tool row): the bar axis' tool, the kind's. */
+const tool = (kind: string): OptionDef => ({ key: 'tool', term: `baro.opt.${kind}.tool`, scope: 'kind', type: 'pick', values: v(kind, 'tool', ['select', 'pan', 'zoom']).map((x, i) => ({ ...x, icon: ['span', 'pan', 'zin'][i] })), initial: 'select', firstFrom: () => interaction().default_tool, calc: false, onTarget: 'keep', place: { tools: 30 } });
+
 export const CHAIN_OPTIONS: OptionDef[] = [
   { key: 'metric', term: 'baro.opt.chain.metric', scope: 'window', type: 'pick', toolsOne: true, values: v('chain', 'metric', ['auto', 'Tilt', 'Bow', 'Zigzag', 'Scale', 'Twist', 'Envelope', 'Overlap', 'BSI']), initial: 'auto', calc: true, onTarget: 'keep', place: { tools: 10, detail: true } },
+  tool('chain'),
 ];
 
 export const TREND_OPTIONS: OptionDef[] = [
@@ -17,6 +22,7 @@ export const TREND_OPTIONS: OptionDef[] = [
   { key: 'line', term: 'baro.opt.trend.line', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'cp', term: 'baro.opt.trend.cp', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'err', term: 'baro.opt.trend.err', scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
+  tool('trend'),
   ...RT_COND,
 ];
 

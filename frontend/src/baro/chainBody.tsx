@@ -38,7 +38,7 @@ function ChainAsk({ win, q, roll, say }: { win: string; q: Question | null; roll
   return null;
 }
 
-export function ChainBody({ resolved, opt, win, view, pick, menu, look, tip, report, say }: BodyProps) {
+export function ChainBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, report, say }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
@@ -59,11 +59,15 @@ export function ChainBody({ resolved, opt, win, view, pick, menu, look, tip, rep
     return { ...mainData, bars: [...mainData.bars, ...others.flatMap((o) => o?.bars ?? [])], focus: mainData.bars.map((b) => b.uid) };
   }, [mainData, cells, rolls.join(','), curRoll]); // eslint-disable-line react-hooks/exhaustive-deps
   // the channels (the FP run chart's adapter) · the group's zoom and axis · the window's own value band (chainCmax)
-  const handlers = useRef<Record<string, () => boolean | void>>({});
-  const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers });
+  // (the part's handlers — its `handle` replaces them — and this body's own, merged when a command runs)
+  const partH = useRef<Record<string, () => boolean | void>>({}), ownH = useRef<Record<string, () => boolean | void>>({});
+  const handlers = useMemo(() => ({ get current() { return { ...partH.current, ...ownH.current }; } }), []);
+  const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers: partH });
   const zoom = (view.get('zoom') as [number, number] | null | undefined) ?? null;
   const axisMode = ((view.get('axisMode') as string | undefined) ?? 'layers') as 'layers' | 'equal';
   const viewR = useRef(view); viewR.current = view;
+  const optR = useRef(opt); optR.current = opt;
+  const setO = useRef(setOpt); setO.current = setOpt;
   const winView = useMemo<WinView>(() => ({
     parity: 'all', paritySplit: false, axisMode, fpMark: 'dot', fpJoinAll: false, zoom, playing: 'stopped',
     setParity: () => {}, setParitySplit: () => {}, setZoom: (z) => viewR.current.set('zoom', z), setFpMark: () => {}, setFpJoinAll: () => {},
@@ -72,14 +76,15 @@ export function ChainBody({ resolved, opt, win, view, pick, menu, look, tip, rep
   }), [axisMode, zoom ? zoom.join('-') : '', model?.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const cmax = useRef<number | null>(null);
   const store = useWinStoreOf(() => ({
+    axisTool: { get: () => optR.current.tool ?? 'select', set: (v) => setO.current('tool', v) }, // (걸음 7: the kind's tool option)
     rollZoom: { get: () => (viewR.current.get('zoom') as [number, number] | null | undefined) ?? null, set: (v) => viewR.current.set('zoom', v) },
     chainCmax: { get: () => cmax.current, set: (v) => { cmax.current = v as number | null; } },
-  }), [zoom ? zoom.join('-') : '']);
+  }), [zoom ? zoom.join('-') : '', String(opt.tool)]);
   // its head: whose conclusion (Q1) · only the model: the first roll (Q4) · the group's period with its ×
   const pLine = periodLine(period);
   const own = !curRoll ? null : !picked0.length ? t('baro.chain.head.firstRoll') : t(selRoll === curRoll ? 'baro.chain.head.cur' : 'baro.chain.head.firstPicked', { roll: rollLabel(curRoll, rolls) });
   useEffect(() => { report?.({ line: [own, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
-  handlers.current = { ...handlers.current, ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}) };
+  ownH.current = { ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}) };
   useWindowHandlers(win, handlers);
   const tipR = useRef(tip); tipR.current = tip;
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true, dataset: model?.root ?? null }), [model?.root]);

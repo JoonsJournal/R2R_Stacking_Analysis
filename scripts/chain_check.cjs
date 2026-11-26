@@ -31,6 +31,26 @@ const BASE = process.argv[2];
     const g = await body.evaluate((e) => ({ selects: e.querySelectorAll('select').length, rolls: e.dataset.rolls, bars: e.querySelectorAll('[data-testid=chain-bar]').length }));
     check(`Q4: the model only — the period's first roll (${g.rolls}) · ${g.bars} bars · no select of its own (${g.selects}) · its head "${await head()}"`,
       g.rolls && !g.rolls.includes(',') && g.bars > 10 && g.selects === 0 && /^첫 롤 — 롤을 고르면 그 롤들/.test(await head()), g);
+    { // 걸음 7: rc8's tool row not drawn — the window's tool row has the tool · 전체 범위 · 값 맞춤 (the part answers them)
+      const tools = await win.locator('.core-win-tools [data-cmd]').evaluateAll((l) => l.map((e) => [e.getAttribute('data-cmd'), e.getAttribute('aria-disabled')]));
+      const has = (id) => tools.find(([c]) => c === id);
+      const own = await body.locator('[data-testid=chain-tool], [data-testid$=-hint]').count();
+      await win.locator('.core-win-tools [data-cmd="opt.rollchain.tool.pan"]').click(); await p.waitForTimeout(300);
+      const pan = await win.locator('.core-win-tools [data-cmd="opt.rollchain.tool.pan"]').getAttribute('aria-pressed');
+      // (전체 범위 does it: ⌘ + wheel zooms the group's bar axis — fewer bars drawn — and the command draws them all again)
+      const shown = async () => JSON.parse((await body.getByTestId('chain-svg').getAttribute('data-bar-x')) ?? '[]').length;
+      const all = await shown();
+      const sv = await body.getByTestId('chain-svg').boundingBox();
+      await p.mouse.move(sv.x + sv.width * 0.5, sv.y + sv.height * 0.5);
+      await p.keyboard.down('Meta'); for (let i = 0; i < 4; i++) { await p.mouse.wheel(0, -240); await p.waitForTimeout(120); } await p.keyboard.up('Meta'); await p.waitForTimeout(800);
+      const zoomed = await shown();
+      await win.locator('.core-win-tools [data-cmd="chain.full"]').click(); await p.waitForTimeout(800);
+      const back = await shown();
+      check(`step 7: 전체 범위 — zoomed ${all} → ${zoomed} bars · the command → ${back}`, zoomed < all && back === all, { all, zoomed, back });
+      await win.locator('.core-win-tools [data-cmd="opt.rollchain.tool.select"]').click(); await p.waitForTimeout(300);
+      check(`step 7: rc8's tool row not drawn (${own}) · the window's: tool · 전체 범위 · 값 맞춤 (disabled: ${['chain.full', 'chain.valueFit'].map((x) => has(x)?.[1] ?? 'no').join(' · ')}) · 이동 pressed (${pan})`,
+        own === 0 && has('opt.rollchain.tool.select') && has('chain.full') && has('chain.full')[1] !== 'true' && has('chain.valueFit') && has('chain.valueFit')[1] !== 'true' && pan === 'true', tools);
+    }
     const n0 = asked.length;
     await win.locator('.core-win-tools [data-cmd="opt.rollchain.metric"]').click();
     await p.locator('[data-list="opt.rollchain.metric"] [data-cmd="opt.rollchain.metric.Bow"]').click(); await p.waitForTimeout(2500);

@@ -38,12 +38,15 @@ export function TrendBody({ resolved, opt, setOpt, win, view, pick, menu, look, 
   const setO = useRef(setOpt); setO.current = setOpt;
   const rt = useRtHost({ win, q: qR, o: opt, setOpt: (k, v) => setO.current(k, v) });
   const given = useMemo<TrendGiven>(() => ({ view: (opt.view as TrendGiven['view']) ?? 'modes', value: (opt.value as TrendGiven['value']) ?? 'g', show: { line: opt.line !== false, cp: opt.cp !== false, err: opt.err !== false } }), [opt.view, opt.value, opt.line, opt.cp, opt.err]);
-  const handlers = useRef<Record<string, () => boolean | void>>({});
-  const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers });
+  // (the part's handlers — its `handle` replaces them — and this body's own, merged when a command runs)
+  const partH = useRef<Record<string, () => boolean | void>>({}), ownH = useRef<Record<string, () => boolean | void>>({});
+  const handlers = useMemo(() => ({ get current() { return { ...partH.current, ...ownH.current }; } }), []);
+  const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers: partH });
   const zoom = (view.get('zoom') as [number, number] | null | undefined) ?? null;
   const focus = (view.get('focus') as { bars: string[]; label: string } | null | undefined) ?? null;
   const axisMode = ((view.get('axisMode') as string | undefined) ?? 'layers') as 'layers' | 'equal';
   const viewR = useRef(view); viewR.current = view;
+  const optR = useRef(opt); optR.current = opt;
   const winView = useMemo<WinView>(() => ({
     parity: 'all', paritySplit: false, axisMode, fpMark: 'dot', fpJoinAll: false, zoom, playing: 'stopped',
     setParity: () => {}, setParitySplit: () => {}, setZoom: (z) => viewR.current.set('zoom', z), setFpMark: () => {}, setFpJoinAll: () => {},
@@ -51,14 +54,15 @@ export function TrendBody({ resolved, opt, setOpt, win, view, pick, menu, look, 
     dataset: model?.root ?? null, hosted: true,
   }), [axisMode, zoom ? zoom.join('-') : '', model?.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const store = useWinStoreOf(() => ({
+    axisTool: { get: () => optR.current.tool ?? 'select', set: (v) => setO.current('tool', v) }, // (걸음 7: the kind's tool option)
     rollZoom: { get: () => (viewR.current.get('zoom') as [number, number] | null | undefined) ?? null, set: (v) => viewR.current.set('zoom', v) },
     rtFocus: { get: () => (viewR.current.get('focus') as unknown) ?? null, set: (v) => viewR.current.set('focus', v) }, // (Q3 — the group's)
-  }), [zoom ? zoom.join('-') : '', focus ? focus.label : '']);
+  }), [zoom ? zoom.join('-') : '', focus ? focus.label : '', String(opt.tool)]);
   // its head: only the model — the first roll (Q4) · the group's period with its ×
   const pLine = periodLine(period);
   const own = rolls.length && !picked.length ? t('baro.chain.head.firstRoll') : null;
   useEffect(() => { report?.({ line: [own, pLine].filter(Boolean).join(' · ') || null, lineClear: pLine ? PERIOD_CLEAR : null }); }, [own, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
-  handlers.current = { ...handlers.current, ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}) };
+  ownH.current = { ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}) };
   useWindowHandlers(win, handlers);
   const tipR = useRef(tip); tipR.current = tip;
   const host = useMemo<WinHost>(() => ({ tip: (l, x, y) => tipR.current(l, x, y), w: (key, sl) => t(key, sl), layers: true, dataset: model?.root ?? null }), [model?.root]);

@@ -13,6 +13,7 @@ import { PooledBody } from './pooledBody';
 import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
 import { CHAIN_OPTIONS, DIAG_OPTIONS, TREND_OPTIONS } from './order5Options';
+import { CHAIN_COMMANDS, TREND_COMMANDS } from './order5Commands';
 import { ChainBody } from './chainBody';
 import { TrendBody } from './trendBody';
 import { DiagBody } from './diagBody';
@@ -119,6 +120,7 @@ export const KINDS = defineKinds([
     // (걸음 4 — rc8's parts, given their rolls · options · answers; 품질 사슬 first. Not done — a build given out sends them to
     //  the old roll screen's tab, the model chosen)
     Body: id === 'rollchain' ? ChainBody : id === 'rolltrend' ? TrendBody : DiagBody,
+    ...(id === 'rollchain' ? { commands: CHAIN_COMMANDS } : id === 'rolltrend' ? { commands: TREND_COMMANDS } : {}),
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: id === 'rollchain' ? 'chain' : 'trend' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   })),
 ]);

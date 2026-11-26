@@ -459,6 +459,8 @@ registerTerms({
   'baro.opt.chain.metric.auto': '주 요인의 지수 (자동)', 'baro.opt.chain.metric.Tilt': 'Tilt', 'baro.opt.chain.metric.Bow': 'Bow',
   'baro.opt.chain.metric.Zigzag': 'Zigzag', 'baro.opt.chain.metric.Scale': 'Scale-profile', 'baro.opt.chain.metric.Twist': 'Twist',
   'baro.opt.chain.metric.Envelope': 'Envelope', 'baro.opt.chain.metric.Overlap': 'Overlap', 'baro.opt.chain.metric.BSI': 'BSI',
+  'baro.opt.chain.tool': '도구', 'baro.opt.chain.tool.select': '선택', 'baro.opt.chain.tool.pan': '이동', 'baro.opt.chain.tool.zoom': '확대 · 축소',
+  'baro.opt.trend.tool': '도구', 'baro.opt.trend.tool.select': '선택', 'baro.opt.trend.tool.pan': '이동', 'baro.opt.trend.tool.zoom': '확대 · 축소',
   'baro.opt.trend.view': '보기', 'baro.opt.trend.view.modes': '모드별', 'baro.opt.trend.view.cams': '카메라별',
   'baro.opt.trend.value': '보는 값', 'baro.opt.trend.value.g': '성장 기울기', 'baro.opt.trend.value.d': '시작값', 'baro.opt.trend.value.both': '둘 다',
   'baro.opt.trend.line': '추세선', 'baro.opt.trend.cp': '변화점', 'baro.opt.trend.err': '오차 막대',

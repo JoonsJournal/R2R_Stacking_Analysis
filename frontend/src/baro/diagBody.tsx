@@ -48,8 +48,10 @@ export function DiagBody({ resolved, opt, setOpt, win, view, pick, menu, look, t
   const qR = useMemo<Pick<Question, 'root' | 'target'> | null>(() => (model && rollRefs.length ? { root: model.root, target: `ok|whole|${rollRefs.map((x) => `${keyOf(x)}[]`).join(',')}` } : null), [rollRefs, model?.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const setO = useRef(setOpt); setO.current = setOpt;
   const rt = useRtHost({ win, q: qR, o: opt, setOpt: (k, v) => setO.current(k, v) });
-  const handlers = useRef<Record<string, () => boolean | void>>({});
-  const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers });
+  // (the part's handlers — its `handle` replaces them — and this body's own, merged when a command runs)
+  const partH = useRef<Record<string, () => boolean | void>>({}), ownH = useRef<Record<string, () => boolean | void>>({});
+  const handlers = useMemo(() => ({ get current() { return { ...partH.current, ...ownH.current }; } }), []);
+  const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers: partH });
   const focus = (view.get('focus') as Focus | undefined) ?? null;
   const viewR = useRef(view); viewR.current = view;
   const winView = useMemo<WinView>(() => ({
@@ -65,8 +67,7 @@ export function DiagBody({ resolved, opt, setOpt, win, view, pick, menu, look, t
   const own = rolls.length && !picked.length ? t('baro.chain.head.firstRoll') : null;
   useEffect(() => { report?.({ line: [own, fLine, pLine].filter(Boolean).join(' · ') || null, lineClear: fLine ? FOCUS_CLEAR : pLine ? PERIOD_CLEAR : null }); }, [own, fLine, pLine]); // eslint-disable-line react-hooks/exhaustive-deps
   const diag = rt.diag;
-  handlers.current = {
-    ...handlers.current,
+  ownH.current = {
     ...(period ? { 'period.clear': () => { view.set('period', null); } } : {}),
     ...(focus ? { 'focus.clear': () => { view.set('focus', null); } } : {}),
     ...(diag ? { 'export.md': () => { saveMarkdown(diagMarkdown(diag, (id) => t(`baro.lbl.hyp_${id}`)), `진단_${diag.equip_id}_${localDay()}.md`); } } : {}),
