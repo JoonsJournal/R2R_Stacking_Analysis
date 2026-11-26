@@ -63,7 +63,9 @@ export const KINDS = defineKinds([
     unit: 'baro-unit-bar',
     // (one bar at a time — a roll or more bars chosen: their bars, the current one drawn, "i / n" by the frame and
     //  PageUp · PageDown to the next — UI_02 B-21; the camera is an option of the window)
-    takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree' },
+    // (F3 · rc1 field: down only from a roll — an equipment's every bar opened and waited forever; at most 100 bars paged)
+    takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree', downFrom: ['roll'], pageMax: 100 },
+    words: { unfit: 'baro.fpchart.unfit' }, // (not 'over': paging one bar at a time is that state too)
     options: FPCHART_OPTIONS,
     commands: FPCHART_COMMANDS, // (차례 1 걸음 9 — rc8's tool row's buttons that are not options)
     carry: ['value'], // (U-27: opened from the FP 연속 차트 — or another FP 차트 — the value kind looked at goes on)

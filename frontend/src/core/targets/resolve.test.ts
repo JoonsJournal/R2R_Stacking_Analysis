@@ -1,6 +1,6 @@
 // resolve on the invented process (core/testkit — 지어낸 보기): the table of states (review START_S3 K2).
 import { describe, expect, it } from 'vitest';
-import { makeTree, ref } from '../testkit/process';
+import { makeTree, ref, S } from '../testkit/process';
 import { resolve, unitsOfKey } from './resolve';
 import type { Binding, TargetRef, TargetSet, Takes } from './types';
 
@@ -173,5 +173,19 @@ describe('unitsOfKey — the units back from a fingerprint (the adapter of a que
     const k = 'ok|whole|st1/box:S1|A|B9@x[],st1/box:S1|A|B10@y[]|f:{"a":1,"b":2}';
     expect(unitsOfKey(k).map((u) => u.ref.id)).toEqual(['S1|A|B9@x', 'S1|A|B10@y']);
     expect(unitsOfKey('empty|whole|')).toEqual([]);
+  });
+});
+
+describe('F3 (rc1 field): going down only from the named kinds · a paged slot\'s upper end', () => {
+  it('downFrom: a shelf goes down to its boxes; the store above it is not taken (nothing loaded — said unfit)', () => {
+    const t: Takes = { ...boxPage, downFrom: ['shelf'] };
+    expect(resolve(set([ref('shelf', 'A')]), t, ALL, tree).state.k).toBe('over'); // (A's boxes · max 2 per page — paged)
+    const r = resolve(set([ref('store', S)]), t, ALL, tree);
+    expect([r.state.k, r.left.unfit.map((m) => m.kind)]).toEqual(['unfit', ['store']]);
+    expect(resolve(set([ref('store', S)]), boxPage, ALL, tree).state.k).not.toBe('unfit'); // (without it: down from the store)
+  });
+  it('pageMax: past it, refused and said with the count (no page)', () => {
+    const r = resolve(set([ref('shelf', 'A')]), { ...boxPage, max: 1, pageMax: 2 }, ALL, tree);
+    expect([r.state, r.units.length, r.pages]).toEqual([{ k: 'over', n: 3, max: 2 }, 0, undefined]);
   });
 });

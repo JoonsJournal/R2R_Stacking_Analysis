@@ -84,6 +84,7 @@ registerTerms({
   'baro.empty.db': 'DB 연결',
   'baro.empty.file': '파일 열기',
   'baro.badge.old': '옛 틀에서 엽니다',
+  'baro.fpchart.unfit': 'FP 차트는 bar 하나씩 — 롤이나 bar 를 고르세요(설비 · 모델은 bar 가 너무 많음)',
   'baro.fprun.mixed': '설비 하나 · 제품 모델 하나의 롤만 함께 봅니다 (U-49)',
   'baro.opt.fprun.value': '값 종류',
   'baro.opt.fprun.value.raw': '측정값',

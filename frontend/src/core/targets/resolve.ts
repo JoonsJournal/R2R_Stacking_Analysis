@@ -16,7 +16,7 @@ export function accepts(tree: TreeView, t: Takes, kind: string): boolean {
   const up = kindChain(tree, kind); // kind is below the unit
   if (up.includes(t.unit)) return t.fit === 'up' || t.fit === 'both';
   const down = kindChain(tree, t.unit); // kind is above the unit
-  if (down.includes(kind)) return t.fit === 'down' || t.fit === 'both';
+  if (down.includes(kind)) return (t.fit === 'down' || t.fit === 'both') && (!t.downFrom || t.downFrom.includes(kind));
   return false;
 }
 
@@ -127,7 +127,10 @@ function one(set: TargetSet, members: TargetRef[], t: Takes, pick: Binding['pick
   let pages: TargetRef[] | undefined; // (paged: every unit — PageUp · PageDown step through them, UI_02 B-21)
   if (state.k === 'ok' && t.min != null && total < t.min) state = { k: 'few', min: t.min };
   // over the upper end: page (the current one only) or refuse — never a silent first n (rule 1, REQ-본-18)
-  if (state.k === 'ok' && t.max != null && total > t.max) {
+  if (state.k === 'ok' && t.over === 'page' && t.pageMax != null && total > t.pageMax) { // (F3: paged, but not past this)
+    state = { k: 'over', n: total, max: t.pageMax };
+    units = [];
+  } else if (state.k === 'ok' && t.max != null && total > t.max) {
     state = { k: 'over', n: total, max: t.max };
     pages = t.over === 'page' ? units.map((u) => u.ref) : undefined;
     units = t.over === 'page' ? [units[curIndex ?? 0]] : [];

@@ -84,6 +84,11 @@ export type Takes = {
   min?: number;
   max?: number;
   over?: 'page' | 'refuse';
+  /** F3 (rc1 field): going down, only from these kinds (every unit far below a high member is not one window's —
+   *  refused at once, nothing loaded); none named: from any kind above. */
+  downFrom?: KindId[];
+  /** F3: paged (`over: 'page'`) — at most this many units in all; more: refused, said with the count. */
+  pageMax?: number;
   same?: KindId[];
   mixed?: 'split' | 'refuse';
   order?: 'picked' | 'tree';
