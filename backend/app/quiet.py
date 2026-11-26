@@ -10,15 +10,43 @@ The same check found a worse one (CI 43905877619): a connection reset before the
 accept with [WinError 64], and asyncio then closes the listening socket ("Accept failed on a socket") — the server
 stays up but refuses every connection after it. The selector loop skips such a connection and keeps listening, and
 the servers need nothing only the Proactor loop has (no asyncio subprocesses), so on Windows uvicorn runs on it
-(LOOP). Its limit of 512 sockets at once is far above a few browsers' connections."""
+(LOOP). Its limit of 512 sockets at once is far above a few browsers' connections.
+
+v0.7 (review S5-14c — rc8's field A1 again, another message): the engine's warnings that carry no wrong number are kept
+off the server window — listed with their reason (ENGINE_WARNINGS), each by its message, category and module only (every
+other warning still shows). The engine is not touched (its bytes are its fingerprint). Set once when this module is
+imported (both servers import it): the process' filter list (one for every thread — `catch_warnings` around the callers
+would not be thread-safe) and PYTHONWARNINGS, which the spawned workers (the analysis pool · the summary · the jobs)
+read when they start."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import re
 import sys
+import warnings
 
 from . import logs
+
+# (message start, category, module, why — never a wrong number)
+ENGINE_WARNINGS: list[tuple[str, type[Warning], str, str]] = [
+    ("invalid value encountered in scalar multiply", RuntimeWarning, "barshape.indices",
+     "indices._with_ci: a value of exactly 0 with an SE of 0 gives t = inf × 0 = NaN — the index has no t, as before"),
+]
+
+
+def engine_warnings() -> None:
+    """The listed engine warnings off the server window — this process and the workers it spawns (idempotent)."""
+    for msg, cat, mod, _why in ENGINE_WARNINGS:
+        warnings.filterwarnings("ignore", message=re.escape(msg), category=cat, module=re.escape(mod) + r"\Z")
+    have = os.environ.get("PYTHONWARNINGS", "")
+    add = [f"ignore:{msg}:{cat.__name__}:{mod}" for msg, cat, mod, _why in ENGINE_WARNINGS]
+    os.environ["PYTHONWARNINGS"] = ",".join([*(x for x in have.split(",") if x and x not in add), *add])  # (last wins)
+
+
+engine_warnings()
 
 QUIET = (ConnectionResetError, ConnectionAbortedError)
 LOOP = "app.quiet:selector_loop" if sys.platform == "win32" else "auto"  # uvicorn.run(loop=…)

@@ -66,3 +66,47 @@ def test_serve_passes_the_loop_to_every_server():
 
     src = inspect.getsource(serve)
     assert src.count("uvicorn.run(") == 3 and src.count("loop=quiet.LOOP") == 3
+
+
+# review S5-14c (rc8's field A1 again): the engine's warning in `indices._with_ci` (value 0 · SE 0 → t NaN) stays off the
+# server window — in the app's process (warnings raised as errors still pass) and in the workers it spawns (they read
+# PYTHONWARNINGS) — while the number is the same (t NaN); other warnings are untouched. Without the filter both fail.
+_PROBE = ("import math, app.quiet; from barshape import indices; o = {}; indices._with_ci(o, 'k', 0.0, 0.0); "
+          "assert math.isnan(o['k_t']), o; print('ok')")
+_PROBE_SPAWN = ("import math, multiprocessing as mp; from concurrent.futures import ProcessPoolExecutor; import app.quiet; "
+                "from barshape import indices\n"
+                "if __name__ == '__main__':\n"
+                "    with ProcessPoolExecutor(1, mp_context=mp.get_context('spawn')) as ex:\n"
+                "        ex.submit(indices._with_ci, {}, 'k', 0.0, 0.0).result()\n"
+                "    print('ok')")
+
+
+def _run(code: str, env_extra: dict, args: list[str]) -> "subprocess.CompletedProcess[str]":
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    env = {**os.environ, **env_extra}
+    return subprocess.run([sys.executable, *args, "-c", code], cwd=Path(__file__).resolve().parents[1], env=env,
+                          capture_output=True, text=True, timeout=120)
+
+
+def test_engine_warning_is_off_the_server_window_in_the_app():
+    r = _run(_PROBE, {}, ["-W", "error::RuntimeWarning"])
+    assert r.returncode == 0 and r.stdout.strip() == "ok", r.stderr[-400:]
+
+
+def test_engine_warning_is_off_the_server_window_in_the_spawned_workers():
+    import pathlib
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:  # (spawn re-imports the main module: a file, not -c)
+        f = pathlib.Path(d) / "probe.py"
+        f.write_text(_PROBE_SPAWN, encoding="utf-8")
+        r = _run(f"exec(open({str(f)!r}, encoding='utf-8').read())", {"PYTHONWARNINGS": "error::RuntimeWarning"}, [])
+    assert r.returncode == 0 and r.stdout.strip() == "ok", r.stderr[-600:]
+
+
+def test_other_warnings_still_show():
+    """The same message from anywhere but barshape.indices still shows (here: raised as the error it was made)."""
+    r = _run("import warnings, app.quiet; warnings.warn('invalid value encountered in scalar multiply', RuntimeWarning)", {}, ["-W", "error::RuntimeWarning"])
+    assert r.returncode != 0 and "RuntimeWarning" in r.stderr, (r.returncode, r.stderr[-300:])
