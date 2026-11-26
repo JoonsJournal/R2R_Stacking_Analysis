@@ -111,6 +111,7 @@ export interface DatasetInfo {
   default: boolean; // first-visit default (the dataset loaded last) — the choice itself is per viewer
   source: 'file' | 'db'; site: string | null; tz: string | null; schema_version: number;
   needs_reload?: boolean; // DB dataset loaded before rc5: load it again
+  dummy_reload?: boolean; // U-133: a DB load reaching 2026-11-25 made before the dummy split — load those bars again
   storage?: number | null; // 3 = layer tables per equipment (rc4 P2)
   size_bytes?: number | null; n_rows?: number | null; engine_current?: boolean | null; // PLAN O2 · O3
   notice?: string | null; // opened the old way: the storage conversion was skipped (disk space) or failed

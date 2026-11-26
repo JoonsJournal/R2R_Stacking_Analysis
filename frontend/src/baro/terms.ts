@@ -479,6 +479,7 @@ registerTerms({
   'baro.dg.h7': '⑦ 믿을 만한 정도', 'baro.dg.trust': '롤 {r}개 · bar {u} / {b}개 사용',
   'baro.dg.counts': '근거 {s} · 반대 {o}', 'baro.dg.camera': '카메라', 'baro.dg.lean': ' · 근거 하나에 크게 기댐({l})', 'baro.dg.cases': '관련 유형: {c}',
   'baro.dg.support': '지지: {t}', 'baro.dg.oppose': '반대: {t}', 'baro.dg.check': '더 확인할 것: {c}',
+  'baro.ds.dummyReload': '{name} · 더미 층 섞임', // (the explorer keeps a long name's two ends — these 7 stay; its tooltip says the whole)
   'baro.chain.head.cur': '결론: {roll} (지금 bar 의 롤)',
   'baro.chain.head.firstPicked': '결론: {roll} (고른 롤의 첫)',
   'baro.chain.head.firstRoll': '첫 롤 — 롤을 고르면 그 롤들',

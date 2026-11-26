@@ -4,14 +4,14 @@ import { unitsOfKey } from '../core/targets';
 // (core/results `Server` — step 3, ARCH_04 7 "물음 → 주소"): a registered analysis turns a question into the address of
 // the endpoint it is now (and, for a long one, the job that prepares it first). The answers' stamps come in headers
 // (X-Anda-Data · X-Anda-Boot); the jobs list and one job's waiting places are /q/jobs (backend app/qapi.py).
-export type Dataset = { id: string; name: string; n_bars: number; default?: boolean };
+export type Dataset = { id: string; name: string; n_bars: number; default?: boolean; dummyReload?: boolean };
 
 export async function readDatasets(): Promise<Dataset[]> {
   const r = await fetch('/api/datasets');
   if (!r.ok) throw new Error(`${r.status}`);
   const v = (await r.json()) as unknown;
   if (!Array.isArray(v)) throw new Error('not a list');
-  return v.map((d) => ({ id: String(d.id), name: String(d.name), n_bars: Number(d.n_bars) || 0, default: !!d.default }));
+  return v.map((d) => ({ id: String(d.id), name: String(d.name), n_bars: Number(d.n_bars) || 0, default: !!d.default, dummyReload: !!d.dummy_reload }));
 }
 
 /** A registered analysis: the address of its answer (with `?dataset=` of the question's root), and for a long one the

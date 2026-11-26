@@ -28,6 +28,11 @@ export function DatasetSwitch() {
       {mine?.notice && (
         <span className="chip warn" data-testid="storage-notice" title={mine.notice}>이전 형식으로 열림</span>
       )}
+      {mine?.dummy_reload && ( // (U-133 · review S5-11 조건 2)
+        <span className="chip warn" data-testid="dummy-reload" title="더미 층을 가르기 앞에 받은 데이터 세트입니다 — 2026-11-25 뒤의 bar 는 처음 n 층의 더미(ADDITIONAL_DATUM)가 보통 층으로 섞여 있습니다. ① 에서 그 기간을 다시 불러오면 더미가 빠집니다">
+          더미 층 — 다시 불러오기
+        </span>
+      )}
       {mine?.needs_reload && (
         <span className="chip warn" data-testid="needs-reload" title="rc5 계산 규칙(홀짝 열·측정값·Datum N=20 저장 지수) 이전에 로드한 DB 데이터셋입니다. ① 에서 같은 기간을 새 데이터셋으로 다시 로드하세요 — 서버 캐시가 있으면 재로드는 DB 를 다시 읽지 않습니다">
           다시 로드 필요
