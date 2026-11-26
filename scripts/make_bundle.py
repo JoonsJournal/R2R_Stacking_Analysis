@@ -91,6 +91,22 @@ def clean_version(v: str | None) -> str:
     return v
 
 
+RC_RE = re.compile(r"-rc(\d+)$")
+CHECK_SRC = "docs/v070_reports/CHECK_rc{n}.md"  # (RULE_rc_릴리스 · S5-10b: what the user tests in that rc — shipped in the zip)
+INSTALL = "설치와_실행.txt"  # (S5-10b: the zip's top — how to install · run; packaging/INSTALL_AND_RUN.txt through the manifest's map)
+
+
+def rc_number(version: str) -> int | None:
+    m = RC_RE.search(version)
+    return int(m.group(1)) if m else None
+
+
+def check_doc(text: str) -> str:
+    """CHECK_rc<n>.md for the zip: the pictures' links out (no pictures in the zip — the release's text has them)."""
+    text = re.sub(r"[ \t]*!\[[^\]]*\]\([^)]*\)", "", text)
+    return text
+
+
 def zip_name(version: str, offline: bool) -> str:
     return f"{TOP}_{version}{'' if offline else '_net'}.zip"
 
@@ -137,6 +153,14 @@ def build(ref: str, version: str, out_dir: Path, offline: bool = False) -> Path:
                 raise SystemExit(f"묶음 목록의 map 에 있는 {frm} 가 {ref} 에 없음")
             (src / to).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src / frm, src / ("_mapped_" + to.replace("/", "__")))
+        rc = rc_number(version)
+        extra: dict[str, str] = {}
+        if rc is not None:  # an rc carries what the user tests in it (S5-10b)
+            chk = src / CHECK_SRC.format(n=rc)
+            if not chk.is_file():
+                raise SystemExit(f"{CHECK_SRC.format(n=rc)} 가 {ref} 에 없음 — rc 의 ZIP 에는 그 판에서 시험할 것이 들어감(RULE_rc_릴리스)")
+            (src / f"_extra_docs__CHECK_rc{rc}.md").write_text(check_doc(chk.read_text(encoding="utf-8")), encoding="utf-8")
+            extra[f"_extra_docs__CHECK_rc{rc}.md"] = f"docs/CHECK_rc{rc}.md"
         if offline:
             print("wheels (Windows x86-64, CPython 3.12)")
             print(f"  {wheels(src / 'backend', src / 'wheels')} wheels")
@@ -161,7 +185,7 @@ def build(ref: str, version: str, out_dir: Path, offline: bool = False) -> Path:
         stamp = (*(int(x) for x in day.split("-")), 0, 0, 0)
         made = {"VERSION"} | {p.relative_to(src).as_posix() for p in (src / "frontend" / "dist").rglob("*") if p.is_file()} \
             | ({p.relative_to(src).as_posix() for p in (src / "wheels").rglob("*") if p.is_file()} if offline else set())
-        mapped = {"_mapped_" + to.replace("/", "__"): to for to in m["map"].values()}
+        mapped = {"_mapped_" + to.replace("/", "__"): to for to in m["map"].values()} | extra
         n = 0
         with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
             for p in sorted(src.rglob("*")):
@@ -222,6 +246,11 @@ def check_bundle(zip_path: Path, offline: bool | None = None) -> list[str]:
         problems.append("frontend/dist/assets/*.js 없음")
     if f"{top}/backend/app/web.py" not in names:
         problems.append("backend/app/web.py 없음")
+    if f"{top}/{INSTALL}" not in names:  # (S5-10b: how to install · run — at the zip's top)
+        problems.append(f"{INSTALL} 없음")
+    rc = rc_number(version_raw.decode("utf-8").strip()) if version_raw.strip() else None
+    if rc is not None and f"{top}/docs/CHECK_rc{rc}.md" not in names:
+        problems.append(f"docs/CHECK_rc{rc}.md 없음 — rc 의 ZIP 에는 그 판에서 시험할 것")
     with zipfile.ZipFile(zip_path) as z:  # RC6 1-9: Windows cmd misreads labels · goto in an LF batch file
         lf_bat = sorted(n[len(top) + 1:] for n in names if n.endswith(".bat") and b"\n" in z.read(n).replace(b"\r\n", b""))
     if lf_bat:

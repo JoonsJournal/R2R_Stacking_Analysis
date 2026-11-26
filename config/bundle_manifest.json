@@ -21,7 +21,8 @@
   ],
   "map": {
     "packaging/README.txt": "README.txt",
-    "packaging/CHANGELOG.md": "docs/CHANGELOG.md"
+    "packaging/CHANGELOG.md": "docs/CHANGELOG.md",
+    "packaging/INSTALL_AND_RUN.txt": "설치와_실행.txt"
   },
   "made": ["VERSION", "frontend/dist/**", "wheels/**"],
   "exclude": [

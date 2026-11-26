@@ -72,7 +72,7 @@ def test_bundle_check_requires_the_built_screen(tmp_path):
         return tmp_path / name
 
     screen = {"frontend/dist/index.html": "x", "frontend/dist/assets/index-abc.js": "x", "backend/app/web.py": "x",
-              "VERSION": "v0.4.0-rc4\n"}
+              "VERSION": "v0.4.0-rc4\n", "설치와_실행.txt": "x", "docs/CHECK_rc4.md": "x"}  # (S5-10b: an rc's zip carries both)
     assert mb.check_bundle(bundle("good.zip", {**screen, "ports.json": work})) == []
     # e.g. GitHub 'Source code (zip)' or a stripped .js
     no_js = {k: v for k, v in screen.items() if not k.endswith(".js")}

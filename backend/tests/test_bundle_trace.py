@@ -50,7 +50,7 @@ def test_only_the_manifest_ships():
     assert not mb.included("config/sites.yaml", bad) and not mb.included("config/secrets.yaml", bad) and not mb.included("docker/compose.yml", bad)
     assert not mb.included("config/site_columns.json", bad)  # (written while running — which optional columns a site has; U-133 · review S5-6 ②)
     # the user's README and CHANGELOG come from packaging/ (REVIEW_S1_1 3장 ③)
-    assert m["map"] == {"packaging/README.txt": "README.txt", "packaging/CHANGELOG.md": "docs/CHANGELOG.md"}
+    assert m["map"] == {"packaging/README.txt": "README.txt", "packaging/CHANGELOG.md": "docs/CHANGELOG.md", "packaging/INSTALL_AND_RUN.txt": "설치와_실행.txt"}  # (S5-10b)
     for frm in m["map"]:
         assert (ROOT / frm).is_file(), frm
 
@@ -171,3 +171,37 @@ def test_the_word_file_is_not_shipped_and_the_shipped_sources_are_clean():
     for frm, to in m["map"].items():
         hits += tc.scan_text(to, (ROOT / frm).read_text(encoding="utf-8"), groups, allow)
     assert hits == [], hits[:10]
+
+
+# ---------------------------------------------------------------- S5-10b an rc's zip: how to install · what to test
+def test_rc_number_and_check_doc():
+    assert [mb.rc_number(v) for v in ("0.7.0-rc2", "0.7.0-rc12", "0.7.0-d1124", "0.7.0")] == [2, 12, None, None]
+    text = "1. 연결 → ● 연결됨. ![](../v070_review/img/RC1_DB_2.png)\n   ![사진](x.png)\n2. 끝\n"
+    assert mb.check_doc(text) == "1. 연결 → ● 연결됨.\n\n2. 끝\n"  # (the pictures' links out — no pictures in the zip)
+
+
+def test_install_text_is_mapped_to_the_zips_top():
+    m = mb.manifest()
+    assert m["map"]["packaging/INSTALL_AND_RUN.txt"] == mb.INSTALL == "설치와_실행.txt"
+    assert (ROOT / "packaging" / "INSTALL_AND_RUN.txt").is_file()
+    assert "설치와_실행.txt" in (ROOT / "packaging" / "README.txt").read_text(encoding="utf-8").splitlines()[1]
+
+
+def _bundle(tmp_path, name, files):
+    work = '{"web": 8010, "api": 8011, "e2e_web": 18010, "e2e_api": 18011}'
+    base = {"frontend/dist/index.html": "x", "frontend/dist/assets/index-abc.js": "x", "backend/app/web.py": "x", "ports.json": work}
+    with zipfile.ZipFile(tmp_path / name, "w") as z:
+        for n, body in {**base, **files}.items():
+            z.writestr(f"{mb.TOP}/{n}", body)
+    return tmp_path / name
+
+
+def test_an_rc_zip_must_carry_install_and_check(tmp_path):
+    ok = {"VERSION": "0.7.0-rc2\n", "설치와_실행.txt": "x", "docs/CHECK_rc2.md": "x"}
+    assert mb.check_bundle(_bundle(tmp_path, "ok.zip", ok), offline=False) == []
+    no_install = {k: v for k, v in ok.items() if k != "설치와_실행.txt"}
+    assert mb.check_bundle(_bundle(tmp_path, "a.zip", no_install), offline=False) == ["설치와_실행.txt 없음"]
+    no_check = {k: v for k, v in ok.items() if k != "docs/CHECK_rc2.md"}
+    assert mb.check_bundle(_bundle(tmp_path, "b.zip", no_check), offline=False) == ["docs/CHECK_rc2.md 없음 — rc 의 ZIP 에는 그 판에서 시험할 것"]
+    # (a build that is not an rc: no CHECK needed — the install text still is)
+    assert mb.check_bundle(_bundle(tmp_path, "d.zip", {"VERSION": "0.7.0-d1124\n", "설치와_실행.txt": "x"}), offline=False) == []
