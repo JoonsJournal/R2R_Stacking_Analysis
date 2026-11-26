@@ -465,6 +465,9 @@ export default function BarView() {
       </select>
       <button type="button" className="btn sm" data-testid="bar-next" aria-label="다음 bar" disabled={chainAt >= 0 ? chainAt === (chainList?.length ?? 0) - 1 : !nb?.next} onClick={() => step(nb?.next)} title={stepTitle(nb?.next, '다음')}>다음 ▶</button>
       {detail && <PointerChip uid={detail.uid} />}
+      {detail?.dummy ? ( // (U-133 · review S5-5 Q7 · S5-11 §4: the old frame numbers the product layers from 1 — said on the bar's head)
+        <span className="chip warn" data-testid="bar-dummy" title={`이 bar 는 처음 ${detail.dummy} 층이 더미(ADDITIONAL_DATUM)입니다 — 분석에서 뺐고, 이 화면의 층 번호는 제품 층부터 1 입니다(현장의 층 번호 = 여기 번호 + ${detail.dummy})`}>
+          더미 {detail.dummy} 층 · 층 번호는 제품 층부터</span>) : null}
       <span hidden data-testid="bar-hover-layer" data-k={ui.hoverLayer ?? ''} data-layer={ui.hoverLayer != null ? detail?.layers.layer_idx[ui.hoverLayer] ?? '' : ''} />
       <span hidden data-testid="bar-sel-layer" data-layer={ui.selectedLayer != null ? detail?.layers.layer_idx[ui.selectedLayer] ?? '' : ''}
         data-range={ui.sectionMode === 'range' && detail ? `${detail.layers.layer_idx[ui.layerRange[0]] ?? ''}-${detail.layers.layer_idx[ui.layerRange[1]] ?? ''}` : ''} />
