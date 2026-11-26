@@ -770,6 +770,16 @@ def _roll_list(rolls: str) -> list[str]:
     return list(dict.fromkeys(r for r in rolls.split(",") if r))
 
 
+@data.get("/equipments/{eq}/fp-run-dummies")
+def fp_run_dummies(eq: str, rolls: str, product: str | None = None, value: str = "actual"):
+    """U-136: the chosen rolls' dummy layers as the site wrote them (db_rows) — for the run chart's "더미 층 보임" only;
+    the run chart's own answer (fp-run) is not touched."""
+    from . import dummy_rows
+    if value not in ("actual", "raw", "rel"):
+        raise HTTPException(422, "value must be actual, raw or rel")
+    return dummy_rows.run_dummies(eq, product, [r for r in rolls.split(",") if r], value)
+
+
 @data.get("/equipments/{eq}/fp-run")
 def fp_run_api(request: Request, eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True,
                layers: str | None = None, ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None,

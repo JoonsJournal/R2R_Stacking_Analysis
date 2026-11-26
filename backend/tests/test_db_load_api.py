@@ -409,3 +409,43 @@ def test_a_dummy_bars_grade_is_ours_not_the_sites(client, monkeypatch):
     assert mg is not None and any(v is not None for v in mg["margin_calc"]) and all(v is None for v in mg["margin_db"]), mg and list(mg)
     assert any(v is not None for v in mg["L_um"]) and any(v is not None for v in mg["W_um"])
     assert all(g is None or g not in ("nan", "None") for g in b["layers"]["grade"])
+
+
+@needs_db
+def test_the_run_charts_dummy_layers_as_the_site_wrote_them(client, monkeypatch):
+    """U-136 (S5_U136_걸음0 §1): a dummy bar's dummy layers come from the data set's db_rows (its src.db_index range) —
+    the last piece's LAYER_NO ≤ n, per camera; bars without dummies not there; 'rel' less the bar's own parity Datum; the
+    run chart's own answer untouched (a separate question)."""
+    from dbtest import seed_module
+    from test_db_conn import HOST, PORT
+    c, _, cfg = client
+    mod = seed_module()
+    rows, truth = mod.generate_dummy()
+    mod.seed(rows, HOST, PORT, "log.BarsData_dummy_r")
+    d = json.loads((cfg / "sites.yaml").read_text(encoding="utf-8"))
+    d["sites"]["dummyr"] = {**d["sites"]["test"], "table": "log.BarsData_dummy_r"}
+    (cfg / "sites.yaml").write_text(json.dumps(d), encoding="utf-8")
+    monkeypatch.setenv("R2R_DB_PW_DUMMYR", _password())
+    s = _wait(c, c.post("/sites/dummyr/load", json={"from": "2026-11-02T00:00:00", "to": "2026-11-04T23:59:59", "new_dataset": True}).json()["job_id"])
+    assert s["status"] == "done", s
+    ds = s["summary"]["dataset_id"]
+    m = c.get("/equipments/DEQ7/matrix", params={"product": "MODEL-Y", "dataset": ds}).json()
+    rolls = [r["roll_id"] for r in m["rows"]]
+    want = {(r["roll"], b["bar_no"]): b.get("dummy") or 0 for r in truth["rolls"] for b in r["bars"]}
+    a = c.get("/equipments/DEQ7/fp-run-dummies", params={"rolls": ",".join(rolls), "product": "MODEL-Y", "dataset": ds})
+    assert a.status_code == 200, a.text[:400]
+    a = a.json()
+    r = c.get("/equipments/DEQ7/fp-run-dummies", params={"rolls": ",".join(rolls), "product": "MODEL-Y", "dataset": ds, "value": "rel"}).json()
+    bars = {x["uid"]: x for x in c.get("/equipments/DEQ7/bars", params={"product": "MODEL-Y", "dataset": ds}).json()["bars"]}
+    assert a["recorded"] == sum(1 for n in want.values() if n) and a["estimated"] == 0  # (a restart inside the dummies too — its last piece starts with them)
+    for uid, b in a["bars"].items():
+        key = (bars[uid]["roll_id"].split("@")[0], int(str(bars[uid]["label"]).replace("Bar", "").split("-")[0]))
+        assert b["n"] == want[key] and b["layers"] == list(range(1, b["n"] + 1)), (key, b["n"], b["layers"])
+        for ch, v in b["cams"].items():
+            assert len(v["x"]) == len(v["y"]) == b["n"]
+            for ax in ("x", "y"):  # (raw − rel = the bar's Datum of that parity: one value per parity)
+                diff = {k % 2: set() for k in b["layers"]}
+                for k, p, q in zip(b["layers"], r["bars"][uid]["cams"][ch][ax], v[ax]):
+                    if p is not None and q is not None:
+                        diff[k % 2].add(round(q - p, 2))
+                assert all(len(x) <= 1 for x in diff.values()), (uid, ch, ax, diff)
