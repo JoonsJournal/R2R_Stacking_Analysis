@@ -86,6 +86,22 @@ const BASE = process.argv[2];
       check(`Q4: pressed again with one there — none more (${await p.getByTestId('fprun-body').count()}) · that chart at the other bar (its zoom ${z1} → ${z2})`,
         (await p.getByTestId('fprun-body').count()) === 1 && z1 && z2 && z1 !== z2, { z1, z2 });
     }
+    { // 걸음 7 ~ 9: the frame's tooltip (an SVG <title> adopted — no balloon) · the frame's quick menu · a double click → the detail pane
+      const pt = await body.evaluate((e) => { for (const c of e.querySelectorAll('[data-testid=datum-chart-translation_md] [data-testid=datum-pt]')) { const r = c.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (document.elementFromPoint(x, y) === c) return { x, y, uid: c.getAttribute('data-uid') }; } return null; });
+      let tipT = '', menuN = 0, dp = '';
+      if (pt) {
+        await p.mouse.move(pt.x, pt.y); await p.waitForTimeout(900);
+        tipT = ((await p.locator('.core-tip').first().textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ');
+        await p.mouse.click(pt.x, pt.y, { button: 'right' }); await p.waitForTimeout(400);
+        menuN = await p.locator('[data-testid=quick-menu]').count();
+        await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+        await p.mouse.dblclick(pt.x, pt.y); await p.waitForTimeout(1500);
+        dp = ((await p.locator('[data-testid=detail]').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ');
+      }
+      const lab = pt ? pt.uid.split('|')[3] : '';
+      check(`steps 7 ~ 9: the frame's tooltip ("${tipT.slice(0, 40)}") · the quick menu (${menuN}) · a double click → the detail pane on ${lab} (${dp.includes(lab)}) · the page stays`,
+        !!pt && /µm/.test(tipT) && menuN === 1 && dp.includes(lab) && !/\/bar\//.test(p.url()), { pt, tipT: tipT.slice(0, 80), menuN, dp: dp.slice(0, 100) });
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

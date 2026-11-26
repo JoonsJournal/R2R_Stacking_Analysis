@@ -111,7 +111,7 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp, given }: 
         only: () => { setCond({ only: sp, drop: [] }); letGo(); }, drop: () => { drop(sp); letGo(); } }, x, y, 'datum') });
       return true;
     }
-    Lk.menu({ uid, ...barPointMenu({ label: lab(uid), open: () => nav(barHref(uid)), fit: () => setVdom({}), full: () => S.getState().set({ rollZoom: null }) }, x, y, 'datum') });
+    Lk.menu({ uid, ...barPointMenu({ label: lab(uid), open: () => (Lk.look ? Lk.look(uid) : nav(barHref(uid))), fit: () => setVdom({}), full: () => S.getState().set({ rollZoom: null }) }, x, y, 'datum') });
     return true;
   } };
   return (
@@ -200,7 +200,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   const vd = useContext(VDom), manual = vd.dom[testid] ?? null;
   const domRef = useRef<{ lo: number; hi: number }>({ lo: 0, hi: 1 }); // (this row's value axis as drawn — Shift + wheel zooms it about the mouse)
   const { ref: navRef } = useAxisNav(axis, 'datum', () => (svgEl.current?.getBoundingClientRect().left ?? 0) + AXIS_L, {
-    onPick: (u) => { const i = bars.findIndex((b) => b.uid === u); if (i >= 0) onPick(i, false); }, onOpen: (u) => nav(barHref(u)), onSpan: (a, b) => vd.onSpan?.(a, b), span: vd.span ?? null }, {
+    onPick: (u) => { const i = bars.findIndex((b) => b.uid === u); if (i >= 0) onPick(i, false); }, onOpen: (u) => (Lk.look ? Lk.look(u) : nav(barHref(u))), onSpan: (a, b) => vd.onSpan?.(a, b), span: vd.span ?? null }, {
     onContext: (u, x, y) => { const b = axis.bars[Math.max(0, Math.min(axis.bars.length - 1, Math.floor(u)))]; return b ? vd.menu?.(b.uid, x, y) ?? false : false; },
     hasSelection: () => vd.hasSel?.() ?? false, onClear: () => vd.clearSel?.(),
     valueAt: (_x, y) => { const r = svgEl.current?.getBoundingClientRect(), { lo, hi } = domRef.current; return r ? lo + ((ROW_H - 6 - (y - r.top)) / (ROW_H - 12)) * (hi - lo) : (lo + hi) / 2; },
