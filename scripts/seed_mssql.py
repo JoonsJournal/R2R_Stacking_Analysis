@@ -106,6 +106,28 @@ def plan() -> list[Equip]:
     ]
 
 
+DUMMY_TABLE = "log.BarsData_dummy"  # U-133 (review S5-11 §3 (나) ①): dummy bars, kept apart — the seed and the 874 stay as they are
+DUMMY_MANIFEST = ROOT / "docker" / "seed_dummy_manifest.json"
+# n per (roll index, bar): 0 · 2 · 5 · odd 3 · NULL (a row before the column) in roll 0; one n per roll after (the site's n moves
+# with equipment × model, NOTE_1125d §9 [4]); roll 2: a restart inside the dummies (3 layers — a piece of dummies only) and
+# one after them (40 layers)
+DUMMY_N = {0: [0, 2, 5, 3, 3, None], 1: [5] * 6, 2: [3] * 6}
+DUMMY_RUNS = {(2, 2): [3, N_LAYERS], (2, 4): [40, N_LAYERS]}
+
+
+def plan_dummy() -> list[Equip]:
+    d = [DAY0 + timedelta(days=i) for i in range(3)]
+    return [Equip(7, "DEQ7", 4, "MODEL-Y", [("D1", d[0] + timedelta(hours=8), 6), ("D2", d[1] + timedelta(hours=8), 6),
+                                           ("D3", d[2] + timedelta(hours=8), 6)])]
+
+
+def generate_dummy() -> tuple[list[tuple], dict]:
+    rows, truth = generate(plan_dummy(), special=False, bar_dummy=lambda e, ri, b: DUMMY_N[ri][b - 1],
+                           bar_runs=lambda e, ri, b: DUMMY_RUNS.get((ri, b)))
+    truth["table"] = DUMMY_TABLE
+    return rows, truth
+
+
 def plan_midnight() -> list[Equip]:
     """Every equipment: a roll from day 1 23:50 across 00:00, then a roll at day 2 01:00 (2 bars each)."""
     d1 = DAY0 + timedelta(days=1)
@@ -164,8 +186,10 @@ def company_margins(bar: list[dict], stacking: str) -> None:
                                                    3 if running >= r["C"] else 4)
 
 
-def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[list[tuple], dict]:
-    """Rows + ground truth; `special` = the restart / short / OFF / in-progress cases of plan()."""
+def generate(equips: list[Equip] | None = None, special: bool = True, bar_dummy=None, bar_runs=None) -> tuple[list[tuple], dict]:
+    """Rows + ground truth; `special` = the restart / short / OFF / in-progress cases of plan(). U-133: `bar_dummy(equip,
+    roll index, bar)` → the bar's ADDITIONAL_DATUM n (on every row, as the site writes it; None = NULL — rows before the
+    column) — its first n layers are dummies, TOTAL_LAYER counts them; `bar_runs(...)` → the bar's runs (a restart)."""
     rng = np.random.default_rng(SEED)
     rows: list[tuple] = []
     truth: dict = {"seed": SEED, "total_layer": N_LAYERS, "tz": "Asia/Seoul", "equipments": {}, "rolls": []}
@@ -188,6 +212,9 @@ def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[l
                 if special and eq.name == "SEQ6" and (roll, start, n_bars) == last_roll and b == n_bars:
                     runs, status = [64], "in_progress"
                     rinfo["in_progress"] = True
+                if bar_runs and bar_runs(eq.name, ri, b):
+                    runs = bar_runs(eq.name, ri, b)
+                n_dummy = bar_dummy(eq.name, ri, b) if bar_dummy else None
                 off_bar = special and eq.name == "SEQ5" and ri == 0 and b == 2  # FP2 off for the whole bar
                 off_layers = range(50, 60) if (special and eq.name == "SEQ5" and ri == 2 and b == 3) else range(0)
                 null_name = special and eq.name == "SEQ4" and ri == 2 and b == 5
@@ -211,7 +238,8 @@ def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[l
                                "OccurredAtUtc": t + timedelta(minutes=5), "Roll": roll, "BAR_NO": b, "LAYER_NO": layer_no,
                                "FIRST_LAYER": 1 if (b == 1 and layer_no == 1) else 0, "TOTAL_LAYER": N_LAYERS,
                                "SAME_LAYER": 0, "AB_STACK_X": int(ab_x), "AB_STACK_Y": int(ab_y), "GRADE": 1,
-                               "MARGIN": None, **DESIGN[eq.model], **GRADE_LIMITS}
+                               "MARGIN": None, **DESIGN[eq.model], **GRADE_LIMITS,
+                               **({"ADDITIONAL_DATUM": n_dummy} if bar_dummy else {})}
                         for ch in range(1, 7):  # FP values are int µm in the company table
                             present = ch in LAYOUTS[eq.cams]
                             row[f"FP{ch}_DX"] = int(round(float(vals[ch - 1, 0]))) if present else 0
@@ -230,7 +258,7 @@ def generate(equips: list[Equip] | None = None, special: bool = True) -> tuple[l
                 rows.extend(tuple(r.get(c) for c in COLUMNS) for r in bar_rows)
                 rinfo["bars"].append({"bar_no": b, "runs": runs, "status": status, "cam_off_bar": [2] if off_bar else [],
                                       "cam_off_layers": {"4": [x + 1 for x in off_layers]} if off_layers else {},
-                                      "layer_name_null": null_name, "tilt": b == 2})
+                                      "layer_name_null": null_name, "tilt": b == 2, **({"dummy": n_dummy} if bar_dummy else {})})
                 t += BAR_GAP
             rinfo["last_time"] = (t - BAR_GAP).isoformat()
             truth["rolls"].append(rinfo)
@@ -667,6 +695,7 @@ def seed_c874(csv_path: Path, container: str = CONTAINER, host: str = HOST, port
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--manifest-only", action="store_true")
+    ap.add_argument("--dummy", action="store_true", help=f"{DUMMY_TABLE}: dummy bars (U-133 — n 0 · 2 · 5 · odd · NULL · restarts)")
     ap.add_argument("--e2e-reset", action="store_true", help=f"{E2E_TABLE} = fresh copy of the seed")
     ap.add_argument("--e2e-append", action="store_true", help=f"{E2E_TABLE}: finish the still-stacking bar")
     ap.add_argument("--scale", choices=["3h", "1d"], help=f"{SCALE_TABLE}: company-scale window (3 hours or one day)")
@@ -696,6 +725,12 @@ def main() -> None:
         SCALE_MANIFEST.write_text(json.dumps(truth, indent=1, ensure_ascii=False), encoding="utf-8")
         seed_scale(rows)
         print(f"manifest: {SCALE_MANIFEST} ({_time.perf_counter() - t0:.1f} s)")
+        return
+    if a.dummy:
+        rows, truth = generate_dummy()
+        DUMMY_MANIFEST.write_text(json.dumps(truth, indent=1, ensure_ascii=False), encoding="utf-8")
+        seed(rows, table=DUMMY_TABLE)
+        print(f"{DUMMY_TABLE}: 행 {len(rows)} · manifest {DUMMY_MANIFEST}")
         return
     if a.e2e_reset or a.e2e_append:
         e2e_reset() if a.e2e_reset else e2e_append()
