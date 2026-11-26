@@ -94,6 +94,7 @@ export function closeWindow(w: Workspace, o: { host: string; win: string }): Cha
   const b = boardsOf(w, o.host);
   const at = slotOf(b, o.win);
   const out: Change[] = [{ key: K.win(o.win), gone: true }, { key: K.winOpt(o.win), gone: true }, { key: K.winView(o.win), gone: true }];
+  for (const k of Object.keys(w.windows[o.win]?.own ?? {})) out.push({ key: K.winOwn(o.win, k), gone: true }); // (F2 ②)
   if (at) {
     const slots = [...at.board.slots];
     slots[at.i] = null;
@@ -117,7 +118,10 @@ export function closeBoard(w: Workspace, o: { host: string; board: string; keep?
   const wins = new Set(board.slots.filter((x): x is string => !!x));
   for (const [id, h] of Object.entries(w.windows)) if (h.place?.host === o.host && h.place?.board === o.board) wins.add(id);
   const out: Change[] = [];
-  for (const id of wins) out.push({ key: K.win(id), gone: true }, { key: K.winOpt(id), gone: true }, { key: K.winView(id), gone: true });
+  for (const id of wins) {
+    out.push({ key: K.win(id), gone: true }, { key: K.winOpt(id), gone: true }, { key: K.winView(id), gone: true });
+    for (const k of Object.keys(w.windows[id]?.own ?? {})) out.push({ key: K.winOwn(id, k), gone: true }); // (F2 ②)
+  }
   const left = Object.entries(w.windows).filter(([id]) => !wins.has(id)).map(([, h]) => h);
   const keep = new Set(o.keep ?? []);
   const usedGroups = new Set(left.map((h) => h.group)), usedSets = new Set(left.map((h) => h.binding?.set).filter((s): s is string => !!s && s !== 'follow'));
@@ -203,10 +207,11 @@ export function cloneFrame(w: Workspace, o: { from: string; to: string; newId: (
       if (!win || !w.windows[win]) return null;
       const id = o.newId();
       map.set(win, id);
-      const { opt, view: v, ...head } = w.windows[win];
+      const { opt, view: v, own, ...head } = w.windows[win];
       out.push({ key: K.win(id), value: { ...head, place: { host: o.to, board: board.id, slot: String(i) } } });
       if (Object.keys(opt).length) out.push({ key: K.winOpt(id), value: opt });
       if (v) out.push({ key: K.winView(id), value: v });
+      for (const [k, x] of Object.entries(own ?? {})) out.push({ key: K.winOwn(id, k), value: x }); // (F2 ②)
       return id;
     }),
   }));

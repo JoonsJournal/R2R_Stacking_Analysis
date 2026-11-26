@@ -232,3 +232,32 @@ describe('the closed list (review S5-18)', () => {
   });
 });
 
+describe('F2 ②: a view value a window keeps to itself (link[key] === false) — review S5-17', () => {
+  it("its key is the window's, not the group's · read back · gone with the window · copied with the frame", async () => {
+    const { setView, viewKey, viewOf } = await import('../windows/options');
+    const f = frame();
+    const a = f.open().win, b = f.open().win;
+    f.ws.apply([{ key: K.win(a), value: { ...f.w().windows[a], link: { sel: false } } }]);
+    expect(viewKey(f.w(), a, 'sel')).toBe(K.winOwn(a, 'sel'));
+    expect(viewKey(f.w(), a, 'zoom')).toBe(K.groupView('g1', 'zoom')); // (a key not named: still the group's)
+    f.ws.apply([...setView(f.w(), a, 'sel', 'u-1'), ...setView(f.w(), b, 'sel', 'u-9')]);
+    expect([viewOf(f.w(), a, 'sel'), viewOf(f.w(), b, 'sel')]).toEqual(['u-1', 'u-9']); // (b follows the group)
+    expect(f.w().windows[a].own).toEqual({ sel: 'u-1' });
+    const copy = cloneFrame(f.w(), { from: H, to: 'h2', newId: (() => { let n = 0; return () => `c${++n}`; })() });
+    expect(copy.some((c) => c.key === K.winOwn('c1', 'sel') && c.value === 'u-1')).toBe(true);
+    f.ws.apply(closeWindow(f.w(), { host: H, win: a }));
+    expect(view(f.ws.model).windows[a]).toBeUndefined();
+    expect([...f.ws.model.entries()].some(([k, e]) => k === K.winOwn(a, 'sel') && !e.gone)).toBe(false);
+  });
+  it('a click in a window bound to its own set moves only that set\'s current one; a following window: the shared click', async () => {
+    const { pickInOwnSet } = await import('../app/selection');
+    const f = frame();
+    const a = f.open().win, b = f.open().win;
+    const own = { id: 'own', origin: { how: 'explorer' }, members: [ref('shelf', 'A')], cur: null, span: null, fence: {}, kept: false, at: 0, by: 'w' };
+    f.ws.apply([{ key: K.set('own'), value: own }, { key: K.win(a), value: { ...f.w().windows[a], binding: { set: 'own', pick: 'all' } } }]);
+    const c = pickInOwnSet(f.w(), a, ref('box', 'A2'))!;
+    expect(c).toEqual([{ key: K.set('own'), value: { ...own, cur: ref('box', 'A2') } }]);
+    expect(pickInOwnSet(f.w(), b, ref('box', 'A2'))).toBeNull();
+  });
+});
+

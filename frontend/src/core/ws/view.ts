@@ -7,7 +7,7 @@ import { K, unpart, type Change, type Model } from './model';
 export type Place = { host: string; board: string; slot: string } | null;
 /** One window: what kind, which group, how it is bound, where it is. Unknown kinds are kept as they are. */
 export type WinHead = { kind: string; group: string; link?: Record<string, boolean>; binding: Binding; place: Place };
-export type Win = WinHead & { opt: Record<string, unknown>; view: { for: string; v: unknown } | null };
+export type Win = WinHead & { opt: Record<string, unknown>; view: { for: string; v: unknown } | null; own?: Record<string, unknown> };
 export type Host = { frame: boolean; boards: unknown[]; at: unknown; side: unknown; closed?: string[] };
 
 export type Workspace = {
@@ -52,6 +52,7 @@ export function view(m: Model): Workspace {
         if (p.length === 2) Object.assign(x, v as WinHead);
         else if (p[2] === 'opt') x.opt = v as Record<string, unknown>;
         else if (p[2] === 'view') x.view = v as Win['view'];
+        else if (p[2] === 'own' && p.length === 4) (x.own ??= {})[p[3]] = v;
         break;
       }
       case 'kind': slot<Record<string, unknown>>(w.kinds, p[1], () => ({}))[p[3]] = v; break;
@@ -69,7 +70,7 @@ export function view(m: Model): Workspace {
   }
   for (const [id, x] of Object.entries(winParts)) {
     if (!x.kind) continue; // only options or a view left of a window whose head was removed
-    w.windows[id] = { ...(x as WinHead), opt: x.opt ?? {}, view: x.view ?? null };
+    w.windows[id] = { ...(x as WinHead), opt: x.opt ?? {}, view: x.view ?? null, ...(x.own ? { own: x.own } : {}) };
   }
   return w;
 }

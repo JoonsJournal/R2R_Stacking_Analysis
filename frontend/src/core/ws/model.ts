@@ -33,6 +33,8 @@ export const K = {
   win: (id: string) => `win.${P(id)}`,
   winOpt: (id: string) => `win.${P(id)}.opt`,
   winView: (id: string) => `win.${P(id)}.view`,
+  /** F2 ②: a view value this window keeps to itself (its head's `link[key] === false`) — not the group's. */
+  winOwn: (id: string, key: string) => `win.${P(id)}.own.${P(key)}`,
   kindOpt: (kind: string, opt: string) => `kind.${P(kind)}.opt.${P(opt)}`,
   host: (id: string) => `host.${P(id)}`,
   hostBoards: (id: string) => `host.${P(id)}.boards`,

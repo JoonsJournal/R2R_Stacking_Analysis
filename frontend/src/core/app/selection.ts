@@ -5,8 +5,8 @@ import { act as targetAct, escape, pickAt, type Mods, type State, type TargetRef
 import { keyOf, sameRef } from '../targets/types';
 import { t } from '../terms';
 import type { Off } from '../commands';
-import { K, value } from '../ws/model';
-import { targetChanges, targetsOf } from '../ws/view';
+import { K, value, type Change } from '../ws/model';
+import { targetChanges, targetsOf, type Workspace } from '../ws/view';
 import type { AppDef, Root } from './def';
 import type { World } from './world';
 
@@ -63,6 +63,15 @@ export type Selection = {
  *  group's (the explorer's) when it follows, else its own bound set (null while that set is not there). */
 export function setOfWindow(groupSet: TargetSet | null | undefined, sets: Record<string, TargetSet>, binding: { set: string } | undefined): TargetSet | null {
   return !binding || binding.set === 'follow' ? groupSet ?? null : sets[binding.set] ?? null;
+}
+
+/** F2 ②: a click in a window bound to its own set moves only that set's current one (the explorer's set and the other
+ *  windows are not touched) — the change, or null when the window follows the group (the frame's one click rule). */
+export function pickInOwnSet(w: Workspace, win: string, ref: TargetRef): Change[] | null {
+  const b = w.windows[win]?.binding;
+  if (!b || b.set === 'follow') return null;
+  const set = w.sets[b.set];
+  return set ? [{ key: K.set(b.set), value: { ...set, cur: ref } }] : null;
 }
 
 export function useSelection(def: AppDef, W: World, roots: Root[]): Selection {

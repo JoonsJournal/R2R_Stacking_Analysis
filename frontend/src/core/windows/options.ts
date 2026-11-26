@@ -56,11 +56,13 @@ export function setOption(w: Workspace, kind: WindowKind, win: string, key: stri
  *  windows of the group together). */
 export function viewOf(w: Workspace, win: string, key: string): unknown {
   const x = w.windows[win];
+  if (x?.link?.[key] === false) return x.own?.[key]; // (F2 ②: kept to the window — not the group's)
   return x ? w.groups[x.group]?.view?.[key] : undefined;
 }
 /** The key a group view value lives at (the live value of a wheel or a drag goes by the same key — S4-36). */
 export function viewKey(w: Workspace, win: string, key: string): string | null {
   const x = w.windows[win];
+  if (x?.link?.[key] === false) return K.winOwn(win, key);
   return x ? K.groupView(x.group, key) : null;
 }
 /** Whether the kind's `keep` ties this view key (its `keepKeys` — none named: every one; no key: as the kind). */
@@ -76,8 +78,8 @@ export function forOf(kind: WindowKind, r: Resolved, kept: unknown, key?: string
   return k.for === kind.keep?.(r) ? k.v : undefined;
 }
 export function setView(w: Workspace, win: string, key: string, value: unknown): Change[] {
-  const x = w.windows[win];
-  return x ? [{ key: K.groupView(x.group, key), value }] : [];
+  const k = viewKey(w, win, key);
+  return k ? [{ key: k, value }] : [];
 }
 
 /** The options a window lets go when it goes to another target (`onTarget: reset` — REQ-본-12). */
