@@ -49,7 +49,6 @@ export const ROWS: Row[] = [
   // 롤 분석
   rollTab('roll.datum', 'a-datum', 'datum', [r('baro.g.flow')]),
   rollTab('roll.layers', 'a-heat', 'layers', [r('baro.g.dist')]),
-  { id: 'roll.diag', term: 'baro.c.roll.diag', one: 'baro.c1.roll.diag', icon: 'info', places: [r('baro.g.rview', false)], old: 'roll' },
   { id: 'roll.side', term: 'baro.c.roll.side', one: 'baro.c1.roll.side', icon: 'llr', places: [r('baro.g.rview', false)], old: 'roll' },
   { id: 'roll.anim', term: 'baro.c.roll.anim', one: 'baro.c1.roll.anim', icon: 'a-anim', places: [r('baro.g.play'), o('baro.g.play')], old: 'roll' },
   { id: 'go.bar', term: 'baro.c.go.bar', one: 'baro.c1.go.bar', icon: 'o-ba', places: [r('baro.g.next'), c('baro.g.next')], old: 'bar' },

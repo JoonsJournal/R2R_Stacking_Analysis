@@ -12,10 +12,9 @@ describe('품질 사슬 · 롤 경향 · 진단 — steps 1 ~ 3', () => {
   const places: Record<string, string[]> = { rollchain: ['tab.roll baro.g.quality big'], rolltrend: ['tab.home baro.g.often big', 'tab.roll baro.g.flow big'], rolldiag: ['tab.roll baro.g.rview small'] };
   for (const id of ['rollchain', 'rolltrend', 'rolldiag']) {
     const k = KINDS.list.find((x) => x.id === id)!;
-    it(`${id}: in rc8's rows' places (${places[id].join(' · ')}) · off with its reason until its body (걸음 4)`, () => {
+    it(`${id}: in rc8's rows' places (${places[id].join(' · ')}) · on (걸음 4 — their bodies; not done: a build given out sends them to the old roll screen)`, () => {
       expect(k.ribbon?.map((r) => `${r.tab} ${r.group} ${r.big ? 'big' : 'small'}`)).toEqual(places[id]); // (rc8's rows' sizes)
-      if (id !== 'rolldiag') expect([k.off, k.done, typeof k.toOld]).toEqual([undefined, undefined, 'function']); // (걸음 4: its body; not done — a build given out: the old roll screen's tab)
-      else expect([k.off, t(k.off!)]).toEqual(['baro.off.order5Body', '새 틀의 창으로 옮기는 중 — 지금은 옛 틀에서 엽니다']);
+      expect([k.off, k.done, typeof k.toOld]).toEqual([undefined, undefined, 'function']); // (걸음 4: their bodies; not done — a build given out: the old roll screen's tab)
       expect(t(k.term)).not.toBe(k.term); expect(t(k.one!)).not.toBe(k.one);
     });
     it(`${id}: one model at a time — several paged · the rolls · bar picked are marks`, () => {
