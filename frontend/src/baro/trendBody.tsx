@@ -20,6 +20,7 @@ import { WinHostContext, WinStoreContext, useWinStoreOf, type WinHost } from '..
 import { WinViewContext, type WinView } from '../lib/winView';
 import { RollTrend, type TrendGiven } from '../views/roll/RollTrend';
 import { useFprunLink } from './fprunLink';
+import { groupZoom, zoomFor } from './groupZoom';
 import { useModelRolls } from './modelRolls';
 import { askSettings, useOldSettings } from './oldSettings';
 import { periodLine, PERIOD_CLEAR } from './periodLine';
@@ -42,7 +43,8 @@ export function TrendBody({ resolved, opt, setOpt, win, view, pick, menu, look, 
   const partH = useRef<Record<string, () => boolean | void>>({}), ownH = useRef<Record<string, () => boolean | void>>({});
   const handlers = useMemo(() => ({ get current() { return { ...partH.current, ...ownH.current }; } }), []);
   const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers: partH });
-  const zoom = (view.get('zoom') as [number, number] | null | undefined) ?? null;
+  const zFor = zoomFor(model?.root, eq, product, rolls), zForR = useRef(zFor); zForR.current = zFor; // (the FP run chart's kept zoom is ours for the same rolls)
+  const zoom = groupZoom(view.get('zoom'), zFor);
   const focus = (view.get('focus') as { bars: string[]; label: string } | null | undefined) ?? null;
   const axisMode = ((view.get('axisMode') as string | undefined) ?? 'layers') as 'layers' | 'equal';
   const viewR = useRef(view); viewR.current = view;
@@ -50,12 +52,12 @@ export function TrendBody({ resolved, opt, setOpt, win, view, pick, menu, look, 
   const winView = useMemo<WinView>(() => ({
     parity: 'all', paritySplit: false, axisMode, fpMark: 'dot', fpJoinAll: false, zoom, playing: 'stopped',
     setParity: () => {}, setParitySplit: () => {}, setZoom: (z) => viewR.current.set('zoom', z), setFpMark: () => {}, setFpJoinAll: () => {},
-    now: () => ({ zoom: (viewR.current.get('zoom') as [number, number] | null | undefined) ?? null, playing: 'stopped' }),
+    now: () => ({ zoom: groupZoom(viewR.current.get('zoom'), zForR.current), playing: 'stopped' }),
     dataset: model?.root ?? null, hosted: true,
   }), [axisMode, zoom ? zoom.join('-') : '', model?.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const store = useWinStoreOf(() => ({
     axisTool: { get: () => optR.current.tool ?? 'select', set: (v) => setO.current('tool', v) }, // (걸음 7: the kind's tool option)
-    rollZoom: { get: () => (viewR.current.get('zoom') as [number, number] | null | undefined) ?? null, set: (v) => viewR.current.set('zoom', v) },
+    rollZoom: { get: () => groupZoom(viewR.current.get('zoom'), zForR.current), set: (v) => viewR.current.set('zoom', v) },
     rtFocus: { get: () => (viewR.current.get('focus') as unknown) ?? null, set: (v) => viewR.current.set('focus', v) }, // (Q3 — the group's)
   }), [zoom ? zoom.join('-') : '', focus ? focus.label : '', String(opt.tool)]);
   // its head: only the model — the first roll (Q4) · the group's period with its ×
