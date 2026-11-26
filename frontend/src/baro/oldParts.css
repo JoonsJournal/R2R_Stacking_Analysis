@@ -39,3 +39,13 @@
 .baro-margin-body [data-testid=mg-ranking] td { white-space: nowrap; }
 .baro-margin-body [data-testid=mg-ranking] td:first-child { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .baro-margin-body .mg-grid { grid-template-columns: repeat(auto-fill, minmax(372px, 1fr)); }
+/* 5단계 차례 5 걸음 12: rc8's SVG text and lines set by hand (fill · stroke "#1C1F24" · "#8A93A0", or no fill — black) are
+   the theme's text colours in a 2판 window — on the dark theme they were 1.1 ~ 1.7 : 1 (the measure read SVG text by its
+   `color`, not its `fill`, and let hand-set colours by: both fixed in scripts/ui_measure). The old frame: no `.baro-old`. */
+.baro-old svg text:not([fill]), .baro-old svg text[fill="#1C1F24"], .baro-old svg g[fill="#1C1F24"] > text { fill: var(--text-1); }
+.baro-old svg text[fill="#8A93A0"], .baro-old svg g[fill="#8A93A0"] > text { fill: var(--text-2); }
+.baro-old svg line[stroke="#1C1F24"] { stroke: var(--text-1); }
+.baro-old svg text[fill="#5B6470"] { fill: var(--text-2); }
+/* (진단's evidence lines: rc8's light-theme greens · reds — the theme's status colours) */
+.baro-old .diag-ev.support, .baro-old .diag-ev.support .link { color: var(--status-good); }
+.baro-old .diag-ev.oppose, .baro-old .diag-ev.oppose .link { color: var(--status-crit); }
