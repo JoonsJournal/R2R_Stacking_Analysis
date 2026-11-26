@@ -1,7 +1,7 @@
 // Boards of a frame (ARCH_01 6.1 · stage 4 step 2 ①): open · close · layout · tabs — on the model, through `apply`.
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { addBoard, boardsOf, cloneFrame, closeBoard, closeWindow, moveWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
+import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, moveWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
 import { K, openWs, value, wsFromText, wsToText } from './model';
 import { view } from './view';
 import { keyOf } from '../targets/types';
@@ -216,6 +216,19 @@ describe('closing a board (F1 · rc1 field · review S5-17)', () => {
     f.ws.apply(closeBoard(f.w(), { host: H, board: b2, keep: ['g1'] })!);
     f.ws.apply([{ key: K.hostBoards(H), value: before }]); // (the other tab's replica, written whole)
     expect(f.boards().list.map((b) => b.id)).not.toContain(b2);
+  });
+});
+
+describe('the closed list (review S5-18)', () => {
+  it('keeps the last CLOSED_KEPT ids only', () => {
+    const f = frame();
+    for (let i = 0; i < 5; i++) f.open();
+    const old = Array.from({ length: CLOSED_KEPT + 5 }, (_, i) => `old${i}`);
+    f.ws.apply([{ key: K.hostClosed(H), value: old }]);
+    const b2 = f.boards().active;
+    f.ws.apply(closeBoard(f.w(), { host: H, board: b2, keep: ['g1'] })!);
+    const kept = f.w().hosts[H].closed!;
+    expect([kept.length, kept[kept.length - 1], kept.includes('old0')]).toEqual([CLOSED_KEPT, b2, false]);
   });
 });
 

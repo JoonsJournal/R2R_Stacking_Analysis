@@ -107,6 +107,9 @@ export function closeWindow(w: Workspace, o: { host: string; win: string }): Cha
  * sync groups that only they used (never `keep`, e.g. the explorer's group); the list loses it and another becomes
  * active; it is written closed (a stale list from another tab does not bring it back). The last board is not closed: null.
  */
+/** The closed board ids kept (review S5-18 — ids are never used again, so the oldest can go). */
+export const CLOSED_KEPT = 200;
+
 export function closeBoard(w: Workspace, o: { host: string; board: string; keep?: string[] }): Change[] | null {
   const b = boardsOf(w, o.host);
   const board = b.list.find((x) => x.id === o.board);
@@ -134,7 +137,7 @@ export function closeBoard(w: Workspace, o: { host: string; board: string; keep?
   const i = b.list.findIndex((x) => x.id === o.board);
   const list = b.list.filter((x) => x.id !== o.board);
   const active = b.active === o.board ? list[Math.max(0, i - 1)].id : b.active;
-  out.push(put(o.host, { list, active }), { key: K.hostClosed(o.host), value: [...(w.hosts[o.host]?.closed ?? []), o.board] });
+  out.push(put(o.host, { list, active }), { key: K.hostClosed(o.host), value: [...(w.hosts[o.host]?.closed ?? []), o.board].slice(-CLOSED_KEPT) });
   return out;
 }
 
