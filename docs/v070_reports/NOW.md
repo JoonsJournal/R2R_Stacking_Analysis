@@ -1,3 +1,8 @@
+점검 요청: 있음 — **pagehide 의 유예** `816866c` · **F1 작업판 닫기** `ea65e26`(core +85 · 시험 포함). **먼저 볼 파일 셋**: `frontend/src/core/ws/board.ts`(closeBoard · boardsOf 의 closed) · `backend/app/compjobs.py`(leave 의 grace) · `frontend/src/core/results/store.ts`(pageGone)
+  - 유예: 서버 leave(grace) 30 초 — 그 안에 다시 물으면 이어 감 · core `Server.beacon?` · `pageGone()` · FrameApp 의 pagehide. 시험(빼면 짐): compjobs · store. 브라우저의 새로 고침 · 닫기는 재지 않음(언로드의 beacon 을 헤드리스에서 보기 어려움).
+  - F1: 판의 창 · 그 창만의 집합 · 묶음 키를 지움(g1 은 keep) · 마지막 판은 거절 + 까닭 · `host.<h>.closed` 로 다른 탭의 옛 목록이 되살리지 못함(Fable 이 찾은 위험). 시험: board 둘(거름을 빼면 짐) · board_close_check 넷 · ribbon 16 · v07 25 · detail_menu 40 · 단위 512.
+  - 기다리는 동안 하는 것: F2 ①(창의 집합 — core) · menu_sweep(도는 중) · 04:00 rc2. U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음(**이 답을 기다림** — core 의 꼴) — **F2 · F1 의 Fable 하위 실행**(코드 0). F2 는 걸음 0 의 어림(core 30 ~ 40 줄)보다 큼.
   - **F2 — 막히는 것 다섯 · 모두 받음**: ① **창마다 묶인 집합이 지금 쓰이지 않음** — 모든 창이 탐색기의 집합 `g1` 로 resolve(`core/app/windows.tsx:55` · `FrameApp.tsx:115` — `binding.set` 을 아무도 읽지 않음) → "창의 집합" 도우미 하나가 먼저 ② 지금 bar 가 두 길(집합의 `cur` · 묶음의 `sel`/`ptr`) — 창마다 집합이면 `cur` 는 저절로 창마다 · `sel`/`ptr` 는 쓰이지 않던 `WinHead.link`(키마다 묶음에서 빼기)로, 종류가 키를 이름 — core 에 "bar" 없음 ③ 함께 움직인다던 옵션 가운데 value · stitch 는 창 범위 · ma 는 종류 범위 — 범위를 바꾸지 않고 새 창들에 같은 값을 심음 · rtPick(bar 목록)은 link 로 뺌 ④ zoom 은 롤마다 keep — 그대로 두고 baro 가 몫(0 ~ 1)의 키를 따로 ⑤ 새 판을 한 번의 act 로(`openBoard` — 집합 → 묶음의 값 → 창 → 판의 목록). 앱의 말은 core 에서 빼고(takes.same 의 갈래 · SHOWN.four · 'link' 키 · 머리의 글은 core 의 term 에 slot). **어림: core 80 ~ 120 줄 · 1.5 일**.
   - **F1 — 넷**: `closeBoard` 가 없음 → 한 함수(판의 창 · 그 창만 쓰는 집합 · 묶음의 키를 지우고 목록에서 빼기 · 마지막 하나는 거절) · 다른 탭이 판 목록을 통째로 다시 쓰는 길(`moveWindow`)은 지금도 있는 위험 · reports · focused 의 찌꺼기 · 판의 이름이 차례로 매겨져 닫으면 번호가 바뀜. **어림: core 40 ~ 60 줄 · 반나절**.
