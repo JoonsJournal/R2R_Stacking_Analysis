@@ -5,6 +5,8 @@ import { useSyncExternalStore } from 'react';
 
 const subs = new Set<() => void>();
 let on = false;
+// (rc1 field F8: never on when the app starts — whatever an address or a page left behind)
+try { document.documentElement.removeAttribute('data-present'); } catch { /* tests */ }
 
 export const present = {
   on: () => on,

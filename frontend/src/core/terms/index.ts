@@ -135,6 +135,7 @@ registerTerms({
   'core.menu.props': '속성 (상세 창)',
   'core.off.nextBuild': '다음 판에서',
   'core.cmd.present': '발표 보기',
+  'core.off.present': '이번 판에서는 준비 중 — 발표 보기에서 나오는 길을 고치는 중',
   'core.search.place': '검색',
   'core.search.name': '검색 결과',
   'core.search.find': '찾기',

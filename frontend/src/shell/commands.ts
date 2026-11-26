@@ -134,7 +134,8 @@ const list: Cmd[] = [
   { id: 'view.detail', label: '상세 창', icon: 'sbr', dom: 'no', desc: '오른쪽의 상세 창 켜고 끄기 (두 번 클릭으로도 열림)', on: () => detail.get().open, run: () => detail.toggle() },
   { id: 'view.light', label: '밝게', icon: 'sun', dom: 'no', desc: '밝은 화면 (제목 줄의 테마 단추와 같음)', on: () => theme() === 'light', run: () => setTheme('light') },
   { id: 'view.dark', label: '어둡게', icon: 'moon', dom: 'no', desc: '어두운 화면 (제목 줄의 테마 단추와 같음)', on: () => theme() === 'dark', run: () => setTheme('dark') },
-  { id: 'view.present', label: '발표 보기', icon: 'eye', dom: 'no', desc: '탐색기 · 상세 창을 접고 리본은 탭 줄만, 틀의 글자 1.15 배 — Esc 로 돌아옴. 화면 전체를 더 크게는 브라우저 확대(Ctrl +)', on: () => present.on(), run: () => present.toggle() },
+  // (rc1 field F8: closing it the other way left the menus gone — off in this build, its reason said; the fix in 8단계)
+  { id: 'view.present', label: '발표 보기', icon: 'eye', dom: 'no', later: '이번 판에서는 준비 중 — 발표 보기에서 나오는 길을 고치는 중', desc: '탐색기 · 상세 창을 접고 리본은 탭 줄만, 틀의 글자 1.15 배 — Esc 로 돌아옴. 화면 전체를 더 크게는 브라우저 확대(Ctrl +)', on: () => present.on(), run: () => present.toggle() },
   { id: 'view.start', label: '시작', icon: 'home', dom: 'no', desc: '네 분석의 큰 단추와 최근에 본 것', run: () => startPanel.open() },
   { id: 'help.changes', label: '바뀐 것', icon: 'book', dom: 'no', desc: '이번 버전에서 바뀐 것', run: (c) => c.panel('changes') },
   { id: 'help.about', label: '정보', icon: 'info', dom: 'no', desc: '버전 · 데이터 세트 · 이 브라우저', run: (c) => c.panel('about') },
