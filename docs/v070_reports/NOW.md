@@ -2,7 +2,7 @@
   **먼저 볼 파일 셋**: `backend/app/quiet.py`(ENGINE_WARNINGS · engine_warnings) · `frontend/src/core/app/commands.ts`(cmd.present 의 when 한 줄) · `frontend/src/lib/browserName.ts`
   - **`bundle/v0.7.0-rc2`**(이 PC 에만 · 아직 밀지 않음 — "내도 됨" 뒤에): `8304e1e` + cherry-pick 일곱 = `0ff0b05`(흰 페이지 d8e4ee0) · `a86de35`(매트릭스 더미 띠 7192098) · `e3f3178`(CHECK) · `d48da9e`(경고 24e47a4) · `0bceec6`(F7) · `168842b`(F8) · `4de6f4a`(CHECK) — 충돌 0.
   - **bundle 끝에서 돈 문**: pytest 전부 **885 지남 · 10 skip**(DB 포함 — 처음에 worktree 에 docker/.env · tls 가 없어 DB 시험 154 이 조용히 skip 됨 → R2R_REQUIRE_DB=1 로 다시) · 단위 498 · zoom_kept 2 · chain 9 · trend 8 · matrix 24 · dummy_matrix 4 + plain 4 · about_browser 2 · ribbon 16 · 묶음 · 흔적 검사는 04:00 의 ZIP 에서.
-  - **옛 틀 e2e 전부**: F7 · F8(옛 틀 파일 `shell/HelpPanel` · `commands` · `present`)의 HEAD `29120ca` 에서 도는 중 — 결과를 이 줄에 고쳐 적음. 그 앞 `82ce26b` + Datum 몸: 866 + g4 spec 고침 2.
+  - **옛 틀 e2e 전부**: F7 · F8(옛 틀 파일 `shell/HelpPanel` · `commands` · `present`)의 HEAD `29120ca` 에서 **866 지남 · 짐 0 · skip 8**(30.7 분 — 앞의 868 에서 발표 보기의 접기 둘 × 두 시간대 = 4 가 skip · 새 F8 시험 둘 × … = +2).
   - 경고(S5-14c §2): `indices.py` 는 바이트 그대로 · `app/quiet` 의 목록(글 · 갈래 · 모듈 `barshape.indices` · 까닭)을 모듈을 읽을 때 한 번 — 프로세스의 거르개 + `PYTHONWARNINGS`(spawn 일꾼). 시험 셋(앱 · spawn 일꾼 · 다른 모듈은 그대로) — 거르개를 빼면 앞의 둘이 짐. `server_quiet_check` 는 04:00 에 푼 묶음에서 처음 잼(게이트 0 · 가짜 한 줄로 짐을 봄).
   - F7: `lib/browserName`(Edge → Chrome(Headless 도) → Firefox · Safari 는 말하지 않음) — 옛 틀 · 2판의 정보 둘 다(2판은 이름표 전부를 보이던 것). F8: 옛 틀 `later` · 2판 `when` 으로 꺼짐 + 까닭 · 시작할 때 `data-present` 지움 · v070_present 의 접기 둘은 skip(까닭) + 새 시험.
   - **저녁 점검(U-134)**: 세마포어 45 쓰임(9,955 남음) · **스왑 4.29 / 5.12 GB(높음)** · 서버 · 시험 프로세스 21(e2e 도는 중) · 헤드리스 브라우저 5(e2e).
