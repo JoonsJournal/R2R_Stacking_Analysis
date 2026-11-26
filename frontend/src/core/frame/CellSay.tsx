@@ -33,6 +33,9 @@ function Meter({ part }: { part: number | null }) {
   );
 }
 const secs = (n: number) => t('core.cell.seconds', { n });
+/** The time left (s): the server's, else from how far it is and how long it has run (past a tenth — before, too unsteady). */
+const leftOf = (j: Job): number | null => (j.etaS != null ? j.etaS
+  : j.fraction != null && j.fraction > 0.1 && j.fraction < 1 && j.elapsedS != null ? (j.elapsedS * (1 - j.fraction)) / j.fraction : null);
 
 const left = (s: number) => t(s >= 90 ? 'core.jobs.leftMin' : 'core.jobs.leftSec', { n: s >= 90 ? Math.round(s / 60) : Math.max(1, Math.round(s)) });
 
@@ -54,7 +57,7 @@ export function CellSay({ cell, start, leave }: { cell: Cell | null; start: () =
   if (cell.state === 'waiting') {
     const j = cell.job;
     const far = j ? (j.status === 'queued' ? t('core.status.waiting', { n: j.ahead ?? 0 })
-      : [j.stage, j.total ? nOfN(j.n ?? 0, j.total) : null, j.etaS != null ? left(j.etaS) : null].filter(Boolean).join(' · ')) : '';
+      : [j.stage, j.total ? nOfN(j.n ?? 0, j.total) : null, leftOf(j) != null ? left(leftOf(j)!) : null].filter(Boolean).join(' · ')) : '';
     return (
       <div className="core-say t-body" data-cell="waiting" data-seconds={s ?? ''}>
         <span className="core-say-line1"><Icon name="s-wait" size={20} />{t('core.cell.waiting')}{s != null ? ` · ${secs(s)}` : ''}</span>
@@ -83,7 +86,7 @@ export function CellLine({ cell, label, start, leave }: { cell: Cell | null; lab
   if (!cell || cell.state === 'ready') return null;
   const j = cell.job;
   const far = cell.state === 'waiting' && j ? (j.status === 'queued' ? t('core.status.waiting', { n: j.ahead ?? 0 })
-    : [j.stage, j.total ? nOfN(j.n ?? 0, j.total) : null, j.etaS != null ? left(j.etaS) : null].filter(Boolean).join(' · ')) : '';
+    : [j.stage, j.total ? nOfN(j.n ?? 0, j.total) : null, leftOf(j) != null ? left(leftOf(j)!) : null].filter(Boolean).join(' · ')) : '';
   const words = cell.state === 'waiting' ? t('core.cell.waiting') : cell.state === 'changing' ? t('core.win.changing')
     : cell.state === 'stale' ? t('core.cell.stale') : cell.state === 'failed' ? (cell.why === 'restarted' ? t('core.cell.restarted') : t('core.cell.failed', { why: cell.why ?? '' }))
       : cell.state === 'cancelled' ? t('core.cell.cancelled') : t('core.cell.offer');

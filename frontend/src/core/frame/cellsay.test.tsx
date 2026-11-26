@@ -53,3 +53,12 @@ describe('F4: a wait says its seconds and how far (S5_진행_걸음0)', () => {
     expect(say(c({ state: 'waiting', asked: now - 61000, since: now }))).toContain('오래 걸립니다');
   });
 });
+
+describe('F4: the time left (review S5-16 §3)', () => {
+  it("the server's; else from how far and how long — past a tenth only", () => {
+    const j = { id: 'j', status: 'running' as const, stage: 's' };
+    expect(say(c({ state: 'waiting', since: 0, job: { ...j, fraction: 0.5, elapsedS: 40 } }))).toContain('남은 40초');
+    expect(say(c({ state: 'waiting', since: 0, job: { ...j, fraction: 0.05, elapsedS: 40 } }))).not.toContain('남은');
+    expect(line(c({ state: 'waiting', since: 0, job: { ...j, fraction: 0.25, elapsedS: 60 } }))).toContain('남은 약 3분');
+  });
+});
