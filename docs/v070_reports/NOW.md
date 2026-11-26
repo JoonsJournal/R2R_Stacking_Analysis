@@ -1,3 +1,9 @@
+점검 요청: 있음 — **F4 남은 시간** `823106f`(core 4 줄) · **F3 한도** `0a99489`(core +12). **먼저 볼 파일 셋**: `frontend/src/core/targets/resolve.ts`(accepts · pageMax) · `frontend/src/core/targets/types.ts`(downFrom · pageMax) · `frontend/src/core/frame/CellSay.tsx`(leftOf)
+  - F3: 설비 · 모델을 고르면 FP 차트가 곧 꺼짐 + 까닭(아무것도 읽지 않음) · 롤은 그대로 · 넘겨 보기 100 넘으면 거절. F4: 서버의 etaS 가 없으면 몫 × 지난 시간으로 '남은'(몫 0.1 뒤). 시험(빼면 짐): resolve 둘 · CellSay 하나 · fpchart_limit 셋 · fpchart 31 · frame 26 · same 4 · 단위 509.
+  - **여쭘(이 답을 기다림)**: pagehide 의 leave 는 하지 않음 — 새로 고침도 pagehide 이고 서버는 마지막 기다리는 이가 떠나면 곧 멈춤 → 새로 고칠 때마다 긴 작업이 처음부터. **안**: 서버의 leave 에 유예 30 초(그 사이 같은 waiter 가 다시 물으면 이어 감) + core 가 pagehide 에 beacon. 서버 · core 몇 줄.
+  - **밤의 옛 틀 e2e 전부**(작업 폴더 · `535b372` — rc2 뒤의 F7 · F8 · 등급 규칙 · 그 앞의 것 모두): **866 지남 · 짐 0 · skip 8**(31.8 분). 스왑 4810.44M / 5120M(22:00 · 5.0 GB 아래 — 여쭙지 않음). 알게 된 것: 오후에 띄운 게이트 서버가 새 fpseries · 옛 store 를 섞어 FP 차트가 500 — 새로 띄움(코드의 흠 아님 · 그래서 menu_sweep 을 다시 돌림).
+  - 기다리는 동안 하는 것: menu_sweep(새 서버 · 도는 중) → U-136 그림(RollFpRun — 낮에 걸린 spec 만) · 04:00 rc2. U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **F4 걸음 1(진행의 틀 · core)** `22b3426`. **먼저 볼 파일 셋**: `frontend/src/core/frame/CellSay.tsx` · `frontend/src/core/results/store.ts`(`set` 의 asked · alone · `Flight.since`) · `frontend/src/core/app/FrameApp.tsx`(onJobs 비교 한 줄)
   - **core 줄**(시험 빼고): CellSay +60 · store +9 · types +9 · frame.css +10 · FrameApp 1 · terms 1. 1 초 넘으면 지난 시간 · 작업은 미터 + 단계 · 그 밖은 흐르는 미터 · 60 초 '오래 걸립니다' · 하나뿐인 기다리는 이면 단추 글이 '멈춤'(같은 단추). Fable 일곱 모두 따름 · 'bar' 대신 meter(L-1).
   - 시험(빼면 짐): CellSay 셋 · store 하나(elapsedS) · compjobs.public · progress_check 둘(fp-run 을 늦춤). 단위 506 · fprun_frame 29 · trend 8 · diag 7 · v07 25. 남은 것: core 의 pagehide leave(닫은 창 10 분) — 다음.
