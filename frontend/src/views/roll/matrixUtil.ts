@@ -52,6 +52,8 @@ export function cellTip(m: RollMatrix, i: number): string[] {
     if (c.sig[i] >= 0) out.push(`· ${SIG_KO[c.sig[i]]}`);
     out.push(`· 형상 유형 ${SHAPE_KO[c.shape[i]] ?? c.shape[i]} · 위치 ${axisLabel(m, c.x0[i])}${m.col_mode === 'cum' ? ` ~ ${axisLabel(m, c.x1[i])}` : ''}`);
   }
+  const nd = c.dummy?.[i] ?? 0;
+  if (nd > 0) out.push(`더미 ${nd}층 — 먼저 쌓음${m.col_mode === 'cum' ? ' (칸 앞의 빗금 띠)' : ' (왼쪽 아래 □)'} · 누적 층수에만 넣음 · 등급 · 집계에는 넣지 않음`);
   if (f & FLAG.MISMATCH) out.push(`층수 불일치 ${c.n_layers[i]}/${c.ref_layers[i] ?? '?'}층 — 풀링 제외 (매트릭스 집계에는 포함)`);
   if (f & FLAG.UNCERTAIN) out.push(m.metric === 'Placement' ? 'epoch 불확실 — 배치 B 집계(열·롤 평균, 색 범위)에서 제외' : 'epoch 불확실 — 경계 구간 안에 적층 (형상 지수 집계에는 포함)');
   if (f & FLAG.SUSPECT) out.push('측정의심 (결측·이상치 층 있음)');

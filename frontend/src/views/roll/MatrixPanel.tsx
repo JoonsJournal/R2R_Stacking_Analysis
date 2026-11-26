@@ -184,6 +184,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     const xLeft = vx + W / kx;
     let causeLines = 0; // H8 underlines drawn (data-cause-lines, for the tests)
     let eventDots = 0; // C2 event dots drawn (data-event-dots)
+    let dummyMarks = 0; // U-133: dummy bands / corner marks drawn (data-dummy-marks)
     // main
     const ctx = setup(main.current, W, H);
     if (ctx) {
@@ -219,6 +220,24 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             ctx.fill();
           } else {
             ctx.fillRect(left + gapX / 2, y, Math.max(w, 0.6), Math.max(h, 0.6));
+          }
+          const nd = c.dummy?.[i] ?? 0;
+          if (nd > 0 && m.col_mode === 'cum') {  // U-133 (review S5-14 §3): the dummy layers stacked first — a faint hatched band in front of the cell
+            const bl = sx(x0 - nd), bw = left - bl;
+            if (bw > 0.5) {
+              ctx.save();
+              ctx.fillStyle = NG_FILL;
+              ctx.fillRect(bl, y, bw, Math.max(h, 0.6));
+              if (bw >= 4 && h >= 6) {  // (hatching — not colour alone)
+                ctx.beginPath(); ctx.rect(bl, y, bw, h); ctx.clip();
+                ctx.strokeStyle = inkP('#6B7280'); ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let hx = bl - h; hx < bl + bw; hx += 5) { ctx.moveTo(hx, y + h); ctx.lineTo(hx + h, y); }
+                ctx.stroke();
+              }
+              ctx.restore();
+              dummyMarks++;
+            }
           }
           const fg = causeOverlay && m.kind === 'grade' && !ng ? c.final_grade?.[i] : null;
           if (fg && fg !== 'A') {  // H8: the main factor group under a cell whose grade dropped
@@ -263,6 +282,13 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             ctx.font = fontP('bold 9px system-ui');
             ctx.textAlign = 'center';
             ctx.fillText('?', lx + w - 5, y + 9);
+          }
+          if (nd > 0 && m.col_mode !== 'cum') {  // U-133: bar / norm axes — a small hollow square at the bottom-left corner
+            ctx.save();
+            ctx.strokeStyle = inkP('#1C1F24'); ctx.lineWidth = 1;
+            ctx.strokeRect(lx + 2.5, y + h - 6.5, 4, 4);
+            ctx.restore();
+            dummyMarks++;
           }
           if (f & FLAG.SUSPECT) {
             ctx.fillStyle = inkP('#6B7280');
@@ -512,7 +538,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
         timings.current = [];
       }
     }
-    if (main.current) { main.current.dataset.causeLines = String(causeLines); main.current.dataset.eventDots = String(eventDots); }
+    if (main.current) { main.current.dataset.causeLines = String(causeLines); main.current.dataset.eventDots = String(eventDots); main.current.dataset.dummyMarks = String(dummyMarks); }
   }, [m, W, H, nRows, order, byRow, colors, selSet, scale, lim, disp, xMax, demo, HW, labels, cellMode, causeOverlay, selUid, idx]);
 
   // the scheduled frame always runs the latest draw (props / size may change before it fires)
