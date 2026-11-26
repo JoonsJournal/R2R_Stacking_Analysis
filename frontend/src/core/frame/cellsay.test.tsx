@@ -32,3 +32,24 @@ describe('a result cell in the frame\'s words (step 7)', () => {
     expect(line(c({ state: 'failed', why: 'x' }))).toMatch(/진단.*계산하지 못함 — x.*다시 계산/);
   });
 });
+
+describe('F4: a wait says its seconds and how far (S5_진행_걸음0)', () => {
+  const now = Date.now();
+  it('over 1 s: the seconds from when the question went out — not before', () => {
+    expect(say(c({ state: 'waiting', asked: now - 3200, since: now }))).toContain('계산 중 · 3초');
+    expect(say(c({ state: 'waiting', asked: now - 300, since: now }))).not.toMatch(/\d초/);
+    expect(say(c({ state: 'changing', asked: now - 2500, since: now }))).toContain('2초');
+  });
+  it('a job that knows how far: a meter at its fraction (else n / N) · any other wait: a moving meter', () => {
+    const j = { id: 'j', status: 'running' as const, stage: '단계 하나', fraction: 0.4 };
+    expect(say(c({ state: 'waiting', asked: now - 2000, since: now, job: j }))).toMatch(/core-cell-meter"[^>]*aria-valuenow="40"/);
+    expect(say(c({ state: 'waiting', asked: now - 2000, since: now, job: { id: 'j', status: 'running', n: 1, total: 4 } }))).toMatch(/aria-valuenow="25"/);
+    expect(say(c({ state: 'waiting', asked: now - 2000, since: now }))).toContain('core-cell-meter moving');
+  });
+  it('the only waiter: the button stops the job ("멈춤") · else 기다리지 않기 · over 60 s: 오래 걸립니다', () => {
+    const j = { id: 'j', status: 'running' as const };
+    expect(say(c({ state: 'waiting', since: now, job: j, alone: true }))).toContain('>멈춤<');
+    expect(say(c({ state: 'waiting', since: now, job: j, alone: false }))).toContain('>기다리지 않기<');
+    expect(say(c({ state: 'waiting', asked: now - 61000, since: now }))).toContain('오래 걸립니다');
+  });
+});

@@ -26,6 +26,9 @@ def test_stages_fraction_and_a_cancel_between_steps():
     snap = j.snapshot()
     assert snap["status"] == "running" and snap["stages"][0]["state"] == "done" and snap["stages"][1]["state"] == "running"
     assert 0.5 < snap["fraction"] < 1 and snap["stages"][1]["total"] == 50
+    pub = j.public()  # (F4: the 2판's shape carries them too — the frame draws a meter and the stages after the first poll)
+    assert [x["label"] for x in pub["stages"]] == ["하나", "둘"] and pub["stages"][1]["state"] == "running"
+    assert 0.5 < pub["fraction"] < 1 and pub["elapsedS"] > 0
     compjobs.cancel(j.id)
     compjobs.wait(j, 5)
     assert j.status == "cancelled"

@@ -134,7 +134,10 @@ class CJob:
         lab = dict(self.stages).get(self.stage, self.stage)
         return {"id": self.id, "kind": self.kind, "status": self.status, "ahead": ahead(self), "stage": lab or None,
                 "n": self.n, "total": self.total, "etaS": sn["eta_s"], "waiters": live(self), "error": self.error, "why": self.why,
-                "root": self.root, "steady": self.steady}
+                "root": self.root, "steady": self.steady,
+                # (F4 · S5_진행_걸음0 §4: the frame draws a bar and the stages — the first poll's shape onward, not the prepare's only)
+                "stages": [{"label": s["label"], "state": s["state"], "n": s["n"], "total": s["total"]} for s in sn["stages"]],
+                "fraction": sn["fraction"], "elapsedS": sn["elapsed_s"]}
 
 
 _jobs: dict[str, CJob] = {}

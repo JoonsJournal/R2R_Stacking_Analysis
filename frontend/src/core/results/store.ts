@@ -28,7 +28,7 @@ export function qkey(q: Question, piece: Piece): string {
 type Entry = { key: string; q: Question; piece: Piece; stamp?: Stamp; data?: unknown; at: number; bytes: number; stale: boolean };
 /** `waits`: false after [기다리지 않기] — the question is kept so [다시 계산] can ask it again (review S3-45). */
 type Watch = { win: string; q: Question | null; piece: Piece; key: string | null; visible: boolean; start: 'auto' | 'ask'; started: boolean; waits: boolean; cell: Cell; tell: (c: Cell) => void };
-type Flight = { key: string; job?: Job; tries: number; cancelled?: 'mine' | 'stopped' };
+type Flight = { key: string; job?: Job; tries: number; cancelled?: 'mine' | 'stopped'; since: number };
 
 export type ResultsOpt = {
   server: Server;
@@ -100,7 +100,16 @@ export function openResults(o: ResultsOpt): Results {
   };
 
   const set = (w: Watch, state: CellState, more: Partial<Cell> = {}) => {
-    const c: Cell = { state, since: state === w.cell.state && state !== 'ready' ? w.cell.since : now(), ...more };
+    // (F4: a wait says when its question went out — a job from its own start on the server; and whether this browser
+    //  window is the job's only waiter — its [기다리지 않기] then stops the job, said "멈춤")
+    const f = (state === 'changing' || state === 'waiting') && w.key ? flights.get(w.key) : undefined;
+    const job = (more.job ?? w.cell.job) as Job | undefined;
+    const waitLike = state === 'changing' || state === 'waiting';
+    const asked = f ? (f.job?.elapsedS != null ? Math.min(f.since, now() - f.job.elapsedS * 1000) : f.since)
+      : waitLike ? (w.cell.asked ?? now()) : undefined; // (no flight yet — set just before the ask: now)
+    const alone = !!(f?.job && !f.job.steady && watchersOf(f.key).length <= 1 && (f.job.waiters ?? 2) <= 1 && job);
+    const c: Cell = { state, since: state === w.cell.state && state !== 'ready' ? w.cell.since : now(), ...more,
+      ...(asked != null ? { asked } : {}), ...(f ? { alone } : {}) };
     w.cell = c;
     w.tell(c);
   };
@@ -132,7 +141,7 @@ export function openResults(o: ResultsOpt): Results {
 
   const ask = (key: string, q: Question, piece: Piece) => {
     if (flights.has(key)) return; // one ask for every window watching it
-    const f: Flight = { key, tries: 0 };
+    const f: Flight = { key, tries: 0, since: now() };
     flights.set(key, f);
     const go = () => {
       f.tries++;

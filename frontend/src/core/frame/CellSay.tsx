@@ -2,15 +2,49 @@
 // waiting (how far — the stage · n / N · the time left · the queue — and [기다리지 않기]) · stale (a band and
 // [다시 계산] — the picture stays) · failed · stopped ([다시 계산]) · a long one not asked yet ([계산]). The window
 // writes none of these.
-import type { Cell } from '../results/types';
+import { useEffect, useState } from 'react';
+import type { Cell, Job } from '../results/types';
 import { nOfN, t } from '../terms';
 import { Icon } from './Icon';
+
+// F4 (S5_진행_걸음0 · its Fable read): every wait over 1 s says its seconds (from when the question went out — a job: from
+// its own start on the server, so a reload or a second browser window counts right); a job that knows its stages draws a
+// meter (how far) and the stage; any other wait a moving meter. Over 60 s: "오래 걸립니다". The clock is this part's own —
+// the store is not told every second.
+const SHOW_MS = 1000;
+const LONG_S = 60;
+function useSeconds(from: number | undefined): number | null {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (from == null) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [from]);
+  if (from == null || now - from < SHOW_MS) return null;
+  return Math.floor((now - from) / 1000);
+}
+/** How far a job is (0 … 1) — its fraction, else n / N; null: not known (a moving meter). */
+const farOf = (j: Job | undefined): number | null => (j?.fraction != null ? j.fraction : j?.total ? Math.min(1, (j.n ?? 0) / j.total) : null);
+function Meter({ part }: { part: number | null }) {
+  return (
+    <span className={`core-cell-meter${part == null ? ' moving' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100}
+      aria-valuenow={part == null ? undefined : Math.round(part * 100)} data-testid="cell-meter">
+      <span style={part == null ? undefined : { width: `${Math.round(part * 100)}%` }} /></span>
+  );
+}
+const secs = (n: number) => t('core.cell.seconds', { n });
 
 const left = (s: number) => t(s >= 90 ? 'core.jobs.leftMin' : 'core.jobs.leftSec', { n: s >= 90 ? Math.round(s / 60) : Math.max(1, Math.round(s)) });
 
 export function CellSay({ cell, start, leave }: { cell: Cell | null; start: () => void; leave: () => void }) {
+  const s = useSeconds(cell && (cell.state === 'changing' || cell.state === 'waiting') ? cell.asked ?? cell.since : undefined);
   if (!cell || cell.state === 'ready' || (cell.state === 'none' && !cell.offer)) return null;
-  if (cell.state === 'changing') return <div className="core-veil" data-cell="changing"><span className="t-body">{t('core.win.changing')}</span></div>;
+  if (cell.state === 'changing') {
+    return (
+      <div className="core-veil" data-cell="changing"><span className="t-body">{t('core.win.changing')}{s != null ? ` · ${secs(s)}` : ''}</span>
+        {s != null && <Meter part={null} />}</div>
+    );
+  }
   if (cell.state === 'stale') {
     return (
       <div className="core-stale-band core-cell-band t-body" data-cell="stale">{t('core.cell.stale')}
@@ -22,10 +56,12 @@ export function CellSay({ cell, start, leave }: { cell: Cell | null; start: () =
     const far = j ? (j.status === 'queued' ? t('core.status.waiting', { n: j.ahead ?? 0 })
       : [j.stage, j.total ? nOfN(j.n ?? 0, j.total) : null, j.etaS != null ? left(j.etaS) : null].filter(Boolean).join(' · ')) : '';
     return (
-      <div className="core-say t-body" data-cell="waiting">
-        <span className="core-say-line1"><Icon name="s-wait" size={20} />{t('core.cell.waiting')}</span>
+      <div className="core-say t-body" data-cell="waiting" data-seconds={s ?? ''}>
+        <span className="core-say-line1"><Icon name="s-wait" size={20} />{t('core.cell.waiting')}{s != null ? ` · ${secs(s)}` : ''}</span>
+        {(s != null || j) && <Meter part={j?.status === 'queued' ? null : farOf(j)} />}
         {far && <span className="t-label core-cell-far">{far}</span>}
-        {j && <button type="button" className="core-link t-body" onClick={leave}>{t('core.cell.noWait')}</button>}
+        {s != null && s >= LONG_S && <span className="t-label core-cell-far" data-testid="cell-long">{t('core.cell.long')}</span>}
+        {j && <button type="button" className="core-link t-body" onClick={leave}>{t(cell.alone ? 'core.cell.stop' : 'core.cell.noWait')}</button>}
       </div>
     );
   }
@@ -43,6 +79,7 @@ export function CellSay({ cell, start, leave }: { cell: Cell | null; start: () =
 /** The same words in one line, for a part of a window (a result under the main one — the run chart's diagnosis line):
  *  `label` says which (the app's word). Nothing when it is there. */
 export function CellLine({ cell, label, start, leave }: { cell: Cell | null; label: string; start: () => void; leave: () => void }) {
+  const s = useSeconds(cell && (cell.state === 'changing' || cell.state === 'waiting') ? cell.asked ?? cell.since : undefined);
   if (!cell || cell.state === 'ready') return null;
   const j = cell.job;
   const far = cell.state === 'waiting' && j ? (j.status === 'queued' ? t('core.status.waiting', { n: j.ahead ?? 0 })
@@ -53,7 +90,8 @@ export function CellLine({ cell, label, start, leave }: { cell: Cell | null; lab
   const again = cell.state === 'failed' || cell.state === 'cancelled' || cell.state === 'stale' || cell.state === 'none';
   return (
     <div className={`core-cell-line t-body${cell.state === 'failed' ? ' warn' : ''}`} data-cell={cell.state} role="status">
-      <span className="t-value">{label}</span><span className="core-ellipsis">{words}{far ? ` · ${far}` : ''}</span>
+      <span className="t-value">{label}</span><span className="core-ellipsis">{words}{far ? ` · ${far}` : ''}{s != null ? ` · ${secs(s)}` : ''}</span>
+      {s != null && <Meter part={cell.state === 'waiting' && j?.status !== 'queued' ? farOf(j) : null} />}
       {cell.state === 'waiting' && j && <button type="button" className="core-link t-body" onClick={leave}>{t('core.cell.noWait')}</button>}
       {again && <button type="button" className="core-link t-body" onClick={start}>{t(cell.state === 'none' ? 'core.cell.start' : 'core.win.recalc')}</button>}
     </div>

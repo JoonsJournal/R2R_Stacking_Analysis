@@ -87,15 +87,18 @@ export const ANALYSES: Record<string, Analysis> = {
   },
 };
 
-type OldJob = { job_id: string | null; status: string; queued?: boolean; ahead?: number | null; stages?: { key: string; label: string }[]; stage?: string; n?: number; total?: number; eta_s?: number | null; error?: string | null; ready?: boolean };
-type NewJob = { id: string; status: Job['status']; ahead?: number | null; stage?: string | null; n?: number; total?: number; etaS?: number | null; waiters?: number; error?: string | null; kind?: string; root?: string | null; steady?: boolean; why?: string | null };
+type OldJob = { job_id: string | null; status: string; queued?: boolean; ahead?: number | null; stages?: { key: string; label: string; state?: 'done' | 'running' | 'waiting'; n?: number | null; total?: number | null }[]; fraction?: number | null; elapsed_s?: number | null; stage?: string; n?: number; total?: number; eta_s?: number | null; error?: string | null; ready?: boolean };
+type NewJob = { id: string; status: Job['status']; ahead?: number | null; stage?: string | null; n?: number; total?: number; etaS?: number | null; waiters?: number; stages?: Job['stages']; fraction?: number | null; elapsedS?: number | null; error?: string | null; kind?: string; root?: string | null; steady?: boolean; why?: string | null };
 
 const fromNew = (j: NewJob): Job => ({ id: j.id, status: j.status, ...(j.ahead != null ? { ahead: j.ahead } : {}), ...(j.stage ? { stage: j.stage } : {}),
   n: j.n, total: j.total, ...(j.etaS != null ? { etaS: j.etaS } : {}), waiters: j.waiters, ...(j.error ? { error: j.error } : {}),
-  ...(j.kind ? { kind: j.kind } : {}), ...(j.root ? { root: j.root } : {}), ...(j.steady ? { steady: true } : {}), ...(j.why ? { why: j.why } : {}) });
+  ...(j.kind ? { kind: j.kind } : {}), ...(j.root ? { root: j.root } : {}), ...(j.steady ? { steady: true } : {}), ...(j.why ? { why: j.why } : {}),
+  ...(j.stages?.length ? { stages: j.stages } : {}), ...(j.fraction != null ? { fraction: j.fraction } : {}), ...(j.elapsedS != null ? { elapsedS: j.elapsedS } : {}) }); // (F4)
 const fromOld = (j: OldJob): Job => ({ id: j.job_id ?? '', status: j.queued ? 'queued' : (j.status as Job['status']), ...(j.ahead != null ? { ahead: j.ahead } : {}),
   ...(j.stage ? { stage: j.stages?.find((s) => s.key === j.stage)?.label ?? j.stage } : {}), n: j.n, total: j.total, ...(j.eta_s != null ? { etaS: j.eta_s } : {}),
-  ...(j.error ? { error: j.error } : {}) });
+  ...(j.error ? { error: j.error } : {}),
+  ...(j.stages?.length ? { stages: j.stages.map((s) => ({ label: s.label, state: s.state ?? 'waiting', n: s.n, total: s.total })) } : {}),
+  ...(j.fraction != null ? { fraction: j.fraction } : {}), ...(j.elapsed_s != null ? { elapsedS: j.elapsed_s } : {}) }); // (F4)
 
 /** The real server (ARCH_04 6.5): 5xx · the network = asked once more by the store; 404 of a job = gone. */
 /** The address to leave a job by (a page that goes — `sendBeacon` takes an address, S4-33). */

@@ -35,6 +35,10 @@ export type Job = {
   kind?: string; root?: string; why?: string;
   /** A job that goes on with nobody waiting and cannot be stopped (a root made again — review S4-24 · S4-32). */
   steady?: boolean;
+  /** F4: its stages (done · now · to come — the server's words), how far (0 … 1) and the seconds since it began. */
+  stages?: { label: string; state: 'done' | 'running' | 'waiting'; n?: number | null; total?: number | null }[];
+  fraction?: number;
+  elapsedS?: number;
 };
 
 /** What the server answers to a question: the piece now, or a job to wait for. */
@@ -75,6 +79,10 @@ export type Cell = {
   why?: string;
   /** When this state began (for "n s"). */
   since: number;
+  /** F4: when its question went out (changing · waiting — the frame counts the seconds from it; a job: from its start). */
+  asked?: number;
+  /** F4: this browser window is the job's only waiter (its [기다리지 않기] stops the job — said "멈춤"). */
+  alone?: boolean;
   /** A long analysis (`start: 'ask'`) waiting for the person to press [계산] — or stale and offering [다시 계산]. */
   offer?: boolean;
 };

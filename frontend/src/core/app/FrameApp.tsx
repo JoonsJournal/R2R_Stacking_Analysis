@@ -71,7 +71,8 @@ export function FrameApp({ def }: { def: AppDef }) {
     onRestart: () => W.setSay({ text: t('core.results.restart') }), onDataChanged: () => W.setSay({ text: t('core.results.dataChanged') }),
     // (5단계 차례 0-가: the same list again keeps the same state — a new array every 2 s drew the whole frame and every
     //  window's body again, with nothing changed)
-    onJobs: (l) => { const now = l.filter((j) => j.status === 'running' || j.status === 'queued'); setJobsPolled((was) => (JSON.stringify(was) === JSON.stringify(now) ? was : now)); } }) : null), [def]); // eslint-disable-line react-hooks/exhaustive-deps
+    // (F4: elapsedS · fraction move every poll — not a change of the list)
+    onJobs: (l) => { const now = l.filter((j) => j.status === 'running' || j.status === 'queued'); const same = (a: Job[]) => JSON.stringify(a.map((x) => ({ ...x, elapsedS: undefined, fraction: undefined }))); setJobsPolled((was) => (same(was) === same(now) ? was : now)); } }) : null), [def]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!results) return;
     const tick = setInterval(() => { void results.tick(); }, 1000);

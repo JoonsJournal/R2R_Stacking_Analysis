@@ -181,6 +181,7 @@ registerTerms({
   'core.cmd.noView': '그 창에서 지금 할 것이 없음',
   'core.cell.waiting': '계산 중',
   'core.cell.noWait': '기다리지 않기',
+  'core.cell.stop': '멈춤', 'core.cell.seconds': '{n}초', 'core.cell.long': '오래 걸립니다 — 기다리거나 [기다리지 않기]',
   'core.cell.stale': '낡음 — 자료나 설정이 바뀌었습니다',
   'core.cell.failed': '계산하지 못함 — {why}',
   'core.cell.restarted': '서버가 다시 켜져 계산이 멈췄습니다',

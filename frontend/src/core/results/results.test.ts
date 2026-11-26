@@ -365,3 +365,18 @@ describe('a window with several questions (review S4-46)', () => {
     expect([state('w1'), state('w1:dg')]).toEqual(['ready', 'ready']);
   });
 });
+
+describe('F4: when a wait began · whether this window is the job\'s only waiter (S5_진행_걸음0)', () => {
+  it('the question\'s own start (not the 3 s step to waiting) · a job\'s start on the server (its elapsedS) · alone when it is the only waiter', async () => {
+    const w = world();
+    await w.at(1000);
+    w.watch('a', Q('t1'));
+    expect(w.res.cell('a')).toMatchObject({ state: 'changing', asked: 1000 });
+    w.fs.queue({ id: 'j1', status: 'running', stage: 'fit', elapsedS: 30, waiters: 1 });
+    await w.at(1000 + WAIT_AFTER);
+    expect(w.res.cell('a')).toMatchObject({ state: 'waiting', asked: 1000 + WAIT_AFTER - 30000, alone: true });
+    w.fs.jobs.set('j1', { id: 'j1', status: 'running', elapsedS: 31, waiters: 2 });
+    await w.at(2000 + WAIT_AFTER);
+    expect(w.res.cell('a')).toMatchObject({ state: 'waiting', alone: false });
+  });
+});
