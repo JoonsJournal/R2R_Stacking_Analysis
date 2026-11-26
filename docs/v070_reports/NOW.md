@@ -11,7 +11,7 @@
    (라) 합성 데이터의 진단에는 **후보가 없음**(13 모델 모두) — `diag_check` 는 서버의 답에 후보 하나를 더해 누름.
   - core: 0. backend: 0. 옛 틀 파일 일곱(`QualityChain` · `RollTrend` · `DiagPanel` · `EffectLegend` · `lib/winLink` · `lib/useRollAxis` · `lib/winRt`) — **옛 틀 e2e 전부 `49a8170` 에서 868 지남 · 4 건너뜀 · 흔들림 0 · 짐 0**(30.8 분 · 일꾼 하나 · `~/r2r_v070/logs/e2e_full_1126c.log`) — 빚 없음.
   - **U-번호와 부딪치는 줄**: 없음(U-43 두 번 클릭 · U-46 · U-128 · U-129 따름 · U-133 은 Q5 대로 — 서버 문장 안 층 번호는 받는 곳의 걸음에서).
-  - S5-10b 함 `56ed52c` — ZIP 맨 위 `설치와_실행.txt`(저장소 `packaging/INSTALL_AND_RUN.txt` 를 map 으로) · README 둘째 줄이 가리킴 · rc<n> 이면 `docs/CHECK_rc<n>.md`(사진 고리 뺌 · 없으면 묶기 멈춤) · 묶음 검사가 둘을 봄 · 시험 70 지남. 실제 묶음 하나를 지어 봄은 아래.
+  - S5-10b 함 `56ed52c` — ZIP 맨 위 `설치와_실행.txt`(저장소 `packaging/INSTALL_AND_RUN.txt` 를 map 으로) · README 둘째 줄이 가리킴 · rc<n> 이면 `docs/CHECK_rc<n>.md`(사진 고리 뺌 · 없으면 묶기 멈춤) · 묶음 검사가 둘을 봄 · 시험 70 지남 · 실제로 지어 봄: `--version 0.7.0-rc2` 는 'CHECK_rc2.md 가 HEAD 에 없음'으로 멈춤 · `0.7.0-d1126` 은 176 파일 · 맨 위에 `설치와_실행.txt`(UTF-8 이름 표시 0x800 — Windows 탐색기에서 이름이 깨지지 않음) · 흔적 검사 지남.
 
 차례 5 — 걸음 0 `c480ba1`(옛 그림 바탕 여섯 · `~/r2r_v070/baseline_CT` · 두 번 찍어 0 화소) · 걸음 1 ~ 3 `0127bc5`(종류 셋 · 옵션 · 분석 조건 = FP 연속 차트의 rtOut · rtPick · ribbon_check S4-22 를 그 뜻대로 넓힘) · 걸음 4 품질 사슬 `2c05ab8`(옛 틀 파일 셋의 받침 · useAxisNav 가 창의 가게를 읽음) · `30e9f67`(몸 · Q1 · Q4 · `chain_check` 일곱 — 뺀 것마다 짐). 옛 그림 여섯 · 옛 틀 e2e 열하나(70) 지남. 다음: 롤 경향 · 진단.
   - **알림 — 옛 풀링 · 마진 그림의 바탕을 다시 찍음**(`~/r2r_v070/baseline_PM`, 앞의 것은 `baseline_PM_before_1126_reboot`): 다시 켠 뒤 세 장 모두 **`<select>` 의 그림만**(4 px 넓어짐 · 화살표) 달라짐 — 고치지 않은 HEAD 로(git stash) 찍어도 같이 다름 · Chrome 157.0.8103.80 그대로 · macOS 갱신 없음 → 이 PC 의 다시 켬이 바꾼 것. 다른 옛 바탕(T1 · FP4 · MX · CARDS)도 쓸 때 같은 일이면 같은 길로(고치지 않은 HEAD 로 확인 뒤 다시 찍음).
