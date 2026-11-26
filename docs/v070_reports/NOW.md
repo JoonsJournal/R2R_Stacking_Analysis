@@ -1,3 +1,10 @@
+점검 요청: 있음 — **걸음 0 세 장(코드 0)** · `4c21683` U-136 · `0e1398d` F4 · `a9ddea8` F2.
+  **먼저 볼 파일 셋**: `docs/v070_reports/S5_U136_걸음0.md` · `docs/v070_reports/S5_진행_걸음0.md` · `docs/v070_reports/S5_F2_걸음0.md`
+  - **U-136 — 알게 된 것이 큼**: 더미 행의 값은 **이미 데이터 세트의 `db_rows.parquet` 에 있음**(불러오기가 DB 의 행을 모두 둠 — 따로 둔 더미 자료 D2 Bar1 의 1 ~ 5 층이 FP · 켜짐 · 시각 · GRADE · MARGIN 과 함께) · bar 의 `src.db_index` 로 찾음 → S5-14b §3 ① 의 "따로 실음"은 할 것이 없음 · `dataset.py` 0 줄. 그래서 U-135 걸음 1 은 받는 곳만(Q3).
+  - **F4 — 빠진 까닭**: 자산 줄 214(RC8 묶음 C)를 지키는 것이 옛 틀의 e2e 뿐 · 2판의 틀은 단계의 글만 옮기고 막대 · 지난 시간이 없음 · 2판의 창은 부품에 답을 건네 그 `LoadState` 도 보이지 않음. 단계를 아는 물음은 `rolltrend` · `diagnosis` · 다시 만들기 뿐(나머지 열다섯은 주소 한 번 — 지난 시간만). core 의 `Job` 에 stages · fraction · elapsedS · [멈춤] = 서버 작업의 멈춤(§5).
+  - **F2 — 안 A 의 꼴만**: 4 개까지 · 새 판 · 가로 = 이어 붙인 층 수의 몫 · 세로 = 값 범위를 함께 · 한 동기 묶음(지금 bar 는 창마다) · **core 30 ~ 40 줄 — 걸음 1 앞에 여쭘**.
+  - 여쭐 것: U-136 셋 · F4 셋 · F2 셋(답이 없으면 각 표의 기본). **U-번호와 부딪치는 줄**: 없음.
+
 점검 요청: 있음 — **rc2 의 bundle 가지(22:00 전 · S5-14b §1 · S5-14c §4 · S5-14d §1)** · 코드 `24e47a4`(서버 창의 경고) · `b240b0d`(F7) · `29120ca`(F8 — core 두 줄) · 글 `13da8bc` · `91168fc`(CHECK_rc2) · 시험 `0a7108e`(server_quiet_check).
   **먼저 볼 파일 셋**: `backend/app/quiet.py`(ENGINE_WARNINGS · engine_warnings) · `frontend/src/core/app/commands.ts`(cmd.present 의 when 한 줄) · `frontend/src/lib/browserName.ts`
   - **`bundle/v0.7.0-rc2`**(이 PC 에만 · 아직 밀지 않음 — "내도 됨" 뒤에): `8304e1e` + cherry-pick 일곱 = `0ff0b05`(흰 페이지 d8e4ee0) · `a86de35`(매트릭스 더미 띠 7192098) · `e3f3178`(CHECK) · `d48da9e`(경고 24e47a4) · `0bceec6`(F7) · `168842b`(F8) · `4de6f4a`(CHECK) — 충돌 0.
