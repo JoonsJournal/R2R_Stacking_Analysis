@@ -49,10 +49,10 @@ def test_a_data_set_loaded_before_the_dummy_split_is_told_to_load_again():
 
 
 def test_the_margin_line_says_the_dummy_bars_left_out_or_mixed_in():
-    """U-133 (NOTE_1125d §9.4 · review S5-11 (가)): a usual load leaves the dummy bars out and says how many; a big load (its
-    stored summary — dataset.py not edited) says they are mixed in."""
+    """U-133 (NOTE_1125d §9.4 · review S5-11 (가)): a load added to a data set leaves the dummy bars out and says how many; a new
+    DB data set (its summary made inside dataset.py — not edited) says they are mixed in."""
     from app.jobs import margin_line
     mg = {"median_pp": 0.0, "p95_pp": 0.1, "grade_match": 1.0}
     assert margin_line(mg).endswith("GRADE 일치율 100.0%")
     assert margin_line(mg, n_out=3).endswith(" · 더미 bar 3개는 현장 값이 더미를 넣고 세어 맞춤에서 뺌")
-    assert margin_line(mg, n_mixed=2).endswith(" · 큰 불러오기 — 더미 bar 2개가 맞춤에 섞임(현장 값이 더미를 넣고 셈)")
+    assert margin_line(mg, n_mixed=2).endswith(" · 더미 bar 2개가 맞춤에 섞임(현장 값이 더미를 넣고 셈)")

@@ -824,7 +824,7 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
                 mg = new.spill_margin if new.spill_dir is not None else (dataset.margin_summary(new, uids or None) if uids or not fresh else None)
                 if mg is not None and n_dummy and new.spill_dir is None:
                     mg = {**mg, "dummy_bars_out": n_dummy}
-                # (review S5-11 (가): a big load's 마진율 재현 is the stored one (dataset.py — not edited) — the dummy bars are in it, said)
+                # (review S5-11 (가): a new DB data set's 마진율 재현 is made inside dataset.py (not edited) — the dummy bars are in it, said)
                 n_mixed = margin_uids(fresh, new.bar_features)[1] if new.spill_dir is not None else 0
                 (job.db.setdefault("report", {}))["margin"] = mg
                 if mg:
@@ -1052,11 +1052,12 @@ def dummy_reload(d: dict) -> bool:
 
 
 def margin_line(mg: dict, n_out: int = 0, n_mixed: int = 0) -> str:
-    """The load's 마진율 재현 line — with the dummy bars left out (n_out) or, in a big load (its stored summary), mixed in (n_mixed)."""
+    """The load's 마진율 재현 line — with the dummy bars left out (n_out — a load added to a data set) or mixed in (n_mixed — a new
+    DB data set: computed in equipment pieces, its summary made inside dataset.py, which is not edited)."""
     return (f"마진율 재현(표준 공식, 세그먼트 단위): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
             + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}%" if mg.get("grade_match") is not None else "")
             + (f" · 더미 bar {n_out}개는 현장 값이 더미를 넣고 세어 맞춤에서 뺌" if n_out else "")
-            + (f" · 큰 불러오기 — 더미 bar {n_mixed}개가 맞춤에 섞임(현장 값이 더미를 넣고 셈)" if n_mixed else ""))
+            + (f" · 더미 bar {n_mixed}개가 맞춤에 섞임(현장 값이 더미를 넣고 셈)" if n_mixed else ""))
 
 
 def margin_uids(fresh: set, bf: pd.DataFrame) -> tuple[list[str], int]:
