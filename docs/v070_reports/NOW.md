@@ -1,3 +1,10 @@
+점검 요청: 있음 — **U-135 걸음 0(한 장 · 코드 0)** `fb30443` · `docs/v070_reports/S5_U135_걸음0.md`.
+  **먼저 볼 파일 셋**: `docs/v070_reports/S5_U135_걸음0.md` · `docs/v070_review/tools/field_parity_gap.py`(`bar_stats` ② · ④ — 그대로 씀이 아니라 바탕) · `backend/barshape/dbsource/normalize.py`(`_bar` 의 U-133 덩이 — 더할 자리)
+  - **확인의 문턱을 이 PC 의 자료로 정함**: 도구를 scratch 에 복사해(결과 파일을 검토자 폴더에 쓰지 않게) 합성 874(27,749 bar)에 돌림 — 처음이 번갈지 않는 bar 93 · 건너뛴 뒤 비(G_뒤/G_앞) 가장 작은 0.243 · 10 % 0.66 · 가운데 0.87 · G_뒤 가장 작은 57.7 µm. 그래서 **G_앞 ≥ 20 · G_뒤 ≤ 0.2 × G_앞 · G_뒤 < 50 µm**(비 0.3 만이면 합성 1 bar 를 가름).
+  - 알게 된 것: 시험 DB 의 `log.BarsData` · `_e2e` · `_midnight` · `_scale` 넷 모두 **ADDITIONAL_DATUM 열이 없음** → 지금 그 자료에는 추정이 돌지 않음(읽지 않은 열) — 문 1("rc8 과 같은 숫자")을 참으로 지키려면 열이 있고 모두 NULL 인 표가 따로 필요(Q3).
+  - 여쭐 것 셋(§10): 문턱을 현장의 나눔으로 굳힐지 · m = 0 인 NULL bar 의 말 · 시험 DB 의 표를 더할지.
+  - 검토 전 코드 둘(`7192098` · `d8e4ee0`) — 걸음 1 은 답 뒤. 그 사이 Datum 몸(차례 6 걸음 4 ~ 6)은 짜 둠(아직 commit 하지 않음 · 옛 틀 e2e 전부 도는 중). **U-번호와 부딪치는 줄**: 없음.
+
 점검 요청: 있음(**rc2 앞 — 04:00 전에 답이 필요**) — **rc2 의 기준 `8304e1e` 에 있는 흠 하나: FP 연속 차트를 확대하면 같은 묶음의 품질 사슬 · 롤 경향이 페이지를 하얗게 만듦** · 고침 `d8e4ee0`.
   **먼저 볼 파일 셋**: `frontend/src/baro/groupZoom.ts` · `frontend/src/baro/trendBody.tsx`(zoom 을 읽는 곳 셋) · `scripts/zoom_kept_check.cjs`
   - 까닭: FP 연속 차트 종류는 묶음의 `zoom` 을 무엇의 것인지와 함께 둠(`keep` · `keepKeys: ['zoom']` → `{v, for}`) · 사슬 · 경향(차례 5)은 그것을 `[a, b]` 로 읽어 `zoom.join` 이 던짐 → React 가 페이지를 내림. **재현**: 모델 → 둘 배치 → 롤 경향 + FP 연속 차트 → FP 차트에서 ⌘+휠 → 흰 페이지("q.join is not a function"). 차례 6 의 FP 연속 차트에서 보기(Q4)를 짜다가 찾음.
