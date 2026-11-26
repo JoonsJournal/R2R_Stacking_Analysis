@@ -174,3 +174,53 @@ def test_null_grade_and_values_do_not_break_the_bar():
     df = pd.DataFrame(rows)
     raws, _ = normalize.normalize(list(df.columns), df, "s")
     assert len(raws) == 1 and list(raws[0].grade[:3]) == ["1", "1", ""] and len(raws[0].content_hash) == 64
+
+
+# ---------------------------------------------------------------- U-133 the dummy layers (review S5-5 · NOTE_1125d §9.1)
+def _rows(total: int, nd, layers=None, off=None, name=""):
+    """One bar's rows as the site writes them: LAYER_NO 1 … total (dummies 1 … n first), ADDITIONAL_DATUM n on every row
+    (None: the column absent); `off`: original layers where FP4 is off."""
+    import pandas as pd
+    rows = []
+    for k in (layers or range(1, total + 1)):
+        r = {"index": k, "equip_id": 1, "equip_name": "E", "model": "M", "time": datetime(2026, 11, 26, 8) + timedelta(seconds=10 * k),
+             "roll": "R", "bar_no": 1, "layer_no": k, "layer_name": name, "first_layer": 0, "total_layer": total,
+             "ab_stack_x": 0, "ab_stack_y": 0, "grade": 1}
+        if nd is not None:
+            r["additional_datum"] = nd
+        for i in range(1, 7):
+            on = i <= 4 and not (i == 4 and off and k in off)
+            r[f"fp{i}_dx"], r[f"fp{i}_dy"], r[f"fp{i}_enable"] = (k + i, -k, 1) if on else ((k + i, -k, 0) if i == 4 else (0, 0, 0))
+        rows.append(r)
+    df = pd.DataFrame(rows)
+    return list(df.columns), df
+
+
+def test_dummy_layers_are_split_off_and_the_product_renumbered():
+    names, df = _rows(30, 3)
+    raws, rep = normalize.normalize(names, df, "s")
+    r = raws[0]
+    assert list(r.layer) == list(range(1, 28))  # (product layers 4 … 30 → 1 … 27)
+    assert r.src["total_layer"] == 27 and r.src["dummy"]["n"] == 3 and r.src["dummy"]["total_layer"] == 30 and r.src["dummy"]["rows"] == 3
+    # odd / even from the original number: product layer 1 is the site's layer 4 — even (an odd n does not turn it over)
+    assert [bool(x) for x in r.extra["odd"][:4]] == [False, True, False, True]
+    assert r.extra["odd"].dtype == bool and len(r.extra["odd"]) == 27  # (never NaN · one per product layer)
+    assert rep["dummy_bars"] == 1 and rep["dummy_rows"] == 3 and rep["dummy_only"] == 0
+    # the product's layer count matches the carried TOTAL — the bar is not "미완" for its dummies (B2)
+    assert len(r.layer) == r.src["total_layer"]
+
+
+def test_no_column_null_or_zero_is_no_dummy():
+    for nd in (None, 0, float("nan")):
+        names, df = _rows(20, nd)
+        r = normalize.normalize(names, df, "s")[0][0]
+        assert list(r.layer) == list(range(1, 21)) and r.src["total_layer"] == 20 and "dummy" not in r.src, nd
+
+
+def test_a_piece_of_dummies_only_and_camera_off_layers_renumbered():
+    names, df = _rows(30, 5, layers=range(1, 4))  # (a restart while the dummies were stacked)
+    raws, rep = normalize.normalize(names, df, "s")
+    assert raws == [] and rep["dummy_only"] == 1
+    names, df = _rows(30, 5, off={8, 9, 10})
+    r = normalize.normalize(names, df, "s")[0][0]
+    assert r.src["cam_off_layers"] == {"FP4": [3, 4, 5]} and not {3, 4, 5} & set(int(x) for x in r.layer)

@@ -111,7 +111,8 @@ def normalize(names: list[str], rows, site_id: str, f: Filter | None = None,
     roll_in_progress_minutes, 20; `now` = site wall clock, injectable for tests)."""
     rep: dict = {"rows": len(rows), "rolls": 0, "bars": 0, "head_cut": [], "in_progress": [], "layouts": {},
                  "cam_off_bars": 0, "cam_off_layers": 0, "stacking": {}, "parity_name_unreadable": 0,
-                 "parity_name_disagrees": 0, "dropped_outside_period": 0}
+                 "parity_name_disagrees": 0, "dropped_outside_period": 0, "dummy_bars": 0, "dummy_rows": 0, "dummy_only": 0,
+                 "dummy_varies": 0}
     if not len(rows):
         return [], rep
     gap_min = gap_minutes() if gap_min is None else gap_min
@@ -177,15 +178,35 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
         warnings.append(f"카메라 {layout}대 — 배치 4·5·6 이 아님")
     layer_no = b["layer_no"].to_numpy(dtype=float)
     keep = np.isfinite(layer_no)
+    # U-133 (review S5-5 · NOTE_1125d §9.1): the bar's dummy layers — n = the largest ADDITIONAL_DATUM of its rows (NULL or
+    # no column → 0; the site writes the same n on every row of a bar). Rows LAYER_NO ≤ n are dummies (the site numbers them
+    # 1 … n and the product goes on from n + 1): left out of the layer table in every piece, the product renumbered
+    # LAYER_NO − n, TOTAL_LAYER − n carried (the site's TOTAL counts the dummies). Odd / even is decided below from the
+    # original number (or LAYER_NAME), before the renumbering — so an odd n does not turn it over.
+    nd = 0
+    if "additional_datum" in b:
+        adv = pd.to_numeric(b["additional_datum"], errors="coerce")
+        if adv.notna().any() and float(adv.max()) >= 1:
+            nd = int(adv.max())
+            if adv.dropna().nunique() > 1:  # (none on 11/26 — the largest, said once)
+                rep["dummy_varies"] += 1
+                warnings.append(f"bar 안에서 ADDITIONAL_DATUM 값이 바뀜 — 가장 큰 값 {nd} 사용")
+    dummy = keep & (layer_no <= nd) if nd else np.zeros(n, bool)
+    if nd:
+        rep["dummy_bars"] += 1
+        rep["dummy_rows"] += int(dummy.sum())
+    keep &= ~dummy
     off_rows = (~en[:, partial]).any(axis=1) if partial.any() else np.zeros(n, bool)
-    cam_off_layers = {ch: sorted(int(x) for x in layer_no[~en[:, i] & keep]) for i, ch in enumerate(channels) if partial[i]}
+    cam_off_layers = {ch: sorted(int(x) - nd for x in layer_no[~en[:, i] & keep]) for i, ch in enumerate(channels) if partial[i]}
     keep &= ~off_rows
     if off_bar.any():
         rep["cam_off_bars"] += 1
     rep["cam_off_layers"] += int(off_rows.sum())
     if not keep.any():
+        if dummy.any():  # (a piece of dummies only — a restart inside the dummies: counted, not a bar)
+            rep["dummy_only"] += 1
         return None
-    # odd / even: LAYER_NAME first, LAYER_NO when unreadable
+    # odd / even: LAYER_NAME first, LAYER_NO when unreadable (the original number — before the dummies' renumbering)
     names = [parse_layer_name(v) for v in b["layer_name"]] if "layer_name" in b else [None] * n
     by_no = (layer_no % 2 == 1)
     unread = np.array([x is None for x in names])
@@ -210,7 +231,7 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
     product = models.most_common(1)[0][0]
     if len(models) > 1:
         warnings.append(f"bar 안에 모델 {len(models)}종 — {product} 사용")
-    layer = layer_no[keep].astype(int)
+    layer = layer_no[keep].astype(int) - nd
     time = b["time"].to_numpy(dtype="datetime64[us]")[keep]
     # GRADE may be NULL (no point to judge): "" — pandas 3 keeps NaN through astype(str)
     grade = b["grade"].map(_grade_text).to_numpy(dtype=object)[keep] if "grade" in b else None
@@ -224,10 +245,14 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
                         pd.to_numeric(b[c], errors="coerce").to_numpy(float))[keep]
     first_ts = pd.Timestamp(time.min()).to_pydatetime()
     src = {"source": "db", "site": site_id, "layout": layout, "ab_stack": [abx, aby], "stacking": stacking,
-           "total_layer": int(total) if pd.notna(total) else None,
+           "total_layer": int(total) - nd if pd.notna(total) else None,
            "cam_off": [ch for i, ch in enumerate(channels) if off_bar[i]], "cam_off_layers": cam_off_layers,
            "db_index": [int(b["index"].min()), int(b["index"].max())], "rows": int(n),
            "fp_raw": True}  # rc5: FP as in the DB (no AB_STACK added) + the odd column — the engine corrects
+    if nd:  # (U-133: what was split off — app/layer_name reads `n` and shows the machine's number = internal + n)
+        dt = b["time"].to_numpy(dtype="datetime64[us]")[dummy]
+        src["dummy"] = {"n": nd, "total_layer": int(total) if pd.notna(total) else None, "rows": int(dummy.sum()),
+                        "t_from": str(dt.min()) if len(dt) else None, "t_to": str(dt.max()) if len(dt) else None}
     name = f"{site_id}/{equip}/{roll}/Bar{bar_no}@{first_ts:%Y%m%dT%H%M%S}"
     return formats.RawFile(
         name=name, source=f"db:{name}", fmt=FMT, equip=equip, product=product, bar_no=bar_no, file_ts=first_ts,
