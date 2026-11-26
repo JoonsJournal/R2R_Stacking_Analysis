@@ -17,13 +17,14 @@ import type { Selection } from './selection';
 import type { World } from './world';
 import { runHandler } from './handlers';
 
-export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, toolsOf, onHelp, reports, setReports }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
+export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart, onMenu, onLook, onOpen, toolsOf, onHelp, reports, setReports }: { def: AppDef; W: World; S: Selection; B: Boards; showPicked: () => void; goExplorer: () => void;
   /** A window's tool row from the command list (step 11 — that window as the context). */ toolsOf?: (win: string) => Button[];
   /** The window's [?] (step 12): its operations. */ onHelp?: (kind: string) => void;
   /** What each window's body says for its frame (step 11 — kept by the frame: the detail pane reads it too, S4-25). */
   reports: Record<string, WinReport>; setReports: (f: (m: Record<string, WinReport>) => Record<string, WinReport>) => void;
   /** The frame's quick menu (a window's body asks it for a target — step 6; the window it came from — S4-55). */ onMenu?: (at: TargetRef | MenuAt, x: number, y: number, win?: string) => void;
   /** The detail pane looks at a target (a double click in a window — U-43, step 8). */ onLook?: (ref: TargetRef) => void;
+  /** A body opens a window of another kind (review S5-11 (다) — the ribbon's open.<kind>). */ onOpen?: (kind: string) => void;
   /** [시작] in the empty board's words (UI_08 H-2). */ onStart?: () => void;
   /** What covers the board (the start panel · a dialog — UI_08 4장). */ cover?: ReactNode }): ReactNode {
   const shown = B.board.slots.slice(0, SHOWN[B.layout]);
@@ -70,7 +71,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
                   live: (key, v, t) => { const k = viewKey(W.w, id, key); if (k) W.live.put(k, v, t); },
                   sub: (key, fn) => { const k = viewKey(W.w, id, key); return k ? W.live.sub(k, fn) : () => {}; },
                 }}
-                pick={(ref, mods) => S.pick(ref, mods)} menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)}
+                pick={(ref, mods) => S.pick(ref, mods)} menu={(at, x, y) => onMenu?.(at, x, y, id)} look={(ref) => onLook?.(ref)} open={(k) => onOpen?.(k)}
                 tip={(lines, x, y) => tipAt(lines?.length ? { name: lines[0], one: lines.slice(1).join(' · ') || undefined } : null, x, y)}
                 report={(rep) => setReports((m) => (JSON.stringify(m[id]) === JSON.stringify(rep) ? m : { ...m, [id]: rep }))}
                 say={(text) => W.setSay({ text })} />}
