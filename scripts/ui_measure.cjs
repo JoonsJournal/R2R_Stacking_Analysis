@@ -60,7 +60,10 @@ function measureInPage() {
     if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) === 0) continue;
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
-    const c = hex(cs.color); const level = Object.keys(levels).find((k) => same(c, levels[k])) ?? 'other';
+    // (5단계 차례 5: SVG text shows its `fill`, not its `color` — rc8's charts set fill="#1C1F24" by hand; read as `color`, dark
+    //  text on the dark theme passed unseen)
+    const svgText = el instanceof SVGElement && cs.fill && cs.fill !== 'none' && !cs.fill.startsWith('url');
+    const c = hex(svgText ? cs.fill : cs.color); const level = Object.keys(levels).find((k) => same(c, levels[k])) ?? 'other';
     const off = !!el.closest('[disabled], .t-off');
     const area = el.closest('[data-area]')?.getAttribute('data-area') ?? null;
     // review S3-38: 12 px only for a closed list of roles (UI_01 3.4), found by declaration (class) — never by size
@@ -101,7 +104,8 @@ function summary(m) {
   const n = all.length || 1;
   const sizes = [...all.map((x) => x.size), ...m.canvas.map((x) => x.size)];
   const share = (k) => Math.round((100 * all.filter((x) => x.level === k).length) / n);
-  const need = { 'text-1': 7, 'text-2': 4.5, 'text-3': 4.5 };
+  // (5단계 차례 5: a colour outside the theme's levels — rc8's hand-set ones — must still be read: at least 3:1)
+  const need = { 'text-1': 7, 'text-2': 4.5, 'text-3': 4.5, other: 3 };
   const lowContrast = all.filter((x) => need[x.level] && x.contrast < need[x.level]);
   return {
     textNodes: all.length, canvasText: m.canvas.length,
