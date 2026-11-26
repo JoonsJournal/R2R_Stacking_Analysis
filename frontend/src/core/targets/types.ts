@@ -53,7 +53,7 @@ export type Span = { a: TargetRef; b: TargetRef };
 /** The fence (ARCH_02 5.2): the range used when a node member is drawn whole. Held whole, passed on. */
 export type Fence = { period?: [string, string] };
 
-export type Origin = { how: 'explorer' | 'chart' | 'result' | 'address' | 'legacy'; by?: string; of?: string; ref?: string };
+export type Origin = { how: 'explorer' | 'chart' | 'result' | 'address' | 'legacy' | 'side'; by?: string; of?: string; ref?: string };
 
 /** A named set in the workspace (ARCH_02 6.3). Members are node pointers, in the order picked, each key once. */
 export type TargetSet = {

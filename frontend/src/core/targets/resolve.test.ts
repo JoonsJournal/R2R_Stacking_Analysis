@@ -1,7 +1,7 @@
 // resolve on the invented process (core/testkit — 지어낸 보기): the table of states (review START_S3 K2).
 import { describe, expect, it } from 'vitest';
 import { makeTree, ref, S } from '../testkit/process';
-import { resolve, unitsOfKey } from './resolve';
+import { resolve, splitBy, unitsOfKey } from './resolve';
 import type { Binding, TargetRef, TargetSet, Takes } from './types';
 
 const set = (members: TargetRef[], more: Partial<TargetSet> = {}): TargetSet => ({
@@ -189,3 +189,11 @@ describe('F3 (rc1 field): going down only from the named kinds · a paged slot\'
     expect([r.state, r.units.length, r.pages]).toEqual([{ k: 'over', n: 3, max: 2 }, 0, undefined]);
   });
 });
+
+describe('F2 ⑤: members split by an ancestor kind', () => {
+  it('in the order first met · null while not known', () => {
+    const p = splitBy(tree, [ref('box', 'A2'), ref('box', 'B1'), ref('box', 'A3')], 'shelf')!;
+    expect(p.map((x) => x.members.map((m) => m.id))).toEqual([['A2', 'A3'], ['B1']]);
+  });
+});
+

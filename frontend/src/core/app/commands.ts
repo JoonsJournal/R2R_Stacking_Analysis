@@ -8,6 +8,7 @@ import { sameRef } from '../targets/types';
 import type { WindowKind } from '../windows/kind';
 import { kindTab, ofKind, optionCommands } from '../windows/optionCommands';
 import { t } from '../terms';
+import { SHOWN } from '../ws/board';
 import type { Theme } from '../style/theme';
 import type { Layout } from '../ws/board';
 import type { AppDef } from './def';
@@ -18,6 +19,9 @@ export type Deps = {
   offFor(refs: TargetRef[], kind: WindowKind): Off | null;
   /** Open a window of a kind — from the window in use (its carried options — U-27), if any. */
   open(kind: string, from?: string | null): void;
+  /** F2 ⑤: the members split by the kind's `same` (null: not known yet) · open one bound window per part on a new board. */
+  split?(kind: WindowKind, refs: TargetRef[]): TargetRef[][] | null;
+  openSide?(kind: WindowKind, parts: TargetRef[][]): void;
   pick(ref: TargetRef, mods: { ctrl?: boolean }): void;
   pickAll(refs: TargetRef[]): void;
   isMember(r: TargetRef): boolean;
@@ -91,6 +95,14 @@ export function frameCommands(d: Deps): Command[] {
       ...(k.done || !k.toOld ? {} : { badge: old ? def.oldBadge : 'core.badge.making' }),
       when: (c) => k.off ?? (old ? null : d.offFor(subject(c), k)), run: (c) => (old ? k.toOld!(c) : openOn(k.id, c)),
       place: { ribbon: [{ tab: H.tab, group: H.windows, big: true }, ...(k.ribbon ?? [])], menu: 'open', search: true } }; }),
+    // F2 ⑤ (rc1 field): what a kind refuses as mixed (its `same` — e.g. two groups above) — one window per part, side by
+    // side on a new board, each bound to its part (up to the four slots)
+    ...def.kinds.list.filter((k) => k.done && k.takes.mixed === 'refuse' && k.takes.same?.length).map((k): Command => ({
+      id: `side.${k.id}`, term: 'core.menu.sideBySide', scope: 'kind', icon: k.icon,
+      label: (c) => t('core.menu.sideBySide', { name: t(k.term), n: d.split?.(k, subject(c))?.length ?? 0 }),
+      when: (c) => { const p = d.split?.(k, subject(c)); return !p ? 'core.off.later' : p.length < 2 ? 'core.off.notMixed' : p.length > SHOWN.four ? { term: 'core.off.sideMax', slots: { n: p.length, max: SHOWN.four } } : null; },
+      run: (c) => { const p = d.split?.(k, subject(c)); if (p && p.length >= 2 && p.length <= SHOWN.four) d.openSide?.(k, p); },
+      menuWhenOn: true, place: { menu: 'open', search: true } })),
     // Enter in the tree · the explorer's run button (UI_07 E-48 · E-75 · Q10): the first kind on the set — off with
     // the resolve's reason, or "choose first"
     { id: 'open.default', term: first.term, scope: 'app', label: (c) => t('core.menu.openIn', { name: t(firstFor(c).term) }), hint: 'core.key.enter',
@@ -150,7 +162,7 @@ export function menuGroups(cmds: Commands, c: CmdCtx, ref: TargetRef | null, run
     off: offOf(x, at), on: x.on?.(at), run: () => run(x.id, ref ?? undefined, { place, hits }) });
   return (['open', 'pick', 'edit', 'other'] as const).map((g) => {
     const out: MenuLine[] = [];
-    for (const x of cmds.all.filter((y) => y.place?.menu === g && shows(y) && (!y.of || y.of === c.kind))) {
+    for (const x of cmds.all.filter((y) => y.place?.menu === g && shows(y) && (!y.of || y.of === c.kind) && (!y.menuWhenOn || !y.when?.(c)))) {
       // review S4-52: the values of one thing under its name — one line with its values beside it
       if (x.parent) {
         const head = out.find((l) => l.id === x.parent!.id);

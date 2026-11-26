@@ -1,0 +1,59 @@
+// F2 ⑤ (rc1 field · review S5-17): rolls of two equipment × model groups picked → the quick menu's "FP 연속 차트 — 묶음마다 나란히 열기 (2)"
+// → a new board with two FP run charts, each bound to its own model's rolls (①: it resolves against its own set) · a bar
+// clicked in one window moves only that window's set (②: the explorer's pick stays the two rolls) · after a reload the
+// board and its two windows are there.
+// Headless Chrome against a built app. Usage: NODE_PATH=frontend/node_modules node scripts/side_by_side_check.cjs <base url>
+const { chromium } = require('playwright');
+
+const BASE = process.argv[2];
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const res = [];
+  const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
+  const errors = [];
+  try {
+    const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+    p.on('pageerror', (x) => errors.push(String(x).slice(0, 160)));
+    await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
+    if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+    const lv = (l) => p.locator(`[role=treeitem][aria-level="${l}"]`);
+    // (two equipments — each its own equipment × model group)
+    const e1 = lv(2).nth(0), e2 = lv(2).nth(1);
+    await e1.locator('.core-fold').click(); await p.waitForTimeout(400);
+    await e1.locator('xpath=following::*[@role="treeitem"][@aria-level="3"][1]').locator('.core-fold').click(); await p.waitForTimeout(500);
+    const r1 = e1.locator('xpath=following::*[@role="treeitem"][@aria-level="4"][1]'); await r1.click(); await p.waitForTimeout(200);
+    await r1.click({ button: 'right' }); await p.waitForTimeout(400); // (one group: no such row — an offer only when it can run)
+    const none = await p.locator('[data-testid=quick-menu] [data-cmd^="side."]').count();
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    check(`one roll picked: no "나란히 열기" row in the quick menu (${none})`, none === 0, none);
+    await e2.locator('.core-fold').click(); await p.waitForTimeout(400);
+    await e2.locator('xpath=following::*[@role="treeitem"][@aria-level="3"][1]').locator('.core-fold').click(); await p.waitForTimeout(500);
+    const r2 = e2.locator('xpath=following::*[@role="treeitem"][@aria-level="4"][1]'); await r2.click({ modifiers: ['Meta'] }); await p.waitForTimeout(300);
+    const picked = async () => p.locator('[role=treeitem][aria-selected=true]').evaluateAll((l) => l.map((e) => (e.textContent ?? '').trim().slice(0, 14)));
+    const before = await picked();
+    await r2.click({ button: 'right' }); await p.waitForTimeout(400);
+    const row = p.locator('[data-testid=quick-menu] [data-cmd="side.fprun"]');
+    const label = ((await row.textContent().catch(() => '')) ?? '').trim();
+    check(`two models' rolls picked (${before.join(' · ')}) → the quick menu offers "${label}"`, before.length === 2 && /나란히 열기 \(2\)/.test(label) && (await row.getAttribute('aria-disabled')) !== 'true', label);
+    await row.click(); await p.waitForTimeout(800);
+    const bodies = p.getByTestId('fprun-body');
+    await bodies.nth(1).waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(8000);
+    const heads = await p.locator('.core-win').evaluateAll((l) => l.map((w) => (w.querySelector('.core-win-sum, .core-win-summary, [data-sum]')?.textContent ?? w.textContent ?? '').replace(/\s+/g, ' ').slice(0, 60)));
+    const tabs = await p.locator('[data-board]').count();
+    check(`a new board (tabs ${tabs}) with two FP run charts (${await bodies.count()}) — each its own model (${heads.join(' | ')})`,
+      tabs === 2 && (await bodies.count()) === 2 && heads.length === 2 && heads[0] !== heads[1], heads);
+    // ②: a bar clicked in the first window — its own set moves; the explorer's pick (the two rolls) stays
+    const cv = bodies.nth(0).locator('canvas'); let box = null;
+    for (let i = 0; i < await cv.count(); i++) { const bx = await cv.nth(i).boundingBox(); if (bx && bx.height > 100) { box = bx; break; } }
+    if (box) { await p.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5); await p.waitForTimeout(1200); }
+    const after = await picked();
+    check(`a bar clicked in one window: the explorer's pick stays (${after.join(' · ')})`, !!box && after.length === 2 && after.join() === before.join(), { before, after });
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(6000);
+    check(`after a reload: the board's two windows are there (${await p.getByTestId('fprun-body').count()} · tabs ${await p.locator('[data-board]').count()})`,
+      (await p.getByTestId('fprun-body').count()) === 2 && (await p.locator('[data-board]').count()) === 2, null);
+    check('no page error', errors.length === 0, errors);
+  } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
+  await b.close();
+  for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — ${JSON.stringify(r.got).slice(0, 400)}`}`);
+  process.exit(res.every((r) => r.ok) ? 0 : 1);
+})();

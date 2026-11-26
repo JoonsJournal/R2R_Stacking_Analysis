@@ -4,7 +4,7 @@
 // tree of splits and sizes comes with the first model window (ARCH_01 6.1 "칸의 나무").
 import { K, type Change } from './model';
 import type { Workspace } from './view';
-import type { Binding } from '../targets/types';
+import type { Binding, TargetSet } from '../targets/types';
 
 export type Layout = 'one' | 'two' | 'four';
 export type Board = { id: string; layout: Layout; slots: (string | null)[] };
@@ -100,6 +100,23 @@ export function closeWindow(w: Workspace, o: { host: string; win: string }): Cha
     slots[at.i] = null;
     out.push(put(o.host, replace(b, { ...at.board, slots })));
   }
+  return out;
+}
+
+/**
+ * F2 ⑤ (rc1 field · review S5-17): a new board with one window of `kind` per set, side by side — in ONE act: the sets
+ * first, then the windows (each bound to its set · all in the one new sync group `group` · `link` = the keys each keeps to
+ * itself), the board list last (a slot whose head has not come yet draws empty — a partial arrival is safe).
+ */
+export function openBoard(w: Workspace, o: { host: string; board: string; kind: string; group: string; sets: TargetSet[]; wins: string[]; link?: Record<string, boolean> }): Change[] {
+  const n = o.sets.length;
+  if (!n || n > SHOWN.four || o.wins.length !== n) return [];
+  const b = boardsOf(w, o.host);
+  const out: Change[] = o.sets.map((s) => ({ key: K.set(s.id), value: s }));
+  o.sets.forEach((s, i) => out.push({ key: K.win(o.wins[i]), value: { kind: o.kind, group: o.group, binding: { set: s.id, pick: 'all' },
+    ...(o.link && Object.keys(o.link).length ? { link: o.link } : {}), place: { host: o.host, board: o.board, slot: String(i) } } }));
+  const slots = [0, 1, 2, 3].map((i) => (i < n ? o.wins[i] : null));
+  out.push(put(o.host, { list: [...b.list, { id: o.board, layout: fitting(n), slots }], active: o.board }));
   return out;
 }
 

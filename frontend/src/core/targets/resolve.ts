@@ -205,3 +205,17 @@ export function unitsOfKey(key: string): { ref: TargetRef; marks: TargetRef[] }[
     return ref ? [{ ref, marks: m![2] ? m![2].split('+').flatMap((k) => { const r = parseKey(k); return r ? [r] : []; }) : [] }] : [];
   });
 }
+
+/** F2 ⑤: the members split by their ancestor of kind `by` (the kind's `same`), in the order first met — null while an
+ *  ancestor is not known yet (the tree is still reading). A member with no such ancestor goes alone. */
+export function splitBy(tree: TreeView, members: TargetRef[], by: string): { key: string; members: TargetRef[] }[] | null {
+  const out = new Map<string, TargetRef[]>();
+  for (const m of members) {
+    const a = ancestorOf(tree, m, by);
+    if (a === undefined) return null;
+    const k = a ? keyOf(a) : keyOf(m);
+    out.set(k, [...(out.get(k) ?? []), m]);
+  }
+  return [...out].map(([key, ms]) => ({ key, members: ms }));
+}
+

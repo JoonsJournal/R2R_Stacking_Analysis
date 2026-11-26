@@ -18,8 +18,8 @@ import { view } from '../ws/view';
 import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, toolsOf, type CmdCtx } from '../commands';
 import { copyText, newId } from '../platform';
-import { moveWindow } from '../ws/board';
-import { resolve, type TargetRef } from '../targets';
+import { moveWindow, openBoard } from '../ws/board';
+import { resolve, splitBy, type TargetRef, type TargetSet } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
 import { useBoards } from './boards';
@@ -108,6 +108,15 @@ export function FrameApp({ def }: { def: AppDef }) {
       B.open(kind, k && from && fromKind ? (w, win) => carryOptions(w, k, win, { win: from, kind: fromKind }) : undefined);
     },
     pick: S.pick, pickAll: S.pickAll, isMember: S.isMember, unpick: S.unpick, pickBelow, copyName,
+    // F2 ⑤: what a kind refuses as mixed, split by its `same` · one window per part on a new board (one act)
+    split: (k, refs) => (k.takes.same?.length ? (splitBy(def.tree, refs, k.takes.same[0])?.map((p) => p.members) ?? null) : null),
+    openSide: (k, parts) => {
+      const at = Date.now(), by = windowId(def.id), board = newId();
+      const sets: TargetSet[] = parts.map((members) => ({ id: newId(), origin: { how: 'side' }, members, cur: null, span: null, fence: {}, kept: true, at, by }));
+      W.act(openBoard(view(W.ws.model), { host: W.host, board, kind: k.id, group: newId(), sets, wins: parts.map(() => newId()),
+        link: Object.fromEntries((k.ownWhenBound ?? []).map((x) => [x, false])) }));
+      W.setSay({ text: t('core.say.sideBySide', { n: parts.length }) });
+    },
     // (차례 5: more than the kind takes is not off when it pages — the current one is drawn, the frame says "i / n")
     offFor: (refs, kind) => { if (!refs.length || !S.set) return null; const st = resolve({ ...S.set, members: refs, cur: refs[0] ?? null, span: null }, kind.takes, { set: 'follow', pick: 'all' }, def.tree).state; return st.k === 'over' && kind.takes.over === 'page' ? null : offForState(st, kind.words); },
     isLeaf: (r) => !!source?.leaf(r), lookAt: D.lookAt,

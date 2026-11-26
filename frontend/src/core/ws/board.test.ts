@@ -1,7 +1,7 @@
 // Boards of a frame (ARCH_01 6.1 · stage 4 step 2 ①): open · close · layout · tabs — on the model, through `apply`.
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, moveWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
+import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, openBoard, moveWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
 import { K, openWs, value, wsFromText, wsToText } from './model';
 import { view } from './view';
 import { keyOf } from '../targets/types';
@@ -258,6 +258,21 @@ describe('F2 ②: a view value a window keeps to itself (link[key] === false) �
     const c = pickInOwnSet(f.w(), a, ref('box', 'A2'))!;
     expect(c).toEqual([{ key: K.set('own'), value: { ...own, cur: ref('box', 'A2') } }]);
     expect(pickInOwnSet(f.w(), b, ref('box', 'A2'))).toBeNull();
+  });
+});
+
+describe('F2 ⑤: a new board, one bound window per set (review S5-17)', () => {
+  it('sets · windows (bound · one group · link) · the board (layout by count) active · at most four', () => {
+    const f = frame();
+    f.open();
+    const mk = (id: string) => ({ id, origin: { how: 'side' as const }, members: [ref('shelf', id)], cur: null, span: null, fence: {}, kept: true, at: 0, by: 'w' });
+    const c = openBoard(f.w(), { host: H, board: 'bx', kind: 'chart', group: 'gx', sets: [mk('A'), mk('B'), mk('C')], wins: ['x1', 'x2', 'x3'], link: { sel: false } });
+    f.ws.apply(c);
+    const w = f.w(), b = f.boards();
+    expect([b.active, b.list.find((x) => x.id === 'bx')?.layout, b.list.find((x) => x.id === 'bx')?.slots]).toEqual(['bx', 'four', ['x1', 'x2', 'x3', null]]);
+    expect(['x1', 'x2', 'x3'].map((x) => [w.windows[x].binding.set, w.windows[x].group, w.windows[x].link])).toEqual([['A', 'gx', { sel: false }], ['B', 'gx', { sel: false }], ['C', 'gx', { sel: false }]]);
+    expect(Object.keys(w.sets)).toEqual(expect.arrayContaining(['A', 'B', 'C']));
+    expect(openBoard(f.w(), { host: H, board: 'by', kind: 'chart', group: 'gy', sets: ['1', '2', '3', '4', '5'].map(mk), wins: ['1', '2', '3', '4', '5'] })).toEqual([]);
   });
 });
 

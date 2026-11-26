@@ -83,6 +83,9 @@ export type Command = {
   of?: string;
   /** In a quick menu only for these kinds of what was pressed (none = all). */
   targets?: string[];
+  /** In a quick menu only while it can run (an offer for a case — F2 ⑤ "나란히 열기" when what is picked is mixed); the
+   *  ribbon and the search still list it, off with its reason. */
+  menuWhenOn?: boolean;
   /** Its name in words when it depends on what was pressed ("선택에 더하기" / "선택에서 빼기"). */
   label?(c: CmdCtx): string;
   /** Words beside it in a menu when it has no key ("두 번 클릭") — a term key. */
