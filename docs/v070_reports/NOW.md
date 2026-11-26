@@ -1,3 +1,8 @@
+점검 요청: 있음 — **U-136 걸음 1 FP 연속 차트의 더미 층** `336dd3b`(서버 `app/fprun.py` · 옛 틀 파일 `RollFpRun` · core 0 · 계산 파일 0). **먼저 볼 파일 셋**: `docs/v070_reports/S5_U136_걸음0.md` §7 · `backend/app/fprun.py`(_assemble 의 dummy) · `frontend/src/views/roll/RollFpRun.tsx`(uOfCol · 고리)
+  - 묻지 않으면 답이 글자 하나 다르지 않음 · 제품의 값 · 이동 평균 같음. **걸음 0 과 다른 것 둘**(§7): 꺼짐 + 까닭 대신 창의 알림(core 줄을 피함 — 기본: 다른 창으로 옮길 때 core 에) · 더미는 공통 bar 칸 안의 몫(확대하면 보임).
+  - 시험(빼면 짐): test_db_load_api(dv) · dummy_fprun_check 일곱(그리기) · 2판 창 시험 여덟 · 단위 519 · 백엔드 919 · 걸린 옛 틀 spec 33(358 지남 · 진 하나 아래).
+  - **바로잡음**: `29eeda8` 의 "걸린 옛 틀 spec 넷 + g4 + ribbon 30 지남"은 g4 · ribbon 만 돈 것(zsh 가 목록을 한 인자로 넘김). 그 넷은 `2a8db6f` 의 158 에서 지남. **새로 찾은 흠**(이 일과 무관 · HEAD 에서도): 모델을 고른 채 FP 연속 차트의 점 → 퀵 메뉴 'FP 차트' → 새로 고침 → FP 연속 차트 · 롤 요약이 '0개 · 불러오는 중'(8088133 의 꼴 · 탐색기의 고름이 그 bar 로 바뀜). F3 뒤 v070_follow_reload 가 그 길을 못 가 숨었음. 검토 전 넷이라 고침은 짜 두고 받으면 commit. U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **차례 6 걸음 7 ~ 9** `2a8db6f`(옛 틀 파일 `RollDatum` 두 줄). **먼저 볼 파일 셋**: `frontend/src/views/roll/RollDatum.tsx`(onOpen · 점의 메뉴) · `scripts/datum_check.cjs`(끝) · `frontend/src/core/frame/tipAt.ts`(title 을 받는 곳 — 바꾸지 않음)
   - 두 번 클릭 · 'Bar 보기에서 열기' = 2판에서 상세 창(옛 틀은 ④ 그대로) · 툴팁 · 퀵 메뉴는 틀의 것. 시험(빼면 짐): datum_check 열 · 옛 틀 사진 0 px · 걸린 spec 158 지남. 검토 전: `02288a7` · `29eeda8` · `2a8db6f`. 다음: 걸음 12 · 13(어둡게 · 12 px · 글 열쇠) → U-136 의 그림. U-번호와 부딪치는 줄: 없음.
 
