@@ -14,7 +14,7 @@ describe('품질 사슬 · 롤 경향 · 진단 — steps 1 ~ 3', () => {
     const k = KINDS.list.find((x) => x.id === id)!;
     it(`${id}: in rc8's rows' places (${places[id].join(' · ')}) · on (걸음 4 — their bodies; not done: a build given out sends them to the old roll screen)`, () => {
       expect(k.ribbon?.map((r) => `${r.tab} ${r.group} ${r.big ? 'big' : 'small'}`)).toEqual(places[id]); // (rc8's rows' sizes)
-      expect([k.off, k.done, typeof k.toOld]).toEqual([undefined, undefined, 'function']); // (걸음 4: their bodies; not done — a build given out: the old roll screen's tab)
+      expect([k.off, k.done, typeof k.toOld]).toEqual([undefined, true, 'function']); // (걸음 4: their bodies · 15: 켬)
       expect(t(k.term)).not.toBe(k.term); expect(t(k.one!)).not.toBe(k.one);
     });
     it(`${id}: one model at a time — several paged · the rolls · bar picked are marks`, () => {
