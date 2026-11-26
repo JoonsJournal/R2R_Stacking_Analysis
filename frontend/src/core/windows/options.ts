@@ -17,7 +17,7 @@ export function optionsOf(w: Workspace, kind: WindowKind, win: string): Record<s
   const out: Record<string, unknown> = {};
   for (const o of kind.options) {
     const own = o.scope === 'window' ? x?.opt?.[o.key] : undefined;
-    const grp = o.scope === 'group' && x ? w.groups[x.group]?.view?.[o.key] : undefined;
+    const grp = o.scope === 'group' && x ? (x.link?.[o.key] === false ? x.own?.[o.key] : w.groups[x.group]?.view?.[o.key]) : undefined; // (F2 ③: a key the window keeps to itself)
     const knd = o.scope === 'kind' || o.scope === 'window' ? w.kinds[kind.id]?.[o.key] : undefined;
     const app = o.scope === 'app' ? w.appOpt[o.key] : undefined;
     out[o.key] = own !== undefined ? own : grp !== undefined ? grp : knd !== undefined ? knd : app !== undefined ? app : firstOf(o);
@@ -48,7 +48,7 @@ export function setOption(w: Workspace, kind: WindowKind, win: string, key: stri
   if (!o || !x) return [];
   if (o.scope === 'window') return [{ key: K.winOpt(win), value: { ...x.opt, [key]: value } }];
   if (o.scope === 'kind') return [{ key: K.kindOpt(kind.id, key), value }];
-  if (o.scope === 'group') return [{ key: K.groupView(x.group, key), value }];
+  if (o.scope === 'group') return [{ key: x.link?.[key] === false ? K.winOwn(win, key) : K.groupView(x.group, key), value }];
   return [{ key: K.appOpt(key), value }];
 }
 

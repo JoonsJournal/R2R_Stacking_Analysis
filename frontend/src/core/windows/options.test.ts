@@ -7,7 +7,7 @@ import { registerTerms } from '../terms';
 import { ref } from '../testkit/process';
 import { Units } from '../testkit/Units';
 import { openWindow } from '../ws/board';
-import { openWs } from '../ws/model';
+import { K, openWs } from '../ws/model';
 import { view } from '../ws/view';
 import { defineKinds, type WindowKind } from './kind';
 import { carryOptions, optionsOf, resetOnTarget, setOption } from './options';
@@ -126,5 +126,21 @@ describe('a new window takes the carried options from the window it is opened fr
   });
   it('opened from nothing: nothing carried', () => {
     expect(carryOptions(view(openWs('w2', null, new Map(), makeClock(() => 1)).model), D, 'X', null)).toEqual([]);
+  });
+});
+
+describe('F2 ③: a group option a window keeps to itself (link[key] === false)', () => {
+  it('read and written as its own — the other windows of the group keep the group\'s', () => {
+    const ws = openWs('w1', null, new Map(), makeClock(() => 1));
+    const k = kinds.get('tiles')!;
+    const a = openWindow(view(ws.model), { host: 'h', kind: 'tiles', group: 'g1', win: 'a', newBoard: 'b2' });
+    ws.apply(a.changes);
+    ws.apply(openWindow(view(ws.model), { host: 'h', kind: 'tiles', group: 'g1', win: 'b', newBoard: 'b3' }).changes);
+    ws.apply([{ key: K.win('a'), value: { ...view(ws.model).windows.a, link: { half: false } } }]);
+    ws.apply(setOption(view(ws.model), k, 'a', 'half', 'b'));
+    expect([optionsOf(view(ws.model), k, 'a').half, optionsOf(view(ws.model), k, 'b').half]).toEqual(['b', 'a']);
+    ws.apply(setOption(view(ws.model), k, 'b', 'half', 'b'));
+    ws.apply(setOption(view(ws.model), k, 'a', 'half', 'a'));
+    expect([optionsOf(view(ws.model), k, 'a').half, optionsOf(view(ws.model), k, 'b').half]).toEqual(['a', 'b']);
   });
 });

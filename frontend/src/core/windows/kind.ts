@@ -111,6 +111,9 @@ export type WindowKind = {
   /** The view keys `keep` ties (none named: every one). A value that names its own target (the group's choice — a target
    *  and its part) is not tied: the other kinds of the group read it too (차례 5 걸음 6). */
   keepKeys?: string[];
+  /** F2 ③: the group's keys (view values · group options) a window of this kind keeps to itself when it is bound to its
+   *  own set (opened side by side for another group of what was picked — its current one is not the others'). */
+  ownWhenBound?: string[];
   /** Later steps (ARCH_05 6.1): Marks · detail · exports. */
 };
 

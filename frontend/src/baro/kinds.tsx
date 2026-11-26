@@ -48,6 +48,7 @@ export const KINDS = defineKinds([
     map: FPRUN_MAP, // (step 12 — what the chart does besides the frame's map: its [?])
     keep: (r) => { const x = rollsOf(r); return [x.dataset, x.eq, x.product, ...x.rolls].join('|'); }, // (step 12: the zoom is the rolls' — other rolls look at the whole)
     keepKeys: ['zoom'], // (차례 5 걸음 6: the choice names its bar — the group's other kinds read it: the FP 차트)
+    ownWhenBound: ['sel', 'ptr', 'rtPick'], // (F2 ③: side by side for another equipment × model — its choice · pointer · picked bars are its own)
     done: true, // (step 15 — 켬: the first exemplar's seven steps and more are done; it opens here in every build)
     Body: FprunBody, // (step 4 — rc8's chart, given its rolls · options · view from outside)
     min: { w: 420, h: 280 },
