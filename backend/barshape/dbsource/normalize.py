@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 
 from .. import formats, margin
-from . import timing
+from . import dummy_guess, timing
 from .query import Filter
 
 FMT = "mssql_barsdata_v1"
@@ -112,7 +112,8 @@ def normalize(names: list[str], rows, site_id: str, f: Filter | None = None,
     rep: dict = {"rows": len(rows), "rolls": 0, "bars": 0, "head_cut": [], "in_progress": [], "layouts": {},
                  "cam_off_bars": 0, "cam_off_layers": 0, "stacking": {}, "parity_name_unreadable": 0,
                  "parity_name_disagrees": 0, "dropped_outside_period": 0, "dummy_bars": 0, "dummy_rows": 0, "dummy_only": 0,
-                 "dummy_varies": 0, "dummy_unknown": 0}
+                 "dummy_varies": 0, "dummy_unknown": 0, "dummy_estimated": 0, "dummy_estimated_rows": 0,
+                 "dummy_estimate_unconfirmed": 0}
     if not len(rows):
         return [], rep
     gap_min = gap_minutes() if gap_min is None else gap_min
@@ -185,19 +186,30 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
     # LAYER_NO − n, TOTAL_LAYER − n carried (the site's TOTAL counts the dummies). Odd / even is decided below from the
     # original number (or LAYER_NAME), before the renumbering — so an odd n does not turn it over.
     nd = 0
+    est: dummy_guess.Guess | None = None
+    layer_no_all = b["layer_no"].to_numpy(dtype=float)
     unknown = False  # (review S5-13 §3 · the user 11/26: 0 = no dummy · n = n · NULL = written before the column — unknown)
     if "additional_datum" in b:
         adv = pd.to_numeric(b["additional_datum"], errors="coerce")
         unknown = not adv.notna().any()  # (every row NULL — computed as n 0, said apart)
+        if unknown:  # U-135 (review S5-14a · S5_U135_걸음0): guessed from the FP — taken only when the split closes
+            est = dummy_guess.guess(layer_no_all, np.stack([dx, dy], axis=2), en)
+            if est.m:
+                nd, unknown = est.m, False
+                rep["dummy_estimated"] += 1
+            elif est.why == "unconfirmed":
+                rep["dummy_estimate_unconfirmed"] += 1
         if adv.notna().any() and float(adv.max()) >= 1:
             nd = int(adv.max())
             if adv.dropna().nunique() > 1:  # (none on 11/26 — the largest, said once)
                 rep["dummy_varies"] += 1
                 warnings.append(f"bar 안에서 ADDITIONAL_DATUM 값이 바뀜 — 가장 큰 값 {nd} 사용")
     dummy = keep & (layer_no <= nd) if nd else np.zeros(n, bool)
-    if nd:
+    if nd and est is None:
         rep["dummy_bars"] += 1
         rep["dummy_rows"] += int(dummy.sum())
+    elif nd:
+        rep["dummy_estimated_rows"] += int(dummy.sum())
     keep &= ~dummy
     off_rows = (~en[:, partial]).any(axis=1) if partial.any() else np.zeros(n, bool)
     cam_off_layers = {ch: sorted(int(x) - nd for x in layer_no[~en[:, i] & keep]) for i, ch in enumerate(channels) if partial[i]}
@@ -255,10 +267,14 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
     if unknown:  # (the dummies of this bar are not known — it may carry some as ordinary layers)
         rep["dummy_unknown"] += 1
         src["dummy_unknown"] = True
+        if est is not None:  # (why not guessed — the tooltip says it: S5-14b Q2)
+            src["dummy_why"] = est.why
     if nd:  # (U-133: what was split off — app/layer_name reads `n` and shows the machine's number = internal + n)
         dt = b["time"].to_numpy(dtype="datetime64[us]")[dummy]
         src["dummy"] = {"n": nd, "total_layer": int(total) if pd.notna(total) else None, "rows": int(dummy.sum()),
                         "t_from": str(dt.min()) if len(dt) else None, "t_to": str(dt.max()) if len(dt) else None}
+        if est is not None:  # U-135: guessed, not recorded — said so wherever it is shown
+            src["dummy"].update(estimated=True, g_before=round(est.g_before, 1), g_after=round(est.g_after, 1))
     name = f"{site_id}/{equip}/{roll}/Bar{bar_no}@{first_ts:%Y%m%dT%H%M%S}"
     return formats.RawFile(
         name=name, source=f"db:{name}", fmt=FMT, equip=equip, product=product, bar_no=bar_no, file_ts=first_ts,

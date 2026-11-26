@@ -50,3 +50,71 @@ def test_dummy_bars_from_the_db():
     assert segs[("D1", 3)] == ["valid"] and segs[("D2", 1)] == ["valid"]  # (n 5)
     assert segs[("D3", 4)] == ["ng", "valid"] and segs[("D3", 2)] == ["valid"]
     assert all(st == ["valid"] for k, st in segs.items() if k not in (("D3", 4),)), segs
+
+
+@needs_db
+def test_null_dummy_bars_guessed_from_the_db():
+    """U-135 (review S5-14a §2 ②): the same dummy bars with ADDITIONAL_DATUM NULL on every row (log.BarsData_dummy_null) —
+    the dummies guessed from the FP and split as recorded ones (every piece · product renumbered · TOTAL − m · odd / even by
+    the site's number), marked estimated. The seed stacks the dummies at the even place, so the last of an even n reads as
+    the product's first (the measuring's limit — tests/test_dummy_guess): m = n − 1 for an even n · n for an odd n; n 0 —
+    from layer 1 it alternates: not split, 'unknown' with that reason."""
+    mod = seed_module()
+    rows, truth = mod.generate_dummy(null=True)
+    mod.seed(rows, HOST, PORT, mod.DUMMY_NULL_TABLE)
+    site = dataclasses.replace(seeded()[0], id="test_dummy_null", table=mod.DUMMY_NULL_TABLE)
+    c, _ = conn.connect(site.target)
+    cur = c.cursor()
+    sql, args = columns.probe_sql(site)
+    cur.execute(sql, tuple(args))
+    columns.remember(site.id, columns.found(site, [r[0] for r in cur.fetchall()]))
+    f = query.Filter(datetime(2026, 11, 2), datetime(2026, 11, 4, 23, 59, 59), boundary="time")
+    names, got = fetch.fetch(cur, site, f, query.preview(cur, site, f))
+    c.close()
+    col = [r[names.index("additional_datum")] for r in got] if isinstance(got, list) else list(got["additional_datum"])
+    assert col and all(v is None or v != v for v in col)  # (the column read · NULL on every row)
+    raws, rep = normalize.normalize(names, got, site.id, f)
+    want = {(r["roll"], b["bar_no"]): (b["dummy"] or 0, b["runs"]) for r in truth["rolls"] for b in r["bars"]}
+    by = {(r.roll, r.bar_no): r for r in raws}
+    n_est = 0
+    for key, (n, runs) in want.items():
+        r = by[key]
+        m = n - 1 if n and n % 2 == 0 else n
+        if m:
+            n_est += 1
+            assert (r.src["dummy"]["n"], r.src["dummy"]["estimated"], r.src.get("dummy_unknown")) == (m, True, None), (key, n, r.src.get("dummy"))
+            assert r.src["total_layer"] == 120 - m, key
+            assert list(r.layer) == [k for run in runs if run > m for k in range(1, run - m + 1)], (key, n, runs)
+            assert bool(r.extra["odd"][0]) == ((m + 1) % 2 == 1), key  # (the product's first is the site's m + 1)
+        else:
+            assert "dummy" not in r.src and r.src["dummy_unknown"] is True and r.src["dummy_why"] == "alternates", (key, r.src)
+    assert rep["dummy_estimated"] == n_est and rep["dummy_bars"] == 0 and rep["dummy_estimate_unconfirmed"] == 0
+
+
+@needs_db
+def test_the_seed_with_a_null_column_splits_nothing():
+    """U-135 (review S5-14a §2 ①): the seed with ADDITIONAL_DATUM there and NULL on every row (log.BarsData_null) gives the
+    same bars as the seed read without the column — nothing guessed, every layer the same; only 'unknown' said."""
+    mod = seed_module()
+    rows, _ = mod.generate_null()
+    mod.seed(rows, HOST, PORT, mod.NULL_TABLE)
+    f = query.Filter(datetime(2026, 11, 2), datetime(2026, 11, 4, 23, 59, 59), boundary="time")
+    out = {}
+    for tid, table, drop in (("test_null", mod.NULL_TABLE, False), ("test_nocol", mod.NULL_TABLE, True)):
+        site = dataclasses.replace(seeded()[0], id=tid, table=table)
+        c, _ = conn.connect(site.target)
+        cur = c.cursor()
+        sql, args = columns.probe_sql(site)
+        cur.execute(sql, tuple(args))
+        found = [r[0] for r in cur.fetchall()]
+        columns.remember(site.id, columns.found(site, [x for x in found if not (drop and x.upper() == "ADDITIONAL_DATUM")]))
+        names, got = fetch.fetch(cur, site, f, query.preview(cur, site, f))
+        c.close()
+        out[tid] = normalize.normalize(names, got, site.id, f)
+    (a, ra), (b, rb) = out["test_null"], out["test_nocol"]
+    assert ra["dummy_estimated"] == 0 and ra["dummy_unknown"] == len(a) and rb["dummy_unknown"] == 0
+    assert [(x.roll, x.bar_no, list(x.layer)) for x in a] == [(x.roll, x.bar_no, list(x.layer)) for x in b]
+    for x, y in zip(a, b):
+        assert (x.fp == y.fp).all() if hasattr(x, "fp") else True
+        sa = {k: v for k, v in x.src.items() if k not in ("dummy_unknown", "dummy_why", "site")}
+        assert sa == {k: v for k, v in y.src.items() if k != "site"} and x.src["dummy_unknown"] is True

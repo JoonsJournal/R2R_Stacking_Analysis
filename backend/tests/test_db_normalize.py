@@ -238,3 +238,51 @@ def test_null_is_unknown_not_no_dummy():
     names, df = _rows(30, 0)
     raws, rep = normalize.normalize([c for c in names if c != "additional_datum"], df.drop(columns=["additional_datum"]), "s")
     assert "dummy_unknown" not in raws[0].src and rep["dummy_unknown"] == 0
+
+
+def _staggered(m: int, n_product: int = 110, restart_at: int | None = None, nd="NULL"):
+    """A bar as the DB gives it with AB stacking in Y (odd layers S lower) and m dummies first (between the places);
+    `restart_at`: a first piece stopped after that many layers, then the whole bar again from 1."""
+    import numpy as np
+    import pandas as pd
+    import test_dummy_guess as tg
+    pieces = []
+    if restart_at:
+        lay, fp, en = tg._bar(m, n_product=n_product)
+        pieces.append((lay[:restart_at], fp[:restart_at], en[:restart_at]))
+    pieces.append(tg._bar(m, n_product=n_product, seed=3))
+    rows, t, idx = [], datetime(2026, 11, 26, 8), 0
+    for lay, fp, en in pieces:
+        for k in range(len(lay)):
+            idx += 1
+            r = {"index": idx, "equip_id": 1, "equip_name": "E", "model": "M", "time": t + timedelta(seconds=10 * idx), "roll": "R",
+                 "bar_no": 1, "layer_no": int(lay[k]), "layer_name": "", "first_layer": 0, "total_layer": m + n_product,
+                 "ab_stack_x": 0, "ab_stack_y": int(tg.S), "grade": 1, "additional_datum": None if nd == "NULL" else nd}
+            for i in range(1, 7):
+                on = i <= 4
+                r[f"fp{i}_dx"], r[f"fp{i}_dy"], r[f"fp{i}_enable"] = (int(round(fp[k, i - 1, 0])), int(round(fp[k, i - 1, 1])), 1) if on else (0, 0, 0)
+            rows.append(r)
+    df = pd.DataFrame(rows)
+    return list(df.columns), df
+
+
+def test_null_bar_dummies_guessed_and_split_as_recorded_ones():
+    """U-135 (S5_U135_걸음0 §4 · §7 #4): a NULL bar whose start does not alternate — the guessed m split off in every piece
+    as U-133 does (product layers renumbered · TOTAL − m · odd / even by the original number) · marked estimated · counted
+    apart from the recorded dummies · not 'unknown'."""
+    names, df = _staggered(5, restart_at=12)
+    raws, rep = normalize.normalize(names, df, "s")
+    r = raws[0]
+    assert r.src["dummy"]["n"] == 5 and r.src["dummy"]["estimated"] is True and r.src["dummy"]["g_after"] < 50 <= r.src["dummy"]["g_before"]
+    assert "dummy_unknown" not in r.src and r.src["total_layer"] == 110
+    assert list(r.layer) == [*range(1, 8), *range(1, 111)]  # (the early piece's 6 … 12 → 1 … 7 · the whole one's 6 … 115 → 1 … 110)
+    assert [bool(x) for x in r.extra["odd"][7:11]] == [False, True, False, True]  # (product layer 1 = the site's 6 — even)
+    assert (rep["dummy_estimated"], rep["dummy_estimated_rows"], rep["dummy_bars"], rep["dummy_unknown"]) == (1, 10, 0, 0)
+
+
+def test_recorded_dummies_are_not_guessed_over():
+    """A recorded n (and a recorded 0) is taken as it is — the guess never replaces it."""
+    for nd, want in ((3, 3), (0, None)):
+        names, df = _staggered(5, nd=nd)
+        raws, rep = normalize.normalize(names, df, "s")
+        assert (raws[0].src.get("dummy") or {}).get("n") == want and rep["dummy_estimated"] == 0, nd

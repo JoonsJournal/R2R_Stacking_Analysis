@@ -112,6 +112,10 @@ DUMMY_MANIFEST = ROOT / "docker" / "seed_dummy_manifest.json"
 # with equipment × model, NOTE_1125d §9 [4]); roll 2: a restart inside the dummies (3 layers — a piece of dummies only) and
 # one after them (40 layers)
 DUMMY_N = {0: [0, 2, 5, 3, 3, None], 1: [5] * 6, 2: [3] * 6}
+# U-135 (review S5-14a §2 · S5-14b Q3): the same bars with the column NULL on every row (written before the site recorded
+# it) — the dummies stacked as above, to be guessed; and the seed itself with the column there and NULL (the numbers as rc8's)
+DUMMY_NULL_TABLE = "log.BarsData_dummy_null"
+NULL_TABLE = "log.BarsData_null"
 DUMMY_RUNS = {(2, 2): [3, N_LAYERS], (2, 4): [40, N_LAYERS]}
 
 
@@ -121,10 +125,18 @@ def plan_dummy() -> list[Equip]:
                                            ("D3", d[2] + timedelta(hours=8), 6)])]
 
 
-def generate_dummy() -> tuple[list[tuple], dict]:
+def generate_dummy(null: bool = False) -> tuple[list[tuple], dict]:
+    """`null`: the column NULL on every row (U-135) — the dummies stacked all the same."""
     rows, truth = generate(plan_dummy(), special=False, bar_dummy=lambda e, ri, b: DUMMY_N[ri][b - 1],
-                           bar_runs=lambda e, ri, b: DUMMY_RUNS.get((ri, b)))
-    truth["table"] = DUMMY_TABLE
+                           bar_runs=lambda e, ri, b: DUMMY_RUNS.get((ri, b)), dummy_null=null)
+    truth["table"] = DUMMY_NULL_TABLE if null else DUMMY_TABLE
+    return rows, truth
+
+
+def generate_null() -> tuple[list[tuple], dict]:
+    """The seed as it is, with ADDITIONAL_DATUM there and NULL on every row (U-135 — nothing to split: the numbers as rc8's)."""
+    rows, truth = generate(bar_dummy=lambda e, ri, b: None)
+    truth["table"] = NULL_TABLE
     return rows, truth
 
 
@@ -186,10 +198,12 @@ def company_margins(bar: list[dict], stacking: str) -> None:
                                                    3 if running >= r["C"] else 4)
 
 
-def generate(equips: list[Equip] | None = None, special: bool = True, bar_dummy=None, bar_runs=None) -> tuple[list[tuple], dict]:
+def generate(equips: list[Equip] | None = None, special: bool = True, bar_dummy=None, bar_runs=None, dummy_null: bool = False) -> tuple[list[tuple], dict]:
     """Rows + ground truth; `special` = the restart / short / OFF / in-progress cases of plan(). U-133: `bar_dummy(equip,
     roll index, bar)` → the bar's ADDITIONAL_DATUM n (on every row, as the site writes it; None = NULL — rows before the
-    column) — its first n layers are dummies, TOTAL_LAYER counts them; `bar_runs(...)` → the bar's runs (a restart)."""
+    column) — its first n layers are dummies, TOTAL_LAYER counts them; `bar_runs(...)` → the bar's runs (a restart).
+    The dummies are stacked without the odd / even stagger (they do not alternate — NOTE_1126 §1, U-135); `dummy_null`: the
+    column written NULL though the n dummies are stacked (U-135 — rows before the site recorded it)."""
     rng = np.random.default_rng(SEED)
     rows: list[tuple] = []
     truth: dict = {"seed": SEED, "total_layer": N_LAYERS, "tz": "Asia/Seoul", "equipments": {}, "rolls": []}
@@ -225,7 +239,8 @@ def generate(equips: list[Equip] | None = None, special: bool = True, bar_dummy=
                         layer_no = k + 1
                         odd = layer_no % 2 == 1
                         vals = lay[k].copy()
-                        if ab_y and odd:  # Y stacking: odd layers sit AB_STACK_Y lower in Y (not yet corrected)
+                        is_dummy = bool(n_dummy) and layer_no <= n_dummy
+                        if ab_y and odd and not is_dummy:  # Y stacking: odd layers sit AB_STACK_Y lower in Y (not yet corrected) — not the dummies
                             vals[:, 1] -= ab_y
                         enable = [1 if (ch in LAYOUTS[eq.cams]) else 0 for ch in range(1, 7)]
                         if off_bar:
@@ -239,7 +254,7 @@ def generate(equips: list[Equip] | None = None, special: bool = True, bar_dummy=
                                "FIRST_LAYER": 1 if (b == 1 and layer_no == 1) else 0, "TOTAL_LAYER": N_LAYERS,
                                "SAME_LAYER": 0, "AB_STACK_X": int(ab_x), "AB_STACK_Y": int(ab_y), "GRADE": 1,
                                "MARGIN": None, **DESIGN[eq.model], **GRADE_LIMITS,
-                               **({"ADDITIONAL_DATUM": n_dummy} if bar_dummy else {})}
+                               **({"ADDITIONAL_DATUM": None if dummy_null else n_dummy} if bar_dummy else {})}
                         for ch in range(1, 7):  # FP values are int µm in the company table
                             present = ch in LAYOUTS[eq.cams]
                             row[f"FP{ch}_DX"] = int(round(float(vals[ch - 1, 0]))) if present else 0
@@ -696,6 +711,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--manifest-only", action="store_true")
     ap.add_argument("--dummy", action="store_true", help=f"{DUMMY_TABLE}: dummy bars (U-133 — n 0 · 2 · 5 · odd · NULL · restarts)")
+    ap.add_argument("--dummy-null", action="store_true", help=f"{DUMMY_NULL_TABLE}: the same with the column NULL (U-135 — guessed)")
+    ap.add_argument("--null", action="store_true", help=f"{NULL_TABLE}: the seed with the column there and NULL (U-135)")
     ap.add_argument("--e2e-reset", action="store_true", help=f"{E2E_TABLE} = fresh copy of the seed")
     ap.add_argument("--e2e-append", action="store_true", help=f"{E2E_TABLE}: finish the still-stacking bar")
     ap.add_argument("--scale", choices=["3h", "1d"], help=f"{SCALE_TABLE}: company-scale window (3 hours or one day)")
@@ -725,6 +742,11 @@ def main() -> None:
         SCALE_MANIFEST.write_text(json.dumps(truth, indent=1, ensure_ascii=False), encoding="utf-8")
         seed_scale(rows)
         print(f"manifest: {SCALE_MANIFEST} ({_time.perf_counter() - t0:.1f} s)")
+        return
+    if a.dummy_null or a.null:
+        rows, truth = generate_dummy(null=True) if a.dummy_null else generate_null()
+        seed(rows, table=truth["table"])
+        print(f"{truth['table']}: 행 {len(rows)}")
         return
     if a.dummy:
         rows, truth = generate_dummy()
