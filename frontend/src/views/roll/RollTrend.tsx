@@ -6,7 +6,7 @@
 // the parity difference, the type band and the outlier row. Click = that bar, drag = a bar range (the state line),
 // double click = ④, the zoom key + wheel = the shared zoom. GET /equipments/{eq}/roll-trend.
 import { ChartTools } from '../../components/ChartTools';
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { type RollTrendRoll, type RtLine, type RtRow } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { LoadState } from '../../components/LoadState';
@@ -66,6 +66,8 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given }: {
   const open = (u: string) => (Lk.look ? Lk.look(u) : nav(barHref(u))); // (2판: the detail pane — U-43; the old frame: ④)
   const anim = (sp: { from: [string, number]; to: [string, number] }) => { Lk.anim?.open({ eq, product, rolls, sel: null, dataset: V.dataset ?? currentDataset() }, sp); };
   const [vdom, setVdom] = useState<Record<string, [number, number]>>({});
+  // (5단계 차례 5 걸음 7: a 2판 window's 전체 범위 · 값 맞춤 — the frame's commands; the old frame: ChartTools' buttons)
+  useEffect(() => { Lk.handle({ 'trend.full': () => { S.getState().set({ rollZoom: null }); }, 'trend.valueFit': () => { setVdom({}); } }); }, [Lk, S]);
   const axisTool = S((st) => st.axisTool);
   const menuRef = useRef<{ menu: (uid: string, x: number, y: number) => boolean; hasSel: () => boolean; clearSel: () => void } | null>(null);
   const vdomCtx = useMemo(() => ({ dom: vdom, set: (k: string, v: [number, number] | null) => setVdom((m) => { const n = { ...m }; if (v) n[k] = v; else delete n[k]; return n; }),
@@ -159,7 +161,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given }: {
           {([['in', '이상 bar 포함'], ['out', '제외'], ['only', '이상만']] as const).map(([k, l]) => (
             <button key={k} type="button" className={cond.out === k ? 'on' : ''} data-testid={`rt-out-${k}`} onClick={() => setRtCond({ out: k })}>{l}</button>))}
         </span></>}
-        <ChartTools name="rolltrend" tool={axisTool} setTool={(t) => S.getState().set({ axisTool: t })} onFullRange={() => S.getState().set({ rollZoom: null })} onValueFit={() => setVdom({})} noParity />
+        {!given && <ChartTools name="rolltrend" tool={axisTool} setTool={(t) => S.getState().set({ axisTool: t })} onFullRange={() => S.getState().set({ rollZoom: null })} onValueFit={() => setVdom({})} noParity />}
         {!given && <details className="menu-details" data-testid="rt-show">
           <summary className="btn sm">표시 ▾</summary>
           <div className="menu-pop">
@@ -167,7 +169,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given }: {
               <label key={k} className="row" style={{ gap: 4 }}><input type="checkbox" data-testid={`rt-show-${k}`} checked={show[k] !== false} onChange={(e) => setShow({ ...show, [k]: e.target.checked })} />{l}</label>))}
           </div>
         </details>}
-        <span className="muted" data-testid="rt-hint">휠 = 페이지 · {keyName()}+휠 = 확대 · 끌기 = bar 범위 · Shift+끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④</span>
+        {!given && <span className="muted" data-testid="rt-hint">휠 = 페이지 · {keyName()}+휠 = 확대 · 끌기 = bar 범위 · Shift+끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④</span>}
       </div>
       <div className="row small chart-sel" style={{ minHeight: 30 }} data-testid="rt-state">  {/* the state line (no balloon); its room kept */}
         {span && (<span className="row" style={{ gap: 6 }} data-testid="rt-span">선택: <b>{lab(span[0])} ~ {lab(span[1])}</b>

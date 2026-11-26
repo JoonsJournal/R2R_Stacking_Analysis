@@ -19,7 +19,7 @@ import { BarAxisHead } from '../../components/BarAxisHead';
 import { AXIS_L, AXIS_R, type BarAxis } from '../../lib/barAxis';
 import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { keyName } from '../../lib/interaction';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLinkPointer, useLinkSpanFollow, useWinLink } from '../../lib/winLink';
 import { useWinStore } from '../../lib/winStore';
 import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
@@ -69,7 +69,7 @@ export function QualityChainTab({ eq, product, rolls, selUid = null, onBar, give
         </select></>}
         {GROUPS.map((g) => <span key={g} className="row" style={{ gap: 3 }}><i className="sw" style={{ background: CAUSE_COLORS[g] }} />{L(g)}</span>)}
       </div>
-      <ChartTools name="chain" tool={axisTool} setTool={(t) => S.getState().set({ axisTool: t })} onFullRange={() => S.getState().set({ rollZoom: null })} onValueFit={() => S.getState().set({ chainCmax: null })} noParity />
+      {!given && <ChartTools name="chain" tool={axisTool} setTool={(t) => S.getState().set({ axisTool: t })} onFullRange={() => S.getState().set({ rollZoom: null })} onValueFit={() => S.getState().set({ chainCmax: null })} noParity />}
       {!ch || !axis ? <LoadState err={err} onRetry={retry} compact /> : <ChainSvg ch={ch} axis={axis} selUid={selUid} onBar={onBar} />}
     </div>
   );
@@ -82,6 +82,8 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain & { focus?: string[] 
   // (a bar opened: ④ in the old frame; a 2판 window — its double click: the detail pane looks at it (U-43), a menu row: the bridge)
   const open = (u: string) => (Lk.look ? Lk.look(u) : nav(barHref(u)));
   const svgEl = useRef<SVGSVGElement | null>(null);
+  // (5단계 차례 5 걸음 7: a 2판 window's 전체 범위 · 값 맞춤 — the frame's commands; the old frame: ChartTools' buttons)
+  useEffect(() => { Lk.handle({ 'chain.full': () => { S.getState().set({ rollZoom: null }); }, 'chain.valueFit': () => { S.getState().set({ chainCmax: null }); } }); }, [Lk, S]);
   // RC5 2.5: click = the bar chosen (the matrix outline, ④ follows), double click = ④, the zoom key + wheel = the shared zoom
   const setSvg = useCallback((el: SVGSVGElement | null) => { svgEl.current = el; navRefC.current?.(el as unknown as HTMLElement | null); }, []);
   const navRefC = useRef<((el: HTMLElement | null) => void) | null>(null);
@@ -182,7 +184,7 @@ function ChainSvg({ ch, axis, selUid, onBar }: { ch: Chain & { focus?: string[] 
           <button type="button" className="btn sm" onClick={() => zoomTo(spanUids(span))}>이 구간 확대</button>
           <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => letGo()}>해제</button></span>}
       </div>
-      <div className="small muted" data-testid="chain-hint">← bar 1 (먼저 쌓은 bar) · 나중에 쌓은 bar → · 휠 = 페이지 · {keyName()}+휠 = 확대 · Shift+휠·끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④ Bar 보기 · Home = 전체</div>
+      {!Lk.hosted && <div className="small muted" data-testid="chain-hint">← bar 1 (먼저 쌓은 bar) · 나중에 쌓은 bar → · 휠 = 페이지 · {keyName()}+휠 = 확대 · Shift+휠·끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④ Bar 보기 · Home = 전체</div>}
     </>
   );
 }
