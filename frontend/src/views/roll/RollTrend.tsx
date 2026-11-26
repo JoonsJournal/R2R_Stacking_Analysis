@@ -16,7 +16,7 @@ import { barHref, fmt } from '../../lib/format';
 import { keyName } from '../../lib/interaction';
 import { L, Lko } from '../../lib/labels';
 import { useLinkPointer, useLinkSpanFollow, useWinLink } from '../../lib/winLink';
-import { useWinStore } from '../../lib/winStore';
+import { useWinStore, useWinWords, useWinWordsNode } from '../../lib/winStore';
 import { useWinRt } from '../../lib/winRt';
 import { useWinView } from '../../lib/winView';
 import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
@@ -63,6 +63,9 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given }: {
   const err = RT.err ?? null, retry = RT.retry ?? (() => {});
   const setRtCond = RT.set, dropBars = RT.drop;
   const S = useWinStore(), Lk = useWinLink(), V = useWinView();
+  const wn = useWinWordsNode(); // (rc8's very nodes in the old frame — its picture to the pixel)
+  const wd = useWinWords(); // (5단계 차례 5 걸음 13: the terms' words in a 2판 window — rc8's in the old frame)
+  const unitW = (u: string) => { const m = /^µm\/(\d+)층$/.exec(u); return m ? wd('baro.mg.unitPer', { n: m[1] }, u) : u; };
   const open = (u: string) => (Lk.look ? Lk.look(u) : nav(barHref(u))); // (2판: the detail pane — U-43; the old frame: ④)
   const anim = (sp: { from: [string, number]; to: [string, number] }) => { Lk.anim?.open({ eq, product, rolls, sel: null, dataset: V.dataset ?? currentDataset() }, sp); };
   const [vdom, setVdom] = useState<Record<string, [number, number]>>({});
@@ -104,7 +107,7 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given }: {
     });
     return { ln, cp };
   };
-  const name = (k: string) => (view === 'modes' ? Lko(`rtmode_${k}`) : k);
+  const name = (k: string) => (view === 'modes' ? wd(`baro.lbl.rtmode_${k}`, {}, Lko(`rtmode_${k}`)) : k);
   const lab = (u: string) => bars.find((b) => b.uid === u)?.label ?? u;
   const spanUids = (s: [string, string]) => { const a = bars.findIndex((b) => b.uid === s[0]), e = bars.findIndex((b) => b.uid === s[1]); return a < 0 || e < 0 ? [] : bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
   // RC7 3-4 · 2-1: the right-click menu of a row (lib/chartMenus), Esc lets the span go, a span is the one selection's bar range
@@ -139,13 +142,13 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given }: {
       <div className="small chain-conclusion" data-testid="rt-found">  {/* (4-5 makes this the 진단 줄; here what was found, per roll) */}
         {d.rolls.map((ro) => (
           <span key={ro.roll} style={{ marginRight: 10 }} data-testid="rt-found-roll">
-            <b>{ro.roll}</b>: {(ro.series?.uids.length ?? 0) > 0 && !(ro.series?.used ?? []).some(Boolean) ? ' 분석 조건 밖 — 이 롤의 bar 는 모두 뺌' : !ro.enough ? `판정 못 함 — ${ro.why ?? ''}` : ro.findings.some((f) => f.show)
+            <b>{ro.roll}</b>: {(ro.series?.uids.length ?? 0) > 0 && !(ro.series?.used ?? []).some(Boolean) ? wd('baro.rt.allOut', {}, ' 분석 조건 밖 — 이 롤의 bar 는 모두 뺌') : !ro.enough ? wd('baro.rt.notJudged', { why: ro.why ?? '' }, `판정 못 함 — ${ro.why ?? ''}`) : ro.findings.some((f) => f.show)
               ? caseGroups(ro.findings.filter((f) => f.show)).map(([id, fs]) => (  // (RC7 묶음 7: one chip a type — the same type twice made two equal chips)
-                <span key={id} className="chip" title={`${L(`case_${id}`)}${fs.length > 1 ? ` — ${fs.length}곳: ${fs.map((f) => [f.camera, f.signal, f.bars?.join(' ~ ')].filter(Boolean).join(' ') || '—').join(' · ')}` : ''}`}
-                  data-testid={`rt-case-${id}`} data-n={fs.length} style={{ marginLeft: 4 }}>{id} {Lko(`case_${id}`)}{fs.length > 1 ? ` ×${fs.length}` : ''}</span>))
-              : ro.none ? ' 경향 없음' : ' 섞임 — 유형 없음'}
+                <span key={id} className="chip" title={wd('baro.rt.caseTip', { name: wd(`baro.lbl.case_${id}`, {}, ''), more: fs.length > 1 ? wd('baro.rt.casePlaces', { n: fs.length, where: fs.map((f) => [f.camera, f.signal, f.bars?.join(' ~ ')].filter(Boolean).join(' ') || '—').join(' · ') }, '') : '' }, `${L(`case_${id}`)}${fs.length > 1 ? ` — ${fs.length}곳: ${fs.map((f) => [f.camera, f.signal, f.bars?.join(' ~ ')].filter(Boolean).join(' ') || '—').join(' · ')}` : ''}`)}
+                  data-testid={`rt-case-${id}`} data-n={fs.length} style={{ marginLeft: 4 }}>{id} {wd(`baro.lbl.case_${id}`, {}, Lko(`case_${id}`))}{fs.length > 1 ? ` ×${fs.length}` : ''}</span>))
+              : ro.none ? wd('baro.rt.none', {}, ' 경향 없음') : wd('baro.rt.mixed', {}, ' 섞임 — 유형 없음')}
             {ro.enough && (ro.not_judged?.length ?? 0) > 0 && <span className="muted" data-testid="rt-not-judged" title={(ro.not_judged ?? []).map((k) => `${k} ${Lko(`case_${k}`)}`).join(' · ')}>
-              {' '}· bar {ro.n_bars}개 — 롤 방향 유형 {ro.not_judged?.length}개는 판정하지 않음 (bar 가 더 필요 — 없다는 뜻이 아님)</span>}
+              {wn('baro.rt.notJudgedN', { n: ro.n_bars ?? 0, k: ro.not_judged?.length ?? 0 }, <>{' '}· bar {ro.n_bars}개 — 롤 방향 유형 {ro.not_judged?.length}개는 판정하지 않음 (bar 가 더 필요 — 없다는 뜻이 아님)</>)}</span>}
           </span>))}
       </div>
       <div className="row small chart-tools" style={{ gap: 8, flexWrap: 'wrap' }} data-testid="rt-tools">
@@ -172,41 +175,41 @@ export function RollTrend({ eq, product, rolls, selUid, onBar, given }: {
         {!given && <span className="muted" data-testid="rt-hint">휠 = 페이지 · {keyName()}+휠 = 확대 · 끌기 = bar 범위 · Shift+끌기 = 이동 · 클릭 = 선택 · 두 번 클릭 = ④</span>}
       </div>
       <div className="row small chart-sel" style={{ minHeight: 30 }} data-testid="rt-state">  {/* the state line (no balloon); its room kept */}
-        {span && (<span className="row" style={{ gap: 6 }} data-testid="rt-span">선택: <b>{lab(span[0])} ~ {lab(span[1])}</b>
-          <button type="button" className="btn sm" data-testid="rt-span-only" onClick={() => { setRtCond({ only: spanUids(span), drop: [] }); letGo(); }}>{Lko('menu_rt_only')}</button>
-          <button type="button" className="btn sm" data-testid="rt-span-drop" onClick={() => { dropBars(spanUids(span)); letGo(); }}>{Lko('menu_rt_drop')}</button>
-          <button type="button" className="btn sm" data-testid="rt-span-bar" onClick={() => open(span[0])}>Bar 보기에서 열기</button>
+        {span && (<span className="row" style={{ gap: 6 }} data-testid="rt-span">{wd('baro.chain.span', {}, '선택:')} <b>{lab(span[0])} ~ {lab(span[1])}</b>
+          <button type="button" className="btn sm" data-testid="rt-span-only" onClick={() => { setRtCond({ only: spanUids(span), drop: [] }); letGo(); }}>{wd('baro.lbl.menu_rt_only', {}, Lko('menu_rt_only'))}</button>
+          <button type="button" className="btn sm" data-testid="rt-span-drop" onClick={() => { dropBars(spanUids(span)); letGo(); }}>{wd('baro.lbl.menu_rt_drop', {}, Lko('menu_rt_drop'))}</button>
+          <button type="button" className="btn sm" data-testid="rt-span-bar" onClick={() => open(span[0])}>{wd('baro.chain.openBar', {}, 'Bar 보기에서 열기')}</button>
           {Lk.anim && <button type="button" className="btn sm" data-testid="rt-span-anim" title="고른 bar 들을 애니메이션으로 재생 (새 창 — RC6_ANIMATION 8)"
             onClick={() => { const s = spanUids(span), a = bars.find((b) => b.uid === s[0]), z = bars.find((b) => b.uid === s[s.length - 1]); if (a && z) anim({ from: [a.uid, 1], to: [z.uid, 100000] }); }}>애니메이션 보기 (이 구간)</button>}
           <button type="button" className="btn sm" data-testid="rt-span-cause" title="이 구간의 bar 만으로 원인 분석 (⑤ — 분석 조건을 넘겨줌)"
             onClick={() => { const s = spanUids(span), rs = [...new Set(bars.filter((b) => s.includes(b.uid)).map((b) => d!.rolls[b.r].roll))]; setRtCond({ only: s, drop: [] }); letGo();
-              Lk.nav(`/cause?eq=${encodeURIComponent(eq)}&rolls=${encodeURIComponent(rs.join(','))}`); }}>이 구간의 원인 분석</button>
-          <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => letGo()}>해제</button></span>)}
-        {condText(cond, lab, outliers.size) && <span className="chip accent row" style={{ gap: 4 }} data-testid="rt-cond">분석 조건: {condText(cond, lab, outliers.size)}
-          <button type="button" className="btn sm" data-testid="rt-cond-reset" onClick={() => setRtCond({ out: 'in', only: null, drop: [] })}>모든 bar 로</button></span>}
+              Lk.nav(`/cause?eq=${encodeURIComponent(eq)}&rolls=${encodeURIComponent(rs.join(','))}`); }}>{wd('baro.rt.spanCause', {}, '이 구간의 원인 분석')}</button>
+          <button type="button" className="btn sm" aria-label={wd('baro.chain.letGoAria', {}, '선택 해제')} onClick={() => letGo()}>{wd('baro.chain.letGo', {}, '해제')}</button></span>)}
+        {condText(cond, lab, outliers.size) && <span className="chip accent row" style={{ gap: 4 }} data-testid="rt-cond">{wn('baro.rt.cond', { what: condText(cond, lab, outliers.size) }, <>분석 조건: {condText(cond, lab, outliers.size)}</>)}
+          <button type="button" className="btn sm" data-testid="rt-cond-reset" onClick={() => setRtCond({ out: 'in', only: null, drop: [] })}>{wd('baro.rt.condReset', {}, '모든 bar 로')}</button></span>}
       </div>
       <div className="small panel-title">
-        {value === 'd' ? '시작값 (µm, 롤 중앙값 기준)' : value === 'g' ? '성장 기울기 (µm/100층)' : '성장 기울기 (µm/100층, 진한 점) · 시작값 (µm, 옅은 점)'} — bar 순서, 점 = bar 하나, 막대 = ±2 오차</div>
+        {wd(`baro.rt.title.${value}`, {}, `${value === 'd' ? '시작값 (µm, 롤 중앙값 기준)' : value === 'g' ? '성장 기울기 (µm/100층)' : '성장 기울기 (µm/100층, 진한 점) · 시작값 (µm, 옅은 점)'} — bar 순서, 점 = bar 하나, 막대 = ±2 오차`)}</div>
       <BarAxisHead axis={axis} selUid={selUid} testid="rt-head" />
       <VDom.Provider value={vdomCtx}>
       <div className="rt-rows" data-testid="rt-rows">
         {names.map((k) => {
           const g = value !== 'd' ? { p: pts(k, 'g'), ...lines(k, 'g') } : null, s = value !== 'g' ? { p: pts(k, 'd'), ...lines(k, 'd') } : null;
           return <Row key={`${view}-${k}`} testid={`rt-row-${k.replace(' ', '')}`} label={name(k)} axis={axis} sel={selUid ?? null} show={show} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
-            main={g ?? s!} second={g && s ? s : null} unit={value === 'd' ? 'µm' : 'µm/100층'} color={value === 'd' ? LAYER.barStart : LAYER.now} />;
+            main={g ?? s!} second={g && s ? s : null} unit={value === 'd' ? 'µm' : unitW('µm/100층')} color={value === 'd' ? LAYER.barStart : LAYER.now} />;
         })}
-        <Row testid="rt-row-rho" label="되돌아감" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
-          main={{ p: misc('rho'), ln: [], cp: [] }} unit={`${Lko(`rtmode_${d.rolls[0]?.series?.main ?? 'Tx'}`)} · %`} color="#5B6470" bars kind="rho"
-          empty="계산 못 함 — bar 안에서 자란 양이 작음 (앞 bar 가 자라야 다음 bar 가 돌아갔는지 셈)" />
-        <Row testid="rt-row-jitter" label="흔들림" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
+        <Row testid="rt-row-rho" label={wd('baro.rt.row.rho', {}, '되돌아감')} axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
+          main={{ p: misc('rho'), ln: [], cp: [] }} unit={`${wd(`baro.lbl.rtmode_${d.rolls[0]?.series?.main ?? 'Tx'}`, {}, Lko(`rtmode_${d.rolls[0]?.series?.main ?? 'Tx'}`))} · %`} color="#5B6470" bars kind="rho"
+          empty={wd('baro.rt.rhoEmpty', {}, '계산 못 함 — bar 안에서 자란 양이 작음 (앞 bar 가 자라야 다음 bar 가 돌아갔는지 셈)')} />
+        <Row testid="rt-row-jitter" label={wd('baro.rt.row.jitter', {}, '흔들림')} axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
           main={{ p: misc('jitter'), ln: [], cp: [] }} unit="µm" color="#5B6470" />
-        <Row testid="rt-row-parity" label="홀짝 차 변화" axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
+        <Row testid="rt-row-parity" label={wd('baro.rt.row.parity', {}, '홀짝 차 변화')} axis={axis} sel={selUid ?? null} show={{}} onPick={onBar} onSpan={pickSpan} span={span} focus={focus?.bars}
           main={{ p: misc('parity'), ln: [], cp: [] }} unit="µm" color="#5B6470" />
         <Band d={d.rolls} bars={bars} axis={axis} sel={selUid ?? null} onPick={onBar} />
       </div>
       </VDom.Provider>
       {found.length === 0 && d.rolls.some((r) => r.findings.some((f) => !f.show)) && <div className="small muted" data-testid="rt-none">
-        찾았지만 보이지 않는 유형: {[...new Set(d.rolls.flatMap((r) => r.findings.filter((f) => !f.show).map((f) => f.id)))].join(' · ')} — 합성 검증 95 % 에 못 미쳐 이름은 붙이지 않음 (이상 bar 줄은 그대로)</div>}
+        {wn('baro.rt.hidden', { ids: [...new Set(d.rolls.flatMap((r) => r.findings.filter((f) => !f.show).map((f) => f.id)))].join(' · ') }, <>찾았지만 보이지 않는 유형: {[...new Set(d.rolls.flatMap((r) => r.findings.filter((f) => !f.show).map((f) => f.id)))].join(' · ')} — 합성 검증 95 % 에 못 미쳐 이름은 붙이지 않음 (이상 bar 줄은 그대로)</>)}</div>}
     </div>
   );
 }
@@ -217,7 +220,7 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
   span?: [string, string] | null; empty?: string; focus?: string[];
 }) {
   const ROW_H = useRowHeight(); // (RC8 U-10: the FP run chart's row height)
-  const nav = useAppNav(), Lk = useWinLink();
+  const nav = useAppNav(), Lk = useWinLink(), wd = useWinWords();
   const open = (u: string) => (Lk.look ? Lk.look(u) : nav(barHref(u)));
   const svgEl = useRef<SVGSVGElement | null>(null);
   const vd = useContext(VDom), manual = vd.dom[testid] ?? null;
@@ -256,12 +259,12 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
       <line x1={x0(p.at)} x2={x1(p.to)} y1={S.y(p.after)} y2={S.y(p.after)} stroke={c} strokeDasharray="2 2" opacity={0.7} /></g>))}
     {set.p.map((q) => (q.v == null || !vis(q.uid) ? null : asBars ? (
       <rect key={q.uid} x={cx(q.uid) - 2} width={4} y={S.y(q.v)} height={Math.max(0.5, S.y(0) - S.y(q.v))} fill={q.used ? c : NONE_COLOR} data-testid="rt-pt" data-uid={q.uid}>
-        <title>{`${Math.round(q.v * 100)} % — 앞 bar 에서 자란 만큼 다음 bar 가 처음으로 돌아갔나`}</title></rect>
+        <title>{wd('baro.rt.rhoTip', { pct: Math.round(q.v * 100) }, `${Math.round(q.v * 100)} % — 앞 bar 에서 자란 만큼 다음 bar 가 처음으로 돌아갔나`)}</title></rect>
     ) : (<g key={q.uid}>
       {show.err !== false && q.se != null && <line x1={cx(q.uid)} x2={cx(q.uid)} y1={S.y(q.v - 2 * q.se)} y2={S.y(q.v + 2 * q.se)} stroke={q.used ? c : NONE_COLOR} opacity={faint ? 0.35 : 0.6} />}
       <circle cx={cx(q.uid)} cy={S.y(q.v)} r={q.uid === sel ? 4 : 2.5} fill={!q.used || far(S, q.v) ? '#fff' : q.uid === sel ? '#1F5FBF' : c} stroke={!q.used ? NONE_COLOR : far(S, q.v) ? c : undefined}
         opacity={faint ? 0.45 : 1} data-testid={faint ? 'rt-pt2' : 'rt-pt'} data-uid={q.uid} data-out={q.used ? undefined : 1} data-beyond={far(S, q.v) ? 1 : undefined}>
-        <title>{`${fmt(q.v, 2)} ${faint ? 'µm' : unit}${q.se != null ? ` ± ${fmt(2 * q.se, 2)}` : ''}${far(S, q.v) ? ' (축 밖 — 가장자리에 표시)' : ''}${q.used ? '' : ' — 분석에서 뺀 bar'}`}</title></circle></g>)))}
+        <title>{`${fmt(q.v, 2)} ${faint ? 'µm' : unit}${q.se != null ? ` ± ${fmt(2 * q.se, 2)}` : ''}${far(S, q.v) ? wd('baro.rt.beyond', {}, ' (축 밖 — 가장자리에 표시)') : ''}${q.used ? '' : wd('baro.rt.leftOut', {}, ' — 분석에서 뺀 bar')}`}</title></circle></g>)))}
   </g>);
   return (
     <svg ref={setSvg} width={W} height={H} className="datum-spark" data-testid={testid} data-cps={main.cp.length} role="img" aria-label={label}
@@ -273,7 +276,7 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
       <g fontSize={8} fill="#8A93A0" textAnchor="end" data-testid="rt-axis">
         <text x={AXIS_L - 4} y={A.y(A.hi) + 3}>{kind === 'rho' ? '100 %' : fmt(A.hi, Math.abs(A.hi) < 10 ? 2 : 1)}</text>
         <text x={AXIS_L - 4} y={A.y(A.lo) + 3}>{kind === 'rho' ? '0' : fmt(A.lo, Math.abs(A.lo) < 10 ? 2 : 1)}</text>
-        {B && <text x={W - 2} y={10} fontSize={8}>{`시작값 ${fmt(B.lo, 1)} ~ ${fmt(B.hi, 1)} µm`}</text>}
+        {B && <text x={W - 2} y={10} fontSize={8}>{wd('baro.rt.startRange', { lo: fmt(B.lo, 1), hi: fmt(B.hi, 1) }, `시작값 ${fmt(B.lo, 1)} ~ ${fmt(B.hi, 1)} µm`)}</text>}
       </g>
       {span && axis.slot(span[0]) && axis.slot(span[1]) && <rect x={x0(span[0])} width={Math.max(1, x1(span[1]) - x0(span[0]))} y={0} height={H} fill="#1F5FBF" opacity={0.08} data-testid="rt-span-shade" />}
       {(focus ?? []).map((u) => axis.slot(u) && <rect key={`f${u}`} x={x0(u)} width={Math.max(1, x1(u) - x0(u))} y={0} height={H} fill="#DD6B20" opacity={0.12} data-testid="rt-focus" />)}
@@ -289,19 +292,20 @@ function Row({ label, axis, main, second, unit, color, sel, show, onPick, onSpan
 /** The type band and the outlier row: per bar what it does (grows — the largest mode; one bar — the kinds; nothing). */
 function Band({ d, bars, axis, sel, onPick }: { d: RollTrendRoll[]; bars: { uid: string; label: string; r: number; i: number }[]; axis: BarAxis; sel: string | null; onPick?: (u: string) => void }) {
   const W = AXIS_L + axis.plotW + AXIS_R;
-  const nav = useAppNav(), Lk = useWinLink();
+  const nav = useAppNav(), Lk = useWinLink(), wd = useWinWords();
   const box = (u: string) => axis.slot(u);
   return (
-    <><svg width={W} height={34} data-testid="rt-band" role="img" aria-label="유형 띠 · 이상 bar" style={{ display: 'block', borderTop: '1px solid var(--border)' }}>
+    <><svg width={W} height={34} data-testid="rt-band" role="img" aria-label={wd('baro.rt.bandAria', {}, '유형 띠 · 이상 bar')} style={{ display: 'block', borderTop: '1px solid var(--border)' }}>
       <defs><pattern id="rt-dots" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.9" fill="#fff" /></pattern></defs>
-      <text x={2} y={12} fontSize={10} fill="#1C1F24" fontWeight={700}>유형 띠</text>
-      <text x={2} y={29} fontSize={10} fill="#1C1F24" fontWeight={700}>이상 bar</text>
+      <text x={2} y={12} fontSize={10} fill="#1C1F24" fontWeight={700}>{wd('baro.rt.band', {}, '유형 띠')}</text>
+      <text x={2} y={29} fontSize={10} fill="#1C1F24" fontWeight={700}>{wd('baro.rt.out', {}, '이상 bar')}</text>
       {bars.map((b) => {
         const s = box(b.uid), c = d[b.r].series!.cell[b.i];
         if (!s || AXIS_L + s[1] < AXIS_L) return null;
         const x = AXIS_L + s[0] + 0.5, w = Math.max(1, s[1] - s[0] - 1);
         const fill = c.kind === 'grow' ? levelColor(c.level) : c.kind === 'bar' ? WARNING_RED : '#ECEEF1';
-        const tip = c.kind === 'grow' ? `${b.label} · 자람 — ${Lko(`rtmode_${c.mode}`)} ${fmt(c.E, 2)} µm${marginWords(c.pct, c.level)}` : c.kind === 'bar' ? `${b.label} · 이상 bar — ${c.what.map((k) => OUT_NAME[k] ?? k).join(' · ')}` : `${b.label} · 경향 없음`;
+        const tip = c.kind === 'grow' ? wd('baro.fprun.rt.grow', { bar: b.label, mode: wd(`baro.lbl.rtmode_${c.mode}`, {}, ''), e: fmt(c.E, 2), margin: c.pct == null || !c.level ? wd('baro.fprun.rt.marginNone', {}, '') : wd('baro.fprun.rt.margin', { pct: c.pct.toFixed(1), level: wd(`baro.fprun.level.${c.level}`, {}, '') }, '') }, `${b.label} · 자람 — ${Lko(`rtmode_${c.mode}`)} ${fmt(c.E, 2)} µm${marginWords(c.pct, c.level)}`)
+          : c.kind === 'bar' ? wd('baro.fprun.rt.bar', { bar: b.label, what: c.what.map((k) => wd(`baro.fprun.out.${k}`, {}, OUT_NAME[k] ?? k)).join(' · ') }, `${b.label} · 이상 bar — ${c.what.map((k) => OUT_NAME[k] ?? k).join(' · ')}`) : wd('baro.fprun.rt.none', { bar: b.label }, `${b.label} · 경향 없음`);
         return (<g key={b.uid} style={{ cursor: 'pointer' }} onClick={() => onPick?.(b.uid)} onDoubleClick={() => (Lk.look ? Lk.look(b.uid) : nav(barHref(b.uid)))} data-testid="rt-cell" data-uid={b.uid} data-kind={c.kind} data-level={c.kind === 'grow' ? c.level ?? 'um' : ''}>
           <rect x={x} y={3} width={w} height={11} fill={fill} opacity={c.kind === 'grow' ? 0.75 : 1} stroke={b.uid === sel ? '#1F5FBF' : undefined} strokeWidth={b.uid === sel ? 2 : 0} />
           {c.kind === 'bar' && <rect x={x} y={3} width={w} height={11} fill="url(#rt-dots)" />}

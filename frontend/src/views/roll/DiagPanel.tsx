@@ -12,13 +12,15 @@ import { useUI } from '../../store';
 import { diagMarkdown, localDay, saveMarkdown } from '../../lib/diagMarkdown';
 import { useOffer } from '../../shell/commandBus';
 import { useWinLink } from '../../lib/winLink';
-import { useWinStore } from '../../lib/winStore';
+import { useWinStore, useWinWords, useWinWordsNode } from '../../lib/winStore';
 
 const SIDE_KEY: Record<string, string> = { roll: 'side_roll', equip: 'side_equip', camera: 'side_camera' };
 
 export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: Diagnosis | null; err?: string | null; onRetry?: () => void;
   onTab: (tab: string, row?: string) => void; onBar: (uid: string) => void }) {
   const [copied, setCopied] = useState(false);
+  const wn = useWinWordsNode(); // (rc8's very nodes in the old frame — its picture to the pixel)
+  const wd = useWinWords(); // (걸음 13: the terms' words in a 2판 window — the server's sentences as they are (7단계); rc8's in the old frame)
   const Lk = useWinLink(); // (5단계 차례 5: a 2판 window — the window closes itself (no [닫기]), the clipboard the frame's way; the old frame: as it was)
   const job = useJob('diagnosis'); // (RC8 묶음 C: the server job's stages)
   // v0.7.0 G2: 내보내기 › Markdown 으로 = this panel's [Markdown 받기]
@@ -31,50 +33,50 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
   const reqText = () => [`[롤 경향 진단 — 더 필요한 자료] ${diag.equip_id} · ${diag.rolls.length}롤`, ...diag.requests.filter((r) => !r.received).map((r, i) => `${i + 1}. ${r.what} — ${r.why}${r.ready ? ` (넣는 곳: ${r.where})` : ''}`)].join('\n'); // (받은 것은 요청서에서 뺌)
   return (
     <aside className="diag-panel" data-testid="diag-panel" data-level={diag.level}>
-      <div className="row" style={{ gap: 6 }}><b>진단</b><span className="muted small">근거 수준 {'●'.repeat(diag.level)}{'○'.repeat(5 - diag.level)}</span>
-        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} data-testid="diag-md" title="이 진단을 문서로(결론 → 근거 → 확인할 것 → 한계) — Markdown 파일"
-          onClick={() => saveMarkdown(diagMarkdown(diag, (id) => Lko(`hyp_${id}`)), `진단_${diag.equip_id}_${localDay()}.md`)}>Markdown 받기</button>
+      <div className="row" style={{ gap: 6 }}><b>{wd('baro.dg.title', {}, '진단')}</b><span className="muted small">{wn('baro.dg.level', { dots: `${'●'.repeat(diag.level)}${'○'.repeat(5 - diag.level)}` }, <>근거 수준 {'●'.repeat(diag.level)}{'○'.repeat(5 - diag.level)}</>)}</span>
+        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} data-testid="diag-md" title={wd('baro.dg.mdTip', {}, '이 진단을 문서로(결론 → 근거 → 확인할 것 → 한계) — Markdown 파일')}
+          onClick={() => saveMarkdown(diagMarkdown(diag, (id) => Lko(`hyp_${id}`)), `진단_${diag.equip_id}_${localDay()}.md`)}>{wd('baro.dg.md', {}, 'Markdown 받기')}</button>
         {!Lk.hosted && <button type="button" className="btn sm" data-testid="diag-close" onClick={() => useUI.getState().set({ diagOpen: false })}>닫기</button>}</div>
-      <section data-testid="diag-head"><h4>① 한 줄 결론</h4>
-        <p><b>bar 안</b>: {diag.head.inside}{diag.head.rho ? ` (${diag.head.rho})` : ''}</p>{diag.margin_line && <p className="small" data-testid="diag-margin">{diag.margin_line}</p>}<p><b>롤 방향</b>: {diag.head.along}</p></section>
-      <section data-testid="diag-impact"><h4>② 영향</h4><p>{diag.impact}</p></section>
-      <section data-testid="diag-evidence"><h4>③ 근거</h4>
+      <section data-testid="diag-head"><h4>{wd('baro.dg.h1', {}, '① 한 줄 결론')}</h4>
+        <p><b>{wd('baro.dg.inside', {}, 'bar 안')}</b>: {diag.head.inside}{diag.head.rho ? ` (${diag.head.rho})` : ''}</p>{diag.margin_line && <p className="small" data-testid="diag-margin">{diag.margin_line}</p>}<p><b>{wd('baro.dg.along', {}, '롤 방향')}</b>: {diag.head.along}</p></section>
+      <section data-testid="diag-impact"><h4>{wd('baro.dg.h2', {}, '② 영향')}</h4><p>{diag.impact}</p></section>
+      <section data-testid="diag-evidence"><h4>{wd('baro.dg.h3', {}, '③ 근거')}</h4>
         <ul>{diag.evidence.map((e, i) => (
           <li key={i} className={`diag-ev ${e.kind}`} data-testid="diag-ev" data-id={e.id}>
             <span className="muted">{e.id}</span> {e.link ? <button type="button" className="link" onClick={() => { if (e.link?.tab) onTab(e.link.tab, e.link.row); if (e.link?.bar) onBar(e.link.bar); }}>{e.text}</button> : e.text}
           </li>))}</ul></section>
-      <section data-testid="diag-cands"><h4>④ 후보 — {diag.verdict}</h4>
-        {sides.length === 0 && <p className="muted">후보 없음 — 찾은 유형: {diag.found.join(', ') || '없음'}</p>}
+      <section data-testid="diag-cands"><h4>{wd('baro.dg.h4', {}, '④ 후보')} — {diag.verdict}</h4>
+        {sides.length === 0 && <p className="muted">{wn('baro.dg.noCand', { found: diag.found.join(', ') || wd('baro.chain.none', {}, '없음') }, <>후보 없음 — 찾은 유형: {diag.found.join(', ') || '없음'}</>)}</p>}
         {sides.map((s) => (
           <div key={s} className="diag-side" data-testid={`diag-side-${s}`}>
-            <div className="row small" style={{ gap: 6 }}><b>{Lko(SIDE_KEY[s])}</b>
+            <div className="row small" style={{ gap: 6 }}><b>{wd(`baro.lbl.${SIDE_KEY[s]}`, {}, Lko(SIDE_KEY[s]))}</b>
               <span className={`diag-bar${one ? ' hatched' : ''}`} style={{ ['--w' as string]: `${Math.round(diag.sides[s].p * 100)}%` }} />
-              {one ? <span className="muted">가를 수 없음 (롤 {diag.trust.rolls}개) · {diag.sides[s].range[0]} ~ {diag.sides[s].range[1]}</span>
+              {one ? <span className="muted">{wn('baro.dg.cannot', { n: diag.trust.rolls, a: diag.sides[s].range[0], b: diag.sides[s].range[1] }, <>가를 수 없음 (롤 {diag.trust.rolls}개) · {diag.sides[s].range[0]} ~ {diag.sides[s].range[1]}</>)}</span>
                 : <span>{diag.sides[s].pct} ({diag.sides[s].range[0]} ~ {diag.sides[s].range[1]})</span>}</div>
             {diag.candidates.filter((c) => c.side === s && shown(c)).slice(0, 3).map((c) => <Cand key={c.id} c={c} />)}
-            {diag.candidates.some((c) => c.side === s && !shown(c)) && <details className="small"><summary className="muted">약함 · 배제 {diag.candidates.filter((c) => c.side === s && !shown(c)).length}개</summary>
+            {diag.candidates.some((c) => c.side === s && !shown(c)) && <details className="small"><summary className="muted">{wn('baro.dg.weak', { n: diag.candidates.filter((c) => c.side === s && !shown(c)).length }, <>약함 · 배제 {diag.candidates.filter((c) => c.side === s && !shown(c)).length}개</>)}</summary>
               {diag.candidates.filter((c) => c.side === s && !shown(c)).map((c) => <Cand key={c.id} c={c} />)}</details>}
           </div>))}
-        {diag.other != null && <p className="small muted">그 밖의 원인 {diag.other}{diag.undecided ? ` · 아직 가르지 못한 몫 ${diag.undecided}` : ''} · 추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배), 과거 빈도가 아님</p>}
-        <p className="small muted" data-testid="diag-from-cause">⑤ 원인 분석과 같은 계산{(diag.families?.length ?? 0) > 1 ? ` — 찾은 것 ${diag.families!.length}개 가운데 첫째(${diag.families![0].title}). 나머지는 ⑤ 에서` : ''}</p></section>
-      <section data-testid="diag-factors"><h4>⑤ 요인 풀이</h4>
-        {diag.factors.length === 0 ? <p className="muted">후보가 없어 풀 요인이 없음</p> : (
+        {diag.other != null && <p className="small muted">{wn('baro.dg.other', { other: diag.other, und: diag.undecided ? wd('baro.dg.undecided', { u: diag.undecided }, '') : '' }, <>그 밖의 원인 {diag.other}{diag.undecided ? ` · 아직 가르지 못한 몫 ${diag.undecided}` : ''} · 추정 확률 = 근거를 센 점수로 계산한 가능성(1점 = 두 배), 과거 빈도가 아님</>)}</p>}
+        <p className="small muted" data-testid="diag-from-cause">{wn('baro.dg.fromCause', { more: (diag.families?.length ?? 0) > 1 ? wd('baro.dg.families', { n: diag.families!.length, first: diag.families![0].title }, '') : '' }, <>⑤ 원인 분석과 같은 계산{(diag.families?.length ?? 0) > 1 ? ` — 찾은 것 ${diag.families!.length}개 가운데 첫째(${diag.families![0].title}). 나머지는 ⑤ 에서` : ''}</>)}</p></section>
+      <section data-testid="diag-factors"><h4>{wd('baro.dg.h5', {}, '⑤ 요인 풀이')}</h4>
+        {diag.factors.length === 0 ? <p className="muted">{wd('baro.dg.noFactor', {}, '후보가 없어 풀 요인이 없음')}</p> : (
           <div className="diag-factors small">{diag.factors.filter((f) => !f.excluded).map((f) => (  // (a block per factor: six columns do not fit 360 px)
             <div key={f.id} className="diag-factor" data-testid="diag-factor">
-              <div><b title={L(`hyp_${f.id}`)}>{f.id} {Lko(`hyp_${f.id}`)}</b> · {f.strength}</div>
-              {f.quantity && <div>물리량: {f.quantity}</div>}
-              <div>맞는 것: {f.match.join(' · ') || '—'} · 어긋난 것: {f.against.join(' · ') || '—'}</div>
-              {f.unknown.length > 0 && <div className="muted">판정 불가: {f.unknown.join(' · ')}</div>}
+              <div><b title={wd(`baro.lbl.hyp_${f.id}`, {}, L(`hyp_${f.id}`))}>{f.id} {wd(`baro.lbl.hyp_${f.id}`, {}, Lko(`hyp_${f.id}`))}</b> · {f.strength}</div>
+              {f.quantity && <div>{wn('baro.dg.qty', { q: f.quantity }, <>물리량: {f.quantity}</>)}</div>}
+              <div>{wn('baro.dg.match', { m: f.match.join(' · ') || '—', a: f.against.join(' · ') || '—' }, <>맞는 것: {f.match.join(' · ') || '—'} · 어긋난 것: {f.against.join(' · ') || '—'}</>)}</div>
+              {f.unknown.length > 0 && <div className="muted">{wn('baro.dg.unknown', { u: f.unknown.join(' · ') }, <>판정 불가: {f.unknown.join(' · ')}</>)}</div>}
             </div>))}</div>)}
-        {diag.factors.some((f) => f.excluded) && <details className="small"><summary className="muted">이미 배제한 요인 {diag.factors.filter((f) => f.excluded).length}개</summary>
-          <ul>{diag.factors.filter((f) => f.excluded).map((f) => <li key={f.id}>{f.id} {Lko(`hyp_${f.id}`)} — {f.against.join(' · ') || '점수가 낮음'}</li>)}</ul></details>}</section>
-      <section data-testid="diag-requests"><h4>⑥ 더 필요한 자료</h4>
+        {diag.factors.some((f) => f.excluded) && <details className="small"><summary className="muted">{wn('baro.dg.excluded', { n: diag.factors.filter((f) => f.excluded).length }, <>이미 배제한 요인 {diag.factors.filter((f) => f.excluded).length}개</>)}</summary>
+          <ul>{diag.factors.filter((f) => f.excluded).map((f) => <li key={f.id}>{f.id} {wd(`baro.lbl.hyp_${f.id}`, {}, Lko(`hyp_${f.id}`))} — {f.against.join(' · ') || wd('baro.dg.lowScore', {}, '점수가 낮음')}</li>)}</ul></details>}</section>
+      <section data-testid="diag-requests"><h4>{wd('baro.dg.h6', {}, '⑥ 더 필요한 자료')}</h4>
         <ol>{diag.requests.map((r) => (
-          <li key={r.id} data-testid="diag-req" data-id={r.id} title={r.pairs.map((p) => p.join(' ↔ ')).join(' · ')}><b>{r.what}</b> — {r.why} {r.received ? <span className="chip ok" data-testid="diag-req-got">받음 — 결과에 반영</span> : <span className="muted">· 넣는 곳: {r.where}{r.ready ? '' : ' (준비 중)'}</span>}</li>))}</ol>
+          <li key={r.id} data-testid="diag-req" data-id={r.id} title={r.pairs.map((p) => p.join(' ↔ ')).join(' · ')}><b>{r.what}</b> — {r.why} {r.received ? <span className="chip ok" data-testid="diag-req-got">{wd('baro.dg.got', {}, '받음 — 결과에 반영')}</span> : <span className="muted">{wn('baro.dg.where', { w: r.where, soon: r.ready ? '' : wd('baro.dg.soon', {}, '') }, <>· 넣는 곳: {r.where}{r.ready ? '' : ' (준비 중)'}</>)}</span>}</li>))}</ol>
         {diag.requests.length > 0 && <button type="button" className="btn sm" data-testid="diag-copy" onClick={() => { if (Lk.hosted) void Lk.copy(reqText()).then(setCopied); else void navigator.clipboard?.writeText(reqText()).then(() => setCopied(true), () => setCopied(false)); }}>
-          {copied ? '복사함' : '요청서 복사'}</button>}</section>
-      <section data-testid="diag-trust"><h4>⑦ 믿을 만한 정도</h4>
-        <p>롤 {diag.trust.rolls}개 · bar {diag.trust.used} / {diag.trust.bars}개 사용</p>
+          {copied ? wd('baro.dg.copied', {}, '복사함') : wd('baro.dg.copy', {}, '요청서 복사')}</button>}</section>
+      <section data-testid="diag-trust"><h4>{wd('baro.dg.h7', {}, '⑦ 믿을 만한 정도')}</h4>
+        <p>{wn('baro.dg.trust', { r: diag.trust.rolls, u: diag.trust.used, b: diag.trust.bars }, <>롤 {diag.trust.rolls}개 · bar {diag.trust.used} / {diag.trust.bars}개 사용</>)}</p>
         <ul>{diag.trust.limits.map((t, i) => <li key={i}>{t}</li>)}</ul></section>
     </aside>
   );
@@ -82,17 +84,18 @@ export function DiagPanel({ diag, err = null, onRetry, onTab, onBar }: { diag: D
 
 function Cand({ c }: { c: DiagCand }) {
   const S = useWinStore(); // (5단계 차례 5: a 2판 window — the stress is the group's (Q3); the old frame: the app store)
+  const wd = useWinWords(), wn = useWinWordsNode();
   const focus = S((s) => s.rtFocus);
   const key = `hyp-${c.id}`;
   return (
     <details className="diag-cand small" data-testid="diag-cand" data-id={c.id} data-strength={c.strength}>
       <summary onClick={() => S.getState().set({ rtFocus: focus?.label === key ? null : { label: key, bars: [] } })}>
-        <b>{c.id}</b> {Lko(`hyp_${c.id}`)} — {c.pct} ({c.range[0]} ~ {c.range[1]}) · {c.strength} · 근거 {c.support.length} · 반대 {c.oppose.length}
-        {c.side === 'camera' && <span className="chip">카메라</span>}{c.lean && <span className="muted"> · 근거 하나에 크게 기댐({c.lean})</span>}</summary>
-      <div>관련 유형: {c.cases.map((k) => `${k} ${Lko(`case_${k}`)}`).join(' · ')}</div>
-      {c.support.length > 0 && <div>지지: {c.support.map((x) => x.text).join(' · ')}</div>}
-      {c.oppose.length > 0 && <div>반대: {c.oppose.map((x) => x.text).join(' · ')}</div>}
-      <div className="muted">더 확인할 것: {c.check}</div>
+        <b>{c.id}</b> {wd(`baro.lbl.hyp_${c.id}`, {}, Lko(`hyp_${c.id}`))} — {c.pct} ({c.range[0]} ~ {c.range[1]}) · {c.strength} · {wn('baro.dg.counts', { s: c.support.length, o: c.oppose.length }, <>근거 {c.support.length} · 반대 {c.oppose.length}</>)}
+        {c.side === 'camera' && <span className="chip">{wd('baro.dg.camera', {}, '카메라')}</span>}{c.lean && <span className="muted">{wn('baro.dg.lean', { l: c.lean }, <> · 근거 하나에 크게 기댐({c.lean})</>)}</span>}</summary>
+      <div>{wn('baro.dg.cases', { c: c.cases.map((k) => `${k} ${wd(`baro.lbl.case_${k}`, {}, Lko(`case_${k}`))}`).join(' · ') }, <>관련 유형: {c.cases.map((k) => `${k} ${Lko(`case_${k}`)}`).join(' · ')}</>)}</div>
+      {c.support.length > 0 && <div>{wn('baro.dg.support', { t: c.support.map((x) => x.text).join(' · ') }, <>지지: {c.support.map((x) => x.text).join(' · ')}</>)}</div>}
+      {c.oppose.length > 0 && <div>{wn('baro.dg.oppose', { t: c.oppose.map((x) => x.text).join(' · ') }, <>반대: {c.oppose.map((x) => x.text).join(' · ')}</>)}</div>}
+      <div className="muted">{wn('baro.dg.check', { c: c.check }, <>더 확인할 것: {c.check}</>)}</div>
     </details>
   );
 }
