@@ -1,3 +1,8 @@
+점검 요청: 있음 — **F2 ④** `02288a7`(core +12 · baro) · CHECK_rc3 초안 + 사진 `8ad688f`. **먼저 볼 파일 셋**: `frontend/src/baro/fprunBody.tsx`(keep · zoomShare) · `frontend/src/core/app/windows.tsx`(sideOf · bound) · `docs/v070_reports/img/F2_side_by_side_dark_1920.png`
+  - 한 것: 나란히 연 창은 제 zoom(ownWhenBound) · 멎으면 묶음에 bar 수의 몫 → 다른 창이 제 bar 로(다시 알리지 않음) · 묶인 창에서만(core `BodyProps.bound` — 따르는 묶음은 S4-36 의 '멎을 때 한 번' 그대로) · 머리 "견줌 i / k". **몫은 bar 수의 몫**(층 수의 몫 대신 — bar 의 층 수가 비슷하면 같음 · 다르면 여쭘).
+  - 시험(빼면 짐): side_by_side 여덟(머리 · 몫으로 따라옴 — zoomShare 를 빼면 짐) · fprun_window 15(처음 S4-36 이 짐 → bound 로 고침) · fprun_frame 29 · channels 8 · zoom_kept 2 · trend 8 · v07 25 · 단위 519. 사진: 어둡게 1920 창 넷 — 머리의 설비 · 모델이 저마다 다름.
+  - 기다리는 동안 하는 것: 차례 6 걸음 4 ~ 6(Datum 몸 — 11/26 에 짜서 stash 로 둔 것을 되살림 · 그 뒤 바뀐 파일과 맞춤) → U-136 의 그림. U-번호와 부딪치는 줄: 없음.
+
 **v0.7.0-rc2 릴리스됨(05:17)** — https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc2 · 태그 `v0.7.0-rc2`(annotated · `2d94771`) · 가지 `bundle/v0.7.0-rc2` 밂 · ZIP 105,437,667 바이트(prerelease). 검토 전 넷(F2 ② · ③ · ⑤ · closed)은 07:00 의 점검에서. 그 사이: F2 ④ 몫의 확대 · 옛 틀의 spec 을 고친 파일 → spec 표(U-137).
 
 **rc2 의 점검 요청**(04:30 · RULE_rc_릴리스) — `release/Sherlock_BARo_ANDA_0.7.0-rc2.zip`(105437667 바이트 · 215 파일 · sha256 92c07b675f6a8cc0…). **먼저 볼 파일 셋**: ZIP 안의 `설치와_실행.txt` · `docs/CHECK_rc2.md` · `scripts/server_quiet_check.cjs`
