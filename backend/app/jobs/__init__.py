@@ -824,12 +824,15 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
                 mg = new.spill_margin if new.spill_dir is not None else (dataset.margin_summary(new, uids or None) if uids or not fresh else None)
                 if mg is not None and n_dummy and new.spill_dir is None:
                     mg = {**mg, "dummy_bars_out": n_dummy}
+                # (review S5-11 (가): a big load's 마진율 재현 is the stored one (dataset.py — not edited) — the dummy bars are in it, said)
+                n_mixed = margin_uids(fresh, new.bar_features)[1] if new.spill_dir is not None else 0
                 (job.db.setdefault("report", {}))["margin"] = mg
                 if mg:
-                    job.log("info", f"마진율 재현(표준 공식, 세그먼트 단위): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
-                                    + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}%" if mg["grade_match"] is not None else "")
-                                    + (f" · 더미 bar {n_dummy}개는 현장 값이 더미를 넣고 세어 맞춤에서 뺌" if n_dummy and new.spill_dir is None else ""))
-                entry.update(filter=job.db["filter"], rows=(job.db.get("preview") or {}).get("rows"))
+                    job.log("info", margin_line(mg, n_dummy if new.spill_dir is None else 0, n_mixed))
+                # (U-133 · review S5-11 조건 2: this load split the dummy layers off — a data set without it, reaching past
+                #  2026-11-25, is told to load those bars again; whether the column was read, so n 0 is known from n missing)
+                entry.update(filter=job.db["filter"], rows=(job.db.get("preview") or {}).get("rows"), dummy_split=DUMMY_SPLIT,
+                             additional_datum=bool((job.db.get("report") or {}).get("additional_datum_read")))
                 if job.db.get("margin_detail_columns") is not None:
                     new.info["margin_detail_columns"] = job.db["margin_detail_columns"]
             else:
@@ -1032,6 +1035,28 @@ def report_csv(job: Job) -> str:
 def report_json(job: Job) -> str:
     return json.dumps({"job_id": job.id, "summary": job.summary, "files": job.files, "logs": job.logs},
                       ensure_ascii=False, indent=1, default=str)
+
+
+DUMMY_SPLIT = 1  # (U-133: the receiving code's version that splits the dummy layers off — a DB load writes it in its upload entry)
+DUMMY_FROM = "2026-11-25"  # (the site writes ADDITIONAL_DATUM from this day — a load reaching it before the split mixed them in)
+
+
+def dummy_reload(d: dict) -> bool:
+    """U-133 (review S5-11 조건 2): a data set loaded from the DB, one of its loads reaching 2026-11-25 or later, made before the
+    receiving code split the dummy layers off — those bars carry their dummies (the receiving code is outside the engine key:
+    opening it again does not recompute them). Load those bars again."""
+    for u in d.get("uploads", []) or []:
+        if u.get("source") == "db" and not u.get("dummy_split") and str((u.get("filter") or {}).get("to") or "") >= DUMMY_FROM:
+            return True
+    return False
+
+
+def margin_line(mg: dict, n_out: int = 0, n_mixed: int = 0) -> str:
+    """The load's 마진율 재현 line — with the dummy bars left out (n_out) or, in a big load (its stored summary), mixed in (n_mixed)."""
+    return (f"마진율 재현(표준 공식, 세그먼트 단위): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
+            + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}%" if mg.get("grade_match") is not None else "")
+            + (f" · 더미 bar {n_out}개는 현장 값이 더미를 넣고 세어 맞춤에서 뺌" if n_out else "")
+            + (f" · 큰 불러오기 — 더미 bar {n_mixed}개가 맞춤에 섞임(현장 값이 더미를 넣고 셈)" if n_mixed else ""))
 
 
 def margin_uids(fresh: set, bf: pd.DataFrame) -> tuple[list[str], int]:

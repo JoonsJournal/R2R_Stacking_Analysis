@@ -34,3 +34,25 @@ def test_dummy_bars_are_left_out_of_the_site_value_match():
     assert margin_uids({"a", "b", "c"}, bf) == (["b", "c"], 1)  # (d is not fresh)
     assert margin_uids({"a", "d"}, bf) == ([], 2)
     assert margin_uids({"b"}, bf.drop(columns=["src"])) == (["b"], 0) and margin_uids(set(), bf) == ([], 0)
+
+
+def test_a_data_set_loaded_before_the_dummy_split_is_told_to_load_again():
+    """U-133 (review S5-11 조건 2): a DB load reaching 2026-11-25 or later without the split's mark → load those bars again;
+    a load with the mark, one before the 25th, a file data set — no."""
+    from app.jobs import DUMMY_SPLIT, dummy_reload
+    up = lambda to, **k: {"source": "db", "filter": {"from": "2026-11-20T00:00:00", "to": to}, **k}  # noqa: E731
+    assert dummy_reload({"uploads": [up("2026-11-26T10:00:00")]})
+    assert not dummy_reload({"uploads": [up("2026-11-26T10:00:00", dummy_split=DUMMY_SPLIT)]})
+    assert not dummy_reload({"uploads": [up("2026-11-24T23:59:59")]})
+    assert dummy_reload({"uploads": [up("2026-11-24T23:59:59"), up("2026-11-25T08:00:00")]})  # (one old load past the 25th is enough)
+    assert not dummy_reload({"uploads": [{"source": "file", "n_files": 3}]}) and not dummy_reload({})
+
+
+def test_the_margin_line_says_the_dummy_bars_left_out_or_mixed_in():
+    """U-133 (NOTE_1125d §9.4 · review S5-11 (가)): a usual load leaves the dummy bars out and says how many; a big load (its
+    stored summary — dataset.py not edited) says they are mixed in."""
+    from app.jobs import margin_line
+    mg = {"median_pp": 0.0, "p95_pp": 0.1, "grade_match": 1.0}
+    assert margin_line(mg).endswith("GRADE 일치율 100.0%")
+    assert margin_line(mg, n_out=3).endswith(" · 더미 bar 3개는 현장 값이 더미를 넣고 세어 맞춤에서 뺌")
+    assert margin_line(mg, n_mixed=2).endswith(" · 큰 불러오기 — 더미 bar 2개가 맞춤에 섞임(현장 값이 더미를 넣고 셈)")

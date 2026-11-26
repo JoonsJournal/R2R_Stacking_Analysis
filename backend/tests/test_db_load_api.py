@@ -85,6 +85,8 @@ def test_db_load_makes_a_site_dataset_with_db_rolls(client):
     info = next(d for d in c.get("/datasets").json() if d["id"] == ds_id)
     assert info["source"] == "db" and info["site"] == "test" and info["schema_version"] == 3
     assert info["name"] == "test 2026-11-03~2026-11-03" and info["uploads"][0]["filter"]["boundary"] == "time"
+    # (U-133 · review S5-11 조건 2: the load writes that it split the dummy layers off — this data set is never told to load again)
+    assert info["uploads"][0]["dummy_split"] == 1 and info["uploads"][0]["additional_datum"] in (True, False) and info["dummy_reload"] is False
     eqs = c.get(f"/equipments?dataset={ds_id}").json()
     assert sorted(e["equip_id"] for e in eqs) == ["SEQ4", "SEQ5", "SEQ6"]
     m = c.get(f"/equipments/SEQ4/matrix?dataset={ds_id}&product=MODEL-Y").json()

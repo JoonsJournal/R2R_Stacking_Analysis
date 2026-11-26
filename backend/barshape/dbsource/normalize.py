@@ -117,6 +117,7 @@ def normalize(names: list[str], rows, site_id: str, f: Filter | None = None,
         return [], rep
     gap_min = gap_minutes() if gap_min is None else gap_min
     df = frame(names, rows, tz)
+    rep["additional_datum_read"] = "additional_datum" in df  # (U-133: the column was read — n 0 is then known, not missing)
     df["piece"] = bar_pieces(df, gap_min)
     bars: list[formats.RawFile] = []
     for (equip, roll, bar_no, _), b in df.groupby(["equip_name", "roll", "bar_no", "piece"], sort=False):
