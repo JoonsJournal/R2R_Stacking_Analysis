@@ -9,11 +9,11 @@ import { RT_COND } from './fprunOptions';
 import { DATUM_OPTIONS } from './order6Options';
 import './terms';
 
-describe('Datum 추세 — steps 1 ~ 3', () => {
+describe('Datum 추세 — steps 1 ~ 4', () => {
   const k = KINDS.list.find((x) => x.id === 'rolldatum')!;
-  it("in rc8's row's place · off with its reason until its body (걸음 4)", () => {
+  it("in rc8's row's place · its body (걸음 4) — not done yet: a build given out opens the old frame's tab", () => {
     expect(k.ribbon?.map((r) => `${r.tab} ${r.group} ${r.big ? 'big' : 'small'}`)).toEqual(['tab.roll baro.g.flow big']);
-    expect([k.off, t(k.off!)]).toEqual(['baro.off.order6Body', '새 틀의 창으로 옮기는 중 — 지금은 옛 틀에서 엽니다']);
+    expect([k.off, k.done, typeof k.toOld, k.Body.name]).toEqual([undefined, undefined, 'function', 'DatumBody']);
     expect(t(k.term)).toBe('Datum 추세');
   });
   it('one model at a time — several paged · the rolls · bar picked are marks', () => {
@@ -26,7 +26,7 @@ describe('Datum 추세 — steps 1 ~ 3', () => {
     for (const o of DATUM_OPTIONS.slice(0, 3)) { expect(t(o.term)).not.toBe(o.term); for (const x of o.values ?? []) expect(t(x.term)).not.toBe(x.term); }
   });
   it('its commands: 전체 범위 · 값 맞춤 · 발자국 재생 · FP 연속 차트에서 보기 — off with their reason while the part cannot', () => {
-    expect(k.commands?.map((c) => c.id)).toEqual(['datum.full', 'datum.valueFit', 'datum.play', 'datum.toFp']);
+    expect(k.commands?.map((c) => c.id)).toEqual(['datum.full', 'datum.valueFit', 'datum.pairClear', 'datum.play', 'datum.toFp']);
     const play = k.commands!.find((c) => c.id === 'datum.play')!;
     expect(play.when?.({ can: () => false } as never)).toBe('baro.off.datum.play');
     expect(play.when?.({ can: () => true } as never)).toBeNull();

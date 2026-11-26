@@ -53,8 +53,9 @@ const BASE = process.argv[2];
     await row(a, 2, 0).locator('.core-fold').click(); await row(a, 3, 0).locator('.core-fold').click(); await a.waitForTimeout(300);
     await row(a, 4, 0).click(); await row(a, 4, 1).click({ modifiers: ['Meta'] }); await a.waitForTimeout(200);
     await tab(a, 'tab.roll'); await a.waitForTimeout(150);
-    // (5단계 차례 5: 롤 경향 is a 2판 window now — the old row of the example is Datum 추세, still the old frame's)
-    const trend = a.locator('[data-cmd="baro.roll.datum"]');
+    // (5단계 차례 5: 롤 경향 is a 2판 window now; 차례 6: Datum 추세 is a kind not done yet — in a build given out its command goes
+    //  to the old frame's tab, marked: the example)
+    const trend = a.locator('.core-ribbon [data-cmd="open.rolldatum"]');
     check('ARCH_07 6.2 · S4-21: an analysis not moved yet is on; its mark is a small icon (no words) and the tooltip\'s line says it',
       (await trend.getAttribute('aria-disabled')) === null && (await trend.locator('[data-badge] svg').count()) === 1 && (await trend.locator('[data-badge]').textContent()) === ''
       && (await trend.getAttribute('data-tip-note')) === '옛 틀에서 엽니다');
@@ -110,7 +111,7 @@ const BASE = process.argv[2];
       await row(d, 2, 0).locator('.core-fold').click(); await row(d, 3, 0).locator('.core-fold').click(); await d.waitForTimeout(400);
       await row(d, 4, 0).click(); await d.waitForTimeout(150);
       await d.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await d.waitForTimeout(100);
-      await Promise.all([d.waitForURL(/\/roll\//, { timeout: 15000 }), d.click('[data-cmd="baro.roll.datum"]')]);
+      await Promise.all([d.waitForURL(/\/roll\//, { timeout: 15000 }), d.click('.core-ribbon [data-cmd="open.rolldatum"]')]);
       await d.waitForTimeout(1000);
       check('6.1: the data set in use goes with it (not the old app\'s default)', new URL(d.url()).searchParams.get('dataset') === other.id, d.url());
     }

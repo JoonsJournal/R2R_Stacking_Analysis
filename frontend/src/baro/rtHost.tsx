@@ -15,14 +15,15 @@ const OUT_OF: Record<string, RtCond['out']> = { incl: 'in', excl: 'out', only: '
 const OUT_TO: Record<RtCond['out'], string> = { in: 'incl', out: 'excl', only: 'only' };
 
 /** `q`: any question over the rolls (its root · target are what the trend and the diagnosis ask about); `o`: the window's
- *  options (the group's `rtOut` · `rtPick` among them); `setOpt`: writes an option. */
-export function useRtHost({ win, q, o, setOpt }: { win: string; q: Pick<Question, 'root' | 'target'> | null; o: Record<string, unknown>; setOpt: (k: string, v: unknown) => void }): WinRt {
+ *  options (the group's `rtOut` · `rtPick` among them); `setOpt`: writes an option; `ask` false: the condition alone — no
+ *  trend, no diagnosis asked (5단계 차례 6: Datum 추세 sets the condition, it does not read the trend). */
+export function useRtHost({ win, q, o, setOpt, ask = true }: { win: string; q: Pick<Question, 'root' | 'target'> | null; o: Record<string, unknown>; setOpt: (k: string, v: unknown) => void; ask?: boolean }): WinRt {
   const cond = useMemo<RtCond>(() => {
     const pick = o.rtPick as { only?: string[] | null; drop?: string[] } | null;
     return { out: OUT_OF[o.rtOut as string] ?? 'in', only: pick?.only ?? null, drop: pick?.drop ?? [] };
   }, [o.rtOut, o.rtPick]);
   const target = q?.target ?? '';
-  const qRt = useMemo<Question | null>(() => (q ? { what: 'rolltrend', root: q.root, target } : null), [q?.root, target]); // eslint-disable-line react-hooks/exhaustive-deps
+  const qRt = useMemo<Question | null>(() => (q && ask ? { what: 'rolltrend', root: q.root, target } : null), [q?.root, target, ask]); // eslint-disable-line react-hooks/exhaustive-deps
   const base = useResult(`${win}:rt`, qRt, 'sum');
   const baseData = (base.cell?.state === 'ready' || base.cell?.state === 'stale') ? (base.cell.data as RollTrend) : null;
   const exclude = useMemo(() => excludeOf(baseData, cond), [baseData, cond]);

@@ -494,6 +494,7 @@ registerTerms({
   'baro.cmd.datum.play': '발자국 재생', 'baro.cmd.datum.playOne': '발자국을 bar 차례로 재생 — 다시 누르면 멈춤',
   'baro.cmd.datum.toFp': 'FP 연속 차트에서 보기', 'baro.cmd.datum.toFpOne': '고른 bar 를 묶음의 지금 bar 로 — FP 연속 차트가 그 bar 의 처음 20 층으로',
   'baro.off.datum.play': '롤을 고르면 재생합니다', 'baro.off.datum.toFp': 'bar 를 하나 고르면 씁니다',
+  'baro.datum.head.pair': '이동 지도: {a} → {b}', 'baro.datum.pairClear': '이동 지도 닫기', 'baro.off.datum.pair': '두 bar 를 고르면(bar 하나 뒤 Shift+클릭) 이동 지도가 열립니다',
   'baro.chain.head.cur': '결론: {roll} (지금 bar 의 롤)',
   'baro.chain.head.firstPicked': '결론: {roll} (고른 롤의 첫)',
   'baro.chain.head.firstRoll': '첫 롤 — 롤을 고르면 그 롤들',

@@ -8,6 +8,8 @@ import { two } from './order5Commands';
 
 export const DATUM_COMMANDS: CommandDef[] = [
   ...two('rolldatum', 'datum'),
+  // (Q2: the move map's × — the head's; no place of its own)
+  { id: 'datum.pairClear', term: 'baro.datum.pairClear', scope: 'window', needs: 'view', when: (c) => (c.can?.('datum.pairClear') ? null : 'baro.off.datum.pair') },
   { id: 'datum.play', term: 'baro.cmd.datum.play', one: 'baro.cmd.datum.playOne', icon: 'play', scope: 'window', needs: 'view',
     place: { ribbon: { tab: kindTab('rolldatum'), group: 'baro.cmd.fprun.g.look' }, tools: 40, search: true },
     when: (c) => (c.can?.('datum.play') ? null : 'baro.off.datum.play') },

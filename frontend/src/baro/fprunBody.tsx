@@ -36,6 +36,13 @@ import { FPRUN_KEYS as KEYS, FPRUN_RT as RT, rollsOf } from './fprunRolls';
 /** A wheel or a drag rests this long → its last zoom is kept (S4-36). */
 const ZOOM_REST = 250;
 
+/** The group's `fpFocus` if it was given just now (Datum 추세's command — 5단계 차례 6 Q4). */
+const FOCUS_MS = 10000;
+const freshFocus = (v: unknown): { uid: string; nonce: number } | null => {
+  const f = v as { uid?: string; nonce?: number } | null | undefined;
+  return f && typeof f.uid === 'string' && typeof f.nonce === 'number' && Date.now() - f.nonce < FOCUS_MS ? { uid: f.uid, nonce: f.nonce } : null;
+};
+
 export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, tip, report, say, bound }: BodyProps) {
   const reportRef = useRef(report); reportRef.current = report; // (step 11: the chart's head line · notes go to the frame)
   // 12-가 (ARCH_05 6.9 ⑥-가 · S2-26): the chart draws with the theme's colour names and the frame's text sizes
@@ -147,7 +154,12 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   }, [share?.at, answer]); // eslint-disable-line react-hooks/exhaustive-deps
   const data = useMemo<WinData>(() => ({ full: { data: answer, err: cell?.state === 'failed' ? cell.why ?? '' : null, retry: res.start } }), [answer, cell?.state, cell?.why]); // eslint-disable-line react-hooks/exhaustive-deps
   // step 11: the inner rows are hidden — the frame's tool row draws the window's options · commands (ARCH_05 6.9 ⑦)
-  const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} chrome="frame" onFrame={(f) => reportRef.current?.({ line: f.line, notes: f.notes })} />, [r]);
+  // 5단계 차례 6 (Q4): Datum 추세's "FP 연속 차트에서 보기" — the group's `fpFocus` (a fresh one: given within FOCUS_MS — a
+  // window opened for it takes it, one opened later does not); said back (`fpFocusAck` — Datum opens a chart when none says)
+  const [fpFocus, setFpFocus] = useState<{ uid: string; nonce: number } | null>(() => freshFocus(view.get('fpFocus')));
+  useEffect(() => view.sub('fpFocus', () => { const f = freshFocus(view.get('fpFocus')); if (f) { setFpFocus(f); view.live('fpFocusAck', f.nonce, 'ptr'); } }), [view]);
+  useEffect(() => { if (fpFocus) view.live('fpFocusAck', fpFocus.nonce, 'ptr'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} chrome="frame" focus={fpFocus} onFrame={(f) => reportRef.current?.({ line: f.line, notes: f.notes })} />, [r, fpFocus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!r.rolls.length) return null;
   return (

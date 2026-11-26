@@ -10,7 +10,7 @@
 // (map + pattern). GET /equipments/{eq}/datum-trend.
 import { ChartTools } from '../../components/ChartTools';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { api, type DatumTrend } from '../../api';
+import { api, type DatumMap, type DatumTrend } from '../../api';
 import { BarAxisHead } from '../../components/BarAxisHead';
 import { FragmentLine } from '../../components/FragmentLine';
 import { LoadState } from '../../components/LoadState';
@@ -22,15 +22,25 @@ import { useAxisNav, useRollAxis } from '../../lib/useRollAxis';
 import { fitDomain } from '../../lib/valueFit';
 import { barHref } from '../../lib/format';
 import { keyName } from '../../lib/interaction';
-import { useAppNav } from '../../lib/nav';
 import { useSessionState } from '../../lib/viewState';
-import { choose, setPointer, usePointer, useSpanFollow } from '../../lib/link';
-import { openMenu } from '../../lib/contextMenu';
 import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { dropBars, setRtCond } from '../../lib/rollTrend';
-import { useUI } from '../../store';
+import { useLinkPointer, useLinkSpanFollow, useWinLink } from '../../lib/winLink';
+import { WinRtContext } from '../../lib/winRt';
+import { useWinStore } from '../../lib/winStore';
 import { PositionLine } from '../../components/PositionLine';
 import { useRowHeight } from '../../lib/rowHeight';
+
+/** 5단계 차례 6 걸음 4: what a 2판 window gives — the answers (the frame's store: the trend · the two bars' map), the
+ *  scatter's two indexes (the window's options — Q1), the two bars of the move map (the window's view — Q2) and the
+ *  footprint's playing (the window's command — Q3); rc8's selects · [▶ 재생] · tools · the state line's buttons are not
+ *  drawn there (the frame's tool row and commands). The group's zoom · tool through `useWinStore`, the channels through
+ *  `useWinLink`, the condition through `WinRtContext`; the old frame: rc8's own, as they were. */
+export type DatumGiven = {
+  d: DatumTrend | null; err: string | null; retry: () => void; map: DatumMap | null;
+  sx: string; sy: string; pair: [number, number] | null; setPair: (p: [number, number] | null) => void;
+  play: number | null; setPlay: (i: number | null) => void;
+};
 
 // RC5 4: the rows in this order (전단: no Datum shear component is computed — the row says so, nothing is added)
 const CHARTS: [string, string][] = [['translation_md', '이동 MD'], ['translation_cd', '이동 CD'], ['scale_x', '간격 Δx'], ['scale_y', '간격 Δy'],
@@ -41,31 +51,41 @@ const INDEX = (): [string, string][] => [['tilt_um_per_layer', L('tilt')], ['sca
 const VDom = createContext<{ dom: Record<string, [number, number]>; set: (k: string, d: [number, number] | null) => void; span?: [string, string] | null;
   onSpan?: (a: string, b: string) => void; menu?: (uid: string, x: number, y: number) => boolean; hasSel?: () => boolean; clearSel?: () => void }>({ dom: {}, set: () => {} }); // (RC7 3-2 · 3-4: drag = bar range, the menu, Esc)
 
-export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
-  eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; onToFp?: (uid: string) => void;
+export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp, given }: {
+  eq: string; product: string | null; rolls: string[]; selUid?: string | null; onBar?: (uid: string) => void; onToFp?: (uid: string) => void; given?: DatumGiven;
 }) {
-  const [d, err, , retry] = useAsync(() => (rolls.length ? api.datumTrend(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]);
+  const [d0, err0, , retry0] = useAsync(() => (rolls.length && !given ? api.datumTrend(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(','), !!given]);
+  const d = given ? given.d : d0, err = given ? given.err : err0, retry = given ? given.retry : retry0;
   const { axis, box } = useRollAxis(eq, product, rolls);
-  const [sx, setSx] = useSessionState('roll', 'datum.sx', 'translation_md');
-  const [sy, setSy] = useSessionState('roll', 'datum.sy', 'final_margin');
-  const [pair, setPair] = useState<[number, number] | null>(null);
+  const [sx0, setSx] = useSessionState('roll', 'datum.sx', 'translation_md');
+  const [sy0, setSy] = useSessionState('roll', 'datum.sy', 'final_margin');
+  const sx = given ? given.sx : sx0, sy = given ? given.sy : sy0;
+  const [pair0, setPair0] = useState<[number, number] | null>(null);
+  const pair = given ? given.pair : pair0, setPair = given ? given.setPair : setPair0;
   const [vdom, setVdom] = useState<Record<string, [number, number]>>({});
-  const axisTool = useUI((st) => st.axisTool);
+  const S = useWinStore(), Lk = useWinLink();
+  const rtHost = useContext(WinRtContext); // (the group's condition in a 2판 window — no trend asked here; the old frame: rc8's)
+  const setCond = rtHost ? rtHost.set : setRtCond, drop = rtHost ? rtHost.drop : dropBars;
+  // (5단계 차례 6 걸음 4: a 2판 window's 전체 범위 · 값 맞춤 — the frame's commands; the old frame: ChartTools' buttons)
+  useEffect(() => { Lk.handle({ 'datum.full': () => { S.getState().set({ rollZoom: null }); }, 'datum.valueFit': () => { setVdom({}); } }); }, [Lk, S]);
+  const axisTool = S((st) => st.axisTool);
   const [span, setSpan] = useState<[string, string] | null>(null);
-  const letGo = useSpanFollow(span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere)
-  const nav = useAppNav();
+  const letGo = useLinkSpanFollow(Lk, span, setSpan); // (RC8 묶음 B · U-7: the one selection's span — let go everywhere)
+  const nav = Lk.nav;
   const menuRef = useRef<{ menu: (uid: string, x: number, y: number) => boolean } | null>(null);
   const vdomCtx = useMemo(() => ({ dom: vdom, set: (k: string, v: [number, number] | null) => setVdom((m) => { const n = { ...m }; if (v) n[k] = v; else delete n[k]; return n; }), span,
-    onSpan: (a: string, b: string) => { setSpan([a, b]); choose({ uid: a, span: { bars: [a, b], layers: null } }); },
+    onSpan: (a: string, b: string) => { setSpan([a, b]); Lk.choose({ uid: a, span: { bars: [a, b], layers: null } }); },
     menu: (uid: string, x: number, y: number) => menuRef.current?.menu(uid, x, y) ?? false, hasSel: () => !!span, clearSel: () => letGo() }), [vdom, span]); // eslint-disable-line react-hooks/exhaustive-deps -- (letGo: a new function each render, the same act)
   const [balloon, setBalloon] = useState<number | null>(null);
-  const [play, setPlay] = useState<number | null>(null);
-  const [map] = useAsync(() => (pair ? api.datumMap(eq, { product, rolls, a: pair[0], b: pair[1] }) : Promise.resolve(null)), [eq, product, rolls.join(','), pair?.[0], pair?.[1]]);
+  const [play0, setPlay0] = useState<number | null>(null);
+  const play = given ? given.play : play0, setPlay = given ? given.setPlay : setPlay0;
+  const [map0] = useAsync(() => (pair && !given ? api.datumMap(eq, { product, rolls, a: pair[0], b: pair[1] }) : Promise.resolve(null)), [eq, product, rolls.join(','), pair?.[0], pair?.[1], !!given]);
+  const map = given ? given.map : map0;
   useEffect(() => {  // footprint playback
     if (play == null || !d) return;
     const t = setTimeout(() => setPlay(play + 1 < d.bars.length ? play + 1 : null), 350);
     return () => clearTimeout(t);
-  }, [play, d]);
+  }, [play, d]); // eslint-disable-line react-hooks/exhaustive-deps -- (setPlay: rc8's setter, or the window's — the same act)
   const selIdx = useMemo(() => (d && selUid ? d.bars.findIndex((b) => b.uid === selUid) : -1), [d, selUid]);
   if (!rolls.length) return <div className="empty small">③ 매트릭스에서 롤을 고르세요</div>;
   if (!d || !axis) return <div ref={box}><LoadState err={err} onRetry={retry} label="Datum 추세를 계산하는 중…" compact /></div>;
@@ -82,16 +102,16 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
   const marks = d.bars.map((b, i) => (b.restart || b.pause_before_min || b.cam_off ? i : -1)).filter((i) => i >= 0);
   const lab = (u: string) => d.bars.find((b) => b.uid === u)?.label ?? u;
   const spanUids = (sp: [string, string]) => { const a = d.bars.findIndex((b) => b.uid === sp[0]), e = d.bars.findIndex((b) => b.uid === sp[1]); return a < 0 || e < 0 ? [] : d.bars.slice(Math.min(a, e), Math.max(a, e) + 1).map((b) => b.uid); };
-  const zoomTo = (sp: string[]) => { const ka = axis.index.get(sp[0]), kz = axis.index.get(sp[sp.length - 1]); if (ka != null && kz != null) useUI.getState().set({ rollZoom: [ka, kz + 1] }); };
+  const zoomTo = (sp: string[]) => { const ka = axis.index.get(sp[0]), kz = axis.index.get(sp[sp.length - 1]); if (ka != null && kz != null) S.getState().set({ rollZoom: [ka, kz + 1] }); };
   menuRef.current = { menu: (uid, x, y) => {  // RC7 3-4 (lib/chartMenus): in the span its menu, outside it let go, nothing chosen the bar's
     if (span) {
       const sp = spanUids(span);
       if (!sp.includes(uid)) { letGo(); return true; }
-      openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => letGo(),
-        only: () => { setRtCond({ only: sp, drop: [] }); letGo(); }, drop: () => { dropBars(sp); letGo(); } }, x, y, 'datum'));
+      Lk.menu({ uid, ...barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => letGo(),
+        only: () => { setCond({ only: sp, drop: [] }); letGo(); }, drop: () => { drop(sp); letGo(); } }, x, y, 'datum') });
       return true;
     }
-    openMenu(barPointMenu({ label: lab(uid), open: () => nav(barHref(uid)), fit: () => setVdom({}), full: () => useUI.getState().set({ rollZoom: null }) }, x, y, 'datum'));
+    Lk.menu({ uid, ...barPointMenu({ label: lab(uid), open: () => nav(barHref(uid)), fit: () => setVdom({}), full: () => S.getState().set({ rollZoom: null }) }, x, y, 'datum') });
     return true;
   } };
   return (
@@ -113,16 +133,16 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
           <button type="button" className="btn sm" data-testid="datum-span-bar" onClick={() => nav(barHref(spanUids(span)[0] ?? span[0]))}>Bar 보기에서 열기</button>
           <button type="button" className="btn sm" data-testid="datum-span-zoom" onClick={() => zoomTo(spanUids(span))}>이 구간 확대</button>
           <button type="button" className="btn sm" aria-label="선택 해제" data-testid="datum-span-clear" onClick={() => letGo()}>해제</button></span>)}
-        {balloon != null && d.bars[balloon] && (<span className="row" style={{ gap: 6 }} data-testid="datum-balloon">
+        {!given && balloon != null && d.bars[balloon] && (<span className="row" style={{ gap: 6 }} data-testid="datum-balloon">
           선택: <b>{d.bars[balloon].label}</b>
           <button type="button" className="btn sm" data-testid="datum-to-fp" onClick={() => onToFp?.(d.bars[balloon].uid)}>FP 차트에서 1~20층 보기</button>
           <button type="button" className="btn sm" aria-label="선택 해제" onClick={() => setBalloon(null)}>해제</button>
         </span>)}
       </div>
       <div className="small panel-title">성분 추세 (bar 순서, 롤 중앙값 기준) · Datum 품질 (bar 마다)
-        <span className="muted" style={{ fontWeight: 400 }} data-testid="datum-hint"> · 휠 = 페이지 · {keyName()}+휠 = 확대 · Shift+휠 = 그 줄의 값 축 · Shift+끌기 = 이동 · 클릭 = 선택 (Shift+클릭 = 두 bar 비교) · 두 번 클릭 = ④</span>
+        {!given && <span className="muted" style={{ fontWeight: 400 }} data-testid="datum-hint"> · 휠 = 페이지 · {keyName()}+휠 = 확대 · Shift+휠 = 그 줄의 값 축 · Shift+끌기 = 이동 · 클릭 = 선택 (Shift+클릭 = 두 bar 비교) · 두 번 클릭 = ④</span>}
 </div>
-      <ChartTools name="datum" tool={axisTool} setTool={(t) => useUI.getState().set({ axisTool: t })} onFullRange={() => useUI.getState().set({ rollZoom: null })} onValueFit={() => setVdom({})} noParity />
+      {!given && <ChartTools name="datum" tool={axisTool} setTool={(t) => S.getState().set({ axisTool: t })} onFullRange={() => S.getState().set({ rollZoom: null })} onValueFit={() => setVdom({})} noParity />}
       <BarAxisHead axis={axis} selUid={selUid} testid="datum-head" />
       <VDom.Provider value={vdomCtx}>
       <div className="datum-rows" data-testid="datum-rows">
@@ -137,7 +157,7 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
         <div>
           <div className="row small" style={{ gap: 6 }}>
             <span className="panel-title">첫 층 발자국</span>
-            <button type="button" className="btn sm" data-testid="datum-play" onClick={() => setPlay(play == null ? 0 : null)}>{play == null ? '▶ 재생' : '■ 멈춤'}</button>
+            {!given && <button type="button" className="btn sm" data-testid="datum-play" onClick={() => setPlay(play == null ? 0 : null)}>{play == null ? '▶ 재생' : '■ 멈춤'}</button>}
           </div>
           <Footprint d={d} cur={play ?? (selIdx >= 0 ? selIdx : null)} />
           {pair && (
@@ -152,10 +172,10 @@ export function RollDatum({ eq, product, rolls, selUid, onBar, onToFp }: {
         <div>
       <div className="row small" style={{ gap: 6, marginTop: 6 }}>
         <span className="panel-title">Datum ↔ 형상·마진</span>
-        <select className="select sm" aria-label="가로 (Datum 성분)" value={sx} onChange={(e) => setSx(e.target.value)}>
-          {CHARTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <select className="select sm" aria-label="세로 (지수)" data-testid="datum-scatter-y" value={sy} onChange={(e) => setSy(e.target.value)}>
-          {INDEX().map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        {!given && <select className="select sm" aria-label="가로 (Datum 성분)" value={sx} onChange={(e) => setSx(e.target.value)}>
+          {CHARTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
+        {!given && <select className="select sm" aria-label="세로 (지수)" data-testid="datum-scatter-y" value={sy} onChange={(e) => setSy(e.target.value)}>
+          {INDEX().map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
         {(() => {
           const r = d.relation.find((x) => x.component === sx && x.index === sy);
           return <span data-testid="datum-rho">순위 상관 {r?.rho == null ? '–' : fmt(r.rho, 2)} · 다음 bar {r?.rho_lag1 == null ? '–' : fmt(r.rho_lag1, 2)} (bar {r?.n ?? 0}개)</span>;
@@ -174,7 +194,7 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
   unit?: string; out?: boolean[]; why?: (i: number) => string | null; quality?: boolean; // fix 17: bars left out of the change points (grey)
 }) {
   const ROW_H = useRowHeight(); // (RC8 U-10: the FP run chart's row height)
-  const nav = useAppNav();
+  const Lk = useWinLink(), nav = Lk.nav;
   const svgEl = useRef<SVGSVGElement | null>(null);
   // RC5 2.5: the common axis' controls — click = that bar chosen, double click = ④, the zoom key + wheel = the shared zoom
   const vd = useContext(VDom), manual = vd.dom[testid] ?? null;
@@ -205,8 +225,8 @@ function Row({ label, v, cp, axis, xs, x0s, bars, sel, marks, onPick, testid, un
     <svg ref={setSvg} width={W} height={H} className="datum-spark" data-testid={testid} data-cps={cp?.starts.length ?? 0} role="img" aria-label={label} style={{ display: 'block', borderTop: '1px solid var(--border)', touchAction: 'none' }}
       data-bar-x={JSON.stringify(bars.map((b, i) => [b.uid, Math.round((AXIS_L + x0s(i)) * 10) / 10]).filter((x) => (x[1] as number) >= AXIS_L - 0.5))}
       onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), u = axis.u(e.clientX - r.left - AXIS_L), b = axis.bars[Math.floor(u)];
-        setPointer(b && e.clientX - r.left >= AXIS_L ? b.uid : null); }}
-      onMouseLeave={() => setPointer(null)}>
+        Lk.setPointer(b && e.clientX - r.left >= AXIS_L ? b.uid : null); }}
+      onMouseLeave={() => Lk.setPointer(null)}>
       <text x={2} y={12} fontSize={10} fill={quality ? '#5B6470' : '#1C1F24'} fontWeight={quality ? 400 : 700}>{label}</text>
       <line x1={AXIS_L} x2={W - AXIS_R} y1={ys(0)} y2={ys(0)} stroke="var(--border)" />
       {vd.span && (() => { const a = axis.slot(vd.span[0]), b = axis.slot(vd.span[1]); if (!a || !b) return null; const l = AXIS_L + Math.min(a[0], b[0]), r = AXIS_L + Math.max(a[1], b[1]);
@@ -301,7 +321,7 @@ function median(v: number[]): number {
 
 /** The pointer's bar on the Datum trend (MULTIWINDOW 4.1 표시 겹): only this line re-renders when the pointer moves. */
 function DatumHover({ bars, X, H }: { bars: { uid: string }[]; X: (i: number) => number; H: number }) {
-  const hover = usePointer((p) => p.uid);
+  const hover = useLinkPointer(useWinLink(), (p) => p.uid);
   const i = hover ? bars.findIndex((b) => b.uid === hover) : -1;
   return i >= 0 ? <line x1={X(i)} x2={X(i)} y1={0} y2={H} stroke="#1C1F24" strokeWidth={1} data-testid="datum-hover" /> : null;
 }
