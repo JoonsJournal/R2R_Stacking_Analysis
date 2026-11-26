@@ -20,3 +20,17 @@ def test_dummy_of_src():
     assert ln.dummy_of(None) == 0 and ln.dummy_of({}) == 0 and ln.dummy_of("") == 0 and ln.dummy_of("not json") == 0
     assert ln.dummy_of({"dummy": {"n": 5}}) == 5 and ln.dummy_of(json.dumps({"dummy": {"n": 2}})) == 2
     assert ln.dummy_of({"dummy": {"n": None}}) == 0 and ln.dummy_of({"dummy": {"n": -1}}) == 0 and ln.dummy_of({"dummy": 3}) == 0
+
+
+def test_dummy_bars_are_left_out_of_the_site_value_match():
+    """U-133 (NOTE_1125d §9.4): a dummy bar's site MARGIN · GRADE count its dummy layers — the load's 마진율 재현 weighs the
+    other fresh bars and says how many it left out."""
+    import json
+
+    import pandas as pd
+
+    from app.jobs import margin_uids
+    bf = pd.DataFrame({"uid": ["a", "b", "c", "d"], "src": [json.dumps({"dummy": {"n": 3}}), "{}", {"dummy": {"n": 0}}, {"dummy": {"n": 5}}]})
+    assert margin_uids({"a", "b", "c"}, bf) == (["b", "c"], 1)  # (d is not fresh)
+    assert margin_uids({"a", "d"}, bf) == ([], 2)
+    assert margin_uids({"b"}, bf.drop(columns=["src"])) == (["b"], 0) and margin_uids(set(), bf) == ([], 0)

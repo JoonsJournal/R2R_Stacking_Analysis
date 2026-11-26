@@ -25,7 +25,7 @@ import pandas as pd
 from barshape import dataset, dedup, formats, segments
 from barshape.dbsource.cancel import CancelToken
 
-from .. import aggregate
+from .. import aggregate, layer_name
 from ..store import store
 
 STAGES = [
@@ -819,11 +819,16 @@ def common(job: Job, raws: list[formats.RawFile], fmts: list[str], meta, reg, ac
                     new.db_rows = job.db.get("db_rows", new.db_rows)
                 # 마진율 재현 per segment (the analysis core's values next to the DB's, after the restart split)
                 fresh = set(new.bar_features.uid) - set(base.bar_features.uid) if len(base.bar_features) else set(new.bar_features.uid)
-                mg = new.spill_margin if new.spill_dir is not None else dataset.margin_summary(new, sorted(fresh) or None)
+                # (U-133 · NOTE_1125d §9.4: a dummy bar's site MARGIN · GRADE count its dummy layers — left out of the match, said)
+                uids, n_dummy = margin_uids(fresh, new.bar_features)
+                mg = new.spill_margin if new.spill_dir is not None else (dataset.margin_summary(new, uids or None) if uids or not fresh else None)
+                if mg is not None and n_dummy and new.spill_dir is None:
+                    mg = {**mg, "dummy_bars_out": n_dummy}
                 (job.db.setdefault("report", {}))["margin"] = mg
                 if mg:
                     job.log("info", f"마진율 재현(표준 공식, 세그먼트 단위): 오차 중앙값 {mg['median_pp']} %p · p95 {mg['p95_pp']} %p"
-                                    + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}%" if mg["grade_match"] is not None else ""))
+                                    + (f" · GRADE 일치율 {mg['grade_match'] * 100:.1f}%" if mg["grade_match"] is not None else "")
+                                    + (f" · 더미 bar {n_dummy}개는 현장 값이 더미를 넣고 세어 맞춤에서 뺌" if n_dummy and new.spill_dir is None else ""))
                 entry.update(filter=job.db["filter"], rows=(job.db.get("preview") or {}).get("rows"))
                 if job.db.get("margin_detail_columns") is not None:
                     new.info["margin_detail_columns"] = job.db["margin_detail_columns"]
@@ -1027,3 +1032,13 @@ def report_csv(job: Job) -> str:
 def report_json(job: Job) -> str:
     return json.dumps({"job_id": job.id, "summary": job.summary, "files": job.files, "logs": job.logs},
                       ensure_ascii=False, indent=1, default=str)
+
+
+def margin_uids(fresh: set, bf: pd.DataFrame) -> tuple[list[str], int]:
+    """U-133 (NOTE_1125d §9.4): the bars the 마진율 재현 weighs — the fresh ones less the dummy bars (their site MARGIN ·
+    GRADE count the dummy layers: another range than ours, not an error) — and how many were left out."""
+    if "src" not in getattr(bf, "columns", ()) or not fresh:
+        return sorted(fresh), 0
+    dummies = {str(u) for u, src in zip(bf["uid"], bf["src"]) if u in fresh and layer_name.dummy_of(src) > 0}
+    return sorted(fresh - dummies), len(dummies)
+
