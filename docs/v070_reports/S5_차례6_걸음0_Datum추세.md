@@ -1,4 +1,4 @@
-# 5단계 차례 6 — 걸음 0 (Datum 추세) · 11/26 10:45
+# 5단계 차례 6 — 걸음 0 (Datum 추세) · 11/26 10:37
 
 근거: `START_S5` 의 차례 6 줄("Datum 추세 · 보통") · `S5_걸음0_롤_창.md` 의 줄("롤 여럿 + 고른 bar · 옵션 13 · store 5 · 상태 9 · `datum-trend` · `datum-map` · C-18 막음 10 · 보통") · rc8 의 코드(`views/roll/RollDatum.tsx` 307 줄 · `views/RollView.tsx` 의 `onToFp`). 코드 0 줄(이 한 장). 차례 5 와 같은 길 — 롤의 꼴은 `baro/modelRolls` · 통로는 `useFprunLink` · 가게는 `useWinStoreOf` · 분석 조건은 `useWinRt`(차례 5 에서 만든 것을 그대로 씀).
 
