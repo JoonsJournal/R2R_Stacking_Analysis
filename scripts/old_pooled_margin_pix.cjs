@@ -26,6 +26,9 @@ const SCENES = [{ name: 'pooled', rolls: '', tab: 'pooled' }, { name: 'margin_no
       const loc = sc.tab === 'pooled' ? p.locator('.panel', { has: p.locator('select[aria-label="풀링 지수"]') }).last() : p.getByTestId('margin-grade');
       await loc.waitFor({ timeout: 60000 }); await p.waitForTimeout(3500); await p.mouse.move(5, 5); await p.waitForTimeout(300);
       await loc.scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
+      // (11/26: a native <select> was drawn 4 px wider or narrower within one boot — the same code differed; the picture is
+      //  of our code, not of the system's controls: drawn without the native look in both the baseline and the compare)
+      await p.addStyleTag({ content: 'select { -webkit-appearance: none !important; appearance: none !important; }' }); await p.waitForTimeout(200);
       // (the server's time the 마진·Grade head says — "55 ms" — differs every run, its width too: written as "0 ms" first)
       await loc.evaluate((e) => { for (const el of e.querySelectorAll('*')) if (el.childElementCount === 0 && /^\s*\d+ ms\s*$/.test(el.textContent ?? '')) el.textContent = '0 ms'; });
       shots[sc.name] = await loc.screenshot();

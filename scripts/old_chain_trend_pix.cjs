@@ -39,6 +39,9 @@ const SCENES = [
       const loc = sc.diag ? p.getByTestId('diag-panel') : sc.tab === 'chain' ? p.getByTestId('quality-chain') : p.getByTestId('roll-trend');
       await p.mouse.move(5, 5); await p.waitForTimeout(300);
       await loc.scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
+      // (11/26: a native <select> was drawn 4 px wider or narrower within one boot — the same code differed; the picture is
+      //  of our code, not of the system's controls: drawn without the native look in both the baseline and the compare)
+      await p.addStyleTag({ content: 'select { -webkit-appearance: none !important; appearance: none !important; }' }); await p.waitForTimeout(200);
       // (a server's time — "55 ms" · "2.1 s" — differs every run, its width too: written as "0 ms" first)
       await loc.evaluate((e) => { for (const el of e.querySelectorAll('*')) if (el.childElementCount === 0 && /^\s*\d+(\.\d+)? (ms|s)\s*$/.test(el.textContent ?? '')) el.textContent = '0 ms'; });
       shots[sc.name] = await loc.screenshot();
