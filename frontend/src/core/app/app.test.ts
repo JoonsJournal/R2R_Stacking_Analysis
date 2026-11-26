@@ -148,3 +148,14 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
     expect(offOf(off, { ...c0, hit: ref('box', 'A1') })).toBeTruthy();
   });
 });
+
+describe('F2 ①: the set a window resolves against (review S5-17)', () => {
+  it("the group's when it follows · its own bound set · null while that set is not there", async () => {
+    const { setOfWindow } = await import('./selection');
+    const g = { id: 'g' } as never, own = { id: 'own' } as never;
+    expect(setOfWindow(g, { own }, { set: 'follow' })).toBe(g);
+    expect(setOfWindow(g, { own }, undefined)).toBe(g);
+    expect(setOfWindow(g, { own }, { set: 'own' })).toBe(own);
+    expect(setOfWindow(g, {}, { set: 'own' })).toBeNull();
+  });
+});

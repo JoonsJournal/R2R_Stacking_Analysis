@@ -59,6 +59,12 @@ export type Selection = {
   step(units: TargetRef[], at: number, d: 1 | -1): boolean;
 };
 
+/** F2 ① (review S5-17 — the Fable read: `binding.set` was read by nobody): the set a window resolves against — the
+ *  group's (the explorer's) when it follows, else its own bound set (null while that set is not there). */
+export function setOfWindow(groupSet: TargetSet | null | undefined, sets: Record<string, TargetSet>, binding: { set: string } | undefined): TargetSet | null {
+  return !binding || binding.set === 'follow' ? groupSet ?? null : sets[binding.set] ?? null;
+}
+
 export function useSelection(def: AppDef, W: World, roots: Root[]): Selection {
   const tm = targetsOf(W.w);
   const sid = tm.groups[GROUP]?.target;

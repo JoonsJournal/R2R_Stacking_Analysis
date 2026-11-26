@@ -31,7 +31,7 @@ import { ExplorerArea } from './explorer';
 import { useExplorer } from './explorerState';
 import { useKeys } from './keys';
 import { useRoots } from './roots';
-import { offForState, useSelection } from './selection';
+import { offForState, setOfWindow, useSelection } from './selection';
 import { findGroups } from './search';
 import { BoardArea } from './windows';
 import { useWorld } from './world';
@@ -114,7 +114,8 @@ export function FrameApp({ def }: { def: AppDef }) {
     layout: B.layout, toLayout: B.toLayout, addBoard: B.add,
     page: (d) => { // (UI_02 B-21: the window in use, if it pages — its units; at an end, said)
       const w = W.focused ? W.w.windows[W.focused] : undefined, k = w ? def.kinds.get(w.kind) : undefined;
-      const r = k && k.takes.over === 'page' && S.set ? resolve(S.set, k.takes, w!.binding, def.tree) : null;
+      const ws = w ? setOfWindow(S.set, W.w.sets, w.binding) : null; // (F2 ①)
+      const r = k && k.takes.over === 'page' && ws ? resolve(ws, k.takes, w!.binding, def.tree) : null;
       if (r?.pages && r.pages.length > 1 && !S.step(r.pages, r.cur.index ?? 0, d)) W.setSay({ text: t(d > 0 ? 'core.say.pageLast' : 'core.say.pageFirst') });
     },
     explorerShown: E.state.shown, toggleExplorer: E.state.toggleShown,

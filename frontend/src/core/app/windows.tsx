@@ -1,6 +1,7 @@
 // The board and its windows (review S4-14 — FrameApp split): board tabs, the said line, "no window", and each window
 // of the registered kinds — its head names what it draws (S4-12), its state from the resolve, with nothing chosen the
 // board says it once in the window in use (UI_06 Q1 · S4-8).
+import { setOfWindow } from './selection';
 import { stateOf } from './winState';
 import type { ReactNode } from 'react';
 import type { Button } from '../frame/parts';
@@ -52,7 +53,8 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
           const win = id ? W.w.windows[id] : undefined;
           const kind = win ? def.kinds.get(win.kind) : undefined;
           if (!id || !win || !kind) return <section key={`empty-${i}`} className="core-win core-win-empty" aria-hidden="true" />;
-          const r = S.set ? resolve(S.set, kind.takes, win.binding, def.tree) : null;
+          const set = setOfWindow(S.set, W.w.sets, win.binding); // (F2 ①: a bound window resolves against its own set)
+          const r = set ? resolve(set, kind.takes, win.binding, def.tree) : null;
           const state: WinState = empty
             ? id === speaker ? { k: 'say', term: 'core.board.empty', tone: 'info', action: { term: 'core.explorer.go', run: goExplorer } } : { k: 'say', term: kind.term, tone: 'info' }
             : stateOf(r, showPicked, kind.words, kind.takes.over === 'page');
