@@ -36,6 +36,8 @@ export const K = {
   kindOpt: (kind: string, opt: string) => `kind.${P(kind)}.opt.${P(opt)}`,
   host: (id: string) => `host.${P(id)}`,
   hostBoards: (id: string) => `host.${P(id)}.boards`,
+  /** F1: the boards closed in this frame (a stale copy of the list written from another tab does not bring them back). */
+  hostClosed: (id: string) => `host.${P(id)}.closed`,
   hostAt: (id: string) => `host.${P(id)}.at`,
   hostSide: (id: string) => `host.${P(id)}.side`,
 };

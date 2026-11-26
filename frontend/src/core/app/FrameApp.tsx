@@ -120,7 +120,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     explorerShown: E.state.shown, toggleExplorer: E.state.toggleShown,
     detailOpen: D.open, toggleDetail: D.toggle, th: W.th, toTheme: W.toTheme,
     presenting, togglePresent: () => setPresenting((v) => !v),
-    folded, toggleFold: () => W.putSide('ribbon', { folded: !folded }), addBoardNow: B.add,
+    folded, toggleFold: () => W.putSide('ribbon', { folded: !folded }), addBoardNow: B.add, closeBoard: () => B.close(), boardCount: B.boards.list.length,
     startOpen: () => setStart(true), findFocus: () => findRef.current?.focus(),
   }));
   // step 9: the window in use — its kind, its options, its body's handlers (the commands of the window read these)

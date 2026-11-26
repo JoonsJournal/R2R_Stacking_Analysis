@@ -44,7 +44,7 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
   const deps = (more: Partial<Deps> = {}): Deps => ({
     def: testApp(), offFor: () => null, open: () => {}, pick: () => {}, pickAll: () => {}, isMember: () => false, unpick: () => {},
     pickBelow: () => {}, page: () => {}, copyName: () => {}, isLeaf: (r) => r.kind === 'item', lookAt: () => {}, layout: 'one', toLayout: () => {}, addBoard: () => {},
-    explorerShown: true, toggleExplorer: () => {}, detailOpen: false, toggleDetail: () => {}, th: 'dark', toTheme: () => {}, presenting: false, togglePresent: () => {}, folded: false, toggleFold: () => {}, addBoardNow: () => {}, startOpen: () => {}, findFocus: () => {}, ...more,
+    explorerShown: true, toggleExplorer: () => {}, detailOpen: false, toggleDetail: () => {}, th: 'dark', toTheme: () => {}, presenting: false, togglePresent: () => {}, folded: false, toggleFold: () => {}, addBoardNow: () => {}, closeBoard: () => {}, boardCount: 2, startOpen: () => {}, findFocus: () => {}, ...more,
   });
   const c0: CmdCtx = { win: null, members: [] };
   it('open.default: off "choose first" with nothing chosen; then the resolve decides', () => {

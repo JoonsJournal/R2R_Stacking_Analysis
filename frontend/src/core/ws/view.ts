@@ -8,7 +8,7 @@ export type Place = { host: string; board: string; slot: string } | null;
 /** One window: what kind, which group, how it is bound, where it is. Unknown kinds are kept as they are. */
 export type WinHead = { kind: string; group: string; link?: Record<string, boolean>; binding: Binding; place: Place };
 export type Win = WinHead & { opt: Record<string, unknown>; view: { for: string; v: unknown } | null };
-export type Host = { frame: boolean; boards: unknown[]; at: unknown; side: unknown };
+export type Host = { frame: boolean; boards: unknown[]; at: unknown; side: unknown; closed?: string[] };
 
 export type Workspace = {
   app: Record<string, unknown>;
@@ -61,6 +61,7 @@ export function view(m: Model): Workspace {
         else if (p[2] === 'boards') h.boards = v as unknown[];
         else if (p[2] === 'at') h.at = v;
         else if (p[2] === 'side') h.side = v;
+        else if (p[2] === 'closed') h.closed = Array.isArray(v) ? (v as string[]) : [];
         break;
       }
       default: break; // a key this build does not know: kept in the model and in storage, never dropped (ARCH_01 6.6)

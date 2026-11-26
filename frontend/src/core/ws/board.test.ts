@@ -1,7 +1,7 @@
 // Boards of a frame (ARCH_01 6.1 · stage 4 step 2 ①): open · close · layout · tabs — on the model, through `apply`.
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { addBoard, boardsOf, cloneFrame, closeWindow, moveWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
+import { addBoard, boardsOf, cloneFrame, closeBoard, closeWindow, moveWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
 import { K, openWs, value, wsFromText, wsToText } from './model';
 import { view } from './view';
 import { keyOf } from '../targets/types';
@@ -191,3 +191,31 @@ describe('structure tests ② · ④ (V070_PLAN2 4-3)', () => {
     expect(wsFromText('not a workspace')).toBeNull();
   });
 });
+
+describe('closing a board (F1 · rc1 field · review S5-17)', () => {
+  it('its windows go · a group only they used goes (never the kept one) · another board becomes active · the last one stays', () => {
+    const f = frame();
+    for (let i = 0; i < 5; i++) f.open(); // (win1 … 4 on b1 · win5 on a new board)
+    const b2 = f.boards().active;
+    const w5 = f.boards().list.find((b) => b.id === b2)!.slots[0]!;
+    f.ws.apply([{ key: K.win(w5), value: { ...f.w().windows[w5], group: 'g9' } }, { key: K.groupView('g9', 'zoom'), value: [1, 2] }]);
+    const c = closeBoard(f.w(), { host: H, board: b2, keep: ['g1'] })!;
+    f.ws.apply(c);
+    expect(f.boards().list.map((b) => b.id)).not.toContain(b2);
+    expect(f.boards().active).toBe(f.boards().list[0].id);
+    expect(f.w().windows[w5]).toBeUndefined();
+    expect(f.w().groups.g9?.view.zoom).toBeUndefined();
+    expect(Object.keys(f.w().windows).length).toBe(4);
+    expect(closeBoard(f.w(), { host: H, board: f.boards().active, keep: ['g1'] })).toBeNull(); // (the last one)
+  });
+  it('a stale copy of the list written afterwards (another tab moving a window) does not bring it back', () => {
+    const f = frame();
+    for (let i = 0; i < 5; i++) f.open();
+    const before = f.w().hosts[H].boards;
+    const b2 = f.boards().active;
+    f.ws.apply(closeBoard(f.w(), { host: H, board: b2, keep: ['g1'] })!);
+    f.ws.apply([{ key: K.hostBoards(H), value: before }]); // (the other tab's replica, written whole)
+    expect(f.boards().list.map((b) => b.id)).not.toContain(b2);
+  });
+});
+

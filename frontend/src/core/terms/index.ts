@@ -228,6 +228,7 @@ registerTerms({
   'core.cmd.detailToggle': '상세 창 접기 · 펴기',
   'core.off.noClose': '이 창은 여기서 닫지 않음',
   'core.off.later': '이 판에는 아직 없음',
+  'core.board.close': '작업판 닫기', 'core.off.lastBoard': '마지막 작업판은 닫지 않음',
   'core.board.tabs': '작업판',
   'core.board.add': '새 작업판',
   'core.board.name': '작업판 {n}',

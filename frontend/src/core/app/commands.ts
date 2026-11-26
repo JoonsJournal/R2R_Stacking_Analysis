@@ -36,6 +36,8 @@ export type Deps = {
   folded: boolean; toggleFold(): void;
   /** A new board, made the one in use (UI_07 E-65 — review S4-11: the nearest to the 1판's document tab). */
   addBoardNow(): void;
+  /** F1: close the active board (null: it is the last). */
+  closeBoard(): void; boardCount: number;
   startOpen(): void; findFocus(): void;
 };
 
@@ -117,6 +119,9 @@ export function frameCommands(d: Deps): Command[] {
     ...(['one', 'two', 'four'] as const).map((l): Command => ({ id: `layout.${l}`, term: `core.cmd.layout.${l}`, icon: { one: 'l1', two: 'llr', four: 'l22' }[l], scope: 'app',
       on: () => d.layout === l, run: () => d.toLayout(l), place: { ribbon: { tab: H.tab, group: H.board }, search: true } })),
     { id: 'board.add', term: 'core.board.add', icon: 'plus', scope: 'app', run: () => d.addBoard(), place: { ribbon: { tab: H.tab, group: H.board }, search: true } },
+    // F1 (rc1 field): close the board in use — its windows go; the last one stays (said why)
+    { id: 'board.close', term: 'core.board.close', icon: 'x', scope: 'app', when: () => (d.boardCount <= 1 ? 'core.off.lastBoard' : null), run: () => d.closeBoard(),
+      place: { ribbon: { tab: H.tab, group: H.board }, search: true } },
     { id: 'cmd.explorer', term: 'core.explorer.show', icon: 'sbl', scope: 'app', on: () => d.explorerShown, run: () => d.toggleExplorer(), place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
     { id: 'cmd.detail', term: 'core.cmd.detailToggle', icon: 'sbr', scope: 'app', on: () => d.detailOpen, run: () => d.toggleDetail(),
       place: { ribbon: { tab: V.tab, group: V.group }, key: 'Ctrl+.', search: true } }, // (the candidate key — UI_06 B-28)

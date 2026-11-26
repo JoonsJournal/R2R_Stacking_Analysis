@@ -21,7 +21,11 @@ export function boardsOf(w: Workspace, host: string, first = 'b1'): Boards {
   const v = w.hosts[host]?.boards as unknown;
   const ok = (b: unknown): b is Board => !!b && typeof (b as Board).id === 'string' && Array.isArray((b as Board).slots) && (b as Board).layout in SHOWN;
   const x = v as Partial<Boards> | null;
-  if (x && Array.isArray(x.list) && x.list.length && x.list.every(ok) && typeof x.active === 'string') return x as Boards;
+  const closed = new Set(w.hosts[host]?.closed ?? []); // (F1: a closed board stays closed — whoever wrote the list last)
+  if (x && Array.isArray(x.list) && x.list.every(ok) && typeof x.active === 'string') {
+    const list = x.list.filter((b) => !closed.has(b.id));
+    if (list.length) return { list, active: list.some((b) => b.id === x.active) ? x.active : list[0].id };
+  }
   return { list: [empty(first)], active: first };
 }
 
@@ -95,6 +99,42 @@ export function closeWindow(w: Workspace, o: { host: string; win: string }): Cha
     slots[at.i] = null;
     out.push(put(o.host, replace(b, { ...at.board, slots })));
   }
+  return out;
+}
+
+/**
+ * F1 (rc1 field · review S5-17): close a board — its windows go (head · options · view), and the target sets and the
+ * sync groups that only they used (never `keep`, e.g. the explorer's group); the list loses it and another becomes
+ * active; it is written closed (a stale list from another tab does not bring it back). The last board is not closed: null.
+ */
+export function closeBoard(w: Workspace, o: { host: string; board: string; keep?: string[] }): Change[] | null {
+  const b = boardsOf(w, o.host);
+  const board = b.list.find((x) => x.id === o.board);
+  if (!board || b.list.length <= 1) return null;
+  const wins = new Set(board.slots.filter((x): x is string => !!x));
+  for (const [id, h] of Object.entries(w.windows)) if (h.place?.host === o.host && h.place?.board === o.board) wins.add(id);
+  const out: Change[] = [];
+  for (const id of wins) out.push({ key: K.win(id), gone: true }, { key: K.winOpt(id), gone: true }, { key: K.winView(id), gone: true });
+  const left = Object.entries(w.windows).filter(([id]) => !wins.has(id)).map(([, h]) => h);
+  const keep = new Set(o.keep ?? []);
+  const usedGroups = new Set(left.map((h) => h.group)), usedSets = new Set(left.map((h) => h.binding?.set).filter((s): s is string => !!s && s !== 'follow'));
+  for (const id of wins) {
+    const h = w.windows[id];
+    if (!h) continue;
+    const s = h.binding?.set;
+    if (s && s !== 'follow' && !usedSets.has(s)) out.push({ key: K.set(s), gone: true });
+    const g = h.group;
+    if (g && !keep.has(g) && !usedGroups.has(g) && w.groups[g]) {
+      out.push({ key: K.groupTarget(g), gone: true });
+      for (const k of Object.keys(w.groups[g].view)) out.push({ key: K.groupView(g, k), gone: true });
+      for (const k of Object.keys(w.groups[g].pos)) out.push({ key: K.groupPos(g, k), gone: true });
+      usedGroups.add(g); // (once)
+    }
+  }
+  const i = b.list.findIndex((x) => x.id === o.board);
+  const list = b.list.filter((x) => x.id !== o.board);
+  const active = b.active === o.board ? list[Math.max(0, i - 1)].id : b.active;
+  out.push(put(o.host, { list, active }), { key: K.hostClosed(o.host), value: [...(w.hosts[o.host]?.closed ?? []), o.board] });
   return out;
 }
 
