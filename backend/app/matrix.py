@@ -5,7 +5,9 @@ One cell per segment. Column modes:
         attached to the valid segment of the same file, else the next / previous valid one)
 - norm: the same positions scaled to the roll length, [p/n, (p+1)/n]
 - cum:  cumulative layers from the roll start in time order (valid + NG when NG sheets count as
-        consumed web), cell width = segment layer count
+        consumed web), cell width = segment layer count; a bar's dummy layers (U-133 · review S5-14 §3 —
+        the user 11/25: the roll's layer count takes them, grades and the other sums do not) take the
+        axis in front of its cell — the cell starts n further on
 Positions are computed on the whole roll, so the period filter never shifts the alignment. The
 per-(product, metric, mode) cell table is cached; a request only masks it by period and recomputes
 roll means, the column-mean profile and the colour ranges.
@@ -128,6 +130,20 @@ def cell_table(eq: str, product: str, metric: str, col_mode: str) -> dict:
     return store.memo(key, lambda: _cell_table(eq, product, metric, col_mode, cfg, pitch))
 
 
+def _dummies() -> dict[str, int]:
+    """uid → the bar's dummy-layer count (U-133 — from its `src`; only the bars that have some)."""
+    from .layer_name import dummy_of
+    bf = getattr(store, "bf", None)
+    if bf is None or "src" not in getattr(bf, "columns", ()):
+        return {}
+    out = {}
+    for uid, src in zip(bf["uid"], bf["src"]):
+        n = dummy_of(src)
+        if n:
+            out[str(uid)] = n
+    return out
+
+
 def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pitch: float) -> dict:
     spec = MATRIX_METRICS[metric]
     th = indices.thresholds()["labels"]
@@ -135,6 +151,7 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
     g = agg.ordered(eq, product)
     ng_own_cell = col_mode == "cum" and bool(cfg["count_ng_layers_as_consumed"])
     rows, cells, aborted = [], [], []
+    dmy = _dummies()
     for rid, h in g.groupby("roll_id", sort=False):
         ri = len(rows)
         hosts = {} if ng_own_cell else _attach_ng(h)
@@ -149,6 +166,9 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
             if is_ng and not ng_own_cell:
                 continue
             n_lay = int(r.n_layers)
+            nd = dmy.get(r.uid, 0)
+            if col_mode == "cum":
+                cum += nd  # (the dummies stacked first — the axis only: the cell's value · colour · grade · means stay)
             if col_mode == "bar":
                 x0, x1 = pos, pos + 1
             elif col_mode == "norm":
@@ -183,7 +203,7 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
             cat = getattr(r, spec["col"], None) if spec.get("cause") else r.shape_label
             cells.append((ri, x0, x1, r.uid, r.label, _iso(r.start_time), v, lo, hi, sig,
                           cat if isinstance(cat, str) and cat else ("none" if spec.get("cause") else "unusable"), flags, n_lay,
-                          agg._f(r.ref_layers), ab, use, r.epoch_id))
+                          agg._f(r.ref_layers), ab, use, r.epoch_id, nd))
         valid = h[h["status"] == "valid"]
         rows.append({"roll_id": str(rid), "start": _iso(h["start_time"].min()), "end": _iso(h["end_time"].max()),
                      "epoch_id": str(valid["epoch_id"].iloc[0] if len(valid) else h["epoch_id"].iloc[0]),
@@ -192,7 +212,7 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
                                                                                   (1.0 if col_mode == "norm" else n_valid)),
                      "manual": [str(u) for u in h.loc[h["roll_manual"] != "", "uid"]] if "roll_manual" in h else []})
     cols = ["row", "x0", "x1", "uid", "label", "time", "value", "lo", "hi", "sig", "shape", "flags", "n_layers",
-            "ref_layers", "aborted", "use", "epoch_id"]
+            "ref_layers", "aborted", "use", "epoch_id", "dummy"]
     df = pd.DataFrame(cells, columns=cols)
     df["t"] = pd.to_datetime(df["time"], format="ISO8601")
     return {"rows": rows, "cells": df, "aborted": aborted, "pitch_mm": pitch, "g": g}
@@ -407,7 +427,9 @@ def _matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timest
             "flags": d["flags"].astype(int).tolist(), "n_layers": d["n_layers"].astype(int).tolist(),
             "ref_layers": [agg._f(v) for v in d["ref_layers"]], "aborted": d["aborted"].astype(int).tolist(),
             "use": d["use"].astype(bool).tolist(), "epoch_id": d["epoch_id"].astype(str).tolist(),
-            **_cell_grades(d["uid"]), **_cell_causes(d["uid"])},
+            **_cell_grades(d["uid"]), **_cell_causes(d["uid"]),
+            # (U-133: each bar's dummy layers — sent only when some bar has them, so a table without them reads as before)
+            **({"dummy": d["dummy"].astype(int).tolist()} if bool((d["dummy"] > 0).any()) else {})},
         "aborted": tab["aborted"],
         "profile": profile,
         "ranges": {"auto": _pct(d.loc[d["use"], "value"].to_numpy(float)) if num else None,

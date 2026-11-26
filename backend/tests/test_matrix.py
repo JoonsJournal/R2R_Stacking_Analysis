@@ -297,3 +297,28 @@ def test_bar_detail_carries_the_fp_corner_mapping(client):
     nom = client.get("/bar", params={"uid": uid}).json()["nominal"]
     assert [(c["channel"], c["corner"]) for c in nom["corners"]] == [("FP1", "TL"), ("FP3", "TR"), ("FP4", "BR"), ("FP2", "BL")]
     assert nom["corners"][0]["xy_um"] == [-nom["a_um"], nom["b_um"]] and nom["layer_thickness_um"] is None
+
+
+def test_cum_mode_takes_the_dummy_layers(client, monkeypatch):
+    """U-133 · review S5-14 §3 (the user 11/25): the roll's layer count takes each bar's dummy layers — in [누적 층수] the
+    axis grows by Σn and a bar's cell starts n further on (its width, value, use unchanged); bar / norm positions stay;
+    a table without dummies is the same to the last value (no `dummy` sent)."""
+    cfg = mx.settings()
+    base = mx._cell_table("EQM", "P1", "Tilt", "cum", cfg, 0.0)
+    b0 = base["cells"][base["cells"]["row"] == 0].reset_index(drop=True)
+    bar0 = mx._cell_table("EQM", "P1", "Tilt", "bar", cfg, 0.0)["cells"]
+    uids = b0.loc[~(b0["flags"] & mx.NG).astype(bool), "uid"].tolist()
+    monkeypatch.setattr(mx, "_dummies", lambda: {uids[0]: 5, uids[2]: 3})
+    got = mx._cell_table("EQM", "P1", "Tilt", "cum", cfg, 0.0)
+    g0 = got["cells"][got["cells"]["row"] == 0].reset_index(drop=True)
+    shift = g0["x0"] - b0["x0"]
+    before = {u: sum(n for v, n in ((uids[0], 5), (uids[2], 3)) if b0.index[b0.uid == v][0] <= b0.index[b0.uid == u][0])
+              for u in b0["uid"]}
+    assert shift.tolist() == [before[u] for u in b0["uid"]]  # (each cell moves by the dummies up to and with it)
+    assert ((g0["x1"] - g0["x0"]) == (b0["x1"] - b0["x0"])).all() and g0["value"].equals(b0["value"]) and g0["use"].equals(b0["use"])
+    assert got["rows"][0]["x_max"] == base["rows"][0]["x_max"] + 8
+    assert g0.set_index("uid").loc[[uids[0], uids[2]], "dummy"].tolist() == [5, 3]
+    gb = mx._cell_table("EQM", "P1", "Tilt", "bar", cfg, 0.0)["cells"]
+    assert gb["x0"].tolist() == bar0["x0"].tolist() and gb["x1"].tolist() == bar0["x1"].tolist()  # (bar positions do not move)
+    monkeypatch.undo()
+    assert "dummy" not in _m(client, col_mode="cum")["cells"]  # (no dummies → the payload as before)

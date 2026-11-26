@@ -205,6 +205,8 @@ export interface MatrixCells {
   row: number[]; x0: number[]; x1: number[]; uid: string[]; label: string[]; time: (string | null)[];
   value: (number | null)[]; lo: (number | null)[]; hi: (number | null)[]; sig: number[]; shape: string[];
   flags: number[]; n_layers: number[]; ref_layers: (number | null)[]; aborted: number[]; use: boolean[]; epoch_id: string[];
+  /** U-133: each bar's dummy layers — only when some bar has them; in [누적 층수] they take the axis in front of its cell */
+  dummy?: number[];
   final_grade?: ('A' | 'B' | 'C' | 'D' | 'E' | null)[]; // PLAN H5: the bar's final grade
   grade_ratio?: (number[] | null)[]; // PLAN H6: layer-grade shares [A, B, C, D, E]
   main_group?: (string | null)[]; main_factor?: (string | null)[]; // H8: the bar's main factor (group) at its cause layer
