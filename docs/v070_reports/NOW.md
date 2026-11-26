@@ -1,3 +1,8 @@
+점검 요청: 있음 — **F2 ②** `4eb9a80`(core +40) · `closed` 의 끝 `df123cb` · 옛 틀 menu_sweep `e2b4ce6`(280 · 0) · CHECK_rc2 한 줄(`2d94771` — bundle 에 얹음). **먼저 볼 파일 셋**: `frontend/src/core/windows/options.ts`(viewKey · viewOf · setView) · `frontend/src/core/ws/view.ts`(Win.own) · `frontend/src/core/app/selection.ts`(pickInOwnSet)
+  - 한 것: `link[key] === false` 인 키는 `win.<id>.own.<key>`(창의 것) · 풀이 · 지움(창 · 판) · 옮김(cloneFrame) · 묶인 창의 클릭은 제 집합의 cur 만. 보이는 차이 0(v07 25 · fprun_frame 29 · matrix 24 · channels 8 · board_close 4 · 단위 516).
+  - 시험(빼면 짐): board 둘 — link · 클릭의 변경. **창의 클릭이 도우미를 거치는 연결은 ⑤ 에서 브라우저로**(①과 같음).
+  - 다음: ⑤ 가 묶인 창을 만들 때 head.link 를 정함 — 종류가 "묶이면 제 것으로 둘 키"를 이름(FP 연속 차트: sel · ptr · rtPick — ③) → ④ 몫의 확대 → ⑤. 04:00 rc2. U-번호와 부딪치는 줄: 없음.
+
 알림(23:45): **옛 틀의 menu_sweep 도 진 줄 0**(`menu_sweep_old_check` · 누름 280 · 흐린 줄 17 은 꺼진 줄로 셈 — 까닭이 툴팁에). 2판 637 · 옛 틀 280 모두 0 → 사용자가 본 '죽음'은 이 PC 의 합성 자료로는 재현되지 않음 — 현장 크기의 자료에서 `server_quiet_check` 와 함께 볼 것(rc2 의 CHECK '늘 볼 것' 에 한 줄 — 어느 메뉴에서 죽는지 적어 주시면). `closed` 의 끝 200 `df123cb`. 04:00 rc2 자름.
 
 점검 요청: 있음 — **F6 menu_sweep 처음 돌림**(시험만 `01c5978`) · **F2 ①** `1a01b4b`(core +12). **먼저 볼 파일 셋**: `scripts/menu_sweep_check.cjs` · `frontend/src/core/app/selection.ts`(setOfWindow) · `docs/v070_reports/S5_F2_걸음0.md`(§5 걸음의 차례)
