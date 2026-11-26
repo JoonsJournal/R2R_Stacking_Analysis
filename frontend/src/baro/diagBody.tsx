@@ -3,7 +3,7 @@
 // group's analysis condition: the frame's question `diagnosis` (baro/rtHost — the FP run chart's · 롤 경향's very
 // question, so the store asks once). A candidate pressed stresses it for the group (the group's view `focus` — Q3): the
 // head says "강조: …" and its × lets it go. An evidence line: its bar → the group's current bar (here); a tab only → that
-// tab of the old roll screen (the bridge — a body does not open the frame's windows; asked in the point request).
+// window when the tab is a 2판 window now (the frame's open.<kind> — review S5-11 (다)), else the old roll screen's tab.
 import { useEffect, useMemo, useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { useWindowHandlers } from '../core/app/handlers';
@@ -40,7 +40,10 @@ const focusWords = (f: Focus): string | null => {
   return t('baro.focus.line', { what: id ? `${id} ${t(`baro.lbl.hyp_${id}`)}` : f.label });
 };
 
-export function DiagBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, report, say }: BodyProps) {
+/** The roll screen's tabs that are 2판 windows now (an evidence line naming one opens it here — review S5-11 (다)). */
+const KIND_OF_TAB: Record<string, string> = { trend: 'rolltrend', chain: 'rollchain', fprun: 'fprun', margin: 'rollmargin', pooled: 'rollpooled' };
+
+export function DiagBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, report, say, open }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
@@ -91,6 +94,8 @@ export function DiagBody({ resolved, opt, setOpt, win, view, pick, menu, look, t
     if (tabSoon.current) clearTimeout(tabSoon.current);
     tabSoon.current = setTimeout(() => {
       tabSoon.current = null;
+      const kind = KIND_OF_TAB[tab];
+      if (kind && open) { open(kind); return; } // (a 2판 window over the rolls chosen — the group follows it)
       const tree = baroTree();
       if (tree && model) toLegacy({ tree, screen: 'roll', root: model.root, members: rollRefs, params: { tab, ...(row ? { row } : {}) }, say: (s) => say?.(s), words: (n) => t('baro.say.narrowed', n) });
     }, 0);

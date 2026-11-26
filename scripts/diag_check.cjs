@@ -67,6 +67,12 @@ const BASE = process.argv[2];
     let cur = '';
     if (await ev.count()) { await ev.click(); await p.waitForTimeout(1500); cur = (await body.getAttribute('data-cur')) ?? ''; }
     check(`an evidence line with a bar (E4) pressed — the group's current bar (${cur}) · the page stays (${new URL(p.url()).pathname})`, /\|Bar21\|/.test(cur) && new URL(p.url()).pathname === '/' && (await p.locator('[data-shell-frame]').count()) > 0, { cur, url: p.url() });
+    { // review S5-11 (다): an evidence line naming a tab only (E2 — 롤 경향) opens that 2판 window (the frame's open.<kind>), the page stays
+      const n0 = await p.getByTestId('trend-body').count();
+      await body.locator('[data-testid=diag-ev][data-id=E2] button.link').first().click(); await p.waitForTimeout(2500);
+      const n1 = await p.getByTestId('trend-body').count();
+      check(`a tab-only evidence line (E2 · 롤 경향) — a 롤 경향 window opens here (${n0} → ${n1}) · the page stays (${new URL(p.url()).pathname})`, n1 === n0 + 1 && new URL(p.url()).pathname === '/', { n0, n1, url: p.url() });
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();
