@@ -265,7 +265,7 @@ def _detail(row, ref: str, n: int | None, mode: str) -> m.BarDetail:
         **{k: np.round(np.asarray(p[k], dtype=float)[sel], 4).tolist()
            for k in ("tx", "ty", "rot", "shear", "dx", "dy", "residual")},
         outlier_corner=det["outlier_corner"][sel].astype(int).tolist(),
-        grade=[str(x) for x in np.asarray(grade)[sel]] if grade is not None else None,
+        grade=["" if x is None or (isinstance(x, float) and not np.isfinite(x)) else str(x) for x in np.asarray(grade, dtype=object)[sel]] if grade is not None else None,  # (U-133: a dummy bar's — "" as a NULL GRADE: ours shown)
         odd=odd[sel].tolist())
     nom = store.nominal_for(row["product"])
     seg_src = json.loads(row["src"]) if isinstance(row.get("src"), str) and row.get("src") else {}

@@ -53,6 +53,10 @@ def fp_series(uid: str, value: str, key: str) -> dict | None:
         time = [None if not isinstance(x, (str,)) and (x is None or x != x) else str(x) for x in t.tolist()]
     lay = store.layers.get(uid) or {}
     grade = lay.get("grade")
+    calc = lay.get("grade_calc")
+    if grade is not None and calc is not None and v is not None and uid in v.dummy_uids:  # (U-133: a dummy bar — ours; the others as before)
+        grade = [g if not (g is None or (isinstance(g, float) and not np.isfinite(g)) or g == "") else
+                 (None if not np.isfinite(float(c)) else str(int(c))) for g, c in zip(grade, calc)]
     out_cams = []
     for j, ch in enumerate(cams["channels"]):
         changed = np.any(np.abs(raw[:, j, :] - actual[:, j, :]) > 1e-6, axis=1)

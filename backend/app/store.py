@@ -30,7 +30,7 @@ import pandas as pd
 
 from barshape import dataset, decompose, formats, indices, io, pipeline
 
-from . import paths
+from . import paths, site_values
 
 ROOT = paths.ROOT
 LOG = logging.getLogger("r2r.api")
@@ -199,6 +199,8 @@ class View:
                 if eqs is None:
                     eqs = self._full_eq[name] = dataset._equip_of_rows(d, full).to_numpy()
                 df = full[eqs == eq].reset_index(drop=True)
+        if name in ("layers", "layer_disp"):  # (U-133: a dummy bar's site GRADE · MARGIN are not ours — app/site_values)
+            df = site_values.mask(df, self.dummy_uids)
         with self.parts_lock:
             self.parts[key] = df
             self._trim()
@@ -213,6 +215,14 @@ class View:
             if len(eqs) <= n_eq and size <= mb:
                 return
             self.parts.popitem(last=False)
+
+    @property
+    def dummy_uids(self) -> frozenset[str]:
+        """The bars with dummy layers (U-133 — their segments' src), read once per view."""
+        u = getattr(self, "_dummy_uids", None)
+        if u is None:
+            u = self._dummy_uids = site_values.dummy_uids(getattr(self.data, "segments", None))
+        return u
 
     def rows(self, uid, name: str) -> pd.DataFrame:
         """One bar's rows of a layer-level table (its equipment's part, then the bar)."""
@@ -588,7 +598,8 @@ def bar_margin(uid: str, key: str) -> dict | None:
     if "l_margin1" not in g:
         return None
     g = g.sort_values("layer_idx")
-    if g.empty or not g["l_margin1"].notna().any():
+    ours = any(c in lay and np.isfinite(np.asarray(lay[c], dtype=float)).any() for c in ("l_calc1", "w_calc1"))
+    if g.empty or not (g["l_margin1"].notna().any() or ours):  # (U-133: a dummy bar's site rates are blanked — ours stand)
         return None
     li = np.asarray(lay["layer_idx"])
     g = g.set_index("layer_idx").reindex(li)

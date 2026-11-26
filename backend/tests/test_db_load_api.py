@@ -368,3 +368,44 @@ def test_old_schema_dataset_recomputes_to_schema_2(client):
     assert next(d for d in c.get("/datasets").json() if d["id"] == ds["id"])["schema_version"] == 1
     r = c.post(f"/datasets/{ds['id']}/recompute").json()
     assert r["schema_version"] == 3 and r["n_bars"] == ds["n_bars"]
+
+
+@needs_db
+def test_a_dummy_bars_grade_is_ours_not_the_sites(client, monkeypatch):
+    """U-133 (review S5-14b §3 ② — the user 11/25: dummies out of the grades): the site's GRADE of a dummy bar counts its
+    dummies (made worse here: E on every row of the dummy bars — ours never says E: A ~ D) — the screens show ours
+    (grade_calc) for those bars, the site's for the others (D on every row of them here — the site's own, as before). Through the load and the matrix's final grade (the store's parts — one rule)."""
+    from dbtest import seed_module
+    from test_db_conn import HOST, PORT
+    c, _, cfg = client
+    mod = seed_module()
+    rows, truth = mod.generate_dummy()
+    gi, ri, bi = mod.COLUMNS.index("GRADE"), mod.COLUMNS.index("Roll"), mod.COLUMNS.index("BAR_NO")
+    dummy = {(r["roll"], b["bar_no"]) for r in truth["rolls"] for b in r["bars"] if (b.get("dummy") or 0) >= 1}
+    rows = [tuple((5 if (row[ri], row[bi]) in dummy else 4) if i == gi else v for i, v in enumerate(row)) for row in rows]
+    mod.seed(rows, HOST, PORT, "log.BarsData_dummy_g")
+    d = json.loads((cfg / "sites.yaml").read_text(encoding="utf-8"))
+    d["sites"]["dummyg"] = {**d["sites"]["test"], "table": "log.BarsData_dummy_g"}
+    (cfg / "sites.yaml").write_text(json.dumps(d), encoding="utf-8")
+    monkeypatch.setenv("R2R_DB_PW_DUMMYG", _password())
+    s = _wait(c, c.post("/sites/dummyg/load", json={"from": "2026-11-02T00:00:00", "to": "2026-11-04T23:59:59", "new_dataset": True}).json()["job_id"])
+    assert s["status"] == "done", s
+    ds = s["summary"]["dataset_id"]
+    m = c.get("/equipments/DEQ7/matrix", params={"product": "MODEL-Y", "metric": "final_grade", "col_mode": "bar", "dataset": ds}).json()
+    rows_ = {r_i: r["roll_id"].split("@")[0] for r_i, r in enumerate(m["rows"])}
+    cl = m["cells"]
+    got = {(rows_[cl["row"][i]], int(str(cl["label"][i]).replace("Bar", "").split("-")[0])): cl["final_grade"][i] for i in range(len(cl["uid"]))}
+    dum = [g for k, g in got.items() if k in dummy]
+    plain = [g for k, g in got.items() if k not in dummy]
+    assert len(dum) >= 10 and "E" not in dum and all(g is not None for g in dum), dum  # (ours — never the site's E)
+    assert plain and all(g == "D" for g in plain), plain  # (the site's — as before)
+    # the bar's own screen (review of the rule: a blanked site rate must not drop the bar's margin — ours stand; the
+    # design L · W stay — they are the bar's design, not counted; the layer grades never read "nan")
+    uid = next(cl["uid"][i] for i in range(len(cl["uid"])) if (rows_[cl["row"][i]], int(str(cl["label"][i]).replace("Bar", "").split("-")[0])) in dummy)
+    rb = c.get("/bar", params={"uid": uid, "dataset": ds})
+    assert rb.status_code == 200, rb.text[:300]
+    b = rb.json()
+    mg = b["margin"]
+    assert mg is not None and any(v is not None for v in mg["margin_calc"]) and all(v is None for v in mg["margin_db"]), mg and list(mg)
+    assert any(v is not None for v in mg["L_um"]) and any(v is not None for v in mg["W_um"])
+    assert all(g is None or g not in ("nan", "None") for g in b["layers"]["grade"])

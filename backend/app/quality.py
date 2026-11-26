@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import site_values
 from .store import store
 
 GRADES = ("A", "B", "C", "D", "E")
@@ -101,9 +102,11 @@ def bar_quality() -> pd.DataFrame:
 
     def make() -> pd.DataFrame:
         d = store.data
-        t = bar_quality_table(d.layer_disp if d is not None else None)
+        uids = site_values.dummy_uids(getattr(d, "segments", None)) if d is not None else frozenset()
+        ld = site_values.mask(d.layer_disp, uids) if d is not None else None  # (U-133: a dummy bar's — ours)
+        t = bar_quality_table(ld)
         if d is not None and len(t):
-            t["final_margin"] = final_margins(d.layer_disp, getattr(d, "layers", None)).reindex(t.index)
+            t["final_margin"] = final_margins(ld, site_values.mask(getattr(d, "layers", None), uids)).reindex(t.index)
         else:
             t["final_margin"] = np.nan
         return t
@@ -143,8 +146,12 @@ def bar_bands() -> dict[str, list]:
     if s:
         return s["bands"]
     d = store.data
-    return store.memo(("quality-bands", store.key),
-                      lambda: layer_bands(d.layer_disp, getattr(d, "layers", None)) if d is not None else {})
+    def make() -> dict:
+        if d is None:
+            return {}
+        uids = site_values.dummy_uids(getattr(d, "segments", None))  # (U-133: a dummy bar's — ours)
+        return layer_bands(site_values.mask(d.layer_disp, uids), site_values.mask(getattr(d, "layers", None), uids))
+    return store.memo(("quality-bands", store.key), make)
 
 
 def grade_letter(g) -> str | None:

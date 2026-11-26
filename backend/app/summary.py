@@ -33,7 +33,7 @@ import pandas as pd
 
 from barshape import dataset
 
-from . import quality
+from . import quality, site_values
 from .store import View, store
 
 LOG = logging.getLogger("r2r.api")
@@ -44,8 +44,19 @@ FILES = {"bar": "bar_summary.parquet", "roll": "roll_summary.parquet", "equip": 
 BAR_COLS = ["final", "n", *[f"r_{g}" for g in quality.GRADES], "r_le_b", "r_le_c", "first_drop", "final_margin"]
 
 
-def signature(info: dict) -> dict:
-    return {"version": VERSION, "id": info.get("id"), "updated": info.get("updated"), "cache_key": info.get("cache_key")}
+def signature(info: dict, path: Path | None = None) -> dict:
+    out = {"version": VERSION, "id": info.get("id"), "updated": info.get("updated"), "cache_key": info.get("cache_key")}
+    if path is not None and _split_loads(Path(path)):  # (U-133: a dummy bar's grade · margin are ours — made again once)
+        out["site_rule"] = site_values.RULE
+    return out
+
+
+def _split_loads(path: Path) -> bool:
+    """Whether a DB load of this data set split dummy layers off (its loads.json — U-133's upload entry)."""
+    try:
+        return any(isinstance(u, dict) and u.get("dummy_split") for u in json.loads((path / "loads.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError):
+        return False
 
 
 # ---------------------------------------------------------------- make (worker process)
@@ -93,7 +104,7 @@ def write(path: Path, info: dict, tables: dict[str, pd.DataFrame], seconds: floa
         tmp = path / f".{f}.tmp"
         tables[k].to_parquet(tmp, index=False)
         tmp.replace(path / f)
-    meta = {**signature(info), "base": json.loads(tables["equip"].attrs.get("base") or "{}"), "seconds": round(seconds, 2)}
+    meta = {**signature(info, path), "base": json.loads(tables["equip"].attrs.get("base") or "{}"), "seconds": round(seconds, 2)}
     tmp = path / f".{META}.tmp"
     tmp.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path / META)  # last: the tables are complete when this matches
@@ -103,11 +114,12 @@ def _per_part(data: dataset.Data) -> tuple[pd.DataFrame, dict]:
     """bar_quality and bar_bands of a lazily read dataset, one equipment's layer tables at a time (rc4 memory: a
     site-scale day is never read whole) — the same per-bar functions, so the same values."""
     qs, bands = [], {}
+    uids = site_values.dummy_uids(getattr(data, "segments", None))
     for d in sorted((Path(data.lazy_path) / dataset.PARTS).iterdir()):
         if not (d / "layer_disp.parquet").exists():
             continue
-        ld = pd.read_parquet(d / "layer_disp.parquet")
-        lt = pd.read_parquet(d / "layers.parquet") if (d / "layers.parquet").exists() else None
+        ld = site_values.mask(pd.read_parquet(d / "layer_disp.parquet"), uids)  # (U-133: a dummy bar's — ours)
+        lt = site_values.mask(pd.read_parquet(d / "layers.parquet"), uids) if (d / "layers.parquet").exists() else None
         t = quality.bar_quality_table(ld)
         if len(t):
             t["final_margin"] = quality.final_margins(ld, lt).reindex(t.index)
@@ -142,7 +154,8 @@ def read(path: Path, info: dict) -> dict | None:
         meta = json.loads((path / META).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if {k: meta.get(k) for k in signature(info)} != signature(info):
+    sig = signature(info, path)
+    if {k: meta.get(k) for k in sig} != sig:
         return None
     try:
         t = {k: pd.read_parquet(path / f) for k, f in FILES.items()}
