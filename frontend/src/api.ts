@@ -473,6 +473,7 @@ export interface FpSeries { value: string; layers: number[]; parity: number[]; t
 export interface FpRunBar {
   uid: string; label: string; roll_id: string; i0: number; i1: number; ng: boolean; restart: boolean; n_layers: number; gap_before_min: number | null;
   dummy?: number; // U-133 (as BarDetail's)
+  d0?: number; dn?: number; dest?: boolean; // U-136: asked (fp-run?dummy=), its dummy layers' columns [d0, i0) · estimated (U-135)
   t0?: string | null; t1?: string | null; l0?: number; l1?: number; // R14 the bar's times, its first / last layer shown
   n_corrected?: number; // RC5 3: its shown layers whose 보정값 differs from the 측정값
   limits?: { x: Record<string, number> | null; y: Record<string, number> | null } | null; // R14 limits=1: allowed displacement per grade
@@ -557,11 +558,14 @@ export interface FpRunSeries {
   lo_odd?: (number | null)[]; hi_odd?: (number | null)[]; ma_odd?: (number | null)[]; lo_even?: (number | null)[]; hi_even?: (number | null)[]; ma_even?: (number | null)[];
   lo_at?: (number | null)[]; hi_at?: (number | null)[]; lo_at_odd?: (number | null)[]; hi_at_odd?: (number | null)[]; lo_at_even?: (number | null)[]; hi_at_even?: (number | null)[]; // (RC7 B18: bar × 100000 + layer of a thinned column's min / max)
   datum: { bar: number; odd: number | null; even: number | null; sd: number | null }[];
+  /** U-136: the dummy layers' values in their own columns (dv — full detail · dlo / dhi — thinned); drawn apart only */
+  dv?: (number | null)[]; dlo?: (number | null)[]; dhi?: (number | null)[];
   slope: { bar: number; slope_um_per_100: number | null; sd: number | null }[];
 }
 export interface FpRun {
   equip_id: string; product: string; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number;
   x: number; window: [number, number]; step: number; bars: FpRunBar[]; hidden_ng: number; missing_range: number;
+  dummy?: string; dummy_have?: { rec: number; est: number }; dummy_cols?: boolean[]; // U-136 (asked only)
   series: FpRunSeries[]; components?: FpRunComponent[]; layer_of: { bar: number[]; layer: number[]; odd: boolean[]; grade?: (number | null)[]; corrected?: boolean[] }; // RC5 3
 }
 /** PLAN B5: a decisive layer (GET /bars/u/{uid}/decisive). */
@@ -833,9 +837,9 @@ export const api = {
   results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
   // (v0.7 step 4: `dataset` — a 2판 window names its own; none = the viewer's, added by withDataset as before)
   fpRun: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[]; value: string; ng: boolean; layers: string | null; ma: number; ma_by?: 'layers' | 'parity'; max_points: number; x0?: number | null; x1?: number | null; limits?: boolean;
-    rows?: 'cams' | 'modes'; part?: 'all' | 'repeat' | 'flow' }) =>  // (RC6 4-2: the mode rows · the repeat / flow part)
+    rows?: 'cams' | 'modes'; part?: 'all' | 'repeat' | 'flow'; dummy?: string | null }) =>  // (RC6 4-2: the mode rows · the repeat / flow part)
     get<FpRun>(`/equipments/${encodeURIComponent(eq)}/fp-run${q({ product: p.product, rolls: p.rolls.join(','), value: p.value, ng: p.ng ? 1 : 0, layers: p.layers, ma: p.ma, ma_by: p.ma_by && p.ma_by !== 'layers' ? p.ma_by : null, max_points: p.max_points, x0: p.x0, x1: p.x1, limits: p.limits ? 1 : null,
-      rows: p.rows && p.rows !== 'cams' ? p.rows : null, part: p.part && p.part !== 'all' ? p.part : null, dataset: p.dataset })}`),
+      rows: p.rows && p.rows !== 'cams' ? p.rows : null, part: p.part && p.part !== 'all' ? p.part : null, dummy: p.dummy || null, dataset: p.dataset })}`),
   /** RC6 MULTIWINDOW 2.3: the chosen rolls' bars' results in one small table (the 위치 정보 줄). */
   barResults: (eq: string, p: { product?: string | null; rolls: string[]; dataset?: string | null }) =>
     get<BarResults>(`/equipments/${encodeURIComponent(eq)}/bar-results${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`),

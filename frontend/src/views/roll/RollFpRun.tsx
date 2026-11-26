@@ -165,6 +165,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [rowsKind, setRowsKind] = useWinOpt<'cams' | 'modes'>('roll', 'fprun.rows', 'cams');
   const [overlayOn, setOverlayOn] = useWinOpt<boolean>('roll', 'fprun.overlay', false); // RC6 7-1 겹쳐 보기 // RC6 4-2 [카메라별 | 모드별]
   const [partKind, setPartKind] = useWinOpt<'all' | 'repeat' | 'flow'>('roll', 'fprun.part', 'all'); // RC6 4-2 [전체 | 반복 | 흐름]
+  const [dummyQ] = useWinOpt<string | null>('roll', 'fprun.dummy', null); // U-136: a 2판 window's 더미 층 보임 (the old frame: none)
   const [rtShow, setRtShow] = useWinOpt<Record<string, boolean>>('roll', 'fprun.rt', { band: true, reset: false, out: true }); // RC6 4-2 the analyzer's rows
   const [sel, setSel] = useState<Sel | null>(null);
   const [point, setPoint] = useState<{ col: number; cam: string; layer?: number; bar?: number } | null>(null); // (layer: the exact one chosen elsewhere — a thinned column holds two; bar: its bar — a thinned column can begin in the bar before, RC7 B24)
@@ -179,8 +180,8 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   // the whole run first (thinned to the width), a zoomed window again at full detail
   const partQ = partKind === 'flow' && value === 'rel' ? 'all' : partKind; // (the Datum-relative value has no start values: no flow)
   const hostData = useWinData(); // (step 7: a 2판 window gives the big answer — its store asked it)
-  const [fullOwn, fullErrOwn, , fullRetryOwn] = useAsync(() => (rolls.length && !hostData ? api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, limits: lim, rows: rowsKind, part: partQ }) : Promise.resolve(null)),
-    [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, lim, rowsKind, partQ, !!hostData]);
+  const [fullOwn, fullErrOwn, , fullRetryOwn] = useAsync(() => (rolls.length && !hostData ? api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2, limits: lim, rows: rowsKind, part: partQ, dummy: dummyQ }) : Promise.resolve(null)),
+    [eq, product, rolls.join(','), value, ng, stitch, ma, maBy, W, lim, rowsKind, partQ, dummyQ, !!hostData]);
   const full = hostData ? ((hostData.full?.data ?? null) as FpRun | null) : fullOwn;
   const fullErr = hostData ? hostData.full?.err ?? null : fullErrOwn;
   const fullRetry = hostData ? hostData.full?.retry ?? (() => {}) : fullRetryOwn;
@@ -199,7 +200,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (!axis || !bars.length) return null;
     const n = axis.bars.length, i = Math.max(0, Math.min(n - 1, Math.floor(u))), f = Math.max(0, Math.min(1, u - i));
     const at = new Map(bars.map((b) => [b.uid, b]));
-    for (let k = i; k < n; k++) { const b = at.get(axis.bars[k].uid); if (b) return Math.round(k === i ? b.i0 + f * (b.i1 - b.i0) : b.i0); }
+    for (let k = i; k < n; k++) { const b = at.get(axis.bars[k].uid); if (b) { const s0 = b.d0 ?? b.i0; return Math.round(k === i ? s0 + f * (b.i1 - s0) : s0); } } // (U-136: a bar's slot holds its dummies first)
     for (let k = i - 1; k >= 0; k--) { const b = at.get(axis.bars[k].uid); if (b) return b.i1; }
     return null;
   };
@@ -228,7 +229,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
     if (aheadOk && ahead.d.window[1] - ahead.d.window[0] <= 3.5 * w && covers(ahead.d, Math.max(0, win[0] - w / 2), Math.min(full.x, win[1] + w / 2))) return undefined;
     let live = true;
     const k = Math.max(1, Math.round((b - a) / Math.max(1, w)));
-    void api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2 * k, x0: a, x1: b, limits: lim, rows: rowsKind, part: partQ })
+    void api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: W * 2 * k, x0: a, x1: b, limits: lim, rows: rowsKind, part: partQ, dummy: dummyQ })
       .then((r) => { if (live) setAhead({ key: aheadKey, d: r }); }).catch(() => { /* (only ahead: the view asks again itself) */ });
     return () => { live = false; };
   }, [part, win?.[0], win?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -316,9 +317,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const uOfCol = (col: number) => {  // a column → common axis units (its bar's slot, the column's share of the bar)
     if (!d || !ax) return 0;
     let lo = 0, hi = d.bars.length - 1;
-    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (d.bars[m].i0 <= col) lo = m; else hi = m - 1; }
-    const b = d.bars[lo], k = ax.index.get(b?.uid ?? '');
-    return k == null ? 0 : k + Math.max(0, Math.min(1, (col - b.i0) / Math.max(1, b.i1 - b.i0)));
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if ((d.bars[m].d0 ?? d.bars[m].i0) <= col) lo = m; else hi = m - 1; }
+    const b = d.bars[lo], k = ax.index.get(b?.uid ?? ''), s0 = b?.d0 ?? b?.i0 ?? 0; // (U-136: a bar's slot holds its dummies first — [d0, i0))
+    return k == null ? 0 : k + Math.max(0, Math.min(1, (col - s0) / Math.max(1, b.i1 - s0)));
   };
   const xs = useCallback((col: number) => {  // (the same function until the axis changes: the rows' fits keep across a hover)
     if (!timeAxis) return ax ? ax.x(uOfCol(col)) : ((col - x0) / Math.max(1, x1 - x0)) * CW; // RC5 4: on the common axis
@@ -681,7 +682,7 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
       ...cs.map((c) => { const v = c.v?.[k]; return v == null ? '' : String(v); })].join('\t');
   };
   const copyCols = async (a: number, b: number) => {  // 값 복사: the layer values (all shown rows, tab separated — pastes into a spreadsheet)
-    const r = await api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: 1e9, x0: a, x1: b });
+    const r = await api.fpRun(eq, { dataset: V.dataset, product, rolls, value, ng, layers: stitch, ma, ma_by: maBy, max_points: 1e9, x0: a, x1: b, dummy: dummyQ });
     const cs = r.series.filter((c) => !shown || shown.includes(keyOf(c)));
     const lines = [tsvHead(cs)];
     for (let k = 0; k < (cs[0]?.v?.length ?? 0); k++) if (V.parity === 'all' || (V.parity === 'odd') === r.layer_of.odd[k]) lines.push(tsvRow(r, k, cs));
@@ -1018,6 +1019,10 @@ function info(d: FpRun, col: number, colInfo: (c: number) => { k: number; bar: n
   const ci = colInfo(col);
   if (!ci) return '';
   const b = d.bars[ci.bar];
+  if (ci.layer < 0) { // U-136: a dummy layer (its machine number) — its values as the site wrote them, nothing else
+    const dv = charts.map((s) => { const v = s.dv?.[ci.k] ?? null; return v == null ? null : `${rowName(s)} ${fmt(v, 1)}`; }).filter(Boolean).join(' · ');
+    return `${b?.label ?? ''} · 더미 ${-ci.layer}층${b?.dest ? '(추정)' : ''}${dv ? ` — ${dv}` : ''}`;
+  }
   const t = at ? new Date(at(col)) : null;
   const when = t && Number.isFinite(t.getTime()) ? ` · ${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
   // RC5 6.2: the values of the charts shown, in the chosen value kind
@@ -1293,7 +1298,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       const room = e - a, rollEdge = newRoll && j > 0;
       if (!on || rollEdge || room >= 8) {
         ctx.fillStyle = rollEdge ? pc('chart-rule-strong', ink('#1C1F24')) : on && room < 24 ? pc('chart-rule-faint', '') : pc('chart-rule', ink('#D5DAE1'));
-        ctx.fillRect(a - (rollEdge ? 1 : 0), 0, rollEdge ? 2.5 : 1, H);
+        const a0 = b.dn ? xs(b.d0!) : a; // (U-136: a bar with its dummies shown starts at them)
+        ctx.fillRect(a0 - (rollEdge ? 1 : 0), 0, rollEdge ? 2.5 : 1, H);
       }
       if (newRoll && multi) {  // (new frame — S3-39 ③: in a row the roll name is a tick-size note; the head has the 14 px name)
         ctx.fillStyle = on ? pc('chart-tick', '') : pc('chart-label', ink('#1C1F24')); ctx.font = on ? pf('tick', '10px system-ui') : pf('label', 'bold 10px system-ui'); ctx.textBaseline = 'top';
@@ -1416,6 +1422,25 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
         ctx.beginPath(); ctx.arc(xs(colOf(k)), ys(c[0]), 1.8, 0, Math.PI * 2); ctx.fill();
       }
     }
+    // U-136 (S5_U136_걸음0 §3): the dummy layers in their own columns — hollow points (the site's: a solid ring · estimated:
+    // a dashed ring — not by colour alone), never joined, nothing computed from them; a dashed line where the product starts
+    if (s.dv || s.dlo) {
+      let nd = 0;
+      ctx.strokeStyle = pc('chart-dot-strong', 'rgba(55,65,81,0.85)'); ctx.lineWidth = 1;
+      for (let k = 0; k < n; k++) {
+        const vs = s.dv ? [s.dv[k]] : [s.dlo?.[k] ?? null, s.dhi?.[k] ?? null];
+        if (vs.every((v) => v == null)) continue;
+        if (s.dv && par !== 'all' && (par === 'odd') !== !!d.layer_of.odd[k]) continue;
+        const x = xs(colOf(k));
+        if (x < -4 || x > W + 4) continue;
+        ctx.setLineDash(d.bars[d.layer_of.bar[k]]?.dest ? [2, 2] : []);
+        for (const v of vs) if (v != null) { ctx.beginPath(); ctx.arc(x, ys(v), 2.6, 0, Math.PI * 2); ctx.stroke(); nd++; }
+      }
+      ctx.strokeStyle = pc('chart-rule-strong', ink('#1C1F24')); ctx.setLineDash([3, 3]);
+      d.bars.forEach((b) => { const x = b.dn ? xs(b.i0) : -1; if (x >= 0 && x <= W) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke(); } });
+      ctx.setLineDash([]);
+      c.dataset.dummies = String(nd);
+    } else c.dataset.dummies = '0';
     // rc4 this camera's own segments (a thick line along the top, up red · down blue) and events (▼)
     if (cams) {
       const ax = s.axis === 'x' ? 'dx' : 'dy';
@@ -1554,6 +1579,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
           nav.onHover(colAtClient(e.clientX));
           if (Lr.current.hosted) { // (step 8 — hit · tip: what is under the pointer, in the frame's tooltip)
             const k = Math.round((colAtClient(e.clientX) - x0) / step), bi = d.layer_of.bar[k], v = bi != null ? valueAt(s, k, par, d.layer_of.odd) : null;
+            const dmy = bi != null && d.layer_of.layer[k] < 0 ? d.bars[bi] : null; // (U-136: a dummy layer — its machine number, its value as written)
+            if (dmy) { const dv = s.dv?.[k] ?? s.dlo?.[k] ?? null; Lr.current.tip([Lr.current.w(dmy.dest ? 'baro.fprun.tip.dummyEst' : 'baro.fprun.tip.dummy', { bar: dmy.label, layer: -d.layer_of.layer[k] }, ''), `${title ?? `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`}${dv != null ? ` ${fmt(dv, 1)} µm` : ''}`], e.clientX, e.clientY); return; }
             Lr.current.tip(bi != null && d.bars[bi] ? [Lr.current.w('baro.fprun.tip.at', { bar: d.bars[bi].label, layer: lyr(Lr.current.hosted, d.layer_of.layer[k], d.bars[bi]), par: parW(Lr.current.w, !!d.layer_of.odd[k]) }, ''), `${title ?? (s.axis === 'm' ? rowNameW(Lr.current.w, s) : `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`)}${v != null ? ` ${fmt(v, 1)} µm` : ''}`] : null, e.clientX, e.clientY); // (step 13: from keys)
           }
           const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;

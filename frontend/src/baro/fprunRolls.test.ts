@@ -16,10 +16,10 @@ describe('the FP 연속 차트 window gives the chart its options (step 4)', () 
   it('every key the chart reads is an option, the analyzer\'s rows, or the body\'s own', async () => {
     const src = await chartSource();
     const keys = [...src.matchAll(/useWinOpt(?:<.*?>)?\('roll', '([^']+)'/g), ...src.matchAll(/useWinOptOr\('([^']+)'/g)].map((m) => m[1]);
-    expect(keys.length).toBe(23); // (the 21 of UI_05 5 + the moving average's layers + the row height)
+    expect(keys.length).toBe(24); // (the 21 of UI_05 5 + the moving average's layers + the row height + U-136's fprun.dummy)
     const registered = new Set(FPRUN_OPTIONS.map((o) => o.key));
     for (const k of keys) {
-      const ok = (FPRUN_KEYS[k] && registered.has(FPRUN_KEYS[k])) || k === 'fprun.rt' || FPRUN_LOCAL.includes(k);
+      const ok = (FPRUN_KEYS[k] && registered.has(FPRUN_KEYS[k])) || k === 'fprun.rt' || k === 'fprun.dummy' || FPRUN_LOCAL.includes(k);
       expect(ok, k).toBe(true);
     }
     expect(Object.values(FPRUN_RT).every((k) => registered.has(k))).toBe(true);
@@ -27,7 +27,7 @@ describe('the FP 연속 차트 window gives the chart its options (step 4)', () 
   it('the options the chart draws with all have a key (the group\'s · the app\'s through the view)', () => {
     const viaKeys = new Set([...Object.values(FPRUN_KEYS), ...Object.values(FPRUN_RT)]);
     const viaView = new Set(['parity', 'paritySplit', 'axisMode', 'fpMark', 'fpJoinAll']);
-    const later = new Set(['rtOut', 'rtPick']); // (the analysis condition — asked with the diagnosis, step 7)
+    const later = new Set(['rtOut', 'rtPick', 'dummyRec', 'dummyEst']); // (the analysis condition — asked with the diagnosis, step 7 · U-136's two — one key 'fprun.dummy', the body's dummyOf)
     const missing = FPRUN_OPTIONS.map((o) => o.key).filter((k) => !viaKeys.has(k) && !viaView.has(k) && !later.has(k));
     expect(missing).toEqual([]);
   });

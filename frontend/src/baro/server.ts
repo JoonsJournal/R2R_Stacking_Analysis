@@ -51,7 +51,7 @@ export const ANALYSES: Record<string, Analysis> = {
     url: (q, piece) => {
       const r = rollsOf(q)!; const o = q.opt ?? {};
       const p = new URLSearchParams({ product: r.product, rolls: r.rolls.join(',') });
-      for (const k of ['value', 'ng', 'layers', 'ma', 'ma_by', 'limits', 'rows', 'part']) if (o[k] != null && o[k] !== '') p.set(k, String(o[k]));
+      for (const k of ['value', 'ng', 'layers', 'ma', 'ma_by', 'limits', 'rows', 'part', 'dummy']) if (o[k] != null && o[k] !== '') p.set(k, String(o[k]));
       p.set('max_points', /^pts:(\d+)$/.exec(piece)?.[1] ?? '2000');
       return `/equipments/${enc(r.eq)}/fp-run?${p}`;
     },

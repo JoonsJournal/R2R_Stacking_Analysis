@@ -43,6 +43,45 @@ const BASE = process.argv[2];
         seen.length > 5 && (roll === 'D2' ? min >= lo : true) && bad.length === 0, { seen: seen.slice(0, 14), bad: bad.slice(0, 5) });
       await p.locator('.core-win', { has: body }).locator('[data-cmd="win.close"]').click().catch(() => {}); await p.waitForTimeout(400);
     }
+    { // U-136 걸음 1 (S5_U136_걸음0 §3 · §5 #3): roll D2 — 더미 층 보임 on (the chart's quick menu): each bar's 5 dummy layers in
+      // its own columns (the answer's x = without + 5 × bars) · hollow points drawn · the tooltip over one says 더미 k층 ·
+      // 더미(추정) alone on data with only the site's: a note says none (the chart as without)
+      const runs = [];
+      p.on('response', async (r) => { if (/\/fp-run\?/.test(r.url()) && !/x0=/.test(r.url())) { try { runs.push({ url: r.url(), d: await r.json() }); } catch { /* (aborted) */ } } });
+      await row(4, 'D2').click(); await p.waitForTimeout(300);
+      await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
+      const body = p.getByTestId('fprun-body').last(); await body.waitFor({ timeout: 60000 }); await p.waitForTimeout(6000);
+      const plot = async () => { const cv = body.locator('canvas'); for (let i = 0; i < await cv.count(); i++) { const bx = await cv.nth(i).boundingBox(); if (bx && bx.height > 100) return { i, bx }; } return null; };
+      const flag = async (key) => {
+        const pl = await plot(); await p.mouse.click(pl.bx.x + pl.bx.width * 0.5, pl.bx.y + pl.bx.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
+        const it = p.locator(`[data-testid=quick-menu] [data-cmd="opt.fprun.${key}"]`); const n = await it.count();
+        if (n) await it.first().click(); else await p.keyboard.press('Escape');
+        await p.waitForTimeout(7000); return n;
+      };
+      const dummiesDrawn = async () => { const pl = await plot(); return Number((await body.locator('canvas').nth(pl.i).getAttribute('data-dummies')) ?? 0); };
+      const before = await dummiesDrawn();
+      const hasRow = await flag('dummyRec');
+      const onR = runs.filter((x) => /dummy=rec/.test(x.url)).pop(), on = onR?.d, drawn = await dummiesDrawn();
+      const off = onR ? await p.evaluate((u) => fetch(u, { cache: 'no-store' }).then((r) => r.json()), onR.url.replace(/&dummy=rec/, '')) : null; // (the same question without — a 304 has no body)
+      const nb = on ? on.bars.length : 0, nd = on ? on.bars.filter((b) => b.dn === 5).length : 0;
+      check(`U-136: 더미 층 보임 (the quick menu's row ${hasRow}) → each bar's 5 dummy columns (${nd}/${nb} · x ${off?.x} → ${on?.x}) · hollow points drawn (${before} → ${drawn})`,
+        hasRow > 0 && off && on && nd === nb && nb > 0 && on.x === off.x + 5 * nb && before === 0 && drawn > 0, { hasRow, offX: off?.x, onX: on?.x, nd, nb, before, drawn });
+      // the tooltip over the first bar's dummy columns (the plot's left end)
+      let tipT = '';
+      const pl = await plot(); const bx0 = JSON.parse((await body.locator('canvas').nth(pl.i).getAttribute('data-bar-x')) ?? '[]')[1]?.[1] ?? 0; // (the second bar's product start — its dummies just left of it)
+      for (const fy of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+        await p.mouse.move(pl.bx.x + bx0 - 4, pl.bx.y + pl.bx.height * fy, { steps: 2 }); await p.waitForTimeout(700);
+        tipT = ((await p.locator('.core-tip').first().textContent({ timeout: 300 }).catch(() => '')) ?? '');
+        if (/더미 \d+층/.test(tipT)) break;
+      }
+      check(`U-136: the tooltip over a dummy column says so ("${tipT.replace(/\s+/g, ' ').slice(0, 50)}")`, /더미 [1-5]층/.test(tipT), tipT.slice(0, 120));
+      await p.mouse.move(2, 2);
+      await flag('dummyRec'); await flag('dummyEst');
+      const est = runs.filter((x) => /dummy=est/.test(x.url)).pop()?.d;
+      const notes = ((await p.locator('.core-win', { has: body }).textContent()) ?? '');
+      check(`U-136: 더미(추정) alone, none estimated here → as without (x ${est?.x}) and a note says so`, est && off && est.x === off.x && /추정한 더미가 있는 bar 가 없음/.test(notes) && (await dummiesDrawn()) === 0, { estX: est?.x, note: /추정한/.test(notes) });
+      await flag('dummyEst');
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

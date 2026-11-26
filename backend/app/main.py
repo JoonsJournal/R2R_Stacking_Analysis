@@ -783,7 +783,7 @@ def fp_run_dummies(eq: str, rolls: str, product: str | None = None, value: str =
 @data.get("/equipments/{eq}/fp-run")
 def fp_run_api(request: Request, eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True,
                layers: str | None = None, ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None,
-               limits: bool = False, ma_by: str = "layers", rows: str = "cams", part: str = "all"):
+               limits: bool = False, ma_by: str = "layers", rows: str = "cams", part: str = "all", dummy: str | None = None):
     """The FP run chart (fp_run below) answered as JSON at once — RC6 검토 R1-3: FastAPI's encoder walking these long
     lists took 127 of a zoom's ms. MULTIWINDOW 4.3: a content mark (the dataset's state + the question) so a second window
     asking the same gets "not changed" (304) without the server making it again; the browser keeps the body."""
@@ -792,13 +792,13 @@ def fp_run_api(request: Request, eq: str, rolls: str, product: str | None = None
     head = {"ETag": tag, "Cache-Control": "no-cache"}
     if request.headers.get("if-none-match") == tag:
         return Response(status_code=304, headers=head)
-    out = fp_run(eq, rolls, product, value, ng, layers, ma, max_points, x0, x1, limits, ma_by, rows, part)
+    out = fp_run(eq, rolls, product, value, ng, layers, ma, max_points, x0, x1, limits, ma_by, rows, part, dummy)
     return _json_response(out, head)
 
 
 def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True, layers: str | None = None,
            ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None, limits: bool = False,
-           ma_by: str = "layers", rows: str = "cams", part: str = "all"):
+           ma_by: str = "layers", rows: str = "cams", part: str = "all", dummy: str | None = None):
     """PLAN R (roll 2장): the roll FP run chart — every camera × axis of the chosen rolls' bars joined end to end, the
     moving average per bar and parity, each bar's Datum (± SD) and slope; thinned to max_points columns, a window
     x0-x1 at full detail. Only these rolls' bars are read."""
@@ -811,13 +811,15 @@ def fp_run(eq: str, rolls: str, product: str | None = None, value: str = "actual
         raise HTTPException(422, "ma_by must be layers or parity")
     if rows not in ("cams", "modes") or part not in ("all", "repeat", "flow"):
         raise HTTPException(422, "rows must be cams or modes, part all, repeat or flow")
+    if dummy not in (None, "", "rec", "est", "both"):
+        raise HTTPException(422, "dummy must be rec, est or both (U-136)")
     if part == "flow" and value == "rel":
         raise HTTPException(422, "part=flow needs the start values (value actual or raw) — the Datum-relative value has none")
     rl = _roll_list(rolls)
     if not rl:
         raise HTTPException(422, "rolls= is required (the rolls chosen on ③)")
     try:
-        return fprun.fp_run(eq, _product(eq, product), rl, value, ng, layers, ma | 1, max(200, max_points), x0, x1, store.key, limits, ma_by, rows, part)
+        return fprun.fp_run(eq, _product(eq, product), rl, value, ng, layers, ma | 1, max(200, max_points), x0, x1, store.key, limits, ma_by, rows, part, dummy or None)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
 

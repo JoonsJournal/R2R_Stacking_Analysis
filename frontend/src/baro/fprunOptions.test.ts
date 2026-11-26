@@ -11,13 +11,13 @@ const by = (s: string) => fp.options.filter((o) => o.scope === s).map((o) => o.k
 describe('fprun options (UI_05)', () => {
   it('whose they are — UI_05\'s rows (the rows split into options are named)', () => {
     expect(by('window')).toEqual(['value', 'ng', 'xmode', 'stitch', 'rows', 'part', 'shown', 'comps', 'two']);
-    expect(by('kind').filter((k) => !k.startsWith('rt.')).length + 1).toBe(FPRUN_ROWS.kind); // (#24 rt.band · rt.reset · rt.out = one row)
+    expect(by('kind').filter((k) => !k.startsWith('rt.') && k !== 'dummyEst').length + 1).toBe(FPRUN_ROWS.kind); // (#24 rt.band · rt.reset · rt.out = one row · U-136's dummyRec · dummyEst = one row)
     expect(by('group')).toEqual(['parity', 'paritySplit', 'axisMode', 'rtOut', 'rtPick']); // (#22 · 23 = rtOut + rtPick — one row)
     expect(by('app')).toEqual(['fpMark', 'fpJoinAll', 'lineRowH']); // (U-10: the line charts' one row height — the app's)
-    expect(FPRUN_ROWS.window + FPRUN_ROWS.kind + FPRUN_ROWS.group + FPRUN_ROWS.app).toBe(27);
+    expect(FPRUN_ROWS.window + FPRUN_ROWS.kind + FPRUN_ROWS.group + FPRUN_ROWS.app).toBe(28); // (UI_05's 27 + U-136)
   });
   it('what the computation reads (UI_05 ① 5): value · NG · stitch · rows · part · ma · limits · segments · parity · the analysis condition', () => {
-    expect(fp.options.filter((o) => o.calc).map((o) => o.key).sort()).toEqual(['camsegs', 'lim', 'ma', 'ng', 'parity', 'part', 'rows', 'rtOut', 'rtPick', 'stitch', 'value'].sort());
+    expect(fp.options.filter((o) => o.calc).map((o) => o.key).sort()).toEqual(['camsegs', 'dummyEst', 'dummyRec', 'lim', 'ma', 'ng', 'parity', 'part', 'rows', 'rtOut', 'rtPick', 'stitch', 'value'].sort() /* (U-136: the dummy layers' columns are the server's) */);
   });
   it('only "these bars only · without" resets on another target (UI_05 1.3)', () => {
     expect(fp.options.filter((o) => o.onTarget === 'reset').map((o) => o.key)).toEqual(['rtPick']);

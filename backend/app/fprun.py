@@ -14,6 +14,7 @@ average's mean), a zoomed window `x0-x1` asked again at full detail.
 
 from __future__ import annotations
 
+import json
 import re
 import warnings
 
@@ -70,15 +71,15 @@ def _layers_filter(spec: str | None, z: np.ndarray) -> np.ndarray:
 
 def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers: str | None, ma: int,
            max_points: int, x0: int | None, x1: int | None, key: str, limits: bool = False, ma_by: str = "layers",
-           rows: str = "cams", part: str = "all") -> dict:
+           rows: str = "cams", part: str = "all", dummy: str | None = None) -> dict:
     """The run thinned to max_points columns over the window x0-x1. The joined columns are made once per choice
     (dataset cache) — a zoom or another screen width only cuts them again. RC6 4-2: rows = cams | modes (the eight
     mode rows of the roll-trend analyzer), part = all | repeat | flow (design 9.1)."""
-    a = store.memo(("fp-run", eq, product, tuple(rolls), value, ng, layers, ma, ma_by),
-                   lambda: _assemble(eq, product, rolls, value, ng, layers, ma, key, ma_by))
+    a = store.memo(("fp-run", eq, product, tuple(rolls), value, ng, layers, ma, ma_by, dummy),
+                   lambda: _assemble(eq, product, rolls, value, ng, layers, ma, key, ma_by, dummy))
     if rows != "cams" or part != "all":
         base = a
-        a = store.memo(("fp-run-derived", eq, product, tuple(rolls), value, ng, layers, ma, ma_by, rows, part),
+        a = store.memo(("fp-run-derived", eq, product, tuple(rolls), value, ng, layers, ma, ma_by, rows, part, dummy),
                        lambda: {**base, "series": _derive(base, rows, part, ma, ma_by)})
     lim = store.memo(("fp-run-limits", eq, product, tuple(b["uid"] for b in a["bars"])),
                      lambda: _limits([b["uid"] for b in a["bars"]], key)) if limits else None
@@ -117,6 +118,16 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
                     s[f"ma_{name}"] = _l(np.nanmean(pm, 1))
         else:
             s.update(v=_l(v), ma=_l(m))
+        if "dv" in s0:  # U-136: the dummy layers' values (their own columns — drawn apart, nothing computed from them)
+            dv = s0["dv"][lo:hi]
+            if step > 1:
+                nb = int(np.ceil(len(dv) / step))
+                dd = np.concatenate([dv, np.full(nb * step - len(dv), np.nan)]).reshape(nb, step)
+                with np.errstate(all="ignore"), warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    s.update(dlo=_l(np.nanmin(dd, 1)), dhi=_l(np.nanmax(dd, 1)))
+            else:
+                s["dv"] = _l(dv)
         return s
     out_series = [cut(s0, {"cam": s0["cam"], "axis": s0["axis"], "datum": s0["datum"], "slope": s0["slope"]}) for s0 in a["series"]]
     comps = [cut(s0, {"key": s0["key"], "name": s0["name"], "unit": "µm"}) for s0 in a["components"]]
@@ -132,7 +143,12 @@ def fp_run(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers
             warnings.simplefilter("ignore", RuntimeWarning)
             g = np.nanmax(gg, 1)
     bars = [{**b, "limits": lim.get(b["uid"])} for b in a["bars"]] if lim is not None else a["bars"]
-    return {"equip_id": eq, "product": product, "rolls": rolls, "value": value, "ng": ng, "layers": layers, "ma": ma, "rows": rows, "part": part,
+    extra = {}
+    if dummy:  # U-136 (asked only — an answer without it is as before, to the letter)
+        cd = list(a.get("cols_dummy", [False] * total)[lo:hi])
+        extra = {"dummy": dummy, "dummy_have": a.get("dummy_have", {"rec": 0, "est": 0}),
+                 "dummy_cols": [any(cd[i:i + step]) for i in range(0, len(cd), step)] if step > 1 else cd}
+    return {**extra, "equip_id": eq, "product": product, "rolls": rolls, "value": value, "ng": ng, "layers": layers, "ma": ma, "rows": rows, "part": part,
             "x": total, "window": [lo, hi], "step": step, "bars": bars, "hidden_ng": a["hidden_ng"], "missing_range": a["missing"],
             "series": out_series, "components": comps,
             "layer_of": {"bar": cb, "layer": cl, "odd": co, "grade": [None if not np.isfinite(x) else int(x) for x in g], "corrected": cc}}
@@ -240,8 +256,20 @@ def _limits(uids: list[str], key: str) -> dict[str, dict | None]:
     return out
 
 
+def _dummy_kind(src) -> str | None:
+    """U-136: a bar's dummy layers as the source has them — 'rec' (written by the site) · 'est' (estimated — U-135) · None."""
+    n = layer_name.dummy_of(src)
+    if n < 1:
+        return None
+    try:
+        d = (json.loads(src) if isinstance(src, str) and src else {}).get("dummy") or {}
+    except ValueError:
+        d = {}
+    return "est" if d.get("estimated") else "rec"
+
+
 def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, layers: str | None, ma: int, key: str,
-              ma_by: str = "layers") -> dict:
+              ma_by: str = "layers", dummy: str | None = None) -> dict:
     """Every camera × axis of the rolls' bars joined end to end at full detail (numpy), the bars, Datum and slopes."""
     bf = store.frame(eq, product)
     bf = bf[bf["roll_id"].astype(str).isin(rolls) & bf["status"].isin(["valid", "ng"])]
@@ -261,6 +289,12 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
     hidden_ng, prev_end, pos, missing = 0, None, 0, 0
     cams_seen: list[str] = []
     corner_sign: dict[str, list[float]] = {}  # RC6 4-2: the corner cameras' (ξ, η) for the mode rows
+    # U-136 (S5_U136_걸음0 §3): asked, a bar's dummy layers take columns in front of its product layers — the product's
+    # columns, values, averages, Datum and slopes are as without them (they are NaN there); their values go apart (dv)
+    want = {"rec": {"rec"}, "est": {"est"}, "both": {"rec", "est"}}.get(dummy or "", set())
+    cols_dummy: list[bool] = []
+    dummies: list[tuple[int, dict]] = []
+    dhave = {"rec": 0, "est": 0}
     for r in bf.itertuples():
         st, en = pd.to_datetime(r.start_time), pd.to_datetime(r.end_time)
         gap = (st - prev_end).total_seconds() / 60 if prev_end is not None and pd.notna(st) and pd.notna(prev_end) else None
@@ -288,11 +322,37 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
         with np.errstate(invalid="ignore"):
             corr = np.any(np.abs(raw - (dat + d)) > 1e-6, axis=(1, 2))  # (the same test as fp-series' flag 1)
         n = int(keep.sum())
+        dk = _dummy_kind(getattr(r, "src", None))
+        if dk:
+            dhave[dk] += 1
+        dn, dinfo = 0, None
+        if dk in want and bool(keep[int(np.argmin(z))]):  # (a range that starts at the product's first layer only)
+            from . import dummy_rows  # noqa: PLC0415
+            dinfo = dummy_rows.bar_dummies(r.uid, value)
+            dn = len(dinfo["layers"]) if dinfo else 0
+        if dn:
+            for kk in vals:
+                vals[kk].append(np.full(dn, np.nan))
+                ma_v[kk].append(np.full(dn, np.nan))
+            for kk in comp:
+                comp[kk].append(np.full(dn, np.nan))
+                comp_ma[kk].append(np.full(dn, np.nan))
+            dl = [int(x) for x in dinfo["layers"]]
+            cols_bar += [len(bars)] * dn
+            cols_layer += [-x for x in dl]  # (negative: a dummy — its machine number; a click never takes it for a product layer)
+            cols_odd += [((x - dinfo["n"]) % 2) == 1 for x in dl]  # (the parity continues into the product's)
+            cols_corr += [False] * dn
+            cols_grade.append(np.full(dn, np.nan))
+            cols_dummy += [True] * dn
+            dummies.append((pos, dinfo))
+            pos += dn
+        cols_dummy += [False] * n
         bars.append({"uid": r.uid, "label": str(r.label), "roll_id": str(r.roll_id), "dummy": layer_name.dummy_of(getattr(r, "src", None)), "i0": pos, "i1": pos + n, "ng": bool(is_ng),
                      "restart": bool(int(getattr(r, "n_segments", 1) or 1) > 1), "n_layers": int(len(z)),
                      "gap_before_min": round(gap, 1) if gap is not None and gap >= PAUSE_MIN else None,
                      "t0": st.isoformat() if pd.notna(st) else None, "t1": en.isoformat() if pd.notna(en) else None,
-                     "l0": int(z[keep][0]), "l1": int(z[keep][-1]), "n_corrected": int(corr[keep].sum())})
+                     "l0": int(z[keep][0]), "l1": int(z[keep][-1]), "n_corrected": int(corr[keep].sum()),
+                     **({"d0": pos - dn, "dn": dn, "dest": dk == "est"} if dn else {})})
         bi = len(bars) - 1
         cols_bar += [bi] * n
         cols_layer += [int(k) for k in z[keep]]
@@ -340,8 +400,16 @@ def _assemble(eq: str, product: str, rolls: list[str], value: str, ng: bool, lay
     num = lambda ch: (int(m.group()) if (m := re.search(r"\d+", ch)) else 10**6, ch)  # noqa: E731 — FP1 … FP6 in number order (fix 9)
     series = [{"cam": ch, "axis": ax, "v": np.concatenate(vals[(ch, ax)]).astype(float), "m": np.concatenate(ma_v[(ch, ax)]).astype(float),
                "datum": datum.get((ch, ax), []), "slope": slope.get((ch, ax), [])} for (ch, ax) in sorted(vals, key=lambda k: (num(k[0]), k[1]))]
+    if want:
+        for s0 in series:
+            dv = np.full(pos, np.nan)
+            for st, info in dummies:
+                xs = (info["cams"].get(s0["cam"]) or {}).get(s0["axis"])
+                if xs:
+                    dv[st:st + len(xs)] = np.asarray([np.nan if x is None else x for x in xs], float)
+            s0["dv"] = dv
     return {"x": pos, "bars": bars, "hidden_ng": hidden_ng, "missing": missing, "series": series,
-            "cols_bar": cols_bar, "cols_layer": cols_layer, "cols_odd": cols_odd, "cols_corr": cols_corr,
+            "cols_bar": cols_bar, "cols_layer": cols_layer, "cols_odd": cols_odd, "cols_corr": cols_corr, "cols_dummy": cols_dummy, "dummy_have": dhave,
             "cols_grade": np.concatenate(cols_grade) if cols_grade else np.zeros(0), "corner_sign": corner_sign,
             "components": [{"key": k, "name": nm, "v": np.concatenate(comp[k]) if comp[k] else np.zeros(0),
                             "m": np.concatenate(comp_ma[k]) if comp_ma[k] else np.zeros(0)} for k, nm in COMPONENTS]}

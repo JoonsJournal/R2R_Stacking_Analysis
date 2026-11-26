@@ -10,6 +10,7 @@ import { useWindowHandlers } from '../core/app/handlers';
 import { color, theme } from '../core/style/theme';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { CellSay } from '../core/frame';
+import { t } from '../core/terms';
 import { WinRtContext } from '../lib/winRt';
 import { useRtHost } from './rtHost';
 import { useResult, type Question } from '../core/results';
@@ -35,6 +36,9 @@ import { FPRUN_KEYS as KEYS, FPRUN_RT as RT, rollsOf } from './fprunRolls';
 
 /** A wheel or a drag rests this long → its last zoom is kept (S4-36). */
 const ZOOM_REST = 250;
+
+/** U-136: the two options as the server's one (rec · est · both — none: not asked; the answer as before). */
+const dummyOf = (o: Record<string, unknown>): string | null => (o.dummyRec ? (o.dummyEst ? 'both' : 'rec') : o.dummyEst ? 'est' : null);
 
 /** The group's `fpFocus` if it was given just now (Datum 추세's command — 5단계 차례 6 Q4). */
 const FOCUS_MS = 10000;
@@ -65,7 +69,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const local = useRef(new Map<string, unknown>());
   const [localN, bump] = useState(0);
   const optHost = useMemo<WinOptHost>(() => ({
-    get: (k) => (k === 'fprun.rt' ? { band: o[RT.band], reset: o[RT.reset], out: o[RT.out] } : KEYS[k] ? o[KEYS[k]] : local.current.get(k)),
+    get: (k) => (k === 'fprun.rt' ? { band: o[RT.band], reset: o[RT.reset], out: o[RT.out] } : k === 'fprun.dummy' ? dummyOf(o) : KEYS[k] ? o[KEYS[k]] : local.current.get(k)),
     set: (k, v) => {
       if (k === 'fprun.rt') { const x = v as Record<string, boolean>; for (const [a, b] of Object.entries(RT)) if (x[a] !== o[b]) setO.current(b, x[a]); return; }
       if (KEYS[k]) { setO.current(KEYS[k], v); return; }
@@ -133,7 +137,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
     const part = o.part === 'flow' && o.value === 'rel' ? 'all' : o.part;
     return { what: 'fprun', root: r.dataset, target: `ok|whole|${rollRefs.map((x) => `${keyOf(x)}[]`).join(',')}`,
       opt: { value: o.value, ng: o.ng ? 1 : 0, layers: o.stitch ?? null, ma: o.ma, ma_by: maBy !== 'layers' ? maBy : null,
-        limits: o.lim ? 1 : null, rows: o.rows !== 'cams' ? o.rows : null, part: part !== 'all' ? part : null } };
+        limits: o.lim ? 1 : null, rows: o.rows !== 'cams' ? o.rows : null, part: part !== 'all' ? part : null, dummy: dummyOf(o) } };
   }, [r.dataset, rollRefs, o]);
   const res = useResult(win, q, `pts:${pts}`);
   // step 7 (UI_05 1.3 #22 · 23): the analysis condition is the group's (rtOut · rtPick); the roll trend under it and the
@@ -159,7 +163,18 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const [fpFocus, setFpFocus] = useState<{ uid: string; nonce: number } | null>(() => freshFocus(view.get('fpFocus')));
   useEffect(() => view.sub('fpFocus', () => { const f = freshFocus(view.get('fpFocus')); if (f) { setFpFocus(f); view.live('fpFocusAck', f.nonce, 'ptr'); } }), [view]);
   useEffect(() => { if (fpFocus) view.live('fpFocusAck', fpFocus.nonce, 'ptr'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} chrome="frame" focus={fpFocus} onFrame={(f) => reportRef.current?.({ line: f.line, notes: f.notes })} />, [r, fpFocus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  // U-136: asked for a kind of dummy no bar of these rolls has — a note (the option stays as set; the chart is as without)
+  const dumNote = useMemo(() => {
+    const a = answer as { dummy?: string; dummy_have?: { rec: number; est: number } } | null;
+    if (!a?.dummy || !a.dummy_have) return null;
+    const miss = (['rec', 'est'] as const).filter((k) => (a.dummy === k || a.dummy === 'both') && !a.dummy_have![k]);
+    return miss.length ? t('baro.fprun.dummy.none', { what: miss.map((k) => t(`baro.fprun.dummy.${k}`)).join(' · ') }) : null;
+  }, [answer]);
+  const lastFrame = useRef<{ line?: string | null; notes?: { id: string; text: string }[] } | null>(null);
+  const dumNoteR = useRef<string | null>(null);
+  const tell = () => { const f = lastFrame.current; if (f) reportRef.current?.({ line: f.line, notes: [...(f.notes ?? []), ...(dumNoteR.current ? [{ id: 'dummy', text: dumNoteR.current }] : [])] }); };
+  useEffect(() => { dumNoteR.current = dumNote; tell(); }, [dumNote]);
+  const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} chrome="frame" focus={fpFocus} onFrame={(f) => { lastFrame.current = { line: f.line, notes: f.notes }; tell(); }} />, [r, fpFocus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!r.rolls.length) return null;
   return (

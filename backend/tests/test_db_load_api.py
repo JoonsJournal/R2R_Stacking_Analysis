@@ -449,3 +449,26 @@ def test_the_run_charts_dummy_layers_as_the_site_wrote_them(client, monkeypatch)
                     if p is not None and q is not None:
                         diff[k % 2].add(round(q - p, 2))
                 assert all(len(x) <= 1 for x in diff.values()), (uid, ch, ax, diff)
+    # U-136 걸음 1 (§3 · §5 #2 · #3): fp-run?dummy=rec — each dummy bar's n columns in front of its product columns, its
+    # values apart (dv); the product's columns · values · averages as without (not one changed); 'est' asks none here
+    q = {"rolls": ",".join(rolls), "product": "MODEL-Y", "dataset": ds, "max_points": 100000}
+    off = c.get("/equipments/DEQ7/fp-run", params=q).json()
+    on = c.get("/equipments/DEQ7/fp-run", params={**q, "dummy": "rec"}).json()
+    est = c.get("/equipments/DEQ7/fp-run", params={**q, "dummy": "est"}).json()
+    assert "dummy_cols" not in off and on["dummy_have"] == {"rec": a["recorded"], "est": 0}, on.get("dummy_have")
+    dc = on["dummy_cols"]
+    assert on["x"] == off["x"] + sum(b["n"] for b in a["bars"].values()) and sum(dc) == on["x"] - off["x"]
+    assert est["x"] == off["x"] and not any(est["dummy_cols"])
+    keep = [i for i, d in enumerate(dc) if not d]
+    for s0, s1 in zip(off["series"], on["series"], strict=True):
+        assert [s1["v"][i] for i in keep] == s0["v"] and [s1["ma"][i] for i in keep] == s0["ma"], s0["cam"]
+        assert all(s1["v"][i] is None for i, d in enumerate(dc) if d)
+    for b in on["bars"]:
+        if b["uid"] in a["bars"]:
+            n = a["bars"][b["uid"]]["n"]
+            assert b["dn"] == n and b["i0"] == b["d0"] + n and all(dc[b["d0"]:b["i0"]])
+            s1 = next(x for x in on["series"] if x["cam"] == "FP1" and x["axis"] == "x")
+            assert s1["dv"][b["d0"]:b["i0"]] == a["bars"][b["uid"]]["cams"]["FP1"]["x"]
+            assert on["layer_of"]["layer"][b["d0"]:b["i0"]] == [-k for k in range(1, n + 1)]
+        else:
+            assert "dn" not in b
