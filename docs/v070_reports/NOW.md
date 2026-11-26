@@ -1,3 +1,8 @@
+점검 요청: 있음 — **F6 menu_sweep 처음 돌림**(시험만 `01c5978`) · **F2 ①** `1a01b4b`(core +12). **먼저 볼 파일 셋**: `scripts/menu_sweep_check.cjs` · `frontend/src/core/app/selection.ts`(setOfWindow) · `docs/v070_reports/S5_F2_걸음0.md`(§5 걸음의 차례)
+  - **menu_sweep(새 게이트 서버 · 대상 여덟 · 리본 + 나무 줄의 퀵 메뉴): 누름 637 · 진 줄 0**. 사용자가 본 "터미널의 오류와 함께 죽음"은 2판의 줄에서는 재현되지 않음 — 남은 곳: ① 옛 틀(rc1 의 처음 틀 — 이 시험은 2판만) ② 현장 크기의 자료(합성 874 로 돎). **안**: 옛 틀의 리본 · 메뉴에도 같은 쓸기(내일 낮) · 현장에서 `server_quiet_check` 와 함께.
+  - F2 ①: 묶인 창이 제 집합으로 resolve — 지금 묶인 창을 만드는 길이 없어 보이는 차이 0 · **연결을 빼도 지는 시험이 아직 없음**(⑤ 에서 브라우저로 잼). ② 부터는 낮에(창마다의 보기 키 — model · view · 지움까지 닿음).
+  - 검토 전: `816866c` · `ea65e26` · `1a01b4b`(셋). 04:00 rc2 자름(기준 그대로 — bundle 가지). U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **pagehide 의 유예** `816866c` · **F1 작업판 닫기** `ea65e26`(core +85 · 시험 포함). **먼저 볼 파일 셋**: `frontend/src/core/ws/board.ts`(closeBoard · boardsOf 의 closed) · `backend/app/compjobs.py`(leave 의 grace) · `frontend/src/core/results/store.ts`(pageGone)
   - 유예: 서버 leave(grace) 30 초 — 그 안에 다시 물으면 이어 감 · core `Server.beacon?` · `pageGone()` · FrameApp 의 pagehide. 시험(빼면 짐): compjobs · store. 브라우저의 새로 고침 · 닫기는 재지 않음(언로드의 beacon 을 헤드리스에서 보기 어려움).
   - F1: 판의 창 · 그 창만의 집합 · 묶음 키를 지움(g1 은 keep) · 마지막 판은 거절 + 까닭 · `host.<h>.closed` 로 다른 탭의 옛 목록이 되살리지 못함(Fable 이 찾은 위험). 시험: board 둘(거름을 빼면 짐) · board_close_check 넷 · ribbon 16 · v07 25 · detail_menu 40 · 단위 512.
