@@ -1,5 +1,6 @@
 // The 1판's two panels in the 2판 frame (UI_08 R-17 · R-27): 바뀐 것 (this version's part of the change log) and 정보 (the
 // version · the data set in use · this browser). Read from the server when shown.
+import { browserName } from '../lib/browserName';
 import { useEffect, useState } from 'react';
 import { t } from '../core/terms';
 import { KINDS } from './kinds';
@@ -16,7 +17,7 @@ export function About({ root }: { root: string | null }) {
   useEffect(() => { void fetch('/api/server-info').then((r) => r.json()).then(setInfo, () => setInfo({})); }, []);
   const rows: [string, string][] = [
     [t('baro.about.version'), info?.version ?? '…'], [t('baro.about.dataset'), root ?? '–'],
-    [t('baro.about.browser'), navigator.userAgent.replace(/^Mozilla\/5\.0 /, '')],
+    [t('baro.about.browser'), browserName(navigator.userAgent)], // (rc1 field F7 — the name, not the agent)
     // (step 15 · C-18: what still opens in the old frame — from the registries)
     [t('baro.about.notMoved', { n: notMoved(KINDS.list).length }), notMoved(KINDS.list).map((k) => t(k)).join(' · ')], // (read when shown — ribbon.ts and this file import each other)
   ];
