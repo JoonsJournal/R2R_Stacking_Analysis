@@ -41,6 +41,7 @@ def test_dummy_bars_from_the_db():
         assert r.src["total_layer"] == mod.N_LAYERS - n and (r.src.get("dummy") or {}).get("n", 0) == n
         assert bool(r.extra["odd"][0]) == ((n + 1) % 2 == 1), (key, n)  # (odd / even from the site's number n + 1)
     assert rep["additional_datum_read"] is True and rep["dummy_bars"] == sum(1 for n, _ in want.values() if n)
+    assert rep["dummy_unknown"] == 1 and by[("D1", 6)].src.get("dummy_unknown") is True  # (D1 bar 6: NULL — unknown, not "no dummy")
     # the segments: a full bar with dummies is valid (not "미완" — TOTAL − n), a restart after the dummies is ng + valid,
     # one inside the dummies is a single valid bar
     segs = {}

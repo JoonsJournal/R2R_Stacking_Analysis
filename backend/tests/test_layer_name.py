@@ -56,3 +56,9 @@ def test_the_margin_line_says_the_dummy_bars_left_out_or_mixed_in():
     assert margin_line(mg).endswith("GRADE 일치율 100.0%")
     assert margin_line(mg, n_out=3).endswith(" · 더미 bar 3개는 현장 값이 더미를 넣고 세어 맞춤에서 뺌")
     assert margin_line(mg, n_mixed=2).endswith(" · 더미 bar 2개가 맞춤에 섞임(현장 값이 더미를 넣고 셈)")
+
+
+def test_the_load_says_the_bars_without_a_dummy_record():
+    """review S5-13 §3: NULL is never said "no dummy" — the load's line counts the bars without a record."""
+    from app.jobs import dummy_unknown_line
+    assert dummy_unknown_line(4) == "더미 기록이 없는 bar 4개(기록 앞의 자료) — 더미 층이 섞였을 수 있음"

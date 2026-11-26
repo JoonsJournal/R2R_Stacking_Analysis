@@ -112,7 +112,7 @@ def normalize(names: list[str], rows, site_id: str, f: Filter | None = None,
     rep: dict = {"rows": len(rows), "rolls": 0, "bars": 0, "head_cut": [], "in_progress": [], "layouts": {},
                  "cam_off_bars": 0, "cam_off_layers": 0, "stacking": {}, "parity_name_unreadable": 0,
                  "parity_name_disagrees": 0, "dropped_outside_period": 0, "dummy_bars": 0, "dummy_rows": 0, "dummy_only": 0,
-                 "dummy_varies": 0}
+                 "dummy_varies": 0, "dummy_unknown": 0}
     if not len(rows):
         return [], rep
     gap_min = gap_minutes() if gap_min is None else gap_min
@@ -185,8 +185,10 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
     # LAYER_NO − n, TOTAL_LAYER − n carried (the site's TOTAL counts the dummies). Odd / even is decided below from the
     # original number (or LAYER_NAME), before the renumbering — so an odd n does not turn it over.
     nd = 0
+    unknown = False  # (review S5-13 §3 · the user 11/26: 0 = no dummy · n = n · NULL = written before the column — unknown)
     if "additional_datum" in b:
         adv = pd.to_numeric(b["additional_datum"], errors="coerce")
+        unknown = not adv.notna().any()  # (every row NULL — computed as n 0, said apart)
         if adv.notna().any() and float(adv.max()) >= 1:
             nd = int(adv.max())
             if adv.dropna().nunique() > 1:  # (none on 11/26 — the largest, said once)
@@ -250,6 +252,9 @@ def _bar(b: pd.DataFrame, site_id: str, equip: str, roll: str, bar_no: int, n_ch
            "cam_off": [ch for i, ch in enumerate(channels) if off_bar[i]], "cam_off_layers": cam_off_layers,
            "db_index": [int(b["index"].min()), int(b["index"].max())], "rows": int(n),
            "fp_raw": True}  # rc5: FP as in the DB (no AB_STACK added) + the odd column — the engine corrects
+    if unknown:  # (the dummies of this bar are not known — it may carry some as ordinary layers)
+        rep["dummy_unknown"] += 1
+        src["dummy_unknown"] = True
     if nd:  # (U-133: what was split off — app/layer_name reads `n` and shows the machine's number = internal + n)
         dt = b["time"].to_numpy(dtype="datetime64[us]")[dummy]
         src["dummy"] = {"n": nd, "total_layer": int(total) if pd.notna(total) else None, "rows": int(dummy.sum()),

@@ -224,3 +224,17 @@ def test_a_piece_of_dummies_only_and_camera_off_layers_renumbered():
     names, df = _rows(30, 5, off={8, 9, 10})
     r = normalize.normalize(names, df, "s")[0][0]
     assert r.src["cam_off_layers"] == {"FP4": [3, 4, 5]} and not {3, 4, 5} & set(int(x) for x in r.layer)
+
+
+def test_null_is_unknown_not_no_dummy():
+    """review S5-13 §3 · the user 11/26: 0 = no dummy · n = n · NULL = written before the column — unknown (computed as n 0,
+    counted and marked apart); a table without the column marks nothing (it was not read)."""
+    for nd, unknown in (("NULL", True), (float("nan"), True), (0, False), (3, False)):
+        names, df = _rows(30, 0 if nd == "NULL" else nd)
+        if nd == "NULL":
+            df["additional_datum"] = None  # (the column read · every row NULL — as the DB gives it)
+        raws, rep = normalize.normalize(names, df, "s")
+        assert bool(raws[0].src.get("dummy_unknown")) is unknown and rep["dummy_unknown"] == int(unknown), nd
+    names, df = _rows(30, 0)
+    raws, rep = normalize.normalize([c for c in names if c != "additional_datum"], df.drop(columns=["additional_datum"]), "s")
+    assert "dummy_unknown" not in raws[0].src and rep["dummy_unknown"] == 0

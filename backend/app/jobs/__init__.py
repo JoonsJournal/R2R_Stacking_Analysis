@@ -583,6 +583,8 @@ def db_source(job: Job) -> list[formats.RawFile]:
     seen = {(r.equip, r.product): r.time.max() for r in raws}
     catalog.remember(site.id, [(e, m, str(t)[:19]) for (e, m), t in seen.items()], "로드")  # the ① lists remember them
     job.db["report"] = rep
+    if rep.get("dummy_unknown"):  # (review S5-13 §3: NULL is "not written then", never "no dummy")
+        job.log("info", dummy_unknown_line(rep["dummy_unknown"]))
     job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
     for k, msg in (("head_cut", "앞 잘림 롤"), ("in_progress", "진행 중 롤")):
         if rep[k]:
@@ -1049,6 +1051,11 @@ def dummy_reload(d: dict) -> bool:
         if u.get("source") == "db" and not u.get("dummy_split") and str((u.get("filter") or {}).get("to") or "") >= DUMMY_FROM:
             return True
     return False
+
+
+def dummy_unknown_line(k: int) -> str:
+    """U-133 (review S5-13 §3): bars whose ADDITIONAL_DATUM is empty on every row (written before the site recorded it)."""
+    return f"더미 기록이 없는 bar {k}개(기록 앞의 자료) — 더미 층이 섞였을 수 있음"
 
 
 def margin_line(mg: dict, n_out: int = 0, n_mixed: int = 0) -> str:
