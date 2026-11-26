@@ -1,3 +1,5 @@
+**v0.7.0-rc2 릴리스됨(05:17)** — https://github.com/JoonsJournal/R2R_Stacking_Analysis/releases/tag/v0.7.0-rc2 · 태그 `v0.7.0-rc2`(annotated · `2d94771`) · 가지 `bundle/v0.7.0-rc2` 밂 · ZIP 105,437,667 바이트(prerelease). 검토 전 넷(F2 ② · ③ · ⑤ · closed)은 07:00 의 점검에서. 그 사이: F2 ④ 몫의 확대 · 옛 틀의 spec 을 고친 파일 → spec 표(U-137).
+
 **rc2 의 점검 요청**(04:30 · RULE_rc_릴리스) — `release/Sherlock_BARo_ANDA_0.7.0-rc2.zip`(105437667 바이트 · 215 파일 · sha256 92c07b675f6a8cc0…). **먼저 볼 파일 셋**: ZIP 안의 `설치와_실행.txt` · `docs/CHECK_rc2.md` · `scripts/server_quiet_check.cjs`
   - **ref**: `bundle/v0.7.0-rc2` 의 끝 `2d94771`(이 PC 에만 — "내도 됨" 뒤에 밂) = `8304e1e` + cherry-pick 여덟: 흰 페이지(d8e4ee0) · 매트릭스 더미 띠(7192098) · CHECK(13da8bc) · 서버 창의 경고(24e47a4) · F7 브라우저 이름(b240b0d) · F8 발표 보기 꺼 둠(29120ca) · CHECK(91168fc) · CHECK 늘 볼 것 한 줄(e2b… → 2d94771). `make_bundle --offline --version 0.7.0-rc2` 04:00.
   - 문: 묶음 검사 OK · **흔적 검사 깨끗함**(ZIP 그대로) · ZIP 맨 위에 `설치와_실행.txt` · `docs/CHECK_rc2.md` 있음 · bundle 끝에서 pytest 885(DB 강제) · 단위 498 · 창 시험들(S5-14b 때).
