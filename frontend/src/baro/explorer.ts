@@ -8,6 +8,7 @@ import type { Load, RowInfo, TreeSource } from '../core/frame';
 import { keyOf, type TargetRef } from '../core/targets/types';
 import { t } from '../core/terms';
 import { BaroTree } from './tree';
+import './marks.css'; // (review S5-11 §5 (가): the grade letters' colour on the light theme)
 
 const ICON: Record<string, string> = { dataset: 'o-db', eq: 'o-eq', product: 'o-pm', roll: 'o-ro', bar: 'o-ba' };
 /** Grade letters → the one grade scale (UI_01 9.3 — rank-1 best). */

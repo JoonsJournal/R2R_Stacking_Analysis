@@ -1,0 +1,6 @@
+/* review S5-11 §5 (가): the explorer's grade letters are drawn in the grade's colour — on the light theme B · C · D are fill
+   colours too light for 12 px text (2.0 · 1.6 · 2.6 : 1): there the letter in the muted text colour (the letter says the
+   grade); A · E and the dark theme keep the grade colour (4.5 : 1 and more). */
+:root[data-theme="light"] .core-row-mark[style*="--rank-2"],
+:root[data-theme="light"] .core-row-mark[style*="--rank-3"],
+:root[data-theme="light"] .core-row-mark[style*="--rank-4"] { color: var(--text-2) !important; }

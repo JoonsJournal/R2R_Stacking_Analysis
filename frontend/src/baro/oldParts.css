@@ -49,3 +49,10 @@
 /* (진단's evidence lines: rc8's light-theme greens · reds — the theme's status colours) */
 .baro-old .diag-ev.support, .baro-old .diag-ev.support .link { color: var(--status-good); }
 .baro-old .diag-ev.oppose, .baro-old .diag-ev.oppose .link { color: var(--status-crit); }
+/* review S5-11 §5 (가) — what the measure found once it read SVG fills and hand-set colours (ui_measure 7427522):
+   ① the FP run chart's row names · labels (rc8's #5B6470 — 2.44 : 1 on the dark theme) ② Recharts' tick text (its #666 —
+   2.55) ③ the NG violet (--ng #7C3AED — 2.86 on the dark theme: a lighter violet there) */
+.baro-fprun-body .fprun-rowname, .baro-fprun-body .fprun-label, .baro-fprun-body .fprun-label .muted { color: var(--text-2); }
+/* (this Recharts: the tick's text is .recharts-cartesian-axis-tick-value with fill="#666" — inside g.…-tick-label) */
+.baro-old .recharts-cartesian-axis-tick-value, .baro-old .recharts-cartesian-axis-tick-value tspan, .baro-old .recharts-label, .baro-old .recharts-label tspan { fill: var(--text-2); }
+:root[data-theme="dark"] .baro-old { --ng: #A78BFA; }
