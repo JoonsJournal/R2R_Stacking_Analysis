@@ -35,7 +35,7 @@ const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
       const body = { from: f, to: t, new_dataset: true, new_dataset_name: `quiet ${site}` };
       const { job_id } = await api(`/sites/${encodeURIComponent(site)}/load`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       let st = null;
-      for (let i = 0; i < 600; i++) { st = await api(`/jobs/${job_id}`); if (!['queued', 'running'].includes(st.status)) break; await sleep(1000); }
+      for (let i = 0; i < 600; i++) { st = await api(`/load/${job_id}`); if (!['queued', 'running'].includes(st.status)) break; await sleep(1000); } // (a DB load's own route)
       check(`DB · ${site}: a small period loaded (${body.from} ~ ${body.to}) — ${st?.status}`, st?.status === 'done', st?.error ?? st?.status);
       steps.push(`DB ${site}`);
     }

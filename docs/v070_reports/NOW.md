@@ -1,3 +1,11 @@
+**rc2 의 점검 요청**(04:30 · RULE_rc_릴리스) — `release/Sherlock_BARo_ANDA_0.7.0-rc2.zip`(105437667 바이트 · 215 파일 · sha256 92c07b675f6a8cc0…). **먼저 볼 파일 셋**: ZIP 안의 `설치와_실행.txt` · `docs/CHECK_rc2.md` · `scripts/server_quiet_check.cjs`
+  - **ref**: `bundle/v0.7.0-rc2` 의 끝 `2d94771`(이 PC 에만 — "내도 됨" 뒤에 밂) = `8304e1e` + cherry-pick 여덟: 흰 페이지(d8e4ee0) · 매트릭스 더미 띠(7192098) · CHECK(13da8bc) · 서버 창의 경고(24e47a4) · F7 브라우저 이름(b240b0d) · F8 발표 보기 꺼 둠(29120ca) · CHECK(91168fc) · CHECK 늘 볼 것 한 줄(e2b… → 2d94771). `make_bundle --offline --version 0.7.0-rc2` 04:00.
+  - 문: 묶음 검사 OK · **흔적 검사 깨끗함**(ZIP 그대로) · ZIP 맨 위에 `설치와_실행.txt` · `docs/CHECK_rc2.md` 있음 · bundle 끝에서 pytest 885(DB 강제) · 단위 498 · 창 시험들(S5-14b 때).
+  - **풀어 띄움**(`~/r2r_v070/rc2_run` · 8071/8072 · 빈 데이터 폴더): 판 이름 `0.7.0-rc2` · DB 에서 작은 기간 둘(test 6 시간 · dummy 사흘)을 새 데이터 세트로 · rc8 틀의 문 → 2판 → FP 연속 차트가 그려짐 · 페이지 오류 0.
+  - **server_quiet_check(처음 잼)**: 기본 데이터 세트 · DB 둘 · 롤 창 다섯 · bar · 원인 화면 동안 **서버 stderr 의 Warning · Traceback 0 줄**(띄운 뒤 stderr 전체 45 줄 가운데 0). 허락 목록 비어 있음.
+  - 알게 된 것: Python 으로 푼 ZIP 의 run.sh 는 실행 비트가 없음(맥 · 리눅스에서 `sh run.sh` — 현장은 run.bat). 1판(처음 틀)에는 "새 틀로" 문이 없고 rc8 틀에만 있음 — rc1 과 같음(바꾸지 않음).
+  - "내도 됨"이면: 태그 `v0.7.0-rc2`(annotated) · `bundle/v0.7.0-rc2` 밂 · 태그 밂 · 릴리스에 ZIP — 05:55 까지.
+
 점검 요청: 있음 — **F2 ③** `215271b`(core +10) · **F2 ⑤ 묶음마다 나란히 열기** `c64f594`(core +80). **먼저 볼 파일 셋**: `frontend/src/core/ws/board.ts`(openBoard) · `frontend/src/core/app/commands.ts`(side.<kind> · menuWhenOn) · `scripts/side_by_side_check.cjs`
   - ③: 묶음 범위의 옵션도 link 를 따름(같은 own 자리) · `WindowKind.ownWhenBound` · FP 연속 차트 sel · ptr · rtPick. ⑤: 섞여 거절될 때만 퀵 메뉴에 "… — 묶음마다 나란히 열기 (k)" → 새 판 · 창마다 제 집합 · 한 묶음 · link.
   - **시험(빼면 짐)**: side_by_side_check 여섯 — **①(setOfWindow) · ②(pickInOwnSet)의 연결을 저마다 빼면 짐**(①·②에서 미뤄 둔 것을 채움) · options · board · resolve · detail_menu 40 · 단위 519.
