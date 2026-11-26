@@ -9,7 +9,7 @@ import { RT_COND } from './fprunOptions';
 const v = (kind: string, key: string, ids: string[]) => ids.map((id) => ({ id, term: `baro.opt.${kind}.${key}.${id}` }));
 
 /** 걸음 7 (as the FP run chart — rc8's [선택 | 이동 | 확대·축소] row is the frame's tool row): the bar axis' tool, the kind's. */
-const tool = (kind: string): OptionDef => ({ key: 'tool', term: `baro.opt.${kind}.tool`, scope: 'kind', type: 'pick', values: v(kind, 'tool', ['select', 'pan', 'zoom']).map((x, i) => ({ ...x, icon: ['span', 'pan', 'zin'][i] })), initial: 'select', firstFrom: () => interaction().default_tool, calc: false, onTarget: 'keep', place: { tools: 30 } });
+export const tool = (kind: string): OptionDef => ({ key: 'tool', term: `baro.opt.${kind}.tool`, scope: 'kind', type: 'pick', values: v(kind, 'tool', ['select', 'pan', 'zoom']).map((x, i) => ({ ...x, icon: ['span', 'pan', 'zin'][i] })), initial: 'select', firstFrom: () => interaction().default_tool, calc: false, onTarget: 'keep', place: { tools: 30 } });
 
 export const CHAIN_OPTIONS: OptionDef[] = [
   { key: 'metric', term: 'baro.opt.chain.metric', scope: 'window', type: 'pick', toolsOne: true, values: v('chain', 'metric', ['auto', 'Tilt', 'Bow', 'Zigzag', 'Scale', 'Twist', 'Envelope', 'Overlap', 'BSI']), initial: 'auto', calc: true, onTarget: 'keep', place: { tools: 10, detail: true } },

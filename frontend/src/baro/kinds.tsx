@@ -14,6 +14,8 @@ import { MarginBody } from './marginBody';
 import { MARGIN_COMMANDS } from './marginCommands';
 import { CHAIN_OPTIONS, DIAG_OPTIONS, TREND_OPTIONS } from './order5Options';
 import { CHAIN_COMMANDS, TREND_COMMANDS } from './order5Commands';
+import { DATUM_OPTIONS } from './order6Options';
+import { DATUM_COMMANDS } from './order6Commands';
 import { ChainBody } from './chainBody';
 import { TrendBody } from './trendBody';
 import { DiagBody } from './diagBody';
@@ -124,4 +126,14 @@ export const KINDS = defineKinds([
     ...(id === 'rollchain' ? { commands: CHAIN_COMMANDS } : id === 'rolltrend' ? { commands: TREND_COMMANDS } : {}),
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: id === 'rollchain' ? 'chain' : 'trend' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   })),
+  // 5단계 차례 6 (S5_차례6_걸음0_Datum추세.md · review S5-12 §5): Datum 추세 — off, its place kept and why said (U-46), until
+  // its body (걸음 4). As 품질 사슬 · 롤 경향: one model, the rolls picked (only the model: the period's first roll), the group's
+  // condition; its scatter's indexes the window's (Q1).
+  {
+    id: 'rolldatum', term: 'baro.kind.rolldatum', one: 'baro.kind.rolldatum.one', icon: 'a-datum',
+    ribbon: [{ tab: 'tab.roll', group: 'baro.g.flow', big: true }], unit: 'baro-unit-roll',
+    takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    options: DATUM_OPTIONS, commands: DATUM_COMMANDS, min: { w: 360, h: 240 },
+    off: 'baro.off.order6Body', Body: () => null,
+  },
 ]);
