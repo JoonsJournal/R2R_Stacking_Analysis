@@ -10,28 +10,29 @@ import { store, stored } from '../lib/nav';
 import { readForm, saveForm } from '../lib/dbForm';
 import { lagMinutes, nextHour, parseInput, preset, PRESETS, type PresetKind } from '../lib/period';
 import { useUI } from '../store';
-import { useShellMode } from '../lib/shellMode';
 
 const fmtSlice = (k: string | null) => (k ? `${k.slice(4, 6)}-${k.slice(6, 8)} ${k.slice(9, 11)}:${k.slice(11, 13)}` : '–');
 const mb = (n: number) => `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB`;
 const span = (p: string[] | null | undefined) => (p ? `${p[0].slice(0, 10)} ~ ${p[1].slice(0, 10)}` : '기간 없음');
 const dsLabel = (d: DatasetInfo) => `${d.name}${d.source === 'db' ? ` · 사이트 ${d.site}` : ' · 파일'}`;
 
-function StatusChip({ st, busy }: { st: SiteStatus | null; busy: boolean }) {
+// (review S5-12 §2 · S5-7a ②: the connection line says the site's name and the state only — ● · ms · SQL Server and its
+// version; never the server's address · port · database · table, nor its own name, in the line, its tooltip or an error —
+// an error: "연결 실패 — <site> · <its class>", the server's safe class, not its sentence)
+function StatusChip({ st, busy, site }: { st: SiteStatus | null; busy: boolean; site: string }) {
   if (busy || !st) return <span className="chip" data-testid="db-status">● 확인 중…</span>;
   return st.ok ? (
     <span className="chip ok" data-testid="db-status" title={`${st.driver} · ${st.encrypted == null ? '암호화 확인 불가(권한 없음)' : st.encrypted ? '암호화' : '암호화 안 함'}${st.encrypt ? ` (encrypt: ${st.encrypt})` : ''} · 확인 ${st.checked_at.replace('T', ' ')}`}>
-      <span style={{ color: 'var(--st-ok)' }}>●</span> 연결됨 · {st.latency_ms} ms · {st.server_name ?? 'SQL Server'} {st.server_version?.split(' ')[0]}
+      <span style={{ color: 'var(--st-ok)' }}>●</span> 연결됨 · {st.latency_ms} ms · SQL Server {st.server_version?.split(' ')[0]}
     </span>
   ) : (
-    <span className="chip warn" data-testid="db-status" title={st.error ?? ''}>
-      <span style={{ color: 'var(--st-warning)' }}>●</span> 연결 안 됨{st.last_ok ? ` · 마지막 성공 ${st.last_ok.replace('T', ' ')}` : ''} — {(st.error ?? '').slice(0, 140)}
+    <span className="chip warn" data-testid="db-status" title={`연결 실패 — ${site} · ${st.error_info?.category ?? '까닭 모름'}${st.error_info?.code != null ? ` · 오류 번호 ${st.error_info.code}` : ''}${st.last_ok ? ` · 마지막 성공 ${st.last_ok.replace('T', ' ')}` : ''} — 자세한 것은 서버의 기록`}>
+      <span style={{ color: 'var(--st-warning)' }}>●</span> 연결 실패 — {site} · {st.error_info?.category ?? '까닭 모름'}{st.last_ok ? ` · 마지막 성공 ${st.last_ok.replace('T', ' ')}` : ''}
     </span>
   );
 }
 
 export default function DbLoad() {
-  const shell = useShellMode();
   const current = useDatasetId();
   const set = useUI((s) => s.set);
   const version = useUI((s) => s.dsVersion);
@@ -264,10 +265,9 @@ export default function DbLoad() {
         <select id="db-site" className="select sm" value={siteId ?? ''} onChange={(e) => { setSiteId(e.target.value); setEquips([]); }}>
           {sitesRes.sites.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.tz})</option>)}
         </select>
-        <StatusChip st={st} busy={stBusy} />
+        <StatusChip st={st} busy={stBusy} site={site?.name ?? siteId ?? ''} />
         <button type="button" className="btn sm" onClick={() => check(true)} disabled={stBusy}>연결 테스트</button>
-        {site && (shell === 'new' ? (site.has_password ? null : <span className="small muted">비밀번호 없음</span>) // (v0.7.0 H4: site names only — no address · database · table)
-          : <span className="small muted">{site.host}:{site.port} · {site.database} · {site.table}{site.has_password ? '' : ' · 비밀번호 없음'}</span>)}
+        {site && !site.has_password && <span className="small muted">비밀번호 없음</span>}{/* (v0.7.0 H4 · review S5-12 §2: site names only — no address · database · table, in either frame) */}
       </div>
 
       <div className="db-grid">

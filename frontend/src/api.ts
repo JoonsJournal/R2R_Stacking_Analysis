@@ -119,7 +119,8 @@ export interface DatasetInfo {
 }
 // ---- DB source (sites)
 export interface Site { id: string; name: string; country: string; tz: string; host: string; port: number; database: string; table: string; driver: string; has_password: boolean; warn_rows: number; query_timeout_s: number }
-export interface SiteStatus { ok: boolean; driver: string | null; latency_ms: number | null; connect_ms?: number; server_version: string | null; server_name?: string | null; encrypt?: 'require' | 'prefer' | 'off'; encrypted: boolean | null; error: string | null; checked_at: string; last_ok?: string; cached: boolean }
+export interface SiteStatus { ok: boolean; driver: string | null; latency_ms: number | null; connect_ms?: number; server_version: string | null; server_name?: string | null; encrypt?: 'require' | 'prefer' | 'off'; encrypted: boolean | null; error: string | null; checked_at: string; last_ok?: string; cached: boolean;
+  /** the error's class (the server's safe text — dbsource/errors: 연결 끊김 · 권한 · 조회 시간 초과 …) */ error_info?: { category?: string; kind?: string; code?: number | null } }
 export interface Catalog {
   since: string | null; until: string | null; n_cached: number; models: string[];
   equipments: { equip: string; models: string[]; rows: number; last: string | null; recent: boolean; sources: string[] }[];

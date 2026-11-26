@@ -33,13 +33,14 @@ test('the status line follows the chosen site; a dead site shows a classified er
   await page.goto('/data');
   await page.locator('#db-site').selectOption('test');
   await expect(page.getByTestId('sb-db')).toContainText('DB test 연결됨', { timeout: 20_000 });
-  // nothing listens: the chip says 연결 끊김 with the error number — never the driver's text
+  // nothing listens: the chip says 연결 실패 — the site · 연결 끊김, its tooltip the error number — never the driver's text, nor the
+  // server's address (review S5-12 §2)
   await page.locator('#db-site').selectOption('closed');
   await expect(page.getByTestId('sb-db')).toContainText('DB closed', { timeout: 20_000 });
   await expect(page.getByTestId('sb-db')).not.toContainText('DB test');
   const chip = page.getByTestId('db-status');
-  await expect(chip).toContainText('연결 끊김 · 연결 테스트', { timeout: 20_000 });
-  await expect(chip).toContainText('오류 번호');
+  await expect(chip).toContainText(/연결 실패 — .+ · 연결 끊김/, { timeout: 20_000 });
+  await expect(chip).toHaveAttribute('title', /오류 번호 \d+/);
   await expect(chip).not.toContainText(/pymssql|OperationalError|DB-Lib/);
   // a preview on the dead site (its status answer is replaced so the button is enabled): fails at its first stage, DB 연결
   await page.route('**/api/sites/closed/status*', (route) => route.fulfill({ json: { ok: true, driver: 'pymssql', latency_ms: 1,
