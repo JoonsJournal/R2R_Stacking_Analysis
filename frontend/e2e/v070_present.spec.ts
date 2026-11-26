@@ -25,7 +25,8 @@ test('a link to a screen does not open 시작', async ({ page }) => {
   await expect(page.getByTestId('start')).toHaveCount(0);
 });
 
-test('발표 보기 folds and Esc gives back; the charts are not zoomed (B-13)', async ({ page }) => {
+// (rc1 field F8: 발표 보기 is off in this build — its reason said; these two come back with the fix in 8단계)
+test.skip('발표 보기 folds and Esc gives back; the charts are not zoomed (B-13)', async ({ page }) => {
   await page.goto('/roll/E2E?shell=new');
   await settled(page);
   await page.getByRole('navigation', { name: '리본 탭' }).getByRole('tab', { name: '보기' }).click();
@@ -51,7 +52,7 @@ test('시작 steps aside when another screen is chosen elsewhere (explorer)', as
   await expect(page.getByTestId('start')).toHaveCount(0);
 });
 
-test('B-14: a reload in 발표 보기 leaves nothing folded behind', async ({ page }) => {
+test.skip('B-14: a reload in 발표 보기 leaves nothing folded behind', async ({ page }) => {
   await page.goto('/roll/E2E?shell=new');
   await settled(page);
   await page.getByRole('navigation', { name: '리본 탭' }).getByRole('tab', { name: '보기' }).click();
@@ -61,4 +62,17 @@ test('B-14: a reload in 발표 보기 leaves nothing folded behind', async ({ pa
   await settled(page);
   await expect(page.getByTestId('explorer')).toBeVisible();
   await expect(page.locator('.ns-ribbon .rbn')).toBeVisible();
+});
+
+test('rc1 field F8: 발표 보기 is off in this build with its reason — pressing it folds nothing', async ({ page }) => {
+  await page.goto('/roll/E2E?shell=new');
+  await settled(page);
+  await page.getByRole('navigation', { name: '리본 탭' }).getByRole('tab', { name: '보기' }).click();
+  const b = page.locator('.ns-ribbon [data-cmd="view.present"]');
+  await expect(b).toHaveAttribute('aria-disabled', 'true');
+  await expect(b).toHaveAttribute('title', /이번 판에서는 준비 중/);
+  await b.click({ force: true });
+  await expect(page.getByTestId('explorer')).toBeVisible();
+  await expect(page.locator('.ns-ribbon .rbn')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.hasAttribute('data-present'))).toBe(false);
 });

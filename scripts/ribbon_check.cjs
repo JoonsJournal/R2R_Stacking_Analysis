@@ -116,18 +116,15 @@ const BASE = process.argv[2];
     }
     await d.close();
 
-    // 발표 보기: folded on screen only, the ribbon its tab row; Esc brings it back
+    // 발표 보기 (rc1 field F8): off in this build with its reason — pressing it folds nothing (the folding · Esc come back
+    // with the fix in 8단계)
     const c = await page();
     await c.click('.core-ribbon-tabs [data-tab="tab.view"]'); await c.waitForTimeout(150);
-    await c.click('[data-cmd="cmd.present"]'); await c.waitForTimeout(200);
-    const onShow = { explorer: await c.locator('.core-explorer').isVisible(), panel: await c.locator('.core-ribbon-panel').isVisible(), tabs: await c.locator('.core-ribbon-tabs').isVisible() };
-    await c.click('.core-status'); await c.keyboard.press('Escape'); await c.keyboard.press('Escape'); await c.waitForTimeout(200);
-    const after = { explorer: await c.locator('.core-explorer').isVisible(), panel: await c.locator('.core-ribbon-panel').isVisible() };
-    check('R-29 · E-25: 발표 보기 folds the explorer and the ribbon panel (the tab row stays); Esc brings them back',
-      !onShow.explorer && !onShow.panel && onShow.tabs && after.explorer && after.panel, { onShow, after });
-    await c.click('.core-ribbon-tabs [data-tab="tab.view"]'); await c.click('[data-cmd="cmd.present"]'); await c.waitForTimeout(150);
-    await c.reload({ waitUntil: 'networkidle' }); await c.waitForTimeout(1000);
-    check('B-14: not kept — a reload is not in 발표 보기', await c.locator('.core-explorer').isVisible());
+    const pb = c.locator('[data-cmd="cmd.present"]').first();
+    const pOff = await pb.getAttribute('aria-disabled'), pWhy = (await pb.getAttribute('data-tip-off')) ?? (await pb.getAttribute('data-tip-note')) ?? '';
+    await pb.click({ force: true }); await c.waitForTimeout(200);
+    const still = { explorer: await c.locator('.core-explorer').isVisible(), panel: await c.locator('.core-ribbon-panel').isVisible() };
+    check(`F8: 발표 보기 off with its reason (${pOff} · "${pWhy}") — pressing it folds nothing`, pOff === 'true' && /준비 중/.test(pWhy) && still.explorer && still.panel, { pOff, pWhy, still });
 
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }

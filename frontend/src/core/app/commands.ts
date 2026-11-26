@@ -125,6 +125,7 @@ export function frameCommands(d: Deps): Command[] {
     // 발표 보기 (UI_08 R-29 · D-25 · UI_07 E-25): the explorer and the detail pane folded on screen only, the ribbon its
     // tab row, the frame's rows larger; Esc brings it back — not kept (B-14: a reload in it left them folded)
     { id: 'cmd.present', term: 'core.cmd.present', one: 'core.cmd.presentOne', icon: 'eye', scope: 'app', on: () => d.presenting, run: () => d.togglePresent(),
+      when: () => 'core.off.present', // (rc1 field F8: closing it the other way left the menus gone — off in this build, its reason said)
       place: { ribbon: { tab: V.tab, group: V.group }, search: true } },
   ];
 }
