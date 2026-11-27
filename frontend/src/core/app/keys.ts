@@ -6,7 +6,7 @@ import { keyName, type CmdCtx, type Commands } from '../commands';
 import { onTopCount } from '../frame';
 import type { TargetRef } from '../targets';
 
-export type Now = { cmds: Commands; ctx: () => CmdCtx; esc: () => void };
+export type Now = { cmds: Commands; ctx: () => CmdCtx; esc: () => void; /** S5-33 §3: what Enter opens on — the current one (a grid's cell) */ cur?: () => TargetRef | null };
 
 export function useKeys() {
   const now = useRef<Now | null>(null);
@@ -32,7 +32,7 @@ export function useKeys() {
       if ((name === 'Space' || name === 'Enter') && el?.closest('button, [role=button], summary, a[href]')) return; // (S5-31: a focused button is pressed by these — never a command too)
       if (name === 'Escape') { e.preventDefault(); now.current?.esc(); return; } // one step (ARCH_05 6.7)
       const c = now.current?.cmds.forKey(name);
-      if (c) { e.preventDefault(); run(c.id); return; }
+      if (c) { e.preventDefault(); run(c.id, name === 'Enter' ? now.current?.cur?.() ?? undefined : undefined); return; } // (Enter: on the current one — as its menu's first open line)
       if (name === 'Ctrl+A') e.preventDefault();
     };
     window.addEventListener('keydown', k);

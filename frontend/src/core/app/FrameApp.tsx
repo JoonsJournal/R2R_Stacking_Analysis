@@ -183,7 +183,7 @@ export function FrameApp({ def }: { def: AppDef }) {
     if (D.open && document.activeElement?.closest('.core-detail')) { D.put({ open: false }); return; }
     if (presenting) setPresenting(false); // (⑦ — 발표 보기 is left last)
   };
-  keys.now.current = { cmds, ctx, esc };
+  keys.now.current = { cmds, ctx, esc, cur: () => S.set?.cur ?? null };
   const run = keys.run;
   const nameOf = (r: TargetRef) => def.who?.(r) ?? source?.info(r).label ?? r.id;
   const dflt = cmds.get('open.default')!;

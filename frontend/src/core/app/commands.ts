@@ -106,7 +106,7 @@ export function frameCommands(d: Deps): Command[] {
     // Enter in the tree · the explorer's run button (UI_07 E-48 · E-75 · Q10): the first kind on the set — off with
     // the resolve's reason, or "choose first"
     { id: 'open.default', term: first.term, scope: 'app', label: (c) => t('core.menu.openIn', { name: t(firstFor(c).term) }), hint: 'core.key.enter',
-      when: (c) => { const k = firstFor(c); return k.off ?? (c.members.length ? d.offFor(c.members, k) : 'core.open.pickFirst'); }, run: (c) => (c.place && c.hit ? openOn(firstFor(c).id, c) : d.open(firstFor(c).id)), place: { menu: 'open', at: ['cell', 'row'], placeOnly: true } },
+      when: (c) => { const k = firstFor(c), on = subject(c); return k.off ?? (on.length ? d.offFor(on, k) : 'core.open.pickFirst'); }, /* (S5-33 §3: what it opens on — a pressed one outside the set is that one) */ run: (c) => (c.place && c.hit ? openOn(firstFor(c).id, c) : d.open(firstFor(c).id)), place: { menu: 'open', at: ['cell', 'row'], placeOnly: true, key: 'Enter' } /* (S5-33 §3: Enter in a window — a grid's cell picked — as in the tree; the tree's own Enter is prevented first · a focused button keeps its Enter) */ },
     // E-65 (review S4-11 §1): "새 작업판에서 열기" — a new board, the pressed row's default window there
     { id: 'open.newBoard', term: 'core.menu.newBoard', scope: 'app', label: () => t('core.menu.newBoard'),
       when: (c) => firstFor(c).off ?? d.offFor(subject(c), firstFor(c)), run: (c) => { d.addBoardNow(); openOn(firstFor(c).id, c); }, place: { menu: 'open' } },

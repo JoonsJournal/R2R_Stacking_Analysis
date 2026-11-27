@@ -50,6 +50,7 @@ describe('the frame\'s commands and the menu (UI_07 E-60 ~ E-75)', () => {
   it('open.default: off "choose first" with nothing chosen; then the resolve decides', () => {
     const c = defineCommands(frameCommands(deps({ offFor: (refs) => (refs.length > 1 ? { term: 'core.state.over', slots: { n: refs.length, max: 1 } } : null) })));
     const d = c.get('open.default')!;
+    expect(c.forKey('Enter')?.id).toBe('open.default'); // (S5-33 §3: Enter in a window opens as in the tree)
     expect(d.when?.(c0)).toBe('core.open.pickFirst');
     expect(d.when?.({ win: null, members: [ref('shelf', 'A')] })).toBeNull();
     expect(d.when?.({ win: null, members: [ref('shelf', 'A'), ref('shelf', 'B')] })).toMatchObject({ term: 'core.state.over' });
