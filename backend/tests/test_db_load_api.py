@@ -494,3 +494,19 @@ def test_adding_a_range_already_loaded_never_reads_the_whole_data_set(client, mo
     n_al = again["summary"]["n_already_loaded"]
     dup = [x for x in again["logs"] if x["level"] == "dup"]
     assert n_al > 1 and len(dup) == 1 and f"{n_al:,}개" in dup[0]["msg"], (n_al, [x["msg"][:60] for x in dup])
+
+
+def test_stacking_time_of_the_rolls_and_of_a_bar(client):
+    """U-130 (5단계 차례 7 걸음 1): a DB data set's bars have a stacking cycle (s/layer) from the layer times — the
+    seeded day; one bar's layers carry their interval from the layer before."""
+    c = client[0]
+    s = _wait(c, c.post("/sites/test/load", json={**DAY2, "new_dataset": True}).json()["job_id"])
+    assert s["status"] == "done", s.get("error")
+    ds = s["summary"]["dataset_id"]
+    m = c.get("/equipments/SEQ4/matrix", params={"product": "MODEL-Y", "dataset": ds}).json()
+    rolls = [r["roll_id"] for r in m["rows"]]
+    a = c.get("/equipments/SEQ4/stacktime", params={"rolls": ",".join(rolls), "product": "MODEL-Y", "dataset": ds}).json()
+    assert a["has_times"] and a["bars"] and all(b["cycle_s"] and b["cycle_s"] > 0 for b in a["bars"]), a["bars"][:3]
+    assert set(a["per_roll"]) == set(rolls) and all(v["cycle_s"] for v in a["per_roll"].values())
+    b = c.get(f"/bars/u/{a['bars'][0]['uid']}/stacktime", params={"dataset": ds}).json()
+    assert len(b["layers"]) > 10 and b["dt_s"][0] is None and b["median_s"] and len(b["dt_s"]) == len(b["late"])

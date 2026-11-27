@@ -780,6 +780,55 @@ def fp_run_dummies(eq: str, rolls: str, product: str | None = None, value: str =
     return dummy_rows.run_dummies(eq, product, [r for r in rolls.split(",") if r], value)
 
 
+@data.get("/equipments/{eq}/stacktime")
+def stacktime_rolls(eq: str, rolls: str, product: str | None = None):
+    """U-130 적층 시간 (5단계 차례 7 걸음 1): the chosen rolls' bars — cycle (s/layer) · pauses · longest pause · late
+    layers — and per roll its median cycle and pauses. A data set without layer times (files) answers no bars."""
+    from . import layer_name, stacktime
+    rl = _roll_list(rolls)
+    if not rl:
+        raise HTTPException(422, "rolls= is required")
+    prod = _product(eq, product)
+    v = store.view
+    if v is None:
+        raise HTTPException(404, "no data set")
+
+    def make() -> dict:
+        bf = store.frame(eq, prod)
+        bf = bf[bf["roll_id"].astype(str).isin(rl) & bf["status"].isin(["valid", "ng"])]
+        bf = bf.sort_values(["start_time", "seg_no"]).groupby(["roll_id", "bar_id"], sort=False).tail(1)
+        d = stacktime.layer_times(store.registry.path(v.id), bf["uid"].astype(str).tolist(), {eq})
+        rows = stacktime.bar_rows(d).set_index("uid") if len(d) else None
+        bars, per_roll = [], {}
+        for r in bf.itertuples():
+            x = rows.loc[r.uid] if rows is not None and r.uid in rows.index else None
+            cyc = None if x is None or not np.isfinite(x["cycle_s"]) else round(float(x["cycle_s"]), 2)
+            b = {"uid": r.uid, "label": str(r.label), "roll_id": str(r.roll_id), "dummy": layer_name.dummy_of(getattr(r, "src", None)),
+                 "cycle_s": cyc, "pauses": 0 if x is None else int(x["pauses"]), "late": 0 if x is None else int(x["late"]),
+                 "longest_pause_s": None if x is None or not np.isfinite(x["longest_pause_s"]) else round(float(x["longest_pause_s"]), 1)}
+            bars.append(b)
+            pr = per_roll.setdefault(str(r.roll_id), {"cycles": [], "pauses": 0})
+            if cyc is not None:
+                pr["cycles"].append(cyc)
+            pr["pauses"] += b["pauses"]
+        rolls_out = {k: {"cycle_s": round(float(np.median(x["cycles"])), 2) if x["cycles"] else None, "pauses": x["pauses"]} for k, x in per_roll.items()}
+        return {"equip_id": eq, "product": prod, "rolls": rl, "bars": bars, "per_roll": rolls_out, "has_times": bool(len(d)),
+                "rules": {"pause_k": stacktime.PAUSE_K, "pause_min_s": stacktime.PAUSE_MIN_S, "late_k": stacktime.AFTER_K}}
+    return store.memo(("stacktime", eq, prod, tuple(rl)), make)
+
+
+@data.get("/bars/u/{uid}/stacktime")
+def stacktime_bar(uid: str):
+    """U-130: one bar's layers — interval from the layer before · its ratio to the bar's median · pause · late."""
+    from . import stacktime
+    v = store.view
+    if v is None:
+        raise HTTPException(404, "no data set")
+    eq = uid.split("|")[0] if "|" in uid else None
+    d = stacktime.layer_times(store.registry.path(v.id), [uid], {eq} if eq else None)
+    return {"uid": uid, **stacktime.bar_layers(d)}
+
+
 @data.get("/equipments/{eq}/fp-run")
 def fp_run_api(request: Request, eq: str, rolls: str, product: str | None = None, value: str = "actual", ng: bool = True,
                layers: str | None = None, ma: int = 31, max_points: int = 4000, x0: int | None = None, x1: int | None = None,
