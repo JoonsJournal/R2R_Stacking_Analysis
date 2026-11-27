@@ -20,7 +20,6 @@ import pandas as pd
 
 CACHE = "barnorm.parquet"
 MIN_GROUP = 20
-MAD_K = 1.4826  # (a normal's s.d. from its MAD)
 
 # the field survey's indices (docs/v070_review/tools/field_bar_survey.py INDICES — B1): key · words · shown scale
 INDICES: list[tuple[str, str, float]] = [
@@ -42,6 +41,17 @@ def _dummy_unknown(src: object) -> bool:
     return bool(d.get("dummy_unknown"))
 
 
+def why_not_clean(r: pd.Series) -> str | None:
+    """Why a bar is not counted in the usual (None: it is) — NG · unusable · dummy unknown (review S6-2 §2a ②)."""
+    if "status" in r and r["status"] != "valid":
+        return "ng"
+    if "usable" in r and r["usable"] is not None and not bool(r["usable"]):
+        return "unusable"
+    if "src" in r and _dummy_unknown(r["src"]):
+        return "dummy_unknown"
+    return None
+
+
 def clean(bf: pd.DataFrame) -> pd.DataFrame:
     """The bars the usual is counted from (module doc)."""
     ok = bf["status"].eq("valid") if "status" in bf else pd.Series(True, index=bf.index)
@@ -57,7 +67,7 @@ def _stamp(ds: Path) -> str:
         info = json.loads((ds / "dataset.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ""
-    return f"{info.get('updated') or info.get('created') or ''}|{info.get('n_bars', '')}"
+    return f"{info.get('updated') or info.get('created') or ''}|{info.get('n_bars', '')}|{info.get('cache_key') or ''}"  # (review S6-2 §2a: the engine's fingerprint too — computed again: counted again)
 
 
 def table(bf: pd.DataFrame) -> pd.DataFrame:
@@ -122,6 +132,8 @@ def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = No
         return {"uid": uid, "found": False, "indices": []}
     r = cx.bf.loc[[uid]].iloc[-1]
     eq, prod = str(r["equip_id"]), str(r["product"])
+    whole = bool(pd.isna(r.get("equip_id")) or pd.isna(r.get("product")))  # (no equipment · model: the data set's usual only)
+    why = why_not_clean(r)
     out = []
     for key, words, scale in INDICES:
         if key not in cx.cols:
@@ -130,7 +142,7 @@ def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = No
         if v is None or (isinstance(v, float) and np.isnan(v)):
             continue
         g = None
-        for level, e, p in (("model", eq, prod), ("equip", eq, ""), ("all", "", "")):
+        for level, e, p in ((("all", "", ""),) if whole else (("model", eq, prod), ("equip", eq, ""), ("all", "", ""))):
             m = cx.usual.get((level, e, p, key))
             if m is not None and int(m.n) >= MIN_GROUP:
                 g = m
@@ -139,11 +151,11 @@ def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = No
         x = float(v)
         pct = float((np.searchsorted(col, x, "left") + np.searchsorted(col, x, "right")) / 2 / col.size * 100) if col.size else None
         mad = float(g.mad) if g is not None else None
-        z = (x - float(g.median)) / (MAD_K * mad) if g is not None and mad and mad > 0 else None
+        z = (x - float(g.median)) / mad if g is not None and mad and mad > 0 else None  # (review S6-2 §2a ①: plain MADs — U-140's k is in MADs)
         out.append({"key": key, "words": words, "scale": scale, "value": x, "signed": bool(col.size and col[0] < 0),
                     "level": g.level if g is not None else None, "n": int(g.n) if g is not None else 0,
-                    "median": float(g.median) if g is not None else None, "mad": mad, "z": z, "pct": pct})
-    return {"uid": uid, "found": True, "equip_id": eq, "product": prod, "min_group": MIN_GROUP, "indices": out}
+                    "median": float(g.median) if g is not None else None, "mad": mad, "z_mad": z, "pct": pct})
+    return {"uid": uid, "found": True, "equip_id": eq, "product": prod, "min_group": MIN_GROUP, "clean": why is None, "why": why, "indices": out}
 
 
 def bars_norm(bf: pd.DataFrame, tab: pd.DataFrame, uids: list[str]) -> dict:

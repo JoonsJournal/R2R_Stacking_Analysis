@@ -25,7 +25,7 @@ const BASE = process.argv[2];
     const shown = await body.locator('[data-testid=barindex-table] tbody tr').evaluateAll((l) => l.map((r) => ({ key: r.dataset.key, z: r.dataset.z, pct: r.dataset.pct, level: r.dataset.level })));
     const ds = await body.getAttribute('data-ds'); // (the window's data set)
     const api = await p.evaluate(async ([u, d]) => (await fetch(`/api/bars/u/${encodeURIComponent(u)}/norm?dataset=${d}`)).json(), [uid, ds]);
-    const want = api.indices.map((x) => ({ key: x.key, z: x.z == null ? '' : String(x.z), pct: x.pct == null ? '' : String(x.pct), level: x.level ?? '' }));
+    const want = api.indices.map((x) => ({ key: x.key, z: x.z_mad == null ? '' : String(x.z_mad), pct: x.pct == null ? '' : String(x.pct), level: x.level ?? '' }));
     check(`opens on the roll's first bar (${uid?.split('|')[3]}) · ${shown.length} indices`, /Bar1\|/.test(uid ?? '') && shown.length >= 10, { uid, n: shown.length });
     check(`the table is the app's answer row by row (key · z · percentile · group level)`, JSON.stringify(shown) === JSON.stringify(want), { shown: shown.slice(0, 2), want: want.slice(0, 2) });
     const words = await body.innerText();
@@ -36,7 +36,7 @@ const BASE = process.argv[2];
       const uids = rows.map((r) => r.uid);
       const batch = await p.evaluate(async ([us, d]) => (await fetch(`/api/bars/norm?uids=${encodeURIComponent(us.join(','))}&dataset=${d}`)).json(), [uids, ds]);
       const keys = await many.locator('thead th[title]').count() ? batch.bars[0].indices.map((x) => x.key) : [];
-      const wantZ = batch.bars.map((b) => keys.map((k) => { const x = b.indices.find((i) => i.key === k); return x?.z == null ? '' : String(x.z); }));
+      const wantZ = batch.bars.map((b) => keys.map((k) => { const x = b.indices.find((i) => i.key === k); return x?.z_mad == null ? '' : String(x.z_mad); }));
       check(`several bars: one table — ${rows.length} rows (the roll's bars) · every cell the app's batch answer`, rows.length > 10 && JSON.stringify(rows.map((r) => r.z)) === JSON.stringify(wantZ), { rows: rows.length, a: rows[0]?.z.slice(0, 3), w: wantZ[0]?.slice(0, 3) });
       const med = await body.getByTestId('barindex-sum').locator('td[data-key]').evaluateAll((l) => l.map((c) => c.dataset.median));
       const col0 = wantZ.map((z) => z[0]).filter((x) => x !== '').map(Number).sort((a, b) => a - b); const n = col0.length;
@@ -51,6 +51,12 @@ const BASE = process.argv[2];
     await body.getByTestId('barindex-table').waitFor({ timeout: 30000 });
     const curNow = await body.locator('[data-testid=barindex-many] tr[aria-current=true]').getAttribute('data-uid').catch(() => null);
     check(`PageDown → the next bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · the table's mark moved (${curNow?.split('|')[3]})`, /Bar2\|/.test((await body.getAttribute('data-uid')) ?? '') && /Bar2\|/.test(curNow ?? ''), curNow);
+    { // review S6-2 §2a ②: a bar that is not clean (an NG piece) says so — its group-relative numbers are for reference
+      await p.locator('[role=treeitem]', { hasText: 'Bar 13-NG1' }).first().click(); await p.waitForTimeout(1200);
+      await body.getByTestId('barindex-table').waitFor({ timeout: 30000 }); await p.waitForTimeout(500);
+      const why = await body.getByTestId('barindex-unclean').getAttribute('data-why').catch(() => null);
+      check(`an NG bar (${(await body.getAttribute('data-uid'))?.split('|').slice(3).join('|')}) → "${((await body.getByTestId('barindex-unclean').textContent().catch(() => '')) ?? '').slice(0, 30)}…" (why ${why})`, why === 'ng', why);
+    }
     check('no page error · no console error', errors.length === 0, errors.slice(0, 4));
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

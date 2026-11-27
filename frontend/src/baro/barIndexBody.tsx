@@ -11,8 +11,8 @@ import { t } from '../core/terms';
 import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 
-type NormIndex = { key: string; words: string; scale: number; value: number; signed: boolean; level: 'model' | 'equip' | 'all' | null; n: number; median: number | null; mad: number | null; z: number | null; pct: number | null };
-type Norm = { uid: string; equip_id: string; product: string; min_group: number; indices: NormIndex[] };
+type NormIndex = { key: string; words: string; scale: number; value: number; signed: boolean; level: 'model' | 'equip' | 'all' | null; n: number; median: number | null; mad: number | null; z_mad: number | null; pct: number | null };
+type Norm = { uid: string; equip_id: string; product: string; min_group: number; clean: boolean; why: 'ng' | 'unusable' | 'dummy_unknown' | null; indices: NormIndex[] };
 type Norms = { bars: Norm[]; missing: string[]; min_group: number };
 /** A row's name: the bar and, after its first, its segment (Bar13 · S2 — an NG piece; two rows were both 'Bar13'). */
 const labelOf = (uid: string) => { const p = uid.split('|'); return p[3] ? (p[4] && p[4] !== 'S1' ? `${p[3]} · ${p[4]}` : p[3]) : uid; };
@@ -49,17 +49,18 @@ export function BarIndexBody({ resolved, win }: BodyProps) {
                 <tr key={b.uid} data-uid={b.uid} className={b.uid === uid ? 'baro-index-cur' : undefined} aria-current={b.uid === uid || undefined}>
                   <td className={b.uid === uid ? 't-value' : undefined}>{labelOf(b.uid)}</td>
                   {keys.map((k) => { const x = zOf(b, k); return (
-                    <td key={k} data-key={k} data-z={x?.z ?? ''} style={{ textAlign: 'right', background: wash(x?.z ?? null) }}
-                      title={x ? t('baro.bi.cellTip', { v: fmt(x.value * x.scale), p: x.pct == null ? '—' : x.pct.toFixed(0) }) : undefined}>{x?.z == null ? '—' : `${x.z > 0 ? '+' : ''}${x.z.toFixed(1)}`}</td>); })}
+                    <td key={k} data-key={k} data-z={x?.z_mad ?? ''} style={{ textAlign: 'right', background: wash(x?.z_mad ?? null) }}
+                      title={x ? t('baro.bi.cellTip', { v: fmt(x.value * x.scale), p: x.pct == null ? '—' : x.pct.toFixed(0) }) : undefined}>{x?.z_mad == null ? '—' : `${x.z_mad > 0 ? '+' : ''}${x.z_mad.toFixed(1)}`}</td>); })}
                 </tr>))}
               <tr className="t-label baro-index-sum" data-testid="barindex-sum">
                 <td>{t('baro.bi.sum', { n: all.bars.length })}</td>
-                {keys.map((k) => { const zs = all.bars.map((b) => zOf(b, k)?.z).filter((z): z is number => z != null); const m = median(zs); return (
+                {keys.map((k) => { const zs = all.bars.map((b) => zOf(b, k)?.z_mad).filter((z): z is number => z != null); const m = median(zs); return (
                   <td key={k} data-key={k} data-median={m ?? ''} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{m == null ? '—' : `${m > 0 ? '+' : ''}${m.toFixed(1)} (${zs.reduce((a, b) => Math.min(a, b), Infinity).toFixed(1)} ~ ${zs.reduce((a, b) => Math.max(a, b), -Infinity).toFixed(1)})`}</td>); })}
               </tr>
             </tbody>
           </table>);
       })()}
+      {d && !d.clean && <div className="t-label" data-testid="barindex-unclean" data-why={d.why ?? ''} style={{ color: 'var(--status-warn)', marginBottom: 6 }}>{t(`baro.bi.unclean.${d.why}`)}</div>}
       {d && (
         <table className="core-table t-body baro-index-table" data-testid="barindex-table" style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead><tr className="t-label">
@@ -68,11 +69,11 @@ export function BarIndexBody({ resolved, win }: BodyProps) {
             <th style={{ textAlign: 'left' }}>{t('baro.bi.group')}</th>
           </tr></thead>
           <tbody>{d.indices.map((x) => (
-            <tr key={x.key} data-key={x.key} data-z={x.z ?? ''} data-pct={x.pct ?? ''} data-level={x.level ?? ''}>
+            <tr key={x.key} data-key={x.key} data-z={x.z_mad ?? ''} data-pct={x.pct ?? ''} data-level={x.level ?? ''}>
               <td>{x.words}</td>
               <td style={{ textAlign: 'right' }} className="t-value">{fmt(x.value * x.scale)}</td>
-              <td style={{ textAlign: 'right', background: wash(x.z) }} title={x.median != null && x.mad != null ? t('baro.bi.usual', { m: fmt(x.median * x.scale), mad: fmt(x.mad * x.scale) }) : undefined}>
-                {x.z == null ? '—' : `${x.z > 0 ? '+' : ''}${x.z.toFixed(1)}`}</td>
+              <td style={{ textAlign: 'right', background: wash(x.z_mad) }} title={x.median != null && x.mad != null ? t('baro.bi.usual', { m: fmt(x.median * x.scale), mad: fmt(x.mad * x.scale) }) : undefined}>
+                {x.z_mad == null ? '—' : `${x.z_mad > 0 ? '+' : ''}${x.z_mad.toFixed(1)}`}</td>
               <td style={{ textAlign: 'right' }}>{x.pct == null ? '—' : `${x.pct.toFixed(0)} %`}</td>
               <td className="t-label">{groupWords(x)}</td>
             </tr>))}</tbody>

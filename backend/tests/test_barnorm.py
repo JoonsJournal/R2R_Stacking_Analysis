@@ -33,7 +33,7 @@ def test_the_usual_is_the_clean_median_and_mad_of_the_model():
     one = barnorm.bar_norm(bf, tab, "E1|M1|0")
     t = next(i for i in one["indices"] if i["key"] == "tilt_x_um_per_layer")
     v = bf.set_index("uid").loc["E1|M1|0", "tilt_x_um_per_layer"]
-    assert t["level"] == "model" and np.isclose(t["z"], (v - np.median(x)) / (barnorm.MAD_K * np.median(np.abs(x - np.median(x)))))
+    assert t["level"] == "model" and np.isclose(t["z_mad"], (v - np.median(x)) / np.median(np.abs(x - np.median(x))))  # (plain MADs — review S6-2 §2a ①)
     assert t["signed"] is True  # (tilt X takes both signs in the data)
     allc = barnorm.clean(bf)["tilt_x_um_per_layer"].to_numpy()
     assert np.isclose(t["pct"], (allc < v).mean() * 100 + (allc == v).mean() * 50)
@@ -58,6 +58,9 @@ def test_the_table_is_kept_with_the_stamp(tmp_path):
     (tmp_path / "dataset.json").write_text(json.dumps({"updated": "b", "n_bars": 10}), encoding="utf-8")
     t3 = barnorm.cached_table(tmp_path, bf.iloc[:10])
     assert len(t3) < len(t1)  # (changed: counted again)
+    (tmp_path / "dataset.json").write_text(json.dumps({"updated": "b", "n_bars": 10, "cache_key": "engine-2"}), encoding="utf-8")
+    t4 = barnorm.cached_table(tmp_path, bf)  # (only the engine's fingerprint changed — computed again: counted again)
+    assert len(t4) == len(t1)
 
 
 def test_many_bars_at_once_are_each_bars_own_answer():
@@ -93,3 +96,21 @@ def test_the_endpoints_answer_through_the_api(synth, tmp_path_factory):
         assert cl.get("/bars/u/nope/norm").status_code == 404
         got = cl.get("/bars/norm", params={"uids": ",".join(uids)}).json()
         assert got == many  # (the frame's GET form — the same answer)
+
+
+def test_z_is_in_plain_mads_and_the_bar_says_whether_it_is_clean():
+    """review S6-2 §2a: a group whose MAD is known — z comes out a whole number of MADs (not σ) · a bar that is not clean
+    says so (clean · why) — NG · dummy unknown."""
+    vals = [0.0] * 10 + [1.0] * 10 + [-1.0] * 10  # (median 0 · MAD 0 — no; spread instead:)
+    vals = list(range(-10, 11)) * 2  # (median 0 · |x| median 5 → MAD 5)
+    rows = [{"uid": f"E|M|{i}", "equip_id": "E", "product": "M", "status": "valid", "usable": True, "src": "{}", "bow_um": float(v)} for i, v in enumerate(vals)]
+    rows.append({"uid": "E|M|x", "equip_id": "E", "product": "M", "status": "valid", "usable": True, "src": "{}", "bow_um": 15.0})
+    rows.append({"uid": "E|M|du", "equip_id": "E", "product": "M", "status": "valid", "usable": True, "src": json.dumps({"dummy_unknown": True}), "bow_um": 15.0})
+    rows.append({"uid": "E|M|ng", "equip_id": "E", "product": "M", "status": "ng", "usable": True, "src": "{}", "bow_um": 15.0})
+    bf = pd.DataFrame(rows)
+    tab = barnorm.table(bf)
+    x = barnorm.bar_norm(bf, tab, "E|M|x")
+    b = next(i for i in x["indices"] if i["key"] == "bow_um")
+    assert b["mad"] == 5.0 and b["z_mad"] == 3.0  # ((15 − 0) / 5 — three MADs, not 15 / (1.4826 × 5))
+    assert (x["clean"], x["why"]) == (True, None)
+    assert {u: (barnorm.bar_norm(bf, tab, u)["clean"], barnorm.bar_norm(bf, tab, u)["why"]) for u in ("E|M|du", "E|M|ng")} == {"E|M|du": (False, "dummy_unknown"), "E|M|ng": (False, "ng")}
