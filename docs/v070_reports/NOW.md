@@ -1,3 +1,8 @@
+점검 요청: 있음 — **6단계 상면 겹침 첫 불** `733dc8f`. **먼저 볼 파일**: `frontend/src/baro/barOverlapBody.tsx` · 사진 `docs/v070_reports/img/BO_baroverlap_d1920.png`
+  - rc8 그림을 펼쳐서 · 변 → 묶음의 층(번호) · 고른 층의 변이 굵게 · 창의 데이터 세트로.
+  - 물음: 그림이 220 px 고정(rc8) — 기본: 창 크기를 따르는 것은 rc4(처음 자리 · 크기)와 함께 · 지금 그대로. '편차 ×0.4'(1 아래 — 줄여 그림)는 rc8 의 셈 그대로 — 기본: 걸음 12 의 목록에 '1 아래면 1 로'를 물음으로 올림.
+  - 시험(빼면 짐 — 둘 해 봄): baroverlap_check 4 · old_spec_map 1 / 1 · 4 · 단위 544. U-번호와 부딪치는 줄: 없음. 다음: FP 모두.
+
 기다림 03:01 ~ 03:15 (S6-4 가 옴).
 점검 요청: 있음 — **S6-4 §3 · §4 · §5 답** `f7e0f42` · **hoverLayer → 묶음의 포인터** `de1a081`. **먼저 볼 파일**: `frontend/src/lib/barHost.ts`(useBarSet · sub · useBarNow — 지난 검토에서 '다음에 읽음'이라 한 것) · `frontend/src/baro/barShared.ts`(hoverLayer 의 get · set · sub)
   - §3 '엔진 기준' → 툴팁 + 누르면 형상 지수 창. §4 Datum 이름 둘 = 서버의 답 그대로(rc8 도 같음) → 걸음 12 목록(`S6_걸음0_Bar분석.md` 끝). §5 회색 띠 = **Datum 의 층 1 ~ 20**(고른 층 아님 · rc8 F5) — 고른 층의 줄은 다섯 칸 모두 → 고칠 것 없음.
