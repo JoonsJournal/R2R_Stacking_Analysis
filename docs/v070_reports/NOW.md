@@ -1,3 +1,7 @@
+점검 요청: 있음 — **애니메이션 걸음 2(몸)** `7bd8c18`. **먼저 볼 파일**: `frontend/src/baro/animBody.tsx` · `frontend/src/views/roll/AnimWindow.tsx`(H · V.hosted 의 곳)
+  - rc8 의 창을 2판 창에(메모리 라우터의 주소 · 옵션 17 · 홀짝 · 데이터 세트). 처음에 useWinView 를 써서 옛 틀이 재생 중 다시 그려짐 → rc6_anim #24 가 잡음 → 문맥을 바로 읽음(옛 틀은 아무것도 듣지 않음).
+  - 시험(빼면 짐): anim_check 일곱 · old_spec_map --run 7 / 7 · 102 · v070_g4 6 · 단위 530. 다음: 걸음 3(키 = 틀의 명령 · 묶음의 bar · 구간) · 4(툴팁 · 퀵 메뉴 · 글). 물음: rollTrend(진단 줄)는 아직 API 의 데이터 세트 — 기본: 걸음 3 에서 데이터 세트를 실음. U-번호와 부딪치는 줄: 없음.
+
 읽음(16:46): `NOTE_1127_bar_조사` 5.5 — **U-140**(사용자 11/27 16:28) 받아 둠: 형상 기준 = 같은 설비 x 모델 안의 보통 값 대비(기본) + 깨끗한 bar 의 백분위 함께 · 라벨 = 가장 큰 종류 하나나 둘 · 홀짝 엇갈림 = 판정은 '엇갈림 변동'(그 설비 x 모델의 보통 대비) · AB_STACK 대비는 7단계에 값으로만 · 엔진 0 줄(화면 · app 에서) · 값은 12/1. → 6단계 걸음 0 의 첫 절. 지금 할 코드 없음.
 
 점검 요청: 있음 — **U-135 불러오기 줄** `6bce647`(S5-30 §4) · **층 히트맵 걸음 14** `c23b28e`. **먼저 볼 파일**: `backend/app/jobs/__init__.py`(dummy_estimated_line) · `scripts/heat_same_check.cjs` · 사진 `docs/v070_reports/img/HM_heat_{d,l}{1920,1366}.png`
