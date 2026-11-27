@@ -1,3 +1,7 @@
+점검 요청: 있음 — **걸음 7 층 상세의 옵션** `61703a3`. **먼저 볼 파일**: `frontend/src/baro/barlayerOptions.ts` · `frontend/src/baro/barLayerBody.tsx`
+  - 층 그림(상자 · 분해) · 좌표 · 끈 카메라 — 창의 것 · 2판에서 rc8 의 상자 / 분해 단추를 숨김(틀의 도구 줄). 끈 카메라는 브라우저 시험이 없음(그런 bar 를 못 찾음 — 물음: 기본 = 합성 더미와 함께 '꺼진 카메라 bar' 하나도 시험 자료에).
+  - 시험(빼면 짐 — 둘 해 봄): barlayer_check 6 · 옛 틀 12 / 12 · 136 · 단위 547. U-번호와 부딪치는 줄: 없음. 다음: 걸음 7 — 3D(가장 큼).
+
 점검 요청: 있음 — **걸음 7 층 성분의 옵션** `3d51a54` · **S6-9 §4 가름 앞 데이터 세트** `0085f8d`. **먼저 볼 파일**: `frontend/src/baro/barprofOptions.ts` · `frontend/src/baro/barShared.ts`(WIN_KEYS — 창의 옵션 · 없으면 앱의 처음 값) · `backend/app/barnorm.py`(mixed)
   - 층 성분: 좌표(창 · 도구 줄) · 이동 평균(종류 · 상세) — 새로 고쳐도 남음. coord · ma 는 MOVED — 층 상세 · FP 모두의 좌표는 그 창의 걸음 7 전까지 앱의 처음 값(옛 틀이 지금 고른 값이 아님).
   - 가름 앞 데이터 세트: bar 마다 'dummy_mixed'(⚠) · 보통은 그대로 셈 · 끝 줄에서는 빼지 않음.
