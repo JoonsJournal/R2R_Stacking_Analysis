@@ -1,3 +1,8 @@
+점검 요청: 있음 — **S5-28 §3 · §5** `f4f2b44` · **층 히트맵 걸음 7** `51132f9`(옛 틀 파일 LayerHeatmaps · core 0). **먼저 볼 파일**: `frontend/src/views/roll/LayerHeatmaps.tsx`(의존 목록 셋 · !V.hosted) · `scripts/heat_check.cjs`
+  - §3: 물음 셋의 의존 목록에 V.dataset. **바로 말씀드림**: 쌍둥이 데이터 세트로 바꾸는 시험은 고침을 빼도 지남 — 이 화면은 데이터 세트를 바꾸면 나무를 다시 읽는 동안 롤이 비어 창이 다시 그려지기 때문(고침은 다시 그리지 않는 경우를 위한 것 · 빼면 지는 시험은 만들지 못함). §5: CHECK_rc3 18 — rc3 의 리본 층 히트맵은 옛 틀의 탭(종류가 아직 done 이 아님).
+  - 걸음 7: 창 안의 rc8 도구 줄을 걷음(옛 틀 그대로) · 홀짝이 묶음에서 옴을 브라우저로. 시험(빼면 짐): heat_check 일곱 · old_spec_map --run 18 / 18 · 300.
+  - 다음: 걸음 8 ~(답을 틀의 물음으로 — FP 연속 차트의 hostData 꼴 · 툴팁 · 퀵 메뉴 · 두 번 클릭). U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **차례 7 층 히트맵 걸음 4 ~ 6(첫 불 — rc4)** `523d50f`(옛 틀 파일 LayerHeatmaps · api 셋에 dataset · core 0). **먼저 볼 파일 셋**: `frontend/src/baro/heatBody.tsx` · `frontend/src/views/roll/LayerHeatmaps.tsx`(useWinOptOr · viewReady · dataset) · `scripts/heat_check.cjs`
   - 옛 틀은 주소 열쇠 그대로 · 2판은 창의 옵션. 처음 돌렸을 때 그림이 없었던 까닭 둘(옛 롤 화면만 켜는 viewReady · 2판에는 API 의 데이터 세트가 없어 422)을 고침. 리본의 옛 줄 roll.layers 걷음.
   - 시험(빼면 짐): heat_check 넷 · ribbon 16 · v07 25 · datum 10 · old_spec_map --run 18 / 18 · 300 · g4 6. **아직**: 몸 안의 rc8 도구 줄(도구 줄과 겹침) · 답이 틀의 물음이 아님 · 홀짝이 묶음에서 오는 것의 브라우저 시험 — 걸음 7 ~ 13. U-번호와 부딪치는 줄: 없음.
