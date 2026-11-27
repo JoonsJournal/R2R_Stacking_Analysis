@@ -20,6 +20,7 @@ export const HEAT_OPTIONS: OptionDef[] = [
   { key: 'tx', term: T('tx'), scope: 'window', type: 'pick', values: v('tx', ['raw', 'bardiff', 'shape', 'rest']), initial: 'raw', calc: true, onTarget: 'keep', place: { ribbon: true, detail: true } },
   { key: 'yAxis', term: T('yAxis'), scope: 'window', type: 'pick', values: v('yAxis', ['layer', 'time']), initial: 'layer', calc: false, onTarget: 'keep', place: { ribbon: true, detail: true, menu: true } },
   { key: 'colour', term: T('colour'), scope: 'window', type: 'pick', values: v('colour', ['now', 'mode', 'cam']), initial: 'now', calc: true, onTarget: 'keep', place: { ribbon: true, detail: true } },
+  { key: 'range', term: T('range'), scope: 'window', type: 'pick', values: v('range', ['auto', 'fixed']), initial: 'auto', calc: false, onTarget: 'keep', place: { detail: true, menu: true } }, // (S5-31 §3 ②: rc8's 색 범위 — the app's in the old frame)
   { key: 'sub', term: T('sub'), scope: 'window', type: 'pick', values: v('sub', ['Tx', 'Ty', 'Sx', 'Sy', 'rot', 'shear', 'Kx', 'Ky']), initial: 'Tx', calc: true, onTarget: 'keep', place: { detail: true } },
   // the kind's (how it draws)
   { key: 'fitVis', term: T('fitVis'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },

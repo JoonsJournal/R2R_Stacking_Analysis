@@ -14,6 +14,7 @@ import { CAUSE_COLORS, COMPARE_COLORS, DIV_STOPS, divStops, NONE_COLOR, SEQ_STOP
 export { COMPARE_COLORS, DIV_STOPS, SEQ_STOPS };
 const SEQ = () => seqStops().map(hex); // (H5: per draw)
 const DIV = () => divStops().map(hex);
+export type Stops = { div: string[]; seq: string[] };
 const WHITE: RGB = [255, 255, 255];
 const NA = NONE_COLOR;
 export const NG_FILL = 'rgba(156,163,175,0.35)';
@@ -77,10 +78,11 @@ export function shapeCss(shape: string): string {
   return css(shapeRgb(shape));
 }
 
-export function rgbAt(s: Scale, v: number): RGB {
+/** `stops`: the colour stops a 2판 window gives (its theme — S5-31 §3 ①); none: this frame's (as before). */
+export function rgbAt(s: Scale, v: number, stops?: Stops): RGB {
   let t = (v - s.lo) / (s.hi - s.lo);
   if (s.invert) t = 1 - t;
-  return stops3(s.kind === 'diverging' ? DIV() : SEQ(), t);
+  return stops3(s.kind === 'diverging' ? (stops ? stops.div.map(hex) : DIV()) : (stops ? stops.seq.map(hex) : SEQ()), t);
 }
 
 /** CSS colour per cell; sig: 2 confirmed, 1 weak, 0 not significant, −1 no test. */

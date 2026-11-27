@@ -55,6 +55,43 @@ const BASE = process.argv[2];
         /Bar/.test(tipT) && menuN === 1 && /Bar/.test(dp) && !/\/bar/.test(new URL(p.url()).pathname), { tipT: tipT.slice(0, 80), menuN, dp: dp.slice(0, 80) });
       await p.keyboard.press('Escape'); await p.mouse.move(2, 2);
     }
+    { // S5-31 §3: the picture's three — rc8's description · badge · range select not in the window (the reference stays) ·
+      // the colour range a window option · rolls by name (no server key) · dark: an empty column is not a bright band
+      const gone = await body.evaluate((e) => ({ title: [...e.querySelectorAll('.panel-title')].some((x) => /선택 롤 층 히트맵/.test(x.textContent ?? '')),
+        badge: !!e.querySelector('[data-testid=ab-datum]'), select: !!e.querySelector('select#lhr'), ref: (e.querySelector('[data-testid=heatmap-ref]')?.textContent ?? '').trim() }));
+      check(`rc8's title · badge · range select not drawn (${JSON.stringify(gone)}) — the reference stays`, !gone.title && !gone.badge && !gone.select && /Datum/.test(gone.ref), gone);
+      const heads = await body.locator('.lh-head b').allTextContents();
+      check(`the roll heads say names (${heads.join(' / ')}) — no server key`, heads.length > 0 && heads.every((x) => !x.includes('@')), heads);
+      const rng = body.getByTestId('lh-range');
+      const before = await rng.getAttribute('data-hi');
+      { // (the window's quick menu: 색 범위 ▸ 고정 — the option's place: menu)
+        const c0 = body.locator('canvas[data-bar-x]').first(), b0 = await c0.boundingBox();
+        await p.mouse.click(b0.x + b0.width * 0.3, b0.y + b0.height * 0.5, { button: 'right' }); await p.waitForTimeout(400);
+        await p.locator('[data-testid=quick-menu] [data-cmd="opt.rollheat.range"]').hover(); await p.waitForTimeout(300);
+        await p.locator('[data-testid=quick-menu] [data-cmd="opt.rollheat.range.fixed"]').click();
+      }
+      await p.waitForTimeout(1500);
+      const after = await rng.getAttribute('data-hi');
+      check(`색 범위 → 고정 as the window's option: the scale's end ${before} → ${after}`, !!before && !!after && before !== after, { before, after });
+      const themeNow = () => p.evaluate(() => document.documentElement.dataset.theme);
+      const toTheme = async (t) => { if ((await themeNow()) !== t) { await p.click('[data-cmd="theme"]'); await p.waitForTimeout(1500); } };
+      const t0 = await themeNow();
+      const cvs = body.locator('canvas[data-bar-x]').first();
+      const read = (at) => cvs.evaluate((c, at) => { // (a near-white pixel in light — rc8's empty colour · its scale's middle: the same spot in dark)
+        const r = window.devicePixelRatio || 1, g = c.getContext('2d'), xs = JSON.parse(c.getAttribute('data-bar-x') ?? '[]');
+        const px = (i, y) => { const x = Math.round(((xs[i][1] + xs[i + 1][1]) / 2) * r); const d = g.getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; };
+        if (at != null) return px(at[0], at[1]);
+        for (let i = 0; i < xs.length - 1; i++) for (let k = 1; k < 20; k++) { const y = Math.round((c.height * k) / 20); const q = px(i, y); if (q[0] + q[1] + q[2] > 3 * 220) return [i, y]; }
+        return null;
+      }, at);
+      await toTheme('light');
+      const col = await read(null);
+      if (process.env.DEBUG) console.log('light samples', await cvs.evaluate((c) => { const g = c.getContext('2d'); return [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => [...g.getImageData(Math.round(c.width * f), Math.round(c.height / 2), 1, 1).data].join(',')).join(' | ') + ` · ${c.width}x${c.height}`; }), await themeNow(), await body.getAttribute('data-param'));
+      await toTheme('dark');
+      const px = col ? await read(col) : null;
+      check(`dark: a near-white spot of light (${JSON.stringify(col)}) is ${JSON.stringify(px)} — dark, not a bright band`, !!col && !!px && px[0] + px[1] + px[2] < 3 * 120, { col, px });
+      await toTheme(t0);
+    }
     { // S5-28 §3: another data set with the same model (twin data sets — the same equipment · model · rolls): asked again with it
       const dsAsked = [];
       p.on('request', (r) => { if (/\/roll_layers\?/.test(r.url())) dsAsked.push(new URL(r.url()).searchParams.get('dataset')); });

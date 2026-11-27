@@ -13,6 +13,7 @@ import { type TargetRef } from '../core/targets/types';
 import { t } from '../core/terms';
 import type { BodyProps } from '../core/windows/kind';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
+import { DIV_STOPS, DIV_STOPS_DARK, SEQ_STOPS, SEQ_STOPS_DARK } from '../lib/palette';
 import { WinLinkContext } from '../lib/winLink';
 import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 import { WinHostContext, WinStoreContext, useWinStoreOf, type WinHost } from '../lib/winStore';
@@ -29,11 +30,16 @@ import './oldParts.css';
 
 /** rc8's keys (LayerHeatmaps' useWinOptOr) → this kind's options. */
 const KEYS: Record<string, string> = { 'heat.param': 'param', 'heat.view': 'view', 'heat.tx': 'tx', 'heat.yAxis': 'yAxis', 'heat.colour': 'colour',
-  'heat.sub': 'sub', 'heat.fitVis': 'fitVis', 'heat.speed': 'speed' };
+  'heat.sub': 'sub', 'heat.range': 'range', 'heat.fitVis': 'fitVis', 'heat.speed': 'speed' };
 
 export function HeatBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, report, say }: BodyProps) {
   const th = theme();
-  const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (S5-31 §3 ①: rc8's empty cells (#F4F5F7) · the gaps between bars (#FFFFFF) · the cells' colour stops — light as rc8's,
+  //  dark: the frame's paper and a faint rule, rc8's own dark stops (palette *_DARK) — not a bright band)
+  const OWN: Record<string, [string, string]> = { 'heat-empty': ['#F4F5F7', 'chart-rule-faint'], 'heat-gap': ['#FFFFFF', 'chart-paper'],
+    ...Object.fromEntries(DIV_STOPS.flatMap((x, i) => [[`heat-div-${i}`, [x, DIV_STOPS_DARK[i]]]])), ...Object.fromEntries(SEQ_STOPS.flatMap((x, i) => [[`heat-seq-${i}`, [x, SEQ_STOPS_DARK[i]]]])) };
+  const ownColor = (n: string) => { const [l, d] = OWN[n]; return theme() === 'dark' ? (d.startsWith('#') ? d : color(d)) : l; };
+  const paint = useMemo<Paint>(() => ({ color: (n) => (OWN[n] ? ownColor(n) : color(n)), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
   const { model, eq, product, picked, selUid, period, rolls, rollOfUid, rollRef, rollRefs } = useModelRolls(resolved, view, win);
   const setO = useRef(setOpt); setO.current = setOpt;

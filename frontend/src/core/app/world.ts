@@ -2,7 +2,7 @@
 // waiting), the bus (other tabs follow), the frame's memory (`host.<id>.side`), focus, the said line, the theme.
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { newId } from '../platform';
-import { apply, type Theme } from '../style/theme';
+import { apply, theme, type Theme } from '../style/theme';
 import { openChannel, openSync, type Sync } from '../sync';
 import { t } from '../terms';
 import { cloneFrame } from '../ws/board';
@@ -91,6 +91,9 @@ export function useWorld(def: AppDef): World {
   }
   const { ws, sync, host } = world.current;
   const th: Theme = value<string>(ws.model, K.app('theme')) === 'light' ? 'light' : 'dark';
+  // (S5-31: before the windows draw — a canvas reads the colours as it draws; set after the render, a theme change left
+  //  every drawing in the old theme until something else drew it again. Idempotent: the same theme sets nothing new.)
+  if (theme() !== th) apply(th);
   useEffect(() => { apply(th); }, [th]);
   useEffect(() => { // said once at the start (review S4-7 · UI_06 6장): keys not kept · a newer build open (read only)
     const w0 = world.current!;
