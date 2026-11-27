@@ -155,17 +155,39 @@ def memory() -> dict:
     return {"total_bytes": total, "avail_bytes": avail}
 
 
-def load_guard(rows: int) -> dict:
+def dataset_rows(path) -> int:
+    """FEEDBACK_1127 F9 (가): the layer rows a data set holds (layers + layer_disp — what adding to it brings into memory),
+    counted from the parquet files' metadata — nothing read (a 3.46 GB data set: some milliseconds)."""
+    from pathlib import Path
+
+    import pyarrow.parquet as pq
+    p = Path(path)
+    n = 0
+    for name in ("layers", "layer_disp"):
+        for f in [*p.glob(f"parts/*/{name}.parquet"), *([p / f"{name}.parquet"] if (p / f"{name}.parquet").exists() else [])]:
+            try:
+                n += pq.ParquetFile(f).metadata.num_rows
+            except Exception:  # noqa: BLE001 — a broken file: not counted (the load says so itself)
+                continue
+    return n
+
+
+def load_guard(rows: int, add_rows: int = 0) -> dict:
     """O7: the memory a load of `rows` layer rows needs (estimate) against the PC's; over LOAD_SHARE → warn and the
-    number of parts to split the period into (E5b 범위 나누기)."""
+    number of parts to split the period into (E5b 범위 나누기). add_rows (F9 (가)): the rows of the data set it is
+    added to — the adding path holds them all in memory too (a new data set is computed in equipment pieces)."""
     import math
-    est = LOAD_BASE_BYTES + int(rows) * LOAD_BYTES_PER_ROW
+    est = LOAD_BASE_BYTES + (int(rows) + int(add_rows)) * LOAD_BYTES_PER_ROW
     m = memory()
     base = m["avail_bytes"] or (m["total_bytes"] * 0.6 if m["total_bytes"] else None)
+    extra = {"new_rows": int(rows), "add_rows": int(add_rows)}
     if not base:
-        return {"est_bytes": est, **m, "warn": False, "parts": 1}
+        return {"est_bytes": est, **m, **extra, "warn": False, "parts": 1, "add_warn": False}
     lim = base * LOAD_SHARE
-    return {"est_bytes": est, **m, "warn": est > lim, "parts": max(1, math.ceil(est / lim)) if lim > 0 else 1}
+    new_only = LOAD_BASE_BYTES + int(rows) * LOAD_BYTES_PER_ROW
+    # add_warn: it is the data set added to that makes it too much — a new data set would do (F9 (가))
+    return {"est_bytes": est, **m, **extra, "warn": est > lim, "parts": max(1, math.ceil(est / lim)) if lim > 0 else 1,
+            "add_warn": bool(add_rows) and est > lim and new_only <= lim}
 
 
 # ---------------------------------------------------------------------- 분석 통계: response times, peak memory

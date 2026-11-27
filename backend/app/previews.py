@@ -134,8 +134,10 @@ class Previews:
                     agg = sum(pv.timings.values())
                     est = site_stats.estimate(site, pv.rows, agg, sp.login_ms, (pv.cache or {}).get("db_rows"), (pv.cache or {}).get("cache_rows"))
                     from .ops import load_guard  # noqa: PLC0415
+                    from .ops import dataset_rows  # noqa: PLC0415
+                    add = dataset_rows(job.ds_path) if job.ds_path else 0  # (F9 (가): adding brings the data set's rows into memory)
                     job.result = {**pv.public(), "estimate": est, "warn_rows": site.warn_rows,
-                                  "over_warn": pv.rows > site.warn_rows, "memory": load_guard(pv.rows)}  # O7
+                                  "over_warn": pv.rows > site.warn_rows, "memory": load_guard(pv.rows, add)}  # O7
                 if key != "done":
                     job.stage, job.stage_t[key] = key, time.perf_counter()
 

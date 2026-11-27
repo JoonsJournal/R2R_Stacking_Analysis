@@ -240,6 +240,10 @@ export default function DbLoad() {
     }
     if (r && !r.ok) return; // reasons are on screen
     const q: { title: string; body: string; confirm: string }[] = [];
+    if (tgt && pv?.memory?.add_warn) { // (FEEDBACK_1127 F9 (가): adding holds the data set's rows in memory too — asked once more)
+      q.push({ title: '메모리가 모자랄 수 있음 — 그래도 추가할까요?', confirm: '그래도 추가',
+        body: `더할 데이터셋 ${(pv.memory.add_rows ?? 0).toLocaleString()}행 + 새 ${(pv.memory.new_rows ?? 0).toLocaleString()}행을 함께 메모리에 둡니다 (약 ${mb(pv.memory.est_bytes)}). 새 데이터셋으로 받으면 설비 묶음씩 계산해 덜 씁니다.` });
+    }
     if (tgt && tgt.id !== current) {
       q.push({ title: '다른 데이터셋에 추가합니다 — 계속할까요?', confirm: '추가',
         body: `지금 화면의 데이터셋이 아니라 '${tgt.name}' (${span(tgt.period)} · bar ${tgt.n_bars}) 에 추가합니다.` });
@@ -420,7 +424,13 @@ export default function DbLoad() {
           예상 {pv.rows.toLocaleString()}행 — 경고 한계 {site.warn_rows.toLocaleString()}행을 넘습니다. 설비를 나눠 로드하는 것을 권장합니다
         </div>
       )}
-      {pv?.memory?.warn && (  // O7 대용량 가드: the memory a load of this size needs against this PC's
+      {pv?.memory?.add_warn && tgt && (  // F9 (가): it is the data set added to that makes it too much — a new data set would do
+        <div className="small warn-txt" data-testid="mem-add-warn">
+          더할 데이터셋 {(pv.memory.add_rows ?? 0).toLocaleString()}행 + 새 {(pv.memory.new_rows ?? 0).toLocaleString()}행 — 메모리 약 {mb(pv.memory.est_bytes)} 필요 (이 PC {pv.memory.avail_bytes ? `여유 ${mb(pv.memory.avail_bytes)}` : `전체 ${mb(pv.memory.total_bytes ?? 0)}`}). 새 데이터셋으로 받으면 설비 묶음씩 계산합니다
+          {' '}<button type="button" className="btn sm" data-testid="mem-to-new" onClick={() => setTarget('new')}>새 데이터셋으로 받기</button>
+        </div>
+      )}
+      {pv?.memory?.warn && !pv.memory.add_warn && (  // O7 대용량 가드: the memory a load of this size needs against this PC's
         <div className="small warn-txt" data-testid="mem-warn">
           메모리 약 {mb(pv.memory.est_bytes)} 필요 (이 PC {pv.memory.avail_bytes ? `여유 ${mb(pv.memory.avail_bytes)}` : `전체 ${mb(pv.memory.total_bytes ?? 0)}`}) — 기간을 {pv.memory.parts}개로 나눠 받기를 권장합니다
           {' '}<button type="button" className="btn sm" data-testid="mem-split" onClick={() => {
@@ -429,7 +439,7 @@ export default function DbLoad() {
             const end = new Date(a.getTime() + (b.getTime() - a.getTime()) / (pv.memory!.parts));
             const p2 = (n: number) => String(n).padStart(2, '0');
             setTo(`${end.getFullYear()}-${p2(end.getMonth() + 1)}-${p2(end.getDate())} ${p2(end.getHours())}:${p2(end.getMinutes())}`);
-            useUI.getState().notify(`첫 1/${pv.memory!.parts} 기간으로 줄였습니다 — 로드한 뒤 나머지 기간을 같은 데이터셋에 [추가] 하세요`);
+            useUI.getState().notify(`첫 1/${pv.memory!.parts} 기간으로 줄였습니다 — 나머지 기간은 새 데이터셋으로 따로 받으세요 (같은 데이터셋에 추가하면 그 데이터셋 전부를 메모리에 둡니다)`);
           }}>{pv.memory.parts}개로 나눠 받기 (첫 부분)</button>
         </div>
       )}
