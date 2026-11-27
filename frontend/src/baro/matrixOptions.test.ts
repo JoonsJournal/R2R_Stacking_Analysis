@@ -19,7 +19,7 @@ describe('the roll matrix — steps 1 ~ 3', () => {
   });
   it('its options by whose: the index and the columns are the group\'s — the cards\' very options', () => {
     expect(MATRIX_OPTIONS).toContain(METRIC);
-    expect([COL.scope, COL.initial, COL.values?.map((x) => x.id)]).toEqual(['group', 'bar', ['bar', 'cum', 'norm']]);
+    expect([COL.scope, COL.initial, COL.values?.map((x) => x.id)]).toEqual(['group', 'bar', ['bar', 'cum', 'norm', 'time']]); // (+ 경과 시간 — S5-21b)
     const by = Object.fromEntries(MATRIX_OPTIONS.map((o) => [o.key, o.scope]));
     expect(by).toEqual({ metric: 'group', col: 'group', overlay: 'window', cell: 'app', range: 'app', dim: 'kind', sort: 'window', group: 'window', onlySel: 'window' }); // (group — 3-나 걸음 3)
     for (const o of MATRIX_OPTIONS) { expect(t(o.term)).not.toBe(o.term); for (const x of o.values ?? []) expect(t(x.term)).not.toBe(x.term); }

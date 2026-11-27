@@ -15,6 +15,6 @@ export const METRIC: OptionDef = {
 
 /** The columns — the group's (5단계 차례 3-가: the matrix's 열 기준 · 프로파일 비교's x — one value for the group, S5-2 §6). */
 export const COL: OptionDef = { key: 'col', term: 'baro.opt.matrix.col', scope: 'group', type: 'pick', toolsOne: true,
-  values: ['bar', 'cum', 'norm'].map((id) => ({ id, term: `baro.opt.matrix.col.${id}` })), initial: 'bar', calc: true, onTarget: 'keep', place: { tools: 20, detail: true, menu: true } };
+  values: ['bar', 'cum', 'norm', 'time'].map((id) => ({ id, term: `baro.opt.matrix.col.${id}` })), initial: 'bar', calc: true, onTarget: 'keep', place: { tools: 20, detail: true, menu: true } };
 
 export const CARDS_OPTIONS: OptionDef[] = [METRIC, COL];

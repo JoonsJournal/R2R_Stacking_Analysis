@@ -2,7 +2,8 @@
 import type { RollMatrix } from '../../api';
 import { formatLocal } from '../../lib/brush';
 
-export function demoMatrix(spec: string, colMode: 'bar' | 'norm' | 'cum'): RollMatrix {
+export function demoMatrix(spec: string, mode: 'bar' | 'norm' | 'cum' | 'time'): RollMatrix {
+  const colMode = mode === 'time' ? 'bar' : mode; // (the demo bars have no times — 경과 시간 draws as bar 순번)
   const [nr, nc] = spec.split('x').map((v) => Math.max(1, Number(v) || 0));
   let seed = 1;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

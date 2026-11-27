@@ -43,6 +43,12 @@ const BASE = process.argv[2], PLAIN = process.argv[3] === 'plain';
     });
     check(`[누적 층수]: a hatched band in front of each dummy bar (${m1} drawn · ${s1} sent) · each row ends at Σ(product + n) (${ends.map((e) => e.join('=')).join(' · ')})`,
       last?.col_mode === 'cum' && m1 === s1 && want(s1) && ends.length >= 3 && ends.every(([a, z]) => a === z), { m1, s1, ends });
+    if (!PLAIN) { // S5-21b 경과 시간: a band from the dummies' first row (d0) in front of each dummy bar that has it
+      await p.locator('.core-win-tools [data-cmd="opt.rollmatrix.col"]').first().click(); await p.waitForTimeout(300);
+      await p.locator('[data-cmd="opt.rollmatrix.col.time"]:visible').first().click(); await p.waitForTimeout(3000);
+      const m2 = await marks(), withD0 = (last?.cells?.d0 ?? []).filter((v, i) => v != null && (last.cells.dummy?.[i] ?? 0) > 0).length;
+      check(`[경과 시간]: a band from the dummies' first row (${m2} drawn · ${withD0} with d0)`, last?.col_mode === 'time' && withD0 >= 10 && m2 === withD0, { m2, withD0 });
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

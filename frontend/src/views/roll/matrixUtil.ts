@@ -25,11 +25,37 @@ export function meanCi(v: number[]): { mean: number | null; lo: number | null; h
 export function axisLabel(m: RollMatrix, x: number): string {
   if (m.col_mode === 'bar') return String(Math.round(x) + 1);
   if (m.col_mode === 'norm') return `${Math.round(x * 100)}%`;
+  if (m.col_mode === 'time') return minutes(x);
   if (m.axis.pitch_mm) return `${fmt((x * m.axis.pitch_mm) / 1000, x * m.axis.pitch_mm >= 10000 ? 0 : 1)} m`;
   return `${Math.round(x).toLocaleString()}층`;
 }
 
 const SIG_KO = ['유의하지 않음', '약한 신호 (2 < t 값 ≤ 3)', '확정 (t 값 > 3)']; // t 값 3 / 2: GET /settings t_min / t_weak
+
+/** 경과 시간's label: 0분 · 45분 · 2시간 · 2시간 30분 (S5-21b). */
+export function minutes(x: number): string {
+  const n = Math.round(x);
+  if (n < 60) return `${n}분`;
+  const h = Math.floor(n / 60), r = n % 60;
+  return r ? `${h}시간 ${r}분` : `${h}시간`;
+}
+
+/** 경과 시간's tick step (minutes): 5 · 10 · 15 · 30 · 60 · 120 … — the first not under the room's step. */
+export function timeStep(span: number, room: number): number {
+  const want = span / Math.max(1, room);
+  return [5, 10, 15, 30, 60, 120, 240, 480, 960].find((s) => s >= want) ?? 1440;
+}
+
+/** 경과 시간: "시작 hh:mm · 걸린 n분 · 앞 bar 와의 쉼 m분" (the bar before in the same roll). */
+function timeLine(m: RollMatrix, i: number): string {
+  const c = m.cells;
+  const t = c.time[i] ? new Date(c.time[i]) : null;
+  const hm = t && Number.isFinite(t.getTime()) ? `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '?';
+  let prev: number | null = null;
+  for (let j = 0; j < c.row.length; j++) if (c.row[j] === c.row[i] && c.x1[j] <= c.x0[i] + 1e-9 && j !== i && (prev == null || c.x1[j] > c.x1[prev])) prev = j;
+  const gap = prev != null ? Math.max(0, c.x0[i] - c.x1[prev]) : null;
+  return `· 시작 ${hm} · 걸린 ${minutes(c.x1[i] - c.x0[i])}${gap != null ? ` · 앞 bar 와의 쉼 ${minutes(gap)}` : ''}`;
+}
 
 export function cellTip(m: RollMatrix, i: number): string[] {
   const c = m.cells;
@@ -52,8 +78,9 @@ export function cellTip(m: RollMatrix, i: number): string[] {
     if (c.sig[i] >= 0) out.push(`· ${SIG_KO[c.sig[i]]}`);
     out.push(`· 형상 유형 ${SHAPE_KO[c.shape[i]] ?? c.shape[i]} · 위치 ${axisLabel(m, c.x0[i])}${m.col_mode === 'cum' ? ` ~ ${axisLabel(m, c.x1[i])}` : ''}`);
   }
+  if (m.col_mode === 'time') out.push(timeLine(m, i));
   const nd = c.dummy?.[i] ?? 0;
-  if (nd > 0) out.push(`더미 ${nd}층 — 먼저 쌓음${m.col_mode === 'cum' ? ' (칸 앞의 빗금 띠)' : ' (왼쪽 아래 □)'} · 누적 층수에만 넣음 · 등급 · 집계에는 넣지 않음`);
+  if (nd > 0) out.push(`더미 ${nd}층 — 먼저 쌓음${m.col_mode === 'cum' ? ' (칸 앞의 빗금 띠)' : m.col_mode === 'time' ? (c.d0?.[i] != null ? ` (칸 앞의 빗금 띠 — ${minutes(c.x0[i] - c.d0[i]!)})` : ' (쌓은 시각이 없는 옛 데이터셋 — 띠 없음)') : ' (왼쪽 아래 □)'} · 누적 층수에만 넣음 · 등급 · 집계에는 넣지 않음`);
   if (f & FLAG.MISMATCH) out.push(`층수 불일치 ${c.n_layers[i]}/${c.ref_layers[i] ?? '?'}층 — 풀링 제외 (매트릭스 집계에는 포함)`);
   if (f & FLAG.UNCERTAIN) out.push(m.metric === 'Placement' ? 'epoch 불확실 — 배치 B 집계(열·롤 평균, 색 범위)에서 제외' : 'epoch 불확실 — 경계 구간 안에 적층 (형상 지수 집계에는 포함)');
   if (f & FLAG.SUSPECT) out.push('측정의심 (결측·이상치 층 있음)');
@@ -87,7 +114,7 @@ export const POOLED_FOR: Record<string, string> = { Tilt: 'tilt', Bow: 'bow', Sc
 export const MAX_COL_PX = 200;
 
 /** px per axis unit that fits the whole x range into W (bar mode: cells capped at MAX_COL_PX). */
-export function fitKx(colMode: 'bar' | 'norm' | 'cum', W: number, xMax: number): number {
+export function fitKx(colMode: 'bar' | 'norm' | 'cum' | 'time', W: number, xMax: number): number {
   const k = W / Math.max(1e-9, xMax);
   return colMode === 'bar' ? Math.min(k, MAX_COL_PX) : k;
 }

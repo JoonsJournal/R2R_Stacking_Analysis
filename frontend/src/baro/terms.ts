@@ -627,6 +627,8 @@ registerTerms({
   'baro.opt.matrix.col.bar': 'bar 순번',
   'baro.opt.matrix.col.cum': '누적 층수',
   'baro.opt.matrix.col.norm': '롤 길이 정규화',
+  'baro.opt.matrix.col.time': '경과 시간',
+  'baro.mx.profOff': '열 평균 없음 — {why}',
   'baro.opt.matrix.overlay': '겹치기',
   'baro.opt.matrix.overlay.none': '없음',
   'baro.opt.matrix.overlay.factor': '주 요인',

@@ -9,7 +9,7 @@ import type { Limits } from '../../lib/colors';
 import { fmt, rollCode, rollLabel, SHAPE_KO } from '../../lib/format';
 import { countUse, keyName, wheelZooms } from '../../lib/interaction';
 import { store, stored } from '../../lib/nav';
-import { axisLabel, cellTip, colStep, fitKx, FLAG, meanCi } from './matrixUtil';
+import { axisLabel, cellTip, colStep, fitKx, FLAG, meanCi, timeStep } from './matrixUtil';
 import { cellColors, colorOf, NG_FILL, type Scale, shapeCss } from '../../lib/matrixColor';
 import { GRADE_COLORS, GRADES } from '../../lib/grade';
 import { currentCut, pLe } from '../../lib/qualityCut';
@@ -222,8 +222,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             ctx.fillRect(left + gapX / 2, y, Math.max(w, 0.6), Math.max(h, 0.6));
           }
           const nd = c.dummy?.[i] ?? 0;
-          if (nd > 0 && m.col_mode === 'cum') {  // U-133 (review S5-14 §3): the dummy layers stacked first — a faint hatched band in front of the cell
-            const bl = sx(x0 - nd), bw = left - bl;
+          if (nd > 0 && (m.col_mode === 'cum' || (m.col_mode === 'time' && c.d0?.[i] != null))) {  // U-133 (review S5-14 §3): the dummy layers stacked first — a faint hatched band in front of the cell (경과 시간: from their first row's time)
+            const bl = sx(m.col_mode === 'time' ? c.d0![i]! : x0 - nd), bw = left - bl;
             if (bw > 0.5) {
               ctx.save();
               ctx.fillStyle = NG_FILL;
@@ -283,7 +283,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             ctx.textAlign = 'center';
             ctx.fillText('?', lx + w - 5, y + 9);
           }
-          if (nd > 0 && m.col_mode !== 'cum') {  // U-133: bar / norm axes — a small hollow square at the bottom-left corner
+          if (nd > 0 && m.col_mode !== 'cum' && m.col_mode !== 'time') {  // U-133: bar / norm axes — a small hollow square at the bottom-left corner
             ctx.save();
             ctx.strokeStyle = inkP('#1C1F24'); ctx.lineWidth = 1;
             ctx.strokeRect(lx + 2.5, y + h - 6.5, 4, 4);
@@ -500,7 +500,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
     if (actx) {
       const span = W / kx;
       // bar mode: one label per column when they fit (6 columns → 1…6), else every 2/5/10…
-      const step = m.col_mode === 'bar' ? colStep(kx) : niceStep(span, W / 90);
+      const step = m.col_mode === 'bar' ? colStep(kx) : m.col_mode === 'time' ? timeStep(span, W / 90) : niceStep(span, W / 90);
       actx.font = fontP('10px system-ui');
       actx.fillStyle = inkP('#5B6470');
       actx.textAlign = 'center';
@@ -518,7 +518,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       actx.textAlign = 'right';
       actx.fillStyle = inkP('#5B6470');
       actx.font = fontP('10px system-ui');
-      actx.fillText(m.col_mode === 'bar' ? '위치(bar 순번) · 최근 ▸' : m.col_mode === 'norm' ? '롤 길이 비율 · 롤 끝 ▸' : '누적 층수 · 최근 ▸', Math.min(W, sx(xMax)), 26);
+      actx.fillText(m.col_mode === 'bar' ? '위치(bar 순번) · 최근 ▸' : m.col_mode === 'norm' ? '롤 길이 비율 · 롤 끝 ▸' : m.col_mode === 'time' ? '경과 시간(롤 시작 = 0) · 최근 ▸' : '누적 층수 · 최근 ▸', Math.min(W, sx(xMax)), 26);
     }
     // minimap viewport
     const nctx = setup(mini.current, MINI_W, MINI_H);
@@ -740,6 +740,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
             {narrow ? <span title={w('baro.mx.left', {}, '')}>{w('baro.mx.leftShort', {}, '')}</span> : <span>{w('baro.mx.left', {}, '← bar 1 · 롤 시작 (외경, 먼저 쌓음)')}</span>}
             {narrow
               ? <span className="mx-proftitle" data-narrow="1" title={`${m.kind === 'categorical' ? w('baro.mx.profShape', {}, '') : w('baro.mx.prof', { n: m.n_rolls }, '')}${m.col_mode === 'cum' && m.axis.bin ? ` · ${w('baro.mx.bin', { n: m.axis.bin.toLocaleString() }, '')}` : ''}`}>{m.kind === 'categorical' ? w('baro.mx.profShape', {}, '') : w('baro.mx.profShort', {}, '')}</span>
+              : m.axis.profile_off ? <span className="mx-proftitle" data-testid="mx-prof-off">{w('baro.mx.profOff', { why: m.axis.profile_off }, `열 평균 없음 — ${m.axis.profile_off}`)}</span>
               : <span className="mx-proftitle">{m.kind === 'categorical' ? w('baro.mx.profShape', {}, '롤별 형상 유형') : w('baro.mx.prof', { n: m.n_rolls }, `열 평균 ± 95% CI (표시 중 롤 ${m.n_rolls}개, n<3 생략)`)}{m.col_mode === 'cum' && m.axis.bin ? ` · ${w('baro.mx.bin', { n: m.axis.bin.toLocaleString() }, `${m.axis.bin.toLocaleString()}층 구간`)}` : ''}</span>}
             {narrow ? <span title={w('baro.mx.right', {}, '')}>{w('baro.mx.rightShort', {}, '')}</span> : <span>{w('baro.mx.right', {}, '롤 끝 (내경, 최근) →')}</span>}
           </div>

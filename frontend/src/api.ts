@@ -193,7 +193,7 @@ export interface RecomputeAll { status: 'idle' | 'running' | 'done' | 'cancelled
 export interface DiskInfo { free_bytes: number; total_bytes: number; datasets_bytes: number; cache_bytes: number; cache_dir: string; warn: boolean; warning: string | null }
 
 // ---- ③ roll matrix
-export type ColMode = 'bar' | 'norm' | 'cum';
+export type ColMode = 'bar' | 'norm' | 'cum' | 'time'; // (time: 경과 시간 — S5-21b · 5단계 차례 7 걸음 3)
 export type MatrixKind = 'categorical' | 'sequential' | 'diverging' | 'grade';
 export interface MatrixRow {
   roll_id: string; start: string | null; end: string | null; epoch_id: string; epoch_ids: string[];
@@ -207,6 +207,8 @@ export interface MatrixCells {
   flags: number[]; n_layers: number[]; ref_layers: (number | null)[]; aborted: number[]; use: boolean[]; epoch_id: string[];
   /** U-133: each bar's dummy layers — only when some bar has them; in [누적 층수] they take the axis in front of its cell */
   dummy?: number[];
+  /** 경과 시간 (col_mode time): where a dummy bar's dummy band starts — minutes from the roll's start (none: loaded before U-133) */
+  d0?: (number | null)[];
   final_grade?: ('A' | 'B' | 'C' | 'D' | 'E' | null)[]; // PLAN H5: the bar's final grade
   grade_ratio?: (number[] | null)[]; // PLAN H6: layer-grade shares [A, B, C, D, E]
   main_group?: (string | null)[]; main_factor?: (string | null)[]; // H8: the bar's main factor (group) at its cause layer
@@ -220,7 +222,7 @@ export interface RollOverride {
 export interface RollMatrix {
   equip_id: string; product: string; metric: string; label: string; unit: string; kind: MatrixKind;
   lower_is_worse: boolean; col_mode: ColMode;
-  axis: { unit: 'bar' | 'frac' | 'layers' | 'm'; max: number; pitch_mm: number | null; bin: number | null; ng_consumed: boolean };
+  axis: { unit: 'bar' | 'frac' | 'layers' | 'm' | 'min'; max: number; pitch_mm: number | null; bin: number | null; ng_consumed: boolean; profile_off?: string };
   roll_source: 'estimated' | 'roll_map' | 'db' | 'none'; roll_rule: 'bar1'; gap_enabled: boolean; gap_minutes: number; gap_default: number; gap_overridden: boolean; gap_db?: number;
   overrides: RollOverride[]; n_overrides: number; rolls_version: string | null; rolls_by: string | null;
   rows: MatrixRow[]; cells: MatrixCells; aborted: AbortedSegment[][]; profile: ProfileBin[];

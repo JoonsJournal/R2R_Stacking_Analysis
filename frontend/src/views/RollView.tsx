@@ -55,7 +55,7 @@ type LowerTab = 'fprun' | 'trend' | 'datum' | 'layers' | 'chain' | 'margin' | 'p
 const SIDE_TABS: [string, string][] = [['fprun', 'FP 연속 차트'], ['trend', '롤 경향'], ['datum', 'Datum 추세'], ['layers', '층 히트맵'], ['chain', '품질 사슬']]; // RC6 7-3 나란히
 const LOWER_TABS: [LowerTab, string][] = [['fprun', 'FP 연속 차트'], ['trend', '롤 경향'], ['datum', 'Datum 추세'], ['layers', '층 히트맵'], ['chain', '품질 사슬'], ['margin', '마진·Grade'], ['pooled', '풀링 추세']];
 const COLS: [ColMode, string][] = [
-  ['bar', 'bar 순번 (bar 1 왼쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'],
+  ['bar', 'bar 순번 (bar 1 왼쪽 정렬)'], ['cum', '누적 층수 = 웹 사용량 (셀 폭 ∝ 층수)'], ['norm', '롤 길이 정규화 (0–100%)'], ['time', '경과 시간 (롤 시작 = 0 · 쉼은 틈)'],
 ];
 
 export default function RollView() {
