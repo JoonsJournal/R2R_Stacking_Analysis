@@ -902,8 +902,8 @@ export const api = {
   chain: (uid: string, p: { of: string; layer?: number | null; metric?: string | null; k0?: number | null; k1?: number | null; index?: string | null }) =>
     get<ExplainChain>(`/bars/u/${encodeURIComponent(uid)}/chain${q({ of: p.of, layer: p.layer, metric: p.metric, k0: p.k0, k1: p.k1, index: p.index })}`),
   story: (uid: string, index: string) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index })}`),
-  whatIf: (uid: string, drop: string[]) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null })}`),
-  marginCause: (uid: string, layer: number | null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer })}`),
+  whatIf: (uid: string, drop: string[], dataset: string | null = null) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null, dataset })}`),
+  marginCause: (uid: string, layer: number | null, dataset: string | null = null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer, dataset })}`),
   barByUid: (uid: string, ref: RefKind, n: number | null, mode: ViewMode = 'all', dataset?: string | null) => // (차례 5: a 2판 window asks in its data set)
     get<BarDetail>(`/bar${q({ uid, ref, n, mode, ...(dataset ? { dataset } : {}) })}`),
   ribbon: (eq: string, metric: string, product?: string | null) => get<Ribbon>(`/equipments/${encodeURIComponent(eq)}/ribbon${q({ metric, product })}`),

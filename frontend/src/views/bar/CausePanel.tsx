@@ -8,18 +8,19 @@ import { api, type BarDetail, type BarContext, type MarginCause } from '../../ap
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
 import { gradeColor, gradeFromDb } from '../../lib/grade';
-import { useUI } from '../../store';
+import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
 import { chipLayout, camsOf } from '../../lib/cameraLines';
 import { L as name, Lshort, Ltip } from '../../lib/labels';
 
 const W = 320, ROW = 18, LABEL = 118;
 
-export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail; onClose: () => void; flow?: BarContext['datum'] }) {
+export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail; onClose?: () => void; flow?: BarContext['datum'] }) {
   const [layer, setLayer] = useState<number | null>(null);
-  const [r, err] = useAsync(() => api.marginCause(detail.uid, layer), [detail.uid, layer]);
-  const set = useUI((s) => s.set);
-  const focusCol = useUI((s) => s.focusCol);
-  const focusCam = useUI((s) => s.focusCam);
+  const ds = useBarDataset(); // (6단계 요인 폭포: the window's data set in a 2판 window — none in the old frame)
+  const [r, err] = useAsync(() => api.marginCause(detail.uid, layer, ds), [detail.uid, layer, ds]);
+  const set = useBarSet();
+  const focusCol = useBarUI('focusCol');
+  const focusCam = useBarUI('focusCam');
   const cams = useMemo(() => camsOf((detail.nominal.cameras?.points ?? []).map((p) => ({ channel: p.channel, pos: p.pos, xy: p.xy_um as [number, number], off: p.off }))
     .concat(detail.nominal.cameras ? [] : (detail.nominal.corners ?? []).map((c) => ({ channel: c.channel, pos: c.corner, xy: c.xy_um as [number, number], off: false })))),
   [detail.nominal]);
@@ -37,7 +38,7 @@ export function CausePanel({ detail, onClose, flow = null }: { detail: BarDetail
     <div className="panel cause-panel" data-testid="cause-panel">
       <div className="row">
         <span className="panel-title">원인 — 등급 변화</span>
-        <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} aria-label="원인 패널 닫기" onClick={onClose}>✕</button>
+        {onClose && <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} aria-label="원인 패널 닫기" onClick={onClose}>✕</button>}
       </div>
       {err && <div className="small warn-txt">{err}</div>}
       {!r && !err && <div className="small muted">원인 계산 중…</div>}
@@ -105,13 +106,14 @@ const DIAG_NOTE = '진단용, 판정은 표준 Datum';
  *  profile's margin column (ui.whatIf); the new final grade and grade-drop layers next to the original. */
 function WhatIfBox({ detail, r }: { detail: BarDetail; r: MarginCause }) {
   const [drop, setDrop] = useState<string[]>([]);
-  const set = useUI((s) => s.set);
-  const w = useUI((s) => s.whatIf);
+  const set = useBarSet();
+  const w = useBarUI('whatIf');
+  const ds = useBarDataset();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (!drop.length) { set({ whatIf: null }); return; }
     let live = true;
-    api.whatIf(detail.uid, drop).then((x) => { if (live) { set({ whatIf: x }); setErr(null); } }).catch((e) => live && setErr(String(e)));
+    api.whatIf(detail.uid, drop, ds).then((x) => { if (live) { set({ whatIf: x }); setErr(null); } }).catch((e) => live && setErr(String(e)));
     return () => { live = false; };
   }, [drop.join(','), detail.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => set({ whatIf: null }), [set]); // the panel closes: the dashed line goes

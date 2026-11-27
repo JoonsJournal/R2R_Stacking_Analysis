@@ -16,7 +16,7 @@ import {
 } from '../../lib/geometry';
 import type { Pt } from '../../lib/stats';
 import { type AxesMode, useUI } from '../../store';
-import { useBarUI } from '../../lib/barHost';
+import { useBarUI, useBarSet } from '../../lib/barHost';
 import { openFp } from '../../lib/fpWindows';
 import { openFprunForBar } from '../../lib/fprunWindow';
 import { fmtUm, rulerUm } from '../../lib/ruler';
@@ -378,7 +378,7 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
   const selSeg = useUI((s) => s.selSeg); // T3: the chosen trend segment's first and last layer (dashed rings)
   const segEdges = useMemo(() => (!selSeg ? [] : [selSeg.k0, selSeg.k1].map((l) => detail.layers.layer_idx.indexOf(l)).filter((k) => k >= 0)),
     [selSeg, detail.layers.layer_idx]);
-  const set = useUI((s) => s.set);
+  const set = useBarSet(); // (6단계: a layer clicked → the window's host — the group's selection there; the rest the old store's)
   // drawn layers: section → 1…k, full → all, range → [lo, hi]
   const [lo, hi] = range ?? (sectionMode === 'range' ? [Math.max(0, layerRange[0]), Math.min(n - 1, layerRange[1])]
     : sectionMode === 'section' && selected != null && selected < n ? [0, selected] : [0, n - 1]);

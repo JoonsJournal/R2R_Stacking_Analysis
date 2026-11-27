@@ -82,3 +82,10 @@
 /* (review S6-3 §5: the camera table's strong column — rc8's accent-bg is a light wash, its words near-invisible in the dark
    theme → the frame's hover fill · body text; the light theme as it was) */
 :root[data-theme=dark] .baro-old table.cam-tbl .hl { background: var(--fill-hover); color: var(--text-1); }
+/* 6단계 요인 폭포 (measured · looked at: 1920 dark): rc8's Datum cloud draws its layer points near-black (#1C1F24 — gone on
+   the dark paper) and its stable mark · legend a dark blue (2.4) · the grade letters' green (2.85) → in the dark theme the
+   frame's body text for the points, rc8's own dark blue (lib/theme AXIS_DARK) for the mark, grade A's letter the frame's good colour. */
+:root[data-theme=dark] .baro-old [data-testid=cloud-pt] { stroke: var(--text-1); }
+:root[data-theme=dark] .baro-old [data-testid=cloud-pt][data-odd="1"] { fill: var(--text-1); }
+:root[data-theme=dark] .baro-old [data-testid=datum-cloud] [fill="#1F5FBF"] { fill: #6C9BEB; }
+:root[data-theme=dark] .baro-old [data-testid=rebase] b[style*="rgb(46, 125, 50)"] { color: var(--status-good) !important; } /* (grade A's #2E7D32 — B … E are light already) */

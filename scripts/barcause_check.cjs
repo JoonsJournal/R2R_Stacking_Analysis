@@ -1,0 +1,64 @@
+// 6단계 요인 폭포 — first light: barcause opens on the group's bar · rc8's CausePanel asks the server of the WINDOW's data set
+// (margin-cause · what-if carry dataset= — rc8 asked the old frame's) · a grade-change layer pressed → the group's layer (its
+// NUMBER — the host turns rc8's place back) · a camera chip → the window's own focus · what-if checked → the window's own
+// what-if (asked with dataset=) · unchecked → gone · and the 3D's layer click now reaches the group (its setter through the host).
+// Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barcause_check.cjs <base url>
+const { chromium } = require('playwright');
+
+const BASE = process.argv[2];
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const res = [];
+  const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
+  const errors = [], asked = [];
+  try {
+    const p = await (await b.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
+    p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+    p.on('console', (m) => { if (m.type() === 'error' && !/status of 409/.test(m.text())) errors.push(m.text().slice(0, 160)); });
+    p.on('response', (r) => { if (/\/(margin-cause|whatif)/.test(r.url())) asked.push({ url: r.url(), status: r.status() }); });
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(800);
+    if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+    const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+    await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
+    await row(4, 0).click(); await p.waitForTimeout(300);
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barcause"]');
+    const body = p.getByTestId('barcause-body').first(); await body.getByTestId('cause-panel').waitFor({ timeout: 60000 });
+    await body.getByTestId('cause-conclusion').waitFor({ timeout: 60000 }).catch(() => {});
+    const ds = await body.getAttribute('data-ds');
+    const mc = asked.filter((a) => /margin-cause/.test(a.url));
+    check(`opens on the roll's first bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · the waterfall's answer asked of the window's data set (${mc.length} asked · dataset=${ds} · ${[...new Set(mc.map((a) => a.status))]})`,
+      /Bar1\|/.test((await body.getAttribute('data-uid')) ?? '') && mc.length > 0 && mc.every((a) => a.url.includes(`dataset=${ds}`) && a.status === 200) && (await body.getByTestId('cause-conclusion').count()) === 1, mc.slice(0, 2));
+    // a bar whose grade changed: its layer buttons → the group's layer
+    await p.locator('.core-win:has([data-testid=barcause-body]) .core-win-head').click();
+    for (let k = 0; k < 20 && !(await body.getByTestId('cause-drop').count()); k++) { const u = await body.getAttribute('data-uid'); await p.keyboard.press('PageDown'); await p.waitForFunction((x) => document.querySelector('[data-testid=barcause-body]')?.getAttribute('data-uid') !== x, u, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(1200); }
+    const drop = body.getByTestId('cause-drop').first();
+    const text = (await drop.textContent()) ?? '', n = /^(\d+)층/.exec(text)?.[1];
+    await drop.click(); await p.waitForTimeout(800);
+    check(`a grade-change layer pressed ("${text}" on ${(await body.getAttribute('data-uid'))?.split('|')[3]}) → the group's layer ${await body.getAttribute('data-layer')}`, n != null && (await body.getAttribute('data-layer')) === n, { text, layer: await body.getAttribute('data-layer') });
+    // a camera chip → the window's own focus
+    const chip = body.getByTestId('cause-cam').first(); const pos = await chip.getAttribute('data-pos');
+    await chip.click(); await p.waitForTimeout(300);
+    const f1 = await body.getAttribute('data-focus-cam'); await chip.click(); await p.waitForTimeout(300); const f2 = await body.getAttribute('data-focus-cam');
+    check(`a camera chip → the window's own focus (${pos}: ${f1} → pressed again: ${f2 ?? 'none'})`, f1 === pos && f2 == null, { pos, f1, f2 });
+    // what-if: a group checked → asked of the window's data set · the window's own · unchecked → gone
+    const n0 = asked.length; const g = body.getByTestId('whatif-group').first();
+    await g.check(); await p.waitForFunction(() => document.querySelector('[data-testid=barcause-body]')?.getAttribute('data-whatif') === '1', null, { timeout: 30000 }).catch(() => {});
+    const wi = asked.slice(n0).filter((a) => /whatif/.test(a.url));
+    const on = await body.getAttribute('data-whatif');
+    await g.uncheck(); await p.waitForTimeout(500); const off = await body.getAttribute('data-whatif');
+    check(`what-if checked → asked with dataset= (${wi.length} · ${wi[0]?.status}) · the window's own (${on}) · unchecked → gone (${off ?? 'none'})`, wi.length > 0 && wi.every((a) => a.url.includes(`dataset=${ds}`) && a.status === 200) && on === '1' && off == null, wi.slice(0, 2));
+    // the 3D's layer click reaches the group now (Bar3D's setter through the host)
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.bar3d"]');
+    const d3 = p.getByTestId('bar3d-body').first(); await p.waitForFunction(() => { const c = document.querySelector('[data-testid=bar3d-body] canvas'); return !!c && c.width > 10; }, null, { timeout: 60000 }); await p.waitForTimeout(2000);
+    const before = await d3.getAttribute('data-layer');
+    const cv = await d3.locator('canvas').first().boundingBox(); let after = before;
+    for (const fy of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65]) { await p.mouse.click(cv.x + cv.width / 2, cv.y + cv.height * fy); await p.waitForTimeout(500); after = await d3.getAttribute('data-layer'); if (after != null && after !== before) break; }
+    const k3 = await d3.getAttribute('data-k'), uid3 = await d3.getAttribute('data-uid');
+    const idx = await p.evaluate(async ([u, d]) => (await (await fetch(`/api/bar?uid=${encodeURIComponent(u)}&ref=datum&mode=all&dataset=${d}`)).json()).layers.layer_idx, [uid3, ds]);
+    check(`a layer clicked in the 3D → the group's layer ${before ?? 'none'} → ${after} (its place ${k3} = the bar's own list ${idx.indexOf(Number(after))})`, after != null && after !== before && Number(k3) === idx.indexOf(Number(after)), { before, after, k3 });
+    check('no page error · no console error (no 422)', errors.length === 0 && asked.every((a) => a.status < 400), { errors: errors.slice(0, 4), bad: asked.filter((a) => a.status >= 400).slice(0, 2) });
+  } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
+  await b.close();
+  for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — ${JSON.stringify(r.got).slice(0, 400)}`}`);
+  process.exit(res.every((r) => r.ok) ? 0 : 1);
+})();

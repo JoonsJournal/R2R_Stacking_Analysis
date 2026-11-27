@@ -8,6 +8,7 @@ import { useResult, type Question } from '../core/results';
 import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import type { BarHost } from '../lib/barHost';
+import type { useUI } from '../store';
 import type { Selection } from '../lib/link';
 
 export function useBarDetail(resolved: BodyProps['resolved'], win: string) {
@@ -22,12 +23,36 @@ export function useBarDetail(resolved: BodyProps['resolved'], win: string) {
   return { uid, dataset, detail: got ?? last.current.d, r };
 }
 
-export function useBarHost(view: BodyProps['view'], uid: string | null, detail: BarDetail | null) {
+const NO_SEL: Selection = { roll: null, uid: null, layer: null, span: null, from: '', at: 0, n: 0 };
+type UIState = ReturnType<typeof useUI.getState>;
+
+/** The host of the moved values for a window of one bar: `selectedLayer` — the group's layer NUMBER ↔ this bar's place (read:
+ *  `indexOf` · set: `layer_idx[i]` → the group's selection) · `own`: the window's own values (read · kept by the window) · the
+ *  setter made once (rc8's parts clear themselves when their setter changes) · the rest given back (the old store's still). */
+export function useBarHost(view: BodyProps['view'], uid: string | null, detail: BarDetail | null, win = '', dataset: string | null = null,
+  own?: { values: Partial<UIState>; keep: (patch: Partial<UIState>) => void }) {
   const sel = (view.get('sel') as Selection | undefined) ?? null;
   const layer = sel && sel.uid === uid ? sel.layer : null;
   const k = layer != null && detail ? detail.layers.layer_idx.indexOf(layer) : -1;
+  const cur = useRef({ uid, detail, view, win, own }); cur.current = { uid, detail, view, win, own };
+  const set = useMemo(() => (patch: Partial<UIState>): Partial<UIState> => {
+    const c = cur.current, rest: Partial<UIState> = {}, mine: Partial<UIState> = {};
+    for (const [key, v] of Object.entries(patch) as [keyof UIState, never][]) {
+      if (key === 'selectedLayer') {
+        if (!c.uid || !c.detail) continue;
+        const i = v as unknown as number | null, n = i == null ? null : c.detail.layers.layer_idx[i] ?? null;
+        const was = (c.view.get('sel') as Selection | undefined) ?? NO_SEL;
+        c.view.set('sel', { ...was, uid: c.uid, layer: n, span: null, from: c.win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
+      } else if (c.own && key in c.own.values) (mine as Record<string, unknown>)[key] = v;
+      else (rest as Record<string, unknown>)[key] = v;
+    }
+    if (Object.keys(mine).length) c.own!.keep(mine);
+    return rest;
+  }, []);
+  const values = own?.values;
   const host = useMemo<BarHost>(() => ({
-    get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : undefined), // (the moved values — barStore.MOVED)
-  }), [k]);
+    get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : values && key in values ? (values[key] as never) : undefined), // (the moved values — barStore.MOVED)
+    set, dataset,
+  }), [k, values, set, dataset]);
   return { layer, k, host };
 }

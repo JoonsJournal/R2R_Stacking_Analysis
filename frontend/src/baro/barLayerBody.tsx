@@ -14,7 +14,7 @@ import './oldParts.css';
 export function BarLayerBody({ resolved, win, view }: BodyProps) {
   const settings = useOldSettings();
   const { uid, dataset, detail, r } = useBarDetail(resolved, win);
-  const { layer, k, host } = useBarHost(view, uid, detail);
+  const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div className="baro-layer-body baro-old" data-testid="barlayer-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}

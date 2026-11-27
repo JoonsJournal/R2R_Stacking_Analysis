@@ -534,6 +534,8 @@ registerTerms({
   'baro.kind.rollheat': '층 히트맵',
   'baro.kind.rollanim': '애니메이션',
   'baro.kind.bar3d': '3D 보기',
+  'baro.kind.barcause': "요인 폭포",
+  'baro.kind.barcause.one': "고른 bar 의 마진이 어디로 갔나 — 요인마다 · 결정 카메라 · 만약",
   'baro.kind.barconcl': "결론",
   'baro.kind.barconcl.one': "고른 bar 의 한 줄 결론 — 층을 누르면 다른 창이 그 층으로",
   'baro.bc.layerTip': "누르면 묶음의 층이 됨 — 다른 창(FP 연속 차트 · 3D · 층 상세)이 따라감",

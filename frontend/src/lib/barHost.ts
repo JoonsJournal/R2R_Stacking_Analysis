@@ -2,13 +2,35 @@
 // window gives a host instead; `useBarUI(key)` is exactly the old store's read when there is none (the old frame — the
 // same subscription, nothing more heard: the lesson of rc6_anim #24) and the host's value when there is one (it does not
 // listen to the old store then — a constant selector). Which values go through here and whose they are: baro/barStore.
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { useUI } from '../store';
 
 type UIState = ReturnType<typeof useUI.getState>;
 
-export type BarHost = { get: <K extends keyof UIState>(key: K) => UIState[K] | undefined };
+export type BarHost = {
+  get: <K extends keyof UIState>(key: K) => UIState[K] | undefined;
+  /** the moved values set (6단계 요인 폭포 — a part that sets them, not only reads): it keeps what it owns and gives back the
+   *  rest (the values not moved yet — the old store's still) */
+  set?: (patch: Partial<UIState>) => Partial<UIState>;
+  /** the window's data set — the old frame's parts that ask the server themselves ask it of this one */
+  dataset?: string | null;
+};
 export const BarHostContext = createContext<BarHost | null>(null);
+
+/** The Bar screen's setter: the window's host's in a 2판 window (it keeps the moved values — barStore.MOVED), the old store's
+ *  otherwise (the very same function as before). */
+export function useBarSet(): (patch: Partial<UIState>) => void {
+  const host = useContext(BarHostContext);
+  const own = useUI((s) => (host?.set ? null : s.set));
+  const hs = host?.set;
+  const via = useMemo(() => (hs ? (patch: Partial<UIState>) => { const rest = hs(patch); if (Object.keys(rest).length) useUI.getState().set(rest); } : null), [hs]);
+  return via ?? own ?? useUI.getState().set;
+}
+
+/** The data set a part asks the server about: the window's in a 2판 window — none (the old frame's own) otherwise. */
+export function useBarDataset(): string | null {
+  return useContext(BarHostContext)?.dataset ?? null;
+}
 
 /** The value `key` of the Bar screen: the window's host's in a 2판 window, the old store's otherwise. */
 export function useBarUI<K extends keyof UIState>(key: K): UIState[K] {

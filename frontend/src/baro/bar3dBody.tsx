@@ -21,7 +21,7 @@ export function Bar3DBody({ resolved, win, view }: BodyProps) {
   // (the old settings for the first light — the window's options at step 7: the colour, its moving average, the range)
   const ui = useUI.getState();
   const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode, null) : null), [detail]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { layer, k, host } = useBarHost(view, uid, detail);
+  const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
