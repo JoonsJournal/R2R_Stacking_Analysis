@@ -41,6 +41,20 @@ const BASE = process.argv[2];
       check(`홀 on the tool row (the group's parity) → the heat map draws odd layers (${par})`, par === 'odd', par);
       await w.locator('.core-win-tools [data-cmd="opt.rollheat.parity.all"]').click(); await p.waitForTimeout(1500);
     }
+    { // 걸음 9 ~ 11: the frame's tooltip (no balloon of its own) · the frame's quick menu · a double click → the detail pane
+      const cv = body.locator('canvas[data-bar-x]').first(); const bx = await cv.boundingBox();
+      const x = bx.x + bx.width * 0.3, y = bx.y + bx.height * 0.5;
+      await p.mouse.move(x, y, { steps: 2 }); await p.waitForTimeout(900);
+      const tipT = ((await p.locator('.core-tip').first().textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ');
+      await p.mouse.click(x, y, { button: 'right' }); await p.waitForTimeout(400);
+      const menuN = await p.locator('[data-testid=quick-menu]').count();
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      await p.mouse.dblclick(x, y); await p.waitForTimeout(1500);
+      const dp = ((await p.locator('[data-testid=detail]').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ');
+      check(`steps 9 ~ 11: the frame's tooltip ("${tipT.slice(0, 40)}") · the quick menu (${menuN}) · a double click → the detail pane (${/Bar/.test(dp)}) · the page stays`,
+        /Bar/.test(tipT) && menuN === 1 && /Bar/.test(dp) && !/\/bar/.test(new URL(p.url()).pathname), { tipT: tipT.slice(0, 80), menuN, dp: dp.slice(0, 80) });
+      await p.keyboard.press('Escape'); await p.mouse.move(2, 2);
+    }
     { // S5-28 §3: another data set with the same model (twin data sets — the same equipment · model · rolls): asked again with it
       const dsAsked = [];
       p.on('request', (r) => { if (/\/roll_layers\?/.test(r.url())) dsAsked.push(new URL(r.url()).searchParams.get('dataset')); });

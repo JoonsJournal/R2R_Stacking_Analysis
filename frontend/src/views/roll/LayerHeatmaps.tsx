@@ -15,6 +15,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useSearchParams } from 'react-router-dom';
 import { useSessionState } from '../../lib/viewState';
 import { useWinOptOr } from '../../lib/winOpt';
+import { useWinHost } from '../../lib/winStore';
+import { useWinLink } from '../../lib/winLink';
 import { useWinView } from '../../lib/winView';
 import { api, type FpLayers, type LayerParam, type RollLayers } from '../../api';
 import { modesOf } from '../../lib/animDraw';
@@ -33,7 +35,6 @@ const hexRgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => par
 import { fitKx } from './matrixUtil';
 import { useAppNav } from '../../lib/nav';
 import { LoadState } from '../../components/LoadState';
-import { openMenu } from '../../lib/contextMenu';
 import { barPointMenu, barSpanMenu } from '../../lib/chartMenus';
 import { barDiff, rank1, rowR2, toTimeGrid } from '../../lib/heatDecomp';
 import { useUI } from '../../store';
@@ -121,6 +122,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   eq: string; product: string; rolls: string[]; fallback: boolean; selUid?: string | null; // R11 the bar chosen elsewhere: outlined
 }) {
   const nav = useAppNav();
+  const Lk = useWinLink(); // (5단계 차례 7 걸음 9 ~ 11: a 2판 window — the frame's quick menu · detail pane; the old frame: openMenu · ④)
   // value · odd/even · colour range · view are in the URL with the rest of ③ (hm_*)
   const [sp, setSp] = useSearchParams();
   const pick = <T extends string>(key: string, ok: readonly T[], d: T): T => (ok.includes(sp.get(key) as T) ? sp.get(key) as T : d);
@@ -244,7 +246,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
 
   const open = (g: Grid, h: Hover) => {
     const b = g.bars[h.pos];
-    if (b && view !== 'diff') nav(yAxis === 'time' ? barHref(b.uid) : `${barHref(b.uid)}?layer=${g.rows[h.row - 1]}`); // the cell's own layer number (the minutes axis: the bar)
+    if (b && view !== 'diff') { if (Lk.look) { Lk.look(b.uid); return; } nav(yAxis === 'time' ? barHref(b.uid) : `${barHref(b.uid)}?layer=${g.rows[h.row - 1]}`); } // the cell's own layer number (the minutes axis: the bar)
   };
   const { axis, box } = useRollAxis(eq, product, rolls); // RC5 4: the bars on the analysis tabs' common axis (the 차이 view: by position)
   // RC7 3-3: [색 맞춤] — the colour range from the cells in view (the bars in the zoom × the layers in the layer zoom), and it
@@ -278,11 +280,11 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
     if (span) {
       const sp = spanUids(span);
       if (!sp.includes(uid)) { letGo(); return true; }
-      openMenu(barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => nav(barHref(sp[0])), zoom: () => zoomTo(sp), clear: () => letGo() }, x, y, 'heatmap'));
+      Lk.menu({ uid, ...barSpanMenu({ first: lab(sp[0]), last: lab(sp[sp.length - 1]), n: sp.length, open: () => (Lk.look ? Lk.look(sp[0]) : nav(barHref(sp[0]))), zoom: () => zoomTo(sp), clear: () => letGo() }, x, y, 'heatmap') });
       return true;
     }
-    openMenu(barPointMenu({ label: `${lab(uid)}${layer != null ? ` · ${layer}층` : ''}`, open: () => nav(`${barHref(uid)}${layer != null ? `?layer=${layer}` : ''}`), fit: () => setFitVis(true),
-      full: () => { useUI.getState().set({ rollZoom: null }); setZoom(null); }, layers: false }, x, y, 'heatmap'));
+    Lk.menu({ uid, ...barPointMenu({ label: `${lab(uid)}${layer != null ? ` · ${layer}층` : ''}`, open: () => (Lk.look ? Lk.look(uid) : nav(`${barHref(uid)}${layer != null ? `?layer=${layer}` : ''}`)), fit: () => setFitVis(true),
+      full: () => { useUI.getState().set({ rollZoom: null }); setZoom(null); }, layers: false }, x, y, 'heatmap') });
     return true;
   };
   const panelProps = { scale: sc, hover, setHover, zoom, setZoom, L, nCols, unit: view === 'diff' ? `Δ ${c.unit}` : c.unit, onOpen: open, selUid, recurring: recurring ?? [],
@@ -472,6 +474,7 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
   onOpen: (g: Grid, h: Hover) => void; selUid?: string | null;
   recurring?: { roll_id: string; layer: number; signal: string; kind: string; n_bars: number; n_roll: number }[];
 }) {
+  const host = useWinHost(); // (5단계 차례 7 걸음 9: a 2판 window gives the frame's tooltip)
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement | null>(null);
   const leftEl = useRef<HTMLDivElement>(null);
@@ -713,18 +716,19 @@ function HeatPanel({ g, height, scale, hover, setHover, zoom, setZoom, L, nCols,
             if (axis) {  // RC6 MULTIWINDOW 4.1: no state of this panel — the marks layers and the tip listen
               setPointer(h ? g.bars[h.pos]?.uid ?? null : null, h ? g.rows[h.row - 1] ?? null : null);
               const t = tipOf(h);
-              tipSet.current?.(t ? { text: t, x: e.clientX - r.left, y: e.clientY - r.top } : null);
+              if (host?.tip) host.tip(t ? t.split('\n') : null, e.clientX, e.clientY); // (a 2판 window: the frame's tooltip — 걸음 9)
+              else tipSet.current?.(t ? { text: t, x: e.clientX - r.left, y: e.clientY - r.top } : null);
               return;
             }
             setHover(h);
             setLocal(h ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
           }}
-          onPointerLeave={() => { if (axis) { setPointer(null); tipSet.current?.(null); return; } setHover(null); setLocal(null); }}
+          onPointerLeave={() => { if (axis) { setPointer(null); if (host?.tip) host.tip(null, 0, 0); else tipSet.current?.(null); return; } setHover(null); setLocal(null); }}
           onClick={axis ? undefined : (e) => { const h = at(e); if (h) onOpen(g, h); }} // (the 차이 view: as before)
           onDoubleClick={axis ? undefined : () => { if (!detailOnDouble()) setZoom(null); }} />{/* (v0.7.0 new frame: the detail window — Home lets the zoom go) */}
         <canvas ref={ov} data-testid="lh-marks" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }} />
         {tip && local && <div className="mx-tip" style={{ left: Math.min(local.x + 12, W - 300), top: local.y + 12 }}><TipWho />{tip}</div>}
-        <HeatTip bind={(f) => { tipSet.current = f; }} W={W} />
+        {!host?.tip && <HeatTip bind={(f) => { tipSet.current = f; }} W={W} />}
       </div>
       <div />
       <div className="lh-ticks small muted" style={{ position: 'relative', height: 14 }}>
