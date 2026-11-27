@@ -184,3 +184,12 @@ def test_app_diag_reads_the_servers_log_folder_and_prints_frames(tmp_path, monke
     diag.main(["-n", "5"])
     out = capsys.readouterr().out
     assert "내부 오류" in out and "ZeroDivisionError" in out and "↳" in out and " deep" in out
+
+
+def test_the_internal_errors_command_is_the_install_guides():
+    """S5-24 §2: the screen names the same diag command as 설치와_실행 (app.diag — the server's log folder)."""
+    import re
+    from pathlib import Path
+    guide = (Path(__file__).resolve().parents[2] / "packaging" / "INSTALL_AND_RUN.txt").read_text(encoding="utf-8")
+    cmd = re.search(r"\.venv\\Scripts\\python -m [\w.]+ -n 5", guide).group(0)
+    assert cmd in errors.KINDS["internal"][2] and "barshape.diag" not in errors.KINDS["internal"][2]

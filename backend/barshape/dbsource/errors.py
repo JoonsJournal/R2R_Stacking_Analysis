@@ -29,7 +29,7 @@ KINDS = {
     "input": (422, "입력", "입력값을 고친 뒤 다시 시도하세요"),
     "connection": (503, "연결 끊김", "DB 서버 연결을 확인하세요 (dbcheck 1~2단계, 방화벽·VPN)"),
     "memory": (507, "메모리 부족", "이 PC 의 메모리가 모자람 — 새 데이터 세트로 받거나 기간·설비를 나누어 받으세요"),
-    "internal": (500, "내부 오류", "이 글 그대로와 `python -m barshape.diag -n 5` 출력을 개발자에게 전달하세요"),
+    "internal": (500, "내부 오류", "이 글 그대로와 backend 폴더에서 `.venv\\Scripts\\python -m app.diag -n 5` 의 출력을 개발자에게 전달하세요"),  # (S5-24 §2: the guide's command)
 }
 DRIVER_MODULES = ("pymssql", "_mssql", "pytds")  # (F9 ②: only their exceptions carry a DB error number)
 FRAMES_MAX = 12
