@@ -593,6 +593,8 @@ def db_source(job: Job) -> list[formats.RawFile]:
     seen = {(r.equip, r.product): r.time.max() for r in raws}
     catalog.remember(site.id, [(e, m, str(t)[:19]) for (e, m), t in seen.items()], "로드")  # the ① lists remember them
     job.db["report"] = rep
+    if rep.get("dummy_estimated") or rep.get("dummy_estimate_unconfirmed"):  # (U-135 · S5-30 §4: what the estimate did, said)
+        job.log("info", dummy_estimated_line(rep.get("dummy_estimated", 0), rep.get("dummy_estimated_rows", 0), rep.get("dummy_estimate_unconfirmed", 0)))
     if rep.get("dummy_unknown"):  # (review S5-13 §3: NULL is "not written then", never "no dummy")
         job.log("info", dummy_unknown_line(rep["dummy_unknown"]))
     job.log("info", f"롤 {rep['rolls']} · bar {rep['bars']} · 카메라 배치 {rep['layouts']} · 적층 {rep['stacking']}")
@@ -1094,6 +1096,12 @@ def dummy_reload(d: dict) -> bool:
         if u.get("source") == "db" and not u.get("dummy_split") and str((u.get("filter") or {}).get("to") or "") >= DUMMY_FROM:
             return True
     return False
+
+
+def dummy_estimated_line(k: int, rows: int, unconfirmed: int) -> str:
+    """U-135 (review S5-30 §4): bars without a dummy record whose dummy layers were found from the FP and split off."""
+    return (f"더미(추정): 기록이 없는 bar {k:,}개에서 더미 층 {rows:,}개를 FP 로 찾아 가름"
+            + (f" · 찾았으나 확인되지 않아 두지 않은 bar {unconfirmed:,}개" if unconfirmed else ""))
 
 
 def dummy_unknown_line(k: int) -> str:

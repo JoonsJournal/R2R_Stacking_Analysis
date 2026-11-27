@@ -552,3 +552,27 @@ def test_the_matrix_by_elapsed_time(client, monkeypatch):
         v_.agg = {}
     t2 = c.get("/equipments/SEQ4/matrix", params={**q, "col_mode": "time"}).json()
     assert uid not in t2["cells"]["uid"] and sum(r.get("no_time", 0) for r in t2["rows"]) == 1
+
+
+def test_the_load_says_what_the_dummy_estimate_did(client, monkeypatch):
+    """U-135 · review S5-30 §4: bars with no dummy record (ADDITIONAL_DATUM NULL on every row) whose dummies were found from
+    the FP — the load's log says how many bars · layers (the user checks it against the site's record in rc3)."""
+    from dbtest import seed_module
+    from test_db_conn import HOST, PORT
+    from app.jobs import dummy_estimated_line
+    c, _, cfg = client
+    mod = seed_module()
+    rows, truth = mod.generate_dummy(null=True)
+    mod.seed(rows, HOST, PORT, "log.BarsData_dummy_nl")
+    d = json.loads((cfg / "sites.yaml").read_text(encoding="utf-8"))
+    d["sites"]["dummynl"] = {**d["sites"]["test"], "table": "log.BarsData_dummy_nl"}
+    (cfg / "sites.yaml").write_text(json.dumps(d), encoding="utf-8")
+    monkeypatch.setenv("R2R_DB_PW_DUMMYNL", _password())
+    s = _wait(c, c.post("/sites/dummynl/load", json={"from": "2026-11-02T00:00:00", "to": "2026-11-04T23:59:59", "new_dataset": True}).json()["job_id"])
+    assert s["status"] == "done", s
+    ms = [b["dummy"] - (1 if b["dummy"] % 2 == 0 else 0) for r in truth["rolls"] for b in r["bars"] if (b.get("dummy") or 0) >= 1]
+    ms = [m for m in ms if m]
+    line = [x["msg"] for x in s["logs"] if x["msg"].startswith("더미(추정)")]
+    assert line and line[0].startswith(f"더미(추정): 기록이 없는 bar {len(ms):,}개에서 더미 층 "), (line, len(ms))
+    assert dummy_estimated_line(3, 1200, 0) == "더미(추정): 기록이 없는 bar 3개에서 더미 층 1,200개를 FP 로 찾아 가름"
+    assert dummy_estimated_line(3, 12, 2).endswith(" · 찾았으나 확인되지 않아 두지 않은 bar 2개")
