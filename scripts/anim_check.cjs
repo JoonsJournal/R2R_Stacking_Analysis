@@ -56,6 +56,11 @@ const BASE = process.argv[2];
       await p.keyboard.press('Space'); await p.waitForTimeout(700); const s1 = await state();
       await p.keyboard.press('Space'); await p.waitForTimeout(300); const s2 = await state();
       check(`keys in the window: Home ${p0} → → → ${p2} · End ${pe} · Space ${s1} · Space ${s2}`, p0 === 0 && p2 === 2 && pe > 1000 && s1 === 'playing' && s2 === 'paused', { p0, p2, pe, s1, s2 });
+      // S5-31 §3: Space on a focused button is the button's (the browser presses it) — the window's Space does not run too
+      await body.getByTestId('anim-pause').click(); await p.waitForTimeout(300); const s0 = await state();
+      await body.getByTestId('anim-fit').focus(); await p.keyboard.press('Space'); await p.waitForTimeout(700);
+      const s3 = await state();
+      check(`Space on rc8's focused 맞춤 button: the button's only — the animation stays ${s0} (${s3})`, s0 === 'paused' && s3 === 'paused', { s0, s3 });
       // another window in use: the keys are not the animation's
       await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollheat"]');
       await p.getByTestId('heat-body').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);

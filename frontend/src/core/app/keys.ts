@@ -29,6 +29,7 @@ export function useKeys() {
       // newest on top goes first (ARCH_05 6.7 ① · UI_08 Q-14)
       if (name === 'Escape' && onTopCount() > 0) { e.preventDefault(); now.current?.esc(); return; }
       if (e.defaultPrevented || (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) return;
+      if ((name === 'Space' || name === 'Enter') && el?.closest('button, [role=button], summary, a[href]')) return; // (S5-31: a focused button is pressed by these — never a command too)
       if (name === 'Escape') { e.preventDefault(); now.current?.esc(); return; } // one step (ARCH_05 6.7)
       const c = now.current?.cmds.forKey(name);
       if (c) { e.preventDefault(); run(c.id); return; }
