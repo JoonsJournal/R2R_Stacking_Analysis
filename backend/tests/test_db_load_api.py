@@ -517,7 +517,7 @@ def test_stacking_time_of_the_rolls_and_of_a_bar(client):
     assert len(b["layers"]) > 10 and b["dt_s"][0] is None and b["median_s"] and len(b["dt_s"]) == len(b["late"])
 
 
-def test_the_matrix_by_elapsed_time(client):
+def test_the_matrix_by_elapsed_time(client, monkeypatch):
     """S5-21b 경과 시간 (5단계 차례 7 걸음 3): col_mode=time — a cell from its bar's start to its end in minutes from the roll's
     start · pauses are gaps · no column means (said why) · the other modes answer as before (no d0, the profile)."""
     import pandas as pd
@@ -537,3 +537,18 @@ def test_the_matrix_by_elapsed_time(client):
             assert abs(cl["x0"][i] - (pd.Timestamp(cl["time"][i]) - t0).total_seconds() / 60) < 0.02
         xs = sorted((cl["x0"][i], cl["x1"][i]) for i in idx)
         assert all(a[1] <= b_[0] + 1e-6 for a, b_ in zip(xs, xs[1:]))  # (no overlap — a pause is a gap)
+    # S5-27 §3: a bar without a start time has no place on this axis — not drawn, its roll counts it
+    from app import aggregate as aggmod
+    from app.store import store as st
+    many = max(range(len(t["rows"])), key=lambda r: cl["row"].count(r))  # (a roll of several bars — it stays on the matrix)
+    uid = cl["uid"][cl["row"].index(many)]
+    orig = aggmod.ordered
+    def blanked(eq, product):
+        g = orig(eq, product).copy()
+        g.loc[g["uid"] == uid, "start_time"] = pd.NaT
+        return g
+    monkeypatch.setattr(aggmod, "ordered", blanked)
+    for v_ in st.views.values():  # (the matrix is kept per data set view)
+        v_.agg = {}
+    t2 = c.get("/equipments/SEQ4/matrix", params={**q, "col_mode": "time"}).json()
+    assert uid not in t2["cells"]["uid"] and sum(r.get("no_time", 0) for r in t2["rows"]) == 1

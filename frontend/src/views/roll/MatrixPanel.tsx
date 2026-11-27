@@ -501,6 +501,7 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
       const span = W / kx;
       // bar mode: one label per column when they fit (6 columns → 1…6), else every 2/5/10…
       const step = m.col_mode === 'bar' ? colStep(kx) : m.col_mode === 'time' ? timeStep(span, W / 90) : niceStep(span, W / 90);
+      if (axis.current) axis.current.dataset.tickStep = String(step); // (the checks: the step follows the span — S5-27 §3)
       actx.font = fontP('10px system-ui');
       actx.fillStyle = inkP('#5B6470');
       actx.textAlign = 'center';
@@ -767,7 +768,8 @@ export default function MatrixPanel({ m, scale, dim, lim, order, selectedRolls, 
               const d = Math.floor(view.current.vy + (e.clientY - r.top) / view.current.ky);
               const row = d >= 0 && d < nRows ? m.rows[order[d]] : null;
               const words = row ? w('baro.mx.rowTip', { roll: row.roll_id, at: row.start?.slice(0, 16).replace('T', ' ') ?? '–', n: `${row.n_valid}${row.n_ng ? ` + NG ${row.n_ng}` : ''}` }, `${row.roll_id} · 시작 ${row.start?.slice(0, 16).replace('T', ' ') ?? '–'} · bar ${row.n_valid}${row.n_ng ? ` + NG ${row.n_ng}` : ''}`) : '';
-              if (onTip) onTip(words ? [words] : null, e.clientX, e.clientY); else e.currentTarget.title = words;
+              const nt = row?.no_time ? ` · ${w('baro.mx.noTime', { n: row.no_time }, `시각 없는 bar ${row.no_time}개 (경과 시간에 놓지 않음)`)}` : ''; // (S5-27 §3)
+              if (onTip) onTip(words ? [words + nt] : null, e.clientX, e.clientY); else e.currentTarget.title = words + nt;
             }} />
           <div className="mx-headdrag" role="separator" aria-orientation="vertical" aria-label={w('baro.mx.headW', {}, '롤 머리글 폭')} title={w('baro.mx.headWTip', {}, '끌어서 머리글 폭 조절')}
             onPointerDown={(e) => {

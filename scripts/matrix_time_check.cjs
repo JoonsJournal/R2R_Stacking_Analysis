@@ -40,6 +40,17 @@ const BASE = process.argv[2];
     }
     check(`a cell's tooltip: start · how long ("${tip.replace(/\s+/g, ' ').slice(0, 70)}")`, /시작 \d\d:\d\d · 걸린 /.test(tip), tip.slice(0, 200));
     await p.mouse.move(2, 2);
+    { // S5-27 §3: the ticks follow the span — the whole rolls (hours, the longest pauses in) vs zoomed in (⌘+wheel)
+      const ax = body.locator('[data-testid=mx-axis]').first();
+      const whole = Number(await ax.getAttribute('data-tick-step'));
+      await p.mouse.move(bx.x + bx.width * 0.2, bx.y + bx.height * 0.3); await p.keyboard.down('Meta');
+      for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, -400); await p.waitForTimeout(150); }
+      await p.keyboard.up('Meta'); await p.waitForTimeout(800);
+      const zoomed = Number(await ax.getAttribute('data-tick-step'));
+      const set = [5, 10, 15, 30, 60, 120, 240, 480, 960, 1440];
+      check(`경과 시간's ticks follow the span (whole ${whole} min → zoomed ${zoomed} min)`, set.includes(whole) && set.includes(zoomed) && zoomed < whole, { whole, zoomed });
+      await p.mouse.move(2, 2);
+    }
     await col.click(); await p.waitForTimeout(300);
     await p.locator('[data-list="opt.rollmatrix.col"] [data-cmd="opt.rollmatrix.col.bar"]').click(); await p.waitForTimeout(4000);
     check(`back to bar 순번: the means again (${await body.getByTestId('mx-prof-off').count()})`, (await body.getByTestId('mx-prof-off').count()) === 0, asked.slice(-3)); // (the bar answer is the result store's from before — no new request)

@@ -166,6 +166,7 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
             starts = [pd.Timestamp(x) for x in h["start_time"].dropna()] + [t for t in (_dummy_from(getattr(r, "src", None)) for r in h.itertuples()) if t is not None]
             t_roll = min(starts) if starts else None
             t_end = 0.0
+            no_time = 0  # (S5-27 §3: a bar without a start time has no place on this axis — not drawn, counted)
         for i, r in zip(h.index, h.itertuples()):
             is_ng = r.status == "ng"
             if is_ng and not ng_own_cell:
@@ -177,6 +178,9 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
             d0 = None
             if col_mode == TIME_MODE:
                 a, e = pd.Timestamp(r.start_time), pd.Timestamp(r.end_time)
+                if t_roll is None or pd.isna(a):
+                    no_time += 1
+                    continue
                 x0 = (a - t_roll).total_seconds() / 60 if t_roll is not None and pd.notna(a) else 0.0
                 x1 = (e - t_roll).total_seconds() / 60 if t_roll is not None and pd.notna(e) else x0
                 df_ = _dummy_from(getattr(r, "src", None))
@@ -223,7 +227,8 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
                      "epoch_ids": sorted({str(e) for e in h["epoch_id"]}), "n_valid": n_valid,
                      "n_ng": int((h["status"] == "ng").sum()), "x_max": float(t_end if col_mode == TIME_MODE else cum if col_mode == "cum" else
                                                                                   (1.0 if col_mode == "norm" else n_valid)),
-                     "manual": [str(u) for u in h.loc[h["roll_manual"] != "", "uid"]] if "roll_manual" in h else []})
+                     "manual": [str(u) for u in h.loc[h["roll_manual"] != "", "uid"]] if "roll_manual" in h else [],
+                     **({"no_time": no_time} if col_mode == TIME_MODE and no_time else {})})
     cols = ["row", "x0", "x1", "uid", "label", "time", "value", "lo", "hi", "sig", "shape", "flags", "n_layers",
             "ref_layers", "aborted", "use", "epoch_id", "dummy", "d0"]
     df = pd.DataFrame(cells, columns=cols)

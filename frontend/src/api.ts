@@ -198,6 +198,7 @@ export type MatrixKind = 'categorical' | 'sequential' | 'diverging' | 'grade';
 export interface MatrixRow {
   roll_id: string; start: string | null; end: string | null; epoch_id: string; epoch_ids: string[];
   n_valid: number; n_ng: number; x_max: number; manual: string[]; n_cells: number; n: number;
+  no_time?: number; // (경과 시간: bars without a start time — not placed · S5-27 §3)
   mean: number | null; ci_lo: number | null; ci_hi: number | null; label_counts: Record<string, number>;
   grade_dist?: GradeDist; // PLAN H7: the roll's final-grade distribution
 }
