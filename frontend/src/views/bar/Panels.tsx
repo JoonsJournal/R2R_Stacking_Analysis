@@ -10,8 +10,8 @@ import { isOdd, oddArray } from '../../lib/parity';
 import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
+import { useWinHosted, useWinOpt } from '../../lib/winOpt';
 import { useBarUI, useBarSet } from '../../lib/barHost';
-import { useSessionState } from '../../lib/viewState';
 import { LayerSplit } from './LayerSplit';
 import { openFp } from '../../lib/fpWindows';
 import { appSettings } from '../../lib/appSettings';
@@ -258,7 +258,8 @@ const GROUP_COLOR: Record<string, string> = { group_trend: '#D9480F', group_jitt
 
 export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause?: MarginCause | null }) {
   const sel = useBarUI('selectedLayer'); // the detail follows the selected layer k only (hover = tooltip) — (6단계 층 상세: the window's host in a 2판 window)
-  const [splitView, setSplit] = useSessionState('bar', 'ld.split', false);
+  const [splitView, setSplit] = useWinOpt('bar', 'ld.split', false); // (6단계 걸음 7: the window's option in a 2판 window — rc8's session key otherwise)
+  const hosted = useWinHosted();
   const L = detail.layers;
   const k = sel != null && sel < L.layer_idx.length ? sel : null;
   const nom = detail.nominal;
@@ -282,7 +283,7 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
     key: `c${i}`, channel: nom.corners[i]?.channel ?? '', label: cornerLabel(nom, i), pos: p,
     d: d ? d[i] : null, color: i === oc ? '#6B7280' : CORNER_COLORS[i], mid: false,
   })).filter((_, i) => !offCorner(i));
-  const offMode = useUI((s) => s.offMode);
+  const offMode = useBarUI('offMode'); // (6단계 걸음 7: the window's option in a 2판 window)
   for (const p of cs?.points ?? []) {
     if (p.corner !== 'mid' || cams?.points.find((q) => q.channel === p.channel && q.off)) continue;
     const dd: Pt | null = k != null && p.dx[k] != null && p.dy[k] != null ? [p.dx[k]!, p.dy[k]!] : null;
@@ -298,10 +299,10 @@ export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause
     <div className="panel layer-detail" data-testid="layer-detail">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
         <span className="panel-title">{k == null ? '층 상세' : `층 ${L.layer_idx[k]} 상세`}</span>
-        <span className="seg ld-view" role="group" aria-label="층 그림">  {/* X3: the allowance box | the layer split */}
+        {!hosted && <span className="seg ld-view" role="group" aria-label="층 그림">  {/* X3: the allowance box | the layer split · (a 2판 window: the frame's tool row) */}
           <button type="button" className={split ? '' : 'on'} data-testid="ld-box" onClick={() => setSplit(false)}>상자</button>
           <button type="button" className={split ? 'on' : ''} data-testid="ld-split" onClick={() => setSplit(true)}>분해</button>
-        </span>
+        </span>}
         {k != null && (
           <span className="row" style={{ gap: 4 }}>
             <span className="badge">{isOdd(L, k) ? '홀수층' : '짝수층'}</span>

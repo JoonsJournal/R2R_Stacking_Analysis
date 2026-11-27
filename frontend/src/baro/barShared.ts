@@ -37,10 +37,10 @@ const GROUP_LIVE = { focusCol: 'bar.focusCol', focusCam: 'bar.focusCam', whatIf:
   explain: 'bar.explain', selSeg: 'bar.selSeg', storyIndex: 'bar.storyIndex' } as const;
 /** 6단계 걸음 7: the window's own values (its options where the kind has them — else the app's defaults, never the old frame's
  *  live store): the coordinates shown · the moving average's layers. */
-const WIN_KEYS = ['coord', 'ma'] as const;
+const WIN_KEYS = ['coord', 'ma', 'offMode'] as const;
 type WinKey = (typeof WIN_KEYS)[number];
 const isWin = (k: string): k is WinKey => (WIN_KEYS as readonly string[]).includes(k);
-const winDefault = (k: WinKey): unknown => (k === 'coord' ? initialSetting('coord') : 31);
+const winDefault = (k: WinKey): unknown => (k === 'coord' ? initialSetting('coord') : k === 'offMode' ? initialSetting('off') : 31);
 export type WinOpts = { get: (k: WinKey) => unknown; set: (k: WinKey, v: unknown) => void } | null;
 
 export const groupLiveKey = (k: keyof typeof GROUP_LIVE): string => GROUP_LIVE[k];

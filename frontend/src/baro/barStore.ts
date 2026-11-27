@@ -53,10 +53,10 @@ export const BAR_STORE: Record<string, BarValue> = {
 };
 
 /** The values read through the window's host so far (`lib/barHost` useBarUI) — one at a time, each with the old frame's door. */
-export const MOVED: string[] = ['selectedLayer', 'focusCol', 'focusCam', 'whatIf', 'hoverLayer', 'explain', 'selSeg', 'storyIndex', 'coord', 'ma'];
+export const MOVED: string[] = ['selectedLayer', 'focusCol', 'focusCam', 'whatIf', 'hoverLayer', 'explain', 'selSeg', 'storyIndex', 'coord', 'ma', 'offMode'];
 /** Where each moved value is read through the host so far (file by file, as their windows come). */
 export const MOVED_IN: Record<string, string[]> = {
-  'views/bar/Bar3D.tsx': ['selectedLayer', 'hoverLayer', 'focusCam', 'selSeg'], 'views/bar/Panels.tsx': ['selectedLayer', 'storyIndex', 'coord'], 'views/bar/LayerSplit.tsx': ['selectedLayer'],
+  'views/bar/Bar3D.tsx': ['selectedLayer', 'hoverLayer', 'focusCam', 'selSeg'], 'views/bar/Panels.tsx': ['selectedLayer', 'storyIndex', 'coord', 'offMode'], 'views/bar/LayerSplit.tsx': ['selectedLayer'],
   'views/bar/CausePanel.tsx': ['selectedLayer', 'focusCol', 'focusCam', 'whatIf'],
   'views/bar/OverlapView.tsx': ['selectedLayer'], // (6단계 상면 겹침)
   'views/bar/FpAll.tsx': ['selectedLayer', 'coord'], // (6단계 FP 모두)

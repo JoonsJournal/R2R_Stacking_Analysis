@@ -31,6 +31,25 @@ const BASE = process.argv[2];
     const layer = await body.getAttribute('data-layer'), k = await body.getAttribute('data-k');
     const title = (await body.locator('[data-testid=layer-detail] .panel-title').first().textContent()) ?? '';
     check(`a layer chosen on the FP run chart (number ${layer} → place ${k}) → the detail says "층 ${layer} 상세" ("${title}")`, layer != null && title === `층 ${layer} 상세` && (await body.getByTestId('barlayer-pick').count()) === 0, { layer, k, title });
+    { // 6단계 걸음 7 (S6_걸음0 §2): box / split · the coordinates — this window's options in the frame's tool row (rc8's own
+      // buttons gone in a 2판 window) · kept after a reload
+      const W = '.core-win:has([data-testid=barlayer-body])';
+      const own = await body.getByTestId('ld-box').count();
+      const hl = async () => ((await body.locator('table.cam-tbl th.hl').first().textContent().catch(() => '')) ?? '').trim();
+      const h0 = await hl();
+      await p.locator(`${W} [data-cmd="opt.barlayer.view.split"]`).first().click(); await p.waitForTimeout(600);
+      const split = await body.getByTestId('layer-split').count();
+      await p.locator(`${W} [data-cmd="opt.barlayer.view.box"]`).first().click(); await p.waitForTimeout(400);
+      await p.locator(`${W} [data-cmd="opt.barlayer.coord"]`).first().click(); await p.waitForTimeout(250); await p.locator('[data-cmd="opt.barlayer.coord.abs"]').last().click(); await p.waitForTimeout(600);
+      const h1 = await hl();
+      check(`rc8's own box/split gone (${own}) · 분해 → the split drawing (${split}) · 좌표 → 보정값: the camera table's strong column "${h0}" → "${h1}"`, own === 0 && split === 1 && /^d /.test(h0) && /(보정값|측정값)/.test(h1), { own, split, h0, h1 });
+      await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+      if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+      await body.getByTestId('layer-detail').waitFor({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800);
+      const h2 = await hl();
+      check(`kept by the frame — after a reload the strong column "${h2}"`, /(보정값|측정값)/.test(h2), h2);
+      await p.locator(`${W} [data-cmd="opt.barlayer.coord"]`).first().click(); await p.waitForTimeout(250); await p.locator('[data-cmd="opt.barlayer.coord.rel"]').last().click(); await p.waitForTimeout(400);
+    }
     await p.locator('.core-win:has([data-testid=barlayer-body]) .core-win-head').click(); await p.keyboard.press('PageDown');
     await p.waitForFunction(() => /Bar2\|/.test(document.querySelector('[data-testid=barlayer-body]')?.getAttribute('data-uid') ?? ''), null, { timeout: 30000 }).catch(() => {});
     check(`PageDown → the next bar (${(await body.getAttribute('data-uid'))?.split('|')[3]})`, /Bar2\|/.test((await body.getAttribute('data-uid')) ?? ''), null);
