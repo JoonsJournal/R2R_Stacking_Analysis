@@ -1,3 +1,7 @@
+점검 요청: 있음 — **S5-24 §2 한 줄** `767c1b8`(내부 오류의 할 일 글 → app.diag · 시험: 화면 글의 명령 = 설치와_실행) · **F9 ④ 여쭘** `eaad2c8`(코드 0). **먼저 볼 파일**: `docs/v070_reports/F9_4_group부터_다시_여쭘.md`
+  - F9 ④: group 이 읽는 bar_features 가 메모리에만 있어 다시 하려면 dataset.py 를 고쳐야 함(엔진 지문 → 모든 데이터 세트 '계산 필요'). (A) 2 ~ 3 일 · (B) 4 ~ 5 일 · **기본 답 (C) rc3 에 넣지 않음**.
+  - 상태: F9 ~ F11 의 고침이 모두 위(검토 전: F9 (가) · ① `25ad4e1` · `216061e`, F10 · F11 `5ffa8b1` · `5f04c7a`). F12 는 S5-24 대로 뒤로. 기다리는 동안: 오늘 밤 옛 틀 e2e 전부(작업 트리) · 차례 7 걸음 0 은 F9 ~ F11 을 받으신 뒤. U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **F10** `5ffa8b1` · **F11** `5f04c7a`(app · 화면 — 계산 파일 0). **먼저 볼 파일 셋**: `backend/app/jobs/__init__.py`(cancel 의 거절 · waiting_for · _SegmentsOnly · dup 한 줄) · `frontend/src/views/LoadModal.tsx`(거절 · stallWord · 500 줄) · `frontend/src/views/DbLoad.tsx`(따라온 받을 곳)
   - F10: 저장 중 취소는 거절하고 말함(답 · 스냅숏 not_cancellable · 기록 한 번 · 화면 '저장 중이라 취소할 수 없음' · 단추 잠김) · 멎음 · 취소의 말이 단계마다('DB …'는 DB 단계만). (다) 걸음: group · save 는 dataset.py 안 · prepare 는 summary.build 가 다른 프로세스 — **하지 않음**. (라) 다운로드 취소 3 초는 test_cancel_db 그대로 · 원격 길의 group 중 취소는 ABANDON_S(2.8 s) 뒤 자식을 끝냄(설계 그대로 — 자식 안의 group 을 늦추는 시험은 spawn 이라 만들지 못함 · 적음). 화면 글은 기본 답과 조금 다름: '(기존 데이터 세트는 그대로)' 대신 '(취소를 눌러도 이미 쓰는 중)' — 추가 로드면 그 데이터 세트를 쓰는 중이라.
   - F11: (나) 중복 검사는 segments 만 · 데이터 세트 전부는 더할 것이 있을 때만(없으면 bar 표만) · (가) bar 마다의 줄 → 종류마다 한 줄 · 화면 기록 500 줄 · (라) 따라온 받을 곳이 넘치면 새 데이터셋으로 바꾸고 말함(고른 것은 그대로 · 경고만). 시험(빼면 짐): test_cancel_words 셋 · e2e cancel 열둘(+ 거절 화면 · 500 줄) · test_db_load_api +1(고치기 전 [False, True]) · load_guard_check 여섯 · old_spec_map --run 8 / 8 · 58 · 단위 522.
