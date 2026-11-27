@@ -1,3 +1,8 @@
+점검 요청: 있음 — **애니메이션 걸음 6**(`04d00ff` 겹친 것 · 롤 이름 · `e6e9e22` 글 열쇠 45 · `91dd80a` 어둡게 · 12 px · 사진 넷). **먼저 볼 파일**: `frontend/src/lib/animDraw.ts`(ink · small) · 사진 `docs/v070_reports/img/AN_anim_d1920.png`
+  - 2판 창: rc8 의 머리 · 값 종류 · 홀짝 · NG · 표시 · 키 안내 · 재생 단위를 그리지 않음 · 롤 이름만 · 글 45 = term · 캔버스는 창의 색 · 12 px · 재생 막대 어둡게. 옛 틀 그대로.
+  - 시험(빼면 짐): anim_check 16 · animWords 둘(term 하나를 빼 봄 — heatWords 도 이번에 빼 보아 확인: 걸음 13 의 commit 에 적은 것을 그때는 해 보지 않았음) · ui_measure 넷(어둡게 0 · 0 · 0) · old_spec_map 7 / 7 · 102 · 단위 532.
+  - 물음: 밝게에서 FP2 이름(2판의 카메라 색 baro-cam-bl 의 밝은 초록)이 12 px 3.09 : 1 — (가) 카메라 이름만 더 어두운 같은 색조로 · (나) 그대로(카메라의 색이 뜻) — 기본: (나). U-번호와 부딪치는 줄: 없음. 다음: 걸음 7(done 은 rc3 뒤) · 차례 8 걸음 2(넓이) · 20:00 저녁 점검.
+
 점검 요청: 있음 — **애니메이션 걸음 5(재생 머리)** `6b73fb8`(core 0 줄). **먼저 볼 파일**: `frontend/src/baro/fprunLink.ts`(setPlay) · `frontend/src/baro/fprunBody.tsx`(playing)
   - 2판 애니메이션의 재생 머리 · 상태 → 묶음의 보기(살아 있는 값) → 같은 묶음 FP 연속 차트의 재생 선. 옛 틀 그대로.
   - 시험(빼면 짐): anim_check 15(setPlay 를 빼 봄) · old_spec_map --run 7 / 7 · 102(winLink.ts 에 걸린 spec 은 표에 없음 — 고친 것은 선택적 필드 하나) · 2판 다섯 · 단위 530. U-번호와 부딪치는 줄: 없음. 다음: 걸음 6(글 열쇠 · 사진) · 20:00 저녁 점검 · 차례 8 걸음 2.
