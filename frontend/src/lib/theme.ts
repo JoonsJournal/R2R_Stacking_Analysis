@@ -11,7 +11,8 @@ const subs = new Set<() => void>();
 export function theme(): Theme {
   try {
     const el = document.documentElement;
-    return el.dataset.shell === 'new' && el.dataset.theme === 'dark' ? 'dark' : 'light';
+    // (review S5-33 §4 (가): the 2판 frame's dark theme too — rc8's drawings in its windows; the old frame (shell old) stays light)
+    return (el.dataset.shell === 'new' || el.dataset.shell === 'v07') && el.dataset.theme === 'dark' ? 'dark' : 'light';
   } catch { return 'light'; }
 }
 
