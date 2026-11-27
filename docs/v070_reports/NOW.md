@@ -1,3 +1,7 @@
+점검 요청: 있음 — **S5-25 §3 상태 줄** `ad1151d`(StatusBar · 화면만). **먼저 볼 파일**: `frontend/src/components/StatusBar.tsx`
+  - 멎음의 말 = stallWord(단계) · 거절이면 '저장 중 — 취소할 수 없음' · LOG_SHOWN 을 import 아래로. 시험(빼면 짐): e2e cancel +1(저장 단계 멎음 → '저장 중' · DB 없음) · old_spec_map --run 8 / 8 · 62 · 단위 522.
+  - 다음: 차례 7 걸음 0(적층 시간 U-130 · S5-21b 경과 시간 · '현장의 수로 정할 것' — field_bar_survey [T1] 로 답할 수 있는 것부터) · 오늘 밤 옛 틀 e2e 전부(작업 트리). U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **F12 (가) · (나)** `4489a85`(app/serve.py 만 · dataset.py 0 — S5-24 대로 뒤로 미뤘던 것, 짧아서 기다리는 동안 함). **먼저 볼 파일**: `backend/app/serve.py`(own_group) · `backend/tests/test_serve.py`(끝 둘)
   - 감독이 API · 화면 자식을 제 프로세스 묶음으로(Windows CREATE_NEW_PROCESS_GROUP — Ctrl+C 꺼짐이 일꾼에게 물림 · 그 밖은 새 세션) → 콘솔의 Ctrl+C 는 감독만 · 감독이 _stop 으로 끔. 기본 답의 SetConsoleCtrlHandler 대신 이 길(uvicorn 이 SIGINT 처리기를 다시 걸어 일꾼에게 무시가 물리지 않음 — 묶음이면 두 OS 모두).
   - 시험(빼면 짐): test_serve +2(콘솔 Ctrl+C 흉내: 묶음이면 Traceback 0 · 일꾼 5 초 안에 0 / 묶음 없이(rc2) Traceback 남음) · 세 번 되풀이 지남 · **백엔드 전부 944 지남**. (다) Windows 창 X 닫기는 시험 PC 가 없어 하지 않음.
