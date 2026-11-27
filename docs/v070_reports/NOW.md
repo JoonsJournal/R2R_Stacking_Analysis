@@ -1,3 +1,7 @@
+점검 요청: 있음 — **애니메이션 걸음 4** `ff6f591`(묶음의 bar · 틀의 툴팁 · 퀵 메뉴). **먼저 볼 파일**: `frontend/src/views/roll/AnimWindow.tsx`(LS — 옛 모듈 / 창의 연결)
+  - 2판 창: 고름 · 재생 머리 · ④ 는 창의 연결로 — 옛 틀의 다른 창으로 보내지 않음. 탐색기의 bar → 애니메이션 · 멈춘 bar → 묶음의 지금 bar · 툴팁 · 퀵 메뉴는 틀의 것. 시험용 data-pts(2판 · 멈춤에서만).
+  - 시험(빼면 짐): anim_check 열셋(둘을 빼 봄) · old_spec_map --run 7 / 7 · 102 · 2판 셋 · 단위 530. 물음: 묶음의 재생 머리(FP 연속 차트의 재생 선)를 2판에서 이을지 — 기본: 걸음 5 에서(묶음의 보기 'playing' · ptr). U-번호와 부딪치는 줄: 없음. 다음: 걸음 5(재생 머리 · 구간) · 6(글 열쇠 · 사진).
+
 점검 요청: 있음 — **애니메이션 걸음 3(키)** `11a4164` · **core 1 줄**(읽어 주실 것). **먼저 볼 파일**: `frontend/src/core/commands/registry.ts`(keyName — 빈칸 키 = 'Space') · `frontend/src/baro/animCommands.ts`
   - rc8 의 키 아홉 → 창의 명령(애니메이션 창이 쓰는 창일 때만 · 다른 창에서는 꺼짐 — 키가 아무것도 하지 않음). core: 빈칸 키는 trim 으로 이름이 없었음 → 'Space'.
   - 시험(빼면 짐): commands.test +1 · anim_check 아홉(core 고침을 빼면 Space 가 짐) · old_spec_map --run 7 / 7 · 102 · 2판 다섯(91) · 단위 530.
