@@ -1,3 +1,8 @@
+점검 요청: 있음 — **층 히트맵 걸음 12 · 13** `3581d33`(어둡게 · 12 px — oldParts.css) · `4c0f10e`(글 열쇠 14). **먼저 볼 파일**: `frontend/src/baro/oldParts.css`(끝 넷) · `frontend/src/baro/heatWords.test.ts`
+  - 12: 잼에서 12 px 아래 42(bar 눈금 10 px) · 어둡게 'Datum N=20' 배지 1.11 : 1 → 2판 창 안에서만 고침 → 두 테마 0 · 0(옛 틀 0 바뀜). 13: 글 14 를 term 으로(노드 여럿 넷은 노드 그대로).
+  - 시험(빼면 짐): ui_measure 두 테마(42 · 1 → 0 · 0) · heatWords 둘 · heat_check 여덟 · fprun_frame 29 · v07 25 · datum 10 · matrix 24 · old_spec_map --run 18 / 18 · 300 · 단위 526.
+  - 다음: 차례 8 걸음 1(작업판 이름 — core +25). 층 히트맵 걸음 14 · 15(사진 · done)는 걸음 8 의 답 뒤. U-번호와 부딪치는 줄: 없음.
+
 기다림(11/27): 14:32 ~ 15:04(검토 전 셋에서 멈춤 — U-137 ② 어김 · 마커를 15:4x 까지 '기다림'으로 둠) · 그 밖 0. 이제부터: 넷 전에는 기다리지 않음 · 기다리면 10 분마다 살핌 · 일을 다시 하면 곧 마커를 바꿈(S5-29 §0).
 
 점검 요청: 있음 — **층 히트맵 걸음 9 ~ 11** `c93c8d1`(옛 틀 파일 LayerHeatmaps · core 0). **먼저 볼 파일**: `frontend/src/views/roll/LayerHeatmaps.tsx`(Lk · host.tip)
