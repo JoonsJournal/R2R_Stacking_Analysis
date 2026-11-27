@@ -1,3 +1,8 @@
+점검 요청: 있음 — **6단계 걸음 3 · 4 — 3D 보기의 첫 불** `9aae508`. **먼저 볼 파일**: `frontend/src/baro/bar3dBody.tsx` · **사진 `docs/v070_reports/img/B3_bar3d_d1920.png`(직접 보아 주실 것 — PRECHECK_6 §6)**
+  - PRECHECK_6 §3 의 재기: ① WebGL 문맥 — 3D 창 여섯 × 열기 · 닫기 열 번: 살아 있는 문맥 잃음 0 · 브라우저의 '너무 많음' 0 · 닫을 때 three 가 돌려줌 59 ③ 테마 — 바탕이 따라감(130 ↔ 765) ④ 첫 캔버스 75 ms · 다음 bar 25 ms ⑤ 문은 값으로(data-uid · data-layers · 문맥 살아 있음). **아직 재지 않은 것**: ② 경계를 끄는 동안의 크기 · ④ 돌리는 동안의 프레임 · ⑥ 그림 내보내기 · ⑦ 홀짝 갈라짐 · ⑧ 자동 맞춤 · ⑨ 더미(3D 에 보이지 않음 — 지금 bar 의 층만).
+  - 정직하게: 'FP 연속 차트에서 고른 층 → 3D' 의 브라우저 시험은 몸의 data-layer(묶음 → 몸)까지 — Bar3D 안(WebGL)이 그 층을 쓰는 것은 소스 시험(barStore MOVED)이 지킴.
+  - 시험(빼면 짐): bar3d_check 6 · ui_measure 넷 0 · 0 · 0 · 단위 544. 어림(PRECHECK §7): 첫 불이 빨리 섬 — 12/3 그대로. U-번호와 부딪치는 줄: 없음. 다음: 걸음 3 의 나머지(②④⑥ 재기) · 형상 지수.
+
 점검 요청: 있음 — **6단계 걸음 1 나** `40a8869`(값 하나씩의 길 · 첫 값 selectedLayer). **먼저 볼 파일**: `frontend/src/lib/barHost.ts` · `frontend/src/views/bar/Bar3D.tsx`(Stack 의 한 줄)
   - useBarUI: host 없으면 옛 store 그대로(같은 구독) · 있으면 host 의 값(옛 store 를 듣지 않음). host 는 3D 첫 불(걸음 3)에서 — 그때 묶음의 고름을 줌.
   - 시험(빼면 짐): barStore.test +1 · old_spec_map --run Bar3D 4 / 4 · 48 · 단위 544. U-번호와 부딪치는 줄: 없음. 다음: **3D 첫 불(걸음 3 · 4)** — bar3d 종류 · 몸 · host(selectedLayer = 묶음) · PRECHECK_6 §3 의 재기 · 어둡게 사진.
