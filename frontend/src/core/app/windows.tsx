@@ -3,7 +3,7 @@
 // board says it once in the window in use (UI_06 Q1 · S4-8).
 import { pickInOwnSet, setOfWindow } from './selection';
 import { stateOf } from './winState';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Button } from '../frame/parts';
 import type { MenuAt, WinReport } from '../windows/kind';
 import { Board, BoardTabs, Icon, SayLine, tipAt, WindowBox, type WinState } from '../frame';
@@ -28,6 +28,10 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
   /** A body opens a window of another kind (review S5-11 (다) — the ribbon's open.<kind>). */ onOpen?: (kind: string) => void;
   /** [시작] in the empty board's words (UI_08 H-2). */ onStart?: () => void;
   /** What covers the board (the start panel · a dialog — UI_08 4장). */ cover?: ReactNode }): ReactNode {
+  // (the windows resolve against the tree: a node it reads later — a pick kept over a reload whose parent the app reads
+  //  then — must resolve them again; nothing else draws the board then. One draw a frame for a burst of reads.)
+  const [, treeTick] = useState(0);
+  useEffect(() => { let f = 0; const off = def.tree.subscribe(() => { if (!f) f = requestAnimationFrame(() => { f = 0; treeTick((n) => n + 1); }); }); return () => { off(); if (f) cancelAnimationFrame(f); }; }, [def.tree]);
   const shown = B.board.slots.slice(0, SHOWN[B.layout]);
   const anyWindow = shown.some(Boolean);
   const empty = !S.members.length;

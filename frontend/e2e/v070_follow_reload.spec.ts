@@ -25,8 +25,6 @@ test('2판: the model picked, a bar current from the run chart, reloaded — FP 
   await page.locator('[data-cmd="layout.four"]').click();
   await page.locator('.core-ribbon-tabs [data-tab="tab.roll"]').click();
   for (const id of ['fprun', 'rollsum']) await page.locator(`.core-ribbon [data-cmd="open.${id}"]`).click();
-  await page.locator('.core-ribbon-tabs [data-tab="tab.bar"]').click();
-  await page.locator('.core-ribbon [data-cmd="open.fpchart"]').click();
   const run = page.getByTestId('fprun-body').first();
   const canvas = run.locator('[data-testid=fprun-chart] canvas').first();
   await expect(canvas).toBeVisible({ timeout: 60_000 });
@@ -34,6 +32,9 @@ test('2판: the model picked, a bar current from the run chart, reloaded — FP 
   // a point of the run chart: its bar the current one — the FP chart follows
   const plot = (await canvas.boundingBox())!;
   await page.mouse.click(plot.x + plot.width * 0.4, plot.y + plot.height * 0.5);
+  // (F3 · 0a99489: the ribbon's FP 차트 refuses a model — it is opened for the point's bar from its quick menu; the model stays picked)
+  await page.mouse.click(plot.x + plot.width * 0.4, plot.y + plot.height * 0.5, { button: 'right' });
+  await page.locator('[data-testid=quick-menu] [data-cmd="open.fpchart"]').click();
   const fp = page.locator('[data-testid=fpchart-body]').first();
   await expect(fp.getByTestId('fp-chart-x')).toBeVisible({ timeout: 30_000 });
   const uid = await fp.getAttribute('data-uid');
