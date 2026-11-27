@@ -42,6 +42,28 @@ const BASE = process.argv[2];
     await body.getByTestId('anim-parity-all').click(); await p.waitForTimeout(600);
     const tool = await w.locator('.core-win-tools [data-cmd="opt.rollanim.parity.all"]').getAttribute('aria-pressed');
     check(`rc8's 전체 pressed → the group's parity (the tool row's 전체: ${tool})`, tool === 'true', tool);
+    { // 걸음 3: rc8's keys through the frame's one place — the window's commands (off in another window)
+      const pos = async () => Number(await body.getByTestId('anim-pos').getAttribute('data-pos'));
+      const state = () => anim.getAttribute('data-state');
+      await w.locator('.core-win-head').click(); await p.waitForTimeout(200);
+      await p.keyboard.press('Home'); await p.waitForTimeout(300);
+      const p0 = await pos();
+      await p.keyboard.press('ArrowRight'); await p.waitForTimeout(300); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(300);
+      const p2 = await pos();
+      await p.keyboard.press('End'); await p.waitForTimeout(300);
+      const pe = await pos();
+      await p.keyboard.press('Home'); await p.waitForTimeout(300);
+      await p.keyboard.press('Space'); await p.waitForTimeout(700); const s1 = await state();
+      await p.keyboard.press('Space'); await p.waitForTimeout(300); const s2 = await state();
+      check(`keys in the window: Home ${p0} → → → ${p2} · End ${pe} · Space ${s1} · Space ${s2}`, p0 === 0 && p2 === 2 && pe > 1000 && s1 === 'playing' && s2 === 'paused', { p0, p2, pe, s1, s2 });
+      // another window in use: the keys are not the animation's
+      await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.rollheat"]');
+      await p.getByTestId('heat-body').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(1500);
+      await p.locator('.core-win:has([data-testid=heat-body]) .core-win-head').click(); await p.waitForTimeout(200);
+      const before = await pos();
+      await p.keyboard.press('ArrowRight'); await p.keyboard.press('Space'); await p.waitForTimeout(700);
+      check(`another window in use (층 히트맵): → · Space leave the animation as it was (${before} → ${await pos()} · ${await state()})`, (await pos()) === before && (await state()) === 'paused', null);
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

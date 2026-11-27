@@ -2,7 +2,8 @@
 // (the rolls picked in the matrix's order; only the model: the period's first roll — as 층 히트맵), its options through the
 // window host (rc8's session keys anim.* → this kind's — animOptions), the parity · the data set through the window's view.
 // rc8 reads its equipment · model · rolls from the address: a memory router holds that address (new rolls: a new one).
-// Not yet (next steps): the keys (the frame's commands), the group's bar · span, the frame's tooltip · menu, the words.
+// 걸음 3: the keys are the window's commands (animCommands — rc8 gives its doings through the window's link). Not yet:
+// the group's bar · span, the frame's tooltip · menu, the words.
 import { useMemo, useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { color, theme } from '../core/style/theme';
@@ -10,6 +11,9 @@ import type { BodyProps } from '../core/windows/kind';
 import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 import { WinViewContext, type WinView } from '../lib/winView';
+import { WinLinkContext } from '../lib/winLink';
+import { useWindowHandlers } from '../core/app/handlers';
+import { useFprunLink } from './fprunLink';
 import AnimWindow from '../views/roll/AnimWindow';
 import { ANIM_KEYS } from './animOptions';
 import { useModelRolls } from './modelRolls';
@@ -24,11 +28,14 @@ function animAddress(eq: string, product: string | null, rolls: string[]): strin
   return `/roll-anim?${q.toString()}`;
 }
 
-export function AnimBody({ resolved, opt, setOpt, win, view }: BodyProps) {
+export function AnimBody({ resolved, opt, setOpt, win, view, pick, menu, look, tip, say }: BodyProps) {
   const th = theme();
   const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useOldSettings();
-  const { model, eq, product, rolls } = useModelRolls(resolved, view, win);
+  const { model, eq, product, rolls, rollRefs } = useModelRolls(resolved, view, win);
+  const partH = useRef<Record<string, () => boolean | void>>({}); // (걸음 3: rc8's doings for the window's commands — the keys)
+  const link = useFprunLink({ win, root: model?.root ?? null, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers: partH });
+  useWindowHandlers(win, partH, () => true);
   const setO = useRef(setOpt); setO.current = setOpt;
   const optKey = JSON.stringify(opt);
   const optHost = useMemo<WinOptHost>(() => ({
@@ -50,9 +57,9 @@ export function AnimBody({ resolved, opt, setOpt, win, view }: BodyProps) {
       data-parity={parity} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {at && (
         <MemoryRouter key={at} initialEntries={[at]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <PaintProvider value={paint}><WinOptContext.Provider value={optHost}><WinViewContext.Provider value={winView}>
+          <PaintProvider value={paint}><WinOptContext.Provider value={optHost}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}>
             <AnimWindow />
-          </WinViewContext.Provider></WinOptContext.Provider></PaintProvider>
+          </WinLinkContext.Provider></WinViewContext.Provider></WinOptContext.Provider></PaintProvider>
         </MemoryRouter>
       )}
     </div>

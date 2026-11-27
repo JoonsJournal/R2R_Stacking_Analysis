@@ -53,7 +53,7 @@ export function normKey(k: string): string {
  *  not Ctrl+Z); named keys keep it too (Shift+F10); a symbol typed with Shift (`?` · `+`) is its own name, Shift dropped. */
 export function keyName(e: { key: string; code?: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }): string {
   const m = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code ?? '');
-  const key = m ? (m[1] ?? m[2]) : e.key;
+  const key = m ? (m[1] ?? m[2]) : e.key === ' ' ? 'Space' : e.key; // (the space key has a name — a blank is trimmed away)
   const keepsShift = !!m || /^[a-z0-9]$/i.test(key) || key.length > 1;
   const mods = [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey && keepsShift ? 'Shift' : ''].filter(Boolean);
   return normKey([...mods, key].join('+'));

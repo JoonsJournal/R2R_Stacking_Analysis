@@ -20,6 +20,7 @@ import { followInMain } from '../../lib/mainLink';
 import { openMenu } from '../../lib/contextMenu';
 import { useWinOpt } from '../../lib/winOpt';
 import { WinViewContext } from '../../lib/winView';
+import { WinLinkContext } from '../../lib/winLink';
 import { useRollTrend } from '../../lib/rollTrend';
 import { Lko } from '../../lib/labels';
 import { LAYER, PLAYHEAD } from '../../lib/palette';
@@ -37,6 +38,7 @@ export default function AnimWindow() {
   // (5단계 차례 7 · 애니메이션 걸음 2: a 2판 window — its parity · data set come from the window; the old link stays the old
   //  frame's. The context itself, not useWinView: that one listens to the old store's play state — a render a frame, ANIMATION 10.1 #24)
   const H = useContext(WinViewContext);
+  const HL = useContext(WinLinkContext); // (걸음 3: the window's link — its commands (the keys) come here; none in the old frame)
   const V = { hosted: !!H, dataset: H?.dataset ?? null };
   const eq = sp.get('eq') ?? '', product = sp.get('product'), rolls = (sp.get('rolls') ?? '').split(',').filter(Boolean);
   // RC8 묶음 A (rc6 #21): the rolls chosen anywhere (③ · ⑤ · another window) for this equipment · model are the ones
@@ -288,9 +290,19 @@ export default function AnimWindow() {
       else if (e.key === 'End') { e.preventDefault(); goto(stepsOf()); }
       else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudgeSpeed(e.key === 'ArrowUp' ? 1 : -1); }
     };
-    if (V.hosted) return; // (a 2판 window: keys are the frame's one place — its commands, the next step)
+    if (V.hosted) return; // (a 2판 window: keys are the frame's one place — its commands, below)
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
+  });
+  // 5단계 차례 7 · 애니메이션 걸음 3: the same doings as the window's commands (animCommands — the frame runs the keys)
+  useEffect(() => {
+    HL?.handle({
+      'anim.play': () => { if (clk.current.playing) pause(); else play(); },
+      'anim.prev': () => goto(Math.round(clk.current.pos) - 1), 'anim.next': () => goto(Math.round(clk.current.pos) + 1),
+      'anim.prevBar': () => barStep(-1), 'anim.nextBar': () => barStep(1),
+      'anim.first': () => goto(0), 'anim.last': () => goto(stepsOf()),
+      'anim.faster': () => nudgeSpeed(1), 'anim.slower': () => nudgeSpeed(-1),
+    });
   });
   const ticks = unit === 'bar' ? BAR_TICKS : TICKS.filter((x) => x <= smax);
   const nudgeSpeed = (dir: 1 | -1) => {

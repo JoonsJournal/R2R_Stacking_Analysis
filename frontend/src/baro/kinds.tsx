@@ -21,6 +21,7 @@ import { DatumBody } from './datumBody';
 import { HeatBody } from './heatBody';
 import { AnimBody } from './animBody';
 import { ANIM_OPTIONS } from './animOptions';
+import { ANIM_COMMANDS, ANIM_MAP } from './animCommands';
 import { ChainBody } from './chainBody';
 import { TrendBody } from './trendBody';
 import { DiagBody } from './diagBody';
@@ -162,6 +163,7 @@ export const KINDS = defineKinds([
     ribbon: [{ tab: 'tab.roll', group: 'baro.g.play', big: true }], unit: 'baro-unit-roll',
     takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
     options: ANIM_OPTIONS, min: { w: 420, h: 320 },
+    commands: ANIM_COMMANDS, map: ANIM_MAP, // (걸음 3 — rc8's keys through the frame's one place)
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     Body: AnimBody,
   },

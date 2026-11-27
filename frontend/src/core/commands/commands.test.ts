@@ -29,6 +29,10 @@ describe('the command list', () => {
     expect(e('F10', { shiftKey: true })).toBe('Shift+F10');
     expect(normKey('shift+ctrl+f')).toBe('Ctrl+Shift+F');
     expect(keyLabel('Ctrl+.')).toBe('Ctrl + .');
+    // 5단계 차례 7 걸음 3: the space key is named (a blank was trimmed to nothing — no command could have it)
+    expect([e(' '), e(' ', { shiftKey: true })]).toEqual(['Space', 'Shift+Space']);
+    expect(defineCommands([cmd('play', { place: { key: 'Space' } })]).forKey(e(' '))?.id).toBe('play');
+    expect([e('ArrowLeft', { metaKey: true }), e('Home')]).toEqual(['Ctrl+ArrowLeft', 'Home']);
   });
   it('S4-13: Shift stays on letters and digits (Ctrl+Shift+K is not Ctrl+K) · a symbol typed with Shift drops it', () => {
     const e = (key: string, code: string, m: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) =>
