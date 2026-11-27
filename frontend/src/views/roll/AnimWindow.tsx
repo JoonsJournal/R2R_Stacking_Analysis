@@ -478,6 +478,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         </div>
         {tip && <div className="chip" style={{ position: 'fixed', left: tip.x + 12, top: tip.y + 12, pointerEvents: 'none', zIndex: 40 }} data-testid="anim-tip">{tip.text}</div>}
       </div>
+      {!V.hosted && <>{/* (G5 조건 ①: a 2판 window — how it draws (편차 배율 · 잔상 · 자취 · 잇는 선) is the window's options (⋯ · 상세); the body keeps the playback) */}
       <div className="row small" style={{ gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
         <label className="row" style={{ gap: 4 }}>{wd('baro.an.factor', {}, "편차 배율")}<input type="range" min={0} max={100} value={Math.round((Math.log(factor) / Math.log(5000)) * 100)} data-testid="anim-factor-range"
           onChange={(e) => { setAutoF(false); setFactorM(Math.max(1, Math.round(Math.exp((Number(e.target.value) / 100) * Math.log(5000))))); }} />
@@ -496,6 +497,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={join} data-testid="anim-join" onChange={(e) => setJoin(e.target.checked)} /> {wd('baro.an.join', {}, "잇는 선")}</label>
         <span className="muted" title={wd('baro.an.ageTip', {}, "나이 1 · 2 · 3 … 10 의 투명도")}>({[1, 2, 3].map((n) => ageStyle(n).a.toFixed(2)).join(' · ')} …)</span>
       </div>
+      </>}
       <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }} data-testid="anim-buttons">
         {btn('first', wd('baro.an.first', {}, "⏮ 처음으로"), wd('baro.an.firstTip', {}, "처음으로 — Home"), () => goto(0, true))}
         {btn('prevbar', '⏪', wd('baro.an.prevBarTip', { k: keyName() }, `앞 bar 의 시작 — ${keyName()}+←`), () => barStep(-1))}
