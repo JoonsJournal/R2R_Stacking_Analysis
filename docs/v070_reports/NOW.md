@@ -1,3 +1,8 @@
+점검 요청: 있음 — **새로 고침의 흠** `7669e1e`(core +4) · `old_spec_map --run` `f6a7036` · CHECK_rc3 두 줄 `1b9458c`. **먼저 볼 파일 셋**: `frontend/src/core/app/windows.tsx`(BoardArea 의 나무 구독) · `frontend/e2e/v070_follow_reload.spec.ts` · `scripts/old_spec_map.py`(--run)
+  - 까닭: 고름이 bar 가 되면 새로 고침 뒤 나무가 그 롤을 읽어도(hunt) 판을 다시 그리는 것이 없었음 → BoardArea 가 나무의 알림에 한 프레임 한 번 다시 그림. rc2 에도 있음(같은 코드 — CHECK_rc3 '고친 것'). spec 은 점의 퀵 메뉴로 FP 차트를 엶(F3 의 한도 안 · 모델은 고른 채).
+  - 시험(빼면 짐): v070_follow_reload 고치기 전 2/2 짐 · 뒤 6/6 지남 · 단위 519 · 2판 창 시험 다섯. **menu_sweep 은 이 PC 에서 느림**(5 분에 18 번 — 고치기 전 HEAD 도 18 번으로 같음) → 끝까지 뒤에서 도는 중. old_spec_map --run: 돈 파일 4 / 표 4.
+  - 기다리는 동안: S5-20 §2 의 둘(머리의 '롤 0개' · 견줌의 세로) → U-136 사진(어둡게 1920). U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **U-136 걸음 1 FP 연속 차트의 더미 층** `336dd3b`(서버 `app/fprun.py` · 옛 틀 파일 `RollFpRun` · core 0 · 계산 파일 0). **먼저 볼 파일 셋**: `docs/v070_reports/S5_U136_걸음0.md` §7 · `backend/app/fprun.py`(_assemble 의 dummy) · `frontend/src/views/roll/RollFpRun.tsx`(uOfCol · 고리)
   - 묻지 않으면 답이 글자 하나 다르지 않음 · 제품의 값 · 이동 평균 같음. **걸음 0 과 다른 것 둘**(§7): 꺼짐 + 까닭 대신 창의 알림(core 줄을 피함 — 기본: 다른 창으로 옮길 때 core 에) · 더미는 공통 bar 칸 안의 몫(확대하면 보임).
   - 시험(빼면 짐): test_db_load_api(dv) · dummy_fprun_check 일곱(그리기) · 2판 창 시험 여덟 · 단위 519 · 백엔드 919 · 걸린 옛 틀 spec 33(358 지남 · 진 하나 아래).
