@@ -92,7 +92,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   const [autoF, setAutoF] = useWinOpt('roll', 'anim.autoF', true);
   const [modesOn, setModesOn] = useWinOpt('roll', 'anim.modes', true);
   const [diagOn, setDiagOn] = useWinOpt('roll', 'anim.diag', true);
-  const { d: rt } = useRollTrend(eq, product, rolls, diagOn); // (2.6 the diagnosis on the info line)
+  const { d: rt } = useRollTrend(eq, product, rolls, diagOn, V.dataset); // (2.6 the diagnosis on the info line)
   const cellOf = useMemo(() => { const m = new Map<string, string>(); rt?.rolls.forEach((ro) => { const outs = new Map((ro.outlier_bars ?? []).map((o) => [o.uid, o])); ro.series?.uids.forEach((u, i) => { const c = ro.series!.cell[i], o = outs.get(u); m.set(u, o ? `이상 bar — ${o.kinds.map((k) => ({ start: '시작값', slope: '기울기', shape: '모양', jitter: '흔들림' }[k] ?? k)).join(' · ')}` : c.kind === 'grow' ? `자람 — ${Lko(`rtmode_${c.mode}`)} ${c.E >= 0 ? '+' : ''}${fmt(c.E, 1)} µm` : ''); }); }); return m; }, [rt]);
   const diagEl = useRef<HTMLSpanElement | null>(null);
   const [factorM, setFactorM] = useWinOpt('roll', 'anim.factor', 200);

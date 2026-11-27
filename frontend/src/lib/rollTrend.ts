@@ -18,11 +18,12 @@ export function excludeOf(base: RollTrend | null, c: RtCond): string[] {
   return ex.length >= all.length ? [...new Set([...out, ...c.drop])].filter((u) => all.includes(u)).sort().slice(0, Math.max(0, all.length - 1)) : ex;
 }
 
-export function useRollTrend(eq: string, product: string | null, rolls: string[], on = true) {
+/** `dataset`: a 2판 window's (G5 ③ — the old store has none there); none: the old frame's (as before). */
+export function useRollTrend(eq: string, product: string | null, rolls: string[], on = true, dataset: string | null = null) {
   const cond = useUI((s) => s.rtCond);
-  const [base, err, , retry] = useAsync(() => (on && rolls.length ? api.rollTrend(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(','), on]);
+  const [base, err, , retry] = useAsync(() => (on && rolls.length ? api.rollTrend(eq, { product, rolls, ...(dataset ? { dataset } : {}) }) : Promise.resolve(null)), [eq, product, rolls.join(','), on, dataset]);
   const exclude = useMemo(() => excludeOf(base, cond), [base, cond]);
-  const [cut, err2] = useAsync(() => (base && exclude.length ? api.rollTrend(eq, { product, rolls, exclude }) : Promise.resolve(null)), [base, exclude.join(',')]);
+  const [cut, err2] = useAsync(() => (base && exclude.length ? api.rollTrend(eq, { product, rolls, exclude, ...(dataset ? { dataset } : {}) }) : Promise.resolve(null)), [base, exclude.join(','), dataset]);
   const d = exclude.length ? cut : base;
   const outliers = useMemo(() => new Set((base?.rolls ?? []).flatMap((r) => (r.outlier_bars ?? []).map((o) => o.uid))), [base]);
   return { d, base, err: err ?? err2, retry, cond, exclude, outliers, waiting: !!exclude.length && !cut };

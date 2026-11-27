@@ -786,9 +786,9 @@ export async function watchJob(key: string, first: JobSnap): Promise<JobSnap> {
 }
 async function get0<T>(path: string): Promise<T> { const r = await request('GET', path, {}, null); return readJson<T>(r, path); }
 /** The heavy step of the rolls as a server job (what: the answer's kind), then the answer itself (read). */
-function viaJob<T>(what: 'rolltrend' | 'diagnosis' | 'cause', eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }, read: () => Promise<T>): Promise<T> {
+function viaJob<T>(what: 'rolltrend' | 'diagnosis' | 'cause', eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[]; dataset?: string | null }, read: () => Promise<T>): Promise<T> {
   const key = what; // (one of each kind is watched in a window — the panel that waits for it shows it)
-  return send<JobSnap>('POST', withDataset(`/jobs/prepare${q({ what, eq, product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`))
+  return send<JobSnap>('POST', withDataset(`/jobs/prepare${q({ what, eq, product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(','), dataset: p.dataset })}`)) // (G5 ③: a 2판 window's data set — the old store has none there)
     .then((s) => (s.ready ? s : watchJob(key, s))).then(read);
 }
 
@@ -895,8 +895,8 @@ export const api = {
   rollDiagnosis: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }) => viaJob('diagnosis', eq, p, () =>
     get<Diagnosis>(`/equipments/${encodeURIComponent(eq)}/roll-diagnosis${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`)),
   /** RC6 롤 경향 분석기 (D16): per roll the analysis and the tab's series; exclude = bar uids left out, part = "from-to" */
-  rollTrend: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[]; part?: [number, number] | null }) => viaJob('rolltrend', eq, p, () =>
-    get<RollTrend>(`/equipments/${encodeURIComponent(eq)}/roll-trend${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(','), part: p.part ? `${p.part[0]}-${p.part[1]}` : null })}`)),
+  rollTrend: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[]; part?: [number, number] | null; dataset?: string | null }) => viaJob('rolltrend', eq, p, () =>
+    get<RollTrend>(`/equipments/${encodeURIComponent(eq)}/roll-trend${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(','), part: p.part ? `${p.part[0]}-${p.part[1]}` : null, dataset: p.dataset })}`)),
   datumMap: (eq: string, p: { product?: string | null; rolls: string[]; a: number; b: number }) =>
     get<DatumMap>(`/equipments/${encodeURIComponent(eq)}/datum-map${q({ product: p.product, rolls: p.rolls.join(','), a: p.a, b: p.b })}`),
   chain: (uid: string, p: { of: string; layer?: number | null; metric?: string | null; k0?: number | null; k1?: number | null; index?: string | null }) =>
