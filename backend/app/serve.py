@@ -237,7 +237,18 @@ def run_child(args: argparse.Namespace) -> int:
 def _spawn(role: str, args: argparse.Namespace, env: dict[str, str]) -> subprocess.Popen:
     cmd = [sys.executable, "-m", "app.serve", "--role", role, "--host", args.host, "--web-port", str(args.web_port),
            "--api-host", args.api_host, "--api-port", str(args.api_port), "--parent-pid", str(os.getpid())]
-    return subprocess.Popen(cmd, cwd=BACKEND, env=env, stdin=subprocess.DEVNULL)
+    return subprocess.Popen(cmd, cwd=BACKEND, env=env, stdin=subprocess.DEVNULL, **own_group())
+
+
+def own_group() -> dict:
+    """FEEDBACK_1127 F12 (가): the API and the web child in their own process group — a Ctrl+C in the console reaches only
+    this supervisor, which stops them (`_stop`); before, it reached every process of the console, and each analysis
+    worker of the API printed a KeyboardInterrupt traceback (harmless, read in the field as "many errors"). Windows: a new
+    process group has Ctrl+C turned off (as SetConsoleCtrlHandler(NULL, TRUE)) and the processes it starts inherit it;
+    elsewhere: a new session. A child whose supervisor dies still leaves (`_exit_with_parent`)."""
+    if os.name == "nt":
+        return {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)}
+    return {"start_new_session": True}
 
 
 def _stop(*procs: subprocess.Popen | None) -> None:

@@ -185,3 +185,80 @@ def test_site_local_files_are_git_ignored():
                 "data/cache/busan/manifest.json", "docker/.env"):
         r = subprocess.run(["git", "check-ignore", "-q", rel], cwd=root)
         assert r.returncode == 0, f"{rel} is not git-ignored"
+
+
+SUP = r'''
+import os, subprocess, sys, time
+sys.path.insert(0, sys.argv[1])
+from app import serve
+kw = {} if os.environ.get("NO_GROUP") else serve.own_group()
+child = subprocess.Popen([sys.executable, sys.argv[2]], **kw)
+try:
+    while True:
+        time.sleep(0.2)
+except KeyboardInterrupt:
+    print("supervisor: stopping", flush=True)
+    child.terminate()
+    child.wait(10)
+'''
+CHILD = r'''
+import multiprocessing as mp, os, sys, time
+def work(_):
+    parent = os.getppid()  # (as the real pool's workers: they leave when their parent is gone)
+    for _ in range(600):
+        if os.getppid() != parent:
+            os._exit(0)
+        time.sleep(0.1)
+if __name__ == "__main__":
+    ctx = mp.get_context("spawn")
+    pool = ctx.Pool(2)
+    pool.map_async(work, range(2))
+    time.sleep(3)  # (the workers are up)
+    print("pids", " ".join(str(p.pid) for p in pool._pool), flush=True)
+    while True:
+        time.sleep(0.2)
+'''
+
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "killpg"), reason="POSIX process groups (Windows: CREATE_NEW_PROCESS_GROUP — no test PC)")
+@pytest.mark.parametrize("grouped", [True, False])
+def test_a_console_ctrl_c_reaches_only_the_supervisor(tmp_path, grouped):
+    """FEEDBACK_1127 F12 (가) · (나): a Ctrl+C in the console (SIGINT to the foreground process group) stops the supervisor,
+    which stops the API — its analysis workers print no KeyboardInterrupt traceback and are gone within 5 s. Without the
+    child's own group (grouped=False — rc2) the workers get the Ctrl+C too and print tracebacks."""
+    import os
+    import signal
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+    (tmp_path / "sup.py").write_text(SUP)
+    (tmp_path / "child.py").write_text(CHILD)
+    env = {**os.environ, **({} if grouped else {"NO_GROUP": "1"})}
+    sup = subprocess.Popen([sys.executable, str(tmp_path / "sup.py"), str(Path(__file__).resolve().parents[1]), str(tmp_path / "child.py")],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, start_new_session=True,
+                           preexec_fn=lambda: [signal.signal(x, signal.SIG_DFL) for x in (signal.SIGINT, signal.SIGTERM)])  # (as a terminal: an earlier serve.main in this run may have left SIGINT · SIGTERM ignored — inherited)
+    line = ""
+    t = time.time()
+    while "pids" not in line and time.time() - t < 30:
+        line = sup.stdout.readline()
+    pids = [int(x) for x in line.split()[1:]]
+    assert pids, line
+    os.killpg(sup.pid, signal.SIGINT)  # (the terminal's Ctrl+C: the whole foreground group)
+    out = sup.communicate(timeout=20)[0]
+    def alive(p):
+        try:
+            os.kill(p, 0)
+            return True
+        except OSError:
+            return False
+    t = time.time()
+    while any(alive(p) for p in pids) and time.time() - t < 5:
+        time.sleep(0.2)
+    left = [p for p in pids if alive(p)]
+    for p in left:
+        os.kill(p, signal.SIGKILL)
+    if grouped:
+        assert "Traceback" not in out and not left, (out[-600:], left)
+    else:
+        assert "Traceback" in out, out[-600:]  # (rc2's console: the workers' KeyboardInterrupt)
