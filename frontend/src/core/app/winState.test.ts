@@ -17,6 +17,9 @@ describe('over what the kind takes (S4-59)', () => {
   it('a kind that pages: drawn (the current one) — no word', () => {
     expect(stateOf(over(1), () => {}, {}, true)).toEqual({ k: 'ok' });
   });
+  it('a kind that pages, past its pageMax (F3 — the resolve refuses: no unit): said, never a blank body (G5 ④)', () => {
+    expect(stateOf(over(0), () => {}, {}, true)).toMatchObject({ k: 'say', term: 'core.state.over', slots: { n: 5, max: 1 } });
+  });
   it('a kind that refuses: said — also when the resolve carries units', () => {
     expect(stateOf(over(1), () => {}, {}, false)).toMatchObject({ k: 'say', term: 'core.state.over', slots: { n: 5, max: 1 } });
     expect(stateOf(over(0), () => {}, {}, false)).toMatchObject({ k: 'say', term: 'core.state.over' });

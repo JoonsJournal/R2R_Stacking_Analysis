@@ -13,7 +13,7 @@ export function stateOf(r: Resolved | null, showPicked: () => void, words: Parti
   if (words[s.k]) return { k: 'say', term: words[s.k]!, slots: 'n' in s ? { n: s.n as number } : {}, tone: 'warn' }; // (the kind's own words)
   if (s.k === 'loading') return { k: 'say', term: 'core.state.loading', tone: 'wait' };
   // (over what the kind takes but paged — `takes.over === 'page'`: the current one is drawn; a refused set speaks — S4-59)
-  if (s.k === 'over' && paged) return { k: 'ok' };
+  if (s.k === 'over' && paged && r.units.length) return { k: 'ok' }; // (G5 ④: paged past `pageMax` the resolve refuses — no unit: said, never a blank body)
   if (s.k === 'over') return { k: 'say', term: 'core.state.over', slots: { n: s.n, max: s.max }, tone: 'warn', action: { term: 'core.detail.picked', run: showPicked } };
   if (s.k === 'few') return { k: 'say', term: 'core.state.few', slots: { min: s.min } };
   if (s.k === 'unfit') return { k: 'say', term: 'core.state.unfit', slots: { n: s.refs.length }, tone: 'info' };
