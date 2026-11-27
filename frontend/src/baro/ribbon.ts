@@ -54,7 +54,7 @@ export const ROWS: Row[] = [
   // Bar 분석
   // (6단계 걸음 3: 3D 보기 is a kind now — bar3d; its old row is gone)
   { id: 'bar.layers', term: 'baro.c.bar.layers', one: 'baro.c1.bar.layers', icon: 'a-layers', places: [b('baro.g.shape')], old: 'bar' },
-  { id: 'bar.index', term: 'baro.c.bar.index', one: 'baro.c1.bar.index', icon: 'a-index', places: [b('baro.g.index')], old: 'bar' },
+  // (6단계: 형상 지수 is a kind now — barindex; its old row is gone)
   { id: 'bar.water', term: 'baro.c.bar.water', one: 'baro.c1.bar.water', icon: 'a-water', places: [b('baro.g.index')], old: 'bar' },
   { id: 'bar.fp', term: 'baro.c.bar.fp', one: 'baro.c1.bar.fp', icon: 'a-fp', places: [b('baro.g.cam')], old: 'bar' },
   // 원인 분석

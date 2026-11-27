@@ -20,6 +20,7 @@ import { DATUM_COMMANDS } from './order6Commands';
 import { DatumBody } from './datumBody';
 import { HeatBody } from './heatBody';
 import { Bar3DBody } from './bar3dBody';
+import { BarIndexBody } from './barIndexBody';
 import { AnimBody } from './animBody';
 import { ANIM_OPTIONS } from './animOptions';
 import { ANIM_COMMANDS, ANIM_MAP } from './animCommands';
@@ -136,6 +137,16 @@ export const KINDS = defineKinds([
     ...(id === 'rollchain' ? { commands: CHAIN_COMMANDS } : id === 'rolltrend' ? { commands: TREND_COMMANDS } : {}),
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: id === 'rollchain' ? 'chain' : 'trend' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
   })),
+  // 6단계 형상 지수 — first light (U-140): the bar's indices against its equipment x model's usual (app/barnorm). Not done: a
+  // build given out opens the old frame's Bar screen.
+  {
+    id: 'barindex', term: 'baro.kind.barindex', one: 'baro.kind.barindex.one', icon: 'a-index',
+    ribbon: [{ tab: 'tab.bar', group: 'baro.g.index', big: true }], unit: 'baro-unit-bar',
+    takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree', downFrom: ['roll'], pageMax: 100 },
+    options: [], min: { w: 360, h: 240 },
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+    Body: BarIndexBody,
+  },
   // 6단계 걸음 3 (PRECHECK_6 — the 3D view's first light): rc8's Bar3D, one bar of the group at a time (paged as the FP chart)
   // · the values moved to the window's host (barStore.MOVED). Not done: a build given out opens the old frame's Bar screen.
   {

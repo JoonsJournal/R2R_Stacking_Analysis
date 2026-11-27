@@ -65,3 +65,5 @@
 .baro-old .anim-scrub { background: var(--chart-rule-faint) !important; }
 /* 6단계 걸음 4 (measured: 3D 보기 · 1920 · both themes): the ruler's '10 µm' is 11 px (rc8's .ruler-label) → 12 in a 2판 window */
 .baro-old .ruler-label { font-size: 12px; }
+/* 6단계 형상 지수: the columns apart (the percentile and the group ran together) */
+.baro-index-table th, .baro-index-table td { padding: 2px 12px; }

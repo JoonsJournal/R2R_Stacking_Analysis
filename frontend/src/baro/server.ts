@@ -61,6 +61,8 @@ export const ANALYSES: Record<string, Analysis> = {
   bar: { url: (q) => `/bar?${new URLSearchParams({ uid: barOf(q)!, ref: 'datum', mode: String(q.opt?.mode ?? 'all') })}` },
   fpseries: { url: (q) => `/bars/u/${enc(barOf(q)!)}/fp-series?value=${enc(String(q.opt?.value ?? 'rel'))}` },
   camsegs: { url: (q) => `/bars/u/${enc(barOf(q)!)}/segments?cams=true` },
+  // 6단계 형상 지수 (U-140 · 걸음 2): the bar's indices against its equipment x model's usual — app/barnorm
+  barnorm: { url: (q) => `/bars/u/${enc(barOf(q)!)}/norm` },
   // ③'s cards (5단계 차례 2): the model's matrix (every roll — the cards choose theirs) · its bars (롤 요약) · the rolls' one-line
   // conclusion (롤 요약 — 1 ~ 5 rolls). The old endpoints.
   matrix: { url: (q) => { const m = modelOf(q)!; const p = new URLSearchParams({ product: m.product, metric: String(q.opt?.metric ?? 'final_grade'), col_mode: String(q.opt?.col_mode ?? 'bar') }); for (const k of ['from', 'to']) if (q.opt?.[k]) p.set(k, String(q.opt[k])); return `/equipments/${enc(m.eq)}/matrix?${p}`; } }, // (3-가 걸음 7: the group's period)
