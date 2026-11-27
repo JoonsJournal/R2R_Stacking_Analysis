@@ -4,7 +4,9 @@ A spec is tied to a source file when it names one of the file's test ids (`data-
 own component name. Given changed files (default: what `git diff --name-only <base>` lists under frontend/src), prints
 the specs to run, then the command. A file with no test id and no spec naming it is said so — run its screen's folder.
 
-Usage: python scripts/old_spec_map.py [--base <ref>] [file …]
+Usage: python scripts/old_spec_map.py [--base <ref>] [--run] [file …]
+  --run: run the specs here (as a list — review S5-21: a shell may pass a pasted list as ONE filter) and fail when the
+  files Playwright ran are not the files mapped.
 """
 from __future__ import annotations
 
@@ -41,6 +43,7 @@ def specs_for(src: Path, spec_text: dict[Path, str]) -> list[Path]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", default="HEAD~1")
+    ap.add_argument("--run", action="store_true")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args()
     files = a.files or subprocess.run(["git", "diff", "--name-only", a.base, "--", "frontend/src"], cwd=ROOT,
@@ -58,6 +61,17 @@ def main() -> int:
     if hit:
         names = " ".join(sorted(str(p.relative_to(FE)) for p in hit))
         print(f"\n돌릴 것({len(hit)}): cd frontend && npx playwright test --workers=1 {names}")
+    if a.run and hit:
+        specs = sorted(str(p.relative_to(FE)) for p in hit)
+        r = subprocess.run(["npx", "playwright", "test", "--workers=1", "--reporter=list", *specs], cwd=FE, capture_output=True, text=True)
+        out = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", r.stdout + r.stderr)
+        ran = {m.group(1) for m in re.finditer(r"›\s+(\S+\.spec\.ts):\d+", out)}
+        tail = [ln.strip() for ln in out.splitlines() if re.match(r"\s*\d+ (passed|failed|flaky|skipped)", ln)]
+        print(f"돈 spec 파일 {len(ran)} / 표 {len(specs)} · " + " · ".join(tail))
+        missing = sorted({s.split('/')[-1] for s in specs} - ran)
+        if missing:
+            print("돌지 않은 것: " + " ".join(missing))
+        return 0 if r.returncode == 0 and not missing else 1
     return 0
 
 
