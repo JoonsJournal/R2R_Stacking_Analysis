@@ -161,11 +161,11 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const ref = useUI((s) => s.ref);
   const viewReady = useUI((s) => s.viewReady) || V.hosted; // (a 2판 window: its body waited for the settings — the old roll screen sets this flag)
   // K3 반복 층 (the bars' recurring event layers per roll): a dashed line with its count
-  const [recurring] = useAsync(() => (rolls.length ? api.recurring(eq, { product, rolls, dataset: V.dataset }).catch(() => []) : Promise.resolve([])), [eq, product, rolls.join(',')]);
+  const [recurring] = useAsync(() => (rolls.length ? api.recurring(eq, { product, rolls, dataset: V.dataset }).catch(() => []) : Promise.resolve([])), [eq, product, rolls.join(','), V.dataset]); // (S5-28 §3: another data set — asked again)
   const [engine, err, , retry] = useAsync(() => (!viewReady ? new Promise<never>(() => {})
     : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, colour === 'now' ? param : 'tx', 'all', ref, null, V.dataset)))), // every layer: the view dims
-  [eq, product, rolls.join('|'), param, ref, viewReady, colour]);
-  const [fpl] = useAsync(() => (colour !== 'now' && rolls.length ? api.fpLayers(eq, { product, rolls, dataset: V.dataset }) : Promise.resolve(null)), [eq, product, rolls.join('|'), colour]);
+  [eq, product, rolls.join('|'), param, ref, viewReady, colour, V.dataset]);
+  const [fpl] = useAsync(() => (colour !== 'now' && rolls.length ? api.fpLayers(eq, { product, rolls, dataset: V.dataset }) : Promise.resolve(null)), [eq, product, rolls.join('|'), colour, V.dataset]);
   const cams = fpl?.cams.map((cm) => cm.name) ?? [];
   const subKey = colour === 'cam' ? (sub || (cams[0] ? `${cams[0]}x` : '')) : sub;
   const data = useMemo<RollLayers[] | null>(() => (colour === 'now' ? engine ?? null : engine && fpl ? fromFpLayers(engine, fpl, colour, subKey) : null), [engine, fpl, colour, subKey]);

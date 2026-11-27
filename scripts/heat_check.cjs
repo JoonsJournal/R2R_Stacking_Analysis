@@ -33,6 +33,25 @@ const BASE = process.argv[2];
     await p.locator('[data-list="opt.rollheat.param"] [data-cmd="opt.rollheat.param.rot"]').click(); await p.waitForTimeout(5000);
     check(`값 → 회전 변위: asked param=rot (${asked.slice(-1)}) · the body says it (${await body.getAttribute('data-param')})`,
       asked.includes('rot') && (await body.getAttribute('data-param')) === 'rot', asked);
+    { // S5-28 §3: another data set with the same model (twin data sets — the same equipment · model · rolls): asked again with it
+      const dsAsked = [];
+      p.on('request', (r) => { if (/\/roll_layers\?/.test(r.url())) dsAsked.push(new URL(r.url()).searchParams.get('dataset')); });
+      // (the explorer opens one data set at a time — a root row clicked opens it at the top; its equipments come a moment later)
+      const ids = await p.evaluate(async () => (await (await fetch('/api/datasets')).json()).filter((d) => d.name === '집-비교-1h').map((d) => d.id));
+      if (ids.length >= 2) {
+        const pickModel = async (id) => {
+          const top = p.locator('[role=treeitem][aria-level="1"]').first(); // (the open data set folded: the others come into view)
+          if ((await top.getAttribute('aria-expanded')) === 'true') { await top.locator('.core-fold').first().click(); await p.waitForTimeout(800); }
+          await p.locator(`[role=treeitem][data-key="${id}/dataset:${id}"]`).click(); await p.waitForTimeout(3000);
+          const eqRow = p.locator('[role=treeitem][aria-level="2"]').first();
+          if ((await eqRow.getAttribute('aria-expanded')) !== 'true') { await eqRow.locator('.core-fold').click(); await p.waitForTimeout(800); }
+          await p.locator('[role=treeitem][aria-level="3"]').first().click(); await p.waitForTimeout(6000);
+        };
+        await pickModel(ids[0]); const first = dsAsked.slice(-1)[0];
+        await pickModel(ids[1]); const second = dsAsked.slice(-1)[0];
+        check(`the same model in its twin data set → asked again with it (${first} → ${second})`, first === ids[0] && second === ids[1], dsAsked);
+      } else check('two twin data sets on this server', false, ids);
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();
