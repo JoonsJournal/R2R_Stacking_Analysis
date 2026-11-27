@@ -1,0 +1,37 @@
+// 6단계 걸음 1: every value of the old store the Bar screen reads or sets has its owner (barStore) — a new one read there
+// and not decided fails here (the order of changing them one at a time comes from this table).
+import { describe, expect, it } from 'vitest';
+import { BAR_STORE } from './barStore';
+
+async function read(rel: string): Promise<string> {
+  const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: string) => string; readdirSync: (p: string) => string[] };
+  const cwd = (globalThis as { process?: { cwd: () => string } }).process?.cwd() ?? '.';
+  return fs.readFileSync(`${cwd}/src/${rel}`, 'utf-8');
+}
+async function barFiles(): Promise<string[]> {
+  const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readdirSync: (p: string) => string[] };
+  const cwd = (globalThis as { process?: { cwd: () => string } }).process?.cwd() ?? '.';
+  return ['views/BarView.tsx', ...fs.readdirSync(`${cwd}/src/views/bar`).filter((f) => f.endsWith('.tsx')).map((f) => `views/bar/${f}`)];
+}
+
+describe('the Bar screen\'s store values — each has its owner (6단계 걸음 1)', () => {
+  it('every value read · set there is in the table', async () => {
+    const fields = new Set([...(await read('store.ts')).matchAll(/^\s+([a-zA-Z]+)\??:/gm)].map((m) => m[1]));
+    const used = new Set<string>();
+    for (const f of await barFiles()) {
+      const s = await read(f);
+      for (const m of s.matchAll(/useUI\(\(s\) => s\.([a-zA-Z]+)/g)) used.add(m[1]);
+      for (const m of s.matchAll(/useUI\.getState\(\)\.([a-zA-Z]+)/g)) used.add(m[1]);
+      for (const m of s.matchAll(/set\(\{([^}]*)\}/g)) for (const k of m[1].matchAll(/([a-zA-Z]+)\s*(?::|,|$)/g)) used.add(k[1]);
+    }
+    const store = [...used].filter((k) => fields.has(k) && !['set', 'setPreset'].includes(k));
+    expect(store.length).toBeGreaterThan(40);
+    expect(store.filter((k) => !BAR_STORE[k]).sort()).toEqual([]);
+  });
+  it('the group\'s values are the pointer · the selection · the zoom; the windows\' and the kind\'s name their kinds', () => {
+    expect(Object.entries(BAR_STORE).filter(([, v]) => v.owner === 'pointer').map(([k]) => k).sort()).toEqual(['hoverLayer', 'playLayer', 'playing']);
+    expect(BAR_STORE.selectedLayer.owner).toBe('selection');
+    expect(BAR_STORE.layerRange.owner).toBe('zoom');
+    for (const [k, v] of Object.entries(BAR_STORE)) if (v.owner === 'window' || v.owner === 'kind') expect(v.of?.length, k).toBeGreaterThan(0);
+  });
+});
