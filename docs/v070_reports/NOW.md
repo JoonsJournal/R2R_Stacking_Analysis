@@ -1,3 +1,8 @@
+기다림 04:07 ~ (FP 모두 뒤) · S6-5 가 03:58 에 와 있었음 — 04:07 에 읽음. 마커: `watch_review.sh working` 이 이제 '.waiting' 도 지움(셋째 지적 — 둘이 같이 남지 않게).
+점검 요청: 있음 — **S6-5 §3 새는 곳 + 폭포의 고름을 묶음의 값으로** `59274a4`. **먼저 볼 파일**: `frontend/src/baro/barStore.test.ts` 끝(닿는 파일 모두) · `frontend/src/baro/barShared.ts`(GROUP_LIVE)
+  - 새는 곳 **넷**(LayerProfiles focusCol · whatIf · Bar3D focusCam · **LayerSplit selectedLayer — 층 상세의 '분해' 안: 새 시험이 찾음**). 셋(카메라 · 열 · 만약)은 기본대로 묶음의 값 → 2판 3D · 층 성분이 폭포를 따라감.
+  - 시험(빼면 짐 — 넷 해 봄): 단위 barStore 4 · barcause 8 · 나머지 창 7 개 모두 · old_spec_map 19 / 19 · 318 · 단위 545. U-번호와 부딪치는 줄: 없음. FP 모두(`1e6de8a`)는 S6-5 를 읽기 전에 올림 — 위 줄. 다음: 3D 의 나머지.
+
 점검 요청: 있음 — **6단계 FP 모두 첫 불** `566425d`. **먼저 볼 파일**: `frontend/src/views/bar/FpAll.tsx`(통째 useUI() → 값마다) · `frontend/src/baro/barFpAllBody.tsx` · 사진 `docs/v070_reports/img/BF_barfpall_d1920.png`
   - 옛 줄 bar.fp(떠 있는 FP 창)를 FP 모두로 갈음 — **물음**: 기본 = 갈음(S6_걸음0 결정 4 · 카메라 하나는 2판 FP 차트 창). 통째 읽기를 풀자 숨은 값 셋(parity · fpMark · fpJoinAll)이 드러나 주인을 적음.
   - **알림**: 첫 사진에 도구 줄이 rc8 의 열쇠 글(value_rel …) — 옛 설정을 기다리게 고쳤으나 **그 잘못을 시험으로 다시 내지 못함**(늘 다른 부품이 설정을 먼저 물음). rc8 FpChart 의 가리킴 글 ↔ 누름 0 ~ 3 층 반올림 차(host 와 무관) → 걸음 12 목록에 올릴지 — 기본: 올림.
