@@ -56,3 +56,7 @@
 /* (this Recharts: the tick's text is .recharts-cartesian-axis-tick-value with fill="#666" — inside g.…-tick-label) */
 .baro-old .recharts-cartesian-axis-tick-value, .baro-old .recharts-cartesian-axis-tick-value tspan, .baro-old .recharts-label, .baro-old .recharts-label tspan { fill: var(--text-2); }
 :root[data-theme="dark"] .baro-old { --ng: #A78BFA; }
+/* 5단계 차례 7 · 층 히트맵 걸음 12 (measured: 어둡게 · 1920): the layer axis' numbers 10 px → 12 (the old frame's new shell
+   does the same — type12.css) · rc8's badge has a near-white paint of its own, unread in the dark theme (1.11 : 1) */
+.baro-old .lh-axis, .baro-old .lh-ticks span { font-size: 12px; }
+.baro-old .badge { background: var(--panel); }
