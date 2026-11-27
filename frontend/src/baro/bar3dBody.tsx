@@ -3,8 +3,11 @@
 // the frame's words), its colours as rc8 drew them (the old settings for now — they become the window's options at step 7),
 // and the values that moved to the window's host (barStore.MOVED — `selectedLayer` = the group's selection of this bar's
 // layer). The old frame is as it was (no host there: the old store).
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { CellSay } from '../core/frame';
+import { useResult, type Question } from '../core/results';
+import { t } from '../core/terms';
+import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import { BarHostContext } from '../lib/barHost';
 import { colorValues } from '../lib/colors';
@@ -16,6 +19,7 @@ import Bar3D from '../views/bar/Bar3D';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
 import { useBarDetail, useBarHost, useGroupHover } from './barShared';
+import { closeSplit, engineSplit, splitDraws } from './paritySplit';
 import './oldParts.css';
 
 export function Bar3DBody({ resolved, win, view }: BodyProps) {
@@ -27,21 +31,44 @@ export function Bar3DBody({ resolved, win, view }: BodyProps) {
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
   // (6단계 3D 의 나머지 ② ⑧: the deviation factor fitted to THIS bar when 자동 — rc8's Bar screen writes its own bar's fit into
   // the old store, which a 2판 window must not take · the manual factor the old setting for now — the window's option at step 7)
-  const autoX = useMemo(() => (detail ? autoExaggeration(maxDeviation(detail.layers.d), 2 * cornerArms(detail.nominal).reduce((m, p) => Math.max(m, Math.abs(p[0])), 0)) : null), [detail]);
+  // (⑦ — S6_3D_홀짝_설계 · review S6-7 §4: the odd · even split; (가) — surely there and outweighing half the deviation
+  // without it — fits the factor to the deviation without it and says so, no judgement word; the closed drawing on a press)
+  const split = useMemo(() => {
+    if (!detail) return null;
+    const L = detail.layers, odd = L.odd ?? L.layer_idx.map((n) => n % 2 === 1);
+    const closed = closeSplit(L.d as Record<string, number[]>, odd), dPrime = maxDeviation(closed), s = engineSplit(detail.features as Record<string, unknown> | undefined);
+    return { closed, dPrime, s, draws: splitDraws(s, dPrime) };
+  }, [detail]);
+  const [closedView, setClosedView] = useState(false);
+  const shown = useMemo(() => (detail && split && closedView && split.draws ? { ...detail, layers: { ...detail.layers, d: split.closed } } : detail), [detail, split, closedView]);
+  const autoX = useMemo(() => (detail && split ? autoExaggeration(split.draws ? split.dPrime : maxDeviation(detail.layers.d), 2 * cornerArms(detail.nominal).reduce((m, p) => Math.max(m, Math.abs(p[0])), 0)) : null), [detail, split]);
   const exag = ui.xyAuto && autoX != null ? autoX : ui.exaggeration;
+  // (the usual split of this equipment x model — the app's barnorm, as the shape-index window: its median)
+  const ref = resolved.units[0]?.ref;
+  const qNorm = useMemo<Question | null>(() => (split?.draws && uid && dataset && ref?.kind === 'bar' ? { what: 'barnorm', root: dataset, target: `ok|whole|${keyOf(ref)}[]` } : null), [split?.draws, uid, dataset, ref]);
+  const rNorm = useResult(`${win}:norm`, qNorm, 'sum');
+  const usual = ((rNorm.cell?.state === 'ready' ? rNorm.cell.data : null) as { indices: { key: string; median: number | null }[] } | null)?.indices.find((x) => x.key === 'parity_offset_error_um')?.median ?? null;
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
     <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-hover={hov ?? undefined} data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
-      data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined} style={{ position: 'absolute', inset: 0 }}>
+      data-layers={detail?.layers.layer_idx.length ?? undefined} data-exag={detail ? exag : undefined}
+      data-split-g={split?.s ? split.s.g.toFixed(1) : undefined} data-split-dprime={split ? split.dPrime.toFixed(1) : undefined} data-split-draws={split ? (split.draws ? '1' : '0') : undefined} data-split-closed={closedView && split?.draws ? '1' : undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
         <BarHostContext.Provider value={host}>
-          <Bar3D detail={detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive />
+          <Bar3D detail={shown ?? detail} colorSpec={colorSpec} exaggeration={exag} zScale={ui.zScale} interactive />
         </BarHostContext.Provider>
       )}
       {detail && colorSpec && ( // (① ②: what the colours mean · the factor — always in view, rc8's own legend and badge)
         <div className="viewport" data-testid="bar3d-over" style={{ position: 'absolute', inset: 0, height: 'auto', background: 'none', borderRadius: 0, pointerEvents: 'none' }}>{/* (rc8's overlay rules · not its paper — the 3D shows through) */}
-          <div className="overlay tl"><span className="badge accent" data-testid="scale-badge" title="3D = 표시용 설계 사각형 + 편차 × 확대 — 사각형 크기는 실제 규격과 무관, 편차 크기는 눈금자">편차 확대 ×{exag}{ui.xyAuto ? ' (자동)' : ''} · Z ×{ui.zScale}</span></div>
+          <div className="overlay tl" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+            <span className="badge accent" data-testid="scale-badge" title="3D = 표시용 설계 사각형 + 편차 × 확대 — 사각형 크기는 실제 규격과 무관, 편차 크기는 눈금자">편차 확대 ×{exag}{ui.xyAuto ? (split?.draws ? ` ${t('baro.b3.autoSplit')}` : ' (자동)') : ''} · Z ×{ui.zScale}{closedView && split?.draws ? ` · ${t('baro.b3.closed')}` : ''}</span>
+            {split?.draws && split.s && (
+              <span className="badge" data-testid="split-note" style={{ pointerEvents: 'auto', gap: 6 }} title={t('baro.b3.splitTip', { lo: split.s.lo.toFixed(1), hi: split.s.hi.toFixed(1), d: split.dPrime.toFixed(1) })}>
+                {t('baro.b3.split', { g: split.s.g.toFixed(1), m: usual == null ? '—' : usual.toFixed(1) })}
+                <button type="button" className={`btn sm${closedView ? ' on' : ''}`} data-testid="split-close" aria-pressed={closedView} onClick={() => setClosedView((v) => !v)}>{t('baro.b3.closeBtn')}</button>
+              </span>)}
+          </div>
           <div className="overlay bl" data-testid="legend"><Legend spec={colorSpec} /></div>
         </div>
       )}
