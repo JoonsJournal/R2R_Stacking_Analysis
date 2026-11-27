@@ -834,6 +834,24 @@ def bar_norm_api(uid: str):
     return out
 
 
+from pydantic import BaseModel as _BaseModel, Field as _Field  # noqa: E402 — (the batch's body · this module had none)
+
+
+class BarsNormIn(_BaseModel):
+    uids: list[str] = _Field(default_factory=list, max_length=500)
+
+
+@data.post("/bars/norm")
+def bars_norm_api(body: BarsNormIn):
+    """U-140 (6단계 형상 지수 — several bars in one table): /bars/u/{uid}/norm for each — counted once (app/barnorm.Ctx)."""
+    from . import barnorm
+    v = store.view
+    if v is None:
+        raise HTTPException(404, "no data set")
+    bf = store.bf
+    return barnorm.bars_norm(bf, barnorm.cached_table(store.registry.path(v.id), bf), body.uids)
+
+
 @data.get("/bars/u/{uid}/stacktime")
 def stacktime_bar(uid: str):
     """U-130: one bar's layers — interval from the layer before · its ratio to the bar's median · pause · late."""

@@ -104,33 +104,50 @@ def cached_table(ds: Path, bf: pd.DataFrame) -> pd.DataFrame:
     return tab
 
 
-def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str) -> dict:
-    """One bar: per index its value · the group used (level · n) · median · mad · z (signed MADs from the median) · the
-    percentile among the data set's clean bars · signed (the column takes both signs)."""
-    row = bf[bf["uid"].astype(str) == uid]
-    if row.empty:
+class Ctx:
+    """What a bar's answer reads, counted once (6단계 — many bars at once): the clean bars' sorted columns (the percentile by
+    binary search) · whether a column takes both signs · the usual looked up by (level, equip, product, index)."""
+
+    def __init__(self, bf: pd.DataFrame, tab: pd.DataFrame):
+        c = clean(bf)
+        self.bf = bf.set_index(bf["uid"].astype(str), drop=False)
+        self.cols = {k: np.sort(c[k].dropna().to_numpy(dtype=float)) for k, _, _ in INDICES if k in c.columns}
+        self.usual = {(r.level, r.equip_id, r.product, r.index): r for r in tab.itertuples(index=False)}
+
+
+def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = None) -> dict:
+    """One bar (module doc) — `ctx`: counted once for many bars."""
+    cx = ctx or Ctx(bf, tab)
+    if uid not in cx.bf.index:
         return {"uid": uid, "found": False, "indices": []}
-    r = row.iloc[-1]
+    r = cx.bf.loc[[uid]].iloc[-1]
     eq, prod = str(r["equip_id"]), str(r["product"])
-    c = clean(bf)
     out = []
     for key, words, scale in INDICES:
-        if key not in bf.columns:
+        if key not in cx.cols:
             continue
         v = r[key]
         if v is None or (isinstance(v, float) and np.isnan(v)):
             continue
         g = None
         for level, e, p in (("model", eq, prod), ("equip", eq, ""), ("all", "", "")):
-            m = tab[(tab["level"] == level) & (tab["equip_id"] == e) & (tab["product"] == p) & (tab["index"] == key)]
-            if not m.empty and int(m.iloc[0]["n"]) >= MIN_GROUP:
-                g = m.iloc[0]
+            m = cx.usual.get((level, e, p, key))
+            if m is not None and int(m.n) >= MIN_GROUP:
+                g = m
                 break
-        col = c[key].dropna().to_numpy(dtype=float)
-        pct = float((col < float(v)).mean() * 100 + (col == float(v)).mean() * 50) if col.size else None
-        mad = float(g["mad"]) if g is not None else None
-        z = (float(v) - float(g["median"])) / (MAD_K * mad) if g is not None and mad and mad > 0 else None
-        out.append({"key": key, "words": words, "scale": scale, "value": float(v), "signed": bool(col.size and (col < 0).any()),
-                    "level": g["level"] if g is not None else None, "n": int(g["n"]) if g is not None else 0,
-                    "median": float(g["median"]) if g is not None else None, "mad": mad, "z": z, "pct": pct})
+        col = cx.cols[key]
+        x = float(v)
+        pct = float((np.searchsorted(col, x, "left") + np.searchsorted(col, x, "right")) / 2 / col.size * 100) if col.size else None
+        mad = float(g.mad) if g is not None else None
+        z = (x - float(g.median)) / (MAD_K * mad) if g is not None and mad and mad > 0 else None
+        out.append({"key": key, "words": words, "scale": scale, "value": x, "signed": bool(col.size and col[0] < 0),
+                    "level": g.level if g is not None else None, "n": int(g.n) if g is not None else 0,
+                    "median": float(g.median) if g is not None else None, "mad": mad, "z": z, "pct": pct})
     return {"uid": uid, "found": True, "equip_id": eq, "product": prod, "min_group": MIN_GROUP, "indices": out}
+
+
+def bars_norm(bf: pd.DataFrame, tab: pd.DataFrame, uids: list[str]) -> dict:
+    """Many bars (6단계 형상 지수 — one table): each bar's answer, counted once · the found ones only (`missing`: the others)."""
+    cx = Ctx(bf, tab)
+    rows = [bar_norm(bf, tab, u, cx) for u in dict.fromkeys(uids)]
+    return {"bars": [x for x in rows if x["found"]], "missing": [x["uid"] for x in rows if not x["found"]], "min_group": MIN_GROUP}

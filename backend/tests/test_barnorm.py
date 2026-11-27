@@ -58,3 +58,36 @@ def test_the_table_is_kept_with_the_stamp(tmp_path):
     (tmp_path / "dataset.json").write_text(json.dumps({"updated": "b", "n_bars": 10}), encoding="utf-8")
     t3 = barnorm.cached_table(tmp_path, bf.iloc[:10])
     assert len(t3) < len(t1)  # (changed: counted again)
+
+
+def test_many_bars_at_once_are_each_bars_own_answer():
+    bf = frame()
+    tab = barnorm.table(bf)
+    uids = ["E1|M1|0", "E1|M2|3", "E2|M1|5", "nope"]
+    many = barnorm.bars_norm(bf, tab, uids)
+    assert [b["uid"] for b in many["bars"]] == uids[:3] and many["missing"] == ["nope"]
+    for b in many["bars"]:
+        assert b == barnorm.bar_norm(bf, tab, b["uid"])  # (counted once — the same answer as one by one)
+
+
+def test_the_endpoints_answer_through_the_api(synth, tmp_path_factory):
+    """/bars/u/{uid}/norm and POST /bars/norm on the synthetic data set — the module loads (main imports) and the batch is
+    each bar's own answer."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.store import Settings, store
+    from conftest import DatasetClient
+    store.settings = Settings(raw_dir=synth["raw"], meta_dir=synth["meta"], datasets_dir=tmp_path_factory.mktemp("datasets"),
+                              incoming_dir=tmp_path_factory.mktemp("incoming"))
+    store.data = None
+    with TestClient(app) as c:
+        cl = DatasetClient(c)
+        cl.get("/equipments")
+        uids = store.bf["uid"].astype(str).tolist()[:3]
+        one = cl.get(f"/bars/u/{uids[0]}/norm")
+        assert one.status_code == 200 and one.json()["indices"]
+        many = cl.post("/bars/norm", json={"uids": uids}).json()
+        assert [b["uid"] for b in many["bars"]] == uids
+        assert many["bars"][0]["indices"] == one.json()["indices"]
+        assert cl.get("/bars/u/nope/norm").status_code == 404
