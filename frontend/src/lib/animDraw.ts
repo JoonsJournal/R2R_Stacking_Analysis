@@ -90,10 +90,13 @@ export interface Draw {
   join: boolean; arrows: 'split' | 'one' | 'off'; maxUm: number; agePhase: number; flash: string | null; stopped: boolean; square: boolean;
   tag?: string; // RC7 4-4: "Bar5 · 132층" on the picture in every state (the line above can scroll away in a small window)
   modes?: boolean; // 2.6 the mode bars (the layer's move in the eight modes of the corner cameras)
+  /** 5단계 차례 7 · 애니메이션 걸음 6: a 2판 window's colours by name (its theme) and its smallest text; none: as rc8 drew. */
+  ink?: (name: string, old: string) => string; small?: number;
 }
 
 /** One frame on the canvas (7.1 rule 5: only drawing — no state, nothing allocated beyond the few points). */
 export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, d: FpLayers, v: View, s: Draw, hl: number | null): { pts: [number, number][] } {
+  const ink = s.ink ?? ((_n: string, old: string) => old);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
   const ax = Math.max(1, ...d.cams.map((c) => Math.abs(c.xy[0]))), by = Math.max(1, ...d.cams.map((c) => Math.abs(c.xy[1])));
@@ -113,7 +116,7 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, d: FpL
     for (const c of order) {
       const p = at(c, ms[c]); if (!p || dot <= 0) continue;
       ctx.beginPath(); ctx.arc(p[0], p[1], dot, 0, Math.PI * 2);
-      if (hollow) { ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke(); } else { ctx.fillStyle = color; ctx.fill(); if (edge) { ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); } }
+      if (hollow) { ctx.fillStyle = ink('chart-paper', '#fff'); ctx.fill(); ctx.stroke(); } else { ctx.fillStyle = color; ctx.fill(); if (edge) { ctx.lineWidth = 2; ctx.strokeStyle = ink('chart-paper', '#fff'); ctx.stroke(); } }
     }
     ctx.globalAlpha = 1;
   };
@@ -185,14 +188,14 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, d: FpL
   d.cams.forEach((cm, c) => {
     const sx = Math.sign(cm.xy[0]) || 1, sy = Math.sign(cm.xy[1]) || 1;
     const x = cx + (cm.xy[0] / ax) * hx + sx * 46, y = cy - (cm.xy[1] / by) * hy - sy * 40;
-    ctx.fillStyle = CAM_COLORS[cm.corner ?? ''] ?? '#5B6470';
+    const cc = cm.corner ?? ''; ctx.fillStyle = /^(TL|TR|BR|BL)$/.test(cc) ? ink(`baro-cam-${cc.toLowerCase()}`, CAM_COLORS[cc]) : CAM_COLORS[cc] ?? ink('chart-tick', '#5B6470');
     ctx.fillText(cm.name, x, y + 4);
     const p = at(c, s.now[c]);
     if (hl === c && p) { ctx.beginPath(); ctx.arc(p[0], p[1], 11, 0, Math.PI * 2); ctx.strokeStyle = ctx.fillStyle as string; ctx.lineWidth = 2; ctx.stroke(); }
   });
-  if (s.modes) drawModes(ctx, H, d, s.now, s.maxUm);
+  if (s.modes) drawModes(ctx, H, d, s.now, s.maxUm, ink, s.small);
   if (s.flash) { ctx.font = 'bold 28px system-ui, sans-serif'; ctx.fillStyle = LAYER.now; ctx.globalAlpha = 0.8; ctx.fillText(s.flash, cx, cy + 10); ctx.globalAlpha = 1; }
-  if (s.tag) { ctx.save(); ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#1C1F24'; ctx.fillText(s.tag, 10, 8); ctx.restore(); }
+  if (s.tag) { ctx.save(); ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = ink('chart-label', '#1C1F24'); ctx.fillText(s.tag, 10, 8); ctx.restore(); }
   return { pts: s.now.map((m, c) => at(c, m) ?? [-1e6, -1e6]) };
 }
 
@@ -209,18 +212,18 @@ export function modesOf(d: FpLayers, now: ([number, number] | null)[]): number[]
     mean((x) => xi(x) * eta(x) * x.m![0]), mean((x) => xi(x) * eta(x) * x.m![1])];
 }
 
-function drawModes(ctx: CanvasRenderingContext2D, H: number, d: FpLayers, now: ([number, number] | null)[], maxUm: number) {
+function drawModes(ctx: CanvasRenderingContext2D, H: number, d: FpLayers, now: ([number, number] | null)[], maxUm: number, ink: (name: string, old: string) => string, small?: number) {
   const m = modesOf(d, now);
   if (!m || maxUm <= 0) return;
   const x0 = 12, y0 = H - 12, w = 24, h = 34;
-  ctx.font = '9px system-ui, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillStyle = '#5B6470'; ctx.fillText(`모드 (막대 끝 = ${maxUm.toFixed(1)} µm)`, x0 + 4 * (w + 4), y0 - 2 * h - 8);
+  ctx.font = `${small ?? 9}px system-ui, sans-serif`; ctx.textAlign = 'center';
+  ctx.fillStyle = ink('chart-tick', '#5B6470'); ctx.fillText(`모드 (막대 끝 = ${maxUm.toFixed(1)} µm)`, x0 + 4 * (w + 4), y0 - 2 * h - 8);
   ctx.strokeStyle = '#C8CDD3'; ctx.beginPath(); ctx.moveTo(x0, y0 - h - 10); ctx.lineTo(x0 + 8 * (w + 4), y0 - h - 10); ctx.stroke();
   m.forEach((v, i) => {
     const bh = Math.max(-h, Math.min(h, (v / maxUm) * h)), x = x0 + i * (w + 4);
     ctx.fillStyle = LAYER.now; ctx.globalAlpha = 0.8;
     ctx.fillRect(x, y0 - h - 10 - Math.max(0, bh), w, Math.abs(bh));
-    ctx.globalAlpha = 1; ctx.fillStyle = '#5B6470';
+    ctx.globalAlpha = 1; ctx.fillStyle = ink('chart-tick', '#5B6470');
     ctx.fillText(MODE_LABEL[i], x + w / 2, y0);
   });
 }

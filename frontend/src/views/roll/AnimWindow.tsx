@@ -22,6 +22,7 @@ import { useWinOpt } from '../../lib/winOpt';
 import { WinViewContext } from '../../lib/winView';
 import { WinLinkContext } from '../../lib/winLink';
 import { useWinWords } from '../../lib/winStore';
+import { usePaint } from '../../lib/chartPaint';
 import { useRollTrend } from '../../lib/rollTrend';
 import { Lko } from '../../lib/labels';
 import { LAYER, PLAYHEAD } from '../../lib/palette';
@@ -40,6 +41,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   // (5단계 차례 7 · 애니메이션 걸음 2: a 2판 window — its parity · data set come from the window; the old link stays the old
   //  frame's. The context itself, not useWinView: that one listens to the old store's play state — a render a frame, ANIMATION 10.1 #24)
   const H = useContext(WinViewContext);
+  const { pc: paintC, on: paintOn } = usePaint(); // (걸음 6: a 2판 window's colours and smallest text on the canvas — none in the old frame)
   const wd = useWinWords(); // (걸음 6: the words from terms in a 2판 window — rc8's exactly in the old frame)
   const HL = useContext(WinLinkContext); // (걸음 3: the window's link — its commands (the keys) come here; none in the old frame)
   // 걸음 4: the one selection · the play head · ④ — the old modules in the old frame (as they were); in a 2판 window the
@@ -146,7 +148,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
     if (canvas.width !== Math.round(W * r)) { canvas.width = Math.round(W * r); canvas.height = Math.round(H * r); }
     ctx.save(); ctx.scale(r, r);
     const drawn = draw(ctx, W, H, d, c.view, { ref: d.cams.map(() => [0, 0]), start: barStart(d, kind, ref, bi, odd), now: moveBetween(d, kind, ref, seq, sp_, smooth && c.playing),
-      startsAgo, sameAgo, trail, trailLine: line, join, arrows, maxUm, agePhase, flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl);
+      startsAgo, sameAgo, trail, trailLine: line, join, arrows, maxUm, agePhase, ...(paintOn ? { ink: paintC, small: 12 } : {}), flash: t - c.flashT < 700 ? d.bars[bi].label : null, stopped: state === 'stopped' && !c.playing, square, modes: modesOn, tag: `${d.bars[bi].label} · ${L}층` }, hl);
     ctx.restore();
     if (!LS.announce && !c.playing) canvas.dataset.pts = JSON.stringify(drawn.pts.map((q) => [Math.round(q[0]), Math.round(q[1])])); // (a 2판 window, paused: the corners' places — where a tooltip is; the old frame: none)
     if (diagEl.current) { const t = diagOn ? cellOf.get(d.bars[bi].uid) ?? '' : ''; if (diagEl.current.textContent !== t) diagEl.current.textContent = t; }
@@ -171,7 +173,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         if (same) LS.keep();
         LS.choose({ roll: d.bars[seq.bar[i]].roll, uid: d.bars[seq.bar[i]].uid, layer: d.bars[seq.bar[i]].layer[seq.k[i]], ...(same ? {} : { span: null }) }); mineN.current = LS.get().n;
       } }
-  }, [d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS]);  
+  }, [d, seq, ref, kind, nStart, nSame, trailSec, unit, join, arrows, maxUm, smooth, square, factor, hl, state, loop, speed, stepsOf, toSeqPos, modesOn, diagOn, cellOf, span, LS, paintOn, paintC]);  
   const frameRef = useRef(frame);
   frameRef.current = frame;
   useEffect(() => {  // one loop for the window's life: it draws what frameRef holds now
@@ -494,8 +496,8 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         {btn('nextbar', '⏩', wd('baro.an.nextBarTip', { k: keyName() }, `다음 bar 의 시작 — ${keyName()}+→`), () => barStep(1))}
         {btn('last', wd('baro.an.last', {}, "⏭ 마지막으로"), wd('baro.an.lastTip', {}, "마지막으로 — End"), () => goto(stepsOf()))}
         <label className="row small" style={{ gap: 3 }}><input type="checkbox" checked={loop} data-testid="anim-loop" onChange={(e) => setLoop(e.target.checked)} /> {wd('baro.an.loop', {}, "되풀이")}</label>
-        <span className="seg" role="group" aria-label="재생 단위">{([['layer', wd('baro.an.unitLayer', {}, "층마다")], ['bar', wd('baro.an.unitBar', {}, "bar 마다")]] as const).map(([k, l]) => (
-          <button key={k} type="button" className={unit === k ? 'on' : ''} data-testid={`anim-unit-${k}`} onClick={() => { stop(); setUnit(k); }}>{l}</button>))}</span>
+        {!V.hosted && <span className="seg" role="group" aria-label="재생 단위">{/* (걸음 6: a 2판 window's tool row has it) */}{([['layer', wd('baro.an.unitLayer', {}, "층마다")], ['bar', wd('baro.an.unitBar', {}, "bar 마다")]] as const).map(([k, l]) => (
+          <button key={k} type="button" className={unit === k ? 'on' : ''} data-testid={`anim-unit-${k}`} onClick={() => { stop(); setUnit(k); }}>{l}</button>))}</span>}
       </div>
       <div className="row small" style={{ gap: 6, marginTop: 4 }} data-testid="anim-speed-row">{wd('baro.an.speed', {}, "속도")}
         <input type="range" min={0} max={ticks.length - 1} step={0.01} value={spIdx} data-testid="anim-speed-range" style={{ width: 220 }}

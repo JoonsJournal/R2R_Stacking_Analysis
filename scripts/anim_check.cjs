@@ -42,7 +42,7 @@ const BASE = process.argv[2];
     await w.locator('.core-win-tools [data-cmd="opt.rollanim.parity.all"]').click(); await p.waitForTimeout(600);
     check(`전체 on the tool row → all layers (${await anim.getAttribute('data-parity')})`, (await anim.getAttribute('data-parity')) === 'all', null);
     { // 걸음 6: rc8's own controls the window has (tool row · options · [?]) are not drawn in it
-      const dup = await body.evaluate((e) => ['anim-kind-raw', 'anim-parity-all', 'anim-hint', 'anim-modes', 'anim-diag-on', 'anim-arrows-split'].filter((id) => e.querySelector(`[data-testid=${id}]`)));
+      const dup = await body.evaluate((e) => ['anim-kind-raw', 'anim-parity-all', 'anim-hint', 'anim-modes', 'anim-diag-on', 'anim-arrows-split', 'anim-unit-layer'].filter((id) => e.querySelector(`[data-testid=${id}]`)));
       const head = await body.evaluate((e) => [...e.querySelectorAll('b')].some((b) => /^애니메이션 —/.test(b.textContent ?? '')));
       check(`rc8's own controls not drawn in the window (${dup.join(' ') || 'none'}) · its head line (${head})`, dup.length === 0 && !head, { dup, head });
     }

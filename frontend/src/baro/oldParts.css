@@ -60,3 +60,6 @@
    does the same — type12.css) · rc8's badge has a near-white paint of its own, unread in the dark theme (1.11 : 1) */
 .baro-old .lh-axis, .baro-old .lh-ticks span { font-size: 12px; }
 .baro-old .badge { background: var(--panel); }
+/* 5단계 차례 7 · 애니메이션 걸음 6 (measured: 어둡게 · 1920): rc8's playback bar paints var(--grid, #EEF0F3) — the 2판 frame has
+   no --grid, so a near-white band in the dark theme · its bar marks var(--border, …) stay */
+.baro-old .anim-scrub { background: var(--chart-rule-faint) !important; }
