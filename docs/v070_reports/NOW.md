@@ -1,3 +1,9 @@
+점검 요청: 있음 — **차례 7 걸음 2 · 3** `6165121`(멈춤 표식) · `7e1733a`(경과 시간 서버) · `6c3b522`(경과 시간 화면) · Q3 `ac60c1b` · **바로잡음** `8fbca94`. (core 0 · barshape 0). **먼저 볼 파일 셋**: `frontend/src/lib/axisMarks.ts` · `backend/app/matrix.py`(TIME_MODE) · `frontend/src/views/roll/matrixUtil.ts`(minutes · timeLine)
+  - 걸음 2: FP 연속 차트의 줄마다 멈춘 층 ▼ · 늦은 층 툴팁 · 옵션 '멈춤 표시'(종류 · 처음 켬 · 옛 틀은 물음도 없음). 걸음 3: 경과 시간(롤 시작 = 0 · 쉼 = 틈 · NG 는 그때 · 더미 띠는 d0 부터 · 열 평균 끔 + 까닭 · 다른 기준은 글자 하나 다르지 않음). Q3: stacktime.parquet + 데이터 세트 도장 — 바뀌면 지우고 다시 셈.
+  - **바로잡음**: 걸음 0 의 'src.dummy.t_from 은 지금 없음'은 틀림 — 받는 곳이 U-133 부터 적고 있었음(찾을 때 출력을 잘라 놓침) → Q2 (가)는 할 일 없음. 경과 시간 물음의 col_mode 무늬 한 줄이 `6165121`(걸음 2)에 섞여 들어감.
+  - 시험(빼면 짐): test_stacktime 넷(+ 늦은 층 목록 · 저장 파일의 도장) · test_db_load_api +2(경과 시간 · 더미 d0) · pause_marks_check 셋(처음엔 꺼도 ▼ 가 남았음 → 그리기 다시) · matrix_time_check 다섯 · dummy_matrix_check +1(띠 17 = d0 17) · FP 연속 차트 시험 다섯 · matrix 24 · cards 11 · old_spec_map --run RollFpRun 33 / 33 · 360 · 매트릭스 파일 24 / 24 · 362 · 단위 522. U-번호와 부딪치는 줄: 없음.
+  - 다음: 오늘 밤 옛 틀 e2e 전부(작업 트리) · rc3(12/1) 준비. 두 창(층 히트맵 · 애니메이션)은 rc4.
+
 점검 요청: 있음 — **차례 7 걸음 1 적층 시간의 표** `9ec0f61`(app 새 모듈 + 물음 둘 · barshape 0 · core 0). **먼저 볼 파일 셋**: `backend/app/stacktime.py` · `backend/tests/test_stacktime.py`(따로 셈) · `backend/app/main.py`(stacktime 두 물음)
   - U-130 의 규칙 그대로(늦음 × 3 · 멈춤 × 5 · 30 초 · 주기 = 늦은 층을 뺀 평균) · 제품 층만 · 세 열만 읽음 · 물음마다 메모리(디스크 둠은 걸음 0 Q3 의 답 뒤).
   - 시험(빼면 짐): field_time_check.py 의 줄과 bar 마다 같음(늦음 3 → 2 · 멈춤 30 → 300 초로 바꾸면 짐 — 처음엔 늦음 2 배가 지나갔음 → 2.5 배 간격을 넣어 가름) · 시험 DB 의 하루로 물음 둘. 파일 데이터 세트는 층 시각이 없어 빈 답.
