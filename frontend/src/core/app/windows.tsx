@@ -50,7 +50,7 @@ export function BoardArea({ def, W, S, B, showPicked, goExplorer, cover, onStart
   };
   return (
     <div className="core-board-wrap" data-area="board">
-      <BoardTabs tabs={B.boards.list.map((b, i) => ({ id: b.id, label: t('core.board.name', { n: i + 1 }) }))} active={B.board.id} onPick={B.pick} onAdd={B.add} />
+      <BoardTabs tabs={B.boards.list.map((b, i) => ({ id: b.id, label: b.name || t('core.board.name', { n: i + 1 }), name: b.name }))} active={B.board.id} onPick={B.pick} onAdd={B.add} onRename={B.rename} />
       <Board layout={B.layout} over={<>
         <SayLine say={W.say} />
         {!anyWindow && (

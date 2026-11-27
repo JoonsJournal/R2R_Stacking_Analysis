@@ -2,7 +2,7 @@
 // opens a new one — said), changing the layout (windows that do not fit move to a new board — said), adding one.
 import { newId } from '../platform';
 import { t } from '../terms';
-import { addBoard, boardsOf, closeBoard, openWindow, pickBoard, setLayout, type Layout } from '../ws/board';
+import { addBoard, boardsOf, closeBoard, openWindow, pickBoard, renameBoard, setLayout, type Layout } from '../ws/board';
 import type { Change } from '../ws/model';
 import { view, type Workspace } from '../ws/view';
 import { GROUP } from './selection';
@@ -31,6 +31,8 @@ export function useBoards(W: World) {
     /** F1: close a board (the active one by default) — not the last. */
     close: (id?: string) => { const c = closeBoard(view(W.ws.model), { host: W.host, board: id ?? board.id, keep: [GROUP] }); if (c) W.act(c); },
     pick: (id: string) => W.act(pickBoard(view(W.ws.model), { host: W.host, board: id })),
+    /** 5단계 차례 8 걸음 1: a board's name (empty: back to "작업판 n"). */
+    rename: (id: string, name: string) => { const c = renameBoard(view(W.ws.model), { host: W.host, board: id, name }); if (c.length) W.act(c); },
   };
 }
 export type Boards = ReturnType<typeof useBoards>;

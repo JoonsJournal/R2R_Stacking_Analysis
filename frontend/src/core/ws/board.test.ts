@@ -1,7 +1,7 @@
 // Boards of a frame (ARCH_01 6.1 · stage 4 step 2 ①): open · close · layout · tabs — on the model, through `apply`.
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, openBoard, moveWindow, openWindow, pickBoard, setLayout, slotOf } from './board';
+import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, openBoard, moveWindow, openWindow, pickBoard, renameBoard, setLayout, slotOf } from './board';
 import { K, openWs, value, wsFromText, wsToText } from './model';
 import { view } from './view';
 import { keyOf } from '../targets/types';
@@ -276,3 +276,22 @@ describe('F2 ⑤: a new board, one bound window per set (review S5-17)', () => {
   });
 });
 
+
+
+describe('naming a board (5단계 차례 8 걸음 1)', () => {
+  it('a name kept (trimmed · 40 at most) · empty: back to none · the others as they were · through the text', () => {
+    const f = frame();
+    f.open(); f.ws.apply(addBoard(f.w(), { host: H, board: 'b2' }));
+    f.ws.apply(renameBoard(f.w(), { host: H, board: 'b2', name: '  오전 견줌  ' }));
+    expect(f.boards().list.map((b) => b.name)).toEqual([undefined, '오전 견줌']);
+    expect(renameBoard(f.w(), { host: H, board: 'b2', name: '오전 견줌' })).toEqual([]); // (the same: no act)
+    expect(renameBoard(f.w(), { host: H, board: 'nope', name: 'x' })).toEqual([]);
+    f.ws.apply(renameBoard(f.w(), { host: H, board: 'b2', name: 'x'.repeat(60) }));
+    expect(f.boards().list[1].name).toHaveLength(40);
+    const again = view(wsFromText(wsToText(f.ws.model)) as never);
+    expect(boardsOf(again, H).list[1].name).toHaveLength(40);
+    f.ws.apply(renameBoard(f.w(), { host: H, board: 'b2', name: '   ' }));
+    expect(f.boards().list[1]).toEqual({ id: 'b2', layout: f.boards().list[1].layout, slots: f.boards().list[1].slots }); // (no name left)
+    expect(f.boards().list[0].slots).toEqual(boardsOf(f.w(), H).list[0].slots);
+  });
+});

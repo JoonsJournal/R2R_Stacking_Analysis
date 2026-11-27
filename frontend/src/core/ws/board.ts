@@ -7,7 +7,7 @@ import type { Workspace } from './view';
 import type { Binding, TargetSet } from '../targets/types';
 
 export type Layout = 'one' | 'two' | 'four';
-export type Board = { id: string; layout: Layout; slots: (string | null)[] };
+export type Board = { id: string; layout: Layout; slots: (string | null)[]; /** 5단계 차례 8 걸음 1: its own name (none: "작업판 n") */ name?: string };
 export type Boards = { list: Board[]; active: string };
 
 export const SHOWN: Record<Layout, number> = { one: 1, two: 2, four: 4 };
@@ -193,6 +193,17 @@ export function setLayout(w: Workspace, o: { host: string; board: string; layout
 export function addBoard(w: Workspace, o: { host: string; board: string }): Change[] {
   const b = boardsOf(w, o.host);
   return [put(o.host, { list: [...b.list, empty(o.board)], active: o.board })];
+}
+
+/** 5단계 차례 8 걸음 1: name a board (its tab) — trimmed, at most 40 characters; empty: back to "작업판 n". */
+export function renameBoard(w: Workspace, o: { host: string; board: string; name: string }): Change[] {
+  const b = boardsOf(w, o.host);
+  const board = b.list.find((x) => x.id === o.board);
+  if (!board) return [];
+  const name = o.name.trim().slice(0, 40);
+  if ((board.name ?? '') === name) return [];
+  const { name: _old, ...rest } = board; void _old;
+  return [put(o.host, replace(b, name ? { ...rest, name } : rest))];
 }
 
 /** Show another board tab. */

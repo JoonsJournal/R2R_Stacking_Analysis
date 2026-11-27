@@ -139,14 +139,24 @@ export function Explorer({ rows, onRow, onToggle, head, filter, onFilter, filter
 // ── work board ──────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Layout = 'one' | 'two' | 'four';
 /** The board tabs (ARCH_01 6.1 — boards of a frame): shown when there are two or more; [+] adds one. */
-export function BoardTabs({ tabs, active, onPick, onAdd }: { tabs: { id: string; label: string }[]; active: string; onPick: (id: string) => void; onAdd: () => void }) {
+export function BoardTabs({ tabs, active, onPick, onAdd, onRename }: { tabs: { id: string; label: string; name?: string }[]; active: string; onPick: (id: string) => void; onAdd: () => void;
+  /** 5단계 차례 8 걸음 1: a double click on a tab names it (Enter · leaving the field keeps it · Esc does not) */ onRename?: (id: string, name: string) => void }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const cancelled = useRef(false);
+  useOnTop(editing != null, () => { cancelled.current = true; setEditing(null); }); // (Esc is the frame's — it closes this first: the old name stays)
   if (tabs.length < 2) return null;
   return (
     <div className="core-board-tabs" role="tablist" aria-label={t('core.board.tabs')} data-area="board-tabs">
-      {tabs.map((x) => (
+      {tabs.map((x) => (editing === x.id ? (
+        <input key={x.id} className="t-body core-tab on core-tab-edit" data-board={x.id} data-testid="board-name" aria-label={t('core.board.rename')} autoFocus
+          defaultValue={x.name ?? ''} placeholder={x.label} maxLength={40}
+          onFocus={() => { cancelled.current = false; }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { onRename?.(x.id, e.currentTarget.value); cancelled.current = true; setEditing(null); } }}
+          onBlur={(e) => { if (!cancelled.current) onRename?.(x.id, e.currentTarget.value); setEditing(null); }} />
+      ) : (
         <button key={x.id} type="button" role="tab" aria-selected={x.id === active} className={x.id === active ? 't-strong core-tab on' : 't-body core-tab'}
-          onClick={() => onPick(x.id)} data-board={x.id}>{x.label}</button>
-      ))}
+          onClick={() => onPick(x.id)} onDoubleClick={() => { if (onRename) setEditing(x.id); }} data-board={x.id} {...tip({ name: x.label, one: onRename ? t('core.board.renameTip') : undefined })}>{x.label}</button>
+      )))}
       <button type="button" className="core-tbtn" {...tip({ name: t('core.board.add') })} aria-label={t('core.board.add')} onClick={onAdd} data-cmd="board.add"><Icon name="plus" size={16} /></button>
     </div>
   );
