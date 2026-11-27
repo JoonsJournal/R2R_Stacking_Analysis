@@ -18,7 +18,7 @@ import { view } from '../ws/view';
 import { windowId } from './world';
 import { defineCommands, offOf, ribbonOf, toolsOf, type CmdCtx } from '../commands';
 import { copyText, newId } from '../platform';
-import { moveWindow, openBoard } from '../ws/board';
+import { moveWindow, openBoard, SHOWN } from '../ws/board';
 import { resolve, splitBy, type TargetRef, type TargetSet } from '../targets';
 import { keyOf } from '../targets/types';
 import { t } from '../terms';
@@ -159,6 +159,16 @@ export function FrameApp({ def }: { def: AppDef }) {
     // (noopener: a tab opened by script copies this tab's session store — its window id — and would be taken for a copy)
     const u = new URL(location.href); u.searchParams.set('take', id); window.open(u.toString(), '_blank', 'noopener');
   } }]]);
+  // 5단계 차례 8 걸음 4: a window's place without the mouse — the next slot of its board (the two change places) · the next board
+  const winPlaceLine = (id?: string) => {
+    if (!id || !W.w.windows[id]) return [];
+    const n = SHOWN[B.layout], i = B.board.slots.indexOf(id), k = B.boards.list.findIndex((x) => x.id === B.board.id);
+    const rows = [
+      ...(n > 1 && i >= 0 ? [{ id: 'win.swapNext', text: t('core.cmd.winSwapNext'), run: () => B.place(id, { slot: (i + 1) % n }) }] : []),
+      ...(B.boards.list.length > 1 ? [{ id: 'win.toNextBoard', text: t('core.cmd.winToNextBoard'), run: () => B.place(id, { board: B.boards.list[(k + 1) % B.boards.list.length].id }) }] : []),
+    ];
+    return rows.length ? [rows] : [];
+  };
   const winTools = (id: string) => {
     const k = W.w.windows[id] ? def.kinds.get(W.w.windows[id].kind) : undefined;
     if (!k) return [];
@@ -211,7 +221,7 @@ export function FrameApp({ def }: { def: AppDef }) {
       {dialog && <Dialog title={dialog.title} close={() => setDialog(null)}>{dialog.body}</Dialog>}
       </>} />
       {D.open && <DetailArea def={def} W={W} S={S} D={D} source={source} nameOf={nameOf} winLine={D.followWin ? reports[D.followWin]?.line ?? null : null} />}
-      {menu && <QuickMenu x={menu.x} y={menu.y} head={menu.head ?? (menu.ref ? nameOf(menu.ref) : '')} groups={[...menuGroups(cmds, menu.win ? ctxOf(menu.win) : ctx(), menu.ref, run, menu.place, menu.refs, def.kinds, firstKind), ...(!menu.place || menu.place === 'empty' ? winTabLine(menu.win) : []), ...winOptionsLine(menu.win)]} close={closeMenu} />}
+      {menu && <QuickMenu x={menu.x} y={menu.y} head={menu.head ?? (menu.ref ? nameOf(menu.ref) : '')} groups={[...menuGroups(cmds, menu.win ? ctxOf(menu.win) : ctx(), menu.ref, run, menu.place, menu.refs, def.kinds, firstKind), ...(!menu.place || menu.place === 'empty' ? [...winPlaceLine(menu.win), ...winTabLine(menu.win)] : []), ...winOptionsLine(menu.win)]} close={closeMenu} />}
       <StatusLine items={[t('core.status.ready'), { id: 'status.jobs', text: t('core.status.jobs', { n: jobs.length }), run: () => setJobsOpen(true) },
         t(W.th === 'dark' ? 'core.theme.dark' : 'core.theme.light')]} />
       {jobsOpen && def.jobs && (

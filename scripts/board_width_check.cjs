@@ -13,7 +13,7 @@ const BASE = process.argv[2];
     const p = await (await b.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
     p.on('pageerror', (x) => errors.push(String(x).slice(0, 160)));
     const closeStart = async () => { if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); } };
-    await p.goto(`${BASE}/?shell=v07`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1000); await closeStart();
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(1000); await closeStart();
     await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="board.add"]'); await p.waitForTimeout(400); await closeStart();
     for (let i = 0; i < 2; i++) { await p.click('.core-rbtn[data-cmd^="open."]'); await p.waitForTimeout(300); }
     const board = p.locator('.core-board').first();
@@ -44,6 +44,21 @@ const BASE = process.argv[2];
     await p.mouse.move(sy.x + sy.width / 2, bb.y + bb.height * 0.7, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(500);
     const t1 = await top();
     check(`2 × 2: the top · bottom split dragged to 70 % — the top row's share ${t1?.toFixed(2)}`, t1 != null && Math.abs(t1 - 0.7) < 0.04, t1);
+    { // 걸음 4: not below a window's smallest body — two animations (min 420 × 320) side by side: a drag to 5 % stops where the left one still fits
+      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="board.add"]'); await p.waitForTimeout(400); await closeStart();
+      const lv = (l) => p.locator(`[role=treeitem][aria-level="${l}"]`);
+      if ((await lv(2).nth(0).getAttribute('aria-expanded')) !== 'true') { await lv(2).nth(0).locator('.core-fold').click(); await p.waitForTimeout(400); }
+      if ((await lv(3).nth(0).getAttribute('aria-expanded')) !== 'true') { await lv(3).nth(0).locator('.core-fold').click(); await p.waitForTimeout(400); }
+      await lv(4).nth(0).click(); await p.waitForTimeout(300);
+      await p.click('.core-ribbon-tabs [data-tab="tab.roll"]');
+      for (let i = 0; i < 2; i++) { await p.click('.core-ribbon [data-cmd="open.rollanim"]'); await p.waitForTimeout(400); }
+      await p.locator('[data-testid=anim-canvas]').nth(1).waitFor({ timeout: 90000 }); await p.waitForTimeout(800);
+      const bb = await p.locator('.core-board').first().boundingBox(), s5 = await p.getByTestId('board-split-x').boundingBox();
+      await p.mouse.move(s5.x + s5.width / 2, s5.y + s5.height / 2); await p.mouse.down();
+      await p.mouse.move(bb.x + bb.width * 0.05, s5.y + s5.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(600);
+      const s6 = await share(), want = (420 + 12) / bb.width;
+      check(`two animations (min 420 px): a drag to 5 % stops at ${s6?.toFixed(2)} — the left one's smallest (${want.toFixed(2)}), above 0.2`, s6 != null && s6 > 0.25 && Math.abs(s6 - want) < 0.03, { s6, want });
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

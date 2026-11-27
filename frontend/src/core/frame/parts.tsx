@@ -169,7 +169,6 @@ export function Board({ layout, children, over, ratio, onRatio }: { layout: Layo
   const el = useRef<HTMLElement>(null);
   const [drag, setDrag] = useState<[number, number] | null>(null); // (while dragging: drawn here only — one act when let go)
   const [x, y] = drag ?? ratio ?? [0.5, 0.5];
-  const fit = (v: number) => Math.min(0.8, Math.max(0.2, v));
   const style = layout === 'two' ? { gridTemplate: `1fr / ${x}fr ${1 - x}fr` } : layout === 'four' ? { gridTemplate: `${y}fr ${1 - y}fr / ${x}fr ${1 - x}fr` } : undefined;
   const split = (axis: 0 | 1) => (
     <div key={axis} className={`core-board-split core-board-split-${axis ? 'y' : 'x'}`} data-testid={`board-split-${axis ? 'y' : 'x'}`} role="separator"
@@ -178,7 +177,12 @@ export function Board({ layout, children, over, ratio, onRatio }: { layout: Layo
         const box = el.current?.getBoundingClientRect(); if (!box) return;
         e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
         const start: [number, number] = [x, y];
-        const at = (ev: PointerEvent): [number, number] => (axis ? [start[0], fit((ev.clientY - box.top) / box.height)] : [fit((ev.clientX - box.left) / box.width), start[1]]);
+        // (걸음 4: not below a window's smallest body — the slots' mins as drawn; left/top: slots 0 · 2 / 0 · 1, right/bottom: 1 · 3 / 2 · 3)
+        const mins = [...(el.current?.querySelectorAll(':scope > .core-win') ?? [])].map((s) => { const m = s.querySelector<HTMLElement>('.core-win-min'); return [parseFloat(m?.style.minWidth ?? '') || 0, parseFloat(m?.style.minHeight ?? '') || 0]; });
+        const need = (ids: number[], k: 0 | 1) => Math.max(0, ...ids.map((i) => mins[i]?.[k] ?? 0)) + (k ? 96 : 12); // (+ the head · tool row · the gap)
+        const lim = (k: 0 | 1, size: number): [number, number] => { const a = k ? [0, 1] : [0, 2], z = k ? [2, 3] : [1, 3]; const lo = Math.max(0.2, need(a, k) / size), hi = Math.min(0.8, 1 - need(z, k) / size); return lo <= hi ? [lo, hi] : [0.5, 0.5]; };
+        const [xl, xh] = lim(0, box.width), [yl, yh] = lim(1, box.height);
+        const at = (ev: PointerEvent): [number, number] => (axis ? [start[0], Math.min(yh, Math.max(yl, (ev.clientY - box.top) / box.height))] : [Math.min(xh, Math.max(xl, (ev.clientX - box.left) / box.width)), start[1]]);
         const move = (ev: PointerEvent) => setDrag(at(ev));
         const up = (ev: PointerEvent) => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setDrag(null); onRatio?.(at(ev)); };
         window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
