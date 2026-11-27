@@ -1,3 +1,8 @@
+점검 요청: 있음 — **6단계 층 상세 첫 불** `791bcf9`. **먼저 볼 파일**: `frontend/src/baro/barShared.ts`(bar 를 묻기 · 번호 → 자리) · **사진 `docs/v070_reports/img/BL_barlayer_layer_d1920.png`(층 504 를 고른 때)**
+  - FP 연속 차트에서 고른 층 → '층 543 상세'(번호 그대로 주면 544 — 해 봄으로 짐). 옮긴 값: Panels 의 selectedLayer 도(파일마다 MOVED_IN).
+  - **사진에서 본 것(아직)**: rc8 의 층 그림의 글이 서로 겹치고 왼쪽 'FP1 TL' 이 잘림 — 240 px 에서 6.5 px 로 작아 보이지 않던 것을 창에서 560 px 로 키우니 드러남(크기와 무관한 rc8 의 꼴) → 이 창의 걸음 12 에 글을 고정 px 로 따로 그림. 잼은 0 · 0 · 0 이었음(SVG 글의 잼이 viewBox 의 줄임을 셈하지 않음 — 이 맞음도 알림).
+  - 시험(빼면 짐): barlayer_check 4 · bar3d 8 · old_spec_map --run Panels 12 / 12 · 136 · 단위 544. U-번호와 부딪치는 줄: 없음. 다음: 결론(차례).
+
 점검 요청: 있음 — **3D 첫 불의 잘못을 고침** `f1395cc`(받으신 `9aae508` 의 것 — 층 상세를 보며 스스로 찾음). 묶음은 층의 **번호**를, rc8 의 store 의 selectedLayer 는 그 bar 의 층 배열의 **자리**를 씀 → 3D 가 한 층 어긋나 그렸음(504 층 → 504 번째 자리 · 더미 · 홀짝이면 더 어긋남). host 가 번호 → 자리. 첫 불의 시험은 '묶음 → 몸'만 보아 못 잡았음 → 몸에 data-k · 서버의 층 목록과 견줌(번호를 그대로 주면 짐). bar3d_check 8 · 단위 544. 앞으로 옮기는 값마다 '번호인가 자리인가'를 barStore 의 줄에 적음.
 
 점검 요청: 있음 — **6단계 걸음 2 나(여러 bar 의 물음)** `6ac4b33` · **형상 지수 — 여럿을 한 표로** `8704bf0`. **먼저 볼 파일**: `frontend/src/baro/barIndexBody.tsx` · **사진 `docs/v070_reports/img/BI_barindex_d1920.png`(롤 하나 45 bar 의 표)**
