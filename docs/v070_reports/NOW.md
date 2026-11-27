@@ -1,3 +1,7 @@
+점검 요청: 있음 — **차례 8 걸음 2 작업판 넓이** `f789169`(**core** — 읽어 주실 것). **먼저 볼 파일**: `frontend/src/core/ws/board.ts`(setRatio) · `frontend/src/core/frame/parts.tsx`(Board — 경계 띠 · 끌기)
+  - 끌기 → 놓을 때 act 하나 · 0.2 ~ 0.8 · 두 번 누르면 반 · 반 · 판에 둠. 시험(빼면 짐): board.test +1 · board_width_check 6(ratio 를 넘기지 않으면 셋이 짐) · 보드 시험 넷 · 단위 535.
+  - 물음: 창의 min(애니메이션 420 × 320 …)보다 좁게 끌 수 있음 — 지금은 창의 몸이 스크롤. (가) 끌기를 두 창의 min 에서 멈춤 · (나) 그대로 — 기본: (가)를 걸음 3(자리) 때 함께. U-번호와 부딪치는 줄: 없음. 다음: 걸음 3(자리 — 창 머리를 끌어 칸 바꾸기 · core +50).
+
 점검 요청: 있음 — **S5-33 §4 (가)** `75b8679`(rc8 의 theme() 가 2판의 어둡게를 앎 · 한 줄) · 사진 열넷 `docs/v070_reports/img/DK_*_d1920.png`(받은 창 · 어둡게 1920 — 모두 0 · 0 · 0). **먼저 볼 파일**: `frontend/src/lib/theme.ts` · `scripts/dark_canvas_check.cjs`
   - 시험(빼면 짐): lib/theme.test 둘(고침을 빼 봄). dark_canvas_check 는 **고치기 전에도 모두 지남**(받은 창이 이미 2판의 이름으로 칠해 밝은 띠가 없었음 — 이 고침은 이름 없이 rc8 의 ink · 띠를 쓰는 곳의 안전망) → 문으로만 둠. old_spec_map 2 / 2 · 26 · 2판 열 · 단위 534.
   - **§3 Enter 확인**: 매트릭스 칸을 누른 뒤 Enter → 아무것도 열리지 않음 — **고치기 전에도 같음**(초점이 body · Enter 에 걸린 명령이 없음 · 나무의 Enter 만 엶) → 이 막음과 무관. 물음: 격자 창에서 Enter = 그 칸의 첫 창(open.default)을 새로 넣을지 — 기본: 넣음(차례 8 뒤 · core +10 쯤 · 점검 요청). 틀의 [?](map.ts)에는 Enter 가 이미 적혀 있음.
