@@ -27,7 +27,7 @@ export function Bar3DBody({ resolved, win, view }: BodyProps) {
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
   // (6단계 3D 의 나머지 ② ⑧: the deviation factor fitted to THIS bar when 자동 — rc8's Bar screen writes its own bar's fit into
   // the old store, which a 2판 window must not take · the manual factor the old setting for now — the window's option at step 7)
-  const autoX = useMemo(() => (detail ? autoExaggeration(maxDeviation(detail.layers.d), 2 * Math.max(...cornerArms(detail.nominal).map((p) => Math.abs(p[0])))) : null), [detail]);
+  const autoX = useMemo(() => (detail ? autoExaggeration(maxDeviation(detail.layers.d), 2 * cornerArms(detail.nominal).reduce((m, p) => Math.max(m, Math.abs(p[0])), 0)) : null), [detail]);
   const exag = ui.xyAuto && autoX != null ? autoX : ui.exaggeration;
   const hov = useGroupHover(view, uid); // (the group's pointer — for the checks)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
