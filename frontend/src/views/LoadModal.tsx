@@ -7,12 +7,12 @@ import { waitText } from '../lib/waitText';
 import { store, stored, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
 import { cancelWord, STALL_S, stallWord, useStall } from '../lib/stall';
-
-/** FEEDBACK_1127 F11 (가): the log draws its last lines only (a load of tens of thousands of lines made the page stop). */
-const LOG_SHOWN = 500;
 import { useUI } from '../store';
 import { period } from '../lib/format';
 import { downloadUrl } from '../lib/download';
+
+/** FEEDBACK_1127 F11 (가): the log draws its last lines only (a load of tens of thousands of lines made the page stop). */
+const LOG_SHOWN = 500;
 
 const STATE_ICON: Record<string, string> = { pending: '○', running: '◐', done: '●', warn: '▲' };
 const LEVEL_KO: Record<JobLog['level'], string> = { info: '정보', warn: '경고', error: '오류', dup: '중복', ng: 'NG 분할' };

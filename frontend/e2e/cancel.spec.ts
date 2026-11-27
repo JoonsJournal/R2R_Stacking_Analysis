@@ -56,6 +56,16 @@ test('FEEDBACK_1127 F11 (가): a load of thousands of log lines draws its last 5
   await expect(page.getByTestId('log-line').last()).toContainText('줄 1199');
 });
 
+test('S5-25 §3: the status line\'s stall names the stage (no "DB" while saving) and a refused cancel', async ({ page }) => {
+  test.setTimeout(60_000);
+  await startFake(page, [snap('running', { stage: 'save', not_cancellable: 'saving' })]);
+  const sb = page.getByTestId('sb-stall');
+  await expect(sb).toBeVisible({ timeout: 20_000 }); // (the progress has not moved for 10 s)
+  await expect(sb).toContainText('저장 중');
+  await expect(sb).not.toContainText('DB');
+  await expect(page.getByTestId('sb-job')).toContainText('저장 중 — 취소할 수 없음');
+});
+
 test('a cancelled load: the time it took, and the note when the socket was shut', async ({ page }) => {
   await startFake(page, [snap('cancelling', { cancel: { elapsed_s: 1.2, waiting_for: 'DB 조회를 멈추는 중', cancel_s: null, forced: false } }),
     snap('cancelled', { cancel: { elapsed_s: 2.1, waiting_for: null, cancel_s: 2.1, forced: true } })]);

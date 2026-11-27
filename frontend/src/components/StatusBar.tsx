@@ -1,10 +1,11 @@
 // Always-visible status line (2-7): DB connection and round trip (ping every 15 s on a pooled connection),
 // the last SQL statement's time, and the running load / preview: stage, rows/s, MB/s, time left. When the
-// progress has not moved for 10 s: "DB 응답 대기 중 (경과 n초)". With auto_collect on: "자동 수집 n분 전 완료".
+// progress has not moved for 10 s: what that stage is doing ("DB 응답 대기 중" only while the DB is asked — FEEDBACK_1127
+// F10 (나) · review S5-25 §3), a cancel refused while saving says so. With auto_collect on: "자동 수집 n분 전 완료".
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { knownSite } from '../lib/sites';
-import { STALL_S, useStall } from '../lib/stall';
+import { STALL_S, stallWord, useStall } from '../lib/stall';
 import { useUI } from '../store';
 
 const PING_MS = 15_000;
@@ -34,6 +35,7 @@ export function StatusBar() {
   const loadRunning = !!job && (job.status === 'running' || job.status === 'queued' || job.status === 'cancelling');
   const pRunning = !loadRunning && (pj?.status === 'running' || pj?.status === 'cancelling');
   const cancelling = loadRunning ? job!.status === 'cancelling' : pj?.status === 'cancelling';
+  const noCancel = loadRunning && job!.not_cancellable === 'saving'; // (F10 (가): refused — the data set is being written)
   const progressKey = loadRunning ? `${job!.stage}|${job!.n}|${job!.transfer?.rows ?? ''}` : pRunning ? `${pj!.stage}|${pj!.progress}` : null;
   const stall = useStall(progressKey, loadRunning || !!pRunning);
   if (!site) return null;
@@ -63,13 +65,13 @@ export function StatusBar() {
       )}
       {(loadRunning || pRunning) && (
         <span data-testid="sb-job">
-          {loadRunning ? '로드' : '미리보기'} · {cancelling ? `취소 중…(경과 ${Math.floor((loadRunning ? job!.cancel : pj!.cancel)?.elapsed_s ?? 0)}초)` : stage}
+          {loadRunning ? '로드' : '미리보기'} · {noCancel ? '저장 중 — 취소할 수 없음' : cancelling ? `취소 중…(경과 ${Math.floor((loadRunning ? job!.cancel : pj!.cancel)?.elapsed_s ?? 0)}초)` : stage}
           {tr ? ` · ${(tr.rows_per_s ?? 0).toLocaleString()}행/s · ${(tr.rate_bps / 1e6).toFixed(2)} MB/s` : ''}
           {tr?.eta_s != null ? ` · 남은 ${Math.round(tr.eta_s)}초` : loadRunning && job!.eta_s != null ? ` · 남은 ${Math.round(job!.eta_s)}초` : ''}
           {pRunning ? ` · ${pj!.elapsed_s.toFixed(1)}s` : ''}
         </span>
       )}
-      {stall >= STALL_S && <span className="warn-txt" data-testid="sb-stall">DB 응답 대기 중 (경과 {Math.floor(stall)}초)</span>}
+      {stall >= STALL_S && <span className="warn-txt" data-testid="sb-stall">{stallWord(loadRunning ? job!.stage : pRunning ? 'preview' : null)} (경과 {Math.floor(stall)}초)</span>}
     </div>
   );
 }
