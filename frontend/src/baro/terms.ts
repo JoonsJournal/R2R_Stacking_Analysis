@@ -540,6 +540,9 @@ registerTerms({
   'baro.kind.barindex': "형상 지수",
   'baro.kind.barindex.one': "고른 bar(여럿이면 하나씩)의 형상 지수 — 값 · 그 설비 x 모델의 보통 값 대비 · 전체 백분위",
   'baro.bi.index': "지수",
+  'baro.bi.colTip': "{w} — 이 묶음의 MAD {mad}(가운데 값) · 작으면 묶음이 아주 고름: 작은 차이도 MAD 여럿",
+  'baro.bi.colFlat': "{w} — 묶음의 거의 모두가 같은 값(MAD 0) · 백분위만",
+  'baro.bi.sumClean': "깨끗한 {n} bar 의 가운데 (범위) — {out} bar 뺌",
   'baro.bi.unclean.dummy_unknown': "더미 섞임 가능 — 이 bar 는 더미 기록이 없고 추정도 못 함: 묶음 대비는 참고",
   'baro.bi.unclean.ng': "NG bar — 보통 값을 셀 때 빼는 bar: 묶음 대비는 참고",
   'baro.bi.unclean.unusable': "쓸 수 없는 bar — 보통 값을 셀 때 빼는 bar: 묶음 대비는 참고",
@@ -557,7 +560,7 @@ registerTerms({
   'baro.bi.levelAll': "데이터 세트 {n} bar (설비가 {min} 개 아래)",
   'baro.bi.levelNone': "견줄 bar 없음",
   'baro.bi.usual': "보통 값 {m} · MAD {mad}",
-  'baro.bi.note': "판정의 말(약함 · 뚜렷함)은 기준(k · 백분위)을 정한 뒤 — 지금은 수만",
+  'baro.bi.note': "판정의 말(약함 · 뚜렷함)은 기준(k · 백분위)을 정한 뒤 — 지금은 수만 · 색은 4 MAD 에서 가득(잠정 — k 를 정하면 그 k)",
   'baro.kind.bar3d.one': '고른 bar(여럿이면 하나씩 넘겨 봄)의 층을 3D 로 — 카메라 네 모서리 · 층의 색',
   // 5단계 차례 7 · 애니메이션 걸음 6 (rc8's words)
   'baro.an.wholeRoll': "롤 전체로",

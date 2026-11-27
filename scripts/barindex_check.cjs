@@ -38,12 +38,29 @@ const BASE = process.argv[2];
       const keys = await many.locator('thead th[title]').count() ? batch.bars[0].indices.map((x) => x.key) : [];
       const wantZ = batch.bars.map((b) => keys.map((k) => { const x = b.indices.find((i) => i.key === k); return x?.z_mad == null ? '' : String(x.z_mad); }));
       check(`several bars: one table — ${rows.length} rows (the roll's bars) · every cell the app's batch answer`, rows.length > 10 && JSON.stringify(rows.map((r) => r.z)) === JSON.stringify(wantZ), { rows: rows.length, a: rows[0]?.z.slice(0, 3), w: wantZ[0]?.slice(0, 3) });
-      const med = await body.getByTestId('barindex-sum').locator('td[data-key]').evaluateAll((l) => l.map((c) => c.dataset.median));
-      const col0 = wantZ.map((z) => z[0]).filter((x) => x !== '').map(Number).sort((a, b) => a - b); const n = col0.length;
-      const m0 = n % 2 ? col0[(n - 1) / 2] : (col0[n / 2 - 1] + col0[n / 2]) / 2;
-      check(`the last row: each column's median (first column ${Number(med[0]).toFixed(3)} = ${m0.toFixed(3)})`, Math.abs(Number(med[0]) - m0) < 1e-9, { med: med[0], m0 });
+      const med = await body.getByTestId('barindex-sum').locator('td[data-key]').evaluateAll((l) => l.map((c) => c.dataset.median)); // (the median row: checked below — the clean bars only)
       const names = await many.locator('tbody tr[data-uid] td:first-child').allTextContents();
-      check(`every row's name apart (${names.length} rows · ${new Set(names).size} names — a segment after the first says so)`, new Set(names).size === names.length, names.filter((x, i) => names.indexOf(x) !== i));
+      check(`every row's name apart (${names.length} rows · ${new Set(names).size} names)`, new Set(names).size === names.length, names.filter((x, i) => names.indexOf(x) !== i));
+      { // review S6-3 §3: ① the column head says its MAD · ② |z| ≥ 100 shown as ≫ · ③ a row not clean marked ⚠ · the median row from the clean only · ④ the explorer's names
+        // (the explorer draws only the rows in view — compared by uid on those)
+        if (!(await p.locator('[role=treeitem][aria-level="5"]').count())) { await row(4, 0).locator('.core-fold').click(); await p.waitForTimeout(1500); }
+        const tree = new Map(await p.locator('[role=treeitem][aria-level="5"]').evaluateAll((l) => l.map((r) => [r.dataset.key.split('/bar:')[1], r.querySelector('.core-row-label')?.textContent?.trim() ?? ''])));
+        const table = await many.locator('tbody tr[data-uid]').evaluateAll((l) => l.map((r) => [r.dataset.uid, r.querySelector('td')?.firstChild?.textContent?.trim() ?? '']));
+        const both = table.filter(([u]) => tree.has(u)), apart = both.filter(([u, n]) => tree.get(u) !== n);
+        check(`④ every row named as the explorer names it (${both.length} compared · e.g. "${both.find(([, n]) => /NG/.test(n))?.[1] ?? '—'}") · apart ${apart.length}`, both.length >= 10 && apart.length === 0 && both.some(([, n]) => n === 'Bar 13-NG1'), apart.slice(0, 4).map(([u, n]) => [n, tree.get(u)]));
+        const marks = await many.locator('tbody tr[data-uid]').evaluateAll((l) => l.map((r) => ({ clean: r.dataset.clean, warn: !!r.querySelector('[data-testid=barindex-warn]') })));
+        const wantClean = batch.bars.map((x) => (x.clean ? '1' : '0'));
+        const nOut = wantClean.filter((c) => c === '0').length;
+        const sumText = await body.getByTestId('barindex-sum').locator('td').first().textContent();
+        check(`③ rows not clean marked ⚠ (${nOut} of ${marks.length} — the app's clean) · the median row: "${sumText}"`, nOut > 0 && JSON.stringify(marks.map((m) => m.clean)) === JSON.stringify(wantClean) && marks.every((m) => m.warn === (m.clean === '0')) && new RegExp(`${nOut} bar 뺌`).test(sumText ?? ''), { nOut, sumText });
+        const cleanCol0 = batch.bars.filter((x) => x.clean).map((x) => x.indices.find((i) => i.key === keys[0])?.z_mad).filter((z) => z != null).sort((a, b) => a - b);
+        const cm = cleanCol0.length % 2 ? cleanCol0[(cleanCol0.length - 1) / 2] : (cleanCol0[cleanCol0.length / 2 - 1] + cleanCol0[cleanCol0.length / 2]) / 2;
+        check(`③ the median row from the clean bars only (${Number(med[0]).toFixed(3)} = ${cm.toFixed(3)})`, Math.abs(Number(med[0]) - cm) < 1e-9, { med: med[0], cm });
+        const heads = await many.locator('thead th[data-key]').evaluateAll((l) => l.map((h) => ({ mad: h.dataset.mad, title: h.title })));
+        check(`① each column head says its MAD (${heads[0]?.title?.slice(0, 40)}…)`, heads.length > 10 && heads.every((h) => /MAD/.test(h.title)), heads.slice(0, 2));
+        const big = await many.locator('td[data-key]').evaluateAll((l) => l.filter((c) => Math.abs(Number(c.dataset.z || 0)) >= 100).map((c) => ({ z: c.dataset.z, text: c.textContent, title: c.title })));
+        check(`② |z| ≥ 100 shown ≫ / ≪ (${big.length} cells · e.g. "${big[0]?.text}" — tooltip ${big[0]?.title?.split(' · ').pop()})`, big.length > 0 && big.every((c) => /^(≫ \+100|≪ −100)$/.test(c.text) && /MAD/.test(c.title)), big.slice(0, 2));
+      }
       check(`the current bar's row marked (${rows.find((r) => r.cur)?.uid?.split('|')[3]})`, rows.filter((r) => r.cur).length === 1 && rows.find((r) => r.cur).uid === uid, null);
     }
     await p.locator('.core-win:has([data-testid=barindex-body]) .core-win-head').click(); await p.keyboard.press('PageDown');

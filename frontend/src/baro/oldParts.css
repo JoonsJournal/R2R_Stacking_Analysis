@@ -79,3 +79,6 @@
 /* (the picture, looked at: rc8's layer diagram is capped at 240 px — its 9-unit words drawn ~6.5 px though measured 12; in a
    window it grows to 560 px — the words ~15 px) */
 .baro-old [data-testid=layer-detail] svg[role=img] { max-width: min(560px, 100%) !important; }
+/* (review S6-3 §5: the camera table's strong column — rc8's accent-bg is a light wash, its words near-invisible in the dark
+   theme → the frame's hover fill · body text; the light theme as it was) */
+:root[data-theme=dark] .baro-old table.cam-tbl .hl { background: var(--fill-hover); color: var(--text-1); }
