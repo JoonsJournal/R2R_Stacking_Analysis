@@ -88,6 +88,29 @@ const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' &&
       const of3 = await body.getByTestId('chain').getAttribute('data-of').catch(() => null), t3 = (await body.locator('[data-testid=chain] .panel-title').first().textContent().catch(() => '')) ?? '';
       check(`… and the chain explains that grade change ("${t3}")`, of3 === 'grade' && t3.includes(`${L}층`), { of3, t3 });
     }
+    { // review S6-8 §4: a fresh page, nothing chosen — paged to a bar with a grade change → the chain explains that bar's first
+      // grade change by itself (the picture: dark · 1920 — the chain under the conclusion)
+      const p2 = await (await b.newContext({ viewport: { width: 1920, height: 1065 }, colorScheme: 'dark' })).newPage();
+      await p2.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p2.waitForTimeout(800);
+      if (await p2.locator('[data-testid=start]').count()) await p2.click('[data-testid=start] [data-cmd="dialog.close"]');
+      if ((await p2.evaluate(() => document.documentElement.dataset.theme)) !== 'dark') await p2.click('[data-cmd="theme"]');
+      const r2 = (l, n) => p2.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+      await r2(2, 0).locator('.core-fold').click(); await p2.waitForTimeout(500); await r2(3, 0).locator('.core-fold').click(); await p2.waitForTimeout(500); await r2(4, 0).click(); await p2.waitForTimeout(300);
+      await p2.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p2.click('.core-ribbon [data-cmd="open.barconcl"]');
+      const bd = p2.getByTestId('barconcl-body').first(); await bd.getByTestId('barconcl-list').waitFor({ timeout: 60000 });
+      await p2.locator('.core-win:has([data-testid=barconcl-body]) .core-win-head').click();
+      let r1 = null;
+      for (let k = 0; k < 12 && !r1; k++) {
+        const u = await bd.getAttribute('data-uid'); await p2.keyboard.press('PageDown');
+        await p2.waitForFunction((x) => document.querySelector('[data-testid=barconcl-body]')?.getAttribute('data-uid') !== x, u, { timeout: 30000 }).catch(() => {});
+        await bd.getByTestId('barconcl-list').waitFor({ timeout: 30000 }).catch(() => {}); await p2.waitForTimeout(400);
+        r1 = await bd.locator('li[data-rule="R1"] [data-testid=barconcl-frag]').first().getAttribute('data-layer').catch(() => null);
+      }
+      await bd.getByTestId('chain-conclusion').waitFor({ timeout: 30000 }).catch(() => {}); await p2.waitForTimeout(500);
+      const of = await bd.getByTestId('chain').getAttribute('data-of').catch(() => null), tt = (await bd.locator('[data-testid=chain] .panel-title').first().textContent().catch(() => '')) ?? '';
+      check(`a fresh page, paged to ${(await bd.getAttribute('data-uid'))?.split('|')[3]} (first grade change ${r1}층) → the chain explains it by itself ("${tt}")`, r1 != null && of === 'grade' && tt.includes(`${r1}층`), { r1, of, tt });
+      if (process.env.SHOT) { await p2.mouse.move(5, 5); await p2.screenshot({ path: process.env.SHOT }); }
+    }
     check('no page error · no console error', errors.length === 0, errors.slice(0, 4));
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

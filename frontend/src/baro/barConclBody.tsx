@@ -49,12 +49,14 @@ export function BarConclBody({ resolved, win, view, open }: BodyProps) {
       host.set({ selSeg: { metric, k0, k1, prev: { sectionMode: u.sectionMode, layerRange: u.layerRange } } as never, explain: null, storyIndex: null });
     } else host.set({ storyIndex: f.link!.metric!, explain: null, selSeg: null });
   };
-  // (③ — the first time a bar opens with nothing chosen: its first grade change, if it has one)
+  // (another bar: its segment and its explained event belong to the bar before — let go, as rc8's Bar screen (BarView T3) ·
+  //  ③ then, nothing chosen (no index story open): this bar's first grade change, if it has one — review S6-8 §4)
   const firstDone = useRef<string | null>(null);
   useEffect(() => {
-    if (!d || !uid || !host.get || firstDone.current === uid) return;
-    firstDone.current = uid;
-    if (host.get('explain') || host.get('selSeg') || host.get('storyIndex')) return;
+    if (!d || !uid || !host.get || !host.set || firstDone.current === uid) return;
+    const before = firstDone.current; firstDone.current = uid;
+    if (before && (host.get('explain') || host.get('selSeg'))) host.set({ explain: null, selSeg: null });
+    if (host.get('storyIndex') || (!before && (host.get('explain') || host.get('selSeg')))) return;
     const r1 = d.fragments.find((f) => f.rule === 'R1' && f.link?.layer != null); if (r1) go(r1);
   }, [d, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const anyEngine = !!d?.fragments.some(byEngine);
