@@ -18,7 +18,7 @@ export const BAR_STORE: Record<string, BarValue> = {
   playLayer: { owner: 'pointer', why: 'the play head — the animation\'s channel (setPlay)' },
   playing: { owner: 'pointer', why: 'the play state — the group\'s view (playing)' },
   playSpeed: k3d('the 3D\'s own playback speed (layers / s) — how it plays'),
-  selectedLayer: { owner: 'selection', why: 'the chosen layer — the group\'s selection (product layer number)' },
+  selectedLayer: { owner: 'selection', why: 'the chosen layer — the group\'s selection speaks its number; rc8\'s store an index into the bar\'s layers (the host turns one into the other — 6단계 걸음 4 고침)' },
   selSeg: { owner: 'selection', why: 'a trend segment chosen on the rail or the table — the group\'s span of layers' },
   explain: { owner: 'selection', why: 'an event · grade change point chosen — the group\'s layer with its reason' },
   layerRange: { owner: 'zoom', why: 'the layer axis\' range — the group\'s zoom (product layers)' },

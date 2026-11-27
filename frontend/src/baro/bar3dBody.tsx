@@ -34,12 +34,15 @@ export function Bar3DBody({ resolved, win, view }: BodyProps) {
   const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode, null) : null), [detail]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = (view.get('sel') as Selection | undefined) ?? null;
   const layer = sel && sel.uid === uid ? sel.layer : null;
+  // (the group speaks layer numbers — rc8's store an index into this bar's layers: the number's place here, none when this
+  //  bar has no such layer (PRECHECK_6 §2 ① — matched by the number, not by a share)
+  const k = layer != null && detail ? detail.layers.layer_idx.indexOf(layer) : -1;
   const host = useMemo<BarHost>(() => ({
-    get: (key) => (key === 'selectedLayer' ? (layer as never) : undefined), // (the moved values — barStore.MOVED)
-  }), [layer]);
+    get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : undefined), // (the moved values — barStore.MOVED)
+  }), [k]);
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   return (
-    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined}
+    <div className="baro-bar3d-body baro-old" data-testid="bar3d-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined} data-layer={layer ?? undefined} data-k={k >= 0 ? k : undefined}
       data-layers={detail?.layers.layer_idx.length ?? undefined} style={{ position: 'absolute', inset: 0 }}>
       {detail && colorSpec && (
         <BarHostContext.Provider value={host}>

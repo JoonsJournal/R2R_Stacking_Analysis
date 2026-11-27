@@ -28,7 +28,7 @@ const BASE = process.argv[2];
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]');
     const t0 = Date.now(); await p.locator('.core-ribbon [data-cmd="open.bar3d"]').click(); await drawn(); const first = Date.now() - t0;
     await p.waitForTimeout(1500);
-    const info = () => body.evaluate((e) => ({ uid: e.dataset.uid, layers: Number(e.dataset.layers), layer: e.dataset.layer ?? null, gl: [...e.querySelectorAll('canvas')].map((c) => { const g = c.getContext('webgl2') || c.getContext('webgl'); return !!g && !g.isContextLost(); }) }));
+    const info = () => body.evaluate((e) => ({ uid: e.dataset.uid, layers: Number(e.dataset.layers), layer: e.dataset.layer ?? null, k: e.dataset.k ?? null, gl: [...e.querySelectorAll('canvas')].map((c) => { const g = c.getContext('webgl2') || c.getContext('webgl'); return !!g && !g.isContextLost(); }) }));
     const i0 = await info();
     check(`opens on the roll's first bar (${i0.uid?.split('|')[3]}) · ${i0.layers} layers · a live WebGL canvas (${i0.gl}) · first canvas ${first} ms`, /Bar1\|/.test(i0.uid ?? '') && i0.layers > 100 && i0.gl.length === 1 && i0.gl[0] && first < 5000, { i0, first });
     // PageDown: the next bar of the group
@@ -43,7 +43,10 @@ const BASE = process.argv[2];
     const cv = await fp.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
     await p.mouse.click(cv.x + cv.width * 0.02, cv.y + cv.height / 2); await p.waitForTimeout(1500);
     const i2 = await info();
-    check(`a bar · layer chosen on the FP run chart → the 3D's selected layer (${i2.uid?.split('|')[3]} · layer ${i2.layer})`, i2.layer != null && Number(i2.layer) > 0, i2);
+    const ds3 = await body.getAttribute('data-ds');
+    const idx = await p.evaluate(async ([u, d]) => (await (await fetch(`/api/bar?uid=${encodeURIComponent(u)}&ref=datum&mode=all&dataset=${d}`)).json()).layers.layer_idx, [i2.uid, ds3]);
+    const wantK = idx.indexOf(Number(i2.layer));
+    check(`a bar · layer chosen on the FP run chart → the 3D's selected layer: number ${i2.layer} → its place in this bar ${i2.k} (the bar's own list: ${wantK})`, i2.layer != null && wantK >= 0 && Number(i2.k) === wantK, { i2, wantK });
     { // PRECHECK_6 §3 ② · ④ (measured — numbers, loose doors): the canvas while a split is dragged · frames while the 3D is turned
       await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]').catch(() => {}); await p.waitForTimeout(800);
       const sp = p.getByTestId('board-split-x');
