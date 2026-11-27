@@ -69,3 +69,13 @@
 .baro-index-table th, .baro-index-table td { padding: 2px 12px; }
 .baro-index-many .baro-index-cur td { outline: 1px solid var(--accent); }
 .baro-index-many .baro-index-sum td { border-top: 1px solid var(--border, currentColor); }
+/* 6단계 층 상세 (measured: 1920 · both themes): rc8's 상자 · 분해 switch 11 px → 12 · the corner and box labels' neutral greys
+   (#9AA3AF · #5B6470 · #1C1F24 — fixed) → the frame's chart-label in either theme · the MD · CD words in the dark theme: rc8's own
+   dark axis colours (lib/theme AXIS_DARK — their meaning kept) */
+.baro-old [data-testid=layer-detail] button { font-size: 12px; }
+.baro-old [data-testid=layer-detail] [data-testid=fp-label], .baro-old [data-testid=layer-detail] [data-testid=box-label] { fill: var(--chart-label); }
+:root[data-theme=dark] .baro-old [data-testid=detail-axes] text:nth-of-type(1) { fill: #E0823A; }
+:root[data-theme=dark] .baro-old [data-testid=detail-axes] text:nth-of-type(2) { fill: #6C9BEB; }
+/* (the picture, looked at: rc8's layer diagram is capped at 240 px — its 9-unit words drawn ~6.5 px though measured 12; in a
+   window it grows to 560 px — the words ~15 px) */
+.baro-old [data-testid=layer-detail] svg[role=img] { max-width: min(560px, 100%) !important; }

@@ -10,6 +10,7 @@ import { isOdd, oddArray } from '../../lib/parity';
 import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
+import { useBarUI } from '../../lib/barHost';
 import { useSessionState } from '../../lib/viewState';
 import { LayerSplit } from './LayerSplit';
 import { openFp } from '../../lib/fpWindows';
@@ -256,7 +257,7 @@ export function ParityDiff({ detail }: { detail: BarDetail }) {
 const GROUP_COLOR: Record<string, string> = { group_trend: '#D9480F', group_jitter: '#7048E8', group_datum: '#1F5FBF' };
 
 export function LayerDetail({ detail, cause = null }: { detail: BarDetail; cause?: MarginCause | null }) {
-  const sel = useUI((s) => s.selectedLayer); // the detail follows the selected layer k only (hover = tooltip)
+  const sel = useBarUI('selectedLayer'); // the detail follows the selected layer k only (hover = tooltip) — (6단계 층 상세: the window's host in a 2판 window)
   const [splitView, setSplit] = useSessionState('bar', 'ld.split', false);
   const L = detail.layers;
   const k = sel != null && sel < L.layer_idx.length ? sel : null;

@@ -51,3 +51,5 @@ export const BAR_STORE: Record<string, BarValue> = {
 
 /** The values read through the window's host so far (`lib/barHost` useBarUI) — one at a time, each with the old frame's door. */
 export const MOVED: string[] = ['selectedLayer'];
+/** Where each moved value is read through the host so far (file by file, as their windows come). */
+export const MOVED_IN: Record<string, string[]> = { 'views/bar/Bar3D.tsx': ['selectedLayer'], 'views/bar/Panels.tsx': ['selectedLayer'] };
