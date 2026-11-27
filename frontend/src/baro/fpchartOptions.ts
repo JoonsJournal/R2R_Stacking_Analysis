@@ -24,7 +24,7 @@ const fromFprun = (key: string): OptionDef => {
 const WINDOW: OptionDef[] = [
   { key: 'value', term: T('value'), scope: 'window', type: 'pick', values: v('value', ['raw', 'actual', 'rel']), initial: 'rel', calc: true, onTarget: 'keep', place: { tools: 10 }, toolsOne: true },
   { key: 'cam', term: T('cam'), scope: 'window', type: 'pick', values: v('cam', ['FP1', 'FP2', 'FP3', 'FP4', 'FP5', 'FP6']), initial: 'FP1', calc: false, onTarget: 'keep', place: { ribbon: true, tools: 5 }, toolsOne: true },
-  { key: 'link3d', term: T('link3d'), scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { ribbon: true } },
+  { key: 'link3d', term: T('link3d'), scope: 'window', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { ribbon: true, detail: true } },
 ];
 
 /** how it draws — the kind · 9 */

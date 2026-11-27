@@ -85,6 +85,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const rest = useRef<{ t: ReturnType<typeof setTimeout>; z: [number, number] | null } | null>(null);
   const answerR = useRef<unknown>(null);
   const boundR = useRef(bound); boundR.current = bound;
+  const oR = useRef(o); oR.current = o;
   // F2 ④ (S5_F2_걸음0 §2 — side by side): the zoom's share of this window's bar axis is the group's (each window keeps its
   // own zoom in its own axis — `ownWhenBound`); a share told by another window becomes this one's zoom (not told again)
   const nBars = (): number => ((answerR.current as { bars?: unknown[] } | null)?.bars?.length ?? 0);
@@ -93,7 +94,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
     clearTimeout(rest.current.t);
     const z = rest.current.z, n = nBars();
     viewR.current.set('zoom', z);
-    if (n && boundR.current) viewR.current.set('zoomShare', { s: z ? [z[0] / n, z[1] / n] : null, from: win, at: Date.now() }); // (side by side only — a following group shares the zoom itself)
+    if (n && boundR.current && oR.current.xmode !== 'time') viewR.current.set('zoomShare', { s: z ? [z[0] / n, z[1] / n] : null, from: win, at: Date.now() }); // (side by side only — a following group shares the zoom itself)
     rest.current = null;
   };
   useEffect(() => keep, []); // eslint-disable-line react-hooks/exhaustive-deps -- (the last zoom kept when the window goes)
@@ -150,7 +151,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const share = view.get('zoomShare') as { s: [number, number] | null; from: string; at: number } | undefined;
   useEffect(() => { // F2 ④: another window's share → this window's zoom (its own bars)
     const n = nBars();
-    if (!bound || !share || share.from === win || share.at <= shareAt.current || !n) return;
+    if (!bound || o.xmode === 'time' || !share || share.from === win || share.at <= shareAt.current || !n) return; // (S5-21a ③: 실제 시각 — each window its own times: not matched)
     shareAt.current = share.at;
     const z: [number, number] | null = share.s ? [Math.max(0, Math.floor(share.s[0] * n)), Math.min(n, Math.max(Math.floor(share.s[0] * n) + 1, Math.ceil(share.s[1] * n)))] : null;
     const cur = live.current.zoom;
@@ -172,8 +173,10 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   }, [answer]);
   const lastFrame = useRef<{ line?: string | null; notes?: { id: string; text: string }[] } | null>(null);
   const dumNoteR = useRef<string | null>(null);
-  const tell = () => { const f = lastFrame.current; if (f) reportRef.current?.({ line: f.line, notes: [...(f.notes ?? []), ...(dumNoteR.current ? [{ id: 'dummy', text: dumNoteR.current }] : [])] }); };
-  useEffect(() => { dumNoteR.current = dumNote; tell(); }, [dumNote]);
+  const sideTime = !!bound && o.xmode === 'time' ? t('baro.fprun.side.time') : null; // (S5-21a ③: compared side by side in 실제 시각 — the zoom is not matched)
+  const sideTimeR = useRef<string | null>(null);
+  const tell = () => { const f = lastFrame.current; if (f) reportRef.current?.({ line: f.line, notes: [...(f.notes ?? []), ...(dumNoteR.current ? [{ id: 'dummy', text: dumNoteR.current }] : []), ...(sideTimeR.current ? [{ id: 'sideTime', text: sideTimeR.current }] : [])] }); };
+  useEffect(() => { dumNoteR.current = dumNote; sideTimeR.current = sideTime; tell(); }, [dumNote, sideTime]);
   const chart = useMemo(() => <RollFpRun eq={r.eq} product={r.product} rolls={r.rolls} selUid={r.bar} chrome="frame" focus={fpFocus} onFrame={(f) => { lastFrame.current = { line: f.line, notes: f.notes }; tell(); }} />, [r, fpFocus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   if (!r.rolls.length) return null;

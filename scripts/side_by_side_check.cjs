@@ -6,6 +6,7 @@
 const { chromium } = require('playwright');
 
 const BASE = process.argv[2];
+const za0Short = (z) => (z ? z.split('-').map((x) => Number(x).toFixed(1)).join('-') : 'whole');
 (async () => {
   const b = await chromium.launch({ headless: true, channel: 'chrome' });
   const res = [];
@@ -59,6 +60,15 @@ const BASE = process.argv[2];
     // S5-20 §2 ②: compared windows fit without the 1 % ends — a spike is a mark at the row's edge, not the row's range
     const edges = await bodies.evaluateAll((l) => l.map((e) => [...e.querySelectorAll('canvas')].reduce((t, c) => t + Number(c.getAttribute('data-edge') || 0), 0)));
     check(`side by side: a value beyond the fit is marked at the edge (${edges.join(' · ')})`, edges.some((x) => x > 0), edges);
+    { // S5-21a ③: one window in 실제 시각 — its zoom is not matched (each window its own times) and its notes say so
+      const w0 = p.locator('.core-win').nth(0);
+      await w0.locator('.core-win-tools [data-cmd="opt.fprun.xmode"]').click(); await p.locator('[data-list="opt.fprun.xmode"] [data-cmd="opt.fprun.xmode.time"]').click(); await p.waitForTimeout(3000);
+      const zb0 = await zo(1);
+      if (box) { await p.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5); await p.keyboard.down('Meta'); await p.mouse.wheel(0, -400); await p.keyboard.up('Meta'); await p.waitForTimeout(3500); }
+      const za1 = await zo(0), zb1 = await zo(1), note = /실제 시각 — 확대를 맞추지 않음/.test((await w0.textContent()) ?? '');
+      check(`실제 시각: one window zoomed (${za0Short(za1)}) → the other stays (${za0Short(zb0)} → ${za0Short(zb1)}) · the note (${note})`, za1 !== za && zb1 === zb0 && note, { za, za1, zb0, zb1, note });
+      await w0.locator('.core-win-tools [data-cmd="opt.fprun.xmode"]').click(); await p.locator('[data-list="opt.fprun.xmode"] [data-cmd="opt.fprun.xmode.join"]').click(); await p.waitForTimeout(1500);
+    }
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(6000);
     check(`after a reload: the board's two windows are there (${await p.getByTestId('fprun-body').count()} · tabs ${await p.locator('[data-board]').count()})`,
       (await p.getByTestId('fprun-body').count()) === 2 && (await p.locator('[data-board]').count()) === 2, null);

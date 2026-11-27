@@ -125,6 +125,7 @@ registerTerms({
   'baro.opt.fprun.dummyEst': '더미(추정) 층 보임',
   'baro.fprun.tip.dummy': '{bar} · 더미 {layer}층',
   'baro.fprun.tip.dummyEst': '{bar} · 더미 {layer}층 (추정)',
+  'baro.fprun.side.time': '실제 시각 — 확대를 맞추지 않음',
   'baro.fprun.dummy.none': '더미 층을 켰으나 이 롤에 {what} 더미가 있는 bar 가 없음',
   'baro.fprun.dummy.rec': '기록된',
   'baro.fprun.dummy.est': '추정한',

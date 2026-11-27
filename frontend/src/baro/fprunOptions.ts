@@ -14,12 +14,12 @@ const T = (key: string) => `baro.opt.fprun.${key}`;
 /** UI_05 1.1 — the window (what it draws) · 9 */
 const WINDOW: OptionDef[] = [
   { key: 'value', term: T('value'), scope: 'window', type: 'pick', values: v('value', ['raw', 'actual', 'rel']), initial: 'actual', calc: true, onTarget: 'keep', place: { tools: 10 }, toolsOne: true }, // (UI_05 3장 #1)
-  { key: 'ng', term: T('ng'), scope: 'window', type: 'flag', initial: true, calc: true, onTarget: 'keep', place: { ribbon: true } },
-  { key: 'xmode', term: T('xmode'), scope: 'window', type: 'pick', values: v('xmode', ['join', 'time']), initial: 'join', calc: false, onTarget: 'keep', place: { ribbon: true } },
+  { key: 'ng', term: T('ng'), scope: 'window', type: 'flag', initial: true, calc: true, onTarget: 'keep', place: { ribbon: true, menu: true, detail: true } }, // (S5-21a ④: not the ribbon's tab only)
+  { key: 'xmode', term: T('xmode'), scope: 'window', type: 'pick', values: v('xmode', ['join', 'time']), initial: 'join', calc: false, onTarget: 'keep', place: { ribbon: true, tools: 25, menu: true }, toolsOne: true }, // (one button showing the axis now — the tool row keeps its room · review S5-21a: rc8's 실제 시각 — the tool row and the quick menu too, not the ribbon's tab only)
   { key: 'stitch', term: T('stitch'), scope: 'window', type: 'range', initial: null, calc: true, onTarget: 'keep', place: { ribbon: true, menu: true, detail: true }, // (S4-50: the detail pane's field — the old StitchInput's rules)
     parse: parseStitch, text: (x) => String(x), presets: [{ term: T('stitch.datum'), value: '1-20' }] },
-  { key: 'rows', term: T('rows'), scope: 'window', type: 'pick', values: v('rows', ['cams', 'modes']), initial: 'cams', calc: true, onTarget: 'keep', place: { ribbon: true } },
-  { key: 'part', term: T('part'), scope: 'window', type: 'pick', values: v('part', ['all', 'repeat', 'flow']), initial: 'all', calc: true, onTarget: 'keep', place: { ribbon: true } },
+  { key: 'rows', term: T('rows'), scope: 'window', type: 'pick', values: v('rows', ['cams', 'modes']), initial: 'cams', calc: true, onTarget: 'keep', place: { ribbon: true, detail: true } },
+  { key: 'part', term: T('part'), scope: 'window', type: 'pick', values: v('part', ['all', 'repeat', 'flow']), initial: 'all', calc: true, onTarget: 'keep', place: { ribbon: true, detail: true } },
   { key: 'shown', term: T('shown'), scope: 'window', type: 'list', initial: null, calc: false, onTarget: 'keep', place: { menu: true, detail: true }, // (S4-50: a check box per camera row — the four corners' X · Y)
     choices: ['FP1', 'FP2', 'FP3', 'FP4'].flatMap((c) => (['x', 'y'] as const).map((a) => ({ id: `${c}${a}`, term: T(`shown.${c}${a}`) }))) },
   { key: 'comps', term: T('comps'), scope: 'window', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
@@ -49,8 +49,8 @@ const KIND: OptionDef[] = [
 /** UI_05 1.3 — the sync group (where it looks) · 4 rows, 5 options */
 const GROUP: OptionDef[] = [
   { key: 'parity', term: T('parity'), scope: 'group', type: 'pick', values: v('parity', ['all', 'odd', 'even']).map((x) => ({ ...x, short: `${x.term}.short` })), initial: 'all', calc: true, onTarget: 'keep', place: { tools: 20 } }, // (UI_05 3장 #2 — 글 단추 셋)
-  { key: 'paritySplit', term: T('paritySplit'), scope: 'group', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true } },
-  { key: 'axisMode', term: T('axisMode'), scope: 'group', type: 'pick', values: v('axisMode', ['layers', 'equal']), initial: 'layers', calc: false, onTarget: 'keep', place: { ribbon: true } },
+  { key: 'paritySplit', term: T('paritySplit'), scope: 'group', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { ribbon: true, detail: true } },
+  { key: 'axisMode', term: T('axisMode'), scope: 'group', type: 'pick', values: v('axisMode', ['layers', 'equal']), initial: 'layers', calc: false, onTarget: 'keep', place: { ribbon: true, detail: true } },
   { key: 'rtOut', term: T('rtOut'), scope: 'group', type: 'pick', values: v('rtOut', ['incl', 'excl', 'only']), initial: 'incl', calc: true, onTarget: 'keep', place: { ribbon: true, menu: true } },
   { key: 'rtPick', term: T('rtPick'), scope: 'group', type: 'list', initial: null, calc: true, onTarget: 'reset', place: { menu: true } },
 ];
