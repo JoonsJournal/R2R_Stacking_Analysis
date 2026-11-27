@@ -47,6 +47,26 @@ const BASE = process.argv[2];
       check(`the legend ("${leg.slice(0, 30)}…") · the badge names the factor drawn (${seen.map((v) => `${v.bar} ×${v.x}`).join(' · ')}) · fitted per bar (${xs.size} factors over ${seen.length} bars)`,
         leg.length > 2 && seen.every((v) => v.x && v.badge.includes(`×${v.x}`)) && xs.size >= 2, seen);
     }
+    { // 6단계 걸음 7 part 1 (S6_걸음0 §2): the colour · the factor — this window's options (rc8 read them from the old store) · kept
+      const W = '.core-win:has([data-testid=bar3d-body])';
+      await p.locator(`${W} [data-cmd="opt.bar3d.color"]`).first().click(); await p.waitForTimeout(250); await p.locator('[data-cmd="opt.bar3d.color.grade"]').last().click(); await p.waitForTimeout(800);
+      const grade = await body.getByTestId('legend-grade').count();
+      await row(4, 0).dblclick(); await p.waitForTimeout(600); // (the detail pane — its option tab: the focused window's options)
+      await p.locator(`${W} .core-win-head`).click(); await p.waitForTimeout(300); await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(400);
+      const auto = p.locator('[data-testid=detail-options] input[data-opt="auto"]').first(); if (await auto.isChecked()) await auto.click(); await p.waitForTimeout(300);
+      const f = p.locator('[data-testid=detail-options] input[data-opt="factor"]').first(); await f.fill('50'); await f.press('Enter'); await p.waitForTimeout(800);
+      const badge = (await body.getByTestId('scale-badge').textContent()) ?? '';
+      check(`층 색 → 층 등급: rc8's grade legend (${grade}) · 자동 off, ×50 by hand → the badge "${badge}"`, grade === 1 && /×50 · Z/.test(badge) && !/자동/.test(badge), { grade, badge });
+      await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+      if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+      await p.waitForFunction(() => Number(document.querySelector('[data-testid=bar3d-body]')?.getAttribute('data-layers') ?? 0) > 0, null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800);
+      const kept = { grade: await body.getByTestId('legend-grade').count(), badge: (await body.getByTestId('scale-badge').textContent().catch(() => '')) ?? '' };
+      check(`kept by the frame — after a reload: the grade legend (${kept.grade}) · "${kept.badge}"`, kept.grade === 1 && /×50 · Z/.test(kept.badge), kept);
+      // (back to the first values for the steps after)
+      await p.locator(`${W} [data-cmd="opt.bar3d.color"]`).first().click(); await p.waitForTimeout(250); await p.locator('[data-cmd="opt.bar3d.color.s"]').last().click(); await p.waitForTimeout(300);
+      await p.locator(`${W} .core-win-head`).click(); await p.waitForTimeout(200);
+      if (await p.locator('[role=tab][data-tab=option]').count()) { await p.locator('[role=tab][data-tab=option]').click(); await p.waitForTimeout(300); const a2 = p.locator('[data-testid=detail-options] input[data-opt="auto"]').first(); if ((await a2.count()) && !(await a2.isChecked())) await a2.click(); await p.waitForTimeout(500); }
+    }
     // PageDown: the next bar of the group
     await p.locator('.core-win:has([data-testid=bar3d-body]) .core-win-head').click(); await p.waitForTimeout(150);
     const t1 = Date.now(); await p.keyboard.press('PageDown');

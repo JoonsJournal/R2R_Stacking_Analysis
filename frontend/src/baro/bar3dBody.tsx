@@ -3,18 +3,19 @@
 // the frame's words), its colours as rc8 drew them (the old settings for now — they become the window's options at step 7),
 // and the values that moved to the window's host (barStore.MOVED — `selectedLayer` = the group's selection of this bar's
 // layer). The old frame is as it was (no host there: the old store).
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
 import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
 import { BarHostContext } from '../lib/barHost';
-import { colorValues } from '../lib/colors';
+import { colorValues, qualityColors } from '../lib/colors';
+import type { RangeMode } from '../lib/analysisSettings';
 import { cornerArms } from '../lib/geometry';
 import { autoExaggeration, maxDeviation } from '../lib/ruler';
 import { Legend } from '../views/bar/ColorLegend';
-import { useUI } from '../store';
+import type { LayerColor } from '../store';
 import Bar3D from '../views/bar/Bar3D';
 import { askSettings, useOldSettings } from './oldSettings';
 import { SettingsSay } from './SettingsSay';
@@ -22,12 +23,13 @@ import { useBarDetail, useBarHost, useGroupHover } from './barShared';
 import { closeSplit, engineSplit, splitDraws } from './paritySplit';
 import './oldParts.css';
 
-export function Bar3DBody({ resolved, win, view }: BodyProps) {
+export function Bar3DBody({ resolved, win, view, opt, setOpt }: BodyProps) {
   const settings = useOldSettings();
   const { uid, dataset, detail, r: rBar } = useBarDetail(resolved, win);
-  // (the old settings for the first light — the window's options at step 7: the colour, its moving average, the range)
-  const ui = useUI.getState();
-  const colorSpec = useMemo(() => (detail ? colorValues(detail.layers, ui.layerColor, ui.ma, ui.rangeMode, null) : null), [detail]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (걸음 7 part 1: the colour · its moving average · its range · the factor · Z — this window's options, not the old store's)
+  const o = { color: (opt.color as LayerColor) ?? 's', auto: opt.auto !== false, factor: Number(opt.factor ?? 200), z: Number(opt.z ?? 1), ma: Number(opt.ma ?? 31), range: (opt.range as RangeMode) ?? 'auto' };
+  const ui = { layerColor: o.color, ma: o.ma, rangeMode: o.range, xyAuto: o.auto, exaggeration: o.factor, zScale: o.z };
+  const colorSpec = useMemo(() => (!detail ? null : o.color === 'grade' || o.color === 'margin' ? qualityColors(detail, o.color) : colorValues(detail.layers, o.color, o.ma, o.range, null)), [detail, o.color, o.ma, o.range]);
   const { layer, k, host } = useBarHost(view, uid, detail, win, dataset);
   // (6단계 3D 의 나머지 ② ⑧: the deviation factor fitted to THIS bar when 자동 — rc8's Bar screen writes its own bar's fit into
   // the old store, which a 2판 window must not take · the manual factor the old setting for now — the window's option at step 7)
@@ -39,7 +41,7 @@ export function Bar3DBody({ resolved, win, view }: BodyProps) {
     const closed = closeSplit(L.d as Record<string, number[]>, odd), dPrime = maxDeviation(closed), s = engineSplit(detail.features as Record<string, unknown> | undefined);
     return { closed, dPrime, s, draws: splitDraws(s, dPrime) };
   }, [detail]);
-  const [closedView, setClosedView] = useState(false);
+  const closedView = !!opt.splitClosed; const setClosedView = (f: (v: boolean) => boolean) => setOpt('splitClosed', f(closedView));
   const shown = useMemo(() => (detail && split && closedView && split.draws ? { ...detail, layers: { ...detail.layers, d: split.closed } } : detail), [detail, split, closedView]);
   const autoX = useMemo(() => (detail && split ? autoExaggeration(split.draws ? split.dPrime : maxDeviation(detail.layers.d), 2 * cornerArms(detail.nominal).reduce((m, p) => Math.max(m, Math.abs(p[0])), 0)) : null), [detail, split]);
   const exag = ui.xyAuto && autoX != null ? autoX : ui.exaggeration;

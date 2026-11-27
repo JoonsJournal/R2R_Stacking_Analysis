@@ -20,6 +20,7 @@ import { DATUM_COMMANDS } from './order6Commands';
 import { DatumBody } from './datumBody';
 import { HeatBody } from './heatBody';
 import { Bar3DBody } from './bar3dBody';
+import { BAR3D_OPTIONS } from './bar3dOptions';
 import { BarCauseBody } from './barCauseBody';
 import { BarConclBody } from './barConclBody';
 import { BarFpAllBody } from './barFpAllBody';
@@ -216,7 +217,7 @@ export const KINDS = defineKinds([
     id: 'bar3d', term: 'baro.kind.bar3d', one: 'baro.kind.bar3d.one', icon: 'a-3d',
     ribbon: [{ tab: 'tab.bar', group: 'baro.g.shape', big: true }, { tab: 'tab.home', group: 'baro.g.often', big: true }], unit: 'baro-unit-bar',
     takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree', downFrom: ['roll'], pageMax: 100 },
-    options: [], min: { w: 360, h: 300 },
+    options: BAR3D_OPTIONS /* (6단계 걸음 7 part 1) */, min: { w: 360, h: 300 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     Body: Bar3DBody,
   },
