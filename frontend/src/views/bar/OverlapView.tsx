@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { api, type BarDetail } from '../../api';
 import { useAsync } from '../../hooks';
 import { fmt } from '../../lib/format';
-import { useUI } from '../../store';
+import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
 
 const S = 220, HALF = 90;
 
@@ -14,15 +14,17 @@ export function OverlapView({ detail }: { detail: BarDetail }) {
   return (
     <details className="overlap-fold" data-testid="overlap-view" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary className="small" style={{ cursor: 'pointer' }}><b>상면 겹침</b> (모든 층의 교집합 — 변을 누르면 그 층)</summary>
-      {open && <Body detail={detail} />}
+      {open && <OverlapBody detail={detail} />}
     </details>
   );
 }
 
-function Body({ detail }: { detail: BarDetail }) {
-  const [r, err, loading] = useAsync(() => api.overlap(detail.uid), [detail.uid]);
-  const set = useUI((s) => s.set);
-  const sel = useUI((s) => s.selectedLayer);
+/** (6단계 상면 겹침: the drawing itself — a 2판 window hosts it open; the layer · the data set through the window's host) */
+export function OverlapBody({ detail }: { detail: BarDetail }) {
+  const ds = useBarDataset();
+  const [r, err, loading] = useAsync(() => api.overlap(detail.uid, ds), [detail.uid, ds]);
+  const set = useBarSet();
+  const sel = useBarUI('selectedLayer');
   if (err) return <div className="small warn-txt">{err}</div>;
   if (loading) return <div className="small muted">계산 중…</div>;
   if (!r) return <div className="small muted" data-testid="overlap-none">층들이 겹치지 않음 (교집합 없음)</div>;

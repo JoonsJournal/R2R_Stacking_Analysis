@@ -55,5 +55,6 @@ export const MOVED: string[] = ['selectedLayer', 'focusCol', 'focusCam', 'whatIf
 export const MOVED_IN: Record<string, string[]> = {
   'views/bar/Bar3D.tsx': ['selectedLayer', 'hoverLayer'], 'views/bar/Panels.tsx': ['selectedLayer'],
   'views/bar/CausePanel.tsx': ['selectedLayer', 'focusCol', 'focusCam', 'whatIf'],
+  'views/bar/OverlapView.tsx': ['selectedLayer'], // (6단계 상면 겹침)
   'views/bar/LayerProfiles.tsx': ['selectedLayer', 'hoverLayer'], // (6단계 층 성분 · the pointer — the rest of its values next, one at a time) // (6단계 요인 폭포 — read and set: useBarUI · useBarSet)
 };

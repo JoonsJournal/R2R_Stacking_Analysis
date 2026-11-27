@@ -534,6 +534,8 @@ registerTerms({
   'baro.kind.rollheat': '층 히트맵',
   'baro.kind.rollanim': '애니메이션',
   'baro.kind.bar3d': '3D 보기',
+  'baro.kind.baroverlap': "상면 겹침",
+  'baro.kind.baroverlap.one': "고른 bar 의 모든 층이 겹치는 넓이를 위에서 — 변을 누르면 그 층",
   'baro.kind.barprof': "층 성분",
   'baro.kind.barprof.one': "고른 bar 의 층마다 — 위치 · 간격 · 회전 · 마진을 층 높이로",
   'baro.kind.barcause': "요인 폭포",

@@ -838,8 +838,8 @@ export const api = {
     get<QualityChain>(`/equipments/${encodeURIComponent(eq)}/quality-chain${q({ roll, product, metric })}`),
   segments: (uid: string) => get<BarSegments>(`/bars/u/${encodeURIComponent(uid)}/segments`),
   camSegments: (uid: string, dataset?: string | null) => get<Omit<BarSegments, 'cam_segments'> & { cam_segments: CamSegment[] }>(`/bars/u/${encodeURIComponent(uid)}/segments?cams=true${dataset ? `&dataset=${encodeURIComponent(dataset)}` : ''}`),
-  overlap: (uid: string) => get<{ design: number[][]; polygon: number[][]; area_kept: number; edges: { layer: number; from: number; to: number; length_um: number }[] } | null>(
-    `/bars/u/${encodeURIComponent(uid)}/overlap`),
+  overlap: (uid: string, dataset: string | null = null) => get<{ design: number[][]; polygon: number[][]; area_kept: number; edges: { layer: number; from: number; to: number; length_um: number }[] } | null>(
+    `/bars/u/${encodeURIComponent(uid)}/overlap${q({ dataset })}`),
   decisive: (uid: string) => get<{ layers: DecisiveLayer[] }>(`/bars/u/${encodeURIComponent(uid)}/decisive`),
   results: (uid: string) => get<BarResults>(`/bars/u/${encodeURIComponent(uid)}/results`),
   // (v0.7 step 4: `dataset` — a 2판 window names its own; none = the viewer's, added by withDataset as before)
