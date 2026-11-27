@@ -13,7 +13,7 @@ import type { BodyProps } from '../core/windows/kind';
 import { baroTree } from './treeRef';
 
 type NormIndex = { key: string; words: string; scale: number; value: number; signed: boolean; level: 'model' | 'equip' | 'all' | null; n: number; median: number | null; mad: number | null; z_mad: number | null; pct: number | null };
-type Norm = { uid: string; equip_id: string; product: string; min_group: number; clean: boolean; why: 'ng' | 'unusable' | 'dummy_unknown' | null; indices: NormIndex[] };
+type Norm = { uid: string; equip_id: string; product: string; min_group: number; clean: boolean; why: 'ng' | 'unusable' | 'dummy_unknown' | 'dummy_mixed' | null; indices: NormIndex[] };
 type Norms = { bars: Norm[]; missing: string[]; min_group: number };
 /** A row's name: the bar and, after its first, its segment (Bar13 · S2 — an NG piece; two rows were both 'Bar13'). */
 const labelOf = (uid: string) => { const p = uid.split('|'); return p[3] ? (p[4] && p[4] !== 'S1' ? `${p[3]} · ${p[4]}` : p[3]) : uid; };
@@ -44,7 +44,7 @@ export function BarIndexBody({ resolved, win }: BodyProps) {
         const keys = all.bars[0]?.indices.map((x) => x.key) ?? [];
         const head = all.bars[0]?.indices ?? [];
         const zOf = (b: Norm, k: string) => b.indices.find((x) => x.key === k) ?? null;
-        const cleanBars = all.bars.filter((b) => b.clean);
+        const cleanBars = all.bars.filter((b) => b.clean || b.why === 'dummy_mixed'); // (a data set loaded before the dummy split: every bar says so — still counted, as the usual is — review S6-9 §4)
         // (review S6-3 §3 ④: the explorer's very name — 'Bar 13-NG1' — a piece's number only where two would read the same)
         const tree = baroTree();
         const base = all.bars.map((b) => [b.uid, dataset ? tree?.describe({ root: dataset, kind: 'bar', id: b.uid }).label ?? labelOf(b.uid) : labelOf(b.uid)] as const);

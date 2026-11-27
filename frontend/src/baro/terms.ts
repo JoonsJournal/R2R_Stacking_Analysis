@@ -567,6 +567,7 @@ registerTerms({
   'baro.bi.sumClean': "깨끗한 {n} bar 의 가운데 (범위) — {out} bar 뺌",
   'baro.bi.unclean.dummy_unknown': "더미 섞임 가능 — 이 bar 는 더미 기록이 없고 추정도 못 함: 묶음 대비는 참고",
   'baro.bi.unclean.ng': "NG bar — 보통 값을 셀 때 빼는 bar: 묶음 대비는 참고",
+  'baro.bi.unclean.dummy_mixed': "더미 섞임 가능 — 이 데이터 세트는 더미 가름(U-133) 앞에 받은 것: 묶음 대비는 참고(다시 받으면 가름)",
   'baro.bi.unclean.unusable': "쓸 수 없는 bar — 보통 값을 셀 때 빼는 bar: 묶음 대비는 참고",
   'baro.bi.bar': "bar",
   'baro.bi.cellTip': "값 {v} · 전체 {p} %",

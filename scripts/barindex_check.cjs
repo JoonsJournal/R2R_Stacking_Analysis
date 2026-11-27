@@ -50,10 +50,10 @@ const BASE = process.argv[2];
         check(`④ every row named as the explorer names it (${both.length} compared · e.g. "${both.find(([, n]) => /NG/.test(n))?.[1] ?? '—'}") · apart ${apart.length}`, both.length >= 10 && apart.length === 0 && both.some(([, n]) => n === 'Bar 13-NG1'), apart.slice(0, 4).map(([u, n]) => [n, tree.get(u)]));
         const marks = await many.locator('tbody tr[data-uid]').evaluateAll((l) => l.map((r) => ({ clean: r.dataset.clean, warn: !!r.querySelector('[data-testid=barindex-warn]') })));
         const wantClean = batch.bars.map((x) => (x.clean ? '1' : '0'));
-        const nOut = wantClean.filter((c) => c === '0').length;
+        const nOut = batch.bars.filter((x) => !x.clean && x.why !== 'dummy_mixed').length; // (left out of the median row: NG · unusable · dummy unknown — a data set before the dummy split: every bar ⚠ but counted)
         const sumText = await body.getByTestId('barindex-sum').locator('td').first().textContent();
-        check(`③ rows not clean marked ⚠ (${nOut} of ${marks.length} — the app's clean) · the median row: "${sumText}"`, nOut > 0 && JSON.stringify(marks.map((m) => m.clean)) === JSON.stringify(wantClean) && marks.every((m) => m.warn === (m.clean === '0')) && new RegExp(`${nOut} bar 뺌`).test(sumText ?? ''), { nOut, sumText });
-        const cleanCol0 = batch.bars.filter((x) => x.clean).map((x) => x.indices.find((i) => i.key === keys[0])?.z_mad).filter((z) => z != null).sort((a, b) => a - b);
+        check(`③ rows not clean marked ⚠ (${wantClean.filter((c) => c === '0').length} of ${marks.length} — the app's clean) · left out of the median row ${nOut}: "${sumText}"`, nOut > 0 && JSON.stringify(marks.map((m) => m.clean)) === JSON.stringify(wantClean) && marks.every((m) => m.warn === (m.clean === '0')) && new RegExp(`${nOut} bar 뺌`).test(sumText ?? ''), { nOut, sumText });
+        const cleanCol0 = batch.bars.filter((x) => x.clean || x.why === 'dummy_mixed').map((x) => x.indices.find((i) => i.key === keys[0])?.z_mad).filter((z) => z != null).sort((a, b) => a - b);
         const cm = cleanCol0.length % 2 ? cleanCol0[(cleanCol0.length - 1) / 2] : (cleanCol0[cleanCol0.length / 2 - 1] + cleanCol0[cleanCol0.length / 2]) / 2;
         check(`③ the median row from the clean bars only (${Number(med[0]).toFixed(3)} = ${cm.toFixed(3)})`, Math.abs(Number(med[0]) - cm) < 1e-9, { med: med[0], cm });
         const heads = await many.locator('thead th[data-key]').evaluateAll((l) => l.map((h) => ({ mad: h.dataset.mad, title: h.title })));
@@ -68,6 +68,10 @@ const BASE = process.argv[2];
     await body.getByTestId('barindex-table').waitFor({ timeout: 30000 });
     const curNow = await body.locator('[data-testid=barindex-many] tr[aria-current=true]').getAttribute('data-uid').catch(() => null);
     check(`PageDown → the next bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · the table's mark moved (${curNow?.split('|')[3]})`, /Bar2\|/.test((await body.getAttribute('data-uid')) ?? '') && /Bar2\|/.test(curNow ?? ''), curNow);
+    { // review S6-9 §4: this data set was loaded before the dummy split (U-133) — the window's head says every bar may carry dummies
+      const why0 = await body.getByTestId('barindex-unclean').getAttribute('data-why').catch(() => null);
+      check(`a data set before the dummy split → the head: "${((await body.getByTestId('barindex-unclean').textContent().catch(() => '')) ?? '').slice(0, 30)}…" (why ${why0})`, why0 === 'dummy_mixed', why0);
+    }
     { // review S6-2 §2a ②: a bar that is not clean (an NG piece) says so — its group-relative numbers are for reference
       await p.locator('[role=treeitem]', { hasText: 'Bar 13-NG1' }).first().click(); await p.waitForTimeout(1200);
       await body.getByTestId('barindex-table').waitFor({ timeout: 30000 }); await p.waitForTimeout(500);

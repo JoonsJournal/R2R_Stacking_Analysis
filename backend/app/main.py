@@ -828,7 +828,7 @@ def bar_norm_api(uid: str):
         raise HTTPException(404, "no data set")
     bf = store.bf
     tab = barnorm.cached_table(store.registry.path(v.id), bf)
-    out = barnorm.bar_norm(bf, tab, uid)
+    out = barnorm.bar_norm(bf, tab, uid, mixed=jobmod.dummy_reload(getattr(getattr(v, 'data', None), 'info', None) or {}))  # (review S6-9 §4)
     if not out["found"]:
         raise HTTPException(404, f"no bar {uid}")
     return out
@@ -856,7 +856,7 @@ def bars_norm_api(body: BarsNormIn):
     if v is None:
         raise HTTPException(404, "no data set")
     bf = store.bf
-    return barnorm.bars_norm(bf, barnorm.cached_table(store.registry.path(v.id), bf), body.uids)
+    return barnorm.bars_norm(bf, barnorm.cached_table(store.registry.path(v.id), bf), body.uids, mixed=jobmod.dummy_reload(getattr(getattr(v, 'data', None), 'info', None) or {}))
 
 
 @data.get("/bars/u/{uid}/stacktime")

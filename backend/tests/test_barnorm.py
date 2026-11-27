@@ -114,3 +114,19 @@ def test_z_is_in_plain_mads_and_the_bar_says_whether_it_is_clean():
     assert b["mad"] == 5.0 and b["z_mad"] == 3.0  # ((15 − 0) / 5 — three MADs, not 15 / (1.4826 × 5))
     assert (x["clean"], x["why"]) == (True, None)
     assert {u: (barnorm.bar_norm(bf, tab, u)["clean"], barnorm.bar_norm(bf, tab, u)["why"]) for u in ("E|M|du", "E|M|ng")} == {"E|M|du": (False, "dummy_unknown"), "E|M|ng": (False, "ng")}
+
+
+def test_a_data_set_loaded_before_the_dummy_split_says_every_bar_may_carry_dummies():
+    """review S6-9 §4: a data set loaded before U-133's split (dummy_reload) — every bar 'dummy_mixed' (its own answer), an NG
+    bar still 'ng' first · the usual is still counted (else this data set has none)."""
+    vals = list(range(-10, 11)) * 2
+    rows = [{"uid": f"E|M|{i}", "equip_id": "E", "product": "M", "status": "valid", "usable": True, "src": "{}", "bow_um": float(v)} for i, v in enumerate(vals)]
+    rows.append({"uid": "E|M|ng", "equip_id": "E", "product": "M", "status": "ng", "usable": True, "src": "{}", "bow_um": 1.0})
+    bf = pd.DataFrame(rows)
+    tab = barnorm.table(bf)
+    a = barnorm.bar_norm(bf, tab, "E|M|3", mixed=True)
+    assert (a["clean"], a["why"]) == (False, "dummy_mixed") and next(i for i in a["indices"] if i["key"] == "bow_um")["z_mad"] is not None
+    assert barnorm.bar_norm(bf, tab, "E|M|ng", mixed=True)["why"] == "ng"
+    assert barnorm.bar_norm(bf, tab, "E|M|3")["clean"] is True  # (not mixed: as before)
+    many = barnorm.bars_norm(bf, tab, ["E|M|1", "E|M|2"], mixed=True)
+    assert [b["why"] for b in many["bars"]] == ["dummy_mixed", "dummy_mixed"]

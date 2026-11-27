@@ -125,15 +125,17 @@ class Ctx:
         self.usual = {(r.level, r.equip_id, r.product, r.index): r for r in tab.itertuples(index=False)}
 
 
-def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = None) -> dict:
-    """One bar (module doc) — `ctx`: counted once for many bars."""
+def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = None, mixed: bool = False) -> dict:
+    """One bar (module doc) — `ctx`: counted once for many bars · `mixed`: the data set was loaded before the receiving side
+    split the dummy layers (U-133 `dummy_reload`) — every bar may carry them, so each says so ('dummy_mixed' — review S6-9 §4);
+    the usual is still counted from them (else this data set has none) — its words say '참고'."""
     cx = ctx or Ctx(bf, tab)
     if uid not in cx.bf.index:
         return {"uid": uid, "found": False, "indices": []}
     r = cx.bf.loc[[uid]].iloc[-1]
     eq, prod = str(r["equip_id"]), str(r["product"])
     whole = bool(pd.isna(r.get("equip_id")) or pd.isna(r.get("product")))  # (no equipment · model: the data set's usual only)
-    why = why_not_clean(r)
+    why = why_not_clean(r) or ('dummy_mixed' if mixed else None)
     out = []
     for key, words, scale in INDICES:
         if key not in cx.cols:
@@ -158,8 +160,8 @@ def bar_norm(bf: pd.DataFrame, tab: pd.DataFrame, uid: str, ctx: Ctx | None = No
     return {"uid": uid, "found": True, "equip_id": eq, "product": prod, "min_group": MIN_GROUP, "clean": why is None, "why": why, "indices": out}
 
 
-def bars_norm(bf: pd.DataFrame, tab: pd.DataFrame, uids: list[str]) -> dict:
+def bars_norm(bf: pd.DataFrame, tab: pd.DataFrame, uids: list[str], mixed: bool = False) -> dict:
     """Many bars (6단계 형상 지수 — one table): each bar's answer, counted once · the found ones only (`missing`: the others)."""
     cx = Ctx(bf, tab)
-    rows = [bar_norm(bf, tab, u, cx) for u in dict.fromkeys(uids)]
+    rows = [bar_norm(bf, tab, u, cx, mixed) for u in dict.fromkeys(uids)]
     return {"bars": [x for x in rows if x["found"]], "missing": [x["uid"] for x in rows if not x["found"]], "min_group": MIN_GROUP}
