@@ -472,6 +472,11 @@ def test_the_run_charts_dummy_layers_as_the_site_wrote_them(client, monkeypatch)
             assert on["layer_of"]["layer"][b["d0"]:b["i0"]] == [-k for k in range(1, n + 1)]
         else:
             assert "dn" not in b
+    # S5-21b 경과 시간: a dummy bar's band starts at its dummies' first row (src.dummy.t_from) — before its product start
+    t = c.get("/equipments/DEQ7/matrix", params={"product": "MODEL-Y", "dataset": ds, "col_mode": "time"}).json()["cells"]
+    dum = [i for i, n in enumerate(t["dummy"]) if n]
+    assert dum and all(t["d0"][i] is not None and t["d0"][i] < t["x0"][i] for i in dum), [(t["d0"][i], t["x0"][i]) for i in dum[:3]]
+    assert all(t["d0"][i] is None for i, n in enumerate(t["dummy"]) if not n)
 
 
 def test_adding_a_range_already_loaded_never_reads_the_whole_data_set(client, monkeypatch):
@@ -510,3 +515,25 @@ def test_stacking_time_of_the_rolls_and_of_a_bar(client):
     assert set(a["per_roll"]) == set(rolls) and all(v["cycle_s"] for v in a["per_roll"].values())
     b = c.get(f"/bars/u/{a['bars'][0]['uid']}/stacktime", params={"dataset": ds}).json()
     assert len(b["layers"]) > 10 and b["dt_s"][0] is None and b["median_s"] and len(b["dt_s"]) == len(b["late"])
+
+
+def test_the_matrix_by_elapsed_time(client):
+    """S5-21b 경과 시간 (5단계 차례 7 걸음 3): col_mode=time — a cell from its bar's start to its end in minutes from the roll's
+    start · pauses are gaps · no column means (said why) · the other modes answer as before (no d0, the profile)."""
+    import pandas as pd
+    c = client[0]
+    s = _wait(c, c.post("/sites/test/load", json={**DAY2, "new_dataset": True}).json()["job_id"])
+    ds = s["summary"]["dataset_id"]
+    q = {"product": "MODEL-Y", "dataset": ds}
+    t = c.get("/equipments/SEQ4/matrix", params={**q, "col_mode": "time"}).json()
+    b = c.get("/equipments/SEQ4/matrix", params={**q, "col_mode": "bar"}).json()
+    assert t["axis"]["unit"] == "min" and t["axis"]["profile_off"] and t["profile"] == []
+    assert "d0" not in b["cells"] and "profile_off" not in b["axis"] and b["axis"]["unit"] == "bar"
+    cl = t["cells"]
+    for r in range(len(t["rows"])):
+        idx = [i for i, x in enumerate(cl["row"]) if x == r]
+        t0 = min(pd.Timestamp(cl["time"][i]) for i in idx)
+        for i in idx:  # (a bar's start, minutes from the roll's first)
+            assert abs(cl["x0"][i] - (pd.Timestamp(cl["time"][i]) - t0).total_seconds() / 60) < 0.02
+        xs = sorted((cl["x0"][i], cl["x1"][i]) for i in idx)
+        assert all(a[1] <= b_[0] + 1e-6 for a, b_ in zip(xs, xs[1:]))  # (no overlap — a pause is a gap)

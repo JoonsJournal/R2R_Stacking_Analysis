@@ -67,6 +67,7 @@ MATRIX_METRICS: dict[str, dict] = {
     "Placement": dict(col="b_rel_norm_um", unit="µm", kind="sequential", label="배치 B (R1 기준)"),
 }
 COL_MODES = ("bar", "norm", "cum")
+TIME_MODE = "time"  # S5-21b 경과 시간 (5단계 차례 7 걸음 3): minutes from the roll's start — not precomputed (asked when chosen)
 # flag bits of a cell
 NG, MISMATCH, UNCERTAIN, RESTARTS, SUSPECT, UNUSABLE, CAM_OFF = 1, 2, 4, 8, 16, 32, 64  # CAM_OFF: C2 (a camera OFF)
 
@@ -149,7 +150,7 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
     th = indices.thresholds()["labels"]
     qt = quality.bar_quality() if spec.get("quality") else None
     g = agg.ordered(eq, product)
-    ng_own_cell = col_mode == "cum" and bool(cfg["count_ng_layers_as_consumed"])
+    ng_own_cell = (col_mode == "cum" and bool(cfg["count_ng_layers_as_consumed"])) or col_mode == TIME_MODE  # (경과 시간: an NG bar at its own time)
     rows, cells, aborted = [], [], []
     dmy = _dummies()
     for rid, h in g.groupby("roll_id", sort=False):
@@ -161,6 +162,10 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
                                                      "end_time": _iso(h.at[i, "end_time"])})
         n_valid = int((h["status"] == "valid").sum())
         pos = cum = 0
+        if col_mode == TIME_MODE:  # the roll's start: its first bar's — its dummies' first row when it has them (src.dummy.t_from)
+            starts = [pd.Timestamp(x) for x in h["start_time"].dropna()] + [t for t in (_dummy_from(getattr(r, "src", None)) for r in h.itertuples()) if t is not None]
+            t_roll = min(starts) if starts else None
+            t_end = 0.0
         for i, r in zip(h.index, h.itertuples()):
             is_ng = r.status == "ng"
             if is_ng and not ng_own_cell:
@@ -169,7 +174,15 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
             nd = dmy.get(r.uid, 0)
             if col_mode == "cum":
                 cum += nd  # (the dummies stacked first — the axis only: the cell's value · colour · grade · means stay)
-            if col_mode == "bar":
+            d0 = None
+            if col_mode == TIME_MODE:
+                a, e = pd.Timestamp(r.start_time), pd.Timestamp(r.end_time)
+                x0 = (a - t_roll).total_seconds() / 60 if t_roll is not None and pd.notna(a) else 0.0
+                x1 = (e - t_roll).total_seconds() / 60 if t_roll is not None and pd.notna(e) else x0
+                df_ = _dummy_from(getattr(r, "src", None))
+                d0 = (df_ - t_roll).total_seconds() / 60 if df_ is not None and t_roll is not None else None
+                t_end = max(t_end, x1)
+            elif col_mode == "bar":
                 x0, x1 = pos, pos + 1
             elif col_mode == "norm":
                 x0, x1 = pos / n_valid, (pos + 1) / n_valid
@@ -203,19 +216,28 @@ def _cell_table(eq: str, product: str, metric: str, col_mode: str, cfg: dict, pi
             cat = getattr(r, spec["col"], None) if spec.get("cause") else r.shape_label
             cells.append((ri, x0, x1, r.uid, r.label, _iso(r.start_time), v, lo, hi, sig,
                           cat if isinstance(cat, str) and cat else ("none" if spec.get("cause") else "unusable"), flags, n_lay,
-                          agg._f(r.ref_layers), ab, use, r.epoch_id, nd))
+                          agg._f(r.ref_layers), ab, use, r.epoch_id, nd, d0))
         valid = h[h["status"] == "valid"]
         rows.append({"roll_id": str(rid), "start": _iso(h["start_time"].min()), "end": _iso(h["end_time"].max()),
                      "epoch_id": str(valid["epoch_id"].iloc[0] if len(valid) else h["epoch_id"].iloc[0]),
                      "epoch_ids": sorted({str(e) for e in h["epoch_id"]}), "n_valid": n_valid,
-                     "n_ng": int((h["status"] == "ng").sum()), "x_max": float(cum if col_mode == "cum" else
+                     "n_ng": int((h["status"] == "ng").sum()), "x_max": float(t_end if col_mode == TIME_MODE else cum if col_mode == "cum" else
                                                                                   (1.0 if col_mode == "norm" else n_valid)),
                      "manual": [str(u) for u in h.loc[h["roll_manual"] != "", "uid"]] if "roll_manual" in h else []})
     cols = ["row", "x0", "x1", "uid", "label", "time", "value", "lo", "hi", "sig", "shape", "flags", "n_layers",
-            "ref_layers", "aborted", "use", "epoch_id", "dummy"]
+            "ref_layers", "aborted", "use", "epoch_id", "dummy", "d0"]
     df = pd.DataFrame(cells, columns=cols)
     df["t"] = pd.to_datetime(df["time"], format="ISO8601")
     return {"rows": rows, "cells": df, "aborted": aborted, "pitch_mm": pitch, "g": g}
+
+
+def _dummy_from(src) -> pd.Timestamp | None:
+    """src.dummy.t_from — when the bar's dummy layers began (the receiver writes it since U-133)."""
+    try:
+        d = (json.loads(src) if isinstance(src, str) and src else {}).get("dummy") or {}
+        return pd.Timestamp(d["t_from"]) if d.get("t_from") else None
+    except (ValueError, TypeError, KeyError):
+        return None
 
 
 def _drops(uid: str) -> list[dict]:
@@ -389,7 +411,7 @@ def _matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timest
         rows.append(info)
     # column-mean profile across displayed rolls: one value per roll and bin, then mean ± t CI over rolls
     profile = []
-    if num and len(d):
+    if num and len(d) and col_mode != TIME_MODE:  # (경과 시간: no column means — a column is not the same place in every roll)
         du = d[d["use"] & np.isfinite(d["value"])]
         x_max = max((r["x_max"] for r in rows_all), default=1.0)
         profile = column_profile(du, col_mode, _bins(col_mode, x_max, cfg), int(cfg["min_profile_n"]))
@@ -409,7 +431,8 @@ def _matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timest
     return {
         "equip_id": eq, "product": product, "metric": metric, "label": spec["label"], "unit": spec["unit"],
         "kind": spec["kind"], "lower_is_worse": bool(spec.get("lower")), "col_mode": col_mode,
-        "axis": {"unit": {"bar": "bar", "norm": "frac", "cum": "m" if tab["pitch_mm"] else "layers"}[col_mode],
+        "axis": {"unit": {"bar": "bar", "norm": "frac", "cum": "m" if tab["pitch_mm"] else "layers", TIME_MODE: "min"}[col_mode],
+                 **({"profile_off": "시각이 롤마다 달라 열이 같은 위치가 아님"} if col_mode == TIME_MODE else {}),
                  "max": max((r["x_max"] for r in rows_all), default=0.0), "pitch_mm": tab["pitch_mm"],
                  "bin": cfg["cum_layer_bin"] if col_mode == "cum" else None,
                  "ng_consumed": bool(cfg["count_ng_layers_as_consumed"])},
@@ -429,7 +452,10 @@ def _matrix(eq: str, product: str, metric: str, col_mode: str, t_from: pd.Timest
             "use": d["use"].astype(bool).tolist(), "epoch_id": d["epoch_id"].astype(str).tolist(),
             **_cell_grades(d["uid"]), **_cell_causes(d["uid"]),
             # (U-133: each bar's dummy layers — sent only when some bar has them, so a table without them reads as before)
-            **({"dummy": d["dummy"].astype(int).tolist()} if bool((d["dummy"] > 0).any()) else {})},
+            **({"dummy": d["dummy"].astype(int).tolist()} if bool((d["dummy"] > 0).any()) else {}),
+            # (경과 시간: where a dummy bar's dummy band starts — minutes, the dummies' first row; a data set loaded before
+            #  U-133 has none: its cells have no band)
+            **({"d0": [None if v is None or not np.isfinite(v) else round(float(v), 2) for v in d["d0"]]} if col_mode == TIME_MODE else {})},
         "aborted": tab["aborted"],
         "profile": profile,
         "ranges": {"auto": _pct(d.loc[d["use"], "value"].to_numpy(float)) if num else None,
