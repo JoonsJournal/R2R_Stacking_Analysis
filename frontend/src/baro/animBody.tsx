@@ -12,6 +12,8 @@ import { PaintProvider, type Paint } from '../lib/chartPaint';
 import { WinOptContext, type WinOptHost } from '../lib/winOpt';
 import { WinViewContext, type WinView } from '../lib/winView';
 import { WinLinkContext } from '../lib/winLink';
+import { WinHostContext, type WinHost } from '../lib/winStore';
+import { t } from '../core/terms';
 import { useWindowHandlers } from '../core/app/handlers';
 import { useFprunLink } from './fprunLink';
 import AnimWindow from '../views/roll/AnimWindow';
@@ -50,6 +52,7 @@ export function AnimBody({ resolved, opt, setOpt, win, view, pick, menu, look, t
     now: () => ({ zoom: null, playing: 'stopped' }),
     dataset: model?.root ?? null, hosted: true,
   }), [parity, model?.root]);
+  const host = useMemo<WinHost>(() => ({ w: (key, sl) => t(key, sl), dataset: model?.root ?? null }), [model?.root]); // (걸음 6: the words from terms)
   if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
   const at = model && rolls.length ? animAddress(eq, product, rolls) : null;
   return (
@@ -57,9 +60,9 @@ export function AnimBody({ resolved, opt, setOpt, win, view, pick, menu, look, t
       data-parity={parity} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
       {at && (
         <MemoryRouter key={at} initialEntries={[at]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <PaintProvider value={paint}><WinOptContext.Provider value={optHost}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}>
+          <PaintProvider value={paint}><WinOptContext.Provider value={optHost}><WinViewContext.Provider value={winView}><WinLinkContext.Provider value={link}><WinHostContext.Provider value={host}>
             <AnimWindow selUid={selUid} />
-          </WinLinkContext.Provider></WinViewContext.Provider></WinOptContext.Provider></PaintProvider>
+          </WinHostContext.Provider></WinLinkContext.Provider></WinViewContext.Provider></WinOptContext.Provider></PaintProvider>
         </MemoryRouter>
       )}
     </div>

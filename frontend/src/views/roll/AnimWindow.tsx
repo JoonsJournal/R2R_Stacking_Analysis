@@ -21,6 +21,7 @@ import { openMenu } from '../../lib/contextMenu';
 import { useWinOpt } from '../../lib/winOpt';
 import { WinViewContext } from '../../lib/winView';
 import { WinLinkContext } from '../../lib/winLink';
+import { useWinWords } from '../../lib/winStore';
 import { useRollTrend } from '../../lib/rollTrend';
 import { Lko } from '../../lib/labels';
 import { LAYER, PLAYHEAD } from '../../lib/palette';
@@ -39,6 +40,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   // (5단계 차례 7 · 애니메이션 걸음 2: a 2판 window — its parity · data set come from the window; the old link stays the old
   //  frame's. The context itself, not useWinView: that one listens to the old store's play state — a render a frame, ANIMATION 10.1 #24)
   const H = useContext(WinViewContext);
+  const wd = useWinWords(); // (걸음 6: the words from terms in a 2판 window — rc8's exactly in the old frame)
   const HL = useContext(WinLinkContext); // (걸음 3: the window's link — its commands (the keys) come here; none in the old frame)
   // 걸음 4: the one selection · the play head · ④ — the old modules in the old frame (as they were); in a 2판 window the
   // window's link (the group's current bar · the detail pane) and nothing sent to the old frame's other windows
@@ -420,7 +422,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
       <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
         {!V.hosted && <><b>애니메이션 — {eq}</b><span className="muted">{rolls.join(' · ')}</span></>}{/* (걸음 6: a 2판 window's head names it) */}
         {span && <span className="chip accent" data-testid="anim-span">구간: {d.bars.find((b) => b.uid === span.from[0])?.label} {span.from[1] <= 1 ? '처음' : `${span.from[1]}층`} ~ {d.bars.find((b) => b.uid === span.to[0])?.label} {span.to[1] >= (d.bars.find((b) => b.uid === span.to[0])?.layer.slice(-1)[0] ?? 0) ? '끝까지' : `${span.to[1]}층`}
-          <button type="button" className="btn sm" onClick={() => { setSpan(null); stop(); }}>롤 전체로</button></span>}
+          <button type="button" className="btn sm" onClick={() => { setSpan(null); stop(); }}>{wd('baro.an.wholeRoll', {}, "롤 전체로")}</button></span>}
         <span style={{ marginLeft: 'auto' }} />{!V.hosted && <LinkButtons onPin={() => {}} />}
       </div>
       <div className="row small chart-tools" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
@@ -431,7 +433,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
           <button key={k} type="button" className={parity === k ? 'on' : ''} data-testid={`anim-parity-${k}`} onClick={() => (H ? H.setParity(k) : useUI.getState().set({ parity: k }))}>{l}</button>))}</span>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>
         </>}
-        <button type="button" className="btn sm" data-testid="anim-fit" onClick={() => Object.assign(clk.current.view, { zoom: 1, tx: 0, ty: 0 })}>맞춤</button>
+        <button type="button" className="btn sm" data-testid="anim-fit" onClick={() => Object.assign(clk.current.view, { zoom: 1, tx: 0, ty: 0 })}>{wd('baro.an.fit', {}, "맞춤")}</button>
         {!V.hosted && <>{/* (걸음 6: 표시 — the window's options) */}
         <details className="menu chart-show"><summary className="btn sm">표시 ▾</summary><div className="menu-pop">
           <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} /> 층 사이를 부드럽게</label>
@@ -443,7 +445,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         </div></details>
         </>}
         <button type="button" className="btn sm" data-testid="anim-png" onClick={png}>PNG</button>
-        {canRec && <button type="button" className="btn sm" data-testid="anim-video" disabled={rec} title={(unit === 'bar' ? nBars : seq.n) / speed > 120 ? '길어요 — [bar 마다] 로 바꾸면 짧아집니다' : '재생 구간을 지금 설정으로 녹화(webm)'} onClick={video}>{rec ? '녹화 중…' : '동영상'}</button>}
+        {canRec && <button type="button" className="btn sm" data-testid="anim-video" disabled={rec} title={(unit === 'bar' ? nBars : seq.n) / speed > 120 ? wd('baro.an.videoLong', {}, "길어요 — [bar 마다] 로 바꾸면 짧아집니다") : wd('baro.an.videoTip', {}, "재생 구간을 지금 설정으로 녹화(webm)")} onClick={video}>{rec ? wd('baro.an.recording', {}, "녹화 중…") : wd('baro.an.video', {}, "동영상")}</button>}
       </div>
       {!V.hosted && <>{/* (걸음 6: the keys — the window's commands · its [?]) */}
       <div className="small muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} data-testid="anim-hint"
@@ -452,55 +454,55 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
       </>}
       <div className="row small" style={{ gap: 8, minHeight: 24 }} data-testid="anim-info"><b ref={info} data-testid="anim-pos" /> <span ref={timeEl} className="muted" />
         <span ref={diagEl} className="chip" data-testid="anim-diag" />
-        <span className="muted">· 편차 ×{factor} · 화살표 최대 = {fmt(maxUm, 1)} µm{kind === 'rel' ? ' · Datum 상대값: bar 의 시작 = 기준(겹침)' : ''}</span></div>
+        <span className="muted">{wd('baro.an.infoLine', { f: factor, m: fmt(maxUm, 1) }, `· 편차 ×${factor} · 화살표 최대 = ${fmt(maxUm, 1)} µm`)}{kind === 'rel' ? wd('baro.an.relNote', {}, " · Datum 상대값: bar 의 시작 = 기준(겹침)") : ''}</span></div>
       <div style={{ position: 'relative' }}>
         <canvas ref={cv} data-testid="anim-canvas" style={{ width: '100%', height: 'min(56vh, 620px)', display: 'block', background: 'var(--panel)', border: '1px solid var(--border)', touchAction: 'none' }}
           onWheel={onWheel} onPointerDown={onDown} onMouseMove={onMove} onMouseLeave={() => (HL ? HL.tip(null, 0, 0) : setTip(null))} />
         <div className="small anim-legend" style={{ position: 'absolute', right: 8, top: 6, background: 'var(--panel)', padding: '2px 6px', opacity: 0.9 }}>
-          <div><span style={{ borderTop: `1.5px dashed ${LAYER.ref}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 롤의 첫 층 (기준)</div>
-          <div><span style={{ borderTop: `1.5px solid ${LAYER.barStart}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 이 bar 의 시작</div>
-          <div><span style={{ borderTop: `3px solid ${LAYER.now}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> 지금 층</div>
+          <div><span style={{ borderTop: `1.5px dashed ${LAYER.ref}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> {wd('baro.an.lgRef', {}, "롤의 첫 층 (기준)")}</div>
+          <div><span style={{ borderTop: `1.5px solid ${LAYER.barStart}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> {wd('baro.an.lgStart', {}, "이 bar 의 시작")}</div>
+          <div><span style={{ borderTop: `3px solid ${LAYER.now}`, display: 'inline-block', width: 22, verticalAlign: 'middle' }} /> {wd('baro.an.lgNow', {}, "지금 층")}</div>
         </div>
         {tip && <div className="chip" style={{ position: 'fixed', left: tip.x + 12, top: tip.y + 12, pointerEvents: 'none', zIndex: 40 }} data-testid="anim-tip">{tip.text}</div>}
       </div>
       <div className="row small" style={{ gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
-        <label className="row" style={{ gap: 4 }}>편차 배율<input type="range" min={0} max={100} value={Math.round((Math.log(factor) / Math.log(5000)) * 100)} data-testid="anim-factor-range"
+        <label className="row" style={{ gap: 4 }}>{wd('baro.an.factor', {}, "편차 배율")}<input type="range" min={0} max={100} value={Math.round((Math.log(factor) / Math.log(5000)) * 100)} data-testid="anim-factor-range"
           onChange={(e) => { setAutoF(false); setFactorM(Math.max(1, Math.round(Math.exp((Number(e.target.value) / 100) * Math.log(5000))))); }} />
           <input type="number" className="input sm" style={{ width: 64 }} min={1} max={5000} value={factor} data-testid="anim-factor" onChange={(e) => { setAutoF(false); setFactorM(Math.max(1, Math.min(5000, Number(e.target.value) || 1))); }} />
-          <button type="button" className={`btn sm${autoF ? ' on' : ''}`} data-testid="anim-factor-auto" onClick={() => setAutoF(true)}>자동</button></label>
+          <button type="button" className={`btn sm${autoF ? ' on' : ''}`} data-testid="anim-factor-auto" onClick={() => setAutoF(true)}>{wd('baro.an.auto', {}, "자동")}</button></label>
       </div>
       <div className="row small" style={{ gap: 10, flexWrap: 'wrap', marginTop: 4 }} data-testid="anim-after">
-        잔상 {slider('bar 의 시작', nStart, setNStart, 10, 'anim-n-start')} {slider('같은 층', nSame, setNSame, 10, 'anim-n-same')}
-        <label className="row small" style={{ gap: 4 }} title="지나온 시간만큼의 자취 — 층 수로는 속도 × 시간(10층보다 짧지 않음), 모서리마다 선 + 사각형 10개까지">자취
+        {wd('baro.an.after', {}, "잔상")} {slider(wd('baro.an.afterStart', {}, "bar 의 시작"), nStart, setNStart, 10, 'anim-n-start')} {slider(wd('baro.an.afterSame', {}, "같은 층"), nSame, setNSame, 10, 'anim-n-same')}
+        <label className="row small" style={{ gap: 4 }} title={wd('baro.an.trailTip', {}, "지나온 시간만큼의 자취 — 층 수로는 속도 × 시간(10층보다 짧지 않음), 모서리마다 선 + 사각형 10개까지")}>{wd('baro.an.trail', {}, "자취")}
           <input type="range" min={0} max={5} step={0.5} value={trailSec} data-testid="anim-trail-sec-range" onChange={(e) => setTrailSec(Number(e.target.value))} />
           <input type="number" className="input sm" style={{ width: 52 }} min={0} max={5} step={0.5} value={trailSec} data-testid="anim-trail-sec"
-            onChange={(e) => setTrailSec(Math.max(0, Math.min(5, Number(e.target.value) || 0)))} />초
+            onChange={(e) => setTrailSec(Math.max(0, Math.min(5, Number(e.target.value) || 0)))} />{wd('baro.an.sec', {}, "초")}
           <span className="muted" data-testid="anim-trail-layers">≈ {trailSec <= 0 ? 0 : unit === 'bar'
             ? `${Math.min(Math.round(seq.n / Math.max(1, nBars)), Math.max(10, Math.round(perBar * speed * speed * trailSec)))}층 (bar 안에서만)` // (the trail never crosses a bar's start)
             : `${Math.max(10, Math.round(speed * trailSec))}층`}</span></label>
-        <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={join} data-testid="anim-join" onChange={(e) => setJoin(e.target.checked)} /> 잇는 선</label>
-        <span className="muted" title="나이 1 · 2 · 3 … 10 의 투명도">({[1, 2, 3].map((n) => ageStyle(n).a.toFixed(2)).join(' · ')} …)</span>
+        <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={join} data-testid="anim-join" onChange={(e) => setJoin(e.target.checked)} /> {wd('baro.an.join', {}, "잇는 선")}</label>
+        <span className="muted" title={wd('baro.an.ageTip', {}, "나이 1 · 2 · 3 … 10 의 투명도")}>({[1, 2, 3].map((n) => ageStyle(n).a.toFixed(2)).join(' · ')} …)</span>
       </div>
       <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }} data-testid="anim-buttons">
-        {btn('first', '⏮ 처음으로', '처음으로 — Home', () => goto(0, true))}
-        {btn('prevbar', '⏪', `앞 bar 의 시작 — ${keyName()}+←`, () => barStep(-1))}
-        {btn('prev', '◀', '한 층 뒤로 — ←', () => goto(Math.round(clk.current.pos) - 1))}
-        {btn('play', '▶ 재생', '재생 — Space', play, state === 'playing')}
-        {btn('pause', '⏸ 일시정지', '일시정지 — Space (그 자리에 멈춤)', () => pause(), state === 'paused')}
-        {btn('stop', '⏹ 정지', '정지 — 처음으로 돌아가고 차트를 재생 전으로 되돌립니다', stop, state === 'stopped')}
-        {btn('next', '▶', '한 층 앞으로 — →', () => goto(Math.round(clk.current.pos) + 1))}
-        {btn('nextbar', '⏩', `다음 bar 의 시작 — ${keyName()}+→`, () => barStep(1))}
-        {btn('last', '⏭ 마지막으로', '마지막으로 — End', () => goto(stepsOf()))}
-        <label className="row small" style={{ gap: 3 }}><input type="checkbox" checked={loop} data-testid="anim-loop" onChange={(e) => setLoop(e.target.checked)} /> 되풀이</label>
-        <span className="seg" role="group" aria-label="재생 단위">{([['layer', '층마다'], ['bar', 'bar 마다']] as const).map(([k, l]) => (
+        {btn('first', wd('baro.an.first', {}, "⏮ 처음으로"), wd('baro.an.firstTip', {}, "처음으로 — Home"), () => goto(0, true))}
+        {btn('prevbar', '⏪', wd('baro.an.prevBarTip', { k: keyName() }, `앞 bar 의 시작 — ${keyName()}+←`), () => barStep(-1))}
+        {btn('prev', '◀', wd('baro.an.prevTip', {}, "한 층 뒤로 — ←"), () => goto(Math.round(clk.current.pos) - 1))}
+        {btn('play', wd('baro.an.play', {}, "▶ 재생"), wd('baro.an.playTip', {}, "재생 — Space"), play, state === 'playing')}
+        {btn('pause', wd('baro.an.pause', {}, "⏸ 일시정지"), wd('baro.an.pauseTip', {}, "일시정지 — Space (그 자리에 멈춤)"), () => pause(), state === 'paused')}
+        {btn('stop', wd('baro.an.stop', {}, "⏹ 정지"), wd('baro.an.stopTip', {}, "정지 — 처음으로 돌아가고 차트를 재생 전으로 되돌립니다"), stop, state === 'stopped')}
+        {btn('next', '▶', wd('baro.an.nextTip', {}, "한 층 앞으로 — →"), () => goto(Math.round(clk.current.pos) + 1))}
+        {btn('nextbar', '⏩', wd('baro.an.nextBarTip', { k: keyName() }, `다음 bar 의 시작 — ${keyName()}+→`), () => barStep(1))}
+        {btn('last', wd('baro.an.last', {}, "⏭ 마지막으로"), wd('baro.an.lastTip', {}, "마지막으로 — End"), () => goto(stepsOf()))}
+        <label className="row small" style={{ gap: 3 }}><input type="checkbox" checked={loop} data-testid="anim-loop" onChange={(e) => setLoop(e.target.checked)} /> {wd('baro.an.loop', {}, "되풀이")}</label>
+        <span className="seg" role="group" aria-label="재생 단위">{([['layer', wd('baro.an.unitLayer', {}, "층마다")], ['bar', wd('baro.an.unitBar', {}, "bar 마다")]] as const).map(([k, l]) => (
           <button key={k} type="button" className={unit === k ? 'on' : ''} data-testid={`anim-unit-${k}`} onClick={() => { stop(); setUnit(k); }}>{l}</button>))}</span>
       </div>
-      <div className="row small" style={{ gap: 6, marginTop: 4 }} data-testid="anim-speed-row">속도
+      <div className="row small" style={{ gap: 6, marginTop: 4 }} data-testid="anim-speed-row">{wd('baro.an.speed', {}, "속도")}
         <input type="range" min={0} max={ticks.length - 1} step={0.01} value={spIdx} data-testid="anim-speed-range" style={{ width: 220 }}
           onChange={(e) => setSpeed(ticks[Math.round(Number(e.target.value))])} />
         <input type="number" className="input sm" style={{ width: 64 }} min={1} max={unit === 'bar' ? 30 : smax} defaultValue={speed} key={`${unit}-${speed}`} data-testid="anim-speed"
-          onKeyDown={(e) => { if (e.key === 'Enter') setSpeed(Number((e.target as HTMLInputElement).value)); }} onBlur={(e) => setSpeed(Number(e.target.value))} /> {unit === 'bar' ? 'bar/초' : '층/초'}
-        <span className="muted" data-testid="anim-dur">한 bar 약 {Math.round(unit === 'bar' ? 1 / speed : perBar)}초 · 구간 전체 약 {Math.floor(durS / 60)}분 {Math.round(durS % 60)}초</span>
+          onKeyDown={(e) => { if (e.key === 'Enter') setSpeed(Number((e.target as HTMLInputElement).value)); }} onBlur={(e) => setSpeed(Number(e.target.value))} /> {unit === 'bar' ? wd('baro.an.perBar', {}, "bar/초") : wd('baro.an.perLayer', {}, "층/초")}
+        <span className="muted" data-testid="anim-dur">{wd('baro.an.dur', { a: Math.round(unit === 'bar' ? 1 / speed : perBar), m: Math.floor(durS / 60), s: Math.round(durS % 60) }, `한 bar 약 ${Math.round(unit === 'bar' ? 1 / speed : perBar)}초 · 구간 전체 약 ${Math.floor(durS / 60)}분 ${Math.round(durS % 60)}초`)}</span>
         {note && <span className="chip warn" data-testid="anim-note">{note}</span>}
       </div>
       <div className="anim-scrub" data-testid="anim-scrub" onPointerDown={scrub}
@@ -508,7 +510,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
         {seq.barFirst.map((f, j) => <span key={j} style={{ position: 'absolute', left: `${(100 * (unit === 'bar' ? 2 * j : f)) / Math.max(1, stepsOf())}%`, top: 0, bottom: 0, borderLeft: '1px solid var(--border, #B8BEC7)' }} />)}
         <div ref={handle} data-testid="anim-handle" style={{ position: 'absolute', top: -3, bottom: -3, width: 4, marginLeft: -2, background: PLAYHEAD, boxShadow: '0 0 0 1.5px #fff', left: '0%' }} />
       </div>
-      <div className="small muted" style={{ marginTop: 2 }}>{nBars} bar · {seq.n.toLocaleString()} 층{parity !== 'all' ? ` (${parity === 'odd' ? '홀수층' : '짝수층'}만)` : ''}</div>
+      <div className="small muted" style={{ marginTop: 2 }}>{wd('baro.an.count', { b: nBars, n: seq.n.toLocaleString() }, `${nBars} bar · ${seq.n.toLocaleString()} 층`)}{parity !== 'all' ? (parity === 'odd' ? wd('baro.an.oddOnly', {}, " (홀수층만)") : wd('baro.an.evenOnly', {}, " (짝수층만)")) : ''}</div>
     </div>
   );
 }
