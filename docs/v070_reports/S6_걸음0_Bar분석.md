@@ -98,6 +98,8 @@
 | 롤 매트릭스(`baro/matrixBody.tsx`) | 층 없음(`layer: null`) | — |
 | 3D · 층 상세(`baro/barShared.ts`) | rc8 의 selectedLayer = 자리 | host: `layer_idx.indexOf` (`f1395cc` · `791bcf9`) |
 
+| 설명 사슬(`views/bar/ChainPanel.tsx` · 결론 창) | `explain.layer` = 번호(EventRail 이 `yOf(layer)` 의 번호로 놓음) · `selSeg.k0 · k1` = 번호(`chooseSeg` 가 엔진 구간의 층 번호를 그대로 — 자리로 바꾸는 것은 `layerRange` 뿐) | — (번호 그대로 · 2026-11-28 확인) |
+
 **섞인 곳: 0** — 코드 고침 0 · rc3 에 실리는 옛 틀 파일 바뀜 없음.
 
 ## 걸음 12 에 할 것 — 2판 창에서 드러난 rc8 의 꼴 (모아 둠 · 2026-11-28)

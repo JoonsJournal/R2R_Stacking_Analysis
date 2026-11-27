@@ -4,14 +4,19 @@
 // edge — barShared.useBarHost) · the others (a segment · a panel · the roll · the equipment) wait for their windows.
 // U-140 (PRECHECK_6 §4 ① (나)): the sentences stay the server's; the rules that judge by the engine's own usual or class
 // (R0 · R3 · R4 · R8's ratio) are marked "엔진 기준" and the window says so — changed at step 7 with the field's k.
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import type { ConclusionFragment } from '../api';
 import { CellSay } from '../core/frame';
 import { useResult, type Question } from '../core/results';
 import { t } from '../core/terms';
 import { keyOf } from '../core/targets/types';
 import type { BodyProps } from '../core/windows/kind';
+import { BarHostContext, useBarUI } from '../lib/barHost';
 import type { Selection } from '../lib/link';
+import { useUI } from '../store';
+import { ChainPanel } from '../views/bar/ChainPanel';
+import { useBarDetail, useBarHost } from './barShared';
 import './oldParts.css';
 
 type Concl = { fragments: ConclusionFragment[]; text: string };
@@ -28,11 +33,30 @@ export function BarConclBody({ resolved, win, view, open }: BodyProps) {
   const r = useResult(win, q, 'sum');
   const d = (r.cell?.data ?? null) as Concl | null;
   const sel = (view.get('sel') as Selection | undefined) ?? null;
+  // (6단계 설명 사슬 — S6_설명사슬_설계: the chain under the conclusion explains the fragment pressed — the group's, live)
+  const { detail } = useBarDetail(resolved, `${win}:bar`);
+  const { host } = useBarHost(view, uid, detail, win, dataset);
+  const kindOf = (f: ConclusionFragment): 'layer' | 'segment' | 'index' | null =>
+    f.link?.layer != null && !f.link.view ? 'layer' : f.link?.segment ? 'segment' : f.rule !== 'R5' && f.link?.metric ? 'index' : null;
   const go = (f: ConclusionFragment) => {
-    if (f.link?.layer == null || f.link.view || !uid) return;
-    const was = sel ?? ({ roll: null, uid: null, layer: null, span: null, from: '', at: 0, n: 0 } satisfies Selection);
-    view.set('sel', { ...was, uid, layer: f.link.layer, span: null, from: win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
+    const k = kindOf(f); if (!k || !uid || !host.set) return;
+    if (k === 'layer') {
+      const was = sel ?? ({ roll: null, uid: null, layer: null, span: null, from: '', at: 0, n: 0 } satisfies Selection);
+      view.set('sel', { ...was, uid, layer: f.link!.layer!, span: null, from: win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
+      host.set({ explain: { of: f.rule === 'R1' ? 'grade' : 'event', layer: f.link!.layer! }, selSeg: null, storyIndex: null });
+    } else if (k === 'segment') {
+      const [metric, rng] = f.link!.segment!.split(':'); const [k0, k1] = rng.split('-').map(Number); const u = useUI.getState();
+      host.set({ selSeg: { metric, k0, k1, prev: { sectionMode: u.sectionMode, layerRange: u.layerRange } } as never, explain: null, storyIndex: null });
+    } else host.set({ storyIndex: f.link!.metric!, explain: null, selSeg: null });
   };
+  // (③ — the first time a bar opens with nothing chosen: its first grade change, if it has one)
+  const firstDone = useRef<string | null>(null);
+  useEffect(() => {
+    if (!d || !uid || !host.get || firstDone.current === uid) return;
+    firstDone.current = uid;
+    if (host.get('explain') || host.get('selSeg') || host.get('storyIndex')) return;
+    const r1 = d.fragments.find((f) => f.rule === 'R1' && f.link?.layer != null); if (r1) go(r1);
+  }, [d, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const anyEngine = !!d?.fragments.some(byEngine);
   return (
     <div className="baro-concl-body baro-old" data-testid="barconcl-body" data-uid={uid ?? undefined} data-ds={dataset ?? undefined}
@@ -41,11 +65,11 @@ export function BarConclBody({ resolved, win, view, open }: BodyProps) {
         <>
           <ul className="t-body" data-testid="barconcl-list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
             {d.fragments.map((f, i) => {
-              const layer = f.link?.layer != null && !f.link.view, eng = byEngine(f);
+              const kind = kindOf(f), layer = kind === 'layer', eng = byEngine(f);
               return (
                 <li key={i} data-rule={f.rule} data-engine={eng ? '1' : undefined} style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                  <button type="button" className={`concl-frag${f.tone ? ` ${f.tone}` : ''}`} data-testid="barconcl-frag" data-layer={layer ? f.link!.layer : undefined}
-                    disabled={!layer} title={[f.why, layer ? t('baro.bc.layerTip') : f.link ? t('baro.bc.later') : null].filter(Boolean).join(' — ') || undefined}
+                  <button type="button" className={`concl-frag${f.tone ? ` ${f.tone}` : ''}`} data-testid="barconcl-frag" data-layer={layer ? f.link!.layer : undefined} data-kind={kind ?? undefined}
+                    disabled={!kind} title={[f.why, kind === 'layer' ? t('baro.bc.layerTip') : kind ? t('baro.bc.chainTip') : f.link ? t('baro.bc.later') : null].filter(Boolean).join(' — ') || undefined}
                     onClick={() => go(f)}>{f.text}</button>
                   {eng && ( // (review S6-4 §3: the group-relative usual — equipment x model · MADs — is the shape-index window's: its way there)
                     <button type="button" className="t-tick" data-testid="barconcl-engine" title={`${t('baro.bc.engine')}\n${t('baro.bc.toIndex')}`} disabled={!open}
@@ -58,7 +82,28 @@ export function BarConclBody({ resolved, win, view, open }: BodyProps) {
           {anyEngine && <div className="t-label" data-testid="barconcl-note" style={{ marginTop: 8, color: 'var(--text-2)' }}>{t('baro.bc.engine')}</div>}
         </>
       )}
+      {d && detail && (
+        <BarHostContext.Provider value={host}>
+          <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{/* (rc8's LoadState navigates) */}
+            <ChainHere detail={detail} fragments={d.fragments} onCam={() => open?.('fpchart')} />
+          </MemoryRouter>
+        </BarHostContext.Provider>
+      )}
       <CellSay cell={r.cell} start={r.start} leave={r.leave} />
+    </div>
+  );
+}
+
+/** The chain under the conclusion (rc8's ChainPanel) · nothing chosen: one line how · an index from an engine-criteria fragment:
+ *  '엔진 기준' in its head too (review S6-7 §5 — U-140 (나)). */
+function ChainHere({ detail, fragments, onCam }: { detail: NonNullable<ReturnType<typeof useBarDetail>['detail']>; fragments: ConclusionFragment[]; onCam: () => void }) {
+  const explain = useBarUI('explain'), seg = useBarUI('selSeg'), card = useBarUI('storyIndex');
+  const eng = !!card && fragments.some((f) => byEngine(f) && f.link?.metric === card);
+  if (!explain && !seg && !card) return <div className="t-label" data-testid="barconcl-chain-pick" style={{ marginTop: 10, color: 'var(--text-2)' }}>{t('baro.bc.chainPick')}</div>;
+  return (
+    <div style={{ marginTop: 10 }} data-testid="barconcl-chain">
+      <ChainPanel detail={detail} onCam={onCam}
+        head={eng ? <span className="t-tick" data-testid="barconcl-chain-engine" title={t('baro.bc.engine')} style={{ marginLeft: 6, color: 'var(--text-3)' }}>{t('baro.bc.engineTag')}</span> : undefined} />
     </div>
   );
 }

@@ -31,7 +31,10 @@ type UIState = ReturnType<typeof useUI.getState>;
  *  setter made once (rc8's parts clear themselves when their setter changes) · the rest given back (the old store's still). */
 /** The cause waterfall's choices — the group's, live (shown in its windows, not kept · review S6-5 §3: seen together as on rc8's
  *  Bar screen — the camera bold in the 3D · the column in the layer profiles · the what-if dashed in their margin column). */
-const GROUP_LIVE = { focusCol: 'bar.focusCol', focusCam: 'bar.focusCam', whatIf: 'bar.whatIf' } as const;
+const GROUP_LIVE = { focusCol: 'bar.focusCol', focusCam: 'bar.focusCam', whatIf: 'bar.whatIf',
+  // (6단계 설명 사슬 — S6_설명사슬_설계 ②: what the chain explains · layer numbers, as rc8's)
+  explain: 'bar.explain', selSeg: 'bar.selSeg', storyIndex: 'bar.storyIndex' } as const;
+export const groupLiveKey = (k: keyof typeof GROUP_LIVE): string => GROUP_LIVE[k];
 const isLive = (k: string): k is keyof typeof GROUP_LIVE => k in GROUP_LIVE;
 
 export function useBarHost(view: BodyProps['view'], uid: string | null, detail: BarDetail | null, win = '', dataset: string | null = null) {

@@ -552,6 +552,8 @@ registerTerms({
   'baro.bc.layerTip': "누르면 묶음의 층이 됨 — 다른 창(FP 연속 차트 · 3D · 층 상세)이 따라감",
   'baro.bc.later': "이 길은 그 창이 생기면(다음 걸음) — 지금은 글만",
   'baro.bc.engineTag': "엔진 기준",
+  'baro.bc.chainTip': "누르면 아래 설명 사슬이 이것을 설명 — 묶음의 고름(층 성분 · 3D 도 따라감)",
+  'baro.bc.chainPick': "위의 층 · 추세 구간 · 지수를 누르면 그 설명 사슬이 여기에 나옵니다",
   'baro.bc.toIndex': "묶음 대비(설비 × 모델 · MAD)는 형상 지수 창 — 누르면 엽니다",
   'baro.bc.engine': "엔진 기준 = 엔진의 평소 · 분류(합성 데이터 기반)로 쓴 글 — 현장 기준(k · 백분위)을 정하면 바뀜(U-140)",
   'baro.kind.barlayer': "층 상세",

@@ -899,8 +899,8 @@ export const api = {
     get<RollTrend>(`/equipments/${encodeURIComponent(eq)}/roll-trend${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(','), part: p.part ? `${p.part[0]}-${p.part[1]}` : null, dataset: p.dataset })}`)),
   datumMap: (eq: string, p: { product?: string | null; rolls: string[]; a: number; b: number }) =>
     get<DatumMap>(`/equipments/${encodeURIComponent(eq)}/datum-map${q({ product: p.product, rolls: p.rolls.join(','), a: p.a, b: p.b })}`),
-  chain: (uid: string, p: { of: string; layer?: number | null; metric?: string | null; k0?: number | null; k1?: number | null; index?: string | null }) =>
-    get<ExplainChain>(`/bars/u/${encodeURIComponent(uid)}/chain${q({ of: p.of, layer: p.layer, metric: p.metric, k0: p.k0, k1: p.k1, index: p.index })}`),
+  chain: (uid: string, p: { of: string; layer?: number | null; metric?: string | null; k0?: number | null; k1?: number | null; index?: string | null }, dataset: string | null = null) =>
+    get<ExplainChain>(`/bars/u/${encodeURIComponent(uid)}/chain${q({ of: p.of, layer: p.layer, metric: p.metric, k0: p.k0, k1: p.k1, index: p.index, dataset })}`),
   story: (uid: string, index: string) => get<IndexStory>(`/bars/u/${encodeURIComponent(uid)}/story${q({ index })}`),
   whatIf: (uid: string, drop: string[], dataset: string | null = null) => get<WhatIf>(`/bars/u/${encodeURIComponent(uid)}/whatif${q({ drop: drop.join(',') || null, dataset })}`),
   marginCause: (uid: string, layer: number | null, dataset: string | null = null) => get<MarginCause>(`/bars/u/${encodeURIComponent(uid)}/margin-cause${q({ layer, dataset })}`),

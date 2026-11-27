@@ -10,7 +10,7 @@ import { isOdd, oddArray } from '../../lib/parity';
 import { gradeColor, gradeMeaning, layerGrade } from '../../lib/grade';
 import { boxHalf, boxScale, outside, pointGrade } from '../../lib/marginBox';
 import { useUI } from '../../store';
-import { useBarUI } from '../../lib/barHost';
+import { useBarUI, useBarSet } from '../../lib/barHost';
 import { useSessionState } from '../../lib/viewState';
 import { LayerSplit } from './LayerSplit';
 import { openFp } from '../../lib/fpWindows';
@@ -66,8 +66,8 @@ export function MarginCard({ detail }: { detail: BarDetail }) {
 export function IndexCards({ detail, cum, head, cause, baseline = null }: {
   detail: BarDetail; cum: Cumulative; head: number | null; cause?: MarginCause | null; baseline?: Record<string, BaselineEntry> | null; // K3 평소 값
 }) {
-  const story = useUI((s) => s.storyIndex);
-  const setUI = useUI((s) => s.set);
+  const story = useBarUI('storyIndex'); // (6단계 설명 사슬: the group's in a 2판 window)
+  const setUI = useBarSet();
   const f = detail.features;
   const live = head != null;
   const k = head ?? 0;

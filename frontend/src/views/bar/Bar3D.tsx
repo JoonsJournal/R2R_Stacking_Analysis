@@ -377,7 +377,7 @@ function Stack({ detail, colorSpec, interactive, onHoverXY, range, plan, h, show
   const hover = useBarUI('hoverLayer'); // (6단계: the group's pointer in a 2판 window — rAF-told)
   const now = useBarNow();
   const selected = useBarUI('selectedLayer'); // (6단계 걸음 1 나: the first value through the window's host — the group's selection there)
-  const selSeg = useUI((s) => s.selSeg); // T3: the chosen trend segment's first and last layer (dashed rings)
+  const selSeg = useBarUI('selSeg'); // T3: the chosen trend segment's first and last layer (dashed rings) — (6단계: the group's in a 2판 window)
   const segEdges = useMemo(() => (!selSeg ? [] : [selSeg.k0, selSeg.k1].map((l) => detail.layers.layer_idx.indexOf(l)).filter((k) => k >= 0)),
     [selSeg, detail.layers.layer_idx]);
   const set = useBarSet(); // (6단계: a layer clicked → the window's host — the group's selection there; the rest the old store's)

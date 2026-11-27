@@ -76,7 +76,7 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const hover = useBarUI('hoverLayer'); // (6단계: the group's pointer in a 2판 window — rAF-told)
   const now = useBarNow();
   const set = useBarSet(); // (the moved values to the host · the rest the old store's)
-  const selSeg = useUI((s) => s.selSeg);
+  const selSeg = useBarUI('selSeg'); // (6단계 설명 사슬: the group's in a 2판 window)
   const coord = useUI((s) => s.coord);
   const focusCol = useBarUI('focusCol'); // the cause waterfall's factor column (t = t_x and t_y) — (6단계: the group's in a 2판 window)
   const whatIf = useBarUI('whatIf'); // A8: the margin without the checked factors — (6단계: the group's in a 2판 window)
@@ -230,8 +230,8 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
       set({ selectedLayer: nearest(u) });
     }, onOpen: (u) => set({ selectedLayer: nearest(u) }),
     onSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]), onOpenSpan: (a, b) => setRange3d(li, [Math.round(a), Math.round(b)]),
-    onContext: (u, x, y) => menuAt(u, x, y), hasSelection: () => !!range3d || !!useUI.getState().selSeg,
-    onClear: () => { const u = useUI.getState(); if (u.selSeg) u.set(releaseSeg(u.selSeg)); else setRange3d(li, null); }, // (a chosen segment first — RC7 묶음 5)
+    onContext: (u, x, y) => menuAt(u, x, y), hasSelection: () => !!range3d || !!now('selSeg'),
+    onClear: () => { const cur = now('selSeg'); if (cur) set(releaseSeg(cur)); else setRange3d(li, null); }, // (a chosen segment first — RC7 묶음 5 · 6단계: the group's, the rest the old store's)
     valueAt: (cx) => {  // the column under the mouse and its value there (Shift + wheel zooms that column about it)
       const r = box.current?.getBoundingClientRect(), i = r ? Math.floor((cx - r.left - AXIS_W) / colW) : -1, col = cols[i];
       overCol.current = col?.key ?? null;

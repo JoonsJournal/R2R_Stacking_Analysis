@@ -3,6 +3,7 @@
 // ① FP 점 the cameras' change (a map of arrows, a camera opens its FP window) and the pattern · ② 층 the layer
 // components' change (a component draws the 3D with it alone, X2) · ③ bar 형상 the segment / index / event / factors
 // · ④ 마진 · ⑤ 등급 (a grade-change layer selects it).
+import type React from 'react';
 import { api, type BarDetail, type ChainCam, type ExplainChain } from '../../api';
 import { LoadState } from '../../components/LoadState';
 import { useAsync } from '../../hooks';
@@ -11,15 +12,15 @@ import { fmt } from '../../lib/format';
 import { openFp } from '../../lib/fpWindows';
 import { L } from '../../lib/labels';
 import { PATTERN_KO } from '../../lib/marks';
-import { useUI } from '../../store';
+import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
 
 type Ask = { of: 'event' | 'grade' | 'segment' | 'index'; layer?: number; metric?: string; k0?: number; k1?: number; index?: string };
 
 /** What the chain explains now: a point chosen on the rail, else the chosen segment, else the open index card. */
 function useChainAsk(): Ask | null {
-  const explain = useUI((s) => s.explain);
-  const seg = useUI((s) => s.selSeg);
-  const card = useUI((s) => s.storyIndex);
+  const explain = useBarUI('explain'); // (6단계 설명 사슬: the group's in a 2판 window — layer numbers, as rc8's)
+  const seg = useBarUI('selSeg');
+  const card = useBarUI('storyIndex');
   if (explain) return explain;
   if (seg) return { of: 'segment', metric: seg.metric, k0: seg.k0, k1: seg.k1 };
   if (card) return { of: 'index', index: card };
@@ -37,27 +38,28 @@ const VALUE_KO: Record<string, [string, string]> = {
 const COMP_COL: Record<Component, string | null> = { translation: 't', scale: 's', rotation: 'theta', shear: 'theta', residual: null }; // X1 → the profile column
 const OF_KO = { event: '사건', grade: '등급 변화', segment: '추세 구간', index: '지수 카드' };
 
-export function ChainPanel({ detail }: { detail: BarDetail }) {
+export function ChainPanel({ detail, onCam, head }: { detail: BarDetail; /** (a 2판 window: a camera opens the group's FP chart window) */ onCam?: (cam: string) => void; /** (a 2판 window: a word after the title — U-140's '엔진 기준') */ head?: React.ReactNode }) {
   const ask = useChainAsk();
-  const set = useUI((s) => s.set);
-  const [r, err, , retry] = useAsync(() => (ask ? api.chain(detail.uid, ask) : Promise.resolve(null)),
-    [detail.uid, ask?.of, ask?.layer, ask?.metric, ask?.k0, ask?.k1, ask?.index]);
+  const set = useBarSet();
+  const ds = useBarDataset();
+  const [r, err, , retry] = useAsync(() => (ask ? api.chain(detail.uid, ask, ds) : Promise.resolve(null)),
+    [detail.uid, ask?.of, ask?.layer, ask?.metric, ask?.k0, ask?.k1, ask?.index, ds]);
   if (!ask) return null;
   const go = (layer: number) => { const i = detail.layers.layer_idx.indexOf(layer); if (i >= 0) set({ selectedLayer: i }); };
   return (
     <div className="panel chain" data-testid="chain" data-of={ask.of}>
       <div className="row">
-        <span className="panel-title">설명 사슬 — {OF_KO[ask.of]}{r ? ` · ${r.focus[0] === r.focus[1] ? `${r.focus[0]}층` : `${r.focus[0]}~${r.focus[1]}층`}` : ''}</span>
+        <span className="panel-title">설명 사슬 — {OF_KO[ask.of]}{r ? ` · ${r.focus[0] === r.focus[1] ? `${r.focus[0]}층` : `${r.focus[0]}~${r.focus[1]}층`}` : ''}</span>{head}
         {ask.of !== 'segment' && ask.of !== 'index' && (
           <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} aria-label="설명 닫기" onClick={() => set({ explain: null })}>✕</button>)}
       </div>
-      {!r ? <LoadState err={err} onRetry={retry} compact /> : <Steps r={r} go={go} />}
+      {!r ? <LoadState err={err} onRetry={retry} compact /> : <Steps r={r} go={go} onCam={onCam} />}
     </div>
   );
 }
 
-function Steps({ r, go }: { r: ExplainChain; go: (layer: number) => void }) {
-  const set = useUI((s) => s.set);
+function Steps({ r, go, onCam }: { r: ExplainChain; go: (layer: number) => void; onCam?: (cam: string) => void }) {
+  const set = useBarSet();
   const [fp, layer, shape, margin, grade] = r.steps;
   const sg = (v: number | null | undefined, d = 2) => (v == null ? '–' : `${v >= 0 ? '+' : ''}${fmt(v, d)}`);
   const max = Math.max(1e-9, ...LAYER_ROWS.map(([k]) => Math.abs(layer.values[k] ?? 0)));
@@ -72,7 +74,7 @@ function Steps({ r, go }: { r: ExplainChain; go: (layer: number) => void }) {
         <div className="row small" style={{ gap: 4, flexWrap: 'wrap' }}>
           {fp.cams.map((c) => (
             <button key={c.cam} type="button" className={`chip${c.cam === fp.main_cam ? ' on' : ''}`} data-testid="chain-cam" title="FP 차트 창 열기"
-              onClick={() => openFp(c.cam)}>{c.cam} {sg(c.dx_um)} · {sg(c.dy_um)} µm</button>))}
+              onClick={() => (onCam ? onCam(c.cam) : openFp(c.cam))}>{c.cam} {sg(c.dx_um)} · {sg(c.dy_um)} µm</button>))}
         </div>
       </details>
       <details open className="chain-step" data-testid="chain-step-layer">

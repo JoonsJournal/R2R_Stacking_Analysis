@@ -29,7 +29,7 @@ export const BAR_STORE: Record<string, BarValue> = {
   sectionMode: w(['bar3d', 'layerprof'], 'section at k · full bar with k · the range'),
   ma: w(['layerprof', 'bar3d'], 'the moving average\'s layers'),
   offMode: w(['bar3d', 'layerdetail'], 'a camera off: estimated · 0,0 · measured'),
-  storyIndex: w(['indices', 'conclusion'], 'the index card whose story is shown'),
+  storyIndex: { owner: 'selection', why: 'the index whose story the chain explains — the group\'s (6단계 설명 사슬 — the conclusion\'s index fragment)' },
   // (6단계 FP 모두: rc8's FpAll read the whole old store (useUI()) — value by value now, these three came to light)
   parity: w(['fpall', 'layerprof', 'bar3d'], 'the parity shown: all · odd · even'),
   fpMark: w(['fpall'], 'the FP charts\' point marks'), fpJoinAll: w(['fpall'], 'the FP charts\' line joining every layer'),
@@ -53,12 +53,13 @@ export const BAR_STORE: Record<string, BarValue> = {
 };
 
 /** The values read through the window's host so far (`lib/barHost` useBarUI) — one at a time, each with the old frame's door. */
-export const MOVED: string[] = ['selectedLayer', 'focusCol', 'focusCam', 'whatIf', 'hoverLayer'];
+export const MOVED: string[] = ['selectedLayer', 'focusCol', 'focusCam', 'whatIf', 'hoverLayer', 'explain', 'selSeg', 'storyIndex'];
 /** Where each moved value is read through the host so far (file by file, as their windows come). */
 export const MOVED_IN: Record<string, string[]> = {
-  'views/bar/Bar3D.tsx': ['selectedLayer', 'hoverLayer', 'focusCam'], 'views/bar/Panels.tsx': ['selectedLayer'], 'views/bar/LayerSplit.tsx': ['selectedLayer'],
+  'views/bar/Bar3D.tsx': ['selectedLayer', 'hoverLayer', 'focusCam', 'selSeg'], 'views/bar/Panels.tsx': ['selectedLayer', 'storyIndex'], 'views/bar/LayerSplit.tsx': ['selectedLayer'],
   'views/bar/CausePanel.tsx': ['selectedLayer', 'focusCol', 'focusCam', 'whatIf'],
   'views/bar/OverlapView.tsx': ['selectedLayer'], // (6단계 상면 겹침)
   'views/bar/FpAll.tsx': ['selectedLayer'], // (6단계 FP 모두)
-  'views/bar/LayerProfiles.tsx': ['selectedLayer', 'hoverLayer', 'focusCol', 'whatIf'], // (6단계 층 성분 · the pointer — the rest of its values next, one at a time) // (6단계 요인 폭포 — read and set: useBarUI · useBarSet)
+  'views/bar/LayerProfiles.tsx': ['selectedLayer', 'hoverLayer', 'focusCol', 'whatIf', 'selSeg'],
+  'views/bar/ChainPanel.tsx': ['explain', 'selSeg', 'storyIndex', 'selectedLayer'], // (6단계 설명 사슬) // (6단계 층 성분 · the pointer — the rest of its values next, one at a time) // (6단계 요인 폭포 — read and set: useBarUI · useBarSet)
 };

@@ -29,6 +29,17 @@ const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' &&
     const shown = await shownOf(), api = await apiOf(uid, ds);
     check(`opens on the roll's first bar (${uid?.split('|')[3]}) · ${shown.length} fragments = the app's answer in order (${shown.map((x) => x.rule).join(' ')})`,
       /Bar1\|/.test(uid ?? '') && shown.length > 0 && JSON.stringify(shown.map((x) => [x.rule, x.text])) === JSON.stringify(api.fragments.map((f) => [f.rule, f.text])), { shown: shown.slice(0, 3), api: api.fragments.slice(0, 3) });
+    { // 6단계 설명 사슬 (S6_설명사슬_설계 · review S6-7 §5): the chain under the conclusion explains the fragment pressed
+      const chainOf = async () => { await body.getByTestId('chain').waitFor({ timeout: 30000 }).catch(() => {}); await body.getByTestId('chain-conclusion').waitFor({ timeout: 30000 }).catch(() => {});
+        return { of: await body.getByTestId('chain').getAttribute('data-of').catch(() => null), title: (await body.locator('[data-testid=chain] .panel-title').first().textContent().catch(() => '')) ?? '', eng: await body.getByTestId('barconcl-chain-engine').count() }; };
+      check(`nothing chosen, no grade change on this bar → one line how ("${((await body.getByTestId('barconcl-chain-pick').textContent().catch(() => '')) ?? '').slice(0, 24)}…")`, (await body.getByTestId('barconcl-chain-pick').count()) === 1, null);
+      const segF = body.locator('[data-testid=barconcl-frag][data-kind=segment]').first(); const segText = await segF.textContent();
+      await segF.click(); const c1 = await chainOf();
+      check(`a segment pressed ("${segText}") → the chain explains that segment ("${c1.title}")`, c1.of === 'segment' && /추세 구간/.test(c1.title), c1);
+      const idxF = body.locator('li[data-engine="1"] [data-testid=barconcl-frag][data-kind=index]').first(); const idxText = await idxF.textContent();
+      await idxF.click(); await p.waitForTimeout(300); const c2 = await chainOf();
+      check(`an engine-criteria index pressed ("${idxText}") → the chain explains that index · '엔진 기준' in its head too (${c2.eng})`, c2.of === 'index' && c2.eng === 1, c2);
+    }
     { // review S6-4 §3: the engine mark says where the group-relative usual is · pressed → the shape-index window on this bar
       const tag = body.getByTestId('barconcl-engine').first(); const tip = (await tag.getAttribute('title')) ?? '';
       await tag.click(); const bi = p.getByTestId('barindex-body').first(); await bi.waitFor({ timeout: 30000 }).catch(() => {});
@@ -73,6 +84,9 @@ const ENGINE = (f) => ['R0', 'R3', 'R4'].includes(f.rule) || (f.rule === 'R8' &&
       await frag.click(); await p.waitForTimeout(1200);
       const title = (await ld.locator('[data-testid=layer-detail] .panel-title').first().textContent()) ?? '';
       check(`"${text}" pressed → the group's layer ${L} → the layer detail "${title}" (place ${await ld.getAttribute('data-k')})`, title === `층 ${L} 상세` && (await ld.getAttribute('data-layer')) === L, { L, title });
+      await body.getByTestId('chain-conclusion').waitFor({ timeout: 30000 }).catch(() => {});
+      const of3 = await body.getByTestId('chain').getAttribute('data-of').catch(() => null), t3 = (await body.locator('[data-testid=chain] .panel-title').first().textContent().catch(() => '')) ?? '';
+      check(`… and the chain explains that grade change ("${t3}")`, of3 === 'grade' && t3.includes(`${L}층`), { of3, t3 });
     }
     check('no page error · no console error', errors.length === 0, errors.slice(0, 4));
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
