@@ -69,7 +69,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   const local = useRef(new Map<string, unknown>());
   const [localN, bump] = useState(0);
   const optHost = useMemo<WinOptHost>(() => ({
-    get: (k) => (k === 'fprun.rt' ? { band: o[RT.band], reset: o[RT.reset], out: o[RT.out] } : k === 'fprun.dummy' ? dummyOf(o) : KEYS[k] ? o[KEYS[k]] : local.current.get(k)),
+    get: (k) => (k === 'fprun.rt' ? { band: o[RT.band], reset: o[RT.reset], out: o[RT.out] } : k === 'fprun.dummy' ? dummyOf(o) : k === 'fprun.bound' ? !!boundR.current : KEYS[k] ? o[KEYS[k]] : local.current.get(k)),
     set: (k, v) => {
       if (k === 'fprun.rt') { const x = v as Record<string, boolean>; for (const [a, b] of Object.entries(RT)) if (x[a] !== o[b]) setO.current(b, x[a]); return; }
       if (KEYS[k]) { setO.current(KEYS[k], v); return; }

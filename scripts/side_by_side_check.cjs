@@ -56,6 +56,9 @@ const BASE = process.argv[2];
     if (box) { await p.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5); await p.keyboard.down('Meta'); await p.mouse.wheel(0, -500); await p.keyboard.up('Meta'); await p.waitForTimeout(3500); }
     const za = await zo(0), zb = await zo(1);
     check(`one window zoomed (${za}) → the other follows by share (${z0 || 'whole'} → ${zb})`, !!za && !!zb && zb !== z0, { za, zb, z0 });
+    // S5-20 §2 ②: compared windows fit without the 1 % ends — a spike is a mark at the row's edge, not the row's range
+    const edges = await bodies.evaluateAll((l) => l.map((e) => [...e.querySelectorAll('canvas')].reduce((t, c) => t + Number(c.getAttribute('data-edge') || 0), 0)));
+    check(`side by side: a value beyond the fit is marked at the edge (${edges.join(' · ')})`, edges.some((x) => x > 0), edges);
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(6000);
     check(`after a reload: the board's two windows are there (${await p.getByTestId('fprun-body').count()} · tabs ${await p.locator('[data-board]').count()})`,
       (await p.getByTestId('fprun-body').count()) === 2 && (await p.locator('[data-board]').count()) === 2, null);

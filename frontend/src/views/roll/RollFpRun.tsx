@@ -1243,7 +1243,10 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
   // RC6 4.1 · 4.2 값 맞춤 on this row's shown values: the parity's layers in the span on the screen now (the current zoom, not
   // the span of the answer still loading — C3), 80 % of the axis; no value in the span → the axis stays (4.7)
   const par = parity as Parity;
-  const fo = { ...fitOpts(), trim: interaction().fit_trim }, foKey = JSON.stringify(fo);
+  // (review S5-20 §2 ②: windows opened side by side are compared — one bar's spike must not flatten the others: their fit
+  //  leaves out the 1 % at each end, whatever the app's setting; the points beyond are marked at the edge)
+  const [sideFit] = useWinOpt<boolean>('roll', 'fprun.bound', false);
+  const fo = { ...fitOpts(), trim: interaction().fit_trim || !!sideFit }, foKey = JSON.stringify(fo);
   const fitted = useMemo(() => {  // (once per data · span · parity — not on every mouse move: a hover re-renders every row)
     const inView = (k: number) => { const x = xs(x0 + k * step); return x >= -0.5 && x <= W + 0.5; };
     return fitRow(s, par, d.layer_of.odd, inView, fo);
@@ -1441,6 +1444,29 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       ctx.setLineDash([]);
       c.dataset.dummies = String(nd);
     } else c.dataset.dummies = '0';
+    // S5-20 §2 ②: while the fit leaves the ends out, a value beyond the row is a small mark at its edge (▲ above · ▼ below)
+    let edge = 0;
+    if (fo.trim && !manual && drawKind !== 'hide') {
+      ctx.fillStyle = pc('chart-note', '#8A93A0');
+      const seen = new Set<string>();
+      for (let k = 0; k < n; k++) {
+        const c = columnValues(s, k, par, d.layer_of.odd);
+        if (!c) continue;
+        const x = Math.round(xs(colOf(k)));
+        if (x < 0 || x > W) continue;
+        for (const v of c) {
+          const y = ys(v), up = y < 1, dn = y > H - 1;
+          if (!up && !dn) continue;
+          const key = `${x >> 1}${up ? 'u' : 'd'}`;
+          if (seen.has(key)) continue;
+          seen.add(key); edge++;
+          ctx.beginPath();
+          if (up) { ctx.moveTo(x, 1); ctx.lineTo(x - 3, 6); ctx.lineTo(x + 3, 6); } else { ctx.moveTo(x, H - 1); ctx.lineTo(x - 3, H - 6); ctx.lineTo(x + 3, H - 6); }
+          ctx.fill();
+        }
+      }
+    }
+    c.dataset.edge = String(edge);
     // rc4 this camera's own segments (a thick line along the top, up red · down blue) and events (▼)
     if (cams) {
       const ax = s.axis === 'x' ? 'dx' : 'dy';
