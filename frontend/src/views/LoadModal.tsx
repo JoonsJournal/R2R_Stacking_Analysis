@@ -6,7 +6,7 @@ import { WaitChoices } from '../components/WaitChoices';
 import { waitText } from '../lib/waitText';
 import { store, stored, useAppNav } from '../lib/nav';
 import { api, type Conflict, type FileRow, type JobLog, type JobSnapshot, type LoadSummary } from '../api';
-import { STALL_S, useStall } from '../lib/stall';
+import { cancelWord, STALL_S, stallWord, useStall } from '../lib/stall';
 import { useUI } from '../store';
 import { period } from '../lib/format';
 import { downloadUrl } from '../lib/download';
@@ -69,7 +69,9 @@ export function LoadModal() {
   // E4: the button is locked and "취소 중…" shows on the click (the server answers 'cancelling' right after)
   const [asked, setAsked] = useState<number | null>(null);
   useEffect(() => { setAsked(null); }, [job?.id]);
-  const cancelling = !finished && (asked != null || snap?.status === 'cancelling');
+  const [refused, setRefused] = useState(false); // F10 (가): the server would not cancel (saving) — said so, not "취소 중…" forever
+  const noCancel = !finished && (refused || snap?.not_cancellable === 'saving');
+  const cancelling = !finished && !noCancel && (asked != null || snap?.status === 'cancelling');
   const [, tick] = useState(0);
   useEffect(() => { if (!cancelling) return; const t = setInterval(() => tick((x) => x + 1), 200); return () => clearInterval(t); }, [cancelling]);
   const cancelAge = snap?.cancel?.elapsed_s ?? (asked != null ? (Date.now() - asked) / 1000 : 0);
@@ -103,7 +105,7 @@ export function LoadModal() {
         <div className="row small muted">
           <span>전체 {pct}%</span>
           {snap?.expected_s != null && <span data-testid="expected">예상 {dur(snap.expected_s)}</span>}
-          {stall >= STALL_S && <span className="warn-txt" data-testid="stall">DB 응답 대기 중 (경과 {Math.floor(stall)}초)</span>}
+          {stall >= STALL_S && <span className="warn-txt" data-testid="stall">{stallWord(snap?.stage)} (경과 {Math.floor(stall)}초)</span>}
           <span>경과 {dur(snap?.elapsed_s)}</span>
           {snap?.split && <span data-testid="time-split">다운로드 {dur(snap.split.download_s)} / 분석 {dur(snap.split.analysis_s)}</span>}
           {!finished && snap?.status === 'queued' && <span className="chip warn" data-testid="queue">대기 {snap.queue_position ?? '?'}번째 — 다른 사용자의 로드가 끝나면 시작합니다</span>}
@@ -147,11 +149,14 @@ export function LoadModal() {
         </div>
         {!finished && (
           <div className="row">
-            <button className="btn" data-testid="load-cancel" disabled={cancelling}
-              onClick={() => { setAsked(Date.now()); api.cancelLoad(job.id).catch(() => {}); }}>취소</button>
-            {cancelling
+            <button className="btn" data-testid="load-cancel" disabled={cancelling || noCancel}
+              title={noCancel ? '저장 중이라 취소할 수 없음' : undefined}
+              onClick={() => { setAsked(Date.now()); api.cancelLoad(job.id).then((r) => { if (r.not_cancellable) { setRefused(true); setAsked(null); } }).catch(() => {}); }}>취소</button>
+            {noCancel
+              ? <span className="small warn-txt" data-testid="not-cancellable" role="status">저장 중이라 취소할 수 없음 — 데이터 세트를 다 쓰면 끝남 (취소를 눌러도 이미 쓰는 중)</span>
+              : cancelling
               ? <span className="small warn-txt" data-testid="cancelling" role="status">
-                  취소 중…(경과 {Math.floor(cancelAge)}초) — {snap?.cancel?.waiting_for ?? 'DB 조회를 멈추는 중'}
+                  취소 중…(경과 {Math.floor(cancelAge)}초) — {snap?.cancel?.waiting_for ?? cancelWord(snap?.stage)}
                 </span>
               : <span className="small muted">취소해도 이전 데이터셋은 그대로 유지됩니다.</span>}
           </div>

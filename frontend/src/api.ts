@@ -301,6 +301,7 @@ export interface JobSnapshot {
   source?: 'file' | 'db'; site?: string | null; transfer?: Transfer | null; merge?: MergeCount | null; expected_s?: number | null;
   split?: TimeSplit | null;
   cancel?: CancelState | null; // E4: a cancel was asked
+  not_cancellable?: 'saving' | null; // FEEDBACK_1127 F10 (가): a cancel asked while the data set is written — refused
   wait?: WaitState | null; eta_stopped?: boolean; // E5a
   pause?: { paused_s: number; holding: boolean; pages: number; rows: number } | null; // E5b
   filter?: DbFilter | null; // a DB load's conditions (E5b 범위 나누기)
@@ -995,7 +996,7 @@ export const api = {
     return r.json() as Promise<{ job_id: string; n_files: number }>;
   },
   loadEvents: (job: string) => new EventSource(`${BASE}/load/${job}/events`),
-  cancelLoad: (job: string) => send<{ status: string }>('POST', `/load/${job}/cancel`),
+  cancelLoad: (job: string) => send<{ status: string; not_cancellable?: 'saving'; stage?: string }>('POST', `/load/${job}/cancel`),
   resolve: async (job: string, choices: Record<string, string>) => {
     const r = await send<{ changed: number; conflicts: Conflict[] }>('POST', `/load/${job}/resolve`, { choices });
     clearCache();

@@ -85,6 +85,7 @@ class Job:
     cancel_s: float | None = None  # request → cancelled (seconds)
     abandoned: bool = False  # the watchdog finished the job while its thread was still blocked
     saving: bool = False  # the save stage passed its last cancel check
+    cancel_refused: str | None = None  # FEEDBACK_1127 F10 (가): a cancel asked while saving — refused, and said so
     waits: object = None  # E5a: WaitMonitor of a DB load (app/jobs/waitmon.py)
     done_event: threading.Event = field(default_factory=threading.Event)  # the job's thread has returned
     raws: dict = field(default_factory=dict)  # content_hash -> RawFile (for conflict resolution)
@@ -108,12 +109,12 @@ class Job:
             self.token.cancel()
 
     def waiting_for(self) -> str:
-        """What a cancel waits for now (the 취소 중… line)."""
+        """What a cancel waits for now (the 취소 중… line) — the stage's own words (F10 (나) · F11 (다): "DB 조회를 멈추는
+        중" only while the DB is asked)."""
         if self.stage in DOWNLOAD_STAGES:
             return "DB 조회를 멈추는 중" if self.token.running() else "DB 응답을 기다리는 중"
-        if self.stage == "save":
-            return "저장을 마치는 중"
-        return "분석을 bar 단위로 멈추는 중"
+        return {"save": "저장을 마치는 중", "dedup": "중복 검사를 멈추는 중", "normalize": "정규화를 멈추는 중",
+                "group": "설비·제품 모델 단위 계산을 멈추는 중", "prepare": "화면 준비를 멈추는 중"}.get(self.stage, "분석을 bar 단위로 멈추는 중")
 
     @property
     def stages(self) -> list[tuple[str, str]]:
@@ -199,6 +200,7 @@ class Job:
                     "elapsed_s": round(((self.finished if self.status == "cancelled" else None) or time.time()) - self.token.requested_at, 1),
                     "waiting_for": self.waiting_for() if self.status == "cancelling" else None,
                     "cancel_s": self.cancel_s, "forced": self.token.forced},
+                "not_cancellable": self.cancel_refused if self.status == "running" else None,  # F10 (가)
             }
 
 
@@ -232,10 +234,18 @@ class JobManager:
     FORCE_S = 2.0
     ABANDON_S = 2.8
 
-    def cancel(self, job: Job) -> None:
+    def cancel(self, job: Job) -> str | None:
+        """None: the cancel goes on (or nothing to cancel); "saving": refused — the data set is being written (F10 (가):
+        rc2 ignored it without a word, and the screen said 취소 중… until the end)."""
         with job.lock:
-            if job.status in ("done", "failed", "cancelled") or job.saving:
-                return
+            if job.status in ("done", "failed", "cancelled"):
+                return None
+            if job.saving:
+                if job.cancel_refused is None:
+                    job.cancel_refused = "saving"
+                    job.logs.append({"t": round(time.time() - job.started, 2), "level": "info", "file": None,
+                                     "msg": "저장 중이라 취소할 수 없음 — 데이터 세트를 다 쓰면 끝남"})
+                return "saving"
             job.token.cancel()
             if job.status == "running":
                 job.status = "cancelling"
