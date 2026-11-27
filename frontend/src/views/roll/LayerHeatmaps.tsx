@@ -14,6 +14,8 @@ import { keyName, wheelZooms } from '../../lib/interaction';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSessionState } from '../../lib/viewState';
+import { useWinOptOr } from '../../lib/winOpt';
+import { useWinView } from '../../lib/winView';
 import { api, type FpLayers, type LayerParam, type RollLayers } from '../../api';
 import { modesOf } from '../../lib/animDraw';
 import { Lko } from '../../lib/labels';
@@ -124,42 +126,46 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const pick = <T extends string>(key: string, ok: readonly T[], d: T): T => (ok.includes(sp.get(key) as T) ? sp.get(key) as T : d);
   const CFG = cfg();
   const PARAMS = Object.keys(CFG) as LayerParam[];
-  const param = pick<LayerParam>('hm_p', PARAMS, 'tx');
+  const param0 = pick<LayerParam>('hm_p', PARAMS, 'tx');
   // parity view and colour range: the analysis settings shared with ② ③ ④ (lib/analysisSettings)
-  const parity = useUI((s) => s.parity);
+  const V = useWinView(); // (5단계 차례 7: the group's parity in a 2판 window — the old store's in the old frame)
+  const parity = V.parity;
   const range = useUI((s) => s.rangeMode);
   const rangeMode = range === 'fixed' ? 'fixed' : 'auto';
   useAnalysisSync({ parity, range });
-  const view = pick<HeatView>('hm_v', ['join', 'side', 'single', 'diff'], 'join');
-  const tx = pick<HeatTx>('hm_t', ['raw', 'bardiff', 'shape', 'rest'], 'raw'); // C7 · C8: what each roll's grid shows
-  const yAxis = pick<'layer' | 'time'>('hm_y', ['layer', 'time'], 'layer'); // C5: rows = layer number or minutes since the bar's start
+  const view0 = pick<HeatView>('hm_v', ['join', 'side', 'single', 'diff'], 'join');
+  const tx0 = pick<HeatTx>('hm_t', ['raw', 'bardiff', 'shape', 'rest'], 'raw'); // C7 · C8: what each roll's grid shows
+  const yAxis0 = pick<'layer' | 'time'>('hm_y', ['layer', 'time'], 'layer'); // C5: rows = layer number or minutes since the bar's start
   const setUrl = (key: string, v: string, d: string) => {
     const next = new URLSearchParams(window.location.search);
     if (v === d) next.delete(key); else next.set(key, v);
     setSp(next, { replace: true });
   };
-  const setParam = (v: LayerParam) => setUrl('hm_p', v, 'tx');
+  // (5단계 차례 7 걸음 4: in a 2판 window these are the window's options — the old frame's address keys otherwise, as before)
+  const [param, setParam] = useWinOptOr<LayerParam>('heat.param', [param0, (v) => setUrl('hm_p', v, 'tx')]);
+  const [tx, setTx] = useWinOptOr<HeatTx>('heat.tx', [tx0, (v) => setUrl('hm_t', v, 'raw')]);
+  const [yAxis, setYAxis] = useWinOptOr<'layer' | 'time'>('heat.yAxis', [yAxis0, (v) => setUrl('hm_y', v, 'layer')]);
   // RC6 7-2 (design 9.2 층 히트맵 연결): the colour from [지금 값 | 모드(8) | 카메라별] — the modes and the cameras from the
   // layer values of fp-layers (Datum-relative), laid out like the engine's layer values
-  const colour = pick<'now' | 'mode' | 'cam'>('hm_c', ['now', 'mode', 'cam'], 'now');
-  const sub = sp.get('hm_m') ?? (colour === 'mode' ? 'Tx' : '');
-  const setColour = (v: 'now' | 'mode' | 'cam') => { const next = new URLSearchParams(window.location.search); if (v === 'now') next.delete('hm_c'); else next.set('hm_c', v); next.delete('hm_m'); setSp(next, { replace: true }); };
-  const setSub = (v: string) => setUrl('hm_m', v, colour === 'mode' ? 'Tx' : '');
-  const setView = (v: HeatView) => setUrl('hm_v', v, 'join');
+  const colour0 = pick<'now' | 'mode' | 'cam'>('hm_c', ['now', 'mode', 'cam'], 'now');
+  const sub0 = sp.get('hm_m') ?? (colour0 === 'mode' ? 'Tx' : '');
+  const [colour, setColour] = useWinOptOr<'now' | 'mode' | 'cam'>('heat.colour', [colour0, (v) => { const next = new URLSearchParams(window.location.search); if (v === 'now') next.delete('hm_c'); else next.set('hm_c', v); next.delete('hm_m'); setSp(next, { replace: true }); }]);
+  const [sub, setSub] = useWinOptOr<string>('heat.sub', [sub0, (v) => setUrl('hm_m', v, colour0 === 'mode' ? 'Tx' : '')]);
+  const [view, setView] = useWinOptOr<HeatView>('heat.view', [view0, (v) => setUrl('hm_v', v, 'join')]);
   const [hover, setHover] = useState<Hover | null>(null);
   const [zoom, setZoom] = useSessionState<[number, number] | null>('roll', 'heat.zoom', null); // S2
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useWinOptOr<number>('heat.speed', useState(1)); // (the kind's in a 2판 window)
   // same calculation reference as ④ (per-viewer view setting, shared selector)
   const ref = useUI((s) => s.ref);
-  const viewReady = useUI((s) => s.viewReady);
+  const viewReady = useUI((s) => s.viewReady) || V.hosted; // (a 2판 window: its body waited for the settings — the old roll screen sets this flag)
   // K3 반복 층 (the bars' recurring event layers per roll): a dashed line with its count
-  const [recurring] = useAsync(() => (rolls.length ? api.recurring(eq, { product, rolls }).catch(() => []) : Promise.resolve([])), [eq, product, rolls.join(',')]);
+  const [recurring] = useAsync(() => (rolls.length ? api.recurring(eq, { product, rolls, dataset: V.dataset }).catch(() => []) : Promise.resolve([])), [eq, product, rolls.join(',')]);
   const [engine, err, , retry] = useAsync(() => (!viewReady ? new Promise<never>(() => {})
-    : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, colour === 'now' ? param : 'tx', 'all', ref)))), // every layer: the view dims
+    : Promise.all(rolls.map((r) => api.rollLayers(eq, r, product, colour === 'now' ? param : 'tx', 'all', ref, null, V.dataset)))), // every layer: the view dims
   [eq, product, rolls.join('|'), param, ref, viewReady, colour]);
-  const [fpl] = useAsync(() => (colour !== 'now' && rolls.length ? api.fpLayers(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join('|'), colour]);
+  const [fpl] = useAsync(() => (colour !== 'now' && rolls.length ? api.fpLayers(eq, { product, rolls, dataset: V.dataset }) : Promise.resolve(null)), [eq, product, rolls.join('|'), colour]);
   const cams = fpl?.cams.map((cm) => cm.name) ?? [];
   const subKey = colour === 'cam' ? (sub || (cams[0] ? `${cams[0]}x` : '')) : sub;
   const data = useMemo<RollLayers[] | null>(() => (colour === 'now' ? engine ?? null : engine && fpl ? fromFpLayers(engine, fpl, colour, subKey) : null), [engine, fpl, colour, subKey]);
@@ -243,7 +249,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
   const { axis, box } = useRollAxis(eq, product, rolls); // RC5 4: the bars on the analysis tabs' common axis (the 차이 view: by position)
   // RC7 3-3: [색 맞춤] — the colour range from the cells in view (the bars in the zoom × the layers in the layer zoom), and it
   // follows the zoom while on; off = the selected rolls' whole range (as before)
-  const [fitVis, setFitVis] = useState(false);
+  const [fitVis, setFitVis] = useWinOptOr<boolean>('heat.fitVis', useState(false)); // (the kind's in a 2판 window)
   const axisTool = useUI((st) => st.axisTool);
   const rollZoom = useUI((st) => st.rollZoom);
   const fitScale = useMemo<Scale | null>(() => {
@@ -296,7 +302,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
         {timeAxis && view !== 'diff' && (
           <div className="seg" role="group" aria-label="세로축" data-testid="hm-y" data-y={yAxis}>
             {([['layer', '층'], ['time', '경과 시간']] as const).map(([k, l]) => <button key={k} type="button" className={yAxis === k ? 'on' : ''} data-testid={`hm-y-${k}`}
-              title={k === 'time' ? '세로 = bar 의 첫 층부터 지난 분 (쌓는 속도가 다르면 층 번호와 다름)' : undefined} onClick={() => setUrl('hm_y', k, 'layer')}>{l}</button>)}
+              title={k === 'time' ? '세로 = bar 의 첫 층부터 지난 분 (쌓는 속도가 다르면 층 번호와 다름)' : undefined} onClick={() => setYAxis(k)}>{l}</button>)}
           </div>)}
         {timeAxis && timeAxis.r2Layer != null && timeAxis.r2Time != null && (
           <span className="small muted" data-testid="hm-y-verdict" title="행(층 또는 시간 구간) 평균이 칸 값의 변동을 설명하는 몫 R²">
@@ -306,7 +312,7 @@ export default function LayerHeatmaps({ eq, product, rolls, fallback, selUid = n
         {!q && view !== 'diff' && (
           <div className="seg" role="group" aria-label="가공" data-testid="hm-tx" data-tx={tx} style={{ marginLeft: 'auto' }}>
             {TX.map(([k, l, t]) => <button key={k} type="button" className={tx === k ? 'on' : ''} data-testid={`hm-tx-${k}`} title={t || undefined}
-              onClick={() => setUrl('hm_t', k, 'raw')}>{l}</button>)}
+              onClick={() => setTx(k)}>{l}</button>)}
           </div>)}
         <div className="seg" role="group" aria-label="보기 방식" style={{ marginLeft: !q && view !== 'diff' ? 6 : 'auto' }}>
           {([['join', '이어 붙이기'], ['side', '롤마다'], ['single', '한 장씩'], ['diff', '차이']] as [HeatView, string][]).map(([k, l]) => (

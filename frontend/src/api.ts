@@ -869,9 +869,9 @@ export const api = {
   rollWhatIf: (eq: string, p: { product?: string | null; rolls: string[]; cut: string }) =>
     get<{ cut: string; rolls: ({ roll_id: string } & WhatIfShare)[] }>(
       `/equipments/${encodeURIComponent(eq)}/whatif-rolls${q({ product: p.product, rolls: p.rolls.join(','), cut: p.cut })}`),
-  recurring: (eq: string, p: { product?: string | null; rolls: string[] }) =>
+  recurring: (eq: string, p: { product?: string | null; rolls: string[]; dataset?: string | null }) =>
     get<{ roll_id: string; layer: number; from: number; to: number; signal: string; kind: string; n_bars: number; n_roll: number }[]>(
-      `/equipments/${encodeURIComponent(eq)}/recurring${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+      `/equipments/${encodeURIComponent(eq)}/recurring${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`),
   datumTrend: (eq: string, p: { product?: string | null; rolls: string[] }) =>
     get<DatumTrend>(`/equipments/${encodeURIComponent(eq)}/datum-trend${q({ product: p.product, rolls: p.rolls.join(',') })}`),
   cause: (eq: string, p: { rolls: string[]; exclude?: string[] }) =>
@@ -890,8 +890,8 @@ export const api = {
   causeCaseDelete: (eq: string, id: string) =>
     send<{ deleted: string }>('DELETE', withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases/${encodeURIComponent(id)}`))
       .then((r) => { cache.delete(withDataset(`/equipments/${encodeURIComponent(eq)}/cause/cases${q({})}`)); return r; }),
-  fpLayers: (eq: string, p: { product?: string | null; rolls: string[] }) =>
-    get<FpLayers>(`/equipments/${encodeURIComponent(eq)}/fp-layers${q({ product: p.product, rolls: p.rolls.join(',') })}`),
+  fpLayers: (eq: string, p: { product?: string | null; rolls: string[]; dataset?: string | null }) =>
+    get<FpLayers>(`/equipments/${encodeURIComponent(eq)}/fp-layers${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`),
   rollDiagnosis: (eq: string, p: { product?: string | null; rolls: string[]; exclude?: string[] }) => viaJob('diagnosis', eq, p, () =>
     get<Diagnosis>(`/equipments/${encodeURIComponent(eq)}/roll-diagnosis${q({ product: p.product, rolls: p.rolls.join(','), exclude: (p.exclude ?? []).join(',') })}`)),
   /** RC6 롤 경향 분석기 (D16): per roll the analysis and the tab's series; exclude = bar uids left out, part = "from-to" */
@@ -911,8 +911,8 @@ export const api = {
     get<Pooled>(`/equipments/${encodeURIComponent(eq)}/pooled${q({ metric, k, product })}`),
   matrix: (eq: string, p: { product?: string | null; metric: string; col_mode: ColMode; from?: string | null; to?: string | null; only?: string | null }) =>
     get<RollMatrix>(`/equipments/${encodeURIComponent(eq)}/matrix${q({ product: p.product, metric: p.metric, col_mode: p.col_mode, from: p.from, to: p.to, only: p.only })}`),
-  rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode, ref: RefKind = 'datum', n: number | null = null) =>
-    get<RollLayers>(`/equipments/${encodeURIComponent(eq)}/roll_layers${q({ roll, product, param, mode, ref, n })}`),
+  rollLayers: (eq: string, roll: string, product: string | null, param: LayerParam, mode: ViewMode, ref: RefKind = 'datum', n: number | null = null, dataset: string | null = null) =>
+    get<RollLayers>(`/equipments/${encodeURIComponent(eq)}/roll_layers${q({ roll, product, param, mode, ref, n, dataset })}`),
   sites: () => request('GET', '/sites').then((r) => r.json() as Promise<{ default: string | null; sites: Site[]; config_dir: string }>),
   siteStatus: (id: string, refresh = false) => request('GET', `/sites/${encodeURIComponent(id)}/status${refresh ? '?refresh=true' : ''}`, {}, null)
     .then((r) => r.json() as Promise<SiteStatus>),

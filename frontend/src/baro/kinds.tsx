@@ -15,8 +15,10 @@ import { MARGIN_COMMANDS } from './marginCommands';
 import { CHAIN_OPTIONS, DIAG_OPTIONS, TREND_OPTIONS } from './order5Options';
 import { CHAIN_COMMANDS, TREND_COMMANDS } from './order5Commands';
 import { DATUM_OPTIONS } from './order6Options';
+import { HEAT_OPTIONS } from './order7Options';
 import { DATUM_COMMANDS } from './order6Commands';
 import { DatumBody } from './datumBody';
+import { HeatBody } from './heatBody';
 import { ChainBody } from './chainBody';
 import { TrendBody } from './trendBody';
 import { DiagBody } from './diagBody';
@@ -140,5 +142,15 @@ export const KINDS = defineKinds([
     options: DATUM_OPTIONS, commands: DATUM_COMMANDS, min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: 'datum' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     Body: DatumBody,
+  },
+  // 5단계 차례 7 · 층 히트맵 (S5_차례7_걸음0 §1 — rc4): as Datum 추세 — one model, the rolls picked (only the model: the period's
+  // first roll), rc8's address keys as the window's options. Not done yet: a build given out opens the old frame's tab.
+  {
+    id: 'rollheat', term: 'baro.kind.rollheat', one: 'baro.kind.rollheat.one', icon: 'a-heat',
+    ribbon: [{ tab: 'tab.roll', group: 'baro.g.dist', big: true }], unit: 'baro-unit-roll',
+    takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    options: HEAT_OPTIONS, min: { w: 360, h: 240 },
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: 'layers' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+    Body: HeatBody,
   },
 ]);

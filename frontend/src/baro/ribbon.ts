@@ -25,7 +25,6 @@ const c = (group: string, big = true): P => ({ tab: 'tab.cause', group, big });
 const o = (group: string, big = true): P => ({ tab: 'tab.tool', group, big });
 const v = (group: string, big = true): P => ({ tab: 'tab.view', group, big });
 const hp = (group: string, big = true): P => ({ tab: 'tab.help', group, big });
-const rollTab = (id: string, icon: string, tab: string, places: P[]): Row => ({ id, term: `baro.c.${id}`, one: `baro.c1.${id}`, icon, places, old: 'roll', params: { tab } });
 
 export const ROWS: Row[] = [
   // 파일 · 홈
@@ -47,7 +46,7 @@ export const ROWS: Row[] = [
   { id: 'eq.report', term: 'baro.c.eq.report', one: 'baro.c1.eq.report', icon: 'a-report', places: [h('baro.g.often'), e('baro.g.quality')], old: 'equipment' },
   { id: 'go.roll', term: 'baro.c.go.roll', one: 'baro.c1.go.roll', icon: 'o-ro', places: [e('baro.g.next'), b('baro.g.next'), c('baro.g.next')], old: 'roll' },
   // 롤 분석
-  rollTab('roll.layers', 'a-heat', 'layers', [r('baro.g.dist')]),
+  // (5단계 차례 7: 층 히트맵 is a kind now — rollheat; its old row is gone)
   { id: 'roll.side', term: 'baro.c.roll.side', one: 'baro.c1.roll.side', icon: 'llr', places: [r('baro.g.rview', false)], old: 'roll' },
   { id: 'roll.anim', term: 'baro.c.roll.anim', one: 'baro.c1.roll.anim', icon: 'a-anim', places: [r('baro.g.play'), o('baro.g.play')], old: 'roll' },
   { id: 'go.bar', term: 'baro.c.go.bar', one: 'baro.c1.go.bar', icon: 'o-ba', places: [r('baro.g.next'), c('baro.g.next')], old: 'bar' },
