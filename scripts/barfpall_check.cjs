@@ -1,0 +1,74 @@
+// 6단계 FP 모두 — first light: barfpall opens on the group's bar · every camera a column · its series asked of the window's data
+// set (dataset= · 200) · a layer chosen on the FP run chart (the group's NUMBER) → every column marks that very number (data-sel
+// — the host gave rc8 its place) · a column clicked where its tip says "N층" → the group's layer is N (place → number) · a
+// column's title → the group's FP chart window · PageDown: the next bar.
+// Headless Chrome against a built app (VITE_R2R_WORK=1). Usage: NODE_PATH=frontend/node_modules node scripts/barfpall_check.cjs <base url>
+const { chromium } = require('playwright');
+
+const BASE = process.argv[2];
+(async () => {
+  const b = await chromium.launch({ headless: true, channel: 'chrome' });
+  const res = [];
+  const check = (name, ok, got) => res.push({ name, ok: !!ok, got });
+  const errors = [], asked = [];
+  try {
+    const p = await (await b.newContext({ viewport: { width: 1600, height: 1000 } })).newPage();
+    p.on('pageerror', (x) => errors.push(String(x).slice(0, 200)));
+    p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 160)); });
+    p.on('response', (r) => { if (/\/fp-series/.test(r.url())) asked.push({ url: r.url(), status: r.status() }); });
+    await p.goto(`${BASE}/?shell=v07&unfinished=1`, { waitUntil: 'networkidle' }); await p.waitForTimeout(800);
+    if (await p.locator('[data-testid=start]').count()) { await p.click('[data-testid=start] [data-cmd="dialog.close"]'); await p.waitForTimeout(150); }
+    const row = (l, n) => p.locator(`[role=treeitem][aria-level="${l}"]`).nth(n);
+    await row(2, 0).locator('.core-fold').click(); await p.waitForTimeout(500); await row(3, 0).locator('.core-fold').click(); await p.waitForTimeout(500);
+    await row(4, 0).click(); await p.waitForTimeout(300);
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barfpall"]');
+    const body = p.getByTestId('barfpall-body').first(); await body.getByTestId('fp-all-col').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
+    const ds = await body.getAttribute('data-ds'), cols = await body.getByTestId('fp-all-col').count();
+    check(`opens on the roll's first bar (${(await body.getAttribute('data-uid'))?.split('|')[3]}) · ${cols} camera columns · asked of the window's data set (${asked.length} · ${[...new Set(asked.map((a) => a.status))]})`,
+      /Bar1\|/.test((await body.getAttribute('data-uid')) ?? '') && cols >= 4 && asked.length > 0 && asked.every((a) => a.url.includes(`dataset=${ds}`) && a.status === 200), asked.slice(0, 2));
+    // the group's layer from the FP run chart
+    await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
+    const fp = p.getByTestId('fprun-body').first(); await fp.locator('[data-testid=fprun-chart] canvas').first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
+    const cv = await fp.locator('[data-testid=fprun-chart] canvas').first().boundingBox();
+    await p.mouse.click(cv.x + cv.width * 0.02, cv.y + cv.height / 2); await p.waitForTimeout(1500);
+    const L = await body.getAttribute('data-layer');
+    const sels = await body.getByTestId('fp-all-col').evaluateAll((l) => l.map((c) => c.dataset.sel));
+    check(`a layer chosen on the FP run chart (${L}) → every column marks ${L} (${[...new Set(sels)].join(', ')})`, L != null && sels.length >= 4 && sels.every((x) => x === L), sels);
+    // a column clicked where its tip says "N층"
+    const col = await body.getByTestId('fp-all-col').first().locator('svg').first().boundingBox();
+    const at = { x: col.x + col.width / 2, y: col.y + col.height * 0.35 };
+    await p.mouse.move(at.x, at.y); await p.waitForTimeout(400);
+    const tip = (await body.getByTestId('fp-tip').first().textContent().catch(() => '')) ?? '', N = /^(\d+)층/.exec(tip)?.[1];
+    await p.mouse.click(at.x, at.y); await p.waitForTimeout(800);
+    const L2 = await body.getAttribute('data-layer'), sels2 = await body.getByTestId('fp-all-col').evaluateAll((l) => l.map((c) => c.dataset.sel));
+    // (rc8's FpChart: the tip (mouse move) and the click (the chart nav's unit) round to neighbouring layers — 0 … 3 apart at
+    // ~1.2 px a layer, the same with or without the host; the host's place → number is shown exactly by barprof · barcause ·
+    // bar3d — the same barShared host. Here: the click reaches the group and every column marks it.)
+    check(`a column clicked where its tip says "${tip.slice(0, 12)}…" → the group's layer ${L2} (was ${L} · within rc8's rounding of ${N}) · every column marks it`, N != null && L2 != null && L2 !== L && Math.abs(Number(L2) - Number(N)) <= 3 && sels2.every((x) => x === L2), { tip, N, L2, sels2 });
+    // a column's title → the FP chart window
+    const n0 = await p.getByTestId('fpchart-body').count();
+    await body.getByTestId('fp-all-col').first().locator('svg text[style*="cursor: pointer"]').first().dispatchEvent('click').catch(() => {}); await p.waitForTimeout(1500);
+    check(`a column's title → the group's FP chart window (${n0} → ${await p.getByTestId('fpchart-body').count()})`, (await p.getByTestId('fpchart-body').count()) > n0, null);
+    const u0 = await body.getAttribute('data-uid');
+    await p.locator('.core-win:has([data-testid=barfpall-body]) .core-win-head').click(); await p.keyboard.press('PageDown');
+    await p.waitForFunction((u) => document.querySelector('[data-testid=barfpall-body]')?.getAttribute('data-uid') !== u, u0, { timeout: 30000 }).catch(() => {});
+    check(`PageDown → another bar (${u0?.split('|')[3]} → ${(await body.getAttribute('data-uid'))?.split('|')[3]})`, (await body.getAttribute('data-uid')) !== u0, null);
+    { // (looked at: rc8's words come with the old settings — the window as the first thing a page opens (the measuring scene):
+      // no raw label keys · the charts take the window's height)
+      const q = new URLSearchParams('layout=one&kind=barfpall&ktab=tab.bar&pick=1');
+      const p2 = await (await b.newContext({ viewport: { width: 1920, height: 1065 } })).newPage();
+      // (the old settings answered late — the race made certain: a window that does not wait for them keeps rc8's raw keys)
+      await p2.route(/\/api\/settings(\?|$)/, async (r) => { await new Promise((x) => setTimeout(x, 4000)); await r.continue(); });
+      await p2.goto(`${BASE}/?shell=v07&unfinished=1&${q}`, { waitUntil: 'networkidle' }); await p2.waitForTimeout(500);
+      await require(require('path').resolve(__dirname, 'v07_scenes.cjs'))(p2, q);
+      const b2 = p2.getByTestId('barfpall-body').first(); await b2.getByTestId('fp-all-col').first().waitFor({ timeout: 60000 }); await p2.waitForTimeout(1500);
+      const words = await b2.innerText(); const raw = [...new Set(words.match(/\b(value|parity|tool|show|full|series)_[a-z_]+\b/g) ?? [])];
+      const ch = (await b2.getByTestId('fp-all-col').first().boundingBox()).height, wh = (await b2.boundingBox()).height;
+      check(`opened first on a page: rc8's words, not its keys (raw keys ${raw.length}${raw.length ? ` — ${raw.slice(0, 3)}` : ''}) · a column ${Math.round(ch)} px of the window's ${Math.round(wh)}`, raw.length === 0 && ch > wh * 0.6, { raw, ch, wh });
+    }
+    check('no page error · no console error', errors.length === 0, errors.slice(0, 4));
+  } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
+  await b.close();
+  for (const r of res) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : ` — ${JSON.stringify(r.got).slice(0, 400)}`}`);
+  process.exit(res.every((r) => r.ok) ? 0 : 1);
+})();

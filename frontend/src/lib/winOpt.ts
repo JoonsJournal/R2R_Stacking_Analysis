@@ -10,7 +10,7 @@ export type WinOptHost = { get: (key: string) => unknown; set: (key: string, v: 
 export const WinOptContext = createContext<WinOptHost | null>(null);
 
 /** useSessionState in the old frame; the window's option in the 2판 frame. */
-export function useWinOpt<T>(screen: 'roll', key: string, initial: T): [T, (v: T) => void] {
+export function useWinOpt<T>(screen: 'roll' | 'bar', key: string, initial: T): [T, (v: T) => void] {
   const host = useContext(WinOptContext);
   const old = useSessionState<T>(screen, key, initial);
   const set = useCallback((x: T) => { host?.set(key, x); }, [host, key]);

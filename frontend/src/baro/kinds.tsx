@@ -22,6 +22,7 @@ import { HeatBody } from './heatBody';
 import { Bar3DBody } from './bar3dBody';
 import { BarCauseBody } from './barCauseBody';
 import { BarConclBody } from './barConclBody';
+import { BarFpAllBody } from './barFpAllBody';
 import { BarIndexBody } from './barIndexBody';
 import { BarOverlapBody } from './barOverlapBody';
 import { BarProfBody } from './barProfBody';
@@ -151,6 +152,15 @@ export const KINDS = defineKinds([
     options: [], min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     Body: BarIndexBody,
+  },
+  // 6단계 FP 모두 — first light: rc8's FpAll · the chosen layer through the host · a title → the FP chart window.
+  {
+    id: 'barfpall', term: 'baro.kind.barfpall', one: 'baro.kind.barfpall.one', icon: 'a-fp',
+    ribbon: [{ tab: 'tab.bar', group: 'baro.g.cam', big: true }], unit: 'baro-unit-bar',
+    takes: { unit: 'bar', way: 'page', fit: 'down', picks: ['bar'], max: 1, over: 'page', order: 'tree', downFrom: ['roll'], pageMax: 100 },
+    options: [], min: { w: 480, h: 360 },
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'bar', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+    Body: BarFpAllBody,
   },
   // 6단계 상면 겹침 — first light: rc8's intersection drawing, open · an edge → the group's layer.
   {

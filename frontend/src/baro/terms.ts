@@ -534,6 +534,8 @@ registerTerms({
   'baro.kind.rollheat': '층 히트맵',
   'baro.kind.rollanim': '애니메이션',
   'baro.kind.bar3d': '3D 보기',
+  'baro.kind.barfpall': "FP 모두",
+  'baro.kind.barfpall.one': "고른 bar 의 카메라 모두를 나란히 — X · MD 와 Y · CD",
   'baro.kind.baroverlap': "상면 겹침",
   'baro.kind.baroverlap.one': "고른 bar 의 모든 층이 겹치는 넓이를 위에서 — 변을 누르면 그 층",
   'baro.kind.barprof': "층 성분",

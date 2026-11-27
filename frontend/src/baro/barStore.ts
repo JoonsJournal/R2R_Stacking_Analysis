@@ -30,6 +30,9 @@ export const BAR_STORE: Record<string, BarValue> = {
   ma: w(['layerprof', 'bar3d'], 'the moving average\'s layers'),
   offMode: w(['bar3d', 'layerdetail'], 'a camera off: estimated · 0,0 · measured'),
   storyIndex: w(['indices', 'conclusion'], 'the index card whose story is shown'),
+  // (6단계 FP 모두: rc8's FpAll read the whole old store (useUI()) — value by value now, these three came to light)
+  parity: w(['fpall', 'layerprof', 'bar3d'], 'the parity shown: all · odd · even'),
+  fpMark: w(['fpall'], 'the FP charts\' point marks'), fpJoinAll: w(['fpall'], 'the FP charts\' line joining every layer'),
   whatIf: w(['cause', 'layerprof'], 'the margin without the checked factors'),
   causeOpen: none('rc8\'s cause panel open — a window in the 2판 frame'),
   showAnalysis: w(['bar3d', 'layerprof'], 'event points on the rail · segment lines'),
@@ -38,7 +41,7 @@ export const BAR_STORE: Record<string, BarValue> = {
   xyFitBar: k3d('the bar the fit was made for'), gfx: k3d('quality: auto · high · light'), preset: k3d('front · side · top · iso'),
   axesMode: k3d('the floor\'s direction marks'), hiddenDash: k3d('hidden camera lines dashed'), az: k3d('the azimuth step'),
   perspective: k3d('perspective in iso'), rotate: k3d('a ⟲ ⟳ request (a command, not kept)'), layerColor: k3d('the layers\' colour'),
-  ghost: k3d('the other parity faint'), fpMode: k3d('camera lines: front · all · none'), fpOff: k3d('camera lines switched off'),
+  ghost: w(['bar3d', 'fpall'], 'the other parity faint (the 3D · FP 모두 — read there too, 6단계 FP 모두)'), fpMode: k3d('camera lines: front · all · none'), fpOff: k3d('camera lines switched off'),
   railHide: k3d('rail lanes off'), railSpike: k3d('spikes on the rail'), railWeak: k3d('weak trends faint'), railWide: k3d('a name per lane'),
   // none — the frame's board and windows are the place now
   fpOpen: none('rc8\'s floating FP windows — 2판 FP 차트 windows'), fpPlace: none('their place — the board'),
@@ -56,5 +59,6 @@ export const MOVED_IN: Record<string, string[]> = {
   'views/bar/Bar3D.tsx': ['selectedLayer', 'hoverLayer'], 'views/bar/Panels.tsx': ['selectedLayer'],
   'views/bar/CausePanel.tsx': ['selectedLayer', 'focusCol', 'focusCam', 'whatIf'],
   'views/bar/OverlapView.tsx': ['selectedLayer'], // (6단계 상면 겹침)
+  'views/bar/FpAll.tsx': ['selectedLayer'], // (6단계 FP 모두)
   'views/bar/LayerProfiles.tsx': ['selectedLayer', 'hoverLayer'], // (6단계 층 성분 · the pointer — the rest of its values next, one at a time) // (6단계 요인 폭포 — read and set: useBarUI · useBarSet)
 };

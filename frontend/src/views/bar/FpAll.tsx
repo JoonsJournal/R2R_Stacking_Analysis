@@ -14,19 +14,25 @@ import { AXIS } from '../../lib/palette';
 import { openFp } from '../../lib/fpWindows';
 import { fmt } from '../../lib/format';
 import { fitOpts, minMax } from '../../lib/valueFit';
-import { useSessionState } from '../../lib/viewState';
+import { useBarDataset, useBarSet, useBarUI } from '../../lib/barHost';
+import { useWinOpt } from '../../lib/winOpt';
 import { useUI } from '../../store';
 import { FpChart, type FpTrack } from './FpChart';
 
-export function FpAll({ detail }: { detail: BarDetail }) {
-  const ui = useUI();
-  const [value, setValue] = useSessionState<ValueKind>('bar', 'fpAll.value', ui.coord === 'abs' ? 'actual' : 'rel');
-  const [tool, setTool] = useSessionState<Tool>('bar', 'fpAll.tool2', interaction().default_tool); // (rc6: a new key — rc5 kept 'pan')
+export function FpAll({ detail, onCam }: { detail: BarDetail; /** (6단계 FP 모두: a 2판 window opens its FP chart window — rc8 its floating one) */ onCam?: (cam: string) => void }) {
+  // (6단계 FP 모두: the old store value by value — rc8 took all of it (useUI()), the chosen layer and the setter through the window's host)
+  const ui = {
+    coord: useUI((s) => s.coord), selectedLayer: useBarUI('selectedLayer'), sectionMode: useUI((s) => s.sectionMode), layerRange: useUI((s) => s.layerRange),
+    parity: useUI((s) => s.parity), ghost: useUI((s) => s.ghost), fpMark: useUI((s) => s.fpMark), fpJoinAll: useUI((s) => s.fpJoinAll), set: useBarSet(),
+  };
+  const ds = useBarDataset();
+  const [value, setValue] = useWinOpt<ValueKind>('bar', 'fpAll.value', ui.coord === 'abs' ? 'actual' : 'rel'); // (the window's options in a 2판 window)
+  const [tool, setTool] = useWinOpt<Tool>('bar', 'fpAll.tool2', interaction().default_tool); // (rc6: a new key — rc5 kept 'pan')
   const [fit, setFit] = useState(0);
   const [chosen, setChosen] = useState<[number, number] | null>(null); // [구간 선택]
-  const [s, err, , retry] = useAsync(() => api.fpSeries(detail.uid, value), [detail.uid, value]);
-  const [layout, setLayout] = useSessionState<'overlay' | 'split'>('bar', 'fpAll.layout', 'overlay');
-  const [centre, setCentre] = useSessionState<boolean>('bar', 'fpAll.centre', false); // RC6 4.5 계열마다 가운데를 0 으로
+  const [s, err, , retry] = useAsync(() => api.fpSeries(detail.uid, value, ds), [detail.uid, value, ds]);
+  const [layout, setLayout] = useWinOpt<'overlay' | 'split'>('bar', 'fpAll.layout', 'overlay');
+  const [centre, setCentre] = useWinOpt<boolean>('bar', 'fpAll.centre', false); // RC6 4.5 계열마다 가운데를 0 으로
   const box = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null); // the tool row and the legend: the charts take the rest (RC5 5.5)
   const [headH, setHeadH] = useState(70);
@@ -99,7 +105,7 @@ export function FpAll({ detail }: { detail: BarDetail }) {
         {cols.map((c) => (
           <FpChart key={c.key} testid="fp-all-col" title={c.title} z={z} odd={odd} tracks={c.tracks} datum={null} limits={null}
             parity={ui.parity} ghost={ui.ghost} selected={selIdx >= 0 ? selIdx : null} range={range} maWin={null} dashEven
-            mark={ui.fpMark} joinAll={ui.fpJoinAll} onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span || undefined} onTitle={() => openFp(c.cam)}
+            mark={ui.fpMark} joinAll={ui.fpJoinAll} onPick={pick} onRange={onRange} width={w} height={Math.max(200, size.h - headH - 6)} xSpan={span || undefined} onTitle={() => (onCam ? onCam(c.cam) : openFp(c.cam))}
             tool={tool} setTool={setTool} fit={fit} onOpenSpan={(a, b) => onRange([a, b])} span={chosen} onSpan={(a, b) => setChosen([a, b])} onClear={() => setChosen(null)}
             info={(i) => `${z[i]}층 · ${c.tracks.map((t, j) => `${t.label} ${fmt(c.raw[j][i] ?? NaN, 2)}`).join(' · ')}`} />
         ))}

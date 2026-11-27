@@ -92,3 +92,8 @@
 /* 6단계 층 성분 (measured: 1920): rc8's profile axis · heads · feet are 10 · 11 px — its own new shell raises them to 12
    (styles/type12.css, data-shell="new"); the 2판 window the same */
 .baro-old .lp-axis, .baro-old .lp-head, .baro-old .lp-foot { font-size: 12px; }
+/* 6단계 FP 모두 (measured: 1920 dark): the column titles · their ↗ in rc8's select blue #1F5FBF (2.4 on the dark paper) → rc8's
+   own dark blue (lib/theme AXIS_DARK) */
+:root[data-theme=dark] .baro-old [data-testid=fp-all-col] [fill="#1F5FBF"] { fill: #6C9BEB; }
+/* (FP 모두: rc8's charts take the box's height — the window's, not its content's) */
+.baro-fpall-body > .fp-all { height: 100%; }

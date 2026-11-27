@@ -56,7 +56,7 @@ export const ROWS: Row[] = [
   // (bar.layers → the kind barprof — 6단계 층 성분)
   // (6단계: 형상 지수 is a kind now — barindex; its old row is gone)
   // (bar.water → the kind barcause — 6단계 요인 폭포)
-  { id: 'bar.fp', term: 'baro.c.bar.fp', one: 'baro.c1.bar.fp', icon: 'a-fp', places: [b('baro.g.cam')], old: 'bar' },
+  // (bar.fp — rc8's floating FP windows → the kind barfpall · the 2판 FP chart window: 6단계 FP 모두)
   // 원인 분석
   { id: 'cause.verdict', term: 'baro.c.cause.verdict', one: 'baro.c1.cause.verdict', icon: 'a-verdict', places: [h('baro.g.often'), c('baro.g.verdict')], old: 'cause' },
   { id: 'cause.cand', term: 'baro.c.cause.cand', one: 'baro.c1.cause.cand', icon: 'a-cand', places: [c('baro.g.verdict')], old: 'cause' },
