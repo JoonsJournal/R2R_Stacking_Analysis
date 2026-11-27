@@ -19,6 +19,8 @@ import { HEAT_OPTIONS } from './order7Options';
 import { DATUM_COMMANDS } from './order6Commands';
 import { DatumBody } from './datumBody';
 import { HeatBody } from './heatBody';
+import { AnimBody } from './animBody';
+import { ANIM_OPTIONS } from './animOptions';
 import { ChainBody } from './chainBody';
 import { TrendBody } from './trendBody';
 import { DiagBody } from './diagBody';
@@ -152,5 +154,15 @@ export const KINDS = defineKinds([
     options: HEAT_OPTIONS, min: { w: 360, h: 240 },
     toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, params: { tab: 'layers' }, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
     Body: HeatBody,
+  },
+  // 5단계 차례 7 · 애니메이션 걸음 2: rc8's AnimWindow in a window (the same rolls as 층 히트맵). Not done yet: a build given
+  // out opens the old frame's roll screen (as the ribbon's old row did).
+  {
+    id: 'rollanim', term: 'baro.kind.rollanim', one: 'baro.kind.rollanim.one', icon: 'a-anim',
+    ribbon: [{ tab: 'tab.roll', group: 'baro.g.play', big: true }], unit: 'baro-unit-roll',
+    takes: { unit: 'product', way: 'page', fit: 'up', mark: ['roll', 'bar'], part: 'whole', picks: ['product', 'roll', 'bar'], max: 1, over: 'page', order: 'tree' },
+    options: ANIM_OPTIONS, min: { w: 420, h: 320 },
+    toOld: (c: CmdCtx) => { const tree = baroTree(); if (tree) toLegacy({ tree, screen: 'roll', root: c.root ?? null, members: c.hit ? [c.hit] : c.members, say: (s) => c.say?.(s), words: (n) => t('baro.say.narrowed', n) }); },
+    Body: AnimBody,
   },
 ]);

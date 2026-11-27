@@ -532,6 +532,8 @@ registerTerms({
   'baro.ds.dummyReload': '{name} · 더미 층 섞임', // (the explorer keeps a long name's two ends — these 7 stay; its tooltip says the whole)
   // 5단계 차례 6: Datum 추세
   'baro.kind.rollheat': '층 히트맵',
+  'baro.kind.rollanim': '애니메이션',
+  'baro.kind.rollanim.one': '고른 롤(없으면 기간의 첫 롤)의 층이 쌓이는 모습을 재생 — 카메라 네 모서리의 움직임 · 잔상 · 자취',
   'baro.kind.rollheat.one': '고른 롤(없으면 기간의 첫 롤)의 층 × bar 의 값 — 이어 붙이기 · 롤마다 · 차이 · 재생',
   'baro.kind.rolldatum': 'Datum 추세',
   'baro.kind.rolldatum.one': '고른 롤(없으면 기간의 첫 롤)의 bar 마다 처음 20 층의 Datum — 줄마다의 추세 · 발자국 · 두 bar 의 이동 지도 · 산점도',

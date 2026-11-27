@@ -1,0 +1,60 @@
+// 5단계 차례 7 · 애니메이션 걸음 2 (S5_차례7_걸음0 §1 · rc4): 애니메이션 in a 2판 window — rc8's AnimWindow given its rolls
+// (the rolls picked in the matrix's order; only the model: the period's first roll — as 층 히트맵), its options through the
+// window host (rc8's session keys anim.* → this kind's — animOptions), the parity · the data set through the window's view.
+// rc8 reads its equipment · model · rolls from the address: a memory router holds that address (new rolls: a new one).
+// Not yet (next steps): the keys (the frame's commands), the group's bar · span, the frame's tooltip · menu, the words.
+import { useMemo, useRef } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { color, theme } from '../core/style/theme';
+import type { BodyProps } from '../core/windows/kind';
+import { PaintProvider, type Paint } from '../lib/chartPaint';
+import { WinOptContext, type WinOptHost } from '../lib/winOpt';
+import { WinViewContext, type WinView } from '../lib/winView';
+import AnimWindow from '../views/roll/AnimWindow';
+import { ANIM_KEYS } from './animOptions';
+import { useModelRolls } from './modelRolls';
+import { askSettings, useOldSettings } from './oldSettings';
+import { SettingsSay } from './SettingsSay';
+import './oldParts.css';
+
+/** rc8's address of the animation for these rolls (its page /roll-anim reads them from there). */
+function animAddress(eq: string, product: string | null, rolls: string[]): string {
+  const q = new URLSearchParams({ eq, rolls: rolls.join(',') });
+  if (product) q.set('product', product);
+  return `/roll-anim?${q.toString()}`;
+}
+
+export function AnimBody({ resolved, opt, setOpt, win, view }: BodyProps) {
+  const th = theme();
+  const paint = useMemo<Paint>(() => ({ color: (n) => color(n), size: (role) => (role === 'tick' ? 12 : 14), family: "Pretendard, 'Malgun Gothic', sans-serif", look: 'new' }), [th]); // eslint-disable-line react-hooks/exhaustive-deps
+  const settings = useOldSettings();
+  const { model, eq, product, rolls } = useModelRolls(resolved, view, win);
+  const setO = useRef(setOpt); setO.current = setOpt;
+  const optKey = JSON.stringify(opt);
+  const optHost = useMemo<WinOptHost>(() => ({
+    get: (k) => (ANIM_KEYS[k] ? opt[ANIM_KEYS[k]] : undefined),
+    set: (k, v) => { if (ANIM_KEYS[k]) setO.current(ANIM_KEYS[k], v); },
+  }), [optKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const parity = ((view.get('parity') as string | undefined) ?? 'all') as 'all' | 'odd' | 'even';
+  const viewR = useRef(view); viewR.current = view;
+  const winView = useMemo<WinView>(() => ({
+    parity, paritySplit: false, axisMode: 'layers', fpMark: 'dot', fpJoinAll: false, zoom: null, playing: 'stopped',
+    setParity: (p) => viewR.current.set('parity', p), setParitySplit: () => {}, setZoom: () => {}, setFpMark: () => {}, setFpJoinAll: () => {},
+    now: () => ({ zoom: null, playing: 'stopped' }),
+    dataset: model?.root ?? null, hosted: true,
+  }), [parity, model?.root]);
+  if (settings.k !== 'ready') return <SettingsSay st={settings} retry={() => askSettings()} />;
+  const at = model && rolls.length ? animAddress(eq, product, rolls) : null;
+  return (
+    <div className="baro-anim-body baro-old" data-testid="anim-body" data-model={model?.id} data-rolls={rolls.join(',')} data-value={String(opt.value ?? 'actual')}
+      data-parity={parity} style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
+      {at && (
+        <MemoryRouter key={at} initialEntries={[at]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <PaintProvider value={paint}><WinOptContext.Provider value={optHost}><WinViewContext.Provider value={winView}>
+            <AnimWindow />
+          </WinViewContext.Provider></WinOptContext.Provider></PaintProvider>
+        </MemoryRouter>
+      )}
+    </div>
+  );
+}

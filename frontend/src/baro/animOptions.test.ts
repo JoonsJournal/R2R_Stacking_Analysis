@@ -20,8 +20,8 @@ describe('애니메이션 options (차례 7 · 애니메이션 걸음 1)', () =>
     expect(ANIM_OPTIONS.find((o) => o.key === 'parity')).toBe(FPRUN_OPTIONS.find((o) => o.key === 'parity'));
     expect(Object.values(by).filter((s) => s === 'kind')).toHaveLength(14);
   });
-  it("every rc8 session key (useSessionState('roll', 'anim.*')) has its option — and only those", async () => {
-    const keys = [...(await source()).matchAll(/useSessionState(?:<[^>]+>)?\('roll', '(anim\.[A-Za-z]+)'/g)].map((m) => m[1]);
+  it("every rc8 session key (useWinOpt('roll', 'anim.*') — useSessionState in the old frame) has its option — and only those", async () => {
+    const keys = [...(await source()).matchAll(/useWinOpt(?:<[^>]+>)?\('roll', '(anim\.[A-Za-z]+)'/g)].map((m) => m[1]);
     expect(keys.length).toBe(17);
     expect([...keys].sort()).toEqual(Object.keys(ANIM_KEYS).sort());
     const opts = new Set(ANIM_OPTIONS.map((o) => o.key));

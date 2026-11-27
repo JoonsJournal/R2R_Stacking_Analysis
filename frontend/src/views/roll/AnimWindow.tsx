@@ -4,7 +4,7 @@
 // position follows the clock, not the frame count (7.1); each frame redraws one canvas and two text spots — no React state.
 // The play position goes to every window as the pointer's 재생 (lib/link setPlayhead); paused, ④ follows its bar · layer;
 // while not playing, a layer or a span chosen on the run chart comes here (lib/animLink).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
 import { LinkButtons } from '../../components/LinkButtons';
@@ -18,7 +18,8 @@ import { interaction, keyName } from '../../lib/interaction';
 import { WIN_ID, choose as linkChoose, flushNow, getSelection, keepSpanNext, linkFlags, setPlayhead, subscribeSelection } from '../../lib/link';
 import { followInMain } from '../../lib/mainLink';
 import { openMenu } from '../../lib/contextMenu';
-import { useSessionState } from '../../lib/viewState';
+import { useWinOpt } from '../../lib/winOpt';
+import { WinViewContext } from '../../lib/winView';
 import { useRollTrend } from '../../lib/rollTrend';
 import { Lko } from '../../lib/labels';
 import { LAYER, PLAYHEAD } from '../../lib/palette';
@@ -33,43 +34,48 @@ export default function AnimWindow() {
   useRememberWindow(); // RC6 7-4 창 배치
   (window as unknown as { __animRenders?: number }).__animRenders = ((window as unknown as { __animRenders?: number }).__animRenders ?? 0) + 1; // (ANIMATION 10.1 #24: no re-render while playing)
   const [sp, setSp] = useSearchParams();
+  // (5단계 차례 7 · 애니메이션 걸음 2: a 2판 window — its parity · data set come from the window; the old link stays the old
+  //  frame's. The context itself, not useWinView: that one listens to the old store's play state — a render a frame, ANIMATION 10.1 #24)
+  const H = useContext(WinViewContext);
+  const V = { hosted: !!H, dataset: H?.dataset ?? null };
   const eq = sp.get('eq') ?? '', product = sp.get('product'), rolls = (sp.get('rolls') ?? '').split(',').filter(Boolean);
   // RC8 묶음 A (rc6 #21): the rolls chosen anywhere (③ · ⑤ · another window) for this equipment · model are the ones
   // played — not while 📌 (or 🔗 off); the playback stops and goes to the new rolls
-  useEffect(() => subscribeSelection(() => {
+  useEffect(() => (V.hosted ? undefined : subscribeSelection(() => {
     const s = getSelection(), f = linkFlags();
     if (!f.linked || f.pinned || !s.rolls?.length || s.eq !== eq || (product && s.product && s.product !== product)) return;
     if (s.rolls.join(',') === rolls.join(',')) return;
     const n = new URLSearchParams(sp); n.set('rolls', s.rolls.join(',')); n.delete('span');
     setSp(n, { replace: true });
-  }), [eq, product, rolls.join(','), sp]); // eslint-disable-line react-hooks/exhaustive-deps
+  })), [eq, product, rolls.join(','), sp, V.hosted]); // eslint-disable-line react-hooks/exhaustive-deps
   const [span, setSpan] = useState<Span | null>(parseSpan(sp.get('span')));
   useEffect(() => { setSpan(parseSpan(sp.get('span'))); }, [rolls.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps -- (other rolls: the address's span, none after following the set)
-  const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.fpLayers(eq, { product, rolls }) : Promise.resolve(null)), [eq, product, rolls.join(',')]);
-  const parity = useUI((s) => s.parity) as 'all' | 'odd' | 'even';
-  const [kind, setKind] = useSessionState<Kind>('roll', 'anim.kind', 'actual');
+  const [d, err, , retry] = useAsync(() => (eq && rolls.length ? api.fpLayers(eq, { product, rolls, dataset: V.dataset }) : Promise.resolve(null)), [eq, product, rolls.join(','), V.dataset]);
+  const oldParity = useUI((s) => s.parity) as 'all' | 'odd' | 'even';
+  const parity = H ? H.parity : oldParity;
+  const [kind, setKind] = useWinOpt<Kind>('roll', 'anim.kind', 'actual');
   const kindRef = useRef(kind); kindRef.current = kind;
-  const [ng, setNg] = useSessionState('roll', 'anim.ng', true);
-  const [unit, setUnit] = useSessionState<'layer' | 'bar'>('roll', 'anim.unit', 'layer');
-  const [speedL, setSpeedL] = useSessionState('roll', 'anim.speed', 0);
-  const [speedB, setSpeedB] = useSessionState('roll', 'anim.speedBar', 3);
-  const [loop, setLoop] = useSessionState('roll', 'anim.loop', false);
-  const [nStart, setNStart] = useSessionState('roll', 'anim.nStart', 5);
-  const [nSame, setNSame] = useSessionState('roll', 'anim.nSame', 3);
+  const [ng, setNg] = useWinOpt('roll', 'anim.ng', true);
+  const [unit, setUnit] = useWinOpt<'layer' | 'bar'>('roll', 'anim.unit', 'layer');
+  const [speedL, setSpeedL] = useWinOpt('roll', 'anim.speed', 0);
+  const [speedB, setSpeedB] = useWinOpt('roll', 'anim.speedBar', 3);
+  const [loop, setLoop] = useWinOpt('roll', 'anim.loop', false);
+  const [nStart, setNStart] = useWinOpt('roll', 'anim.nStart', 5);
+  const [nSame, setNSame] = useWinOpt('roll', 'anim.nSame', 3);
   // RC7 4-5: the trail is time — the layers played in the last trailSec seconds (speed × time, at least 10 layers): a line
   // through every corner's past places (fading in ten steps) and at most ten afterimage squares spread over it
-  const [trailSec, setTrailSec] = useSessionState('roll', 'anim.trailSec', interaction().anim_trail_sec);
-  const [join, setJoin] = useSessionState('roll', 'anim.join', true);
-  const [arrows, setArrows] = useSessionState<'split' | 'one' | 'off'>('roll', 'anim.arrows', 'split');
-  const [smooth, setSmooth] = useSessionState('roll', 'anim.smooth', true);
-  const [square, setSquare] = useSessionState('roll', 'anim.square', false);
-  const [autoF, setAutoF] = useSessionState('roll', 'anim.autoF', true);
-  const [modesOn, setModesOn] = useSessionState('roll', 'anim.modes', true);
-  const [diagOn, setDiagOn] = useSessionState('roll', 'anim.diag', true);
+  const [trailSec, setTrailSec] = useWinOpt('roll', 'anim.trailSec', interaction().anim_trail_sec);
+  const [join, setJoin] = useWinOpt('roll', 'anim.join', true);
+  const [arrows, setArrows] = useWinOpt<'split' | 'one' | 'off'>('roll', 'anim.arrows', 'split');
+  const [smooth, setSmooth] = useWinOpt('roll', 'anim.smooth', true);
+  const [square, setSquare] = useWinOpt('roll', 'anim.square', false);
+  const [autoF, setAutoF] = useWinOpt('roll', 'anim.autoF', true);
+  const [modesOn, setModesOn] = useWinOpt('roll', 'anim.modes', true);
+  const [diagOn, setDiagOn] = useWinOpt('roll', 'anim.diag', true);
   const { d: rt } = useRollTrend(eq, product, rolls, diagOn); // (2.6 the diagnosis on the info line)
   const cellOf = useMemo(() => { const m = new Map<string, string>(); rt?.rolls.forEach((ro) => { const outs = new Map((ro.outlier_bars ?? []).map((o) => [o.uid, o])); ro.series?.uids.forEach((u, i) => { const c = ro.series!.cell[i], o = outs.get(u); m.set(u, o ? `이상 bar — ${o.kinds.map((k) => ({ start: '시작값', slope: '기울기', shape: '모양', jitter: '흔들림' }[k] ?? k)).join(' · ')}` : c.kind === 'grow' ? `자람 — ${Lko(`rtmode_${c.mode}`)} ${c.E >= 0 ? '+' : ''}${fmt(c.E, 1)} µm` : ''); }); }); return m; }, [rt]);
   const diagEl = useRef<HTMLSpanElement | null>(null);
-  const [factorM, setFactorM] = useSessionState('roll', 'anim.factor', 200);
+  const [factorM, setFactorM] = useWinOpt('roll', 'anim.factor', 200);
   const [state, setState] = useState<State>('stopped');
   const [hl, setHl] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -261,7 +267,7 @@ export default function AnimWindow() {
     goTo(sel.uid, sel.layer);
   }, [seq]); // eslint-disable-line react-hooks/exhaustive-deps
   const hadSpan = useRef(!!getSelection().span);
-  useEffect(() => subscribeSelection(() => {
+  useEffect(() => (V.hosted ? undefined : subscribeSelection(() => { // (a 2판 window: the group's bar — the next step)
     const sel = getSelection();
     // RC8 5장 (현장 2-5 · B10 · U-7): the one selection's span let go in any window (③ · its separate or floating window ·
     // ④ · the other charts) is let go here too — not only by the run chart's own message
@@ -269,7 +275,7 @@ export default function AnimWindow() {
     if (had && !sel.span && span && !clk.current.playing) { setSpan(null); clk.current.pos = 0; setState('stopped'); setPlayhead(null); }
     if (!sel.uid || (sel.from === WIN_ID && sel.n === mineN.current)) return;
     goTo(sel.uid, sel.layer); // (playing too — RC7 4-2)
-  }), [d, seq, unit, span]); // eslint-disable-line react-hooks/exhaustive-deps
+  })), [d, seq, unit, span, V.hosted]); // eslint-disable-line react-hooks/exhaustive-deps
   // the keys (3.1 · 5): Space ▶/⏸, ← → a layer, the zoom key + ← → a bar, Home · End, ↑ ↓ a speed step
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -282,6 +288,7 @@ export default function AnimWindow() {
       else if (e.key === 'End') { e.preventDefault(); goto(stepsOf()); }
       else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudgeSpeed(e.key === 'ArrowUp' ? 1 : -1); }
     };
+    if (V.hosted) return; // (a 2판 window: keys are the frame's one place — its commands, the next step)
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   });
@@ -390,13 +397,13 @@ export default function AnimWindow() {
         <b>애니메이션 — {eq}</b><span className="muted">{rolls.join(' · ')}</span>
         {span && <span className="chip accent" data-testid="anim-span">구간: {d.bars.find((b) => b.uid === span.from[0])?.label} {span.from[1] <= 1 ? '처음' : `${span.from[1]}층`} ~ {d.bars.find((b) => b.uid === span.to[0])?.label} {span.to[1] >= (d.bars.find((b) => b.uid === span.to[0])?.layer.slice(-1)[0] ?? 0) ? '끝까지' : `${span.to[1]}층`}
           <button type="button" className="btn sm" onClick={() => { setSpan(null); stop(); }}>롤 전체로</button></span>}
-        <span style={{ marginLeft: 'auto' }} /><LinkButtons onPin={() => {}} />
+        <span style={{ marginLeft: 'auto' }} />{!V.hosted && <LinkButtons onPin={() => {}} />}
       </div>
       <div className="row small chart-tools" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
         <span className="seg" role="group" aria-label="값 종류">{([['raw', '측정값'], ['actual', '보정값'], ['rel', 'Datum 상대값']] as const).map(([k, l]) => (
           <button key={k} type="button" className={kind === k ? 'on' : ''} data-testid={`anim-kind-${k}`} onClick={() => { setKind(k); announceValue(k); }}>{l}</button>))}</span>
         <span className="seg" role="group" aria-label="홀짝">{([['all', '전체'], ['odd', '홀수층'], ['even', '짝수층']] as const).map(([k, l]) => (
-          <button key={k} type="button" className={parity === k ? 'on' : ''} data-testid={`anim-parity-${k}`} onClick={() => useUI.getState().set({ parity: k })}>{l}</button>))}</span>
+          <button key={k} type="button" className={parity === k ? 'on' : ''} data-testid={`anim-parity-${k}`} onClick={() => (H ? H.setParity(k) : useUI.getState().set({ parity: k }))}>{l}</button>))}</span>
         <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={ng} onChange={(e) => setNg(e.target.checked)} /> NG 포함</label>
         <button type="button" className="btn sm" data-testid="anim-fit" onClick={() => Object.assign(clk.current.view, { zoom: 1, tx: 0, ty: 0 })}>맞춤</button>
         <details className="menu chart-show"><summary className="btn sm">표시 ▾</summary><div className="menu-pop">
