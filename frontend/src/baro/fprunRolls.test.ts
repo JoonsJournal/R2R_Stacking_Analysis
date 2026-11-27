@@ -16,7 +16,7 @@ describe('the FP 연속 차트 window gives the chart its options (step 4)', () 
   it('every key the chart reads is an option, the analyzer\'s rows, or the body\'s own', async () => {
     const src = await chartSource();
     const keys = [...src.matchAll(/useWinOpt(?:<.*?>)?\('roll', '([^']+)'/g), ...src.matchAll(/useWinOptOr\('([^']+)'/g)].map((m) => m[1]);
-    expect(keys.length).toBe(25); // (the 21 of UI_05 5 + the moving average's layers + the row height + U-136's fprun.dummy + S5-20's fprun.bound)
+    expect(keys.length).toBe(26); // (the 21 of UI_05 5 + the moving average's layers + the row height + U-136's fprun.dummy + S5-20's fprun.bound + U-130's fprun.pauses)
     const registered = new Set(FPRUN_OPTIONS.map((o) => o.key));
     for (const k of keys) {
       const ok = (FPRUN_KEYS[k] && registered.has(FPRUN_KEYS[k])) || k === 'fprun.rt' || k === 'fprun.dummy' || k === 'fprun.bound' || FPRUN_LOCAL.includes(k);

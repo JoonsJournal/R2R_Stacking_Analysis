@@ -86,3 +86,11 @@ def test_kept_in_the_folder_and_dropped_when_the_data_set_changes(tmp_path, monk
     monkeypatch.setattr(stacktime, "layer_times", lambda *a, **k: (calls.append(a[1]), real(*a, **k))[1])
     fresh = stacktime.cached_rows(ds, uids)
     assert calls == [uids] and len(fresh) == 3  # (every bar counted again — the old file was dropped)
+
+
+def test_a_bars_late_layers_are_listed(tmp_path):
+    ds, uids = _dataset(tmp_path)
+    r = stacktime.bar_rows(stacktime.layer_times(ds, uids)).set_index("uid")
+    first = [z.split(":") for z in r.loc[uids[0], "late_at"].split()]
+    assert {int(z[0]) for z in first} >= {30, 60, 90}  # (the made late layers and the pause)
+    assert [int(z[0]) for z in first if z[3] == "1"] == [60] and r.loc[uids[1], "late_at"] == ""

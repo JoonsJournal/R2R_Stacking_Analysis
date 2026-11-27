@@ -41,6 +41,8 @@ const KIND: OptionDef[] = [
   { key: 'rt.band', term: T('rt.band'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'rt.reset', term: T('rt.reset'), scope: 'kind', type: 'flag', initial: false, calc: false, onTarget: 'keep', place: { detail: true } },
   { key: 'rt.out', term: T('rt.out'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true } },
+  // U-130 (5단계 차례 7 걸음 2 · S5-26 Q4): the layer axis' pause marks — the kind's, first on
+  { key: 'pauses', term: T('pauses'), scope: 'kind', type: 'flag', initial: true, calc: false, onTarget: 'keep', place: { detail: true, menu: true } },
   // U-136 (S5_U136_걸음0 §2): the dummy layers in front of each bar's — the site's own · estimated (U-135); drawn only
   { key: 'dummyRec', term: T('dummyRec'), scope: 'kind', type: 'flag', initial: false, calc: true, onTarget: 'keep', place: { detail: true, menu: true } },
   { key: 'dummyEst', term: T('dummyEst'), scope: 'kind', type: 'flag', initial: false, calc: true, onTarget: 'keep', place: { detail: true, menu: true } },
@@ -79,4 +81,4 @@ export const FPRUN_OPTIONS: OptionDef[] = [...WINDOW, ...KIND, ...GROUP, ...APP]
  *  condition is theirs too (an option of the group is kept by its key in the group's view) */
 export const RT_COND: OptionDef[] = GROUP.filter((o) => o.key === 'rtOut' || o.key === 'rtPick');
 /** UI_05's rows (one row may be more than one option — #24 is three, #22 · 23 are two). */
-export const FPRUN_ROWS = { window: 9, kind: 12, group: 4, app: 3 }; // (kind +1: U-136's row — two options)
+export const FPRUN_ROWS = { window: 9, kind: 13, group: 4, app: 3 }; // (kind +1: U-136's row — two options · +1: U-130's pause marks)

@@ -682,7 +682,7 @@ def _ts(v: str | None, name: str):
 
 @data.get("/equipments/{eq}/matrix")
 def roll_matrix(eq: str, product: str | None = None, metric: str = "Tilt",
-                col_mode: str = Query("bar", pattern="^(bar|norm|cum)$"),
+                col_mode: str = Query("bar", pattern="^(bar|norm|cum|time)$"),
                 from_: str | None = Query(None, alias="from"), to: str | None = None,
                 only: str | None = Query(None, description="comma-separated roll ids: show only these rows (② → ③)")):
     """② roll matrix: cells (one per segment), roll rows, column-mean profile, colour ranges,
@@ -805,7 +805,8 @@ def stacktime_rolls(eq: str, rolls: str, product: str | None = None):
             cyc = None if x is None or not np.isfinite(x["cycle_s"]) else round(float(x["cycle_s"]), 2)
             b = {"uid": r.uid, "label": str(r.label), "roll_id": str(r.roll_id), "dummy": layer_name.dummy_of(getattr(r, "src", None)),
                  "cycle_s": cyc, "pauses": 0 if x is None else int(x["pauses"]), "late": 0 if x is None else int(x["late"]),
-                 "longest_pause_s": None if x is None or not np.isfinite(x["longest_pause_s"]) else round(float(x["longest_pause_s"]), 1)}
+                 "longest_pause_s": None if x is None or not np.isfinite(x["longest_pause_s"]) else round(float(x["longest_pause_s"]), 1),
+                 "late_at": [] if x is None or not x["late_at"] else [[int(a), float(b_), float(c_), bool(int(p_))] for a, b_, c_, p_ in (z.split(":") for z in str(x["late_at"]).split())]}
             bars.append(b)
             pr = per_roll.setdefault(str(r.roll_id), {"cycles": [], "pauses": 0})
             if cyc is not None:

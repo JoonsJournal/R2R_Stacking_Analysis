@@ -580,6 +580,9 @@ export interface WhatIf {
   drops: { layer: number; from: string; to: string }[]; drops_orig: { layer: number; from: string; to: string }[];
 }
 /** E4: request → now (or → cancelled), what it waits for, the time it took, whether the socket had to be shut. */
+/** U-130 (GET /equipments/{eq}/stacktime). */
+export interface StackTime { has_times: boolean; bars: { uid: string; label: string; roll_id: string; cycle_s: number | null; pauses: number; late: number; longest_pause_s: number | null; late_at?: [number, number, number, boolean][] }[];
+  per_roll: Record<string, { cycle_s: number | null; pauses: number }> }
 export interface CancelState { elapsed_s: number; waiting_for: string | null; cancel_s: number | null; forced: boolean }
 
 // always same-origin: the dev proxy (vite), app.web (single) or app.proxy (split) forward /api — no CORS
@@ -996,6 +999,9 @@ export const api = {
     return r.json() as Promise<{ job_id: string; n_files: number }>;
   },
   loadEvents: (job: string) => new EventSource(`${BASE}/load/${job}/events`),
+  /** U-130 적층 시간 (5단계 차례 7): the rolls' bars — cycle · pauses · late layers ([layer, s, ×, pause]). */
+  stacktime: (eq: string, p: { dataset?: string | null; product?: string | null; rolls: string[] }) =>
+    get<StackTime>(`/equipments/${encodeURIComponent(eq)}/stacktime${q({ product: p.product, rolls: p.rolls.join(','), dataset: p.dataset })}`),
   cancelLoad: (job: string) => send<{ status: string; not_cancellable?: 'saving'; stage?: string }>('POST', `/load/${job}/cancel`),
   resolve: async (job: string, choices: Record<string, string>) => {
     const r = await send<{ changed: number; conflicts: Conflict[] }>('POST', `/load/${job}/resolve`, { choices });

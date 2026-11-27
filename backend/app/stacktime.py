@@ -62,9 +62,10 @@ def _marked(d: pd.DataFrame) -> pd.DataFrame:
 
 
 def bar_rows(d: pd.DataFrame) -> pd.DataFrame:
-    """Per bar: cycle_s · median_s · n_intervals · pauses · longest_pause_s · late — from layer_times()."""
+    """Per bar: cycle_s · median_s · n_intervals · pauses · longest_pause_s · late — from layer_times(); late_at: its late
+    layers as "layer:dt:ratio:pause" (a pause is late too) — the layer axis' marks and tooltips (걸음 2)."""
     if d.empty:
-        return pd.DataFrame(columns=["uid", "cycle_s", "median_s", "n_intervals", "pauses", "longest_pause_s", "late"])
+        return pd.DataFrame(columns=["uid", "cycle_s", "median_s", "n_intervals", "pauses", "longest_pause_s", "late", "late_at"])
     d = _marked(d)
     g = d.groupby("uid", sort=False)
     norm = d["dt"].where(~d["late"] & (d["dt"] > 0))
@@ -72,6 +73,10 @@ def bar_rows(d: pd.DataFrame) -> pd.DataFrame:
     b = pd.DataFrame({"cycle_s": norm.groupby(d["uid"], sort=False).mean(), "median_s": g["dt"].median(),
                       "n_intervals": g["dt"].count(), "pauses": d["pause"].groupby(d["uid"], sort=False).sum(),
                       "longest_pause_s": longest, "late": d["late"].groupby(d["uid"], sort=False).sum()})
+    lt = d[d["late"]]
+    b["late_at"] = (lt["layer_idx"].astype(int).astype(str) + ":" + lt["dt"].round(1).astype(str) + ":" + lt["ratio"].round(1).astype(str)
+                    + ":" + lt["pause"].astype(int).astype(str)).groupby(lt["uid"], sort=False).agg(" ".join)
+    b["late_at"] = b["late_at"].fillna("")
     return b.reset_index().rename(columns={"index": "uid"})
 
 
@@ -108,11 +113,11 @@ def cached_rows(ds: Path, uids: list[str], equips: set[str] | None = None) -> pd
     import pyarrow as pa
     import pyarrow.parquet as pq
     f, stamp = ds / CACHE, _stamp(ds)
-    have = pd.DataFrame(columns=["uid", "cycle_s", "median_s", "n_intervals", "pauses", "longest_pause_s", "late"])
+    have = pd.DataFrame(columns=["uid", "cycle_s", "median_s", "n_intervals", "pauses", "longest_pause_s", "late", "late_at"])
     if f.exists():
         try:
             t = pq.read_table(f)
-            if (t.schema.metadata or {}).get(b"stamp", b"").decode() == stamp:
+            if (t.schema.metadata or {}).get(b"stamp", b"").decode() == stamp and "late_at" in t.schema.names:
                 have = t.to_pandas()
             else:
                 f.unlink()  # (the data set changed: not one row of it is kept)

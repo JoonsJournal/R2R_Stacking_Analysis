@@ -28,6 +28,7 @@ import { type DragShown, useChartNav } from '../../lib/useChartNav';
 import { AXIS_L, AXIS_R, makeAxis } from '../../lib/barAxis';
 import { useRollAxis } from '../../lib/useRollAxis';
 import { useWinOpt, useWinOptOr } from '../../lib/winOpt';
+import { drawPauseMarks, lateLine, lateOf, type LateLayer } from '../../lib/axisMarks';
 import { useWinView } from '../../lib/winView';
 import { useWinData } from '../../lib/winData';
 import { fitOpts } from '../../lib/valueFit';
@@ -166,6 +167,9 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
   const [overlayOn, setOverlayOn] = useWinOpt<boolean>('roll', 'fprun.overlay', false); // RC6 7-1 겹쳐 보기 // RC6 4-2 [카메라별 | 모드별]
   const [partKind, setPartKind] = useWinOpt<'all' | 'repeat' | 'flow'>('roll', 'fprun.part', 'all'); // RC6 4-2 [전체 | 반복 | 흐름]
   const [dummyQ] = useWinOpt<string | null>('roll', 'fprun.dummy', null); // U-136: a 2판 window's 더미 층 보임 (the old frame: none)
+  const [pauseOn] = useWinOpt<boolean>('roll', 'fprun.pauses', false); // U-130: the layer axis' pause marks (a 2판 window's option · the old frame: none)
+  const [stackT] = useAsync(() => (pauseOn && rolls.length ? api.stacktime(eq, { dataset: V.dataset, product, rolls }) : Promise.resolve(null)), [pauseOn, eq, product, rolls.join(','), V.dataset]);
+  const late = useMemo(() => lateOf(stackT?.bars), [stackT]);
   const [rtShow, setRtShow] = useWinOpt<Record<string, boolean>>('roll', 'fprun.rt', { band: true, reset: false, out: true }); // RC6 4-2 the analyzer's rows
   const [sel, setSel] = useState<Sel | null>(null);
   const [point, setPoint] = useState<{ col: number; cam: string; layer?: number; bar?: number } | null>(null); // (layer: the exact one chosen elsewhere — a thinned column holds two; bar: its bar — a thinned column can begin in the bar before, RC7 B24)
@@ -922,16 +926,16 @@ export function RollFpRun({ eq, product, rolls, selUid, onBar, focus, onToDatum,
           const chart = (c: FpRunSeries) => (split2 ? (  // 두 칸: the row in two lanes, 1.5 × its height — above the odd layers, below the even, each with its own value axis
             <div key={keyOf(c)} className="fprun-split" data-testid="fprun-split-row">
               {(['odd', 'even'] as const).map((pp) => (
-                <Chart mark={V.fpMark} joinAll={V.fpJoinAll} key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span : null} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
+                <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={pp} s={c} lane={pp} d={d} W={CW} H={Math.round(height * 0.75)} xs={xs} common={common ? span : null} parity={pp} manual={vaxes[`${keyOf(c)}|${pp}`] ?? null}
                   setManual={setManualOf(`${keyOf(c)}|${pp}`)} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
                   sel={sel} summary={summary && pp === 'even'} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />))}{/* (the row's strips once, under the lower lane) */}
             </div>
           ) : (
-            <Chart mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span : null} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
+            <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={keyOf(c)} s={c} d={d} W={CW} H={height} xs={xs} common={common ? span : null} parity={V.parity} manual={vaxes[keyOf(c)] ?? null} setManual={setManualOf(keyOf(c))} autoFit={autoFit} limits={lim} cams={camOn ? camData ?? null : null}
               sel={sel} summary={summary} maOn={maOn} datumOn={datumOn} pointCol={point?.col ?? null} nav={nav2} />
           ));
           const compRows = comps && d.components ? d.components.map((cp) => (  // R14 the layer components, the same axis (RC7 5-2: with the per-parity columns — without them a thinned row drew nothing)
-            <Chart mark={V.fpMark} joinAll={V.fpJoinAll} key={`comp-${cp.key}`} s={{ ...cp, cam: cp.key, axis: 'x', datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
+            <Chart late={late} mark={V.fpMark} joinAll={V.fpJoinAll} key={`comp-${cp.key}`} s={{ ...cp, cam: cp.key, axis: 'x', datum: [], slope: [] }} title={cp.name} d={d} W={CW} H={COMP_H}
               xs={xs} common={null} parity={V.parity} sel={sel} summary={false} maOn={maOn} datumOn={false}
               pointCol={point?.col ?? null} nav={nav2} />)) : null;
           const pauses = Object.fromEntries(d.bars.map((b) => [b.uid, b.gap_before_min]));
@@ -1167,7 +1171,8 @@ function GradeBand({ d, W, xs }: { d: FpRun; W: number; xs: (c: number) => numbe
     title={gw('baro.fprun.tip.grade', {}, '층 등급 (A 초록 · B 연두 · C 노랑 · D 주황 · E 빨강)')} />;
 }
 
-function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false }: {
+function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, pointCol, nav, limits = false, cams = null, title, lane, manual = null, setManual = () => {}, autoFit = true, mark = 'dot', joinAll = false, late }: {
+  late?: Map<string, LateLayer[]>;
   mark?: 'dot' | 'line' | 'both' | 'hide'; joinAll?: boolean; // (RC6 8.1 층별 값 · 잇기 — given by the body: step 4)
   limits?: boolean; cams?: FpRunCams | null; title?: string; lane?: 'odd' | 'even'; // (lane: RC6 7-0 두 칸 — a row's odd or even lane)
   manual?: [number, number] | null; setManual?: (d: [number, number] | null) => void; autoFit?: boolean; // RC6 4.6 this row's own value axis (수동)
@@ -1425,6 +1430,17 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
         ctx.beginPath(); ctx.arc(xs(colOf(k)), ys(c[0]), 1.8, 0, Math.PI * 2); ctx.fill();
       }
     }
+    // U-130 (5단계 차례 7 걸음 2): the pauses on the layer axis — a ▼ along the row's top at the pause's layer
+    if (late && late.size) {
+      const px: (number | null)[] = [];
+      d.bars.forEach((b) => {
+        for (const l of late.get(b.uid) ?? []) {
+          if (!l.pause || b.l0 == null || b.l1 == null || l.layer < b.l0 || l.layer > b.l1) continue;
+          px.push(xs(b.i0 + ((l.layer - b.l0) / Math.max(1, b.l1 - b.l0)) * Math.max(0, b.i1 - b.i0 - 1)));
+        }
+      });
+      c.dataset.pauses = String(drawPauseMarks(ctx, px.map((x) => (x != null && x >= 0 && x <= W ? x : null)), pc('chart-event', '#7A4FD0')));
+    } else c.dataset.pauses = '0';
     // U-136 (S5_U136_걸음0 §3): the dummy layers in their own columns — hollow points (the site's: a solid ring · estimated:
     // a dashed ring — not by colour alone), never joined, nothing computed from them; a dashed line where the product starts
     if (s.dv || s.dlo) {
@@ -1524,7 +1540,7 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
       row.setAttribute('data-line-mixed', drawn.linePar.has('mixed') ? '1' : '0');
       row.setAttribute('data-ma-pts', String(drawn.maPts));
     }
-  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, s, d, xs, ys, n, step, parity, drag, summary, limits, cams, maOn, datumOn, drawKind, joinAll, pc, pf, late]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [draw]);
   // RC6 MULTIWINDOW 4.1 표시 겹: the pointer (this window's mouse or another window's — the same bar · layer) and the 재생
   // 위치, on their own canvas over the chart; redrawn from the pointer store once per frame, the chart under it never
@@ -1607,7 +1623,8 @@ function Chart({ s, d, W, H, xs, common, parity, sel, summary, maOn, datumOn, po
             const k = Math.round((colAtClient(e.clientX) - x0) / step), bi = d.layer_of.bar[k], v = bi != null ? valueAt(s, k, par, d.layer_of.odd) : null;
             const dmy = bi != null && d.layer_of.layer[k] < 0 ? d.bars[bi] : null; // (U-136: a dummy layer — its machine number, its value as written)
             if (dmy) { const dv = s.dv?.[k] ?? s.dlo?.[k] ?? null; Lr.current.tip([Lr.current.w(dmy.dest ? 'baro.fprun.tip.dummyEst' : 'baro.fprun.tip.dummy', { bar: dmy.label, layer: -d.layer_of.layer[k] }, ''), `${title ?? `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`}${dv != null ? ` ${fmt(dv, 1)} µm` : ''}`], e.clientX, e.clientY); return; }
-            Lr.current.tip(bi != null && d.bars[bi] ? [Lr.current.w('baro.fprun.tip.at', { bar: d.bars[bi].label, layer: lyr(Lr.current.hosted, d.layer_of.layer[k], d.bars[bi]), par: parW(Lr.current.w, !!d.layer_of.odd[k]) }, ''), `${title ?? (s.axis === 'm' ? rowNameW(Lr.current.w, s) : `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`)}${v != null ? ` ${fmt(v, 1)} µm` : ''}`] : null, e.clientX, e.clientY); // (step 13: from keys)
+            const ll = bi != null && d.bars[bi] ? lateLine(late?.get(d.bars[bi].uid)?.find((x) => x.layer === d.layer_of.layer[k]), Lr.current.w) : null; // (U-130)
+            Lr.current.tip(bi != null && d.bars[bi] ? [Lr.current.w('baro.fprun.tip.at', { bar: d.bars[bi].label, layer: lyr(Lr.current.hosted, d.layer_of.layer[k], d.bars[bi]), par: parW(Lr.current.w, !!d.layer_of.odd[k]) }, '') + (ll ? ` · ${ll}` : ''), `${title ?? (s.axis === 'm' ? rowNameW(Lr.current.w, s) : `${s.cam} ${s.axis === 'x' ? 'X' : 'Y'}`)}${v != null ? ` ${fmt(v, 1)} µm` : ''}`] : null, e.clientX, e.clientY); // (step 13: from keys)
           }
           const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
           const hit = y <= 14 ? camMarks.find((m) => m.ev && x >= m.a && x <= m.e) ?? camMarks.find((m) => !m.ev && y <= 6 && x >= m.a && x <= m.e) : undefined;
