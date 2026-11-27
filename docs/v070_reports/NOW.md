@@ -1,3 +1,8 @@
+점검 요청: 있음 — **F9 ② · ③ · (나)** `c69fb4b` · **F9 (가) · (다)** `25ad4e1` · **F9 ①** 시험 `e45c125` · 차례 6 걸음 12 · 13 은 위 `33e8041`. (dbsource · app · 화면 — 계산 파일 0 · 엔진 지문 그대로). **먼저 볼 파일 셋**: `backend/barshape/dbsource/errors.py`(_driver · memory · 사슬) · `backend/app/ops.py`(dataset_rows · load_guard) · `backend/app/diag.py`(새)
+  - ② 오류 번호는 드라이버 예외에서만 · 내부 오류이면 화면에 '예외 종류 · 파일:줄' · errors.jsonl 에 사슬(파일:줄 함수 · 12). (나) MemoryError → '메모리 부족'(507 · 새 데이터 세트로 · 기간을 나누어). ③ **`barshape/diag.py` 는 바꾸지 않음** — barshape/*.py 가 엔진 지문에 들어 바꾸면 모든 데이터 세트가 '계산 필요' → 같은 일을 `python -m app.diag -n 5`(app.paths.logs_dir · 사슬 ↳)로; 설치와_실행 · CHECK_rc3 도 그 명령. (가) 미리보기가 더할 데이터 세트의 층 행(parquet 메타데이터)을 넣어 셈 · '더할 데이터셋 n행 + 새 n행 · [새 데이터셋으로 받기]' · 그래도 로드하면 한 번 더 물음 · 나눠 받기의 말이 '같은 데이터셋에 추가'를 권하던 것을 '새 데이터셋으로 따로'로.
+  - 시험(빼면 짐): test_db_errors +8(드라이버 거르개를 빼면 다섯 짐) · test_load_guard_add 둘 · load_guard_check 다섯(미리보기 답을 그 상태로 — 이 PC 의 데이터 세트가 재계산 전이라 머지 검사는 통과로 줌 · 실제 로드는 하지 않음 — 그 데이터 세트의 updated 그대로) · old_spec_map --run DbLoad 4 / 4 · 20 · group 의 이상한 꼴 여섯 지금 모두 지남(F9 ① — 짐 없음).
+  - 다음: **F10 · F11 · F12**(취소 · 중복 검사의 멎음 · 끌 때의 Traceback). ④ 여쭘(group 부터 다시)은 F10 뒤에 크기 · 위험 · 날만. U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **차례 6 걸음 12 · 13** `33e8041`(옛 틀 파일 `RollDatum` · core 0). **먼저 볼 파일 셋**: `frontend/src/views/roll/RollDatum.tsx`(wd · wn) · `frontend/src/baro/datumWords.test.ts` · `frontend/src/baro/terms.ts`(baro.dt.*)
   - 글 36 을 term 으로 · 노드가 여럿이던 여섯은 노드 그대로(처음엔 문자열로 바꿔 옛 틀 사진이 22 ~ 124 px 움직임 → 고쳐 0 px · 고치지 않은 HEAD 도 같은 서버에서 0 px). 걸음 12 는 잼만(낮은 대비 0 · 12 px 아래 0 · SVG 글 53 모두 12 px 이상).
   - 시험(빼면 짐): datumWords 둘 · datum_check 열 · 옛 틀 사진 넷 0 px · old_spec_map --run 4 / 4 · 158 · 단위 521.
