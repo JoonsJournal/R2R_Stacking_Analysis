@@ -1,3 +1,9 @@
+점검 요청: 있음 — **걸음 7 층 성분의 옵션** `3d51a54` · **S6-9 §4 가름 앞 데이터 세트** `0085f8d`. **먼저 볼 파일**: `frontend/src/baro/barprofOptions.ts` · `frontend/src/baro/barShared.ts`(WIN_KEYS — 창의 옵션 · 없으면 앱의 처음 값) · `backend/app/barnorm.py`(mixed)
+  - 층 성분: 좌표(창 · 도구 줄) · 이동 평균(종류 · 상세) — 새로 고쳐도 남음. coord · ma 는 MOVED — 층 상세 · FP 모두의 좌표는 그 창의 걸음 7 전까지 앱의 처음 값(옛 틀이 지금 고른 값이 아님).
+  - 가름 앞 데이터 세트: bar 마다 'dummy_mixed'(⚠) · 보통은 그대로 셈 · 끝 줄에서는 빼지 않음.
+  - **`gen_synthetic.py --dummy`(⑨ 의 시험 자료)는 다음 단위** — 합성기가 CSV 를 만들고 U-133 의 가름은 DB 의 ADDITIONAL_DATUM 을 읽으므로, 합성 DB 쪽인지 CSV 의 열인지부터 봄(물음: 기본 = 받는 곳이 이미 읽는 열에 맞춤 · dbsource 0 줄).
+  - 시험(빼면 짐 — 셋 해 봄): barprof 9 · barindex 15 · test_barnorm 7 · 옛 틀 17 / 17 · 302 · 단위 547. U-번호와 부딪치는 줄: 없음. 다음: 걸음 7 층 상세.
+
 점검 요청: 있음 — **걸음 7 · FP 모두의 옵션** `4725fa7`. **먼저 볼 파일**: `frontend/src/baro/fpallOptions.ts` · 사진 `docs/v070_reports/img/BF7_barfpall_opts_d1920.png`
   - 옵션 여섯을 누구의 것으로(창 · 종류 · 묶음 · 앱) — 틀이 지킴(새로 고쳐도). 2판에서 rc8 줄의 값 종류 · 홀짝 · 배치를 뺌.
   - 물음: 도구 줄이 둘(틀의 줄 + rc8 의 줄: 포인터 도구 · 전체 범위 · 값 맞춤 · 표시) — 기본: rc8 의 남은 것을 틀의 명령으로 옮기는 것은 FP 차트(4단계)처럼 rc4 에 · 지금 둘.
