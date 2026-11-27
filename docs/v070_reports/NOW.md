@@ -1,3 +1,7 @@
+점검 요청: 있음 — **차례 7 층 히트맵 걸음 4 ~ 6(첫 불 — rc4)** `523d50f`(옛 틀 파일 LayerHeatmaps · api 셋에 dataset · core 0). **먼저 볼 파일 셋**: `frontend/src/baro/heatBody.tsx` · `frontend/src/views/roll/LayerHeatmaps.tsx`(useWinOptOr · viewReady · dataset) · `scripts/heat_check.cjs`
+  - 옛 틀은 주소 열쇠 그대로 · 2판은 창의 옵션. 처음 돌렸을 때 그림이 없었던 까닭 둘(옛 롤 화면만 켜는 viewReady · 2판에는 API 의 데이터 세트가 없어 422)을 고침. 리본의 옛 줄 roll.layers 걷음.
+  - 시험(빼면 짐): heat_check 넷 · ribbon 16 · v07 25 · datum 10 · old_spec_map --run 18 / 18 · 300 · g4 6. **아직**: 몸 안의 rc8 도구 줄(도구 줄과 겹침) · 답이 틀의 물음이 아님 · 홀짝이 묶음에서 오는 것의 브라우저 시험 — 걸음 7 ~ 13. U-번호와 부딪치는 줄: 없음.
+
 점검 요청: 있음 — **차례 7 층 히트맵 걸음 1 ~ 3(옵션의 표)** `2278bcf`(rc4 의 몫 · 창에 아직 잇지 않음 · core 0). **먼저 볼 파일**: `frontend/src/baro/order7Options.ts`
   - hm_* 여섯 → 창 · 색 맞춤 · 재생 속도 · 멈춤 표시 · 도구 → 종류 · 홀짝 → 묶음(FP 연속 차트의 것 그대로) · 색 범위 · 계산 기준은 앱 설정(옵션 아님 — 여쭘: 옵션으로 둘지 · 기본: 그대로).
   - 시험(빼면 짐): order7Options 둘 · 단위 524. 다음: 걸음 4 ~ 6(몸 — rc8 의 LayerHeatmaps 에 given · 주소 열쇠 대신 창의 옵션 · 옛 틀은 그대로). U-번호와 부딪치는 줄: 없음.
