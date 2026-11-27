@@ -841,6 +841,13 @@ class BarsNormIn(_BaseModel):
     uids: list[str] = _Field(default_factory=list, max_length=500)
 
 
+@data.get("/bars/norm")
+def bars_norm_get(uids: str):
+    """The same as POST /bars/norm for the frame's questions (GET only): `uids` comma-separated — at most 500."""
+    us = [u for u in uids.split(",") if u][:500]
+    return bars_norm_api(BarsNormIn(uids=us))
+
+
 @data.post("/bars/norm")
 def bars_norm_api(body: BarsNormIn):
     """U-140 (6단계 형상 지수 — several bars in one table): /bars/u/{uid}/norm for each — counted once (app/barnorm.Ctx)."""

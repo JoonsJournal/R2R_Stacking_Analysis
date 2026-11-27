@@ -91,3 +91,5 @@ def test_the_endpoints_answer_through_the_api(synth, tmp_path_factory):
         assert [b["uid"] for b in many["bars"]] == uids
         assert many["bars"][0]["indices"] == one.json()["indices"]
         assert cl.get("/bars/u/nope/norm").status_code == 404
+        got = cl.get("/bars/norm", params={"uids": ",".join(uids)}).json()
+        assert got == many  # (the frame's GET form — the same answer)

@@ -67,3 +67,5 @@
 .baro-old .ruler-label { font-size: 12px; }
 /* 6단계 형상 지수: the columns apart (the percentile and the group ran together) */
 .baro-index-table th, .baro-index-table td { padding: 2px 12px; }
+.baro-index-many .baro-index-cur td { outline: 1px solid var(--accent); }
+.baro-index-many .baro-index-sum td { border-top: 1px solid var(--border, currentColor); }
