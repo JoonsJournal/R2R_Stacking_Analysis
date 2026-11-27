@@ -342,7 +342,7 @@ function CamLines({ cams, pts, shown, lo, hi, onView, onCorner }: {
     setKey(drawn.join(','));
     onView?.({ az, free, face: FACE_NAMES[az], front, drawn });
   });
-  const focus = useUI((s) => s.focusCam); // the cause panel's decisive camera: always drawn, bold
+  const focus = useBarUI('focusCam'); // the cause panel's decisive camera: always drawn, bold — (6단계: the group's in a 2판 window)
   const drawn = [...(key ? key.split(',') : []), ...(focus ? [focus] : [])];
   // W1: a camera line opens that camera's FP chart window — thicker and a hand under the pointer; a press moved
   // 4 px or more is a rotation, not a click

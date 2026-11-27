@@ -5,12 +5,13 @@ import type { BarDetail } from '../../api';
 import { type Component, COMPONENTS, cornerXi, part } from '../../lib/components';
 import { fmt } from '../../lib/format';
 import { cornerArms, CORNERS } from '../../lib/geometry';
+import { useBarUI } from '../../lib/barHost';
 import { useUI } from '../../store';
 
 const NAME: Record<'actual' | Component, string> = { actual: 'Datum 상대값', translation: '이동', scale: '간격', rotation: '회전', shear: '전단', residual: '국부' };
 
 export function LayerSplit({ detail }: { detail: BarDetail }) {
-  const sel = useUI((s) => s.selectedLayer);
+  const sel = useBarUI('selectedLayer'); // (6단계: 층 상세's 분해 — the window's host in a 2판 window)
   const play = useUI((s) => s.playLayer);
   const L = detail.layers;
   const n = L.layer_idx.length;

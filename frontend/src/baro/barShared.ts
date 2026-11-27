@@ -29,14 +29,18 @@ type UIState = ReturnType<typeof useUI.getState>;
 /** The host of the moved values for a window of one bar: `selectedLayer` — the group's layer NUMBER ↔ this bar's place (read:
  *  `indexOf` · set: `layer_idx[i]` → the group's selection) · `own`: the window's own values (read · kept by the window) · the
  *  setter made once (rc8's parts clear themselves when their setter changes) · the rest given back (the old store's still). */
-export function useBarHost(view: BodyProps['view'], uid: string | null, detail: BarDetail | null, win = '', dataset: string | null = null,
-  own?: { values: Partial<UIState>; keep: (patch: Partial<UIState>) => void }) {
+/** The cause waterfall's choices — the group's, live (shown in its windows, not kept · review S6-5 §3: seen together as on rc8's
+ *  Bar screen — the camera bold in the 3D · the column in the layer profiles · the what-if dashed in their margin column). */
+const GROUP_LIVE = { focusCol: 'bar.focusCol', focusCam: 'bar.focusCam', whatIf: 'bar.whatIf' } as const;
+const isLive = (k: string): k is keyof typeof GROUP_LIVE => k in GROUP_LIVE;
+
+export function useBarHost(view: BodyProps['view'], uid: string | null, detail: BarDetail | null, win = '', dataset: string | null = null) {
   const sel = (view.get('sel') as Selection | undefined) ?? null;
   const layer = sel && sel.uid === uid ? sel.layer : null;
   const k = layer != null && detail ? detail.layers.layer_idx.indexOf(layer) : -1;
-  const cur = useRef({ uid, detail, view, win, own }); cur.current = { uid, detail, view, win, own };
+  const cur = useRef({ uid, detail, view, win }); cur.current = { uid, detail, view, win };
   const set = useMemo(() => (patch: Partial<UIState>): Partial<UIState> => {
-    const c = cur.current, rest: Partial<UIState> = {}, mine: Partial<UIState> = {};
+    const c = cur.current, rest: Partial<UIState> = {};
     for (const [key, v] of Object.entries(patch) as [keyof UIState, never][]) {
       if (key === 'hoverLayer') { // (the group's pointer — live, not kept · this bar's place → its number)
         const i = v as unknown as number | null, n = i == null || !c.detail ? null : c.detail.layers.layer_idx[i] ?? null;
@@ -48,17 +52,17 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
         const i = v as unknown as number | null, n = i == null ? null : c.detail.layers.layer_idx[i] ?? null;
         const was = (c.view.get('sel') as Selection | undefined) ?? NO_SEL;
         c.view.set('sel', { ...was, uid: c.uid, layer: n, span: null, from: c.win, at: Date.now(), n: (was.n ?? 0) + 1 } satisfies Selection);
-      } else if (c.own && key in c.own.values) (mine as Record<string, unknown>)[key] = v;
-      else (rest as Record<string, unknown>)[key] = v;
+      } else if (isLive(key)) {
+        if (c.view.get(GROUP_LIVE[key]) !== v) c.view.live(GROUP_LIVE[key], v ?? null);
+      } else (rest as Record<string, unknown>)[key] = v;
     }
-    if (Object.keys(mine).length) c.own!.keep(mine);
     return rest;
   }, []);
-  const values = own?.values;
   // (the pointer: read when asked — it changes many a second, the host is not made again for it · told once a frame)
   const hoverNow = useMemo(() => () => { const c = cur.current; const ptr = (c.view.get('ptr') as Pointer | undefined) ?? null;
     if (!ptr || ptr.layer == null || ptr.uid !== c.uid || !c.detail) return null; const i = c.detail.layers.layer_idx.indexOf(ptr.layer); return i >= 0 ? i : null; }, []);
   const sub = useMemo(() => (key: keyof UIState, fn: () => void) => {
+    if (isLive(key)) return cur.current.view.sub(GROUP_LIVE[key], fn);
     if (key !== 'hoverLayer') return () => {};
     let raf = 0;
     const off = cur.current.view.sub('ptr', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fn(); }); });
@@ -66,9 +70,9 @@ export function useBarHost(view: BodyProps['view'], uid: string | null, detail: 
   }, []);
   const host = useMemo<BarHost>(() => ({
     get: (key) => (key === 'selectedLayer' ? ((k >= 0 ? k : null) as never) : key === 'hoverLayer' ? (hoverNow() as never)
-      : values && key in values ? (values[key] as never) : undefined), // (the moved values — barStore.MOVED)
+      : isLive(key) ? ((cur.current.view.get(GROUP_LIVE[key]) ?? null) as never) : undefined), // (the moved values — barStore.MOVED: never undefined — never the old store's)
     set, dataset, sub,
-  }), [k, values, set, dataset, sub, hoverNow]);
+  }), [k, set, dataset, sub, hoverNow]);
   return { layer, k, host };
 }
 

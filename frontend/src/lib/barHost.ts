@@ -40,6 +40,9 @@ export function useBarDataset(): string | null {
   return useContext(BarHostContext)?.dataset ?? null;
 }
 
+const warned = new Set<string>();
+function warnOnce(key: string) { if (!warned.has(key)) { warned.add(key); console.warn(`[barHost] '${key}' read through a host that does not give it — the old store's value, not heard (move it: baro/barStore MOVED)`); } }
+
 /** The value `key` of the Bar screen: the window's host's in a 2판 window, the old store's otherwise. */
 export function useBarUI<K extends keyof UIState>(key: K): UIState[K] {
   const host = useContext(BarHostContext);
@@ -49,5 +52,6 @@ export function useBarUI<K extends keyof UIState>(key: K): UIState[K] {
   const live = useSyncExternalStore(subscribe, () => (host?.sub ? host.get(key) : undefined));
   if (!host) return own as UIState[K];
   const v = host.sub ? live : host.get(key);
+  if (v === undefined && import.meta.env.DEV) warnOnce(key); // (a host that does not give it: the old store's, unheard — barStore.MOVED only)
   return (v === undefined ? useUI.getState()[key] : v) as UIState[K]; // (not given: the old store's value as it is now)
 }

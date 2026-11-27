@@ -78,8 +78,8 @@ export default function LayerProfiles({ detail, yMap, onHeight, shown = null, gh
   const set = useBarSet(); // (the moved values to the host · the rest the old store's)
   const selSeg = useUI((s) => s.selSeg);
   const coord = useUI((s) => s.coord);
-  const focusCol = useUI((s) => s.focusCol); // the cause waterfall's factor column (t = t_x and t_y)
-  const whatIf = useUI((s) => s.whatIf); // A8: the margin without the checked factors
+  const focusCol = useBarUI('focusCol'); // the cause waterfall's factor column (t = t_x and t_y) — (6단계: the group's in a 2판 window)
+  const whatIf = useBarUI('whatIf'); // A8: the margin without the checked factors — (6단계: the group's in a 2판 window)
   // parity view: points, fits and moving averages of that parity only (the fits as the cards)
   const keep = shown;
   const act = useMemo(() => (detail.cams && coord !== 'rel' ? centreActual(detail.cams, n) : null), [detail.cams, coord, n]);

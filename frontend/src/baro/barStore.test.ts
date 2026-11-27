@@ -51,3 +51,25 @@ describe('the values moved to the window\'s host so far (6단계 걸음 1 나 ~ 
     }
   });
 });
+
+describe('no moved value leaks from the old store into a 2판 window (review S6-5 §3)', () => {
+  it('every rc8 file a 2판 body reaches (its imports, followed) reads no moved value from the old store — listed or not', async () => {
+    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readdirSync: (p: string) => string[] };
+    const cwd = (globalThis as { process?: { cwd: () => string } }).process?.cwd() ?? '.';
+    const bodies = fs.readdirSync(`${cwd}/src/baro`).filter((f) => /Body\.tsx$/.test(f)).map((f) => `baro/${f}`);
+    const reached = new Set<string>(); const todo: string[] = [];
+    for (const b of bodies) for (const m of (await read(b)).matchAll(/from '\.\.\/views\/bar\/([A-Za-z0-9]+)'/g)) todo.push(`views/bar/${m[1]}.tsx`);
+    while (todo.length) {
+      const f = todo.pop()!; if (reached.has(f)) continue; reached.add(f);
+      for (const m of (await read(f)).matchAll(/from '\.\/([A-Za-z0-9]+)'/g)) { const g = `views/bar/${m[1]}.tsx`; if (fs.readdirSync(`${cwd}/src/views/bar`).includes(`${m[1]}.tsx`)) todo.push(g); }
+    }
+    expect(reached.size).toBeGreaterThan(5);
+    const leaks: string[] = [];
+    for (const f of reached) {
+      const s = await read(f);
+      if (/= useUI\(\);/.test(s)) leaks.push(`${f}: the whole old store (useUI())`);
+      for (const k of MOVED) if (s.includes(`useUI((s) => s.${k})`) || s.includes(`useUI.getState().${k}`)) leaks.push(`${f}: ${k}`);
+    }
+    expect(leaks).toEqual([]);
+  });
+});

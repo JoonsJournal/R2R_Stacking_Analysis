@@ -24,8 +24,8 @@ export const BAR_STORE: Record<string, BarValue> = {
   layerRange: { owner: 'zoom', why: 'the layer axis\' range — the group\'s zoom (product layers)' },
   // a window's — what it shows
   coord: w(['bar3d', 'layerprof', 'layerdetail'], 'the coordinates shown'),
-  focusCam: w(['bar3d', 'cause'], 'a camera focused from the cause waterfall'),
-  focusCol: w(['layerprof', 'cause'], 'a profile column focused from the cause waterfall'),
+  focusCam: { owner: 'selection', why: 'a camera focused from the cause waterfall — the group\'s (the 3D draws it bold — seen together as rc8 · review S6-5 §3)' },
+  focusCol: { owner: 'selection', why: 'a profile column focused from the cause waterfall — the group\'s (the layer profiles mark it — review S6-5 §3)' },
   sectionMode: w(['bar3d', 'layerprof'], 'section at k · full bar with k · the range'),
   ma: w(['layerprof', 'bar3d'], 'the moving average\'s layers'),
   offMode: w(['bar3d', 'layerdetail'], 'a camera off: estimated · 0,0 · measured'),
@@ -33,7 +33,7 @@ export const BAR_STORE: Record<string, BarValue> = {
   // (6단계 FP 모두: rc8's FpAll read the whole old store (useUI()) — value by value now, these three came to light)
   parity: w(['fpall', 'layerprof', 'bar3d'], 'the parity shown: all · odd · even'),
   fpMark: w(['fpall'], 'the FP charts\' point marks'), fpJoinAll: w(['fpall'], 'the FP charts\' line joining every layer'),
-  whatIf: w(['cause', 'layerprof'], 'the margin without the checked factors'),
+  whatIf: { owner: 'selection', why: 'the margin without the checked factors — the group\'s (the profiles\' margin column dashes it — review S6-5 §3)' },
   causeOpen: none('rc8\'s cause panel open — a window in the 2판 frame'),
   showAnalysis: w(['bar3d', 'layerprof'], 'event points on the rail · segment lines'),
   // the 3D view's — how it draws
@@ -56,9 +56,9 @@ export const BAR_STORE: Record<string, BarValue> = {
 export const MOVED: string[] = ['selectedLayer', 'focusCol', 'focusCam', 'whatIf', 'hoverLayer'];
 /** Where each moved value is read through the host so far (file by file, as their windows come). */
 export const MOVED_IN: Record<string, string[]> = {
-  'views/bar/Bar3D.tsx': ['selectedLayer', 'hoverLayer'], 'views/bar/Panels.tsx': ['selectedLayer'],
+  'views/bar/Bar3D.tsx': ['selectedLayer', 'hoverLayer', 'focusCam'], 'views/bar/Panels.tsx': ['selectedLayer'], 'views/bar/LayerSplit.tsx': ['selectedLayer'],
   'views/bar/CausePanel.tsx': ['selectedLayer', 'focusCol', 'focusCam', 'whatIf'],
   'views/bar/OverlapView.tsx': ['selectedLayer'], // (6단계 상면 겹침)
   'views/bar/FpAll.tsx': ['selectedLayer'], // (6단계 FP 모두)
-  'views/bar/LayerProfiles.tsx': ['selectedLayer', 'hoverLayer'], // (6단계 층 성분 · the pointer — the rest of its values next, one at a time) // (6단계 요인 폭포 — read and set: useBarUI · useBarSet)
+  'views/bar/LayerProfiles.tsx': ['selectedLayer', 'hoverLayer', 'focusCol', 'whatIf'], // (6단계 층 성분 · the pointer — the rest of its values next, one at a time) // (6단계 요인 폭포 — read and set: useBarUI · useBarSet)
 };

@@ -35,18 +35,28 @@ const BASE = process.argv[2];
     const text = (await drop.textContent()) ?? '', n = /^(\d+)층/.exec(text)?.[1];
     await drop.click(); await p.waitForTimeout(800);
     check(`a grade-change layer pressed ("${text}" on ${(await body.getAttribute('data-uid'))?.split('|')[3]}) → the group's layer ${await body.getAttribute('data-layer')}`, n != null && (await body.getAttribute('data-layer')) === n, { text, layer: await body.getAttribute('data-layer') });
-    // a camera chip → the window's own focus
+    // review S6-5 §3: the waterfall's choices are the group's — a layer-profiles window of the same group sees them (as rc8's Bar
+    // screen) · read back by the waterfall itself through the group (its chip · its check)
+    await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.barprof"]');
+    const prof = p.getByTestId('barprof-body').first(); await prof.getByTestId('layer-profiles').waitFor({ timeout: 60000 }); await p.waitForTimeout(800);
+    check(`a layer-profiles window of the group on the same bar (${(await prof.getAttribute('data-uid'))?.split('|')[3]})`, (await prof.getAttribute('data-uid')) === (await body.getAttribute('data-uid')), null);
     const chip = body.getByTestId('cause-cam').first(); const pos = await chip.getAttribute('data-pos');
-    await chip.click(); await p.waitForTimeout(300);
-    const f1 = await body.getAttribute('data-focus-cam'); await chip.click(); await p.waitForTimeout(300); const f2 = await body.getAttribute('data-focus-cam');
-    check(`a camera chip → the window's own focus (${pos}: ${f1} → pressed again: ${f2 ?? 'none'})`, f1 === pos && f2 == null, { pos, f1, f2 });
-    // what-if: a group checked → asked of the window's data set · the window's own · unchecked → gone
+    await chip.click(); await p.waitForTimeout(400); const on1 = /\bon\b/.test((await chip.getAttribute('class')) ?? '');
+    await chip.click(); await p.waitForTimeout(400); const on2 = /\bon\b/.test((await chip.getAttribute('class')) ?? '');
+    check(`a camera chip (${pos}) → the group's focus, read back: on ${on1} → pressed again: ${on2}`, on1 && !on2, { pos, on1, on2 });
+    const grp = body.getByTestId('cause-group').first(); await grp.dispatchEvent('click'); await p.waitForTimeout(400);
+    const fac = body.locator('[data-testid=cause-factor][data-col]').first(); const col = await fac.getAttribute('data-col');
+    await fac.dispatchEvent('click'); await p.waitForTimeout(600);
+    const focused = await prof.locator('.lp-col.focused').evaluateAll((l) => l.map((x) => x.dataset.testid));
+    check(`a factor of the waterfall (column ${col}) → the layer profiles mark it (${focused.join(', ') || 'none'})`, focused.length > 0 && focused.every((x) => x === `profile-${col}` || (col === 't' && /profile-t[xy]/.test(x))), { col, focused });
+    // what-if: checked → asked of the window's data set · the group's → the profiles' margin column dashes it · unchecked → gone
     const n0 = asked.length; const g = body.getByTestId('whatif-group').first();
-    await g.check(); await p.waitForFunction(() => document.querySelector('[data-testid=barcause-body]')?.getAttribute('data-whatif') === '1', null, { timeout: 30000 }).catch(() => {});
-    const wi = asked.slice(n0).filter((a) => /whatif/.test(a.url));
-    const on = await body.getAttribute('data-whatif');
-    await g.uncheck(); await p.waitForTimeout(500); const off = await body.getAttribute('data-whatif');
-    check(`what-if checked → asked with dataset= (${wi.length} · ${wi[0]?.status}) · the window's own (${on}) · unchecked → gone (${off ?? 'none'})`, wi.length > 0 && wi.every((a) => a.url.includes(`dataset=${ds}`) && a.status === 200) && on === '1' && off == null, wi.slice(0, 2));
+    const wiOf = () => prof.locator('[data-testid^=profile-][data-whatif]').evaluateAll((l) => l.map((x) => x.dataset.whatif));
+    await g.check(); await p.waitForFunction(() => !!document.querySelector('[data-testid=whatif-result]'), null, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(500);
+    const wi = asked.slice(n0).filter((a) => /whatif/.test(a.url)), on = await wiOf();
+    await g.uncheck(); await p.waitForTimeout(800); const off = await wiOf();
+    check(`what-if checked → asked with dataset= (${wi.length} · ${wi[0]?.status}) · the profiles' margin column dashes it (${on.filter((x) => x === '1').length}) · unchecked → gone (${off.filter((x) => x === '1').length})`,
+      wi.length > 0 && wi.every((a) => a.url.includes(`dataset=${ds}`) && a.status === 200) && on.includes('1') && !off.includes('1'), { wi: wi.slice(0, 1), on, off });
     // the 3D's layer click reaches the group now (Bar3D's setter through the host)
     await p.click('.core-ribbon-tabs [data-tab="tab.bar"]'); await p.click('.core-ribbon [data-cmd="open.bar3d"]');
     const d3 = p.getByTestId('bar3d-body').first(); await p.waitForFunction(() => { const c = document.querySelector('[data-testid=bar3d-body] canvas'); return !!c && c.width > 10; }, null, { timeout: 60000 }); await p.waitForTimeout(2000);
