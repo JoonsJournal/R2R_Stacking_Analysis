@@ -68,6 +68,9 @@ def main() -> int:
         ran = {m.group(1) for m in re.finditer(r"›\s+(\S+\.spec\.ts):\d+", out)}
         tail = [ln.strip() for ln in out.splitlines() if re.match(r"\s*\d+ (passed|failed|flaky|skipped)", ln)]
         print(f"돈 spec 파일 {len(ran)} / 표 {len(specs)} · " + " · ".join(tail))
+        bad = sorted({re.sub(r"\s+\(\d+(\.\d+)?m?s\)$", "", ln.strip().lstrip("✘x").strip()) for ln in out.splitlines() if ln.strip().startswith(("✘", "x "))})
+        for ln in bad:  # (a failed try — kept or retried: flaky — named, so a flaky one is followed)
+            print("짐(다시 해 본 것 포함): " + ln[:200])
         missing = sorted({s.split('/')[-1] for s in specs} - ran)
         if missing:
             print("돌지 않은 것: " + " ".join(missing))
