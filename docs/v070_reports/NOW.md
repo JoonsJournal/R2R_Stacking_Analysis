@@ -1,3 +1,6 @@
+**다시 켜기 준비 끝 11/27 20:43** (S5-34a · M-8 · 사용자 결정 20:31) — 하던 것(그리드 Enter)은 commit `f9c630a` · 점검 요청 `f8c2be9` 로 끝남(stash 없음). 내린 것: 문 둘(8048 + 8061 · 8050 + 8062) · 옛 rc2 미리 보기(8049 — rc2wt) · 헤드리스 브라우저 · 도는 시험 — 듣는 포트 0. `git status`: 바뀐 파일 0 · 올리지 않은 commit 0 · 사용자의 untracked 28 그대로.
+**다시 켠 뒤 할 것(차례)**: ① 스왑 · 빈 메모리 · 세마포어를 다시 재어 여기에 ② 문 둘을 다시 띄움(backend 8061 · 8062 + `/tmp/dist_after` → 8048 · `VITE_R2R_WORK=1` 빌드 `/tmp/dist_b` → 8050 — /tmp 가 비었으면 다시 빌드) ③ 검토 기다림(읽지 않은 단위 넷: 애니메이션 걸음 6 다 · theme (가) · 작업판 넓이 · 자리 · 걸음 4 · 그리드 Enter) — fg 로 10 분마다 ④ 받은 뒤: 애니메이션 걸음 7 · 월 11/30 밤 옛 틀 e2e 전부(worktree) · rc3 준비(server_quiet · menu_sweep · CHECK_rc3 · ZIP).
+
 점검 요청: 있음 — **S5-33 §3 그리드 Enter** `f9c630a`(**core** 넷 줄 — 읽어 주실 것). **먼저 볼 파일**: `frontend/src/core/app/keys.ts`(Enter 에 지금 것) · `frontend/src/core/app/commands.ts`(open.default 의 key · when)
   - 칸을 고르고 Enter → 그 칸의 첫 창(매트릭스 칸 → FP 차트). when 이 모음 대신 여는 대상(subject)으로 따짐 — 퀵 메뉴의 여는 줄에도 같은 규칙(밖의 것을 누르면 그것으로 따짐).
   - 시험(빼면 짐): app.test +1 · grid_enter_check 4(hit · when 을 각각 빼 봄) · matrix 24 · detail_menu 40 · **menu_sweep 674 · 실패 0** · 2판 아홉 · 단위 536. U-번호와 부딪치는 줄: 없음.
