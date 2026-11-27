@@ -1,3 +1,8 @@
+점검 요청: 있음 — **S6-8 §4 사슬 넘김 + 사진** `1a955b0` · 차례표에 ④′ 와 done:false 확인 줄. **먼저 볼 사진**: `docs/v070_reports/img/BC_barconcl_chain_d1920.png`
+  - 다른 bar 로 넘기면 구간 · 사건을 놓음(rc8 T3) · 고른 것이 없으면 새 bar 의 첫 R1 — 새 쪽에서 Bar6 까지 넘기면 사슬이 스스로 '등급 변화 · 568층'(자동을 빼면 짐).
+  - **⑨ 의 까닭(S6-8 §7 ④)**: 이름의 '더미 층 섞임' = U-133 의 `dummy_reload` 표시 — 이 데이터 세트는 더미 가름(U-133) **앞에** DB 에서 받은 것이라 더미 층이 제품 층에 **섞인 채**(가르지 않음) → 모든 bar 의 dummy 0. 합성기(`gen_synthetic.py`)는 더미를 만들지 않음. → ⑨ 는 가름 뒤에 다시 받은 데이터 세트(현장 또는 더미 기록이 있는 합성 DB)에서 — 물음: 기본 = 12/1 의 현장 데이터 세트에서.
+  - 시험(빼면 짐): barconcl_check 11 · 단위 547. U-번호와 부딪치는 줄: 없음. 다음: 걸음 7 — FP 모두부터.
+
 점검 요청: 있음(작음 · 소스 0 줄) — **걸음 7 앞 겹친 조작의 표 — 지금으로 고침**(`S6_걸음0_Bar분석.md` §2) · 걸음 7 의 차례 제안: FP 모두 → 층 성분 → 층 상세 → 3D → 형상 지수. 물음: 차례 — 기본 = 이대로(작은 것부터 · 3D 는 넷째).
 
 점검 요청: 있음 — **설명 사슬(결론 창 아래)** `217b0ae`. **먼저 볼 파일**: `frontend/src/baro/barConclBody.tsx`(go · ChainHere) · `frontend/src/views/bar/ChainPanel.tsx`
@@ -10,7 +15,7 @@
   - **알림 — 내가 쓴 '알림 bar 약 67' 이 틀림**: envelope p99 어림 — 진짜 D′(최대)로는 갈라짐이 큰 150 bar 가운데 0(예: Bar31 G 299 · D′ 1364 µm). 시험의 갈라진 bar 는 Bar2 의 답을 시험 안에서만 바꿈(자료 파일 0). **물음**: (가)의 D′ 를 최대 대신 99 % 로(두 덩어리는 몸통의 일 · 튀는 층 몇이 막음) — 기본: 최대 그대로(자동 맞춤과 같은 수 · 11/30 [L1] 과 함께 정함).
   - 시험(빼면 짐 — 둘 해 봄): 단위 paritySplit 2 · barsplit_check 5 · bar3d 9 · 단위 547. U-번호와 부딪치는 줄: 없음.
 **걸음 12 목록: 16 줄**(`S6_걸음0_Bar분석.md` 끝) — 모두 rc8 부품 안의 것이라 고치면 옛 틀에도 닿음 → 2판에서만 고침(host 가 있을 때 · useWinHosted) 15 · **옛 틀과 함께 고침 1**(FpChart 의 가리킴 ↔ 누름 반올림 — 맞음의 문제 · rc4).
-**월 11/30 밤 → rc3(화 12/1 04:00) 차례표(미리)**: ① 22:00 feat/v0.7 의 rc3 커밋을 정함(그 뒤 소스 손대지 않음 · 6단계 창은 rc3 에 '보기만' — CHECK_rc3 18 처럼) ② 22:00 ~ 00:30 그 커밋의 worktree 에서 옛 틀 e2e 전부(BarView 가 바뀐 45877db 뒤 — S6-6 §5) ③ server_quiet_check · menu_sweep · 시나리오 걷기 30 분 ④ CHECK_rc3 의 줄을 마무리(6단계 창의 '보기만' 한 줄) ⑤ 03:00 ZIP(자격 파일 · 사용자 파일 없음 — 이름으로만 add) · `git tag -a v0.7.0-rc3` · push --tags ⑥ 04:00 자름 · 걸음 15(done:true 셋)는 12/2 까지 cherry-pick.
+**월 11/30 밤 → rc3(화 12/1 04:00) 차례표(미리)**: ① 22:00 feat/v0.7 의 rc3 커밋을 정함(그 뒤 소스 손대지 않음 · 6단계 창은 rc3 에 '보기만' — CHECK_rc3 18 처럼) ② 22:00 ~ 00:30 그 커밋의 worktree 에서 옛 틀 e2e 전부(BarView 가 바뀐 45877db 뒤 — S6-6 §5) ③ server_quiet_check · menu_sweep · 시나리오 걷기 30 분 ④ CHECK_rc3 의 줄을 마무리(6단계 창의 '보기만' 한 줄) ④′ 검토자의 「내도 됨」(CHECK_rc3 · 옛 틀 e2e 결과를 읽고 — 월 23:30 쯤) — 그 뒤에만 태그(늦으면 ZIP · 태그를 미룸 · 04:00 자름은 그대로) · CHECK_rc3 에 한 줄: rc3 커밋에서 6단계 종류 열 개(bar3d · barindex · barlayer · barconcl · barcause · barprof · baroverlap · barfpall …)가 모두 `done:false`(2판 리본에서 옛 틀로 보냄 — rc4 에서 켬) ⑤ 03:00 ZIP(자격 파일 · 사용자 파일 없음 — 이름으로만 add) · `git tag -a v0.7.0-rc3` · push --tags ⑥ 04:00 자름 · 걸음 15(done:true 셋)는 12/2 까지 cherry-pick.
 
 점검 요청: 있음 — **bar 의 설명 사슬 설계**(소스 0 줄 · 넷째 단위). **먼저 볼 파일**: `docs/v070_reports/S6_설명사슬_설계.md`
   - 결론 창 아래에 rc8 의 ChainPanel · 결론의 조각(R1 등급 변화 · R3 구간 · R4/R8 지수)을 누르면 그것을 설명 · 세 값(explain · selSeg · storyIndex)은 묶음의 살아 있는 값 · 번호/자리는 rc8 에서 먼저 확인.
