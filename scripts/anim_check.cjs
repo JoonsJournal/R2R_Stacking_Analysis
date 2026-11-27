@@ -97,6 +97,22 @@ const BASE = process.argv[2];
       check(`a right click → the frame's quick menu (${await qm.count()}) with the window's 재생 (${rows})`, (await qm.count()) === 1 && rows === 1, null);
       await p.keyboard.press('Escape');
     }
+    { // 걸음 5: the group's play head — the FP run chart's play line follows the animation (playing · paused), gone when stopped
+      await p.click('.core-ribbon-tabs [data-tab="tab.roll"]'); await p.click('.core-ribbon [data-cmd="open.fprun"]');
+      const fp = p.getByTestId('fprun-body').first(); await fp.locator('canvas[data-play]').first().waitFor({ state: 'attached', timeout: 90000 }); await p.waitForTimeout(2000);
+      const line = () => fp.locator('canvas[data-play]').first().getAttribute('data-play');
+      const aw = p.locator('.core-win:has([data-testid=anim-body])');
+      await body.getByTestId('anim-stop').click(); await p.waitForTimeout(300);
+      await aw.locator('.core-win-head').click(); await p.waitForTimeout(200); // (the keys from the window — not from the ⏹ button that has the focus)
+      await p.keyboard.press('Space'); await p.waitForTimeout(1500);
+      const l1 = await line();
+      if (process.env.DEBUG) console.log('dbg', await anim.getAttribute('data-state'), JSON.stringify(await fp.locator('canvas[data-play]').evaluateAll((l) => l.map((c) => [c.getAttribute('data-testid'), c.dataset.play]))), await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+      await p.keyboard.press('Space'); await p.waitForTimeout(600);
+      const l2 = await line(), at = (await body.getByTestId('anim-pos').textContent() ?? '').split('·')[0].trim();
+      await body.getByTestId('anim-stop').click(); await p.waitForTimeout(800);
+      const l3 = await line();
+      check(`the FP run chart's play line: playing "${l1}" · paused "${l2}" (the animation at ${at}) · stopped "${l3}"`, !!l1 && !!l2 && !l3, { l1, l2, l3, at });
+    }
     check('no page error', errors.length === 0, errors);
   } catch (e) { check('the script ran to the last step', false, String(e).split('\n')[0]); }
   await b.close();

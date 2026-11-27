@@ -28,6 +28,9 @@ export type WinLink = {
   getPointer(): Pointer;
   subscribePointer(f: (p: Pointer) => void): () => void;
   setPointer(uid: string | null, layer?: number | null): void;
+  /** 5단계 차례 7 · 애니메이션 걸음 5: a 2판 window's play head and play state for its group (the FP run chart's play line);
+   *  none: the old frame (setPlayhead · the store's animState). */
+  setPlay?(play: { uid: string; layer: number } | null, state: 'stopped' | 'playing' | 'paused'): void;
   /** The animation window — null: not here (its buttons are off with `animOff`). */
   anim: null | {
     open(ctx: AnimCtx, span?: AnimSpan | null): unknown; value(v: string): void; span(s: AnimSpan | null): void; point(uid: string, layer: number): void;

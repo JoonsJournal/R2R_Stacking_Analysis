@@ -44,7 +44,7 @@ export default function AnimWindow({ selUid }: { selUid?: string | null } = {}) 
   // window's link (the group's current bar · the detail pane) and nothing sent to the old frame's other windows
   const LS = useMemo(() => (HL ? {
     id: HL.id, get: HL.getSelection, sub: HL.subscribeSelection, choose: (c: Parameters<typeof linkChoose>[0]) => HL.choose(c), keep: () => {},
-    play: (p: Parameters<typeof setPlayhead>[0]) => { void p; }, follow: (x: { uid: string }) => { HL.look?.(x.uid); }, announce: false,
+    play: (p: Parameters<typeof setPlayhead>[0]) => { HL.setPlay?.(p, p ? (clk.current.playing ? 'playing' : 'paused') : 'stopped'); }, follow: (x: { uid: string }) => { HL.look?.(x.uid); }, announce: false,
   } : { id: WIN_ID, get: getSelection, sub: subscribeSelection, choose: linkChoose, keep: keepSpanNext, play: setPlayhead, follow: followInMain, announce: true }), [HL]);
   const V = { hosted: !!H, dataset: H?.dataset ?? null };
   const eq = sp.get('eq') ?? '', product = sp.get('product'), rolls = (sp.get('rolls') ?? '').split(',').filter(Boolean);

@@ -70,6 +70,10 @@ export function useFprunLink(o: { win: string; root: string | null; rolls: Targe
       getPointer,
       subscribePointer: (f) => cur.current.view.sub('ptr', () => f(getPointer())),
       setPointer: (uid, layer) => cur.current.view.live('ptr', { uid, layer: layer ?? null, from: o.win, play: null } satisfies Pointer, 'ptr'),
+      setPlay: (play, state) => { // (애니메이션 걸음 5: the group's play head · play state — live, not kept)
+        cur.current.view.live('ptr', { ...getPointer(), from: o.win, play } satisfies Pointer, 'ptr');
+        if (cur.current.view.get('playing') !== state) cur.current.view.live('playing', state);
+      },
       anim: null,
       animOff: t('baro.fprun.animLater'),
       main: null,

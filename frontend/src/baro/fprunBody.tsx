@@ -78,8 +78,9 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   }), [o, localN]); // eslint-disable-line react-hooks/exhaustive-deps -- (localN: a value of `local` changed — a new host draws it)
   const zoom = (view.get('zoom') as [number, number] | null | undefined) ?? null;
   const zoomKey = zoom ? zoom.join('-') : '';
+  const playing = ((view.get('playing') as AnimState | undefined) ?? 'stopped'); // (애니메이션 걸음 5: the group's animation playing)
   const live = useRef({ zoom, playing: 'stopped' as AnimState });
-  live.current = { zoom, playing: 'stopped' };
+  live.current = { zoom, playing };
   // S4-36: the zoom while the wheel turns or a drag goes is a live value (shown in the group's windows, sent — not kept);
   // the last one is kept when it rests (ZOOM_REST), or when the window goes
   const rest = useRef<{ t: ReturnType<typeof setTimeout>; z: [number, number] | null } | null>(null);
@@ -100,7 +101,7 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
   useEffect(() => keep, []); // eslint-disable-line react-hooks/exhaustive-deps -- (the last zoom kept when the window goes)
   const winView = useMemo<WinView>(() => ({
     parity: o.parity as Parity, paritySplit: !!o.paritySplit, axisMode: o.axisMode as 'layers' | 'equal',
-    fpMark: o.fpMark as WinView['fpMark'], fpJoinAll: !!o.fpJoinAll, zoom, playing: 'stopped',
+    fpMark: o.fpMark as WinView['fpMark'], fpJoinAll: !!o.fpJoinAll, zoom, playing,
     setParity: (p) => setO.current('parity', p), setParitySplit: (on) => setO.current('paritySplit', on),
     setZoom: (z) => {
       live.current.zoom = z;
@@ -109,9 +110,9 @@ export function FprunBody({ resolved, opt, setOpt, view, win, pick, menu, look, 
       rest.current = { z, t: setTimeout(keep, ZOOM_REST) };
     },
     setFpMark: (m) => setO.current('fpMark', m), setFpJoinAll: (on) => setO.current('fpJoinAll', on),
-    now: () => live.current,
+    now: () => ({ ...live.current, playing: (viewR.current.get('playing') as AnimState | undefined) ?? 'stopped' }), // (걸음 5: the group's play state as it is now — a live value)
     dataset: r.dataset, hosted: true,
-  }), [o, zoomKey, r.dataset]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [o, zoomKey, r.dataset, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const rollRefs = useMemo(() => r.rolls.map((x): TargetRef => ({ root: r.dataset ?? '', kind: 'roll', id: `${r.eq}|${r.product}|${x}` })), [r]);
   const handlers = useRef<Record<string, () => boolean | void>>({});
   const link = useFprunLink({ win, root: r.dataset, rolls: rollRefs, view, pick, menu, look, tip, say: (s) => say?.(s), handlers }); // (step 6 · 8 · 9 · 12-나: the channels)
