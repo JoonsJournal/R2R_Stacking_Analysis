@@ -234,6 +234,8 @@ registerTerms({
   'core.board.close': '작업판 닫기', 'core.off.lastBoard': '마지막 작업판은 닫지 않음',
   'core.board.tabs': '작업판',
   'core.board.rename': '작업판 이름',
+  'core.board.split': '칸의 경계',
+  'core.board.splitTip': '끌어 넓이를 바꿈 — 두 번 누르면 반 · 반',
   'core.board.renameTip': '두 번 눌러 이름을 고침 — 비우면 처음 이름',
   'core.board.add': '새 작업판',
   'core.board.name': '작업판 {n}',

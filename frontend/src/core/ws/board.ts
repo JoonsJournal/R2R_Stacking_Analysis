@@ -7,7 +7,8 @@ import type { Workspace } from './view';
 import type { Binding, TargetSet } from '../targets/types';
 
 export type Layout = 'one' | 'two' | 'four';
-export type Board = { id: string; layout: Layout; slots: (string | null)[]; /** 5단계 차례 8 걸음 1: its own name (none: "작업판 n") */ name?: string };
+export type Board = { id: string; layout: Layout; slots: (string | null)[]; /** 5단계 차례 8 걸음 1: its own name (none: "작업판 n") */ name?: string;
+  /** 걸음 2: where the splits sit — [left share, top share] (0.2 … 0.8; none: half and half) */ ratio?: [number, number] };
 export type Boards = { list: Board[]; active: string };
 
 export const SHOWN: Record<Layout, number> = { one: 1, two: 2, four: 4 };
@@ -204,6 +205,20 @@ export function renameBoard(w: Workspace, o: { host: string; board: string; name
   if ((board.name ?? '') === name) return [];
   const { name: _old, ...rest } = board; void _old;
   return [put(o.host, replace(b, name ? { ...rest, name } : rest))];
+}
+
+/** 5단계 차례 8 걸음 2: the board's splits — shares 0.2 … 0.8 (two places); half and half: none kept. */
+export function setRatio(w: Workspace, o: { host: string; board: string; ratio: [number, number] }): Change[] {
+  const b = boardsOf(w, o.host);
+  const board = b.list.find((x) => x.id === o.board);
+  if (!board) return [];
+  const fit = (v: number) => Math.round(Math.min(0.8, Math.max(0.2, Number.isFinite(v) ? v : 0.5)) * 100) / 100;
+  const r: [number, number] = [fit(o.ratio[0]), fit(o.ratio[1])];
+  const half = r[0] === 0.5 && r[1] === 0.5;
+  const was = board.ratio ?? [0.5, 0.5];
+  if (was[0] === r[0] && was[1] === r[1]) return [];
+  const { ratio: _old, ...rest } = board; void _old;
+  return [put(o.host, replace(b, half ? rest : { ...rest, ratio: r }))];
 }
 
 /** Show another board tab. */

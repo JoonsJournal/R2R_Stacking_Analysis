@@ -162,9 +162,34 @@ export function BoardTabs({ tabs, active, onPick, onAdd, onRename }: { tabs: { i
   );
 }
 
-export function Board({ layout, children, over }: { layout: Layout; children: ReactNode[]; over?: ReactNode }) {
+export function Board({ layout, children, over, ratio, onRatio }: { layout: Layout; children: ReactNode[]; over?: ReactNode;
+  /** 5단계 차례 8 걸음 2: the splits' shares [left, top] (none: half and half) · a drag let go / a double click (half and half) */
+  ratio?: [number, number]; onRatio?: (r: [number, number]) => void }) {
   const n = layout === 'one' ? 1 : layout === 'two' ? 2 : 4;
-  return <main className={`core-board core-board-${layout}`}>{children.slice(0, n)}{over}</main>;
+  const el = useRef<HTMLElement>(null);
+  const [drag, setDrag] = useState<[number, number] | null>(null); // (while dragging: drawn here only — one act when let go)
+  const [x, y] = drag ?? ratio ?? [0.5, 0.5];
+  const fit = (v: number) => Math.min(0.8, Math.max(0.2, v));
+  const style = layout === 'two' ? { gridTemplate: `1fr / ${x}fr ${1 - x}fr` } : layout === 'four' ? { gridTemplate: `${y}fr ${1 - y}fr / ${x}fr ${1 - x}fr` } : undefined;
+  const split = (axis: 0 | 1) => (
+    <div key={axis} className={`core-board-split core-board-split-${axis ? 'y' : 'x'}`} data-testid={`board-split-${axis ? 'y' : 'x'}`} role="separator"
+      aria-orientation={axis ? 'horizontal' : 'vertical'} aria-label={t('core.board.split')} style={axis ? { top: `${y * 100}%` } : { left: `${x * 100}%` }}
+      onPointerDown={(e) => {
+        const box = el.current?.getBoundingClientRect(); if (!box) return;
+        e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+        const start: [number, number] = [x, y];
+        const at = (ev: PointerEvent): [number, number] => (axis ? [start[0], fit((ev.clientY - box.top) / box.height)] : [fit((ev.clientX - box.left) / box.width), start[1]]);
+        const move = (ev: PointerEvent) => setDrag(at(ev));
+        const up = (ev: PointerEvent) => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setDrag(null); onRatio?.(at(ev)); };
+        window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+      }}
+      onDoubleClick={() => onRatio?.([0.5, 0.5])} {...tip({ name: t('core.board.split'), one: t('core.board.splitTip') })} />
+  );
+  return (
+    <main ref={el} className={`core-board core-board-${layout}${drag ? ' core-board-dragging' : ''}`} style={style} data-ratio={`${x},${y}`}>
+      {children.slice(0, n)}{onRatio && layout !== 'one' && split(0)}{onRatio && layout === 'four' && split(1)}{over}
+    </main>
+  );
 }
 
 // ── window box ──────────────────────────────────────────────────────────────────────────────────────────────────────

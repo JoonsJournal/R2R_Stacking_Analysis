@@ -308,3 +308,9 @@ html:has(.core-frame), body:has(.core-frame) { overflow-x: auto; }
   .core-cell-meter.moving > span { animation: core-cell-move 1.2s linear infinite; background-size: 17px 6px; }
 }
 @keyframes core-cell-move { from { background-position: 0 0; } to { background-position: 17px 0; } }
+/* 5단계 차례 8 걸음 2: the board's splits — a strip over the gap between slots; dragged: the shares (0.2 … 0.8) */
+.core-board-split { position: absolute; z-index: 5; }
+.core-board-split-x { top: 4px; bottom: 4px; width: 8px; margin-left: -4px; cursor: col-resize; }
+.core-board-split-y { left: 4px; right: 4px; height: 8px; margin-top: -4px; cursor: row-resize; }
+.core-board-split:hover, .core-board-dragging .core-board-split { background: var(--accent); opacity: 0.35; }
+.core-board-dragging { user-select: none; }

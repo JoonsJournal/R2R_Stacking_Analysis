@@ -1,7 +1,7 @@
 // Boards of a frame (ARCH_01 6.1 · stage 4 step 2 ①): open · close · layout · tabs — on the model, through `apply`.
 import { describe, expect, it } from 'vitest';
 import { makeClock } from '../platform';
-import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, openBoard, moveWindow, openWindow, pickBoard, renameBoard, setLayout, slotOf } from './board';
+import { addBoard, boardsOf, cloneFrame, CLOSED_KEPT, closeBoard, closeWindow, openBoard, moveWindow, openWindow, pickBoard, renameBoard, setLayout, setRatio, slotOf } from './board';
 import { K, openWs, value, wsFromText, wsToText } from './model';
 import { view } from './view';
 import { keyOf } from '../targets/types';
@@ -293,5 +293,24 @@ describe('naming a board (5단계 차례 8 걸음 1)', () => {
     f.ws.apply(renameBoard(f.w(), { host: H, board: 'b2', name: '   ' }));
     expect(f.boards().list[1]).toEqual({ id: 'b2', layout: f.boards().list[1].layout, slots: f.boards().list[1].slots }); // (no name left)
     expect(f.boards().list[0].slots).toEqual(boardsOf(f.w(), H).list[0].slots);
+  });
+});
+
+
+describe('a board\'s splits (5단계 차례 8 걸음 2)', () => {
+  it('shares 0.2 … 0.8 (rounded) · the same: no act · half and half: none kept · the other boards as they were · through the text', () => {
+    const f = frame();
+    f.open(); f.ws.apply(addBoard(f.w(), { host: H, board: 'b2' }));
+    f.ws.apply(setRatio(f.w(), { host: H, board: 'b2', ratio: [0.333, 0.9] }));
+    expect(f.boards().list[1].ratio).toEqual([0.33, 0.8]);
+    expect(setRatio(f.w(), { host: H, board: 'b2', ratio: [0.33, 0.8] })).toEqual([]);
+    expect(setRatio(f.w(), { host: H, board: 'nope', ratio: [0.3, 0.3] })).toEqual([]);
+    f.ws.apply(setRatio(f.w(), { host: H, board: 'b2', ratio: [0.05, Number.NaN] }));
+    expect(f.boards().list[1].ratio).toEqual([0.2, 0.5]);
+    const again = view(wsFromText(wsToText(f.ws.model)) as never);
+    expect(boardsOf(again, H).list[1].ratio).toEqual([0.2, 0.5]);
+    f.ws.apply(setRatio(f.w(), { host: H, board: 'b2', ratio: [0.5, 0.5] }));
+    expect('ratio' in f.boards().list[1]).toBe(false);
+    expect('ratio' in f.boards().list[0]).toBe(false);
   });
 });
