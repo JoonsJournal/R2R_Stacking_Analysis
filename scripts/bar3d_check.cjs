@@ -44,6 +44,28 @@ const BASE = process.argv[2];
     await p.mouse.click(cv.x + cv.width * 0.02, cv.y + cv.height / 2); await p.waitForTimeout(1500);
     const i2 = await info();
     check(`a bar · layer chosen on the FP run chart → the 3D's selected layer (${i2.uid?.split('|')[3]} · layer ${i2.layer})`, i2.layer != null && Number(i2.layer) > 0, i2);
+    { // PRECHECK_6 §3 ② · ④ (measured — numbers, loose doors): the canvas while a split is dragged · frames while the 3D is turned
+      await p.click('.core-ribbon-tabs [data-tab="tab.home"]'); await p.click('[data-cmd="layout.two"]').catch(() => {}); await p.waitForTimeout(800);
+      const sp = p.getByTestId('board-split-x');
+      if (await sp.count()) {
+        await p.evaluate(() => { const c = document.querySelector('[data-testid=bar3d-body] canvas'); window.__rs = 0; window.__ro = new ResizeObserver(() => { window.__rs++; }); if (c) window.__ro.observe(c); });
+        const sb = await sp.boundingBox(); const bb = await p.locator('.core-board').first().boundingBox();
+        await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await p.mouse.down();
+        for (let k = 1; k <= 10; k++) await p.mouse.move(bb.x + bb.width * (0.5 - k * 0.02), sb.y + sb.height / 2);
+        await p.mouse.up(); await p.waitForTimeout(800);
+        const fit = await p.evaluate(() => { const c = document.querySelector('[data-testid=bar3d-body] canvas'); const b = c?.closest('[data-testid=bar3d-body]'); return c && b ? [Math.round(c.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().width)] : null; });
+        const resized = await p.evaluate(() => window.__rs);
+        check(`② a split dragged (10 moves): the 3D canvas resized ${resized} times · after: canvas ${fit?.[0]} px = window ${fit?.[1]} px`, !!fit && Math.abs(fit[0] - fit[1]) <= 2, { resized, fit });
+      }
+      const c3 = await p.locator('[data-testid=bar3d-body] canvas').first().boundingBox();
+      const frames = await p.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else r(n / 2); }; requestAnimationFrame(f); }).then((x) => x));
+      const turning = p.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else r(n / 2); }; requestAnimationFrame(f); }));
+      await p.mouse.move(c3.x + c3.width / 2, c3.y + c3.height / 2); await p.mouse.down();
+      for (let k = 0; k < 40; k++) { await p.mouse.move(c3.x + c3.width / 2 + Math.sin(k / 4) * 200, c3.y + c3.height / 2 + Math.cos(k / 5) * 80); await p.waitForTimeout(40); }
+      await p.mouse.up();
+      const fps = await turning;
+      check(`④ frames per second — still ${frames} · while turned ${fps} (headless software drawing: a floor, not the field's)`, fps > 5, { frames, fps });
+    }
     // WebGL contexts: six 3D windows, opened and closed ten times
     let lost = 0;
     for (let r = 0; r < 10; r++) {
