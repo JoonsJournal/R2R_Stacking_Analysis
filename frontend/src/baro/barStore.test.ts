@@ -1,7 +1,7 @@
 // 6단계 걸음 1: every value of the old store the Bar screen reads or sets has its owner (barStore) — a new one read there
 // and not decided fails here (the order of changing them one at a time comes from this table).
 import { describe, expect, it } from 'vitest';
-import { BAR_STORE } from './barStore';
+import { BAR_STORE, MOVED } from './barStore';
 
 async function read(rel: string): Promise<string> {
   const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: string) => string; readdirSync: (p: string) => string[] };
@@ -33,5 +33,15 @@ describe('the Bar screen\'s store values — each has its owner (6단계 걸음 
     expect(BAR_STORE.selectedLayer.owner).toBe('selection');
     expect(BAR_STORE.layerRange.owner).toBe('zoom');
     for (const [k, v] of Object.entries(BAR_STORE)) if (v.owner === 'window' || v.owner === 'kind') expect(v.of?.length, k).toBeGreaterThan(0);
+  });
+});
+
+describe('the values moved to the window\'s host so far (6단계 걸음 1 나 ~ — one at a time)', () => {
+  it('each is read through useBarUI — not the old store — in the 3D view', async () => {
+    const s = await read('views/bar/Bar3D.tsx');
+    for (const k of MOVED) {
+      expect(s, k).toContain(`useBarUI('${k}')`);
+      expect(s.includes(`useUI((s) => s.${k})`), k).toBe(false);
+    }
   });
 });

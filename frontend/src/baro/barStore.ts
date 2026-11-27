@@ -48,3 +48,6 @@ export const BAR_STORE: Record<string, BarValue> = {
   barFp: none('④\'s own FP tab — 2판 FP 차트 · FP 모두 windows'), barChain: none('④\'s 이전 · 다음 — the group\'s ‹ i / k ›'),
   followWindows: none('④ following a separate window — the group does'), profFold: none('profiles folded — windows are apart'),
 };
+
+/** The values read through the window's host so far (`lib/barHost` useBarUI) — one at a time, each with the old frame's door. */
+export const MOVED: string[] = ['selectedLayer'];
