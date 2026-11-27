@@ -1,3 +1,8 @@
+점검 요청: 있음 — **6단계 층 성분 첫 불** `0ca654f`. **먼저 볼 파일**: `frontend/src/baro/barProfBody.tsx` · 사진 `docs/v070_reports/img/BP_barprof_d1920.png`
+  - rc8 의 LayerProfiles · 고른 층만 host 로(읽기 · 놓기). 포인터의 층(hoverLayer)은 아직 옛 store — **2판의 3D 와 층 성분이 그 옛 store 로 hover 를 나눔(묶음과 무관하게 — 다른 묶음의 창끼리도)**: 기본 = 다음 값으로 hoverLayer 를 묶음의 포인터로 옮김(3D 의 나머지 앞).
+  - 시험(빼면 짐 — 둘 해 봄): barprof_check 5 · old_spec_map --run LayerProfiles 9 / 9 · 238 · 단위 544. U-번호와 부딪치는 줄: 없음.
+  - 검토 전 넷(S6-3 고침 · 결론 · 요인 폭포 · 층 성분) — 기다림 시작. 기다리는 동안 하는 것: hoverLayer → 묶음의 포인터(설계만 · 소스는 점검 뒤).
+
 점검 요청: 있음 — **6단계 요인 폭포 첫 불 + 3D 의 층 누름 고침(스스로 찾음)** `72e823b`. **먼저 볼 파일**: `frontend/src/lib/barHost.ts`(useBarSet · 나머지는 옛 store 로) · `frontend/src/baro/barShared.ts`(set: 자리 → 번호) · 사진 `docs/v070_reports/img/BW_barcause_d1920.png`
   - 옮긴 값 넷(selectedLayer · focusCol · focusCam · whatIf) · 창의 데이터 세트로 물음(api 에 dataset — 옛 틀은 null 로 예전 그대로: 묶인 spec 15 · 158 통과). **3D 첫 불의 빠뜨림**: 2판 3D 에서 층을 눌러도 묶음에 안 갔음(옛 store 에 놓음) — 굳힌 barStore 시험이 잡음 → 고침.
   - 물음: 열 · 카메라 초점과 만약은 지금 창의 것(저장 안 함) — 기본: 걸음 7 에 창의 옵션 · 3D 창과 나누지 않음(S6_걸음0 §2 의 '창의 것'). 막대 위에 겹친 '−3.4 %p' 글(rc8 의 꼴)은 걸음 12.
